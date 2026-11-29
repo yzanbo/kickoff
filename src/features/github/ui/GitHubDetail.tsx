@@ -1,5 +1,8 @@
 import "./GitHubDetail.css";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { storedIds, writeSetting } from "@/foundation/ui/storage";
+import { storage } from "./storage";
+import { staleThreadKeys, threadDraftKey } from "./githubThreadDrafts";
 import { ArrowLeft, ExternalLink, TriangleAlert } from "lucide-react";
 import type { GitHubPullDetail } from "@shared/github/types";
 import type { GitHubKind } from "@shared/chat/types";
@@ -57,9 +60,17 @@ export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: n
         await githubApi.githubResolveThread(projectId, number, thread.id, resolved);
         refresh();
       },
+      draftKeyOf: (thread) => threadDraftKey(projectId, number, thread.id),
     }),
     [projectId, number, refresh],
   );
+  // PR を読んだら、もうないスレッドへの返信の書きかけを消す（GitHub で消された・外されたスレッド）
+  const threads = data && isPull(data) ? data.review_threads : null;
+  useEffect(() => {
+    if (!threads) return;
+    const ids = threads.map((t) => t.id);
+    for (const key of staleThreadKeys(storedIds(storage.settings.commentDraft), projectId, number, ids)) writeSetting(storage.settings.commentDraft(key), "");
+  }, [threads, projectId, number]);
   const setLabels = (labels: string[]) =>
     void githubApi
       .githubSetLabels(projectId, number, labels)

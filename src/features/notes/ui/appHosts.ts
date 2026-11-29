@@ -4,7 +4,7 @@ import type { AppHost } from "@/foundation/ui/shell/points";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import { openNoteFromChat } from "./openNote";
-import { forgetNoteChatStartDrafts } from "./chat/noteChatStartDraft";
+import { forgetNoteDrafts } from "./chat/noteChatStartDraft";
 import { followMovedNote } from "./tree/useNoteActions";
 import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
 import { storage } from "./storage";
@@ -23,9 +23,9 @@ function useNoteChangeFollow() {
   useEffect(() => {
     const offNotes = onServerEvent("notes", (e) => {
       if (e.moved) followMovedNote(e.project_id, e.moved.from, e.moved.to, e.moved.to_project_id);
-      if (e.trashed) forgetNoteChatStartDrafts(e.project_id, e.trashed);
+      if (e.trashed) forgetNoteDrafts(e.project_id, e.trashed);
     });
-    const offDeleted = onServerEvent("project_deleted", (e) => forgetNoteChatStartDrafts(e.id));
+    const offDeleted = onServerEvent("project_deleted", (e) => forgetNoteDrafts(e.id));
     return () => {
       offNotes();
       offDeleted();

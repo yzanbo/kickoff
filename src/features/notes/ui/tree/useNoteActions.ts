@@ -17,7 +17,7 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { createOncePerMove, foldersAfterTransfer, noteMoveKey } from "./noteMoveModel";
 import { isCommonProjectId } from "@/features/projects/ui";
-import { moveNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
+import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
 /** 新しく作るノート・フォルダの仮の名前（作ったらすぐ一覧で名前を変えてもらう。Finder の「名称未設定フォルダ」と同じ）。ノートは頭に作った日の日付を付ける（datedNoteName） */
 const UNTITLED_NOTE = "無題のノート";
@@ -237,7 +237,7 @@ export function followMovedNote(projectId: number, from: string, to: string, toP
   }
   // 開いているタブも付け替える（ノートのタブの右・右サイドバー・チャットの右の欄）
   mapTabs("note", movedNoteTab(projectId, from, to, toProjectId));
-  // まだチャットのないノートのチャットの最初の指示の書きかけも、動かした先のノートに付け替える
-  moveNoteChatStartDrafts({ projectId, from, to, toProjectId });
+  // ノート本文と、まだチャットのないノートのチャットの最初の指示の書きかけも、動かした先のノートに付け替える
+  moveNoteDrafts({ projectId, from, to, toProjectId });
   postWindowMessage("noteMoved", { projectId, from, toProjectId, to });
 }

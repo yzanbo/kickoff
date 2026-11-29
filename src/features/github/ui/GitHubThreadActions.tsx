@@ -13,8 +13,8 @@ import { storage } from "./storage";
  * 返信の書きかけはスレッドごとに残し、書きかけがあれば書く欄を開いたまま戻す（送った・「やめる」で消す）
  */
 export function GitHubThreadActions({ thread }: { thread: GitHubReviewThread }) {
-  const { threadActions: actions, place } = useGitHubDetailContext();
-  const draftKey = `${place.projectId ?? "none"}:thread:${thread.id}`;
+  const actions = useGitHubDetailContext().threadActions;
+  const draftKey = actions?.draftKeyOf(thread) ?? "";
   const [text, setText] = useSetting(storage.settings.commentDraft(draftKey));
   const [writingNow, setWriting] = useState(false);
   const writing = writingNow || text !== "";
