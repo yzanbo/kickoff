@@ -11,6 +11,7 @@
 
 ## 決まり
 
+- 預かった指示の書き直しは `heldEdit`（文と添付は `heldEditText`・`heldEditAttachments`）に残し、保存・やめる・チャットを消したら消す。
 - 圧縮指示の書きかけは `promptDraft`（範囲:種類）。戻したら `UnsavedDraftNote`、保存・保存した文に戻すで消す。
 - 圧縮の終わりは null・`compact_boundary`・作業の終わりだけで見る（`requesting` では外さない）。始めた時刻ときっかけは終わるまで変えない。
 - 手で圧縮する実行は発言・結果を残さず、回数・未読に数えず、作業中の操作を渡さない。作業中なら予約（`@shared/chat/outbox` の `reserve`）。

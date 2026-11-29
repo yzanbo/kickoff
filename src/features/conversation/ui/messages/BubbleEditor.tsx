@@ -4,11 +4,17 @@ import { MessageField, useMessageField } from "@/features/composer/ui";
 
 /** 吹き出しの中の書き直しの欄（Enter で送り直す・Shift+Enter で改行・Esc でやめる）。onSend は確かめてやめたら false */
 export function BubbleEditor({
+  memoryKey,
+  focusOnOpen,
   text,
   onChange,
   onCancel,
   onSend,
 }: {
+  /** 欄の鍵（離れる前に書いていたら、戻ったときにピントとキャレットを戻す） */
+  memoryKey: string;
+  /** この画面で開いたばかり（文の終わりにピントを置く） */
+  focusOnOpen: boolean;
   text: string;
   onChange: (text: string) => void;
   onCancel: () => void;
@@ -24,7 +30,7 @@ export function BubbleEditor({
     });
   };
   // 開いたら文の終わりから書き始める（音声入力はない）
-  const field = useMessageField({ value: text, onChange, onSubmit: () => void send(), onCancel, voice: false, focusEnd: true });
+  const field = useMessageField({ value: text, onChange, onSubmit: () => void send(), onCancel, voice: false, focusEnd: focusOnOpen, memoryKey });
   return (
     <div className="bubble-editor">
       <MessageField field={field} rows={Math.min(12, Math.max(2, text.split("\n").length))} aria-label="発言を書き直す" />

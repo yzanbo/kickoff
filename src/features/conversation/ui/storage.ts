@@ -1,5 +1,5 @@
 // conversation の画面の保存（キーは kickoff:conversation:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { choice, defineSettings, family, flag, json, list, text } from "@/foundation/ui/storage";
+import { choice, defineSettings, draftText, family, flag, json, list, text } from "@/foundation/ui/storage";
 import { parseAttachments } from "@shared/chat/storedAttachments";
 import type { Attachment } from "@shared/chat/types";
 import { NO_APPROVAL_DRAFTS, parseApprovalDrafts } from "./storedApprovalDrafts";
@@ -27,6 +27,8 @@ export const storage = defineSettings("conversation", {
   newChildAttachments: family(json(parseAttachments, NO_ATTACHMENTS, (v) => v.length === 0), { ids: true }),
   /** 親のチャットごとの、新しい子チャットで選び直した AI と会話を引き継ぐか（選んでいなければ省く。文と一緒に残し、作ったら消す） */
   newChildChoice: family(json(parseChildChoice, NO_CHILD_CHOICE, (v) => v.provider === undefined && v.inherit === undefined), { ids: true }),
+  /** 送った発言の書き直し（キーは「チャット:発言の ID」。ある = 書き直しの欄を開いている。送り直した・やめた・チャットを消したら消す。messages/UserMessage.tsx） */
+  bubbleEdit: family(draftText(), { ids: true }),
   approvalDraft: family(json(parseApprovalDrafts, NO_APPROVAL_DRAFTS, (v) => Object.keys(v).length === 0), { ids: true }),
   /** 会話の横幅を広げるか（どのチャットでも同じ。初めは広げる） */
   wide: flag(true),

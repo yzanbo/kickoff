@@ -5,6 +5,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { AttachmentChips } from "@/features/attachments/ui";
 import { AttachButton, MessageField, PendingFileChips, PLAIN_SUBMIT, useDraftFiles, useMessageField } from "@/features/composer/ui";
+import { queuedFilesDraft } from "./queuedEditDrafts";
 
 /**
  * 送信待ちの指示を書き直す欄（Enter で保存・⌘Enter で保存していま送る（チャット欄の「いま」と同じ。作業中なら止めずにいまのやり取りに足す）・
@@ -15,6 +16,8 @@ import { AttachButton, MessageField, PendingFileChips, PLAIN_SUBMIT, useDraftFil
  */
 export function QueuedEditor({
   id,
+  chatId,
+  focusOnOpen,
   index,
   withGrip,
   busy,
@@ -29,6 +32,9 @@ export function QueuedEditor({
 }: {
   /** 書き直している指示の ID（いくつも開いているとき、開いたばかりの欄を見えるところへ動かすのに使う） */
   id: string;
+  chatId: number;
+  /** この画面で開いたばかり（文の終わりにピントを置く。戻ったときに開いていた欄は、離れる前にピントがあったときだけ戻す） */
+  focusOnOpen: boolean;
   /** 送る順番（0 から。ほかの行と同じく番号を出す） */
   index: number;
   /** ほかの行につまみの印があるか（あれば同じ幅を空けて、番号の位置をそろえる） */
@@ -48,7 +54,9 @@ export function QueuedEditor({
   onSaveAndSend: (attachments: Attachment[]) => void;
   onCancel: () => void;
 }) {
-  const files = useDraftFiles();
+  // 足した添付は書き直しの書きかけに残す（欄が外れても戻し、アップロードの途中で外れても終わった分を入れる）
+  const filesDraft = queuedFilesDraft(chatId, id);
+  const files = useDraftFiles(filesDraft);
   // アップロードの途中は保存しない（足した添付が抜け落ちないように）
   const save = (send = false) => {
     if (files.uploading) return;
@@ -58,8 +66,8 @@ export function QueuedEditor({
   };
   // Enter で保存・⌘Enter で保存していま送る（チャット欄の ⌘Enter =「いま」と同じ）・Esc でやめる。
   // ⌘ を押している間は、⌘Enter で使われる「保存していま送る」のボタンを光らせる
-  // 開いたら文の終わりから書き始める
-  const field = useMessageField({ value: text, onChange, onSubmit: ({ meta }) => save(meta), onCancel, focusEnd: true });
+  // 開いたら文の終わりから書き始める（離れる前に書いていたら、戻ったときにピントとキャレットを戻す）
+  const field = useMessageField({ value: text, onChange, onSubmit: ({ meta }) => save(meta), onCancel, focusEnd: focusOnOpen, memoryKey: filesDraft.id });
   const sendLabel = busy ? "保存していま送る（止めずに、いまのやり取りに足す）" : "保存していま送る";
   const hasAttachments = attachments.length > 0 || files.files.length > 0;
   return (
