@@ -1,5 +1,9 @@
 import "./NewIssueDialog.css";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { writeSetting } from "@/foundation/ui/storage";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
+import { storage } from "./storage";
 import { X } from "lucide-react";
 import { githubApi } from "@/features/github/ui/api/github";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -18,13 +22,29 @@ export const openNewIssue = (projectId: number, opts: { body?: string; onCreated
 /**
  * 新しい issue（GitHub タブの「新しい issue」と、ノート・チャットの発言の右クリックの「issue にする」から）:
  * 題名・本文（Markdown。書く｜プレビュー）・ラベル・担当を決めて、プロジェクトの連携先に作る。「issue にする」は選んだ文か全体を本文に入れておき、作る前に直せる。
- * 作ったら onCreated（GitHub タブはその issue を開く）。連携先が使えなければ、その理由を出して作らせない
+ * 作ったら onCreated（GitHub タブはその issue を開く）。連携先が使えなければ、その理由を出して作らせない。
+ * 題名と本文の書きかけはプロジェクトごとに残し（閉じずに画面ごと外れた・開き直したときに戻す）、作った・やめた（閉じた）ら消す
  */
 export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: { projectId: number; initialBody: string; onCreated?: (number: number) => void; onClose: () => void }) {
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
   const connection = useGitHubConnection(projectId);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState(initialBody);
+  const [title, setTitle] = useSetting(storage.settings.newIssueTitle(projectId));
+  const [body, setBody] = useSetting(storage.settings.newIssueBody(projectId));
+  // 「issue にする」で渡された文は、残っていた書きかけの後ろに足す（開いたときに 1 回だけ）
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || !initialBody) return;
+    seeded.current = true;
+    setBody(body.trim() ? `${body.replace(/\s+$/, "")}\n\n${initialBody}` : initialBody);
+  }, [initialBody, body, setBody]);
+  const titleRef = useRef<HTMLInputElement>(null);
+  useFieldMemory(`issue:${projectId}:title`, titleRef);
+  /** 閉じたら（作った・やめた・Esc）書きかけを残さない */
+  const closed = () => {
+    writeSetting(storage.settings.newIssueTitle(projectId), "");
+    writeSetting(storage.settings.newIssueBody(projectId), "");
+    onClose();
+  };
   const [labels, setLabels] = useState<string[]>([]);
   const [assignees, setAssignees] = useState<string[]>([]);
   const action = useAction();
@@ -55,7 +75,7 @@ export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: {
     ));
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog github-new-issue" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog github-new-issue" onClose={closed}>
       <form
         className="app-dialog-body"
         onSubmit={(e) => {
@@ -67,11 +87,11 @@ export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: {
         {reason && <ErrorText message={reason} />}
         <label className="field">
           <span className="field-label">題名</span>
-          <input type="text" value={title} autoFocus placeholder="何が起きているか・やりたいこと" onChange={(e) => setTitle(e.target.value)} maxLength={256} />
+          <input ref={titleRef} type="text" value={title} autoFocus placeholder="何が起きているか・やりたいこと" onChange={(e) => setTitle(e.target.value)} maxLength={256} />
         </label>
         <div className="field">
           <span className="field-label">本文</span>
-          <GitHubMarkdownField value={body} onChange={setBody} label="本文" placeholder="詳しいこと（Markdown）" onSubmit={submit} minRows={8} />
+          <GitHubMarkdownField value={body} onChange={setBody} memoryKey={`issue:${projectId}:body`} label="本文" placeholder="詳しいこと（Markdown）" onSubmit={submit} minRows={8} />
         </div>
         <div className="github-new-issue-pickers">
           <GitHubLabelPicker projectId={projectId} selected={labels} onCommit={setLabels} disabled={!ready} />

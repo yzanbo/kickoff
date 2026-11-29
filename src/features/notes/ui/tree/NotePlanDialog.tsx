@@ -9,10 +9,15 @@ import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { alert } from "@/foundation/ui/kit/ask";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { writeSetting } from "@/foundation/ui/storage";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
+import { storage } from "@/features/notes/ui/storage";
 
 /**
  * ノートのタブの「AI でフォルダを整理」: 頼み（空ならおまかせ）→ AI の整理案（名前の変更・ほかのフォルダへの移動。理由つき）を、
- * チェックの一覧で見せる（初めはすべて選ぶ）→ 選んだものだけを動かす（onApply。消す・中身を書き換える案は出ない）。動かすまでノートは変わらない
+ * チェックの一覧で見せる（初めはすべて選ぶ）→ 選んだものだけを動かす（onApply。消す・中身を書き換える案は出ない）。動かすまでノートは変わらない。
+ * 頼みの書きかけはプロジェクトごとに残し（閉じずに画面ごと外れた・開き直したときに戻す）、閉じたら（動かした・やめた・Esc）消す
  */
 export function NotePlanDialog({
   projectId,
@@ -24,12 +29,17 @@ export function NotePlanDialog({
   onClose: () => void;
 }) {
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
-  const [instruction, setInstruction] = useState("");
+  const [instruction, setInstruction] = useSetting(storage.settings.planInstruction(projectId));
   const [plan, setPlan] = useState<NotePlan | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const instructionRef = useRef<HTMLTextAreaElement>(null);
+  useFieldMemory(`notePlan:${projectId}`, instructionRef);
+  const closed = () => {
+    writeSetting(storage.settings.planInstruction(projectId), "");
+    onClose();
+  };
 
   // 案を作る間は頼みを書き換えられない（disabled）。無効にすると入力欄からフォーカスが外れるので、
   // 終わって頼みの欄が残る（失敗・案がない）ときは、書き直せるように戻す
@@ -72,7 +82,7 @@ export function NotePlanDialog({
   const hasMoves = moves.length > 0;
 
   return (
-    <dialog ref={dialogRef} className="dialog floating app-dialog note-plan-dialog" onClose={onClose}>
+    <dialog ref={dialogRef} className="dialog floating app-dialog note-plan-dialog" onClose={closed}>
       <form
         className="app-dialog-body"
         onSubmit={(e) => {

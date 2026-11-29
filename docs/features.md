@@ -324,6 +324,7 @@
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
 | RUN-022 | 止まった作業を再開するか確かめる | conversation | M |
+| RUN-064 | 長い文の欄（圧縮指示・定型文・概要・コミット・GitHub・issue・整理の頼み）の書きかけを残す | 土台:ui | T:savedDraft,snippetDraft,draftCleanup |
 | RUN-063 | 質問・拒否・新しい子チャット・ノートのチャットの最初の書きかけとキャレットを、画面を離れても残す | conversation | T:storedApprovalDrafts,storedChildChoice,noteChatStartKey |
 
 ### 送信待ち

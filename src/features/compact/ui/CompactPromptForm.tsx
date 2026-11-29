@@ -5,6 +5,9 @@ import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { COMPACT_PROMPT_KINDS, COMPACT_PROMPT_SWITCH } from "./compactPromptKinds";
 import type { CompactPromptKind } from "@shared/chat/prompts";
 import { useCompactPrompt } from "./useCompactPrompt";
+import { useRef } from "react";
+import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
+import { UnsavedDraftNote } from "@/foundation/ui/kit/UnsavedDraftNote";
 
 /** 種類ごとの説明（何のための指示で、いつ送るか） */
 const DESCRIPTIONS: Record<CompactPromptKind, string> = {
@@ -18,7 +21,10 @@ const DESCRIPTIONS: Record<CompactPromptKind, string> = {
  * 文の上のオン / オフは、押したらすぐ保存する（オフでも文は残し、送らないだけ。文の保存は下の「保存」）
  */
 export function CompactPromptForm({ kind, projectId }: { kind: CompactPromptKind; projectId: number | null }) {
-  const { enabled, setEnabled, draft, setDraft, dirty, save, submit } = useCompactPrompt(kind, projectId);
+  const { enabled, setEnabled, draft, setDraft, dirty, save, submit, unsaved, discard, memoryKey } = useCompactPrompt(kind, projectId);
+  // 離れる前に書いていたら、戻ったときにピントとキャレットを戻す
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  useFieldMemory(memoryKey, textRef);
   const { label, placeholder } = COMPACT_PROMPT_KINDS[kind];
 
   return (
@@ -38,7 +44,8 @@ export function CompactPromptForm({ kind, projectId }: { kind: CompactPromptKind
           onChange={(v) => setEnabled(v === "on")}
         />
         <Field label={projectId === null ? `すべてのプロジェクトの${label}` : `このプロジェクトの${label}`} help={`空にすると送りません。送った指示は、会話に「${label}」の札付きの自分の発言として残ります。`}>
-          <textarea rows={4} value={draft} maxLength={COMPACT_PROMPT_MAX} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} />
+          {unsaved && <UnsavedDraftNote onDiscard={discard} />}
+          <textarea ref={textRef} rows={4} value={draft} maxLength={COMPACT_PROMPT_MAX} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} />
         </Field>
         <SaveActions save={save} disabled={!dirty} onSave={submit} />
       </div>

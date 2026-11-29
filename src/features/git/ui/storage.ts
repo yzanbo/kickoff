@@ -1,7 +1,9 @@
 // git の画面の保存（キーは kickoff:git:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { defineSettings, family, flag, number, record } from "@/foundation/ui/storage";
+import { defineSettings, family, flag, number, record, text } from "@/foundation/ui/storage";
 
 export const storage = defineSettings("git", {
+  /** 作業場所ごとの、コミットのメッセージの書きかけ（キーは「プロジェクト:ワークツリーのフォルダ」。コミットした・空にした・プロジェクトを消したら消す。useCommitActions.ts） */
+  commitMessage: family(text(), { ids: true }),
   /** 変更の一覧を木で出すか */
   changesTree: flag(true),
   /** コミットの詳細の変わったファイルを一覧で出すか（初めは木） */

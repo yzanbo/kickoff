@@ -1,4 +1,6 @@
-// 拡張点への登録（app/renderer/registry.ts が読む）: 入力欄の定型文の帯と、入力欄の右クリックの帯の表示・非表示・プロジェクトの設定の「定型文」の節
+// 拡張点への登録（app/renderer/registry.ts が読む）: 入力欄の定型文の帯と、入力欄の右クリックの帯の表示・非表示・プロジェクトの設定の「定型文」の節・書きかけの片付け
+import { appHosts } from "@/foundation/ui/shell/points";
+import { snippetsHosts } from "./appHosts";
 import { composerSlots } from "@/features/composer/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { projectSnippetsSection } from "./settingsSections";
@@ -11,4 +13,5 @@ export const contributes = [
   // アプリの設定の節・欄
   settingsSections.item(snippetsAppSection),
   settingsItems.item(snippetBarItem),
+  ...snippetsHosts.map((h) => appHosts.item(h)),
 ];

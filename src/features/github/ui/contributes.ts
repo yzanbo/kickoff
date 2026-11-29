@@ -1,4 +1,6 @@
 // github が拡張点に出すもの（app/renderer/registry.ts が入れる）
+import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
+import { storage } from "./storage";
 import { messageActions, type MessageMenuContext } from "@/features/conversation/ui";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { lazyPart } from "@/foundation/ui/points";
@@ -18,6 +20,8 @@ import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { githubDescriber } from "./viewDescriber";
 
 export const contributes = [
+  // 消したプロジェクトのコメント・issue の書きかけを片付ける
+  appHosts.item(projectDraftCleanup("github.draftCleanup", [storage.settings.commentDraft, storage.settings.newIssueTitle, storage.settings.newIssueBody])),
   openTargets.item(githubItemTarget),
   openTargets.item(ciRunTarget),
   projectViews.item(githubView),

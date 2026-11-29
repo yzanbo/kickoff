@@ -5,6 +5,8 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { isKey } from "@/foundation/ui/lib/keys";
 import type { CommitActions } from "./useCommitActions";
+import { useRef } from "react";
+import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
 
 /**
  * 「変更」の上のコミットの欄（VS Code と同じ）。メッセージ（書いた分だけ伸びる 1 行の欄）を書いて「コミット」（⌘Enter）。右の ▾ で
@@ -12,11 +14,15 @@ import type { CommitActions } from "./useCommitActions";
  * リモートより進んでいれば「プッシュ」、追いかけるブランチがまだなければ「ブランチを公開」、遅れていれば「プル」を下に出す
  */
 export function CommitBox({ status, actions }: { status: Extract<GitStatus, { repo: true }>; actions: CommitActions }) {
-  const { message, setMessage, busy, canCommit, canPush, publish, commit, push, pull } = actions;
+  const { message, setMessage, draftKey, busy, canCommit, canPush, publish, commit, push, pull } = actions;
+  // 離れる前に書いていたら、戻ったときにピントとキャレットを戻す
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  useFieldMemory(draftKey, messageRef);
   const menu = useContextMenu({ align: "end" });
   return (
     <div className="commit-box">
       <textarea
+        ref={messageRef}
         className="commit-message"
         rows={1}
         placeholder={`メッセージ (⌘Enter で "${status.branch ?? "いまのブランチ"}" にコミット)`}

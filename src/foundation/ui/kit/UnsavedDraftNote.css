@@ -1,0 +1,10 @@
+/* ==== 保存していない書きかけの印（UnsavedDraftNote） ==== */
+@layer ui {
+  .unsaved-draft-note {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    margin: 0;
+    color: var(--state-needs-input);
+  }
+}

@@ -58,6 +58,8 @@ export function useGitStatus(ref: WorkplaceRef, { active = false }: { active?: b
   /** 衝突したファイルを解く（こちらの版・取り込む側の版・いまの中身で解決済み） */
   const resolve = (path: string, how: GitConflictResolution) => apply(gitApi("POST /api/projects/:projectId/git/resolve", { ...workdirInput(ref), body: { path, how } }));
   return {
+    /** 作業場所の名前（「プロジェクト:ワークツリーのフォルダ」。コミットのメッセージの書きかけのキーなど） */
+    workplace: key,
     status: value,
     error: fetchError ?? state.error,
     loading: state.loading,

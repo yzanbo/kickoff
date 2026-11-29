@@ -6,6 +6,7 @@ import { alert } from "@/foundation/ui/kit/ask";
 import { errorMessage } from "@shared/foundation/errors";
 import { projectsApi } from "@/features/projects/ui/api/projects";
 import { CommitInput } from "@/foundation/ui/kit/CommitInput";
+import { storage } from "@/features/projects/ui/storage";
 import { Field } from "@/foundation/ui/kit/Field";
 import { changeProjectFolder } from "@/features/projects/ui/changeProjectFolder";
 import { GIT_FEATURES, startProjectGit } from "@/features/projects/ui/GitInitNotice";
@@ -32,7 +33,7 @@ export function BasicInfo() {
         <h2>基本情報</h2>
         <div className="form">
           <Field label="概要" help="共通のチャットで、AI にいつも守ってほしいこととして渡します。">
-            <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} onCommit={(description) => save({ description })} />
+            <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
           </Field>
         </div>
       </section>
@@ -49,7 +50,7 @@ export function BasicInfo() {
         </Field>
         {/* 概要の欄は、空なら 2 行の高さで、書いた分だけ伸ばす（field-sizing）。ないは null（空で保存するとコアが null にそろえる） */}
         <Field label="概要" help="このプロジェクトのチャットで、AI にプロジェクトの説明として渡します。">
-          <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} onCommit={(description) => save({ description })} />
+          <CommitInput multiline className="project-description" rows={2} value={project.description ?? ""} draft={storage.settings.descriptionDraft(project.id)} onCommit={(description) => save({ description })} />
         </Field>
         <FolderRow project={project} />
         {settingsItemsOf("basic").map(({ id, Component }) => (

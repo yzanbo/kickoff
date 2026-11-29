@@ -6,6 +6,8 @@ import { onServerEvent } from "@/foundation/ui/api/events";
 import { openNoteFromChat } from "./openNote";
 import { forgetNoteChatStartDrafts } from "./chat/noteChatStartDraft";
 import { followMovedNote } from "./tree/useNoteActions";
+import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
+import { storage } from "./storage";
 
 /** 別ウィンドウ（チャット・ノートの「ノートで開く」）から頼まれたノートを、このウィンドウで開く */
 function useNoteWindowMessages() {
@@ -34,4 +36,5 @@ function useNoteChangeFollow() {
 export const notesHosts: AppHost[] = [
   { id: "notes.windowMessages", windows: "main", useEffect: useNoteWindowMessages },
   { id: "notes.changeFollow", windows: "main", useEffect: useNoteChangeFollow },
+  projectDraftCleanup("notes.draftCleanup", [storage.settings.planInstruction]),
 ];

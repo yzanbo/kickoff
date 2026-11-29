@@ -4,6 +4,8 @@ export { defineSettings, family, single } from "./groups";
 export { namedViews, type StoredView } from "./namedViews";
 export {
   choice,
+  clearStoredIds,
+  draftText,
   flag,
   json,
   list,

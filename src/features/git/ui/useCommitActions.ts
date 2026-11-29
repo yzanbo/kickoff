@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { storage } from "./storage";
 import type { GitStatus } from "@shared/git/types";
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import { confirm } from "@/foundation/ui/kit/ask";
@@ -14,10 +15,11 @@ export type CommitActions = ReturnType<typeof useCommitActions>;
 
 /**
  * 「変更」のコミット・プッシュ・プルの状態と操作（コミットの欄 CommitBox と、見出しの ✓・「…」のメニューで共通。メッセージもここで持つ）。
+ * メッセージの書きかけは作業場所ごとに残す（画面を替える・開き直すでも消えない。コミットしたら消す）。
  * ステージしたものがなければ、すべてステージしてコミットするか確かめる。修正（amend）でプッシュ済みのコミットを書き直すときも確かめる
  */
 export function useCommitActions({ status, git, action }: { status: Extract<GitStatus, { repo: true }>; git: GitStatusController; action: ActionState<CommitBusy> }) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useSetting(storage.settings.commitMessage(git.workplace));
   const { busy } = action;
   const changes = [...status.conflicts, ...status.unstaged];
   const canCommit = status.staged.length > 0 || changes.length > 0;
@@ -73,5 +75,5 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
     if (!busy) await action.run("pull", () => git.pull());
   };
 
-  return { message, setMessage, busy, canCommit, canPush, publish, commit, push, pull };
+  return { message, setMessage, draftKey: `commit:${git.workplace}`, busy, canCommit, canPush, publish, commit, push, pull };
 }
