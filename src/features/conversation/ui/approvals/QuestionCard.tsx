@@ -6,6 +6,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { QuestionItem } from "./QuestionItem";
 import { useQuestionForm } from "./useQuestionForm";
+import { approvalFieldDraft } from "./approvalDraftStore";
 
 /**
  * AI からの質問（AskUserQuestion）の枠。選択肢と「その他」（複数行・画像などの添付）で答える（1 問は QuestionItem、状態は useQuestionForm）。
@@ -50,7 +51,7 @@ export function QuestionCard({ approval }: { approval: Approval }) {
           ))}
         </div>
       )}
-      {/* 1 問ずつ・たたんだときも欄は作り直さずに隠す（「その他」の文・添付を残すため） */}
+      {/* 1 問ずつ・たたんだときも欄は作り直さずに隠す（アップロードの途中の添付を落とさないため。書いたものはカードが外れても店に残る） */}
       {questions.map((q, index) => (
         <QuestionItem
           key={q.question}
@@ -61,6 +62,7 @@ export function QuestionCard({ approval }: { approval: Approval }) {
           stepped={stepped}
           hidden={folded || (stepped && index !== current)}
           entry={form.entries[index]}
+          filesDraft={approvalFieldDraft(approval.chat_id, approval.id, index)}
           dispatch={f.dispatch}
           onSubmit={stepped ? f.next : f.answer}
         />

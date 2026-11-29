@@ -1,6 +1,8 @@
-// 質問のカードの状態（純粋）: いまの質問・たたんだか・質問ごとの入力と図を見ている選択肢。入力は質問の位置をキーに持つ
+// 質問のカードの状態（純粋）: いまの質問・たたんだか・質問ごとの入力と図を見ている選択肢。入力は質問の位置をキーに持つ。
+// 残すのは storedApprovalDrafts.ts の QuestionDraft（図を見ている選択肢とアップロードの途中は画面を開いている間だけ = QuestionLive）
 import type { Question } from "@shared/chat/approvalTypes";
 import { OTHER, type OtherFiles, type QuestionPick } from "./questionAnswers";
+import type { QuestionDraft } from "@/features/conversation/ui/storedApprovalDrafts";
 
 /** 1 問の入力と、図を見ている選択肢（乗せた・ピントのある選択肢のラベル） */
 export interface QuestionEntry extends QuestionPick {
@@ -56,6 +58,10 @@ function toggle(form: QuestionForm, index: number, label: string, { questions, s
   return stepped && !q.multiSelect && label !== OTHER && index < questions.length - 1 ? { ...next, step: index + 1 } : next;
 }
 
+/** 添付を足した・アップロードし始めた（前になかった添付があるか、アップロードの途中） */
+const filesGrew = (before: OtherFiles | null, after: OtherFiles): boolean =>
+  after.uploading || after.attachments.some((a) => !before?.attachments.some((b) => b.id === a.id));
+
 /** 「その他」を選ぶ（選んでいなければ。1 つ選ぶ質問ではほかの選択を外す） */
 const pickOther = (e: QuestionEntry, q: Question): QuestionEntry =>
   e.selected.includes(OTHER) ? e : { ...e, selected: q.multiSelect ? [...e.selected, OTHER] : [OTHER] };
@@ -68,9 +74,12 @@ export function reduceQuestionForm(form: QuestionForm, action: QuestionFormActio
       return withEntry(form, action.index, (e) => ({ ...e, other: action.text }));
     case "files": {
       const q = ctx.questions[action.index];
-      // ドラッグで添付したとき（欄に入らずに添付した）も「その他」を選ぶ（選ばないと添付が回答に入らない）
-      const picks = q && (action.files.attachments.length > 0 || action.files.uploading);
-      return withEntry(form, action.index, (e) => (picks ? pickOther({ ...e, files: action.files }, q) : { ...e, files: action.files }));
+      // ドラッグで添付したとき（欄に入らずに添付した）も「その他」を選ぶ（選ばないと添付が回答に入らない）。
+      // 残していた添付を欄に戻しただけのときは選び直さない（複数選ぶ質問で外した「その他」を、画面に戻るたびに選ばないように）
+      return withEntry(form, action.index, (e) => {
+        const next = { ...e, files: action.files };
+        return q && filesGrew(e.files, action.files) ? pickOther(next, q) : next;
+      });
     }
     case "peek":
       return withEntry(form, action.index, (e) => (e.peek === action.label ? e : { ...e, peek: action.label }));
@@ -92,3 +101,41 @@ export function keyPick(key: string, form: QuestionForm, ctx: QuestionFormContex
   if (!/^[1-9]$/.test(key) || !option) return null;
   return { type: "toggle", index: current, label: option.label };
 }
+
+/** 画面を開いている間だけ持つもの（質問の位置の順の、図を見ている選択肢と「その他」の添付をアップロードしている途中か） */
+export interface QuestionLive {
+  peeks: readonly (string | null)[];
+  uploading: readonly boolean[];
+}
+
+export const NO_QUESTION_LIVE: QuestionLive = { peeks: [], uploading: [] };
+
+/** 残した書きかけ（なければ undefined）と、画面を開いている間だけのものから、カードの状態を作る */
+export function questionFormOf(draft: QuestionDraft | undefined, live: QuestionLive): QuestionForm {
+  const count = Math.max(draft?.entries.length ?? 0, live.peeks.length, live.uploading.length);
+  const entries = Array.from({ length: count }, (_, i): QuestionEntry | undefined => {
+    const stored = draft?.entries[i] ?? null;
+    const peek = live.peeks[i] ?? null;
+    const uploading = live.uploading[i] ?? false;
+    if (!stored && peek === null && !uploading) return undefined;
+    const attachments = stored?.attachments ?? [];
+    return { selected: stored?.selected ?? [], other: stored?.other ?? "", files: attachments.length > 0 || uploading ? { attachments, uploading } : null, peek };
+  });
+  return { step: draft?.step ?? 0, folded: draft?.folded ?? false, entries };
+}
+
+/** カードの状態から残す書きかけ（添付はアップロードできたものだけ） */
+export function questionDraftOf(form: QuestionForm): QuestionDraft {
+  return {
+    kind: "question",
+    step: form.step,
+    folded: form.folded,
+    entries: form.entries.map((e) => (e ? { selected: [...e.selected], other: e.other, attachments: [...(e.files?.attachments ?? [])] } : null)),
+  };
+}
+
+/** カードの状態から、画面を開いている間だけ持つもの */
+export const questionLiveOf = (form: QuestionForm): QuestionLive => ({
+  peeks: form.entries.map((e) => e?.peek ?? null),
+  uploading: form.entries.map((e) => e?.files?.uploading ?? false),
+});

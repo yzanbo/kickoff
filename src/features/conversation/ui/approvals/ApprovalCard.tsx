@@ -1,11 +1,13 @@
 import "./ApprovalCard.css";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import type { Approval } from "@shared/chat/approvalTypes";
 import { REMEMBER_SCOPE_LABELS } from "@shared/ai/approvals";
 import { toolText } from "@/features/chat/ui";
 import { QuestionCard } from "./QuestionCard";
 import { ApprovalDenyForm } from "./ApprovalDenyForm";
 import { useResolve } from "./useResolveApproval";
+import { approvalFieldDraft, useApprovalDraft, writeApprovalDraft } from "./approvalDraftStore";
+import { patchDenyDraft } from "@/features/conversation/ui/storedApprovalDrafts";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useOptionalSubagentNav } from "@/features/chat/ui";
 import { toolRowViewOf } from "@/features/conversation/ui/tools/toolRowViews";
@@ -48,7 +50,7 @@ function ApprovalFrom({ approval }: { approval: Approval }) {
 
 /** 止まった作業を再開するかの確認（通信の切断で自動の再開が続かなかった・使用枠が戻った）: 再開する（もう一度「続けて」を送る）か、やめる（失敗のまま）か */
 function ReconnectCard({ approval }: { approval: Approval }) {
-  const { sending, error, resolve } = useResolve(approval.id);
+  const { sending, error, resolve } = useResolve(approval);
   const usage = approval.kind === "usage_limit";
   return (
     <div className="approval-card card">
@@ -75,8 +77,11 @@ function ReconnectCard({ approval }: { approval: Approval }) {
 }
 
 function PermissionCard({ approval }: { approval: Approval }) {
-  const { sending, error, resolve } = useResolve(approval.id);
-  const [denying, setDenying] = useState(false);
+  const { sending, error, resolve } = useResolve(approval);
+  // 拒否の欄を開いていたかは書きかけと一緒に残す（カードが外れて戻っても、書いていた理由の欄のまま）
+  const draft = useApprovalDraft(approval.chat_id, approval.id);
+  const denying = draft?.kind === "deny" && draft.denying;
+  const setDenying = (open: boolean) => writeApprovalDraft(approval.chat_id, approval.id, (prev) => patchDenyDraft(prev, { denying: open }));
   const description = typeof approval.input.description === "string" ? approval.input.description : approval.description;
   const view = toolRowViewOf(approval.tool_name, approval.input);
 
@@ -94,7 +99,8 @@ function PermissionCard({ approval }: { approval: Approval }) {
         </Suspense>
       </pre>
       {denying ? (
-        <ApprovalDenyForm sending={sending} onBack={() => setDenying(false)} onDeny={(reason) => void resolve({ action: "deny", ...reason })} />
+        // 「戻る」・Esc は選び直すための操作なので、書いた理由と添付は残す（もう一度「拒否…」を押すと戻る。答えたら片付く）
+        <ApprovalDenyForm draft={approvalFieldDraft(approval.chat_id, approval.id, "deny")} sending={sending} onBack={() => setDenying(false)} onDeny={(reason) => void resolve({ action: "deny", ...reason })} />
       ) : (
         <div className="approval-actions">
           <button className="btn btn-primary" disabled={sending} onClick={() => void resolve({ action: "allow" })}>

@@ -2,6 +2,7 @@ import "./QuestionItem.css";
 import { Check, Pencil } from "lucide-react";
 import { hasPreviews } from "@shared/chat/questionPreviews";
 import type { Question } from "@shared/chat/approvalTypes";
+import type { ComposerDraft } from "@/features/composer/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { OTHER, shownPreview } from "./questionAnswers";
 import type { QuestionEntry, QuestionFormAction } from "./questionForm";
@@ -11,7 +12,7 @@ import { QuestionOtherField } from "./QuestionOtherField";
  * 質問のカードの 1 問: 見出し・選択肢（番号の箱。キーの 1〜9 でも選べる）・「その他」の欄・選択肢の図。
  * 選択肢に図（preview）があれば、選択肢の右（狭ければ下）に、乗せた・ピントのある選択肢、なければ選んだ選択肢、どちらもなければ図のある最初の選択肢の図を出す
  */
-export function QuestionItem({ q, index, count, idPrefix, stepped, hidden, entry, dispatch, onSubmit }: {
+export function QuestionItem({ q, index, count, idPrefix, stepped, hidden, entry, filesDraft, dispatch, onSubmit }: {
   q: Question;
   index: number;
   count: number;
@@ -19,6 +20,8 @@ export function QuestionItem({ q, index, count, idPrefix, stepped, hidden, entry
   stepped: boolean;
   hidden: boolean;
   entry: QuestionEntry | undefined;
+  /** 「その他」の添付を残す先（承認の書きかけの店のこの問いの欄） */
+  filesDraft: ComposerDraft;
   dispatch: (action: QuestionFormAction) => void;
   /** 「その他」の欄の Enter（1 問ずつなら次の質問へ、すべて並べているなら回答） */
   onSubmit: () => void;
@@ -75,6 +78,7 @@ export function QuestionItem({ q, index, count, idPrefix, stepped, hidden, entry
           </span>
           <QuestionOtherField
             value={entry?.other ?? ""}
+            filesDraft={filesDraft}
             onFocus={() => !picked.includes(OTHER) && toggle(OTHER)}
             onChange={(text) => dispatch({ type: "other", index, text })}
             onFiles={(files) => dispatch({ type: "files", index, files })}

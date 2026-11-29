@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { Question } from "@shared/chat/approvalTypes";
 import type { Attachment } from "@shared/chat/types";
 import { OTHER } from "./questionAnswers";
-import { currentOf, EMPTY_QUESTION_FORM, keyPick, reduceQuestionForm, type QuestionForm, type QuestionFormAction, type QuestionFormContext } from "./questionForm";
+import { currentOf, EMPTY_QUESTION_FORM, keyPick, NO_QUESTION_LIVE, questionDraftOf, questionFormOf, questionLiveOf, reduceQuestionForm, type QuestionForm, type QuestionFormAction, type QuestionFormContext } from "./questionForm";
 
 const q = (question: string, multiSelect = false, previews = false): Question => ({
   question,
@@ -68,4 +68,46 @@ test("questionForm: キーの 1〜9 は 1 問ずつ・質問が 1 つのとき�
   assert.equal(keyPick("1", EMPTY_QUESTION_FORM, all, noMods), null);
   const one: QuestionFormContext = { questions: [q("一", false, true)], stepped: false };
   assert.deepEqual(keyPick("3", EMPTY_QUESTION_FORM, one, noMods), { type: "toggle", index: 0, label: "C" });
+});
+
+test("questionForm: 残す形は選択・文・アップロードできた添付・位置・たたんだかで、図を見ている選択肢とアップロードの途中は残さない", () => {
+  const file = { id: "a1", name: "a.png" } as Attachment;
+  const f = run(
+    stepped,
+    { type: "toggle", index: 0, label: "B" },
+    { type: "files", index: 1, files: { attachments: [file], uploading: true } },
+    { type: "other", index: 1, text: "メモ" },
+    { type: "peek", index: 2, label: "C" },
+    { type: "fold", folded: true },
+  );
+  const draft = questionDraftOf(f);
+  assert.deepEqual(draft, {
+    kind: "question",
+    step: 1,
+    folded: true,
+    entries: [{ selected: ["B"], other: "", attachments: [] }, { selected: [OTHER], other: "メモ", attachments: [file] }, { selected: [], other: "", attachments: [] }],
+  });
+  // 開き直したら（画面を開いている間だけのものはない）、図を見ている選択肢もアップロードの途中もない状態で戻る
+  const restored = questionFormOf(draft, NO_QUESTION_LIVE);
+  assert.equal(restored.step, 1);
+  assert.equal(restored.folded, true);
+  assert.deepEqual(restored.entries[1], { selected: [OTHER], other: "メモ", files: { attachments: [file], uploading: false }, peek: null });
+  assert.equal(restored.entries[2]?.peek, null);
+  // 欄を作り直す間は、画面を開いている間だけのものを重ねる
+  const live = questionLiveOf(f);
+  assert.deepEqual(live, { peeks: [null, null, "C"], uploading: [false, true, false] });
+  assert.deepEqual(questionFormOf(draft, live).entries[1]?.files, { attachments: [file], uploading: true });
+  assert.deepEqual(questionFormOf(undefined, NO_QUESTION_LIVE), EMPTY_QUESTION_FORM);
+});
+
+test("questionForm: 残していた添付を欄に戻しただけでは「その他」を選び直さない（足した・アップロードし始めたときだけ選ぶ）", () => {
+  const file = { id: "a1", name: "a.png" } as Attachment;
+  // 複数選ぶ質問で添付してから「その他」を外した
+  const unpicked = run(stepped, { type: "files", index: 1, files: { attachments: [file], uploading: false } }, { type: "toggle", index: 1, label: OTHER });
+  assert.deepEqual(unpicked.entries[1]?.selected, []);
+  const restored = questionFormOf(questionDraftOf(unpicked), NO_QUESTION_LIVE);
+  const reported = reduceQuestionForm(restored, { type: "files", index: 1, files: { attachments: [file], uploading: false } }, stepped);
+  assert.deepEqual(reported.entries[1]?.selected, []);
+  const another = { id: "a2", name: "b.png" } as Attachment;
+  assert.deepEqual(reduceQuestionForm(restored, { type: "files", index: 1, files: { attachments: [file, another], uploading: false } }, stepped).entries[1]?.selected, [OTHER]);
 });

@@ -324,6 +324,7 @@
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
 | RUN-022 | 止まった作業を再開するか確かめる | conversation | M |
+| RUN-063 | 質問・拒否の書きかけを、画面を離れても残す | conversation | T:storedApprovalDrafts |
 
 ### 送信待ち
 | ID | 機能 | 持ち主 | 確かめ方 |
