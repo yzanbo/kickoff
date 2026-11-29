@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject, type TextareaHTMLAttributes } from "react";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { useHeldMeta } from "@/foundation/ui/hooks/useHeldMeta";
+import { useFieldMemory, wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
 import { NO_VOICE, useFieldVoice, type FieldBridge } from "./composerSlots";
 import { fieldKeyAction, PLAIN_SUBMIT, submitHowOf, type SubmitHow } from "./messageFieldModel";
 
@@ -19,8 +20,10 @@ export interface MessageFieldInput {
   voice?: boolean;
   /** 声を文字にした文を入れる直前（質問の「その他」を選ぶ） */
   onVoiceInsert?: () => void;
-  /** 開いたら文の終わりにピントを置く */
+  /** 開いたら文の終わりにピントを置く（離れる前のピントとキャレットを戻したときは、そちらを優先する） */
   focusEnd?: boolean;
+  /** 欄の鍵（下書きの残す先など）。渡すと、離れる瞬間にピントがあれば、戻ったときにピントとキャレットを戻す（useFieldMemory） */
+  memoryKey?: string;
   /** 欄の要素（候補・前の発言の呼び出しなど、欄を作る前に要る hooks と分け合うとき。省けば中で作る） */
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   /** 欄からピントが出ても ⌘ の光りを消さない（チャット欄。枠の外へ出たときに呼ぶ側が消す） */
@@ -34,7 +37,7 @@ export interface MessageFieldInput {
  * 欄は MessageField に渡し、マイクのボタン（voice.button）・失敗の文（voice.error）は呼ぶ側が置く
  */
 export function useMessageField(input: MessageFieldInput) {
-  const { value, onChange, onSubmit, onCancel, metaShift = false, voice: voiceOn = true, focusEnd = false, keepHeldOnBlur = false } = input;
+  const { value, onChange, onSubmit, onCancel, metaShift = false, voice: voiceOn = true, focusEnd = false, keepHeldOnBlur = false, memoryKey } = input;
   const ownRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = input.textareaRef ?? ownRef;
   const held = useHeldMeta();
@@ -71,10 +74,12 @@ export function useMessageField(input: MessageFieldInput) {
   };
   const slotVoice = useFieldVoice(bridge);
   const voice = voiceOn ? slotVoice : NO_VOICE;
-  // 開いたら文の終わりから書き始める
+  // 離れる前にこの欄で書いていたら、ピントとキャレットを戻す（下の「文の終わりから」より先に）
+  useFieldMemory(memoryKey, textareaRef);
+  // 開いたら文の終わりから書き始める（離れる前のキャレットを戻したときは動かさない）
   useLayoutEffect(() => {
     const el = textareaRef.current;
-    if (!focusEnd || !el) return;
+    if (!focusEnd || !el || (memoryKey && wasFieldRestored(memoryKey))) return;
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);

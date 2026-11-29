@@ -15,6 +15,7 @@ import { draftScope } from "@/features/panel/ui";
 import type { SidePanelHandle } from "@/features/chat/ui";
 import { useProjects, useIsCommonProject, ProjectPicker } from "@/features/projects/ui";
 import { groupNameIn, useGroups, GroupPicker } from "@/features/groups/ui";
+import { wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
 
 /** 送る前の新しいチャットには、読み上げる返答がまだない */
 const NO_REPLIES: VoiceReply[] = [];
@@ -87,7 +88,8 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   const focusOnce = useEffectEvent(() => {
     if (!ready || focused.current) return;
     focused.current = true;
-    if (visible && (saved.text || seed)) focusDraft(draft, { end: true });
+    // 離れる前のピントとキャレットを入力欄が戻したときは、そちらを優先する（文の終わりへ動かさない）
+    if (visible && (saved.text || seed) && !wasFieldRestored(draft.id)) focusDraft(draft, { end: true });
   });
   useEffect(() => {
     focusOnce();

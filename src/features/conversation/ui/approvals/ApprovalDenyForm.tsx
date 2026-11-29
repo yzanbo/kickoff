@@ -10,7 +10,14 @@ import { denyFormModel } from "./denyFormModel";
  * 添付はコアが理由の文にパスを書き添えて AI に渡し、AI は Read ツールで読む（質問の「その他」と同じ）。
  * 理由と添付は承認の書きかけの店（draft）に残し、欄が外れても・「戻る」で閉じても戻す（別ウィンドウで書いても映る）
  */
-export function ApprovalDenyForm({ draft, sending, onBack, onDeny }: { draft: ComposerDraft; sending: boolean; onBack: () => void; onDeny: (reason: { message?: string; attachments?: Attachment[] }) => void }) {
+export function ApprovalDenyForm({ draft, focusOnOpen, sending, onBack, onDeny }: {
+  draft: ComposerDraft;
+  /** 「拒否…」を押して開いたとき（文の終わりにピントを置く。開いたまま画面を離れて戻ったときは、離れる前にピントがあったときだけ戻す） */
+  focusOnOpen: boolean;
+  sending: boolean;
+  onBack: () => void;
+  onDeny: (reason: { message?: string; attachments?: Attachment[] }) => void;
+}) {
   const [message, setMessage] = useDraftText(draft);
   const files = useDraftFiles(draft);
   const model = denyFormModel({ message, attachments: files.attachments, uploading: files.uploading });
@@ -18,7 +25,7 @@ export function ApprovalDenyForm({ draft, sending, onBack, onDeny }: { draft: Co
     if (sending || !model.canDeny) return;
     onDeny(model.reason);
   };
-  const field = useMessageField({ value: message, onChange: setMessage, onSubmit: deny, onCancel: onBack, focusEnd: true });
+  const field = useMessageField({ value: message, onChange: setMessage, onSubmit: deny, onCancel: onBack, focusEnd: focusOnOpen, memoryKey: draft.id });
   return (
     <div className="approval-deny">
       <ReplyField

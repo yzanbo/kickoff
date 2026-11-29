@@ -105,6 +105,8 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
     metaShift: true,
     textareaRef,
     keepHeldOnBlur: true,
+    // 離れる前に書いていたら、戻ったときにピントとキャレットを戻す（同じ下書きの欄は同じ鍵）
+    memoryKey: store.id,
   });
   // 書いた分だけ高さを伸ばすのは CSS（Composer.css の field-sizing: content と max-height）に任せる（打つたびに測らない）
   const sender = useComposerSend({

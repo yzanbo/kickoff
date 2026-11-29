@@ -1,5 +1,5 @@
 import "./ApprovalCard.css";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import type { Approval } from "@shared/chat/approvalTypes";
 import { REMEMBER_SCOPE_LABELS } from "@shared/ai/approvals";
 import { toolText } from "@/features/chat/ui";
@@ -82,6 +82,8 @@ function PermissionCard({ approval }: { approval: Approval }) {
   const draft = useApprovalDraft(approval.chat_id, approval.id);
   const denying = draft?.kind === "deny" && draft.denying;
   const setDenying = (open: boolean) => writeApprovalDraft(approval.chat_id, approval.id, (prev) => patchDenyDraft(prev, { denying: open }));
+  // このカードで「拒否…」を押して開いたか（開いた欄にだけピントを置く。開いたまま残していた欄を、戻ったときに勝手に選ばない）
+  const [openedHere, setOpenedHere] = useState(false);
   const description = typeof approval.input.description === "string" ? approval.input.description : approval.description;
   const view = toolRowViewOf(approval.tool_name, approval.input);
 
@@ -100,7 +102,7 @@ function PermissionCard({ approval }: { approval: Approval }) {
       </pre>
       {denying ? (
         // 「戻る」・Esc は選び直すための操作なので、書いた理由と添付は残す（もう一度「拒否…」を押すと戻る。答えたら片付く）
-        <ApprovalDenyForm draft={approvalFieldDraft(approval.chat_id, approval.id, "deny")} sending={sending} onBack={() => setDenying(false)} onDeny={(reason) => void resolve({ action: "deny", ...reason })} />
+        <ApprovalDenyForm draft={approvalFieldDraft(approval.chat_id, approval.id, "deny")} focusOnOpen={openedHere} sending={sending} onBack={() => setDenying(false)} onDeny={(reason) => void resolve({ action: "deny", ...reason })} />
       ) : (
         <div className="approval-actions">
           <button className="btn btn-primary" disabled={sending} onClick={() => void resolve({ action: "allow" })}>
@@ -111,7 +113,7 @@ function PermissionCard({ approval }: { approval: Approval }) {
               {REMEMBER_SCOPE_LABELS[approval.remember_scope ?? "rule"].label}
             </button>
           )}
-          <button className="btn" disabled={sending} title="拒否する（理由・画像を添えるか、理由なしで拒否するかを選べます）" onClick={() => setDenying(true)}>
+          <button className="btn" disabled={sending} title="拒否する（理由・画像を添えるか、理由なしで拒否するかを選べます）" onClick={() => (setOpenedHere(true), setDenying(true))}>
             拒否…
           </button>
         </div>
