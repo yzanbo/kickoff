@@ -1,6 +1,6 @@
 // チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・入力欄。見るだけの端末は読むだけ。
 // 見出し（チャット名）の長押しで「未読にする / 既読にする」、ボタンで既読にする設定では一番下に既読ボタン（既読なら既読の表示）
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { ApprovalCard } from "../../../chat/ApprovalCard";
@@ -16,6 +16,8 @@ import { chatRestrictions, restrictionNotice } from "@shared/chat/restrictionNot
 import { isCommonProjectIn } from "@shared/projects/kinds";
 import { timelineOf, type TimelineItem } from "../../../lib/timeline";
 import { useHostState } from "../../../state/useHostState";
+import { useHostDrafts } from "../../../state/drafts";
+import { pruneQuestions } from "../../../lib/drafts";
 import { ConnectionBanner } from "../../../ui/ConnectionBanner";
 import { colors, ui } from "../../../ui/theme";
 
@@ -29,6 +31,12 @@ export default function ChatScreen() {
   const canWrite = access === "full";
   const running = chat?.status === "running";
   const client = session?.client;
+  // 回答待ちを読んだ・変わったら、一覧にない質問の書きかけを消す（チャットを読む前は消さない）
+  const [, updateDrafts] = useHostDrafts(host);
+  const loaded = chat !== null;
+  useEffect(() => {
+    if (loaded) updateDrafts((d) => pruneQuestions(d, chatId, new Set(approvals.map((a) => a.id))));
+  }, [loaded, approvals, chatId, updateDrafts]);
   // 共通のチャットは、チャットでオフにしても制限が効くので知らせない（パソコンの入力欄と同じ判定）
   const common = chat ? isCommonProjectIn(state.projects, chat.project_id) : false;
   const restrictions = chat ? chatRestrictions(chat, common) : null;
@@ -65,7 +73,7 @@ export default function ChatScreen() {
           <View style={{ gap: 10 }}>
             {streaming ? <Text style={[ui.text, { opacity: 0.8 }]}>{streaming}</Text> : running ? <Text style={ui.muted}>作業中…</Text> : null}
             {approvals.map((a) => (
-              <ApprovalCard key={a.id} approval={a} canAnswer={canWrite} onResolve={(d) => (client ? client.api("POST /api/approvals/:approvalId", { params: { approvalId: a.id }, body: d }) : Promise.resolve())} />
+              <ApprovalCard key={a.id} hostId={host} approval={a} canAnswer={canWrite} onResolve={(d) => (client ? client.api("POST /api/approvals/:approvalId", { params: { approvalId: a.id }, body: d }) : Promise.resolve())} />
             ))}
             {live?.workplace_move && <WorkplaceMoveCard move={live.workplace_move} onCancel={canWrite && client ? () => client.api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }) : null} />}
             {live && live.queue.messages.length > 0 && (
@@ -85,6 +93,8 @@ export default function ChatScreen() {
       {notice !== "" && <Text style={[ui.error, { paddingHorizontal: 12 }]}>{notice}</Text>}
       {canWrite && client ? (
         <Composer
+          hostId={host}
+          chatId={chatId}
           running={running}
           stopping={live?.stopping ?? false}
           onSend={async (t) => void (await client.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: t } }))}

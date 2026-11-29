@@ -5,6 +5,8 @@ import { AppState } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { HostRegistry, type HostRecord } from "../lib/hosts";
 import { HostSession, type SessionState } from "./hostSession";
+import { draftBook, forgetHostDrafts } from "./drafts";
+import { forgetChat, withQuestion } from "../lib/drafts";
 
 interface HostsValue {
   hosts: HostRecord[];
@@ -30,6 +32,8 @@ export function HostsProvider({ children }: { children: ReactNode }) {
       if (!list.some((h) => h.host_id === id)) {
         s.stop();
         sessions.current.delete(id);
+        // 外した本体の書きかけは残さない
+        void forgetHostDrafts(id);
       }
     }
     for (const h of list) {
@@ -40,6 +44,12 @@ export function HostsProvider({ children }: { children: ReactNode }) {
       if (!token) continue;
       const s = new HostSession(h.host_id, h.url, token);
       sessions.current.set(h.host_id, s);
+      // 消したチャットの書きかけ・答えた（ほかの端末でも・時間切れも）質問の書きかけを消す（チャットの画面を開いていなくても）
+      const book = draftBook(h.host_id);
+      s.onEvent((e) => {
+        if (e.type === "chat_deleted") book.update((d) => forgetChat(d, e.id));
+        else if (e.type === "approval_resolved") book.update((d) => withQuestion(d, e.chat_id, e.id, null));
+      });
       if (AppState.currentState === "active") s.start();
     }
     setHosts(list);
