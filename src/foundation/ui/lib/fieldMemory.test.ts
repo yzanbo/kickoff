@@ -1,23 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blurOutcome, clampSelection, createFieldMemory, settleOutcome, type FieldSelection } from "./fieldMemory";
+import { blurOutcome, causeOf, clampSelection, createFieldMemory, type FieldSelection } from "./fieldMemory";
 
 const sel = (start: number, end = start): FieldSelection => ({ start, end, direction: "none", scrollTop: 0 });
 
-test("blurOutcome: 窓が後ろに回っただけならピントがあるまま、欄が隠れていれば離れた、ほかの書く欄へ移ったら忘れ、ボタンなどは操作の終わりを待つ", () => {
-  assert.equal(blurOutcome({ windowFocused: false, shown: false, toField: false }), "keep");
-  assert.equal(blurOutcome({ windowFocused: true, shown: false, toField: true }), "leave");
-  assert.equal(blurOutcome({ windowFocused: true, shown: true, toField: true }), "none");
-  assert.equal(blurOutcome({ windowFocused: true, shown: true, toField: false }), "wait");
+test("blurOutcome: 窓が後ろに回っただけならピントがあるまま、欄が隠れていれば離れた、ほかの書く欄・同じ画面の中・先が分からないなら忘れ、画面の外を押したら欄が隠れるまで待つ", () => {
+  const base = { windowFocused: true, shown: true, toField: false };
+  assert.equal(blurOutcome({ ...base, windowFocused: false, shown: false, cause: "outside" }), "keep");
+  assert.equal(blurOutcome({ ...base, shown: false, toField: true, cause: "inside" }), "leave");
+  assert.equal(blurOutcome({ ...base, toField: true, cause: "outside" }), "none");
+  assert.equal(blurOutcome({ ...base, cause: "inside" }), "none");
+  assert.equal(blurOutcome({ ...base, cause: "unknown" }), "none");
+  assert.equal(blurOutcome({ ...base, cause: "outside" }), "pending");
 });
 
-test("settleOutcome: タブのボタンを押して欄が外れた・隠れたなら離れた、見えたままなら忘れる。待っていなければ何もしない", () => {
-  assert.equal(settleOutcome({ state: "pending", connected: false, shown: false }), "leave");
-  assert.equal(settleOutcome({ state: "pending", connected: true, shown: false }), "leave");
-  assert.equal(settleOutcome({ state: "pending", connected: true, shown: true }), "none");
-  // 待つ間に欄へ戻った・もう離れたとして扱った
-  assert.equal(settleOutcome({ state: "focused", connected: true, shown: false }), "same");
-  assert.equal(settleOutcome({ state: "none", connected: true, shown: true }), "same");
+test("causeOf: 外れた先が欄の画面の入れ物の中か外か（入れ物がなければ画面全体 = 中、先がなければ分からない）", () => {
+  const inner = {} as Node;
+  const other = {} as Node;
+  const scope = { contains: (node: Node) => node === inner };
+  assert.equal(causeOf(scope, inner), "inside");
+  assert.equal(causeOf(scope, other), "outside");
+  assert.equal(causeOf(scope, null), "unknown");
+  assert.equal(causeOf(null, other), "inside");
 });
 
 test("clampSelection: 離れている間に文が短くなったら、文の長さに収める（向きとスクロールはそのまま）", () => {

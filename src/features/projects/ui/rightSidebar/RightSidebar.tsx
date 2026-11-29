@@ -1,6 +1,7 @@
 import "./RightSidebar.css";
 import { useMemo, type CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
 import type { PanelFrame } from "@/features/panel/ui";
 import { isCommonProject } from "@shared/projects/kinds";
 import { availableProjectViews } from "@/features/projects/ui/projectViews";
@@ -33,7 +34,8 @@ export function ProjectChat({ chat }: { chat: ProjectChatController }) {
       aria-label="右サイドバー"
     >
       <div className="pane-resizer project-chat-resizer" aria-label="右サイドバーの幅を変える" {...width.handle} />
-      <div className="project-chat-inner slide-pane-inner">
+      {/* 書く欄の画面の境目（右サイドバーの外を押して離れたら、戻ったときに欄のピントとキャレットを戻す。useFieldMemory） */}
+      <div className="project-chat-inner slide-pane-inner" {...fieldScopeProps}>
         {/* 上の行は信号機ボタン・右上のレイアウトの開閉と同じ行のウィンドウのドラッグ領域。タブの列はその下の行 */}
         <div className="panel-window-titlebar" aria-hidden />
         <SideBody projectId={projectId} frame={frame} />
