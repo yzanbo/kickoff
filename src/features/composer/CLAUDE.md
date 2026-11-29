@@ -26,4 +26,5 @@
 - ピル・送信待ちを外の描く先（`ChatHost.chipsPortal`・`queueTarget`）に描くときは、会話へ移る前に `reveal` で画面を見せる。
 - 下の行は 1 行に収める（`useComposerBarFit`）。決め打ちの幅で切り替えず測り、中身の幅が変わる値が変わったら測り直す。
 - 入力欄がなくなってから終わったアップロードも残す先へ足す。
+- 離れる瞬間にピントがあった欄は、戻ったらピントとキャレットを戻す（`useMessageField` の `memoryKey`）。初めにピントを置く動きは `wasFieldRestored` なら譲る。
 - テスト: `ui/*.test.ts`（`composerModel`・`messageFieldModel`・`createChatSend`）。

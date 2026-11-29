@@ -36,7 +36,8 @@ export function QuestionOtherField({
 
   // Enter で回答する（変換中の Enter は確定に使い、送らない）・Shift+Enter で改行。
   // 音声入力: 起こした文をキャレットの位置に入れ、「その他」を選ぶ（録音中の Enter は入れてそのまま回答・⌘⇧Space で開始・停止・Esc でやめる）
-  const field = useMessageField({ value, onChange, onSubmit: () => onSubmit(), onVoiceInsert: onFocus });
+  // 離れる前に書いていたら、戻ったときにピントとキャレットを戻す（鍵は承認と問いの位置ごとの残す先）
+  const field = useMessageField({ value, onChange, onSubmit: () => onSubmit(), onVoiceInsert: onFocus, memoryKey: filesDraft.id });
   return (
     <div className="question-other-field">
       <ReplyField

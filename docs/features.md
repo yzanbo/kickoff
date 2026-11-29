@@ -291,7 +291,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | RUN-001 | 指示を送ってすぐ動かす | chat | T:runner |
-| RUN-002 | Enter で送る・書きかけを残す | composer | M |
+| RUN-002 | Enter で送る・書きかけとキャレットを残す | composer | M |
 | RUN-003 | ↑↓ で前に送った発言を呼び出す | composer | M |
 | RUN-004 | / でコマンド・@ でファイルの候補 | composer | M |
 | RUN-005 | もう一度送る（同じ文と添付） | conversation | M |
@@ -324,7 +324,7 @@
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
 | RUN-022 | 止まった作業を再開するか確かめる | conversation | M |
-| RUN-063 | 質問・拒否の書きかけを、画面を離れても残す | conversation | T:storedApprovalDrafts |
+| RUN-063 | 質問・拒否の書きかけとキャレットを、画面を離れても残す | conversation | T:storedApprovalDrafts |
 
 ### 送信待ち
 | ID | 機能 | 持ち主 | 確かめ方 |
