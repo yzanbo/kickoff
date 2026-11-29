@@ -1,6 +1,11 @@
 // conversation の画面の保存（キーは kickoff:conversation:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
 import { choice, defineSettings, family, flag, json, list, text } from "@/foundation/ui/storage";
+import { parseAttachments } from "@shared/chat/storedAttachments";
+import type { Attachment } from "@shared/chat/types";
 import { NO_APPROVAL_DRAFTS, parseApprovalDrafts } from "./storedApprovalDrafts";
+import { NO_CHILD_CHOICE, parseChildChoice } from "./storedChildChoice";
+
+const NO_ATTACHMENTS: readonly Attachment[] = [];
 
 export const storage = defineSettings("conversation", {
   /** チャットごとの、手で隠した ToDo の一覧（その一覧の印 todoSignature。一覧が書き換わったらまた出す） */
@@ -16,6 +21,12 @@ export const storage = defineSettings("conversation", {
   /** AI からの質問が複数あるときの出し方（steps = 1 問ずつ / all = すべて並べる） */
   questionLayout: choice(["steps", "all"], "steps"),
   /** チャットごとの、回答待ちのカードの書きかけ（承認の ID → 質問の入力・拒否の理由。答えた・一覧から消えた・チャットを消したら消す。approvals/approvalDraftStore.ts） */
+  /** 親のチャットごとの、新しい子チャットの最初の指示の書きかけ（作った・親を消したら消す。screens/newChildDraft.ts） */
+  newChildDraft: family(text(), { ids: true }),
+  /** 親のチャットごとの、新しい子チャットの入力欄に添付して送る前のもの（アップロード済み。形の合わないものは捨てる） */
+  newChildAttachments: family(json(parseAttachments, NO_ATTACHMENTS, (v) => v.length === 0), { ids: true }),
+  /** 親のチャットごとの、新しい子チャットで選び直した AI と会話を引き継ぐか（選んでいなければ省く。文と一緒に残し、作ったら消す） */
+  newChildChoice: family(json(parseChildChoice, NO_CHILD_CHOICE, (v) => v.provider === undefined && v.inherit === undefined), { ids: true }),
   approvalDraft: family(json(parseApprovalDrafts, NO_APPROVAL_DRAFTS, (v) => Object.keys(v).length === 0), { ids: true }),
   /** 会話の横幅を広げるか（どのチャットでも同じ。初めは広げる） */
   wide: flag(true),
