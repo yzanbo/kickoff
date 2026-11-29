@@ -1,5 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
-import { blurOutcome, clampSelection, createFieldMemory, settleOutcome, type FieldFocusState, type FieldSelection } from "@/foundation/ui/lib/fieldMemory";
+import { blurOutcome, causeOf, clampSelection, createFieldMemory, FIELD_SCOPE_ATTR, type FieldFocusState, type FieldSelection } from "@/foundation/ui/lib/fieldMemory";
 import { watchViewport } from "./useNearViewport";
 
 /** 画面で使う覚え（画面を開いている間だけ。ウィンドウごと） */
@@ -20,23 +20,17 @@ const selectionOf = (el: TextField): FieldSelection => ({
   scrollTop: el.scrollTop,
 });
 
-/** 押す・打つ操作が終わって画面が描き変わったあとに 1 回呼ぶ（タブのボタンを押した → タブが替わった、を待つ）。返す関数でやめる */
-function afterInteraction(run: () => void): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const events = ["click", "pointerup", "keyup"] as const;
-  const done = () => {
-    stop();
-    // 押したボタンの処理（タブの切り替え）が描き終わってから見る
-    timer = setTimeout(run, 0);
-  };
-  const stop = () => {
-    for (const type of events) window.removeEventListener(type, done);
-  };
-  for (const type of events) window.addEventListener(type, done);
-  return () => {
-    stop();
-    if (timer !== undefined) clearTimeout(timer);
-  };
+/**
+ * いま押している要素（押し始めてから離すまで）。ボタン・タブでない所（ピントを受けない要素）を押すとピントの移り先がないので、押した要素で外れた先を決める。
+ * 押した瞬間（mousedown の既定の動き）にピントが外れるので、離したら消す（時間では消さない）
+ */
+let pressed: EventTarget | null = null;
+let watchingPress = false;
+function watchPress() {
+  if (watchingPress) return;
+  watchingPress = true;
+  window.addEventListener("pointerdown", (e) => (pressed = e.target), true);
+  for (const type of ["pointerup", "pointercancel"] as const) window.addEventListener(type, () => (pressed = null), true);
 }
 
 /** その鍵の欄を覚えから戻したばかりか（初めにピントを置く動き（文の終わりへ）が、戻したキャレットを上書きしないように） */
@@ -45,20 +39,34 @@ export const wasFieldRestored = (key: string): boolean => memory.wasRestored(key
 /**
  * 書く欄から離れて戻ったときに、ピントとキャレット（選択範囲）を戻す（チャット欄・質問の「その他」・拒否の理由など。鍵は欄ごとに決まる名前）。
  * 離れる = 欄が外れる（中央の画面・プロジェクト・タブを替えた）か、隠れる（裏のタブ・Activity の hidden）。その瞬間にピントがあったときだけ覚え、
- * 欄が出た・見えたときに戻す。ふつうにほかの欄・ボタンへピントを移した（欄は見えたまま）なら忘れる。窓が後ろに回っただけ（ほかのアプリが前）は離れたとしない。
+ * 欄が出た・見えたときに戻す。ピントが外れた先（押した要素・移り先）が欄と同じ画面の入れ物（FIELD_SCOPE_ATTR の印）の中・ほかの書く欄なら忘れ、
+ * 画面の外（タブの列・サイドバー）なら欄が外れる・隠れるまで待つ（その間にほかの書く欄に入った・画面の中を押したら忘れる）。窓が後ろに回っただけ（ほかのアプリが前）は離れたとしない。
  * 戻すのは要素の focus だけ（窓は前に出さない）。覚えは画面を開いている間だけで、開き直したあとは戻さない。key がなければ何もしない
  */
 export function useFieldMemory(key: string | undefined, ref: RefObject<TextField | null>) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!key || !el) return;
+    watchPress();
+    // 欄と同じ画面の境目（いちばん近いパネルのタブのページ・プロジェクトの中央の画面。なければ画面全体）
+    const scope = el.parentElement?.closest(`[${FIELD_SCOPE_ATTR}]`) ?? null;
     let state: FieldFocusState = document.activeElement === el ? "focused" : "none";
     let pending: FieldSelection | null = null;
-    let cancelSettle = () => {};
     let retry = 0;
 
+    // 画面の外を押してピントが外れたあと: ほかの書く欄にピントが入った・同じ画面の中を押したら（欄が見えたまま）、ふつうに移したとして忘れる
+    const onFocusIn = (e: FocusEvent) => {
+      if (e.target !== el && isTextField(e.target) && isShown(el)) reset();
+    };
+    const onPressIn = (e: PointerEvent) => {
+      if (causeOf(scope, e.target as Node | null) === "inside" && isShown(el)) reset();
+    };
+    const stopPending = () => {
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("pointerdown", onPressIn, true);
+    };
     const reset = () => {
-      cancelSettle();
+      stopPending();
       state = "none";
       pending = null;
     };
@@ -76,23 +84,22 @@ export function useFieldMemory(key: string | undefined, ref: RefObject<TextField
       el.scrollTop = sel.scrollTop;
     };
     const onFocus = () => {
-      cancelSettle();
+      stopPending();
       state = "focused";
       pending = null;
     };
     const onBlur = (e: FocusEvent) => {
-      const outcome = blurOutcome({ windowFocused: document.hasFocus(), shown: isShown(el), toField: isTextField(e.relatedTarget) });
+      const to = (e.relatedTarget ?? pressed) as Node | null;
+      const outcome = blurOutcome({ windowFocused: document.hasFocus(), shown: isShown(el), toField: isTextField(e.relatedTarget), cause: causeOf(scope, to) });
       if (outcome === "keep") return;
       memory.settle(key);
       pending = selectionOf(el);
       state = "pending";
       if (outcome === "leave") return leave();
       if (outcome === "none") return reset();
-      cancelSettle = afterInteraction(() => {
-        const next = settleOutcome({ state, connected: el.isConnected, shown: isShown(el) });
-        if (next === "leave") leave();
-        else if (next === "none") reset();
-      });
+      // 画面の外を押した: 欄が外れる・隠れるまで待つ（読み込みを待つ画面に替わる間も、時間では決めない）
+      document.addEventListener("focusin", onFocusIn, true);
+      document.addEventListener("pointerdown", onPressIn, true);
     };
     // 隠れた・見えた（外さずに隠すタブ・欄の hidden）。見えたときは、描き直しが終わって focus できるようになってから戻す
     const offShown = watchViewport(el, SHOWN_MARGIN_PX, (near) => {

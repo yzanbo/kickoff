@@ -14,6 +14,7 @@ import { storage } from "@/features/projects/ui/storage";
 import { resolveProjectView } from "@/features/projects/ui/projectViews";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { ProjectViewHost } from "@/features/projects/ui/ProjectViewHost";
+import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
 import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
 
 interface ProjectPageProps {
@@ -82,7 +83,8 @@ function ProjectPageBody({ id, tab: routeTab, focus, openFile, openNote, openNot
       {/* タブを左に縦並びにする設定のときは、本体の左にアイコンだけで並べる（見出しの下の行がなくなり、本体の縦の幅が増える） */}
       <div className="project-main">
         {tabsLayout === "side" && <ProjectTabs projectId={project.id} tab={tab} badge={badge} vertical />}
-        <div className="project-content">
+        {/* 書く欄の画面の境目（タブ・サイドバーを押して離れたら、戻ったときに欄のピントとキャレットを戻す。useFieldMemory） */}
+        <div className="project-content" {...fieldScopeProps}>
           {view && <ProjectViewHost def={view} ctx={{ project, place: "center", worktree, setWorktree, stale, focus, openFile, openNote, openNoteLine }} />}
         </div>
       </div>
