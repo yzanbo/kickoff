@@ -1,9 +1,20 @@
 // ノートの SSE の種類
 import { event, type EventsOf, type EventTable } from "@shared/foundation/contract";
 
+/** ノートを動かした（from・to はノートのフォルダからの相対。to_project_id は行き先のプロジェクトで、同じプロジェクトの中なら元と同じ） */
+export interface NoteMovedEvent {
+  from: string;
+  to: string;
+  to_project_id: number;
+}
+
 export const noteEvents = {
-  /** プロジェクトのノートを作った・書いた・動かした・ゴミ箱へ移した（Kickoff の中の操作だけ。一覧と開いているノートを取り直す） */
-  notes: event<{ project_id: number; path: string | null }>({ access: "device" }),
+  /**
+   * プロジェクトのノートを作った・書いた・動かした・ゴミ箱へ移した（一覧と開いているノートを取り直す）。
+   * moved: 動かした（名前の変更・ほかのフォルダ・ほかのプロジェクトへ。フォルダなら中のノートも。画面の操作でも AI の move_note でも付く）。
+   * trashed: ゴミ箱に入れたノート・フォルダのパス。どちらもその操作の知らせだけに付く（画面が開いているノート・書きかけを付け替える・片付ける）
+   */
+  notes: event<{ project_id: number; path: string | null; moved?: NoteMovedEvent; trashed?: string }>({ access: "device" }),
 } as const satisfies EventTable;
 
 declare module "@shared/foundation/contract" {

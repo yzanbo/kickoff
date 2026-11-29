@@ -30,3 +30,19 @@ export function foldersAfterTransfer(fromOpen: readonly string[], toOpen: readon
   const moved = fromOpen.filter((p) => isUnder(p, from)).map((p) => remapPrefix(p, from, to));
   return { from: fromOpen.filter((p) => !isUnder(p, from)), to: [...new Set([...toOpen, ...moved, ...ancestorsOf(to)])] };
 }
+
+/** 動かした 1 回の名前（画面の操作のあとの付け替えと、コアの知らせ notes の moved を突き合わせる） */
+export const noteMoveKey = (m: { projectId: number; from: string; to: string; toProjectId: number }): string => `${m.projectId}\n${m.from}\n${m.toProjectId}\n${m.to}`;
+
+/**
+ * 同じ 1 回の動かしを 2 つの道（画面の操作の直後と、コアの知らせ）から受けたとき、先に来た方だけを通す（後から来た方は覚えを消して通さない）。
+ * AI が動かしたときは知らせだけが来る（覚えが残っても、次に同じ動かしをしたとき 1 回だけ通るだけ）
+ */
+export function createOncePerMove() {
+  const seen = new Set<string>();
+  return (key: string): boolean => {
+    if (seen.delete(key)) return false;
+    seen.add(key);
+    return true;
+  };
+}

@@ -97,6 +97,9 @@ test("ノート: 作る・一覧・読む・保存（ほかで変わっていれ
   const noteEvents = events.filter((e) => e.type === "notes");
   assert.ok(noteEvents.length >= 5);
   assert.ok(noteEvents.every((e) => e.project_id === project.id));
+  // 動かした・ゴミ箱に入れた知らせには、その中身が付く（画面が開いているノート・書きかけを付け替える・片付ける）。ほかの知らせには付かない
+  assert.deepEqual(noteEvents.flatMap((e) => (e.moved ? [e.moved] : [])), [{ from: "設計/DB.md", to: "DB の方針.md", to_project_id: project.id }]);
+  assert.deepEqual(noteEvents.flatMap((e) => (e.trashed ? [e.trashed] : [])), ["DB の方針.md"]);
 });
 
 test("ノート: 作る・動かす先の途中のフォルダが、リンクで外を指していれば 400（外にファイルを作らない）", async () => {
