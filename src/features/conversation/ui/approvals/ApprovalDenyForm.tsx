@@ -1,18 +1,18 @@
 import "./ApprovalDenyForm.css";
-import { useState } from "react";
 import type { Attachment } from "@shared/chat/types";
-import { PLAIN_SUBMIT, useDraftFiles, useMessageField } from "@/features/composer/ui";
+import { PLAIN_SUBMIT, useDraftFiles, useDraftText, useMessageField, type ComposerDraft } from "@/features/composer/ui";
 import { ReplyField } from "./ReplyField";
 import { denyFormModel } from "./denyFormModel";
 
 /**
  * 承認の拒否の欄: 理由（任意）をチャット欄と同じく書いた分だけ伸びる複数行の欄で書き（Enter で拒否・Shift+Enter で改行・Esc で戻る）、
  * 画像などを添付（📎・貼り付け・ドラッグ＆ドロップ）し、マイクで音声入力できる。理由も添付もなければ「理由なしで拒否」になる。
- * 添付はコアが理由の文にパスを書き添えて AI に渡し、AI は Read ツールで読む（質問の「その他」と同じ）
+ * 添付はコアが理由の文にパスを書き添えて AI に渡し、AI は Read ツールで読む（質問の「その他」と同じ）。
+ * 理由と添付は承認の書きかけの店（draft）に残し、欄が外れても・「戻る」で閉じても戻す（別ウィンドウで書いても映る）
  */
-export function ApprovalDenyForm({ sending, onBack, onDeny }: { sending: boolean; onBack: () => void; onDeny: (reason: { message?: string; attachments?: Attachment[] }) => void }) {
-  const [message, setMessage] = useState("");
-  const files = useDraftFiles();
+export function ApprovalDenyForm({ draft, sending, onBack, onDeny }: { draft: ComposerDraft; sending: boolean; onBack: () => void; onDeny: (reason: { message?: string; attachments?: Attachment[] }) => void }) {
+  const [message, setMessage] = useDraftText(draft);
+  const files = useDraftFiles(draft);
   const model = denyFormModel({ message, attachments: files.attachments, uploading: files.uploading });
   const deny = () => {
     if (sending || !model.canDeny) return;

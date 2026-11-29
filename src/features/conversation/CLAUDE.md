@@ -16,7 +16,7 @@
 - 行の文は `toolText()`（生の JSON を出さない）。上の機能の行の見せ方は拡張点 `toolRowViews`、メッセージの操作は `messageActions`。
 - 選択部分は「追加」（「添付」はファイル全体だけ）。引用は下書きの後ろに足す `appendToDraft`（送るのは利用者）。
 - 見出しはドラッグ領域にしない。会話の文字は `calc(… * var(--chat-scale, 1))`。
-- 承認の SQL・依頼は全文。質問は 1 問ずつ（たたんでも作り直さない）。拒否の理由は「その他」と同じ欄。
+- 承認の SQL・依頼は全文。質問は 1 問ずつ。拒否の理由は「その他」と同じ欄。書きかけは `approvalDraftStore` に残す。
 
 ## 落とし穴
 - `ChatScreen` と殻は記録を読まない（隠れている間も殻ごと描き直す）。`ChatColumn` は `Activity` の hidden で止める（ノートのチャット・別ウィンドウは止めない）。
@@ -29,4 +29,4 @@
 - ToDo はセッションが替わると番号が振り直るので、それまでの分を締める。指示の一覧は `promptListOf` 1 回で作る。
 - 検索の印は描いている範囲だけに CSS Custom Highlight API で付ける（DOM を書き換えない）。正規表現はコアで流さない。
 - 区切りより前の行は `PastWorkplace`（そのときの作業場所から開く・書き直しを止める）。
-- テスト: `ui/**/*.test.ts`（索引＋末尾は `ui/timeline/chatLogDigest.test.ts`）。
+- テスト: `ui/**/*.test.ts`（索引＋末尾は `chatLogDigest.test.ts`）。

@@ -1,5 +1,6 @@
 // conversation の画面の保存（キーは kickoff:conversation:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { choice, defineSettings, family, flag, list, text } from "@/foundation/ui/storage";
+import { choice, defineSettings, family, flag, json, list, text } from "@/foundation/ui/storage";
+import { NO_APPROVAL_DRAFTS, parseApprovalDrafts } from "./storedApprovalDrafts";
 
 export const storage = defineSettings("conversation", {
   /** チャットごとの、手で隠した ToDo の一覧（その一覧の印 todoSignature。一覧が書き換わったらまた出す） */
@@ -14,6 +15,8 @@ export const storage = defineSettings("conversation", {
   fontSize: choice(["xs", "sm", "md", "lg", "xl"], "md"),
   /** AI からの質問が複数あるときの出し方（steps = 1 問ずつ / all = すべて並べる） */
   questionLayout: choice(["steps", "all"], "steps"),
+  /** チャットごとの、回答待ちのカードの書きかけ（承認の ID → 質問の入力・拒否の理由。答えた・一覧から消えた・チャットを消したら消す。approvals/approvalDraftStore.ts） */
+  approvalDraft: family(json(parseApprovalDrafts, NO_APPROVAL_DRAFTS, (v) => Object.keys(v).length === 0), { ids: true }),
   /** 会話の横幅を広げるか（どのチャットでも同じ。初めは広げる） */
   wide: flag(true),
   /** 上に貼り付ける自分の指示の帯を出さないか（設定の「表示」。どのチャットでも同じ。初めは出す） */

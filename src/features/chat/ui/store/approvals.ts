@@ -22,6 +22,9 @@ export const startApprovals = (): (() => void) => approvalsStore.retain();
 /** 回答待ちの一覧が変わったら呼ぶ（チャットの店が見せ直すため。返した関数でやめる） */
 export const subscribeApprovals = (listener: () => void): (() => void) => approvalsStore.subscribe(listener);
 
+/** いまの回答待ちの一覧（まだ届いていなければ null。null と空を分けたいもの = 届く前に書きかけを片付けないため） */
+export const readApprovals = (): readonly Approval[] | null => approvalsStore.get().data ?? null;
+
 /** 回答待ちの依頼（届くまでは空） */
 export const useApprovals = (): Approval[] => useStore(approvalsStore).data ?? NO_APPROVALS;
 
