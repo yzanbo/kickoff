@@ -8,6 +8,9 @@ import { SendCancelled } from "@/features/composer/ui";
 import { confirmRewindSend, restoreFilesBefore } from "./rewindActions";
 import type { RetryChoices, RewindActions } from "@/features/conversation/ui/rewindContext";
 import { retryTurn } from "./useRetryChoices";
+import { clearStoredIds } from "@/foundation/ui/storage";
+import { storage } from "@/features/conversation/ui/storage";
+import { isBubbleEditFrom } from "@/features/conversation/ui/messages/bubbleEditKeys";
 
 /** 描くたびに入れる、いまの選択と送り方 */
 export interface RewindSend {
@@ -31,6 +34,8 @@ export function createRewindActions(chatId: number, follow: () => void): RewindP
       if (!choice) return false;
       follow();
       await turnsApi.rewindChat(chatId, eventId, text, now().options.options, choice.restoreFiles);
+      // 巻き戻した発言（送り直した）と、消えた後ろの発言の書き直しの書きかけを残さない
+      clearStoredIds(storage.settings.bubbleEdit, (key) => isBubbleEditFrom(key, chatId, eventId));
       return true;
     },
     resend: async (text, attachments) => {
