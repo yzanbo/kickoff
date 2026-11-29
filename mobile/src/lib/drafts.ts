@@ -1,0 +1,140 @@
+// 書きかけ（チャット欄・新しいチャット・質問の「その他」と選んだ選択肢）の形・片付け・保管庫への読み書き（純粋。React を読まない）。
+// 本体ごとに 1 つの JSON にまとめ、端末の保管庫（SecureStore）に置く。パソコンの下書きとは同期しない（端末ごと）
+import type { SecretStore } from "./hosts";
+
+/** 質問のカードの書きかけ（鍵は質問の文。picked = 選んだ選択肢・other = 「その他」に書いた文） */
+export interface QuestionDraft {
+  picked: Record<string, string[]>;
+  other: Record<string, string>;
+}
+
+/** 1 つの本体の書きかけ（chats = チャットの ID → チャット欄の文・newChat = 新しいチャットの最初の指示・questions = チャットの ID → 承認の ID → 質問の書きかけ） */
+export interface HostDrafts {
+  chats: Record<string, string>;
+  newChat: string;
+  questions: Record<string, Record<string, QuestionDraft>>;
+}
+
+export const EMPTY_HOST_DRAFTS: HostDrafts = Object.freeze({ chats: {}, newChat: "", questions: {} }) as HostDrafts;
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const strings = (v: unknown): Record<string, string> => (isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== "")) : {});
+
+function parseQuestion(v: unknown): QuestionDraft | null {
+  if (!isRecord(v)) return null;
+  const picked = isRecord(v.picked)
+    ? Object.fromEntries(Object.entries(v.picked).flatMap(([q, labels]) => (Array.isArray(labels) ? [[q, labels.filter((l): l is string => typeof l === "string")] as const] : [])))
+    : {};
+  return { picked, other: strings(v.other) };
+}
+
+/** 保管庫から読んだ書きかけ（読めない・形の合わない部分は捨て、ないものは空） */
+export function parseHostDrafts(raw: string | null): HostDrafts {
+  if (!raw) return EMPTY_HOST_DRAFTS;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return EMPTY_HOST_DRAFTS;
+  }
+  if (!isRecord(v)) return EMPTY_HOST_DRAFTS;
+  const questions = isRecord(v.questions)
+    ? Object.fromEntries(
+        Object.entries(v.questions).flatMap(([chat, byApproval]) => {
+          if (!isRecord(byApproval)) return [];
+          const list = Object.entries(byApproval).flatMap(([id, d]) => {
+            const q = parseQuestion(d);
+            return q ? [[id, q] as const] : [];
+          });
+          return list.length > 0 ? [[chat, Object.fromEntries(list)] as const] : [];
+        }),
+      )
+    : {};
+  return { chats: strings(v.chats), newChat: typeof v.newChat === "string" ? v.newChat : "", questions };
+}
+
+/** チャット欄の文を変える（空なら消す） */
+export function withChatText(d: HostDrafts, chatId: number, text: string): HostDrafts {
+  const { [String(chatId)]: _old, ...rest } = d.chats;
+  return { ...d, chats: text ? { ...rest, [String(chatId)]: text } : rest };
+}
+
+const isBlankQuestion = (q: QuestionDraft) => Object.values(q.picked).every((l) => l.length === 0) && Object.values(q.other).every((t) => t === "");
+
+/** 質問の書きかけを変える（null・何も選んでいない・書いていないなら消す） */
+export function withQuestion(d: HostDrafts, chatId: number, approvalId: string, q: QuestionDraft | null): HostDrafts {
+  const key = String(chatId);
+  const { [approvalId]: _old, ...others } = d.questions[key] ?? {};
+  const byApproval = q && !isBlankQuestion(q) ? { ...others, [approvalId]: q } : others;
+  const { [key]: _chat, ...restChats } = d.questions;
+  return { ...d, questions: Object.keys(byApproval).length > 0 ? { ...restChats, [key]: byApproval } : restChats };
+}
+
+/** そのチャットの回答待ちの一覧（pending = 承認の ID）にない質問の書きかけを消す（答えた・時間切れ・本体を開き直した。変わらなければ同じもの） */
+export function pruneQuestions(d: HostDrafts, chatId: number, pending: ReadonlySet<string>): HostDrafts {
+  const byApproval = d.questions[String(chatId)];
+  if (!byApproval || Object.keys(byApproval).every((id) => pending.has(id))) return d;
+  let next = d;
+  for (const id of Object.keys(byApproval)) if (!pending.has(id)) next = withQuestion(next, chatId, id, null);
+  return next;
+}
+
+/** チャットを消したとき: そのチャットの書きかけ（チャット欄・質問）を消す */
+export function forgetChat(d: HostDrafts, chatId: number): HostDrafts {
+  const key = String(chatId);
+  if (!(key in d.chats) && !(key in d.questions)) return d;
+  const { [key]: _text, ...chats } = d.chats;
+  const { [key]: _questions, ...questions } = d.questions;
+  return { ...d, chats, questions };
+}
+
+/** 保管庫の 1 つの値に入れる文字の数（SecureStore は 1 つの値が 2048 バイトまで。日本語は 1 文字 3 バイトなので 600 文字ずつに分ける） */
+export const CHUNK_CHARS = 600;
+
+/** 文字を決まった数ずつに分ける（サロゲートペアの途中で切らない） */
+export function chunkText(text: string, size = CHUNK_CHARS): string[] {
+  const out: string[] = [];
+  let at = 0;
+  while (at < text.length) {
+    let end = Math.min(at + size, text.length);
+    const code = text.charCodeAt(end - 1);
+    if (end < text.length && code >= 0xd800 && code <= 0xdbff) end -= 1;
+    out.push(text.slice(at, end));
+    at = end;
+  }
+  return out;
+}
+
+/** 本体の書きかけの保管庫のキー（キーに使えるのは英数字と . - _ だけ） */
+const draftsKey = (hostId: string) => `kickoff.drafts.${hostId.replace(/[^A-Za-z0-9._-]/g, "_")}`;
+const countKey = (hostId: string) => `${draftsKey(hostId)}.n`;
+const partKey = (hostId: string, i: number) => `${draftsKey(hostId)}.${i}`;
+
+/** 本体の書きかけを読む（分けて置いた値をつなぐ。読めなければ空）。parts は置いてあった値の数（次に書くとき、減った分を消す） */
+export async function readHostDrafts(store: SecretStore, hostId: string): Promise<{ drafts: HostDrafts; parts: number }> {
+  const count = Number(await store.getItemAsync(countKey(hostId)));
+  if (!Number.isInteger(count) || count <= 0) return { drafts: EMPTY_HOST_DRAFTS, parts: 0 };
+  const parts = await Promise.all(Array.from({ length: count }, (_, i) => store.getItemAsync(partKey(hostId, i))));
+  if (parts.some((p) => p === null)) return { drafts: EMPTY_HOST_DRAFTS, parts: count };
+  return { drafts: parseHostDrafts(parts.join("")), parts: count };
+}
+
+/** 本体の書きかけを書く（分けて置き、前より減った分の値は消す。空なら全部消す） */
+export async function writeHostDrafts(store: SecretStore, hostId: string, drafts: HostDrafts, previousCount: number): Promise<number> {
+  const empty = Object.keys(drafts.chats).length === 0 && drafts.newChat === "" && Object.keys(drafts.questions).length === 0;
+  const parts = empty ? [] : chunkText(JSON.stringify(drafts));
+  // 数を先に 0 にしてから書き、最後に数を書く（途中で終わらされても、半端につないだ値を読まない）
+  await store.setItemAsync(countKey(hostId), "0");
+  for (const [i, part] of parts.entries()) await store.setItemAsync(partKey(hostId, i), part);
+  for (let i = parts.length; i < previousCount; i++) await store.deleteItemAsync(partKey(hostId, i));
+  if (parts.length === 0) await store.deleteItemAsync(countKey(hostId));
+  else await store.setItemAsync(countKey(hostId), String(parts.length));
+  return parts.length;
+}
+
+/** 本体を外したとき: 書きかけをすべて消す */
+export async function deleteHostDrafts(store: SecretStore, hostId: string): Promise<void> {
+  const count = Number(await store.getItemAsync(countKey(hostId)));
+  await store.deleteItemAsync(countKey(hostId));
+  for (let i = 0; i < (Number.isInteger(count) ? count : 0); i++) await store.deleteItemAsync(partKey(hostId, i));
+}

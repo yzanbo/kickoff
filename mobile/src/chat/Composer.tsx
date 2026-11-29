@@ -1,10 +1,15 @@
-// チャットの入力欄: 作業していなければ送る。作業中なら「伝える」（止めずにいまの作業に伝える）か「送信待ちへ」（終わってから送る）、それと止める
+// チャットの入力欄: 作業していなければ送る。作業中なら「伝える」（止めずにいまの作業に伝える）か「送信待ちへ」（終わってから送る）、それと止める。
+// 書きかけは本体ごと・チャットごとに端末に残す（画面を離れても・アプリを開き直しても戻す。送ったら消す）
 import { useState } from "react";
+import { withChatText } from "../lib/drafts";
+import { useHostDrafts } from "../state/drafts";
 import { Text, TextInput, View } from "react-native";
 import { Button } from "../ui/Button";
 import { ui } from "../ui/theme";
 
 interface Props {
+  hostId: string;
+  chatId: number;
   running: boolean;
   stopping: boolean;
   onSend: (text: string) => Promise<void>;
@@ -13,8 +18,10 @@ interface Props {
   onCancel: () => Promise<void>;
 }
 
-export function Composer({ running, stopping, onSend, onTell, onQueue, onCancel }: Props) {
-  const [text, setText] = useState("");
+export function Composer({ hostId, chatId, running, stopping, onSend, onTell, onQueue, onCancel }: Props) {
+  const [drafts, updateDrafts] = useHostDrafts(hostId);
+  const text = drafts.chats[String(chatId)] ?? "";
+  const setText = (next: string) => updateDrafts((d) => withChatText(d, chatId, next));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const run = async (name: string, fn: () => Promise<void>, clear = true) => {
