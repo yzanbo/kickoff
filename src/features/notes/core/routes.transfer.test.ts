@@ -48,6 +48,8 @@ test("欄の間: プロジェクトのノートを共通のノートへ動かす
   // 両方の欄に知らせる
   const notified = new Set(events.flatMap((e) => (e.type === "notes" ? [e.project_id] : [])));
   assert.ok(notified.has(project.id) && notified.has(common.id));
+  // 元の欄への知らせに、動かした先（行き先のプロジェクト）が付く
+  assert.deepEqual(events.flatMap((e) => (e.type === "notes" && e.moved ? [{ project_id: e.project_id, ...e.moved }] : [])), [{ project_id: project.id, from: "案.md", to: "メモ/案.md", to_project_id: common.id }]);
   // 移った先で続けると、作業場所は共通の作業フォルダ（ノートのフォルダは読み書きできる場所）
   await ctx.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続けて" } });
   await until(async () => (await chatOf(ctx, chatId)).status === "completed" && provider.prompts.length === 2);

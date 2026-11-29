@@ -6,6 +6,7 @@ import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import type { NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
+import type { NoteMovedEvent } from "@shared/notes/events";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { NotFound } from "@/foundation/core/errors";
@@ -160,7 +161,7 @@ export class NoteService {
     await noteFiles(await this.existingDir(project, true)).move(from, to);
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
     for (const fn of this.moved) fn({ project_id: project.id, from, to });
-    this.changed(project, to);
+    this.changed(project, to, { moved: { from, to, to_project_id: project.id } });
     return { path: to };
   }
 
@@ -175,7 +176,7 @@ export class NoteService {
     await fs.mkdir(dir, { recursive: true });
     await files.moveTo(from, noteFiles(dir), to);
     for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to });
-    this.changed(source, null);
+    this.changed(source, null, { moved: { from, to, to_project_id: target.id } });
     this.changed(target, to);
   }
 
@@ -185,7 +186,7 @@ export class NoteService {
     const item = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, details: { note: file } }));
     // ノートのチャットもノートと一緒にゴミ箱へ（一覧には 1 行。戻すと一緒に戻り、3 日たてば一緒に消える。作業中のものはそのまま）
     for (const fn of this.trashed) fn({ project_id: project.id, path: file, trash_id: item.id });
-    this.changed(project, null);
+    this.changed(project, null, { trashed: file });
     return item.id;
   }
 
@@ -196,8 +197,9 @@ export class NoteService {
     return dir;
   }
 
-  private changed(project: Project, file: string | null) {
-    this.opts.publish({ type: "notes", project_id: project.id, path: file });
+  /** 知らせる（動かした・ゴミ箱に入れたときは、その中身も付ける。画面が開いているノート・書きかけを付け替える・片付けるため） */
+  private changed(project: Project, file: string | null, detail: { moved?: NoteMovedEvent; trashed?: string } = {}) {
+    this.opts.publish({ type: "notes", project_id: project.id, path: file, ...detail });
   }
 }
 

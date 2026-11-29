@@ -15,9 +15,9 @@ import { topLevelPaths } from "@/foundation/ui/kit/list/treeModel";
 import { movedNoteTab } from "@/features/notes/ui/notePanel";
 import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
-import { foldersAfterTransfer } from "./noteMoveModel";
+import { createOncePerMove, foldersAfterTransfer, noteMoveKey } from "./noteMoveModel";
 import { isCommonProjectId } from "@/features/projects/ui";
-import { forgetNoteChatStartDrafts, moveNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
+import { moveNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
 /** 新しく作るノート・フォルダの仮の名前（作ったらすぐ一覧で名前を変えてもらう。Finder の「名称未設定フォルダ」と同じ）。ノートは頭に作った日の日付を付ける（datedNoteName） */
 const UNTITLED_NOTE = "無題のノート";
@@ -130,7 +130,6 @@ export function useNoteActions(
     if (!ok || !(await beforeChange(path))) return;
     await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path } }).then(({ trash_id }) => {
       refresh();
-      forgetNoteChatStartDrafts(projectId, path);
       onTrashed?.(path);
       showTrashedToast(trash_id, baseName(path));
     }, reportFailure("ゴミ箱に入れられませんでした"));
@@ -201,7 +200,6 @@ export function useNoteActions(
       if (!(await beforeChange(path))) return false;
       const { trash_id } = await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path } });
       trashed.push({ id: trash_id, label: baseName(path) });
-      forgetNoteChatStartDrafts(projectId, path);
       onTrashed?.(path);
       return true;
     });
@@ -215,12 +213,17 @@ export function useNoteActions(
   return { createNote, createFolder, renameTo, moveInto, moveAllInto, moveMany, trash, trashMany };
 }
 
+/** 画面の操作の直後とコアの知らせの、同じ動かしの 2 回目を通さない */
+const oncePerMove = createOncePerMove();
+
 /**
  * 名前を変えた・動かしたあとに、プロジェクトごとに覚えている「ノートのタブで選んでいるノート」と「開いているフォルダ」を付け替え、動かした先を見せるよう親のフォルダを開く
  * （ノートのタブと入力欄の上の「ノート」の木で共通。どちらも同じ覚えを読む）。まとめて動かすと続けて呼ばれるので、いま覚えている値から付け替える（前の付け替えを上書きしないように）。
  * toProjectId は欄の間で動かしたときの行き先（元の欄の覚えからは外し、行き先の欄に移す）。開いているタブと、ほかのウィンドウで開いているノートも付け替える
  */
 export function followMovedNote(projectId: number, from: string, to: string, toProjectId = projectId) {
+  // 画面で動かしたときは、操作の直後とコアの知らせ（notes の moved）の 2 回呼ばれるので、先の 1 回だけ付け替える（AI が動かしたときは知らせの 1 回）
+  if (!oncePerMove(noteMoveKey({ projectId, from, to, toProjectId }))) return;
   const selected = readSetting(storage.settings.selected(projectId));
   const fromFolders = readSetting(storage.settings.openFolders(projectId));
   if (toProjectId === projectId) {

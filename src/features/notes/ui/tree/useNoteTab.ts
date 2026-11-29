@@ -11,6 +11,7 @@ import { requestNoteReveal } from "@/features/notes/ui/noteReveal";
 import { useCommonNotes } from "@/features/notes/ui/commonNotes";
 import { openExternal } from "@/foundation/ui/external/native";
 import { followMovedNote, useNoteActions } from "./useNoteActions";
+import { usePruneNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 import { revealNoteFolders } from "./useNoteFolders";
 
 /** ノートのタブに渡すもの */
@@ -27,6 +28,8 @@ export interface NoteTabProps {
 /** ノートのタブの状態と操作（NoteTab が描く） */
 export function useNoteTab({ projectId, openNote, openNoteLine, scope, onOpenedNote }: NoteTabProps) {
   const list = useNoteList(projectId);
+  // Kickoff の外で動かした・消したノートの、ノートのチャットの最初の指示の書きかけを片付ける
+  usePruneNoteChatStartDrafts(projectId, list.data);
   const panelKeyOf = notePanelKey(projectId, scope);
   // 右の欄はいつも開いておく（タブがなければ案内。欄の決まりの alwaysOpen）
   const panel = usePanel("notes", scope ?? projectId);

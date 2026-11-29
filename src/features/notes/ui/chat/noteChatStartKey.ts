@@ -23,3 +23,14 @@ export function isStartKeyUnder(key: string, projectId: number, path?: string): 
   const parsed = parseKey(key);
   return parsed !== null && parsed.projectId === projectId && (path === undefined || isUnder(parsed.path, path));
 }
+
+/**
+ * ノートの一覧（files = ノートのファイルのパス）にないノートの書きかけのキー（Kickoff の外 = Finder・シェルで動かした・消したノートの分。
+ * 動かした先は分からないので消す）。そのプロジェクトのキーだけを見る
+ */
+export function staleStartKeys(keys: readonly string[], projectId: number, files: ReadonlySet<string>): string[] {
+  return keys.filter((key) => {
+    const parsed = parseKey(key);
+    return parsed !== null && parsed.projectId === projectId && !files.has(parsed.path);
+  });
+}
