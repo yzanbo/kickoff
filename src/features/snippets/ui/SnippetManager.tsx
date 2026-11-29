@@ -13,6 +13,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { confirmDeleteSnippet, createSnippet, reorderSnippets, updateSnippet } from "./snippetActions";
 import { SnippetForm } from "./SnippetForm";
 import { scopeLabel, snippetScopes } from "./snippetScopes";
+import { newSnippetDraftKey } from "./snippetDraft";
 
 /** 編集している行（新しく作るなら "new"） */
 export type SnippetEditing = number | "new" | null;
@@ -64,7 +65,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
         </button>
       </div>
       {editing === "new" && (
-        <SnippetForm initial={blank} scopes={scopes} saveLabel="追加" onSave={(body) => save(null, body)} onCancel={() => setEditing(null)} />
+        <SnippetForm draftKey={newSnippetDraftKey(projectId)} initial={blank} scopes={scopes} saveLabel="追加" onSave={(body) => save(null, body)} onCancel={() => setEditing(null)} />
       )}
       {shown.length === 0 && editing !== "new" ? (
         <EmptyState
@@ -84,7 +85,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
           {shown.map((s, i) =>
             editing === s.id ? (
               <li key={s.id}>
-                <SnippetForm initial={s} scopes={scopes} saveLabel="保存" onSave={(body) => save(s, body)} onCancel={() => setEditing(null)} />
+                <SnippetForm draftKey={String(s.id)} initial={s} scopes={scopes} saveLabel="保存" onSave={(body) => save(s, body)} onCancel={() => setEditing(null)} />
               </li>
             ) : (
               <li key={s.id} className="manage-list-row" onDoubleClick={() => setEditing(s.id)}>

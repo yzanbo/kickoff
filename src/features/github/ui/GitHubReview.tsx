@@ -76,16 +76,24 @@ export function GitHubReviewBar({
   );
 }
 
-/** 差分の行の下に開く、行のコメントを書く欄（「ためる」でレビューの書きかけに足す） */
-export function ReviewCommentEditor({ target, onSave, onCancel }: { target: ReviewTarget; onSave: (body: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState("");
-  const save = () => text.trim() && onSave(text);
+/** 差分の行の下に開く、行のコメントを書く欄（「ためる」でレビューの書きかけに足す）。書きかけは行ごとに残し、ためた・やめたら消す */
+export function ReviewCommentEditor({ target, draftKey, onSave, onCancel }: { target: ReviewTarget; draftKey: string; onSave: (body: string) => void; onCancel: () => void }) {
+  const [text, setText] = useSetting(storage.settings.commentDraft(draftKey));
+  const save = () => {
+    if (!text.trim()) return;
+    onSave(text);
+    setText("");
+  };
+  const cancel = () => {
+    setText("");
+    onCancel();
+  };
   return (
     <div className="github-review-editor">
       <span className="muted small">{targetLabel(target)}へのコメント</span>
-      <GitHubMarkdownField value={text} onChange={setText} label="行のコメント" placeholder="この行へのコメント（Markdown。⌘Enter でためる）" onSubmit={save} autoFocus minRows={2} />
+      <GitHubMarkdownField value={text} onChange={setText} memoryKey={draftKey} label="行のコメント" placeholder="この行へのコメント（Markdown。⌘Enter でためる）" onSubmit={save} autoFocus minRows={2} />
       <div className="github-comment-actions">
-        <button type="button" className="btn" data-size="sm" onClick={onCancel}>
+        <button type="button" className="btn" data-size="sm" onClick={cancel}>
           やめる
         </button>
         <button type="button" className="btn btn-primary" data-size="sm" disabled={!text.trim()} onClick={save}>

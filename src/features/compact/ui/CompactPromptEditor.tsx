@@ -1,5 +1,7 @@
 import "./CompactPromptEditor.css";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
+import { UnsavedDraftNote } from "@/foundation/ui/kit/UnsavedDraftNote";
 import { COMPACT_PROMPT_MAX } from "@shared/projects/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { useProjects } from "@/features/projects/ui";
@@ -38,6 +40,9 @@ export function CompactPromptEditor({ kind, projectId }: { kind: CompactPromptKi
   // 初めは、指示のあるほう（どちらにもなければすべてのプロジェクト）
   const [scope, setScope] = useState<Scope>(() => (project.saved !== null && all.saved === null ? "project" : "all"));
   const current = scope === "all" ? all : project;
+  // 離れる前に書いていたら、戻ったときにピントとキャレットを戻す（範囲ごとの書きかけの鍵）
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  useFieldMemory(current.memoryKey, textRef);
 
   return (
     <div className="context-pre-compact">
@@ -69,7 +74,9 @@ export function CompactPromptEditor({ kind, projectId }: { kind: CompactPromptKi
               onChange={(v) => current.setEnabled(v === "on")}
             />
           </div>
+          {current.unsaved && <UnsavedDraftNote onDiscard={current.discard} />}
           <textarea
+            ref={textRef}
             rows={3}
             value={current.draft}
             maxLength={COMPACT_PROMPT_MAX}

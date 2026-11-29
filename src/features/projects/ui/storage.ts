@@ -1,7 +1,9 @@
 // projects の画面の保存（キーは kickoff:projects:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { choice, defineSettings, family, flag, list, number, single, text } from "@/foundation/ui/storage";
+import { choice, defineSettings, draftText, family, flag, list, number, single, text } from "@/foundation/ui/storage";
 
 export const storage = defineSettings("projects", {
+  /** プロジェクトごとの、概要の保存していない書きかけ（欄の外を押す・Enter で保存したら消す。保存した文に戻した・プロジェクトを消したら消す。settings/BasicInfo.tsx） */
+  descriptionDraft: family(draftText(), { ids: true }),
   /** サイドバーで最後に選んでいたプロジェクトの ID（0 = まだない。⌘N の新しいチャットの作成先にも使う） */
   currentProject: single(number(0), { ids: true }),
   /** プロジェクトの並び順（manual = 手動 / recent = 最近動いた順。初めは最近動いた順） */

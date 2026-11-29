@@ -19,6 +19,8 @@ export const storage = defineSettings("notes", {
   chatStartDraft: family(text(), { ids: true }),
   /** 同じく、最初の指示に添付して送る前のもの（アップロード済み。形の合わないものは捨てる） */
   chatStartAttachments: family(json(parseAttachments, NO_ATTACHMENTS, (v) => v.length === 0), { ids: true }),
+  /** プロジェクトごとの、「AI でフォルダを整理」の頼みの書きかけ（案を作っても残し、動かした・やめた（閉じた）・プロジェクトを消したら消す。tree/NotePlanDialog.tsx） */
+  planInstruction: family(text(), { ids: true }),
   /** ノートのタブの左の一覧（ノートのフォルダの木）を隠しているか（どのプロジェクトでも同じ） */
   listHidden: flag(false),
   /** ノートのチャットの欄（本文の右）を開いているか（どのノートでも同じ。チャットそのものは DB の chats.note_path） */

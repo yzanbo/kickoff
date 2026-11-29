@@ -13,6 +13,14 @@ export const storage = defineSettings("github", {
   mergeMethod: family(choice(GITHUB_MERGE_METHODS, "merge"), { ids: true }),
   /** PR のレビューの書きかけ（キーは「プロジェクト:PR の番号」。ためた行のコメントと本文。送ったら消す。アプリを閉じても残す） */
   reviewDraft: family(json(parseReviewDraft, EMPTY_REVIEW_DRAFT, isEmptyReviewDraft), { ids: true }),
+  /**
+   * コメント・スレッドへの返信・行のコメントの書きかけ（キーは「プロジェクト:…」= 12:issue:5:comment・12:thread:<スレッド>・12:pr:5:line:<行>。
+   * 送った・ためた・やめた・プロジェクトを消したら消す）
+   */
+  commentDraft: family(text(), { ids: true }),
+  /** プロジェクトごとの、新しい issue の題名と本文の書きかけ（作った・やめた・プロジェクトを消したら消す。NewIssueDialog.tsx） */
+  newIssueTitle: family(text(), { ids: true }),
+  newIssueBody: family(text(), { ids: true }),
   /** GitHub タブの左の一覧の幅（どのプロジェクトでも同じ） */
   listWidth: number(380),
   /** GitHub タブの左の一覧を隠しているか（どのプロジェクトでも同じ。一覧と中身を切り替える狭い所では効かない） */

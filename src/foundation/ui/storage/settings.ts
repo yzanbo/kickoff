@@ -78,6 +78,14 @@ export function text(): Shape<string> {
   return { initial: "", decode: (raw) => raw, encode: (value) => value || null };
 }
 
+/**
+ * 保存した値のある欄の書きかけ（null = 書きかけがない = 保存した値を出す。空の文字も「空にした書きかけ」として残す。JSON の文字で持つ）。
+ * 書きかけが保存した値と同じになったら null に戻す（hooks/useSavedDraft.ts）
+ */
+export function draftText(): Shape<string | null> {
+  return json((value) => (typeof value === "string" ? value : undefined), null, (value) => value === null);
+}
+
 const NO_STRINGS: readonly string[] = Object.freeze([]);
 
 /** 文字列の配列（JSON。壊れた値・未保存は初めの値（省けば空）、文字でない要素は捨てる。空にしても [] で残す = 初めの値に戻らない） */
@@ -292,6 +300,11 @@ export function storedIds(family: SettingFamily<unknown>): string[] {
   return storedKeys(family.area)
     .filter((k) => k.startsWith(family.prefix))
     .map((k) => k.slice(family.prefix.length));
+}
+
+/** 仲間のうち、ID が test に合うものを初めの値に戻す（持ち主（プロジェクトなど）を消したときに、その ID の書きかけを残さない） */
+export function clearStoredIds(family: SettingFamily<unknown>, test: (id: string) => boolean): void {
+  for (const id of storedIds(family)) if (test(id)) writeSetting(family(id), family.shape.initial);
 }
 
 /** 保存したキーのうち test に合うものを、どちらの保存先からも消して知らせる（起動の片付け = groups.ts）。消したキーを返す */

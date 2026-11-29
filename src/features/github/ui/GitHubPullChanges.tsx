@@ -44,6 +44,8 @@ interface ReviewHandlers {
   save: (target: ReviewTarget, body: string) => void;
   remove: (comment: GitHubReviewDraftComment) => void;
   cancel: () => void;
+  /** 行のコメントの書きかけのキー（PR と行ごと） */
+  draftKeyOf: (target: ReviewTarget) => string;
 }
 
 /**
@@ -116,7 +118,7 @@ const PullFile = memo(function PullFile({
                         {mine.map((d, i) => (
                           <ReviewDraftComment key={`${d.side}:${d.line}:${i}`} comment={d} onRemove={() => review.remove(d)} />
                         ))}
-                        {editing && <ReviewCommentEditor target={editing} onSave={(body) => review.save(editing, body)} onCancel={review.cancel} />}
+                        {editing && <ReviewCommentEditor target={editing} draftKey={review.draftKeyOf(editing)} onSave={(body) => review.save(editing, body)} onCancel={review.cancel} />}
                       </td>
                     </tr>
                   );
@@ -177,8 +179,9 @@ export function GitHubPullChanges({
       },
       remove: (comment) => setDraft({ ...draft, comments: draft.comments.filter((c) => c !== comment) }),
       cancel: () => setComposing(null),
+      draftKeyOf: (t) => `${projectId}:pr:${number}:line:${t.side}:${t.start_line ?? ""}-${t.line}:${t.path}`,
     }),
-    [draft, setDraft],
+    [draft, setDraft, projectId, number],
   );
   // 差分の行（選んでいれば選んだ行の範囲）を右クリック: その行にレビューのコメントを書く
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {

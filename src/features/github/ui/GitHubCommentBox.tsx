@@ -1,5 +1,4 @@
 import "./GitHubCommentBox.css";
-import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { GITHUB_CLOSE_REASONS, GITHUB_CLOSE_REASON_LABELS, type GitHubCloseReason, type GitHubIssueDetail } from "@shared/github/types";
 import { githubApi } from "@/features/github/ui/api/github";
@@ -8,17 +7,21 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { GitHubMarkdownField } from "./GitHubMarkdownField";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { storage } from "./storage";
 
 /**
  * issue・PR の会話の下のコメント欄: Markdown で書いて「コメント」、書いた文があれば「コメントして閉じる」。
  * issue は閉じ方（完了 / 対応しない）を ▾ で選ぶ（ボタンそのものは完了）。閉じたものは「開き直す」。マージ済みの PR は閉じる・開き直すを出さない。
- * 閉じる・開き直す・ラベルは、そのアカウントにできるときだけ（GitHub の viewerCan…）。送ったら onChanged（中身を取り直す）
+ * 閉じる・開き直す・ラベルは、そのアカウントにできるときだけ（GitHub の viewerCan…）。送ったら onChanged（中身を取り直す）。
+ * 書きかけは issue・PR ごとに残す（画面を替える・開き直すでも消えない。送ったら消す）
  */
 export function GitHubCommentBox({ projectId, detail, onChanged }: { projectId: number; detail: GitHubIssueDetail; onChanged: () => void }) {
-  const [text, setText] = useState("");
+  const { item, viewer } = detail;
+  const draftKey = `${projectId}:${item.kind}:${item.number}:comment`;
+  const [text, setText] = useSetting(storage.settings.commentDraft(draftKey));
   const action = useAction<"comment" | "close" | "reopen">();
   const reasons = useContextMenu<null>();
-  const { item, viewer } = detail;
   const isPr = item.kind === "pr";
   const what = isPr ? "PR" : "issue";
   const hasText = text.trim() !== "";
@@ -44,7 +47,7 @@ export function GitHubCommentBox({ projectId, detail, onChanged }: { projectId: 
 
   return (
     <section className="github-comment-box" aria-label="コメントを書く">
-      <GitHubMarkdownField value={text} onChange={setText} label="コメント" placeholder="コメントを書く（Markdown。⌘Enter で送る）" onSubmit={comment} disabled={busy} />
+      <GitHubMarkdownField value={text} onChange={setText} memoryKey={draftKey} label="コメント" placeholder="コメントを書く（Markdown。⌘Enter で送る）" onSubmit={comment} disabled={busy} />
       <ErrorText message={action.error} />
       <div className="github-comment-actions">
         {canClose &&

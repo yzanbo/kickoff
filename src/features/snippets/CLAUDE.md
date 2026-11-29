@@ -9,6 +9,7 @@
 - `ui/SnippetBar`（`composerSlots` の `band`・`menu` に `contributes.ts` が登録）・`SnippetManager`・`SnippetForm`（帯・設定・プロジェクトの設定で同じ部品）・`storage.ts`
 
 ## 決まり
+- 追加・編集の書きかけは `formDraft`（定型文の ID か `new:<範囲>`）。保存・キャンセル・Esc・定型文を消したら消す。
 - 範囲は行ごと（`project_id` が `null` なら「すべてのプロジェクト」で札は「すべて」、共通の id なら「共通」= 共通のチャットだけ。選択肢と札は `ui/snippetScopes.ts`）。「共通」は共通のチャット・ノートの意味だけに使う。圧縮の前後に自動で送る指示は `features/compact`（ここに置かない）。
 - 操作の応答は店に入れ、知らせを待たない。並べ替えは見えている行だけを動かす（`moveWithin`）。
 - 帯を出すかは `snippets:bar-hidden` 1 つ（どこで切り替えても同じ値）。ダイアログは背景を押しても閉じない（書きかけを消さない）。

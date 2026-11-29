@@ -1,5 +1,6 @@
 import "./GitHubMarkdownField.css";
-import { useState, type KeyboardEvent, type RefObject } from "react";
+import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
 import { isKey } from "@/foundation/ui/lib/keys";
 import { Markdown } from "@/foundation/ui/markdown/Markdown";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
@@ -20,6 +21,7 @@ export function GitHubMarkdownField({
   disabled,
   autoFocus,
   inputRef,
+  memoryKey,
   minRows = 3,
 }: {
   value: string;
@@ -30,9 +32,14 @@ export function GitHubMarkdownField({
   disabled?: boolean;
   autoFocus?: boolean;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
+  /** 欄の鍵（書きかけを残す先など）。離れる前に書いていれば、戻ったときにピントとキャレットを戻す */
+  memoryKey?: string;
   minRows?: number;
 }) {
   const [mode, setMode] = useState<Mode>("write");
+  const ownRef = useRef<HTMLTextAreaElement>(null);
+  const textRef = inputRef ?? ownRef;
+  useFieldMemory(mode === "write" ? memoryKey : undefined, textRef);
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (onSubmit && (isKey(e, "Enter", { meta: true }) || isKey(e, "Enter", { ctrl: true }))) {
       e.preventDefault();
@@ -53,7 +60,7 @@ export function GitHubMarkdownField({
       />
       {mode === "write" ? (
         <textarea
-          ref={inputRef}
+          ref={textRef}
           className="github-md-input"
           value={value}
           rows={minRows}
