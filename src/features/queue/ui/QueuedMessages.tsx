@@ -92,7 +92,7 @@ export function QueuedMessages({
   // 右クリックの「新しいチャットで聞く / 移す」（パネルの外では出さない）・「子チャットで開く / 移す」（会話を引き継ぐ / 新しく始めるを選ぶ）
   const ask = { newChat: useAskInNewChat(messages, c), child: useAskInChildChat(messages, childChats, c) };
   // 書き直す欄（いくつでも同時に開ける。指示ごとに書いている途中の文を持つ）
-  const edit = useQueuedEdits(chatId, messages, listRef, c);
+  const edit = useQueuedEdits(chatId, messages, listRef, c, { active: !collapsed });
   // 一覧の高さが上限を超えたか（超えたときだけ「すべて表示」を出す。すべて出している間は「縮める」を出したまま）
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -143,6 +143,8 @@ export function QueuedMessages({
                 <QueuedEditor
                   key={m.id}
                   id={m.id}
+                  chatId={chatId}
+                  focusOnOpen={edit.last === m.id}
                   index={i}
                   withGrip={messages.length > 1}
                   busy={busy}

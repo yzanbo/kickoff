@@ -1,42 +1,42 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useState, type RefObject } from "react";
 import type { Attachment, QueuedMessage } from "@shared/chat/types";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { isQueueAction } from "@shared/chat/queueActions";
 import { chatQueueApi, useKeepAliveHold } from "@/features/chat/ui";
 import { useEditHold } from "@/features/composer/ui";
 import type { QueueController } from "./queueController";
-
-/** 書き直している途中の 1 件（文と添付） */
-interface QueuedDraft {
-  text: string;
-  attachments: Attachment[];
-}
+import { storage } from "./storage";
+import { pruneQueuedEdits, type QueuedDraft, type QueuedEdits } from "./storedQueuedEdits";
+import { writeQueuedEdits } from "./queuedEditDrafts";
 
 /**
  * 送信待ちの書き直す欄の状態と操作。いくつでも同時に開ける（指示ごとに書いている途中の文を持ち、保存・やめるはその 1 件だけを閉じる）。
- * 送った・消したなどで列から消えた指示の欄は閉じる。
+ * 送った・消したなどで列から消えた指示の欄は閉じる。書き直しはチャットごとに残し（画面を替える・開き直すでも、欄を開いたまま直した文で戻る）、
+ * 保存した・やめた・たたんだ・列から消えたら消す。
  * 開いている欄の指示はコアに知らせ（持ち時間より短い間隔で知らせ直す）、次に送る指示を書き直している間は自動で送らせない
  * （書き直しが終わる = 保存・やめる・一覧をたたむ・画面を閉じると外れて送る。queueEditHolds.ts）。
  * editHeight: 書き直している行の高さの合計（文を中でスクロールさせず全部見せるため、一覧の高さの上限をこれより低くしない。画面の 6 割まで）
  */
-export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: RefObject<HTMLElement | null>, c: QueueController) {
-  const [edits, setEdits] = useState<Record<string, QueuedDraft>>({});
-  // いちばん最後に開いた欄（見えるところまで動かす）
+export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: RefObject<HTMLElement | null>, c: QueueController, { active }: { active: boolean }) {
+  const [edits] = useSetting(storage.settings.queuedEdits(chatId));
+  const setEdits = (change: (prev: QueuedEdits) => QueuedEdits) => writeQueuedEdits(chatId, change);
+  // いちばん最後に開いた欄（見えるところまで動かし、文の終わりにピントを置く。戻ったときに開いていた欄は、離れる前にピントがあったときだけ戻す）
   const [last, setLast] = useState<string>();
   const ids = Object.keys(edits);
 
-  // 列から消えた指示の欄を閉じる
+  // 列から消えた指示の欄を閉じる（送った・消した。開いていない間に消えた分も、開いたときの一覧で片付ける）
   // （見直すのは列が変わったときだけ。開いている欄はそのときの一覧を読む）
-  const closeGone = useEffectEvent(() => {
-    if (ids.some((id) => !queue.some((m) => m.id === id))) setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => queue.some((m) => m.id === id))));
-  });
+  const closeGone = useEffectEvent(() => setEdits((prev) => pruneQueuedEdits(prev, new Set(queue.map((m) => m.id)))));
   useEffect(() => {
     closeGone();
   }, [queue]);
 
   // 書き直している指示をコアに知らせ続ける（書き直している間は、タブを裏に回しても会話の欄を止めない。止めると、知らせ直しが切れて書き直しの途中で送られる）
-  useEditHold(chatId, ids, tellEditing);
+  // 一覧をたたんでいる間は知らせない（たたんだのがほかのチャットで、書き直しが残っていても、見えないところで次の指示を止め続けないため）
+  const editingIds = active ? ids : NO_IDS;
+  useEditHold(chatId, editingIds, tellEditing);
   const hold = useKeepAliveHold("queueEdit");
-  const holding = ids.length > 0;
+  const holding = editingIds.length > 0;
   useEffect(() => hold(holding), [hold, holding]);
 
   const [editHeight, setEditHeight] = useState(0);
@@ -51,6 +51,7 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
 
   const close = (id: string) =>
     setEdits((prev) => {
+      if (!(id in prev)) return prev;
       const next = { ...prev };
       delete next[id];
       return next;
@@ -58,17 +59,19 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
   return {
     edits,
     editHeight,
+    /** いちばん最後に開いた欄（この画面で開いたもの。文の終わりにピントを置く） */
+    last,
     /** 書き直す欄を開く（もう開いているものは、書いている途中の文のまま。挟む行（圧縮・消去）は書き直せないので除く） */
     start: (messages: QueuedMessage[]) => {
       const editable = messages.filter((m) => !isQueueAction(m));
       if (editable.length === 0) return;
-      setEdits((prev) => ({ ...prev, ...Object.fromEntries(editable.filter((m) => !prev[m.id]).map((m) => [m.id, { text: m.text, attachments: m.attachments }])) }));
+      setEdits((prev) => ({ ...prev, ...Object.fromEntries(editable.filter((m) => !prev[m.id]).map((m) => [m.id, { text: m.text, attachments: m.attachments, added: [] }])) }));
       setLast(editable.at(-1)?.id);
     },
     update: (id: string, patch: Partial<QueuedDraft>) => setEdits((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], ...patch } } : prev)),
     cancel: close,
     /** すべての欄を閉じ、書いている途中の文も捨てる（一覧をたたんだとき。見えないところで書き直し中のまま送るのを止め続けないため） */
-    discardAll: () => setEdits({}),
+    discardAll: () => setEdits((prev) => (Object.keys(prev).length === 0 ? prev : {})),
     /**
      * 保存する（send なら続けていま送る。行の「すぐ送る」と同じで、作業中なら止めずに伝える）。保存した欄だけを閉じる。
      * 保存できて送れなかったときも欄は閉じ、失敗だけ知らせる（文はもう保存されている）
@@ -81,6 +84,8 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
       }),
   };
 }
+
+const NO_IDS: string[] = [];
 
 /** 書き直している送信待ちの指示を知らせる */
 const tellEditing = (chatId: number, ids: string[]) => chatQueueApi("PUT /api/chats/:chatId/queue/editing", { params: { chatId }, body: { ids } });

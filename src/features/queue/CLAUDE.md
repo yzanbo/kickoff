@@ -9,6 +9,7 @@
 - `@shared/chat/queueStops.ts`（止める印）・`QUEUE_ACTION_LOOKS`（挟む行の見た目）
 
 ## 決まり
+- 書き直しはチャットごとに `queuedEdits` に残す（開いていたかも）。列から消えた・保存・やめる・たたむで消す。たたんでいる間はコアに書き直し中と知らせない。
 - 状態は `ChatLive.queue`（`QueueState`）。結果は SSE で届く（応答を状態に使わない）。予約はコアの `reserved`（行は compact の `reservedRow`）。
 - 一時停止の印は指示に付けず列の位置で持つ（コアの並べ替えと画面の予測が同じ `queueStops.ts`）。
 - 並べ替え・線は応答を待たず `applyQueueCommand` で重ねて出し（`queueViewOf`）、コアの並びが変わった・送れなかった・3 秒たったら戻す。
