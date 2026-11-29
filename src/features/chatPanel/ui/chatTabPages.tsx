@@ -58,6 +58,8 @@ export function NewChildPage({ tab: t, panel }: PageOf<"newChild">) {
       text={t.text}
       attachments={t.attachments}
       eventId={t.eventId}
+      // 引用・文・添付は下書き（親のチャットごとに残す）に入れたらタブから外す（タブを作り直したときに入れ直さない。聞いた位置は送るときに使うので残す）
+      onSeedTaken={() => panel.patchTab(t.key, { kind: "newChild", fields: { quote: undefined, text: undefined, attachments: undefined } })}
       onCreated={(child, opts) => {
         const place = t.follow ? createdChildPlace(opts) : "side";
         if (place === "side") return panel.replaceTab(t.key, childTab({ chatId: t.chatId, childId: child.id, projectId: child.project_id, title: child.title }));

@@ -1,6 +1,6 @@
 import "./SideChildChat.css";
 import { MessageSquarePlus } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
@@ -8,7 +8,10 @@ import { useActionButton, useKnownChat, addChat, chatTitle, quoteComment } from 
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { DraftChatPage } from "@/features/conversation/ui/screen/DraftChatPage";
 import { useChatHeaderItems } from "@/features/conversation/ui/display/ChatDisplayMenu";
-import { appendDraft, Composer, composerPills, focusDraft, memoryDraft } from "@/features/composer/ui";
+import { appendDraft, Composer, composerPills, focusDraft } from "@/features/composer/ui";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { storage } from "@/features/conversation/ui/storage";
+import { forgetNewChildDraft, newChildDraft } from "./newChildDraft";
 import { childChatsApi, InheritChoice, NewChildBar } from "@/features/childChats/ui";
 import { ProjectChip, useProjects } from "@/features/projects/ui";
 
@@ -27,6 +30,8 @@ interface Props {
   eventId?: number;
   /** 子チャットができたとき（このタブを、できた子チャットのタブに置き換える・設定どおりに開く） */
   onCreated: OnCreated;
+  /** 初めに入れる引用・文・添付を下書きに入れたとき（タブから外し、作り直したときにもう一度入れない） */
+  onSeedTaken: () => void;
 }
 
 /** 入力欄に初めから入れておく文（選んだ文の引用と、その下に書き始める空行） */
@@ -44,31 +49,44 @@ export function NewChildPane({ parentId, ...rest }: Props) {
   return <NewChildForm parent={parent} {...rest} />;
 }
 
-function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachments, eventId, onCreated }: Omit<Props, "parentId"> & { parent: Chat }) {
+function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachments, eventId, onCreated, onSeedTaken }: Omit<Props, "parentId"> & { parent: Chat }) {
   // 選択（モデルなど）は親から引き継がず、新しいチャットと同じく設定どおり（プロジェクトの既定 → 設定の既定）から始める。このタブで変えたものだけ効かせる
-  // 使う AI（初めは親と同じ。選び直せ、親と違う AI なら会話は引き継がない）
-  const [provider, setProvider] = useState<ProviderId>(parent.provider);
+  // 使う AI（初めは親と同じ。選び直せ、親と違う AI なら会話は引き継がない）と会話を引き継ぐかは、書きかけの文と一緒に親のチャットごとに残す
+  // （文だけ戻って AI が親のものに戻ると、選び直した AI と違う AI に送ってしまうため）
+  const [choice, setChoice] = useSetting(storage.settings.newChildChoice(parent.id));
+  const provider = choice.provider ?? parent.provider;
+  const setProvider = (next: ProviderId) => setChoice({ ...choice, provider: next });
   const otherAi = provider !== parent.provider;
   const options = useChatOptions({ projectId: parent.project_id, worktree: parent.worktree_path ?? undefined, provider });
-  const [inheritChoice, setInherit] = useState(true);
+  const inheritChoice = choice.inherit ?? true;
+  const setInherit = (next: boolean) => setChoice({ ...choice, inherit: next });
   const inherit = inheritChoice && !otherAi;
   const project = useProjects().projectsById.get(parent.project_id);
   const shows = useChatHeaderItems();
-  // 選んだ文から開いたら、引用を入力欄に入れる（キャレットはその下）。「AI に渡す」から開いたら、一言と添付も入れる
-  // 開いたときに 1 回だけ（書き換えたあとで引用を入れ直さない）。書きかけは残さない
-  const [draft] = useState(() => memoryDraft({ text: `${initialText(quote)}${seedText ?? ""}`, attachments: seedAttachments ?? [] }));
-  const focusSeed = useEffectEvent(() => {
-    const { text, attachments } = draft.read();
-    if (text || attachments.length > 0) focusDraft(draft, { end: true });
+  // 書きかけは親のチャットごとに残す（タブを移る・閉じる・開き直すでも消えない。作ったら消す）
+  const draft = newChildDraft(parent.id);
+  // 選んだ文から開いたら、引用を入力欄に入れる（キャレットはその下）。「AI に渡す」から開いたら、一言と添付も入れる。
+  // 書きかけがあれば後ろに足す（消さない）。入れたらタブから外す（作り直したときに入れ直さない。同じ部品の effect の流れ直しは ref で 1 回に）
+  const seeded = useRef(false);
+  const takeSeed = useEffectEvent(() => {
+    if (seeded.current) return;
+    seeded.current = true;
+    const text = `${initialText(quote)}${seedText ?? ""}`;
+    if (!text && !seedAttachments?.length) return;
+    appendDraft(draft, text, seedAttachments ?? []);
+    onSeedTaken();
+    focusDraft(draft, { end: true });
   });
   useEffect(() => {
-    focusSeed();
+    takeSeed();
   }, []);
   // 最初の文を送って子チャットを作る（チャット欄の送信と、定型文の帯の ⌘クリック・「すぐ送る」で共通）
   const start = async (prompt: string, attachments: Attachment[]) => {
     // 選んだ文は入力欄の文に入れて送るので、quote は送らない
     const body = { text: prompt, attachments, quote: null, inherit, event_id: eventId ?? null, provider, options: options.options };
     const child = await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: parent.id }, body });
+    // 作ったら書きかけを消す（このタブはすぐ置き換わり、入力欄の送ったあとの片付けが添付まで届かないため）
+    forgetNewChildDraft(parent.id);
     // 作った知らせより先に一覧へ入れる（入力欄の上の札・タブの状態の印にすぐ出す）
     addChat(child);
     onCreated(child, { always: false });

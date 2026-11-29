@@ -17,6 +17,7 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { foldersAfterTransfer } from "./noteMoveModel";
 import { isCommonProjectId } from "@/features/projects/ui";
+import { forgetNoteChatStartDrafts, moveNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
 /** 新しく作るノート・フォルダの仮の名前（作ったらすぐ一覧で名前を変えてもらう。Finder の「名称未設定フォルダ」と同じ）。ノートは頭に作った日の日付を付ける（datedNoteName） */
 const UNTITLED_NOTE = "無題のノート";
@@ -129,6 +130,7 @@ export function useNoteActions(
     if (!ok || !(await beforeChange(path))) return;
     await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path } }).then(({ trash_id }) => {
       refresh();
+      forgetNoteChatStartDrafts(projectId, path);
       onTrashed?.(path);
       showTrashedToast(trash_id, baseName(path));
     }, reportFailure("ゴミ箱に入れられませんでした"));
@@ -199,6 +201,7 @@ export function useNoteActions(
       if (!(await beforeChange(path))) return false;
       const { trash_id } = await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path } });
       trashed.push({ id: trash_id, label: baseName(path) });
+      forgetNoteChatStartDrafts(projectId, path);
       onTrashed?.(path);
       return true;
     });
@@ -231,5 +234,7 @@ export function followMovedNote(projectId: number, from: string, to: string, toP
   }
   // 開いているタブも付け替える（ノートのタブの右・右サイドバー・チャットの右の欄）
   mapTabs("note", movedNoteTab(projectId, from, to, toProjectId));
+  // まだチャットのないノートのチャットの最初の指示の書きかけも、動かした先のノートに付け替える
+  moveNoteChatStartDrafts({ projectId, from, to, toProjectId });
   postWindowMessage("noteMoved", { projectId, from, toProjectId, to });
 }

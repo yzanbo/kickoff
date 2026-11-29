@@ -5,7 +5,8 @@ import type { Attachment, ChatOptions } from "@shared/chat/types";
 import { notesApi } from "@/features/notes/ui/api";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { appendDraft, appendToDraft, Composer, focusDraft, memoryDraft, type ComposerDraft } from "@/features/composer/ui";
+import { appendDraft, appendToDraft, Composer, focusDraft, type ComposerDraft } from "@/features/composer/ui";
+import { forgetNoteChatStartDraft, noteChatStartDraft } from "./noteChatStartDraft";
 import { useChatOptions } from "@/features/ai/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChatScreen, useWideText } from "@/features/conversation/ui";
@@ -56,13 +57,8 @@ export function NoteChat({
   // 作ったばかりのチャット（一覧の知らせが届くまでの間も、そのチャットを出す）
   const [created, setCreated] = useState<{ path: string; id: number } | null>(null);
   const chatId = stored?.id ?? (created?.path === path ? created.id : undefined);
-  // まだチャットがないときの最初の指示の書きかけ（残さない。ノートを替えたら空から）
-  const [startDraft, setStartDraft] = useState(() => memoryDraft());
-  const [startPath, setStartPath] = useState(path);
-  if (startPath !== path) {
-    setStartPath(path);
-    setStartDraft(memoryDraft());
-  }
+  // まだチャットがないときの最初の指示の書きかけ（ノートごとに残す。ノートを替えて戻る・欄を閉じる・開き直すでも消えない）
+  const startDraft = noteChatStartDraft(projectId, path);
   // 外から読む口（描く中で ref に書かない）
   useImperativeHandle(handleRef, () => ({
     add: (text, attachments) => {
@@ -101,6 +97,8 @@ export function NoteChat({
             onStart={async (text, attachments, options) => {
               await beforeSend();
               const chat = await notesApi("POST /api/projects/:projectId/note/chat", { params: { projectId }, body: { path, text, options, attachments } });
+              // 作ったら書きかけを消す（最初の指示の入力欄はすぐ会話に替わり、送ったあとの片付けが添付まで届かないため）
+              forgetNoteChatStartDraft(projectId, path);
               setCreated({ path, id: chat.id });
             }}
           />
