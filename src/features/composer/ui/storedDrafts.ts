@@ -1,23 +1,8 @@
 // composer が残すものの形と解析（storage.ts が読む。パッケージ・React・ほかの機能を読まない）
 import type { Attachment, GitHubLink } from "@shared/chat/types";
+import { parseAttachments } from "@shared/chat/storedAttachments";
 
 export const NO_ATTACHMENTS: readonly Attachment[] = [];
-
-/** 残しておいた添付の 1 つが使える形か（ノートはパスと写した時刻、取ったものは出どころと時刻が要る） */
-function isStoredAttachment(value: unknown): value is Attachment {
-  if (typeof value !== "object" || value === null) return false;
-  const a = value as Record<string, unknown>;
-  if (typeof a.id !== "string" || typeof a.name !== "string" || typeof a.mime !== "string" || typeof a.size !== "number") return false;
-  if (a.kind === "file") return true;
-  if (a.kind === "note") return typeof a.note === "string" && typeof a.taken_at === "string";
-  return a.kind === "capture" && typeof a.source === "object" && a.source !== null && typeof a.taken_at === "string";
-}
-
-/** 残しておいた添付の列（形の合わない要素は捨てる） */
-export function parseAttachments(value: unknown): readonly Attachment[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  return value.filter(isStoredAttachment);
-}
 
 /** 送る前の新しいチャット（下書き）。タブ（kind: "new"）は同じキーでこれを指すだけ（newChatDrafts.ts） */
 export interface NewChatDraft {

@@ -1,6 +1,7 @@
 // composer の画面の保存（キーは kickoff:composer:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
 import { choice, defineSettings, family, flag, json, single, text } from "@/foundation/ui/storage";
-import { NO_ATTACHMENTS, NO_DRAFTS, parseAttachments, parseNewChatDrafts } from "./storedDrafts";
+import { parseAttachments } from "@shared/chat/storedAttachments";
+import { NO_ATTACHMENTS, NO_DRAFTS, parseNewChatDrafts } from "./storedDrafts";
 
 /** 前の保存の名前（tell / queue）も同じ扱いとして読む */
 const LEGACY_WHEN: Readonly<Record<string, "now" | "later">> = { tell: "now", queue: "later" };
