@@ -1,4 +1,5 @@
-// ノートのチャットの最初の指示の書きかけ（まだチャットのないノートごと。文と添付）。ノートを替える・欄を閉じる・開き直すでも残す
+// ノートのチャットの最初の指示の書きかけ（まだチャットのないノートごと。文と添付）。ノートを替える・欄を閉じる・開き直すでも残す。
+// ノートを動かした・ゴミ箱に入れた・プロジェクトを消したときは、ノート本文の書きかけ（storage の draft。キーは同じ「プロジェクト:パス」）も一緒に付け替える・消す
 import { useEffect } from "react";
 import type { NoteList } from "@shared/notes/types";
 import { readSetting, storedIds, writeSetting } from "@/foundation/ui/storage";
@@ -27,13 +28,20 @@ const storedKeys = () => [...new Set([...storedIds(storage.settings.chatStartDra
 /** チャットを作ったとき: そのノートの書きかけを消す */
 export const forgetNoteChatStartDraft = (projectId: number, path: string) => forgetKey(noteChatStartKey(projectId, path));
 
-/** ノート・フォルダをゴミ箱に入れた（path）・プロジェクトを消した（path を省く）とき: その中の書きかけを消す */
-export function forgetNoteChatStartDrafts(projectId: number, path?: string) {
+/** ノート本文の書きかけ（開いているノートの未保存の文。noteLeave.ts の noteDocKey と同じキー） */
+const bodyOf = (key: string) => storage.settings.draft(key);
+
+/** ノート・フォルダをゴミ箱に入れた（path）・プロジェクトを消した（path を省く）とき: その中の書きかけ（最初の指示と本文）を消す */
+export function forgetNoteDrafts(projectId: number, path?: string) {
   for (const key of storedKeys()) if (isStartKeyUnder(key, projectId, path)) forgetKey(key);
+  for (const key of storedIds(storage.settings.draft)) if (isStartKeyUnder(key, projectId, path)) writeSetting(bodyOf(key), null);
 }
 
-/** 画面でノート・フォルダを動かした（名前を変えた）とき: 書きかけも動かした先のノートに付け替える */
-export function moveNoteChatStartDrafts(move: { projectId: number; from: string; to: string; toProjectId: number }) {
+/**
+ * ノート・フォルダを動かした（名前を変えた。画面でも AI でも）とき: 書きかけ（最初の指示と本文）も動かした先のノートに付け替える
+ * （本文の書きかけが古いキーに残ると、動かした先で開いたノートに戻らず、消えたように見えるため）
+ */
+export function moveNoteDrafts(move: { projectId: number; from: string; to: string; toProjectId: number }) {
   for (const key of storedKeys()) {
     const next = movedStartKey(key, move);
     if (next === null || next === key) continue;
@@ -41,10 +49,17 @@ export function moveNoteChatStartDrafts(move: { projectId: number; from: string;
     writeSetting(attachmentsOf(next), readSetting(attachmentsOf(key)));
     forgetKey(key);
   }
+  for (const key of storedIds(storage.settings.draft)) {
+    const next = movedStartKey(key, move);
+    if (next === null || next === key) continue;
+    writeSetting(bodyOf(next), readSetting(bodyOf(key)));
+    writeSetting(bodyOf(key), null);
+  }
 }
 
 /**
- * ノートの一覧を読んだら、一覧にないノートの書きかけを消す（Kickoff の外で動かした・消したノートの分。Kickoff の中の操作はコアの知らせで付け替える）。
+ * ノートの一覧を読んだら、一覧にないノートの最初の指示の書きかけを消す（Kickoff の外で動かした・消したノートの分。Kickoff の中の操作はコアの知らせで付け替える）。
+ * 本文の書きかけは消さない（利用者が書いた本文で、開けば「ほかで変わった」として残すか選べるため）。
  * フォルダがない（外のディスクを外しているなど）・一覧が上限で切れているときは、ないと言い切れないので消さない。
  * 別ウィンドウでは消さない（コアの知らせで付け替えるのはメインのウィンドウなので、付け替える前の古いキーを消さないように）
  */

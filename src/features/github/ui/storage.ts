@@ -14,8 +14,8 @@ export const storage = defineSettings("github", {
   /** PR のレビューの書きかけ（キーは「プロジェクト:PR の番号」。ためた行のコメントと本文。送ったら消す。アプリを閉じても残す） */
   reviewDraft: family(json(parseReviewDraft, EMPTY_REVIEW_DRAFT, isEmptyReviewDraft), { ids: true }),
   /**
-   * コメント・スレッドへの返信・行のコメントの書きかけ（キーは「プロジェクト:…」= 12:issue:5:comment・12:thread:<スレッド>・12:pr:5:line:<行>。
-   * 送った・ためた・やめた・プロジェクトを消したら消す）
+   * コメント・スレッドへの返信・行のコメントの書きかけ（キーは「プロジェクト:…」= 12:issue:5:comment・12:pr:5:thread:<スレッド>・12:pr:5:line:<行>。
+   * 送った・ためた・やめた・スレッドがなくなった・プロジェクトを消したら消す）
    */
   commentDraft: family(text(), { ids: true }),
   /** プロジェクトごとの、新しい issue の題名と本文の書きかけ（作った・やめた・プロジェクトを消したら消す。NewIssueDialog.tsx） */

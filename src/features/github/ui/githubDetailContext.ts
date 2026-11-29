@@ -8,6 +8,8 @@ import type { GitHubBodyPlace } from "./githubLinks";
 export interface ThreadActions {
   reply: (thread: GitHubReviewThread, body: string) => Promise<void>;
   resolve: (thread: GitHubReviewThread, resolved: boolean) => Promise<void>;
+  /** 返信の書きかけのキー（PR とスレッドごと。githubThreadDrafts.ts） */
+  draftKeyOf: (thread: GitHubReviewThread) => string;
 }
 
 export interface GitHubDetailValue {
