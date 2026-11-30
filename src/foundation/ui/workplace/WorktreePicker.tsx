@@ -12,7 +12,7 @@ export const worktreeLabel = (w: Pick<GitWorktree, "branch" | "root">) => w.bran
 
 /**
  * ファイルタブで見る作業場所（本体・ワークツリー）を選ぶ。ワークツリーが本体だけなら出さない。
- * 選んでいたワークツリーがなくなったときに本体へ戻すのは、画面を描く前の ProjectViewHost（useLiveWorktree）。PR がマージされた・閉じられたワークツリーは、選択肢の名前に（マージ済み）などを添える（作業場所の飾りの note）
+ * 選んでいたワークツリーがなくなったときに本体へ戻すのは、プロジェクトの画面を描く前（projects の ProjectViewHost）。PR がマージされた・閉じられたワークツリーは、選択肢の名前に（マージ済み）などを添える（作業場所の飾りの note）
  * （チャットのないワークツリーでも気づけるように。選ぶと右の WorktreeBar に PR の状態と「片付ける」が出る）
  */
 export function WorktreePicker({
