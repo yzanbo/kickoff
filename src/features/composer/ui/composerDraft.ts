@@ -24,16 +24,22 @@ export interface ComposerDraft {
 
 const NO_ATTACHMENTS: readonly Attachment[] = [];
 
-/** 作った店（同じ残す先には同じものを返す。描くたびに作り直すと購読し直しになる） */
-const settingDrafts = new Map<string, ComposerDraft>();
+/** 作った店（残す先の名前 → 店） */
+const keyedDrafts = new Map<string, ComposerDraft>();
+
+/**
+ * 残す先 id の下書きの店（初めて頼まれたときに make で作り、同じ残す先には同じものを返す。描くたびに作り直すと購読し直しになる）。
+ * 設定の一部（承認の書きかけの 1 問・送信待ちの書き直しの 1 件など）を入力欄に読み書きさせるときに使う
+ */
+export function keyedDraft(id: string, make: () => Omit<ComposerDraft, "id">): ComposerDraft {
+  let draft = keyedDrafts.get(id);
+  if (!draft) keyedDrafts.set(id, (draft = { id, ...make() }));
+  return draft;
+}
 
 /** 設定（localStorage）に残す下書き（文と、渡せば添付。ほかの入力欄・別ウィンドウの書き換えも知らせる） */
 export function settingDraft(text: Setting<string>, attachments?: Setting<readonly Attachment[]>): ComposerDraft {
-  const id = attachments ? `${text.key}\n${attachments.key}` : text.key;
-  const known = settingDrafts.get(id);
-  if (known) return known;
-  const draft: ComposerDraft = {
-    id,
+  return keyedDraft(attachments ? `${text.key}\n${attachments.key}` : text.key, () => ({
     read: () => ({ text: readSetting(text), attachments: attachments ? readSetting(attachments) : NO_ATTACHMENTS }),
     write: (next) => {
       if (next.text !== undefined) writeSetting(text, next.text);
@@ -47,9 +53,7 @@ export function settingDraft(text: Setting<string>, attachments?: Setting<readon
         offAttachments?.();
       };
     },
-  };
-  settingDrafts.set(id, draft);
-  return draft;
+  }));
 }
 
 /** 既存のチャットの下書き（チャットの画面・ノートの下の入力欄が同じものを使う） */

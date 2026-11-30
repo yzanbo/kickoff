@@ -1,6 +1,6 @@
 // 送信待ちの書き直しの書きかけの店（保存は queue の queuedEdits。チャットごと・指示の ID ごと）
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
-import type { ComposerDraft } from "@/features/composer/ui";
+import { keyedDraft, type ComposerDraft } from "@/features/composer/ui";
 import { storage } from "./storage";
 import type { QueuedEdits } from "./storedQueuedEdits";
 
@@ -13,18 +13,12 @@ export function writeQueuedEdits(chatId: number, change: (prev: QueuedEdits) => 
   if (next !== prev) writeSetting(settingOf(chatId), next);
 }
 
-const fileDrafts = new Map<string, ComposerDraft>();
-
 /**
  * その指示の書き直しの欄で足した添付を、入力欄の下書きの店の形にしたもの（useDraftFiles に渡す。アップロードの途中で欄が外れても、
  * 終わった添付をここへ足す。欄を閉じた（やめた・保存した）あとに終わったものは捨てる）
  */
 export function queuedFilesDraft(chatId: number, id: string): ComposerDraft {
-  const key = `queue:${chatId}:${id}`;
-  const known = fileDrafts.get(key);
-  if (known) return known;
-  const draft: ComposerDraft = {
-    id: key,
+  return keyedDraft(`queue:${chatId}:${id}`, () => ({
     read: () => {
       const edit = readSetting(settingOf(chatId))[id];
       return { text: edit?.text ?? "", attachments: edit?.added ?? [] };
@@ -35,7 +29,5 @@ export function queuedFilesDraft(chatId: number, id: string): ComposerDraft {
       writeQueuedEdits(chatId, (prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], added } } : prev));
     },
     subscribe: (listener) => subscribeSetting(settingOf(chatId), listener),
-  };
-  fileDrafts.set(key, draft);
-  return draft;
+  }));
 }
