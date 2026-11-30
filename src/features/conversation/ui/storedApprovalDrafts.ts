@@ -1,6 +1,7 @@
-// 回答待ちのカードの書きかけ（質問の入力・拒否の理由）を残す形と解析・片付け（純粋。storage.ts が読むので、React・ほかの機能を読まない）
+// 回答待ちのカードの書きかけ（質問の入力・拒否の理由）を残す形と解析・差し替え（純粋。storage.ts が読むので、React・ほかの機能を読まない）
 import type { Attachment } from "@shared/chat/types";
-import { parseAttachments } from "@shared/chat/storedAttachments";
+import { attachmentsOrEmpty } from "@shared/chat/storedAttachments";
+import { isRecord } from "@shared/foundation/record";
 
 /** 質問の 1 問の入力（選んだラベル（「その他」は OTHER）・「その他」の文・アップロードできた添付） */
 export interface StoredQuestionEntry {
@@ -33,17 +34,15 @@ export type ApprovalDrafts = Readonly<Record<string, ApprovalDraft>>;
 
 export const NO_APPROVAL_DRAFTS: ApprovalDrafts = Object.freeze({});
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const stringsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
-const attachmentsOf = (value: unknown): Attachment[] => [...(parseAttachments(value) ?? [])];
 
 function parseEntry(value: unknown): StoredQuestionEntry | null {
   if (!isRecord(value)) return null;
-  return { selected: stringsOf(value.selected), other: typeof value.other === "string" ? value.other : "", attachments: attachmentsOf(value.attachments) };
+  return { selected: stringsOf(value.selected), other: typeof value.other === "string" ? value.other : "", attachments: attachmentsOrEmpty(value.attachments) };
 }
 
-/** 1 つの承認の書きかけ（種類の分からない・形の合わないものは null。足りない項目は初めの値で埋める） */
-function parseDraft(value: unknown): ApprovalDraft | null {
+/** 残しておいた 1 つの承認の書きかけ（種類の分からない・形の合わないものは null = 捨てる。足りない項目は初めの値で埋める） */
+export function parseApprovalDraft(value: unknown): ApprovalDraft | null {
   if (!isRecord(value)) return null;
   if (value.kind === "question") {
     const step = typeof value.step === "number" && Number.isInteger(value.step) && value.step >= 0 ? value.step : 0;
@@ -51,18 +50,9 @@ function parseDraft(value: unknown): ApprovalDraft | null {
     return { kind: "question", step, folded: value.folded === true, entries };
   }
   if (value.kind === "deny") {
-    return { kind: "deny", denying: value.denying === true, message: typeof value.message === "string" ? value.message : "", attachments: attachmentsOf(value.attachments) };
+    return { kind: "deny", denying: value.denying === true, message: typeof value.message === "string" ? value.message : "", attachments: attachmentsOrEmpty(value.attachments) };
   }
   return null;
-}
-
-/** 残しておいた 1 つのチャットの書きかけ（オブジェクトでなければ undefined = 初めの値。形の合わない承認の分は捨てる） */
-export function parseApprovalDrafts(value: unknown): ApprovalDrafts | undefined {
-  if (!isRecord(value)) return undefined;
-  return Object.fromEntries(Object.entries(value).flatMap(([id, v]) => {
-    const draft = parseDraft(v);
-    return draft ? [[id, draft] as const] : [];
-  }));
 }
 
 const isBlankEntry = (e: StoredQuestionEntry | null) => !e || (e.selected.length === 0 && e.other === "" && e.attachments.length === 0);
@@ -90,16 +80,6 @@ export function withApprovalDraft(drafts: ApprovalDrafts, id: string, draft: App
     return rest;
   }
   return { ...drafts, [id]: next };
-}
-
-/**
- * 回答待ちの一覧にない承認の書きかけを消す（コアを開き直すと承認の ID はすべて変わり、前の書きかけは答える相手がなくなる。
- * 答えた・時間切れも一覧から消えるので同じく消える）。pending は回答待ちの一覧（すべてのプロジェクト）の承認の ID。変わらなければ同じ表
- */
-export function pruneApprovalDrafts(drafts: ApprovalDrafts, pending: ReadonlySet<string>): ApprovalDrafts {
-  const ids = Object.keys(drafts);
-  if (ids.every((id) => pending.has(id))) return drafts;
-  return Object.fromEntries(ids.filter((id) => pending.has(id)).map((id) => [id, drafts[id]] as const));
 }
 
 const EMPTY_DENY: DenyDraft = { kind: "deny", denying: false, message: "", attachments: [] };

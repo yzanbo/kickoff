@@ -1,10 +1,7 @@
 // notes の画面の保存（キーは kickoff:notes:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { choice, defineSettings, family, flag, json, list, number, text } from "@/foundation/ui/storage";
+import { arrayOf, choice, defineSettings, family, flag, json, list, number, text } from "@/foundation/ui/storage";
 import { parseAttachments } from "@shared/chat/storedAttachments";
-import type { Attachment } from "@shared/chat/types";
 import { parseNoteDraft } from "./noteDraft";
-
-const NO_ATTACHMENTS: readonly Attachment[] = [];
 
 export const storage = defineSettings("notes", {
   /** プロジェクトごとの、ノートのタブで開いているノート（ノートのフォルダからの相対パス。空なら選んでいない） */
@@ -18,7 +15,7 @@ export const storage = defineSettings("notes", {
   /** まだチャットのないノートの、ノートのチャットの最初の指示の書きかけ（キーは「プロジェクト:ノートのパス」。作った・ノートをゴミ箱に入れた・プロジェクトを消したら消し、画面で動かしたら付いていく。chat/noteChatStartDraft.ts） */
   chatStartDraft: family(text(), { ids: true }),
   /** 同じく、最初の指示に添付して送る前のもの（アップロード済み。形の合わないものは捨てる） */
-  chatStartAttachments: family(json(parseAttachments, NO_ATTACHMENTS, (v) => v.length === 0), { ids: true }),
+  chatStartAttachments: family(arrayOf(parseAttachments), { ids: true }),
   /** プロジェクトごとの、「AI でフォルダを整理」の頼みの書きかけ（案を作っても残し、動かした・やめた（閉じた）・プロジェクトを消したら消す。tree/NotePlanDialog.tsx） */
   planInstruction: family(text(), { ids: true }),
   /** ノートのタブの左の一覧（ノートのフォルダの木）を隠しているか（どのプロジェクトでも同じ） */

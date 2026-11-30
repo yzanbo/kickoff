@@ -2,6 +2,7 @@
 // 保存するものは群（groups.ts の defineSettings）で宣言し（キー・値の形・初めの値・ID を含むか）、読み書きはすべてここを通す。
 // 同じ設定を読むものどうし（部品も、React の外も）で値がそろう（書いたら、その設定を見ているものすべてに知らせる）。
 // React からは hooks/useSetting.ts の useSetting で読む（ID ごとの設定は useSetting(family(id))）
+import { parseRecord } from "@shared/foundation/record";
 
 /** 値の形（保存する文字との行き来と、未保存・読めない値のときの初めの値） */
 export interface Shape<T> {
@@ -105,6 +106,18 @@ export function record<V = unknown>(guard?: (value: unknown) => value is V): Sha
     NO_ENTRIES,
     (value) => Object.keys(value).length === 0,
   );
+}
+
+/** JSON のオブジェクト（ID → 項目。項目ごとに parseItem で読み直し、null の項目は捨てる。空ならキーごと消す。書きかけの表など） */
+export function recordOf<V>(parseItem: (value: unknown) => V | null): Shape<Readonly<Record<string, V>>> {
+  return json((value) => parseRecord(value, parseItem), NO_ENTRIES, (value) => Object.keys(value).length === 0);
+}
+
+const NO_ITEMS: readonly never[] = Object.freeze([]);
+
+/** JSON の配列（parse が配列ごと確かめ、合わない要素を捨てる。空にしたらキーごと消す。送る前の添付など） */
+export function arrayOf<V>(parse: (value: unknown) => readonly V[] | undefined): Shape<readonly V[]> {
+  return json(parse, NO_ITEMS, (value) => value.length === 0);
 }
 
 /** JSON で保存する値（parse で形を確かめ、合わなければ初めの値。empty なら、キーごと消す） */
