@@ -2,19 +2,19 @@ import "./SnippetBar.css";
 import { Plus, Settings } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import type { Snippet } from "@shared/snippets/types";
-import { placeWithin, snippetLabel } from "@shared/snippets/snippets";
+import { snippetLabel } from "@shared/snippets/snippets";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 import { cx } from "@/foundation/ui/lib/cx";
-import { useAllSnippets, useProjectSnippets } from "@/features/snippets/ui/store";
+import { useProjectSnippets } from "@/features/snippets/ui/store";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
-import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
+import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { SendCancelled, useComposerInsert, type ComposerBandProps } from "@/features/composer/ui";
-import { confirmDeleteSnippet, reorderSnippets } from "./snippetActions";
+import { confirmDeleteSnippet, reorderShown } from "./snippetActions";
 import { SnippetDialog } from "./SnippetDialog";
 import type { SnippetEditing } from "./SnippetManager";
 import { useHorizontalScroller } from "./useHorizontalScroller";
@@ -42,20 +42,9 @@ export function SnippetBar({
   /** すぐ送る（省けば、すぐ送るも入力欄に入れるだけ。預かった指示の書き直し） */
   onSend?: (text: string) => Promise<void>;
 }) {
-  const all = useAllSnippets();
   const snippets = useProjectSnippets(projectId);
   const ids = snippets.map((s) => s.id);
-  const onMove = (from: number, to: number, side: DropSide) => {
-    const next = moveInList(ids, from, to, side);
-    if (next)
-      void reorderSnippets(
-        placeWithin(
-          all.map((s) => s.id),
-          next,
-        ),
-      ).catch(reportFailure("並べ替えられませんでした"));
-  };
-  const drag = useReorder({ keys: ids, type: SNIPPET_DRAG_TYPE, onMove });
+  const drag = useReorder({ keys: ids, type: SNIPPET_DRAG_TYPE, onMove: (from, to, side) => reorderShown(moveInList(ids, from, to, side)) });
   // 入力欄のキャレットの位置に入れる口（入力欄の枠の中に置いたときだけある）
   const insertText = useComposerInsert();
   const [hidden, setHidden] = useSetting(storage.settings.barHidden);

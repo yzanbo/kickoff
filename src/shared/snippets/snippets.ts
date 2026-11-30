@@ -22,23 +22,20 @@ export const snippetsFor = (snippets: readonly Snippet[], projectId: number): Sn
 /** 並び順（position → id） */
 export const bySnippetPosition = (a: Snippet, b: Snippet) => a.position - b.position || a.id - b.id;
 
-/**
- * 見えている一部（visible。全体の並びと同じ順）の中で id を delta だけ動かしたときの、全体の並び（ID の列）。
- * 一部の中で隣の定型文と場所を入れ替え、見えていないものの位置は変えない（プロジェクトの設定では、ほかのプロジェクトだけのものは見えないため）。
- * 動かせなければ null
- */
-export function moveWithin(all: readonly number[], visible: readonly number[], id: number, delta: number): number[] | null {
+/** 見えている並び（visible）の中で id を delta だけ動かした並び（管理の ↑↓。端を越える・ないなど、動かせなければ null） */
+export function moveBy(visible: readonly number[], id: number, delta: number): number[] | null {
   const from = visible.indexOf(id);
   const to = Math.max(0, Math.min(visible.length - 1, from + delta));
   if (from < 0 || from === to) return null;
   const moved = [...visible];
   moved.splice(to, 0, ...moved.splice(from, 1));
-  return placeWithin(all, moved);
+  return moved;
 }
 
 /**
  * 見えている一部を並べ替えた順（reordered。見えているものと同じ顔ぶれ）にしたときの、全体の並び（ID の列）。
- * 見えているものが並んでいた枠に並べ替えた順で入れ直し、見えていないものの位置は変えない（帯のドラッグ・管理の ↑↓ で同じ）
+ * 見えているものが並んでいた枠に並べ替えた順で入れ直し、見えていないものの位置は変えない
+ * （プロジェクトの帯・設定では、ほかのプロジェクトだけのものは見えないため）
  */
 export function placeWithin(all: readonly number[], reordered: readonly number[]): number[] {
   const shown = new Set(reordered);
