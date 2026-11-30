@@ -3,6 +3,8 @@ import { test } from "vitest";
 import {
   destinationChoices,
   destinationLabel,
+  externalBrowserName,
+  externalChoices,
   externalDestination,
   menuItemLabel,
   openButtonLabel,
@@ -48,10 +50,10 @@ test("settleDestination: その回の選びで開く（覚えない）。Kickoff
 
 test("destinationChoices: Kickoff のブラウザ → 区切り → 既定のブラウザ（名前）→ 入っているブラウザ。プロジェクトが分からなければ Kickoff を出さない", () => {
   assert.deepEqual(destinationChoices(env), [
-    { value: "kickoff", label: "Kickoff のブラウザ", separator: false },
-    { value: "default", label: "既定のブラウザ（Safari）", separator: true },
-    { value: "chrome", label: "Google Chrome", separator: false },
-    { value: "safari", label: "Safari", separator: false },
+    { value: "kickoff", label: "Kickoff のブラウザ", separator: false, missing: false },
+    { value: "default", label: "既定のブラウザ（Safari）", separator: true, missing: false },
+    { value: "chrome", label: "Google Chrome", separator: false, missing: false },
+    { value: "safari", label: "Safari", separator: false, missing: false },
   ]);
   assert.deepEqual(
     destinationChoices({ installed: ["safari"], defaultName: null, kickoffAvailable: false }).map((c) => [c.value, c.label, c.separator]),
@@ -71,4 +73,26 @@ test("文言: 確認の画面のボタンは開く所に合わせ、右クリッ
   assert.equal(menuItemLabel("chrome", "Safari"), "Google Chrome で開く");
   assert.equal(menuItemLabel("kickoff", null), "Kickoff のブラウザで開く");
   assert.equal(destinationLabel("brave", null), "Brave");
+});
+
+test("externalChoices: 設定の欄は既定のブラウザ → 区切り → 入っているブラウザ。選んでいるブラウザは入っていなくても残して missing", () => {
+  assert.deepEqual(
+    externalChoices(["chrome", "safari"], "Zen", "firefox").map((c) => [c.value, c.label, c.separator, c.missing]),
+    [
+      ["default", "既定のブラウザ（Zen）", false, false],
+      ["chrome", "Google Chrome", true, false],
+      ["safari", "Safari", false, false],
+      ["firefox", "Firefox", false, true],
+    ],
+  );
+  assert.deepEqual(
+    externalChoices([], null).map((c) => c.value),
+    ["default"],
+  );
+});
+
+test("externalBrowserName: 既定のブラウザは名前が分かればその名前、分からなければ「既定のブラウザ」", () => {
+  assert.equal(externalBrowserName("default", "Zen"), "Zen");
+  assert.equal(externalBrowserName("default", null), "既定のブラウザ");
+  assert.equal(externalBrowserName("chrome", "Zen"), "Google Chrome");
 });
