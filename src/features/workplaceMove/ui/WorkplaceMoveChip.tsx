@@ -1,3 +1,4 @@
+import { isUsableWorktree } from "@shared/foundation/workplace";
 import { useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import { workplaceMoveApi } from "./api";
@@ -19,7 +20,7 @@ const NEW = "__new__";
 export function useWorkplaceChoices(chat: Pick<Chat, "project_id" | "worktree_path">, reserved: readonly string[] = []) {
   // Git の作業場所を持たないプロジェクト（Git でない・共通）の一覧はコアが空で返すので、移す先は出ない
   const worktrees = useWorktrees(chat.project_id);
-  const usable = (worktrees ?? []).filter((w) => !w.prunable);
+  const usable = (worktrees ?? []).filter((w) => w.main || isUsableWorktree(w));
   const values = [...usable.map((w) => (w.main ? "" : w.path)), NEW];
   const kindOf = (main: boolean) => WORKPLACE_SHORT_LABELS[main ? "main" : "worktree"];
   const labels: Record<string, string> = Object.fromEntries(usable.map((w) => [w.main ? "" : w.path, `${kindOf(w.main)}｜${worktreeLabel(w)}`]));

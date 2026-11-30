@@ -1,4 +1,4 @@
-import type { GitWorktree } from "@shared/foundation/workplace";
+import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
 import { baseName } from "@/foundation/ui/lib/format";
 
 /** どこで作業するか（プロジェクトと、ワークツリーのフォルダ。null = 本体）。画面の中の形で、API には query の worktree で渡す */
@@ -20,10 +20,18 @@ export const workplacePath = (place: WorkplaceChoice): string | null | undefined
 
 /**
  * 見ている作業場所（worktree。null = 本体）が、もうないワークツリーか（一覧 list を読み込み終わっていて、使えるワークツリーに見つからない）。
- * フォルダが消えて Git に記録だけ残るもの（prunable）も、コアが 404 で断るので、ないものに数える。読み込む前（undefined）は決めない
+ * フォルダが消えて Git に記録だけ残るもの（prunable）・作業するフォルダがないもの（folder_missing）も、コアが 404 で断るので、ないものに数える。読み込む前（undefined）は決めない
  */
 export const isGoneWorktree = (list: readonly GitWorktree[] | undefined, worktree: string | null): boolean =>
-  Boolean(list && worktree && !list.some((w) => w.path === worktree && !w.main && !w.prunable));
+  Boolean(list && worktree && !list.some((w) => w.path === worktree && !w.main && isUsableWorktree(w)));
+
+/** もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で出す） */
+export function goneWorktreeNotice(list: readonly GitWorktree[] | undefined, worktree: string): string {
+  const wt = list?.find((w) => w.path === worktree);
+  const name = wt?.branch ?? baseName(wt?.root ?? worktree);
+  if (wt?.folder_missing) return `ワークツリー（${name}）にプロジェクトのフォルダがないので、本体に戻しました`;
+  return `ワークツリー（${name}）が見つからないので、本体に戻しました`;
+}
 
 /** ワークツリーのブランチ名（ブランチから外れていれば "HEAD a1b2c3d"） */
 export const branchName = (w: GitWorktree) => w.branch ?? `HEAD ${w.head.slice(0, 7)}`;
@@ -79,11 +87,12 @@ export function workplaceOf(chat: WorkplaceChat, list: GitWorktree[] | undefined
   const path = chat.worktree_path;
   if (path) {
     const wt = list?.find((w) => w.path === path);
-    if (wt && !wt.prunable) return { key: path, kind: "worktree", name: branchName(wt), title: `ブランチ: ${branchName(wt)}\n作業場所: ワークツリー（${path}）` };
-    // 一覧を読み込み終わって見つからない・フォルダが消えている
+    if (wt && isUsableWorktree(wt)) return { key: path, kind: "worktree", name: branchName(wt), title: `ブランチ: ${branchName(wt)}\n作業場所: ワークツリー（${path}）` };
+    // 一覧を読み込み終わって見つからない・フォルダが消えている・ブランチにプロジェクトのフォルダがない
     if (wt || list) {
       const name = wt?.branch ?? (chat.branch || baseName(wt?.root ?? path));
-      return { key: path, kind: "missing", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）のフォルダが見つかりません。アプリの外で消された可能性があります` };
+      const why = wt?.folder_missing ? "に、プロジェクトのフォルダがありません。そのブランチにフォルダがない可能性があります" : "のフォルダが見つかりません。アプリの外で消された可能性があります";
+      return { key: path, kind: "missing", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）${why}` };
     }
     const name = chat.branch || baseName(path);
     return { key: path, kind: "worktree", name, title: `ブランチ: ${name}\n作業場所: ワークツリー（${path}）` };

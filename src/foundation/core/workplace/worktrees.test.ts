@@ -44,3 +44,28 @@ test("一覧は作った・消したとき・forgetWorktrees で取り直す。?
   );
   fs.rmSync(outside, { recursive: true, force: true });
 });
+
+test("ブランチにプロジェクトのフォルダがないワークツリーは、一覧で folder_missing の印が付き、requireWorktree は 404 で断る", async () => {
+  // リポジトリの中のフォルダ app をプロジェクトにする
+  const { dir: top, git } = gitRepo({ dir: path.join(tempDir(), "repo"), files: { "app/a.txt": "a\n", "b.txt": "b\n" } });
+  const repo = path.join(top, "app");
+  // app のないブランチをワークツリーに取り出す
+  git("checkout", "-q", "--orphan", "bare");
+  git("rm", "-rq", "--cached", "app");
+  fs.rmSync(path.join(top, "app"), { recursive: true, force: true });
+  git("commit", "-qm", "app なし");
+  git("checkout", "-qf", "main");
+  const wtRoot = path.join(path.dirname(top), "repo-bare");
+  git("worktree", "add", "-q", wtRoot, "bare");
+  const withApp = path.join(path.dirname(top), "repo-feat");
+  git("worktree", "add", "-q", "-b", "feat", withApp);
+  forgetWorktrees(repo);
+  const list = await listWorktrees(repo);
+  const bare = list.find((w) => w.branch === "bare")!;
+  // git は実体のパス（/private/var/…）で答えるので、末尾で比べる
+  assert.ok(bare.path.endsWith(`${path.basename(wtRoot)}/app`));
+  assert.equal(bare.folder_missing, true);
+  assert.equal(list.find((w) => w.branch === "feat")!.folder_missing, false);
+  assert.equal(list.find((w) => w.main)!.folder_missing, false);
+  await assert.rejects(requireWorktree(repo, bare.path), /プロジェクトフォルダがありません/);
+});

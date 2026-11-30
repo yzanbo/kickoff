@@ -94,3 +94,24 @@ test("共通の一覧は、作業フォルダが Git のリポジトリの中に
   assert.deepEqual(res.body, []);
   assert.equal((await list(ctx)).length, 1);
 });
+
+test("一覧: プロジェクトのフォルダがリポジトリの中のフォルダで、ブランチにそのフォルダがないワークツリーには folder_missing の印が付く", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  // プロジェクトのフォルダ（<一時>/repo）の 1 つ上をリポジトリにする
+  const top = path.dirname(ctx.project.repo_path);
+  const { git } = gitRepo({ dir: top, files: { "repo/a.txt": "a\n", "b.txt": "b\n" } });
+  git("checkout", "-q", "--orphan", "bare");
+  git("rm", "-rq", "--cached", "repo");
+  fs.rmSync(ctx.project.repo_path, { recursive: true, force: true });
+  git("commit", "-qm", "repo なし");
+  git("checkout", "-qf", "main");
+  git("worktree", "add", "-q", path.join(tempDir(), "bare"), "bare");
+  const worktrees = await list(ctx);
+  assert.deepEqual(
+    worktrees.map((w) => [w.main, w.branch, w.folder_missing]),
+    [
+      [true, "main", false],
+      [false, "bare", true],
+    ],
+  );
+});

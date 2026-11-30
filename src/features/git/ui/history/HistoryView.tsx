@@ -194,8 +194,8 @@ export function HistorySidebar({
               title={w.path}
               active={branch?.current}
               note={
-                w.prunable ? (
-                  "なくなっています"
+                w.prunable || w.folder_missing ? (
+                  w.prunable ? "なくなっています" : "プロジェクトのフォルダがありません"
                 ) : (
                   <>
                     <WorkplaceMarks projectId={projectId} path={w.path} iconOnly />

@@ -1,6 +1,6 @@
 import { Check, ChevronRight } from "lucide-react";
 import type { GitRefs } from "@shared/git/types";
-import type { GitWorktree } from "@shared/foundation/workplace";
+import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -51,7 +51,11 @@ function WorktreeItems({ tree, viewing, onShow, onRemove }: { tree: GitWorktree;
   return (
     <>
       <div className="menu-label">ワークツリー</div>
-      <MenuItem disabled={viewing || tree.prunable} title={viewing ? "いま見ている作業場所です" : tree.prunable ? "フォルダがなくなっています" : tree.path} onSelect={onShow}>
+      <MenuItem
+        disabled={viewing || !isUsableWorktree(tree)}
+        title={viewing ? "いま見ている作業場所です" : tree.prunable ? "フォルダがなくなっています" : tree.folder_missing ? "このブランチにプロジェクトのフォルダがありません" : tree.path}
+        onSelect={onShow}
+      >
         この作業場所を見る
       </MenuItem>
       {canOpenExternal() && (
