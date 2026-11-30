@@ -26,16 +26,16 @@ interface MenuEventLike {
  * menu は右クリック（まわりのメニューを出さず、リンクのメニューを出す）。origin は出どころ（text = 外から来た文で確認する / app = Kickoff が作った URL）。
  * openPage・pageMenu は HTML の文書（HtmlFrame の onLink・onLinkMenu）の中のリンク（外のサイトだけ。出どころ text）
  */
-export function useLinkOpener() {
-  const projectId = useContext(LinkProjectContext);
+function linkOpenerFor(projectId: number | undefined) {
   const open = (e: PressLike, url: string, origin: LinkOrigin, text?: string) => void openLink({ url, text, origin, invert: e.metaKey || e.ctrlKey, projectId });
+  const menu = (e: MenuEventLike, url: string, origin: LinkOrigin, text?: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void showLinkMenu({ x: e.clientX, y: e.clientY }, { url, text, origin, projectId });
+  };
   return {
     open,
-    menu: (e: MenuEventLike, url: string, origin: LinkOrigin, text?: string) => {
-      e.preventDefault();
-      e.stopPropagation();
-      void showLinkMenu({ x: e.clientX, y: e.clientY }, { url, text, origin, projectId });
-    },
+    menu,
     openPage: (url: string, e: PressLike) => {
       const web = pageWebLink(url);
       if (web !== null) open(e, web, "text");
@@ -48,14 +48,18 @@ export function useLinkOpener() {
   };
 }
 
+/** リンクを開く口（linkOpenerFor。プロジェクトは LinkOpenerProvider が置いた、いま見ているもの） */
+export const useLinkOpener = () => linkOpenerFor(useContext(LinkProjectContext));
+
 /**
  * Kickoff の中のリンクを、確認の画面と開き先の設定で開くようにする（App と別ウィンドウが置く）。projectId はいま見ているプロジェクト
  * （Kickoff のブラウザのタブを開く所。分からなければ外部のブラウザ）。Markdown の外部リンクは外から来た文（出どころ text）
  */
 export function LinkOpenerProvider({ projectId, children }: { projectId: number | undefined; children: ReactNode }) {
+  const link = linkOpenerFor(projectId);
   const opener: MarkdownLinkOpener = {
-    open: (e, href, text) => void openLink({ url: href, text, origin: "text", invert: e.metaKey || e.ctrlKey, projectId }),
-    menu: (e, href, text) => void showLinkMenu({ x: e.clientX, y: e.clientY }, { url: href, text, origin: "text", projectId }),
+    open: (e, href, text) => link.open(e, href, "text", text),
+    menu: (e, href, text) => link.menu(e, href, "text", text),
   };
   return (
     <LinkProjectContext.Provider value={projectId}>

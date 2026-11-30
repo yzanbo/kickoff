@@ -135,7 +135,11 @@ const linkMenu = Prec.high(
   }),
 );
 
-/** ⌘ を押しながらのクリックですぐ開く。⌘ を押している間は、リンクの上で指の形にする */
+/**
+ * ⌘ を押しながらのクリックですぐ開く。⌘ を押している間は、リンクの上で指の形にする。
+ * ノートではふつうのクリックがカーソルを置く操作なので、⌘ ＋クリックが「開く」そのものになる。そのため開き先は入れ替えず、いつもの開き先で開く
+ * （ほかの画面の ⌘ は「反対側で開く」。ノートで反対側に開くのは、小窓の「開く」を ⌘ を押しながら押したとき）
+ */
 const metaClick = EditorView.domEventHandlers({
   mousedown(e, view) {
     if (!e.metaKey || e.button !== 0) return false;
@@ -143,6 +147,7 @@ const metaClick = EditorView.domEventHandlers({
     const link = pos === null ? null : linkAt(syntaxTree(view.state), docText(view.state), pos);
     if (!link) return false;
     e.preventDefault();
+    // invert: false（上のとおり、ノートの ⌘ ＋クリックは開き先を入れ替えない）
     openNoteLink(view, link.href, link.text, false);
     return true;
   },
