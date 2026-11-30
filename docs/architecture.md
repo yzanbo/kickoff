@@ -247,6 +247,8 @@ scripts/  docs/           道具と文書
 | ノート | `Note`・`note_path` | プロジェクトの外のフォルダに置く |
 | Markdown で表示 / そのまま表示 | 設定 `view`（`preview` / `edit`）・`NoteEditor` の `preview`・`previewMarks` | ノートの表示の切り替え。Markdown で表示は整えて見せたまま書ける（HTML のノートは「ページで表示」） |
 | リンクの小窓 | `LinkTooltip` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
+| リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
+| 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
 | セルを開く | `openCell`・`OpenCell` | ノートの表のセルを、表のままその場で書く |
 | 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャットと共通のノートの持ち主で、一覧のいつも先頭。文の中では「共通のチャット」 |
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`（`.common-work`）、ノートは頼まれたときだけ |
