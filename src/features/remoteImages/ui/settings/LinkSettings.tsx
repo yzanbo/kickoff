@@ -1,16 +1,22 @@
 import "./LinkSettings.css";
+import { Fragment } from "react";
 import { LINK_OPEN_TARGET_LABELS, LINK_OPEN_TARGETS, type LinkOpenTarget } from "@shared/settings/types";
+import type { ExternalBrowserSetting } from "@shared/foundation/ipc";
 import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
+import { useExternalBrowser } from "@/foundation/ui/external/externalApps";
+import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { Field } from "@/foundation/ui/kit/Field";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 
 /**
- * 設定の「リンクと画像」: 外部リンクの開き先と、確かめずに開くドメインの一覧。
+ * 設定の「リンクと画像」: リンクを開く場所（Kickoff のブラウザ / 外部のブラウザ）・外部のブラウザ（既定のブラウザ → 区切り → この Mac に入っているブラウザ。
+ * 選んでいたブラウザが消えたら「入っていません」を添えて残す）と、確かめずに開くドメインの一覧。
  * 外の画像の表示の許可はチャットごと（チャットのメニューの「画像の表示を許可したサイト」）なので、ここには置かない
  */
 export function LinkSettings() {
   const settings = useAppSettings().data;
+  const browser = useExternalBrowser();
   if (!settings) return null;
   const domains = settings.trusted_link_domains;
   return (
@@ -18,12 +24,26 @@ export function LinkSettings() {
       <h2>リンクと画像</h2>
       <div className="form">
         <ChoiceField<LinkOpenTarget>
-          label="外部リンクを開く場所"
-          help="返答などの外部リンクを押したときの開き先です。⌘ を押しながら押すと、もう一方で開きます。Kickoff のブラウザは、見ているプロジェクトのチャット欄に新しいタブで開きます（プロジェクトを開いていない画面・別ウィンドウでは既定のブラウザ）。"
+          label="リンクを開く場所"
+          help="Kickoff の中のリンクを押したときに、いつも開く場所です。⌘ を押しながら押すと、もう一方で開きます。1 回だけほかの場所で開きたいときは、確認の画面かリンクの右クリックで選べます。Kickoff のブラウザは、見ているプロジェクトのチャット欄に新しいタブで開きます（プロジェクトを開いていない画面・別ウィンドウでは外部のブラウザ）。"
           value={settings.link_open_in}
           onChange={(next) => applySettings({ link_open_in: next })}
           options={LINK_OPEN_TARGETS.map((t) => ({ value: t, label: LINK_OPEN_TARGET_LABELS[t] }))}
         />
+        <Field label="外部のブラウザ" help="外部のブラウザで開くときと、「外部で開く」のボタンで使うブラウザです。">
+          <select value={browser.browser} disabled={!inDesktopApp()} onChange={(e) => browser.setBrowser(e.target.value as ExternalBrowserSetting)}>
+            {browser.choices.map((b, i) => (
+              <Fragment key={b.id}>
+                {/* 既定のブラウザと、入っているブラウザの間に区切りの線 */}
+                {i === 1 && <hr />}
+                <option value={b.id}>
+                  {b.label}
+                  {b.missing ? "（入っていません）" : ""}
+                </option>
+              </Fragment>
+            ))}
+          </select>
+        </Field>
         <Field
           as="div"
           label="確認せずに開くドメイン"

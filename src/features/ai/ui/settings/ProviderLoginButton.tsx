@@ -6,7 +6,7 @@ import { providersApi } from "@/features/ai/ui/api/providers";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import { providersStore } from "@/features/ai/ui/stores/providers";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { openInDefaultBrowser } from "@/foundation/ui/external/native";
+import { useExternalBrowser } from "@/foundation/ui/external/externalApps";
 
 type LoginState = { kind: "idle" } | { kind: "starting" } | { kind: "waiting" } | { kind: "failed"; message: string };
 
@@ -14,12 +14,13 @@ type LoginState = { kind: "idle" } | { kind: "starting" } | { kind: "waiting" } 
 export const canBrowserLogin = (p: ProviderStatus) => p.implemented && p.installed && !p.logged_in && p.capabilities.includes("login");
 
 /**
- * AI のブラウザでのログイン（いまは Codex = ChatGPT でログイン）。押すとコアがログインを始め、返った URL を既定のブラウザで開く
- * （openInDefaultBrowser。メインプロセスが既定のブラウザに渡す）。ログインの戻り先は CLI が受け、資格情報も CLI の置き場に書く（Kickoff は持たない）。
+ * AI のブラウザでのログイン（いまは Codex = ChatGPT でログイン）。押すとコアがログインを始め、返った URL を外部のブラウザ（設定の「外部のブラウザ」）で開く
+ * （「リンクを開く場所」が Kickoff のブラウザでも外。Kickoff のブラウザは切り離したセッションなので、ふだんのブラウザのログインが使えないため）。ログインの戻り先は CLI が受け、資格情報も CLI の置き場に書く（Kickoff は持たない）。
  * 終わりは SSE の provider_login で受け、AI の状態を読み直す
  */
 export function ProviderLoginButton({ provider }: { provider: ProviderStatus }) {
   const [state, setState] = useState<LoginState>({ kind: "idle" });
+  const browser = useExternalBrowser();
 
   useServerEvent("provider_login", (e) => {
     if (e.provider !== provider.id) return;
@@ -31,7 +32,7 @@ export function ProviderLoginButton({ provider }: { provider: ProviderStatus }) 
     setState({ kind: "starting" });
     try {
       const { auth_url } = await providersApi.startProviderLogin(provider.id);
-      openInDefaultBrowser(auth_url);
+      browser.open(auth_url);
       setState({ kind: "waiting" });
     } catch (e) {
       setState({ kind: "failed", message: errorMessage(e) });

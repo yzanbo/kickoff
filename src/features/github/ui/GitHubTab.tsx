@@ -23,7 +23,7 @@ import { GitHubItemRow } from "./GitHubItemRow";
 import { githubListUrl, githubRepoUrl } from "./githubLinks";
 import { useGitHubList } from "./useGitHubList";
 import { parseGitHubSelected } from "./openGitHubItem";
-import { openInDefaultBrowser } from "@/foundation/ui/external/native";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
 /** 中身の欄に残したい最小の幅。一覧の幅を足してこれが入らないときは、一覧と中身を切り替えて 1 つずつ出す（チャットの右の欄など。CI のタブも同じ） */
@@ -48,6 +48,7 @@ export function GitHubTab({ projectId }: { projectId: number }) {
 }
 
 function GitHubBrowser({ projectId, host, repo }: { projectId: number; host: string; repo: string }) {
+  const link = useLinkOpener();
   const [filters, setFilters] = useSetting(storage.settings.filters(projectId));
   const [selectedText, setSelectedText] = useSetting(storage.settings.selected(projectId));
   const selected = parseGitHubSelected(selectedText);
@@ -77,7 +78,7 @@ function GitHubBrowser({ projectId, host, repo }: { projectId: number; host: str
             <ExternalAnchor className="github-repo-link" href={githubRepoUrl(host, repo)} data-tip="GitHub でリポジトリを開く">
               {repo}
             </ExternalAnchor>
-            <IconButton icon={ExternalLink} iconSize={13} label="この一覧を GitHub で開く" onClick={() => openInDefaultBrowser(githubListUrl(host, repo, filter))} />
+            <IconButton icon={ExternalLink} iconSize={13} label="この一覧を GitHub で開く" onClick={(e) => link.open(e, githubListUrl(host, repo, filter), "app")} />
             {/* 一覧を隠す（右端。狭いときは一覧と中身を切り替えるので出さない） */}
             {!narrow && (
               <>

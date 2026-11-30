@@ -3,7 +3,7 @@
 // preload はその表から window.kickoff を作り（foundation/desktop/preload/nativeApi.ts）、メインは表の型どおりに登録する（foundation/desktop/ipc/register.ts）。
 // 名前や形が食い違えば typecheck で分かる。値は種類だけ（zod・Electron・Node に依存しない。サンドボックスの preload にも束ねるため）
 import type { CoreStatus } from "./core";
-import type { ExternalBrowserId, ExternalTerminalId } from "./externalApps";
+import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "./externalApps";
 import type { LoginItemState } from "./loginItem";
 import type { NotifyRequest, NotifyResult, StateBadges } from "./notifications";
 import type { ThemeChoice } from "@shared/foundation/theme/backgrounds";
@@ -94,11 +94,16 @@ export const FOUNDATION_IPC = {
     openTerminal: invoke<[dir: string, terminal?: ExternalTerminalId]>(),
     /** この Mac に入っている外部のブラウザ */
     browsers: invoke<[], ExternalBrowserId[]>(),
-    /** 外部のブラウザ（省くと Chrome）でページを開く（url がない・http(s) でなければ空の新しいタブ） */
-    openBrowser: invoke<[url?: string, browser?: ExternalBrowserId]>(),
+    /**
+     * 外部のブラウザ（省くと Chrome。default は macOS の既定のブラウザ）でページを開く（url がない・http(s) でなければ空の新しいタブ）。
+     * 選んだブラウザで開けなければ既定のブラウザで開く
+     */
+    openBrowser: invoke<[url?: string, browser?: ExternalBrowserSetting]>(),
+    /** macOS の既定のブラウザの名前（「Safari」など。設定・確認の画面・右クリックの「既定のブラウザ（Safari）」に添える。分からなければ null） */
+    defaultBrowserName: invoke<[], string | null>(),
     /**
      * 既定のブラウザで http(s) のページを開く（メインは URL を読み直し、http(s) でなければ断る）。外のページを開く口はこれだけ
-     * （新しいウィンドウの要求では開かない）。画面は本文のリンクなら確認を通してから（openWebLink）、アプリが作った URL ならそのまま呼ぶ
+     * （新しいウィンドウの要求では開かない）。画面はリンクを開く入口（linkOpen.ts の openLink）から呼ぶ
      */
     openWebUrl: invoke<[url: string]>(),
   },

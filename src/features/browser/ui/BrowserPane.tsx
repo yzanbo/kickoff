@@ -48,7 +48,7 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
   }, []);
   const [address, setAddress] = useState(initialUrl === "about:blank" ? "" : initialUrl);
   const [current, setCurrent] = useState(initialUrl);
-  // 外のブラウザ（パネルのブラウザの ▾ で選ぶ。初めは Chrome）
+  // 外部のブラウザ（設定の「外部のブラウザ」・パネルのブラウザの ▾ で選ぶ。初めは既定のブラウザ）
   const external = useExternalBrowser();
   const [loading, setLoading] = useState(false);
   const [nav, setNav] = useState({ back: false, forward: false });
@@ -183,8 +183,8 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
         {handOff && <HandOffButton item={handOff} className="browser-hand-off" />}
         <IconButton
           icon={ExternalLink}
-          label={`${external.label}で開く`}
-          title={`${external.label}で開く（ログインが必要なページや Bitwarden を使うとき。アプリはパネルのブラウザの ▾ で選べます）`}
+          label={external.openLabel}
+          title={`${external.openLabel}（ログインが必要なページや Bitwarden を使うとき。ブラウザは設定の「外部のブラウザ」かパネルのブラウザの ▾ で選べます）`}
           type="button"
           onClick={() => external.open(current)}
         />

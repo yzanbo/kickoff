@@ -6,7 +6,7 @@ import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { GitHubMark } from "@/features/git/ui/GitHubMark";
 import { GIT_CHANGE_LABELS } from "@shared/git/labels";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
-import { openWebLink } from "@/foundation/ui/external/linkOpen";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { RefBadges } from "./CommitRefBadges";
 import type { RefTarget } from "./refTarget";
 
@@ -35,7 +35,6 @@ const longDate = (iso: string) =>
  * 親を押すとそのコミットを表で選び、ファイルを押すと「変更」タブでその差分を開く
  */
 export function CommitSummary({
-  projectId,
   commit,
   detail,
   known,
@@ -46,7 +45,6 @@ export function CommitSummary({
   onOpenFile,
   onRefMenu,
 }: {
-  projectId: number;
   commit: GitCommit;
   detail: GitCommitDetail | undefined;
   known: GitRefs | undefined;
@@ -59,6 +57,7 @@ export function CommitSummary({
   onOpenFile: (file: GitFileChange) => void;
   onRefMenu?: (e: MouseEvent, target: RefTarget) => void;
 }) {
+  const link = useLinkOpener();
   const body = detail?.body.split("\n").slice(1).join("\n").trim() ?? "";
   const files = detail?.files ?? [];
   const otherCommitter = detail && (detail.committer !== commit.author || detail.committed_at !== commit.date);
@@ -93,7 +92,7 @@ export function CommitSummary({
         <span className="mono">{commit.hash}</span>
         <CopyButton label="SHA をコピー" text={commit.hash} iconSize={12} />
         {githubUrl && (
-          <button type="button" className="icon-button commit-github" title="GitHub でこのコミットを開く" aria-label="GitHub でこのコミットを開く" onClick={(e) => void openWebLink(githubUrl, githubUrl, { invert: e.metaKey || e.ctrlKey, projectId })}>
+          <button type="button" className="icon-button commit-github" title="GitHub でこのコミットを開く" aria-label="GitHub でこのコミットを開く" onClick={(e) => link.open(e, githubUrl, "app")}>
             <GitHubMark size={13} />
           </button>
         )}

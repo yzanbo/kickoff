@@ -1,5 +1,5 @@
 import "./AskHost.css";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { isSubmitKey } from "@/foundation/ui/lib/keys";
 import { setAskHost, type AskRequest } from "./ask";
 import { finishAsk, nextAskId, pushAsk } from "./askQueue";
@@ -29,7 +29,7 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
   // 「次からはこれにする」（初めは外す）・添えるチェック（checks の順）・入力に添える一覧で選んでいるもの
   const [remember, setRemember] = useState(false);
   const [checked, setChecked] = useState<boolean[]>(() => (req.checks ?? []).map((c) => Boolean(c.initial)));
-  const [selected, setSelected] = useState(req.kind === "prompt" ? (req.select?.initial ?? "") : "");
+  const [selected, setSelected] = useState(req.kind === "choice" ? "" : (req.select?.initial ?? ""));
   const ref = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,14 +58,15 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
     // 決めたあとの close（Esc・背景と同じ知らせ）では、もう答えない
     if (done.current) return;
     done.current = true;
-    if (req.kind === "confirm") req.resolve(ok, checked);
+    if (req.kind === "confirm") req.resolve(ok, checked, selected);
     else if (req.kind === "choice") req.resolve(ok ? (choice ?? null) : null, remember, checked);
     else req.resolve(ok && (value.trim() || req.optional) ? value.trim() : null, checked, selected);
     ref.current?.close();
     onDone();
   };
 
-  const confirmLabel = req.kind === "choice" ? "" : (req.confirmLabel ?? (req.kind === "prompt" ? "保存" : "OK"));
+  const select = req.kind === "choice" ? undefined : req.select;
+  const confirmLabel = req.kind === "choice" ? "" : (select?.confirmLabelOf?.(selected) ?? req.confirmLabel ?? (req.kind === "prompt" ? "保存" : "OK"));
   const danger = req.kind === "confirm" && req.danger;
 
   const actions = (
@@ -132,14 +133,15 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
           )}
         </label>
       )}
-      {req.kind === "prompt" && req.select && (
+      {select && (
         <label className="field">
-          <span className="field-label">{req.select.label}</span>
+          <span className="field-label">{select.label}</span>
           <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-            {req.select.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
+            {select.options.map((o) => (
+              <Fragment key={o.value}>
+                {o.separator && <hr />}
+                <option value={o.value}>{o.label}</option>
+              </Fragment>
             ))}
           </select>
         </label>

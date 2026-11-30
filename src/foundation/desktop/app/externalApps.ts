@@ -1,10 +1,14 @@
 import os from "node:os";
-import { shell } from "electron";
+import { app, shell } from "electron";
 import { expandHomeWith } from "@shared/foundation/path";
 import type { IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { desktopPlatform } from "@/foundation/desktop/platform/index";
 import { existingFile, existingFolder, vscodeFileUrl } from "./openCommands";
 import { webLinkOf } from "@shared/foundation/linkTarget";
+import { DEFAULT_BROWSER, externalBrowserOfApp } from "@shared/foundation/ipc";
+
+/** https を開く OS の既定のアプリの名前（「Safari」など。.app は外す。分からなければ null） */
+const defaultBrowserName = (): string | null => app.getApplicationNameForProtocol("https://").replace(/\.app$/, "").trim() || null;
 
 /** アプリの外で開く（IPC の externalApps）。OS ごとの開き方は platform/ の DesktopPlatform */
 export const externalAppHandlers: IpcHandlers["externalApps"] = {
@@ -23,18 +27,22 @@ export const externalAppHandlers: IpcHandlers["externalApps"] = {
   openTerminal: async (_e, dir, terminal = "terminal") => {
     await desktopPlatform.openTerminal(terminal, existingFolder(expandHomeWith(dir, os.homedir())));
   },
-  // パネルのブラウザの ▾ で選ぶ
+  // 設定の「外部のブラウザ」・パネルのブラウザの ▾ で選ぶ
   browsers: () => desktopPlatform.installedBrowsers(),
-  // 外部のブラウザ（既定は Chrome）でページを開く。アプリが開けなければ、既定のブラウザで開く（openWebUrl と同じく読み直した形だけを渡す）
+  // 外部のブラウザ（既定は Chrome。default は既定のブラウザ）でページを開く。アプリが開けなければ、既定のブラウザで開く（openWebUrl と同じく読み直した形だけを渡す）
   openBrowser: async (_e, url, browser = "chrome") => {
+    const target = webLinkOf(url);
+    // 既定のブラウザ: ページは OS に任せる。空の新しいタブは、既定のブラウザのアプリが一覧にあればそれで、なければ Safari で開く（about:blank は OS に渡せない）
+    if (browser === DEFAULT_BROWSER && target !== null) return void (await shell.openExternal(target));
+    const id = browser === DEFAULT_BROWSER ? (externalBrowserOfApp(defaultBrowserName()) ?? "safari") : browser;
     try {
-      await desktopPlatform.openBrowser(browser, url);
+      await desktopPlatform.openBrowser(id, url);
     } catch (e) {
-      const target = webLinkOf(url);
       if (target !== null) await shell.openExternal(target);
       else throw e;
     }
   },
+  defaultBrowserName: () => defaultBrowserName(),
   // 既定のブラウザで開く（引数の zod でも確かめるが、開く直前にもう一度読み直し、その形だけを渡す）
   openWebUrl: async (_e, url) => {
     const target = webLinkOf(url);

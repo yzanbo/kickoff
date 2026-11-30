@@ -4,6 +4,7 @@ import { useEffect, type ComponentType, type ReactNode } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { useCommandShortcuts } from "@/foundation/ui/commands";
 import { LinkOpenerProvider } from "@/foundation/ui/external/LinkOpenerProvider";
+import { LinkMenuHost } from "@/foundation/ui/external/LinkMenu";
 import { AskHost } from "@/foundation/ui/kit/AskHost";
 import { DropHintHost } from "@/foundation/ui/kit/DropHint";
 import { DialogHost } from "@/foundation/ui/kit/openDialog";
@@ -23,6 +24,8 @@ const BUILT_IN: readonly AppHost[] = [
   { id: "toast", windows: "both", order: 140, Host: ToastHost },
   // 部品の外から開いたダイアログ（openDialog）
   { id: "dialog", windows: "both", order: 150, Host: DialogHost },
+  // リンクの右クリックのメニュー（どのリンクからも開く）
+  { id: "linkMenu", windows: "both", order: 200, Host: LinkMenuHost },
   { id: "ask", windows: "both", order: 210, Host: AskHost },
   // ドラッグ中に、落とせない理由をカーソルの横に出す（作業中のチャットは移せない、など）
   { id: "dropHint", windows: "main", order: 230, Host: DropHintHost },

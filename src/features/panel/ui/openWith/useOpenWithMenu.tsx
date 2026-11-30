@@ -1,6 +1,6 @@
 import { Globe, SquareTerminal, type LucideIcon } from "lucide-react";
 import type { MouseEvent } from "react";
-import type { ExternalBrowserId, ExternalTerminalId } from "@shared/foundation/ipc";
+import type { ExternalBrowserSetting, ExternalTerminalId } from "@shared/foundation/ipc";
 import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { TerminalTargetMenu } from "./TerminalTargetMenu";
@@ -89,8 +89,8 @@ export function useOpenWithMenu(panel: PanelController, targets: readonly Termin
         apps: browser.choices,
         onNewTab: () => panel.openBrowser(),
         onOpenIn: (app) => {
-          browser.setBrowser(app as ExternalBrowserId);
-          browser.open(url, app as ExternalBrowserId);
+          browser.setBrowser(app as ExternalBrowserSetting);
+          browser.open(url, app as ExternalBrowserSetting);
         },
       };
     }

@@ -11,6 +11,15 @@ export interface AskCheck {
   help?: (checked: boolean) => string;
 }
 
+/** ダイアログで 1 つ選んでもらう一覧（initial は初めに選んでおく value。separator はその項目の前に区切りの線を引く） */
+export interface AskSelect {
+  label: string;
+  options: { value: string; label: string; separator?: boolean }[];
+  initial: string;
+  /** 選んでいるものに合わせた実行のボタンの名前（確認だけ。「Safari で開く」など。省けば confirmLabel のまま） */
+  confirmLabelOf?: (value: string) => string;
+}
+
 export interface ConfirmOptions {
   title: string;
   message?: string;
@@ -22,6 +31,8 @@ export interface ConfirmOptions {
   hideCancel?: boolean;
   /** 実行のときに一緒に選んでもらうチェック（上から順に出す） */
   checks?: AskCheck[];
+  /** 実行のときに一緒に 1 つ選んでもらう一覧（本文の下・チェックの上に出す） */
+  select?: AskSelect;
 }
 
 export interface PromptOptions {
@@ -39,8 +50,8 @@ export interface PromptOptions {
   optional?: boolean;
   /** 何行も書ける欄にする（書いた分だけ伸びる。Enter で決め、Shift+Enter で改行。AI への追加の指示など） */
   multiline?: boolean;
-  /** 入力と一緒に 1 つ選んでもらう一覧（入力欄の下に出す。initial は初めに選んでおく value） */
-  select?: { label: string; options: { value: string; label: string }[]; initial: string };
+  /** 入力と一緒に 1 つ選んでもらう一覧（入力欄の下に出す） */
+  select?: AskSelect;
 }
 
 export interface ChooseOptions<T extends string> {
@@ -56,7 +67,7 @@ export interface ChooseOptions<T extends string> {
 
 /** AskHost に渡す依頼（checked はチェックの状態。checks の順） */
 export type AskRequest =
-  | ({ kind: "confirm"; resolve: (ok: boolean, checked: boolean[]) => void } & ConfirmOptions)
+  | ({ kind: "confirm"; resolve: (ok: boolean, checked: boolean[], selected: string) => void } & ConfirmOptions)
   | ({ kind: "prompt"; resolve: (value: string | null, checked: boolean[], selected: string) => void } & PromptOptions)
   | ({ kind: "choice"; resolve: (value: string | null, remember: boolean, checked: boolean[]) => void } & ChooseOptions<string>);
 
@@ -67,11 +78,11 @@ export function setAskHost(next: ((req: AskRequest) => void) | undefined): void 
   show = next;
 }
 
-/** 確認のダイアログ。実行を選べばチェックの状態（checks の順）、キャンセルなら null */
-export function confirm(options: ConfirmOptions): Promise<{ checked: boolean[] } | null> {
+/** 確認のダイアログ。実行を選べばチェックの状態（checks の順）と一覧で選んだ value（一覧がなければ ""）、キャンセルなら null */
+export function confirm(options: ConfirmOptions): Promise<{ checked: boolean[]; selected: string } | null> {
   return new Promise((resolve) => {
     if (!show) return resolve(null);
-    show({ kind: "confirm", resolve: (ok, checked) => resolve(ok ? { checked } : null), ...options });
+    show({ kind: "confirm", resolve: (ok, checked, selected) => resolve(ok ? { checked, selected } : null), ...options });
   });
 }
 

@@ -3,7 +3,7 @@ import { useImperativeHandle, useRef, type MutableRefObject } from "react";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 import { HtmlFrame } from "@/foundation/ui/document/HtmlFrame";
-import { openPageLink } from "@/foundation/ui/external/linkOpen";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { noteAssetBase, noteLinkPath, pageMayRead } from "./htmlPage";
 import { parentOf } from "@/features/notes/ui/notePaths";
 
@@ -15,7 +15,7 @@ export interface HtmlNotePageHandle {
 
 /**
  * HTML のノートをページとして描く（土台の HtmlFrame。ここでは書けない。書くのはソースの表示）。相対パスの CSS・画像はノートのフォルダから読む（<base> をコアのファイルの口へ向ける）。
- * リンクは中で開かない（ページ内の # は飛ぶ、ノートのフォルダの中は onOpenLink（開く側がノートを開く）、外のサイトは確認してからブラウザで開く）。右クリックは選んだ文を添えてノートのメニューを開き、⌘S は保存、⌘F はこのノートを探す欄（ページの ⌘F。欄はページの中の文字も探す）。
+ * リンクは中で開かない（ページ内の # は飛ぶ、ノートのフォルダの中は onOpenLink（開く側がノートを開く）、外のサイトは確認してから設定の開き先で開く）。外のサイトへのリンクの右クリックはリンクのメニュー、ほかの右クリックは選んだ文を添えてノートのメニューを開き、⌘S は保存、⌘F はこのノートを探す欄（ページの ⌘F。欄はページの中の文字も探す）。
  * 選んだ文とその位置は handleRef の selected で読む。ページが読む CSS・画像などのファイルがノートのフォルダで変わったときも描き直す（いつも最新の見た目）。画面の CSP をそのまま受け継ぐので、インターネット上の画像・フォントは読まない
  */
 export function HtmlNotePage({
@@ -37,6 +37,7 @@ export function HtmlNotePage({
   handleRef?: MutableRefObject<HtmlNotePageHandle | null>;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const link = useLinkOpener();
 
   // ノートのフォルダのほかのファイル（ページが読む CSS・画像など）が変わったら、描き直して読み直す（ファイルの口は no-cache なので、変わったものを取り直す）。
   // ほかの Markdown のノートの保存では読み直さない。このノート自体の変更は、読み直した中身が html で届いて描き直す
@@ -44,12 +45,12 @@ export function HtmlNotePage({
     if (e.project_id === projectId && e.path !== path && pageMayRead(e.path)) frame.current?.contentWindow?.location.reload();
   });
 
-  const openLink = (url: string) => {
+  const openLink = (url: string, e: { metaKey: boolean; ctrlKey: boolean }) => {
     // ノートのフォルダの中（相対パスのリンク。<base> でコアのファイルの口に解決される）は、開く側に渡す
     const inNotes = noteLinkPath(url, noteAssetBase(location.origin, projectId, ""));
     if (inNotes) onOpenLink(inNotes);
-    // 外のサイト（http・https）は、本文のリンクと同じ確認を通して既定のブラウザで開く。この画面のほかの URL・mailto: などは開かない
-    else openPageLink(url);
+    // 外のサイト（http・https）は、本文のリンクと同じ確認を通して設定の開き先で開く。この画面のほかの URL・mailto: などは開かない
+    else link.openPage(url, e);
   };
   const onKey = (key: string) => {
     if (key === "s") onSave();
@@ -79,6 +80,7 @@ export function HtmlNotePage({
       html={html}
       base={noteAssetBase(location.origin, projectId, parentOf(path))}
       onLink={openLink}
+      onLinkMenu={link.pageMenu}
       interactive={{ onContextMenu, onKey }}
     />
   );

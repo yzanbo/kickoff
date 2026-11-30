@@ -21,6 +21,17 @@ test("設定: リンクの開き先（既定は Kickoff のブラウザ）と、
   assert.equal((await call("PUT", "/api/settings", { link_open_in: "safari" })).status, 400);
 });
 
+test("設定: 外部のブラウザ（既定は既定のブラウザ。EXTERNAL_BROWSERS の id と default が入り、知らない値は 400）", async () => {
+  const { call } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
+  assert.equal((await call("GET", "/api/settings")).body.external_browser, "default");
+  assert.equal((await call("PUT", "/api/settings", { external_browser: "safari" })).body.external_browser, "safari");
+  assert.equal((await call("PUT", "/api/settings", { external_browser: "arc" })).body.external_browser, "arc");
+  assert.equal((await call("PUT", "/api/settings", { external_browser: "netscape" })).status, 400);
+  assert.equal((await call("PUT", "/api/settings", { external_browser: "" })).status, 400);
+  assert.equal((await call("GET", "/api/settings")).body.external_browser, "arc");
+  assert.equal((await call("PUT", "/api/settings", { external_browser: "default" })).body.external_browser, "default");
+});
+
 test("設定・プロジェクトの API", async () => {
   const { call, api, project, store } = setup({ features: ["projects", "chat", "git", "settings", "childChats", "workplaceMove"] });
   assert.equal((await call("PUT", "/api/settings", { auto_archive_days: 3 })).body.auto_archive_days, 3);

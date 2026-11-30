@@ -3,7 +3,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import type { LinkOpenTarget } from "@shared/settings/types";
 import { makeProject } from "@shared/projects/testing";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { promptRecord } from "@/features/chat/core/testing";
@@ -12,7 +11,7 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { setupCore, until } from "@/app/core/testing/testCore";
 import { visualTurnParts } from "@/features/visuals/core/tools";
 import { noteTurnParts } from "@/features/notes/core/turnParts";
-import { browserTurnParts } from "@/features/browser/core/index";
+import { browserTurnParts, type BrowserPromptSettings } from "@/features/browser/core/index";
 
 /** 共通のノート（見えないプロジェクト）の id（ノートのフォルダを分けて見せる） */
 const COMMON_ID = 999;
@@ -44,10 +43,10 @@ test("AI への指示の文の記録: plain", async () => {
   await matchRecord("__snapshots__/prompts.plain.txt", promptRecord({ systemPrompt: provider.calls[0].systemPrompt, turnContext: provider.calls[0].turnContext }, [chat.id]));
 });
 
-// ブラウザの開き先（Kickoff のブラウザ → 既定のブラウザ）
+// ブラウザの開き先（Kickoff のブラウザ → 外部のブラウザ）
 test("AI への指示の文の記録: browser-hint", async () => {
   const provider = new ScriptedProvider(done);
-  const ctx = setupCore(provider, { contributors: [visualTurnParts(), browserTurnParts((): LinkOpenTarget => ctx.store.settings.get().link_open_in)] });
+  const ctx = setupCore(provider, { contributors: [visualTurnParts(), browserTurnParts((): BrowserPromptSettings => ctx.store.settings.get())] });
   const { store, runner, project } = ctx;
   const chat = await runner.start({ projectId: project.id, prompt: "ページを開いて" });
   await until(() => store.chats.get(chat.id)?.status === "completed");
@@ -56,6 +55,6 @@ test("AI への指示の文の記録: browser-hint", async () => {
   await until(() => store.chats.get(chat.id)?.status === "completed" && provider.calls.length === 2);
   await matchRecord(
     "__snapshots__/prompts.browser-hint.txt",
-    promptRecord({ "systemPrompt（Kickoff のブラウザ）": provider.calls[0].systemPrompt, "systemPrompt（既定のブラウザ）": provider.calls[1].systemPrompt }, [chat.id]),
+    promptRecord({ "systemPrompt（Kickoff のブラウザ）": provider.calls[0].systemPrompt, "systemPrompt（外部のブラウザ）": provider.calls[1].systemPrompt }, [chat.id]),
   );
 });

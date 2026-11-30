@@ -20,7 +20,7 @@ import { GITHUB_REFRESH_MS, githubRefresh } from "@/features/github/ui/githubRef
 import { CiRunDetailView } from "./CiRunDetail";
 import { CiExternalRow, CiRunRow } from "./CiRunRow";
 import { ciSelectedText, hasPending, parseCiSelected } from "./ciView";
-import { openInDefaultBrowser } from "@/foundation/ui/external/native";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
 /** 動いている実行がある間に取り直す間隔（15 秒。終われば 1 分ごとに戻す） */
@@ -44,6 +44,7 @@ export function CiTab({ projectId }: { projectId: number }) {
 }
 
 function CiBrowser({ projectId, host, repo }: { projectId: number; host: string; repo: string }) {
+  const link = useLinkOpener();
   const [selectedText, setSelectedText] = useSetting(storage.settings.ciSelected(projectId));
   const selected = parseCiSelected(selectedText);
   const list = useQuery(["CiTab.list", projectId], () => ciApi.ciRuns(projectId), {
@@ -73,7 +74,7 @@ function CiBrowser({ projectId, host, repo }: { projectId: number; host: string;
             <ExternalAnchor className="github-repo-link" href={githubRepoUrl(host, repo)} data-tip="GitHub でリポジトリを開く">
               {repo}
             </ExternalAnchor>
-            <IconButton icon={ExternalLink} iconSize={13} label="GitHub Actions のページを開く" onClick={() => openInDefaultBrowser(actionsUrl)} />
+            <IconButton icon={ExternalLink} iconSize={13} label="GitHub Actions のページを開く" onClick={(e) => link.open(e, actionsUrl, "app")} />
             {/* 一覧を隠す（右端。狭いときは一覧と中身を切り替えるので出さない） */}
             {!narrow && (
               <>

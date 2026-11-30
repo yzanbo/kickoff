@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Same } from "@shared/foundation/contract";
 import { HOME_FOLDER } from "@shared/foundation/path";
 import { webLinkOf } from "@shared/foundation/linkTarget";
-import { EXTERNAL_BROWSERS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
+import { EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
 import { THEME_CHOICES } from "@shared/foundation/theme/backgrounds";
 import type { ArgSchemasFor, ArgsOfTable, ZodArgsOf } from "./register";
 
@@ -18,7 +18,8 @@ export const absolutePath = z.string().refine((p) => path.isAbsolute(p), { messa
 const absoluteOrHome = z.string().refine((p) => p === HOME_FOLDER || path.isAbsolute(p), { message: "絶対パスではありません" });
 export const positiveInt = z.number().int().positive();
 const terminalId = z.enum(EXTERNAL_TERMINALS.map((t) => t.id));
-const browserId = z.enum(EXTERNAL_BROWSERS.map((b) => b.id));
+/** 外部のブラウザ（EXTERNAL_BROWSERS の id か、既定のブラウザ default） */
+const browserId = z.enum(EXTERNAL_BROWSER_SETTINGS);
 const badgeCount = z.number().int().nonnegative();
 const badgeColor = z.string().nullable();
 /** 外で開く URL の長さの上限（ブラウザが扱える長さより十分大きく、桁違いに長いものだけを断る） */
@@ -49,6 +50,7 @@ export const foundationArgs = {
     openTerminal: z.tuple([absoluteOrHome, terminalId.optional()]),
     browsers: none,
     openBrowser: z.tuple([z.string().optional(), browserId.optional()]),
+    defaultBrowserName: none,
     openWebUrl: z.tuple([z.string().max(MAX_URL_LENGTH).refine((url) => webLinkOf(url) !== null, { message: "http(s) の URL ではありません" })]),
   },
   terminal: {

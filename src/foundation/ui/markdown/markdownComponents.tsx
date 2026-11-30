@@ -3,7 +3,7 @@ import type { Components } from "react-markdown";
 import { linkTargetOf } from "@shared/foundation/linkTarget";
 import { MarkdownFileLinksContext } from "@/foundation/ui/markdown/markdownFileLinks";
 import { MarkdownImageSourcesContext, MarkdownImagesContext } from "@/foundation/ui/markdown/markdownImages";
-import { linkTextOf, MarkdownLinkOpenerContext, pressLink } from "@/foundation/ui/markdown/markdownLinks";
+import { linkTextOf, MarkdownLinkOpenerContext, pressLink, pressLinkMenu } from "@/foundation/ui/markdown/markdownLinks";
 import { details, summary } from "@/foundation/ui/markdown/MarkdownDetails";
 import { codeBlock } from "./MarkdownCodeBlock";
 
@@ -12,7 +12,7 @@ import { codeBlock } from "./MarkdownCodeBlock";
 /**
  * リンク。ファイルのパスらしいもの（MarkdownFileLinks の remark のプラグインが data-file-path を付けたもの）は、開けるファイルなら押して開けるチップにする。
  * ほかは行き先の判定（`@shared/foundation/linkTarget`）を通ったものだけをリンクにする: 外のページ（http・https。読み直した URL）は、
- * 開く口（MarkdownLinkOpenerContext。確認の画面・開き先の設定）で開く（中クリックも同じ）。# は窓を開かず、同じ返答の中の行き先へスクロールする。
+ * 開く口（MarkdownLinkOpenerContext。確認の画面・開き先の設定）で開く（中クリックも同じ。右クリックはリンクのメニュー）。# は窓を開かず、同じ返答の中の行き先へスクロールする。
  * ほか（相対のパス・mailto: など）はリンクにせず文字だけ（書かれた文字列を href に入れない。窓の URL に解決されてコアの URL などへ行かないように）
  */
 const link: Components["a"] = function MarkdownLink({ node, href, children, id, "aria-label": label, "aria-describedby": describedBy }) {
@@ -21,12 +21,13 @@ const link: Components["a"] = function MarkdownLink({ node, href, children, id, 
   const target = linkTargetOf(href);
   // 押した（左・中クリック）ら、窓の既定の動き（窓の移動・新しいウィンドウ）を止めて、こちらで開く
   const activate = (e: MouseEvent<HTMLAnchorElement>) => pressLink(e, e.currentTarget, opener, () => linkTextOf(node));
+  const menu = (e: MouseEvent<HTMLAnchorElement>) => pressLinkMenu(e, e.currentTarget, opener, () => linkTextOf(node));
   const plain =
     target === null ? (
       <>{children}</>
     ) : (
       // id・説明は脚注の番号と戻る印のもの（remark-rehype が付ける。戻る印の行き先は番号の id）
-      <a href={target.kind === "web" ? target.url : href} id={id} aria-label={label} aria-describedby={describedBy} rel="noreferrer" onClick={activate} onAuxClick={activate}>
+      <a href={target.kind === "web" ? target.url : href} id={id} aria-label={label} aria-describedby={describedBy} rel="noreferrer" onClick={activate} onAuxClick={activate} onContextMenu={menu}>
         {children}
       </a>
     );
