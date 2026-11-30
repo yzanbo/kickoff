@@ -2,7 +2,7 @@
 // 部品が外れても（中央の画面・タブ・プロジェクトを替えた・別ウィンドウへ移した・画面を開き直した）書きかけを戻し、別ウィンドウの書き換えも映す
 import { useSyncExternalStore } from "react";
 import { readSetting, storedIds, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
-import type { ComposerDraft } from "@/features/composer/ui";
+import { keyedDraft, type ComposerDraft } from "@/features/composer/ui";
 import { storage } from "@/features/conversation/ui/storage";
 import { keepKeys } from "@shared/foundation/record";
 import { NO_APPROVAL_DRAFTS, patchDenyDraft, patchQuestionEntry, withApprovalDraft, type ApprovalDraft } from "@/features/conversation/ui/storedApprovalDrafts";
@@ -55,18 +55,12 @@ export function useApprovalDraft(chatId: number, approvalId: string): ApprovalDr
   return useSyncExternalStore(subscriberOf(chatId), () => readApprovalDraft(chatId, approvalId));
 }
 
-const fieldDrafts = new Map<string, ComposerDraft>();
-
 /**
  * 質問の index 番目の「その他」の欄（数）か拒否の欄（"deny"）を、入力欄の下書きの店の形にしたもの（useDraftFiles に渡す。
  * アップロードの途中で欄が外れても、終わった添付をここへ足す）。文は「その他」の文・拒否の理由。同じ欄には同じものを返す
  */
 export function approvalFieldDraft(chatId: number, approvalId: string, field: number | "deny"): ComposerDraft {
-  const id = `approval:${chatId}:${approvalId}:${field}`;
-  const known = fieldDrafts.get(id);
-  if (known) return known;
-  const draft: ComposerDraft = {
-    id,
+  return keyedDraft(`approval:${chatId}:${approvalId}:${field}`, () => ({
     read: () => {
       const d = readApprovalDraft(chatId, approvalId);
       if (field === "deny") return d?.kind === "deny" ? { text: d.message, attachments: d.attachments } : { text: "", attachments: [] };
@@ -80,7 +74,5 @@ export function approvalFieldDraft(chatId: number, approvalId: string, field: nu
         return patchQuestionEntry(prev, field, { ...(next.text !== undefined ? { other: next.text } : {}), ...(attachments ? { attachments } : {}) });
       }),
     subscribe: subscriberOf(chatId),
-  };
-  fieldDrafts.set(id, draft);
-  return draft;
+  }));
 }
