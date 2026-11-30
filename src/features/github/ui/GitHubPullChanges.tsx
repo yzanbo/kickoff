@@ -193,7 +193,7 @@ export function GitHubPullChanges({
     menu.open(e, { target, copy: selection && !selection.isCollapsed ? selection.toString() : "" });
   };
 
-  if (loaded.error) return <ErrorText message={errorText(loaded.error)} />;
+  if (loaded.error) return <ErrorText message={errorText(loaded.error)} onRetry={() => void loaded.reload()} />;
   const data = loaded.data;
   if (!data) return <p className="muted small github-detail-loading">読み込み中…</p>;
   if (data.files.length === 0) return <p className="muted small">この PR には変更したファイルがありません。</p>;
