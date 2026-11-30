@@ -25,12 +25,10 @@ export function isStartKeyUnder(key: string, projectId: number, path?: string): 
 }
 
 /**
- * ノートの一覧（files = ノートのファイルのパス）にないノートの書きかけのキー（Kickoff の外 = Finder・シェルで動かした・消したノートの分。
- * 動かした先は分からないので消す）。そのプロジェクトのキーだけを見る
+ * そのプロジェクトの、ノートの一覧（files = ノートのファイルのパス）にないノートの書きかけのキーか（Kickoff の外 = Finder・シェルで動かした・消したノートの分。
+ * 動かした先は分からないので消す）
  */
-export function staleStartKeys(keys: readonly string[], projectId: number, files: ReadonlySet<string>): string[] {
-  return keys.filter((key) => {
-    const parsed = parseKey(key);
-    return parsed !== null && parsed.projectId === projectId && !files.has(parsed.path);
-  });
+export function isStaleStartKey(key: string, projectId: number, files: ReadonlySet<string>): boolean {
+  const parsed = parseKey(key);
+  return parsed !== null && parsed.projectId === projectId && !files.has(parsed.path);
 }

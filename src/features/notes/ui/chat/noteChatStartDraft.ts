@@ -2,39 +2,39 @@
 // ノートを動かした・ゴミ箱に入れた・プロジェクトを消したときは、ノート本文の書きかけ（storage の draft。キーは同じ「プロジェクト:パス」）も一緒に付け替える・消す
 import { useEffect } from "react";
 import type { NoteList } from "@shared/notes/types";
-import { readSetting, storedIds, writeSetting } from "@/foundation/ui/storage";
+import { clearStoredIds, readSetting, storedIds, writeSetting, type SettingFamily } from "@/foundation/ui/storage";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { settingDraft, type ComposerDraft } from "@/features/composer/ui";
+import { clearDraft, settingDraft, type ComposerDraft } from "@/features/composer/ui";
 import { storage } from "@/features/notes/ui/storage";
-import { isStartKeyUnder, movedStartKey, noteChatStartKey, staleStartKeys } from "./noteChatStartKey";
+import { isStaleStartKey, isStartKeyUnder, movedStartKey, noteChatStartKey } from "./noteChatStartKey";
 
-const textOf = (key: string) => storage.settings.chatStartDraft(key);
-const attachmentsOf = (key: string) => storage.settings.chatStartAttachments(key);
+/** 最初の指示の書きかけ（文と添付）の保存 */
+const START_FAMILIES = [storage.settings.chatStartDraft, storage.settings.chatStartAttachments] as const;
+/** 上と、ノート本文の書きかけ（開いているノートの未保存の文。noteLeave.ts の noteDocKey と同じキー） */
+const NOTE_FAMILIES = [...START_FAMILIES, storage.settings.draft] as const;
 
 /** そのノートの最初の指示の入力欄の下書き */
 export function noteChatStartDraft(projectId: number, path: string): ComposerDraft {
   const key = noteChatStartKey(projectId, path);
-  return settingDraft(textOf(key), attachmentsOf(key));
+  return settingDraft(storage.settings.chatStartDraft(key), storage.settings.chatStartAttachments(key));
 }
-
-function forgetKey(key: string) {
-  writeSetting(textOf(key), "");
-  writeSetting(attachmentsOf(key), []);
-}
-
-/** 残している書きかけのキー（文か添付のどちらかがあるもの） */
-const storedKeys = () => [...new Set([...storedIds(storage.settings.chatStartDraft), ...storedIds(storage.settings.chatStartAttachments)])];
 
 /** チャットを作ったとき: そのノートの書きかけを消す */
-export const forgetNoteChatStartDraft = (projectId: number, path: string) => forgetKey(noteChatStartKey(projectId, path));
-
-/** ノート本文の書きかけ（開いているノートの未保存の文。noteLeave.ts の noteDocKey と同じキー） */
-const bodyOf = (key: string) => storage.settings.draft(key);
+export const forgetNoteChatStartDraft = (projectId: number, path: string) => clearDraft(noteChatStartDraft(projectId, path));
 
 /** ノート・フォルダをゴミ箱に入れた（path）・プロジェクトを消した（path を省く）とき: その中の書きかけ（最初の指示と本文）を消す */
 export function forgetNoteDrafts(projectId: number, path?: string) {
-  for (const key of storedKeys()) if (isStartKeyUnder(key, projectId, path)) forgetKey(key);
-  for (const key of storedIds(storage.settings.draft)) if (isStartKeyUnder(key, projectId, path)) writeSetting(bodyOf(key), null);
+  for (const family of NOTE_FAMILIES) clearStoredIds(family, (key) => isStartKeyUnder(key, projectId, path));
+}
+
+/** 動かしたノート・フォルダの中の ID の値を、動かした先の ID へ移す */
+function moveIds(family: SettingFamily<unknown>, move: Parameters<typeof movedStartKey>[1]) {
+  for (const key of storedIds(family)) {
+    const next = movedStartKey(key, move);
+    if (next === null || next === key) continue;
+    writeSetting(family(next), readSetting(family(key)));
+    writeSetting(family(key), family.shape.initial);
+  }
 }
 
 /**
@@ -42,19 +42,7 @@ export function forgetNoteDrafts(projectId: number, path?: string) {
  * （本文の書きかけが古いキーに残ると、動かした先で開いたノートに戻らず、消えたように見えるため）
  */
 export function moveNoteDrafts(move: { projectId: number; from: string; to: string; toProjectId: number }) {
-  for (const key of storedKeys()) {
-    const next = movedStartKey(key, move);
-    if (next === null || next === key) continue;
-    writeSetting(textOf(next), readSetting(textOf(key)));
-    writeSetting(attachmentsOf(next), readSetting(attachmentsOf(key)));
-    forgetKey(key);
-  }
-  for (const key of storedIds(storage.settings.draft)) {
-    const next = movedStartKey(key, move);
-    if (next === null || next === key) continue;
-    writeSetting(bodyOf(next), readSetting(bodyOf(key)));
-    writeSetting(bodyOf(key), null);
-  }
+  for (const family of NOTE_FAMILIES) moveIds(family, move);
 }
 
 /**
@@ -67,6 +55,6 @@ export function usePruneNoteChatStartDrafts(projectId: number, list: NoteList | 
   useEffect(() => {
     if (!list?.exists || list.truncated || isPopoutWindow()) return;
     const files = new Set(list.entries.flatMap((e) => (e.dir ? [] : [e.path])));
-    for (const key of staleStartKeys(storedKeys(), projectId, files)) forgetKey(key);
+    for (const family of START_FAMILIES) clearStoredIds(family, (key) => isStaleStartKey(key, projectId, files));
   }, [projectId, list]);
 }

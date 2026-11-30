@@ -1,8 +1,8 @@
 import "./GitHubDetail.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { storedIds, writeSetting } from "@/foundation/ui/storage";
+import { clearStoredIds } from "@/foundation/ui/storage";
 import { storage } from "./storage";
-import { staleThreadKeys, threadDraftKey } from "./githubThreadDrafts";
+import { isStaleThreadKey, threadDraftKey } from "./githubThreadDrafts";
 import { ArrowLeft, ExternalLink, TriangleAlert } from "lucide-react";
 import type { GitHubPullDetail } from "@shared/github/types";
 import type { GitHubKind } from "@shared/chat/types";
@@ -68,8 +68,8 @@ export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: n
   const threads = data && isPull(data) ? data.review_threads : null;
   useEffect(() => {
     if (!threads) return;
-    const ids = threads.map((t) => t.id);
-    for (const key of staleThreadKeys(storedIds(storage.settings.commentDraft), projectId, number, ids)) writeSetting(storage.settings.commentDraft(key), "");
+    const ids = new Set(threads.map((t) => t.id));
+    clearStoredIds(storage.settings.commentDraft, (key) => isStaleThreadKey(key, projectId, number, ids));
   }, [threads, projectId, number]);
   const setLabels = (labels: string[]) =>
     void githubApi

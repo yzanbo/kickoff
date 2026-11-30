@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { setKeepAlive } from "@/features/chat/ui";
-import { settingDraft, type ComposerDraft } from "@/features/composer/ui";
+import { clearDraft, settingDraft, type ComposerDraft } from "@/features/composer/ui";
 import { storage } from "./storage";
 import type { HeldEdit } from "./storedHeldEdit";
 
@@ -30,7 +30,7 @@ export const takeFreshHeldEdit = (chatId: number): boolean => fresh.delete(chatI
 export function endHeldEdit(chatId: number) {
   setKeepAlive(chatId, "heldEdit", false);
   writeSetting(storage.settings.heldEdit(chatId), null);
-  heldEditDraft(chatId).write({ text: "", attachments: [] });
+  clearDraft(heldEditDraft(chatId));
 }
 
 /**
