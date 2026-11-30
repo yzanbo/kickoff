@@ -2,17 +2,19 @@ import "./SnippetBar.css";
 import { Plus, Settings } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import type { Snippet } from "@shared/snippets/types";
-import { snippetLabel } from "@shared/snippets/snippets";
+import { placeWithin, snippetLabel } from "@shared/snippets/snippets";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 import { cx } from "@/foundation/ui/lib/cx";
-import { useProjectSnippets } from "@/features/snippets/ui/store";
+import { useAllSnippets, useProjectSnippets } from "@/features/snippets/ui/store";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
+import { moveInList, type DropSide } from "@/foundation/ui/lib/moveInList";
 import { SendCancelled, useComposerInsert, type ComposerBandProps } from "@/features/composer/ui";
-import { confirmDeleteSnippet } from "./snippetActions";
+import { confirmDeleteSnippet, reorderSnippets } from "./snippetActions";
 import { SnippetDialog } from "./SnippetDialog";
 import type { SnippetEditing } from "./SnippetManager";
 import { useHorizontalScroller } from "./useHorizontalScroller";
@@ -22,10 +24,14 @@ import { truncate } from "@shared/foundation/text/truncate";
 /** ピルに乗せたときに見せる本文の長さの上限 */
 const TIP_MAX = 400;
 
+/** ドラッグで運ぶ定型文のピルの種類（ほかのドラッグ・入力欄へのファイルのドロップと見分ける） */
+const SNIPPET_DRAG_TYPE = "application/x-kickoff-snippet";
+
 /**
  * 入力欄の上の定型文の帯。このプロジェクトで使う定型文（すべてのプロジェクトのものと、このプロジェクトだけのもの。共通のチャットでは共通だけのもの）を横に並べ、入りきらなければ横にスクロールする
  * （縦のホイールでも動く。端の先に続きがあれば薄くぼかす）。ピルを押すと入力欄のキャレットの位置に入れ（書いている文は残す）、
  * ⌘クリック・右クリックの「すぐ送る」で、そのまま送る（作業中は送信待ちの送り方に従う。送る処理は呼ぶ側）。
+ * ピルをドラッグすると並べ替えられる（管理の ↑↓ と同じ並びで、見えていない定型文の位置は変えない）。
  * 右に「定型文を管理」の歯車。設定の「表示」・帯の右クリックで隠せる
  */
 export function SnippetBar({
@@ -36,7 +42,20 @@ export function SnippetBar({
   /** すぐ送る（省けば、すぐ送るも入力欄に入れるだけ。預かった指示の書き直し） */
   onSend?: (text: string) => Promise<void>;
 }) {
+  const all = useAllSnippets();
   const snippets = useProjectSnippets(projectId);
+  const ids = snippets.map((s) => s.id);
+  const onMove = (from: number, to: number, side: DropSide) => {
+    const next = moveInList(ids, from, to, side);
+    if (next)
+      void reorderSnippets(
+        placeWithin(
+          all.map((s) => s.id),
+          next,
+        ),
+      ).catch(reportFailure("並べ替えられませんでした"));
+  };
+  const drag = useReorder({ keys: ids, type: SNIPPET_DRAG_TYPE, onMove });
   // 入力欄のキャレットの位置に入れる口（入力欄の枠の中に置いたときだけある）
   const insertText = useComposerInsert();
   const [hidden, setHidden] = useSetting(storage.settings.barHidden);
@@ -68,7 +87,8 @@ export function SnippetBar({
               type="button"
               className="snippet-chip pill"
               data-tip={truncate(s.text, TIP_MAX)}
-              data-tip-title={`${snippetLabel(s)}（押すと入力欄に入れる・⌘クリックで送る）`}
+              data-tip-title={`${snippetLabel(s)}（押すと入力欄に入れる・⌘クリックで送る・ドラッグで並べ替える）`}
+              {...drag.itemProps(s.id)}
               onClick={(e) => onChipClick(e, s)}
               onContextMenu={(e) => {
                 e.stopPropagation();

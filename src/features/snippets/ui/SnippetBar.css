@@ -32,6 +32,9 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
+    /* 左右の端のピルの外に引く並べ替えの線が切れないよう、余白を足して同じだけ外へ広げる（ピルの位置は変えない） */
+    margin-inline: -4px;
+    padding-inline: 4px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -70,6 +73,12 @@
     font-size: var(--chat-fs-12);
     white-space: nowrap;
     cursor: pointer;
+    /* 並べ替えの線は、ピルの間（gap 6px）の真ん中にピルの高さで縦に引く */
+    --drop-offset: -4px;
+    --drop-inset: 0;
+    --drop-radius: 1px;
+    --drop-glow: none;
+    --drop-anim: none;
   }
 
   .snippet-chip-label {
@@ -85,6 +94,12 @@
 
   .snippet-chip:active {
     --pill-bg: var(--bg-active);
+  }
+
+  /* ドラッグで並べ替えるときの入る位置の線（styles/state.css の data-drop。形は .snippet-chip の --drop-*） */
+
+  .snippet-chip[data-drop] {
+    position: relative;
   }
 
   /* まだ定型文がないときの「定型文を追加」（点線で、ほかのピルと分ける） */
