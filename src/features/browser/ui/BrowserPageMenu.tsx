@@ -51,7 +51,7 @@ export function BrowserPageMenu({ shown, close, view, currentUrl, projectId, nav
   currentUrl: string;
   projectId: number | null;
   nav: { back: boolean; forward: boolean };
-  external: { label: string; open: (url: string) => void };
+  external: { openLabel: string; open: (url: string) => void };
   openTab: OpenTab;
   openFind: () => void;
   inspect: (at: PagePoint) => void;
@@ -72,7 +72,7 @@ export function BrowserPageMenu({ shown, close, view, currentUrl, projectId, nav
           {linkUrl && (
             <>
               <MenuItem onSelect={() => openTab(linkUrl, true)}>リンクを新しいタブで開く</MenuItem>
-              <MenuItem onSelect={() => external.open(linkUrl)}>リンクを {external.label} で開く</MenuItem>
+              <MenuItem onSelect={() => external.open(linkUrl)}>リンクを {external.openLabel}</MenuItem>
               <MenuItem onSelect={() => view.downloadURL(linkUrl)}>リンク先を保存…</MenuItem>
             </>
           )}
