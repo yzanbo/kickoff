@@ -3,14 +3,14 @@ import { ArrowDown, ArrowUp, MessageSquareQuote, Pencil, Plus, Trash2 } from "lu
 import { useState } from "react";
 import type { NewSnippetBody, Snippet } from "@shared/snippets/types";
 import { isActiveUserProject, isCommonProject, projectOwnerLabel } from "@shared/projects/kinds";
-import { moveWithin, snippetLabel, snippetsFor } from "@shared/snippets/snippets";
+import { moveBy, snippetLabel, snippetsFor } from "@shared/snippets/snippets";
 import { useAllSnippets } from "@/features/snippets/ui/store";
 import { useProjects } from "@/features/projects/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { confirmDeleteSnippet, createSnippet, reorderSnippets, updateSnippet } from "./snippetActions";
+import { confirmDeleteSnippet, createSnippet, reorderShown, updateSnippet } from "./snippetActions";
 import { SnippetForm } from "./SnippetForm";
 import { scopeLabel, snippetScopes } from "./snippetScopes";
 import { newSnippetDraftKey } from "./snippetDraft";
@@ -31,15 +31,14 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
   const commonId = projects.find(isCommonProject)?.id ?? null;
   const scopes = snippetScopes(projectId, { commonId, projects: projects.filter(isActiveUserProject) });
   const nameOf = (id: number) => projectName(id) || undefined;
-  const move = (id: number, delta: number) => {
-    const ids = moveWithin(
-      all.map((s) => s.id),
-      shown.map((s) => s.id),
-      id,
-      delta,
+  const move = (id: number, delta: number) =>
+    reorderShown(
+      moveBy(
+        shown.map((s) => s.id),
+        id,
+        delta,
+      ),
     );
-    if (ids) void reorderSnippets(ids).catch(reportFailure("並べ替えられませんでした"));
-  };
   const save = async (snippet: Snippet | null, body: NewSnippetBody) => {
     if (snippet) await updateSnippet(snippet.id, body);
     else await createSnippet(body);

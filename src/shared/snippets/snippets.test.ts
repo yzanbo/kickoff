@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { makeSnippet } from "@shared/snippets/testing";
-import { moveWithin, placeWithin, snippetLabel, snippetsFor } from "./snippets";
+import { moveBy, placeWithin, snippetLabel, snippetsFor } from "./snippets";
 
 test("snippetLabel: 名前があれば名前、なければ本文の空でない最初の行を切って出す", () => {
   assert.equal(snippetLabel({ label: "確認", text: "長い本文" }), "確認");
@@ -17,12 +17,11 @@ test("snippetsFor: すべてのプロジェクトのものとそのプロジェ�
   );
 });
 
-test("moveWithin: 見えている中で隣と入れ替え、見えていないものの位置は変えない", () => {
-  // 3 は見えていない（ほかのプロジェクトだけのもの）
-  assert.deepEqual(moveWithin([1, 2, 3, 4], [1, 2, 4], 4, -1), [1, 4, 3, 2]);
-  assert.deepEqual(moveWithin([1, 2, 3, 4], [1, 2, 4], 1, 1), [2, 1, 3, 4]);
-  assert.equal(moveWithin([1, 2, 3], [1, 2, 3], 1, -1), null);
-  assert.equal(moveWithin([1, 2, 3], [1, 2, 3], 9, 1), null);
+test("moveBy: 見えている並びの中で隣と入れ替え、端を越える・ないものは null", () => {
+  assert.deepEqual(moveBy([1, 2, 4], 4, -1), [1, 4, 2]);
+  assert.deepEqual(moveBy([1, 2, 4], 1, 1), [2, 1, 4]);
+  assert.equal(moveBy([1, 2, 3], 1, -1), null);
+  assert.equal(moveBy([1, 2, 3], 9, 1), null);
 });
 
 test("placeWithin: 見えている枠に並べ替えた順で入れ直し、見えていないものの位置は変えない", () => {
