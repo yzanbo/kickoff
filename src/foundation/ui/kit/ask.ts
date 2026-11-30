@@ -3,6 +3,7 @@
 // 最初はキャンセルを選んだ状態にし、Enter で誤って実行しない（Esc・外側でも閉じる）。開いている間に来た依頼は順番に待つ
 import { errorMessage } from "@shared/foundation/errors";
 import type { PromptAssistOptions } from "./PromptAssist";
+import type { SelectOption } from "./SelectOptions";
 
 /** ダイアログに添えるチェック（initial は初めの状態。help はチェックの状態ごとの説明） */
 export interface AskCheck {
@@ -14,7 +15,7 @@ export interface AskCheck {
 /** ダイアログで 1 つ選んでもらう一覧（initial は初めに選んでおく value。separator はその項目の前に区切りの線を引く） */
 export interface AskSelect {
   label: string;
-  options: { value: string; label: string; separator?: boolean }[];
+  options: SelectOption[];
   initial: string;
   /** 選んでいるものに合わせた実行のボタンの名前（確認だけ。「Safari で開く」など。省けば confirmLabel のまま） */
   confirmLabelOf?: (value: string) => string;

@@ -1,5 +1,5 @@
 import "./AskHost.css";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isSubmitKey } from "@/foundation/ui/lib/keys";
 import { setAskHost, type AskRequest } from "./ask";
 import { finishAsk, nextAskId, pushAsk } from "./askQueue";
@@ -7,6 +7,7 @@ import { Dialog } from "./Dialog";
 import { DialogActions } from "./DialogActions";
 import { CheckField } from "./Field";
 import { PromptAssist } from "./PromptAssist";
+import { SelectOptions } from "./SelectOptions";
 
 /** App に 1 つだけ置く（ダイアログを表示する場所）。開いている間に来た依頼は順番に待たせ、閉じたら次を出す */
 export function AskHost() {
@@ -137,12 +138,7 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
         <label className="field">
           <span className="field-label">{select.label}</span>
           <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-            {select.options.map((o) => (
-              <Fragment key={o.value}>
-                {o.separator && <hr />}
-                <option value={o.value}>{o.label}</option>
-              </Fragment>
-            ))}
+            <SelectOptions options={select.options} />
           </select>
         </label>
       )}

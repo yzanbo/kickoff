@@ -67,19 +67,36 @@ export function openButtonLabel(dest: LinkDestination): string {
 /** 右クリックのメニューの開く項目（「Kickoff のブラウザで開く」「既定のブラウザ（Safari）で開く」「Google Chrome で開く」） */
 export const menuItemLabel = (dest: LinkDestination, defaultName: string | null): string => openWith(destinationLabel(dest, defaultName));
 
-/** 選べる開き先の 1 つ（separator: この前に区切りの線を引く） */
+/** 選べる開き先の 1 つ（separator: この前に区切りの線を引く。missing: 選んでいるが、この Mac に入っていない） */
 export interface DestinationChoice {
   value: LinkDestination;
   label: string;
   separator: boolean;
+  missing: boolean;
 }
 
 /**
- * 選べる開き先（確認の画面・右クリック）: Kickoff のブラウザ → 区切り → 既定のブラウザ → この Mac に入っているブラウザ（EXTERNAL_BROWSERS の順）。
- * Kickoff のブラウザが使えない画面では Kickoff のブラウザを出さない
+ * 選べる外部のブラウザ: 既定のブラウザ → 区切り → この Mac に入っているブラウザ（EXTERNAL_BROWSERS の順）。
+ * current（設定で選んでいるもの）は入っていなくても残す（消したあとも設定に残り、開くときは既定のブラウザになるため。missing で見分ける）
+ */
+export function externalChoices(installed: readonly ExternalBrowserId[], defaultName: string | null, current?: ExternalBrowserSetting): DestinationChoice[] {
+  const shown = EXTERNAL_BROWSERS.filter((b) => b.id === current || installed.includes(b.id));
+  return [
+    { value: DEFAULT_BROWSER, label: defaultBrowserLabel(defaultName), separator: false, missing: false },
+    ...shown.map((b, i) => ({ value: b.id, label: b.label, separator: i === 0, missing: !installed.includes(b.id) })),
+  ];
+}
+
+/**
+ * 選べる開き先（確認の画面・右クリック）: Kickoff のブラウザ → 区切り → 既定のブラウザ → 入っているブラウザ。
+ * Kickoff のブラウザが使えない画面では Kickoff のブラウザを出さない（そのときは既定のブラウザが先頭で、その前に線は引かない）
  */
 export function destinationChoices(env: BrowserEnv): DestinationChoice[] {
-  const external: LinkDestination[] = [DEFAULT_BROWSER, ...EXTERNAL_BROWSERS.filter((b) => env.installed.includes(b.id)).map((b) => b.id)];
-  const all: LinkDestination[] = env.kickoffAvailable ? [KICKOFF_BROWSER, ...external] : external;
-  return all.map((value) => ({ value, label: destinationLabel(value, env.defaultName), separator: env.kickoffAvailable && value === DEFAULT_BROWSER }));
+  // その回の選びの一覧なので、入っていないブラウザは出さない（区切りは Kickoff のブラウザと外部のブラウザの間の 1 本だけ）
+  const external = externalChoices(env.installed, env.defaultName).map((c) => ({ ...c, separator: env.kickoffAvailable && c.value === DEFAULT_BROWSER }));
+  return env.kickoffAvailable ? [{ value: KICKOFF_BROWSER, label: destinationLabel(KICKOFF_BROWSER, null), separator: false, missing: false }, ...external] : external;
 }
+
+/** 外部のブラウザの短い名前（ボタン・メニューの「〜で開く」に添える。既定のブラウザは名前が分かればその名前: 「Safari」「既定のブラウザ」） */
+export const externalBrowserName = (id: ExternalBrowserSetting, defaultName: string | null): string =>
+  id === DEFAULT_BROWSER ? (defaultName ?? "既定のブラウザ") : browserName(id);

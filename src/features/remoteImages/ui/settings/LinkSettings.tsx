@@ -1,5 +1,4 @@
 import "./LinkSettings.css";
-import { Fragment } from "react";
 import { LINK_OPEN_TARGET_LABELS, LINK_OPEN_TARGETS, type LinkOpenTarget } from "@shared/settings/types";
 import type { ExternalBrowserSetting } from "@shared/foundation/ipc";
 import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
@@ -7,6 +6,7 @@ import { useExternalBrowser } from "@/foundation/ui/external/externalApps";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { Field } from "@/foundation/ui/kit/Field";
+import { SelectOptions } from "@/foundation/ui/kit/SelectOptions";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 
 /**
@@ -32,16 +32,7 @@ export function LinkSettings() {
         />
         <Field label="外部のブラウザ" help="外部のブラウザで開くときと、「外部で開く」のボタンで使うブラウザです。">
           <select value={browser.browser} disabled={!inDesktopApp()} onChange={(e) => browser.setBrowser(e.target.value as ExternalBrowserSetting)}>
-            {browser.choices.map((b, i) => (
-              <Fragment key={b.id}>
-                {/* 既定のブラウザと、入っているブラウザの間に区切りの線 */}
-                {i === 1 && <hr />}
-                <option value={b.id}>
-                  {b.label}
-                  {b.missing ? "（入っていません）" : ""}
-                </option>
-              </Fragment>
-            ))}
+            <SelectOptions options={browser.choices.map((b) => ({ value: b.id, label: b.missing ? `${b.label}（入っていません）` : b.label, separator: b.separator }))} />
           </select>
         </Field>
         <Field

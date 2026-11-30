@@ -1,6 +1,6 @@
 // アプリの外で開く（外部のターミナル: Terminal.app・Ghostty など / 外部のブラウザ: 既定のブラウザ・Chrome・Safari・Arc など）。
 // 選んでいるアプリはどの部品にもすぐ伝わり（ターミナルは画面の保存 useSetting、ブラウザはコアの設定 external_browser）、この Mac に入っているアプリはアプリ全体で 1 回だけ調べる
-import { DEFAULT_BROWSER, EXTERNAL_BROWSERS, EXTERNAL_TERMINALS, type ExternalBrowserId, type ExternalBrowserSetting, type ExternalTerminalId } from "@shared/foundation/ipc";
+import { DEFAULT_BROWSER, EXTERNAL_TERMINALS, type ExternalBrowserId, type ExternalBrowserSetting, type ExternalTerminalId } from "@shared/foundation/ipc";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { createStore } from "@/foundation/ui/store/createStore";
 import { useStore } from "@/foundation/ui/store/useStore";
@@ -8,7 +8,7 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { defaultBrowserName, installedBrowsers as listBrowsers, installedTerminals as listTerminals, openExternal, openInBrowserApp } from "./native";
 import { storage as externalStorage } from "./storage";
-import { defaultBrowserLabel, externalDestination, openWith } from "./linkDestination";
+import { externalBrowserName, externalChoices, externalDestination, openWith } from "./linkDestination";
 
 /** 外部のターミナルの表示名 */
 export const terminalLabel = (id: ExternalTerminalId) => EXTERNAL_TERMINALS.find((t) => t.id === id)?.label ?? id;
@@ -51,10 +51,6 @@ export function useExternalTerminal() {
   };
 }
 
-/** 外部のブラウザの設定の名前（「既定のブラウザ（Safari）」「Google Chrome」） */
-const browserSettingLabel = (id: ExternalBrowserSetting, defaultName: string | null) =>
-  id === DEFAULT_BROWSER ? defaultBrowserLabel(defaultName) : (EXTERNAL_BROWSERS.find((b) => b.id === id)?.label ?? id);
-
 /**
  * 選んでいる外部のブラウザ（コアの設定 external_browser。設定の「外部のブラウザ」・パネルのブラウザの ▾ で選ぶ。初めは既定のブラウザ）と、
  * そのブラウザでページを開く関数（「外部で開く」のボタン。設定の「リンクを開く場所」によらず、いつも外部のブラウザ）・選べるブラウザ。
@@ -64,26 +60,24 @@ export function useExternalBrowser() {
   const browser = useAppSettings().data?.external_browser ?? DEFAULT_BROWSER;
   const apps = useStore(browserApps).data;
   const defaultName = apps?.defaultName ?? null;
+  // 入っているか調べる前は選んだまま渡す（開けなければメインが既定のブラウザで開く）
   const target = (app: ExternalBrowserSetting) => (apps ? externalDestination(app, apps.installed) : app);
   const open = (url?: string, app: ExternalBrowserSetting = browser) => {
     const task = url === undefined ? openExternal({ kind: "browser", app: target(app) }) : openInBrowserApp(url, target(app));
     void task.catch(reportFailure("ブラウザを開けませんでした"));
   };
-  // 名前だけ（ボタン・メニューの「〜で開く」に添える。既定のブラウザは名前が分かればその名前）
-  const name = browser === DEFAULT_BROWSER ? (defaultName ?? "既定のブラウザ") : browserSettingLabel(browser, defaultName);
-  const installed = apps?.installed;
+  const name = externalBrowserName(browser, defaultName);
+  // 調べ終えるまでは、選んでいるものを入っているとみなす（読み込みの間に「入っていません」を出さない）
+  const installedOrCurrent = apps?.installed ?? (browser === DEFAULT_BROWSER ? [] : [browser]);
   return {
     browser,
     setBrowser: (next: ExternalBrowserSetting) => applySettings({ external_browser: next }),
-    label: browserSettingLabel(browser, defaultName),
+    /** 短い名前（メニューの「外部のブラウザで開く（Safari）」） */
     name,
     /** ボタンの名前（「Safari で開く」「既定のブラウザで開く」） */
     openLabel: openWith(name),
     open,
-    /** 既定のブラウザ → この Mac に入っているブラウザ（選んでいるものは、入っていなくても出す。missing で見分ける） */
-    choices: [
-      { id: DEFAULT_BROWSER as ExternalBrowserSetting, label: defaultBrowserLabel(defaultName), missing: false },
-      ...choicesOf<ExternalBrowserSetting>(EXTERNAL_BROWSERS, installed, browser, (id) => browserSettingLabel(id, defaultName)),
-    ],
+    /** 既定のブラウザ → 区切り → この Mac に入っているブラウザ（選んでいるものは、入っていなくても出す。missing で見分ける） */
+    choices: externalChoices(installedOrCurrent, defaultName, browser).map((c) => ({ id: c.value as ExternalBrowserSetting, label: c.label, missing: c.missing, separator: c.separator })),
   };
 }
