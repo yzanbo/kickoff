@@ -12,7 +12,7 @@ export const worktreeLabel = (w: Pick<GitWorktree, "branch" | "root">) => w.bran
 
 /**
  * ファイルタブで見る作業場所（本体・ワークツリー）を選ぶ。ワークツリーが本体だけなら出さない。
- * 選んでいたワークツリーがなくなったら、本体に戻す。PR がマージされた・閉じられたワークツリーは、選択肢の名前に（マージ済み）などを添える（作業場所の飾りの note）
+ * 選んでいたワークツリーがなくなったときに本体へ戻すのは、画面を描く前の ProjectViewHost（useLiveWorktree）。PR がマージされた・閉じられたワークツリーは、選択肢の名前に（マージ済み）などを添える（作業場所の飾りの note）
  * （チャットのないワークツリーでも気づけるように。選ぶと右の WorktreeBar に PR の状態と「片付ける」が出る）
  */
 export function WorktreePicker({
@@ -30,9 +30,6 @@ export function WorktreePicker({
   const worktrees = useWorktrees(projectId);
   const noteOf = useWorkplaceNotes();
   useEffect(() => worktreesStore.ensure(projectId), [projectId, version]);
-  useEffect(() => {
-    if (worktrees && value && !worktrees.some((w) => w.path === value && !w.main)) onChange(undefined);
-  }, [worktrees, value, onChange]);
   if (!worktrees || worktrees.length <= 1) return null;
   return (
     <label className={cx("new-chat-group pill worktree-picker", value && "has-group")} title="作業場所（ワークツリー）を選ぶ">
