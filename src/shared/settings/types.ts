@@ -63,10 +63,10 @@ export const AI_WRITE_OTHER_PROJECTS_MODE_LABELS: Record<AiWriteMode, string> = 
   off: "書かせない",
 };
 
-/** 返答などの Markdown のリンクを開く先: kickoff = Kickoff のブラウザのタブ / browser = 既定のブラウザ。⌘ を押しながらだと反対の方で開く */
+/** Kickoff の中のリンクを開く場所: kickoff = Kickoff のブラウザのタブ / browser = 外部のブラウザ（設定の external_browser）。⌘ を押しながらだと反対の方で開く */
 export const LINK_OPEN_TARGETS = ["kickoff", "browser"] as const;
 export type LinkOpenTarget = (typeof LINK_OPEN_TARGETS)[number];
-export const LINK_OPEN_TARGET_LABELS: Record<LinkOpenTarget, string> = { kickoff: "Kickoff のブラウザ", browser: "既定のブラウザ" };
+export const LINK_OPEN_TARGET_LABELS: Record<LinkOpenTarget, string> = { kickoff: "Kickoff のブラウザ", browser: "外部のブラウザ" };
 
 /** 「今後確認しない」にできるドメインの数の上限（設定の一覧が長くなりすぎないように） */
 export const TRUSTED_LINK_DOMAINS_MAX = 500;

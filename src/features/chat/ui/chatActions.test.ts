@@ -16,7 +16,7 @@ function answerAll(): AskRequest[] {
   const asked: AskRequest[] = [];
   setAskHost((req) => {
     asked.push(req);
-    if (req.kind === "confirm") req.resolve(true, []);
+    if (req.kind === "confirm") req.resolve(true, [], "");
   });
   fake.busy.clear();
   fake.archived = [];

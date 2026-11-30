@@ -19,7 +19,7 @@ import { useWorktreeEnv } from "./envStore";
 import { appAddress, removalChecks } from "./worktreeEnvText";
 import { openPrNotice, useWorktreePrLookup } from "./prNoticeStore";
 import { open } from "@/foundation/ui/navigation/open";
-import { openInDefaultBrowser } from "@/foundation/ui/external/native";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { addChat } from "@/features/chat/ui";
 
 /**
@@ -32,6 +32,7 @@ import { addChat } from "@/features/chat/ui";
  */
 export function WorktreeBar({ projectId, path: worktree, onFinished }: WorkplaceBarProps) {
   const target = { projectId, worktree };
+  const link = useLinkOpener();
   const git = useGitStatus(target);
   const env = useWorktreeEnv(projectId, worktree);
   const status = git.status?.repo ? git.status : undefined;
@@ -112,7 +113,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
           <span className="pr-chip tag" data-look="outline" data-pr-state={value.state.toLowerCase()} title={value.title}>
             <GitPullRequest size={12} aria-hidden /> PR #{value.number}・{PR_STATE_LABELS[prStateOf(value.state, value.is_draft)]}
           </span>
-          <button className="btn" data-size="sm" onClick={() => openInDefaultBrowser(value.url)}>
+          <button className="btn" data-size="sm" onClick={(e) => link.open(e, value.url, "app")}>
             <ExternalLink size={12} aria-hidden /> PR を開く
           </button>
           {value.state === "MERGED" && (

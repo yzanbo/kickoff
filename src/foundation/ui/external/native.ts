@@ -1,5 +1,5 @@
 // アプリの外で開く口（window.kickoff.externalApps を触るのはここだけ。Mac のアプリでなければ開かない）
-import type { ExternalBrowserId, ExternalTerminalId } from "@shared/foundation/ipc";
+import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "@shared/foundation/ipc";
 
 /** 外で開く先 */
 export type ExternalTarget =
@@ -11,8 +11,8 @@ export type ExternalTarget =
   | { kind: "vscode"; path: string; line?: number }
   /** 外部のターミナルでフォルダを開く（app を省くと Terminal.app） */
   | { kind: "terminal"; dir: string; app?: ExternalTerminalId }
-  /** 外部のブラウザでページを開く（url がなければ空の新しいタブ。app を省くと Chrome） */
-  | { kind: "browser"; url?: string; app?: ExternalBrowserId };
+  /** 外部のブラウザでページを開く（url がなければ空の新しいタブ。app を省くと Chrome。default は既定のブラウザ。開けなければメインが既定のブラウザで開く） */
+  | { kind: "browser"; url?: string; app?: ExternalBrowserSetting };
 
 /** 外で開けるか（Mac のアプリのときだけ。ブラウザで開いた画面では開けない） */
 export const canOpenExternal = (): boolean => Boolean(window.kickoff);
@@ -46,14 +46,14 @@ export const installedTerminals = (): Promise<ExternalTerminalId[]> | undefined 
 /** この Mac に入っている外部のブラウザ（Mac のアプリでなければ undefined） */
 export const installedBrowsers = (): Promise<ExternalBrowserId[]> | undefined => window.kickoff?.externalApps.browsers();
 
+/** macOS の既定のブラウザの名前（Mac のアプリでなければ undefined。分からなければ null） */
+export const defaultBrowserName = (): Promise<string | null> | undefined => window.kickoff?.externalApps.defaultBrowserName();
+
 /**
- * 既定のブラウザで http(s) のページを開く（確かめは出さない。アプリが作った GitHub などの URL 用。本文のリンクは linkOpen.ts の openWebLink）。
- * Mac のアプリではメインの IPC（openWebUrl。メインが URL を読み直し、http(s) でなければ断る）で開く。新しいウィンドウの要求ではメインは何も開かない。
- * Mac のアプリでなければ（ブラウザで開いた画面）、ブラウザの新しいタブ
+ * 外部のブラウザ（app。default は既定のブラウザ）で http(s) のページを開く（確かめは出さない。リンクを開く入口 linkOpen.ts の openLink と「外部で開く」のボタンが呼ぶ）。
+ * Mac のアプリではメインの IPC（openBrowser。メインが URL を読み直し、選んだブラウザで開けなければ既定のブラウザ）で開く。
+ * Mac のアプリでなければ（ブラウザで開いた画面）、ブラウザの新しいタブ（開き元を渡さない）
  */
-export function openInDefaultBrowser(url: string): void {
-  const apps = window.kickoff?.externalApps;
-  // 開けないのは http(s) でない URL だけ（呼び手はアプリが作った URL なので知らせない）
-  if (apps) void apps.openWebUrl(url).catch(() => {});
-  else window.open(url, "_blank", "noopener,noreferrer");
+export async function openInBrowserApp(url: string, app: ExternalBrowserSetting): Promise<void> {
+  if (!(await openExternal({ kind: "browser", url, app }))) window.open(url, "_blank", "noopener,noreferrer");
 }

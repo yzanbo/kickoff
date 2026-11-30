@@ -4,10 +4,13 @@ import { SEE_THROUGH_CLASS } from "@shared/foundation/math/katexSettings";
 import { HTML_ID_PREFIX } from "./html/htmlAllowlist";
 
 /**
- * Markdown の外部リンク（http・https。読み直した URL）を押したときに開く口（ここはドメインを知らない。中身は App・別ウィンドウが
- * foundation/ui/external の LinkOpenerProvider で入れる）。ないときは押しても何もしない（新しいウィンドウの要求ではメインプロセスは開かない）
+ * Markdown の外部リンク（http・https。読み直した URL）を押した（open）・右クリックした（menu。リンクのメニュー）ときの口（ここはドメインを知らない。
+ * 中身は App・別ウィンドウが foundation/ui/external の LinkOpenerProvider で入れる）。ないときは押しても何もしない（新しいウィンドウの要求ではメインプロセスは開かない）
  */
-export type MarkdownLinkOpener = (e: MouseEvent, href: string, text: string) => void;
+export interface MarkdownLinkOpener {
+  open(e: MouseEvent, href: string, text: string): void;
+  menu(e: MouseEvent, href: string, text: string): void;
+}
 
 export const MarkdownLinkOpenerContext = createContext<MarkdownLinkOpener | null>(null);
 
@@ -35,8 +38,20 @@ export function pressLink(e: MouseEvent, anchor: Element | null, opener: Markdow
   if ((e.button !== 0 && e.button !== 1) || e.defaultPrevented || !anchor) return;
   e.preventDefault();
   const target = linkTargetOf(anchor.getAttribute("href"));
-  if (target?.kind === "web") opener?.(e, target.url, textOf());
+  if (target?.kind === "web") opener?.open(e, target.url, textOf());
   else if (target?.kind === "fragment") scrollToFragment(anchor, target.id);
+}
+
+/**
+ * 本文のリンクを右クリックしたとき: 外のページ（http・https）なら、まわりのメニュー（返答の「メッセージをコピー」など）ではなくリンクのメニューを出す
+ * （既定の動きとまわりへの伝わりを止める）。ほかのリンク（# など）はまわりのメニューに任せる
+ */
+export function pressLinkMenu(e: MouseEvent, anchor: Element | null, opener: MarkdownLinkOpener | null, textOf: () => string): void {
+  const target = anchor ? linkTargetOf(anchor.getAttribute("href")) : null;
+  if (target?.kind !== "web" || !opener) return;
+  e.preventDefault();
+  e.stopPropagation();
+  opener.menu(e, target.url, textOf());
 }
 
 /** 画面に出ない数式の部分（読み上げ用の MathML・書いた式の annotation）と、透明な数式の文字のクラス */

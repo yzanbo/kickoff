@@ -25,7 +25,7 @@ import {
   type PrChatAction,
   type PrWorktreeAction,
 } from "./prNoticePlan";
-import { openInDefaultBrowser } from "@/foundation/ui/external/native";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { useProjects } from "@/features/projects/ui";
 
 /**
@@ -38,6 +38,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false, focusSelf: true });
   const projectId = notice.project_id;
   const { projectName } = useProjects();
+  const link = useLinkOpener();
   const chats = useChatsWithChildren().filter((c) => c.project_id === projectId && c.worktree_path === notice.worktree);
   const running = chats.filter((c) => c.status === "running").length;
   const info = useQuery(["PrNoticeDialog.info", projectId, notice.worktree], () => worktreesApi.worktreeRemovalInfo(projectId, notice.worktree).catch(() => undefined), { keepPrevious: true });
@@ -114,7 +115,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
           {projectName(projectId)} のワークツリー「{notice.branch}」の PR です。
           {merged ? "ワークツリーを片付けて、本体を最新にできます。" : "マージされていないので、作業を失わないよう、初めはブランチを残します。"}
         </p>
-        <button type="button" className="link-button pr-notice-link" onClick={() => openInDefaultBrowser(notice.pr.url)} title={notice.pr.url}>
+        <button type="button" className="link-button pr-notice-link" onClick={(e) => link.open(e, notice.pr.url, "app")} title={notice.pr.url}>
           <span className="pr-notice-link-title">
             #{notice.pr.number} {notice.pr.title}
           </span>

@@ -111,6 +111,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
       noteLinkOpenerFacet.of({
         describe: (href) => handlers.current.linkOpener?.describe(href) ?? { label: href, problem: null },
         open: (href, text, invert) => handlers.current.linkOpener?.open(href, text, invert),
+        menu: (href, text, e) => handlers.current.linkOpener?.menu(href, text, e) ?? false,
       }),
       EditorView.contentAttributes.of({ "aria-label": kind === "html" ? "ノート（HTML のソース）" : "ノート" }),
       // 右クリックは自前のメニュー（選んだ範囲はそのまま残す）

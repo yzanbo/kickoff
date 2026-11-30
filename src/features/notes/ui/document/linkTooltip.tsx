@@ -1,8 +1,8 @@
 // ノートのリンクの開き方: ふつうのクリックはカーソルを置き、カーソルがリンクの中にあって何も選んでいない間、
 // リンクの下に小窓（行き先・開く・コピー）を出す。⌘ を押しながらのクリックはすぐ開く（⌘ を押している間はリンクの上で指の形）。
-// 行き先ごとの開き方は開いたノートの画面（NoteView）が決める（noteLinkOpenerFacet）。# の行き先はこのノートの見出しへ移る
+// 外のサイトへのリンクの右クリックはリンクのメニュー。行き先ごとの開き方は開いたノートの画面（NoteView）が決める（noteLinkOpenerFacet）。# の行き先はこのノートの見出しへ移る
 import { syntaxTree } from "@codemirror/language";
-import { Facet, StateField, type EditorState } from "@codemirror/state";
+import { Facet, Prec, StateField, type EditorState } from "@codemirror/state";
 import { EditorView, showTooltip, type Tooltip } from "@codemirror/view";
 import type { JSX } from "react";
 import { CopyButton } from "@/foundation/ui/kit/CopyButton";
@@ -19,6 +19,8 @@ export interface NoteLinkOpener {
   describe(href: string): { label: string; problem: string | null };
   /** 開く（invert: 設定と反対の開き先。⌘ を押しながら小窓の「開く」を押したとき） */
   open(href: string, text: string, invert: boolean): void;
+  /** 右クリック（外のサイトならリンクのメニューを出して true。ほかは false で、ノートの右クリックのメニューに任せる） */
+  menu(href: string, text: string, e: MouseEvent): boolean;
 }
 
 export const noteLinkOpenerFacet = Facet.define<NoteLinkOpener, NoteLinkOpener | null>({ combine: (values) => values[0] ?? null });
@@ -122,6 +124,17 @@ const linkTooltipField = StateField.define<Tooltip | null>({
   provide: (field) => showTooltip.from(field),
 });
 
+/** リンクの上の右クリックは、外のサイトならリンクのメニュー（ノートの右クリックのメニューより先に受ける） */
+const linkMenu = Prec.high(
+  EditorView.domEventHandlers({
+    contextmenu(e, view) {
+      const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+      const link = pos === null ? null : linkAt(syntaxTree(view.state), docText(view.state), pos);
+      return !!link && (view.state.facet(noteLinkOpenerFacet)?.menu(link.href, link.text, e) ?? false);
+    },
+  }),
+);
+
 /** ⌘ を押しながらのクリックですぐ開く。⌘ を押している間は、リンクの上で指の形にする */
 const metaClick = EditorView.domEventHandlers({
   mousedown(e, view) {
@@ -147,5 +160,5 @@ const metaClick = EditorView.domEventHandlers({
   },
 });
 
-/** リンクの小窓と ⌘ ＋クリック（Markdown 表示のときだけ入れる） */
-export const linkTooltip = [editorFocus, linkTooltipField, metaClick];
+/** リンクの小窓と ⌘ ＋クリック・右クリック（Markdown 表示のときだけ入れる） */
+export const linkTooltip = [editorFocus, linkTooltipField, metaClick, linkMenu];

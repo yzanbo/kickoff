@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import { noteExtensionOf } from "@shared/notes/kinds";
 import { alert } from "@/foundation/ui/kit/ask";
-import { openWebLink } from "@/foundation/ui/external/linkOpen";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { openExternal } from "@/foundation/ui/external/native";
 import { useNoteList } from "@/features/notes/ui/store";
 import type { NoteLinkOpener } from "./linkTooltip";
@@ -13,6 +13,7 @@ const MISSING = "リンク先が見つかりません";
 
 export function useNoteLinkOpener({ projectId, path, dir, onOpenNote }: { projectId: number; path: string; dir: string; onOpenNote: (path: string) => void }) {
   const list = useNoteList(projectId);
+  const link = useLinkOpener();
   const entryOf = (to: string) => list.data?.entries.find((e) => e.path === to);
   /** ノートのフォルダの中を開く（ノートはそのノート・フォルダとノートでないファイルは Finder で表示） */
   const openInNotes = (to: string) => {
@@ -34,9 +35,16 @@ export function useNoteLinkOpener({ projectId, path, dir, onOpenNote }: { projec
     },
     open(href, text, invert) {
       const target = noteLinkTarget(href, path);
-      if (target.kind === "web") void openWebLink(target.url, text, { invert, projectId });
+      if (target.kind === "web") link.open({ metaKey: invert, ctrlKey: false }, target.url, "text", text);
       else if (target.kind === "note" || target.kind === "file") openInNotes(target.path);
       else if (target.kind === "none") void alert("このリンクは開けません", target.reason);
+    },
+    menu(href, text, e) {
+      // 外のサイトだけリンクのメニュー（ノートのフォルダの中・見出しはノートの右クリックのメニューのまま）
+      const target = noteLinkTarget(href, path);
+      if (target.kind !== "web") return false;
+      link.menu(e, target.url, "text", text);
+      return true;
     },
   };
   /**

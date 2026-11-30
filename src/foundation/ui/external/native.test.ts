@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { canOpenExternal, copyFileToClipboard, openExternal, openInDefaultBrowser } from "./native";
+import { canOpenExternal, copyFileToClipboard, openExternal, openInBrowserApp } from "./native";
 
 test("openExternal: 行き先の種類ごとに外のアプリの口を呼ぶ。Mac のアプリでなければ開かずに false", async () => {
   const calls: unknown[][] = [];
@@ -38,14 +38,16 @@ test("copyFileToClipboard: Mac のアプリではメインの copyFile で書き
   assert.deepEqual(copied, ["/data/uploads/x/a.mp4"]);
 });
 
-test("openInDefaultBrowser: Mac のアプリではメインの openWebUrl で開き、そうでなければ開き元を渡さない新しいタブ", () => {
+test("openInBrowserApp: Mac のアプリではメインの openBrowser に選んだブラウザで頼み、そうでなければ開き元を渡さない新しいタブ", async () => {
   const opened: unknown[][] = [];
-  vi.stubGlobal("window", { kickoff: { externalApps: { openWebUrl: async (url: string) => void opened.push(["ipc", url]) } }, open: (...args: unknown[]) => void opened.push(args) });
-  openInDefaultBrowser("https://github.com/o/r/pull/1");
+  vi.stubGlobal("window", { kickoff: { externalApps: { openBrowser: async (url: string, app: string) => void opened.push(["ipc", url, app]) } }, open: (...args: unknown[]) => void opened.push(args) });
+  await openInBrowserApp("https://github.com/o/r/pull/1", "default");
+  await openInBrowserApp("https://github.com/o/r/pull/1", "safari");
   vi.stubGlobal("window", { open: (...args: unknown[]) => void opened.push(args) });
-  openInDefaultBrowser("https://github.com/o/r/pull/2");
+  await openInBrowserApp("https://github.com/o/r/pull/2", "chrome");
   assert.deepEqual(opened, [
-    ["ipc", "https://github.com/o/r/pull/1"],
+    ["ipc", "https://github.com/o/r/pull/1", "default"],
+    ["ipc", "https://github.com/o/r/pull/1", "safari"],
     ["https://github.com/o/r/pull/2", "_blank", "noopener,noreferrer"],
   ]);
 });

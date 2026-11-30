@@ -29,7 +29,7 @@ import { fixReviewComments } from "./githubHandoff";
 import { linkOf } from "./githubPrompt";
 import { useGitHubDetail, type GitHubDetail as Detail } from "./useGitHubDetail";
 import { useGitHubBodyActions } from "./useGitHubBodyActions";
-import { openInDefaultBrowser } from "@/foundation/ui/external/native";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 
 /** PR の中身の切り替え */
 const PR_VIEWS = ["conversation", "files", "checks"] as const;
@@ -45,6 +45,7 @@ const isPull = (d: Detail): d is GitHubPullDetail => d.item.kind === "pr";
  * 書いたら中身を取り直す
  */
 export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: number; kind: GitHubKind; number: number; onBack?: () => void }) {
+  const link = useLinkOpener();
   const detail = useGitHubDetail(projectId, kind, number);
   const [view, setView] = useState<PrView>("conversation");
   const data = detail.data;
@@ -87,7 +88,7 @@ export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: n
           {data && <GitHubHandoffMenu projectId={projectId} detail={data} />}
           <RefreshButton label="GitHub から取り直す" busy={detail.loading} onClick={detail.refresh} />
           {data && <CopyButton label="URL をコピー" text={data.item.url} />}
-          {data && <IconButton icon={ExternalLink} label="GitHub で開く" onClick={() => openInDefaultBrowser(data.item.url)} />}
+          {data && <IconButton icon={ExternalLink} label="GitHub で開く" onClick={(e) => link.open(e, data.item.url, "app")} />}
         </div>
         {data && (
           <>

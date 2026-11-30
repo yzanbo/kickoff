@@ -17,7 +17,7 @@ import { CiJobSection } from "./CiJobLog";
 import { CheckStateIcon, ciTone } from "@/features/github/ui/CheckStateIcon";
 import { CI_PENDING_REFRESH_MS } from "./CiTab";
 import { jobToOpen, runName } from "./ciView";
-import { openInDefaultBrowser } from "@/foundation/ui/external/native";
+import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 
 /** ジョブのかかった時間（終わっていなければ空） */
 function jobDuration(job: CiJob): string | null {
@@ -46,6 +46,7 @@ export function CiRunDetailView({
   onChanged: () => void;
   onBack?: () => void;
 }) {
+  const link = useLinkOpener();
   const detail = useQuery(["CiRunDetail.detail", projectId, runId], () => ciApi.ciRun(projectId, runId), {
     keepPrevious: true,
     ...githubRefresh<CiRunDetail>((d) => (d?.run.state === "pending" ? CI_PENDING_REFRESH_MS : GITHUB_REFRESH_MS)),
@@ -90,7 +91,7 @@ export function CiRunDetailView({
           {run && run.state === "failure" && <CiHandoffMenu projectId={projectId} run={run} repo={repo} defaultBranch={defaultBranch} />}
           <RefreshButton label="GitHub から取り直す" busy={detail.loading} onClick={detail.reload} />
           {run && <CopyButton label="URL をコピー" text={run.url} />}
-          {run && <IconButton icon={ExternalLink} label="GitHub で開く" onClick={() => openInDefaultBrowser(run.url)} />}
+          {run && <IconButton icon={ExternalLink} label="GitHub で開く" onClick={(e) => link.open(e, run.url, "app")} />}
         </div>
         {run && (
           <>

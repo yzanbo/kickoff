@@ -6,7 +6,7 @@ import { Markdown } from "./Markdown";
 import type { Element as HastElement } from "hast";
 import { visit } from "unist-util-visit";
 import { linkWarnings } from "@shared/foundation/linkWarnings";
-import { domLinkTextOf, linkTextOf, pressLink, scrollToFragment } from "./markdownLinks";
+import { domLinkTextOf, linkTextOf, pressLink, pressLinkMenu, scrollToFragment } from "./markdownLinks";
 import { markdownToHast, pipelineOf, type MarkdownPipeline } from "./markdownProcessor";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -99,10 +99,10 @@ test("linkTextOf: リンクの中の数式は見た目の部分だけを読み�
 test("pressLink: 左・中クリックだけ既定の動きを止め、外のページは読み直した URL とリンクの文字で開く口へ渡す", () => {
   const press = (button: number, href: string | null, defaultPrevented = false) => {
     const e = { button, defaultPrevented, preventDefault: vi.fn() };
-    const opener = vi.fn();
+    const open = vi.fn();
     const anchor = href === null ? null : ({ getAttribute: () => href } as unknown as Element);
-    pressLink(e as never, anchor, opener, () => "文字");
-    return { prevented: e.preventDefault.mock.calls.length > 0, opened: opener.mock.calls.map((c: unknown[]) => c.slice(1)) };
+    pressLink(e as never, anchor, { open, menu: vi.fn() }, () => "文字");
+    return { prevented: e.preventDefault.mock.calls.length > 0, opened: open.mock.calls.map((c: unknown[]) => c.slice(1)) };
   };
   assert.deepEqual(press(0, "HTTPS://Example.com"), { prevented: true, opened: [["https://example.com/", "文字"]] });
   assert.deepEqual(press(1, "https://example.com/a"), { prevented: true, opened: [["https://example.com/a", "文字"]] });
@@ -112,6 +112,20 @@ test("pressLink: 左・中クリックだけ既定の動きを止め、外のペ
   assert.deepEqual(press(0, null), { prevented: false, opened: [] });
   // リンクにしない行き先は、窓の既定の動きだけ止めて開かない
   assert.deepEqual(press(0, "javascript:alert(1)"), { prevented: true, opened: [] });
+});
+
+test("pressLinkMenu: 外のページのリンクの右クリックは、まわりのメニューに伝えずリンクのメニューへ。ほかのリンクはまわりに任せる", () => {
+  const press = (href: string | null) => {
+    const e = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    const menu = vi.fn();
+    const anchor = href === null ? null : ({ getAttribute: () => href } as unknown as Element);
+    pressLinkMenu(e as never, anchor, { open: vi.fn(), menu }, () => "文字");
+    return { stopped: e.stopPropagation.mock.calls.length > 0, menu: menu.mock.calls.map((c: unknown[]) => c.slice(1)) };
+  };
+  assert.deepEqual(press("HTTPS://Example.com"), { stopped: true, menu: [["https://example.com/", "文字"]] });
+  assert.deepEqual(press("#user-content-fn-1"), { stopped: false, menu: [] });
+  assert.deepEqual(press("mailto:a@example.com"), { stopped: false, menu: [] });
+  assert.deepEqual(press(null), { stopped: false, menu: [] });
 });
 
 test("domLinkTextOf: DOM に入れた本文（GitHub）のリンクの文字も、画像の alt を数え、行き先と違えば警告する", () => {

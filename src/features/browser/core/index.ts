@@ -8,6 +8,7 @@ import { browserTurnParts } from "./turnParts";
 
 export { browserToolGroup } from "./tools";
 export { browserTurnParts } from "./turnParts";
+export type { BrowserPromptSettings } from "./turnParts";
 
 /**
  * 埋め込みブラウザの操作（デスクトップアプリのメインプロセスが渡す。なければ AI にブラウザのツールも「ブラウザ」の節も出さない）。
@@ -18,6 +19,6 @@ export function createBrowser(k: Kernel, deps: { chat: Pick<ChatApi, "addTurnCon
   if (!control) return { name: "browser", api: undefined, aiTools: [] };
   const lastTabs = new Map<number, number>();
   deps.chat.onForget((chatId) => void lastTabs.delete(chatId));
-  deps.chat.addTurnContributor(browserTurnParts(() => k.settings.get().link_open_in));
+  deps.chat.addTurnContributor(browserTurnParts(() => k.settings.get()));
   return { name: "browser", api: control, aiTools: [browserToolGroup(control, lastTabs)] };
 }
