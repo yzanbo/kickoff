@@ -15,6 +15,7 @@ import { topLevelPaths } from "@/foundation/ui/kit/list/treeModel";
 import { movedNoteTab } from "@/features/notes/ui/notePanel";
 import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { createOncePerMove, foldersAfterTransfer, noteMoveKey } from "./noteMoveModel";
 import { isCommonProjectId } from "@/features/projects/ui";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
@@ -222,8 +223,9 @@ const oncePerMove = createOncePerMove();
  * toProjectId は欄の間で動かしたときの行き先（元の欄の覚えからは外し、行き先の欄に移す）。開いているタブと、ほかのウィンドウで開いているノートも付け替える
  */
 export function followMovedNote(projectId: number, from: string, to: string, toProjectId = projectId) {
-  // 画面で動かしたときは、操作の直後とコアの知らせ（notes の moved）の 2 回呼ばれるので、先の 1 回だけ付け替える（AI が動かしたときは知らせの 1 回）
-  if (!oncePerMove(noteMoveKey({ projectId, from, to, toProjectId }))) return;
+  // 画面で動かしたときは、操作の直後とコアの知らせ（notes の moved）の 2 回呼ばれるので、先の 1 回だけ付け替える（AI が動かしたときは知らせの 1 回）。
+  // 知らせを受けるのはメインのウィンドウだけなので、別ウィンドウでは覚えない（覚えると、同じ動かしをもう一度したときに付け替えが抜ける）
+  if (!isPopoutWindow() && !oncePerMove(noteMoveKey({ projectId, from, to, toProjectId }))) return;
   const selected = readSetting(storage.settings.selected(projectId));
   const fromFolders = readSetting(storage.settings.openFolders(projectId));
   if (toProjectId === projectId) {
