@@ -1,8 +1,8 @@
 // プロジェクトの画面の表（projectViews.ts）の画面を描く
 import { UnsavedSurfaceContext } from "@/foundation/ui/document/unsaved";
-import { useLiveWorktree } from "@/foundation/ui/workplace/useLiveWorktree";
 import { WorkplaceProvider } from "@/foundation/ui/workplace/workplaceContext";
 import type { ProjectViewContext, ProjectViewDef } from "./projectViews";
+import { useLiveWorktree } from "./useLiveWorktree";
 import { projectViewSurface } from "./viewLeave";
 
 /**

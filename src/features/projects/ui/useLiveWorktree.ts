@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
-import { isGoneWorktree } from "./workplace";
-import { useWorktrees, worktreesStore } from "./worktreesStore";
+import { isGoneWorktree } from "@/foundation/ui/workplace/workplace";
+import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 
 /**
  * 見ている作業場所（worktree。null = 本体）を、いまあるものに直して返す。もうないワークツリー（アプリの外で消された・片付けた）なら本体（null）を返し、onGone で覚えた値も戻してもらう。
