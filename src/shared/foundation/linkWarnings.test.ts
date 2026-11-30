@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { linkDomainOf, linkWarnings } from "./linkWarnings";
+import { linkConfirmMessage, linkDomainOf, linkWarnings } from "./linkWarnings";
 
 test("linkWarnings: リンクの文字がドメインに見え、行き先のホストと違えば text_mismatch（www. とサブドメインは同じとみなす）", () => {
   assert.deepEqual(linkWarnings("https://evil.example/login", "www.mhlw.go.jp"), ["text_mismatch"]);
@@ -146,4 +146,11 @@ test("linkWarnings: ふつうの文（ファイル名・パスのファイル名
   ]) {
     assert.deepEqual(linkWarnings("https://github.com/o/r/blob/main/README.md", text), [], text);
   }
+});
+
+test("linkConfirmMessage: 行き先の URL と当たった警告を並べ、国際化ドメイン名は実際の表記を添える（パソコンとスマホで同じ文）", () => {
+  assert.equal(linkConfirmMessage("https://example.com/", []), "Kickoff の外のサイトを開きます:\nhttps://example.com/");
+  const message = linkConfirmMessage("https://xn--pple-43d.com/", ["idn", "text_mismatch"]);
+  assert.match(message, /⚠ 誤解を招く可能性のある国際化ドメイン名です。ドメインは右のように表示されます: xn--pple-43d\.com/);
+  assert.match(message, /⚠ リンクの文字に見えるサイトと、実際に開くサイトが違います/);
 });

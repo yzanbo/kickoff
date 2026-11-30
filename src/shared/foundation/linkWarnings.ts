@@ -147,3 +147,11 @@ export function linkWarnings(href: string, text?: string): LinkWarning[] {
   if ((IPV4.test(hostname) || hostname.startsWith("[")) && !isLoopback(hostname)) found.push("ip");
   return found;
 }
+
+/** 確認の画面の本文（行き先の URL と、当たった警告。国際化ドメイン名は実際の表記を添える。パソコンとスマホで同じ） */
+export function linkConfirmMessage(href: string, warnings: readonly LinkWarning[]): string {
+  const url = webUrlOf(href);
+  const lines = ["Kickoff の外のサイトを開きます:", href];
+  for (const w of warnings) lines.push("", `⚠ ${LINK_WARNING_LABELS[w]}${w === "idn" && url ? `: ${url.hostname}` : ""}`);
+  return lines.join("\n");
+}

@@ -75,7 +75,24 @@ const SIZE_SCRIPT = `(() => {
   setTimeout(report, 300);
 })();`;
 
-/** 数式・Mermaid のページの頭（CSP・配色・高さの知らせ） */
+/** 押したリンクを React Native へ知らせる postMessage の type（行き先とリンクの文字。開くかは React Native が確かめる） */
+export const LINK_MESSAGE = "kickoff-mobile-link";
+
+/**
+ * ページの中のリンク（HTML の a・SVG の a）を押したら、WebView の中で開かず、行き先（ページの URL で解決したもの）とリンクの文字を React Native へ知らせる。
+ * リンクの文字は「文字と行き先が違う」の警告に使う（移動の知らせ onShouldStartLoadWithRequest には届かないため）。# だけのリンクはページの中で飛ぶ
+ */
+const LINK_SCRIPT = `addEventListener("click", (e) => {
+  const a = e.target && e.target.closest ? e.target.closest("a") : null;
+  const raw = a && (a.getAttribute("href") || a.getAttribute("xlink:href"));
+  if (!raw || raw.startsWith("#") || !window.ReactNativeWebView) return;
+  e.preventDefault();
+  let url = raw;
+  try { url = new URL(raw, document.baseURI).href; } catch {}
+  window.ReactNativeWebView.postMessage(JSON.stringify({ type: ${JSON.stringify(LINK_MESSAGE)}, url, text: a.textContent || "" }));
+}, true);`;
+
+/** 数式・Mermaid のページの頭（CSP・配色・高さの知らせ・押したリンクの知らせ） */
 function pageHead(csp: string, extra: string): string {
   return [
     `<meta charset="utf-8">`,
@@ -88,6 +105,7 @@ body { padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .katex.${TALL_MATH_CLASS} { display: inline-block; max-height: ${INLINE_MATH_MAX_EM}em; overflow: hidden; vertical-align: middle; }</style>`,
     extra,
     `<script>${SIZE_SCRIPT}</script>`,
+    `<script>${LINK_SCRIPT}</script>`,
   ].join("\n");
 }
 
@@ -163,6 +181,6 @@ addEventListener("DOMContentLoaded", async () => {
   return `<!doctype html><html><head>${pageHead(MERMAID_PAGE_CSP, render + "\n" + style)}</head><body><div id="src">${escapeHtml(code)}</div></body></html>`;
 }
 
-/** SVG・HTML の図のページ（パソコンと同じページに、CSP の meta とスマホの配色）。maxHeight: 高さの上限（超えたら中でスクロール） */
+/** SVG・HTML の図のページ（パソコンと同じページに、CSP の meta とスマホの配色・押したリンクの知らせ）。maxHeight: 高さの上限（超えたら中でスクロール） */
 export const visualPage = (kind: "svg" | "html", code: string, maxHeight?: number) =>
-  visualDocument({ kind, code, vars: MOBILE_VISUAL_THEME, csp: true, ...(maxHeight !== undefined ? { maxHeight } : {}) });
+  visualDocument({ kind, code, vars: MOBILE_VISUAL_THEME, csp: true, head: `<script>${LINK_SCRIPT}</script>`, ...(maxHeight !== undefined ? { maxHeight } : {}) });
