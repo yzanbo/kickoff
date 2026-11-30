@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DISPLAY_MATH_MAX_EM, INLINE_MATH_MAX_EM, KATEX_SETTINGS, KATEX_TEXT_MACROS, TALL_MATH_CLASS } from "@shared/foundation/math/katexSettings";
 import { VISUAL_FRAME_CSP } from "@shared/visuals/visualDocument";
-import { hasMath, mathPage, mermaidPage, visualPage } from "./richPages";
+import { hasMath, LINK_MESSAGE, mathPage, mermaidPage, visualPage } from "./richPages";
 
 /** ページの CSP の meta を読み、決まりの名前 → 値の表にする */
 function cspOf(page: string): Map<string, string> {
@@ -83,5 +83,15 @@ test("高さの知らせ: head の中の文なので、body の大きさは文�
   for (const page of [mathPage("$x$"), mermaidPage("flowchart LR\nA-->B")]) {
     assert.match(page, /addEventListener\("DOMContentLoaded", \(\) => new ResizeObserver\(report\)\.observe\(document\.body\)\)/);
     assert.ok(page.indexOf("ResizeObserver") < page.indexOf("<body>"));
+  }
+});
+
+test("押したリンクの知らせ: どのページも、リンクを WebView の中で開かず、行き先とリンクの文字を React Native へ知らせる（# はページの中）", () => {
+  for (const page of [mathPage("$x$"), mermaidPage("flowchart LR\nA-->B"), visualPage("svg", "<svg/>"), visualPage("html", "<a href='https://example.com'>x</a>")]) {
+    assert.ok(page.includes(`type: ${JSON.stringify(LINK_MESSAGE)}, url, text: a.textContent || ""`));
+    assert.match(page, /raw\.startsWith\("#"\)/);
+    assert.match(page, /e\.preventDefault\(\)/);
+    // 中身より前（頭）で見張る
+    assert.ok(page.indexOf(LINK_MESSAGE) < page.indexOf("<body>"));
   }
 });

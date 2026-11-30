@@ -97,15 +97,17 @@ img, canvas, video { max-width: 100%; }`;
 
 /**
  * 図のページの全体（SVG は本文に入れ、HTML は断片でも 1 枚のページ全体でも、補助・地のスタイル・テーマの変数の後ろに置く）。
- * csp: ページに CSP の meta を入れる（スマホの WebView。パソコンは枠のページの応答の見出しで付ける）。maxHeight: 外の枠の高さの上限
+ * csp: ページに CSP の meta を入れる（スマホの WebView。パソコンは枠のページの応答の見出しで付ける）。maxHeight: 外の枠の高さの上限。
+ * head: 補助の後ろに足す頭の中身（スマホの、押したリンクを知らせるスクリプト）
  */
-export function visualDocument(input: { kind: "svg" | "html"; code: string; vars: VisualThemeValues; csp?: boolean; maxHeight?: number }): string {
+export function visualDocument(input: { kind: "svg" | "html"; code: string; vars: VisualThemeValues; csp?: boolean; maxHeight?: number; head?: string }): string {
   const head = [
     `<meta charset="utf-8">`,
     ...(input.csp ? [`<meta http-equiv="Content-Security-Policy" content="${VISUAL_FRAME_CSP}">`] : []),
     `<meta name="viewport" content="width=device-width, initial-scale=1">`,
     `<style>${visualThemeCss(input.vars)}\n${BASE_STYLE}</style>`,
     `<script>${bridge(input.maxHeight ?? null)}</script>`,
+    ...(input.head ? [input.head] : []),
   ].join("\n");
   // HTML のページ全体（<!doctype>・<html>・<head>）を書いてきたら、頭の印を外して中身だけを後ろに置く（ブラウザが head と body に振り分け直す）
   const body = input.kind === "svg" ? input.code : input.code.replace(/^\s*<!doctype[^>]*>/i, "");

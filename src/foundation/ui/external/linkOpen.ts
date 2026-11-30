@@ -1,9 +1,9 @@
 // リンクを開く入口（Kickoff の中のリンクはどこにあってもここを通す）。開く所は設定の「リンクを開く場所」と「外部のブラウザ」・⌘・その回の選びで決める（linkDestination.ts）。
 // 外から来た文のリンク（出どころ text）は開く前に確認の画面（URL・警告・開く場所）を出し、Kickoff が作った URL（app）は確かめない。
 // 「今後確認しない」はドメインごとにアプリ全体で覚える（設定の trusted_link_domains）。警告に当たるリンクは覚えていても毎回確かめる
-import { LINK_WARNING_LABELS, linkDomainOf, linkWarnings, type LinkWarning } from "@shared/foundation/linkWarnings";
+import { linkConfirmMessage, linkDomainOf, linkWarnings } from "@shared/foundation/linkWarnings";
 import type { AppSettings } from "@shared/foundation/contract/settings";
-import { webLinkOf, webUrlOf } from "@shared/foundation/linkTarget";
+import { webLinkOf } from "@shared/foundation/linkTarget";
 import { applySettings, settingsStore } from "@/foundation/ui/settings/appSettings";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
 import { open } from "@/foundation/ui/navigation/open";
@@ -33,14 +33,6 @@ export interface LinkRequest {
 export async function linkContext(projectId: number | undefined): Promise<{ settings: AppSettings; env: BrowserEnv }> {
   const [settings, apps] = await Promise.all([settingsStore.get().data ?? settingsStore.reload(), browserApps.get().data ?? browserApps.reload().catch(() => ({ installed: [], defaultName: null }))]);
   return { settings, env: { ...apps, kickoffAvailable: projectId !== undefined && inDesktopApp() } };
-}
-
-/** 確認の画面の本文（行き先の URL と、当たった警告。国際化ドメイン名は実際の表記を添える） */
-function linkConfirmMessage(href: string, warnings: readonly LinkWarning[]): string {
-  const url = webUrlOf(href);
-  const lines = ["Kickoff の外のサイトを開きます:", href];
-  for (const w of warnings) lines.push("", `⚠ ${LINK_WARNING_LABELS[w]}${w === "idn" && url ? `: ${url.hostname}` : ""}`);
-  return lines.join("\n");
 }
 
 /**
