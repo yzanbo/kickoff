@@ -22,6 +22,10 @@ export function useSavedDraft(setting: Setting<string | null>, saved: string) {
     setText: (text: string) => setDraft(nextDraft(text, saved)),
     /** 保存した値と違うまま、欄を出したときから残っている書きかけ */
     unsaved: showsUnsaved(restored.on, draft, saved),
-    discard: () => setDraft(null),
+    // 捨てたら（保存したときも）、そのあと書き始めた文は「残っていた書きかけ」ではない
+    discard: () => {
+      setDraft(null);
+      setRestored({ key: setting.key, on: false });
+    },
   };
 }
