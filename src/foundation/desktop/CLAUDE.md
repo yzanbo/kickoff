@@ -12,7 +12,7 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 - IPC は登録 `register.ts` を通す（送り手と引数の zod をそこで確かめる）。チャンネル名は手書きしない。足すときは表 → 引数の形（機能は `desktop/ipcArgs.ts`。末尾の `Same` で表と比べる）→ 処理の順。
 - `src/shared/foundation/ipc` と機能の `ipc.ts` は zod を読まない（preload の砂場に束ねる）。値は種類だけを持つ（型の引数は必ず書く）。
 - 画面から届いたパスは信じない（解決してから比べる）。
-- 外のページは、リンクの判定（`@shared/foundation/linkTarget` の `webLinkOf`）で読み直した http(s) の URL だけを開く。開くのは IPC の `externalApps.openWebUrl` のほか、外部のブラウザで開く `openBrowser`（開けないときの既定のブラウザも）と、埋め込みブラウザの新しいウィンドウ（`features/browser/desktop/browser.ts`）だけ。アプリの窓の新しいウィンドウの要求は断るだけ（`denyNewWindows`）。
+- 外のページは、リンクの判定（`@shared/foundation/linkTarget` の `webLinkOf`）で読み直した http(s) の URL だけを開く。開くのは IPC の `externalApps.openWebUrl` のほか、外部のブラウザで開く `openBrowser`（`default` は既定のブラウザ。開けないときの既定のブラウザも）と、埋め込みブラウザの新しいウィンドウ（`features/browser/desktop/browser.ts`）だけ。アプリの窓の新しいウィンドウの要求は断るだけ（`denyNewWindows`）。
 - アプリの窓はアプリの出どころ（開発版は dev サーバー）の外へ移らせない（`guardAppNavigation`）。枠がアプリの出どころへ移れるのは、画面の文書が作った枠の最初の読み込みだけ（読んだ枠は移れず、枠の中の枠は srcdoc・空のページだけ。`urls.ts`）。許可（`mediaPermission.ts`）もアプリの出どころにだけ出す。
 - メインはログインシェルの PATH・localStorage・SQL を読まない（窓の地の色はテーマを画面から受ける）。通知の要否と文・シェルはコア。
 - 画面が読み込み直される・落ちる・閉じるときに、持ち物（Dock のアイコン・内蔵ターミナルなど）を片付けるには `createRendererLifetimeWatcher` を使う。

@@ -280,8 +280,9 @@
 | CHT-045 | 返答の手元の画像を表示する | remoteImages | M |
 | CHT-046 | 外の画像をホストごとのボタンで表示する | remoteImages | T:remoteImages/routes |
 | CHT-047 | 画像の表示を許可したサイトを外す | remoteImages | M |
-| CHT-048 | リンクの開き先を選ぶ | remoteImages | M |
+| CHT-048 | リンクを開く場所と外部のブラウザを選ぶ | remoteImages | T:linkDestination,M |
 | CHT-049 | 外部リンクを開く前に確かめる（文字と行き先が違えば警告） | 土台:ui | T:linkTarget,linkWarnings,M |
+| CHT-061 | 確認・右クリックで 1 回だけ開く場所を選ぶ | 土台:ui | M |
 | CHT-050 | 地図を Kickoff のブラウザで開く案内 | browser | M |
 | CHT-060 | アプリの窓をアプリの出どころの外へ移らせない | 土台:desktop | T:urls |
 
@@ -921,7 +922,7 @@
 | MOB-023 | APK を作って配る | mobile | M |
 | MOB-024 | ノート・子チャット・添付を使う（一部） | 土台:core | M |
 | MOB-025 | 実機で通して確かめる（一部） | mobile | M |
-| MOB-027 | スマホで数式と図を描く | mobile | M |
+| MOB-027 | スマホで数式と図を描く（リンクは確かめて開く） | mobile | M |
 
 ### iPhone
 | ID | 機能 | 持ち主 | 確かめ方 |
