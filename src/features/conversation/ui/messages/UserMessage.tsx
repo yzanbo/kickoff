@@ -72,7 +72,8 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
   const screen = useOptionalChatScreen();
   const rewind = useRewindActions();
   // 書き直している文（null なら書き直していない）。画面を替える・開き直すでも、開いたまま直した文で戻す（送り直した・やめたら消す）
-  const [stored, setStored] = useSetting(storage.settings.bubbleEdit(bubbleEditKey(event.chat_id, event.id)));
+  const editDraft = storage.settings.bubbleEdit(bubbleEditKey(event.chat_id, event.id));
+  const [stored, setStored] = useSetting(editDraft);
   const draft = stored ?? undefined;
   const setDraft = (next: string | undefined) => setStored(next ?? null);
   // この画面で書き直しを始めたか（文の終わりにピントを置く。戻ったときに開いていた欄は、離れる前にピントがあったときだけ戻す）
@@ -136,7 +137,7 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
         )}
         {draft !== undefined && rewind ? (
           <BubbleEditor
-            memoryKey={`bubble:${event.chat_id}:${event.id}`}
+            memoryKey={editDraft.key}
             focusOnOpen={openedHere}
             text={draft}
             onChange={setDraft}

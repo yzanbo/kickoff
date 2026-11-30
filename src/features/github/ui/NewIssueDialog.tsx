@@ -28,8 +28,10 @@ export const openNewIssue = (projectId: number, opts: { body?: string; onCreated
 export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: { projectId: number; initialBody: string; onCreated?: (number: number) => void; onClose: () => void }) {
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
   const connection = useGitHubConnection(projectId);
-  const [title, setTitle] = useSetting(storage.settings.newIssueTitle(projectId));
-  const [body, setBody] = useSetting(storage.settings.newIssueBody(projectId));
+  const titleDraft = storage.settings.newIssueTitle(projectId);
+  const bodyDraft = storage.settings.newIssueBody(projectId);
+  const [title, setTitle] = useSetting(titleDraft);
+  const [body, setBody] = useSetting(bodyDraft);
   // 「issue にする」で渡された文は、残っていた書きかけの後ろに足す（開いたときに 1 回だけ）
   const seeded = useRef(false);
   useEffect(() => {
@@ -38,11 +40,11 @@ export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: {
     setBody(body.trim() ? `${body.replace(/\s+$/, "")}\n\n${initialBody}` : initialBody);
   }, [initialBody, body, setBody]);
   const titleRef = useRef<HTMLInputElement>(null);
-  useFieldMemory(`issue:${projectId}:title`, titleRef);
+  useFieldMemory(titleDraft.key, titleRef);
   /** 閉じたら（作った・やめた・Esc）書きかけを残さない */
   const closed = () => {
-    writeSetting(storage.settings.newIssueTitle(projectId), "");
-    writeSetting(storage.settings.newIssueBody(projectId), "");
+    writeSetting(titleDraft, "");
+    writeSetting(bodyDraft, "");
     onClose();
   };
   const [labels, setLabels] = useState<string[]>([]);
@@ -91,7 +93,7 @@ export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: {
         </label>
         <div className="field">
           <span className="field-label">本文</span>
-          <GitHubMarkdownField value={body} onChange={setBody} memoryKey={`issue:${projectId}:body`} label="本文" placeholder="詳しいこと（Markdown）" onSubmit={submit} minRows={8} />
+          <GitHubMarkdownField value={body} onChange={setBody} memoryKey={bodyDraft.key} label="本文" placeholder="詳しいこと（Markdown）" onSubmit={submit} minRows={8} />
         </div>
         <div className="github-new-issue-pickers">
           <GitHubLabelPicker projectId={projectId} selected={labels} onCommit={setLabels} disabled={!ready} />

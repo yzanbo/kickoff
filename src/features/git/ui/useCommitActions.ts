@@ -19,7 +19,8 @@ export type CommitActions = ReturnType<typeof useCommitActions>;
  * ステージしたものがなければ、すべてステージしてコミットするか確かめる。修正（amend）でプッシュ済みのコミットを書き直すときも確かめる
  */
 export function useCommitActions({ status, git, action }: { status: Extract<GitStatus, { repo: true }>; git: GitStatusController; action: ActionState<CommitBusy> }) {
-  const [message, setMessage] = useSetting(storage.settings.commitMessage(git.workplace));
+  const draft = storage.settings.commitMessage(git.workplace);
+  const [message, setMessage] = useSetting(draft);
   const { busy } = action;
   const changes = [...status.conflicts, ...status.unstaged];
   const canCommit = status.staged.length > 0 || changes.length > 0;
@@ -75,5 +76,5 @@ export function useCommitActions({ status, git, action }: { status: Extract<GitS
     if (!busy) await action.run("pull", () => git.pull());
   };
 
-  return { message, setMessage, draftKey: `commit:${git.workplace}`, busy, canCommit, canPush, publish, commit, push, pull };
+  return { message, setMessage, memoryKey: draft.key, busy, canCommit, canPush, publish, commit, push, pull };
 }

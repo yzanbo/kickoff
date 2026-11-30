@@ -37,12 +37,11 @@ test("後ろに足す: 文は空行を挟み、添付は同じノートを新し
   assert.deepEqual(draft.read().attachments.map((a) => a.id), ["a", "n2", "b"]);
 });
 
-test("残さない下書き: 書くたびに渡した先へ中身を知らせる（新しいチャットのタブに添付を残す）", () => {
-  const written: string[] = [];
-  const draft = memoryDraft({}, (value, next) => written.push(`${"attachments" in next ? "添付" : "文"}:${value.attachments.length}`));
+test("残さない下書き: 書いた分だけを変え、作るたびに別の残す先になる", () => {
+  const draft = memoryDraft();
   draft.write({ text: "a" });
   draft.write({ attachments: [file("a")] });
-  assert.deepEqual(written, ["文:0", "添付:1"]);
+  assert.deepEqual(draft.read(), { text: "a", attachments: [file("a")] });
   assert.notEqual(memoryDraft().id, memoryDraft().id);
 });
 
