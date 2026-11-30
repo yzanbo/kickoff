@@ -18,8 +18,8 @@ import { storage } from "./storage";
  */
 export function GitHubCommentBox({ projectId, detail, onChanged }: { projectId: number; detail: GitHubIssueDetail; onChanged: () => void }) {
   const { item, viewer } = detail;
-  const draftKey = `${projectId}:${item.kind}:${item.number}:comment`;
-  const [text, setText] = useSetting(storage.settings.commentDraft(draftKey));
+  const draft = storage.settings.commentDraft(`${projectId}:${item.kind}:${item.number}:comment`);
+  const [text, setText] = useSetting(draft);
   const action = useAction<"comment" | "close" | "reopen">();
   const reasons = useContextMenu<null>();
   const isPr = item.kind === "pr";
@@ -47,7 +47,7 @@ export function GitHubCommentBox({ projectId, detail, onChanged }: { projectId: 
 
   return (
     <section className="github-comment-box" aria-label="コメントを書く">
-      <GitHubMarkdownField value={text} onChange={setText} memoryKey={draftKey} label="コメント" placeholder="コメントを書く（Markdown。⌘Enter で送る）" onSubmit={comment} disabled={busy} />
+      <GitHubMarkdownField value={text} onChange={setText} memoryKey={draft.key} label="コメント" placeholder="コメントを書く（Markdown。⌘Enter で送る）" onSubmit={comment} disabled={busy} />
       <ErrorText message={action.error} />
       <div className="github-comment-actions">
         {canClose &&

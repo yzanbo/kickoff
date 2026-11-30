@@ -65,7 +65,7 @@ export function SnippetForm({
     onCancel();
   };
   const textRef = useRef<HTMLTextAreaElement>(null);
-  useFieldMemory(`snippet:${draftKey}`, textRef);
+  useFieldMemory(setting.key, textRef);
   const action = useAction<"save">();
   const busy = action.busy !== null;
   const canSave = text.trim() !== "" && !busy;

@@ -29,15 +29,16 @@ export function NotePlanDialog({
   onClose: () => void;
 }) {
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
-  const [instruction, setInstruction] = useSetting(storage.settings.planInstruction(projectId));
+  const draft = storage.settings.planInstruction(projectId);
+  const [instruction, setInstruction] = useSetting(draft);
   const [plan, setPlan] = useState<NotePlan | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const instructionRef = useRef<HTMLTextAreaElement>(null);
-  useFieldMemory(`notePlan:${projectId}`, instructionRef);
+  useFieldMemory(draft.key, instructionRef);
   const closed = () => {
-    writeSetting(storage.settings.planInstruction(projectId), "");
+    writeSetting(draft, "");
     onClose();
   };
 

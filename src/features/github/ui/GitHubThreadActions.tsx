@@ -14,8 +14,8 @@ import { storage } from "./storage";
  */
 export function GitHubThreadActions({ thread }: { thread: GitHubReviewThread }) {
   const actions = useGitHubDetailContext().threadActions;
-  const draftKey = actions?.draftKeyOf(thread) ?? "";
-  const [text, setText] = useSetting(storage.settings.commentDraft(draftKey));
+  const draft = storage.settings.commentDraft(actions?.draftKeyOf(thread) ?? "");
+  const [text, setText] = useSetting(draft);
   const [writingNow, setWriting] = useState(false);
   const writing = writingNow || text !== "";
   /** やめる: 書きかけを消して閉じる */
@@ -37,7 +37,7 @@ export function GitHubThreadActions({ thread }: { thread: GitHubReviewThread }) 
   return (
     <div className="github-thread-actions">
       {writing && (
-        <GitHubMarkdownField value={text} onChange={setText} memoryKey={draftKey} label="返信" placeholder="返信を書く（Markdown。⌘Enter で送る）" onSubmit={send} disabled={busy} autoFocus minRows={2} />
+        <GitHubMarkdownField value={text} onChange={setText} memoryKey={draft.key} label="返信" placeholder="返信を書く（Markdown。⌘Enter で送る）" onSubmit={send} disabled={busy} autoFocus minRows={2} />
       )}
       <ErrorText message={action.error} />
       <div className="github-thread-buttons">

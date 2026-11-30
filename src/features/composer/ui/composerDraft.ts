@@ -57,10 +57,8 @@ export const chatComposerDraft = (chatId: number): ComposerDraft => settingDraft
 
 let memorySeq = 0;
 
-/**
- * 残さない下書き（新しい子チャット・預かった指示の書き直しなど）。onWrite を渡すと、書くたびに中身を渡す（新しいチャットのタブに添付を残す）
- */
-export function memoryDraft(initial: Partial<DraftValue> = {}, onWrite?: (value: DraftValue, next: Partial<DraftValue>) => void): ComposerDraft {
+/** 残さない下書き（入力欄に残す先が渡されなかったとき。画面を開いている間だけ） */
+export function memoryDraft(initial: Partial<DraftValue> = {}): ComposerDraft {
   let value: DraftValue = { text: initial.text ?? "", attachments: initial.attachments ?? NO_ATTACHMENTS };
   const changed = createSignal<void>();
   return {
@@ -68,7 +66,6 @@ export function memoryDraft(initial: Partial<DraftValue> = {}, onWrite?: (value:
     read: () => value,
     write: (next) => {
       value = { text: next.text ?? value.text, attachments: next.attachments ?? value.attachments };
-      onWrite?.(value, next);
       changed.emit();
     },
     subscribe: (listener) => changed.subscribe(listener),

@@ -14,10 +14,10 @@ import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
  * リモートより進んでいれば「プッシュ」、追いかけるブランチがまだなければ「ブランチを公開」、遅れていれば「プル」を下に出す
  */
 export function CommitBox({ status, actions }: { status: Extract<GitStatus, { repo: true }>; actions: CommitActions }) {
-  const { message, setMessage, draftKey, busy, canCommit, canPush, publish, commit, push, pull } = actions;
+  const { message, setMessage, memoryKey, busy, canCommit, canPush, publish, commit, push, pull } = actions;
   // 離れる前に書いていたら、戻ったときにピントとキャレットを戻す
   const messageRef = useRef<HTMLTextAreaElement>(null);
-  useFieldMemory(draftKey, messageRef);
+  useFieldMemory(memoryKey, messageRef);
   const menu = useContextMenu({ align: "end" });
   return (
     <div className="commit-box">
