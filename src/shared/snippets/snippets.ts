@@ -33,8 +33,15 @@ export function moveWithin(all: readonly number[], visible: readonly number[], i
   if (from < 0 || from === to) return null;
   const moved = [...visible];
   moved.splice(to, 0, ...moved.splice(from, 1));
-  // 見えているものが並んでいた枠に、動かしたあとの順で入れ直す
-  const shown = new Set(visible);
+  return placeWithin(all, moved);
+}
+
+/**
+ * 見えている一部を並べ替えた順（reordered。見えているものと同じ顔ぶれ）にしたときの、全体の並び（ID の列）。
+ * 見えているものが並んでいた枠に並べ替えた順で入れ直し、見えていないものの位置は変えない（帯のドラッグ・管理の ↑↓ で同じ）
+ */
+export function placeWithin(all: readonly number[], reordered: readonly number[]): number[] {
+  const shown = new Set(reordered);
   let i = 0;
-  return all.map((x) => (shown.has(x) ? moved[i++] : x));
+  return all.map((x) => (shown.has(x) ? reordered[i++] : x));
 }
