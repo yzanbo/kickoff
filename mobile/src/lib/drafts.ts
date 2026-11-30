@@ -1,5 +1,6 @@
 // 書きかけ（チャット欄・新しいチャット・質問の「その他」と選んだ選択肢）の形・片付け・保管庫への読み書き（純粋。React を読まない）。
 // 本体ごとに 1 つの JSON にまとめ、端末の保管庫（SecureStore）に置く。パソコンの下書きとは同期しない（端末ごと）
+import { isRecord, keepKeys, parseRecord } from "@shared/foundation/record";
 import type { SecretStore } from "./hosts";
 
 /** 質問のカードの書きかけ（鍵は質問の文。picked = 選んだ選択肢・other = 「その他」に書いた文） */
@@ -17,14 +18,11 @@ export interface HostDrafts {
 
 export const EMPTY_HOST_DRAFTS: HostDrafts = Object.freeze({ chats: {}, newChat: "", questions: {} }) as HostDrafts;
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const strings = (v: unknown): Record<string, string> => (isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== "")) : {});
 
 function parseQuestion(v: unknown): QuestionDraft | null {
   if (!isRecord(v)) return null;
-  const picked = isRecord(v.picked)
-    ? Object.fromEntries(Object.entries(v.picked).flatMap(([q, labels]) => (Array.isArray(labels) ? [[q, labels.filter((l): l is string => typeof l === "string")] as const] : [])))
-    : {};
+  const picked = parseRecord(v.picked, (labels) => (Array.isArray(labels) ? labels.filter((l): l is string => typeof l === "string") : null)) ?? {};
   return { picked, other: strings(v.other) };
 }
 
@@ -38,18 +36,12 @@ export function parseHostDrafts(raw: string | null): HostDrafts {
     return EMPTY_HOST_DRAFTS;
   }
   if (!isRecord(v)) return EMPTY_HOST_DRAFTS;
-  const questions = isRecord(v.questions)
-    ? Object.fromEntries(
-        Object.entries(v.questions).flatMap(([chat, byApproval]) => {
-          if (!isRecord(byApproval)) return [];
-          const list = Object.entries(byApproval).flatMap(([id, d]) => {
-            const q = parseQuestion(d);
-            return q ? [[id, q] as const] : [];
-          });
-          return list.length > 0 ? [[chat, Object.fromEntries(list)] as const] : [];
-        }),
-      )
-    : {};
+  // チャットの ID → 承認の ID → 質問の書きかけ（読める質問のないチャットは捨てる）
+  const questions =
+    parseRecord(v.questions, (byApproval) => {
+      const list = parseRecord(byApproval, parseQuestion);
+      return list && Object.keys(list).length > 0 ? list : null;
+    }) ?? {};
   return { chats: strings(v.chats), newChat: typeof v.newChat === "string" ? v.newChat : "", questions };
 }
 
@@ -72,11 +64,13 @@ export function withQuestion(d: HostDrafts, chatId: number, approvalId: string, 
 
 /** そのチャットの回答待ちの一覧（pending = 承認の ID）にない質問の書きかけを消す（答えた・時間切れ・本体を開き直した。変わらなければ同じもの） */
 export function pruneQuestions(d: HostDrafts, chatId: number, pending: ReadonlySet<string>): HostDrafts {
-  const byApproval = d.questions[String(chatId)];
-  if (!byApproval || Object.keys(byApproval).every((id) => pending.has(id))) return d;
-  let next = d;
-  for (const id of Object.keys(byApproval)) if (!pending.has(id)) next = withQuestion(next, chatId, id, null);
-  return next;
+  const key = String(chatId);
+  const byApproval = d.questions[key];
+  if (!byApproval) return d;
+  const kept = keepKeys(byApproval, pending);
+  if (kept === byApproval) return d;
+  const { [key]: _old, ...rest } = d.questions;
+  return { ...d, questions: Object.keys(kept).length > 0 ? { ...rest, [key]: kept } : rest };
 }
 
 /** チャットを消したとき: そのチャットの書きかけ（チャット欄・質問）を消す */

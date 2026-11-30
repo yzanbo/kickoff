@@ -1,7 +1,7 @@
 // composer の画面の保存（キーは kickoff:composer:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
-import { choice, defineSettings, family, flag, json, single, text } from "@/foundation/ui/storage";
+import { arrayOf, choice, defineSettings, family, flag, json, single, text } from "@/foundation/ui/storage";
 import { parseAttachments } from "@shared/chat/storedAttachments";
-import { NO_ATTACHMENTS, NO_DRAFTS, parseNewChatDrafts } from "./storedDrafts";
+import { NO_DRAFTS, parseNewChatDrafts } from "./storedDrafts";
 
 /** 前の保存の名前（tell / queue）も同じ扱いとして読む */
 const LEGACY_WHEN: Readonly<Record<string, "now" | "later">> = { tell: "now", queue: "later" };
@@ -16,7 +16,7 @@ export const storage = defineSettings("composer", {
   /** チャットごとの、入力欄の書きかけの文（空にした・送った・チャットを削除したら消す） */
   draft: family(text(), { ids: true }),
   /** チャットごとの、入力欄に添付して送る前のもの（アップロード済みの添付。外した・送った・チャットを削除したら消す。形の合わないものは捨てる） */
-  attachments: family(json(parseAttachments, NO_ATTACHMENTS, (v) => v.length === 0), { ids: true }),
+  attachments: family(arrayOf(parseAttachments), { ids: true }),
   /** 送る前の新しいチャット（再起動しても残す。送った・閉じた・プロジェクトを消したら消す） */
   newChatDrafts: single(json(parseNewChatDrafts, NO_DRAFTS, (v) => v.length === 0), { ids: true }),
   /** チャット欄をコンパクトに表示するか（設定の「表示」。どのチャット欄にも効く。初めはコンパクトにしない） */

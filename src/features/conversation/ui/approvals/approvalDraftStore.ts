@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import { readSetting, storedIds, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
 import type { ComposerDraft } from "@/features/composer/ui";
 import { storage } from "@/features/conversation/ui/storage";
-import { NO_APPROVAL_DRAFTS, patchDenyDraft, patchQuestionEntry, pruneApprovalDrafts, withApprovalDraft, type ApprovalDraft } from "@/features/conversation/ui/storedApprovalDrafts";
+import { keepKeys } from "@shared/foundation/record";
+import { NO_APPROVAL_DRAFTS, patchDenyDraft, patchQuestionEntry, withApprovalDraft, type ApprovalDraft } from "@/features/conversation/ui/storedApprovalDrafts";
 
 const settingOf = (chatId: number) => storage.settings.approvalDraft(chatId);
 
@@ -25,12 +26,15 @@ export const forgetApprovalDraft = (chatId: number, approvalId: string) => write
 /** チャットを消したとき: そのチャットの書きかけをすべて消す */
 export const forgetChatApprovalDrafts = (chatId: number) => writeSetting(settingOf(chatId), NO_APPROVAL_DRAFTS);
 
-/** 回答待ちの一覧にない承認の書きかけを、すべてのチャットから消す（pending は一覧の承認の ID） */
+/**
+ * 回答待ちの一覧にない承認の書きかけを、すべてのチャットから消す（pending は回答待ちの一覧（すべてのプロジェクト）の承認の ID。
+ * コアを開き直すと承認の ID はすべて変わり、前の書きかけは答える相手がなくなる。答えた・時間切れも一覧から消えるので同じく消える）
+ */
 export function pruneStoredApprovalDrafts(pending: ReadonlySet<string>) {
   for (const chatId of storedIds(storage.settings.approvalDraft)) {
     const setting = storage.settings.approvalDraft(chatId);
     const drafts = readSetting(setting);
-    const next = pruneApprovalDrafts(drafts, pending);
+    const next = keepKeys(drafts, pending);
     if (next !== drafts) writeSetting(setting, next);
   }
 }

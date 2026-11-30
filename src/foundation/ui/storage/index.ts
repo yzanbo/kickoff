@@ -3,6 +3,7 @@
 export { defineSettings, family, single } from "./groups";
 export { namedViews, type StoredView } from "./namedViews";
 export {
+  arrayOf,
   choice,
   clearStoredIds,
   draftText,
@@ -13,6 +14,7 @@ export {
   optionalFlag,
   readSetting,
   record,
+  recordOf,
   storedIds,
   subscribeFamily,
   subscribeSetting,

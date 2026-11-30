@@ -6,7 +6,8 @@ import { chatQueueApi, useKeepAliveHold } from "@/features/chat/ui";
 import { useEditHold } from "@/features/composer/ui";
 import type { QueueController } from "./queueController";
 import { storage } from "./storage";
-import { pruneQueuedEdits, type QueuedDraft, type QueuedEdits } from "./storedQueuedEdits";
+import { keepKeys } from "@shared/foundation/record";
+import type { QueuedDraft, QueuedEdits } from "./storedQueuedEdits";
 import { writeQueuedEdits } from "./queuedEditDrafts";
 
 /**
@@ -26,7 +27,7 @@ export function useQueuedEdits(chatId: number, queue: QueuedMessage[], listRef: 
 
   // 列から消えた指示の欄を閉じる（送った・消した。開いていない間に消えた分も、開いたときの一覧で片付ける）
   // （見直すのは列が変わったときだけ。開いている欄はそのときの一覧を読む）
-  const closeGone = useEffectEvent(() => setEdits((prev) => pruneQueuedEdits(prev, new Set(queue.map((m) => m.id)))));
+  const closeGone = useEffectEvent(() => setEdits((prev) => keepKeys(prev, new Set(queue.map((m) => m.id)))));
   useEffect(() => {
     closeGone();
   }, [queue]);

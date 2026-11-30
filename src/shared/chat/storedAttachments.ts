@@ -16,3 +16,6 @@ export function parseAttachments(value: unknown): readonly Attachment[] | undefi
   if (!Array.isArray(value)) return undefined;
   return value.filter(isStoredAttachment);
 }
+
+/** 書きかけの中に残しておいた添付の列（配列でなければ空。形の合わない要素は捨てる） */
+export const attachmentsOrEmpty = (value: unknown): Attachment[] => [...(parseAttachments(value) ?? [])];

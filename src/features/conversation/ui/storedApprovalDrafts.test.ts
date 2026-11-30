@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeAttachment } from "@shared/chat/testing";
 import { storage } from "@/features/conversation/ui/storage";
-import { NO_APPROVAL_DRAFTS, parseApprovalDrafts, patchDenyDraft, patchQuestionEntry, pruneApprovalDrafts, withApprovalDraft, type ApprovalDrafts, type DenyDraft, type QuestionDraft } from "./storedApprovalDrafts";
+import { NO_APPROVAL_DRAFTS, patchDenyDraft, patchQuestionEntry, withApprovalDraft, type ApprovalDrafts, type DenyDraft, type QuestionDraft } from "./storedApprovalDrafts";
 
 const file = makeAttachment("a1", { name: "image.png" });
 const question: QuestionDraft = { kind: "question", step: 1, folded: true, entries: [null, { selected: ["__other__"], other: "自由に", attachments: [file] }] };
@@ -17,15 +17,16 @@ test("承認の書きかけの保存: チャットごとで ID を含み（DB �
 });
 
 test("承認の書きかけの解析: 種類の分からない・形の合わない承認の分は捨て、足りない項目は初めの値で埋める", () => {
-  assert.equal(parseApprovalDrafts([]), undefined);
-  assert.equal(parseApprovalDrafts("x"), undefined);
-  const parsed = parseApprovalDrafts({
+  const setting = storage.settings.approvalDraft(1);
+  assert.equal(setting.decode("[]"), undefined);
+  assert.equal(setting.decode('"x"'), undefined);
+  const parsed = setting.decode(JSON.stringify({
     ok: question,
     unknown: { kind: "plan" },
     broken: null,
     partial: { kind: "question", step: -1, entries: [{ selected: ["A", 1], attachments: [file, { id: 2 }] }, "x"] },
     denyPartial: { kind: "deny", denying: "yes", message: 3, attachments: "x" },
-  });
+  }));
   assert.deepEqual(parsed, {
     ok: question,
     partial: { kind: "question", step: 0, folded: false, entries: [{ selected: ["A"], other: "", attachments: [file] }, null] },
@@ -46,15 +47,6 @@ test("承認の書きかけの差し替え: 初めの値と同じ・null なら�
   assert.deepEqual(withApprovalDraft({}, "q", { kind: "question", step: 0, folded: false, entries: [blankEntry, null] }), {});
   const tidied = withApprovalDraft({}, "q", { kind: "question", step: 0, folded: false, entries: [blankEntry, { ...blankEntry, other: "x" }, blankEntry] });
   assert.deepEqual(tidied, { q: { kind: "question", step: 0, folded: false, entries: [null, { ...blankEntry, other: "x" }] } });
-});
-
-test("pruneApprovalDrafts: 回答待ちの一覧にない承認の分を消し、全部あれば同じ表", () => {
-  const drafts: ApprovalDrafts = { q: question, d: deny };
-  assert.equal(pruneApprovalDrafts(drafts, new Set(["q", "d", "other"])), drafts);
-  assert.deepEqual(pruneApprovalDrafts(drafts, new Set(["q"])), { q: question });
-  // コアを開き直して ID がすべて変わった
-  assert.deepEqual(pruneApprovalDrafts(drafts, new Set()), {});
-  assert.equal(pruneApprovalDrafts(NO_APPROVAL_DRAFTS, new Set()), NO_APPROVAL_DRAFTS);
 });
 
 test("拒否の入力: 閉じた空の欄から一部だけ変え、「戻る」で閉じても文と添付は残す", () => {
