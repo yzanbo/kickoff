@@ -11,8 +11,7 @@ import { projectViewSurface } from "./viewLeave";
  * 別のプロジェクトを読み込んでいる途中（stale）は、作業場所が新しいプロジェクトのもので一覧と合わないので確かめない
  */
 export function ProjectViewHost({ def, ctx }: { def: ProjectViewDef; ctx: Omit<ProjectViewContext, "view"> }) {
-  const checked = useLiveWorktree(ctx.project.id, ctx.stale ? null : ctx.worktree, () => ctx.setWorktree(null));
-  const worktree = ctx.stale ? ctx.worktree : checked;
+  const worktree = useLiveWorktree(ctx.project.id, ctx.worktree, { skip: ctx.stale, onGone: () => ctx.setWorktree(null) });
   const unsavedSurface = projectViewSurface({ place: ctx.place, projectId: ctx.project.id, chatId: ctx.chatId, view: def.id });
   const page = (
     <UnsavedSurfaceContext value={unsavedSurface}>
