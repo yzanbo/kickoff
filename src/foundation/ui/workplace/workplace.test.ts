@@ -118,4 +118,7 @@ test("本体に戻した知らせ: 一覧に残っていれば理由とブラン
   assert.equal(goneWorktreeNotice(list, "/repo-worktrees/gone"), "ワークツリー（feat/gone）が見つからないので、本体に戻しました");
   assert.equal(goneWorktreeNotice(list, "/repo-worktrees/removed"), "ワークツリー（removed）が見つからないので、本体に戻しました");
   assert.equal(goneWorktreeNotice(undefined, "/repo-worktrees/removed"), "ワークツリー（removed）が見つからないので、本体に戻しました");
+  // プロジェクトのフォルダがリポジトリの中のフォルダ（app）なら、その分を除いたワークツリーのフォルダ名
+  const inner = [makeWorktree("/repo/app", { root: "/repo", branch: "main", main: true })];
+  assert.equal(goneWorktreeNotice(inner, "/repo-worktrees/removed/app"), "ワークツリー（removed）が見つからないので、本体に戻しました");
 });

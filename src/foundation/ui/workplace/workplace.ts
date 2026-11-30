@@ -25,10 +25,16 @@ export const workplacePath = (place: WorkplaceChoice): string | null | undefined
 export const isGoneWorktree = (list: readonly GitWorktree[] | undefined, worktree: string | null): boolean =>
   Boolean(list && worktree && !list.some((w) => w.path === worktree && !w.main && isUsableWorktree(w)));
 
-/** もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で出す） */
+/**
+ * もうないワークツリー（isGoneWorktree）から本体に戻したときの知らせの文（一覧に残っていれば、その理由とブランチ名で出す）。
+ * 一覧にないときはフォルダ名で出す（プロジェクトのフォルダがリポジトリの中のフォルダなら、worktree はその中の位置なので、本体と同じ分を除いたワークツリーのフォルダ）
+ */
 export function goneWorktreeNotice(list: readonly GitWorktree[] | undefined, worktree: string): string {
   const wt = list?.find((w) => w.path === worktree);
-  const name = wt?.branch ?? baseName(wt?.root ?? worktree);
+  const main = list?.find((w) => w.main);
+  const inner = main && main.path !== main.root ? main.path.slice(main.root.length) : "";
+  const folder = inner && worktree.endsWith(inner) ? worktree.slice(0, -inner.length) : worktree;
+  const name = wt?.branch ?? baseName(wt?.root ?? folder);
   if (wt?.folder_missing) return `ワークツリー（${name}）にプロジェクトのフォルダがないので、本体に戻しました`;
   return `ワークツリー（${name}）が見つからないので、本体に戻しました`;
 }
