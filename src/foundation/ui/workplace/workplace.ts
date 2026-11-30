@@ -18,6 +18,13 @@ export type WorkplaceChoice = { kind: "main" } | { kind: "existing"; path: strin
 /** 選んだ作業場所のフォルダ（チャットの worktree_path と同じ形。null = 本体、undefined = 新しく作るワークツリーで、まだない） */
 export const workplacePath = (place: WorkplaceChoice): string | null | undefined => (place.kind === "existing" ? place.path : place.kind === "main" ? null : undefined);
 
+/**
+ * 見ている作業場所（worktree。null = 本体）が、もうないワークツリーか（一覧 list を読み込み終わっていて、使えるワークツリーに見つからない）。
+ * フォルダが消えて Git に記録だけ残るもの（prunable）も、コアが 404 で断るので、ないものに数える。読み込む前（undefined）は決めない
+ */
+export const isGoneWorktree = (list: readonly GitWorktree[] | undefined, worktree: string | null): boolean =>
+  Boolean(list && worktree && !list.some((w) => w.path === worktree && !w.main && !w.prunable));
+
 /** ワークツリーのブランチ名（ブランチから外れていれば "HEAD a1b2c3d"） */
 export const branchName = (w: GitWorktree) => w.branch ?? `HEAD ${w.head.slice(0, 7)}`;
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeWorktree } from "@shared/foundation/testing/data";
-import { compareWorkplaces, countBusyAt, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
+import { compareWorkplaces, countBusyAt, isGoneWorktree, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
 
 const list = [makeWorktree("/repo", { branch: "main", main: true }), makeWorktree("/repo-worktrees/feat-a", { branch: "feat/a" }), makeWorktree("/repo-worktrees/gone", { branch: "feat/gone", prunable: true })];
 
@@ -85,4 +85,18 @@ test("選んだ作業場所のフォルダ: 本体は null、新しいワーク�
   assert.equal(workplacePath({ kind: "main" }), null);
   assert.equal(workplacePath({ kind: "existing", path: "/a" }), "/a");
   assert.equal(workplacePath({ kind: "new", branch: "feat/b" }), undefined);
+});
+
+test("見ている作業場所: 一覧にない・フォルダが消えた・本体のパスのワークツリーは、もうないものに数える", () => {
+  assert.equal(isGoneWorktree(list, "/repo-worktrees/feat-a"), false);
+  assert.equal(isGoneWorktree(list, "/repo-worktrees/removed"), true);
+  // Git に記録だけ残る（prunable）はコアが 404 で断るので、ないもの
+  assert.equal(isGoneWorktree(list, "/repo-worktrees/gone"), true);
+  // 本体のフォルダはワークツリーとしては選べない（本体は null で表す）
+  assert.equal(isGoneWorktree(list, "/repo"), true);
+});
+
+test("見ている作業場所: 本体（null）と、一覧を読み込む前は決めない", () => {
+  assert.equal(isGoneWorktree(list, null), false);
+  assert.equal(isGoneWorktree(undefined, "/repo-worktrees/removed"), false);
 });
