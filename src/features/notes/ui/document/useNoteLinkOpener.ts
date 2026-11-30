@@ -35,6 +35,7 @@ export function useNoteLinkOpener({ projectId, path, dir, onOpenNote }: { projec
     },
     open(href, text, invert) {
       const target = noteLinkTarget(href, path);
+      // 小窓の「開く」を ⌘ を押しながら押したときだけ反対側（ノートの ⌘ ＋クリックは invert: false で来る。linkTooltip の metaClick）
       if (target.kind === "web") link.open({ metaKey: invert, ctrlKey: false }, target.url, "text", text);
       else if (target.kind === "note" || target.kind === "file") openInNotes(target.path);
       else if (target.kind === "none") void alert("このリンクは開けません", target.reason);
