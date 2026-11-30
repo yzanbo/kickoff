@@ -114,8 +114,23 @@ export function EditorTab({
     if (openFile) revealOpenFile(openFile.path, openFile.line);
   }, [openFile]);
 
+  // 作業場所（本体・ワークツリー）の切り替え。ワークツリーが本体だけなら空（CSS で隠す）。
+  // 読み込みに失敗しても先に描く（作業場所がコアに断られたときに、選び直して抜け出せるように）
+  const workplaceBar = (
+    <div className="changes-bar">
+      <WorktreePicker projectId={projectId} value={worktree} onChange={onWorktreeChange} version={git.version} />
+      {/* ワークツリーの作業の流れ（PR を作る・PR の状態・マージされたら片付ける。worktrees が作業場所の飾りに登録する） */}
+      {worktree && <WorkplaceBars projectId={projectId} path={worktree} onFinished={() => onWorktreeChange(undefined)} />}
+    </div>
+  );
   if (git.repo === null) {
-    return git.error ? <ErrorText message={git.error} /> : <p className="muted small">読み込み中…</p>;
+    if (!git.error) return <p className="muted small">読み込み中…</p>;
+    return (
+      <>
+        {workplaceBar}
+        <ErrorText message={git.error} onRetry={() => void git.refresh()} />
+      </>
+    );
   }
   if (!git.repo && view === "changes") return <GitInitNotice projectId={projectId} onStarted={git.refresh} />;
 
@@ -135,12 +150,7 @@ export function EditorTab({
 
   return (
     <>
-    {/* 作業場所（本体・ワークツリー）の切り替え。ワークツリーが本体だけなら空（CSS で隠す） */}
-    <div className="changes-bar">
-      <WorktreePicker projectId={projectId} value={worktree} onChange={onWorktreeChange} version={git.version} />
-      {/* ワークツリーの作業の流れ（PR を作る・PR の状態・マージされたら片付ける。worktrees が作業場所の飾りに登録する） */}
-      {worktree && <WorkplaceBars projectId={projectId} path={worktree} onFinished={() => onWorktreeChange(undefined)} />}
-    </div>
+    {workplaceBar}
     <div className={cx("changes", list.resizing && "resizing")}>
       {listHidden ? (
         <ListRail label={view === "files" ? "ファイルの一覧を表示" : view === "search" ? "検索を表示" : "変更の一覧を表示"} onShow={() => setListHidden(false)} />

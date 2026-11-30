@@ -63,8 +63,16 @@ export function HistoryTab({
     autoFetchOnOpen();
   }, []);
 
+  const worktreePicker = <WorktreePicker projectId={projectId} value={worktree} onChange={onWorktreeChange} version={git.version} />;
   if (!status) {
-    return git.error ? <ErrorText message={git.error} /> : <p className="muted small">読み込み中…</p>;
+    if (!git.error) return <p className="muted small">読み込み中…</p>;
+    // 読み込みに失敗しても作業場所の切り替えは先に描く（作業場所がコアに断られたときに、選び直して抜け出せるように）
+    return (
+      <>
+        <div className="history-error-bar">{worktreePicker}</div>
+        <ErrorText message={git.error} onRetry={() => void git.refresh()} />
+      </>
+    );
   }
   if (!status.repo) return <GitInitNotice projectId={projectId} onStarted={git.refresh} />;
 
@@ -74,7 +82,7 @@ export function HistoryTab({
       <HistoryToolbar
         ops={ops}
         projectName={projectName(projectId)}
-        worktreePicker={<WorktreePicker projectId={projectId} value={worktree} onChange={onWorktreeChange} version={git.version} />}
+        worktreePicker={worktreePicker}
       />
       <div className={cx("changes", list.resizing && "resizing")}>
         {!ops.listHidden && (
