@@ -1,7 +1,7 @@
 import "./WorktreePicker.css";
 import { GitBranch } from "lucide-react";
 import { useEffect } from "react";
-import type { GitWorktree } from "@shared/foundation/workplace";
+import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace";
 import { cx } from "@/foundation/ui/lib/cx";
 import { baseName } from "@/foundation/ui/lib/format";
 import { useWorktrees, worktreesStore } from "./worktreesStore";
@@ -27,7 +27,8 @@ export function WorktreePicker({
   version: number;
 }) {
   // プロジェクトで共通の一覧（変更の一覧を取り直したら、古くなっていれば取り直す）
-  const worktrees = useWorktrees(projectId);
+  // 選べるのは本体と、使えるワークツリーだけ（消えた・プロジェクトのフォルダがないものはコアが断る）
+  const worktrees = useWorktrees(projectId)?.filter((w) => w.main || isUsableWorktree(w));
   const noteOf = useWorkplaceNotes();
   useEffect(() => worktreesStore.ensure(projectId), [projectId, version]);
   if (!worktrees || worktrees.length <= 1) return null;

@@ -14,5 +14,5 @@ export function busEvent<T extends BusEvent["type"]>(type: T, data: Omit<Extract
  * 型の持ち主は shared/git だが、土台の画面（workplace）と下の機能のテストも使うので、型を読まずに形だけで作る（渡した先の型で確かめる）
  */
 export function makeWorktree<P extends object = object>(path: string, patch: P = {} as P) {
-  return { path, root: path, branch: null as string | null, head: "0000000", main: false, locked: false, prunable: false, ...patch };
+  return { path, root: path, branch: null as string | null, head: "0000000", main: false, locked: false, prunable: false, folder_missing: false, ...patch };
 }

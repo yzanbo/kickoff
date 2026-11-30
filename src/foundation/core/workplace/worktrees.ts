@@ -31,6 +31,8 @@ export function parseWorktrees(out: string, prefix = ""): GitWorktree[] {
         main: i === 0,
         locked: Boolean(field("locked")),
         prunable: Boolean(field("prunable")),
+        // フォルダの有無は読まない（純粋な読み方にしておく）。listWorktrees が folderMissing で付ける
+        folder_missing: false,
       };
     });
 }
@@ -46,11 +48,14 @@ export async function listWorktrees(repo: string, { fresh = false } = {}): Promi
   if (fresh) forgetWorktrees(repo);
   const list = await worktreeLists.getOrLoad(repo, async () => {
     const [out, prefix] = await Promise.all([git(repo).run(["worktree", "list", "--porcelain"]), gitPrefix(repo)]);
-    return readWorktrees(out, prefix ?? "");
+    return readWorktrees(out, prefix ?? "").map((w) => ({ ...w, folder_missing: folderMissing(w) }));
   });
   // 覚えた一覧を使う所が書き換えないよう、写しを返す
   return list.map((w) => ({ ...w }));
 }
+
+/** 一番上のフォルダはあるのに、作業するフォルダ（リポジトリの中のプロジェクトのフォルダ）がない（requireWorktree が 404 で断るものと同じ判定） */
+const folderMissing = (w: Pick<GitWorktree, "path" | "root">) => w.path !== w.root && existsSync(w.root) && !existsSync(w.path);
 
 /** 一覧の覚えを捨てる（ワークツリーを作った・消した・HEAD が変わったとき。worktrees の機能も呼ぶ） */
 export function forgetWorktrees(repo: string): void {
@@ -107,7 +112,8 @@ export async function requireWorktree(repo: string, worktree: string | undefined
   if (!found) throw new Invalid("このプロジェクトのワークツリーではありません");
   // 覚えた一覧のあとでフォルダが消されたもの（git なら prunable）も同じに断る
   if (found.prunable || !existsSync(found.root)) throw new NotFound("作業場所のフォルダが見つかりません（ワークツリーが消された可能性があります）");
-  if (found.path !== found.root && !existsSync(found.path)) {
+  // 一覧の覚えのあとで変わることもあるので、印でなくいまのフォルダで決める
+  if (folderMissing(found)) {
     throw new NotFound(`ワークツリー（${found.branch ?? found.root}）に、プロジェクトフォルダがありません（そのブランチにフォルダがまだコミットされていない可能性があります）`);
   }
   return found;

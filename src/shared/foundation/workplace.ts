@@ -8,6 +8,9 @@ export function workplaceText(worktreePath: string | null, branch: string | null
 
 /** git のワークツリー（同じリポジトリの別のブランチを、別のフォルダに取り出したもの） */
 /** 実行環境（env）は worktrees が足す（@shared/worktrees/envTypes） */
+/** 作業場所として使えるワークツリーか（フォルダがあり、作業するフォルダもある。コアの requireWorktree が断らないもの） */
+export const isUsableWorktree = (w: Pick<GitWorktree, "prunable" | "folder_missing">): boolean => !w.prunable && !w.folder_missing;
+
 export interface GitWorktree {
   /** 作業するフォルダ（プロジェクトのフォルダがリポジトリの中のフォルダなら、ワークツリーの中の同じ位置のフォルダ。チャットの worktree_path・?worktree= はこれ） */
   path: string;
@@ -21,6 +24,11 @@ export interface GitWorktree {
   locked: boolean;
   /** フォルダがなくなっていて、片付けられる */
   prunable: boolean;
+  /**
+   * 一番上のフォルダはあるが、作業するフォルダ（path）がない（プロジェクトのフォルダがリポジトリの中のフォルダで、
+   * 取り出しているブランチにそのフォルダがない）。コアはこの作業場所を 404 で断るので、prunable と同じく選べないものとして扱う
+   */
+  folder_missing: boolean;
   /** この作業場所に保存された色相 */
   hue?: number;
 }

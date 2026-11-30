@@ -13,10 +13,10 @@ test("git worktree list --porcelain を読む（最初が本体。ブランチ�
     "",
   ].join("\n\n");
   assert.deepEqual(parseWorktrees(out), [
-    { path: "/repo", root: "/repo", branch: "main", head: "aaaa", main: true, locked: false, prunable: false },
-    { path: "/repo-worktrees/feature-x", root: "/repo-worktrees/feature-x", branch: "feature/x", head: "bbbb", main: false, locked: true, prunable: false },
-    { path: "/repo-worktrees/detached", root: "/repo-worktrees/detached", branch: null, head: "cccc", main: false, locked: false, prunable: false },
-    { path: "/repo-worktrees/gone", root: "/repo-worktrees/gone", branch: "gone", head: "dddd", main: false, locked: false, prunable: true },
+    { path: "/repo", root: "/repo", branch: "main", head: "aaaa", main: true, locked: false, prunable: false, folder_missing: false },
+    { path: "/repo-worktrees/feature-x", root: "/repo-worktrees/feature-x", branch: "feature/x", head: "bbbb", main: false, locked: true, prunable: false, folder_missing: false },
+    { path: "/repo-worktrees/detached", root: "/repo-worktrees/detached", branch: null, head: "cccc", main: false, locked: false, prunable: false, folder_missing: false },
+    { path: "/repo-worktrees/gone", root: "/repo-worktrees/gone", branch: "gone", head: "dddd", main: false, locked: false, prunable: true, folder_missing: false },
   ]);
   assert.deepEqual(parseWorktrees(""), []);
 });

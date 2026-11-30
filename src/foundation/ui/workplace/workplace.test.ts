@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeWorktree } from "@shared/foundation/testing/data";
-import { compareWorkplaces, countBusyAt, isGoneWorktree, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
+import { compareWorkplaces, countBusyAt, goneWorktreeNotice, isGoneWorktree, sameWorkplace, workplaceKey, workplaceOf, workplacePath } from "./workplace";
 
 const list = [makeWorktree("/repo", { branch: "main", main: true }), makeWorktree("/repo-worktrees/feat-a", { branch: "feat/a" }), makeWorktree("/repo-worktrees/gone", { branch: "feat/gone", prunable: true })];
 
@@ -94,9 +94,28 @@ test("見ている作業場所: 一覧にない・フォルダが消えた・本
   assert.equal(isGoneWorktree(list, "/repo-worktrees/gone"), true);
   // 本体のフォルダはワークツリーとしては選べない（本体は null で表す）
   assert.equal(isGoneWorktree(list, "/repo"), true);
+  // ワークツリーはあっても、取り出しているブランチにプロジェクトのフォルダがない（コアが 404 で断る）
+  const noFolder = [...list, makeWorktree("/repo-worktrees/old/app", { root: "/repo-worktrees/old", folder_missing: true })];
+  assert.equal(isGoneWorktree(noFolder, "/repo-worktrees/old/app"), true);
 });
 
 test("見ている作業場所: 本体（null）と、一覧を読み込む前は決めない", () => {
   assert.equal(isGoneWorktree(list, null), false);
   assert.equal(isGoneWorktree(undefined, "/repo-worktrees/removed"), false);
+});
+
+test("作業場所: ブランチにプロジェクトのフォルダがないワークツリーはフォルダなしで、理由を説明に出す", () => {
+  const noFolder = [...list, makeWorktree("/repo-worktrees/old/app", { root: "/repo-worktrees/old", branch: "old", folder_missing: true })];
+  const place = workplaceOf({ worktree_path: "/repo-worktrees/old/app", branch: "old" }, noFolder);
+  assert.equal(place.kind, "missing");
+  assert.equal(place.name, "old");
+  assert.match(place.title, /プロジェクトのフォルダがありません/);
+});
+
+test("本体に戻した知らせ: 一覧に残っていれば理由とブランチ名、なければフォルダ名で出す", () => {
+  const noFolder = [...list, makeWorktree("/repo-worktrees/old/app", { root: "/repo-worktrees/old", branch: "old", folder_missing: true })];
+  assert.equal(goneWorktreeNotice(noFolder, "/repo-worktrees/old/app"), "ワークツリー（old）にプロジェクトのフォルダがないので、本体に戻しました");
+  assert.equal(goneWorktreeNotice(list, "/repo-worktrees/gone"), "ワークツリー（feat/gone）が見つからないので、本体に戻しました");
+  assert.equal(goneWorktreeNotice(list, "/repo-worktrees/removed"), "ワークツリー（removed）が見つからないので、本体に戻しました");
+  assert.equal(goneWorktreeNotice(undefined, "/repo-worktrees/removed"), "ワークツリー（removed）が見つからないので、本体に戻しました");
 });

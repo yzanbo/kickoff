@@ -1,3 +1,4 @@
+import { isUsableWorktree } from "@shared/foundation/workplace";
 import { ChipPicker } from "@/foundation/ui/kit/ChipPicker";
 import { prompt } from "@/foundation/ui/kit/ask";
 import { useWorktrees, worktreeSource } from "./worktreesStore";
@@ -34,7 +35,8 @@ export function askNewWorktreeBranch(projectId: number, initial?: string): Promi
  * 「新しいワークツリー…」を選ぶとブランチ名を聞き、チャットを始めるときに作る
  */
 export function WorkplacePicker({ projectId, value, onChange }: { projectId: number; value: WorkplaceChoice; onChange: (place: WorkplaceChoice) => void }) {
-  const worktrees = useWorktrees(projectId);
+  // 選べるのは本体と、使えるワークツリーだけ（消えた・プロジェクトのフォルダがないものに送るとコアが断る）
+  const worktrees = useWorktrees(projectId)?.filter((w) => w.main || isUsableWorktree(w));
   if (!worktrees || worktrees.length === 0) return null;
   const current = value.kind === "existing" ? value.path : value.kind === "new" ? NEW : "";
   const listed = worktrees.find((w) => (w.main ? "" : w.path) === current);
