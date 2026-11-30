@@ -62,7 +62,7 @@ function IconLink({ url, label }: { url: string; label: string }) {
 /** ジョブのログ（ステップごと）。まだ出ていない（動いている）ときは、その旨と GitHub へのリンク */
 function CiJobLogBody({ projectId, runId, job, focus }: { projectId: number; runId: number; job: CiJob; focus: boolean }) {
   const log = useQuery(["CiJobLog.log", projectId, runId, job.id], () => ciApi.ciJobLog(projectId, runId, job.id), { keepPrevious: true });
-  if (log.error) return <ErrorText message={errorText(log.error)} />;
+  if (log.error) return <ErrorText message={errorText(log.error)} onRetry={() => void log.reload()} />;
   if (!log.data) return <p className="muted small ci-log-note">ログを読み込み中…</p>;
   const failed = stepToOpen(job);
   // ログがまだ出ていない（動いている）ときも、ステップの進み具合は出す

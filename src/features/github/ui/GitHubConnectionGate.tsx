@@ -30,7 +30,7 @@ export function GitHubConnectionGate({
 }) {
   const connection = useGitHubConnection(projectId);
   const conn = connection.data;
-  if (connection.error) return <div className="github-tab"><ErrorText message={errorText(connection.error)} /></div>;
+  if (connection.error) return <div className="github-tab"><ErrorText message={errorText(connection.error)} onRetry={() => void connection.reload()} /></div>;
   if (!conn) return <div className="github-tab muted small github-tab-loading">確認中…</div>;
   if (conn.reason)
     return (
