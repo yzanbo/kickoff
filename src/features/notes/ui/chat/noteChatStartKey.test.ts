@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isStartKeyUnder, movedStartKey, noteChatStartKey, staleStartKeys } from "./noteChatStartKey";
+import { isStaleStartKey, isStartKeyUnder, movedStartKey, noteChatStartKey } from "./noteChatStartKey";
 
 test("noteChatStartKey: プロジェクトとノートのパスのキー（パスに : があってもプロジェクトは先頭の数）", () => {
   assert.equal(noteChatStartKey(3, "a/b.md"), "3:a/b.md");
@@ -26,8 +26,8 @@ test("isStartKeyUnder: ゴミ箱に入れたノート・フォルダの中か、
   assert.equal(isStartKeyUnder(":x.md", 0), false);
 });
 
-test("staleStartKeys: そのプロジェクトの、一覧にないノートの書きかけだけ（Kickoff の外で動かした・消した分）", () => {
+test("isStaleStartKey: そのプロジェクトの、一覧にないノートの書きかけだけ（Kickoff の外で動かした・消した分）", () => {
   const keys = ["1:ある.md", "1:外で消した.md", "2:外で消した.md", "壊れた"];
-  assert.deepEqual(staleStartKeys(keys, 1, new Set(["ある.md"])), ["1:外で消した.md"]);
-  assert.deepEqual(staleStartKeys(keys, 3, new Set()), []);
+  assert.deepEqual(keys.filter((key) => isStaleStartKey(key, 1, new Set(["ある.md"]))), ["1:外で消した.md"]);
+  assert.deepEqual(keys.filter((key) => isStaleStartKey(key, 3, new Set())), []);
 });

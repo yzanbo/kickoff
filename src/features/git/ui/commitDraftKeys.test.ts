@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { hasWorktreeKeys, staleCommitKeys } from "./commitDraftKeys";
+import { hasWorktreeKeys, isStaleCommitKey } from "./commitDraftKeys";
 
-test("staleCommitKeys: そのプロジェクトの、一覧にないワークツリーの書きかけだけ（本体・ほかのプロジェクトは残す）", () => {
+test("isStaleCommitKey: そのプロジェクトの、一覧にないワークツリーの書きかけだけ（本体・ほかのプロジェクトは残す）", () => {
   const keys = ["1:", "1:/wt/a", "1:/wt/gone", "12:/wt/x", "2:/wt/gone"];
-  assert.deepEqual(staleCommitKeys(keys, 1, new Set(["/repo", "/wt/a"])), ["1:/wt/gone"]);
-  assert.deepEqual(staleCommitKeys(keys, 3, new Set()), []);
+  assert.deepEqual(keys.filter((key) => isStaleCommitKey(key, 1, new Set(["/repo", "/wt/a"]))), ["1:/wt/gone"]);
+  assert.deepEqual(keys.filter((key) => isStaleCommitKey(key, 3, new Set())), []);
 });
 
 test("hasWorktreeKeys: ワークツリーの書きかけがあるときだけ一覧を聞きに行く", () => {

@@ -5,6 +5,7 @@ import { forgetChatApprovalDrafts, pruneStoredApprovalDrafts } from "./approvals
 import { forgetNewChildDraft } from "./screens/newChildDraft";
 import { clearStoredIds } from "@/foundation/ui/storage";
 import { storage } from "./storage";
+import { isBubbleEditOf } from "./messages/bubbleEditKeys";
 
 /**
  * conversation が残す書きかけの片付け（メインのウィンドウの殻が 1 回だけ呼ぶ。保存は全ウィンドウで共有なので片付けは 1 か所で足りる）。
@@ -22,8 +23,7 @@ export function useDraftCleanup() {
     const offDeleted = onServerEvent("chat_deleted", (e) => {
       forgetChatApprovalDrafts(e.id);
       forgetNewChildDraft(e.id);
-      // 送った発言の書き直し（キーは「チャット:発言の ID」）
-      clearStoredIds(storage.settings.bubbleEdit, (id) => id.startsWith(`${e.id}:`));
+      clearStoredIds(storage.settings.bubbleEdit, (key) => isBubbleEditOf(key, e.id));
     });
     return () => {
       offList();

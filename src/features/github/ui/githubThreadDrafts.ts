@@ -7,12 +7,11 @@ export const threadDraftKey = (projectId: number, number: number, threadId: stri
 export const THREADS_PAGE = 100;
 
 /**
- * その PR の、もうないスレッドの返信の書きかけのキー（threadIds は読んだスレッドの ID）。一覧が上限まであれば全部そろっていないので消さない。
+ * その PR の、もうないスレッドの返信の書きかけのキーか（threadIds は読んだスレッドの ID）。一覧が上限まであれば全部そろっていないので消さない。
  * 解決済みのスレッドにも返信できるので、解決済みでは消さない
  */
-export function staleThreadKeys(keys: readonly string[], projectId: number, number: number, threadIds: readonly string[]): string[] {
-  if (threadIds.length >= THREADS_PAGE) return [];
+export function isStaleThreadKey(key: string, projectId: number, number: number, threadIds: ReadonlySet<string>): boolean {
+  if (threadIds.size >= THREADS_PAGE) return false;
   const head = threadDraftKey(projectId, number, "");
-  const ids = new Set(threadIds);
-  return keys.filter((key) => key.startsWith(head) && !ids.has(key.slice(head.length)));
+  return key.startsWith(head) && !threadIds.has(key.slice(head.length));
 }

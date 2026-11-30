@@ -84,11 +84,11 @@ export function appendDraft(draft: ComposerDraft, text: string, attachments: rea
   });
 }
 
+/** 書きかけの文と送る前の添付を残さない（作った・終えた・持ち主のチャットを消したとき） */
+export const clearDraft = (draft: ComposerDraft) => draft.write({ text: "", attachments: NO_ATTACHMENTS });
+
 /** チャットを消したとき: 書きかけの文と送る前の添付を残さない */
-export function forgetChatDraft(chatId: number) {
-  writeSetting(storage.settings.draft(chatId), "");
-  writeSetting(storage.settings.attachments(chatId), []);
-}
+export const forgetChatDraft = (chatId: number) => clearDraft(chatComposerDraft(chatId));
 
 /** 下書きの文を読み書きする（文は打つたびにすぐ残す） */
 export function useDraftText(draft: ComposerDraft): readonly [string, (text: string) => void] {
