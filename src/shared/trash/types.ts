@@ -2,9 +2,10 @@
 
 /**
  * ゴミ箱に入れたものの種類（file = ファイル・フォルダ（ノートも）/ chat = チャット（子チャット・会話記録・添付ごと）/ project = プロジェクト / session = 持ち主のいない会話記録 /
- * worktree = 消したワークツリーの控え（取り込んでいないコミット・途中の変更。戻すと同じ名前でワークツリーを作り直す）
+ * worktree = 消したワークツリーの控え（取り込んでいないコミット・途中の変更。戻すと同じ名前でワークツリーを作り直す）/
+ * ai_hidden_note = AI に見せないノート・フォルダ（AI に読ませない別の置き場に入れる。一覧の印もこの種類）
  */
-export const TRASH_KINDS = ["file", "chat", "project", "session", "worktree"] as const;
+export const TRASH_KINDS = ["file", "chat", "project", "session", "worktree", "ai_hidden_note"] as const;
 export type TrashKind = (typeof TRASH_KINDS)[number];
 
 /** ゴミ箱に入れてから本当に消すまでの日数（AI の rm も画面から消したものも同じ。画面・AI への「3 日」の文はここから作る） */
@@ -36,6 +37,7 @@ export interface TrashDetailsByKind {
   project: Record<string, never>;
   session: FileTrashDetails;
   worktree: WorktreeTrashDetails;
+  ai_hidden_note: FileTrashDetails;
 }
 export type TrashDetails = TrashDetailsByKind[TrashKind];
 

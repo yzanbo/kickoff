@@ -14,6 +14,12 @@ import type { NoteDirs } from "./noteDir";
 
 const LABEL = NOTE_AREA_LABELS.ai_hidden;
 
+/**
+ * AI に見せないノートのゴミ箱の置き場（_ai-hidden の中。Kickoff のゴミ箱の置き場 trash/ は AI の kickoff-trash が書ける＝読めるので使わない。
+ * _ai-hidden の中なら AI に読ませない場所にそのまま入る。「.」で始めるのはプロジェクトのフォルダ名と重ならないため）
+ */
+export const AI_HIDDEN_TRASH_FOLDER = ".trash";
+
 /** 重なりを見る場所（本体と、決めたノートのフォルダ。まだ決めていないノートのフォルダはノートの親フォルダの下なので数えない） */
 function placesOf(dirs: Pick<NoteDirs, "dirOf">, p: Project): { dir: string; what: string }[] {
   const common = isCommonProject(p);

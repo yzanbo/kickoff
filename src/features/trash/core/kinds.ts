@@ -16,4 +16,9 @@ export interface TrashKindHandler {
 /** 登録する種類（上の機能が createX の中で registerKind に渡す） */
 export interface TrashKindDef extends TrashKindHandler {
   kind: TrashKind;
+  /**
+   * この種類の中身を置くフォルダ（省けばデータのフォルダの trash/。AI の kickoff-trash が書ける＝ AI が読める置き場なので、AI に読ませないもの
+   * （AI に見せないノート）は、AI に渡さない別のフォルダを持つ。AI の kickoff-trash が置いたものの取り込みは trash/ だけを見る）
+   */
+  dir?: string;
 }

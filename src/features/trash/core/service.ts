@@ -2,20 +2,18 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { TRASH_KEEP_MS, TRASH_RESTORE_EXISTS, type FileTrashDetails, type TrashKind, type TrashRestoreResult } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestoreResult } from "@shared/trash/types";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
-import { Conflict, NotFound } from "@/foundation/core/errors";
+import { NotFound } from "@/foundation/core/errors";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
-import { restoreName } from "./names";
 import type { TrashKindDef, TrashKindHandler } from "./kinds";
-import { exists, measure, move } from "./trashFiles";
-import { readInbox, storedPathOf, TRASH_ITEM_DIR } from "./inbox";
+import { exists, measure, move, TRASH_COMPANION_DIR } from "./trashFiles";
+import { restoreStored } from "./restoreFiles";
+import { readInbox, TRASH_ITEM_DIR } from "./inbox";
 
 /** 片付け（期限の来たものを本当に消す・AI が kickoff-trash で入れたものを覚える）を流す間隔 */
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
-/** 一緒に入れたもの（会話記録と同じ名前のフォルダ = サブエージェントの記録など）を置くフォルダの名前。戻すときは元の場所へ戻す（覚え書きの details.companions） */
-const TRASH_COMPANION_DIR = "with";
 
 export interface TrashServiceDeps {
   items: TrashStore;
@@ -28,13 +26,15 @@ export interface TrashServiceDeps {
 }
 
 /**
- * Kickoff のゴミ箱。消したものを置き場（データのフォルダの trash/<id>/item/<名前>）に移して 3 日取っておき、
+ * Kickoff のゴミ箱。消したものを置き場（データのフォルダの trash/<id>/item/<名前>。置き場を登録した種類はそのフォルダ）に移して 3 日取っておき、
  * 元の場所に戻せる。期限の来たものは、起動したときと 1 時間ごとの片付けで本当に消す（閉じていた間の分は次の起動で。利用者は待たずに完全に消すこともできる `purgeNow`）。容量の上限は持たない（3 日で必ず消えるため）。
  * AI の kickoff-trash は自分で置き場にフォルダ（<id>/origin・chat・at と item/）を作るので、片付け・一覧を読むときに覚え書き（表）へ取り込む
  * （出すのは消したチャットのプロジェクトのゴミ箱。チャットが分からなければ元の場所を含むプロジェクト）
  */
 export class TrashService {
   private readonly handlers = new Map<TrashKind, TrashKindHandler>();
+  /** 種類ごとの置き場（登録がなければ deps.dir） */
+  private readonly places = new Map<TrashKind, string>();
   /** 起動したときと 1 時間ごとの片付け */
   private readonly poller: Poller;
   private sweeping: Promise<void> | null = null;
@@ -77,9 +77,15 @@ export class TrashService {
     this.sweepSteps.push(step);
   }
 
-  /** 種類ごとの扱いを登録する（チャット・プロジェクトなど。trash は種類の中身を知らない） */
-  registerKind({ kind, ...handler }: TrashKindDef): void {
+  /** 種類ごとの扱いと置き場を登録する（チャット・プロジェクト・AI に見せないノートなど。trash は種類の中身を知らない） */
+  registerKind({ kind, dir, ...handler }: TrashKindDef): void {
     this.handlers.set(kind, handler);
+    if (dir) this.places.set(kind, dir);
+  }
+
+  /** 種類の中身を置くフォルダ */
+  dirOf(kind: TrashKind): string {
+    return this.places.get(kind) ?? this.deps.dir;
   }
 
   /** 読むチャットの口（chat が useChats で登録する。登録するまでは、AI の kickoff-trash で入れたもののチャットは分からない扱い） */
@@ -92,18 +98,20 @@ export class TrashService {
   /** ファイル・フォルダを置き場へ移して覚える（なければ 404） */
   async putPath(
     target: string,
-    opts: { projectId: number | null; byChatId?: number | null; details?: FileTrashDetails; label?: string; kind?: "file" | "session"; companions?: string[] },
+    opts: { projectId: number | null; byChatId?: number | null; details?: FileTrashDetails; label?: string; kind?: "file" | "session" | "ai_hidden_note"; companions?: string[] },
   ): Promise<StoredTrashItem> {
     const abs = path.resolve(target);
     const st = await fs.lstat(abs).catch(() => null);
     if (!st) throw new NotFound(`見つかりません: ${abs}`);
     const id = randomUUID();
-    const holder = path.join(this.deps.dir, id, TRASH_ITEM_DIR);
+    const kind = opts.kind ?? "file";
+    const place = this.dirOf(kind);
+    const holder = path.join(place, id, TRASH_ITEM_DIR);
     await fs.mkdir(holder, { recursive: true });
     try {
       await move(abs, path.join(holder, path.basename(abs)));
     } catch (e) {
-      await fs.rm(path.join(this.deps.dir, id), { recursive: true, force: true });
+      await fs.rm(path.join(place, id), { recursive: true, force: true });
       throw e;
     }
     // 一緒に入れるもの（あるものだけ。入れられなくても本体は入れたまま）
@@ -111,14 +119,14 @@ export class TrashService {
     for (const extra of opts.companions ?? []) {
       const abs2 = path.resolve(extra);
       if (!(await exists(abs2))) continue;
-      const dir = path.join(this.deps.dir, id, TRASH_COMPANION_DIR, String(companions.length));
+      const dir = path.join(place, id, TRASH_COMPANION_DIR, String(companions.length));
       await fs.mkdir(dir, { recursive: true });
       if (await move(abs2, path.join(dir, path.basename(abs2))).then(() => true, () => false)) companions.push(abs2);
     }
     const item = this.deps.items.add({
       id,
       project_id: opts.projectId,
-      kind: opts.kind ?? "file",
+      kind,
       label: opts.label ?? path.basename(abs),
       origin: abs,
       is_dir: st.isDirectory(),
@@ -126,7 +134,7 @@ export class TrashService {
       details: companions.length > 0 ? { ...opts.details, companions } : opts.details,
       trashed_at: this.stamp(),
     });
-    this.measureLater(item.id);
+    this.measureLater(item.id, place);
     return item;
   }
 
@@ -143,9 +151,9 @@ export class TrashService {
     return new Date(this.now()).toISOString();
   }
 
-  /** 中身の大きさを待たずに数えて書く */
-  private measureLater(id: string): void {
-    void Promise.all([measure(path.join(this.deps.dir, id, TRASH_ITEM_DIR)), measure(path.join(this.deps.dir, id, TRASH_COMPANION_DIR))]).then(([size, extra]) => {
+  /** 中身の大きさを待たずに数えて書く（place はその種類の置き場） */
+  private measureLater(id: string, place = this.deps.dir): void {
+    void Promise.all([measure(path.join(place, id, TRASH_ITEM_DIR)), measure(path.join(place, id, TRASH_COMPANION_DIR))]).then(([size, extra]) => {
       if (size !== null) this.deps.items.setSize(id, size + (extra ?? 0));
     });
   }
@@ -195,33 +203,10 @@ export class TrashService {
       this.deps.items.remove(id);
       return { path: null };
     }
-    const stored = await storedPathOf(this.deps.dir, id);
-    if (!stored) throw new NotFound("ゴミ箱の中身が見つかりません");
-    let target = item.origin;
-    if (await exists(target)) {
-      if (!opts.rename) throw new Conflict(`元の場所に同じ名前があります: ${target}`, TRASH_RESTORE_EXISTS);
-      const dir = path.dirname(target);
-      const taken = new Set(await fs.readdir(dir).catch(() => [] as string[]));
-      target = path.join(dir, restoreName(path.basename(target), (name) => taken.has(name)));
-    }
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await move(stored, target);
-    await this.restoreCompanions(item);
-    await fs.rm(path.join(this.deps.dir, id), { recursive: true, force: true });
+    const target = await restoreStored(this.dirOf(item.kind), { ...item, origin: item.origin }, opts.rename ?? false);
     this.deps.items.remove(id);
     await handler?.restore?.(item, target);
     return { path: target };
-  }
-
-  /** 一緒に入れたものを元の場所へ戻す（元の場所にもう何かあれば戻さない = 消える） */
-  private async restoreCompanions(item: StoredTrashItem): Promise<void> {
-    const companions = "companions" in item.details ? (item.details.companions ?? []) : [];
-    for (const [i, origin] of companions.entries()) {
-      const from = path.join(this.deps.dir, item.id, TRASH_COMPANION_DIR, String(i), path.basename(origin));
-      if (!(await exists(from)) || (await exists(origin))) continue;
-      await fs.mkdir(path.dirname(origin), { recursive: true });
-      await move(from, origin).catch(() => {});
-    }
   }
 
   /**
@@ -233,7 +218,7 @@ export class TrashService {
     this.purging.add(item.id);
     try {
       await this.handlers.get(item.kind)?.purge?.(item);
-      await fs.rm(path.join(this.deps.dir, item.id), { recursive: true, force: true });
+      await fs.rm(path.join(this.dirOf(item.kind), item.id), { recursive: true, force: true });
       this.deps.items.remove(item.id);
     } finally {
       this.purging.delete(item.id);

@@ -1,6 +1,6 @@
 // プロジェクトのノートの受け口（取り決めは @shared/notes/contract.ts。どれも端末にも開く）: 一覧・中身・保存・作成・名前の変更と移動・ゴミ箱・
 // チャットの文から作る・ノートのチャットを始める・AI のフォルダの整理案（動かさない）。パスはノートのフォルダからの相対。
-// 一覧・中身・保存・作成・名前の変更は置き場（area。省けば notes）を受ける。AI に見せないノートは AI と関わらない場所なので、ノートのチャットは作らせない
+// 一覧・中身・保存・作成・名前の変更・ゴミ箱は置き場（area。省けば notes）を受ける。AI に見せないノートは AI と関わらない場所なので、ノートのチャットは作らせない
 import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
 import type { NoteAiPlanBody, NoteChatBody, NoteCreateBody, NoteFromChatBody, NoteMoveBody, NoteWriteBody } from "@shared/notes/api";
@@ -100,7 +100,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, com
         return notes.move(project, body.from, body.to, "ai_hidden");
       },
     },
-    "DELETE /api/projects/:projectId/note": { query: pathQuery, run: async ({ projectId: project, query }) => ({ trash_id: await notes.trash(project, query.path) }) },
+    "DELETE /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: async ({ projectId: project, query }) => ({ trash_id: await notes.trash(project, query.path, query.area) }) },
     // 送るときは写しと元のノートのパスを AI に伝える
     "POST /api/projects/:projectId/note/snapshot": {
       body: z.object({ path: notePathSchema }),
