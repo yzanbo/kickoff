@@ -19,7 +19,7 @@ import { DbWorkerPool } from "./dbWorkers";
 import { stopLeftovers } from "./leftovers";
 
 /** コアからの知らせのうち、メインの部品へ配るもの */
-const FORWARDED = ["notify", "awake", "browser.touch", "stall", "children"] as const;
+const FORWARDED = ["notify", "awake", "browser.touch", "stall", "children", "notifications.menubar"] as const;
 
 /** 終了の結果: exited = 待つ上限までに終わった・terminated = 終わらず SIGTERM を送った・none = コアのプロセスがなかった */
 export type CoreCloseResult = "exited" | "terminated" | "none";
