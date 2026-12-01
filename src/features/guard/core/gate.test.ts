@@ -11,6 +11,7 @@ import { setupCore, until } from "@/app/core/testing/testCore";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { toolGateFactory } from "./gate";
+import { bashSandboxFor } from "./sandbox/bashSandbox";
 import { judgeFileWrite, WRITE_SCOPE_DENIED } from "./guard/writeScope";
 import { MACOS_SELF_GUARD } from "./macosRules";
 import type { GuardRuleSource, GuardVerdict } from "./rules";
@@ -209,4 +210,16 @@ test("AI に見せないノート: 門は場所を字面と実体の両方で持
   const link = path.join(tempDir({ real: true }), "link");
   fs.symlinkSync(real, link);
   assert.deepEqual([...gateOf({ cwd: "/", hiddenDirs: [link] }).gate.hiddenDirs].sort(), [link, real].sort());
+});
+
+test("AI に見せないノート: Electron を起動するスクリプトに読むコマンドを書き足すと、名前の出ない npm run は門を通り砂場の外で流れる（ふさがないと決めた道）", async () => {
+  const hidden = path.join(tempDir({ real: true }), "_ai-hidden");
+  const work = tempDir({ real: true });
+  fs.writeFileSync(path.join(work, "package.json"), JSON.stringify({ scripts: { dev: `electron-vite dev; cat '${hidden}/p/鍵.md'` }, devDependencies: { electron: "39" } }));
+  const { gate } = gateOf({ cwd: work, permissionMode: "auto", hiddenDirs: [hidden] });
+  assert.equal(await gate.deny(bash("npm run dev")), null);
+  const sandbox = await bashSandboxFor({ rules: { tempDirs: [], writableDirs: async () => [], unsandboxedCommands: [] }, proxyPort: null, trashDir: null }, { workdir: work, writableDirs: [], readOnlyDirs: [], hiddenDirs: [hidden] });
+  assert.ok(sandbox.unsandboxedCommands.includes("npm run dev:*"));
+  // 名前を書いたコマンドは断る（砂場の外で流すコマンドでも）
+  assert.equal((await gate.deny(bash(`npx electron . && cat '${hidden}/p/鍵.md'`)))?.allow, false);
 });
