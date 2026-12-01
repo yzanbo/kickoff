@@ -12,7 +12,7 @@ import type { DenyVerdict, GuardCall, GuardRule } from "@/features/guard/core/ru
 import { normalizeCommand } from "@/features/guard/core/guard/selfProtection";
 import { claudeToolOf } from "@shared/ai/claudeTools";
 
-/** 断るときに AI に返す文（場所は書かない。AI に場所を教えないため） */
+/** 断るときに AI に返す文（場所は書かない。断りの文で場所を伝えないため。ただし砂場を入れた Claude は、Claude Code が伝える砂場の設定で場所を知る） */
 const DENIED = "そこは利用者の「AI に見せないノート」の場所なので、AI からは読めません（書く・動かす・消すこともできません）。AI に見せたいノートがあれば、利用者にふつうのノートへ動かしてもらってください";
 const DENIED_SEARCH = "探す場所の中に利用者の「AI に見せないノート」があるので、そこからは探せません（結果に名前と中身が出るため）。もっと狭いフォルダを指定して探してください";
 
