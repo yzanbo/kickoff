@@ -23,18 +23,20 @@ export function descendantElectronMains(table: ReadonlyMap<number, ProcessRow>, 
 /**
  * このアプリから起動された Electron のアプリ（製品版の Kickoff の内蔵ターミナル・エージェントから起動した Kickoff Dev など）を、
  * メインプロセスにだけ SIGTERM を送って止め、終わるのを待つ（timeoutMs まで）。
- * ターミナルやエージェントを先に止めると、Helper まで一緒にいきなり止められ、開発版の localStorage が消えることがあるため
+ * ターミナルやエージェントを先に止めると、Helper まで一緒にいきなり止められ、開発版の localStorage が消えることがあるため。
+ * 見つけた数と、待つ上限までに終わらなかった数を返す（終了の記録に書く。プロセスの表を取れなければ 0 件）
  */
-export async function stopChildElectronApps(timeoutMs: number, host: Pick<HostPlatform, "processTable" | "alive">, desktop: Pick<DesktopPlatform, "isDevElectronMain">): Promise<void> {
+export async function stopChildElectronApps(timeoutMs: number, host: Pick<HostPlatform, "processTable" | "alive">, desktop: Pick<DesktopPlatform, "isDevElectronMain">): Promise<{ found: number; remaining: number }> {
   let pids: number[];
   try {
     pids = descendantElectronMains(await host.processTable(), process.pid, desktop.isDevElectronMain);
   } catch {
-    return;
+    return { found: 0, remaining: 0 };
   }
-  await stopProcesses(
+  const remaining = await stopProcesses(
     pids.map((pid) => ({ pid, group: false })),
     { waitMs: timeoutMs, killAfter: false },
     host,
   );
+  return { found: pids.length, remaining: remaining.length };
 }

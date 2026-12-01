@@ -15,4 +15,6 @@ export interface DesktopPlatform {
   copyFileToClipboard: (file: string) => Promise<void>;
   /** コマンドが、開発中の Electron のアプリのメインプロセスか（終わるときに子の Electron を先に止めるため。Helper は含まない） */
   isDevElectronMain: (command: string) => boolean;
+  /** アプリを隠し、前をほかのアプリに譲る（終了の片付けの間。Dock のアイコンは残す） */
+  hideApp: () => void;
 }

@@ -3,6 +3,9 @@ import type { CoreProcess } from "./coreProcess";
 import { desktopPlatform, hostPlatform } from "@/foundation/desktop/platform/index";
 import { stopChildElectronApps } from "./childApps";
 import { createQuitRequest, quitConfirmText } from "./quitConfirm";
+import { childAppsNote, coreCloseNote, createShutdownTimeline, type ShutdownTimeline } from "./shutdownTimeline";
+import { startupLog } from "./startupLog";
+import { hideWindowsForQuit } from "./window";
 import { sleep } from "@shared/foundation/time";
 
 /** 片付けの上限（この中にコアの終わりも収める） */
@@ -11,8 +14,9 @@ const SHUTDOWN_MS = 5000;
 const CORE_CLOSE_MARGIN_MS = 300;
 
 /**
- * 終了時の片付け（before-quit）: preventDefault → 自分から起動した Electron のアプリ → コアのプロセス（close を頼み、終わるのを待つ。
+ * 終了時の片付け（before-quit）: preventDefault → 終了が決まったら窓とアプリを隠す → 自分から起動した Electron のアプリ → コアのプロセス（close を頼み、終わるのを待つ。
  * ターミナルのシェル・DB も）の順に止めて exitKeepingNotifications。片付けは 5 秒で打ち切る。app.quit() は呼び直さない（ウィンドウだけ閉じてアプリが残る）。
+ * 段ごとにかかった時間は、終える直前に起動の記録へ 1 行で書く（窓を隠すので、遅かったときにどの段で待ったかを後から追うため。shutdownTimeline.ts）。
  * reallyExit はメインの後片付けを飛ばすので、コアは必ず先に終わらせる（メインが先に消えると、コアは片付けの途中で止まる）。
  * 作業中のチャットがあれば、片付けの前に終了してよいかを聞く（⌘Q・メニュー・Dock・AppleScript の quit。名前はコアに RPC の runningChats で聞く）。
  * Mac の終了・再起動・ログアウトと、シグナル（kill -TERM・Ctrl+C）では聞かない（止めた作業は、次に起動したときの再開の確かめで聞く）
@@ -30,26 +34,35 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     });
   }
 
-  const closeAndExit = (coreToClose: CoreProcess) => {
+  const closeAndExit = (coreToClose: CoreProcess, timeline: ShutdownTimeline) => {
+    // 確認のダイアログ（窓のシート）が済んでから隠す。Dock のアイコンは残し、終わるまでの間も「まだ動いている」と分かるようにする
+    startupLog("終了が決まりました。ウィンドウを隠して片付けます");
+    hideWindowsForQuit();
+    desktopPlatform.hideApp();
     const deadline = Date.now() + SHUTDOWN_MS;
     const timeout = sleep(SHUTDOWN_MS);
     const cleanup = async () => {
-      await stopChildElectronApps(3000, hostPlatform, desktopPlatform);
+      await timeline.measure("child_apps", () => stopChildElectronApps(3000, hostPlatform, desktopPlatform), childAppsNote);
       // ターミナルのシェルもコアが止める（core.close）。残りの時間で終わらなければ SIGTERM
-      await coreToClose.close(Math.max(500, deadline - Date.now() - CORE_CLOSE_MARGIN_MS));
+      await timeline.measure("core", () => coreToClose.close(Math.max(500, deadline - Date.now() - CORE_CLOSE_MARGIN_MS)), coreCloseNote);
     };
     // ファイルの片付けは子やコアを待たずに始め、同じ待ち時間の上限に収める。
-    const closing = Promise.allSettled([Promise.resolve().then(cleanupLocalFiles), cleanup()]).then((results) => {
+    const closing = Promise.allSettled([timeline.measure("local_files", () => Promise.resolve().then(cleanupLocalFiles)), cleanup()]).then((results) => {
       for (const result of results) {
         if (result.status === "rejected") console.error("[main] 終了の片付けに失敗しました", result.reason);
       }
     });
-    void Promise.race([closing, timeout]).finally(() => void exitKeepingNotifications());
+    void Promise.race([closing.then(() => false), timeout.then(() => true)])
+      .then((timedOut) => {
+        if (timedOut) timeline.note(`${SHUTDOWN_MS / 1000} 秒で打ち切り`);
+      })
+      .finally(() => void exitKeepingNotifications(timeline));
   };
 
   const requestQuit = createQuitRequest({
-    running: (coreToClose: CoreProcess) => coreToClose.call("runningChats"),
-    confirm: confirmQuit,
+    begin: () => createShutdownTimeline(Date.now),
+    running: (coreToClose: CoreProcess, timeline) => timeline.measure("running_chats", () => coreToClose.call("runningChats"), (chats) => `${chats.length} 件`),
+    confirm: (chats, timeline) => timeline.measure("confirm", () => confirmQuit(chats), (quit) => (quit ? "終了する" : "やめる")),
     close: closeAndExit,
   });
   app.on("before-quit", (e) => {
@@ -81,18 +94,27 @@ const STORAGE_FLUSH_WAIT_MS = 300;
  * そこで、localStorage と Cookie を書き出してから、Electron の後片付けを通らずにプロセスを終える。
  * DB などコアの片付けは、呼ぶ前に済ませておく
  */
-async function exitKeepingNotifications() {
+async function exitKeepingNotifications(timeline: ShutdownTimeline) {
   const reallyExit = (process as NodeJS.Process & { reallyExit?: (code: number) => never }).reallyExit;
-  if (!reallyExit) return app.exit(0);
+  if (!reallyExit) {
+    startupLog(timeline.summary());
+    return app.exit(0);
+  }
   try {
-    session.defaultSession.flushStorageData();
-    await Promise.race([
-      session.defaultSession.cookies.flushStore(),
-      sleep(1000),
-    ]);
-    await sleep(STORAGE_FLUSH_WAIT_MS);
+    await timeline.measure(
+      "storage",
+      async () => {
+        session.defaultSession.flushStorageData();
+        const flushed = await Promise.race([session.defaultSession.cookies.flushStore().then(() => true), sleep(1000).then(() => false)]);
+        await sleep(STORAGE_FLUSH_WAIT_MS);
+        return flushed;
+      },
+      (flushed) => (flushed ? null : "Cookie が 1 秒で書き終わらず"),
+    );
   } catch (err) {
     console.error("[main] 終了前の保存の書き出しに失敗しました", err);
   }
+  // reallyExit は後片付けを通らないので、記録は書き終えてから終える（startupLog は同期で書き足す）
+  startupLog(timeline.summary());
   reallyExit.call(process, 0);
 }

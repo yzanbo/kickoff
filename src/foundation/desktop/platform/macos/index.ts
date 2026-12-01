@@ -1,6 +1,6 @@
 // macOS の、メインプロセスの口（DesktopPlatform）
 import { pathToFileURL } from "node:url";
-import { clipboard, ClipboardItem } from "electron";
+import { app, clipboard, ClipboardItem } from "electron";
 import { execFileAsync } from "@/foundation/core/system/exec";
 import type { DesktopPlatform } from "@/foundation/desktop/platform/types";
 import { externalBrowserArgs, externalTerminalArgs, installedBrowsers, installedTerminals } from "./openCommands";
@@ -23,5 +23,7 @@ export function macosDesktopPlatform(): DesktopPlatform {
     copyFileToClipboard: (file) => clipboard.write([new ClipboardItem({ [MAC_FILE_URL]: new Blob([pathToFileURL(file).href]) })]),
     // ログインシェルで動かす（PATH などはふだんのシェルと同じ）
     isDevElectronMain: (command) => ELECTRON_MAIN.test(command),
+    // 窓を隠したあとに呼ぶ。隠した時点で見えている窓がないので、Dock を押して戻っても窓は出ない（出すかは activate の側で決める）
+    hideApp: () => app.hide(),
   };
 }

@@ -11,6 +11,8 @@ import { markMain } from "@/foundation/desktop/app/bootRecorder";
 let current: BrowserWindow | undefined;
 /** 画面の URL（窓がないときに作り直すため。index.ts が準備のあとに渡す） */
 let mainUrl: string | undefined;
+/** 終了の片付け中か（窓を隠したあと。片付けが終わればプロセスごと終わるので戻さない） */
+let quitting = false;
 
 /** 画面の URL を覚える（窓を出さずに起動したとき・窓を閉じたあとに、通知・2 つ目の起動から窓を作るため） */
 export function setMainWindowUrl(url: string) {
@@ -80,8 +82,22 @@ export function openMainWindow(url: string, before?: Promise<unknown>) {
   current = win;
 }
 
-/** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき） */
+/**
+ * 終了が決まったら、すべての窓（メイン・別ウィンドウ・埋め込みブラウザ）を隠す。片付けはほかのプロセスを待つだけなので、窓を出しておく要はない。
+ * 閉じずに隠すのは、画面のプロセスが最後の保存の書き出し（localStorage）まで要り、閉じると画面の後片付け（ターミナルのシェルを止めるなど）が片付けと別の順で動くため。
+ * 以後は窓を出さない（Dock・通知・2 つ目の起動で開き直すと、片付けの途中の画面を触れてしまう）
+ */
+export function hideWindowsForQuit() {
+  quitting = true;
+  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.hide();
+}
+
+/** 終了の片付け中か（Dock を押したときに窓を作り直さないため） */
+export const isQuitting = (): boolean => quitting;
+
+/** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき。終了の片付け中は出さない） */
 export function showMainWindow(hash = ""): boolean {
+  if (quitting) return false;
   // 窓がなければ（閉じた・ログイン時に窓を出さずに起動した）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）
   if (!current) {
     if (mainUrl) openMainWindow(mainUrl + hash);
