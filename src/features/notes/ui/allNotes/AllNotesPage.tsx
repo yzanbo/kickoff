@@ -10,6 +10,7 @@ import { NoteSplit } from "@/features/notes/ui/tree/NoteSplit";
 import { ALL_NOTES_SURFACE } from "./allNotesLeave";
 import { ALL_NOTES_FOLD_PLACE, allNotesFoldKey, allNotesMoveTargets } from "./allNotesModel";
 import { useAllNotesPage } from "./useAllNotesPage";
+import { sectionKey } from "@/features/notes/ui/tree/noteMoveModel";
 import { AI_HIDDEN_NOTES_EMPTY_HINT, AI_HIDDEN_NOTES_LABEL } from "@/features/notes/ui/aiHiddenNotes";
 
 /** 右の欄は画面そのものなので、閉じる・幅を変えるなどの道具を出さない */
@@ -57,12 +58,11 @@ export function AllNotesPage() {
               <NoteSectionNotice title={AI_HIDDEN_NOTES_LABEL} icon={EyeOff} fold={{ place: ALL_NOTES_FOLD_PLACE, key: allNotesFoldKey(0, true, "ai_hidden") }} message={hidden.message} />
             )}
             {common.state === "unavailable" && (
-
               <NoteSectionNotice title={COMMON_NOTES_LABEL} icon={Globe} fold={{ place: ALL_NOTES_FOLD_PLACE, key: allNotesFoldKey(0, true, "notes") }} message={common.message} />
             )}
             {sections.map((s) => (
               <NoteSection
-                key={t.sectionKey(s.projectId, s.area)}
+                key={sectionKey(s.projectId, s.area)}
                 projectId={s.projectId}
                 area={s.area}
                 title={s.title}
@@ -71,8 +71,8 @@ export function AllNotesPage() {
                 shownPath={t.shownPathIn(s.projectId, s.area)}
                 onOpen={t.open}
                 query={t.query}
-                active={t.activeSection === t.sectionKey(s.projectId, s.area)}
-                onActivate={() => t.setActiveSection(t.sectionKey(s.projectId, s.area))}
+                active={t.activeSection === sectionKey(s.projectId, s.area)}
+                onActivate={() => t.setActiveSection(sectionKey(s.projectId, s.area))}
                 onCreated={t.onCreated}
                 moveTargets={allNotesMoveTargets(sections, s)}
                 emptyHint={s.area === "ai_hidden" ? AI_HIDDEN_NOTES_EMPTY_HINT : s.common ? COMMON_NOTES_EMPTY_HINT : "まだノートはありません。見出しの ＋ から作れます。"}

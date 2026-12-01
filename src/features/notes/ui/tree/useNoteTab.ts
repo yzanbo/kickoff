@@ -8,16 +8,14 @@ import { noteKeyPath, noteOfKeyPath, type NoteArea } from "@shared/notes/areas";
 import { useAiHiddenNotes } from "@/features/notes/ui/aiHiddenNotes";
 import { usePanel, type PanelScope } from "@/features/panel/ui";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
-import { focusedNote, notePanelKey, openNoteInPanel } from "@/features/notes/ui/notePanel";
+import { focusedNote, notePanelKey, openNoteInPanel, shownNotePath } from "@/features/notes/ui/notePanel";
 import { requestNoteReveal } from "@/features/notes/ui/noteReveal";
 import { useCommonNotes } from "@/features/notes/ui/commonNotes";
 import { openExternal } from "@/foundation/ui/external/native";
 import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { usePruneNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 import { revealNoteFolders } from "./useNoteFolders";
-
-/** 選んでいる欄の見分け（プロジェクトと置き場） */
-export const sectionKey = (projectId: number, area: NoteArea) => `${projectId}:${area}`;
+import { sectionKey } from "./noteMoveModel";
 
 /** ノートのタブに渡すもの */
 export interface NoteTabProps {
@@ -40,7 +38,7 @@ export function useNoteTab({ projectId, openNote, openNoteLine, scope, onOpenedN
   const panel = usePanel("notes", scope ?? projectId);
   // 一覧の選んでいる行 = ピントのあるペインで表示中のノート（共通のノートのこともある）
   const shown = focusedNote(panel);
-  const shownPathIn = (id: number, area: NoteArea) => (shown?.projectId === id && shown.area === area ? shown.path : "");
+  const shownPathIn = (id: number, area: NoteArea) => shownNotePath(shown, id, area);
   const [remembered, setRemembered] = useSetting(storage.settings.selected(projectId));
   const [query, setQuery] = useState("");
   // 作ったら隠した一覧を出す（隠す・出すのは NoteSplit）

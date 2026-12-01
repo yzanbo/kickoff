@@ -32,6 +32,9 @@ export function focusedNote(panel: { tabs: readonly PanelTab[]; layout: Paramete
   return tab?.kind === "note" ? { projectId: tab.projectId, area: areaOrNotes(tab.area), path: tab.path } : null;
 }
 
+/** 表示中のノート（focusedNote）がその欄（プロジェクトと置き場）のものならそのパス（ほかの欄なら ""。欄の選んでいる行に使う） */
+export const shownNotePath = (shown: ReturnType<typeof focusedNote>, projectId: number, area: NoteArea): string => (shown?.projectId === projectId && shown.area === area ? shown.path : "");
+
 /** そのタブがその欄（プロジェクトと置き場）のノートか */
 const inSection = (t: NoteTab, projectId: number, area: NoteArea) => t.projectId === projectId && areaOrNotes(t.area) === area;
 

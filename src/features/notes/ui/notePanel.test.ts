@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { singlePane } from "@/features/panel/ui";
-import { focusedNote, movedNoteTab, noteTabOf, trashedNoteTab } from "./notePanel";
+import { focusedNote, movedNoteTab, noteTabOf, shownNotePath, trashedNoteTab } from "./notePanel";
 
 const tab = (chatId: number | null, projectId: number, path: string, area: "notes" | "ai_hidden" = "notes") => noteTabOf({ chatId, projectId, area, path });
 
@@ -40,5 +40,10 @@ test("AI に見せないノートのタブは、同じパスのふつうのノ�
   assert.equal(movedNoteTab({ projectId: 1, area: "notes", from: "設計", to: "x" })(hidden), hidden);
   // 置き場をまたいで動かしたら、行き先の置き場のタブに置き換える
   assert.deepEqual(movedNoteTab({ projectId: 1, area: "notes", from: "設計", to: "控え/設計", toArea: "ai_hidden" })(plain), tab(null, 1, "控え/設計/DB.md", "ai_hidden"));
-  assert.deepEqual(focusedNote({ tabs: [hidden], layout: singlePane([hidden.key], hidden.key) }), { projectId: 1, area: "ai_hidden", path: "設計/DB.md" });
+  const shown = focusedNote({ tabs: [hidden], layout: singlePane([hidden.key], hidden.key) });
+  assert.deepEqual(shown, { projectId: 1, area: "ai_hidden", path: "設計/DB.md" });
+  // 欄の選んでいる行は、プロジェクトと置き場がどちらも同じ欄だけ
+  assert.equal(shownNotePath(shown, 1, "ai_hidden"), "設計/DB.md");
+  assert.equal(shownNotePath(shown, 1, "notes"), "");
+  assert.equal(shownNotePath(null, 1, "ai_hidden"), "");
 });
