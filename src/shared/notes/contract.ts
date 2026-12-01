@@ -3,10 +3,13 @@ import { raw, route, type Contract } from "@shared/foundation/contract";
 import type { Chat, NoteAttachment } from "@shared/chat/types";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import type { TrashedResult } from "@shared/trash/types";
+import type { NoteArea } from "./areas";
 import type { NoteAiPlanBody, NoteChatBody, NoteCreateBody, NoteFromChatBody, NoteMoveBody, NoteWriteBody } from "./api";
 import type { NoteDefaults, NoteDirUsers, NoteList, NotePlan, NoteRef, NoteSearchResult } from "./types";
 
 const device = { access: "device" } as const;
+/** 置き場のクエリ（省けば notes） */
+type AreaQuery = { area?: NoteArea };
 /** ノートを指すクエリ */
 type PathQuery = { path: string };
 
@@ -18,9 +21,9 @@ export const notesContract = {
   /** すべてのプロジェクトのノートの中の文を探す（⌘K の「ノート内の文言」） */
   "GET /api/notes/search": route<never, NoteSearchResult, { q: string }>(device),
   /** フォルダとファイルの一覧（フォルダがまだなければ空） */
-  "GET /api/projects/:projectId/notes": route<never, NoteList>(device),
+  "GET /api/projects/:projectId/notes": route<never, NoteList, AreaQuery>(device),
   /** ノートの中身（なければ 404） */
-  "GET /api/projects/:projectId/note": route<never, FileContent, PathQuery>(device),
+  "GET /api/projects/:projectId/note": route<never, FileContent, PathQuery & AreaQuery>(device),
   /** HTML のノートが相対パスで読むファイル（CSS・画像・フォント。画面は <base> をここに向ける） */
   "GET /api/projects/:projectId/note/file/*": raw(device),
   /** ノートを保存する（開いたときの指紋 base_hash といまの中身が違えば 409。null なら上書き） */

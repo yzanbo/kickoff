@@ -42,8 +42,14 @@ export const COMMON_NOTES_FOLDER = "_common";
  */
 export const COMMON_WORK_FOLDER = ".common-work";
 
-/** プロジェクトのノートのフォルダ名に使わない名前（共通のフォルダ。まだ共通がなくても、あとで同じフォルダを指さないように） */
-const RESERVED_FOLDERS = [COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER];
+/**
+ * AI に見せないノートのフォルダ名（ノートの親フォルダの下。中にプロジェクトごとのフォルダ（名前はノートのフォルダ名と同じ）と、共通の分 _common を置く）。
+ * 画面の言葉・設定によらず同じ名前。プロジェクトのフォルダ名には使わない（projectNoteFolder）
+ */
+export const AI_HIDDEN_NOTES_FOLDER = "_ai-hidden";
+
+/** プロジェクトのノートのフォルダ名に使わない名前（共通のフォルダ・AI に見せないノートのフォルダ。まだなくても、あとで同じフォルダを指さないように） */
+const RESERVED_FOLDERS = [COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER, AI_HIDDEN_NOTES_FOLDER];
 
 /** taken と重ならない名前（base・base-2・base-3 …。大文字・小文字の違いは同じ名前とみなす（macOS のファイル名）） */
 export function uniqueNoteName(base: string, taken: Iterable<string>): string {
@@ -56,11 +62,12 @@ export function uniqueNoteName(base: string, taken: Iterable<string>): string {
 }
 
 /**
- * プロジェクトのノートのフォルダ名（設定の親フォルダの下）。base を使える名前にし、ほかのプロジェクト（except 以外で、別の場所 note_dir を指していないもの）の
- * フォルダ名と重なれば「名前-2」。コアが初めてノートを使ったとき・新しいプロジェクトで決める名前と、画面の新しいプロジェクトのダイアログの見込みで同じ結果にする
+ * プロジェクトのノートのフォルダ名（設定の親フォルダの下）。base を使える名前にし、ほかのプロジェクト（except 以外）のフォルダ名と重なれば「名前-2」。
+ * 別の場所（note_dir）を指すプロジェクトのフォルダ名も使用中に数える（AI に見せないノートのフォルダ名は、note_dir があってもこの名前で引くため）。
+ * コアが初めてノートを使ったとき・新しいプロジェクトで決める名前と、画面の新しいプロジェクトのダイアログの見込みで同じ結果にする
  */
-export function projectNoteFolder(base: string, projects: readonly { id: number; note_folder: string | null; note_dir: string | null }[], except?: number): string {
-  const taken = projects.filter((p) => p.id !== except && !p.note_dir).flatMap((p) => (p.note_folder ? [p.note_folder] : []));
+export function projectNoteFolder(base: string, projects: readonly { id: number; note_folder: string | null }[], except?: number): string {
+  const taken = projects.filter((p) => p.id !== except).flatMap((p) => (p.note_folder ? [p.note_folder] : []));
   // 共通のフォルダ名は使わせない（作業フォルダの名前は safeNoteName が先頭の「.」を除くので出てこないが、決まりとして数える）
   return uniqueNoteName(safeNoteName(base), [...taken, ...RESERVED_FOLDERS]);
 }

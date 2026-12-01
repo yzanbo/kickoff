@@ -13,6 +13,7 @@ import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
 import { createCommonNotes } from "./commonNotes";
 import { createNoteDirs } from "./noteDir";
+import { aiHiddenUnavailable } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
 import { NoteService, type NoteMoved, type NoteTrashed } from "./service";
 import { createNoteAi } from "./noteAi";
@@ -64,12 +65,13 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const projects = deps.projects.store;
   const publish = (e: Parameters<typeof bus.publish>[0]) => bus.publish(e);
   const dirs = createNoteDirs({ projects, notesDir: () => k.settings.get().notes_dir, defaultDir: env.defaultDir });
-  const notes = new NoteService({ dirs, projects, publish, trashBin: trash });
+  const hiddenUnavailable = () => aiHiddenUnavailable({ projects, dirs });
+  const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
   deps.settings.onUpdate(common.settingsHook);
   // ノートのフォルダの場所が変わったら、開いている文書が新しい場所を読み直すよう知らせる
-  const stopDirChanges = followNoteDirChanges({ subscribe: (fn) => bus.subscribe(fn), list: () => projects.list(), dirOf: dirs.dirOf, publish });
+  const stopDirChanges = followNoteDirChanges({ subscribe: (fn) => bus.subscribe(fn), list: () => projects.list(), dirOf: dirs.dirOf, hiddenDirOf: dirs.hiddenDirOf, publish });
   // 動かした・ゴミ箱へ入れたノートの、ノートのチャットも付け替える・一緒に入れる（一覧には 1 行。戻すと一緒に戻り、3 日たてば一緒に消える）
   notes.onMoved((e) => chat.noteChats.moved(e.project_id, e.from, e.to));
   notes.onTrashed((e) => chat.noteChats.trashed(e.project_id, e.path, e.trash_id));
@@ -95,7 +97,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   return {
     name: "notes",
     api: { dirOf: dirs.dirOf, onMoved: (fn) => notes.onMoved(fn), onTrashed: (fn) => notes.onTrashed(fn), syncCommon: common.sync },
-    routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, common, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
+    routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],
     start: () => void common.sync(),
     stop: () => {

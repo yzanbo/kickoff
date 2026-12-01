@@ -42,7 +42,7 @@ export function HtmlNotePage({
   // ノートのフォルダのほかのファイル（ページが読む CSS・画像など）が変わったら、描き直して読み直す（ファイルの口は no-cache なので、変わったものを取り直す）。
   // ほかの Markdown のノートの保存では読み直さない。このノート自体の変更は、読み直した中身が html で届いて描き直す
   useServerEvent("notes", (e) => {
-    if (e.project_id === projectId && e.path !== path && pageMayRead(e.path)) frame.current?.contentWindow?.location.reload();
+    if (e.project_id === projectId && e.area !== "ai_hidden" && e.path !== path && pageMayRead(e.path)) frame.current?.contentWindow?.location.reload();
   });
 
   const openLink = (url: string, e: { metaKey: boolean; ctrlKey: boolean }) => {

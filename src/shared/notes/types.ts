@@ -1,4 +1,5 @@
 // ノート（プロジェクトごとのノートのフォルダの中の Markdown。保存先はプロジェクトの外。設定の notes_dir の下に、プロジェクトごとのフォルダを作る）
+import type { NoteArea } from "./areas";
 
 /** ノートのフォルダの中の 1 件（パスはノートのフォルダからの相対。区切りは /） */
 export interface NoteEntry {
@@ -31,6 +32,16 @@ export interface NoteDefaults {
   common_project_id: number | null;
   /** 共通のノートを使えない理由（使えるなら null） */
   common_unavailable: CommonNotesUnavailable | null;
+  /** AI に見せないノートを使えない理由（使えるなら null） */
+  ai_hidden_unavailable: AiHiddenNotesUnavailable | null;
+}
+
+/** AI に見せないノートを使えない理由（フォルダ _ai-hidden が AI に渡す場所（プロジェクトのフォルダ・ノートのフォルダ・共通のフォルダ）と重なった） */
+export interface AiHiddenNotesUnavailable {
+  /** 画面に出す文 */
+  message: string;
+  /** フォルダが重なったプロジェクト（共通も。重なりでなければ null） */
+  project_id: number | null;
 }
 
 /** 共通のノートを使えない理由（フォルダが利用者のプロジェクトと重なった・フォルダを作れない・付け替えられない） */
@@ -52,6 +63,8 @@ export interface NoteDirUsers {
 /** ノートの中の文で見つかった行（GET /api/notes/search。⌘K の「ノート内の文言」）。text は行の文（長ければ前後を切る）、match_start / match_end は text の中の見つかった所 */
 export interface NoteSearchHit {
   project_id: number;
+  /** どの置き場のノートか */
+  area: NoteArea;
   /** ノートのフォルダからの相対パス */
   path: string;
   line: number;

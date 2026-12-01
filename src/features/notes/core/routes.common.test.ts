@@ -29,7 +29,7 @@ test("共通: 親フォルダの下に、本体の作業フォルダ .common-wor
   const project = common();
   assert.ok(project);
   assert.deepEqual([project.name, project.repo_path, project.note_dir], ["共通", work, real]);
-  assert.deepEqual(await defaults(), { default_dir: noteFake.defaultDir, common_default_dir: dir, common_project_id: project.id, common_unavailable: null });
+  assert.deepEqual(await defaults(), { default_dir: noteFake.defaultDir, common_default_dir: dir, common_project_id: project.id, common_unavailable: null, ai_hidden_unavailable: null });
   // コアが動いている間は 2 つのフォルダがいつもある（消されても、合わせ直すと作る）
   fs.rmSync(real, { recursive: true }); // test-rules-ignore: 一時フォルダの中を消して、作り直すかを見る
   fs.rmSync(work, { recursive: true }); // test-rules-ignore: 一時フォルダの中を消して、作り直すかを見る
@@ -198,7 +198,7 @@ test("ノートのフォルダの場所を変えたら（プロジェクトの�
   await api("POST /api/projects/:projectId/notes", { params: { projectId: project.id }, body: { path: "a.md", content: "a" } });
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
-  const notified = () => events.filter((e) => e.type === "notes" && e.path === null).map((e) => (e as Extract<BusEvent, { type: "notes" }>).project_id);
+  const notified = (area?: "ai_hidden") => events.filter((e) => e.type === "notes" && e.path === null && e.area === area).map((e) => (e as Extract<BusEvent, { type: "notes" }>).project_id);
   // 名前を変えただけでは知らせない
   await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { name: "改名" } });
   assert.deepEqual(notified(), []);
@@ -218,4 +218,6 @@ test("ノートのフォルダの場所を変えたら（プロジェクトの�
   events.length = 0;
   assert.equal((await call("PUT", "/api/settings", { notes_dir: tempDir() })).status, 200);
   assert.deepEqual(notified().sort(), [plain.id, common.id].sort());
+  // AI に見せないノートのフォルダは、別の場所にしたプロジェクトも親フォルダについていく（フォルダ名を決めたものと共通）
+  assert.deepEqual(notified("ai_hidden").sort(), [project.id, plain.id, common.id].sort());
 });

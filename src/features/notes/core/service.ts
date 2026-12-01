@@ -1,15 +1,19 @@
 // プロジェクトのノート（保存先はプロジェクトの外。場所は noteDir.ts）。パスはノートのフォルダからの相対で受け、フォルダの外を指さないか必ず確かめる
-// （ファイルの操作はエディタのファイルと同じ土台の folderFiles）。動かした・ゴミ箱へ入れたら onMoved・onTrashed で知らせる（ノートのチャット・DB の手順ノート）
+// （ファイルの操作はエディタのファイルと同じ土台の folderFiles）。動かした・ゴミ箱へ入れたら onMoved・onTrashed で知らせる（ノートのチャット・DB の手順ノート）。
+// 置き場（area）が ai_hidden なら AI に見せないノートのフォルダを使う（使えなければ 409）。AI に見せないノートにはノートのチャット・手順ノート・外の画像の許可が
+// 付かないので、動かしても onMoved を出さない（同じパスのふつうのノートのつながりを付け替えないように）
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
-import type { NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
+import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
+import type { NoteArea } from "@shared/notes/areas";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { NoteMovedEvent } from "@shared/notes/events";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
-import { NotFound } from "@/foundation/core/errors";
+import { Conflict, NotFound } from "@/foundation/core/errors";
 import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFiles";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import type { NoteDirs } from "./noteDir";
@@ -48,22 +52,24 @@ interface NoteServiceOptions {
   publish: (e: BusEvent) => void;
   /** Kickoff のゴミ箱（ノートを「ゴミ箱に入れる」と 3 日取っておき、元に戻せる） */
   trashBin: Pick<TrashApi, "putPath">;
+  /** AI に見せないノートを使えない理由（使えるなら null。aiHiddenNotes.ts） */
+  hiddenUnavailable(): AiHiddenNotesUnavailable | null;
 }
+
+/** 知らせに付ける置き場（ふつうのノートは省く。省けば notes と読む決まり） */
+const areaField = (area: NoteArea) => (area === "notes" ? {} : { area });
 
 export class NoteService {
   private readonly moved: ((e: NoteMoved) => void)[] = [];
   private readonly trashed: ((e: NoteTrashed) => void)[] = [];
   private readonly movedAcross: ((e: NoteMovedAcross) => void)[] = [];
-  // Kickoff の外（Finder・ほかのアプリ）での変更も知らせる見張り（消したプロジェクトのものは、次に変わったときにやめる）
-  private readonly watcher = new NoteWatcher((projectId, file) => {
-    if (!this.opts.projects.get(projectId)) this.watcher.stop(projectId);
-    else this.opts.publish({ type: "notes", project_id: projectId, path: file });
-  });
+  // Kickoff の外（Finder・ほかのアプリ）での変更も知らせる見張り（置き場ごと。消したプロジェクトのものは、次に変わったときにやめる）
+  private readonly watchers: Record<NoteArea, NoteWatcher> = { notes: this.watcherOf("notes"), ai_hidden: this.watcherOf("ai_hidden") };
   constructor(private readonly opts: NoteServiceOptions) {}
 
   /** 見張りをすべてやめる（コアを止めるとき） */
   close(): void {
-    this.watcher.close();
+    for (const watcher of Object.values(this.watchers)) watcher.close();
   }
 
   /** ノートを動かしたときに呼ぶ（登録の順に。知らせの notes より前） */
@@ -82,11 +88,11 @@ export class NoteService {
   }
 
   /** フォルダとファイルの一覧（隠しファイル・リンクは除く。フォルダがまだなければ空） */
-  async list(project: Project): Promise<NoteList> {
-    const dir = this.opts.dirs.dirOf(project);
+  async list(project: Project, area: NoteArea = "notes"): Promise<NoteList> {
+    const dir = this.dirFor(project, area, false);
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
-    if (exists) this.watcher.watch(project.id, dir);
+    if (exists) this.watchers[area].watch(project.id, dir);
     const entries: NoteEntry[] = [];
     let truncated = false;
     const walk = async (rel: string) => {
@@ -109,27 +115,35 @@ export class NoteService {
   }
 
   /**
-   * すべてのプロジェクト（アーカイブしたものを除く）のノートの中の文を探す（⌘K の「ノート内の文言」）。
+   * すべてのプロジェクト（アーカイブしたものを除く）のノートと AI に見せないノート（使えるときだけ）の中の文を探す（⌘K の「ノート内の文言」。人の画面だけの口で、AI には渡さない）。
    * まだノートのフォルダを決めていないプロジェクトは探さない（探すだけでフォルダ名を決めないように）。同じフォルダを指すプロジェクトは 1 回だけ
    */
   async search(query: string): Promise<NoteSearchResult> {
     const seen = new Set<string>();
-    const sources: { projectId: number; dir: string; files: string[] }[] = [];
+    const sources: Parameters<typeof searchNoteTexts>[0][number][] = [];
+    const hidden = this.opts.hiddenUnavailable() === null;
     for (const project of this.opts.projects.list()) {
-      if (project.archived_at || (!project.note_dir && !project.note_folder)) continue;
-      const real = realPathLoose(this.opts.dirs.dirOf(project));
-      if (seen.has(real)) continue;
-      seen.add(real);
-      const list = await this.list(project);
-      if (list.exists) sources.push({ projectId: project.id, dir: list.dir, files: list.entries.filter((e) => !e.dir).map((e) => e.path) });
+      if (project.archived_at) continue;
+      const areas: NoteArea[] = [
+        ...(project.note_dir || project.note_folder ? ["notes" as const] : []),
+        // AI に見せないノートのフォルダ名は note_folder（共通は決まった名前）
+        ...(hidden && (project.note_folder || isCommonProject(project)) ? ["ai_hidden" as const] : []),
+      ];
+      for (const area of areas) {
+        const real = realPathLoose(this.dirFor(project, area, false));
+        if (seen.has(real)) continue;
+        seen.add(real);
+        const list = await this.list(project, area);
+        if (list.exists) sources.push({ projectId: project.id, area, dir: list.dir, files: list.entries.filter((e) => !e.dir).map((e) => e.path) });
+      }
     }
     return searchNoteTexts(sources, query);
   }
 
   /** ノートの中身（なければ 404） */
-  async read(project: Project, file: string): Promise<FileContent> {
-    const dir = await this.existingDir(project);
-    this.watcher.watch(project.id, dir);
+  async read(project: Project, file: string, area: NoteArea = "notes"): Promise<FileContent> {
+    const dir = await this.existingDir(project, false, area);
+    this.watchers[area].watch(project.id, dir);
     return noteFiles(dir).read(file);
   }
 
@@ -140,28 +154,28 @@ export class NoteService {
   }
 
   /** ノートを保存する（開いたときの指紋 baseHash といまの中身が違えば 409。null なら上書き） */
-  async write(project: Project, file: string, content: string, baseHash: string | null): Promise<SavedFile> {
-    const saved = await noteFiles(await this.existingDir(project, true)).write(file, content, baseHash);
-    this.changed(project, file);
+  async write(project: Project, file: string, content: string, baseHash: string | null, area: NoteArea = "notes"): Promise<SavedFile> {
+    const saved = await noteFiles(await this.existingDir(project, true, area)).write(file, content, baseHash);
+    this.changed(project, file, {}, area);
     return saved;
   }
 
   /** 新しいノート・フォルダを作る（同じ名前があれば 409。途中のフォルダも作る。いまある途中のフォルダのリンクが外を指せば 400） */
-  async create(project: Project, file: string, kind: { dir: boolean; content?: string }): Promise<NoteRef> {
+  async create(project: Project, file: string, kind: { dir: boolean; content?: string }, area: NoteArea = "notes"): Promise<NoteRef> {
     // ノートのフォルダがまだなければ作る
-    const dir = this.opts.dirs.ensureNoteDir(project);
+    const dir = this.dirFor(project, area, true);
     await fs.mkdir(dir, { recursive: true });
     await noteFiles(dir).create(file, kind);
-    this.changed(project, file);
+    this.changed(project, file, {}, area);
     return { path: file };
   }
 
   /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409） */
-  async move(project: Project, from: string, to: string): Promise<NoteRef> {
-    await noteFiles(await this.existingDir(project, true)).move(from, to);
+  async move(project: Project, from: string, to: string, area: NoteArea = "notes"): Promise<NoteRef> {
+    await noteFiles(await this.existingDir(project, true, area)).move(from, to);
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
-    for (const fn of this.moved) fn({ project_id: project.id, from, to });
-    this.changed(project, to, { moved: { from, to, to_project_id: project.id } });
+    if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to });
+    this.changed(project, to, { moved: { from, to, to_project_id: project.id } }, area);
     return { path: to };
   }
 
@@ -190,16 +204,34 @@ export class NoteService {
     return item.id;
   }
 
-  /** ノートのフォルダ（なければ 404。write なら書く前なのでフォルダ名を決めて覚える） */
-  private async existingDir(project: Project, write = false): Promise<string> {
-    const dir = write ? this.opts.dirs.ensureNoteDir(project) : this.opts.dirs.dirOf(project);
+  /** 置き場のフォルダ（write なら書く前なのでフォルダ名を決めて覚える）。AI に見せないノートを使えなければ 409 */
+  private dirFor(project: Project, area: NoteArea, write: boolean): string {
+    const { dirs } = this.opts;
+    if (area === "notes") return write ? dirs.ensureNoteDir(project) : dirs.dirOf(project);
+    const unavailable = this.opts.hiddenUnavailable();
+    if (unavailable) throw new Conflict(unavailable.message);
+    return write ? dirs.ensureHiddenDir(project) : dirs.hiddenDirOf(project);
+  }
+
+  /** 置き場のフォルダ（なければ 404） */
+  private async existingDir(project: Project, write = false, area: NoteArea = "notes"): Promise<string> {
+    const dir = this.dirFor(project, area, write);
     if (!(await isDirectory(dir))) throw new NotFound("ノートのフォルダがありません");
     return dir;
   }
 
+  /** 置き場ごとの見張り（変わったら、その置き場の知らせを出す） */
+  private watcherOf(area: NoteArea): NoteWatcher {
+    const watcher: NoteWatcher = new NoteWatcher((projectId, file) => {
+      if (!this.opts.projects.get(projectId)) watcher.stop(projectId);
+      else this.opts.publish({ type: "notes", project_id: projectId, path: file, ...areaField(area) });
+    });
+    return watcher;
+  }
+
   /** 知らせる（動かした・ゴミ箱に入れたときは、その中身も付ける。画面が開いているノート・書きかけを付け替える・片付けるため） */
-  private changed(project: Project, file: string | null, detail: { moved?: NoteMovedEvent; trashed?: string } = {}) {
-    this.opts.publish({ type: "notes", project_id: project.id, path: file, ...detail });
+  private changed(project: Project, file: string | null, detail: { moved?: NoteMovedEvent; trashed?: string } = {}, area: NoteArea = "notes") {
+    this.opts.publish({ type: "notes", project_id: project.id, path: file, ...detail, ...areaField(area) });
   }
 }
 

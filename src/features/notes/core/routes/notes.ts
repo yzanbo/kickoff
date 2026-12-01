@@ -1,13 +1,16 @@
 // プロジェクトのノートの受け口（取り決めは @shared/notes/contract.ts。どれも端末にも開く）: 一覧・中身・保存・作成・名前の変更と移動・ゴミ箱・
-// チャットの文から作る・ノートのチャットを始める・AI のフォルダの整理案（動かさない）。パスはノートのフォルダからの相対
+// チャットの文から作る・ノートのチャットを始める・AI のフォルダの整理案（動かさない）。パスはノートのフォルダからの相対。
+// 一覧・中身・保存・作成・名前の変更は置き場（area。省けば notes）を受ける。AI に見せないノートは AI と関わらない場所なので、ノートのチャットは作らせない
 import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
 import type { NoteAiPlanBody, NoteChatBody, NoteCreateBody, NoteFromChatBody, NoteMoveBody, NoteWriteBody } from "@shared/notes/api";
 import { noteKindOf } from "@shared/notes/kinds";
+import { NOTE_AREAS, NOTE_AREA_LABELS } from "@shared/notes/areas";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
 import type { UploadStore } from "@/features/attachments/core/index";
-import { Invalid } from "@/foundation/core/errors";
+import { Conflict, Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { assetResponse, decodeSegments } from "@/foundation/core/http/assets";
 import { CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "@/features/chat/core/index";
@@ -25,10 +28,12 @@ const ASSET_PREFIX = /^\/api\/projects\/[^/]+\/note\/file\//;
 /** ノートの中身の上限（文字） */
 const MAX_NOTE_CHARS = 5_000_000;
 
+/** 置き場（省けば notes） */
+const area = z.enum(NOTE_AREAS).optional();
 const pathQuery = z.object({ path: repoPath });
-const writeSchema = z.object({ path: repoPath, content: z.string().max(MAX_NOTE_CHARS), base_hash: z.string().max(100).nullable() }) satisfies z.ZodType<NoteWriteBody>;
-const createSchema = z.object({ path: repoPath, dir: z.boolean().optional(), content: z.string().max(MAX_NOTE_CHARS).optional() }) satisfies z.ZodType<NoteCreateBody>;
-const moveSchema = z.object({ from: repoPath, to: repoPath, to_project_id: z.number().int().positive().optional() }) satisfies z.ZodType<NoteMoveBody>;
+const writeSchema = z.object({ path: repoPath, content: z.string().max(MAX_NOTE_CHARS), base_hash: z.string().max(100).nullable(), area }) satisfies z.ZodType<NoteWriteBody>;
+const createSchema = z.object({ path: repoPath, dir: z.boolean().optional(), content: z.string().max(MAX_NOTE_CHARS).optional(), area }) satisfies z.ZodType<NoteCreateBody>;
+const moveSchema = z.object({ from: repoPath, to: repoPath, to_project_id: z.number().int().positive().optional(), area }) satisfies z.ZodType<NoteMoveBody>;
 const fromChatSchema = z.object({
   chat_id: z.number().int().positive(),
   text: z.string().trim().min(1).max(MAX_NOTE_SOURCE_CHARS),
@@ -39,7 +44,7 @@ const fromChatSchema = z.object({
 }) satisfies z.ZodType<NoteFromChatBody>;
 const aiPlanSchema = z.object({ instruction: z.string().trim().min(1).max(2000).nullable() }) satisfies z.ZodType<NoteAiPlanBody>;
 /** ノートのチャットの最初の指示（どのノートについてのチャットか） */
-const noteChatSchema = z.object({ ...messageShape, path: repoPath }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
+const noteChatSchema = z.object({ ...messageShape, path: repoPath, area }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
 /** * は受け口が URL の生のパスから読む（Hono が解いたあとの形だと %2F・%25 を取り違える） */
 const rawRest: Param<string> = { parse: (raw) => raw };
 
@@ -51,24 +56,32 @@ export interface NoteRouteDeps {
   /** 動かす（行き先がほかの欄なら、ノートのチャットごと） */
   transfer: NoteTransfer;
   common: Pick<CommonNotes, "defaultDir" | "project" | "unavailable">;
+  /** AI に見せないノートを使えない理由（使えるなら null） */
+  hiddenUnavailable(): AiHiddenNotesUnavailable | null;
   ai: ReturnType<typeof createNoteAi>;
   chat: ReturnType<typeof createNoteChat>;
   uploads: UploadStore;
 }
 
-export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, common, ai, chat, uploads }: NoteRouteDeps) {
+export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
   return implement(notesContract, {
     context: { projectId: projectParam, "*": rawRest },
     "GET /api/notes/defaults": {
-      run: () => ({ default_dir: dirs.defaultDir, common_default_dir: common.defaultDir(), common_project_id: common.project()?.id ?? null, common_unavailable: common.unavailable() }),
+      run: () => ({
+        default_dir: dirs.defaultDir,
+        common_default_dir: common.defaultDir(),
+        common_project_id: common.project()?.id ?? null,
+        common_unavailable: common.unavailable(),
+        ai_hidden_unavailable: hiddenUnavailable(),
+      }),
     },
     "GET /api/notes/users": {
       query: z.object({ path: folderPath, except: optionalId }),
       run: ({ query }) => ({ project_ids: dirs.usersOf(query.path, query.except).map((p) => p.id) }),
     },
     "GET /api/notes/search": { query: z.object({ q: z.string().max(200).default("") }), run: ({ query }) => notes.search(query.q) },
-    "GET /api/projects/:projectId/notes": { run: ({ projectId: project }) => notes.list(project) },
-    "GET /api/projects/:projectId/note": { query: pathQuery, run: ({ projectId: project, query }) => notes.read(project, query.path) },
+    "GET /api/projects/:projectId/notes": { query: z.object({ area }), run: ({ projectId: project, query }) => notes.list(project, query.area) },
+    "GET /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: ({ projectId: project, query }) => notes.read(project, query.path, query.area) },
     // 中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける
     "GET /api/projects/:projectId/note/file/*": {
       run: async ({ projectId: project, raw: c }) => {
@@ -76,9 +89,17 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, com
         return assetResponse(c, file, await notes.asset(project, file));
       },
     },
-    "PUT /api/projects/:projectId/note": { body: writeSchema, run: ({ projectId: project, body }) => notes.write(project, body.path, body.content, body.base_hash) },
-    "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }) },
-    "POST /api/projects/:projectId/notes/move": { body: moveSchema, run: ({ projectId: project, body }) => transfer(project, body.from, body.to_project_id ?? project.id, body.to) },
+    "PUT /api/projects/:projectId/note": { body: writeSchema, run: ({ projectId: project, body }) => notes.write(project, body.path, body.content, body.base_hash, body.area) },
+    "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area) },
+    "POST /api/projects/:projectId/notes/move": {
+      body: moveSchema,
+      run: ({ projectId: project, body }) => {
+        if (body.area !== "ai_hidden") return transfer(project, body.from, body.to_project_id ?? project.id, body.to);
+        // AI に見せないノートは同じプロジェクトの中だけで名前を変える・動かす（ほかの欄へ動かす口は、ノートのチャットを移すふつうのノートのもの）
+        if ((body.to_project_id ?? project.id) !== project.id) throw new Invalid(`${NOTE_AREA_LABELS.ai_hidden}は、同じプロジェクトの${NOTE_AREA_LABELS.ai_hidden}の中だけで動かせます`);
+        return notes.move(project, body.from, body.to, "ai_hidden");
+      },
+    },
     "DELETE /api/projects/:projectId/note": { query: pathQuery, run: async ({ projectId: project, query }) => ({ trash_id: await notes.trash(project, query.path) }) },
     // 送るときは写しと元のノートのパスを AI に伝える
     "POST /api/projects/:projectId/note/snapshot": {
@@ -88,7 +109,13 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, com
         return uploads.saveNoteSnapshot({ note: body.path, mime: noteKindOf(body.path) === "html" ? "text/html" : "text/markdown", bytes });
       },
     },
-    "POST /api/projects/:projectId/note/chat": { body: noteChatSchema, run: ({ projectId: project, body }) => chat.startChat(project, body) },
+    "POST /api/projects/:projectId/note/chat": {
+      body: noteChatSchema,
+      run: ({ projectId: project, body }) => {
+        if (body.area === "ai_hidden") throw new Conflict(`${NOTE_AREA_LABELS.ai_hidden}には、ノートのチャットを作れません（AI に中身を読ませないため）`);
+        return chat.startChat(project, body);
+      },
+    },
     "POST /api/projects/:projectId/notes/ai-plan": { body: aiPlanSchema, run: ({ projectId: project, body }) => ai.aiPlan(project, body.instruction) },
     // 足したら 200（alsoStatus）、作ったら 201
     "POST /api/projects/:projectId/notes/from-chat": {

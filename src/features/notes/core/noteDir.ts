@@ -1,7 +1,9 @@
-// プロジェクトのノートのフォルダの場所（設定の notes_dir（なければ既定）の下の、プロジェクトごとのフォルダ。プロジェクトだけ別の場所にもできる）。
-// 読むだけではフォルダ名を決めない（決めて覚えるのは書く前の ensureNoteDir）
+// プロジェクトのノートのフォルダの場所（設定の notes_dir（なければ既定）の下の、プロジェクトごとのフォルダ。プロジェクトだけ別の場所にもできる）と、
+// AI に見せないノートのフォルダ（親フォルダの下の _ai-hidden/<ノートのフォルダ名>。共通は _ai-hidden/_common）。
+// 読むだけではフォルダ名を決めない（決めて覚えるのは書く前の ensureNoteDir・ensureHiddenDir）
 import path from "node:path";
-import { projectNoteFolder } from "@shared/notes/names";
+import { AI_HIDDEN_NOTES_FOLDER, COMMON_NOTES_FOLDER, projectNoteFolder } from "@shared/notes/names";
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { expandHome, realPathLoose } from "@/foundation/core/system/paths";
@@ -21,6 +23,12 @@ export interface NoteDirs {
   usersOf(dir: string, except?: number): Project[];
   /** usersOf を何度も引く口（プロジェクトの一覧と、それぞれのノートのフォルダの実体は 1 回だけ作る） */
   noteDirOwners(except?: number): (dir: string) => Project[];
+  /** AI に見せないノートのフォルダをまとめるフォルダ（親フォルダの下の _ai-hidden） */
+  hiddenRoot(): string;
+  /** プロジェクトの AI に見せないノートのフォルダ（フォルダ名をまだ決めていなければ、決めるならこうなるフォルダ。覚えない） */
+  hiddenDirOf(project: Project): string;
+  /** 書く前に: フォルダ名（note_folder）をまだ決めていなければ決めて覚え、AI に見せないノートのフォルダを返す（note_dir のプロジェクトも名前を決める） */
+  ensureHiddenDir(project: Project): string;
 }
 
 export function createNoteDirs(d: { projects: Pick<ProjectStore, "get" | "list" | "trashed" | "update">; notesDir(): string | null; defaultDir: string }): NoteDirs {
@@ -32,6 +40,9 @@ export function createNoteDirs(d: { projects: Pick<ProjectStore, "get" | "list" 
   const dirIn = (project: Project, root: string, known?: () => Project[]) =>
     project.note_dir ? expandHome(project.note_dir) : path.join(root, project.note_folder ?? plannedFolder(project, known));
   const dirOf = (project: Project) => dirIn(project, rootDir());
+  const hiddenRoot = () => path.join(rootDir(), AI_HIDDEN_NOTES_FOLDER);
+  // 共通の分は決まった名前（projectNoteFolder が予約するので、利用者のプロジェクトのフォルダ名とは重ならない）
+  const hiddenDirOf = (project: Project) => path.join(hiddenRoot(), isCommonProject(project) ? COMMON_NOTES_FOLDER : (project.note_folder ?? plannedFolder(project)));
   const noteDirOwners = (except?: number) => {
     const root = rootDir();
     const owners = d.projects.list().flatMap((p) => {
@@ -60,5 +71,12 @@ export function createNoteDirs(d: { projects: Pick<ProjectStore, "get" | "list" 
       return dirOf(d.projects.get(project.id) ?? current);
     },
     usersOf: (dir, except) => noteDirOwners(except)(dir),
+    hiddenRoot,
+    hiddenDirOf,
+    ensureHiddenDir(project) {
+      const current = d.projects.get(project.id) ?? project;
+      if (!isCommonProject(current) && !current.note_folder) d.projects.update(current.id, { note_folder: plannedFolder(current) });
+      return hiddenDirOf(d.projects.get(project.id) ?? current);
+    },
   };
 }
