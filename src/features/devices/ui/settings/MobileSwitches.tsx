@@ -29,7 +29,7 @@ export function MobileSwitches({ switches }: { switches: ReturnType<typeof useMo
             ? loginItem.reason
             : !inDesktopApp()
               ? "Mac のアプリの Kickoff で選べます。"
-              : "オフだと、Mac を再起動したあとは Kickoff を開くまでスマホから届きません。オンにすると、ログインしたときに窓を出さずに裏で起動します。MacBook はふたを閉じると眠り、その間は届きません（電源と外部ディスプレイをつないでいるときを除く）。"
+              : "オフだと、Mac を再起動したあとは Kickoff を開くまでスマホから届きません。オンにすると、ログインしたときに Kickoff を起動します。MacBook はふたを閉じると眠り、その間は届きません（電源と外部ディスプレイをつないでいるときを除く）。"
         }
         checked={loginItem?.openAtLogin ?? false}
         disabled={!loginItem?.available || action.busy !== null}

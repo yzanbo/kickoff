@@ -6,7 +6,7 @@ import { desktopPlatform } from "@/foundation/desktop/platform/index";
 import { reapplyDockIcon } from "./dockIcon";
 import { createDockPresence } from "./dockPresenceRules";
 
-/** 窓を数え始める（起動のときに窓を作るかを決めたあとに 1 回。窓がなければ = ログイン時の起動、すぐ Dock から消す） */
+/** 窓を数え始める（起動のときに窓を作るかを決めたあとに 1 回。窓がなければすぐ Dock から消す） */
 export function watchDockPresence() {
   const dock = desktopPlatform.dock;
   if (!dock) return;

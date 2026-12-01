@@ -1,5 +1,5 @@
 // ログイン時に起動する（設定の「スマホ連携」で選ぶ。既定はオフ）。値は OS の設定をそのまま読み、DB には持たない。
-// ログイン時に起動したときは、窓を出さずに裏で動かす（Dock を押せば出る。index.ts）
+// ログイン時に起動したときも、自分で起動したときと同じく窓を出す（index.ts）
 import { app } from "electron";
 import type { LoginItemState } from "@shared/foundation/ipc";
 import type { IpcHandlers } from "@/foundation/desktop/ipc/register";
@@ -10,7 +10,7 @@ function loginItemState(): LoginItemState {
   return { openAtLogin: app.getLoginItemSettings().openAtLogin, available: true, reason: null };
 }
 
-/** ログイン時に起動して開いたか（窓を出さずに裏で動かすため。macOS） */
+/** ログイン時に起動して開いたか（起動の記録に残すため。macOS） */
 export const openedAtLogin = (): boolean => app.isPackaged && app.getLoginItemSettings().wasOpenedAtLogin === true;
 
 export const loginItemHandlers: IpcHandlers["loginItem"] = {

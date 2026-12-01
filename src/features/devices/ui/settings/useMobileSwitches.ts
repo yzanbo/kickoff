@@ -49,7 +49,7 @@ export function useMobileSwitches() {
     if (!ok || !on || !loginItem?.available || loginItem.openAtLogin) return;
     const also = await confirm({
       title: "ログイン時に Kickoff を起動しますか？",
-      message: "オフのままだと、Mac を再起動したあとは Kickoff を開くまでスマホから届きません。オンにすると、ログインしたときに窓を出さずに裏で起動します。",
+      message: "オフのままだと、Mac を再起動したあとは Kickoff を開くまでスマホから届きません。オンにすると、ログインしたときに Kickoff を起動します。",
       confirmLabel: "オンにする",
     });
     if (also) await setLogin(true);
