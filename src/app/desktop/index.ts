@@ -8,6 +8,7 @@ import { createCoreProcess } from "@/foundation/desktop/app/coreHost";
 import type { CoreProcess } from "@/foundation/desktop/app/coreProcess";
 import { seedDevDataOnce, setupEnvironment } from "@/foundation/desktop/app/environment";
 import { registerShutdown } from "@/foundation/desktop/app/shutdown";
+import { watchDockPresence } from "@/foundation/desktop/app/dockPresence";
 import { startKeepAwake } from "@/foundation/desktop/app/keepAwake";
 import { openedAtLogin } from "@/foundation/desktop/app/loginItem";
 import { logLaunch, startupLog, watchChildProcesses } from "@/foundation/desktop/app/startupLog";
@@ -94,9 +95,11 @@ async function start() {
     }),
     ...parts.map((part) => part.beforeLoad?.()),
   ]).then(() => {});
-  // ログイン時に起動したときは窓を出さずに裏で動かす（スマホから届くように本体だけ起こしておく。Dock を押せば activate で出る）
+  // ログイン時に起動したときは窓を出さずに裏で動かす（スマホから届くように本体だけ起こしておく。メニューバーの項目から開ける）
   if (openedAtLogin()) startupLog("ログイン時に起動したので、窓を出さずに動かします");
   else openMainWindow(url, session);
+  // 窓を閉じきったら Dock から消し、開いたら戻す（窓を出さずに起動したときは、ここで消える）
+  watchDockPresence();
   try {
     const r = await ready;
     // コアのプロセスの段階（epoch ms。起動の時刻の 1 行に出す）
@@ -121,7 +124,7 @@ async function start() {
   startKeepAwake(coreProcess);
   // 内蔵ターミナルのシェルはコアで動き、画面はコアの WebSocket でつなぐ。画面が消えたら、その画面のシェルを止める（terminal/terminals.ts）
   setTerminalCloser((owner) => void coreProcess.call("terminal.closeOwnedBy", owner).catch(() => {}));
-  // Mac では、ウィンドウを閉じたあとに Dock を押したら作り直す（終了の片付け中は作らない）
+  // Mac では、ウィンドウを閉じたあとにもう一度起動された（Finder・Spotlight）ら作り直す（Dock は窓を開くと戻る。終了の片付け中は作らない）
   app.on("activate", () => {
     if (!isQuitting() && BrowserWindow.getAllWindows().length === 0) openMainWindow(url);
   });

@@ -1,8 +1,18 @@
 // メインプロセスの OS ごとに違う処理の口（デスクトップのアプリだけで使うもの。コアと共通のものは core/platform の HostPlatform）
 import type { ExternalBrowserId, ExternalTerminalId } from "@shared/foundation/ipc";
 
+/** アプリの Dock のアイコン（⌘Tab にも出る）の出し入れ */
+export interface AppDock {
+  isVisible(): boolean;
+  /** 出す（出し終わったら解決） */
+  show(): Promise<void>;
+  hide(): void;
+}
+
 /** メインプロセスの OS ごとに違う処理 */
 export interface DesktopPlatform {
+  /** Dock の出し入れ（窓を閉じきったら消し、開いたら戻す。Dock のない OS は null） */
+  dock: AppDock | null;
   /** 入っている外部のターミナル */
   installedTerminals: () => ExternalTerminalId[];
   /** 外部のターミナルでフォルダを開く */
