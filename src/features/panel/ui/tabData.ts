@@ -66,7 +66,7 @@ export const fileTab = ({ chatId, projectId, worktree, path, line }: Omit<TabOf<
 
 /**
  * ノートのタブのキー（同じノートは、その欄に 1 つのタブ）。置き場（ふつうのノートは省く）があれば「.<置き場>/」を挟み、同じパスのふつうのノートと別のタブにする
- * （ノートのパスは「.」で始まる名前を持てないので重ならない）
+ * （ノートのパスは「.」で始まる名前を持てないので重ならない。notes の noteKeyPath と同じ頭。panel は notes より下の機能なので読まずに同じ決まりで書く）
  */
 const noteTabKey = (projectId: number, area: TabOf<"note">["area"], path: string) => `note:${projectId}:${area ? `.${area}/` : ""}${path}`;
 

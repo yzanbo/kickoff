@@ -6,7 +6,7 @@ import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
 import type { NoteAiPlanBody, NoteChatBody, NoteCreateBody, NoteFromChatBody, NoteMoveBody, NoteWriteBody } from "@shared/notes/api";
 import { noteKindOf } from "@shared/notes/kinds";
-import { HIDE_NOTE_CHATS, NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
+import { areaOrNotes, HIDE_NOTE_CHATS, NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
@@ -21,6 +21,7 @@ import type { NoteDirs } from "@/features/notes/core/noteDir";
 import type { NoteService } from "@/features/notes/core/service";
 import type { NoteTransfer } from "@/features/notes/core/noteTransfer";
 import type { NoteAreaMove } from "@/features/notes/core/noteAreaMove";
+import { AI_HIDDEN_ATTACH_DENIED } from "@/features/notes/core/aiHiddenNotes";
 import { MAX_NOTE_SOURCE_CHARS, type createNoteAi } from "@/features/notes/core/noteAi";
 import type { createNoteChat } from "@/features/notes/core/noteChat";
 
@@ -107,7 +108,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
     "POST /api/projects/:projectId/notes/move": {
       body: moveSchema,
       run: ({ projectId: project, body }) => {
-        const fromArea = body.area ?? "notes";
+        const fromArea = areaOrNotes(body.area);
         const toArea = body.to_area ?? fromArea;
         const sameProject = (body.to_project_id ?? project.id) === project.id;
         if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, body.to_project_id ?? project.id, body.to);
@@ -122,7 +123,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
     "POST /api/projects/:projectId/note/snapshot": {
       body: z.object({ path: notePathSchema, area }),
       run: async ({ projectId: project, body }) => {
-        if (body.area === "ai_hidden") throw new Conflict(`${NOTE_AREA_LABELS.ai_hidden}は、チャットに添付できません（AI に中身を読ませないため）`);
+        if (body.area === "ai_hidden") throw new Conflict(AI_HIDDEN_ATTACH_DENIED);
         const bytes = await notes.asset(project, body.path);
         return uploads.saveNoteSnapshot({ note: body.path, mime: noteKindOf(body.path) === "html" ? "text/html" : "text/markdown", bytes });
       },

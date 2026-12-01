@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canDropNotes, canTransferNotes, createOncePerMove, crossMoves, foldersAfterTransfer, noteMoveKey } from "./noteMoveModel";
+import { canDropNotes, canTransferNotes, createOncePerMove, crossMoves, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
 
 const notes = (projectId: number) => ({ projectId, area: "notes" }) as const;
 const hidden = (projectId: number) => ({ projectId, area: "ai_hidden" }) as const;
@@ -46,6 +46,13 @@ test("foldersAfterTransfer: 元の欄からは動かしたものと中を外し�
   // 覚えのパスは置き場を含めた noteKeyPath。AI に見せないノートの根（.ai_hidden）は開くフォルダに入れない
   const hiddenNext = foldersAfterTransfer([".ai_hidden/控え", ".ai_hidden/控え/x"], [], ".ai_hidden/控え", ".ai_hidden/受け/控え");
   assert.deepEqual(hiddenNext.to, [".ai_hidden/受け/控え", ".ai_hidden/受け/控え/x", ".ai_hidden/受け"]);
+});
+
+test("foldersShowing: ノートを見せる親のフォルダを同じ置き場のキーで返し、置き場の根は入れない", () => {
+  assert.deepEqual(foldersShowing("設計/DB/表.md"), ["設計", "設計/DB"]);
+  assert.deepEqual(foldersShowing(".ai_hidden/控え/銀行.md"), [".ai_hidden/控え"]);
+  assert.deepEqual(foldersShowing(".ai_hidden/鍵.md"), []);
+  assert.deepEqual(foldersShowing("メモ.md"), []);
 });
 
 test("createOncePerMove: 同じ動かしを画面の操作の直後とコアの知らせから受けても、先の 1 回だけ通す（違う動かしは別々に通す）", () => {
