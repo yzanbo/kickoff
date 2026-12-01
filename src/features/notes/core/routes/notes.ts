@@ -110,10 +110,10 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       run: ({ projectId: project, body }) => {
         const fromArea = areaOrNotes(body.area);
         const toArea = body.to_area ?? fromArea;
-        const sameProject = (body.to_project_id ?? project.id) === project.id;
-        if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, body.to_project_id ?? project.id, body.to);
+        const toProjectId = body.to_project_id ?? project.id;
+        if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, toProjectId, body.to);
         // AI に見せないノートは同じプロジェクトの中だけで動かす（ほかの欄へ動かす口は、ノートのチャットを移すふつうのノートのもの）
-        if (!sameProject) throw new Invalid(`${NOTE_AREA_LABELS.ai_hidden}は、同じプロジェクトの中だけで動かせます`);
+        if (toProjectId !== project.id) throw new Invalid(`${NOTE_AREA_LABELS.ai_hidden}は、同じプロジェクトの中だけで動かせます`);
         if (fromArea === toArea) return notes.move(project, body.from, body.to, fromArea);
         return areaMove(project, { from: body.from, fromArea, to: body.to, toArea, noteChats: body.note_chats });
       },

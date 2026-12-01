@@ -61,13 +61,12 @@ test("ノート: 共通のチャットはアーカイブしていない利用者
   assert.deepEqual(inProject.readableDirs, [dirOf({ id: 2 }), dirOf(common)]);
 });
 
-
 test("ノート: AI に見せないノートの場所は、プロジェクトのチャット・共通のチャット・ノートのチャットのどれでも読ませない場所に出し、読める・書ける場所とプロンプトに入れない", async () => {
   const root = tempDir();
   const hidden = path.join(root, "_ai-hidden");
   const common = makeProject(1, { kind: "common" });
   const projects = [common, makeProject(2)];
-  // 共通のノートのフォルダを親フォルダそのものにした（_ai-hidden を中に持つ）ときも、読ませない場所は出す
+  // 共通のノートのフォルダが _ai-hidden を中に持つ（重なって使えない）ときも、読ませない場所は出す
   const dirOf = (p: { id: number }) => (p.id === 1 ? root : path.join(root, `n${p.id}`));
   fs.mkdirSync(dirOf({ id: 2 }), { recursive: true });
   const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [hidden], publish: () => {} });

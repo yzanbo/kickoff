@@ -6,8 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
-import { areaField, type NoteArea } from "@shared/notes/areas";
-import { isCommonProject } from "@shared/projects/kinds";
+import { areaField, NOTE_AREAS, type NoteArea } from "@shared/notes/areas";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { NoteMovedEvent } from "@shared/notes/events";
@@ -16,7 +15,7 @@ import type { ProjectStore } from "@/features/projects/core/index";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFiles";
 import { realPathLoose } from "@/foundation/core/system/paths";
-import type { NoteDirs } from "./noteDir";
+import { areaDirDecided, type NoteDirs } from "./noteDir";
 import { searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
 
@@ -125,12 +124,8 @@ export class NoteService {
     const hidden = this.opts.hiddenUnavailable() === null;
     for (const project of this.opts.projects.list()) {
       if (project.archived_at) continue;
-      const areas: NoteArea[] = [
-        ...(project.note_dir || project.note_folder ? ["notes" as const] : []),
-        // AI に見せないノートのフォルダ名は note_folder（共通は決まった名前）
-        ...(hidden && (project.note_folder || isCommonProject(project)) ? ["ai_hidden" as const] : []),
-      ];
-      for (const area of areas) {
+      for (const area of NOTE_AREAS) {
+        if (!areaDirDecided(project, area) || (area === "ai_hidden" && !hidden)) continue;
         // 使えるかは上で 1 回だけ確かめたので、プロジェクトごとに確かめ直さない（dirFor・list は毎回確かめる）
         const dir = this.peekDirOf(project, area);
         const real = realPathLoose(dir);
@@ -228,11 +223,10 @@ export class NoteService {
 
   /** 置き場のフォルダ（write なら書く前なのでフォルダ名を決めて覚える）。AI に見せないノートを使えなければ 409 */
   private dirFor(project: Project, area: NoteArea, write: boolean): string {
-    const { dirs } = this.opts;
-    if (area === "notes") return write ? dirs.ensureNoteDir(project) : dirs.dirOf(project);
-    const unavailable = this.opts.hiddenUnavailable();
+    const unavailable = area === "ai_hidden" ? this.opts.hiddenUnavailable() : null;
     if (unavailable) throw new Conflict(unavailable.message);
-    return write ? dirs.ensureHiddenDir(project) : dirs.hiddenDirOf(project);
+    if (!write) return this.peekDirOf(project, area);
+    return area === "notes" ? this.opts.dirs.ensureNoteDir(project) : this.opts.dirs.ensureHiddenDir(project);
   }
 
   /** 置き場のフォルダ（読むだけ。AI に見せないノートを使えるかは確かめない） */
