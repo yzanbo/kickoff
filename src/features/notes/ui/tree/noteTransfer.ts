@@ -27,11 +27,11 @@ const confirmShow = (paths: readonly string[]) =>
 async function askNoteChats(path: string): Promise<HideNoteChats | null> {
   const picked = await confirm({
     title: `「${baseName(path)}」にはノートのチャットがあります`,
-    message: `${HIDDEN}にはノートのチャットを置けないので、チャットをノートから外します。ふつうのチャットとして残すと、会話に入ったノートの中身はそのまま残り、そのチャットの AI から読めます。`,
+    message: `${HIDDEN}にはノートのチャットを置けないので、チャットをノートから外します。ゴミ箱へ入れたチャットは 3 日のうちなら戻せます（戻すとふつうのチャット）。ふつうのチャットとして残すと、会話に入ったノートの中身はそのまま残り、そのチャットの AI から読めます。`,
     select: {
       label: "ノートのチャット",
       options: [
-        { value: "trash", label: "チャットも一緒にゴミ箱へ（3 日のうちなら戻せます）" },
+        { value: "trash", label: "チャットも一緒にゴミ箱へ" },
         { value: "keep", label: "ふつうのチャットとして残す" },
       ],
       initial: "trash",

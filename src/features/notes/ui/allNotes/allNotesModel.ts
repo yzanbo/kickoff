@@ -10,10 +10,8 @@ export const ALL_NOTES_FOLD_PLACE = "allNotes";
 export interface AllNotesSection {
   projectId: number;
   area: NoteArea;
-  /** 見出しの名前（共通のノートは「共通のノート」、プロジェクトはその名前。AI に見せないノートは「AI に見せないノート（持ち主の名前）」） */
+  /** 見出しの名前（共通のノートは「共通のノート」、プロジェクトはその名前。AI に見せないノートは「持ち主の名前（AI に見せないノート）」） */
   title: string;
-  /** 持ち主の名前（「〜へ移す」の文） */
-  owner: string;
   common: boolean;
   /** 開閉の覚えのキー */
   foldKey: string;
@@ -32,10 +30,11 @@ export const allNotesFoldKey = (projectId: number, common: boolean, area: NoteAr
 export function allNotesSections(common: { projectId: number; title: string } | null, projects: readonly { id: number; name: string }[], hidden: boolean): AllNotesSection[] {
   const owners = [...(common ? [{ id: common.projectId, name: common.title, common: true }] : []), ...projects.map((p) => ({ ...p, common: false }))];
   return owners.flatMap((o) => {
-    const notes: AllNotesSection = { projectId: o.id, area: "notes", title: o.name, owner: o.name, common: o.common, foldKey: allNotesFoldKey(o.id, o.common, "notes"), defaultOpen: o.common };
+    const notes: AllNotesSection = { projectId: o.id, area: "notes", title: o.name, common: o.common, foldKey: allNotesFoldKey(o.id, o.common, "notes"), defaultOpen: o.common };
     if (!hidden) return [notes];
-    const title = `${NOTE_AREA_LABELS.ai_hidden}（${o.name}）`;
-    return [{ projectId: o.id, area: "ai_hidden", title, owner: o.name, common: o.common, foldKey: allNotesFoldKey(o.id, o.common, "ai_hidden"), defaultOpen: false }, notes];
+    // 欄の幅が狭く名前の後ろが切れるので、持ち主の名前を先に書く（どのプロジェクトの分か見分けられるように）
+    const title = `${o.name}（${NOTE_AREA_LABELS.ai_hidden}）`;
+    return [{ projectId: o.id, area: "ai_hidden", title, common: o.common, foldKey: allNotesFoldKey(o.id, o.common, "ai_hidden"), defaultOpen: false }, notes];
   });
 }
 
