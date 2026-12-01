@@ -78,6 +78,9 @@ const projectPatchSchema = z
   })
   .partial();
 
+/** ゴミ箱に入れる確かめで聞いた選択（キーと値は上の機能が登録したもの。確かめるのは trashProjectById） */
+const trashChoicesQuery = z.record(z.string().max(100), z.string().max(100));
+
 /** プロジェクトの受け口（:projectId の引き当ては ProjectsApi.param） */
 export function projectRoutes(ctx: ProjectsCtx, projectParam: Param<Project>) {
   return implement(projectContract, {
@@ -90,6 +93,6 @@ export function projectRoutes(ctx: ProjectsCtx, projectParam: Param<Project>) {
     "PUT /api/projects/:projectId/repo-path": { body: repoPathSchema, run: ({ projectId, body }) => changeProjectFolder(ctx, projectId, body) },
     "POST /api/projects/:projectId/git/init": { run: ({ projectId }) => startProjectGit(ctx, projectId) },
     "PUT /api/projects/order": { body: idsBody, run: ({ body }) => reorderProjects(ctx, body.ids) },
-    "DELETE /api/projects/:projectId": { run: ({ projectId }) => trashProjectById(ctx, projectId) },
+    "DELETE /api/projects/:projectId": { query: trashChoicesQuery, run: ({ projectId, query }) => trashProjectById(ctx, projectId, query) },
   });
 }

@@ -1,10 +1,12 @@
-// AI に見せないノートの守りの材料: 使えるか（aiHiddenUnavailable）・AI に読ませない場所（aiHiddenDirs）・パスがその中か（insideAiHidden）。
+// AI に見せないノートの守りの材料: 使えるか（aiHiddenUnavailable）・AI に読ませない場所（aiHiddenDirs）・パスがその中か（insideAiHidden）・
+// プロジェクトを本当に消すときに一緒に消す（purgeAiHiddenOf）。
 // 使えるか: フォルダ _ai-hidden が AI に渡す場所（プロジェクトの本体・決めたノートのフォルダ。共通の作業フォルダと
 // 共通のノートのフォルダも。ゴミ箱のプロジェクトも戻せば渡すので数える）の中にあると、その場所を渡したチャットの AI がそのまま読める。
 // 逆に中に持つと、その場所で動く AI の読みを守りが断ってしまう。どちらも「AI と関わらない場所」にならないので、重なれば使えない状態にする
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
-import { NOTE_AREA_LABELS } from "@shared/notes/areas";
+import { NOTE_AREA_LABELS, type ProjectTrashAiHidden } from "@shared/notes/areas";
 import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
@@ -63,4 +65,19 @@ export function aiHiddenDirs(root: string): string[] {
 export function insideAiHidden(hiddenDirs: readonly string[], target: string): boolean {
   const targets = [path.resolve(target), realPathLoose(target)];
   return hiddenDirs.some((dir) => targets.some((t) => isInside(dir, t)));
+}
+
+const PURGE_WITH_PROJECT: ProjectTrashAiHidden = "delete";
+
+/**
+ * プロジェクトを本当に消すとき（ゴミ箱の 3 日後・「今すぐ消す」）、ゴミ箱に入れる確かめで「一緒に消す」を選んでいれば、そのプロジェクトの
+ * AI に見せないノートのフォルダを消す（残す・選んでいない = 聞かなかったときは残す）。フォルダ名を決めていない（作ったことがない）なら何もしない
+ * （決めるならこうなる名前は、ほかのプロジェクトのものと重なりうるため）。リンクならリンクだけを消す（rm は辿らない）
+ */
+export async function purgeAiHiddenOf(dirs: Pick<NoteDirs, "hiddenDirOf" | "hiddenRoot">, project: Project, choice: string | undefined): Promise<void> {
+  if (choice !== PURGE_WITH_PROJECT || isCommonProject(project) || !project.note_folder) return;
+  const dir = dirs.hiddenDirOf(project);
+  // _ai-hidden の直下のフォルダだけ（根やゴミ箱の置き場を消さない）
+  if (path.dirname(dir) !== dirs.hiddenRoot() || path.basename(dir) === AI_HIDDEN_TRASH_FOLDER) return;
+  await fsp.rm(dir, { recursive: true, force: true });
 }

@@ -12,7 +12,8 @@
 - 合わせるのは起動したとき（`start`）と設定の PUT のあと（`onUpdate`）。付け替えは `changeOwnedFolder`（本体が変わればチャットに区切り）。作業中のチャットがあれば設定の変更を 409。
 - 2 つのフォルダのどちらかが利用者のプロジェクト（ゴミ箱のものも）の本体・ノートのフォルダと同じなら使えない（理由は defaults の `common_unavailable`）。`common_notes_dir` で利用者のプロジェクト・作業フォルダ（の中）を選べば 409。
 - `projectNoteFolder` は `_common`・`.common-work`・note_dir の名前も数える。
-- AI に見せないノート（`ai_hidden`）はデータのフォルダの `_ai-hidden/<note_folder>`（共通は `_common`。note_dir でも名前を決める）。AI に渡す場所と重なれば 409。onMoved・onTrashed を出さず知らせに area。ノートのチャット・写しは 409、添付は `denyUploadFrom` で断る。ゴミ箱は `ai_hidden_note`（`.trash`）。動かすのは同じプロジェクトの中だけ。入れるときはノートのチャットを `note_chats` の扱いで外す（選ばなければ 409）。
+- AI に見せないノート（`ai_hidden`）はデータのフォルダの `_ai-hidden/<note_folder>`（共通は `_common`）。AI に渡す場所と重なれば 409。onMoved・onTrashed を出さず知らせに area。ノートのチャット・写しは 409、添付は `denyUploadFrom` で断る。ゴミ箱は `ai_hidden_note`（`.trash`）。
+- 置き場をまたぐのは同じプロジェクトの中だけ（入れるときノートのチャットは `note_chats` で外す）。プロジェクトのゴミ箱の「一緒に消す」は `purgeAiHiddenOf`。
 - 共通のノートのフォルダは、ほかのチャットの書ける場所に足して分けて伝える（自身では二重にしない・使えなければ足さない）。共通のチャットは頼まれたときだけ読み書きし、利用者のプロジェクトのノートのフォルダは読むだけ。
 - ツールの `scope` は `project`（既定）・`common`。共通のノートのフォルダの中の絶対パスは scope によらず共通。`move_note` は欄が違えば欄の間で動かす。
 - 欄の間で動かすときは、ノートのチャット（フォルダなら中のもの。アーカイブ済みも）と子孫も workplaceMove の `move`（`project_moved`）で移し、`note_path` を付け替える。ファイルは `moveTo`。
@@ -23,4 +24,4 @@
 ## 落とし穴
 - プロジェクトの `note_dir` を親フォルダそのものにすると、`_common` がその木にも出る（直していない）。
 - 共通のノートが要るテストは `notes.syncCommon()`（機能を始めない）。
-- テスト: `routes.common`・`routes.aiHidden`・`routes.aiHiddenMove`・`noteDirChanges`・`routes.transfer`・`tools`・`turnParts`（`.test.ts`）。
+- テスト: `routes.common`・`routes.aiHidden*`・`noteDirChanges`・`routes.transfer`・`tools`・`turnParts`（`.test.ts`）。

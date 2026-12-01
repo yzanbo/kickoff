@@ -7,7 +7,7 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { TrashApi } from "@/features/trash/core/index";
 import { projectRoutes } from "./routes";
-import { changeOwnedProjectFolder, type NoteFolderName, type ProjectHooks, type ProjectsCtx } from "./service";
+import { changeOwnedProjectFolder, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
 import { createProjectStore, type ProjectStore } from "./db/projects";
 
 export type { ProjectStore } from "./db/projects";
@@ -40,6 +40,8 @@ export interface ProjectsApi {
   afterRepoMove(fn: ProjectHooks["afterRepoMove"]): void;
   /** プロジェクトをゴミ箱に入れたとき（chat が登録: 中のチャットを同じ行で入れ、作業中の状態を捨てる） */
   onTrashed(fn: ProjectHooks["trashed"]): void;
+  /** ゴミ箱に入れる確かめで聞いてよい選択を足す（notes が登録。選んだ値はゴミ箱の行に持ち、本当に消すときに登録した機能が読む） */
+  addTrashChoice(choice: ProjectTrashChoice): void;
 }
 
 /** プロジェクト（AI の kickoff-trash で入れたものは、元の場所を含む本体のフォルダのプロジェクトのゴミ箱に出す） */
@@ -50,6 +52,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
   const updated: ProjectHooks["afterUpdate"][] = [];
   const repoMoved: ProjectHooks["afterRepoMove"][] = [];
   const trashed: ProjectHooks["trashed"][] = [];
+  const trashChoices: ProjectTrashChoice[] = [];
   const hooks: ProjectHooks = {
     isBusy: (projectId) => busyChecks.some((check) => check(projectId)),
     afterUpdate: (project, changed) => {
@@ -61,6 +64,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
     trashed: (project, trashId, at) => {
       for (const fn of trashed) fn(project, trashId, at);
     },
+    trashChoices,
   };
   const param: Param<Project> = { ...idParam((id) => store.get(id), "プロジェクトが見つかりません"), around: (project, run) => k.workplace.projectScopes.run(project, run) };
   const ctx: ProjectsCtx = { db: k.db, settings: k.settings, projects: store, trashBin: deps.trash, hooks, noteFolderName: deps.noteFolderName };
@@ -76,6 +80,7 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       afterUpdate: (fn) => void updated.push(fn),
       afterRepoMove: (fn) => void repoMoved.push(fn),
       onTrashed: (fn) => void trashed.push(fn),
+      addTrashChoice: (choice) => void trashChoices.push(choice),
     },
     routes: [projectRoutes(ctx, param)],
   };

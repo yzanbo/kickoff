@@ -20,6 +20,16 @@ export type HideNoteChats = (typeof HIDE_NOTE_CHATS)[number];
 /** 入れるノートにノートのチャットがあるのに扱い（HideNoteChats）を選んでいないときの 409 の印（画面が聞いてから選び直して送る） */
 export const NOTE_CHATS_CHOICE_REQUIRED = "note_chats_choice_required";
 
+/**
+ * プロジェクトをゴミ箱に入れるときの AI に見せないノートの扱い（そのプロジェクトに AI に見せないノートがあるときだけ確かめの中で聞く）。
+ * keep = 残す（初め。プロジェクトを本当に消しても _ai-hidden のフォルダは残る）/ delete = 本当に消すとき（3 日後・「今すぐ消す」）に一緒に消す。
+ * 選んだ値は projects のゴミ箱の行に PROJECT_TRASH_AI_HIDDEN_KEY のキーで持つ
+ */
+export const PROJECT_TRASH_AI_HIDDEN = ["keep", "delete"] as const;
+export type ProjectTrashAiHidden = (typeof PROJECT_TRASH_AI_HIDDEN)[number];
+export const PROJECT_TRASH_AI_HIDDEN_KEY = "ai_hidden_notes";
+export const PROJECT_TRASH_AI_HIDDEN_LABELS: Record<ProjectTrashAiHidden, string> = { keep: `${NOTE_AREA_LABELS.ai_hidden}を残す`, delete: "プロジェクトと一緒に消す" };
+
 /** 省いた置き場を notes と読む（知らせ・タブ・API の area は、ふつうのノートなら省く決まり） */
 export const areaOrNotes = (area: NoteArea | undefined): NoteArea => area ?? "notes";
 

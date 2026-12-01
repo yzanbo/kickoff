@@ -15,8 +15,8 @@ export const projectsApi = {
   setProjectRepoPath: (id: number, body: ProjectRepoPathBody) => request<Project>("PUT", `/api/projects/${id}/repo-path`, body),
   /** git で管理していないプロジェクトで、git の管理を始める（いまあるファイルで最初のコミットを作る。もう管理していれば 409） */
   initProjectGit: (id: number) => request<void>("POST", `/api/projects/${id}/git/init`),
-  /** プロジェクトを Kickoff のゴミ箱へ入れる（チャットなどごと。3 日は戻せる）。入れたゴミ箱の ID を返す */
-  deleteProject: (id: number) => request<TrashedResult>("DELETE", `/api/projects/${id}`),
+  /** プロジェクトを Kickoff のゴミ箱へ入れる（チャットなどごと。3 日は戻せる。choices は確かめで一緒に聞いた選択）。入れたゴミ箱の ID を返す */
+  deleteProject: (id: number, choices: Record<string, string> = {}) => request<TrashedResult>("DELETE", withQuery(`/api/projects/${id}`, choices)),
   /** サイドバーでのプロジェクトの並び順（並べたあとの一覧が返る） */
   reorderProjects: (ids: number[]) => request<Project[]>("PUT", "/api/projects/order", { ids }),
 };

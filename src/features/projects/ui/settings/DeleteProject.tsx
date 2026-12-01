@@ -7,20 +7,24 @@ import { navigate } from "@/foundation/ui/navigation/router";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { showTrashedToast } from "@/features/trash/ui";
 import { useEditedProject } from "./editedProject";
+import { trashChoiceOf } from "@/features/projects/ui/trashChoices";
 
 export function DeleteProject() {
   const project = useEditedProject();
   const { error, guard } = useAction();
   const remove = async () => {
+    // 上の機能が一緒に聞く選択（AI に見せないノートがあるときだけ。なければいまと同じ確かめ）
+    const choice = await trashChoiceOf(project);
     const ok = await confirm({
       title: `プロジェクト「${project.name}」を削除しますか？`,
-      message: `チャット・グループなどの Kickoff 上の記録ごと Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間は戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。フォルダとリポジトリ（${project.repo_path}）は削除されません。作業中のチャットがあると削除できません。`,
+      message: `チャット・グループなどの Kickoff 上の記録ごと Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間は戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。フォルダとリポジトリ（${project.repo_path}）は削除されません。作業中のチャットがあると削除できません。${choice ? `\n\n${choice.message}` : ""}`,
       confirmLabel: "削除",
       danger: true,
+      ...(choice ? { select: choice.select } : {}),
     });
     if (!ok) return;
     await guard(async () => {
-      const { trash_id } = await projectsApi.deleteProject(project.id);
+      const { trash_id } = await projectsApi.deleteProject(project.id, choice ? { [choice.key]: ok.selected } : {});
       navigate({ name: "allProjects" });
       showTrashedToast(trash_id, project.name);
     });
