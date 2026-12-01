@@ -14,7 +14,7 @@ export const storage = defineSettings("notes", {
   view: choice(["edit", "preview"], "preview"),
   /** まだ保存していないノート（キーは「プロジェクト:ノートのパス（置き場を含めた noteKeyPath）」。値は書いたものと、書き始めたときのノートの指紋。保存する・捨てると消す。アプリを閉じても残す） */
   draft: family(json(parseNoteDraft, null, (v) => v === null), { ids: true }),
-  /** まだチャットのないノートの、ノートのチャットの最初の指示の書きかけ（キーは「プロジェクト:ノートのパス」。作った・ノートをゴミ箱に入れた・プロジェクトを消したら消し、画面で動かしたら付いていく。chat/noteChatStartDraft.ts） */
+  /** まだチャットのないノートの、ノートのチャットの最初の指示の書きかけ（キーは「プロジェクト:ノートのパス」。作った・ノートをゴミ箱に入れた・プロジェクトを消した・AI に見せないノートへ入れたら消し、画面で動かしたら付いていく。chat/noteChatStartDraft.ts） */
   chatStartDraft: family(text(), { ids: true }),
   /** 同じく、最初の指示に添付して送る前のもの（アップロード済み。形の合わないものは捨てる） */
   chatStartAttachments: family(arrayOf(parseAttachments), { ids: true }),

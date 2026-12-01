@@ -1,5 +1,6 @@
 // ノートのチャットの最初の指示の書きかけのキー（純粋）: 「プロジェクト:ノートのパス」と、動かした・ゴミ箱に入れた・プロジェクトを消したときの付け替え
 import { isUnder, remapPrefix } from "@shared/foundation/path";
+import type { NoteArea } from "@shared/notes/areas";
 
 /** 書きかけのキー */
 export const noteChatStartKey = (projectId: number, path: string): string => `${projectId}:${path}`;
@@ -17,6 +18,9 @@ export function movedStartKey(key: string, move: { projectId: number; from: stri
   if (!parsed || parsed.projectId !== move.projectId || !isUnder(parsed.path, move.from) || move.from === "") return null;
   return noteChatStartKey(move.toProjectId, remapPrefix(parsed.path, move.from, move.to));
 }
+
+/** 動かした先の置き場に最初の指示の書きかけを付け替えるか（AI に見せないノートはノートのチャットを持てないので、入れたときは消す。出すときに戻ってこないように） */
+export const keepsStartDraft = (toArea: NoteArea): boolean => toArea !== "ai_hidden";
 
 /** そのプロジェクトの、path（省けばすべて。フォルダならその中も）の書きかけか（ゴミ箱に入れた・プロジェクトを消したときに消す） */
 export function isStartKeyUnder(key: string, projectId: number, path?: string): boolean {

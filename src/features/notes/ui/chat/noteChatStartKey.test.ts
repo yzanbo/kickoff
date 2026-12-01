@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isStaleStartKey, isStartKeyUnder, movedStartKey, noteChatStartKey } from "./noteChatStartKey";
+import { isStaleStartKey, isStartKeyUnder, keepsStartDraft, movedStartKey, noteChatStartKey } from "./noteChatStartKey";
 
 test("noteChatStartKey: プロジェクトとノートのパスのキー（パスに : があってもプロジェクトは先頭の数）", () => {
   assert.equal(noteChatStartKey(3, "a/b.md"), "3:a/b.md");
@@ -30,4 +30,9 @@ test("isStaleStartKey: そのプロジェクトの、一覧にないノートの
   const keys = ["1:ある.md", "1:外で消した.md", "2:外で消した.md", "壊れた"];
   assert.deepEqual(keys.filter((key) => isStaleStartKey(key, 1, new Set(["ある.md"]))), ["1:外で消した.md"]);
   assert.deepEqual(keys.filter((key) => isStaleStartKey(key, 3, new Set())), []);
+});
+
+test("keepsStartDraft: 最初の指示の書きかけは、AI に見せないノートへ入れたときだけ付け替えずに消す（ノートのチャットを持てないため）", () => {
+  assert.equal(keepsStartDraft("notes"), true);
+  assert.equal(keepsStartDraft("ai_hidden"), false);
 });
