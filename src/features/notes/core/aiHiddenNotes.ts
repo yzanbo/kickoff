@@ -72,12 +72,20 @@ const PURGE_WITH_PROJECT: ProjectTrashAiHidden = "delete";
 /**
  * プロジェクトを本当に消すとき（ゴミ箱の 3 日後・「今すぐ消す」）、ゴミ箱に入れる確かめで「一緒に消す」を選んでいれば、そのプロジェクトの
  * AI に見せないノートのフォルダを消す（残す・選んでいない = 聞かなかったときは残す）。フォルダ名を決めていない（作ったことがない）なら何もしない
- * （決めるならこうなる名前は、ほかのプロジェクトのものと重なりうるため）。リンクならリンクだけを消す（rm は辿らない）
+ * （決めるならこうなる名前は、ほかのプロジェクトのものと重なりうるため）。ほかのプロジェクト（ゴミ箱のものも）が同じフォルダを使っていても消さない
+ * （ノートのフォルダを別の場所にしたプロジェクトの note_folder は、前の版では使用中に数えず、同じ名前が 2 つのプロジェクトに付きうるため）。
+ * リンクならリンクだけを消す（rm は辿らない）
  */
-export async function purgeAiHiddenOf(dirs: Pick<NoteDirs, "hiddenDirOf" | "hiddenRoot">, project: Project, choice: string | undefined): Promise<void> {
+export async function purgeAiHiddenOf(
+  d: { dirs: Pick<NoteDirs, "hiddenDirOf" | "hiddenRoot">; projects: Pick<ProjectStore, "list" | "trashed"> },
+  project: Project,
+  choice: string | undefined,
+): Promise<void> {
   if (choice !== PURGE_WITH_PROJECT || isCommonProject(project) || !project.note_folder) return;
-  const dir = dirs.hiddenDirOf(project);
+  const dir = d.dirs.hiddenDirOf(project);
   // _ai-hidden の直下のフォルダだけ（根やゴミ箱の置き場を消さない）
-  if (path.dirname(dir) !== dirs.hiddenRoot() || path.basename(dir) === AI_HIDDEN_TRASH_FOLDER) return;
+  if (path.dirname(dir) !== d.dirs.hiddenRoot() || path.basename(dir) === AI_HIDDEN_TRASH_FOLDER) return;
+  const shared = [...d.projects.list(), ...d.projects.trashed()].some((p) => p.id !== project.id && p.note_folder && d.dirs.hiddenDirOf(p) === dir);
+  if (shared) return;
   await fsp.rm(dir, { recursive: true, force: true });
 }
