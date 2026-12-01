@@ -13,4 +13,12 @@
     flex-basis: 100%;
     margin: 0;
   }
+
+  /* 「メニューバー」の「表示する数」: 作業中・未読・回答待ちのチェックを横に並べる */
+
+  .notification-menubar-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
 }
