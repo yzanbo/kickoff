@@ -58,6 +58,7 @@ export function permissionOnlyGate(ctx: ApprovalContext & { permissionMode: Perm
     byMode: (kind, call, ask) => modeVerdict(ctx, kind, call, ask),
     remembered: () => false,
     allowedCommands: [],
+    hiddenDirs: [],
     sandboxDeniedNote: async () => null,
     note: declinedNote,
   };

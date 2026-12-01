@@ -1,6 +1,7 @@
 // 守りの門: 守りの決まりを呼び出しに当て、断る・聞く（承認カード）・権限モードに任せるを答える（承認を聞いてくる CLI と、Claude のフック）
 import { test } from "vitest";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ApprovalDecision } from "@shared/chat/approvalTypes";
@@ -199,4 +200,13 @@ test("AI に見せないノート: 場所があれば、どの権限モードで
   }
   // 場所がなければ付けない
   assert.equal(await gateOf({ cwd: path.dirname(hidden) }).gate.guard({ name: "Read", input: { file_path: "_ai-hidden/p/鍵.md" } }), null);
+  assert.deepEqual(gateOf({ cwd: path.dirname(hidden) }).gate.hiddenDirs, []);
+});
+
+test("AI に見せないノート: 門は場所を字面と実体の両方で持つ（Claude Code の権限の deny に写す。リンクで別の名前を付けた場所も外すため）", () => {
+  const real = path.join(tempDir({ real: true }), "_ai-hidden");
+  fs.mkdirSync(real);
+  const link = path.join(tempDir({ real: true }), "link");
+  fs.symlinkSync(real, link);
+  assert.deepEqual([...gateOf({ cwd: "/", hiddenDirs: [link] }).gate.hiddenDirs].sort(), [link, real].sort());
 });

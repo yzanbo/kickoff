@@ -118,6 +118,18 @@ export function toAllowedTools(allowedCommands: readonly string[]): string[] {
   return ["Read", "Glob", "Grep", "TodoWrite", "WebSearch", "WebFetch", ...allowedCommands.map((cmd) => `Bash(${cmd}:*)`)];
 }
 
+/** glob の印などを含むパス（権限ルールの書き方では字面のまま書けない。そこは門と砂場の守りに任せる） */
+const RULE_UNSAFE = /[*?[\]{}()\\!#]/;
+
+/**
+ * AI に見せないノートの場所（門の hiddenDirs）を Claude Code の権限の deny に写す。Read の deny は、上のフォルダから探した Grep・Glob の結果からも
+ * 中のファイルを外す（門は上のフォルダからの検索を断るが、すり抜けた検索の結果に名前と中身を出さないための重ね）。Edit の deny は書き込みの重ね。
+ * 絶対パスは「//」で始める（「/」で始めると設定ファイルの場所からの相対になる）
+ */
+export function toDeniedTools(hiddenDirs: readonly string[]): string[] {
+  return hiddenDirs.filter((dir) => !RULE_UNSAFE.test(dir)).flatMap((dir) => [`Read(/${dir}/**)`, `Edit(/${dir}/**)`]);
+}
+
 /**
  * 実行の初めの指示に文脈を添えるフック（UserPromptSubmit の additionalContext）。作業中に足した発言には添えない（同じ実行の中で 1 回で足りる）。
  * システムプロンプトでは、続きのセッションに届かないため（Claude Code はセッションの prompt_snapshot を使い回す）
