@@ -8,7 +8,7 @@ import { WebView } from "react-native-webview";
 import { VISUAL_KIND_LABELS, type ChatVisual } from "@shared/visuals/aiVisual";
 import { VISUAL_MESSAGES } from "@shared/visuals/visualDocument";
 import { webLinkOf } from "@shared/foundation/linkTarget";
-import { linkConfirmMessage, linkWarnings } from "@shared/foundation/linkWarnings";
+import { LINK_CONFIRM_TITLE, linkConfirmMessage, linkWarnings } from "@shared/foundation/linkWarnings";
 import { LINK_MESSAGE, mathPage, mermaidPage, visualPage } from "../lib/richPages";
 import { colors, ui } from "../ui/theme";
 
@@ -25,7 +25,7 @@ const MAX_HEIGHT_RATIO = 0.8;
 function confirmOpenLink(url: string, text: string) {
   const target = webLinkOf(url);
   if (target === null) return;
-  Alert.alert("外部リンクを開く", linkConfirmMessage(target, linkWarnings(target, text)), [
+  Alert.alert(LINK_CONFIRM_TITLE, linkConfirmMessage(target, linkWarnings(target, text)), [
     { text: "キャンセル", style: "cancel" },
     { text: "開く", onPress: () => void Linking.openURL(target) },
   ]);

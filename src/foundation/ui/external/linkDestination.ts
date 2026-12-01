@@ -1,6 +1,6 @@
 // リンクを開く所の決め方（純粋）: 設定の「リンクを開く場所」・「外部のブラウザ」・⌘・その回の選び（確認の画面・右クリック）・
 // Kickoff のブラウザが使えるか（プロジェクトが分かる画面か）・入っているブラウザから、開く所と、選択肢・文言を決める
-import { DEFAULT_BROWSER, EXTERNAL_BROWSERS, type ExternalBrowserId, type ExternalBrowserSetting } from "@shared/foundation/ipc";
+import { DEFAULT_BROWSER, DEFAULT_BROWSER_LABEL, EXTERNAL_BROWSERS, externalBrowserOf, type ExternalBrowserId, type ExternalBrowserSetting } from "@shared/foundation/ipc";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 
 /** リンクの出どころ: text = 外から来た文（返答・ノート・GitHub の本文・HTML の文書。確認の画面を出す）/ app = Kickoff が作った URL（確認しない） */
@@ -45,15 +45,13 @@ export function settleDestination(pick: LinkDestination, settings: LinkOpenSetti
   return externalDestination(pick, env.installed);
 }
 
-const browserName = (id: ExternalBrowserId): string => EXTERNAL_BROWSERS.find((b) => b.id === id)?.label ?? id;
-
 /** 既定のブラウザの名前（名前が分かれば括弧で添える: 「既定のブラウザ（Safari）」） */
-export const defaultBrowserLabel = (defaultName: string | null): string => (defaultName ? `既定のブラウザ（${defaultName}）` : "既定のブラウザ");
+export const defaultBrowserLabel = (defaultName: string | null): string => (defaultName ? `${DEFAULT_BROWSER_LABEL}（${defaultName}）` : DEFAULT_BROWSER_LABEL);
 
 /** 開き先の名前（選ぶ欄の項目。「Kickoff のブラウザ」「既定のブラウザ（Safari）」「Google Chrome」） */
 export function destinationLabel(dest: LinkDestination, defaultName: string | null): string {
   if (dest === KICKOFF_BROWSER) return "Kickoff のブラウザ";
-  return dest === DEFAULT_BROWSER ? defaultBrowserLabel(defaultName) : browserName(dest);
+  return externalBrowserOf(dest)?.label ?? defaultBrowserLabel(defaultName);
 }
 
 /** 「〜で開く」（欧文の名前のあとは空白を入れる: 「Safari で開く」「既定のブラウザ（Safari）で開く」） */
@@ -68,8 +66,8 @@ export function openButtonLabel(dest: LinkDestination): string {
 export const menuItemLabel = (dest: LinkDestination, defaultName: string | null): string => openWith(destinationLabel(dest, defaultName));
 
 /** 選べる開き先の 1 つ（separator: この前に区切りの線を引く。missing: 選んでいるが、この Mac に入っていない） */
-export interface DestinationChoice {
-  value: LinkDestination;
+export interface DestinationChoice<T extends LinkDestination = LinkDestination> {
+  value: T;
   label: string;
   separator: boolean;
   missing: boolean;
@@ -79,7 +77,7 @@ export interface DestinationChoice {
  * 選べる外部のブラウザ: 既定のブラウザ → 区切り → この Mac に入っているブラウザ（EXTERNAL_BROWSERS の順）。
  * current（設定で選んでいるもの）は入っていなくても残す（消したあとも設定に残り、開くときは既定のブラウザになるため。missing で見分ける）
  */
-export function externalChoices(installed: readonly ExternalBrowserId[], defaultName: string | null, current?: ExternalBrowserSetting): DestinationChoice[] {
+export function externalChoices(installed: readonly ExternalBrowserId[], defaultName: string | null, current?: ExternalBrowserSetting): DestinationChoice<ExternalBrowserSetting>[] {
   const shown = EXTERNAL_BROWSERS.filter((b) => b.id === current || installed.includes(b.id));
   return [
     { value: DEFAULT_BROWSER, label: defaultBrowserLabel(defaultName), separator: false, missing: false },
@@ -99,4 +97,4 @@ export function destinationChoices(env: BrowserEnv): DestinationChoice[] {
 
 /** 外部のブラウザの短い名前（ボタン・メニューの「〜で開く」に添える。既定のブラウザは名前が分かればその名前: 「Safari」「既定のブラウザ」） */
 export const externalBrowserName = (id: ExternalBrowserSetting, defaultName: string | null): string =>
-  id === DEFAULT_BROWSER ? (defaultName ?? "既定のブラウザ") : browserName(id);
+  externalBrowserOf(id)?.label ?? defaultName ?? DEFAULT_BROWSER_LABEL;

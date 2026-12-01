@@ -72,12 +72,12 @@ export function useExternalBrowser() {
   return {
     browser,
     setBrowser: (next: ExternalBrowserSetting) => applySettings({ external_browser: next }),
-    /** 短い名前（メニューの「外部のブラウザで開く（Safari）」） */
-    name,
+    /** メニューの項目の名前（「外部のブラウザで開く（Safari）」。ポート・Docker のポートのメニュー） */
+    menuLabel: `外部のブラウザで開く（${name}）`,
     /** ボタンの名前（「Safari で開く」「既定のブラウザで開く」） */
     openLabel: openWith(name),
     open,
     /** 既定のブラウザ → 区切り → この Mac に入っているブラウザ（選んでいるものは、入っていなくても出す。missing で見分ける） */
-    choices: externalChoices(installedOrCurrent, defaultName, browser).map((c) => ({ id: c.value as ExternalBrowserSetting, label: c.label, missing: c.missing, separator: c.separator })),
+    choices: externalChoices(installedOrCurrent, defaultName, browser).map((c) => ({ id: c.value, label: c.label, missing: c.missing, separator: c.separator })),
   };
 }

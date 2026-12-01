@@ -29,6 +29,12 @@ export const DEFAULT_BROWSER = "default" as const;
 /** 設定の「外部のブラウザ」の値（既定のブラウザか、EXTERNAL_BROWSERS の id） */
 export type ExternalBrowserSetting = typeof DEFAULT_BROWSER | ExternalBrowserId;
 export const EXTERNAL_BROWSER_SETTINGS: ExternalBrowserSetting[] = [DEFAULT_BROWSER, ...EXTERNAL_BROWSERS.map((b) => b.id)];
+/** 既定のブラウザの名前（設定の欄・確認の画面・右クリック・AI への指示で同じ言葉にする） */
+export const DEFAULT_BROWSER_LABEL = "既定のブラウザ";
+
+/** 外部のブラウザの設定の値から EXTERNAL_BROWSERS の項目を引く（既定のブラウザは一覧にないので null） */
+export const externalBrowserOf = (id: ExternalBrowserSetting): (typeof EXTERNAL_BROWSERS)[number] | null =>
+  id === DEFAULT_BROWSER ? null : (EXTERNAL_BROWSERS.find((b) => b.id === id) ?? null);
 
 /** アプリの名前（/Applications の中の名前。既定のブラウザの名前など）から EXTERNAL_BROWSERS の id を引く（一覧になければ null） */
 export const externalBrowserOfApp = (name: string | null): ExternalBrowserId | null => EXTERNAL_BROWSERS.find((b) => b.app === name)?.id ?? null;

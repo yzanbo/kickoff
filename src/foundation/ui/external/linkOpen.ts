@@ -1,7 +1,7 @@
 // リンクを開く入口（Kickoff の中のリンクはどこにあってもここを通す）。開く所は設定の「リンクを開く場所」と「外部のブラウザ」・⌘・その回の選びで決める（linkDestination.ts）。
 // 外から来た文のリンク（出どころ text）は開く前に確認の画面（URL・警告・開く場所）を出し、Kickoff が作った URL（app）は確かめない。
 // 「今後確認しない」はドメインごとにアプリ全体で覚える（設定の trusted_link_domains）。警告に当たるリンクは覚えていても毎回確かめる
-import { linkConfirmMessage, linkDomainOf, linkWarnings } from "@shared/foundation/linkWarnings";
+import { LINK_CONFIRM_TITLE, linkConfirmMessage, linkDomainOf, linkWarnings } from "@shared/foundation/linkWarnings";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { webLinkOf } from "@shared/foundation/linkTarget";
 import { applySettings, settingsStore } from "@/foundation/ui/settings/appSettings";
@@ -11,8 +11,6 @@ import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import { browserApps } from "./externalApps";
 import { openInBrowserApp } from "./native";
 import { destinationChoices, KICKOFF_BROWSER, openButtonLabel, settleDestination, usualDestination, type BrowserEnv, type LinkDestination, type LinkOrigin } from "./linkDestination";
-
-const TITLE = "外部リンクを開く";
 
 /** リンクを開く頼み */
 export interface LinkRequest {
@@ -53,7 +51,7 @@ async function confirmOpen(href: string, text: string, initial: LinkDestination,
   // 警告に当たるリンクとドメインのないリンクは「今後確認しない」を出さない
   const remember = !warned && domain !== null;
   const checks = remember ? [{ label: `${domain} へのリンクは今後確認しない` }] : undefined;
-  const answer = await confirm({ title: TITLE, message: linkConfirmMessage(href, warnings), confirmLabel: openButtonLabel(initial), checks, select });
+  const answer = await confirm({ title: LINK_CONFIRM_TITLE, message: linkConfirmMessage(href, warnings), confirmLabel: openButtonLabel(initial), checks, select });
   if (!answer) return null;
   if (remember && answer.checked[0]) applySettings({ trusted_link_domains: [...settings.trusted_link_domains, domain] });
   return answer.selected as LinkDestination;
