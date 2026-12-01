@@ -82,6 +82,9 @@ test("設定・プロジェクトの API", async () => {
   assert.deepEqual(ordered.map((p: { id: number }) => p.id), [other.id, project.id]);
   const positions = new Map((await api("GET /api/projects")).body.map((p: { id: number; position: number }) => [p.id, p.position]));
   assert.deepEqual([positions.get(other.id), positions.get(project.id)], [1, 2]);
+  // 確かめの選択は上の機能が登録したキーと値だけ（登録のないキーは 400 で、入れない）
+  assert.equal((await api("DELETE /api/projects/:projectId", { params: { projectId: other.id }, query: { unknown: "x" } })).status, 400);
+  assert.ok(store.projects.get(other.id));
   // 管理から外す = Kickoff のゴミ箱へ（入れたゴミ箱の ID を返す）
   assert.equal((await api("DELETE /api/projects/:projectId", { params: { projectId: other.id } })).status, 200);
   assert.equal(store.projects.get(other.id), undefined);
