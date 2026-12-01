@@ -25,10 +25,16 @@ export interface MenubarCommandInput {
 
 const SEPARATOR: MenubarHelperMenuItem = { kind: "separator" };
 
+type HelperItem = Extract<MenubarHelperMenuItem, { kind: "item" }>;
+type ItemExtra = Partial<Pick<HelperItem, "detail" | "dot" | "symbol" | "shortcut">>;
+
 /** 選べる行（action を ID にして渡し、選ばれたら menubarActionOf で読み戻す） */
-function actionItem(action: MenubarAction, title: string, extra: Partial<Pick<Extract<MenubarHelperMenuItem, { kind: "item" }>, "detail" | "dot" | "symbol" | "shortcut">> = {}): MenubarHelperMenuItem {
+function actionItem(action: MenubarAction, title: string, extra: ItemExtra = {}): HelperItem {
   return { kind: "item", id: menubarActionId(action), title, detail: null, dot: null, symbol: null, shortcut: null, ...extra };
 }
+
+/** 選べない行 */
+const disabledItem = (title: string): HelperItem => ({ kind: "item", id: null, title, detail: null, dot: null, symbol: null, shortcut: null });
 
 /** 長い名前は末尾を「…」にして切る（サロゲートペアを割らないよう文字の単位で数える） */
 export function truncateTitle(title: string, max = MENUBAR_TITLE_MAX): string {
@@ -38,7 +44,7 @@ export function truncateTitle(title: string, max = MENUBAR_TITLE_MAX): string {
 
 /** チャットの一覧の部分（見出し・行・「ほか N 件…」。空なら選べない 1 行） */
 function chatItems(model: MenubarModel | null, byStatus: boolean): MenubarHelperMenuItem[] {
-  if (!model || model.sections.length === 0) return [{ kind: "item", id: null, title: "待っているチャットはありません", detail: null, dot: null, symbol: null, shortcut: null }];
+  if (!model || model.sections.length === 0) return [disabledItem("待っているチャットはありません")];
   return model.sections.flatMap((section) => [
     { kind: "header", title: section.label } as const,
     ...section.rows.map((row) =>
@@ -54,7 +60,7 @@ function chatItems(model: MenubarModel | null, byStatus: boolean): MenubarHelper
 }
 
 /** メニューの並び（新しい版・チャットの一覧・開く・設定・終了） */
-export function menubarMenu(input: MenubarCommandInput, model: MenubarModel | null): MenubarHelperMenuItem[] {
+function menubarMenu(input: MenubarCommandInput, model: MenubarModel | null): MenubarHelperMenuItem[] {
   const common = input.snapshot?.projects.find((p) => p.common) ?? null;
   return [
     ...(input.update ? [actionItem({ kind: "checkUpdates" }, `新しいバージョン ${input.update.version} があります…`, { symbol: UPDATE_SYMBOL }), SEPARATOR] : []),
@@ -62,7 +68,7 @@ export function menubarMenu(input: MenubarCommandInput, model: MenubarModel | nu
     SEPARATOR,
     actionItem({ kind: "open" }, "Kickoff を開く"),
     // 共通のプロジェクトがまだ分からない（コアの材料が届く前）ときは選べない
-    common ? actionItem({ kind: "newChat", projectId: common.id }, "新しいチャット（共通）") : { kind: "item", id: null, title: "新しいチャット（共通）", detail: null, dot: null, symbol: null, shortcut: null },
+    common ? actionItem({ kind: "newChat", projectId: common.id }, "新しいチャット（共通）") : disabledItem("新しいチャット（共通）"),
     SEPARATOR,
     actionItem({ kind: "settings" }, "設定…", { shortcut: "," }),
     actionItem({ kind: "checkUpdates" }, "アップデートを確認…"),
