@@ -1,12 +1,16 @@
 import "./NotificationSettings.css";
 import { errorMessage } from "@shared/foundation/errors";
+import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
+import { MENUBAR_COUNT_ORDER, MENUBAR_ORDER_LABELS, MENUBAR_ORDERS } from "@shared/notifications/menubar";
 import { useAction } from "@/foundation/ui/hooks/useAction";
-import { CheckField } from "@/foundation/ui/kit/Field";
+import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
+import { CheckField, Field } from "@/foundation/ui/kit/Field";
 import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { canNotify, notify, openNotificationSettings } from "@/features/notifications/ui/native";
+import { toggleMenubarCount } from "./menubarSettingsModel";
 
-/** 設定: チャットの完了・失敗・回答待ちの知らせ方（Mac の通知・Dock のアイコンの数。変えたらすぐ保存する） */
+/** 設定: チャットの完了・失敗・回答待ちの知らせ方（Mac の通知・Dock のアイコンの数・メニューバー。変えたらすぐ保存する） */
 export function NotificationSettings() {
   const settings = useAppSettings().data;
   // テスト通知を送っている間と、その結果（届かなかったら理由。Mac の設定で許可していないときなど）
@@ -53,6 +57,32 @@ export function NotificationSettings() {
             <ResultMessage result={test.result} as="p" className="small" />
           </div>
         )}
+      </div>
+      <h3>メニューバー</h3>
+      <div className="form">
+        <Field
+          label="表示する数"
+          as="div"
+          help="選んだ状態のチャットの数を、メニューバーの Kickoff のアイコンの右に、状態の色で並べます。全部外すとアイコンのみになります（作業中・未読・回答待ちがあることは、アイコンの隅の色の点でいつも分かります）。"
+        >
+          <div className="notification-menubar-counts" role="group" aria-label="表示する数">
+            {MENUBAR_COUNT_ORDER.map((column) => (
+              <CheckField
+                key={column}
+                label={COLUMN_LOOKS[column].label}
+                checked={settings.menubar_counts.includes(column)}
+                onChange={(on) => applySettings({ menubar_counts: toggleMenubarCount(settings.menubar_counts, column, on) })}
+              />
+            ))}
+          </div>
+        </Field>
+        <ChoiceField
+          label="一覧の並べ方"
+          help="メニューバーのアイコンを押したときのチャットの一覧を、状態ごと（回答待ち → 未読 → 作業中）か、プロジェクトごと（サイドバーと同じ並び）にまとめます。"
+          value={settings.menubar_order}
+          options={MENUBAR_ORDERS.map((order) => ({ value: order, label: MENUBAR_ORDER_LABELS[order] }))}
+          onChange={(order) => applySettings({ menubar_order: order })}
+        />
       </div>
     </section>
   );
