@@ -98,15 +98,15 @@ export const isQuitting = (): boolean => quitting;
 /** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき。終了の片付け中は出さない） */
 export function showMainWindow(hash = ""): boolean {
   if (quitting) return false;
-  // 窓がなければ（閉じた）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）。
-  // 窓がない間は Dock から消えていて Kickoff は前にいないので、作った窓がほかのアプリの後ろに出ないよう前に出す
-  if (!current) {
-    if (mainUrl) openMainWindow(mainUrl + hash);
-    app.focus({ steal: true });
-    return false;
+  const existed = current !== undefined;
+  if (current) {
+    if (current.isMinimized()) current.restore();
+    current.show();
+  } else if (mainUrl) {
+    // 窓がなければ（閉じた）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）
+    openMainWindow(mainUrl + hash);
   }
-  if (current.isMinimized()) current.restore();
-  current.show();
+  // 選んだのはほかのアプリ（通知・メニューバーの補助コマンド）のことがあり、窓がない間は Dock からも消えているので、窓がほかのアプリの後ろに出ないよう前に出す
   app.focus({ steal: true });
-  return true;
+  return existed;
 }

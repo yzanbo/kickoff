@@ -4,6 +4,7 @@ import { app } from "electron";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { MenubarOpenTarget } from "@shared/notifications/ipc";
 import { MENUBAR_HELPER } from "@/foundation/desktop/app/environment";
+import { openChatInMainWindow } from "@/foundation/desktop/app/notifications";
 import { createOpenRequest } from "@/foundation/desktop/app/openRequest";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { createStatusTray, type StatusTray } from "@/foundation/desktop/app/statusTray";
@@ -18,12 +19,6 @@ export interface MenubarDesktopDeps {
   /** 「アップデートを確認…」（updates の checkUpdatesFromMenu。updates は上の機能なので src/app/desktop が渡す） */
   checkForUpdates(): void;
 }
-
-/**
- * Kickoff を前に出す。メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。
- * 窓を作り直したばかりのとき（showMainWindow が false）も、出てきた窓が手前に来るよう先に Kickoff を前にしておく
- */
-const bringToFront = () => app.focus({ steal: true });
 
 /** メニューバーの部品と、終了が決まったときに補助コマンドを止める close */
 export function createMenubarDesktop(deps: MenubarDesktopDeps) {
@@ -40,33 +35,20 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
 
   const render = () => tray?.show(menubarCommand({ snapshot, update, dev: !app.isPackaged }));
 
-  /** 画面に行き先を開かせる（窓がなければ作り、読み込んだ画面が引く） */
-  const openInWindow = (target: MenubarOpenTarget) => {
-    openRequest.request(target);
-    bringToFront();
-  };
-
+  // メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。前に出すのは窓を出す showMainWindow
   const run = (action: MenubarAction) => {
     switch (action.kind) {
-      case "openChat": {
-        // 通知を押したときと同じ道（foundation/desktop/app/notifications.ts）: 窓がなければそのチャットの画面で作り、あれば画面に開かせる
-        const opened = showMainWindow(`#/projects/${action.projectId}/chats/${action.chatId}`);
-        if (opened) sendEvent(mainWindow()?.webContents, "notifications", "onOpenChat", action.projectId, action.chatId);
-        bringToFront();
-        return;
-      }
+      case "openChat":
+        return openChatInMainWindow(action.projectId, action.chatId);
       case "board":
-        return openInWindow({ kind: "board", projectId: action.projectId });
       case "newChat":
-        return openInWindow({ kind: "newChat", projectId: action.projectId });
       case "settings":
-        return openInWindow({ kind: "settings" });
+        // 画面に開かせるもの（窓がなければ作り、読み込んだ画面が引く）。選べることと行き先は同じ形
+        return openRequest.request(action);
       case "open":
-        showMainWindow();
-        return bringToFront();
+        return void showMainWindow();
       case "checkUpdates":
-        deps.checkForUpdates();
-        return bringToFront();
+        return deps.checkForUpdates();
       case "quit":
         // 作業中のチャットがあれば確かめる流れ（shutdown.ts）はそのまま
         return app.quit();

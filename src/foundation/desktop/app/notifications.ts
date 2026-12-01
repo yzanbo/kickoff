@@ -31,13 +31,20 @@ function keep(n: Notification) {
   if (live.length > KEEP) live.shift();
   n.on("click", () => {
     const chat = chatOfNotificationId(n.id);
+    if (chat) return openChatInMainWindow(chat.projectId, chat.chatId);
     const ci = ciOfNotificationId(n.id);
-    // 窓がなければ（閉じた）、そのチャット・CI のタブの画面で窓を作る（画面はまだ知らせを受けられない）
-    const hash = chat ? `#/projects/${chat.projectId}/chats/${chat.chatId}` : ci ? `#/projects/${ci.projectId}/ci` : "";
-    if (!showMainWindow(hash)) return;
-    if (chat) sendEvent(mainWindow()?.webContents, "notifications", "onOpenChat", chat.projectId, chat.chatId);
+    // 窓がなければ（閉じた）、CI のタブの画面で窓を作る（画面はまだ知らせを受けられない）
+    if (!showMainWindow(ci ? `#/projects/${ci.projectId}/ci` : "")) return;
     if (ci) sendEvent(mainWindow()?.webContents, "notifications", "onOpenCi", ci.projectId, ci.runId);
   });
+}
+
+/**
+ * そのチャットを開く（通知を押したとき・メニューバーで選んだとき）。窓がなければそのチャットの画面で作り（画面はまだ知らせを受けられない）、
+ * あれば画面に開かせる
+ */
+export function openChatInMainWindow(projectId: number, chatId: number): void {
+  if (showMainWindow(`#/projects/${projectId}/chats/${chatId}`)) sendEvent(mainWindow()?.webContents, "notifications", "onOpenChat", projectId, chatId);
 }
 
 /**
