@@ -6,7 +6,7 @@ import { MENUBAR_COUNT_ORDER, type MenubarOrder } from "./menubar";
 export const notificationSettings = {
   /** チャットの完了・失敗・回答待ちを Mac の通知で知らせる */
   desktop_notifications: setting({ default: true }),
-  /** Dock の Kickoff のアイコンに、要対応（回答待ち・未読）のチャットの数を赤い数字で出す */
+  /** Dock の Kickoff のアイコンの隅に、作業中・未読・回答待ちのチャットの数を状態の色の丸で出す */
   dock_badge: setting({ default: true }),
   /** メニューバーのアイコンの右に数を出す状態（空ならアイコンだけ。隅の点はこれに関係なく出す）。コアに置くのは、窓がなくてもメインが読むため */
   menubar_counts: setting<CountedColumn[]>({ default: [...MENUBAR_COUNT_ORDER] }),

@@ -4,11 +4,11 @@
 列: ID・機能・持ち主（機能のフォルダ名。土台は `土台:core`・`土台:ui`・`土台:desktop`・`土台:shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テストのファイル名>`（同じ名前が何か所にもあれば `codex/provider` のようにパスの後ろも）/ `E:<通しの確かめの名前>` / `M`（手で見る））。（一部）は作りかけ。
 
 ## 前提
-- Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類（Web・スマホ・デスクトップ）・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。新しく作るのも、作りかけのフォルダの取り込みも同じ流れ。
-- チャットが中心: プロジェクトに、作業場所（本体か git のワークツリー）・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
+- Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。新規も取り込みも同じ流れ。
+- チャットが中心: プロジェクトに、作業場所・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
 - 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットごとの権限モードで選ぶ。
 - 要件などの文書・デプロイの手順はリポジトリのファイル（`docs/` など）として git で管理し、Kickoff の DB に持たない（デプロイはチャットで AI に頼む）。
-- AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、AI ごとに API キーも選べる（暗号化して置き、画面・SSE・API・AI に出さない）。
+- AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、AI ごとに API キーも選べる（暗号化して置き、外に出さない）。
 - 外出中はスマホで承認・質問に答え、進み具合を見て次の指示を出す。
 
 ## PRJ プロジェクト
@@ -325,7 +325,7 @@
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
 | RUN-022 | 止まった作業を再開するか確かめる | conversation | M |
-| RUN-063 | 書きかけ（回答待ち・子チャット・ノートのチャット・長い文の欄・書き直し・スマホ）とキャレットを、画面を離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
+| RUN-063 | 書きかけ（回答待ち・子チャット・ノート・長い文の欄・書き直し・スマホ）とキャレットを、画面を離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
 
 ### 送信待ち
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -527,9 +527,9 @@
 | NOTE-036 | 表の行・列を足す・消す・列の寄せ・表を入れる・消す（右クリック・表の端の「＋」・最後のセルの Tab と Enter） | notes | T:tableStructure |
 | NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と、言語名・コピーの帯（書けるまま。打っても色が消えない） | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML（返答と同じ一覧のタグ）を描く | notes | T:inlineSyntax,previewMarks |
-| NOTE-040 | Markdown 表示で HTML のまとまり（<details> など。開け閉めできる）と画像を描く（ノートのフォルダの中はそのまま、外の画像は押して許可したホストだけ。許可はノートごとで、動かすと付いていく） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
+| NOTE-040 | Markdown 表示で HTML のまとまり（<details> など）と画像を描く（外の画像は押して許可したホストだけ。許可はノートごとで、動かすと付いていく） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
 | NOTE-041 | Markdown 表示の脚注（印は上付きの番号・定義の行は番号付きの小さな文字・印の小窓に注の文と「注へ移る」） | notes | T:footnotes,markdownParity |
-| NOTE-038 | Markdown 表示のリンクを開く（押すと行き先・開く・コピーの小窓、⌘ ＋クリックですぐ。外のページ・ノート・フォルダ・見出し・URL のそのまま書き・参照の形） | notes | T:noteLinkTarget,markdownParity |
+| NOTE-038 | Markdown 表示のリンクを開く（押すと小窓、⌘ ＋クリックですぐ。外のページ・ノート・フォルダ・見出し・URL・参照の形） | notes | T:noteLinkTarget,markdownParity |
 
 ### ノートの AI
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -971,6 +971,7 @@
 | SET-021 | Dock のアイコンの隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: プッシュで知らせる。MOB-013） | notifications | M |
 | SET-028 | macOS 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・画面の終了で空にし、終了後にファイルを片付ける） | notifications | T:pinstageBadges,M |
+| SET-034 | メニューバーのアイコンの隅の点と数（設定で選ぶ）で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -983,7 +984,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-029 | 設定の「Kickoff について」とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 印鑑で署名した製品版だけ、起動して少しあとと 1 時間ごとに新しい版を確かめ、裏でダウンロードして ⚙ に印を付ける（切る設定あり） | updates | T:updater,updateModel |
+| SET-030 | 印鑑で署名した製品版だけ、起動して少しあとと 1 時間ごとに新しい版を確かめ、裏でダウンロードして ⚙ とメニューバーに印を付ける（切る設定あり） | updates | T:updater,updateModel |
 | SET-031 | 設定の上の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットがあれば終わってから開き直す | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
 | SET-033 | 入れられなかったら帯でダウンロードのページへ案内し、版が変わった最初の起動で画面の HTTP キャッシュを消す | updates | T:updater,cacheReset |
