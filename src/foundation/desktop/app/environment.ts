@@ -10,12 +10,14 @@ const outDir = path.join(import.meta.dirname, "..");
 /** 画面に読み込ませる preload */
 export const PRELOAD_FILE = path.join(outDir, "preload", "index.cjs");
 /**
- * macOS の音声認識の補助コマンド（native/kickoff-speech をビルドが out/native に作る）。
+ * Swift の補助コマンド（native/<名前> をビルドが out/native に作る。scripts/native-helpers.ts）。
  * 実行ファイルは asar の中からは動かせないので、製品版では asar の外（app.asar.unpacked）に置いたものを指す
  */
-export const SPEECH_HELPER = path.join(outDir, "native", "kickoff-speech").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
-/** メニューバーの項目の補助コマンド（native/kickoff-menubar。メインが起動して話す。置き場所は SPEECH_HELPER と同じ） */
-export const MENUBAR_HELPER = path.join(outDir, "native", "kickoff-menubar").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+const nativeHelper = (name: string) => path.join(outDir, "native", name).replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+/** macOS の音声認識の補助コマンド（コアが呼ぶ） */
+export const SPEECH_HELPER = nativeHelper("kickoff-speech");
+/** メニューバーの項目の補助コマンド（メインが起動して話す） */
+export const MENUBAR_HELPER = nativeHelper("kickoff-menubar");
 /** DB クライアントの DB ワーカー（ビルドが out/main/dbWorker.js に作る。作るのはメイン（utilityProcess）、話すのはコアのプロセス） */
 export const DB_WORKER_FILE = path.join(outDir, "main", "dbWorker.js");
 /** コアのプロセス（ビルドが out/main/core.js に作る。メインが utilityProcess で起動する。src/app/core/hostMain.ts） */
