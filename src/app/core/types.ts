@@ -16,7 +16,7 @@ import type { TrashEnv } from "@/features/trash/core/index";
 import type { AiEnv } from "@/features/ai/core/index";
 import type { AttachmentsEnv } from "@/features/attachments/core/index";
 import type { DevicesEnv } from "@/features/devices/core/index";
-import type { NotificationsEnv } from "@/features/notifications/core/index";
+import type { MenubarSource, NotificationsEnv } from "@/features/notifications/core/index";
 import type { VoiceEnv } from "@/features/voice/core/index";
 import type { ChatEnv } from "@/features/chat/core/index";
 import type { DockerEnv } from "@/features/docker/core/index";
@@ -76,6 +76,8 @@ export interface Core {
   settings(): AppSettings;
   /** チャットの作業を動かし始めた・1 回の実行が終わった知らせ（chat の殻） */
   turns: Pick<ChatRunPort, "onTurnStarted" | "onTurnEnded">;
+  /** メニューバーの材料（変わったらコアのプロセスの入口がメインへ送る） */
+  menubar: Pick<MenubarSource, "snapshot" | "onChange">;
   /** 内蔵ターミナルのシェル（この Mac の画面が消えたら、その持ち主のシェルを止める。コアのプロセスの入口が RPC から呼ぶ） */
   terminals: TerminalApi;
   close(): Promise<void>;

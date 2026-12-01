@@ -155,3 +155,14 @@ test("AI からの知らせ（notify_user）: 組み立てが通知の組を集�
   // 並びは使い方の順（ワークツリーの片付けの次・画面を見るの前）
   assert.deepEqual(names.slice(names.indexOf("finish_worktree"), names.indexOf("finish_worktree") + 3), ["finish_worktree", "notify_user", "get_user_view"]);
 });
+
+test("メニューバーの設定: 初めは全部の数を出して状態ごと。決めた値だけを受ける", async () => {
+  const { call } = setup({ features: ["notifications", "settings"] });
+  const initial = (await call("GET", "/api/settings")).body;
+  assert.deepEqual([initial.menubar_counts, initial.menubar_order], [["running", "unread", "needs_input"], "status"]);
+  const put = await call("PUT", "/api/settings", { menubar_counts: [], menubar_order: "project" });
+  assert.deepEqual([put.body.menubar_counts, put.body.menubar_order], [[], "project"]);
+  for (const body of [{ menubar_counts: ["read"] }, { menubar_counts: ["unread", "unread"] }, { menubar_order: "name" }]) assert.equal((await call("PUT", "/api/settings", body)).status, 400);
+  const after = (await call("GET", "/api/settings")).body;
+  assert.deepEqual([after.menubar_counts, after.menubar_order], [[], "project"]);
+});

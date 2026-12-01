@@ -6,6 +6,7 @@ import type { WorkerChannel } from "@/features/database/core/index";
 import type { WorkerCancel, WorkerEvent, WorkerRequest, WorkerResponse } from "@shared/database/workerProtocol";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { UpdatePrefs } from "@shared/updates/types";
+import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { DesktopNotify } from "@/features/notifications/core/index";
 import { SECRET_METHODS, type SecretCipher } from "@/foundation/core/system/sealedSecret";
 import { shellPathSettled } from "@/foundation/core/system/exec";
@@ -15,16 +16,18 @@ import type { RpcPort } from "@/foundation/core/host/ports";
 import type { HostRpc } from "@/foundation/core/host/rpc";
 
 declare module "@/foundation/core/host/protocol" {
-  /** メイン → コア: 診断の記録（10 秒）と、消えた画面のシェルを止める・更新の設定を読む */
+  /** メイン → コア: 診断の記録（10 秒）と、消えた画面のシェルを止める・更新の設定を読む・メニューバーの材料を読む */
   interface CoreFeatureMethods
     extends Prefixed<"diagnostics", { start(): Promise<void>; stop(): Promise<CoreDiagnostics> }>,
       Prefixed<"terminal", { closeOwnedBy(owner: string): Promise<void> }>,
-      Prefixed<"updates", { settings(): Promise<UpdatePrefs> }> {}
+      Prefixed<"updates", { settings(): Promise<UpdatePrefs> }>,
+      Prefixed<"notifications", { menubarSnapshot(): Promise<MenubarSnapshot> }> {}
   /** コア → メイン: 埋め込みブラウザの操作とキーチェーンの鍵 */
   interface HostFeatureMethods extends Prefixed<"browser", Omit<BrowserControl, "touch">>, Prefixed<"secret", SecretCipher> {}
-  /** コア → メインの知らせ: Mac の通知と、AI が操作したタブの印 */
+  /** コア → メインの知らせ: Mac の通知と、AI が操作したタブの印と、メニューバーの材料（変わったときだけ） */
   interface CoreFeatureEvents {
     notify: Notice;
+    "notifications.menubar": MenubarSnapshot;
     "browser.touch": number;
   }
 }

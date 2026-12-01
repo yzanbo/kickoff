@@ -1,19 +1,23 @@
 // 通知の機能のコアの入口（ほかの機能はここだけを読む）
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
-import type { ChatStoreDeps } from "@/features/chat/core/index";
+import type { ChatApi, ChatStoreDeps } from "@/features/chat/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
 import type { ChatStatus } from "@shared/chat/types";
 import { NotificationCenter, type DesktopNotify, type NoticeSink } from "./center";
+import { createMenubarSource, type MenubarSource } from "./menubar";
 import { notifyToolGroup } from "./tools";
 import { viewingRoutes } from "./routes/viewing";
 import { ViewingRegistry } from "./viewing";
 
 export type { DesktopNotify, NoticeSink } from "./center";
+export type { MenubarSource } from "./menubar";
 
 /** 通知が読む店（chat はあとに作るので、組み立てが呼ばれたときに引く関数を渡す） */
 export interface NotificationsDeps {
   chatStore: () => Pick<ChatStoreDeps, "chats" | "events">;
+  /** 回答待ちの依頼（メニューバーの回答待ちの数。chat はあとに作るので引く関数） */
+  approvals: () => Pick<ChatApi["approvals"], "list">;
   projects: ProjectStore;
 }
 
@@ -23,6 +27,8 @@ export interface NotificationsApi {
   turnEnded(chatId: number, status: ChatStatus): void;
   /** 届け先を足す（スマホのプッシュは devices が足す） */
   addSink(sink: NoticeSink): void;
+  /** メニューバーの材料（コアのプロセスの入口がメインへ送る） */
+  menubar: MenubarSource;
 }
 
 export interface NotificationsEnv {
@@ -36,13 +42,24 @@ export function createNotifications(k: Kernel, deps: NotificationsDeps, env: Not
   const center = new NotificationCenter({ bus: k.bus, store: { get chats() { return deps.chatStore().chats; }, projects: deps.projects, settings: k.settings }, viewing });
   const { notify } = env;
   if (notify) center.addSink({ name: "desktop", deliver: (notice) => notify(notice) });
+  const menubar = createMenubarSource({
+    bus: k.bus,
+    clock: k.clock,
+    read: () => {
+      const settings = k.settings.get();
+      return { chats: deps.chatStore().chats.list(), approvals: deps.approvals().list(), projects: deps.projects.list(), prefs: { counts: settings.menubar_counts, order: settings.menubar_order } };
+    },
+  });
   const aiTools = [notifyToolGroup({ store: deps.chatStore, publish: (e) => k.bus.publish(e) })];
   return {
     name: "notifications",
-    api: { viewing, turnEnded: (chatId, status) => center.turnEnded(chatId, status), addSink: (sink) => center.addSink(sink) },
+    api: { viewing, turnEnded: (chatId, status) => center.turnEnded(chatId, status), addSink: (sink) => center.addSink(sink), menubar },
     routes: [viewingRoutes({ viewing })],
     aiTools,
-    stop: () => center.close(),
+    stop: () => {
+      center.close();
+      menubar.close();
+    },
     stopPhase: "first",
   };
 }
