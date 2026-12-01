@@ -177,7 +177,7 @@ func makeIcon(dots: [Dot], update: Bool, description: String) -> NSImage {
     context.setBlendMode(.normal)
     if update { drawUpdateBadge(in: context, rect: rect, color: ink) }
     for dot in dots {
-      context.setFillColor((dark ? srgb(dot.color.dark) : srgb(dot.color.light)).cgColor)
+      context.setFillColor(srgb(dark ? dot.color.dark : dot.color.light).cgColor)
       context.fillEllipse(in: circle(cornerCenter(dot.corner), dotRadius))
     }
     return true
