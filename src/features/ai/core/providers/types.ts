@@ -181,6 +181,8 @@ export interface ToolGate {
   remembered(call: GateCall): boolean;
   /** 承認なしで流してよいコマンドの頭（Claude Code の許可ルールに写す） */
   readonly allowedCommands: readonly string[];
+  /** AI に見せないノートの場所（字面と実体の絶対パス。Claude Code の権限の deny に写す。砂場を切ったチャットでも渡す。なければ空） */
+  readonly hiddenDirs: readonly string[];
   /** 砂場で止まった Bash の出力（失敗で終わったコマンド）に添える文（断られた場所・なぜ・代わりの道。砂場がない・読み取れなければ null） */
   sandboxDeniedNote(output: string): Promise<string | null>;
   /** 断ったことを AI に伝える文 */

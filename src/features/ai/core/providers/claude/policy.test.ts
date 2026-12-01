@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { HookInput } from "./wire";
-import { KICKOFF_DISALLOWED_TOOLS, toAllowedTools, turnContextHook, turnHooks } from "./policy";
+import { KICKOFF_DISALLOWED_TOOLS, toAllowedTools, toDeniedTools, turnContextHook, turnHooks } from "./policy";
 import type { ApprovalRequest, ProviderTurnParams, SandboxPlan } from "@/features/ai/core/providers/types";
 import type { PermissionMode } from "@shared/settings/types";
 import { withGate, type TestGuardMaterials } from "@/app/core/testing/testGate";
@@ -22,6 +22,13 @@ test("許可ルール: 承認なしのコマンドを Bash(<コマンド>:*) に
   assert.ok(rules.includes("Bash(git status:*)") && rules.includes("Bash(npm test:*)"));
   assert.ok(rules.includes("Read") && rules.includes("WebSearch") && rules.includes("WebFetch"));
   assert.ok(!rules.includes("Edit") && !rules.some((r) => r.startsWith("mcp__")));
+});
+
+test("権限の deny: AI に見せないノートの場所を「//」で始まる絶対パスの Read・Edit に写し、glob の印などを含む場所は写さない（門と砂場に任せる）", () => {
+  const dir = "/Users/u/Library/Application Support/Kickoff Dev/_ai-hidden";
+  assert.deepEqual(toDeniedTools([dir]), [`Read(/${dir}/**)`, `Edit(/${dir}/**)`]);
+  assert.deepEqual(toDeniedTools(["/tmp/a*b/_ai-hidden", "/tmp/(x)/_ai-hidden"]), []);
+  assert.deepEqual(toDeniedTools([]), []);
 });
 
 test("指示に添える文脈: 実行の初めの指示にだけ additionalContext で添え、作業中に足した発言・ほかのフックには添えない", async () => {

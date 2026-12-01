@@ -12,7 +12,7 @@ import { agentSpawnNotes } from "./spawnNotes";
 import { agentEnv, claudeAuthEnv } from "./env";
 import { autoCompactEnv } from "./internals";
 import { createMessageState, emitSdkMessage } from "./messages";
-import { KICKOFF_DISALLOWED_TOOLS, turnContextHook, turnHooks, toAllowedTools } from "./policy";
+import { KICKOFF_DISALLOWED_TOOLS, turnContextHook, turnHooks, toAllowedTools, toDeniedTools } from "./policy";
 import { claudeSandboxOption } from "./sandbox";
 import { createTurnTracker } from "./turnTracker";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
@@ -22,6 +22,13 @@ import { noteSyncSince, syncStart } from "@/foundation/core/system/stallWatch";
 export interface ClaudeRunDeps {
   query: ClaudeSdk["query"];
   executable: string | undefined;
+}
+
+/** SDK に渡す設定（ファストモード・権限の deny）。どちらもなければ渡さない */
+function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; permissions?: { deny: string[] } } } {
+  const deny = toDeniedTools(params.gate.hiddenDirs);
+  if (!params.fastMode && deny.length === 0) return {};
+  return { settings: { ...(params.fastMode ? { fastMode: true as const } : {}), ...(deny.length > 0 ? { permissions: { deny } } : {}) } };
 }
 
 export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
@@ -93,7 +100,8 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         includePartialMessages: true,
         // 編集の前のファイルを取っておく（巻き戻しで、自分の発言の時点のファイルに戻せるように）
         enableFileCheckpointing: true,
-        ...(params.fastMode ? { settings: { fastMode: true } } : {}),
+        // AI に見せないノートは権限の deny にも入れる（Grep・Glob の結果から外す。砂場を切ったチャットでも効く）
+        ...settingsOf(params),
         // Bash を砂場に入れ、書ける場所を作業場所・ノートのフォルダ・決まりの例外だけにする（止めるのは OS）
         ...(sandbox ? { sandbox } : {}),
       },

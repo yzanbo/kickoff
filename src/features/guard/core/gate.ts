@@ -1,7 +1,8 @@
 // 守りの門: 実行ごとに守りの決まりを並べ、呼び出しに当てて「断る・聞く（承認カード）・権限モードに任せる」を答える（どの AI も同じ答え）
 import type { PermissionMode } from "@shared/settings/types";
 import { askApproval, declinedNote, isAllowed, modeVerdict, wordsOf, type GateAsk, type GateCall, type GateOutcome, type GuardMaterials, type ProviderCallbacks, type SandboxPlan, type ToolGate, type ToolGateFactory } from "@/features/ai/core/index";
-import { realPathOrSelf } from "@/foundation/core/system/paths";
+import path from "node:path";
+import { realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
 import { ALLOWED_COMMANDS } from "./allowedCommands";
 import { compileCacheRule } from "./guard/compileCacheGuard";
 import { vaultRule } from "./guard/vaultGuard";
@@ -27,6 +28,8 @@ export interface ToolGateInput {
   sandbox: SandboxPlan | null;
   /** 書き込み先の守りの様子（砂場で止まったときの文が、ほかの作業場所かを見分ける。なければ外として案内する） */
   writeFacts: WriteScopeFacts | null;
+  /** AI に見せないノートの場所（省略 = なし） */
+  hiddenDirs?: readonly string[];
 }
 
 /** 断られたときに AI に返す文（利用者の言葉があれば添える） */
@@ -85,6 +88,7 @@ export function createToolGate(input: ToolGateInput): ToolGate {
       return target !== null && (input.allowedWrites?.has(target) ?? false);
     },
     allowedCommands: ALLOWED_COMMANDS,
+    hiddenDirs: [...new Set((input.hiddenDirs ?? []).flatMap((dir) => [path.resolve(dir), realPathLoose(dir)]))],
     sandboxDeniedNote: (output) => (sandbox ? sandboxDeniedNote(output, sandbox, writeFacts ? (target) => judgeFileWrite(target, writeFacts) : null) : Promise.resolve(null)),
     note: declinedNote,
   };
@@ -127,5 +131,6 @@ export function toolGateFactory(self: SelfInfo | undefined, sources: readonly Gu
       allowedWrites: m.writeScope?.allowed ?? null,
       sandbox: m.sandbox ?? null,
       writeFacts: writeFactsOf(m),
+      hiddenDirs: m.hiddenDirs ?? [],
     });
 }
