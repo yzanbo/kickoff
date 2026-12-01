@@ -95,7 +95,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
   });
   const finisher = unused<AiWorktreeFinish>("worktreeFinisher");
   const { store, runner } = core;
-  const noteTools = { store, dirOf: unused<Parameters<typeof openNoteToolGroup>[0]["dirOf"]>("dirOf"), transfer: unused<Parameters<typeof openNoteToolGroup>[0]["transfer"]>("transfer"), common: { project: () => null, unavailable: () => null }, publish: (e: BusEvent) => core.bus.publish(e) };
+  const noteTools = { store, dirOf: unused<Parameters<typeof openNoteToolGroup>[0]["dirOf"]>("dirOf"), transfer: unused<Parameters<typeof openNoteToolGroup>[0]["transfer"]>("transfer"), common: { project: () => null, unavailable: () => null }, publish: (e: BusEvent) => core.bus.publish(e), hiddenDirs: () => [] };
   core.runner.provide({
     chatRemover: unused<ChatRemover>("chatRemover"),
     aiTools: () => [

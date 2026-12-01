@@ -13,7 +13,7 @@ import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
 import { createCommonNotes } from "./commonNotes";
 import { createNoteDirs } from "./noteDir";
-import { aiHiddenUnavailable } from "./aiHiddenNotes";
+import { aiHiddenDirs, aiHiddenUnavailable } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
 import { NoteService, type NoteMoved, type NoteTrashed } from "./service";
 import { createNoteAi } from "./noteAi";
@@ -66,6 +66,8 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const publish = (e: Parameters<typeof bus.publish>[0]) => bus.publish(e);
   const dirs = createNoteDirs({ projects, notesDir: () => k.settings.get().notes_dir, defaultDir: env.defaultDir });
   const hiddenUnavailable = () => aiHiddenUnavailable({ projects, dirs });
+  // AI に読ませない場所（実行の hiddenDirs・AI のツールが断る場所）
+  const hiddenDirs = () => aiHiddenDirs(dirs.hiddenRoot());
   const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
@@ -89,10 +91,10 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   deps.attachments.addImageDir(dirs.dirOf);
   deps.attachments.useNoteDir(dirs.dirOf);
   // チャットの実行に、ノートのフォルダと共通のノートのフォルダ（なければ決めて作る）・「ノート」の節・ノートのチャットの知らせを足す
-  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, publish }));
+  chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, publish }));
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動
   const transfer = createNoteTransfer({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), moveChat: deps.workplaceMove.move, common });
-  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish };
+  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs };
   const ai = createNoteAi({ notes, providers: deps.ai.providers });
   return {
     name: "notes",

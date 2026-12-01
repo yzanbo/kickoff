@@ -187,3 +187,16 @@ test("書き込み先の守り: OS の一時フォルダは Bash の砂場と同
   assert.equal((await judgeFileWrite(path.join(tmp, "perf", "check.ts"), facts)).kind, "pass");
   assert.equal((await judgeFileWrite(path.join(tempDir({ real: true }), "a.ts"), facts)).kind, "ask");
 });
+
+test("AI に見せないノート: 場所があれば、どの権限モードでも中への読み書きを断る（パスは作業フォルダで解いてから当てる）", async () => {
+  const hidden = path.join(tempDir({ real: true }), "_ai-hidden");
+  for (const permissionMode of ["default", "acceptEdits", "auto", "plan"] as const) {
+    const { gate, asked } = gateOf({ cwd: path.dirname(hidden), permissionMode, hiddenDirs: [hidden] });
+    assert.equal((await gate.guard({ name: "Read", input: { file_path: "_ai-hidden/p/鍵.md" } }))?.allow, false, permissionMode);
+    assert.equal((await gate.guardRead(path.join(hidden, "p", "鍵.md")))?.allow, false);
+    assert.equal((await gate.deny(bash("cat _ai-hidden/p/鍵.md")))?.allow, false);
+    assert.equal(asked.length, 0);
+  }
+  // 場所がなければ付けない
+  assert.equal(await gateOf({ cwd: path.dirname(hidden) }).gate.guard({ name: "Read", input: { file_path: "_ai-hidden/p/鍵.md" } }), null);
+});

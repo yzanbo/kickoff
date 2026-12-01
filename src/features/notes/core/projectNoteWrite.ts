@@ -1,6 +1,6 @@
 // 共通のチャットが、利用者のプロジェクトのノートを書くツール（kickoff_chat の write_project_note）。共通のチャットの書ける場所（砂場・編集先の制限）には
 // ほかのプロジェクトのノートのフォルダを入れないので、書くのはこのツールだけ。ほかのプロジェクトへの書き込みなので、設定に従って承認カードで聞く（approveAiWrite）。
-// 書くのはノートのフォルダの中の .md・.html だけ（外・「.」で始まる名前は notePathIn と noteFiles が断る）。いまあるノートは overwrite のときだけ書き換える
+// 書くのはノートのフォルダの中の .md・.html だけ（外・「.」で始まる名前・AI に見せないノートは notePathIn と noteFiles が断る）。いまあるノートは overwrite のときだけ書き換える
 import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -18,7 +18,7 @@ const CARD_CONTENT_MAX = 2000;
 const cardContent = (content: string) => (content.length > CARD_CONTENT_MAX ? `${content.slice(0, CARD_CONTENT_MAX)}\n…（ほか ${content.length - CARD_CONTENT_MAX} 文字）` : content);
 
 /** 共通のチャットが利用者のプロジェクトのノートを書くツールの組（move_note の次 = order 62。共通のチャットにだけ出す） */
-export function writeProjectNoteToolGroup(d: Pick<NoteToolDeps, "store" | "dirOf"> & { notes: Pick<NoteService, "create" | "write"> }): AiToolGroup {
+export function writeProjectNoteToolGroup(d: Pick<NoteToolDeps, "store" | "dirOf" | "hiddenDirs"> & { notes: Pick<NoteService, "create" | "write"> }): AiToolGroup {
   return {
     server: "kickoff_chat",
     order: 62,
@@ -43,7 +43,7 @@ export function writeProjectNoteToolGroup(d: Pick<NoteToolDeps, "store" | "dirOf
                 const project = projectForTool(d.store.projects, self, input.project);
                 if (project.id === self.project_id) throw new Error("共通のノートは write_project_note ではなく、Write / Edit で直接書いてください（このツールは利用者のプロジェクトのノートを書くもの）");
                 const dir = d.dirOf(project);
-                const rel = notePathIn(dir, input.path);
+                const rel = notePathIn(dir, input.path, d.hiddenDirs());
                 if (!noteExtensionOf(rel)) throw new Error(`${rel} はノート（.md・.markdown・.html・.htm）ではありません`);
                 const stat = await fs.stat(path.join(dir, rel)).catch(() => null);
                 if (stat && !stat.isFile()) throw new Error(`${rel} はフォルダです。ノートのファイルを指してください`);

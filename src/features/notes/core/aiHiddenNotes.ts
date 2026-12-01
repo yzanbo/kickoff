@@ -1,12 +1,15 @@
-// AI に見せないノートを使えるか。フォルダ _ai-hidden が AI に渡す場所（プロジェクトの本体・決めたノートのフォルダ。共通の作業フォルダと
+// AI に見せないノートの守りの材料: 使えるか（aiHiddenUnavailable）・AI に読ませない場所（aiHiddenDirs）・パスがその中か（insideAiHidden）。
+// 使えるか: フォルダ _ai-hidden が AI に渡す場所（プロジェクトの本体・決めたノートのフォルダ。共通の作業フォルダと
 // 共通のノートのフォルダも。ゴミ箱のプロジェクトも戻せば渡すので数える）の中にあると、その場所を渡したチャットの AI がそのまま読める。
 // 逆に中に持つと、その場所で動く AI の読みを守りが断ってしまう。どちらも「AI と関わらない場所」にならないので、重なれば使えない状態にする
+import fs from "node:fs";
+import path from "node:path";
 import { NOTE_AREA_LABELS } from "@shared/notes/areas";
 import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
-import { isInside, realPathLoose } from "@/foundation/core/system/paths";
+import { isInside, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
 import type { NoteDirs } from "./noteDir";
 
 const LABEL = NOTE_AREA_LABELS.ai_hidden;
@@ -34,4 +37,24 @@ export function aiHiddenUnavailable(d: { projects: Pick<ProjectStore, "list" | "
     }
   }
   return null;
+}
+
+/**
+ * AI に読ませない場所（チャットの実行の hiddenDirs）: _ai-hidden（まだなくても名前で入れる。実行の途中で作られても守るため）と、その実体、
+ * 中のフォルダのうちリンクで外を指すものの実体（実体のパスで読まれても断るため）。使えない状態でも入れる（重なった場所に置かれたノートも守る）
+ */
+export function aiHiddenDirs(root: string): string[] {
+  let linked: string[] = [];
+  try {
+    linked = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isSymbolicLink()).map((e) => realPathOrSelf(path.join(root, e.name)));
+  } catch {
+    // まだない・読めない（名前と実体だけで守る）
+  }
+  return [...new Set([root, realPathLoose(root), ...linked])];
+}
+
+/** パスが AI に読ませない場所の中か（字面とリンクを解いた実体の両方で比べる。AI のツールが渡されたパスを解く前に確かめる） */
+export function insideAiHidden(hiddenDirs: readonly string[], target: string): boolean {
+  const targets = [path.resolve(target), realPathLoose(target)];
+  return hiddenDirs.some((dir) => targets.some((t) => isInside(dir, t)));
 }

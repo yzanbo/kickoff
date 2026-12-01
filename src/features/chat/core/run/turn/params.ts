@@ -6,6 +6,7 @@ import { permissionOnlyGate, type PreCompactRequest, type ProviderCallbacks, typ
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderTurnParams } from "@/features/ai/core/index";
+import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { TurnContext, TurnContributor, TurnParts, TurnRun, TurnRunPatch } from "./contributor";
 
 /** contributor が出したものを集めた答え */
@@ -14,6 +15,7 @@ export interface CollectedParts {
   readableDirs: string[];
   readOnlyDirs: string[];
   writableDirs: string[];
+  hiddenDirs: string[];
   systemPrompt: string;
   turnContext: string | null;
   gate: ToolGate | null;
@@ -32,11 +34,20 @@ const SINGLE = ["gate", "sandbox", "sandboxOff", "onAgentSpawned", "preCompact"]
 /** order の順（同じ order は登録の順） */
 export const byOrder = (contributors: readonly TurnContributor[]): TurnContributor[] => [...contributors].sort((a, b) => a.order - b.order);
 
+/**
+ * AI に読ませない場所の中（そのもの・中のフォルダ）か。字面とリンクを解いた実体の両方で比べる（リンクで別の名前を付けても外す）。
+ * 上のフォルダ（作業場所がその場所を含むなど）は外さない（中は守りの門と砂場が断る）
+ */
+function insideHidden(hidden: readonly string[], dir: string): boolean {
+  const targets = [dir, realPathLoose(dir)];
+  return hidden.some((h) => [h, realPathLoose(h)].some((root) => targets.some((t) => isInside(root, t))));
+}
+
 /** 2 つの直しを続けて当てる（外の包みの直しのあとに内の包みの直し） */
 const chainPatch = (outer?: TurnRunPatch, inner?: TurnRunPatch): TurnRunPatch | undefined => (!outer ? inner : !inner ? outer : (p) => inner(outer(p)));
 
 /**
- * contributor を order の順（同じ order は登録の順）に呼んで集める: env は後が上書き、フォルダは重なりを除いてつなぐ、節は order で並べて 1 つの文に、
+ * contributor を order の順（同じ order は登録の順）に呼んで集める: env は後が上書き、フォルダは重なりを除いてつなぐ（AI に読ませない場所の中は外す）、節は order で並べて 1 つの文に、
  * 文脈はつなぐ、門・砂場・圧縮前指示は 1 つだけ、包みは外側から順に、記録の口は全部。フォルダを読んで足すもの（contributeWithDirs）は、全部の contribute のあとに呼ぶ
  */
 export async function collectTurnParts(contributors: readonly TurnContributor[], ctx: TurnContext): Promise<CollectedParts> {
@@ -46,8 +57,11 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
     const parts = await c.contribute(ctx);
     if (parts) given.push({ name: c.name, parts });
   }
-  const dirs = (key: "readableDirs" | "readOnlyDirs" | "writableDirs") => [...new Set(given.flatMap((g) => g.parts[key] ?? []))];
-  const collected = { readableDirs: dirs("readableDirs"), readOnlyDirs: dirs("readOnlyDirs"), writableDirs: dirs("writableDirs") };
+  const dirs = (key: "readableDirs" | "readOnlyDirs" | "writableDirs" | "hiddenDirs") => [...new Set(given.flatMap((g) => g.parts[key] ?? []))];
+  const hiddenDirs = dirs("hiddenDirs");
+  // AI に読ませない場所は、どの contributor が読める・書ける場所に出しても渡さない（出した側が気づかなくても漏れないように）
+  const visible = (key: "readableDirs" | "readOnlyDirs" | "writableDirs") => dirs(key).filter((dir) => !insideHidden(hiddenDirs, dir));
+  const collected = { readableDirs: visible("readableDirs"), readOnlyDirs: visible("readOnlyDirs"), writableDirs: visible("writableDirs"), hiddenDirs };
   for (const c of sorted) {
     const parts = c.contributeWithDirs ? await c.contributeWithDirs(ctx, collected) : null;
     if (parts) given.push({ name: c.name, parts });

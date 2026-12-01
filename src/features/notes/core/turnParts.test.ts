@@ -48,7 +48,7 @@ test("ノート: 共通のチャットはアーカイブしていない利用者
   const projects = [common, makeProject(2), makeProject(3, { archived_at: "2026-01-01T00:00:00.000Z" }), makeProject(4)];
   const dirOf = (p: { id: number }) => path.join(root, p.id === 1 ? "_common" : `n${p.id}`);
   for (const id of [2, 3]) fs.mkdirSync(dirOf({ id }), { recursive: true });
-  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, publish: () => {} });
+  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [], publish: () => {} });
   const contextOf = (project: (typeof projects)[number]) => ({ chat: { note_path: null, project_id: project.id }, project, perTurn: <T,>(_key: string, init: () => T) => init() }) as unknown as Parameters<TurnContributor["contribute"]>[0];
   const inCommon = (await parts.contribute(contextOf(common)))!;
   assert.deepEqual(inCommon.writableDirs, [dirOf(common)]);
@@ -61,3 +61,25 @@ test("ノート: 共通のチャットはアーカイブしていない利用者
   assert.deepEqual(inProject.readableDirs, [dirOf({ id: 2 }), dirOf(common)]);
 });
 
+
+test("ノート: AI に見せないノートの場所は、プロジェクトのチャット・共通のチャット・ノートのチャットのどれでも読ませない場所に出し、読める・書ける場所とプロンプトに入れない", async () => {
+  const root = tempDir();
+  const hidden = path.join(root, "_ai-hidden");
+  const common = makeProject(1, { kind: "common" });
+  const projects = [common, makeProject(2)];
+  // 共通のノートのフォルダを親フォルダそのものにした（_ai-hidden を中に持つ）ときも、読ませない場所は出す
+  const dirOf = (p: { id: number }) => (p.id === 1 ? root : path.join(root, `n${p.id}`));
+  fs.mkdirSync(dirOf({ id: 2 }), { recursive: true });
+  const parts = noteTurnParts({ dirOf, peekDirsOf: (list) => list.map(dirOf), projects: () => projects, commonProject: () => common, hiddenDirs: () => [hidden], publish: () => {} });
+  const contextOf = (project: (typeof projects)[number], notePath: string | null) =>
+    ({ chat: { note_path: notePath, project_id: project.id }, project, perTurn: <T,>(_key: string, init: () => T) => init() }) as unknown as Parameters<TurnContributor["contribute"]>[0];
+  for (const [project, notePath] of [[projects[1], null], [common, null], [projects[1], "a.md"]] as const) {
+    const got = (await parts.contribute(contextOf(project, notePath)))!;
+    assert.deepEqual(got.hiddenDirs, [hidden]);
+    const shown = [...(got.readableDirs ?? []), ...(got.writableDirs ?? []), ...(got.readOnlyDirs ?? [])];
+    assert.ok(!shown.some((dir) => dir.startsWith(hidden)));
+    assert.ok(!(got.promptSections ?? []).some((section) => section.lines.join("\n").includes("_ai-hidden")));
+  }
+  // フォルダを作らない
+  assert.equal(fs.existsSync(hidden), false);
+});

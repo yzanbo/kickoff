@@ -52,11 +52,13 @@ export interface TurnContext {
   record(event: ChatEventData): void;
 }
 
-/** 集めたフォルダ（contributeWithDirs に渡す） */
+/** 集めたフォルダ（contributeWithDirs に渡す。読める・書ける場所には AI に読ませない場所の中を入れない） */
 export interface TurnDirs {
   readableDirs: string[];
   readOnlyDirs: string[];
   writableDirs: string[];
+  /** AI に読ませない場所（守りの門が断り、Bash の砂場が読みを止める） */
+  hiddenDirs: string[];
 }
 
 /** 中の実行に渡す指定の直し（会話を作り直してもう 1 回動かすときの、文脈と再開するセッション） */
@@ -75,6 +77,8 @@ export interface TurnParts {
   readOnlyDirs?: string[];
   /** 書けるフォルダ（書き込み先の守り・砂場。ノートのフォルダ） */
   writableDirs?: string[];
+  /** AI に読ませない場所（AI に見せないノート）。ほかの contributor が出しても、その中は読める・書ける場所から外す */
+  hiddenDirs?: string[];
   promptSections?: PromptSection[];
   /** 指示に添える文脈（家系 10 → 作業場所の移動の知らせ 20 → 一度だけ添える知らせ 30 の順につなぐ） */
   turnContext?: string | null;

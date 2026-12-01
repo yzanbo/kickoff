@@ -1,5 +1,6 @@
 // ノートが 1 回の実行に足すもの（contributor "notes"・order 60）: ノートのフォルダと共通のノートのフォルダ（なければ作る。読める・書ける場所 = Bash の砂場と書き込み先の守りでも書ける）、
-// 共通のチャットには利用者のプロジェクトのノートのフォルダ（読むだけ）、システムプロンプトの「ノート」の節（500）、ノートのチャットでツールの結果が届いたらノートが変わったと知らせる
+// 共通のチャットには利用者のプロジェクトのノートのフォルダ（読むだけ）、AI に読ませない場所（AI に見せないノート。どのチャットにも。場所はプロンプトに書かない）、
+// システムプロンプトの「ノート」の節（500）、ノートのチャットでツールの結果が届いたらノートが変わったと知らせる
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { noteKindOf } from "@shared/notes/kinds";
@@ -85,14 +86,18 @@ export function noteTurnParts(d: {
   /** すべてのプロジェクト（サイドバーの並び） */
   projects(): Project[];
   commonProject(): Project | null;
+  /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。aiHiddenDirs） */
+  hiddenDirs(): string[];
   publish(event: BusEvent): void;
 }): TurnContributor {
   return {
     name: "notes",
     order: 60,
     contribute({ chat, project, perTurn }) {
+      // AI に見せないノートは、ノートのフォルダを作れないときも守る
+      const hiddenDirs = d.hiddenDirs();
       const dir = ensureDir(d.dirOf(project));
-      if (!dir) return null;
+      if (!dir) return { hiddenDirs };
       // 共通のノートのフォルダも足す（共通のノート自身のチャットではノートフォルダがそれなので二重にしない。使えないときは足さない）
       const common = d.commonProject();
       const commonDir = common && common.id !== project.id ? ensureDir(d.dirOf(common)) : null;
@@ -104,6 +109,7 @@ export function noteTurnParts(d: {
         readableDirs: [...dirs, ...others],
         readOnlyDirs: others,
         writableDirs: dirs,
+        hiddenDirs,
         promptSections: [noteSection({ dir, file: chat.note_path ? path.join(dir, chat.note_path) : null, commonDir, inCommon: common?.id === project.id })],
         // ノートのチャットでツールの結果が届いたら（AI がノートを書き換えたかもしれない）、ノートが変わったと知らせる（開いているノートは、書きかけでなければ読み直す）
         ...(chat.note_path ? { onRecord: (event) => void (event.type === "tool_result" && d.publish({ type: "notes", project_id: chat.project_id, path: null })) } : {}),

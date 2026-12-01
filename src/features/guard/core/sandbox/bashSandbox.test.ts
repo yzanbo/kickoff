@@ -89,6 +89,17 @@ test("書かせないフォルダ（共通のチャットから見た利用者�
   assert.deepEqual((await bashSandboxFor({ rules: rules([tmp]), proxyPort: null, trashDir: null }, { workdir: work, writableDirs: [common], readOnlyDirs: [] })).readOnlyDirs, []);
 });
 
+test("AI に見せないノートの場所は、実体のパスで読ませない側（deniedReadDirs）に入れる（まだないフォルダも名前で。なければ空）", async () => {
+  const root = tempDir({ real: true });
+  const work = tempDir({ real: true });
+  const hidden = path.join(root, "_ai-hidden");
+  const deps = { rules: rules(), proxyPort: null, trashDir: null };
+  const sandbox = await bashSandboxFor(deps, { workdir: work, writableDirs: [path.join(root, "p")], readOnlyDirs: [], hiddenDirs: [hidden, hidden] });
+  assert.deepEqual(sandbox.deniedReadDirs, [hidden]);
+  assert.ok(!sandbox.writableDirs.includes(hidden));
+  assert.deepEqual((await bashSandboxFor(deps, { workdir: work, writableDirs: [], readOnlyDirs: [] })).deniedReadDirs, []);
+});
+
 test("書かせないフォルダが一時フォルダの中にあるときだけ、作業場所の中にコマンドの一時ファイルの置き場を作って返す", async () => {
   const tmp = tempDir({ real: true });
   const elsewhere = tempDir({ real: true });

@@ -52,8 +52,10 @@ function setup() {
   const busy = new Set<number>();
   const moveChat = async (chatId: number, input: { projectId?: number }) => store.chats.move(chatId, input.projectId!);
   const transfer = createNoteTransfer({ notes: service, store, isBusy: (chatId) => busy.has(chatId), moveChat, common });
-  const deps = { store, dirOf: dirs.dirOf, transfer, common, publish: (e: BusEvent) => published.push(e) };
-  return { ctx, root, child, grandchild, noteChat, dir, commonDir, commonProject, commonState, busy, published, open: openNoteToolGroup(deps), move: moveNoteToolGroup(deps), noteDir: projectNoteDirToolGroup(deps), write: writeProjectNoteToolGroup({ ...deps, notes: service }) };
+  // AI に見せないノートの場所（テストが足す）
+  const hidden: string[] = [];
+  const deps = { store, dirOf: dirs.dirOf, transfer, common, publish: (e: BusEvent) => published.push(e), hiddenDirs: () => hidden };
+  return { hidden, ctx, root, child, grandchild, noteChat, dir, commonDir, commonProject, commonState, busy, published, open: openNoteToolGroup(deps), move: moveNoteToolGroup(deps), noteDir: projectNoteDirToolGroup(deps), write: writeProjectNoteToolGroup({ ...deps, notes: service }) };
 }
 
 test("notePathIn: 相対・中の絶対パスはノートのフォルダからの相対パスに、外・フォルダそのもの・「.」で始まる名前は断る", () => {
@@ -232,4 +234,23 @@ test("move_note: 共通のチャットは project・to_project でほかのプ�
   assert.equal(cards.length, 3);
   const elsewhere = ctx.store.projects.create({ name: "別", repo_path: tempDir(), provider: "claude" });
   await assert.rejects(callIn(move, root.id, { from: "a.md", to: "b.md", project: elsewhere.name }), /ほかのプロジェクトを指せません/);
+});
+
+test("AI に見せないノート: open_note・move_note・write_project_note は、ノートのフォルダと重なっていても AI に見せないノートの場所を指したら断る", async () => {
+  const { ctx, root, child, dir, commonProject, published, hidden, open, move, write } = setup();
+  const secret = path.join(dir, "_ai-hidden");
+  fs.mkdirSync(path.join(secret, "p"), { recursive: true });
+  fs.writeFileSync(path.join(secret, "p", "鍵.md"), "x");
+  hidden.push(secret);
+  await assert.rejects(callIn(open, child.id, { path: "_ai-hidden/p/鍵.md" }), /AI に見せないノート/);
+  await assert.rejects(callIn(open, child.id, { path: path.join(secret, "p", "鍵.md") }), /AI に見せないノート/);
+  await assert.rejects(callIn(move, root.id, { from: "_ai-hidden/p/鍵.md", to: "鍵.md" }), /AI に見せないノート/);
+  await assert.rejects(callIn(move, root.id, { from: "案.md", to: "_ai-hidden/p/案.md" }), /AI に見せないノート/);
+  assert.ok(fs.existsSync(path.join(dir, "案.md")));
+  assert.equal(published.length, 0);
+  const { call } = commonCaller(ctx, commonProject.id);
+  await assert.rejects(call(write, { project: "p", path: "_ai-hidden/p/鍵.md", content: "y", overwrite: true }), /AI に見せないノート/);
+  assert.equal(fs.readFileSync(path.join(secret, "p", "鍵.md"), "utf8"), "x");
+  // ノートのフォルダの外にある（ふつうの置き場所の）AI に見せないノートは、外として断る
+  assert.throws(() => notePathIn(dir, path.join(tempDir(), "_ai-hidden", "a.md"), [secret]), /外です/);
 });
