@@ -1,5 +1,5 @@
 // ノートのチャットの最初の指示の書きかけ（まだチャットのないノートごと。文と添付）。ノートを替える・欄を閉じる・開き直すでも残す。
-// ノートを動かした・ゴミ箱に入れた・プロジェクトを消したときは、ノート本文の書きかけ（storage の draft。キーは同じ「プロジェクト:パス」）も一緒に付け替える・消す
+// AI に見せないノートへ入れたときは、最初の指示の書きかけを消す（ノートのチャットを持てない）。ノートを動かした・ゴミ箱に入れた・プロジェクトを消したときは、ノート本文の書きかけ（storage の draft。キーは同じ「プロジェクト:パス」）も一緒に付け替える・消す
 import { useEffect } from "react";
 import type { NoteList } from "@shared/notes/types";
 import { clearStoredIds, readSetting, storedIds, writeSetting, type SettingFamily } from "@/foundation/ui/storage";
@@ -8,7 +8,7 @@ import { clearDraft, settingDraft, type ComposerDraft } from "@/features/compose
 import { storage } from "@/features/notes/ui/storage";
 import { noteKeyPath, type NoteArea } from "@shared/notes/areas";
 import type { NoteMove } from "@/features/notes/ui/notePanel";
-import { isStaleStartKey, isStartKeyUnder, movedStartKey, noteChatStartKey } from "./noteChatStartKey";
+import { isStaleStartKey, isStartKeyUnder, keepsStartDraft, movedStartKey, noteChatStartKey } from "./noteChatStartKey";
 
 /** 最初の指示の書きかけ（文と添付）の保存 */
 const START_FAMILIES = [storage.settings.chatStartDraft, storage.settings.chatStartAttachments] as const;
@@ -30,23 +30,24 @@ export function forgetNoteDrafts(projectId: number, at?: { area: NoteArea; path:
   for (const family of NOTE_FAMILIES) clearStoredIds(family, (key) => isStartKeyUnder(key, projectId, under));
 }
 
-/** 動かしたノート・フォルダの中の ID の値を、動かした先の ID へ移す */
-function moveIds(family: SettingFamily<unknown>, move: Parameters<typeof movedStartKey>[1]) {
+/** 動かしたノート・フォルダの中の ID の値を、動かした先の ID へ移す（keep でなければ移さずに消す） */
+function moveIds(family: SettingFamily<unknown>, move: Parameters<typeof movedStartKey>[1], keep: boolean) {
   for (const key of storedIds(family)) {
     const next = movedStartKey(key, move);
     if (next === null || next === key) continue;
-    writeSetting(family(next), readSetting(family(key)));
+    if (keep) writeSetting(family(next), readSetting(family(key)));
     writeSetting(family(key), family.shape.initial);
   }
 }
 
 /**
  * ノート・フォルダを動かした（名前を変えた。画面でも AI でも）とき: 書きかけ（最初の指示と本文）も動かした先のノートに付け替える
- * （本文の書きかけが古いキーに残ると、動かした先で開いたノートに戻らず、消えたように見えるため）
+ * （本文の書きかけが古いキーに残ると、動かした先で開いたノートに戻らず、消えたように見えるため）。AI に見せないノートへ入れたときは最初の指示を消す（keepsStartDraft）
  */
 export function moveNoteDrafts({ projectId, area, from, to, toProjectId = projectId, toArea = area }: NoteMove) {
   const move = { projectId, from: noteKeyPath(area, from), to: noteKeyPath(toArea, to), toProjectId };
-  for (const family of NOTE_FAMILIES) moveIds(family, move);
+  for (const family of START_FAMILIES) moveIds(family, move, keepsStartDraft(toArea));
+  moveIds(storage.settings.draft, move, true);
 }
 
 /**
