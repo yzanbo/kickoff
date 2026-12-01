@@ -7,6 +7,7 @@ import { APP_ENVS } from "./src/foundation/core/system/appEnv";
 import { speechHelper } from "./scripts/speech-helper";
 import { unhashedAssets } from "./src/foundation/core/http/rendererCache";
 import { reactCompilerReport } from "./scripts/react-compiler-report.mjs";
+import { devTransformCache } from "./scripts/dev-transform-cache.mjs";
 import { readBuildStamp } from "./scripts/build-stamp.mjs";
 
 // コアの API サーバーのポート（開発時は Vite から /api をここへ転送する。開発用のポート: appEnv.ts）
@@ -34,6 +35,15 @@ function hashedAssetsOnly() {
 // 最適化できなかった部品・hooks は報告にまとめ、許した一覧にないものが増えたらビルドを止める（scripts/react-compiler-report.mjs）。
 // Vitest（vitest.config.ts）には入れない（画面のテストは純粋な関数だけで、通しても確かめるものが増えず遅くなるだけのため）
 const compilerReport = reactCompilerReport({ allowList: "src/app/renderer/react-compiler-skips.json" });
+// React Compiler の設定（logger のほか）。開発の変換の保存の指紋にも入れ、変えたら保存を使わずに変換し直す
+const compilerOptions = {};
+// 開発（npm run dev）のときだけ、React Compiler の変換の結果を node_modules/.vite/dev-transform に保存し、次の起動で入力が同じなら使う
+// （Vite は変換の結果をメモリにしか持たず、起動のたびに約 2,000 ファイルを変換し直すため。scripts/dev-transform-cache.mjs）。
+// 指紋に入れる版は、変換の結果を左右するパッケージ（React Compiler・Babel・babel の段・プリセットの持ち主）
+const reactCompiler = devTransformCache(babel({ presets: [reactCompilerPreset({ ...compilerOptions, logger: compilerReport.logger })] }), {
+  packages: ["babel-plugin-react-compiler", "@babel/core", "@rolldown/plugin-babel", "@vitejs/plugin-react"],
+  config: { reactCompilerPreset: compilerOptions },
+});
 
 export default defineConfig({
   main: {
@@ -62,7 +72,7 @@ export default defineConfig({
   renderer: {
     root: resolve("src/app/renderer"),
     resolve: { alias },
-    plugins: [react(), babel({ presets: [reactCompilerPreset({ logger: compilerReport.logger })] }), compilerReport.plugin, hashedAssetsOnly()],
+    plugins: [react(), reactCompiler, compilerReport.plugin, hashedAssetsOnly()],
     // 入口の index.html は electron-vite の既定の場所にないので書く
     build: { outDir: resolve("out/renderer"), rolldownOptions: { input: { index: resolve("src/app/renderer/index.html") } } },
     // Worker（コードの色付け・Monaco）を ES モジュールで作る（色付けの言語の定義を使うときだけ読む別のファイルに分けるため。iife では 1 つに入り約 3MB になる）
