@@ -5,7 +5,7 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 ## 口の一覧
 - `parts.ts`（`DesktopPart`。土台は `foundationPart.ts`、機能は各機能の `desktop/index.ts`。app が `mergeParts` で並べる）
 - `app/`: 窓 `window.ts`（`createAppWindow`・`showMainWindow`）・別ウィンドウ `popouts.ts`（`POPOUT_KINDS`）・終了 `shutdown.ts`・コアのプロセス `coreProcess.ts`（様子は `coreState.ts`）・子の Electron `childApps.ts`・外のアプリ `externalApps.ts`・窓の守り `windowGuard.ts`・眠らせない `keepAwakeRules.ts`・鍵 `secretCipher.ts`・許可 `mediaPermission.ts`・起動の記録 `startupLog.ts`・`bootRecorder.ts`・詰まり `stalls.ts`・通知 `notifications.ts`・Dock のアイコン `dockIcon.ts`・`hangWatch.ts`
-- `app/statusTray.ts`: メニューバーのアイコン（絵・文字・メニューは機能が渡す）
+- `app/statusTray.ts`: メニューバーの項目（補助コマンド `native/kickoff-menubar` と 1 行 1 JSON で話す。中身は機能が渡す）
 - `ipc/`: 登録 `register.ts`・引数の zod `args.ts`。表は土台の `FOUNDATION_IPC` と機能の `@shared/<機能>/ipc.ts`（並べるのは `@/app/shared/ipc.ts`）
 - `platform/`（`hostPlatform`・`desktopPlatform`）・`terminal/`・埋め込み・出どころの判定 `urls.ts`
 
@@ -18,7 +18,7 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 - メインはログインシェルの PATH・localStorage・SQL を読まない（窓の地の色はテーマを画面から受ける）。通知の要否と文・シェルはコア。
 - 画面が読み込み直される・落ちる・閉じるときに、持ち物（Dock のアイコン・内蔵ターミナルなど）を片付けるには `createRendererLifetimeWatcher` を使う。
 - OS ごとの処理は `platform/` の口に集める（DB ワーカーのシェルの口はワーカーの入口が選ぶ。OS を足すときは両方）。Electron に依らない判定は別のファイルに分けてテストする。
-- 子のプロセスは `utilityProcess` で起動する（`ELECTRON_RUN_AS_NODE` の形を足さない。製品版は fuses で切る）。DB ワーカーはコアと `MessageChannelMain` で直結する。
+- 子のプロセスは `utilityProcess` で起動する（`ELECTRON_RUN_AS_NODE` の形を足さない。製品版は fuses で切る）。DB ワーカーはコアと `MessageChannelMain` で直結する。Swift の補助コマンド（`native/`。ビルドが `out/native` に作る）は Node でないので `child_process` の spawn で起動する。
 - CDP は `KICKOFF_REMOTE_DEBUG` のときだけ開く。`KICKOFF_USER_DATA_DIR` は開発時だけ見る（製品版の DB を読まない）。ログイン時に起動は OS の設定を読む（DB に持たない）。
 
 ## 落とし穴
@@ -30,5 +30,6 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 - RPC の形は `@/foundation/core/host/protocol.ts`（機能の分は `@/app/core/hostRemote.ts` が declare module で足す。時間の上限 `RPC_TIMEOUTS`）。HTTP・SSE・WebSocket は画面からコアへ直接。
 - メインのウィンドウの最小は 721×480（窓を並べるアプリの 4 分割に収める）。幅 720px 以下は縦 1 列の画面（スマホ向け）になるので、最小をそこまで下げない。
 - コンパイルキャッシュを `~/Library/Caches` に置かない（AI の砂場が書ける）。
+- メニューバーの補助コマンドは標準入力が閉じたら終わる（Kickoff が落ちても残らない）。落ちたら `restartDelay` の間で起こし直す。
 - 製品版の画面はコアが配る（`@/foundation/core/http/rendererCache.ts`）。`src/app/renderer/public/assets/` に置かない。
 - テスト: `app/*.test.ts`・`ipc/*.test.ts`。

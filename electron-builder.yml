@@ -34,7 +34,7 @@ asarUnpack:
   - node_modules/koffi/**
   # 内蔵ターミナルの node-pty（ネイティブのモジュールと spawn-helper）
   - node_modules/node-pty/**
-  # 音声入力の「macOS の音声認識」の補助コマンド（native/kickoff-speech をビルドが作る実行ファイル）
+  # Swift の補助コマンド（native/ の kickoff-speech・kickoff-menubar をビルドが作る実行ファイル）
   - out/native/**
 mac:
   # 配る形は dmg（初めて入れるとき）と zip（更新。electron-updater が読む）。Apple Silicon だけ

@@ -4,7 +4,7 @@ import { defineConfig } from "electron-vite";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { APP_ENVS } from "./src/foundation/core/system/appEnv";
-import { speechHelper } from "./scripts/speech-helper";
+import { nativeHelpers } from "./scripts/native-helpers";
 import { unhashedAssets } from "./src/foundation/core/http/rendererCache";
 import { reactCompilerReport } from "./scripts/react-compiler-report.mjs";
 import { devTransformCache } from "./scripts/dev-transform-cache.mjs";
@@ -50,8 +50,8 @@ export default defineConfig({
     resolve: { alias },
     // 版の情報（ビルド番号・短い SHA・作り方）をメインのコードに埋め込む（src/features/updates/desktop/buildInfo.ts が読む）
     define: { __KICKOFF_BUILD__: JSON.stringify(readBuildStamp()) },
-    // 音声入力の「macOS の音声認識」の補助コマンドも一緒に作る（out/native）
-    plugins: [speechHelper()],
+    // Swift の補助コマンド（音声入力の「macOS の音声認識」・メニューバーの項目）も一緒に作る（out/native）
+    plugins: [nativeHelpers()],
     build: {
       outDir: "out/main",
       // コアのプロセス（out/main/core.js。メインが utilityProcess で起動する）と

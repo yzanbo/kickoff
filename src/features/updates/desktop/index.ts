@@ -47,8 +47,8 @@ function createController(core: CoreProcess): UpdateController {
   });
 }
 
-/** メニューの「アップデートを確認…」: メインのウィンドウに設定の「Kickoff について」を開かせ、確かめる */
-function checkFromMenu() {
+/** メニューの「アップデートを確認…」: メインのウィンドウに設定の「Kickoff について」を開かせ、確かめる（メニューバーのメニューからも。src/app/desktop が渡す） */
+export function checkUpdatesFromMenu() {
   showMainWindow();
   sendEvent(mainWindow()?.webContents, "updates", "onOpenRequested");
   void controller?.check(true);
@@ -66,7 +66,7 @@ export const updatesDesktop = defineDesktopPart({
     },
   },
   argSchemas: updatesArgs,
-  appMenu: [{ label: "アップデートを確認…", click: checkFromMenu }],
+  appMenu: [{ label: "アップデートを確認…", click: checkUpdatesFromMenu }],
   connectCore(core) {
     setAboutPanel(info);
     if (!supported) return;

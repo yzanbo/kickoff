@@ -1,45 +1,108 @@
-// メニューバーのアイコンの部品（メイン）: コアから届いた材料（notifications.menubar）で、絵（隅の点・更新の印）と右の文字（数・DEV）を当てる。
-// メニューバーの明るさが変わったら描き直す（点と数の色は明るさで選ぶため）。メニューの中身は仮で「Kickoff を終了」だけ
-import { app, nativeTheme } from "electron";
-import { EMPTY_STATE_COUNTS } from "@shared/chat/stateCounts";
+// メニューバーの項目の部品（メイン）: コアから届いた材料（notifications.menubar）で補助コマンドへの指示を作って送り、メニューで選ばれたことを行う。
+// 何を出すかは menubarCommand.ts、描くのは補助コマンド（native/kickoff-menubar）、起動と話す口は foundation/desktop/app/statusTray.ts
+import { app } from "electron";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
-import { menubarModel } from "@shared/notifications/menubarModel";
+import type { MenubarOpenTarget } from "@shared/notifications/ipc";
+import { MENUBAR_HELPER } from "@/foundation/desktop/app/environment";
+import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { createStatusTray, type StatusTray } from "@/foundation/desktop/app/statusTray";
+import { mainWindow, showMainWindow } from "@/foundation/desktop/app/window";
+import { sendEvent } from "@/foundation/desktop/ipc/register";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
-import { menubarIcon } from "./menubarIconModel";
-import { menubarTitle } from "./menubarTitle";
+import { menubarActionOf, type MenubarAction } from "./menubarActions";
+import { menubarCommand } from "./menubarCommand";
+import { menubarArgs } from "./ipcArgs";
 
-/** いつも 2 倍で描く（1 倍の画面では macOS が縮める。メニューバーがどの画面にあるかを追わなくてよい） */
-const SCALE_FACTOR = 2;
-
-let tray: StatusTray | null = null;
-/** 最後に届いた材料（届く前は null = 点も数もない K だけ） */
-let snapshot: MenubarSnapshot | null = null;
-
-function render() {
-  if (!tray) return;
-  const counts = snapshot ? menubarModel(snapshot).counts : EMPTY_STATE_COUNTS;
-  // Kickoff のテーマでなく macOS の外観（themeSource は変えていないので、OS のダーク・ライトがそのまま出る）
-  const dark = nativeTheme.shouldUseDarkColors;
-  const icon = menubarIcon({ counts, update: false, dark, scaleFactor: SCALE_FACTOR });
-  tray.show({
-    bitmap: icon,
-    template: icon.template,
-    title: menubarTitle({ counts, shown: snapshot?.prefs.counts ?? [], dev: !app.isPackaged }),
-    tooltip: app.isPackaged ? "Kickoff" : "Kickoff Dev",
-  });
+export interface MenubarDesktopDeps {
+  /** 「アップデートを確認…」（updates の checkUpdatesFromMenu。updates は上の機能なので src/app/desktop が渡す） */
+  checkForUpdates(): void;
 }
 
-export const menubarDesktop = defineDesktopPart({
-  name: "menubar",
-  // コアを作るのは whenReady のあとなので、ここで Tray を作れる（コアの準備を待たずに K だけ先に出す）
-  connectCore(core) {
-    tray = createStatusTray(() => [{ label: "Kickoff を終了", accelerator: "Command+Q", click: () => app.quit() }]);
-    core.on("notifications.menubar", (next) => {
-      snapshot = next;
+/**
+ * Kickoff を前に出す。メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。
+ * 窓を作り直したばかりのとき（showMainWindow が false）も、出てきた窓が手前に来るよう先に Kickoff を前にしておく
+ */
+const bringToFront = () => app.focus({ steal: true });
+
+/** メニューバーの部品と、終了が決まったときに補助コマンドを止める close */
+export function createMenubarDesktop(deps: MenubarDesktopDeps) {
+  let tray: StatusTray | null = null;
+  /** 最後に届いた材料（届く前は null） */
+  let snapshot: MenubarSnapshot | null = null;
+  /** メニューで選んだ、画面がまだ受け取っていない行き先（画面が takeOpenRequest で引く） */
+  let openRequest: MenubarOpenTarget | null = null;
+
+  const render = () => tray?.show(menubarCommand({ snapshot, update: null, dev: !app.isPackaged }));
+
+  /** 画面に行き先を開かせる（窓がなければ作り、読み込んだ画面が引く） */
+  const openInWindow = (target: MenubarOpenTarget) => {
+    openRequest = target;
+    if (showMainWindow()) sendEvent(mainWindow()?.webContents, "menubar", "onOpenRequested");
+    bringToFront();
+  };
+
+  const run = (action: MenubarAction) => {
+    switch (action.kind) {
+      case "openChat": {
+        // 通知を押したときと同じ道（foundation/desktop/app/notifications.ts）: 窓がなければそのチャットの画面で作り、あれば画面に開かせる
+        const opened = showMainWindow(`#/projects/${action.projectId}/chats/${action.chatId}`);
+        if (opened) sendEvent(mainWindow()?.webContents, "notifications", "onOpenChat", action.projectId, action.chatId);
+        bringToFront();
+        return;
+      }
+      case "board":
+        return openInWindow({ kind: "board", projectId: action.projectId });
+      case "newChat":
+        return openInWindow({ kind: "newChat", projectId: action.projectId });
+      case "settings":
+        return openInWindow({ kind: "settings" });
+      case "open":
+        showMainWindow();
+        return bringToFront();
+      case "checkUpdates":
+        deps.checkForUpdates();
+        return bringToFront();
+      case "quit":
+        // 作業中のチャットがあれば確かめる流れ（shutdown.ts）はそのまま
+        return app.quit();
+    }
+  };
+
+  const part = defineDesktopPart({
+    name: "menubar",
+    ipc: {
+      menubar: {
+        takeOpenRequest: async () => {
+          const target = openRequest;
+          openRequest = null;
+          return target;
+        },
+      },
+    },
+    argSchemas: menubarArgs,
+    // コアを作るのは whenReady のあとなので、ここで補助コマンドを起動できる（コアの準備を待たずに K だけ先に出す）
+    connectCore(core) {
+      if (process.platform !== "darwin") return;
+      tray = createStatusTray({
+        helper: MENUBAR_HELPER,
+        onMessage(message) {
+          const action = menubarActionOf(message);
+          if (action) run(action);
+          else startupLog(`メニューバーの補助コマンドから知らない出来事が届きました: ${JSON.stringify(message).slice(0, 200)}`);
+        },
+        log: startupLog,
+      });
+      core.on("notifications.menubar", (next) => {
+        snapshot = next;
+        render();
+      });
       render();
-    });
-    nativeTheme.on("updated", render);
-    render();
-  },
-});
+    },
+  });
+
+  return {
+    part,
+    /** 終了が決まったら補助コマンドを止める（registerShutdown の片付けから呼ぶ。止めないでも Kickoff が終われば補助コマンドも終わる） */
+    close: async () => tray?.close(),
+  };
+}
