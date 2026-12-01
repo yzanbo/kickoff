@@ -86,10 +86,14 @@ export class NoteService {
 
   /** フォルダとファイルの一覧（隠しファイル・リンクは除く。フォルダがまだなければ空） */
   async list(project: Project, area: NoteArea = "notes"): Promise<NoteList> {
-    const dir = this.dirFor(project, area, false);
+    return this.listIn(project.id, area, this.dirFor(project, area, false));
+  }
+
+  /** 決めたフォルダの一覧（使えるかの確かめは呼ぶ側） */
+  private async listIn(projectId: number, area: NoteArea, dir: string): Promise<NoteList> {
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
-    if (exists) this.watchers[area].watch(project.id, dir);
+    if (exists) this.watchers[area].watch(projectId, dir);
     const entries: NoteEntry[] = [];
     let truncated = false;
     const walk = async (rel: string) => {
@@ -127,10 +131,12 @@ export class NoteService {
         ...(hidden && (project.note_folder || isCommonProject(project)) ? ["ai_hidden" as const] : []),
       ];
       for (const area of areas) {
-        const real = realPathLoose(this.dirFor(project, area, false));
+        // 使えるかは上で 1 回だけ確かめたので、プロジェクトごとに確かめ直さない（dirFor・list は毎回確かめる）
+        const dir = this.peekDirOf(project, area);
+        const real = realPathLoose(dir);
         if (seen.has(real)) continue;
         seen.add(real);
-        const list = await this.list(project, area);
+        const list = await this.listIn(project.id, area, dir);
         if (list.exists) sources.push({ projectId: project.id, area, dir: list.dir, files: list.entries.filter((e) => !e.dir).map((e) => e.path) });
       }
     }
@@ -227,6 +233,11 @@ export class NoteService {
     const unavailable = this.opts.hiddenUnavailable();
     if (unavailable) throw new Conflict(unavailable.message);
     return write ? dirs.ensureHiddenDir(project) : dirs.hiddenDirOf(project);
+  }
+
+  /** 置き場のフォルダ（読むだけ。AI に見せないノートを使えるかは確かめない） */
+  private peekDirOf(project: Project, area: NoteArea): string {
+    return area === "notes" ? this.opts.dirs.dirOf(project) : this.opts.dirs.hiddenDirOf(project);
   }
 
   /** 置き場のフォルダ（なければ 404） */
