@@ -14,6 +14,8 @@ export const PRELOAD_FILE = path.join(outDir, "preload", "index.cjs");
  * 実行ファイルは asar の中からは動かせないので、製品版では asar の外（app.asar.unpacked）に置いたものを指す
  */
 export const SPEECH_HELPER = path.join(outDir, "native", "kickoff-speech").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+/** メニューバーの項目の補助コマンド（native/kickoff-menubar。メインが起動して話す。置き場所は SPEECH_HELPER と同じ） */
+export const MENUBAR_HELPER = path.join(outDir, "native", "kickoff-menubar").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
 /** DB クライアントの DB ワーカー（ビルドが out/main/dbWorker.js に作る。作るのはメイン（utilityProcess）、話すのはコアのプロセス） */
 export const DB_WORKER_FILE = path.join(outDir, "main", "dbWorker.js");
 /** コアのプロセス（ビルドが out/main/core.js に作る。メインが utilityProcess で起動する。src/app/core/hostMain.ts） */

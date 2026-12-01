@@ -1,5 +1,6 @@
 // notifications が window.kickoff を読む所（Mac のアプリの中だけ: Mac の通知・押したときの知らせ・Dock のアイコン）
 import type { NotifyRequest, NotifyResult, StateBadges } from "@shared/foundation/ipc";
+import type { MenubarOpenTarget } from "@shared/notifications/ipc";
 
 /** Mac の通知を出せるか（Mac のアプリの中だけ。ブラウザで開いた画面の通知は Web Push を作るまで出さない） */
 export const canNotify = () => window.kickoff !== undefined;
@@ -28,3 +29,9 @@ export function onNotificationClick(handlers: { chat: (projectId: number, chatId
     offCi?.();
   };
 }
+
+/** メニューバーのメニューで選んだ、まだ開いていない行き先を引く（受け取ったら消える。Mac のアプリの外・なければ null） */
+export const takeMenubarOpenRequest = (): Promise<MenubarOpenTarget | null> => window.kickoff?.menubar.takeOpenRequest() ?? Promise.resolve(null);
+
+/** メニューバーのメニューで画面を開くものが選ばれたのを受ける。やめるときは返り値を呼ぶ */
+export const onMenubarOpenRequested = (fn: () => void): (() => void) => window.kickoff?.menubar.onOpenRequested(fn) ?? (() => {});

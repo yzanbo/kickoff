@@ -34,4 +34,4 @@ export function createPinstageBadges({ platform, packaged, appData, mainContents
   };
 }
 
-export { menubarDesktop } from "./menubar";
+export { createMenubarDesktop } from "./menubar";
