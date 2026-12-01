@@ -2,7 +2,7 @@
 // ふつうのノートどうしはノートのチャットもコアが一緒に移す。置き場をまたぐときは確かめてから: 入れるときはノートのチャットがあれば扱いを、出すときは AI が読めるようになることを）
 import { errorMessage } from "@shared/foundation/errors";
 import { baseName } from "@shared/foundation/path";
-import { NOTE_AREA_LABELS, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats } from "@shared/notes/areas";
+import { areaField, NOTE_AREA_LABELS, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats } from "@shared/notes/areas";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { ApiError } from "@/foundation/ui/api/http";
 import { notesApi } from "@/features/notes/ui/api";
@@ -49,7 +49,7 @@ async function moveOne(source: NoteSectionRef, target: NoteSectionRef, from: str
   const send = (noteChats: HideNoteChats | null) =>
     notesApi("POST /api/projects/:projectId/notes/move", {
       params: { projectId: source.projectId },
-      body: { from, to, to_project_id: target.projectId, ...(source.area !== "notes" ? { area: source.area } : {}), ...(target.area !== source.area ? { to_area: target.area } : {}), ...(noteChats ? { note_chats: noteChats } : {}) },
+      body: { from, to, to_project_id: target.projectId, ...areaField(source.area), ...(target.area !== source.area ? { to_area: target.area } : {}), ...(noteChats ? { note_chats: noteChats } : {}) },
     });
   try {
     await send(chats.how);

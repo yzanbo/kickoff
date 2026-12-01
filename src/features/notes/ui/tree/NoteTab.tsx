@@ -9,7 +9,8 @@ import { NoteSplit } from "./NoteSplit";
 import { NoteSection, NoteSectionNotice } from "./NoteSection";
 import type { NoteMoveTarget } from "./NoteListMenu";
 import type { NoteSectionFold } from "./useNoteSection";
-import { sectionKey, useNoteTab, type NoteTabProps } from "./useNoteTab";
+import { useNoteTab, type NoteTabProps } from "./useNoteTab";
+import { sectionKey } from "./noteMoveModel";
 import { AI_HIDDEN_NOTES_EMPTY_HINT, AI_HIDDEN_NOTES_LABEL } from "@/features/notes/ui/aiHiddenNotes";
 
 /** 右の欄は画面そのものなので、閉じる・幅を変えるなどの道具を出さない */

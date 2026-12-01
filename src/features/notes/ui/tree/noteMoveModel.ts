@@ -17,6 +17,9 @@ export interface NoteSectionRef {
   area: NoteArea;
 }
 
+/** 欄の見分け（選んでいる欄・欄の部品のキー） */
+export const sectionKey = (projectId: number, area: NoteArea) => `${projectId}:${area}`;
+
 /** 同じ欄か */
 export const sameSection = (a: NoteSectionRef, b: NoteSectionRef) => a.projectId === b.projectId && a.area === b.area;
 

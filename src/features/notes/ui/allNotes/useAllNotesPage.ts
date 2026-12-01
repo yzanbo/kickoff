@@ -8,9 +8,8 @@ import { storage } from "@/features/notes/ui/storage";
 import { noteListStore, useNoteList } from "@/features/notes/ui/store";
 import type { NoteArea } from "@shared/notes/areas";
 import { useAiHiddenNotes } from "@/features/notes/ui/aiHiddenNotes";
-import { sectionKey } from "@/features/notes/ui/tree/useNoteTab";
 import { COMMON_NOTES_LABEL, useCommonNotes } from "@/features/notes/ui/commonNotes";
-import { ALL_NOTES_PANEL_KEY, focusedNote, openNoteInPanel } from "@/features/notes/ui/notePanel";
+import { ALL_NOTES_PANEL_KEY, focusedNote, openNoteInPanel, shownNotePath } from "@/features/notes/ui/notePanel";
 import { allNotesSections } from "./allNotesModel";
 
 /** 全ノートの画面の状態と操作（AllNotesPage が描く） */
@@ -19,7 +18,7 @@ export function useAllNotesPage() {
   const panel = usePanel("notes", "all");
   // 一覧の選んでいる行 = ピントのあるペインで表示中のノート
   const shown = focusedNote(panel);
-  const shownPathIn = (id: number, area: NoteArea) => (shown?.projectId === id && shown.area === area ? shown.path : "");
+  const shownPathIn = (id: number, area: NoteArea) => shownNotePath(shown, id, area);
   const [query, setQuery] = useState("");
   const [, setListHidden] = useSetting(storage.settings.listHidden);
   const common = useCommonNotes();
@@ -44,5 +43,5 @@ export function useAllNotesPage() {
   const refresh = () => {
     for (const s of sections) noteListStore(s.area).invalidate(s.projectId);
   };
-  return { activeSection, common, hidden, onCreated, open, panel, query, refresh, refreshing: commonList.loading, sectionKey, sections, setActiveSection, setQuery, shownPathIn };
+  return { activeSection, common, hidden, onCreated, open, panel, query, refresh, refreshing: commonList.loading, sections, setActiveSection, setQuery, shownPathIn };
 }
