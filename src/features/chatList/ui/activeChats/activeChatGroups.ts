@@ -3,7 +3,8 @@
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { DRAFT_LOOK, type StateTone } from "@shared/chat/stateLooks";
-import { chatTitle, type ApprovalIndex } from "@/features/chat/ui";
+import { chatTitle } from "@/features/chat/ui";
+import { type ApprovalIndex } from "@shared/chat/stateCounts";
 import { ACTIVE_URGENCY } from "@shared/chatList/urgency";
 import { draftTitleOf, type NewChatDraft } from "@/features/composer/ui";
 import type { ChatBucket } from "@/features/chatList/ui/buckets";

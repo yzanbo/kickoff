@@ -12,7 +12,8 @@ import { clusterInitial, type TabCluster } from "./tabClusters";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/chatPanel/ui/storage";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { NewChatItem, type NewChatPlace, useChatStates, stateCounts } from "@/features/chat/ui";
+import { NewChatItem, type NewChatPlace, useChatStates } from "@/features/chat/ui";
+import { stateCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, stateCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf } from "@/features/chatList/ui";
 
 /**

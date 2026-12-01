@@ -9,7 +9,7 @@ import { makeWorktree } from "@shared/foundation/testing/data";
 import { chatHead, draftHead } from "./bucketHeads";
 import { bucketChats, flattenBucketChats, newChatPlaceOf, sortBuckets, type BucketHead, type ChatBucket } from "./buckets";
 import { byManual } from "./manualOrder";
-import { approvalIndex, COUNTED_COLUMNS } from "@/features/chat/ui";
+import { approvalIndex, COUNTED_COLUMNS } from "@shared/chat/stateCounts";
 
 // 並び順は id の順（新しいほど大きい）
 const chat = (id: number, patch: Partial<Chat> = {}) => makeChat(id, { active_at: `2026-11-${String(id).padStart(2, "0")}T00:00:00Z`, ...patch });

@@ -14,7 +14,7 @@ import { pressedLeftOfName } from "@/foundation/ui/kit/layout/FoldToggle";
 import { changeProject, confirmRestoreProject, ProjectMark, ProjectTags, useProjectMenu } from "@/features/projects/ui";
 import { GroupPickMenu } from "@/features/groups/ui";
 import { ActiveChatsButton } from "@/features/chatList/ui";
-import type { CountedColumn, StateCounts } from "@/features/chat/ui";
+import type { CountedColumn, StateCounts } from "@shared/chat/stateCounts";
 
 /**
  * サイドバーのプロジェクトの見出し（どのプロジェクトを見ているかが一目でわかるよう、プロジェクトの色のカードにする）。

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
-import { waitingChats, useChatStates, chatStateOf, useChatsWithChildren } from "@/features/chat/ui";
+import { waitingChats, useChatStates, useChatsWithChildren } from "@/features/chat/ui";
+import { chatStateOf } from "@shared/chat/stateCounts";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { paletteSettings } from "@/features/palette/ui";
 import { useVisibleProjects } from "@/features/projects/ui";

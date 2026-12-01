@@ -8,7 +8,7 @@ import { workplaceOf } from "@/foundation/ui/workplace/workplace";
 import { workplaceHue } from "@/foundation/ui/workplace/workplaceHue";
 import type { BucketBy, BucketContext, BucketHead, BucketOptions, DraftTarget } from "./buckets";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { chatStateOf } from "@/features/chat/ui";
+import { chatStateOf } from "@shared/chat/stateCounts";
 
 /** プロジェクトのまとまりのキー（ほかのまとまりのキーの根） */
 export const projectKey = (projectId: number) => `p${projectId}`;

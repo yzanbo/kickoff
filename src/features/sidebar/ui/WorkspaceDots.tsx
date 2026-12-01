@@ -7,7 +7,7 @@ import type { ProjectReorder } from "./useProjectNav";
 import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
 import { initialOf, projectTone } from "@/features/projects/ui";
-import type { StateCounts } from "@/features/chat/ui";
+import type { StateCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, stateCountsSummary } from "@/features/chatList/ui";
 
 /**

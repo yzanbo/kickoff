@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { deferred } from "@shared/foundation/testing/async";
-import { EMPTY_STATE_COUNTS } from "@/features/chat/ui";
+import { EMPTY_STATE_COUNTS } from "@shared/chat/stateCounts";
 import { createDockIconUpdater } from "./dockIconUpdater";
 
 const running = { ...EMPTY_STATE_COUNTS, running: 2 };

@@ -1,5 +1,5 @@
 // Dock のアイコンに描く状態の数の丸の計算（位置・幅・文字・数字の色。描くのは dockIcon.ts。純粋に保つ）
-import type { CountedColumn, StateCounts } from "@/features/chat/ui";
+import type { CountedColumn, StateCounts } from "@shared/chat/stateCounts";
 import { contrastRatio, parseColor, type Rgb } from "@shared/foundation/theme/color";
 import { STATE_BADGE_LAYOUT } from "@shared/notifications/stateBadges";
 import { formatBadgeCount } from "@/foundation/ui/lib/format";

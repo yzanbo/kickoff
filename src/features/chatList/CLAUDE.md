@@ -21,7 +21,7 @@
 ## 決まり
 
 - まとまりのキーはプロジェクトを根にした道のりの形（`p3/g5/status:read`）。開閉の記憶・React の key・タブのまとまりにそのまま使う。
-- 状態ごとの数は `@/features/chat/ui/state/chatState.ts` の `stateCounts` だけで数える（`bucketChats` の `counts`・`chatsByState` も）。
+- 状態ごとの数は `@shared/chat/stateCounts.ts` の `stateCounts` だけで数える（`bucketChats` の `counts`・`chatsByState` も）。
 - 状態の札の印はサイドバーの行と同じ `StatusSlot`（`bucketMark`）。
 - 開閉は `ui:fold` 1 つに `<場所>:<キー>` で覚え、`@/foundation/ui/hooks/useFold.ts` を通す。
 - まとめ方の選択肢と文言はサイドバーとタブの列で共通（`CHAT_GROUPINGS`）、覚えるのは別々。まとめ方・並び順はすべてのプロジェクトに効く 1 つの設定。
