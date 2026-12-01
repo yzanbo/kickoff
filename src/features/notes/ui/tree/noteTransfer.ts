@@ -2,18 +2,17 @@
 // ふつうのノートどうしはノートのチャットもコアが一緒に移す。置き場をまたぐときは確かめてから: 入れるときはノートのチャットがあれば扱いを、出すときは AI が読めるようになることを）
 import { errorMessage } from "@shared/foundation/errors";
 import { baseName } from "@shared/foundation/path";
-import { areaField, NOTE_AREA_LABELS, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats } from "@shared/notes/areas";
+import { TRASH_KEEP_DAYS } from "@shared/trash/types";
+import { areaField, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats } from "@shared/notes/areas";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { ApiError } from "@/foundation/ui/api/http";
 import { notesApi } from "@/features/notes/ui/api";
 import { noteListStore } from "@/features/notes/ui/store";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { whileNoteMoves } from "@/features/notes/ui/noteMoving";
-import { showAiHiddenIntro } from "@/features/notes/ui/aiHiddenNotes";
+import { AI_HIDDEN_NOTES_LABEL, showAiHiddenIntro } from "@/features/notes/ui/aiHiddenNotes";
 import { canTransferNotes, crossMoves, sameSection, type NoteDragData, type NoteSectionRef } from "./noteMoveModel";
 import { followMovedNote } from "./useNoteActions";
-
-const HIDDEN = NOTE_AREA_LABELS.ai_hidden;
 
 /** AI に見せないノートから出す前の確かめ（間違えたドラッグで AI に見えてしまわないように） */
 const confirmShow = (paths: readonly string[]) =>
@@ -27,7 +26,7 @@ const confirmShow = (paths: readonly string[]) =>
 async function askNoteChats(path: string): Promise<HideNoteChats | null> {
   const picked = await confirm({
     title: `「${baseName(path)}」にはノートのチャットがあります`,
-    message: `${HIDDEN}にはノートのチャットを置けないので、チャットをノートから外します。ゴミ箱へ入れたチャットは 3 日のうちなら戻せます（戻すとふつうのチャット）。ふつうのチャットとして残すと、会話に入ったノートの中身はそのまま残り、そのチャットの AI から読めます。`,
+    message: `${AI_HIDDEN_NOTES_LABEL}にはノートのチャットを置けないので、チャットをノートから外します。ゴミ箱へ入れたチャットは ${TRASH_KEEP_DAYS} 日のうちなら戻せます（戻すとふつうのチャット）。ふつうのチャットとして残すと、会話に入ったノートの中身はそのまま残り、そのチャットの AI から読めます。`,
     select: {
       label: "ノートのチャット",
       options: [
@@ -36,7 +35,7 @@ async function askNoteChats(path: string): Promise<HideNoteChats | null> {
       ],
       initial: "trash",
     },
-    confirmLabel: `${HIDDEN}へ移す`,
+    confirmLabel: `${AI_HIDDEN_NOTES_LABEL}へ移す`,
   });
   return picked ? (picked.selected === "keep" ? "keep" : "trash") : null;
 }
