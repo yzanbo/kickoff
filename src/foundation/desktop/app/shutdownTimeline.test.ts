@@ -1,44 +1,39 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { deferred } from "@shared/foundation/testing/async";
+import { manualClock } from "@/foundation/core/testing/manualClock";
 import { childAppsNote, coreCloseNote, createShutdownTimeline } from "./shutdownTimeline";
 
-/** 呼ぶたびに進めた時刻を返す時計 */
-function steppingClock() {
-  let at = 1_000;
-  return { now: () => at, advance: (ms: number) => void (at += ms) };
-}
-
 test("段ごとの時間を決まった順に並べ、合計は作った時刻から数える", async () => {
-  const clock = steppingClock();
-  const timeline = createShutdownTimeline(clock.now);
-  clock.advance(5);
+  const clock = manualClock();
+  const timeline = createShutdownTimeline(() => clock.now());
+  await clock.advance(5);
   await timeline.measure("core", async () => {
-    clock.advance(120);
+    await clock.advance(120);
     return "exited" as const;
   }, coreCloseNote);
   await timeline.measure("running_chats", async () => {
-    clock.advance(12);
+    await clock.advance(12);
     return [{ title: "a" }, { title: "b" }];
   }, (chats) => `${chats.length} 件`);
   assert.equal(timeline.summary(), "終了の片付け 合計 137ms: 作業中のチャットを聞く 12ms（2 件）・コア 120ms");
 });
 
 test("終わらなかった段は「終わらず」、打ち切りは合計に書き添える", async () => {
-  const clock = steppingClock();
-  const timeline = createShutdownTimeline(clock.now);
+  const clock = manualClock();
+  const timeline = createShutdownTimeline(() => clock.now());
   const never = deferred<void>();
   void timeline.measure("child_apps", () => never.promise);
-  clock.advance(5000);
+  await clock.advance(5000);
   timeline.note("5 秒で打ち切り");
   assert.equal(timeline.summary(), "終了の片付け 合計 5000ms（5 秒で打ち切り）: 子の Electron 5000ms で終わらず");
 });
 
 test("失敗した段は「失敗」と書いて投げ直す", async () => {
-  const clock = steppingClock();
-  const timeline = createShutdownTimeline(clock.now);
+  const clock = manualClock();
+  const timeline = createShutdownTimeline(() => clock.now());
   await assert.rejects(timeline.measure("local_files", async () => {
-    clock.advance(3);
+    await clock.advance(3);
     throw new Error("書けない");
   }), /書けない/);
   assert.equal(timeline.summary(), "終了の片付け 合計 3ms: ファイルの片付け 3ms（失敗）");

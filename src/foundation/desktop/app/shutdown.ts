@@ -10,6 +10,8 @@ import { sleep } from "@shared/foundation/time";
 
 /** 片付けの上限（この中にコアの終わりも収める） */
 const SHUTDOWN_MS = 5000;
+/** 子の Electron のアプリが終わるのを待つ上限（残りの時間はコアに回す） */
+const CHILD_APPS_WAIT_MS = 3000;
 /** コアに残す最後の余り（終わりを待ち切れなければ SIGTERM を送って先へ進む） */
 const CORE_CLOSE_MARGIN_MS = 300;
 
@@ -34,36 +36,34 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     });
   }
 
-  const closeAndExit = (coreToClose: CoreProcess, timeline: ShutdownTimeline) => {
+  const cleanupAndExit = async (coreToClose: CoreProcess, timeline: ShutdownTimeline) => {
     // 確認のダイアログ（窓のシート）が済んでから隠す。Dock のアイコンは残し、終わるまでの間も「まだ動いている」と分かるようにする
     startupLog("終了が決まりました。ウィンドウを隠して片付けます");
     hideWindowsForQuit();
     desktopPlatform.hideApp();
     const deadline = Date.now() + SHUTDOWN_MS;
-    const timeout = sleep(SHUTDOWN_MS);
-    const cleanup = async () => {
-      await timeline.measure("child_apps", () => stopChildElectronApps(3000, hostPlatform, desktopPlatform), childAppsNote);
+    const stopProcesses = async () => {
+      await timeline.measure("child_apps", () => stopChildElectronApps(CHILD_APPS_WAIT_MS, hostPlatform, desktopPlatform), childAppsNote);
       // ターミナルのシェルもコアが止める（core.close）。残りの時間で終わらなければ SIGTERM
       await timeline.measure("core", () => coreToClose.close(Math.max(500, deadline - Date.now() - CORE_CLOSE_MARGIN_MS)), coreCloseNote);
     };
-    // ファイルの片付けは子やコアを待たずに始め、同じ待ち時間の上限に収める。
-    const closing = Promise.allSettled([timeline.measure("local_files", () => Promise.resolve().then(cleanupLocalFiles)), cleanup()]).then((results) => {
+    // ファイルの片付けは子やコアを待たずに始め、同じ待ち時間の上限に収める
+    const cleanup = Promise.allSettled([timeline.measure("local_files", () => Promise.resolve().then(cleanupLocalFiles)), stopProcesses()]).then((results) => {
       for (const result of results) {
         if (result.status === "rejected") console.error("[main] 終了の片付けに失敗しました", result.reason);
       }
+      return false;
     });
-    void Promise.race([closing.then(() => false), timeout.then(() => true)])
-      .then((timedOut) => {
-        if (timedOut) timeline.note(`${SHUTDOWN_MS / 1000} 秒で打ち切り`);
-      })
-      .finally(() => void exitKeepingNotifications(timeline));
+    const timedOut = await Promise.race([cleanup, sleep(SHUTDOWN_MS).then(() => true)]);
+    if (timedOut) timeline.note(`${SHUTDOWN_MS / 1000} 秒で打ち切り`);
+    await exitKeepingNotifications(timeline);
   };
 
   const requestQuit = createQuitRequest({
     begin: () => createShutdownTimeline(Date.now),
     running: (coreToClose: CoreProcess, timeline) => timeline.measure("running_chats", () => coreToClose.call("runningChats"), (chats) => `${chats.length} 件`),
     confirm: (chats, timeline) => timeline.measure("confirm", () => confirmQuit(chats), (quit) => (quit ? "終了する" : "やめる")),
-    close: closeAndExit,
+    close: (coreToClose, timeline) => void cleanupAndExit(coreToClose, timeline),
   });
   app.on("before-quit", (e) => {
     const coreToClose = core();
