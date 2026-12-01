@@ -193,16 +193,17 @@ export class CoreProcess {
     this.closing = true;
     this.watchdog.stop();
     this.clock.clearTimeout(this.restartTimer);
-    const child = this.child;
-    let result: CoreCloseResult = "none";
-    if (child) {
-      const deadline = this.clock.now() + timeoutMs;
-      await Promise.race([this.call("close").catch(() => {}), this.clock.sleep(timeoutMs)]);
-      const done = await Promise.race([this.exited.then(() => true), this.clock.sleep(Math.max(0, deadline - this.clock.now())).then(() => false)]);
-      if (!done) child.kill();
-      result = done ? "exited" : "terminated";
-    }
+    const result = this.child ? await this.closeChild(this.child, timeoutMs) : "none";
     this.dbWorkers.killAll();
     return result;
+  }
+
+  private async closeChild(child: UtilityProcess, timeoutMs: number): Promise<CoreCloseResult> {
+    const deadline = this.clock.now() + timeoutMs;
+    await Promise.race([this.call("close").catch(() => {}), this.clock.sleep(timeoutMs)]);
+    const done = await Promise.race([this.exited.then(() => true), this.clock.sleep(Math.max(0, deadline - this.clock.now())).then(() => false)]);
+    if (done) return "exited";
+    child.kill();
+    return "terminated";
   }
 }
