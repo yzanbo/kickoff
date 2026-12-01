@@ -10,7 +10,10 @@ import { until } from "@/app/core/testing/testCore";
 import type { CoreEvents, CoreInit, CoreMethods, HostEvents, HostMethods } from "@/foundation/core/host/protocol";
 import { nodeRpcPort } from "@/foundation/core/host/ports";
 import { createRpc } from "@/foundation/core/host/rpc";
+import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import { runCoreHost } from "./hostRun";
+
+const EMPTY_MENUBAR: MenubarSnapshot = { chats: [], projects: [], prefs: { counts: ["running"], order: "status" } };
 
 const init: CoreInit = {
   dataDir: "/tmp/kickoff-core-test",
@@ -27,7 +30,7 @@ const init: CoreInit = {
 /** 偽のコア（token・URL・close・バス・眠らせない理由・作業中のチャット・ターミナルだけ） */
 function fakeCore() {
   const bus = new Bus();
-  const state = { closed: 0, running: 0, closedOwners: [] as string[] };
+  const state = { closed: 0, running: 0, closedOwners: [] as string[], menubar: EMPTY_MENUBAR, menubarListeners: [] as ((s: MenubarSnapshot) => void)[] };
   const core = {
     port: 4999,
     token: "tok",
@@ -39,6 +42,13 @@ function fakeCore() {
     settings: () => ({ auto_check_updates: true, skipped_update_version: null }) as never,
     turns: { onTurnStarted: () => () => {}, onTurnEnded: () => () => {} },
     runningChats: () => [{ id: 7, title: "作業中" }],
+    menubar: {
+      snapshot: () => state.menubar,
+      onChange: (fn: (s: MenubarSnapshot) => void) => {
+        state.menubarListeners.push(fn);
+        return () => {};
+      },
+    },
     terminals: { closeOwnedBy: (owner: string) => void state.closedOwners.push(owner) } as never,
     close: async () => void state.closed++,
   } satisfies Core;
@@ -62,7 +72,7 @@ function start(startCore: (opts: CoreOptions) => Promise<Core>) {
       "secret.decrypt": async (sealed: string) => `plain:${sealed}`,
     } as never,
   });
-  for (const name of ["children", "awake", "notify", "stall", "browser.touch"] as const) host.on(name, (payload) => events.push({ name, payload }));
+  for (const name of ["children", "awake", "notify", "stall", "browser.touch", "notifications.menubar"] as const) host.on(name, (payload) => events.push({ name, payload }));
   let platformInit: CoreInit | null = null;
   const platform = () => ({ startShellPath: () => ({ ready: Promise.resolve() }) }) as unknown as HostPlatform;
   const platformParts = (i: CoreInit) => {
@@ -119,6 +129,22 @@ test("runCoreHost: init を受けて startCore に渡し、ready で token・URL
   await until(() => run.exits.length === 1);
   assert.equal(fake.state.closed, 1);
   assert.deepEqual(run.exits, [0]);
+});
+
+test("runCoreHost: メニューバーの材料を ready のあとに 1 回送り、変わるたびに送る。メインは menubarSnapshot でも読める", async () => {
+  const fake = fakeCore();
+  const run = start(async () => fake.core);
+  run.hostPort.post({ t: "init", init });
+  await until(() => run.events.some((e) => e.name === "notifications.menubar"));
+  assert.deepEqual(run.events.find((e) => e.name === "notifications.menubar")?.payload, EMPTY_MENUBAR);
+  const next: MenubarSnapshot = { ...EMPTY_MENUBAR, projects: [{ id: 1, name: "Kickoff", common: false }] };
+  for (const fn of fake.state.menubarListeners) fn(next);
+  await until(() => run.events.filter((e) => e.name === "notifications.menubar").length === 2);
+  assert.deepEqual(run.events.filter((e) => e.name === "notifications.menubar")[1]?.payload, next);
+  fake.state.menubar = next;
+  assert.deepEqual(await run.host.call("notifications.menubarSnapshot"), next);
+  await run.host.call("close");
+  await until(() => run.exits.length === 1);
 });
 
 test("runCoreHost: startCore が失敗したら failed を返して終わる（作り直さない）", async () => {

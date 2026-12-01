@@ -102,7 +102,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const ai = slot("ai", () => createAi(k, { projects: projects().api }, { ...env.ai, secretCipher: env.secretCipher }));
   const attachments: Slot<ReturnType<typeof createAttachments>> = slot("attachments", () => createAttachments(k, { trash: trash().api, chatStore: () => existing(chat).api.store }, env.attachments));
   const snippets: Slot<ReturnType<typeof createSnippets>> = slot("snippets", () => createSnippets(k, { projects: projects().api, chatOf: (chatId) => existing(chat).api.store.chats.get(chatId) }));
-  const notifications: Slot<ReturnType<typeof createNotifications>> = slot("notifications", () => createNotifications(k, { chatStore: () => existing(chat).api.store, projects: projects().api.store }, env.notifications));
+  const notifications: Slot<ReturnType<typeof createNotifications>> = slot("notifications", () => createNotifications(k, { chatStore: () => existing(chat).api.store, approvals: () => existing(chat).api.approvals, projects: projects().api.store }, env.notifications));
   const voice = slot("voice", () => createVoice(k, { speech: env.platformParts.speech, ...env.voice }));
   const devices = slot("devices", () => createDevices(k, { notifications: notifications().api }, { tailscaleCli: env.platformParts.tailscaleCli, ...env.devices }));
   const { trashCommandFile } = prepared;

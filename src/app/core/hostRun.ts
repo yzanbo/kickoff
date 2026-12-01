@@ -114,6 +114,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       },
       "terminal.closeOwnedBy": async (owner) => requireCore().terminals.closeOwnedBy(owner),
       runningChats: async () => requireCore().runningChats(),
+      "notifications.menubarSnapshot": async () => requireCore().menubar.snapshot(),
       "updates.settings": async () => {
         const settings = requireCore().settings();
         return { autoCheck: settings.auto_check_updates, skippedVersion: settings.skipped_update_version };
@@ -175,6 +176,10 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
   });
   started.turns.onTurnStarted(reportAwake);
   started.turns.onTurnEnded(reportAwake);
+  // メニューバーの材料は変わったときだけ（メインは起動直後の分を ready のあとに送るものと、menubarSnapshot で受ける）
+  started.menubar.onChange((snapshot) => {
+    if (!closing) rpc.emit("notifications.menubar", snapshot);
+  });
 
   // コアのイベントループの詰まり（メインと同じ見張り。書き足すのはコア、最近の分はメインへも送って診断に入れる）
   if (deps.watchStalls) {
@@ -195,6 +200,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
     },
   });
   reportAwake();
+  rpc.emit("notifications.menubar", started.menubar.snapshot());
   deps.onReady?.();
   deps.onTerminate?.(() => void closeAndExit());
   // メインが消えた（つなぎが切れた）ら、自分も片付けて終わる

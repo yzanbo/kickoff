@@ -27,6 +27,7 @@ export async function startCore(opts: CoreOptions): Promise<Core> {
     awakeNeeds: assembled.awakeNeeds,
     settings: () => k.settings.get(),
     turns: assembled.apis.chat.runner,
+    menubar: assembled.apis.notifications.menubar,
     browserLoginUrl: () => `${localUrl}/login?code=${served.browserLogin.issue()}`,
     terminals: assembled.terminals,
     // 止める順（機能 → 流れ続けている外部コマンド → … → ためた途中の返答 → HTTP → DB）は serveCore が決める
