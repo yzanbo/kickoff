@@ -217,6 +217,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
   /// 最後に届いた指示（届く前は nil = 点も数もない K だけ）
   private var command: Command?
   private var appearanceObservation: NSKeyValueObservation?
+  /// 最後に描いたときのメニューバーの明るさ（描く前は nil）
+  private var renderedDark: Bool?
 
   override init() {
     super.init()
@@ -227,8 +229,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     statusItem.button?.imagePosition = .imageLeft
     // メニューバーの明るさが変わった（壁紙・ダーク / ライト・別のディスプレイへ移った）ら描き直す
     appearanceObservation = statusItem.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
-      DispatchQueue.main.async { self?.render() }
+      DispatchQueue.main.async { self?.appearanceChanged() }
     }
+    render()
+  }
+
+  /// 明るさが前に描いたときと同じなら描き直さない。絵・文字・説明を入れ替えると、明るさが同じでも effectiveAppearance の知らせが届くので、
+  /// 知らせのたびに描くと描き直しが止まらない（CPU を使い切り、メニューバーを描き直し続けるので、ほかのアプリでもカーソルが矢印に戻ってちらつく）
+  private func appearanceChanged() {
+    guard let button = statusItem.button, isDark(button.effectiveAppearance) != renderedDark else { return }
     render()
   }
 
@@ -239,6 +248,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
   private func render() {
     guard let button = statusItem.button else { return }
+    renderedDark = isDark(button.effectiveAppearance)
     let tooltip = command?.tooltip ?? "Kickoff"
     button.image = makeIcon(dots: command?.dots ?? [], update: command?.update ?? false, description: tooltip)
     button.attributedTitle = title(command?.title ?? [])
