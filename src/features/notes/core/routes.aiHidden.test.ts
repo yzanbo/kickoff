@@ -214,3 +214,31 @@ test("AI に見せないノート: HTML のノートが読むファイルは別�
   assert.equal(await css.text(), "body { color: red }");
   assert.equal((await get("note/file")).status, 404);
 });
+
+test("AI に見せないノート: 写しの添付は断り（409）、元の場所が _ai-hidden の中（ゴミ箱の置き場・リンクも）のファイルの添付も断る。ふつうのノート・外のファイルは添付できる", async () => {
+  const { app, api, project, k } = setup({ features: [...FEATURES, "attachments"] });
+  const params = { projectId: project.id };
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "鍵.md", content: "暗証\n", ...HIDDEN } });
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "鍵.md", content: "ふつう\n" } });
+  assert.equal((await api("POST /api/projects/:projectId/note/snapshot", { params, body: { path: "鍵.md", ...HIDDEN } })).status, 409);
+  assert.equal((await api("POST /api/projects/:projectId/note/snapshot", { params, body: { path: "鍵.md" } })).status, 201);
+
+  const upload = (source: string | null) => {
+    const form = new FormData();
+    form.append("file", new File(["暗証"], "鍵.md", { type: "text/markdown" }));
+    if (source !== null) form.append("source_path", source);
+    return app.request("/api/uploads", { method: "POST", headers: AUTH, body: form });
+  };
+  const hiddenRoot = path.join(k.paths.dataDir, "_ai-hidden");
+  const denied = await upload(path.join(hiddenRoot, project.name, "鍵.md"));
+  assert.equal(denied.status, 409);
+  assert.match(((await denied.json()) as { error: string }).error, /AI に見せないノートは、チャットに添付できません/);
+  assert.equal((await upload(path.join(hiddenRoot, ".trash", "x", "鍵.md"))).status, 409);
+  // リンクで別の名前を付けても、実体で比べて断る
+  const link = path.join(tempDir(), "リンク");
+  fs.symlinkSync(path.join(hiddenRoot, project.name), link);
+  assert.equal((await upload(path.join(link, "鍵.md"))).status, 409);
+  // 元の場所が分からない（ブラウザ・貼り付け）・外のファイルは添付できる
+  assert.equal((await upload(null)).status, 201);
+  assert.equal((await upload(path.join(tempDir(), "外.md"))).status, 201);
+});

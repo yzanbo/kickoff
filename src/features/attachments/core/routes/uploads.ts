@@ -8,7 +8,7 @@ import { TOOL_IMAGE_MTIME_HEADER } from "@shared/attachments/toolImage";
 import type { CaptureBody } from "@shared/attachments/sources";
 import type { Project } from "@shared/projects/types";
 import { readToolImage } from "@/features/attachments/core/toolImage";
-import { Invalid, NotFound } from "@/foundation/core/errors";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { lookups, requireProject } from "@/foundation/core/http/lookups";
 import { jsonBody } from "@/foundation/core/http/input";
 import { attachmentSourceSchema } from "@/features/chat/core/index";
@@ -30,8 +30,14 @@ const captureSchema = z
   .refine((b) => (b.text === undefined) !== (b.image_base64 === undefined), "中身は text か image_base64 のどちらか 1 つで送ってください")
   .refine((b) => b.image_base64 === undefined || CAPTURE_IMAGE_TYPES.includes(b.mime), "画像の形式が対応していません") satisfies z.ZodType<CaptureBody>;
 
-/** 添付ファイル（受け取り・画面での表示）と、ツールの結果の画像の表示 */
-export function uploadRoutes(app: Hono, { uploads, store, imageDirs }: { uploads: UploadStore; store: Pick<ChatStoreDeps, "projects" | "chats" | "groups" | "events">; imageDirs: readonly ((project: Project) => string)[] }) {
+/** 添付の元のファイル（絶対パス）を断るかの判定（断るなら理由の文、よければ null） */
+export type UploadSourceCheck = (sourcePath: string) => string | null;
+
+/** 添付ファイル（受け取り・画面での表示）と、ツールの結果の画像の表示（sourceChecks: 添付にしてはいけない場所かを聞く口。上の機能が登録する） */
+export function uploadRoutes(
+  app: Hono,
+  { uploads, store, imageDirs, sourceChecks = [] }: { uploads: UploadStore; store: Pick<ChatStoreDeps, "projects" | "chats" | "groups" | "events">; imageDirs: readonly ((project: Project) => string)[]; sourceChecks?: readonly UploadSourceCheck[] },
+) {
   const { withChat } = lookups(store);
 
   // 別のチャットのやり取りを Markdown の記録にして、添付ファイルとして保存する（いまのチャットに添えて、AI に読ませる）
@@ -57,6 +63,12 @@ export function uploadRoutes(app: Hono, { uploads, store, imageDirs }: { uploads
     const body = await c.req.parseBody({ all: true });
     const files = [body.file].flat().filter((f): f is File => f instanceof File);
     if (files.length === 0) throw new Invalid("ファイルがありません");
+    // 元のファイルの場所（画面がデスクトップアプリで分かったときだけ添える）。AI に渡してはいけない場所のもの（AI に見せないノート）は保存しない
+    for (const source of [body.source_path].flat()) {
+      if (typeof source !== "string" || !nodePath.isAbsolute(source)) continue;
+      const denied = sourceChecks.map((check) => check(source)).find((reason) => reason !== null);
+      if (denied) throw new Conflict(denied);
+    }
     const saved = [];
     for (const file of files) {
       saved.push(await uploads.save({ name: file.name, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }));

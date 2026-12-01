@@ -10,7 +10,8 @@ AI の `get_user_view` が読む、この Mac の画面のウィンドウごと�
 ## 決まり
 
 - タブの種類の説明は持ち主が `userViewTabs.item(describeTab(kind, describe))` で出す（files・git・notes・browser・terminal）。チャットのタブと projectView の説明は userView の `contributes.ts`（持ち主が userView を読むと循環になる）。
-- プロジェクトの画面（DB・GitHub）の中身は、持ち主が土台の `viewDescribers` に出す。
+- 別ウィンドウの説明も持ち主が決める種類（notes）は `userViewPopouts.item(describePopout(kind, describe))`。プロジェクトの画面（DB・GitHub）の中身は、持ち主が土台の `viewDescribers` に出す。
+- AI に見せないノートは `ai_hidden_note`（名前・選んだ文を持たない。notes が置き場で選ぶ）。
 - 送った時点の様子を覚えるのは、この Mac の画面から送ったときだけ（端末からは覚えない）。口は端末に開かない。
 - ほかのプロジェクトを見ているときは、中身を AI に返さない。
 - テスト: `core/routes.test.ts`・`core/userView.test.ts`・`ui/viewDetails.test.ts`。

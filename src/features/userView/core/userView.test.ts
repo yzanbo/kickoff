@@ -65,3 +65,11 @@ test("userViewText: 画面が開いていない・全プロジェクトの画面
   assert.doesNotMatch(text, /よそ/);
   assert.match(text, /ターミナル: kickoff/);
 });
+
+test("userViewText: AI に見せないノートは開いていることだけを返し、名前・選んだ文の手がかりを出さない", () => {
+  const hidden: UserView = { project_id: 1, panes: [{ area: "右の欄", tab: { kind: "ai_hidden_note", project_id: 1 } }], side: [{ kind: "ai_hidden_note", project_id: 1 }] };
+  const text = userViewText(input({ current: { view: hidden, at: 9_000 } }));
+  assert.equal(userViewSummaryOf(text), "画面を見ました（AI に見せないノート ほか）");
+  assert.match(text, /- 右の欄: AI に見せないノート（/);
+  assert.match(text, /- 右の欄に開いているもの: AI に見せないノート（/);
+});

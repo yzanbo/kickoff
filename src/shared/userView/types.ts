@@ -18,6 +18,8 @@ export type UserViewTab = (
   | { kind: "editor"; path: string; worktree: string | null; line: number | null; selection: UserViewSelection | null }
   | { kind: "changes"; worktree: string | null; focus: string | null }
   | { kind: "note"; path: string; selected_text: string | null }
+  /** AI に見せないノート（名前・選んだ文は名前にも中身が出ることがあるので持たない。AI には開いていることだけを返す） */
+  | { kind: "ai_hidden_note" }
   | { kind: "browser"; url: string; title: string }
   | { kind: "github"; item: { kind: "issue" | "pr"; number: number } | null }
   | { kind: "database"; connection: string | null; table: string | null }

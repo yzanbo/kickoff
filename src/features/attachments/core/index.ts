@@ -7,7 +7,7 @@ import type { TrashApi } from "@/features/trash/core/index";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 import { sweepUnusedUploads } from "./attachmentsCleanup";
 import { UploadStore } from "./uploads";
-import { uploadRoutes } from "./routes/uploads";
+import { uploadRoutes, type UploadSourceCheck } from "./routes/uploads";
 import { chatAttachmentsOf } from "./chatAttachments";
 import type { ChatAttachments } from "@/features/chat/core/index";
 
@@ -27,6 +27,8 @@ export interface AttachmentsApi {
   addImageDir(dirOf: (project: Project) => string): void;
   /** プロジェクトのノートのフォルダを引く口を渡す（notes が登録する。送る文にノートの写しの元のノートのパスを書き添える） */
   useNoteDir(dirOf: (project: Project) => string): void;
+  /** 添付にしてはいけない場所かを聞く口を足す（notes が AI に見せないノートの場所を登録する） */
+  denyUploadFrom(check: UploadSourceCheck): void;
 }
 
 /** 添付の置き場と、添付・ツールの結果の画像の表示 */
@@ -36,9 +38,10 @@ export function createAttachments(k: Kernel, deps: { trash: TrashApi; chatStore:
   deps.trash.addSweepStep(() => sweepUnusedUploads({ store: deps.chatStore(), uploads }));
   const imageDirs: ((project: Project) => string)[] = [];
   let noteDirOf: ((project: Project) => string) | null = null;
+  const sourceChecks: UploadSourceCheck[] = [];
   return {
     name: "attachments",
-    api: { uploads, forChat: chatAttachmentsOf(uploads, (p) => noteDirOf?.(p) ?? null), addImageDir: (dirOf) => void imageDirs.push(dirOf), useNoteDir: (dirOf) => void (noteDirOf = dirOf) },
-    routes: [{ legacy: (app) => uploadRoutes(app, { uploads, store: deps.chatStore(), imageDirs }) }],
+    api: { uploads, forChat: chatAttachmentsOf(uploads, (p) => noteDirOf?.(p) ?? null), addImageDir: (dirOf) => void imageDirs.push(dirOf), useNoteDir: (dirOf) => void (noteDirOf = dirOf), denyUploadFrom: (check) => void sourceChecks.push(check) },
+    routes: [{ legacy: (app) => uploadRoutes(app, { uploads, store: deps.chatStore(), imageDirs, sourceChecks }) }],
   };
 }
