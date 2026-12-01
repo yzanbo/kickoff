@@ -23,7 +23,7 @@ test("窓を閉じきったら消し、開いたら出す（同じ様子なら�
   assert.deepEqual(calls, ["hide", "show"]);
 });
 
-test("窓を出さずに起動したら（ログイン時の起動）、すぐ消す", () => {
+test("窓を出さずに起動したら、すぐ消す", () => {
   const { calls, presence } = setup(true);
   presence.update(0);
   assert.deepEqual(calls, ["hide"]);

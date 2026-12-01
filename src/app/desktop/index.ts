@@ -10,7 +10,6 @@ import { seedDevDataOnce, setupEnvironment } from "@/foundation/desktop/app/envi
 import { registerShutdown } from "@/foundation/desktop/app/shutdown";
 import { watchDockPresence } from "@/foundation/desktop/app/dockPresence";
 import { startKeepAwake } from "@/foundation/desktop/app/keepAwake";
-import { openedAtLogin } from "@/foundation/desktop/app/loginItem";
 import { logLaunch, startupLog, watchChildProcesses } from "@/foundation/desktop/app/startupLog";
 import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundation/desktop/app/hangWatch";
 import { isQuitting, mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
@@ -97,10 +96,9 @@ async function start() {
     }),
     ...parts.map((part) => part.beforeLoad?.()),
   ]).then(() => {});
-  // ログイン時に起動したときは窓を出さずに裏で動かす（スマホから届くように本体だけ起こしておく。メニューバーの項目から開ける）
-  if (openedAtLogin()) startupLog("ログイン時に起動したので、窓を出さずに動かします");
-  else openMainWindow(url, session);
-  // 窓を閉じきったら Dock から消し、開いたら戻す（窓を出さずに起動したときは、ここで消える）
+  // ログイン時に起動したときも、自分で起動したときと同じく窓を出す
+  openMainWindow(url, session);
+  // 窓を閉じきったら Dock から消し、開いたら戻す
   watchDockPresence();
   try {
     const r = await ready;

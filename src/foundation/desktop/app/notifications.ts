@@ -32,7 +32,7 @@ function keep(n: Notification) {
   n.on("click", () => {
     const chat = chatOfNotificationId(n.id);
     const ci = ciOfNotificationId(n.id);
-    // 窓がなければ（閉じた・ログイン時に窓を出さずに起動した）、そのチャット・CI のタブの画面で窓を作る（画面はまだ知らせを受けられない）
+    // 窓がなければ（閉じた）、そのチャット・CI のタブの画面で窓を作る（画面はまだ知らせを受けられない）
     const hash = chat ? `#/projects/${chat.projectId}/chats/${chat.chatId}` : ci ? `#/projects/${ci.projectId}/ci` : "";
     if (!showMainWindow(hash)) return;
     if (chat) sendEvent(mainWindow()?.webContents, "notifications", "onOpenChat", chat.projectId, chat.chatId);
