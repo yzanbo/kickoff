@@ -1,4 +1,5 @@
 // 設定のダイアログの上の帯と、⚙ の印の決まり（純粋な関数）
+import { noticeVersionOf } from "@shared/updates/state";
 import type { UpdateState } from "@shared/updates/types";
 
 /** 帯のボタン */
@@ -46,5 +47,5 @@ export function bannerOf(state: UpdateState, currentVersion: string): UpdateBann
   }
 }
 
-/** ⚙ に印を付けるか（入れるか飛ばすまで残す。ダウンロード中・確かめた結果だけのときは付けない） */
-export const showsBadge = (state: UpdateState): boolean => state.kind === "ready" || state.kind === "waiting" || state.kind === "installing" || state.kind === "failed";
+/** ⚙ に印を付けるか（知らせる新しい版があるとき。メニューバーの印と同じ決まり） */
+export const showsBadge = (state: UpdateState): boolean => noticeVersionOf(state) !== null;

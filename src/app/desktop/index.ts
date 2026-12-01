@@ -16,7 +16,7 @@ import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundatio
 import { isQuitting, mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
 import { browserDesktop } from "@/features/browser/desktop";
 import { diagnosticsDesktop } from "@/features/diagnostics/desktop";
-import { checkUpdatesFromMenu, updatesDesktop } from "@/features/updates/desktop";
+import { checkUpdatesFromMenu, updatesDesktop, watchUpdateNotice } from "@/features/updates/desktop";
 import { createMenubarDesktop, createPinstageBadges } from "@/features/notifications/desktop";
 import { watchMainStalls } from "@/foundation/desktop/app/stalls";
 import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder";
@@ -44,6 +44,8 @@ timed("boot:seedDevData", seedDevDataOnce)();
 // 3. 機能の部品の起動の初めの分（埋め込みブラウザの安全設定・コンソールの見張りは、ウィンドウを作る前に登録しておく）
 // メニューバーの「アップデートを確認…」は updates（上の機能）の動きなので、ここで渡す
 const menubar = createMenubarDesktop({ checkForUpdates: checkUpdatesFromMenu });
+// 新しい版の知らせ（設定の ⚙ の印と同じ決まり）を、メニューバーの印・ツールチップ・メニューの先頭の行にも出す
+watchUpdateNotice((version) => menubar.setUpdate(version));
 const featureParts: DesktopPart[] = [browserDesktop, diagnosticsDesktop, updatesDesktop, menubar.part];
 for (const part of featureParts) part.start?.();
 

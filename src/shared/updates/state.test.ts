@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { UpdateState } from "./types";
-import { blocksCheck, checkDisabled, updateVersionOf } from "./state";
+import { blocksCheck, checkDisabled, noticeVersionOf, updateVersionOf } from "./state";
 
 const all: UpdateState[] = [
   { kind: "idle" },
@@ -23,4 +23,8 @@ test("blocksCheck・checkDisabled: ダウンロード中・待っている・入
 
 test("updateVersionOf: 新しい版を持つ様子だけが版を返す", () => {
   assert.deepEqual(all.map(updateVersionOf), [null, null, null, null, "1.0.1", "1.0.1", "1.0.1", "1.0.1", "1.0.1"]);
+});
+
+test("noticeVersionOf: 入れるか飛ばすまで知らせ、ダウンロード中・確かめた結果だけのときは知らせない", () => {
+  assert.deepEqual(all.map(noticeVersionOf), [null, null, null, null, null, "1.0.1", "1.0.1", "1.0.1", "1.0.1"]);
 });
