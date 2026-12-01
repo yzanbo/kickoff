@@ -7,7 +7,8 @@ import { errorText } from "@/foundation/ui/query";
 import { useDocument } from "@/foundation/ui/document/useDocument";
 import { writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
-import { notesStore } from "@/features/notes/ui/store";
+import { noteListStore } from "@/features/notes/ui/store";
+import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";
 import { noteDocKey, noteFileRoot } from "@/features/notes/ui/noteLeave";
 import { isNoteMoving, trackOpenNote } from "@/features/notes/ui/noteMoving";
 import { renamedPath } from "@/features/notes/ui/notePaths";
@@ -17,23 +18,24 @@ import { renamedPath } from "@/features/notes/ui/notePaths";
  * 書きかけは storage.settings.draft に残し（離れても・アプリを閉じても）、開き直したら未保存のまま戻す。離れる前の確かめは未保存の登録簿（noteLeave.ts）。
  * このノートが変わった知らせ（Kickoff の中でも、Finder・ほかのアプリでも）・窓に戻った・つなぎ直したときに新しさを確かめる（書きかけなら conflict）
  */
-export function useNoteDocument(projectId: number, path: string) {
-  const key = noteDocKey(projectId, path);
+export function useNoteDocument(projectId: number, area: NoteArea, path: string) {
+  const key = noteDocKey(projectId, area, path);
+  const at = areaField(area);
   const doc = useDocument<FileContent>({
     key,
     source: {
-      read: (signal) => notesApi("GET /api/projects/:projectId/note", { params: { projectId }, query: { path } }, { signal }),
-      write: (content, hash) => notesApi("PUT /api/projects/:projectId/note", { params: { projectId }, body: { path, content, base_hash: hash } }),
+      read: (signal) => notesApi("GET /api/projects/:projectId/note", { params: { projectId }, query: { path, ...at } }, { signal }),
+      write: (content, hash) => notesApi("PUT /api/projects/:projectId/note", { params: { projectId }, body: { path, content, base_hash: hash, ...at } }),
     },
     // 欄の間で動かしている途中は元の場所を読み直さない（もうないので 404。タブを付け替えたら行き先のノートとして開き直す）
-    refetchOn: { notes: (e) => e.project_id === projectId && (e.path === null || e.path === path) && !isNoteMoving(projectId, path) },
+    refetchOn: { notes: (e) => e.project_id === projectId && areaOrNotes(e.area) === area && (e.path === null || e.path === path) && !isNoteMoving(projectId, area, path) },
     draft: storage.settings.draft,
     title: baseName(path),
     surface: "notes",
-    file: { root: noteFileRoot(projectId), path },
+    file: { root: noteFileRoot(projectId, area), path },
   });
   // 欄の間で動かした印は、元の場所で開いていた文書がすべて外れるまで残す（noteMoving.ts）
-  useEffect(() => trackOpenNote(projectId, path), [projectId, path]);
+  useEffect(() => trackOpenNote(projectId, area, path), [projectId, area, path]);
   return {
     ...doc,
     loadError: doc.file === undefined && doc.error ? errorText(doc.error) : null,
@@ -48,11 +50,11 @@ export function useNoteDocument(projectId: number, path: string) {
       const base = doc.base;
       const body = doc.text();
       if (to === path || !base) return null;
-      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to } });
+      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to, ...at } });
       // 前の名前で書きかけを残さない
       doc.discard();
-      if (body !== null && body !== base.content) writeSetting(storage.settings.draft(noteDocKey(projectId, to)), { text: body, hash: base.hash });
-      notesStore.invalidate(projectId);
+      if (body !== null && body !== base.content) writeSetting(storage.settings.draft(noteDocKey(projectId, area, to)), { text: body, hash: base.hash });
+      noteListStore(area).invalidate(projectId);
       return to;
     },
   };

@@ -4,19 +4,20 @@ import { datedNoteName, safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
 import { errorMessage } from "@shared/foundation/errors";
-import { notesStore } from "@/features/notes/ui/store";
+import { noteListStore } from "@/features/notes/ui/store";
 import { alert, confirm, reportFailure } from "@/foundation/ui/kit/ask";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
-import { ancestorsOf, baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
+import { baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
 import { noteTitle, parentOf, pathTaken, renamedPath, untitledPath } from "@/features/notes/ui/notePaths";
 import { showTrashedManyToast, showTrashedToast } from "@/features/trash/ui";
 import { topLevelPaths } from "@/foundation/ui/kit/list/treeModel";
-import { movedNoteTab } from "@/features/notes/ui/notePanel";
+import { movedNoteTab, type NoteMove } from "@/features/notes/ui/notePanel";
+import { areaField, noteKeyPath, type NoteArea } from "@shared/notes/areas";
 import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { createOncePerMove, foldersAfterTransfer, noteMoveKey } from "./noteMoveModel";
+import { createOncePerMove, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
 import { isCommonProjectId } from "@/features/projects/ui";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
@@ -33,14 +34,16 @@ export type NoteRenameResult = "done" | "taken";
  * 書いた名前がそのままファイル名になる。同じフォルダに同じ名前があれば、番号を付けずに知らせて書き直してもらう。拡張子が違えば同じ題名でも作れる）。
  * 終わったら一覧を取り直し（知らせを待たない）、開いているノート・フォルダを付いていかせる（onMoved）。失敗はお知らせで出す
  */
-/** ゴミ箱に入れる前の確かめの、戻せる期間と場所（共通のノートはプロジェクトの「ゴミ箱」タブがないので、欄の「…」から開く） */
-function trashNotice(projectId: number): string {
+/** ゴミ箱に入れる前の確かめの、戻せる期間と場所（共通のノートはプロジェクトの「ゴミ箱」タブがないので、欄の「…」から開く。AI に見せないノートは AI に渡さない別の置き場に入る） */
+function trashNotice(projectId: number, area: NoteArea): string {
   const where = isCommonProjectId(projectId) ? "共通のノートの欄の「…」の「ゴミ箱を開く」" : "プロジェクトの「ゴミ箱」";
-  return `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間は${where}から戻せます。`;
+  const hidden = area === "ai_hidden" ? "（AI に読ませない置き場）" : "";
+  return `Kickoff のゴミ箱${hidden}に ${TRASH_KEEP_DAYS} 日入り、その間は${where}から戻せます。`;
 }
 
 export function useNoteActions(
   projectId: number,
+  area: NoteArea,
   {
     onCreated,
     onMoved,
@@ -56,14 +59,16 @@ export function useNoteActions(
     beforeChange: (path: string) => Promise<boolean>;
   },
 ) {
-  const refresh = () => notesStore.invalidate(projectId);
-  const entries = () => notesStore.get(projectId).data?.entries ?? [];
+  const store = noteListStore(area);
+  const refresh = () => store.invalidate(projectId);
+  const entries = () => store.get(projectId).data?.entries ?? [];
+  const areaBody = areaField(area);
 
   /** 新しいノート（HTML なら、題名の見出しと <style> の入ったひな形から始める）。仮の名前「2026-11-09 無題のノート」（作った日の日付を頭に）ですぐ作る */
   const createNote = async (folder: string, kind: NoteKind = "markdown") => {
     const html = kind === "html";
     const path = untitledPath(entries(), folder, datedNoteName(UNTITLED_NOTE, new Date()), NOTE_KIND_EXTENSIONS[kind]);
-    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, ...(html ? { content: newHtmlNote(noteTitle(path)) } : {}) } }).then(() => {
+    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, ...areaBody, ...(html ? { content: newHtmlNote(noteTitle(path)) } : {}) } }).then(() => {
       refresh();
       onCreated?.(path, false);
     }, reportFailure("ノートを作れませんでした"));
@@ -71,7 +76,7 @@ export function useNoteActions(
 
   const createFolder = async (folder: string) => {
     const path = untitledPath(entries(), folder, UNTITLED_FOLDER);
-    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, dir: true } }).then(() => {
+    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, dir: true, ...areaBody } }).then(() => {
       refresh();
       onCreated?.(path, true);
     }, reportFailure("フォルダを作れませんでした"));
@@ -79,7 +84,7 @@ export function useNoteActions(
 
   const move = async (from: string, to: string) => {
     if (from === to || !(await beforeChange(from))) return;
-    await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from, to } }).then(() => {
+    await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from, to, ...areaBody } }).then(() => {
       refresh();
       onMoved(from, to);
     }, reportFailure("動かせませんでした"));
@@ -89,8 +94,8 @@ export function useNoteActions(
   const retitleHtml = async (from: string, to: string) => {
     if (noteExtensionOf(to) !== NOTE_KIND_EXTENSIONS.html) return;
     try {
-      const file = await notesApi("GET /api/projects/:projectId/note", { params: { projectId }, query: { path: to } });
-      if (file.content === newHtmlNote(noteTitle(from))) await notesApi("PUT /api/projects/:projectId/note", { params: { projectId }, body: { path: to, content: newHtmlNote(noteTitle(to)), base_hash: file.hash } });
+      const file = await notesApi("GET /api/projects/:projectId/note", { params: { projectId }, query: { path: to, ...areaBody } });
+      if (file.content === newHtmlNote(noteTitle(from))) await notesApi("PUT /api/projects/:projectId/note", { params: { projectId }, body: { path: to, content: newHtmlNote(noteTitle(to)), base_hash: file.hash, ...areaBody } });
     } catch {
       // 題名を付け直せなくても、名前の変更はできている
     }
@@ -107,7 +112,7 @@ export function useNoteActions(
       return "taken";
     }
     if (!(await beforeChange(path))) return "done";
-    await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to } }).then(async () => {
+    await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: path, to, ...areaBody } }).then(async () => {
       await retitleHtml(path, to);
       refresh();
       onMoved(path, to);
@@ -124,12 +129,12 @@ export function useNoteActions(
   const trash = async (path: string, dir: boolean) => {
     const ok = await confirm({
       title: dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
-      message: `${dir ? "中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId)}`,
+      message: `${dir ? "中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
       confirmLabel: "ゴミ箱に入れる",
       danger: true,
     });
     if (!ok || !(await beforeChange(path))) return;
-    await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path } }).then(({ trash_id }) => {
+    await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path, ...areaBody } }).then(({ trash_id }) => {
       refresh();
       onTrashed?.(path);
       showTrashedToast(trash_id, baseName(path));
@@ -143,7 +148,7 @@ export function useNoteActions(
   const moveMany = async (moves: readonly { from: string; to: string }[]) => {
     const { done, failed } = await runEach(moves, async (m) => {
       if (!(await beforeChange(m.from))) return false;
-      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: m.from, to: m.to } });
+      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from: m.from, to: m.to, ...areaBody } });
       onMoved(m.from, m.to);
       return true;
     });
@@ -171,7 +176,7 @@ export function useNoteActions(
       const to = joinPath(folder, baseName(from));
       if (pathTaken(entries(), to, from)) throw new Error(`「${folder || "いちばん上"}」に同じ名前があります`);
       if (!(await beforeChange(from))) return false;
-      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from, to } });
+      await notesApi("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from, to, ...areaBody } });
       onMoved(from, to);
       return true;
     });
@@ -191,7 +196,7 @@ export function useNoteActions(
     if (targets.length > names.length) names.push(`ほか ${targets.length - names.length} 件`);
     const ok = await confirm({
       title: `${targets.length} 件をゴミ箱に入れますか？`,
-      message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId)}`,
+      message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
       confirmLabel: "ゴミ箱に入れる",
       danger: true,
     });
@@ -199,7 +204,7 @@ export function useNoteActions(
     const trashed: { id: string; label: string }[] = [];
     const { failed } = await runEach(targets, async ({ path }) => {
       if (!(await beforeChange(path))) return false;
-      const { trash_id } = await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path } });
+      const { trash_id } = await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path, ...areaBody } });
       trashed.push({ id: trash_id, label: baseName(path) });
       onTrashed?.(path);
       return true;
@@ -220,9 +225,13 @@ const oncePerMove = createOncePerMove();
 /**
  * 名前を変えた・動かしたあとに、プロジェクトごとに覚えている「ノートのタブで選んでいるノート」と「開いているフォルダ」を付け替え、動かした先を見せるよう親のフォルダを開く
  * （ノートのタブと入力欄の上の「ノート」の木で共通。どちらも同じ覚えを読む）。まとめて動かすと続けて呼ばれるので、いま覚えている値から付け替える（前の付け替えを上書きしないように）。
- * toProjectId は欄の間で動かしたときの行き先（元の欄の覚えからは外し、行き先の欄に移す）。開いているタブと、ほかのウィンドウで開いているノートも付け替える
+ * 覚えのパスは置き場を含めた noteKeyPath なので、同じプロジェクトの中で置き場をまたいでも同じ付け替えで済む。行き先が別のプロジェクトなら、元の欄の覚えからは外し、行き先の欄に移す。
+ * 開いているタブと、ほかのウィンドウで開いているノートも付け替える
  */
-export function followMovedNote(projectId: number, from: string, to: string, toProjectId = projectId) {
+export function followMovedNote(move: NoteMove) {
+  const { projectId, area, toProjectId = projectId, toArea = area } = move;
+  const from = noteKeyPath(area, move.from);
+  const to = noteKeyPath(toArea, move.to);
   // 画面で動かしたときは、操作の直後とコアの知らせ（notes の moved）の 2 回呼ばれるので、先の 1 回だけ付け替える（AI が動かしたときは知らせの 1 回）。
   // 知らせを受けるのはメインのウィンドウだけなので、別ウィンドウでは覚えない（覚えると、同じ動かしをもう一度したときに付け替えが抜ける）
   if (!isPopoutWindow() && !oncePerMove(noteMoveKey({ projectId, from, to, toProjectId }))) return;
@@ -230,7 +239,7 @@ export function followMovedNote(projectId: number, from: string, to: string, toP
   const fromFolders = readSetting(storage.settings.openFolders(projectId));
   if (toProjectId === projectId) {
     if (selected) writeSetting(storage.settings.selected(projectId), remapPrefix(selected, from, to));
-    writeSetting(storage.settings.openFolders(projectId), [...new Set([...fromFolders.map((p) => remapPrefix(p, from, to)), ...ancestorsOf(to)])]);
+    writeSetting(storage.settings.openFolders(projectId), [...new Set([...fromFolders.map((p) => remapPrefix(p, from, to)), ...foldersShowing(to)])]);
   } else {
     if (selected && isUnder(selected, from)) writeSetting(storage.settings.selected(projectId), "");
     const folders = foldersAfterTransfer(fromFolders, readSetting(storage.settings.openFolders(toProjectId)), from, to);
@@ -238,8 +247,8 @@ export function followMovedNote(projectId: number, from: string, to: string, toP
     writeSetting(storage.settings.openFolders(toProjectId), folders.to);
   }
   // 開いているタブも付け替える（ノートのタブの右・右サイドバー・チャットの右の欄）
-  mapTabs("note", movedNoteTab(projectId, from, to, toProjectId));
+  mapTabs("note", movedNoteTab(move));
   // ノート本文と、まだチャットのないノートのチャットの最初の指示の書きかけも、動かした先のノートに付け替える
-  moveNoteDrafts({ projectId, from, to, toProjectId });
-  postWindowMessage("noteMoved", { projectId, from, toProjectId, to });
+  moveNoteDrafts(move);
+  postWindowMessage("noteMoved", { projectId, area, from: move.from, toProjectId, toArea, to: move.to });
 }

@@ -2,6 +2,7 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
+import type { NoteArea } from "@shared/notes/areas";
 
 /** 一覧の右クリックで指したもの（node: 右クリックした行。null = 空いている所。many: 選んだいくつかの行の 1 つを右クリックしたときの、選んでいるものすべて） */
 export interface NoteMenuTarget {
@@ -12,6 +13,7 @@ export interface NoteMenuTarget {
 /** 右クリックの「〜へ移す」の行き先の欄（ドラッグできない場面のため。動かす先は欄の根） */
 export interface NoteMoveTarget {
   projectId: number;
+  area: NoteArea;
   /** 欄の名前（行き先が多くて「ほかの欄へ移す」の横に並べるときの文） */
   name: string;
   /** メニューにそのまま並べるときの文（「共通のノートへ移す」など） */
@@ -37,13 +39,13 @@ interface Props {
   onTrash: (nodes: readonly { path: string; dir: boolean }[]) => void;
   /** ほかの欄へ移す行き先（ノートのチャットも一緒に移る） */
   moveTargets: readonly NoteMoveTarget[];
-  onMoveTo: (projectId: number, nodes: readonly { path: string; dir: boolean }[]) => void;
+  onMoveTo: (target: NoteMoveTarget, nodes: readonly { path: string; dir: boolean }[]) => void;
 }
 
 /**
  * ノートのタブの一覧の右クリックのメニュー。空いている所・フォルダは新しいノート・フォルダを作る組、行は名前の変更・Finder・パスのコピー・ゴミ箱。
  * ⌘ / Shift ＋クリックで選んだ行の 1 つを右クリックしたら、選んでいるものすべてに効く組（新しいタブで開く・パスをコピー・ほかの欄へ移す・ゴミ箱に入れる）。
- * 行には、ほかの欄（共通のノート・プロジェクト）の根へ移す項目も出す
+ * 行には、ほかの欄（共通のノート・プロジェクト・AI に見せないノート）の根へ移す項目も出す
  */
 export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onReveal, onOpenInNewTabs, onTrash, moveTargets, onMoveTo }: Props) {
   const { node, many } = target;
@@ -52,7 +54,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
     const count = nodes.length > 1 ? `（${nodes.length} 件）` : "";
     if (moveTargets.length <= FLAT_MOVE_TARGETS)
       return moveTargets.map((t) => (
-        <MenuItem key={t.projectId} onSelect={() => onMoveTo(t.projectId, nodes)}>
+        <MenuItem key={`${t.projectId}:${t.area}`} onSelect={() => onMoveTo(t, nodes)}>
           {t.label}
           {count}
         </MenuItem>
@@ -60,7 +62,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
     return (
       <MenuSub label={`ほかの欄へ移す${count}`} menuLabel="移す先の欄">
         {moveTargets.map((t) => (
-          <MenuItem key={t.projectId} onSelect={() => onMoveTo(t.projectId, nodes)}>
+          <MenuItem key={`${t.projectId}:${t.area}`} onSelect={() => onMoveTo(t, nodes)}>
             {t.name}
           </MenuItem>
         ))}

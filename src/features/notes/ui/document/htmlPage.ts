@@ -1,17 +1,18 @@
 // HTML のノートをページとして描くための補助（純粋な関数）
+import type { NoteArea } from "@shared/notes/areas";
 
 /**
  * HTML のノートの相対パス（CSS・画像）を読む先: ノートの入ったフォルダを指す、コアのファイルを返す口
- * （GET /api/projects/:id/note/file/<フォルダ>/。段ごとに URL の形にする）
+ * （GET /api/projects/:id/note/file/<フォルダ>/。AI に見せないノートは …/note/ai-hidden/file/<フォルダ>/。相対パスは <base> のパスで解くので、置き場はクエリでなくパスに入れる。段ごとに URL の形にする）
  */
-export function noteAssetBase(origin: string, projectId: number, folder: string): string {
+export function noteAssetBase(origin: string, projectId: number, area: NoteArea, folder: string): string {
   const encoded = folder ? `${folder.split("/").map(encodeURIComponent).join("/")}/` : "";
-  return `${origin}/api/projects/${projectId}/note/file/${encoded}`;
+  return `${origin}/api/projects/${projectId}/note/${area === "ai_hidden" ? "ai-hidden/" : ""}file/${encoded}`;
 }
 
 /**
  * HTML のノートのリンク（iframe が <base> で解決した URL）が指す、ノートのフォルダの中のパス（ノートのフォルダからの相対。段ごとに戻す）。
- * root はノートのフォルダの口（noteAssetBase(origin, projectId, "")）。? と # は除く。ノートのフォルダの外・形が壊れたもの・フォルダそのものは null
+ * root はノートのフォルダの口（noteAssetBase(origin, projectId, area, "")）。? と # は除く。ノートのフォルダの外・形が壊れたもの・フォルダそのものは null
  */
 export function noteLinkPath(url: string, root: string): string | null {
   if (!url.startsWith(root)) return null;

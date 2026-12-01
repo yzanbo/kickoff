@@ -392,6 +392,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/note/ai-hidden/file/*",
+    "device": "full"
+  },
+  {
     "route": "GET /api/projects/:projectId/note/file/*",
     "device": "full"
   },

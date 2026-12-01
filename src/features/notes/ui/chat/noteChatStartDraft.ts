@@ -6,11 +6,13 @@ import { clearStoredIds, readSetting, storedIds, writeSetting, type SettingFamil
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { clearDraft, settingDraft, type ComposerDraft } from "@/features/composer/ui";
 import { storage } from "@/features/notes/ui/storage";
+import { noteKeyPath, type NoteArea } from "@shared/notes/areas";
+import type { NoteMove } from "@/features/notes/ui/notePanel";
 import { isStaleStartKey, isStartKeyUnder, movedStartKey, noteChatStartKey } from "./noteChatStartKey";
 
 /** 最初の指示の書きかけ（文と添付）の保存 */
 const START_FAMILIES = [storage.settings.chatStartDraft, storage.settings.chatStartAttachments] as const;
-/** 上と、ノート本文の書きかけ（開いているノートの未保存の文。noteLeave.ts の noteDocKey と同じキー） */
+/** 上と、ノート本文の書きかけ（開いているノートの未保存の文。noteLeave.ts の noteDocKey と同じキー = パスは置き場を含めた noteKeyPath） */
 const NOTE_FAMILIES = [...START_FAMILIES, storage.settings.draft] as const;
 
 /** そのノートの最初の指示の入力欄の下書き */
@@ -22,9 +24,10 @@ export function noteChatStartDraft(projectId: number, path: string): ComposerDra
 /** チャットを作ったとき: そのノートの書きかけを消す */
 export const forgetNoteChatStartDraft = (projectId: number, path: string) => clearDraft(noteChatStartDraft(projectId, path));
 
-/** ノート・フォルダをゴミ箱に入れた（path）・プロジェクトを消した（path を省く）とき: その中の書きかけ（最初の指示と本文）を消す */
-export function forgetNoteDrafts(projectId: number, path?: string) {
-  for (const family of NOTE_FAMILIES) clearStoredIds(family, (key) => isStartKeyUnder(key, projectId, path));
+/** ノート・フォルダをゴミ箱に入れた（at）・プロジェクトを消した（at を省く = どの置き場も）とき: その中の書きかけ（最初の指示と本文）を消す */
+export function forgetNoteDrafts(projectId: number, at?: { area: NoteArea; path: string }) {
+  const under = at && noteKeyPath(at.area, at.path);
+  for (const family of NOTE_FAMILIES) clearStoredIds(family, (key) => isStartKeyUnder(key, projectId, under));
 }
 
 /** 動かしたノート・フォルダの中の ID の値を、動かした先の ID へ移す */
@@ -41,7 +44,8 @@ function moveIds(family: SettingFamily<unknown>, move: Parameters<typeof movedSt
  * ノート・フォルダを動かした（名前を変えた。画面でも AI でも）とき: 書きかけ（最初の指示と本文）も動かした先のノートに付け替える
  * （本文の書きかけが古いキーに残ると、動かした先で開いたノートに戻らず、消えたように見えるため）
  */
-export function moveNoteDrafts(move: { projectId: number; from: string; to: string; toProjectId: number }) {
+export function moveNoteDrafts({ projectId, area, from, to, toProjectId = projectId, toArea = area }: NoteMove) {
+  const move = { projectId, from: noteKeyPath(area, from), to: noteKeyPath(toArea, to), toProjectId };
   for (const family of NOTE_FAMILIES) moveIds(family, move);
 }
 

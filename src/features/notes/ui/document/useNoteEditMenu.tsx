@@ -38,11 +38,14 @@ export interface NoteNewChat {
   startQuote: (quote: string) => void;
 }
 
-/** ノートから足す先（main = 開いたチャット。あるときだけ）・並べる順の足す先（chats = 開いたチャット → ノートのチャット）と、新しいチャットで始める口 */
+/**
+ * ノートから足す先（main = 開いたチャット。あるときだけ）・並べる順の足す先（chats = 開いたチャット → ノートのチャット）と、新しいチャットで始める口
+ * （AI に見せないノートは chats が空で newChat が null = チャットに足す項目を出さない）
+ */
 export interface NoteChatTargets {
   main?: NoteChatTarget;
   chats: NoteChatTarget[];
-  newChat: NoteNewChat;
+  newChat: NoteNewChat | null;
 }
 
 /**
@@ -72,7 +75,7 @@ export function useNoteEditMenu(
   const insert = shown?.value.insert ?? null;
   const copyText = selected || shown?.value.copyAll || "";
   // 足すものの組（選択部分は選んでいるときだけ）
-  const groups: { key: string; label: string; title: (name: string) => string; run: (target: NoteChatTarget) => void }[] = [
+  const groups: { key: string; label: string; title: (name: string) => string; run: (target: NoteChatTarget) => void }[] = targets.chats.length === 0 ? [] : [
     ...(selected.trim()
       ? [
           {
@@ -117,8 +120,8 @@ export function useNoteEditMenu(
                 {target.name}に追加
               </MenuItem>
             ))}
-            {group.key === "selection" && (
-              <MenuItem title="選択部分を、ファイルのパスと行番号付きの引用にして、新しいチャットの入力欄に入れて開きます（送るのは自分で）" onSelect={() => targets.newChat.start(selected, shown?.value.lines ?? null)}>
+            {group.key === "selection" && targets.newChat && (
+              <MenuItem title="選択部分を、ファイルのパスと行番号付きの引用にして、新しいチャットの入力欄に入れて開きます（送るのは自分で）" onSelect={() => targets.newChat?.start(selected, shown?.value.lines ?? null)}>
                 新しいチャットで始める
               </MenuItem>
             )}

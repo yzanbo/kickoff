@@ -5,6 +5,7 @@ import type { TrashItem } from "@shared/trash/types";
 import { formatBytes } from "@shared/foundation/text/bytes";
 import { open } from "@/foundation/ui/navigation/open";
 import { formatDayTime } from "@/foundation/ui/lib/time";
+import { Tag } from "@/foundation/ui/kit/Tag";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { trashKindView, type TrashKindView } from "./points";
 import { emptyTrash, purgeFromTrash, restoreFromTrash } from "./trashActions";
@@ -51,6 +52,7 @@ export function TrashRow({ item, repoPath }: { item: TrashItem; repoPath?: strin
       <div className="trash-row-main">
         <div className="trash-row-title">
           <span className="trash-row-name">{item.label}</span>
+          {view?.badge && <Tag className="trash-row-badge">{view.badge}</Tag>}
           {where && (
             <span className="trash-row-path muted" title={item.origin ?? undefined}>
               {where}

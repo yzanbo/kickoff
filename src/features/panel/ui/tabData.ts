@@ -64,15 +64,19 @@ export const fileTab = ({ chatId, projectId, worktree, path, line }: Omit<TabOf<
   ...(line ? { line } : {}),
 });
 
-/** ノートのタブのキー（同じノートは、その欄に 1 つのタブ） */
-export const noteTabKey = (projectId: number, path: string) => `note:${projectId}:${path}`;
+/**
+ * ノートのタブのキー（同じノートは、その欄に 1 つのタブ）。置き場（ふつうのノートは省く）があれば「.<置き場>/」を挟み、同じパスのふつうのノートと別のタブにする
+ * （ノートのパスは「.」で始まる名前を持てないので重ならない）
+ */
+const noteTabKey = (projectId: number, area: TabOf<"note">["area"], path: string) => `note:${projectId}:${area ? `.${area}/` : ""}${path}`;
 
 /** 右の欄に開くノートのタブ */
-export const noteTab = ({ chatId, projectId, path }: Omit<TabOf<"note">, "key" | "kind">): TabOf<"note"> => ({
-  key: noteTabKey(projectId, path),
+export const noteTab = ({ chatId, projectId, area, path }: Omit<TabOf<"note">, "key" | "kind">): TabOf<"note"> => ({
+  key: noteTabKey(projectId, area, path),
   kind: "note",
   chatId,
   projectId,
+  ...(area ? { area } : {}),
   path,
 });
 

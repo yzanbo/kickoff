@@ -3,8 +3,12 @@ import { test } from "vitest";
 import { noteAssetBase, noteLinkPath, pageMayRead } from "./htmlPage";
 
 test("noteAssetBase: ノートのフォルダを段ごとに URL の形にする（直下ならフォルダなし）", () => {
-  assert.equal(noteAssetBase("http://x", 3, ""), "http://x/api/projects/3/note/file/");
-  assert.equal(noteAssetBase("http://x", 3, "資料/a #1"), "http://x/api/projects/3/note/file/%E8%B3%87%E6%96%99/a%20%231/");
+  assert.equal(noteAssetBase("http://x", 3, "notes", ""), "http://x/api/projects/3/note/file/");
+  assert.equal(noteAssetBase("http://x", 3, "notes", "資料/a #1"), "http://x/api/projects/3/note/file/%E8%B3%87%E6%96%99/a%20%231/");
+  // AI に見せないノートは別の口（相対パスは <base> のパスで解くので、置き場はパスに入れる）
+  assert.equal(noteAssetBase("http://x", 3, "ai_hidden", "資料"), "http://x/api/projects/3/note/ai-hidden/file/%E8%B3%87%E6%96%99/");
+  // ふつうのノートの口から見ると、AI に見せないノートのリンクはノートのフォルダの外
+  assert.equal(noteLinkPath("http://x/api/projects/3/note/ai-hidden/file/b.md", noteAssetBase("http://x", 3, "notes", "")), null);
 });
 
 test("noteLinkPath: ノートのフォルダの中のパスに戻す（? と # を除く。外・フォルダ・壊れた形は null）", () => {

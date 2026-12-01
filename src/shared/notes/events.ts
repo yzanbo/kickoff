@@ -2,11 +2,12 @@
 import { event, type EventsOf, type EventTable } from "@shared/foundation/contract";
 import type { NoteArea } from "./areas";
 
-/** ノートを動かした（from・to はノートのフォルダからの相対。to_project_id は行き先のプロジェクトで、同じプロジェクトの中なら元と同じ） */
+/** ノートを動かした（from・to は置き場のフォルダからの相対。to_project_id は行き先のプロジェクトで、同じプロジェクトの中なら元と同じ。to_area は行き先の置き場（省けば元と同じ）） */
 export interface NoteMovedEvent {
   from: string;
   to: string;
   to_project_id: number;
+  to_area?: NoteArea;
 }
 
 export const noteEvents = {

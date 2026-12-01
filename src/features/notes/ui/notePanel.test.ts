@@ -1,28 +1,44 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { noteTab } from "@/features/panel/ui";
-import { movedNoteTab, trashedNoteTab } from "./notePanel";
+import { singlePane } from "@/features/panel/ui";
+import { focusedNote, movedNoteTab, noteTabOf, trashedNoteTab } from "./notePanel";
+
+const tab = (chatId: number | null, projectId: number, path: string, area: "notes" | "ai_hidden" = "notes") => noteTabOf({ chatId, projectId, area, path });
 
 test("名前を変えた・ゴミ箱に入れたノートのタブは、チャットの右の欄のもの（チャット付き）も付け替える・閉じる。ほかのプロジェクト・ほかのノートは触らない", () => {
-  const inSide = noteTab({ chatId: 5, projectId: 1, path: "設計/DB.md" });
-  const inNotes = noteTab({ chatId: null, projectId: 1, path: "設計/DB.md" });
-  const other = noteTab({ chatId: 5, projectId: 2, path: "設計/DB.md" });
-  const moved = movedNoteTab(1, "設計", "設計ノート");
-  assert.deepEqual(moved(inSide), noteTab({ chatId: 5, projectId: 1, path: "設計ノート/DB.md" }));
-  assert.deepEqual(moved(inNotes), noteTab({ chatId: null, projectId: 1, path: "設計ノート/DB.md" }));
+  const inSide = tab(5, 1, "設計/DB.md");
+  const inNotes = tab(null, 1, "設計/DB.md");
+  const other = tab(5, 2, "設計/DB.md");
+  const moved = movedNoteTab({ projectId: 1, area: "notes", from: "設計", to: "設計ノート" });
+  assert.deepEqual(moved(inSide), tab(5, 1, "設計ノート/DB.md"));
+  assert.deepEqual(moved(inNotes), tab(null, 1, "設計ノート/DB.md"));
   assert.equal(moved(other), other);
-  const trashed = trashedNoteTab(1, "設計/DB.md");
+  const trashed = trashedNoteTab(1, "notes", "設計/DB.md");
   assert.equal(trashed(inSide), null);
   assert.equal(trashed(other), other);
-  assert.equal(trashed(noteTab({ chatId: 5, projectId: 1, path: "設計2.md" }))?.path, "設計2.md");
+  assert.equal(trashed(tab(5, 1, "設計2.md"))?.path, "設計2.md");
 });
 
 test("欄の間で動かしたノートのタブは、行き先のプロジェクトのタブに置き換える（キーも変わる）", () => {
-  const tab = noteTab({ chatId: 5, projectId: 1, path: "設計/DB.md" });
-  const moved = movedNoteTab(1, "設計", "受け取り/設計", 9)(tab);
-  assert.deepEqual(moved, noteTab({ chatId: 5, projectId: 9, path: "受け取り/設計/DB.md" }));
-  assert.notEqual(moved.key, tab.key);
+  const t = tab(5, 1, "設計/DB.md");
+  const moved = movedNoteTab({ projectId: 1, area: "notes", from: "設計", to: "受け取り/設計", toProjectId: 9 })(t);
+  assert.deepEqual(moved, tab(5, 9, "受け取り/設計/DB.md"));
+  assert.notEqual(moved.key, t.key);
   // 行き先のプロジェクトにもとからある同じパスのタブは触らない
-  const there = noteTab({ chatId: null, projectId: 9, path: "設計/DB.md" });
-  assert.equal(movedNoteTab(1, "設計", "受け取り/設計", 9)(there), there);
+  const there = tab(null, 9, "設計/DB.md");
+  assert.equal(movedNoteTab({ projectId: 1, area: "notes", from: "設計", to: "受け取り/設計", toProjectId: 9 })(there), there);
+});
+
+test("AI に見せないノートのタブは、同じパスのふつうのノートと別のタブで、付け替え・閉じるも置き場ごと", () => {
+  const hidden = tab(null, 1, "設計/DB.md", "ai_hidden");
+  const plain = tab(null, 1, "設計/DB.md");
+  assert.notEqual(hidden.key, plain.key);
+  // ふつうのノートのタブには置き場を入れない（前からの覚えと同じ形）
+  assert.equal("area" in plain, false);
+  assert.equal(trashedNoteTab(1, "ai_hidden", "設計")(plain), plain);
+  assert.equal(trashedNoteTab(1, "ai_hidden", "設計")(hidden), null);
+  assert.equal(movedNoteTab({ projectId: 1, area: "notes", from: "設計", to: "x" })(hidden), hidden);
+  // 置き場をまたいで動かしたら、行き先の置き場のタブに置き換える
+  assert.deepEqual(movedNoteTab({ projectId: 1, area: "notes", from: "設計", to: "控え/設計", toArea: "ai_hidden" })(plain), tab(null, 1, "控え/設計/DB.md", "ai_hidden"));
+  assert.deepEqual(focusedNote({ tabs: [hidden], layout: singlePane([hidden.key], hidden.key) }), { projectId: 1, area: "ai_hidden", path: "設計/DB.md" });
 });

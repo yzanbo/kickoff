@@ -5,11 +5,12 @@ import { errorMessage } from "@shared/foundation/errors";
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
 import { openNoteFromChat, showInNoteTab } from "./openNote";
 import { saveVisualToNote } from "@/features/notes/ui/links/saveVisualNote";
+import type { NoteArea } from "@shared/notes/areas";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
-    /** プロジェクトのノート（path はノートのフォルダからの相対。line はそのノートで移る行） */
-    note: { projectId: number; path: string; line?: number; place?: "side" | "window" };
+    /** プロジェクトのノート（area は置き場で省けば notes。path は置き場のフォルダからの相対。line はそのノートで移る行） */
+    note: { projectId: number; area?: NoteArea; path: string; line?: number; place?: "side" | "window" };
     /** AI が描いた図をノートに保存して開く（名前は作った日付と題名。開き方はチャットからノートを開くときと同じ。失敗は onError に文で返す） */
     noteFromVisual: { projectId: number; visual: ChatVisual; onError: (message: string) => void };
   }
@@ -17,9 +18,9 @@ declare module "@/foundation/ui/navigation/open" {
 
 export const noteTarget: OpenTargetHandler<"note"> = {
   kind: "note",
-  open({ projectId, path, line, place }, { replace, fromChatId }) {
-    if ((fromChatId != null || place) && !line) openNoteFromChat({ projectId, path, chatId: fromChatId ?? null, place });
-    else showInNoteTab(projectId, path, { line, replace });
+  open({ projectId, area, path, line, place }, { replace, fromChatId }) {
+    if ((fromChatId != null || place) && !line) openNoteFromChat({ projectId, area, path, chatId: fromChatId ?? null, place });
+    else showInNoteTab(projectId, path, { line, replace, area });
     return true;
   },
 };

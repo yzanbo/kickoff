@@ -4,13 +4,15 @@ import { parseAttachments } from "@shared/chat/storedAttachments";
 import { parseNoteDraft } from "./noteDraft";
 
 export const storage = defineSettings("notes", {
-  /** プロジェクトごとの、ノートのタブで開いているノート（ノートのフォルダからの相対パス。空なら選んでいない） */
+  /** プロジェクトごとの、ノートのタブで開いているノート（置き場を含めた noteKeyPath。空なら選んでいない） */
   selected: family(text(), { ids: true }),
-  /** プロジェクトごとの、ノートのタブの木で開いているフォルダ */
+  /** プロジェクトごとの、ノートのタブの木で開いているフォルダ（置き場を含めた noteKeyPath） */
   openFolders: family(list(), { ids: true }),
+  /** AI に見せないノートの説明を、初めて使うときに出したか（aiHiddenNotes.ts） */
+  aiHiddenIntroShown: flag(false),
   /** ノートの表示（preview = Markdown 表示（Obsidian のライブプレビューと同じ。カーソルの行だけ記号を見せる）/ edit = そのまま表示（記号もそのまま）。どちらも書ける） */
   view: choice(["edit", "preview"], "preview"),
-  /** まだ保存していないノート（キーは「プロジェクト:ノートのパス」。値は書いたものと、書き始めたときのノートの指紋。保存する・捨てると消す。アプリを閉じても残す） */
+  /** まだ保存していないノート（キーは「プロジェクト:ノートのパス（置き場を含めた noteKeyPath）」。値は書いたものと、書き始めたときのノートの指紋。保存する・捨てると消す。アプリを閉じても残す） */
   draft: family(json(parseNoteDraft, null, (v) => v === null), { ids: true }),
   /** まだチャットのないノートの、ノートのチャットの最初の指示の書きかけ（キーは「プロジェクト:ノートのパス」。作った・ノートをゴミ箱に入れた・プロジェクトを消したら消し、画面で動かしたら付いていく。chat/noteChatStartDraft.ts） */
   chatStartDraft: family(text(), { ids: true }),

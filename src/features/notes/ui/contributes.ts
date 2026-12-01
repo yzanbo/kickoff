@@ -22,6 +22,8 @@ import { notesHosts } from "./appHosts";
 import { describeTab, noteView, userViewTabs } from "@/features/userView/ui";
 import { routeLeaveGuards } from "@/foundation/ui/navigation/router";
 import { leaveAllNotes } from "./allNotes/allNotesLeave";
+import { trashKinds } from "@/features/trash/ui";
+import { aiHiddenNoteTrashKind } from "./trashKind";
 
 export const contributes = [
   panelTabs.item(noteTabKind),
@@ -49,6 +51,8 @@ export const contributes = [
   settingsSections.item(notesSection),
   settingsItems.item(noteOpenItem),
   settingsItems.item(commonNotesTrashItem),
+  // ゴミ箱の AI に見せないノートの行（印付き）
+  trashKinds.item(aiHiddenNoteTrashKind),
   // 全ノートの画面を離れる前の書きかけの確かめ
   routeLeaveGuards.item(leaveAllNotes),
   // アプリの根に置く物
