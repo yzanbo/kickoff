@@ -78,8 +78,10 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
 async function confirmQuit(chats: { title: string }[]): Promise<boolean> {
   const { message, detail } = quitConfirmText(chats);
   const options = { type: "warning" as const, message, detail, buttons: ["終了する", "やめる"], defaultId: 0, cancelId: 1, noLink: true };
-  // 前にあるウィンドウのシートにする（なければ、アプリのダイアログ）
+  // 前にあるウィンドウのシートにする（なければ、アプリのダイアログ）。前にウィンドウがないとき（窓を閉じて Dock から消えている・
+  // メニューバーのメニューから終了した）は、ダイアログがほかのアプリの後ろに隠れないよう、先に Kickoff を前に出す
   const parent = BrowserWindow.getFocusedWindow();
+  if (!parent) app.focus({ steal: true });
   const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
   return response === 0;
 }

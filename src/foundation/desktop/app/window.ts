@@ -98,9 +98,11 @@ export const isQuitting = (): boolean => quitting;
 /** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき。終了の片付け中は出さない） */
 export function showMainWindow(hash = ""): boolean {
   if (quitting) return false;
-  // 窓がなければ（閉じた・ログイン時に窓を出さずに起動した）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）
+  // 窓がなければ（閉じた・ログイン時に窓を出さずに起動した）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）。
+  // 窓がない間は Dock から消えていて Kickoff は前にいないので、作った窓がほかのアプリの後ろに出ないよう前に出す
   if (!current) {
     if (mainUrl) openMainWindow(mainUrl + hash);
+    app.focus({ steal: true });
     return false;
   }
   if (current.isMinimized()) current.restore();

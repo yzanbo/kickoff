@@ -14,6 +14,8 @@ const MAC_FILE_URL = 'electron application/osclipboard;format="public.file-url"'
 /** macOS の、メインプロセスの口を作る */
 export function macosDesktopPlatform(): DesktopPlatform {
   return {
+    // app.dock は使うときに読む（この口はテストでも作るため、作るときには Electron に触れない）
+    dock: { isVisible: () => app.dock?.isVisible() ?? false, show: async () => app.dock?.show(), hide: () => app.dock?.hide() },
     installedTerminals: () => installedTerminals(),
     openTerminal: async (id, dir) => void (await execFileAsync("/usr/bin/open", externalTerminalArgs(id, dir))),
     installedBrowsers: () => installedBrowsers(),
