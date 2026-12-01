@@ -106,8 +106,9 @@ function wordReaches(roots: HiddenRoots, cwd: string, word: string): boolean {
 /** 語から、パスとして見る文字列（そのもの・「=」の後ろ。--file=… や VAR=… の値） */
 const candidatesOf = (text: string) => (text.includes("=") ? [text, text.slice(text.indexOf("=") + 1)] : [text]);
 
-/** リダイレクトの先（shellWords は語に入れないので、文から拾う） */
-const redirectTargets = (command: string) => [...command.matchAll(/[<>]+&?\s*(["']?)([^\s;&|()"']+)\1/g)].map((m) => m[2]).filter((t) => !/^\d+$/.test(t));
+/** リダイレクトの先（shellWords は語に入れないので、文から拾う。引用符で囲んだ先は空白を含めて 1 つ。データのフォルダは Application Support の下にあるため） */
+const redirectTargets = (command: string) =>
+  [...command.matchAll(/[<>]+&?\s*(?:"([^"]*)"|'([^']*)'|([^\s;&|()"']+))/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? "").filter((t) => t !== "" && !/^\d+$/.test(t));
 
 /** Bash のコマンドが中を指すか（作業フォルダは cd・pushd で動いたものも追う） */
 function commandReaches(roots: HiddenRoots, cwd: string, command: string): boolean {

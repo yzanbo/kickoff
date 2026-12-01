@@ -108,3 +108,13 @@ test("expandBraces: {a,b} を開く（入れ子・いくつも・コンマのな
   assert.deepEqual(expandBraces("{a,b}{c,d}").sort(), ["ac", "ad", "bc", "bd"]);
   assert.deepEqual(expandBraces("a{b}c"), ["a{b}c"]);
 });
+
+test("evaluateAiHiddenAccess: 引用符で囲んだリダイレクトの先は空白を含むパスも 1 つとして解く（データのフォルダは Application Support の下）", () => {
+  const base = path.join(tempDir({ real: true }), "App Support");
+  const hidden = path.join(base, "_ai-hidden");
+  fs.mkdirSync(path.join(hidden, "p"), { recursive: true });
+  const judge = (command: string) => evaluateAiHiddenAccess([hidden], resolveCallPaths({ name: "Bash", input: { command }, cwd: path.dirname(base) })).kind;
+  assert.equal(judge(`wc -l < "App Support/_ai-hidden/p/鍵.md"`), "deny");
+  assert.equal(judge(`echo x > 'App Support/_ai-hidden/p/new.md'`), "deny");
+  assert.equal(judge(`echo x > "App Support/メモ.md"`), "pass");
+});
