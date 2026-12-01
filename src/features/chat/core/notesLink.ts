@@ -2,7 +2,9 @@
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { ChatStoreDeps } from "./stores";
-import { trashChat, trashNoteChats, trashNoteChatsOnImport, type ChatTrashDeps } from "./sessions/chatTrash";
+import { tx } from "@/foundation/core/db/tx";
+import { descendantsOf } from "./family";
+import { trashChatRows, trashNoteChats, trashNoteChatsOnImport, type ChatTrashDeps } from "./sessions/chatTrash";
 
 /** ゴミ箱の行（trash の店の行） */
 type TrashItem = Parameters<typeof trashNoteChatsOnImport>[1];
@@ -21,7 +23,7 @@ export interface NoteChatLink {
   hasChat(projectId: number, path: string): boolean;
   /**
    * ノート（フォルダなら中のノート）がノートのチャットを持てない場所へ移った（AI に見せないノートへ入れた）: ノートのチャット（アーカイブ済みも）の
-   * ノートとのつながりを外し（ふつうのチャットになる）、trash なら子孫ごとゴミ箱へ（チャットごとに 1 行。戻すとふつうのチャット）。作業中かは呼ぶ側が先に確かめる
+   * ノートとのつながりを外し（ふつうのチャットになる）、trash なら子孫ごとゴミ箱へ（チャットごとに 1 行。戻すとふつうのチャット）。作業中かは呼ぶ側が先に確かめる。途中で失敗したら全部戻す
    */
   unlink(projectId: number, path: string, how: "trash" | "keep"): void;
 }
@@ -33,10 +35,28 @@ export function createNoteChatLink(deps: ChatTrashDeps & { store: Pick<ChatStore
     imported: (item, noteDirOf) => trashNoteChatsOnImport({ ...deps, noteDirOf }, item),
     hasChat: (projectId, path) => deps.store.chats.noteChats(projectId, path).some((chat) => chat.note_path === path && !chat.archived_at),
     unlink: (projectId, path, how) => {
-      for (const chat of deps.store.chats.noteChats(projectId, path)) {
-        deps.store.chats.setNotePath(chat.id, null);
-        if (how === "trash") trashChat(deps, { ...chat, note_path: null });
+      const chats = deps.store.chats.noteChats(projectId, path);
+      const family = chats.flatMap((chat) => [chat, ...descendantsOf(deps.store.chats, chat.id)]);
+      // 変える前に全部（子孫も）を確かめる（途中で 409 になって一部だけ外れないように）
+      if (how === "trash") for (const c of family) deps.runner.requireIdle(c.id, "削除");
+      // 1 つの取引に（途中で失敗したら、外した・ゴミ箱に入れたチャットも全部戻す）。作業中の状態を捨てるのは取引を終えてから
+      let trashed: number[];
+      try {
+        trashed = tx(deps.store.db, () =>
+          chats.flatMap((chat) => {
+            deps.store.chats.setNotePath(chat.id, null);
+            return how === "trash" ? trashChatRows(deps, { ...chat, note_path: null }).ids : [];
+          }),
+        );
+      } catch (e) {
+        // 取引の中で出した知らせは巻き戻らないので、戻ったチャットを知らせ直す（画面が外れた・消えたと見たままにしない）
+        for (const c of family) {
+          const now = deps.store.chats.get(c.id);
+          if (now) deps.publish({ type: "chat", chat: now });
+        }
+        throw e;
       }
+      for (const id of trashed) deps.runner.forget(id);
     },
   };
 }

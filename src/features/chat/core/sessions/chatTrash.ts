@@ -41,6 +41,16 @@ export interface ChatPurgeDeps {
 
 /** 子孫も一緒にゴミ箱へ入れる（どれかが作業中なら 409）。入れたゴミ箱の行を返す */
 export function trashChat(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?: number | null } = {}): StoredTrashItem {
+  const { item, ids } = trashChatRows(deps, chat, opts);
+  for (const id of ids) deps.runner.forget(id);
+  return item;
+}
+
+/**
+ * trashChat の DB の分だけ（子孫も同じ行に入れ、入れた行とチャットの ID を返す）。作業中の状態を捨てる forget は呼ぶ側が外の取引を終えてから
+ * （取引が巻き戻ってチャットが残ったのに、送信待ちなどの状態だけを捨てないように）
+ */
+export function trashChatRows(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?: number | null } = {}): { item: StoredTrashItem; ids: number[] } {
   const family = [chat, ...descendantsOf(deps.store.chats, chat.id)];
   for (const c of family) deps.runner.requireIdle(c.id, "削除");
   // 行を足して隠すまでを 1 つに（間で失敗すると、中身のないゴミ箱の行が残るため）
@@ -59,8 +69,7 @@ export function trashChat(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?: nu
     );
     return added;
   });
-  for (const c of family) deps.runner.forget(c.id);
-  return item;
+  return { item, ids: family.map((c) => c.id) };
 }
 
 /**
