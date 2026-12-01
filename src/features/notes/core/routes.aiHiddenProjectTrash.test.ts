@@ -72,3 +72,15 @@ test("プロジェクトのゴミ箱: 選ばなければ（AI に見せないノ
   assert.equal(fs.existsSync(swept.hiddenDir), false);
   assert.ok(fs.existsSync(path.join(ctx.k.paths.dataDir, "_ai-hidden")));
 });
+
+test("プロジェクトのゴミ箱: ほかのプロジェクト（ゴミ箱のものも）が同じ AI に見せないノートのフォルダを使っていれば、「一緒に消す」でも消さない", async () => {
+  const ctx = setup({ features: FEATURES });
+  const { api, store } = ctx;
+  const doomed = await projectWithHidden(ctx, "同じ名前");
+  // 前の版で付いた、同じ note_folder のプロジェクト（ノートのフォルダを別の場所にしたもの）
+  const twin = store.projects.create({ name: "双子", repo_path: tempDir(), provider: "claude" });
+  store.projects.update(twin.id, { note_folder: store.projects.get(doomed.project.id)?.note_folder ?? null, note_dir: tempDir() });
+  const id = (await api("DELETE /api/projects/:projectId", { params: { projectId: doomed.project.id }, query: { ai_hidden_notes: "delete" } })).body.trash_id;
+  assert.equal((await api("DELETE /api/trash/:itemId", { params: { itemId: id } })).status, 204);
+  assert.equal(fs.readFileSync(path.join(doomed.hiddenDir, "鍵.md"), "utf8"), "暗証\n");
+});

@@ -82,7 +82,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   });
   // プロジェクトをゴミ箱に入れるときに AI に見せないノートを残すか聞き、「一緒に消す」なら本当に消すときにフォルダを消す
   deps.projects.addTrashChoice({ key: PROJECT_TRASH_AI_HIDDEN_KEY, values: PROJECT_TRASH_AI_HIDDEN });
-  chat.addProjectPurgeStep((project, choices) => purgeAiHiddenOf(dirs, project, choices[PROJECT_TRASH_AI_HIDDEN_KEY]));
+  chat.addProjectPurgeStep((project, choices) => purgeAiHiddenOf({ dirs, projects }, project, choices[PROJECT_TRASH_AI_HIDDEN_KEY]));
   const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
