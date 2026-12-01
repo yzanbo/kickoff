@@ -103,7 +103,8 @@ const WORK_LINES = [
 /**
  * 作業の進め方（中断・裏のコマンド・サブエージェントの再開・作業場所）。作業場所は Kickoff が決めて覚えるので、会話ごと別のフォルダへ移らせない
  * （Claude Code の EnterWorktree は外してある）。プロジェクトのチャットには代わりの道（ワークツリーのチャット）を伝え、共通（Git で管理しない作業フォルダで、
- * ワークツリーを作れない）には伝えない
+ * ワークツリーを作れない）には伝えない。サブエージェントのワークツリーは Claude Code が worktree-agent-<ID> のブランチで作り、名前を指定できない。
+ * 新しいブランチへ乗り換えると元のブランチが空のまま残る（Claude Code はフォルダだけ片付ける）ので、名前を変えさせる
  */
 export function workSection(common: boolean): PromptSection {
   return {
@@ -113,7 +114,7 @@ export function workSection(common: boolean): PromptSection {
       ...WORK_LINES,
       common
         ? `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。`
-        : `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。書き換えを分けたいときは、自分でチャットもワークツリーも作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください（サブエージェントの isolation: "worktree" はこれまでどおり使えます）。`,
+        : `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。書き換えを分けたいときは、自分でチャットもワークツリーも作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください（サブエージェントの isolation: "worktree" はこれまでどおり使えます。そのサブエージェントに別の名前のブランチで作業させるときは、新しく作らずに git branch -m <名前> で名前を変えるよう伝えてください。新しく作ると、Claude Code が作った worktree-agent-… のブランチが空のまま残ります）。`,
     ],
   };
 }
