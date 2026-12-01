@@ -2,7 +2,7 @@
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { ChatStoreDeps } from "./stores";
-import { trashNoteChats, trashNoteChatsOnImport, type ChatTrashDeps } from "./sessions/chatTrash";
+import { trashChat, trashNoteChats, trashNoteChatsOnImport, type ChatTrashDeps } from "./sessions/chatTrash";
 
 /** ゴミ箱の行（trash の店の行） */
 type TrashItem = Parameters<typeof trashNoteChatsOnImport>[1];
@@ -19,13 +19,24 @@ export interface NoteChatLink {
   imported(item: TrashItem, noteDirOf: (project: Project) => string): { projectId: number; path: string } | null;
   /** そのノートのチャット（アーカイブしていないもの）があるか */
   hasChat(projectId: number, path: string): boolean;
+  /**
+   * ノート（フォルダなら中のノート）がノートのチャットを持てない場所へ移った（AI に見せないノートへ入れた）: ノートのチャット（アーカイブ済みも）の
+   * ノートとのつながりを外し（ふつうのチャットになる）、trash なら子孫ごとゴミ箱へ（チャットごとに 1 行。戻すとふつうのチャット）。作業中かは呼ぶ側が先に確かめる
+   */
+  unlink(projectId: number, path: string, how: "trash" | "keep"): void;
 }
 
-export function createNoteChatLink(deps: Omit<ChatTrashDeps, "trashBin"> & { store: Pick<ChatStoreDeps, "chats">; publish: (e: BusEvent) => void }): NoteChatLink {
+export function createNoteChatLink(deps: ChatTrashDeps & { store: Pick<ChatStoreDeps, "chats">; publish: (e: BusEvent) => void }): NoteChatLink {
   return {
     moved: (projectId, from, to) => deps.store.chats.remapNotePath(projectId, from, to),
     trashed: (projectId, path, itemId) => void trashNoteChats(deps, projectId, path, itemId),
     imported: (item, noteDirOf) => trashNoteChatsOnImport({ ...deps, noteDirOf }, item),
     hasChat: (projectId, path) => deps.store.chats.noteChats(projectId, path).some((chat) => chat.note_path === path && !chat.archived_at),
+    unlink: (projectId, path, how) => {
+      for (const chat of deps.store.chats.noteChats(projectId, path)) {
+        deps.store.chats.setNotePath(chat.id, null);
+        if (how === "trash") trashChat(deps, { ...chat, note_path: null });
+      }
+    },
   };
 }

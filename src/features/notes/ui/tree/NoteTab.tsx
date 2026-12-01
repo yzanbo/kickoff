@@ -7,6 +7,7 @@ import { useProjects } from "@/features/projects/ui";
 import { COMMON_NOTES_EMPTY_HINT, COMMON_NOTES_LABEL, noteOwnerName } from "@/features/notes/ui/commonNotes";
 import { NoteSplit } from "./NoteSplit";
 import { NoteSection, NoteSectionNotice } from "./NoteSection";
+import type { NoteMoveTarget } from "./NoteListMenu";
 import type { NoteSectionFold } from "./useNoteSection";
 import { sectionKey, useNoteTab, type NoteTabProps } from "./useNoteTab";
 import { AI_HIDDEN_NOTES_EMPTY_HINT, AI_HIDDEN_NOTES_LABEL } from "@/features/notes/ui/aiHiddenNotes";
@@ -43,14 +44,16 @@ export function NoteTab(props: NoteTabProps) {
     onActivate: () => t.setActiveSection(sectionKey(id, area)),
     onCreated: t.onCreated,
   });
-  // このプロジェクトの AI に見せないノートの欄（共通の画面なら共通の分。使えなければ理由の文だけ、分かるまでは出さない）
+  // このプロジェクトの AI に見せないノートの欄（共通の画面なら共通の分。使えなければ理由の文だけ、分かるまでは出さない）。同じプロジェクトのふつうのノートとの間で動かせる
   const hiddenFold: NoteSectionFold = { place: "notes", key: `h${projectId}`, defaultOpen: false };
+  const toHidden: NoteMoveTarget[] = hidden.state === "ready" ? [{ projectId, area: "ai_hidden", name: AI_HIDDEN_NOTES_LABEL, label: `${AI_HIDDEN_NOTES_LABEL}へ移す` }] : [];
+  const toNotes: NoteMoveTarget = { projectId, area: "notes", name: inCommon ? COMMON_NOTES_LABEL : projectName || "このプロジェクト", label: inCommon ? "共通のノートへ移す" : "このプロジェクトのノートへ移す" };
   const hiddenSection =
     hidden.state === "unavailable" ? (
       <NoteSectionNotice title={AI_HIDDEN_NOTES_LABEL} icon={EyeOff} fold={hiddenFold} message={hidden.message} />
     ) : (
       hidden.state === "ready" && (
-        <NoteSection {...sectionOf(projectId, "ai_hidden")} title={AI_HIDDEN_NOTES_LABEL} icon={EyeOff} fold={hiddenFold} moveTargets={[]} emptyHint={AI_HIDDEN_NOTES_EMPTY_HINT} showTrash={inCommon} />
+        <NoteSection {...sectionOf(projectId, "ai_hidden")} title={AI_HIDDEN_NOTES_LABEL} icon={EyeOff} fold={hiddenFold} moveTargets={[toNotes]} emptyHint={AI_HIDDEN_NOTES_EMPTY_HINT} showTrash={inCommon} />
       )
     );
   const main =
@@ -95,7 +98,7 @@ export function NoteTab(props: NoteTabProps) {
           title={COMMON_NOTES_LABEL}
           icon={Globe}
           fold={COMMON_FOLD}
-          moveTargets={inCommon ? [] : [{ projectId, area: "notes", name: projectName || "このプロジェクト", label: "このプロジェクトのノートへ移す" }]}
+          moveTargets={inCommon ? toHidden : [toNotes]}
           emptyHint={COMMON_NOTES_EMPTY_HINT}
           showTrash
           {...(inCommon ? { renameRequest: t.renameRequest, onRenameRequestTaken: () => t.setRenameRequest(null) } : {})}
@@ -108,7 +111,7 @@ export function NoteTab(props: NoteTabProps) {
           title={projectName || "このプロジェクト"}
           icon={StickyNote}
           fold={{ place: "notes", key: `p${projectId}` }}
-          moveTargets={common.state === "ready" ? [{ projectId: common.projectId, area: "notes", name: COMMON_NOTES_LABEL, label: "共通のノートへ移す" }] : []}
+          moveTargets={[...(common.state === "ready" ? [{ projectId: common.projectId, area: "notes" as const, name: COMMON_NOTES_LABEL, label: "共通のノートへ移す" }] : []), ...toHidden]}
           emptyHint="まだノートはありません。見出しの ＋ から作るか、チャットの文を右クリックして「ノートに追加」で作れます。"
           renameRequest={t.renameRequest}
           onRenameRequestTaken={() => t.setRenameRequest(null)}

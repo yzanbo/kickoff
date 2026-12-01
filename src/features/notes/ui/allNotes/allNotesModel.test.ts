@@ -45,20 +45,22 @@ test("allNotesSections: 共通のノートが使えなければプロジェク�
   );
 });
 
-test("allNotesMoveTargets: ふつうのノートは自分の欄を除いたすべてのふつうのノートの欄（共通のノートとプロジェクトで文を分ける）", () => {
+test("allNotesMoveTargets: 自分の欄を除いた動かせる欄（ふつうのノートどうしと、同じプロジェクトの AI に見せないノート。共通のノートとプロジェクトで文を分ける）", () => {
   const sections = allNotesSections(common, projects, true);
   assert.deepEqual(allNotesMoveTargets(sections, find(sections, 3)), [
     { projectId: 9, area: "notes", name: "共通のノート", label: "共通のノートへ移す" },
+    { projectId: 3, area: "ai_hidden", name: "AI に見せないノート（アプリ）", label: "AI に見せないノートへ移す" },
     { projectId: 1, area: "notes", name: "メモ帳", label: "「メモ帳」のノートへ移す" },
   ]);
   assert.deepEqual(
-    allNotesMoveTargets(sections, find(sections, 9)).map((t) => t.projectId),
-    [3, 1],
+    allNotesMoveTargets(sections, find(sections, 9)).map((t) => [t.projectId, t.area]),
+    [[9, "ai_hidden"], [3, "notes"], [1, "notes"]],
   );
-  // AI に見せないノートは、ほかのプロジェクトの AI に見せないノートへは動かさない
-  assert.equal(
-    allNotesMoveTargets(sections, find(sections, 3, "ai_hidden")).some((t) => t.area === "ai_hidden"),
-    false,
+  // AI に見せないノートは同じプロジェクトのふつうのノートとの間だけ（ふつうのノートの欄からも、同じプロジェクトの分だけ出す）
+  assert.deepEqual(allNotesMoveTargets(sections, find(sections, 3, "ai_hidden")), [{ projectId: 3, area: "notes", name: "アプリ", label: "「アプリ」のノートへ移す" }]);
+  assert.deepEqual(
+    allNotesMoveTargets(sections, find(sections, 1)).filter((t) => t.area === "ai_hidden"),
+    [{ projectId: 1, area: "ai_hidden", name: "AI に見せないノート（メモ帳）", label: "AI に見せないノートへ移す" }],
   );
 });
 

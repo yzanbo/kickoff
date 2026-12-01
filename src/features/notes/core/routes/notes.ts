@@ -1,11 +1,12 @@
 // プロジェクトのノートの受け口（取り決めは @shared/notes/contract.ts。どれも端末にも開く）: 一覧・中身・保存・作成・名前の変更と移動・ゴミ箱・
 // チャットの文から作る・ノートのチャットを始める・AI のフォルダの整理案（動かさない）。パスはノートのフォルダからの相対。
-// 一覧・中身・保存・作成・名前の変更・ゴミ箱は置き場（area。省けば notes）を受ける。AI に見せないノートは AI と関わらない場所なので、ノートのチャットは作らせない
+// 一覧・中身・保存・作成・名前の変更・ゴミ箱は置き場（area。省けば notes）を受け、移動は同じプロジェクトの置き場の間（to_area）も受ける。
+// AI に見せないノートは AI と関わらない場所なので、ノートのチャットは作らせない
 import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
 import type { NoteAiPlanBody, NoteChatBody, NoteCreateBody, NoteFromChatBody, NoteMoveBody, NoteWriteBody } from "@shared/notes/api";
 import { noteKindOf } from "@shared/notes/kinds";
-import { NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
+import { HIDE_NOTE_CHATS, NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
@@ -19,6 +20,7 @@ import type { CommonNotes } from "@/features/notes/core/commonNotes";
 import type { NoteDirs } from "@/features/notes/core/noteDir";
 import type { NoteService } from "@/features/notes/core/service";
 import type { NoteTransfer } from "@/features/notes/core/noteTransfer";
+import type { NoteAreaMove } from "@/features/notes/core/noteAreaMove";
 import { MAX_NOTE_SOURCE_CHARS, type createNoteAi } from "@/features/notes/core/noteAi";
 import type { createNoteChat } from "@/features/notes/core/noteChat";
 
@@ -33,7 +35,14 @@ const area = z.enum(NOTE_AREAS).optional();
 const pathQuery = z.object({ path: repoPath });
 const writeSchema = z.object({ path: repoPath, content: z.string().max(MAX_NOTE_CHARS), base_hash: z.string().max(100).nullable(), area }) satisfies z.ZodType<NoteWriteBody>;
 const createSchema = z.object({ path: repoPath, dir: z.boolean().optional(), content: z.string().max(MAX_NOTE_CHARS).optional(), area }) satisfies z.ZodType<NoteCreateBody>;
-const moveSchema = z.object({ from: repoPath, to: repoPath, to_project_id: z.number().int().positive().optional(), area }) satisfies z.ZodType<NoteMoveBody>;
+const moveSchema = z.object({
+  from: repoPath,
+  to: repoPath,
+  to_project_id: z.number().int().positive().optional(),
+  area,
+  to_area: area,
+  note_chats: z.enum(HIDE_NOTE_CHATS).optional(),
+}) satisfies z.ZodType<NoteMoveBody>;
 const fromChatSchema = z.object({
   chat_id: z.number().int().positive(),
   text: z.string().trim().min(1).max(MAX_NOTE_SOURCE_CHARS),
@@ -55,6 +64,8 @@ export interface NoteRouteDeps {
   notes: NoteService;
   /** 動かす（行き先がほかの欄なら、ノートのチャットごと） */
   transfer: NoteTransfer;
+  /** 同じプロジェクトの中で置き場をまたいで動かす */
+  areaMove: NoteAreaMove;
   common: Pick<CommonNotes, "defaultDir" | "project" | "unavailable">;
   /** AI に見せないノートを使えない理由（使えるなら null） */
   hiddenUnavailable(): AiHiddenNotesUnavailable | null;
@@ -63,7 +74,7 @@ export interface NoteRouteDeps {
   uploads: UploadStore;
 }
 
-export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
+export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, areaMove, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
   // HTML のノートが読むファイル（中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける）
   const asset = (area: NoteArea) => ({
     run: async ({ projectId: project, raw: c }: { projectId: Project; raw: Parameters<typeof assetResponse>[0] }) => {
@@ -96,10 +107,14 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, com
     "POST /api/projects/:projectId/notes/move": {
       body: moveSchema,
       run: ({ projectId: project, body }) => {
-        if (body.area !== "ai_hidden") return transfer(project, body.from, body.to_project_id ?? project.id, body.to);
-        // AI に見せないノートは同じプロジェクトの中だけで名前を変える・動かす（ほかの欄へ動かす口は、ノートのチャットを移すふつうのノートのもの）
-        if ((body.to_project_id ?? project.id) !== project.id) throw new Invalid(`${NOTE_AREA_LABELS.ai_hidden}は、同じプロジェクトの${NOTE_AREA_LABELS.ai_hidden}の中だけで動かせます`);
-        return notes.move(project, body.from, body.to, "ai_hidden");
+        const fromArea = body.area ?? "notes";
+        const toArea = body.to_area ?? fromArea;
+        const sameProject = (body.to_project_id ?? project.id) === project.id;
+        if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, body.to_project_id ?? project.id, body.to);
+        // AI に見せないノートは同じプロジェクトの中だけで動かす（ほかの欄へ動かす口は、ノートのチャットを移すふつうのノートのもの）
+        if (!sameProject) throw new Invalid(`${NOTE_AREA_LABELS.ai_hidden}は、同じプロジェクトの中だけで動かせます`);
+        if (fromArea === toArea) return notes.move(project, body.from, body.to, fromArea);
+        return areaMove(project, { from: body.from, fromArea, to: body.to, toArea, noteChats: body.note_chats });
       },
     },
     "DELETE /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: async ({ projectId: project, query }) => ({ trash_id: await notes.trash(project, query.path, query.area) }) },

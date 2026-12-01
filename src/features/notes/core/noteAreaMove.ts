@@ -1,0 +1,43 @@
+// 同じプロジェクトの中で、ふつうのノート ⇔ AI に見せないノートへ動かす（POST …/notes/move の to_area）。
+// 入れるとき: AI に見せないノートはノートのチャットを持てないので、そのノート（フォルダなら中のノート）のノートのチャットを、選んだ扱い（一緒にゴミ箱へ /
+// ふつうのチャットとして残す）でノートから外す。扱いを選んでいなければ、ファイルを動かす前に 409（印 NOTE_CHATS_CHOICE_REQUIRED。画面が聞いてから送り直す）。
+// 作業中のチャットがあれば 409（ノートが AI の読めない場所へ移るのに、チャットの AI が作業を続けるため）。外の画像の許可もふつうのノートのパスで覚えているので忘れる。
+// 出すとき: ノートのチャットはないので、そのまま動かす（AI が読めるようになることは画面が確かめる）
+import { NOTE_AREA_LABELS, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats, type NoteArea } from "@shared/notes/areas";
+import type { NoteRef } from "@shared/notes/types";
+import type { Project } from "@shared/projects/types";
+import type { ChatApi, ChatStoreDeps } from "@/features/chat/core/index";
+import { Conflict } from "@/foundation/core/errors";
+import type { NoteService } from "./service";
+
+export interface NoteAreaMoveDeps {
+  notes: Pick<NoteService, "moveBetweenAreas">;
+  store: Pick<ChatStoreDeps, "chats">;
+  isBusy(chatId: number): boolean;
+  noteChats: Pick<ChatApi["noteChats"], "unlink">;
+  /** ふつうのノートのパスで覚えている外の画像の許可を忘れる */
+  forgetImages(projectId: number, path: string): void;
+}
+
+/** 置き場をまたいで動かす口（from・to はそれぞれの置き場のフォルダからの相対） */
+export type NoteAreaMove = (project: Project, move: { from: string; fromArea: NoteArea; to: string; toArea: NoteArea; noteChats?: HideNoteChats }) => Promise<NoteRef>;
+
+export function createNoteAreaMove(d: NoteAreaMoveDeps): NoteAreaMove {
+  return async (project, { from, fromArea, to, toArea, noteChats }) => {
+    const hiding = toArea === "ai_hidden";
+    if (hiding) {
+      const chats = d.store.chats.noteChats(project.id, from);
+      const family = chats.flatMap((chat) => [chat, ...d.store.chats.descendants(chat.id)]);
+      if (family.some((chat) => d.isBusy(chat.id))) {
+        throw new Conflict(`「${from}」のノートのチャット（か、その子チャット）が作業中なので、${NOTE_AREA_LABELS.ai_hidden}へ動かせません。終わってから（または中断してから）動かしてください`);
+      }
+      if (chats.length > 0 && !noteChats) throw new Conflict(`「${from}」にはノートのチャットがあります。チャットの扱いを選んでから動かしてください`, NOTE_CHATS_CHOICE_REQUIRED);
+    }
+    await d.notes.moveBetweenAreas(project, from, fromArea, to, toArea);
+    if (hiding) {
+      if (noteChats) d.noteChats.unlink(project.id, from, noteChats);
+      d.forgetImages(project.id, from);
+    }
+    return { path: to };
+  };
+}
