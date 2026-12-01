@@ -4,6 +4,7 @@ import { app, autoUpdater as nativeUpdater, BrowserWindow, session } from "elect
 import electronUpdater from "electron-updater";
 import { systemClock } from "@/foundation/core/clock";
 import type { CoreProcess } from "@/foundation/desktop/app/coreProcess";
+import { createOpenRequest } from "@/foundation/desktop/app/openRequest";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { mainWindow, showMainWindow } from "@/foundation/desktop/app/window";
 import { sendEvent } from "@/foundation/desktop/ipc/register";
@@ -47,10 +48,15 @@ function createController(core: CoreProcess): UpdateController {
   });
 }
 
+/** 設定の「Kickoff について」を開く頼み（窓を作り直したばかりの画面は知らせを落とすので、画面が読み込んだときにも引く） */
+const aboutRequest = createOpenRequest<true>({
+  show: () => showMainWindow(),
+  notify: () => sendEvent(mainWindow()?.webContents, "updates", "onOpenRequested"),
+});
+
 /** メニューの「アップデートを確認…」: メインのウィンドウに設定の「Kickoff について」を開かせ、確かめる（メニューバーのメニューからも。src/app/desktop が渡す） */
 export function checkUpdatesFromMenu() {
-  showMainWindow();
-  sendEvent(mainWindow()?.webContents, "updates", "onOpenRequested");
+  aboutRequest.request(true);
   void controller?.check(true);
 }
 
@@ -63,6 +69,7 @@ export const updatesDesktop = defineDesktopPart({
       install: async () => controller?.requestInstall(),
       cancelInstall: async () => controller?.cancelInstall(),
       skip: async () => controller?.skip(),
+      takeOpenRequest: async () => aboutRequest.take() !== null,
     },
   },
   argSchemas: updatesArgs,

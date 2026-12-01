@@ -18,4 +18,5 @@
 ## 落とし穴
 - Squirrel の印鑑の確かめは `quitAndInstall` の中。にせものは `error` で届き、アプリは終わらない（`failed` にして Releases へ案内）。
 - 開き直す前に窓を聞かずに閉じる（別ウィンドウの閉じ方を聞く部品が、閉じるのを止めるため）。
+- メニューの「アップデートを確認…」（メニューバーからも）の「Kickoff について」は、メインが `openRequest` で持ち、画面が読み込んだときと `onOpenRequested` で `takeOpenRequest` で引く（作り直したばかりの窓は知らせを落とす）。
 - テスト: `desktop/*.test.ts`・`ui/*.test.ts`・`core/routes.settings.test.ts`・`@shared/updates/*.test.ts`・`scripts/build-stamp.test.mjs`。

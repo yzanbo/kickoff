@@ -11,6 +11,7 @@ export const updatesArgs = {
     install: none,
     cancelInstall: none,
     skip: none,
+    takeOpenRequest: none,
   },
 } satisfies ArgSchemasFor<typeof UPDATES_IPC>;
 true satisfies Same<ArgsOfTable<typeof UPDATES_IPC>, ZodArgsOf<typeof updatesArgs>>;
