@@ -6,7 +6,7 @@ import { permissionOnlyGate, type PreCompactRequest, type ProviderCallbacks, typ
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderTurnParams } from "@/features/ai/core/index";
-import { isInside, realPathLoose } from "@/foundation/core/system/paths";
+import { isInsideAnyLoose } from "@/foundation/core/system/paths";
 import type { TurnContext, TurnContributor, TurnParts, TurnRun, TurnRunPatch } from "./contributor";
 
 /** contributor が出したものを集めた答え */
@@ -38,10 +38,7 @@ export const byOrder = (contributors: readonly TurnContributor[]): TurnContribut
  * AI に読ませない場所の中（そのもの・中のフォルダ）か。字面とリンクを解いた実体の両方で比べる（リンクで別の名前を付けても外す）。
  * 上のフォルダ（作業場所がその場所を含むなど）は外さない（中は守りの門と砂場が断る）
  */
-function insideHidden(hidden: readonly string[], dir: string): boolean {
-  const targets = [dir, realPathLoose(dir)];
-  return hidden.some((h) => [h, realPathLoose(h)].some((root) => targets.some((t) => isInside(root, t))));
-}
+const insideHidden = (hidden: readonly string[], dir: string): boolean => isInsideAnyLoose(hidden, dir);
 
 /** 2 つの直しを続けて当てる（外の包みの直しのあとに内の包みの直し） */
 const chainPatch = (outer?: TurnRunPatch, inner?: TurnRunPatch): TurnRunPatch | undefined => (!outer ? inner : !inner ? outer : (p) => inner(outer(p)));

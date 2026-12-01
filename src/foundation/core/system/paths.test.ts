@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "vitest";
-import { expandHome, isInside, realPathLoose, relativeApiPath, toApiPath } from "./paths";
+import { expandHome, isInside, isInsideAnyLoose, realPathLoose, relativeApiPath, toApiPath } from "./paths";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
 test("isInside: 中（自身を含む）か外か。'..' で始まる名前のフォルダは外と見なさない", () => {
@@ -51,4 +51,16 @@ test("toApiPath: OS の区切りを「/」にする（macOS の「/」はその�
   assert.equal(toApiPath("a\\b.md", "/"), "a\\b.md");
   assert.equal(toApiPath("src\\a b\\c.ts", "\\"), "src/a b/c.ts");
   assert.equal(relativeApiPath("/r", "/r/x/y.md"), "x/y.md");
+});
+
+test("isInsideAnyLoose: どれかのフォルダの中か（そのものも）を、字面とリンクを解いた実体の両方で比べる", () => {
+  const real = path.join(tempDir({ real: true }), "守る");
+  fs.mkdirSync(path.join(real, "a"), { recursive: true });
+  const link = path.join(tempDir({ real: true }), "別名");
+  fs.symlinkSync(real, link);
+  assert.equal(isInsideAnyLoose([real], path.join(link, "a", "x.md")), true);
+  assert.equal(isInsideAnyLoose([link], path.join(real, "a")), true);
+  assert.equal(isInsideAnyLoose([real], real), true);
+  assert.equal(isInsideAnyLoose([path.join(real, "a")], real), false);
+  assert.equal(isInsideAnyLoose([], real), false);
 });

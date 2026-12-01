@@ -11,7 +11,7 @@ import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
-import { isInside, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
+import { isInside, isInsideAnyLoose, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
 import type { NoteDirs } from "./noteDir";
 
 const LABEL = NOTE_AREA_LABELS.ai_hidden;
@@ -65,10 +65,7 @@ export function aiHiddenDirs(root: string): string[] {
 }
 
 /** パスが AI に読ませない場所の中か（字面とリンクを解いた実体の両方で比べる。AI のツールが渡されたパスを解く前に確かめる） */
-export function insideAiHidden(hiddenDirs: readonly string[], target: string): boolean {
-  const targets = [path.resolve(target), realPathLoose(target)];
-  return hiddenDirs.some((dir) => targets.some((t) => isInside(dir, t)));
-}
+export const insideAiHidden = (hiddenDirs: readonly string[], target: string): boolean => isInsideAnyLoose(hiddenDirs, target);
 
 const PURGE_WITH_PROJECT: ProjectTrashAiHidden = "delete";
 
