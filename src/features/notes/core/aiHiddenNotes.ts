@@ -16,6 +16,9 @@ import type { NoteDirs } from "./noteDir";
 
 const LABEL = NOTE_AREA_LABELS.ai_hidden;
 
+/** 添付・ノートの写しを断る文（ファイルを選ぶ添付と、入力欄にノートを足す写しで同じ） */
+export const AI_HIDDEN_ATTACH_DENIED = `${LABEL}は、チャットに添付できません（AI に中身を読ませないため。AI に見せたいときは、ふつうのノートへ移してください）`;
+
 /**
  * AI に見せないノートのゴミ箱の置き場（_ai-hidden の中。Kickoff のゴミ箱の置き場 trash/ は AI の kickoff-trash が書ける＝読めるので使わない。
  * _ai-hidden の中なら AI に読ませない場所にそのまま入る。「.」で始めるのはプロジェクトのフォルダ名と重ならないため）

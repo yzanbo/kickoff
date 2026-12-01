@@ -3,9 +3,10 @@
 // 書くときはいつもいま覚えている値から（作る・開くのを待ったあとでも、待つ間に開け閉めしたものを戻さない）
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
-import { ancestorsOf, isUnder } from "@shared/foundation/path";
+import { isUnder } from "@shared/foundation/path";
 import { noteKeyPath, noteOfKeyPath, type NoteArea } from "@shared/notes/areas";
 import { storage } from "@/features/notes/ui/storage";
+import { foldersShowing } from "./noteMoveModel";
 
 /** 覚えのうち、その置き場のフォルダ（置き場のフォルダからの相対） */
 const foldersIn = (stored: readonly string[], area: NoteArea) =>
@@ -33,5 +34,5 @@ export function useNoteFolders(projectId: number, area: NoteArea) {
 /** そのノートを見せるよう親のフォルダを開く（部品の外から。ノートのタブを描く前に開くとき） */
 export function revealNoteFolders(projectId: number, area: NoteArea, path: string) {
   const key = storage.settings.openFolders(projectId);
-  writeSetting(key, [...new Set([...readSetting(key), ...ancestorsOf(path).map((p) => noteKeyPath(area, p))])]);
+  writeSetting(key, [...new Set([...readSetting(key), ...foldersShowing(noteKeyPath(area, path))])]);
 }
