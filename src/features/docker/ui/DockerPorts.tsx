@@ -34,7 +34,7 @@ export function PortButton({ projectId, port, warn, onOpenDb }: { projectId: num
       </button>
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label={`:${port}`} onClose={menu.close}>
-          <MenuItem onSelect={() => browser.open(url)}>外部のブラウザで開く（{browser.name}）</MenuItem>
+          <MenuItem onSelect={() => browser.open(url)}>{browser.menuLabel}</MenuItem>
           <MenuItem onSelect={() => void navigator.clipboard.writeText(url).catch(reportFailure("コピーできませんでした"))}>URL をコピー</MenuItem>
           {onOpenDb && <MenuItem onSelect={onOpenDb}>DB で開く</MenuItem>}
         </PopupMenu>

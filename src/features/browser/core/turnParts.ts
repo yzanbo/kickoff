@@ -1,24 +1,21 @@
 // 埋め込みブラウザが 1 回の実行に足すもの（contributor "browser"）: システムプロンプトの「ブラウザ」の節（300。埋め込みブラウザがあるとき）
-import { DEFAULT_BROWSER, EXTERNAL_BROWSERS, type ExternalBrowserSetting } from "@shared/foundation/ipc";
-import type { LinkOpenTarget } from "@shared/settings/types";
+import { DEFAULT_BROWSER_LABEL, externalBrowserOf, type ExternalBrowserSetting } from "@shared/foundation/ipc";
+import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { PromptSection, TurnContributor } from "@/features/chat/core/index";
 
 /** 開き先の設定（設定の「リンクを開く場所」と「外部のブラウザ」） */
-export interface BrowserPromptSettings {
-  link_open_in: LinkOpenTarget;
-  external_browser: ExternalBrowserSetting;
-}
+export type BrowserPromptSettings = Pick<AppSettings, "link_open_in" | "external_browser">;
 
 /** 外部のブラウザの名前と、シェルで開くコマンド（既定のブラウザは OS に任せる `open <URL>`。ほかは /Applications の名前を `open -a` に渡す） */
-function externalBrowserOf(id: ExternalBrowserSetting): { name: string; command: string } {
-  const browser = id === DEFAULT_BROWSER ? undefined : EXTERNAL_BROWSERS.find((b) => b.id === id);
-  if (!browser) return { name: "「既定のブラウザ」（OS の既定のブラウザ）", command: "`open <URL>`" };
+function externalCommandOf(id: ExternalBrowserSetting): { name: string; command: string } {
+  const browser = externalBrowserOf(id);
+  if (!browser) return { name: `「${DEFAULT_BROWSER_LABEL}」（OS の既定のブラウザ）`, command: "`open <URL>`" };
   return { name: `「${browser.label}」`, command: `\`open -a "${browser.app}" <URL>\`` };
 }
 
 /** ブラウザのツールの説明を読む前にも、どの AI にも利用者が選んだ開き先（リンクを開く場所と外部のブラウザ）を伝える */
 export function browserSection(settings: BrowserPromptSettings): PromptSection {
-  const external = externalBrowserOf(settings.external_browser);
+  const external = externalCommandOf(settings.external_browser);
   return {
     order: 300,
     heading: `## ブラウザ`,

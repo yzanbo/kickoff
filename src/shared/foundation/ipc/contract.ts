@@ -102,8 +102,8 @@ export const FOUNDATION_IPC = {
     /** macOS の既定のブラウザの名前（「Safari」など。設定・確認の画面・右クリックの「既定のブラウザ（Safari）」に添える。分からなければ null） */
     defaultBrowserName: invoke<[], string | null>(),
     /**
-     * 既定のブラウザで http(s) のページを開く（メインは URL を読み直し、http(s) でなければ断る）。外のページを開く口はこれだけ
-     * （新しいウィンドウの要求では開かない）。画面はリンクを開く入口（linkOpen.ts の openLink）から呼ぶ
+     * 既定のブラウザで http(s) のページを開く（メインは URL を読み直し、http(s) でなければ断る。新しいウィンドウの要求では開かない）。
+     * 画面のリンクはリンクを開く入口（linkOpen.ts の openLink）から openBrowser で開くので、これを呼ぶのは決まった URL だけ（更新のページ）
      */
     openWebUrl: invoke<[url: string]>(),
   },

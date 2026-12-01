@@ -148,6 +148,9 @@ export function linkWarnings(href: string, text?: string): LinkWarning[] {
   return found;
 }
 
+/** 確認の画面の題名（パソコンとスマホで同じ） */
+export const LINK_CONFIRM_TITLE = "外部リンクを開く";
+
 /** 確認の画面の本文（行き先の URL と、当たった警告。国際化ドメイン名は実際の表記を添える。パソコンとスマホで同じ） */
 export function linkConfirmMessage(href: string, warnings: readonly LinkWarning[]): string {
   const url = webUrlOf(href);

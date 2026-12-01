@@ -73,18 +73,13 @@ export function GitHubHtml({ html, className, empty = "説明はありません�
   const clean = useMemo(() => sanitizeGitHubHtml(html, place), [html, place]);
   // 本文のリンクは、押したら（左・中クリック）窓の既定の動きを止め、外のページは Markdown のリンクと同じ口（確認の画面。リンクの文字は画像の alt も数える）で開く。# は本文の中へスクロール
   // 右クリックは、外のページならリンクのメニュー（まわりのメニューには伝えない）
-  const anchorOf = (e: MouseEvent<HTMLDivElement>) => {
+  const onAnchor = (press: typeof pressLink) => (e: MouseEvent<HTMLDivElement>) => {
     const found = e.target instanceof Element ? e.target.closest("a[href]") : null;
-    return found && e.currentTarget.contains(found) ? found : null;
+    const anchor = found && e.currentTarget.contains(found) ? found : null;
+    press(e, anchor, opener, () => (anchor ? domLinkTextOf(anchor) : ""));
   };
-  const activate = (e: MouseEvent<HTMLDivElement>) => {
-    const anchor = anchorOf(e);
-    pressLink(e, anchor, opener, () => (anchor ? domLinkTextOf(anchor) : ""));
-  };
-  const menu = (e: MouseEvent<HTMLDivElement>) => {
-    const anchor = anchorOf(e);
-    pressLinkMenu(e, anchor, opener, () => (anchor ? domLinkTextOf(anchor) : ""));
-  };
+  const activate = onAnchor(pressLink);
+  const menu = onAnchor(pressLinkMenu);
   if (!clean.trim()) return <p className={cx("github-html-empty muted small", className)}>{empty}</p>;
   return <div className={cx("markdown github-html", className)} onClick={activate} onAuxClick={activate} onContextMenu={menu} dangerouslySetInnerHTML={{ __html: clean }} />;
 }

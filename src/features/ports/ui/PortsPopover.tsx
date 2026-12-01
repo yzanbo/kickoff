@@ -169,7 +169,7 @@ function PortRow({
       ))}
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label={`${p.command}（:${p.ports[0]}）`} onClose={menu.close}>
-          <MenuItem onSelect={() => browser.open(url)}>外部のブラウザで開く（{browser.name}）</MenuItem>
+          <MenuItem onSelect={() => browser.open(url)}>{browser.menuLabel}</MenuItem>
           <MenuItem onSelect={() => copy(url)}>URL をコピー</MenuItem>
           <MenuItem onSelect={() => copy(String(p.pid))}>PID をコピー（{p.pid}）</MenuItem>
         </PopupMenu>
