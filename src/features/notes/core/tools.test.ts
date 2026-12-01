@@ -27,7 +27,7 @@ function setup() {
   const root = store.chats.create({ ...base, title: "根", parent_chat_id: null });
   const child = store.chats.create({ ...base, title: "子", parent_chat_id: root.id });
   const grandchild = store.chats.create({ ...base, title: "孫", parent_chat_id: child.id });
-  const dirs = createNoteDirs({ projects: store.projects, notesDir: () => null, defaultDir: tempDir() });
+  const dirs = createNoteDirs({ projects: store.projects, notesDir: () => null, defaultDir: tempDir(), dataDir: tempDir() });
   const service = new NoteService({ dirs, projects: store.projects, publish: () => {}, trashBin: { putPath: async () => { throw new Error("使わない"); } }, hiddenUnavailable: () => null });
   // 動かしたらノートのチャットを付け替える（組み立てと同じ）
   service.onMoved((e) => store.chats.remapNotePath(e.project_id, e.from, e.to));

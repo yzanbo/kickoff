@@ -24,7 +24,7 @@ function countingStore() {
 
 test("ノートのフォルダ: dirsOf は並べた dirOf と同じフォルダを返し、一覧とゴミ箱は 1 回だけ読む", () => {
   const { listed, reads, store } = countingStore();
-  const dirs = createNoteDirs({ projects: store, notesDir: () => "/notes", defaultDir: "/default" });
+  const dirs = createNoteDirs({ projects: store, notesDir: () => "/notes", defaultDir: "/default", dataDir: "/data" });
   const each = listed.map((p) => dirs.dirOf(p));
   assert.deepEqual(each, ["/notes/メモ-2", "/notes/メモ", "/notes/elsewhere", "/notes/作業-2"]);
   reads.list = reads.trashed = 0;
@@ -35,7 +35,7 @@ test("ノートのフォルダ: dirsOf は並べた dirOf と同じフォルダ�
 test("ノートのフォルダ: noteDirOwners は、何度引いても usersOf と同じプロジェクトを返し、一覧は 1 回だけ読む", () => {
   const root = tempDir({ real: true });
   const { reads, store } = countingStore();
-  const dirs = createNoteDirs({ projects: store, notesDir: () => root, defaultDir: "/default" });
+  const dirs = createNoteDirs({ projects: store, notesDir: () => root, defaultDir: "/default", dataDir: "/data" });
   const asked = [path.join(root, "メモ"), "/notes/elsewhere", path.join(root, "作業"), path.join(root, "メモ", "..", "メモ")];
   for (const except of [undefined, 2]) {
     const expected = asked.map((dir) => dirs.usersOf(dir, except).map((p) => p.id));

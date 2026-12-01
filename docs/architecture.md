@@ -254,7 +254,7 @@ scripts/  docs/           道具と文書
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`（`.common-work`）、ノートは頼まれたときだけ |
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
-| ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者は `_ai-hidden` に置き、AI に渡さない |
+| ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | 全ノート | Route `allNotes`・`AllNotesPage` | 共通のノートとプロジェクトごとのノートを欄に並べた画面（URL は `#/notes`） |
 | 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。利用者のものでないので操作させず、一覧には先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |

@@ -14,7 +14,7 @@ import type { NoteDirs } from "./noteDir";
 
 const LABEL = NOTE_AREA_LABELS.ai_hidden;
 
-/** 重なりを見る場所（本体と、決めたノートのフォルダ。まだ決めていないノートのフォルダは _ai-hidden と重ならない名前になる） */
+/** 重なりを見る場所（本体と、決めたノートのフォルダ。まだ決めていないノートのフォルダはノートの親フォルダの下なので数えない） */
 function placesOf(dirs: Pick<NoteDirs, "dirOf">, p: Project): { dir: string; what: string }[] {
   const common = isCommonProject(p);
   const notes = p.note_dir || p.note_folder ? [{ dir: dirs.dirOf(p), what: common ? "共通のノートのフォルダ" : "ノートのフォルダ" }] : [];

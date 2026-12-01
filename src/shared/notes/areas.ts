@@ -2,7 +2,7 @@
 
 /**
  * ノートの置き場。notes = ふつうのノート（ノートのフォルダ。AI が読み書きする）/ ai_hidden = AI に見せないノート
- * （ノートの親フォルダの下の _ai-hidden。AI に場所を渡さず、読むのも断る）。API で省いたときは notes
+ * （Kickoff のデータのフォルダの下の _ai-hidden。AI に場所を渡さず、読むのも断る）。API で省いたときは notes
  */
 export const NOTE_AREAS = ["notes", "ai_hidden"] as const;
 export type NoteArea = (typeof NOTE_AREAS)[number];

@@ -1,4 +1,4 @@
-// API のテスト: AI に見せないノート（置き場 area = ai_hidden。親フォルダの下の _ai-hidden/<ノートのフォルダ名>・共通は _ai-hidden/_common・
+// API のテスト: AI に見せないノート（置き場 area = ai_hidden。データのフォルダの下の _ai-hidden/<ノートのフォルダ名>・共通は _ai-hidden/_common・保存先を変えても動かない・
 // AI に渡す場所と重なれば使えない・一覧・読む・書く・作る・名前の変更・フォルダ・見張り・検索・ノートのチャットは作れない）
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,25 +9,27 @@ import type { BusEvent } from "@shared/foundation/contract";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { setup } from "@/app/core/testing/testServer";
 import { until } from "@/app/core/testing/testCore";
+import { chatOf } from "@/features/chat/core/testing";
 
 const FEATURES = ["notes", "settings", "trash", "database", "workplaceMove"] as const;
 const HIDDEN = { area: "ai_hidden" } as const;
 
-test("AI に見せないノート: 親フォルダの下の _ai-hidden/<ノートのフォルダ名> に作り、読む・書く・名前を変える・フォルダを作る。ふつうのノートとは混ざらない", async () => {
-  const { api, call, project, store, noteFake, bus } = setup({ features: FEATURES });
+test("AI に見せないノート: データのフォルダの下の _ai-hidden/<ノートのフォルダ名> に作り、読む・書く・名前を変える・フォルダを作る。ふつうのノートとは混ざらない", async () => {
+  const { api, call, project, store, k, bus } = setup({ features: FEATURES });
+  const hiddenRoot = path.join(k.paths.dataDir, "_ai-hidden");
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
   const params = { projectId: project.id };
   // 読むだけではフォルダ名を決めず、まだなければ空
   const empty = (await api("GET /api/projects/:projectId/notes", { params, query: HIDDEN })).body;
-  assert.equal(empty.dir, path.join(noteFake.defaultDir, "_ai-hidden", project.name));
+  assert.equal(empty.dir, path.join(hiddenRoot, project.name));
   assert.equal(empty.exists, false);
   assert.equal(store.projects.get(project.id)?.note_folder, null);
 
   assert.equal((await api("POST /api/projects/:projectId/notes", { params, body: { path: "鍵", dir: true, ...HIDDEN } })).status, 201);
   assert.equal((await api("POST /api/projects/:projectId/notes", { params, body: { path: "鍵/銀行.md", content: "暗証\n", ...HIDDEN } })).status, 201);
   assert.equal(store.projects.get(project.id)?.note_folder, project.name);
-  assert.equal(fs.readFileSync(path.join(noteFake.defaultDir, "_ai-hidden", project.name, "鍵", "銀行.md"), "utf8"), "暗証\n");
+  assert.equal(fs.readFileSync(path.join(hiddenRoot, project.name, "鍵", "銀行.md"), "utf8"), "暗証\n");
   // 外・隠しファイルはふつうのノートと同じく 400
   assert.equal((await api("POST /api/projects/:projectId/notes", { params, body: { path: "../外.md", ...HIDDEN } })).status, 400);
 
@@ -55,24 +57,29 @@ test("AI に見せないノート: 親フォルダの下の _ai-hidden/<ノー�
   assert.equal((await call("GET", `/api/projects/${project.id}/notes?area=public`)).status, 400);
 });
 
-test("AI に見せないノート: 親フォルダ（notes_dir）を変えるとついていき、場所が変わったと置き場付きで知らせる", async () => {
-  const { api, call, project, bus } = setup({ features: FEATURES });
+test("AI に見せないノート: ノートの保存先（notes_dir）を変えても場所は動かず、チャットの AI には渡さず読ませない（古い場所が守りの外に出ない）", async () => {
+  const { api, call, project, k, provider } = setup({ features: [...FEATURES, "guard"] });
   const params = { projectId: project.id };
-  await api("POST /api/projects/:projectId/notes", { params, body: { path: "a.md", ...HIDDEN } });
-  const events: BusEvent[] = [];
-  bus.subscribe((e) => events.push(e));
-  const root = tempDir();
-  await call("PUT", "/api/settings", { notes_dir: root });
-  assert.equal((await api("GET /api/projects/:projectId/notes", { params, query: HIDDEN })).body.dir, path.join(root, "_ai-hidden", project.name));
-  assert.ok(events.some((e) => e.type === "notes" && e.project_id === project.id && e.path === null && e.area === "ai_hidden"));
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "a.md", content: "秘密\n", ...HIDDEN } });
+  const dir = path.join(k.paths.dataDir, "_ai-hidden", project.name);
+  await call("PUT", "/api/settings", { notes_dir: tempDir() });
+  assert.equal((await api("GET /api/projects/:projectId/notes", { params, query: HIDDEN })).body.dir, dir);
+  assert.equal((await api("GET /api/projects/:projectId/note", { params, query: { path: "a.md", ...HIDDEN } })).body.content, "秘密\n");
+  // チャットの実行: 読める場所・システムプロンプトに出さず、門が読みを断る
+  const chat = (await api("POST /api/projects/:projectId/chats", { params, body: { text: "見て" } })).body;
+  await until(async () => (await chatOf({ call }, chat.id)).status === "completed");
+  assert.ok(!provider.lastDirs.some((d) => d.includes("_ai-hidden")));
+  assert.ok(!provider.lastSystemPrompt.includes("_ai-hidden"));
+  assert.equal((await provider.lastGate?.guardRead(path.join(dir, "a.md")))?.allow, false);
 });
 
-test("AI に見せないノート: 共通の分は _ai-hidden/_common。別の場所（note_dir）のプロジェクトもフォルダ名を決め、ほかと重ねない。_ai-hidden はノートのフォルダ名にならない", async () => {
-  const { api, store, noteFake, notes } = setup({ features: FEATURES });
+test("AI に見せないノート: 共通の分は _ai-hidden/_common。別の場所（note_dir）のプロジェクトもフォルダ名を決め、ほかと重ねない", async () => {
+  const { api, store, k, notes } = setup({ features: FEATURES });
+  const hiddenRoot = path.join(k.paths.dataDir, "_ai-hidden");
   await notes.syncCommon();
   const common = store.projects.list().find((p) => p.kind === "common")!;
   await api("POST /api/projects/:projectId/notes", { params: { projectId: common.id }, body: { path: "共通.md", ...HIDDEN } });
-  assert.ok(fs.existsSync(path.join(noteFake.defaultDir, "_ai-hidden", "_common", "共通.md")));
+  assert.ok(fs.existsSync(path.join(hiddenRoot, "_common", "共通.md")));
   assert.equal(store.projects.get(common.id)?.note_folder, null);
 
   // 同じ名前のプロジェクトのうち、別の場所を指すほうは「名前-2」（AI に見せないノートのフォルダが重ならない）
@@ -82,24 +89,19 @@ test("AI に見せないノート: 共通の分は _ai-hidden/_common。別の�
   store.projects.update(own.id, { note_dir: tempDir() });
   await api("POST /api/projects/:projectId/notes", { params: { projectId: own.id }, body: { path: "b.md", ...HIDDEN } });
   assert.equal(store.projects.get(own.id)?.note_folder, "app-2");
-  assert.ok(fs.existsSync(path.join(noteFake.defaultDir, "_ai-hidden", "app-2", "b.md")));
+  assert.ok(fs.existsSync(path.join(hiddenRoot, "app-2", "b.md")));
   // ふつうのノートは別の場所のまま
   assert.equal((await api("GET /api/projects/:projectId/notes", { params: { projectId: own.id } })).body.dir, store.projects.get(own.id)?.note_dir);
-
-  const named = store.projects.create({ name: "_ai-hidden", repo_path: tempDir(), provider: "claude" });
-  await api("POST /api/projects/:projectId/notes", { params: { projectId: named.id }, body: { path: "c.md" } });
-  assert.equal(store.projects.get(named.id)?.note_folder, "_ai-hidden-2");
 });
 
 test("AI に見せないノート: _ai-hidden が AI に渡す場所（ノートのフォルダ・プロジェクトのフォルダ）と重なれば、使えない理由を返し、API は 409", async () => {
-  const { api, project, store, noteFake } = setup({ features: FEATURES });
+  const { api, project, store, k } = setup({ features: FEATURES });
   const params = { projectId: project.id };
   assert.equal((await api("GET /api/notes/defaults")).body.ai_hidden_unavailable, null);
   await api("POST /api/projects/:projectId/notes", { params, body: { path: "a.md", ...HIDDEN } });
 
-  // ノートのフォルダを親フォルダそのものにすると、_ai-hidden がそのプロジェクトのノートのフォルダの中に入る
-  fs.mkdirSync(noteFake.defaultDir, { recursive: true });
-  store.projects.update(project.id, { note_dir: noteFake.defaultDir });
+  // ノートのフォルダをデータのフォルダそのものにすると、_ai-hidden がそのプロジェクトのノートのフォルダの中に入る
+  store.projects.update(project.id, { note_dir: k.paths.dataDir });
   const unavailable = (await api("GET /api/notes/defaults")).body.ai_hidden_unavailable;
   assert.equal(unavailable?.project_id, project.id);
   assert.match(unavailable?.message ?? "", /AI に見せないノート/);
@@ -116,22 +118,21 @@ test("AI に見せないノート: _ai-hidden が AI に渡す場所（ノート
   assert.equal((await api("GET /api/notes/defaults")).body.ai_hidden_unavailable, null);
 
   // プロジェクトのフォルダが _ai-hidden の中にあっても使えない（そのプロジェクトの AI の読みを守りが断ってしまう）
-  const inside = path.join(noteFake.defaultDir, "_ai-hidden", "作業");
+  const inside = path.join(k.paths.dataDir, "_ai-hidden", "作業");
   fs.mkdirSync(inside, { recursive: true });
   const nested = store.projects.create({ name: "中", repo_path: fs.realpathSync(inside), provider: "claude" });
   assert.equal((await api("GET /api/notes/defaults")).body.ai_hidden_unavailable?.project_id, nested.id);
 });
 
 test("AI に見せないノート: 人の検索には置き場付きで出す（使えないときは探さない）", async () => {
-  const { api, project, store, noteFake } = setup({ features: FEATURES });
+  const { api, project, store, k } = setup({ features: FEATURES });
   const params = { projectId: project.id };
   await api("POST /api/projects/:projectId/notes", { params, body: { path: "ふつう.md", content: "合言葉\n" } });
   await api("POST /api/projects/:projectId/notes", { params, body: { path: "秘密.md", content: "合言葉は山\n", ...HIDDEN } });
   const hits = async () => (await api("GET /api/notes/search", { query: { q: "合言葉" } })).body.hits.map((h) => [h.area, h.path]).sort();
   assert.deepEqual(await hits(), [["ai_hidden", "秘密.md"], ["notes", "ふつう.md"]]);
-  fs.mkdirSync(noteFake.defaultDir, { recursive: true });
-  const other = store.projects.create({ name: "親", repo_path: tempDir(), provider: "claude" });
-  store.projects.update(other.id, { note_dir: noteFake.defaultDir });
+  const other = store.projects.create({ name: "データ", repo_path: tempDir(), provider: "claude" });
+  store.projects.update(other.id, { note_dir: k.paths.dataDir });
   assert.ok(!(await hits()).some(([area]) => area === "ai_hidden"));
 });
 
