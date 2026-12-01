@@ -22,16 +22,22 @@ export type StateCounts = Record<CountedColumn, number>;
 
 export const EMPTY_STATE_COUNTS = Object.freeze({ running: 0, needs_input: 0, unread: 0 } satisfies StateCounts);
 
+/** 数える状態（カンバンの列と同じ決め方 boardColumnOf。既読とアーカイブ済みは null = 数えない） */
+export function countedColumnOf(chat: Chat, pending: ApprovalIndex): CountedColumn | null {
+  if (chat.archived_at) return null;
+  const column = boardColumnOf(chatStateOf(chat, pending));
+  return column === "read" ? null : column;
+}
+
 /**
- * 状態ごとのチャット数。カンバンの列と同じ決め方（boardColumnOf）で数え、既読とアーカイブ済みは数えない。
- * サイドバーのプロジェクト・プロジェクトの画面の見出し・全プロジェクトの画面の見出し・Dock・メニューバーで同じ数になるよう、数えるのはここだけ
+ * 状態ごとのチャット数（countedColumnOf で数える）。
+ * サイドバーのプロジェクト・プロジェクトの画面の見出し・全プロジェクトの画面の見出し・Dock・メニューバーで同じ数になるよう、決め方は countedColumnOf だけ
  */
 export function stateCounts(chats: readonly Chat[], pending: ApprovalIndex): StateCounts {
   const counts = { ...EMPTY_STATE_COUNTS };
-  for (const r of chats) {
-    if (r.archived_at) continue;
-    const column = boardColumnOf(chatStateOf(r, pending));
-    if (column !== "read") counts[column]++;
+  for (const chat of chats) {
+    const column = countedColumnOf(chat, pending);
+    if (column) counts[column]++;
   }
   return counts;
 }
