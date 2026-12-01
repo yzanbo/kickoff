@@ -1,8 +1,7 @@
 // 守りの門: 実行ごとに守りの決まりを並べ、呼び出しに当てて「断る・聞く（承認カード）・権限モードに任せる」を答える（どの AI も同じ答え）
 import type { PermissionMode } from "@shared/settings/types";
 import { askApproval, declinedNote, isAllowed, modeVerdict, wordsOf, type GateAsk, type GateCall, type GateOutcome, type GuardMaterials, type ProviderCallbacks, type SandboxPlan, type ToolGate, type ToolGateFactory } from "@/features/ai/core/index";
-import path from "node:path";
-import { realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
+import { pathAndReal, realPathOrSelf } from "@/foundation/core/system/paths";
 import { ALLOWED_COMMANDS } from "./allowedCommands";
 import { compileCacheRule } from "./guard/compileCacheGuard";
 import { vaultRule } from "./guard/vaultGuard";
@@ -88,7 +87,7 @@ export function createToolGate(input: ToolGateInput): ToolGate {
       return target !== null && (input.allowedWrites?.has(target) ?? false);
     },
     allowedCommands: ALLOWED_COMMANDS,
-    hiddenDirs: [...new Set((input.hiddenDirs ?? []).flatMap((dir) => [path.resolve(dir), realPathLoose(dir)]))],
+    hiddenDirs: [...new Set((input.hiddenDirs ?? []).flatMap(pathAndReal))],
     sandboxDeniedNote: (output) => (sandbox ? sandboxDeniedNote(output, sandbox, writeFacts ? (target) => judgeFileWrite(target, writeFacts) : null) : Promise.resolve(null)),
     note: declinedNote,
   };

@@ -8,7 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
-import { isInside, realPathOrSelf, relativeApiPath } from "@/foundation/core/system/paths";
+import { isInside, isInsideAnyLoose, realPathOrSelf, relativeApiPath } from "@/foundation/core/system/paths";
 import type { BusEvent } from "@shared/foundation/contract";
 import { noteExtensionOf } from "@shared/notes/kinds";
 import { OPEN_PLACE_LABELS } from "@shared/chat/openView";
@@ -18,7 +18,6 @@ import type { Project } from "@shared/projects/types";
 import type { CommonNotes } from "./commonNotes";
 import type { NoteDirs } from "./noteDir";
 import type { NoteTransfer } from "./noteTransfer";
-import { insideAiHidden } from "./aiHiddenNotes";
 
 /**
  * AI が渡したパスを、ノートのフォルダからの相対パス（「/」区切り）にする。絶対パスはノートのフォルダの中だけ（リンクを解いた形でも比べる）。
@@ -28,7 +27,7 @@ export function notePathIn(dir: string, given: string, hiddenDirs: readonly stri
   const raw = given.trim();
   if (!raw) throw new Error("path が空です。ノートのフォルダからの相対パスか、ノートのフォルダの中の絶対パスを渡してください");
   const abs = path.isAbsolute(raw) ? raw : path.join(dir, raw);
-  if (insideAiHidden(hiddenDirs, abs)) throw new Error(`${raw} は利用者の「AI に見せないノート」の場所なので、AI からは扱えません（開く・動かす・書くのどれも）`);
+  if (isInsideAnyLoose(hiddenDirs, abs)) throw new Error(`${raw} は利用者の「AI に見せないノート」の場所なので、AI からは扱えません（開く・動かす・書くのどれも）`);
   const base = [dir, realPathOrSelf(dir)].find((d) => isInside(d, abs) || isInside(d, realPathOrSelf(abs)));
   if (!base) throw new Error(`${raw} はこのプロジェクトのノートのフォルダ（${dir}）の外です。開けるのはノートのフォルダの中のノートだけです`);
   const rel = relativeApiPath(base, isInside(base, abs) ? abs : realPathOrSelf(abs));
