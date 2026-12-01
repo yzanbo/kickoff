@@ -2,6 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { noteExtensionOf } from "@shared/notes/kinds";
+import type { NoteArea } from "@shared/notes/areas";
 import type { NoteSearchHit, NoteSearchResult } from "@shared/notes/types";
 
 /** 返す数の上限・1 つのノートから返す数の上限・読むノートの大きさの上限（バイト）・行の文の長さの上限 */
@@ -16,10 +17,10 @@ const LEAD_CHARS = 40;
  * 1 つのノートの中で、query を含む行（大文字・小文字を区別しない。行の頭の空白は省く）。
  * 長い行は見つかった所が見えるように前後を切り（切ったところに「…」）、見つかった所の位置を返す
  */
-export function findNoteLines(content: string, query: string, max = MAX_HITS_PER_FILE): Omit<NoteSearchHit, "project_id" | "path">[] {
+export function findNoteLines(content: string, query: string, max = MAX_HITS_PER_FILE): Omit<NoteSearchHit, "project_id" | "area" | "path">[] {
   const needle = query.toLowerCase();
   if (!needle) return [];
-  const hits: Omit<NoteSearchHit, "project_id" | "path">[] = [];
+  const hits: Omit<NoteSearchHit, "project_id" | "area" | "path">[] = [];
   const lines = content.split("\n");
   for (let i = 0; i < lines.length && hits.length < max; i++) {
     const line = lines[i].replace(/\r$/, "").trimStart();
@@ -39,8 +40,8 @@ export function findNoteLines(content: string, query: string, max = MAX_HITS_PER
   return hits;
 }
 
-/** いくつものノートのフォルダ（プロジェクトごと）のノート（.md・.html）の中を探す。多すぎれば途中で切る */
-export async function searchNoteTexts(sources: readonly { projectId: number; dir: string; files: readonly string[] }[], query: string): Promise<NoteSearchResult> {
+/** いくつものノートのフォルダ（プロジェクトと置き場ごと）のノート（.md・.html）の中を探す。多すぎれば途中で切る */
+export async function searchNoteTexts(sources: readonly { projectId: number; area: NoteArea; dir: string; files: readonly string[] }[], query: string): Promise<NoteSearchResult> {
   const result: NoteSearchResult = { hits: [], truncated: false };
   const q = query.trim();
   if (!q) return result;
@@ -56,7 +57,7 @@ export async function searchNoteTexts(sources: readonly { projectId: number; dir
           result.truncated = true;
           return result;
         }
-        result.hits.push({ project_id: source.projectId, path: file, ...hit });
+        result.hits.push({ project_id: source.projectId, area: source.area, path: file, ...hit });
       }
     }
   }

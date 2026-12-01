@@ -6,3 +6,6 @@
  */
 export const NOTE_AREAS = ["notes", "ai_hidden"] as const;
 export type NoteArea = (typeof NOTE_AREAS)[number];
+
+/** 置き場の画面の呼び名 */
+export const NOTE_AREA_LABELS: Record<NoteArea, string> = { notes: "ノート", ai_hidden: "AI に見せないノート" };

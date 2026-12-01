@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { chatNoteName, COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER, datedNoteName, defaultNotesFolderName, noteDatePrefixLength, projectNoteFolder, safeNoteName, uniqueNoteName } from "./names";
+import { AI_HIDDEN_NOTES_FOLDER, chatNoteName, COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER, datedNoteName, defaultNotesFolderName, noteDatePrefixLength, projectNoteFolder, safeNoteName, uniqueNoteName } from "./names";
 
 test("safeNoteName: ファイル名に使えない文字を置き換え、隠しファイルにしない", () => {
   assert.equal(safeNoteName("a/b:c\\d"), "a-b-c-d");
@@ -31,22 +31,29 @@ test("chatNoteName: 同じチャットのノートの次の番号", () => {
   assert.equal(chatNoteName("機能  開発", []), "機能 開発 チャットノート1");
 });
 
-test("projectNoteFolder: 使える名前にし、ほかのプロジェクト（別の場所を指すもの・自分を除く）のフォルダ名と重なれば「名前-2」", () => {
+test("projectNoteFolder: 使える名前にし、ほかのプロジェクト（自分を除く。別の場所を指すものも）のフォルダ名と重なれば「名前-2」", () => {
   const projects = [
-    { id: 1, note_folder: "app", note_dir: null },
-    { id: 2, note_folder: "App-2", note_dir: "/elsewhere" },
-    { id: 3, note_folder: null, note_dir: null },
+    { id: 1, note_folder: "app" },
+    // 別の場所（note_dir）を指すプロジェクトのフォルダ名も、AI に見せないノートのフォルダ名として使うので重ねない
+    { id: 2, note_folder: "App-2" },
+    { id: 3, note_folder: null },
   ];
   assert.equal(projectNoteFolder("a/b", projects), "a-b");
-  assert.equal(projectNoteFolder("app", projects), "app-2");
+  assert.equal(projectNoteFolder("app", projects), "app-3");
   assert.equal(projectNoteFolder("app", projects, 1), "app");
+});
+
+test("projectNoteFolder: AI に見せないノートのフォルダ名 _ai-hidden にはならない", () => {
+  assert.equal(AI_HIDDEN_NOTES_FOLDER, "_ai-hidden");
+  assert.equal(projectNoteFolder("_ai-hidden", []), "_ai-hidden-2");
+  assert.equal(projectNoteFolder("_AI-Hidden", []), "_AI-Hidden-2");
 });
 
 test("projectNoteFolder: 共通のノートのフォルダ名 _common は、ほかに使っていなくても使わない（大文字・小文字の違いも同じ名前）", () => {
   assert.equal(COMMON_NOTES_FOLDER, "_common");
   assert.equal(projectNoteFolder("_common", []), "_common-2");
   assert.equal(projectNoteFolder("_Common", []), "_Common-2");
-  assert.equal(projectNoteFolder("_common", [{ id: 1, note_folder: "_common-2", note_dir: null }]), "_common-3");
+  assert.equal(projectNoteFolder("_common", [{ id: 1, note_folder: "_common-2" }]), "_common-3");
   assert.equal(projectNoteFolder("common", []), "common");
 });
 
