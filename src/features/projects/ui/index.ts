@@ -21,6 +21,7 @@ export { projectChats, projectGroups, type ProjectChat, type ProjectChats, type 
 export { newProjectNoteField, type NewProjectNoteFieldProps } from "./new/NoteDirField";
 export { useEditedProject } from "./settings/editedProject";
 export { projectGit, type ProjectGit } from "./projectGit";
+export { projectTrashChoices, type ProjectTrashChoice } from "./trashChoices";
 export { isCommonProjectId, projectInView, useFallbackProject, useExistingProject, useIsCommonProject } from "./currentProject";
 export { firstTargetOf } from "./projectTargets";
 export { ProjectPicker } from "./ProjectPicker";

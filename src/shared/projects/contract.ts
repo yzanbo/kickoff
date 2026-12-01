@@ -20,6 +20,9 @@ export const projectContract = {
   "POST /api/projects/:projectId/git/init": empty(),
   /** ids の順に並べ直す（並べたあとの一覧） */
   "PUT /api/projects/order": route<{ ids: number[] }, Project[]>(),
-  /** Kickoff のゴミ箱へ入れる（作業中のチャットがあれば 409。入れたゴミ箱の ID） */
-  "DELETE /api/projects/:projectId": route<never, { trash_id: string }>(),
+  /**
+   * Kickoff のゴミ箱へ入れる（作業中のチャットがあれば 409。入れたゴミ箱の ID）。クエリは上の機能が確かめの中で聞いた選択
+   * （キーと値は聞いた機能が登録したものだけ。違えば 400。省けばその機能の初めの値）
+   */
+  "DELETE /api/projects/:projectId": route<never, { trash_id: string }, Record<string, string>>(),
 } as const satisfies Contract;

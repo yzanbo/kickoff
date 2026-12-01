@@ -29,12 +29,17 @@ export interface WorktreeTrashDetails {
   has_changes_ref: boolean;
 }
 
+/** プロジェクトの覚え書き（choices: ゴミ箱に入れるときに上の機能が聞いた選択。キーと値は聞いた機能が決め、本当に消すときにその機能が読む） */
+export interface ProjectTrashDetails {
+  choices?: Record<string, string>;
+}
+
 /** 種類ごとの覚え書き（店の中だけ。画面には出さない） */
 export interface TrashDetailsByKind {
   file: FileTrashDetails;
   /** 一緒に入れたチャット（子チャットも） */
   chat: { chat_ids?: number[] };
-  project: Record<string, never>;
+  project: ProjectTrashDetails;
   session: FileTrashDetails;
   worktree: WorktreeTrashDetails;
   ai_hidden_note: FileTrashDetails;

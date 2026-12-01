@@ -16,7 +16,7 @@
 - タグの整え方は `@shared/projects/tags.ts`、名前の変更・削除は `tagActions.ts`。
 - フォルダの被りは `folderOverlaps.ts`（ノートは `NoteOverlapNotice`）で知らせる。
 - `openNewProject(request)` で開く（作ったあとの処理は値で渡す）。プロジェクトがなければ先に `NoProjectsGuide`。
-- 上の機能の力は `ProjectsApi` の口に登録してもらう（作業中か・ゴミ箱は chat、フォルダの変更後は workplaceMove、設定の変更後は github）。口: Git の様子 `projectGit`・チャットとグループ `projectChats`・`projectGroups`・作ったあと `newProjectAfters`（形は `NewProjectAfterMap`）。GitHub のルートは github。
+- 上の機能の力は `ProjectsApi` の口に登録してもらう（作業中か・ゴミ箱は chat、確かめの選択は notes（`addTrashChoice`・`projectTrashChoices`。値は行に持ち chat の `addProjectPurgeStep` へ）、フォルダ・設定の変更後は workplaceMove・github）。画面の口: `projectGit`・`projectChats`・`projectGroups`・`newProjectAfters`。
 
 ## 落とし穴
 - タグの絞り込み（`useProjectTagFilter`）はサイドバーの並び・ショートカット・要対応の数・全プロジェクトの画面・⌘⇧A に効く。

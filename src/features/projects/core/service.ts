@@ -25,6 +25,14 @@ export interface ProjectHooks {
   afterRepoMove(before: Project, moves: ReadonlyMap<string, string | null>): Promise<void>;
   /** プロジェクトをゴミ箱に入れたとき（chat が登録: 中のチャットを同じ行 trashId で入れ、作業中の状態を捨てる） */
   trashed(project: Project, trashId: string, at: string): void;
+  /** ゴミ箱に入れる確かめで聞いてよい選択（キーと、取れる値。notes が登録: AI に見せないノートを残すか一緒に消すか） */
+  trashChoices: readonly ProjectTrashChoice[];
+}
+
+/** ゴミ箱に入れる確かめで上の機能が聞く選択（values の値だけを受け、省けば初めの値 = 行に持たない） */
+export interface ProjectTrashChoice {
+  key: string;
+  values: readonly string[];
 }
 
 /** ノートのフォルダ名を決める（notes の決まり。ほかのプロジェクトと重なれば「名前-2」。組み立てが渡す） */
@@ -195,10 +203,14 @@ export async function startProjectGit(ctx: ProjectsCtx, project: Project): Promi
  * Kickoff の管理から外す（フォルダやリポジトリは削除しない）= Kickoff のゴミ箱へ入れる（チャット・DB の接続・定型文・設定などを丸ごと 3 日残し、
  * 戻せる。3 日たったら会話記録のファイル・添付ごと本当に消す）。作業中のチャットがあれば消せない。入れたゴミ箱の ID を返す
  */
-export function trashProjectById(ctx: ProjectsCtx, project: Project): { trash_id: string } {
+export function trashProjectById(ctx: ProjectsCtx, project: Project, choices: Record<string, string> = {}): { trash_id: string } {
   requireUserProject(project, "削除できません");
   requireNoBusyChat(ctx, project.id, "プロジェクトを削除できません");
-  const item = trashProject({ db: ctx.db, projects: ctx.projects, trashBin: ctx.trashBin, trashed: ctx.hooks.trashed }, project);
+  // 登録のない選択・取れない値は断る（本当に消すときに読む機能が、知らない値で取り違えないように）
+  for (const [key, value] of Object.entries(choices)) {
+    if (!ctx.hooks.trashChoices.some((c) => c.key === key && c.values.includes(value))) throw new Invalid(`ゴミ箱に入れるときの選択「${key}=${value}」は使えません`);
+  }
+  const item = trashProject({ db: ctx.db, projects: ctx.projects, trashBin: ctx.trashBin, trashed: ctx.hooks.trashed }, project, undefined, choices);
   return { trash_id: item.id };
 }
 

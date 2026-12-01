@@ -4,7 +4,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { Project } from "@shared/projects/types";
-import { NOTE_AREA_LABELS } from "@shared/notes/areas";
+import { NOTE_AREA_LABELS, PROJECT_TRASH_AI_HIDDEN, PROJECT_TRASH_AI_HIDDEN_KEY } from "@shared/notes/areas";
 import type { AiApi } from "@/features/ai/core/index";
 import type { AttachmentsApi } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
@@ -15,7 +15,7 @@ import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
 import { createCommonNotes } from "./commonNotes";
 import { createNoteDirs } from "./noteDir";
-import { AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, insideAiHidden } from "./aiHiddenNotes";
+import { AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, insideAiHidden, purgeAiHiddenOf } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
 import { NoteService, type NoteMoved, type NoteTrashed } from "./service";
 import { createNoteAi } from "./noteAi";
@@ -48,14 +48,14 @@ export interface NotesApi {
 
 export interface NotesDeps {
   trash: TrashApi;
-  /** パスの :projectId の引き当て・ノートのフォルダ名を覚える・共通のノートのプロジェクトを用意して付け替える */
-  projects: Pick<ProjectsApi, "param" | "store" | "isBusy" | "changeOwnedFolder">;
+  /** パスの :projectId の引き当て・ノートのフォルダ名を覚える・共通のノートのプロジェクトを用意して付け替える・ゴミ箱に入れる確かめの選択 */
+  projects: Pick<ProjectsApi, "param" | "store" | "isBusy" | "changeOwnedFolder" | "addTrashChoice">;
   /** 共通のノートのフォルダの設定を変える前と後 */
   settings: SettingsApi;
   /** ノートの案を AI に聞く */
   ai: AiApi;
   /** ノートのチャット（始める・動かした / ゴミ箱へ入れたノートのチャットを付け替える・一緒に入れる）と、実行に足すもの */
-  chat: Pick<ChatApi, "runner" | "noteChats" | "chatParam" | "addTurnContributor" | "store">;
+  chat: Pick<ChatApi, "runner" | "noteChats" | "chatParam" | "addTurnContributor" | "store" | "addProjectPurgeStep">;
   /** ノートの写しを添付にし、ツールの結果の画像はノートのフォルダからも読む */
   attachments: AttachmentsApi;
   /** ノートをほかの欄（プロジェクト・共通のノート）へ動かすとき、ノートのチャットも行き先のプロジェクトへ移す */
@@ -80,6 +80,9 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
     dir: path.join(dirs.hiddenRoot(), AI_HIDDEN_TRASH_FOLDER),
     restore: (item) => void (item.project_id !== null && publish({ type: "notes", project_id: item.project_id, path: null, area: "ai_hidden" })),
   });
+  // プロジェクトをゴミ箱に入れるときに AI に見せないノートを残すか聞き、「一緒に消す」なら本当に消すときにフォルダを消す
+  deps.projects.addTrashChoice({ key: PROJECT_TRASH_AI_HIDDEN_KEY, values: PROJECT_TRASH_AI_HIDDEN });
+  chat.addProjectPurgeStep((project, choices) => purgeAiHiddenOf(dirs, project, choices[PROJECT_TRASH_AI_HIDDEN_KEY]));
   const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });

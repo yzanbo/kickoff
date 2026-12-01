@@ -15,7 +15,7 @@ import { chatDeltaStage } from "./deltaStage";
 import { endInterruptedTurns } from "./run/turn/result";
 import { createChatRunner, type ChatRunner, type RunnerDeps } from "./run/runner";
 import { chatTrashKinds, type ChatPurgeDeps } from "./sessions/chatTrash";
-import { projectTrashKind } from "./sessions/projectTrash";
+import { projectTrashKind, type ProjectPurgeStep } from "./sessions/projectTrash";
 import { sweepUnusedSessions } from "./sessions/sessionTrash";
 import type { SessionsUsedElsewhere, SiblingSessionCheck } from "./sessions/siblingSessions";
 import type { SessionTrash } from "./sessionSwitch";
@@ -116,6 +116,8 @@ export interface ChatApi {
   onUserSend(fn: (chatId: number, extras: { user_view: unknown; fromHost: boolean }) => void): void;
   /** チャットを本当に消したあとの後片付けを足す（上の機能が登録する。AI の SQL の CSV・外の画像の覚えを消すなど） */
   onChatsPurged(fn: (chatIds: number[]) => void | Promise<void>): void;
+  /** プロジェクトを本当に消すときの後片付けを足す（notes が登録: 確かめで「一緒に消す」を選んだら AI に見せないノートを消す） */
+  addProjectPurgeStep(step: ProjectPurgeStep): void;
   /** ルートの :chatId の引き当て（番号でなければ 400・なければ 404「チャットが見つかりません」。ゴミ箱のチャットは見えない） */
   chatParam: Param<Chat>;
   /** チャットの名前をまとめて引く（ゴミ箱のチャットも。もうないチャットは入れない） */
@@ -175,7 +177,8 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       for (const fn of purged) await Promise.resolve().then(() => fn(ids)).catch(() => {});
     },
   };
-  for (const def of [...chatTrashKinds(purgeDeps), projectTrashKind(trashBin, purgeDeps)]) trashBin.registerKind(def);
+  const projectPurgeSteps: ProjectPurgeStep[] = [];
+  for (const def of [...chatTrashKinds(purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
   // ゴミ箱が読むチャット（消したチャットの名前・AI の kickoff-trash で入れたものを出すプロジェクト）
   const titlesOf = chatTitlesOf(k.db);
   trashBin.useChats({ titlesOf, projectOf: (chatId) => store.chats.get(chatId)?.project_id ?? null });
@@ -213,6 +216,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       onForget: (fn) => runner.onForget(fn),
       onUserSend: (fn) => void sendHooks.push(fn),
       onChatsPurged: (fn) => void purged.push(fn),
+      addProjectPurgeStep: (step) => void projectPurgeSteps.push(step),
       titlesOf,
       chatParam,
       stats: () => databaseStats(k.db, k.db.location()),
