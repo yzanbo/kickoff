@@ -17,7 +17,12 @@ export const UPDATES_IPC = {
     skip: invoke<[]>(),
     /** 更新の様子が変わった */
     onState: event<[snapshot: UpdatesSnapshot]>(),
-    /** メニューの「アップデートを確認…」を押した（メインのウィンドウが設定の「Kickoff について」を開く） */
+    /**
+     * メニューの「アップデートを確認…」で頼まれた、まだ開いていない設定の「Kickoff について」を受け取る（受け取ったら消える）。
+     * 窓を作り直したばかりで画面が知らせを受けられないときも落とさないよう、画面は読み込んだときと onOpenRequested のたびに引く
+     */
+    takeOpenRequest: invoke<[], boolean>(),
+    /** メニューの「アップデートを確認…」を押した（メインのウィンドウが takeOpenRequest で引いて、設定の「Kickoff について」を開く） */
     onOpenRequested: event<[]>(),
   },
 } satisfies IpcTable;
