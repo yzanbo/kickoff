@@ -20,7 +20,6 @@ export interface MenubarRow {
 
 /** 一覧の見出しとその行（状態ごとなら column、プロジェクトごとなら projectId がある） */
 export interface MenubarSection {
-  key: string;
   label: string;
   column: CountedColumn | null;
   projectId: number | null;
@@ -45,9 +44,9 @@ const STATUS_RANK = new Map<CountedColumn, number>(MENUBAR_STATUS_ORDER.map((c, 
 /** 状態の順（回答待ち → 未読 → 作業中）、同じ状態なら新しく動いた順 */
 const byStatus = (a: MenubarChat, b: MenubarChat): number => (STATUS_RANK.get(a.column) ?? 0) - (STATUS_RANK.get(b.column) ?? 0) || byRecent(a, b);
 
-function section(key: string, label: string, chats: MenubarChat[], names: ReadonlyMap<number, string>, head: Pick<MenubarSection, "column" | "projectId">): MenubarSection {
+function section(label: string, chats: MenubarChat[], names: ReadonlyMap<number, string>, head: Pick<MenubarSection, "column" | "projectId">): MenubarSection {
   const rows = chats.slice(0, MENUBAR_ROWS_PER_SECTION).map((chat) => ({ chatId: chat.id, title: chat.title || UNTITLED_CHAT_TITLE, column: chat.column, projectId: chat.projectId, projectName: names.get(chat.projectId) ?? "" }));
-  return { key, label, ...head, rows, more: chats.length - rows.length };
+  return { label, ...head, rows, more: chats.length - rows.length };
 }
 
 /**
@@ -61,7 +60,7 @@ export function menubarModel(snapshot: MenubarSnapshot): MenubarModel {
   for (const chat of chats) counts[chat.column]++;
   const sections =
     snapshot.prefs.order === "project"
-      ? snapshot.projects.map((p) => section(`p${p.id}`, projectLabel(p), chats.filter((c) => c.projectId === p.id).sort(byStatus), names, { column: null, projectId: p.id }))
-      : MENUBAR_STATUS_ORDER.map((column) => section(`status:${column}`, COLUMN_LOOKS[column].label, chats.filter((c) => c.column === column).sort(byRecent), names, { column, projectId: null }));
+      ? snapshot.projects.map((p) => section(projectLabel(p), chats.filter((c) => c.projectId === p.id).sort(byStatus), names, { column: null, projectId: p.id }))
+      : MENUBAR_STATUS_ORDER.map((column) => section(COLUMN_LOOKS[column].label, chats.filter((c) => c.column === column).sort(byRecent), names, { column, projectId: null }));
   return { sections: sections.filter((s) => s.rows.length > 0), counts };
 }

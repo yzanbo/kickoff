@@ -30,7 +30,7 @@ const init: CoreInit = {
 /** 偽のコア（token・URL・close・バス・眠らせない理由・作業中のチャット・ターミナルだけ） */
 function fakeCore() {
   const bus = new Bus();
-  const state = { closed: 0, running: 0, closedOwners: [] as string[], menubar: EMPTY_MENUBAR, menubarListeners: [] as ((s: MenubarSnapshot) => void)[] };
+  const state = { closed: 0, running: 0, closedOwners: [] as string[], menubarListeners: [] as ((s: MenubarSnapshot) => void)[] };
   const core = {
     port: 4999,
     token: "tok",
@@ -43,7 +43,7 @@ function fakeCore() {
     turns: { onTurnStarted: () => () => {}, onTurnEnded: () => () => {} },
     runningChats: () => [{ id: 7, title: "作業中" }],
     menubar: {
-      snapshot: () => state.menubar,
+      snapshot: () => EMPTY_MENUBAR,
       onChange: (fn: (s: MenubarSnapshot) => void) => {
         state.menubarListeners.push(fn);
         return () => {};
@@ -131,7 +131,7 @@ test("runCoreHost: init を受けて startCore に渡し、ready で token・URL
   assert.deepEqual(run.exits, [0]);
 });
 
-test("runCoreHost: メニューバーの材料を ready のあとに 1 回送り、変わるたびに送る。メインは menubarSnapshot でも読める", async () => {
+test("runCoreHost: メニューバーの材料を ready のあとに 1 回送り、変わるたびに送る", async () => {
   const fake = fakeCore();
   const run = start(async () => fake.core);
   run.hostPort.post({ t: "init", init });
@@ -141,8 +141,6 @@ test("runCoreHost: メニューバーの材料を ready のあとに 1 回送り
   for (const fn of fake.state.menubarListeners) fn(next);
   await until(() => run.events.filter((e) => e.name === "notifications.menubar").length === 2);
   assert.deepEqual(run.events.filter((e) => e.name === "notifications.menubar")[1]?.payload, next);
-  fake.state.menubar = next;
-  assert.deepEqual(await run.host.call("notifications.menubarSnapshot"), next);
   await run.host.call("close");
   await until(() => run.exits.length === 1);
 });

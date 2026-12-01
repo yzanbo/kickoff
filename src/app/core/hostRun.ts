@@ -114,7 +114,6 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       },
       "terminal.closeOwnedBy": async (owner) => requireCore().terminals.closeOwnedBy(owner),
       runningChats: async () => requireCore().runningChats(),
-      "notifications.menubarSnapshot": async () => requireCore().menubar.snapshot(),
       "updates.settings": async () => {
         const settings = requireCore().settings();
         return { autoCheck: settings.auto_check_updates, skippedVersion: settings.skipped_update_version };
@@ -176,7 +175,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
   });
   started.turns.onTurnStarted(reportAwake);
   started.turns.onTurnEnded(reportAwake);
-  // メニューバーの材料は変わったときだけ（メインは起動直後の分を ready のあとに送るものと、menubarSnapshot で受ける）
+  // メニューバーの材料は変わったときだけ（起動直後の分は ready のあとに送る。コアを作り直したときも、新しいコアが ready のあとに送り直す）
   started.menubar.onChange((snapshot) => {
     if (!closing) rpc.emit("notifications.menubar", snapshot);
   });
