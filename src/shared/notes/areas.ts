@@ -9,3 +9,29 @@ export type NoteArea = (typeof NOTE_AREAS)[number];
 
 /** 置き場の画面の呼び名 */
 export const NOTE_AREA_LABELS: Record<NoteArea, string> = { notes: "ノート", ai_hidden: "AI に見せないノート" };
+
+/** 省いた置き場を notes と読む（知らせ・タブ・API の area は、ふつうのノートなら省く決まり） */
+export const areaOrNotes = (area: NoteArea | undefined): NoteArea => area ?? "notes";
+
+/** 外から来た値（別ウィンドウの URL・ドラッグの中身など）を置き場として読む（置き場でなければ notes） */
+export const readNoteArea = (value: unknown): NoteArea => (NOTE_AREAS.find((a) => a === value) ?? "notes");
+
+/** API・知らせ・タブに付ける置き場（ふつうのノートは省く） */
+export const areaField = (area: NoteArea): { area?: NoteArea } => (area === "notes" ? {} : { area });
+
+/** AI に見せないノートの、覚えのキーでの頭（ノートのパスは「.」で始まる名前を持てないので、ふつうのノートのパスと重ならない） */
+const HIDDEN_KEY_HEAD = ".ai_hidden";
+
+/**
+ * 画面の覚え（タブ・書きかけ・開いているフォルダ・最後に表示したノートなど、プロジェクトごとのキーと値）でノートを見分けるパス。
+ * ふつうのノートはパスのまま（前からの覚えをそのまま読む）、AI に見せないノートは頭に「.ai_hidden/」（置き場の根 "" は「.ai_hidden」）。
+ * フォルダの中かの判定（isUnder）・付け替え（remapPrefix）は、このパスのままでも置き場をまたがない
+ */
+export const noteKeyPath = (area: NoteArea, path: string): string => (area === "notes" ? path : path ? `${HIDDEN_KEY_HEAD}/${path}` : HIDDEN_KEY_HEAD);
+
+/** noteKeyPath の逆（置き場とパスに分ける） */
+export function noteOfKeyPath(key: string): { area: NoteArea; path: string } {
+  if (key === HIDDEN_KEY_HEAD) return { area: "ai_hidden", path: "" };
+  if (key.startsWith(`${HIDDEN_KEY_HEAD}/`)) return { area: "ai_hidden", path: key.slice(HIDDEN_KEY_HEAD.length + 1) };
+  return { area: "notes", path: key };
+}

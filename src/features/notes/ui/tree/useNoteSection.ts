@@ -1,4 +1,4 @@
-// ノートの欄 1 つの状態と操作（1 つのプロジェクト = 1 つのノートのフォルダの木。選択・複数選択・開いているフォルダ・新規作成の場所・名前の変更・ドラッグ。描くのは NoteSection）
+// ノートの欄 1 つの状態と操作（1 つのプロジェクトの 1 つの置き場 = 1 つのフォルダの木。選択・複数選択・開いているフォルダ・新規作成の場所・名前の変更・ドラッグ。描くのは NoteSection）
 import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ancestorsOf } from "@shared/foundation/path";
@@ -8,14 +8,17 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { folderPaths, topLevelPaths, visibleTreePaths, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { openExternal } from "@/foundation/ui/external/native";
 import { mapTabs } from "@/features/panel/ui";
+import type { NoteArea } from "@shared/notes/areas";
 import { useNoteList } from "@/features/notes/ui/store";
+import { showAiHiddenIntro } from "@/features/notes/ui/aiHiddenNotes";
 import { buildNoteTree, filterNotes, parentOf } from "@/features/notes/ui/notePaths";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { trashedNoteTab } from "@/features/notes/ui/notePanel";
 import { useNoteFolders } from "./useNoteFolders";
 import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { dropNotes, transferNotes } from "./noteTransfer";
-import type { NoteDragData } from "./noteMoveModel";
+import type { NoteKind } from "@shared/notes/kinds";
+import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMenuTarget, NoteMoveTarget } from "./NoteListMenu";
 import type { NoteRenaming } from "./NoteTree";
 
@@ -30,6 +33,8 @@ export interface NoteSectionFold {
 export interface NoteSectionProps {
   /** 欄のプロジェクト（共通のノートなら見えないプロジェクト） */
   projectId: number;
+  /** 欄の置き場（ふつうのノート / AI に見せないノート） */
+  area: NoteArea;
   /** 見出しの名前とアイコン */
   title: string;
   icon: LucideIcon;
@@ -37,7 +42,7 @@ export interface NoteSectionProps {
   /** ピントのあるペインで表示中のノートのパス（ほかの欄のノートなら ""） */
   shownPath: string;
   /** ノートを開く（newTab: 新しいタブ。ふだんはピントのあるペインで表示中のノートを入れ替え、書きかけをどうするか聞く） */
-  onOpen: (projectId: number, path: string, newTab: boolean) => Promise<void>;
+  onOpen: (projectId: number, area: NoteArea, path: string, newTab: boolean) => Promise<void>;
   /** 名前で探す文（置く側が 1 つ持ち、どの欄も同じ文で絞る） */
   query: string;
   /** 選んでいる欄か（ほかの欄を押したら、この欄で選んだ行を外す。キー操作の行き先はピントのある木） */
@@ -49,7 +54,7 @@ export interface NoteSectionProps {
   moveTargets: readonly NoteMoveTarget[];
   /** ノートがないときの案内 */
   emptyHint: string;
-  /** 見出しの「…」に欄のゴミ箱を出す（共通のノート。プロジェクトの欄はプロジェクトの「ゴミ箱」タブがあるので出さない） */
+  /** 見出しの「…」に欄のゴミ箱を出す（共通のノートと共通の AI に見せないノート。プロジェクトの欄はプロジェクトの「ゴミ箱」タブがあるので出さない） */
   showTrash?: boolean;
   /** 欄の外（空の画面の「新しいノート」）で作ったノートの、名前を変え始める頼み。受け取ったら onRenameRequestTaken */
   renameRequest?: string | null;
@@ -58,16 +63,17 @@ export interface NoteSectionProps {
 
 /** ノートの欄の状態と操作（NoteSection が描く） */
 export function useNoteSection(props: NoteSectionProps) {
-  const { projectId, shownPath, query, active, onOpen } = props;
+  const { projectId, area, shownPath, query, active, onOpen } = props;
+  const hidden = area === "ai_hidden";
   // 探している間は、閉じた欄も開いて見つかったものを見せる
   const fold = useFold(props.fold.place, props.fold.key, { defaultOpen: props.fold.defaultOpen, forceOpen: query.trim() !== "" });
   // 閉じている欄はノートの一覧を読みに行かない（全ノートの画面はプロジェクトの数だけ欄が並ぶため。開いたときに読む）
-  const list = useNoteList(projectId, fold.open);
+  const list = useNoteList(projectId, fold.open, area);
   // 欄で選んでいる行（null = 表示中のノートに合わせる、"" = 何も選んでいない、パス = 押したフォルダ）。表示中のノートが変わったら合わせ直す
   const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => setPicked(null), [shownPath]);
   const highlighted = picked ?? shownPath;
-  const folders = useNoteFolders(projectId);
+  const folders = useNoteFolders(projectId, area);
   const menu = useContextMenu<NoteMenuTarget>();
   // ドラッグを重ねている落とす先のフォルダ（"" は欄の根 = 欄ごと示す。null は重ねていない）
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -101,11 +107,11 @@ export function useNoteSection(props: NoteSectionProps) {
   }, [active]);
 
   const select = async (path: string, newTab = false) => {
-    await onOpen(projectId, path, newTab);
+    await onOpen(projectId, area, path, newTab);
     folders.expand(ancestorsOf(path));
   };
 
-  const actions = useNoteActions(projectId, {
+  const actions = useNoteActions(projectId, area, {
     // 作ったら、欄を開いてその行を見せ、名前を変え始める（ノートは右に開く）
     onCreated: (path, isDir) => {
       props.onCreated?.();
@@ -117,10 +123,10 @@ export function useNoteSection(props: NoteSectionProps) {
       startRename(path);
     },
     // 開いているノート（とその入ったフォルダ）の名前を変える・動かす・ゴミ箱に入れる前も聞く（右の欄・別ウィンドウで開いているものも）
-    beforeChange: (path) => confirmLeaveNotesUnder(projectId, path),
-    onMoved: (from, to) => followMovedNote(projectId, from, to),
+    beforeChange: (path) => confirmLeaveNotesUnder(projectId, area, path),
+    onMoved: (from, to) => followMovedNote({ projectId, area, from, to }),
     onTrashed: (path) => {
-      mapTabs("note", trashedNoteTab(projectId, path));
+      mapTabs("note", trashedNoteTab(projectId, area, path));
       // まとめてゴミ箱に入れると続けて呼ばれるので、いま覚えている値から外す
       folders.forget(path);
     },
@@ -171,13 +177,24 @@ export function useNoteSection(props: NoteSectionProps) {
   // 選んだ行をつかめば、選んでいるものすべてを運ぶ（フォルダとその中を両方選んでいれば、フォルダだけ）
   const dragPaths = (node: TreeNode) => (multi.has(node.path) && multi.selected.length > 1 ? topLevelPaths(multi.selected) : [node.path]);
   // 落とした: 同じ欄なら動かす、ほかの欄からならノートのチャットごと移す
-  const dropInto = (drag: NoteDragData, folder: string) => dropNotes(projectId, actions.moveAllInto, drag, folder);
-  const moveTo = (target: number, nodes: readonly { path: string }[]) => {
+  const section = { projectId, area };
+  const dropInto = (drag: NoteDragData, folder: string) => dropNotes(section, actions.moveAllInto, drag, folder);
+  const moveTo = (target: NoteSectionRef, nodes: readonly { path: string }[]) => {
     multi.clear();
-    void transferNotes(projectId, nodes.map((n) => n.path), target, "");
+    void transferNotes(section, nodes.map((n) => n.path), target, "");
   };
   const openInNewTabs = async (paths: string[]) => {
-    for (const path of paths) await onOpen(projectId, path, true);
+    for (const path of paths) await onOpen(projectId, area, path, true);
   };
-  return { actions, clearPicks, dir, dirs, dragPaths, dropInto, dropTarget, fold, folderForNew, folders, found, hasNotes, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, setTrashOpen, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  // AI に見せないノートは、初めて欄を開く・作るときに説明を出す（出してから開く・作る）
+  const intro = async () => {
+    if (hidden) await showAiHiddenIntro();
+  };
+  const toggleFold = () => {
+    if (fold.open) return fold.toggle();
+    void intro().then(fold.toggle);
+  };
+  const createNote = (node: TreeNode | null, kind: NoteKind) => void intro().then(() => actions.createNote(folderForNew(node), kind));
+  const createFolder = (node: TreeNode | null) => void intro().then(() => actions.createFolder(folderForNew(node)));
+  return { actions, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

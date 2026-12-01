@@ -2,6 +2,7 @@ import "./NoteView.css";
 import { StickyNote } from "lucide-react";
 import { baseName } from "@shared/foundation/path";
 import { noteKindOf } from "@shared/notes/kinds";
+import type { NoteArea } from "@shared/notes/areas";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
@@ -48,10 +49,12 @@ const NoteEditor = lazy(() => import("./NoteEditor"));
  * HTML のノートのページのリンクがノートのフォルダの中を指すとき、ノートなら onOpenNote（開いている側が同じ場所で開く）、フォルダ・ノートでないファイルは Finder で表示する。
  * attachTo（チャットの右の欄・別ウィンドウで開いたとき、開いたチャット）があれば、見出しのボタン・本文の右クリックで、
  * ノート全体（選んでいれば、その部分の引用）をそのチャットの入力欄に追加する（ノート全体は押した時点の写しの札）。本文で文を選ぶと、上のボタン（開いたチャット・ノートのチャット。ノートのタブではノートのチャットだけ）ですぐ引用を足せる。
- * ノートのチャットの欄を閉じている間は、下にこのノートを AI に直してもらう入力欄（NoteQuickChat）を出す（隠すこともできる。storage.settings.quickChatHidden）
+ * ノートのチャットの欄を閉じている間は、下にこのノートを AI に直してもらう入力欄（NoteQuickChat）を出す（隠すこともできる。storage.settings.quickChatHidden）。
+ * AI に見せないノート（area が ai_hidden）は、AI に渡す操作（ノートのチャット・下の入力欄・チャットに足す・引用・利用者が見ているものの選んだ文）を出さない
  */
 export function NoteView({
   projectId,
+  area,
   path,
   dir,
   onRenamed,
@@ -60,6 +63,7 @@ export function NoteView({
   onOpenInNoteTab,
 }: {
   projectId: number;
+  area: NoteArea;
   path: string;
   dir: string;
   onRenamed: (path: string) => void;
@@ -68,7 +72,8 @@ export function NoteView({
   /** あれば見出しに「ノートのタブで開く」（DB クライアントの手順ノートのタブ） */
   onOpenInNoteTab?: () => void;
 }) {
-  const doc = useNoteDocument(projectId, path);
+  const doc = useNoteDocument(projectId, area, path);
+  const aiHidden = area === "ai_hidden";
   // 編集の部品を外から動かす口（右クリックのメニュー）と、ノートのチャットの欄を動かす口（チャットに追加）
   const editor = useRef<NoteEditorHandle | null>(null);
   const chat = useRef<NoteChatHandle | null>(null);
@@ -78,17 +83,17 @@ export function NoteView({
   const { chatOpen, setChatOpen } = layout;
   // 足す先のチャット（開いたチャット・ノートのチャット）。本文の右クリック・本文で選んだときの上のボタン・見出しの「…に追加」のボタンから
   const file = `${dir}/${path}`;
-  const targets = useNoteChatTargets({ projectId, file, path, attachTo, save: doc.save, noteChat: chat, openNoteChat: () => setChatOpen(true) });
+  const targets = useNoteChatTargets({ projectId, area, file, path, attachTo, save: doc.save, noteChat: chat, openNoteChat: () => setChatOpen(true) });
   const editMenu = useNoteEditMenu(editor, targets, file, { projectId, body: () => doc.text() ?? "" });
   // 頼まれた行へ移る（⌘K の「ノート内の文言」から。開いているときは知らせで、これから開くときは編集の部品ができたときに）
   const reveal = () => {
     if (!editor.current) return;
-    const line = takeNoteReveal(projectId, path);
+    const line = takeNoteReveal(projectId, area, path);
     if (line !== null) editor.current.revealLine(line);
   };
   // 編集の部品ができたときは、一拍おいてから受け取る（作ってすぐ作り直されることがある（開発の StrictMode）。古い部品で受け取って消さないように）
   const revealSoon = () => void setTimeout(reveal, 0);
-  useEffect(() => subscribeNoteReveal(projectId, path, reveal), [projectId, path]);
+  useEffect(() => subscribeNoteReveal(projectId, area, path, reveal), [projectId, area, path]);
   // ⌘F（ピントが本文の外にあるとき）: 本文のエディタの検索の欄を開く（HTML のページで見ているときは、ページの外の文字を探す欄）
   const viewRef = useRef<HTMLDivElement>(null);
   const find = usePageFind(viewRef, { native: openEditorFind, placeholder: "このノートを検索", className: "page-find" });
@@ -114,7 +119,7 @@ export function NoteView({
     if (!(await doc.save())) throw new Error("ノートを保存できなかったので送りませんでした（ほかで変わっていれば、上の案内で読み直すか上書きしてから送ってください）");
   };
   // リンクの開き方（Markdown のノートのリンクの小窓・⌘ ＋クリックと、HTML のノートのページでノートのフォルダの中へのリンクを押したとき）
-  const links = useNoteLinkOpener({ projectId, path, dir, onOpenNote });
+  const links = useNoteLinkOpener({ projectId, area, path, dir, onOpenNote });
   const openLink = links.openInNotes;
   const [view, setView] = useSetting(storage.settings.view);
   const kind = noteKindOf(path);
@@ -124,15 +129,20 @@ export function NoteView({
   // ⌘⇧S・離れる前の確かめで、題名の書き換えも数える（本文は useDocument が未保存の登録簿に出す。同じ key なので 1 度だけ聞く）
   const savable = useLatest({ titleChanged, saveDoc });
   const surface = useUnsavedSurface("notes");
-  useEffect(() => registerUnsaved({ key: noteDocKey(projectId, path), surface, title: baseName(path), dirty: () => savable.current.titleChanged, save: () => savable.current.saveDoc() }), [projectId, path, surface]);
-  // 選んでいる文（利用者が見ているものの知らせが読む。AI の get_user_view）
-  useEffect(() => registerNoteSelection(projectId, path, () => editor.current?.selectedText() ?? ""), [projectId, path]);
+  useEffect(
+    () => registerUnsaved({ key: noteDocKey(projectId, area, path), surface, title: baseName(path), dirty: () => savable.current.titleChanged, save: () => savable.current.saveDoc() }),
+    [projectId, area, path, surface],
+  );
+  // 選んでいる文（利用者が見ているものの知らせが読む。AI の get_user_view。AI に見せないノートは渡さない）
+  useEffect(() => (aiHidden ? undefined : registerNoteSelection(projectId, path, () => editor.current?.selectedText() ?? "")), [projectId, path, aiHidden]);
+  // ノートのチャット・下の入力欄を出すか（読めたノートで、AI に見せないノートでないとき）
+  const withChat = doc.initial !== null && !unreadable && !aiHidden;
 
   return (
     <div
       ref={viewRef}
       className="note-view"
-      style={layout.findStyle}
+      style={aiHidden ? undefined : layout.findStyle}
     >
       {find}
       <header className="note-head bar">
@@ -142,7 +152,7 @@ export function NoteView({
         {targets.main && doc.initial !== null && !unreadable && (
           <IconButton icon={AddToChat} label={`${targets.main.name}に追加`} title="このノートの押した時点の中身を、開いたチャットの入力欄に札で足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）" onClick={() => targets.main?.add("", null)} />
         )}
-        {doc.initial !== null && !unreadable && (
+        {withChat && (
           <NoteChatToggle open={chatOpen} quickHidden={layout.quickHidden} onOpenChange={setChatOpen} onQuickHiddenChange={layout.setQuickHidden} />
         )}
         {onOpenInNoteTab && <IconButton icon={StickyNote} label="ノートのタブで開く" title="このノートをプロジェクトの「ノート」タブで開きます" onClick={onOpenInNoteTab} />}
@@ -157,8 +167,8 @@ export function NoteView({
       {doc.saveError && <ErrorText message={doc.saveError} className="note-message" />}
       <div
         ref={body}
-        className={cx("note-body", !unreadable && doc.initial !== null && "with-chat", layout.bodyClassName)}
-        style={layout.bodyStyle}
+        className={cx("note-body", withChat && "with-chat", withChat && layout.bodyClassName)}
+        style={withChat ? layout.bodyStyle : undefined}
       >
         {doc.loadError ? (
           <ErrorText message={doc.loadError} className="note-message" />
@@ -168,9 +178,10 @@ export function NoteView({
           <p className="muted small note-message">{doc.file?.binary ? "文字のファイルではないので、ここでは開けません。Finder から開いてください。" : "大きすぎるので、ここでは開けません。"}</p>
         ) : (
           <>
-            {page && <HtmlNotePage projectId={projectId} path={path} html={doc.text() ?? doc.initial} onContextMenu={editMenu.open} onSave={saveNow} onOpenLink={openLink} handleRef={pageHandle} />}
+            {page && <HtmlNotePage projectId={projectId} area={area} path={path} html={doc.text() ?? doc.initial} onContextMenu={editMenu.open} onSave={saveNow} onOpenLink={openLink} handleRef={pageHandle} />}
             {/* 画像の描き方（ノートのフォルダの中はそのまま・外の画像は押して許可したホストだけ。許可はノートごと） */}
-            <NoteImagesProvider projectId={projectId} path={path} localUrl={links.imageUrl}>
+            {/* 外の画像の許可はふつうのノートのパスで覚えるので、AI に見せないノートでは外の画像を読まない（同じパスのふつうのノートの許可を使わない） */}
+            <NoteImagesProvider projectId={projectId} path={path} localUrl={links.imageUrl} remote={!aiHidden}>
               <Suspense fallback={<p className="muted small note-message">編集の準備中…</p>}>
                 <NoteEditor
                   key={`${path}:${doc.revision}`}
@@ -188,12 +199,12 @@ export function NoteView({
               </Suspense>
             </NoteImagesProvider>
             {editMenu.element}
-            <NoteSelectionAttach targets={targets} file={file} editor={editor} page={page ? pageHandle : null} />
-            <NoteChatPane layout={layout} paneRef={chatPane} projectId={projectId} path={path} beforeSend={saveBeforeSend} handleRef={chat} />
+            {!aiHidden && <NoteSelectionAttach targets={targets} file={file} editor={editor} page={page ? pageHandle : null} />}
+            {!aiHidden && <NoteChatPane layout={layout} paneRef={chatPane} projectId={projectId} path={path} beforeSend={saveBeforeSend} handleRef={chat} />}
           </>
         )}
       </div>
-      {doc.initial !== null && !unreadable && <NoteQuickSlot layout={layout} quickRef={quickRef} projectId={projectId} path={path} beforeSend={saveBeforeSend} />}
+      {withChat && <NoteQuickSlot layout={layout} quickRef={quickRef} projectId={projectId} path={path} beforeSend={saveBeforeSend} />}
     </div>
   );
 }

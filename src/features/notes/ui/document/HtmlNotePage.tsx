@@ -6,6 +6,7 @@ import { HtmlFrame } from "@/foundation/ui/document/HtmlFrame";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { noteAssetBase, noteLinkPath, pageMayRead } from "./htmlPage";
 import { parentOf } from "@/features/notes/ui/notePaths";
+import { areaOrNotes, type NoteArea } from "@shared/notes/areas";
 
 /** 外からページを読む口 */
 export interface HtmlNotePageHandle {
@@ -20,6 +21,7 @@ export interface HtmlNotePageHandle {
  */
 export function HtmlNotePage({
   projectId,
+  area,
   path,
   html,
   onContextMenu,
@@ -28,6 +30,7 @@ export function HtmlNotePage({
   handleRef,
 }: {
   projectId: number;
+  area: NoteArea;
   path: string;
   html: string;
   onContextMenu: (at: { x: number; y: number }, selected: string) => void;
@@ -42,12 +45,12 @@ export function HtmlNotePage({
   // ノートのフォルダのほかのファイル（ページが読む CSS・画像など）が変わったら、描き直して読み直す（ファイルの口は no-cache なので、変わったものを取り直す）。
   // ほかの Markdown のノートの保存では読み直さない。このノート自体の変更は、読み直した中身が html で届いて描き直す
   useServerEvent("notes", (e) => {
-    if (e.project_id === projectId && e.area !== "ai_hidden" && e.path !== path && pageMayRead(e.path)) frame.current?.contentWindow?.location.reload();
+    if (e.project_id === projectId && areaOrNotes(e.area) === area && e.path !== path && pageMayRead(e.path)) frame.current?.contentWindow?.location.reload();
   });
 
   const openLink = (url: string, e: { metaKey: boolean; ctrlKey: boolean }) => {
     // ノートのフォルダの中（相対パスのリンク。<base> でコアのファイルの口に解決される）は、開く側に渡す
-    const inNotes = noteLinkPath(url, noteAssetBase(location.origin, projectId, ""));
+    const inNotes = noteLinkPath(url, noteAssetBase(location.origin, projectId, area, ""));
     if (inNotes) onOpenLink(inNotes);
     // 外のサイト（http・https）は、本文のリンクと同じ確認を通して設定の開き先で開く。この画面のほかの URL・mailto: などは開かない
     else link.openPage(url, e);
@@ -78,7 +81,7 @@ export function HtmlNotePage({
       className="note-html-page"
       title="ノートのページ"
       html={html}
-      base={noteAssetBase(location.origin, projectId, parentOf(path))}
+      base={noteAssetBase(location.origin, projectId, area, parentOf(path))}
       onLink={openLink}
       onLinkMenu={link.pageMenu}
       interactive={{ onContextMenu, onKey }}

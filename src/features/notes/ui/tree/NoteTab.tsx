@@ -1,4 +1,5 @@
-import { FileCode2, FilePlus, FolderOpen, Globe, StickyNote } from "lucide-react";
+import { EyeOff, FileCode2, FilePlus, FolderOpen, Globe, StickyNote } from "lucide-react";
+import type { NoteArea } from "@shared/notes/areas";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { canOpenExternal } from "@/foundation/ui/external/native";
 import { Panel, type PanelFrame } from "@/features/panel/ui";
@@ -7,7 +8,8 @@ import { COMMON_NOTES_EMPTY_HINT, COMMON_NOTES_LABEL, noteOwnerName } from "@/fe
 import { NoteSplit } from "./NoteSplit";
 import { NoteSection, NoteSectionNotice } from "./NoteSection";
 import type { NoteSectionFold } from "./useNoteSection";
-import { useNoteTab, type NoteTabProps } from "./useNoteTab";
+import { sectionKey, useNoteTab, type NoteTabProps } from "./useNoteTab";
+import { AI_HIDDEN_NOTES_EMPTY_HINT, AI_HIDDEN_NOTES_LABEL } from "@/features/notes/ui/aiHiddenNotes";
 
 /** 右の欄は画面そのものなので、閉じる・幅を変えるなどの道具を出さない */
 const FIXED_FRAME: PanelFrame = { fixed: true };
@@ -17,7 +19,8 @@ const COMMON_FOLD: NoteSectionFold = { place: "notes", key: "common" };
 
 /**
  * プロジェクトの「ノート」タブ（左にノートの欄を並べた一覧、右に開いたノート。枠は NoteSplit）。右サイドバーのノートも同じ部品。
- * 一覧のいちばん上に折りたためる「共通のノート」の欄（どのプロジェクトにも属さないノート。見えないプロジェクトのノート）、その下にこのプロジェクトの欄（NoteSection。欄ごとに選択・作る・名前の変更を持つ）。
+ * 一覧のいちばん上に折りたためる「共通のノート」の欄（どのプロジェクトにも属さないノート。見えないプロジェクトのノート）、その下にこのプロジェクトの「AI に見せないノート」の欄
+ * （ふつうのノートより上。初めは閉じる）、その下にこのプロジェクトの欄（NoteSection。欄ごとに選択・作る・名前の変更を持つ）。共通の画面では、共通の AI に見せないノートと共通のノート。
  * ノートはプロジェクトの外（設定の親フォルダの下の、プロジェクトごとのフォルダ）の Markdown。openNote は URL の ?note= で来たこのプロジェクトのノート（チャットの「ノートに追加」・⌘K から。開いたら URL から外す）、
  * openNoteLine はそのノートで移る行（⌘K の「ノート内の文言」）。右は開いたノートをタブで並べるパネル（notes。チャットのパネルと同じく、タブのドラッグで上下・左右に分けられる）で、
  * どの欄のノートもここに開く（タブはノートのプロジェクトを持つ）。欄の間はドラッグ・右クリックで、ノートのチャットごと移せる。最後に表示したこのプロジェクトのノートは storage.ts の selected に覚え、次に開いたときに開き直す
@@ -25,19 +28,31 @@ const COMMON_FOLD: NoteSectionFold = { place: "notes", key: "common" };
 export function NoteTab(props: NoteTabProps) {
   const { projectId } = props;
   const t = useNoteTab(props);
-  const { common, list, panel } = t;
+  const { common, hidden, list, panel } = t;
   const projectName = noteOwnerName(useProjects().projectsById.get(projectId));
   // 共通の画面のノートのタブ（このプロジェクト = 共通）は、共通のノートの欄だけ（同じ中身を 2 つ並べない）
   const inCommon = common.state === "ready" && common.projectId === projectId;
   // 欄に共通で渡すもの（開く先・探す文・選んでいる欄）
-  const sectionOf = (id: number) => ({
-    shownPath: t.shownPathIn(id),
+  const sectionOf = (id: number, area: NoteArea) => ({
+    projectId: id,
+    area,
+    shownPath: t.shownPathIn(id, area),
     onOpen: t.open,
     query: t.query,
-    active: t.activeSection === id,
-    onActivate: () => t.setActiveSection(id),
+    active: t.activeSection === sectionKey(id, area),
+    onActivate: () => t.setActiveSection(sectionKey(id, area)),
     onCreated: t.onCreated,
   });
+  // このプロジェクトの AI に見せないノートの欄（共通の画面なら共通の分。使えなければ理由の文だけ、分かるまでは出さない）
+  const hiddenFold: NoteSectionFold = { place: "notes", key: `h${projectId}`, defaultOpen: false };
+  const hiddenSection =
+    hidden.state === "unavailable" ? (
+      <NoteSectionNotice title={AI_HIDDEN_NOTES_LABEL} icon={EyeOff} fold={hiddenFold} message={hidden.message} />
+    ) : (
+      hidden.state === "ready" && (
+        <NoteSection {...sectionOf(projectId, "ai_hidden")} title={AI_HIDDEN_NOTES_LABEL} icon={EyeOff} fold={hiddenFold} moveTargets={[]} emptyHint={AI_HIDDEN_NOTES_EMPTY_HINT} showTrash={inCommon} />
+      )
+    );
   const main =
     panel.tabs.length > 0 ? (
       <Panel panel={panel} frame={FIXED_FRAME} />
@@ -71,29 +86,29 @@ export function NoteTab(props: NoteTabProps) {
     );
   return (
     <NoteSplit refreshing={list.loading} onRefresh={t.refresh} query={t.query} onQuery={t.setQuery} main={main}>
-      {/* いちばん上に共通のノート（どのプロジェクトからも同じ中身）、その下にこのプロジェクト */}
+      {/* いちばん上に共通のノート（どのプロジェクトからも同じ中身）、その下にこのプロジェクト（AI に見せないノートはふつうのノートより上） */}
+      {inCommon && hiddenSection}
       {common.state === "unavailable" && <NoteSectionNotice title={COMMON_NOTES_LABEL} icon={Globe} fold={COMMON_FOLD} message={common.message} />}
       {common.state === "ready" && (
         <NoteSection
-          {...sectionOf(common.projectId)}
-          projectId={common.projectId}
+          {...sectionOf(common.projectId, "notes")}
           title={COMMON_NOTES_LABEL}
           icon={Globe}
           fold={COMMON_FOLD}
-          moveTargets={inCommon ? [] : [{ projectId, name: projectName || "このプロジェクト", label: "このプロジェクトのノートへ移す" }]}
+          moveTargets={inCommon ? [] : [{ projectId, area: "notes", name: projectName || "このプロジェクト", label: "このプロジェクトのノートへ移す" }]}
           emptyHint={COMMON_NOTES_EMPTY_HINT}
           showTrash
           {...(inCommon ? { renameRequest: t.renameRequest, onRenameRequestTaken: () => t.setRenameRequest(null) } : {})}
         />
       )}
+      {!inCommon && hiddenSection}
       {!inCommon && (
         <NoteSection
-          {...sectionOf(projectId)}
-          projectId={projectId}
+          {...sectionOf(projectId, "notes")}
           title={projectName || "このプロジェクト"}
           icon={StickyNote}
           fold={{ place: "notes", key: `p${projectId}` }}
-          moveTargets={common.state === "ready" ? [{ projectId: common.projectId, name: COMMON_NOTES_LABEL, label: "共通のノートへ移す" }] : []}
+          moveTargets={common.state === "ready" ? [{ projectId: common.projectId, area: "notes", name: COMMON_NOTES_LABEL, label: "共通のノートへ移す" }] : []}
           emptyHint="まだノートはありません。見出しの ＋ から作るか、チャットの文を右クリックして「ノートに追加」で作れます。"
           renameRequest={t.renameRequest}
           onRenameRequestTaken={() => t.setRenameRequest(null)}

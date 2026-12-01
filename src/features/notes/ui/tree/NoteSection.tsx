@@ -12,6 +12,7 @@ import { NotePlanDialog } from "./NotePlanDialog";
 import { NoteSectionTools } from "./NoteSectionTools";
 import { NoteTrashDialog } from "./NoteTrashDialog";
 import { NoteTree } from "./NoteTree";
+import { showAiHiddenHelp } from "@/features/notes/ui/aiHiddenNotes";
 import { noteListDropProps } from "./noteDrag";
 import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./useNoteSection";
 
@@ -23,6 +24,7 @@ import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./u
  */
 export function NoteSection(props: NoteSectionProps) {
   const { projectId, title, icon, query, onActivate, moveTargets } = props;
+  // AI に見せないノートは AI に関わる操作（AI でフォルダを整理）を出さず、見出しに説明の「？」を出す
   const s = useNoteSection(props);
   const { list, multi, menu, tree, found } = s;
   return (
@@ -48,13 +50,13 @@ export function NoteSection(props: NoteSectionProps) {
         e.preventDefault();
         multi.clear();
       }}
-      {...noteListDropProps({ projectId, onDropInto: s.dropInto, onDropTarget: s.setDropTarget })}
+      {...noteListDropProps({ section: s.section, onDropInto: s.dropInto, onDropTarget: s.setDropTarget })}
     >
       <FoldHead
         look={FOLD_ROW}
         className="note-section-head"
         open={s.fold.open}
-        onToggle={s.fold.toggle}
+        onToggle={s.toggleFold}
         icon={icon}
         label={title}
         title={s.dir}
@@ -68,9 +70,10 @@ export function NoteSection(props: NoteSectionProps) {
               // 開いているものがあればすべて閉じ（もうないフォルダの覚えも外す）、すべて閉じていればすべて開く
               toggle: () => (s.dirs.some((d) => s.folders.open.has(d)) ? s.folders.closeAll() : s.folders.expand(s.dirs)),
             }}
-            onCreate={(kind) => void s.actions.createNote(s.folderForNew(null), kind)}
-            onCreateFolder={() => void s.actions.createFolder(s.folderForNew(null))}
-            onPlan={() => s.setPlanning(true)}
+            onCreate={(kind) => s.createNote(null, kind)}
+            onCreateFolder={() => s.createFolder(null)}
+            onPlan={s.hidden ? null : () => s.setPlanning(true)}
+            onHelp={s.hidden ? () => void showAiHiddenHelp() : null}
             onReveal={canOpenExternal() && list.data?.exists ? () => void s.reveal("") : null}
             onOpenTrash={props.showTrash ? () => s.setTrashOpen(true) : null}
           />
@@ -90,7 +93,7 @@ export function NoteSection(props: NoteSectionProps) {
           <p className="muted small changes-empty">{props.emptyHint}</p>
         ) : (
           <NoteTree
-            projectId={projectId}
+            section={s.section}
             nodes={tree}
             open={s.folders.open}
             onToggle={s.folders.toggle}
@@ -116,7 +119,7 @@ export function NoteSection(props: NoteSectionProps) {
           target={menu.menu.value}
           dir={s.dir}
           onClose={menu.close}
-          onCreate={(node, kind) => void (kind === "folder" ? s.actions.createFolder(s.folderForNew(node)) : s.actions.createNote(s.folderForNew(node), kind))}
+          onCreate={(node, kind) => (kind === "folder" ? s.createFolder(node) : s.createNote(node, kind))}
           onRename={s.startRename}
           onReveal={canOpenExternal() ? (path) => void s.reveal(path) : null}
           onOpenInNewTabs={(paths) => void s.openInNewTabs(paths)}
@@ -134,7 +137,7 @@ export function NoteSection(props: NoteSectionProps) {
   );
 }
 
-/** 欄を使えないとき（共通のノートのフォルダが重なったなど）の欄: 見出しと理由の文だけ（操作は出さない） */
+/** 欄を使えないとき（共通のノート・AI に見せないノートのフォルダが重なったなど）の欄: 見出しと理由の文だけ（操作は出さない） */
 export function NoteSectionNotice({ title, icon, fold, message }: { title: string; icon: LucideIcon; fold: NoteSectionFold; message: string }) {
   const { open, toggle } = useFold(fold.place, fold.key, { defaultOpen: fold.defaultOpen });
   return (

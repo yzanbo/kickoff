@@ -4,6 +4,7 @@ import { popoutPath, type PopoutRoute } from "@/foundation/ui/navigation/popout"
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { SideScope } from "@/features/conversation/ui";
 import { SideNote } from "./SideNote";
+import { areaField, readNoteArea } from "@shared/notes/areas";
 
 type NoteRoute = Extract<PopoutRoute, { kind: "note" }>;
 
@@ -17,8 +18,9 @@ export function NotePopoutPage({ route: opened }: { route: NoteRoute }) {
     () =>
       onWindowMessage("noteMoved", (m) =>
         setShown((now) => {
-          if (now.route.projectId !== m.projectId || !isUnder(now.route.path, m.from)) return now;
-          const next = { ...now.route, projectId: m.toProjectId, path: remapPrefix(now.route.path, m.from, m.to) };
+          if (now.route.projectId !== m.projectId || readNoteArea(now.route.area) !== m.area || !isUnder(now.route.path, m.from)) return now;
+          // ふつうのノートへ動かしたら置き場を URL に書かない（省けば notes）
+          const next = { ...now.route, projectId: m.toProjectId, area: areaField(m.toArea).area, path: remapPrefix(now.route.path, m.from, m.to) };
           writeUrl(next);
           return { route: next, round: now.round + 1 };
         }),
@@ -31,6 +33,7 @@ export function NotePopoutPage({ route: opened }: { route: NoteRoute }) {
         <SideNote
           key={round}
           projectId={route.projectId}
+          area={readNoteArea(route.area)}
           path={route.path}
           chatId={route.chatId ?? null}
           onRenamed={(to) => {

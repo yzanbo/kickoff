@@ -10,7 +10,7 @@ import { TreeView, type TreeRenaming } from "@/foundation/ui/kit/list/TreeView";
 import { useTree } from "@/foundation/ui/kit/list/useTree";
 import { isDraggingNote, useNoteRowDrag } from "./noteDrag";
 import { noteTitle } from "@/features/notes/ui/notePaths";
-import type { NoteDragData } from "./noteMoveModel";
+import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 
 /** 一覧の行で名前を変えているノート・フォルダ（initial: 書き直してもらうときの、前に書いた名前。round: 書き直すたびに増やして欄を作り直す） */
 export interface NoteRenaming {
@@ -23,8 +23,8 @@ export interface NoteRenaming {
 type Modifiers = Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">;
 
 interface Props {
-  /** 木の欄（プロジェクト。ドラッグで運ぶものに添え、ほかの欄へ落とされたら欄の間で動かす） */
-  projectId: number;
+  /** 木の欄（プロジェクトと置き場。ドラッグで運ぶものに添え、ほかの欄へ落とされたら欄の間で動かす） */
+  section: NoteSectionRef;
   nodes: TreeNode[];
   open: ReadonlySet<string>;
   /** フォルダを開く・閉じる（← →） */
@@ -71,11 +71,11 @@ const rowsOf = (nodes: readonly TreeNode[], byPath: Map<string, TreeNode>): Note
  * 押す・Space で開く / 開閉、↑↓←→ で行を移る・開閉する。ダブルクリック・Enter（と右クリックの「名前を変更」・新しく作ったとき）で、
  * 行の名前の所がそのまま入力欄になる（ノートは拡張子を除いた部分を書く）
  */
-export function NoteTree({ projectId, nodes, open, onToggle, onExpand, isSelected, onRowClick, onMenu, onDropInto, dragPaths, dropTarget, onDropTarget, renaming, onStartRename, onRename, onRenameEnd }: Props) {
+export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected, onRowClick, onMenu, onDropInto, dragPaths, dropTarget, onDropTarget, renaming, onStartRename, onRename, onRenameEnd }: Props) {
   const byPath = new Map<string, TreeNode>();
   const roots = rowsOf(nodes, byPath);
   // 行のドラッグ（落とす先の印・閉じたフォルダに重ねて待つと開く。入力欄の上の「ノート」の木と共通）
-  const { rowProps: dragProps } = useNoteRowDrag({ projectId, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget, dragPaths });
+  const { rowProps: dragProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget, dragPaths });
   const tree = useTree<string, NoteRow>({
     roots,
     open: { isOpen: (path) => open.has(path), set: (path, next) => open.has(path) !== next && onToggle(path) },
@@ -115,7 +115,7 @@ export function NoteTree({ projectId, nodes, open, onToggle, onExpand, isSelecte
         ...dragProps(note),
         title: key,
         className: dropTarget ? (key === dropTarget ? "drop-target" : isUnder(key, dropTarget) ? "drop-inside" : undefined) : undefined,
-        "data-drag-source": isDraggingNote(projectId, key) || undefined,
+        "data-drag-source": isDraggingNote(section, key) || undefined,
         onDoubleClick: () => onStartRename(note),
         onContextMenu: (e) => {
           e.stopPropagation();

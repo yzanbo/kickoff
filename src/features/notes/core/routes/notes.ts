@@ -5,7 +5,7 @@ import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
 import type { NoteAiPlanBody, NoteChatBody, NoteCreateBody, NoteFromChatBody, NoteMoveBody, NoteWriteBody } from "@shared/notes/api";
 import { noteKindOf } from "@shared/notes/kinds";
-import { NOTE_AREAS, NOTE_AREA_LABELS } from "@shared/notes/areas";
+import { NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
@@ -22,8 +22,8 @@ import type { NoteTransfer } from "@/features/notes/core/noteTransfer";
 import { MAX_NOTE_SOURCE_CHARS, type createNoteAi } from "@/features/notes/core/noteAi";
 import type { createNoteChat } from "@/features/notes/core/noteChat";
 
-/** HTML のノートのファイルを返す口の前置き（この後ろがノートのフォルダからの相対パス。画面の <base> と同じ） */
-const ASSET_PREFIX = /^\/api\/projects\/[^/]+\/note\/file\//;
+/** HTML のノートのファイルを返す口の前置き（この後ろが置き場のフォルダからの相対パス。画面の <base> と同じ） */
+const ASSET_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/file\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/file\// };
 
 /** ノートの中身の上限（文字） */
 const MAX_NOTE_CHARS = 5_000_000;
@@ -64,6 +64,13 @@ export interface NoteRouteDeps {
 }
 
 export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
+  // HTML のノートが読むファイル（中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける）
+  const asset = (area: NoteArea) => ({
+    run: async ({ projectId: project, raw: c }: { projectId: Project; raw: Parameters<typeof assetResponse>[0] }) => {
+      const file = repoPath.parse(decodeSegments(new URL(c.req.url).pathname.replace(ASSET_PREFIX[area], "")));
+      return assetResponse(c, file, await notes.asset(project, file, area));
+    },
+  });
   return implement(notesContract, {
     context: { projectId: projectParam, "*": rawRest },
     "GET /api/notes/defaults": {
@@ -82,13 +89,8 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, com
     "GET /api/notes/search": { query: z.object({ q: z.string().max(200).default("") }), run: ({ query }) => notes.search(query.q) },
     "GET /api/projects/:projectId/notes": { query: z.object({ area }), run: ({ projectId: project, query }) => notes.list(project, query.area) },
     "GET /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: ({ projectId: project, query }) => notes.read(project, query.path, query.area) },
-    // 中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける
-    "GET /api/projects/:projectId/note/file/*": {
-      run: async ({ projectId: project, raw: c }) => {
-        const file = repoPath.parse(decodeSegments(new URL(c.req.url).pathname.replace(ASSET_PREFIX, "")));
-        return assetResponse(c, file, await notes.asset(project, file));
-      },
-    },
+    "GET /api/projects/:projectId/note/file/*": asset("notes"),
+    "GET /api/projects/:projectId/note/ai-hidden/file/*": asset("ai_hidden"),
     "PUT /api/projects/:projectId/note": { body: writeSchema, run: ({ projectId: project, body }) => notes.write(project, body.path, body.content, body.base_hash, body.area) },
     "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area) },
     "POST /api/projects/:projectId/notes/move": {

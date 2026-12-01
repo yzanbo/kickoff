@@ -1,17 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canDropNotes, createOncePerMove, crossMoves, foldersAfterTransfer, noteMoveKey } from "./noteMoveModel";
+import { canDropNotes, canTransferNotes, createOncePerMove, crossMoves, foldersAfterTransfer, noteMoveKey } from "./noteMoveModel";
+
+const notes = (projectId: number) => ({ projectId, area: "notes" }) as const;
+const hidden = (projectId: number) => ({ projectId, area: "ai_hidden" }) as const;
 
 test("canDropNotes: 同じ欄では自分自身・自分の中・いまあるフォルダへ落とせず、ほかの欄からはどのフォルダへも落とせる", () => {
-  const same = { projectId: 1, paths: ["設計", "メモ.md"] };
-  assert.equal(canDropNotes(same, 1, "設計"), false);
-  assert.equal(canDropNotes(same, 1, "設計/DB"), false);
-  assert.equal(canDropNotes({ projectId: 1, paths: ["設計/DB.md"] }, 1, "設計"), false);
-  assert.equal(canDropNotes({ projectId: 1, paths: ["設計/DB.md"] }, 1, ""), true);
-  assert.equal(canDropNotes(same, 2, "設計"), true);
-  assert.equal(canDropNotes(same, 2, ""), true);
+  const same = { ...notes(1), paths: ["設計", "メモ.md"] };
+  assert.equal(canDropNotes(same, notes(1), "設計"), false);
+  assert.equal(canDropNotes(same, notes(1), "設計/DB"), false);
+  assert.equal(canDropNotes({ ...notes(1), paths: ["設計/DB.md"] }, notes(1), "設計"), false);
+  assert.equal(canDropNotes({ ...notes(1), paths: ["設計/DB.md"] }, notes(1), ""), true);
+  assert.equal(canDropNotes(same, notes(2), "設計"), true);
+  assert.equal(canDropNotes(same, notes(2), ""), true);
   // 何を運んでいるか分からないとき（ほかのウィンドウから）は落とせることにする
-  assert.equal(canDropNotes(null, 1, "設計"), true);
+  assert.equal(canDropNotes(null, notes(1), "設計"), true);
+});
+
+test("canTransferNotes: ふつうのノートどうしはどの欄へも、AI に見せないノートはほかのプロジェクトへ動かさない", () => {
+  assert.equal(canTransferNotes(notes(1), notes(2)), true);
+  assert.equal(canTransferNotes(hidden(1), hidden(2)), false);
+  assert.equal(canDropNotes({ ...hidden(1), paths: ["a.md"] }, hidden(2), ""), false);
+  // 同じ欄の中は AI に見せないノートでも動かせる
+  assert.equal(canDropNotes({ ...hidden(1), paths: ["a.md"] }, hidden(1), "設計"), true);
 });
 
 test("crossMoves: フォルダとその中を両方選んでいればフォルダだけを、行き先のフォルダの下の同じ名前へ", () => {
@@ -26,6 +37,9 @@ test("foldersAfterTransfer: 元の欄からは動かしたものと中を外し�
   const next = foldersAfterTransfer(["設計", "設計/DB", "日記"], ["受け取り"], "設計", "受け取り/a/設計");
   assert.deepEqual(next.from, ["日記"]);
   assert.deepEqual(next.to, ["受け取り", "受け取り/a/設計", "受け取り/a/設計/DB", "受け取り/a"]);
+  // 覚えのパスは置き場を含めた noteKeyPath。AI に見せないノートの根（.ai_hidden）は開くフォルダに入れない
+  const hiddenNext = foldersAfterTransfer([".ai_hidden/控え", ".ai_hidden/控え/x"], [], ".ai_hidden/控え", ".ai_hidden/受け/控え");
+  assert.deepEqual(hiddenNext.to, [".ai_hidden/受け/控え", ".ai_hidden/受け/控え/x", ".ai_hidden/受け"]);
 });
 
 test("createOncePerMove: 同じ動かしを画面の操作の直後とコアの知らせから受けても、先の 1 回だけ通す（違う動かしは別々に通す）", () => {

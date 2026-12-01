@@ -181,7 +181,7 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
           />
           {active && <DbBreadcrumb tab={active} connection={byId.get(active.connection_id)} narrow={narrow} onOverlay={() => setOverlay(true)} />}
           <div className="db-tab-body">
-            <DbTabPages tabs={tabs} state={state} connectionOf={(id) => byId.get(id)} update={update} note={(path, onRenamed) => <SideNote projectId={projectId} path={path} chatId={null} noteTabButton onRenamed={onRenamed} />} />
+            <DbTabPages tabs={tabs} state={state} connectionOf={(id) => byId.get(id)} update={update} note={(path, onRenamed) => <SideNote projectId={projectId} area="notes" path={path} chatId={null} noteTabButton onRenamed={onRenamed} />} />
             {!active && connections.data && (
               <DbHome
                 projectId={projectId}

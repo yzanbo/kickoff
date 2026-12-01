@@ -1,6 +1,6 @@
 /**
  * タブに入れる、上の機能の値の型（panel は中身を見ずに渡すだけ）。持ち主の機能が declare module で足す:
- * attachment = 新しい子チャットの入力欄に初めに入れる添付（chat の Attachment）
+ * attachment = 新しい子チャットの入力欄に初めに入れる添付（chat の Attachment）/ noteArea = ノートの置き場（notes。ふつうのノートは省く）
  */
 export interface PanelTabValues {}
 type ValueOf<K extends string> = K extends keyof PanelTabValues ? PanelTabValues[K] : never;
@@ -37,8 +37,8 @@ export type PanelTab =
    * staged: 変更の一覧から開いた差分（ステージ済みか。なければ中身）。line: 検索の行から開いたときの行。edit: 差分を見ながら編集する。focus: 開いたら編集の部品にピントを置く
    */
   | { key: string; kind: "projectFile"; projectId: number; path: string; staged?: boolean; line?: number; edit?: boolean; focus?: boolean }
-  /** チャットの画面の右の欄に開いた、プロジェクトのノート（自動で保存）。chatId: どのチャットの右の欄か。path: ノートのフォルダからの相対パス */
-  | { key: string; kind: "note"; chatId: number | null; projectId: number; path: string }
+  /** チャットの画面の右の欄に開いた、プロジェクトのノート。chatId: どのチャットの右の欄か。area: 置き場（省けば notes）。path: 置き場のフォルダからの相対パス */
+  | { key: string; kind: "note"; chatId: number | null; projectId: number; area?: ValueOf<"noteArea">; path: string }
   /**
    * チャットの画面の右の欄に開いた子チャット（孫・ひ孫も、いちばん上の親の右の欄に開く）。chatId: どのチャットの右の欄か（いちばん上の親）。
    * childId: 子チャット。title: タブに出す名前（開いたときの名前。中身が読み込んだら最新にする）

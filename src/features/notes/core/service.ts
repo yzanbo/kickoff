@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
-import type { NoteArea } from "@shared/notes/areas";
+import { areaField, type NoteArea } from "@shared/notes/areas";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -55,9 +55,6 @@ interface NoteServiceOptions {
   /** AI に見せないノートを使えない理由（使えるなら null。aiHiddenNotes.ts） */
   hiddenUnavailable(): AiHiddenNotesUnavailable | null;
 }
-
-/** 知らせに付ける置き場（ふつうのノートは省く。省けば notes と読む決まり） */
-const areaField = (area: NoteArea) => (area === "notes" ? {} : { area });
 
 export class NoteService {
   private readonly moved: ((e: NoteMoved) => void)[] = [];
@@ -148,9 +145,9 @@ export class NoteService {
   }
 
   /** ノートのフォルダのファイルの中身そのもの（HTML のノートが相対パスで読む CSS・画像など。なければ 404・大きすぎれば 400） */
-  async asset(project: Project, file: string): Promise<Buffer> {
-    // リンクをたどった先も、ノートのフォルダの中だけにする
-    return noteFiles(await this.existingDir(project)).asset(file);
+  async asset(project: Project, file: string, area: NoteArea = "notes"): Promise<Buffer> {
+    // リンクをたどった先も、置き場のフォルダの中だけにする
+    return noteFiles(await this.existingDir(project, false, area)).asset(file);
   }
 
   /** ノートを保存する（開いたときの指紋 baseHash といまの中身が違えば 409。null なら上書き） */

@@ -1,5 +1,5 @@
 import "./AllNotesPage.css";
-import { Globe, StickyNote } from "lucide-react";
+import { EyeOff, Globe, StickyNote } from "lucide-react";
 import { UnsavedSurfaceContext } from "@/foundation/ui/document/unsaved";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
@@ -10,6 +10,7 @@ import { NoteSplit } from "@/features/notes/ui/tree/NoteSplit";
 import { ALL_NOTES_SURFACE } from "./allNotesLeave";
 import { ALL_NOTES_FOLD_PLACE, allNotesFoldKey, allNotesMoveTargets } from "./allNotesModel";
 import { useAllNotesPage } from "./useAllNotesPage";
+import { AI_HIDDEN_NOTES_EMPTY_HINT, AI_HIDDEN_NOTES_LABEL } from "@/features/notes/ui/aiHiddenNotes";
 
 /** 右の欄は画面そのものなので、閉じる・幅を変えるなどの道具を出さない */
 const FIXED_FRAME: PanelFrame = { fixed: true };
@@ -17,11 +18,12 @@ const FIXED_FRAME: PanelFrame = { fixed: true };
 /**
  * 全ノート（左のサイドバーの「全ノート」）: いちばん上に「共通のノート」（どのプロジェクトにも属さないノート）、その下にプロジェクトごとのノートの欄を
  * サイドバーと同じ順に並べ（初めはプロジェクトの欄を閉じ、開いた欄だけが一覧を読む）、右に開いたノートをタブで並べる（ノートのタブと同じ部品）。
+ * それぞれのふつうのノートの欄のすぐ上に、その「AI に見せないノート」の欄（初めは閉じる。使えなければいちばん上に理由の文だけ）。
  * 欄の間はドラッグ・右クリックの「〜へ移す」で、ノートのチャットごと移せる。いまのプロジェクトはないので、周り（右サイドバー・下のパネル・⌘N）は全プロジェクトの画面と同じ扱い
  */
 export function AllNotesPage() {
   const t = useAllNotesPage();
-  const { common, panel, sections } = t;
+  const { common, hidden, panel, sections } = t;
   return (
     <div className="page page-wide page-board all-notes-page">
       <header className="page-header project-header">
@@ -51,24 +53,29 @@ export function AllNotesPage() {
               )
             }
           >
+            {hidden.state === "unavailable" && (
+              <NoteSectionNotice title={AI_HIDDEN_NOTES_LABEL} icon={EyeOff} fold={{ place: ALL_NOTES_FOLD_PLACE, key: allNotesFoldKey(0, true, "ai_hidden") }} message={hidden.message} />
+            )}
             {common.state === "unavailable" && (
-              <NoteSectionNotice title={COMMON_NOTES_LABEL} icon={Globe} fold={{ place: ALL_NOTES_FOLD_PLACE, key: allNotesFoldKey(0, true) }} message={common.message} />
+
+              <NoteSectionNotice title={COMMON_NOTES_LABEL} icon={Globe} fold={{ place: ALL_NOTES_FOLD_PLACE, key: allNotesFoldKey(0, true, "notes") }} message={common.message} />
             )}
             {sections.map((s) => (
               <NoteSection
-                key={s.projectId}
+                key={t.sectionKey(s.projectId, s.area)}
                 projectId={s.projectId}
+                area={s.area}
                 title={s.title}
-                icon={s.common ? Globe : StickyNote}
+                icon={s.area === "ai_hidden" ? EyeOff : s.common ? Globe : StickyNote}
                 fold={{ place: ALL_NOTES_FOLD_PLACE, key: s.foldKey, defaultOpen: s.defaultOpen }}
-                shownPath={t.shownPathIn(s.projectId)}
+                shownPath={t.shownPathIn(s.projectId, s.area)}
                 onOpen={t.open}
                 query={t.query}
-                active={t.activeSection === s.projectId}
-                onActivate={() => t.setActiveSection(s.projectId)}
+                active={t.activeSection === t.sectionKey(s.projectId, s.area)}
+                onActivate={() => t.setActiveSection(t.sectionKey(s.projectId, s.area))}
                 onCreated={t.onCreated}
-                moveTargets={allNotesMoveTargets(sections, s.projectId)}
-                emptyHint={s.common ? COMMON_NOTES_EMPTY_HINT : "まだノートはありません。見出しの ＋ から作れます。"}
+                moveTargets={allNotesMoveTargets(sections, s)}
+                emptyHint={s.area === "ai_hidden" ? AI_HIDDEN_NOTES_EMPTY_HINT : s.common ? COMMON_NOTES_EMPTY_HINT : "まだノートはありません。見出しの ＋ から作れます。"}
                 showTrash={s.common}
               />
             ))}

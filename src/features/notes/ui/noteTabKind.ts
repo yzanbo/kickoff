@@ -4,18 +4,19 @@ import { baseName } from "@/foundation/ui/lib/format";
 import { defineTabKind } from "@/features/panel/ui";
 import { confirmLeaveNote } from "./noteLeave";
 import { NotePage, type NoteTab } from "./noteTabPage";
+import { areaField, areaOrNotes, NOTE_AREA_LABELS } from "@shared/notes/areas";
 
 export const noteTabKind = defineTabKind<NoteTab>({
   id: "note",
   icon: StickyNote,
   badge: "ノート",
   label: (t) => baseName(t.path),
-  hint: (t) => `ノート: ${t.path}`,
+  hint: (t) => `${NOTE_AREA_LABELS[areaOrNotes(t.area)]}: ${t.path}`,
   projectOf: (t) => t.projectId,
   // 開いたチャットを消したら閉じる（チャットごとの欄なので、欄ごと使われなくなる）。ノートのタブの右（notes）で開いたものはチャットなし
   ownerChatId: (t) => t.chatId,
   // 保存していない書きかけがあれば保存するかを聞く
-  confirmClose: (t) => confirmLeaveNote(t.projectId, t.path),
-  popout: (t) => ({ route: { kind: "note", projectId: t.projectId, path: t.path, ...(t.chatId !== null ? { chatId: t.chatId } : {}) }, title: `${baseName(t.path)} — ノート` }),
+  confirmClose: (t) => confirmLeaveNote(t.projectId, areaOrNotes(t.area), t.path),
+  popout: (t) => ({ route: { kind: "note", projectId: t.projectId, ...areaField(areaOrNotes(t.area)), path: t.path, ...(t.chatId !== null ? { chatId: t.chatId } : {}) }, title: `${baseName(t.path)} — ノート` }),
   Page: NotePage,
 });

@@ -7,7 +7,7 @@ import { EventEmitter } from "node:events";
 import { test, vi } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { setup } from "@/app/core/testing/testServer";
+import { AUTH, setup } from "@/app/core/testing/testServer";
 import { until } from "@/app/core/testing/testCore";
 import { chatOf } from "@/features/chat/core/testing";
 
@@ -201,4 +201,16 @@ test("AI に見せないノート: ゴミ箱に入れると AI に読ませな�
   await trashBin.sweep();
   assert.equal(fs.existsSync(path.join(place, again)), false);
   assert.equal((await api("GET /api/projects/:projectId/trash", { params })).body.some((item) => item.id === again), false);
+});
+
+test("AI に見せないノート: HTML のノートが読むファイルは別の口（…/note/ai-hidden/file/*）で、ふつうのノートの口からは読めない", async () => {
+  const { app, api, project } = setup({ features: FEATURES });
+  const params = { projectId: project.id };
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "資料/見た目.css", content: "body { color: red }", ...HIDDEN } });
+  const get = (prefix: string) => app.request(`/api/projects/${project.id}/${prefix}/${encodeURIComponent("資料")}/${encodeURIComponent("見た目.css")}`, { headers: AUTH });
+  const css = await get("note/ai-hidden/file");
+  assert.equal(css.status, 200);
+  assert.equal(css.headers.get("content-security-policy"), "sandbox");
+  assert.equal(await css.text(), "body { color: red }");
+  assert.equal((await get("note/file")).status, 404);
 });

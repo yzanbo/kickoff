@@ -26,6 +26,8 @@ export const notesContract = {
   "GET /api/projects/:projectId/note": route<never, FileContent, PathQuery & AreaQuery>(device),
   /** HTML のノートが相対パスで読むファイル（CSS・画像・フォント。画面は <base> をここに向ける） */
   "GET /api/projects/:projectId/note/file/*": raw(device),
+  /** 同じく AI に見せないノートのもの（相対パスは <base> のパスで解くので、置き場をクエリでなくパスに入れる） */
+  "GET /api/projects/:projectId/note/ai-hidden/file/*": raw(device),
   /** ノートを保存する（開いたときの指紋 base_hash といまの中身が違えば 409。null なら上書き） */
   "PUT /api/projects/:projectId/note": route<NoteWriteBody, SavedFile>(device),
   /** 新しいノート・フォルダ（同じ名前があれば 409。途中のフォルダも作る） */

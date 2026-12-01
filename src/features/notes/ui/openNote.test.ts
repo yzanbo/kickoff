@@ -23,12 +23,16 @@ for (const [name, at, want] of cases) {
 
 // チャットからでなくノートを開く先（全ノートの画面・プロジェクトの画面・全プロジェクトの画面 × 共通のノートか）
 const showCases: [string, Parameters<typeof noteShowPlace>, NoteShowPlace][] = [
-  ["全ノートの画面ならふつうのノートもその中", ["allNotes", false], "allNotes"],
-  ["全ノートの画面なら共通のノートもその中", ["allNotes", true], "allNotes"],
-  ["プロジェクトを見ていればふつうのノートはそのプロジェクトのノートのタブ", ["project", false], "project"],
-  ["プロジェクトを見ていれば共通のノートは見ているプロジェクトのノートのタブ", ["project", true], "host"],
-  ["全プロジェクトの画面ならふつうのノートはそのプロジェクトのノートのタブ", ["none", false], "project"],
-  ["全プロジェクトの画面なら共通のノートは全ノートの画面", ["none", true], "allNotes"],
+  ["全ノートの画面ならふつうのノートもその中", ["allNotes", false, "notes"], "allNotes"],
+  ["全ノートの画面なら共通のノートもその中", ["allNotes", true, "notes"], "allNotes"],
+  ["プロジェクトを見ていればふつうのノートはそのプロジェクトのノートのタブ", ["project", false, "notes"], "project"],
+  ["プロジェクトを見ていれば共通のノートは見ているプロジェクトのノートのタブ", ["project", true, "notes"], "host"],
+  ["全プロジェクトの画面ならふつうのノートはそのプロジェクトのノートのタブ", ["none", false, "notes"], "project"],
+  ["全プロジェクトの画面なら共通のノートは全ノートの画面", ["none", true, "notes"], "allNotes"],
+  ["全ノートの画面なら AI に見せないノートもその中", ["allNotes", false, "ai_hidden"], "allNotes"],
+  ["AI に見せないノートは ?note= を使わず、そのプロジェクトのノートのタブの右の欄に直に開く", ["none", false, "ai_hidden"], "host"],
+  ["共通の AI に見せないノートは、プロジェクトを見ていればそのノートのタブ", ["project", true, "ai_hidden"], "host"],
+  ["共通の AI に見せないノートは、見ていなければ全ノートの画面", ["none", true, "ai_hidden"], "allNotes"],
 ];
 
 for (const [name, args, want] of showCases) {

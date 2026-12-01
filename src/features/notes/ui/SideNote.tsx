@@ -4,6 +4,7 @@ import { useNoteList } from "./store";
 import { confirmLeaveNote } from "./noteLeave";
 import { NoteView } from "@/features/notes/ui/document/NoteView";
 import { openInNoteTab } from "./openNote";
+import type { NoteArea } from "@shared/notes/areas";
 
 /**
  * チャットの画面の右の欄・別ウィンドウで開いたノート（ノートのタブの右と同じ。⌘S で保存）。
@@ -12,19 +13,21 @@ import { openInNoteTab } from "./openNote";
  */
 export function SideNote({
   projectId,
+  area,
   path: opened,
   chatId,
   onRenamed,
   noteTabButton = false,
 }: {
   projectId: number;
+  area: NoteArea;
   path: string;
   chatId: number | null;
   onRenamed?: (path: string) => void;
   /** 見出しに「ノートのタブで開く」を出す（DB クライアントの手順ノートのタブ） */
   noteTabButton?: boolean;
 }) {
-  const list = useNoteList(projectId);
+  const list = useNoteList(projectId, true, area);
   const [path, setPath] = useState(opened);
   if (!list.data) return <div className="page muted">{list.error ?? "読み込み中…"}</div>;
   return (
@@ -32,16 +35,17 @@ export function SideNote({
       <NoteView
         key={path}
         projectId={projectId}
+        area={area}
         path={path}
         dir={list.data.dir}
         attachTo={chatId}
-        onOpenInNoteTab={noteTabButton ? () => openInNoteTab(projectId, path) : undefined}
+        onOpenInNoteTab={noteTabButton ? () => openInNoteTab(projectId, area, path) : undefined}
         onRenamed={(to) => {
           setPath(to);
           onRenamed?.(to);
         }}
         onOpenNote={(to) =>
-          void confirmLeaveNote(projectId, path).then((ok) => {
+          void confirmLeaveNote(projectId, area, path).then((ok) => {
             if (!ok) return;
             setPath(to);
             onRenamed?.(to);

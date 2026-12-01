@@ -1,11 +1,11 @@
-import { ChevronsDownUp, ChevronsUpDown, Ellipsis, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2 } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, CircleHelp, Ellipsis, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2 } from "lucide-react";
 import type { NoteKind } from "@shared/notes/kinds";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 
 /**
- * ノートの欄の見出しの右の操作: 新しいノート（Markdown / HTML を選ぶメニュー）・新しいフォルダと、あまり使わないものをまとめた「…」
+ * ノートの欄の見出しの右の操作: 新しいノート（Markdown / HTML を選ぶメニュー）・新しいフォルダ・説明の「？」（AI に見せないノートだけ）と、あまり使わないものをまとめた「…」
  * （AI でフォルダを整理・フォルダをすべて閉じる / 開く・Finder で開く・欄のゴミ箱。取り直しは一覧のいちばん上の見出しで、すべての欄をまとめて）。欄がいくつも並ぶので、見出しには押すことの多い 2 つだけを出す。
  * すべて閉じる / 開くは 1 つの項目で、開いているフォルダがあれば閉じる、すべて閉じていれば開く（サイドバーの「すべてのプロジェクトを閉じる / 開く」と同じ）
  */
@@ -16,6 +16,7 @@ export function NoteSectionTools({
   onCreate,
   onCreateFolder,
   onPlan,
+  onHelp,
   onReveal,
   onOpenTrash,
 }: {
@@ -26,7 +27,10 @@ export function NoteSectionTools({
   folds: { hasFolders: boolean; anyOpen: boolean; toggle: () => void };
   onCreate: (kind: NoteKind) => void;
   onCreateFolder: () => void;
-  onPlan: () => void;
+  /** AI でフォルダを整理（AI に見せないノートは AI に名前を渡さないので null） */
+  onPlan: (() => void) | null;
+  /** 欄の説明を開く（AI に見せないノート。ほかは null） */
+  onHelp: (() => void) | null;
   /** 欄のフォルダを Finder で開く（Mac のアプリでなければ null） */
   onReveal: (() => void) | null;
   /** 欄のゴミ箱を開く（共通のノートだけ。ほかは null） */
@@ -47,6 +51,7 @@ export function NoteSectionTools({
         onClick={(e) => newMenu.toggle(e)}
       />
       <IconButton icon={FolderPlus} iconSize={14} label={`新しいフォルダ（${title}）`} onClick={onCreateFolder} />
+      {onHelp && <IconButton icon={CircleHelp} iconSize={14} label={`${title}とは`} onClick={onHelp} />}
       <IconButton icon={Ellipsis} iconSize={14} label={`ほかの操作（${title}）`} className="note-more-button" aria-haspopup="menu" aria-expanded={moreMenu.isOpen} onClick={(e) => moreMenu.toggle(e)} />
       {newMenu.menu && (
         <PopupMenu at={newMenu.menu.at} label="新しいノート" onClose={newMenu.close} ignore=".note-new-button">
@@ -60,9 +65,11 @@ export function NoteSectionTools({
       )}
       {moreMenu.menu && (
         <PopupMenu at={moreMenu.menu.at} label={`${title}の操作`} onClose={moreMenu.close} ignore=".note-more-button">
-          <MenuItem disabled={!hasNotes} onSelect={onPlan}>
-            <Sparkles size={14} /> AI でフォルダを整理（案を見て、選んだものだけ動かす）
-          </MenuItem>
+          {onPlan && (
+            <MenuItem disabled={!hasNotes} onSelect={onPlan}>
+              <Sparkles size={14} /> AI でフォルダを整理（案を見て、選んだものだけ動かす）
+            </MenuItem>
+          )}
           <MenuItem disabled={!folds.hasFolders} onSelect={folds.toggle}>
             {folds.anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />} {foldLabel}
           </MenuItem>

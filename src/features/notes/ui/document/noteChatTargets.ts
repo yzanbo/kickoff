@@ -14,6 +14,10 @@ import { openSeededChat } from "@/features/chatPanel/ui";
 import { viewedUserProject } from "@/features/notes/ui/commonNotes";
 import { isCommonProjectId } from "@/features/projects/ui";
 import { noteChatStartChoices, noteChatStartOf } from "./noteChatStartModel";
+import type { NoteArea } from "@shared/notes/areas";
+
+/** 足す先のないとき（AI に見せないノート） */
+const NO_TARGETS: NoteChatTargets = { chats: [], newChat: null };
 
 /**
  * 足す先ごとの口: 選んでいれば、ファイルのフルパスと行番号付きの引用を足し、なければノート全体の写しを札で足す（AI は保存したファイルを読むので、
@@ -21,10 +25,12 @@ import { noteChatStartChoices, noteChatStartOf } from "./noteChatStartModel";
  * ノートのチャットに足すときは、その欄を開く（openNoteChat）。newChat は選んだ文の引用を入れた新しいチャットを、ノートのプロジェクトのチャットのパネルに開く
  * （共通のノートは、プロジェクトを見ていればそのプロジェクトか共通かを聞き、見ていなければ共通。本体・グループなしから。作成先・作業場所・グループは
  * 新しいチャットの見出しで選び直せる。送るのは自分で）。
+ * AI に見せないノート（area が ai_hidden）は、どこにも足さない（足す先も新しいチャットもない。AI に中身を渡さないため）。
  * 中で hook は使わないが、ノートのチャットの欄の ref を受け取るので hook の名前にする（React Compiler は、ふつうの関数に ref を渡すと描く中で読むとみなして部品を最適化から外す）
  */
 export function useNoteChatTargets({
   projectId,
+  area,
   file,
   path,
   attachTo,
@@ -33,6 +39,7 @@ export function useNoteChatTargets({
   openNoteChat,
 }: {
   projectId: number;
+  area: NoteArea;
   /** ノートのファイルのフルパス */
   file: string;
   /** ノートのフォルダからのパス（ノートの添付） */
@@ -42,6 +49,7 @@ export function useNoteChatTargets({
   noteChat: MutableRefObject<NoteChatHandle | null>;
   openNoteChat: () => void;
 }): NoteChatTargets {
+  if (area === "ai_hidden") return NO_TARGETS;
   const savedForAttach = async () => {
     if (await save()) return true;
     void alert("チャットに追加できませんでした", "ノートを保存できなかったので、追加しませんでした（ほかで変わっていれば、上の案内で読み直すか上書きしてから追加してください）。");

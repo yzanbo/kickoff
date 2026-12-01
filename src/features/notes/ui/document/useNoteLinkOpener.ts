@@ -8,11 +8,13 @@ import { useNoteList } from "@/features/notes/ui/store";
 import type { NoteLinkOpener } from "./linkTooltip";
 import { noteLinkTarget } from "./noteLinkTarget";
 import { noteAssetBase } from "./htmlPage";
+import type { NoteArea } from "@shared/notes/areas";
 
 const MISSING = "リンク先が見つかりません";
 
-export function useNoteLinkOpener({ projectId, path, dir, onOpenNote }: { projectId: number; path: string; dir: string; onOpenNote: (path: string) => void }) {
-  const list = useNoteList(projectId);
+export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { projectId: number; area: NoteArea; path: string; dir: string; onOpenNote: (path: string) => void }) {
+  // リンク先は同じ置き場の中（AI に見せないノートのリンクは AI に見せないノートのフォルダの中）
+  const list = useNoteList(projectId, true, area);
   const link = useLinkOpener();
   const entryOf = (to: string) => list.data?.entries.find((e) => e.path === to);
   /** ノートのフォルダの中を開く（ノートはそのノート・フォルダとノートでないファイルは Finder で表示） */
@@ -56,9 +58,9 @@ export function useNoteLinkOpener({ projectId, path, dir, onOpenNote }: { projec
     (src: string) => {
       const target = noteLinkTarget(src, path);
       if (target.kind !== "note" && target.kind !== "file") return null;
-      return `${noteAssetBase(location.origin, projectId, "")}${target.path.split("/").map(encodeURIComponent).join("/")}`;
+      return `${noteAssetBase(location.origin, projectId, area, "")}${target.path.split("/").map(encodeURIComponent).join("/")}`;
     },
-    [projectId, path],
+    [projectId, area, path],
   );
   return { opener, openInNotes, imageUrl };
 }

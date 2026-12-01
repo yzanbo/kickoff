@@ -37,21 +37,23 @@ export function NoteChipSection({
   const list = useNoteList(projectId);
   const tree = buildNoteFileTree(list.data?.entries ?? []);
   // 開いているフォルダは、ノートのタブの木と同じものを覚える（どちらで開け閉めしても、もう一方も同じになる）
-  const folders = useNoteFolders(projectId);
+  const folders = useNoteFolders(projectId, "notes");
   // ドラッグを重ねている落とす先のフォルダ（"" は根 = 欄ごと示す。null は重ねていない）
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   // 動かすのはノートのタブと同じ操作（開いているノートの書きかけは動かす前に聞き、ノートのタブで選んでいるノート・開いているフォルダを付け替える）
-  const actions = useNoteActions(projectId, {
-    beforeChange: (path) => confirmLeaveNotesUnder(projectId, path),
-    onMoved: (from, to) => followMovedNote(projectId, from, to),
+  // AI に見せないノートは入力欄の上に出さない（AI に渡す操作の手前なので、ふつうのノートだけ）
+  const section = { projectId, area: "notes" } as const;
+  const actions = useNoteActions(projectId, "notes", {
+    beforeChange: (path) => confirmLeaveNotesUnder(projectId, "notes", path),
+    onMoved: (from, to) => followMovedNote({ ...section, from, to }),
   });
-  const dropInto = (drag: NoteDragData, folder: string) => dropNotes(projectId, actions.moveAllInto, drag, folder);
+  const dropInto = (drag: NoteDragData, folder: string) => dropNotes(section, actions.moveAllInto, drag, folder);
   const dirs = folderPaths(tree);
   if (tree.length === 0) return null;
   const allOpen = dirs.every((d) => folders.open.has(d));
   const anyOpen = dirs.some((d) => folders.open.has(d));
   return (
-    <div className={cx("note-chip-list", dropTarget === "" && "drop-target")} {...noteListDropProps({ projectId, onDropInto: dropInto, onDropTarget: setDropTarget })}>
+    <div className={cx("note-chip-list", dropTarget === "" && "drop-target")} {...noteListDropProps({ section, onDropInto: dropInto, onDropTarget: setDropTarget })}>
       <div className="note-chip-section-head">
         <span className="note-chip-section-name">{title}</span>
         {dirs.length > 0 && (
