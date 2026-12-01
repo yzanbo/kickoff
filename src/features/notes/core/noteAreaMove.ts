@@ -1,7 +1,7 @@
 // 同じプロジェクトの中で、ふつうのノート ⇔ AI に見せないノートへ動かす（POST …/notes/move の to_area）。
 // 入れるとき: AI に見せないノートはノートのチャットを持てないので、そのノート（フォルダなら中のノート）のノートのチャットを、選んだ扱い（一緒にゴミ箱へ /
 // ふつうのチャットとして残す）でノートから外す。扱いを選んでいなければ、ファイルを動かす前に 409（印 NOTE_CHATS_CHOICE_REQUIRED。画面が聞いてから送り直す）。
-// 作業中のチャットがあれば 409（ノートが AI の読めない場所へ移るのに、チャットの AI が作業を続けるため）。外の画像の許可もふつうのノートのパスで覚えているので忘れる。
+// 作業中のチャットがあれば 409（ノートが AI の読めない場所へ移るのに、チャットの AI が作業を続けるため）。外せなければファイルを元に戻す。外の画像の許可もふつうのノートのパスで覚えているので忘れる。
 // 出すとき: ノートのチャットはないので、そのまま動かす（AI が読めるようになることは画面が確かめる）
 import { NOTE_AREA_LABELS, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats, type NoteArea } from "@shared/notes/areas";
 import type { NoteRef } from "@shared/notes/types";
@@ -35,7 +35,15 @@ export function createNoteAreaMove(d: NoteAreaMoveDeps): NoteAreaMove {
     }
     await d.notes.moveBetweenAreas(project, from, fromArea, to, toArea);
     if (hiding) {
-      if (noteChats) d.noteChats.unlink(project.id, from, noteChats);
+      if (noteChats) {
+        try {
+          d.noteChats.unlink(project.id, from, noteChats);
+        } catch (e) {
+          // 外せなければファイルを元の置き場へ戻す（ノートのチャットが AI の読めない場所のノートを指したままにしない。欄の間の移動と同じ考え）
+          await d.notes.moveBetweenAreas(project, to, toArea, from, fromArea).catch(() => {});
+          throw e;
+        }
+      }
       d.forgetImages(project.id, from);
     }
     return { path: to };
