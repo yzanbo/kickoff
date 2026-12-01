@@ -1,8 +1,7 @@
 // メニューバーの材料（MenubarSnapshot）を作り、変わったときだけ知らせる。メインには画面がないとき（窓を全部閉じた）も数と一覧が要るので、
 // 画面で数える Dock と違い、コアが作ってメインへ渡す（送るのはコアのプロセスの入口 hostRun.ts）
 import type { Approval } from "@shared/chat/approvalTypes";
-import { approvalIndex, chatStateOf } from "@shared/chat/stateCounts";
-import { boardColumnOf } from "@shared/chat/state";
+import { approvalIndex, countedColumnOf } from "@shared/chat/stateCounts";
 import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { MenubarPrefs, MenubarProject, MenubarSnapshot } from "@shared/notifications/menubar";
@@ -27,8 +26,8 @@ export interface MenubarInput {
 }
 
 /**
- * 材料を作る（純粋）。数えるのは Dock と同じく、アーカイブしていないプロジェクト（共通も）のアーカイブしていないチャットで、
- * 状態は stateCounts と同じ決め方（失敗は見るまで未読）。プロジェクトはサイドバーと同じく共通を先頭にする
+ * 材料を作る（純粋）。数えるのは Dock と同じく、アーカイブしていないプロジェクト（共通も）のチャットで、
+ * 状態は stateCounts と同じ決め方 countedColumnOf（失敗は見るまで未読）。プロジェクトはサイドバーと同じく共通を先頭にする
  */
 export function menubarSnapshotOf(input: MenubarInput): MenubarSnapshot {
   const live = input.projects.filter(isActiveProject);
@@ -36,9 +35,8 @@ export function menubarSnapshotOf(input: MenubarInput): MenubarSnapshot {
   const ids = new Set(projects.map((p) => p.id));
   const pending = approvalIndex(input.approvals);
   const chats = input.chats.flatMap((chat) => {
-    if (chat.archived_at || !ids.has(chat.project_id)) return [];
-    const column = boardColumnOf(chatStateOf(chat, pending));
-    return column === "read" ? [] : [{ id: chat.id, title: chat.title, projectId: chat.project_id, column, activeAt: chat.active_at }];
+    const column = ids.has(chat.project_id) ? countedColumnOf(chat, pending) : null;
+    return column ? [{ id: chat.id, title: chat.title, projectId: chat.project_id, column, activeAt: chat.active_at }] : [];
   });
   return { chats, projects, prefs: { counts: [...input.prefs.counts], order: input.prefs.order } };
 }

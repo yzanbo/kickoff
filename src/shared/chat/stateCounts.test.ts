@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Chat } from "@shared/chat/types";
 import { makeChat } from "@shared/chat/testing";
-import { approvalIndex, chatStateOf, stateCounts } from "./stateCounts";
+import { approvalIndex, chatStateOf, countedColumnOf, stateCounts } from "./stateCounts";
 
 const chat = (id: number, status: Chat["status"], unread = false) => makeChat(id, { status, unread });
 
@@ -25,6 +25,15 @@ test("chatStateOf: 依頼がなければ、チャットの状態どおり（失�
   assert.equal(chatStateOf(chat(1, "failed"), none), "read");
   assert.equal(chatStateOf(chat(1, "completed", true), none), "unread");
   assert.equal(chatStateOf(chat(1, "completed"), none), "read");
+});
+
+test("countedColumnOf: 数える状態（失敗は見るまで未読）。既読とアーカイブ済みは null", () => {
+  const pending = approvalIndex([{ chat_id: 2 }]);
+  assert.equal(countedColumnOf(chat(1, "running"), pending), "running");
+  assert.equal(countedColumnOf(chat(2, "running"), pending), "needs_input");
+  assert.equal(countedColumnOf(chat(3, "failed", true), pending), "unread");
+  assert.equal(countedColumnOf(chat(4, "completed"), pending), null);
+  assert.equal(countedColumnOf({ ...chat(5, "running"), archived_at: "2026-01-01T00:00:00Z" }, pending), null);
 });
 
 test("stateCounts: 作業中・回答待ち・未読の数（カンバンの列と同じ決め方。既読とアーカイブ済みは数えない）", () => {
