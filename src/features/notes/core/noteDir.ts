@@ -3,10 +3,19 @@
 // 読むだけではフォルダ名を決めない（決めて覚えるのは書く前の ensureNoteDir・ensureHiddenDir）
 import path from "node:path";
 import { AI_HIDDEN_NOTES_FOLDER, COMMON_NOTES_FOLDER, projectNoteFolder } from "@shared/notes/names";
+import type { NoteArea } from "@shared/notes/areas";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { expandHome, realPathLoose } from "@/foundation/core/system/paths";
+
+/**
+ * 置き場のフォルダを決めたか（読むだけでは決めないので、まだなら探さない・重なりに数えない）。ふつうのノートは別の場所 note_dir かフォルダ名 note_folder、
+ * AI に見せないノートは note_folder（共通は決まった名前 _common）
+ */
+export function areaDirDecided(project: Project, area: NoteArea): boolean {
+  return area === "notes" ? Boolean(project.note_dir || project.note_folder) : isCommonProject(project) || Boolean(project.note_folder);
+}
 
 export interface NoteDirs {
   /** 設定の notes_dir が null のときの親フォルダ（製品版と開発版で別） */
@@ -81,7 +90,7 @@ export function createNoteDirs(d: {
     hiddenDirOf,
     ensureHiddenDir(project) {
       const current = d.projects.get(project.id) ?? project;
-      if (!isCommonProject(current) && !current.note_folder) d.projects.update(current.id, { note_folder: plannedFolder(current) });
+      if (!areaDirDecided(current, "ai_hidden")) d.projects.update(current.id, { note_folder: plannedFolder(current) });
       return hiddenDirOf(d.projects.get(project.id) ?? current);
     },
   };

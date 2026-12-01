@@ -12,7 +12,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { isInside, pathAndReal, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
-import type { NoteDirs } from "./noteDir";
+import { areaDirDecided, type NoteDirs } from "./noteDir";
 
 const LABEL = NOTE_AREA_LABELS.ai_hidden;
 
@@ -25,10 +25,10 @@ export const AI_HIDDEN_ATTACH_DENIED = `${LABEL}は、チャットに添付で�
  */
 export const AI_HIDDEN_TRASH_FOLDER = ".trash";
 
-/** 重なりを見る場所（本体と、決めたノートのフォルダ。まだ決めていないノートのフォルダはノートの親フォルダの下なので数えない） */
+/** 重なりを見る場所（本体と、決めたノートのフォルダ。まだ決めていないノートのフォルダは数えない = 読むだけでフォルダ名を決めないため。決めたあとは数える） */
 function placesOf(dirs: Pick<NoteDirs, "dirOf">, p: Project): { dir: string; what: string }[] {
   const common = isCommonProject(p);
-  const notes = p.note_dir || p.note_folder ? [{ dir: dirs.dirOf(p), what: common ? "共通のノートのフォルダ" : "ノートのフォルダ" }] : [];
+  const notes = areaDirDecided(p, "notes") ? [{ dir: dirs.dirOf(p), what: common ? "共通のノートのフォルダ" : "ノートのフォルダ" }] : [];
   return [{ dir: p.repo_path, what: common ? "共通のチャットの作業フォルダ" : "フォルダ" }, ...notes];
 }
 
