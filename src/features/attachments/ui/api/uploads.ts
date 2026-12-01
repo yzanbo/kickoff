@@ -2,13 +2,16 @@ import { TOOL_IMAGE_MTIME_HEADER } from "@shared/attachments/toolImage";
 import type { Attachment, CaptureAttachment, FileAttachment } from "@shared/chat/types";
 import type { CaptureBody } from "@shared/attachments/sources";
 import { postForm, request, requestBlob, withQuery } from "@/foundation/ui/api/http";
+import { filePathOf } from "@/features/attachments/ui/native";
 
 /** 添付ファイル（アップロード・画面での表示・ほかのチャットのやり取りの記録）とツールの結果の画像。コアの routes/uploads.ts */
 export const uploadsApi = {
-  /** 添付ファイルをアップロードする */
+  /** 添付ファイルをアップロードする（元の場所が分かれば添える。AI に見せないノートの場所のものはコアが 409 で断る） */
   upload: async (file: File): Promise<FileAttachment> => {
     const form = new FormData();
     form.append("file", file);
+    const source = filePathOf(file);
+    if (source) form.append("source_path", source);
     const [saved] = await postForm<FileAttachment[]>("/api/uploads", form);
     return saved;
   },

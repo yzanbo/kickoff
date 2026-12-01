@@ -118,10 +118,11 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       },
     },
     "DELETE /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: async ({ projectId: project, query }) => ({ trash_id: await notes.trash(project, query.path, query.area) }) },
-    // 送るときは写しと元のノートのパスを AI に伝える
+    // 送るときは写しと元のノートのパスを AI に伝える。写しは AI が読む置き場に入るので、ふつうのノートだけを解く（画面は AI に見せないノートでは出さない）
     "POST /api/projects/:projectId/note/snapshot": {
-      body: z.object({ path: notePathSchema }),
+      body: z.object({ path: notePathSchema, area }),
       run: async ({ projectId: project, body }) => {
+        if (body.area === "ai_hidden") throw new Conflict(`${NOTE_AREA_LABELS.ai_hidden}は、チャットに添付できません（AI に中身を読ませないため）`);
         const bytes = await notes.asset(project, body.path);
         return uploads.saveNoteSnapshot({ note: body.path, mime: noteKindOf(body.path) === "html" ? "text/html" : "text/markdown", bytes });
       },

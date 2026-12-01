@@ -4,7 +4,10 @@ import type { NativeApi } from "@shared/foundation/ipc";
 declare global {
   interface Window {
     /** デスクトップアプリでのみ存在するネイティブ機能（preload が IPC の取り決め shared/ipc から作る） */
-    kickoff?: NativeApi;
+    kickoff?: NativeApi & {
+      /** 選んだ・落としたファイルの元の場所（ディスクのファイルでなければ空文字。preload が webUtils で解く） */
+      filePathOf(file: File): string;
+    };
   }
 }
 

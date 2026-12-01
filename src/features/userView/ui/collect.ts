@@ -6,7 +6,7 @@ import { knownChat } from "@/features/chat/ui";
 import { allPanels, isPanelMounted, kindOf, leavesOf, parsePanelKey, surfaceOf, terminalTitle, type PanelTab } from "@/features/panel/ui";
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { routeProjectId, type Route } from "@/foundation/ui/navigation/router";
-import { editorView, noteView, projectViewTab, userViewTabs } from "./points";
+import { editorView, projectViewTab, userViewPopouts, userViewTabs } from "./points";
 
 /** プロジェクトのタブの名前（中身はパネル・設定から読むものを除く） */
 const PROJECT_TAB_LABELS: Readonly<Record<string, string>> = {
@@ -71,26 +71,27 @@ export function collectPopoutView(route: PopoutRoute): UserView {
   const chat = "chatId" in route && route.chatId !== undefined ? knownChat(route.chatId) : undefined;
   const projectId = "projectId" in route ? route.projectId : (chat?.project_id ?? null);
   const pid = projectId ?? undefined;
-  const tab: UserViewTab =
-    route.kind === "chat"
+  // 説明を持ち主が出している種類（ノート）は持ち主の説明（AI に見せないノートの名前を伏せるのは持ち主）
+  const owned = userViewPopouts.items().find((d) => d.kind === route.kind);
+  const tab: UserViewTab = owned
+    ? owned.describe(route)
+    : route.kind === "chat"
       ? { kind: chat?.parent_chat_id != null ? "child_chat" : "chat", chat_id: route.chatId, title: chat?.title ?? "", project_id: pid }
-      : route.kind === "note"
-        ? noteView(route.projectId, route.path)
-        : route.kind === "file"
-          ? editorView(route.projectId, route.path, route.worktree ?? null, route.line)
-          : route.kind === "changes"
-            ? { kind: "changes", worktree: route.worktree ?? null, focus: route.focus ?? null, project_id: route.projectId }
-            : route.kind === "database"
-              ? projectViewTab("db", { projectId: route.projectId, surface: `chat-${route.chatId}` }, "DB")
-              : route.kind === "sidebar"
-                ? { kind: "page", label: "サイドバー" }
-                : route.kind === "side"
-                  ? { kind: "page", label: "チャット欄" }
-                  : route.kind === "browser"
-                    ? { kind: "browser", url: route.url, title: route.title, ...(route.projectId !== null ? { project_id: route.projectId } : {}) }
-                    : route.kind === "terminal"
-                      ? { kind: "terminal", label: terminalTitle(route), project_id: route.projectId }
-                      : { kind: "subagent", title: "サブエージェント" };
+      : route.kind === "file"
+        ? editorView(route.projectId, route.path, route.worktree ?? null, route.line)
+        : route.kind === "changes"
+          ? { kind: "changes", worktree: route.worktree ?? null, focus: route.focus ?? null, project_id: route.projectId }
+          : route.kind === "database"
+            ? projectViewTab("db", { projectId: route.projectId, surface: `chat-${route.chatId}` }, "DB")
+            : route.kind === "sidebar"
+              ? { kind: "page", label: "サイドバー" }
+              : route.kind === "side"
+                ? { kind: "page", label: "チャット欄" }
+                : route.kind === "browser"
+                  ? { kind: "browser", url: route.url, title: route.title, ...(route.projectId !== null ? { project_id: route.projectId } : {}) }
+                  : route.kind === "terminal"
+                    ? { kind: "terminal", label: terminalTitle(route), project_id: route.projectId }
+                    : { kind: "subagent", title: "サブエージェント" };
   const panes: UserViewPane[] = [{ area: "別ウィンドウ", tab }];
   const side: UserViewTab[] = [];
   panelPanes(panes, side);

@@ -46,6 +46,8 @@ function tabText(tab: UserViewTab, chatId: number): string {
       return `変更（差分）${tab.focus ? `: ${tab.focus}` : ""}${tab.worktree ? `（ワークツリー ${tab.worktree}）` : ""}`;
     case "note":
       return `ノート: ${tab.path}${tab.selected_text ? `\n    選んでいる文: 「${tab.selected_text}」` : ""}`;
+    case "ai_hidden_note":
+      return "AI に見せないノート（利用者が AI に読ませないと決めたノートなので、名前・中身・選んだ文は返しません）";
     case "browser":
       return `ブラウザ: ${tab.title || "（題なし）"}（${tab.url}）`;
     case "github":
@@ -69,6 +71,8 @@ function tabSummary(tab: UserViewTab): string {
     case "chat":
     case "child_chat":
       return `チャット「${tab.title}」`;
+    case "ai_hidden_note":
+      return "AI に見せないノート";
     default:
       return tabText(tab, -1).split("\n")[0];
   }
@@ -78,6 +82,7 @@ function tabSummary(tab: UserViewTab): string {
 function weight(tab: UserViewTab): number {
   if (tab.kind === "editor") return tab.selection ? 0 : 2;
   if (tab.kind === "note") return tab.selected_text ? 1 : 3;
+  if (tab.kind === "ai_hidden_note") return 3;
   if (tab.kind === "github" && tab.item) return 4;
   if (tab.kind === "browser" || tab.kind === "database" || tab.kind === "changes") return 5;
   if (tab.kind === "chat" || tab.kind === "child_chat" || tab.kind === "new_chat") return 9;

@@ -36,6 +36,11 @@ test("見ているもの: この Mac の画面のウィンドウが知らせ、A
   // ウィンドウを閉じたら、画面が開いていないと返す
   assert.equal((await api("PUT /api/user-view", { body: { window_id: "w1", view: null, chat_ids: [], focused: false } })).status, 204);
   assert.match(userViewSummaryOf(tools.read()) ?? "", /画面が開いていない/);
+  // AI に見せないノートの形は名前・選んだ文を持たない（画面が付けて送っても受け口で落とす）
+  const hidden = { project_id: project.id, panes: [{ area: "右の欄", tab: { kind: "ai_hidden_note", path: "秘密.md", selected_text: "鍵", project_id: project.id } }], side: [] };
+  assert.equal((await call("PUT", "/api/user-view", { window_id: "w1", view: hidden, chat_ids: [chat.id], focused: true })).status, 204);
+  assert.match(tools.read(), /- 右の欄: AI に見せないノート/);
+  assert.doesNotMatch(tools.read(), /秘密|鍵/);
   // 形が違えば 400
   assert.equal((await call("PUT", "/api/user-view", { window_id: "w1", view: { project_id: 1, panes: [{ area: "x", tab: { kind: "nope" } }], side: [] }, chat_ids: [], focused: true })).status, 400);
 });

@@ -19,7 +19,8 @@ import { notePaletteSource, noteTextPaletteSource } from "./paletteSources";
 import { commonNotesTrashItem, notesSection, noteOpenItem } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { notesHosts } from "./appHosts";
-import { describeTab, noteView, userViewTabs } from "@/features/userView/ui";
+import { userViewPopouts, userViewTabs } from "@/features/userView/ui";
+import { notePopoutUserView, noteTabUserView } from "./noteUserView";
 import { routeLeaveGuards } from "@/foundation/ui/navigation/router";
 import { leaveAllNotes } from "./allNotes/allNotesLeave";
 import { trashKinds } from "@/features/trash/ui";
@@ -27,8 +28,9 @@ import { aiHiddenNoteTrashKind } from "./trashKind";
 
 export const contributes = [
   panelTabs.item(noteTabKind),
-  // AI の get_user_view に返すノートのタブの説明（選んでいる文は NoteView が置く）
-  userViewTabs.item(describeTab("note", (t) => noteView(t.projectId, t.path))),
+  // AI の get_user_view に返すノートのタブ・別ウィンドウの説明（AI に見せないノートは名前を渡さない）
+  userViewTabs.item(noteTabUserView),
+  userViewPopouts.item(notePopoutUserView),
   panelSurfaces.item(noteSurface),
   openTargets.item(noteTarget),
   openTargets.item(noteFromVisualTarget),

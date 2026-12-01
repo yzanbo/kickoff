@@ -4,6 +4,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { Project } from "@shared/projects/types";
+import { NOTE_AREA_LABELS } from "@shared/notes/areas";
 import type { AiApi } from "@/features/ai/core/index";
 import type { AttachmentsApi } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
@@ -14,7 +15,7 @@ import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
 import { createCommonNotes } from "./commonNotes";
 import { createNoteDirs } from "./noteDir";
-import { AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable } from "./aiHiddenNotes";
+import { AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, insideAiHidden } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
 import { NoteService, type NoteMoved, type NoteTrashed } from "./service";
 import { createNoteAi } from "./noteAi";
@@ -27,6 +28,9 @@ import { writeProjectNoteToolGroup } from "./projectNoteWrite";
 import { noteTurnParts } from "./turnParts";
 
 export type { NoteMoved, NoteTrashed } from "./service";
+
+/** AI に見せないノートを添付しようとしたときの断りの文 */
+const AI_HIDDEN_ATTACH_DENIED = `${NOTE_AREA_LABELS.ai_hidden}は、チャットに添付できません（AI に中身を読ませないため。AI に見せたいときは、ふつうのノートへ移してください）`;
 /** プロジェクトのノートのフォルダ名（重なれば「名前-2」。新しいプロジェクトのダイアログの「ノートの保存先」で projects が使う） */
 export { projectNoteFolder } from "@shared/notes/names";
 
@@ -98,6 +102,8 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   });
   deps.attachments.addImageDir(dirs.dirOf);
   deps.attachments.useNoteDir(dirs.dirOf);
+  // AI に見せないノートの場所（ゴミ箱の置き場も）のファイルは添付させない（添付は AI が読む置き場に写るため）
+  deps.attachments.denyUploadFrom((source) => (insideAiHidden(hiddenDirs(), source) ? AI_HIDDEN_ATTACH_DENIED : null));
   // チャットの実行に、ノートのフォルダと共通のノートのフォルダ（なければ決めて作る）・「ノート」の節・ノートのチャットの知らせを足す
   chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, publish }));
   // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動

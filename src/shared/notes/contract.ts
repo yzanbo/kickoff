@@ -36,8 +36,8 @@ export const notesContract = {
   "POST /api/projects/:projectId/notes/move": route<NoteMoveBody, NoteRef>(device),
   /** Kickoff のゴミ箱へ入れる（3 日は元に戻せる。AI に見せないノートは AI に渡さない別の置き場へ） */
   "DELETE /api/projects/:projectId/note": route<never, TrashedResult, PathQuery & AreaQuery>(device),
-  /** ノートの写しを添付として保存する（入力欄にノートを添付したとき） */
-  "POST /api/projects/:projectId/note/snapshot": route<PathQuery, NoteAttachment>({ ...device, status: 201 }),
+  /** ノートの写しを添付として保存する（入力欄にノートを添付したとき。AI に見せないノートは 409） */
+  "POST /api/projects/:projectId/note/snapshot": route<PathQuery & AreaQuery, NoteAttachment>({ ...device, status: 201 }),
   /** ノートのチャットを始める（ノートごとに 1 つ。ノートがなければ 404、もうあれば 409。続きはふつうのチャットと同じ） */
   "POST /api/projects/:projectId/note/chat": route<NoteChatBody, Chat>({ ...device, status: 201 }),
   /** AI のフォルダの整理案（動かさない） */

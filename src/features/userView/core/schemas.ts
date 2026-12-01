@@ -21,6 +21,7 @@ const userViewTabSchema = z.union([
   }),
   z.object({ kind: z.literal("changes"), worktree: viewText.nullable(), focus: viewText.nullable(), ...viewProject }),
   z.object({ kind: z.literal("note"), path: viewText, selected_text: z.string().max(USER_VIEW_TEXT_MAX * 2).nullable(), ...viewProject }),
+  z.object({ kind: z.literal("ai_hidden_note"), ...viewProject }),
   z.object({ kind: z.literal("browser"), url: viewText, title: viewText, ...viewProject }),
   z.object({ kind: z.literal("github"), item: z.object({ kind: z.enum(["issue", "pr"]), number: z.number().int().positive() }).nullable(), ...viewProject }),
   z.object({ kind: z.literal("database"), connection: viewText.nullable(), table: viewText.nullable(), ...viewProject }),
