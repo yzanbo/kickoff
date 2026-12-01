@@ -15,7 +15,7 @@ export const aiHiddenProjectTrashChoice: ProjectTrashChoice = {
     if (!list.exists || list.entries.length === 0) return null;
     return {
       select: { label: AI_HIDDEN_NOTES_LABEL, options: PROJECT_TRASH_AI_HIDDEN.map((value) => ({ value, label: PROJECT_TRASH_AI_HIDDEN_LABELS[value] })), initial: KEEP },
-      message: `このプロジェクトには${AI_HIDDEN_NOTES_LABEL}があります。残すと、プロジェクトが消えたあともフォルダは Kickoff のデータのフォルダに残ります。一緒に消すと、${TRASH_KEEP_DAYS} 日たってプロジェクトが消えるとき（ゴミ箱の「今すぐ消す」も）に一緒に消えます（それまでにプロジェクトを戻せば${AI_HIDDEN_NOTES_LABEL}も戻ります）。`,
+      message: `このプロジェクトには ${AI_HIDDEN_NOTES_LABEL}があります。残すと、プロジェクトが消えたあともフォルダは Kickoff のデータのフォルダに残ります。一緒に消すと、${TRASH_KEEP_DAYS} 日たってプロジェクトが消えるとき（ゴミ箱の「今すぐ消す」も）に一緒に消えます（それまでにプロジェクトを戻せば、${AI_HIDDEN_NOTES_LABEL}も戻ります）。`,
     };
   },
 };
