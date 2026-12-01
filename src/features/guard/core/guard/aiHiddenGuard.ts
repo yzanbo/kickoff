@@ -22,14 +22,12 @@ const GLOB_CHARS = /[*?[]/;
 const MAX_EXPANSIONS = 64;
 
 /** AI に読ませない場所（字面と、リンクを解いた実体の絶対パス） */
-interface HiddenRoots {
-  dirs: string[];
-}
+type HiddenRoots = readonly string[];
 
 /** 中（そのもの・中のファイル）か */
-const isHidden = (roots: HiddenRoots, p: string) => pathAndReal(p).some((t) => roots.dirs.some((dir) => isInside(dir, t)));
+const isHidden = (roots: HiddenRoots, p: string) => pathAndReal(p).some((t) => roots.some((dir) => isInside(dir, t)));
 /** 上のフォルダ（そのもの・祖先）か */
-const isAbove = (roots: HiddenRoots, p: string) => pathAndReal(p).some((t) => roots.dirs.some((dir) => isInside(t, dir)));
+const isAbove = (roots: HiddenRoots, p: string) => pathAndReal(p).some((t) => roots.some((dir) => isInside(t, dir)));
 
 /** {a,b} を開く（入れ子は外から 1 つずつ。上限を超えたらそこまで） */
 export function expandBraces(word: string): string[] {
@@ -78,7 +76,7 @@ function globReaches(roots: HiddenRoots, pattern: string): boolean {
   const heads = pathAndReal(`/${head.join("/")}`).map((h) => h.split("/").filter(Boolean));
   return heads.some((h) => {
     const segments = [...h, ...(fixed < 0 ? [] : parts.slice(fixed))];
-    return roots.dirs.some((dir) => {
+    return roots.some((dir) => {
       const target = dir.split("/").filter(Boolean);
       for (let i = 0; i < target.length; i++) {
         const segment = segments[i];
@@ -111,7 +109,7 @@ const redirectTargets = (command: string) =>
 function commandReaches(roots: HiddenRoots, cwd: string, command: string): boolean {
   const normalized = normalizeCommand(command);
   // 字面のまま書いたパス（$(…)・引用符の中も）
-  if (roots.dirs.some((dir) => new RegExp(`${dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[/"'\\s;)|&])`).test(normalized))) return true;
+  if (roots.some((dir) => new RegExp(`${dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[/"'\\s;)|&])`).test(normalized))) return true;
   let here = cwd;
   const found = scanCommands(normalized, (segment: Word[]) => {
     const { words } = commandWords(segment);
@@ -142,8 +140,8 @@ function searchBases(call: GuardCall): string[] {
  * hiddenDirs は AI に読ませない場所（notes の turnParts.ts が出す）
  */
 export function evaluateAiHiddenAccess(hiddenDirs: readonly string[], call: GuardCall): DenyVerdict {
-  const roots: HiddenRoots = { dirs: [...new Set(hiddenDirs.flatMap(pathAndReal))] };
-  if (roots.dirs.length === 0) return { kind: "pass" };
+  const roots: HiddenRoots = [...new Set(hiddenDirs.flatMap(pathAndReal))];
+  if (roots.length === 0) return { kind: "pass" };
   const spec = claudeToolOf(call.name);
   if (spec?.searches) {
     const bases = searchBases(call);
