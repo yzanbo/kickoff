@@ -31,6 +31,6 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 - メインのウィンドウの最小は 721×480（4 分割に収め、幅 720px 以下のスマホ向けの縦 1 列にしない）。
 - コンパイルキャッシュは `~/Library/Caches` に置かない（AI の砂場が書ける）。
 - `statusTray` の補助コマンドは標準入力が閉じたら終わり、落ちたら `restartDelay` で起こし直す。
-- 作ったばかりの窓は IPC の知らせを落とすので、開かせるものは `app/openRequest.ts` に持たせて画面に引かせる。
+- 作ったばかりの窓は IPC の知らせを落とす。開かせるものは `app/openRequest.ts` が持ち、画面が `useOpenRequest` で引く。
 - 製品版の画面はコアが配る（`@/foundation/core/http/rendererCache.ts`）。`src/app/renderer/public/assets/` に置かない。
 - テスト: `app/*.test.ts`・`ipc/*.test.ts`。
