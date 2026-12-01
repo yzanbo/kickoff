@@ -559,7 +559,7 @@
 | NOTE-031 | サイドバーの「全ノート」の行・⌘K・AI の open_note から全ノートの画面へ | notes | T:openNote |
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
-| NOTE-042 | AI に見せないノートを作る・読む・書く（一部） | notes | T:routes.aiHidden |
+| NOTE-042 | AI に見せないノートの読み書き・ゴミ箱（一部） | notes | T:routes.aiHidden |
 | NOTE-043 | AI に見せないノートを AI に渡さない（一部） | guard | T:aiHiddenGuard |
 
 ## CODE コードと Git

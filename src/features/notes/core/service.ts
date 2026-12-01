@@ -195,8 +195,14 @@ export class NoteService {
   }
 
   /** Kickoff のゴミ箱へ入れる（3 日は元に戻せる）。入れたゴミ箱の ID を返す（画面の「元に戻す」） */
-  async trash(project: Project, file: string): Promise<string> {
-    const files = noteFiles(await this.existingDir(project, true));
+  async trash(project: Project, file: string, area: NoteArea = "notes"): Promise<string> {
+    const files = noteFiles(await this.existingDir(project, true, area));
+    if (area === "ai_hidden") {
+      // AI に読ませない別の置き場へ（種類 ai_hidden_note の置き場。notes の index.ts が登録する）。ノートのチャットなどはないので onTrashed を出さない
+      const hidden = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, kind: "ai_hidden_note", details: { note: file } }));
+      this.changed(project, null, { trashed: file }, area);
+      return hidden.id;
+    }
     const item = await files.trash(file, (target) => this.opts.trashBin.putPath(target, { projectId: project.id, details: { note: file } }));
     // ノートのチャットもノートと一緒にゴミ箱へ（一覧には 1 行。戻すと一緒に戻り、3 日たてば一緒に消える。作業中のものはそのまま）
     for (const fn of this.trashed) fn({ project_id: project.id, path: file, trash_id: item.id });

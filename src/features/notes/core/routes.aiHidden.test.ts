@@ -156,3 +156,49 @@ test("AI に見せないノート: 一覧を読んだあとの外からの変更
     watch.mockRestore();
   }
 });
+
+test("AI に見せないノート: ゴミ箱に入れると AI に読ませない別の置き場に 3 日置き（一覧の種類は ai_hidden_note）、戻すと元の場所、3 日で消える", async () => {
+  const { api, call, project, k, trashBin, trashClock, bus, provider } = setup({ features: [...FEATURES, "guard"] });
+  const params = { projectId: project.id };
+  const hiddenRoot = path.join(k.paths.dataDir, "_ai-hidden");
+  const place = path.join(hiddenRoot, ".trash");
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "鍵/銀行.md", content: "暗証\n", ...HIDDEN } });
+  // 同じパスのふつうのノートは残る
+  await api("POST /api/projects/:projectId/notes", { params, body: { path: "鍵/銀行.md", content: "ふつう\n" } });
+  const events: BusEvent[] = [];
+  bus.subscribe((e) => events.push(e));
+
+  const res = await api("DELETE /api/projects/:projectId/note", { params, query: { path: "鍵/銀行.md", ...HIDDEN } });
+  assert.equal(res.status, 200);
+  const id = res.body.trash_id;
+  // 元の場所は実体のパスで覚える
+  const origin = path.join(fs.realpathSync(hiddenRoot), project.name, "鍵", "銀行.md");
+  assert.equal(fs.existsSync(origin), false);
+  assert.equal(fs.readFileSync(path.join(place, id, "item", "銀行.md"), "utf8"), "暗証\n");
+  // Kickoff のゴミ箱の置き場（AI の kickoff-trash が書ける）には入れない
+  assert.equal(fs.existsSync(path.join(trashBin.dir, id)), false);
+  assert.equal((await api("GET /api/projects/:projectId/note", { params, query: { path: "鍵/銀行.md" } })).body.content, "ふつう\n");
+  assert.ok(events.some((e) => e.type === "notes" && e.area === "ai_hidden" && e.trashed === "鍵/銀行.md"));
+  const listed = (await api("GET /api/projects/:projectId/trash", { params })).body.find((item) => item.id === id);
+  assert.deepEqual([listed?.kind, listed?.origin], ["ai_hidden_note", origin]);
+
+  // ゴミ箱の置き場も、チャットの AI には読ませない
+  const chat = (await api("POST /api/projects/:projectId/chats", { params, body: { text: "見て" } })).body;
+  await until(async () => (await chatOf({ call }, chat.id)).status === "completed");
+  assert.equal((await provider.lastGate?.guardRead(path.join(place, id, "item", "銀行.md")))?.allow, false);
+
+  // 戻すと元の場所へ（画面に置き場付きで知らせる）
+  events.length = 0;
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: id }, body: {} })).body.path, origin);
+  assert.equal(fs.readFileSync(origin, "utf8"), "暗証\n");
+  assert.equal(fs.existsSync(path.join(place, id)), false);
+  assert.ok(events.some((e) => e.type === "notes" && e.area === "ai_hidden" && e.project_id === project.id));
+
+  // 3 日たつと置き場ごと消える
+  const again = (await api("DELETE /api/projects/:projectId/note", { params, query: { path: "鍵", ...HIDDEN } })).body.trash_id;
+  assert.ok(fs.existsSync(path.join(place, again, "item", "鍵", "銀行.md")));
+  trashClock.now += 3 * 24 * 60 * 60 * 1000 + 1;
+  await trashBin.sweep();
+  assert.equal(fs.existsSync(path.join(place, again)), false);
+  assert.equal((await api("GET /api/projects/:projectId/trash", { params })).body.some((item) => item.id === again), false);
+});

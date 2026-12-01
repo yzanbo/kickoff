@@ -5,6 +5,9 @@ import path from "node:path";
 /** 移す（同じディスクなら名前の変更、別のディスクなら写してから消す） */
 export { movePath as move } from "@/foundation/core/files/folderFiles";
 
+/** 一緒に入れたもの（会話記録と同じ名前のフォルダ = サブエージェントの記録など）を置くフォルダの名前。戻すときは元の場所へ戻す（覚え書きの details.companions） */
+export const TRASH_COMPANION_DIR = "with";
+
 /** 大きさを数えるときに見るファイルの数の上限（node_modules などで時間をかけすぎない） */
 const MEASURE_MAX_ENTRIES = 500_000;
 

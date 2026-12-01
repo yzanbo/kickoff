@@ -1,4 +1,5 @@
 // ノートの機能のコアの入口（ほかの機能はここだけを読む）
+import path from "node:path";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
@@ -13,7 +14,7 @@ import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import type { RemoteImagesApi } from "@/features/remoteImages/core/index";
 import { createCommonNotes } from "./commonNotes";
 import { createNoteDirs } from "./noteDir";
-import { aiHiddenDirs, aiHiddenUnavailable } from "./aiHiddenNotes";
+import { AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
 import { NoteService, type NoteMoved, type NoteTrashed } from "./service";
 import { createNoteAi } from "./noteAi";
@@ -66,8 +67,14 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const publish = (e: Parameters<typeof bus.publish>[0]) => bus.publish(e);
   const dirs = createNoteDirs({ projects, notesDir: () => k.settings.get().notes_dir, defaultDir: env.defaultDir, dataDir: k.paths.dataDir });
   const hiddenUnavailable = () => aiHiddenUnavailable({ projects, dirs });
-  // AI に読ませない場所（実行の hiddenDirs・AI のツールが断る場所）
+  // AI に読ませない場所（実行の hiddenDirs・AI のツールが断る場所。AI に見せないノートのゴミ箱の置き場も中にある）
   const hiddenDirs = () => aiHiddenDirs(dirs.hiddenRoot());
+  // AI に見せないノートのゴミ箱は AI に読ませない置き場に入れ、戻したら画面に知らせる（一覧の印は種類 ai_hidden_note）
+  trash.registerKind({
+    kind: "ai_hidden_note",
+    dir: path.join(dirs.hiddenRoot(), AI_HIDDEN_TRASH_FOLDER),
+    restore: (item) => void (item.project_id !== null && publish({ type: "notes", project_id: item.project_id, path: null, area: "ai_hidden" })),
+  });
   const notes = new NoteService({ dirs, projects, publish, trashBin: trash, hiddenUnavailable });
   // 共通のノート（見えないプロジェクト）: 起動したときに用意し、フォルダの設定を変えたら付け替える
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });

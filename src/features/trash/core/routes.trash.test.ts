@@ -342,3 +342,24 @@ test("ゴミ箱: 片付けと「完全に消す」が重なっても、種類ご
   assert.equal(calls, 1);
   assert.equal(store.trash.get(record.id), null);
 });
+
+test("ゴミ箱: 置き場を登録した種類は、その置き場に入れ、戻す・3 日で消すもそこで行う（データのフォルダの trash/ には置かない）", async () => {
+  const { project, trashBin, trashClock } = setup({ features: ["trash", "projects"] });
+  const place = tempDir();
+  trashBin.registerKind({ kind: "ai_hidden_note", dir: place });
+  assert.equal(trashBin.dirOf("ai_hidden_note"), place);
+  assert.equal(trashBin.dirOf("file"), trashBin.dir);
+  const file = path.join(tempDir(), "a.md");
+  fs.writeFileSync(file, "中身");
+  const put = await trashBin.putPath(file, { projectId: project.id, kind: "ai_hidden_note" });
+  assert.equal(fs.readFileSync(path.join(place, put.id, "item", "a.md"), "utf8"), "中身");
+  assert.equal(fs.existsSync(path.join(trashBin.dir, put.id)), false);
+  await trashBin.restore(put.id);
+  assert.equal(fs.readFileSync(file, "utf8"), "中身");
+  assert.equal(fs.existsSync(path.join(place, put.id)), false);
+  const again = await trashBin.putPath(file, { projectId: project.id, kind: "ai_hidden_note" });
+  trashClock.now += TRASH_KEEP_MS + 1;
+  await trashBin.sweep();
+  assert.equal(fs.existsSync(path.join(place, again.id)), false);
+  assert.equal(trashBin.items.get(again.id), null);
+});
