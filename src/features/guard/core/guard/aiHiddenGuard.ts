@@ -7,7 +7,7 @@
 // わざと避ける書き方までは見抜けない
 import path from "node:path";
 import { commandWords, scanCommands, type Word } from "@/foundation/core/shell/shellWords";
-import { expandHome, isInside, realPathLoose } from "@/foundation/core/system/paths";
+import { expandHome, isInside, pathAndReal } from "@/foundation/core/system/paths";
 import type { DenyVerdict, GuardCall, GuardRule } from "@/features/guard/core/rules";
 import { normalizeCommand } from "@/features/guard/core/guard/selfProtection";
 import { claudeToolOf } from "@shared/ai/claudeTools";
@@ -26,13 +26,10 @@ interface HiddenRoots {
   dirs: string[];
 }
 
-/** パスとその実体 */
-const variants = (p: string) => [...new Set([path.resolve(p), realPathLoose(p)])];
-
 /** 中（そのもの・中のファイル）か */
-const isHidden = (roots: HiddenRoots, p: string) => variants(p).some((t) => roots.dirs.some((dir) => isInside(dir, t)));
+const isHidden = (roots: HiddenRoots, p: string) => pathAndReal(p).some((t) => roots.dirs.some((dir) => isInside(dir, t)));
 /** 上のフォルダ（そのもの・祖先）か */
-const isAbove = (roots: HiddenRoots, p: string) => variants(p).some((t) => roots.dirs.some((dir) => isInside(t, dir)));
+const isAbove = (roots: HiddenRoots, p: string) => pathAndReal(p).some((t) => roots.dirs.some((dir) => isInside(t, dir)));
 
 /** {a,b} を開く（入れ子は外から 1 つずつ。上限を超えたらそこまで） */
 export function expandBraces(word: string): string[] {
@@ -78,7 +75,7 @@ function globReaches(roots: HiddenRoots, pattern: string): boolean {
   // 決まった頭（glob の印より前の段）はリンクを解いて比べる
   const fixed = parts.findIndex((p) => GLOB_CHARS.test(p));
   const head = fixed < 0 ? parts : parts.slice(0, fixed);
-  const heads = variants(`/${head.join("/")}`).map((h) => h.split("/").filter(Boolean));
+  const heads = pathAndReal(`/${head.join("/")}`).map((h) => h.split("/").filter(Boolean));
   return heads.some((h) => {
     const segments = [...h, ...(fixed < 0 ? [] : parts.slice(fixed))];
     return roots.dirs.some((dir) => {
@@ -145,7 +142,7 @@ function searchBases(call: GuardCall): string[] {
  * hiddenDirs は AI に読ませない場所（notes の turnParts.ts が出す）
  */
 export function evaluateAiHiddenAccess(hiddenDirs: readonly string[], call: GuardCall): DenyVerdict {
-  const roots: HiddenRoots = { dirs: [...new Set(hiddenDirs.flatMap(variants))] };
+  const roots: HiddenRoots = { dirs: [...new Set(hiddenDirs.flatMap(pathAndReal))] };
   if (roots.dirs.length === 0) return { kind: "pass" };
   const spec = claudeToolOf(call.name);
   if (spec?.searches) {

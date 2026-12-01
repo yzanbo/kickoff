@@ -34,12 +34,6 @@ const SINGLE = ["gate", "sandbox", "sandboxOff", "onAgentSpawned", "preCompact"]
 /** order の順（同じ order は登録の順） */
 export const byOrder = (contributors: readonly TurnContributor[]): TurnContributor[] => [...contributors].sort((a, b) => a.order - b.order);
 
-/**
- * AI に読ませない場所の中（そのもの・中のフォルダ）か。字面とリンクを解いた実体の両方で比べる（リンクで別の名前を付けても外す）。
- * 上のフォルダ（作業場所がその場所を含むなど）は外さない（中は守りの門と砂場が断る）
- */
-const insideHidden = (hidden: readonly string[], dir: string): boolean => isInsideAnyLoose(hidden, dir);
-
 /** 2 つの直しを続けて当てる（外の包みの直しのあとに内の包みの直し） */
 const chainPatch = (outer?: TurnRunPatch, inner?: TurnRunPatch): TurnRunPatch | undefined => (!outer ? inner : !inner ? outer : (p) => inner(outer(p)));
 
@@ -56,8 +50,9 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
   }
   const dirs = (key: "readableDirs" | "readOnlyDirs" | "writableDirs" | "hiddenDirs") => [...new Set(given.flatMap((g) => g.parts[key] ?? []))];
   const hiddenDirs = dirs("hiddenDirs");
-  // AI に読ませない場所は、どの contributor が読める・書ける場所に出しても渡さない（出した側が気づかなくても漏れないように）
-  const visible = (key: "readableDirs" | "readOnlyDirs" | "writableDirs") => dirs(key).filter((dir) => !insideHidden(hiddenDirs, dir));
+  // AI に読ませない場所の中（字面と実体の両方で）は、どの contributor が読める・書ける場所に出しても渡さない（出した側が気づかなくても漏れないように）。
+  // 上のフォルダ（作業場所がその場所を含むなど）は外さない（中は守りの門と砂場が断る）
+  const visible = (key: "readableDirs" | "readOnlyDirs" | "writableDirs") => dirs(key).filter((dir) => !isInsideAnyLoose(hiddenDirs, dir));
   const collected = { readableDirs: visible("readableDirs"), readOnlyDirs: visible("readOnlyDirs"), writableDirs: visible("writableDirs"), hiddenDirs };
   for (const c of sorted) {
     const parts = c.contributeWithDirs ? await c.contributeWithDirs(ctx, collected) : null;

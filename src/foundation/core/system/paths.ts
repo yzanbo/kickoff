@@ -37,10 +37,13 @@ export function realPathOrSelf(p: string): string {
   }
 }
 
-/** target がどれかのフォルダの中（そのものも）か。字面とリンクを解いた実体の両方で比べる（リンクで別の名前を付けた場所も同じ場所として扱う） */
+/** 字面の絶対パスと、リンクを解いた実体（同じなら 1 つ）。リンクで別の名前を付けた場所も同じ場所として比べるため */
+export const pathAndReal = (p: string): string[] => [...new Set([path.resolve(p), realPathLoose(p)])];
+
+/** target がどれかのフォルダの中（そのものも）か。字面とリンクを解いた実体の両方で比べる（pathAndReal） */
 export function isInsideAnyLoose(dirs: readonly string[], target: string): boolean {
-  const targets = [path.resolve(target), realPathLoose(target)];
-  return dirs.some((dir) => [path.resolve(dir), realPathLoose(dir)].some((root) => targets.some((t) => isInside(root, t))));
+  const targets = pathAndReal(target);
+  return dirs.some((dir) => pathAndReal(dir).some((root) => targets.some((t) => isInside(root, t))));
 }
 
 /** シンボリックリンクを解決した実体のパス（まだ存在しないファイルは、存在する親から組み立てる） */

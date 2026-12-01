@@ -1,4 +1,4 @@
-// AI に見せないノートの守りの材料: 使えるか（aiHiddenUnavailable）・AI に読ませない場所（aiHiddenDirs）・パスがその中か（insideAiHidden）・
+// AI に見せないノートの守りの材料: 使えるか（aiHiddenUnavailable）・AI に読ませない場所（aiHiddenDirs。中かは土台の isInsideAnyLoose で見る）・
 // プロジェクトを本当に消すときに一緒に消す（purgeAiHiddenOf）。
 // 使えるか: フォルダ _ai-hidden が AI に渡す場所（プロジェクトの本体・決めたノートのフォルダ。共通の作業フォルダと
 // 共通のノートのフォルダも。ゴミ箱のプロジェクトも戻せば渡すので数える）の中にあると、その場所を渡したチャットの AI がそのまま読める。
@@ -11,7 +11,7 @@ import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { ProjectStore } from "@/features/projects/core/index";
-import { isInside, isInsideAnyLoose, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
+import { isInside, pathAndReal, realPathLoose, realPathOrSelf } from "@/foundation/core/system/paths";
 import type { NoteDirs } from "./noteDir";
 
 const LABEL = NOTE_AREA_LABELS.ai_hidden;
@@ -61,11 +61,8 @@ export function aiHiddenDirs(root: string): string[] {
   } catch {
     // まだない・読めない（名前と実体だけで守る）
   }
-  return [...new Set([root, realPathLoose(root), ...linked])];
+  return [...new Set([...pathAndReal(root), ...linked])];
 }
-
-/** パスが AI に読ませない場所の中か（字面とリンクを解いた実体の両方で比べる。AI のツールが渡されたパスを解く前に確かめる） */
-export const insideAiHidden = (hiddenDirs: readonly string[], target: string): boolean => isInsideAnyLoose(hiddenDirs, target);
 
 const PURGE_WITH_PROJECT: ProjectTrashAiHidden = "delete";
 
