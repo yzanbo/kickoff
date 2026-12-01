@@ -61,6 +61,14 @@
     }
   }
 
+  /* AI に見せないノートの欄は名前が長く操作も 4 つ（説明の「？」）あるので、もう少し広い一覧（ノートのタブの初めの幅）でも乗せたときだけ出す（いつも出すと「AI に見せな…」と切れる） */
+
+  @container note-sections (width < 300px) {
+    .note-section-head.note-section-hidden:not(:hover, :focus-within) .note-section-tools:not(:has([aria-expanded="true"])) {
+      display: none;
+    }
+  }
+
   /* 欄の根へ落とすときは欄ごと（見出しと木の外側）を囲む */
 
   .note-section.drop-target,

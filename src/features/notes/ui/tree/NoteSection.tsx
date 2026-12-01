@@ -54,12 +54,13 @@ export function NoteSection(props: NoteSectionProps) {
     >
       <FoldHead
         look={FOLD_ROW}
-        className="note-section-head"
+        className={cx("note-section-head", s.hidden && "note-section-hidden")}
         open={s.fold.open}
         onToggle={s.toggleFold}
         icon={icon}
         label={title}
-        title={s.dir}
+        // AI に見せないノートは乗せると操作が出て名前が切れるので、名前の全文も添える（閉じた欄は一覧を読まないので場所は空）
+        title={s.hidden ? [title, s.dir].filter(Boolean).join("\n") : s.dir}
         actions={
           <NoteSectionTools
             title={title}
