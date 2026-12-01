@@ -4,6 +4,7 @@ import { app } from "electron";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { MenubarOpenTarget } from "@shared/notifications/ipc";
 import { MENUBAR_HELPER } from "@/foundation/desktop/app/environment";
+import { createOpenRequest } from "@/foundation/desktop/app/openRequest";
 import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { createStatusTray, type StatusTray } from "@/foundation/desktop/app/statusTray";
 import { mainWindow, showMainWindow } from "@/foundation/desktop/app/window";
@@ -30,14 +31,16 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
   /** 最後に届いた材料（届く前は null） */
   let snapshot: MenubarSnapshot | null = null;
   /** メニューで選んだ、画面がまだ受け取っていない行き先（画面が takeOpenRequest で引く） */
-  let openRequest: MenubarOpenTarget | null = null;
+  const openRequest = createOpenRequest<MenubarOpenTarget>({
+    show: () => showMainWindow(),
+    notify: () => sendEvent(mainWindow()?.webContents, "menubar", "onOpenRequested"),
+  });
 
   const render = () => tray?.show(menubarCommand({ snapshot, update: null, dev: !app.isPackaged }));
 
   /** 画面に行き先を開かせる（窓がなければ作り、読み込んだ画面が引く） */
   const openInWindow = (target: MenubarOpenTarget) => {
-    openRequest = target;
-    if (showMainWindow()) sendEvent(mainWindow()?.webContents, "menubar", "onOpenRequested");
+    openRequest.request(target);
     bringToFront();
   };
 
@@ -72,11 +75,7 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
     name: "menubar",
     ipc: {
       menubar: {
-        takeOpenRequest: async () => {
-          const target = openRequest;
-          openRequest = null;
-          return target;
-        },
+        takeOpenRequest: async () => openRequest.take(),
       },
     },
     argSchemas: menubarArgs,
