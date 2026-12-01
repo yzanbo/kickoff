@@ -64,7 +64,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const { trash, chat } = deps;
   const projects = deps.projects.store;
   const publish = (e: Parameters<typeof bus.publish>[0]) => bus.publish(e);
-  const dirs = createNoteDirs({ projects, notesDir: () => k.settings.get().notes_dir, defaultDir: env.defaultDir });
+  const dirs = createNoteDirs({ projects, notesDir: () => k.settings.get().notes_dir, defaultDir: env.defaultDir, dataDir: k.paths.dataDir });
   const hiddenUnavailable = () => aiHiddenUnavailable({ projects, dirs });
   // AI に読ませない場所（実行の hiddenDirs・AI のツールが断る場所）
   const hiddenDirs = () => aiHiddenDirs(dirs.hiddenRoot());
@@ -73,7 +73,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const common = createCommonNotes({ projects: deps.projects, settings: () => k.settings.get(), defaultRoot: env.defaultDir, noteDirOwners: dirs.noteDirOwners });
   deps.settings.onUpdate(common.settingsHook);
   // ノートのフォルダの場所が変わったら、開いている文書が新しい場所を読み直すよう知らせる
-  const stopDirChanges = followNoteDirChanges({ subscribe: (fn) => bus.subscribe(fn), list: () => projects.list(), dirOf: dirs.dirOf, hiddenDirOf: dirs.hiddenDirOf, publish });
+  const stopDirChanges = followNoteDirChanges({ subscribe: (fn) => bus.subscribe(fn), list: () => projects.list(), dirOf: dirs.dirOf, publish });
   // 動かした・ゴミ箱へ入れたノートの、ノートのチャットも付け替える・一緒に入れる（一覧には 1 行。戻すと一緒に戻り、3 日たてば一緒に消える）
   notes.onMoved((e) => chat.noteChats.moved(e.project_id, e.from, e.to));
   notes.onTrashed((e) => chat.noteChats.trashed(e.project_id, e.path, e.trash_id));

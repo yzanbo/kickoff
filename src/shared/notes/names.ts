@@ -43,13 +43,13 @@ export const COMMON_NOTES_FOLDER = "_common";
 export const COMMON_WORK_FOLDER = ".common-work";
 
 /**
- * AI に見せないノートのフォルダ名（ノートの親フォルダの下。中にプロジェクトごとのフォルダ（名前はノートのフォルダ名と同じ）と、共通の分 _common を置く）。
- * 画面の言葉・設定によらず同じ名前。プロジェクトのフォルダ名には使わない（projectNoteFolder）
+ * AI に見せないノートのフォルダ名（Kickoff のデータのフォルダの下。ノートの保存先とは切り離す。中にプロジェクトごとのフォルダ（名前はノートのフォルダ名と同じ）と、
+ * 共通の分 _common を置く）。画面の言葉・設定によらず同じ名前
  */
 export const AI_HIDDEN_NOTES_FOLDER = "_ai-hidden";
 
-/** プロジェクトのノートのフォルダ名に使わない名前（共通のフォルダ・AI に見せないノートのフォルダ。まだなくても、あとで同じフォルダを指さないように） */
-const RESERVED_FOLDERS = [COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER, AI_HIDDEN_NOTES_FOLDER];
+/** プロジェクトのノートのフォルダ名に使わない名前（共通のフォルダ。まだ共通がなくても、あとで同じフォルダを指さないように） */
+const RESERVED_FOLDERS = [COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER];
 
 /** taken と重ならない名前（base・base-2・base-3 …。大文字・小文字の違いは同じ名前とみなす（macOS のファイル名）） */
 export function uniqueNoteName(base: string, taken: Iterable<string>): string {

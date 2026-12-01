@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { AI_HIDDEN_NOTES_FOLDER, chatNoteName, COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER, datedNoteName, defaultNotesFolderName, noteDatePrefixLength, projectNoteFolder, safeNoteName, uniqueNoteName } from "./names";
+import { chatNoteName, COMMON_NOTES_FOLDER, COMMON_WORK_FOLDER, datedNoteName, defaultNotesFolderName, noteDatePrefixLength, projectNoteFolder, safeNoteName, uniqueNoteName } from "./names";
 
 test("safeNoteName: ファイル名に使えない文字を置き換え、隠しファイルにしない", () => {
   assert.equal(safeNoteName("a/b:c\\d"), "a-b-c-d");
@@ -43,11 +43,6 @@ test("projectNoteFolder: 使える名前にし、ほかのプロジェクト（�
   assert.equal(projectNoteFolder("app", projects, 1), "app");
 });
 
-test("projectNoteFolder: AI に見せないノートのフォルダ名 _ai-hidden にはならない", () => {
-  assert.equal(AI_HIDDEN_NOTES_FOLDER, "_ai-hidden");
-  assert.equal(projectNoteFolder("_ai-hidden", []), "_ai-hidden-2");
-  assert.equal(projectNoteFolder("_AI-Hidden", []), "_AI-Hidden-2");
-});
 
 test("projectNoteFolder: 共通のノートのフォルダ名 _common は、ほかに使っていなくても使わない（大文字・小文字の違いも同じ名前）", () => {
   assert.equal(COMMON_NOTES_FOLDER, "_common");
