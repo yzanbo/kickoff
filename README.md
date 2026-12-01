@@ -39,9 +39,9 @@
 
 ```sh
 npm install
-npm run dev                    # 開発版（Kickoff Dev）を起動
-npm run dev:cdp                # 同じく、CDP のポート 9333 を開いて起動
-npm run fixture:seed           # 決まったデータを /private/tmp/kickoff-fixture に作る（scripts/devtools/fixture.mjs）
+npm run dev                    # 開発版を起動（変換の控え node_modules/.vite は消してよい）
+npm run dev:cdp                # CDP のポート 9333 も開いて起動
+npm run fixture:seed           # 決まったデータを /private/tmp/kickoff-fixture に作る
 npm run dev:fixture            # そのデータで開発版を起動（コア 4319・CDP 9335）
 npm run typecheck              # 型（使っていない import・変数も見る）
 npm run test:changed           # 変えたファイルに関係するテストだけ（作業中）
