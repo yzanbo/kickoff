@@ -12,7 +12,7 @@ import { startKeepAwake } from "@/foundation/desktop/app/keepAwake";
 import { openedAtLogin } from "@/foundation/desktop/app/loginItem";
 import { logLaunch, startupLog, watchChildProcesses } from "@/foundation/desktop/app/startupLog";
 import { allowHangStacks, enableHangStacks, logDisplayEvents } from "@/foundation/desktop/app/hangWatch";
-import { mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
+import { isQuitting, mainWindow, openMainWindow, setMainWindowUrl, showMainWindow } from "@/foundation/desktop/app/window";
 import { browserDesktop } from "@/features/browser/desktop";
 import { diagnosticsDesktop } from "@/features/diagnostics/desktop";
 import { updatesDesktop } from "@/features/updates/desktop";
@@ -119,9 +119,9 @@ async function start() {
   startKeepAwake(coreProcess);
   // 内蔵ターミナルのシェルはコアで動き、画面はコアの WebSocket でつなぐ。画面が消えたら、その画面のシェルを止める（terminal/terminals.ts）
   setTerminalCloser((owner) => void coreProcess.call("terminal.closeOwnedBy", owner).catch(() => {}));
-  // Mac では、ウィンドウを閉じたあとに Dock を押したら作り直す
+  // Mac では、ウィンドウを閉じたあとに Dock を押したら作り直す（終了の片付け中は作らない）
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) openMainWindow(url);
+    if (!isQuitting() && BrowserWindow.getAllWindows().length === 0) openMainWindow(url);
   });
 }
 

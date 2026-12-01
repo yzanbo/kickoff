@@ -21,6 +21,9 @@ import { stopLeftovers } from "./leftovers";
 /** コアからの知らせのうち、メインの部品へ配るもの */
 const FORWARDED = ["notify", "awake", "browser.touch", "stall", "children"] as const;
 
+/** 終了の結果: exited = 待つ上限までに終わった・terminated = 終わらず SIGTERM を送った・none = コアのプロセスがなかった */
+export type CoreCloseResult = "exited" | "terminated" | "none";
+
 export class CoreProcess {
   state: CoreState = "starting";
   private child: UtilityProcess | null = null;
@@ -185,18 +188,21 @@ export class CoreProcess {
     await this.respawn();
   }
 
-  /** 終了: close を頼み、exit を待つ。timeoutMs を過ぎたら kill（SIGTERM）して待たずに返す */
-  async close(timeoutMs: number): Promise<void> {
+  /** 終了: close を頼み、exit を待つ。timeoutMs を過ぎたら kill（SIGTERM）して待たずに返す。どう終わったかを返す（終了の記録に書く） */
+  async close(timeoutMs: number): Promise<CoreCloseResult> {
     this.closing = true;
     this.watchdog.stop();
     this.clock.clearTimeout(this.restartTimer);
     const child = this.child;
+    let result: CoreCloseResult = "none";
     if (child) {
       const deadline = this.clock.now() + timeoutMs;
       await Promise.race([this.call("close").catch(() => {}), this.clock.sleep(timeoutMs)]);
       const done = await Promise.race([this.exited.then(() => true), this.clock.sleep(Math.max(0, deadline - this.clock.now())).then(() => false)]);
       if (!done) child.kill();
+      result = done ? "exited" : "terminated";
     }
     this.dbWorkers.killAll();
+    return result;
   }
 }

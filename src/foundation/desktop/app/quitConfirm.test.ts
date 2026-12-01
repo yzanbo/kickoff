@@ -17,6 +17,7 @@ test("終了をやめたときは片付けず、次に了承したときだけ�
   const closed: string[] = [];
   let confirmations = 0;
   const quit = createQuitRequest({
+    begin: () => null,
     running: async (core: string) => [{ title: core }],
     confirm: async () => ++confirmations === 1 ? answer.promise : true,
     close: (core) => closed.push(core),
@@ -36,6 +37,7 @@ test("確認中の再度の終了では先に片付け、遅れて確認が戻�
   const asked = deferred<void>();
   const closed: string[] = [];
   const quit = createQuitRequest({
+    begin: () => null,
     running: async (core: string) => [{ title: core }],
     confirm: () => {
       asked.resolve();
@@ -49,4 +51,37 @@ test("確認中の再度の終了では先に片付け、遅れて確認が戻�
   answer.resolve(true);
   await first;
   assert.deepEqual(closed, ["再度"]);
+});
+
+test("終了の頼みごとに持ち物を作り、確認中の再度の終了は確認中の持ち物のまま片付ける", async () => {
+  const answer = deferred<boolean>();
+  const asked = deferred<void>();
+  let made = 0;
+  const seen: { stage: string; attempt: number }[] = [];
+  const quit = createQuitRequest({
+    begin: () => ++made,
+    running: async (_core: string, attempt) => (seen.push({ stage: "running", attempt }), [{ title: "a" }]),
+    confirm: (_chats, attempt) => {
+      seen.push({ stage: "confirm", attempt });
+      if (attempt === 1) return Promise.resolve(false);
+      asked.resolve();
+      return answer.promise;
+    },
+    close: (_core, attempt) => void seen.push({ stage: "close", attempt }),
+  });
+  // 1 回目はやめる → 2 回目は新しい持ち物で聞き、確認中の再度の終了は 2 回目の持ち物で片付ける
+  await quit("core", false);
+  const second = quit("core", false);
+  await asked.promise;
+  await quit("core", false);
+  answer.resolve(true);
+  await second;
+  assert.equal(made, 2);
+  assert.deepEqual(seen, [
+    { stage: "running", attempt: 1 },
+    { stage: "confirm", attempt: 1 },
+    { stage: "running", attempt: 2 },
+    { stage: "confirm", attempt: 2 },
+    { stage: "close", attempt: 2 },
+  ]);
 });

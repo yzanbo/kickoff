@@ -17,10 +17,12 @@ export function signalProcess(target: StopTarget, sig: NodeJS.Signals) {
   }
 }
 
-/** SIGTERM を送り、waitMs まで終わるのを待つ（killAfter なら、残ったものに SIGKILL） */
-export async function stopProcesses(targets: readonly StopTarget[], opts: { waitMs: number; killAfter: boolean }, host: Pick<HostPlatform, "alive">): Promise<void> {
+/** SIGTERM を送り、waitMs まで終わるのを待つ（killAfter なら、残ったものに SIGKILL）。待つ上限までに終わらなかった pid を返す（SIGKILL を送る前に数える） */
+export async function stopProcesses(targets: readonly StopTarget[], opts: { waitMs: number; killAfter: boolean }, host: Pick<HostPlatform, "alive">): Promise<number[]> {
   for (const t of targets) signalProcess(t, "SIGTERM");
   const deadline = Date.now() + opts.waitMs;
   while (targets.some((t) => host.alive(t.pid)) && Date.now() < deadline) await sleep(100);
-  if (opts.killAfter) for (const t of targets) if (host.alive(t.pid)) signalProcess(t, "SIGKILL");
+  const remaining = targets.filter((t) => host.alive(t.pid));
+  if (opts.killAfter) for (const t of remaining) signalProcess(t, "SIGKILL");
+  return remaining.map((t) => t.pid);
 }

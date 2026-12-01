@@ -8,11 +8,20 @@ import type { CoreState } from "@shared/foundation/ipc";
 
 /** 偽のコアのプロセス（init を受けたら ready を返す。exit で落ちたことにする） */
 class FakeChild extends EventEmitter {
+  /** close を頼まれたら終わるか（false なら、頼まれても終わらない詰まったコア） */
+  exitOnClose = true;
   constructor(readonly pid: number) {
     super();
   }
-  postMessage(message: { t?: string }) {
+  postMessage(message: { t?: string; id?: number; method?: string }) {
     if (message.t === "init") queueMicrotask(() => this.emit("message", { t: "ready", ready: { pid: this.pid, token: "t", localUrl: "http://127.0.0.1:1", timings: {} } }));
+    // 本物のコアと同じく、答えを返してから終わる
+    if (message.t === "call" && message.method === "close" && this.exitOnClose) {
+      queueMicrotask(() => {
+        this.emit("message", { t: "result", id: message.id, ok: true, value: undefined });
+        this.emit("exit", 0);
+      });
+    }
   }
   kill() {
     this.emit("exit", 0);
@@ -65,4 +74,39 @@ test("CoreProcess: 落ちたら残った子を（親を確かめてから）止�
   assert.equal(forked.length, 3);
   assert.deepEqual(states, ["ready", "restarting", "ready", "restarting", "ready", "failed"]);
   await core.close(10);
+});
+
+test("CoreProcess.close: 待つ上限までに終われば exited、終わらなければ SIGTERM を送って terminated", async () => {
+  const { CoreProcess } = await import("./coreProcess");
+  const make = (clock: ReturnType<typeof manualClock>) =>
+    new CoreProcess({
+      file: "core.js",
+      args: [],
+      dbWorkerFile: "dbWorker.js",
+      init: () => ({}) as never,
+      handlers: {} as never,
+      onState: () => {},
+      log: () => {},
+      clock,
+      host: { processTable: async () => new Map(), alive: () => false },
+    });
+  const answering = make(manualClock());
+  await answering.start();
+  assert.equal(await answering.close(1000), "exited");
+
+  const clock = manualClock();
+  const stuck = make(clock);
+  await stuck.start();
+  const child = forked.at(-1)!;
+  child.exitOnClose = false;
+  const killed = vi.spyOn(child, "kill");
+  const closing = stuck.close(1000);
+  await settle();
+  await clock.advance(1000);
+  await settle();
+  // close の答えを待ち切ったあと、残りの時間（0）で exit を待つ分
+  await clock.advance(0);
+  await settle();
+  assert.equal(await closing, "terminated");
+  assert.equal(killed.mock.calls.length, 1);
 });
