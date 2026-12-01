@@ -84,6 +84,12 @@ test("指示: 会話ごと別のフォルダへ移る EnterWorktree は使えず
   assert.match(prompt, /isolation: "worktree" はこれまでどおり使えます/);
 });
 
+test("指示: サブエージェントのブランチは新しく作らずに名前を変えさせる（作ると worktree-agent-… が空のまま残る）", () => {
+  const prompt = buildSystemPrompt(project([]));
+  assert.match(prompt, /新しく作らずに git branch -m <名前> で名前を変える/);
+  assert.match(prompt, /worktree-agent-… のブランチが空のまま残ります/);
+});
+
 test("砂場: 砂場の行（guard が作る）は渡したときだけ、ゴミ箱の行のあとに入れる", () => {
   assert.doesNotMatch(buildSystemPrompt(project([])), /砂場/);
   const prompt = buildSystemPrompt(project([]), "/tmp/a", { trash: true, sandboxLines: ["- 砂場の行 1", "- 砂場の行 2"] });
