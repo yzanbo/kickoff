@@ -1,65 +1,56 @@
-import { FileCode2, StickyNote } from "lucide-react";
-import { baseName } from "@shared/foundation/path";
-import { noteExtensionOf, noteKindOf } from "@shared/notes/kinds";
+import { EyeOff, FileCode2, StickyNote } from "lucide-react";
+import { noteKindOf } from "@shared/notes/kinds";
+import { NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { NoteSearchHit } from "@shared/notes/types";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
-import { notesStore } from "./store";
+import { noteListStore } from "./store";
 import { useKeyedStores } from "@/foundation/ui/store/useStore";
 import { useProjects } from "@/features/projects/ui";
 import type { Project } from "@shared/projects/types";
 import { noteOwnerName } from "./commonNotes";
 import { showInNoteTab } from "./openNote";
 import type { PaletteItem } from "@/features/palette/ui";
-import { parentOf } from "./notePaths";
+import { useAiHiddenNotes } from "./aiHiddenNotes";
+import { noteHitRow, paletteNoteRows, type PaletteNoteRow } from "./paletteNoteModel";
 
-/** ノートの印（HTML のノートは別の印） */
-const noteIcon = (path: string) => (noteKindOf(path) === "html" ? <FileCode2 size={15} aria-label="HTML のノート" /> : <StickyNote size={15} aria-label="ノート" />);
-
+/** ノートの印（AI に見せないノートは目に斜線。HTML のノートは別の印） */
+function noteIcon(area: NoteArea, path: string) {
+  if (area === "ai_hidden") return <EyeOff size={15} aria-label={NOTE_AREA_LABELS.ai_hidden} />;
+  return noteKindOf(path) === "html" ? <FileCode2 size={15} aria-label="HTML のノート" /> : <StickyNote size={15} aria-label="ノート" />;
+}
 
 export function usePaletteNotes(enabled: boolean): readonly PaletteItem[] {
   const { projects, projectsById } = useProjects();
   const ids = projects.map((p) => p.id);
-  const lists = useKeyedStores(notesStore, enabled ? ids : [], { active: enabled });
+  // AI に見せないノートは使えるときだけ読む（使えなければ欄も出さない）
+  const hiddenReady = useAiHiddenNotes().state === "ready";
+  const notes = useKeyedStores(noteListStore("notes"), enabled ? ids : [], { active: enabled });
+  const hidden = useKeyedStores(noteListStore("ai_hidden"), enabled && hiddenReady ? ids : [], { active: enabled && hiddenReady });
   if (!enabled) return NONE;
-  const items: PaletteItem[] = [];
-  for (const id of ids) {
-    for (const e of lists(id).data?.entries ?? []) {
-      if (e.dir || !noteExtensionOf(e.path)) continue;
-      const folder = parentOf(e.path);
-      const project = projectsById.get(id);
-      const owner = noteOwnerName(project);
-      items.push({
-        key: `note-${id}-${e.path}`,
-        label: baseName(e.path),
-        text: e.path,
-        hint: folder ? `${folder} · ${owner}` : owner,
-        icon: noteIcon(e.path),
-        ...openNoteItem(id, e.path),
-      });
-    }
-  }
-  return items;
+  const listOf = (area: NoteArea, id: number) => (area === "notes" ? notes(id) : hiddenReady ? hidden(id) : null)?.data?.entries ?? [];
+  const lists = ids.flatMap((projectId) => NOTE_AREAS.map((area) => ({ projectId, area, entries: listOf(area, projectId) })));
+  return paletteNoteRows(lists, (id) => noteOwnerName(projectsById.get(id))).map((row) => itemOf(row, row.label));
 }
 
 const NONE: readonly PaletteItem[] = [];
 
 /**
- * ⌘K の行を押したときの開き方: AI の open_note・ノートのリンクと同じ口（showInNoteTab）。ふつうはそのプロジェクトのノートのタブへ移り、
- * 見えないプロジェクト（共通のノート）はいま見ているプロジェクトのノートのタブ、全ノートの画面を見ていればその中に開く
+ * ⌘K の行（押したときの開き方: AI の open_note・ノートのリンクと同じ口 showInNoteTab。ふつうはそのプロジェクトのノートのタブへ移り、
+ * 見えないプロジェクト（共通のノート）はいま見ているプロジェクトのノートのタブ、全ノートの画面を見ていればその中。AI に見せないノートはその置き場として開く）
  */
-function openNoteItem(id: number, path: string, line?: number): Pick<PaletteItem, "run"> {
-  return { run: () => showInNoteTab(id, path, { line }) };
+function itemOf(row: PaletteNoteRow, label: PaletteItem["label"]): PaletteItem {
+  return {
+    key: row.key,
+    label,
+    text: row.text,
+    hint: row.hint,
+    icon: noteIcon(row.area, row.path),
+    run: () => showInNoteTab(row.projectId, row.path, { line: row.line, area: row.area }),
+  };
 }
 
 /** ノートの中の文で見つかった 1 行を、⌘K の行にする（押すとそのプロジェクトのノートのタブでノートを開き、その行へ移る） */
 export function noteTextItem(hit: NoteSearchHit, projectsById: ReadonlyMap<number, Project>): PaletteItem {
-  const project = projectsById.get(hit.project_id);
-  return {
-    key: `mt-${hit.project_id}-${hit.path}-${hit.line}`,
-    label: <Highlight text={hit.text} marks={[[hit.match_start, hit.match_end]]} />,
-    text: hit.text,
-    hint: `${baseName(hit.path)}:${hit.line} · ${noteOwnerName(project)}`,
-    icon: noteIcon(hit.path),
-    ...openNoteItem(hit.project_id, hit.path, hit.line),
-  };
+  const row = noteHitRow(hit, noteOwnerName(projectsById.get(hit.project_id)));
+  return itemOf(row, <Highlight text={hit.text} marks={[[hit.match_start, hit.match_end]]} />);
 }
