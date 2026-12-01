@@ -1,6 +1,6 @@
 # 画面の土台（`src/foundation/ui`）
 
-機能の言葉を持たない画面の部品と仕組み。2 つ以上の機能が使い、機能の型・クラス名を持たないものだけを置く。機能のものは `src/features/<機能>/ui`、CSS は `styles/CLAUDE.md`、App・起動・下の帯は `@/app/renderer/`。
+機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS は `styles/CLAUDE.md`、App・起動・下の帯は `@/app/renderer/`。
 
 ## 口の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings.ts`
@@ -9,7 +9,7 @@
 - `navigation/`: ルーター `router.ts`（`useRoute`）・開く口 `open.ts`・別ウィンドウ `popout.ts`・ウィンドウ間の知らせ `windowBus.ts`・履歴 `navigationHistory.ts`
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask.ts`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`dragGhost.ts`・`drag/`・`tabs/`・`usePageFind`・`UnsavedDraftNote`・アイコン `icons.ts`
-- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`
+- `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`
 - `lib/`（`keys.ts`・`time.ts`・`textFind.ts`・`desktopApp.ts`・`download.ts`）・`document/`（`useDocument`）・`workplace/`（ワークツリーの口 `worktreeSource`・ファイルの一覧 `listWorkplaceFiles` は持ち主の機能が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`footerItems`・片付け `draftCleanup.ts`）・`testing/`
 
 ## 決まり

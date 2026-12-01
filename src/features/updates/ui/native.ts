@@ -12,8 +12,8 @@ export const updatesNative = {
   openPage: (url: string) => void window.kickoff?.externalApps.openWebUrl(url),
   /** 様子の知らせを受ける（やめるときは返り値を呼ぶ） */
   onState: (fn: (snapshot: UpdatesSnapshot) => void) => window.kickoff?.updates.onState(fn),
-  /** メニューの「アップデートを確認…」で頼まれた「Kickoff について」を受け取る（受け取ったら消える） */
-  takeOpenRequest: async (): Promise<boolean> => (await window.kickoff?.updates.takeOpenRequest()) ?? false,
+  /** メニューの「アップデートを確認…」で頼まれた「Kickoff について」を受け取る（受け取ったら消える。頼まれていなければ null） */
+  takeOpenRequest: async (): Promise<true | null> => ((await window.kickoff?.updates.takeOpenRequest()) ? true : null),
   /** メニューの「アップデートを確認…」の知らせを受ける（中身は takeOpenRequest で引く） */
   onOpenRequested: (fn: () => void) => window.kickoff?.updates.onOpenRequested(fn),
 };

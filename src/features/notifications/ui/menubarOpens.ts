@@ -1,7 +1,6 @@
-// メニューバーのメニューで選んだ画面（ボード・新しいチャット（共通）・設定）を、メインのウィンドウで開く。
-// 窓を作り直したばかりで知らせを受けられなかった分も落とさないよう、読み込んだときにも引く（メインは受け取られるまで持っている）
-import { useEffect } from "react";
+// メニューバーのメニューで選んだ画面（ボード・新しいチャット（共通）・設定）を、メインのウィンドウで開く（メインは受け取られるまで持っている）
 import type { MenubarOpenTarget } from "@shared/notifications/ipc";
+import { useOpenRequest } from "@/foundation/ui/hooks/useOpenRequest";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { openSettings } from "@/features/settings/ui";
@@ -27,17 +26,5 @@ function openMenubarTarget(target: MenubarOpenTarget) {
 
 /** メインのウィンドウの殻で呼ぶ */
 export function useMenubarOpens() {
-  useEffect(() => {
-    let alive = true;
-    const take = () =>
-      void takeMenubarOpenRequest().then((target) => {
-        if (alive && target) openMenubarTarget(target);
-      });
-    take();
-    const off = onMenubarOpenRequested(take);
-    return () => {
-      alive = false;
-      off();
-    };
-  }, []);
+  useOpenRequest(takeMenubarOpenRequest, onMenubarOpenRequested, openMenubarTarget);
 }
