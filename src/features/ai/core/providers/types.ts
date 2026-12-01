@@ -203,6 +203,8 @@ export interface SandboxPlan {
    * 省略・null = 一時フォルダをそのまま書ける
    */
   commandTempDir?: string | null;
+  /** 読ませない場所（AI に見せないノート。実体のパス）。読みを止める口のある砂場（Claude Code の denyRead）だけが使う。省略 = なし */
+  deniedReadDirs?: string[];
 }
 
 /** CLI の決まりでいつも書ける場所（実体のパス。Claude Code の計画とメモリ）。書き込み先の守りが聞かずに通す */
@@ -248,6 +250,8 @@ export interface GuardMaterials {
   sandbox?: SandboxPlan | null;
   /** その AI の CLI の決まりでいつも書ける場所（AgentProvider.writeExceptions。書き込み先の守りに足す） */
   writeExceptions?: WriteExceptions;
+  /** AI に読ませない場所（AI に見せないノート。guard の aiHiddenGuard.ts が、権限モードによらず中への操作を断る） */
+  hiddenDirs?: string[];
 }
 
 /** 実行ごとに門を作る口（guard が出し、chat が実行の材料と承認の口を渡して作る） */

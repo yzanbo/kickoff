@@ -15,10 +15,10 @@
 | 命令 `Effect` | `start_turn`・`tell`・`abort_turn`・`record`・`reply` / `reject`・`watch`・`ask_recovery`・`run_turn_end_tasks` |
 
 ## 決まり
-- 作業中（`isBusy`）= `phase` が `idle` でない。定義はこれ 1 つ。作業中にできない操作は `requireIdle` で 409、用意して確定する流れは `withIdleChat`。
-- 送る口は `message`（`when`）1 本と `queue`・`queueSend`。`now` は預かりに置き、口ができたら頭から足す（結果 `told` / `queued` / `sent` / `held`）。発言の印はどの道も `marksOf`。
+- 作業中（`isBusy`）= `phase` が `idle` でない（これ 1 つ）。作業中にできない操作は `requireIdle` で 409、用意して確定する流れは `withIdleChat`。
+- 送る口は `message`（`when`）1 本と `queue`・`queueSend`。`now` は預かりに置き、口ができたら頭から足す。発言の印はどの道も `marksOf`。
 - 送信待ちと預かりは出す箱 `Outbox` 1 つで、変わるたびに `chat_outbox` に丸ごと書く。起動の確かめ（`gates.restart`）・止まったあと（`gates.recovery`）は送らない。門は保存しない。
-- 上の機能は `addTurnContributor` で実行に足す（order の順。門・砂場・圧縮前指示は 1 つ）。`afterTurn` は集める前の失敗でも 1 回呼ぶ。
+- 上の機能は `addTurnContributor` で実行に足す（order の順。門・砂場・圧縮前指示は 1 つ）。`afterTurn` は集める前の失敗でも 1 回呼ぶ。`hiddenDirs` の中は読める場所から外す。
 - 選択は `resolveChatOptions`。砂場と編集先の制限は作るときにアプリの既定を書く（分岐は元を引き継ぐ）。
 - 分岐の起点は最後まで終わったときだけ残す。巻き戻しは区切りの手前を断る（`@shared/chat/boundaries`）。
 - AI のツールは呼ぶたびに相手・設定・深さを引き直し、先に確かめてから変える。自分を含む操作は `reserveAtTurnEnd` で終わりに。承認を聞くのは `create_chat`・`move_workplace` の carry・ほかのプロジェクトへの書き込み。

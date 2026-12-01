@@ -14,6 +14,12 @@ test("Claude Code の砂場: 書く場所だけを絞り、外で流し直す道
   assert.equal(claudeSandbox({ writableDirs: [], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null }).network?.httpProxyPort, undefined);
 });
 
+test("Claude Code の砂場: AI に見せないノートの場所は読みも止める（denyRead。なければ付けない）", () => {
+  const s = claudeSandbox({ writableDirs: ["/w"], readOnlyDirs: ["/r"], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/notes/_ai-hidden"] });
+  assert.deepEqual(s.filesystem, { allowWrite: ["/w"], denyWrite: ["/r"], denyRead: ["/notes/_ai-hidden"] });
+  assert.equal(claudeSandbox({ writableDirs: [], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: [] }).filesystem?.denyRead, undefined);
+});
+
 test("利用者が砂場オフを選んだら Claude Code の設定も無効にし、省略時は従来どおりにする", () => {
   const sandbox = { writableDirs: ["/w"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null };
   assert.deepEqual(claudeSandboxOption(sandbox, true), { enabled: false });

@@ -523,8 +523,8 @@
 | NOTE-015 | HTML で書く | notes | M |
 | NOTE-027 | Markdown 表示で数式と Mermaid を図にする | notes | M |
 | NOTE-034 | Markdown 表示で表を返答の表示と同じ見た目で描く（段落の途中から始まる表も） | notes | T:tableBlocks,markdownParity |
-| NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印で移る・⌘Z は本文と同じ履歴） | notes | T:tableEdit,tableState |
-| NOTE-036 | 表の行・列を足す・消す・列の寄せ・表を入れる・消す（右クリック・表の端の「＋」・Tab と Enter） | notes | T:tableStructure |
+| NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印で移る・⌘Z は同じ履歴） | notes | T:tableEdit,tableState |
+| NOTE-036 | 表の行・列を足す・消す・列の寄せ・表を入れる・消す（右クリック・表の端の「＋」・Tab・Enter） | notes | T:tableStructure |
 | NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と、言語名・コピーの帯（書けるまま） | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML（返答と同じ一覧のタグ）を描く | notes | T:inlineSyntax,previewMarks |
 | NOTE-040 | Markdown 表示で HTML のまとまり（<details> など）と画像を描く（外の画像は押して許可したホストだけ。許可はノートごとで、動かすと付いていく） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
@@ -560,7 +560,7 @@
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
 | NOTE-042 | AI に見せないノートを作る・読む・書く（一部） | notes | T:routes.aiHidden |
-| NOTE-043 | AI に見せないノートを AI に渡さない（一部） | guard | M |
+| NOTE-043 | AI に見せないノートを AI に渡さない（一部） | guard | T:aiHiddenGuard |
 
 ## CODE コードと Git
 

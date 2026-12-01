@@ -1,5 +1,6 @@
 // AI への指示の文の記録（いくつもの機能が節を足すシステムプロンプト）: 場合ごとの文を __snapshots__/prompts.<場合>.txt に残す。
 // 指示を変えたら記録の更新をコミットに含める（1 つの機能の節の場合は、その機能の core/prompts.snapshot.test.ts）
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
@@ -29,7 +30,7 @@ test("AI への指示の文の記録: plain", async () => {
   const { store, runner, project } = setupCore(provider, {
     trashCommand: { path: path.join(tmp, "bin", "kickoff-trash"), dir: path.join(tmp, "trash") },
     bashSandbox: { rules: { tempDirs: [tmp], writableDirs: async () => [tmp], unsandboxedCommands: ["npm run dev:*", "brew services start:*"] }, proxyPort: null, trashDir: null },
-    contributors: [visualTurnParts(), noteTurnParts({ dirOf: (p) => path.join(tmp, p.id === COMMON_ID ? "_common" : "ノート"), peekDirsOf: (list) => list.map((p) => path.join(tmp, "ノート", String(p.id))), projects: () => [], commonProject: () => makeProject(COMMON_ID, { kind: "common" }), publish: () => {} })],
+    contributors: [visualTurnParts(), noteTurnParts({ dirOf: (p) => path.join(tmp, p.id === COMMON_ID ? "_common" : "ノート"), peekDirsOf: (list) => list.map((p) => path.join(tmp, "ノート", String(p.id))), projects: () => [], commonProject: () => makeProject(COMMON_ID, { kind: "common" }), hiddenDirs: () => [path.join(tmp, "_ai-hidden")], publish: () => {} })],
   });
   store.projects.update(project.id, {
     description: "概要の 1 行目\n2 行目",
@@ -40,6 +41,9 @@ test("AI への指示の文の記録: plain", async () => {
   });
   const chat = await runner.start({ projectId: project.id, prompt: "x" });
   await until(() => store.chats.get(chat.id)?.status === "completed");
+  // AI に見せないノートの場所は、読める場所にもシステムプロンプトにも出さない
+  assert.ok(!provider.calls[0].systemPrompt.includes("_ai-hidden"));
+  assert.ok(!provider.calls[0].additionalDirectories.some((dir) => dir.includes("_ai-hidden")));
   await matchRecord("__snapshots__/prompts.plain.txt", promptRecord({ systemPrompt: provider.calls[0].systemPrompt, turnContext: provider.calls[0].turnContext }, [chat.id]));
 });
 

@@ -75,7 +75,7 @@ export function guardTurnParts(d: GuardTurnDeps): TurnContributor & { forget(cha
       const deniedDirs = common ? [...turnProjects(perTurn, d.projects).filter(isUserProject).map((p) => p.repo_path), ...dirs.readOnlyDirs].map(realPathOrSelf) : [];
       // Bash の砂場（書ける場所を作業場所・ノートのフォルダ・決まりの例外だけにする。読めるフォルダに足した添付・作業場所の外の参照資料は書かせない。
       // 共通のチャットは、一時フォルダなどに置いた利用者のプロジェクトも書かせない）
-      const sandbox = useSandbox && d.bashSandbox ? await bashSandboxFor(d.bashSandbox, { workdir: cwd, writableDirs: dirs.writableDirs, readOnlyDirs: dirs.readOnlyDirs, deniedDirs }) : null;
+      const sandbox = useSandbox && d.bashSandbox ? await bashSandboxFor(d.bashSandbox, { workdir: cwd, writableDirs: dirs.writableDirs, readOnlyDirs: dirs.readOnlyDirs, deniedDirs, hiddenDirs: dirs.hiddenDirs }) : null;
       const materials: GuardMaterials = {
         cwd,
         permissionMode: chat.permission_mode,
@@ -100,6 +100,8 @@ export function guardTurnParts(d: GuardTurnDeps): TurnContributor & { forget(cha
         deleteGuard: d.deleteGuard,
         sandbox,
         writeExceptions: d.providers[chat.provider].writeExceptions,
+        // AI に見せないノートは、砂場の有無・権限モードによらず断る（砂場を切ったチャットでも効く）
+        hiddenDirs: dirs.hiddenDirs,
       };
       return {
         sandbox,

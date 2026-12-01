@@ -1,7 +1,8 @@
 // チャットの AI がノートを開く・名前を変える／移すツール（kickoff_chat の open_note・move_note）と、共通のチャットがほかのプロジェクトのノートの場所を知るツール（get_project_note_dir）。
 // 開く・動かすだけで消さないので、聞かずに行う（権限モード・Auto mode によらず承認カードを出さない。ノートは利用者がいつでも戻せる）。
 // ただし共通のチャットがほかのプロジェクトのノートを動かすのは、ほかのプロジェクトへの書き込みなので設定に従って聞く（approveAiWrite）。
-// open_note は確かめてから SSE の open_view で画面に頼む（開けたかは待たない）。move_note は上書きしない（つながりの付け替え・欄をまたぐときのチャットの移動は noteTransfer.ts）
+// open_note は確かめてから SSE の open_view で画面に頼む（開けたかは待たない）。move_note は上書きしない（つながりの付け替え・欄をまたぐときのチャットの移動は noteTransfer.ts）。
+// AI に見せないノートは AI と関わらない場所なので、ノートのフォルダと重なっていても指したら断る（開く・動かす・書くのどれも）
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -17,15 +18,17 @@ import type { Project } from "@shared/projects/types";
 import type { CommonNotes } from "./commonNotes";
 import type { NoteDirs } from "./noteDir";
 import type { NoteTransfer } from "./noteTransfer";
+import { insideAiHidden } from "./aiHiddenNotes";
 
 /**
  * AI が渡したパスを、ノートのフォルダからの相対パス（「/」区切り）にする。絶対パスはノートのフォルダの中だけ（リンクを解いた形でも比べる）。
- * 外を指す・フォルダそのもの・「.」で始まる名前は throw
+ * 外を指す・フォルダそのもの・「.」で始まる名前・AI に見せないノートの場所（hiddenDirs の中）は throw
  */
-export function notePathIn(dir: string, given: string): string {
+export function notePathIn(dir: string, given: string, hiddenDirs: readonly string[] = []): string {
   const raw = given.trim();
   if (!raw) throw new Error("path が空です。ノートのフォルダからの相対パスか、ノートのフォルダの中の絶対パスを渡してください");
   const abs = path.isAbsolute(raw) ? raw : path.join(dir, raw);
+  if (insideAiHidden(hiddenDirs, abs)) throw new Error(`${raw} は利用者の「AI に見せないノート」の場所なので、AI からは扱えません（開く・動かす・書くのどれも）`);
   const base = [dir, realPathOrSelf(dir)].find((d) => isInside(d, abs) || isInside(d, realPathOrSelf(abs)));
   if (!base) throw new Error(`${raw} はこのプロジェクトのノートのフォルダ（${dir}）の外です。開けるのはノートのフォルダの中のノートだけです`);
   const rel = relativeApiPath(base, isInside(base, abs) ? abs : realPathOrSelf(abs));
@@ -48,6 +51,8 @@ export interface NoteToolDeps {
   common: Pick<CommonNotes, "project" | "unavailable">;
   /** 画面に頼む（SSE） */
   publish: (event: BusEvent) => void;
+  /** AI に読ませない場所（AI に見せないノート。aiHiddenDirs） */
+  hiddenDirs(): string[];
 }
 
 /** AI が渡したパスが指すノート（持ち主のプロジェクト・ノートのフォルダ・そこからの相対パス） */
@@ -76,12 +81,12 @@ function noteTarget(d: NoteToolDeps, chatId: number, where: NoteWhere, given: st
   const named = where.project === undefined ? undefined : projectForTool(d.store.projects, self, where.project);
   if (inCommon || (named === undefined && where.scope === "common") || (named !== undefined && named.id === common?.id)) {
     if (!common || !commonDir) throw new Error(`共通のノートを使えないため、ノートを${verb}（${d.common.unavailable()?.message ?? "共通のノートをまだ用意していません"}）`);
-    return { project: common, dir: commonDir, rel: notePathIn(commonDir, given) };
+    return { project: common, dir: commonDir, rel: notePathIn(commonDir, given, d.hiddenDirs()) };
   }
   const project = named ?? (where.scope === undefined ? where.fallback : undefined) ?? d.store.projects.get(self.project_id);
   if (!project) throw new Error(`このプロジェクトのノートのフォルダが分からないため、ノートを${verb}`);
   const dir = d.dirOf(project);
-  return { project, dir, rel: notePathIn(dir, given) };
+  return { project, dir, rel: notePathIn(dir, given, d.hiddenDirs()) };
 }
 
 /** 欄の呼び名（AI への返事） */

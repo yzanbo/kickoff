@@ -102,8 +102,24 @@ test("フォルダを読んで足すもの（contributeWithDirs）は、全部�
     contributeWithDirs: (_ctx, given) => ((dirs = given), { sandboxOff: true }),
   };
   const got = await collectTurnParts([guard, part("chat", 30, { readOnlyDirs: ["/refs"], readableDirs: ["/refs"] }), part("notes", 50, { writableDirs: ["/notes"], readableDirs: ["/notes"] })], ctx);
-  assert.deepEqual(dirs, { readableDirs: ["/refs", "/notes"], readOnlyDirs: ["/refs"], writableDirs: ["/notes"] });
+  assert.deepEqual(dirs, { readableDirs: ["/refs", "/notes"], readOnlyDirs: ["/refs"], writableDirs: ["/notes"], hiddenDirs: [] });
   assert.equal(got.sandboxOff, true);
+});
+
+test("AI に読ませない場所（hiddenDirs）の中は、どの contributor が出しても読める・書ける場所から外す（上のフォルダは残す）", async () => {
+  let dirs: unknown = null;
+  const guard: TurnContributor = { name: "guard", order: 0, contribute: () => null, contributeWithDirs: (_ctx, given) => ((dirs = given), null) };
+  const got = await collectTurnParts(
+    [
+      guard,
+      part("chat", 30, { readableDirs: ["/notes", "/notes/_ai-hidden/p", "/refs"], readOnlyDirs: ["/notes/_ai-hidden"] }),
+      part("notes", 60, { writableDirs: ["/notes/_ai-hidden/p/sub", "/notes/a"], hiddenDirs: ["/notes/_ai-hidden"] }),
+    ],
+    ctx,
+  );
+  assert.deepEqual(dirs, { readableDirs: ["/notes", "/refs"], readOnlyDirs: [], writableDirs: ["/notes/a"], hiddenDirs: ["/notes/_ai-hidden"] });
+  assert.deepEqual(got.readableDirs, ["/notes", "/refs"]);
+  assert.deepEqual(got.hiddenDirs, ["/notes/_ai-hidden"]);
 });
 
 test("turnProjects: 同じ実行の中では、どの contributor から引いても一覧を 1 回だけ読んで同じものを返す", () => {

@@ -1,4 +1,4 @@
-// AI の Bash の砂場（プロバイダー非依存）: Bash のコマンドが書ける場所を、作業場所・ノートのフォルダ・決まりの例外だけにする。
+// AI の Bash の砂場（プロバイダー非依存）: Bash のコマンドが書ける場所を、作業場所・ノートのフォルダ・決まりの例外だけにし、AI に見せないノートは読ませない。
 // 止めるのは OS（Claude Code は macOS の Seatbelt）で、ここは「どこに書けるか・どのコマンドを砂場の外で流すか」の一覧を作るだけ（各 CLI の設定に直すのはプロバイダー）
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -85,11 +85,12 @@ function realDirs(dirs: (string | null)[]): string[] {
  * （Claude Code の設定のフックは砂場の外で動くので、Bash で書ければ砂場を抜けられる。Edit で書くなら書き込み先の守りが承認カードで聞く）。
  * deniedDirs（共通のチャットから見た利用者のプロジェクト）は、一時フォルダなど書ける場所の中にあっても書かせない側に入れる。ただし書ける場所を中に持つものは入れない
  * （砂場の規則は「書ける → 書かせない」の順で後に書いたほうが勝ち、書かせない場所の中を書ける場所に戻せないため。入れると作業フォルダ・共通のノートまで書けなくなる）。
- * deniedDirs が一時フォルダの中にあれば commandTempDir も付ける（書かせない側を持てない Codex の砂場は、一時フォルダごと書ける場所から外す）
+ * deniedDirs が一時フォルダの中にあれば commandTempDir も付ける（書かせない側を持てない Codex の砂場は、一時フォルダごと書ける場所から外す）。
+ * hiddenDirs（AI に見せないノート）は読ませない側（deniedReadDirs）に入れる（上のフォルダを再帰で読むコマンド・名前を組み立てたコマンドも OS が止める）
  */
 export async function bashSandboxFor(
   deps: BashSandboxDeps,
-  { workdir, writableDirs, readOnlyDirs, deniedDirs = [] }: { workdir: string; writableDirs: string[]; readOnlyDirs: string[]; deniedDirs?: string[] },
+  { workdir, writableDirs, readOnlyDirs, deniedDirs = [], hiddenDirs = [] }: { workdir: string; writableDirs: string[]; readOnlyDirs: string[]; deniedDirs?: string[]; hiddenDirs?: string[] },
 ): Promise<SandboxPlan> {
   const home = os.homedir();
   const [commonDir, platformDirs, electronCommands] = await Promise.all([gitCommonDir(workdir), deps.rules.writableDirs(), electronCommandsOf(workdir)]);
@@ -104,6 +105,7 @@ export async function bashSandboxFor(
     unsandboxedCommands: [...new Set([...deps.rules.unsandboxedCommands, ...electronCommands])],
     proxyPort: deps.proxyPort,
     commandTempDir: await commandTempDirFor(workdir, denied, deps.rules.tempDirs),
+    deniedReadDirs: realDirs(hiddenDirs),
   };
 }
 
