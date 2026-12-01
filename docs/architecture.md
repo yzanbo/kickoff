@@ -118,7 +118,7 @@ scripts/  docs/           道具と文書
 
 ### 取り決め
 - 表を 1 回書き、両側を作る（HTTP・SSE・コアとメインの RPC・IPC・AI のツール・設定）。部品は `@shared/foundation/contract`（`route`・`Contract`・`Same` = 2 つの型が両向きに同じか）。
-- HTTP は `src/shared/<機能>/contract.ts` の `"POST /api/snippets"` の形のキーの表。コアは `implement(contract, { キー: { body: zod, handler } })`、画面とスマホは `client(contract)`（呼び手の型 `ApiClient`）。呼び出しは `呼び出し(キー, { params, query, body }, 選択肢)` の 1 つの形。zod は shared に入れない（スマホ・preload・画面の束に入れない）。
+- HTTP は `src/shared/<機能>/contract.ts` の `"POST /api/snippets"` の形のキーの表。コアは `implement(contract, { キー: { body: zod, handler } })`、画面とスマホは `client(contract)`（呼び手の型 `ApiClient`）。呼び出しは `呼び出し(キー, { params, query, body }, 選択肢)` の 1 つの形。
 - SSE は `src/shared/<機能>/events.ts` が土台の空の `ServerEventMap` に `declare module` で足す。値の表は `src/app/shared/contracts.ts` が並べる。端末に開く口は取り決めの `access`。
 - 設定は `src/shared/<機能>/settings.ts` の `setting({ default })`（束ねは `src/app/shared/settings.ts`、PUT の zod は機能の `core/settings.ts`）。
 
@@ -130,7 +130,7 @@ scripts/  docs/           道具と文書
 
 ### DB
 - 表は機能の `core/schema.ts`（`table(名前, 列, 選択肢)` で行と型を変換）。版の SQL は各機能の `…_SCHEMA_V1` を `src/app/core/migrations.ts` が並べ、変更は末尾に足す。トランザクションは `tx`。
-- 版の印は `PRAGMA application_id`（'KICK'）と `user_version`（300 ＋ 版）。知らない系統・版の DB は開かずに止まる（古い DB を写す・消すコードは持たない）。秘密の値は `secrets` の表（`createSecretStore`）。
+- 版の印は `PRAGMA application_id`（'KICK'）と `user_version`（300 ＋ 版）。知らない系統・版の DB は開かずに止まる。秘密の値は `secrets` の表（`createSecretStore`）。
 
 ### 拡張点（画面）
 入れ物が `definePoint<T>(名前)` で口を宣言し、機能が `ui/contributes.ts` で項目を出し、`src/app/renderer/registry.ts` が最初の描画より前に 1 回だけ入れる。重い部品は `lazyPart`。増やすのは、入れ物が 3 つ以上の機能を並べるときだけ。
@@ -254,8 +254,9 @@ scripts/  docs/           道具と文書
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`（`.common-work`）、ノートは頼まれたときだけ |
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
+| ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者は `_ai-hidden` に置き、AI に渡さない |
 | 全ノート | Route `allNotes`・`AllNotesPage` | 共通のノートとプロジェクトごとのノートを欄に並べた画面（URL は `#/notes`） |
-| 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。利用者のもの（`isUserProject`）でないので操作させず、一覧には先頭に並べる（`commonFirst`） |
+| 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。利用者のものでないので操作させず、一覧には先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス | `DockerServiceInfo` | |

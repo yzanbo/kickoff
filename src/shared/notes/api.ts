@@ -1,11 +1,14 @@
 // ノートの API の本文の型（取り決めは contract.ts）
 import type { MessageBody } from "@shared/chat/types";
+import type { NoteArea } from "./areas";
 
 /** ノートを保存する（PUT /api/projects/:projectId/note。base_hash は開いたときの指紋。null なら確かめずに上書き） */
 export interface NoteWriteBody {
   path: string;
   content: string;
   base_hash: string | null;
+  /** 置き場（省けば notes） */
+  area?: NoteArea;
 }
 
 /** 新しいノート・フォルダ（POST /api/projects/:projectId/notes。dir ならフォルダ） */
@@ -13,6 +16,8 @@ export interface NoteCreateBody {
   path: string;
   dir?: boolean;
   content?: string;
+  /** 置き場（省けば notes） */
+  area?: NoteArea;
 }
 
 /** ノートの名前を変える・動かす（POST /api/projects/:projectId/notes/move） */
@@ -21,6 +26,8 @@ export interface NoteMoveBody {
   to: string;
   /** ほかの欄（プロジェクト・共通のノート）へ動かすときの行き先のプロジェクト（省けば同じプロジェクト）。ノートのチャットも一緒に移す */
   to_project_id?: number;
+  /** 置き場（省けば notes。ai_hidden は同じプロジェクトの AI に見せないノートの中だけで動かす） */
+  area?: NoteArea;
 }
 
 /**
@@ -43,6 +50,8 @@ export interface NoteFromChatBody {
  */
 export interface NoteChatBody extends MessageBody {
   path: string;
+  /** 置き場（省けば notes。ai_hidden ではノートのチャットを作れない） */
+  area?: NoteArea;
 }
 
 /** AI でノートのフォルダの整理案を作る（POST /api/projects/:projectId/notes/ai-plan）。instruction は頼み（null ならおまかせ） */
