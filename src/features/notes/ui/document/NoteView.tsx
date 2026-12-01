@@ -50,7 +50,7 @@ const NoteEditor = lazy(() => import("./NoteEditor"));
  * attachTo（チャットの右の欄・別ウィンドウで開いたとき、開いたチャット）があれば、見出しのボタン・本文の右クリックで、
  * ノート全体（選んでいれば、その部分の引用）をそのチャットの入力欄に追加する（ノート全体は押した時点の写しの札）。本文で文を選ぶと、上のボタン（開いたチャット・ノートのチャット。ノートのタブではノートのチャットだけ）ですぐ引用を足せる。
  * ノートのチャットの欄を閉じている間は、下にこのノートを AI に直してもらう入力欄（NoteQuickChat）を出す（隠すこともできる。storage.settings.quickChatHidden）。
- * AI に見せないノート（area が ai_hidden）は、AI に渡す操作（ノートのチャット・下の入力欄・チャットに足す・引用・利用者が見ているものの選んだ文）を出さない
+ * AI に見せないノート（area が ai_hidden）は、AI に渡す操作（ノートのチャット・下の入力欄・チャットに足す・引用・利用者が見ているものの選んだ文・issue にする）を出さない
  */
 export function NoteView({
   projectId,
@@ -84,7 +84,8 @@ export function NoteView({
   // 足す先のチャット（開いたチャット・ノートのチャット）。本文の右クリック・本文で選んだときの上のボタン・見出しの「…に追加」のボタンから
   const file = `${dir}/${path}`;
   const targets = useNoteChatTargets({ projectId, area, file, path, attachTo, save: doc.save, noteChat: chat, openNoteChat: () => setChatOpen(true) });
-  const editMenu = useNoteEditMenu(editor, targets, file, { projectId, body: () => doc.text() ?? "" });
+  // AI に見せないノートは「issue にする」も出さない（issue は AI が gh で読め、公開のリポジトリなら外にも出るため）
+  const editMenu = useNoteEditMenu(editor, targets, file, aiHidden ? undefined : { projectId, body: () => doc.text() ?? "" });
   // 頼まれた行へ移る（⌘K の「ノート内の文言」から。開いているときは知らせで、これから開くときは編集の部品ができたときに）
   const reveal = () => {
     if (!editor.current) return;
