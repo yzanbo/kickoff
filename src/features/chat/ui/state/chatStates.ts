@@ -2,7 +2,7 @@ import type { Approval } from "@shared/chat/approvalTypes";
 import type { AgentState, Chat } from "@shared/chat/types";
 import { memoLast } from "@/features/chat/ui/store/chatSelector";
 import { useApprovals } from "@/features/chat/ui/store/approvals";
-import { approvalIndex, chatStateOf, type ApprovalIndex } from "./chatState";
+import { approvalIndex, chatStateOf, type ApprovalIndex } from "@shared/chat/stateCounts";
 
 /** 回答待ちの依頼の一覧から 1 回だけ作る、チャットの状態の引き当て（回答待ちの店の一覧が変わるたびに作り直す） */
 export interface ChatStates {

@@ -25,7 +25,8 @@ import type { ChatGroup } from "@shared/groups/types";
 import type { Project } from "@shared/projects/types";
 import { compareWorkplaces, type ChatWorkplace } from "@/foundation/ui/workplace/workplace";
 import { chatHead, draftHead, seedHeads } from "./bucketHeads";
-import { EMPTY_STATE_COUNTS, stateCounts, type ApprovalIndex, type StateCounts, byActive } from "@/features/chat/ui";
+import { byActive } from "@/features/chat/ui";
+import { EMPTY_STATE_COUNTS, stateCounts, type ApprovalIndex, type StateCounts } from "@shared/chat/stateCounts";
 
 /** まとまりの分け方（1 段） */
 export type BucketBy = "project" | "group" | "worktree" | "status";

@@ -1,5 +1,6 @@
 // chatPanel がプロジェクトの画面の表（projectViews）に出す画面の中身: チャット（とタブの数）
-import { NO_CHATS, stateCounts, useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui";
+import { NO_CHATS, useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui";
+import { stateCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, stateCountsSummary } from "@/features/chatList/ui";
 import type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext } from "@/features/projects/ui";
 import { useBusyBadge } from "@/foundation/ui/hooks/useBusyBadge";

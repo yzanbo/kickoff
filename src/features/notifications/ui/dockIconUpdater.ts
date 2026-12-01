@@ -1,4 +1,4 @@
-import { COUNTED_COLUMNS, type StateCounts } from "@/features/chat/ui";
+import { COUNTED_COLUMNS, type StateCounts } from "@shared/chat/stateCounts";
 
 /** 下地は一度だけ読み、読み込み中に別の更新や取り消しが来たら古い数は描かない */
 export function createDockIconUpdater<Base>({ loadBase, draw, setIcon }: {

@@ -10,7 +10,7 @@
 
 ## 決まり
 - 記録は `type` で中身が決まる判別共用体。`e.type` で絞り、`data as …` と書かない（`ChatEventOf<T>`・外すのは `DistributiveOmit`）。AI が出す記録は `@shared/ai/turnEvents.ts`、コアが作る記録は `chatEvent.ts` に足す。
-- 状態は `agentStateOf`・カンバンの列は `boardColumnOf`（AI の状態だけで決まる）。画面は `chatStateOf`、文と色は `stateLooks`。場所ごとに判定を書かない。回答待ちはチャットの状態に持たない。
+- 状態は `agentStateOf`・カンバンの列は `boardColumnOf`（AI の状態だけで決まる）。数は `stateCounts.ts`、文と色は `stateLooks`。場所ごとに判定を書かない。回答待ちはチャットの状態に持たない。
 - AI へ送る定型文と子から親への受け渡しの文は `prompts.ts`・`handoff.ts` に足して使う（手で組み立てない）。
 - システムプロンプトのプロジェクトの節（`core/prompt/system.ts`）は、共通（`isUserProject` でないもの）では作業フォルダを伝え、共通のチャット（ノートのチャットでないもの）には概要と利用者のプロジェクトの名前（アーカイブしていないもの）も伝える。共通にはワークツリーのチャットを作らない（`routes/chats.ts` の 409）。
 - AI のツールでほかのプロジェクトを指せるのは共通のチャットだけ（`core/tools/projectScope.ts`。`move_workplace` の行き先は除く）。読むのは聞かず、書く（`create_chat`・`update_chat`・`write_project_note`・`move_note`・自分を移す）のは効く設定 1 つ（`@shared/chat/aiWritePolicy`）に従って `core/tools/aiWriteApproval.ts` で聞く。

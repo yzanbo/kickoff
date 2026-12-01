@@ -3,7 +3,7 @@ import type { Same } from "@shared/foundation/contract";
 import type { StateBadges } from "@shared/foundation/ipc";
 import { parseColor } from "@shared/foundation/theme/color";
 import { mapStateBadges, type StateBadgeColumn } from "@shared/notifications/stateBadges";
-import type { CountedColumn, StateCounts } from "@/features/chat/ui";
+import type { CountedColumn, StateCounts } from "@shared/chat/stateCounts";
 
 true satisfies Same<StateBadgeColumn, CountedColumn>;
 

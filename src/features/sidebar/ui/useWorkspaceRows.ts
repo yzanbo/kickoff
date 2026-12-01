@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { boardColumnOf, needsAttention } from "@shared/chat/state";
 import type { Chat } from "@shared/chat/types";
-import { useChatStates, useChatSearch, type CountedColumn } from "@/features/chat/ui";
+import { useChatStates, useChatSearch } from "@/features/chat/ui";
+import { type CountedColumn } from "@shared/chat/stateCounts";
 import { splitAtUngrouped } from "@/features/groups/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { PlacedDraft } from "@/features/chatPanel/ui";

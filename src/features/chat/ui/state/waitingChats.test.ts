@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { needsAttention } from "@shared/chat/state";
-import { approvalIndex, waitingChats } from "./chatState";
+import { waitingChats } from "./chatState";
+import { approvalIndex } from "@shared/chat/stateCounts";
 
 const chats = [
   makeChat(1, { status: "running" }),
