@@ -10,6 +10,16 @@ export type NoteArea = (typeof NOTE_AREAS)[number];
 /** 置き場の画面の呼び名 */
 export const NOTE_AREA_LABELS: Record<NoteArea, string> = { notes: "ノート", ai_hidden: "AI に見せないノート" };
 
+/**
+ * ふつうのノートを AI に見せないノートへ入れるときの、そのノート（フォルダなら中のノート）のノートのチャットの扱い。
+ * trash = チャットも一緒にゴミ箱へ（ノートとのつながりを外して入れる。戻すとふつうのチャット）/ keep = ノートとのつながりを外し、ふつうのチャットとして残す
+ */
+export const HIDE_NOTE_CHATS = ["trash", "keep"] as const;
+export type HideNoteChats = (typeof HIDE_NOTE_CHATS)[number];
+
+/** 入れるノートにノートのチャットがあるのに扱い（HideNoteChats）を選んでいないときの 409 の印（画面が聞いてから選び直して送る） */
+export const NOTE_CHATS_CHOICE_REQUIRED = "note_chats_choice_required";
+
 /** 省いた置き場を notes と読む（知らせ・タブ・API の area は、ふつうのノートなら省く決まり） */
 export const areaOrNotes = (area: NoteArea | undefined): NoteArea => area ?? "notes";
 

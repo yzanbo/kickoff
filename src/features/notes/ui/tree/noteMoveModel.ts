@@ -21,12 +21,11 @@ export interface NoteSectionRef {
 export const sameSection = (a: NoteSectionRef, b: NoteSectionRef) => a.projectId === b.projectId && a.area === b.area;
 
 /**
- * 欄の間で動かせるか: 置き場が同じなら、どの欄へも（共通のノート ⇔ プロジェクトなど。ふつうのノートどうしだけ。AI に見せないノートは
- * ノートのチャットを移す口を使わないので、ほかのプロジェクトへは動かさない）。置き場が違えば同じプロジェクトの中だけ
+ * 欄の間で動かせるか: ふつうのノートどうしはどの欄へも（共通のノート ⇔ プロジェクトなど。ノートのチャットも移す）。AI に見せないノートが関わるのは
+ * 同じプロジェクトの中だけ（ふつうのノート ⇔ AI に見せないノート。AI に見せないノートをほかのプロジェクトへは動かさない）
  */
 export function canTransferNotes(from: NoteSectionRef, to: NoteSectionRef): boolean {
-  if (from.area !== to.area) return false;
-  return from.area === "notes" || from.projectId === to.projectId;
+  return from.projectId === to.projectId || (from.area === "notes" && to.area === "notes");
 }
 
 /**

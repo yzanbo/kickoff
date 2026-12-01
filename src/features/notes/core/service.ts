@@ -191,6 +191,19 @@ export class NoteService {
     this.changed(target, to);
   }
 
+  /**
+   * 同じプロジェクトの中で、置き場をまたいで動かす（ふつうのノート ⇔ AI に見せないノート。行き先に同じ名前があれば 409）。
+   * ノートのチャット・外の画像の許可の扱いは呼ぶ側（noteAreaMove.ts）。onMoved は出さない（同じパスのつながりを行き先の置き場へ付け替えないため）
+   */
+  async moveBetweenAreas(project: Project, from: string, fromArea: NoteArea, to: string, toArea: NoteArea): Promise<void> {
+    const files = noteFiles(await this.existingDir(project, true, fromArea));
+    const dir = this.dirFor(project, toArea, true);
+    await fs.mkdir(dir, { recursive: true });
+    await files.moveTo(from, noteFiles(dir), to);
+    this.changed(project, null, { moved: { from, to, to_project_id: project.id, to_area: toArea } }, fromArea);
+    this.changed(project, to, {}, toArea);
+  }
+
   /** Kickoff のゴミ箱へ入れる（3 日は元に戻せる）。入れたゴミ箱の ID を返す（画面の「元に戻す」） */
   async trash(project: Project, file: string, area: NoteArea = "notes"): Promise<string> {
     const files = noteFiles(await this.existingDir(project, true, area));

@@ -204,7 +204,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       streamingText: deltas.streamingText,
       mcpTools,
       chatRemover,
-      noteChats: createNoteChatLink({ store, runner, publish: (e) => bus.publish(e) }),
+      noteChats: createNoteChatLink({ store, runner, trashBin, publish: (e) => bus.publish(e) }),
       sessionsElsewhere,
       sessionTrash,
       provideDetach: (port) => runner.provide({ detach: port }),

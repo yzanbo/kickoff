@@ -17,12 +17,18 @@ test("canDropNotes: 同じ欄では自分自身・自分の中・いまあるフ
   assert.equal(canDropNotes(null, notes(1), "設計"), true);
 });
 
-test("canTransferNotes: ふつうのノートどうしはどの欄へも、AI に見せないノートはほかのプロジェクトへ動かさない", () => {
+test("canTransferNotes: ふつうのノートどうしはどの欄へも、AI に見せないノートは同じプロジェクトのふつうのノートとの間だけ", () => {
   assert.equal(canTransferNotes(notes(1), notes(2)), true);
+  assert.equal(canTransferNotes(notes(1), hidden(1)), true);
+  assert.equal(canTransferNotes(hidden(1), notes(1)), true);
   assert.equal(canTransferNotes(hidden(1), hidden(2)), false);
+  assert.equal(canTransferNotes(notes(1), hidden(2)), false);
+  assert.equal(canTransferNotes(hidden(1), notes(2)), false);
   assert.equal(canDropNotes({ ...hidden(1), paths: ["a.md"] }, hidden(2), ""), false);
   // 同じ欄の中は AI に見せないノートでも動かせる
   assert.equal(canDropNotes({ ...hidden(1), paths: ["a.md"] }, hidden(1), "設計"), true);
+  // 置き場をまたぐときは、どのフォルダへも落とせる（同じ名前はコアが断る）
+  assert.equal(canDropNotes({ ...notes(1), paths: ["a.md"] }, hidden(1), ""), true);
 });
 
 test("crossMoves: フォルダとその中を両方選んでいればフォルダだけを、行き先のフォルダの下の同じ名前へ", () => {

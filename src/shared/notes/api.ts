@@ -1,6 +1,6 @@
 // ノートの API の本文の型（取り決めは contract.ts）
 import type { MessageBody } from "@shared/chat/types";
-import type { NoteArea } from "./areas";
+import type { HideNoteChats, NoteArea } from "./areas";
 
 /** ノートを保存する（PUT /api/projects/:projectId/note。base_hash は開いたときの指紋。null なら確かめずに上書き） */
 export interface NoteWriteBody {
@@ -26,8 +26,12 @@ export interface NoteMoveBody {
   to: string;
   /** ほかの欄（プロジェクト・共通のノート）へ動かすときの行き先のプロジェクト（省けば同じプロジェクト）。ノートのチャットも一緒に移す */
   to_project_id?: number;
-  /** 置き場（省けば notes。ai_hidden は同じプロジェクトの AI に見せないノートの中だけで動かす） */
+  /** 置き場（省けば notes） */
   area?: NoteArea;
+  /** 行き先の置き場（省けば area と同じ）。置き場をまたぐのは同じプロジェクトの中だけ（AI に見せないノートはほかのプロジェクトへ動かさない） */
+  to_area?: NoteArea;
+  /** AI に見せないノートへ入れるときの、ノートのチャットの扱い（チャットがあるのに省けば 409 の NOTE_CHATS_CHOICE_REQUIRED） */
+  note_chats?: HideNoteChats;
 }
 
 /**

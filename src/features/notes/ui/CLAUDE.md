@@ -6,15 +6,15 @@
 
 | ファイル | 中身 |
 |---|---|
-| `tree/NoteTab.tsx`・`useNoteTab.ts` | ノートのタブ（右サイドバーも。共通の画面では共通の欄だけ）。右のタブの欄 `notes`・`?note=`・最後に表示したノート |
+| `tree/NoteTab.tsx`・`useNoteTab.ts` | ノートのタブ（右サイドバーも）。右のタブの欄 `notes`・`?note=`・最後に表示したノート |
 | `allNotes/` | 全ノートの画面（Route `allNotes`）。並び `allNotesModel.ts`・離れる前 `allNotesLeave.ts` |
 | `tree/NoteSplit.tsx` | 一覧と開いたノートの枠 |
 | `tree/NoteSection.tsx`・`useNoteSection.ts` | 欄 1 つ（木・見出し `NoteSectionTools`・メニュー） |
 | `tree/noteDrag.ts`・`noteMoveModel.ts`・`noteTransfer.ts` | ドラッグ・落とせる所・欄の間で動かす |
 | `links/NoteChipSection.tsx` | 入力欄の上の「ノート」 |
-| `commonNotes.ts`・`aiHiddenNotes.ts` | 共通のノート（id・使えない理由・持ち主の名前・代わりのプロジェクト）・AI に見せないノート（使えるか・説明） |
+| `commonNotes.ts`・`aiHiddenNotes.ts` | 共通のノート（id・使えない理由・持ち主の名前・代わりのプロジェクト）・AI に見せないノート |
 | `openNote.ts` | ノートを開く口（開く先 `noteShowPlace` もここ 1 つ） |
-| `tree/NoteTrashDialog.tsx`・`settings/CommonNotesTrash.tsx` | 共通のゴミ箱（trash の部品） |
+| `tree/NoteTrashDialog.tsx`・`settings/CommonNotesTrash.tsx` | 共通のゴミ箱 |
 
 ## 決まり
 
@@ -24,8 +24,8 @@
 - 共通のノートは見えないプロジェクトのノート（その id で動く）。画面を移る所は `screenProjectFor`。その文から始める新しいチャットは、見ているプロジェクトか共通かを聞く（`noteChatStartModel.ts`）。
 - チャットからでなく開く先（⌘K も）は `noteShowPlace`: 全ノートの画面ならその中、共通のノートは見ているプロジェクトのノートのタブ、なければ全ノートの画面。
 - 共通のノートの id は `useCommonNotes`（`settings`・`project` の知らせで読み直す）。使えなければ理由の文だけ、分かるまでは欄を出さない（AI に見せないノートも）。名前は `noteOwnerName`。
-- 選んでいる行は欄ごと。押した欄が選んでいる欄になり、ほかの欄は外す。
-- 欄の間はドラッグと「〜へ移す」で 1 つずつ動かす（前に書きかけを聞き、断られたら止める。付け替えは `followMovedNote`）。行き先が 3 つ以上なら子のメニュー。
+- 選んでいる行は欄ごと（押した欄が選んでいる欄になり、ほかは外す）。
+- 欄の間はドラッグと「〜へ移す」で 1 つずつ動かす（前に書きかけを聞き、断られたら止める。付け替えは `followMovedNote`）。置き場をまたぐのは同じプロジェクトの中だけ（出す前に確かめ、入れるときはノートのチャットがあれば扱いを聞く）。
 
 ## 落とし穴
 
@@ -33,4 +33,4 @@
 - 最後に表示したノート（`selected`）はそのプロジェクトのノートだけを覚える。
 - 欄の「…」のゴミ箱は共通の欄だけ（`showTrash`）。
 - 欄の間で動かすと、コアは応答より前に元の欄の `notes` を知らせる。元の場所の文書が外れるまで読み直さないよう `whileNoteMoves`（`noteMoving.ts`）で印を付ける。
-- テスト: `tree/noteMoveModel.test.ts`・`notePanel.test.ts`・`noteMoving.test.ts`・`openNote.test.ts`・`allNotes/allNotesModel.test.ts`。
+- テスト: `tree/noteMoveModel`・`notePanel`・`noteMoving`・`openNote`・`allNotes/allNotesModel`（`.test.ts`）。

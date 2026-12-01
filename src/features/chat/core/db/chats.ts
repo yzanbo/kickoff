@@ -140,8 +140,8 @@ export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: L
         onChange({ type: "chat", chat: get(chat.id)! });
       }
     },
-    /** ノートのチャットのノートを指し直す（ノートをほかのプロジェクトへ動かし、チャットも移したとき。並び順は変えない） */
-    setNotePath(id: number, notePath: string): void {
+    /** ノートのチャットのノートを指し直す（ノートをほかのプロジェクトへ動かし、チャットも移したとき。null はノートとのつながりを外す = ふつうのチャット。並び順は変えない） */
+    setNotePath(id: number, notePath: string | null): void {
       db.prepare("UPDATE chats SET note_path = ? WHERE id = ?").run(notePath, id);
       onChange({ type: "chat", chat: get(id)! });
     },
