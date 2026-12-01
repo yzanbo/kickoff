@@ -30,13 +30,15 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
   let tray: StatusTray | null = null;
   /** 最後に届いた材料（届く前は null） */
   let snapshot: MenubarSnapshot | null = null;
+  /** 知らせる新しい版（なければ null。updates の様子を src/app/desktop が setUpdate で渡す） */
+  let update: { version: string } | null = null;
   /** メニューで選んだ、画面がまだ受け取っていない行き先（画面が takeOpenRequest で引く） */
   const openRequest = createOpenRequest<MenubarOpenTarget>({
     show: () => showMainWindow(),
     notify: () => sendEvent(mainWindow()?.webContents, "menubar", "onOpenRequested"),
   });
 
-  const render = () => tray?.show(menubarCommand({ snapshot, update: null, dev: !app.isPackaged }));
+  const render = () => tray?.show(menubarCommand({ snapshot, update, dev: !app.isPackaged }));
 
   /** 画面に行き先を開かせる（窓がなければ作り、読み込んだ画面が引く） */
   const openInWindow = (target: MenubarOpenTarget) => {
@@ -101,6 +103,12 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
 
   return {
     part,
+    /** 知らせる新しい版が変わった（null = なし）。補助コマンドを起こす前に届いても、起こしたときに描く */
+    setUpdate(version: string | null) {
+      if ((update?.version ?? null) === version) return;
+      update = version === null ? null : { version };
+      render();
+    },
     /** 終了が決まったら補助コマンドを止める（registerShutdown の片付けから呼ぶ。止めないでも Kickoff が終われば補助コマンドも終わる） */
     close: async () => tray?.close(),
   };

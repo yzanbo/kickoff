@@ -7,7 +7,7 @@
 - `core/viewing.ts`（`PUT /api/viewing`）・`core/notices.ts`（文。形 `Notice` は `@shared/foundation/ipc/notifications`）・`core/tools.ts`（`notify_user`）
 - `ui/viewingReport.ts`・`ui/notificationClicks.ts`・`ui/native.ts`
 - Dock のアイコン: 集計対象 `ui/dockBadge.ts`（数え方は `@shared/chat/stateCounts`）・丸の位置と色 `ui/dockIconModel.ts`・更新順 `ui/dockIconUpdater.ts`・描画 `ui/dockIcon.ts`（canvas の PNG をメインの `foundation/desktop/app/dockIcon.ts` が当てる）
-- メニューバー: 材料 `core/menubar.ts`（hostRun が `notifications.menubar` で送る）・一覧 `@shared/notifications/menubarModel`・部品 `desktop/menubar.ts`（指示 `menubarCommand.ts`・動き `menubarActions.ts`・色 `menubarColors.ts`）・描く `native/kickoff-menubar/main.swift`（形 `@shared/notifications/menubarHelper`）・画面で開く `ui/menubarOpens.ts`・設定 `ui/settings/`
+- メニューバー: 材料 `core/menubar.ts`（hostRun が `notifications.menubar` で送る）・一覧 `@shared/notifications/menubarModel`・部品 `desktop/menubar.ts`（指示 `menubarCommand.ts`・動き `menubarActions.ts`・色 `menubarColors.ts`）・描く `native/kickoff-menubar/main.swift`（形 `@shared/notifications/menubarHelper`）・画面で開く `ui/menubarOpens.ts`・設定 `ui/settings/`。新しい版の印は updates の `watchUpdateNotice` を app が `setUpdate` で渡す
 - 状態と角・IPC の対応は `@shared/notifications/stateBadges`。画面は `ui/stateBadgeModel.ts` で色と件数を整える。
 - Pinstage: `desktop/index.ts` がメインのウィンドウから届いた状態をバッジに変え、`desktop/pinstageBadges.ts` が更新順と終了、`desktop/pinstageBadgeFile.ts` がファイル（`<アプリ ID>.json`。前の ID `LEGACY_BUNDLE_IDS` の分は最初の書き出しで片付ける）。受け入れは `docs/features.md` の `SET-028`。
 

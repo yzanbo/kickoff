@@ -8,6 +8,12 @@ export const hasUpdateVersion = (s: UpdateState): s is UpdateWithVersion => "ver
 /** 様子の新しい版（なければ null） */
 export const updateVersionOf = (s: UpdateState): string | null => (hasUpdateVersion(s) ? s.version : null);
 
+/**
+ * 知らせる新しい版（設定の ⚙ の印とメニューバーの印で同じ。入れるか飛ばすまで残す。ダウンロード中・確かめた結果だけのときは null）
+ */
+export const noticeVersionOf = (s: UpdateState): string | null =>
+  s.kind === "ready" || s.kind === "waiting" || s.kind === "installing" || s.kind === "failed" ? s.version : null;
+
 /** 確かめない様子（ダウンロード中・開き直すのを待っている・入れている間は、確かめ直さない） */
 export const blocksCheck = (s: UpdateState): boolean => s.kind === "downloading" || s.kind === "waiting" || s.kind === "installing";
 

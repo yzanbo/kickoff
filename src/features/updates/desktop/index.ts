@@ -9,6 +9,7 @@ import { startupLog } from "@/foundation/desktop/app/startupLog";
 import { mainWindow, showMainWindow } from "@/foundation/desktop/app/window";
 import { sendEvent } from "@/foundation/desktop/ipc/register";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
+import { noticeVersionOf } from "@shared/updates/state";
 import type { UpdatesSnapshot } from "@shared/updates/types";
 import { buildInfo, setAboutPanel } from "./buildInfo";
 import { clearCacheIfBuildChanged } from "./cacheReset";
@@ -23,10 +24,28 @@ let controller: UpdateController | null = null;
 
 const snapshot = (): UpdatesSnapshot => ({ build: info, supported, state: controller?.state() ?? { kind: "idle" } });
 
+/** 知らせる新しい版（メニューバーの印。なければ null）と、変わったら受ける人 */
+let notice: string | null = null;
+const noticeListeners = new Set<(version: string | null) => void>();
+
 const publish = () => {
   const value = snapshot();
   for (const win of BrowserWindow.getAllWindows()) sendEvent(win.webContents, "updates", "onState", value);
+  const next = noticeVersionOf(value.state);
+  if (next === notice) return;
+  notice = next;
+  for (const fn of noticeListeners) fn(next);
 };
+
+/**
+ * 知らせる新しい版（設定の ⚙ の印と同じ決まり）が変わったら fn を呼ぶ（呼んだときにも今の値で 1 回呼ぶ）。
+ * メニューバーの印・ツールチップ・メニューの先頭の行に使う（notifications は下の機能なので src/app/desktop がつなぐ）
+ */
+export function watchUpdateNotice(fn: (version: string | null) => void): () => void {
+  noticeListeners.add(fn);
+  fn(notice);
+  return () => void noticeListeners.delete(fn);
+}
 
 /** electron-updater を用意して、様子の移り変わりの殻に渡す */
 function createController(core: CoreProcess): UpdateController {
