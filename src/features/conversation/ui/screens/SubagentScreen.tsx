@@ -15,7 +15,7 @@ import { createSubagentNav, openSubagentWindow } from "@/features/conversation/u
 import { renderScopeOf } from "@/features/conversation/ui/timeline/Timeline";
 import { keepSelectionOnClick, QUOTABLE_ATTR } from "@/features/conversation/ui/messages/quotable";
 import { useQuoteMenu } from "@/features/conversation/ui/messages/useMessageMenu";
-import { SubagentActions, SubagentTellComposer, agentHueStyle, SubagentStatusText, NowLine, SubagentChildren, SubagentKind, SubagentLinkActions, SubagentTime, Summary, SubagentPrompt, SubagentReport, SubagentSteps, useSubagentScope, SubagentsContext, type SubagentsView, useChatSubagentsView, childrenOf, pathOf } from "@/features/subagents/ui";
+import { SubagentActions, SubagentTellComposer, agentHueStyle, SubagentStatusText, NowLine, SubagentChildren, SubagentKind, SubagentLinkActions, SubagentRunSpec, SubagentTime, Summary, SubagentPrompt, SubagentReport, SubagentSteps, useSubagentScope, SubagentsContext, type SubagentsView, useChatSubagentsView, childrenOf, pathOf } from "@/features/subagents/ui";
 import { chatVisuals, VisualsContext } from "@/features/visuals/ui";
 import { backgroundCalls } from "@/features/conversation/ui/background/selectors";
 import { BackgroundCallsContext } from "@/features/conversation/ui/background/backgroundCalls";
@@ -170,11 +170,12 @@ function ScreenHead({ entry, view, nav }: { entry: SubagentEntry; view: Subagent
             if (first !== undefined) nav.subagents.openSide(entry.key, first);
           }}
         />
+        <SubagentRunSpec entry={entry} chatId={view.chatId} />
         <SubagentStatusText entry={entry} />
         <SubagentTime entry={entry} />
       </div>
       <div className="subagent-screen-now">
-        {running ? <NowLine entry={entry} view={view} rel={view.rel} /> : <Summary entry={entry} childCount={childrenOf(view.tree, entry.key).length} />}
+        {running ? <NowLine entry={entry} view={view} rel={view.rel} /> : <Summary entry={entry} view={view} />}
         <span className="subagent-card-actions">
           <SubagentActions chatId={view.chatId} entry={entry} busy={view.busy} onOpen={(k) => nav.subagents.openSide(k)} />
           <SubagentLinkActions links={{ flow: () => nav.subagents.reveal(entry.key), activity: () => nav.activity.focus(entry.key) }} />

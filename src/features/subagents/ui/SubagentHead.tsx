@@ -4,12 +4,14 @@ import { useMemo } from "react";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { isSubagentTool } from "@shared/ai/claudeTools";
 import { cx } from "@/foundation/ui/lib/cx";
-import { formatTokens } from "@/foundation/ui/lib/format";
 import { formatDuration, formatFullStamp, formatStampRange, formatStampRangeWithRunTime, formatStampRunTime } from "@/foundation/ui/lib/time";
 import { ClaudeMark } from "@/features/ai/ui";
 import { activityOf, activityText, toolText } from "@/features/chat/ui";
 import { agentHueStyle } from "@/features/subagents/ui/model/agentHues";
 import { showsSubagentStatus, subagentStatusLabel } from "@/features/subagents/ui/model/subagentList";
+import { subagentReport } from "@shared/chat/subagentReport";
+import { SUBAGENT_LINE_LABELS, subagentCounts, subagentLineOf } from "@/features/subagents/ui/model/subagentLine";
+import { SubagentRunSpec } from "./SubagentRunSpec";
 import type { SubagentsView } from "./subagentsContext";
 import { childrenOf, latestActivity } from "@/features/subagents/ui/model/subagentTree";
 
@@ -98,6 +100,7 @@ export function SubagentChildRows({ entry, view, onOpen, onMore }: { entry: Suba
               <ClaudeMark size={12} />
             </span>
             <span className="subagent-child-name">{child.description}</span>
+            <SubagentRunSpec entry={child} chatId={view.chatId} />
             <span className="subagent-child-state">{childStateText(child, childrenOf(view.tree, child.key).length, view.waiting.has(child.key))}</span>
           </button>
         </li>
@@ -130,9 +133,11 @@ export function SubagentTime({ entry }: { entry: SubagentEntry }) {
   if (!start) return null;
   const running = entry.status === "running";
   const end = running ? (entry.lastActivityAt ?? start) : (entry.endedAt ?? entry.lastActivityAt ?? start);
-  const title = running
+  const stamps = running
     ? `開始 ${formatFullStamp(start)}\n最後の動き ${formatFullStamp(end)}（作業中）`
     : `開始 ${formatFullStamp(start)}\n終了 ${formatFullStamp(end)}（実行時間 ${formatStampRunTime(start, end)}）`;
+  // ツールの回数・トークン数は、乗せたときに出す（2 行目は、いまの動き・報告の書き出しだけにする）
+  const title = [stamps, ...subagentCounts({ toolUses: entry.toolUses, tokens: entry.tokens })].join("\n");
   return (
     <span className={cx("tool-time", running && "running")} title={title}>
       {running ? formatStampRange(start, end) : formatStampRangeWithRunTime(start, end)}
@@ -140,7 +145,7 @@ export function SubagentTime({ entry }: { entry: SubagentEntry }) {
   );
 }
 
-/** 実行中のいまの動き（いちばん新しいツールの呼び出し。子孫のものは「洗い出し › 検索: …」）と、最後の動きからの時間・トークン数 */
+/** 実行中のいまの動き（いちばん新しいツールの呼び出し。子孫のものは「洗い出し › 検索: …」）と、最後の動きからの時間（トークン数・ツールの回数は時刻に乗せたとき） */
 export function NowLine({ entry, view, rel }: { entry: SubagentEntry; view: SubagentsView; rel: (s: string) => string }) {
   const latest = useMemo(() => latestActivity(view.tree, entry.key, view.events), [view.tree, entry.key, view.events]);
   // いちばん新しいのが入れ子のサブエージェントの起動で、その子の中の記録が届かないとき（孫の中の手順は Claude Code が送らない）は、
@@ -161,24 +166,25 @@ export function NowLine({ entry, view, rel }: { entry: SubagentEntry; view: Suba
         {rel(what)}
       </span>
       {note && <span className={activity.level === "stalled" ? "activity-stalled" : undefined}>{note}</span>}
-      {entry.tokens !== undefined && <span className="subagent-card-count">{formatTokens(entry.tokens)} tokens</span>}
     </span>
   );
 }
 
-/** 終わったサブエージェントのまとめ（完了・ツールの回数・トークン数・かかった時間・中で起動したサブエージェントの数） */
-export function Summary({ entry, childCount }: { entry: SubagentEntry; childCount: number }) {
-  const end = entry.endedAt ?? entry.lastActivityAt;
-  const duration = entry.durationMs ?? (entry.startedAt && end ? Date.parse(end) - Date.parse(entry.startedAt) : undefined);
-  const parts = [
-    // 状態の文が見出しにあるもの（失敗・中断・受け取り待ちなど）は重ねない
-    showsSubagentStatus(entry) ? null : "完了",
-    entry.toolUses !== undefined ? `ツール ${entry.toolUses} 回` : null,
-    entry.tokens !== undefined ? `${formatTokens(entry.tokens)} tokens` : null,
-    duration !== undefined ? formatDuration(duration) : null,
-    childCount > 0 ? `サブエージェント ${childCount} 件` : null,
-  ].filter(Boolean);
-  return <span className="subagent-card-what muted">{parts.join(" · ")}</span>;
+/**
+ * 終わったサブエージェントの 2 行目: 完了 = 親への報告の書き出し / 失敗・中断 = 止まった理由（子チャットのカードと同じ並び。1 行に切る）。
+ * 出すものがなければ、状態の文が見出しにないときだけ「完了」。ツールの回数・トークン数・かかった時間は時刻に乗せたとき（SubagentTime）
+ */
+export function Summary({ entry, view }: { entry: SubagentEntry; view: SubagentsView }) {
+  const line = subagentLineOf(entry, subagentReport(entry, view.events));
+  if (!line) return <span className="subagent-card-what muted">{showsSubagentStatus(entry) ? "" : "完了"}</span>;
+  return (
+    <span className="subagent-card-what">
+      <span className="subagent-card-label tag">{SUBAGENT_LINE_LABELS[line.kind]}</span>
+      <span className="subagent-card-report" data-tip={line.text}>
+        {line.text}
+      </span>
+    </span>
+  );
 }
 
 /** 見出しの右の行き先のボタン（渡したものだけを、右の欄 → 流れ → 動き → 伝えるの順に出す） */
