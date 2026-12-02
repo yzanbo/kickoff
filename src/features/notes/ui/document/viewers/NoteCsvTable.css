@@ -10,9 +10,11 @@
     overflow: auto;
   }
 
-  /* 留めた見出しの枠が消えないよう、枠を重ねない形（separate）で右と下に線を引く */
+  /* 留めた見出しの枠が消えないよう、枠を重ねない形（separate）で右と下に線を引く。
+     幅は中身に合わせる（欄の幅に押し込むと、狭い欄でセルが 1〜2 文字ずつ折り返して読めない。はみ出た分は横にスクロール） */
 
   .note-csv table {
+    width: max-content;
     margin: 12px 16px 0;
     border-spacing: 0;
     border-collapse: separate;
@@ -31,7 +33,7 @@
     text-align: left;
     vertical-align: top;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .note-csv th {
