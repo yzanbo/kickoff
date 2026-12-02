@@ -38,6 +38,7 @@ const SSE_TYPES = {
   docker_changed: true,
   ci_failed: true,
   child_card: true,
+  child_handoff_due: true,
   open_view: true,
   chat_draft: true,
   ports_changed: true,

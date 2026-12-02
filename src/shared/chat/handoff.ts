@@ -80,10 +80,29 @@ export function lastReplyBefore(events: readonly ChatEvent[], end: number): stri
   return text || null;
 }
 
+/**
+ * 頼んだ依頼文を、書けたら自動で親に渡すか（渡すなら渡し方。渡さないなら null）。events はその作業の記録（前の作業の終わりより後ろ。メインの流れ）。
+ * 渡すのは、作業が最後まで終わり、返答があり、その作業の最後の発言が「書けたら渡す」の印（handoff_auto）付きの頼みのとき。
+ * 止めた・失敗した作業と、頼んだあとに別の指示を伝えた作業（頼みの答えとは限らない）では渡さない。圧縮の前後に Kickoff が送る指示は数えない
+ */
+export function autoHandoffVia(events: readonly ChatEvent[], turnEventId: number): HandoffVia | null {
+  const end = events.findIndex((e) => e.id === turnEventId);
+  const result = events[end];
+  if (result?.type !== "result" || result.data.status !== "completed") return null;
+  for (let i = end - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.type === "result") break;
+    if (e.type !== "user" || e.data.pre_compact || e.data.post_compact) continue;
+    return e.data.handoff_auto && lastReplyBefore(events, end)?.trim() ? e.data.handoff_auto : null;
+  }
+  return null;
+}
+
 /** 発言の印だけを取り出す（付いていないものは入れない。送信待ちの行・API の本文から、送る・伝えるへ渡すとき） */
-export function marksOf(src: { handoff_request?: boolean; handoff_from?: HandoffFrom; workplace_continuation?: boolean }): MessageMarks {
+export function marksOf(src: { handoff_request?: boolean; handoff_auto?: HandoffVia; handoff_from?: HandoffFrom; workplace_continuation?: boolean }): MessageMarks {
   return {
     ...(src.handoff_request ? { handoff_request: true as const } : {}),
+    ...(src.handoff_auto ? { handoff_auto: src.handoff_auto } : {}),
     ...(src.handoff_from ? { handoff_from: src.handoff_from } : {}),
     ...(src.workplace_continuation ? { workplace_continuation: true as const } : {}),
   };

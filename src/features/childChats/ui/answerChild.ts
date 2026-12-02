@@ -1,5 +1,6 @@
 // 子チャットの回答待ちに答えに行く（親の流れのカード・入力欄の上の知らせの「答える」）
 import type { Chat } from "@shared/chat/types";
+import { popoutIsOpen } from "@/foundation/ui/navigation/openPopouts";
 import { openChat, screenOfChat } from "@/features/chat/ui";
 
 /** 右の欄に開いた子チャットの、回答待ちのカードを探す回数の上限（開いたばかりの画面が描かれるのを、描くたびに待つ） */
@@ -10,6 +11,8 @@ const FOCUS_TRIES = 60;
  * 画面が描かれるまで待つので、カードは描くたびに探す（見つからなければ何もしない）
  */
 export function answerChild(chat: Chat) {
+  // 別ウィンドウで開いていれば、その窓を前に出す（同じ会話を右の欄にもう 1 つ開かない。ピントは、その窓の中までは移せない）
+  if (popoutIsOpen({ kind: "chat", chatId: chat.id })) return void openChat(chat, "window");
   openChat(chat, "side");
   let tries = 0;
   const focus = () => {

@@ -77,6 +77,10 @@ export const FOUNDATION_IPC = {
     captureRegion: invoke<[rect: { x: number; y: number; width: number; height: number }], string | null>(),
     /** 別ウィンドウが閉じた（メインのウィンドウへ。route は開いたときの行き先。落ちた・スクリプトで閉じたなど、画面が知らせられずに閉じたときも届く） */
     onPopoutClosed: event<[route: string]>(),
+    /** 開いている別ウィンドウの route の一覧（どのウィンドウからも。流れの中のカードの「別ウィンドウで表示中」） */
+    listPopouts: invoke<[], string[]>(),
+    /** 開いている別ウィンドウが変わった（開いた・閉じた。メインのウィンドウと全部の別ウィンドウへ、いまの一覧を丸ごと） */
+    onPopoutsChanged: event<[routes: string[]]>(),
   },
   /** アプリの外で開く（Finder・VS Code・外部のターミナル・ブラウザ） */
   externalApps: {

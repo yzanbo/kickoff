@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { type Attachment, type AttachmentSource, type ChatOptionsPatch, type GitHubLink, ATTACHMENT_SOURCE_TYPES, CHAT_TITLE_MAX, GITHUB_KINDS } from "@shared/chat/types";
 import { EFFORT_LEVELS, PERMISSION_MODES, PROVIDER_IDS } from "@shared/settings/types";
+import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { branchName, folderPath } from "@/foundation/core/http/zodParts";
 
 /** 送る指示 1 件の文字数の上限（チャット・送信待ち・巻き戻しで同じ） */
@@ -73,6 +74,7 @@ export const messageShape = { text: messageText.default(""), options: chatOption
 /** 発言の印（子チャットに親への依頼文を頼む・子チャットから渡した依頼）。送る・伝える・送信待ちで同じ */
 const marksShape = {
   handoff_request: z.boolean().optional(),
+  handoff_auto: z.enum(HANDOFF_VIAS).optional(),
   handoff_from: z.object({ chat_id: z.number().int().positive(), title: z.string().max(500) }).optional(),
 };
 export const hasContent = (v: { text: string; attachments: unknown[] }) => Boolean(v.text) || v.attachments.length > 0;

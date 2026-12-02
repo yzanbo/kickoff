@@ -265,3 +265,33 @@ test("子チャット: 聞かずに開く子チャットは、プロジェクト
   assert.equal(child.provider, "codex");
   assert.equal(child.model, null);
 });
+
+test("書けたら渡す: 頼んだ依頼文の作業が終わったら、今すぐ送る・送信待ちはコアが親に渡し、入力欄に入れるは画面に頼む（child_handoff_due）", async () => {
+  const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
+  const { api, bus } = ctx;
+  const parentId = await finishedChat(ctx);
+  const { child } = await childWithReply(ctx, parentId);
+  const due: { chat_id: number; turn_event_id: number }[] = [];
+  bus.subscribe((e) => e.type === "child_handoff_due" && due.push({ chat_id: e.chat_id, turn_event_id: e.turn_event_id }));
+  const ask = async (via: "composer" | "send" | "queue") => {
+    ctx.provider.emits = [{ type: "text", text: `まとめ（${via}）` }];
+    await api("POST /api/chats/:chatId/messages", { params: { chatId: child.id }, body: { text: "依頼文を書いて", handoff_request: true, handoff_auto: via } });
+    await untilIdle(ctx, child.id);
+    ctx.provider.emits = [];
+    return (await eventsOf(ctx, child.id)).findLast((e) => e.type === "result")!;
+  };
+
+  // 送信待ち: 親の列の最後に、出どころ付きで足す。子には渡した記録が残り、既読になる
+  await ask("queue");
+  await until(async () => (await liveOf(ctx, parentId)).queue.messages.at(-1)?.text === "まとめ（queue）");
+  assert.deepEqual((await liveOf(ctx, parentId)).queue.messages.at(-1)?.handoff_from, { chat_id: child.id, title: child.title });
+  await until(async () => (await eventsOf(ctx, child.id)).some((e) => e.type === "handoff" && e.data.via === "queue"));
+  assert.equal((await chatOf(ctx, child.id)).unread, false);
+  assert.deepEqual(due, []);
+
+  // 入力欄に入れる: コアは渡さず、画面に頼む（受けた画面が、渡す口を呼んで入力欄に入れる）
+  const end = await ask("composer");
+  await until(() => due.length === 1);
+  assert.deepEqual(due, [{ chat_id: child.id, turn_event_id: end.id }]);
+  assert.equal((await eventsOf(ctx, child.id)).filter((e) => e.type === "handoff").length, 1);
+});

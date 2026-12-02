@@ -40,6 +40,7 @@ export const foundationArgs = {
     ]),
     focusMain: none,
     closeSelf: none,
+    listPopouts: none,
   },
   externalApps: {
     openPath: z.tuple([absolutePath]),

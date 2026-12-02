@@ -16,6 +16,7 @@ export type ChatEventData =
    * handover: この発言に添えて渡した、届いていなかったサブエージェントの報告（一覧の行のキー）。
    * pre_compact: 圧縮の前に送った圧縮前指示 / post_compact: 圧縮のあとに送った圧縮後指示（text は設定・プロジェクトの指示そのもの。AI には前置きを付けて送る）。
    * handoff_request: 子チャットに親への依頼文を頼んだ発言（画面は長い頼み方の文の代わりに 1 行で出す）。
+   * handoff_auto: その依頼文が書けたら、この渡し方で親チャットに渡す（頼んだ作業が最後まで終わったとき。autoHandoffVia）。
    * handoff_from: 子チャットから親チャットに渡した依頼（親チャットの発言。どの子チャットからか）。
    * workplace_continuation: AI が作業場所を移す予約に書いた続きの指示（Kickoff が移したあとに送った）
    */
@@ -28,6 +29,7 @@ export type ChatEventData =
       pre_compact?: true;
       post_compact?: true;
       handoff_request?: true;
+      handoff_auto?: HandoffVia;
       handoff_from?: HandoffFrom;
       workplace_continuation?: true;
     }
@@ -131,10 +133,11 @@ export const HANDOFF_VIA_MARKS: Record<HandoffVia, string> = { composer: "入力
 
 /**
  * 発言に付ける印（送る・伝える・送信待ち・圧縮が終わるまでの預かりのどの道でも同じ形で通し、発言の記録 user に残す）:
- * handoff_request = 子チャットに親への依頼文を頼んだ発言 / handoff_from = 子チャットから親チャットに渡した依頼
+ * handoff_request = 子チャットに親への依頼文を頼んだ発言（handoff_auto = 書けたら、その渡し方で親に渡す）/ handoff_from = 子チャットから親チャットに渡した依頼
  */
 export interface MessageMarks {
   handoff_request?: true;
+  handoff_auto?: HandoffVia;
   handoff_from?: HandoffFrom;
   workplace_continuation?: true;
 }

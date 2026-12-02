@@ -40,6 +40,7 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
   return {
     openPopout: (_e, route, title, at) => openPopout(appUrl, route, title, at),
     focusMain: () => void showMainWindow(),
+    listPopouts: () => openRoutes(),
     captureRegion: (e, rect) => captureThumbnail(e.sender, rect),
     closeSelf: (e) => {
       const win = BrowserWindow.fromWebContents(e.sender);
@@ -49,6 +50,12 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
     },
   };
 }
+
+/** 開いている別ウィンドウの route（閉じかけのものは入れない） */
+const openRoutes = (): string[] => [...popouts].flatMap(([route, win]) => (win.isDestroyed() ? [] : [route]));
+
+/** 開いている別ウィンドウが変わったことを、全部のウィンドウに知らせる（どのウィンドウの流れのカードも「別ウィンドウで表示中」を出せるように） */
+const announcePopouts = () => broadcast("windows", "onPopoutsChanged", openRoutes());
 
 /** 画面のウィンドウ（メインのウィンドウと開いている別ウィンドウ。AI の埋め込みブラウザの頼みを送る先。チャット欄・ブラウザのタブは別ウィンドウにもある） */
 export function appWindows(): BrowserWindow[] {
@@ -142,6 +149,7 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   win.on("close", remember);
   win.on("closed", () => {
     if (popouts.get(route) === win) popouts.delete(route);
+    announcePopouts();
     // メインのウィンドウに知らせる（サイドバー・チャット欄を移したままにしない。画面が知らせられずに閉じたときも）
     sendEvent(mainWindow()?.webContents, "windows", "onPopoutClosed", route);
   });
@@ -159,4 +167,5 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
     });
   }
   popouts.set(route, win);
+  announcePopouts();
 }

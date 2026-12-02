@@ -1,5 +1,5 @@
 // 送る口の本文・答えの形（新しいチャット・POST /api/chats/:chatId/messages・POST /api/chats/:chatId/queue・POST /api/chats/:chatId/queue/send・PUT /api/chats/:chatId/queue/editing）。
-import type { HandoffFrom } from "./chatEvent";
+import type { HandoffFrom, HandoffVia } from "./chatEvent";
 import type { QueueState } from "./chatLive";
 import type { QueueCommand } from "./queueCommand";
 import type { Chat, GitHubLink, MessageBody } from "./types";
@@ -29,6 +29,8 @@ export interface SendMessageBody extends MessageBody {
   pause_after?: boolean;
   /** 子チャットに親への依頼文を頼む発言（記録に印を付ける） */
   handoff_request?: boolean;
+  /** その依頼文が書けたら、この渡し方で親チャットに渡す（handoff_request と一緒に付ける） */
+  handoff_auto?: HandoffVia;
   /** 子チャットから渡した依頼（親チャットの発言。どの子チャットからか） */
   handoff_from?: HandoffFrom;
 }

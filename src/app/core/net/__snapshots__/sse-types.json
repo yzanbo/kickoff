@@ -13,6 +13,7 @@
   "chat_live",
   "chat_subagent",
   "child_card",
+  "child_handoff_due",
   "ci_failed",
   "db_connection_state",
   "db_connections",
