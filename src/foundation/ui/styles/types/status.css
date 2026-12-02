@@ -64,17 +64,3 @@
   background: var(--dot-needs-input);
 }
 
-/* 角に重ねず、文の後ろに並べる（横並びのタブ） */
-
-.corner-counts.inline {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 6px;
-  vertical-align: middle;
-}
-
-.corner-counts.inline .corner-count {
-  position: static;
-  border: none;
-}
-
