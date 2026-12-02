@@ -152,6 +152,18 @@
     "device": "full"
   },
   {
+    "route": "GET /api/docker",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/docker/logs",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/docker/logs/before",
+    "device": "none"
+  },
+  {
     "route": "GET /api/events",
     "device": "full"
   },
@@ -629,6 +641,18 @@
   },
   {
     "route": "POST /api/chats/:id/transcript",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/docker/actions",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/docker/open-engine",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/docker/watch",
     "device": "none"
   },
   {

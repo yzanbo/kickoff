@@ -1,4 +1,4 @@
-// 「全」の画面の表（拡張点 allViews）: どのプロジェクトのものもまとめて見る、プロジェクトの外の真ん中の画面（全プロジェクト・全ノート・全 GitHub）。
+// 「全」の画面の表（拡張点 allViews）: どのプロジェクトのものもまとめて見る、プロジェクトの外の真ん中の画面（全プロジェクト・全ノート・全 GitHub・全 Docker）。
 // 持ち主の機能が ui/contributes.ts で allViewContributions を出し、真ん中（AllViewHost）・左のサイドバーの上の行・⌘K・URL の #/<id>（registry.ts の configureRouter）が同じ表を引く
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";

@@ -1,0 +1,75 @@
+// 全 Docker の画面の状態と操作（欄の並び・Mac 全体と Kickoff の外の様子・外のコンテナの操作・右に出すログ・2 欄の出し方。欄の中は AllDockerSections。描くのは AllDockerPage）
+import { useState } from "react";
+import type { DockerOutsideActionBody, DockerOverview } from "@shared/docker/types";
+import { COMMON_PROJECT_LABEL, isCommonProject, isUserProject } from "@shared/projects/kinds";
+import { errorText } from "@/foundation/ui/query";
+import { reportFailure } from "@/foundation/ui/kit/ask";
+import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
+import { useProjects, useVisibleProjects } from "@/features/projects/ui";
+import { allDockerApi } from "@/features/docker/ui/api/docker";
+import { storage } from "@/features/docker/ui/storage";
+import { useWatchedDocker } from "@/features/docker/ui/useWatchedDocker";
+import { allDockerSections } from "./allDockerModel";
+
+/** 右に出しているログ（プロジェクトの compose か、Kickoff の外のコンテナ 1 つ。nonce が変わったら札を選び直す） */
+export type AllDockerLogs = { kind: "compose"; projectId: number; compose: string; chips: string[] | null; nonce: number } | { kind: "outside"; container: string; nonce: number };
+
+/** 全 Docker の画面の状態と操作（AllDockerPage が描く） */
+export function useAllDockerPage() {
+  // サイドバーと同じ並び（アーカイブしたものは入らない。タグの絞り込みはチャットの一覧のものなので当てない）。共通は欄を作らない
+  const { active } = useVisibleProjects();
+  const projects = active.filter(isUserProject);
+  // ポートの持ち主の名前は、欄のないプロジェクト（アーカイブ・共通）も引く
+  const { projects: all } = useProjects();
+  const names = new Map(all.map((p) => [p.id, isCommonProject(p) ? COMMON_PROJECT_LABEL : p.name]));
+  const sections = allDockerSections(projects);
+  // Mac 全体と Kickoff の外は、どのプロジェクトの変化でも数・ポートが変わるので、どの docker_changed でも取り直す
+  const { query, reload, openEngine } = useWatchedDocker<DockerOverview>(["allDocker"], { list: allDockerApi.overview, watch: allDockerApi.watch, openEngine: allDockerApi.openEngine }, () => true);
+  const { setData } = query;
+  const [logs, setLogs] = useState<AllDockerLogs | null>(null);
+  // ［↻］の回数（開いているプロジェクトの欄が、コアが覚えた compose の設定を捨てたあとに取り直す）
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const layout = useListDetail({ width: storage.settings.allListWidth, hidden: storage.settings.allListHidden, min: 420, keep: 420, detailMin: 420, hasSelection: logs !== null });
+
+  /** Kickoff の外のコンテナの操作（始めたあとの様子が届けばそのまま出し、届かなければ取り直す） */
+  const act = async (body: DockerOutsideActionBody) => {
+    try {
+      const next = await allDockerApi.action(body);
+      if (next) setData(next);
+      else void reload();
+    } catch (e) {
+      reportFailure("Docker の操作ができませんでした")(e);
+      void reload();
+    }
+  };
+
+  /** ［↻］: 覚えた compose の設定を捨てて様子を取り直し、そのあと開いているプロジェクトの欄も取り直す */
+  const refresh = async () => {
+    setRefreshing(true);
+    await reload({ refresh: true });
+    setRefreshNonce((n) => n + 1);
+    setRefreshing(false);
+  };
+
+  return {
+    projects,
+    names,
+    sections,
+    overview: query.data ?? null,
+    error: query.error ? errorText(query.error) : null,
+    reload,
+    refresh,
+    refreshing,
+    refreshNonce,
+    openEngine,
+    act,
+    logs,
+    openComposeLogs: (projectId: number, compose: string, chips: string[] | null) => setLogs({ kind: "compose", projectId, compose, chips, nonce: Date.now() }),
+    openOutsideLogs: (container: string) => setLogs({ kind: "outside", container, nonce: Date.now() }),
+    closeLogs: () => setLogs(null),
+    layout,
+  };
+}
+
+export type AllDockerPageState = ReturnType<typeof useAllDockerPage>;

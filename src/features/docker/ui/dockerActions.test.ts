@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DockerCompose, DockerContainer, DockerServiceInfo } from "@shared/docker/types";
 import { DOCKER_DB_NO_PORT } from "@shared/docker/types";
-import { composeActions, oneoffActions, primaryAction, serviceActions, specOf } from "./dockerActions";
+import { composeActions, oneoffActions, outsideActions, primaryAction, serviceActions, specOf } from "./dockerActions";
 
 const ctr = (over: Partial<DockerContainer> = {}): DockerContainer => ({ id: "c", name: "c", image: "i", state: "running", status: "", exit_code: null, health: null, ports: [], number: 1, ...over });
 const svc = (over: Partial<DockerServiceInfo> = {}): DockerServiceInfo => ({ name: "db", image: "postgres", profiles: [], published: [], containers: [], oneoffs: [], mark: "none", running: 0, db_kind: null, ...over });
@@ -60,4 +60,27 @@ test("composeActions: 何も動いていなければ停止・再起動を押せ�
 test("oneoffActions: 止まっているものは停止を押せない", () => {
   assert.equal(specOf(oneoffActions(ctr({ state: "exited" }), false), "stop")?.disabled, true);
   assert.equal(specOf(oneoffActions(ctr(), false), "stop")?.disabled, false);
+});
+
+test("outsideActions: Kickoff の外のコンテナは止める・再起動（動いているときだけ）・片付け（いつも。確かめる）・ログ。操作の最中はログのほか押せない", () => {
+  const pick = (specs: ReturnType<typeof outsideActions>) => specs.map((s) => [s.id, s.disabled]);
+  assert.deepEqual(pick(outsideActions({ state: "running", operation: null })), [
+    ["stop", false],
+    ["restart", false],
+    ["remove", false],
+    ["logs", false],
+  ]);
+  assert.deepEqual(pick(outsideActions({ state: "exited", operation: null })), [
+    ["stop", true],
+    ["restart", true],
+    ["remove", false],
+    ["logs", false],
+  ]);
+  assert.deepEqual(pick(outsideActions({ state: "paused", operation: null })).slice(0, 2), [
+    ["stop", false],
+    ["restart", true],
+  ]);
+  const busy = outsideActions({ state: "running", operation: { action: "stop", started_at: "" } });
+  assert.deepEqual(busy.filter((s) => !s.disabled).map((s) => s.id), ["logs"]);
+  assert.equal(specOf(busy, "remove")?.danger, true);
 });

@@ -1,0 +1,8 @@
+/* ==== エンジンが入っていない・動いていないときの案内（DockerEngineDown。Docker の画面と全 Docker） ==== */
+@layer feature {
+  .docker-starter-command {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+}

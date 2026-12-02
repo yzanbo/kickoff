@@ -40,7 +40,8 @@ export const headFileOf = (c: RawContainer) => c.files.find((f) => !isOverride(f
 /** 見出しのキー */
 export const composeKeyOf = (workplace: string, project: string | null, file: string | null) => `${workplace}|${project ?? ""}|${file ?? ""}`;
 
-function toContainer(c: RawContainer): DockerContainer {
+/** 画面に出すコンテナ（Status から終了コードとヘルスチェックを読む。全 Docker の Kickoff の外のコンテナも同じ形） */
+export function toContainer(c: RawContainer): DockerContainer {
   const { exitCode, health } = parseStatus(c.status);
   return { id: c.id, name: c.name, image: c.image, state: c.state, status: c.status, exit_code: exitCode, health, ports: parsePorts(c.ports), number: c.number };
 }

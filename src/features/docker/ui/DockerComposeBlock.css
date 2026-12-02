@@ -66,4 +66,21 @@
     align-items: center;
     color: var(--warn);
   }
+
+  /* 見出しの下の ⚠（同じ組の相手・設定を読めない） */
+
+  .docker-warning {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    margin: 0;
+    padding: 6px 10px;
+    color: var(--warn);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .docker-warning > svg {
+    flex: none;
+    margin-top: 2px;
+  }
 }

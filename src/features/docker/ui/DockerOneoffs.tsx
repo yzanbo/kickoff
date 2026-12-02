@@ -2,13 +2,13 @@
 import "./DockerOneoffs.css";
 import { useState } from "react";
 import type { DockerContainer, DockerServiceInfo } from "@shared/docker/types";
-import { cx } from "@/foundation/ui/lib/cx";
 import { Chevron } from "@/foundation/ui/kit/Chevron";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { DockerActionItems } from "./DockerActionItems";
 import { oneoffActions, specOf, type OneoffActionId } from "./dockerActions";
-import { MARK_GLYPHS, oneoffSummary } from "./dockerView";
+import { DockerMarkGlyph } from "./DockerMarkGlyph";
+import { oneoffSummary } from "./dockerView";
 
 export function DockerOneoffs({ service: s, busy, onStop, onLogs }: { service: DockerServiceInfo; busy: boolean; onStop: (container: string) => void; onLogs: () => void }) {
   const [open, setOpen] = useState(false);
@@ -31,7 +31,7 @@ function OneoffRow({ c, busy, onStop, onLogs }: { c: DockerContainer; busy: bool
   const run = (id: OneoffActionId) => (id === "stop" ? onStop() : onLogs());
   return (
     <div className="docker-oneoff small" onContextMenu={(e) => menu.open(e)}>
-      <span className={cx("docker-mark", running ? "mark-running" : "mark-stopped")}>{MARK_GLYPHS[running ? "running" : "stopped"]}</span>
+      <DockerMarkGlyph mark={running ? "running" : "stopped"} />
       <span className="docker-oneoff-name">{c.name}</span>
       <span className="muted">{c.status}</span>
       {running && (

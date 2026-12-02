@@ -1,5 +1,5 @@
 // Docker のログの画面の純粋な関数: 行の並べ方（時刻の順に混ぜる・上限）・札・エラーと警告の見分け・JSON の整え・区切りの文・AI に渡す文
-import type { DockerCompose, DockerLogSource } from "@shared/docker/types";
+import type { DockerCompose, DockerContainer, DockerLogLine, DockerLogSource } from "@shared/docker/types";
 import { stripAnsi } from "@/foundation/ui/ansi/ansi";
 import { fenceFor } from "@shared/foundation/markdown/fence";
 import { workplaceText } from "@shared/foundation/workplace";
@@ -58,11 +58,35 @@ export function fillTs<T extends { ts: string }>(lines: T[], before: string): T[
   });
 }
 
+/** 札とコンテナの名前のもとになるサービス（compose のサービス。全 Docker の Kickoff の外のコンテナは、コンテナ 1 つを 1 つのサービスにする） */
+export interface LogService {
+  name: string;
+  containers: readonly Pick<DockerContainer, "id" | "name">[];
+  oneoffs: readonly Pick<DockerContainer, "id" | "name">[];
+}
+
+/** AI に渡す先（渡す先のプロジェクトと、文の頭の場所にする compose） */
+export interface LogHandOff {
+  projectId: number;
+  compose: Pick<DockerCompose, "worktree_path" | "branch" | "file" | "project_name">;
+}
+
+/** ログの画面の相手（プロジェクトの compose か、全 Docker の Kickoff の外のコンテナ 1 つ） */
+export interface DockerLogTarget {
+  /** 流れの SSE の URL（変わったらつなぎ直す） */
+  url: string;
+  /** 「さらに前を読む」（until より前の 500 行） */
+  before(container: string, until: string): Promise<{ lines: DockerLogLine[] }>;
+  services: readonly LogService[];
+  /** AI に渡す先（null ならチャットに渡さずコピーだけ。どのプロジェクトにも入らないコンテナ） */
+  handOff: LogHandOff | null;
+}
+
 /** サービスの札の名前（数を増やしたものの #n を外す。使い捨ては「web · 使い捨て」のまま） */
 export const chipOf = (source: Pick<DockerLogSource, "label">) => source.label.replace(/#\d+$/, "");
 
 /** compose のサービスの札の並び（まだ作っていないサービスも。使い捨ては動いたことのあるサービスの後ろに） */
-export function logChips(compose: Pick<DockerCompose, "services">, sources: DockerLogSource[]): string[] {
+export function logChips(compose: { services: readonly LogService[] }, sources: DockerLogSource[]): string[] {
   const names = compose.services.map((s) => s.name);
   for (const s of sources) {
     const chip = chipOf(s);
@@ -126,7 +150,7 @@ export interface LogContainerInfo {
 }
 
 /** コンテナの ID → 名前と札（いまの sources と compose の一覧から） */
-export function containerInfos(compose: Pick<DockerCompose, "services">, sources: DockerLogSource[]): Map<string, LogContainerInfo> {
+export function containerInfos(compose: { services: readonly LogService[] }, sources: DockerLogSource[]): Map<string, LogContainerInfo> {
   const names = new Map(compose.services.flatMap((s) => [...s.containers, ...s.oneoffs].map((c) => [c.id, c.name] as const)));
   return new Map(sources.map((s) => [s.container, { label: s.label, service: s.service, name: names.get(s.container) ?? null }]));
 }
@@ -135,7 +159,7 @@ export function containerInfos(compose: Pick<DockerCompose, "services">, sources
  * AI に渡す文: 頭に「Docker のログ: 本体 | main・compose.yaml・db（myapp-db-1）・12:01:03〜12:01:09」の文脈、続けてコードのブロック。
  * 行は「時刻 札 | 文」（色の印は外す）。区切りの行も「── … ──」で入れる
  */
-export function logQuote(compose: Pick<DockerCompose, "worktree_path" | "branch" | "file" | "project_name">, rows: LogRow[], infos: Map<string, LogContainerInfo>): string {
+export function logQuote(compose: LogHandOff["compose"], rows: LogRow[], infos: Map<string, LogContainerInfo>): string {
   const lines = rows.filter((r) => r.kind === "line");
   const containers = [...new Set(rows.map((r) => r.container))];
   const who = containers

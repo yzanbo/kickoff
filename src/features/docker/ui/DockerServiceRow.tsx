@@ -1,7 +1,6 @@
 import "./DockerServiceRow.css";
 import { Database, RotateCcw, ScrollText, SquareTerminal, TriangleAlert } from "lucide-react";
 import type { DockerAction, DockerActionBody, DockerCompose, DockerContainer, DockerPortConflict, DockerServiceInfo, DockerSilentConflict } from "@shared/docker/types";
-import { DOCKER_MARK_LABELS } from "@shared/docker/types";
 import { openTab, panelKey, terminalTab } from "@/features/panel/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useProjects } from "@/features/projects/ui";
@@ -10,10 +9,11 @@ import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { DockerActionItems } from "./DockerActionItems";
 import { dbBlockedOf, primaryAction, serviceActions, shellTargetOf, specOf, type ServiceActionId } from "./dockerActions";
+import { DockerMarkGlyph } from "./DockerMarkGlyph";
 import { DockerOneoffs } from "./DockerOneoffs";
 import { PortButton, SilentConflictRow } from "./DockerPorts";
 import { useOpenDockerDb } from "./useOpenDockerDb";
-import { MARK_GLYPHS, conflictText, servicePorts, serviceStatusText, shellCommand, unpublishedPorts } from "./dockerView";
+import { conflictText, servicePorts, serviceStatusText, shellCommand, unpublishedPorts } from "./dockerView";
 
 type Send = (action: DockerActionBody["action"], extra?: Partial<DockerActionBody>) => void;
 
@@ -80,9 +80,7 @@ export function DockerServiceRow({
   return (
     <div className={cx("docker-service", s.profiles.length > 0 && s.running === 0 && "is-optional")}>
       <div className="docker-service-row" onContextMenu={(e) => menu.open(e)}>
-        <span className={cx("docker-mark", `mark-${s.mark}`)} aria-label={DOCKER_MARK_LABELS[s.mark]} data-tip={DOCKER_MARK_LABELS[s.mark]}>
-          {MARK_GLYPHS[s.mark]}
-        </span>
+        <DockerMarkGlyph mark={s.mark} />
         <span className="docker-service-name">{s.name}</span>
         <span className="docker-service-image muted small">{s.image ?? "build"}</span>
         <span className={cx("docker-service-status small", s.mark === "failed" ? "is-failed" : "muted")}>{s.mark === "running" && s.containers.length === 1 ? "" : serviceStatusText(s)}</span>

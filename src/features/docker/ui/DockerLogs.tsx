@@ -2,6 +2,7 @@ import "./DockerLogs.css";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ArrowDown, Clock, Search, TriangleAlert, WrapText } from "lucide-react";
 import type { DockerCompose } from "@shared/docker/types";
+import { dockerApi } from "./api/docker";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { cx } from "@/foundation/ui/lib/cx";
 import { storage } from "./storage";
@@ -11,25 +12,36 @@ import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { registerPageFind } from "@/foundation/ui/kit/pageFind";
 import { stripAnsi } from "@/foundation/ui/ansi/ansi";
 import { DockerLogRow } from "./DockerLogRow";
-import { chipOf, prettyJson, separatorText, type LogRow } from "./dockerLogView";
+import { chipOf, prettyJson, separatorText, type DockerLogTarget, type LogRow } from "./dockerLogView";
 import { useDockerLogFind } from "./useDockerLogFind";
 import { useDockerLogMenu } from "./useDockerLogMenu";
 import { useDockerLogs } from "./useDockerLogs";
 import { HUES, factsOf, useLogFilters, type DockerLogsRequest } from "./useLogFilters";
 import { useLogFollow } from "./useLogFollow";
 
+/** プロジェクトの compose のログの画面（Docker の画面の一覧の下・全 Docker の右） */
+export function DockerLogs({ projectId, compose, request, onClose }: { projectId: number; compose: DockerCompose; request: DockerLogsRequest; onClose: () => void }) {
+  const target: DockerLogTarget = {
+    url: dockerApi.dockerLogsUrl(projectId, compose.key),
+    before: (container, until) => dockerApi.dockerLogsBefore(projectId, compose.key, container, until),
+    services: compose.services,
+    handOff: { projectId, compose },
+  };
+  return <DockerLogView target={target} request={request} onClose={onClose} />;
+}
+
 /**
- * Docker の画面のログの画面（一覧の下）: compose 全体のログを時刻の順に並べ、サービスの札で絞り込む。いちばん下にいる間は流れ、上へ戻すと止まって
+ * ログの画面: compose 全体（全 Docker の Kickoff の外はコンテナ 1 つ）のログを時刻の順に並べ、サービスの札で絞り込む。いちばん下にいる間は流れ、上へ戻すと止まって
  * 「最新へ ↓（新しい行 n）」。いちばん上で「さらに前を読む」。⌘F・エラーと警告の印と絞り込み・時刻と折り返しの切り替え（覚える）・JSON の整え・
  * 選んだ行とエラーの行を文脈ごとチャットへ（useDockerLogMenu）
  */
-export function DockerLogs({ projectId, compose, request, onClose }: { projectId: number; compose: DockerCompose; request: DockerLogsRequest; onClose: () => void }) {
-  const logs = useDockerLogs(projectId, compose.key);
+export function DockerLogView({ target, request, onClose }: { target: DockerLogTarget; request: DockerLogsRequest; onClose: () => void }) {
+  const logs = useDockerLogs(target);
   const [showTime, setShowTime] = useSetting(storage.settings.logTimestamps);
   const [wrap, setWrap] = useSetting(storage.settings.logWrap);
   const [matchesOnly, setMatchesOnly] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
-  const filters = useLogFilters(compose, logs, request);
+  const filters = useLogFilters(target.services, logs, request);
   const { chips, isPicked, infos, labelOf, hueOf, containers, problemsOnly } = filters;
   const base = filters.rows;
   const textOf = useCallback((row: LogRow) => (row.kind === "line" ? stripAnsi(row.text) : separatorText(row, labelOf(row))), [labelOf]);
@@ -39,7 +51,7 @@ export function DockerLogs({ projectId, compose, request, onClose }: { projectId
 
   const rootRef = useRef<HTMLElement>(null);
   const { bodyRef, following, newCount, toLatest, pause, onScroll: followScroll } = useLogFollow(logs, shown, { wrap, showTime });
-  const menu = useDockerLogMenu({ projectId, compose, rows: shown, infos, labelOf, body: bodyRef });
+  const menu = useDockerLogMenu({ handOff: target.handOff, rows: shown, infos, labelOf, body: bodyRef });
   const onScroll = () => {
     followScroll();
     menu.handlers.onScroll();

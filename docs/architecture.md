@@ -5,7 +5,7 @@
 ## 0. この文書の役目
 
 - どの機能がどこにあり、どの向きに読んでよいかの地図。形の細部はコードの JSDoc とテストの名前に任せる。
-- 語彙は画面の言葉とコードの名前の対応。表のコードの名前は `scripts/check-docs.mjs` がコードに実在するかを確かめ、機能の表の並びは `scripts/structure.config.mjs` の `FEATURES` と同じかを確かめる。
+- 語彙は画面の言葉とコードの名前の対応。表のコードの名前は `scripts/check-docs.mjs` が実在を確かめ、機能の表の並びは `scripts/structure.config.mjs` の `FEATURES` と同じかを確かめる。
 
 ## 1. 構成
 
@@ -51,7 +51,7 @@ scripts/  docs/           道具と文書
 | `app/*` | そのプロセスの全部 |
 | `mobile` | `shared`・`app/shared` |
 
-- コアと画面は互いに読まない。土台は機能を、機能は `app` を読まない。機能のテストが `src/app/core/testing` を読むのはテストだけの例外。
+- コアと画面は互いに読まない。土台は機能を、機能は `app` を読まない。機能のテストが `src/app/core/testing` を読むのは例外。
 - 下が上の力を要るときは、下が口（画面は拡張点、コアは `api` の登録の口、土台は `Kernel.workplace` などの登録先）を宣言し、上が登録して `app` が渡す。import したときの副作用で登録しない。
 - ほかの機能を読むのは入口（`core/index.ts`・`ui/index.ts`。テストは `core/testing.ts`・`ui/testing.ts` も）だけ。`shared/<機能>` は取り決めの層なので直に読んでよい。
 - 兄弟のフォルダどうしを循環させない。1 ファイル 300 行まで（テスト 400・型や表の宣言だけ 500）。
@@ -60,7 +60,7 @@ scripts/  docs/           道具と文書
 
 ## 3. 機能の一覧と向き
 
-並びは下の層から。上の機能は下の機能の入口を読んでよく、逆は読めない。下の機能が上の力を要るときは、口を宣言して上が登録する。
+並びは下の層から。上の機能は下の機能の入口を読んでよく、逆は読めない。
 
 | # | 機能 | 中身 |
 |---|---|---|
@@ -91,7 +91,7 @@ scripts/  docs/           道具と文書
 | 25 | `chatPanel` | チャットのパネル（タブのまとまり・新しいチャット・右の欄・連動・別ウィンドウ） |
 | 26 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
 | 27 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
-| 28 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い） |
+| 28 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
 | 29 | `worktrees` | ワークツリー（作る・片付ける・実行環境） |
 | 30 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 31 | `notes` | ノート |
@@ -256,17 +256,17 @@ scripts/  docs/           道具と文書
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub（`#/<id>`）など |
+| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker（`#/<id>`） |
 | 自分に関わるもの | `GitHubMinePage` | 全 GitHub の上の欄（連携先の中だけ） |
 | 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 | `DbConnection` | パスワードは `secrets` |
-| Docker のサービス | `DockerServiceInfo` | |
+| Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 後者はどのプロジェクトにも入らないコンテナ |
 | ワークツリーの実行環境 | `WorktreeEnv` | ポートの番号など |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
 | 版 / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | 版・ビルド番号（コミットの数）・短い SHA。install-app で作った版は手元ビルド |
-| 新しい版 / 更新して開き直す | `UpdateState`・`requestInstall` | 印鑑で署名した製品版だけが確かめる。作業中のチャットがあれば終わってから開き直す |
+| 新しい版 / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめる。作業中のチャットが終わってから開き直す |
 | この版は飛ばす | `skipped_update_version` | 効くのはその版だけ |
 | 本体 / スマホ連携 | `DeviceAccess`・`mobile_enabled` | スマホから見た Mac の Kickoff |
 

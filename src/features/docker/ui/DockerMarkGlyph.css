@@ -1,0 +1,20 @@
+/* ==== 行の印（DockerMarkGlyph。サービスの行と全 Docker の Kickoff の外のコンテナの行） ==== */
+@layer feature {
+  .docker-mark {
+    text-align: center;
+    color: var(--muted);
+  }
+
+  .docker-mark.mark-running {
+    color: var(--ok);
+  }
+
+  .docker-mark.mark-failed {
+    color: var(--ng);
+  }
+
+  .docker-mark.mark-starting,
+  .docker-mark.mark-paused {
+    color: var(--warn);
+  }
+}

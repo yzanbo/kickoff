@@ -1,0 +1,125 @@
+/* ==== Kickoff の外のコンテナの行（AllDockerOutsideRow。全 Docker の点線の欄の中。並べ方はサービスの行に合わせる） ==== */
+@layer feature {
+  .all-docker-outside-rows {
+    display: flex;
+    flex-direction: column;
+    padding: 0 4px;
+  }
+
+  .all-docker-outside + .all-docker-outside {
+    border-top: 1px solid var(--border);
+  }
+
+  .all-docker-outside.is-logs-open {
+    background: var(--fill-selected);
+  }
+
+  .all-docker-outside-row {
+    display: grid;
+    grid-template-columns: 16px minmax(60px, 1fr) auto auto auto auto;
+    gap: 2px 8px;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 8px 4px 10px;
+  }
+
+  .all-docker-outside-row:hover {
+    background: var(--fill-hover);
+  }
+
+  .all-docker-outside-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 「Kickoff の外」の札（欄の見出しと行ごと） */
+
+  .all-docker-outside-tag {
+    flex: none;
+    line-height: 1.5;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
+  .all-docker-outside-status {
+    white-space: nowrap;
+  }
+
+  .all-docker-outside-status.is-failed {
+    color: var(--state-failed);
+  }
+
+  .all-docker-outside-ports {
+    display: inline-flex;
+    gap: 4px;
+    font-family: var(--mono);
+    color: var(--accent-fg);
+  }
+
+  .all-docker-outside-actions {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .all-docker-outside-busy {
+    color: var(--state-running);
+  }
+
+  /* 作った所（2 段目。名前の下から右端まで） */
+
+  .all-docker-outside-origin {
+    display: flex;
+    gap: 6px;
+    grid-column: 2 / -1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .all-docker-outside-origin-name {
+    flex: none;
+  }
+
+  .all-docker-outside-origin-dir {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--extra-muted);
+  }
+
+  /* 最後の失敗（行の下。［×］で閉じる） */
+
+  .all-docker-outside-failure {
+    margin: 0 8px 6px 34px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--dot-failed) 8%, transparent);
+  }
+
+  .all-docker-outside-failure-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--state-failed);
+    font-weight: 600;
+  }
+
+  .all-docker-outside-stderr {
+    max-height: 120px;
+    margin: 4px 0;
+    overflow: auto;
+    font-family: var(--mono);
+    font-size: var(--fs-11);
+    white-space: pre-wrap;
+    color: var(--muted);
+  }
+
+  .all-docker-outside-command {
+    font-size: var(--fs-11);
+  }
+}

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DockerLogEvent, DockerLogLine, DockerLogSource } from "@shared/docker/types";
 import { errorMessage } from "@shared/foundation/errors";
-import { dockerApi } from "./api/docker";
-import { fillTs, LOG_ROW_LIMIT, mergeRows, normTs, type LogRow } from "./dockerLogView";
+import { fillTs, LOG_ROW_LIMIT, mergeRows, normTs, type DockerLogTarget, type LogRow } from "./dockerLogView";
 
 /** さかのぼるとき 1 回に読む行の数（コアの DOCKER_LOG_TAIL と同じ。これより少なければ、もう前はない） */
 const BEFORE_LINES = 500;
@@ -10,11 +9,11 @@ const BEFORE_LINES = 500;
 const HOLD_LIMIT = LOG_ROW_LIMIT * 2;
 
 /**
- * ログの画面の流れ（compose 1 つ。コアの SSE `GET …/docker/logs`）: コンテナ（sources）と、時刻の順に並べた行（区切りの行も）を持つ。
+ * ログの画面の流れ（compose 1 つか、全 Docker の Kickoff の外のコンテナ 1 つ。コアの SSE `GET …/docker/logs`）: コンテナ（sources）と、時刻の順に並べた行（区切りの行も）を持つ。
  * 届いた行は 1 フレームの分をまとめて足す。持つのは 1 万行までで、古い行から捨てる（読み返している間 hold は捨てずに 2 万行まで）。
  * つなぎ直したら（コアが作り直した・眠りから戻った）、コアが最新の 500 行から送り直すので、持っている行を捨てる
  */
-export function useDockerLogs(projectId: number, composeKey: string) {
+export function useDockerLogs({ url, before }: Pick<DockerLogTarget, "url" | "before">) {
   const [sources, setSources] = useState<DockerLogSource[]>([]);
   const [rows, setRows] = useState<LogRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +67,7 @@ export function useDockerLogs(projectId: number, composeKey: string) {
     reset();
     setSources([]);
     let opened = false;
-    const source = new EventSource(dockerApi.dockerLogsUrl(projectId, composeKey));
+    const source = new EventSource(url);
     source.onopen = () => {
       if (opened) reset();
       opened = true;
@@ -88,7 +87,7 @@ export function useDockerLogs(projectId: number, composeKey: string) {
       if (frame.current) cancelAnimationFrame(frame.current);
       frame.current = 0;
     };
-  }, [projectId, composeKey, enqueue, toRows]);
+  }, [url, enqueue, toRows]);
 
   /** さらに前を読めるコンテナ（まだ前がありそうなもの） */
   const canReadBefore = useCallback((containers: string[]) => containers.some((c) => !exhausted.current.has(c)), []);
@@ -104,7 +103,7 @@ export function useDockerLogs(projectId: number, composeKey: string) {
           .map(async (container) => {
             const until = rowsRef.current.find((r) => r.container === container && r.kind === "line")?.ts ?? rowsRef.current[0]?.ts;
             if (!until) return exhausted.current.add(container);
-            const { lines } = await dockerApi.dockerLogsBefore(projectId, composeKey, container, until);
+            const { lines } = await before(container, until);
             if (lines.length < BEFORE_LINES) exhausted.current.add(container);
             added.push(...fillTs(lines, until).map((l): LogRow => ({ id: nextId.current++, kind: "line", container, ts: l.ts, text: l.text })));
           }),
@@ -113,7 +112,7 @@ export function useDockerLogs(projectId: number, composeKey: string) {
         .catch((e: unknown) => setError(errorMessage(e)));
       setReadingBefore(false);
     },
-    [projectId, composeKey, commit],
+    [before, commit],
   );
 
   /** 読み返している間（いちばん下にいない）は、古い行を捨てない */

@@ -4,7 +4,7 @@ import type { StreamResult } from "@/foundation/core/system/stream";
 import { settle } from "@shared/foundation/testing/async";
 import { manualClock } from "@/foundation/core/testing/manualClock";
 import { until } from "@/app/core/testing/testCore";
-import { DockerEvents } from "./events";
+import { DockerEvents, type DockerWatchKey } from "./events";
 
 /** 偽の docker: events は止めるか end() まで終わらない。エンジンが動いているかは up で決める */
 function fakeCli() {
@@ -27,8 +27,8 @@ function fakeCli() {
 
 test("DockerEvents: エンジンが止まったら知らせ、戻るまで調べ直し、戻ったら知らせて docker events を立て直す", async () => {
   const { cli, streams, state } = fakeCli();
-  const changes: number[][] = [];
-  const events = new DockerEvents(cli, (ids) => changes.push(ids), { enginePollMs: 10 });
+  const changes: DockerWatchKey[][] = [];
+  const events = new DockerEvents(cli, (keys) => changes.push(keys), { enginePollMs: 10 });
   events.lease(7);
   assert.equal(streams.length, 1);
   assert.equal(events.running, true);

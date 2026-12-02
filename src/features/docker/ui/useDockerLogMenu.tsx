@@ -1,13 +1,12 @@
 import { ChevronDown, Copy } from "lucide-react";
 import { useCallback, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
-import type { DockerCompose } from "@shared/docker/types";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { AddToChat } from "@/foundation/ui/kit/icons";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { type HandOffItem, HandOffItems, isLongSelection, uploadsApi } from "@/features/attachments/ui";
-import { aroundRow, logCaptureLabel, logQuote, rowText, type LogContainerInfo, type LogRow } from "./dockerLogView";
+import { aroundRow, logCaptureLabel, logQuote, rowText, type LogContainerInfo, type LogHandOff, type LogRow } from "./dockerLogView";
 import { SelectionBox } from "@/foundation/ui/kit/floating/SelectionBox";
 
 /** 小さなボタンの幅の目安（画面の右端からはみ出さないように寄せる） */
@@ -22,7 +21,7 @@ interface MenuValue {
 }
 
 /** 渡すもの（短ければ文脈の頭とコードのブロックを入力欄に、長ければ押した時点の中身の札。新しいチャットは本体で始める） */
-function logHandOff(projectId: number, compose: DockerCompose, rows: LogRow[], infos: Map<string, LogContainerInfo>, what: string): HandOffItem {
+function logHandOff({ projectId, compose }: LogHandOff, rows: LogRow[], infos: Map<string, LogContainerInfo>, what: string): HandOffItem {
   const text = logQuote(compose, rows, infos);
   if (!isLongSelection(text)) return { projectId, what, text };
   return {
@@ -42,24 +41,23 @@ function rowIndexOf(node: Node | null): number | null {
 
 /**
  * ログの画面の選んだ範囲と右クリック: 選び終えたら範囲の終わりの下に小さな「チャットに追加 ▾」、右クリックに「コピー」と同じ渡し先。
- * 行の右クリック（選んでいないとき）は「この行をコピー」と、この行と前後 20 行の渡し先。エラーの行の「AI に聞く」も同じ渡し先（ask）
+ * 行の右クリック（選んでいないとき）は「この行をコピー」と、この行と前後 20 行の渡し先。エラーの行の「AI に聞く」も同じ渡し先（ask）。
+ * 渡す先がない（handOff が null。どのプロジェクトにも入らないコンテナ）ときはコピーだけで、「チャットに追加」と ask は出さない
  */
 export function useDockerLogMenu({
-  projectId,
-  compose,
+  handOff,
   rows,
   infos,
   labelOf,
   body,
 }: {
-  projectId: number;
-  compose: DockerCompose;
+  handOff: LogHandOff | null;
   /** 並べている行（data-row の番号の並び） */
   rows: LogRow[];
   infos: Map<string, LogContainerInfo>;
   labelOf: (row: LogRow) => string;
   body: RefObject<HTMLElement | null>;
-}): { handlers: { onMouseUp: (e: MouseEvent) => void; onContextMenu: (e: MouseEvent) => void; onScroll: () => void; onKeyDown: () => void }; ask: (index: number, at: { x: number; y: number }) => void; element: ReactNode } {
+}): { handlers: { onMouseUp: (e: MouseEvent) => void; onContextMenu: (e: MouseEvent) => void; onScroll: () => void; onKeyDown: () => void }; ask: ((index: number, at: { x: number; y: number }) => void) | null; element: ReactNode } {
   const menu = useContextMenu<MenuValue>();
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
 
@@ -98,6 +96,7 @@ export function useDockerLogMenu({
     handlers: {
       // 選び終えてから測る
       onMouseUp: (e) => {
+        if (!handOff) return;
         const at = { x: Math.max(4, Math.min(e.clientX, window.innerWidth - BUTTON_WIDTH)), y: e.clientY + 14 };
         setTimeout(() => setAnchor(selected().rows.length > 0 ? at : null), 0);
       },
@@ -111,7 +110,7 @@ export function useDockerLogMenu({
       onScroll: hide,
       onKeyDown: hide,
     },
-    ask,
+    ask: handOff ? ask : null,
     element: (
       <>
         {anchor && !shown && (
@@ -139,11 +138,15 @@ export function useDockerLogMenu({
                 <MenuItem onSelect={() => void navigator.clipboard.writeText(shown.value.copy?.text ?? "").catch(reportFailure("コピーできませんでした"))}>
                   <Copy size={14} /> {shown.value.copy.label}
                 </MenuItem>
-                <div className="menu-separator" role="separator" />
+                {handOff && <div className="menu-separator" role="separator" />}
               </>
             )}
-            <div className="menu-label">{shown.value.label}</div>
-            <HandOffItems item={logHandOff(projectId, compose, shown.value.rows, infos, shown.value.what)} />
+            {handOff && (
+              <>
+                <div className="menu-label">{shown.value.label}</div>
+                <HandOffItems item={logHandOff(handOff, shown.value.rows, infos, shown.value.what)} />
+              </>
+            )}
           </PopupMenu>
         )}
       </>

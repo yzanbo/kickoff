@@ -748,7 +748,7 @@
 | DB-042 | AI の SQL を SQL のタブで開く | database | M |
 | DB-043 | 見せない DB に AI が直接つなぐのを断る | database | T:hiddenDb |
 
-### Docker
+### Docker・ログ・ポート
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | DB-044 | compose のサービスを一覧で見る | docker | M |
@@ -762,17 +762,11 @@
 | DB-052 | 同じ組の名前を知らせる | docker | T:listing,docker/routes |
 | DB-053 | DB のサービスを DB で開く | docker | M |
 | DB-054 | ほかの作業場所の Docker を止める前に聞く | docker | T:dockerGuard |
-
-### Docker のログ
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
+| DB-066 | 全 Docker に Mac 全体・プロジェクトごとの compose を並べる | docker | T:routes.allDocker,allDockerModel |
+| DB-067 | Kickoff の外のコンテナを止める・片付ける | docker | T:overview,routes.allDocker |
 | DB-055 | ログを時刻順にまとめて見る | docker | T:docker/routes |
 | DB-056 | ログを絞る・探す | docker | M |
 | DB-057 | ログを AI に渡す | docker | M |
-
-### ポート
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | DB-058 | ポートを使っているプロセスを見る | ports | M |
 | DB-059 | プロセスを止める | ports | T:ports/service,ports/routes |
 | DB-060 | ポートをブラウザで開く | ports | M |
@@ -976,11 +970,11 @@
 ### 版と更新
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| SET-029 | 設定の「Kickoff について」とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 印鑑で署名した製品版だけ、起動して少しあとと 1 時間ごとに新しい版を確かめ、裏でダウンロードして ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
-| SET-031 | 設定の上の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットがあれば終わってから開き直す | updates | T:updateBannerModel,updateModel,M |
+| SET-029 | 設定とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
+| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しい版を確かめ、裏でダウンロードして ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
+| SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットが終わってから開き直す | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなかったら帯でダウンロードのページへ案内し、版が変わった最初の起動で画面の HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった最初の起動で画面の HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 
@@ -1056,7 +1050,7 @@
 ### 開発と配布
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。製品版を終了してから金庫を開け、指紋を確かめる） | 道具 | M |
+| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了してから金庫を開け、指紋を確かめる） | 道具 | M |
 | BASE-055 | 金庫のない Mac は ADHOC=1 で印鑑なしの製品版を作る（ADHOC なしなら止めて案内する） | 道具 | M |
 | BASE-056 | 配る（npm run publish。確かめ → 金庫で dmg と zip を署名 → タグ・Releases → 版の一覧を Pages へ） | 道具 | M |
 | BASE-045 | コアだけ動かしてブラウザで使う | app | M |
