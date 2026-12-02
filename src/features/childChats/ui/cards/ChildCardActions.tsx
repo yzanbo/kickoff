@@ -16,7 +16,7 @@ import { handBackLabelOf } from "@/features/childChats/ui/useHandBack";
  * ほかは小さく並べる（右の欄で開く・別ウィンドウ・⋯ = アーカイブ・削除）。答える・送るのは子チャットの中（カードからは送らない）。
  * 親チャットに渡すは、作業の終わりの行・子チャットの上の帯と同じボタン（HandBackButton。▾ で渡すもの・渡し方・渡したあと）
  */
-export function ChildCardActions({ chat, state, action, card, onFold }: { chat: Chat; state: AgentState; action: CardAction | null; card: ChildCard | null; onFold?: () => void }) {
+export function ChildCardActions({ chat, state, action, card, onFold }: { chat: Chat; state: AgentState; action: CardAction | null; card: ChildCard | null; onFold: (() => void) | null }) {
   const press = useActionButton();
   const menu = useContextMenu({ align: "end" });
   const { canWindow } = usePlaceCaps();
