@@ -1,4 +1,4 @@
-// 子チャットがアプリの設定に出す欄: 「表示」の子チャットを開く場所・作ったとき・親チャットに追加するとき・追加したあと
+// 子チャットがアプリの設定に出す欄: 「表示」の子チャットを開く場所・作ったとき・親チャットに渡すとき・渡したあと
 import type { SettingsItemDef } from "@/features/settings/ui";
 import { ChildOpenField } from "./DisplayFields";
 import { ChildChatCreateField } from "./ChildChatCreateField";
