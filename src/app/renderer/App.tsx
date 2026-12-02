@@ -115,7 +115,7 @@ export function App() {
         <LayoutToggles
           sidebar={{ open: sidebar.open, onToggle: sidebar.toggle }}
           bottom={bottomPanel.available ? { open: bottomPanel.open, onToggle: bottomPanel.toggle } : undefined}
-          chat={chat.projectId !== undefined ? { open: chat.open, onToggle: chat.toggle } : undefined}
+          chat={chat.projectId !== undefined ? { open: chat.open, inWindow: chat.inWindow, onToggle: chat.toggle } : undefined}
           reveal={showsProjectPage ? projectHeaderMode : "show"}
         />
         <AppHosts window="main" from={BEFORE_TOGGLES} />

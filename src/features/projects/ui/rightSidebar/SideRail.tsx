@@ -1,8 +1,7 @@
 import "@/features/projects/ui/page/tabStrip.css";
 import "./SideRail.css";
-import { AppWindow, GripHorizontal, type LucideIcon } from "lucide-react";
+import { GripHorizontal, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps } from "react";
-import { canPopout } from "@/foundation/ui/navigation/popout";
 import { cx } from "@/foundation/ui/lib/cx";
 import { panelKey, setPanelOpen } from "@/features/panel/ui";
 import { allProjectViewGroups, availableProjectViews } from "@/features/projects/ui/projectViews";
@@ -11,7 +10,6 @@ import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { railGroupsOf } from "./railGroups";
 import { showSideView, useSideView, type SideView } from "./sideView";
-import { openSideWindow } from "./useRightSidebar";
 
 /**
  * プロジェクトのタブのまとまり（真ん中に置ける画面の表。並べ替えの全体）と、列のまとまり（そこから右サイドバーに置けないボード・チャットを除いたもの）、
@@ -55,8 +53,8 @@ function RailTab({
  * ブラウザが先頭で、その下はプロジェクトの縦のタブと同じまとまり・同じ見た目（.project-tab-group。2 つ以上のまとまりは薄い地でつなぎ、上のつまみで
  * まとまりごと動かす）。ドラッグで並べ替えられ、並びはプロジェクトのタブと共通（useProjectTabOrder の all で全体の並びに戻して覚える）。
  * 右サイドバーを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
- * 右サイドバーを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す。いちばん下は別ウィンドウで開く・前に出すボタン。
- * inWindow: 右サイドバーの別ウィンドウの中の列（切り替えるだけで、閉じない。別ウィンドウのボタンは出さない）
+ * 右サイドバーを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上の右サイドバーのボタンの ▾）。
+ * inWindow: 右サイドバーの別ウィンドウの中の列（切り替えるだけで、閉じない）
  */
 export function SideRail({ projectId, open, held = false, inWindow = false }: { projectId: number; open: boolean; held?: boolean; inWindow?: boolean }) {
   const groups = useRailGroups(useIsCommonProject(projectId));
@@ -94,18 +92,6 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
           </div>
         ))}
       </div>
-      {!inWindow && canPopout() && (
-        <IconButton
-          icon={AppWindow}
-          iconSize={14}
-          className="side-rail-popout" active={held}
-          label={held ? "別ウィンドウの右サイドバーを前に出す" : "右サイドバーを別ウィンドウで開く"}
-          title={held ? "別ウィンドウの右サイドバーを前に出す（右サイドバーは別ウィンドウに移しています）" : "右サイドバーを別ウィンドウで開く（アイコンの列と中身をまとめて移す）"}
-          aria-pressed={held}
-          data-tip-side="left"
-          onClick={openSideWindow}
-        />
-      )}
     </nav>
   );
 }

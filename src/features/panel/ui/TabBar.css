@@ -218,9 +218,9 @@
     width: 16px;
   }
 
-  /* アイコンの部分を少し詰め、▾ と合わせて 1 つのボタンの幅に見せる */
+  /* アイコンの部分を少し詰め、▾ と合わせて 1 つのボタンの幅に見せる（▾ を左に置く組もあるので、並びの位置でなく ▾ でないほうを指す） */
 
-  .panel-split-button .icon-button:first-child {
+  .panel-split-button .icon-button:not(.panel-open-with) {
     width: 24px;
   }
 }
