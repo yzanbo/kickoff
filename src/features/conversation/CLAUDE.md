@@ -3,8 +3,8 @@
 1 つのチャットの画面・流れ・発言・ツールの行・作業中の様子・動き・承認・検索（パスは `ui/` から）。チャットの店は `src/features/chat/CLAUDE.md`。受け入れの一覧: `docs/features.md` の `CHT-`。
 
 ## 地図
-- `screen/`: `ChatScreen` → 殻 `ChatShell` → 会話の欄 `ChatColumn`・画面の口 `createScreenActions`。見出しと「表示」は `display/`、キーは `chatHotkeys.ts`（⌘⇧U は `useReadControls`）
-- `timeline/`・`streaming/`: 項目 `ui/timelineItems.ts`・種類の表 `rowKinds.tsx`・窓 `useTimelineWindow`・付いていき `useFollowBottom`・書いている途中 `StreamingReply`
+- `screen/`: `ChatScreen` → 殻 `ChatShell` → 会話の欄 `ChatColumn`・画面の口 `createScreenActions`。見出しと「表示」は `display/`、キーは `chatHotkeys.ts`（⌘⇧U `useReadControls`）
+- `timeline/`・`streaming/`: 項目 `ui/timelineItems.ts`・種類の表 `rowKinds.tsx`・窓 `useTimelineWindow`・付いていき `useFollowBottom`・書いている途中 `StreamingReply`・子の札 `childCardHosts.ts`
 - `messages/`（引用 `quotable.ts`）・`tools/`（`toolText`・`toolRowViewOf`・出力の店 `commandOutputs.ts`）
 - `working/`・`background/`・`todo/`・`activity/`・`approvals/`・`promptList/`・`find/`・`rewind/`（失敗の直す操作 `failedTurnOf`）
 
@@ -14,7 +14,7 @@
 - 途中の文は state・props に入れず店の口から読む（見えない間は rAF を回さない）。
 - 操作は持ち主ごとの口（`TimelineNav` など）で配る。props で中継せず DOM を探さない。移る処理は `reveal(ID)` を待ってから。
 - 行の文は `toolText()`（生の JSON を出さない）。上の機能の行は拡張点 `toolRowViews`、メッセージの操作は `messageActions`。
-- 選択部分は「追加」（「添付」はファイル全体だけ）。引用は下書きの後ろに足す `appendToDraft`（送るのは利用者）。
+- 選択部分は「追加」（「添付」はファイル全体だけ）。引用は下書きの後ろに足す `appendToDraft`。
 - 見出しはドラッグ領域にしない。会話の文字は `calc(… * var(--chat-scale, 1))`。
 - 承認の SQL・依頼は全文。質問は 1 問ずつ。拒否の理由は「その他」と同じ欄。書きかけは `approvalDraftStore` に残す。
 

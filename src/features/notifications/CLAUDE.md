@@ -12,10 +12,10 @@
 - Pinstage: `desktop/index.ts` がメインのウィンドウから届いた状態をバッジに変え、`desktop/pinstageBadges.ts` が更新順と終了、`desktop/pinstageBadgeFile.ts` がファイル（`<アプリ ID>.json`。前の ID `LEGACY_BUNDLE_IDS` の分は最初の書き出しで片付ける）。受け入れは `docs/features.md` の `SET-028`。
 
 ## 決まり
-- 見ているチャットの通知は出さない（呼び主ごと。この Mac で見ていても、見ていない端末には送る）。
+- 見ているチャットの通知は出さない（呼び主ごと。この Mac で見ていても、見ていない端末には送る）。親・先祖を見ていれば子孫の分も出さない（`seenFromAncestor`）。
 - 知らせに秘密を載せない: プッシュの文はチャットの名前と状態だけ（中身・失敗の理由を載せない）。Expo Push にアクセストークンを付けない。
 - CI の失敗は `push` に渡さない。`window.kickoff` は `ui/native.ts` だけ。
-- Dock の丸の色は画面の状態の点（`--dot-*`）をその場で読む（色を決め打ちしない）。macOS の標準の赤い数字（`setBadgeCount`）は使わない（隅を 3 つ使うため）。
+- Dock の丸の色は画面の状態の点（`--dot-*`）をその場で読む。macOS の標準の赤い数字（`setBadgeCount`）は使わない。
 - メニューバーの色は `menubarColors.ts` に `--dot-*` と同じ値の dark / light の組で置く（テストが突き合わせる）。補助コマンドは外観で選んで描くだけで、何を出すかは `menubarCommand.ts` が決める（形を変えたら `main.swift` も直す）。
 - Pinstage には macOS 製品版だけで、集計済みの件数と表示用の情報を渡す（チャットの情報は渡さない）。既存の Dock 設定がオフ・読み込み中、または集計元が消えたときは空配列。Dock の描画に失敗しても、件数は独立して送る。
 
@@ -24,4 +24,4 @@
 - Dock のアイコンは、画面が描き直さずに消える（閉じる・読み込み直す・落ちる）とメインが元に戻す。描くのは数・テーマが変わったときだけ（描いている間に変わったら古い絵を当てない）。
 - Pinstage の書き出しに失敗したら最新の内容だけ再試行する。終了をやめたら書き出しを続け、終了が決まったときだけ書き込みを止めて最後に JSON を消す。
 - メニューバーで選んだ行き先はメインが `openRequest` で持ち、画面が読み込んだときにも引く。
-- テスト: `core/*.test.ts`・`core/routes.test.ts`・`ui/*.test.ts`・`desktop/*.test.ts`。
+- テスト: `core/*.test.ts`・`ui/*.test.ts`・`desktop/*.test.ts`。

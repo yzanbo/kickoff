@@ -6,12 +6,14 @@
 
 - 一覧の組み立て・数え方は `@shared/chat/subagents.ts`、状態は `@shared/chat/subagentState.ts`（コア・画面・スマホが同じものを使う）。
 - `core/reports.ts`: 届かなかった報告を次の指示に添える（contributor の `messageNote`。発言の `handover` に残す）。
-- `ui/`: 流れのカード・カードと画面で共通の見出し `SubagentHead.tsx`（行き先のボタン `SubagentLinkActions`）と中身 `subagentBody.tsx`・見出しを押したときの開き方 `subagentOpen.ts`・色 `model/agentHues.ts`・手順の項目 `model/subagentEvents.ts`。入力欄の上のピルは chat の `AgentListChip`（子チャットと同じ形）、木をたどるのは `@shared/foundation/tree`。右の欄の画面 `SubagentScreen` は `@/features/conversation/ui/screens/`。
+- `ui/`: 流れのカード・カードと画面で共通の見出し `SubagentHead.tsx`（行き先のボタン `SubagentLinkActions`）と中身 `subagentBody.tsx`・見出しを押したときの開き方 `subagentOpen.ts`・色 `model/agentHues.ts`・手順の項目 `model/subagentEvents.ts`。
+- カードの 2 行目 `ui/model/subagentLine.ts`・動かし方の札 `ui/SubagentRunSpec.tsx`（ai の `RunSpecBadge`）。入力欄の上のピルは chat の `AgentListChip`（子チャットと同じ形）、木をたどるのは `@shared/foundation/tree`。右の欄の画面 `SubagentScreen` は `@/features/conversation/ui/screens/`。
 
 ## 決まり
 
 - サブエージェントはパネルのタブにせず、流れのカードと右の欄の画面で見せる。開くのは `SubagentNav` の `open`（設定の開き方）か `openSide`。
 - 行は作業 ID でまとめる（SendMessage で再開すると呼び出し ID が替わる）。
+- カードの並びは子チャットのカードと同じ（名前・動かし方の札・状態・時刻と、状態で替わる 2 行目）。札のモデルは実際に動いたもの（最初の記録の `model`）か指定、深さは指定があるときだけ、モードは親と同じ。分からない値は出さない。
 - 状態は `subagentState` だけで決め、印・数・文・色はすべてこれから引く（場所ごとに判定を書かない）。
 - 色は外側に起動した順に決め、入れ子は外側の祖先と同じ色。あとから足しても前の色を変えない（アーカイブしたものも含めて決める）。
 - 伝える入力欄はカードの中に開く（チャット欄の宛先は切り替えない）。Kickoff から直接は送れないので、メインエージェントに SendMessage で伝えてもらう（`relayMessage`）。ID が届いていなければ出さない。

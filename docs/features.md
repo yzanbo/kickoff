@@ -420,10 +420,10 @@
 | SUB-014 | 親の会話を引き継ぐか選ぶ | childChats | M |
 | SUB-015 | 引き継いで開く（聞かずに作る） | childChats | M |
 | SUB-016 | 親子の関係を AI に伝える | childChats | T:context |
-| SUB-017 | 子チャットを右の欄・別ウィンドウで開く | chat | M |
+| SUB-017 | 子チャットを流れの中・右の欄・別ウィンドウで開く | chat | M |
 | SUB-018 | 上の帯に親までの系譜と深さを出す | childChats | M |
-| SUB-019 | 聞いた発言の下に子チャットの札 | childChats | M |
-| SUB-020 | 「子チャット n 件」のピルと一覧 | childChats | M |
+| SUB-019 | 聞いた記録の下に子チャットのカード | conversation | T:childCardHosts,cardModel,runSpec |
+| SUB-020 | 「子チャット n 件」のピル・一覧と回答待ちの知らせ | childChats | T:calls |
 | SUB-021 | タブ・一覧に子チャットの印と深さの札 | childChats | M |
 | SUB-022 | サイドバーで親の下に子チャットを出す | sidebar | M |
 | SUB-023 | 子孫ごとアーカイブ・移す・消す | chat | M |
@@ -432,9 +432,7 @@
 ### 親に渡す
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| SUB-025 | 作業の答えを親チャットに追加する | childChats | M |
-| SUB-026 | 親への依頼文を作ってもらう | childChats | M |
-| SUB-027 | 最新の答えを引用して親の入力欄に入れる | childChats | M |
+| SUB-025 | 答え・まとめを親チャットに渡す | childChats | T:routes.childHandoff |
 | SUB-028 | 出どころの札と、渡したことの印 | childChats | M |
 
 ## ATT 添付・定型文・AI に渡す
@@ -915,7 +913,7 @@
 | MOB-014 | QR を読んで本体をつなぐ | mobile | M |
 | MOB-015 | いくつもの本体を切り替える | mobile | M |
 | MOB-016 | チャットの一覧を見る（並びはボードと同じ急ぎの順・先頭は共通） | mobile | M |
-| MOB-017 | チャットを読む | mobile | M |
+| MOB-017 | チャットを読む（子チャットのカード） | mobile | T:childCards |
 | MOB-018 | 送る・伝える・止める | mobile | M |
 | MOB-019 | 承認・質問に答える | mobile | M |
 | MOB-020 | 新しいチャットを始める（上のボタンは共通・作成先を選び直す） | mobile | M |
@@ -968,7 +966,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-018 | Mac の通知で知らせる | notifications | T:notifications/routes |
-| SET-019 | 見ている人には通知しない | notifications | T:notifications/routes |
+| SET-019 | 見ている人（親も）には通知しない | notifications | T:notifications/routes |
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
 | SET-021 | Dock のアイコンの隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: プッシュで知らせる。MOB-013） | notifications | M |
