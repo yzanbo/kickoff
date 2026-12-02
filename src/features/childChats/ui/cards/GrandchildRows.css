@@ -1,0 +1,68 @@
+/* ==== 子チャットのカードの中の、その下の子チャット（孫）の行 ==== */
+@layer feature {
+  /* この子チャットの子チャット（孫）の行 */
+
+  .child-card-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    margin: 0;
+    padding: 0 10px 3px 35px;
+    list-style: none;
+  }
+
+  .child-card-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    padding: 2px 6px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: var(--chat-fs-12);
+    text-align: left;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .child-card-row::before {
+    content: "└";
+    flex: none;
+    color: var(--muted);
+  }
+
+  .child-card-row:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+
+  .child-card-row.calling {
+    background: color-mix(in srgb, var(--dot-needs-input) 14%, transparent);
+  }
+
+  .child-card-row-name {
+    flex: 0 1 auto;
+    min-width: 3em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+  }
+
+  .child-card-row-kind {
+    flex: none;
+  }
+
+  .child-card-row > .run-spec {
+    flex: 0 50 auto;
+    overflow: hidden;
+  }
+
+  .child-card-more {
+    padding: 2px 6px;
+    font-size: var(--chat-fs-12);
+  }
+}

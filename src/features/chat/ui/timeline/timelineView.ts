@@ -34,6 +34,10 @@ export const openKey = {
   turnChanges: (resultId: number) => `ch:${resultId}`,
   /** 質問への回答で選んだ図（記録 ID と問いの番号） */
   questionPreview: (eventId: number, q: number) => `qa:${eventId}:${q}`,
+  /** 畳んだ子チャットのカードを広げた（子チャットの ID） */
+  childCard: (chatId: number) => `cc:${chatId}`,
+  /** 同じ記録の下の子チャットの「ほか n 件」を広げた（置き場の行のキー） */
+  childCardsMore: (hostKey: string) => `cm:${hostKey}`,
   /** 長い発言のもっと見る */
   longMessage: (eventId: number) => `um:${eventId}`,
   /** 親への依頼文の全文 */

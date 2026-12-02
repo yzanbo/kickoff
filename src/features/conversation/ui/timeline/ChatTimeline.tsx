@@ -13,6 +13,9 @@ import { keepSelectionOnClick, onEditable, onReplyBlank, QUOTABLE_ATTR } from "@
 import { useQuoteMenu } from "@/features/conversation/ui/messages/useMessageMenu";
 import { useChatDisplayMenu } from "@/features/conversation/ui/display/useChatDisplayMenu";
 import { observeSize } from "@/foundation/ui/hooks/useSizeObserver";
+import { ChildCardSlots } from "@/features/childChats/ui";
+import { HEAD_HOST } from "./childCardHosts";
+import { useChildCardHosts } from "./useChildCardHosts";
 import { ReadPill } from "./ReadPill";
 import { ScrollBottomPill, useScrollPill } from "./ScrollBottomPill";
 import { activeFloor, TimelineRows } from "./Timeline";
@@ -81,6 +84,8 @@ export function ChatTimeline({
   useFollowBottom(scroll, scroll.inner, s.settle);
   // 上に貼り付ける指示は、描く行が変わった・最後の項目が変わったときに確かめ直す
   const sticky = useStickyPrompt(scroll.ref, prompts, w.version, w.last?.key);
+  // 子チャットの札（カード・ゴミ箱の子・外した子のお知らせ）を、聞いた記録の区切りの行の下に出す
+  const hosts = useChildCardHosts(chat.id, w.items, events, log.hasEarlier);
   // いまの作業の始まり（流れ全体で。これより後ろの行が作業中の行）
   const activeFrom = busy && !log.focused ? activeFloor(w.items) : w.items.length;
   // 流れの見えている高さを CSS の --timeline-h に入れる（サブエージェントのカードの窓を、その半分ほどの高さにする）
@@ -137,7 +142,13 @@ export function ChatTimeline({
           {w.loadingEarlier && <TimelineLoading />}
           {/* 作業中かは項目の props で渡さず、書き直し・分岐のボタンだけが読む（timelineBusy） */}
           <TimelineBusyContext.Provider value={busy}>
-            <TimelineRows window={w} rel={rel} activeFrom={activeFrom} />
+            {/* 親に記録がまだないときに作った子チャットの札は、流れの先頭に */}
+            {hosts.has(HEAD_HOST) && (
+              <div className="timeline-row">
+                <ChildCardSlots parentId={chat.id} hostKey={HEAD_HOST} slots={hosts.get(HEAD_HOST)!} />
+              </div>
+            )}
+            <TimelineRows window={w} rel={rel} activeFrom={activeFrom} chatId={chat.id} hosts={hosts} />
           </TimelineBusyContext.Provider>
           {/* 途中の一部分を出しているときは、流れの終わりは最新ではないので、最新の分（書いている途中の返答・確認のカード・作業中の行）は出さない。
               下の端に近づくと後ろを読み、末尾とつながったら出す */}

@@ -7,7 +7,7 @@ import { chatTitle } from "@/features/chat/ui/chatTitle";
 import { openChat } from "@/features/chat/ui/open/openChat";
 import { ChatStateMark } from "@/features/chat/ui/state/ChatStateMark";
 import { useChatStates } from "@/features/chat/ui/state/chatStates";
-import { useChildChats, useKnownChat } from "@/features/chat/ui/store/knownChats";
+import { useKnownChat } from "@/features/chat/ui/store/knownChats";
 
 /**
  * チャットの札 1 つ（状態の印と名前。押すと開く: 子・兄弟チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル。openChat）
@@ -36,19 +36,14 @@ function ChatLinkChipOf({ id }: { id: number }) {
 }
 
 /**
- * 親の会話の、聞いた発言・返答の下に並べる子チャットの札（そこから聞いた子チャットだけ）と、その発言の作業で AI が create_chat で作った
- * 兄弟チャット・親のないチャットの札（created。作った側の流れから見つけられるように）
+ * 自分の発言の下に並べる、その発言の作業で AI が create_chat で作った兄弟チャット・親のないチャットの札（作った側の流れから見つけられるように）。
+ * 子チャットは、聞いた記録の下に子チャットのカードが出るので、ここには出さない
  */
-export function CreatedChatMarks({ chatId, eventId, created }: { chatId: number; eventId: number; created?: readonly number[] }) {
-  const children = useChildChats().get(chatId)?.filter((c) => c.parent_event_id === eventId) ?? [];
-  const others = created?.filter((id) => !children.some((c) => c.id === id)) ?? [];
-  if (children.length === 0 && others.length === 0) return null;
+export function CreatedChatMarks({ created }: { created: readonly number[] }) {
+  if (created.length === 0) return null;
   return (
     <div className="child-chat-marks">
-      {children.map((c) => (
-        <ChatLinkChip key={c.id} chat={c} />
-      ))}
-      {others.map((id) => (
+      {created.map((id) => (
         <ChatLinkChipOf key={id} id={id} />
       ))}
     </div>

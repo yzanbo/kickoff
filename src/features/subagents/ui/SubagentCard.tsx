@@ -7,7 +7,7 @@ import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { ClaudeMark } from "@/features/ai/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { CreatedChatMarks, openKey, useOptionalActivityNav, useOptionalChatScreen, useOptionalSubagentNav, usePlaceCaps, usePortValue, useShownInChatSide, useTimelineOpen, type RenderScope, type ToolCall, chatSettings } from "@/features/chat/ui";
+import { openKey, useOptionalActivityNav, useOptionalSubagentNav, usePlaceCaps, usePortValue, useShownInChatSide, useTimelineOpen, type RenderScope, type ToolCall, chatSettings } from "@/features/chat/ui";
 import { agentTabKey } from "@/features/panel/ui";
 import { SubagentActions } from "./SubagentActions";
 import { SubagentTellBox } from "./SubagentTell";
@@ -41,7 +41,6 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
   const view = useSubagentsView();
   const nav = useOptionalSubagentNav();
   const activity = useOptionalActivityNav();
-  const screen = useOptionalChatScreen();
   const key = call.use.data.id;
   // 開閉は流れの見え方の店（行が窓から外れて戻っても・画面を作り直しても開いたまま）
   const [open] = useTimelineOpen(call.use.chat_id, openKey.subagentCard(key));
@@ -129,8 +128,6 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
       )}
       {open && <SubagentCardBody entry={entry} view={view} renderScope={renderScope} windowed={depth === 0} />}
       {nav && telling && <SubagentTellBox entry={entry} view={view} onClose={() => nav.closeTell(key)} />}
-      {/* このサブエージェントに子チャットで聞いたら、その子チャットの札（発言の下と同じ。始めた位置は起動の呼び出し） */}
-      {screen && entry.toolUseEventId !== undefined && <CreatedChatMarks chatId={screen.chatId} eventId={entry.toolUseEventId} />}
     </div>
   );
 }
