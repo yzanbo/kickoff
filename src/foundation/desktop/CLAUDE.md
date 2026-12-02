@@ -14,10 +14,10 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 - `src/shared/foundation/ipc` と機能の `ipc.ts` は zod を読まない（preload の砂場に束ねる）。値は種類だけを持つ（型の引数は必ず書く）。
 - 画面から届いたパスは解決してから比べる。
 - 外のページは、リンクの判定（`@shared/foundation/linkTarget` の `webLinkOf`）で読み直した http(s) の URL だけを開く。開くのは `externalApps.openWebUrl`・外部のブラウザ `openBrowser`（`default` と開けないときは既定のブラウザ）・埋め込みブラウザの新しいウィンドウ（`features/browser/desktop/browser.ts`）だけ。アプリの窓の新しいウィンドウの要求は断るだけ（`denyNewWindows`）。
-- アプリの窓はアプリの出どころ（開発版は dev サーバー）の外へ移らせない（`guardAppNavigation`）。枠がアプリの出どころへ移れるのは、画面の文書が作った枠の最初の読み込みだけ（読んだ枠は移れず、枠の中の枠は srcdoc・空のページだけ。`urls.ts`）。許可（`mediaPermission.ts`）もアプリの出どころにだけ出す。
+- アプリの窓はアプリの出どころ（開発版は dev サーバー）の外へ移らせない（`guardAppNavigation`）。枠がアプリの出どころへ移れるのは、画面の文書が作った枠の最初の読み込みだけ（読んだ枠は移れず、枠の中の枠は srcdoc・空のページ・PDF ビューアーだけ。`urls.ts`）。許可（`mediaPermission.ts`）もアプリの出どころにだけ出す。
 - メインはログインシェルの PATH・localStorage・SQL を読まない（窓の地の色はテーマを画面から受ける）。通知の要否と文・シェルはコア。
 - 画面が読み込み直される・落ちる・閉じるときの持ち物（Dock のアイコン・ターミナルなど）の片付けは `createRendererLifetimeWatcher`。
-- OS ごとの処理は `platform/` の口に集める（DB ワーカーのシェルはワーカーの入口が選ぶ。OS を足すときは両方）。Electron に依らない判定は別のファイルに分けてテストする。
+- OS ごとの処理は `platform/` の口に集める（DB ワーカーのシェルはワーカーの入口が選ぶ。OS を足すときは両方）。Electron に依らない判定は分けてテストする。
 - 子のプロセスは `utilityProcess` で起動する（`ELECTRON_RUN_AS_NODE` の形を足さない。製品版は fuses で切る）。DB ワーカーはコアと `MessageChannelMain` で直結する。Swift の補助コマンド（`out/native`）は `child_process` の spawn。
 - CDP は `KICKOFF_REMOTE_DEBUG` のときだけ。`KICKOFF_USER_DATA_DIR` は開発時だけ見る（製品版の DB を読まない）。ログイン時に起動は OS の設定を読む（DB に持たない）。
 

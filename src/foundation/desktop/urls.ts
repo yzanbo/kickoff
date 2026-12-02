@@ -36,6 +36,13 @@ export interface FrameNavigation {
 const LOCAL_DOCUMENTS: ReadonlySet<string> = new Set(["about:srcdoc", "about:blank"]);
 
 /**
+ * Chromium に組み込みの PDF ビューアー（拡張の ID は Chromium で決まっている）。PDF を読んだ枠の中に、ビューアーが自分の枠と
+ * 中身を描く枠を作るので、まだ何も読んでいない枠がここへ移るのは通す（止めると PDF が灰色の枠のまま描かれない）。
+ * 拡張の出どころなのでアプリの Cookie は付かず、アプリの出どころへ移る道にもならない
+ */
+const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/";
+
+/**
  * アプリの窓の中の枠（iframe）の移動を通してよいか。
  * - srcdoc・空のページは、まだ何も読んでいない枠か、srcdoc・空のページの枠だけ（HTML のノート・ファイルのプレビューの srcdoc の入れ替え）
  * - アプリの出どころのページ（閉じた枠のページ /visual-frame・/mermaid-frame）は、アプリの画面の文書が自分で作った枠の最初の読み込みだけ
@@ -45,5 +52,6 @@ const LOCAL_DOCUMENTS: ReadonlySet<string> = new Set(["about:srcdoc", "about:bla
 export function frameNavigationAllowed(nav: FrameNavigation, appUrl: string | undefined): boolean {
   const fresh = nav.current === "" || nav.current === "about:blank";
   if (LOCAL_DOCUMENTS.has(nav.url)) return fresh || LOCAL_DOCUMENTS.has(nav.current);
+  if (nav.url.startsWith(PDF_VIEWER_ORIGIN)) return fresh;
   return fresh && nav.inAppDocument && nav.byAppDocument && appNavigationAllowed(nav.url, appUrl);
 }
