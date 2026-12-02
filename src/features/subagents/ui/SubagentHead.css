@@ -191,6 +191,12 @@
     white-space: nowrap;
   }
 
+  /* 動かし方の札は、種類の次に縮める（中の項目が…で切れる） */
+  .subagent-card-title > .run-spec {
+    flex: 0 50 auto;
+    overflow: hidden;
+  }
+
   /* 時間（画面の見出しの時間は conversation の SubagentScreen.css） */
 
   .subagent-card-head > .tool-time {

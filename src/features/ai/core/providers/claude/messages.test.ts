@@ -44,6 +44,24 @@ test("思考: サブエージェントの思考は測らず、中身があれば
   assert.deepEqual(events, [{ type: "thinking", text: "考え", parent: "tu1" }]);
 });
 
+test("サブエージェントが動いたモデル: そのサブエージェントの最初の記録にだけ付ける（メインエージェントの記録には付けない）", () => {
+  const { events, cb } = recorder();
+  const state = createMessageState();
+  const from = (model: string, content: object[], parent: string | null) =>
+    ({ type: "assistant", parent_tool_use_id: parent, message: { model, content, usage: {} } }) as unknown as SDKMessage;
+  emitSdkMessage(from("claude-main", [{ type: "text", text: "頼みます" }], null), cb, state, 0);
+  emitSdkMessage(from("claude-sub", [{ type: "text", text: "見ます" }, { type: "tool_use", id: "c1", name: "Read", input: {} }], "tu1"), cb, state, 0);
+  emitSdkMessage(from("claude-sub", [{ type: "text", text: "続き" }], "tu1"), cb, state, 0);
+  emitSdkMessage(from("claude-other", [{ type: "tool_use", id: "c2", name: "Grep", input: {} }], "tu2"), cb, state, 0);
+  assert.deepEqual(events, [
+    { type: "text", text: "頼みます" },
+    { type: "text", text: "見ます", parent: "tu1", model: "claude-sub" },
+    { type: "tool_use", id: "c1", name: "Read", input: {}, parent: "tu1" },
+    { type: "text", text: "続き", parent: "tu1" },
+    { type: "tool_use", id: "c2", name: "Grep", input: {}, parent: "tu2", model: "claude-other" },
+  ]);
+});
+
 test("ツールの入力: メインエージェントのツールの入力を書き始めた・書き終えたを知らせる（サブエージェントのものは知らせない）", () => {
   const { cb } = recorder();
   const streaming: [string, boolean][] = [];

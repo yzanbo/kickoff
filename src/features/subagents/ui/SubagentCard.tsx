@@ -13,6 +13,7 @@ import { SubagentActions } from "./SubagentActions";
 import { SubagentTellBox } from "./SubagentTell";
 import { SubagentWindow } from "./SubagentWindow";
 import { agentHueStyle } from "@/features/subagents/ui/model/agentHues";
+import { SubagentRunSpec } from "./SubagentRunSpec";
 import { SubagentStatusText } from "./SubagentStatusText";
 import { useSubagentsView, type SubagentsView } from "./subagentsContext";
 import { childrenOf, pathOf } from "@/features/subagents/ui/model/subagentTree";
@@ -101,6 +102,7 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
             <SubagentKind entry={entry} view={view} />
             <span className="subagent-card-name">{entry.description}</span>
             <span className="subagent-card-type">{entry.subagentType ?? "general-purpose"}</span>
+            <SubagentRunSpec entry={entry} chatId={view.chatId} />
             <SubagentStatusText entry={entry} />
             {inSide && <span className="subagent-card-side tag">右の欄で表示中</span>}
           </span>
