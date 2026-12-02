@@ -6,6 +6,7 @@ import type { GitHubMineFailure, GitHubMineItem, GitHubMinePage } from "@shared/
 import type { Project } from "@shared/projects/types";
 import { githubMineQueries } from "@shared/github/searchQuery";
 import { errorMessage } from "@shared/foundation/errors";
+import { limiter } from "@/foundation/core/system/limiter";
 import { runAsGitHubAccount } from "./account";
 import { ghApi, type GitHubApi } from "./ghApi";
 import { nextCursor, toItem } from "./normalize";
@@ -14,6 +15,8 @@ import { resolveGitHubTarget, type GitHubTarget } from "./target";
 
 /** 1 回の検索で読む件数（GitHub の上限。続きは読まず、超えたら truncated） */
 const MINE_PAGE_SIZE = 100;
+/** 連携先を調べる（プロジェクトごとに git を流す）のを同時に流す数（全部のプロジェクトを 1 分ごとに調べるので、一度に起こさない） */
+const RESOLVE_PARALLEL = 4;
 
 /** 同じアカウント・ホストで聞くまとまり（repos は大文字・小文字を区別せずに重ねない。owners はリポジトリ（小文字）→ その連携先の最初のプロジェクト） */
 export interface MineGroup {
@@ -59,12 +62,15 @@ interface GroupResult {
 }
 
 export class GitHubMineSearch {
+  /** 連携先を調べる口（頼みが重なっても、同時に流す数はこの 1 つの口で絞る） */
+  private readonly run = limiter(RESOLVE_PARALLEL);
+
   constructor(private readonly opts: MineSearchOptions = {}) {}
 
   /** projects の並びはサイドバーの順（同じリポジトリのプロジェクトがいくつもあれば先のものにする）。連携先のないプロジェクトは聞かない（その欄が理由を出す） */
   async search(projects: readonly Project[], kind: GitHubKind): Promise<GitHubMinePage> {
     const resolve = this.opts.resolveTarget ?? resolveGitHubTarget;
-    const targets = await Promise.all(projects.map((p) => resolve(p.repo_path, p.github_remote).catch(() => null)));
+    const targets = await Promise.all(projects.map((p) => this.run(() => resolve(p.repo_path, p.github_remote)).catch(() => null)));
     const linked = projects.flatMap((project, i) => {
       const target = targets[i];
       return target ? [{ project, target }] : [];

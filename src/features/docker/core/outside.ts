@@ -6,6 +6,7 @@ import type { Project } from "@shared/projects/types";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { commandMessage } from "@/foundation/core/system/exec";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
+import { limiter } from "@/foundation/core/system/limiter";
 import { shellWord } from "./cli";
 import { requireEngineOk, type DockerLister } from "./list";
 import { readLogBefore } from "./logs";
@@ -17,6 +18,8 @@ const OVERVIEW_TTL_MS = 1_000;
 const FAILURE_LINES = 8;
 /** 操作を流すフォルダ（compose のファイルのない所。プロジェクトの停止・片付けと同じ） */
 const NO_FILE_DIR = "/";
+/** 作業場所の一覧（プロジェクトごとに git を流す）を同時に読む数（全部のプロジェクトを docker の変化のたびに読むので、一度に起こさない） */
+const PLACES_PARALLEL = 4;
 
 type Base = Pick<DockerOverview, "engine" | "context" | "starter"> & BuiltOverview;
 
@@ -29,6 +32,8 @@ export class DockerOutside {
   /** 調べてから始めるまでの間の予約（プロジェクトの操作と同じく、取り直す間に 2 つ目が届いてもすり抜けないように） */
   private readonly reserved = new Set<string>();
   private readonly failures = new Map<string, DockerOutsideFailure>();
+  /** 作業場所の一覧を読む口（読み直しが重なっても、同時に流す数はこの 1 つの口で絞る） */
+  private readonly readLimit = limiter(PLACES_PARALLEL);
 
   constructor(
     private readonly lister: DockerLister,
@@ -119,7 +124,7 @@ export class DockerOutside {
 
   /** 全部のプロジェクトの作業場所（git worktree list はリポジトリごとに 1 秒覚えたものを使う） */
   private async places(): Promise<ProjectPlace[]> {
-    const lists = await Promise.all(this.projects().map(async (p) => (await this.lister.workplaces(p)).map((w) => ({ path: w.path, projectId: p.id }))));
+    const lists = await Promise.all(this.projects().map(async (p) => (await this.readLimit(() => this.lister.workplaces(p))).map((w) => ({ path: w.path, projectId: p.id }))));
     return lists.flat();
   }
 }
