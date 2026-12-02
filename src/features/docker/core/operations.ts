@@ -1,4 +1,4 @@
-// Docker タブの操作: compose ごとに 1 つずつ・［中止］・失敗を残す（最後の数行と流し直すコマンド・ポートの相手）・Homebrew のサービスを止める
+// Docker の画面の操作: compose ごとに 1 つずつ・［中止］・失敗を残す（最後の数行と流し直すコマンド・ポートの相手）・Homebrew のサービスを止める
 import { type DockerAction, type DockerActionBody, type DockerFailure, type DockerOperation, DOCKER_SHARED_PROJECT } from "@shared/docker/types";
 import type { Project } from "@shared/projects/types";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";

@@ -69,7 +69,7 @@ export function testFakes(dataDir: string) {
     prFake: { prs: [] as BranchPullRequest[], asked: 0, fail: false, merged: {} as Record<string, MergedPullRequest> },
     // gh に入っている GitHub のアカウント（設定の「GitHub」。gh を呼ばない）
     githubFake: { accounts: [{ login: "me", active: true, ok: true }, { login: "work", active: false, ok: true }] as GitHubAccount[] },
-    // GitHub タブ: 連携先と GitHub の答えは偽物（graphql / rest / pages を差し替える。聞いたものは calls に残る）
+    // GitHub の画面: 連携先と GitHub の答えは偽物（graphql / rest / pages を差し替える。聞いたものは calls に残る）
     ghFake: {
       target: { host: "github.com", repo: "o/r", headOwner: "o" } as GitHubTarget | null,
       /** GitHub の remote の一覧（null なら本物の git remote -v を読む） */
@@ -85,7 +85,7 @@ export function testFakes(dataDir: string) {
       /** gh のコマンド（CI のログの gh run view）の標準出力 */
       cli: (_args: string[]): string => "",
     },
-    // Docker タブ: 偽の docker（dockerFake.set で答えを決め、dockerFake.calls で呼ばれた引数を見る。docker が入っていない様子は dockerFake.missing）
+    // Docker の画面: 偽の docker（dockerFake.set で答えを決め、dockerFake.calls で呼ばれた引数を見る。docker が入っていない様子は dockerFake.missing）
     dockerFake: Object.assign(fakeDocker(), { missing: false }),
     // 静かなぶつかりの lsof・brew も偽物（portsFake.lsof に lsof の出力、brewServices に brew services info の JSON を入れる。止めた名前は brewStopped）。
     // ポートを使っているプロセスも同じ lsof の出力を読む（ps の出力は ps、作業フォルダの lsof -Fpn の出力は cwds、送ったシグナルは killed、まだ動いている pid は alive）

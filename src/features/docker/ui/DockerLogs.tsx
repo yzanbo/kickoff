@@ -19,7 +19,7 @@ import { HUES, factsOf, useLogFilters, type DockerLogsRequest } from "./useLogFi
 import { useLogFollow } from "./useLogFollow";
 
 /**
- * Docker タブのログの画面（一覧の下）: compose 全体のログを時刻の順に並べ、サービスの札で絞り込む。いちばん下にいる間は流れ、上へ戻すと止まって
+ * Docker の画面のログの画面（一覧の下）: compose 全体のログを時刻の順に並べ、サービスの札で絞り込む。いちばん下にいる間は流れ、上へ戻すと止まって
  * 「最新へ ↓（新しい行 n）」。いちばん上で「さらに前を読む」。⌘F・エラーと警告の印と絞り込み・時刻と折り返しの切り替え（覚える）・JSON の整え・
  * 選んだ行とエラーの行を文脈ごとチャットへ（useDockerLogMenu）
  */

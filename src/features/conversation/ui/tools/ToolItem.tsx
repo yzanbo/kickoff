@@ -60,7 +60,7 @@ export function ToolItem({ call, rel, running }: { call: ToolCall; rel: (s: stri
 
 /**
  * ファイルを変えるツールの行のファイル名。作業場所の中のファイルなら押して開ける（右の欄。コミットしていない変更があれば変更のタブのその位置、なければ中身。
- * ⌘クリックでファイルタブ・右クリックでほかの開き方）。行の開閉はしない
+ * ⌘クリックでファイルの画面・右クリックでほかの開き方）。行の開閉はしない
  */
 function ToolFileArg({ path, label }: { path: string; label: string }) {
   const links = useChatFileLinks();
@@ -71,7 +71,7 @@ function ToolFileArg({ path, label }: { path: string; label: string }) {
     <button
       type="button"
       className="link-button hover-bg tool-file-link"
-      title={`${ref.path} を${links.side ? "右の欄" : "ファイルタブ"}で開く（⌘クリックでファイルタブ・右クリックでほかの開き方）`}
+      title={`${ref.path} を${links.side ? "右の欄" : "右サイドバーのファイル"}で開く（⌘クリックで右サイドバーのファイル・右クリックでほかの開き方）`}
       onClick={(e) => {
         e.preventDefault();
         openByClick(links, e, ref);

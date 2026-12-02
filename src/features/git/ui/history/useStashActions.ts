@@ -1,4 +1,4 @@
-import { navigate } from "@/foundation/ui/navigation/router";
+import { open } from "@/foundation/ui/navigation/open";
 import { alert, choose, confirm, prompt } from "@/foundation/ui/kit/ask";
 import type { BranchActions } from "./useBranchActions";
 import { fileList } from "./branchActionUi";
@@ -7,22 +7,22 @@ import type { GitLogController } from "./useGitLog";
 /**
  * 退避（git stash）の操作（履歴の上の帯の「退避」・左の一覧の退避の行の右クリック・Git の操作の窓）。
  * 送り方・実行中の名前（表 BRANCH_ACTION_UI）・失敗の知らせはブランチの操作と同じ（BranchActions の run）。
- * 戻した変更が作業中の変更とぶつかったら、変更タブで直すよう知らせる（マージとちがい途中の操作にはならないので「取りやめる」はない。pop でも退避は残る）
+ * 戻した変更が作業中の変更とぶつかったら、変更の画面で直すよう知らせる（マージとちがい途中の操作にはならないので「取りやめる」はない。pop でも退避は残る）
  */
 export function useStashActions(projectId: number, branch: BranchActions, log: GitLogController) {
   const stashes = log.refs?.stashes ?? [];
 
-  /** 戻したときに衝突したら、変更タブで直すか選んでもらう */
+  /** 戻したときに衝突したら、変更の画面で直すか選んでもらう */
   const onConflicts = async (conflicts: string[]) => {
     const picked = await choose({
       title: `退避を戻したら衝突しました（${conflicts.length} 件）`,
-      message: `${fileList(conflicts)}\n\n変更タブで衝突したところを直してから、解決済みにしてください。退避は消さずに残してあります。`,
+      message: `${fileList(conflicts)}\n\n右サイドバーの変更で衝突したところを直してから、解決済みにしてください。退避は消さずに残してあります。`,
       choices: [
         { value: "later", label: "あとで" },
-        { value: "resolve", label: "変更タブで解決する", primary: true },
+        { value: "resolve", label: "変更で解決する", primary: true },
       ],
     }).then((r) => r?.value ?? null);
-    if (picked === "resolve") navigate({ name: "project", id: projectId, tab: "changes" });
+    if (picked === "resolve") open({ kind: "projectView", projectId, view: "changes" });
   };
 
   /** 退避の表示名（メッセージ。なければ名前） */

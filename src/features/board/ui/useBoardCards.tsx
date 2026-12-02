@@ -7,7 +7,6 @@ import { useCardFields } from "./CardFieldsMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { chatItemProps, type ChatSelection } from "@/features/chatList/ui";
 import { useChatStates, type useChatRename } from "@/features/chat/ui";
-import type { PanelController } from "@/features/panel/ui";
 
 /** ボードのカード・リストの行の、画面に出ている上からの並び（閉じている段・まとまりの中は除く。ボードで選ぶときの範囲） */
 export const boardCardIds = () =>
@@ -15,15 +14,13 @@ export const boardCardIds = () =>
     .filter((el) => !el.closest("[inert]") && !el.closest(".collapse:not(.open)"))
     .map((el) => Number(el.dataset.chatId));
 
-/** カードの右クリックメニュー（どこに・どのチャットの。開いている間はパネルを Esc で閉じない: パネルはメニューの開いている間の Esc を見送る） */
+/** カードの右クリックメニュー（どこに・どのチャットの） */
 export const useCardMenu = () => useContextMenu<Chat>();
 
 interface Options {
-  /** 右のパネル（表示中のチャットのカードを選択中に見せる。全プロジェクトのボードはパネルを持たない） */
-  panel?: PanelController;
   rename: ReturnType<typeof useChatRename>;
   menu: ReturnType<typeof useCardMenu>;
-  /** カードを押したとき（プロジェクトのボードはパネルで開いて URL も変える。全プロジェクトのボードはそのプロジェクトへ移って開く） */
+  /** カードを押したとき（プロジェクトのボードはチャットタブへ移って開く。全プロジェクトのボードはそのプロジェクトへ移って開く） */
   onOpen: (chat: Chat) => void;
   /** 押すと何が起きるかの説明（乗せたときに出す。全プロジェクトのボードの「プロジェクト「○○」で開く」） */
   openTitle?: (chat: Chat) => string | undefined;
@@ -42,10 +39,9 @@ interface Options {
  * ボードのカード（ボードの表示）と行（リストの表示）・フィードのカードの描き方（出す項目はツールバーの「表示項目」 useCardFields）。すべてのボードで共通:
  * クリック・Space で開く / Enter で名前を変える / 右クリックでメニュー / ドラッグで移す（全プロジェクトのボードのグループの列だけ）/ 名前をその場で変える。
  * どのボードでも、アーカイブ済みのカードは archived（ArchivedFold の中で薄く出す）、カード・行には回答待ちの依頼の数（「回答 n件」）を付ける。
- * パネルで表示中なら selected（チャットはどれもサイドバーと連動してタブにあるので、タブで開いているかの印は付けない）。
  * ⌘ / Shift ＋クリックで選んだカードは multi-selected で、その 1 つを右クリックすると選んだものすべてのメニュー（selection.openMenu。中身はサイドバーと同じ SelectionBar）
  */
-export function useBoardCards({ panel, rename, menu, onOpen, openTitle, drag, classFor, style, projectName, selection }: Options) {
+export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor, style, projectName, selection }: Options) {
   const { pendingCount, stateOf } = useChatStates();
   // 出す項目（ツールバーの「表示項目」。すべてのボードで共通）
   const show = useCardFields();
@@ -74,7 +70,7 @@ export function useBoardCards({ panel, rename, menu, onOpen, openTitle, drag, cl
     style: style?.(chat),
     "data-drag-source": dragChat === chat.id ? "" : undefined,
   });
-  const cardClass = (chat: Chat) => cx(chat.archived_at && "archived", classFor?.(chat), panel?.isShowing(chat.id) && "selected", selection?.has(chat.id) && "multi-selected");
+  const cardClass = (chat: Chat) => cx(chat.archived_at && "archived", classFor?.(chat), selection?.has(chat.id) && "multi-selected");
   return {
     cardProps,
     cardClass,

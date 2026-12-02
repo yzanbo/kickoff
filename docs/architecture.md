@@ -138,7 +138,7 @@ scripts/  docs/           道具と文書
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
 | `panelTabs`・`panelSurfaces` | `panel` | タブの種類・欄 |
-| `projectViews`・`projectHeaderStats` | `projects` | プロジェクトの画面（真ん中のタブ・右の欄・右サイドバーが同じ表を引く） |
+| `projectViews`・`projectHeaderStats` | `projects` | プロジェクトの画面（真ん中・右サイドバー・右の欄） |
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
@@ -228,8 +228,8 @@ scripts/  docs/           道具と文書
 | タブの入れ物 | `Panel`・`panelTabs` | パネル・チャット欄・下のパネル |
 | 欄 | `panelSurfaces`・`surface` | 入れ物の置き場所（DB の場所は `scope`） |
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
-| 右サイドバー | `SideView` | 画面の右端の欄 |
-| プロジェクトの画面 | `projectViews` | プロジェクトの上のタブ |
+| 右サイドバー | `SideView`・`openSideView` | 画面の右端の欄 |
+| プロジェクトの画面 | `projectViews` | ボード・チャット・右サイドバー |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 拡張点 | `definePoint`・`contributes` | 入れ物が口を宣言し、機能が登録する |

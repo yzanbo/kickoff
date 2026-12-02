@@ -1,4 +1,4 @@
-// DB クライアントの受け口（取り決め @shared/database/contract.ts。接続の登録・試す・木・テーブル・SQL・ER 図・準備と、Docker タブの「DB で開く」）。
+// DB クライアントの受け口（取り決め @shared/database/contract.ts。接続の登録・試す・木・テーブル・SQL・ER 図・準備と、Docker の画面の「DB で開く」）。
 // この Mac からの頼みだけ受ける（access を書かない。LAN は暗号化なしの HTTP で、読むだけでも DB の中身が流れるため）。
 // 変えたら db_connections の知らせ（中身なし）を出し、画面はここから読み直す
 import { z } from "zod";
@@ -168,7 +168,7 @@ export function databaseRoutes({ projectParam, databases, docker }: DatabaseRout
   return implement(databaseContract, {
     context: { projectId: projectParam, connectionId: { parse: parseId }, session: textParam(sessionId) },
     "GET /api/projects/:projectId/db-connections": { run: ({ projectId }) => databases.list(projectId.id) },
-    // つないでいる接続（DB タブの左の一覧の印。変わったら SSE の db_connection_state）
+    // つないでいる接続（DB の画面の左の一覧の印。変わったら SSE の db_connection_state）
     "GET /api/projects/:projectId/db-connections/connected": { run: ({ projectId }) => ({ ids: databases.connectedIds(projectId.id) }) },
     "POST /api/projects/:projectId/db-connections": { body: connectionSchema, run: ({ projectId, body }) => databases.create(projectId, body) },
     // ほかのプロジェクトの接続を写す（パスワードは選んだときだけ）
@@ -235,7 +235,7 @@ export function databaseRoutes({ projectParam, databases, docker }: DatabaseRout
     "POST /api/projects/:projectId/db-connections/:connectionId/sessions/:session/rollback": { run: (ctx) => databases.rollback(own(ctx), ctx.session) },
     "DELETE /api/projects/:projectId/db-connections/:connectionId/sessions/:session": { run: (ctx) => databases.closeSession(own(ctx), ctx.session) },
 
-    // Docker タブの「DB で開く」の行き先: 登録済みの同じ DB（種類・localhost・ポート）の接続か、取り込みの案か、押せない理由（材料は docker の dbCandidate）
+    // Docker の画面の「DB で開く」の行き先: 登録済みの同じ DB（種類・localhost・ポート）の接続か、取り込みの案か、押せない理由（材料は docker の dbCandidate）
     "GET /api/projects/:projectId/docker/db": {
       query: z.object({ compose: z.string().min(1).max(4000), service: z.string().min(1).max(200) }),
       run: async ({ projectId: project, query }) => {

@@ -19,7 +19,7 @@
   /* いま見えているサイドバーの幅（閉じたら 0。右のチャット欄の幅の上限に使う） */
   --sidebar-shown: var(--sidebar-w, 260px);
   /*
-   * 右端のアイコンの列（右サイドバーの中身の切り替え。features/panel/projectChat/SideRail.tsx）の幅。プロジェクトの左の縦のタブと同じ形を小さくして、
+   * 右端のアイコンの列（右サイドバーの中身の切り替え。features/panel/projectChat/SideRail.tsx）の幅。アイコンを小さくして、
    * 26px のタブ ＋ 左右 4px ＋ 左の境目の線 1px。プロジェクトがなければ列を置かないので 0
    */
   --side-rail-w: 35px;

@@ -4,8 +4,8 @@ import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { groupsStore } from "./stores/groups";
 
 function useLoad(projectId: number) {
-  const { loaded, loading, error } = useKeyedStore(groupsStore, projectId);
-  return { loaded, loading, error };
+  const { loaded, error } = useKeyedStore(groupsStore, projectId);
+  return { loaded, error };
 }
 
 export const groupsForProjects: ProjectGroups = { useLoad };

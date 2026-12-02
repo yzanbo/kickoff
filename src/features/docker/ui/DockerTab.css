@@ -1,6 +1,6 @@
 /* ==== Docker のタブ（DockerTab） ==== */
 @layer feature {
-  /* Docker タブ（features/docker）の一覧: compose ごとの見出しとサービスの行 */
+  /* Docker の画面（features/docker）の一覧: compose ごとの見出しとサービスの行 */
 
   .docker-tab {
     display: flex;
@@ -75,7 +75,7 @@
     align-items: center;
   }
 
-  /* Docker タブ（features/docker）のポート: 取り合いの相手（サービスの行の下）と［相手を止めて起動］・静かなぶつかりの ⚠ と、どちらを使うかのボタン */
+  /* Docker の画面（features/docker）のポート: 取り合いの相手（サービスの行の下）と［相手を止めて起動］・静かなぶつかりの ⚠ と、どちらを使うかのボタン */
 
   /* ポートの取り合いの相手のうち、どのサービスの行にも当たらないもの（最後の失敗の中） */
 

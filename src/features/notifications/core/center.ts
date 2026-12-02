@@ -11,11 +11,11 @@ import type { Viewer, ViewingRegistry } from "./viewing";
 
 /**
  * 知らせの届け先。desktop = この Mac の通知（設定でオン・この Mac の画面で見ていないときだけ渡す）、
- * push = つないだ端末のプッシュ（CI の失敗は渡さない = CI のタブは端末に開いていない。どの端末が見ているかは届け先が seen で聞く）
+ * push = つないだ端末のプッシュ（CI の失敗は渡さない = CI の画面は端末に開いていない。どの端末が見ているかは届け先が seen で聞く）
  */
 export interface NoticeSink {
   name: "desktop" | "push";
-  /** 知らせる（seen = その人がその知らせのチャット・CI のタブを見ているか。返すのを待たない） */
+  /** 知らせる（seen = その人がその知らせのチャット・CI の画面を見ているか。返すのを待たない） */
   deliver(notice: Notice, seen: (viewer: Viewer) => boolean): void;
 }
 
@@ -78,7 +78,7 @@ export class NotificationCenter {
     // （子チャットの完了・失敗・回答待ちは、親の流れのカードと入力欄の上の知らせで分かる）。端末のプッシュは、その端末が見ていなければいまどおり
     const parentOf = (chatId: number) => this.opts.store.chats.get(chatId)?.parent_chat_id ?? null;
     if (this.opts.store.settings.get().desktop_notifications && !seen("host") && !seenFromAncestor(notice, this.opts.viewing, parentOf)) this.to("desktop", notice, seen);
-    // CI の失敗はこの Mac だけ（CI のタブは端末に開いていない）
+    // CI の失敗はこの Mac だけ（CI の画面は端末に開いていない）
     if (notice.kind !== "ci_failed") this.to("push", notice, seen);
   }
 
@@ -86,7 +86,7 @@ export class NotificationCenter {
     for (const sink of this.sinks) if (sink.name === name) sink.deliver(notice, seen);
   }
 
-  /** その人が、その知らせのチャット・CI のタブを見ているか */
+  /** その人が、その知らせのチャット・CI の画面を見ているか */
   private viewing(viewer: Viewer, notice: Notice): boolean {
     const { target } = notice;
     return target.kind === "chat" ? this.opts.viewing.viewingChat(viewer, target.chat_id) : this.opts.viewing.viewingCi(viewer, target.project_id);

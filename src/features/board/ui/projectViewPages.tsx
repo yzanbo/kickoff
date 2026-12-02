@@ -2,4 +2,4 @@
 import type { ProjectViewContext } from "@/features/projects/ui";
 import { KanbanBoard } from "./KanbanBoard";
 
-export const BoardViewPage = ({ project, focus }: ProjectViewContext) => <KanbanBoard projectId={project.id} focus={focus} />;
+export const BoardViewPage = ({ project }: ProjectViewContext) => <KanbanBoard projectId={project.id} />;

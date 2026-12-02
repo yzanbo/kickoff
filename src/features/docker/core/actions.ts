@@ -1,4 +1,4 @@
-// Docker タブの操作を docker のコマンドの並びにする（純粋な関数）。
+// Docker の画面の操作を docker のコマンドの並びにする（純粋な関数）。
 // compose のファイルを要るのは up だけ: サービスの行はコンテナの ID、compose の停止・片付けは -p で、ファイルのないフォルダ（/）で流す
 import path from "node:path";
 import type { DockerAction, DockerCompose, DockerFailure } from "@shared/docker/types";

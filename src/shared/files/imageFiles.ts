@@ -1,4 +1,4 @@
-// ファイルタブで画像として見せるファイル（コアの GET /api/projects/:id/file/image が返し、画面の FileView がプレビューにする）
+// ファイルの画面で画像として見せるファイル（コアの GET /api/projects/:id/file/image が返し、画面の FileView がプレビューにする）
 
 /** 拡張子 → コアが返す Content-Type（icns は中の PNG を取り出して返すので image/png） */
 const IMAGE_FILE_TYPES: Record<string, string> = {

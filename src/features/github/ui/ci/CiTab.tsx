@@ -27,8 +27,8 @@ import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 export const CI_PENDING_REFRESH_MS = 15_000;
 
 /**
- * プロジェクトの「CI」タブ: 左に GitHub Actions の実行の一覧（PR のない実行も）と外の CI の成否、右に開いた実行の中身（ジョブ・ステップ・ログ）。
- * 連携先・アカウントは GitHub タブと同じ（プロジェクトの設定の「GitHub」）。使えなければ理由と直し方を出す
+ * プロジェクトの「CI」の画面: 左に GitHub Actions の実行の一覧（PR のない実行も）と外の CI の成否、右に開いた実行の中身（ジョブ・ステップ・ログ）。
+ * 連携先・アカウントは GitHub の画面と同じ（プロジェクトの設定の「GitHub」）。使えなければ理由と直し方を出す
  */
 export function CiTab({ projectId }: { projectId: number }) {
   return (
@@ -36,7 +36,7 @@ export function CiTab({ projectId }: { projectId: number }) {
       projectId={projectId}
       icon={Workflow}
       title={(repo) => `${repo} の CI を見られません`}
-      note="CI のタブは、GitHub タブと同じアカウント・連携先のリポジトリの GitHub Actions を読みます。プロジェクトの設定の「GitHub」で選べます。"
+      note="CI は、GitHub と同じアカウント・連携先のリポジトリの GitHub Actions を読みます。プロジェクトの設定の「GitHub」で選べます。"
     >
       {({ host, repo }) => <CiBrowser projectId={projectId} host={host} repo={repo} />}
     </GitHubConnectionGate>

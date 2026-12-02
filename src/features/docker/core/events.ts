@@ -1,4 +1,4 @@
-// docker events は「Docker」タブを見ている画面があるときだけ 1 本立てる（画面が 20 秒ごとに「見ています」を送る貸し出し。
+// docker events は「Docker」の画面を見ている画面があるときだけ 1 本立てる（画面が 20 秒ごとに「見ています」を送る貸し出し。
 // どこからも 45 秒届かなければ止める）。変わったら 300ms まとめて知らせる。events が終わったら（エンジンが止まった）5 秒ごとに調べて立て直す
 import type { DockerCli } from "./cli";
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";

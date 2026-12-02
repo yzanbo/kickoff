@@ -1,4 +1,4 @@
-// ノート（決まったデータの meeting.md）をゴミ箱に入れると、プロジェクトの「ゴミ箱」タブに行が出て、「元に戻す」で同じ中身のノートに戻り、行が消える
+// ノート（決まったデータの meeting.md）をゴミ箱に入れると、右サイドバーのゴミ箱に行が出て、「元に戻す」で同じ中身のノートに戻り、行が消える
 import assert from "node:assert/strict";
 
 const NOTE = "meeting.md";
@@ -6,13 +6,13 @@ const ROW = `[...document.querySelectorAll("li")].find((li) => li.textContent.in
 
 export default {
   name: "trash-restore",
-  title: "ノートをゴミ箱に入れるとゴミ箱のタブに出て、「元に戻す」で元の中身に戻る",
+  title: "ノートをゴミ箱に入れると右サイドバーのゴミ箱に出て、「元に戻す」で元の中身に戻る",
   async setup(ctx) {
     const { alpha } = ctx.fixture.projects;
     ctx.state.original = (await ctx.api("GET", `/api/projects/${alpha}/note?path=${encodeURIComponent(NOTE)}`)).content;
     ctx.state.trashId = (await ctx.api("DELETE", `/api/projects/${alpha}/note?path=${encodeURIComponent(NOTE)}`)).trash_id;
-    await ctx.open(`#/projects/${alpha}/trash`);
-    await ctx.waitFor(ROW, "ゴミ箱のタブにノートの行が出る");
+    await ctx.openSide(alpha, "trash");
+    await ctx.waitFor(ROW, "右サイドバーのゴミ箱にノートの行が出る");
   },
   async act(ctx) {
     await ctx.eval(`([...(${ROW}).querySelectorAll("button")].find((b) => b.textContent.trim() === "元に戻す").click(), 1)`);

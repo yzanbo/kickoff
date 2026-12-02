@@ -1,4 +1,4 @@
-// GitHub の答え → GitHub タブの API の形
+// GitHub の答え → GitHub の画面の API の形
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CommandError } from "@/foundation/core/system/exec";

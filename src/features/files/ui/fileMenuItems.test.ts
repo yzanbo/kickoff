@@ -12,7 +12,7 @@ function context(explorer: boolean) {
     trash: (entries) => calls.push(`trash ${entries.map((e) => e.path).join(",")}`),
     runGit: (action, paths) => calls.push(`${action} ${paths.join(",")}`),
     openTab: (path, staged) => calls.push(`tab ${path} ${staged}`),
-    openInFilesTab: (path) => calls.push(`files ${path}`),
+    openInSidebarFiles: (path) => calls.push(`files ${path}`),
     onFindInFolder: (folder) => calls.push(`find ${folder}`),
   };
   return { ctx, calls };
@@ -24,7 +24,7 @@ const run = (groups: FileMenuGroup[], label: string) => groups.flatMap((g) => (g
 
 const file = (path: string, patch: Partial<NonNullable<FileMenuTarget>> = {}): FileMenuTarget => ({ path, dir: false, ignored: false, many: null, ...patch });
 
-test("fileMenuItems: ファイルタブの木のファイル・フォルダー・空いている所", () => {
+test("fileMenuItems: 右サイドバーのファイルの木のファイル・フォルダー・空いている所", () => {
   const { ctx, calls } = context(true);
   const one = fileMenuItems(file("src/a.ts"), ctx);
   assert.deepEqual(labels(one), [["新しいファイル…", "新しいフォルダー…"], ["新しいタブで開く"], ["paths:src/a.ts"], ["名前を変更", "ゴミ箱に入れる…"]]);
@@ -38,13 +38,13 @@ test("fileMenuItems: ファイルタブの木のファイル・フォルダー�
   assert.equal(fileMenuLabel(null), "ファイルの操作");
 });
 
-test("fileMenuItems: 変更の一覧のファイルはファイルタブで開け、作る・ゴミ箱は出さない", () => {
+test("fileMenuItems: 変更の一覧のファイルは右サイドバーのファイルで開け、作る・ゴミ箱は出さない", () => {
   const { ctx, calls } = context(false);
   for (const staged of [true, false]) {
     const groups = fileMenuItems(file("src/example.ts", { staged }), ctx);
-    assert.deepEqual(labels(groups), [["新しいタブで開く", "ファイルタブで開く"], ["paths:src/example.ts"], ["名前を変更"]]);
+    assert.deepEqual(labels(groups), [["新しいタブで開く", "右サイドバーのファイルで開く"], ["paths:src/example.ts"], ["名前を変更"]]);
     run(groups, "新しいタブで開く");
-    run(groups, "ファイルタブで開く");
+    run(groups, "右サイドバーのファイルで開く");
   }
   assert.deepEqual(calls, ["tab src/example.ts true", "files src/example.ts", "tab src/example.ts false", "files src/example.ts"]);
   assert.deepEqual(labels(fileMenuItems(null, ctx)), [["paths:/"]]);

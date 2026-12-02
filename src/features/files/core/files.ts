@@ -49,7 +49,7 @@ const readLsFiles = timed("git:ls-files", (all: string, deleted: string, ignored
 /**
  * ファイルの一覧に出てこないフォルダ（空のフォルダ。Git はフォルダを覚えないので ls-files には出ない）。
  * ファイルのあるフォルダを読み、その中の、ファイルも無視しているものもないフォルダを空とみなす（その中も同じように読む）。
- * ファイルタブの「新しいフォルダー」で作ったばかりのフォルダを木に出すため
+ * ファイルの画面の「新しいフォルダー」で作ったばかりのフォルダを木に出すため
  */
 async function emptyDirs(repo: string, files: string[], ignored: string[]): Promise<string[]> {
   const known = new Set<string>([""]);
@@ -73,7 +73,7 @@ async function emptyDirs(repo: string, files: string[], ignored: string[]): Prom
 }
 
 /**
- * 新しいファイル・フォルダを作る（ファイルタブの右クリックの「新しいファイル」「新しいフォルダー」）。
+ * 新しいファイル・フォルダを作る（ファイルの画面の右クリックの「新しいファイル」「新しいフォルダー」）。
  * 途中のフォルダもなければ作る（"a/b.ts" と書けば a の中に作る）。「.」「..」の段・リポジトリの外は 400、同じ名前のものがあれば 409
  */
 export async function createProjectFile(repo: string, file: string, dir: boolean): Promise<RenamedFile> {
@@ -81,7 +81,7 @@ export async function createProjectFile(repo: string, file: string, dir: boolean
   return { path: file };
 }
 
-/** ファイル・フォルダをゴミ箱へ入れる（ファイルタブの右クリックの「ゴミ箱に入れる」。入れ方は trash に任せる。ないものは 404） */
+/** ファイル・フォルダをゴミ箱へ入れる（ファイルの画面の右クリックの「ゴミ箱に入れる」。入れ方は trash に任せる。ないものは 404） */
 export function trashProjectFile<T>(repo: string, file: string, trash: (target: string) => Promise<T>): Promise<T> {
   return workplaceFiles(repo).trash(file, trash);
 }
@@ -95,7 +95,7 @@ export function writeProjectFile(repo: string, file: string, content: string, ba
 }
 
 /**
- * ファイル・フォルダの名前を変える（同じフォルダの中で。ファイルタブ・変更タブの Enter・右クリックの「名前を変更」）。
+ * ファイル・フォルダの名前を変える（同じフォルダの中で。ファイルの画面・変更の画面の Enter・右クリックの「名前を変更」）。
  * 名前に区切り（/ \）・「.」「..」は使えない（400）。もうない（404）・同じ名前のものがある（409）なら変えない。
  * リポジトリの外を指すシンボリックリンクの先は動かさない（リンクそのものの名前を変える）
  */
@@ -114,7 +114,7 @@ export function readProjectAsset(repo: string, file: string): Promise<Buffer> {
 }
 
 /**
- * 画像のファイルの中身（ファイルタブのプレビュー。リポジトリの外を指すリンクは読まない）。画像でない・大きすぎるは 400。
+ * 画像のファイルの中身（ファイルの画面のプレビュー。リポジトリの外を指すリンクは読まない）。画像でない・大きすぎるは 400。
  * icns はブラウザで出せないので、中のいちばん大きい PNG を返す（PNG がなければ 400）
  */
 export async function readProjectImage(repo: string, file: string): Promise<{ data: Buffer; type: string }> {

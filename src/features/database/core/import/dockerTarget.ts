@@ -1,4 +1,4 @@
-// Docker タブの「DB で開く」: compose の DB のサービスから、DB クライアントの登録済みの接続か、取り込みの案を決める（純粋な関数）。
+// Docker の画面の「DB で開く」: compose の DB のサービスから、DB クライアントの登録済みの接続か、取り込みの案を決める（純粋な関数）。
 // 案の作り方は DB クライアントの「プロジェクトからの取り込み」と同じ（candidatesFromCompose）で、compose に聞いた設定（変数を埋めたもの）から読む
 import path from "node:path";
 import { sameLocalServer } from "@shared/database/endpoint";
@@ -10,7 +10,7 @@ import type { DockerApi } from "@/features/docker/core/index";
 import { candidatesFromCompose } from "./fromCompose";
 import { candidateName, type FoundDb } from "./found";
 
-/** Docker タブから作った取り込みの案の印（サービス名に「:」は使えないので、最初の「:」までがサービス） */
+/** Docker の画面から作った取り込みの案の印（サービス名に「:」は使えないので、最初の「:」までがサービス） */
 export const dockerDbKey = (composeKey: string, service: string) => `docker:${service}:${composeKey}`;
 
 export function parseDockerDbKey(key: string): { composeKey: string; service: string } | null {
@@ -47,7 +47,7 @@ export function dockerDbCandidate(input: {
     found: {
       ...found,
       key: dockerDbKey(compose.key, service),
-      origin: `${file} のサービス ${service}（Docker タブ${branch ? `・WT | ${branch}` : ""}）`,
+      origin: `${file} のサービス ${service}（Docker の画面${branch ? `・WT | ${branch}` : ""}）`,
       name: separate ? candidateName(found.database ?? service, branch) : found.name,
     },
   };
@@ -59,7 +59,7 @@ export function sameServerConnection(connections: readonly DbConnection[], found
   return same.find((c) => (c.database ?? null) === (found.database ?? null)) ?? same[0];
 }
 
-/** Docker タブの「DB で開く」の案: docker に材料（compose に聞いた設定とポート）を聞き、取り込みと同じ読み方で案にする（DB のイメージでなければ投げる） */
+/** Docker の画面の「DB で開く」の案: docker に材料（compose に聞いた設定とポート）を聞き、取り込みと同じ読み方で案にする（DB のイメージでなければ投げる） */
 export async function dockerDbTarget(docker: Pick<DockerApi, "dbCandidate">, project: Project, composeKey: string, service: string): Promise<DockerDbCandidate> {
   const source = await docker.dbCandidate(project, composeKey, service);
   const found = dockerDbCandidate(source);

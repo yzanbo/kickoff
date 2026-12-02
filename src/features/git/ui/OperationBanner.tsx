@@ -16,7 +16,7 @@ const SIDES: Record<GitOperation, { ours: string; theirs: string }> = {
 };
 
 /**
- * 変更タブの上の「マージ中」などの帯（途中で止まっている操作を取りやめる・続ける・飛ばす）。
+ * 変更の画面の上の「マージ中」などの帯（途中で止まっている操作を取りやめる・続ける・飛ばす）。
  * 衝突したファイルごとに、こちらの版・取り込む側の版を使う・いまの中身で解決済みにする（ファイルを開いて印の行を直してから解決済みにもできる）
  */
 export function OperationBanner({ status, git, action }: { status: Extract<GitStatus, { repo: true }>; git: GitStatusController; action: ActionState<CommitBusy> }) {

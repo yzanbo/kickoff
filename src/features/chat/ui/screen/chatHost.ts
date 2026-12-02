@@ -15,9 +15,9 @@ export interface NewChatPlace {
 export interface NewChatSeed {
   text: string;
   attachments: Attachment[];
-  /** 作るチャットに結び付ける GitHub の issue・PR（GitHub タブの「新しいチャット」） */
+  /** 作るチャットに結び付ける GitHub の issue・PR（GitHub の画面の「新しいチャット」） */
   github?: GitHubLink;
-  /** 初めの作業場所を新しいワークツリーにするときのブランチ名（GitHub タブで「新しいワークツリー」を選んだとき） */
+  /** 初めの作業場所を新しいワークツリーにするときのブランチ名（GitHub の画面で「新しいワークツリー」を選んだとき） */
   newWorktreeBranch?: string;
 }
 

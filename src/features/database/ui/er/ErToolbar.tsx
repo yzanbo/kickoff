@@ -56,7 +56,7 @@ export function ErToolbar({ tab, connection, er, onChange }: { tab: DbErTab; con
     const content = `# ER 図: ${where}${tab.focus ? `（${tab.focus} のまわり）` : ""}\n\n\`\`\`mermaid\n${mermaid()}\n\`\`\`\n`;
     const path = `${name}.md`;
     await notesApi("POST /api/projects/:projectId/notes", { params: { projectId: client.projectId }, body: { path, content } });
-    if (await confirm({ title: "ノートに書き出しました", message: `ノート「${path}」に Mermaid の ER 図を書き出しました。ノートのタブで開きますか？`, confirmLabel: "開く" })) {
+    if (await confirm({ title: "ノートに書き出しました", message: `ノート「${path}」に Mermaid の ER 図を書き出しました。右サイドバーのノートで開きますか？`, confirmLabel: "開く" })) {
       open({ kind: "note", projectId: client.projectId, path: path });
     }
   };

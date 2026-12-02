@@ -7,7 +7,7 @@ import type { ChatRemover } from "./aiChatRemove";
 
 /** チャットをアーカイブする・消すツールの使い方（MCP の instructions として AI に渡す） */
 const REMOVE_INSTRUCTIONS = [
-  `archive_chat はチャットをアーカイブし、delete_chat はチャットを Kickoff のゴミ箱に入れる（${TRASH_KEEP_DAYS} 日間はプロジェクトの「ゴミ箱」タブから戻せる）。どちらも子チャット・孫チャットも一緒。相手は同じプロジェクトのチャット（家系に依らない。ID は list_project_chats・list_family_chats で確かめる）。`,
+  `archive_chat はチャットをアーカイブし、delete_chat はチャットを Kickoff のゴミ箱に入れる（${TRASH_KEEP_DAYS} 日間は右サイドバーの「ゴミ箱」から戻せる）。どちらも子チャット・孫チャットも一緒。相手は同じプロジェクトのチャット（家系に依らない。ID は list_project_chats・list_family_chats で確かめる）。`,
   "使うのは、利用者がチャットで頼んだときだけ（「このチャットをアーカイブして」「〇〇のチャットを消して」など）。作業が済んだように見えても、自分の判断でアーカイブ・削除しない。承認は聞かない。「アーカイブ」と「削除」を取り違えない（頼まれた方だけを使う）。",
   "作業中のチャットが含まれていれば断られる（待たない）。このチャット自身（とその祖先）を頼まれたときは、この作業が終わってから Kickoff が行う（予約）ので、予約したら結果を返答で伝えて作業を終える。",
 ];

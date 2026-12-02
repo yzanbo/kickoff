@@ -135,7 +135,7 @@ export const FOUNDATION_IPC = {
     setStateBadges: send<[badges: StateBadges]>(),
     /** 通知が押されて、そのチャットを開くとき（Kickoff を起動し直したあとに、前の通知が押されたときも） */
     onOpenChat: event<[projectId: number, chatId: number]>(),
-    /** CI の失敗の通知が押されて、その実行を CI のタブで開くとき */
+    /** CI の失敗の通知が押されて、その実行を CI の画面で開くとき */
     onOpenCi: event<[projectId: number, runId: number]>(),
   },
   /** ログイン時に起動するか（macOS・Windows とも app.setLoginItemSettings。値は OS の設定をそのまま読む） */

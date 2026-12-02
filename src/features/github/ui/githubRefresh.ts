@@ -1,4 +1,4 @@
-// GitHub・CI のタブの取り直し方（useQuery に渡す）
+// GitHub・CI の画面の取り直し方（useQuery に渡す）
 
 /** 開いている間に GitHub から取り直す間隔（1 分） */
 export const GITHUB_REFRESH_MS = 60_000;

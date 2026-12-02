@@ -17,8 +17,8 @@ function useChatsValueOf<T extends string | number>(select: (chats: readonly Pro
 }
 
 function useLoad(projectId: number) {
-  const { loaded, loading, error } = useChats({ projectId });
-  return { loaded, loading, error };
+  const { loaded, error } = useChats({ projectId });
+  return { loaded, error };
 }
 
 function useKnown(id: number) {

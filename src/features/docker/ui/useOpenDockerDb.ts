@@ -1,4 +1,4 @@
-// Docker タブの「DB で開く」: DB のサービスを DB タブで開く（open({ kind: "dockerDb" })。受け手は database: 登録済みの同じ DB ならその接続、なければ取り込みの画面）。
+// Docker の画面の「DB で開く」: DB のサービスを DB の画面で開く（open({ kind: "dockerDb" })。受け手は database: 登録済みの同じ DB ならその接続、なければ取り込みの画面）。
 // 動いていなければ確かめてから起動し、動き出したら開く（起動に失敗したら開かない。失敗は見出しに出る）
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { DockerCompose, DockerServiceInfo } from "@shared/docker/types";
@@ -7,7 +7,7 @@ import { confirm } from "@/foundation/ui/kit/ask";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
-    /** compose の DB のサービスを DB タブで開く（受け手は database） */
+    /** compose の DB のサービスを DB の画面で開く（受け手は database） */
     dockerDb: { projectId: number; compose: string; service: string };
   }
 }
@@ -22,7 +22,7 @@ export function useOpenDockerDb(projectId: number, compose: DockerCompose, servi
 
   const request = async () => {
     if (service.running > 0) return void open();
-    const ok = await confirm({ title: `${service.name} が動いていません。起動しますか`, message: "起動して、動き出したら DB タブで開きます。", confirmLabel: "起動して開く" });
+    const ok = await confirm({ title: `${service.name} が動いていません。起動しますか`, message: "起動して、動き出したら右サイドバーの DB で開きます。", confirmLabel: "起動して開く" });
     if (!ok) return;
     failureAtStart.current = compose.failure?.at ?? null;
     sawOperation.current = false;

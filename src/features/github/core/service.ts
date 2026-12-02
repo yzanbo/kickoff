@@ -1,4 +1,4 @@
-// GitHub タブ（読む・書く）: プロジェクトの連携先のリポジトリの issue・PR の一覧と中身を、プロジェクトのアカウントで GitHub に聞く。
+// GitHub の画面（読む・書く）: プロジェクトの連携先のリポジトリの issue・PR の一覧と中身を、プロジェクトのアカウントで GitHub に聞く。
 // 中身は DB に持たない（正しいのはいつも GitHub）。一覧は少しの間メモリに覚え、変わっていなければ（ETag で 304 = 使用量に数えない）覚えたものを返す。
 // issue・PR の中身も最後に取ったものを少しの間覚え、開き直したときのつなぎに出す（開いたときは必ず GitHub に聞き直す）
 import type { GitHubPullWorktree, GitHubCheckoutPlace, GitHubConnection, GitHubIssueDetail, GitHubItem, GitHubItemPage, GitHubListFilter, GitHubPullDetail, GitHubPullFiles, GitHubRepoMeta, GitHubUser } from "@shared/github/types";
@@ -60,10 +60,10 @@ export class GitHubService {
   /** 最後に取った中身（キーはプロジェクト・アカウント・選んだ remote・種類・番号） */
   private readonly details = ttlCache<string, GitHubIssueDetail | GitHubPullDetail>({ ms: DETAIL_KEEP_MS, max: DETAIL_KEEP_MAX, clock: this.clock });
 
-  /** remoteGit は PR のブランチを取ってくる git（Kernel.workplace.git。CI のタブの「（ブランチ名）で直す」も使う） */
+  /** remoteGit は PR のブランチを取ってくる git（Kernel.workplace.git。CI の画面の「（ブランチ名）で直す」も使う） */
   constructor(private readonly opts: GitHubServiceOptions, readonly remoteGit: RemoteGit) {}
 
-  /** プロジェクトのワークツリーを作る口（CI のタブの「（ブランチ名）で直す」も同じ） */
+  /** プロジェクトのワークツリーを作る口（CI の画面の「（ブランチ名）で直す」も同じ） */
   worktreeCreator(project: Project): (branch: string) => Promise<GitWorktree | undefined> {
     return async (branch) => (await this.opts.createWorktree(project, branch)).worktree;
   }
@@ -83,7 +83,7 @@ export class GitHubService {
     });
   }
 
-  /** 連携の状態（GitHub タブの頭。使えなくても失敗にせず、理由と直し方を返す） */
+  /** 連携の状態（GitHub の画面の頭。使えなくても失敗にせず、理由と直し方を返す） */
   async connection(project: Project): Promise<GitHubConnection> {
     // 連携先は git の remote から決める（gh を呼ばないのでアカウントで包まない。聞くのは within の中）
     const target = await (this.opts.resolveTarget ?? resolveGitHubTarget)(project.repo_path, project.github_remote).catch(() => null);

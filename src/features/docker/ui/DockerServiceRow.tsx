@@ -99,7 +99,7 @@ export function DockerServiceRow({
           <IconButton icon={ScrollText} label="ログ（一覧の下に、このサービスの札で）" title={s.containers.length ? undefined : "ログ（まだ起動していません。起動したら流れ始めます）"} onClick={() => perform("logs")} />
           {shellTarget && <IconButton icon={SquareTerminal} label="シェル（下のパネルのターミナル）" onClick={() => perform("shell")} />}
           {s.db_kind && (
-            <IconButton icon={Database} label="DB で開く" title={spec("db")?.title ?? "DB で開く（DB タブの DB クライアント）"} disabled={spec("db")?.disabled} onClick={() => perform("db")} />
+            <IconButton icon={Database} label="DB で開く" title={spec("db")?.title ?? "DB で開く（右サイドバーの DB クライアント）"} disabled={spec("db")?.disabled} onClick={() => perform("db")} />
           )}
         </span>
       </div>

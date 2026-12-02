@@ -9,13 +9,13 @@ import type { TerminalTarget } from "@/features/panel/ui/panelTypes";
 
 /** 欄の殻（大きさを持つ側）から Panel に渡すもの。大きさの変え方は欄ごとに違うので、殻に残す */
 export interface PanelFrame {
-  /** 大きさを測る欄（パネルの aside に付ける。ボードの右のパネルの幅のドラッグ） */
+  /** 大きさを測る欄（パネルの aside に付ける。チャットの画面の右の欄の幅のドラッグ） */
   paneRef?: RefObject<HTMLElement | null>;
-  /** 左端の幅のつまみ（ボードの右のパネル） */
+  /** 左端の幅のつまみ（チャットの画面の右の欄） */
   resizeHandle?: HTMLAttributes<HTMLDivElement>;
   /** 大きくする切り替えの状態（欄の決まりの maximize で出す。disabled: 狭くて元の大きさに戻せない） */
   maximize?: { on: boolean; disabled?: boolean; toggle: () => void };
-  /** 欄が画面そのもの（ボードと分けた「チャット」タブ）で、閉じるボタンを出さず、いつも開いておく（Esc でも閉じない） */
+  /** 欄が画面そのもの（ノート・ファイルの画面）で、閉じるボタンを出さず、いつも開いておく（Esc でも閉じない） */
   fixed?: boolean;
   /** 開けるターミナルの場所（フッター。Mac のアプリでだけ。チャットを表示しているペインでは、そのチャットの作業場所で開く） */
   terminals?: readonly TerminalTarget[];

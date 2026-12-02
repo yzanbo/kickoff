@@ -1,9 +1,9 @@
 // ノートを開く行き先（open({ kind: "note" })。開き方は openNote.ts が決める: どのチャットから開いたか（fromChatId）か場所（place）を渡せば
-// 設定の開き方（そのチャットの右の欄 / 別ウィンドウ）で、なければ右サイドバーがノートを見せていればそこ、なければノートのタブ（開いているチャットは右のパネルに残る）
+// 設定の開き方（そのチャットの右の欄 / 別ウィンドウ）で、なければ右サイドバーのノート（開いているチャットはチャットタブに残る）
 import type { ChatVisual } from "@shared/visuals/aiVisual";
 import { errorMessage } from "@shared/foundation/errors";
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
-import { openNoteFromChat, showInNoteTab } from "./openNote";
+import { openNoteFromChat, showNote } from "./openNote";
 import { saveVisualToNote } from "@/features/notes/ui/links/saveVisualNote";
 import type { NoteArea } from "@shared/notes/areas";
 
@@ -20,7 +20,7 @@ export const noteTarget: OpenTargetHandler<"note"> = {
   kind: "note",
   open({ projectId, area, path, line, place }, { replace, fromChatId }) {
     if ((fromChatId != null || place) && !line) openNoteFromChat({ projectId, area, path, chatId: fromChatId ?? null, place });
-    else showInNoteTab(projectId, path, { line, replace, area });
+    else showNote(projectId, path, { line, replace, area });
     return true;
   },
 };

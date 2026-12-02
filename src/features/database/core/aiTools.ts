@@ -27,13 +27,13 @@ export interface DbAiTools {
 
 /**
  * 保存したパスワードをキーチェーンで開けなかったら、AI には利用者に頼むよう伝える（AI はパスワードを入れられない。
- * DB タブからつなげば、その場でパスワードを聞かれ、入れた値は Kickoff を終えるまで AI のツールでも使う）
+ * DB の画面からつなげば、その場でパスワードを聞かれ、入れた値は Kickoff を終えるまで AI のツールでも使う）
  */
 async function askUserIfLocked<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
-    if (e instanceof DbPasswordLocked) throw new Invalid(`${e.message}。利用者に DB タブから接続し直してもらってください（DB タブで開くとパスワードを聞かれ、入れたあとはこのツールでも使えます）。`);
+    if (e instanceof DbPasswordLocked) throw new Invalid(`${e.message}。利用者に右サイドバーの DB から接続し直してもらってください（DB を開くとパスワードを聞かれ、入れたあとはこのツールでも使えます）。`);
     throw e;
   }
 }

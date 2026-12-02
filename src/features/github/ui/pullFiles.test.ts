@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { pullFileChanges, pullFileKind } from "./pullFiles";
 
-test("pullFileKind: GitHub の変わり方を変更タブの記号に", () => {
+test("pullFileKind: GitHub の変わり方を変更の画面の記号に", () => {
   assert.deepEqual(["added", "removed", "renamed", "copied", "modified", "changed", "unchanged"].map(pullFileKind), ["A", "D", "R", "C", "M", "M", "M"]);
 });
 

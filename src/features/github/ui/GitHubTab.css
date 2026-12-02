@@ -1,6 +1,6 @@
-/* ==== GitHub の一覧の枠（GitHubTab。CI のタブも同じ） ==== */
+/* ==== GitHub の一覧の枠（GitHubTab。CI の画面も同じ） ==== */
 @layer feature {
-  /* GitHub タブ（features/github）: 枠・左の一覧と絞り込み・一覧の行・状態の印とラベル */
+  /* GitHub の画面（features/github）: 枠・左の一覧と絞り込み・一覧の行・状態の印とラベル */
 
   .github-list-repo {
     display: flex;

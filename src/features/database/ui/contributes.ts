@@ -10,7 +10,7 @@ import { databasePopout } from "@/features/database/ui/client/popoutKinds";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { dbUnlockHost } from "@/features/database/ui/connection/appHosts";
 import { openTargets } from "@/foundation/ui/navigation/open";
-import { dockerDbTarget } from "@/features/database/ui/client/dockerDbTarget";
+import { dockerDbHost, dockerDbTarget } from "@/features/database/ui/client/dockerDbTarget";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { databaseSqlTarget } from "@/features/database/ui/ai/openSqlInChat";
 import { databaseDescriber } from "@/features/database/ui/client/viewDescriber";
@@ -27,7 +27,8 @@ export const contributes = [
     ApprovalBody: lazyPart<{ input: Record<string, unknown>; name: string }>(() => import("@/features/database/ui/ai/dbQueryRowView").then((m) => ({ default: m.DbQuerySql }))),
   }),
   appHosts.item(dbUnlockHost),
-  // Docker タブの「DB で開く」
+  appHosts.item(dockerDbHost),
+  // Docker の画面の「DB で開く」
   openTargets.item(dockerDbTarget),
   // チャットの AI が開くよう頼んだ SQL（open_sql）
   openTargets.item(databaseSqlTarget),

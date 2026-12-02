@@ -3,7 +3,7 @@ import { showToast } from "@/foundation/ui/kit/toast";
 import { goneWorktreeNotice, isGoneWorktree } from "@/foundation/ui/workplace/workplace";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 
-/** 同じワークツリーを本体に戻した知らせを、もう一度出さない間（真ん中のタブ・右サイドバー・チャットの右の欄が同時に戻しても知らせは 1 つ） */
+/** 同じワークツリーを本体に戻した知らせを、もう一度出さない間（真ん中の画面・右サイドバー・チャットの右の欄が同時に戻しても知らせは 1 つ） */
 const NOTICE_GAP_MS = 10_000;
 /** 知らせた作業場所（"<projectId>:<worktree>"）と時刻。effect の中だけで読み書きする */
 const noticedAt = new Map<string, number>();

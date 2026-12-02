@@ -1,4 +1,4 @@
-/* ==== ファイルタブの Markdown・HTML のプレビュー（PagePreview）と、読むだけの表を折り返さないとき ==== */
+/* ==== ファイルの画面の Markdown・HTML のプレビュー（PagePreview）と、読むだけの表を折り返さないとき ==== */
 @layer feature {
   .page-preview {
     display: block;

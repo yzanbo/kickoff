@@ -1,6 +1,6 @@
 /* ==== Issue・PR の詳細（GitHubDetail。CI の実行の詳細も同じ枠） ==== */
 @layer feature {
-  /* GitHub タブ（features/github）: 右の中身の枠と見出し（題名・状態・ブランチ・増減・衝突・PR の切り替え） */
+  /* GitHub の画面（features/github）: 右の中身の枠と見出し（題名・状態・ブランチ・増減・衝突・PR の切り替え） */
 
   .github-detail {
     display: flex;

@@ -8,7 +8,7 @@ import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { EmptyTrashButton, TrashRow } from "./TrashRow";
 
 /**
- * プロジェクトの「ゴミ箱」タブ。Kickoff のゴミ箱に入れたもの（AI の kickoff-trash・ファイル / ノートの「ゴミ箱に入れる」・
+ * プロジェクトの「ゴミ箱」の画面。Kickoff のゴミ箱に入れたもの（AI の kickoff-trash・ファイル / ノートの「ゴミ箱に入れる」・
  * チャットの削除）を新しい順に並べ、何を・いつ・誰が消したか・消えるまでの残り・大きさと「元に戻す」「完全に消す」を出す。3 日を待たずに全部を消す
  * 「ゴミ箱を空にする」も見出しに置く（repoPath はプロジェクトのフォルダ。projects の画面が渡す）。
  * 共通のノートのゴミ箱（見えないプロジェクトのゴミ箱）もこの部品で、見出しの名前（title）だけを替える
@@ -31,7 +31,7 @@ export function TrashTab({ projectId, repoPath, title = "ゴミ箱" }: { project
         <ErrorText message={error} />
         {loaded && items.length === 0 ? (
           <EmptyState icon={Trash2} title="ゴミ箱は空です">
-            {`AI が消したファイル（rm の代わりの kickoff-trash）・ファイルタブやノートの「ゴミ箱に入れる」・削除したチャット・消したワークツリーの控え（取り込んでいないコミット・途中の変更）が、ここに ${TRASH_KEEP_DAYS} 日入ります。`}
+            {`AI が消したファイル（rm の代わりの kickoff-trash）・ファイルやノートの「ゴミ箱に入れる」・削除したチャット・消したワークツリーの控え（取り込んでいないコミット・途中の変更）が、ここに ${TRASH_KEEP_DAYS} 日入ります。`}
           </EmptyState>
         ) : (
           <ul className="trash-list">

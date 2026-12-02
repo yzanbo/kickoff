@@ -34,7 +34,7 @@ interface Props {
 
 /**
  * チャットの画面の右の欄の「変更」: チャットの作業場所のコミットしていない変更のあるファイルを、上に一覧、下に差分を縦に並べて出す。
- * 押したファイル（focus）の位置へ移る。ファイルごとに畳め、一覧を押すとそのファイルへ移る。差分はファイルタブと同じ（DiffView。表示のしかたも共通）。
+ * 押したファイル（focus）の位置へ移る。ファイルごとに畳め、一覧を押すとそのファイルへ移る。差分はファイルの画面と同じ（DiffView。表示のしかたも共通）。
  * チャットが動いた・ウィンドウに戻ったら取り直す（useGitStatus）
  */
 export function SideChanges(props: Props) {
@@ -167,7 +167,7 @@ function ChangeSection({ projectId, worktree, file, staged, version, fold, viewe
           <input type="checkbox" checked={state === "viewed"} disabled={fingerprint === undefined} onChange={(e) => mark(e.target.checked)} />
           確認済み
         </label>
-        <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="ファイルタブで開く" onClick={openInEditor} />
+        <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="右サイドバーのファイルで開く" onClick={openInEditor} />
       </div>
       {open && <DiffView projectId={projectId} file={file} staged={staged} version={version} bare source={source} />}
     </section>

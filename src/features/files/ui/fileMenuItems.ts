@@ -7,7 +7,7 @@ import type { FileGitAction } from "./filesGit";
 /** 右クリックした行（null は木の下の空いている所。staged は変更の一覧のどちらのまとまりか。many は選んだいくつかの行の 1 つを右クリックしたときの、選んでいるものすべて） */
 export type FileMenuTarget = { path: string; dir: boolean; ignored: boolean; staged?: boolean; many: PickedEntry[] | null } | null;
 
-/** メニューの項目 1 つ（explorer: ファイルタブだけ・changes: 変更タブだけ） */
+/** メニューの項目 1 つ（explorer: ファイルの画面だけ・changes: 変更の画面だけ） */
 export interface FileMenuAction {
   label: string;
   icon: LucideIcon;
@@ -22,7 +22,7 @@ export type FileMenuGroup = { kind: "actions"; items: FileMenuAction[] } | { kin
 
 /** メニューから呼ぶ操作 */
 export interface FileMenuContext {
-  /** ファイルタブ（エクスプローラー）の右クリックか（新しいファイル・ゴミ箱を出す） */
+  /** ファイルの画面（エクスプローラー）の右クリックか（新しいファイル・ゴミ箱を出す） */
   explorer: boolean;
   startCreate: (parent: string, dir: boolean) => void;
   startRename: (path: string) => void;
@@ -30,8 +30,8 @@ export interface FileMenuContext {
   runGit: (action: FileGitAction, paths: string[]) => void;
   /** ファイルを新しいタブで開く（staged は変更の一覧から開くときのまとまり。差分を出す） */
   openTab: (path: string, staged?: boolean) => void;
-  /** 変更の一覧から、プロジェクトのファイルタブに移って実際のファイルを開く */
-  openInFilesTab: (path: string) => void;
+  /** 変更の一覧から、プロジェクトのファイルの画面に移って実際のファイルを開く */
+  openInSidebarFiles: (path: string) => void;
   onFindInFolder?: (folder: string) => void;
 }
 
@@ -44,9 +44,9 @@ export function fileMenuLabel(target: FileMenuTarget): string {
 const group = (items: (FileMenuAction | false | undefined)[]): FileMenuGroup => ({ kind: "actions", items: items.filter((i): i is FileMenuAction => Boolean(i)) });
 
 /**
- * ファイルの木・変更の一覧の右クリックの項目（VS Code のエクスプローラーと同じ並び）: 新しいファイル / フォルダー（ファイルタブ）・開く・フォルダー内を検索・
- * 外のアプリとパスのコピー・名前の変更とゴミ箱（ファイルタブ）。いくつか選んでいれば、すべてに効く組（新しいタブで開く・ステージ / 取り消し / 元に戻す・パスのコピー・ゴミ箱）。
- * ファイルタブ・変更タブの出し分けは最後に 1 か所で。空の組は返さない
+ * ファイルの木・変更の一覧の右クリックの項目（VS Code のエクスプローラーと同じ並び）: 新しいファイル / フォルダー（ファイルの画面）・開く・フォルダー内を検索・
+ * 外のアプリとパスのコピー・名前の変更とゴミ箱（ファイルの画面）。いくつか選んでいれば、すべてに効く組（新しいタブで開く・ステージ / 取り消し / 元に戻す・パスのコピー・ゴミ箱）。
+ * ファイルの画面・変更の画面の出し分けは最後に 1 か所で。空の組は返さない
  */
 export function fileMenuItems(target: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[] {
   const groups = target?.many ? manyGroups(target.many, ctx) : oneGroups(target, ctx);
@@ -68,12 +68,12 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
       value && !value.dir
         ? [
             { label: "新しいタブで開く", icon: ExternalLink, run: () => ctx.openTab(value.path, value.staged) },
-            { label: "ファイルタブで開く", icon: ExternalLink, only: "changes", run: () => ctx.openInFilesTab(value.path) },
+            { label: "右サイドバーのファイルで開く", icon: ExternalLink, only: "changes", run: () => ctx.openInSidebarFiles(value.path) },
           ]
         : [],
     ),
     group([
-      value?.dir && ctx.onFindInFolder && { label: "フォルダー内を検索", icon: FolderSearch, title: "検索タブで、このフォルダーの中だけを探す", run: () => ctx.onFindInFolder?.(value.path) },
+      value?.dir && ctx.onFindInFolder && { label: "フォルダー内を検索", icon: FolderSearch, title: "右サイドバーの検索で、このフォルダーの中だけを探す", run: () => ctx.onFindInFolder?.(value.path) },
     ]),
     { kind: "paths", paths: [value?.path ?? ""], dir: value?.dir ?? true },
     group(
@@ -89,7 +89,7 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
 
 function manyGroups(many: PickedEntry[], ctx: FileMenuContext): FileMenuGroup[] {
   const files = many.filter((n) => !n.dir);
-  // 変更の一覧のまとまりごと（ファイルタブでは staged を持たないので、どちらも空）
+  // 変更の一覧のまとまりごと（ファイルの画面では staged を持たないので、どちらも空）
   const unstaged = many.filter((n) => n.staged === false).map((n) => n.path);
   const staged = many.filter((n) => n.staged === true).map((n) => n.path);
   return [

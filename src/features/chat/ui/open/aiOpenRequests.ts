@@ -43,7 +43,7 @@ function openWorkFile(request: Extract<OpenViewRequest, { kind: "file" | "diff" 
         : changesTab({ chatId: rootId, ...target, ...(request.path ? { focus: request.path } : {}) });
     openTab(side, tab, reopenOf(tab));
   });
-  // 右の欄を置けない（親が分からない）ときはファイルタブ。共通の画面にはファイルタブがないので、共通のチャットはそのファイルだけの別ウィンドウ
+  // 右の欄を置けない（親が分からない）ときはファイルの画面。共通の画面にはファイルの画面がないので、共通のチャットはそのファイルだけの別ウィンドウ
   if (opened || request.kind !== "file") return;
   if (isCommonProjectId(request.project_id)) return canPopout() ? fileWindow(request) : undefined;
   open({ kind: "file", projectId: request.project_id, path: request.path, line: request.line ?? undefined, worktree: request.worktree });

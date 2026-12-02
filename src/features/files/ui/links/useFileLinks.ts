@@ -31,7 +31,7 @@ export function openFileRef(ref: FileRef, place: { projectId: number; worktree?:
  * チャットの中のファイルを押して開くための情報（FileLinksProvider に渡す）。
  * チャットの作業場所（ワークツリーならそのフォルダ、なければ本体）のファイルの一覧を読み、作業が終わるたびに読み直す（新しく作ったファイルもチップにする）。
  * side（チャットの画面の右の欄を置ける）なら、押したファイルを右の欄に開き、会話は左に残す（コミットしていない変更があれば変更のタブのその位置、
- * なければ・行の番号があればファイルのタブ）。置けなければファイルタブ（共通のチャットは別ウィンドウ）。一覧が読めない（フォルダが消えたなど）間は undefined（チップにしない）
+ * なければ・行の番号があればファイルのタブ）。置けなければファイルの画面（共通のチャットは別ウィンドウ）。一覧が読めない（フォルダが消えたなど）間は undefined（チップにしない）
  */
 export function useFileLinks(place: ChatFilePlace, version: unknown): FileLinkSource | undefined {
   const { chatId, projectId, worktree, root, side } = place;
@@ -43,7 +43,7 @@ export function useFileLinks(place: ChatFilePlace, version: unknown): FileLinkSo
 /**
  * 作業場所のファイルの一覧から、押して開くための情報を作る（いまの作業場所と、作業場所を移す前の作業場所（pastWorkplaces.tsx）で同じ形）。
  * 開くのはその作業場所（worktree。本体なら undefined）のファイル・変更。共通のチャット（common）は共通の画面にファイルのタブがないので、
- * 右の欄を置けなければそのファイルだけの別ウィンドウで開き、「ファイルタブで開く」は出さない（openInEditor が null）
+ * 右の欄を置けなければそのファイルだけの別ウィンドウで開き、「ファイルの画面で開く」は出さない（openInEditor が null）
  */
 export function fileLinksFor({
   files,
@@ -63,11 +63,11 @@ export function fileLinksFor({
   common: boolean;
 }): FileLinkSource {
   const place = { projectId, ...(worktree ? { worktree } : {}) };
-  const at = fileLinkPlaceOf({ side, fileTab: !common });
-  const openInTab = (ref: FileRef) => open({ kind: "file", projectId, ...ref, worktree });
+  const at = fileLinkPlaceOf({ side, sidebarFiles: !common });
+  const openInSidebar = (ref: FileRef) => open({ kind: "file", projectId, ...ref, worktree });
   // 別ウィンドウの中のリンクも別ウィンドウで開く（PopoutFiles の popoutFileLinks）
   const openInWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref }, ref.path);
-  const openOffSide = at === "window" ? openInWindow : openInTab;
+  const openOffSide = at === "window" ? openInWindow : openInSidebar;
   const sidePanel = chatSidePanel(chatId);
   const openChanges = (focus?: string) => {
     if (at !== "side") return focus ? openOffSide({ path: focus }) : undefined;
@@ -82,7 +82,7 @@ export function fileLinksFor({
     index: buildFileIndex(files.files, root, files.truncated),
     side,
     // ファイルのタブがない（共通）印も兼ねる（開き方の項目・説明は FileLinksProvider がこれで決める。別ウィンドウ・開けないリンクに直しても null のまま）
-    openInEditor: common ? null : openInTab,
+    openInEditor: common ? null : openInSidebar,
     openChanges,
     open: (ref: FileRef) => (at === "side" ? openFileRef(ref, place, { file: openFile, changes: openChanges }) : openOffSide(ref)),
   };

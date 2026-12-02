@@ -50,10 +50,10 @@ test("画面の履歴: 同じ画面・一度きりの指定を重ねて積まず
   history.record({ ...chat, focus: 123 } as Route);
   assert.equal(history.getSnapshot(), before);
   assert.deepEqual(history.move(1), notes);
-  history.record({ name: "project", id: 1, tab: "notes", note: "設計.md", noteLine: 12 });
+  history.record(notes);
   assert.equal(history.getSnapshot().entries.length, 3);
   const files: Route = { name: "project", id: 1, tab: "files" };
-  history.record({ ...files, file: { path: "README.md", line: 4 } } as Route);
+  history.record(files);
   history.record(files, true);
   assert.deepEqual(history.getSnapshot().entries.at(-1), files);
   assert.equal(history.getSnapshot().entries.length, 4);

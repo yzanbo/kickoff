@@ -11,10 +11,9 @@ export interface ProjectChat {
   archived_at: string | null;
 }
 
-/** 一覧を読み終えたか（loading は取り直している最中） */
+/** 一覧を読み終えたか */
 export interface ProjectLoad {
   loaded: boolean;
-  loading: boolean;
   error: string | undefined;
 }
 
@@ -37,7 +36,7 @@ export interface ProjectGroups {
 export const projectChats = definePoint<ProjectChats>("projectChats", { key: () => "chat" });
 export const projectGroups = definePoint<ProjectGroups>("projectGroups", { key: () => "groups" });
 
-const LOADED: ProjectLoad = { loaded: true, loading: false, error: undefined };
+const LOADED: ProjectLoad = { loaded: true, error: undefined };
 const NO_CHATS: ProjectChats = { useKnownChat: () => undefined, currentChats: () => [], useChatsValue: () => undefined, useLoad: () => LOADED };
 const NO_GROUPS: ProjectGroups = { useLoad: () => LOADED };
 

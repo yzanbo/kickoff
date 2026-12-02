@@ -1,4 +1,4 @@
-// GitHub の GraphQL・REST の答えを、GitHub タブの API の形（@shared/github/types の GitHub…）にする（どれも純粋な関数）
+// GitHub の GraphQL・REST の答えを、GitHub の画面の API の形（@shared/github/types の GitHub…）にする（どれも純粋な関数）
 import type { GitHubCheck, GitHubItem, GitHubItemState, GitHubLabel, GitHubLinkedPull, GitHubMergeMethod, GitHubMergeState, GitHubPullFile, GitHubReviewDecision, GitHubReviewThread, GitHubTimelineEntry, GitHubUser, GitHubViewerAbilities } from "@shared/github/types";
 import { checkDetail, ciStateOf, commitStatusState, rollupStateOf } from "@shared/github/checks";
 import { GITHUB_MERGE_STATES } from "@shared/github/types";

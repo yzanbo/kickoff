@@ -1,4 +1,4 @@
-// Docker タブを見ている間の流れ: docker events（見ている画面があるときだけ。events.ts）と、ログの画面のセッション（logs.ts）
+// Docker の画面を見ている間の流れ: docker events（見ている画面があるときだけ。events.ts）と、ログの画面のセッション（logs.ts）
 import type { DockerList, DockerLogEvent } from "@shared/docker/types";
 import type { Project } from "@shared/projects/types";
 import type { Clock } from "@/foundation/core/clock";

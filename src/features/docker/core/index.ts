@@ -46,7 +46,7 @@ export interface DockerEnv {
   portProbe?: PortProbe;
 }
 
-/** Docker タブ（docker events は見ている画面があるときだけ動かす。チャットの AI の Docker の守りも、これで相手を引く） */
+/** Docker の画面（docker events は見ている画面があるときだけ動かす。チャットの AI の Docker の守りも、これで相手を引く） */
 export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "param">; guard: Pick<GuardApi, "addRuleSource"> }, env: DockerEnv): CoreFeature<DockerApi & { parts: DockerParts }> {
   const cli = env.cli ?? new DockerCli();
   const ports = new DockerPorts(k.platform.listeningSockets);

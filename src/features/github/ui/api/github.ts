@@ -9,7 +9,7 @@ import { workdirInput, type GitTarget } from "@/foundation/ui/api/workdir";
 /** 作業場所のブランチの PR の呼び手（取り決めは @shared/github/contract.ts） */
 const prApi = client(githubPrContract);
 
-/** GitHub タブ（連携先のリポジトリの issue・PR を読む。コアの routes/github.ts）。中身はいつも GitHub に聞き直したもの */
+/** GitHub の画面（連携先のリポジトリの issue・PR を読む。コアの routes/github.ts）。中身はいつも GitHub に聞き直したもの */
 export const githubApi = {
   /** 作業場所のブランチの PR（なければ null） */
   pullRequest: (target: GitTarget) => prApi("GET /api/projects/:projectId/git/pr", workdirInput(target)),

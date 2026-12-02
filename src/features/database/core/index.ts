@@ -30,7 +30,7 @@ export interface DatabaseDeps {
   chat: Pick<ChatApi, "onChatsPurged" | "titlesOf" | "store">;
   /** ノートを動かしたら、接続の手順ノートを付け替える */
   notes: Pick<NotesApi, "onMoved">;
-  /** Docker タブの「DB で開く」の案 */
+  /** Docker の画面の「DB で開く」の案 */
   docker: Pick<DockerApi, "dbCandidate">;
   /** ワークツリーを消したら、その DB から作った接続を片付ける */
   worktrees: WorktreesApi;

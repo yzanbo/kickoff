@@ -33,7 +33,7 @@ function keep(n: Notification) {
     const chat = chatOfNotificationId(n.id);
     if (chat) return openChatInMainWindow(chat.projectId, chat.chatId);
     const ci = ciOfNotificationId(n.id);
-    // 窓がなければ（閉じた）、CI のタブの画面で窓を作る（画面はまだ知らせを受けられない）
+    // 窓がなければ（閉じた）、CI の画面の画面で窓を作る（画面はまだ知らせを受けられない）
     if (!showMainWindow(ci ? `#/projects/${ci.projectId}/ci` : "")) return;
     if (ci) sendEvent(mainWindow()?.webContents, "notifications", "onOpenCi", ci.projectId, ci.runId);
   });

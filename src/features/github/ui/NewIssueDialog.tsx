@@ -20,9 +20,9 @@ export const openNewIssue = (projectId: number, opts: { body?: string; onCreated
   openDialog((close) => <NewIssueDialog projectId={projectId} initialBody={opts.body ?? ""} onCreated={opts.onCreated} onClose={close} />);
 
 /**
- * 新しい issue（GitHub タブの「新しい issue」と、ノート・チャットの発言の右クリックの「issue にする」から）:
+ * 新しい issue（GitHub の画面の「新しい issue」と、ノート・チャットの発言の右クリックの「issue にする」から）:
  * 題名・本文（Markdown。書く｜プレビュー）・ラベル・担当を決めて、プロジェクトの連携先に作る。「issue にする」は選んだ文か全体を本文に入れておき、作る前に直せる。
- * 作ったら onCreated（GitHub タブはその issue を開く）。連携先が使えなければ、その理由を出して作らせない。
+ * 作ったら onCreated（GitHub の画面はその issue を開く）。連携先が使えなければ、その理由を出して作らせない。
  * 題名と本文の書きかけはプロジェクトごとに残し（閉じずに画面ごと外れた・開き直したときに戻す）、作った・やめた（閉じた）ら消す
  */
 export function NewIssueDialog({ projectId, initialBody, onCreated, onClose }: { projectId: number; initialBody: string; onCreated?: (number: number) => void; onClose: () => void }) {

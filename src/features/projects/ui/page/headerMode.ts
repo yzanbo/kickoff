@@ -11,8 +11,8 @@ import { FOOTER_MODE_LABELS } from "@/foundation/ui/shell/footerMode";
 export type ProjectHeaderMode = SettingValue<typeof storage.settings.headerMode>;
 export const PROJECT_HEADER_MODES = storage.settings.headerMode.choices;
 
-/** 出し方の名前（下の帯と同じ。設定の「表示」と、見出しの右クリックのメニューで共通） */
-export const PROJECT_HEADER_MODE_LABELS: Record<ProjectHeaderMode, string> = FOOTER_MODE_LABELS;
+/** 出し方の名前（下の帯と同じ言葉。設定の「表示」と、見出しの右クリックのメニューで共通） */
+export const PROJECT_HEADER_MODE_LABELS: Record<ProjectHeaderMode, string> = { show: FOOTER_MODE_LABELS.show, hover: FOOTER_MODE_LABELS.hover };
 
 /** プロジェクトの画面の見出しの行の出し方（どのプロジェクトでも同じ） */
 export function useProjectHeaderMode() {

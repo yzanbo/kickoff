@@ -30,7 +30,7 @@ function Toggle({ icon, label, on, onClick }: { icon: typeof CaseUpper; label: s
 }
 
 /**
- * 「検索」タブ（VS Code と同じ）。検索の欄（大文字と小文字の区別・単語単位・正規表現 = ほかの検索の欄と同じ FindOptionButtons。↑↓ で履歴）、▸ で開く置換の欄
+ * 「検索」の画面（VS Code と同じ）。検索の欄（大文字と小文字の区別・単語単位・正規表現 = ほかの検索の欄と同じ FindOptionButtons。↑↓ で履歴）、▸ で開く置換の欄
  * （大文字と小文字を保持・すべて置換。⌘Enter でもすべて置換）、… で開く詳細（含める・除外するファイル。除外設定と .gitignore を使うかの切り替え）。
  * 見出しに、探し直す・すべて閉じる / 開く・結果を消す。結果（SearchResults）の行を選ぶと、そのファイルのその行を右に出す。
  * ⌘⇧F（VS Code と同じ）で、このタブへ移って検索の欄にピントを置き、書いてある文を選ぶ（codeSearchFocus.ts）

@@ -58,7 +58,7 @@ async function conflictedFiles(repo: string): Promise<string[]> {
 
 /** 途中の操作がないことを確かめる（マージ中に別のマージを始めない） */
 async function assertNoOperation(repo: string): Promise<void> {
-  if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。変更タブで、取りやめるか続けるかを決めてから操作してください");
+  if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。右サイドバーの変更で、取りやめるか続けるかを決めてから操作してください");
 }
 
 /**
@@ -112,7 +112,7 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
     const { remote, branch } = await splitRemoteBranch(repo, await requireUpstream(repo, a.branch));
     if ((await currentBranch(repo)) === a.branch) {
       await assertNoOperation(repo);
-      // 分かれていればマージする（衝突したら止まり、変更タブで解いてもらう）
+      // 分かれていればマージする（衝突したら止まり、変更の画面で解いてもらう）
       return runStoppable(repo, ["pull", "-q", "--no-rebase", "--no-edit", remote, branch], net);
     }
     // いまのブランチでなければ、取ってきて早送りだけする（分かれていれば git が断る）
@@ -212,7 +212,7 @@ async function pushTo(repo: string, branch: string, net: Git): Promise<void> {
 }
 
 /**
- * プッシュする（branch を省けばいまのブランチ。変更タブのプッシュ・PR を作る前のプッシュ・履歴のブランチの操作で同じ）。
+ * プッシュする（branch を省けばいまのブランチ。変更の画面のプッシュ・PR を作る前のプッシュ・履歴のブランチの操作で同じ）。
  * 認証は利用者の git の設定（SSH・キーチェーン）に任せる
  */
 export async function pushBranch(repo: string, remoteGit: RemoteGit, branch?: string): Promise<void> {

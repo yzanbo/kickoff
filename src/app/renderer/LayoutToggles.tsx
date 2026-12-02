@@ -16,12 +16,10 @@ interface Toggle {
  * 右サイドバー = チャット欄（ブラウザと、右端のアイコンの列で切り替えるプロジェクトの画面。⌥⌘B。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの。プロジェクトが 1 つもなければ出さない）。出せないものは渡さない。
  * アイコンは、サイドバー・フッター・右の欄の閉じる / 開くボタンと同じ向きのもの（開いていれば閉じる向き、閉じていれば開く向き）。
  * 右サイドバーは ▾ で別ウィンドウ・押したときの既定の動きも選べるボタン（RightSidebarButton）。
- * プロジェクトの画面では、見出しの行の出し方（reveal）に合わせる: 寄せたときだけ表示なら見出しと一緒に出し入れし（.layout-toggles.auto-hide）、
- * 非表示なら出さない（ショートカットはそのまま効く）
+ * プロジェクトの画面では、見出しの行の出し方（reveal）に合わせる: 寄せたときだけ表示なら見出しと一緒に出し入れする（.layout-toggles.auto-hide）
  */
 export function LayoutToggles({ sidebar, bottom, chat, reveal = "show" }: { sidebar: Toggle; bottom?: Toggle; chat?: Toggle & { inWindow: boolean }; reveal?: ProjectHeaderMode }) {
   const keys = { sidebar: useCommandKeys("sidebar.toggle"), bottom: useCommandKeys("terminal.toggleBottom", { all: true }), chat: useCommandKeys("projects.toggleRightSidebar") };
-  if (reveal === "hide") return null;
   return (
     <div className={cx("layout-toggles", reveal === "hover" && "auto-hide")} role="group" aria-label="レイアウト">
       <IconButton

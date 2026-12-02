@@ -1,4 +1,4 @@
-// プロジェクトの「ファイル」「検索」「変更」タブの右（パネルの files。開いたファイル・差分をタブで並べ、ドラッグで上下・左右に分けられる）の操作
+// プロジェクトの「ファイル」「検索」「変更」の画面の右（パネルの files。開いたファイル・差分をタブで並べ、ドラッグで上下・左右に分けられる）の操作
 import { openInFocusedPane, panelStateOf, type PanelTab, beginExternalTabDrag, endExternalTabDrag, EXTERNAL_TAB_MIME } from "@/features/panel/ui";
 import { confirmLeave as confirmUnsavedLeave, hasUnsaved, useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
@@ -82,7 +82,7 @@ export function openFileTab(panelKey: string, projectId: number, sel: Selection,
 }
 
 /**
- * ファイルタブの木のファイルの行のドラッグ（VS Code と同じく、右のファイルのタブの欄へ落として開く。タブの列ならその位置、中身の端ならその側に分けて開く。
+ * ファイルの画面の木のファイルの行のドラッグ（VS Code と同じく、右のファイルのタブの欄へ落として開く。タブの列ならその位置、中身の端ならその側に分けて開く。
  * 落とす側はパネルのタブのドラッグと同じ useTabDrag）
  */
 export const fileDragProps = (panelKey: string, projectId: number) => (path: string) => ({

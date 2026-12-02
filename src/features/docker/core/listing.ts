@@ -1,4 +1,4 @@
-// Docker タブの一覧の組み立て（純粋な関数）: コンテナを作業場所と組に振り分け、見つけた compose のファイルと合わせて見出しを作る。
+// Docker の画面の一覧の組み立て（純粋な関数）: コンテナを作業場所と組に振り分け、見つけた compose のファイルと合わせて見出しを作る。
 // どれをこのプロジェクトのものとするかは、コンテナの working_dir がいちばん深く入る作業場所
 import path from "node:path";
 import { workplaceText } from "@shared/foundation/workplace";

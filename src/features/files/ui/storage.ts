@@ -2,9 +2,9 @@
 import { defineSettings, flag, list, number } from "@/foundation/ui/storage";
 
 export const storage = defineSettings("files", {
-  /** 検索タブの検索の履歴（新しい順。入力欄の ↑↓ でたどる。features/editor/useProjectSearch.ts） */
+  /** 検索の画面の検索の履歴（新しい順。入力欄の ↑↓ でたどる。features/editor/useProjectSearch.ts） */
   searchHistory: list(),
-  /** ファイルタブ・履歴タブの左の一覧の幅 */
+  /** ファイルの画面・履歴の画面の左の一覧の幅 */
   listWidth: number(246),
   /** ファイル・検索・変更のタブの左の一覧を隠しているか（3 つのタブで共通。どのプロジェクトでも同じ） */
   changesListHidden: flag(false),

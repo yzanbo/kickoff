@@ -25,7 +25,7 @@ export function downVolumesCheck(env: WorktreeEnv | null): RemovalCheck | null {
   };
 }
 
-/** 消す確認のチェック「この接続も消す」（Docker タブの「DB で開く」でこのワークツリーの DB から作った接続。なければ null） */
+/** 消す確認のチェック「この接続も消す」（Docker の画面の「DB で開く」でこのワークツリーの DB から作った接続。なければ null） */
 export function dropConnectionsCheck(connections: { name: string }[]): RemovalCheck | null {
   if (connections.length === 0) return null;
   const names = connections.map((c) => `「${c.name}」`).join("・");
