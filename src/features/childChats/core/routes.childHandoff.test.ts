@@ -97,10 +97,12 @@ test("親チャットに渡す: 作業の最後の返答を、引用・見出し
   const reply = "子チャット「依頼」で検討した結果、次をお願いします。";
   const from = { chat_id: child.id, title: child.title };
 
-  // 入力欄: 親には何も送らず、渡す文を返す
+  // 入力欄: 親には何も送らず、渡す文を返す。渡したら、子チャットを既読にする
+  assert.equal((await chatOf(ctx, child.id)).unread, true);
   const composer = await api("POST /api/chats/:chatId/handoff", { params: { chatId: child.id }, body: { via: "composer", turn_event_id: end.id } });
   assert.equal(composer.status, 200);
   assert.deepEqual(composer.body, { text: reply, parent_chat_id: parentId, sent: null });
+  assert.equal((await chatOf(ctx, child.id)).unread, false);
 
   // 今すぐ送る: 親が作業していなければそのまま送り、発言に出どころ
   const sent = await api("POST /api/chats/:chatId/handoff", { params: { chatId: child.id }, body: { via: "send", turn_event_id: end.id } });

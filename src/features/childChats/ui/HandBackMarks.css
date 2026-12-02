@@ -13,4 +13,16 @@
     font-size: var(--chat-fs-11);
     line-height: 18px;
   }
+
+  /* 親の発言へ移れる印（押せる） */
+
+  button.handoff-mark {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  button.handoff-mark:hover {
+    --tag-fg: var(--text);
+  }
 }

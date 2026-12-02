@@ -1,5 +1,5 @@
 import "./TurnEnd.css";
-import { ClipboardPenLine, GitBranch } from "lucide-react";
+import { GitBranch } from "lucide-react";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import { LOCKED_LABELS } from "@shared/chat/boundaries";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -11,7 +11,7 @@ import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { TurnChanges } from "@/features/conversation/ui/tools/TurnChanges";
 import { FailedTurnActions } from "@/features/conversation/ui/rewind/FailedTurnActions";
-import { HandBackMarks, requestHandoff, AddToParentButton } from "@/features/childChats/ui";
+import { HandBackButton, HandBackMarks } from "@/features/childChats/ui";
 import { useFeatureBlock } from "@/features/ai/ui";
 import { useBeforeWorkplaceMove, useTimelineBusy, turnsApi, useKnownChat } from "@/features/chat/ui";
 import { useBeforeProviderSwitch } from "@/features/providerSwitch/ui";
@@ -36,8 +36,8 @@ export function TurnEnd({ event }: { event: ChatEventOf<"result"> }) {
 /**
  * 作業の終わりの行: 中断・失敗の知らせ、作業時間、その作業での返答のコピー、ここから分岐。
  * 時刻に乗せると、終わった時刻を出す。分岐は、その時点の会話の位置が分かるときだけ（作業中は出さない）。
- * 子チャットでは「親チャットに追加 ▾」（最後まで終わった作業の最後の返答を、そのまま親に渡す。依頼文の頼みに答えた作業では文字のボタンで目立たせる）と
- * 「親への依頼文を作ってもらう」（作業中なら、いまの作業に伝える）
+ * 子チャットでは「親チャットに渡す ▾」（最後まで終わった作業の最後の返答を、そのまま親に渡す。まとめの頼みに答えた作業では文字のボタンで目立たせる。
+ * まとめを書いてもらうのは ▾ から）
  */
 function TurnFooter({ event, extras }: { event: ChatEventOf<"result">; extras: TurnExtras | undefined }) {
   const data = event.data;
@@ -58,7 +58,7 @@ function TurnFooter({ event, extras }: { event: ChatEventOf<"result">; extras: T
     <div className={cx("turn-footer event-note", data.status === "failed" && "error")} id={`ev-${event.id}`}>
       {status && <span>{status}</span>}
       {worked && <span title={`${formatClock(event.created_at)} に終了`}>作業時間 {worked}</span>}
-      {child && turnHandoff && data.status === "completed" && <AddToParentButton chat={child} turnEventId={event.id} prominent={turnHandoff.requested} />}
+      {child && turnHandoff && data.status === "completed" && <HandBackButton chat={child} turnEventId={event.id} look={turnHandoff.requested ? "primary" : "icon"} />}
       {turnHandoffs && <HandBackMarks handoffs={turnHandoffs} />}
       {/* 書式付き（見出し・表がほかのアプリでも崩れない）と Markdown の文の両方でコピーする */}
       {turnText && <CopyButton size="sm" copy={() => copyRich(turnText)} label="返答をコピー" className="turn-action" />}
@@ -79,22 +79,6 @@ function TurnFooter({ event, extras }: { event: ChatEventOf<"result">; extras: T
               .then((chat) => open({ kind: "chat", projectId: chat.project_id, chatId: chat.id }))
               .catch(reportFailure("分岐できませんでした"))
           }
-        />
-      )}
-      {child && (
-        <IconButton
-          size="sm"
-          icon={ClipboardPenLine}
-          label="親への依頼文を作ってもらう"
-          title={
-            busy
-              ? "親への依頼文を作ってもらう（作業中なので、いまの作業に伝えます。返答は「親チャットに追加」でそのまま親に渡せます）"
-              : "親への依頼文を作ってもらう（この子チャットの AI に、親チャットの AI へ渡す依頼文だけを書くよう頼みます。返答は「親チャットに追加」でそのまま親に渡せます）"
-          }
-          iconSize={13}
-          type="button"
-          className="turn-action"
-          onClick={() => void requestHandoff(child)}
         />
       )}
     </div>

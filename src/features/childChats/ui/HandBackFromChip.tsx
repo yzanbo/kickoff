@@ -3,13 +3,14 @@ import { MessagesSquare } from "lucide-react";
 import type { HandoffFrom } from "@shared/chat/chatEvent";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
-import { useKnownChat, openChat } from "@/features/chat/ui";
+import { useKnownChat } from "@/features/chat/ui";
+import { revealChildCard } from "./askChild";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 
 /**
- * 子チャットから渡した依頼の出どころの札「子チャット『…』から」（入力欄の上・送った発言の下・送信待ちの行で同じ形）。押すとその子チャットを開く
- * （設定の「子チャットを開く場所」。消した・読み込んでいない子チャットは押せない）。名前は渡したときのもの
+ * 子チャットから渡した依頼の出どころの札「子チャット『…』から」（入力欄の上・送った発言の下・送信待ちの行で同じ形）。押すと、流れの中のその子チャットのカードへ移る
+ * （カードから子チャットを開ける・カードの「渡した発言へ」で戻れる。消した・読み込んでいない子チャットは押せない）。名前は渡したときのもの
  */
 export function HandBackFromChip({ from, onRemove }: { from: HandoffFrom; onRemove?: () => void }) {
   const child = useKnownChat(from.chat_id);
@@ -19,8 +20,8 @@ export function HandBackFromChip({ from, onRemove }: { from: HandoffFrom; onRemo
         type="button"
         className="handoff-from-open"
         disabled={!child}
-        {...tipProps(child ? `子チャット「${from.title}」を開く` : `子チャット「${from.title}」は、もうないか読み込まれていません`)}
-        onClick={() => child && openChat(child)}
+        {...tipProps(child ? `子チャット「${from.title}」のカードへ移る` : `子チャット「${from.title}」は、もうないか読み込まれていません`)}
+        onClick={() => child && revealChildCard(child)}
       >
         <MessagesSquare size={12} aria-hidden />
         <span className="handoff-from-text">子チャット「{from.title}」から</span>

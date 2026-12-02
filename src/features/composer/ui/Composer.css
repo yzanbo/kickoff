@@ -7,6 +7,24 @@
     background: var(--bg-elev);
   }
 
+  /* 外から文を入れたとき（子チャットから渡した文）に、枠を一瞬光らせる（focusDraft の flash） */
+
+  .composer.draft-added {
+    animation: composer-draft-added 1.6s ease-out;
+  }
+
+  @keyframes composer-draft-added {
+    0%,
+    45% {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 35%, transparent);
+    }
+
+    100% {
+      box-shadow: 0 0 0 3px transparent;
+    }
+  }
+
   .composer.dragging {
     border-color: var(--accent);
     border-style: dashed;

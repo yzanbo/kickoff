@@ -32,8 +32,11 @@ export interface ChildCard {
   activity: CardActivity | null;
   /** いちばん新しい、返答のある最後まで終わった作業（turn_event_id: その作業の終わりの記録。excerpt: 最後の返答の書き出し） */
   reply: { turn_event_id: number; excerpt: string } | null;
-  /** いちばん新しく親へ渡した記録（まだ渡していなければ null） */
-  handed: { turn_event_id: number; via: HandoffVia; at: string } | null;
+  /**
+   * いちばん新しく親へ渡した記録（まだ渡していなければ null）。parent_event_id: 渡した文の、親の発言
+   * （入力欄に入れてまだ送っていない・送信待ちにあるうちは null）
+   */
+  handed: { turn_event_id: number; via: HandoffVia; at: string; parent_event_id: number | null } | null;
   /** 失敗で止まっているときの理由（失敗でなければ null） */
   failure: string | null;
   /** 最後に動いた時刻（記録がまだなければ null） */
@@ -86,6 +89,8 @@ export interface ChildCardSource {
   tail: readonly ChatEvent[];
   /** いちばん新しい、親へ渡した記録 */
   handoff: ChatEvent | null;
+  /** その渡した文の、親の発言の ID（まだ発言になっていなければ null） */
+  handedEventId: number | null;
   /** いちばん新しいセッションの始まり */
   init: ChatEvent | null;
   /** 最初のお知らせ */
@@ -152,7 +157,7 @@ export function childCardOf(source: ChildCardSource, parentChatId: number): Chil
     parent_chat_id: parentChatId,
     activity: source.chat.status === "running" ? activityOf(source.tail) : null,
     reply: replyOf(source.tail),
-    handed: handoff?.type === "handoff" ? { turn_event_id: handoff.data.turn_event_id, via: handoff.data.via, at: handoff.created_at } : null,
+    handed: handoff?.type === "handoff" ? { turn_event_id: handoff.data.turn_event_id, via: handoff.data.via, at: handoff.created_at, parent_event_id: source.handedEventId } : null,
     failure: failureOf(source),
     last_activity_at: source.lastActivityAt,
     runtime: init?.type === "init" ? { model: init.data.model ?? null, effort: init.data.effort ?? null, permission_mode: init.data.permission_mode ?? null } : null,

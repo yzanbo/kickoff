@@ -6,7 +6,7 @@ import { cardActionOf, cardLineOf, isFoldedCard, splitCards, type CardLineInput 
 const describeTool = (name: string, input: Record<string, unknown>) => `${name} ${String(input.file_path ?? "")}`.trim();
 const line = (patch: Partial<CardLineInput> & Pick<CardLineInput, "state">) => cardLineOf({ approval: null, card: null, error: null, describeTool, ...patch });
 const reply = { turn_event_id: 20, excerpt: "原因は A でした。" };
-const handed = { turn_event_id: 20, via: "composer" as const, at: "t" };
+const handed = { turn_event_id: 20, via: "composer" as const, at: "t", parent_event_id: null };
 
 test("2 行目: 回答待ちは聞かれていること（質問は最初の質問の文、承認は見出し・なければ呼び出し）", () => {
   const question = { kind: "question" as const, tool_name: "AskUserQuestion", input: { questions: [{ question: "戻しますか？\n延長しますか？" }, { question: "2 問目" }] } };

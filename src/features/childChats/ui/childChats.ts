@@ -1,21 +1,11 @@
-// 子チャット（チャットの寄り道の質問を、親に紐づいた別のチャットで聞く）の親へ渡す文・子孫の並びと様子（純粋な部分。開き方は @/features/chat/ui の openChat）
+// 子チャット（チャットの寄り道の質問を、親に紐づいた別のチャットで聞く）の子孫の並びと様子（純粋な部分。開き方は @/features/chat/ui の openChat）
 import type { AgentState, Chat } from "@shared/chat/types";
 import { summarizeStates } from "@shared/chat/stateLooks";
 import { walkDown } from "@shared/foundation/tree";
-import { chatTitle, descendantStates } from "@/features/chat/ui";
+import { descendantStates } from "@/features/chat/ui";
 
 /** 子チャットに引用として渡す文の上限（文字。発言の全体を渡すときに長すぎないように） */
 export const MAX_ASK_CHILD_QUOTE = 4000;
-
-/** 子チャットの答えを親の入力欄に入れる文（どの子チャットの答えかを添えた引用） */
-export function handBackText(child: Pick<Chat, "title">, answer: string): string {
-  const quoted = answer
-    .trim()
-    .split("\n")
-    .map((line) => (line ? `> ${line}` : ">"))
-    .join("\n");
-  return `子チャット「${chatTitle(child.title)}」の答え:\n${quoted}\n\n`;
-}
 
 /**
  * 子・孫・ひ孫…を、親の下に子が続く順（木の順。兄弟は最後に動いた順）に平らに並べ、深さ（1 = 子）を添える。アーカイブ済みとその下は入れない。

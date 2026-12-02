@@ -2,12 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import type { AgentState } from "@shared/chat/types";
-import { childActivityOf, descendantRows, handBackText } from "./childChats";
-
-test("handBackText: どの子チャットの答えかを添えて、答えを引用にする（空行も引用の中に残す）", () => {
-  assert.equal(handBackText({ title: "違い" }, "A です。\n\nB です。\n"), "子チャット「違い」の答え:\n> A です。\n>\n> B です。\n\n");
-  assert.equal(handBackText({ title: "" }, "x"), "子チャット「Untitled Chat」の答え:\n> x\n\n");
-});
+import { childActivityOf, descendantRows } from "./childChats";
 
 test("childActivityOf: 子孫と、その中の作業中・回答待ちを数え、回答待ちがあれば回答待ちにする（アーカイブ済みとその下は数えない）", () => {
   const states = new Map<number, AgentState>([

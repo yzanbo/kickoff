@@ -25,17 +25,29 @@ export interface FocusOptions {
   end?: boolean;
   /** この要素の中の入力欄だけ（チャットの画面の中の欄） */
   within?: Element | null;
+  /** 入力欄の枠を一瞬光らせる（外から文を入れたことに気づけるように。子チャットから渡した文） */
+  flash?: boolean;
 }
 
 /** その下書きの入力欄にピントを移す（描き直して文が入ってから。見えている欄を先に） */
-export function focusDraft(draft: ComposerDraft, { end = false, within }: FocusOptions = {}) {
+export function focusDraft(draft: ComposerDraft, { end = false, within, flash = false }: FocusOptions = {}) {
   requestAnimationFrame(() => {
     const els = [...(fields.get(draft.id) ?? [])].flatMap((r) => (r.current?.isConnected && (!within || within.contains(r.current)) ? [r.current] : []));
     const el = els.find((e) => e.offsetParent !== null) ?? els[0];
     if (!el) return;
     el.focus();
     if (end) el.setSelectionRange(el.value.length, el.value.length);
+    if (flash) flashFrame(el.closest<HTMLElement>(".composer"));
   });
+}
+
+/** 入力欄の枠を一瞬光らせる（Composer.css の .draft-added。光り終えたら外す） */
+function flashFrame(frame: HTMLElement | null) {
+  if (!frame) return;
+  frame.classList.remove("draft-added");
+  void frame.offsetWidth; // アニメーションをやり直すため
+  frame.classList.add("draft-added");
+  frame.addEventListener("animationend", () => frame.classList.remove("draft-added"), { once: true });
 }
 
 /** そのチャットの画面の入力欄にピントを移す（画面がこのウィンドウになければ何もしない） */

@@ -29,11 +29,13 @@ export function readChildCard(store: CardStore, chat: Chat, parentChatId: number
   const tail = last ? [...light.slice(0, lastIndex), last] : light;
   const newest = (type: ChatEventType) => events.list(chat.id, { types: [type], desc: true, limit: 1 })[0] ?? null;
   const latestId = events.latestId(chat.id);
+  const handoff = newest("handoff");
   return childCardOf(
     {
       chat,
       tail,
-      handoff: newest("handoff"),
+      handoff,
+      handedEventId: handoff?.type === "handoff" ? handedEventId(store, parentChatId, chat.id, handoff.data.turn_event_id) : null,
       init: newest("init"),
       firstNotice: events.list(chat.id, { types: ["notice"], limit: 1 })[0] ?? null,
       firstUser: events.list(chat.id, { types: ["user"], limit: 1 })[0] ?? null,
@@ -42,6 +44,15 @@ export function readChildCard(store: CardStore, chat: Chat, parentChatId: number
     },
     parentChatId,
   );
+}
+
+/**
+ * 渡した文の、親の発言: 渡した作業の終わりより後ろの、その子チャットから渡した印（handoff_from）のある、いちばん新しい親の発言。
+ * 入力欄に入れてまだ送っていない・送信待ちにあるうちは、発言がまだないので null
+ */
+function handedEventId(store: CardStore, parentChatId: number, childId: number, turnEventId: number): number | null {
+  const said = store.events.list(parentChatId, { after: turnEventId, types: ["user"] });
+  return said.findLast((e) => e.type === "user" && e.data.handoff_from?.chat_id === childId)?.id ?? null;
 }
 
 /** 親チャットの直接の子チャットのカード用の要約と、ゴミ箱にある子チャット */
@@ -82,6 +93,13 @@ export function watchChildCards(deps: { bus: Bus; clock: Pick<Clock, "setTimeout
     sent.set(chatId, text);
     bus.publish({ type: "child_card", project_id: chat.project_id, card });
   };
+  const schedule = (chatId: number) => {
+    if (timers.has(chatId)) return;
+    timers.set(
+      chatId,
+      clock.setTimeout(() => flush(chatId), CARD_SETTLE_MS),
+    );
+  };
   const unsubscribe = bus.subscribe((e) => {
     if (e.type === "chat_deleted") {
       const timer = timers.get(e.id);
@@ -91,16 +109,15 @@ export function watchChildCards(deps: { bus: Bus; clock: Pick<Clock, "setTimeout
       roots.delete(e.id);
       return;
     }
+    // 親の発言に、子チャットから渡した印が付いたら、その子の要約（渡した発言の ID）も作り直す
+    if (e.type === "chat_event" && e.event.type === "user" && e.event.data.handoff_from) schedule(e.event.data.handoff_from.chat_id);
     const chatId = chatIdOf(e);
     if (chatId === null || timers.has(chatId)) return;
     if (roots.has(chatId)) return;
     const parentId = e.type === "chat" ? e.chat.parent_chat_id : store.chats.get(chatId)?.parent_chat_id;
     if (parentId === null) roots.add(chatId);
     if (parentId == null) return;
-    timers.set(
-      chatId,
-      clock.setTimeout(() => flush(chatId), CARD_SETTLE_MS),
-    );
+    schedule(chatId);
   });
   return () => {
     unsubscribe();

@@ -44,6 +44,13 @@ test("子チャットのカード: 直接の子チャットの要約（最後の
   const after = (await api("GET /api/chats/:chatId/child-cards", { params: { chatId: parentId } })).body.cards[0];
   assert.equal(after.handed?.turn_event_id, end.id);
   assert.equal(after.handed?.via, "composer");
+  // 入力欄に入れただけでは、親の発言はまだない。送ると、その発言の ID が入る
+  assert.equal(after.handed?.parent_event_id, null);
+  await api("POST /api/chats/:chatId/handoff", { params: { chatId: child.id }, body: { via: "send", turn_event_id: end.id } });
+  await untilIdle(ctx, parentId);
+  const said = (await eventsOf(ctx, parentId)).findLast((e) => e.type === "user")!;
+  const sent = (await api("GET /api/chats/:chatId/child-cards", { params: { chatId: parentId } })).body.cards[0];
+  assert.equal(sent.handed?.parent_event_id, said.id);
 });
 
 test("子チャットのカード: 子チャットの記録・状態が変わると、まとめてから SSE の child_card で要約を配る（同じ中身は配り直さない）", async () => {

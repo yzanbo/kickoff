@@ -12,7 +12,7 @@ import { formatTokens } from "@/foundation/ui/lib/format";
 import { RunSpecBadge, useModels } from "@/features/ai/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { ChatStateMark, childCardAttach, chatSettings, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
+import { ChatStateMark, childCardAttach, chatSettings, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useOptionalTimelineNav, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
 import { childTabKey } from "@/features/panel/ui";
 import { revealInParent } from "@/features/childChats/ui/askChild";
 import { ChildInlineView } from "./ChildInlineView";
@@ -77,6 +77,9 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
   // 右の欄で表示しているか（右の欄は、いちばん上の親のチャットの画面が持つ。そのときは、カードの中では開かない = 同じ会話を 2 か所に出さない）
   const sideOwner = useMainChat() ?? parentId;
   const inSide = useShownInChatSide(sideOwner, childTabKey(chat.id));
+  // 渡した文の、親の発言（入力欄に入れてまだ送っていない・送信待ちにあるうちは null）
+  const said = card?.handed?.parent_event_id ?? null;
+  const nav = useOptionalTimelineNav();
   const open = (e?: { metaKey: boolean }) => {
     if (folded) setExpanded(true);
     // ⌘ を押しながらは、設定によらず別ウィンドウ
@@ -162,7 +165,14 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
           )}
           <GrandchildRows chat={chat} parentSpec={spec} />
           {card?.handed && (
-            <div className={cx("child-card-note", hasFreshReply(card) && "fresh")}>{hasFreshReply(card) ? "● このあと新しい答えがあります（まだ渡していない）" : "✓ 親チャットに渡しました"}</div>
+            <div className={cx("child-card-note", hasFreshReply(card) && "fresh")}>
+              {hasFreshReply(card) ? "● このあと新しい答えがあります（まだ渡していない）" : card.handed.via === "composer" && said === null ? "✓ 親チャットの入力欄に入れました" : "✓ 親チャットに渡しました"}
+              {said !== null && (
+                <button type="button" className="link-button" onClick={() => nav?.jumpTo(said)}>
+                  ↓ 渡した発言へ
+                </button>
+              )}
+            </div>
           )}
           <ChildCardActions chat={chat} state={state} action={action} card={card} onFold={foldable ? () => setExpanded(false) : undefined} />
         </>

@@ -7,7 +7,7 @@ import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 /**
  * 子チャットの作業の最後の返答を、直接の親チャットに渡す（引用・見出しは付けず、返答のまま）。via:
  * composer = 親の入力欄に入れる（入れるのは画面。ここは渡す文を返して記録するだけ）/ send = 今すぐ送る（親が作業していなければ送り、作業中なら伝える）/
- * queue = 親の送信待ちの最後に足す（作業していなくても送らない）。親の発言には出どころ handoff_from を付け、子には渡したことの記録 handoff を残す。
+ * queue = 親の送信待ちの最後に足す（作業していなくても送らない）。親の発言には出どころ handoff_from を付け、子には渡したことの記録 handoff を残し、子を既読にする。
  * 親のないチャット・最後まで終わっていない作業・返答のない作業は 400、親が見つからなければ 404、親がアーカイブ済みなら 409
  */
 export async function handBackToParent(deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; runner: ChatRunPort }, child: Chat, { via, turn_event_id }: HandoffBody): Promise<HandoffResult> {
@@ -30,5 +30,7 @@ export async function handBackToParent(deps: { store: Pick<ChatStoreDeps, "chats
     sent = "queued";
   }
   store.events.add(child.id, { type: "handoff", via, parent_chat_id: parent.id, turn_event_id });
+  // 渡したら既読にする（答えを読んで、どうするかを決めたので。カードで書き出しを見ただけでは既読にしない）
+  if (child.unread) store.chats.setUnread(child.id, false);
   return { text, parent_chat_id: parent.id, sent };
 }
