@@ -60,6 +60,16 @@ export function quoteBlockAt(target: EventTarget | null, container: Element): { 
   return text ? { text, noun: "行" } : null;
 }
 
+/** 流れの行が持つ、記録の ID の印（`id="ev-<記録の ID>"`） */
+const EVENT_ID_PREFIX = "ev-";
+
+/** 選んだ範囲の始まりがある行の記録の ID（発言・返答など。行の外・ID を持たない行なら null） */
+export function eventIdOfRange(range: Range): number | null {
+  const row = elementOf(range.startContainer)?.closest<HTMLElement>(`[id^="${EVENT_ID_PREFIX}"]`);
+  const id = row ? Number(row.id.slice(EVENT_ID_PREFIX.length)) : NaN;
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 /** 右クリックが書く欄の上か（そのときは、この右クリックのメニューを出さない） */
 export function onEditable(target: EventTarget | null): boolean {
   return Boolean(elementOf(target as Node | null)?.closest(EDITABLE_SELECTOR));

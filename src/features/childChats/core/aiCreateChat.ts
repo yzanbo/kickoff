@@ -10,6 +10,7 @@ import {
   AI_CHATS_PER_TURN,
   AI_CHILD_CHAT_MAX_DEPTH,
   createdChatMark,
+  isCreateChatTool,
   type AiChatRelation,
 } from "@shared/chat/aiCreateChat";
 import { childDepthLabel } from "@shared/childChats/childDepth";
@@ -202,12 +203,12 @@ export function createAiCreateChatTools(deps: AiCreateChatDeps, chatId: number):
         }
       }
       const worktreePath = made ? made.path : relation === "root" ? null : from.worktree_path;
-      // 子チャットの聞いた位置は、いまの作業のもとになった自分の発言（その発言の下に子チャットの札が出る）。兄弟・親のないチャットは親の発言から聞いたのではないので付けない
+      // 子チャットの聞いた記録は、この呼び出しそのもの（流れの中の、作った位置に子チャットのカードが出る）。兄弟チャットは親のいちばん新しい記録、親のないチャットには付けない（startChat）
       const { chat, inherited } = await deps.startChat(from, {
         text,
         quote: null,
         inherit,
-        eventId: relation === "child" ? store.events.latestUserId(chatId) : null,
+        eventId: relation === "child" ? ownCallEventId(store, chatId, text) : null,
         ...(request.title ? { title: request.title } : {}),
         placement: { relation, parentChatId, groupId: group?.id ?? null, worktreePath, projectId: target.id },
         aiGeneration: generation,
@@ -217,6 +218,23 @@ export function createAiCreateChatTools(deps: AiCreateChatDeps, chatId: number):
       return resultText(chat, relation, inherit ? (inherited ? "inherited" : "failed") : "fresh", made && branch ? { ...made, branch } : null, place);
     },
   };
+}
+
+/** いまの呼び出しを探す範囲（同じ返答の中で並べて呼んだツールの分） */
+const OWN_CALL_LOOKBACK = 20;
+
+/**
+ * いまの create_chat の呼び出しの記録（依頼の文が同じ、いちばん新しい呼び出し）。呼び出しの記録はツールが動く前に残るが、
+ * 見つからなければ null（聞いた記録は、作る時点のいちばん新しい記録になる）
+ */
+function ownCallEventId(store: Pick<ChatStoreDeps, "events">, chatId: number, text: string): number | null {
+  const calls = store.events.list(chatId, { types: ["tool_use"], desc: true, limit: OWN_CALL_LOOKBACK });
+  for (const e of calls) {
+    if (e.type !== "tool_use" || !isCreateChatTool(e.data.name)) continue;
+    const input = e.data.input && typeof e.data.input === "object" ? (e.data.input as Record<string, unknown>) : {};
+    if (typeof input.text === "string" && input.text.trim() === text) return e.id;
+  }
+  return null;
 }
 
 /** 作る先: ほかのプロジェクト（共通のチャットから。そのプロジェクト）・このチャットの利用者のプロジェクト（"project"）・共通（"common"） */

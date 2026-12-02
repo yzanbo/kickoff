@@ -84,6 +84,10 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
   const [firstUser, secondUser] = before.filter((e) => e.type === "user");
   const firstResult = before.find((e) => e.type === "result")!;
 
+  // 消える記録から聞いた子チャットと、残る記録から聞いた子チャット
+  const lost = store.chats.create({ project_id: project.id, provider: "claude", title: "消える記録の子", status: "completed", parent_chat_id: chatId, parent_event_id: before.at(-1)!.id });
+  const kept = store.chats.create({ project_id: project.id, provider: "claude", title: "残る記録の子", status: "completed", parent_chat_id: chatId, parent_event_id: firstResult.id });
+
   // 2 回目の発言を巻き戻す: 1 回目の終わりの時点から分岐し、その後ろの記録を消して、書き直した文を送る
   const rewound = await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: secondUser.id, text: "2 を書き直し", options: { model: "m-x" } } });
   assert.equal(rewound.status, 200);
@@ -96,6 +100,9 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
   assert.deepEqual(after.map((e) => e.type), ["user", "result", "notice", "user", "result"]);
   assert.deepEqual(after.slice(0, 2), before.slice(0, 2));
   assert.ok(after[2].id > firstResult.id && after[3].id > secondUser.id);
+  // 置き場を失った子チャットは巻き戻しのお知らせに付け替え、残る記録から聞いた子はそのまま
+  assert.equal(store.chats.get(lost.id)!.parent_event_id, after[2].id);
+  assert.equal(store.chats.get(kept.id)!.parent_event_id, firstResult.id);
   const { message_uuid, ...rewrittenData } = after[3].data as { message_uuid?: string };
   assert.deepEqual(rewrittenData, { text: "2 を書き直し", attachments: [attachment] });
   // 発言には Claude Code に渡した ID を残す（ファイルを戻すときの目印）

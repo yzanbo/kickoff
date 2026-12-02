@@ -43,6 +43,8 @@ test("子チャット: 親の会話を写すのを待たずに作って最初の
   const created = await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "長い親から聞く", inherit: true } });
   assert.equal(created.status, 201);
   const child = created.body;
+  // 聞いた記録を指さずに作ると、作る時点の親のいちばん新しい記録から聞いたことにする（親の流れのその下に出す）
+  assert.equal(child.parent_event_id, (await eventsOf(ctx, parentId)).at(-1)!.id);
   // まだ写している: 発言は残り、作業中で、引き継ぎ中の様子を配る。プロバイダーはまだ動かさない
   assert.deepEqual((await eventsOf(ctx, child.id)).map((e) => e.type), ["notice", "user"]);
   assert.equal((await isBusy(ctx, child.id)), true);

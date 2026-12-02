@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { createdChatIdOf } from "@shared/chat/aiCreateChat";
+import { AI_CREATE_CHAT_TOOL, createdChatIdOf } from "@shared/chat/aiCreateChat";
 import type { Chat } from "@shared/chat/types";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
@@ -80,10 +80,14 @@ async function created(ctx: Ctx, result: string): Promise<Chat> {
   return ctx.store.chats.get(id)!;
 }
 
-test("チャットを作るツール: 子チャットは、承認されたら呼んだチャットの子に作り、いまの作業のもとの発言を聞いた位置にする（既定は引き継ぐ）", async () => {
+test("チャットを作るツール: 子チャットは、承認されたら呼んだチャットの子に作り、その呼び出しの記録を聞いた位置にする（既定は引き継ぐ）", async () => {
   const ctx = setup();
   const { chatId, tools } = await finishedTurn(ctx);
   assert.ok(tools.createChat, "親のないチャットにはツールを渡す");
+  // 呼び出しの記録は、ツールが動く前に残る（ほかの依頼の呼び出しとは、依頼の文で見分ける）
+  ctx.store.events.add(chatId, { type: "tool_use", id: "call-0", name: AI_CREATE_CHAT_TOOL, input: { relation: "child", text: "別の依頼" } });
+  const call = ctx.store.events.add(chatId, { type: "tool_use", id: "call-1", name: AI_CREATE_CHAT_TOOL, input: { relation: "child", text: "  ログの形式を調べて  " } });
+  ctx.store.events.add(chatId, { type: "tool_use", id: "call-2", name: "Read", input: {} });
   const { asked, approve } = approver({ action: "allow" });
   const result = await tools.createChat.create({ relation: "child", text: "  ログの形式を調べて  ", title: "ログの調査" }, approve);
   // 既定は「毎回聞く」。聞く中身は、前後の空白を除いた依頼・名前・引き継ぐか（子は既定で引き継ぐ）・作業場所
@@ -92,7 +96,7 @@ test("チャットを作るツール: 子チャットは、承認されたら呼
   assert.match(result, /引き継げなかった/);
   const child = await created(ctx, result);
   assert.equal(child.parent_chat_id, chatId);
-  assert.equal(child.parent_event_id, ctx.store.events.latestUserId(chatId));
+  assert.equal(child.parent_event_id, call.id);
   assert.equal(child.title, "ログの調査");
   assert.equal(ctx.store.chats.aiGeneration(child.id), 1, "AI が作ったチャットは 1 世代目");
   const user = ctx.store.events.list(child.id).find((e) => e.type === "user");
@@ -110,7 +114,7 @@ test("チャットを作るツール: 兄弟チャットは呼んだチャット
   assert.match(result, /会話を引き継がずに/);
   const sibling = await created(ctx, result);
   assert.equal(sibling.parent_chat_id, rootId);
-  assert.equal(sibling.parent_event_id, null, "親の発言から聞いたのではないので札の位置はない");
+  assert.equal(sibling.parent_event_id, ctx.store.events.latestId(rootId), "聞いた記録を指さないので、作る時点の親のいちばん新しい記録");
   const notice = ctx.store.events.list(sibling.id).find((e) => e.type === "notice");
   assert.equal(notice?.type === "notice" && notice.data.message, "チャット「子」から作りました（会話は引き継いでいません）");
   assert.ok(ctx.store.chats.descendants(childId).length === 0, "呼んだチャットの子にはしない");
