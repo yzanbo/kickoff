@@ -1,0 +1,35 @@
+/* ==== サイドバーの中身の囲い（Sidebar の .sidebar-body。上の信号機・開閉の行の下） ==== */
+@layer feature {
+  .sidebar-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /*
+   * メインのウィンドウのサイドバー: 中身をチャットの囲い（.chats-tab）と同じ線・角の囲いに入れる（地はサイドバーの灰色のまま）。
+   * 上の信号機・画面移動・開閉の行は、右上の開閉と同じく囲いの外。窓の端・真ん中の画面との間はほかと同じ --gutter（真ん中は .page-wide の左の余白）。
+   * 上下はチャットの囲いにそろえる（上は 44px の行より 5px 上の 39px、下は閉じた下のパネルの境目の 1px の上）。
+   * 欄の右の境目の線は囲いの線が代わるので持たない。幅は中身の幅（--sidebar-w）から左の余白を引く（中身は欄の幅で並べ、はみ出しは切るため）
+   */
+
+  /* 縦 1 列の画面（幅 720px 以下）は上に横幅いっぱいに置くので囲わない。起動直後の骨組み（index.html の .boot-sidebar）も同じ形 */
+
+  @media not (max-width: 720px) {
+    .sidebar:not(.sidebar-window) {
+      border-right: 0;
+      background: var(--bg);
+    }
+
+    .sidebar:not(.sidebar-window) > .sidebar-body {
+      min-width: calc(var(--sidebar-w, 260px) - var(--gutter));
+      margin: -5px 0 calc(var(--gutter) + 1px) var(--gutter);
+      padding-top: var(--gutter);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-sidebar);
+    }
+  }
+}
