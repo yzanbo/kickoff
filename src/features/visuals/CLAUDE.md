@@ -15,5 +15,6 @@ AI が返答に描く図（SVG・HTML）と、図を入れる枠。受け入れ�
 ## 落とし穴
 - 書いている間の表示は chat が `DRAWING_TOOLS` で見分ける。
 - テーマを変えたら SVG は変数だけを送り、HTML は読み直す。テーマの値は `@/foundation/ui/styles/tokens.css` の末尾の一覧から読む（変数を足したら一覧も直す）。
+- Mermaid（dagre）は線でつながっていない subgraph を書いた順と逆に並べる（Mermaid の振る舞い。描く側では並べ替えない）。AI には visual_guide の diagram で「順番のある箱は --> か ~~~ でつなぐ」と書いている。
 - 中のページは上限より低い中身で縦のスクロールバーを出さない（幅が縮んで高さが行き来する）。
 - テスト: `core/*.test.ts`・`ui/*.test.ts`。
