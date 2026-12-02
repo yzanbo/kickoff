@@ -47,6 +47,17 @@ export async function copyFileToClipboard(path: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * ファイル・フォルダを macOS のゴミ箱へ入れる（Finder の「ゴミ箱に入れる」と同じで、Finder から戻せる。入れるのはメイン）。
+ * Mac のアプリでなければ入れずに false（ないパス・読み取り専用の場所などで入れられなかったときの失敗はそのまま投げる）
+ */
+export async function moveToMacTrash(path: string): Promise<boolean> {
+  const apps = window.kickoff?.externalApps;
+  if (!apps) return false;
+  await apps.trashPath(path);
+  return true;
+}
+
 /** この Mac に入っている外部のターミナル（Mac のアプリでなければ undefined） */
 export const installedTerminals = (): Promise<ExternalTerminalId[]> | undefined => window.kickoff?.externalApps.terminals();
 

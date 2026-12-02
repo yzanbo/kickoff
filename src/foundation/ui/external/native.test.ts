@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { canOpenExternal, copyFileToClipboard, openExternal, openInBrowserApp } from "./native";
+import { canOpenExternal, copyFileToClipboard, moveToMacTrash, openExternal, openInBrowserApp } from "./native";
 
 test("openExternal: 行き先の種類ごとに外のアプリの口を呼ぶ。Mac のアプリでなければ開かずに false", async () => {
   const calls: unknown[][] = [];
@@ -38,6 +38,17 @@ test("copyFileToClipboard: Mac のアプリではメインの copyFile で書き
   vi.stubGlobal("window", {});
   assert.equal(await copyFileToClipboard("/data/uploads/x/a.mp4"), false);
   assert.deepEqual(copied, ["/data/uploads/x/a.mp4"]);
+});
+
+test("moveToMacTrash: Mac のアプリではメインの trashPath で入れ、そうでなければ入れずに false。入れられない失敗はそのまま投げる", async () => {
+  const trashed: string[] = [];
+  vi.stubGlobal("window", { kickoff: { externalApps: { trashPath: async (path: string) => void trashed.push(path) } } });
+  assert.equal(await moveToMacTrash("/Volumes/USB/写真.png"), true);
+  vi.stubGlobal("window", { kickoff: { externalApps: { trashPath: async () => Promise.reject(new Error("読み取り専用です")) } } });
+  await assert.rejects(moveToMacTrash("/Volumes/CD/写真.png"), /読み取り専用です/);
+  vi.stubGlobal("window", {});
+  assert.equal(await moveToMacTrash("/Volumes/USB/写真.png"), false);
+  assert.deepEqual(trashed, ["/Volumes/USB/写真.png"]);
 });
 
 test("openInBrowserApp: Mac のアプリではメインの openBrowser に選んだブラウザで頼み、そうでなければ開き元を渡さない新しいタブ", async () => {

@@ -42,6 +42,8 @@ interface Props {
   onMenu: (e: MouseEvent, node: TreeNode) => void;
   /** ノート・フォルダ（まとめて運んだらいくつも。ほかの欄からのこともある）を、この木のフォルダ（"" は直下）へ落とした */
   onDropInto: (drag: NoteDragData, folder: string) => void;
+  /** Finder のファイル・フォルダを、この木のフォルダ（"" は直下）へ落とした（copy: ⌥ を押していた） */
+  onImport: (files: File[], folder: string, copy: boolean) => void;
   /** その行をつかんだときに運ぶもの（選んだ行をつかめば、選んだものすべて） */
   dragPaths: (node: TreeNode) => string[];
   /** ドラッグを重ねている落とす先のフォルダ（"" は直下。null は重ねていない）。一覧の空いている所でも付くので、欄（NoteSection）が持つ */
@@ -76,16 +78,16 @@ const rowsOf = (nodes: readonly TreeNode[], byPath: Map<string, TreeNode>): Note
 
 /**
  * ノートのフォルダの木（土台の TreeView の上。開いているフォルダの中だけ描く）。行をドラッグしてフォルダへ落とすと動かす
- * （ファイルの行に落とすと、そのファイルのあるフォルダへ。閉じたフォルダに重ねて待つと開く。落とす先のフォルダは行と中身を染める）。右クリックで行のメニュー。
+ * （ファイルの行に落とすと、そのファイルのあるフォルダへ。閉じたフォルダに重ねて待つと開く。落とす先のフォルダは行と中身を染める。Finder のファイルも同じ）。右クリックで行のメニュー。
  * 押す・Space で開く / 開閉、↑↓←→ で行を移る・開閉する。ダブルクリック・Enter（と右クリックの「名前を変更」・新しく作ったとき）で、
  * 行の名前の所がそのまま入力欄になる（ノートは拡張子を除いた部分を書く）。アイコンはファイルの種類ごと（noteIconName）。
  * 隠しファイル・隠しフォルダ（ignored）は薄く描き、名前を変えず・運べず（Enter は開く）、隠しフォルダは中を読まないので開かない
  */
-export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected, onRowClick, onMenu, onDropInto, dragPaths, dropTarget, onDropTarget, renaming, onStartRename, onRename, onRenameEnd }: Props) {
+export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected, onRowClick, onMenu, onDropInto, onImport, dragPaths, dropTarget, onDropTarget, renaming, onStartRename, onRename, onRenameEnd }: Props) {
   const byPath = new Map<string, TreeNode>();
   const roots = rowsOf(nodes, byPath);
   // 行のドラッグ（落とす先の印・閉じたフォルダに重ねて待つと開く。入力欄の上の「ノート」の木と共通）
-  const { rowProps: dragProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget, dragPaths });
+  const { rowProps: dragProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget, onImport, dragPaths });
   const tree = useTree<string, NoteRow>({
     roots,
     open: { isOpen: (path) => open.has(path), set: (path, next) => !byPath.get(path)?.ignored && open.has(path) !== next && onToggle(path) },

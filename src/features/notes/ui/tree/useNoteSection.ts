@@ -1,4 +1,4 @@
-// ノートの欄 1 つの状態と操作（1 つのプロジェクトの 1 つの置き場 = 1 つのフォルダの木。選択・複数選択・開いているフォルダ・新規作成の場所・名前の変更・ドラッグ。描くのは NoteSection）
+// ノートの欄 1 つの状態と操作（1 つのプロジェクトの 1 つの置き場 = 1 つのフォルダの木。選択・複数選択・開いているフォルダ・新規作成の場所・名前の変更・ドラッグ・Finder から入れる。描くのは NoteSection）
 import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ancestorsOf } from "@shared/foundation/path";
@@ -20,6 +20,8 @@ import { trashedNoteTab } from "@/features/notes/ui/notePanel";
 import { useNoteFolders } from "./useNoteFolders";
 import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { dropNotes, transferNotes } from "./noteTransfer";
+import { importDroppedFiles } from "./noteImport";
+import { firstImportedFile, foldersShowingImported } from "./noteImportModel";
 import type { NoteKind } from "@shared/notes/kinds";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
@@ -195,6 +197,14 @@ export function useNoteSection(props: NoteSectionProps) {
   // 落とした: 同じ欄なら動かす、ほかの欄からならノートのチャットごと移す
   const section = { projectId, area };
   const dropInto = (drag: NoteDragData, folder: string) => dropNotes(section, actions.moveAllInto, drag, folder);
+  // Finder から落とした: 入れたら欄を開いて入れたものを見せ（フォルダは木で広げる）、最初のファイルを新しいタブで開く
+  const importFiles = (files: File[], folder: string, copy: boolean) =>
+    void importDroppedFiles(section, files, folder, copy, (result) => {
+      fold.set(true);
+      folders.expand(foldersShowingImported(result.imported));
+      const first = firstImportedFile(result.imported);
+      if (first !== null) void select(first, true);
+    });
   const moveTo = (target: NoteSectionRef, nodes: readonly { path: string }[]) => {
     multi.clear();
     void transferNotes(section, nodes.map((n) => n.path), target, "");
@@ -212,5 +222,5 @@ export function useNoteSection(props: NoteSectionProps) {
   };
   const createNote = (node: TreeNode | null, kind: NoteKind) => void intro().then(() => actions.createNote(folderForNew(node), kind));
   const createFolder = (node: TreeNode | null) => void intro().then(() => actions.createFolder(folderForNew(node)));
-  return { actions, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  return { actions, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

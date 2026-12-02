@@ -501,14 +501,14 @@
 |---|---|---|---|
 | NOTE-001 | ノート・フォルダを作る | notes | M |
 | NOTE-002 | 名前を変える | notes | M |
-| NOTE-003 | ドラッグでフォルダへ動かす | notes | M |
+| NOTE-003 | ドラッグで動かす・Finder から入れる | notes | T:routes.import,noteImportModel,M |
 | NOTE-004 | いくつも選んでまとめて扱う | notes | M |
 | NOTE-005 | ゴミ箱・パスのコピー | notes | M |
 | NOTE-006 | 名前で探す | notes | T:notePaths |
 | NOTE-007 | タブで開く・分けて並べる | notes | M |
 | NOTE-008 | 一覧を隠す・フォルダをすべて開閉・隠しファイル（見るだけ） | notes | T:noteRowModel,M |
 | NOTE-009 | 保存先のフォルダを決める | notes | M |
-| NOTE-044 | 画像・PDF・動画・音声・Office を見る・Excel を直す（クイックルック・既定のアプリも） | notes | T:noteViewerModel,officeFrame,xlsxSheetModel,M |
+| NOTE-044 | 画像・PDF・動画・音声・Office を見る・Excel を直す | notes | T:noteViewerModel,officeFrame,xlsxSheetModel,M |
 
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |

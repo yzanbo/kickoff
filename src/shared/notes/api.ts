@@ -69,6 +69,8 @@ export interface NoteAiPlanBody {
  */
 export const NOTE_IMPORT_CONFLICTS = ["ask", "keep_both", "replace"] as const;
 export type NoteImportConflict = (typeof NOTE_IMPORT_CONFLICTS)[number];
+/** 聞いたときの選択肢の文言（ask は選ばせない） */
+export const NOTE_IMPORT_CONFLICT_LABELS: Record<Exclude<NoteImportConflict, "ask">, string> = { keep_both: "両方残す", replace: "置き換える" };
 
 /** Finder から落としたファイル・フォルダを置き場のフォルダへ入れる（POST /api/projects/:projectId/notes/import） */
 export interface NoteImportBody {

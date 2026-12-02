@@ -1,6 +1,6 @@
 # ノートの画面（`features/notes/ui`）
 
-右サイドバーのノート・全ノートの画面・入力欄の上の「ノート」。機能全体は `../CLAUDE.md`。
+右サイドバーのノート・全ノートの画面・入力欄の上の「ノート」。
 
 ## 地図
 
@@ -12,8 +12,8 @@
 | `tree/NoteSection.tsx`・`useNoteSection.ts` | 欄 1 つ（木・見出し `NoteSectionTools`・メニュー） |
 | `tree/noteDrag.ts`・`noteMoveModel.ts`・`noteTransfer.ts` | ドラッグ・落とせる所・欄の間で動かす |
 | `links/NoteChipSection.tsx` | 入力欄の上の「ノート」 |
-| `commonNotes.ts`・`aiHiddenNotes.ts` | 共通のノート（id・使えない理由・代わりのプロジェクト）・AI に見せないノート |
-| `openNote.ts`・`paletteNoteModel.ts` | 開く口（開く先 `noteShowPlace`）・⌘K の行（AI に見せないノートも印付き） |
+| `commonNotes.ts`・`aiHiddenNotes.ts` | 共通のノート・AI に見せないノート |
+| `openNote.ts`・`paletteNoteModel.ts` | 開く口・⌘K の行 |
 | `tree/noteRowModel.ts`・`hiddenFiles.ts` | 行のアイコン・メニュー（隠しファイルは見るだけ）・その切り替え（⌘⇧.） |
 
 ## 決まり
@@ -26,11 +26,12 @@
 - 共通のノートの id は `useCommonNotes`（`settings`・`project` で読み直す）。使えなければ理由の文だけ、分かるまでは欄を出さない（AI に見せないノートも）。名前は `noteOwnerName`。
 - 選んでいる行は欄ごと（押した欄のほかは外す）。
 - 欄の間はドラッグと「〜へ移す」で 1 つずつ動かす（前に書きかけを聞く。付け替えは `followMovedNote`）。置き場をまたぐのは同じプロジェクトの中だけ（出す前に確かめ、入れるときはノートのチャットがあれば扱いを聞く）。
+- Finder のファイルは `tree/noteImport.ts` で移す（⌥ で写す）。同じ名前は聞いて頼み直し、コアが返した元は `moveToMacTrash` で macOS のゴミ箱へ。
 
 ## 落とし穴
 
 - 右のタブの欄の「入れ替える」確かめは、入れ替えられるタブの欄で聞く。
 - 最後に表示したノート（`selected`）はそのプロジェクトのノートだけを覚える。
 - 欄の「…」のゴミ箱は共通の欄だけ（`showTrash`）。
-- 欄の間で動かすと、コアは応答より前に元の欄の `notes` を知らせる。元の場所の文書が外れるまで読み直さないよう `whileNoteMoves`（`noteMoving.ts`）で印を付ける。
-- テスト: `tree/noteMoveModel`・`tree/noteRowModel`・`notePanel`・`noteMoving`・`openNote`・`paletteNoteModel`・`noteUserView`・`allNotes/allNotesModel`（`.test.ts`）。
+- 欄の間で動かすと、コアは応答より前に元の欄の `notes` を知らせる。元の場所の文書が外れるまで読み直さないよう `whileNoteMoves` で印を付ける。
+- テスト: `tree/noteMoveModel`・`noteImportModel`・`noteRowModel`・`notePanel`・`noteMoving`・`openNote`・`paletteNoteModel`・`noteUserView`・`allNotes/allNotesModel`（`.test.ts`）。

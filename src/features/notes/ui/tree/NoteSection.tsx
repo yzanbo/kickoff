@@ -21,7 +21,7 @@ import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./u
  * ノートの欄 1 つ（見出し = 名前・開閉・作る操作と、1 つのプロジェクトのノートのフォルダの木）。ノートのタブ・右サイドバーのノートでは「共通のノート」と
  * いまのプロジェクトの 2 つを並べ、全ノートの画面ではプロジェクトの数だけ並べる（どの画面かは持たず、開く先・選んでいる欄・行き先の欄を受け取る）。
  * 行を押すとノートを開き、⌘ / Shift ＋クリックでいくつも選べ（まとめてドラッグ・右クリック）、ダブルクリックで名前を変える。
- * 見出し・空いている所へ落とすと欄の根へ、フォルダの行へ落とすとその中へ動かす（ほかの欄から運んできたら、ノートのチャットごと移す）
+ * 見出し・空いている所へ落とすと欄の根へ、フォルダの行へ落とすとその中へ動かす（ほかの欄から運んできたら、ノートのチャットごと移す。Finder のファイル・フォルダは入れる）
  */
 export function NoteSection(props: NoteSectionProps) {
   const { projectId, title, icon, query, onActivate, moveTargets } = props;
@@ -51,7 +51,7 @@ export function NoteSection(props: NoteSectionProps) {
         e.preventDefault();
         multi.clear();
       }}
-      {...noteListDropProps({ section: s.section, onDropInto: s.dropInto, onDropTarget: s.setDropTarget })}
+      {...noteListDropProps({ section: s.section, onDropInto: s.dropInto, onDropTarget: s.setDropTarget, onImport: s.importFiles })}
     >
       <FoldHead
         look={FOLD_ROW}
@@ -105,6 +105,7 @@ export function NoteSection(props: NoteSectionProps) {
             onMenu={s.rowMenu}
             onExpand={(path) => s.folders.expand([path])}
             onDropInto={s.dropInto}
+            onImport={s.importFiles}
             dragPaths={s.dragPaths}
             dropTarget={s.dropTarget}
             onDropTarget={s.setDropTarget}
