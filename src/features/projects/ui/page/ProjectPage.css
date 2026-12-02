@@ -1,11 +1,10 @@
 /* ==== プロジェクトの画面の中身の入れ物（ProjectPage） ==== */
 @layer feature {
-  /* 見出しの下の本体（左に縦並びのタブを置く設定のときは、その右）。ボード・エディタはこの中で縦に伸ばす */
+  /* 見出しの下の本体。ボード・チャットはこの中で縦に伸ばす */
 
   .project-main {
     display: flex;
     flex: 1;
-    gap: var(--gutter);
     min-height: 0;
   }
 }

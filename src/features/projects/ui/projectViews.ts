@@ -1,5 +1,5 @@
 // プロジェクトの画面の表（拡張点 projectViews）: ボード・チャット・ファイル・検索・変更・履歴・ノート・DB・Docker・GitHub・CI・ゴミ箱・ブラウザ。
-// 持ち主の機能が ui/contributes.ts で登録し、真ん中のタブ（ProjectPage・ProjectTabs）・右サイドバー・チャットの右の欄が同じ表を引く
+// 持ち主の機能が ui/contributes.ts で登録し、真ん中の画面（ProjectPage と見出しの切り替え ProjectViewSwitch）・右サイドバー・チャットの右の欄が同じ表を引く
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import type { Project } from "@shared/projects/types";

@@ -1,4 +1,4 @@
-import "@/features/projects/ui/page/tabStrip.css";
+import "./railTabs.css";
 import "./SideRail.css";
 import { AppWindow, GripHorizontal, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps, type MouseEvent } from "react";
@@ -99,7 +99,7 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
   };
   return (
     <nav className={cx("side-rail", inWindow && "in-window")} aria-label="右サイドバーの中身">
-      <div className="side-rail-items tabs project-side-tabs" role="tablist" aria-orientation="vertical">
+      <div className="side-rail-items project-side-tabs" role="tablist" aria-orientation="vertical">
         {/* 右サイドバーだけの中身（ブラウザ）は、並べ替えずにいつも先頭 */}
         {groups.own.map((v) => (
           <div key={v.id} className="project-tab-group" aria-label={v.label}>
