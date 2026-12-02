@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { limiter } from "./allChanges";
+import { limiter } from "./limiter";
 
 test("limiter: 同時に流すのは limit 個までで、空いたら待たせた順に流す（失敗しても枠を空ける）", async () => {
   const run = limiter(2);

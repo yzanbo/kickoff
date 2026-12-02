@@ -4,32 +4,16 @@ import { isUsableWorktree, type GitWorktree } from "@shared/foundation/workplace
 import type { Project } from "@shared/projects/types";
 import type { AllChanges, ProjectChanges } from "@shared/worktrees/types";
 import { errorMessage } from "@shared/foundation/errors";
+import { limiter } from "@/foundation/core/system/limiter";
 import { hasRemoteIn, leftoversOf } from "./inspect";
 
-/** 同時に流す仕事（作業場所 1 つの数え・プロジェクト 1 つの一覧）の数。1 つの仕事の中の git は 1 つずつなので、同時に動く git もこの数まで */
+/** 同時に流す仕事（作業場所 1 つの数え・プロジェクト 1 つの一覧）の数（一覧の仕事は HEAD の見張りのために、ワークツリーの数だけ git を並べて流す） */
 const PARALLEL = 4;
-
-/** 同時に limit 個まで fn を流す口（空くまで待たせ、待たせた順に流す。空いた枠は待っているものにそのまま渡す） */
-export function limiter(limit: number) {
-  let active = 0;
-  const waiting: (() => void)[] = [];
-  return async <T>(fn: () => Promise<T>): Promise<T> => {
-    if (active < limit) active++;
-    else await new Promise<void>((resolve) => waiting.push(resolve));
-    try {
-      return await fn();
-    } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else active--;
-    }
-  };
-}
 
 export interface AllChangesDeps {
   /**
    * 作業場所の一覧（本体が先。Git の作業場所を持たないプロジェクトは空）。WorktreeService.list を渡す
-   * （HEAD の見張りも一覧に合わせるので、全変更を開いている間はどのプロジェクトのブランチの切り替えも worktrees_changed で届く）
+   * （HEAD の見張りも一覧に合わせるので、全変更で数えたプロジェクトのブランチの切り替えは worktrees_changed で届く。見張りはアーカイブ・削除まで残る）
    */
   list(project: Project): Promise<GitWorktree[]>;
 }
