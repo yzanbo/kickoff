@@ -29,7 +29,7 @@ export function PopoutProjectView({ route }: { route: { projectId: number; view:
   }
   return (
     <RouteContext.Provider value={mainRoute}>
-      <div className="popout-body popout-view-window">
+      <div className="popout-body">
         <SideViewBody project={project} def={def} windowed />
       </div>
     </RouteContext.Provider>
