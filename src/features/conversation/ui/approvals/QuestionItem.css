@@ -83,7 +83,7 @@
   /* 図を見ている選択肢（乗せた・ピントのある・選んだ）を、図の見出しと結び付けて分かるように薄く地を付ける */
 
   .question-card .question-option.previewing:not(.checked) {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .question-preview {

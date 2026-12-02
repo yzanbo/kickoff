@@ -60,6 +60,6 @@
   }
 
   .change-item:has(> .change-file.selected) > .row-actions {
-    background: var(--bg-active);
+    background: var(--fill-selected);
   }
 }

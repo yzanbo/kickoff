@@ -95,7 +95,7 @@
 }
 
 .menu .menu-submenu.open {
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 /* 子のメニューを開く項目の右に添える、いまの様子（「表示するグループ」の「2 件を隠し中」など） */

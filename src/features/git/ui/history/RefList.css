@@ -30,7 +30,7 @@
   .ref-all.selected,
   .ref-all.selected:hover,
   .change-item.selected > .row-actions {
-    background: var(--bg-active);
+    background: var(--fill-selected);
   }
 
   .ref-item.selected,

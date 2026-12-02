@@ -61,7 +61,7 @@
   }
 
   .git-palette-item.active {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   [aria-disabled="true"] > .git-palette-item {

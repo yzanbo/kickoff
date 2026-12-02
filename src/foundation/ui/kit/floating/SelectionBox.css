@@ -37,6 +37,6 @@
   }
 
   .selection-note[aria-expanded="true"] {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 }

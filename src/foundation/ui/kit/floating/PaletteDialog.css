@@ -47,7 +47,7 @@
   }
 
   .palette-item.active {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* チャットの行の左の状態の印（サイドバーの行と同じ StatusSlot）。作業中のまま未読の緑の点の縁は、一覧の地の色 */

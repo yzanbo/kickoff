@@ -29,7 +29,7 @@
   }
 
   .chat-context-row.active {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .chat-context-title {

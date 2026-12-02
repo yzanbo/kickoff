@@ -144,7 +144,7 @@
 
   .code-search-row.selected {
     color: var(--text);
-    background: var(--bg-active);
+    background: var(--fill-selected);
   }
 
   .code-search-line {

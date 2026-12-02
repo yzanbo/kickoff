@@ -47,6 +47,10 @@
   background: var(--fill-hover);
 }
 
+.icon-button[data-active] {
+  background: var(--fill-selected);
+}
+
 /* 押せないときは薄くする（取得中で回っている更新ボタンはそのまま） */
 
 .icon-button:disabled {

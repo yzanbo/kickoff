@@ -125,14 +125,14 @@
   }
 
   /*
-   * 開いているチャットの行（色は --bg-row-active。foundation/ui/styles/tokens.css）。乗せている間・メニューを開いている間も、
-   * 乗せたときの地（--bg-elev）に戻さずこの地のまま（開いている行がどれか分からなくならないように）
+   * 開いているチャットの行（選択の重ね）。乗せている間・メニューを開いている間も、
+   * 乗せたときの地（乗せの重ね）に戻さずこの地のまま（開いている行がどれか分からなくならないように）
    */
 
   .chat-row.active,
   .chat-row-item:hover > .chat-row.active,
   .chat-row-item:has(> .chat-row-actions.open) > .chat-row.active {
-    background: var(--bg-row-active);
+    background: var(--fill-selected);
   }
 
   .chat-row.ghost {
