@@ -17,7 +17,7 @@ export interface ChildChatInput {
   quote: string | null;
   /** 親の会話を引き継ぐか */
   inherit: boolean;
-  /** 親の会話のどの記録から聞いたか */
+  /** 親の会話のどの記録から聞いたか（null なら、作る時点の親のいちばん新しい記録） */
   eventId: number | null;
   options?: ChatOptionsPatch;
   /** 添付（チャット欄から子チャットに送ったとき） */
@@ -102,9 +102,10 @@ export async function startChildChat(
   if (!input.text.trim() && !input.attachments?.length) {
     if (!fork) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
     const sessionId = await fork().catch(asInvalid);
-    return openChildChat(store, parent, { sessionId, notice, eventId: input.eventId, options: input.options });
+    return openChildChat(store, parent, { sessionId, notice, eventId: anchorEventId(store, parent.id, input.eventId), options: input.options });
   }
   const prompt = input.quote?.trim() ? `${quoteBlock(input.quote)}\n\n${input.text}` : input.text;
+  const parentChatId = input.placement ? input.placement.parentChatId : parent.id;
   return runner.start({
     // 共通のチャットがほかのプロジェクトに作るときは、そのプロジェクト（親のないチャット。会話は引き継がない）
     projectId: input.placement?.projectId ?? parent.project_id,
@@ -115,14 +116,23 @@ export async function startChildChat(
     provider: providerId,
     attachments: input.attachments,
     worktreePath: (input.placement ? input.placement.worktreePath : parent.worktree_path) ?? undefined,
-    parentChatId: (input.placement ? input.placement.parentChatId : parent.id) ?? undefined,
-    parentEventId: input.eventId ?? undefined,
+    parentChatId: parentChatId ?? undefined,
+    parentEventId: anchorEventId(store, parentChatId, input.eventId) ?? undefined,
     groupId: input.placement?.groupId ?? undefined,
     aiGeneration: input.aiGeneration,
     // 会話を写すのは作ったあとで待たずに（写し終えるまで作業中として見せ、終わったら送る Runner.start）
     prepareSession: fork,
     notice,
   });
+}
+
+/**
+ * 子チャットを聞いた記録（親の流れの、その記録の下に子チャットのカードを出す）。聞いた記録を指さない作り方では、作る時点の親のいちばん新しい記録
+ * （親に記録がまだなければ null = 流れの先頭）。親のないチャットには付けない
+ */
+function anchorEventId(store: Pick<ChatStoreDeps, "events">, parentChatId: number | null, eventId: number | null): number | null {
+  if (parentChatId === null) return null;
+  return eventId ?? store.events.latestId(parentChatId);
 }
 
 /** 聞かずに開く子チャット: 親の会話を写したセッションを持たせて作り、引き継いだお知らせだけを残す（作業は動かさない。名前は空 = 最初に送った文から付ける） */

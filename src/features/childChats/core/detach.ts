@@ -15,8 +15,9 @@ export interface DetachTarget {
 /**
  * 子チャットを親から外す。断るもの: 親のないチャット・先祖でない ID（いまの親も。もうその子なので）・親なしでないときのグループ・
  * ほかのプロジェクトのグループ・作業中（isBusy。その下の孫などが作業中でも、外すのはこのチャットだけなので断らない）。
- * 外すと、親のどの発言から聞いたか（parent_event_id）と「親と一緒にアーカイブした」印を消し（アーカイブ済みならアーカイブ済みのまま。
- * 親を戻しても一緒には戻らない）、記録にお知らせを残す。子孫は一緒についていく（親子のつながりはそのまま）。外したあとのチャットを返す
+ * 外すと、親のどの発言から聞いたか（parent_event_id）を付け替え（先祖の子に上げるなら上げた先のいちばん新しい記録、親なしなら消す）、
+ * 「親と一緒にアーカイブした」印を消し（アーカイブ済みならアーカイブ済みのまま。親を戻しても一緒には戻らない）、自分の記録にお知らせを、
+ * 元の親の記録に child_moved を残す。子孫は一緒についていく（親子のつながりはそのまま）。外したあとのチャットを返す
  */
 export function detachChat(store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups">, isBusy: (chatId: number) => boolean, chat: Chat, target: DetachTarget): Chat {
   if (chat.parent_chat_id === null) throw new Invalid("親のないチャットです（外せるのは子チャットだけです）");
@@ -38,9 +39,12 @@ export function detachChat(store: Pick<ChatStoreDeps, "chats" | "events" | "proj
   }
   if (isBusy(chat.id)) throw new Conflict("作業中のチャットは親から外せません。終わってから（または中断してから）行ってください");
 
-  const detached = store.chats.detach(chat.id, to?.id ?? null, groupId);
+  // 上げた先では、いまのいちばん新しい記録から聞いたことにする（流れのその下に出す）
+  const detached = store.chats.detach(chat.id, to?.id ?? null, groupId, to ? store.events.latestId(to.id) : null);
   const from = parent ? `「${chatName(parent, "ai")}」` : "親チャット";
   store.events.add(chat.id, { type: "notice", message: to ? `${from}から「${chatName(to, "ai")}」の子にしました` : `${from}から外しました` });
+  // 元の親の流れには、聞いた記録の下に「外した」ことを残す（そこで何を聞いていたかをたどれるように）
+  if (parent) store.events.add(parent.id, { type: "child_moved", chat_id: chat.id, title: chat.title, anchor_event_id: chat.parent_event_id, to_chat_id: to?.id ?? null });
   return detached;
 }
 

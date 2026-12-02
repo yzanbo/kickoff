@@ -160,6 +160,8 @@ test("親から外す: 親のないチャットにしてグループへ入れる
   const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
   const { api, store, project } = ctx;
   const { root, child, grandchild, great } = await family(ctx);
+  const anchor = (await chatOf(ctx, child)).parent_event_id;
+  assert.ok(anchor !== null, "聞いた記録を指さずに作っても、親のいちばん新しい記録を持つ");
   const group = store.groups.create(project.id, "本筋");
   // 親と一緒にアーカイブしたあとで外すと、アーカイブ済みのまま親のないチャットになり、親を戻しても一緒には戻らない
   await api("PATCH /api/chats/:chatId", { params: { chatId: root }, body: { archived: true } });
@@ -176,6 +178,9 @@ test("親から外す: 親のないチャットにしてグループへ入れる
   assert.equal((await chatOf(ctx, grandchild)).parent_chat_id, child);
   const notice = (await eventsOf(ctx, child)).at(-1);
   assert.deepEqual(notice?.type === "notice" && notice.data.message, `「${(await chatOf(ctx, root)).title}」から外しました`);
+  // 元の親の記録には、聞いた記録を指して「外した」ことを残す（流れでは、その記録の下に出す）
+  const moved = (await eventsOf(ctx, root)).at(-1);
+  assert.deepEqual(moved?.type === "child_moved" && moved.data, { chat_id: child, title: res.body.title, anchor_event_id: anchor, to_chat_id: null });
 });
 
 test("親から外す: 孫・ひ孫は自分の先祖の子に上げられる（いまの親・先祖でないチャット・親のないチャットは 400）", async () => {
@@ -188,6 +193,11 @@ test("親から外す: 孫・ひ孫は自分の先祖の子に上げられる（
   assert.equal(raised.status, 200);
   assert.equal(raised.body.parent_chat_id, root);
   assert.equal(raised.body.group_id, null);
+  // 上げた先では、その時点のいちばん新しい記録から聞いたことにし、元の親には「上へ移した」ことを残す
+  const rootEvents = await eventsOf(ctx, root);
+  assert.equal(raised.body.parent_event_id, rootEvents.at(-1)!.id);
+  const moved = (await eventsOf(ctx, grandchild)).at(-1);
+  assert.equal(moved?.type === "child_moved" && moved.data.chat_id === great && moved.data.to_chat_id, root);
   const notice = (await eventsOf(ctx, great)).at(-1);
   assert.equal(notice?.type === "notice" && notice.data.message, `「${(await chatOf(ctx, grandchild)).title}」から「${(await chatOf(ctx, root)).title}」の子にしました`);
   // いまの親・自分の子孫・関係のないチャット・グループを付けての上げ・親のないチャットは断る

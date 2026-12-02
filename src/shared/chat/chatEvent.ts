@@ -74,6 +74,11 @@ export type ChatEventData =
   /** 子チャットの答えを親チャットに渡した（子チャットの記録。turn_event_id: どの作業の終わりの答えか。via: 渡し方。parent_chat_id: 渡した先） */
   | { type: "handoff"; via: HandoffVia; parent_chat_id: number; turn_event_id: number }
   /**
+   * 子チャットをこのチャットの下から外した・上の親チャットへ移した（元の親の記録）。anchor_event_id: その子チャットを聞いた記録
+   * （流れではその記録の下に出す。聞いた記録を持たなかった子は null）。to_chat_id: 移した先の親（親のないチャットにしたなら null）
+   */
+  | { type: "child_moved"; chat_id: number; title: string; anchor_event_id: number | null; to_chat_id: number | null }
+  /**
    * 作業場所を移した区切り。from / to: 移す前と後の作業場所。reason: なぜ移ったか。
    * carried: コミットしていない変更を持っていった。backed_up: ワークツリーを片付けたとき、コミットしていない変更を控えに入れた。
    * session_id / message_id: 移したあとの会話の起点（新しいセッションに写した、写せなければいまのセッションの、区切りの直前の最後まで終わった作業の終わり。

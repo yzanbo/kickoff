@@ -53,12 +53,14 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
       store.events.deleteFrom(chat.id, target.id);
       // コンテキストの大きさは、次の応答まで分からない
       store.chats.update(chat.id, { session_id: sessionId, context_tokens: null });
-      store.events.add(chat.id, {
+      const notice = store.events.add(chat.id, {
         type: "notice",
         message: restored
           ? `この発言から巻き戻して送り直しました（ファイルもこの発言を送る前の状態に戻しました: ${restoredSummary(restored)}）`
           : "この発言から巻き戻して送り直しました（ファイルの変更は戻していません）",
       });
+      // 消した記録から聞いた子チャットは、このお知らせの下に置く（子チャットは消さない）
+      store.chats.reanchorChildren(chat.id, target.id, notice.id);
       return (await runner.message(chat.id, { text: input.text, options: input.options, attachments })).chat;
     },
     { check: false, conflict: "作業中のチャットは巻き戻しできません。終わってから（または中断してから）行ってください" },

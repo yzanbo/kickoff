@@ -5,7 +5,7 @@ import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { openAskChild, useMainChat, knownChat, chatTargetName, quoteComment } from "@/features/chat/ui";
 import { appendToDraft } from "@/features/composer/ui";
 import { addTargetsOf, askInNewChatOf, chatRoleOf, useChatScreen } from "@/features/chat/ui";
-import { selectionWithin } from "./quotable";
+import { eventIdOfRange, selectionWithin } from "./quotable";
 import { currentRange, pickedInCode } from "@/features/attachments/ui";
 import { SelectionTargetButton } from "./SelectionTargetButton";
 import { preloadMessageActions, selectionActions, type SelectionContext } from "./messageActions";
@@ -19,6 +19,8 @@ export interface Picked {
   markdown?: string;
   /** コードの行を選んだとき: 選んだ行のコード（行番号・+- を除いたもの）と行（パスを含めてコピー） */
   code?: { text: string; lines: { from: number; to: number } };
+  /** 選んだ文がある行の記録の ID（子チャットで聞くときの、聞いた記録。行の外なら null） */
+  eventId?: number | null;
   /** 右の欄・別ウィンドウで「ノート ▾」を出すときの、ノートの出どころのチャット（子チャットならその子、サブエージェントなら足す先のチャット。出さないなら undefined） */
   noteChatId?: number;
 }
@@ -45,7 +47,7 @@ function pickedInQuotable(root: Element | null): Picked | undefined {
   const selected = selectionWithin(root, { quotable: true });
   if (!selected) return undefined;
   // 返答の Markdown の表示の中なら Markdown に戻したものも持つ（ノートには書式のまま残す。右クリックの「ノート」と同じ）
-  return { rect: selected.range.getBoundingClientRect(), quote: quoteComment(selected.text.trim(), ""), markdown: selected.markdown };
+  return { rect: selected.range.getBoundingClientRect(), quote: quoteComment(selected.text.trim(), ""), markdown: selected.markdown, eventId: eventIdOfRange(selected.range) };
 }
 
 /** 上の機能のボタン（「ノート ▾」。出す先がなければ null） */
@@ -82,7 +84,7 @@ export function SelectionAttach() {
       label: "新しい子チャットで聞く",
       title: "選択部分を引用した子チャットを作り、このチャットの作業を止めずに横で聞きます（送るのは自分で）",
       icon: MessagesSquare,
-      onAdd: (_text, picked) => openAskChild({ parentId: chatId, eventId: null, quote: (picked.markdown ?? picked.quote).slice(0, MAX_ASK_CHILD_QUOTE) }),
+      onAdd: (_text, picked) => openAskChild({ parentId: chatId, eventId: picked.eventId ?? null, quote: (picked.markdown ?? picked.quote).slice(0, MAX_ASK_CHILD_QUOTE) }),
     },
     ...(askInNewChat
       ? [
