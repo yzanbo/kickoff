@@ -20,7 +20,10 @@ export type TimelineItem =
   | { kind: "tool"; id: number; name: string; summary: string; state: "running" | "ok" | "error" }
   /** 自分が答えた内容（label: 吹き出しの上の札。「質問への回答」か「拒否の理由」） */
   | { kind: "answer"; id: number; label: string; text: string }
-  | { kind: "end"; id: number; status: string; text: string | null }
+  /** completed: 最後まで終わった作業（子チャットでは、その最後の返答を親チャットに渡せる） */
+  | { kind: "end"; id: number; status: string; text: string | null; completed: boolean }
+  /** 子チャットのカード（id は子チャットの ID。聞いた記録の区切りの下に withChildCards が入れる） */
+  | { kind: "child"; id: number }
   | { kind: "notice"; id: number; text: string };
 
 /** 記録を足す（同じ ID は後から届いたもので置き換え、ID の順に並べる） */
@@ -100,7 +103,7 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
         }
         break;
       case "result":
-        items.push({ kind: "end", id: e.id, status: TURN_END_LABELS[e.data.status], text: e.data.status === "failed" ? (e.data.text ?? null) : null });
+        items.push({ kind: "end", id: e.id, status: TURN_END_LABELS[e.data.status], text: e.data.status === "failed" ? (e.data.text ?? null) : null, completed: e.data.status === "completed" });
         break;
       case "error":
         items.push({ kind: "notice", id: e.id, text: e.data.message });
