@@ -18,17 +18,17 @@
       html, body { margin: 0; background: var(--boot-bg); }
       .boot-shell { position: fixed; inset: 0; display: flex; align-items: flex-start; pointer-events: none; }
       /*
-       * サイドバーは中身の囲い（features/sidebar/ui/Sidebar.css の .sidebar-body）だけを描く: 上は 39px、左は 6px（--gutter）、下は 7px（--gutter と閉じた下のパネルの境目の 1px）、
+       * サイドバーは中身の囲い（features/sidebar/ui/Sidebar.css の .sidebar-body）だけを描く: 上は 39px、左は 6px（--gutter）、下は 6px（--gutter）、
        * 幅は欄の幅から左の 6px を引く。角は tokens.css の --radius
        */
-      .boot-sidebar { flex: none; box-sizing: border-box; width: calc(var(--boot-sidebar-w, 294px) - 6px); height: calc(100% - 46px); margin: 39px 0 0 6px; border: 1px solid var(--boot-line); border-radius: 8px; background: var(--boot-sidebar); }
+      .boot-sidebar { flex: none; box-sizing: border-box; width: calc(var(--boot-sidebar-w, 294px) - 6px); height: calc(100% - 45px); margin: 39px 0 0 6px; border: 1px solid var(--boot-line); border-radius: 8px; background: var(--boot-sidebar); }
       /*
        * 下の帯（shell/footer/AppFooter.css の .app-footer。格子の列いっぱい = サイドバーの下も通る）: 出す設定（kickoff:footer-mode が show）なら、
        * いちばん下に横幅いっぱい・24px・上に区切りの線で描き、サイドバーはその上で終わる。サイドバーを閉じていても同じ。
        * 下端に寄せたときだけ出す hover は本物でも透明で格子の行を取らず、非表示 hide は出さないので、描かずにサイドバーを下まで
        */
       .boot-footer { position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; height: 24px; border-top: 1px solid var(--boot-line); background: var(--boot-sidebar); }
-      :root:not([data-boot-footer="hover"], [data-boot-footer="hide"]) .boot-sidebar { height: calc(100% - 24px - 46px); }
+      :root:not([data-boot-footer="hover"], [data-boot-footer="hide"]) .boot-sidebar { height: calc(100% - 24px - 45px); }
       :root[data-boot-footer="hover"] .boot-footer,
       :root[data-boot-footer="hide"] .boot-footer { display: none; }
       :root[data-boot-shell="main"] .boot-sidebar { display: none; }
