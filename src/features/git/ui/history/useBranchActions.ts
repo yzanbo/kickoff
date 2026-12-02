@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { GitBranchAction, GitBranchActionResult, GitOperation, GitRefs } from "@shared/git/types";
 import { GIT_OPERATION_LABELS } from "@shared/git/labels";
 import { errorMessage } from "@shared/foundation/errors";
-import { navigate } from "@/foundation/ui/navigation/router";
+import { open } from "@/foundation/ui/navigation/open";
 import { worktreesStore, worktreeSource } from "@/foundation/ui/workplace/worktreesStore";
 import { alert, choose, confirm, prompt } from "@/foundation/ui/kit/ask";
 import { countBusyAt } from "@/foundation/ui/workplace/workplace";
@@ -55,7 +55,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
       await git.operate("abort").catch((e: unknown) => alert("取りやめられませんでした", errorMessage(e)));
       log.refresh();
     } else if (picked === "resolve") {
-      navigate({ name: "project", id: projectId, tab: "changes" });
+      open({ kind: "projectView", projectId, view: "changes" });
     }
   };
 

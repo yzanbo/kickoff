@@ -5,11 +5,11 @@ import { baseName } from "@/foundation/ui/lib/format";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { open } from "@/foundation/ui/navigation/open";
-import { navigate, type FileTarget } from "@/foundation/ui/navigation/router";
+import type { FileTarget } from "@/foundation/ui/navigation/router";
 import { storage } from "./storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { ListRail } from "@/foundation/ui/kit/ListRail";
-import { codeSearchFocus } from "./codeSearchFocus";
+import { codeSearchFocus, folderSearch } from "./codeSearchFocus";
 import { WorktreePicker } from "@/foundation/ui/workplace/WorktreePicker";
 import { WorkplaceBars } from "@/foundation/ui/workplace/workplaceDecor";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -33,7 +33,7 @@ import { GitInitNotice } from "@/features/projects/ui";
 const FIXED_FRAME: PanelFrame = { fixed: true };
 
 /**
- * プロジェクトの「ファイル」「検索」「変更」タブ（VS Code のアクティビティバーと同じく、プロジェクトの左の縦の列で切り替える。view がいまのタブ）。
+ * プロジェクトの「ファイル」「検索」「変更」の画面（VS Code のアクティビティバーと同じく、右サイドバーの右端の列で切り替える。view がいまの画面）。
  * - ファイル（エクスプローラー）: フォルダの木。変更のあるファイルとフォルダだけ色を変える（FilesPane）
  * - 検索: ファイルの中を探す（SearchView）
  * - 変更（ソース管理）: ステージされている変更・変更（未追跡・競合を含む）（ChangesPane）
@@ -59,8 +59,8 @@ export function EditorTab({
   onWorktreeChange: (worktree: string | undefined) => void;
   /** 開くファイル（チャットの返答のファイルのチップから。この作業場所のもの） */
   openFile?: FileTarget;
-  /** 右のファイルのタブを覚える範囲（なければプロジェクト。チャットの右の欄の中では、その部品ごとの名前） */
-  panelScope?: PanelScope;
+  /** 右のファイルのタブを覚える範囲（右サイドバーは作業場所ごと、チャットの右の欄の中では、その部品ごとの名前） */
+  panelScope: PanelScope;
   /** チャットの右の欄の中（開いたファイルの編集の部品の右クリックのメニューを出さない） */
   inSide?: boolean;
 }) {
@@ -68,7 +68,7 @@ export function EditorTab({
   // Git の変更（一覧と差分。開いている間は一定の間隔でも取り直す。同じ作業場所のタブのバッジとは同じ購読）
   const git = useFilesGitStatus({ projectId, worktree: worktree ?? null }, true);
   const { ChangesPane, changeSelection } = filesGitImpl();
-  const selection = useFileTabs(projectId, panelScope ?? projectId);
+  const selection = useFileTabs(projectId, panelScope);
   const { selected, setSelected } = selection;
   // エクスプローラーで開いているフォルダ（表示を切り替えても残す）
   const [openFolders, setOpenFolders] = useState<Set<string>>(() => new Set());
@@ -103,12 +103,23 @@ export function EditorTab({
     if (codeSearchFocus.peek()) showListForSearch();
     return codeSearchFocus.subscribe(showListForSearch);
   }, []);
-  // チャットの返答のファイルのチップから来たとき（ファイルタブ）: エクスプローラーでそのファイルを選び（行があればその行へ）、
-  // 上のフォルダを開いて、URL からは外す（同じファイルをもう一度押しても開けるように）
+  // フォルダー内を検索する頼み（このプロジェクトの検索の画面が受け取る。頼んでから検索の画面に変わったときも）
+  const takeFolderSearch = useEffectEvent(() => {
+    const asked = folderSearch.peek();
+    if (view !== "search" || asked?.projectId !== projectId) return;
+    folderSearch.take();
+    search.findInFolder(asked.folder);
+    showListForSearch();
+  });
+  useEffect(() => {
+    takeFolderSearch();
+    return folderSearch.subscribe(takeFolderSearch);
+  }, [view]);
+  // ほかから開くよう頼まれたファイル（右サイドバーへの頼み。チャットの返答のファイルのチップなど）: エクスプローラーでそのファイルを選び（行があればその行へ）、
+  // 上のフォルダを開く（頼みは右サイドバーが片付けるので、同じファイルをもう一度押しても開ける）
   const revealOpenFile = useEffectEvent((path: string, line: number | undefined) => {
     setOpenFolders((prev) => new Set([...prev, ...parentFolders(path)]));
     void setSelected(line ? { path, line } : { path }, true);
-    navigate({ name: "project", id: projectId, tab: "files" }, { replace: true });
   });
   useEffect(() => {
     if (openFile) revealOpenFile(openFile.path, openFile.line);
@@ -194,10 +205,10 @@ export function EditorTab({
       ops={fileOps}
       root={worktree ?? repoPath}
       explorer={view === "files"}
-      // フォルダーの右クリックの「フォルダー内を検索」: 含めるファイルをそのフォルダーにして、検索タブへ
+      // フォルダーの右クリックの「フォルダー内を検索」: 含めるファイルをそのフォルダーにして、右サイドバーの検索へ
       onFindInFolder={(folder) => {
-        search.findInFolder(folder);
-        navigate({ name: "project", id: projectId, tab: "search" });
+        folderSearch.ask({ projectId, folder });
+        open({ kind: "projectView", projectId, view: "search" });
       }}
       // 右クリックの「新しいタブで開く」（変更の一覧からなら、そのまとまりの差分）
       openTab={(path, staged) => void setSelected(staged === undefined ? { path } : changeSelection(git, { path, staged }), true)}

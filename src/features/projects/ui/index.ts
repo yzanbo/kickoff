@@ -1,8 +1,8 @@
 // projects の画面の口（ほかの機能から読むもの）
 import { storage } from "./storage";
 
-export { trySideOpen } from "./rightSidebar/sideOpenRequests";
-export { isSideViewShown, showSideView } from "./rightSidebar/sideView";
+export { openSideView } from "./rightSidebar/sideOpenRequests";
+export { shownSideView } from "./rightSidebar/sideView";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";
 export { reorderableIds } from "./projectOrder";
 export { ProjectPickFlyout } from "./ProjectPickFlyout";

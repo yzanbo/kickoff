@@ -9,7 +9,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { panelKey, setPanelOpen } from "@/features/panel/ui";
 import { allProjectViewGroups, availableProjectViews, projectViewOf } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
-import { useProjectTabOrder } from "@/features/projects/ui/page/useProjectTabOrder";
+import { useProjectTabOrder } from "./useProjectTabOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { railGroupsOf } from "./railGroups";
@@ -17,19 +17,19 @@ import { showSideView, useSideView, type SideView } from "./sideView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 
 /**
- * プロジェクトのタブのまとまり（真ん中に置ける画面の表。並べ替えの全体）と、列のまとまり（そこから右サイドバーに置けないボード・チャットを除いたもの）、
- * 右サイドバーだけの画面（ブラウザ。並べ替えずにいつも先頭）
+ * 列の並べ替えの全体のまとまり（右サイドバーに置ける画面。共通でも絞らない）と、列のまとまり（そこからこのプロジェクトで出せる画面だけ）、
+ * いつも先頭の画面（ブラウザ = keepAlive。並べ替えない）
  */
 function useRailGroups(common: boolean) {
   return useMemo(() => {
     // 列は出せる画面だけ（共通はノート・ゴミ箱）。全体のまとまりは並べ替えを覚えるためのもので、共通でも絞らない
     const side = availableProjectViews("rightSidebar", common);
     const all = allProjectViewGroups().map((g) => ({ ...g, tabs: g.tabs.map(({ tab, def }) => ({ tab, label: def.label, tip: def.tip, icon: def.icon })) }));
-    return { all, rail: railGroupsOf<LucideIcon>(all, (tab) => side.some((v) => v.id === tab)), own: side.filter((v) => !v.places.includes("center")) };
+    return { all, rail: railGroupsOf<LucideIcon>(all, (tab) => side.some((v) => v.id === tab)), own: side.filter((v) => v.keepAlive) };
   }, [common]);
 }
 
-/** 列のアイコン 1 つ（プロジェクトの縦のタブと同じ .tab の見た目。押すとその中身で開く） */
+/** 列のアイコン 1 つ（.tab の見た目。押すとその中身で開く） */
 function RailTab({
   label,
   icon,
@@ -57,8 +57,8 @@ function RailTab({
 
 /**
  * 右サイドバーの右端のアイコンの列（VS Code のアクティビティバーと同じ形）。
- * ブラウザが先頭で、その下はプロジェクトの縦のタブと同じまとまり・同じ見た目（.project-tab-group。2 つ以上のまとまりは薄い地でつなぎ、上のつまみで
- * まとまりごと動かす）。ドラッグで並べ替えられ、並びはプロジェクトのタブと共通（useProjectTabOrder の all で全体の並びに戻して覚える）。
+ * ブラウザが先頭で、その下は画面のまとまり（.project-tab-group。2 つ以上のまとまりは薄い地でつなぎ、上のつまみで
+ * まとまりごと動かす）。ドラッグで並べ替えられる（共通では一部の画面だけなので、useProjectTabOrder の all で全体の並びに戻して覚える）。
  * 右サイドバーを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
  * 右サイドバーを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上の右サイドバーのボタンの ▾）。
  * 右クリック・⇧クリックは、その画面だけを新しいウィンドウで開く（viewWindow.ts）。

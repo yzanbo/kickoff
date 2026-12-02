@@ -10,9 +10,9 @@ import { useSideWorktree } from "./useSideWorktree";
 import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLeave";
 
 /**
- * 右サイドバーの中身 1 つ（プロジェクトのタブと同じ画面をそのまま描く。ProjectViewHost）。
+ * 右サイドバーの中身 1 つ（画面の表の画面をそのまま描く。ProjectViewHost）。
  * 作業場所に付く画面（ファイル・検索・変更・履歴・DB）は、真ん中に開いているチャットの作業場所に付いていく（useSideWorktree）。開いたファイルのタブは作業場所ごとに覚える。
- * 真ん中のプロジェクトのタブとは別の状態にする（ノート・ファイルのタブの欄は、右サイドバーだけの範囲。画面の部品が place から決める）。
+ * ノート・ファイルのタブの欄は、右サイドバーだけの範囲（画面の部品が place から決める）。
  * ほかから開くよう頼まれたファイル・ノート（sideOpenRequests）は 1 回だけ渡す
  */
 export function SideViewContent({ project, def, frame, windowed }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean }) {
@@ -42,8 +42,7 @@ export function SideViewContent({ project, def, frame, windowed }: { project: Pr
         setWorktree: (path) => setWorktree(path ?? undefined),
         stale: false,
         openFile,
-        openNote: note?.path,
-        openNoteLine: note?.line,
+        openNote: note && { projectId: note.projectId, area: note.area, path: note.path, ...(note.line ? { line: note.line } : {}) },
         takeRequest: () => takeSideOpenRequest(projectId),
         frame,
         ...(windowed ? { windowed } : {}),

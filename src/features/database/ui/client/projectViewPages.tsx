@@ -5,11 +5,10 @@ import { DbMenuItems } from "@/features/database/ui/connection/DbMenuItems";
 import { LazyDatabaseClient } from "./LazyDatabaseClient";
 
 /**
- * SQLite のファイルは、見ている作業場所の中を開く。開いているタブ・木の開き具合は置き場所ごとに覚える（真ん中 = プロジェクト、右サイドバー = プロジェクトの右サイドバー、
- * チャットの右の欄 = チャット。右の欄は別ウィンドウと同じ。右サイドバーの DB だけの別ウィンドウは右サイドバーと別）。右サイドバーは作業場所を変えたら初めから
+ * SQLite のファイルは、見ている作業場所の中を開く。開いているタブ・木の開き具合は置き場所ごとに覚える（右サイドバー = プロジェクトの右サイドバー、
+ * チャットの右の欄 = チャット。右の欄は別ウィンドウと同じ。右サイドバーの DB だけの別ウィンドウは右サイドバーと別）。作業場所を変えたら初めから
  */
 export function DatabaseViewPage({ place, project, chatId, worktree, windowed }: ProjectViewContext) {
-  if (place === "center") return <LazyDatabaseClient key={project.id} projectId={project.id} surface={{ kind: "project", projectId: project.id }} worktree={worktree} />;
   return <LazyDatabaseClient key={worktree ?? ""} projectId={project.id} surface={place === "rightSidebar" ? { kind: windowed ? "window" : "side", projectId: project.id } : { kind: "chat", chatId: chatId ?? 0 }} worktree={worktree} />;
 }
 

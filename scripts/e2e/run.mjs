@@ -9,7 +9,7 @@
 // コミットのフックには入れない（遅く、画面の動きで揺れうるため）。段ごとに手で流す
 import fs from "node:fs";
 import path from "node:path";
-import { api, cdpPort, connectPage, press, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
+import { api, cdpPort, connectPage, press, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";
 import { fixedClockSource } from "../devtools/clock.mjs";
 import { FIXTURE, readFixture } from "../devtools/fixture.mjs";
 
@@ -41,6 +41,15 @@ function makeContext(page, fixture, scripts) {
     api: (method, route, body) => api(method, route, body, { port: FIXTURE.api, dataDir: FIXTURE.dataDir }),
     /** 保存を空にして（local だけを置き）hash の画面を読み込み直す */
     open: (hash, local = {}) => resetPage(page, { local, hash, clearSession: true }),
+    /**
+     * 保存を空にしてプロジェクトの画面を読み込み直し、右サイドバーでその画面を見せる（ボード・チャット以外の画面はどれも右サイドバーで開く）。
+     * request でファイル・ノートを開く（画面の口 openSideView をそのまま呼ぶ。開発版は同じ URL のモジュールが同じ実体）
+     */
+    openSide: async (projectId, view, request = null) => {
+      await resetPage(page, { local: {}, hash: `#/projects/${projectId}`, clearSession: true });
+      const module = rendererModule("src/features/projects/ui/rightSidebar/sideOpenRequests.ts");
+      await page.evaluate(`(async () => { (await import(${JSON.stringify(module)})).openSideView(${projectId}, ${JSON.stringify(view)}, ${JSON.stringify(request)}); return 1; })()`);
+    },
     press: (key, modifiers) => press(page, key, modifiers),
     eval: (expr) => page.evaluate(expr),
     waitFor: (expr, label, opts) => waitFor(page, expr, label, opts),

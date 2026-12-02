@@ -18,23 +18,9 @@ test("parse: ハッシュを画面に読む（タブなしはボード、知ら�
   assert.deepEqual(parse("#/projects/3/unknown"), { name: "project", id: 3, tab: "board" });
 });
 
-test("parse: ファイルタブで開くファイル（ファイルタブでだけ読む。行は 1 以上の整数だけ）", () => {
-  assert.deepEqual(parse("#/projects/3/files?file=src%2Fa.ts&line=12&worktree=%2Fw%2Fx"), {
-    name: "project",
-    id: 3,
-    tab: "files",
-    file: { path: "src/a.ts", line: 12, worktree: "/w/x" },
-  });
-  assert.deepEqual(parse("#/projects/3/files?file=a.ts&line=0"), { name: "project", id: 3, tab: "files", file: { path: "a.ts" } });
-  assert.deepEqual(parse("#/projects/3/files?line=4"), { name: "project", id: 3, tab: "files" });
-  assert.deepEqual(parse("#/projects/3/search"), { name: "project", id: 3, tab: "search" });
-  assert.deepEqual(parse("#/projects/3/history?file=a.ts"), { name: "project", id: 3, tab: "history" });
-  // 開くノートはノートのタブでだけ読む
-  assert.deepEqual(parse("#/projects/3/changes?note=a.md"), { name: "project", id: 3, tab: "changes" });
-  // ノートで移る行は、開くノートがあるときだけ（0・数でないものは付けない）
-  assert.deepEqual(parse("#/projects/3/notes?note=a.md&line=7"), { name: "project", id: 3, tab: "notes", note: "a.md", noteLine: 7 });
-  assert.deepEqual(parse("#/projects/3/notes?note=a.md&line=0"), { name: "project", id: 3, tab: "notes", note: "a.md" });
-  assert.deepEqual(parse("#/projects/3/notes?line=7"), { name: "project", id: 3, tab: "notes" });
+test("parse: クエリは読まない（開くファイル・ノートは URL で渡さない）", () => {
+  assert.deepEqual(parse("#/projects/3/files?file=src%2Fa.ts&line=12"), { name: "project", id: 3, tab: "files" });
+  assert.deepEqual(parse("#/projects/3/notes?note=a.md&line=7"), { name: "project", id: 3, tab: "notes" });
 });
 
 test("parse: 新しいチャットとチャット（focus は 0 なら付けない）", () => {
@@ -52,14 +38,10 @@ test("href と parse の往復: 画面 → URL → 画面で同じになる", ()
     { name: "project", id: 1, tab: "board" },
     { name: "project", id: 1, tab: "changes" },
     { name: "project", id: 1, tab: "history" },
-    { name: "project", id: 1, tab: "files", file: { path: "src/a b.ts", line: 3, worktree: "/x/app-worktrees/w" } },
-    { name: "project", id: 1, tab: "files", file: { path: "README.md" } },
     { name: "project", id: 1, tab: "files" },
     { name: "project", id: 1, tab: "search" },
     { name: "project", id: 1, tab: "notes" },
     { name: "project", id: 1, tab: "chats" },
-    { name: "project", id: 1, tab: "notes", note: "設計/DB の方針.md" },
-    { name: "project", id: 1, tab: "notes", note: "設計/DB の方針.md", noteLine: 12 },
     { name: "newChat", projectId: 2, group: 4 },
     { name: "newChat", projectId: 2, worktree: "/x/app-worktrees/feature-a b" },
     { name: "newChat", projectId: 2, group: 4, worktree: "/x/app-worktrees/w" },
@@ -81,10 +63,7 @@ test("routeProjectId: プロジェクトの画面・新しいチャット・チ�
   assert.equal(routeProjectId({ name: "allProjects" }), null);
 });
 
-test("lastingRoute: 起動したときに開く画面として覚えるのは、一度きりの指定（開くファイル・ノート・強調する発言）を外した形", () => {
-  assert.equal(href(lastingRoute(parse("#/projects/3/files?file=src%2Fa.ts&line=4"))), "#/projects/3/files");
-  assert.equal(href(lastingRoute(parse("#/projects/3/notes?note=a.md"))), "#/projects/3/notes");
-  assert.equal(href(lastingRoute(parse("#/projects/3/notes?note=a.md&line=4"))), "#/projects/3/notes");
+test("lastingRoute: 起動したときに開く画面として覚えるのは、一度きりの指定（強調する発言）を外した形", () => {
   assert.equal(href(lastingRoute(parse("#/projects/3/chats/9?event=12"))), "#/projects/3/chats/9");
   assert.equal(href(lastingRoute(parse("#/projects/3/changes"))), "#/projects/3/changes");
   assert.equal(href(lastingRoute(parse("#/projects/3/new?group=2"))), "#/projects/3/new?group=2");

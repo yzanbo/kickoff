@@ -82,7 +82,7 @@ export function NoteChip({ projectId, chatId, onAttach }: { projectId: number; c
               openTarget({ kind: "projectView", projectId: projectId, view: "notes" });
             }}
           >
-            ノートのタブを開く
+            右サイドバーでノートを開く
           </button>
         </>
       )}

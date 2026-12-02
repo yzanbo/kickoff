@@ -60,7 +60,7 @@ export function NoteView({
   onRenamed,
   onOpenNote,
   attachTo = null,
-  onOpenInNoteTab,
+  onOpenInSidebar,
 }: {
   projectId: number;
   area: NoteArea;
@@ -69,8 +69,8 @@ export function NoteView({
   onRenamed: (path: string) => void;
   onOpenNote: (path: string) => void;
   attachTo?: number | null;
-  /** あれば見出しに「ノートのタブで開く」（DB クライアントの手順ノートのタブ） */
-  onOpenInNoteTab?: () => void;
+  /** あれば見出しに「右サイドバーのノートで開く」（DB クライアントの手順ノートのタブ） */
+  onOpenInSidebar?: () => void;
 }) {
   const doc = useNoteDocument(projectId, area, path);
   const aiHidden = area === "ai_hidden";
@@ -156,7 +156,7 @@ export function NoteView({
         {withChat && (
           <NoteChatToggle open={chatOpen} quickHidden={layout.quickHidden} onOpenChange={setChatOpen} onQuickHiddenChange={layout.setQuickHidden} />
         )}
-        {onOpenInNoteTab && <IconButton icon={StickyNote} label="ノートのタブで開く" title="このノートをプロジェクトの「ノート」タブで開きます" onClick={onOpenInNoteTab} />}
+        {onOpenInSidebar && <IconButton icon={StickyNote} label="右サイドバーのノートで開く" title="このノートを右サイドバーのノートで開きます" onClick={onOpenInSidebar} />}
         {/* 右の欄のタブのときだけ、右端に「別ウィンドウで開く」 */}
         <PopOutTabButton />
       </header>

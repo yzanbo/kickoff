@@ -1,6 +1,6 @@
 # Docker（`features/docker`）
 
-プロジェクトの「Docker」タブ。compose のサービスの一覧・操作・ログ・シェル。
+右サイドバーの「Docker」。compose のサービスの一覧・操作・ログ・シェル。
 
 ## 地図
 
@@ -31,7 +31,7 @@
 - AI の守りが見る様子は時間で打ち切り、答えなければ通す側に倒す。
 - 「見ています」は 20 秒ごと（コアは 45 秒届かなければ `docker events` を止める）。重なった取り直しは 1 回にまとめる。
 - ログはつなぎ直したら持っている行を捨てる（コアが最新の 500 行から送り直す）。読み返している間は古い行を捨てない。エラー・警告は行の文字で見分ける（標準出力か標準エラーかは使わない）。
-- ログの色は土台の `ansi/`（`ansiSpans`・`AnsiText`）。CI のタブのログも使う（変えたら CI のログも見る）。
+- ログの色は土台の `ansi/`（`ansiSpans`・`AnsiText`）。CI のログも使う（変えたら CI のログも見る）。
 - 操作の前後・docker events の変化では、覚えた一覧のもとを捨ててから `docker_changed` を出す（`createDocker` の `changed`）。
 - 受け口は `@shared/docker/contract.ts`（`…/docker/db` は database）。events の貸し出しは土台の `Lease`。
 - テストは `core/routes.test.ts`・database の `routes.dockerDb.test.ts`（`dockerFake`）・`core/actions.test.ts`。

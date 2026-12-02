@@ -21,6 +21,5 @@ export function panelScreen(key: string): Route | undefined {
   // ノートのタブの右の欄の "all" は全ノートの画面のもの
   if (at.scope === "all") return at.surface === "notes" ? { name: "allNotes" } : { name: "allProjects" };
   if (typeof at.scope !== "number") return undefined;
-  if (at.surface === "notes") return { name: "project", id: at.scope, tab: "notes" };
   return { name: "project", id: at.scope, tab: at.surface === "kanban" ? "chats" : "board" };
 }

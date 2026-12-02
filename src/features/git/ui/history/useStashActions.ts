@@ -1,4 +1,4 @@
-import { navigate } from "@/foundation/ui/navigation/router";
+import { open } from "@/foundation/ui/navigation/open";
 import { alert, choose, confirm, prompt } from "@/foundation/ui/kit/ask";
 import type { BranchActions } from "./useBranchActions";
 import { fileList } from "./branchActionUi";
@@ -22,7 +22,7 @@ export function useStashActions(projectId: number, branch: BranchActions, log: G
         { value: "resolve", label: "変更タブで解決する", primary: true },
       ],
     }).then((r) => r?.value ?? null);
-    if (picked === "resolve") navigate({ name: "project", id: projectId, tab: "changes" });
+    if (picked === "resolve") open({ kind: "projectView", projectId, view: "changes" });
   };
 
   /** 退避の表示名（メッセージ。なければ名前） */

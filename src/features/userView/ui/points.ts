@@ -1,6 +1,6 @@
 // パネルのタブの中身を AI に説明する口（get_user_view）: タブの種類の持ち主が ui/contributes.ts で userViewTabs.item(describeTab(kind, describe)) を出す。
 // 別ウィンドウの中身も、説明を持ち主が決める種類（ノート）は userViewPopouts.item(describePopout(kind, describe)) で出す。
-// 説明の形を作る補助（エディタ・ノート）は、パネルのタブと別ウィンドウ・プロジェクトのタブで共通。プロジェクトの画面（DB・GitHub）の中身は持ち主が土台の viewDescribers に出す
+// 説明の形を作る補助（エディタ・ノート）は、パネルのタブと別ウィンドウ・右サイドバーの画面で共通。プロジェクトの画面（DB・GitHub）の中身は持ち主が土台の viewDescribers に出す
 import { USER_VIEW_TEXT_MAX, type UserViewTab } from "@shared/userView/types";
 import { definePoint } from "@/foundation/ui/points";
 import { describeView, type ViewAt } from "@/foundation/ui/shell/viewDescribers";

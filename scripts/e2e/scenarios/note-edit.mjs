@@ -1,4 +1,4 @@
-// ノート（決まったデータの todo.md）を開いて終わりに 1 行書き、⌘S で保存すると、保存の印が「保存済み」に戻り、API で読んだ中身が変わっている。最後に中身を元に戻す
+// 右サイドバーのノートで、ノート（決まったデータの todo.md）を開いて終わりに 1 行書き、⌘S で保存すると、保存の印が「保存済み」に戻り、API で読んだ中身が変わっている。最後に中身を元に戻す
 import assert from "node:assert/strict";
 
 const NOTE = "todo.md";
@@ -11,7 +11,7 @@ export default {
   async setup(ctx) {
     const { alpha } = ctx.fixture.projects;
     ctx.state.original = (await ctx.api("GET", `/api/projects/${alpha}/note?path=${encodeURIComponent(NOTE)}`)).content;
-    await ctx.open(`#/projects/${alpha}/notes?note=${encodeURIComponent(NOTE)}`);
+    await ctx.openSide(alpha, "notes", { kind: "note", projectId: alpha, area: "notes", path: NOTE });
     await ctx.waitFor(`${STATUS} === "保存済み" && document.querySelector(".cm-content")`, "ノートが開く");
   },
   async act(ctx) {

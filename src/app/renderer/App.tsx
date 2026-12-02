@@ -86,9 +86,6 @@ export function App() {
               id={route.name === "project" ? route.id : route.projectId}
               tab={route.name === "project" ? route.tab : "chats"}
               focus={route.name === "project" ? undefined : route}
-              openFile={route.name === "project" ? route.file : undefined}
-              openNote={route.name === "project" ? route.note : undefined}
-              openNoteLine={route.name === "project" ? route.noteLine : undefined}
             />
           ) : route.name === "allNotes" ? (
             <AllNotesPage />

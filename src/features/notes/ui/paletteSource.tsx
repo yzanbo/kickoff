@@ -8,7 +8,7 @@ import { useKeyedStores } from "@/foundation/ui/store/useStore";
 import { useProjects } from "@/features/projects/ui";
 import type { Project } from "@shared/projects/types";
 import { noteOwnerName } from "./commonNotes";
-import { showInNoteTab } from "./openNote";
+import { showNote } from "./openNote";
 import type { PaletteItem } from "@/features/palette/ui";
 import { useAiHiddenNotes } from "./aiHiddenNotes";
 import { noteHitRow, paletteNoteRows, type PaletteNoteRow } from "./paletteNoteModel";
@@ -35,8 +35,8 @@ export function usePaletteNotes(enabled: boolean): readonly PaletteItem[] {
 const NONE: readonly PaletteItem[] = [];
 
 /**
- * ⌘K の行（押したときの開き方: AI の open_note・ノートのリンクと同じ口 showInNoteTab。ふつうはそのプロジェクトのノートのタブへ移り、
- * 見えないプロジェクト（共通のノート）はいま見ているプロジェクトのノートのタブ、全ノートの画面を見ていればその中。AI に見せないノートはその置き場として開く）
+ * ⌘K の行（押したときの開き方: AI の open_note・ノートのリンクと同じ口 showNote。ふつうはそのプロジェクトの右サイドバーのノート、
+ * 見えないプロジェクト（共通のノート）はいま見ているプロジェクトの右サイドバー、全ノートの画面を見ていればその中。AI に見せないノートはその置き場として開く）
  */
 function itemOf(row: PaletteNoteRow, label: PaletteItem["label"]): PaletteItem {
   return {
@@ -45,7 +45,7 @@ function itemOf(row: PaletteNoteRow, label: PaletteItem["label"]): PaletteItem {
     text: row.text,
     hint: row.hint,
     icon: noteIcon(row.area, row.path),
-    run: () => showInNoteTab(row.projectId, row.path, { line: row.line, area: row.area }),
+    run: () => showNote(row.projectId, row.path, { line: row.line, area: row.area }),
   };
 }
 

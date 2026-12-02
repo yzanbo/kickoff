@@ -10,7 +10,7 @@
 // 記録は npm run fixture:seed で作り直して起動した直後に取る（通しの確かめは DB の接続の最後に使った時刻などをコアに残す）
 import fs from "node:fs";
 import path from "node:path";
-import { STORAGE_IMPORTS, cdpPort, connectPage, press, resetPage, sleep, withSavedStorage } from "./cdp.mjs";
+import { STORAGE_IMPORTS, cdpPort, connectPage, press, rendererModule, resetPage, sleep, withSavedStorage } from "./cdp.mjs";
 import { fixedClockSource } from "./clock.mjs";
 import { FIXTURE, readFixture } from "./fixture.mjs";
 import { SEMANTIC_JS, diffSemantic, formatSemantic, formatSemanticDiff } from "./semantic.mjs";
@@ -20,9 +20,17 @@ const RECORDS_DIR = path.resolve("test-records/ui");
 const STYLES_DIR = path.resolve(".snapshots");
 const THEMES = ["dark", "light"];
 
+/** 右サイドバーでその画面を見せた、プロジェクト alpha の画面（ボード・チャット以外の画面はどれも右サイドバーで開く。画面の口 openSideView を呼ぶ） */
+const sideScreen = (name, title, view) => ({
+  name,
+  title,
+  hash: (f) => `#/projects/${f.projects.alpha}`,
+  pre: (f) => `(await import(${JSON.stringify(rendererModule("src/features/projects/ui/rightSidebar/sideOpenRequests.ts"))})).openSideView(${f.projects.alpha}, ${JSON.stringify(view)});`,
+});
+
 /**
  * 記録する画面。hash は fixture.json の ID から作る。keys: 読み込んだあとに押すキー（⌘ つき）。
- * pre: 読み込んだあとに画面で流す文（画面のモジュールは開発の Vite から import する）
+ * pre: 読み込んだあとに画面で流す文（fixture.json から作る関数でもよい。画面のモジュールは開発の Vite から import する）
  */
 export const SCREENS = [
   { name: "all-projects", title: "全プロジェクトのボード", hash: () => "#/" },
@@ -30,11 +38,11 @@ export const SCREENS = [
   { name: "long-chat", title: "長いチャット", hash: (f) => `#/projects/${f.projects.alpha}/chats/${f.chats.long}` },
   { name: "parent-chat", title: "子チャットのある親チャット", hash: (f) => `#/projects/${f.projects.alpha}/chats/${f.chats.parent}` },
   { name: "queued-chat", title: "送信待ちのあるチャット", hash: (f) => `#/projects/${f.projects.alpha}/chats/${f.chats.queued}` },
-  { name: "files", title: "ファイル", hash: (f) => `#/projects/${f.projects.alpha}/files` },
-  { name: "changes", title: "変更", hash: (f) => `#/projects/${f.projects.alpha}/changes` },
-  { name: "history", title: "履歴", hash: (f) => `#/projects/${f.projects.alpha}/history` },
-  { name: "notes", title: "ノート", hash: (f) => `#/projects/${f.projects.alpha}/notes` },
-  { name: "db", title: "DB", hash: (f) => `#/projects/${f.projects.alpha}/db` },
+  sideScreen("files", "ファイル", "files"),
+  sideScreen("changes", "変更", "changes"),
+  sideScreen("history", "履歴", "history"),
+  sideScreen("notes", "ノート", "notes"),
+  sideScreen("db", "DB", "db"),
   { name: "settings", title: "設定", hash: (f) => `#/projects/${f.projects.alpha}`, keys: [","] },
   { name: "palette", title: "パレット", hash: (f) => `#/projects/${f.projects.alpha}`, keys: ["k"] },
   // 初めて開くとサイドバーのビュー「標準」（グループ別）が当たるので、当たってから（選んだビューを覚えてから）まとめ方だけを作業場所別に替える
@@ -73,7 +81,8 @@ async function settledSemantic(page, { quietMs = 1000, timeoutMs = 20000 } = {})
 /** 1 つの画面を 1 つのテーマで開いて記録する */
 async function takeScreen(page, screen, theme, fixture, { name }) {
   await resetPage(page, { local: { "kickoff:shell:theme": theme }, hash: screen.hash(fixture), clearSession: true });
-  if (screen.pre) await page.evaluate(`(async () => { ${screen.pre} })()`);
+  const pre = typeof screen.pre === "function" ? screen.pre(fixture) : screen.pre;
+  if (pre) await page.evaluate(`(async () => { ${pre} })()`);
   for (const key of screen.keys ?? []) await press(page, key, { meta: true });
   const semantic = await settledSemantic(page);
   const file = `${screen.name}.${theme}`;

@@ -25,7 +25,7 @@ function routerConfig(): RouterConfig {
   return config;
 }
 
-/** ファイルタブで開くファイル（チャットの返答のファイルのチップから。worktree はワークツリーのフォルダ、なければ本体） */
+/** 開くファイル（チャットの返答のファイルのチップから右サイドバーへ頼む。worktree はワークツリーのフォルダ、なければ本体） */
 export interface FileTarget {
   path: string;
   line?: number;
@@ -37,11 +37,8 @@ export type Route =
   | { name: "allProjects" }
   /** 全ノート（どのプロジェクトにも属さないノートと、プロジェクトごとのノートを欄に並べた画面。URL は #/notes） */
   | { name: "allNotes" }
-  /**
-   * file: ファイルタブで開くファイル（開いたら URL から外す）。note: ノートのタブで開くノート（ノートのフォルダからの相対パス。開いたら URL から外す）。
-   * noteLine: そのノートで移る行（⌘K の「ノート内の文言」から。URL は ?line=）
-   */
-  | { name: "project"; id: number; tab: ProjectViewId; file?: FileTarget; note?: string; noteLine?: number }
+  /** tab: 真ん中の画面（ボード・チャット） */
+  | { name: "project"; id: number; tab: ProjectViewId }
   /** group・worktree: 始めるグループ・作業場所のワークツリーのフォルダ（チャットの右クリックの「新しいチャット」。同じグループ・作業場所で始める） */
   | { name: "newChat"; projectId: number; group?: number; worktree?: string }
   /** focus: 検索結果から開いたとき、スクロールして強調する発言（イベント ID） */
@@ -75,35 +72,10 @@ export function parse(hash: string): Route {
   const project = path.match(/^\/projects\/(\d+)(?:\/([a-z]+))?$/);
   if (project) {
     const { projectViews, defaultView } = routerConfig();
-    const named = projectViews.includes(project[2] ?? "") ? project[2]! : defaultView;
-    // 開くファイルはファイルタブでだけ読む
-    const file = named === "files" ? parseFileTarget(params) : undefined;
-    const tab = file ? "files" : named;
-    const note = tab === "notes" ? params.get("note") : null;
-    const noteLine = Number(params.get("line"));
-    return {
-      name: "project",
-      id: Number(project[1]),
-      tab,
-      ...(file ? { file } : {}),
-      ...(note ? { note } : {}),
-      ...(note && Number.isInteger(noteLine) && noteLine > 0 ? { noteLine } : {}),
-    };
+    const tab = projectViews.includes(project[2] ?? "") ? project[2]! : defaultView;
+    return { name: "project", id: Number(project[1]), tab };
   }
   return { name: "allProjects" };
-}
-
-/** ファイルタブで開くファイル（?file=&line=&worktree=。file がなければ undefined） */
-function parseFileTarget(params: URLSearchParams): FileTarget | undefined {
-  const path = params.get("file");
-  if (!path) return undefined;
-  const line = Number(params.get("line"));
-  const worktree = params.get("worktree");
-  return { path, ...(Number.isInteger(line) && line > 0 ? { line } : {}), ...(worktree ? { worktree } : {}) };
-}
-
-function fileQuery({ path, line, worktree }: FileTarget): string {
-  return `?${new URLSearchParams({ file: path, ...(line ? { line: String(line) } : {}), ...(worktree ? { worktree } : {}) })}`;
 }
 
 /**
@@ -132,9 +104,8 @@ export function useHashRoute(onChange?: (route: Route, replace: boolean) => void
   return route;
 }
 
-/** 覚えておく形（開いたら URL から外す一度きりのもの: 開くファイル・ノート・強調する発言は外す） */
+/** 覚えておく形（一度きりのもの: 強調する発言は外す） */
 export function lastingRoute(route: Route): Route {
-  if (route.name === "project") return { name: "project", id: route.id, tab: route.tab };
   if (route.name === "chat") return { name: "chat", projectId: route.projectId, chatId: route.chatId };
   return route;
 }
@@ -158,9 +129,6 @@ export function href(route: Route): string {
   switch (route.name) {
     case "project":
       if (route.tab === routerConfig().defaultView) return `#/projects/${route.id}`;
-      if (route.tab === "files") return `#/projects/${route.id}/files${route.file ? fileQuery(route.file) : ""}`;
-      if (route.tab === "notes")
-        return `#/projects/${route.id}/notes${route.note ? `?${new URLSearchParams({ note: route.note, ...(route.noteLine ? { line: String(route.noteLine) } : {}) })}` : ""}`;
       return `#/projects/${route.id}/${route.tab}`;
     case "newChat": {
       const query = new URLSearchParams({ ...(route.group ? { group: String(route.group) } : {}), ...(route.worktree ? { worktree: route.worktree } : {}) }).toString();

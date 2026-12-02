@@ -1,6 +1,6 @@
 # GitHub と CI（`features/github`）
 
-プロジェクトの「GitHub」タブ（issue・PR）と右の欄の GitHub のタブ、「CI」タブ、PR の知らせ。
+右サイドバーの「GitHub」（issue・PR）と「CI」、PR の知らせ。
 
 ## 地図
 
@@ -16,17 +16,17 @@
 | `ui/githubHandoff.ts`・`githubPrompt.ts` | AI に渡す |
 | `ui/MergeDialog`・`githubCheckout.ts`・`GitHubReview.tsx` | 書く（マージ・チェックアウト・レビュー） |
 | `ui/githubRefresh.ts` | 取り直しの間隔 |
-| `ui/ci/`・`ui/prNotice/` | CI のタブ・PR の知らせ。ほかの機能が開くのは行き先 `githubItem`・`ciRun`（`ui/openTargets.ts`） |
+| `ui/ci/`・`ui/prNotice/` | CI の画面・PR の知らせ。ほかの機能が開くのは行き先 `githubItem`・`ciRun`（`ui/openTargets.ts`） |
 
 ## 決まり
 
-- この Mac のアプリの中だけ（`window.kickoff`）。ブラウザ・スマホではタブも右の欄の項目も出さない（CI も同じ）。GitHub・CI の口は端末に開かない。
+- この Mac のアプリの中だけ（`window.kickoff`）。ブラウザ・スマホでは出さない（CI も同じ）。GitHub・CI の口は端末に開かない。
 - 中身は DB に持たない（一覧は ETag で聞き直す）。書いたらそのプロジェクトの覚えを捨てる。本文の画像は連携先のリポジトリの中だけを取る。
 - 絞り込みと開いているものはプロジェクトごとに覚え、タブと右の欄で同じ値（`github:filters`・`github:selected`）。
 - AI に渡すのは入力欄に入れるだけ。札は外から来た中身（`uploadsApi.capture`）。選んだ文は引用にして札にしない。
 - 書くボタンは GitHub が許すときだけ出す（`viewer`・`can_*`）。マージはいつも確認し、見ていた `head_sha` で頼む。
 - ダイアログは `openNewIssue`・`openMergeDialog`（土台の `openDialog`。タブの外からも開ける）。
-- 2 欄は土台の `ListDetail`（中身の最小の幅 `DETAIL_MIN_WIDTH`）。CI の行は GitHub タブのクラス（CI だけのものは `ui/ci/` の部品の隣）。ログの色は土台の `AnsiText`。
+- 2 欄は土台の `ListDetail`（中身の最小の幅 `DETAIL_MIN_WIDTH`）。CI の行は GitHub の画面のクラス（CI だけのものは `ui/ci/` の部品の隣）。ログの色は土台の `AnsiText`。
 
 ## 落とし穴
 

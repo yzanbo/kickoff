@@ -8,10 +8,10 @@ import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import type { FileTarget, ReopenRoute } from "@/foundation/ui/navigation/router";
 import type { PanelFrame } from "@/features/panel/ui";
 import { shownInCommon } from "@/features/settings/ui";
-import type { TabGroup } from "./page/tabOrder";
+import type { TabGroup } from "./rightSidebar/tabOrder";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 
-/** 画面を置く場所（真ん中のタブ・右サイドバー・チャットの右の欄） */
+/** 画面を置く場所（真ん中 = ボード・チャット・右サイドバー・チャットの右の欄） */
 export type ProjectViewPlace = "center" | "rightSidebar" | "chatSide";
 
 /** タブの列のまとまり（同じまとまりは薄い地でつなぎ、外へはまとまりごと動かす） */
@@ -39,14 +39,13 @@ export interface ProjectViewContext {
   /** 見ている作業場所（null = 本体） */
   worktree: string | null;
   setWorktree(path: string | null): void;
-  /** 別のプロジェクトを読み込んでいる途中（URL で来たノート・ファイルを渡さない） */
+  /** 別のプロジェクトを読み込んでいる途中（URL で来たチャットを渡さない） */
   stale: boolean;
-  /** 真ん中のチャットの URL（ボード・チャットだけ） */
+  /** 真ん中のチャットの URL（チャットだけ） */
   focus?: ReopenRoute;
-  /** ほかから開くよう頼まれたファイル・ノート（1 回だけ） */
+  /** 右サイドバーで開くよう頼まれたファイル・ノート（1 回だけ。ノートの projectId はノートのプロジェクト、area は notes の置き場の名前） */
   openFile?: FileTarget;
-  openNote?: string;
-  openNoteLine?: number;
+  openNote?: { projectId: number; area: string; path: string; line?: number };
   /** 頼まれたファイル・ノートを開いたら呼ぶ（右サイドバーの頼みを片付ける） */
   takeRequest?(): void;
   /** チャットの右の欄のとき、どのチャットの右の欄か */
@@ -122,7 +121,7 @@ export const projectViews = definePoint<ProjectViewDef>("projectViews", { key: (
 
 /**
  * このウィンドウ・このプロジェクトで出せる画面か（この Mac のアプリの外では desktopOnly を、共通では common を付けていない画面を出さない）。
- * 画面を並べる所（真ん中のタブ・右サイドバー・チャットの右の欄）はどこもこれで絞る
+ * 画面を並べる所（真ん中の切り替え・右サイドバー・チャットの右の欄）はどこもこれで絞る
  */
 export const canShowProjectView = (v: ProjectViewDef, common: boolean): boolean => (!v.desktopOnly || inDesktopApp()) && shownInCommon(v, common);
 
@@ -132,7 +131,7 @@ export const availableProjectViews = (place: ProjectViewPlace, common: boolean):
 
 export const projectViewOf = (id: string): ProjectViewDef | undefined => projectViews.items().find((v) => v.id === id);
 
-/** 並べ替えのまとまり（タブの列・右サイドバーの列。tab は画面の名前） */
+/** 並べ替えのまとまり（右サイドバーの列。tab は画面の名前） */
 export interface ProjectViewTabGroup extends TabGroup<ProjectViewTab> {
   label: string;
 }
@@ -152,8 +151,11 @@ export function projectViewGroups(views: readonly ProjectViewDef[]): ProjectView
   return groups;
 }
 
-/** 並べ替えの全体（真ん中に置ける画面のまとまり。共通でも絞らない = 共通で並べ替えても、ふつうのプロジェクトのタブの並びとして覚える） */
-export const allProjectViewGroups = (): ProjectViewTabGroup[] => projectViewGroups(availableProjectViews("center", false));
+/**
+ * 右サイドバーの右端の列の並べ替えの全体（右サイドバーに置ける画面のまとまり。いつも先頭のブラウザ = keepAlive は並べ替えない）。
+ * 共通でも絞らない（共通で並べ替えても、ふつうのプロジェクトの列の並びとして覚える）
+ */
+export const allProjectViewGroups = (): ProjectViewTabGroup[] => projectViewGroups(availableProjectViews("rightSidebar", false).filter((v) => !v.keepAlive));
 
 /** URL の画面の名前から出す画面（知らない名前・この Mac のアプリの外の desktopOnly・共通で出さない画面はボード = 初めの画面） */
 export function resolveProjectView(id: string, common: boolean): ProjectViewDef | undefined {

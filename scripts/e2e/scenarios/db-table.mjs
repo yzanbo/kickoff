@@ -1,4 +1,4 @@
-// DB のタブで SQLite の接続（決まったデータの sample.sqlite）を開き、表 users を開くと、列と行が出る
+// 右サイドバーの DB で SQLite の接続（決まったデータの sample.sqlite）を開き、表 users を開くと、列と行が出る
 import assert from "node:assert/strict";
 
 const CONNECTION = `[...document.querySelectorAll("[role=tree] .db-tree-connection")].find((b) => b.querySelector(".db-tree-label")?.textContent === "サンプル")`;
@@ -7,9 +7,9 @@ const GRID = `document.querySelector("[role=grid]")`;
 
 export default {
   name: "db-table",
-  title: "DB のタブで SQLite の表を開くと、列と行が出る",
+  title: "右サイドバーの DB で SQLite の表を開くと、列と行が出る",
   async setup(ctx) {
-    await ctx.open(`#/projects/${ctx.fixture.projects.alpha}/db`);
+    await ctx.openSide(ctx.fixture.projects.alpha, "db");
     await ctx.waitFor(CONNECTION, "接続「サンプル」が木に出る");
   },
   async act(ctx) {
