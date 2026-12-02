@@ -79,7 +79,7 @@ function ChildBarFrame({
   /** この子チャット（送る前は null。名前は変えられない） */
   self: Chat | null;
   title: string;
-  /** 親チャットに渡す ▾ の項目（できないものは undefined。どちらもなければボタンを押せない） */
+  /** 右に置く「親チャットに渡す ▾」（アーカイブした子チャットは null = 出さない。送る前は押せないボタン） */
   handBack?: ReactNode;
   extra?: ReactNode;
 }) {

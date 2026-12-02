@@ -31,7 +31,7 @@ export function HandBackFromChip({ from, onRemove }: { from: HandoffFrom; onRemo
   );
 }
 
-/** 入力欄の上の出どころの札（「親チャットに追加」で入力欄に入れた依頼。送ると発言の札になり、ここからは消える。× で外す） */
+/** 入力欄の上の出どころの札（「親チャットに渡す」で入力欄に入れた依頼。送ると発言の札になり、ここからは消える。× で外す） */
 export function ComposerHandBackChip({ chatId }: { chatId: number }) {
   const [from, setFrom] = useSetting(storage.settings.handBackFrom(chatId));
   if (!from) return null;

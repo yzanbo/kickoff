@@ -172,7 +172,7 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
         {text && <CopyButton size="sm" text={text} label="メッセージをコピー" className="message-action" />}
         <UserMessageActions resend={resend} onEdit={onEdit} restoreFiles={restoreFiles} canEdit={rewind !== null} rewindBlock={rewindBlock} />
       </div>
-      {/* 子チャットから渡した依頼（「親チャットに追加」）の出どころ。押すとその子チャットを開く */}
+      {/* 子チャットから渡した依頼（「親チャットに渡す」）の出どころ。押すとその子チャットのカードへ移る */}
       {data.handoff_from && (
         <div className="message-handoff-from">
           <HandBackFromChip from={data.handoff_from} />
