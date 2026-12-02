@@ -114,23 +114,38 @@
     border-radius: var(--radius-sm);
   }
 
-  /* 欄（共通のノート・このプロジェクト）の見出し: 名前とフォルダをまとめて開閉するボタン */
+  /* 欄（共通のノート・このプロジェクト）の見出し（FoldHead）: 開閉の矢印・名前（押しても開閉）・フォルダをまとめて開閉するボタン */
 
   .note-chip-section-head {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 8px 2px;
+    gap: 4px;
+    min-height: 26px;
+    margin-top: 2px;
+    padding: 0 4px 0 2px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+  }
+
+  .note-chip-section-head:hover {
+    background: var(--bg-hover);
   }
 
   .note-chip-section-name {
+    flex: 1;
     min-width: 0;
+    padding: 0;
+    border: 0;
     overflow: hidden;
+    font: inherit;
     font-size: var(--fs-11);
     font-weight: 600;
+    text-align: left;
     color: var(--muted);
+    background: none;
     text-overflow: ellipsis;
     white-space: nowrap;
+    cursor: pointer;
   }
 
   .note-chip-row.more {
