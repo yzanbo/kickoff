@@ -7,7 +7,8 @@ import { noteFileUrl } from "@/features/notes/ui/notePaths";
 /**
  * 開いたファイルを描く部品。編集の部品（NoteView の NoteDocumentView）で開くもの: document = Markdown・HTML のノート（表示の切り替えあり）/
  * text = 文字のファイル（いつも元の文字のまま）/ csv = CSV・TSV（表 / 元の文字）。文字として読めなければ枠（NoteFileView）の中の案内にする。
- * そのまま表示する部品（NoteFileView。見るだけ）: image・pdf・video・audio / docx・pptx・xlsx = Office / quicklook = 中に出さずクイックルックの案内
+ * そのまま表示する部品（NoteFileView。見るだけ）: image・pdf・video・audio / docx・pptx = Office / quicklook = 中に出さずクイックルックの案内。
+ * xlsx = Excel のシートの表（NoteXlsxView。簡単な書き換え）
  */
 const NOTE_VIEWERS = ["document", "text", "csv", "image", "pdf", "video", "audio", "docx", "pptx", "xlsx", "quicklook"] as const;
 type NoteViewer = (typeof NOTE_VIEWERS)[number];

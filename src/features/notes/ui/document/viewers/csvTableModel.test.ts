@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { CSV_TABLE_MAX_CELLS, CSV_TABLE_MAX_COLUMNS, CSV_TABLE_MAX_ROWS, csvDelimiterOf, csvTableOf } from "./csvTableModel";
+import { csvDelimiterOf, csvTableOf } from "./csvTableModel";
+import { TABLE_MAX_CELLS as CSV_TABLE_MAX_CELLS, TABLE_MAX_COLUMNS as CSV_TABLE_MAX_COLUMNS, TABLE_MAX_ROWS as CSV_TABLE_MAX_ROWS } from "./tableLimits";
 
 const lines = (count: number, row: (i: number) => string) => Array.from({ length: count }, (_, i) => row(i)).join("\n");
 

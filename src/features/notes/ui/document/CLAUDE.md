@@ -17,7 +17,7 @@
 | `noteMarkdown.ts`・`noteDoc.ts`・`treeCache.ts`・`blockWalk.ts`・`noteLinks.ts`・`footnotes.ts`・`cjkEmphasis.ts` | 読み取りの組・文と表（木ごとに覚える）・たどる・リンク・脚注・日本語の強調 |
 | `linkTooltip.tsx`・`noteLinkTarget.ts`・`useNoteLinkOpener.ts` | リンクの小窓と ⌘ ＋クリック・行き先・開き方 |
 | `HtmlNotePage.tsx`・`htmlPage.ts` | HTML のページ（iframe） |
-| `viewers/` | 振り分け `noteViewerOf`・画像などの枠 `NoteFileView`・CSV の表 `NoteCsvTable`・クイックルックの案内 `NoteQuickLookGuide`・Office `NoteOfficeView` |
+| `viewers/` | 振り分け `noteViewerOf`・画像の枠 `NoteFileView`・表 `NoteCsvTable`・`NoteXlsxView`・Office `NoteOfficeView` |
 
 ## 決まり
 
@@ -30,7 +30,7 @@
 
 ## 落とし穴
 
-- HTML のノートのページは srcdoc（sandbox は `allow-same-origin` だけ。⌘F・⌘S は `HtmlNotePage` が伝え直す）。Office は閉じた枠（`officeFrame`）で描く（部品が `innerHTML` で書く）。
+- HTML のノートのページは srcdoc（sandbox は `allow-same-origin` だけ。⌘F・⌘S は `HtmlNotePage` が伝え直す）。Word などは閉じた枠（`officeFrame`。部品が `innerHTML` で書く）、Excel は保存で消える部品があれば見るだけ。
 - 行をまたいで置き換える飾りは StateField で出し、描いたあとに `requestMeasure`。portal の key は要素ごとに変えない。
 - セルの部品は layout effect で作ってピントを移す（隙にピントが外へ出ると閉じる）。開いている間は列の幅を固定。表の枠は `contain: inline-size`（本文を横に広げない）。
 - セルの右クリックは本体と同じメニュー（`editorContextMenuFacet`・`takeTableMenuTarget`）。⌘F の色は置き換えた所に出ないので、当たりのセルに印を付ける。

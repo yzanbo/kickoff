@@ -20,4 +20,5 @@ test("officeHandOffMessage: 大きすぎるときは上限の数、描けなか�
     officeHandOffMessage("pptx", { status: "failed", message: "壊れたファイル" }),
     "PowerPoint の資料をここでは表示できませんでした（壊れたファイル）。クイックルックで見るか、既定のアプリで開いてください。",
   );
+  assert.equal(officeHandOffMessage("xlsx", { status: "failed", message: "zip ではない" }), "Excel のブックをここでは表示できませんでした（zip ではない）。クイックルックで見るか、既定のアプリで開いてください。");
 });

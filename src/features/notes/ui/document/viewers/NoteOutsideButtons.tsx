@@ -34,6 +34,16 @@ export function NoteRevealButton({ file }: { file: string }) {
   );
 }
 
+/** 案内の「既定のアプリで開く」（Mac のアプリのときだけ。size="sm" は帯の中の小さいボタン） */
+export function NoteOpenInAppButton({ file, size }: { file: string; size?: "sm" }) {
+  if (!canOpenExternal()) return null;
+  return (
+    <button type="button" className="btn" data-size={size} onClick={() => openInApp(file)}>
+      <ExternalLink size={14} aria-hidden /> 既定のアプリで開く
+    </button>
+  );
+}
+
 /** 中に出さない種類の案内（EmptyState）のボタン: 「クイックルックで見る」（macOS だけ）・「既定のアプリで開く」・「Finder で表示」（Mac のアプリのときだけ） */
 export function NoteHandOffButtons({ file }: { file: string }) {
   if (!canOpenExternal()) return null;
@@ -44,9 +54,7 @@ export function NoteHandOffButtons({ file }: { file: string }) {
           <Eye size={14} aria-hidden /> クイックルックで見る
         </button>
       )}
-      <button type="button" className="btn" onClick={() => openInApp(file)}>
-        <ExternalLink size={14} aria-hidden /> 既定のアプリで開く
-      </button>
+      <NoteOpenInAppButton file={file} />
       <NoteRevealButton file={file} />
     </>
   );

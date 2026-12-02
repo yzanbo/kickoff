@@ -64,10 +64,10 @@ export function NoteViewToggle({ kind, value, onChange }: { kind: NoteViewKind; 
   );
 }
 
-/** 見るだけのファイル（隠しファイル）の印（保存の様子の代わりに出す） */
-export function NoteReadOnlyTag() {
+/** 見るだけのファイル（隠しファイル・保存すると消える部品のある Excel）の印（保存の様子の代わりに出す。tip はなぜ見るだけか） */
+export function NoteReadOnlyTag({ tip = "隠しファイル（「.」で始まる名前）は、ここでは書き換えられません。直すときは既定のアプリで開いてください" }: { tip?: string }) {
   return (
-    <Tag className="note-read-only small" data-tip="隠しファイル（「.」で始まる名前）は、ここでは書き換えられません。直すときは既定のアプリで開いてください">
+    <Tag className="note-read-only small" data-tip={tip}>
       見るだけ
     </Tag>
   );

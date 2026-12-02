@@ -35,9 +35,10 @@ import { isTextViewer, noteViewerOf, type NoteTextViewer } from "./viewers/noteV
 import { NoteFileView } from "./viewers/NoteFileView";
 import { NoteOutsideButtons } from "./viewers/NoteOutsideButtons";
 
-// 編集の部品（CodeMirror）は大きいので、ノートを開いたときに初めて読み込む。CSV の表も表で見るときだけ
+// 編集の部品（CodeMirror）は大きいので、ノートを開いたときに初めて読み込む。CSV の表も表で見るときだけ、Excel の表も Excel を開いたときだけ
 const NoteEditor = lazy(() => import("./NoteEditor"));
 const NoteCsvTable = lazy(() => import("./viewers/NoteCsvTable"));
+const NoteXlsxView = lazy(() => import("./viewers/NoteXlsxView"));
 
 interface NoteViewProps {
   projectId: number;
@@ -54,12 +55,21 @@ interface NoteViewProps {
 
 /**
  * 開いたファイル（ノートのタブ・チャットの右の欄・別ウィンドウ）。描く部品は種類で分ける（noteViewerOf）:
- * 画像・PDF・動画・音声はそのまま表示する枠（NoteFileView。見るだけ）、ノート・文字のファイル・CSV はノートの編集の部品（NoteDocumentView。文字として読めなければ枠の中の「表示できない」）
+ * 画像・PDF・動画・音声・Word・PowerPoint はそのまま表示する枠（NoteFileView。見るだけ）、Excel はシートの表（NoteXlsxView。簡単な書き換え）、
+ * ノート・文字のファイル・CSV はノートの編集の部品（NoteDocumentView。文字として読めなければ枠の中の「表示できない」）
  */
 export function NoteView(props: NoteViewProps) {
   const viewer = noteViewerOf(props.path);
   if (isTextViewer(viewer)) return <NoteDocumentView {...props} viewer={viewer} />;
   const { projectId, area, path, dir, onRenamed, onOpenInSidebar } = props;
+  if (viewer === "xlsx") {
+    return (
+      // ファイルが替われば（名前の変更も。中身は変える前に保存する）読み込んだブックごと作り直す（前のブックの指紋・書きかけを持ち越さない）
+      <Suspense fallback={<p className="muted small note-message">表示の準備中…</p>}>
+        <NoteXlsxView key={`${projectId}:${area}:${path}`} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInSidebar={onOpenInSidebar} />
+      </Suspense>
+    );
+  }
   return <NoteFileView viewer={viewer} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInSidebar={onOpenInSidebar} />;
 }
 

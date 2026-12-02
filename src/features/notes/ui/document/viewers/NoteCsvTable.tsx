@@ -1,12 +1,13 @@
-import "./NoteCsvTable.css";
+import "./NoteSheet.css";
 import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { isKey } from "@/foundation/ui/lib/keys";
 import { progressiveSlice } from "@/foundation/ui/lib/progressive";
-import { CSV_TABLE_MAX_COLUMNS, csvDelimiterOf, csvTableOf } from "./csvTableModel";
+import { csvDelimiterOf, csvTableOf } from "./csvTableModel";
+import { TABLE_MAX_COLUMNS } from "./tableLimits";
 
 /** 上限で切ったときの案内（どこまで出したか） */
 function cutNote(rows: number, rowsCut: boolean, columnsCut: boolean): string {
-  const parts = [rowsCut && `最初の ${rows.toLocaleString()} 行`, columnsCut && `最初の ${CSV_TABLE_MAX_COLUMNS} 列`].filter(Boolean);
+  const parts = [rowsCut && `最初の ${rows.toLocaleString()} 行`, columnsCut && `最初の ${TABLE_MAX_COLUMNS} 列`].filter(Boolean);
   return `表には${parts.join("と")}だけを出しています。続きは元の文字で見てください。`;
 }
 
@@ -35,7 +36,7 @@ export default function NoteCsvTable({
   const { shown } = progressiveSlice(table.rows, budget);
   return (
     <div
-      className="note-csv"
+      className="note-sheet"
       role="region"
       aria-label="表"
       // 横・縦にスクロールする表を、キーでも動かせるように
@@ -54,7 +55,7 @@ export default function NoteCsvTable({
       <table>
         <thead>
           <tr>
-            <th className="note-csv-index" aria-label="行" />
+            <th className="note-sheet-index" aria-label="行" />
             {table.header.map((cell, i) => (
               <th key={i}>{cell}</th>
             ))}
@@ -63,7 +64,7 @@ export default function NoteCsvTable({
         <tbody>
           {shown.map((row, r) => (
             <tr key={r}>
-              <td className="note-csv-index">{r + 1}</td>
+              <td className="note-sheet-index">{r + 1}</td>
               {row.map((cell, i) => (
                 <td key={i}>{cell}</td>
               ))}
@@ -71,7 +72,7 @@ export default function NoteCsvTable({
           ))}
         </tbody>
       </table>
-      {(table.rowsCut || table.columnsCut) && <p className="muted small note-csv-cut">{cutNote(table.rows.length, table.rowsCut, table.columnsCut)}</p>}
+      {(table.rowsCut || table.columnsCut) && <p className="muted small note-sheet-cut">{cutNote(table.rows.length, table.rowsCut, table.columnsCut)}</p>}
     </div>
   );
 }
