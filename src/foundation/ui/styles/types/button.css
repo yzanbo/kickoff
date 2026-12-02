@@ -44,6 +44,9 @@
 .icon-button:hover,
 .icon-button[data-active] {
   color: var(--text);
+}
+
+.icon-button:hover {
   background: var(--fill-hover);
 }
 

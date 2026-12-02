@@ -144,6 +144,9 @@
   .nav-row:hover,
   .nav-row.active {
     color: var(--text);
+  }
+
+  .nav-row:hover {
     background: var(--fill-hover);
   }
 
