@@ -1,16 +1,23 @@
 // 流れの中を移る口（TimelineNav）の実装。チャットの画面がチャットごとに 1 回だけ作り、会話の欄が描くたびに窓を入れ直す
 import { createCell } from "@/foundation/ui/store";
 import { chatLog, chatWindow, type TimelineNav, chatsApi } from "@/features/chat/ui";
-import { jumpToEvent } from "./jumpToEvent";
+import { jumpToElement, jumpToEvent } from "./jumpToEvent";
 import type { TimelineScroll } from "./timelineScroll";
 
 /** 遠い記録を読んでいるとき、押した所に回る印を出すまでの時間 */
 const JUMP_PENDING_MS = 150;
 
+/** 札へ移るとき、札の要素が描かれるのを待つフレームの数 */
+const ATTACHED_FRAMES = 12;
+
 /** 会話の欄が描くたびに入れる、移る処理が読むいまの値（隠れている間は、隠す前の値のまま） */
 export interface TimelineNavWindow {
   /** 窓でその記録の前後を描いて測り終えたら解決する */
   revealEvent: (eventId: number) => Promise<void>;
+  /** 窓で、その記録から聞いた札を下に出す行の前後を描いて測り終えたら解決する */
+  revealAttached: (eventId: number) => Promise<void>;
+  /** その記録から聞いた札の行で、畳んだ札（「ほか n 件」）を全部出す */
+  showAllAttached: (eventId: number) => void;
   /** 前後の自分の指示へ移る（⌘⌥↑ / ↓ と同じ） */
   stepPrompt: (dir: -1 | 1, from?: number) => void;
   /** 遠い記録を読んだあと、流れに出たら then */
@@ -33,6 +40,11 @@ export interface TimelineNavParts {
   drawn: (eventId: number) => Promise<void>;
   /** 描いたあとに、その記録の要素へ移る（開いたカードの中の行は、カードの中身が描かれるまで数フレーム待つ） */
   jumpWhenDrawn: (eventId: number) => void;
+  /**
+   * 記録の区切りの下にぶら下がる札（子チャットのカード。要素の data-attach が key）へ移って強調する。anchor: 聞いた記録（null = 流れの先頭の札）。
+   * 聞いた記録が行にならない種類でも、札の出る行を描いてから移る
+   */
+  jumpToAttached: (anchor: number | null, key: string) => void;
 }
 
 export function createTimelineNav({ chatId, scroll, beforeReveal }: TimelineNavDeps): TimelineNavParts {
@@ -59,6 +71,18 @@ export function createTimelineNav({ chatId, scroll, beforeReveal }: TimelineNavD
     const el = scroll.ref.current;
     if (el && jumpToEvent(el, eventId)) return;
     if (frames > 0) requestAnimationFrame(() => jumpWhenDrawn(eventId, frames - 1));
+  };
+  const jumpToAttached = (anchor: number | null, key: string) => {
+    const go = (frames = ATTACHED_FRAMES) => {
+      const el = scroll.ref.current;
+      const target = el?.querySelector<HTMLElement>(`[data-attach="${key}"]`);
+      if (el && target) return void jumpToElement(el, target, { smooth: true });
+      // 行を描いても札がなければ、「ほか n 件」に畳まれているので全部出してから探し直す
+      if (frames === ATTACHED_FRAMES - 2 && anchor !== null) now().showAllAttached(anchor);
+      if (frames > 0) requestAnimationFrame(() => go(frames - 1));
+    };
+    if (anchor === null) return go();
+    whenShown(anchor, () => void now().revealAttached(anchor).then(() => go()));
   };
   const nav: TimelineNav = {
     jumpTo: (eventId) => {
@@ -90,5 +114,6 @@ export function createTimelineNav({ chatId, scroll, beforeReveal }: TimelineNavD
     },
     drawn,
     jumpWhenDrawn: (eventId) => jumpWhenDrawn(eventId),
+    jumpToAttached,
   };
 }

@@ -80,9 +80,10 @@ export interface ActivityNav {
   clearFocus: () => void;
   /**
    * 会話に戻って、その記録へ移って強調する（agent を渡せば、そのサブエージェントを設定の開き方で開いてその中へ: 流れの中 = カードを開いてその中へ /
-   * 右の欄 = 右の欄のその画面の中へ。右の欄のときは、会話に戻さず動きを見せたまま）
+   * 右の欄 = 右の欄のその画面の中へ。右の欄のときは、会話に戻さず動きを見せたまま）。
+   * attached を渡せば、記録そのものではなく、その記録の区切りの下にぶら下がる札（要素の data-attach が attached。子チャットのカード）へ移る
    */
-  revealInConversation: (eventId: number | undefined, agent: string | null) => void;
+  revealInConversation: (eventId: number | undefined, agent: string | null, attached?: string) => void;
   /** 会話と動きのどちらを見せているか（見出しの「会話 / 動き」） */
   readonly showing: Cell<ChatShowing>;
   readonly filter: Cell<ActivityFilter>;

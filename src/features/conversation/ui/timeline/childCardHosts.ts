@@ -12,6 +12,25 @@ const isUserRow = (item: TimelineItem) => item.kind === "event" && item.event.ty
 /** その行そのものの下に出す行: 自分の発言・サブエージェントのカード・AI が子チャットを作った呼び出し */
 const hostsItself = (item: TimelineItem) => isUserRow(item) || item.kind === "subagent" || item.kind === "createdChild";
 
+/** 行ごとの、区切りの終わりの行（次の自分の発言の手前。後ろからたどる） */
+function segmentEnds(items: readonly TimelineItem[]): number[] {
+  const ends = new Array<number>(items.length);
+  let end = items.length - 1;
+  for (let i = items.length - 1; i >= 0; i--) {
+    ends[i] = end;
+    if (isUserRow(items[i])) end = i - 1;
+  }
+  return ends;
+}
+
+/** その記録から聞いた札を下に出す行の番号（流れに出していない・読んだ範囲より前なら -1。決まりは childCardHostsOf） */
+export function hostIndexOf(items: readonly TimelineItem[], anchor: number, ends: readonly number[] = segmentEnds(items)): number {
+  const exact = items.findIndex((item) => rowKindOf(item).contains(item, anchor));
+  if (exact >= 0) return hostsItself(items[exact]) ? exact : ends[exact];
+  const before = items.findLastIndex((item) => (rowKindOf(item).firstEventId(item) ?? Infinity) <= anchor);
+  return before >= 0 ? Math.max(before, ends[before]) : -1;
+}
+
 /**
  * 札の置き場: 行のキー（流れの先頭は HEAD_HOST）→ その下に出す札（作った順）。
  * - 聞いた記録が、自分の発言・サブエージェントのカード・AI が子チャットを作った呼び出しなら、その行の下
@@ -23,19 +42,10 @@ const hostsItself = (item: TimelineItem) => isUserRow(item) || item.kind === "su
  */
 export function childCardHostsOf(items: readonly TimelineItem[], slots: readonly AnchoredSlot[], opts: { hasEarlier: boolean }): ReadonlyMap<string, ChildCardSlot[]> {
   if (slots.length === 0) return NO_HOSTS;
-  // 行ごとの、区切りの終わりの行（次の自分の発言の手前。後ろからたどる）
-  const segmentEnd = new Array<number>(items.length);
-  let end = items.length - 1;
-  for (let i = items.length - 1; i >= 0; i--) {
-    segmentEnd[i] = end;
-    if (isUserRow(items[i])) end = i - 1;
-  }
+  const ends = segmentEnds(items);
   const hostOf = (anchor: number | null): string | null => {
-    if (anchor === null) return opts.hasEarlier ? null : HEAD_HOST;
-    const exact = items.findIndex((item) => rowKindOf(item).contains(item, anchor));
-    if (exact >= 0) return items[hostsItself(items[exact]) ? exact : segmentEnd[exact]].key;
-    const before = items.findLastIndex((item) => (rowKindOf(item).firstEventId(item) ?? Infinity) <= anchor);
-    if (before >= 0) return items[Math.max(before, segmentEnd[before])].key;
+    const index = anchor === null ? -1 : hostIndexOf(items, anchor, ends);
+    if (index >= 0) return items[index].key;
     return opts.hasEarlier ? null : HEAD_HOST;
   };
   const hosts = new Map<string, AnchoredSlot[]>();

@@ -5,7 +5,7 @@ import type { AppHost } from "@/foundation/ui/shell/points";
 import { onWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { knownChat, openAskChild, openChat } from "@/features/chat/ui";
 import { useAiDraftRequests } from "./aiDraftRequests";
-import { handBackToParent, revealInParent } from "./askChild";
+import { handBackToParent, revealInParent, revealChildCard } from "./askChild";
 
 function useChildWindowMessages() {
   useEffect(() => {
@@ -19,6 +19,7 @@ function useChildWindowMessages() {
         const child = knownChat(m.childId);
         if (!child) return;
         if (m.action === "reveal") revealInParent(child);
+        else if (m.action === "card") revealChildCard(child);
         else handBackToParent(child, m.text ?? "");
       }),
     ];

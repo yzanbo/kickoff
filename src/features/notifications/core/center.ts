@@ -28,6 +28,23 @@ interface CenterOptions {
   viewing: ViewingRegistry;
 }
 
+/** たどる親の数の上限（輪になっていても止まるように） */
+const MAX_ANCESTORS = 16;
+
+/**
+ * この Mac の画面が、その知らせのチャットの親・先祖のチャットを見ているか（子孫の完了・失敗・回答待ちは、見ている親の画面で分かる）。
+ * AI からの知らせ（notify_user）は、AI がわざわざ呼んだものなので、親を見ていても数えない（通知を出す）
+ */
+export function seenFromAncestor(notice: Notice, viewing: Pick<ViewingRegistry, "viewingChat">, parentOf: (chatId: number) => number | null): boolean {
+  if (notice.target.kind !== "chat" || notice.kind === "ai_notice") return false;
+  let id = parentOf(notice.target.chat_id);
+  for (let i = 0; id !== null && i < MAX_ANCESTORS; i++) {
+    if (viewing.viewingChat("host", id)) return true;
+    id = parentOf(id);
+  }
+  return false;
+}
+
 export class NotificationCenter {
   private readonly unsubscribe: () => void;
   private readonly sinks: NoticeSink[] = [];
@@ -57,8 +74,10 @@ export class NotificationCenter {
   private deliver(notice: Notice | null): void {
     if (!notice) return;
     const seen = (viewer: Viewer) => this.viewing(viewer, notice);
-    // この Mac の通知は、この Mac の画面で見ていなければ（設定でオンのとき）
-    if (this.opts.store.settings.get().desktop_notifications && !seen("host")) this.to("desktop", notice, seen);
+    // この Mac の通知は、この Mac の画面で見ていなければ（設定でオンのとき）。親・先祖のチャットを見ているときも出さない
+    // （子チャットの完了・失敗・回答待ちは、親の流れのカードと入力欄の上の知らせで分かる）。端末のプッシュは、その端末が見ていなければいまどおり
+    const parentOf = (chatId: number) => this.opts.store.chats.get(chatId)?.parent_chat_id ?? null;
+    if (this.opts.store.settings.get().desktop_notifications && !seen("host") && !seenFromAncestor(notice, this.opts.viewing, parentOf)) this.to("desktop", notice, seen);
     // CI の失敗はこの Mac だけ（CI のタブは端末に開いていない）
     if (notice.kind !== "ci_failed") this.to("push", notice, seen);
   }

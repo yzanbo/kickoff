@@ -4,7 +4,7 @@ import { AI_CREATE_CHAT_TOOL } from "@shared/chat/aiCreateChat";
 import { eventSequence, makeChat } from "@shared/chat/testing";
 import { anchoredSlotsOf, type AnchoredSlot } from "@/features/childChats/ui";
 import { groupEvents } from "@/features/conversation/ui/timelineItems";
-import { childCardHostsOf, HEAD_HOST } from "./childCardHosts";
+import { childCardHostsOf, HEAD_HOST, hostIndexOf } from "./childCardHosts";
 
 /** 2 回のやり取り（発言 → 返答・ツール・サブエージェント・AI が作った子チャット → 作業の終わり）の流れ */
 function flow() {
@@ -50,6 +50,14 @@ test("置き場: 聞いた記録が行にないときは手前の行から区切
   assert.deepEqual(keysOf(childCardHostsOf(later, [slot(1, e.text1.id), slot(2, null)], { hasEarlier: true })), {});
   assert.deepEqual(keysOf(childCardHostsOf(items, [slot(2, null)], { hasEarlier: false })), { [HEAD_HOST]: [2] });
   assert.equal(childCardHostsOf(items, [], { hasEarlier: false }).size, 0);
+});
+
+test("札の出る行の番号: 行にならない記録（作業の終わり）でも区切りの下の行を返し、読んだ範囲より前は -1（カードへ移るときに描く行）", () => {
+  const { events: e, items } = flow();
+  const keyAt = (anchor: number) => items[hostIndexOf(items, anchor)]?.key;
+  assert.equal(keyAt(e.end1.id), `e${e.notice.id}`);
+  assert.equal(keyAt(e.user1.id), `e${e.user1.id}`);
+  assert.equal(hostIndexOf(items.slice(2), e.user1.id), -1);
 });
 
 test("札を集める: 直接の子チャット・ゴミ箱の子・外した子のお知らせ（いまの子・ゴミ箱の子にいるチャットのお知らせは出さない）", () => {

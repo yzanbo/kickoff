@@ -11,7 +11,7 @@ import type { PromptList } from "@/features/conversation/ui/promptList/promptHis
 import { PromptsChip } from "@/features/conversation/ui/promptList/PromptsChip";
 import { QueuedMessages, RestartResumeBanner } from "@/features/queue/ui";
 import { TodoChip } from "@/features/conversation/ui/todo/TodoChip";
-import { childChatsApi, INHERIT_LABELS, inheritHelp, ChildChatsChip } from "@/features/childChats/ui";
+import { childChatsApi, INHERIT_LABELS, inheritHelp, ChildCallNotice, ChildChatsChip, ChildCreatedNotice } from "@/features/childChats/ui";
 import { openCreatedChild, BusyNeighborsNotice, useBusyNeighbors, useChipsPortal } from "@/features/chat/ui";
 import { ComposerHandBackChip } from "@/features/childChats/ui";
 import { chatSubagents, SubagentChip } from "@/features/subagents/ui";
@@ -108,6 +108,9 @@ export function ChatComposerArea({
       <PromptsChip prompts={prompts.history} />
       <TodoChip chatId={chat.id} prompts={prompts.byId} />
       <SubagentChip entries={subagents} chat={chat} busy={busy} models={options.models} />
+      {/* 子孫のチャットからの呼びかけ（回答待ち）は、ここで知らせる（送ったら縮める） */}
+      <ChildCallNotice chatId={chat.id} sentKey={prompts.entries.at(-1)?.id ?? null} />
+      <ChildCreatedNotice chatId={chat.id} sentKey={prompts.entries.at(-1)?.id ?? null} />
       <ChildChatsChip chatId={chat.id} />
       {composerPills().map((Pill, i) => (
         <Pill key={i} projectId={chat.project_id} chatId={chat.id} />

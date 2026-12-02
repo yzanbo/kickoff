@@ -13,8 +13,8 @@ import { useNewChildFlash } from "./useNewChildFlash";
 /** まだ終わっていない様子（まとめてアーカイブしない。作業中はコアが断り、回答待ちは答える必要がある） */
 const UNFINISHED_STATES: ReadonlySet<AgentState> = new Set(["running", "needs_input"]);
 
-/** ピルに数を添える様子（見てほしい順） */
-const NOTICE_STATES = ["needs_input", "failed", "unread"] as const;
+/** ピルに数を添える様子（見てほしい順。回答待ちは、となりの呼びかけの知らせ ChildCallNotice が孫の分まで数えて出す） */
+const NOTICE_STATES = ["failed", "unread"] as const;
 
 /**
  * 入力欄の上の「子チャット 2 件 · 1 件未読」（指示の履歴・サブエージェントと同じピルの列）。押すと子チャットの一覧（サブエージェントの一覧と同じ形の行:

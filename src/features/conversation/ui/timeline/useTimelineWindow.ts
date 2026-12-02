@@ -5,9 +5,10 @@ import { nextCorrection, type EstimateContext } from "./rowEstimate";
 import { estimateItem, estimateRaw, rowKindOf } from "./rowKinds";
 import { turnExtras } from "./selectors";
 import { itemIndexOfEvent } from "./timelineWindow";
+import { hostIndexOf } from "./childCardHosts";
 import type { TimelineItem } from "@/features/conversation/ui/timelineItems";
 import type { TimelineScroll } from "./timelineScroll";
-import { chatLog, timelineView } from "@/features/chat/ui";
+import { chatLog, openKey, setOpen, timelineView } from "@/features/chat/ui";
 
 /** 読んでいない記録の読み足しの様子（チャットの店。読むのは chatLog） */
 export interface TimelinePaging {
@@ -94,6 +95,13 @@ export function useTimelineWindow({
     loadingLater: asked === "later",
     /** 記録の ID の発言を描く（前後も）。描いて測り終えたら解決する（流れに出していない記録なら、すぐ解決する） */
     revealEvent: (eventId: number): Promise<void> => w.reveal(itemIndexOfEvent(items, eventId)),
+    /** その記録から聞いた札（子チャットのカード）を下に出す行を描く（前後も。行がなければ、すぐ解決する） */
+    revealAttached: (eventId: number): Promise<void> => w.reveal(hostIndexOf(items, eventId)),
+    /** その記録から聞いた札の行で、畳んだ札（「ほか n 件」）を全部出す（移る先の札が畳まれているとき） */
+    showAllAttached: (eventId: number) => {
+      const host = items[hostIndexOf(items, eventId)];
+      if (host) setOpen(view, openKey.childCardsMore(host.key), true);
+    },
   };
 }
 

@@ -16,9 +16,14 @@ const pendingFlash = new WeakMap<HTMLElement, () => void>();
  * 検索結果から開いたとき・指示の履歴・⌘⌥↑ / ↓・上に貼り付けた自分の発言・動きの行から移るときに使う（サブエージェントのカードの窓の中にも届く）。見つからなければ false。
  * `smooth` ならなめらかにスクロールし（動きを減らす設定のときは一気に）、スクロールし終えてから強調する（動いている間に強調が薄れて見落とさないように）
  */
-export function jumpToEvent(root: HTMLElement, eventId: number, { smooth = false }: { smooth?: boolean } = {}): boolean {
+export function jumpToEvent(root: HTMLElement, eventId: number, opts: { smooth?: boolean } = {}): boolean {
   const target = root.querySelector<HTMLElement>(`#ev-${eventId}`) ?? root.querySelector<HTMLElement>(`[data-tool-ids~="${eventId}"]`);
   if (!target) return false;
+  return jumpToElement(root, target, opts);
+}
+
+/** 流れの中の要素（発言・まとまり・記録の区切りの下の札）までスクロールして、一瞬強調する（jumpToEvent と同じ動き） */
+export function jumpToElement(root: HTMLElement, target: HTMLElement, { smooth = false }: { smooth?: boolean } = {}): boolean {
   pendingFlash.get(root)?.();
   if (!smooth || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     target.scrollIntoView({ block: "center" });

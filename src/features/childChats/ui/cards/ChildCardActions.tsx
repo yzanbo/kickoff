@@ -7,6 +7,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { confirmArchiveChats, confirmDeleteChats, openChat, turnsApi, useActionButton, usePlaceCaps } from "@/features/chat/ui";
+import { answerChild } from "@/features/childChats/ui/answerChild";
 import { handOffTurn } from "@/features/childChats/ui/handBack";
 
 /**
@@ -23,7 +24,7 @@ export function ChildCardActions({ chat, state, action, card, onFold }: { chat: 
   return (
     <div className="child-card-actions">
       {action === "answer" && (
-        <button type="button" className="btn btn-primary" data-size="sm" data-tip="右の欄に子チャットを開いて答える" onClick={() => openChat(chat, "side")}>
+        <button type="button" className="btn btn-primary" data-size="sm" data-tip="右の欄に子チャットを開いて答える" onClick={() => answerChild(chat)}>
           答える
         </button>
       )}

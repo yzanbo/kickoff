@@ -12,7 +12,7 @@ import { formatTokens } from "@/foundation/ui/lib/format";
 import { RunSpecBadge, useModels } from "@/features/ai/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { ChatStateMark, chatSettings, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
+import { ChatStateMark, childCardAttach, chatSettings, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
 import { childTabKey } from "@/features/panel/ui";
 import { revealInParent } from "@/features/childChats/ui/askChild";
 import { ChildInlineView } from "./ChildInlineView";
@@ -88,6 +88,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
     <div
       className={cx("child-card", `child-${state}`, folded && "folded", state === "needs_input" && "calling")}
       data-child-chat={chat.id}
+      data-attach={childCardAttach(chat.id)}
       onPointerEnter={() => litAnchor(chat.parent_event_id, true)}
       onPointerLeave={() => litAnchor(chat.parent_event_id, false)}
     >
