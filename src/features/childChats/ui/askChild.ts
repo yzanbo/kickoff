@@ -2,15 +2,12 @@
 // 別ウィンドウからは、メインのウィンドウに知らせてここを呼ぶ（./appHosts.ts）
 import type { HandoffFrom } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
-import { parsePopout } from "@/foundation/ui/navigation/popout";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { storage } from "./storage";
 import { writeSetting } from "@/foundation/ui/storage";
 import { childCardAttach, isScreenShown, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
 import { appendToDraft } from "@/features/composer/ui";
-
-/** 別ウィンドウの中か（右の欄はメインのウィンドウにだけあるので、メインに知らせて開く） */
-const inPopout = () => parsePopout(location.hash) !== undefined;
 
 /** そのチャットの画面を見せる（子チャットなら右の欄のタブ、いちばん上のチャットならチャットのパネル） */
 function showChatView(chat: Chat) {
@@ -24,7 +21,7 @@ function showChatView(chat: Chat) {
  */
 export function revealInParent(child: Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">, at?: number) {
   if (child.parent_chat_id === null) return;
-  if (inPopout()) return postToMainWindow("childToParent", { childId: child.id, action: "reveal", ...(at !== undefined ? { eventId: at } : {}) });
+  if (isPopoutWindow()) return postToMainWindow("childToParent", { childId: child.id, action: "reveal", ...(at !== undefined ? { eventId: at } : {}) });
   const parent = knownChat(child.parent_chat_id);
   if (!parent) return;
   showChatView(parent);
@@ -36,7 +33,7 @@ export function revealInParent(child: Pick<Chat, "id" | "parent_chat_id" | "pare
 /** 親の流れの中の、その子チャットのカードを見せる（メインのウィンドウで。別ウィンドウからはメインに頼む） */
 export function revealChildCard(child: Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">) {
   if (child.parent_chat_id === null) return;
-  if (inPopout()) return postToMainWindow("childToParent", { childId: child.id, action: "card" });
+  if (isPopoutWindow()) return postToMainWindow("childToParent", { childId: child.id, action: "card" });
   const parent = knownChat(child.parent_chat_id);
   if (!parent) return;
   showChatView(parent);
@@ -51,7 +48,7 @@ export function revealChildCard(child: Pick<Chat, "id" | "parent_chat_id" | "par
 export function handBackToParent(child: Pick<Chat, "id" | "parent_chat_id">, text: string, from?: HandoffFrom) {
   if (child.parent_chat_id === null) return;
   if (from) writeSetting(storage.settings.handBackFrom(child.parent_chat_id), from);
-  if (inPopout()) return postToMainWindow("childToParent", { childId: child.id, action: "handBack", text });
+  if (isPopoutWindow()) return postToMainWindow("childToParent", { childId: child.id, action: "handBack", text });
   const parent = knownChat(child.parent_chat_id);
   if (!parent) return;
   // 親の画面がまだなければ、書きかけの文に足しておく（開いたときに入力欄に入る。知らせは出さない）。画面があれば、入れた入力欄の枠を一瞬光らせる
