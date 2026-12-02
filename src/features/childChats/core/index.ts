@@ -6,6 +6,7 @@ import type { AiApi } from "@/features/ai/core/index";
 import type { UploadStore } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { AiCreateChatDeps } from "./aiCreateChat";
+import { watchAutoHandBack } from "./autoHandBack";
 import { watchChildCards } from "./cards";
 import { startChildChat } from "./children";
 import { chatDetachPort } from "./detach";
@@ -30,7 +31,7 @@ export interface ChildChatsApi {
 
 /**
  * 子チャット: 子チャットで聞く・分岐・親へ渡す・親から外す（ルートと AI の update_chat の口）、AI がチャットを作るツール（create_chat）、指示に添える家系の文脈、
- * 親の流れの中のカード用の要約（変わったら配る。止める途中の知らせで読み直さないよう先に止める）
+ * 親の流れの中のカード用の要約（変わったら配る。止める途中の知らせで読み直さないよう先に止める）、頼んだ依頼文が書けたら親へ渡す（watchAutoHandBack）
  */
 export function createChildChats(k: Pick<Kernel, "bus" | "clock">, deps: ChildChatsDeps): CoreFeature<ChildChatsApi> {
   const { store, runner } = deps.chat;
@@ -46,11 +47,15 @@ export function createChildChats(k: Pick<Kernel, "bus" | "clock">, deps: ChildCh
   deps.chat.addTurnContributor(childChatTurnParts(store));
   deps.chat.provideDetach(chatDetachPort(store, (chatId) => runner.isBusy(chatId)));
   const stopCards = watchChildCards({ bus: k.bus, clock: k.clock, store });
+  const stopAutoHandBack = watchAutoHandBack({ bus: k.bus, store, runner });
   return {
     name: "childChats",
     api: { onForked: (fn) => void forked.push(fn) },
     aiTools: [createChatToolGroup({ store, startChat, workplace: deps.workplace })],
-    stop: () => stopCards(),
+    stop: () => {
+      stopCards();
+      stopAutoHandBack();
+    },
     routes: [
       childChatRoutes({
         store,

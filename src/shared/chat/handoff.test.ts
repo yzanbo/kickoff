@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence } from "@shared/chat/testing";
-import { handoffAfterFor, handoffRequestExtra, handoffRequestPrompt, lastReplyOfTurn } from "./handoff";
+import { autoHandoffVia, handoffAfterFor, handoffRequestExtra, handoffRequestPrompt, lastReplyOfTurn } from "./handoff";
 
 test("handoffRequestPrompt: 子チャットの名前を頭の文に入れる（名前がなければ Untitled Chat）", () => {
   const text = handoffRequestPrompt("違いの調査");
@@ -47,4 +47,23 @@ test("handoffAfterFor: 入力欄に入れたときは削除の代わりにアー
   assert.equal(handoffAfterFor("delete", "send"), "delete");
   assert.equal(handoffAfterFor("archive", "composer"), "archive");
   assert.equal(handoffAfterFor("keep", "queue"), "keep");
+});
+
+test("autoHandoffVia: 「書けたら渡す」の頼みに答えて最後まで終わった作業だけ渡す（止めた・返答なし・あとから別の指示を伝えた作業は渡さない）", () => {
+  const ev = eventSequence();
+  const before = [ev("user", { text: "調べて", message_uuid: "u0" }), ev("text", { text: "原因は A" }), ev("result", { status: "completed" })];
+  const ask = () => ev("user", { text: "依頼文を", message_uuid: "u1", handoff_request: true, handoff_auto: "queue" });
+  const done = [...before, ask(), ev("text", { text: "次をお願いします。" }), ev("result", { status: "completed" })];
+  assert.equal(autoHandoffVia(done, done.at(-1)!.id), "queue");
+  // 前の作業（頼みではない）は渡さない
+  assert.equal(autoHandoffVia(done, before.at(-1)!.id), null);
+  const stopped = [ask(), ev("text", { text: "途中" }), ev("result", { status: "cancelled" })];
+  assert.equal(autoHandoffVia(stopped, stopped.at(-1)!.id), null);
+  const silent = [ask(), ev("tool_use", { id: "t", name: "Read", input: {} }), ev("result", { status: "completed" })];
+  assert.equal(autoHandoffVia(silent, silent.at(-1)!.id), null);
+  // 頼んだあとに別の指示を伝えたら、答えは頼みのものとは限らないので渡さない。圧縮の前後の指示は数えない
+  const told = [ask(), ev("user", { text: "やっぱり別のことを", message_uuid: "u2" }), ev("text", { text: "別の答え" }), ev("result", { status: "completed" })];
+  assert.equal(autoHandoffVia(told, told.at(-1)!.id), null);
+  const compacted = [ask(), ev("user", { text: "圧縮後指示", message_uuid: "u3", post_compact: true }), ev("text", { text: "次をお願いします。" }), ev("result", { status: "completed" })];
+  assert.equal(autoHandoffVia(compacted, compacted.at(-1)!.id), "queue");
 });

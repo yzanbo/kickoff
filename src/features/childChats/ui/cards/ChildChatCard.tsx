@@ -14,6 +14,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { ChatStateMark, childCardAttach, chatSettings, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useOptionalTimelineNav, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
 import { childTabKey } from "@/features/panel/ui";
+import { usePopoutOpen } from "@/foundation/ui/navigation/openPopouts";
 import { revealInParent } from "@/features/childChats/ui/askChild";
 import { ChildInlineView } from "./ChildInlineView";
 import { useChildCard } from "./childCards";
@@ -35,7 +36,8 @@ const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /**
  * 親の流れの中の、子チャットのカード（聞いた記録の区切りの下にぶら下がる）。閉じたままで、名前・動かし方の札・状態・時刻と、
  * 状態で替わる 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し）を出す。上の 2 行のどこを押しても、設定の開き方で子チャットを開く。
- * アーカイブした・親へ渡し終えた子チャットは 1 行に畳む（押すと広がる）。回答待ちは枠ごと赤で囲む。
+ * アーカイブした・親へ渡し終えた子チャットは 1 行に畳む（押すと広がる）。回答待ちは枠ごと回答待ちの色で囲む。
+ * 右の欄・別ウィンドウで開いている間は札を出し、同じ会話をもう 1 か所には開かない（別ウィンドウなら、押すとその窓を前に出す）。
  * 中身は、チャットの行・回答待ちの一覧・コアが作る要約（useChildCard）から作る（子チャットの記録は読まない）
  */
 export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number }) {
@@ -77,6 +79,9 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
   // 右の欄で表示しているか（右の欄は、いちばん上の親のチャットの画面が持つ。そのときは、カードの中では開かない = 同じ会話を 2 か所に出さない）
   const sideOwner = useMainChat() ?? parentId;
   const inSide = useShownInChatSide(sideOwner, childTabKey(chat.id));
+  // 別ウィンドウで開いているか（そのときも、カードの中・右の欄では開かず、押したらその窓を前に出す）
+  const inWindow = usePopoutOpen({ kind: "chat", chatId: chat.id });
+  const elsewhere = inSide || inWindow;
   // 渡した文の、親の発言（入力欄に入れてまだ送っていない・送信待ちにあるうちは null）
   const said = card?.handed?.parent_event_id ?? null;
   const nav = useOptionalTimelineNav();
@@ -84,6 +89,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
     if (folded) setExpanded(true);
     // ⌘ を押しながらは、設定によらず別ウィンドウ
     else if (e?.metaKey) openChat(chat, "window");
+    else if (inWindow) openChat(chat, "window");
     else if (openIn === "inline" && !inSide) setInline(!inline);
     else openChat(chat, openIn === "inline" ? "side" : "auto");
   };
@@ -99,7 +105,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
         className="child-card-top"
         role="button"
         tabIndex={0}
-        data-tip={folded ? `子チャット「${title}」を広げる` : `子チャット「${title}」を開く（⌘ を押しながらで別ウィンドウ）`}
+        data-tip={folded ? `子チャット「${title}」を広げる` : inWindow ? `子チャット「${title}」の別ウィンドウを前に出す` : `子チャット「${title}」を開く（⌘ を押しながらで別ウィンドウ）`}
         onClick={(e) => open(e)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
@@ -115,9 +121,9 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
               size="xs"
               icon={ChevronRight}
               label={inline ? "流れの中で閉じる" : "流れの中で開く（読むだけ）"}
-              className={cx("child-card-chevron", inline && !inSide && "open")}
-              aria-expanded={inline && !inSide}
-              disabled={inSide}
+              className={cx("child-card-chevron", inline && !elsewhere && "open")}
+              aria-expanded={inline && !elsewhere}
+              disabled={elsewhere}
               onClick={(e) => {
                 e.stopPropagation();
                 setInline(!inline);
@@ -134,7 +140,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
             <ChatStateMark chat={chat} />
             {archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : look.label}
           </span>
-          {inSide && <span className="child-card-side tag">右の欄で表示中</span>}
+          {inWindow ? <span className="child-card-side tag">別ウィンドウで表示中</span> : inSide && <span className="child-card-side tag">右の欄で表示中</span>}
           <span className="child-card-time" data-tip={details.join("\n")}>
             {time}
           </span>
@@ -156,7 +162,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
               「{card.quote}」から
             </button>
           )}
-          {inline && !inSide && <ChildInlineView chat={chat} stamp={card?.last_activity_at ?? null} />}
+          {inline && !elsewhere && <ChildInlineView chat={chat} stamp={card?.last_activity_at ?? null} />}
           {parent && chat.worktree_path && chat.worktree_path !== parent.worktree_path && (
             <div className="child-card-note">
               <GitBranch size={11} aria-hidden />

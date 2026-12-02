@@ -1,6 +1,6 @@
 import "./HandBackButton.css";
 import { useState } from "react";
-import { Check, ChevronDown, ClipboardPenLine, Inbox } from "lucide-react";
+import { Check, ChevronDown, Inbox } from "lucide-react";
 import { HANDOFF_VIA_LABELS, HANDOFF_VIAS, type HandoffVia } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { hasFreshReply } from "@shared/childChats/cards";
@@ -24,6 +24,13 @@ const VIA_HINTS: Record<HandoffVia, string> = {
   queue: "親チャットの送信待ちの最後に足す（いまは送らない）",
 };
 
+/** まとめを書いてもらうときの、渡し方ごとの説明（書けたら、自動で渡す） */
+const SUMMARY_HINTS: Record<HandoffVia, string> = {
+  composer: "書けたら、親チャットの入力欄の後ろに足す（送るのは自分で。画面は移さない）",
+  send: "書けたら、親に送る（親が作業中なら、いまの作業に伝える）",
+  queue: "書けたら、親チャットの送信待ちの最後に足す",
+};
+
 /** ボタンの名前（渡したあとに新しい答えがあれば「新しい答えを渡す」） */
 export const HAND_BACK_LABEL = "親チャットに渡す";
 const FRESH_LABEL = "新しい答えを渡す";
@@ -31,8 +38,9 @@ const FRESH_LABEL = "新しい答えを渡す";
 /**
  * 「親チャットに渡す ▾」（子チャットのカード・作業の終わりの行・子チャットの上の帯で同じボタン）: 子チャットの作業の最後の返答を、そのまま直接の親チャットに渡す。
  * 押すと設定の渡し方（storage.settings.handBackVia。初めは入力欄に入れる = 書き足せて、取り返しがつく）と渡したあと（handBackAfter）で渡し、
- * ▾ で「渡すもの（まとめを書いてもらって渡す）」「渡し方」「渡したあと」を今回だけ選ぶ（渡したあとを先に選び、渡し方を押すと渡す）。
- * turnEventId: 渡す作業の終わりの記録（null = 渡せる答えがまだない。▾ のまとめを頼むことだけできる）。
+ * ▾ で「渡すもの」「渡し方」「渡したあと」を今回だけ選ぶ（渡すもの・渡したあとを先に選び、渡し方を押すと渡す）。
+ * 渡すものが「まとめを書いてもらって渡す」なら、渡し方を押すと子チャットの AI にまとめを頼み、書けたらその渡し方で自動で渡す（requestHandoff。
+ * 子チャットが作業中のときは選べない）。turnEventId: 渡す作業の終わりの記録（null = 渡せる答えがまだない。まとめを頼むことだけできる）。
  * look: primary = 文字の主ボタン / icon = アイコンだけ（作業の終わりの行の、ふつうの作業）
  */
 export function HandBackButton({ chat, turnEventId, look, label = HAND_BACK_LABEL, className }: { chat: Chat; turnEventId: number | null; look: "primary" | "icon"; label?: string; className?: string }) {
@@ -40,6 +48,8 @@ export function HandBackButton({ chat, turnEventId, look, label = HAND_BACK_LABE
   const [defaultVia] = useSetting(storage.settings.handBackVia);
   // ▾ のメニューで選んだ、今回だけの渡したあと（開くたびに設定の値から）
   const [after, setAfter] = useState<HandoffAfter>("keep");
+  // ▾ のメニューで選んだ、今回だけの渡すもの（開くたびに「最後の答え」から。答えがまだなければ「まとめ」）
+  const [what, setWhat] = useState<"reply" | "summary">("reply");
   // 渡してから返るまで押せない（すばやく 2 回押しても 1 回だけ渡す）
   const action = useActionButton();
   const parent = useKnownChat(chat.parent_chat_id ?? 0);
@@ -50,6 +60,9 @@ export function HandBackButton({ chat, turnEventId, look, label = HAND_BACK_LABE
   };
   const primary = look === "primary";
   const none = turnEventId === null;
+  const busy = chat.status === "running";
+  const summary = what === "summary";
+  const shownAfter = summary ? "keep" : after;
   const tip = none ? "渡せる答えがまだありません（▾ から、まとめを書いてもらえます）" : `この答えをそのまま親チャットに渡す（${viaLabel(defaultVia)}。▾ で今回だけ別の渡し方）`;
   const scope = `${chat.id}-${turnEventId ?? "none"}`;
   const pressMain = () => run(defaultVia, readSetting(storage.settings.handBackAfter));
@@ -75,34 +88,40 @@ export function HandBackButton({ chat, turnEventId, look, label = HAND_BACK_LABE
         aria-expanded={menu.isOpen}
         onClick={(e) => {
           e.stopPropagation();
-          if (!menu.isOpen) setAfter(readSetting(storage.settings.handBackAfter));
+          if (!menu.isOpen) {
+            setAfter(readSetting(storage.settings.handBackAfter));
+            setWhat(none && !busy ? "summary" : "reply");
+          }
           menu.toggle(e);
         }}
       />
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="親チャットへの渡し方" ignore={`.handoff-split[data-hand-back="${scope}"] .handoff-more`} onClose={menu.close}>
-          <div className="menu-label">渡すもの</div>
+          <div className="menu-label">渡すもの（今回だけ）</div>
+          <MenuItem role="menuitemradio" checked={what === "reply"} keepOpen onSelect={() => setWhat("reply")}>
+            <span className="project-switch-item">最後の答え</span>
+            {what === "reply" && <Check size={14} aria-hidden />}
+          </MenuItem>
           <MenuItem
-            className="send-target"
-            disabled={chat.status === "running"}
-            title={chat.status === "running" ? "子チャットが作業中のときは頼めません（終わってから）" : undefined}
-            onSelect={() => void requestHandoff(chat)}
+            role="menuitemradio"
+            checked={what === "summary"}
+            keepOpen
+            disabled={busy}
+            title={busy ? "子チャットが作業中のときは頼めません（終わってから）" : "この子チャットの AI に、親チャットへ渡すまとめ（依頼文）を書いてもらい、書けたら下の渡し方で渡す"}
+            onSelect={() => setWhat("summary")}
           >
-            <ClipboardPenLine size={15} aria-hidden className="send-target-icon" />
-            <span className="send-target-text">
-              <span>まとめを書いてもらって渡す</span>
-              <span className="send-target-hint">この子チャットの AI に、親チャットへ渡すまとめ（依頼文）を書いてもらう。書けたら、その答えを渡せる</span>
-            </span>
+            <span className="project-switch-item">まとめを書いてもらって渡す</span>
+            {what === "summary" && <Check size={14} aria-hidden />}
           </MenuItem>
           <div className="menu-separator" role="separator" />
-          <div className="menu-label">最後の答えの渡し方（今回だけ）</div>
+          <div className="menu-label">渡し方（押すと{summary ? "頼む" : "渡す"}）</div>
           {HANDOFF_VIAS.map((via) => (
-            <MenuItem key={via} className="send-target" disabled={none} onSelect={() => run(via, after)}>
+            <MenuItem key={via} className="send-target" disabled={summary ? busy : none} onSelect={() => (summary ? void requestHandoff(chat, via) : run(via, after))}>
               <span className="send-target-text">
                 <span>{viaLabel(via)}</span>
                 <span className="send-target-hint">
-                  {VIA_HINTS[via]}
-                  {after !== "keep" && `。渡したら${HANDOFF_AFTER_LABELS[handoffAfterFor(after, via)]}`}
+                  {summary ? SUMMARY_HINTS[via] : VIA_HINTS[via]}
+                  {!summary && after !== "keep" && `。渡したら${HANDOFF_AFTER_LABELS[handoffAfterFor(after, via)]}`}
                 </span>
               </span>
             </MenuItem>
@@ -113,13 +132,15 @@ export function HandBackButton({ chat, turnEventId, look, label = HAND_BACK_LABE
             <MenuItem
               key={value}
               role="menuitemradio"
-              checked={after === value}
+              checked={shownAfter === value}
               keepOpen
-              title={value === "delete" ? "削除は今すぐ送る・送信待ちのときだけ（入力欄に入れるときはアーカイブ）。孫チャットも一緒に消えます" : undefined}
+              // まとめは、書けてから自動で渡すので、そのあとの片付けは聞けない（確かめの窓を、あとから急に出さない）
+              disabled={summary}
+              title={summary ? "まとめを渡したあとは、そのまま残します（片付けは、渡ってから）" : value === "delete" ? "削除は今すぐ送る・送信待ちのときだけ（入力欄に入れるときはアーカイブ）。孫チャットも一緒に消えます" : undefined}
               onSelect={() => setAfter(value)}
             >
               <span className="project-switch-item">{HANDOFF_AFTER_LABELS[value]}</span>
-              {after === value && <Check size={14} aria-hidden />}
+              {shownAfter === value && <Check size={14} aria-hidden />}
             </MenuItem>
           ))}
         </PopupMenu>
