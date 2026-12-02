@@ -29,7 +29,7 @@
     height: auto;
   }
 
-  /* 上の端のつまみ（境目の線の上に重ねる。乗せると青い線） */
+  /* 上の端のつまみ（乗せると上の端に青い 2px の線。囲うときは囲いの上の線に重なる。左右の欄のつまみが端の線に重なるのと同じ） */
 
   .bottom-panel-resizer {
     position: absolute;
@@ -43,7 +43,7 @@
 
   .bottom-panel-resizer:hover,
   .bottom-panel.resizing .bottom-panel-resizer {
-    background: linear-gradient(var(--info), var(--info)) center / 100% 2px no-repeat;
+    background: linear-gradient(var(--info), var(--info)) top / 100% 2px no-repeat;
   }
 
   /*
@@ -97,16 +97,11 @@
       border-radius: var(--radius);
     }
 
-    /* つまみは囲いと同じ幅にし、乗せたときの線は囲いの上の線に重ねる（左右の欄のつまみが囲いの端の線に重なるのと同じ） */
+    /* つまみは囲いと同じ幅にする */
 
     .bottom-panel-resizer {
       right: var(--gutter);
       left: var(--gutter);
-    }
-
-    .bottom-panel-resizer:hover,
-    .bottom-panel.resizing .bottom-panel-resizer {
-      background-position: top;
     }
   }
 }
