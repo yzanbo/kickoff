@@ -10,7 +10,7 @@
 - `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）・`ui/panelFollow.ts`（サイドバーの窓へ写す）
 
 ## 決まり
-- 右の欄の「＋ ▾」（`agents/AgentPanelAdds.tsx`）のプロジェクトの画面は、メインウィンドウでは右サイドバーと二重になるので `chatSideAdds` の `inMainWindow` のもの（ノートの最近）だけ。右端の列のない別ウィンドウのチャットでは全部出す。
+- 右の欄の「＋ ▾」（`agents/AgentPanelAdds.tsx`）のプロジェクトの画面は、メインウィンドウでは右サイドバーと二重になるので `chatSideAdds` の `inMainWindow` のもの（ノートの最近）だけ（`agents/chatSideMenuModel.ts`）。右端の列のない別ウィンドウのチャットでは全部出す。
 - タブはチャットを持たず ID で `useKnownChat` から引く。右クリックはサイドバーの行と同じ `ChatMenuItems` / `DraftMenuItems`。
 - サイドバーと連動したタブは一覧が届いてからそろえ、足すのは一覧のペイン（`home`）だけ。連動したタブは閉じずに一覧のペインへ戻す。並びはサイドバーと同じ（`orderLikeSidebar`）。
 - 送った新しいチャットのタブは同じ位置で置き換える（`replaceWithChat`）。右の欄の中身は `moveDraftSidePanel` で移す。
