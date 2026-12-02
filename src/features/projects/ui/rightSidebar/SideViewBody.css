@@ -7,12 +7,15 @@
     min-height: 0;
   }
 
-  /* 見出しの行（ブラウザのタブの列と同じ高さ。ウィンドウのドラッグ領域。右端は右上のレイアウトの開閉のために空ける） */
+  /*
+   * 見出しの行（ブラウザのタブの列と同じ高さ。ウィンドウのドラッグ領域）。右上のレイアウトの開閉はその上の行（メインのウィンドウの右サイドバーは囲いの外。
+   * 別ウィンドウにはない）にあるので、右端は空けない
+   */
 
   .side-view-head {
     flex: none;
     min-height: 40px;
-    padding: 0 100px 0 var(--gutter);
+    padding: 0 var(--gutter);
     -webkit-app-region: drag;
   }
 
@@ -47,12 +50,6 @@
 
   .side-project-view:is(.project-chat-card *) {
     padding: 0;
-  }
-
-  /* 囲いの中の見出しは、右上の開閉の行（囲いの外の上の行）と重ならないので、右端を空けない */
-
-  .side-view-head:is(.project-chat-card *) {
-    padding-right: var(--gutter);
   }
 
   .side-project-view:is(.project-chat-card *) > :is(.changes, .tool-frame) {
