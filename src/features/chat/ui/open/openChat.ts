@@ -8,7 +8,8 @@ import { storage } from "@/features/chat/ui/storage";
 import { readSetting } from "@/foundation/ui/storage";
 import { addChat, knownChat } from "@/features/chat/ui/store/knownChats";
 import { chatTitle } from "@/features/chat/ui/chatTitle";
-import { isScreenShown } from "@/features/chat/ui/screen/chatScreens";
+import { isScreenShown, screenOfChat } from "@/features/chat/ui/screen/chatScreens";
+import { openKey, setOpen, timelineView } from "@/features/chat/ui/timeline/timelineView";
 import { childTab, newChildTab, openTab } from "@/features/panel/ui";
 import { chatSidePanel } from "@/features/chat/ui/places";
 import { rootChatOf } from "@/features/chat/ui/state/descendants";
@@ -53,8 +54,11 @@ export function openInRootSide(chatId: number, open: (rootId: number, side: stri
   return true;
 }
 
-/** 開く場所（auto = 子チャットは設定の開き方・親のないチャットはチャットのパネル / tab = チャットのパネル / side = いちばん上の親の右の欄 / window = 別ウィンドウ） */
-export type ChatOpenPlace = "auto" | "tab" | "side" | "window";
+/**
+ * 開く場所（auto = 子チャットは設定の開き方・親のないチャットはチャットのパネル / tab = チャットのパネル / side = いちばん上の親の右の欄 /
+ * window = 別ウィンドウ / inline = 親の流れの中の子チャットのカードを広げて、その中で読む）
+ */
+export type ChatOpenPlace = "auto" | "tab" | "inline" | "side" | "window";
 
 /**
  * 開く場所の決め方（設定 → 置ける場所。サブエージェントと子チャットが同じ関数を使う）: 別ウィンドウは開けるときだけ、
@@ -73,6 +77,23 @@ function openChildSide(chat: Pick<Chat, "id" | "project_id" | "title">) {
 }
 
 /**
+ * 子チャットを、親の流れの中で開く: 親の画面を見せ（親も子チャットなら右の欄）、流れの中のカードの中身を開いて、聞いた記録へ移る。
+ * 親・聞いた記録が分からなければ false（呼んだ側が右の欄で開く）
+ */
+function openChildInline(chatId: number): boolean {
+  const chat = knownChat(chatId);
+  const parent = chat?.parent_chat_id != null ? knownChat(chat.parent_chat_id) : undefined;
+  if (!chat || !parent) return false;
+  if (parent.parent_chat_id !== null) openChildSide(parent);
+  else if (!isScreenShown(parent.id)) openTarget({ kind: "chat", projectId: parent.project_id, chatId: parent.id });
+  setOpen(timelineView(parent.id), openKey.childInline(chat.id), true);
+  const eventId = chat.parent_event_id ?? undefined;
+  // 開いたばかりの画面が描かれてから移る
+  requestAnimationFrame(() => screenOfChat(parent.id)?.activity.revealInConversation(eventId, null));
+  return true;
+}
+
+/**
  * チャットを開く。子チャット（と side・window を選んだとき）は、設定の開き方（storage.settings.childOpenIn）か選んだ場所で: 右の欄 = いちばん上の親の右の欄のタブ /
  * 別ウィンドウ（もう開いていれば前に出す。開けない（スマホのブラウザ）なら右の欄）。別ウィンドウの中から右の欄に開くときは、メインのウィンドウに頼む。
  * 親のないチャット（と tab）はチャットのパネルで
@@ -83,6 +104,8 @@ export function openChat(chat: Pick<Chat, "id" | "project_id" | "title"> & Parti
     return;
   }
   const where = resolveOpenPlace(place === "auto" ? readSetting(storage.settings.childOpenIn) : place, { canSide: true, canWindow: canPopout() });
+  // 流れの中: 親の流れのカードを広げて見せる（別ウィンドウの中・親が分からないときは右の欄）
+  if (where === "inline" && !inPopout() && openChildInline(chat.id)) return;
   if (where === "window") openPopout({ kind: "chat", chatId: chat.id }, `${chatTitle(chat.title)} — 子チャット`);
   else if (inPopout()) postToMainWindow("openChild", { chatId: chat.id });
   else openChildSide(chat);
@@ -104,7 +127,8 @@ export function openChatAt(chatId: number, place: ChatOpenPlace): boolean {
 export function createdChildPlace({ always = false }: { always?: boolean } = {}): "side" | "window" | null {
   const on = readSetting(storage.settings.childOpenOnCreate);
   const place = on !== "none" ? on : always ? readSetting(storage.settings.childOpenIn) : null;
-  return place === "window" && !canPopout() ? "side" : place;
+  // 作ったばかりの子チャットは、続けて書けるよう入力欄のある所で開く（流れの中は読むだけなので、右の欄）
+  return place === "inline" || (place === "window" && !canPopout()) ? "side" : place;
 }
 
 /**

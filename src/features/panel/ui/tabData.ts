@@ -81,7 +81,8 @@ export const noteTab = ({ chatId, projectId, area, path }: Omit<TabOf<"note">, "
 });
 
 /** 子チャットのタブのキー（同じ子チャットは、その欄に 1 つのタブ） */
-const childTabKey = (childId: number) => `child:${childId}`;
+/** 右の欄の子チャットのタブのキー（「右の欄で表示中」の判定にも使う） */
+export const childTabKey = (childId: number) => `child:${childId}`;
 
 /** 右の欄に開く子チャットのタブ */
 export const childTab = ({ chatId, childId, projectId, title }: Omit<TabOf<"child">, "key" | "kind">): TabOf<"child"> => ({

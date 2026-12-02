@@ -10,10 +10,24 @@ import { TICK_ACTIVITY, useTicker } from "@/foundation/ui/hooks/useTicker";
 import { formatClock, formatDuration, formatFullStamp, relativeTime } from "@/foundation/ui/lib/time";
 import { formatTokens } from "@/foundation/ui/lib/format";
 import { RunSpecBadge, useModels } from "@/features/ai/ui";
-import { ChatStateMark, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useTimelineOpen } from "@/features/chat/ui";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { ChatStateMark, chatSettings, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
+import { childTabKey } from "@/features/panel/ui";
+import { revealInParent } from "@/features/childChats/ui/askChild";
+import { ChildInlineView } from "./ChildInlineView";
 import { useChildCard } from "./childCards";
 import { ChildCardActions } from "./ChildCardActions";
 import { GrandchildRows } from "./GrandchildRows";
+
+/**
+ * カードに乗せている間、聞いた記録の行を薄く光らせる（どの発言から聞いたかを示す。見た目だけの印なので、行の ID で要素に属性を付け外しする）
+ */
+function litAnchor(eventId: number | null, lit: boolean) {
+  const row = eventId === null ? null : document.getElementById(`ev-${eventId}`);
+  if (lit) row?.setAttribute("data-child-lit", "");
+  else row?.removeAttribute("data-child-lit");
+}
 
 /** フォルダの名前（パスの最後の部分） */
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
@@ -57,24 +71,55 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
     card?.origin_note ?? null,
     (card?.ai_generation ?? 0) > 0 ? "AI が作った子チャット" : null,
   ].filter(Boolean);
-  const open = () => openChat(chat);
+  // カードの中で会話を開いているか（左の ＞。設定が「流れの中」なら上の 2 行を押しても開く）
+  const [inline, setInline] = useTimelineOpen(parentId, openKey.childInline(chat.id));
+  const [openIn] = useSetting(chatSettings.childOpenIn);
+  // 右の欄で表示しているか（右の欄は、いちばん上の親のチャットの画面が持つ。そのときは、カードの中では開かない = 同じ会話を 2 か所に出さない）
+  const sideOwner = useMainChat() ?? parentId;
+  const inSide = useShownInChatSide(sideOwner, childTabKey(chat.id));
+  const open = (e?: { metaKey: boolean }) => {
+    if (folded) setExpanded(true);
+    // ⌘ を押しながらは、設定によらず別ウィンドウ
+    else if (e?.metaKey) openChat(chat, "window");
+    else if (openIn === "inline" && !inSide) setInline(!inline);
+    else openChat(chat, openIn === "inline" ? "side" : "auto");
+  };
   return (
-    <div className={cx("child-card", `child-${state}`, folded && "folded", state === "needs_input" && "calling")} data-child-chat={chat.id}>
+    <div
+      className={cx("child-card", `child-${state}`, folded && "folded", state === "needs_input" && "calling")}
+      data-child-chat={chat.id}
+      onPointerEnter={() => litAnchor(chat.parent_event_id, true)}
+      onPointerLeave={() => litAnchor(chat.parent_event_id, false)}
+    >
       <div
         className="child-card-top"
         role="button"
         tabIndex={0}
-        data-tip={folded ? `子チャット「${title}」を広げる` : `子チャット「${title}」を開く`}
-        onClick={() => (folded ? setExpanded(true) : open())}
+        data-tip={folded ? `子チャット「${title}」を広げる` : `子チャット「${title}」を開く（⌘ を押しながらで別ウィンドウ）`}
+        onClick={(e) => open(e)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
           e.preventDefault();
-          if (folded) setExpanded(true);
-          else open();
+          open(e);
         }}
       >
         <div className="child-card-head">
-          {folded && <ChevronRight size={13} className="child-card-chevron" aria-hidden />}
+          {folded ? (
+            <ChevronRight size={13} className="child-card-chevron" aria-hidden />
+          ) : (
+            <IconButton
+              size="xs"
+              icon={ChevronRight}
+              label={inline ? "流れの中で閉じる" : "流れの中で開く（読むだけ）"}
+              className={cx("child-card-chevron", inline && !inSide && "open")}
+              aria-expanded={inline && !inSide}
+              disabled={inSide}
+              onClick={(e) => {
+                e.stopPropagation();
+                setInline(!inline);
+              }}
+            />
+          )}
           <span className="child-card-icon" aria-hidden>
             <MessageCircle size={11} />
           </span>
@@ -85,6 +130,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
             <ChatStateMark chat={chat} />
             {archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : look.label}
           </span>
+          {inSide && <span className="child-card-side tag">右の欄で表示中</span>}
           <span className="child-card-time" data-tip={details.join("\n")}>
             {time}
           </span>
@@ -101,6 +147,12 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
       </div>
       {!folded && (
         <>
+          {card?.quote && (
+            <button type="button" className="child-card-quote" data-tip="聞いた記録へ移る" onClick={() => revealInParent(chat)}>
+              「{card.quote}」から
+            </button>
+          )}
+          {inline && !inSide && <ChildInlineView chat={chat} stamp={card?.last_activity_at ?? null} />}
           {parent && chat.worktree_path && chat.worktree_path !== parent.worktree_path && (
             <div className="child-card-note">
               <GitBranch size={11} aria-hidden />

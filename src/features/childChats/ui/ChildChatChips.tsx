@@ -41,7 +41,8 @@ export function ChildChatsChip({ chatId }: { chatId: number }) {
   const states = descendantStates(chatId, (id) => childrenOf.get(id), stateOf, { depth: 1 });
   const { counts } = summarizeStates(states);
   const notices = NOTICE_STATES.filter((state) => counts[state] > 0);
-  const places = canWindow ? (["side", "window"] as const) : (["side"] as const);
+  // 流れの中（親の流れのカードを広げる）・右の欄・別ウィンドウ
+  const places = canWindow ? (["inline", "side", "window"] as const) : (["inline", "side"] as const);
   const byKey = new Map(children.map((c) => [String(c.id), c]));
   const rowOf = (c: Chat): AgentListRow => {
     const state = stateOf(c);
