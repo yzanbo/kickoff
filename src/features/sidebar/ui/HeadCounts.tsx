@@ -10,10 +10,11 @@ type Press = { filter: CountedColumn | null; onFilter: (state: CountedColumn | n
  * 状態ごとのチャット数（作業中・回答待ち・未読。色はカンバンの列と同じ。0 のものは出さない）。
  * プロジェクトの見出し: 1 つのプロジェクトで何本も動かすので、閉じていても「いくつ動いていて、いくつ自分を待っているか」が分かるようにする。
  * 押すと、そのプロジェクトのチャットをその状態だけに絞る（もう一度押すと戻す。絞っている状態は 0 件でも出しておく）。
- * 閉じたまとまりの見出し（ClosedCounts）: 中に確かめるものがあるかを見せ、押すとそのまとまりを開く
+ * 閉じたまとまりの見出し（sidebarHeads の closedCounts）: 中に確かめるものがあるかを見せ、押すとそのまとまりを開く
  */
 export function HeadCounts({ counts, className, ...press }: { counts: StateCounts; className?: string } & Press) {
-  const filter = "filter" in press ? press.filter : null;
+  const filtering = "filter" in press;
+  const filter = filtering ? press.filter : null;
   const shown = COUNTED_COLUMNS.filter((c) => counts[c] > 0 || c === filter);
   if (shown.length === 0) return null;
   return (
@@ -21,7 +22,6 @@ export function HeadCounts({ counts, className, ...press }: { counts: StateCount
       {shown.map((c) => {
         const on = c === filter;
         const label = `${COLUMN_LOOKS[c].label} ${counts[c]} 件`;
-        const filtering = "filter" in press;
         return (
           <button
             key={c}

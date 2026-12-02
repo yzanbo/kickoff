@@ -81,6 +81,7 @@ export interface WorkspaceHeadsInput {
   familyCountsOf: (chats: readonly Chat[]) => StateCounts;
 }
 
+/** 見出しの開閉（BucketTree が渡す HeadContext の一部） */
 type Fold = { open: boolean; toggle: () => void };
 
 /** サイドバーの 1 つのプロジェクトのまとまりの見出しの表（BucketTree に渡す） */
@@ -161,11 +162,10 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
             wrap: cx(FOLD_ROW.wrap, "pinned"),
           },
     group: (bucket, fold) => {
-      const { open, toggle } = fold;
       const group = bucket.group!;
       const s = sections.sectionProps(group);
       const hued = huedHeadProps(colors.hueOf(bucket));
-      const pressLabel = open ? "閉じる" : "開く";
+      const pressLabel = fold.open ? "閉じる" : "開く";
       return {
         head: {
           look: FOLD_GROUP,
@@ -177,7 +177,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           onClick: (e) => {
             // 矢印以外のところを押しても開閉する（矢印・＋・…・名前の入力欄は除く）
             if ((e.target as HTMLElement).closest("button, input")) return;
-            toggle();
+            fold.toggle();
           },
           ...s.dragProps,
           icon: Folder,
@@ -199,7 +199,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
               onClick={(e) => {
                 // ダブルクリック（名前の変更）の 2 回目は数えない
                 if (e.detail > 1) return;
-                toggle();
+                fold.toggle();
               }}
               onDoubleClick={s.onRenameStart}
             >
@@ -229,7 +229,6 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
       };
     },
     ungrouped: (bucket, fold) => {
-      const { open } = fold;
       if (!o.showGroups) return main(bucket);
       const hued = huedHeadProps(colors.hueOf(bucket));
       const onContextMenu = colors.onContextMenu;
@@ -260,7 +259,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           : null,
         wrap: sections.ungrouped.className,
         wrapProps: sections.ungrouped.dropProps as HTMLAttributes<HTMLDivElement>,
-        content: content(!open),
+        content: content(!fold.open),
         pinnedApart: AFTER_PINNED,
       };
     },
