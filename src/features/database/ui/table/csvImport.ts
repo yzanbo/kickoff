@@ -1,4 +1,4 @@
-// CSV・TSV の取り込み: 文を行とセルに分け、テーブルの列に当てて、足す行にする。React に依らない
+// CSV・TSV の取り込み: 区切りの推し量りと、行とセルに分けた文（土台の parseDelimited）をテーブルの列に当てて、足す行にする。React に依らない
 import type { DbEditValue } from "@shared/database/types";
 
 export const CSV_DELIMITERS = [",", "\t", ";"] as const;
@@ -15,42 +15,6 @@ export function detectDelimiter(text: string): CsvDelimiter {
     else if (!quoted && ch in counts) counts[ch as CsvDelimiter]++;
   }
   return CSV_DELIMITERS.reduce((best, d) => (counts[d] > counts[best] ? d : best), ",");
-}
-
-/**
- * 区切りの文を行とセルに分ける（"…" で囲めば区切り・改行も含められ、"" は " 1 つ。改行は CRLF・LF・CR。頭の BOM と、終わりの改行は除く）
- */
-export function parseDelimited(text: string, delimiter: CsvDelimiter): string[][] {
-  const src = text.replace(/^﻿/, "");
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (quoted) {
-      if (ch !== '"') cell += ch;
-      else if (src[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else quoted = false;
-    } else if (ch === '"' && cell === "") quoted = true;
-    else if (ch === delimiter) {
-      row.push(cell);
-      cell = "";
-    } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && src[i + 1] === "\n") i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-    } else cell += ch;
-  }
-  if (cell !== "" || row.length > 0) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows;
 }
 
 /** 取り込む形にした結果 */
