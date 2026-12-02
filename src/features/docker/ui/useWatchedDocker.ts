@@ -60,17 +60,34 @@ export function useWatchedDocker<T extends { engine: string }>(key: QueryKey, lo
     };
   }, []);
 
+  // 調べ直しの何回目か（画面を閉じた・もう一度押したら古い調べ直しを止める。閉じたあとに一覧を取り続けない）
+  const pollRun = useRef(0);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(
+    () => () => {
+      pollRun.current++;
+      clearTimeout(pollTimer.current);
+    },
+    [],
+  );
+
   /** エンジンを開き（OrbStack・Docker Desktop）、2 秒ごとに 30 秒まで調べ直す */
   const openEngine = async () => {
+    const run = ++pollRun.current;
+    clearTimeout(pollTimer.current);
     await load.openEngine().catch(reportFailure("開けませんでした"));
     const until = Date.now() + ENGINE_POLL_LIMIT_MS;
+    const later = () => {
+      if (pollRun.current === run) pollTimer.current = setTimeout(() => void poll(), ENGINE_POLL_MS);
+    };
     const poll = async () => {
       const next = await load.list(false).catch(() => null);
+      if (pollRun.current !== run) return;
       if (next) setData(next);
       if (next?.engine === "ok") return void reload({ watch: true });
-      if (Date.now() < until) setTimeout(() => void poll(), ENGINE_POLL_MS);
+      if (Date.now() < until) later();
     };
-    setTimeout(() => void poll(), ENGINE_POLL_MS);
+    later();
   };
 
   return { query, reload, openEngine };
