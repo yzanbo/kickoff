@@ -68,23 +68,20 @@ export interface ProjectViewChatSide {
   popout?(at: { chatId: number; projectId: number; worktree?: string }, where: string): { route: PopoutRoute; title: string };
 }
 
-/** タブの数（バッジ）を読む hook に渡すもの */
+/** 右サイドバーの右端の列のアイコンの数（バッジ）を読む hook に渡すもの */
 export interface ProjectViewBadgeProps {
   projectId: number;
+  /** 右サイドバーが見ている作業場所（null = 本体） */
   worktree: string | null;
-  vertical: boolean;
-  /** プロジェクトの画面のデータ（チャット・グループ）を読み込んでいる最中 */
-  loading: boolean;
 }
 
-/** タブの数 */
+/** 右サイドバーの右端の列のアイコンの数 */
 export interface ProjectViewBadge {
-  /** 数の説明（0 件なら null。縦並びの aria-label・乗せたときの説明に添える） */
+  /** 数の説明（0 件なら null。アイコンの名前と乗せたときの説明に添える） */
   label: string | null;
-  /** 横並びでも乗せたときの説明を数の説明にする */
-  titled?: boolean;
   /** 取り直している最中（数の代わりに回る印） */
   refreshing: boolean;
+  /** アイコンの右上に重ねる数 */
   node: ReactNode;
 }
 
@@ -113,7 +110,7 @@ export interface ProjectViewDef {
   chatSide?: ProjectViewChatSide;
   /** 中身（作業場所・プロジェクトで作り直すなら、返す要素に key を付ける） */
   Page: ComponentType<ProjectViewContext>;
-  /** タブの数（hook。描くタブごとに 1 回呼ぶ） */
+  /** 右サイドバーの右端の列のアイコンの数（hook。描くアイコンごとに 1 回呼ぶ） */
   useBadge?(props: ProjectViewBadgeProps): ProjectViewBadge;
 }
 

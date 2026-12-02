@@ -7,7 +7,7 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
 import { panelKey, setPanelOpen } from "@/features/panel/ui";
-import { allProjectViewGroups, availableProjectViews, projectViewOf } from "@/features/projects/ui/projectViews";
+import { allProjectViewGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useProjectTabOrder } from "./useProjectTabOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
@@ -15,6 +15,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { railGroupsOf } from "./railGroups";
 import { showSideView, useSideView, type SideView } from "./sideView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
+import { useSideWorktree } from "./useSideWorktree";
 
 /**
  * 列の並べ替えの全体のまとまり（右サイドバーに置ける画面。共通でも絞らない）と、列のまとまり（そこからこのプロジェクトで出せる画面だけ）、
@@ -29,16 +30,11 @@ function useRailGroups(common: boolean) {
   }, [common]);
 }
 
-/** 列のアイコン 1 つ（.tab の見た目。押すとその中身で開く） */
-function RailTab({
-  label,
-  icon,
-  active,
-  closes,
-  windowable,
-  className,
-  ...rest
-}: { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: boolean } & Omit<ComponentProps<"button">, "title">) {
+type RailTabProps = { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: boolean; badge?: ProjectViewBadge } & Omit<ComponentProps<"button">, "title">;
+
+/** 列のアイコン 1 つ（.tab の見た目。押すとその中身で開く。数があれば名前に添え、アイコンの右上に重ねる。取り直している最中は数の代わりに回る印） */
+function RailTab({ label, icon, active, closes, windowable, badge, className, ...rest }: RailTabProps) {
+  const named = badge?.label ? `${label}（${badge.label}）` : label;
   const notes = [closes && "押すと右サイドバーを閉じる", windowable && "⇧クリック・右クリックで新しいウィンドウ"].filter(Boolean);
   return (
     <IconButton
@@ -47,12 +43,27 @@ function RailTab({
       role="tab"
       aria-selected={active}
       className={cx("tab side-rail-item", active && "active", className)}
-      label={label}
-      title={notes.length > 0 ? `${label}（${notes.join("・")}）` : label}
+      label={named}
+      title={notes.length > 0 ? `${named}（${notes.join("・")}）` : named}
       data-tip-side="left"
+      badge={
+        badge?.refreshing ? (
+          <span className="tab-refreshing" role="status" aria-label="更新中">
+            <span className="spinner" aria-hidden />
+          </span>
+        ) : (
+          badge?.node
+        )
+      }
       {...rest}
     />
   );
+}
+
+/** 数のある画面のアイコン（数は画面の表の useBadge。右サイドバーが見ている作業場所のもの。hook は口のオブジェクトから呼ぶ = React Compiler が外さない） */
+function BadgedRailTab({ def, projectId, worktree, ...rest }: Omit<RailTabProps, "badge"> & { def: Required<Pick<ProjectViewDef, "useBadge">>; projectId: number; worktree: string | null }) {
+  const badge = def.useBadge({ projectId, worktree });
+  return <RailTab {...rest} badge={badge} />;
 }
 
 /**
@@ -69,6 +80,8 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
   const order = useProjectTabOrder(groups.rail, true, groups.all);
   const view = useSideView(projectId);
   const project = useProjects().projectsById.get(projectId);
+  // 数（変更のあるファイルの数）は、右サイドバーのコードの画面が見ている作業場所のもの
+  const [sideWorktree] = useSideWorktree(projectId);
   // 右クリックのメニュー（新しいウィンドウで開く。値は画面の名前）
   const menu = useContextMenu<SideView>();
   const shown = open || held || inWindow;
@@ -113,9 +126,15 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
                 <GripHorizontal size={12} aria-hidden />
               </span>
             )}
-            {group.tabs.map((t) => (
-              <RailTab key={t.tab} label={t.label} icon={t.icon} {...order.tabAttrs(t.tab)} {...tabState(t.tab)} {...order.tabProps(group, t.tab)} />
-            ))}
+            {group.tabs.map((t) => {
+              const props = { label: t.label, icon: t.icon, ...order.tabAttrs(t.tab), ...tabState(t.tab), ...order.tabProps(group, t.tab) };
+              const def = projectViewOf(t.tab);
+              return def?.useBadge ? (
+                <BadgedRailTab key={t.tab} def={def as Required<Pick<ProjectViewDef, "useBadge">>} projectId={projectId} worktree={sideWorktree ?? null} {...props} />
+              ) : (
+                <RailTab key={t.tab} {...props} />
+              );
+            })}
           </div>
         ))}
       </div>
