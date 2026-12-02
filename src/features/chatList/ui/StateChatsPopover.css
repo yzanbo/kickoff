@@ -72,17 +72,65 @@
     font-size: var(--fs-11);
   }
 
+  /* プロジェクトごとにまとめたとき（byProject）: プロジェクトの見出しの下に、少し字下げして状態ごとのまとまり */
+
+  .state-chats-project-group + .state-chats-project-group {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .state-chats-project-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 4px;
+    padding: 0 6px;
+    font-size: var(--fs-13);
+    font-weight: 600;
+  }
+
+  .state-chats-project-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .state-chats-project-counts {
+    flex: none;
+    margin-left: auto;
+    font-size: var(--fs-11);
+    font-weight: 400;
+  }
+
+  .state-chats-project-group .state-chats-section {
+    padding-left: 8px;
+  }
+
   .state-chats-empty {
     margin: 4px 6px;
     font-size: var(--fs-12);
   }
 
-  /* すべてのプロジェクト / このプロジェクトの切り替え（プロジェクトの見出しの右端のボタンの一覧。AllStateChats） */
+  /* 上の行: すべてのプロジェクト / このプロジェクトの切り替えと、右のまとめ方の切り替え（プロジェクトの見出しの右端のボタンの一覧。AllStateChats） */
+
+  .state-chats-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
 
   .state-chats-scope.segmented {
     display: grid;
+    flex: 1;
     grid-auto-columns: minmax(0, 1fr);
-    margin-bottom: 10px;
+    min-width: 0;
+  }
+
+  .state-chats-grouping {
+    flex: none;
   }
 
   .state-chats-scope.segmented button {

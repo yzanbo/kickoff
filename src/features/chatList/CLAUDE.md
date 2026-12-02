@@ -15,6 +15,7 @@
 | `ui/StateCornerCounts`・`StateChatsPopover`・`StateChip`・`StateStats` | 角の数・状態ごとの一覧・札・見出しの数（拡張点 `projectHeaderStats`） |
 | `ui/ChatRowFace.tsx`・`chatItemProps.ts` | 行の中身（チャット・下書き）・行とカードの同じ操作 |
 | `ui/activeChats/` | ⌘⇧A（中身は純粋な `activeChatGroups`。下書きと開き方は chatPanel の `ActiveChatsDialog` が渡す） |
+| `ui/stateChatsGrouping.ts`・`StateChatsGroupingControls` | 状態ごとの一覧と ⌘⇧A のまとめ方（1 つの設定） |
 
 行の部品 `ChatRow` は `@/features/sidebar/ui/`。
 
@@ -27,14 +28,14 @@
 - まとめ方の選択肢と文言はサイドバーとタブの列で共通（`CHAT_GROUPINGS`）、覚えるのは別々。まとめ方・並び順はすべてのプロジェクトに効く 1 つの設定。
 - 手動の並びはプロジェクトの中の 1 本（`Chat.position`）。どの並び順でも落とすと見えている並びのまま保存し、手動に切り替える。
 - 行の一覧は `ChatRowList` で描く（`ul.chat-rows` に手で `.map` を書かない）。
-- 右クリックと「…」はパネルのタブと同じ `ChatMenuItems` / `DraftMenuItems`（同じ並び・文・アイコン。「移す」の 2 項目は共通の `ui/menu/MoveItems.tsx`）。固定・アーカイブ・削除のボタンを行に並べない。
+- 右クリックと「…」はパネルのタブと同じ `ChatMenuItems` / `DraftMenuItems`（「移す」は `ui/menu/MoveItems.tsx`）。固定・アーカイブ・削除のボタンを行に並べない。
 - 複数選択はサイドバー全体で 1 つ（範囲は画面の並び `visibleRows`）。ボードも同じ部品を使う。
 
 ## 落とし穴
 
 - パネルの一覧のペインのタブも `useChatOrder` で同じ並びにする（変えたら `src/features/chatPanel/CLAUDE.md`も見る）。
 - 範囲の選択・↑↓・ドラッグは先に `ensureAllRows` で残りを描く。
-- 色は画面に出ているまとまりでなく、なりうるものすべてから決める（`projectBucketHues`。サイドバーとタブで同じ色にする）。
+- 色は画面に出ているまとまりでなく、なりうるものすべてから決める（`projectBucketHues`）。
 - `useFolds` の開閉は購読した snapshot から読む（保存先を直接読むと React Compiler が描画を使い回す）。
 - アーカイブ済みを出すかは、サイドバー・タブの列・ボードで別の設定（つなげない）。
 - 作業中のチャット（子孫も）は、ほかのプロジェクトへの移動・アーカイブの落とし先に落とせない（`busyBlockReason`）。

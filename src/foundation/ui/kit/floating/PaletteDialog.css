@@ -123,7 +123,7 @@
     color: var(--muted);
   }
 
-  /* ⌘⇧A のプロジェクトでの絞り込み（入力欄の下の行。多ければ折り返す）と、右端のアーカイブ済みのプロジェクトの切り替え */
+  /* ⌘⇧A のプロジェクトでの絞り込み（入力欄の下の行。多ければ折り返す）と、右端の切り替え（プロジェクトごとにまとめる・アーカイブ済みのプロジェクト） */
 
   .palette-filters {
     align-items: flex-start;
@@ -140,7 +140,7 @@
   }
 
   .palette-project,
-  .palette-archived-toggle {
+  .palette-toggle {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -153,13 +153,13 @@
   }
 
   .palette-project:hover,
-  .palette-archived-toggle:hover {
+  .palette-toggle:hover {
     --pill-fg: var(--text);
     --pill-bg: var(--fill-hover);
   }
 
   .palette-project.active,
-  .palette-archived-toggle.active {
+  .palette-toggle.active {
     --pill-border: var(--accent);
     --pill-fg: var(--text);
     --pill-bg: var(--fill-selected);
@@ -182,8 +182,40 @@
     color: var(--muted);
   }
 
-  .palette-archived-toggle {
+  .palette-toggle {
     flex: none;
+  }
+
+  .palette-toggle:disabled {
+    opacity: 0.5;
+    cursor: default;
+    --pill-bg: transparent;
+  }
+
+  /* ⌘⇧A をプロジェクトごとにまとめたときの、プロジェクトの見出し（その下に状態ごとの見出し .palette-group が並ぶ） */
+
+  .palette-project-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 8px 10px 2px;
+    border-top: 1px solid var(--border);
+    font-size: var(--fs-13);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .palette-project-head:first-child {
+    margin-top: 0;
+    border-top: none;
+  }
+
+  .palette-project-head-counts {
+    margin-left: auto;
+    font-size: var(--fs-11);
+    font-weight: 400;
+    color: var(--muted);
   }
 
   /* ⌘⇧A の状態での絞り込み（プロジェクトの行のすぐ下。2 つの行を 1 つの帯に見せる） */

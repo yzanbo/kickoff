@@ -1,4 +1,5 @@
 import { Archive } from "lucide-react";
+import type { ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
 import { cycleValue } from "@/foundation/ui/lib/cycleValue";
@@ -16,7 +17,7 @@ export interface ProjectFilterOption {
 
 /**
  * ⌘⇧A の一覧をプロジェクトで絞り込む行: 「すべて」と、チャットのあるプロジェクトの切り替え（数を添える。サイドバーの並び）。
- * 右端にアーカイブ済みのプロジェクトを出すかの切り替え（アーカイブ済みのプロジェクトがあるときだけ）。入力欄の Tab / Shift+Tab でも順に切り替える
+ * 右端に、渡した切り替え（toggles。プロジェクトごとにまとめる）と、アーカイブ済みのプロジェクトを出すかの切り替え（アーカイブ済みのプロジェクトがあるときだけ）。入力欄の Tab / Shift+Tab でも順に切り替える
  */
 export function PaletteProjectFilter({
   value,
@@ -26,6 +27,7 @@ export function PaletteProjectFilter({
   archivedCount,
   showArchived,
   onToggleArchived,
+  toggles,
 }: {
   value: ProjectFilterValue;
   total: number;
@@ -35,6 +37,8 @@ export function PaletteProjectFilter({
   archivedCount: number;
   showArchived: boolean;
   onToggleArchived: () => void;
+  /** アーカイブ済みの切り替えの前に置く切り替え */
+  toggles?: ReactNode;
 }) {
   return (
     <div className="palette-filters bar">
@@ -69,10 +73,11 @@ export function PaletteProjectFilter({
         ]}
         onChange={([next]) => onChange(next)}
       />
+      {toggles}
       {archivedCount > 0 && (
         <button
           type="button"
-          className={cx("palette-archived-toggle pill", showArchived && "active")}
+          className={cx("palette-toggle pill", showArchived && "active")}
           aria-pressed={showArchived}
           title={showArchived ? "アーカイブ済みのプロジェクトのチャットを隠す" : `アーカイブ済みのプロジェクト（${archivedCount} 件）のチャットも出す`}
           onClick={onToggleArchived}
