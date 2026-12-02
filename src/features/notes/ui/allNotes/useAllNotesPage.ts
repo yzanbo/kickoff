@@ -5,7 +5,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { usePanel } from "@/features/panel/ui";
 import { useVisibleProjects } from "@/features/projects/ui";
 import { storage } from "@/features/notes/ui/storage";
-import { noteListStore, useNoteList } from "@/features/notes/ui/store";
+import { invalidateNoteList, useNoteList } from "@/features/notes/ui/store";
 import type { NoteArea } from "@shared/notes/areas";
 import { useAiHiddenNotes } from "@/features/notes/ui/aiHiddenNotes";
 import { COMMON_NOTES_LABEL, useCommonNotes } from "@/features/notes/ui/commonNotes";
@@ -41,7 +41,7 @@ export function useAllNotesPage() {
   };
   // すべての欄を取り直す（閉じている欄は、開いたときに読む）
   const refresh = () => {
-    for (const s of sections) noteListStore(s.area).invalidate(s.projectId);
+    for (const s of sections) invalidateNoteList(s.projectId, s.area);
   };
   return { activeSection, common, hidden, onCreated, open, panel, query, refresh, refreshing: commonList.loading, sections, setActiveSection, setQuery, shownPathIn };
 }

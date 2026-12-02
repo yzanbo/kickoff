@@ -1,5 +1,6 @@
 // ノートのタブの木と、パスの補助（純粋な関数。パスはノートのフォルダからの相対で、区切りは /）
 import { noteExtensionOf, noteKindOf, type NoteKind } from "@shared/notes/kinds";
+import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { uniqueNoteName } from "@shared/notes/names";
 import { baseName, joinPath, parentPath } from "@shared/foundation/path";
 import type { NoteEntry } from "@shared/notes/types";
@@ -11,21 +12,24 @@ function sortNodes(nodes: TreeNode[]) {
   for (const node of nodes) sortNodes(node.children);
 }
 
-/** ノートの一覧から木を作る（中身のないフォルダも出す。いちばん上の段を返す） */
+/**
+ * ノートの一覧から木を作る（中身のないフォルダも出す。いちばん上の段を返す）。隠しファイル・隠しフォルダは ignored にする
+ * （薄く描き、フォルダは中を開かない。コアは隠しフォルダの中を読まない）
+ */
 export function buildNoteTree(entries: readonly NoteEntry[]): TreeNode[] {
   const root: TreeNode = { name: "", path: "", dir: true, ignored: false, children: [] };
   const folders = new Map<string, TreeNode>([["", root]]);
   const folderOf = (dirPath: string): TreeNode => {
     const found = folders.get(dirPath);
     if (found) return found;
-    const node: TreeNode = { name: baseName(dirPath), path: dirPath, dir: true, ignored: false, children: [] };
+    const node: TreeNode = { name: baseName(dirPath), path: dirPath, dir: true, ignored: isHiddenNotePath(dirPath), children: [] };
     folders.set(dirPath, node);
     folderOf(parentOf(dirPath)).children.push(node);
     return node;
   };
   for (const entry of entries) {
     if (entry.dir) folderOf(entry.path);
-    else folderOf(parentOf(entry.path)).children.push({ name: baseName(entry.path), path: entry.path, dir: false, ignored: false, children: [] });
+    else folderOf(parentOf(entry.path)).children.push({ name: baseName(entry.path), path: entry.path, dir: false, ignored: isHiddenNotePath(entry.path), children: [] });
   }
   sortNodes(root.children);
   return root.children;

@@ -3,12 +3,7 @@ import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import type { NoteArea } from "@shared/notes/areas";
-
-/** 一覧の右クリックで指したもの（node: 右クリックした行。null = 空いている所。many: 選んだいくつかの行の 1 つを右クリックしたときの、選んでいるものすべて） */
-export interface NoteMenuTarget {
-  node: TreeNode | null;
-  many: readonly { path: string; dir: boolean }[] | null;
-}
+import { noteMenuPlan, type NoteMenuTarget } from "./noteRowModel";
 
 /** 右クリックの「〜へ移す」の行き先の欄（ドラッグできない場面のため。動かす先は欄の根） */
 export interface NoteMoveTarget {
@@ -45,10 +40,11 @@ interface Props {
 /**
  * ノートのタブの一覧の右クリックのメニュー。空いている所・フォルダは新しいノート・フォルダを作る組、行は名前の変更・Finder・パスのコピー・ゴミ箱。
  * ⌘ / Shift ＋クリックで選んだ行の 1 つを右クリックしたら、選んでいるものすべてに効く組（新しいタブで開く・パスをコピー・ほかの欄へ移す・ゴミ箱に入れる）。
- * 行には、ほかの欄（共通のノート・プロジェクト・AI に見せないノート）の根へ移す項目も出す
+ * 行には、ほかの欄（共通のノート・プロジェクト・AI に見せないノート）の根へ移す項目も出す。隠しファイルは見るだけ（出す項目は noteMenuPlan）
  */
 export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onReveal, onOpenInNewTabs, onTrash, moveTargets, onMoveTo }: Props) {
   const { node, many } = target;
+  const plan = noteMenuPlan(target);
   const fullPath = (path: string) => `${dir}/${path}`;
   const moveItems = (nodes: readonly { path: string; dir: boolean }[]) => {
     const count = nodes.length > 1 ? `（${nodes.length} 件）` : "";
@@ -70,34 +66,36 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
     );
   };
   if (many) {
-    const notes = many.filter((n) => !n.dir).map((n) => n.path);
     return (
       <PopupMenu at={at} label={`選んだ ${many.length} 件の操作`} onClose={onClose}>
-        {notes.length > 0 && <MenuItem onSelect={() => onOpenInNewTabs(notes)}>新しいタブで開く（{notes.length} 件）</MenuItem>}
+        {plan.open.length > 0 && <MenuItem onSelect={() => onOpenInNewTabs(plan.open)}>新しいタブで開く（{plan.open.length} 件）</MenuItem>}
         <MenuItem onSelect={() => void navigator.clipboard.writeText(many.map((n) => fullPath(n.path)).join("\n"))}>パスをコピー（{many.length} 件）</MenuItem>
-        {moveItems(many)}
-        <MenuItem danger onSelect={() => onTrash(many)}>
-          ゴミ箱に入れる…（{many.length} 件）
-        </MenuItem>
+        {/* 動かす・ゴミ箱に入れるのは隠しファイルを除いたもの（件数もそれだけを数える） */}
+        {plan.edit.length > 0 && moveItems(plan.edit)}
+        {plan.edit.length > 0 && (
+          <MenuItem danger onSelect={() => onTrash(plan.edit)}>
+            ゴミ箱に入れる…（{plan.edit.length} 件）
+          </MenuItem>
+        )}
       </PopupMenu>
     );
   }
   return (
     <PopupMenu at={at} label="ノートの操作" onClose={onClose}>
-      {node && !node.dir && <MenuItem onSelect={() => onOpenInNewTabs([node.path])}>新しいタブで開く</MenuItem>}
-      {(node === null || node.dir) && (
+      {plan.open.length > 0 && <MenuItem onSelect={() => onOpenInNewTabs(plan.open)}>新しいタブで開く</MenuItem>}
+      {plan.create && (
         <>
           <MenuItem onSelect={() => onCreate(node, "markdown")}>新しいノート</MenuItem>
           <MenuItem onSelect={() => onCreate(node, "html")}>新しい HTML ノート</MenuItem>
           <MenuItem onSelect={() => onCreate(node, "folder")}>新しいフォルダ</MenuItem>
         </>
       )}
-      {node && <MenuItem onSelect={() => onRename(node.path)}>名前を変更</MenuItem>}
+      {node && plan.rename && <MenuItem onSelect={() => onRename(node.path)}>名前を変更</MenuItem>}
       {onReveal && <MenuItem onSelect={() => onReveal(node?.path ?? "")}>Finder で表示</MenuItem>}
       {node && <MenuItem onSelect={() => void navigator.clipboard.writeText(fullPath(node.path))}>パスをコピー</MenuItem>}
-      {node && moveItems([node])}
-      {node && (
-        <MenuItem danger onSelect={() => onTrash([node])}>
+      {plan.edit.length > 0 && moveItems(plan.edit)}
+      {plan.edit.length > 0 && (
+        <MenuItem danger onSelect={() => onTrash(plan.edit)}>
           ゴミ箱に入れる…
         </MenuItem>
       )}

@@ -11,11 +11,11 @@
 | `ui/document/` | 開いたノート `NoteView`・編集 `NoteEditor`・保存 `useNoteDocument`・HTML のページ `HtmlNotePage`。決まりは `ui/document/CLAUDE.md` |
 | `ui/chat/`・`ui/links/` | ノートのチャット `NoteChat`・文をノートに `addToNote.ts`・ノートを足す `attachNote.ts`（開き方は `ui/openNote.ts`） |
 
-一覧は `ui/store.ts` の `notesStore`。操作のあとは待たずに `invalidate` する。
+一覧は `ui/store.ts`。操作のあとは待たずに `invalidateNoteList` する。
 
 ## 決まり
 
-- パスはノートのフォルダからの相対で、操作はファイルと同じ `folderFiles`（外を断る。指紋で 409）。「.」で始まる名前は読むだけ（一覧は `hidden=1`・隠しフォルダの中は読まない）。画像・動画は `note/raw/*`。変えたら SSE の `notes`。
+- パスはノートのフォルダからの相対で、操作はファイルと同じ `folderFiles`（外を断る。指紋で 409）。「.」で始まる名前は見るだけ（一覧は `hidden=1`・隠しフォルダの中は読まない）。画像・動画は `note/raw/*`。変えたら SSE の `notes`。
 - 保存は ⌘S（と ⌘⇧S）だけ。書きかけは `notes:draft` に残す。まだないノートのチャットの最初の指示は `chatStartDraft`（画面で動かすと付いていき、AI に見せないノートへ入れると消す）。
 - 離れる・名前を変える・動かす・ゴミ箱に入れる前に `noteLeave.ts` で聞く（開いているノートは `useDocument` が未保存の登録簿に出す）。
 - ノートのチャットに送る・ノートを添付する前に書きかけを保存し、できなければ送らない・足さない。

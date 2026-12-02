@@ -2,6 +2,7 @@ import type { MouseEvent } from "react";
 import { noteExtensionOf } from "@shared/notes/kinds";
 import { noteDatePrefixLength } from "@shared/notes/names";
 import { isUnder } from "@shared/foundation/path";
+import { cx } from "@/foundation/ui/lib/cx";
 import { Chevron } from "@/foundation/ui/kit/Chevron";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import type { TreeNode as RowNode } from "@/foundation/ui/kit/list/tree";
@@ -11,6 +12,7 @@ import { useTree } from "@/foundation/ui/kit/list/useTree";
 import { isDraggingNote, useNoteRowDrag } from "./noteDrag";
 import { noteTitle } from "@/features/notes/ui/notePaths";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
+import { noteIconName } from "./noteRowModel";
 
 /** 一覧の行で名前を変えているノート・フォルダ（initial: 書き直してもらうときの、前に書いた名前。round: 書き直すたびに増やして欄を作り直す） */
 export interface NoteRenaming {
@@ -21,6 +23,7 @@ export interface NoteRenaming {
 
 /** 押した・Space の修飾キー（⌘ / Shift ＋クリックで選ぶ） */
 type Modifiers = Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">;
+const NO_MODIFIERS: Modifiers = { metaKey: false, ctrlKey: false, shiftKey: false };
 
 interface Props {
   /** 木の欄（プロジェクトと置き場。ドラッグで運ぶものに添え、ほかの欄へ落とされたら欄の間で動かす） */
@@ -59,6 +62,12 @@ interface NoteRow extends RowNode<string> {
   children?: NoteRow[];
 }
 
+/** 行のクラス: 隠しファイルは薄く、ドラッグを重ねている落とす先のフォルダ（欄の根 "" のときは欄ごと示すので行には付けない）とその中を染める */
+function rowClass(key: string, ignored: boolean, dropTarget: string | null): string | undefined {
+  const drop = !dropTarget ? undefined : key === dropTarget ? "drop-target" : isUnder(key, dropTarget) ? "drop-inside" : undefined;
+  return cx(ignored && "ignored", drop) || undefined;
+}
+
 const rowsOf = (nodes: readonly TreeNode[], byPath: Map<string, TreeNode>): NoteRow[] =>
   nodes.map((note) => {
     byPath.set(note.path, note);
@@ -69,7 +78,8 @@ const rowsOf = (nodes: readonly TreeNode[], byPath: Map<string, TreeNode>): Note
  * ノートのフォルダの木（土台の TreeView の上。開いているフォルダの中だけ描く）。行をドラッグしてフォルダへ落とすと動かす
  * （ファイルの行に落とすと、そのファイルのあるフォルダへ。閉じたフォルダに重ねて待つと開く。落とす先のフォルダは行と中身を染める）。右クリックで行のメニュー。
  * 押す・Space で開く / 開閉、↑↓←→ で行を移る・開閉する。ダブルクリック・Enter（と右クリックの「名前を変更」・新しく作ったとき）で、
- * 行の名前の所がそのまま入力欄になる（ノートは拡張子を除いた部分を書く）
+ * 行の名前の所がそのまま入力欄になる（ノートは拡張子を除いた部分を書く）。アイコンはファイルの種類ごと（noteIconName）。
+ * 隠しファイル・隠しフォルダ（ignored）は薄く描き、名前を変えず・運べず（Enter は開く）、隠しフォルダは中を読まないので開かない
  */
 export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected, onRowClick, onMenu, onDropInto, dragPaths, dropTarget, onDropTarget, renaming, onStartRename, onRename, onRenameEnd }: Props) {
   const byPath = new Map<string, TreeNode>();
@@ -78,7 +88,7 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
   const { rowProps: dragProps } = useNoteRowDrag({ section, isOpen: (path) => open.has(path), onExpand, onDropInto, onDropTarget, dragPaths });
   const tree = useTree<string, NoteRow>({
     roots,
-    open: { isOpen: (path) => open.has(path), set: (path, next) => open.has(path) !== next && onToggle(path) },
+    open: { isOpen: (path) => open.has(path), set: (path, next) => !byPath.get(path)?.ignored && open.has(path) !== next && onToggle(path) },
     selection: { has: isSelected },
     onActivate: (path, e) => {
       const node = byPath.get(path);
@@ -86,7 +96,9 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
     },
     onRename: (path) => {
       const node = byPath.get(path);
-      if (node) onStartRename(node);
+      if (!node) return;
+      if (node.ignored) onRowClick(node, NO_MODIFIERS);
+      else onStartRename(node);
     },
     label: "ノート",
   });
@@ -113,10 +125,10 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
       renaming={treeRenaming}
       rowProps={({ key, node: { note } }) => ({
         ...dragProps(note),
-        title: key,
-        className: dropTarget ? (key === dropTarget ? "drop-target" : isUnder(key, dropTarget) ? "drop-inside" : undefined) : undefined,
+        title: note.ignored && note.dir ? `${key}\n隠しフォルダの中は表示しません（Finder で表示して見てください）` : key,
+        className: rowClass(key, note.ignored, dropTarget),
         "data-drag-source": isDraggingNote(section, key) || undefined,
-        onDoubleClick: () => onStartRename(note),
+        onDoubleClick: note.ignored ? undefined : () => onStartRename(note),
         onContextMenu: (e) => {
           e.stopPropagation();
           onMenu(e, note);
@@ -125,7 +137,7 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
       renderRow={(row, { nameField }) => (
         <>
           <span className="tree-chevron">{row.hasChildren && <Chevron open={row.open} />}</span>
-          <FileIcon name={row.node.note.name} dir={row.node.note.dir} open={row.open || row.key === dropTarget} />
+          <FileIcon name={row.node.note.dir ? row.node.note.name : noteIconName(row.node.note.name)} dir={row.node.note.dir} open={row.open || row.key === dropTarget} />
           {nameField ?? <span className="tree-name">{row.node.note.name}</span>}
         </>
       )}

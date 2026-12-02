@@ -245,18 +245,18 @@ scripts/  docs/           道具と文書
 | 定型文 | `Snippet` | 使える範囲は、すべてのプロジェクト・共通・そのプロジェクトだけ |
 | すべてのプロジェクト（定型文） | `snippetScopes`・`scopeLabel` | 定型文の `project_id` が null の範囲。札は「すべて」で、共通のチャットにも出る（「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
-| ノート | `Note`・`note_path` | プロジェクトの外のフォルダに置く |
-| Markdown で表示 / そのまま表示 | 設定 `view`（`preview` / `edit`）・`NoteEditor` の `preview`・`previewMarks` | ノートの表示の切り替え。Markdown で表示は整えて見せたまま書ける（HTML のノートは「ページで表示」） |
+| ノート / 隠しファイル | `Note`・`note_path` / `isHiddenNotePath` | プロジェクトの外のフォルダ / 「.」で始まる名前。見るだけ |
+| Markdown で表示 / そのまま表示 | 設定 `view`（`preview` / `edit`）・`NoteEditor` の `preview`・`previewMarks` | Markdown で表示は整えて見せたまま書ける（HTML のノートは「ページで表示」） |
 | リンクの小窓 | `LinkTooltip` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
 | セルを開く | `openCell`・`OpenCell` | ノートの表のセルを、表のままその場で書く |
-| 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャットと共通のノートの持ち主で、一覧のいつも先頭。文の中では「共通のチャット」 |
+| 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャットと共通のノートの持ち主。文の中では「共通のチャット」 |
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`（`.common-work`）、ノートは頼まれたときだけ |
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| 全ノート | Route `allNotes`・`AllNotesPage` | 共通のノートとプロジェクトごとのノートを欄に並べた画面（URL は `#/notes`） |
+| 全ノート | Route `allNotes`・`AllNotesPage` | 共通とプロジェクトごとのノートを欄に並べた画面（URL は `#/notes`） |
 | 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 | `DbConnection` | パスワードは `secrets` |

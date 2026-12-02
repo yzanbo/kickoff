@@ -12,6 +12,7 @@ import { NotePlanDialog } from "./NotePlanDialog";
 import { NoteSectionTools } from "./NoteSectionTools";
 import { NoteTrashDialog } from "./NoteTrashDialog";
 import { NoteTree } from "./NoteTree";
+import { toggleHiddenFiles } from "./hiddenFiles";
 import { showAiHiddenHelp } from "@/features/notes/ui/aiHiddenNotes";
 import { noteListDropProps } from "./noteDrag";
 import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./useNoteSection";
@@ -71,6 +72,7 @@ export function NoteSection(props: NoteSectionProps) {
               // 開いているものがあればすべて閉じ（もうないフォルダの覚えも外す）、すべて閉じていればすべて開く
               toggle: () => (s.dirs.some((d) => s.folders.open.has(d)) ? s.folders.closeAll() : s.folders.expand(s.dirs)),
             }}
+            hiddenFiles={{ shown: s.showHidden, toggle: toggleHiddenFiles }}
             onCreate={(kind) => s.createNote(null, kind)}
             onCreateFolder={() => s.createFolder(null)}
             onPlan={s.hidden ? null : () => s.setPlanning(true)}

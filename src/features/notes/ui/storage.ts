@@ -22,6 +22,8 @@ export const storage = defineSettings("notes", {
   planInstruction: family(text(), { ids: true }),
   /** ノートのタブの左の一覧（ノートのフォルダの木）を隠しているか（どのプロジェクトでも同じ） */
   listHidden: flag(false),
+  /** ノートの一覧に隠しファイル（「.」で始まる名前）も出すか（全プロジェクト・共通のノート・AI に見せないノートで 1 つ。欄の「…」と ⌘⇧. で切り替える。tree/hiddenFiles.ts） */
+  showHiddenFiles: flag(false),
   /** ノートのチャットの欄（本文の右）を開いているか（どのノートでも同じ。チャットそのものは DB の chats.note_path） */
   chatOpen: flag(false),
   /** ノートのチャットの欄を閉じている間、ノートの下の入力欄（NoteQuickChat）も隠すか（どのノートでも同じ。見出しの吹き出しの ▾・入力欄の「隠す」で切り替える） */

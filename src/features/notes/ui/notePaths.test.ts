@@ -15,6 +15,15 @@ test("buildNoteTree: フォルダを先に名前の順。中身のないフォ�
   assert.deepEqual(tree[1].children.map((n) => n.path), ["設計/DB.md"]);
 });
 
+test("buildNoteTree: ノートでないファイルも出し、隠しファイル・隠しフォルダだけを ignored にする", () => {
+  const tree = buildNoteTree([entry(".git", true), entry("画像", true), entry("画像/.DS_Store"), entry("画像/図.png"), entry(".env"), entry("表.csv")]);
+  assert.deepEqual(
+    tree.map((n) => [n.path, n.ignored]),
+    [[".git", true], ["画像", false], [".env", true], ["表.csv", false]],
+  );
+  assert.deepEqual(tree[1].children.map((n) => [n.path, n.ignored]), [["画像/.DS_Store", true], ["画像/図.png", false]]);
+});
+
 test("buildNoteFileTree: ノートのファイルだけで木を作り、ノートの入っていないフォルダは出さない", () => {
   const tree = buildNoteFileTree([entry("空", true), entry("画像", true), entry("画像/図.png"), entry("設計", true), entry("設計/古い", true), entry("設計/古い/DB.md"), entry("計画.html"), entry("ノート.txt")]);
   assert.deepEqual(tree.map((n) => n.path), ["設計", "計画.html"]);

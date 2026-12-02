@@ -4,7 +4,7 @@ import { datedNoteName, safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
 import { errorMessage } from "@shared/foundation/errors";
-import { noteListStore } from "@/features/notes/ui/store";
+import { invalidateNoteList, noteListStore } from "@/features/notes/ui/store";
 import { alert, confirm, reportFailure } from "@/foundation/ui/kit/ask";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
@@ -49,6 +49,7 @@ export function useNoteActions(
     onMoved,
     onTrashed,
     beforeChange,
+    withHidden = false,
   }: {
     /** 作った（ノートは開く・フォルダは開いて、どちらも一覧の行で名前を変え始める） */
     onCreated?: (path: string, dir: boolean) => void;
@@ -57,10 +58,12 @@ export function useNoteActions(
     onTrashed?: (path: string) => void;
     /** 名前を変える・動かす・ゴミ箱に入れる前（開いているノートにかかるなら、まだ保存していない書きかけをどうするか聞く。やめたら false） */
     beforeChange: (path: string) => Promise<boolean>;
+    /** 同じ名前の確かめに、隠しファイルも入れた一覧を使う（欄が隠しファイルを出しているとき。出していない方の一覧は読んでいないことがある） */
+    withHidden?: boolean;
   },
 ) {
-  const store = noteListStore(area);
-  const refresh = () => store.invalidate(projectId);
+  const store = noteListStore(area, withHidden);
+  const refresh = () => invalidateNoteList(projectId, area);
   const entries = () => store.get(projectId).data?.entries ?? [];
   const areaBody = areaField(area);
 

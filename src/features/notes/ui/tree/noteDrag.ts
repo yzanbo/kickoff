@@ -74,7 +74,8 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
   useEffect(() => stopSpring, []);
 
   const rowProps = (node: TreeNode): DragProps => ({
-    draggable: true,
+    // 隠しファイル・隠しフォルダ（ignored）は動かさない（見るだけ）
+    draggable: !node.ignored,
     onDragStart: (e) => {
       const paths = dragPaths?.(node) ?? [node.path];
       const data: NoteDragData = { projectId: section.projectId, area: section.area, paths };

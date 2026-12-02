@@ -7,7 +7,7 @@ import { areaField, NOTE_CHATS_CHOICE_REQUIRED, type HideNoteChats } from "@shar
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { ApiError } from "@/foundation/ui/api/http";
 import { notesApi } from "@/features/notes/ui/api";
-import { noteListStore } from "@/features/notes/ui/store";
+import { invalidateNoteList } from "@/features/notes/ui/store";
 import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { whileNoteMoves } from "@/features/notes/ui/noteMoving";
 import { AI_HIDDEN_NOTES_LABEL, showAiHiddenIntro } from "@/features/notes/ui/aiHiddenNotes";
@@ -91,8 +91,8 @@ export async function transferNotes(source: NoteSectionRef, paths: readonly stri
     }
   } finally {
     // 知らせを待たずに両方の欄を取り直す
-    noteListStore(source.area).invalidate(source.projectId);
-    noteListStore(target.area).invalidate(target.projectId);
+    invalidateNoteList(source.projectId, source.area);
+    invalidateNoteList(target.projectId, target.area);
   }
 }
 

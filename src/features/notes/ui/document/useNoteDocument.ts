@@ -7,7 +7,7 @@ import { errorText } from "@/foundation/ui/query";
 import { useDocument } from "@/foundation/ui/document/useDocument";
 import { writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
-import { noteListStore } from "@/features/notes/ui/store";
+import { invalidateNoteList } from "@/features/notes/ui/store";
 import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";
 import { noteDocKey, noteFileRoot } from "@/features/notes/ui/noteLeave";
 import { isNoteMoving, trackOpenNote } from "@/features/notes/ui/noteMoving";
@@ -54,7 +54,7 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string)
       // 前の名前で書きかけを残さない
       doc.discard();
       if (body !== null && body !== base.content) writeSetting(storage.settings.draft(noteDocKey(projectId, area, to)), { text: body, hash: base.hash });
-      noteListStore(area).invalidate(projectId);
+      invalidateNoteList(projectId, area);
       return to;
     },
   };
