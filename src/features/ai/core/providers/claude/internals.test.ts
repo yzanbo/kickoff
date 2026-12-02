@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { autoCompactEnv, claudeProjectsDir } from "./internals";
+import { authStatusPlan, autoCompactEnv, claudeProjectsDir } from "./internals";
 
 test("autoCompactEnv: 決めたときだけ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE を渡す", () => {
   assert.deepEqual(autoCompactEnv(50), { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "50" });
@@ -9,4 +9,12 @@ test("autoCompactEnv: 決めたときだけ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE を�
 
 test("会話記録のフォルダは CLAUDE_CONFIG_DIR があればその中の projects", () => {
   assert.equal(claudeProjectsDir({ CLAUDE_CONFIG_DIR: "/c" }), "/c/projects");
+});
+
+test("authStatusPlan: 名前を変える前の Max 20x（max と段 max_20x）は ultra、ほかは種別のまま", () => {
+  assert.equal(authStatusPlan({ subscriptionType: "max", planTier: "max_20x" }), "ultra");
+  assert.equal(authStatusPlan({ subscriptionType: "max", planTier: "max_5x" }), "max");
+  assert.equal(authStatusPlan({ subscriptionType: "max" }), "max");
+  assert.equal(authStatusPlan({ subscriptionType: "pro", planTier: "pro" }), "pro");
+  assert.equal(authStatusPlan({}), undefined);
 });

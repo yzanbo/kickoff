@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { SDKControlGetUsageResponse, SDKRateLimitInfo } from "./wire";
-import { normalizeUsage } from "./usage";
+import { normalizeUsage, planOfDisplayName } from "./usage";
 import { overageInUseOf } from "./wire";
 
 const usage = (subscription_type: string | null) =>
@@ -11,6 +11,22 @@ test("使用枠の変換: SDK が返したプラン種別だけを使う", () =>
   assert.equal(normalizeUsage(usage("max")).plan, "max");
   assert.equal(normalizeUsage(usage(null)).plan, null);
   assert.equal(normalizeUsage(usage("max")).windows[0].utilization, 10);
+});
+
+test("使用枠の変換: accountInfo の表示名があれば、そのプラン（Ultra でも /usage は max と答える）", () => {
+  assert.equal(normalizeUsage(usage("max"), "Claude Ultra").plan, "ultra");
+  assert.equal(normalizeUsage(usage("max"), "Claude Max").plan, "max");
+  // 表示名の形が違えば /usage の種別。種別がない（API キーなど）ときは表示名があっても null
+  assert.equal(normalizeUsage(usage("max"), "Max 20x").plan, "max");
+  assert.equal(normalizeUsage(usage(null), "Claude Ultra").plan, null);
+});
+
+test("planOfDisplayName: \"Claude <名前>\" の名前を小文字で。形が違えば null", () => {
+  assert.equal(planOfDisplayName("Claude Ultra"), "ultra");
+  assert.equal(planOfDisplayName(" Claude Team "), "team");
+  assert.equal(planOfDisplayName("Claude Max 20x"), null);
+  assert.equal(planOfDisplayName(""), null);
+  assert.equal(planOfDisplayName(null), null);
 });
 
 test("使用枠の変換: 追加の使用枠のオン・オフと、この期間の超過分の額（通貨の最小単位のまま）を写す", () => {

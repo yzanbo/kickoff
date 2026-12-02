@@ -9,8 +9,17 @@ import { withIdleSession, type IdleSessionDeps } from "./idleSession";
 
 type RawWindow = { utilization: number | null; resets_at: string | null } | null | undefined;
 
-/** SDK の /usage 応答を Kickoff の形に変換する（枠は 5 時間・週・モデル別の週の順） */
-export function normalizeUsage(res: SDKControlGetUsageResponse): ProviderUsage {
+/**
+ * accountInfo の表示名（"Claude Ultra" など）からプランの種別（"ultra"）を読む。形が違えば null。
+ * /usage の subscription_type は名前を変える前の種別のまま（Ultra でも "max"）なので、表示名のほうを先に見る
+ */
+export function planOfDisplayName(name: string | null | undefined): string | null {
+  const match = /^Claude\s+([A-Za-z]+)$/.exec(name?.trim() ?? "");
+  return match ? match[1].toLowerCase() : null;
+}
+
+/** SDK の /usage 応答を Kickoff の形に変換する（枠は 5 時間・週・モデル別の週の順）。displayName は accountInfo のプランの表示名 */
+export function normalizeUsage(res: SDKControlGetUsageResponse, displayName: string | null = null): ProviderUsage {
   const limits = res.rate_limits;
   const win = (key: string, label: string, raw: RawWindow): UsageWindow => ({
     key,
@@ -21,7 +30,8 @@ export function normalizeUsage(res: SDKControlGetUsageResponse): ProviderUsage {
   return {
     provider: "claude",
     status: res.rate_limits_available && limits !== null ? "ok" : "unavailable",
-    plan: res.subscription_type,
+    // API キーなどで種別がない（null）ときは、表示名があってもプランとして出さない
+    plan: res.subscription_type === null ? null : (planOfDisplayName(displayName) ?? res.subscription_type),
     account: null,
     windows: [
       win("five_hour", "5時間", limits?.five_hour),
@@ -58,6 +68,8 @@ function extraUsageOf(raw: RawExtraUsage): PayAsYouGo {
 export async function fetchClaudeUsage(deps: IdleSessionDeps = { query: realClaudeSdk.query, executable: resolveClaudeExecutable() }): Promise<ProviderUsage> {
   return withIdleSession(deps, async (q) => {
     const usage = await withTimeout(planUsageOf(q), USAGE_QUERY_TIMEOUT_MS, "Claude Code が時間内に使用枠を返しませんでした");
-    return normalizeUsage(usage);
+    // プランの表示名が取れなくても、使用枠は出す（そのときは /usage の種別で表す）
+    const account = await withTimeout(q.accountInfo(), USAGE_QUERY_TIMEOUT_MS, "Claude Code が時間内にアカウントの情報を返しませんでした").catch(() => null);
+    return normalizeUsage(usage, account?.subscriptionType ?? null);
   });
 }

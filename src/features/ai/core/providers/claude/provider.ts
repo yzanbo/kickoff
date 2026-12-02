@@ -7,7 +7,7 @@ import { TERMINAL_ONLY_COMMANDS } from "./labels";
 import type { FileRewindResult, ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
 import { agentEnv } from "./env";
-import type { ClaudeAuthStatus } from "./internals";
+import { authStatusPlan, type ClaudeAuthStatus } from "./internals";
 import { subagentLogOf } from "./subagentLog";
 import { withIdleSession } from "./idleSession";
 import type { AgentProvider, AskModel, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SubagentLogItem, WriteExceptions } from "@/features/ai/core/providers/types";
@@ -46,7 +46,7 @@ export class ClaudeProvider implements AgentProvider {
     try {
       const stdout = await runCommand(this.executable, ["auth", "status"], { env: agentEnv(), timeout: 20_000 });
       const info = JSON.parse(stdout) as ClaudeAuthStatus;
-      const plan = info.subscriptionType ?? undefined;
+      const plan = authStatusPlan(info);
       return {
         ...base,
         installed: true,
