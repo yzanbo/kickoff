@@ -110,9 +110,12 @@
     pointer-events: none;
   }
 
-  /* 右サイドバーの別ウィンドウ: 中身と右端の列を横に並べる */
+  /*
+   * 右サイドバーの別ウィンドウ: 中身と右端の列を横に並べ、伸ばすのは中身だけ。
+   * 別ウィンドウの枠（PopoutApp.css の .popout-body・中の子を伸ばす .popout-body > *）と同じ詳細度だと、勝つのが CSS を読む順で変わる
+   * （列が伸びると中身と同じ幅になり、アイコンがウィンドウの真ん中に浮く）ので、どれも枠より詳細度を高くする
+   */
 
-  /* 別ウィンドウの枠（PopoutApp.css の .popout-body。同じ詳細度）より強く、横に並べる */
   .popout-side-chat,
   .popout-side-chat.popout-body {
     display: flex;
@@ -125,6 +128,10 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+  }
+
+  .popout-side-chat > .side-rail {
+    flex: none;
   }
 
   .popout-side-chat .side-view-head {
