@@ -18,7 +18,7 @@ function useChildWindowMessages() {
       onWindowMessage("childToParent", (m) => {
         const child = knownChat(m.childId);
         if (!child) return;
-        if (m.action === "reveal") revealInParent(child);
+        if (m.action === "reveal") revealInParent(child, m.eventId);
         else if (m.action === "card") revealChildCard(child);
         else handBackToParent(child, m.text ?? "");
       }),

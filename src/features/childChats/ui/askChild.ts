@@ -18,14 +18,17 @@ function showChatView(chat: Chat) {
   else if (!isScreenShown(chat.id)) openChat(chat, "tab");
 }
 
-/** 子チャットの親の、聞いた発言を見せる（メインのウィンドウで。別ウィンドウからはメインに頼む） */
-export function revealInParent(child: Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">) {
+/**
+ * 子チャットの親の、聞いた発言を見せる（メインのウィンドウで。別ウィンドウからはメインに頼む）。
+ * eventId を渡せば、聞いた発言ではなく、親のその記録（子チャットから渡した発言）を見せる
+ */
+export function revealInParent(child: Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">, at?: number) {
   if (child.parent_chat_id === null) return;
-  if (inPopout()) return postToMainWindow("childToParent", { childId: child.id, action: "reveal" });
+  if (inPopout()) return postToMainWindow("childToParent", { childId: child.id, action: "reveal", ...(at !== undefined ? { eventId: at } : {}) });
   const parent = knownChat(child.parent_chat_id);
   if (!parent) return;
   showChatView(parent);
-  const eventId = child.parent_event_id ?? undefined;
+  const eventId = at ?? child.parent_event_id ?? undefined;
   // 開いたばかりの画面が描かれてから移る
   requestAnimationFrame(() => screenOfChat(parent.id)?.activity.revealInConversation(eventId, null));
 }
@@ -42,7 +45,7 @@ export function revealChildCard(child: Pick<Chat, "id" | "parent_chat_id" | "par
 }
 
 /**
- * 子チャットの答え（handBackText で作った引用・依頼文）を、親の入力欄の後ろに空行を挟んで足す（送るのは自分で。別ウィンドウからはメインに頼む）。
+ * 子チャットの答え（その作業の最後の返答）を、親の入力欄の後ろに空行を挟んで足す（送るのは自分で。別ウィンドウからはメインに頼む）。
  * from を渡すと、親の入力欄の上に出どころの札（「子チャット『…』から」）を出し、送った発言に付ける（handBackFrom。保存はウィンドウで共有）
  */
 export function handBackToParent(child: Pick<Chat, "id" | "parent_chat_id">, text: string, from?: HandoffFrom) {
@@ -51,7 +54,7 @@ export function handBackToParent(child: Pick<Chat, "id" | "parent_chat_id">, tex
   if (inPopout()) return postToMainWindow("childToParent", { childId: child.id, action: "handBack", text });
   const parent = knownChat(child.parent_chat_id);
   if (!parent) return;
-  // 親の画面がまだなければ、書きかけの文に足しておく（開いたときに入力欄に入る。知らせは出さない）
-  appendToDraft(parent.id, text, [], { notify: false });
+  // 親の画面がまだなければ、書きかけの文に足しておく（開いたときに入力欄に入る。知らせは出さない）。画面があれば、入れた入力欄の枠を一瞬光らせる
+  appendToDraft(parent.id, text, [], { notify: false, flash: true });
   showChatView(parent);
 }

@@ -75,7 +75,7 @@ export function ChildCreatedNotice({ chatId, sentKey }: { chatId: number; sentKe
     [],
   );
   const child = children?.find((c) => c.id === target);
-  const card = useChildCard(chatId, target ?? 0);
+  const card = useChildCard(target === null ? null : chatId, target ?? 0);
   // 右の欄で開いているなら、気づけているので出さない（右の欄は、いちばん上の親のチャットの画面が持つ）
   const inSide = useShownInChatSide(useMainChat() ?? chatId, childTabKey(target ?? 0));
   if (!child || where === null || where === "shown" || inSide) return null;

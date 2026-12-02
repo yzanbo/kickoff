@@ -10,14 +10,15 @@ import { focusComposer } from "./composerFields";
 
 /**
  * そのチャットの下書きの後ろに足す（送るのは自分で）。このウィンドウにそのチャットの画面があれば、その入力欄にピントを移す（focus: false なら移さない）。
+ * flash: true なら、入力欄の枠を一瞬光らせる（入れたことに気づけるように）。
  * 画面がなければ、別ウィンドウの中からはメインのウィンドウに頼み、メインのウィンドウでは足したことを「〇〇に追加しました［開く］」と知らせる（画面は移さない。notify: false なら知らせない）
  */
-export function appendToDraft(chatId: number, text: string, attachments: readonly Attachment[] = [], opts: { focus?: boolean; notify?: boolean } = {}) {
+export function appendToDraft(chatId: number, text: string, attachments: readonly Attachment[] = [], opts: { focus?: boolean; notify?: boolean; flash?: boolean } = {}) {
   const screen = screenOfChat(chatId);
   if (!screen && parsePopout(location.hash)) return postToMainWindow("appendToDraft", { chatId, text, attachments: [...attachments] });
   appendDraft(chatComposerDraft(chatId), text, attachments);
   if (screen) {
-    if (opts.focus !== false) focusComposer(chatId, { end: true });
+    if (opts.focus !== false) focusComposer(chatId, { end: true, flash: opts.flash });
     return;
   }
   if (opts.notify === false) return;

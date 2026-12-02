@@ -1,17 +1,15 @@
 import "./ChildChatBar.css";
-import { ArrowUpLeft, ChevronRight } from "lucide-react";
+import { ArrowUpLeft, ChevronRight, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { childDepthLabel } from "@shared/childChats/childDepth";
 import type { Chat } from "@shared/chat/types";
-import { latestAnswer, chatTitle, ChatStateMark, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat } from "@/features/chat/ui";
+import { chatTitle, ChatStateMark, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat } from "@/features/chat/ui";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { alert } from "@/foundation/ui/kit/ask";
-import { handBackText } from "./childChats";
-import { handBackToParent, revealInParent } from "./askChild";
-import { requestHandoff } from "./handBack";
+import { revealInParent } from "./askChild";
 import { DetachSubmenu } from "./DetachSubmenu";
-import { HandBackMenu, type HandBack } from "./HandBackMenu";
+import { HAND_BACK_LABEL, LatestHandBackButton } from "./HandBackButton";
 import { useClickOrDouble } from "./clickOrDouble";
 import { PopOutTabButton } from "@/features/panel/ui";
 
@@ -23,8 +21,8 @@ type Below = Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">;
 
 /**
  * 子チャットの上の帯（別ウィンドウ・右の欄で共通）: 左に親チャットまでの系譜（根 › … › 親 › この子チャット。親は状態の印と名前の札で、
- * 押すとその親の、聞いた発言へ）と、深さの呼び名（子・孫・ひ孫チャット）・右に「親チャットに渡す ▾」（依頼文を作ってもらう = この子チャットの AI に親への依頼文を
- * 書いてもらう / 最新の答えを引用して渡す = いちばん新しい答えを引用にして親の入力欄へ。送るのは自分で）。
+ * 押すとその親の、聞いた発言へ）と、深さの呼び名（子・孫・ひ孫チャット）・右に「親チャットに渡す ▾」（いちばん新しい答えを、そのまま親に渡す。
+ * カード・作業の終わりの行と同じボタン HandBackButton）。
  * 親の札とこの子チャットの名前は、ダブルクリックでその場で名前を変える。帯を右クリックすると「親から外す ▸」（DetachSubmenu）。
  * 閉じるのは、右の欄はタブの ×、別ウィンドウは ✕・最小化（子チャットは残り、親の会話の札から開き直せる）
  */
@@ -36,18 +34,13 @@ export function ChildChatBar({
   /** 右の端に足すボタン（別ウィンドウの「右の欄に戻す」） */
   extra?: ReactNode;
 }) {
-  // いちばん新しいメインの AI の返答（サブエージェントの文は除く。文が変わったときだけ描き直す = 会話の欄を隠していても、記録のたびには描き直さない）
-  const answerText = latestAnswer.useFor(chat.id);
   if (chat.parent_chat_id === null) return <ChildBarFrame parentId={null} self={chat} title={chatTitle(chat.title)} extra={extra} />;
   return (
     <ChildBarFrame
       parentId={chat.parent_chat_id}
       self={chat}
       title={chatTitle(chat.title)}
-      handBack={{
-        request: chat.archived_at ? undefined : () => void requestHandoff(chat),
-        quote: answerText ? () => handBackToParent(chat, handBackText(chat, answerText)) : undefined,
-      }}
+      handBack={chat.archived_at ? null : <LatestHandBackButton chat={chat} className="child-chat-hand-back" />}
       extra={extra}
     />
   );
@@ -58,7 +51,19 @@ export function ChildChatBar({
  * （親とのつながりは作る前から決まっているので、送る前から見せる）。親チャットに渡すは、会話がまだないので押せない
  */
 export function NewChildBar({ parentId }: { parentId: number }) {
-  return <ChildBarFrame parentId={parentId} self={null} title="新しい子チャット" handBack={{}} />;
+  return (
+    <ChildBarFrame
+      parentId={parentId}
+      self={null}
+      title="新しい子チャット"
+      handBack={
+        <button type="button" className="btn btn-primary child-chat-hand-back" data-size="sm" disabled>
+          <Inbox size={13} aria-hidden />
+          <span className="handoff-main-text">{HAND_BACK_LABEL}</span>
+        </button>
+      }
+    />
+  );
 }
 
 function ChildBarFrame({
@@ -74,7 +79,7 @@ function ChildBarFrame({
   self: Chat | null;
   title: string;
   /** 親チャットに渡す ▾ の項目（できないものは undefined。どちらもなければボタンを押せない） */
-  handBack?: HandBack;
+  handBack?: ReactNode;
   extra?: ReactNode;
 }) {
   // 親の札・この子チャットの名前は、ダブルクリックでその場で名前を変える（同時に変えるのは 1 つだけ）
@@ -157,7 +162,7 @@ function ChildBarFrame({
         </span>
       )}
       <span className="spacer" />
-      {handBack && <HandBackMenu handBack={handBack} />}
+      {handBack}
       {extra}
       {/* 右の欄のタブのときだけ、右端に「別ウィンドウで開く」 */}
       <PopOutTabButton />

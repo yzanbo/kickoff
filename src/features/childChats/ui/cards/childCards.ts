@@ -15,9 +15,9 @@ const childCardsStore = createKeyedStore<number, ChildCardsResponse>({
 
 const NO_TRASHED: readonly TrashedChildCard[] = Object.freeze([]);
 
-/** 親チャットの子チャットの要約（子チャットの ID → 要約。届くまでは undefined） */
-export function useChildCard(parentId: number, childId: number): ChildCard | undefined {
-  return useKeyedStore(childCardsStore, parentId).data?.cards.find((c) => c.chat_id === childId);
+/** 親チャットの子チャットの要約（子チャットの ID → 要約。届くまで・親がない（parentId が null）なら undefined） */
+export function useChildCard(parentId: number | null | undefined, childId: number): ChildCard | undefined {
+  return useKeyedStore(childCardsStore, parentId ?? undefined).data?.cards.find((c) => c.chat_id === childId);
 }
 
 /** 親チャットの、ゴミ箱にある子チャット（届くまでは空） */

@@ -5,7 +5,7 @@ import { CARD_EXCERPT_MAX, childCardOf, excerptOf, hasFreshReply, leadingQuote, 
 
 /** 材料（省いた項目は「何もない」） */
 function source(patch: Partial<ChildCardSource> & Pick<ChildCardSource, "tail">, chat: Parameters<typeof makeChat>[1] = {}): ChildCardSource {
-  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, init: null, firstNotice: null, firstUser: null, lastActivityAt: null, aiGeneration: 0, ...patch };
+  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, handedEventId: null, init: null, firstNotice: null, firstUser: null, lastActivityAt: null, aiGeneration: 0, ...patch };
 }
 
 test("書き出し: 空白をまとめて 1 行にし、上限で切る", () => {
@@ -59,6 +59,7 @@ test("要約: 渡した記録・実際に動いた値・始めたときのお知
     source({
       tail: [end],
       handoff,
+      handedEventId: 77,
       init: ev("init", { session_id: "s", model: "m-1", effort: null }),
       firstNotice: ev("notice", { message: "親のチャット「親」の会話を引き継いで始めました" }),
       lastActivityAt: "2026-01-02T03:04:06.000Z",
@@ -66,7 +67,7 @@ test("要約: 渡した記録・実際に動いた値・始めたときのお知
     }),
     1,
   );
-  assert.deepEqual(card.handed, { turn_event_id: end.id, via: "composer", at: "2026-01-02T03:04:05.000Z" });
+  assert.deepEqual(card.handed, { turn_event_id: end.id, via: "composer", at: "2026-01-02T03:04:05.000Z", parent_event_id: 77 });
   assert.deepEqual(card.runtime, { model: "m-1", effort: null, permission_mode: null });
   assert.equal(card.origin_note, "親のチャット「親」の会話を引き継いで始めました");
   assert.equal(card.last_activity_at, "2026-01-02T03:04:06.000Z");
@@ -83,7 +84,7 @@ test("引用: 最初の発言の頭の引用（> の行の続き）の書き出�
 });
 
 test("渡したあとの新しい答え: いちばん新しい返答が、最後に渡した作業より後ろのときだけ", () => {
-  const handed = { turn_event_id: 10, via: "composer" as const, at: "t" };
+  const handed = { turn_event_id: 10, via: "composer" as const, at: "t", parent_event_id: null };
   assert.equal(hasFreshReply({ reply: { turn_event_id: 20, excerpt: "新" }, handed }), true);
   assert.equal(hasFreshReply({ reply: { turn_event_id: 10, excerpt: "同" }, handed }), false);
   assert.equal(hasFreshReply({ reply: { turn_event_id: 20, excerpt: "新" }, handed: null }), false);

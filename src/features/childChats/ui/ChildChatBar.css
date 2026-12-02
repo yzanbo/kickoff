@@ -136,7 +136,7 @@
   }
 
   @container child-chat-bar (max-width: 340px) {
-    .child-chat-hand-back-text {
+    .child-chat-hand-back .handoff-main-text {
       display: none;
     }
   }
