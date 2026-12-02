@@ -35,7 +35,7 @@ type RailTabProps = { label: string; icon: LucideIcon; active: boolean; closes: 
 /** 列のアイコン 1 つ（.tab の見た目。押すとその中身で開く。数があれば名前に添え、アイコンの右上に重ねる。取り直している最中は数の代わりに回る印） */
 function RailTab({ label, icon, active, closes, windowable, badge, className, ...rest }: RailTabProps) {
   const named = badge?.label ? `${label}（${badge.label}）` : label;
-  const notes = [closes && "押すと右サイドバーを閉じる", windowable && "⇧クリック・右クリックで新しいウィンドウ"].filter(Boolean);
+  const notes = [closes && "押すと右サイドバーを閉じる", windowable && "⌘クリック・右クリックで新しいウィンドウ"].filter(Boolean);
   return (
     <IconButton
       icon={icon}
@@ -76,7 +76,7 @@ function BadgedRailTab({ def, projectId, worktree, ...rest }: Omit<RailTabProps,
  * まとまりごと動かす）。ドラッグで並べ替えられる（共通では一部の画面だけなので、useProjectTabOrder の all で全体の並びに戻して覚える）。
  * 右サイドバーを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
  * 右サイドバーを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上の右サイドバーのボタンの ▾）。
- * 右クリック・⇧クリックは、その画面だけを新しいウィンドウで開く（viewWindow.ts）。
+ * 右クリック・⌘クリックは、その画面だけを新しいウィンドウで開く（viewWindow.ts。リンクの ⌘クリックと同じく、新しく開く）。
  * inWindow: 右サイドバーの別ウィンドウの中の列（切り替えるだけで、閉じない）
  */
 export function SideRail({ projectId, open, held = false, inWindow = false }: { projectId: number; open: boolean; held?: boolean; inWindow?: boolean }) {
@@ -94,7 +94,7 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
     if (!held && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
     showSideView(projectId, next);
   };
-  // 画面だけの新しいウィンドウ（右クリック・⇧クリック。画面ごとに 1 つで、もう開いていれば前に出す。ブラウザは除く）
+  // 画面だけの新しいウィンドウ（右クリック・⌘クリック。画面ごとに 1 つで、もう開いていれば前に出す。ブラウザは除く）
   const windowDef = (v: SideView) => {
     const def = canPopout() ? projectViewOf(v) : undefined;
     return def && canOpenViewWindow(def) ? def : undefined;
@@ -110,7 +110,7 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
       active,
       closes: active && !held && !inWindow,
       windowable,
-      onClick: (e: MouseEvent) => (e.shiftKey && windowable ? openWindow(v) : pick(v)),
+      onClick: (e: MouseEvent) => (e.metaKey && windowable ? openWindow(v) : pick(v)),
       onContextMenu: windowable ? (e: MouseEvent) => menu.open(e, v) : undefined,
     };
   };
