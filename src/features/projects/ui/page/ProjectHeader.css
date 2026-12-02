@@ -27,6 +27,13 @@
     transition: padding-left var(--panel-motion-duration) var(--panel-motion-ease);
   }
 
+  /* 共通ヘッダーの中でも、ふだんの見出しの中（.project-header > .project-title-row）と同じ 24px の行にする（見出しの最初の行の 34px にすると、名前が下がる） */
+
+  .project-title-row:is(.maximized-header > *) {
+    height: 24px;
+    min-height: 24px;
+  }
+
   .project-title-row.auto-hide:is(.maximized-header *) {
     transition:
       transform var(--panel-motion-duration) var(--panel-motion-ease),
