@@ -1,8 +1,10 @@
-// API のテスト: 画面がそのまま表示するファイル（note/raw/*。範囲の応答・種類・PDF の CSP・外へのパス・上限なし）と、一覧の隠しファイル（hidden）・隠しファイルは見るだけ
+// API のテスト: 画面がそのまま表示するファイル（note/raw/*。範囲の応答・種類・PDF の CSP・外へのパス・上限なし）と、一覧の隠しファイル（hidden）・隠しファイルは見るだけ・Office を描く閉じた枠のページ
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { OFFICE_FRAME_HTML, OFFICE_FRAME_PATH, OFFICE_FRAME_SCRIPT, officeFrameCsp } from "@shared/notes/officeFrame";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { AUTH, setup } from "@/app/core/testing/testServer";
 
@@ -187,4 +189,16 @@ test("隠しファイルは見るだけ: 保存・動かす・ゴミ箱・名前
   assert.equal((await api("DELETE /api/projects/:projectId/note", { params, query: { path: ".env" } })).status, 400);
   assert.equal(fs.readFileSync(path.join(dir, ".env"), "utf8"), "A=1\n");
   assert.equal(fs.readFileSync(path.join(dir, "資料", ".メモ.md"), "utf8"), "# 隠し\n");
+});
+
+test("Office を描く枠のページ（/office-frame）は認証の外で、中のスクリプトのハッシュだけを許し外へ通信しない CSP と no-store で返す", async () => {
+  const { app } = setup({ features: FEATURES });
+  const res = await app.request(OFFICE_FRAME_PATH);
+  assert.equal(res.status, 200);
+  const hash = createHash("sha256").update(OFFICE_FRAME_SCRIPT, "utf8").digest("base64");
+  assert.equal(res.headers.get("content-security-policy"), officeFrameCsp(hash));
+  assert.match(res.headers.get("content-security-policy") ?? "", /connect-src 'none'/);
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(await res.text(), OFFICE_FRAME_HTML);
 });

@@ -15,5 +15,8 @@ export function framePage(csp: string, html: string): (c: Context) => Response {
   };
 }
 
+/** ページに書いたままのスクリプトを CSP で許すハッシュ（文字の SHA-256 の base64。'sha256-…' の中身） */
+export const inlineScriptHash = (script: string): string => createHash("sha256").update(script, "utf8").digest("base64");
+
 /** Mermaid の図を描く枠のページ（中のスクリプトだけを、その文字の SHA-256 で許す。@shared/foundation/mermaidFrame.ts） */
-export const mermaidFramePage = framePage(mermaidFrameCsp(createHash("sha256").update(MERMAID_FRAME_SCRIPT, "utf8").digest("base64")), MERMAID_FRAME_HTML);
+export const mermaidFramePage = framePage(mermaidFrameCsp(inlineScriptHash(MERMAID_FRAME_SCRIPT)), MERMAID_FRAME_HTML);

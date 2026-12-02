@@ -19,20 +19,20 @@ import { useNoteFile } from "./useNoteFile";
 const NoteImageView = lazy(() => import("./NoteImageView"));
 const NotePdfView = lazy(() => import("./NotePdfView"));
 const NoteMediaView = lazy(() => import("./NoteMediaView"));
+// Word・PowerPoint の閉じた枠（部品のスクリプトは、さらに開いたときに種類ごとに読む）
+const NoteOfficeView = lazy(() => import("./NoteOfficeView"));
 
 /** 足す先のチャットはまだない（ノートのチャット・チャットに足すは Markdown・HTML のノートだけ） */
 const NO_TARGETS: NoteChatTargets = { chats: [], newChat: null };
 
 /** 欄の中に出さず、クイックルック・既定のアプリへ案内する種類と、その文（quicklook は開いたときに 1 回だけクイックルックを出す） */
 const HAND_OFF_MESSAGES: Partial<Record<NoteFrameContent, string>> = {
-  docx: "Word の文書は、ここでは表示できません。クイックルックで見るか、既定のアプリで開いてください。",
-  pptx: "PowerPoint の資料は、ここでは表示できません。クイックルックで見るか、既定のアプリで開いてください。",
   xlsx: "Excel の表は、ここでは表示できません。クイックルックで見るか、既定のアプリで開いてください。",
   quicklook: "この種類のファイルは、ここでは表示できないので、クイックルックで見ます。既定のアプリで開くこともできます。",
 };
 
 /**
- * そのまま表示するファイル（画像・PDF・動画・音声。見るだけ）と、欄の中に出さないファイル（iWork・古い形式・Excel。クイックルックの案内）と、
+ * そのまま表示するファイル（画像・PDF・動画・音声・Word・PowerPoint。見るだけ）と、欄の中に出さないファイル（iWork・古い形式・Excel。クイックルックの案内）と、
  * 文字として読めなかったファイル（zip など・大きすぎる文字のファイル。中は案内だけ）の枠。見出しはノートと同じ並び: 題名（名前のまま。⌘S・Enter で名前を変える。隠しファイルは変えられない）・
  * 名前を書きかけている間だけ保存の様子・（Office とクイックルックの種類は「クイックルックで見る」）「Finder で表示」「既定のアプリで開く」・右サイドバーで開く・別ウィンドウで開く。題名の右クリックはノートと同じメニュー（クリップボード・Finder で表示）。
  * 中身はコアがそのまま流すファイルを要素の src で読み、一覧の時刻が変わったら（外で直された）読み直す。動かした・ゴミ箱に入れたときのタブの付け替えはノートと同じ（appHosts）
@@ -93,6 +93,9 @@ export function NoteFileView({
               <NotePdfView url={file.url} name={name} />
             ) : viewer === "video" || viewer === "audio" ? (
               <NoteMediaView url={file.url} name={name} kind={viewer} />
+            ) : viewer === "docx" || viewer === "pptx" ? (
+              // 版が変わったら（外で直された）枠ごと作り直す（1 つの枠で描くのは 1 回だけ。読んだ枠は窓の守りがどこへも移らせない）
+              <NoteOfficeView key={file.url} kind={viewer} url={file.url} name={name} file={absolute} />
             ) : null}
           </Suspense>
         )}

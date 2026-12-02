@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import { defineConfig } from "electron-vite";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
@@ -15,6 +16,13 @@ const corePort = Number(process.env.KICKOFF_PORT ?? APP_ENVS.development.port);
 
 // import のエイリアス（tsconfig.base.json の paths と同じ）。どのプロセスも @shared と @ を使う
 const alias = { "@shared": resolve("src/shared"), "@": resolve("src") };
+
+// 画面だけのエイリアス: docx-preview は package の exports に UMD のビルドを出していないので、ノートの Word の閉じた枠へ文字で渡す
+// UMD（docx-preview/dist/docx-preview.min.js?raw）を読めるよう、dist への道を足す（src/features/notes/ui/document/viewers/useOfficeFrame.ts）
+const rendererAlias = [
+  ...Object.entries(alias).map(([find, replacement]) => ({ find, replacement })),
+  { find: /^docx-preview\/dist\//, replacement: `${dirname(createRequire(import.meta.url).resolve("docx-preview"))}/` },
+];
 
 /**
  * 画面のビルドの終わりに、out/renderer/assets のファイルがすべて名前に中身のハッシュを持つかを確かめ、外れがあればビルドを失敗にする
@@ -71,7 +79,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve("src/app/renderer"),
-    resolve: { alias },
+    resolve: { alias: rendererAlias },
     plugins: [react(), reactCompiler, compilerReport.plugin, hashedAssetsOnly()],
     // 入口の index.html は electron-vite の既定の場所にないので書く
     build: { outDir: resolve("out/renderer"), rolldownOptions: { input: { index: resolve("src/app/renderer/index.html") } } },
@@ -85,6 +93,8 @@ export default defineConfig({
         "/visual-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
         // Markdown の Mermaid の図を描く閉じた枠のページ（コアが外へ読み込み・通信ができない CSP で返す）
         "/mermaid-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
+        // ノートの Word・PowerPoint を描く閉じた枠のページ（同じく外へ読み込み・通信ができない CSP）
+        "/office-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
       },
     },
   },

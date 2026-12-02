@@ -508,7 +508,7 @@
 | NOTE-007 | タブで開く・分けて並べる | notes | M |
 | NOTE-008 | 一覧を隠す・フォルダをすべて開閉する・隠しファイル（見るだけ） | notes | T:noteRowModel,M |
 | NOTE-009 | 保存先のフォルダを決める | notes | M |
-| NOTE-044 | 画像・PDF・動画・音声を見る（クイックルック・Finder・既定のアプリでも） | notes | T:noteViewerModel,M |
+| NOTE-044 | 画像・PDF・動画・音声・Office を見る（クイックルック・Finder・既定のアプリでも） | notes | T:noteViewerModel,officeFrame,M |
 
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -984,7 +984,7 @@
 ### 版と更新
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| SET-029 | 設定の「Kickoff について」とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
+| SET-029 | 設定とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
 | SET-030 | 印鑑で署名した製品版だけ、起動して少しあとと 1 時間ごとに新しい版を確かめ、裏でダウンロードして ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
 | SET-031 | 設定の上の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットがあれば終わってから開き直す | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |

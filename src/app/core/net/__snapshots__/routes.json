@@ -508,6 +508,10 @@
     "device": "none"
   },
   {
+    "route": "GET /office-frame",
+    "device": "none"
+  },
+  {
     "route": "GET /visual-frame",
     "device": "none"
   },

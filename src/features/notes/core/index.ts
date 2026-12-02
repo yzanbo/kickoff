@@ -1,10 +1,12 @@
 // ノートの機能のコアの入口（ほかの機能はここだけを読む）
 import path from "node:path";
 import type { CoreFeature } from "@/foundation/core/feature";
+import { framePage, inlineScriptHash } from "@/foundation/core/http/framePage";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, isInsideAnyLoose, realPathLoose } from "@/foundation/core/system/paths";
 import type { Project } from "@shared/projects/types";
 import { PROJECT_TRASH_AI_HIDDEN, PROJECT_TRASH_AI_HIDDEN_KEY } from "@shared/notes/areas";
+import { OFFICE_FRAME_HTML, OFFICE_FRAME_PATH, OFFICE_FRAME_SCRIPT, officeFrameCsp } from "@shared/notes/officeFrame";
 import type { AiApi } from "@/features/ai/core/index";
 import type { AttachmentsApi } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
@@ -28,6 +30,9 @@ import { writeProjectNoteToolGroup } from "./projectNoteWrite";
 import { noteTurnParts } from "./turnParts";
 
 export type { NoteMoved, NoteTrashed } from "./service";
+
+/** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
+const officeFramePage = framePage(officeFrameCsp(inlineScriptHash(OFFICE_FRAME_SCRIPT)), OFFICE_FRAME_HTML);
 
 /** プロジェクトのノートのフォルダ名（重なれば「名前-2」。新しいプロジェクトのダイアログの「ノートの保存先」で projects が使う） */
 export { projectNoteFolder } from "@shared/notes/names";
@@ -118,6 +123,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
     api: { dirOf: dirs.dirOf, onMoved: (fn) => notes.onMoved(fn), onTrashed: (fn) => notes.onTrashed(fn), syncCommon: common.sync },
     routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],
+    pages: { [OFFICE_FRAME_PATH]: officeFramePage },
     start: () => void common.sync(),
     stop: () => {
       stopDirChanges();

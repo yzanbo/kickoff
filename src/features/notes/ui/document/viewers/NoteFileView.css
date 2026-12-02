@@ -1,4 +1,4 @@
-/* ==== そのまま表示するファイル（NoteFileView の中身: PDF・動画・音声。画像は土台の ImageStage） ==== */
+/* ==== そのまま表示するファイル（NoteFileView の中身: PDF・動画・音声・Word・PowerPoint。画像は土台の ImageStage） ==== */
 @layer feature {
   /* PDF のビューアーは欄いっぱい（ビューアーが自分でスクロールする） */
 
@@ -28,5 +28,30 @@
 
   .note-media audio {
     width: min(480px, 100%);
+  }
+
+  /* Word・PowerPoint の閉じた枠は欄いっぱい（枠の中でスクロールする）。描き終わるまでは枠を隠して準備中の文を出す */
+
+  .note-office {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .note-office-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: var(--bg);
+  }
+
+  .note-office-frame.is-loading {
+    visibility: hidden;
+  }
+
+  .note-office-loading {
+    position: absolute;
+    inset: 0 0 auto;
   }
 }
