@@ -29,7 +29,7 @@
     height: auto;
   }
 
-  /* 上の端のつまみ（境目の線の上に重ねる。乗せると青い線） */
+  /* 上の端のつまみ（乗せると上の端に青い 2px の線。囲うときは囲いの上の線に重なる。左右の欄のつまみが端の線に重なるのと同じ） */
 
   .bottom-panel-resizer {
     position: absolute;
@@ -43,7 +43,7 @@
 
   .bottom-panel-resizer:hover,
   .bottom-panel.resizing .bottom-panel-resizer {
-    background: linear-gradient(var(--info), var(--info)) center / 100% 2px no-repeat;
+    background: linear-gradient(var(--info), var(--info)) top / 100% 2px no-repeat;
   }
 
   /*
@@ -75,5 +75,33 @@
 
   .bottom-panel.maximized .bottom-panel-resizer {
     display: none;
+  }
+
+  /*
+   * 中身（パネルのタブ）を、左のサイドバー・チャット・右サイドバーと同じ線・角の囲いに入れる。
+   * 上の画面との間は、画面の下の余白（--gutter）がすでに空けているので、囲いは欄の上の端から。左右と下はほかの囲いと同じ --gutter
+   * （左は左のサイドバーの囲いとの間・閉じていれば窓の端、右はチャットの囲いの右の端にそろい、下は左右の囲いの下の端にそろう）。
+   * 欄の上の境目の線（開閉で動く欄の型 .slide-pane の 1px）は囲いの線が代わるので、幅ごと持たない
+   * （残すと、閉じても 1px が残り、ほかの囲いの下の端がそれだけ上にずれる）。
+   * 縦 1 列の画面（幅 720px 以下）は左のサイドバーと同じく囲わず、上の境目の線のまま
+   */
+
+  @media not (max-width: 720px) {
+    .bottom-panel {
+      border-top: 0;
+    }
+
+    .bottom-panel .board-panel.in-footer {
+      margin: 0 var(--gutter) var(--gutter);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* つまみは囲いと同じ幅にする */
+
+    .bottom-panel-resizer {
+      right: var(--gutter);
+      left: var(--gutter);
+    }
   }
 }

@@ -21,6 +21,8 @@ const COMMON = [
 const DIAGRAM = [
   "# 構造の図（diagram）",
   "- 流れ・順序・状態の移り変わり・テーブルの関係・予定は kind: mermaid で書く（配置は Mermaid が決める）。flowchart / sequenceDiagram / stateDiagram-v2 / erDiagram / gantt / classDiagram / mindmap が使えます。",
+  "- flowchart の並びは線で決まります。線でつながっていない subgraph は、書いた順と逆（3・2・1）に並びます（TD なら横に、LR なら縦に）。順番のある箱・subgraph（手順 1・2・3 など）は、必ず前から順に線でつないでください: 矢印を見せるなら A --> B --> C、見せないなら見えない線 A ~~~ B ~~~ C（subgraph の ID どうしもつなげます）。",
+  "- subgraph の中の direction（LR など）は、中の箱が線でつながっていないと効きません。中で横に並べるときも ~~~ か --> でつなぐ。",
   "- Mermaid の色は書かなくてよい（テーマに合わせて描きます）。塗りを付けるなら classDef で fill だけを付け、文字の色は付けない（Kickoff が読める色に直します）。",
   "- 箱の文字は短く（1 行 20 文字ほど）。改行は <br/>。日本語はそのまま書けます。",
   "- Mermaid で配置を決められない図（決まった並びの配置図・地図のような図）は kind: svg で、viewBox の中に座標で描く。文字は font-family: var(--vis-font)、文字が箱からはみ出さないよう幅に余裕を取る。",
