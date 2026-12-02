@@ -8,7 +8,7 @@ import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import type { FileTarget, ReopenRoute } from "@/foundation/ui/navigation/router";
 import type { PanelFrame } from "@/features/panel/ui";
 import { shownInCommon } from "@/features/settings/ui";
-import type { TabGroup } from "./rightSidebar/tabOrder";
+import type { TabGroup } from "./rightSidebar/railOrder";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 
 /** 画面を置く場所（真ん中 = ボード・チャット・右サイドバー・チャットの右の欄） */
@@ -152,7 +152,7 @@ export function projectViewGroups(views: readonly ProjectViewDef[]): ProjectView
  * 右サイドバーの右端の列の並べ替えの全体（右サイドバーに置ける画面のまとまり。いつも先頭のブラウザ = keepAlive は並べ替えない）。
  * 共通でも絞らない（共通で並べ替えても、ふつうのプロジェクトの列の並びとして覚える）
  */
-export const allProjectViewGroups = (): ProjectViewTabGroup[] => projectViewGroups(availableProjectViews("rightSidebar", false).filter((v) => !v.keepAlive));
+export const railOrderGroups = (): ProjectViewTabGroup[] => projectViewGroups(availableProjectViews("rightSidebar", false).filter((v) => !v.keepAlive));
 
 /** URL の画面の名前から出す画面（知らない名前・この Mac のアプリの外の desktopOnly・共通で出さない画面はボード = 初めの画面） */
 export function resolveProjectView(id: string, common: boolean): ProjectViewDef | undefined {

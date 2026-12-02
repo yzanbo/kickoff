@@ -212,7 +212,7 @@ export function EditorTab({
       }}
       // 右クリックの「新しいタブで開く」（変更の一覧からなら、そのまとまりの差分）
       openTab={(path, staged) => void setSelected(staged === undefined ? { path } : changeSelection(git, { path, staged }), true)}
-      openInFilesTab={(path) => open({ kind: "file", projectId, path, worktree })}
+      openInSidebarFiles={(path) => open({ kind: "file", projectId, path, worktree })}
     />
     </>
   );

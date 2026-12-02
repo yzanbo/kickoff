@@ -12,7 +12,7 @@ function context(explorer: boolean) {
     trash: (entries) => calls.push(`trash ${entries.map((e) => e.path).join(",")}`),
     runGit: (action, paths) => calls.push(`${action} ${paths.join(",")}`),
     openTab: (path, staged) => calls.push(`tab ${path} ${staged}`),
-    openInFilesTab: (path) => calls.push(`files ${path}`),
+    openInSidebarFiles: (path) => calls.push(`files ${path}`),
     onFindInFolder: (folder) => calls.push(`find ${folder}`),
   };
   return { ctx, calls };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, moveGroup, moveTabInGroup, orderAfterDrop } from "./tabOrder";
+import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, moveGroup, moveTabInGroup, orderAfterDrop } from "./railOrder";
 
 const t = (tab: string) => ({ tab });
 const GROUPS = [

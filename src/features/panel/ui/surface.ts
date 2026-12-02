@@ -147,7 +147,7 @@ export interface SurfaceSpec<E = unknown> {
   className?: string;
   /** パネルの根のクラス（なければ board-panel）。入れ子の欄は別の名前にし、外側の欄の規則が効かないようにする */
   rootClass?: string;
-  /** 開閉で幅が動く欄か（.slide-pane。画面そのものとして置くとき（frame.fixed。チャット・ノート・ファイルのタブ）は動かさない） */
+  /** 開閉で幅が動く欄か（.slide-pane。画面そのものとして置くとき（frame.fixed。ノート・ファイルの画面）は動かさない） */
   slide?: boolean;
   /** 欄の持ち主だけが読む値（サイドバーとの連動。なければチャットのタブをサイドバーの一覧にそろえない） */
   ext?: SurfaceExt<E>;

@@ -1,4 +1,3 @@
-import "./railTabs.css";
 import "./SideRail.css";
 import { AppWindow, GripHorizontal, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps, type MouseEvent } from "react";
@@ -7,9 +6,9 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
 import { canPopOut, closeTab, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
-import { allProjectViewGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
+import { railOrderGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
-import { useProjectTabOrder } from "./useProjectTabOrder";
+import { useRailOrder } from "./useRailOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { railGroupsOf } from "./railGroups";
@@ -25,7 +24,7 @@ function useRailGroups(common: boolean) {
   return useMemo(() => {
     // 列は出せる画面だけ（共通はノート・ゴミ箱）。全体のまとまりは並べ替えを覚えるためのもので、共通でも絞らない
     const side = availableProjectViews("rightSidebar", common);
-    const all = allProjectViewGroups().map((g) => ({ ...g, tabs: g.tabs.map(({ tab, def }) => ({ tab, label: def.label, tip: def.tip, icon: def.icon })) }));
+    const all = railOrderGroups().map((g) => ({ ...g, tabs: g.tabs.map(({ tab, def }) => ({ tab, label: def.label, tip: def.tip, icon: def.icon })) }));
     return { all, rail: railGroupsOf<LucideIcon>(all, (tab) => side.some((v) => v.id === tab)), own: side.filter((v) => v.keepAlive) };
   }, [common]);
 }
@@ -41,7 +40,7 @@ const WINDOW_NOTES: Record<NonNullable<Windowable>, string> = {
   tab: "⌘クリック・右クリックで、いま見ているタブを新しいウィンドウへ",
 };
 
-/** 列のアイコン 1 つ（.tab の見た目。押すとその中身で開く。数があれば名前に添え、アイコンの右上に重ねる。取り直している最中は数の代わりに回る印） */
+/** 列のアイコン 1 つ（押すとその中身で開く。数があれば名前に添え、アイコンの右上に重ねる。取り直している最中は数の代わりに回る印） */
 function RailTab({ label, icon, active, closes, windowable, badge, className, ...rest }: RailTabProps) {
   const named = badge?.label ? `${label}（${badge.label}）` : label;
   const notes = [closes && "押すと右サイドバーを閉じる", windowable && WINDOW_NOTES[windowable]].filter(Boolean);
@@ -51,13 +50,13 @@ function RailTab({ label, icon, active, closes, windowable, badge, className, ..
       iconSize={14}
       role="tab"
       aria-selected={active}
-      className={cx("tab side-rail-item", active && "active", className)}
+      className={cx("side-rail-item", active && "active", className)}
       label={named}
       title={notes.length > 0 ? `${named}（${notes.join("・")}）` : named}
       data-tip-side="left"
       badge={
         badge?.refreshing ? (
-          <span className="tab-refreshing" role="status" aria-label="更新中">
+          <span className="side-rail-refreshing" role="status" aria-label="更新中">
             <span className="spinner" aria-hidden />
           </span>
         ) : (
@@ -81,8 +80,8 @@ function BadgedRailTab({ def, projectId, worktree, ...rest }: Omit<RailTabProps,
 
 /**
  * 右サイドバーの右端のアイコンの列（VS Code のアクティビティバーと同じ形）。
- * ブラウザが先頭で、その下は画面のまとまり（.project-tab-group。2 つ以上のまとまりは薄い地でつなぎ、上のつまみで
- * まとまりごと動かす）。ドラッグで並べ替えられる（共通では一部の画面だけなので、useProjectTabOrder の all で全体の並びに戻して覚える）。
+ * ブラウザが先頭で、その下は画面のまとまり（.side-rail-group。2 つ以上のまとまりは薄い地でつなぎ、上のつまみで
+ * まとまりごと動かす）。ドラッグで並べ替えられる（共通では一部の画面だけなので、useRailOrder の all で全体の並びに戻して覚える）。
  * 右サイドバーを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
  * 右サイドバーを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上の右サイドバーのボタンの ▾）。
  * 右クリック・⌘クリックは、その画面だけを新しいウィンドウで開く（viewWindow.ts。リンクの ⌘クリックと同じく、新しく開く）。
@@ -90,7 +89,7 @@ function BadgedRailTab({ def, projectId, worktree, ...rest }: Omit<RailTabProps,
  */
 export function SideRail({ projectId, open, held = false, inWindow = false }: { projectId: number; open: boolean; held?: boolean; inWindow?: boolean }) {
   const groups = useRailGroups(useIsCommonProject(projectId));
-  const order = useProjectTabOrder(groups.rail, true, groups.all);
+  const order = useRailOrder(groups.rail, groups.all);
   const view = useSideView(projectId);
   const project = useProjects().projectsById.get(projectId);
   // 数（変更のあるファイルの数）は、右サイドバーのコードの画面が見ている作業場所のもの
@@ -135,17 +134,17 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
   };
   return (
     <nav className={cx("side-rail", inWindow && "in-window")} aria-label="右サイドバーの中身">
-      <div className="side-rail-items project-side-tabs" role="tablist" aria-orientation="vertical">
+      <div className="side-rail-items" role="tablist" aria-orientation="vertical">
         {/* 右サイドバーだけの中身（ブラウザ）は、並べ替えずにいつも先頭 */}
         {groups.own.map((v) => (
-          <div key={v.id} className="project-tab-group" aria-label={v.label}>
+          <div key={v.id} className="side-rail-group" aria-label={v.label}>
             <RailTab label={v.label} icon={v.icon} {...tabState(v.id)} />
           </div>
         ))}
         {order.groups.map((group) => (
-          <div key={group.key} className={cx("project-tab-group", group.tabs.length > 1 && "boxed")} {...order.groupAttrs(group)} aria-label={group.label} {...order.groupProps(group)}>
+          <div key={group.key} className={cx("side-rail-group", group.tabs.length > 1 && "boxed")} {...order.groupAttrs(group)} aria-label={group.label} {...order.groupProps(group)}>
             {group.tabs.length > 1 && (
-              <span className="project-tab-group-handle side-rail-handle" title={`ドラッグで「${group.label}」のまとまりごと動かす`} {...order.groupHandleProps(group)}>
+              <span className="side-rail-handle" title={`ドラッグで「${group.label}」のまとまりごと動かす`} {...order.groupHandleProps(group)}>
                 <GripHorizontal size={12} aria-hidden />
               </span>
             )}

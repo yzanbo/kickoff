@@ -22,6 +22,6 @@
 - タグの絞り込み（`useProjectTagFilter`）はサイドバーの並び・ショートカット・要対応の数・全プロジェクトの画面・⌘⇧A に効く。
 - もうないプロジェクト（`missing`）は中身を出さない。
 - プロジェクトの画面は拡張点 `projectViews`（`ui/projectViews.ts`）に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
-- 真ん中はボード・チャットだけ（見出しの歯車の右の `ProjectViewSwitch`。数なし）。ほかの画面はどこからも `openSideView` で右サイドバーに開く（別ウィンドウならそこへ送る）。列の並びは `rightSidebar/tabOrder.ts`。
+- 真ん中はボード・チャットだけ（見出しの歯車の右の `ProjectViewSwitch`。数なし）。ほかの画面はどこからも `openSideView` で右サイドバーに開く（別ウィンドウならそこへ送る）。列の並びは `rightSidebar/railOrder.ts`（`useRailOrder`）。
 - 見出しの行は隠せない（切り替えがある）。「寄せたときだけ表示」はドラッグ領域にしない。
 - テスト: `core/*.test.ts`（API は `routes.projects`）・`ui/**/*.test.ts`。

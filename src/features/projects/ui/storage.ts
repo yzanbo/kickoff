@@ -18,7 +18,7 @@ export const storage = defineSettings("projects", {
    * 非表示はない: ボードとチャットを切り替えるアイコンがこの行にあるため。前に覚えた hide は初めの show に戻る。page/headerMode.ts）
    */
   headerMode: choice(["show", "hover"], "show"),
-  /** 右サイドバーの右端のアイコンの列の並び（ドラッグで並べ替えた画面の名前の列。空なら初めの並び。rightSidebar/tabOrder.ts） */
+  /** 右サイドバーの右端のアイコンの列の並び（ドラッグで並べ替えた画面の名前の列。空なら初めの並び。rightSidebar/railOrder.ts） */
   tabOrder: list(),
   projectChatWidth: number(367),
   /** 右サイドバーを横幅いっぱい（左のサイドバーの右から画面の右端まで）に広げているか（タブの列の左端の切り替え。アプリ全体） */

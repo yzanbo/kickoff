@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
-import { allProjectViewGroups, availableProjectViews, projectViewGroups, projectViews, resolveProjectView, type ProjectViewDef } from "./projectViews";
+import { railOrderGroups, availableProjectViews, projectViewGroups, projectViews, resolveProjectView, type ProjectViewDef } from "./projectViews";
 
 const Page = () => null;
 const view = (id: string, order: number, group: ProjectViewDef["group"], more: Partial<ProjectViewDef> = {}): ProjectViewDef => ({
@@ -51,7 +51,7 @@ test("プロジェクトの画面の表: 共通は common を付けた画面だ�
   assert.deepEqual(availableProjectViews("center", true).map((v) => v.id), ["board", "chats"]);
   assert.deepEqual(availableProjectViews("rightSidebar", true).map((v) => v.id), ["browser", "notes"]);
   // 右サイドバーの列の並べ替えの全体は共通でも絞らない（ふつうのプロジェクトの列のまとまり。いつも先頭のブラウザは並べ替えない）
-  assert.deepEqual(allProjectViewGroups().flatMap((g) => g.tabs.map((t) => t.tab)), ["files", "search", "notes", "db"]);
+  assert.deepEqual(railOrderGroups().flatMap((g) => g.tabs.map((t) => t.tab)), ["files", "search", "notes", "db"]);
 });
 
 test("プロジェクトの画面の表: URL の画面は、知らない名前・真ん中に置けない画面（右サイドバーの画面）をボードにする", () => {

@@ -15,7 +15,7 @@ export interface PanelFrame {
   resizeHandle?: HTMLAttributes<HTMLDivElement>;
   /** 大きくする切り替えの状態（欄の決まりの maximize で出す。disabled: 狭くて元の大きさに戻せない） */
   maximize?: { on: boolean; disabled?: boolean; toggle: () => void };
-  /** 欄が画面そのもの（チャット・ノート・ファイルのタブ）で、閉じるボタンを出さず、いつも開いておく（Esc でも閉じない） */
+  /** 欄が画面そのもの（ノート・ファイルの画面）で、閉じるボタンを出さず、いつも開いておく（Esc でも閉じない） */
   fixed?: boolean;
   /** 開けるターミナルの場所（フッター。Mac のアプリでだけ。チャットを表示しているペインでは、そのチャットの作業場所で開く） */
   terminals?: readonly TerminalTarget[];

@@ -31,7 +31,7 @@ export interface FileMenuContext {
   /** ファイルを新しいタブで開く（staged は変更の一覧から開くときのまとまり。差分を出す） */
   openTab: (path: string, staged?: boolean) => void;
   /** 変更の一覧から、プロジェクトのファイルの画面に移って実際のファイルを開く */
-  openInFilesTab: (path: string) => void;
+  openInSidebarFiles: (path: string) => void;
   onFindInFolder?: (folder: string) => void;
 }
 
@@ -68,7 +68,7 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
       value && !value.dir
         ? [
             { label: "新しいタブで開く", icon: ExternalLink, run: () => ctx.openTab(value.path, value.staged) },
-            { label: "右サイドバーのファイルで開く", icon: ExternalLink, only: "changes", run: () => ctx.openInFilesTab(value.path) },
+            { label: "右サイドバーのファイルで開く", icon: ExternalLink, only: "changes", run: () => ctx.openInSidebarFiles(value.path) },
           ]
         : [],
     ),
