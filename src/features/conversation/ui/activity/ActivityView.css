@@ -96,7 +96,7 @@
 
   .activity-chip:hover {
     --pill-fg: var(--text);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .activity-chip.active {
@@ -219,7 +219,7 @@
 
   .activity-expand:hover {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .activity-expand[aria-expanded="true"] .tool-chevron {

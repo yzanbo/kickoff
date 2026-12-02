@@ -33,7 +33,7 @@
 
   .footer-usage:hover,
   .footer-usage.active {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* AI のまとまりの間の区切り線 */

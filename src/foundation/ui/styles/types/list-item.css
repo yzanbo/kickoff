@@ -15,7 +15,7 @@
 }
 
 .list-item:hover {
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 .list-item.selected {

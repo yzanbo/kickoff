@@ -177,6 +177,6 @@
   .panel-tab-cluster.all button.panel-tab-cluster-name:hover,
   .panel-tab-cluster.all button.panel-tab-cluster-name[aria-expanded="true"] {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 }

@@ -83,7 +83,7 @@
   .board-card:hover,
   .board-card.multi-selected:hover {
     border-color: var(--border-strong);
-    background: var(--bg-hover);
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }
 
   /* カードの名前の行: 左に状態の印（サイドバーの行と同じ StatusSlot）、右に名前（2 行まで） */

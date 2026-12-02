@@ -104,7 +104,7 @@
 }
 
 .tree-view .tree-row[data-sticky]:hover {
-  background: var(--bg-hover);
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
 }
 
 .tree-view .tree-row[data-sticky].selected {

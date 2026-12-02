@@ -195,7 +195,7 @@
   }
 
   .markdown .file-link:hover code {
-    background: var(--bg-active);
+    background: var(--fill-selected);
   }
 
   /* 脚注の欄（remark-rehype の section.footnotes）。本文と分かるよう、上に細い線を引いて少し小さい字にする */

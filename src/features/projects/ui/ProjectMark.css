@@ -97,6 +97,6 @@
   button.project-switch.all-projects:hover,
   .project-switch.all-projects[aria-expanded="true"] {
     border-color: var(--extra-muted);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 }

@@ -21,7 +21,7 @@
 
   .activity-line:hover,
   .activity-call:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* 誰が（「メインエージェント」が切れずに入る幅） */
@@ -263,6 +263,6 @@
   /* ボタンに乗せている間も、行は乗せたときの地のまま */
 
   .activity-head:hover > .activity-line {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 }

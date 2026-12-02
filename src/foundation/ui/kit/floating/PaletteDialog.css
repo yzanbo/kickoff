@@ -155,7 +155,7 @@
   .palette-project:hover,
   .palette-archived-toggle:hover {
     --pill-fg: var(--text);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .palette-project.active,

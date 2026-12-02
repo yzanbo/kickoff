@@ -65,7 +65,7 @@
 
   .tabbed-dialog-tab:hover {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .tabbed-dialog-tab.active {

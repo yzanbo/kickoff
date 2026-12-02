@@ -57,7 +57,7 @@
 
   .history-tool:hover:not([aria-disabled="true"]) {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .history-tool[aria-disabled="true"] {
@@ -123,7 +123,7 @@
 
   .history-tool-caret:hover {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* 真ん中: プロジェクト名と、いまのブランチ ▾・作業場所の切り替え */
@@ -175,7 +175,7 @@
 
   .history-toolbar-branch:hover {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .history-toolbar-branch-name {

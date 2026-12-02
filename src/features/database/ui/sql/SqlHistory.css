@@ -37,7 +37,7 @@
 
   .db-sql-history-row:hover,
   .db-sql-history-row:focus-visible {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .db-sql-history-sql {

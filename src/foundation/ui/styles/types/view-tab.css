@@ -28,7 +28,7 @@
 
 .view-tab:hover {
   color: var(--text);
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 .view-tab.active {

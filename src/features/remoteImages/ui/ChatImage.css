@@ -67,7 +67,7 @@
   }
 
   .chat-image-show:hover:not(:disabled) {
-    background: var(--bg-hover);
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
     border-style: solid;
   }
 
@@ -111,7 +111,7 @@
 
   .chat-image-urls:hover,
   .chat-image-urls[aria-expanded="true"] {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
     color: var(--text);
   }
 
@@ -191,7 +191,7 @@
   }
 
   .chat-image-revoke:hover:not(:disabled) {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* 読めなかったとき・読み込み中・画像として出さないもの */

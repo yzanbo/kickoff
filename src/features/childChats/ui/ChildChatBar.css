@@ -82,7 +82,7 @@
 
   .child-chat-crumb:hover {
     --pill-border: var(--divider-strong);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .child-chat-crumb .status-slot {

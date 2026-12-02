@@ -45,7 +45,7 @@
   /* 地の色がカードの左の端の帯（subagent-window.css の inset の影）を覆うので、同じ帯を上にも引く */
 
   .subagent-card-top:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
     box-shadow: inset 3px 0 0 var(--agent-color);
   }
 

@@ -46,7 +46,7 @@
   }
 
   .db-tab:hover:not(.active) {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* ステージング・本番の接続のタブは、選んでいなくても上に環境の色の線と薄い地（取り違えを防ぐ） */
@@ -140,7 +140,7 @@
   }
 
   .db-breadcrumb:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
     color: var(--text);
   }
 

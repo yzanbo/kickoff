@@ -49,7 +49,7 @@
   }
 
   .github-item:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .github-item.selected {

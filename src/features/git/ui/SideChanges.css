@@ -76,7 +76,7 @@
 
   .side-changes-item:hover,
   .side-changes-item.focused {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .side-changes-name {

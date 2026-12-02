@@ -78,7 +78,7 @@
   .chat-row:hover,
   .chat-row-item:hover > .chat-row,
   .chat-row-item:has(> .chat-row-actions.open) > .chat-row {
-    background: var(--bg-elev);
+    background: var(--fill-hover);
   }
 
   /* 行に乗せたとき・メニューを開いている間に右端に出す「…」（時刻の上に重ねる） */

@@ -35,7 +35,7 @@
   }
 
   .question-card .question-option:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .question-card .question-option.checked {

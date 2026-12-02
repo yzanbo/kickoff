@@ -106,7 +106,7 @@
   }
 
   .code-search-file-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .code-search-file {
@@ -139,7 +139,7 @@
   }
 
   .code-search-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .code-search-row.selected {

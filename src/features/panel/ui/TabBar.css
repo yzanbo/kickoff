@@ -37,7 +37,7 @@
 
   .panel-bar-buttons .icon-button:hover {
     color: var(--text);
-    background: var(--bg-elev);
+    background: var(--fill-hover);
   }
 
   /* 閉じる・横幅いっぱい（タブの列の左端。タブの並びだけが横にスクロールするので、いつも見える） */
@@ -71,7 +71,7 @@
 
   .panel-control:hover:not(:disabled) {
     color: var(--text);
-    background: var(--bg-elev);
+    background: var(--fill-hover);
   }
 
   /* 押せないとき（画面が狭くて横幅いっぱいを元の幅に戻せない）も隠さず、薄くする */
@@ -201,7 +201,7 @@
 
   .panel-split-button:hover,
   .panel-split-button:has(.panel-open-with[aria-expanded="true"]) {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .panel-split-button .icon-button,

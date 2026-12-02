@@ -2,7 +2,8 @@
  * ボタン（.btn・.btn-primary・.btn-danger・.btn-danger-text）とアイコンだけのボタン（.icon-button。IconButton・CloseButton・RefreshButton）と文字のボタン（.link-button）。
  * 大きさは data-size（.btn は "sm"、.icon-button は "xs" 20px・"sm" 22px・"lg" 28px。既定は 26px）、押している印は data-active（IconButton の active）。
  * 色の枠のボタンは data-look="outline" と --btn-tone（文字の色）・--btn-line（枠と乗せたときの地の色。既定は --btn-tone）・--btn-edge（枠の濃さ。既定 45%）。
- * 並べた行が地と枠を変えるときは、行に --btn-bg・--btn-border・--btn-hover-bg・--btn-hover-border を入れる（この 4 つは受け継ぐ）
+ * 並べた行が地と枠を変えるときは、行に --btn-bg・--btn-border・--btn-hover-border を入れる（この 3 つは受け継ぐ）。
+ * 乗せたときは地を替えず、上に乗せの重ねを足す（どの地のボタンでも同じだけ明るく・暗くなる。色の地のボタンは自分の規則で替える）
  */
 @property --btn-tone { syntax: "*"; inherits: false; }
 
@@ -43,7 +44,7 @@
 .icon-button:hover,
 .icon-button[data-active] {
   color: var(--text);
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 /* 押せないときは薄くする（取得中で回っている更新ボタンはそのまま） */
@@ -91,7 +92,7 @@
 
 .btn:hover:not(:disabled) {
   border-color: var(--btn-hover-border, var(--border-strong));
-  background: var(--btn-hover-bg, var(--bg-hover));
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
 }
 
 .btn:disabled {
@@ -180,7 +181,7 @@
 
 .link-button.hover-bg:hover {
   border-radius: 3px;
-  background: var(--bg-hover);
-  box-shadow: 0 0 0 2px var(--bg-hover);
+  background: var(--fill-hover);
+  box-shadow: 0 0 0 2px var(--fill-hover);
 }
 

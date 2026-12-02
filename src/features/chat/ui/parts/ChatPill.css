@@ -42,7 +42,7 @@
 
   .composer-chip:hover,
   .composer-chip.open {
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   /*

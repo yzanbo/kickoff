@@ -181,7 +181,7 @@
 
   .lane-group-add:hover {
     color: var(--text);
-    background: var(--bg-elev);
+    background: var(--fill-hover);
   }
 
   .board-lane-label {

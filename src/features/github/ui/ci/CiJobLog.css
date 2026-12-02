@@ -41,7 +41,7 @@
 
   .ci-job-toggle:hover,
   .ci-step-toggle:not(:disabled):hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .ci-step-toggle:disabled {

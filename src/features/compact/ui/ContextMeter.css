@@ -19,7 +19,7 @@
   }
 
   .context-ring-button:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .context-ring-track {

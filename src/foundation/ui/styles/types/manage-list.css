@@ -48,7 +48,7 @@
 }
 
 .manage-list-row:hover {
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 .manage-list-moves {

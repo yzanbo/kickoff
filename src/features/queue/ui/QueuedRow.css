@@ -10,7 +10,7 @@
   }
 
   .queued-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /*

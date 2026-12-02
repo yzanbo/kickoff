@@ -16,7 +16,7 @@
   }
 
   .provider-switch-details summary:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .provider-switch-details p {

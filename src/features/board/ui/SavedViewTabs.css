@@ -32,7 +32,7 @@
   }
 
   .board-view-add:hover:not(:disabled) {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
     color: var(--text);
   }
 
