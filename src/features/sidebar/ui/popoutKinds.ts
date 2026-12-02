@@ -3,6 +3,7 @@ import type { PopoutKind } from "@/foundation/ui/navigation/popout";
 import { writeSetting } from "@/foundation/ui/storage";
 import { panelFollow } from "@/features/chatPanel/ui";
 import { SidebarPopoutPage } from "./PopoutSidebar";
+import { SidebarWindowPin } from "./SidebarWindowPin";
 import { storage } from "./storage";
 
 declare module "@/foundation/ui/navigation/popout" {
@@ -17,6 +18,7 @@ export const sidebarPopout: PopoutKind<"sidebar"> = {
   fields: {},
   label: "サイドバー",
   Page: SidebarPopoutPage,
+  BarTools: SidebarWindowPin,
   dockLabel: () => ({ label: "左の欄に戻す", tip: "メインのウィンドウのサイドバーを開いて、このウィンドウを閉じる", left: true }),
   // メインのウィンドウのサイドバーを開く
   dock: () => writeSetting(storage.settings.open, true),

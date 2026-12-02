@@ -4,7 +4,7 @@ import { panelKey, setPanelOpen } from "@/features/panel/ui";
 import { PopoutSideChat, returnSideWindow } from "./rightSidebar/PopoutRightSidebar";
 import { PopoutProjectView } from "./rightSidebar/PopoutProjectView";
 import { showSideView } from "./rightSidebar/sideView";
-import { SideWindowPin, ViewWindowPin } from "./rightSidebar/WindowPinButton";
+import { SideWindowPin, ViewWindowPin } from "./rightSidebar/windowPins";
 
 declare module "@/foundation/ui/navigation/popout" {
   interface PopoutParamsMap {

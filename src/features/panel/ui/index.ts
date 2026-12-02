@@ -77,3 +77,4 @@ export { EXTERNAL_TAB_MIME, beginExternalTabDrag, endExternalTabDrag } from "./l
 export { TabVisibleContext } from "./tabs/tabPageContext";
 export { useCoverableWidth } from "./useCoverableWidth";
 export { PaneButton } from "./PaneButton";
+export { WindowPinButton } from "./WindowPinButton";

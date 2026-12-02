@@ -6,10 +6,10 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { Setting } from "@/foundation/ui/storage";
-import { storage } from "@/features/projects/ui/storage";
 
 /**
- * 右サイドバー・画面だけの別ウィンドウの上の帯の「最前面に固定」（popoutKinds の BarTools）。押すたびに切り替え、覚えた値（setting。ウィンドウの種類・画面ごと）は開き直したときにも当てる。
+ * 別ウィンドウ（左のサイドバー・右サイドバー・右サイドバーの画面だけ）の上の帯の「最前面に固定」（持ち主の popoutKinds の BarTools で置く）。
+ * 押すたびに切り替え、覚えた値（setting。持ち主の保存。ウィンドウの種類・画面ごと）は開き直したときにも当てる。
  * 見分け方はプロジェクトの見出しのピンと同じ（固定していない: 薄い灰の線 / 固定している: アクセントの色で塗る）
  * （固定はウィンドウごとなので、このウィンドウが描かれたとき・値が変わったときにメインプロセスへ頼む）
  */
@@ -30,9 +30,3 @@ export function WindowPinButton({ setting }: { setting: Setting<boolean> }) {
     />
   );
 }
-
-/** 右サイドバーの別ウィンドウの固定（popoutKinds の side の BarTools） */
-export const SideWindowPin = () => <WindowPinButton setting={storage.settings.sideWindowOnTop} />;
-
-/** 画面だけの別ウィンドウの固定（画面ごとに覚える。ファイルは固定、DB は固定しない、のように。popoutKinds の view の BarTools） */
-export const ViewWindowPin = ({ route }: { route: { view: string } }) => <WindowPinButton setting={storage.settings.viewWindowOnTop(route.view)} />;
