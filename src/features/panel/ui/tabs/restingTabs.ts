@@ -1,6 +1,7 @@
 // 裏に回ったタブを休ませる（中身の重い部分を外してよいと知らせる）かの計算。
 // 一度表示したタブは hidden で残すので、チャットのタブはサイドバーと連動して見た数だけ画面が溜まる。
 // 休ませてよい種類（kind.rests）のタブは、最近表示した AWAKE_TABS 件より古くなったら休ませる（外すかの最後の判断と戻し方は種類の中身）
+import { useState } from "react";
 
 /** 休ませずに残すタブの数（パネルごと。表示中のタブも数に入る） */
 export const AWAKE_TABS = 8;
@@ -25,4 +26,15 @@ export function restingTabs(recent: readonly string[], rests: (key: string) => b
     rank++;
   }
   return resting;
+}
+
+/**
+ * 欄の休ませるタブ: 表示した順を state に持ち（描いている間に、いま表示しているタブ shown を先頭へ寄せる）、休ませるタブのキーを返す。
+ * live は欄のいまのタブ（閉じたタブは順から落とす）、rests はそのキーのタブを休ませてよいか（種類の rests）
+ */
+export function useRestingTabs(shown: readonly string[], live: ReadonlySet<string>, rests: (key: string) => boolean): ReadonlySet<string> {
+  const [recent, setRecent] = useState<readonly string[]>([]);
+  const next = touchRecent(recent, shown, live);
+  if (next !== recent) setRecent(next);
+  return restingTabs(next, rests, new Set(shown));
 }
