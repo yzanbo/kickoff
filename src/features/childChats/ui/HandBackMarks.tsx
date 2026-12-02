@@ -14,9 +14,11 @@ import { useChildCard } from "./cards/childCards";
  */
 export function HandBackMarks({ handoffs }: { handoffs: readonly ChatEventOf<"handoff">[] }) {
   useTicker(60_000);
-  const child = useKnownChat(handoffs[0]?.chat_id ?? 0);
+  const first = handoffs.at(0);
+  const child = useKnownChat(first ? first.chat_id : 0);
   // 渡した文の親の発言は、コアが作るカード用の要約から（いちばん新しく渡した分だけ）
-  const handed = useChildCard(child?.parent_chat_id, child?.id ?? 0)?.handed ?? null;
+  const card = useChildCard(child ? child.parent_chat_id : null, child ? child.id : 0);
+  const handed = card ? card.handed : null;
   return handoffs.map((h) => {
     const label = (
       <>
