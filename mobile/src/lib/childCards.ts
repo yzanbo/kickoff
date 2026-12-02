@@ -1,5 +1,5 @@
 // 子チャットのカードを、親の流れのどこに出すか・カードに出す文（純粋）。決まりはパソコンの画面と同じ（聞いた記録の区切りの下。要約はコアが作る）
-import { chatRunSpec, runSpecItems } from "@shared/ai/runSpec";
+import { chatRunSpec, runSpecItems, type RunSpecItem } from "@shared/ai/runSpec";
 import type { Approval } from "@shared/chat/approvalTypes";
 import { agentStateOf } from "@shared/chat/state";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
@@ -53,7 +53,7 @@ export interface ChildCardView {
   /** 状態の文（アーカイブした・親へ渡し終えたものは、その文） */
   stateLabel: string;
   /** 動かし方の札（AI・モデル・エフォート・モード。分かるものだけ。親と違う項目は differs） */
-  spec: { text: string; differs: boolean }[];
+  spec: RunSpecItem[];
   /** 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し。label は頭の札） */
   line: { label: string; text: string } | null;
   /** 1 行に畳むか（アーカイブした・親へ渡し終えた） */
@@ -70,7 +70,7 @@ export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard |
     title: chat.title || "名前のないチャット",
     state,
     stateLabel: archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : STATE_LOOKS[state].label,
-    spec: runSpecItems(chatRunSpec(chat, card?.runtime ?? null, []), parent ? chatRunSpec(parent, null, []) : null).map(({ text, differs }) => ({ text, differs })),
+    spec: runSpecItems(chatRunSpec(chat, card?.runtime ?? null, []), parent ? chatRunSpec(parent, null, []) : null),
     line: folded || !line ? null : { label: CARD_LINE_LABELS[line.kind], text: line.text },
     folded,
   };

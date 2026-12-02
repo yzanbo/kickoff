@@ -31,7 +31,7 @@ export function ChildChatCard({ view, onOpen }: { view: ChildCardView; onOpen: (
       {!view.folded && view.spec.length > 0 && (
         <Text style={[ui.muted, { fontSize: 11 }]} numberOfLines={1}>
           {view.spec.map((item, i) => (
-            <Text key={i} style={item.differs ? { color: colors.text, fontWeight: "700" } : undefined}>
+            <Text key={item.key} style={item.differs ? { color: colors.text, fontWeight: "700" } : undefined}>
               {i > 0 ? " · " : ""}
               {item.text}
             </Text>
