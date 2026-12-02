@@ -1,4 +1,4 @@
-// メインのウィンドウ: サイドバー・チャット欄の別ウィンドウの受け口。開いている間、いまの画面を写して送り（どちらも、開いているプロジェクト・チャットに合わせるため）、
+// メインのウィンドウ: サイドバー・チャット欄・右サイドバーの画面だけの別ウィンドウの受け口。開いている間、いまの画面を写して送り（どれも、開いているプロジェクト・チャットに合わせるため）、
 // サイドバーには種類の follow の写し（下書き・子チャットの行に要るパネルの値。chatPanel の panelFollow.ts）を、チャット欄にはチャット欄の状態そのものを渡す（panel の state/panelHandOff.ts）
 import { useEffect, useState } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
@@ -20,6 +20,16 @@ const nextOpened = () => ++openedCount;
 export function usePopoutHosts(route: Route): { sideHeld: boolean } {
   const [sidebar, setSidebar] = useState(0);
   const [side, setSide] = useState(0);
+  // 開いている右サイドバーの画面だけの別ウィンドウ（行き先。いまの画面を送るため）
+  const [views, setViews] = useState<ReadonlySet<string>>(() => new Set());
+  const putView = (key: string, open: boolean) =>
+    setViews((prev) => {
+      if (prev.has(key) === open) return prev;
+      const next = new Set(prev);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   // 戻されたときに開くチャット欄のプロジェクト（知らせを受けたときのいまの画面）
   const latestRoute = useLatest(route);
   useEffect(() => {
@@ -27,6 +37,7 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
       onWindowMessage("sidebarWindow", (m) => setSidebar(m.open ? nextOpened() : 0)),
       // チャットの別ウィンドウにあるチャットは、チャットのパネルに出し直さない
       onWindowMessage("chatWindowTabs", (m) => holdChatsElsewhere(m.chats)),
+      onWindowMessage("viewWindow", (m) => putView(m.key, m.open)),
       onWindowMessage("sideWindow", (m) => {
         if (m.open) handSidePanelsOut(m.holding);
         else ownSidePanelsAgain();
@@ -47,6 +58,7 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
     // 別ウィンドウが閉じた（メインプロセスから。落ちた・画面が知らせられずに閉じたときも）: 移したままにしない。チャット欄は、戻されずに閉じたなら
     // 状態はなくなっているので、このウィンドウでまた持つ（✕ はメインプロセスが止めて、戻してから閉じる）
     const offClosed = onPopoutClosed((closed) => {
+      putView(closed, false);
       if (closed === popoutPath({ kind: "sidebar" })) setSidebar(0);
       else if (closed === popoutPath({ kind: "side" })) {
         ownSidePanelsAgain();
@@ -64,7 +76,7 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
     if (sidebar > 0) return publishFollow("sidebar");
   }, [sidebar]);
   useEffect(() => {
-    if (sidebar > 0 || side > 0) postWindowMessage("mainRoute", { hash: href(route) });
-  }, [sidebar, side, route]);
+    if (sidebar > 0 || side > 0 || views.size > 0) postWindowMessage("mainRoute", { hash: href(route) });
+  }, [sidebar, side, views, route]);
   return { sideHeld: side > 0 };
 }

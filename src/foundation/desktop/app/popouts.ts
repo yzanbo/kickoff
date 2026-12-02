@@ -26,6 +26,8 @@ interface PopoutLook {
 const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   sidebar: { pane: { width: 300, height: 820, minWidth: 220 } },
   side: { pane: { width: 480, height: 820, minWidth: 320 }, webview: true, asksBeforeClose: true },
+  // 右サイドバーの画面だけ（行き先がプロジェクトと画面ごとなので、位置と大きさも画面ごとに覚える）
+  view: { pane: { width: 640, height: 820, minWidth: 360 } },
   chat: { asksBeforeClose: true, closeOnMinimize: true },
   chats: { firstTabX: 106 },
   browser: { webview: true },

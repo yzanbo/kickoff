@@ -12,6 +12,7 @@ export { ACTIVE_CHATS_LABEL } from "./ProjectMenu";
 export { ProjectMark } from "./ProjectMark";
 export { useProjectHue } from "./projectColor";
 export { projectViewTab } from "./chatSideView";
+export { viewWindowScope } from "./rightSidebar/viewWindow";
 export { canShowProjectView, projectViewOf, projectViews } from "./projectViews";
 export { projectHeaderStats, type ProjectHeaderStat } from "./projectHeaderStats";
 export type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext, ProjectViewDef } from "./projectViews";

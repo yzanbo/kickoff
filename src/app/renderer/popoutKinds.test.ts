@@ -9,7 +9,7 @@ vi.mock("@/features/github/ui/GitHubHtml", () => ({ GitHubHtml: () => null })); 
 // 全部の機能の部品を読み込むので、同じプロセスで続けて流れるファイルのモック（vi.mock）が効くよう、読み込んだものを捨てる
 afterAll(() => vi.resetModules());
 
-/** 11 種の行き先と、表にする前の popoutPath が作っていた URL（同じものは同じ文字になり、メインプロセスが同じウィンドウを前に出すので変えない） */
+/** 12 種の行き先と、表にする前の popoutPath が作っていた URL（同じものは同じ文字になり、メインプロセスが同じウィンドウを前に出すので変えない） */
 const ROUTES: [PopoutRoute, string][] = [
     [{ kind: "changes", chatId: 3, projectId: 1 }, "/popout/changes?chat=3&project=1"],
     [{ kind: "changes", chatId: 3, projectId: 1, worktree: "/tmp/wt a", focus: "src/a.ts" }, "/popout/changes?chat=3&project=1&worktree=%2Ftmp%2Fwt+a&focus=src%2Fa.ts"],
@@ -23,6 +23,7 @@ const ROUTES: [PopoutRoute, string][] = [
     [{ kind: "database", chatId: 3, projectId: 1, worktree: "/tmp/wt" }, "/popout/database?chat=3&project=1&worktree=%2Ftmp%2Fwt"],
     [{ kind: "sidebar" }, "/popout/sidebar"],
     [{ kind: "side" }, "/popout/side"],
+    [{ kind: "view", projectId: 6, view: "files" }, "/popout/view?project=6&view=files"],
     [{ kind: "browser", panel: "side:1", key: "browser:1", url: "https://example.com/a?b=1#c", title: "例", projectId: 1 }, "/popout/browser?panel=side%3A1&key=browser%3A1&project=1&title=%E4%BE%8B&url=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%23c"],
     [{ kind: "browser", panel: "bottom:all", key: "browser:2", url: "about:blank", title: "", projectId: null }, "/popout/browser?panel=bottom%3Aall&key=browser%3A2&title=&url=about%3Ablank"],
     [{ kind: "chats", panel: "kanban:1", key: "chat:7", chatId: 7, projectId: 1 }, "/popout/chats?panel=kanban%3A1&key=chat%3A7&project=1&chat=7"],
@@ -31,7 +32,7 @@ const ROUTES: [PopoutRoute, string][] = [
     [{ kind: "terminal", panel: "bottom:1", key: "term:2", cwd: "/repo", label: "p1", projectId: 1, command: "docker compose exec web sh", title: "web", env: { A: "1" } }, "/popout/terminal?panel=bottom%3A1&key=term%3A2&project=1&cwd=%2Frepo&label=p1&command=docker+compose+exec+web+sh&title=web&env=%7B%22A%22%3A%221%22%7D"],
 ];
 
-test("popoutPath / parsePopout: 11 種を表にする前と同じ URL にし、読み戻すと同じ行き先", () => {
+test("popoutPath / parsePopout: 12 種を表にする前と同じ URL にし、読み戻すと同じ行き先", () => {
   useTestContributions(registryContributions());
   for (const [route, path] of ROUTES) {
     assert.equal(popoutPath(route), path);
@@ -62,7 +63,7 @@ test("popoutKey: 変更は移るファイルによらず同じウィンドウ（
   assert.equal(popoutKey({ kind: "file", chatId: 3, projectId: 1, path: "a.ts", line: 2 }), "/popout/file?chat=3&project=1&path=a.ts&line=2");
 });
 
-test("別ウィンドウの種類: 11 種を持ち主が 1 つずつ登録し、どれも札と中身を持つ。戻し方のないのは右サイドバー（欄ごと戻す）だけ", () => {
+test("別ウィンドウの種類: 12 種を持ち主が 1 つずつ登録し、どれも札と中身を持つ。戻し方のないのは右サイドバー（欄ごと戻す）だけ", () => {
   useTestContributions(registryContributions());
   const kinds = popoutKinds.items();
   assert.deepEqual(kinds.map((k) => k.kind).sort(), [...new Set(ROUTES.map(([r]) => r.kind))].sort());

@@ -10,7 +10,7 @@ import { projectViews } from "./projectViews";
 import { basicSection, deleteSection, referencesSection } from "./settings/settingsSections";
 import { projectTrashKind, trashedProjectsItem, trashView } from "./trashView";
 import { trashKinds } from "@/features/trash/ui";
-import { sidePopout } from "./popoutKinds";
+import { sidePopout, viewPopout } from "./popoutKinds";
 import { commands } from "@/foundation/ui/commands";
 import { rightSidebarToggles } from "./rightSidebar/useRightSidebar";
 import { paletteSources } from "@/features/palette/ui";
@@ -31,6 +31,7 @@ export const contributes = [
   settingsSections.item(referencesSection),
   settingsSections.item(deleteSection),
   popoutKinds.item(sidePopout),
+  popoutKinds.item(viewPopout),
   routeLeaveGuards.item(leaveProjectView),
   paletteSources.item(projectPaletteSource),
   // ⌥ を押すと文字が変わるので、キーの位置で見る。エディタが先に受けても効く
