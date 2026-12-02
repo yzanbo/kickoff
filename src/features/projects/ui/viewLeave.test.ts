@@ -35,7 +35,7 @@ test("離れる前の確かめ: その画面の書きかけだけを聞き、「
 });
 
 test("ルーターの確かめ: 真ん中の画面が替わる・外れる（チャット・別のプロジェクト・全プロジェクトへ移る）ときだけ、その画面の書きかけを聞く", async () => {
-  useTestContributions([view("board"), view("chats", { onlyWhenSeparate: { into: "board" } }), view("files"), view("notes")].map((v) => projectViews.item(v)));
+  useTestContributions([view("board"), view("chats"), view("files"), view("notes")].map((v) => projectViews.item(v)));
   const asked: AskRequest[] = [];
   setAskHost((req) => {
     asked.push(req);

@@ -112,8 +112,6 @@ export interface ProjectViewDef {
   /** 右サイドバーで、ほかの中身を見ている間も隠して置く（ブラウザのページ・ログインの状態・書きかけを保つ）。右サイドバーの列ではいつも先頭 */
   keepAlive?: boolean;
   chatSide?: ProjectViewChatSide;
-  /** チャットをボードと分ける置き方のときだけ出す（分けないときは into の画面が URL と数を受け持つ） */
-  onlyWhenSeparate?: { into: string };
   /** 中身（作業場所・プロジェクトで作り直すなら、返す要素に key を付ける） */
   Page: ComponentType<ProjectViewContext>;
   /** タブの数（hook。描くタブごとに 1 回呼ぶ） */
@@ -128,7 +126,7 @@ export const projectViews = definePoint<ProjectViewDef>("projectViews", { key: (
  */
 export const canShowProjectView = (v: ProjectViewDef, common: boolean): boolean => (!v.desktopOnly || inDesktopApp()) && shownInCommon(v, common);
 
-/** その置き場所で出せる画面（canShowProjectView で絞る。common: 共通の画面か。置き方では絞らない） */
+/** その置き場所で出せる画面（canShowProjectView で絞る。common: 共通の画面か） */
 export const availableProjectViews = (place: ProjectViewPlace, common: boolean): ProjectViewDef[] =>
   projectViews.items().filter((v) => v.places.includes(place) && canShowProjectView(v, common));
 
@@ -157,13 +155,8 @@ export function projectViewGroups(views: readonly ProjectViewDef[]): ProjectView
 /** 並べ替えの全体（真ん中に置ける画面のまとまり。共通でも絞らない = 共通で並べ替えても、ふつうのプロジェクトのタブの並びとして覚える） */
 export const allProjectViewGroups = (): ProjectViewTabGroup[] => projectViewGroups(availableProjectViews("center", false));
 
-/**
- * URL の画面の名前から出す画面（知らない名前・この Mac のアプリの外の desktopOnly・共通で出さない画面・置き方が「分けない」ときの onlyWhenSeparate は
- * ボード = 初めの画面）
- */
-export function resolveProjectView(id: string, separate: boolean, common: boolean): ProjectViewDef | undefined {
+/** URL の画面の名前から出す画面（知らない名前・この Mac のアプリの外の desktopOnly・共通で出さない画面はボード = 初めの画面） */
+export function resolveProjectView(id: string, common: boolean): ProjectViewDef | undefined {
   const views = availableProjectViews("center", common);
-  const def = views.find((v) => v.id === id);
-  if (def?.onlyWhenSeparate && !separate) return projectViewOf(def.onlyWhenSeparate.into);
-  return def ?? views[0];
+  return views.find((v) => v.id === id) ?? views[0];
 }

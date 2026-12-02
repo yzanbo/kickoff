@@ -2,7 +2,6 @@ import "@/features/projects/ui/projectContent.css";
 import "./ProjectPage.css";
 import { useEffect, useEffectEvent, useState } from "react";
 import { hasUserProjects } from "@shared/projects/kinds";
-import { useChatPlacement } from "./chatPlacement";
 import { ProjectEditDialog } from "@/features/projects/ui/settings/ProjectEditDialog";
 import { ProjectHeader } from "./ProjectHeader";
 import { ProjectTabs, useProjectTabsLayout } from "./ProjectTabs";
@@ -32,7 +31,7 @@ interface ProjectPageProps {
 }
 
 /**
- * プロジェクト画面: ボード（カンバン）・チャット（ボードと分ける置き方のとき）・ファイル・検索・変更（Git の変更とファイル。文書もここでファイルとして見る）・
+ * プロジェクト画面: ボード（カンバン）・チャット・ファイル・検索・変更（Git の変更とファイル。文書もここでファイルとして見る）・
  * 履歴（コミット）・ノートをタブで
  */
 export function ProjectPage(props: ProjectPageProps) {
@@ -45,16 +44,13 @@ export function ProjectPage(props: ProjectPageProps) {
 }
 
 function ProjectPageBody({ id, tab: routeTab, focus, openFile, openNote, openNoteLine }: ProjectPageProps) {
-  // チャットをボードの右で開く置き方では「チャット」タブはないので、そのタブの URL はボードで出す。DB・GitHub・Docker・CI のタブはこの Mac のアプリの中だけ
-  // （ブラウザ・スマホから開いたらボード）。知らない画面の名前もボード
-  const [placement] = useChatPlacement();
-  const separate = placement === "separate";
+  // DB・GitHub・Docker・CI のタブはこの Mac のアプリの中だけ（ブラウザ・スマホから開いたらボード）。知らない画面の名前もボード
   const { data: shown, error, loading } = useProjectData(id);
   // 別の画面へ移る前の書きかけ（ファイル・ノート・DB の表の変更など）の確かめは、ルーターの移動の前（viewLeave.ts の leaveProjectView）
   // 共通はボード・チャット・ノート・ゴミ箱だけ（ほかの画面の URL はボード）
   const common = useIsCommonProject(id);
-  const tab: ProjectViewId = resolveProjectView(routeTab, separate, common)?.id ?? "board";
-  const view = resolveProjectView(tab, separate, common);
+  const tab: ProjectViewId = resolveProjectView(routeTab, common)?.id ?? "board";
+  const view = resolveProjectView(tab, common);
   const [editing, setEditing] = useState(false);
   // ファイル・検索・変更・履歴・DB のタブで見る作業場所（ワークツリーのフォルダ。空なら本体。プロジェクトごとに覚える）
   const [storedWorktree, storeWorktree] = useSetting(storage.settings.workplace(id));

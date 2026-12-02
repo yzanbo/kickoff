@@ -22,7 +22,7 @@ function install({ desktop }: { desktop: boolean }) {
     [
       view("files", 30, "code"),
       view("board", 10, "work", { places: ["center"], common: true }),
-      view("chats", 20, "work", { places: ["center"], onlyWhenSeparate: { into: "board" }, common: true }),
+      view("chats", 20, "work", { places: ["center"], common: true }),
       view("search", 40, "code"),
       view("notes", 70, "notes", { common: true }),
       view("db", 80, "db", { desktopOnly: true }),
@@ -51,19 +51,18 @@ test("プロジェクトの画面の表: 共通は common を付けた画面だ�
   assert.deepEqual(availableProjectViews("center", true).map((v) => v.id), ["board", "chats", "notes"]);
   assert.deepEqual(availableProjectViews("rightSidebar", true).map((v) => v.id), ["browser", "notes"]);
   // 共通で出さない画面の URL はボード
-  assert.equal(resolveProjectView("files", true, true)?.id, "board");
-  assert.equal(resolveProjectView("notes", true, true)?.id, "notes");
+  assert.equal(resolveProjectView("files", true)?.id, "board");
+  assert.equal(resolveProjectView("notes", true)?.id, "notes");
   // 並べ替えの全体は共通でも絞らない（ふつうのプロジェクトの真ん中の画面のまとまり）
   assert.deepEqual(allProjectViewGroups(), projectViewGroups(availableProjectViews("center", false)));
   assert.deepEqual(allProjectViewGroups().flatMap((g) => g.tabs.map((t) => t.tab)), ["board", "chats", "files", "search", "notes", "db"]);
 });
 
-test("プロジェクトの画面の表: URL の画面は、知らない名前・アプリの外の desktopOnly・分けない置き方のチャットをボードにする", () => {
+test("プロジェクトの画面の表: URL の画面は、知らない名前・アプリの外の desktopOnly をボードにする", () => {
   install({ desktop: false });
-  assert.equal(resolveProjectView("files", true, false)?.id, "files");
-  assert.equal(resolveProjectView("nope", true, false)?.id, "board");
-  assert.equal(resolveProjectView("db", true, false)?.id, "board");
-  assert.equal(resolveProjectView("chats", true, false)?.id, "chats");
-  assert.equal(resolveProjectView("chats", false, false)?.id, "board");
-  assert.equal(resolveProjectView("chats", false, true)?.id, "board");
+  assert.equal(resolveProjectView("files", false)?.id, "files");
+  assert.equal(resolveProjectView("nope", false)?.id, "board");
+  assert.equal(resolveProjectView("db", false)?.id, "board");
+  assert.equal(resolveProjectView("chats", false)?.id, "chats");
+  assert.equal(resolveProjectView("chats", true)?.id, "chats");
 });

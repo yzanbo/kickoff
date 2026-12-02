@@ -32,7 +32,7 @@ export function GroupSections({
   projectId: number;
   buckets: readonly ChatBucket<PlacedDraft>[];
   board: GroupBoardState;
-  /** グループの列の＋（そのグループで新しいチャットを始める。開く先はボードのチャットの置き方で決まる） */
+  /** グループの列の＋（そのグループで新しいチャットを始める。チャットタブで開く） */
   onNewChat: (target: NewChatPlace) => void;
   /** カード（ボード）・行（リスト）の描き方 */
   render: (chat: Chat) => ReactNode;

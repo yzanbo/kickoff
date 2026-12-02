@@ -1,9 +1,8 @@
-// プロジェクトの画面が設定の「表示」に出す欄: 見出し・タブ・チャットを開く場所
+// プロジェクトの画面が設定の「表示」に出す欄: 見出し・タブ
 import { useCommandKeyList, useCommandKeys } from "@/foundation/ui/commands";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { PROJECT_TABS_LAYOUT_LABELS, useProjectTabsLayout, type ProjectTabsLayout } from "./ProjectTabs";
 import { PROJECT_HEADER_MODE_LABELS, PROJECT_HEADER_MODES, useProjectHeaderMode, type ProjectHeaderMode } from "./headerMode";
-import { CHAT_PLACEMENT_LABELS, useChatPlacement, type ChatPlacement } from "./chatPlacement";
 
 /** プロジェクトの見出しの出し方 */
 export function ProjectHeaderField() {
@@ -37,23 +36,6 @@ export function ProjectTabsField() {
       options={[
         { value: "top", label: PROJECT_TABS_LAYOUT_LABELS.top },
         { value: "side", label: PROJECT_TABS_LAYOUT_LABELS.side },
-      ]}
-    />
-  );
-}
-
-/** チャットを開く場所（チャットタブ / ボードの右） */
-export function ChatPlacementField() {
-  const [chatPlacement, setChatPlacement] = useChatPlacement();
-  return (
-    <ChoiceField<ChatPlacement>
-      label="チャットを開く場所"
-      help="チャットタブで開くと、ボードと分けた「チャット」タブにチャットを横幅いっぱいに出し、ボードのカードを押すとそのタブへ移ります。ボードの右で開くと、ボードを見ながら右のパネルでチャットを開きます。どちらも同じタブなので、切り替えても開いているチャットはそのままです。"
-      value={chatPlacement}
-      onChange={setChatPlacement}
-      options={[
-        { value: "separate", label: CHAT_PLACEMENT_LABELS.separate },
-        { value: "together", label: CHAT_PLACEMENT_LABELS.together },
       ]}
     />
   );

@@ -38,7 +38,6 @@ export { NoProjectsWelcome } from "./ProjectsEmpty";
 export { TagFilterNotice } from "./TagFilterNotice";
 export { loadCurrentProject, saveCurrentProject } from "./currentProject";
 export { ProjectSwitcher } from "./page/ProjectSwitcher";
-export { useChatPlacement } from "./page/chatPlacement";
 export { initialOf, projectHue, projectTone } from "./projectColor";
 export { changeProject, confirmRestoreProject } from "./projectOrder";
 export { tagLabel, useProjectTagFilter } from "./projectTagFilter";

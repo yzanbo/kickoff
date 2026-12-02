@@ -95,11 +95,9 @@
     cursor: pointer;
   }
 
-  /* 選んだ・複数選んだ行（ChatCard.css・BoardShell.css。同じ詳細度）でも乗せたときの地にする */
+  /* 複数選んだ行（BoardShell.css。同じ詳細度）でも乗せたときの地にする */
   .list-row:hover,
-  .list-row.selected:hover,
-  .list-row.multi-selected:hover,
-  .list-row.multi-selected.selected:hover {
+  .list-row.multi-selected:hover {
     background: var(--bg-elev);
   }
 
@@ -127,10 +125,6 @@
 
   .list-row:hover {
     --slot-ring: var(--bg-elev);
-  }
-
-  .list-row.selected {
-    --slot-ring: var(--bg-hover);
   }
 
   /* 行の右端の日時（作成日・最終更新。表示項目で出すものだけ） */

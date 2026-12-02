@@ -62,8 +62,6 @@ export {
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const panelSettings = {
-  width: storage.settings.width,
-  maximized: storage.settings.maximized,
   tabHidden: storage.settings.tabHidden,
   tabTwoLine: storage.settings.tabTwoLine,
   tabOverflow: storage.settings.tabOverflow,

@@ -49,7 +49,7 @@ export interface BrowserControl {
    * なければ表に出さずに足す。revealed は表に出したか
    */
   open(projectId: number, url: string, reveal: RevealRequest | null): Promise<{ tab: BrowserTabInfo; revealed: boolean }>;
-  /** タブのある欄（チャット欄・下のパネル・ボードの右のパネル）を開き、そのタブを表示中にする（キーボードのピントは動かさない）。表に出したら true */
+  /** タブのある欄（チャット欄・下のパネル）を開き、そのタブを表示中にする（キーボードのピントは動かさない）。表に出したら true */
   reveal(tabId: number, request: RevealRequest): Promise<boolean>;
   navigate(tabId: number, url: string): Promise<BrowserTabInfo>;
   history(tabId: number, action: HistoryAction): Promise<BrowserTabInfo>;

@@ -8,19 +8,16 @@ import { draftRowClass } from "./chatRowClass";
 import { ChatRowFace } from "@/features/chatList/ui";
 import { panelKey } from "@/features/panel/ui";
 import { draftTitleOf, hasDraftAttachments, openDraft, useAllDrafts, type PlacedDraft, DraftMenuItems, DraftSplitItems, DraftTitleInput } from "@/features/chatPanel/ui";
-import { useChatPlacement } from "@/features/projects/ui";
 
 /**
  * 下書きのタブを、いまの画面のプロジェクトのチャットのパネルで表示しているか（サイドバーの行を選択中に見せる。チャットの行が URL で
- * 選択中になるのと同じく、タブで選んでいるものがサイドバーで分かるように）。チャットのパネルが出ているのは、
- * チャットタブに分ける置き方ならチャットタブ、ボードの右に置くならボード（パネルが開いているときだけ = draft.showing）
+ * 選択中になるのと同じく、タブで選んでいるものがサイドバーで分かるように）。チャットのパネルが出ているのはチャットタブ
  */
 function useDraftSelected(draft: PlacedDraft): boolean {
   const route = useRoute();
-  const [placement] = useChatPlacement();
   if (!draft.showing || draft.panel !== panelKey("kanban", draft.projectId)) return false;
   if (route.name !== "project" || route.id !== draft.projectId) return false;
-  return placement === "separate" ? route.tab === "chats" : route.tab === "board";
+  return route.tab === "chats";
 }
 
 /** プロジェクトの下書き（すべてのボード・チャット欄の分。どのグループに置くかは bucketChats で分ける。下書きが変わるまでは同じ配列） */
@@ -30,7 +27,7 @@ export function useProjectDrafts(projectId: number): PlacedDraft[] {
 }
 
 /**
- * サイドバーのプロジェクトの、送る前の新しいチャット（ボードの右のパネル・プロジェクトのチャット欄で書いている途中）。
+ * サイドバーのプロジェクトの、送る前の新しいチャット（チャットタブ・プロジェクトのチャット欄で書いている途中）。
  * ボードの「下書き」の列と同じもの。押すとそのパネルで開き（別の画面のものは、その画面へ移ってから）、右クリックはチャットの行と同じ並びの DraftMenuItems（ピン留めしたものは「固定」に出す）。
  * ドラッグしてグループ（・グループなし）へ落とすと、作成先のグループを変える（送ったときにそのグループに入る。落とし先はまとまりを包む要素）
  */

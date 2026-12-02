@@ -24,7 +24,7 @@ import { useRestingTabs } from "@/features/panel/ui/tabs/restingTabs";
 import { usePanelViewMenu } from "@/features/panel/ui/tabs/PanelViewMenu";
 
 /**
- * 欄のパネル（ボードの右のパネル・プロジェクトのチャット欄・フッターで共通。欄ごとの違いは欄の項目（surfaceOf）と、殻が渡す frame）。
+ * 欄のパネル（チャットタブ・プロジェクトのチャット欄・フッターで共通。欄ごとの違いは欄の項目（surfaceOf）と、殻が渡す frame）。
  * タブは上下・左右のペインに分けて並べられる（VS Code のエディターと同じ）。分けていないときは、タブの列 → 中身の 1 段。
  * 分けているときは、中身の中にペインごとのタブの列と境目のつまみを、割合の位置で重ねる（タブの中身はいつも中身の直下に置き、作り直さない）。
  * 各ペインのタブの列（TabBar）の右端に、欄の新しいタブのボタン（欄の Adds）と、右・下に分けるボタンを並べる。タブの並べ方は欄の Strip。

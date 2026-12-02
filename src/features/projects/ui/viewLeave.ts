@@ -3,9 +3,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { confirmLeave, hasUnsaved } from "@/foundation/ui/document/unsaved";
 import type { Route, RouteLeaveGuard } from "@/foundation/ui/navigation/router";
-import { readSetting } from "@/foundation/ui/storage";
-import { CHAT_PLACEMENT } from "@/foundation/ui/storage/storageKeys";
-import { boardTabOf } from "./page/chatPlacement";
 import { resolveProjectView, type ProjectViewPlace } from "./projectViews";
 import { isCommonProjectId } from "./currentProject";
 
@@ -19,10 +16,9 @@ export const confirmLeaveView = (surface: string, action: string): Promise<boole
 /** その URL で真ん中に出す画面の置き場所の名前（プロジェクトの画面でなければ null。ProjectPage と同じ決め方） */
 function centerSurfaceOf(route: Route): string | null {
   if (route.name === "allProjects" || route.name === "allNotes") return null;
-  const placement = readSetting(CHAT_PLACEMENT);
-  const tab = route.name === "project" ? route.tab : boardTabOf(placement);
+  const tab = route.name === "project" ? route.tab : "chats";
   const projectId = route.name === "project" ? route.id : route.projectId;
-  const view = resolveProjectView(tab, placement === "separate", isCommonProjectId(projectId))?.id ?? "board";
+  const view = resolveProjectView(tab, isCommonProjectId(projectId))?.id ?? "board";
   return projectViewSurface({ place: "center", projectId, view });
 }
 

@@ -10,7 +10,6 @@ import { ChoiceMenu } from "@/foundation/ui/kit/ChoiceMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { allProjectViewGroups, availableProjectViews, projectViewGroups, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
-import { useChatPlacement } from "./chatPlacement";
 import { useProjectTabOrder } from "./useProjectTabOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { useMemo } from "react";
@@ -103,8 +102,6 @@ export function ProjectTabs({
   vertical?: boolean;
 }) {
   const [layout, setLayout] = useProjectTabsLayout();
-  const [placement] = useChatPlacement();
-  const separate = placement === "separate";
   const menu = useContextMenu();
   // 真ん中に置ける画面のまとまり（画面の表は登録のあと変わらない）と、ドラッグでの並べ替え（並べた順のまとまりとタブ）
   // 共通は出す画面を絞り、並べ替えたら全体の並びに戻して覚える（ふつうのプロジェクトのタブの並びを崩さない）
@@ -112,8 +109,7 @@ export function ProjectTabs({
   const views = useMemo(() => availableProjectViews("center", common), [common]);
   const all = useMemo(() => (common ? allProjectViewGroups() : undefined), [common]);
   const order = useProjectTabOrder(useMemo(() => projectViewGroups(views), [views]), vertical, all);
-  // 数を出す画面（チャットをボードと分けない置き方では、出さないチャットのタブの数をボードが受け持つ = チャットを開く所に付ける）
-  const badgeOf = (def: ProjectViewDef) => (def.useBadge ? def : separate ? undefined : views.find((v) => v.onlyWhenSeparate?.into === def.id && v.useBadge));
+  const badgeOf = (def: ProjectViewDef) => (def.useBadge ? def : undefined);
   return (
     <nav
       className={cx("tabs", vertical && "project-side-tabs")}
@@ -122,7 +118,7 @@ export function ProjectTabs({
       onContextMenu={menu.open}
     >
       {order.groups.map((group) => {
-        const shown = group.tabs.filter((t) => !t.def.onlyWhenSeparate || separate);
+        const shown = group.tabs;
         return (
           <div
             key={group.key}

@@ -78,7 +78,7 @@
   --gutter: 6px;
   /* スクロールバーの幅（下の ::-webkit-scrollbar と同じ値にする） */
   --scrollbar-w: 8px;
-  /* 欄・パネルの開閉の動き（左のサイドバー・ボードの右のパネル・右のチャット欄・下のパネルでそろえる） */
+  /* 欄・パネルの開閉の動き（左のサイドバー・右のチャット欄・下のパネルでそろえる） */
   --panel-motion-duration: 0.24s;
   --panel-motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --row-tight: 28px;
@@ -174,7 +174,6 @@
 /*
  * 画面のコード（inline style / setProperty）が与える CSS 変数。ここでは定義せず、使う側は必要なら var(--x, 既定値) で受ける。
  *   --sidebar-w  左のサイドバーの幅（useSidebar.ts）
- *   --panel-w    ボードの右のパネルの幅・--panel-shown 開き終えたときの幅（usePanelWidth.ts → useCoverableWidth.ts）
  *   --agents-w   チャットの画面の右の欄（サブエージェントの欄）の幅・--agents-shown 開き終えたときの幅（AgentSplit.tsx → useCoverableWidth.ts）
  *   --bottom-h   下のパネルの高さ（useBottomPanel.ts）
  *   --chat-w     プロジェクトのチャット欄の幅（useProjectChat.ts・ProjectChat.tsx）
