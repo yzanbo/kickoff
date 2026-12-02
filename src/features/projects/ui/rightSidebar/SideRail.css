@@ -21,6 +21,11 @@
      * 幅の計算 --side-rail-w に含む左の 1px は透明のまま残す）
      */
     border-left: 1px solid transparent;
+    /*
+     * アイコンの左の空き（透明な 1px と、26px のアイコンを 34px の真ん中に置く 4px）の分だけ左の欄の余白に重ねる。右サイドバーを開いていても閉じていても、
+     * 左の囲い（右サイドバーかチャット）の線からアイコンまでが、その余白の --gutter になる。右端は動かさない（右上の開閉とそろえたまま）
+     */
+    margin-left: -5px;
     background: var(--bg);
     -webkit-app-region: drag;
   }
@@ -39,7 +44,8 @@
     grid-column: auto;
     grid-row: auto;
     padding-top: 8px;
-    /* 中身を囲わないので、境目の線を引く */
+    /* 中身を囲わないので、重ねずに境目の線を引く */
+    margin-left: 0;
     border-left-color: var(--border);
   }
 
