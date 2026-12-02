@@ -9,7 +9,8 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { alert } from "@/foundation/ui/kit/ask";
 import { revealInParent } from "./askChild";
 import { DetachSubmenu } from "./DetachSubmenu";
-import { HAND_BACK_LABEL, LatestHandBackButton } from "./HandBackButton";
+import { LatestHandBackButton } from "./HandBackButton";
+import { HAND_BACK_LABEL } from "./useHandBack";
 import { useClickOrDouble } from "./clickOrDouble";
 import { PopOutTabButton } from "@/features/panel/ui";
 

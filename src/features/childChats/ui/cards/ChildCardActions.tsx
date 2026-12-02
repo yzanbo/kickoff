@@ -1,7 +1,7 @@
 import { Archive, ArchiveRestore, MoreHorizontal, Trash2 } from "lucide-react";
 import { RETRY_PROMPT } from "@shared/chat/prompts";
 import type { AgentState, Chat } from "@shared/chat/types";
-import { hasFreshReply, type ChildCard } from "@shared/childChats/cards";
+import type { ChildCard } from "@shared/childChats/cards";
 import type { CardAction } from "@shared/childChats/cardModel";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -9,6 +9,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { confirmArchiveChats, confirmDeleteChats, openChat, ReadToggleItem, turnsApi, useActionButton, usePlaceCaps } from "@/features/chat/ui";
 import { answerChild } from "@/features/childChats/ui/answerChild";
 import { HandBackButton } from "@/features/childChats/ui/HandBackButton";
+import { handBackLabelOf } from "@/features/childChats/ui/useHandBack";
 
 /**
  * 子チャットのカードの操作。状態ごとに「いまやること」を 1 つだけ目立たせ（回答待ち = 答える / 失敗 = 再開 / まだ渡していない答えがある = 親チャットに渡す）、
@@ -40,7 +41,7 @@ export function ChildCardActions({ chat, state, action, card, onFold }: { chat: 
           再開
         </button>
       )}
-      {action === "hand" && reply && <HandBackButton chat={chat} turnEventId={reply.turn_event_id} look="primary" label={card && hasFreshReply(card) ? "新しい答えを渡す" : undefined} />}
+      {action === "hand" && reply && <HandBackButton chat={chat} turnEventId={reply.turn_event_id} look="primary" label={handBackLabelOf(card)} />}
       <button type="button" className="link-button" onClick={() => openChat(chat, "side")}>
         右の欄で開く
       </button>
