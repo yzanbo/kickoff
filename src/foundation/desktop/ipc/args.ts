@@ -48,6 +48,7 @@ export const foundationArgs = {
     revealPath: z.tuple([absolutePath]),
     copyFile: z.tuple([absolutePath]),
     quickLook: z.tuple([absolutePath]),
+    trashPath: z.tuple([absolutePath]),
     openInVSCode: z.tuple([absolutePath, z.number().optional()]),
     terminals: none,
     openTerminal: z.tuple([absoluteOrHome, terminalId.optional()]),

@@ -116,6 +116,7 @@ test("IPC の引数: 取り決めの形のものだけを処理に渡す（invok
   await assert.rejects(async () => handled.get("invoke:externalApps.openPath")!(fromScreen, "relative/dir"), IpcRejected);
   await assert.rejects(async () => handled.get("invoke:externalApps.quickLook")!(fromScreen, "ノート/書類.pages"), IpcRejected);
   await assert.rejects(async () => handled.get("invoke:externalApps.quickLook")!(fromScreen, "/a.pages", "/b.pages"), IpcRejected);
+  await assert.rejects(async () => handled.get("invoke:externalApps.trashPath")!(fromScreen, "ノート/写した元.png"), IpcRejected);
   await assert.rejects(async () => handled.get("invoke:browserExtensions.install")!(fromScreen, "toString"), IpcRejected);
   await assert.rejects(async () => handled.get("invoke:dialog.pickFolder")!(fromScreen, "t", { buttonLabel: 1 }), IpcRejected);
   // 省ける引数は省いてよい
@@ -123,19 +124,21 @@ test("IPC の引数: 取り決めの形のものだけを処理に渡す（invok
   assert.deepEqual(calls.pop(), { name: "externalApps.openTerminal", args: ["/w"] });
   assert.equal(await handled.get("invoke:externalApps.quickLook")!(fromScreen, "/n/書類.pages"), "ok");
   assert.deepEqual(calls.pop(), { name: "externalApps.quickLook", args: ["/n/書類.pages"] });
+  assert.equal(await handled.get("invoke:externalApps.trashPath")!(fromScreen, "/Volumes/USB/写した元.png"), "ok");
+  assert.deepEqual(calls.pop(), { name: "externalApps.trashPath", args: ["/Volumes/USB/写した元.png"] });
   // フォルダを選ぶ窓の文（何のために選ぶか）は渡しても省いてもよい
   assert.equal(await handled.get("invoke:dialog.pickFolder")!(fromScreen, "t", { message: "m", buttonLabel: "b" }), "ok");
   assert.deepEqual(calls.pop(), { name: "dialog.pickFolder", args: ["t", { message: "m", buttonLabel: "b" }] });
   assert.equal(await handled.get("invoke:dialog.pickFolder")!(fromScreen), "ok");
   assert.deepEqual(calls.pop(), { name: "dialog.pickFolder", args: [] });
   assert.equal(calls.length, 0);
-  assert.equal(warnings.length, 9);
+  assert.equal(warnings.length, 10);
 
   const setDockIcon = listened.get("send:notifications.setDockIcon")!;
   setDockIcon(fromScreen, "data:image/jpeg;base64,AAAA");
   setDockIcon(fromScreen, 3);
   assert.equal(calls.length, 0);
-  assert.equal(warnings.length, 11);
+  assert.equal(warnings.length, 12);
   setDockIcon(fromScreen, "data:image/png;base64,AAAA");
   assert.deepEqual(calls.pop(), { name: "notifications.setDockIcon", args: ["data:image/png;base64,AAAA"] });
   setDockIcon(fromScreen, null);

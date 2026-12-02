@@ -26,6 +26,8 @@ export const externalAppHandlers: IpcHandlers["externalApps"] = {
     if (!window) throw new Error("クイックルックを出す窓が見つかりません");
     quickLook(window, existingEntry(target));
   },
+  // macOS のゴミ箱へ（Finder から入れたノートの、別のディスクにあった元。コアは別のプロセスなので、画面がメインに頼む）。ないパスは断り、入れられなければ失敗を返す
+  trashPath: (_e, target) => shell.trashItem(existingEntry(target)),
   // VS Code がなければ失敗を返す
   openInVSCode: (_e, target, line) => shell.openExternal(vscodeFileUrl(target, line)),
   // 設定・パネルのターミナルの ▾ で選ぶ

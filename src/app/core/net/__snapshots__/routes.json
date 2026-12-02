@@ -932,6 +932,10 @@
     "device": "full"
   },
   {
+    "route": "POST /api/projects/:projectId/notes/import",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/notes/move",
     "device": "full"
   },

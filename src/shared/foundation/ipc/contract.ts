@@ -94,6 +94,8 @@ export const FOUNDATION_IPC = {
     copyFile: invoke<[path: string]>(),
     /** ファイルをクイックルック（Finder のスペースキーと同じパネル）で見る。呼んだ窓の上に出す（macOS だけ。ほかの OS・ないパスは断る） */
     quickLook: invoke<[path: string]>(),
+    /** ファイル・フォルダを macOS のゴミ箱へ入れる（Finder の「ゴミ箱に入れる」と同じで、Finder から戻せる。ないパス・入れられない場所は断る） */
+    trashPath: invoke<[path: string]>(),
     /** VS Code でファイル・フォルダを開く（line があればその行へ） */
     openInVSCode: invoke<[path: string, line?: number]>(),
     /** この Mac に入っている外部のターミナル */

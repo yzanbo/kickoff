@@ -25,8 +25,8 @@ const MAX_ENTRIES = 5000;
 /** HTML のノートが読むファイル（CSS・画像・フォント）の大きさの上限（バイト） */
 const MAX_ASSET_BYTES = 50 * 1024 * 1024;
 
-/** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ） */
-const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_ASSET_BYTES, rejectDotNames: true });
+/** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ。Finder から入れる noteImport.ts も同じ守りで置く） */
+export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_ASSET_BYTES, rejectDotNames: true });
 
 /** ノートを動かした（from・to はノートのフォルダからの相対） */
 export interface NoteMoved {
@@ -222,6 +222,18 @@ export class NoteService {
     await files.moveTo(from, noteFiles(dir), to);
     this.changed(project, null, { moved: { from, to, to_project_id: project.id, to_area: toArea } }, fromArea);
     this.changed(project, to, {}, toArea);
+  }
+
+  /** 外から入れる置き場のフォルダ（書く前なのでフォルダ名を決めて作る。AI に見せないノートを使えなければ 409）。入れたら imported で知らせる（noteImport.ts） */
+  async writableDir(project: Project, area: NoteArea = "notes"): Promise<string> {
+    const dir = this.dirFor(project, area, true);
+    await fs.mkdir(dir, { recursive: true });
+    return dir;
+  }
+
+  /** 外から入れた（file は入れたもの。いくつも入れたら null） */
+  imported(project: Project, file: string | null, area: NoteArea = "notes"): void {
+    this.changed(project, file, {}, area);
   }
 
   /** Kickoff のゴミ箱へ入れる（3 日は元に戻せる）。入れたゴミ箱の ID を返す（画面の「元に戻す」） */
