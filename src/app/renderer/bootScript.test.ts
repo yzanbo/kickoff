@@ -121,16 +121,16 @@ test("下の帯の出し方: show・hover・hide をそのまま、未保存と�
 test("骨組みの大きさは本物と同じ: 下の帯は AppFooter.css の 24px で横幅いっぱい、その分サイドバーが短い。幅 720px 以下のサイドバーは Sidebar.css の上限 40dvh", () => {
   assert.match(footerCss, /\.app-footer \{[^}]*grid-column: 1 \/ -1;[^}]*height: 24px/);
   assert.match(indexHtml, /\.boot-footer \{[^}]*left: 0;[^}]*height: 24px/);
-  assert.match(indexHtml, /\.boot-sidebar \{ height: calc\(100% - 24px - 46px\); \}/);
+  assert.match(indexHtml, /\.boot-sidebar \{ height: calc\(100% - 24px - 45px\); \}/);
   const media = indexHtml.slice(indexHtml.indexOf("@media (max-width: 720px)"));
   assert.match(media, /\.boot-sidebar \{[^}]*height: 40dvh/);
   assert.match(sidebarCss, /\.sidebar \{[^}]*max-height: 40dvh/);
 });
 
-test("骨組みのサイドバーは本物と同じ囲い: 上 39px（44px の行より 5px 上）・左 6px・下 7px（--gutter ＋ 1px）・角 8px（--radius）", () => {
-  assert.match(indexHtml, /\.boot-sidebar \{[^}]*height: calc\(100% - 46px\);[^}]*margin: 39px 0 0 6px;[^}]*border-radius: 8px/);
+test("骨組みのサイドバーは本物と同じ囲い: 上 39px（44px の行より 5px 上）・左 6px・下 6px（--gutter）・角 8px（--radius）", () => {
+  assert.match(indexHtml, /\.boot-sidebar \{[^}]*height: calc\(100% - 45px\);[^}]*margin: 39px 0 0 6px;[^}]*border-radius: 8px/);
   assert.match(sidebarCss, /\.sidebar-header \{[^}]*height: 44px/);
-  assert.match(sidebarBodyCss, /\.sidebar-body \{[^}]*margin: -5px 0 calc\(var\(--gutter\) \+ 1px\) var\(--gutter\);[^}]*border-radius: var\(--radius\)/);
+  assert.match(sidebarBodyCss, /\.sidebar-body \{[^}]*margin: -5px 0 var\(--gutter\) var\(--gutter\);[^}]*border-radius: var\(--radius\)/);
   assert.match(tokensCss, /--gutter: 6px;/);
   assert.match(tokensCss, /--radius: 8px;/);
 });
