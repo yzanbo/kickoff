@@ -1,11 +1,11 @@
 // 全 Docker の画面の状態と操作（欄の並び・Mac 全体と Kickoff の外の様子・外のコンテナの操作・右に出すログ・2 欄の出し方。欄の中は AllDockerSections。描くのは AllDockerPage）
 import { useState } from "react";
 import type { DockerOutsideActionBody, DockerOverview } from "@shared/docker/types";
-import { COMMON_PROJECT_LABEL, isCommonProject, isUserProject } from "@shared/projects/kinds";
+import { COMMON_PROJECT_LABEL, isCommonProject } from "@shared/projects/kinds";
 import { errorText } from "@/foundation/ui/query";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
-import { useProjects, useVisibleProjects } from "@/features/projects/ui";
+import { useAllViewProjects, useProjects } from "@/features/projects/ui";
 import { allDockerApi } from "@/features/docker/ui/api/docker";
 import { storage } from "@/features/docker/ui/storage";
 import { useWatchedDocker } from "@/features/docker/ui/useWatchedDocker";
@@ -16,9 +16,8 @@ export type AllDockerLogs = { kind: "compose"; projectId: number; compose: strin
 
 /** 全 Docker の画面の状態と操作（AllDockerPage が描く） */
 export function useAllDockerPage() {
-  // サイドバーと同じ並び（アーカイブしたものは入らない。タグの絞り込みはチャットの一覧のものなので当てない）。共通は欄を作らない
-  const { active } = useVisibleProjects();
-  const projects = active.filter(isUserProject);
+  // 共通は欄を作らない
+  const { projects } = useAllViewProjects();
   // ポートの持ち主の名前は、欄のないプロジェクト（アーカイブ・共通）も引く
   const { projects: all } = useProjects();
   const names = new Map(all.map((p) => [p.id, isCommonProject(p) ? COMMON_PROJECT_LABEL : p.name]));

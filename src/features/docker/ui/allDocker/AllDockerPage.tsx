@@ -1,15 +1,12 @@
 import "./AllDockerPage.css";
-import { Container, Laptop } from "lucide-react";
+import { Laptop } from "lucide-react";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
-import { ListDetail } from "@/foundation/ui/kit/layout/ListDetail";
-import { ListHideButton } from "@/foundation/ui/kit/ListRail";
-import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
-import { ProjectMark } from "@/features/projects/ui";
+import { AllViewOwner, AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
 import { AllDockerDetail } from "./AllDockerDetail";
 import { OutsideTag } from "./AllDockerOutsideRow";
-import { AllDockerSectionFrame, MacSectionBody, OutsideSectionBody, ProjectSectionBody } from "./AllDockerSections";
-import { projectCountText } from "./allDockerModel";
+import { MacSectionBody, OutsideSectionBody, ProjectSectionBody } from "./AllDockerSections";
+import { ALL_DOCKER_FOLD_PLACE, projectCountText } from "./allDockerModel";
 import { useAllDockerPage, type AllDockerPageState } from "./useAllDockerPage";
 
 /**
@@ -21,83 +18,65 @@ export function AllDockerPage() {
   const t = useAllDockerPage();
   const { layout } = t;
   return (
-    <div className="page page-wide page-board all-docker-page">
-      <header className="page-header project-header">
-        <WindowHeaderContent>
-          <div className="project-title-row">
-            <h1 className="all-docker-title">
-              <Container size={16} aria-hidden /> 全 Docker
-            </h1>
-            <span className="spacer" />
-            <RefreshButton label="取り直す（compose の設定も読み直す）" busy={t.refreshing} onClick={() => void t.refresh()} />
-          </div>
-        </WindowHeaderContent>
-      </header>
-      <div className="all-docker-body">
-        <ListDetail
-          state={layout}
-          className="all-docker-frame"
-          listLabel="欄の並びを表示"
-          list={<SectionList t={t} />}
-          detail={<AllDockerDetail logs={t.logs} outside={t.overview?.outside ?? null} onClose={t.closeLogs} />}
-        />
-      </div>
-    </div>
+    <AllViewPage
+      tools={
+        <>
+          <span className="spacer" />
+          <RefreshButton label="取り直す（compose の設定も読み直す）" busy={t.refreshing} onClick={() => void t.refresh()} />
+        </>
+      }
+    >
+      <AllViewSplit
+        layout={layout}
+        caption="コンテナとポート"
+        notice={<ErrorText className="all-view-note" message={t.error ?? ""} />}
+        empty={t.projects.length === 0}
+        detail={<AllDockerDetail logs={t.logs} outside={t.overview?.outside ?? null} onClose={t.closeLogs} />}
+      >
+        <Sections t={t} />
+      </AllViewSplit>
+    </AllViewPage>
   );
 }
 
-/** 左の欄の並び（いちばん上に隠すボタン。欄だけを流す） */
-function SectionList({ t }: { t: AllDockerPageState }) {
+/** 欄の並び（Mac 全体・Kickoff の外・プロジェクト。プロジェクトの見出しには動いている数） */
+function Sections({ t }: { t: AllDockerPageState }) {
   const counts = new Map((t.overview?.projects ?? []).map((c) => [c.project_id, c]));
-  return (
-    <>
-      <div className="all-docker-list-head small">
-        <span className="muted">コンテナとポート</span>
-        <span className="spacer" />
-        {!t.layout.narrow && <ListHideButton size={13} label="欄の並びを隠す" onHide={t.layout.hide} />}
-      </div>
-      <ErrorText className="all-docker-note" message={t.error ?? ""} />
-      <div className="all-docker-sections">
-        {t.sections.map((s) => {
-          if (s.kind === "mac")
-            return (
-              <AllDockerSectionFrame key={s.foldKey} section={s} icon={Laptop} label={s.title}>
-                <MacSectionBody t={t} />
-              </AllDockerSectionFrame>
-            );
-          if (s.kind === "outside")
-            return (
-              <AllDockerSectionFrame
-                key={s.foldKey}
-                section={s}
-                label={
-                  <span className="all-docker-outside-title">
-                    {s.title} <OutsideTag />
-                  </span>
-                }
-                actions={t.overview?.engine === "ok" ? <span className="muted small">{t.overview.outside.length} 個</span> : undefined}
-              >
-                <OutsideSectionBody t={t} />
-              </AllDockerSectionFrame>
-            );
-          const count = projectCountText(counts.get(s.projectId));
-          return (
-            <AllDockerSectionFrame
-              key={s.foldKey}
-              section={s}
-              label={
-                <span className="all-docker-project">
-                  <ProjectMark project={{ id: s.projectId, name: s.title }} /> <span className="all-docker-project-name">{s.title}</span>
-                </span>
-              }
-              actions={count ? <span className="muted small">{count}</span> : undefined}
-            >
-              <ProjectSectionBody projectId={s.projectId} refreshNonce={t.refreshNonce} onLogs={(compose, chips) => t.openComposeLogs(s.projectId, compose, chips)} />
-            </AllDockerSectionFrame>
-          );
-        })}
-        {t.projects.length === 0 && <p className="muted small all-docker-note">プロジェクトがありません。</p>}
-      </div>
-    </>
-  );
+  return t.sections.map((s) => {
+    if (s.kind === "mac")
+      return (
+        <AllViewSection key={s.foldKey} place={ALL_DOCKER_FOLD_PLACE} section={s} icon={Laptop}>
+          <MacSectionBody t={t} />
+        </AllViewSection>
+      );
+    if (s.kind === "outside")
+      return (
+        <AllViewSection
+          key={s.foldKey}
+          place={ALL_DOCKER_FOLD_PLACE}
+          section={s}
+          className="all-docker-outside-section"
+          label={
+            <span className="all-docker-outside-title">
+              {s.title} <OutsideTag />
+            </span>
+          }
+          actions={t.overview?.engine === "ok" ? <span className="muted small">{t.overview.outside.length} 個</span> : undefined}
+        >
+          <OutsideSectionBody t={t} />
+        </AllViewSection>
+      );
+    const count = projectCountText(counts.get(s.projectId));
+    return (
+      <AllViewSection
+        key={s.foldKey}
+        place={ALL_DOCKER_FOLD_PLACE}
+        section={s}
+        label={<AllViewOwner project={{ id: s.projectId, name: s.title }} />}
+        actions={count ? <span className="muted small">{count}</span> : undefined}
+      >
+        <ProjectSectionBody projectId={s.projectId} refreshNonce={t.refreshNonce} onLogs={(compose, chips) => t.openComposeLogs(s.projectId, compose, chips)} />
+      </AllViewSection>
+    );
+  });
 }

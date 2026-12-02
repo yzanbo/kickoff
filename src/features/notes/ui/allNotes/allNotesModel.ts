@@ -2,6 +2,7 @@
 import { NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { NoteMoveTarget } from "@/features/notes/ui/tree/NoteListMenu";
 import { canTransferNotes } from "@/features/notes/ui/tree/noteMoveModel";
+import { projectFoldKey } from "@/features/projects/ui";
 
 /** 全ノートの画面の欄の開閉を覚える場所（ノートのタブ・右サイドバーの "notes" とは別に覚える。欄の数も初めの開き方も違うため） */
 export const ALL_NOTES_FOLD_PLACE = "allNotes";
@@ -19,8 +20,8 @@ export interface AllNotesSection {
   defaultOpen: boolean;
 }
 
-/** 欄の開閉の覚えのキー（共通のノートは 1 つ、プロジェクトはその id ごと。AI に見せないノートは頭に h） */
-export const allNotesFoldKey = (projectId: number, common: boolean, area: NoteArea) => `${area === "ai_hidden" ? "h" : ""}${common ? "common" : `p${projectId}`}`;
+/** 欄の開閉の覚えのキー（共通のノートは 1 つ、プロジェクトはほかの「全」の画面と同じ id ごとのキー。AI に見せないノートは頭に h） */
+export const allNotesFoldKey = (projectId: number, common: boolean, area: NoteArea) => `${area === "ai_hidden" ? "h" : ""}${common ? "common" : projectFoldKey(projectId)}`;
 
 /**
  * 欄の並び: いちばん上に共通のノート（使えないとき・まだ分からないときは null で入れない）、その下にプロジェクトを渡した順で

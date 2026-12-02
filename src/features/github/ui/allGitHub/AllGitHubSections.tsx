@@ -1,14 +1,10 @@
-import type { ReactNode } from "react";
-import { GitPullRequest, type LucideIcon } from "lucide-react";
+import { GitPullRequest } from "lucide-react";
 import type { GitHubKind } from "@shared/chat/types";
 import type { GitHubItem, GitHubMineItem } from "@shared/github/types";
 import { defaultGitHubFilter } from "@shared/github/searchQuery";
 import { errorText, useQuery } from "@/foundation/ui/query";
-import { useFold } from "@/foundation/ui/hooks/useFold";
 import { cx } from "@/foundation/ui/lib/cx";
-import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 import { useChatsLinkedTo } from "@/features/chat/ui";
@@ -20,21 +16,10 @@ import { githubRefresh } from "@/features/github/ui/githubRefresh";
 import { useGitHubList } from "@/features/github/ui/useGitHubList";
 import { useWhenVisible } from "@/features/github/ui/useWhenVisible";
 import { ALL_GITHUB_KIND_LABELS } from "@/features/github/ui/allGitHubKinds";
-import { ALL_GITHUB_FOLD_PLACE, isSelectedItem, mineFailureText, type AllGitHubSection, type AllGitHubSelection } from "./allGitHubModel";
+import { isSelectedItem, mineFailureText, type AllGitHubSelection } from "./allGitHubModel";
 
 /** 行を押したとき（開いているものにする） */
 type OnOpen = (s: AllGitHubSelection) => void;
-
-/** 欄 1 つの枠（見出し = 名前と開閉。中身は開いている間だけ描く = 閉じた欄は GitHub に聞かない） */
-export function AllGitHubSectionFrame({ section, icon, label, children }: { section: AllGitHubSection; icon?: LucideIcon; label: ReactNode; children: ReactNode }) {
-  const fold = useFold(ALL_GITHUB_FOLD_PLACE, section.foldKey, { defaultOpen: section.defaultOpen });
-  return (
-    <section className="all-github-section" aria-label={section.title}>
-      <FoldHead look={FOLD_ROW} className="all-github-section-head" open={fold.open} onToggle={fold.toggle} icon={icon} label={label} />
-      <Collapse open={fold.open}>{children}</Collapse>
-    </section>
-  );
-}
 
 /** 欄の中のいちばん上の行（連携先のリポジトリ・件数・取り直し） */
 export function SectionBar({ link, count, busy, onRefresh }: { link?: { href: string; label: string; tip: string }; count: string; busy: boolean; onRefresh: () => void }) {
@@ -60,18 +45,18 @@ export function MineSectionBody({ kind, projectIds, names, selected, onOpen }: {
   const key = projectIds.join(",");
   const list = useQuery(projectIds.length ? ["allGitHub.mine", kind, key] : null, () => githubApi.githubMine(kind, projectIds), { keepPrevious: true, ...githubRefresh() });
   const data = list.data;
-  if (projectIds.length === 0) return <p className="muted small all-github-note">プロジェクトがありません。</p>;
+  if (projectIds.length === 0) return <p className="muted small all-view-note">プロジェクトがありません。</p>;
   return (
     <div className={cx("all-github-items", list.loading && data && "stale")} aria-busy={list.loading || undefined}>
       <SectionBar count={data ? `${data.items.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />
-      <ErrorText className="all-github-note" message={errorText(list.error)} />
-      {data?.failures.map((f) => <ErrorText key={f.project_ids.join(",")} className="all-github-note" message={mineFailureText(f, names)} />)}
-      {!data && !list.error && <p className="muted small all-github-note">読み込み中…</p>}
-      {data && data.items.length === 0 && <p className="muted small all-github-note">自分に関わる開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</p>}
+      <ErrorText className="all-view-note" message={errorText(list.error)} />
+      {data?.failures.map((f) => <ErrorText key={f.project_ids.join(",")} className="all-view-note" message={mineFailureText(f, names)} />)}
+      {!data && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
+      {data && data.items.length === 0 && <p className="muted small all-view-note">自分に関わる開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</p>}
       {data?.items.map((e) => (
         <MineRow key={`${e.project_id}:${e.item.number}`} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedItem(selected, e.project_id, e.item.kind, e.item.number)} onOpen={onOpen} />
       ))}
-      {data?.truncated && <p className="muted small all-github-note">多いため、アカウントごとに更新が新しい 100 件までを出しています。</p>}
+      {data?.truncated && <p className="muted small all-view-note">多いため、アカウントごとに更新が新しい 100 件までを出しています。</p>}
     </div>
   );
 }
@@ -105,9 +90,9 @@ function ProjectItems({ projectId, host, repo, kind, selected, onOpen }: { proje
   return (
     <div className={cx("all-github-items", list.loading && page && "stale")} aria-busy={list.loading || undefined}>
       <SectionBar link={{ href: githubRepoUrl(host, repo), label: repo, tip: "GitHub でリポジトリを開く" }} count={page ? `${page.total.toLocaleString()} 件` : ""} busy={list.loading} onRefresh={list.refresh} />
-      <ErrorText className="all-github-note" message={list.error ?? undefined} />
-      {!page && !list.error && <p className="muted small all-github-note">読み込み中…</p>}
-      {page && page.items.length === 0 && <p className="muted small all-github-note">開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</p>}
+      <ErrorText className="all-view-note" message={list.error ?? undefined} />
+      {!page && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
+      {page && page.items.length === 0 && <p className="muted small all-view-note">開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</p>}
       {page?.items.map((item) => (
         <GitHubItemRow key={item.number} item={item} selected={isSelectedItem(selected, projectId, item.kind, item.number)} fresh={list.fresh.has(item.number)} chats={linked.get(`${item.kind}:${item.number}`)} onOpen={open} />
       ))}

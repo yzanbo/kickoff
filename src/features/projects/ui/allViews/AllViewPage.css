@@ -1,0 +1,91 @@
+/* ==== 「全」の画面の枠（AllViewPage。見出しと画面の枠はプロジェクトの画面と同じ、中身は 2 欄 ListDetail か持ち主の部品）。欄の中身は持ち主の機能の CSS ==== */
+@layer feature {
+  .all-view-title {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* 見出しの下を縦いっぱいに使い、2 欄を道具の画面と同じ枠で囲む */
+
+  .all-view-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .all-view-frame {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .all-view-list-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px var(--gutter) 2px;
+  }
+
+  /* 欄を縦に並べ、欄の並びだけを流す */
+
+  .all-view-sections {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 8px;
+    overflow-y: auto;
+  }
+
+  .all-view-section {
+    padding-bottom: 2px;
+  }
+
+  .all-view-section-head {
+    margin: 2px 4px 0;
+  }
+
+  /* 見出しのプロジェクトの印と名前（長い名前は切る） */
+
+  .all-view-owner {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .all-view-owner-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 欄の中の文（読み込み中・空・失敗。見出しの矢印の右から） */
+
+  .all-view-note {
+    margin: 0;
+    padding: 8px var(--gutter) 8px 28px;
+  }
+
+  /* 右の中身: 上に持ち主の名前、その下を中身が埋める */
+
+  .all-view-detail {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .all-view-detail-head {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    padding: 4px var(--gutter);
+    border-bottom: 1px solid var(--border);
+  }
+}

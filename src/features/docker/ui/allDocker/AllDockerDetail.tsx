@@ -25,7 +25,7 @@ export function AllDockerDetail({ logs, outside, onClose }: { logs: AllDockerLog
 /** プロジェクトの compose のログ（右サイドバーの Docker のログの画面と同じ。compose の一覧はこの欄でも取る = 左の欄を畳んでも流れ続ける） */
 function ComposeLogs({ logs, onClose }: { logs: Extract<AllDockerLogs, { kind: "compose" }>; onClose: () => void }) {
   const { list } = useDocker(logs.projectId);
-  if (!list) return <p className="muted small all-docker-note">読み込み中…</p>;
+  if (!list) return <p className="muted small all-view-note">読み込み中…</p>;
   const compose = list.engine === "ok" ? list.composes.find((c) => c.key === logs.compose) : undefined;
   if (!compose) return <Gone onClose={onClose} text="この compose はもうないか、Docker が動いていません。" />;
   return <DockerLogs projectId={logs.projectId} compose={compose} request={{ compose: compose.key, chips: logs.chips, nonce: logs.nonce }} onClose={onClose} />;

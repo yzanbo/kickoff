@@ -1,16 +1,13 @@
 import "./AllGitHubPage.css";
 import { GitPullRequest, UserRound, Workflow } from "lucide-react";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
-import { ListDetail } from "@/foundation/ui/kit/layout/ListDetail";
-import { ListHideButton } from "@/foundation/ui/kit/ListRail";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
-import { ProjectMark } from "@/features/projects/ui";
+import { AllViewOwner, AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
 import { GitHubDetail } from "@/features/github/ui/GitHubDetail";
 import { ALL_GITHUB_KIND_LABELS, ALL_GITHUB_KINDS, type AllGitHubKind } from "@/features/github/ui/allGitHubKinds";
-import type { AllGitHubSelection } from "./allGitHubModel";
+import { ALL_GITHUB_FOLD_PLACE, type AllGitHubSelection } from "./allGitHubModel";
 import { AllCiDetail, CiSectionBody } from "./AllCiSection";
-import { AllGitHubSectionFrame, MineSectionBody, ProjectItemsBody } from "./AllGitHubSections";
+import { MineSectionBody, ProjectItemsBody } from "./AllGitHubSections";
 import { useAllGitHubPage, type AllGitHubPageState } from "./useAllGitHubPage";
 
 /**
@@ -22,66 +19,35 @@ export function AllGitHubPage() {
   const t = useAllGitHubPage();
   const { kind, layout, selected } = t;
   return (
-    <div className="page page-wide page-board all-github-page">
-      <header className="page-header project-header">
-        <WindowHeaderContent>
-          <div className="project-title-row">
-            <h1 className="all-github-title">
-              <GitPullRequest size={16} aria-hidden /> 全 GitHub
-            </h1>
-            <Segmented size="sm" label="issue・PR・CI の切り替え" value={kind} onChange={t.setKind} options={ALL_GITHUB_KINDS.map((k) => ({ value: k, label: ALL_GITHUB_KIND_LABELS[k] }))} />
-          </div>
-        </WindowHeaderContent>
-      </header>
-      <div className="all-github-body">
-        <ListDetail
-          state={layout}
-          className="all-github-frame"
-          listLabel="欄の並びを表示"
-          list={<SectionList t={t} />}
-          detail={<Detail kind={kind} selected={selected} onBack={layout.narrow ? () => t.select(null) : undefined} />}
-        />
-      </div>
-    </div>
+    <AllViewPage tools={<Segmented size="sm" label="issue・PR・CI の切り替え" value={kind} onChange={t.setKind} options={ALL_GITHUB_KINDS.map((k) => ({ value: k, label: ALL_GITHUB_KIND_LABELS[k] }))} />}>
+      <AllViewSplit
+        layout={layout}
+        caption={kind === "ci" ? "GitHub Actions の実行" : `開いている ${ALL_GITHUB_KIND_LABELS[kind]}`}
+        // issue・PR は「自分に関わるもの」の欄が同じ文を出すので、欄のない CI だけ
+        empty={t.projects.length === 0 && kind === "ci"}
+        detail={<Detail kind={kind} selected={selected} onBack={layout.narrow ? () => t.select(null) : undefined} />}
+      >
+        <Sections t={t} />
+      </AllViewSplit>
+    </AllViewPage>
   );
 }
 
-/** 左の欄の並び（いちばん上に隠すボタン。欄だけを流す） */
-function SectionList({ t }: { t: AllGitHubPageState }) {
+/** 欄の並び（「自分に関わるもの」とプロジェクトの欄。CI は「自分に関わるもの」を作らない） */
+function Sections({ t }: { t: AllGitHubPageState }) {
   const { kind, projects, selected, select } = t;
-  return (
-    <>
-      <div className="all-github-list-head small">
-        <span className="muted">{kind === "ci" ? "GitHub Actions の実行" : `開いている ${ALL_GITHUB_KIND_LABELS[kind]}`}</span>
-        <span className="spacer" />
-        {!t.layout.narrow && <ListHideButton size={13} label="欄の並びを隠す" onHide={t.layout.hide} />}
-      </div>
-      <div className="all-github-sections">
-        {/* issue・PR は「自分に関わるもの」の欄が同じ文を出すので、欄のない CI だけ */}
-        {projects.length === 0 && kind === "ci" && <p className="muted small all-github-note">プロジェクトがありません。</p>}
-        {t.sections.map((s) =>
-          s.projectId === null ? (
-            kind !== "ci" && (
-              <AllGitHubSectionFrame key={s.foldKey} section={s} icon={UserRound} label={s.title}>
-                <MineSectionBody kind={kind} projectIds={projects.map((p) => p.id)} names={t.names} selected={selected} onOpen={select} />
-              </AllGitHubSectionFrame>
-            )
-          ) : (
-            <AllGitHubSectionFrame
-              key={s.foldKey}
-              section={s}
-              label={
-                <span className="all-github-project">
-                  <ProjectMark project={{ id: s.projectId, name: s.title }} /> <span className="all-github-project-name">{s.title}</span>
-                </span>
-              }
-            >
-              {kind === "ci" ? <CiSectionBody projectId={s.projectId} selected={selected} onOpen={select} /> : <ProjectItemsBody projectId={s.projectId} kind={kind} selected={selected} onOpen={select} />}
-            </AllGitHubSectionFrame>
-          ),
-        )}
-      </div>
-    </>
+  return t.sections.map((s) =>
+    s.projectId === null ? (
+      kind !== "ci" && (
+        <AllViewSection key={s.foldKey} place={ALL_GITHUB_FOLD_PLACE} section={s} icon={UserRound}>
+          <MineSectionBody kind={kind} projectIds={projects.map((p) => p.id)} names={t.names} selected={selected} onOpen={select} />
+        </AllViewSection>
+      )
+    ) : (
+      <AllViewSection key={s.foldKey} place={ALL_GITHUB_FOLD_PLACE} section={s} label={<AllViewOwner project={{ id: s.projectId, name: s.title }} />}>
+        {kind === "ci" ? <CiSectionBody projectId={s.projectId} selected={selected} onOpen={select} /> : <ProjectItemsBody projectId={s.projectId} kind={kind} selected={selected} onOpen={select} />}
+      </AllViewSection>
+    ),
   );
 }
 

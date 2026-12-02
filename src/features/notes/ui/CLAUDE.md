@@ -7,7 +7,7 @@
 | ファイル | 中身 |
 |---|---|
 | `tree/NoteTab.tsx`・`useNoteTab.ts` | ノートの画面（右サイドバー）。右のタブの欄 `notes`・頼み `openNote`・最後に表示したノート |
-| `allNotes/` | 全ノートの画面（表 `allViews` の項目 `allNotesView.ts`）。並び `allNotesModel.ts`・離れる前 `allNotesLeave.ts` |
+| `allNotes/` | 全ノートの画面（項目 `allNotesView.ts`。枠は projects の `AllViewPage`）。並び `allNotesModel.ts` |
 | `tree/NoteSplit.tsx` | 一覧と開いたノートの枠 |
 | `tree/NoteSection.tsx`・`useNoteSection.ts` | 欄 1 つ（木・見出し `NoteSectionTools`・メニュー） |
 | `tree/noteDrag.ts`・`noteMoveModel.ts`・`noteTransfer.ts` | ドラッグ・落とせる所・欄の間で動かす |

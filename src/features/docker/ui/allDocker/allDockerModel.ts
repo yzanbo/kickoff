@@ -1,6 +1,7 @@
 // 全 Docker の画面の計算（欄の並び・欄の開閉の覚え方・Kickoff の外のコンテナの行の文と印・片付けの確かめの文・数とポートの文。純粋）
 import type { DockerHostPort, DockerMark, DockerOutsideAction, DockerOutsideContainer, DockerOverview, DockerProjectCount } from "@shared/docker/types";
 import { DOCKER_MARK_LABELS } from "@shared/docker/types";
+import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
 
 /** 欄の開閉を覚える場所（右サイドバーの Docker とは別。欄の並びが違うため） */
 export const ALL_DOCKER_FOLD_PLACE = "allDocker";
@@ -10,21 +11,15 @@ export const MAC_SECTION_TITLE = "Mac 全体";
 export const OUTSIDE_SECTION_TITLE = "どのプロジェクトにも入らないコンテナ";
 export const OUTSIDE_TAG = "Kickoff の外";
 
-/** 全 Docker の画面の欄 1 つ */
-export type AllDockerSection = {
-  /** 開閉の覚えのキー（mac・outside・プロジェクトは p<id>） */
-  foldKey: string;
-  title: string;
-  /** 覚えていないときに開いているか（上の 2 つは開き、プロジェクトは閉じる = 開くまで compose を聞かない） */
-  defaultOpen: boolean;
-} & ({ kind: "mac" } | { kind: "outside" } | { kind: "project"; projectId: number });
+/** 全 Docker の画面の欄 1 つ（開閉の覚えのキーは mac・outside とプロジェクトの欄。上の 2 つは初めから開き、プロジェクトは閉じる = 開くまで compose を聞かない） */
+export type AllDockerSection = AllViewSectionBase & ({ kind: "mac" } | { kind: "outside" } | { kind: "project"; projectId: number });
 
 /** 欄の並び: いちばん上に Mac 全体、その下に Kickoff の外、その下にプロジェクトを渡した順で（サイドバーと同じ並び。共通・アーカイブしたものは置く側が外して渡す） */
 export function allDockerSections(projects: readonly { id: number; name: string }[]): AllDockerSection[] {
   return [
     { kind: "mac", foldKey: "mac", title: MAC_SECTION_TITLE, defaultOpen: true },
     { kind: "outside", foldKey: "outside", title: OUTSIDE_SECTION_TITLE, defaultOpen: true },
-    ...projects.map((p): AllDockerSection => ({ kind: "project", foldKey: `p${p.id}`, projectId: p.id, title: p.name, defaultOpen: false })),
+    ...projects.map((p): AllDockerSection => ({ kind: "project", ...projectSection(p) })),
   ];
 }
 

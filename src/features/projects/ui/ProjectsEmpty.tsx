@@ -7,7 +7,7 @@ import { openSettings } from "@/features/settings/ui";
 import { useVisibleProjects } from "./useVisibleProjects";
 import { ProjectMark } from "./ProjectMark";
 import { openNewProject } from "@/features/projects/ui/new/openNewProject";
-import { ALL_PROJECTS_ROUTE } from "./allViews";
+import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
 
 /** 移れる先として並べるプロジェクトの数 */
 const LISTED_PROJECTS = 6;

@@ -1,68 +1,5 @@
-/* ==== 全 GitHub の画面（AllGitHubPage。見出しと画面の枠はプロジェクトの画面と同じ、中身は 2 欄 ListDetail。行は GitHub・CI の画面と同じ部品） ==== */
+/* ==== 全 GitHub の画面の欄の中身（枠と欄は projects の AllViewPage。行は GitHub・CI の画面と同じ部品） ==== */
 @layer feature {
-  .all-github-title {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-  }
-
-  /* 見出しの下を縦いっぱいに使い、2 欄を道具の画面と同じ枠で囲む */
-
-  .all-github-body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .all-github-frame {
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-
-  .all-github-list-head {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-    padding: 6px var(--gutter) 2px;
-  }
-
-  /* 欄を縦に並べ、欄の並びだけを流す */
-
-  .all-github-sections {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 8px;
-    overflow-y: auto;
-  }
-
-  .all-github-section {
-    padding-bottom: 2px;
-  }
-
-  .all-github-section-head {
-    margin: 2px 4px 0;
-  }
-
-  /* 見出しのプロジェクトの印と名前（長い名前は切る） */
-
-  .all-github-project {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    min-width: 0;
-  }
-
-  .all-github-project-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* 欄の中のいちばん上の行（連携先・件数・取り直し） */
 
   .all-github-section-bar {
@@ -76,10 +13,5 @@
 
   .all-github-items.stale .github-item {
     opacity: 0.6;
-  }
-
-  .all-github-note {
-    margin: 0;
-    padding: 8px var(--gutter) 8px 28px;
   }
 }

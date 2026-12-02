@@ -2,19 +2,15 @@
 import type { GitHubKind } from "@shared/chat/types";
 import type { GitHubMineFailure } from "@shared/github/types";
 import type { AllGitHubKind } from "@/features/github/ui/allGitHubKinds";
+import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
 
 /** 欄の開閉を覚える場所（プロジェクトの GitHub・CI の画面とは別に覚える。欄の数も初めの開き方も違うため。issue・PR・CI で同じ覚え） */
 export const ALL_GITHUB_FOLD_PLACE = "allGitHub";
 
-/** 全 GitHub の画面の欄 1 つ */
-export interface AllGitHubSection {
-  /** 開閉の覚えのキー（「自分に関わるもの」は mine、プロジェクトは p<id>） */
-  foldKey: string;
+/** 全 GitHub の画面の欄 1 つ（「自分に関わるもの」は開閉の覚えのキー mine で初めから開き、プロジェクトの欄は閉じる = 開くまで GitHub に聞かない） */
+export interface AllGitHubSection extends AllViewSectionBase {
   /** プロジェクトの欄はその id（「自分に関わるもの」は null） */
   projectId: number | null;
-  title: string;
-  /** 覚えていないときに開いているか（「自分に関わるもの」は開き、プロジェクトは閉じる = 開くまで GitHub に聞かない） */
-  defaultOpen: boolean;
 }
 
 export const MINE_SECTION_TITLE = "自分に関わるもの";
@@ -25,7 +21,7 @@ export const MINE_SECTION_TITLE = "自分に関わるもの";
  */
 export function allGitHubSections(kind: AllGitHubKind, projects: readonly { id: number; name: string }[]): AllGitHubSection[] {
   const mine: AllGitHubSection[] = kind === "ci" ? [] : [{ foldKey: "mine", projectId: null, title: MINE_SECTION_TITLE, defaultOpen: true }];
-  return [...mine, ...projects.map((p) => ({ foldKey: `p${p.id}`, projectId: p.id, title: p.name, defaultOpen: false }))];
+  return [...mine, ...projects.map(projectSection)];
 }
 
 /** 開いているもの（issue・PR はプロジェクトと番号、CI はプロジェクトと実行（とジョブ）） */

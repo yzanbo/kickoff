@@ -1,13 +1,10 @@
 import { Plus } from "lucide-react";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
-import { useFold } from "@/foundation/ui/hooks/useFold";
 import { cx } from "@/foundation/ui/lib/cx";
-import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
-import { ProjectMark } from "@/features/projects/ui";
+import { AllViewOwner, AllViewSection } from "@/features/projects/ui";
 import { useDbConnectedIds, useDbConnections } from "@/features/database/ui/state/connectionsStore";
 import { isSelectedConnection } from "@/features/database/ui/state/allDbSelection";
 import { EngineMark } from "@/features/database/ui/connection/EngineMark";
@@ -17,27 +14,17 @@ import type { AllDbPageState } from "./useAllDbPage";
 /** 共通の接続の欄が空のときの案内 */
 const COMMON_EMPTY_HINT = "共通の接続はまだありません。見出しの ＋ から作ると、どのプロジェクトにも属さない接続になります（チャットの AI で使えるのは共通のチャットの AI だけ）。";
 
-/** 欄 1 つ（見出し = 印と名前と開閉。共通の接続は ＋ で作る。中身は開いている間だけ描く = 閉じた欄は接続の一覧を読まない） */
+/** 欄 1 つ（見出し = 印と名前と開閉。共通の接続は ＋ で作る。閉じた欄は接続の一覧を読まない） */
 export function AllDbSectionFrame({ t, section }: { t: AllDbPageState; section: AllDbSection }) {
-  const fold = useFold(ALL_DB_FOLD_PLACE, section.foldKey, { defaultOpen: section.defaultOpen });
   return (
-    <section className="all-db-section" aria-label={section.title}>
-      <FoldHead
-        look={FOLD_ROW}
-        className="all-db-section-head"
-        open={fold.open}
-        onToggle={fold.toggle}
-        label={
-          <span className="all-db-project">
-            <ProjectMark project={{ id: section.projectId, name: section.title }} /> <span className="all-db-project-name">{section.title}</span>
-          </span>
-        }
-        actions={section.common && <IconButton icon={Plus} iconSize={13} label="共通の接続を足す" onClick={() => t.startAdd(section.projectId)} />}
-      />
-      <Collapse open={fold.open}>
-        <SectionRows t={t} section={section} />
-      </Collapse>
-    </section>
+    <AllViewSection
+      place={ALL_DB_FOLD_PLACE}
+      section={section}
+      label={<AllViewOwner project={{ id: section.projectId, name: section.title }} />}
+      actions={section.common && <IconButton icon={Plus} iconSize={13} label="共通の接続を足す" onClick={() => t.startAdd(section.projectId)} />}
+    >
+      <SectionRows t={t} section={section} />
+    </AllViewSection>
   );
 }
 
@@ -46,11 +33,11 @@ function SectionRows({ t, section }: { t: AllDbPageState; section: AllDbSection 
   const list = useDbConnections(section.projectId);
   const connected = useDbConnectedIds(section.projectId).data;
   const rows = list.data;
-  if (!rows) return list.error ? <ErrorText className="all-db-note" message={list.error} /> : <p className="muted small all-db-note">読み込み中…</p>;
-  if (rows.length === 0) return <p className="muted small all-db-note">{section.common ? COMMON_EMPTY_HINT : "接続はありません。"}</p>;
+  if (!rows) return list.error ? <ErrorText className="all-view-note" message={list.error} /> : <p className="muted small all-view-note">読み込み中…</p>;
+  if (rows.length === 0) return <p className="muted small all-view-note">{section.common ? COMMON_EMPTY_HINT : "接続はありません。"}</p>;
   return (
     <div className="all-db-rows">
-      <ErrorText className="all-db-note" message={list.error} />
+      <ErrorText className="all-view-note" message={list.error} />
       {rows.map((c) => (
         <ConnectionRow key={c.id} connection={c} connected={connected?.includes(c.id) ?? false} selected={isSelectedConnection(t.selected, section.projectId, c.id)} onOpen={() => void t.open({ projectId: section.projectId, connectionId: c.id })} />
       ))}

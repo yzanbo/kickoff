@@ -14,7 +14,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ProjectMark } from "@/features/projects/ui/ProjectMark";
 import { useTrashedProjects } from "@/features/trash/ui";
 import { openSettings } from "@/features/settings/ui";
-import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews";
+import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
 
 /** 全プロジェクトの画面の名前（サイドバーの項目と同じ） */
 const ALL_PROJECTS = "全プロジェクト";

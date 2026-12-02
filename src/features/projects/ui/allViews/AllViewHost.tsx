@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { AllViewId } from "@/foundation/ui/navigation/router";
-import { resolveAllView } from "./allViews";
+import { AllViewContext, resolveAllView } from "./allViews";
 
 /**
  * 「全」の画面の真ん中（表 allViews から URL の画面の名前で引く。このウィンドウで使えない画面は全プロジェクト）。
@@ -11,8 +11,10 @@ export function AllViewHost({ id }: { id: AllViewId }) {
   if (!view) return null;
   const { Page } = view;
   return (
-    <Suspense fallback={null}>
-      <Page />
-    </Suspense>
+    <AllViewContext value={view}>
+      <Suspense fallback={null}>
+        <Page />
+      </Suspense>
+    </AllViewContext>
   );
 }

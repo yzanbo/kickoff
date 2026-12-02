@@ -8,7 +8,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { showTrashedToast } from "@/features/trash/ui";
 import { useEditedProject } from "./editedProject";
 import { trashChoiceOf } from "@/features/projects/ui/trashChoices";
-import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews";
+import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
 
 export function DeleteProject() {
   const project = useEditedProject();

@@ -1,33 +1,18 @@
-import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
-import { type LucideIcon } from "lucide-react";
-import { useFold } from "@/foundation/ui/hooks/useFold";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
 import { DockerComposeBlock } from "@/features/docker/ui/DockerComposeBlock";
 import { DockerEngineDown } from "@/features/docker/ui/DockerEngineDown";
 import { useDocker } from "@/features/docker/ui/useDocker";
 import { AllDockerOutsideRow } from "./AllDockerOutsideRow";
-import { ALL_DOCKER_FOLD_PLACE, macCountText, portOwnerText, type AllDockerSection } from "./allDockerModel";
+import { macCountText, portOwnerText } from "./allDockerModel";
 import type { AllDockerPageState } from "./useAllDockerPage";
-
-/** 欄 1 つの枠（見出し = 名前と開閉。中身は開いている間だけ描く = 閉じたプロジェクトの欄は compose を聞かない）。Kickoff の外の欄は点線の枠と別の地 */
-export function AllDockerSectionFrame({ section, icon, label, actions, children }: { section: AllDockerSection; icon?: LucideIcon; label: ReactNode; actions?: ReactNode; children: ReactNode }) {
-  const fold = useFold(ALL_DOCKER_FOLD_PLACE, section.foldKey, { defaultOpen: section.defaultOpen });
-  return (
-    <section className={cx("all-docker-section", section.kind === "outside" && "is-outside")} aria-label={section.title}>
-      <FoldHead look={FOLD_ROW} className="all-docker-section-head" open={fold.open} onToggle={fold.toggle} icon={icon} label={label} actions={actions} />
-      <Collapse open={fold.open}>{children}</Collapse>
-    </section>
-  );
-}
 
 /** Mac 全体の中身: エンジンの様子（止まっていれば起こすボタン）・動いている数・Mac に出しているポート（持ち主つき） */
 export function MacSectionBody({ t }: { t: AllDockerPageState }) {
   const o = t.overview;
   // 読めなかった理由は欄の並びの上に出すので、ここは空にする（文のない段落で隙間を空けない）
-  if (!o) return t.error ? null : <p className="muted small all-docker-note">読み込み中…</p>;
+  if (!o) return t.error ? null : <p className="muted small all-view-note">読み込み中…</p>;
   if (o.engine !== "ok") return <DockerEngineDown engine={o} onOpen={() => void t.openEngine()} onRetry={() => void t.reload({ watch: true })} />;
   return (
     <div className="all-docker-mac small">
@@ -59,9 +44,9 @@ export function MacSectionBody({ t }: { t: AllDockerPageState }) {
 /** Kickoff の外の中身: どのプロジェクトの作業場所の compose にも入らないコンテナの行（エンジンが使えないときは Mac 全体に任せて短く） */
 export function OutsideSectionBody({ t }: { t: AllDockerPageState }) {
   const o = t.overview;
-  if (!o) return <p className="muted small all-docker-note">読み込み中…</p>;
-  if (o.engine !== "ok") return <p className="muted small all-docker-note">Docker が動いていないので読めません。</p>;
-  if (o.outside.length === 0) return <p className="muted small all-docker-note">どのプロジェクトにも入らないコンテナはありません。</p>;
+  if (!o) return <p className="muted small all-view-note">読み込み中…</p>;
+  if (o.engine !== "ok") return <p className="muted small all-view-note">Docker が動いていないので読めません。</p>;
+  if (o.outside.length === 0) return <p className="muted small all-view-note">どのプロジェクトにも入らないコンテナはありません。</p>;
   const open = t.logs?.kind === "outside" ? t.logs.container : null;
   return (
     <div className="all-docker-outside-rows">
@@ -86,13 +71,13 @@ export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projec
   }, [refreshNonce]);
   return (
     <>
-      <ErrorText className="all-docker-note" message={error ?? ""} />
+      <ErrorText className="all-view-note" message={error ?? ""} />
       {!list ? (
-        !error && <p className="muted small all-docker-note">読み込み中…</p>
+        !error && <p className="muted small all-view-note">読み込み中…</p>
       ) : list.engine !== "ok" ? (
-        <p className="muted small all-docker-note">Docker が動いていません（上の「Mac 全体」から起動できます）。</p>
+        <p className="muted small all-view-note">Docker が動いていません（上の「Mac 全体」から起動できます）。</p>
       ) : list.composes.length === 0 ? (
-        <p className="muted small all-docker-note">compose のファイルがありません（本体と各ワークツリーの直下と、2 段下までのフォルダを探しました）。</p>
+        <p className="muted small all-view-note">compose のファイルがありません（本体と各ワークツリーの直下と、2 段下までのフォルダを探しました）。</p>
       ) : (
         <div className="docker-composes all-docker-composes">
           {list.composes.map((c) => (

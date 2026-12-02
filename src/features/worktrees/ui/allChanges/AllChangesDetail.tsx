@@ -1,13 +1,12 @@
 import { useEffect, useEffectEvent, useRef } from "react";
-import { ArrowLeft, FileDiff, FolderX, Trash2 } from "lucide-react";
+import { FileDiff, FolderX, Trash2 } from "lucide-react";
 import type { Project } from "@shared/projects/types";
 import type { WorkplaceChanges } from "@shared/worktrees/types";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { WorkplaceProvider } from "@/foundation/ui/workplace/workplaceContext";
 import { EditorTab } from "@/features/files/ui";
 import { useGitStatus } from "@/features/git/ui";
-import { ProjectMark } from "@/features/projects/ui";
+import { AllViewDetail } from "@/features/projects/ui";
 import type { AllChangesSelection } from "./allChangesModel";
 import { WorkplaceChats } from "./AllChangesRow";
 import type { AllChangesPageState } from "./useAllChangesPage";
@@ -30,17 +29,9 @@ export function AllChangesDetail({ t, onBack }: { t: AllChangesPageState; onBack
   }
   const workplace = t.counts.get(s.projectId)?.workplaces.find((w) => w.worktree === s.worktree);
   return (
-    <div className="all-changes-detail">
-      <header className="all-changes-detail-head bar">
-        {onBack && <IconButton icon={ArrowLeft} label="一覧へ戻る" onClick={onBack} />}
-        <span className="all-changes-project">
-          <ProjectMark project={project} /> <span className="all-changes-project-name">{project.name}</span>
-        </span>
-        <span className="spacer" />
-        <WorkplaceChats chats={t.chatsOf(s.projectId, s.worktree)} />
-      </header>
+    <AllViewDetail owner={project} onBack={onBack} tools={<WorkplaceChats chats={t.chatsOf(s.projectId, s.worktree)} />}>
       {workplace?.missing ? <MissingWorkplace t={t} projectId={s.projectId} w={workplace} /> : <WorkplaceEditor key={`${s.projectId}:${s.worktree ?? ""}`} project={project} selection={s} t={t} />}
-    </div>
+    </AllViewDetail>
   );
 }
 

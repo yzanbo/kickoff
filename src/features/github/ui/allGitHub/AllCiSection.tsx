@@ -42,8 +42,8 @@ function CiRuns({ projectId, host, repo, selected, onOpen }: { projectId: number
         busy={list.loading}
         onRefresh={() => void list.reload()}
       />
-      <ErrorText className="all-github-note" message={errorText(list.error)} />
-      {!data && !list.error && <p className="muted small all-github-note">読み込み中…</p>}
+      <ErrorText className="all-view-note" message={errorText(list.error)} />
+      {!data && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
       {data && data.external.length > 0 && (
         <section aria-label="外の CI">
           <h3 className="ci-list-heading muted small">外の CI（作業場所・既定のブランチの先頭のコミット）</h3>
@@ -53,7 +53,7 @@ function CiRuns({ projectId, host, repo, selected, onOpen }: { projectId: number
           <h3 className="ci-list-heading muted small">GitHub Actions</h3>
         </section>
       )}
-      {data && data.runs.length === 0 && <p className="muted small all-github-note">GitHub Actions の実行はまだありません。</p>}
+      {data && data.runs.length === 0 && <p className="muted small all-view-note">GitHub Actions の実行はまだありません。</p>}
       {data?.runs.map((run) => (
         <CiRunRow key={run.id} run={run} selected={isSelectedRun(selected, projectId, run.id)} watched={run.branch !== null && watched.has(run.branch)} onOpen={open} />
       ))}
@@ -71,7 +71,7 @@ export function AllCiDetail({ projectId, runId, jobId, onBack }: { projectId: nu
   const repo = connection.data?.repo;
   if (!repo) {
     const message = errorText(connection.error) ?? connection.data?.reason ?? undefined;
-    return message ? <ErrorText message={message} onRetry={() => void connection.reload()} /> : <p className="muted small all-github-note">読み込み中…</p>;
+    return message ? <ErrorText message={message} onRetry={() => void connection.reload()} /> : <p className="muted small all-view-note">読み込み中…</p>;
   }
   return <CiRunDetailView key={runId} projectId={projectId} repo={repo} runId={runId} jobId={jobId} defaultBranch={runs.data?.default_branch ?? null} onChanged={() => void runs.reload()} onBack={onBack} />;
 }
