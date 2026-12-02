@@ -16,8 +16,12 @@
     min-height: 0;
     padding: 44px 0 8px;
     overflow: hidden;
-    border-left: 1px solid var(--border);
-    background: var(--bg);
+    /*
+     * 左の境目の線は上の行（右上の開閉の行。見出しの行と同じ 40px）の下から引く（右上の右サイドバーのボタンの ▾ が列の幅をはみ出して線に重なるため。
+     * 幅の計算（--side-rail-w に含む左の 1px）は変えないよう、枠は透明のまま残し、線は枠の上に地の絵として描く）
+     */
+    border-left: 1px solid transparent;
+    background: linear-gradient(var(--border), var(--border)) 0 40px / 1px 100% no-repeat border-box, var(--bg);
     -webkit-app-region: drag;
   }
 
@@ -35,6 +39,9 @@
     grid-column: auto;
     grid-row: auto;
     padding-top: 8px;
+    /* 上に開閉の行がないので、線は上から下まで */
+    border-left-color: var(--border);
+    background: var(--bg);
   }
 
   /*
