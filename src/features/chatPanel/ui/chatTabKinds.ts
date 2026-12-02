@@ -29,6 +29,8 @@ export const chatTabKind = defineTabKind<TabOf<"chat">>({
   projectOf: (t) => t.projectId,
   ownerChatId: (t) => t.id,
   createWhen: "shown",
+  // 見た数だけ画面を溜めない（古くなったら会話の欄を外す。外さない理由・戻し方は ChatScreen）
+  rests: true,
   workplaceOf: (t) => chatTabWorkplace(t, knownChat(t.id)),
   reopen: reopenChatTab,
   prefetch: (tabs) => prefetchChats(tabs.map((t) => t.id)),

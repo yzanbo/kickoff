@@ -32,6 +32,8 @@ export interface TabPageProps<T extends TabBase> {
   visible: boolean;
   /** 自分のペインにピントがあるか（ターミナルの入力先） */
   focused: boolean;
+  /** 休ませているか（休ませてよい種類 rests のタブが、最近表示した AWAKE_TABS 件より古くなった。中身の重い部分を外してよい） */
+  resting: boolean;
 }
 
 /** ウィンドウをまたいで渡す・覚えるタブの形（kind と key のほかは種類ごと。送る前の新しいチャットの中身は下書きの店にあり、キーだけ） */
@@ -142,6 +144,8 @@ export interface TabKind<T extends TabBase> {
   projectOf(tab: T): number | undefined;
   /** どのチャットのタブか（そのチャットを消したら閉じる。チャット・サブエージェントなど） */
   ownerChatId?(tab: T): number | null;
+  /** 裏に回って古くなったら休ませてよい種類（中身に resting を渡す。外すか・戻し方は中身が決める。チャットのタブ） */
+  rests?: boolean;
   /** 中身を作る時（shown = 初めて表示したとき。チャットのタブはサイドバーと連動して自動で増えるので、見ていないチャットまで読み込まない。既定は mounted） */
   createWhen?: "shown" | "mounted";
   /** タブが見せている作業場所（タブの列からターミナルを開く場所。チャットはその作業場所）。なければ開く場所を選ぶ */

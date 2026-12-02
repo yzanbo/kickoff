@@ -71,13 +71,14 @@ export function NewChildPage({ tab: t, panel }: PageOf<"newChild">) {
 }
 
 /** チャットのタブ: パネルのタブに置いたチャットの画面 */
-export function ChatTabPage({ tab: t, panel, visible }: PageOf<"chat">) {
+export function ChatTabPage({ tab: t, panel, visible, resting }: PageOf<"chat">) {
   const tabPage = useTabPage();
   return (
     <ChatScreen
       chatId={t.id}
       focus={t.focus}
       visible={visible}
+      resting={resting}
       host={{
         surface: "tab",
         pausable: true,

@@ -20,6 +20,8 @@ type FrameProps = {
   style?: CSSProperties;
   /** ペインを分けているか（分けているときだけ、ピントのあるペインをチャット欄の枠の色で示す） */
   split?: boolean;
+  /** 休ませているか（restingTabs。中身に渡す） */
+  resting?: boolean;
 };
 
 /** 足すクラスのない種類の購読（何も知らせない） */
@@ -50,6 +52,7 @@ export const TabPageFrame = memo(
     a.active === b.active &&
     a.focused === b.focused &&
     a.split === b.split &&
+    a.resting === b.resting &&
     sameStyle(a.style, b.style),
 );
 
@@ -62,6 +65,7 @@ function TabPageFrameBody({
   focused,
   style,
   split = false,
+  resting = false,
 }: FrameProps) {
   const focus = () => panel.focusPane(paneId);
   const kind = kindOf(tab);
@@ -98,7 +102,7 @@ function TabPageFrameBody({
     >
       <TabPageContext.Provider value={actions}>
         <TabVisibleContext.Provider value={visible}>
-          <Page tab={tab} panel={panel} visible={visible} focused={focused} />
+          <Page tab={tab} panel={panel} visible={visible} focused={focused} resting={resting} />
         </TabVisibleContext.Provider>
       </TabPageContext.Provider>
     </div>
