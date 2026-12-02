@@ -1,6 +1,7 @@
 // ノートのフォルダを見張り、Kickoff の外（Finder・Obsidian・エディタ）での変更も SSE の notes で知らせる。
 // プロジェクトごとに 1 つ、一覧・中身を読まれたときに見張り始める（フォルダがまだなければ、作られて読まれたときに始める）
 import fs from "node:fs";
+import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { toApiPath } from "@/foundation/core/system/paths";
 
 /** 続けて変わったものをまとめて知らせるまで（ミリ秒。保存のたびに何度も知らせない） */
@@ -18,11 +19,6 @@ interface Watch {
 export function changedPath(changed: Iterable<string | null>): string | null {
   const paths = [...changed];
   return paths.length === 1 ? paths[0] : null;
-}
-
-/** 隠しファイル（「.」で始まる名前の中）か。ノートとして扱わないので、変わっても知らせない */
-function isHidden(file: string): boolean {
-  return file.split("/").some((part) => part.startsWith("."));
 }
 
 export class NoteWatcher {
@@ -46,7 +42,8 @@ export class NoteWatcher {
     const w: Watch = { dir, watcher, timer: undefined, changed: new Set() };
     watcher.on("change", (_type, filename) => {
       const file = typeof filename === "string" ? toApiPath(filename) : null;
-      if (file !== null && isHidden(file)) return;
+      // 隠しファイルは知らせない（.DS_Store・.git の中は外のアプリがよく書くので、そのたびに一覧を読み直させない）
+      if (file !== null && isHiddenNotePath(file)) return;
       w.changed.add(file);
       clearTimeout(w.timer);
       w.timer = setTimeout(() => {
