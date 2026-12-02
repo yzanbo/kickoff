@@ -519,13 +519,14 @@
 | NOTE-013 | 題名を書き換えて名前を変える | notes | M |
 | NOTE-014 | ノートの中を探す・置き換える（表の中も） | notes | M |
 | NOTE-015 | HTML で書く | notes | M |
+| NOTE-045 | 文字のファイルを書く・CSV を表で見る | notes | T:csvTableModel,delimited,M |
 | NOTE-027 | Markdown 表示で数式と Mermaid を図にする | notes | M |
-| NOTE-034 | Markdown 表示で表を返答と同じ見た目で描く（段落の途中からの表も） | notes | T:tableBlocks,markdownParity |
-| NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印で移る・⌘Z は同じ履歴） | notes | T:tableEdit,tableState |
+| NOTE-034 | Markdown 表示で表を返答と同じ見た目に（段落の途中からの表も） | notes | T:tableBlocks,markdownParity |
+| NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印で移る・⌘Z も効く） | notes | T:tableEdit,tableState |
 | NOTE-036 | 表・行・列を足す・消す・列の寄せ（右クリック・端の「＋」・Tab・Enter） | notes | T:tableStructure |
-| NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と、言語名・コピーの帯（書けるまま） | notes | T:codeBlocks |
-| NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML（返答と同じタグ）を描く | notes | T:inlineSyntax,previewMarks |
-| NOTE-040 | Markdown 表示で HTML のまとまり（<details> など）と画像を描く（外の画像は許可したホストだけ） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
+| NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と言語名・コピーの帯 | notes | T:codeBlocks |
+| NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML を描く | notes | T:inlineSyntax,previewMarks |
+| NOTE-040 | Markdown 表示で HTML のまとまりと画像を描く（外の画像は許可したホストだけ） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
 | NOTE-041 | Markdown 表示の脚注（上付きの番号・小窓に注の文と「注へ移る」） | notes | T:footnotes,markdownParity |
 | NOTE-038 | Markdown 表示のリンクを開く（押すと小窓、⌘ ＋クリックですぐ） | notes | T:noteLinkTarget,markdownParity |
 
@@ -553,7 +554,7 @@
 |---|---|---|---|
 | NOTE-028 | 右サイドバーのノート・入力欄の上の一覧に共通の欄 | notes | M |
 | NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,notes/routes.transfer |
-| NOTE-030 | 全ノートの画面で共通とプロジェクトごとのノートを欄に並べる | notes | T:allNotesModel,router |
+| NOTE-030 | 全ノートの画面に共通とプロジェクトの欄を並べる | notes | T:allNotesModel,router |
 | NOTE-031 | 「全ノート」の行・⌘K・open_note から全ノートの画面へ | notes | T:openNote |
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |

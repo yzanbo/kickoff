@@ -1,0 +1,56 @@
+/* ==== CSV・TSV の表（NoteCsvTable）。見た目は DB の結果の表の見出し・Markdown の表の枠にそろえる ==== */
+@layer feature {
+  /* 欄いっぱいで縦にも横にもスクロールする（見出しの行は上の端に留める。余白は入れ物でなく表に付け、留める位置をずらさない） */
+
+  .note-csv {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding-bottom: 24px;
+    overflow: auto;
+  }
+
+  /* 留めた見出しの枠が消えないよう、枠を重ねない形（separate）で右と下に線を引く */
+
+  .note-csv table {
+    margin: 12px 16px 0;
+    border-spacing: 0;
+    border-collapse: separate;
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: var(--fs-12);
+  }
+
+  .note-csv th,
+  .note-csv td {
+    max-width: 32em;
+    padding: 4px 10px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .note-csv th {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    font-weight: 600;
+    background: var(--bg-elev);
+  }
+
+  /* 行の番号（選んでコピーしたときに入れない） */
+
+  .note-csv .note-csv-index {
+    color: var(--extra-muted);
+    text-align: right;
+    user-select: none;
+  }
+
+  .note-csv-cut {
+    margin: 8px 16px 0;
+  }
+}

@@ -16,9 +16,10 @@ import { renamedPath } from "@/features/notes/ui/notePaths";
 /**
  * 開いているノート 1 つを文書の土台（useDocument）で開く。保存は ⌘S（と保存のボタン・⌘⇧S）だけで、書いている間は保存しない。
  * 書きかけは storage.settings.draft に残し（離れても・アプリを閉じても）、開き直したら未保存のまま戻す。離れる前の確かめは未保存の登録簿（noteLeave.ts）。
- * このノートが変わった知らせ（Kickoff の中でも、Finder・ほかのアプリでも）・窓に戻った・つなぎ直したときに新しさを確かめる（書きかけなら conflict）
+ * このノートが変わった知らせ（Kickoff の中でも、Finder・ほかのアプリでも）・窓に戻った・つなぎ直したときに新しさを確かめる（書きかけなら conflict）。
+ * readOnly（見るだけの隠しファイル）は書きかけを残さず、残っていても戻さない（書けない部品に未保存の中身を出さない）
  */
-export function useNoteDocument(projectId: number, area: NoteArea, path: string) {
+export function useNoteDocument(projectId: number, area: NoteArea, path: string, readOnly = false) {
   const key = noteDocKey(projectId, area, path);
   const at = areaField(area);
   const doc = useDocument<FileContent>({
@@ -29,7 +30,7 @@ export function useNoteDocument(projectId: number, area: NoteArea, path: string)
     },
     // 欄の間で動かしている途中は元の場所を読み直さない（もうないので 404。タブを付け替えたら行き先のノートとして開き直す）
     refetchOn: { notes: (e) => e.project_id === projectId && areaOrNotes(e.area) === area && (e.path === null || e.path === path) && !isNoteMoving(projectId, area, path) },
-    draft: storage.settings.draft,
+    draft: readOnly ? undefined : storage.settings.draft,
     title: baseName(path),
     surface: "notes",
     file: { root: noteFileRoot(projectId, area), path },

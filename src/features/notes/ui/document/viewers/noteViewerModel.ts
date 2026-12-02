@@ -5,28 +5,39 @@ import type { NoteEntry } from "@shared/notes/types";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 
 /**
- * 開いたファイルを描く部品。document = 編集の部品（NoteView。Markdown・HTML のノートと、文字として読んでみるもの）/
- * image・pdf・video・audio = そのまま表示する部品（NoteFileView。見るだけ）
+ * 開いたファイルを描く部品。編集の部品（NoteView の NoteDocumentView）で開くもの: document = Markdown・HTML のノート（表示の切り替えあり）/
+ * text = 文字のファイル（いつも元の文字のまま）/ csv = CSV・TSV（表 / 元の文字）。文字として読めなければ枠（NoteFileView）の中の案内にする。
+ * そのまま表示する部品（NoteFileView。見るだけ）: image・pdf・video・audio
  */
-const NOTE_VIEWERS = ["document", "image", "pdf", "video", "audio"] as const;
+const NOTE_VIEWERS = ["document", "text", "csv", "image", "pdf", "video", "audio"] as const;
 type NoteViewer = (typeof NOTE_VIEWERS)[number];
 
+/** 編集の部品で開くもの */
+const TEXT_VIEWERS = ["document", "text", "csv"] as const;
+export type NoteTextViewer = (typeof TEXT_VIEWERS)[number];
+
 /** そのまま表示する部品 */
-export type NoteRawViewer = Exclude<NoteViewer, "document">;
+export type NoteRawViewer = Exclude<NoteViewer, NoteTextViewer>;
+
+/** 枠（NoteFileView）の中身: そのまま表示する部品か、文字として読めなかったときの案内（binary = 文字のファイルでない / tooLarge = 大きすぎる） */
+export type NoteFrameContent = NoteRawViewer | "binary" | "tooLarge";
+
+/** 編集の部品で開くか */
+export const isTextViewer = (viewer: NoteViewer): viewer is NoteTextViewer => (TEXT_VIEWERS as readonly NoteViewer[]).includes(viewer);
 
 /**
- * 表示の種類ごとの部品。text・csv・docx・xlsx・pptx・quicklook の部品はまだないので、編集の部品で文字として読んでみる
- * （読めなければ「表示できない」と Finder で表示）。部品を作ったらここを替える
+ * 表示の種類ごとの部品。docx・xlsx・pptx・quicklook の部品はまだないので、文字のファイルとして読んでみる
+ * （読めなければ枠の中の「表示できない」と Finder で表示）。部品を作ったらここを替える
  */
 const VIEWER_BY_KIND: Record<NoteFileKind, NoteViewer> = {
   markdown: "document",
   html: "document",
-  text: "document",
-  csv: "document",
-  docx: "document",
-  xlsx: "document",
-  pptx: "document",
-  quicklook: "document",
+  text: "text",
+  csv: "csv",
+  docx: "text",
+  xlsx: "text",
+  pptx: "text",
+  quicklook: "text",
   image: "image",
   pdf: "pdf",
   video: "video",

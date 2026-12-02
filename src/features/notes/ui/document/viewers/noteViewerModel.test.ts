@@ -1,15 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
-import { noteFileVersion, noteRawUrl, noteViewerOf } from "./noteViewerModel";
+import { isTextViewer, noteFileVersion, noteRawUrl, noteViewerOf } from "./noteViewerModel";
 
-test("noteViewerOf: 画像・PDF・動画・音声はそのまま表示し、ノートとまだ部品のない種類は編集の部品で開く", () => {
+test("noteViewerOf: 画像・PDF・動画・音声はそのまま表示し、ノート・文字のファイル・CSV は編集の部品（部品のまだない Office などは文字のファイルとして読んでみる）", () => {
   assert.equal(noteViewerOf("資料/図.PNG"), "image");
   assert.equal(noteViewerOf("図.svg"), "image");
   assert.equal(noteViewerOf("仕様.pdf"), "pdf");
   assert.equal(noteViewerOf("録画.mov"), "video");
   assert.equal(noteViewerOf("会議.m4a"), "audio");
-  for (const path of ["メモ.md", "ページ.html", "a.txt", "表.csv", "文書.docx", "表.xlsx", "発表.pptx", "書類.pages", "README", ".env"]) assert.equal(noteViewerOf(path), "document", path);
+  for (const path of ["メモ.md", "ページ.html"]) assert.equal(noteViewerOf(path), "document", path);
+  for (const path of ["表.csv", "表.TSV"]) assert.equal(noteViewerOf(path), "csv", path);
+  for (const path of ["a.txt", "設定.json", "README", ".env", "a.zip", "文書.docx", "表.xlsx", "発表.pptx", "書類.pages"]) assert.equal(noteViewerOf(path), "text", path);
+});
+
+test("isTextViewer: 編集の部品で開くのはノート・文字のファイル・CSV だけ", () => {
+  assert.deepEqual(
+    (["document", "text", "csv", "image", "pdf", "video", "audio"] as const).filter(isTextViewer),
+    ["document", "text", "csv"],
+  );
 });
 
 test("noteFileVersion: 一覧のその行の時刻が版。読み終えた一覧になければ missing、読み終えるまではどちらも分からない", () => {

@@ -81,6 +81,11 @@
     color: var(--warn);
   }
 
+  .note-read-only {
+    flex: none;
+    white-space: nowrap;
+  }
+
   .note-body {
     display: flex;
     flex: 1;

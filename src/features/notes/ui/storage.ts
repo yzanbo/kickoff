@@ -12,6 +12,8 @@ export const storage = defineSettings("notes", {
   aiHiddenIntroShown: flag(false),
   /** ノートの表示（preview = Markdown 表示（Obsidian のライブプレビューと同じ。カーソルの行だけ記号を見せる）/ edit = そのまま表示（記号もそのまま）。どちらも書ける） */
   view: choice(["edit", "preview"], "preview"),
+  /** CSV・TSV の表示（preview = 表（1 行目を見出しにする。書けない）/ edit = 元の文字（区切りのまま書ける）。どのファイルでも同じ。ノートの view と別に覚える） */
+  csvView: choice(["edit", "preview"], "preview"),
   /** まだ保存していないノート（キーは「プロジェクト:ノートのパス（置き場を含めた noteKeyPath）」。値は書いたものと、書き始めたときのノートの指紋。保存する・捨てると消す。アプリを閉じても残す） */
   draft: family(json(parseNoteDraft, null, (v) => v === null), { ids: true }),
   /** まだチャットのないノートの、ノートのチャットの最初の指示の書きかけ（キーは「プロジェクト:ノートのパス」。作った・ノートをゴミ箱に入れた・プロジェクトを消した・AI に見せないノートへ入れたら消し、画面で動かしたら付いていく。chat/noteChatStartDraft.ts） */
