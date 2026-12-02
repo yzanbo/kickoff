@@ -11,7 +11,8 @@ import { type ApprovalIndex } from "@shared/chat/stateCounts";
 import { bucketChats, type BucketHead, type ChatBucket } from "./buckets";
 import { BucketChip } from "./StateChip";
 import { ChildDepthMark } from "@/features/childChats/ui";
-import { useProjects } from "@/features/projects/ui";
+import { ProjectMark, useProjects } from "@/features/projects/ui";
+import type { Project } from "@shared/projects/types";
 
 /** 状態のまとまりの色（カンバンの列と同じ。いちばん下の「アーカイブ済み」は控えめな灰。画面の見出しの状態ごとの数 StateStats でも使う） */
 export const bucketTone = (bucket: Pick<BucketHead, "column">): StateTone => (bucket.column ? COLUMN_LOOKS[bucket.column].tone : "read");
@@ -31,12 +32,20 @@ export function chatsByState(chats: readonly Chat[], pending: ApprovalIndex, { a
  * 行の左には、サイドバーの行と同じ状態の印（StatusSlot。作業中は回るリング、作業中のまま未読があれば緑の点を重ねる）を出す。
  * 子チャットは名前の前に「子」「孫」「ひ孫」の札（ChildDepthMark）を出す（親の中でなく 1 行で並ぶので、子チャットだと分かるように）。
  * showProject なら行にプロジェクト名も出す（いくつかのプロジェクトのチャットが混ざるとき）。
+ * byProject を渡すと sections の代わりに、プロジェクトの見出し（印・名前・右に状態ごとの数）の下に状態ごとのまとまりを並べる（行にプロジェクト名は出さない）。
  * 開いた要素（anchor）の下に、左端をそろえて出す
  */
+/** プロジェクトごとにまとめたときの 1 つのプロジェクトと、その中の状態ごとのまとまり */
+export interface ProjectStateSections {
+  project: Pick<Project, "id" | "name">;
+  sections: ChatBucket[];
+}
+
 export function StateChatsPopover({
   title,
   anchor,
   sections,
+  byProject,
   showProject = false,
   emptyText = "作業中・回答待ち・未読のチャットはありません",
   onOpen,
@@ -48,6 +57,8 @@ export function StateChatsPopover({
   /** 開いた要素（画面の見出しの状態ごとの数・タブのまとまりの札） */
   anchor: RefObject<HTMLElement | null>;
   sections: ChatBucket[];
+  /** プロジェクトごとにまとめる（渡せば sections は使わない） */
+  byProject?: ProjectStateSections[];
   showProject?: boolean;
   /** チャットがないときの文 */
   emptyText?: string;
@@ -58,37 +69,52 @@ export function StateChatsPopover({
   /** 一覧の上に置くもの（すべてのプロジェクト / このプロジェクトの切り替えなど） */
   header?: ReactNode;
 }) {
-  const { projectName } = useProjects();
+  const empty = byProject ? byProject.length === 0 : sections.length === 0;
+  const open = (chat: Chat) => {
+    onClose();
+    onOpen(chat);
+  };
   return (
     <Popover anchor={anchor} gap={6} title={title} label={title} className={cx("state-chats-popover", className)} onClose={onClose}>
       {header}
-      {sections.length === 0 && <p className="state-chats-empty muted">{emptyText}</p>}
-      {sections.map((section) => (
-        <section key={section.key} className="state-chats-section">
-          <h3 className="state-chats-head">
-            <BucketChip bucket={section} tone={bucketTone(section)} count={section.chats.length} chats={section.chats} />
-          </h3>
-          {section.chats.map((chat) => (
-            <button
-              key={chat.id}
-              type="button"
-              className="state-chats-row"
-              onClick={() => {
-                onClose();
-                onOpen(chat);
-              }}
-            >
-              {/* サイドバーの行と同じ状態の印（見出しの札の印の真下。見出しの状態と同じでも、行ごとにひと目で分かるように） */}
-              <ChatStateMark chat={chat} />
-              {/* 子チャット・孫チャットは、名前の前に深さの札（サイドバーの絞り込みの行・⌘⇧A と同じ。乗せると親の名前） */}
-              {chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
-              <span className="state-chats-title">{chatTitle(chat.title)}</span>
-              {showProject && <span className="state-chats-project muted">{projectName(chat.project_id)}</span>}
-              <span className="state-chats-time muted">{relativeTime(chat.active_at, { style: "short" })}</span>
-            </button>
-          ))}
-        </section>
-      ))}
+      {empty && <p className="state-chats-empty muted">{emptyText}</p>}
+      {byProject
+        ? byProject.map(({ project, sections: projectSections }) => (
+            <section key={project.id} className="state-chats-project-group">
+              <h3 className="state-chats-project-head">
+                <ProjectMark project={project} />
+                <span className="state-chats-project-name">{project.name}</span>
+                <span className="state-chats-project-counts muted">{projectSections.map((section) => `${section.label} ${section.chats.length}`).join("・")}</span>
+              </h3>
+              {projectSections.map((section) => (
+                <StateSection key={section.key} section={section} showProject={false} onOpen={open} />
+              ))}
+            </section>
+          ))
+        : sections.map((section) => <StateSection key={section.key} section={section} showProject={showProject} onOpen={open} />)}
     </Popover>
+  );
+}
+
+/** 状態の見出しの札と、そのチャットの行 */
+function StateSection({ section, showProject, onOpen }: { section: ChatBucket; showProject: boolean; onOpen: (chat: Chat) => void }) {
+  const { projectName } = useProjects();
+  return (
+    <section className="state-chats-section">
+      <h3 className="state-chats-head">
+        <BucketChip bucket={section} tone={bucketTone(section)} count={section.chats.length} chats={section.chats} />
+      </h3>
+      {section.chats.map((chat) => (
+        <button key={chat.id} type="button" className="state-chats-row" onClick={() => onOpen(chat)}>
+          {/* サイドバーの行と同じ状態の印（見出しの札の印の真下。見出しの状態と同じでも、行ごとにひと目で分かるように） */}
+          <ChatStateMark chat={chat} />
+          {/* 子チャット・孫チャットは、名前の前に深さの札（サイドバーの絞り込みの行・⌘⇧A と同じ。乗せると親の名前） */}
+          {chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
+          <span className="state-chats-title">{chatTitle(chat.title)}</span>
+          {showProject && <span className="state-chats-project muted">{projectName(chat.project_id)}</span>}
+          <span className="state-chats-time muted">{relativeTime(chat.active_at, { style: "short" })}</span>
+        </button>
+      ))}
+    </section>
   );
 }

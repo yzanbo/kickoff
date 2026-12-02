@@ -1,4 +1,4 @@
-// chatList が拡張点に出すもの（app/renderer/registry.ts が入れる）: プロジェクトの画面の見出しの状態ごとのチャット・⌘K のチャット・⌘⇧A・Esc で選ぶのをやめる
+// chatList が拡張点に出すもの（app/renderer/registry.ts が入れる）: プロジェクトの画面の見出しの状態ごとのチャット・⌘K のチャット・⌘⇧A・Esc で選ぶのをやめる・設定の「表示」の状態ごとのチャットのまとめ方
 import { projectHeaderStats } from "@/features/projects/ui";
 import { allStateChatsItem, stateStatsItem } from "./projectHeaderStats";
 import { commands } from "@/foundation/ui/commands";
@@ -6,11 +6,14 @@ import { openActiveChats } from "./activeChats/openActiveChats";
 import { selectionClears } from "./selection/selectionClears";
 import { paletteSources } from "@/features/palette/ui";
 import { chatPaletteSource } from "./paletteSources";
+import { settingsItems } from "@/features/settings/ui";
+import { stateChatsGroupingItem } from "./appSettings";
 
 export const contributes = [
   projectHeaderStats.item(stateStatsItem),
   projectHeaderStats.item(allStateChatsItem),
   paletteSources.item(chatPaletteSource),
+  settingsItems.item(stateChatsGroupingItem),
   commands.item({ id: "chatList.activeChats", title: "作業中・回答待ち・未読の一覧", keys: "mod+shift+a", run: () => openActiveChats({}) }),
   // 選んでいるときだけ（入力欄・ダイアログ・メニューの中の Esc は、そちらに任せる）
   commands.item({

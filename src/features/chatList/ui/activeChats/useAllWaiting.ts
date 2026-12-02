@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
+import type { Project } from "@shared/projects/types";
 import { waitingChats, useChatStates, useChatsWithChildren } from "@/features/chat/ui";
 import { chatStateOf } from "@shared/chat/stateCounts";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -13,17 +14,26 @@ export interface WaitingBadge {
 }
 
 /**
+ * ⌘⇧A の一覧の「すべて」と同じプロジェクト（サイドバーの並び → 一覧の切り替えで出しているならアーカイブ済み）。
+ * プロジェクトごとにまとめるときの並びにも使う
+ */
+export function useAllProjects(): Project[] {
+  const { visible, archived } = useVisibleProjects();
+  const [showArchived] = useSetting(paletteSettings.activeShowArchivedProjects);
+  return useMemo(() => (showArchived ? [...visible, ...archived] : visible), [visible, archived, showArchived]);
+}
+
+/**
  * ⌘⇧A の一覧の「すべて」と同じプロジェクトのチャット（子チャットも。しまったプロジェクトは一覧の切り替えで出しているときだけ、タグで絞り込んでいれば合うものだけ）。
  * 要対応の数（useAllWaiting）と、プロジェクトの見出しの「すべてのプロジェクトの状態ごとのチャット」（AllStateChats）で同じ範囲にする
  */
 export function useAllProjectChats(): Chat[] {
   const chats = useChatsWithChildren();
-  const { visible, archived } = useVisibleProjects();
-  const [showArchived] = useSetting(paletteSettings.activeShowArchivedProjects);
+  const projects = useAllProjects();
   return useMemo(() => {
-    const allowed = new Set((showArchived ? [...visible, ...archived] : visible).map((p) => p.id));
+    const allowed = new Set(projects.map((p) => p.id));
     return chats.filter((chat) => allowed.has(chat.project_id));
-  }, [chats, visible, archived, showArchived]);
+  }, [chats, projects]);
 }
 
 /**
