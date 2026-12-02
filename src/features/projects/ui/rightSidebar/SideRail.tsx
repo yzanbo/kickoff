@@ -6,7 +6,7 @@ import { canPopout } from "@/foundation/ui/navigation/popout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
-import { panelKey, setPanelOpen } from "@/features/panel/ui";
+import { canPopOut, closeTab, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
 import { allProjectViewGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useProjectTabOrder } from "./useProjectTabOrder";
@@ -30,12 +30,21 @@ function useRailGroups(common: boolean) {
   }, [common]);
 }
 
-type RailTabProps = { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: boolean; badge?: ProjectViewBadge } & Omit<ComponentProps<"button">, "title">;
+/** 新しいウィンドウで開けるか（view = その画面だけのウィンドウ / tab = いま見ているブラウザのタブをブラウザの別ウィンドウへ / null = 開けない） */
+type Windowable = "view" | "tab" | null;
+
+type RailTabProps = { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: Windowable; badge?: ProjectViewBadge } & Omit<ComponentProps<"button">, "title">;
+
+/** 乗せたときの説明に添える、新しいウィンドウの開き方 */
+const WINDOW_NOTES: Record<NonNullable<Windowable>, string> = {
+  view: "⌘クリック・右クリックで新しいウィンドウ",
+  tab: "⌘クリック・右クリックで、いま見ているタブを新しいウィンドウへ",
+};
 
 /** 列のアイコン 1 つ（.tab の見た目。押すとその中身で開く。数があれば名前に添え、アイコンの右上に重ねる。取り直している最中は数の代わりに回る印） */
 function RailTab({ label, icon, active, closes, windowable, badge, className, ...rest }: RailTabProps) {
   const named = badge?.label ? `${label}（${badge.label}）` : label;
-  const notes = [closes && "押すと右サイドバーを閉じる", windowable && "⌘クリック・右クリックで新しいウィンドウ"].filter(Boolean);
+  const notes = [closes && "押すと右サイドバーを閉じる", windowable && WINDOW_NOTES[windowable]].filter(Boolean);
   return (
     <IconButton
       icon={icon}
@@ -94,18 +103,28 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
     if (!held && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
     showSideView(projectId, next);
   };
-  // 画面だけの新しいウィンドウ（右クリック・⌘クリック。画面ごとに 1 つで、もう開いていれば前に出す。ブラウザは除く）
-  const windowDef = (v: SideView) => {
+  // ブラウザのタブは右サイドバーの欄（side）に 1 つしか置けないので、画面だけのウィンドウは作らず、いま見ているタブをブラウザの別ウィンドウへ移す
+  // （タブの右クリックの「別ウィンドウで開く」と同じ）。欄を別ウィンドウへ移している間は、このウィンドウの欄の状態が古いので移さない
+  const sideKey = panelKey("side", projectId);
+  const sidePanel = usePanelState(sideKey);
+  const shownBrowserTab = held ? null : focusedPane(sidePanel.layout).active;
+  const canPopBrowserTab = shownBrowserTab !== null && canPopOut(sidePanel.tabs.find((t) => t.key === shownBrowserTab), sideKey);
+  // 新しいウィンドウ（右クリック・⌘クリック）: ブラウザはいま見ているタブ、ほかは画面だけのウィンドウ（画面ごとに 1 つで、もう開いていれば前に出す）
+  const windowableOf = (v: SideView): Windowable => {
     const def = canPopout() ? projectViewOf(v) : undefined;
-    return def && canOpenViewWindow(def) ? def : undefined;
+    if (!def) return null;
+    if (!canOpenViewWindow(def)) return canPopBrowserTab ? "tab" : null;
+    return "view";
   };
   const openWindow = (v: SideView) => {
-    const def = windowDef(v);
-    if (def && project) openViewWindow(project, def);
+    const way = windowableOf(v);
+    const def = projectViewOf(v);
+    if (way === "tab" && shownBrowserTab !== null) popOutTab({ key: sideKey, closeTab: (key, opts) => closeTab(sideKey, key, opts) }, shownBrowserTab);
+    else if (way === "view" && def && project) openViewWindow(project, def);
   };
   const tabState = (v: SideView) => {
     const active = shown && view === v;
-    const windowable = windowDef(v) !== undefined;
+    const windowable = windowableOf(v);
     return {
       active,
       closes: active && !held && !inWindow,
@@ -148,9 +167,15 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
       </div>
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="右サイドバーの画面" onClose={menu.close}>
-          <MenuItem title="この画面だけを新しいウィンドウで開く（画面ごとに 1 つ。もう開いていれば前に出す）" onSelect={() => openWindow(menu.menu?.value ?? view)}>
-            <AppWindow size={14} /> 新しいウィンドウで開く
-          </MenuItem>
+          {windowableOf(menu.menu.value) === "tab" ? (
+            <MenuItem title="いま見ているブラウザのタブを、ブラウザの別ウィンドウへ移す（ページ・ログインはそのまま）" onSelect={() => openWindow(menu.menu?.value ?? view)}>
+              <AppWindow size={14} /> いま見ているタブを新しいウィンドウで開く
+            </MenuItem>
+          ) : (
+            <MenuItem title="この画面だけを新しいウィンドウで開く（画面ごとに 1 つ。もう開いていれば前に出す）" onSelect={() => openWindow(menu.menu?.value ?? view)}>
+              <AppWindow size={14} /> 新しいウィンドウで開く
+            </MenuItem>
+          )}
         </PopupMenu>
       )}
     </nav>

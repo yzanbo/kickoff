@@ -16,6 +16,7 @@ export { MaximizeButton, type PanelFrame } from "./PanelTools";
 export type { TabGroupBadge, TabGroupLookup } from "./kind";
 export { useTabPage } from "./tabs/tabPageContext";
 export { closeTabsWhere } from "./state/closeTabs";
+export { canPopOut, popOutTab } from "./tabs/popOutTab";
 export { adoptSidePanels, handSidePanelsOut, isSidePanel, ownScopedPanelsOnly, ownSidePanelsAgain, ownSidePanelsOnly, sidePanelsHandedOut, takeSidePanelsBack } from "./state/panelHandOff";
 export { isTabShown, panelOfTab } from "./state/tabPlace";
 export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey } from "./surface";
