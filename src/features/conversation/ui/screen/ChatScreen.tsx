@@ -68,8 +68,8 @@ export function ChatScreen({ chatId, host, visible, resting = false, focus, onCh
 
   if (error && !asleep) return <div className="page error">{error}</div>;
   if (!chat || (!ready && !last)) return <div className="page muted">読み込み中…</div>;
-  const column = asleep ? "asleep" : ready ? "ready" : "loading";
-  const shell = <ChatShell key={chat.id} chat={chat} project={project} host={host} focus={focus} visible={visible} column={column} />;
+  const columnState = asleep ? "asleep" : ready ? "ready" : "loading";
+  const shell = <ChatShell key={chat.id} chat={chat} project={project} host={host} focus={focus} visible={visible} columnState={columnState} />;
   return frame ? frame(chat, shell) : shell;
 }
 
@@ -99,7 +99,7 @@ function useColumnMode(chatId: number, visible: boolean, pausable: boolean): "vi
  * 殻は会話の欄を隠しても動き続けるので、登録簿への登録（タブの右クリックの会話 / 動き・別ウィンドウからの知らせ・キーを受け取る画面）はここ。
  * 読むのはチャット（名前・状態）だけで、記録・途中の文は読まない（読むと、隠れている間も記録が届くたびに殻ごと描き直す）
  */
-function ChatShell({ chat, project, host, focus, visible, column: columnState }: { chat: Chat; project?: Project; host: ChatHost; focus?: number; visible: boolean; column: ColumnState }) {
+function ChatShell({ chat, project, host, focus, visible, columnState }: { chat: Chat; project?: Project; host: ChatHost; focus?: number; visible: boolean; columnState: ColumnState }) {
   const side = host.side;
   const canOpenSide = side !== null;
   // ピルの列を画面の外に描いているとき（ノートのチャットの欄を閉じている）は、会話へ移る前に画面を見せる（置き場所の値は呼ぶときに読む）

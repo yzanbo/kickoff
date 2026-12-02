@@ -20,7 +20,7 @@ import { OpenWithContext } from "@/features/panel/ui/openWith/OpenWithAdds";
 import { usePanelShortcuts } from "./usePanelShortcuts";
 import { kindOf, surfaceOf } from "@/features/panel/ui/state/panelStore";
 import { neighborTabs, useTabPrefetch } from "@/features/panel/ui/tabs/tabPrefetch";
-import { restingTabs, touchRecent } from "@/features/panel/ui/tabs/restingTabs";
+import { useRestingTabs } from "@/features/panel/ui/tabs/restingTabs";
 import { usePanelViewMenu } from "@/features/panel/ui/tabs/PanelViewMenu";
 
 /**
@@ -86,16 +86,16 @@ function PanelBody({ panel, frame }: { panel: PanelController; frame?: PanelFram
   const liveKeys = new Set(tabs.map((t) => t.key));
   const closed = [...mountedTabs].some((key) => !liveKeys.has(key));
   if (shownNow.length > 0 || closed) setMountedTabs(new Set([...[...mountedTabs].filter((key) => liveKeys.has(key)), ...shownNow.map((t) => t.key)]));
-  // 表示した順（新しい順）。休ませてよい種類のタブは、最近の AWAKE_TABS 件より古くなったら休ませる（見た数だけ画面を溜めない）
-  const [recent, setRecent] = useState<readonly string[]>([]);
-  const shownKeys = leaves.flatMap((p) => (p.active ? [p.active] : []));
-  const nextRecent = touchRecent(recent, shownKeys, liveKeys);
-  if (nextRecent !== recent) setRecent(nextRecent);
   const tabByKey = new Map(tabs.map((t) => [t.key, t]));
-  const resting = restingTabs(nextRecent, (key) => {
-    const t = tabByKey.get(key);
-    return t !== undefined && kindOf(t).rests === true;
-  }, new Set(shownKeys));
+  // 休ませてよい種類のタブは、最近表示した AWAKE_TABS 件より古くなったら休ませる（見た数だけ画面を溜めない）
+  const resting = useRestingTabs(
+    leaves.flatMap((p) => (p.active ? [p.active] : [])),
+    liveKeys,
+    (key) => {
+      const t = tabByKey.get(key);
+      return t !== undefined && kindOf(t).rests === true;
+    },
+  );
   // まだ描いていないタブ（先読みできる種類）を、表のタブに近い順に手すきのときに先読みする（切り替えたときに読み込みを待たない）
   const prefetch = neighborTabs(
     leaves.map((p) => ({ tabs: p.tabs, shown: p.active })),
