@@ -1,0 +1,15 @@
+import { chatRunSpec, subagentRunSpec } from "@shared/ai/runSpec";
+import type { SubagentEntry } from "@shared/chat/subagents";
+import { RunSpecBadge, useModels } from "@/features/ai/ui";
+import { useKnownChat } from "@/features/chat/ui";
+
+/**
+ * サブエージェントの動かし方の札（AI の印・動いたモデル・指定した推論の深さ・起動したチャットから受け継いだモード）。
+ * 起動したチャットと違う項目は太字。分からない項目（指定のない深さなど）は出さない
+ */
+export function SubagentRunSpec({ entry, chatId }: { entry: SubagentEntry; chatId: number }) {
+  const chat = useKnownChat(chatId);
+  const models = useModels(chat?.provider);
+  if (!chat) return null;
+  return <RunSpecBadge spec={subagentRunSpec(entry, chat, models)} parent={chatRunSpec(chat, null, models)} />;
+}

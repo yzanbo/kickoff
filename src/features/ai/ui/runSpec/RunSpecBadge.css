@@ -1,0 +1,40 @@
+/* ==== 動かし方の札（AI の印・モデル・推論の深さ・権限モード・ファスト） ==== */
+@layer feature {
+  .run-spec {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: var(--fs-11);
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .run-spec-provider {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
+  .run-spec-item {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 項目の間の点（AI の印のあとには付けない） */
+  .run-spec-item + .run-spec-item::before {
+    content: "·";
+    margin-right: 5px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  /* 親と違う項目 */
+  .run-spec-item.differs,
+  .run-spec-provider.differs {
+    font-weight: 700;
+    color: var(--accent);
+  }
+}

@@ -7,11 +7,14 @@
 export type AgentEvent =
   /** effort: 実際に使った推論の深さ（Claude Code が知らせたときだけ。null は深さを送らないモデル） */
   | { type: "init"; session_id: string; model?: string; permission_mode?: string; effort?: string | null }
-  /** parent: サブエージェントの発言なら、そのサブエージェントを起動した Task / Agent ツールの呼び出し ID（メインの発言にはない） */
-  | { type: "text"; text: string; parent?: string }
+  /**
+   * parent: サブエージェントの発言なら、そのサブエージェントを起動した Task / Agent ツールの呼び出し ID（メインの発言にはない）。
+   * model: サブエージェントが実際に動いたモデル（そのサブエージェントの最初の記録にだけ付く。text・thinking・tool_use で同じ）
+   */
+  | { type: "text"; text: string; parent?: string; model?: string }
   /** 思考（text は既定では空）。duration_ms: 考えていた時間（メインエージェントで、測れたときだけ） */
-  | { type: "thinking"; text: string; duration_ms?: number; parent?: string }
-  | { type: "tool_use"; id: string; name: string; input: unknown; parent?: string }
+  | { type: "thinking"; text: string; duration_ms?: number; parent?: string; model?: string }
+  | { type: "tool_use"; id: string; name: string; input: unknown; parent?: string; model?: string }
   | { type: "tool_result"; tool_use_id: string; content: string; is_error: boolean; parent?: string }
   | { type: "notice"; message: string }
   /**

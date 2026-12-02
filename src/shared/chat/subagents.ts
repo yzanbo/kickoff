@@ -13,8 +13,12 @@ export interface SubagentEntry {
   key: string;
   description: string;
   subagentType?: string;
-  /** Agent ツールで指定されたモデル（なければ親と同じ） */
+  /** Agent ツールで指定されたモデル（指定がなければ、エージェントの定義か親と同じ） */
   model?: string;
+  /** 実際に動いたモデル（最初の記録で AI が知らせたもの。まだ動いていない・知らせない AI では undefined） */
+  runModel?: string;
+  /** Agent ツールで指定された推論の深さ（指定がなければ分からない） */
+  effort?: string;
   status: SubagentInfo["status"];
   tokens?: number;
   toolUses?: number;
@@ -108,6 +112,7 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
     const entry = e.data.parent ? map.get(keyOf(e.data.parent)) : undefined;
     if (!entry) return;
     entry.lastActivityAt = e.created_at;
+    if ("model" in e.data && e.data.model) entry.runModel = e.data.model;
     entry.pendingTool = e.type === "tool_use" ? e.data.name : undefined;
     bubble(entry, e.created_at);
   };
@@ -122,7 +127,7 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
     if (awaitingParent.size > 0 && isParentActivity(e)) settleAwaiting("received");
     if (e.type === "tool_use") {
       const d = e.data;
-      const input = d.input as { description?: string; subagent_type?: string; model?: string; prompt?: string } | undefined;
+      const input = d.input as { description?: string; subagent_type?: string; model?: string; effort?: string; prompt?: string } | undefined;
       if (!isSubagentTool(d.name)) {
         touch(e);
         // サブエージェントが報告を渡した（終わりの知らせを取りこぼしても、終わったと分かる）
@@ -140,6 +145,7 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
         description: input?.description ?? "サブエージェント",
         subagentType: input?.subagent_type,
         model: input?.model,
+        ...(typeof input?.effort === "string" ? { effort: input.effort } : {}),
         prompt: input?.prompt,
         status: "running",
         toolUseEventId: e.id,

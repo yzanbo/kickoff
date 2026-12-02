@@ -6,6 +6,7 @@ export { fitChatOptions } from "./options/chatOptionsRules";
 export { ModelName } from "./options/ModelName";
 export { effortsFor, groupModels, modelDisplayName, permissionChoices } from "./options/models";
 export { ProviderIcon } from "./provider/ProviderIcon";
+export { RunSpecBadge } from "./runSpec/RunSpecBadge";
 export { ProviderPicker } from "./provider/ProviderPicker";
 export { payNote, providerChipName, providerLabel, providerSwitchBlock, statusOf } from "./provider/providerChoice";
 export { ChatProviderContext, noteForegroundProvider, useFeatureBlock, useProviderStatus } from "./provider/chatProvider";

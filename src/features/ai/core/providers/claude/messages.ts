@@ -19,9 +19,11 @@ export interface MessageState {
   compacting: boolean;
   /** 入力を書いている途中のメインエージェントのツールの呼び出し（ブロックの番号 → ツールの名前） */
   toolInputs: Map<number, string>;
+  /** 動いたモデルをもう記録に付けたサブエージェント（起動した呼び出し ID） */
+  subagentModels: Set<string>;
 }
 
-export const createMessageState = (): MessageState => ({ otherTasks: new Set(), starts: new Map(), durations: [], compacting: false, toolInputs: new Map() });
+export const createMessageState = (): MessageState => ({ otherTasks: new Set(), starts: new Map(), durations: [], compacting: false, toolInputs: new Map(), subagentModels: new Set() });
 
 /** 次の思考のかかった時間（終わりの知らせより先に中身が届いたら、まだ終わっていない最初の思考の始まりから数える） */
 function takeThinkingDuration(state: MessageState, now: number): number | undefined {
@@ -112,18 +114,27 @@ export function emitSdkMessage(msg: SDKMessage, cb: ProviderCallbacks, state: Me
     case "assistant": {
       // サブエージェントの発言は、どのサブエージェントのものかを残す（画面でその中身を見られるように）
       const parent = msg.parent_tool_use_id ?? undefined;
-      const sub = parent ? { parent } : {};
+      // サブエージェントが動いたモデルは、起動の入力（指定があるときだけ）からは分からないので、最初の記録に付けて残す
+      let model = parent && !state.subagentModels.has(parent) ? msg.message.model : undefined;
+      const tagged = () => {
+        if (!parent) return {};
+        if (!model) return { parent };
+        const first = { parent, model };
+        state.subagentModels.add(parent);
+        model = undefined;
+        return first;
+      };
       for (const block of msg.message.content) {
         if (block.type === "text" && block.text.trim()) {
-          cb.emit({ type: "text", text: block.text, ...sub });
+          cb.emit({ type: "text", text: block.text, ...tagged() });
         } else if (block.type === "tool_use") {
-          cb.emit({ type: "tool_use", id: block.id, name: block.name, input: block.input, ...sub });
+          cb.emit({ type: "tool_use", id: block.id, name: block.name, input: block.input, ...tagged() });
         } else if (block.type === "thinking" || block.type === "redacted_thinking") {
           // 中身が空（既定では思考の中身を返さない）でも、かかった時間が分かれば残す
           const text = block.type === "thinking" ? block.thinking.trim() : "";
           const duration = parent ? undefined : takeThinkingDuration(state, now);
           if (text || duration !== undefined) {
-            cb.emit({ type: "thinking", text, ...(duration !== undefined ? { duration_ms: duration } : {}), ...sub });
+            cb.emit({ type: "thinking", text, ...(duration !== undefined ? { duration_ms: duration } : {}), ...tagged() });
           }
         }
       }

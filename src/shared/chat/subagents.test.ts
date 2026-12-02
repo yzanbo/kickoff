@@ -37,6 +37,17 @@ test("入れ子のサブエージェントの結果は、起動したサブエ�
   assert.equal(finished.find((s) => s.key === "inner")?.status, "completed");
 });
 
+test("サブエージェント: 起動のときの深さの指定と、中の最初の記録が知らせた実際に動いたモデルを拾う", () => {
+  const events = [
+    makeEvent(1, "tool_use", { id: "tu1", name: "Agent", input: { description: "調査", model: "haiku", effort: "low" } }),
+    makeEvent(2, "text", { text: "見ます", parent: "tu1", model: "claude-haiku-5-5-20261001" }),
+    makeEvent(3, "tool_use", { id: "tu2", name: "Agent", input: { description: "指定なし" } }),
+  ];
+  const [named, plain] = collectSubagents(events, {}, true);
+  assert.deepEqual([named.model, named.runModel, named.effort], ["haiku", "claude-haiku-5-5-20261001", "low"]);
+  assert.deepEqual([plain.model, plain.runModel, plain.effort], [undefined, undefined, undefined]);
+});
+
 test("サブエージェント: 呼び出し・通知・途中経過をまとめ、止まったものは中断にする", () => {
   const events = [
     makeEvent(1, "tool_use", { id: "tu1", name: "Agent", input: { description: "レビュー A", subagent_type: "general-purpose", model: "sonnet" } }),
