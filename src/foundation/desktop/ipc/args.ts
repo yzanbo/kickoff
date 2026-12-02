@@ -40,6 +40,7 @@ export const foundationArgs = {
     ]),
     focusMain: none,
     closeSelf: none,
+    setAlwaysOnTop: z.tuple([z.boolean()]),
     listPopouts: none,
   },
   externalApps: {
