@@ -167,7 +167,7 @@ function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { ki
   switch (item.kind) {
     case "user":
       return (
-        <View style={{ alignSelf: "flex-end", maxWidth: "88%", backgroundColor: colors.hover, borderRadius: 12, padding: 10 }}>
+        <View style={{ alignSelf: "flex-end", maxWidth: "88%", backgroundColor: colors.strong, borderRadius: 12, padding: 10 }}>
           {item.note && <Text style={[ui.muted, { fontSize: 11 }]}>{item.note}</Text>}
           <Text style={ui.text}>{item.text}</Text>
         </View>
@@ -190,7 +190,7 @@ function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { ki
       );
     case "answer":
       return (
-        <View style={{ alignSelf: "flex-end", maxWidth: "88%", backgroundColor: colors.hover, borderRadius: 12, padding: 10 }}>
+        <View style={{ alignSelf: "flex-end", maxWidth: "88%", backgroundColor: colors.strong, borderRadius: 12, padding: 10 }}>
           <Text style={[ui.muted, { fontSize: 11 }]}>{item.label}</Text>
           <Text style={ui.text}>{item.text}</Text>
         </View>

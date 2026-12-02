@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { test } from "vitest";
 import { THEME_BACKGROUNDS } from "@shared/foundation/theme/backgrounds";
+import { THEME_FILLS, THEME_SURFACES } from "@shared/foundation/theme/surfaces";
 import { storage as shellStorage } from "@/foundation/ui/storage/storage";
 import { storage as sidebarStorage } from "@/features/sidebar/ui/storage";
 
@@ -91,10 +92,10 @@ function cssVar(css: string, selector: string, name: string): string | undefined
   return block.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]+)`))?.[1]?.toLowerCase();
 }
 
-test("骨組みの色は tokens.css の --bg・--bg-sidebar・--border と同じ（ダーク・ライト）", () => {
+test("骨組みの色は tokens.css の --bg・--bg-sunken・--border と同じ（ダーク・ライト）", () => {
   for (const selector of [":root", ':root[data-theme="light"]']) {
     assert.equal(cssVar(indexHtml, selector, "--boot-bg"), cssVar(tokensCss, selector, "--bg"), `${selector} --bg`);
-    assert.equal(cssVar(indexHtml, selector, "--boot-sidebar"), cssVar(tokensCss, selector, "--bg-sidebar"), `${selector} --bg-sidebar`);
+    assert.equal(cssVar(indexHtml, selector, "--boot-sunken"), cssVar(tokensCss, selector, "--bg-sunken"), `${selector} --bg-sunken`);
     assert.equal(cssVar(indexHtml, selector, "--boot-line"), cssVar(tokensCss, selector, "--border"), `${selector} --border`);
   }
 });
@@ -102,6 +103,22 @@ test("骨組みの色は tokens.css の --bg・--bg-sidebar・--border と同じ
 test("窓の地の色（THEME_BACKGROUNDS）は tokens.css の --bg と同じ", () => {
   assert.equal(THEME_BACKGROUNDS.dark, cssVar(tokensCss, ":root", "--bg"));
   assert.equal(THEME_BACKGROUNDS.light, cssVar(tokensCss, ':root[data-theme="light"]', "--bg"));
+});
+
+test("面の 4 段と重ねの割合（THEME_SURFACES・THEME_FILLS）は tokens.css と同じ（ダーク・ライト）", () => {
+  const blocks = { dark: ":root", light: ':root[data-theme="light"]' } as const;
+  for (const theme of ["dark", "light"] as const) {
+    const selector = blocks[theme];
+    const surfaces = THEME_SURFACES[theme];
+    for (const [key, name] of [["sunken", "--bg-sunken"], ["bg", "--bg"], ["elev", "--bg-elev"], ["strong", "--bg-strong"], ["text", "--text"]] as const) {
+      assert.equal(surfaces[key], cssVar(tokensCss, selector, name), `${theme} ${name}`);
+    }
+    for (const level of ["subtle", "hover", "selected"] as const) {
+      const block = tokensCss.slice(tokensCss.indexOf(`${selector} {`));
+      const percent = block.match(new RegExp(`--fill-${level}:\\s*color-mix\\(in srgb, var\\(--text\\) ([\\d.]+)%, transparent\\)`))?.[1];
+      assert.equal(Number(percent) / 100, THEME_FILLS[theme][level], `${theme} --fill-${level}`);
+    }
+  }
 });
 
 test("上の帯（信号機ボタンの行）は描かない: 本物の画面ではどの画面でもその場所は地と同じ色で、区切りの線もない", () => {

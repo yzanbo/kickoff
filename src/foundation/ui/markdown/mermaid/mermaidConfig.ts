@@ -2,6 +2,7 @@ import type { MermaidConfig } from "mermaid";
 import type { AppliedTheme } from "@/foundation/ui/theme/appliedTheme";
 import { MERMAID_SAFE_CONFIG } from "@shared/foundation/mermaidResources";
 import { blendRgb, parseColor } from "@shared/foundation/theme/color";
+import { fillOver } from "@shared/foundation/theme/surfaces";
 
 /** 色分けに使う色（tokens.css の --chart-* の色から。円グラフ・マインドマップ・タイムラインなど） */
 const PALETTE_VARS = [
@@ -29,7 +30,7 @@ function mixColor(a: string, b: string, weight: number): string {
 
 /** 図の地の色（コードの欄と同じ色） */
 export function diagramBackground(): string {
-  return getComputedStyle(document.documentElement).getPropertyValue("--bg-sidebar").trim();
+  return getComputedStyle(document.documentElement).getPropertyValue("--bg-sunken").trim();
 }
 
 /**
@@ -41,8 +42,8 @@ export function mermaidConfig(theme: AppliedTheme): MermaidConfig {
   const dark = theme === "dark";
   const text = v("--text");
   const bg = diagramBackground();
-  // 図形の塗り（ライトでは地と同じ色になるので、白にする）
-  const node = dark ? v("--bg-hover") : v("--bg");
+  // 図形の塗り（ダークは図の地に札の重ねを重ねた色。ライトでは重ねると地に沈むので、白にする）
+  const node = dark ? fillOver("dark", "hover", bg) : v("--bg");
   const border = mixColor(text, node, 0.3);
   const line = v("--muted");
   const tint = mixColor(v("--accent-bright"), bg, 0.2);
@@ -80,7 +81,7 @@ export function mermaidConfig(theme: AppliedTheme): MermaidConfig {
       clusterBkg: mixColor(text, bg, 0.04),
       clusterBorder: border,
       edgeLabelBackground: bg,
-      noteBkgColor: v("--bg-active"),
+      noteBkgColor: v("--bg-strong"),
       noteTextColor: text,
       noteBorderColor: border,
       actorBkg: node,

@@ -6,11 +6,23 @@
    */
   color-scheme: dark;
   --bg: #141818; /* 画面の地 */
-  --bg-sidebar: #0f1313; /* サイドバーの地 */
+  /*
+   * 地は「面」と「重ね」に分ける。面は決まった色の 4 段（沈んだ地 → 地 → 浮いた地、と強い塗り）。
+   * 重ね（乗せたとき・選択中・札・見出しの帯）は決まった色を塗らず、文字の色を半透明で重ねる（どの面の上でも明るさの差がそろう。
+   * 決まった色だと、下の地によって差が見えたり見えなかったりする）。割合は、地の上での OKLCH の明るさの差が
+   * うっすら 0.03・乗せ 0.055・選択 0.10 になるようにテーマごとに決めた値（ライトは同じ差に多めの割合が要る）
+   */
+  --bg-sunken: #0f1313; /* 沈んだ地: サイドバーの囲い・タブの列・下の帯・コードのかたまり・一覧の欄 */
+  --bg-elev: #191f1f; /* 浮いた地: カード・チャット欄・浮く窓・ボタン */
+  --bg-strong: #3b4343; /* 強い塗り: 自分の吹き出し・スイッチの溝・番号の丸 */
+  --fill-subtle: color-mix(in srgb, var(--text) 3.5%, transparent); /* うっすら: カードの見出しの帯・固定の行・差分の空き行 */
+  --fill-hover: color-mix(in srgb, var(--text) 6%, transparent); /* 乗せたとき・キーボードのカーソル */
+  --fill-chip: var(--fill-hover); /* 札: 文の中のコード・kbd・バッジ・アイコンの四角 */
+  --fill-selected: color-mix(in srgb, var(--text) 11%, transparent); /* 選択中・組のボタンの選ばれた側・押している間 */
+  --bg-sidebar: var(--bg-sunken);
   --tab-strip-bg: color-mix(in srgb, #000 35%, var(--bg-sidebar)); /* パネルのタブの列の、表示中でないタブの地（TabBar.css） */
-  --bg-elev: #191f1f; /* カード・入力欄 */
   --bg-hover: #212727; /* 乗せたとき */
-  --bg-active: #3b4343; /* 自分の吹き出し・選択中 */
+  --bg-active: var(--bg-strong);
   --bg-row-active: var(--bg-hover); /* サイドバーの開いているチャットの行（ChatRow.css） */
   --border: #1e2626;
   --border-strong: #283131; /* 目立たせる枠 */
@@ -134,11 +146,14 @@
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23676c73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --bg: #ffffff;
   --accent-fg: var(--accent);
-  --bg-sidebar: #f2f4f6;
+  --bg-sunken: #f2f4f6;
+  --bg-elev: #f8f9fa;
+  --bg-strong: #e1e4e7;
+  --fill-subtle: color-mix(in srgb, var(--text) 4.5%, transparent);
+  --fill-hover: color-mix(in srgb, var(--text) 8.5%, transparent);
+  --fill-selected: color-mix(in srgb, var(--text) 14.5%, transparent);
   --tab-strip-bg: color-mix(in srgb, #000 5%, var(--bg-sidebar));
-  --bg-elev: #f8fafb;
   --bg-hover: #f0f2f4;
-  --bg-active: #e1e4e7;
   /* ライトの --bg-hover はサイドバーの地とほとんど同じ色で、開いているチャットの行が見分けられないので、選択中の地にする */
   --bg-row-active: var(--bg-active);
   --border: #e0e3e6;
@@ -195,7 +210,7 @@
  *   --progressive-omitted 段階に分けて描く一覧でまだ描いていない行の数（ui/ProgressiveRows.tsx。行の見積もり --progressive-row は一覧ごとの CSS で決める）
  *   --voice-level 音声モードの丸の広がり（マイクの音量 0〜1。VoiceModePanel.tsx）・--mic-level 音声入力の録音中の音量（0〜1。DictationButton.tsx の useMicLevel。初めの値は DictationButton.css）
  * 逆に、上の :root の値を getComputedStyle で読んでいるコードもある（名前を変えるときは一緒に直す）:
- *   mermaidConfig.ts（--text --bg --bg-sidebar --bg-hover --bg-elev --bg-active --muted --accent-bright --info --warn --ok --ng --dot-needs-input --chart-*）
+ *   mermaidConfig.ts（--text --bg --bg-sunken --bg-elev --bg-strong --muted --accent-bright --info --warn --ok --ng --dot-needs-input --chart-*）
  *   terminalTheme.ts・CodeEditor.tsx（--bg --text --mono）
  *   chat/visuals/visualTheme.ts（--bg --bg-elev --text --muted --border-strong --accent-fg --accent-text --ng --info --warn --child-depth-2 --child-depth-3 --mono --radius。AI が描いた図の --vis-* に渡す）
  */
