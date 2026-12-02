@@ -46,7 +46,7 @@
   }
 
   .prompt-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .prompt-jump {
@@ -110,6 +110,6 @@
   }
 
   .prompt-row.active {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 }

@@ -32,7 +32,7 @@
 
   .prompt-assist-option:hover {
     --pill-border: var(--border-strong);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .prompt-assist-option.is-picked {

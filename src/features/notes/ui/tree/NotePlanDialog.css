@@ -27,7 +27,7 @@
   }
 
   .note-plan-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .note-plan-row input {

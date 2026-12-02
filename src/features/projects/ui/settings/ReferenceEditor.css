@@ -40,7 +40,7 @@
   }
 
   .reference-item:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .reference-icon {

@@ -231,7 +231,7 @@
 
 .titlebar-toggle:hover {
   color: var(--text);
-  background: var(--bg-elev);
+  background: var(--fill-hover);
 }
 
 /* 信号機ボタンに合わせて線を少し細くする */

@@ -89,11 +89,11 @@
 
   .snippet-chip:hover {
     --pill-border: var(--border-strong);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .snippet-chip:active {
-    --pill-bg: var(--bg-active);
+    --pill-bg: var(--fill-selected);
   }
 
   /* ドラッグで並べ替えるときの入る位置の線（styles/state.css の data-drop。形は .snippet-chip の --drop-*） */

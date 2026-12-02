@@ -1,6 +1,7 @@
 /*
  * 1 つを選ぶボタンの組（Segmented）。data-size="sm" は一覧の上・カードの中に置く小さい組（余白と文字を詰める。横の余白・文字は使う所のクラスで上書きしてよい）。
- * 見出しの表示の切り替え（look="toggle"）は ui/view-toggle.css
+ * 見出しの表示の切り替え（look="toggle"）は ui/view-toggle.css。
+ * 溝はうっすらの重ね、選んでいる側は選択の重ね（浮いた地と影で持ち上げると、ダークでは溝より暗く・ライトでは明るくなり、テーマで逆に見えた）
  */
 .segmented {
   display: inline-grid;
@@ -9,7 +10,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius);
-  background: var(--bg-hover);
+  background: var(--fill-subtle);
 }
 
 .segmented button {
@@ -25,8 +26,7 @@
 
 .segmented button.active {
   color: var(--text);
-  background: var(--bg-elev);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  background: var(--fill-selected);
 }
 
 /* 押せない選択肢（理由は乗せたときの説明。Segmented の disabled） */

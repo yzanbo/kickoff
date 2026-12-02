@@ -23,7 +23,7 @@
   }
 
   .docker-service-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .docker-mark {
@@ -82,7 +82,7 @@
   }
 
   .docker-port:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .docker-service-actions {

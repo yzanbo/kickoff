@@ -41,7 +41,7 @@
 
   .github-filter-chip:hover,
   .github-filter-clear:hover {
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
     --pill-fg: var(--text);
   }
 

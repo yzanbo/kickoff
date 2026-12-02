@@ -11,23 +11,23 @@
        * 起動直後の地の色と骨組み: 地の色に、サイドバーの欄（保存した幅・閉じていれば出さない）と下の帯だけを描く（文字・行の形・動く光は描かない。幅 720px 以下は下の @media）。
        * 上の帯（信号機ボタンの行の 44px）は、本物の画面ではどの画面でも地と同じ色で、区切りの線もないので描かない（地と少し違う色の面にすると、
        * React が描いた瞬間に帯の色だけが消えてちらつく）。React が描いたら #root の中身ごと置き換わる。色は foundation/ui/styles/tokens.css の
-       * --bg・--bg-sidebar・--border と同じ値、幅の境目は features/sidebar/ui/Sidebar.css と同じ 720px（src/app/renderer/bootScript.test.ts で確かめる）
+       * --bg・--bg-sunken・--border と同じ値、幅の境目は features/sidebar/ui/Sidebar.css と同じ 720px（src/app/renderer/bootScript.test.ts で確かめる）
        */
-      :root { --boot-bg: #141818; --boot-sidebar: #0f1313; --boot-line: #1e2626; }
-      :root[data-theme="light"] { --boot-bg: #ffffff; --boot-sidebar: #f2f4f6; --boot-line: #e0e3e6; }
+      :root { --boot-bg: #141818; --boot-sunken: #0f1313; --boot-line: #1e2626; }
+      :root[data-theme="light"] { --boot-bg: #ffffff; --boot-sunken: #f2f4f6; --boot-line: #e0e3e6; }
       html, body { margin: 0; background: var(--boot-bg); }
       .boot-shell { position: fixed; inset: 0; display: flex; align-items: flex-start; pointer-events: none; }
       /*
        * サイドバーは中身の囲い（features/sidebar/ui/Sidebar.css の .sidebar-body）だけを描く: 上は 39px、左は 6px（--gutter）、下は 6px（--gutter）、
        * 幅は欄の幅から左の 6px を引く。角は tokens.css の --radius
        */
-      .boot-sidebar { flex: none; box-sizing: border-box; width: calc(var(--boot-sidebar-w, 294px) - 6px); height: calc(100% - 45px); margin: 39px 0 0 6px; border: 1px solid var(--boot-line); border-radius: 8px; background: var(--boot-sidebar); }
+      .boot-sidebar { flex: none; box-sizing: border-box; width: calc(var(--boot-sidebar-w, 294px) - 6px); height: calc(100% - 45px); margin: 39px 0 0 6px; border: 1px solid var(--boot-line); border-radius: 8px; background: var(--boot-sunken); }
       /*
        * 下の帯（shell/footer/AppFooter.css の .app-footer。格子の列いっぱい = サイドバーの下も通る）: 出す設定（kickoff:footer-mode が show）なら、
        * いちばん下に横幅いっぱい・24px・上に区切りの線で描き、サイドバーはその上で終わる。サイドバーを閉じていても同じ。
        * 下端に寄せたときだけ出す hover は本物でも透明で格子の行を取らず、非表示 hide は出さないので、描かずにサイドバーを下まで
        */
-      .boot-footer { position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; height: 24px; border-top: 1px solid var(--boot-line); background: var(--boot-sidebar); }
+      .boot-footer { position: absolute; right: 0; bottom: 0; left: 0; box-sizing: border-box; height: 24px; border-top: 1px solid var(--boot-line); background: var(--boot-sunken); }
       :root:not([data-boot-footer="hover"], [data-boot-footer="hide"]) .boot-sidebar { height: calc(100% - 24px - 45px); }
       :root[data-boot-footer="hover"] .boot-footer,
       :root[data-boot-footer="hide"] .boot-footer { display: none; }

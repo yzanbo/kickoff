@@ -3,7 +3,7 @@
   .ci-branch {
     padding: 0 4px;
     border-radius: var(--radius-sm);
-    background: var(--bg-hover);
+    background: var(--fill-chip);
     font-size: var(--fs-11);
   }
 

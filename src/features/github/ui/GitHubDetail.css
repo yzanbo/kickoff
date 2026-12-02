@@ -48,7 +48,7 @@
   .github-commit-list code {
     padding: 1px 5px;
     border-radius: var(--radius-sm);
-    background: var(--bg-hover);
+    background: var(--fill-chip);
     font-family: var(--mono);
     font-size: var(--fs-11);
   }

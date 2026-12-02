@@ -21,7 +21,7 @@
 
   .activity-line:hover,
   .activity-call:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* 誰が（「メインエージェント」が切れずに入る幅） */
@@ -244,7 +244,7 @@
     display: flex;
     gap: 2px;
     padding-left: 12px;
-    background: linear-gradient(to right, transparent, var(--bg-hover) 12px);
+    background: linear-gradient(to right, transparent, var(--fill-hover) 12px), linear-gradient(to right, transparent, var(--bg) 12px);
     transform: translateY(-50%);
     opacity: 0;
     pointer-events: none;
@@ -263,6 +263,6 @@
   /* ボタンに乗せている間も、行は乗せたときの地のまま */
 
   .activity-head:hover > .activity-line {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 }

@@ -43,6 +43,6 @@
   }
 
   .github-linked-pull:hover {
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 }

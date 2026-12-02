@@ -41,7 +41,7 @@
     font-weight: 700;
     line-height: calc(13px * var(--chat-scale, 1));
     color: var(--text);
-    background: var(--bg-active);
+    background: var(--bg-strong);
   }
 
   .attach-peek-file {
@@ -54,7 +54,7 @@
     border-radius: var(--radius-sm);
     font-size: var(--chat-fs-11);
     color: var(--muted);
-    background: var(--bg-hover);
+    background: var(--fill-chip);
   }
 
   .attach-peek-file-name {

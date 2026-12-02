@@ -75,7 +75,7 @@ test("mermaidPage: 描く途中で外を読む書き方の図は、Mermaid を�
 test("visualPage: SVG・HTML はパソコンと同じページに CSP とスマホの配色", () => {
   const svg = visualPage("svg", "<svg/>");
   assert.ok(svg.includes(`content="${VISUAL_FRAME_CSP}"`));
-  assert.match(svg, /--vis-bg: #1b1f20;/);
+  assert.match(svg, /--vis-bg: #141818;/);
   assert.match(svg, /ReactNativeWebView/);
 });
 

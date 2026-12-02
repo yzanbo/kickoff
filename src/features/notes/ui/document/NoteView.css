@@ -47,7 +47,7 @@
   .note-title:hover,
   .note-title:focus {
     outline: none;
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* 題名の後ろの拡張子（書き換えられない。名前を変えても同じ拡張子を付け直す）。並びの間（8px）と題名の右の余白（4px）を打ち消して、題名の文字に続ける */

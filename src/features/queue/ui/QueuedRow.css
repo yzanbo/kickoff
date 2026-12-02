@@ -10,7 +10,7 @@
   }
 
   .queued-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /*
@@ -169,7 +169,7 @@
 
   .queued-relay-tag {
     flex: none;
-    --tag-bg: var(--bg-hover);
+    --tag-bg: var(--fill-chip);
     font-size: var(--fs-11);
     line-height: 16px;
     white-space: nowrap;

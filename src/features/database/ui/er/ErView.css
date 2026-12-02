@@ -97,7 +97,7 @@
     --xy-background-color: var(--bg);
     --xy-minimap-background-color: var(--bg-elev);
     --xy-controls-button-background-color: var(--bg-elev);
-    --xy-controls-button-background-color-hover: var(--bg-hover);
+    --xy-controls-button-background-color-hover: color-mix(in srgb, var(--text) var(--fill-hover-amount), var(--bg-elev));
     --xy-controls-button-color: var(--text);
     --xy-controls-button-border-color: var(--border);
   }
@@ -138,7 +138,7 @@
     height: 30px;
     padding: 0 10px;
     border-bottom: 1px solid var(--border);
-    background: var(--bg-hover);
+    background: var(--fill-subtle);
   }
 
   .db-er-node.view .db-er-node-head {

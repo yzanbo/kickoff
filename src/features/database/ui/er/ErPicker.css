@@ -50,7 +50,7 @@
   }
 
   .db-er-picker-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .db-er-picker-over {

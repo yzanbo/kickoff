@@ -56,7 +56,7 @@
   .draft-card:hover,
   .draft-card.selected:hover {
     border-color: var(--border-strong);
-    background: var(--bg-hover);
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }
 
   .draft-card-head {
@@ -98,7 +98,7 @@
   /* 複数選んだ行（BoardShell.css。同じ詳細度）でも乗せたときの地にする */
   .list-row:hover,
   .list-row.multi-selected:hover {
-    background: var(--bg-elev);
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }
 
   /* リストの行はいつも 1 行: 名前の後ろに作業場所・状態を並べ、狭ければ名前から省く */
@@ -124,7 +124,7 @@
   }
 
   .list-row:hover {
-    --slot-ring: var(--bg-elev);
+    --slot-ring: color-mix(in srgb, var(--text) var(--fill-hover-amount), var(--bg));
   }
 
   /* 行の右端の日時（作成日・最終更新。表示項目で出すものだけ） */

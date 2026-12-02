@@ -40,7 +40,7 @@
 
   .queue-mode button.active {
     color: var(--text);
-    background: var(--bg-active);
+    background: var(--fill-selected);
   }
 
   /*

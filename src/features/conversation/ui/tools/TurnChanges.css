@@ -51,7 +51,7 @@
   }
 
   button.turn-change-file:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .turn-change-name {

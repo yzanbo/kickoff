@@ -34,7 +34,7 @@
   }
 
   .github-picked-remove:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
     color: inherit;
   }
 }

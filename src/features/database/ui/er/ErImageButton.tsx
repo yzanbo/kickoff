@@ -2,6 +2,8 @@ import { useReactFlow } from "@xyflow/react";
 import { ImageDown } from "lucide-react";
 import { useRef } from "react";
 import { safeNoteName } from "@shared/notes/names";
+import { fillOver } from "@shared/foundation/theme/surfaces";
+import { readAppliedTheme } from "@/foundation/ui/theme/appliedTheme";
 import { downloadBlob, downloadText } from "@/foundation/ui/lib/download";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -17,10 +19,12 @@ const PNG_SCALE = 2;
 function colorsOf(el: Element): ErSvgColors {
   const style = getComputedStyle(el);
   const v = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  const box = v("--bg-elev", "#ffffff");
   return {
     background: v("--bg", "#ffffff"),
-    box: v("--bg-elev", "#ffffff"),
-    head: v("--bg-hover", "#f0f0f0"),
+    box,
+    // 画面の箱の見出しの帯（--fill-subtle の重ね）と同じ色を、画像では不透明な色にして描く
+    head: fillOver(readAppliedTheme(), "subtle", box),
     border: v("--border-strong", "#cccccc"),
     text: v("--text", "#111111"),
     muted: v("--muted", "#777777"),

@@ -46,7 +46,7 @@
   }
 
   button.db-grid-col:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .db-grid-col-name {
@@ -91,7 +91,7 @@
   }
 
   .db-grid-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .db-grid-index {

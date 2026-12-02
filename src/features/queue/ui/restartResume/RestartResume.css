@@ -86,7 +86,7 @@
   }
 
   .restart-resume-toggle:hover {
-    background: var(--bg-hover);
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }
 
   .restart-resume-chevron {
@@ -166,7 +166,7 @@
   .restart-resume-moment.prompt {
     padding: 6px 10px;
     border-radius: var(--radius-sm);
-    background: var(--bg-hover);
+    background: var(--bg-strong);
   }
 
   .restart-resume-moment.tool {

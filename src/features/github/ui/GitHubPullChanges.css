@@ -64,7 +64,7 @@
   }
 
   .github-file-head:hover {
-    background: var(--bg-hover);
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }
 
   .github-file-head[aria-expanded="true"] {

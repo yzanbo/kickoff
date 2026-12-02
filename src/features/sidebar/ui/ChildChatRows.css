@@ -22,7 +22,7 @@
 
   .chat-children-toggle:hover {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .chat-children-count {

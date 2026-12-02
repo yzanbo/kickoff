@@ -34,7 +34,7 @@
 
   .chat-show-toggle button.active {
     color: var(--text);
-    background: var(--bg-active);
+    background: var(--fill-selected);
   }
 
   /* 狭い見出しでは文字を隠してアイコンだけ（説明はマウスを乗せたときに出る） */
@@ -96,13 +96,13 @@
 
   .activity-chip:hover {
     --pill-fg: var(--text);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .activity-chip.active {
     --pill-border: var(--border-strong);
     --pill-fg: var(--text);
-    --pill-bg: var(--bg-active);
+    --pill-bg: var(--fill-selected);
   }
 
   .activity-chip .agent-dot {
@@ -219,7 +219,7 @@
 
   .activity-expand:hover {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .activity-expand[aria-expanded="true"] .tool-chevron {

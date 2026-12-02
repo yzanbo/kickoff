@@ -48,7 +48,7 @@
   }
 
   .suggest-item.active {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .suggest-name {

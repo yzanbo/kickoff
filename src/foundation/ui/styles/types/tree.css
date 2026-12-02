@@ -93,7 +93,7 @@
 
 .tree-view .tree-row[data-sticky] {
   z-index: max(2, calc(20 - var(--depth, 0)));
-  background: var(--bg-sidebar);
+  background: var(--bg-sunken);
   transform: translateY(
     clamp(
       0px,
@@ -104,10 +104,10 @@
 }
 
 .tree-view .tree-row[data-sticky]:hover {
-  background: var(--bg-hover);
+  background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
 }
 
 .tree-view .tree-row[data-sticky].selected {
-  background: var(--bg-active);
+  background-image: linear-gradient(var(--fill-selected), var(--fill-selected));
 }
 

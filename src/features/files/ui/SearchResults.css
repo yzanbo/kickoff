@@ -38,7 +38,7 @@
     font-size: var(--fs-11);
     font-weight: 600;
     color: var(--text);
-    background: var(--bg-active);
+    background: var(--bg-strong);
   }
 
   .change-files {

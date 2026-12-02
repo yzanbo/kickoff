@@ -88,7 +88,7 @@
   }
 
   .todo-group-toggle:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .todo-group-toggle svg {

@@ -58,7 +58,7 @@
   }
 
   .ports-port:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .ports-command {

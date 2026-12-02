@@ -146,7 +146,7 @@
   }
 
   .voice-mode-action:hover {
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .voice-mode-end {

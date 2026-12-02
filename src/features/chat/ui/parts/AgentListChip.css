@@ -19,7 +19,7 @@
   }
 
   .agent-list-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .agent-list-row.archived {
@@ -65,7 +65,7 @@
   }
 
   .agent-list-archive-all:hover:not(:disabled) {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .agent-list-archive-all:disabled {

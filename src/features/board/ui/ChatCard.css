@@ -83,7 +83,7 @@
   .board-card:hover,
   .board-card.multi-selected:hover {
     border-color: var(--border-strong);
-    background: var(--bg-hover);
+    background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }
 
   /* カードの名前の行: 左に状態の印（サイドバーの行と同じ StatusSlot）、右に名前（2 行まで） */
@@ -111,7 +111,7 @@
   }
 
   .board-card:hover {
-    --slot-ring: var(--bg-hover);
+    --slot-ring: color-mix(in srgb, var(--text) var(--fill-hover-amount), var(--bg-elev));
   }
 
   .card-title {
@@ -216,6 +216,6 @@
 
   .draft-card.selected {
     border-color: var(--accent);
-    background: var(--bg-hover);
+    background: linear-gradient(var(--fill-selected), var(--fill-selected)), var(--bg-elev);
   }
 }

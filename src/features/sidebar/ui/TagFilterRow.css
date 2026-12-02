@@ -27,7 +27,7 @@
 
   .tag-filter-pill:hover {
     --pill-fg: var(--text);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .tag-filter-pill.untagged {

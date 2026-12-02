@@ -121,7 +121,7 @@
   }
 
   .empty-state-project:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .empty-state-project-name {

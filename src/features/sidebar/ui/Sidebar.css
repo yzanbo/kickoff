@@ -54,7 +54,7 @@
     flex-direction: column;
     min-height: 0;
     border-right: 1px solid var(--border);
-    background: var(--bg-sidebar);
+    background: var(--bg-sunken);
   }
 
   .sidebar-header {
@@ -144,7 +144,14 @@
   .nav-row:hover,
   .nav-row.active {
     color: var(--text);
-    background: var(--bg-elev);
+  }
+
+  .nav-row:hover {
+    background: var(--fill-hover);
+  }
+
+  .nav-row.active {
+    background: var(--fill-selected);
   }
 
   .nav-row kbd {

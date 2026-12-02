@@ -77,7 +77,7 @@
 
   .head-chip:hover:not(:disabled),
   .head-chip.active {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   /* ほかの設定で値が決まっていて押せないとき（要対応がオフのときの出し方・並べ方と、「プロジェクト内の上に」の並べ方）。隠さず薄くする */

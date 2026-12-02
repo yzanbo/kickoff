@@ -42,7 +42,7 @@
 
   .composer-chip:hover,
   .composer-chip.open {
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   /*
@@ -62,7 +62,7 @@
 
   .composer-chip:hover,
   .composer-chip.open {
-    --slot-ring: var(--bg-hover);
+    --slot-ring: color-mix(in srgb, var(--text) var(--fill-hover-amount), var(--bg-elev));
   }
 
   .chip-running {

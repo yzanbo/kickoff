@@ -50,7 +50,7 @@
 }
 
 .menu button:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 /* 押せない項目（MenuItem の disabled。理由は乗せたときの説明に） */
@@ -68,7 +68,7 @@
 }
 
 :where(:root:not([data-modality="pointer"])) .menu button:focus-visible {
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 .menu button.danger {
@@ -95,7 +95,7 @@
 }
 
 .menu .menu-submenu.open {
-  background: var(--bg-hover);
+  background: var(--fill-hover);
 }
 
 /* 子のメニューを開く項目の右に添える、いまの様子（「表示するグループ」の「2 件を隠し中」など） */

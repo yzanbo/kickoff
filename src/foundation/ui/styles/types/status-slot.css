@@ -56,7 +56,7 @@
 /* 回答待ちの！の縁は、緑の点の縁と同じ置き場所の地の色 --slot-ring */
 
 .status-slot svg {
-  stroke: var(--slot-ring, var(--bg-sidebar));
+  stroke: var(--slot-ring, var(--bg-sunken));
 }
 
 /*
@@ -70,7 +70,7 @@
   right: 0;
   width: 7px;
   height: 7px;
-  border: 1.5px solid var(--slot-ring, var(--bg-sidebar));
+  border: 1.5px solid var(--slot-ring, var(--bg-sunken));
   border-radius: 50%;
   background: var(--dot-unread);
 }

@@ -25,7 +25,7 @@
   .option-button:hover:not(:disabled),
   .option-button.open {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .option-button:disabled {

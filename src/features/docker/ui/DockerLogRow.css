@@ -11,7 +11,7 @@
   }
 
   .docker-log-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .docker-logs-body.is-nowrap .docker-log-row {
@@ -62,7 +62,7 @@
     margin: 2px 0 4px;
     padding: 6px 8px;
     border-radius: var(--radius-sm);
-    background: var(--bg-elev);
+    background: var(--bg-sunken);
     font: inherit;
     white-space: pre;
     overflow-x: auto;

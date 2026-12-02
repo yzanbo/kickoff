@@ -51,7 +51,7 @@
   }
 
   .note-chip-row:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .note-chip-row svg {
@@ -121,7 +121,7 @@
   }
 
   .note-chip-section-head:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .note-chip-section-name {

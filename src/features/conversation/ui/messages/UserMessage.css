@@ -7,7 +7,7 @@
     /* 右上だけ角を立てる */
     border-radius: var(--radius) 2px var(--radius) var(--radius);
     white-space: pre-wrap;
-    background: var(--bg-active);
+    background: var(--bg-strong);
   }
 
   .bubble-attachments {

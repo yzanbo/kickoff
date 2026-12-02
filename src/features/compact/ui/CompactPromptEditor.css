@@ -26,7 +26,7 @@
   }
 
   .context-pre-compact-toggle:hover {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .context-pre-compact-label {

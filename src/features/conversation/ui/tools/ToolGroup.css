@@ -23,7 +23,7 @@
   .tool-group > summary:hover,
   .tool-group[open] > summary {
     color: var(--text);
-    background: var(--bg-elev);
+    background: var(--fill-hover);
   }
 
   /* 実行中のツールは、文字の上を光が流れる */

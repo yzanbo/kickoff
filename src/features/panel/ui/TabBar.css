@@ -37,7 +37,7 @@
 
   .panel-bar-buttons .icon-button:hover {
     color: var(--text);
-    background: var(--bg-elev);
+    background: var(--fill-hover);
   }
 
   /* 閉じる・横幅いっぱい（タブの列の左端。タブの並びだけが横にスクロールするので、いつも見える） */
@@ -71,7 +71,7 @@
 
   .panel-control:hover:not(:disabled) {
     color: var(--text);
-    background: var(--bg-elev);
+    background: var(--fill-hover);
   }
 
   /* 押せないとき（画面が狭くて横幅いっぱいを元の幅に戻せない）も隠さず、薄くする */
@@ -116,7 +116,7 @@
   /* 暗い地は外側のパネルだけ（右の欄のタブの列は画面と同じ地のまま。AgentSplit.css が --panel-tabs-bg を入れる） */
 
   .panel-tabs {
-    background: var(--panel-tabs-bg, var(--tab-strip-bg));
+    background: var(--panel-tabs-bg, var(--bg-sunken));
   }
 
   /*
@@ -125,7 +125,7 @@
    */
 
   :where(.agent-panel) .panel-tabs .panel-tab:not(.active, :hover) {
-    background: var(--tab-strip-bg);
+    background: var(--bg-sunken);
   }
 
   /*
@@ -201,7 +201,7 @@
 
   .panel-split-button:hover,
   .panel-split-button:has(.panel-open-with[aria-expanded="true"]) {
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .panel-split-button .icon-button,

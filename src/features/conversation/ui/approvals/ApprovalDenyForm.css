@@ -12,7 +12,7 @@
     padding: 6px 8px 6px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--bg-elev);
+    background: var(--bg);
   }
 
   .reply-field.approval-deny-field:focus-within {

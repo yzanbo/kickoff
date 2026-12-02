@@ -59,7 +59,7 @@
 
   button.subagent-children:hover {
     --pill-fg: var(--text);
-    --pill-bg: var(--bg-hover);
+    --pill-bg: var(--fill-hover);
   }
 
   .subagent-children-dots {
@@ -138,7 +138,7 @@
 
   .subagent-child-row:hover {
     color: var(--text);
-    background: var(--bg-hover);
+    background: var(--fill-hover);
   }
 
   .subagent-child-row .agent-icon {
