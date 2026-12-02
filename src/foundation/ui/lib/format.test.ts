@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { baseName, formatBadgeCount, formatTokens, splitPath } from "./format";
+import { afterName, baseName, formatBadgeCount, formatTokens, splitPath } from "./format";
 
 test("baseName: パスの最後の名前（split(\"/\").pop() と同じ結果）", () => {
   for (const path of ["/Users/me/app/src/index.ts", "src/index.ts", "index.ts", "", "/a/b/", "/Users/me/kickoff-worktrees/feature"]) {
@@ -32,4 +32,11 @@ test("formatBadgeCount: 99 まではそのまま、100 以上は 99+", () => {
   assert.equal(formatBadgeCount(0), "0");
   assert.equal(formatBadgeCount(99), "99");
   assert.equal(formatBadgeCount(100), "99+");
+});
+
+test("afterName: 欧文で終わる名前のあとだけ空白を入れる", () => {
+  assert.equal(afterName("全 GitHub", "を開く"), "全 GitHub を開く");
+  assert.equal(afterName("全ノート", "を開く"), "全ノートを開く");
+  assert.equal(afterName("既定のブラウザ（Safari）", "で開く"), "既定のブラウザ（Safari）で開く");
+  assert.equal(afterName("Safari", "で開く"), "Safari で開く");
 });

@@ -3,6 +3,7 @@ import { choice, defineSettings, family, flag, json, number, text } from "@/foun
 import { GITHUB_MERGE_METHODS } from "@shared/github/types";
 import { DEFAULT_GITHUB_FILTERS, parseGitHubFilters } from "./githubFilters";
 import { EMPTY_REVIEW_DRAFT, isEmptyReviewDraft, parseReviewDraft } from "./githubReviewDraft";
+import { ALL_GITHUB_KINDS } from "./allGitHubKinds";
 
 export const storage = defineSettings("github", {
   /** GitHub の画面で開いている issue・PR（プロジェクトごと。「issue:12」「pr:5」の形。右サイドバーとチャットの右の欄で同じ値） */
@@ -34,4 +35,11 @@ export const storage = defineSettings("github", {
   ciListWidth: number(380),
   /** CI の画面の左の一覧を隠しているか（どのプロジェクトでも同じ。一覧と中身を切り替える狭い所では効かない） */
   ciListHidden: flag(false),
+  /** 全 GitHub の画面で見ている種類（issue・PR・CI） */
+  allKind: choice(ALL_GITHUB_KINDS, "issue"),
+  /** 全 GitHub の画面で開いているもの（キーは種類。値は allGitHubModel の「プロジェクト:番号」「プロジェクト:実行[:ジョブ]」。プロジェクトの GitHub・CI の画面とは別に覚える） */
+  allSelected: family(text(), { ids: true }),
+  /** 全 GitHub の画面の左の欄の並びの幅と、隠しているか（右サイドバーの GitHub より広く使うので別に覚える） */
+  allListWidth: number(420),
+  allListHidden: flag(false),
 });

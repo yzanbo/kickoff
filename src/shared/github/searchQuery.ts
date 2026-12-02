@@ -50,6 +50,28 @@ export function githubSearchQuery(repo: string, f: GitHubListFilter): string {
   return [`repo:${repo}`, f.kind === "issue" ? "is:issue" : "is:pr", ...qualifiers(f), `sort:${f.sort}-desc`, f.text.trim()].filter(Boolean).join(" ");
 }
 
+/** 全 GitHub の「自分に関わるもの」の検索の文 1 つの長さの上限（GitHub は長い文も受けるが、上限が決まっていないので控えめに分ける） */
+export const MINE_QUERY_MAX_LENGTH = 1000;
+
+/**
+ * 全 GitHub の「自分に関わるもの」（その種類の mineFiltersFor のどれか・開いているもの・更新が新しい順）の検索の文。repos（同じアカウントで聞く連携先）を
+ * (repo:a OR repo:b …) にまとめ、文が max を超えるならいくつかの文に分ける（1 つのリポジトリで超えても、その 1 つで 1 文）。
+ * ISSUE_ADVANCED では repo:a repo:b と並べると「どちらも」になり何も当たらないので、OR でつなぐ
+ */
+export function githubMineQueries(repos: readonly string[], kind: GitHubKind, max = MINE_QUERY_MAX_LENGTH): string[] {
+  const mine = `(${mineFiltersFor(kind)
+    .map((m) => MINE_QUALIFIERS[m])
+    .join(" OR ")})`;
+  const queryOf = (chunk: string[]) => [anyOf("repo", chunk), kind === "issue" ? "is:issue" : "is:pr", "is:open", mine, "sort:updated-desc"].join(" ");
+  const chunks: string[][] = [];
+  for (const repo of repos) {
+    const last = chunks.at(-1);
+    if (last && queryOf([...last, repo]).length <= max) last.push(repo);
+    else chunks.push([repo]);
+  }
+  return chunks.map(queryOf);
+}
+
 /** 絞り込み → 検索の欄に出す文（リポジトリ・種類は出さず、並べ方は既定から変えたときだけ。札を変えると欄の文も変わる） */
 export function githubSearchText(f: GitHubListFilter): string {
   return [...qualifiers(f), f.sort === "updated" ? "" : `sort:${f.sort}-desc`, f.text.trim()].filter(Boolean).join(" ");

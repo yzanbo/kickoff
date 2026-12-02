@@ -21,6 +21,7 @@ import { macosDockerEngine } from "@/features/docker/core/macosEngine";
 import type { BranchPullRequest, MergedPullRequest } from "@/features/github/core/pulls";
 import type { GraphqlVars, RestResponse, WriteMethod } from "@/features/github/core/ghApi";
 import { readGitHubRemotes, type GitHubTarget } from "@/features/github/core/target";
+import { currentGitHubAccount } from "@/features/github/core/account";
 import type { PushResult } from "@/features/devices/core/push";
 import type { Notice } from "@shared/foundation/ipc/notifications";
 import type { FetchedImage } from "@/features/remoteImages/core/fetchImage";
@@ -72,9 +73,12 @@ export function testFakes(dataDir: string) {
     // GitHub の画面: 連携先と GitHub の答えは偽物（graphql / rest / pages を差し替える。聞いたものは calls に残る）
     ghFake: {
       target: { host: "github.com", repo: "o/r", headOwner: "o" } as GitHubTarget | null,
+      /** プロジェクトフォルダごとの連携先（書いたフォルダはこちら。ほかは target） */
+      targets: {} as Record<string, GitHubTarget | null>,
       /** GitHub の remote の一覧（null なら本物の git remote -v を読む） */
       remotes: null as GitHubRemote[] | null,
-      calls: [] as { kind: "graphql" | "rest" | "pages" | "send" | "cli"; detail: string; vars?: GraphqlVars; etag?: string | null; method?: WriteMethod; body?: unknown }[],
+      /** 聞いたもの（account は聞いたときのアカウントの文脈。選んでいなければ null） */
+      calls: [] as { kind: "graphql" | "rest" | "pages" | "send" | "cli"; detail: string; vars?: GraphqlVars; etag?: string | null; method?: WriteMethod; body?: unknown; account?: string | null }[],
       graphql: (_query: string, _vars: GraphqlVars): unknown => {
         throw new Error("GitHub の偽物に答えがありません");
       },
@@ -214,11 +218,11 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
     },
     github: {
       service: {
-        resolveTarget: async () => f.ghFake.target,
+        resolveTarget: async (repo) => (repo in f.ghFake.targets ? f.ghFake.targets[repo] : f.ghFake.target),
         remotes: async (repo) => f.ghFake.remotes ?? (await readGitHubRemotes(repo)).remotes,
         api: () => ({
           graphql: async <T,>(query: string, vars: GraphqlVars) => {
-            f.ghFake.calls.push({ kind: "graphql", detail: query, vars });
+            f.ghFake.calls.push({ kind: "graphql", detail: query, vars, account: currentGitHubAccount() });
             return f.ghFake.graphql(query, vars) as T;
           },
           rest: async (path, o = {}) => {

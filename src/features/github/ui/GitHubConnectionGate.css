@@ -12,4 +12,22 @@
   .github-tab-loading {
     padding: 16px var(--gutter);
   }
+
+  /* 全 GitHub の画面の欄の中（見出しの名前と同じ段から、文を縦に並べる） */
+
+  .github-gate-compact {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+    padding: 4px 12px 8px 28px;
+  }
+
+  .github-gate-compact.github-tab-loading {
+    padding: 4px 12px 8px 28px;
+  }
+
+  .github-gate-compact p {
+    margin: 0;
+  }
 }

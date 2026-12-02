@@ -25,6 +25,14 @@ export const SEARCH_QUERY = `query($q: String!, $first: Int!, $after: String) {
   }
 }`;
 
+/** 全 GitHub の「自分に関わるもの」（いくつものリポジトリをまとめた検索。どのリポジトリのものかも読む。q は @shared/github/searchQuery の githubMineQueries） */
+export const MINE_SEARCH_QUERY = `query($q: String!, $first: Int!) {
+  search(query: $q, type: ISSUE_ADVANCED, first: $first) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ${ITEM_FIELDS} ... on Issue { repository { nameWithOwner } } ... on PullRequest { repository { nameWithOwner } } }
+  }
+}`;
+
 /** 絞り込みの候補（ラベル・開いているマイルストーン・担当にできる人）と、使っているアカウント */
 export const META_QUERY = `query($owner: String!, $name: String!) {
   viewer { login }

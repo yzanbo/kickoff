@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitHubListFilter } from "./types";
-import { defaultGitHubFilter, githubSearchQuery, githubSearchText, mineFiltersFor, parseGitHubSearchText, searchValue } from "./searchQuery";
+import { defaultGitHubFilter, githubMineQueries, githubSearchQuery, githubSearchText, mineFiltersFor, parseGitHubSearchText, searchValue } from "./searchQuery";
 
 test("githubSearchQuery: 既定は開いているもの・更新が新しい順", () => {
   assert.equal(githubSearchQuery("o/r", defaultGitHubFilter("issue")), "repo:o/r is:issue is:open sort:updated-desc");
@@ -20,6 +20,20 @@ test("githubSearchQuery: 状態・自分・ラベル・担当・マイルスト�
   // issue にレビュー依頼はないので付けない。merged も issue にはない
   assert.equal(githubSearchQuery("o/r", issue), 'repo:o/r is:issue assignee:alice milestone:"v1.0 リリース" sort:updated-desc');
   assert.equal(githubSearchQuery("o/r", { ...defaultGitHubFilter("issue"), state: "merged" }), "repo:o/r is:issue sort:updated-desc");
+});
+
+test("githubMineQueries: 連携先を OR でまとめ、その種類の「自分」のどれか・開いているもの・更新が新しい順。長ければ分ける", () => {
+  assert.deepEqual(githubMineQueries(["o/a"], "issue"), ["repo:o/a is:issue is:open (assignee:@me OR author:@me OR mentions:@me) sort:updated-desc"]);
+  assert.deepEqual(githubMineQueries(["o/a", "o/b"], "pr"), ["(repo:o/a OR repo:o/b) is:pr is:open (author:@me OR review-requested:@me OR assignee:@me OR mentions:@me) sort:updated-desc"]);
+  assert.deepEqual(githubMineQueries([], "pr"), []);
+  // 上限に収まるところで分ける（並びは保つ）。1 つで上限を超えても、その 1 つで 1 文
+  const one = githubMineQueries(["o/a"], "issue")[0].length;
+  const split = githubMineQueries(["o/a", "o/b", "o/c"], "issue", one + " OR repo:o/b".length + 2);
+  assert.deepEqual(
+    split.map((q) => q.split(" is:")[0]),
+    ["(repo:o/a OR repo:o/b)", "repo:o/c"],
+  );
+  assert.equal(githubMineQueries(["o/a", "o/b"], "issue", 10).length, 2);
 });
 
 test("searchValue・mineFiltersFor", () => {

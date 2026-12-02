@@ -2,6 +2,7 @@
 // Kickoff のブラウザが使えるか（プロジェクトが分かる画面か）・入っているブラウザから、開く所と、選択肢・文言を決める
 import { DEFAULT_BROWSER, DEFAULT_BROWSER_LABEL, EXTERNAL_BROWSERS, externalBrowserOf, type ExternalBrowserId, type ExternalBrowserSetting } from "@shared/foundation/ipc";
 import type { AppSettings } from "@shared/foundation/contract/settings";
+import { afterName } from "@/foundation/ui/lib/format";
 
 /** リンクの出どころ: text = 外から来た文（返答・ノート・GitHub の本文・HTML の文書。確認の画面を出す）/ app = Kickoff が作った URL（確認しない） */
 export type LinkOrigin = "text" | "app";
@@ -55,7 +56,7 @@ export function destinationLabel(dest: LinkDestination, defaultName: string | nu
 }
 
 /** 「〜で開く」（欧文の名前のあとは空白を入れる: 「Safari で開く」「既定のブラウザ（Safari）で開く」） */
-export const openWith = (name: string): string => (/[A-Za-z]$/.test(name) ? `${name} で開く` : `${name}で開く`);
+export const openWith = (name: string): string => afterName(name, "で開く");
 
 /** 確認の画面の「開く」のボタン（「Kickoff のブラウザで開く」「既定のブラウザで開く」「Safari で開く」。押し間違えてもどこで開くかが分かるように） */
 export function openButtonLabel(dest: LinkDestination): string {

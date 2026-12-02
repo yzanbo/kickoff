@@ -91,6 +91,30 @@ export interface GitHubItemPage {
   fetched_at: string;
 }
 
+/** 全 GitHub の「自分に関わるもの」の 1 件（どのプロジェクトの連携先のものか。同じリポジトリのプロジェクトがいくつもあれば、渡した並びの先のもの） */
+export interface GitHubMineItem {
+  project_id: number;
+  /** 連携先のリポジトリ（「持ち主/名前」） */
+  repo: string;
+  item: GitHubItem;
+}
+
+/** 聞けなかったプロジェクト（同じアカウントでまとめて聞いたもの）と、その理由 */
+export interface GitHubMineFailure {
+  project_ids: number[];
+  message: string;
+}
+
+/** 全 GitHub の「自分に関わるもの」（更新が新しい順） */
+export interface GitHubMinePage {
+  items: GitHubMineItem[];
+  /** どれかの検索が 1 回で読む上限を超え、古いものを省いた */
+  truncated: boolean;
+  failures: GitHubMineFailure[];
+  /** 取った時刻（ISO） */
+  fetched_at: string;
+}
+
 /** 連携の状態（GitHub の画面の頭。使えなければ reason に直し方） */
 export interface GitHubConnection {
   /** 連携先のホスト（github.com など。GitHub の remote がなければ null） */

@@ -18,7 +18,7 @@ import { filesContract } from "@shared/files/contract";
 import { gitContract } from "@shared/git/contract";
 import { dockerContract } from "@shared/docker/contract";
 import { worktreesContract } from "@shared/worktrees/contract";
-import { githubPrContract } from "@shared/github/contract";
+import { githubMineContract, githubPrContract } from "@shared/github/contract";
 import { notesContract } from "@shared/notes/contract";
 import { databaseContract } from "@shared/database/contract";
 import { terminalContract } from "@shared/terminal/contract";
@@ -54,6 +54,7 @@ export const ALL_CONTRACTS = {
   ...dockerContract,
   ...worktreesContract,
   ...githubPrContract,
+  ...githubMineContract,
   ...notesContract,
   ...databaseContract,
   ...terminalContract,

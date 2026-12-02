@@ -42,8 +42,8 @@ interface CachedPage {
 interface GitHubServiceOptions {
   /** 連携先（テストでは差し替える） */
   resolveTarget?: (repo: string, chosen: string | null) => Promise<GitHubTarget | null>;
-  /** GitHub に聞く口（repo = 連携先・host = そのホスト。テストでは差し替える） */
-  api?: (repo: string, host: string) => GitHubApi;
+  /** GitHub に聞く口（repo = 失敗の文に使う連携先・host = そのホスト。テストでは差し替える。全 GitHub の「自分に関わるもの」も使う） */
+  api?: (repo: string | null, host: string) => GitHubApi;
   /** GitHub の remote の一覧（テストでは差し替える） */
   remotes?: (repo: string) => Promise<GitHubRemote[]>;
   /** PR のブランチのワークツリーを作る（worktrees の WorktreesApi.create。新しく作ったら実行環境も整える） */

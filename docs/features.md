@@ -781,17 +781,14 @@
 
 ## GH GitHub・CI
 
-### 連携
+### 連携・一覧
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | GH-001 | gh のアカウントで GitHub につなぐ | github | T:github/routes.github |
-
-### 一覧
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
+| GH-032 | 全 GitHub に「自分に関わるもの」（連携先の中だけ）とプロジェクトごとの欄を並べる | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -888,24 +885,20 @@
 | MOB-005 | Serve の URL をつなぐ先にする | devices | T:tailscale |
 | MOB-006 | アプリと本体の版の違いを断る | 土台:shared | T:version |
 
-### 端末
+### 端末・通知
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | MOB-007 | つないだ端末の一覧を見る | devices | M |
 | MOB-008 | 端末を見るだけにする | 土台:core | M |
 | MOB-009 | 端末を取り消す | devices | T:devices/routes |
 | MOB-010 | 端末に開く API を限る | 土台:core | M |
+| MOB-013 | スマホにプッシュで知らせる | devices | T:push,notifications/routes |
 
 ### Mac の常駐
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | MOB-011 | ログイン時に起動する（窓も出す） | 土台:desktop | M |
 | MOB-012 | 作業中は Mac を眠らせない | 土台:desktop | M |
-
-### 通知
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
-| MOB-013 | スマホにプッシュで知らせる | devices | T:push,notifications/routes |
 
 ### Android のアプリ
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -970,7 +963,7 @@
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
 | SET-021 | Dock のアイコンの隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: プッシュで知らせる。MOB-013） | notifications | M |
-| SET-028 | macOS 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・画面の終了で空にし、終了後にファイルを片付ける） | notifications | T:pinstageBadges,M |
+| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にしてファイルを片付ける） | notifications | T:pinstageBadges,M |
 | SET-034 | メニューバーのアイコンの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
@@ -1044,14 +1037,10 @@
 | BASE-034 | 画面の権限を Kickoff の画面に限る | 土台:desktop | M |
 | BASE-035 | 画面とファイルを安全に配る | 土台:core | M |
 
-### 通信
+### 通信・OS
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | BASE-036 | 変更をその場で画面とスマホに届ける | 土台:core | T:server |
-
-### OS
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | BASE-037 | ログインシェルの PATH を取り込む | 土台:core | M |
 | BASE-038 | Windows で動かす（一部） | 土台:core | M |
 

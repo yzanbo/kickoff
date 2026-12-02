@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-構成・層・機能の一覧と向き・共通の仕組み・語彙・決めたことを書く。書き方の決まりはルートの `CLAUDE.md`、機能ごとの地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。スキーマは `src/app/core/migrations.ts` が並べる各機能の `core/schema.ts`。
+構成・層・機能の一覧と向き・共通の仕組み・語彙・決めたことを書く。書き方の決まりはルートの `CLAUDE.md`、機能ごとの地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
@@ -93,7 +93,7 @@ scripts/  docs/           道具と文書
 | 27 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
 | 28 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い） |
 | 29 | `worktrees` | ワークツリー（作る・片付ける・実行環境） |
-| 30 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ） |
+| 30 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 31 | `notes` | ノート |
 | 32 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・DB ワーカー） |
 | 33 | `terminal` | ターミナルと下のパネル |
@@ -251,12 +251,13 @@ scripts/  docs/           道具と文書
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
 | セルを開く | `openCell`・`OpenCell` | ノートの表のセルを、表のままその場で書く |
-| 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャットと共通のノートの持ち主で、一覧のいつも先頭。文の中では「共通のチャット」 |
+| 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャットと共通のノートの持ち主。文の中では「共通のチャット」 |
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`（`.common-work`）、ノートは頼まれたときだけ |
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート（`#/notes`）など |
+| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub（`#/<id>`）など |
+| 自分に関わるもの | `GitHubMinePage` | 全 GitHub の上の欄（連携先の中だけ） |
 | 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 | `DbConnection` | パスワードは `secrets` |

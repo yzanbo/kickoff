@@ -15,10 +15,12 @@ import { githubEnvForGit, listGitHubAccounts } from "./gh";
 import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
 import { WorktreePrWatch } from "./prWatch";
 import { GitHubService } from "./service";
+import { GitHubMineSearch } from "./mine";
 import { ciRoutes } from "./routes/ci";
 import { githubRoutes } from "./routes/github";
 import { worktreePrRoutes } from "./routes/worktreePrs";
 import { prRoutes } from "./routes/pulls";
+import { mineRoutes } from "./routes/mine";
 import { createGitHubStores } from "./db/stores";
 
 export type { WorktreePrWatch } from "./prWatch";
@@ -72,6 +74,8 @@ export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "pu
   // PR のブランチのワークツリーを作ったら、実行環境を整える
   const github = new GitHubService({ ...env.service, createWorktree: deps.worktrees.create }, k.workplace.git);
   const ci = new CiService(github, env.ci);
+  // 全 GitHub の「自分に関わるもの」（連携先・GitHub に聞く口は GitHub の画面と同じ）
+  const mine = new GitHubMineSearch(env.service);
   // ワークツリーの PR の見張り（GitHub でマージされた・閉じられたことを、5 分ごとと窓に戻ったときに確かめる）。
   // CI の失敗の見張りも相乗りする（ワークツリーのないプロジェクトでも。落ちたら SSE の ci_failed）
   const prWatch = new WorktreePrWatch({
@@ -105,6 +109,7 @@ export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "pu
     api: { prWatch },
     routes: [
       prRoutes({ store, git: deps.git, projectParam: deps.projects.param }),
+      mineRoutes({ store, mine }),
       {
         legacy: (app) => {
           worktreePrRoutes(app, { store, prWatch });

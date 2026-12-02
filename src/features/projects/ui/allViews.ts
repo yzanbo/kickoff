@@ -1,9 +1,10 @@
-// 「全」の画面の表（拡張点 allViews）: どのプロジェクトのものもまとめて見る、プロジェクトの外の真ん中の画面（全プロジェクト・全ノート）。
+// 「全」の画面の表（拡張点 allViews）: どのプロジェクトのものもまとめて見る、プロジェクトの外の真ん中の画面（全プロジェクト・全ノート・全 GitHub）。
 // 持ち主の機能が ui/contributes.ts で allViewContributions を出し、真ん中（AllViewHost）・左のサイドバーの上の行・⌘K・URL の #/<id>（registry.ts の configureRouter）が同じ表を引く
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { commands } from "@/foundation/ui/commands";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
+import { afterName } from "@/foundation/ui/lib/format";
 import { navigate, type AllViewId, type Route } from "@/foundation/ui/navigation/router";
 import { definePoint } from "@/foundation/ui/points";
 
@@ -43,5 +44,5 @@ export function resolveAllView(id: AllViewId): AllViewDef | undefined {
 /** 画面を表に入れ、⌘K の「〜を開く」も足す（左のサイドバーで隠した画面も開けるように） */
 export const allViewContributions = (def: AllViewDef) => [
   allViews.item(def),
-  commands.item({ id: `allViews.${def.id}`, title: `${def.label}を開く`, group: "操作", icon: def.icon, when: () => canShowAllView(def), run: () => navigate({ name: "allView", id: def.id }) }),
+  commands.item({ id: `allViews.${def.id}`, title: afterName(def.label, "を開く"), group: "操作", icon: def.icon, when: () => canShowAllView(def), run: () => navigate({ name: "allView", id: def.id }) }),
 ];

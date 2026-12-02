@@ -15,7 +15,7 @@ import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { ListHideButton } from "@/foundation/ui/kit/ListRail";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { GitHubConnectionGate } from "./GitHubConnectionGate";
+import { GITHUB_GATE_TEXT, GitHubConnectionGate } from "./GitHubConnectionGate";
 import { GitHubDetail } from "./GitHubDetail";
 import { GitHubFilterBar } from "./GitHubFilterBar";
 import { openNewIssue } from "./NewIssueDialog";
@@ -36,12 +36,7 @@ export const DETAIL_MIN_WIDTH = 440;
  */
 export function GitHubTab({ projectId }: { projectId: number }) {
   return (
-    <GitHubConnectionGate
-      projectId={projectId}
-      icon={GitPullRequest}
-      title={(repo) => `${repo} を見られません`}
-      note="使うアカウントと連携先のリポジトリは、プロジェクトの設定の「GitHub」で選べます。"
-    >
+    <GitHubConnectionGate projectId={projectId} icon={GitPullRequest} text={GITHUB_GATE_TEXT}>
       {({ host, repo }) => <GitHubBrowser projectId={projectId} host={host} repo={repo} />}
     </GitHubConnectionGate>
   );

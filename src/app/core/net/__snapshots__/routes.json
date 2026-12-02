@@ -164,6 +164,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/github/mine",
+    "device": "none"
+  },
+  {
     "route": "GET /api/notes/defaults",
     "device": "full"
   },
