@@ -6,6 +6,7 @@ import { splitTail } from "@/foundation/ui/markdown/streaming/streamReveal";
 import { createBlockCache, pipelineOf, renderBlock } from "@/foundation/ui/markdown/markdownProcessor";
 import { MarkdownFileLinksContext } from "@/foundation/ui/markdown/markdownFileLinks";
 import { MarkdownImageSourcesContext, MarkdownImagesContext } from "@/foundation/ui/markdown/markdownImages";
+import { MarkdownBlockIndexContext } from "@/foundation/ui/markdown/markdownOpenState";
 import { RenderBoundary, RenderFailed } from "@/foundation/ui/kit/RenderBoundary";
 import { convertTexDelimiters, mayContainMath } from "@shared/foundation/markdown/mathGuard";
 import { useMathPlugins } from "@/foundation/ui/markdown/math/useMathPlugins";
@@ -77,7 +78,8 @@ function MarkdownBody({ children, streaming = false, tail }: MarkdownProps) {
               {i > 0 && "\n"}
               {/* 形をそろえて包む（最後のブロックが前のブロックになっても作り直さない） */}
               <OpenFence.Provider value={i === last ? openFence : null}>
-                {block.element}
+                {/* ブロックの番号（たたむ部分の開閉を覚える見分けに使う。覚えから引いた要素は番号を持たないので外から渡す） */}
+                <MarkdownBlockIndexContext.Provider value={i}>{block.element}</MarkdownBlockIndexContext.Provider>
               </OpenFence.Provider>
             </Fragment>
           ))}

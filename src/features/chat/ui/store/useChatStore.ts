@@ -66,20 +66,21 @@ export function startChatStore(): () => void {
 
 /**
  * チャットを見る（描いている間。見る部品のいない中身は店に残り、知らせを当て続ける）。visible はパネルの裏のタブ・閉じたパネルで false
- * （書いている途中の返答を当てる間隔に効く）。読む口より先に、描いたときに頼む
+ * （書いている途中の返答を当てる間隔に効く）。held が false の間は頼まない（休ませたタブ）。読む口より先に、描いたときに頼む
  */
-function useChatRetain(chatId: number, visible: boolean) {
+function useChatRetain(chatId: number, visible: boolean, held: boolean) {
   const handle = useRef<ReturnType<typeof chatStore.retain> | null>(null);
   // 頼むときの見え方（変わっても頼み直さない。見え方の変化は下の effect で伝える）
   const visibility = useEffectEvent(() => (visible ? "visible" : "hidden"));
   useLayoutEffect(() => {
+    if (!held) return;
     const h = chatStore.retain(chatId, visibility());
     handle.current = h;
     return () => {
       h.release();
       handle.current = null;
     };
-  }, [chatId]);
+  }, [chatId, held]);
   useLayoutEffect(() => handle.current?.setVisibility(visible ? "visible" : "hidden"), [visible]);
 }
 
@@ -158,10 +159,11 @@ export function useChatOf(chatId: number): Chat | undefined {
  * チャットを開く（チャットの画面を描く 5 か所: パネルのタブ・右の欄の子チャット・ノートのチャット・子チャットとサブエージェントの別ウィンドウ）。
  * 店に見ることを頼み（retain）、チャット・プロジェクト・読み込みの失敗だけを返す（記録・回答待ち・作業中の様子は読まない。
  * 会話の欄が自分で読むので、隠した会話の欄（Activity）の外の殻は、記録が届くたびに描き直さない）。
- * 中身を描けたら（rAF 2 回）、開いた直後にためていた知らせを 1 回で当てる
+ * 中身を描けたら（rAF 2 回）、開いた直後にためていた知らせを 1 回で当てる。
+ * held が false（休ませたタブ。会話の欄を外した）の間は見ることを頼まない（見る部品のいないチャットとして店が残す数・縮める時間に入る）
  */
-export function useOpenChat(chatId: number, visible: boolean) {
-  useChatRetain(chatId, visible);
+export function useOpenChat(chatId: number, visible: boolean, held = true) {
+  useChatRetain(chatId, visible, held);
   const chat = useChatOf(chatId);
   const error = useSyncExternalStore(
     (l) => chatStore.subscribe(chatId, "detail", l),
@@ -177,7 +179,7 @@ export function useOpenChat(chatId: number, visible: boolean) {
   const { projectsById } = useProjects();
   const project = chat ? projectsById.get(chat.project_id) : undefined;
   useLayoutEffect(() => {
-    if (!ready) return;
+    if (!ready || !held) return;
     let second = 0;
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => chatStore.markPainted(chatId));
@@ -186,6 +188,6 @@ export function useOpenChat(chatId: number, visible: boolean) {
       cancelAnimationFrame(first);
       cancelAnimationFrame(second);
     };
-  }, [chatId, ready]);
+  }, [chatId, ready, held]);
   return { chat, project, error, ready };
 }

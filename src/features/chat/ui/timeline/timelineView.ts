@@ -44,6 +44,8 @@ export const openKey = {
   subagentCard: (key: string) => `sa:${key}`,
   /** カードの高さの制限を外した */
   subagentFull: (key: string) => `sf:${key}`,
+  /** 返答の中のたたむ部分（details）を既定から開け閉めした（記録 ID と、Markdown の detailsKeyOf の見分け） */
+  markdownDetails: (eventId: number, key: string) => `md:${eventId}:${key}`,
 };
 
 /** 1 チャットで覚える測った高さの数（超えたら古い項目から捨てる。見積もりに戻るだけで壊れない） */
