@@ -10,6 +10,7 @@ import type { UploadStore } from "@/features/attachments/core/index";
 import { CONTENT_REQUIRED, hasContent, messageShape, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
+import { readChildCards } from "./cards";
 import { startChildChat } from "./children";
 import { detachChat } from "./detach";
 import { forkChat } from "./fork";
@@ -79,6 +80,8 @@ export function childChatRoutes({ store, runner, providers, uploads, forked, cha
       body: subagentChildSchema,
       run: ({ chatId: chat, agentId, body }) => startSubagentChildChat({ ...deps, uploads }, chat, { agentId, text: body.text, attachments: body.attachments, options: body.options }),
     },
+    // 直接の子チャットのカード用の要約（そのあとの変わりは SSE の child_card）
+    "GET /api/chats/:chatId/child-cards": { run: ({ chatId: chat }) => readChildCards(store, chat) },
     /**
      * 子チャットを親から外す（親のないチャットにする・自分の先祖の子に上げる。detach.ts）。先祖でない ID・親なしでないときのグループ・
      * ほかのプロジェクトのグループ・親のないチャットは 400、作業中は 409。外したあとのチャットを返す（知らせは店から）

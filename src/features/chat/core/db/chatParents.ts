@@ -17,6 +17,12 @@ export function createChatParents(db: DatabaseSync, onChange: Notify, get: (id: 
       onChange({ type: "chat", chat });
       return chat;
     },
+    /** 親の直接の子チャットのうち、ゴミ箱にあるもの（親の流れに「削除しました · 戻す」を出す。trash_id は戻すときのゴミ箱の行） */
+    trashedChildren(parentId: number): { chat_id: number; title: string; parent_event_id: number | null; trash_id: string }[] {
+      return db
+        .prepare("SELECT id AS chat_id, title, parent_event_id, trashed_with AS trash_id FROM chats WHERE parent_chat_id = ? AND trashed_at IS NOT NULL AND trashed_with IS NOT NULL ORDER BY id")
+        .all(parentId) as { chat_id: number; title: string; parent_event_id: number | null; trash_id: string }[];
+    },
     /**
      * 親の記録を fromEventId から後ろ消した（巻き戻し）あと、消えた記録から聞いた子チャットの聞いた記録を toEventId に付け替える
      * （流れの中の置き場をなくさないため。ゴミ箱の子も、戻したときのために付け替える。知らせるのはふだんのチャットだけ）

@@ -1,10 +1,12 @@
 // 子チャットの機能のコアの入口（ほかの機能はここだけを読む）
 import type { CoreFeature } from "@/foundation/core/feature";
+import type { Kernel } from "@/foundation/core/kernel";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import type { AiApi } from "@/features/ai/core/index";
 import type { UploadStore } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { AiCreateChatDeps } from "./aiCreateChat";
+import { watchChildCards } from "./cards";
 import { startChildChat } from "./children";
 import { chatDetachPort } from "./detach";
 import { childChatRoutes } from "./routes";
@@ -26,8 +28,11 @@ export interface ChildChatsApi {
   onForked(fn: (fromChatId: number, toChatId: number) => Promise<void>): void;
 }
 
-/** 子チャット: 子チャットで聞く・分岐・親へ渡す・親から外す（ルートと AI の update_chat の口）、AI がチャットを作るツール（create_chat）、指示に添える家系の文脈 */
-export function createChildChats(deps: ChildChatsDeps): CoreFeature<ChildChatsApi> {
+/**
+ * 子チャット: 子チャットで聞く・分岐・親へ渡す・親から外す（ルートと AI の update_chat の口）、AI がチャットを作るツール（create_chat）、指示に添える家系の文脈、
+ * 親の流れの中のカード用の要約（変わったら配る。止める途中の知らせで読み直さないよう先に止める）
+ */
+export function createChildChats(k: Pick<Kernel, "bus" | "clock">, deps: ChildChatsDeps): CoreFeature<ChildChatsApi> {
   const { store, runner } = deps.chat;
   const providers = deps.ai.providers;
   /** 作る側のチャット（parent）の会話を写す元にしてチャットを作って動かし、会話を引き継いだか（写し終えた・いま写している）を返す */
@@ -40,10 +45,12 @@ export function createChildChats(deps: ChildChatsDeps): CoreFeature<ChildChatsAp
   const forked: ((fromChatId: number, toChatId: number) => Promise<void>)[] = [];
   deps.chat.addTurnContributor(childChatTurnParts(store));
   deps.chat.provideDetach(chatDetachPort(store, (chatId) => runner.isBusy(chatId)));
+  const stopCards = watchChildCards({ bus: k.bus, clock: k.clock, store });
   return {
     name: "childChats",
     api: { onForked: (fn) => void forked.push(fn) },
     aiTools: [createChatToolGroup({ store, startChat, workplace: deps.workplace })],
+    stop: () => stopCards(),
     routes: [
       childChatRoutes({
         store,

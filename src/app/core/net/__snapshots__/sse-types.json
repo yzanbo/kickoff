@@ -12,6 +12,7 @@
   "chat_image_hosts",
   "chat_live",
   "chat_subagent",
+  "child_card",
   "ci_failed",
   "db_connection_state",
   "db_connections",
