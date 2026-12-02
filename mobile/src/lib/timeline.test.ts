@@ -31,7 +31,7 @@ test("timelineOf: 自分の発言・メインの返答・ツールの 1 行（�
     { kind: "user", id: 1, text: "直して", note: null },
     { kind: "tool", id: 3, name: "コマンド", summary: "npm test", state: "error" },
     { kind: "assistant", id: 6, text: "直しました", math: false },
-    { kind: "end", id: 8, status: "終わりました", text: null },
+    { kind: "end", id: 8, status: "終わりました", text: null, completed: true },
   ]);
 });
 
@@ -64,7 +64,7 @@ test("timelineOf: 質問への回答・拒否の理由・圧縮・失敗の理�
     { kind: "answer", id: 1, label: "質問への回答", text: "色は: 赤、青\n形は: 丸" },
     { kind: "answer", id: 4, label: "拒否の理由", text: "別の方法で" },
     { kind: "notice", id: 2, text: "会話を自動で圧縮しました" },
-    { kind: "end", id: 3, status: "失敗しました", text: "通信が切れました" },
+    { kind: "end", id: 3, status: "失敗しました", text: "通信が切れました", completed: false },
   ]);
 });
 
