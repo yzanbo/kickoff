@@ -1,0 +1,16 @@
+/* ==== 別ウィンドウの「最前面に固定」のピン（WindowPinButton） ==== */
+@layer feature {
+  /* プロジェクトの見出しのピンと同じ見分け方: 固定していないときは薄い灰の線、固定しているときはアクセントの色で塗る */
+
+  .window-pin {
+    color: var(--extra-muted);
+  }
+
+  .window-pin.pinned {
+    color: var(--accent-fg);
+  }
+
+  .window-pin .window-pin-filled {
+    fill: currentColor;
+  }
+}
