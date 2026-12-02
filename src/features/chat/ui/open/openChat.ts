@@ -1,7 +1,7 @@
 // チャットを開く（子チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル）。右の欄は、いちばん上の親のチャットの画面の右の欄（孫・ひ孫も同じ欄に並べる）。
 // 新しい子チャットで聞く（openAskChild）もここ。子チャットから親へは childChats の askChild.ts
 import type { Attachment, Chat } from "@shared/chat/types";
-import { canPopout, openPopout, parsePopout } from "@/foundation/ui/navigation/popout";
+import { canPopout, isPopoutWindow, openPopout } from "@/foundation/ui/navigation/popout";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { storage } from "@/features/chat/ui/storage";
@@ -29,9 +29,6 @@ export interface AskChildTarget {
   text?: string;
   attachments?: Attachment[];
 }
-
-/** 別ウィンドウの中か（右の欄はメインのウィンドウにだけあるので、メインに知らせて開く） */
-const inPopout = () => parsePopout(location.hash) !== undefined;
 
 /** そのチャットのいちばん上の親を、メインのウィンドウで見せる（見えていなければチャットのパネルで開く）。親が分からなければ undefined */
 function showRoot(chatId: number): Chat | undefined {
@@ -108,9 +105,9 @@ export function openChat(chat: Pick<Chat, "id" | "project_id" | "title"> & Parti
   }
   const where = resolveOpenPlace(place === "auto" ? readSetting(storage.settings.childOpenIn) : place, { canSide: true, canWindow: canPopout() });
   // 流れの中: 親の流れのカードを広げて見せる（別ウィンドウの中・親が分からないときは右の欄）
-  if (where === "inline" && !inPopout() && openChildInline(chat.id)) return;
+  if (where === "inline" && !isPopoutWindow() && openChildInline(chat.id)) return;
   if (where === "window") openPopout({ kind: "chat", chatId: chat.id }, `${chatTitle(chat.title)} — 子チャット`);
-  else if (inPopout()) postToMainWindow("openChild", { chatId: chat.id });
+  else if (isPopoutWindow()) postToMainWindow("openChild", { chatId: chat.id });
   else openChildSide(chat);
 }
 
@@ -149,7 +146,7 @@ export function openCreatedChild(child: Chat, opts: { always?: boolean } = {}) {
  * 送る前は設定によらず右の欄で書き、作ったあとは設定の「子チャットを作ったとき」に従う（タブの follow）。別ウィンドウからはメインのウィンドウに頼む
  */
 export function openAskChild({ parentId, eventId, quote, text, attachments }: AskChildTarget) {
-  if (inPopout()) return postToMainWindow("askChild", { parentId, eventId, quote, text, attachments });
+  if (isPopoutWindow()) return postToMainWindow("askChild", { parentId, eventId, quote, text, attachments });
   const parent = knownChat(parentId);
   if (!parent) return;
   openInRootSide(parentId, (rootId, side) =>
