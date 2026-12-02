@@ -26,6 +26,8 @@ export const storage = defineSettings("projects", {
    * メインのウィンドウと右サイドバーの別ウィンドウで同じ値を読む。rightSidebar/sideView.ts）
    */
   sideView: family(text(), { ids: true }),
+  /** 右サイドバーの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの上の帯のピン。閉じて開き直しても続ける） */
+  sideWindowOnTop: flag(),
   /** プロジェクトごとの、ファイルタブで見ている作業場所（ワークツリーのフォルダ。空なら本体） */
   workplace: family(text(), { ids: true }),
 });

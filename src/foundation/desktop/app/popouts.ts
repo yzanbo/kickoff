@@ -42,6 +42,11 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
     focusMain: () => void showMainWindow(),
     listPopouts: () => openRoutes(),
     captureRegion: (e, rect) => captureThumbnail(e.sender, rect),
+    setAlwaysOnTop: (e, on) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      // 固定はほかのアプリの上に置く別ウィンドウだけ（メインのウィンドウは固定しない）。floating はメニューや Dock より下で、ふつうのウィンドウより上
+      if (win && isPopout(win)) win.setAlwaysOnTop(on, "floating");
+    },
     closeSelf: (e) => {
       const win = BrowserWindow.fromWebContents(e.sender);
       if (!win || !isPopout(win)) return;
