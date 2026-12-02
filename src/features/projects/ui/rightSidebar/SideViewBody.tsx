@@ -1,3 +1,4 @@
+import "@/features/projects/ui/projectContent.css";
 import "./SideViewBody.css";
 import { useEffect, useEffectEvent } from "react";
 import { MaximizeButton, type PanelFrame } from "@/features/panel/ui";
