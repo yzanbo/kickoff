@@ -79,9 +79,7 @@
     outline-offset: 1px;
   }
 
-  /* 複数選んだカード（BoardShell.css の .multi-selected。同じ詳細度）にも乗せたときの地を出す */
-  .board-card:hover,
-  .board-card.multi-selected:hover {
+  .board-card:hover {
     border-color: var(--border-strong);
     background-image: linear-gradient(var(--fill-hover), var(--fill-hover));
   }

@@ -92,10 +92,10 @@
     color: var(--warn);
   }
 
-  /* ⌘ / Shift ＋クリックで選んだ行 */
+  /* ⌘ / Shift ＋クリックで選んだ行（サイドバーの選んだ行と同じ選択の重ね） */
 
   .queued-row.selected {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    background: var(--fill-selected);
   }
 
   /* ドラッグで並べ替え: 左のつまみからだけ（文は選べる）。動かしている行は薄く、入る位置に線を出す */

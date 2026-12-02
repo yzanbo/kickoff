@@ -63,12 +63,20 @@
     container-type: inline-size;
   }
 
-  /* ⌘ / Shift ＋クリックで選んだカード・リストの行（サイドバーの選んだ行と同じ色） */
+  /*
+   * ⌘ / Shift ＋クリックで選んだカード・リストの行（サイドバーの選んだ行と同じ選択の重ねを、カードの地の上に重ねる）。
+   * 乗せても乗せの重ねに戻さない（選んでいるものが分からなくならないように。:hover まで書いて、カード・行の乗せたときの規則より強くする）
+   */
 
   .board-card.multi-selected,
-  .list-row.multi-selected {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 18%, var(--bg-elev));
+  .board-card.multi-selected:hover,
+  .list-row.multi-selected,
+  .list-row.multi-selected:hover {
+    background-image: linear-gradient(var(--fill-selected), var(--fill-selected));
+  }
+
+  .board-card.multi-selected {
+    border-color: var(--border-strong);
   }
 
   /* 選んだカードをまとめて操作する欄（サイドバーと同じ SelectionBar を、ボードの下の真ん中に浮かせる。.board はレイアウトの封じ込め（container-type）で位置の基準になる） */

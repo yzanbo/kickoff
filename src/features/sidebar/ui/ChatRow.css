@@ -206,11 +206,11 @@
     outline-offset: -2px;
   }
 
-  /* 複数選んだチャットの行 */
+  /* 複数選んだチャットの行: 開いているチャットの行と同じ選択の重ね（Finder と同じく、1 つ選ぶのも複数選ぶのも同じ見た目。乗せても地を変えない） */
 
   .chat-row.multi-selected,
   .chat-row-item:hover > .chat-row.multi-selected {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    background: var(--fill-selected);
   }
 
   /* 作業中のチャットの経過時間（作業中の青） */
