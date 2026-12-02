@@ -36,14 +36,17 @@ test("設定の画面: アプリの節 18 がいまの並びで重ならず、�
   assert.deepEqual(ids, ["usage", "display", "sidebar", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
   assert.deepEqual(
     settingsItemsOf("display").map((i) => i.id),
-    ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.stickyPrompt", "snippets.bar", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "projects.header", "shell.footerMode"],
+    ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.stickyPrompt", "snippets.bar", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "projects.header", "sidebar.allViews", "shell.footerMode"],
   );
 });
 
-test("「全」の画面: 全プロジェクト・全ノートの順（左のサイドバーの上の行の並び）", async () => {
+test("「全」の画面: 全プロジェクト・全ノートの順で、どれにも ⌘K の「〜を開く」がある（左のサイドバーで隠しても開ける）", async () => {
   useTestContributions(registryContributions());
   const { allViews } = await import("@/features/projects/ui");
-  assert.deepEqual(allViews.items().map((v) => [v.id, v.label]), [["projects", "全プロジェクト"], ["notes", "全ノート"]]);
+  const { commands } = await import("@/foundation/ui/commands");
+  assert.deepEqual(allViews.items().map((v) => [v.id, v.label, v.defaultShown]), [["projects", "全プロジェクト", true], ["notes", "全ノート", true]]);
+  const opens = commands.items().filter((c) => c.id.startsWith("allViews."));
+  assert.deepEqual(opens.map((c) => [c.title, c.group]), [["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"]]);
 });
 
 test("下の帯: 項目 8 が前の帯の並び（左 7・右 1）で重ならない", async () => {

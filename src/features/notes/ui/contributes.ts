@@ -7,7 +7,7 @@ import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { noteFromVisualTarget, noteTarget } from "./openTargets";
 import { noteTabKind } from "./noteTabKind";
 import { noteSurface } from "./noteSurface";
-import { allViews, newProjectNoteField, projectTrashChoices, projectViews } from "@/features/projects/ui";
+import { allViewContributions, newProjectNoteField, projectTrashChoices, projectViews } from "@/features/projects/ui";
 import { aiHiddenProjectTrashChoice } from "./projectTrashChoice";
 import { chatSideAdds } from "@/features/chatPanel/ui";
 import { notesChatSideAdd, notesView } from "./projectViews";
@@ -58,8 +58,8 @@ export const contributes = [
   // ゴミ箱の AI に見せないノートの行（印付き）と、プロジェクトをゴミ箱に入れる確かめの「残す / 一緒に消す」
   trashKinds.item(aiHiddenNoteTrashKind),
   projectTrashChoices.item(aiHiddenProjectTrashChoice),
-  // 全ノートの画面（左のサイドバーの上の行）と、離れる前の書きかけの確かめ
-  allViews.item(allNotesView),
+  // 全ノートの画面（左のサイドバーの上の行・⌘K の「全ノートを開く」）と、離れる前の書きかけの確かめ
+  ...allViewContributions(allNotesView),
   routeLeaveGuards.item(leaveAllNotes),
   // アプリの根に置く物
   ...notesHosts.map((h) => appHosts.item(h)),

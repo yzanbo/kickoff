@@ -14,5 +14,6 @@ export const allNotesView: AllViewDef = {
   label: "全ノート",
   icon: StickyNote,
   order: 20,
+  defaultShown: true,
   Page: lazyPart(() => import("@/features/notes/ui/allNotes/AllNotesPage").then((m) => ({ default: m.AllNotesPage }))),
 };

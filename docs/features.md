@@ -75,6 +75,7 @@
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き、状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
+| LST-084 | 上の「全」の行を行ごとに隠す（右クリック・設定）。⌘K でも開く | sidebar | T:allViewRowsModel,router |
 
 ### 要対応とビュー
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -179,7 +180,7 @@
 ### 右サイドバー
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-074 | 右端のアイコンの列でブラウザ・ノート・ファイル・検索・変更・履歴・GitHub・CI・DB・Docker・ゴミ箱を切り替える | projects | M |
+| LST-074 | 右端のアイコンの列で右サイドバーの画面を替える | projects | M |
 | LST-075 | 開いている中身のアイコンを押し直して閉じる（閉じても列は残る） | projects | M |
 | LST-076 | 列のアイコンをドラッグで並べ替える | projects | T:railOrder |
 | LST-077 | 見ていた中身と、中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
@@ -553,7 +554,7 @@
 | NOTE-028 | 右サイドバーのノート・入力欄の上の一覧に共通のノートの欄 | notes | M |
 | NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,notes/routes.transfer |
 | NOTE-030 | 全ノートの画面で共通とプロジェクトごとのノートを欄に並べる | notes | T:allNotesModel,router |
-| NOTE-031 | サイドバーの「全ノート」の行・⌘K・AI の open_note から全ノートの画面へ | notes | T:openNote |
+| NOTE-031 | サイドバーの行・⌘K・AI の open_note から全ノートの画面へ | notes | T:openNote |
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
 | NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・プロジェクトのゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |

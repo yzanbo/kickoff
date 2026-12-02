@@ -24,5 +24,5 @@
 - プロジェクトの画面は `projectViews` に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
 - 真ん中はボード・チャットだけ（見出しの `ProjectViewSwitch`。数なし）。ほかの画面は `openSideView` で右サイドバーに開く（別ウィンドウならそこ）。列の並びは `rightSidebar/railOrder.ts`（`useRailOrder`）。
 - 見出しの行は隠せない（切り替えがある）。「寄せたときだけ表示」はドラッグ領域にしない。
-- 「全」の画面は `allViews` に登録し、`AllViewHost` で描く。URL は `#/<id>`（全プロジェクトは `#/`）。
+- 「全」の画面は `allViewContributions` で登録し（⌘K の「〜を開く」も足す）、`AllViewHost` で描く。URL は `#/<id>`（全プロジェクトは `#/`）。
 - テスト: `core/*.test.ts`（API は `routes.projects`）・`ui/**/*.test.ts`。

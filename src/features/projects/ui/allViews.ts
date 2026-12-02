@@ -1,20 +1,23 @@
 // 「全」の画面の表（拡張点 allViews）: どのプロジェクトのものもまとめて見る、プロジェクトの外の真ん中の画面（全プロジェクト・全ノート）。
-// 持ち主の機能が ui/contributes.ts で allViews.item を出し、真ん中（AllViewHost）・左のサイドバーの上の行・URL の #/<id>（registry.ts の configureRouter）が同じ表を引く
+// 持ち主の機能が ui/contributes.ts で allViewContributions を出し、真ん中（AllViewHost）・左のサイドバーの上の行・⌘K・URL の #/<id>（registry.ts の configureRouter）が同じ表を引く
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
+import { commands } from "@/foundation/ui/commands";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import type { AllViewId, Route } from "@/foundation/ui/navigation/router";
+import { navigate, type AllViewId, type Route } from "@/foundation/ui/navigation/router";
 import { definePoint } from "@/foundation/ui/points";
 
 export interface AllViewDef {
-  /** URL の画面の名前（#/<id>。初めの画面は #/） */
+  /** URL の画面の名前（#/<id>。初めの画面は #/）・左のサイドバーに表示するかの覚えのキー */
   id: AllViewId;
-  /** 呼び名（左のサイドバーの行） */
+  /** 呼び名（左のサイドバーの行・表示の切り替えのチェック・⌘K の「〜を開く」） */
   label: string;
   icon: LucideIcon;
   /** 左のサイドバーの上の行の並び（小さいほど上） */
   order: number;
-  /** この Mac のアプリの中だけ（ブラウザ・スマホでは行を出さず、URL で来ても全プロジェクトを出す） */
+  /** 覚えがないとき、左のサイドバーに行を出すか（行の右クリック・設定の「表示」で変える） */
+  defaultShown: boolean;
+  /** この Mac のアプリの中だけ（ブラウザ・スマホでは表示の設定によらず行を出さず、⌘K にも出さない） */
   desktopOnly?: boolean;
   /** 中身（真ん中に描く。初めの画面のほかは lazyPart で包む） */
   Page: ComponentType;
@@ -36,3 +39,9 @@ export function resolveAllView(id: AllViewId): AllViewDef | undefined {
   const views = availableAllViews();
   return views.find((v) => v.id === id) ?? views[0];
 }
+
+/** 画面を表に入れ、⌘K の「〜を開く」も足す（左のサイドバーで隠した画面も開けるように） */
+export const allViewContributions = (def: AllViewDef) => [
+  allViews.item(def),
+  commands.item({ id: `allViews.${def.id}`, title: `${def.label}を開く`, group: "操作", icon: def.icon, when: () => canShowAllView(def), run: () => navigate({ name: "allView", id: def.id }) }),
+];
