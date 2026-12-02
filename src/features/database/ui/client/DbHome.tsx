@@ -12,10 +12,11 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { connectionScope } from "@/features/database/ui/dbFormat";
 import { EngineMark } from "@/features/database/ui/connection/EngineMark";
+import { useIsCommonProject } from "@/features/projects/ui";
 
 /**
  * 接続のホーム（タブを開いていないとき）: このプロジェクトの接続を環境の色のカードで並べ（押すと左の木でその接続を開く・右クリックは接続のメニュー）、
- * 下にプロジェクトの中で見つけた、まだ登録していない DB の候補（「＋ 足す」で名前と環境は案のまま取り込む）
+ * 下にプロジェクトの中で見つけた、まだ登録していない DB の候補（「＋ 足す」で名前と環境は案のまま取り込む。共通の接続は探さない）
  */
 export function DbHome({
   projectId,
@@ -31,13 +32,14 @@ export function DbHome({
   onAdd: () => void;
 }) {
   const connected = useDbConnectedIds(projectId).data;
+  const common = useIsCommonProject(projectId);
   // 登録が変わったら探し直す（足した候補を消す）
-  const found = useQuery(["DbHome.found", projectId, connections.length], () => dbApi("GET /api/projects/:projectId/db-connections/import", { params: { projectId } }), { keepPrevious: true });
+  const found = useQuery(common ? null : ["DbHome.found", projectId, connections.length], () => dbApi("GET /api/projects/:projectId/db-connections/import", { params: { projectId } }), { keepPrevious: true });
   const candidates = (found.data ?? []).filter((c) => c.existing_id === null);
   return (
     <div className="db-home">
       <div className="db-home-head">
-        <h2 className="db-home-title">このプロジェクトの DB</h2>
+        <h2 className="db-home-title">{common ? "共通の接続" : "このプロジェクトの DB"}</h2>
         <span className="small muted">{connections.length} つの接続</span>
         <button type="button" className="btn" data-size="sm" onClick={onAdd}>
           <Plus size={13} aria-hidden /> 接続を足す

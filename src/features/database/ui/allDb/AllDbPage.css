@@ -1,0 +1,143 @@
+/* ==== 全 DB の画面（AllDbPage。見出しと画面の枠はプロジェクトの画面と同じ、中身は 2 欄 ListDetail。右は右サイドバーの DB と同じ部品） ==== */
+@layer feature {
+  .all-db-title {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* 見出しの下を縦いっぱいに使い、2 欄を道具の画面と同じ枠で囲む */
+
+  .all-db-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .all-db-frame {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .all-db-list-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px var(--gutter) 2px;
+  }
+
+  /* 欄を縦に並べ、欄の並びだけを流す */
+
+  .all-db-sections {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 8px;
+    overflow-y: auto;
+  }
+
+  .all-db-section {
+    padding-bottom: 2px;
+  }
+
+  .all-db-section-head {
+    margin: 2px 4px 0;
+  }
+
+  /* 見出しの持ち主の印と名前（長い名前は切る） */
+
+  .all-db-project {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .all-db-project-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 接続の行（DB の種類の印・名前・つないでいる点・右に環境の色と名前） */
+
+  .all-db-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 5px var(--gutter) 5px 28px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .all-db-row:hover {
+    background: var(--fill-hover);
+  }
+
+  .all-db-row.selected {
+    background: var(--fill-selected);
+  }
+
+  .all-db-row-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .all-db-row-connected {
+    display: inline-flex;
+    flex: none;
+  }
+
+  .all-db-env {
+    display: inline-flex;
+    flex: none;
+    gap: 4px;
+    align-items: center;
+    margin-left: auto;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .all-db-note {
+    margin: 0;
+    padding: 8px var(--gutter) 8px 28px;
+  }
+
+  /* 右の中身: 上に持ち主の名前、その下を DB クライアントが埋める */
+
+  .all-db-detail {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .all-db-detail-head {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    padding: 4px var(--gutter);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .all-db-client {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+}

@@ -1,17 +1,23 @@
 // 接続の登録: 項目の確かめ・作る・変える・写す・取り込む・消す・試す（ルートの判断と店の呼び出しはここ。パスワードは金庫で暗号化してから置く）
+import path from "node:path";
 import { isFileDb } from "@shared/database/connectionShape";
 import { DB_ENVIRONMENT_DEFAULTS, type DbConnection } from "@shared/database/types";
 import type { DbConnectionPatch, DbConnectionTestBody, DbConnectionTestResult, DbEnteredPasswordsBody, DbImportBody, NewDbConnectionBody } from "@shared/database/api";
 import { DbWorkerError } from "@shared/database/workerProtocol";
 import type { Project } from "@shared/projects/types";
+import { isCommonProject } from "@shared/projects/kinds";
 import { errorMessage } from "@shared/foundation/errors";
 import type { DockerApi } from "@/features/docker/core/index";
 import { Invalid, NotFound } from "@/foundation/core/errors";
+import { expandHome } from "@/foundation/core/system/paths";
 import { dockerDbTarget, parseDockerDbKey } from "./import/dockerTarget";
 import { scanProjectDbs, toImportCandidates } from "./import/index";
 import type { DbServiceParts } from "./parts";
 import type { DbSecretKind } from "./secretKeys";
 import type { DbScope } from "./scope";
+
+/** ファイルの DB のパスを、フォルダ dir の中の絶対のパスにする（~ と絶対のパスはそのまま） */
+const absoluteIn = (dir: string, filePath: string): string => (path.isAbsolute(expandHome(filePath)) ? filePath : path.resolve(dir, filePath));
 
 export function createConnections({ store, client, vault, targets }: DbServiceParts, docker: Pick<DockerApi, "dbCandidate"> | undefined) {
   /** 種類ごとに要る項目の確かめ（ファイルの DB はファイル、ほかはホスト） */
@@ -23,9 +29,9 @@ export function createConnections({ store, client, vault, targets }: DbServicePa
     if (body.ssh && body.prep?.tunnel?.trim()) throw new Invalid("SSH トンネルとポートを転送するコマンドは、どちらか 1 つにしてください");
   };
 
-  /** プロジェクトの中の接続の案（Kickoff の保存先の中のファイルは案にしない） */
-  const scanImports = (project: Project) =>
-    scanProjectDbs(project.repo_path, (absolute) => {
+  /** プロジェクトの中の接続の案（Kickoff の保存先の中のファイルは案にしない。共通は本体が AI の作業フォルダなので探さない） */
+  const scanImports = async (project: Project) =>
+    isCommonProject(project) ? [] : scanProjectDbs(project.repo_path, (absolute) => {
       try {
         targets.checkFile(absolute, project);
         return true;
@@ -60,17 +66,21 @@ export function createConnections({ store, client, vault, targets }: DbServicePa
     /**
      * ほかのプロジェクトの接続を写す（パスワードは選んだときだけ、暗号化したまま）。手順ノートはプロジェクトごとのノートのフォルダにあるので、
      * ほかのプロジェクトへは写さない（同じプロジェクトの中なら同じノートを指す）。準備のコマンドは写すが、写した先で確かめ直す。
-     * 同じプロジェクトの中で写したら、名前に「のコピー」を付けて見分ける
+     * 同じプロジェクトの中で写したら、名前に「のコピー」を付けて見分ける。共通へ写す SQLite の相対のパスは、写す元のプロジェクトのフォルダで絶対のパスにする
+     * （共通は相対のパスを使えないため）
      */
     copy(project: Project, fromId: number, copyPassword: boolean) {
       const from = store.dbConnections.get(fromId);
       if (!from) throw new NotFound("写す接続が見つかりません");
+      const source = store.projects.get(from.project_id);
+      const filePath = from.file_path && isCommonProject(project) && source ? absoluteIn(source.repo_path, from.file_path) : from.file_path;
       const { id: _id, project_id: _p, position: _pos, has_password: _h, has_ai_password: _ha, has_ssh_password: _hs, prep_confirmed: _pc, last_connected_at: _l, created_at: _c, updated_at: _u, ...fields } = from;
       const secret = (kind: DbSecretKind) => (copyPassword ? store.dbConnections.storedSecret(from.id, kind) : null);
       const same = from.project_id === project.id;
       return store.dbConnections.create(project.id, {
         ...fields,
         name: same ? `${from.name} のコピー` : from.name,
+        file_path: filePath,
         note_path: same ? from.note_path : null,
         password: secret("password"),
         ai_password: secret("ai_password"),

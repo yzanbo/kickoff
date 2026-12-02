@@ -1,6 +1,7 @@
 // サービスの部品が共有するもの（店・ワーカーの呼び手・金庫・つなぐ先の組み立て）と、ワーカーの失敗の受け方・SQL の履歴の残し方
 import { splitStatements } from "@shared/database/sqlStatements";
 import type { DbConnection, DbEngine, DbQueryRanBy } from "@shared/database/types";
+import type { Project } from "@shared/projects/types";
 import { DbWorkerError } from "@shared/database/workerProtocol";
 import { errorMessage } from "@shared/foundation/errors";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -10,8 +11,8 @@ import type { DbTargets } from "./target";
 import type { DbWorkerClient } from "./workerClient";
 
 export interface DbServiceParts {
-  /** 自分の表の店と、CSV の片付けで消したチャットかを見る chat の店 */
-  store: DatabaseStores & { chats: { get(id: number): unknown } };
+  /** 自分の表の店と、CSV の片付けで消したチャットかを見る chat の店・写す元の接続のプロジェクトを引く projects の店 */
+  store: DatabaseStores & { chats: { get(id: number): unknown }; projects: { get(id: number): Project | undefined } };
   client: DbWorkerClient;
   /** パスワードの暗号化・復号（キーチェーンで開けなければ、その場で入れた値をメモリに持つ） */
   vault: DbSecretVault;

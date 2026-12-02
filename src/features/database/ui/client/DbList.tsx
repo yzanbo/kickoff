@@ -8,10 +8,11 @@ import { useDbConnectedIds } from "@/features/database/ui/state/connectionsStore
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { DbTree } from "@/features/database/ui/tree/DbTree";
+import { useIsCommonProject } from "@/features/projects/ui";
 
 /**
  * 左の一覧: 見出し（接続を足す・取り込む・写す・テーブルと列を探す・隠す）→ 接続の木 → 下の帯（つないでいる数・AI に見せる接続の数）。
- * 狭い所（narrow）では重ねて出し、幅のつまみは出さない
+ * 狭い所（narrow）では重ねて出し、幅のつまみは出さない。共通の接続は取り込まない（本体が AI の作業フォルダで、探すものがない）
  */
 export function DbList({
   projectId,
@@ -40,13 +41,14 @@ export function DbList({
   onHide: () => void;
   onConnectionMenu: (e: React.MouseEvent, connection: DbConnection) => void;
 }) {
+  const common = useIsCommonProject(projectId);
   return (
     <aside ref={widthPaneRef} className={cx("db-list", narrow && "overlay")} style={narrow ? undefined : { width: width.size }}>
       <div className="db-list-head bar">
         <span className="db-list-title">接続</span>
         <IconButton icon={Search} label="テーブル・列を探す（⌘⇧O）" onClick={onFind} disabled={connections.length === 0} />
         <IconButton icon={Plus} label="接続を追加" onClick={onAdd} />
-        <IconButton icon={FolderInput} label="プロジェクトから取り込む（.env・docker compose・Prisma・SQLite のファイル）" onClick={onImport} />
+        {!common && <IconButton icon={FolderInput} label="プロジェクトから取り込む（.env・docker compose・Prisma・SQLite のファイル）" onClick={onImport} />}
         <IconButton icon={Copy} label="ほかのプロジェクトの接続を写す" onClick={onCopy} />
         <IconButton icon={PanelLeftClose} label="一覧を隠す" onClick={onHide} />
       </div>
@@ -57,9 +59,11 @@ export function DbList({
           <button type="button" className="btn" data-size="sm" onClick={onAdd}>
             接続を追加
           </button>
-          <button type="button" className="btn" data-size="sm" onClick={onImport}>
-            プロジェクトから取り込む
-          </button>
+          {!common && (
+            <button type="button" className="btn" data-size="sm" onClick={onImport}>
+              プロジェクトから取り込む
+            </button>
+          )}
         </div>
       ) : (
         <DbTree connections={connections} onConnectionMenu={onConnectionMenu} />

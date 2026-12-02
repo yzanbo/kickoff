@@ -30,3 +30,23 @@ test("open_sql: AI に見せる接続だけを選べ（1 つなら省ける）�
   await assert.rejects(openSql({ sql: "SELECT 1" }), /connection に接続の名前/);
   assert.equal(published.length, 1);
 });
+
+test("open_sql: 共通のチャットは共通の接続だけ、プロジェクトのチャットはそのプロジェクトの接続だけを選べる", async () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: tempDir(), provider: "claude" });
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  const conn = (projectId: number, name: string) =>
+    store.dbConnections.create(projectId, { name, engine: "sqlite", environment: "dev", host: null, port: null, database: null, username: null, file_path: "/tmp/app.db", ssl: null, read_only: false, ai_access: "allow" });
+  const shared = conn(common.id, "共有");
+  conn(project.id, "開発");
+  const published: BusEvent[] = [];
+  const group = openSqlToolGroup({ store, databases: createAiConnections((id) => store.dbConnections.list(id)), publish: (e) => published.push(e) });
+  const toolOf = (projectId: number) => group.open(testTurn({ chatId: store.chats.create({ project_id: projectId, provider: "claude", title: "c", status: "completed" }).id }))![0];
+  const fromCommon = toolOf(common.id);
+  assert.match(await callDef(fromCommon, { sql: "SELECT 1" }), /接続「共有」/);
+  await assert.rejects(callDef(fromCommon, { sql: "SELECT 1", connection: "開発" }), /「開発」という AI に見せる接続はありません/);
+  await assert.rejects(callDef(toolOf(project.id), { sql: "SELECT 1", connection: "共有" }), /「共有」という AI に見せる接続はありません/);
+  const e = published[0];
+  assert.ok(e.type === "open_view" && e.request.kind === "sql");
+  assert.deepEqual([e.request.project_id, e.request.connection_id], [common.id, shared.id]);
+});

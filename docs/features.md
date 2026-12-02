@@ -7,7 +7,7 @@
 - Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
 - チャットが中心: プロジェクトに、作業場所・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
 - 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットごとの権限モードで選ぶ。
-- 要件などの文書・デプロイの手順はリポジトリのファイル（`docs/` など）として git で管理し、Kickoff の DB に持たない（デプロイはチャットで AI に頼む）。
+- 要件などの文書・デプロイの手順はリポジトリのファイル（`docs/` など）で git 管理し、Kickoff の DB に持たない（デプロイはチャットで AI に頼む）。
 - AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、AI ごとに API キーも選べる。
 - 外出中はスマホで承認・質問に答え、進み具合を見て次の指示を出す。
 
@@ -309,7 +309,7 @@
 | RUN-012 | AI を替えた区切りと、返答ごとの担当 AI を出す | providerSwitch | T:ProviderSwitchRecord |
 | RUN-013 | AI ごとのセッションを持ち、前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
-| RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:ai/routes.providerAuth |
+| RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:routes.providerAuth |
 
 ### 作業中
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -513,19 +513,19 @@
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-010 | Markdown 表示で書く（返答の表示と同じ所を同じ書き方として飾る） | notes | T:previewMarks,markdownParity |
+| NOTE-010 | Markdown 表示で書く（返答と同じ所を同じ書き方として飾る） | notes | T:previewMarks,markdownParity |
 | NOTE-011 | ⌘S で保存・書きかけを残す | notes | E:note-edit |
 | NOTE-012 | ほかで変わったノートを読み直す | notes | T:noteWatcher,notes/routes |
 | NOTE-013 | 題名を書き換えて名前を変える | notes | M |
 | NOTE-014 | ノートの中を探す・置き換える（表の中も） | notes | M |
 | NOTE-015 | HTML で書く | notes | M |
 | NOTE-027 | Markdown 表示で数式と Mermaid を図にする | notes | M |
-| NOTE-034 | Markdown 表示で表を返答の表示と同じ見た目で描く（段落の途中から始まる表も） | notes | T:tableBlocks,markdownParity |
+| NOTE-034 | Markdown 表示で表を返答と同じ見た目で描く（段落の途中から始まる表も） | notes | T:tableBlocks,markdownParity |
 | NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印で移る・⌘Z は同じ履歴） | notes | T:tableEdit,tableState |
 | NOTE-036 | 表の行・列を足す・消す・列の寄せ・表を入れる・消す（右クリック・表の端の「＋」・Tab・Enter） | notes | T:tableStructure |
 | NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と、言語名・コピーの帯（書けるまま） | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML（返答と同じ一覧のタグ）を描く | notes | T:inlineSyntax,previewMarks |
-| NOTE-040 | Markdown 表示で HTML のまとまり（<details> など）と画像を描く（外の画像は押して許可したホストだけ・ノートごと） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
+| NOTE-040 | Markdown 表示で HTML のまとまり（<details> など）と画像を描く（外の画像は許可したホストだけ・ノートごと） | notes | T:htmlBlocks,previewMarks,noteImages |
 | NOTE-041 | Markdown 表示の脚注（上付きの番号・印の小窓に注の文と「注へ移る」） | notes | T:footnotes,markdownParity |
 | NOTE-038 | Markdown 表示のリンクを開く（押すと小窓、⌘ ＋クリックですぐ） | notes | T:noteLinkTarget,markdownParity |
 
@@ -552,13 +552,13 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | NOTE-028 | 右サイドバーのノート・入力欄の上の一覧に共通のノートの欄 | notes | M |
-| NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,notes/routes.transfer |
+| NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,routes.transfer |
 | NOTE-030 | 全ノートの画面で共通とプロジェクトごとのノートを欄に並べる | notes | T:allNotesModel,router |
 | NOTE-031 | サイドバーの行・⌘K・AI の open_note から全ノートの画面へ | notes | T:openNote |
-| NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
+| NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
 | NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・プロジェクトのゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
-| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限で断る・画面を読むツール・添付も） | guard | T:aiHiddenGuard,notes/core/turnParts,bashSandbox,claude/policy,noteUserView,M |
+| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限で断る・画面を読むツール・添付も） | guard | T:aiHiddenGuard,notes/turnParts,bashSandbox,policy,noteUserView,M |
 
 ## CODE コードと Git
 
@@ -594,7 +594,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CODE-017 | 変更の一覧と差分を見る | git | E:open-diff |
-| CODE-018 | ステージ・取り消し・元に戻す | git | T:git/routes.git |
+| CODE-018 | ステージ・取り消し・元に戻す | git | T:routes.git |
 | CODE-019 | コミットを作る | git | M |
 | CODE-020 | 修正・プッシュ・同期つきのコミット | git | M |
 | CODE-021 | プル・プッシュ・フェッチ | git | M |
@@ -619,7 +619,7 @@
 | CODE-032 | 履歴を開いた・窓に戻ったときにリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチをチェックアウトする | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
-| CODE-035 | マージ・リベースする | git | T:git/routes.gitBranches |
+| CODE-035 | マージ・リベースする | git | T:routes.gitBranches |
 | CODE-036 | 追跡・名前の変更・削除 | git | M |
 | CODE-037 | 変更を退避・戻す・適用する | git | M |
 | CODE-038 | チェリーピック・リバート（一部） | git | M |
@@ -642,8 +642,8 @@
 ### 実行環境
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:worktrees/routes.worktreeEnv |
-| CODE-050 | AI で実行環境を整える | worktrees | T:worktrees/routes.worktreeEnv |
+| CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
+| CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
 | CODE-051 | 消すときにコンテナと接続も消す | worktrees | M |
 
 ## TERM ターミナル・ブラウザ
@@ -676,19 +676,20 @@
 |---|---|---|---|
 | DB-001 | 接続を登録して試す | database | M |
 | DB-002 | 接続を写す・複製する・消す | database | M |
-| DB-003 | 接続する・切る | database | T:database/routes.databases |
-| DB-004 | プロジェクトから接続を取り込む | database | T:database/routes.databases |
-| DB-005 | ワークツリーの SQLite を開く | database | T:database/routes.databases |
+| DB-003 | 接続する・切る | database | T:routes.databases |
+| DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
+| DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
 | DB-006 | 接続の並びを変える（一部） | database | M |
+| DB-068 | 全 DB に共通の接続とプロジェクトごとの接続を並べる | database | T:routes.commonDb,allDbModel |
 
 ### つなぎ方と守り
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| DB-007 | SSH トンネルを通す | database | T:database/routes.databases |
-| DB-008 | つなぐ前に準備のコマンドを流す | database | T:database/routes.databases |
+| DB-007 | SSH トンネルを通す | database | T:routes.databases |
+| DB-008 | つなぐ前に準備のコマンドを流す | database | T:routes.databases |
 | DB-009 | 環境ごとの色と書き込みの守り | database | M |
 | DB-010 | 読み取り専用の接続で一時的に書く | database | M |
-| DB-011 | パスワードをキーチェーンで暗号化する | database | T:secrets,database/routes.databases |
+| DB-011 | パスワードをキーチェーンで暗号化する | database | T:secrets,routes.databases |
 | DB-063 | キーチェーンで開けないパスワードをその場で聞いて使う | database | M |
 | DB-064 | 準備のコマンドを確かめてから流し、次に確かめる日を出す | database | M |
 
@@ -729,7 +730,7 @@
 | DB-031 | 流す接続を替える | database | M |
 | DB-032 | SQL の履歴から入れ直す | database | M |
 | DB-065 | SQL の中を探す・置き換える（⌘F） | database | M |
-| DB-033 | AI に SQL を書いてもらう | database | T:sqlAssist,database/routes.databases |
+| DB-033 | AI に SQL を書いてもらう | database | T:sqlAssist,routes.databases |
 
 ### ER 図
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -748,6 +749,7 @@
 | DB-041 | AI の大きな結果を CSV に書き出す | database | T:csvExport |
 | DB-042 | AI の SQL を SQL のタブで開く | database | M |
 | DB-043 | 見せない DB に AI が直接つなぐのを断る | database | T:hiddenDb |
+| DB-069 | 共通の接続は共通のチャットの AI だけが使う | database | T:aiTools,database/tools,hiddenDb |
 
 ### Docker・ログ・ポート
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -779,7 +781,7 @@
 ### 連携・一覧
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| GH-001 | gh のアカウントで GitHub につなぐ | github | T:github/routes.github |
+| GH-001 | gh のアカウントで GitHub につなぐ | github | T:routes.github |
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
@@ -806,7 +808,7 @@
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| GH-015 | コメントする・閉じる・開き直す | github | T:github/routes.github |
+| GH-015 | コメントする・閉じる・開き直す | github | T:routes.github |
 | GH-016 | ラベルを付け替える | github | M |
 | GH-017 | 新しい issue を作る | github | M |
 | GH-018 | 行にコメントしてレビューを送る | github | M |
@@ -815,10 +817,10 @@
 ### PR
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| GH-020 | プッシュして PR を作る | github | T:github/routes.pulls |
+| GH-020 | プッシュして PR を作る | github | T:routes.pulls |
 | GH-021 | PR をマージする | github | M |
 | GH-022 | PR をチェックアウトする | github | M |
-| GH-023 | マージ・クローズを知らせて片付ける | github | T:prWatch,worktrees/routes.worktreePrs |
+| GH-023 | マージ・クローズを知らせて片付ける | github | T:prWatch,routes.worktreePrs |
 
 ### CI
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -826,11 +828,11 @@
 | GH-024 | GitHub Actions の実行の一覧 | github | M |
 | GH-025 | ジョブとステップを見る | github | M |
 | GH-026 | ジョブのログを読む | github | M |
-| GH-027 | 失敗したジョブ・すべてをやり直す | github | T:github/routes.ci |
+| GH-027 | 失敗したジョブ・すべてをやり直す | github | T:routes.ci |
 | GH-028 | 落ちた CI のログを AI に渡す | github | M |
 | GH-029 | 落ちたブランチの作業場所で直す | github | M |
 | GH-030 | PR のチェックから CI のログを開く | github | M |
-| GH-031 | CI の失敗を Mac の通知で知らせる | github | T:github/routes.ci,notifications/routes |
+| GH-031 | CI の失敗を Mac の通知で知らせる | github | T:routes.ci,notifications/routes |
 
 ## AIT AI の Kickoff 操作ツール
 
@@ -866,7 +868,7 @@
 | AIT-015 | OS の砂場の拒否ログを読む（限定の診断） | guard | T:sandboxDiagnostics |
 | AIT-016 | どの AI からもつなげる MCP サーバーで出す | 土台:core | M |
 | AIT-017 | ツールの呼び出しを文で見せる | chat | T:toolText |
-| AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/core/aiVisual,shared/visuals/aiVisual |
+| AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/aiVisual,shared/visuals/aiVisual |
 
 ## MOB スマホ連携
 
@@ -915,7 +917,7 @@
 ### iPhone
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| MOB-026 | iPhone のブラウザから使う（一部） | devices | T:shared/devices/pairing |
+| MOB-026 | iPhone のブラウザから使う（一部） | devices | T:devices/pairing |
 
 ## SET 設定・使用状況・通知
 
@@ -935,7 +937,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-009 | サーバー・AI・gh の様子を見る | ai | M |
-| SET-010 | Claude Code のログイン状態とプラン | ai | T:ai/routes.providerAuth |
+| SET-010 | Claude Code のログイン状態とプラン | ai | T:routes.providerAuth |
 | SET-011 | AI ごとにログインの仕方（サブスク / API キー）を選び、API キーを置く | ai | M |
 
 ### 下の帯と使用枠
@@ -946,7 +948,7 @@
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 前に出しているチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
-| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini（Antigravity）は確認先を出す） | ai | T:ai/routes.usage |
+| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini（Antigravity）は確認先を出す） | ai | T:routes.usage |
 | SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても札を残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
 
@@ -1002,10 +1004,10 @@
 ### ゴミ箱
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-013 | 消したものを 3 日取っておき、元に戻す（Kickoff のゴミ箱） | trash | T:trash/routes.trash |
+| BASE-013 | 消したものを 3 日取っておき、元に戻す（Kickoff のゴミ箱） | trash | T:routes.trash |
 | BASE-014 | 右サイドバーの「ゴミ箱」で見て戻す | trash | E:trash-restore |
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
-| BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,trash/routes.trash |
+| BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,routes.trash |
 | BASE-017 | ゴミ箱のプロジェクトを設定から戻す | trash | M |
 | BASE-018 | アーカイブ済みの古いチャットをまとめてゴミ箱へ | chat | T:archiveCleanup |
 | BASE-019 | どのチャットも使っていない会話記録を探してゴミ箱へ | chat | M |
@@ -1071,6 +1073,6 @@
 | NF-03 | 使用量: サブスクの上限を意識する（API に換算した推定の費用を出す） | M |
 | NF-04 | 拡張性: プロバイダーを足しやすくする。HTTP API はパソコンの画面・スマホのブラウザ・アプリで共通 | M |
 | NF-05 | 復旧性: アプリが落ちても、止まった実行を続きから再開できる | M |
-| NF-06 | 前提: 開発するアプリのリポジトリは利用者が GitHub に作り、remote（origin）を設定しておく（Kickoff は作らない） | M |
+| NF-06 | 前提: 開発するアプリのリポジトリは利用者が GitHub に作り、remote（origin）を設定する（Kickoff は作らない） | M |
 | NF-07 | 前提: Mac に `claude`（Claude Code）と `gh`（GitHub CLI）が入っていて、ログインしてある | M |
 | NF-08 | 埋め込みブラウザのページは信頼しない（Node.js を使わせない・専用のセッション・http(s) だけ） | M |

@@ -2,7 +2,7 @@
 import { AI_DB_QUERY_TOOL } from "@shared/database/tools";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { lazyPart } from "@/foundation/ui/points";
-import { projectViews } from "@/features/projects/ui";
+import { allViewContributions, projectViews } from "@/features/projects/ui";
 import { chatSideAdds } from "@/features/chatPanel/ui";
 import { databaseChatSideAdd, databaseView } from "@/features/database/ui/client/projectViews";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
@@ -14,6 +14,8 @@ import { dockerDbHost, dockerDbTarget } from "@/features/database/ui/client/dock
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { databaseSqlTarget } from "@/features/database/ui/ai/openSqlInChat";
 import { databaseDescriber } from "@/features/database/ui/client/viewDescriber";
+import { routeLeaveGuards } from "@/foundation/ui/navigation/router";
+import { allDbView, leaveAllDb } from "@/features/database/ui/allDb/allDbView";
 
 export const contributes = [
   projectViews.item(databaseView),
@@ -34,4 +36,7 @@ export const contributes = [
   openTargets.item(databaseSqlTarget),
   // AI の get_user_view に返す、開いている DB のタブ
   viewDescribers.item(databaseDescriber),
+  // 左のサイドバーの「全 DB」（真ん中の画面・URL #/db・⌘K の「全 DB を開く」。既定は隠す）と、離れる前の表の変更の確かめ
+  ...allViewContributions(allDbView),
+  routeLeaveGuards.item(leaveAllDb),
 ];

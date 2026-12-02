@@ -95,7 +95,7 @@ scripts/  docs/           道具と文書
 | 29 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
 | 30 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 31 | `notes` | ノート |
-| 32 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・DB ワーカー） |
+| 32 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
 | 33 | `terminal` | ターミナルと下のパネル |
 | 34 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
 | 35 | `ports` | ポートを使っているプロセス |
@@ -251,16 +251,16 @@ scripts/  docs/           道具と文書
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
 | セルを開く | `openCell`・`OpenCell` | ノートの表のセルを、表のままその場で書く |
-| 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャットと共通のノートの持ち主。文の中では「共通のチャット」 |
+| 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャット・ノート・接続の持ち主。文の中では「共通のチャット」 |
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`（`.common-work`）、ノートは頼まれたときだけ |
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更（`#/<id>`） |
+| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの | `GitHubMinePage` | 全 GitHub の上の欄（連携先の中だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
-| DB 接続 | `DbConnection` | パスワードは `secrets` |
+| DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 後者はどのプロジェクトにも入らないコンテナ |
 | ワークツリーの実行環境 | `WorktreeEnv` | ポートの番号など |
 | 未プッシュ / ここだけ | `CHANGE_COUNT_LABELS` | 全変更の数。リモートにない / このブランチだけのコミット |
@@ -279,7 +279,7 @@ scripts/  docs/           道具と文書
 |---|---|
 | 保存データ | 引き継がない。古い DB・古いキーを読む・写す・消すコードは持たない |
 | 機能 | 使っていない機能・設定も消さない（候補は報告にだけ書く） |
-| AI | API キーを前提にしない（Claude などのサブスクで使えるものだけ）。AI の ID は閉じた一覧（開いた登録にしない） |
+| AI | API キーを前提にしない（Claude などのサブスクで使えるものだけ）。AI の ID は閉じた一覧 |
 | 取り決めに zod を入れない | スマホ・preload・画面の束に入れないため。zod はコアとメインの受け口だけ |
 | npm のワークスペースにしない | スマホの React の版と EAS Build が別のまとまりを前提にするため |
 | 境界の検査は自前 | TypeScript 7 で ESLint 系が素直に動かないため（`scripts/check-structure.mjs`） |
