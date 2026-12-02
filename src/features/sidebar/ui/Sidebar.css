@@ -121,7 +121,7 @@
     container: nav-rows / inline-size;
     display: grid;
     gap: 1px;
-    padding: 0 var(--gutter) 8px;
+    padding: 0 var(--gutter) var(--gutter);
     border-bottom: 1px solid var(--border);
   }
 
