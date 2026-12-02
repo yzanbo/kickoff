@@ -56,7 +56,7 @@
   }
 
   .voice-model-recommended {
-    color: var(--accent-bright);
+    color: var(--accent-fg);
   }
 
   .voice-model-meters,

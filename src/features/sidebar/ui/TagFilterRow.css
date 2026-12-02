@@ -34,11 +34,11 @@
     border-style: dashed;
   }
 
-  /* 選んでいるタグ: アクセントの色で塗る（絞り込んでいることがひと目で分かる） */
+  /* 選んでいるタグ: アクセントの色で塗る（絞り込んでいることがひと目で分かる。文字はライトでも地に負けない --accent-fg） */
 
   .tag-filter-pill.on {
     --pill-border: var(--accent);
-    --pill-fg: var(--accent-bright);
+    --pill-fg: var(--accent-fg);
     --pill-bg: color-mix(in srgb, var(--accent) 18%, transparent);
   }
 

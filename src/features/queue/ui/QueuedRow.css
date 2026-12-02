@@ -226,7 +226,7 @@
 
   .queued-editor-ok:where(:not(:hover)),
   .queued-editor-send:where(:not(:hover)) {
-    color: var(--accent-bright);
+    color: var(--accent-fg);
   }
 
   /* ⌘ を押している間は、⌘Enter で使われる「保存していま送る」を青で光らせる（チャット欄の送り方のボタン QueueModeToggle.css と同じ青） */

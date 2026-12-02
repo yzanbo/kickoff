@@ -79,7 +79,7 @@
   }
 
   .provider-check {
-    color: var(--accent-bright);
+    color: var(--accent-fg);
   }
 
   .provider-state {

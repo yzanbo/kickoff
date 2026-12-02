@@ -16,7 +16,7 @@
   }
 
   .inline-name-ok:not(:hover) {
-    color: var(--accent-bright);
+    color: var(--accent-fg);
   }
 
   input[type="text"].inline-name {

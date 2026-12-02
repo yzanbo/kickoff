@@ -37,6 +37,6 @@
 
   .prompt-assist-option.is-picked {
     --pill-border: var(--accent);
-    --pill-fg: var(--accent-bright);
+    --pill-fg: var(--accent-fg);
   }
 }

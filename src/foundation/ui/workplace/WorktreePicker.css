@@ -27,8 +27,8 @@
   }
 
   .new-chat-group.has-group {
-    --pill-border: color-mix(in srgb, var(--accent-bright) 50%, transparent);
-    --pill-fg: var(--accent-bright);
+    --pill-border: color-mix(in srgb, var(--accent-fg) 50%, transparent);
+    --pill-fg: var(--accent-fg);
   }
 
   .new-chat-group .pill-select {

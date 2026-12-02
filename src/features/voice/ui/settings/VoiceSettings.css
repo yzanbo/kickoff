@@ -34,7 +34,7 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    color: var(--accent-bright);
+    color: var(--accent-fg);
     background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
 
