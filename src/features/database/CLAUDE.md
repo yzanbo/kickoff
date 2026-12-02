@@ -12,7 +12,7 @@
 - パスワードは `secrets` に `safeStorage` で暗号化（画面には `has_password` だけ）。Kickoff 自身の DB は実体のパスで比べて登録させない。
 - 読み取り専用（文の判定と DB 側）を外すのは「書き込む」の間だけ（環境の名前を打たせる。タブだけ・覚えない）。SQL は 1 回に 1 文。
 - 絞り込み・行の変更の SQL は `dbFilter.ts` / `dbEdit.ts` が組む（値はいつも params、WHERE は `assertWhere`）。行の変更は 1 つのトランザクションで、1 行に当たらなければすべて取り消す。
-- AI は呼び出しごとの新しい接続・AI 用のユーザー・時間の上限 2 段。結果は頭の行だけ（多ければ一時フォルダに CSV）、`<db_data>` で包む。見せない接続は名前も出さず、AI に渡すボタンも押せなくする。つなぐときにコマンドを流す接続は AI に使わない。
+- AI は呼び出しごとの新しい接続・AI 用のユーザー・時間の上限 2 段。結果は頭の行だけ（多ければ一時フォルダに CSV）、`<db_data>` で包む。見せない接続は名前も出さず、AI に渡すボタンも押せなくする（コマンド・ファイルで直接つなぐのを断る守りは、共通のチャットでは読める利用者のプロジェクトの分も）。つなぐときにコマンドを流す接続は AI に使わない。
 
 ## 落とし穴
 - 安全の決まりの段は変えるなら先にテストを見る: 文の判定 `sqlStatements.test.ts`・DB 側の読み取り専用 `worker/drivers.dbtest.ts`・ATTACH `handler.test.ts`・AI `aiTools.test.ts`・`tools.test.ts`・`hiddenDb.test.ts`・`aiFormat.test.ts`・暗号化 `secrets.test.ts`・自身の DB `core/routes.test.ts`・日時と大きな整数は文字 `values.test.ts`。端末には開かない。

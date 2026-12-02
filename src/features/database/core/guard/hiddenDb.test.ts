@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import os from "node:os";
 import { test } from "vitest";
 import type { DbConnection } from "@shared/database/types";
-import { evaluateHiddenDbAccess, hiddenDbRuleSource } from "./hiddenDb";
+import { makeProject } from "@shared/projects/testing";
+import { evaluateHiddenDbAccess, hiddenDbRuleSource, readableProjectsOf } from "./hiddenDb";
 import { testMaterials } from "@/app/core/testing/testGate";
 import { hiddenDbTargets } from "@/features/database/core/hiddenTargets";
 
@@ -109,4 +110,29 @@ test("守りを出す口: 実行のたびにプロジェクトの接続を引き
   assert.equal((await read("/wt/db/app.sqlite3")).kind, "deny");
   assert.equal((await read("/repo/db/app.sqlite3")).kind, "deny");
   assert.deepEqual(source.rulesFor({ ...materials, project: { ...materials.project, id: 2 } }), []);
+});
+
+test("守りを出す口: 共通のチャットは、読める利用者のプロジェクトの見せない接続も断る（SQLite はそのプロジェクトの本体で解く）。プロジェクトのチャットはほかのプロジェクトの分を見ない", async () => {
+  const byProject: Record<number, DbConnection[]> = {
+    1: [conn({ engine: "sqlite", host: null, port: null, file_path: "db/app.sqlite3" })],
+    2: [conn({ host: "archived.example.com" })],
+    9: [conn({ host: "common.example.com" })],
+  };
+  const user = makeProject(1, { repo_path: "/repo" });
+  const archived = makeProject(2, { repo_path: "/old", archived_at: "2026-01-01T00:00:00.000Z" });
+  const commonProject = makeProject(9, { repo_path: "/common-work", kind: "common" });
+  const source = hiddenDbRuleSource((projectId, dirs) => hiddenDbTargets(byProject[projectId] ?? [], dirs), readableProjectsOf({ list: () => [commonProject, user, archived] }));
+  const materials = testMaterials({ cwd: "/common-work" });
+  const [common] = source.rulesFor({ ...materials, project: commonProject });
+  const check = (rule: typeof common, name: string, input: Record<string, unknown>) => rule.check({ name, input, cwd: "/common-work" });
+  assert.equal((await check(common, "Read", { file_path: "/repo/db/app.sqlite3" })).kind, "deny");
+  assert.equal((await check(common, "Bash", { command: "sqlite3 /repo/db/app.sqlite3 .tables" })).kind, "deny");
+  assert.equal((await check(common, "Bash", { command: "psql -h common.example.com" })).kind, "deny");
+  // アーカイブしたプロジェクトは共通のチャットからも指せないので、ここでも見ない
+  assert.equal((await check(common, "Bash", { command: "psql -h archived.example.com" })).kind, "pass");
+  // 作業フォルダの同じ相対パスはほかのプロジェクトの接続ではない
+  assert.equal((await check(common, "Read", { file_path: "/common-work/db/app.sqlite3" })).kind, "pass");
+  const [own] = source.rulesFor({ ...materials, cwd: "/repo", project: user });
+  assert.equal((await check(own, "Bash", { command: "psql -h common.example.com" })).kind, "pass");
+  assert.equal((await check(own, "Read", { file_path: "/repo/db/app.sqlite3" })).kind, "deny");
 });
