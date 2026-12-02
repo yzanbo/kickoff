@@ -1,6 +1,7 @@
 // サブエージェントのカードの 2 行目（終わったもの）と、乗せたときに出す数（子チャットのカードと同じ並び: 状態で替わる 1 行と、乗せたときの細かい数）
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { isOutputLimitError } from "@shared/chat/subagents";
+import { excerptLine } from "@shared/foundation/text/truncate";
 import { formatTokens } from "@/foundation/ui/lib/format";
 import { formatDuration } from "@/foundation/ui/lib/time";
 
@@ -11,10 +12,7 @@ export const SUBAGENT_LINE_LABELS: Record<SubagentLineKind, string> = { report: 
 /** 書き出しの長さの上限（1 行に切って出す。乗せたときに読める分だけ残す） */
 const LINE_MAX = 400;
 
-const excerpt = (text: string) => {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > LINE_MAX ? `${line.slice(0, LINE_MAX)}…` : line;
-};
+const excerpt = (text: string) => excerptLine(text, LINE_MAX);
 
 /**
  * 終わったサブエージェントのカードの 2 行目: 失敗・中断 = 止まった理由（通信の切断・出力の上限・知らせの文）/ 完了 = 親への報告の書き出し。
