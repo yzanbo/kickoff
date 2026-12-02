@@ -6,6 +6,7 @@ GET /api/approvals device
 GET /api/chat-settings device
 GET /api/chats device
 GET /api/chats/:chatId device
+GET /api/chats/:chatId/child-cards device
 GET /api/chats/:id/tool-image device
 GET /api/devices/self device
 GET /api/events device

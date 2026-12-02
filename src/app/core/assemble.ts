@@ -117,7 +117,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const guard = slot("guard", () => createGuard({ trash: trash().api, ai: ai().api, chat: chat().api }, { sandbox: env.guard.sandbox, rules: env.platformParts.agentSandbox, diagnostics: env.platformParts.sandboxDiagnostics, relay: prepared.relay, trashCommandFile, self: env.guard.self }));
   const compact = slot("compact", () => createCompact({ chat: chat().api }));
   const subagents = slot("subagents", () => createSubagents({ chat: chat().api }));
-  const childChats = slot("childChats", () => createChildChats({ chat: chat().api, ai: ai().api, uploads: attachments().api.uploads, workplace: k.workplace }));
+  const childChats = slot("childChats", () => createChildChats(k, { chat: chat().api, ai: ai().api, uploads: attachments().api.uploads, workplace: k.workplace }));
   const visuals = slot("visuals", () => createVisuals({ chat: chat().api }));
   const remoteImages = slot("remoteImages", () => createRemoteImages(k, { chat: chat().api, childChats: childChats().api, projects: projects().api }, env.remoteImages));
   const providerSwitch = slot("providerSwitch", () => createProviderSwitch(k, { chat: chat().api, uploads: attachments().api.uploads, providerHandoffs: providerHandoffs() }));

@@ -37,6 +37,7 @@ const SSE_TYPES = {
   db_connection_state: true,
   docker_changed: true,
   ci_failed: true,
+  child_card: true,
   open_view: true,
   chat_draft: true,
   ports_changed: true,

@@ -1,6 +1,7 @@
 // 全部の機能の取り決めの値の表を並べたもの（純粋。型の合併は作らない。各機能の表は src/shared/<機能>/）
 import { aiEvents } from "@shared/ai/events";
 import { chatEvents } from "@shared/chat/events";
+import { childChatEvents } from "@shared/childChats/events";
 import { databaseEvents } from "@shared/database/events";
 import { deviceEvents } from "@shared/devices/events";
 import { dockerEvents } from "@shared/docker/events";
@@ -26,6 +27,7 @@ export const ALL_EVENT_TABLES = [
   aiEvents,
   chatEvents,
   snippetEvents,
+  childChatEvents,
   remoteImageEvents,
   notificationEvents,
   dockerEvents,

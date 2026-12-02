@@ -100,6 +100,10 @@
     "device": "full"
   },
   {
+    "route": "GET /api/chats/:chatId/child-cards",
+    "device": "full"
+  },
+  {
     "route": "GET /api/chats/:chatId/events",
     "device": "none"
   },

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { AI_CREATE_CHAT_TOOL, createdChatIdOf } from "@shared/chat/aiCreateChat";
+import { systemClock } from "@/foundation/core/clock";
 import type { Chat } from "@shared/chat/types";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
@@ -37,7 +38,7 @@ function setup() {
   const host = new McpToolHost(() => "http://127.0.0.1:1");
   const core = setupCore(provider, { toolHost: host });
   // 本物の組み立てと同じく、子チャットの機能が出す create_chat の組を実行に渡す（ルートは使わないので添付の置き場は空）
-  const childChats = createChildChats({ chat: { store: core.store, runner: core.runner, addTurnContributor: () => {}, provideDetach: () => {}, chatParam: { parse: () => { throw new Error("ルートは使わない"); } } }, ai: { providers: core.providers }, uploads: {} as UploadStore, workplace });
+  const childChats = createChildChats({ bus: core.bus, clock: systemClock }, { chat: { store: core.store, runner: core.runner, addTurnContributor: () => {}, provideDetach: () => {}, chatParam: { parse: () => { throw new Error("ルートは使わない"); } } }, ai: { providers: core.providers }, uploads: {} as UploadStore, workplace });
   core.runner.provide({ aiTools: () => childChats.aiTools ?? [] });
   return { ...core, tools: watchTools(core, host) };
 }
