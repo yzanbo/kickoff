@@ -5,7 +5,7 @@
 ## 地図
 - `ui/Sidebar`・`useSidebar`（殻・開閉と幅）・`useProjectNav`・`ProjectNav`・`ProjectList`
 - `ui/ProjectListHead`・`SidebarViewTuner`・`viewFields.ts`（ビューの項目の表）・`inboxOrder.ts`・`WaitingInbox`（要対応）
-- `ui/WorkspacePage`・`WorkspaceHead`・`useWorkspaceRows`・`sidebarHeads.tsx`・`useWorkspaceDrops.ts`・`useChatRowRenderer.tsx`
+- `ui/WorkspacePage`・`WorkspaceHead`・`useWorkspaceRows`・`sidebarHeads.tsx`（要対応の見出しは `inboxHeads.tsx`）・`useWorkspaceDrops.ts`・`useChatRowRenderer.tsx`
 - `ui/ChatRow`・`ChildChatRows`・`DraftRows`
 
 ## 決まり

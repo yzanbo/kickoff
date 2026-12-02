@@ -1,7 +1,7 @@
 import "./sidebarHeads.css";
 import { Archive, Folder, GitBranch, Inbox, Pin, SquarePen } from "lucide-react";
 import type { HTMLAttributes, MouseEvent, ReactNode } from "react";
-import { COLUMN_LOOKS, STATE_LOOKS } from "@shared/chat/stateLooks";
+import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { groupsApi } from "@/features/groups/ui";
@@ -14,7 +14,6 @@ import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { newChatPlaceOf, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
-import { ProjectMark } from "@/features/projects/ui";
 import { FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
 import { huedHeadProps } from "./bucketColor";
 import type { useGroupSections } from "./useGroupSections";
@@ -270,31 +269,3 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           },
   };
 }
-
-/** 要対応の見出しの表（状態順 = 状態の色の点・名前 / プロジェクト別 = プロジェクトの印・名前） */
-export const INBOX_HEADS: HeadTable = {
-  status: (bucket) => ({
-    head: {
-      look: FOLD_SECTION,
-      label: (
-        <>
-          <span className="status-group-dot" data-state={bucket.state && STATE_LOOKS[bucket.state].tone} aria-hidden />
-          <span className="status-group-label">{bucket.label}</span>
-        </>
-      ),
-      count: bucket.chats.length,
-    },
-  }),
-  project: (bucket) => ({
-    head: {
-      look: FOLD_SECTION,
-      label: (
-        <>
-          {bucket.project && <ProjectMark project={bucket.project} />}
-          <span className="status-group-label">{bucket.label}</span>
-        </>
-      ),
-      count: bucket.chats.length,
-    },
-  }),
-};
