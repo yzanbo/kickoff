@@ -1,5 +1,5 @@
 /*
- * 右サイドバーの右端のアイコンの列（SideRail の .project-side-tabs）のアイコン・まとまり・つまみ・並べ替えの線・数。
+ * 右サイドバーの右端のアイコンの列（SideRail の .project-side-tabs）のアイコン・まとまり・つまみ・並べ替えの線（数は SideRail.css）。
  * 縦に並べ、選んでいるアイコンは左の線と地の色で示す。ui の層: 前の共通の型の並びのまま、機能の規則（SideRail.css）に負ける
  */
 @layer ui {
@@ -48,44 +48,6 @@
     width: 2px;
     background: var(--accent-fg);
     content: "";
-  }
-
-  /* アイコンの右上に小さく重ねる数（変更のあるファイルの数）。灰色だと目立たないので、チャットの状態の色（青・緑・オレンジ）と被らない紫の地に白い字 */
-
-  .project-side-tabs .change-count {
-    position: absolute;
-    top: 1px;
-    right: 1px;
-    min-width: 15px;
-    height: 15px;
-    padding: 0 3px;
-    border-radius: 999px;
-    font-size: 9px;
-    font-weight: 600;
-    line-height: 15px;
-    text-align: center;
-    color: #fff;
-    background: var(--chart-4);
-  }
-
-  /* 数を取り直している最中の印（VS Code のバッジと同じく、数の代わりに回る輪。数と同じアイコンの右上に重ねる） */
-
-  .project-side-tabs .tab-refreshing {
-    position: absolute;
-    top: 1px;
-    right: 1px;
-    display: inline-grid;
-    place-items: center;
-    width: 15px;
-    height: 15px;
-    border-radius: 999px;
-    background: var(--bg-elev);
-  }
-
-  .project-side-tabs .tab-refreshing .spinner {
-    width: 11px;
-    height: 11px;
-    border-width: 1.5px;
   }
 
   /*

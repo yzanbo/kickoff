@@ -66,6 +66,45 @@
     height: 26px;
   }
 
+  /*
+   * アイコンの右上の角に重ねる数（変更のあるファイルの数。files の .change-count の丸より小さく、アイコンを隠さないよう角からはみ出させる。列は横を切り取るので、はみ出しは列の余白の中に収める）。
+   * 灰色だと目立たないので、チャットの状態の色（青・緑・オレンジ）と被らない紫の地に白い字
+   */
+
+  .side-rail .tab .change-count {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 999px;
+    font-size: 9px;
+    line-height: 14px;
+    color: #fff;
+    background: var(--chart-4);
+  }
+
+  /* 数を取り直している最中の印（VS Code のバッジと同じく、数の代わりに回る輪。数と同じ角に重ねる） */
+
+  .side-rail .tab .tab-refreshing {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    display: inline-grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--bg-elev);
+  }
+
+  .side-rail .tab .tab-refreshing .spinner {
+    width: 10px;
+    height: 10px;
+    border-width: 1.5px;
+  }
+
   /* 列はウィンドウのドラッグ領域なので、押す・つかむものは外す */
 
   .side-rail .side-rail-item,
