@@ -1,0 +1,32 @@
+/* ==== そのまま表示するファイル（NoteFileView の中身: PDF・動画・音声。画像は土台の ImageStage） ==== */
+@layer feature {
+  /* PDF のビューアーは欄いっぱい（ビューアーが自分でスクロールする） */
+
+  .note-pdf {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background: var(--bg);
+  }
+
+  /* 動画・音声は欄の真ん中に、縦横の比を保って入る大きさで */
+
+  .note-media {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    place-items: center;
+    padding: 16px;
+    overflow: auto;
+  }
+
+  .note-media video {
+    max-width: 100%;
+    max-height: calc(100vh - 220px);
+  }
+
+  .note-media audio {
+    width: min(480px, 100%);
+  }
+}

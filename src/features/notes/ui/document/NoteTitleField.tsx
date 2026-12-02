@@ -8,7 +8,8 @@ const TITLE_MAX = 120; // 題名の欄に書ける長さ（文字）
 /**
  * 開いたノートの見出しの題名の欄（すぐ後ろに拡張子を続け、ファイル名と同じに見せる。その後ろにフォルダ）。いつでも書き換えられる欄
  * （押せばそのままキャレットが入る。入力の画面に切り替えない）で、⌘S・Enter で onSave（本文を保存してから名前を変える）、Esc で元の題名に戻す。
- * 右クリックは本文と同じメニュー（切り取り・貼り付けはこの欄に効く。何も選んでいなければ、コピーは題名の全体）
+ * 右クリックは本文と同じメニュー（切り取り・貼り付けはこの欄に効く。何も選んでいなければ、コピーは題名の全体）。
+ * readOnly は名前を変えられないファイル（隠しファイル。コアも「.」で始まる名前の操作を断る）で、選んでコピーだけできる
  */
 export function NoteTitleField({
   path,
@@ -17,6 +18,7 @@ export function NoteTitleField({
   onTitle,
   onSave,
   editMenu,
+  readOnly = false,
 }: {
   path: string;
   title: string;
@@ -24,6 +26,7 @@ export function NoteTitleField({
   onTitle: (next: string) => void;
   onSave: () => void;
   editMenu: Pick<ReturnType<typeof useNoteEditMenu>, "openFor">;
+  readOnly?: boolean;
 }) {
   const extension = noteExtensionOf(path);
   const folder = parentOf(path);
@@ -34,8 +37,9 @@ export function NoteTitleField({
         value={title}
         maxLength={TITLE_MAX}
         spellCheck={false}
-        aria-label="ノートの名前（⌘S で保存）"
-        title={`${path}（書き換えて ⌘S で名前を変える）`}
+        readOnly={readOnly}
+        aria-label={readOnly ? "ファイルの名前（隠しファイルは名前を変えられません）" : "ノートの名前（⌘S で保存）"}
+        title={readOnly ? path : `${path}（書き換えて ⌘S で名前を変える）`}
         onChange={(e) => onTitle(e.target.value)}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -48,7 +52,7 @@ export function NoteTitleField({
             {
               text: value.slice(start, end),
               copyAll: value,
-              insert: (text) => {
+              insert: readOnly ? null : (text) => {
                 onTitle((value.slice(0, start) + text.replace(/\s*\n\s*/g, " ") + value.slice(end)).slice(0, TITLE_MAX));
                 input.focus();
               },
@@ -56,7 +60,7 @@ export function NoteTitleField({
           );
         }}
         onKeyDown={(e) => {
-          if (isComposing(e)) return;
+          if (isComposing(e) || readOnly) return;
           if (isKey(e, "s", { meta: true }) || isKey(e, "s", { ctrl: true }) || isKey(e, "Enter")) {
             e.preventDefault();
             onSave();

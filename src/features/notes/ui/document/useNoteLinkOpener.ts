@@ -7,7 +7,7 @@ import { openExternal } from "@/foundation/ui/external/native";
 import { useNoteList } from "@/features/notes/ui/store";
 import type { NoteLinkOpener } from "./linkTooltip";
 import { noteLinkTarget } from "./noteLinkTarget";
-import { noteAssetBase } from "./htmlPage";
+import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import type { NoteArea } from "@shared/notes/areas";
 
 const MISSING = "リンク先が見つかりません";
@@ -58,7 +58,7 @@ export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { 
     (src: string) => {
       const target = noteLinkTarget(src, path);
       if (target.kind !== "note" && target.kind !== "file") return null;
-      return `${noteAssetBase(location.origin, projectId, area, "")}${target.path.split("/").map(encodeURIComponent).join("/")}`;
+      return noteFileUrl(location.origin, projectId, area, "file", target.path);
     },
     [projectId, area, path],
   );

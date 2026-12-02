@@ -508,24 +508,25 @@
 | NOTE-007 | タブで開く・分けて並べる | notes | M |
 | NOTE-008 | 一覧を隠す・フォルダをすべて開閉する・隠しファイルを出す（見るだけ） | notes | T:noteRowModel,M |
 | NOTE-009 | 保存先のフォルダを決める | notes | M |
+| NOTE-044 | 画像・PDF・動画・音声を見る（Finder で表示・既定のアプリで開く） | notes | T:noteViewerModel,M |
 
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-010 | Markdown 表示で書く（返答と同じ所を同じ書き方として飾る） | notes | T:previewMarks,markdownParity |
+| NOTE-010 | Markdown 表示で書く（返答と同じ所を飾る） | notes | T:previewMarks,markdownParity |
 | NOTE-011 | ⌘S で保存・書きかけを残す | notes | E:note-edit |
 | NOTE-012 | ほかで変わったノートを読み直す | notes | T:noteWatcher,notes/routes |
 | NOTE-013 | 題名を書き換えて名前を変える | notes | M |
 | NOTE-014 | ノートの中を探す・置き換える（表の中も） | notes | M |
 | NOTE-015 | HTML で書く | notes | M |
 | NOTE-027 | Markdown 表示で数式と Mermaid を図にする | notes | M |
-| NOTE-034 | Markdown 表示で表を返答と同じ見た目で描く（段落の途中から始まる表も） | notes | T:tableBlocks,markdownParity |
+| NOTE-034 | Markdown 表示で表を返答と同じ見た目で描く（段落の途中からの表も） | notes | T:tableBlocks,markdownParity |
 | NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印で移る・⌘Z は同じ履歴） | notes | T:tableEdit,tableState |
-| NOTE-036 | 表の行・列を足す・消す・列の寄せ・表を入れる・消す（右クリック・表の端の「＋」・Tab・Enter） | notes | T:tableStructure |
+| NOTE-036 | 表・行・列を足す・消す・列の寄せ（右クリック・端の「＋」・Tab・Enter） | notes | T:tableStructure |
 | NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と、言語名・コピーの帯（書けるまま） | notes | T:codeBlocks |
-| NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML（返答と同じ一覧のタグ）を描く | notes | T:inlineSyntax,previewMarks |
-| NOTE-040 | Markdown 表示で HTML のまとまり（<details> など）と画像を描く（外の画像は許可したホストだけ・ノートごと） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
-| NOTE-041 | Markdown 表示の脚注（上付きの番号・印の小窓に注の文と「注へ移る」） | notes | T:footnotes,markdownParity |
+| NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML（返答と同じタグ）を描く | notes | T:inlineSyntax,previewMarks |
+| NOTE-040 | Markdown 表示で HTML のまとまり（<details> など）と画像を描く（外の画像は許可したホストだけ） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
+| NOTE-041 | Markdown 表示の脚注（上付きの番号・小窓に注の文と「注へ移る」） | notes | T:footnotes,markdownParity |
 | NOTE-038 | Markdown 表示のリンクを開く（押すと小窓、⌘ ＋クリックですぐ） | notes | T:noteLinkTarget,markdownParity |
 
 ### ノートの AI
@@ -550,14 +551,14 @@
 ### 共通のノート・AI に見せないノート
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-028 | 右サイドバーのノート・入力欄の上の一覧に共通のノートの欄 | notes | M |
+| NOTE-028 | 右サイドバーのノート・入力欄の上の一覧に共通の欄 | notes | M |
 | NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,notes/routes.transfer |
 | NOTE-030 | 全ノートの画面で共通とプロジェクトごとのノートを欄に並べる | notes | T:allNotesModel,router |
-| NOTE-031 | サイドバーの「全ノート」の行・⌘K・AI の open_note から全ノートの画面へ | notes | T:openNote |
+| NOTE-031 | 「全ノート」の行・⌘K・open_note から全ノートの画面へ | notes | T:openNote |
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
-| NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・プロジェクトのゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
-| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限で断る・画面を読むツール・添付も） | guard | T:aiHiddenGuard,notes/core/turnParts,bashSandbox,claude/policy,noteUserView,M |
+| NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱（プロジェクトのも）・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
+| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付で断る） | guard | T:aiHiddenGuard,notes/core/turnParts,bashSandbox,claude/policy,noteUserView,M |
 
 ## CODE コードと Git
 

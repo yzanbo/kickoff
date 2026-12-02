@@ -1,19 +1,16 @@
 import "./NoteView.css";
-import { StickyNote } from "lucide-react";
-import { baseName } from "@shared/foundation/path";
+import { FileX, StickyNote } from "lucide-react";
 import { noteKindOf } from "@shared/notes/kinds";
 import type { NoteArea } from "@shared/notes/areas";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { registerUnsaved, useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { registerNoteSelection } from "@/features/userView/ui";
 import { storage } from "@/features/notes/ui/storage";
-import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { AddToChat } from "@/foundation/ui/kit/icons";
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { usePageFind } from "@/foundation/ui/kit/usePageFind";
 import { openEditorFind } from "@/foundation/ui/code/editorFind";
 import { PopOutTabButton } from "@/features/panel/ui";
@@ -25,19 +22,45 @@ import { NoteChatToggle } from "@/features/notes/ui/chat/NoteChatToggle";
 import { useNoteChatLayout } from "@/features/notes/ui/chat/useNoteChatLayout";
 import { useNoteChatTargets } from "./noteChatTargets";
 import { NoteSelectionAttach } from "./NoteSelectionAttach";
-import { noteTitle } from "@/features/notes/ui/notePaths";
 import { subscribeNoteReveal, takeNoteReveal } from "@/features/notes/ui/noteReveal";
 import { useNoteDocument } from "./useNoteDocument";
 import { useNoteLinkOpener } from "./useNoteLinkOpener";
 import { NoteImagesProvider } from "@/features/remoteImages/ui";
 import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
-import { noteDocKey } from "@/features/notes/ui/noteLeave";
 import { useNoteEditMenu } from "./useNoteEditMenu";
 import { NoteSaveState, NoteViewToggle } from "./NoteHeadTools";
 import { NoteTitleField } from "./NoteTitleField";
+import { useNoteTitle } from "./useNoteTitle";
+import { noteViewerOf } from "./viewers/noteViewerModel";
+import { NoteFileView } from "./viewers/NoteFileView";
+import { NoteRevealButton } from "./viewers/NoteOutsideButtons";
 
 // 編集の部品（CodeMirror）は大きいので、ノートを開いたときに初めて読み込む
 const NoteEditor = lazy(() => import("./NoteEditor"));
+
+interface NoteViewProps {
+  projectId: number;
+  area: NoteArea;
+  path: string;
+  /** ノートのフォルダ（絶対パス） */
+  dir: string;
+  onRenamed: (path: string) => void;
+  onOpenNote: (path: string) => void;
+  attachTo?: number | null;
+  /** あれば見出しに「右サイドバーのノートで開く」（DB クライアントの手順ノートのタブ） */
+  onOpenInSidebar?: () => void;
+}
+
+/**
+ * 開いたファイル（ノートのタブ・チャットの右の欄・別ウィンドウ）。描く部品は種類で分ける（noteViewerOf）:
+ * 画像・PDF・動画・音声はそのまま表示する枠（NoteFileView。見るだけ）、ノートとほかのファイルはノートの編集の部品（NoteDocumentView。文字として読めなければ「表示できない」）
+ */
+export function NoteView(props: NoteViewProps) {
+  const viewer = noteViewerOf(props.path);
+  if (viewer === "document") return <NoteDocumentView {...props} />;
+  const { projectId, area, path, dir, onRenamed, onOpenInSidebar } = props;
+  return <NoteFileView viewer={viewer} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInSidebar={onOpenInSidebar} />;
+}
 
 /**
  * 開いているノート（見出しに題名（すぐ後ろに拡張子を続け、ファイル名と同じに見せる）とフォルダ・保存の様子・保存・表示の切り替え。Finder で表示は、本文の右クリックとノートのタブの一覧の右クリックに）。
@@ -52,26 +75,7 @@ const NoteEditor = lazy(() => import("./NoteEditor"));
  * ノートのチャットの欄を閉じている間は、下にこのノートを AI に直してもらう入力欄（NoteQuickChat）を出す（隠すこともできる。storage.settings.quickChatHidden）。
  * AI に見せないノート（area が ai_hidden）は、AI に渡す操作（ノートのチャット・下の入力欄・チャットに足す・引用・利用者が見ているものの選んだ文・issue にする）を出さない
  */
-export function NoteView({
-  projectId,
-  area,
-  path,
-  dir,
-  onRenamed,
-  onOpenNote,
-  attachTo = null,
-  onOpenInSidebar,
-}: {
-  projectId: number;
-  area: NoteArea;
-  path: string;
-  dir: string;
-  onRenamed: (path: string) => void;
-  onOpenNote: (path: string) => void;
-  attachTo?: number | null;
-  /** あれば見出しに「右サイドバーのノートで開く」（DB クライアントの手順ノートのタブ） */
-  onOpenInSidebar?: () => void;
-}) {
+function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, attachTo = null, onOpenInSidebar }: NoteViewProps) {
   const doc = useNoteDocument(projectId, area, path);
   const aiHidden = area === "ai_hidden";
   // 編集の部品を外から動かす口（右クリックのメニュー）と、ノートのチャットの欄を動かす口（チャットに追加）
@@ -98,23 +102,8 @@ export function NoteView({
   // ⌘F（ピントが本文の外にあるとき）: 本文のエディタの検索の欄を開く（HTML のページで見ているときは、ページの外の文字を探す欄）
   const viewRef = useRef<HTMLDivElement>(null);
   const find = usePageFind(viewRef, { native: openEditorFind, placeholder: "このノートを検索", className: "page-find" });
-  const savedTitle = noteTitle(path);
-  // 書いている題名（別のノートへ移った・名前を変えたら、そのノートの題名に入れ直す）
-  const [title, setTitle] = useState(savedTitle);
-  useEffect(() => setTitle(savedTitle), [savedTitle]);
-  const titleChanged = title.trim() !== "" && title.trim() !== savedTitle;
-  // ⌘S・保存のボタン・⌘⇧S（すべて保存）: 本文を保存してから、題名が変わっていればファイルの名前を変える（保存できたかを返す）
-  const saveDoc = async () => {
-    if (!(await doc.save())) return false;
-    if (!titleChanged) return true;
-    const to = await doc.rename(title.trim()).catch((e: unknown) => {
-      reportFailure("名前を変えられませんでした")(e);
-      return null;
-    });
-    if (to) onRenamed(to);
-    return Boolean(to);
-  };
-  const saveNow = () => void saveDoc();
+  // 題名（⌘S・保存のボタン・⌘⇧S で、本文を保存してから題名が変わっていればファイルの名前を変える。離れる前の確かめでも数える）
+  const { title, setTitle, savedTitle, titleChanged, saveNow } = useNoteTitle({ projectId, area, path, save: () => doc.save(), rename: doc.rename, onRenamed });
   // ノートのチャットで送る前に、書きかけの本文を保存する（AI はファイルを読むので。保存できなければ送らない）
   const saveBeforeSend = async () => {
     if (!(await doc.save())) throw new Error("ノートを保存できなかったので送りませんでした（ほかで変わっていれば、上の案内で読み直すか上書きしてから送ってください）");
@@ -127,13 +116,6 @@ export function NoteView({
   // HTML のノートをページで見ているか（ページの中身は、いま書いてあるもの。表示を切り替えた・読み直したときに描き直す）
   const page = kind === "html" && view === "preview";
   const unreadable = doc.file && (doc.file.binary || doc.file.truncated);
-  // ⌘⇧S・離れる前の確かめで、題名の書き換えも数える（本文は useDocument が未保存の登録簿に出す。同じ key なので 1 度だけ聞く）
-  const savable = useLatest({ titleChanged, saveDoc });
-  const surface = useUnsavedSurface("notes");
-  useEffect(
-    () => registerUnsaved({ key: noteDocKey(projectId, area, path), surface, title: baseName(path), dirty: () => savable.current.titleChanged, save: () => savable.current.saveDoc() }),
-    [projectId, area, path, surface],
-  );
   // 選んでいる文（利用者が見ているものの知らせが読む。AI の get_user_view。AI に見せないノートは渡さない）
   useEffect(() => (aiHidden ? undefined : registerNoteSelection(projectId, path, () => editor.current?.selectedText() ?? "")), [projectId, path, aiHidden]);
   // ノートのチャット・下の入力欄を出すか（読めたノートで、AI に見せないノートでないとき）
@@ -176,7 +158,10 @@ export function NoteView({
         ) : doc.initial === null ? (
           <p className="muted small note-message">読み込み中…</p>
         ) : unreadable ? (
-          <p className="muted small note-message">{doc.file?.binary ? "文字のファイルではないので、ここでは開けません。Finder から開いてください。" : "大きすぎるので、ここでは開けません。"}</p>
+          // 表示できない種類（zip など）・大きすぎる文字のファイルは、Finder で表示してほかのアプリで開いてもらう
+          <EmptyState icon={FileX} title={doc.file?.binary ? "ここでは表示できないファイルです" : "大きすぎるので、ここでは開けません"} actions={<NoteRevealButton file={file} />}>
+            <p>Finder で表示して、ほかのアプリで開いてください。</p>
+          </EmptyState>
         ) : (
           <>
             {page && <HtmlNotePage projectId={projectId} area={area} path={path} html={doc.text() ?? doc.initial} onContextMenu={editMenu.open} onSave={saveNow} onOpenLink={openLink} handleRef={pageHandle} />}
