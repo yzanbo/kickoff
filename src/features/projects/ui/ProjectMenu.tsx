@@ -29,8 +29,8 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 
-/** ⌘⇧A の一覧（作業中・待ちのチャット）を開くメニューの項目の文（chatList のボタンも同じ文） */
-export const ACTIVE_CHATS_LABEL = "作業中・待ちのチャットを一覧";
+/** ⌘⇧A の一覧（作業中・待ちのチャット）を開くメニューの項目の文 */
+const ACTIVE_CHATS_LABEL = "作業中・待ちのチャットを一覧";
 
 /** 開いた場所によって使える操作（見出しのカードから開いたときだけ渡す） */
 export interface ProjectMenuExtras {
