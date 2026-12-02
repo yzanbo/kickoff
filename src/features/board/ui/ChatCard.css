@@ -111,7 +111,7 @@
   }
 
   .board-card:hover {
-    --slot-ring: var(--bg-hover);
+    --slot-ring: color-mix(in srgb, var(--text) var(--fill-hover-amount), var(--bg-elev));
   }
 
   .card-title {

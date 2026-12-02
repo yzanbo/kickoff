@@ -15,10 +15,17 @@
   --bg-sunken: #0f1313; /* 沈んだ地: サイドバーの囲い・タブの列・下の帯・コードのかたまり・一覧の欄 */
   --bg-elev: #191f1f; /* 浮いた地: カード・チャット欄・浮く窓・ボタン */
   --bg-strong: #3b4343; /* 強い塗り: 自分の吹き出し・スイッチの溝・番号の丸 */
-  --fill-subtle: color-mix(in srgb, var(--text) 3.5%, transparent); /* うっすら: カードの見出しの帯・固定の行・差分の空き行 */
-  --fill-hover: color-mix(in srgb, var(--text) 6%, transparent); /* 乗せたとき・キーボードのカーソル */
+  /*
+   * 重ねの割合（テーマごとに替えるのはこれだけ）。下が透けては困る所は background-image で面の上に重ね、
+   * 色を 1 つしか書けない所（影・外の部品の変数）は color-mix(in srgb, var(--text) var(--fill-…-amount), 面) で不透明な色にする
+   */
+  --fill-subtle-amount: 3.5%;
+  --fill-hover-amount: 6%;
+  --fill-selected-amount: 11%;
+  --fill-subtle: color-mix(in srgb, var(--text) var(--fill-subtle-amount), transparent); /* うっすら: カードの見出しの帯・固定の行・差分の空き行 */
+  --fill-hover: color-mix(in srgb, var(--text) var(--fill-hover-amount), transparent); /* 乗せたとき・キーボードのカーソル */
   --fill-chip: var(--fill-hover); /* 札: 文の中のコード・kbd・バッジ・アイコンの四角 */
-  --fill-selected: color-mix(in srgb, var(--text) 11%, transparent); /* 選択中・組のボタンの選ばれた側・押している間 */
+  --fill-selected: color-mix(in srgb, var(--text) var(--fill-selected-amount), transparent); /* 選択中・組のボタンの選ばれた側・押している間 */
   --bg-hover: #212727; /* 乗せたとき */
   --bg-active: var(--bg-strong);
   --bg-row-active: var(--bg-hover); /* サイドバーの開いているチャットの行（ChatRow.css） */
@@ -147,9 +154,9 @@
   --bg-sunken: #f2f4f6;
   --bg-elev: #f8f9fa;
   --bg-strong: #e1e4e7;
-  --fill-subtle: color-mix(in srgb, var(--text) 4.5%, transparent);
-  --fill-hover: color-mix(in srgb, var(--text) 8.5%, transparent);
-  --fill-selected: color-mix(in srgb, var(--text) 14.5%, transparent);
+  --fill-subtle-amount: 4.5%;
+  --fill-hover-amount: 8.5%;
+  --fill-selected-amount: 14.5%;
   --bg-hover: #f0f2f4;
   /* ライトの --bg-hover はサイドバーの地とほとんど同じ色で、開いているチャットの行が見分けられないので、選択中の地にする */
   --bg-row-active: var(--bg-active);

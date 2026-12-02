@@ -124,7 +124,7 @@
   }
 
   .list-row:hover {
-    --slot-ring: var(--bg-elev);
+    --slot-ring: color-mix(in srgb, var(--text) var(--fill-hover-amount), var(--bg));
   }
 
   /* 行の右端の日時（作成日・最終更新。表示項目で出すものだけ） */

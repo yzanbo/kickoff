@@ -115,7 +115,7 @@ test("面の 4 段と重ねの割合（THEME_SURFACES・THEME_FILLS）は tokens
     }
     for (const level of ["subtle", "hover", "selected"] as const) {
       const block = tokensCss.slice(tokensCss.indexOf(`${selector} {`));
-      const percent = block.match(new RegExp(`--fill-${level}:\\s*color-mix\\(in srgb, var\\(--text\\) ([\\d.]+)%, transparent\\)`))?.[1];
+      const percent = block.match(new RegExp(`--fill-${level}-amount:\\s*([\\d.]+)%`))?.[1];
       assert.equal(Number(percent) / 100, THEME_FILLS[theme][level], `${theme} --fill-${level}`);
     }
   }
