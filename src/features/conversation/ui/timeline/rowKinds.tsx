@@ -16,6 +16,7 @@ import { Thinking } from "./rows/Thinking";
 import { ContextClearedDivider, WorkplaceMovedDivider } from "./rows/dividers";
 import { EventNote, ResolvedRow } from "./rows/notes";
 import { UserRow } from "./rows/UserRow";
+import { CreatedChildRow } from "./rows/CreatedChildRow";
 
 /** 行を描く文脈。live: いまの作業の中の行（結果の届いていないツールを実行中に見せる）・main: メインの流れ（サブエージェントのカードの中でない） */
 export interface RowContext {
@@ -109,6 +110,13 @@ export const ROW_KINDS: { [K in TimelineItem["kind"]]: RowKind<Extract<TimelineI
     estimateKind: () => "subagent",
     estimate: (item, ctx) => ROW_ESTIMATES.subagent(item.call, ctx),
     render: (item, ctx) => <SubagentCard call={item.call} rel={ctx.rel} renderScope={ctx.renderScope} />,
+  },
+  createdChild: {
+    firstEventId: (item) => item.call.use.id,
+    contains: (item, eventId) => callsContain([item.call], eventId),
+    estimateKind: () => "note",
+    estimate: () => ROW_ESTIMATES.note(),
+    render: (item, ctx) => <CreatedChildRow call={item.call} rel={ctx.rel} active={ctx.live} />,
   },
   visual: {
     firstEventId: (item) => item.call.use.id,

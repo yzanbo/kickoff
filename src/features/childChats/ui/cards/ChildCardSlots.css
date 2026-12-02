@@ -1,0 +1,57 @@
+/* ==== 親の流れの 1 つの行の下の、子チャットの札の並び（カード・ゴミ箱の子・外した子の 1 行） ==== */
+@layer feature {
+  /* 札の並び（1 つの行の下。左のつなぎの線で、上の発言・返答にぶら下がって見せる） */
+
+  .child-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    margin: 2px 0 10px;
+  }
+
+  /* つなぎの線（└）: 札の左に、上から下りて右へ曲がる線 */
+
+  .child-cards-item {
+    position: relative;
+    min-width: 0;
+    padding-left: 22px;
+  }
+
+  .child-cards-item::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 8px;
+    width: 10px;
+    height: 20px;
+    border-bottom: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+    border-left: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+    border-bottom-left-radius: var(--radius);
+  }
+
+  /* ゴミ箱にある子・外した子の 1 行 */
+
+  .child-card-gone {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 3px 10px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+    font-size: var(--chat-fs-12);
+    color: var(--muted);
+  }
+
+  .child-card-gone-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .child-cards-more {
+    font-size: var(--chat-fs-12);
+  }
+}

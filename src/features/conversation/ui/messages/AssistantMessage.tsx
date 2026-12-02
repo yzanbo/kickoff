@@ -4,7 +4,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { Markdown } from "@/foundation/ui/markdown/Markdown";
 import { MarkdownOpenStateContext, type MarkdownOpenState } from "@/foundation/ui/markdown/markdownOpenState";
 import { useMessageMenu } from "./useMessageMenu";
-import { useOptionalChatScreen, CreatedChatMarks, openKey, setOpen, timelineView } from "@/features/chat/ui";
+import { openKey, setOpen, timelineView } from "@/features/chat/ui";
 import { useProviderAtEvent } from "@/features/providerSwitch/ui";
 
 /** AI の返答 1 つ（右クリックで、この返答だけをコピーできる） */
@@ -12,7 +12,6 @@ export function AssistantMessage({ event }: { event: ChatEventOf<"text"> }) {
   const data = event.data;
   const text = data.text;
   const menu = useMessageMenu(text, undefined, { rich: true, eventId: event.id });
-  const screen = useOptionalChatScreen();
   const provider = useProviderAtEvent(event.chat_id, event.id);
   return (
     <>
@@ -22,8 +21,6 @@ export function AssistantMessage({ event }: { event: ChatEventOf<"text"> }) {
           <Markdown>{text}</Markdown>
         </MarkdownOpenStateContext.Provider>
       </div>
-      {/* この返答から聞いた子チャットの札 */}
-      {screen && <CreatedChatMarks chatId={screen.chatId} eventId={event.id} />}
       {menu.element}
     </>
   );

@@ -12,7 +12,7 @@ export { chatQueueApi } from "./api/queue";
 export { chatsApi } from "./api/chats";
 export { turnsApi } from "./api/turns";
 export { approvalsApi } from "./api/approvals";
-export { readApprovals, subscribeApprovals } from "./store/approvals";
+export { readApprovals, subscribeApprovals, useApprovals } from "./store/approvals";
 export { chatRoleOf, type ChatHost, type NewChatPlace, type NewChatSeed, type SidePanelHandle, type SidePanelPort } from "./screen/chatHost";
 export { NewChatItem, NewChatPlaceBadges, useNewChatPlace } from "./open/NewChatItem";
 export { askInNewChatOf, ChatScreenContext, useChatScreen, useOptionalChatScreen, type ChatScreenValue } from "./screen/chatScreen";

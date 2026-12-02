@@ -2,6 +2,7 @@
 import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
 import { isBackgroundLaunch } from "@shared/chat/backgroundTasks";
 import { isSubagentTool } from "@shared/ai/claudeTools";
+import { isCreateChatTool, relationOf } from "@shared/chat/aiCreateChat";
 import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL } from "@shared/visuals/aiVisual";
 import type { ToolCall } from "@/features/chat/ui";
 
@@ -11,10 +12,14 @@ export type TimelineItem =
   | { kind: "tools"; key: string; tools: ToolCall[] }
   /** サブエージェントの起動（Agent / Task の呼び出し。ツールのまとまりに入れず、流れの中のカードにする） */
   | { kind: "subagent"; key: string; call: ToolCall }
+  /** AI が子チャットを作った呼び出し（create_chat の relation: child。ツールのまとまりに入れず、その位置に子チャットのカードを出す） */
+  | { kind: "createdChild"; key: string; call: ToolCall }
   /** AI が返答の中に描いた図・描き直し（show_visual / update_visual。ツールのまとまりに入れず、文の間に図として出す） */
   | { kind: "visual"; key: string; call: ToolCall }
   /** 裏で動かしたサブエージェントが終わった（その時刻の位置に 1 行。agentKey は一覧の行のキー = 起動した呼び出し ID） */
   | { kind: "subagentEnd"; key: string; event: ChatEventOf<"subagent">; agentKey: string };
+
+const inputOf = (input: unknown): Record<string, unknown> => (input && typeof input === "object" ? (input as Record<string, unknown>) : {});
 
 /** サブエージェントの中の記録なら、そのサブエージェントを起動した呼び出し ID（メインの記録・parent のない種類は undefined） */
 export const parentOf = (e: ChatEvent): string | undefined => ("parent" in e.data ? e.data.parent : undefined);
@@ -74,6 +79,10 @@ export function groupEvents(events: readonly ChatEvent[], scope?: readonly strin
       if (isSubagentTool(e.data.name)) {
         launchedHere.add(e.data.id);
         items.push({ kind: "subagent", key: `s${e.id}`, call });
+        continue;
+      }
+      if (isCreateChatTool(e.data.name) && relationOf(inputOf(e.data.input)) === "child") {
+        items.push({ kind: "createdChild", key: `k${e.id}`, call });
         continue;
       }
       if (e.data.name === AI_SHOW_VISUAL_TOOL || e.data.name === AI_UPDATE_VISUAL_TOOL) {

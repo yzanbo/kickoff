@@ -1,0 +1,211 @@
+/* ==== 親の流れの中の子チャットのカード（聞いた記録の区切りの下にぶら下がる） ==== */
+@layer feature {
+  /* カード: 角丸・薄いアクセント色の地と枠（サブエージェントの角ばったカードと見分ける）。状態の色は点・文字・回答待ちの囲みだけに使う */
+
+  .child-card {
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+    border-radius: var(--radius-lg);
+    font-size: var(--chat-fs-13);
+    background: color-mix(in srgb, var(--accent) 6%, var(--bg-elev));
+    container-type: inline-size;
+  }
+
+  /* 回答待ち: 枠ごと回答待ちの色で囲み、地も薄く色付けする */
+
+  .child-card.calling {
+    border-color: var(--dot-needs-input);
+    background: color-mix(in srgb, var(--dot-needs-input) 9%, var(--bg-elev));
+    box-shadow: 0 0 0 1px var(--dot-needs-input);
+  }
+
+  .child-card-top {
+    border-radius: calc(var(--radius-lg) - 1px);
+    cursor: pointer;
+  }
+
+  .child-card-top:hover {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
+
+  .child-card-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 6px 10px 2px;
+  }
+
+  .child-card.folded .child-card-head {
+    padding-bottom: 6px;
+  }
+
+  .child-card-chevron {
+    flex: none;
+    color: var(--muted);
+  }
+
+  /* 丸い吹き出しの印 */
+
+  .child-card-icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    color: var(--accent-text);
+    background: var(--accent);
+  }
+
+  .child-card-kind {
+    flex: none;
+    font-size: var(--chat-fs-11);
+    color: var(--muted);
+  }
+
+  .child-card-name {
+    flex: 0 1 auto;
+    min-width: 3em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .child-card-head > .run-spec {
+    flex: 0 50 auto;
+    overflow: hidden;
+  }
+
+  .child-card-state {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--chat-fs-12);
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  .child-card-state.child-needs_input {
+    font-weight: 600;
+    color: var(--state-needs-input);
+  }
+
+  .child-card-state.child-running {
+    color: var(--state-running);
+  }
+
+  .child-card-state.child-failed {
+    color: var(--state-failed);
+  }
+
+  .child-card-state.child-unread {
+    color: var(--state-unread);
+  }
+
+  .child-card-state .status-slot {
+    width: 12px;
+    height: 14px;
+  }
+
+  .child-card-time {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--chat-fs-11);
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  /* 2 行目（状態で替わる）。いつも 1 行の高さを取り、中身が替わっても流れが動かないようにする */
+
+  .child-card-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 26px;
+    padding: 0 10px 4px 35px;
+  }
+
+  .child-card-label {
+    flex: none;
+    font-size: var(--chat-fs-11);
+    line-height: 16px;
+    --tag-radius: var(--radius-sm);
+  }
+
+  /* 会話の書き方（吹き出し）。いまの動きはツールの行と同じ等幅 */
+
+  .child-card-text {
+    min-width: 0;
+    padding: 1px 9px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 2px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+    background: var(--bg);
+  }
+
+  .child-card-text.mono {
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: var(--chat-fs-12);
+    color: var(--muted);
+  }
+
+  /* あるときだけ出すもの（ワークツリー・親に渡したか） */
+
+  .child-card-note {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 0 10px 3px 35px;
+    font-size: var(--chat-fs-12);
+    color: var(--muted);
+  }
+
+  .child-card-note.fresh {
+    font-weight: 600;
+    color: var(--state-unread);
+  }
+
+  /* 操作（目立たせるものは 1 つ。ほかは小さく） */
+
+  .child-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-width: 0;
+    padding: 2px 8px 7px 35px;
+    font-size: var(--chat-fs-12);
+  }
+
+  .child-card-menu {
+    margin-left: auto;
+  }
+
+  /* 狭い欄（ノートのチャット・右の欄を分けたとき）: 動かし方の札は 2 行目に回す */
+
+  @container (max-width: 460px) {
+    .child-card-head {
+      flex-wrap: wrap;
+    }
+
+    .child-card-head > .run-spec {
+      order: 9;
+      flex: 1 1 100%;
+      margin-left: 25px;
+    }
+  }
+}

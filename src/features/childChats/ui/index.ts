@@ -15,3 +15,6 @@ export { ChildDepthMark } from "./ChildDepthMark";
 export { MAX_ASK_CHILD_QUOTE } from "./childChats";
 export { detachBlockReason, detachChild } from "./detachChild";
 export { requestHandoff } from "./handBack";
+export { ChildCardSlots } from "./cards/ChildCardSlots";
+export { useTrashedChildren } from "./cards/childCards";
+export { anchoredSlotsOf, type AnchoredSlot, type ChildCardSlot } from "./cards/slots";

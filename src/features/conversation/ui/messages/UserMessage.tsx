@@ -179,7 +179,7 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
         </div>
       )}
       {/* この発言から聞いた子チャットと、この発言の作業で AI が作った兄弟チャット・親のないチャットの札 */}
-      {screen && <CreatedChatMarks chatId={screen.chatId} eventId={event.id} created={createdChats} />}
+      {screen && createdChats && <CreatedChatMarks created={createdChats} />}
       {menu.element}
     </div>
   );
