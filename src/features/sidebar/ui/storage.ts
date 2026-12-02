@@ -1,11 +1,14 @@
 // sidebar の画面の保存（キーは kickoff:sidebar:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
 import { choice, defineSettings, flag, namedViews, number, record, single, text } from "@/foundation/ui/storage";
+import { PANE_BUTTON_ACTIONS } from "@shared/foundation/paneButton";
 import { DEFAULT_SIDEBAR_VIEWS } from "./initialViews";
 
 export const storage = defineSettings("sidebar", {
   /** サイドバーを開いているか（"1" / "0"。起動直後の骨組み public/boot.js も同じキーと値を直接読む） */
   open: flag(true),
   width: number(294),
+  /** 開閉のボタン（見出しの右端・閉じているときの左上）のアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」） */
+  buttonAction: choice(PANE_BUTTON_ACTIONS, "toggle"),
   /** プロジェクトの並べ方（stack = 縦並び / slide = 横スライド / rail = 縦スライド。初めは縦スライド） */
   layout: choice(["slide", "stack", "rail"], "rail"),
   /** しまった（アーカイブした）プロジェクトもサイドバーの下に出すか */

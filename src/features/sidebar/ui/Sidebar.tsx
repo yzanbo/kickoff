@@ -1,5 +1,5 @@
 import "./Sidebar.css";
-import { AppWindow, LayoutGrid, PanelLeftClose, PanelLeftOpen, Search, StickyNote } from "lucide-react";
+import { LayoutGrid, PanelLeftClose, PanelLeftOpen, Search, StickyNote } from "lucide-react";
 import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
@@ -12,7 +12,8 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
 import { ChatSelectionContext, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { PaneButton } from "@/features/panel/ui";
+import { storage } from "./storage";
 import { NewChatButton } from "./NewChatButton";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { stepIndex } from "@/foundation/ui/kit/list/useRovingList";
@@ -36,7 +37,6 @@ interface Props {
  */
 export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewProject }: Props) {
   const route = useRoute();
-  const toggleKeys = useCommandKeys("sidebar.toggle") ?? undefined;
   const { projects, loaded: projectsLoaded } = useProjects();
   // プロジェクトとチャットの一覧が初めて届いて描けたら、起動の時刻の記録に知らせる（app/bootMarks.ts）
   const chatsLoaded = useChatsLoaded();
@@ -74,23 +74,10 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
   return (
     <aside ref={sidebar?.paneRef} className={cx("sidebar", !sidebar && "sidebar-window")} aria-hidden={hidden} inert={hidden}>
       {sidebar && <div className="sidebar-resizer" aria-label="サイドバーの幅を変える" {...sidebar.resizeHandle} />}
-      {/* 一番上の行は macOS の信号機ボタンの行。右端に別ウィンドウで開く・開閉のボタンを置き、残りはウィンドウのドラッグ領域 */}
+      {/* 一番上の行は macOS の信号機ボタンの行。右端に開閉のボタン（▾ で別ウィンドウ・既定の動き）を置き、残りはウィンドウのドラッグ領域 */}
       {sidebar && (
         <div className="sidebar-header">
-          {canPopout() && (
-            <IconButton
-              icon={AppWindow}
-              size="xs"
-              className="titlebar-toggle sidebar-popout-button"
-              label="サイドバーを別ウィンドウで開く"
-              title="サイドバーを別ウィンドウに移す（このウィンドウのサイドバーは閉じる。別ウィンドウの「左の欄に戻す」で戻せる）"
-              onClick={() => {
-                openPopout({ kind: "sidebar" }, "サイドバー");
-                if (sidebar.open) sidebar.toggle();
-              }}
-            />
-          )}
-          <IconButton icon={PanelLeftClose} size="xs" className="titlebar-toggle" label="サイドバーを閉じる" keys={toggleKeys} onClick={sidebar.toggle} />
+          <SidebarButton sidebar={sidebar} className="titlebar-toggle" />
         </div>
       )}
       <div className="nav-rows">
@@ -116,13 +103,39 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
 }
 
 /**
+ * サイドバーの開閉のボタン（欄の開閉のボタン PaneButton。右上の右サイドバーのボタンと同じ形）。アイコンは既定の動き（設定 buttonAction）をし、▾・右クリックで
+ * 開閉・別ウィンドウ・既定の動きを選ぶ。別ウィンドウへ移すと、このウィンドウのサイドバーは閉じる（別ウィンドウの「左の欄に戻す」で戻せる）。
+ * 閉じているときも左上に同じ形で置く（タイトルはその右から。layout.css の --app-titlebar-left-end）
+ */
+function SidebarButton({ sidebar, className }: { sidebar: SidebarController; className: string }) {
+  const keys = useCommandKeys("sidebar.toggle");
+  const [action, setAction] = useSetting(storage.settings.buttonAction);
+  const openWindow = () => {
+    void openPopout({ kind: "sidebar" }, "サイドバー");
+    if (sidebar.open) sidebar.toggle();
+  };
+  return (
+    <PaneButton
+      name="サイドバー"
+      open={sidebar.open}
+      keys={keys}
+      action={action}
+      onActionChange={setAction}
+      onToggle={sidebar.toggle}
+      onWindow={canPopout() ? openWindow : undefined}
+      openIcon={PanelLeftOpen}
+      closeIcon={PanelLeftClose}
+      size="xs"
+      className={className}
+    />
+  );
+}
+
+/**
  * 閉じているときの「開く」ボタン。Electron のドラッグ領域（見出しなど）は後に書かれた要素が優先されるので、
  * 押せなくならないよう、画面のいちばん後ろに置く
  */
 export function SidebarOpenButton({ sidebar }: { sidebar: SidebarController }) {
-  const toggleKeys = useCommandKeys("sidebar.toggle") ?? undefined;
   if (sidebar.open) return null;
-  return (
-    <IconButton icon={PanelLeftOpen} size="xs" className="titlebar-toggle fixed" label="サイドバーを開く" keys={toggleKeys} onClick={sidebar.toggle} />
-  );
+  return <SidebarButton sidebar={sidebar} className="titlebar-toggle fixed" />;
 }

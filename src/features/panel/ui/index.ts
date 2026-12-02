@@ -76,3 +76,4 @@ export { returnTabWindow } from "./popout/tabWindow";
 export { EXTERNAL_TAB_MIME, beginExternalTabDrag, endExternalTabDrag } from "./layout/externalTabDrag";
 export { TabVisibleContext } from "./tabs/tabPageContext";
 export { useCoverableWidth } from "./useCoverableWidth";
+export { PaneButton } from "./PaneButton";

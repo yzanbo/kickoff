@@ -1,6 +1,6 @@
 // projects の画面の保存（キーは kickoff:projects:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
 import { choice, defineSettings, draftText, family, flag, list, number, single, text } from "@/foundation/ui/storage";
-import { SIDE_BUTTON_ACTIONS } from "./sideButtonAction";
+import { PANE_BUTTON_ACTIONS } from "@shared/foundation/paneButton";
 
 export const storage = defineSettings("projects", {
   /** プロジェクトごとの、概要の保存していない書きかけ（欄の外を押す・Enter で保存したら消す。保存した文に戻した・プロジェクトを消したら消す。settings/BasicInfo.tsx） */
@@ -32,7 +32,7 @@ export const storage = defineSettings("projects", {
   /** 右サイドバーの画面だけの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（画面の名前ごと。別ウィンドウの上の帯のピン） */
   viewWindowOnTop: family(flag()),
   /** 右上の右サイドバーのボタンのアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」。RightSidebarButton） */
-  sideButtonAction: choice(SIDE_BUTTON_ACTIONS, "toggle"),
+  sideButtonAction: choice(PANE_BUTTON_ACTIONS, "toggle"),
   /** プロジェクトごとの、ファイルタブで見ている作業場所（ワークツリーのフォルダ。空なら本体） */
   workplace: family(text(), { ids: true }),
 });
