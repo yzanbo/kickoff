@@ -66,14 +66,12 @@
   }
 
   /*
-   * ライト: 共通の --border-strong・--bg-elev はサイドバーの地（--bg-sidebar）とほとんど同じ色で、選んでいるタブ・点線の枠が見えない。
-   * 選んでいるタブは白い地に濃い枠と薄い影、点線の枠は薄い文字の色にする（ダークは今のまま）
+   * ライト: 共通の --border-strong はサイドバーの地（--bg-sunken）とほとんど同じ色で、選んでいるタブ・点線の枠が見えない。
+   * 選んでいるタブは濃い枠、点線の枠は薄い文字の色にする（ダークは今のまま。地はどちらも選択の重ね）
    */
 
   :root[data-theme="light"] .sidebar-view-tab.active {
-    border-color: var(--bg-active);
-    background: var(--bg);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+    border-color: var(--bg-strong);
   }
 
   :root[data-theme="light"] .sidebar-view-tab.modified {

@@ -22,7 +22,7 @@
 
 .view-toggle button.active {
   color: var(--text);
-  background: var(--bg-hover);
+  background: var(--fill-selected);
 }
 
 /* それぞれをオン・オフする組（ToggleButtons。role="group"）は、両方オンでも 1 つのボタンに見えないよう、間を画面の地の色で区切る（--border はオンの地と見分けられない） */

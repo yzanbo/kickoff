@@ -162,7 +162,7 @@
   .palette-archived-toggle.active {
     --pill-border: var(--accent);
     --pill-fg: var(--text);
-    --pill-bg: var(--bg-active);
+    --pill-bg: var(--fill-selected);
   }
 
   .palette-project.archived .palette-project-name {
