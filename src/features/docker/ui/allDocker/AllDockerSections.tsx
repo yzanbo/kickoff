@@ -26,7 +26,8 @@ export function AllDockerSectionFrame({ section, icon, label, actions, children 
 /** Mac 全体の中身: エンジンの様子（止まっていれば起こすボタン）・動いている数・Mac に出しているポート（持ち主つき） */
 export function MacSectionBody({ t }: { t: AllDockerPageState }) {
   const o = t.overview;
-  if (!o) return <p className="muted small all-docker-note">{t.error ? "" : "読み込み中…"}</p>;
+  // 読めなかった理由は欄の並びの上に出すので、ここは空にする（文のない段落で隙間を空けない）
+  if (!o) return t.error ? null : <p className="muted small all-docker-note">読み込み中…</p>;
   if (o.engine !== "ok") return <DockerEngineDown engine={o} onOpen={() => void t.openEngine()} onRetry={() => void t.reload({ watch: true })} />;
   return (
     <div className="all-docker-mac small">
@@ -84,7 +85,7 @@ export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projec
     if (refreshNonce !== opened.current) reloadNow();
   }, [refreshNonce]);
   return (
-    <div className="all-docker-project">
+    <>
       <ErrorText className="all-docker-note" message={error ?? ""} />
       {!list ? (
         !error && <p className="muted small all-docker-note">読み込み中…</p>
@@ -99,6 +100,6 @@ export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projec
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }

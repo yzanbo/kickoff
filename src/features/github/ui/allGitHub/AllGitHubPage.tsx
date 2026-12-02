@@ -57,7 +57,8 @@ function SectionList({ t }: { t: AllGitHubPageState }) {
         {!t.layout.narrow && <ListHideButton size={13} label="欄の並びを隠す" onHide={t.layout.hide} />}
       </div>
       <div className="all-github-sections">
-        {projects.length === 0 && <p className="muted small all-github-note">プロジェクトがありません。</p>}
+        {/* issue・PR は「自分に関わるもの」の欄が同じ文を出すので、欄のない CI だけ */}
+        {projects.length === 0 && kind === "ci" && <p className="muted small all-github-note">プロジェクトがありません。</p>}
         {t.sections.map((s) =>
           s.projectId === null ? (
             kind !== "ci" && (
