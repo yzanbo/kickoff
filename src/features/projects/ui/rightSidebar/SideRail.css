@@ -58,15 +58,7 @@
   /* 列はウィンドウのドラッグ領域なので、押す・つかむものは外す */
 
   .side-rail .side-rail-item,
-  .side-rail .side-rail-handle,
-  .side-rail .side-rail-popout {
+  .side-rail .side-rail-handle {
     -webkit-app-region: no-drag;
-  }
-
-  /* いちばん下の別ウィンドウのボタン（タブではないので、ふつうのアイコンのボタンの大きさ） */
-
-  .side-rail .side-rail-popout {
-    width: 26px;
-    height: 26px;
   }
 }

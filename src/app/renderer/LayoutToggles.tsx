@@ -1,9 +1,10 @@
 import "./LayoutToggles.css";
-import { PanelBottomClose, PanelBottomOpen, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { PanelBottomClose, PanelBottomOpen, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useCommandKeys } from "@/foundation/ui/commands";
 import type { ProjectHeaderMode } from "@/features/projects/ui/page/headerMode";
+import { RightSidebarButton } from "@/features/projects/ui/rightSidebar/RightSidebarButton";
 
 interface Toggle {
   open: boolean;
@@ -14,10 +15,11 @@ interface Toggle {
  * 画面の右上の、レイアウトの開閉（VS Code の右上と同じ）: 左のサイドバー（⌘B）・下のパネル（ターミナル。⌃` / ⌘J）・
  * 右サイドバー = チャット欄（ブラウザと、右端のアイコンの列で切り替えるプロジェクトの画面。⌥⌘B。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの。プロジェクトが 1 つもなければ出さない）。出せないものは渡さない。
  * アイコンは、サイドバー・フッター・右の欄の閉じる / 開くボタンと同じ向きのもの（開いていれば閉じる向き、閉じていれば開く向き）。
+ * 右サイドバーは ▾ で別ウィンドウ・押したときの既定の動きも選べるボタン（RightSidebarButton）。
  * プロジェクトの画面では、見出しの行の出し方（reveal）に合わせる: 寄せたときだけ表示なら見出しと一緒に出し入れし（.layout-toggles.auto-hide）、
  * 非表示なら出さない（ショートカットはそのまま効く）
  */
-export function LayoutToggles({ sidebar, bottom, chat, reveal = "show" }: { sidebar: Toggle; bottom?: Toggle; chat?: Toggle; reveal?: ProjectHeaderMode }) {
+export function LayoutToggles({ sidebar, bottom, chat, reveal = "show" }: { sidebar: Toggle; bottom?: Toggle; chat?: Toggle & { inWindow: boolean }; reveal?: ProjectHeaderMode }) {
   const keys = { sidebar: useCommandKeys("sidebar.toggle"), bottom: useCommandKeys("terminal.toggleBottom", { all: true }), chat: useCommandKeys("projects.toggleRightSidebar") };
   if (reveal === "hide") return null;
   return (
@@ -42,17 +44,7 @@ export function LayoutToggles({ sidebar, bottom, chat, reveal = "show" }: { side
           onClick={bottom.onToggle}
         />
       )}
-      {chat && (
-        <IconButton
-          icon={chat.open ? PanelRightClose : PanelRightOpen}
-          iconSize={15}
-          label={chat.open ? "右サイドバーを閉じる" : "右サイドバーを開く"}
-          title={`${chat.open ? "右サイドバーを閉じる" : "右サイドバーを開く"}（${keys.chat}）`}
-          aria-pressed={chat.open}
-          active={chat.open}
-          onClick={chat.onToggle}
-        />
-      )}
+      {chat && <RightSidebarButton open={chat.open} inWindow={chat.inWindow} keys={keys.chat} onToggle={chat.onToggle} />}
     </div>
   );
 }
