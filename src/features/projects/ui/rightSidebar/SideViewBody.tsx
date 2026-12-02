@@ -15,7 +15,7 @@ import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLe
  * 真ん中のプロジェクトのタブとは別の状態にする（ノート・ファイルのタブの欄は、右サイドバーだけの範囲。画面の部品が place から決める）。
  * ほかから開くよう頼まれたファイル・ノート（sideOpenRequests）は 1 回だけ渡す
  */
-export function SideViewContent({ project, def, frame }: { project: Project; def: ProjectViewDef; frame?: PanelFrame }) {
+export function SideViewContent({ project, def, frame, windowed }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean }) {
   const projectId = project.id;
   const [following, setWorktree] = useSideWorktree(projectId);
   // 作業場所を替える前に（中の切り替え・真ん中のチャットに付いていくとき）、中の書きかけ（DB の表の変更など）を聞く（やめたら元の作業場所のまま）
@@ -46,13 +46,14 @@ export function SideViewContent({ project, def, frame }: { project: Project; def
         openNoteLine: note?.line,
         takeRequest: () => takeSideOpenRequest(projectId),
         frame,
+        ...(windowed ? { windowed } : {}),
       }}
     />
   );
 }
 
-/** 見ているときだけ描く中身の枠（見出しの行の名前と、横幅いっぱいの切り替え）。見ていない中身は描かない（裏で取り直し・見張りを続けない。開いていたもの・絞り込みは設定と欄の店に残る） */
-export function SideViewBody({ project, def, frame }: { project: Project; def: ProjectViewDef; frame?: PanelFrame }) {
+/** 見ているときだけ描く中身の枠（見出しの行の名前と、横幅いっぱいの切り替え。windowed: 画面だけの別ウィンドウの中）。見ていない中身は描かない（裏で取り直し・見張りを続けない。開いていたもの・絞り込みは設定と欄の店に残る） */
+export function SideViewBody({ project, def, frame, windowed }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean }) {
   const maximize = frame?.maximize;
   return (
     <div className="side-view">
@@ -61,7 +62,7 @@ export function SideViewBody({ project, def, frame }: { project: Project; def: P
         <strong className="side-view-title">{def.tip ?? def.label}</strong>
       </div>
       <div className="project-content side-project-view">
-        <SideViewContent key={def.id} project={project} def={def} frame={frame} />
+        <SideViewContent key={def.id} project={project} def={def} frame={frame} windowed={windowed} />
       </div>
     </div>
   );

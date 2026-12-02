@@ -51,6 +51,8 @@ export interface ProjectViewContext {
   takeRequest?(): void;
   /** チャットの右の欄のとき、どのチャットの右の欄か */
   chatId?: number;
+  /** 右サイドバーの画面を、その画面だけの別ウィンドウに出している（place は rightSidebar のまま。開いたタブなどはメインの右サイドバーと別に覚える = viewWindowScope） */
+  windowed?: boolean;
   /** 欄の殻から渡すもの（右サイドバーの横幅いっぱいの切り替え） */
   frame?: PanelFrame;
 }

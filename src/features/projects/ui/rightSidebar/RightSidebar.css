@@ -134,7 +134,10 @@
     flex: none;
   }
 
-  .popout-side-chat .side-view-head {
+  /* 別ウィンドウには右上の開閉がないので、見出しの右を空けない */
+
+  .popout-side-chat .side-view-head,
+  .popout-view-window .side-view-head {
     padding-right: var(--gutter);
   }
 }

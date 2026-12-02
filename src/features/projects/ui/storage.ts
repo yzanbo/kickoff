@@ -29,6 +29,8 @@ export const storage = defineSettings("projects", {
   sideView: family(text(), { ids: true }),
   /** 右サイドバーの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの上の帯のピン。閉じて開き直しても続ける） */
   sideWindowOnTop: flag(),
+  /** 右サイドバーの画面だけの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（画面の名前ごと。別ウィンドウの上の帯のピン） */
+  viewWindowOnTop: family(flag()),
   /** 右上の右サイドバーのボタンのアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」。RightSidebarButton） */
   sideButtonAction: choice(SIDE_BUTTON_ACTIONS, "toggle"),
   /** プロジェクトごとの、ファイルタブで見ている作業場所（ワークツリーのフォルダ。空なら本体） */

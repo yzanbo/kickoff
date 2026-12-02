@@ -1,15 +1,20 @@
 import "@/features/projects/ui/page/tabStrip.css";
 import "./SideRail.css";
-import { GripHorizontal, type LucideIcon } from "lucide-react";
-import { useMemo, type ComponentProps } from "react";
+import { AppWindow, GripHorizontal, type LucideIcon } from "lucide-react";
+import { useMemo, type ComponentProps, type MouseEvent } from "react";
+import { canPopout } from "@/foundation/ui/navigation/popout";
+import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
+import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
 import { panelKey, setPanelOpen } from "@/features/panel/ui";
-import { allProjectViewGroups, availableProjectViews } from "@/features/projects/ui/projectViews";
+import { allProjectViewGroups, availableProjectViews, projectViewOf } from "@/features/projects/ui/projectViews";
+import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useProjectTabOrder } from "@/features/projects/ui/page/useProjectTabOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { railGroupsOf } from "./railGroups";
 import { showSideView, useSideView, type SideView } from "./sideView";
+import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 
 /**
  * プロジェクトのタブのまとまり（真ん中に置ける画面の表。並べ替えの全体）と、列のまとまり（そこから右サイドバーに置けないボード・チャットを除いたもの）、
@@ -30,9 +35,11 @@ function RailTab({
   icon,
   active,
   closes,
+  windowable,
   className,
   ...rest
-}: { label: string; icon: LucideIcon; active: boolean; closes: boolean } & Omit<ComponentProps<"button">, "title">) {
+}: { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: boolean } & Omit<ComponentProps<"button">, "title">) {
+  const notes = [closes && "押すと右サイドバーを閉じる", windowable && "⇧クリック・右クリックで新しいウィンドウ"].filter(Boolean);
   return (
     <IconButton
       icon={icon}
@@ -41,7 +48,7 @@ function RailTab({
       aria-selected={active}
       className={cx("tab side-rail-item", active && "active", className)}
       label={label}
-      title={closes ? `${label}（押すと右サイドバーを閉じる）` : label}
+      title={notes.length > 0 ? `${label}（${notes.join("・")}）` : label}
       data-tip-side="left"
       {...rest}
     />
@@ -54,21 +61,41 @@ function RailTab({
  * まとまりごと動かす）。ドラッグで並べ替えられ、並びはプロジェクトのタブと共通（useProjectTabOrder の all で全体の並びに戻して覚える）。
  * 右サイドバーを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
  * 右サイドバーを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上の右サイドバーのボタンの ▾）。
+ * 右クリック・⇧クリックは、その画面だけを新しいウィンドウで開く（viewWindow.ts）。
  * inWindow: 右サイドバーの別ウィンドウの中の列（切り替えるだけで、閉じない）
  */
 export function SideRail({ projectId, open, held = false, inWindow = false }: { projectId: number; open: boolean; held?: boolean; inWindow?: boolean }) {
   const groups = useRailGroups(useIsCommonProject(projectId));
   const order = useProjectTabOrder(groups.rail, true, groups.all);
   const view = useSideView(projectId);
+  const project = useProjects().projectsById.get(projectId);
+  // 右クリックのメニュー（新しいウィンドウで開く。値は画面の名前）
+  const menu = useContextMenu<SideView>();
   const shown = open || held || inWindow;
   const pick = (next: SideView) => {
     if (inWindow) return showSideView(projectId, next);
     if (!held && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
     showSideView(projectId, next);
   };
+  // 画面だけの新しいウィンドウ（右クリック・⇧クリック。画面ごとに 1 つで、もう開いていれば前に出す。ブラウザは除く）
+  const windowDef = (v: SideView) => {
+    const def = canPopout() ? projectViewOf(v) : undefined;
+    return def && canOpenViewWindow(def) ? def : undefined;
+  };
+  const openWindow = (v: SideView) => {
+    const def = windowDef(v);
+    if (def && project) openViewWindow(project, def);
+  };
   const tabState = (v: SideView) => {
     const active = shown && view === v;
-    return { active, closes: active && !held && !inWindow, onClick: () => pick(v) };
+    const windowable = windowDef(v) !== undefined;
+    return {
+      active,
+      closes: active && !held && !inWindow,
+      windowable,
+      onClick: (e: MouseEvent) => (e.shiftKey && windowable ? openWindow(v) : pick(v)),
+      onContextMenu: windowable ? (e: MouseEvent) => menu.open(e, v) : undefined,
+    };
   };
   return (
     <nav className={cx("side-rail", inWindow && "in-window")} aria-label="右サイドバーの中身">
@@ -92,6 +119,13 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
           </div>
         ))}
       </div>
+      {menu.menu && (
+        <PopupMenu at={menu.menu.at} label="右サイドバーの画面" onClose={menu.close}>
+          <MenuItem title="この画面だけを新しいウィンドウで開く（画面ごとに 1 つ。もう開いていれば前に出す）" onSelect={() => openWindow(menu.menu?.value ?? view)}>
+            <AppWindow size={14} /> 新しいウィンドウで開く
+          </MenuItem>
+        </PopupMenu>
+      )}
     </nav>
   );
 }
