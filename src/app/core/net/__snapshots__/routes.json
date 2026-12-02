@@ -504,6 +504,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/worktree-changes",
+    "device": "none"
+  },
+  {
     "route": "GET /api/worktree-prs",
     "device": "none"
   },

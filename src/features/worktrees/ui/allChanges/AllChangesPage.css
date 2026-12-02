@@ -1,0 +1,190 @@
+/* ==== 全変更の画面（AllChangesPage。見出しと画面の枠はプロジェクトの画面と同じ、中身は 2 欄 ListDetail。右は右サイドバーの変更と同じ部品） ==== */
+@layer feature {
+  .all-changes-title {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* 見出しの下を縦いっぱいに使い、2 欄を道具の画面と同じ枠で囲む */
+
+  .all-changes-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .all-changes-frame {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .all-changes-list-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    padding: 6px var(--gutter) 2px;
+  }
+
+  /* 欄を縦に並べ、欄の並びだけを流す */
+
+  .all-changes-sections {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 8px;
+    overflow-y: auto;
+  }
+
+  .all-changes-section,
+  .all-changes-quiet {
+    padding-bottom: 2px;
+  }
+
+  .all-changes-section-head {
+    margin: 2px 4px 0;
+  }
+
+  /* 何もないプロジェクトのまとまりの中の欄・何もない作業場所のまとまりは、1 段下げる */
+
+  .all-changes-quiet .all-changes-section,
+  .all-changes-clean {
+    padding-left: 12px;
+  }
+
+  /* 見出しのプロジェクトの印と名前（長い名前は切る） */
+
+  .all-changes-project {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .all-changes-project-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 数の札（変更・未プッシュ・ここだけ） */
+
+  .all-changes-counts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .all-changes-count {
+    --tag-color: var(--muted);
+    font-size: var(--fs-11);
+    line-height: 17px;
+    white-space: nowrap;
+  }
+
+  .all-changes-count[data-kind="changes"] {
+    --tag-color: var(--accent);
+  }
+
+  .all-changes-count[data-kind="unpushed"] {
+    --tag-color: var(--state-needs-input);
+  }
+
+  /* 作業場所の行（行のボタンと、右のチャットの印・「…」を重ねる。ボタンの中にボタンを置かないため） */
+
+  .all-changes-row-wrap {
+    position: relative;
+  }
+
+  .all-changes-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    width: 100%;
+    padding: 6px calc(var(--gutter) + 96px) 6px 28px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .all-changes-row:hover {
+    background: var(--fill-hover);
+  }
+
+  .all-changes-row.selected {
+    background: var(--fill-selected);
+  }
+
+  .all-changes-row-actions {
+    position: absolute;
+    top: 4px;
+    right: var(--gutter);
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  /* つながるチャットの印（押すといちばん最近動いたチャットを開く） */
+
+  .all-changes-chats {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    --tag-color: var(--accent);
+    --tag-edge: 45%;
+    --tag-bg: var(--bg);
+    --tag-fg: var(--accent-fg);
+    font: inherit;
+    font-size: var(--fs-11);
+    line-height: 17px;
+    cursor: pointer;
+  }
+
+  .all-changes-chats:hover {
+    --tag-bg: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  }
+
+  .all-changes-note {
+    margin: 0;
+    padding: 8px var(--gutter) 8px 28px;
+  }
+
+  /* 右の中身: 上にプロジェクトの名前とつながるチャット、その下を変更の画面が埋める */
+
+  .all-changes-detail {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .all-changes-detail-head {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    padding: 4px var(--gutter);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* 変更の画面（右サイドバーの変更と同じく、作業場所の切り替えの帯と枠で囲んだ一覧＋差分） */
+
+  .all-changes-editor {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 8px var(--gutter) var(--gutter);
+  }
+}

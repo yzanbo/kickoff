@@ -1,7 +1,7 @@
 # Kickoff 機能の一覧
 
 作ってある機能の受け入れの一覧。最後に一覧を確かめたコミット: 98d53ceb
-列: ID・機能・持ち主（機能のフォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テストのファイル名>`（同名が複数ならパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめの名前>` / `M`（手で見る））。（一部）は作りかけ。
+列: ID・機能・持ち主（機能のフォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テストのファイル名>`（同名はパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめの名前>` / `M`（手で見る））。（一部）は作りかけ。
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
@@ -20,12 +20,12 @@
 | PRJ-002 | 既存のフォルダを取り込む | projects | M |
 | PRJ-003 | プロジェクトがないときの案内 | projects | M |
 | PRJ-020 | Git で管理しないフォルダをプロジェクトにする（ファイル・検索は使える） | projects | M |
-| PRJ-021 | リポジトリの中のフォルダをプロジェクトにする（Git の操作はそのフォルダの中だけ） | projects | M |
+| PRJ-021 | リポジトリの中のフォルダをプロジェクトにする（Git の操作はその中だけ） | projects | M |
 
 ### プロジェクトの画面
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| PRJ-004 | 見出しの歯車の右のアイコンでボードとチャットを切り替える | projects | M |
+| PRJ-004 | 見出しの歯車の右でボードとチャットを切り替える | projects | M |
 | PRJ-006 | 見出しの行の出し方を選ぶ | projects | M |
 | PRJ-007 | 見出しの名前でプロジェクトを切り替える | projects | M |
 | PRJ-008 | 状態ごとの数からチャットの一覧を開く | projects | M |
@@ -184,7 +184,7 @@
 | LST-075 | 開いている中身のアイコンを押し直して閉じる（閉じても列は残る） | projects | M |
 | LST-076 | 列のアイコンをドラッグで並べ替える | projects | T:railOrder |
 | LST-077 | 見ていた中身と、中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
-| LST-078 | ファイル・検索・変更・履歴が真ん中のチャットの作業場所に付いていく（ファイルのタブは作業場所ごと） | projects | M |
+| LST-078 | ファイル・検索・変更・履歴が真ん中のチャットの作業場所に付いていく（タブは作業場所ごと） | projects | M |
 | LST-079 | 右サイドバーを列ごと別ウィンドウへ移し、元の窓の列から中身を切り替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートは右サイドバーで開く（別ウィンドウならそこ） | projects | M |
 | LST-081 | チャットの右の欄で CI・Docker・ゴミ箱を開く | chatPanel | M |
@@ -277,7 +277,7 @@
 ### 画像とリンク
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CHT-045 | 返答の手元の画像を表示する | remoteImages | M |
+| CHT-045 | 返答の手元の画像を出す | remoteImages | M |
 | CHT-046 | 外の画像をホストごとのボタンで表示する | remoteImages | T:remoteImages/routes |
 | CHT-047 | 画像の表示を許可したサイトを外す | remoteImages | M |
 | CHT-048 | リンクを開く場所と外部のブラウザを選ぶ | remoteImages | T:linkDestination,M |
@@ -343,7 +343,7 @@
 | RUN-033 | 会話の圧縮・コンテキストの消去を挟む | chat | T:shared/chat/outbox |
 | RUN-034 | 新しいチャット・子チャットで聞く / 移す | queue | M |
 | RUN-035 | 再起動しても送信待ちを残す | chat | T:db/outbox |
-| RUN-036 | 起動したときに、前回の終了で止まったチャットの再開を確かめる | queue | M |
+| RUN-036 | 起動時に、前回の終了で止まったチャットの再開を確かめる | queue | M |
 
 ### 圧縮と消去
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -363,8 +363,8 @@
 |---|---|---|---|
 | RUN-045 | 通信が切れたら自動で再開する | chat | M |
 | RUN-046 | 使用枠が戻ったら再開するか聞く | chat | M |
-| RUN-047 | 終了で止まった作業を、起動したときに続けられる | chat | T:restartMoments |
-| RUN-048 | 落ちて終わった作業の終わりを、起動したときに記録する | chat | T:result |
+| RUN-047 | 終了で止まった作業を、起動時に続けられる | chat | T:restartMoments |
+| RUN-048 | 落ちて終わった作業の終わりを、起動時に記録する | chat | T:result |
 
 ### 巻き戻しと分岐
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -637,6 +637,7 @@
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す | worktrees | M |
 | CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
+| CODE-052 | 全変更に作業場所ごとの残り（変更・未プッシュ・ここだけ）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 
 ### 実行環境
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -945,7 +946,7 @@
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 前に出しているチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
-| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini（Antigravity）は公式の確認先を出す） | ai | T:ai/routes.usage |
+| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini（Antigravity）は確認先を出す） | ai | T:ai/routes.usage |
 | SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても札を残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
 
@@ -955,10 +956,10 @@
 | SET-018 | Mac の通知で知らせる | notifications | T:notifications/routes |
 | SET-019 | 見ている人（親も）には通知しない | notifications | T:notifications/routes |
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
-| SET-021 | Dock のアイコンの隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
+| SET-021 | Dock の隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: プッシュで知らせる。MOB-013） | notifications | M |
-| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にしてファイルを片付ける） | notifications | T:pinstageBadges,M |
-| SET-034 | メニューバーのアイコンの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
+| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にして片付ける） | notifications | T:pinstageBadges,M |
+| SET-034 | メニューバーの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -1050,7 +1051,7 @@
 ### 開発と配布
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了してから金庫を開け、指紋を確かめる） | 道具 | M |
+| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了後に金庫を開け、指紋を確かめる） | 道具 | M |
 | BASE-055 | 金庫のない Mac は ADHOC=1 で印鑑なしの製品版を作る（ADHOC なしなら止めて案内する） | 道具 | M |
 | BASE-056 | 配る（npm run publish。確かめ → 金庫で dmg と zip を署名 → タグ・Releases → 版の一覧を Pages へ） | 道具 | M |
 | BASE-045 | コアだけ動かしてブラウザで使う | app | M |

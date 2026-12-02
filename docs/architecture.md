@@ -53,7 +53,7 @@ scripts/  docs/           道具と文書
 
 - コアと画面は互いに読まない。土台は機能を、機能は `app` を読まない。機能のテストが `src/app/core/testing` を読むのは例外。
 - 下が上の力を要るときは、下が口（画面は拡張点、コアは `api` の登録の口、土台は `Kernel.workplace` などの登録先）を宣言し、上が登録して `app` が渡す。import したときの副作用で登録しない。
-- ほかの機能を読むのは入口（`core/index.ts`・`ui/index.ts`。テストは `core/testing.ts`・`ui/testing.ts` も）だけ。`shared/<機能>` は取り決めの層なので直に読んでよい。
+- ほかの機能を読むのは入口（`core/index.ts`・`ui/index.ts`。テストは `core/testing.ts`・`ui/testing.ts` も）だけ。`shared/<機能>` は直に読んでよい。
 - 兄弟のフォルダどうしを循環させない。1 ファイル 300 行まで（テスト 400・型や表の宣言だけ 500）。
 - `window.kickoff` は `foundation/ui` と機能の `ui/native.ts` だけ。`contributes.ts` を読むのは `src/app/renderer/registry.ts` だけ。外の AI の SDK を読むのは `ai` のその実装の決めたファイルだけ。
 - これらは `scripts/check-structure.mjs` がコミット時に確かめる（決まりの表は `scripts/structure.config.mjs`）。
@@ -92,7 +92,7 @@ scripts/  docs/           道具と文書
 | 26 | `files` | ファイル（木・開く・保存・検索・置換・リンク） |
 | 27 | `git` | Git（状態・変更・コミット・履歴・ブランチ・差分） |
 | 28 | `docker` | Docker（compose・サービス・ログ・ポートの取り合い・全 Docker） |
-| 29 | `worktrees` | ワークツリー（作る・片付ける・実行環境） |
+| 29 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
 | 30 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 31 | `notes` | ノート |
 | 32 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・DB ワーカー） |
@@ -205,7 +205,7 @@ scripts/  docs/           道具と文書
 | 未読 / 既読 | `unread` / `read` | 作業が終わったら未読。既読にするのは利用者 |
 | 既読にするタイミング | `read_timing`・`READ_TIMINGS` | 一番下まで見たら / 一番下まで見て、ボタンで |
 | 既読にする / 未読にする | `readToggleOf`・`setChatRead` | 手で切り替える（⌘⇧U・右クリック・既読ボタン）。作業中・回答待ちは不可 |
-| 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（未読なら押せる。既読なら表示だけ） |
+| 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（既読なら表示だけ） |
 | チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト |
 | 権限モード | `PermissionMode` | |
 | 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る指示 |
@@ -246,7 +246,7 @@ scripts/  docs/           道具と文書
 | すべてのプロジェクト（定型文） | `snippetScopes`・`scopeLabel` | 定型文の `project_id` が null の範囲。札は「すべて」で、共通のチャットにも出る（「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート | `Note`・`note_path` | プロジェクトの外のフォルダに置く |
-| Markdown で表示 / そのまま表示 | 設定 `view`（`preview` / `edit`）・`NoteEditor` の `preview`・`previewMarks` | ノートの表示の切り替え。Markdown で表示は整えて見せたまま書ける（HTML のノートは「ページで表示」） |
+| Markdown で表示 / そのまま表示 | 設定 `view`（`preview` / `edit`）・`NoteEditor` の `preview`・`previewMarks` | Markdown で表示は整えて見せたまま書ける（HTML のノートは「ページで表示」） |
 | リンクの小窓 | `LinkTooltip` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
@@ -256,13 +256,14 @@ scripts/  docs/           道具と文書
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker（`#/<id>`） |
+| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更（`#/<id>`） |
 | 自分に関わるもの | `GitHubMinePage` | 全 GitHub の上の欄（連携先の中だけ） |
-| 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
+| 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 後者はどのプロジェクトにも入らないコンテナ |
 | ワークツリーの実行環境 | `WorktreeEnv` | ポートの番号など |
+| 未プッシュ / ここだけ | `CHANGE_COUNT_LABELS` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
 | 版 / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | 版・ビルド番号（コミットの数）・短い SHA。install-app で作った版は手元ビルド |
@@ -276,7 +277,7 @@ scripts/  docs/           道具と文書
 
 | 項目 | 決めたこと |
 |---|---|
-| 保存データ | 引き継がない。知らない版の DB は開かずに止まる。古い DB・古いキーを読む・写す・消すコードは持たない |
+| 保存データ | 引き継がない。古い DB・古いキーを読む・写す・消すコードは持たない |
 | 機能 | 使っていない機能・設定も消さない（候補は報告にだけ書く） |
 | AI | API キーを前提にしない（Claude などのサブスクで使えるものだけ）。AI の ID は閉じた一覧（開いた登録にしない） |
 | 取り決めに zod を入れない | スマホ・preload・画面の束に入れないため。zod はコアとメインの受け口だけ |

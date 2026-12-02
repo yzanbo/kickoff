@@ -1,4 +1,4 @@
-// ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
+// ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo。数え方の leftoversOf は全変更も使う）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
 import path from "node:path";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
@@ -55,25 +55,29 @@ export function worktreeNames(list: GitWorktree[]): string {
   return names.length > 0 ? names.join("、") : "（なし）";
 }
 
-/** ワークツリーを消す前の確かめ（コミットしていない変更の数・どのリモートにもないコミットの数・プッシュしたことがあるか） */
-export async function removalInfo(repo: string, target: string): Promise<Omit<WorktreeRemovalInfo, "db_connections">> {
-  const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
-  if (!worktree) throw new NotFound("ワークツリーが見つかりません");
-  // ワークツリーは一番上ごと消えるので、変更も一番上から数える
+/**
+ * 作業場所に残っているもの（ワークツリーを消す前の確かめと全変更で同じ数え方）: コミットしていない変更のファイル数（ワークツリーは一番上ごと消えるので一番上から数える。
+ * フォルダがなければ 0）・どのリモートにもないコミット（リモートがなければ 0）・このブランチにしかないコミット。git は 1 つずつ流す（全変更が同時に流す数を絞るため）
+ */
+export async function leftoversOf(repo: string, worktree: GitWorktree, hasRemote: boolean): Promise<Pick<WorktreeRemovalInfo, "changes" | "unpushed" | "only_here">> {
   const changes = worktree.prunable ? 0 : await changedCount(worktree.root).catch(() => 0);
-  const hasRemote = (await listRemotes(repo).catch(() => [])).length > 0;
   const branch = worktree.branch;
   const ref = `refs/heads/${branch}`;
   const unpushed = branch && hasRemote ? await git(repo).maybe(["rev-list", "--count", ref, "--not", "--remotes"]) : "0";
   // --branches と組む --exclude は refs/heads/ を付けない名前で書く
   const onlyHere = branch ? await git(repo).maybe(["rev-list", "--count", ref, "--not", `--exclude=${branch}`, "--branches", "--remotes"]) : "0";
+  return { changes, unpushed: Number(unpushed.trim()) || 0, only_here: Number(onlyHere.trim()) || 0 };
+}
+
+/** リポジトリにリモートがあるか（なければプッシュの話はしない） */
+export const hasRemoteIn = async (repo: string): Promise<boolean> => (await listRemotes(repo).catch(() => [])).length > 0;
+
+/** ワークツリーを消す前の確かめ（コミットしていない変更の数・どのリモートにもないコミットの数・プッシュしたことがあるか） */
+export async function removalInfo(repo: string, target: string): Promise<Omit<WorktreeRemovalInfo, "db_connections">> {
+  const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
+  if (!worktree) throw new NotFound("ワークツリーが見つかりません");
+  const hasRemote = await hasRemoteIn(repo);
+  const branch = worktree.branch;
   const upstream = branch ? await git(repo).maybe(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`]) : "";
-  return {
-    branch,
-    changes,
-    unpushed: Number(unpushed.trim()) || 0,
-    only_here: Number(onlyHere.trim()) || 0,
-    pushed: Boolean(upstream.trim()),
-    has_remote: hasRemote,
-  };
+  return { branch, ...(await leftoversOf(repo, worktree, hasRemote)), pushed: Boolean(upstream.trim()), has_remote: hasRemote };
 }

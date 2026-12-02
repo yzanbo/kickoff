@@ -1,9 +1,11 @@
 // ワークツリーの取り決め（一覧・ブランチ名の案・作る・［AI で整える］・消す前の確かめ・消す）。受け口は src/features/worktrees/core/routes/worktrees.ts
-// 作る・消すと、そのあとの一覧（実行環境と作業場所の色つき）を返す。PR の知らせ（/api/worktree-prs）はまだ取り決めの外（P8-2d で github へ）
+// 作る・消すと、そのあとの一覧（実行環境と作業場所の色つき）を返す。PR の知らせ（/api/worktree-prs）はまだ取り決めの外（P8-2d で github へ）。
+// 全変更の数（allChangesContract）は src/features/worktrees/core/routes/allChanges.ts
 import { route, type Contract } from "@shared/foundation/contract";
 import type { BranchSuggestBody, BranchSuggestions, WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { WorktreeEnvSetupBody, WorktreeEnvSetupResult } from "./envTypes";
+import type { AllChanges } from "./types";
 
 /**
  * 消し方（force: コミットしていない変更があっても消す。delete_branch: 取り出していたブランチも消す = PR がマージされたあとの片付け。
@@ -28,4 +30,17 @@ export const worktreesContract = {
   /** 消す前の確かめ（コミットしていない変更・プッシュしていないコミット・このワークツリーの DB から作った接続） */
   "GET /api/projects/:projectId/git/worktrees/info": route<never, WorktreeRemovalInfo, { path: string }>(),
   "POST /api/projects/:projectId/git/worktrees/remove": route<WorktreeRemoveBody, GitWorktree[]>(),
+} as const satisfies Contract;
+
+/** 全変更の数のクエリ（projects はプロジェクトの ID を , でつないだもの。返す並びもこの順） */
+export interface AllChangesQuery {
+  projects: string;
+}
+
+export const allChangesContract = {
+  /**
+   * 渡したプロジェクトの作業場所（本体・ワークツリー）ごとの、コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミットの数。
+   * もうない・アーカイブした・共通のプロジェクトは外す。同時に流す git の数はコアが絞る
+   */
+  "GET /api/worktree-changes": route<never, AllChanges, AllChangesQuery>(),
 } as const satisfies Contract;
