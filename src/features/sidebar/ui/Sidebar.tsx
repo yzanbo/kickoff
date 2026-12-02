@@ -1,4 +1,5 @@
 import "./Sidebar.css";
+import "./SidebarBody.css";
 import { LayoutGrid, PanelLeftClose, PanelLeftOpen, Search, StickyNote } from "lucide-react";
 import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
@@ -80,6 +81,8 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
           <SidebarButton sidebar={sidebar} className="titlebar-toggle" />
         </div>
       )}
+      {/* 中身（メインのウィンドウではチャットの囲いと同じ囲い。上の信号機・開閉の行は囲いの外） */}
+      <div className="sidebar-body">
       <div className="nav-rows">
         <NewChatButton projectId={newChatProject} onClick={onNewChat} />
         <a className={`nav-row ${route.name === "allProjects" ? "active" : ""}`} href={href({ name: "allProjects" })}>
@@ -98,6 +101,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
           <ProjectNav chats={chats} groups={groups} onNewProject={onNewProject} />
         </ChatSelectionContext.Provider>
       </nav>
+      </div>
     </aside>
   );
 }
