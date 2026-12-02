@@ -7,7 +7,7 @@
   border-radius: var(--radius);
   font-size: var(--fs-13);
   list-style: none;
-  background: var(--bg-hover);
+  background: var(--fill-subtle);
 }
 
 /* フォルダの被りの知らせ（新しいプロジェクトのダイアログ・基本情報・プロジェクトの設定のノート。欄の入力の下に置く） */

@@ -91,7 +91,7 @@
     display: grid;
     place-items: center;
     color: var(--muted);
-    background: var(--bg-hover);
+    background: var(--fill-chip);
   }
 
   .attachment-icon .file-icon,

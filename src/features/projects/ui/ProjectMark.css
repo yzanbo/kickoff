@@ -56,7 +56,7 @@
 
   .project-mark.all-projects {
     color: var(--muted);
-    background: var(--bg-active);
+    background: var(--bg-strong);
   }
 
   /*

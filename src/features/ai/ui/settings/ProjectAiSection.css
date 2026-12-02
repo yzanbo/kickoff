@@ -57,7 +57,7 @@
     width: 36px;
     height: 36px;
     border-radius: var(--radius);
-    background: var(--bg-hover);
+    background: var(--fill-chip);
   }
 
   .provider-claude {

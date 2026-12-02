@@ -130,7 +130,7 @@
   .subagent-card-label {
     flex: none;
     --tag-fg: var(--text);
-    --tag-bg: var(--bg-hover);
+    --tag-bg: var(--fill-chip);
     font-size: var(--chat-fs-11);
   }
 

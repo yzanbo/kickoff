@@ -32,7 +32,7 @@
     flex: none;
     padding: 0 4px;
     border-radius: var(--radius-sm);
-    background: var(--bg-hover);
+    background: var(--fill-chip);
     color: var(--muted);
     font-family: var(--mono);
     font-size: var(--fs-10);

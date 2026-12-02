@@ -57,7 +57,7 @@
     font-family: var(--mono);
     /* 重ねても 10px より小さくしない（Markdown の中の HTML の小さくするタグの中など） */
     font-size: max(0.9em, 10px);
-    background: var(--bg-hover);
+    background: var(--fill-chip);
   }
 
   /* 脚注の番号（remark-rehype の sup。Markdown の中の HTML の sup も同じ）。重ねても 10px より小さくしない（ブラウザの既定は下限のない smaller） */

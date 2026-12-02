@@ -93,6 +93,6 @@ select:focus {
   font-size: var(--fs-11);
   font-weight: 500;
   color: var(--muted);
-  background: var(--bg-hover);
+  background: var(--fill-chip);
 }
 
