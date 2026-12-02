@@ -38,7 +38,10 @@ export function ProjectChat({ chat }: { chat: ProjectChatController }) {
       <div className="project-chat-inner slide-pane-inner" {...fieldScopeProps}>
         {/* 上の行は信号機ボタン・右上のレイアウトの開閉と同じ行のウィンドウのドラッグ領域。タブの列はその下の行 */}
         <div className="panel-window-titlebar" aria-hidden />
-        <SideBody projectId={projectId} frame={frame} />
+        {/* 中身はチャットの囲いと同じ囲いに入れる（右端のアイコンの列と右上の開閉は窓の枠の側なので外） */}
+        <div className="project-chat-card">
+          <SideBody projectId={projectId} frame={frame} />
+        </div>
       </div>
     </aside>
   );

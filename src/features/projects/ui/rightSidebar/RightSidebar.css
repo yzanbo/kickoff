@@ -41,8 +41,8 @@
   .project-chat:not(.open):has(.panel-tab-page.agent-browsing) {
     z-index: var(--z-hidden);
     width: var(--pane-shown);
-    /* 左の枠の 1px も含めて打ち消す（真ん中の画面の幅を変えない） */
-    margin-left: calc(-1px - var(--pane-shown));
+    /* 欄の幅だけ打ち消す（真ん中の画面の幅を変えない。左の境目の線は持たない） */
+    margin-left: calc(-1 * var(--pane-shown));
     pointer-events: none;
     transition: none;
   }
@@ -108,6 +108,39 @@
     display: flex;
     opacity: 0;
     pointer-events: none;
+  }
+
+  /*
+   * メインのウィンドウの右サイドバーの中身の囲い（チャットの囲い .chats-tab と同じ線・角）。右端のアイコンの列と右上の開閉は窓の枠の側に置き、囲わない。
+   * 真ん中の画面の右の余白（.page-wide の --gutter）と合わせ、チャットの囲いとの間・列との間・下を --gutter だけ空ける。
+   * 欄の左の境目の線（開閉で動く欄の型 .slide-pane の 1px）は囲いの線が代わるので、幅ごと持たない
+   * （残すと、中身は欄の幅いっぱい・右寄せなので左の 1px がはみ出して切れ、囲いの左の線が見えなくなる）
+   */
+
+  .project-chat {
+    border-left: 0;
+  }
+
+  .project-chat-card {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    /*
+     * 上下はチャットの囲いにそろえる: 上はページの上の余白と見出しの行で 39px（上の行 40px より 1px 上）、
+     * 下は閉じた下のパネル（ターミナル）の境目の 1px の上（右サイドバーは下のパネルより下まで伸びるため）
+     */
+    margin: -1px var(--gutter) calc(var(--gutter) + 1px) 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  /* 囲いの中では、AI が操作しているブラウザを囲いの上から重ねる（上の行の 40px は囲いの外） */
+
+  .project-chat-card > .side-browser[hidden]:has(.panel-tab-page.agent-browsing) {
+    inset: 0;
   }
 
   /*

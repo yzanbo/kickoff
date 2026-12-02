@@ -39,4 +39,24 @@
     padding: 8px;
     gap: 8px;
   }
+
+  /*
+   * メインのウィンドウの右サイドバーの囲い（.project-chat-card）の中では、囲いが枠になるので、中身の余白と、道具の画面の枠（ファイル・検索・変更・履歴・ノートの .changes、
+   * DB・GitHub・CI の .tool-frame）を外す（枠が二重にならないように）。別ウィンドウは囲いがないので今のまま
+   */
+
+  .side-project-view:is(.project-chat-card *) {
+    padding: 0;
+  }
+
+  /* 囲いの中の見出しは、右上の開閉の行（囲いの外の上の行）と重ならないので、右端を空けない */
+
+  .side-view-head:is(.project-chat-card *) {
+    padding-right: var(--gutter);
+  }
+
+  .side-project-view:is(.project-chat-card *) > :is(.changes, .tool-frame) {
+    border: none;
+    border-radius: 0;
+  }
 }
