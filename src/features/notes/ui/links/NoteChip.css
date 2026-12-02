@@ -91,9 +91,7 @@
     white-space: nowrap;
   }
 
-  /* 入力欄の上の「ノート」の木の入れ物（空いている所へ落とすと直下へ。落とす先のときは一覧ごと囲む） */
-
-  /* 一覧の上の行: 左に「行を押したとき」の切り替え、右端にフォルダをすべて開く・すべて閉じる */
+  /* 一覧の上の行: 「行を押したとき」の切り替え */
 
   .note-chip-head {
     display: flex;
@@ -103,12 +101,7 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .note-chip-folds {
-    display: inline-flex;
-    flex: none;
-    gap: 2px;
-    margin-left: auto;
-  }
+  /* 欄 1 つの入れ物（空いている所へ落とすと欄の根へ。落とす先のときは欄ごと囲む） */
 
   .note-chip-list {
     border-radius: var(--radius-sm);
@@ -146,6 +139,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  /* 見出しの右端の、フォルダをすべて開く・すべて閉じる */
+
+  .note-chip-folds {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    margin-left: auto;
   }
 
   .note-chip-row.more {
