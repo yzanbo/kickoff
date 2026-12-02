@@ -7,7 +7,7 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
 import { panelKey, setPanelOpen } from "@/features/panel/ui";
-import { allProjectViewGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewDef } from "@/features/projects/ui/projectViews";
+import { allProjectViewGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { useProjectTabOrder } from "./useProjectTabOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
@@ -60,9 +60,13 @@ function RailTab({ label, icon, active, closes, windowable, badge, className, ..
   );
 }
 
-/** 数のある画面のアイコン（数は画面の表の useBadge。右サイドバーが見ている作業場所のもの。hook は口のオブジェクトから呼ぶ = React Compiler が外さない） */
-function BadgedRailTab({ def, projectId, worktree, ...rest }: Omit<RailTabProps, "badge"> & { def: Required<Pick<ProjectViewDef, "useBadge">>; projectId: number; worktree: string | null }) {
-  const badge = def.useBadge({ projectId, worktree });
+/** 数のない画面の口（数を読む hook を、口のオブジェクトから毎回同じに呼ぶため。hook を値で選んで呼ぶと React Compiler が外す） */
+const NO_BADGE: { useBadge(props: ProjectViewBadgeProps): ProjectViewBadge | undefined } = { useBadge: () => undefined };
+
+/** 列のアイコン（数は画面の表の useBadge。右サイドバーが見ている作業場所のもの。def が変わるときは key を変えて作り直す） */
+function BadgedRailTab({ def, projectId, worktree, ...rest }: Omit<RailTabProps, "badge"> & { def: ProjectViewDef | undefined; projectId: number; worktree: string | null }) {
+  const source = def?.useBadge ? (def as Required<Pick<ProjectViewDef, "useBadge">>) : NO_BADGE;
+  const badge = source.useBadge({ projectId, worktree });
   return <RailTab {...rest} badge={badge} />;
 }
 
@@ -126,15 +130,19 @@ export function SideRail({ projectId, open, held = false, inWindow = false }: { 
                 <GripHorizontal size={12} aria-hidden />
               </span>
             )}
-            {group.tabs.map((t) => {
-              const props = { label: t.label, icon: t.icon, ...order.tabAttrs(t.tab), ...tabState(t.tab), ...order.tabProps(group, t.tab) };
-              const def = projectViewOf(t.tab);
-              return def?.useBadge ? (
-                <BadgedRailTab key={t.tab} def={def as Required<Pick<ProjectViewDef, "useBadge">>} projectId={projectId} worktree={sideWorktree ?? null} {...props} />
-              ) : (
-                <RailTab key={t.tab} {...props} />
-              );
-            })}
+            {group.tabs.map((t) => (
+              <BadgedRailTab
+                key={t.tab}
+                def={projectViewOf(t.tab)}
+                projectId={projectId}
+                worktree={sideWorktree ?? null}
+                label={t.label}
+                icon={t.icon}
+                {...order.tabAttrs(t.tab)}
+                {...tabState(t.tab)}
+                {...order.tabProps(group, t.tab)}
+              />
+            ))}
           </div>
         ))}
       </div>
