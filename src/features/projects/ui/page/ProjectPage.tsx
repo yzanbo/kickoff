@@ -1,3 +1,4 @@
+import "@/features/projects/ui/projectContent.css";
 import "./ProjectPage.css";
 import { useEffect, useEffectEvent, useState } from "react";
 import { hasUserProjects } from "@shared/projects/kinds";

@@ -1,4 +1,5 @@
 // チャットの右の欄のプロジェクトの画面のタブ（chatSideView.ts の種類）の、名前の前のアイコンと中身
+import "./projectContent.css";
 import { useState } from "react";
 import type { PanelTab, TabPageProps } from "@/features/panel/ui";
 import { canShowProjectView, projectViewOf } from "./projectViews";
