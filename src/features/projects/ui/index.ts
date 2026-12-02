@@ -15,6 +15,8 @@ export { viewWindowScope } from "./rightSidebar/viewWindow";
 export { canShowProjectView, projectViewOf, projectViews } from "./projectViews";
 export { projectHeaderStats, type ProjectHeaderStat } from "./projectHeaderStats";
 export type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext, ProjectViewDef } from "./projectViews";
+export { ALL_PROJECTS_ROUTE, allViews, availableAllViews, resolveAllView, type AllViewDef } from "./allViews";
+export { AllViewHost } from "./AllViewHost";
 export { openNewProject, openNoProjectsGuide } from "./new/openNewProject";
 export { defineNewProjectAfter, newProjectAfters } from "./new/afterNewProject";
 export { projectChats, projectGroups, type ProjectChat, type ProjectChats, type ProjectGroups } from "./projectChats";

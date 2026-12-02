@@ -3,15 +3,20 @@ import { test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { askRouteLeave, configureRouter, href, lastingRoute, navigate, parse, reopened, routeLeaveGuards, routeProjectId, type Route, type RouteChangeEvent } from "./router";
 
-// 知っているプロジェクトの画面（本物は app/renderer/registry.ts が入れる）
-configureRouter({ projectViews: ["board", "chats", "files", "search", "changes", "history", "notes"], defaultView: "board" });
+// 知っているプロジェクトの画面と「全」の画面（本物は app/renderer/registry.ts が入れる）
+configureRouter({ projectViews: ["board", "chats", "files", "search", "changes", "history", "notes"], defaultView: "board", allViews: ["projects", "notes", "github"], defaultAllView: "projects" });
 
-test("parse: ハッシュを画面に読む（タブなしはボード、知らないタブはボード、知らない形は全プロジェクト）", () => {
-  assert.deepEqual(parse(""), { name: "allProjects" });
-  assert.deepEqual(parse("#/"), { name: "allProjects" });
-  assert.deepEqual(parse("#/nowhere"), { name: "allProjects" });
-  assert.deepEqual(parse("#/notes"), { name: "allNotes" });
-  assert.deepEqual(parse("#/notes/x"), { name: "allProjects" });
+const allProjects: Route = { name: "allView", id: "projects" };
+
+test("parse: ハッシュを画面に読む（タブなしはボード、知らないタブはボード、知らない形は初めの「全」の画面）", () => {
+  assert.deepEqual(parse(""), allProjects);
+  assert.deepEqual(parse("#/"), allProjects);
+  assert.deepEqual(parse("#/nowhere"), allProjects);
+  assert.deepEqual(parse("#/notes"), { name: "allView", id: "notes" });
+  assert.deepEqual(parse("#/github"), { name: "allView", id: "github" });
+  assert.deepEqual(parse("#/notes/x"), allProjects);
+  // 初めの画面は同じ参照（描くたびに新しい値にしない）
+  assert.equal(parse("#/nowhere"), parse(""));
   assert.deepEqual(parse("#/projects/3"), { name: "project", id: 3, tab: "board" });
   assert.deepEqual(parse("#/projects/3/changes"), { name: "project", id: 3, tab: "changes" });
   assert.deepEqual(parse("#/projects/3/history"), { name: "project", id: 3, tab: "history" });
@@ -33,8 +38,9 @@ test("parse: 新しいチャットとチャット（focus は 0 なら付けな�
 
 test("href と parse の往復: 画面 → URL → 画面で同じになる", () => {
   const routes: Route[] = [
-    { name: "allProjects" },
-    { name: "allNotes" },
+    allProjects,
+    { name: "allView", id: "notes" },
+    { name: "allView", id: "github" },
     { name: "project", id: 1, tab: "board" },
     { name: "project", id: 1, tab: "changes" },
     { name: "project", id: 1, tab: "history" },
@@ -53,14 +59,17 @@ test("href と parse の往復: 画面 → URL → 画面で同じになる", ()
   }
   assert.equal(href({ name: "project", id: 1, tab: "board" }), "#/projects/1");
   assert.equal(href({ name: "newChat", projectId: 2 }), "#/projects/2/new");
+  // 初めの「全」の画面は #/、ほかは #/<id>（いまの URL を保つ）
+  assert.equal(href(allProjects), "#/");
+  assert.equal(href({ name: "allView", id: "notes" }), "#/notes");
 });
 
-test("routeProjectId: プロジェクトの画面・新しいチャット・チャットはそのプロジェクト、全プロジェクト・全ノートは null", () => {
-  assert.equal(routeProjectId({ name: "allNotes" }), null);
+test("routeProjectId: プロジェクトの画面・新しいチャット・チャットはそのプロジェクト、「全」の画面は null", () => {
+  assert.equal(routeProjectId({ name: "allView", id: "notes" }), null);
   assert.equal(routeProjectId({ name: "project", id: 4, tab: "board" }), 4);
   assert.equal(routeProjectId({ name: "newChat", projectId: 5 }), 5);
   assert.equal(routeProjectId({ name: "chat", projectId: 6, chatId: 1 }), 6);
-  assert.equal(routeProjectId({ name: "allProjects" }), null);
+  assert.equal(routeProjectId(allProjects), null);
 });
 
 test("lastingRoute: 起動したときに開く画面として覚えるのは、一度きりの指定（強調する発言）を外した形", () => {
@@ -112,9 +121,9 @@ test("askRouteLeave: 登録した確かめのうち、初めに聞くものを�
   const seen: string[] = [];
   useTestContributions([
     routeLeaveGuards.item((a, b) => (seen.push(`${href(a)}>${href(b)}`), null)),
-    routeLeaveGuards.item((_, to) => (to.name === "allProjects" ? Promise.resolve(false) : null)),
+    routeLeaveGuards.item((_, to) => (to.name === "allView" ? Promise.resolve(false) : null)),
   ]);
   assert.equal(askRouteLeave(from, { name: "project", id: 4, tab: "files" }), null);
-  assert.equal(await askRouteLeave(from, { name: "allProjects" }), false);
+  assert.equal(await askRouteLeave(from, allProjects), false);
   assert.deepEqual(seen, ["#/projects/3/files>#/projects/4/files", "#/projects/3/files>#/"]);
 });

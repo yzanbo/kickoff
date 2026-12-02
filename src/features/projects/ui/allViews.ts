@@ -1,0 +1,38 @@
+// 「全」の画面の表（拡張点 allViews）: どのプロジェクトのものもまとめて見る、プロジェクトの外の真ん中の画面（全プロジェクト・全ノート）。
+// 持ち主の機能が ui/contributes.ts で allViews.item を出し、真ん中（AllViewHost）・左のサイドバーの上の行・URL の #/<id>（registry.ts の configureRouter）が同じ表を引く
+import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
+import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
+import type { AllViewId, Route } from "@/foundation/ui/navigation/router";
+import { definePoint } from "@/foundation/ui/points";
+
+export interface AllViewDef {
+  /** URL の画面の名前（#/<id>。初めの画面は #/） */
+  id: AllViewId;
+  /** 呼び名（左のサイドバーの行） */
+  label: string;
+  icon: LucideIcon;
+  /** 左のサイドバーの上の行の並び（小さいほど上） */
+  order: number;
+  /** この Mac のアプリの中だけ（ブラウザ・スマホでは行を出さず、URL で来ても全プロジェクトを出す） */
+  desktopOnly?: boolean;
+  /** 中身（真ん中に描く。初めの画面のほかは lazyPart で包む） */
+  Page: ComponentType;
+}
+
+export const allViews = definePoint<AllViewDef>("allViews", { key: (v) => v.id, order: (a, b) => a.order - b.order });
+
+/** 全プロジェクト（board が登録する初めの画面。URL は #/）の画面 */
+export const ALL_PROJECTS_ROUTE = { name: "allView", id: "projects" } as const satisfies Route;
+
+/** このウィンドウで使える画面か（この Mac のアプリの外では desktopOnly を出さない） */
+export const canShowAllView = (v: AllViewDef): boolean => !v.desktopOnly || inDesktopApp();
+
+/** このウィンドウで使える画面（並びの順） */
+export const availableAllViews = (): AllViewDef[] => allViews.items().filter(canShowAllView);
+
+/** URL の画面の名前から出す画面（知らない名前・このウィンドウで使えない画面は先頭 = 全プロジェクト） */
+export function resolveAllView(id: AllViewId): AllViewDef | undefined {
+  const views = availableAllViews();
+  return views.find((v) => v.id === id) ?? views[0];
+}

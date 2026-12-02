@@ -138,7 +138,7 @@ scripts/  docs/           道具と文書
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
 | `panelTabs`・`panelSurfaces` | `panel` | タブの種類・欄 |
-| `projectViews`・`projectHeaderStats` | `projects` | プロジェクトの画面（真ん中・右サイドバー・右の欄） |
+| `projectViews`・`allViews`・`projectHeaderStats` | `projects` | プロジェクトの画面（真ん中・右サイドバー・右の欄）・「全」の画面 |
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
@@ -256,7 +256,7 @@ scripts/  docs/           道具と文書
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
-| 全ノート | Route `allNotes`・`AllNotesPage` | 共通のノートとプロジェクトごとのノートを欄に並べた画面（URL は `#/notes`） |
+| 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート（`#/notes`）など |
 | 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 | `DbConnection` | パスワードは `secrets` |

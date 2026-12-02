@@ -4,12 +4,13 @@ import { useOpenRequest } from "@/foundation/ui/hooks/useOpenRequest";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { navigate } from "@/foundation/ui/navigation/router";
 import { DEFAULT_SETTINGS_SECTION, openSettings } from "@/features/settings/ui";
+import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui";
 import { onMenubarOpenRequested, takeMenubarOpenRequest } from "./native";
 
 function openMenubarTarget(target: MenubarOpenTarget) {
   switch (target.kind) {
     case "board":
-      if (target.projectId === null) navigate({ name: "allProjects" });
+      if (target.projectId === null) navigate(ALL_PROJECTS_ROUTE);
       else openTarget({ kind: "projectView", projectId: target.projectId, view: "board" });
       return;
     case "newChat":

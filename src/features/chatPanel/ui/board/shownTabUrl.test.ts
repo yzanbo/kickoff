@@ -14,5 +14,5 @@ test("表示中のタブが変わったら URL にする（はじめて描いた
 
 test("URL がもうほかのプロジェクトの画面なら変えない（下書きを別のプロジェクトへ移したとき、移る先の画面を元のチャットで上書きしない）", () => {
   assert.equal(shouldFollowShownTab({ prev: "draft", shown: "chat:5", projectId: 1, current: { name: "project", id: 2, tab: "chats" } }), false);
-  assert.equal(shouldFollowShownTab({ prev: "draft", shown: "chat:5", projectId: 1, current: { name: "allProjects" } }), false);
+  assert.equal(shouldFollowShownTab({ prev: "draft", shown: "chat:5", projectId: 1, current: { name: "allView", id: "projects" } }), false);
 });

@@ -8,6 +8,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { showTrashedToast } from "@/features/trash/ui";
 import { useEditedProject } from "./editedProject";
 import { trashChoiceOf } from "@/features/projects/ui/trashChoices";
+import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews";
 
 export function DeleteProject() {
   const project = useEditedProject();
@@ -25,7 +26,7 @@ export function DeleteProject() {
     if (!ok) return;
     await guard(async () => {
       const { trash_id } = await projectsApi.deleteProject(project.id, choice ? { [choice.key]: ok.selected } : {});
-      navigate({ name: "allProjects" });
+      navigate(ALL_PROJECTS_ROUTE);
       showTrashedToast(trash_id, project.name);
     });
   };

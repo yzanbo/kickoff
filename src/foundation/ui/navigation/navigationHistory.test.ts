@@ -4,9 +4,9 @@ import { createNavigationHistory } from "./navigationHistory";
 import { configureRouter, type Route } from "./router";
 
 // 同じ画面かは URL（href）で比べる（本物の設定は app/renderer/registry.ts が入れる）
-configureRouter({ projectViews: ["board", "files", "notes"], defaultView: "board" });
+configureRouter({ projectViews: ["board", "files", "notes"], defaultView: "board", allViews: ["projects"], defaultAllView: "projects" });
 
-const all: Route = { name: "allProjects" };
+const all: Route = { name: "allView", id: "projects" };
 const board: Route = { name: "project", id: 1, tab: "board" };
 const chat: Route = { name: "chat", projectId: 1, chatId: 10 };
 const notes: Route = { name: "project", id: 1, tab: "notes" };

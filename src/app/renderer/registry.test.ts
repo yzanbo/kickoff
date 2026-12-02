@@ -40,6 +40,12 @@ test("設定の画面: アプリの節 18 がいまの並びで重ならず、�
   );
 });
 
+test("「全」の画面: 全プロジェクト・全ノートの順（左のサイドバーの上の行の並び）", async () => {
+  useTestContributions(registryContributions());
+  const { allViews } = await import("@/features/projects/ui");
+  assert.deepEqual(allViews.items().map((v) => [v.id, v.label]), [["projects", "全プロジェクト"], ["notes", "全ノート"]]);
+});
+
 test("下の帯: 項目 8 が前の帯の並び（左 7・右 1）で重ならない", async () => {
   useTestContributions(registryContributions());
   const { footerItems } = await import("@/foundation/ui/shell/points");

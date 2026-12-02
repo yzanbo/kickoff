@@ -1,12 +1,12 @@
 import "./Sidebar.css";
 import "./SidebarBody.css";
-import { LayoutGrid, PanelLeftClose, PanelLeftOpen, Search, StickyNote } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { cx } from "@/foundation/ui/lib/cx";
-import { href, useRoute } from "@/foundation/ui/navigation/router";
+import { useRoute } from "@/foundation/ui/navigation/router";
 import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -16,6 +16,7 @@ import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
 import { NewChatButton } from "./NewChatButton";
+import { AllViewRows } from "./AllViewRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { stepIndex } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
@@ -33,7 +34,7 @@ interface Props {
 }
 
 /**
- * 左のサイドバー（新しいチャット・全プロジェクト・全ノート・検索、プロジェクトごとのチャット一覧、設定）。要対応のオン / オフは一覧の上の見出しの「要対応」の行
+ * 左のサイドバー（新しいチャット・「全」の画面の行（全プロジェクト・全ノートなど。表示にしたもの）・検索、プロジェクトごとのチャット一覧、設定）。要対応のオン / オフは一覧の上の見出しの「要対応」の行
  * （上の段は押すと開く・作るものだけにする）
  */
 export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewProject }: Props) {
@@ -89,13 +90,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       <div className="sidebar-body">
       <div className="nav-rows">
         <NewChatButton projectId={newChatProject} onClick={onNewChat} />
-        <a className={`nav-row ${route.name === "allProjects" ? "active" : ""}`} href={href({ name: "allProjects" })}>
-          <LayoutGrid size={15} /> 全プロジェクト
-        </a>
-        {/* どのプロジェクトにも属さない共通のノートと、プロジェクトごとのノートを並べた画面（アイコンはプロジェクトの「ノート」の画面と同じ） */}
-        <a className={`nav-row ${route.name === "allNotes" ? "active" : ""}`} href={href({ name: "allNotes" })}>
-          <StickyNote size={15} /> 全ノート
-        </a>
+        <AllViewRows />
         <button className="nav-row" onClick={onSearch}>
           <Search size={15} /> 検索 <KeyHint command="palette.open" />
         </button>
