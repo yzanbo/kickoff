@@ -112,8 +112,7 @@ export function watchChildCards(deps: { bus: Bus; clock: Pick<Clock, "setTimeout
     // 親の発言に、子チャットから渡した印が付いたら、その子の要約（渡した発言の ID）も作り直す
     if (e.type === "chat_event" && e.event.type === "user" && e.event.data.handoff_from) schedule(e.event.data.handoff_from.chat_id);
     const chatId = chatIdOf(e);
-    if (chatId === null || timers.has(chatId)) return;
-    if (roots.has(chatId)) return;
+    if (chatId === null || timers.has(chatId) || roots.has(chatId)) return;
     const parentId = e.type === "chat" ? e.chat.parent_chat_id : store.chats.get(chatId)?.parent_chat_id;
     if (parentId === null) roots.add(chatId);
     if (parentId == null) return;

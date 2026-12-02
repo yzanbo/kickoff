@@ -2,6 +2,7 @@
 import type { ChatEvent, HandoffVia } from "@shared/chat/chatEvent";
 import { lastReplyOfTurn } from "@shared/chat/handoff";
 import type { Chat } from "@shared/chat/types";
+import { excerptLine } from "@shared/foundation/text/truncate";
 
 /** 返答の書き出しの長さの上限（カードの 2 行目は 1 行に切って出す。乗せたときに読める分だけ残す） */
 export const CARD_EXCERPT_MAX = 400;
@@ -67,8 +68,7 @@ export interface ChildCardsResponse {
 
 /** 文の書き出し（空白をまとめて 1 行にし、上限で切る） */
 export function excerptOf(text: string, max = CARD_EXCERPT_MAX): string {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max)}…` : line;
+  return excerptLine(text, max);
 }
 
 /** ツールの引数を、文にするのに要る軽い形にする（文字・数・真偽の値だけ。長い文字は切る） */
