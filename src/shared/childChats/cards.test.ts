@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence, makeChat } from "@shared/chat/testing";
-import { CARD_EXCERPT_MAX, childCardOf, excerptOf, hasFreshReply, type ChildCardSource } from "./cards";
+import { CARD_EXCERPT_MAX, childCardOf, excerptOf, hasFreshReply, leadingQuote, type ChildCardSource } from "./cards";
 
 /** 材料（省いた項目は「何もない」） */
 function source(patch: Partial<ChildCardSource> & Pick<ChildCardSource, "tail">, chat: Parameters<typeof makeChat>[1] = {}): ChildCardSource {
-  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, init: null, firstNotice: null, lastActivityAt: null, aiGeneration: 0, ...patch };
+  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, init: null, firstNotice: null, firstUser: null, lastActivityAt: null, aiGeneration: 0, ...patch };
 }
 
 test("書き出し: 空白をまとめて 1 行にし、上限で切る", () => {
@@ -72,6 +72,14 @@ test("要約: 渡した記録・実際に動いた値・始めたときのお知
   assert.equal(card.last_activity_at, "2026-01-02T03:04:06.000Z");
   assert.equal(card.ai_generation, 1);
   assert.equal(card.parent_chat_id, 1);
+});
+
+test("引用: 最初の発言の頭の引用（> の行の続き）の書き出しだけを取る。頭が引用でなければ null", () => {
+  assert.equal(leadingQuote("> ①セッションの期限が\n> 切れても戻らない\n\nこれはなぜ？"), "①セッションの期限が 切れても戻らない");
+  assert.equal(leadingQuote("これはなぜ？\n> あとの引用"), null);
+  assert.equal(leadingQuote(""), null);
+  const ev = eventSequence();
+  assert.equal(childCardOf(source({ tail: [], firstUser: ev("user", { text: "> 選んだ文\n\n聞くこと" }) }), 1).quote, "選んだ文");
 });
 
 test("渡したあとの新しい答え: いちばん新しい返答が、最後に渡した作業より後ろのときだけ", () => {

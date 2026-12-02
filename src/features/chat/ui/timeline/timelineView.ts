@@ -36,6 +36,8 @@ export const openKey = {
   questionPreview: (eventId: number, q: number) => `qa:${eventId}:${q}`,
   /** 畳んだ子チャットのカードを広げた（子チャットの ID） */
   childCard: (chatId: number) => `cc:${chatId}`,
+  /** 子チャットのカードの中で、その会話を開いた（子チャットの ID） */
+  childInline: (chatId: number) => `ci:${chatId}`,
   /** 同じ記録の下の子チャットの「ほか n 件」を広げた（置き場の行のキー） */
   childCardsMore: (hostKey: string) => `cm:${hostKey}`,
   /** 長い発言のもっと見る */

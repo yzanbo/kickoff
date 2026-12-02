@@ -1,0 +1,64 @@
+/* ==== 子チャットのカードの中で開く会話（読むだけの窓） ==== */
+@layer feature {
+  /* 高さを決めた窓（流れの見えている高さの半分ほどまで）。新しいやりとりを下に置き、いちばん下から始める */
+
+  .child-inline {
+    display: flex;
+    flex-direction: column-reverse;
+    max-height: min(420px, calc(var(--timeline-h, 600px) * 0.5));
+    margin: 2px 8px 6px 35px;
+    padding: 8px 10px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: var(--chat-fs-13);
+    background: var(--bg);
+  }
+
+  .child-inline-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .child-inline-earlier {
+    align-self: center;
+    font-size: var(--chat-fs-12);
+  }
+
+  .child-inline-user {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: 4px 10px;
+    border-radius: var(--radius);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--bg-elev);
+  }
+
+  .child-inline-reply {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .child-inline-tools {
+    overflow: hidden;
+    font-family: var(--mono);
+    font-size: var(--chat-fs-12);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  .child-inline-end,
+  .child-inline-note {
+    font-size: var(--chat-fs-12);
+    color: var(--muted);
+  }
+
+  .child-inline-end.failed,
+  .child-inline-note.failed {
+    color: var(--state-failed);
+  }
+}

@@ -48,6 +48,7 @@ export {
   chatKey,
   chatTab,
   childTab,
+  childTabKey,
   fileTab,
   hostOf,
   newChatTab,

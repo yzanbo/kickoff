@@ -14,5 +14,5 @@ export const storage = defineSettings("chat", {
   /** サブエージェントを押したときに開く場所（inline = メインの流れの中のカードを開く / side = チャットの画面の右の欄 / window = 別ウィンドウ。初めは右の欄。設定の「表示」と、ピルの一覧の上でも変えられる） */
   subagentOpenIn: choice(["inline", "side", "window"], "side"),
   /** 子チャットを開く場所（side = いちばん上の親のチャットの画面の右の欄のタブ / window = 別ウィンドウ。設定の「表示」。別ウィンドウを開けない（スマホのブラウザ）なら右の欄） */
-  childOpenIn: choice(["side", "window"], "side"),
+  childOpenIn: choice(["inline", "side", "window"], "side"),
 });

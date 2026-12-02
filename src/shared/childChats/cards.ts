@@ -41,6 +41,8 @@ export interface ChildCard {
   runtime: CardRuntime | null;
   /** 始めたときのお知らせ（会話を引き継いだか。なければ null） */
   origin_note: string | null;
+  /** 聞いたときに親の会話から選んだ文（最初の発言の頭の引用の書き出し。選ばずに作ったなら null） */
+  quote: string | null;
   /** AI が作った世代（利用者が作ったものは 0） */
   ai_generation: number;
 }
@@ -88,6 +90,8 @@ export interface ChildCardSource {
   init: ChatEvent | null;
   /** 最初のお知らせ */
   firstNotice: ChatEvent | null;
+  /** 最初の自分の発言 */
+  firstUser: ChatEvent | null;
   lastActivityAt: string | null;
   aiGeneration: number;
 }
@@ -125,6 +129,21 @@ function failureOf(source: ChildCardSource): string | null {
   return null;
 }
 
+/** 引用の書き出しの長さの上限（カードの 1 行） */
+const QUOTE_MAX = 120;
+
+/** 発言の頭の引用（`> ` の行の続き）の書き出し。頭が引用でなければ null（子チャットで聞くとき、選んだ文は発言の頭に引用として入る） */
+export function leadingQuote(text: string): string | null {
+  const lines: string[] = [];
+  for (const line of text.split("\n")) {
+    const m = /^\s*>\s?(.*)$/.exec(line);
+    if (!m) break;
+    lines.push(m[1]);
+  }
+  const quote = excerptOf(lines.join(" "), QUOTE_MAX);
+  return quote ? quote : null;
+}
+
 /** 子チャットのカード用の要約を作る（純粋。親のないチャットには作らない = 呼ぶ側で確かめる） */
 export function childCardOf(source: ChildCardSource, parentChatId: number): ChildCard {
   const { handoff, init, firstNotice } = source;
@@ -138,6 +157,7 @@ export function childCardOf(source: ChildCardSource, parentChatId: number): Chil
     last_activity_at: source.lastActivityAt,
     runtime: init?.type === "init" ? { model: init.data.model ?? null, effort: init.data.effort ?? null, permission_mode: init.data.permission_mode ?? null } : null,
     origin_note: firstNotice?.type === "notice" ? firstNotice.data.message : null,
+    quote: source.firstUser?.type === "user" ? leadingQuote(source.firstUser.data.text) : null,
     ai_generation: source.aiGeneration,
   };
 }

@@ -44,6 +44,40 @@
   .child-card-chevron {
     flex: none;
     color: var(--muted);
+    transition: transform 0.12s;
+  }
+
+  .child-card-chevron.open {
+    transform: rotate(90deg);
+  }
+
+  .child-card-side {
+    flex: none;
+    font-size: var(--chat-fs-11);
+  }
+
+  /* 聞いたときに選んだ文（押すと、聞いた記録へ移る） */
+
+  .child-card-quote {
+    display: block;
+    max-width: calc(100% - 45px);
+    margin: 0 10px 3px 35px;
+    padding: 0 0 0 7px;
+    overflow: hidden;
+    border: none;
+    border-left: 2px solid var(--border-strong);
+    font: inherit;
+    font-size: var(--chat-fs-12);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .child-card-quote:hover {
+    color: var(--text);
   }
 
   /* 丸い吹き出しの印 */
@@ -207,5 +241,13 @@
       flex: 1 1 100%;
       margin-left: 25px;
     }
+  }
+
+  /* カードに乗せている間、聞いた記録の行を薄く光らせる（litAnchor が行に属性を付ける） */
+
+  [data-child-lit] {
+    border-radius: var(--radius);
+    outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 3px;
   }
 }

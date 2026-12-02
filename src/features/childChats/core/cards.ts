@@ -36,6 +36,7 @@ export function readChildCard(store: CardStore, chat: Chat, parentChatId: number
       handoff: newest("handoff"),
       init: newest("init"),
       firstNotice: events.list(chat.id, { types: ["notice"], limit: 1 })[0] ?? null,
+      firstUser: events.list(chat.id, { types: ["user"], limit: 1 })[0] ?? null,
       lastActivityAt: latestId === null ? null : (events.get(latestId)?.created_at ?? null),
       aiGeneration: store.chats.aiGeneration(chat.id),
     },
