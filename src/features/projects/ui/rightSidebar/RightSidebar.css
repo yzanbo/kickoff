@@ -138,6 +138,16 @@
     border-radius: var(--radius);
   }
 
+  /*
+   * 横幅いっぱい（左のサイドバーの右から）のとき: 上は共通の見出し（40px。WindowHeaderContent.css）の下から（重ねると囲いの上の線が隠れる）、
+   * 左は左のサイドバー（閉じていれば窓の端）との間をほかと同じ --gutter 空ける
+   */
+
+  .project-chat.maximized .project-chat-card {
+    margin-top: 0;
+    margin-left: var(--gutter);
+  }
+
   /* 囲いの中では、AI が操作しているブラウザを囲いの上から重ねる（上の行の 40px は囲いの外） */
 
   .project-chat-card > .side-browser[hidden]:has(.panel-tab-page.agent-browsing) {
