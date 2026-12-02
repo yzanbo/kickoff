@@ -14,6 +14,7 @@ Android から Tailscale 経由で本体（Mac の Kickoff）のチャットを�
 - 数式・Mermaid のページ（`src/lib/richPages.ts`）は CDN から本体のスクリプトだけを読み、画像は data: と blob: だけ。Mermaid はパソコンと同じ版・判定・守りの設定（`MERMAID_SAFE_CONFIG`）・SVG の整え（`@shared/foundation/mermaidResources`・`mermaidSvg`）を通す。数式もパソコンと同じ版・設定・マクロ・整え（`@shared/foundation/math`）。
 - 数式・図の中のリンクは WebView の中で開かず、ページが行き先と文字を知らせ（`LINK_MESSAGE`）、パソコンと同じ確認の文（`@shared/foundation/linkWarnings` の `linkConfirmMessage`）を `Alert` で出してから OS で開く。「今後確認しない」は出さず毎回確かめる（コアの一覧を読まず、見るだけの端末もあるため）。
 - 書きかけ（チャット欄・新しいチャット・質問）は本体ごとに `src/state/drafts.ts` へ（保管庫に分けて置き、裏に回ったら書き出す。パソコンとは同期しない。ピントは戻さない）。
+- 子チャットは親の流れの中の読むだけのカード（置き場と中身は `src/lib/childCards.ts`、要約は本体の `child-cards`）。押すと子チャットを開く。子孫の回答待ちは入力欄の上の帯で知らせ、子チャットの作業の終わりから「親チャットに渡す」。
 - 見るだけの端末は、送る・答える・作る操作を出さない（本体も断る）。本体は本体の ID で分ける。
 - 既読はパソコンと同じ設定（`GET /api/chat-settings`）に従い、開いた・届いただけでは付けない（`useReadState`）。
 - 一覧の並びと作成先の札はパソコンと同じ `@shared/projects/order`（共通の節がいつも先頭で、空でも出す）。いちばん上の「新しいチャット」は共通に作る。共通のターミナルは本体がホームフォルダで開く。

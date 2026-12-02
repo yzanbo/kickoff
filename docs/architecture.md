@@ -187,6 +187,7 @@ scripts/  docs/           道具と文書
 | 親 / 子 / 孫チャット | `parent_chat_id`・`childDepthLabel` | 関係で呼ぶ。足す先は名前で出す |
 | 家系 | `familyOf` | いちばん上の親から下にぶら下がるチャット |
 | 親から外す | `detachChat` | 子チャットを親のないチャットにする |
+| 子チャットのカード | `ChildCard` | 親の流れの中の要約 |
 | 1 回の実行 | `TurnRequest`・`TurnOutcome` | 送ってから終わるまで |
 | チャットの記録 | `ChatEvent`・表 `chat_events` | `type` で中身が決まる |
 | 作業中の様子 | `ChatLive`・`chat_live` | 保存しない。詳細と SSE が同じ形 |
@@ -204,7 +205,7 @@ scripts/  docs/           道具と文書
 | 未読 / 既読 | `unread` / `read` | 作業が終わったら未読。既読にするのは利用者 |
 | 既読にするタイミング | `read_timing`・`READ_TIMINGS` | 一番下まで見たら / 一番下まで見て、ボタンで |
 | 既読にする / 未読にする | `readToggleOf`・`setChatRead` | 手で切り替える（⌘⇧U・右クリック・既読ボタン）。作業中・回答待ちは不可 |
-| 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下まで来たら入力欄の上に出す。未読なら押せる「既読にする」、既読なら押せない「既読」 |
+| 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（未読なら押せる。既読なら表示だけ） |
 | チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト |
 | 権限モード | `PermissionMode` | |
 | 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る指示 |
@@ -256,7 +257,7 @@ scripts/  docs/           道具と文書
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | 全ノート | Route `allNotes`・`AllNotesPage` | 共通のノートとプロジェクトごとのノートを欄に並べた画面（URL は `#/notes`） |
-| 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。利用者のものでないので操作させず、一覧には先頭に並べる（`commonFirst`） |
+| 見えないプロジェクト | `isUserProject`・`isCommonProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス | `DockerServiceInfo` | |
