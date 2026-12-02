@@ -30,6 +30,7 @@ import { useSidebarBucketColors } from "./bucketColor";
 import { useWorkspaceDrops } from "./useWorkspaceDrops";
 import { useChatRowRenderer } from "./useChatRowRenderer";
 import { workspaceHeads } from "./sidebarHeads";
+import { familyCounts, familyIndex } from "./familyCounts";
 
 // プロジェクトを切り替えても、中身の変わらないページは描き直さない
 export const WorkspacePage = memo(function WorkspacePage({
@@ -63,6 +64,8 @@ export const WorkspacePage = memo(function WorkspacePage({
   // 要対応・状態ごとの数で数えるチャット（アーカイブしていないもの。子チャットも入れる）
   const counted = useChatsWithChildrenByProject()[project.id] ?? NO_CHATS;
   const { pending } = useChatStates();
+  // 閉じたまとまりの見出しの状態ごとの数（子チャットも親のまとまりに数える）
+  const families = familyIndex(counted);
   // まとまりの見出しの色（「まとまりを色付きで表示」のとき。タブの列のまとまりと同じ色）と、見出しの右クリックでの切り替え
   const colors = useSidebarBucketColors(grouping, project.id);
   const sections = useGroupSections({ project, groups, menuExtra: colors.menuItem });
@@ -114,7 +117,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   const commonEmpty = isCommonProject(project) && list.counts.chats === 0;
   const mainEmpty = commonEmpty ? () => null : list.layout.mainEmpty;
   const tone = projectTone(project);
-  const heads = workspaceHeads({ projectId: project.id, chats, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops });
+  const heads = workspaceHeads({ projectId: project.id, chats, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending) });
 
   return (
     <section

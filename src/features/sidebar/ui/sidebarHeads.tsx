@@ -1,8 +1,9 @@
 import "./sidebarHeads.css";
 import { Archive, Folder, GitBranch, Inbox, Pin, SquarePen } from "lucide-react";
 import type { HTMLAttributes, MouseEvent, ReactNode } from "react";
-import { COLUMN_LOOKS, STATE_LOOKS } from "@shared/chat/stateLooks";
+import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
+import type { StateCounts } from "@shared/chat/stateCounts";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { groupsApi } from "@/features/groups/ui";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -14,9 +15,9 @@ import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { newChatPlaceOf, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
-import { ProjectMark } from "@/features/projects/ui";
 import { FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
 import { huedHeadProps } from "./bucketColor";
+import { HeadCounts } from "./HeadCounts";
 import type { useGroupSections } from "./useGroupSections";
 import { useBucketArchiveDrop, type useWorkspaceDrops } from "./useWorkspaceDrops";
 
@@ -76,12 +77,19 @@ export interface WorkspaceHeadsInput {
   colors: { hueOf: (bucket: Pick<Bucket, "key" | "kind" | "group" | "hue">) => number | null; onContextMenu?: (e: MouseEvent, lead?: ReactNode) => void };
   sections: ReturnType<typeof useGroupSections>;
   drops: ReturnType<typeof useWorkspaceDrops>;
+  /** まとまりのチャットと、その子チャット（孫も）の状態ごとの数（閉じた見出しに出す。familyCounts） */
+  familyCountsOf: (chats: readonly Chat[]) => StateCounts;
 }
+
+/** 見出しの開閉（BucketTree が渡す HeadContext の一部） */
+type Fold = { open: boolean; toggle: () => void };
 
 /** サイドバーの 1 つのプロジェクトのまとまりの見出しの表（BucketTree に渡す） */
 export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
   const { projectId, colors, sections, drops, draftCounts } = o;
   const count = (bucket: Bucket) => bucket.chats.length + (draftCounts.get(bucket.key) ?? 0);
+  // 閉じた見出しだけに、中（子チャットも）の状態ごとの数を出す（開いていれば行の印で分かるので重ねない）。押すとそのまとまりを開く
+  const closedCounts = (bucket: Bucket, { open, toggle }: Fold) => !open && <HeadCounts counts={o.familyCountsOf(bucket.chats)} onOpen={toggle} className="head-counts-closed" />;
   const content = (hidden: boolean) => {
     const empty = o.mainEmpty(hidden);
     return empty === "start" ? (
@@ -103,7 +111,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
     pinnedApart: bucket.kind === "ungrouped" ? AFTER_PINNED : undefined,
   });
   // 作業場所・状態のまとまり（いちばん外の段だけ色と右クリック。作業場所の見出しは、いちばん上にその作業場所で始める「新しいチャット」）
-  const section = (bucket: Bucket, parent?: Bucket): HeadSpec => {
+  const section = (bucket: Bucket, fold: Fold, parent?: Bucket): HeadSpec => {
     const outer = !parent || parent.kind === "all";
     const onContextMenu = outer ? colors.onContextMenu : undefined;
     return {
@@ -118,6 +126,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           </>
         ),
         count: count(bucket),
+        actions: closedCounts(bucket, fold),
         ...huedHeadProps(outer ? colors.hueOf(bucket) : null),
         onContextMenu:
           onContextMenu &&
@@ -137,18 +146,26 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
     waiting: (bucket) => ({ head: { look: FOLD_ROW, icon: Inbox, label: "要対応", count: bucket.chats.length } }),
     // まとめないときの一覧と、いちばん上の下書き
     all: (bucket) => (bucket.key === o.mainKey ? main(bucket) : { head: null, wrap: null, bare: true }),
-    pinned: (bucket, { parent }) =>
-      parent
+    pinned: (bucket, ctx) =>
+      ctx.parent
         ? PINNED_LIST
         : {
-            head: { look: FOLD_ROW, icon: Pin, label: "固定", count: bucket.chats.length + bucket.drafts.length, ...huedHeadProps(colors.hueOf(bucket)), onContextMenu: colors.onContextMenu },
+            head: {
+              look: FOLD_ROW,
+              icon: Pin,
+              label: "固定",
+              count: bucket.chats.length + bucket.drafts.length,
+              actions: closedCounts(bucket, ctx),
+              ...huedHeadProps(colors.hueOf(bucket)),
+              onContextMenu: colors.onContextMenu,
+            },
             wrap: cx(FOLD_ROW.wrap, "pinned"),
           },
-    group: (bucket, { open, toggle }) => {
+    group: (bucket, fold) => {
       const group = bucket.group!;
       const s = sections.sectionProps(group);
       const hued = huedHeadProps(colors.hueOf(bucket));
-      const pressLabel = open ? "閉じる" : "開く";
+      const pressLabel = fold.open ? "閉じる" : "開く";
       return {
         head: {
           look: FOLD_GROUP,
@@ -160,7 +177,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           onClick: (e) => {
             // 矢印以外のところを押しても開閉する（矢印・＋・…・名前の入力欄は除く）
             if ((e.target as HTMLElement).closest("button, input")) return;
-            toggle();
+            fold.toggle();
           },
           ...s.dragProps,
           icon: Folder,
@@ -182,7 +199,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
               onClick={(e) => {
                 // ダブルクリック（名前の変更）の 2 回目は数えない
                 if (e.detail > 1) return;
-                toggle();
+                fold.toggle();
               }}
               onDoubleClick={s.onRenameStart}
             >
@@ -192,6 +209,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           count: s.renaming ? undefined : count(bucket),
           actions: !s.renaming && (
             <>
+              {closedCounts(bucket, fold)}
               <IconButton
                 icon={SquarePen}
                 label={`${group.name} に新しいチャット`}
@@ -210,7 +228,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
         childrenClass: "custom-group-grouped",
       };
     },
-    ungrouped: (bucket, { open }) => {
+    ungrouped: (bucket, fold) => {
       if (!o.showGroups) return main(bucket);
       const hued = huedHeadProps(colors.hueOf(bucket));
       const onContextMenu = colors.onContextMenu;
@@ -231,6 +249,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
               count: count(bucket),
               actions: (
                 <>
+                  {closedCounts(bucket, fold)}
                   <IconButton icon={SquarePen} label={`${NO_GROUP_LABEL} で新しいチャット`} iconSize={13} className="custom-group-add" onClick={() => openTarget({ kind: "newChat", projectId })} />
                   {/* グループの見出しと＋の位置をそろえるため、右端の「…」の分を空けておく */}
                   <span className="group-menu-spacer" aria-hidden />
@@ -240,12 +259,12 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           : null,
         wrap: sections.ungrouped.className,
         wrapProps: sections.ungrouped.dropProps as HTMLAttributes<HTMLDivElement>,
-        content: content(!open),
+        content: content(!fold.open),
         pinnedApart: AFTER_PINNED,
       };
     },
-    worktree: (bucket, { parent }) => section(bucket, parent),
-    status: (bucket, { parent }) => section(bucket, parent),
+    worktree: (bucket, ctx) => section(bucket, ctx, ctx.parent),
+    status: (bucket, ctx) => section(bucket, ctx, ctx.parent),
     archived: (bucket, { parent }) =>
       parent
         ? {
@@ -270,31 +289,3 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           },
   };
 }
-
-/** 要対応の見出しの表（状態順 = 状態の色の点・名前 / プロジェクト別 = プロジェクトの印・名前） */
-export const INBOX_HEADS: HeadTable = {
-  status: (bucket) => ({
-    head: {
-      look: FOLD_SECTION,
-      label: (
-        <>
-          <span className="status-group-dot" data-state={bucket.state && STATE_LOOKS[bucket.state].tone} aria-hidden />
-          <span className="status-group-label">{bucket.label}</span>
-        </>
-      ),
-      count: bucket.chats.length,
-    },
-  }),
-  project: (bucket) => ({
-    head: {
-      look: FOLD_SECTION,
-      label: (
-        <>
-          {bucket.project && <ProjectMark project={bucket.project} />}
-          <span className="status-group-label">{bucket.label}</span>
-        </>
-      ),
-      count: bucket.chats.length,
-    },
-  }),
-};

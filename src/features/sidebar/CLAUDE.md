@@ -5,19 +5,20 @@
 ## 地図
 - `ui/Sidebar`・`useSidebar`（殻・開閉と幅）・`useProjectNav`・`ProjectNav`・`ProjectList`
 - `ui/ProjectListHead`・`SidebarViewTuner`・`viewFields.ts`（ビューの項目の表）・`inboxOrder.ts`・`WaitingInbox`（要対応）
-- `ui/WorkspacePage`・`WorkspaceHead`・`useWorkspaceRows`・`sidebarHeads.tsx`・`useWorkspaceDrops.ts`・`useChatRowRenderer.tsx`
+- `ui/WorkspacePage`・`WorkspaceHead`・`useWorkspaceRows`・`sidebarHeads.tsx`（要対応の見出しは `inboxHeads.tsx`）・`useWorkspaceDrops.ts`・`useChatRowRenderer.tsx`
 - `ui/ChatRow`・`ChildChatRows`・`DraftRows`
 
 ## 決まり
 - サイドバーは入れ物にしない（chat・projects・chatList・groups・panel を 1 方向に読む）。
 - すべてのプロジェクトに効く設定は一覧の上の見出しに置く（⚙ の窓のボタン 1 つに設定は 1 種類）。ビューの項目は `viewFields.ts` の表 1 つ。ビューは値の組を覚えるだけで、当てるときに各設定へ書く。
 - 押し方はサイドバー全体で同じ: 名前より左（`pressedLeftOfName`）は開閉だけ、ほかは選び直して開く。
+- 閉じたまとまり（グループ・No Group・作業場所・状態・固定）の見出しには、中の状態ごとの数を `HeadCounts` で出す（開いていれば行の印で分かるので出さない。押すと開く）。要対応とアーカイブ済みには出さない（中がすべて要対応・アーカイブ済みは数えないため）。
 - 乗せたときだけ出す操作は作らない（まず右クリックの `useProjectMenu` に足す）。並べ替えは `useReorder`、落とすと手動の並びに切り替える。
 - 言い方: 「〜順」は並べる順、「〜別」は見出しに分ける。
 - 共通の枠（見出し「共通」）は並べ方によらず先頭（丸の列も）。チャットの行はプロジェクトと同じで、空でも出す（`CommonChatsEmpty`）。ピン・並べ替えは出さない（チャットを落とせば共通へ移す。`projectChatDrop.ts`）。プロジェクトがないときも案内の上に出す。選んでいるプロジェクトの覚えがなければ `firstTargetOf`（利用者のプロジェクトの先頭。なければ共通）。
 
 ## 落とし穴
-- 要対応の数は子チャット（孫も）も数える（`useChatsWithChildren`）。
+- 要対応の数と、閉じたまとまりの見出しの状態ごとの数（`familyCounts`）は子チャット（孫も）も数える（`useChatsWithChildren`）。
 - ショートカットは、チャットが先に受けたら見ない（`defaultPrevented`）。
 - 下書きの本文は表示だけに使い、名前として保存しない。手動の並びではタブの列の位置に合わせて行の間に置く（固定した下書きは置かない）。
 - テスト: `ui/*.test.ts`。

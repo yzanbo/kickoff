@@ -33,6 +33,14 @@
     --tag-tint: 30%;
   }
 
+  /* 閉じたまとまりの見出し（グループ・No Group・作業場所・状態・固定）の数: 見出しの行の高さに収まるよう一回り小さく */
+
+  .head-counts-closed .head-count {
+    height: 16px;
+    padding: 0 4px;
+    font-size: var(--fs-10);
+  }
+
   .head-count-dot {
     width: 6px;
     height: 6px;

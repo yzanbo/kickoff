@@ -7,7 +7,7 @@ import { useChatStates, useChatsWithChildrenByProject } from "@/features/chat/ui
 import { BucketTree } from "@/features/chatList/ui";
 import { inboxBuckets, inboxByProject, inboxSections, waitingSince } from "./inboxOrder";
 import type { SidebarViewState } from "./viewFields";
-import { INBOX_HEADS } from "./sidebarHeads";
+import { INBOX_HEADS } from "./inboxHeads";
 import { useChatRowRenderer } from "./useChatRowRenderer";
 import { useVisibleProjects } from "@/features/projects/ui";
 
