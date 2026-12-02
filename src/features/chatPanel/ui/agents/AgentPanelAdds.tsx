@@ -13,6 +13,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { useNewChild } from "./useNewChild";
 import { chatSideAdds, type ChatSideAdd } from "@/features/chatPanel/ui/chatSideAdds";
 
@@ -20,6 +21,7 @@ import { chatSideAdds, type ChatSideAdd } from "@/features/chatPanel/ui/chatSide
  * 右の欄のタブの列の新しいタブのボタン: 「新しい子チャット」と、横の ▾ で、ほかに右の欄に開けるもののメニュー（2 つを 1 つのボタンに見せる .panel-split-button）。
  * メニューは 新しい子チャット ｜ 子チャット ▸（このチャットの子）・サブエージェント ▸（アーカイブしたものは除く）｜ プロジェクトの画面（画面の表 projectViews の初めの並び。
  * ファイル・検索・変更・履歴 ｜ ノート ▸・DB ▸・Docker・GitHub・CI・ゴミ箱。作業場所はこのチャットの作業場所から。DB・Docker・GitHub・CI はこの Mac のアプリの中だけ。
+ * メインウィンドウでは右サイドバーと二重になるので、プロジェクトの画面はノート ▸ だけ（chatSideAdds の inMainWindow）。
  * ノート・DB・変更は持ち主の機能が chatSideAdds で出すもの = 最近変えた 12 件・DB クライアントと接続ごとの新しい SQL のタブ・右の欄向けの変更のタブ）。
  * どれも設定の開き方によらず、この右の欄に開く（▸ の一覧が空なら押せない）。欄のチャットが子チャットを作れないとき（useNewChild）は出さない
  */
@@ -38,7 +40,7 @@ export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: 
         <IconButton
           icon={ChevronDown}
           label="右の欄に開く"
-          title="新しい子チャット・子チャット・サブエージェント・ファイル・検索・変更・履歴・ノート・DB から選んで、右の欄に開く"
+          title={isPopoutWindow() ? "新しい子チャット・子チャット・サブエージェント・ファイル・検索・変更・履歴・ノート・DB などから選んで、右の欄に開く" : "新しい子チャット・子チャット・サブエージェント・ノートから選んで、右の欄に開く"}
           iconSize={12}
           className="panel-open-with agent-panel-adds-more"
           aria-haspopup="menu"
@@ -93,7 +95,11 @@ function AgentPanelAddItems({ panel, onNewChild }: { panel: PanelController; onN
   if (!chat) return null;
   // プロジェクトの画面（右の欄に置ける画面と、持ち主が代わりのものを出す画面）。コードのまとまりの前後に線を引く
   const adds = new Map(chatSideAdds.items().map((a) => [a.view, a]));
-  const views = projectViews.items().filter((v) => (v.places.includes("chatSide") || adds.has(v.id)) && canShowProjectView(v, common));
+  // メインウィンドウでは右端のアイコンの列から右サイドバーに開けるので、持ち主が出すと決めたもの（inMainWindow）だけ。列のない別ウィンドウでは全部
+  const popout = isPopoutWindow();
+  const views = projectViews
+    .items()
+    .filter((v) => (v.places.includes("chatSide") || adds.has(v.id)) && canShowProjectView(v, common) && (popout || adds.get(v.id)?.inMainWindow === true));
   return (
     <>
       <MenuItem title="入力欄だけの新しい子チャットのタブを開く（最初の文を送ると子チャットができます）" onSelect={onNewChild}>
@@ -122,7 +128,7 @@ function AgentPanelAddItems({ panel, onNewChild }: { panel: PanelController; onN
           ))}
         </SubmenuItem>
       )}
-      <div className="menu-separator" role="separator" />
+      {views.length > 0 && <div className="menu-separator" role="separator" />}
       {views.map((def, i) => {
         const prev = views[i - 1];
         const line = prev !== undefined && prev.group !== def.group && (prev.group === "code" || def.group === "code");

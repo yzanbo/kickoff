@@ -23,6 +23,11 @@ export interface ChatSideAdd {
   open?(props: ChatSideAddProps): void;
   /** 押す代わりに横に開く一覧 */
   Submenu?: ComponentType<ChatSideAddProps>;
+  /**
+   * メインウィンドウでも出す（ノートの最近のように、右サイドバーにない開き方を持つもの）。ほかのプロジェクトの画面は、メインウィンドウでは右端のアイコンの列から
+   * 右サイドバーに開けて二重になるので、列のない別ウィンドウのチャットだけに出す
+   */
+  inMainWindow?: boolean;
 }
 
 export const chatSideAdds = definePoint<ChatSideAdd>("chatSideAdds", { key: (a) => a.view });

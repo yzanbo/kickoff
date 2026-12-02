@@ -6,5 +6,5 @@ import { NotesViewPage, RecentNotesSubmenu } from "./projectViewPages";
 
 export const notesView: ProjectViewDef = { id: "notes", label: "ノート", icon: StickyNote, group: "notes", order: 70, common: true, places: ["center", "rightSidebar", "chatSide"], Page: NotesViewPage };
 
-/** チャットの右の欄の「＋ ▾」では、ノートの画面の代わりに最近変えたノートの一覧 */
-export const notesChatSideAdd: ChatSideAdd = { view: "notes", Submenu: RecentNotesSubmenu };
+/** チャットの右の欄の「＋ ▾」では、ノートの画面の代わりに最近変えたノートの一覧（1 つのノートをチャットの横に開く。右サイドバーにない開き方なのでメインウィンドウでも出す） */
+export const notesChatSideAdd: ChatSideAdd = { view: "notes", Submenu: RecentNotesSubmenu, inMainWindow: true };
