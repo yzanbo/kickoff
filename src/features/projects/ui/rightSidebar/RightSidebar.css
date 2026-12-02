@@ -130,9 +130,9 @@
     /*
      * 上下はチャットの囲いにそろえる: 上はページの上の余白と見出しの行で 39px（上の行 40px より 1px 上）、
      * 下は閉じた下のパネル（ターミナル）の境目の 1px の上（右サイドバーは下のパネルより下まで伸びるため）。
-     * 右は列のアイコンまでを --gutter にする（列の左の透明な 1px と、26px のアイコンを列の 34px の真ん中に置く 4px の分を引く。SideRail.css）
+     * 右の --gutter は列のアイコンまでの間（列のほうがアイコンの左の空きの分だけ左へ寄る。SideRail.css）
      */
-    margin: -1px calc(var(--gutter) - 5px) calc(var(--gutter) + 1px) 0;
+    margin: -1px var(--gutter) calc(var(--gutter) + 1px) 0;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius);
