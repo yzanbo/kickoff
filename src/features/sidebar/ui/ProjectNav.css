@@ -192,16 +192,18 @@
 
   /* 上にまとめる: プロジェクトの一覧の上のまとまり（下の一覧と線で分ける） */
 
+  /* 下の区切りの線は、上の「新しいチャット」などの行の下の線と同じく端から端まで引く（中身は左右 --gutter の内側） */
+
   .waiting-inbox.top {
-    margin: 0 var(--gutter) 8px;
-    padding-bottom: 6px;
+    margin-bottom: 8px;
+    padding: 0 var(--gutter) 6px;
     border-bottom: 1px solid var(--border);
   }
 
   /* 縦並びの一覧の中ではスクロールバーの場所を空けているので、そのぶん右を減らす */
 
   .workspace-stack > .waiting-inbox.top {
-    margin-right: calc(var(--gutter) - var(--scrollbar-w));
+    padding-right: calc(var(--gutter) - var(--scrollbar-w));
   }
 
   /* スライドでは、スライドの上に置き、高さに上限を付けて中でスクロールする */
