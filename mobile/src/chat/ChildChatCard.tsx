@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import type { Approval } from "@shared/chat/approvalTypes";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { ChildCall } from "@shared/childChats/calls";
+import { UNTITLED_CHAT_TITLE } from "@shared/chat/types";
 import type { ChildCardView } from "../lib/childCards";
 import { colors, ui } from "../ui/theme";
 import { TONE_COLORS } from "../ui/colors";
@@ -52,7 +53,7 @@ export function ChildChatCard({ view, onOpen }: { view: ChildCardView; onOpen: (
 export function ChildCallBand({ calls, onOpen }: { calls: readonly ChildCall<Approval>[]; onOpen: (chatId: number) => void }) {
   const lead = calls[0];
   if (!lead) return null;
-  const name = [...lead.path, lead.chat.title].map((t) => t || "名前のないチャット").join(" › ");
+  const name = [...lead.path, lead.chat.title].map((t) => t || UNTITLED_CHAT_TITLE).join(" › ");
   return (
     <Pressable
       accessibilityRole="button"
