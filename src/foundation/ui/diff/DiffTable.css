@@ -54,7 +54,7 @@
   /* 左右に並べたとき、片側にしかない行の反対側 */
 
   .diff-table .line-empty {
-    background: color-mix(in srgb, var(--text) 3%, transparent);
+    background: var(--fill-subtle);
   }
 
   .diff-table .line-note {
