@@ -1,6 +1,7 @@
 /*
  * 右サイドバーの右端のアイコンの列（features/panel/projectChat/SideRail.tsx。VS Code のアクティビティバーと同じ形）。
- * 画面の右端の 4 列目に、右サイドバーを閉じていても置く。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域のまま空け、アイコンはその下から
+ * 画面の右端の 4 列目に、右サイドバーを閉じていても置く。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域のまま空け、アイコンはその下から。
+ * 地は画面の地（--bg）。同じ見た目のプロジェクトの左の縦のタブも画面の地の上に並び、右サイドバーの中身とも境目の線だけで分ける
  */
 @layer feature {
   .side-rail {
@@ -16,7 +17,7 @@
     padding: 44px 0 8px;
     overflow: hidden;
     border-left: 1px solid var(--border);
-    background: var(--bg-sidebar);
+    background: var(--bg);
     -webkit-app-region: drag;
   }
 
