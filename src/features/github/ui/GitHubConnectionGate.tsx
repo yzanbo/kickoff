@@ -7,7 +7,7 @@ import { errorText, useQuery } from "@/foundation/ui/query";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 
-/** プロジェクトの GitHub の連携先が使えるか（GitHub・CI のタブと新しい issue の確認が読む。使えなければ reason に理由） */
+/** プロジェクトの GitHub の連携先が使えるか（GitHub・CI の画面と新しい issue の確認が読む。使えなければ reason に理由） */
 export const useGitHubConnection = (projectId: number) =>
   useQuery(["github.connection", projectId], () => githubApi.githubConnection(projectId), { keepPrevious: true });
 

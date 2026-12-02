@@ -15,8 +15,8 @@ const checkLabel = (c: GitHubCheck) => c.detail ?? (c.state === "pending" ? "途
 const ORDER = { failure: 0, pending: 1, success: 2, neutral: 3 };
 
 /**
- * PR のチェックの一覧（CI の成否・所要時間と GitHub の詳細へのリンク）。GitHub Actions のチェックには「ログを開く」（CI のタブでその実行・ジョブを開く。
- * ログを読む・AI に渡す・やり直すは CI のタブで）
+ * PR のチェックの一覧（CI の成否・所要時間と GitHub の詳細へのリンク）。GitHub Actions のチェックには「ログを開く」（CI の画面でその実行・ジョブを開く。
+ * ログを読む・AI に渡す・やり直すは CI の画面で）
  */
 export function GitHubChecksList({ projectId, checks }: { projectId: number; checks: GitHubCheck[] }) {
   if (checks.length === 0) return <p className="muted small github-checks-empty">この PR の最新のコミットにはチェックがありません。</p>;
@@ -37,7 +37,7 @@ export function GitHubChecksList({ projectId, checks }: { projectId: number; che
             </span>
           )}
           {c.run_id !== null && (
-            <IconButton icon={ScrollText} iconSize={13} className="github-check-log" label="ログを開く" title="CI のタブでこの実行のログを開く" onClick={() => openCiRun(projectId, c.run_id!, c.job_id)} />
+            <IconButton icon={ScrollText} iconSize={13} className="github-check-log" label="ログを開く" title="右サイドバーの CI でこの実行のログを開く" onClick={() => openCiRun(projectId, c.run_id!, c.job_id)} />
           )}
           {c.url && <ExternalAnchor className="github-check-link" href={c.url} aria-label="GitHub で詳細を見る" data-tip="GitHub で詳細を見る">
             <ExternalLink size={13} aria-hidden />

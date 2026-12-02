@@ -5,9 +5,9 @@ import { openCiRun } from "./ci/ciLinks";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
-    /** プロジェクトの GitHub タブ（右サイドバーが GitHub を見せていればそこ）で、その issue・PR を開く */
+    /** プロジェクトの GitHub の画面（右サイドバーが GitHub を見せていればそこ）で、その issue・PR を開く */
     githubItem: { projectId: number; itemKind: "issue" | "pr"; number: number };
-    /** プロジェクトの CI のタブ（右サイドバーが CI を見せていればそこ）で、その実行（jobId があればそのジョブ）を開く */
+    /** プロジェクトの CI の画面（右サイドバーが CI を見せていればそこ）で、その実行（jobId があればそのジョブ）を開く */
     ciRun: { projectId: number; runId: number; jobId?: number | null };
   }
 }

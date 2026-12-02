@@ -2,7 +2,7 @@ import { createCell, useCell } from "@/foundation/ui/store";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
 
 /**
- * パネルの外からタブにして落とすもの（ファイルタブの木の行など）のドラッグ。落とす先の欄（覚える名前）と、落としたら開くタブを持つ。
+ * パネルの外からタブにして落とすもの（ファイルの画面の木の行など）のドラッグ。落とす先の欄（覚える名前）と、落としたら開くタブを持つ。
  * パネルのタブのドラッグ（useTabDrag）と同じく、タブの列に落とすとその位置、中身の端に落とすとその側に分けて開く
  */
 export const EXTERNAL_TAB_MIME = "application/x-kickoff-panel-external-tab";

@@ -1,4 +1,4 @@
-// API のテスト: GitHub タブ（連携の状態・一覧と ETag での取り直し・issue / PR の中身・PR の変更。GitHub の答えは testServer の ghFake）
+// API のテスト: GitHub の画面（連携の状態・一覧と ETag での取り直し・issue / PR の中身・PR の変更。GitHub の答えは testServer の ghFake）
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -17,7 +17,7 @@ const searchAnswer = (numbers: number[]) => ({
   },
 });
 
-test("GitHub タブ: 連携の状態（remote がない・聞けない・使える）", async () => {
+test("GitHub の画面: 連携の状態（remote がない・聞けない・使える）", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   const base = `/api/projects/${project.id}/github`;
   ghFake.graphql = () => ({ viewer: { login: "me" } });
@@ -37,7 +37,7 @@ test("GitHub タブ: 連携の状態（remote がない・聞けない・使え�
   assert.equal((await call("GET", `${base}/items?kind=issue`)).status, 400);
 });
 
-test("GitHub タブ: 一覧は絞り込みを検索の文にして聞き、変わっていなければ（304）覚えたものを返す。refresh・続きは聞き直す", async () => {
+test("GitHub の画面: 一覧は絞り込みを検索の文にして聞き、変わっていなければ（304）覚えたものを返す。refresh・続きは聞き直す", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   const base = `/api/projects/${project.id}/github`;
   ghFake.graphql = () => searchAnswer([1, 2]);
@@ -97,7 +97,7 @@ test("GitHub タブ: 一覧は絞り込みを検索の文にして聞き、変�
   assert.equal((await call("GET", `${base}/items?kind=issue&state=weird`)).status, 400);
 });
 
-test("GitHub タブ: issue と PR の中身（種類が違えば 404）・PR の行のスレッドとチェック・変更したファイル", async () => {
+test("GitHub の画面: issue と PR の中身（種類が違えば 404）・PR の行のスレッドとチェック・変更したファイル", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   const base = `/api/projects/${project.id}/github`;
   const pr = {
@@ -181,7 +181,7 @@ test("GitHub タブ: issue と PR の中身（種類が違えば 404）・PR の
   assert.equal(ghFake.calls.at(-1)?.detail, "repos/o/r/pulls/5/files");
 });
 
-test("GitHub タブ: PR のブランチのワークツリー（PR の元のブランチを聞いて作り、2 回目はあるものを返す。Git でないフォルダは 400）", async () => {
+test("GitHub の画面: PR のブランチのワークツリー（PR の元のブランチを聞いて作り、2 回目はあるものを返す。Git でないフォルダは 400）", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   const url = `/api/projects/${project.id}/github/pulls/4/worktree`;
   assert.equal((await call("POST", url)).status, 400);
@@ -206,7 +206,7 @@ test("GitHub タブ: PR のブランチのワークツリー（PR の元のブ�
   assert.equal((await call("POST", `/api/projects/${project.id}/github/pulls/5/worktree`)).status, 400);
 });
 
-test("GitHub タブの書き込み: コメント・閉じる / 開き直す・ラベル・issue の作成を REST で送る（空の本文・題名は 400）", async () => {
+test("GitHub の画面の書き込み: コメント・閉じる / 開き直す・ラベル・issue の作成を REST で送る（空の本文・題名は 400）", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   const base = `/api/projects/${project.id}/github`;
   ghFake.send = (method, path) => (path.endsWith("/labels") ? [{ name: "bug", color: "d73a4a" }] : method === "POST" && path === "repos/o/r/issues" ? { number: 42, html_url: "https://github.com/o/r/issues/42" } : {});
@@ -235,7 +235,7 @@ test("GitHub タブの書き込み: コメント・閉じる / 開き直す・�
   ]);
 });
 
-test("GitHub タブの書き込み: レビューの送信・スレッドへの返信と解決・マージ（GitHub が断ったら理由の文で 400）", async () => {
+test("GitHub の画面の書き込み: レビューの送信・スレッドへの返信と解決・マージ（GitHub が断ったら理由の文で 400）", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   const base = `/api/projects/${project.id}/github`;
   const review = { event: "comment", body: "", commit_id: "abc1234", comments: [{ path: "a.ts", line: 3, side: "RIGHT", body: "ここ" }] };
@@ -268,7 +268,7 @@ test("GitHub タブの書き込み: レビューの送信・スレッドへの�
   assert.match((refused.body as { error: string }).error, /approving review is required/);
 });
 
-test("GitHub タブ: 中身に自分にできること、PR にマージの様子・許す方式・マージできるかを返す", async () => {
+test("GitHub の画面: 中身に自分にできること、PR にマージの様子・許す方式・マージできるかを返す", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   ghFake.graphql = () => ({
     repository: {
@@ -344,7 +344,7 @@ test("GitHub タブ: 中身に自分にできること、PR にマージの様�
   assert.deepEqual(issue.linked_pulls, [{ number: 9, title: "直す", state: "merged", is_draft: false }]);
 });
 
-test("GitHub タブ: PR のチェックアウト（本体なら本体のブランチを切り替える。ワークツリーは今までどおり）", async () => {
+test("GitHub の画面: PR のチェックアウト（本体なら本体のブランチを切り替える。ワークツリーは今までどおり）", async () => {
   const { call, project, ghFake } = setup({ features: ["github"] });
   const src = gitRepo({ files: { "a.txt": "a\n" } });
   src.git("branch", "fix");
@@ -359,7 +359,7 @@ test("GitHub タブ: PR のチェックアウト（本体なら本体のブラ�
   assert.equal((await call("POST", `/api/projects/${project.id}/github/pulls/4/checkout`, { place: "elsewhere" })).status, 400);
 });
 
-test("GitHub タブ: 本文の画像のうち連携先のリポジトリのファイルは、gh api で取って返す（1MB を超えれば blob・ほかのリポジトリ・画像でないものは 400）", async () => {
+test("GitHub の画面: 本文の画像のうち連携先のリポジトリのファイルは、gh api で取って返す（1MB を超えれば blob・ほかのリポジトリ・画像でないものは 400）", async () => {
   const { app, call, project, ghFake } = setup({ features: ["github"] });
   const base = `/api/projects/${project.id}/github/image?url=`;
   const get = (url: string) => app.request(base + encodeURIComponent(url), { headers: { authorization: `Bearer ${TOKEN}` } });

@@ -20,7 +20,7 @@ test("dockerDbCandidate: compose の設定から localhost と Mac に出した�
   assert.equal(r.found.username, "app");
   assert.equal(r.found.password, "secret");
   assert.equal(r.found.name, "app_dev（compose）");
-  assert.match(r.found.origin, /Docker タブ/);
+  assert.match(r.found.origin, /Docker の画面/);
 });
 
 test("dockerDbCandidate: ports がなければ押せない理由・DB のイメージでなければ null", () => {

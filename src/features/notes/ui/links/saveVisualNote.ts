@@ -33,5 +33,5 @@ export async function saveVisualToNote(visual: ChatVisual, chatId: number | null
       if (!(e instanceof ApiError && e.status === 409)) throw e;
     }
   }
-  throw new Error("同じ名前のノートが多すぎます。ノートのタブで名前を整理してください");
+  throw new Error("同じ名前のノートが多すぎます。右サイドバーのノートで名前を整理してください");
 }

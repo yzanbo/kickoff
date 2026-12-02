@@ -12,7 +12,7 @@ test("fileLinkPlaceOf: 右の欄を置けなければ、ファイルのタブの
   assert.equal(fileLinkPlaceOf({ side: false, fileTab: true }), "tab");
 });
 
-test("fileMenuPlaces: ファイルのタブがなければ押したときの開き方だけ（右の欄を置けなければ別ウィンドウ）、あればファイルタブも出す", () => {
+test("fileMenuPlaces: ファイルのタブがなければ押したときの開き方だけ（右の欄を置けなければ別ウィンドウ）、あれば右サイドバーのファイルも出す", () => {
   assert.deepEqual(fileMenuPlaces({ side: true, fileTab: false }), ["side"]);
   assert.deepEqual(fileMenuPlaces({ side: false, fileTab: false }), ["window"]);
   assert.deepEqual(fileMenuPlaces({ side: true, fileTab: true }), ["side", "tab"]);

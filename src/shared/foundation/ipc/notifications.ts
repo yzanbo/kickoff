@@ -6,7 +6,7 @@ export interface NotificationTarget {
   chatId: number;
 }
 
-/** 押したときに開く CI の実行（プロジェクトの CI のタブでその実行を開く） */
+/** 押したときに開く CI の実行（プロジェクトの CI の画面でその実行を開く） */
 export interface CiNotificationTarget {
   projectId: number;
   runId: number;

@@ -33,7 +33,7 @@ export type PanelTab =
    */
   | { key: string; kind: "projectView"; chatId: number; projectId: number; worktree?: string; view: string }
   /**
-   * プロジェクトの「ファイル」「検索」「変更」タブの右（パネルの files）に開いたファイル（features/editor/fileTabs.ts）。path: 作業場所からの相対パス。
+   * プロジェクトの「ファイル」「検索」「変更」の画面の右（パネルの files）に開いたファイル（features/editor/fileTabs.ts）。path: 作業場所からの相対パス。
    * staged: 変更の一覧から開いた差分（ステージ済みか。なければ中身）。line: 検索の行から開いたときの行。edit: 差分を見ながら編集する。focus: 開いたら編集の部品にピントを置く
    */
   | { key: string; kind: "projectFile"; projectId: number; path: string; staged?: boolean; line?: number; edit?: boolean; focus?: boolean }

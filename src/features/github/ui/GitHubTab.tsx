@@ -26,12 +26,12 @@ import { parseGitHubSelected } from "./openGitHubItem";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
-/** 中身の欄に残したい最小の幅。一覧の幅を足してこれが入らないときは、一覧と中身を切り替えて 1 つずつ出す（チャットの右の欄など。CI のタブも同じ） */
+/** 中身の欄に残したい最小の幅。一覧の幅を足してこれが入らないときは、一覧と中身を切り替えて 1 つずつ出す（チャットの右の欄など。CI の画面も同じ） */
 export const DETAIL_MIN_WIDTH = 440;
 
 /** 開いているもの（「issue:12」「pr:5」）を読む */
 /**
- * プロジェクトの「GitHub」タブ: 左に issue｜PR の一覧と絞り込み、右に開いたものの中身。
+ * プロジェクトの「GitHub」の画面: 左に issue｜PR の一覧と絞り込み、右に開いたものの中身。
  * 連携先・アカウントはプロジェクトの設定の「GitHub」のとおり。使えなければ（remote がない・gh がない・ログインしていない）理由と直し方を出す
  */
 export function GitHubTab({ projectId }: { projectId: number }) {

@@ -17,7 +17,7 @@ export function NewProjectNoteDirField({ base, custom, onCustom }: NewProjectNot
   const label = "ノートの保存先";
   if (custom === null) {
     return (
-      <Field as="div" label={label} help="「ノート」タブのノートを置くフォルダです（アプリの設定の「ノート」の親フォルダの下に、フォルダ名で作ります）。">
+      <Field as="div" label={label} help="右サイドバーの「ノート」のノートを置くフォルダです（アプリの設定の「ノート」の親フォルダの下に、フォルダ名で作ります）。">
         <div className="input-row">
           <input type="text" aria-label={label} value={auto ?? ""} placeholder="フォルダを選ぶと決まります" readOnly className="note-dir-auto" title={auto} />
           <button type="button" className="btn" onClick={() => onCustom(auto ?? "")}>

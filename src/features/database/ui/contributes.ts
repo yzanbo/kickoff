@@ -28,7 +28,7 @@ export const contributes = [
   }),
   appHosts.item(dbUnlockHost),
   appHosts.item(dockerDbHost),
-  // Docker タブの「DB で開く」
+  // Docker の画面の「DB で開く」
   openTargets.item(dockerDbTarget),
   // チャットの AI が開くよう頼んだ SQL（open_sql）
   openTargets.item(databaseSqlTarget),

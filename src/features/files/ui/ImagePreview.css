@@ -1,4 +1,4 @@
-/* ファイルタブの画像のプレビュー（ImagePreview）。VS Code と同じく、透明な所が分かる市松模様の上に出す */
+/* ファイルの画面の画像のプレビュー（ImagePreview）。VS Code と同じく、透明な所が分かる市松模様の上に出す */
 @layer feature {
   .image-preview {
     display: flex;

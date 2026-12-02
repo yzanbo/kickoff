@@ -1,4 +1,4 @@
-// 作業場所の形と呼び名（ワークツリーの形は土台の作業場所・git・worktrees が共有する。呼び名は Docker タブ・ポートの取り合いの説明・AI の守りの承認カードで同じ形にする）
+// 作業場所の形と呼び名（ワークツリーの形は土台の作業場所・git・worktrees が共有する。呼び名は Docker の画面・ポートの取り合いの説明・AI の守りの承認カードで同じ形にする）
 
 /** 作業場所の文（「本体 | main」「WT | feat-x」。Git でない本体は「本体」、ブランチのないワークツリーはフォルダ名） */
 export function workplaceText(worktreePath: string | null, branch: string | null): string {

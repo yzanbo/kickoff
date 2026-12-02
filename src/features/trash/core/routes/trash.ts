@@ -22,7 +22,7 @@ export function trashRoutes<P extends { id: number }>({ projectParam, items, tra
   return implement(trashContract, {
     context: { projectId: projectParam, itemId: { parse: (raw: string) => raw } },
     "GET /api/projects/:projectId/trash": { run: async ({ projectId: project }) => (await trashBin.list(project.id)).map(toApi) },
-    // ゴミ箱のプロジェクト（プロジェクトそのものを消したもの。プロジェクトの「ゴミ箱」タブには出せないので別に読む）
+    // ゴミ箱のプロジェクト（プロジェクトそのものを消したもの。プロジェクトの「ゴミ箱」の画面には出せないので別に読む）
     "GET /api/trash/projects": { run: () => items.ofKind("project").map(toApi) },
     // どのプロジェクトにも出ないもの（プロジェクトの外の会話記録など。設定の「ゴミ箱と整理」）
     "GET /api/trash/unassigned": { run: () => items.unassigned().map(toApi) },

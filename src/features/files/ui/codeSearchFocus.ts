@@ -6,7 +6,7 @@ import { createRequest } from "@/foundation/ui/store";
 import { open } from "@/foundation/ui/navigation/open";
 import { openNoProjectsGuide, projectInView } from "@/features/projects/ui";
 
-/** 頼みを覚えておく時間（検索タブが開かなかったとき、あとで開いた検索欄で急に文を選ばないように） */
+/** 頼みを覚えておく時間（検索の画面が開かなかったとき、あとで開いた検索欄で急に文を選ばないように） */
 const TTL_MS = 3000;
 
 /** 検索欄にピントを置いて、書いてある文を選ぶ頼み（take で受け取る・peek は一覧を隠している EditorTab が検索の欄を出すかを決める） */

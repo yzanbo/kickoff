@@ -77,7 +77,7 @@
     }
   }
 
-  /* ブラウザ以外の中身（見出しの行と、プロジェクトのタブと同じ画面） */
+  /* ブラウザ以外の中身（見出しの行と、画面の表の画面） */
 
   .project-chat-inner .side-browser,
   .popout-side-chat .side-browser {

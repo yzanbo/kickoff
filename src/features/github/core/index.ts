@@ -53,7 +53,7 @@ export interface GitHubApi {
 /** 変えたら PR の見張りを聞き直すプロジェクトの項目 */
 const PR_WATCH_KEYS: ReadonlySet<string> = new Set(["github_account", "github_remote", "pr_watch", "ci_watch", "archived"]);
 
-/** GitHub タブと CI の結果（GitHub Actions）・ワークツリーの PR の知らせ（見張りは待ち受けのあとに始める） */
+/** GitHub の画面と CI の結果（GitHub Actions）・ワークツリーの PR の知らせ（見張りは待ち受けのあとに始める） */
 export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "push" | "withRepoLock">; worktrees: WorktreesApi; projects: ProjectsApi; chat: Pick<ChatApi, "store" | "addTurnContributor"> }, env: GitHubEnv): CoreFeature<GitHubApi> {
   const { bus } = k;
   const stores = createGitHubStores(k.db);

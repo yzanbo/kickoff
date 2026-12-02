@@ -107,7 +107,7 @@ function ChatShell({ chat, project, host, focus, visible, columnState }: { chat:
   const shell = useChatShell({ chatId: chat.id, focus, canOpenSide, beforeReveal: () => hostRef.current.chipsPortal?.reveal?.() });
   // 登録簿（タブの右クリックの会話 / 動き・別ウィンドウからの知らせ・最後に押した画面）。隠れた画面で移る・動きを開くを受けたら、先にこのタブを表に出す
   useRegisterScreen(chat.id, shell.ports, host.slot, host.bringToFront);
-  // 返答の中のファイルのパス・変更カード・ツールの行のファイルを、押して右の欄（置けなければファイルタブ）で開けるようにする（作業場所のファイルだけ）
+  // 返答の中のファイルのパス・変更カード・ツールの行のファイルを、押して右の欄（置けなければファイルの画面）で開けるようにする（作業場所のファイルだけ）
   const worktree = chat.worktree_path || undefined;
   const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path, side: canOpenSide }, chat.status);
   // そのチャットの AI の状態（できること・ログインの仕方。中の部品は読み込みを頼まずに読むので、ここで 1 回頼む）

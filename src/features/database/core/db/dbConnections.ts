@@ -49,7 +49,7 @@ export function createDbConnectionStore(db: DatabaseSync, onChange: Notify, secr
   return {
     get,
     list: (projectId: number): DbConnection[] => rows.list("project_id = ?", [projectId]).map(toConnection),
-    /** 作る（worktreePath: Docker タブの「DB で開く」で、ワークツリーの DB から作ったとき） */
+    /** 作る（worktreePath: Docker の画面の「DB で開く」で、ワークツリーの DB から作ったとき） */
     create(projectId: number, body: NewDbConnectionBody, worktreePath: string | null = null): DbConnection {
       // 書き込む前の確かめを省いたら環境の既定
       const { id } = rows.insert({ ...columnsOf({ ...body, write_check: body.write_check ?? DB_ENVIRONMENT_DEFAULTS[body.environment].write_check }), project_id: projectId, worktree_path: worktreePath });

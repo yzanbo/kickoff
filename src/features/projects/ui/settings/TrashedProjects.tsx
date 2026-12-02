@@ -4,7 +4,7 @@ import { EmptyTrashButton, TrashRow, useTrashedProjects } from "@/features/trash
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useTicker } from "@/foundation/ui/hooks/useTicker";
 
-/** ゴミ箱のプロジェクト（プロジェクトの「ゴミ箱」タブには出せないので、設定の「ゴミ箱と整理」から戻す） */
+/** ゴミ箱のプロジェクト（プロジェクトの「ゴミ箱」の画面には出せないので、設定の「ゴミ箱と整理」から戻す） */
 export function TrashedProjects() {
   const { data, error } = useTrashedProjects();
   useTicker(60_000);

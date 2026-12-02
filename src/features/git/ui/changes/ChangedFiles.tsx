@@ -92,7 +92,7 @@ export function ChangedFiles({
               onClick={(e) => {
                 if (!multi?.click(e, file.path)) onSelect(file.path);
               }}
-              // 行にピントがあるときの Enter で名前を変える（ファイルタブの木と同じ）
+              // 行にピントがあるときの Enter で名前を変える（ファイルの画面の木と同じ）
               onKeyDown={(e) => {
                 if (!renamable || !isRenameKey(e)) return;
                 e.preventDefault();

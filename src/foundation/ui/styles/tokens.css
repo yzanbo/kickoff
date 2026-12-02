@@ -178,7 +178,7 @@
  *   --bottom-h   下のパネルの高さ（useBottomPanel.ts）
  *   --chat-w     プロジェクトのチャット欄の幅（useProjectChat.ts・ProjectChat.tsx）
  *   --note-chat-w ノートの会話の欄の幅・--note-chat-h 下に置くときの高さ（%）と --note-chat-h-num（同じ値の数）・--note-quick-h ノートの下の入力欄の高さ（NoteView.tsx・useBottomChatMotion.ts）
- *   --docker-log-h Docker タブのログの画面の高さ（タブの高さに対する %。DockerTab.tsx）
+ *   --docker-log-h Docker の画面のログの画面の高さ（タブの高さに対する %。DockerTab.tsx）
  *   --depth      ファイルの木の段の深さ（FileTree.tsx）
  *   --guide-depth ファイル・ノートの木の縦の線の段（FileTree.tsx・NoteTree.tsx）
  *   --db-grid-cols DB の表の列の幅の並び（DataGrid.tsx）

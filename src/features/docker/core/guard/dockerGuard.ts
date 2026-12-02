@@ -31,7 +31,7 @@ export interface DockerGuardFacts {
   composeProject(intent: Extract<DockerIntent, { kind: "compose" }>): Promise<string | null>;
   /** ボリュームと、その compose の組の名前（ラベルがなければ null） */
   volumes(): Promise<{ name: string; project: string | null }[] | null>;
-  /** 作業場所ごとの compose が答える組の名前（Docker タブと同じ読み方） */
+  /** 作業場所ごとの compose が答える組の名前（Docker の画面と同じ読み方） */
   composeNames(): Promise<{ path: string; name: string }[]>;
 }
 
@@ -75,7 +75,7 @@ function findContainer(containers: readonly RawContainer[], ref: string): RawCon
 }
 
 /**
- * Bash のコマンドを判定し、聞くなら承認カードの文を返す（聞かないなら null）。相手の作業場所はコンテナのラベル working_dir で決める（Docker タブと同じ）。
+ * Bash のコマンドを判定し、聞くなら承認カードの文を返す（聞かないなら null）。相手の作業場所はコンテナのラベル working_dir で決める（Docker の画面と同じ）。
  * ただし共有の組（その組の名前を、自分のほかの作業場所の compose も使う）のコンテナは、ラベルが自分の作業場所でも止める・消すときに聞く
  * （共有の組のコンテナは最後に起動した作業場所のラベルになるので、ワークツリーで起動し直したあとの down が本体の DB まで止めるため）。
  * compose のラベルがないコンテナ・ボリュームは通す（AI が自分で立てたものを自分で片付けられるように）。まとめて止める・消すものはいつも聞く

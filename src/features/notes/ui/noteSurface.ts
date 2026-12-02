@@ -1,9 +1,9 @@
-// プロジェクトの「ノート」タブの右の欄の決まり（開いたノートをタブで並べる。左の一覧から開く。ノートのタブは「ファイル」のまとまりに入る）。ui/contributes.ts が panelSurfaces に入れる
+// プロジェクトの「ノート」の画面の右の欄の決まり（開いたノートをタブで並べる。左の一覧から開く。ノートのタブは「ファイル」のまとまりに入る）。ui/contributes.ts が panelSurfaces に入れる
 import { defineSurface } from "@/features/panel/ui";
 
 export const noteSurface = defineSurface({
   id: "notes",
-  label: "ノートのタブ",
+  label: "ノートの画面",
   accepts: ["file"],
   closeOnEsc: false,
   whenEmpty: "keep",

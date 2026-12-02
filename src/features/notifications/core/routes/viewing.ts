@@ -7,7 +7,7 @@ import type { ViewingRegistry } from "@/features/notifications/core/viewing";
 
 const viewingSchema = z.object({ chat_id: z.number().int().positive().nullable(), ci_project_id: z.number().int().positive().nullable() }) satisfies z.ZodType<ViewingBody>;
 
-/** いま見ているもの（この Mac の画面も端末も。だれかが見ているチャット・CI のタブの知らせは通知しない = center.ts） */
+/** いま見ているもの（この Mac の画面も端末も。だれかが見ているチャット・CI の画面の知らせは通知しない = center.ts） */
 export function viewingRoutes({ viewing }: { viewing: ViewingRegistry }) {
   return implement(notificationsContract, {
     context: {},

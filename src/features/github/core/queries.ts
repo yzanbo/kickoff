@@ -1,4 +1,4 @@
-// GitHub タブが GitHub に聞く GraphQL（一覧・絞り込みの候補・issue / PR の中身）。答えの形は normalize.ts が API の形にする
+// GitHub の画面が GitHub に聞く GraphQL（一覧・絞り込みの候補・issue / PR の中身）。答えの形は normalize.ts が API の形にする
 
 const USER = "login avatarUrl";
 

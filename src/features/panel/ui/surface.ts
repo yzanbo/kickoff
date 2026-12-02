@@ -13,7 +13,7 @@ import type { PanelController } from "./usePanel";
 /**
  * 欄の名前（覚える状態の名前の頭）:
  * kanban = チャットのパネル（「チャット」タブ）/ side = 右サイドバー（ブラウザ）/ bottom = フッター（ターミナル）/
- * agents = チャットの画面の右の欄（チャットのタブの中に入れ子で置く）/ notes・files = プロジェクトの「ノート」「ファイル」タブの右 /
+ * agents = チャットの画面の右の欄（チャットのタブの中に入れ子で置く）/ notes・files = プロジェクトの「ノート」「ファイル」の画面の右 /
  * win = ブラウザの別ウィンドウ / cwin = チャットの別ウィンドウ
  */
 const PANEL_SURFACE_IDS = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin"] as const;
@@ -32,7 +32,7 @@ export type PanelScope = number | "all" | DraftScope | ViewScope | WindowScope;
 export type DraftScope = `draft-${string}`;
 
 /**
- * 画面の中に入れ子で置いた、プロジェクトの画面と同じ部品の欄の範囲（view-<部品ごとの名前>。チャットの右の欄の「ファイル」タブの中のファイルのタブ。
+ * 画面の中に入れ子で置いた、プロジェクトの画面と同じ部品の欄の範囲（view-<部品ごとの名前>。チャットの右の欄の「ファイル」の画面の中のファイルのタブ。
  * プロジェクトの画面の欄とは別に持ち、アプリを閉じるまで覚える）
  */
 export type ViewScope = `view-${string}`;

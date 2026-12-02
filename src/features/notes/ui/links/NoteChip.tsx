@@ -61,7 +61,7 @@ export function NoteChip({ projectId, chatId, onAttach }: { projectId: number; c
           <ChipWord>ノート</ChipWord>
         </>
       }
-      title="共通のノートとこのプロジェクトのノート（ノートのタブと同じフォルダの木。行をドラッグしてフォルダへ動かせる）"
+      title="共通のノートとこのプロジェクトのノート（右サイドバーのノートと同じフォルダの木。行をドラッグしてフォルダへ動かせる）"
       label="ノート"
       className="note-chip-popover"
     >

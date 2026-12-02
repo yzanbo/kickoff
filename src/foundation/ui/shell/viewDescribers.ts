@@ -7,7 +7,7 @@ export interface ViewDescriptionMap {}
 /** 画面 1 つの説明 */
 export type ViewDescription = ViewDescriptionMap[keyof ViewDescriptionMap];
 
-/** どこに開いている画面か（surface は画面の置き場所の名前: プロジェクトのタブ project-<ID>・チャットの右の欄と別ウィンドウ chat-<ID>） */
+/** どこに開いている画面か（surface は画面の置き場所の名前: 右サイドバー side-<ID>・チャットの右の欄と別ウィンドウ chat-<ID>） */
 export interface ViewAt {
   projectId: number;
   surface: string;

@@ -5,7 +5,7 @@ import { dbSecretKeySql } from "./secretKeys";
 
 /**
  * DB クライアント（v1）。接続はプロジェクトごとの並び。パスワードは secrets の db_connection:<id>:password・ai_password・ssh_password に置き、
- * 接続を消したら（プロジェクトごとの削除も）トリガーで消す。worktree_path は Docker タブの「DB で開く」で作った接続のワークツリー、
+ * 接続を消したら（プロジェクトごとの削除も）トリガーで消す。worktree_path は Docker の画面の「DB で開く」で作った接続のワークツリー、
  * note_path は手順のノート（ノートのフォルダからの相対）、prep は準備のコマンド・prep_confirmed は確かめた中身の写し、write_check は書き込む前の確かめ。
  * 履歴（ran_by は user / ai）と準備の記録は接続ごとに新しいものだけ残す。ER 図の位置は接続と DB の場所 scope（DB・スキーマ。API では place）ごと
  */

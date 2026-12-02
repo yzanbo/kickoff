@@ -1,4 +1,4 @@
-// GitHub タブの絞り込みの札の表（名前と、既定から変えているか。純粋）
+// GitHub の画面の絞り込みの札の表（名前と、既定から変えているか。純粋）
 import { GITHUB_MINE_FILTER_LABELS, GITHUB_SORT_LABELS, GITHUB_STATE_FILTER_LABELS, type GitHubListFilter } from "@shared/github/types";
 
 export type FilterMenu = "state" | "mine" | "labels" | "assignees" | "milestones" | "sort";

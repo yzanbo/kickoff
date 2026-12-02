@@ -38,7 +38,7 @@ const FIXED_FRAME: PanelFrame = { fixed: true };
  * - 検索: ファイルの中を探す（SearchView）
  * - 変更（ソース管理）: ステージされている変更・変更（未追跡・競合を含む）（ChangesPane）
  * 選んだファイルは右にタブで並べる（useFileTabs。ノートのタブと同じく、ふつうに押すと表示中のタブの中身を入れ替え、⌘クリックで新しいタブ。タブのドラッグで上下・左右に分けられる。
- * 中身は ProjectFileTab）。3 つのタブを行き来しても同じ部品のままなので、開いたファイル・編集中の状態・開いたフォルダ・検索・Git の操作の様子は共有する。履歴は「履歴」タブ（HistoryTab）
+ * 中身は ProjectFileTab）。3 つのタブを行き来しても同じ部品のままなので、開いたファイル・編集中の状態・開いたフォルダ・検索・Git の操作の様子は共有する。履歴は「履歴」の画面（HistoryTab）
  */
 export function EditorTab({
   view,
@@ -77,7 +77,7 @@ export function EditorTab({
   const search = useProjectSearch(projectId);
   // 変更の一覧の操作（ステージ・コミット・プッシュなど）の実行中と失敗（表示を切り替えても残す）
   const gitAction = useAction();
-  // ファイル・フォルダの操作（ファイルタブ・変更タブの Enter・右クリック。新しいファイル・ゴミ箱はファイルタブだけ）。フォルダの名前を変えたら、開いていたフォルダも付け替える
+  // ファイル・フォルダの操作（ファイルの画面・変更の画面の Enter・右クリック。新しいファイル・ゴミ箱はファイルの画面だけ）。フォルダの名前を変えたら、開いていたフォルダも付け替える
   const fileOps = useFileOps(projectId, {
     selection,
     git,

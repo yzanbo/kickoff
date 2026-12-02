@@ -1,4 +1,4 @@
-/* GitHub タブ（features/github）: 顔と名前・会話の流れ・行のスレッド・本文の GitHub だけの部品・チェック */
+/* GitHub の画面（features/github）: 顔と名前・会話の流れ・行のスレッド・本文の GitHub だけの部品・チェック */
 @layer feature {
   /* 顔と名前・時刻 */
 

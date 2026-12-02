@@ -1,4 +1,4 @@
-// ファイルのタブの種類: チャットの画面の右の欄のファイル（file）と、プロジェクトの「ファイル」「検索」「変更」タブの右のファイル（projectFile）。ui/contributes.ts が panelTabs に入れる
+// ファイルのタブの種類: チャットの画面の右の欄のファイル（file）と、プロジェクトの「ファイル」「検索」「変更」の画面の右のファイル（projectFile）。ui/contributes.ts が panelTabs に入れる
 import { FileText } from "lucide-react";
 import { baseName } from "@/foundation/ui/lib/format";
 import { defineTabKind } from "@/features/panel/ui";

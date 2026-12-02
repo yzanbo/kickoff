@@ -1,4 +1,4 @@
-// Docker タブの API（偽の docker を PATH の代わりに渡す）
+// Docker の画面の API（偽の docker を PATH の代わりに渡す）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

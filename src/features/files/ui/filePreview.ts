@@ -1,4 +1,4 @@
-// ファイルタブのプレビュー（Markdown・HTML のファイルを、書いた形ではなく見た目で出す）の決まり（純粋な関数）
+// ファイルの画面のプレビュー（Markdown・HTML のファイルを、書いた形ではなく見た目で出す）の決まり（純粋な関数）
 
 /** プレビューできる文字のファイルの種類（SVG は画像のプレビュー ImagePreview で出すので入れない） */
 export type PagePreviewKind = "markdown" | "html";

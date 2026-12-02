@@ -38,7 +38,7 @@ import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags
 const NARROW_WIDTH = 720;
 
 /**
- * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」タブ・チャットの右の欄・別ウィンドウで同じものを使い、
+ * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・チャットの右の欄・別ウィンドウで同じものを使い、
  * 開いているタブと木の開き具合は置き場所（surface）ごとに覚える。worktree: SQLite のファイルを開く作業場所（null なら本体）。狭い所では左の一覧を隠し（左上のボタンで重ねて出す）、タブの上にパンくずを出す。
  * 表の変更は、入れ物が渡す未保存の登録簿の置き場所の名前（UnsavedSurfaceContext。なければ置き場所ごとの名前）で出す（入れ物が離れる前に聞く）
  */
@@ -67,7 +67,7 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
     else setHidden(false);
   };
 
-  // 右の欄の ▾ の「DB ▸」から: 接続を選ぶ・接続を足す。Docker タブの「DB で開く」から: 接続を選ぶ・案を選んで取り込みの画面を開く
+  // 右の欄の ▾ の「DB ▸」から: 接続を選ぶ・接続を足す。Docker の画面の「DB で開く」から: 接続を選ぶ・案を選んで取り込みの画面を開く
   useDbClientRequests(surfaceKey, (r) => {
     if (r.kind === "add") return setDialog({ kind: "edit", connection: null });
     if (r.kind === "import") return setDialog({ kind: "import", preselect: r.candidate });

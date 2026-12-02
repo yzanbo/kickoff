@@ -32,7 +32,7 @@ export interface WorkplaceDecor {
   lines?(projectId: number, path: string | null, list: WorktreeList): string[];
   /** 作業場所を選ぶ欄の名前に添える文（「マージ済み」など。なければ null）と、変わったら知らせる見張り（見ている間は読み込みも頼む） */
   note?: { text(path: string): string | null; watch(listener: () => void): () => void };
-  /** ファイルタブでワークツリーを選んでいるとき、作業場所の右に出す帯 */
+  /** ファイルの画面でワークツリーを選んでいるとき、作業場所の右に出す帯 */
   Bar?: ComponentType<WorkplaceBarProps>;
   /** ワークツリーを作る・消す（登録した最初の 1 つを使う） */
   actions?: WorkplaceActions;

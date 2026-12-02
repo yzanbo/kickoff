@@ -1,5 +1,5 @@
 // CI の結果（GitHub Actions の実行・ジョブ・ステップ・ログ・やり直し・直すチャットの作業場所・失敗の見張り）。
-// GitHub タブと同じく、プロジェクトの連携先にプロジェクトのアカウントで gh で聞く（GitHubService.within）。ログ・やり直し・作業場所は Actions だけで、
+// GitHub の画面と同じく、プロジェクトの連携先にプロジェクトのアカウントで gh で聞く（GitHubService.within）。ログ・やり直し・作業場所は Actions だけで、
 // 外の CI（CircleCI・Vercel など）は GitHub に来る成否とリンクだけを並べる。中身は DB に持たない（知らせた実行だけ覚える）
 import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
@@ -67,7 +67,7 @@ export class CiService {
     return (body?.workflow_runs ?? []).map(toCiRun);
   }
 
-  /** CI のタブの一覧: Actions の実行（新しい 50 件）と、見張っているブランチの先頭のコミットの外の CI */
+  /** CI の画面の一覧: Actions の実行（新しい 50 件）と、見張っているブランチの先頭のコミットの外の CI */
   list(project: Project): Promise<CiRunList> {
     return this.github.within(project, async (ctx) => {
       const [runs, defaultBranch, workplaces] = await Promise.all([this.runsOf(ctx), this.defaultBranch(ctx).catch(() => null), this.workplaceBranches(project)]);
