@@ -1,15 +1,12 @@
 // 子チャットから親チャットへの依頼文の受け渡し（画面の側）: 子チャットの AI に依頼文を書いてもらう・作業の最後の返答を親チャットに渡す
 import type { HandoffVia } from "@shared/chat/chatEvent";
-import { UNTITLED_CHAT_TITLE, type Chat } from "@shared/chat/types";
+import type { Chat } from "@shared/chat/types";
 import type { HandoffResult } from "@shared/childChats/types";
 import { handoffAfterFor, handoffRequestPrompt, type HandoffAfter } from "@shared/chat/handoff";
 import { childChatsApi } from "./api";
 import { alert, prompt, reportFailure } from "@/foundation/ui/kit/ask";
-import { chatTargetName, knownChat, confirmArchiveChats, confirmDeleteChats, openChat, turnsApi } from "@/features/chat/ui";
-import { appendToDraft } from "@/features/composer/ui";
-import { showToast } from "@/foundation/ui/kit/toast";
-import { writeSetting } from "@/foundation/ui/storage";
-import { storage } from "./storage";
+import { chatTargetName, chatTitle, knownChat, confirmArchiveChats, confirmDeleteChats, turnsApi } from "@/features/chat/ui";
+import { putDraftQuietly } from "./putDraftQuietly";
 import { handBackToParent } from "./askChild";
 
 /** 書けたあとの渡し方ごとの、頼む前の説明 */
@@ -49,12 +46,9 @@ export async function requestHandoff(chat: Pick<Chat, "id" | "title">, via: Hand
 export async function putAutoHandBack(childId: number, turnEventId: number) {
   const result = await childChatsApi("POST /api/chats/:chatId/handoff", { params: { chatId: childId }, body: { via: "composer", turn_event_id: turnEventId } }).catch(() => null);
   if (!result) return;
-  const child = knownChat(childId);
-  const title = child?.title || UNTITLED_CHAT_TITLE;
-  writeSetting(storage.settings.handBackFrom(result.parent_chat_id), { chat_id: childId, title });
-  appendToDraft(result.parent_chat_id, result.text, [], { focus: false, notify: false });
+  const title = chatTitle(knownChat(childId)?.title);
   const parent = knownChat(result.parent_chat_id);
-  showToast(`子チャット「${title}」のまとめを、${chatTargetName(parent)}の入力欄に入れました`, parent ? { label: "開く", run: () => openChat(parent) } : undefined);
+  putDraftQuietly(result.parent_chat_id, result.text, { from: { chat_id: childId, title }, message: `子チャット「${title}」のまとめを、${chatTargetName(parent)}の入力欄に入れました`, open: parent });
 }
 
 /**
@@ -71,7 +65,7 @@ export async function handOffTurn(child: Chat, turnEventId: number, via: Handoff
     reportFailure("親チャットに渡せませんでした")(e);
     return null;
   }
-  if (via === "composer") handBackToParent(child, result.text, { chat_id: child.id, title: child.title || UNTITLED_CHAT_TITLE });
+  if (via === "composer") handBackToParent(child, result.text, { chat_id: child.id, title: chatTitle(child.title) });
   await afterHandoff(knownChat(child.id) ?? child, handoffAfterFor(after, via)).catch(reportFailure("子チャットを片付けられませんでした"));
   return result;
 }
