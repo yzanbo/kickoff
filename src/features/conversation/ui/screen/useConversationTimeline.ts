@@ -63,6 +63,6 @@ export function useConversationTimeline(chatId: number, focus: number | undefine
     onJump: (id) => shell.timeline.jumpTo(id),
   });
   /** 口に入れる描いた値（窓で移る・指示へ移る・遠い記録を読んだあとの続き） */
-  const windowPort = { revealEvent: timeline.revealEvent, stepPrompt: promptKeys.go, showAfter: (eventId: number, then: () => void) => setAfterShow({ eventId, then }) };
+  const windowPort = { revealEvent: timeline.revealEvent, revealAttached: timeline.revealAttached, showAllAttached: timeline.showAllAttached, stepPrompt: promptKeys.go, showAfter: (eventId: number, then: () => void) => setAfterShow({ eventId, then }) };
   return { timeline, prompts, windowPort };
 }

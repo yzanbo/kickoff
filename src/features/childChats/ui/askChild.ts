@@ -6,7 +6,7 @@ import { parsePopout } from "@/foundation/ui/navigation/popout";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { storage } from "./storage";
 import { writeSetting } from "@/foundation/ui/storage";
-import { isScreenShown, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
+import { childCardAttach, isScreenShown, knownChat, openChat, screenOfChat } from "@/features/chat/ui";
 import { appendToDraft } from "@/features/composer/ui";
 
 /** 別ウィンドウの中か（右の欄はメインのウィンドウにだけあるので、メインに知らせて開く） */
@@ -28,6 +28,17 @@ export function revealInParent(child: Pick<Chat, "id" | "parent_chat_id" | "pare
   const eventId = child.parent_event_id ?? undefined;
   // 開いたばかりの画面が描かれてから移る
   requestAnimationFrame(() => screenOfChat(parent.id)?.activity.revealInConversation(eventId, null));
+}
+
+/** 親の流れの中の、その子チャットのカードを見せる（メインのウィンドウで。別ウィンドウからはメインに頼む） */
+export function revealChildCard(child: Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">) {
+  if (child.parent_chat_id === null) return;
+  if (inPopout()) return postToMainWindow("childToParent", { childId: child.id, action: "card" });
+  const parent = knownChat(child.parent_chat_id);
+  if (!parent) return;
+  showChatView(parent);
+  // 開いたばかりの画面が描かれてから移る
+  requestAnimationFrame(() => screenOfChat(parent.id)?.activity.revealInConversation(child.parent_event_id ?? undefined, null, childCardAttach(child.id)));
 }
 
 /**

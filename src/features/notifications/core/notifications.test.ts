@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { VIEWING_TTL_MS } from "@shared/notifications/types";
 import { makeChat } from "@shared/chat/testing";
 import { aiNotice, chatNotice, noticeChatName } from "./notices";
+import { seenFromAncestor } from "./center";
 import { ViewingRegistry } from "./viewing";
 
 test("noticeChatName: 子チャット・ノートのチャットは頭に添え、名前がなければ Untitled Chat", () => {
@@ -29,6 +30,24 @@ test("ViewingRegistry: 呼び主ごとに覚え（ほかの人が見ていても
   assert.equal(views.viewingCi("host", 2), true);
   now += VIEWING_TTL_MS + 1;
   assert.equal(views.viewingCi("host", 2), false);
+});
+
+test("親・先祖のチャットを見ているとき: 子孫の完了・失敗・回答待ちは、この Mac では見ているとみなす（AI からの知らせ・関係のないチャットは別）", () => {
+  const views = new ViewingRegistry(() => 0);
+  // 1 ← 2 ← 3（孫）。9 は関係のないチャット
+  const parents: Record<number, number | null> = { 1: null, 2: 1, 3: 2, 9: null };
+  const parentOf = (id: number) => parents[id] ?? null;
+  const done = (chatId: number) => chatNotice(makeChat(chatId, { status: "completed", parent_chat_id: parents[chatId] }), "P")!;
+  views.report({ kind: "host" }, { chat_id: 1, ci_project_id: null });
+  assert.equal(seenFromAncestor(done(2), views, parentOf), true);
+  assert.equal(seenFromAncestor(done(3), views, parentOf), true, "孫も、いちばん上の親を見ていれば");
+  assert.equal(seenFromAncestor(done(9), views, parentOf), false);
+  assert.equal(seenFromAncestor(done(1), views, parentOf), false, "自分を見ているかは、いままでの判定で見る");
+  assert.equal(seenFromAncestor(aiNotice(makeChat(2, { parent_chat_id: 1 }), "済みました", "P"), views, parentOf), false);
+  // 端末が親を見ていても、この Mac が見ていなければ数えない
+  views.report({ kind: "host" }, { chat_id: 9, ci_project_id: null });
+  views.report({ kind: "device", deviceId: 7 } as Parameters<typeof views.report>[0], { chat_id: 1, ci_project_id: null });
+  assert.equal(seenFromAncestor(done(2), views, parentOf), false);
 });
 
 test("aiNotice: Mac の通知には本文とプロジェクト名、プッシュにはチャットの名前と「AI からの知らせ」だけ", () => {

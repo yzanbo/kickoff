@@ -76,8 +76,11 @@ function openChildSide(chat: Pick<Chat, "id" | "project_id" | "title">) {
   if (!opened) openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id });
 }
 
+/** 親の流れの中の、子チャットのカードの印（要素の data-attach。カードへ移るときに探す = ActivityNav.revealInConversation の attached） */
+export const childCardAttach = (childId: number) => `child-${childId}`;
+
 /**
- * 子チャットを、親の流れの中で開く: 親の画面を見せ（親も子チャットなら右の欄）、流れの中のカードの中身を開いて、聞いた記録へ移る。
+ * 子チャットを、親の流れの中で開く: 親の画面を見せ（親も子チャットなら右の欄）、流れの中のカードの中身を開いて、そのカードへ移る。
  * 親・聞いた記録が分からなければ false（呼んだ側が右の欄で開く）
  */
 function openChildInline(chatId: number): boolean {
@@ -89,7 +92,7 @@ function openChildInline(chatId: number): boolean {
   setOpen(timelineView(parent.id), openKey.childInline(chat.id), true);
   const eventId = chat.parent_event_id ?? undefined;
   // 開いたばかりの画面が描かれてから移る
-  requestAnimationFrame(() => screenOfChat(parent.id)?.activity.revealInConversation(eventId, null));
+  requestAnimationFrame(() => screenOfChat(parent.id)?.activity.revealInConversation(eventId, null, childCardAttach(chat.id)));
   return true;
 }
 

@@ -11,6 +11,8 @@ export { ChildTabBadge } from "./ChildTabBadge";
 export { AddToParentButton } from "./AddToParentButton";
 export { ChildChatBar, NewChildBar } from "./ChildChatBar";
 export { ChildChatsChip } from "./ChildChatChips";
+export { ChildCallNotice } from "./ChildCallNotice";
+export { ChildCreatedNotice } from "./ChildCreatedNotice";
 export { ChildDepthMark } from "./ChildDepthMark";
 export { MAX_ASK_CHILD_QUOTE } from "./childChats";
 export { detachBlockReason, detachChild } from "./detachChild";

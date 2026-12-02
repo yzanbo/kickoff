@@ -66,10 +66,14 @@ export function createScreenActions({ chatId, canOpenSide, scroll, side, beforeR
       // 右の欄がメインの会話を覆っていれば、並べる形に戻す（右の欄から、メインの動きを開くとき）
       side()?.uncover();
     },
-    revealInConversation: (eventId, agent) => {
+    revealInConversation: (eventId, agent, attached) => {
       if (agent !== null) return subagents.open(agent, eventId);
       beforeReveal();
       toConversation();
+      if (attached !== undefined) {
+        scroll.release();
+        return t.jumpToAttached(eventId ?? null, attached);
+      }
       if (eventId === undefined) return;
       scroll.release();
       // 会話を描き直し、その前後を描いてから移る（隠している間の流れの中では、移っても見えない）

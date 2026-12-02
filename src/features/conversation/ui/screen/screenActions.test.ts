@@ -38,7 +38,7 @@ test("描いた値を入れ直しても口の関数は同じ物で、いつも�
   const { timeline, subagents, activity, rewind } = actions;
   const stepPrompt = timeline.stepPrompt;
   const seen: string[] = [];
-  const window = (name: string) => ({ revealEvent: async () => {}, stepPrompt: (dir: -1 | 1) => void seen.push(`${name}:${dir}`), showAfter: () => {} });
+  const window = (name: string) => ({ revealEvent: async () => {}, revealAttached: async () => {}, showAllAttached: () => {}, stepPrompt: (dir: -1 | 1) => void seen.push(`${name}:${dir}`), showAfter: () => {} });
   actions.setWindow(window("a"));
   timeline.stepPrompt(1);
   actions.setWindow(window("b"));
