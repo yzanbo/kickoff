@@ -16,6 +16,17 @@
     min-height: 0;
   }
 
+  /*
+   * 見出しのすぐ下に中身が来るとき（要対応を上にまとめていない）も、見出しとの間に端から端まで区切りの線を引く（縦スライドなら丸の列の右の線もこの線から始まる）。
+   * 上にまとめるときは、そのまとまりの下の線（.waiting-inbox.top）が代わるので、間に挟まって隣でなくなり付かない。
+   * 線の上の空きは、見出しの下の 2px と合わせて --gutter（線の下は一覧・丸の列のほうの --gutter）
+   */
+
+  .sidebar-head + .workspace-body {
+    margin-top: calc(var(--gutter) - 2px);
+    border-top: 1px solid var(--border);
+  }
+
   .workspace-viewport {
     flex: 1;
     min-height: 0;
