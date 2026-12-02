@@ -43,6 +43,19 @@ export function remapPrefix(rel: string, from: string, to: string): string {
   return rel.startsWith(`${from}/`) ? `${to}${rel.slice(from.length)}` : rel;
 }
 
+/**
+ * 同じ名前があるとき、重ならない名前を作る（Finder の「両方残す」と同じく「a.txt」→「a 2.txt」→「a 3.txt」。フォルダ・拡張子のない名前・「.env」のような名前は後ろに付ける）。
+ * taken はその名前がもうあるか（ゴミ箱から戻す・Finder から入れるで同じ付け方にする）
+ */
+export function numberedName(name: string, taken: (candidate: string) => boolean): string {
+  const dot = name.lastIndexOf(".");
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  for (let n = 2; ; n++) {
+    const candidate = `${stem} ${n}${ext}`;
+    if (!taken(candidate)) return candidate;
+  }
+}
+
 /** いくつかのパスのうち、ほかのフォルダの中に入っていないものだけ（フォルダと中身を重ねて扱わない。並びは元のまま） */
 export function topLevelPaths(paths: readonly string[]): string[] {
   return paths.filter((p) => !paths.some((q) => q !== p && p.startsWith(`${q}/`)));
