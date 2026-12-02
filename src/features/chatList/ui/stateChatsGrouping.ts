@@ -5,6 +5,9 @@ export const STATE_CHATS_GROUPINGS = ["state", "project"] as const;
 export type StateChatsGrouping = (typeof STATE_CHATS_GROUPINGS)[number];
 export const STATE_CHATS_GROUPING_LABELS: Record<StateChatsGrouping, string> = { state: "状態ごと", project: "プロジェクトごと" };
 
+/** プロジェクトの見出しの右に添える、状態ごとの数（「作業中 1・未読 3」。並びは渡した順 = 状態の急ぐ順） */
+export const stateCountsLabel = (groups: readonly { label: string; count: number }[]) => groups.map((g) => `${g.label} ${g.count}`).join("・");
+
 /** 分けた 1 つのプロジェクトと、その中のもの */
 export interface ProjectGroup<P, T> {
   project: P;

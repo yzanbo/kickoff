@@ -13,6 +13,7 @@ import { BucketChip } from "./StateChip";
 import { ChildDepthMark } from "@/features/childChats/ui";
 import { ProjectMark, useProjects } from "@/features/projects/ui";
 import type { Project } from "@shared/projects/types";
+import { groupByProject, stateCountsLabel } from "./stateChatsGrouping";
 
 /** 状態のまとまりの色（カンバンの列と同じ。いちばん下の「アーカイブ済み」は控えめな灰。画面の見出しの状態ごとの数 StateStats でも使う） */
 export const bucketTone = (bucket: Pick<BucketHead, "column">): StateTone => (bucket.column ? COLUMN_LOOKS[bucket.column].tone : "read");
@@ -24,6 +25,13 @@ export const bucketTone = (bucket: Pick<BucketHead, "column">): StateTone => (bu
  */
 export function chatsByState(chats: readonly Chat[], pending: ApprovalIndex, { all = false }: { all?: boolean } = {}): ChatBucket[] {
   return bucketChats(chats, { pending, by: "status", columns: all ? URGENCY_ORDER : ACTIVE_URGENCY, archived: all ? "tail" : "drop" });
+}
+
+/** チャットをプロジェクト（projects の並び = サイドバーの並び）ごとに分け、その中を状態ごとに分ける（作業中・回答待ち・未読のないプロジェクトは出さない） */
+export function chatsByProjectAndState(chats: readonly Chat[], pending: ApprovalIndex, projects: readonly Pick<Project, "id" | "name">[]): ProjectStateSections[] {
+  return groupByProject(chats, (chat) => chat.project_id, projects)
+    .map((g) => ({ project: g.project, sections: chatsByState(g.items, pending) }))
+    .filter((g) => g.sections.length > 0);
 }
 
 /**
@@ -84,7 +92,7 @@ export function StateChatsPopover({
               <h3 className="state-chats-project-head">
                 <ProjectMark project={project} />
                 <span className="state-chats-project-name">{project.name}</span>
-                <span className="state-chats-project-counts muted">{projectSections.map((section) => `${section.label} ${section.chats.length}`).join("・")}</span>
+                <span className="state-chats-project-counts muted">{stateCountsLabel(projectSections.map((section) => ({ label: section.label, count: section.chats.length })))}</span>
               </h3>
               {projectSections.map((section) => (
                 <StateSection key={section.key} section={section} showProject={false} onOpen={open} />

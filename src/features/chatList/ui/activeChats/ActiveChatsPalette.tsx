@@ -19,6 +19,7 @@ import { useAllProjectChats } from "./useAllWaiting";
 import { useProjects, useVisibleProjects, TagFilterNotice } from "@/features/projects/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
 import { StateChatsGroupingPill, useStateChatsGrouping } from "@/features/chatList/ui/StateChatsGroupingControls";
+import { stateCountsLabel } from "@/features/chatList/ui/stateChatsGrouping";
 
 
 /**
@@ -193,10 +194,7 @@ function GroupChip({ group }: { group: ActiveGroup }) {
 /** プロジェクトごとにまとめたときのプロジェクトの見出し（印・名前と、右に状態ごとの数） */
 function ProjectHead({ projectId, groups }: { projectId: number; groups: readonly ActiveGroup[] }) {
   const { projectName } = useProjects();
-  const counts = groups
-    .filter((g) => g.projectId === projectId)
-    .map((g) => `${g.label} ${g.items.length}`)
-    .join("・");
+  const counts = stateCountsLabel(groups.filter((g) => g.projectId === projectId).map((g) => ({ label: g.label, count: g.items.length })));
   return (
     <li className="palette-project-head" role="presentation">
       <PaletteProjectMark projectId={projectId} />

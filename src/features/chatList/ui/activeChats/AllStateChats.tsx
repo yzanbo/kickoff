@@ -2,9 +2,8 @@ import { useState } from "react";
 import { Activity } from "lucide-react";
 import type { Project } from "@shared/projects/types";
 import { openChat, useChatStates } from "@/features/chat/ui";
-import { StateChatsPopover, chatsByState, type ProjectStateSections } from "@/features/chatList/ui/StateChatsPopover";
+import { StateChatsPopover, chatsByProjectAndState, chatsByState } from "@/features/chatList/ui/StateChatsPopover";
 import { StateChatsGroupingButton, useStateChatsGrouping } from "@/features/chatList/ui/StateChatsGroupingControls";
-import { groupByProject } from "@/features/chatList/ui/stateChatsGrouping";
 import { WaitingCountBadge } from "./ActiveChatsButton";
 import { useAllProjectChats, useAllProjects, useAllWaiting } from "./useAllWaiting";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -33,12 +32,7 @@ export function AllStateChats({ project }: { project: Pick<Project, "id" | "name
   // 1 つのプロジェクトだけのときは、プロジェクトで分けても見出しが 1 つ増えるだけなので状態ごとだけ
   const byProject = scope === "all" && grouping === "project";
   const sections = popover.open && !byProject ? chatsByState(chats, pending) : [];
-  const projectSections: ProjectStateSections[] | undefined =
-    popover.open && byProject
-      ? groupByProject(chats, (c) => c.project_id, allProjects)
-          .map((g) => ({ project: g.project, sections: chatsByState(g.items, pending) }))
-          .filter((g) => g.sections.length > 0)
-      : undefined;
+  const projectSections = popover.open && byProject ? chatsByProjectAndState(chats, pending, allProjects) : undefined;
   const note = waiting.count > 0 ? `（要対応 ${waiting.count} 件）` : "";
   const label = `すべてのプロジェクトの状態ごとのチャット${note}`;
   return (
