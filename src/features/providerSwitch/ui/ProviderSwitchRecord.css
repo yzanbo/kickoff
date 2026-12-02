@@ -30,7 +30,7 @@
     overflow: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--bg-sidebar);
+    background: var(--bg-sunken);
     color: var(--text);
     white-space: pre-wrap;
     overflow-wrap: anywhere;

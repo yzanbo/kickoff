@@ -8,7 +8,7 @@
     max-width: 100%;
     padding: 4px 6px 4px 10px;
     border-radius: var(--radius-sm);
-    background: var(--bg-hover);
+    background: var(--bg-sunken);
   }
 
   .command-line code {

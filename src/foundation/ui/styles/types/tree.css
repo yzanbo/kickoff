@@ -93,7 +93,7 @@
 
 .tree-view .tree-row[data-sticky] {
   z-index: max(2, calc(20 - var(--depth, 0)));
-  background: var(--bg-sidebar);
+  background: var(--bg-sunken);
   transform: translateY(
     clamp(
       0px,

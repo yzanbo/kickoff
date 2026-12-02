@@ -9,7 +9,7 @@
     flex-direction: column;
     min-height: 0;
     border-right: 1px solid var(--border);
-    background: var(--bg-sidebar);
+    background: var(--bg-sunken);
   }
 
   /* 狭い所では一覧を重ねて出す */

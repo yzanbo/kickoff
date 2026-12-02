@@ -116,7 +116,7 @@
   /* 暗い地は外側のパネルだけ（右の欄のタブの列は画面と同じ地のまま。AgentSplit.css が --panel-tabs-bg を入れる） */
 
   .panel-tabs {
-    background: var(--panel-tabs-bg, var(--tab-strip-bg));
+    background: var(--panel-tabs-bg, var(--bg-sunken));
   }
 
   /*
@@ -125,7 +125,7 @@
    */
 
   :where(.agent-panel) .panel-tabs .panel-tab:not(.active, :hover) {
-    background: var(--tab-strip-bg);
+    background: var(--bg-sunken);
   }
 
   /*

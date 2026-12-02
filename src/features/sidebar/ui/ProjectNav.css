@@ -185,7 +185,7 @@
   /* 丸の角の件数（StateCornerCounts。status.css）の縁は、サイドバーの地の色にする */
 
   .workspace-dot {
-    --corner-ring: var(--bg-sidebar);
+    --corner-ring: var(--bg-sunken);
   }
 
   /* ==== 要対応を上にまとめる / 1 列にまとめる（WaitingInbox） ==== */

@@ -19,8 +19,6 @@
   --fill-hover: color-mix(in srgb, var(--text) 6%, transparent); /* 乗せたとき・キーボードのカーソル */
   --fill-chip: var(--fill-hover); /* 札: 文の中のコード・kbd・バッジ・アイコンの四角 */
   --fill-selected: color-mix(in srgb, var(--text) 11%, transparent); /* 選択中・組のボタンの選ばれた側・押している間 */
-  --bg-sidebar: var(--bg-sunken);
-  --tab-strip-bg: color-mix(in srgb, #000 35%, var(--bg-sidebar)); /* パネルのタブの列の、表示中でないタブの地（TabBar.css） */
   --bg-hover: #212727; /* 乗せたとき */
   --bg-active: var(--bg-strong);
   --bg-row-active: var(--bg-hover); /* サイドバーの開いているチャットの行（ChatRow.css） */
@@ -152,7 +150,6 @@
   --fill-subtle: color-mix(in srgb, var(--text) 4.5%, transparent);
   --fill-hover: color-mix(in srgb, var(--text) 8.5%, transparent);
   --fill-selected: color-mix(in srgb, var(--text) 14.5%, transparent);
-  --tab-strip-bg: color-mix(in srgb, #000 5%, var(--bg-sidebar));
   --bg-hover: #f0f2f4;
   /* ライトの --bg-hover はサイドバーの地とほとんど同じ色で、開いているチャットの行が見分けられないので、選択中の地にする */
   --bg-row-active: var(--bg-active);

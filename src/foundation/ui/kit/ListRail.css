@@ -9,6 +9,6 @@
     align-items: center;
     padding: 6px 4px;
     border-right: 1px solid var(--border);
-    background: var(--bg-sidebar);
+    background: var(--bg-sunken);
   }
 }

@@ -165,6 +165,6 @@
     max-height: calc(100vh - 110px);
     padding: 24px;
     overflow: auto;
-    background: var(--bg-sidebar);
+    background: var(--bg-sunken);
   }
 }

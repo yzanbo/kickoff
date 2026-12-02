@@ -87,7 +87,7 @@
   border-radius: var(--radius-sm);
   font-family: var(--mono);
   font-size: 0.9em;
-  background: var(--bg-elev);
+  background: var(--fill-chip);
 }
 
 /* 引用: 左の線と薄い文字 */
@@ -104,7 +104,7 @@
   padding-left: 10px;
   font-family: var(--mono);
   font-size: 0.9em;
-  background: var(--bg-elev);
+  background: var(--bg-sunken);
 }
 
 /* 箇条書きの「•」・タスクのチェックボックス・区切り線 */
@@ -136,7 +136,7 @@
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg-sidebar);
+  background: var(--bg-sunken);
 }
 
 .md-editor .cm-md-mermaid.failed {
