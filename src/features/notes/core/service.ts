@@ -25,7 +25,7 @@ const MAX_ENTRIES = 5000;
 /** HTML のノートが読むファイル（CSS・画像・フォント）の大きさの上限（バイト） */
 const MAX_ASSET_BYTES = 50 * 1024 * 1024;
 
-/** ノートのフォルダの中のファイルの操作（「.」で始まる名前は扱わない） */
+/** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ） */
 const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_ASSET_BYTES, rejectDotNames: true });
 
 /** ノートを動かした（from・to はノートのフォルダからの相対） */
@@ -83,13 +83,13 @@ export class NoteService {
     this.trashed.push(fn);
   }
 
-  /** フォルダとファイルの一覧（隠しファイル・リンクは除く。フォルダがまだなければ空） */
-  async list(project: Project, area: NoteArea = "notes"): Promise<NoteList> {
-    return this.listIn(project.id, area, this.dirFor(project, area, false));
+  /** フォルダとファイルの一覧（リンクは除く。隠しファイルは hidden のときだけ。フォルダがまだなければ空） */
+  async list(project: Project, area: NoteArea = "notes", opts: { hidden?: boolean } = {}): Promise<NoteList> {
+    return this.listIn(project.id, area, this.dirFor(project, area, false), opts.hidden ?? false);
   }
 
   /** 決めたフォルダの一覧（使えるかの確かめは呼ぶ側） */
-  private async listIn(projectId: number, area: NoteArea, dir: string): Promise<NoteList> {
+  private async listIn(projectId: number, area: NoteArea, dir: string, hidden = false): Promise<NoteList> {
     const exists = await isDirectory(dir);
     // 一覧を見ている間は、外での変更も知らせる（フォルダが変わったら見張り直す）
     if (exists) this.watchers[area].watch(projectId, dir);
@@ -99,7 +99,8 @@ export class NoteService {
       const items = await fs.readdir(path.join(dir, rel), { withFileTypes: true });
       items.sort((a, b) => a.name.localeCompare(b.name, "ja"));
       for (const item of items) {
-        if (item.name.startsWith(".") || !(item.isDirectory() || item.isFile())) continue;
+        const dot = item.name.startsWith(".");
+        if ((dot && !hidden) || !(item.isDirectory() || item.isFile())) continue;
         if (entries.length >= MAX_ENTRIES) {
           truncated = true;
           return;
@@ -107,7 +108,8 @@ export class NoteService {
         const child = rel ? `${rel}/${item.name}` : item.name;
         const stat = await fs.stat(path.join(dir, child));
         entries.push({ path: child, dir: item.isDirectory(), modified_at: stat.mtime.toISOString() });
-        if (item.isDirectory()) await walk(child);
+        // 隠しフォルダは行だけ出し、中は読まない（.git などの中身の多いフォルダで一覧を重くしないため。中は Finder で見る）
+        if (item.isDirectory() && !dot) await walk(child);
       }
     };
     if (exists) await walk("");
@@ -151,7 +153,12 @@ export class NoteService {
     return noteFiles(await this.existingDir(project, false, area)).asset(file);
   }
 
-  /** ノートを保存する（開いたときの指紋 baseHash といまの中身が違えば 409。null なら上書き） */
+  /** 画面がそのまま表示するファイル（画像・PDF・動画・音声）の実体と大きさ（上限なし。隠しファイルも読める。なければ・フォルダなら 404） */
+  async rawFile(project: Project, file: string, area: NoteArea = "notes"): Promise<{ path: string; size: number }> {
+    return noteFiles(await this.existingDir(project, false, area)).rawFile(file);
+  }
+
+  /** ノートを保存する（開いたときの指紋 baseHash といまの中身が違えば 409。null なら上書き。隠しファイルは見るだけなので 400） */
   async write(project: Project, file: string, content: string, baseHash: string | null, area: NoteArea = "notes"): Promise<SavedFile> {
     const saved = await noteFiles(await this.existingDir(project, true, area)).write(file, content, baseHash);
     this.changed(project, file, {}, area);

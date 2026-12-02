@@ -29,6 +29,7 @@ test("外を断る: 字面の外・root そのもの・絶対パス・外を指�
   fs.symlinkSync(path.join(root, "a.md"), path.join(root, "inner.md"));
   await assert.rejects(files.read("link.txt"), new RegExp(OUTSIDE));
   await assert.rejects(files.asset("link.txt"), new RegExp(OUTSIDE));
+  await assert.rejects(files.rawFile("link.txt"), new RegExp(OUTSIDE));
   assert.equal((await files.read("inner.md")).content, "a\n");
   await assert.rejects(files.read("none.md"), /ファイルが見つかりません: none.md/);
   assert.equal(await files.exists("link.txt"), true);
@@ -96,22 +97,25 @@ test("動かす: 行き先の途中のフォルダのリンクが外を指せば
   assert.ok(fs.existsSync(path.join(root, "a.md")));
 });
 
-test("asset: 上限を超えたら断る・ゴミ箱へは put に任せ、なければ NotFound", async () => {
+test("asset: 上限を超えたら断る（rawFile は上限なしで実体と大きさを返す）・ゴミ箱へは put に任せ、なければ NotFound", async () => {
   const { root, files } = setup({ maxAssetBytes: 4 });
   fs.writeFileSync(path.join(root, "big.css"), "12345");
   await assert.rejects(files.asset("big.css"), /大きすぎます/);
+  assert.deepEqual(await files.rawFile("big.css"), { path: path.join(fs.realpathSync(root), "big.css"), size: 5 });
+  await assert.rejects(files.rawFile("sub"), /ファイルが見つかりません/);
   assert.equal((await files.asset("a.md")).toString(), "a\n");
   await assert.rejects(files.asset("sub"), /ファイルが見つかりません/);
   assert.equal(await files.trash("a.md", async (abs) => abs), path.join(fs.realpathSync(root), "a.md"));
   await assert.rejects(files.trash("none.md", async () => null), /ファイルが見つかりません/);
 });
 
-test("「.」の名前: rejectDotNames なら作る・動かす・ゴミ箱へ・名前に使うのを断る（読むのは断らない）", async () => {
+test("「.」の名前: rejectDotNames なら作る・保存する・動かす・ゴミ箱へ・名前に使うのを断る（読むのは断らない）", async () => {
   const { root, files } = setup({ rejectDotNames: true });
   fs.writeFileSync(path.join(root, ".hidden.css"), "x");
   for (const run of [
     () => files.create(".x.md", { dir: false }),
     () => files.create("sub/.x/a.md", { dir: false }),
+    () => files.write(".hidden.css", "y", null),
     () => files.move("a.md", ".a.md"),
     () => files.move(".hidden.css", "h.css"),
     () => files.trash(".hidden.css", async () => null),
@@ -120,6 +124,7 @@ test("「.」の名前: rejectDotNames なら作る・動かす・ゴミ箱へ�
     await assert.rejects(run(), /「.」で始まる名前は使えません/);
   }
   assert.equal((await files.asset(".hidden.css")).toString(), "x");
+  assert.equal((await files.read(".hidden.css")).content, "x");
 });
 
 test("moveTo: ほかのフォルダへ動かす（途中のフォルダを作る）。同じ名前・中へ・「.」の名前は断る", async () => {

@@ -400,7 +400,15 @@
     "device": "full"
   },
   {
+    "route": "GET /api/projects/:projectId/note/ai-hidden/raw/*",
+    "device": "full"
+  },
+  {
     "route": "GET /api/projects/:projectId/note/file/*",
+    "device": "full"
+  },
+  {
+    "route": "GET /api/projects/:projectId/note/raw/*",
     "device": "full"
   },
   {

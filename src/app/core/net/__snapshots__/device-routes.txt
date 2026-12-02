@@ -19,7 +19,9 @@ GET /api/projects/:projectId/chats device
 GET /api/projects/:projectId/groups device
 GET /api/projects/:projectId/note device
 GET /api/projects/:projectId/note/ai-hidden/file/* device
+GET /api/projects/:projectId/note/ai-hidden/raw/* device
 GET /api/projects/:projectId/note/file/* device
+GET /api/projects/:projectId/note/raw/* device
 GET /api/projects/:projectId/notes device
 GET /api/restart-resumes device
 GET /api/search device

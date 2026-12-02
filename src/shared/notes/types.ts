@@ -16,7 +16,7 @@ export interface NoteList {
   dir: string;
   /** フォルダがあるか（まだ 1 つもノートを作っていなければ、ない） */
   exists: boolean;
-  /** フォルダとファイル（隠しファイルは除く。パスの順） */
+  /** フォルダとファイル（パスの順。隠しファイルは hidden で頼んだときだけで、隠しフォルダの中は出さない） */
   entries: NoteEntry[];
   /** 多すぎて途中で切った */
   truncated: boolean;

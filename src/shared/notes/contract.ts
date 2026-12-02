@@ -20,14 +20,21 @@ export const notesContract = {
   "GET /api/notes/users": route<never, NoteDirUsers, { path: string; except?: number }>(device),
   /** すべてのプロジェクトのノートの中の文を探す（⌘K の「ノート内の文言」） */
   "GET /api/notes/search": route<never, NoteSearchResult, { q: string }>(device),
-  /** フォルダとファイルの一覧（フォルダがまだなければ空） */
-  "GET /api/projects/:projectId/notes": route<never, NoteList, AreaQuery>(device),
+  /** フォルダとファイルの一覧（フォルダがまだなければ空）。hidden=1 なら「.」で始まるファイル・フォルダも出す（隠しフォルダは行だけで、中は出さない） */
+  "GET /api/projects/:projectId/notes": route<never, NoteList, AreaQuery & { hidden?: "0" | "1" }>(device),
   /** ノートの中身（なければ 404） */
   "GET /api/projects/:projectId/note": route<never, FileContent, PathQuery & AreaQuery>(device),
   /** HTML のノートが相対パスで読むファイル（CSS・画像・フォント。画面は <base> をここに向ける） */
   "GET /api/projects/:projectId/note/file/*": raw(device),
   /** 同じく AI に見せないノートのもの（相対パスは <base> のパスで解くので、置き場をクエリでなくパスに入れる） */
   "GET /api/projects/:projectId/note/ai-hidden/file/*": raw(device),
+  /**
+   * 画面がそのまま表示するファイル（<img>・<video>・<iframe> の src。画像・PDF・動画・音声など）。大きさの上限なし・流して返し、Range に 206（外れたら 416）。
+   * 隠しファイルも読める。CSP は sandbox（PDF だけ付けない。Chromium が sandbox の文書で PDF を描かないため）
+   */
+  "GET /api/projects/:projectId/note/raw/*": raw(device),
+  /** 同じく AI に見せないノートのもの */
+  "GET /api/projects/:projectId/note/ai-hidden/raw/*": raw(device),
   /** ノートを保存する（開いたときの指紋 base_hash といまの中身が違えば 409。null なら上書き） */
   "PUT /api/projects/:projectId/note": route<NoteWriteBody, SavedFile>(device),
   /** 新しいノート・フォルダ（同じ名前があれば 409。途中のフォルダも作る） */

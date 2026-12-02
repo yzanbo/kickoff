@@ -14,8 +14,9 @@ import type { UploadStore } from "@/features/attachments/core/index";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { assetResponse, decodeSegments } from "@/foundation/core/http/assets";
+import { streamFileResponse } from "@/foundation/core/http/fileStream";
 import { CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "@/features/chat/core/index";
-import { folderPath, optionalId, repoPath } from "@/foundation/core/http/zodParts";
+import { flag, folderPath, optionalId, repoPath } from "@/foundation/core/http/zodParts";
 import type { CommonNotes } from "@/features/notes/core/commonNotes";
 import type { NoteDirs } from "@/features/notes/core/noteDir";
 import type { NoteService } from "@/features/notes/core/service";
@@ -27,6 +28,8 @@ import type { createNoteChat } from "@/features/notes/core/noteChat";
 
 /** HTML のノートのファイルを返す口の前置き（この後ろが置き場のフォルダからの相対パス。画面の <base> と同じ） */
 const ASSET_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/file\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/file\// };
+/** 画面がそのまま表示するファイルを返す口の前置き（この後ろが置き場のフォルダからの相対パス） */
+const RAW_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/raw\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/raw\// };
 
 /** ノートの中身の上限（文字） */
 const MAX_NOTE_CHARS = 5_000_000;
@@ -57,6 +60,8 @@ const aiPlanSchema = z.object({ instruction: z.string().trim().min(1).max(2000).
 const noteChatSchema = z.object({ ...messageShape, path: repoPath, area }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
 /** * は受け口が URL の生のパスから読む（Hono が解いたあとの形だと %2F・%25 を取り違える） */
 const rawRest: Param<string> = { parse: (raw) => raw };
+/** ファイルを返す口が受ける Hono の Context */
+type RawContext = Parameters<typeof assetResponse>[0];
 
 export interface NoteRouteDeps {
   projectParam: Param<Project>;
@@ -76,11 +81,20 @@ export interface NoteRouteDeps {
 }
 
 export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, areaMove, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
+  /** 口の前置きの後ろの、置き場のフォルダからの相対パス */
+  const fileOf = (c: RawContext, prefix: RegExp) => repoPath.parse(decodeSegments(new URL(c.req.url).pathname.replace(prefix, "")));
   // HTML のノートが読むファイル（中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける）
   const asset = (area: NoteArea) => ({
-    run: async ({ projectId: project, raw: c }: { projectId: Project; raw: Parameters<typeof assetResponse>[0] }) => {
-      const file = repoPath.parse(decodeSegments(new URL(c.req.url).pathname.replace(ASSET_PREFIX[area], "")));
+    run: async ({ projectId: project, raw: c }: { projectId: Project; raw: RawContext }) => {
+      const file = fileOf(c, ASSET_PREFIX[area]);
       return assetResponse(c, file, await notes.asset(project, file, area));
+    },
+  });
+  // 画面がそのまま表示するファイル（大きなファイルも丸ごと読まずに流す。動画・音声のシークは Range）
+  const rawFile = (area: NoteArea) => ({
+    run: async ({ projectId: project, raw: c }: { projectId: Project; raw: RawContext }) => {
+      const file = fileOf(c, RAW_PREFIX[area]);
+      return streamFileResponse(c, { name: file, path: (await notes.rawFile(project, file, area)).path });
     },
   });
   return implement(notesContract, {
@@ -99,10 +113,15 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       run: ({ query }) => ({ project_ids: dirs.usersOf(query.path, query.except).map((p) => p.id) }),
     },
     "GET /api/notes/search": { query: z.object({ q: z.string().max(200).default("") }), run: ({ query }) => notes.search(query.q) },
-    "GET /api/projects/:projectId/notes": { query: z.object({ area }), run: ({ projectId: project, query }) => notes.list(project, query.area) },
+    "GET /api/projects/:projectId/notes": {
+      query: z.object({ area, hidden: flag.optional() }),
+      run: ({ projectId: project, query }) => notes.list(project, query.area, { hidden: query.hidden === "1" }),
+    },
     "GET /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: ({ projectId: project, query }) => notes.read(project, query.path, query.area) },
     "GET /api/projects/:projectId/note/file/*": asset("notes"),
     "GET /api/projects/:projectId/note/ai-hidden/file/*": asset("ai_hidden"),
+    "GET /api/projects/:projectId/note/raw/*": rawFile("notes"),
+    "GET /api/projects/:projectId/note/ai-hidden/raw/*": rawFile("ai_hidden"),
     "PUT /api/projects/:projectId/note": { body: writeSchema, run: ({ projectId: project, body }) => notes.write(project, body.path, body.content, body.base_hash, body.area) },
     "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area) },
     "POST /api/projects/:projectId/notes/move": {
