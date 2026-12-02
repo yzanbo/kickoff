@@ -10,9 +10,12 @@
 
 .layout {
   display: grid;
-  /* 信号機の右の画面移動と、その右のサイドバーを開くボタンのための空き */
+  /*
+   * 信号機の右の画面移動と、その右のサイドバーを開くボタン（▾ ＋ アイコンの 40px。左は画面移動から 60px）のための空き。
+   * 開くボタンの右から 8px 空けてタイトルを置く
+   */
   --app-navigation-left: 76px;
-  --app-titlebar-left-end: 164px;
+  --app-titlebar-left-end: 184px;
   /* いま見えているサイドバーの幅（閉じたら 0。右のチャット欄の幅の上限に使う） */
   --sidebar-shown: var(--sidebar-w, 260px);
   /*

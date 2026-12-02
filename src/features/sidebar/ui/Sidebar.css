@@ -87,12 +87,6 @@
     left: auto;
   }
 
-  /* 「別ウィンドウで開く」は開閉ボタンのすぐ左 */
-
-  .sidebar-header .titlebar-toggle.sidebar-popout-button {
-    right: calc(var(--gutter) + 26px);
-  }
-
   /*
    * サイドバーの別ウィンドウ（PopoutSidebar）: ウィンドウいっぱいに出す。信号機ボタンはウィンドウの枠の行にあるので、その行は置かない。
    * 中身の幅はメインのウィンドウの幅（--sidebar-w）に縛らず、ウィンドウの幅に合わせる
