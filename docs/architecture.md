@@ -245,8 +245,8 @@ scripts/  docs/           道具と文書
 | 定型文 | `Snippet` | 使える範囲は、すべてのプロジェクト・共通・そのプロジェクトだけ |
 | すべてのプロジェクト（定型文） | `snippetScopes`・`scopeLabel` | 定型文の `project_id` が null の範囲。札は「すべて」で、共通のチャットにも出る（「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
-| ノート / 隠しファイル | `Note`・`note_path` / `isHiddenNotePath` | プロジェクトの外のフォルダ / 「.」で始まる名前。見るだけ |
-| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`（`preview` / `edit`）・`previewMarks` | 整えて見せたまま書ける（HTML は「ページで表示」、CSV は「表で表示 / 元の文字」） |
+| ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
+| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`（`preview` / `edit`）・`previewMarks` | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字） |
 | リンクの小窓 | `LinkTooltip` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |

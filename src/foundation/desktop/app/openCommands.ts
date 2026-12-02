@@ -21,6 +21,16 @@ export function existingFile(file: string): string {
 }
 
 /**
+ * クイックルックで見る物か確かめ、解決したパスを返す（画面から届いたパスは信じない。いまある物だけ。
+ * iWork の書類はフォルダの形（パッケージ）のこともあるので、ファイルに限らない）
+ */
+export function existingEntry(target: string): string {
+  const resolved = path.resolve(target);
+  if (!fs.statSync(resolved, { throwIfNoEntry: false })) throw new Error(`ファイルが見つかりません: ${resolved}`);
+  return resolved;
+}
+
+/**
  * VS Code でファイル（line があればその行）を開く URL（vscode://file/<パス>:<行>）。パスは区切り（/）ごとに符号化する
  * （encodeURI は # と ? を符号化しないので、それを含むパスが URL の断片・問い合わせとして読まれ、開けなかった）
  */

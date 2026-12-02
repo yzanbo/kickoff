@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
-import { isTextViewer, noteFileVersion, noteRawUrl, noteViewerOf } from "./noteViewerModel";
+import { isTextViewer, noteFileVersion, noteRawUrl, noteViewerOf, offersQuickLook } from "./noteViewerModel";
 
-test("noteViewerOf: 画像・PDF・動画・音声はそのまま表示し、ノート・文字のファイル・CSV は編集の部品（部品のまだない Office などは文字のファイルとして読んでみる）", () => {
+test("noteViewerOf: 画像・PDF・動画・音声・Office はそのまま表示し、iWork と古い形式はクイックルックの案内、ノート・文字のファイル・CSV は編集の部品", () => {
   assert.equal(noteViewerOf("資料/図.PNG"), "image");
   assert.equal(noteViewerOf("図.svg"), "image");
   assert.equal(noteViewerOf("仕様.pdf"), "pdf");
@@ -11,14 +11,22 @@ test("noteViewerOf: 画像・PDF・動画・音声はそのまま表示し、ノ
   assert.equal(noteViewerOf("会議.m4a"), "audio");
   for (const path of ["メモ.md", "ページ.html"]) assert.equal(noteViewerOf(path), "document", path);
   for (const path of ["表.csv", "表.TSV"]) assert.equal(noteViewerOf(path), "csv", path);
-  for (const path of ["a.txt", "設定.json", "README", ".env", "a.zip", "文書.docx", "表.xlsx", "発表.pptx", "書類.pages"]) assert.equal(noteViewerOf(path), "text", path);
+  for (const path of ["a.txt", "設定.json", "README", ".env", "a.zip"]) assert.equal(noteViewerOf(path), "text", path);
+  assert.equal(noteViewerOf("文書.DOCX"), "docx");
+  assert.equal(noteViewerOf("表.xlsx"), "xlsx");
+  assert.equal(noteViewerOf("発表.pptx"), "pptx");
+  for (const path of ["書類.pages", "表.numbers", "発表.key", "古い.doc", "古い.xls", "古い.ppt", "a.rtf", "マクロ.xlsm"]) assert.equal(noteViewerOf(path), "quicklook", path);
 });
 
+const ALL_VIEWERS = ["document", "text", "csv", "image", "pdf", "video", "audio", "docx", "pptx", "xlsx", "quicklook"] as const;
+
 test("isTextViewer: 編集の部品で開くのはノート・文字のファイル・CSV だけ", () => {
-  assert.deepEqual(
-    (["document", "text", "csv", "image", "pdf", "video", "audio"] as const).filter(isTextViewer),
-    ["document", "text", "csv"],
-  );
+  assert.deepEqual(ALL_VIEWERS.filter(isTextViewer), ["document", "text", "csv"]);
+});
+
+test("offersQuickLook: 見出しに「クイックルックで見る」を置くのは Office とクイックルックの案内だけ（読めなかったときの案内には置かない）", () => {
+  const frames = ["image", "pdf", "video", "audio", "docx", "pptx", "xlsx", "quicklook", "binary", "tooLarge"] as const;
+  assert.deepEqual(frames.filter(offersQuickLook), ["docx", "pptx", "xlsx", "quicklook"]);
 });
 
 test("noteFileVersion: 一覧のその行の時刻が版。読み終えた一覧になければ missing、読み終えるまではどちらも分からない", () => {

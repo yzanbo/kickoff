@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { existingFile, existingFolder, vscodeFileUrl } from "./openCommands";
+import { existingEntry, existingFile, existingFolder, vscodeFileUrl } from "./openCommands";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
 test("外部のターミナルで開くフォルダ: いまあるフォルダだけ", () => {
@@ -22,6 +22,17 @@ test("クリップボードに入れるファイル: いまあるファイルだ
   assert.equal(existingFile(path.join(dir, "sub", "..", "a.mp4")), file);
   assert.throws(() => existingFile(dir), /ファイルが見つかりません/);
   assert.throws(() => existingFile(path.join(dir, "nope.mp4")), /ファイルが見つかりません/);
+});
+
+test("クイックルックで見る物: いまあるファイルかフォルダ（iWork のパッケージ）。解決したパスを返し、ないパスは断る", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "書類.pages");
+  fs.writeFileSync(file, "x");
+  const bundle = path.join(dir, "発表.key");
+  fs.mkdirSync(bundle);
+  assert.equal(existingEntry(path.join(dir, "sub", "..", "書類.pages")), file);
+  assert.equal(existingEntry(bundle), bundle);
+  assert.throws(() => existingEntry(path.join(dir, "nope.numbers")), /ファイルが見つかりません/);
 });
 
 test("VS Code で開く URL: パスを区切りごとに符号化し（# と ? も）、行は正の数のときだけ添える", () => {

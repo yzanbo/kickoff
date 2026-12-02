@@ -23,6 +23,8 @@ export function macosDesktopPlatform(): DesktopPlatform {
     // Finder のコピーと同じ public.file-url（ファイルの URL）を、OS の形の名前を指定する書き方で書く。
     // macOS が古い形（NSFilenamesPboardType など）にも写すので、Finder・ほかのアプリ・入力欄のどれにもファイルとして貼れる
     copyFileToClipboard: (file) => clipboard.write([new ClipboardItem({ [MAC_FILE_URL]: new Blob([pathToFileURL(file).href]) })]),
+    // 見るのは macOS（Office・iWork・PDF など、Mac が見られるものはほぼすべて）。Kickoff は中身を読まない
+    quickLook: (window, file) => window.previewFile(file),
     // ログインシェルで動かす（PATH などはふだんのシェルと同じ）
     isDevElectronMain: (command) => ELECTRON_MAIN.test(command),
     // 窓を隠したあとに呼ぶ。隠した時点で見えている窓がないので、Dock を押して戻っても窓は出ない（出すかは activate の側で決める）

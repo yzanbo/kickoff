@@ -9,17 +9,19 @@ test("openExternal: 行き先の種類ごとに外のアプリの口を呼ぶ。
     async (...args: unknown[]) => {
       calls.push([name, ...args]);
     };
-  const externalApps = { openPath: record("openPath"), revealPath: record("revealPath"), openInVSCode: record("openInVSCode"), openTerminal: record("openTerminal"), openBrowser: record("openBrowser") };
+  const externalApps = { openPath: record("openPath"), revealPath: record("revealPath"), quickLook: record("quickLook"), openInVSCode: record("openInVSCode"), openTerminal: record("openTerminal"), openBrowser: record("openBrowser") };
   vi.stubGlobal("window", { kickoff: { externalApps } });
   assert.equal(canOpenExternal(), true);
   assert.equal(await openExternal({ kind: "path", path: "/a" }), true);
   await openExternal({ kind: "reveal", path: "/a/b" });
+  await openExternal({ kind: "quickLook", path: "/a/書類.pages" });
   await openExternal({ kind: "vscode", path: "/a/c.ts", line: 3 });
   await openExternal({ kind: "terminal", dir: "/a", app: "ghostty" });
   await openExternal({ kind: "browser", url: "https://example.com" });
   assert.deepEqual(calls, [
     ["openPath", "/a"],
     ["revealPath", "/a/b"],
+    ["quickLook", "/a/書類.pages"],
     ["openInVSCode", "/a/c.ts", 3],
     ["openTerminal", "/a", "ghostty"],
     ["openBrowser", "https://example.com", undefined],

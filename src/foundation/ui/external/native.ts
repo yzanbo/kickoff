@@ -1,5 +1,6 @@
 // アプリの外で開く口（window.kickoff.externalApps を触るのはここだけ。Mac のアプリでなければ開かない）
 import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "@shared/foundation/ipc";
+import { IS_MAC } from "@/foundation/ui/lib/keys";
 
 /** 外で開く先 */
 export type ExternalTarget =
@@ -7,6 +8,8 @@ export type ExternalTarget =
   | { kind: "path"; path: string }
   /** Finder で表示（入っているフォルダを開いて選ぶ） */
   | { kind: "reveal"; path: string }
+  /** クイックルックのパネルで見る（呼んだ窓の上に出す。macOS だけ） */
+  | { kind: "quickLook"; path: string }
   /** VS Code（line があればその行へ） */
   | { kind: "vscode"; path: string; line?: number }
   /** 外部のターミナルでフォルダを開く（app を省くと Terminal.app） */
@@ -17,12 +20,16 @@ export type ExternalTarget =
 /** 外で開けるか（Mac のアプリのときだけ。ブラウザで開いた画面では開けない） */
 export const canOpenExternal = (): boolean => Boolean(window.kickoff);
 
+/** クイックルックで見られるか（Mac のアプリのときだけ。パネルは macOS にしかないので、ほかの OS ではボタンを出さない） */
+export const canQuickLook = (): boolean => canOpenExternal() && IS_MAC;
+
 /** 外で開く。Mac のアプリでなければ開かずに false（開けなかったときの失敗はそのまま投げる） */
 export async function openExternal(target: ExternalTarget): Promise<boolean> {
   const apps = window.kickoff?.externalApps;
   if (!apps) return false;
   if (target.kind === "path") await apps.openPath(target.path);
   else if (target.kind === "reveal") await apps.revealPath(target.path);
+  else if (target.kind === "quickLook") await apps.quickLook(target.path);
   else if (target.kind === "vscode") await apps.openInVSCode(target.path, target.line);
   else if (target.kind === "terminal") await apps.openTerminal(target.dir, target.app);
   else await apps.openBrowser(target.url, target.app);

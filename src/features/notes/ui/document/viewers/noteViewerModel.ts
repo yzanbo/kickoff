@@ -7,9 +7,9 @@ import { noteFileUrl } from "@/features/notes/ui/notePaths";
 /**
  * 開いたファイルを描く部品。編集の部品（NoteView の NoteDocumentView）で開くもの: document = Markdown・HTML のノート（表示の切り替えあり）/
  * text = 文字のファイル（いつも元の文字のまま）/ csv = CSV・TSV（表 / 元の文字）。文字として読めなければ枠（NoteFileView）の中の案内にする。
- * そのまま表示する部品（NoteFileView。見るだけ）: image・pdf・video・audio
+ * そのまま表示する部品（NoteFileView。見るだけ）: image・pdf・video・audio / docx・pptx・xlsx = Office / quicklook = 中に出さずクイックルックの案内
  */
-const NOTE_VIEWERS = ["document", "text", "csv", "image", "pdf", "video", "audio"] as const;
+const NOTE_VIEWERS = ["document", "text", "csv", "image", "pdf", "video", "audio", "docx", "pptx", "xlsx", "quicklook"] as const;
 type NoteViewer = (typeof NOTE_VIEWERS)[number];
 
 /** 編集の部品で開くもの */
@@ -25,19 +25,16 @@ export type NoteFrameContent = NoteRawViewer | "binary" | "tooLarge";
 /** 編集の部品で開くか */
 export const isTextViewer = (viewer: NoteViewer): viewer is NoteTextViewer => (TEXT_VIEWERS as readonly NoteViewer[]).includes(viewer);
 
-/**
- * 表示の種類ごとの部品。docx・xlsx・pptx・quicklook の部品はまだないので、文字のファイルとして読んでみる
- * （読めなければ枠の中の「表示できない」と Finder で表示）。部品を作ったらここを替える
- */
+/** 表示の種類ごとの部品 */
 const VIEWER_BY_KIND: Record<NoteFileKind, NoteViewer> = {
   markdown: "document",
   html: "document",
   text: "text",
   csv: "csv",
-  docx: "text",
-  xlsx: "text",
-  pptx: "text",
-  quicklook: "text",
+  docx: "docx",
+  xlsx: "xlsx",
+  pptx: "pptx",
+  quicklook: "quicklook",
   image: "image",
   pdf: "pdf",
   video: "video",
@@ -46,6 +43,12 @@ const VIEWER_BY_KIND: Record<NoteFileKind, NoteViewer> = {
 
 /** パスのファイルを描く部品 */
 export const noteViewerOf = (path: string): NoteViewer => VIEWER_BY_KIND[noteFileKindOf(path)];
+
+/** クイックルックで見る部品（見出しにいつも「クイックルックで見る」を置く。Office は中の表示が崩れたとき用） */
+const QUICK_LOOK_VIEWERS: ReadonlySet<NoteFrameContent> = new Set<NoteFrameContent>(["docx", "pptx", "xlsx", "quicklook"]);
+
+/** 見出しに「クイックルックで見る」を置くか */
+export const offersQuickLook = (viewer: NoteFrameContent): boolean => QUICK_LOOK_VIEWERS.has(viewer);
 
 /**
  * 一覧から見た、開いたファイルの版（最後に変えた時刻）。一覧は外の変更の知らせ・窓に戻ったときに取り直すので、変わったときだけ版が変わる

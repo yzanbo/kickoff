@@ -506,9 +506,9 @@
 | NOTE-005 | ゴミ箱・パスのコピー | notes | M |
 | NOTE-006 | 名前で探す | notes | T:notePaths |
 | NOTE-007 | タブで開く・分けて並べる | notes | M |
-| NOTE-008 | 一覧を隠す・フォルダをすべて開閉する・隠しファイルを出す（見るだけ） | notes | T:noteRowModel,M |
+| NOTE-008 | 一覧を隠す・フォルダをすべて開閉する・隠しファイル（見るだけ） | notes | T:noteRowModel,M |
 | NOTE-009 | 保存先のフォルダを決める | notes | M |
-| NOTE-044 | 画像・PDF・動画・音声を見る（Finder で表示・既定のアプリで開く） | notes | T:noteViewerModel,M |
+| NOTE-044 | 画像・PDF・動画・音声を見る（クイックルック・Finder・既定のアプリでも） | notes | T:noteViewerModel,M |
 
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |
