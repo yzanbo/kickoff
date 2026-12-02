@@ -9,11 +9,26 @@ import { chatTargetName, chatTitle, knownChat, confirmArchiveChats, confirmDelet
 import { putDraftQuietly } from "./putDraftQuietly";
 import { handBackToParent } from "./askChild";
 
-/** 書けたあとの渡し方ごとの、頼む前の説明 */
-const AUTO_NOTES: Record<HandoffVia, string> = {
-  composer: "書けたら、親チャットの入力欄に入れます（送るのは自分で。画面は移しません）。",
-  send: "書けたら、親チャットに送ります（親が作業中なら、いまの作業に伝えます）。",
-  queue: "書けたら、親チャットの送信待ちの最後に足します。",
+/**
+ * 渡し方ごとの説明（同じ渡し方の言い方をそろえるので 1 か所に置く）。reply: ▾ のメニューの、最後の答えを渡すときの一言 /
+ * summary: ▾ のメニューの、まとめを頼むときの一言 / summaryNote: まとめを頼む窓の説明（どちらも書けたら自動で渡す）
+ */
+export const HAND_BACK_VIA_TEXTS: Record<HandoffVia, { reply: string; summary: string; summaryNote: string }> = {
+  composer: {
+    reply: "親チャットの入力欄の後ろに足して、親を見せる（送るのは自分で）",
+    summary: "書けたら、親チャットの入力欄の後ろに足す（送るのは自分で。画面は移さない）",
+    summaryNote: "書けたら、親チャットの入力欄に入れます（送るのは自分で。画面は移しません）。",
+  },
+  send: {
+    reply: "親が作業していなければすぐ送り、作業中ならいまの作業に伝える",
+    summary: "書けたら、親に送る（親が作業中なら、いまの作業に伝える）",
+    summaryNote: "書けたら、親チャットに送ります（親が作業中なら、いまの作業に伝えます）。",
+  },
+  queue: {
+    reply: "親チャットの送信待ちの最後に足す（いまは送らない）",
+    summary: "書けたら、親チャットの送信待ちの最後に足す",
+    summaryNote: "書けたら、親チャットの送信待ちの最後に足します。",
+  },
 };
 
 /**
@@ -25,7 +40,7 @@ const AUTO_NOTES: Record<HandoffVia, string> = {
 export async function requestHandoff(chat: Pick<Chat, "id" | "title">, via: HandoffVia) {
   const extra = await prompt({
     title: "まとめを書いてもらって渡す",
-    message: `この子チャットの AI に、親チャットの AI へ渡すまとめ（依頼文）を書いてもらいます。${AUTO_NOTES[via]}書き方の注文があれば添えてください（空のままでも頼めます）。`,
+    message: `この子チャットの AI に、親チャットの AI へ渡すまとめ（依頼文）を書いてもらいます。${HAND_BACK_VIA_TEXTS[via].summaryNote}書き方の注文があれば添えてください（空のままでも頼めます）。`,
     label: "追加の指示（任意）",
     placeholder: "例: 手順は 3 つまでにまとめて。テストの方針も入れて",
     confirmLabel: "頼む",
