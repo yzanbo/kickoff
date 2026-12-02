@@ -6,7 +6,7 @@ import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 
 /**
  * サイドバー・ボードで選んだチャット（それぞれ 1 つずつ持つ。決まりは useMultiSelect: ⌘ を押しながらクリックで足す・外す、Shift で前に選んだものからの範囲を足す。
- * ふつうのクリックで解く。範囲は画面の並び順）。
+ * ふつうのクリックで解く。範囲は画面の並び順。まだ何も選んでいなければ、開いているチャットも Finder と同じく選んだものに入れて起点にする）。
  * 選んだものは、下のまとめて操作する欄（SelectionBar）と右クリックのメニューで、まとめてアーカイブ・移動・既読・削除する
  */
 export interface ChatSelection {
@@ -33,8 +33,11 @@ export const visibleRows = () =>
   [...document.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => !el.closest("[inert]") && !el.closest(".collapse:not(.open)"));
 const rowIds = () => visibleRows().map((el) => Number(el.dataset.chatId));
 
-/** 選んでいる状態（existing: いまあるチャット。消えたものは選択から外す。order: 範囲を決める画面の並び。省けばサイドバーの行。ボードは board の boardCardIds） */
-export function useChatSelectionState(existing: readonly number[], order: () => readonly number[] = rowIds): ChatSelection {
+/**
+ * 選んでいる状態（existing: いまあるチャット。消えたものは選択から外す。order: 範囲を決める画面の並び。省けばサイドバーの行。ボードは board の boardCardIds。
+ * current: 開いているチャット（null は開いていない）。⌘ / Shift で選び始めたとき、それも選んだものに入れる）
+ */
+export function useChatSelectionState(existing: readonly number[], order: () => readonly number[] = rowIds, current: number | null = null): ChatSelection {
   const select = useMultiSelect(existing, order);
   // 選んだチャットをまとめて操作する右クリックのメニュー
   const menu = useContextMenu();
@@ -44,7 +47,7 @@ export function useChatSelectionState(existing: readonly number[], order: () => 
     click: (e, id) => {
       // Shift の範囲は画面に並ぶ行から決めるので、開いた直後でまだ描いていない行があれば先にすべて描く
       if (e.shiftKey) ensureAllRows();
-      return select.click(e, id);
+      return select.click(e, id, current);
     },
     add: select.add,
     clear: () => {
