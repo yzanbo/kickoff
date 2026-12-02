@@ -18,7 +18,7 @@ export interface TurnHandoff {
 /**
  * 作業の終わり（result）に付けるもの。start: その作業を始めた時刻（直前の自分の発言の時刻。作業時間を出すため）、
  * text: その作業での AI の返答をつないだ文（コピーのボタンに使う）、changes: その作業で変えたファイル（ターンの変更カード）、
- * handoff: 親チャットに渡すもの（子チャットの「親チャットに追加」）、handoffs: その作業の返答を親チャットに渡した記録（渡した順。渡したことの印）
+ * handoff: 親チャットに渡すもの（子チャットの「親チャットに渡す」）、handoffs: その作業の返答を親チャットに渡した記録（渡した順。渡したことの印）
  */
 export interface TurnExtras {
   start?: string;

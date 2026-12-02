@@ -12,17 +12,17 @@ function parseHandoffFrom(value: unknown): HandoffFrom | null {
 
 export const storage = defineSettings("childChats", {
   /**
-   * 子チャットの「親チャットに追加」を押したときの渡し方（composer = 親の入力欄に入れる / send = 今すぐ送る / queue = 親の送信待ちに入れる。初めは入力欄。設定の「表示」）。
+   * 子チャットの「親チャットに渡す」を押したときの渡し方（composer = 親の入力欄に入れる / send = 今すぐ送る / queue = 親の送信待ちに入れる。初めは入力欄。設定の「表示」）。
    * ▾ のメニューで、今回だけ別の渡し方を選べる
    */
   handBackVia: choice(HANDOFF_VIAS, "composer"),
   /**
-   * 「親チャットに追加」で渡したあとの子チャット（keep = そのまま / archive = アーカイブ / delete = 削除。初めはそのまま。設定の「表示」）。
+   * 「親チャットに渡す」で渡したあとの子チャット（keep = そのまま / archive = アーカイブ / delete = 削除。初めはそのまま。設定の「表示」）。
    * 渡せて、子が作業中でないときだけ。削除は今すぐ送る・送信待ちのときだけで、入力欄に入れたときはアーカイブにする（handoffAfterFor）。▾ で今回だけ選べる
    */
   handBackAfter: choice(HANDOFF_AFTERS, "keep"),
   /**
-   * 親チャットごとの、入力欄に入れた子チャットからの依頼の出どころ（「親チャットに追加」の入力欄。入力欄の上の札「子チャット『…』から」。
+   * 親チャットごとの、入力欄に入れた子チャットからの依頼の出どころ（「親チャットに渡す」の入力欄。入力欄の上の札「子チャット『…』から」。
    * 送ると発言の handoff_from にして消す。× でも消す。null = なし）
    */
   handBackFrom: family(json(parseHandoffFrom, null, (v) => v === null), { ids: true }),

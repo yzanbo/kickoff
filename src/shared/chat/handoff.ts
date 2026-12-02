@@ -6,7 +6,7 @@ import { UNTITLED_CHAT_TITLE } from "@shared/chat/types";
 /** 渡したあとの子チャット: そのまま / アーカイブ / 削除（削除は今すぐ送る・送信待ちで渡したときだけ。入力欄ならアーカイブにする） */
 export const HANDOFF_AFTERS = ["keep", "archive", "delete"] as const;
 export type HandoffAfter = (typeof HANDOFF_AFTERS)[number];
-/** 渡したあとの名前（「親チャットに追加 ▾」のメニュー・設定） */
+/** 渡したあとの名前（「親チャットに渡す ▾」のメニュー・設定） */
 export const HANDOFF_AFTER_LABELS: Record<HandoffAfter, string> = { keep: "そのまま", archive: "アーカイブ", delete: "削除" };
 
 /** 渡したあとに実際に行うこと（入力欄に入れたときは、入力欄で消すと依頼文がどこにも残らなくなるので、削除の代わりにアーカイブ） */
@@ -18,7 +18,7 @@ export function handoffAfterFor(after: HandoffAfter, via: HandoffVia): HandoffAf
 const HANDOFF_EXTRA_HEAD = "依頼文を書くときの、利用者からの追加の指示:";
 
 /**
- * 子チャットに依頼文を書いてもらう頼み方の文（「親への依頼文を作ってもらう」で送る。記録には handoff_request の印を付ける）。
+ * 子チャットに依頼文を書いてもらう頼み方の文（「まとめを書いてもらって渡す」で送る。記録には handoff_request の印を付ける）。
  * 返答はそのまま親チャットの入力欄に入り、親の AI への指示として送られるので、依頼文だけを書かせる。
  * extra（利用者が添えた追加の指示。「手順は 3 つまでに」など）があれば、見出しの行に続けて終わりに足す
  */

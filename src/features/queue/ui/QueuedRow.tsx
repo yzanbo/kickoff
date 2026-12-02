@@ -106,7 +106,7 @@ export function QueuedRow({
         ) : (
           <>
             <AttachmentPeek attachments={m.attachments} />
-            {/* 子チャットから渡した依頼（「親チャットに追加」の送信待ち）の出どころ */}
+            {/* 子チャットから渡した依頼（「親チャットに渡す」の送信待ち）の出どころ */}
             {m.handoff_from && <HandBackFromChip from={m.handoff_from} />}
             {/* サブエージェントに「あとで」伝える指示は、AI への前置きを隠して宛先の札と本文だけ */}
             {relay && <span className="queued-relay-tag tag">伝える → {relay.name}</span>}
