@@ -85,6 +85,9 @@ export default defineConfig({
     build: { outDir: resolve("out/renderer"), rolldownOptions: { input: { index: resolve("src/app/renderer/index.html") } } },
     // Worker（コードの色付け・Monaco）を ES モジュールで作る（色付けの言語の定義を使うときだけ読む別のファイルに分けるため。iife では 1 つに入り約 3MB になる）
     worker: { format: "es" },
+    // 開発版の依存の事前の束ねは、上のエイリアスで node_modules を指す docx-preview の ?raw を見落とし、文字でなくモジュールとして返す
+    // （枠へ渡せず DataCloneError になる）。文字として読むだけの部品なので束ねない
+    optimizeDeps: { exclude: ["docx-preview"] },
     server: {
       proxy: {
         // ws: 内蔵ターミナルの WebSocket（/api/terminals/:key/ws）も転送する
