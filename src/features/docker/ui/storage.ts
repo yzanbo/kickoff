@@ -6,6 +6,6 @@ export const storage = defineSettings("docker", {
   logTimestamps: flag(true),
   /** ログの画面の長い行を折り返すか（折り返さなければ横にスクロール） */
   logWrap: flag(true),
-  /** ログの画面の高さ（Docker タブの高さに対する %。一覧との境目のつまみで変える） */
+  /** ログの画面の高さ（Docker の画面の高さに対する %。一覧との境目のつまみで変える） */
   logHeight: number(55),
 });

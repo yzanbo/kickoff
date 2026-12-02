@@ -23,7 +23,7 @@ export class ViewingRegistry {
     return this.current(viewer)?.chat_id === chatId;
   }
 
-  /** その人がそのプロジェクトの CI のタブを見ているか */
+  /** その人がそのプロジェクトの CI の画面を見ているか */
   viewingCi(viewer: Viewer, projectId: number): boolean {
     return this.current(viewer)?.ci_project_id === projectId;
   }

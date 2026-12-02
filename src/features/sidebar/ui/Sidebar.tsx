@@ -88,7 +88,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
         <a className={`nav-row ${route.name === "allProjects" ? "active" : ""}`} href={href({ name: "allProjects" })}>
           <LayoutGrid size={15} /> 全プロジェクト
         </a>
-        {/* どのプロジェクトにも属さない共通のノートと、プロジェクトごとのノートを並べた画面（アイコンはプロジェクトの「ノート」タブと同じ） */}
+        {/* どのプロジェクトにも属さない共通のノートと、プロジェクトごとのノートを並べた画面（アイコンはプロジェクトの「ノート」の画面と同じ） */}
         <a className={`nav-row ${route.name === "allNotes" ? "active" : ""}`} href={href({ name: "allNotes" })}>
           <StickyNote size={15} /> 全ノート
         </a>

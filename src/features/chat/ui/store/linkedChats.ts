@@ -1,4 +1,4 @@
-// GitHub の issue・PR に結び付いたチャット（GitHub タブの一覧の行の印）
+// GitHub の issue・PR に結び付いたチャット（GitHub の画面の一覧の行の印）
 import { useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { useChats } from "./knownChats";

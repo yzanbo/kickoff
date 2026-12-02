@@ -1,5 +1,5 @@
 // GitHub の取り決め（いまは作業場所のブランチの PR の 2 本。受け口は src/features/github/core/routes/pulls.ts）。
-// GitHub タブ・CI・PR の知らせのルートはまだ取り決めの外（P8-2h〜P8-2j で乗せる）
+// GitHub の画面・CI・PR の知らせのルートはまだ取り決めの外（P8-2h〜P8-2j で乗せる）
 import { route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";
 import type { PullRequestInfo } from "@shared/git/types";
 

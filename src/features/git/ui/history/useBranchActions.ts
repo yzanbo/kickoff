@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { GitBranchAction, GitBranchActionResult, GitOperation, GitRefs } from "@shared/git/types";
 import { GIT_OPERATION_LABELS } from "@shared/git/labels";
 import { errorMessage } from "@shared/foundation/errors";
-import { navigate } from "@/foundation/ui/navigation/router";
+import { open } from "@/foundation/ui/navigation/open";
 import { worktreesStore, worktreeSource } from "@/foundation/ui/workplace/worktreesStore";
 import { alert, choose, confirm, prompt } from "@/foundation/ui/kit/ask";
 import { countBusyAt } from "@/foundation/ui/workplace/workplace";
@@ -17,7 +17,7 @@ import { useChats } from "@/features/chat/ui";
 
 /**
  * 履歴の右クリックのブランチ・タグの操作（チェックアウト・プッシュ・マージなど）。確かめ・入力は表 BRANCH_ACTION_UI（perform で引く）、
- * 終わったら Git の状態と履歴を取り直す。マージ・リベース・プルで衝突したら、変更タブで解くか取りやめるかを選んでもらう。busy は実行中の操作の名前（見出しに出す）
+ * 終わったら Git の状態と履歴を取り直す。マージ・リベース・プルで衝突したら、変更の画面で解くか取りやめるかを選んでもらう。busy は実行中の操作の名前（見出しに出す）
  */
 export function useBranchActions(projectId: number, log: GitLogController, git: GitStatusController, onWorktreeChange: (worktree: string | undefined) => void) {
   const target = useWorkplace(projectId);
@@ -40,22 +40,22 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
   };
 
-  /** 衝突して止まったとき: 変更タブで解くか、取りやめて元に戻すかを選んでもらう */
+  /** 衝突して止まったとき: 変更の画面で解くか、取りやめて元に戻すかを選んでもらう */
   const handleConflicts = async (conflicts: string[], operation: GitOperation) => {
     const label = GIT_OPERATION_LABELS[operation];
     const picked = await choose({
       title: `${label}で衝突しました（${conflicts.length} 件）`,
-      message: `${fileList(conflicts)}\n\n変更タブで衝突したファイルを直し（こちらの版・取り込む側の版を選ぶこともできます）、解決済みにしてから「続ける」を押してください。取りやめると、${label}の前の状態に戻ります。`,
+      message: `${fileList(conflicts)}\n\n右サイドバーの変更で衝突したファイルを直し（こちらの版・取り込む側の版を選ぶこともできます）、解決済みにしてから「続ける」を押してください。取りやめると、${label}の前の状態に戻ります。`,
       choices: [
         { value: "abort", label: "取りやめる" },
-        { value: "resolve", label: "変更タブで解決する", primary: true },
+        { value: "resolve", label: "変更で解決する", primary: true },
       ],
     }).then((r) => r?.value ?? null);
     if (picked === "abort") {
       await git.operate("abort").catch((e: unknown) => alert("取りやめられませんでした", errorMessage(e)));
       log.refresh();
     } else if (picked === "resolve") {
-      navigate({ name: "project", id: projectId, tab: "changes" });
+      open({ kind: "projectView", projectId, view: "changes" });
     }
   };
 

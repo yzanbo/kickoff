@@ -54,7 +54,7 @@ export interface NoteSectionProps {
   moveTargets: readonly NoteMoveTarget[];
   /** ノートがないときの案内 */
   emptyHint: string;
-  /** 見出しの「…」に欄のゴミ箱を出す（共通のノートと共通の AI に見せないノート。プロジェクトの欄はプロジェクトの「ゴミ箱」タブがあるので出さない） */
+  /** 見出しの「…」に欄のゴミ箱を出す（共通のノートと共通の AI に見せないノート。プロジェクトの欄はプロジェクトの「ゴミ箱」の画面があるので出さない） */
   showTrash?: boolean;
   /** 欄の外（空の画面の「新しいノート」）で作ったノートの、名前を変え始める頼み。受け取ったら onRenameRequestTaken */
   renameRequest?: string | null;

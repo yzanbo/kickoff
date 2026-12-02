@@ -1,4 +1,4 @@
-// GitHub タブが GitHub に聞く口（gh api。gh を動かすのは gh.ts。プロジェクトで選んだアカウントのトークンは account.ts の runAsGitHubAccount の中で渡る）。
+// GitHub の画面が GitHub に聞く口（gh api。gh を動かすのは gh.ts。プロジェクトで選んだアカウントのトークンは account.ts の runAsGitHubAccount の中で渡る）。
 // 失敗は gh.ts の ghFailureMessage で分かる文にする。
 // 書き込みは JSON の本文を一時ファイルから --input で渡し、GitHub が断った理由（保護ルールなど）をそのまま文にする
 import crypto from "node:crypto";

@@ -21,7 +21,7 @@ import { useStashActions } from "./useStashActions";
 import { GitInitNotice, useProjects } from "@/features/projects/ui";
 
 /**
- * プロジェクトの「履歴」タブ（上に Git の操作の帯、左にブランチ・リモート・ワークツリーなどの一覧、右上にコミットの表、右下に詳細）。
+ * プロジェクトの「履歴」の画面（上に Git の操作の帯、左にブランチ・リモート・ワークツリーなどの一覧、右上にコミットの表、右下に詳細）。
  * ボード・ファイル・変更と並ぶタブ。帯の真ん中の WorktreePicker で見る作業場所を切り替える（ファイル・検索・変更のタブと同じ作業場所）。
  * ブランチ・タグの右クリックで、チェックアウト・プッシュ・マージなどの操作（RefMenu ＋ useBranchActions）、退避の右クリックで戻す・適用・削除（useStashActions）
  */
@@ -43,7 +43,7 @@ export function HistoryTab({
   // 別のプロジェクトに切り替えたら、選んでいたコミットは外す（ほかのリポジトリにはない）
   const commit = picked?.projectId === projectId ? picked.commit : undefined;
   const setCommit = (next: GitCommit) => setPicked({ projectId, commit: next });
-  // 左の一覧の幅（右端のつまみをドラッグで変える。ダブルクリックで元に戻す。ファイルタブの一覧と同じ幅を覚える）
+  // 左の一覧の幅（右端のつまみをドラッグで変える。ダブルクリックで元に戻す。ファイルの画面の一覧と同じ幅を覚える）
   const { paneRef: listPaneRef, ...list } = useDragSize({ setting: filesSettings.listWidth, min: 200, keep: 320 });
   // ブランチ・タグの右クリック（左の一覧とコミットの札で同じメニュー）
   const branchActions = useBranchActions(projectId, log, git, onWorktreeChange);

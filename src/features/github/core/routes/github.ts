@@ -87,7 +87,7 @@ const threadParam = (c: Context) => z.string().regex(/^[A-Za-z0-9_=-]{1,200}$/, 
 const queriesOf = (c: Context) => Object.fromEntries(["kind", "state", "mine", "labels", "assignees", "milestones", "q", "sort", "cursor", "refresh"].map((k) => [k, queryOf(c, k)]));
 
 /**
- * GitHub タブ（読む・AI に渡す・書く。core/github/service.ts）: 連携の状態・絞り込みの候補・一覧・issue と PR の中身・PR の変更・PR のブランチのワークツリー、
+ * GitHub の画面（読む・AI に渡す・書く。core/github/service.ts）: 連携の状態・絞り込みの候補・一覧・issue と PR の中身・PR の変更・PR のブランチのワークツリー、
  * コメント・閉じる / 開き直す・ラベル・issue の作成・レビューの送信・スレッドへの返信と解決・マージ・チェックアウト。
  * 端末には開かない（http/deviceAccess.ts。中身は DB に持たず、開くたびに GitHub に聞く。gh はプロジェクトで選んだアカウントで動かす）
  */

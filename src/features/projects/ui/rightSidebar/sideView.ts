@@ -32,8 +32,8 @@ export function showSideView(projectId: number, view: SideView): void {
   setPanelOpen(panelKey("side", projectId), true);
 }
 
-/** 右サイドバーがいまその中身を見せているか（開いている・別ウィンドウへ移しているときだけ。ほかから開くときの行き先を決める） */
-export function isSideViewShown(projectId: number, view: SideView): boolean {
-  if (sideViewOf(readSetting(storage.settings.sideView(projectId)), isCommonProjectId(projectId)) !== view) return false;
-  return sidePanelsHandedOut() || panelStateOf(panelKey("side", projectId)).open;
+/** 右サイドバーがいま見せている中身（開いている・別ウィンドウへ移しているときだけ。閉じていれば null。AI の get_user_view） */
+export function shownSideView(projectId: number): SideView | null {
+  if (!sidePanelsHandedOut() && !panelStateOf(panelKey("side", projectId)).open) return null;
+  return sideViewOf(readSetting(storage.settings.sideView(projectId)), isCommonProjectId(projectId));
 }

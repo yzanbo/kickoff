@@ -44,7 +44,7 @@ export function filesRoutes({ projectParam, trashBin }: { projectParam: Param<Pr
     context: { projectId: projectParam, place: rawSegment, "*": rawSegment },
     "GET /api/projects/:projectId/files": { query: workdirQuery, run: ({ workdir }) => listProjectFiles(workdir) },
     "GET /api/projects/:projectId/file": { query: pathQuery, run: ({ workdir, query }) => readProjectFile(workdir, query.path) },
-    // 画像のファイルの中身（ファイルタブのプレビュー。icns は中の PNG）
+    // 画像のファイルの中身（ファイルの画面のプレビュー。icns は中の PNG）
     "GET /api/projects/:projectId/file/image": {
       query: pathQuery,
       run: async ({ workdir, query }) => {

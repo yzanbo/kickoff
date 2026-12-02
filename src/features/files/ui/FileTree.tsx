@@ -9,7 +9,7 @@ import type { ChangeMarks } from "./filesGit";
 import type { FileCreate, FileRename } from "./useFileOps";
 import { CREATE_KEY, fileRowLook, fileRows, type FileRow } from "./fileTreeModel";
 
-/** 選んだいくつかの行の 1 つ（右クリックのメニューに渡す。staged は変更の一覧のどちらのまとまりか。ファイルタブでは持たない） */
+/** 選んだいくつかの行の 1 つ（右クリックのメニューに渡す。staged は変更の一覧のどちらのまとまりか。ファイルの画面では持たない） */
 export interface PickedEntry {
   path: string;
   dir: boolean;
@@ -19,7 +19,7 @@ export interface PickedEntry {
 /** クリック・Space の修飾キー */
 type Modifiers = Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">;
 
-/** ⌘ / Shift ＋クリックの複数選択（持ち主が useMultiSelect で持つ。ファイルタブの木・変更の一覧） */
+/** ⌘ / Shift ＋クリックの複数選択（持ち主が useMultiSelect で持つ。ファイルの画面の木・変更の一覧） */
 export interface TreeMulti {
   /** 何か選んでいるか（選んでいる間は、ふだんの選んでいる行 = 開いているファイルの色を出さない） */
   any: boolean;
@@ -38,7 +38,7 @@ interface Props {
   selected?: string;
   /** ファイルを押した（newTab = ⌘クリック・Ctrl クリック。新しいタブに開く。複数選択（multi）があれば ⌘ は選ぶのに使う） */
   onSelect: (path: string, newTab?: boolean) => void;
-  /** ⌘ / Shift ＋クリックの複数選択（ファイルタブの木・変更の一覧。なければ ⌘クリックは新しいタブ） */
+  /** ⌘ / Shift ＋クリックの複数選択（ファイルの画面の木・変更の一覧。なければ ⌘クリックは新しいタブ） */
   multi?: TreeMulti;
   /** 変更の記号（ファイルとフォルダ。VS Code と同じく、変更のあるものだけ色を変える） */
   marks: ChangeMarks;
@@ -47,11 +47,11 @@ interface Props {
   /** 名前の変更（行にピントがあるときの Enter・右クリック。canRename が false の行は変えない） */
   rename?: FileRename;
   canRename?: (node: TreeNode) => boolean;
-  /** 新しいファイル・フォルダの名前の欄（その中のいちばん上に出す。ファイルタブだけ） */
+  /** 新しいファイル・フォルダの名前の欄（その中のいちばん上に出す。ファイルの画面だけ） */
   create?: FileCreate;
-  /** ファイルの行をドラッグできるようにする（右のファイルのタブの欄へ落として開く・分ける。ファイルタブだけ） */
+  /** ファイルの行をドラッグできるようにする（右のファイルのタブの欄へ落として開く・分ける。ファイルの画面だけ） */
   fileDrag?: (path: string) => { draggable: true; onDragStart: (e: DragEvent<HTMLElement>) => void; onDragEnd: () => void };
-  /** 開いたフォルダの行を、中身を流している間だけ上に貼り付ける（ファイルタブの木。VS Code の Sticky Scroll） */
+  /** 開いたフォルダの行を、中身を流している間だけ上に貼り付ける（ファイルの画面の木。VS Code の Sticky Scroll） */
   sticky?: boolean;
   /** 木の名前（読み上げ） */
   label?: string;

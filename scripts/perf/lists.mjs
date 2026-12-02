@@ -110,20 +110,20 @@ const imports = STORAGE_IMPORTS;
 function scenarios(projectId, count) {
   const sidebarOpen = (grouping) => ({
     name: `サイドバー: プロジェクトの一覧を開く（${grouping}）`,
-    setup: `${imports} s.writeSetting(k.chatList.sections, "${grouping}"); f.foldAll("sidebar", true); location.hash = "#/projects/${projectId}/notes";`,
+    setup: `${imports} s.writeSetting(k.chatList.sections, "${grouping}"); f.foldAll("sidebar", true); location.hash = "#/projects/${projectId}/chats";`,
     action: `${imports} f.foldAll("sidebar", false);`,
     count: ROWS(projectId),
   });
   const sidebarSwitch = (from, to) => ({
     name: `サイドバー: まとめ方を切り替える（${from} → ${to}）`,
-    setup: `${imports} f.foldAll("sidebar", false); s.writeSetting(k.chatList.sections, "${from}"); location.hash = "#/projects/${projectId}/notes";`,
+    setup: `${imports} f.foldAll("sidebar", false); s.writeSetting(k.chatList.sections, "${from}"); location.hash = "#/projects/${projectId}/chats";`,
     action: `${imports} s.writeSetting(k.chatList.sections, "${to}");`,
     count: ROWS(projectId),
   });
   const board = (name, view, columns, hash) => ({
     name,
     // 先にボードを閉じる（開いたボードは見え方を覚え直すので、開いたまま書くと戻される）
-    setup: `${imports} location.hash = "#/projects/${projectId}/notes"; await new Promise((r) => setTimeout(r, 500)); f.foldAll("sidebar", true); const v = s.readSetting(k.board.${hash === "#/" ? "layoutAll" : "layoutProject"}); s.writeSetting(k.board.${hash === "#/" ? "layoutAll" : "layoutProject"}, { sort: { key: "active", dir: "desc" }, ...(v ?? {}), view: "${view}", columns: "${columns}", lanes: "${hash === "#/" ? "project" : "none"}", archive: "active" }); location.hash = "#/projects/${projectId}/notes";`,
+    setup: `${imports} location.hash = "#/projects/${projectId}/chats"; await new Promise((r) => setTimeout(r, 500)); f.foldAll("sidebar", true); const v = s.readSetting(k.board.${hash === "#/" ? "layoutAll" : "layoutProject"}); s.writeSetting(k.board.${hash === "#/" ? "layoutAll" : "layoutProject"}, { sort: { key: "active", dir: "desc" }, ...(v ?? {}), view: "${view}", columns: "${columns}", lanes: "${hash === "#/" ? "project" : "none"}", archive: "active" }); location.hash = "#/projects/${projectId}/chats";`,
     action: `location.hash = "${hash}";`,
     count: CARDS,
   });

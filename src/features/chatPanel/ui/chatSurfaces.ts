@@ -12,19 +12,16 @@ import { ChatPanelAdds, ChatPanelEmpty } from "./ChatPanelAdds";
 import { ChatTabStrip } from "./ChatTabStrip";
 import { ChatViewMenu } from "./tabs/ChatViewMenu";
 
-/** チャットのパネル（ボードの右・「チャット」タブ）。サイドバーに出ているチャットのタブをそろえる */
+/** チャットのパネル（「チャット」タブ。画面そのものなので閉じない）。サイドバーに出ているチャットのタブをそろえる */
 const chatsSurface = defineSurface({
   id: "kanban",
   label: "チャットのパネル",
   accepts: ["chat"],
-  closeOnEsc: true,
-  whenEmpty: "close",
-  // 横から出てきたパネルを、横へしまう（タブはそのまま残る）
-  closeButton: { icon: PanelRightClose, label: "パネルを閉じる", keys: "Esc", at: "start" },
-  maximize: "width",
+  closeOnEsc: false,
+  whenEmpty: "keep",
+  alwaysOpen: true,
   hideableTabs: true,
   emptyHint: "カードを押すと、ここにチャットが開きます。",
-  slide: true,
   ext: linkedChatsExt,
   // サイドバーに出ているチャットに、タブをそろえる
   sync: { useSync: useLinkedTabs },

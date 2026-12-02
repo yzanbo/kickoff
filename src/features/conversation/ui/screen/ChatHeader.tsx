@@ -59,7 +59,7 @@ export function ChatHeader({
   return (
     <ChatHeaderFrame
       onContextMenu={menu.onBlank}
-      // どのプロジェクト・作業場所のチャットか（サイドバーと同じ色のバッジ。押すとそのプロジェクトのカンバン）と、結び付いた GitHub の issue・PR（押すと GitHub タブでそれを開く）
+      // どのプロジェクト・作業場所のチャットか（サイドバーと同じ色のバッジ。押すとそのプロジェクトのカンバン）と、結び付いた GitHub の issue・PR（押すと GitHub の画面でそれを開く）
       badges={
         <>
           {ordered(["project", "group", "worktree"] as const).map((k) => (

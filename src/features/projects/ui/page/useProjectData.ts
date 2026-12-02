@@ -11,7 +11,7 @@ export interface ProjectData {
 /**
  * プロジェクト画面のデータ（プロジェクトの店と、チャット・グループの一覧を読み終えたか。どれも知らせで直るので、取り直さない）。
  * まだ届いていないもの（初めて開くプロジェクトのグループなど）があれば、届くまで前に出していたプロジェクトの画面を返す
- * （画面の側で、data.project.id !== id の間は薄くして出す）。loading はどれかを読み込んでいる最中（タブの数の代わりに更新中の印を出す）
+ * （画面の側で、data.project.id !== id の間は薄くして出す）
  */
 export function useProjectData(id: number) {
   const { projectsById, error: projectsError } = useProjects();
@@ -28,6 +28,5 @@ export function useProjectData(id: number) {
   return {
     data: current ?? last,
     error: projectsError ?? chats.error ?? groups.error,
-    loading: chats.loading || groups.loading,
   };
 }

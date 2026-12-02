@@ -11,7 +11,7 @@ import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { useProjects } from "@/features/projects/ui";
 
 /**
- * 履歴タブの上の帯と Git の操作の窓で共有する操作（一覧の開閉・フェッチ・プル・プッシュ・退避・ブランチ・外で開く）。
+ * 履歴の画面の上の帯と Git の操作の窓で共有する操作（一覧の開閉・フェッチ・プル・プッシュ・退避・ブランチ・外で開く）。
  * プル・プッシュはいまのブランチに対するブランチの操作（確かめ・衝突の扱いも同じ）。外で開くのは見ている作業場所のフォルダ
  */
 export function useHistoryOps({

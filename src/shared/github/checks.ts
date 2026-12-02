@@ -1,5 +1,5 @@
 // チェックの成否を CiState 1 つにする（GitHub の REST・GraphQL の status / conclusion、commit status の state、PR のまとめの state。
-// GitHub タブのチェック・PR の一覧の印・CI のタブが同じ読み方をする。純粋な関数。テストは checks.test.ts）
+// GitHub の画面のチェック・PR の一覧の印・CI の画面が同じ読み方をする。純粋な関数。テストは checks.test.ts）
 import type { CiState } from "./ciTypes";
 
 const lower = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v.toLowerCase() : null);

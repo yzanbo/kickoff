@@ -15,5 +15,5 @@ export interface Selection {
   focus?: boolean;
 }
 
-/** 左の一覧の表示（ファイル・検索・変更。プロジェクトのタブの files / search / changes） */
+/** 左の一覧の表示（ファイル・検索・変更。画面の表の files / search / changes） */
 export type ChangesView = "files" | "search" | "changes";

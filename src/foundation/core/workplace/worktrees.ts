@@ -75,7 +75,7 @@ export interface Workplace {
 
 /**
  * プロジェクトの本体とワークツリー（パスは realpath。片付け待ち（prunable）は除く）。Git が答えなければ本体だけ。
- * Docker タブ・AI の Docker の守り・AI の書き込み先の守りが使う
+ * Docker の画面・AI の Docker の守り・AI の書き込み先の守りが使う
  */
 export async function workplacesOf(repo: string): Promise<Workplace[]> {
   try {

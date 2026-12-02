@@ -12,8 +12,8 @@ import type { PanelController } from "./usePanel";
 
 /**
  * 欄の名前（覚える状態の名前の頭）:
- * kanban = チャットのパネル（ボードの右・「チャット」タブ）/ side = 右サイドバー（ブラウザ）/ bottom = フッター（ターミナル）/
- * agents = チャットの画面の右の欄（チャットのタブの中に入れ子で置く）/ notes・files = プロジェクトの「ノート」「ファイル」タブの右 /
+ * kanban = チャットのパネル（「チャット」タブ）/ side = 右サイドバー（ブラウザ）/ bottom = フッター（ターミナル）/
+ * agents = チャットの画面の右の欄（チャットのタブの中に入れ子で置く）/ notes・files = プロジェクトの「ノート」「ファイル」の画面の右 /
  * win = ブラウザの別ウィンドウ / cwin = チャットの別ウィンドウ
  */
 const PANEL_SURFACE_IDS = ["kanban", "side", "bottom", "agents", "notes", "files", "win", "cwin"] as const;
@@ -32,7 +32,7 @@ export type PanelScope = number | "all" | DraftScope | ViewScope | WindowScope;
 export type DraftScope = `draft-${string}`;
 
 /**
- * 画面の中に入れ子で置いた、プロジェクトの画面と同じ部品の欄の範囲（view-<部品ごとの名前>。チャットの右の欄の「ファイル」タブの中のファイルのタブ。
+ * 画面の中に入れ子で置いた、プロジェクトの画面と同じ部品の欄の範囲（view-<部品ごとの名前>。チャットの右の欄の「ファイル」の画面の中のファイルのタブ。
  * プロジェクトの画面の欄とは別に持ち、アプリを閉じるまで覚える）
  */
 export type ViewScope = `view-${string}`;
@@ -96,7 +96,7 @@ export interface SurfaceSpec<E = unknown> {
   /** 入れられる種類（新しいタブのボタン・空の欄のボタン・ドラッグで受け入れる種類もこれ） */
   accepts: readonly PanelKind[];
   /**
-   * Esc で閉じるか（ボードの右のパネル。チャット欄はページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない）。
+   * Esc で閉じるか（チャット欄はページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない）。
    * focused は、ピントが欄の中にあるときだけ閉じる（チャットの右の欄。外のチャットで押した Esc では閉じない）
    */
   closeOnEsc: boolean | "focused";
@@ -147,7 +147,7 @@ export interface SurfaceSpec<E = unknown> {
   className?: string;
   /** パネルの根のクラス（なければ board-panel）。入れ子の欄は別の名前にし、外側の欄の規則が効かないようにする */
   rootClass?: string;
-  /** 開閉で幅が動く欄か（.slide-pane。画面そのものとして置くとき（frame.fixed。チャットタブ）は動かさない） */
+  /** 開閉で幅が動く欄か（.slide-pane。画面そのものとして置くとき（frame.fixed。ノート・ファイルの画面）は動かさない） */
   slide?: boolean;
   /** 欄の持ち主だけが読む値（サイドバーとの連動。なければチャットのタブをサイドバーの一覧にそろえない） */
   ext?: SurfaceExt<E>;

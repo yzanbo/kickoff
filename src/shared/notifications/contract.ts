@@ -3,6 +3,6 @@ import { empty, type Contract } from "@shared/foundation/contract";
 import type { ViewingBody } from "./types";
 
 export const notificationsContract = {
-  /** いま見ているもの（だれかが見ているチャット・CI のタブの知らせは通知しない） */
+  /** いま見ているもの（だれかが見ているチャット・CI の画面の知らせは通知しない） */
   "PUT /api/viewing": empty<ViewingBody>({ access: "deviceRead" }),
 } as const satisfies Contract;

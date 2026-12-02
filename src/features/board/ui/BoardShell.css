@@ -88,45 +88,13 @@
     box-shadow: var(--shadow-2);
   }
 
-  /* ==== ボードの中身と右のパネルを並べる格子（BoardShell・useBoardPanel。パネルは Panel.css） ==== */
+  /* ==== ボードの中身の枠（BoardShell） ==== */
 
   .board-body {
-    display: grid;
+    display: flex;
     flex: 1;
-    grid-template-columns: minmax(0, 1fr) 0px;
-    gap: 0;
+    flex-direction: column;
     min-height: 0;
-    /*
-     * 横を切り取らない（overflow-x: clip を付けると、ボードのツールバーの右端の開閉ボタンのバッジが切れることがある）。
-     * 閉じたパネルは幅 0 の列にあり、中身はパネル自身の枠で切り取るので、横にはみ出さない
-     */
-    transition:
-      grid-template-columns var(--panel-motion-duration) var(--panel-motion-ease),
-      gap var(--panel-motion-duration) var(--panel-motion-ease);
-  }
-
-  .board-body.with-panel {
-    /* パネルはカンバンを覆うところまで広げられる（間隔の分だけ引く） */
-    grid-template-columns: minmax(0, 1fr) min(var(--panel-w, 560px), calc(100% - 12px));
-    gap: 12px;
-  }
-
-  /*
-   * パネルがボードを覆う（横幅いっぱい・ボードが狭すぎる）ときは、見えないボードとの間隔も消す（左に余白が二重に残らないように）。
-   * 列の指定はふだんと同じ形（残り・パネルの幅）のまま、パネルの幅だけを 100% にする。形を変える（0px 100%）と、ブラウザが 2 つの間を
-   * なめらかにつなげず、横幅いっぱいの切り替えでパネルの左端が先に飛んでから右端が伸びていた（右端を動かさず左端だけを伸び縮みさせる）
-   */
-
-  .board-body.with-panel.panel-full {
-    grid-template-columns: minmax(0, 1fr) min(var(--panel-w, 560px), 100%);
-    gap: 0;
-  }
-
-  /* 幅をドラッグで変えている間は、アニメーションを止めて指に追従させる（中のパネルは Panel.css） */
-
-  .board-body.resizing {
-    transition: none;
-    user-select: none;
   }
 
   .board-main {
@@ -139,13 +107,5 @@
   .board-main > .board-columns,
   .board-main > .board-list {
     flex: 1;
-  }
-
-  /* 幅 720px 以下の画面では、パネルを全面に重ねる（列は開いても 0。パネルは Panel.css） */
-
-  @media (max-width: 720px) {
-    .board-body.with-panel {
-      grid-template-columns: minmax(0, 1fr) 0px;
-    }
   }
 }

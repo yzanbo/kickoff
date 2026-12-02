@@ -1,4 +1,4 @@
-/* Docker タブ（features/docker）のログの画面（DockerLogs）: 一覧の下・境目のつまみ・札・行・区切り・探す欄・最新へ */
+/* Docker の画面（features/docker）のログの画面（DockerLogs）: 一覧の下・境目のつまみ・札・行・区切り・探す欄・最新へ */
 @layer feature {
   /* 一覧との境目の高さのつまみ（.pane-resizer の横向き） */
 

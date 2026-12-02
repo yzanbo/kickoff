@@ -10,8 +10,8 @@ import { openFileRef, useFileLinks, type FileLinkSource } from "@/features/files
 import { useProjects } from "@/features/projects/ui";
 
 /**
- * 別ウィンドウのファイル（作業場所の変更・中身）の開き方: 変更・中身は別ウィンドウで開き、「ファイルタブで開く」はメインのウィンドウで開く
- * （このウィンドウには、ファイルタブがないため。共通のチャットはメインのウィンドウにもないので出さない）
+ * 別ウィンドウのファイル（作業場所の変更・中身）の開き方: 変更・中身は別ウィンドウで開き、「ファイルの画面で開く」はメインのウィンドウで開く
+ * （このウィンドウには、ファイルの画面がないため。共通のチャットはメインのウィンドウにもないので出さない）
  */
 export function usePopoutFileLinks(base: FileLinkSource | undefined, place: { chatId: number; projectId: number; worktree?: string }): FileLinkSource | undefined {
   const { chatId, projectId, worktree } = place;

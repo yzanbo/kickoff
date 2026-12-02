@@ -1,4 +1,4 @@
-// PR のブランチを手元のワークツリーに取り出す（GitHub タブの「レビューコメントで直す」）
+// PR のブランチを手元のワークツリーに取り出す（GitHub の画面の「レビューコメントで直す」）
 import type { GitHubRemote } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { Invalid } from "@/foundation/core/errors";
@@ -62,7 +62,7 @@ async function ensurePullBranch(repo: string, pr: PullHead, remotes: GitHubRemot
 }
 
 /**
- * PR のブランチを本体に取り出す（GitHub タブの「チェックアウト」で本体を選んだとき）。
+ * PR のブランチを本体に取り出す（GitHub の画面の「チェックアウト」で本体を選んだとき）。
  * ほかのワークツリーで取り出しているブランチは本体に取り出せないので 400。まだコミットしていない変更は git switch がそのまま持っていく
  * （ぶつかるなら git が断る。画面が前に確かめる）。取り出したブランチの名前を返す
  */

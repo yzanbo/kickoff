@@ -1,4 +1,4 @@
-// プロジェクトの「ノート」タブの右の欄（パネルの notes。開いたノートをタブで並べ、ドラッグで上下・左右に分けられる）の操作
+// プロジェクトの「ノート」の画面の右の欄（パネルの notes。開いたノートをタブで並べ、ドラッグで上下・左右に分けられる）の操作
 import { isUnder, remapPrefix } from "@shared/foundation/path";
 import { focusedPane, noteTab, openInFocusedPane, panelKey, type PanelScope, type PanelTab, type ViewScope } from "@/features/panel/ui";
 import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";

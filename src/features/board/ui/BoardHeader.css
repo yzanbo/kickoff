@@ -31,12 +31,7 @@
     min-width: 0;
   }
 
-  .board-header > .board-tools-end {
-    flex: none;
-    align-self: flex-start;
-  }
-
-  /* 道具の概念ごとのまとまり（探す・絞り込む / 表示 / 作る・開く / パネル）。まとまりの中は折り返さず、間に区切り線を入れる */
+  /* 道具の概念ごとのまとまり（探す・絞り込む / 表示 / 作る・開く）。まとまりの中は折り返さず、間に区切り線を入れる */
 
   .board-tool-group {
     display: flex;
@@ -74,10 +69,6 @@
     /* 行の先頭の区切り線を切り取る（ピントの枠は切らない） */
     overflow: clip;
     overflow-clip-margin: 4px;
-  }
-
-  .board-tools-end {
-    margin-left: auto;
   }
 
   .board-header .view-toggle button,

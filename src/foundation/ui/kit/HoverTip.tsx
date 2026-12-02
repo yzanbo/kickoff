@@ -14,7 +14,7 @@ interface Tip {
   text: string;
   /** ショートカットのキー（見出しの右に出す） */
   keys?: string;
-  /** 出す向き（right = 要素の右。左の縦の列のアイコンのように、上に出すと隣を隠すもの） */
+  /** 出す向き（right = 要素の右。縦の列のアイコンのように、上に出すと隣を隠すもの） */
   side?: "right" | "left";
   anchor: DOMRect;
 }
@@ -103,7 +103,7 @@ export function HoverTip() {
   );
 }
 
-/** 横に出す向き（左の縦の列のアイコンは右、右端の縦の列のアイコンは左。なければ上下） */
+/** 横に出す向き（左にある縦の列のアイコンは右、右端の縦の列のアイコンは左。なければ上下） */
 const tipSideOf = (raw: string | null): "right" | "left" | undefined => (raw === "right" || raw === "left" ? raw : undefined);
 
 /**

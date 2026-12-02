@@ -13,6 +13,24 @@
     color: var(--text);
   }
 
+  /* 歯車の右の、ボード / チャットの切り替え（ProjectViewSwitch）。選んでいる画面は押している印の地と字の色で示す */
+
+  .project-view-switch {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .project-view-switch .icon-button {
+    color: var(--muted);
+  }
+
+  .project-view-switch .icon-button:hover,
+  .project-view-switch .icon-button[data-active] {
+    color: var(--text);
+  }
+
   /* ==== 全プロジェクト・プロジェクトの画面 ==== */
 
   .project-title-row {
@@ -74,13 +92,9 @@
     padding: 0 2px;
   }
 
-  /* 名前の行を寄せたときだけ表示・非表示にしているときは、見出しの下を空けない（タブの列だけが残るときは、タブの列の下の線で区切る） */
+  /* 名前の行を寄せたときだけ表示にしているときは、行を画面の上に重ねるので、見出しの下を空けない */
 
   .project-header.title-out {
-    margin-bottom: var(--gutter);
-  }
-
-  .project-header.title-out:not(:has(.project-tabs-row)) {
     margin-bottom: 0;
   }
 
@@ -118,26 +132,6 @@
   :root:has(.layout-toggles.auto-hide:hover) .project-title-row.auto-hide {
     opacity: 1;
     transform: none;
-  }
-
-  /* タブの列と、右端のチャット欄の開閉。名前の行との間は少し空ける（タブの地が名前のカードにくっつかないように。高さは取りすぎない）。下の線はこの行に引く */
-
-  .project-tabs-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 6px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .project-tabs-row .tabs {
-    flex: 1;
-    min-width: 0;
-    border-bottom: none;
-  }
-
-  .project-tabs-row .tab {
-    margin-bottom: 0;
   }
 
   /* 画面の見出しの名前（隣の歯車・戻る / 進む・右上の開閉のボタンと高さがそろうよう、h1 の既定より小さくする） */

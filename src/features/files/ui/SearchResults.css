@@ -26,7 +26,7 @@
     white-space: nowrap;
   }
 
-  /* 変更のあるファイルの数（VS Code と同じ丸いバッジ。グループの見出しとプロジェクトのタブ） */
+  /* 変更のあるファイルの数（VS Code と同じ丸いバッジ。グループの見出し） */
 
   .change-count {
     display: inline-grid;

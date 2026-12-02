@@ -5,7 +5,7 @@ import { useProjects } from "@/features/projects/ui";
 import { COMMON_NOTES_LABEL, useCommonNotes } from "@/features/notes/ui/commonNotes";
 
 /**
- * 設定の「ゴミ箱と整理」の共通のノートのゴミ箱（見えないプロジェクトのゴミ箱。そのプロジェクトの「ゴミ箱」タブはないので、ここと全ノートの画面の
+ * 設定の「ゴミ箱と整理」の共通のノートのゴミ箱（見えないプロジェクトのゴミ箱。そのプロジェクトの「ゴミ箱」の画面はないので、ここと全ノートの画面の
  * 「共通のノート」の欄の「…」から戻す）。あるときだけ出す
  */
 export function CommonNotesTrash() {

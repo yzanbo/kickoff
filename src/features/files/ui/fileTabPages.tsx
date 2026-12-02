@@ -9,7 +9,7 @@ export type ProjectFileTabData = Extract<PanelTab, { kind: "projectFile" }>;
 
 export const FilePage = ({ tab: t, panel }: TabPageProps<FileTab>) => <SideFileView projectId={t.projectId} worktree={t.worktree} path={t.path} line={t.line} tabOf={{ panelKey: panel.key, tabKey: t.key }} />;
 
-// プロジェクトの「ファイル」「検索」「変更」タブの右だけに開く（中身が使う Git の状態などは EditorTab が FileTabsContext で渡す）
+// プロジェクトの「ファイル」「検索」「変更」の画面の右だけに開く（中身が使う Git の状態などは EditorTab が FileTabsContext で渡す）
 export const ProjectFilePage = ({ tab: t, panel }: TabPageProps<ProjectFileTabData>) => <ProjectFileTab tab={t} panelKey={panel.key} />;
 
 /** 保存していない変更があれば × の代わりに「●」（乗せると ×。VS Code と同じ） */

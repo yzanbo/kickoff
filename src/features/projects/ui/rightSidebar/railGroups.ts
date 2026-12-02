@@ -1,4 +1,4 @@
-/** 右端のアイコンの列のタブ（並べ替えの tab は右サイドバーの中身の名前 = プロジェクトのタブの名前） */
+/** 右端のアイコンの列のタブ（並べ替えの tab は右サイドバーの中身の名前 = 画面の表の名前） */
 export interface RailTab<I> {
   tab: string;
   label: string;
@@ -13,8 +13,8 @@ export interface RailGroup<I> {
 }
 
 /**
- * 右端のアイコンの列のまとまり（純粋な関数）。プロジェクトのタブのまとまりから、右サイドバーに出さない画面（ボード・チャット。inRail が false）を除き、
- * 中身がなくなったまとまりは出さない（ブラウザは列の先頭に別に置く）。並べ替えはプロジェクトのタブと同じ仕組みで、並びも共通
+ * 右端のアイコンの列のまとまり（純粋な関数）。並べ替えの全体のまとまりから、このプロジェクトで出せない画面（共通の Git・DB など。inRail が false）を除き、
+ * 中身がなくなったまとまりは出さない（ブラウザは列の先頭に別に置く）
  */
 export function railGroupsOf<I>(
   groups: readonly { key: string; label: string; tabs: readonly { tab: string; label: string; tip?: string; icon: I }[] }[],

@@ -1,4 +1,4 @@
-/* プロジェクトの「ゴミ箱」タブ（features/trash/TrashTab）。消したものを 3 日取っておく一覧 */
+/* プロジェクトの「ゴミ箱」の画面（features/trash/TrashTab）。消したものを 3 日取っておく一覧 */
 @layer feature {
   .trash-tab {
     flex: 1;

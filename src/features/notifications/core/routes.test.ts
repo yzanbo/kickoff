@@ -75,7 +75,7 @@ test("通知: 見ている人には送らず、見ていない人にだけ送る
   assert.equal(notifyFake.pushed.length, 1);
 });
 
-test("通知: CI の失敗はこの Mac だけ（CI のタブは端末に開いていないので、プッシュには送らない）", async () => {
+test("通知: CI の失敗はこの Mac だけ（CI の画面は端末に開いていないので、プッシュには送らない）", async () => {
   const { bus, project, notifyFake, store } = withChat();
   const pixel = store.devices.create("Pixel", "z".repeat(40));
   store.devices.setPush(pixel.id, { kind: "expo", token: "ExponentPushToken[q]" });

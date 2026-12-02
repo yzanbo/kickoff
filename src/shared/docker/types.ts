@@ -1,4 +1,4 @@
-// Docker タブ（プロジェクトの compose のサービスを見て、起動・停止し、ログとシェルを開く）。API・SSE に出る形は snake_case
+// Docker の画面（プロジェクトの compose のサービスを見て、起動・停止し、ログとシェルを開く）。API・SSE に出る形は snake_case
 
 /** docker ps の State（docker が返す値） */
 export type DockerContainerState = "created" | "running" | "paused" | "restarting" | "removing" | "exited" | "dead";

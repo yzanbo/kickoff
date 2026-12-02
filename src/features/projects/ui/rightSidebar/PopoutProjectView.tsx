@@ -11,7 +11,7 @@ import { SideViewBody } from "./SideViewBody";
 import { canOpenViewWindow, viewWindowScope } from "./viewWindow";
 
 /**
- * 右サイドバーの画面だけの別ウィンドウの中身（右端の列の右クリック・⇧クリック）。右サイドバーと同じ SideViewBody を、ウィンドウいっぱいに 1 つだけ描く。
+ * 右サイドバーの画面だけの別ウィンドウの中身（右端の列の右クリック・⌘クリック）。右サイドバーと同じ SideViewBody を、ウィンドウいっぱいに 1 つだけ描く。
  * 作業場所に付く画面は、メインのウィンドウで開いているチャットの作業場所に付いていく（いまの画面は mainRoute で届く）。
  * このウィンドウが書く欄はこの画面の範囲（viewWindowScope）だけにする（メインの右サイドバー・ほかのウィンドウの開いたタブを、読み込んだときの古い写しで上書きしない）
  */

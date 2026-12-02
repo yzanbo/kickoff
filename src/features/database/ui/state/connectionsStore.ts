@@ -1,4 +1,4 @@
-// プロジェクトごとの DB の接続の一覧（DB タブ・右の欄・別ウィンドウの DB クライアントで共通）。変わったら知らせ（db_connections。中身は載らない）で取り直す。
+// プロジェクトごとの DB の接続の一覧（DB の画面・右の欄・別ウィンドウの DB クライアントで共通）。変わったら知らせ（db_connections。中身は載らない）で取り直す。
 // 接続の一覧はこの Mac からだけ読める（スマホの画面では読まない。active: false）
 import type { DbConnection } from "@shared/database/types";
 import type { ReduceTable } from "@/foundation/ui/store";

@@ -1,4 +1,4 @@
-// DB クライアント（プロジェクトの「DB」タブ。プロジェクトごとに DB の接続を登録し、テーブルを見る・SQL を流す）
+// DB クライアント（プロジェクトの「DB」の画面。プロジェクトごとに DB の接続を登録し、テーブルを見る・SQL を流す）
 
 /** DB の種類（MariaDB は mysql） */
 export const DB_ENGINES = ["sqlite", "postgres", "mysql"] as const;
@@ -168,7 +168,7 @@ export interface DbConnection extends DbEndpoint {
   note_path: string | null;
   /** つなぐ前の準備のコマンド（null = なし） */
   prep: DbPrep | null;
-  /** Docker タブの「DB で開く」で、どのワークツリーの DB から作った接続か（作業するフォルダ。null なら本体・ほか。ワークツリーを消すとき一緒に消せる） */
+  /** Docker の画面の「DB で開く」で、どのワークツリーの DB から作った接続か（作業するフォルダ。null なら本体・ほか。ワークツリーを消すとき一緒に消せる） */
   worktree_path: string | null;
   /** いまの準備のコマンドを利用者が確かめたか（初めて・中身を変えたあとは false。確かめるまで流さない） */
   prep_confirmed: boolean;

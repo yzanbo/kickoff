@@ -1,6 +1,5 @@
-// ノートのタブの状態と操作（欄を並べる一覧・右のタブの欄・URL の頼み・最後に表示したノート。欄の中は useNoteSection。描くのは NoteTab）
+// ノートの画面の状態と操作（欄を並べる一覧・右のタブの欄・右サイドバーへの頼み・最後に表示したノート。欄の中は useNoteSection。描くのは NoteTab）
 import { useEffect, useEffectEvent, useState } from "react";
-import { navigate } from "@/foundation/ui/navigation/router";
 import { storage } from "@/features/notes/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { noteListStore, notesStore, useNoteList } from "@/features/notes/ui/store";
@@ -17,19 +16,19 @@ import { usePruneNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatSt
 import { revealNoteFolders } from "./useNoteFolders";
 import { sectionKey } from "./noteMoveModel";
 
-/** ノートのタブに渡すもの */
+/** ノートの画面に渡すもの */
 export interface NoteTabProps {
   projectId: number;
-  openNote?: string;
-  openNoteLine?: number;
-  /** 右のタブの欄を覚える範囲（なければプロジェクト。右サイドバーのノートは、真ん中のノートのタブと別の範囲） */
+  /** 右サイドバーで開くよう頼まれたノート（projectId はノートのプロジェクト。共通のノートは見えないプロジェクト。line はそのノートで移る行） */
+  openNote?: { projectId: number; area: NoteArea; path: string; line?: number };
+  /** 右のタブの欄を覚える範囲（右サイドバー・画面だけの別ウィンドウ。なければプロジェクト） */
   scope?: PanelScope;
-  /** openNote を開いたとき（あれば URL を書き換えない。右サイドバーは頼みを片付けるだけで、画面を移らない） */
+  /** openNote を開いたとき（右サイドバーの頼みを片付ける） */
   onOpenedNote?: () => void;
 }
 
 /** ノートのタブの状態と操作（NoteTab が描く） */
-export function useNoteTab({ projectId, openNote, openNoteLine, scope, onOpenedNote }: NoteTabProps) {
+export function useNoteTab({ projectId, openNote, scope, onOpenedNote }: NoteTabProps) {
   const list = useNoteList(projectId);
   // Kickoff の外で動かした・消したノートの、ノートのチャットの最初の指示の書きかけを片付ける
   usePruneNoteChatStartDrafts(projectId, list.data);
@@ -74,19 +73,18 @@ export function useNoteTab({ projectId, openNote, openNoteLine, scope, onOpenedN
     if (entriesLoaded) void reopenRemembered();
   }, [entriesLoaded]);
 
-  // URL で来たノート（このプロジェクトのもの）を新しいタブで開いて（開いていればそのタブ）、URL から外す（チャットの「ノートに追加」のあと）。
-  // 行があれば（⌘K の「ノート内の文言」）、開いたノートでその行へ移る
-  const openFromUrl = useEffectEvent((path: string, line: number | undefined) => {
-    if (line) requestNoteReveal(projectId, "notes", path, line);
-    void open(projectId, "notes", path, true);
-    revealNoteFolders(projectId, "notes", path);
-    notesStore.invalidate(projectId);
-    if (onOpenedNote) onOpenedNote();
-    else navigate({ name: "project", id: projectId, tab: "notes" }, { replace: true });
+  // 頼まれたノートを新しいタブで開いて（開いていればそのタブ）、頼みを片付ける（チャットの「ノートに追加」・⌘K のあと）。
+  // 行があれば（⌘K の「ノート内の文言」）、開いたノートでその行へ移る。一覧は作ったばかりのノートが出るよう読み直す
+  const openRequested = useEffectEvent((note: NonNullable<NoteTabProps["openNote"]>) => {
+    if (note.line) requestNoteReveal(note.projectId, note.area, note.path, note.line);
+    void open(note.projectId, note.area, note.path, true);
+    revealNoteFolders(note.projectId, note.area, note.path);
+    noteListStore(note.area).invalidate(note.projectId);
+    onOpenedNote?.();
   });
   useEffect(() => {
-    if (openNote) openFromUrl(openNote, openNoteLine);
-  }, [openNote, openNoteLine]);
+    if (openNote) openRequested(openNote);
+  }, [openNote]);
 
   // 欄でノート・フォルダを作ったら、探している文を消して一覧を出す（作った行を見せる）
   const onCreated = () => {

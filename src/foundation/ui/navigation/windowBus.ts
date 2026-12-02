@@ -36,7 +36,7 @@ export function postWindowMessage<K extends WindowMessageType>(type: K, payload:
   bus.post(type, payload);
 }
 
-/** メインのウィンドウに知らせて、前に出す（別ウィンドウから、メインの会話・チャット欄・ファイルタブを動かすとき） */
+/** メインのウィンドウに知らせて、前に出す（別ウィンドウから、メインの会話・チャット欄・ファイルの画面を動かすとき） */
 export function postToMainWindow<K extends WindowMessageType>(type: K, payload: WindowMessageMap[K]): void {
   bus.post(type, payload);
   void window.kickoff?.windows.focusMain();

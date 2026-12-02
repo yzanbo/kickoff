@@ -55,7 +55,7 @@ const session = `${one}/sessions/:session`;
 
 export const databaseContract = {
   [`GET ${base}`]: route<never, DbConnection[]>(),
-  /** つないでいる接続（DB タブの左の一覧の印。変わったら SSE の db_connection_state） */
+  /** つないでいる接続（DB の画面の左の一覧の印。変わったら SSE の db_connection_state） */
   [`GET ${base}/connected`]: route<never, DbConnectedIds>(),
   [`POST ${base}`]: route<NewDbConnectionBody, DbConnection>({ status: 201 }),
   /** ほかのプロジェクトの接続を写す（パスワードは選んだときだけ） */
@@ -105,6 +105,6 @@ export const databaseContract = {
   [`POST ${session}/commit`]: route<never, { in_transaction: boolean }>(),
   [`POST ${session}/rollback`]: route<never, { in_transaction: boolean }>(),
   [`DELETE ${session}`]: empty(),
-  /** Docker タブの「DB で開く」の行き先（登録済みの同じ DB の接続か、取り込みの案か、押せない理由） */
+  /** Docker の画面の「DB で開く」の行き先（登録済みの同じ DB の接続か、取り込みの案か、押せない理由） */
   "GET /api/projects/:projectId/docker/db": route<never, DockerDbTarget, { compose: string; service: string }>(),
 } as const satisfies Contract;

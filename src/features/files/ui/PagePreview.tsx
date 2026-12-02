@@ -5,7 +5,7 @@ import { projectAssetBase, type PagePreviewKind } from "./filePreview";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 
 /**
- * Markdown・HTML のファイルのプレビュー（ファイルタブの見出しの「プレビュー」。書きかけの中身もそのまま出す）。
+ * Markdown・HTML のファイルのプレビュー（ファイルの画面の見出しの「プレビュー」。書きかけの中身もそのまま出す）。
  * Markdown は返答と同じ書式（ui/markdown）。HTML は iframe の srcdoc に中身を入れ、相対パスの CSS・画像はそのファイルのフォルダから読む
  * （<base> をコアのファイルの口 projectAssetBase へ向ける）。sandbox は allow-same-origin だけで、中の JavaScript・フォームは動かさない。
  * リンクは中で開かない（ページ内の # は飛び、外のサイトは確認してから設定の開き先で開く・右クリックはリンクのメニュー。ほかは何もしない）

@@ -31,7 +31,7 @@ interface Options {
   publish?: (event: BusEvent) => void;
   /** SQL のタブの「AI に頼む」の AI（省けば頼めない） */
   providers?: AiApi["providers"];
-  /** Docker タブの「DB で開く」の案を compose に聞き直す（省けば docker: の案を取り込めない） */
+  /** Docker の画面の「DB で開く」の案を compose に聞き直す（省けば docker: の案を取り込めない） */
   docker?: Pick<DockerApi, "dbCandidate">;
 }
 

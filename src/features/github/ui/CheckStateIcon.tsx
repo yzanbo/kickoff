@@ -17,8 +17,8 @@ const LOOKS: Record<CiState, { icon: LucideIcon; tone: "success" | "failure" | "
 export const ciTone = (state: CiState) => LOOKS[state].tone;
 
 /**
- * CI・チェックの状態の印（PR の一覧のまとめ・PR のチェック・CI のタブの実行・ジョブ・ステップ・外の CI）。乗せると label（既定は状態の名前）。
- * ci は CI のタブの印（.ci-state。途中は回す）
+ * CI・チェックの状態の印（PR の一覧のまとめ・PR のチェック・CI の画面の実行・ジョブ・ステップ・外の CI）。乗せると label（既定は状態の名前）。
+ * ci は CI の画面の印（.ci-state。途中は回す）
  */
 export function CheckStateIcon({ state, size = 14, label = CI_STATE_LABELS[state], ci = false }: { state: CiState; size?: number; label?: string; ci?: boolean }) {
   const { icon: Icon, tone } = LOOKS[state];

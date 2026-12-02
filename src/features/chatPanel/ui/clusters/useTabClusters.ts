@@ -9,7 +9,7 @@ import { knownChat } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 import { type ChatGrouping, type BucketHead, chatHead, draftHead, groupHeads, workplaceHead, useBucketContext, useBucketHueOf } from "@/features/chatList/ui";
 
-/** タブの列のまとめ方（欄ごと: ボードの右のパネル・右端のチャット欄・フッターで別々に覚える。欄の中のペインでは共通。初めはまとめない） */
+/** タブの列のまとめ方（欄ごと: チャットタブ・右端のチャット欄・フッターで別々に覚える。欄の中のペインでは共通。初めはまとめない） */
 export const useTabGrouping = (surface: PanelSurface) => useSetting(storage.settings.tabGrouping(surface));
 
 /** 固定・アーカイブ済みの札の説明（サイドバーの同じまとまりと同じものだと分かるように） */

@@ -17,8 +17,8 @@ export function ChatSideViewLead({ tab }: { tab: ProjectViewTab }) {
 }
 
 /**
- * プロジェクトの画面と同じ部品をそのまま描く。見る作業場所はチャットの作業場所から始め、中の切り替えで変えられる（このタブの中だけ。プロジェクトのタブの作業場所は変えない）。
- * 開いたファイルのタブ・DB の開いているタブは、プロジェクトのタブとは別にチャットごとに覚える（画面の部品が chatId から決める）
+ * プロジェクトの画面と同じ部品をそのまま描く。見る作業場所はチャットの作業場所から始め、中の切り替えで変えられる（このタブの中だけ。右サイドバーの作業場所は変えない）。
+ * 開いたファイルのタブ・DB の開いているタブは、右サイドバーとは別にチャットごとに覚える（画面の部品が chatId から決める）
  */
 export function ChatSideViewPage({ tab }: TabPageProps<ProjectViewTab>) {
   const [wanted, setWorktree] = useState(tab.worktree ?? null);

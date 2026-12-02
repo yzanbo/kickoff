@@ -17,7 +17,6 @@ import { ProjectChat } from "@/features/projects/ui/rightSidebar/RightSidebar";
 import { useProjectChat } from "@/features/projects/ui/rightSidebar/useRightSidebar";
 import { SideRail } from "@/features/projects/ui/rightSidebar/SideRail";
 import { ProjectPage } from "@/features/projects/ui/page/ProjectPage";
-import { boardTabOf, useChatPlacement } from "@/features/projects/ui/page/chatPlacement";
 import { useFallbackProject, useProjects, useExistingProject } from "@/features/projects/ui";
 import { Sidebar, SidebarOpenButton } from "@/features/sidebar/ui/Sidebar";
 import { useSidebar } from "@/features/sidebar/ui/useSidebar";
@@ -62,8 +61,6 @@ export function App() {
     if (bottomPanel.open && bottomPanel.maximized) bottomPanel.toggleMaximized();
   });
   useCommandHandler(historySteps, navigation.step);
-  // チャットを開く場所（ボードと分けた「チャット」タブ / ボードの右のパネル）
-  const [chatPlacement] = useChatPlacement();
   // プロジェクトの画面（チャット・新しいチャットもその中に出す）では、右上のレイアウトの開閉を見出しの行の出し方に合わせる
   const [projectHeaderMode] = useProjectHeaderMode();
   const showsProjectPage = route.name === "project" || route.name === "chat" || route.name === "newChat";
@@ -84,14 +81,11 @@ export function App() {
         <div className={`main-column ${bottomPanel.open && bottomPanel.maximized ? "bottom-maximized" : ""}`}>
         <main className="main">
           {showsProjectPage ? (
-            // チャット・新しいチャットはプロジェクトのボードの右側のパネルで開く（同じ要素のままなので、開いているタブは残る）
+            // チャット・新しいチャットはプロジェクトの「チャット」タブで開く（同じ要素のままなので、開いているタブは残る）
             <ProjectPage
               id={route.name === "project" ? route.id : route.projectId}
-              tab={route.name === "project" ? route.tab : boardTabOf(chatPlacement)}
+              tab={route.name === "project" ? route.tab : "chats"}
               focus={route.name === "project" ? undefined : route}
-              openFile={route.name === "project" ? route.file : undefined}
-              openNote={route.name === "project" ? route.note : undefined}
-              openNoteLine={route.name === "project" ? route.noteLine : undefined}
             />
           ) : route.name === "allNotes" ? (
             <AllNotesPage />

@@ -1,13 +1,13 @@
 # ノート（`features/notes`）
 
-プロジェクトの「ノート」タブと、チャットからノートを作る・開く・足す口、共通のノート（`core/CLAUDE.md`）。ノートはプロジェクトの外のフォルダの Markdown と HTML（種類は拡張子 `noteKindOf`。DB に入れない）。
+右サイドバーの「ノート」と、チャットからノートを作る・開く・足す口、共通のノート（`core/CLAUDE.md`）。ノートはプロジェクトの外のフォルダの Markdown と HTML（種類は拡張子 `noteKindOf`。DB に入れない）。
 
 ## 地図
 
 | ファイル | 中身 |
 |---|---|
 | `core/service.ts`・`noteDir.ts`・`noteAi.ts`・`noteChat.ts`・`noteWatcher.ts` | 一覧・読み書き・移動・ゴミ箱・場所（書く前に `ensureNoteDir`）・AI・チャット・外の変更 |
-| `ui/tree/` | ノートのタブ `NoteTab`・欄 `NoteSection`・木 `NoteTree`・操作 `useNoteActions`（画面の決まりは `ui/CLAUDE.md`） |
+| `ui/tree/` | ノートの画面 `NoteTab`・欄 `NoteSection`・木 `NoteTree`・操作 `useNoteActions`（画面の決まりは `ui/CLAUDE.md`） |
 | `ui/document/` | 開いたノート `NoteView`・編集 `NoteEditor`（CodeMirror）・保存 `useNoteDocument`・HTML のページ `HtmlNotePage`。表示の決まりは `ui/document/CLAUDE.md` |
 | `ui/chat/`・`ui/links/` | ノートのチャット `NoteChat`・チャットの文をノートにする `addToNote.ts`・ノートを足す `attachNote.ts`（開き方は `ui/openNote.ts`） |
 

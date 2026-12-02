@@ -9,7 +9,7 @@ import type { GitHubListFilter } from "@shared/github/types";
 const ITEM_URL = /^https:\/\/([^/?#]+)\/([^/?#]+\/[^/?#]+)\/(issues|pull)\/(\d+)(?:[/?#].*)?$/i;
 
 /**
- * リンク先が、いま見ているリポジトリ（host のホストの repo。「持ち主/名前」）の issue・PR なら、その種類と番号（Kickoff の GitHub タブで開く）。
+ * リンク先が、いま見ているリポジトリ（host のホストの repo。「持ち主/名前」）の issue・PR なら、その種類と番号（Kickoff の GitHub の画面で開く）。
  * ほかのホスト・リポジトリ・issue / PR でないページ（コミット・ファイル・ユーザーなど）は null（外のブラウザで開く）
  */
 export function githubItemRef(href: string, repo: string, host: string = GITHUB_DEFAULT_HOST): Pick<GitHubLink, "kind" | "number"> | null {

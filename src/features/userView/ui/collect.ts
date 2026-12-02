@@ -1,5 +1,5 @@
 // このウィンドウで利用者が見ているもの（AI の get_user_view）を集める:
-// 見ているプロジェクト・プロジェクトのタブ・画面に出ている欄（パネル）のペインごとの前のタブ・チャットの画面の右の欄に開いているもの。
+// 見ているプロジェクト・真ん中のボード・右サイドバーで見ている画面・画面に出ている欄（パネル）のペインごとの前のタブ・チャットの画面の右の欄に開いているもの。
 // タブの中身の説明は種類の持ち主が userViewTabs に出す（points.ts。エディタのカーソル・ノートで選んでいる文は viewDetails.ts から読む）
 import type { UserView, UserViewPane, UserViewTab } from "@shared/userView/types";
 import { knownChat } from "@/features/chat/ui";
@@ -7,22 +7,7 @@ import { allPanels, isPanelMounted, kindOf, leavesOf, parsePanelKey, surfaceOf, 
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { editorView, projectViewTab, userViewPopouts, userViewTabs } from "./points";
-
-/** プロジェクトのタブの名前（中身はパネル・設定から読むものを除く） */
-const PROJECT_TAB_LABELS: Readonly<Record<string, string>> = {
-  board: "ボード",
-  chats: "チャット",
-  files: "ファイル",
-  search: "検索",
-  changes: "変更（ソース管理）",
-  history: "履歴",
-  notes: "ノート",
-  db: "DB",
-  github: "GitHub",
-  docker: "Docker",
-  ci: "CI",
-  trash: "ゴミ箱",
-};
+import { projectViewOf, shownSideView } from "@/features/projects/ui";
 
 /** パネルのタブ 1 つの中身（種類の持ち主が userViewTabs に出した説明。なければ種類の名前の画面: プロジェクトの画面と同じ CI・Docker・ゴミ箱・ファイル・検索・履歴） */
 function describePanelTab(tab: PanelTab): UserViewTab {
@@ -33,11 +18,16 @@ function describePanelTab(tab: PanelTab): UserViewTab {
   return { kind: "page", label: kind.label(tab), ...(projectId !== undefined ? { project_id: projectId } : {}) };
 }
 
-/** プロジェクトのタブのペイン（チャットのタブはパネルのペインで出すので省く。ファイル・ノートの中身はファイル・ノートのタブのペインで出す） */
-function projectTabPane(route: Route): UserViewPane | null {
-  if (route.name !== "project" || route.tab === "chats") return null;
-  const id = route.id;
-  return { area: "プロジェクトのタブ", tab: projectViewTab(route.tab, { projectId: id, surface: `project-${id}` }, PROJECT_TAB_LABELS[route.tab]) };
+/**
+ * プロジェクトの画面のペイン: 真ん中のボード（チャットはパネルのペインで出すので省く）と、右サイドバーで見ている画面（開いているときだけ。
+ * ブラウザ・ファイル・ノートの中身はそのタブのペインで出す。DB の説明の置き場所は右サイドバーの side-<プロジェクト>）
+ */
+function projectPanes(route: Route, panes: UserViewPane[]) {
+  const id = routeProjectId(route);
+  if (id === null) return;
+  if (route.name === "project" && route.tab === "board") panes.push({ area: "プロジェクトの画面", tab: projectViewTab("board", { projectId: id, surface: `project-${id}` }, "ボード") });
+  const side = shownSideView(id);
+  if (side !== null && side !== "browser") panes.push({ area: "右サイドバー", tab: projectViewTab(side, { projectId: id, surface: `side-${id}` }, projectViewOf(side)?.label ?? side) });
 }
 
 /** 画面に出ている欄（閉じた欄・裏のプロジェクトの欄は入れない）のペインごとの前のタブと、右の欄に開いているもの */
@@ -60,8 +50,7 @@ function panelPanes(panes: UserViewPane[], side: UserViewTab[]) {
 export function collectUserView(route: Route): UserView {
   const panes: UserViewPane[] = [];
   const side: UserViewTab[] = [];
-  const main = projectTabPane(route);
-  if (main) panes.push(main);
+  projectPanes(route, panes);
   panelPanes(panes, side);
   return { project_id: routeProjectId(route), panes, side };
 }

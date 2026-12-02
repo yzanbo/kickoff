@@ -1,4 +1,4 @@
-// GitHub タブの書き込み: コメント・閉じる / 開き直す・ラベル・issue の作成・PR のレビューの送信・
+// GitHub の画面の書き込み: コメント・閉じる / 開き直す・ラベル・issue の作成・PR のレビューの送信・
 // 行のスレッドへの返信と解決・マージ。どれもプロジェクトのアカウントで連携先に送る（GitHubService.within の中で呼ぶ）。
 // 断られたら GitHub の理由（保護ルール・権限など）を文にして 400（ghApi の send）
 import type { GitHubCreatedIssue, GitHubLabelsBody, GitHubMergeBody, GitHubMergeResult, GitHubNewIssueBody, GitHubReviewBody, GitHubStateBody, GitHubThreadResolveBody, GitHubLabel } from "@shared/github/types";

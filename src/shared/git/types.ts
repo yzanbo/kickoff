@@ -43,7 +43,7 @@ export interface GitDiff {
   truncated: boolean;
 }
 
-/** 差分の元の中身（GET /git/original。変更タブで差分から編集するとき、左に並べる。元にないファイルは空） */
+/** 差分の元の中身（GET /git/original。変更の画面で差分から編集するとき、左に並べる。元にないファイルは空） */
 export interface GitOriginal {
   content: string;
   /** バイナリのファイル（中身は出せない） */
@@ -123,7 +123,7 @@ export interface WorktreeRemovalInfo {
   pushed: boolean;
   /** リポジトリにリモートがあるか（なければプッシュの話はしない） */
   has_remote: boolean;
-  /** Docker タブの「DB で開く」でこのワークツリーの DB から作った DB クライアントの接続（消す確認の「この接続も消す」） */
+  /** Docker の画面の「DB で開く」でこのワークツリーの DB から作った DB クライアントの接続（消す確認の「この接続も消す」） */
   db_connections: { id: number; name: string }[];
 }
 

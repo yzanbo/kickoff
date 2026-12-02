@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { open } from "@/foundation/ui/navigation/open";
-import type { ReopenRoute } from "@/foundation/ui/navigation/router";
 import { panelKey } from "@/features/panel/ui";
 import { BoardColumnsToggle } from "./BoardColumnsToggle";
 import { BoardContext, useBoard, useBoardContextValue } from "./BoardContext";
@@ -26,34 +25,15 @@ import { boardCardIds, useBoardCards, useCardMenu } from "./useBoardCards";
 import { SelectionBar, useChatSelectionState, useChatBuckets } from "@/features/chatList/ui";
 import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { useChatRename, useChats } from "@/features/chat/ui";
-import { useProjects, useVisibleProjects, useChatPlacement } from "@/features/projects/ui";
-import { useBoardPanel, panelChats, useChatsTabLinks, useAllDrafts, type PlacedDraft } from "@/features/chatPanel/ui";
+import { useProjects, useVisibleProjects } from "@/features/projects/ui";
+import { useChatsTabLinks, useAllDrafts, type PlacedDraft } from "@/features/chatPanel/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 
-/**
- * プロジェクトのカンバン。チャットを開く先は設定の「チャットの置き方」で決まる: ボードと分ける（初め）なら、カードを押すと「チャット」タブへ移って開く。
- * ボードの右で開くなら、右側から出てくるパネルで開き、URL もそのチャットにする（サイドバー・検索などから開いたチャット・新しいチャット（focus）もパネルで開く）
- */
-export function KanbanBoard({ projectId, focus }: { projectId: number; focus?: ReopenRoute }) {
-  const [placement] = useChatPlacement();
-  return placement === "together" ? <KanbanWithPanel projectId={projectId} focus={focus} /> : <KanbanApart projectId={projectId} />;
-}
-
-/** ボードの右のパネルで開くカンバン */
-function KanbanWithPanel({ projectId, focus }: { projectId: number; focus?: ReopenRoute }) {
-  // カードの右クリックメニュー（開いている間はパネルを Esc で閉じない: メニューの開いている間の Esc は usePanelShortcuts が見送る）
-  const menu = useCardMenu();
-  // 右側から出てくるパネル（チャット・新しいチャット・ブラウザのタブ。チャットのタブはサイドバーの一覧にそろえる）と、
-  // まだ送っていない新しいチャット（右のパネル・プロジェクトのチャット欄で書いている途中。いちばん左の「下書き」の列に出す）
-  const chats = panelChats(useBoardPanel({ projectId, focus }));
-  return <KanbanView projectId={projectId} menu={menu} rightPanel={chats.rightPanel} onOpen={chats.open} drafts={chats.drafts} />;
-}
-
-/** チャットタブへ移って開くカンバン */
-function KanbanApart({ projectId }: { projectId: number }) {
+/** プロジェクトのカンバン。カードを押すと「チャット」タブへ移って開く */
+export function KanbanBoard({ projectId }: { projectId: number }) {
   const menu = useCardMenu();
   const chats = useChatsTabLinks(projectId);
-  return <KanbanView projectId={projectId} menu={menu} rightPanel={chats.rightPanel} onOpen={chats.open} drafts={chats.drafts} />;
+  return <KanbanView projectId={projectId} menu={menu} onOpen={chats.open} drafts={chats.drafts} />;
 }
 
 /**
@@ -77,8 +57,6 @@ interface ViewProps {
   /** プロジェクトのボード（なければ全プロジェクトのボード。カード・下書きにプロジェクトのバッジを付ける） */
   projectId?: number;
   menu: ReturnType<typeof useCardMenu>;
-  /** 右のパネル（プロジェクトのボードだけ） */
-  rightPanel?: ReturnType<typeof useBoardPanel>;
   /** カード・行・右クリックの「開く」 */
   onOpen: (chat: Chat) => void;
   /** いちばん左の「下書き」の列に出す下書き（全プロジェクトのボードでは、出しているプロジェクトのものだけに絞る） */
@@ -96,7 +74,7 @@ function KanbanView(props: ViewProps) {
 }
 
 /** カンバンの中身。列（作業中・回答待ち・未読・既読）は AI の状態から自動で決まり、人は動かさない（boardColumnOf）。カードの点はより細かい状態（順番待ち・エラーなど） */
-function KanbanContent({ projectId, menu, rightPanel, onOpen, drafts: allDrafts }: ViewProps) {
+function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps) {
   const { kind, view: state, patch, layout } = useBoard();
   const allProjects = kind === "all";
   // 全プロジェクトのボードに出すプロジェクト: しまった（アーカイブした）ものを除いたサイドバーの並び。サイドバーの「タグ」で絞り込んでいれば、合うものだけ
@@ -147,7 +125,6 @@ function KanbanContent({ projectId, menu, rightPanel, onOpen, drafts: allDrafts 
    * 乗せるとどのプロジェクトへ移って開くかを出す
    */
   const cards = useBoardCards({
-    panel: rightPanel?.panel,
     rename,
     menu,
     onOpen,
@@ -172,8 +149,8 @@ function KanbanContent({ projectId, menu, rightPanel, onOpen, drafts: allDrafts 
     sort: compare,
   });
   /**
-   * 段・アーカイブ済みのまとまりの開閉を覚える場所（ボードごと。列・段はまとまりのキーで分ける。チャットの置き方を変えても、
-   * 全プロジェクトのボードも、パネルがあったときと同じ名前のまま）
+   * 段・アーカイブ済みのまとまりの開閉を覚える場所（ボードごと。列・段はまとまりのキーで分ける。覚えた開閉を消さないよう、
+   * ボードがパネルを持っていたときと同じ名前のまま）
    */
   const foldPlace = `board:${panelKey("kanban", projectId ?? "all")}`;
   // ボードを開いた直後（見え方を変えた・チャットが届いたときも）は画面に入る数のカードだけを描き、最初の描画のあとに残りを描く
@@ -212,12 +189,11 @@ function KanbanContent({ projectId, menu, rightPanel, onOpen, drafts: allDrafts 
           {!feed && <SortMenuButton sort={sort} onSort={setSort} />}
         </>
       }
-      panel={rightPanel?.panel}
     />
   );
 
   return (
-    <BoardShell views={<SavedViewTabs />} header={header} error={error ?? loadError ?? (feed ? feedData.error : undefined)} rightPanel={rightPanel} menu={menu} onOpenChat={onOpen} rename={rename} onError={setError} after={selectionBar}>
+    <BoardShell views={<SavedViewTabs />} header={header} error={error ?? loadError ?? (feed ? feedData.error : undefined)} menu={menu} onOpenChat={onOpen} rename={rename} onError={setError} after={selectionBar}>
       <RowBudgetScope value={rowBudget}>
       {!loaded ? (
         <p className="muted small board-loading">読み込み中…</p>

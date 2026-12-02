@@ -107,7 +107,7 @@ export interface ChatPatch {
   archived?: boolean;
 }
 
-/** GitHub の issue と PR の種類（チャットの結び付き・GitHub タブの一覧の切り替え） */
+/** GitHub の issue と PR の種類（チャットの結び付き・GitHub の画面の一覧の切り替え） */
 export const GITHUB_KINDS = ["issue", "pr"] as const;
 export type GitHubKind = (typeof GITHUB_KINDS)[number];
 export const GITHUB_KIND_LABELS: Record<GitHubKind, string> = { issue: "issue", pr: "PR" };

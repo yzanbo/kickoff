@@ -5,9 +5,9 @@ import { DEFAULT_GITHUB_FILTERS, parseGitHubFilters } from "./githubFilters";
 import { EMPTY_REVIEW_DRAFT, isEmptyReviewDraft, parseReviewDraft } from "./githubReviewDraft";
 
 export const storage = defineSettings("github", {
-  /** GitHub タブで開いている issue・PR（プロジェクトごと。「issue:12」「pr:5」の形。プロジェクトのタブと右の欄で同じ値） */
+  /** GitHub の画面で開いている issue・PR（プロジェクトごと。「issue:12」「pr:5」の形。右サイドバーとチャットの右の欄で同じ値） */
   selected: family(text(), { ids: true }),
-  /** GitHub タブの一覧の絞り込み（プロジェクトごと。issue と PR で別々に、いま見ている種類も） */
+  /** GitHub の画面の一覧の絞り込み（プロジェクトごと。issue と PR で別々に、いま見ている種類も） */
   filters: family(json(parseGitHubFilters, DEFAULT_GITHUB_FILTERS), { ids: true }),
   /** PR のマージで前回選んだ方式（プロジェクトごと。確認の初めの選択） */
   mergeMethod: family(choice(GITHUB_MERGE_METHODS, "merge"), { ids: true }),
@@ -21,17 +21,17 @@ export const storage = defineSettings("github", {
   /** プロジェクトごとの、新しい issue の題名と本文の書きかけ（作った・やめた・プロジェクトを消したら消す。NewIssueDialog.tsx） */
   newIssueTitle: family(text(), { ids: true }),
   newIssueBody: family(text(), { ids: true }),
-  /** GitHub タブの左の一覧の幅（どのプロジェクトでも同じ） */
+  /** GitHub の画面の左の一覧の幅（どのプロジェクトでも同じ） */
   listWidth: number(380),
-  /** GitHub タブの左の一覧を隠しているか（どのプロジェクトでも同じ。一覧と中身を切り替える狭い所では効かない） */
+  /** GitHub の画面の左の一覧を隠しているか（どのプロジェクトでも同じ。一覧と中身を切り替える狭い所では効かない） */
   listHidden: flag(false),
-  /** GitHub タブの PR の「変更」の左のファイルの木を閉じているか（初めは出す）と、その幅（どのプロジェクトでも同じ） */
+  /** GitHub の画面の PR の「変更」の左のファイルの木を閉じているか（初めは出す）と、その幅（どのプロジェクトでも同じ） */
   filesTreeHidden: flag(),
   filesWidth: number(240),
-  /** CI のタブで開いている実行（プロジェクトごと。「43377548818」、ジョブも指すなら「43377548818:12345」） */
+  /** CI の画面で開いている実行（プロジェクトごと。「43377548818」、ジョブも指すなら「43377548818:12345」） */
   ciSelected: family(text(), { ids: true }),
-  /** CI のタブの左の一覧の幅（どのプロジェクトでも同じ） */
+  /** CI の画面の左の一覧の幅（どのプロジェクトでも同じ） */
   ciListWidth: number(380),
-  /** CI のタブの左の一覧を隠しているか（どのプロジェクトでも同じ。一覧と中身を切り替える狭い所では効かない） */
+  /** CI の画面の左の一覧を隠しているか（どのプロジェクトでも同じ。一覧と中身を切り替える狭い所では効かない） */
   ciListHidden: flag(false),
 });

@@ -6,7 +6,7 @@ import { client } from "@/foundation/ui/api/client";
 const docker = client(dockerContract);
 const at = (projectId: number) => ({ params: { projectId } });
 
-/** Docker タブ（プロジェクトの compose の一覧・操作。この Mac のアプリの中だけ） */
+/** Docker の画面（プロジェクトの compose の一覧・操作。この Mac のアプリの中だけ） */
 export const dockerApi = {
   /** 一覧（refresh = 覚えた compose の設定を捨てて取り直す ［↻］） */
   dockerList: (projectId: number, refresh = false) => docker("GET /api/projects/:projectId/docker", { ...at(projectId), query: refresh ? { refresh: "1" } : {} }),

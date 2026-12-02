@@ -1,4 +1,4 @@
-// GitHub タブ（プロジェクトの連携先のリポジトリの issue・PR を読む）の形。中身は DB に持たず、開くたびに GitHub に聞く
+// GitHub の画面（プロジェクトの連携先のリポジトリの issue・PR を読む）の形。中身は DB に持たず、開くたびに GitHub に聞く
 import type { CiState } from "./ciTypes";
 import type { GitHubKind } from "@shared/chat/types";
 
@@ -91,7 +91,7 @@ export interface GitHubItemPage {
   fetched_at: string;
 }
 
-/** 連携の状態（GitHub タブの頭。使えなければ reason に直し方） */
+/** 連携の状態（GitHub の画面の頭。使えなければ reason に直し方） */
 export interface GitHubConnection {
   /** 連携先のホスト（github.com など。GitHub の remote がなければ null） */
   host: string | null;

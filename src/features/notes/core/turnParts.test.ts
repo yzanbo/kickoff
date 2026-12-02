@@ -7,9 +7,9 @@ import { makeProject } from "@shared/projects/testing";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { noteSection, noteTurnParts } from "./turnParts";
 
-test("ノート: どのチャットでも「ノート」が「ノート」タブのノート（フォルダ）のことだと伝え、ノートのチャットはどのノートの横かを伝える", () => {
+test("ノート: どのチャットでも「ノート」が右サイドバーの「ノート」のノート（フォルダ）のことだと伝え、ノートのチャットはどのノートの横かを伝える", () => {
   const plain = noteSection({ dir: "/tmp/notes/a", file: null, commonDir: null }).lines.join("\n");
-  assert.ok(plain.includes("利用者が「ノート」と言ったら、Kickoff の「ノート」タブのノートのことです"));
+  assert.ok(plain.includes("利用者が「ノート」と言ったら、Kickoff の右サイドバーの「ノート」のノートのことです"));
   assert.ok(plain.includes("ノートフォルダ `/tmp/notes/a`"));
   assert.ok(!plain.includes("の横で話しています"));
   const noteChat = noteSection({ dir: "/tmp/notes/a", file: "/tmp/notes/a/x.md", commonDir: null });

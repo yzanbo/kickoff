@@ -86,7 +86,7 @@ export function createConnections({ store, client, vault, targets }: DbServicePa
     /** 選んだ案を作る（パスワードは見つけた所から読み直す。Kickoff 自身の DB は断る） */
     async importConnections(project: Project, items: DbImportBody["items"]) {
       const found = new Map((await scanImports(project)).map((f) => [f.key, f]));
-      // Docker タブの「DB で開く」の案（docker:…）は、compose に聞き直して作る（ワークツリーの DB なら、そのワークツリーを覚える）
+      // Docker の画面の「DB で開く」の案（docker:…）は、compose に聞き直して作る（ワークツリーの DB なら、そのワークツリーを覚える）
       const worktreeOf = new Map<string, string | null>();
       for (const item of items) {
         const target = parseDockerDbKey(item.key);

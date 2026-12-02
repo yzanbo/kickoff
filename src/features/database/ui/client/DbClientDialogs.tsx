@@ -12,7 +12,7 @@ import { DbFindPalette } from "./DbFindPalette";
 export type DbDialog =
   | { kind: "edit"; connection: DbConnection | null }
   | { kind: "copy" }
-  /** 取り込みの画面（Docker タブの「DB で開く」からは、その DB の案を選んだ形で） */
+  /** 取り込みの画面（Docker の画面の「DB で開く」からは、その DB の案を選んだ形で） */
   | { kind: "import"; preselect: DbImportCandidate | null }
   | { kind: "find" }
   | { kind: "failure"; failure: DbFailure }

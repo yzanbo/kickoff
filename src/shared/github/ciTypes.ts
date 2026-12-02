@@ -52,7 +52,7 @@ export interface CiExternalCheck {
   updated_at: string | null;
 }
 
-/** CI のタブの一覧 */
+/** CI の画面の一覧 */
 export interface CiRunList {
   runs: CiRun[];
   /** 見張っているブランチの先頭のコミットの、外の CI の成否 */

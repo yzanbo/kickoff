@@ -1,4 +1,3 @@
-import { cx } from "@/foundation/ui/lib/cx";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { StateCounts } from "@shared/chat/stateCounts";
 
@@ -18,15 +17,14 @@ export function stateCountsSummary(counts: StateCounts): string {
 
 /**
  * 状態ごとのチャット数を、置いた要素の角に小さな丸で重ねる（左上 = 作業中（青）・右上 = 未読（緑）・左下 = 回答待ち（オレンジ）。
- * 色はカンバンの列と同じ。0 のものは出さない）。サイドバーのプロジェクトの丸・プロジェクトの画面の左のボードのタブ・右のパネルのタブのまとまりの札で共通。
- * 置く要素は position: relative にする。丸の縁の色は、後ろの地に合わせて --corner-ring で変える（初めは --bg）。
- * inline: 角に重ねず、文の後ろに色付きの数を並べる（横並びのタブ）
+ * 色はカンバンの列と同じ。0 のものは出さない）。サイドバーのプロジェクトの丸・チャットのパネルのタブのまとまりの札で共通。
+ * 置く要素は position: relative にする。丸の縁の色は、後ろの地に合わせて --corner-ring で変える（初めは --bg）
  */
-export function StateCornerCounts({ counts, inline = false }: { counts: StateCounts; inline?: boolean }) {
+export function StateCornerCounts({ counts }: { counts: StateCounts }) {
   const shown = CORNERS.filter(([c]) => counts[c] > 0);
   if (shown.length === 0) return null;
   return (
-    <span className={cx("corner-counts", inline && "inline")}>
+    <span className="corner-counts">
       {shown.map(([c, cls]) => (
         <span key={c} className="corner-count" data-state={cls} aria-label={`${COLUMN_LOOKS[c].label} ${counts[c]} 件`}>
           {counts[c]}
