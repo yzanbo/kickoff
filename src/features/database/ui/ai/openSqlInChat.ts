@@ -2,7 +2,7 @@
 // （共通のチャットは右の欄に DB を出さないので、全 DB の共通の接続の DB クライアントで開く）
 import type { Chat } from "@shared/chat/types";
 import type { DbConnection } from "@shared/database/types";
-import { parsePopout } from "@/foundation/ui/navigation/popout";
+import { isPopoutWindow, parsePopout } from "@/foundation/ui/navigation/popout";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { openInRootSide, rootChatOf, knownChat } from "@/features/chat/ui";
 import { openNewSqlTab } from "@/features/database/ui/dbClientTabs";
@@ -21,7 +21,11 @@ import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
  * 開いているタブは localStorage に置くので、別ウィンドウの中からはタブだけ足して、開くのはメインのウィンドウに頼む
  */
 export function openSqlInChat(chat: Pick<Chat, "id" | "project_id" | "parent_chat_id" | "worktree_path">, connection: Pick<DbConnection, "id">, sql: string) {
-  if (isCommonProjectId(chat.project_id)) return void openSqlInAllDb(chat.project_id, connection.id, sql);
+  if (isCommonProjectId(chat.project_id)) {
+    // 別ウィンドウの中からは、メインのウィンドウに丸ごと頼む（保存していない表の変更を聞く登録簿と全 DB の画面はメインにある）
+    if (isPopoutWindow()) return postToMainWindow("open", { target: { kind: "databaseSql", chat: { id: chat.id, project_id: chat.project_id, parent_chat_id: chat.parent_chat_id, worktree_path: chat.worktree_path }, connectionId: connection.id, sql }, options: {} });
+    return void openSqlInAllDb(chat.project_id, connection.id, sql);
+  }
   const root = rootChatOf(chat, (id) => knownChat(id));
   addSqlTab(dbSurfaceKey({ kind: "chat", chatId: root.id }), connection.id, sql);
   const target = { chatId: root.id, projectId: chat.project_id, ...(chat.worktree_path ? { worktree: chat.worktree_path } : {}) };
@@ -38,7 +42,7 @@ function addSqlTab(surfaceKey: string, connectionId: number, sql: string) {
 }
 
 /**
- * 全 DB の画面で、共通の接続の新しい SQL のタブに sql を入れて開く（別ウィンドウの中からなら、画面の移動はメインのウィンドウが受ける）。
+ * 全 DB の画面で、共通の接続の新しい SQL のタブに sql を入れて開く（メインのウィンドウで流す）。
  * 全 DB でほかのプロジェクトの DB クライアントを開いていれば、裏の AI が開くときも保存していない表の変更を先に聞く（断られたらタブを足すだけ）
  */
 async function openSqlInAllDb(projectId: number, connectionId: number, sql: string) {
