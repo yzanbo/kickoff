@@ -15,6 +15,7 @@ export { SubagentActions } from "./SubagentActions";
 export { SubagentTellComposer } from "./SubagentTell";
 export { SubagentStatusText } from "./SubagentStatusText";
 export { NowLine, SubagentChildren, SubagentKind, SubagentLinkActions, SubagentTime, Summary } from "./SubagentHead";
+export { SubagentRunSpec } from "./SubagentRunSpec";
 export { SubagentPrompt, SubagentReport, SubagentSteps } from "./subagentBody";
 export { useSubagentScope } from "./useSubagentScope";
 export { SubagentsContext, type SubagentsView } from "./subagentsContext";

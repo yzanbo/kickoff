@@ -12,7 +12,8 @@ import { useActionButton, turnsApi, activityOf } from "@/features/chat/ui";
  * 止めると中断になり、そこから再開・やり直すができる）。
  * 止まった（失敗・中断）ものは戻すボタン。Kickoff からサブエージェントへは直接送れないので、
  * メインエージェントに頼む: 再開 = SendMessage で止まったところから続ける / やり直す = 同じ依頼で新しく立ち上げ直す。
- * メインエージェントが作業中なら止めずに伝え、作業中でなければすぐ送る（tell の API が決める）
+ * メインエージェントが作業中なら止めずに伝え、作業中でなければすぐ送る（tell の API が決める）。
+ * 状態ごとに「いまやること」を 1 つだけ目立たせる（届かなかった報告 = 報告をいま渡す / 止まった = 再開）
  */
 export function SubagentActions({
   chatId,
@@ -40,7 +41,7 @@ export function SubagentActions({
       <span className={cx("subagent-recovery", className)}>
         <button
           type="button"
-          className="btn"
+          className="btn btn-primary"
           title="次の指示を待たずに、届いていなかった報告をメインエージェントにいま渡します（渡さなくても、次に送る指示に自動で添えます）"
           disabled={action.pending("report")}
           onClick={(e) => {
@@ -97,7 +98,7 @@ export function SubagentActions({
   return (
     <span className={cx("subagent-recovery", className)}>
       {entry.agentId && (
-        <button type="button" className="btn" title="止まったところから続けるよう、メインエージェントに頼みます" disabled={action.pending("resume")} onClick={resume}>
+        <button type="button" className="btn btn-primary" title="止まったところから続けるよう、メインエージェントに頼みます" disabled={action.pending("resume")} onClick={resume}>
           <Play size={12} aria-hidden />
           再開
         </button>

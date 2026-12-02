@@ -16,7 +16,7 @@ import { agentHueStyle } from "@/features/subagents/ui/model/agentHues";
 import { SubagentRunSpec } from "./SubagentRunSpec";
 import { SubagentStatusText } from "./SubagentStatusText";
 import { useSubagentsView, type SubagentsView } from "./subagentsContext";
-import { childrenOf, pathOf } from "@/features/subagents/ui/model/subagentTree";
+import { pathOf } from "@/features/subagents/ui/model/subagentTree";
 import { NowLine, SubagentChildRows, SubagentKind, SubagentLinkActions, SubagentTime, Summary } from "./SubagentHead";
 import { SubagentPrompt, SubagentReport, SubagentSteps } from "./subagentBody";
 import { useSubagentScope } from "./useSubagentScope";
@@ -108,7 +108,7 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
           <SubagentTime entry={entry} />
         </div>
         <div className="subagent-card-now">
-          {running ? <NowLine entry={entry} view={view} rel={rel} /> : <Summary entry={entry} childCount={childrenOf(view.tree, key).length} />}
+          {running ? <NowLine entry={entry} view={view} rel={rel} /> : <Summary entry={entry} view={view} />}
           <span className="subagent-card-actions">
             <SubagentActions chatId={view.chatId} entry={entry} busy={view.busy} onOpen={(k) => nav?.open(k)} />
             {/* 流れの中での開閉は左の ＞。設定が右の欄のときは、上の 2 行を押せば右の欄に開くので出さない */}

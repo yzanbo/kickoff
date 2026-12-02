@@ -141,8 +141,13 @@
     text-overflow: ellipsis;
   }
 
-  .subagent-card-count {
-    flex: none;
+  /* 終わったものの 2 行目（報告の書き出し・止まった理由。1 行に切る） */
+
+  .subagent-card-report {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
   }
 
   .subagent-card-actions {
