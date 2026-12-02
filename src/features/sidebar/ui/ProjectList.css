@@ -40,10 +40,12 @@
    * そのぶん右の余白を減らして、見た目の右の余白は --gutter のままにする
    */
 
+  /* 一覧のページ: まわりは --gutter。右はスクロールバー（--scrollbar-w）の場所をいつも空ける（--gutter より太い分は 0 に丸まる） */
+
   .workspace-page {
     flex: 0 0 100%;
     min-width: 0;
-    padding: 4px calc(var(--gutter) - var(--scrollbar-w)) 8px var(--gutter);
+    padding: var(--gutter) calc(var(--gutter) - var(--scrollbar-w)) var(--gutter) var(--gutter);
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
@@ -57,7 +59,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    margin-bottom: 8px;
+    margin-bottom: var(--gutter);
     padding: 6px 4px 6px 4px;
     border: 1px solid transparent;
     border-radius: var(--radius);
@@ -205,26 +207,36 @@
     flex-direction: column;
   }
 
+  /*
+   * 縦スライド（ページを縦に積む）では、スクロールバーの --gutter より太い分だけ右へはみ出させ、中身の右も --gutter にする（つまみは真ん中の 4px で、
+   * はみ出す右の 2px は透明の余白。囲いの線の内側で切れる）。横スライドはページを横に並べるので、はみ出させるとページの位置がずれる
+   */
+
   .workspaces.rail .workspace-page {
     flex: 0 0 100%;
     min-height: 0;
+    margin-right: calc(var(--gutter) - var(--scrollbar-w));
   }
 
   .workspaces.rail .workspace-switcher {
     flex-direction: column;
-    /* 丸（28px）の左右に、角の件数（はみ出し 6px）と選んだときの拡大の分を空ける */
-    width: 52px;
+    /*
+     * 丸（28px）のまわりは、ほかの囲いの中と同じ --gutter（囲いの線からも、右の境目の線からも）。角の件数のはみ出し（6px）と
+     * 選んだときの少しの拡大は、その --gutter の中に収まる。幅は丸 ＋ 左右の --gutter ＋ 右の線 1px
+     */
+    width: calc(28px + 2 * var(--gutter) + 1px);
     height: auto;
-    padding: 6px 0;
+    padding: 0;
     border-top: none;
     border-right: 1px solid var(--border);
   }
 
   .workspaces.rail .workspace-dots {
     flex-direction: column;
-    /* 帯の幅いっぱいに広げ、角の件数が切れないよう左右も空ける */
+    /* 帯の幅いっぱいに広げ、上と左右と丸どうしの間を --gutter 空ける（角の件数（はみ出し 6px まで）が切れない・上の丸に重ならないよう、空けた中に置く） */
     align-self: stretch;
-    padding: 8px 6px;
+    gap: var(--gutter);
+    padding: var(--gutter);
     justify-content: flex-start;
     align-items: center;
     overflow-x: hidden;

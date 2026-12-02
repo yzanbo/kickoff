@@ -194,15 +194,17 @@
 
   /* 下の区切りの線は、上の「新しいチャット」などの行の下の線と同じく端から端まで引く（中身は左右 --gutter の内側） */
 
+  /* 線のすぐ下から一覧（縦スライドなら丸の列の右の境目の線も）を始める。一覧の上の空きは一覧のほうの --gutter */
+
   .waiting-inbox.top {
-    margin-bottom: 8px;
-    padding: 0 var(--gutter) 6px;
+    padding: 0 var(--gutter) var(--gutter);
     border-bottom: 1px solid var(--border);
   }
 
-  /* 縦並びの一覧の中ではスクロールバーの場所を空けているので、そのぶん右を減らす */
+  /* 縦並びの一覧の中ではスクロールバーの場所を空けているので、そのぶん右を減らす。下の一覧とは --gutter 空ける */
 
   .workspace-stack > .waiting-inbox.top {
+    margin-bottom: var(--gutter);
     padding-right: calc(var(--gutter) - var(--scrollbar-w));
   }
 

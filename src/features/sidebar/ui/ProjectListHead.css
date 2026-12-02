@@ -6,7 +6,7 @@
     display: grid;
     flex: none;
     gap: 3px;
-    padding: 4px var(--gutter) 2px;
+    padding: var(--gutter) var(--gutter) 2px;
   }
 
   /* ビューのタブ・すべて閉じる / 開く・要対応の数・⚙ を 1 行に */
