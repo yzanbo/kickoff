@@ -6,6 +6,7 @@ import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
 import type { NoteAiPlanBody, NoteChatBody, NoteCreateBody, NoteFromChatBody, NoteMoveBody, NoteWriteBody } from "@shared/notes/api";
 import { noteKindOf } from "@shared/notes/kinds";
+import { noteFileKindOf } from "@shared/notes/fileKinds";
 import { areaOrNotes, HIDE_NOTE_CHATS, NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -16,7 +17,7 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { assetResponse, decodeSegments } from "@/foundation/core/http/assets";
 import { streamFileResponse } from "@/foundation/core/http/fileStream";
 import { CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "@/features/chat/core/index";
-import { flag, folderPath, optionalId, repoPath } from "@/foundation/core/http/zodParts";
+import { flag, folderPath, formFields, optionalId, repoPath } from "@/foundation/core/http/zodParts";
 import type { CommonNotes } from "@/features/notes/core/commonNotes";
 import type { NoteDirs } from "@/features/notes/core/noteDir";
 import type { NoteService } from "@/features/notes/core/service";
@@ -58,6 +59,19 @@ const fromChatSchema = z.object({
 const aiPlanSchema = z.object({ instruction: z.string().trim().min(1).max(2000).nullable() }) satisfies z.ZodType<NoteAiPlanBody>;
 /** ノートのチャットの最初の指示（どのノートについてのチャットか） */
 const noteChatSchema = z.object({ ...messageShape, path: repoPath, area }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<NoteChatBody, unknown>;
+/** バイナリの保存のクエリ（base_hash は開いたときの中身の SHA-1。省けば上書き） */
+const binaryQuery = z.object({ path: repoPath, base_hash: z.string().max(100).optional(), area });
+/** zip の頭の 4 バイト（xlsx は zip。違う形のバイトで Excel のファイルを壊さない） */
+const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
+
+/** 画面が作った Excel のファイルのバイト（multipart の file） */
+async function xlsxBytesOf(path: string, file: unknown): Promise<Uint8Array> {
+  if (noteFileKindOf(path) !== "xlsx") throw new Invalid("ここで保存できるのは Excel（.xlsx）のファイルだけです");
+  if (!(file instanceof File)) throw new Invalid("ファイルの中身がありません");
+  const data = new Uint8Array(await file.arrayBuffer());
+  if (!ZIP_MAGIC.every((b, i) => data[i] === b)) throw new Invalid("Excel のファイルの形ではありません");
+  return data;
+}
 /** * は受け口が URL の生のパスから読む（Hono が解いたあとの形だと %2F・%25 を取り違える） */
 const rawRest: Param<string> = { parse: (raw) => raw };
 /** ファイルを返す口が受ける Hono の Context */
@@ -123,6 +137,12 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
     "GET /api/projects/:projectId/note/raw/*": rawFile("notes"),
     "GET /api/projects/:projectId/note/ai-hidden/raw/*": rawFile("ai_hidden"),
     "PUT /api/projects/:projectId/note": { body: writeSchema, run: ({ projectId: project, body }) => notes.write(project, body.path, body.content, body.base_hash, body.area) },
+    // 大きさは /api/* の本文の上限（http/app.ts の MAX_BODY_BYTES）まで。画面が中で描く Excel は 50 MB までなので足りる
+    "PUT /api/projects/:projectId/note/binary": {
+      body: formFields,
+      query: binaryQuery,
+      run: async ({ projectId: project, body, query }) => notes.writeBinary(project, query.path, await xlsxBytesOf(query.path, body.file), query.base_hash ?? null, query.area),
+    },
     "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area) },
     "POST /api/projects/:projectId/notes/move": {
       body: moveSchema,

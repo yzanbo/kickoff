@@ -1052,6 +1052,10 @@
     "device": "none"
   },
   {
+    "route": "PUT /api/projects/:projectId/note/binary",
+    "device": "full"
+  },
+  {
     "route": "PUT /api/projects/:projectId/repo-path",
     "device": "none"
   },

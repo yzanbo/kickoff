@@ -50,7 +50,7 @@ interface NoteServiceOptions {
   projects: Pick<ProjectStore, "get" | "list">;
   publish: (e: BusEvent) => void;
   /** Kickoff のゴミ箱（ノートを「ゴミ箱に入れる」と 3 日取っておき、元に戻せる） */
-  trashBin: Pick<TrashApi, "putPath">;
+  trashBin: Pick<TrashApi, "putPath" | "putCopy">;
   /** AI に見せないノートを使えない理由（使えるなら null。aiHiddenNotes.ts） */
   hiddenUnavailable(): AiHiddenNotesUnavailable | null;
 }
@@ -161,6 +161,18 @@ export class NoteService {
   /** ノートを保存する（開いたときの指紋 baseHash といまの中身が違えば 409。null なら上書き。隠しファイルは見るだけなので 400） */
   async write(project: Project, file: string, content: string, baseHash: string | null, area: NoteArea = "notes"): Promise<SavedFile> {
     const saved = await noteFiles(await this.existingDir(project, true, area)).write(file, content, baseHash);
+    this.changed(project, file, {}, area);
+    return saved;
+  }
+
+  /**
+   * バイナリのファイル（Excel）を保存する（指紋が違えば 409・隠しファイルは 400 は write と同じ）。書く前に元の写しを Kickoff のゴミ箱に控え、控えられなければ書かない
+   * （中で直した保存で、読めなかった部品が消えても戻せるように。AI に見せないノートは AI に渡さない置き場へ）。元のファイルの場所は変えない
+   */
+  async writeBinary(project: Project, file: string, data: Uint8Array, baseHash: string | null, area: NoteArea = "notes"): Promise<SavedFile> {
+    const kind = area === "ai_hidden" ? "ai_hidden_note" : "file";
+    const backup = (real: string) => this.opts.trashBin.putCopy(real, { projectId: project.id, kind, label: `${path.basename(file)}（保存する前の控え）`, details: { note: file } });
+    const saved = await noteFiles(await this.existingDir(project, true, area)).write(file, data, baseHash, { beforeWrite: backup });
     this.changed(project, file, {}, area);
     return saved;
   }

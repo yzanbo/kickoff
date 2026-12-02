@@ -50,6 +50,24 @@ test("読む・保存: 指紋が違えば Conflict（null なら確かめない�
   await assert.rejects(files.read("sub"), /ファイルではありません/);
 });
 
+test("バイトの保存: そのまま書く。beforeWrite は指紋を確かめたあと・書く前に実体のパスで呼び、投げたら書かない", async () => {
+  const { root, files } = setup();
+  const file = path.join(root, "bin");
+  fs.writeFileSync(file, Buffer.from([1, 0, 2]));
+  const seen: string[] = [];
+  const data = new Uint8Array([9, 0, 8]);
+  const record = async (real: string) => void seen.push(real);
+  // 指紋が違えば beforeWrite を呼ばない
+  await assert.rejects(files.write("bin", data, "違う指紋", { beforeWrite: record }), /ほかでファイルが変わりました/);
+  assert.deepEqual(seen, []);
+  await assert.rejects(files.write("bin", data, null, { beforeWrite: async () => { throw new Error("控えられない"); } }), /控えられない/);
+  assert.deepEqual(fs.readFileSync(file), Buffer.from([1, 0, 2]));
+  const saved = await files.write("bin", data, hashOf(Buffer.from([1, 0, 2])), { beforeWrite: record });
+  assert.equal(saved.hash, hashOf(data));
+  assert.deepEqual(seen, [fs.realpathSync(file)]);
+  assert.deepEqual(new Uint8Array(fs.readFileSync(file)), data);
+});
+
 test("作る: 途中のフォルダも作る・同じ名前は Conflict・使えない名前・途中のフォルダのリンクが外を指せば断る", async () => {
   const { root, outside, files } = setup();
   await files.create("new/deep/b.md", { dir: false, content: "b" });

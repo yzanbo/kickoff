@@ -26,8 +26,11 @@ export interface FolderFiles {
   exists(rel: string): Promise<boolean>;
   /** 中身（MAX_FILE_BYTES まで。NUL があればバイナリ） */
   read(rel: string): Promise<FileContent>;
-  /** いまあるファイルを保存する。baseHash（開いたときの指紋）といまの中身が違えば Conflict（null なら確かめない） */
-  write(rel: string, content: string, baseHash: string | null): Promise<SavedFile>;
+  /**
+   * いまあるファイルを保存する（文字は UTF-8、バイトはそのまま）。baseHash（開いたときの指紋）といまの中身が違えば Conflict（null なら確かめない）。
+   * beforeWrite は確かめたあと・書く前に、ファイルの実体のパスで呼ぶ（元を控えるなど。投げたら書かない）
+   */
+  write(rel: string, content: string | Uint8Array, baseHash: string | null, o?: { beforeWrite?: (real: string) => Promise<unknown> }): Promise<SavedFile>;
   /** 作る（途中のフォルダも作る。同じ名前があれば Conflict。いまある途中のフォルダのリンクが外を指せば Invalid） */
   create(rel: string, kind: { dir: boolean; content?: string }): Promise<void>;
   /** 同じフォルダの中で名前を変える（大文字・小文字だけの変更は許す）。変えたあとの相対パスを返す */
@@ -135,12 +138,13 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
         await handle.close();
       }
     },
-    async write(rel, content, baseHash) {
+    async write(rel, content, baseHash, o = {}) {
       checkDots(rel);
       const { real } = await fileOf(rel);
       // 開いたあとで、ほかで（エージェントなどが）変えていたら上書きしない（エージェントの作業を消さないため）
       if (baseHash !== null && hashOf(await fs.readFile(real)) !== baseHash) throw new Conflict("開いたあとで、ほかでファイルが変わりました");
-      const data = Buffer.from(content, "utf8");
+      await o.beforeWrite?.(real);
+      const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
       await fs.writeFile(real, data);
       return { hash: hashOf(data) };
     },

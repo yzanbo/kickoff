@@ -1,5 +1,5 @@
 // ノートの取り決め（受け口は src/features/notes/core/routes/notes.ts）。どれも端末（スマホ）にも開く。パスはノートのフォルダからの相対
-import { raw, route, type Contract } from "@shared/foundation/contract";
+import { form, raw, route, type Contract } from "@shared/foundation/contract";
 import type { Chat, NoteAttachment } from "@shared/chat/types";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import type { TrashedResult } from "@shared/trash/types";
@@ -37,6 +37,11 @@ export const notesContract = {
   "GET /api/projects/:projectId/note/ai-hidden/raw/*": raw(device),
   /** ノートを保存する（開いたときの指紋 base_hash といまの中身が違えば 409。null なら上書き） */
   "PUT /api/projects/:projectId/note": route<NoteWriteBody, SavedFile>(device),
+  /**
+   * Excel（.xlsx）のファイルを、画面が作ったバイトで保存する（multipart の file。zip の形でなければ 400）。書く前に元の写しを Kickoff のゴミ箱に控える（控えられなければ書かない）。
+   * base_hash は開いたときの中身の指紋（SHA-1。違えば 409。省けば上書き）。隠しファイル・ほかの種類は 400
+   */
+  "PUT /api/projects/:projectId/note/binary": form<SavedFile, PathQuery & AreaQuery & { base_hash?: string }>(device),
   /** 新しいノート・フォルダ（同じ名前があれば 409。途中のフォルダも作る） */
   "POST /api/projects/:projectId/notes": route<NoteCreateBody, NoteRef>({ ...device, status: 201 }),
   /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409）。to_project_id でほかの欄へ（ノートのチャットごと。作業中なら 409）。to_area で同じプロジェクトの置き場の間へ */

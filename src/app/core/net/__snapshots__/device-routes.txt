@@ -56,4 +56,5 @@ POST /api/uploads device
 PUT /api/chats/:chatId/queue/editing device
 PUT /api/devices/self/push deviceRead
 PUT /api/projects/:projectId/note device
+PUT /api/projects/:projectId/note/binary device
 PUT /api/viewing deviceRead
