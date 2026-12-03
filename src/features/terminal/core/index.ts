@@ -36,7 +36,10 @@ export function createTerminal(
   const port: WorktreeTerminalsPort = {
     in: (dir, projectId) => inside(dir, projectId).map((t) => ({ title: t.title, command: t.command })),
     stop: (dir) => {
-      for (const t of inside(dir, null)) terminals.stop(t.key, "[ワークツリーを消したので止めました]");
+      const keys = inside(dir, null).map((t) => t.key);
+      for (const key of keys) terminals.stop(key, "[ワークツリーを消したので止めました]");
+      // 止めたシェルのタブは画面からも閉じる（確認の言葉が「閉じる」なので。どの窓のタブも・AI の後始末で止めたものも）
+      if (keys.length > 0) k.bus.publish({ type: "terminals_stopped", keys });
     },
   };
   deps.workplaceMove.provideRunningTerminals(port);

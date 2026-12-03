@@ -44,6 +44,7 @@ const SSE_TYPES = {
   child_handoff_due: true,
   open_view: true,
   chat_draft: true,
+  terminals_stopped: true,
   ports_changed: true,
   pairing: true,
   devices: true,

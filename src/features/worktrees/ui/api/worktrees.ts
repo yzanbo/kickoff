@@ -2,6 +2,7 @@ import type { BranchSuggestions, WorktreePrNotice, WorktreeRemovalInfo } from "@
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
 import type { WorktreeRemoveResult } from "@shared/worktrees/contract";
+import type { WorktreeCleanups } from "@shared/worktrees/cleanup";
 import type { AllChanges } from "@shared/worktrees/types";
 import { request, withQuery } from "@/foundation/ui/api/http";
 
@@ -12,19 +13,28 @@ export const worktreesApi = {
   /**
    * ワークツリーを消す（force: コミットしていない変更があっても。deleteBranch: ブランチも消す = PR がマージされたあとの片付け。
    * downVolumes: Kickoff が組の名前を割り当てたワークツリーなら、そのコンテナとデータも消す。
-   * dropDbConnections: このワークツリーの DB から作った DB クライアントの接続も消す。pullMain: 消したあと本体を最新にする = 後片付けで。
+   * dropDbConnections: このワークツリーの DB から作った DB クライアントの接続も消す。closeTerminals: 中で開いている内蔵ターミナルも止める。pullMain: 消したあと本体を最新にする = 後片付けで。
    * windowId: 頼んだ窓 = 後片付けの知らせに載る）
    */
-  removeWorktree: (projectId: number, path: string, { force = false, deleteBranch = false, downVolumes = false, dropDbConnections = false, pullMain = false, windowId = null as string | null } = {}) =>
+  removeWorktree: (
+    projectId: number,
+    path: string,
+    { force = false, deleteBranch = false, downVolumes = false, dropDbConnections = false, closeTerminals = true, pullMain = false, windowId = null as string | null } = {},
+  ) =>
     request<WorktreeRemoveResult>("POST", `/api/projects/${projectId}/git/worktrees/remove`, {
       path,
       force,
       delete_branch: deleteBranch,
       down_volumes: downVolumes,
       drop_db_connections: dropDbConnections,
+      close_terminals: closeTerminals,
       pull_main: pullMain,
       window_id: windowId,
     }),
+  /** 動いている後片付けと、前の終了で打ち切ってできなかった後片付け（コアの routes/cleanups.ts） */
+  worktreeCleanups: () => request<WorktreeCleanups>("GET", "/api/worktree-cleanups"),
+  /** できなかった後片付けを知らせ終えた */
+  dismissCleanupLeftover: (leftoverId: string) => request<void>("DELETE", `/api/worktree-cleanups/leftovers/${encodeURIComponent(leftoverId)}`),
   /** ［AI で整える］: 覚えのないワークツリー（Kickoff の外で作ったものなど）なら手順を流し、そのワークツリーで「実行環境を整える（ブランチ）」のチャットを始める */
   setupWorktreeEnv: (projectId: number, path: string) => request<WorktreeEnvSetupResult>("POST", `/api/projects/${projectId}/git/worktrees/env-setup`, { path }),
   /** ワークツリーを消す前の確かめ（コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット） */

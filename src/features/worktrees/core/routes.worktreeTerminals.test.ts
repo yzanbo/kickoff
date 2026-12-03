@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 
@@ -32,10 +32,14 @@ test("消す前の確かめに、そのワークツリー（とその中）で�
   const { wt, dev, sub, main } = await withTerminals(ctx, "feat/term");
   const info = (await ctx.api("GET /api/projects/:projectId/git/worktrees/info", { params: { projectId: ctx.project.id }, query: { path: wt.path } })).body;
   assert.deepEqual(info.terminals, [{ title: "dev", command: "npm run dev" }, { title: "ターミナル", command: null }]);
+  const stopped: string[][] = [];
+  onTestFinished(ctx.bus.subscribe((e) => void (e.type === "terminals_stopped" && stopped.push([...e.keys].sort()))));
   const res = await remove(ctx, wt.path);
   assert.equal(res.status, 200);
   assert.deepEqual([dev.killed, sub.killed, main.killed], [true, true, false]);
   assert.deepEqual(await keysOf(ctx), ["main"]);
+  // 止めたシェルのキーを知らせる（画面はそのタブを閉じる）
+  assert.deepEqual(stopped, [["dev", "sub"]]);
 });
 
 test("閉じるを外すとターミナルは残る。消せなかったときも（閉じるを選んでいても）止めない", async () => {

@@ -7,7 +7,7 @@ const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => 
 
 test("消すときの注意: 変更・プッシュしていないコミット・このブランチにしかないコミットの 3 つ（失うものがなければ空）", () => {
   assert.deepEqual(removalNotes(info({ changes: 2, unpushed: 1, only_here: 3 }), { deleteBranch: true }), [
-    "コミットしていない変更が 2 ファイルあります。ワークツリーを消すとなくなります。",
+    "コミットしていない変更が 2 ファイルあります。ワークツリーと一緒にゴミ箱へ移ります（3 日は戻せます）。",
     "GitHub にプッシュしていないコミットが 1 件あります。",
     "このブランチにしかないコミットが 3 件あります。ブランチも消すと、これらのコミットもなくなります。",
   ]);

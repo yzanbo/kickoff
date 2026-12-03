@@ -37,14 +37,39 @@ export function dropConnectionsCheck(connections: { name: string }[]): RemovalCh
   };
 }
 
-/** 消す確認のチェックの並び（「コンテナとデータも消す」「この接続も消す」のうちあるもの）と、選んだ状態を API の項目に戻す口 */
-export function removalChecks(env: WorktreeEnv | null, connections: { name: string }[]) {
+/** 名前に添えるコマンドの例の数（多ければ「など」） */
+const TERMINAL_EXAMPLES = 2;
+
+/**
+ * 消す確認のチェック「開いているターミナル n 個も閉じる（npm run dev など）」（そのワークツリーの中で開いている内蔵ターミナル。なければ null）。
+ * フォルダはゴミ箱へ移るので、残すと中のサーバーがゴミ箱の中で動き続けてポートも使ったままになる。なので初めから選んでおく
+ */
+export function closeTerminalsCheck(terminals: { title: string; command: string | null }[]): RemovalCheck | null {
+  if (terminals.length === 0) return null;
+  const examples = [...new Set(terminals.map((t) => t.command ?? t.title))];
+  const shown = examples.slice(0, TERMINAL_EXAMPLES).join("・");
+  return {
+    label: `開いているターミナル ${terminals.length} 個も閉じる（${shown}${examples.length > TERMINAL_EXAMPLES ? " など" : ""}）`,
+    initial: true,
+    help: (checked) =>
+      checked
+        ? "中で動いているコマンド（開発サーバーなど）を止めて、タブを閉じます"
+        : "ターミナルは残ります（フォルダはゴミ箱へ移るので、中で動いているサーバーはゴミ箱の中で動き続け、ポートも使ったままになります）",
+  };
+}
+
+/** 消す確認のチェックの並び（「コンテナとデータも消す」「この接続も消す」「開いているターミナルも閉じる」のうちあるもの）と、選んだ状態を API の項目に戻す口 */
+export function removalChecks(env: WorktreeEnv | null, connections: { name: string }[], terminals: { title: string; command: string | null }[]) {
   const volumes = downVolumesCheck(env);
   const drop = dropConnectionsCheck(connections);
-  const checks = [volumes, drop].filter((c): c is RemovalCheck => c !== null);
+  const close = closeTerminalsCheck(terminals);
+  const checks = [volumes, drop, close].filter((c): c is RemovalCheck => c !== null);
+  const pick = (check: RemovalCheck | null, checked: boolean[], none: boolean) => (check ? (checked[checks.indexOf(check)] ?? false) : none);
   const read = (checked: boolean[]) => ({
-    downVolumes: volumes ? (checked[checks.indexOf(volumes)] ?? false) : false,
-    dropDbConnections: drop ? (checked[checks.indexOf(drop)] ?? false) : false,
+    downVolumes: pick(volumes, checked, false),
+    dropDbConnections: pick(drop, checked, false),
+    // 確かめたあとに開いたターミナルは、確認に出していなくても閉じる（コアの既定と同じ。残すとゴミ箱の中で動き続ける）
+    closeTerminals: pick(close, checked, true),
   });
   return { checks, read };
 }
