@@ -3,7 +3,7 @@ import type { DockerOutsideContainer } from "@shared/docker/types";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { allDockerApi } from "@/features/docker/ui/api/docker";
 import { DockerLogs, DockerLogView } from "@/features/docker/ui/DockerLogs";
-import type { DockerLogTarget } from "@/features/docker/ui/dockerLogView";
+import { handOffChats, type DockerLogTarget } from "@/features/docker/ui/dockerLogView";
 import { useDocker } from "@/features/docker/ui/useDocker";
 import { outsideLogWhere } from "./allDockerModel";
 import type { AllDockerLogs } from "./useAllDockerPage";
@@ -43,7 +43,7 @@ function OutsideLogs({ container: c, logs, commonId, onClose }: { container: Doc
     url: allDockerApi.logsUrl(c.id),
     before: (container, until) => allDockerApi.logsBefore(container, until),
     services: [{ name: c.name, containers: [c], oneoffs: [] }],
-    handOff: commonId === null ? null : { projectId: commonId, where: outsideLogWhere(c), chats: "共通のチャット" },
+    handOff: commonId === null ? null : { projectId: commonId, where: outsideLogWhere(c), chats: handOffChats(true) },
   };
   return <DockerLogView target={target} request={{ compose: c.id, chips: null, nonce: logs.nonce }} onClose={onClose} />;
 }

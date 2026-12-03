@@ -2,6 +2,7 @@ import "./DockerLogs.css";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ArrowDown, Clock, Search, TriangleAlert, WrapText } from "lucide-react";
 import type { DockerCompose } from "@shared/docker/types";
+import { useIsCommonProject } from "@/features/projects/ui";
 import { dockerApi } from "./api/docker";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -12,20 +13,21 @@ import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { registerPageFind } from "@/foundation/ui/kit/pageFind";
 import { stripAnsi } from "@/foundation/ui/ansi/ansi";
 import { DockerLogRow } from "./DockerLogRow";
-import { chipOf, composeWhere, prettyJson, separatorText, type DockerLogTarget, type LogRow } from "./dockerLogView";
+import { chipOf, composeWhere, handOffChats, prettyJson, separatorText, type DockerLogTarget, type LogRow } from "./dockerLogView";
 import { useDockerLogFind } from "./useDockerLogFind";
 import { useDockerLogMenu } from "./useDockerLogMenu";
 import { useDockerLogs } from "./useDockerLogs";
 import { HUES, factsOf, useLogFilters, type DockerLogsRequest } from "./useLogFilters";
 import { useLogFollow } from "./useLogFollow";
 
-/** プロジェクトの compose のログの画面（Docker の画面の一覧の下・全 Docker の右） */
+/** プロジェクトの compose のログの画面（Docker の画面の一覧の下・全 Docker の右。全 Docker のいちばん下の共通の compose は、渡す先を「共通のチャット」と呼ぶ） */
 export function DockerLogs({ projectId, compose, request, onClose }: { projectId: number; compose: DockerCompose; request: DockerLogsRequest; onClose: () => void }) {
+  const common = useIsCommonProject(projectId);
   const target: DockerLogTarget = {
     url: dockerApi.dockerLogsUrl(projectId, compose.key),
     before: (container, until) => dockerApi.dockerLogsBefore(projectId, compose.key, container, until),
     services: compose.services,
-    handOff: { projectId, where: composeWhere(compose), chats: "チャット" },
+    handOff: { projectId, where: composeWhere(compose), chats: handOffChats(common) },
   };
   return <DockerLogView target={target} request={request} onClose={onClose} />;
 }

@@ -70,9 +70,12 @@ export interface LogHandOff {
   projectId: number;
   /** 文の頭のどこのログか（composeWhere。全 Docker の Kickoff の外のコンテナは、作った所） */
   where: string;
-  /** 「〜に追加」の呼び名（プロジェクトは「チャット」、Kickoff の外のコンテナは「共通のチャット」） */
+  /** 「〜に追加」の呼び名（handOffChats。Kickoff の外のコンテナと共通の compose は「共通のチャット」） */
   chats: string;
 }
+
+/** 「〜に追加」の渡す先のチャットの呼び名（共通のプロジェクトに渡すときは「共通のチャット」） */
+export const handOffChats = (common: boolean): string => (common ? "共通のチャット" : "チャット");
 
 /** compose のログの、文の頭のどこのログか（「本体 | main・compose.yaml」） */
 export const composeWhere = (compose: Pick<DockerCompose, "worktree_path" | "branch" | "file" | "project_name">): string =>
