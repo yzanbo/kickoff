@@ -273,28 +273,4 @@
   .tool-panel-card > .tool-panel-browser[hidden]:has(.panel-tab-page.agent-browsing) {
     inset: 0;
   }
-
-  /*
-   * ツールパネルの別ウィンドウ: 中身とツールバーを横に並べ、伸ばすのは中身だけ。
-   * 別ウィンドウの枠（PopoutApp.css の .popout-body・中の子を伸ばす .popout-body > *）と同じ詳細度だと、勝つのが CSS を読む順で変わる
-   * （ツールバーが伸びると中身と同じ幅になり、アイコンがウィンドウの真ん中に浮く）ので、どれも枠より詳細度を高くする
-   */
-
-  .popout-tool-panel,
-  .popout-tool-panel.popout-body {
-    display: flex;
-    flex-direction: row;
-  }
-
-  .popout-tool-panel-body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .popout-tool-panel > .tool-bar {
-    flex: none;
-  }
 }

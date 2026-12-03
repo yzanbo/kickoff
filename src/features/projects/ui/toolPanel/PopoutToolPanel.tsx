@@ -1,3 +1,4 @@
+import "./PopoutToolPanel.css";
 import { useEffect, useEffectEvent, useState } from "react";
 import { closeWhenDocked, popoutKey } from "@/foundation/ui/navigation/popout";
 import { RouteContext, routeProjectId } from "@/foundation/ui/navigation/router";

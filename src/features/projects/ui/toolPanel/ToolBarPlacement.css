@@ -107,4 +107,25 @@
     top: 0;
     bottom: auto;
   }
+
+  /* ツールパネルの別ウィンドウの中: 中身を囲わないので、重ねずに中身の側の境目の線を引く（右は ToolBar.css） */
+
+  .tool-bar.in-window[data-position="left"] {
+    margin-right: 0;
+    border-right-color: var(--border);
+  }
+
+  /* 上下は上の余白を右の別ウィンドウの形（ToolBar.css の .tool-bar.in-window）より優先して、上下とも --gutter にする */
+
+  .tool-bar.in-window:is([data-position="top"], [data-position="bottom"]) {
+    padding-top: var(--gutter);
+  }
+
+  .tool-bar.in-window[data-position="top"] {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tool-bar.in-window[data-position="bottom"] {
+    border-top: 1px solid var(--border);
+  }
 }
