@@ -105,6 +105,11 @@
   transition: padding-left var(--panel-motion-duration) var(--panel-motion-ease);
 }
 
+/* ツールパネルを左に開いている間は、画面が左上のボタンより右から始まる（ツールパネルの幅は最小でも 320px）ので、ずらさない */
+.page-header:is(.sidebar-collapsed .main-column.tool-panel-open[data-tool-panel="left"] *) > :first-child {
+  padding-left: 0;
+}
+
 /*
  * 画面（.main）・下のパネル（ターミナル）・ツールパネル・ツールバーの格子。ツールパネルとツールバーは、置く辺（App が付ける data-tool-panel）で
  * 名前の付いた列・行のどこに入るかを自分の CSS で決める（同じ要素のまま場所だけを変えるので、作り直さない）。

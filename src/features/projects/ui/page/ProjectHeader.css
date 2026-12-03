@@ -72,6 +72,12 @@
     margin-bottom: var(--gutter);
   }
 
+  /* 名前の行を上の帯（共通ヘッダー。WindowHeaderContent）へ移している間は、空の見出しの分を空けない */
+
+  .project-header:empty {
+    display: none;
+  }
+
   /*
    * プロジェクト・全プロジェクトの画面の名前の行は 24px にし、上から 9px に置く。行の真ん中（21px）は左上の戻る・進むと右上の開閉のボタンの
    * 真ん中のまま、下の画面は 9 ＋ 24 ＋ 見出しの下の --gutter（6px）= 39px から始まり、中身の枠の線 1px の下のタブの列が、ツールパネルの上の行（40px）の下と
@@ -122,7 +128,7 @@
     -webkit-app-region: no-drag;
   }
 
-  .project-title-row.auto-hide:is(.sidebar-collapsed *) {
+  .project-title-row.auto-hide:is(.sidebar-collapsed *):not(.main-column.tool-panel-open[data-tool-panel="left"] *) {
     padding-left: var(--app-titlebar-left-end);
   }
 

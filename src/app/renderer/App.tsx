@@ -90,7 +90,12 @@ export function App() {
           同じ要素のまま格子の場所だけを変える（作り直すと、ブラウザのページ・書きかけが消えるため）
         */}
         <div
-          className={cx("main-column", bottomPanel.open && bottomPanel.maximized && "bottom-maximized", !sideHeld && toolPanel.open && toolPanel.maximized && "tool-panel-maximized")}
+          className={cx(
+            "main-column",
+            bottomPanel.open && bottomPanel.maximized && "bottom-maximized",
+            !sideHeld && toolPanel.open && "tool-panel-open",
+            !sideHeld && toolPanel.open && toolPanel.maximized && "tool-panel-maximized",
+          )}
           data-tool-panel={toolPanel.projectId !== undefined ? toolPanel.shown : undefined}
         >
         <main className="main">
