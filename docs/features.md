@@ -614,17 +614,17 @@
 ### 履歴とブランチ
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CODE-027 | コミットの表とブランチの線 | git | M |
+| CODE-027 | コミットの表・ブランチの線・ファイルの履歴 | git | M |
 | CODE-028 | 手元とリモートのブランチを別の札で見せる | git | M |
 | CODE-029 | コミットの詳細・差分・中身を見る・比べる | git | T:routes.gitViews,M |
 | CODE-030 | ブランチ・タグ・退避の一覧 | git | M |
-| CODE-031 | 履歴の帯から Git を操作する | git | M |
+| CODE-031 | 履歴の帯から Git を操作 | git | M |
 | CODE-032 | 開いた・窓に戻ったときにリモートの最新を取る | git | T:repoLock,statusStore |
-| CODE-033 | ブランチをチェックアウトする | git | M |
+| CODE-033 | ブランチのチェックアウト | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
-| CODE-035 | マージ・リベースする | git | T:routes.gitBranches |
+| CODE-035 | マージ・リベース | git | T:routes.gitBranches |
 | CODE-036 | 追跡・名前の変更・削除 | git | M |
-| CODE-037 | 変更を退避・戻す・適用する | git | M |
+| CODE-037 | 変更の退避・戻す・適用 | git | M |
 | CODE-038 | コミット・ファイルの右クリック（コミットは複数選べる） | git | T:routes.gitCommits,commitMenuModel,commitSelectionModel |
 
 ### ワークツリー

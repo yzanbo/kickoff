@@ -1,7 +1,9 @@
 import "./HistoryMain.css";
+import { X } from "lucide-react";
 import { useRef, type MouseEvent } from "react";
 import type { GitCommit } from "@shared/git/types";
 import { cx } from "@/foundation/ui/lib/cx";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { storage } from "@/features/git/ui/storage";
 import { usePageFind } from "@/foundation/ui/kit/usePageFind";
@@ -16,7 +18,8 @@ import type { CommitFileTarget } from "./CommitFileMenu";
 import type { ClickKeys } from "./commitSelectionModel";
 
 /**
- * 履歴の右側（上にコミットの表、下に選んだコミットの詳細か比べる表示。境目はドラッグで動かせる）。⌘F は、下の詳細（変わったファイル・差分）の中を探す
+ * 履歴の右側（上にコミットの表、下に選んだコミットの詳細か比べる表示。境目はドラッグで動かせる）。⌘F は、下の詳細（変わったファイル・差分）の中を探す。
+ * ファイルの履歴で絞っている間は、表の上に「ファイル: パス ✕」の帯を出す
  */
 export function HistoryMain({
   projectId,
@@ -69,7 +72,18 @@ export function HistoryMain({
   return (
     <div className={cx("history-main", split.resizing && "resizing")}>
       <div ref={splitPaneRef} className="history-table" style={{ flexBasis: `${split.size}%` }}>
-        <CommitTable log={log} primary={commit?.hash} selected={selected} onClick={onRowClick} onRefMenu={onRefMenu} onCommitMenu={onRowMenu} />
+        {detail.fileFilter !== null && (
+          <header className="commit-line bar">
+            <span className="history-band-label">ファイル:</span>
+            <span className="commit-line-subject" title={detail.fileFilter}>
+              {detail.fileFilter}
+            </span>
+            <IconButton icon={X} label="ファイルの絞り込みを外す" iconSize={14} onClick={detail.clearFilter} />
+          </header>
+        )}
+        <div className="history-table-scroll">
+          <CommitTable log={log} primary={commit?.hash} selected={selected} onClick={onRowClick} onRefMenu={onRefMenu} onCommitMenu={onRowMenu} />
+        </div>
       </div>
       <div className="pane-resizer-y" aria-label="コミットの表の高さを変える" {...split.handle} />
       <div ref={detailRef} className="history-detail">

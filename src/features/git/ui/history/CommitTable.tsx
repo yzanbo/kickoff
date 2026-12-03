@@ -69,9 +69,11 @@ export function CommitTable({
   onCommitMenu?: (e: MouseEvent, commit: GitCommit) => void;
 }) {
   const primaryRef = useRef<HTMLButtonElement>(null);
+  // 主のコミットを選び直したとき・表を読み終えたとき（ファイルの履歴で絞る・外すと読み直す）に見えるようにする
+  const ready = log.commits !== undefined;
   useEffect(() => {
     primaryRef.current?.scrollIntoView({ block: "nearest" });
-  }, [primary]);
+  }, [primary, ready, log.file]);
 
   if (!log.commits) return <p className="muted small changes-empty">読み込み中…</p>;
   if (log.commits.length === 0) return <p className="muted small changes-empty">まだコミットがありません。</p>;

@@ -15,7 +15,7 @@ export interface CommitFileTarget {
 
 /**
  * 履歴のコミットの詳細のファイル（「変更」の木・一覧と「コミット」の変わったファイル）の右クリックのメニュー。
- * いまのファイルを開く・このコミットのときの中身を見る（詳細を「ファイル全体」に） ｜ このコミットのときの中身に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
+ * いまのファイルを開く・このコミットのときの中身を見る（詳細を「ファイル全体」に）・このファイルの履歴（表を絞る） ｜ このコミットのときの中身に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
  * いま作業場所にないファイルは、開く項目を押せなくし、外のアプリの項目を出さない
  */
 export function CommitFileMenu({
@@ -23,6 +23,7 @@ export function CommitFileMenu({
   target,
   actions,
   onShowContent,
+  onShowHistory,
   onClose,
 }: {
   at: Placement;
@@ -30,6 +31,8 @@ export function CommitFileMenu({
   actions: CommitMenuActions;
   /** 詳細でこのファイルを選び、「ファイル全体」にする */
   onShowContent: (target: CommitFileTarget) => void;
+  /** 履歴の表を、このファイルを変えたコミットだけに絞る */
+  onShowHistory: (target: CommitFileTarget) => void;
   onClose: () => void;
 }) {
   const { commit, file } = target;
@@ -50,6 +53,9 @@ export function CommitFileMenu({
             onSelect={() => onShowContent(target)}
           >
             このコミットのときの中身を見る
+          </MenuItem>,
+          <MenuItem key="history" title="履歴の表を、このファイルを変えたコミットだけにします（名前を変える前もたどります）" onSelect={() => onShowHistory(target)}>
+            このファイルの履歴
           </MenuItem>,
         ],
         [

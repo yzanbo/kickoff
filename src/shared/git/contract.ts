@@ -44,8 +44,8 @@ export const gitContract = {
   "POST /api/projects/:projectId/git/push": route<never, GitStatus, WorkdirQuery>({ workdir: true }),
   /** 履歴の左の一覧（ブランチ・リモート・タグ・退避） */
   "GET /api/projects/:projectId/git/refs": route<never, GitRefs, WorkdirQuery>({ workdir: true }),
-  /** 履歴（新しい順に 200 ずつ。skip で続き） */
-  "GET /api/projects/:projectId/git/log": route<never, GitLog, WorkdirQuery & { skip: number }>({ workdir: true }),
+  /** 履歴（新しい順に 200 ずつ。skip で続き。path を付ければそのファイルを変えたコミットだけ（名前を変える前もたどる）） */
+  "GET /api/projects/:projectId/git/log": route<never, GitLog, WorkdirQuery & { skip: number; path?: string }>({ workdir: true }),
   "GET /api/projects/:projectId/git/commits/:hash": route<never, GitCommitDetail, WorkdirQuery>({ workdir: true }),
   "GET /api/projects/:projectId/git/commits/:hash/diff": route<never, GitDiff, WorkdirQuery & { path: string; old?: string }>({ workdir: true }),
   /** コミットのパッチ（path を付ければそのファイルの差分（old は名前を変えたときの元のパス）、なければ git format-patch の形。マージは 1 つ目の親との差） */

@@ -96,7 +96,10 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
     "POST /api/projects/:projectId/git/push": { query: workdirQuery, run: ({ workdir }) => userAction(workdir, () => pushBranch(workdir, remoteGit)) },
     // 履歴（読むだけ）
     "GET /api/projects/:projectId/git/refs": { query: workdirQuery, run: ({ workdir }) => gitRefs(workdir) },
-    "GET /api/projects/:projectId/git/log": { query: workdirQuery.extend({ skip: z.coerce.number().int().min(0).default(0) }), run: ({ workdir, query }) => gitLog(workdir, query.skip) },
+    "GET /api/projects/:projectId/git/log": {
+      query: workdirQuery.extend({ skip: z.coerce.number().int().min(0).default(0), path: repoPath.optional() }),
+      run: ({ workdir, query }) => gitLog(workdir, query.skip, undefined, query.path),
+    },
     "GET /api/projects/:projectId/git/commits/:hash": { query: workdirQuery, run: ({ workdir, hash }) => gitCommitDetail(workdir, hash) },
     "GET /api/projects/:projectId/git/commits/:hash/diff": {
       query: workdirQuery.extend({ path: repoPath, old: repoPath.optional() }),

@@ -9,15 +9,26 @@ export interface FileFocus {
 }
 
 /**
- * 履歴の下の詳細の見方（比べる表示・右側の「差分｜ファイル全体」・出してほしいファイル）。右クリックのメニューが切り替え、HistoryMain が描く。
- * 「ファイル全体」はコミット・ファイルを選び直しても続ける。比べる表示は別のプロジェクトに切り替えたら外す（コミットはほかのリポジトリにはない）
+ * 履歴の見方（表を絞るファイル・比べる表示・右側の「差分｜ファイル全体」・出してほしいファイル）。右クリックのメニューが切り替え、HistoryMain が描く。
+ * 「ファイル全体」はコミット・ファイルを選び直しても続ける。絞り込みと比べる表示は別のプロジェクトに切り替えたら外す（ほかのリポジトリにはない）
  */
 export function useHistoryDetail(projectId: number) {
   const [compared, setCompared] = useState<{ projectId: number; target: CompareTarget } | null>(null);
   const compare = compared?.projectId === projectId ? compared.target : null;
+  const [filtered, setFiltered] = useState<{ projectId: number; path: string } | null>(null);
   const [view, setView] = useState<CommitDetailView>("diff");
   const [focus, setFocus] = useState<FileFocus | null>(null);
   return {
+    /** 表を絞っているファイル（ファイルの履歴。絞っていなければ null） */
+    fileFilter: filtered?.projectId === projectId ? filtered.path : null,
+    /** ファイルの右クリックの「このファイルの履歴」（表をそのファイルを変えたコミットだけにし、詳細はそのファイルを出す） */
+    showHistory: ({ commit, file }: CommitFileTarget) => {
+      setCompared(null);
+      setFiltered({ projectId, path: file.path });
+      setFocus({ hash: commit.hash, path: file.path });
+    },
+    /** 絞り込みを外して、すべてのコミットに戻る */
+    clearFilter: () => setFiltered(null),
     /** 比べている両端（比べていなければ null） */
     compare,
     /** 比べる表示にする（to が null ならいまの作業場所と） */

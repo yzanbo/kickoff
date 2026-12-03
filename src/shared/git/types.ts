@@ -69,6 +69,8 @@ export interface GitCommit {
   /** このコミットを指すブランチ・タグ（例: "HEAD -> main"・"origin/main"・"tag: v1.0"） */
   refs: string[];
   subject: string;
+  /** ファイルの履歴（GET /git/log の path）のとき、そのコミットのときのファイルの名前（名前を変える前は前の名前） */
+  file_path?: string;
 }
 
 /** 履歴（新しい順。more が true ならまだ続きがある） */

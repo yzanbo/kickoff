@@ -1,9 +1,10 @@
-// API のテスト: 履歴の詳細の見方（比べる・そのコミットのときのファイルの中身）
+// API のテスト: 履歴の見方（比べる・そのコミットのときのファイルの中身・ファイルの履歴）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
+import { gitLog } from "@/features/git/core/history";
 import { gitRepo, commitFile } from "@/foundation/core/testing/gitRepo";
 
 /** プロジェクトのフォルダに main と最初のコミットを作り、履歴の受け口を呼ぶ口を返す */
@@ -77,4 +78,37 @@ test("そのコミットのときのファイルの中身: 中身・消したフ
 
   assert.equal((await call("GET", `${base}/commits/${first}/file?path=../x`)).status, 400);
   assert.equal((await call("GET", `${base}/commits/HEAD/file?path=a.txt`)).status, 400);
+});
+
+test("ファイルの履歴: そのファイルを変えたコミットだけを、名前を変える前もたどり、そのときの名前を添える。ページ送りも絞ったまま。外のパスは 400", async () => {
+  const { call, base, commit, git, dir, get } = historySetup();
+  commit("a.txt", "two\n", "a を変える");
+  commit("other.txt", "o\n", "ほかのファイル");
+  git("mv", "a.txt", "b.txt");
+  git("commit", "-q", "-m", "a を b に");
+  commit("b.txt", "three\n", "b を変える");
+
+  const log = await get(`/log?path=b.txt`);
+  assert.deepEqual(
+    log.commits.map((c: { subject: string; file_path?: string }) => [c.subject, c.file_path]),
+    [
+      ["b を変える", "b.txt"],
+      ["a を b に", "b.txt"],
+      ["a を変える", "a.txt"],
+      ["init", "a.txt"],
+    ],
+  );
+  assert.equal(log.more, false);
+  // 親は本当の親のまま（「ほかのファイル」は絞った表にない）
+  assert.deepEqual(log.commits[1].parents, [git("rev-parse", "HEAD~2").trim()]);
+  // ページ送り: 絞ったうえで skip 件目から（名前を変えたコミットを飛ばしても、前の名前の履歴は抜けない）
+  const paged = await gitLog(dir, 1, 2, "b.txt");
+  assert.deepEqual(paged.commits.map((c) => c.subject), ["a を b に", "a を変える"]);
+  assert.equal(paged.more, true);
+  assert.deepEqual((await gitLog(dir, 2, 1, "b.txt")).commits.map((c) => [c.subject, c.file_path]), [["a を変える", "a.txt"]]);
+  assert.deepEqual((await get(`/log?path=b.txt&skip=3`)).commits.map((c: { subject: string }) => c.subject), ["init"]);
+  // 絞らなければ、どのコミットにも名前を付けない
+  assert.ok((await get(`/log`)).commits.every((c: { file_path?: string }) => c.file_path === undefined));
+
+  assert.equal((await call("GET", `${base}/log?path=../x`)).status, 400);
 });

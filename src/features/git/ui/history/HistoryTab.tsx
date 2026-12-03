@@ -45,11 +45,11 @@ export function HistoryTab({
   // Git の状態（開いている間は一定の間隔でも取り直す。同じ作業場所の変更のタブのバッジとは同じ購読）
   const git = useGitStatus({ projectId, worktree: worktree ?? null }, { active: true });
   const { status } = git;
-  const log = useGitLog(projectId, Boolean(status?.repo), git.version);
+  // 履歴の見方（ファイルの履歴の絞り込み・比べる表示・「差分｜ファイル全体」）。コミットを選び直したら、比べる表示を閉じてそのコミットの詳細に戻る
+  const detail = useHistoryDetail(projectId);
+  const log = useGitLog(projectId, Boolean(status?.repo), git.version, detail.fileFilter);
   // 表で選んでいるコミット（いくつでも。下の詳細は最後にクリックした主のコミット）
   const selection = useCommitSelection(projectId, log);
-  // 下の詳細の見方（比べる表示・「差分｜ファイル全体」）。コミットを選び直したら、比べる表示を閉じてそのコミットの詳細に戻る
-  const detail = useHistoryDetail(projectId);
   const { commit } = selection;
   const setCommit = (picked: GitCommit) => {
     detail.closeCompare();
@@ -169,7 +169,7 @@ export function HistoryTab({
       )}
       {commitMenu.menu && <CommitMenu at={commitMenu.menu.at} commit={commitMenu.menu.value} actions={commitActions} detail={detail} onClose={commitMenu.close} />}
       {commitsMenu.menu && <CommitSelectionMenu at={commitsMenu.menu.at} commits={commitsMenu.menu.value} actions={commitActions} detail={detail} onClose={commitsMenu.close} />}
-      {fileMenu.menu && <CommitFileMenu at={fileMenu.menu.at} target={fileMenu.menu.value} actions={commitActions} onShowContent={detail.showContent} onClose={fileMenu.close} />}
+      {fileMenu.menu && <CommitFileMenu at={fileMenu.menu.at} target={fileMenu.menu.value} actions={commitActions} onShowContent={detail.showContent} onShowHistory={detail.showHistory} onClose={fileMenu.close} />}
       {stashMenu.menu && (
         <PopupMenu at={stashMenu.menu.at} label="退避のメニュー" onClose={stashMenu.close}>
           <MenuItem title="作業場所に戻して、退避の一覧から消します" onSelect={() => void stashActions.pop(stashMenu.menu!.value)}>

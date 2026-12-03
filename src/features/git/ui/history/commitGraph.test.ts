@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { layoutGraph, rowLanes } from "./commitGraph";
+import { layoutGraph, linearChain, rowLanes } from "./commitGraph";
 
 test("一本道の履歴は、すべて 1 列目に並ぶ", () => {
   const { rows, lanes } = layoutGraph([
@@ -60,4 +60,18 @@ test("行の列の数は、その行の点と線が通るいちばん右の列�
   ]);
   assert.equal(lanes, 2);
   assert.deepEqual(rows.map(rowLanes), [2, 2, 2, 1, 1]);
+});
+
+test("ファイルの履歴は表の並びのまま 1 本の線（本当の親は見ない）。続きがあれば、いちばん下から線を下へ伸ばす", () => {
+  const commits = [{ hash: "c" }, { hash: "b" }, { hash: "a" }];
+  assert.deepEqual(linearChain(commits, false), [
+    { hash: "c", parents: ["b"] },
+    { hash: "b", parents: ["a"] },
+    { hash: "a", parents: [] },
+  ]);
+  const { rows, lanes } = layoutGraph(linearChain(commits, true));
+  assert.equal(lanes, 1);
+  assert.deepEqual(rows.map((r) => r.col), [0, 0, 0]);
+  assert.deepEqual(rows[2].bottom.map((e) => [e.from, e.to]), [[0, 0]]);
+  assert.deepEqual(linearChain([], true), []);
 });

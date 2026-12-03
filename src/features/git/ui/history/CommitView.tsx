@@ -25,7 +25,7 @@ type CommitTab = "commit" | "changes";
  * 履歴で選んだコミットの詳細（1 行の見出しと「コミット」「変更」のタブ）。
  * コミット: 作者・参照・SHA・親・メッセージ・変わったファイル（`CommitSummary`。ファイルを押すと「変更」でその差分）。
  * 変更: 左に変わったファイル（木・一覧）、右に選んだファイルの差分かそのコミットのときの中身全体（「差分｜ファイル全体」）。
- * 初めは 1 つ目のファイル（右クリックの近道で出してほしいファイルがあればそれ）を出す
+ * 初めは 1 つ目のファイル（右クリックの近道で出してほしいファイル・ファイルの履歴で絞ったファイルがあればそれ）を出す
  */
 export function CommitView({
   projectId,
@@ -67,8 +67,8 @@ export function CommitView({
 
   // 出してほしいファイル（このコミットのものだけ）
   const focused = view.focus?.hash === commit.hash ? view.focus : null;
-  // 読み込んだら、出してほしいファイルか 1 つ目を選ぶ（別のコミットに変わったら、読み込むまで外す）
-  useEffect(() => setFile(pickDetailFile(detail?.files, focused?.path)), [detail, focused]);
+  // 読み込んだら、出してほしいファイル・ファイルの履歴で絞ったファイル（そのときの名前）・1 つ目の順に選ぶ（別のコミットに変わったら、読み込むまで外す）
+  useEffect(() => setFile(pickDetailFile(detail?.files, focused?.path ?? commit.file_path)), [detail, focused]);
   // 近道で頼まれたら「変更」のタブで出す（「コミット」のタブのファイルの右クリックからも）
   useEffect(() => {
     if (focused) setTab("changes");
