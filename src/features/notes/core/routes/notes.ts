@@ -182,7 +182,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       run: async ({ projectId: project, body }) => {
         if (body.area === "ai_hidden") throw new Conflict(AI_HIDDEN_ATTACH_DENIED);
         const mime = SNAPSHOT_MIMES[noteFileKindOf(body.path)];
-        if (!mime) throw new Invalid("この種類のファイルは、チャットに写しを足せません（足せるのはノート・CSV・文字のファイルだけです）");
+        if (!mime) throw new Invalid("この種類のファイルは、チャットに写しを足せません（足せるのはノート・CSV・draw.io の図・文字のファイルだけです）");
         const bytes = await notes.asset(project, body.path);
         return uploads.saveNoteSnapshot({ note: body.path, mime, bytes });
       },

@@ -79,9 +79,9 @@ test("ノートのチャット: 画像のチャットも、フォルダの名前
   assert.deepEqual(store.chats.trashedWith(trashed.body.trash_id).map((c) => c.id), [created.id]);
 });
 
-test("チャットに足す写し: 種類は文字のファイルが text/plain・CSV が text/csv（ノートは今のまま）。画像・PDF・Office などは 400", async () => {
+test("チャットに足す写し: 種類は文字のファイルが text/plain・CSV が text/csv・draw.io の図が text/xml（ノートは今のまま）。画像・PDF・Office などは 400（断る文に足せる種類を挙げる）", async () => {
   const { api, params, place } = await fileChatSetup();
-  const expected: [string, string][] = [["設計.md", "text/markdown"], ["資料.html", "text/html"], ["メモ.txt", "text/plain"], ["表.csv", "text/csv"], ["表.tsv", "text/csv"]];
+  const expected: [string, string][] = [["設計.md", "text/markdown"], ["資料.html", "text/html"], ["メモ.txt", "text/plain"], ["表.csv", "text/csv"], ["表.tsv", "text/csv"], ["構成.drawio", "text/xml"]];
   for (const [rel, mime] of expected) {
     place(rel, "a\n");
     const res = await api("POST /api/projects/:projectId/note/snapshot", { params, body: { path: rel } });
@@ -90,6 +90,8 @@ test("チャットに足す写し: 種類は文字のファイルが text/plain�
   }
   for (const rel of ["図/写真.png", "仕様.pdf", "売上.xlsx", "文書.docx", "録画.mov", "文書.pages"]) {
     place(rel, "x");
-    assert.equal((await api("POST /api/projects/:projectId/note/snapshot", { params, body: { path: rel } })).status, 400, rel);
+    const res = await api("POST /api/projects/:projectId/note/snapshot", { params, body: { path: rel } });
+    assert.equal(res.status, 400, rel);
+    assert.match((res.body as unknown as { error: string }).error, /ノート・CSV・draw\.io の図・文字のファイル/, rel);
   }
 });
