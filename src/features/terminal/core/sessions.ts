@@ -212,6 +212,20 @@ export class TerminalSessions implements TerminalControl {
     }
   }
 
+  /**
+   * 外の都合でシェルを止める（ワークツリーを消した）。タブは残すので、シェルが自分で終わったときと同じく、つないでいる人に理由の 1 行と終わりを知らせる
+   * （close は閉じたタブのためのもので知らせないため、つないだままのタブが動いているように見えてしまう）
+   */
+  stop(key: string, reason: string): void {
+    const session = this.sessions.get(key);
+    if (!session) return;
+    session.output.write(`\r\n\x1b[33m${reason}\x1b[0m\r\n`);
+    session.output.flush();
+    const { clients } = session;
+    this.close(key);
+    for (const c of clients.values()) c.exit(0);
+  }
+
   /** その持ち主のシェルをすべて止める（この Mac の画面を読み直した・閉じた。タブの記録は画面と一緒に消えるので、残すと止められなくなる） */
   closeOwnedBy(owner: string): void {
     for (const [key, session] of this.sessions) if (session.owner === owner) this.close(key);

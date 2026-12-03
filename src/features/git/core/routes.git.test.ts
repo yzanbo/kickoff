@@ -209,7 +209,7 @@ test("チャットの作業場所: 新しいワークツリーを作って、そ
   gitIn(wt)("commit", "-q", "-m", "d");
   fs.writeFileSync(path.join(wt, "e.txt"), "e\n");
   const info = await api("GET /api/projects/:projectId/git/worktrees/info", { params: { projectId: project.id }, query: { path: wt } });
-  assert.deepEqual(info.body, { branch: "feat/d", changes: 1, unpushed: 0, only_here: 1, pushed: false, has_remote: false, db_connections: [] });
+  assert.deepEqual(info.body, { branch: "feat/d", changes: 1, unpushed: 0, only_here: 1, pushed: false, has_remote: false, db_connections: [], terminals: [] });
   // 変更があると force なしでは消せない。force とブランチを消す指定で、フォルダもブランチも消える
   assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt } })).status, 400);
   assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt, force: true, delete_branch: true } })).status, 200);

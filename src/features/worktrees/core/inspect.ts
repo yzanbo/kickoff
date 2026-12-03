@@ -1,8 +1,9 @@
-// ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo。数え方の leftoversOf は全変更も使う）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
+// ワークツリーを消す前の確かめ: 画面の確認の材料（removalInfo。開いている内蔵ターミナルも。数え方の leftoversOf は全変更も使う）と、後始末の確かめ（inspectWorktree = コミットしていない変更・取り込み済みか・取り込んでいないコミット）
 import path from "node:path";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
+import type { RunningTerminal } from "@shared/workplaceMove/types";
 import { NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { changedCount, isAncestor, listRemotes } from "@/foundation/core/workplace/reads";
@@ -72,12 +73,15 @@ export async function leftoversOf(repo: string, worktree: GitWorktree, hasRemote
 /** リポジトリにリモートがあるか（なければプッシュの話はしない） */
 export const hasRemoteIn = async (repo: string): Promise<boolean> => (await listRemotes(repo).catch(() => [])).length > 0;
 
-/** ワークツリーを消す前の確かめ（コミットしていない変更の数・どのリモートにもないコミットの数・プッシュしたことがあるか） */
-export async function removalInfo(repo: string, target: string): Promise<Omit<WorktreeRemovalInfo, "db_connections">> {
+/**
+ * ワークツリーを消す前の確かめ（コミットしていない変更の数・どのリモートにもないコミットの数・プッシュしたことがあるか・開いている内蔵ターミナル）。
+ * ターミナルは、消すときに止める範囲と同じく一番上（フォルダごとゴミ箱へ移る）の中を数える
+ */
+export async function removalInfo(repo: string, target: string, terminalsIn: (root: string) => RunningTerminal[]): Promise<Omit<WorktreeRemovalInfo, "db_connections">> {
   const worktree = (await listWorktrees(repo, { fresh: true })).find((w) => w.path === target);
   if (!worktree) throw new NotFound("ワークツリーが見つかりません");
   const hasRemote = await hasRemoteIn(repo);
   const branch = worktree.branch;
   const upstream = branch ? await git(repo).maybe(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`]) : "";
-  return { branch, ...(await leftoversOf(repo, worktree, hasRemote)), pushed: Boolean(upstream.trim()), has_remote: hasRemote };
+  return { branch, ...(await leftoversOf(repo, worktree, hasRemote)), pushed: Boolean(upstream.trim()), has_remote: hasRemote, terminals: terminalsIn(worktree.root) };
 }

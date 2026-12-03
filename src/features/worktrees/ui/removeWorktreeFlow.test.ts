@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { removalNotes } from "./removeWorktreeFlow";
 
-const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], ...patch });
+const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
 
 test("消すときの注意: 変更・プッシュしていないコミット・このブランチにしかないコミットの 3 つ（失うものがなければ空）", () => {
   assert.deepEqual(removalNotes(info({ changes: 2, unpushed: 1, only_here: 3 }), { deleteBranch: true }), [

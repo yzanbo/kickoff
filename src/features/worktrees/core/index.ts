@@ -20,7 +20,7 @@ import { WorktreeEnvService } from "./env/service";
 import { createWorktreeEvents, type WorktreeEvents } from "./events";
 import { HeadWatch, unwatchedProject } from "./headWatch";
 import type { MergeCheck } from "./inspect";
-import { WorktreeRemover } from "./remove";
+import { WorktreeRemover, type WorktreeTerminalsPort } from "./remove";
 import { worktreeRoutes } from "./routes/worktrees";
 import { allChangesRoutes } from "./routes/allChanges";
 import { cleanupRoutes } from "./routes/cleanups";
@@ -32,6 +32,7 @@ export type { WorktreeEnvService } from "./env/service";
 export type { AiWorktreeFinish } from "./aiFinish";
 export type { MergeCheck } from "./inspect";
 export type { WorktreeCleanups } from "./cleanup";
+export type { WorktreeTerminalsPort } from "./remove";
 export { createWorktreeStores, type WorktreeStores } from "./db/stores";
 
 export interface WorktreesDeps {
@@ -65,6 +66,8 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChan
   mergeChecks: { register(check: MergeCheck): () => void };
   /** ワークツリーの DB から作った接続を引く口（database が登録する。消す確認の「この接続も消す」） */
   useDbConnections(fn: (folder: string) => { id: number; name: string }[]): void;
+  /** そのフォルダの内蔵ターミナルを数える・止める口を受ける（terminal が createTerminal の中で登録する。消す前の確かめと「開いているターミナルも閉じる」） */
+  provideTerminals(port: WorktreeTerminalsPort): void;
 }
 
 /** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・コミット・プッシュ・ワークツリーの足し引きの見張り・全変更の数） */
@@ -92,6 +95,8 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   const worktreeEvents = createWorktreeEvents();
   const mergeChecks: MergeCheck[] = [];
   // 消したあと裏で続ける後片付け（できなかったことは頼んだ AI のチャットのお知らせにも残す）
+  let terminalPort: WorktreeTerminalsPort | null = null;
+  const terminals = () => terminalPort;
   const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }) });
   const remover = new WorktreeRemover({
     store: { ...stores, projects, chats, trash },
@@ -102,6 +107,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     pull: deps.git.pull,
     compose: deps.docker.compose,
     trashBin: deps.trash,
+    terminals,
     workplace: k.workplace,
     mergeChecks,
     events: worktreeEvents,
@@ -139,10 +145,11 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
         },
       },
       useDbConnections: (fn) => void (connectionsIn = fn),
+      provideTerminals: (port) => void (terminalPort = port),
     },
     aiTools: [worktreeToolGroup(aiFinish)],
     routes: [
-      worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder) }),
+      worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder), terminals }),
       cleanupRoutes({ cleanups, leftovers: stores.cleanupLeftovers }),
       allChangesRoutes({ store: { projects }, counter }),
     ],

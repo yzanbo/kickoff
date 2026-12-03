@@ -1,5 +1,5 @@
 // ワークツリーを消す手順（画面の「消す」と AI の後始末が通る）。すぐの段: 重ねた頼みか → 作業中か → 確かめ → 追いかけ先・実行環境の覚えを先に読む
-// → フォルダごとゴミ箱へ移す（失敗時の戻し）→ チャットを本体へ → 帯を空ける → 消した知らせ、で返す。時間のかかる後片付け（Docker・リモート・本体の pull・
+// → フォルダごとゴミ箱へ移す（失敗時の戻し）→ 内蔵ターミナルを止める（選んだとき）→ チャットを本体へ → 帯を空ける → 消した知らせ、で返す。時間のかかる後片付け（Docker・リモート・本体の pull・
 // 外付けから写す）は cleanup.ts が裏で続ける
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
@@ -8,7 +8,7 @@ import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { ChatRunPort, ChatStoreDeps } from "@/features/chat/core/index";
 import type { ComposeReader } from "@/features/docker/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
-import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
+import type { RunningTerminalsPort, WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
@@ -36,12 +36,20 @@ export interface FinishOptions {
   dropDbConnections: boolean;
   /** GitHub で PR がマージ済みなら、リモートのブランチも消す（AI の後始末） */
   deleteMergedRemote: boolean;
+  /** そのワークツリーのフォルダ（とその中）で開いている内蔵ターミナルを止める（フォルダがゴミ箱へ移るので、残すと中のサーバーがゴミ箱の中で動き続けてポートも握ったままになる） */
+  closeTerminals: boolean;
   /** 消したあと本体を最新にする（PR がマージされたあとの片付け。後片付けで） */
   pullMain: boolean;
   /** 頼んだチャット（AI。ゴミ箱の「誰が消したか」・後片付けができなかったときのお知らせ。画面からなら null） */
   byChatId: number | null;
   /** 頼んだ窓（後片付けの知らせに載せる。AI・付けなかったら null） */
   windowId: string | null;
+}
+
+/** そのフォルダの内蔵ターミナルを数える・止める口（terminal が createTerminal の中で worktrees.api.provideTerminals で登録する。数えるのは作業場所を移すときと同じ口） */
+export interface WorktreeTerminalsPort extends RunningTerminalsPort {
+  /** dir（とその中）で動いているターミナルを、どのプロジェクトのものもすべて止める（つないでいるタブには止めた理由と終わりを知らせる） */
+  stop(dir: string): void;
 }
 
 /** 消した結果 */
@@ -65,6 +73,8 @@ export interface WorktreeRemoverDeps {
   /** compose のファイルがあるか（「コンテナとデータも消す」で組を共有していたかの見分け） */
   compose: Pick<ComposeReader, "findFiles">;
   trashBin: TrashApi;
+  /** 内蔵ターミナル（terminal が登録した口。なければ止めない） */
+  terminals: () => WorktreeTerminalsPort | null;
   workplace: Pick<WorkplaceKit, "git" | "projectScopes">;
   mergeChecks: readonly MergeCheck[];
   events: WorktreeEvents;
@@ -186,6 +196,8 @@ export class WorktreeRemover {
       trashId = item.id;
       if (awaitingCopy(item.details as WorktreeTrashDetails)) copyTrashId = item.id;
     }
+    // 消えたのを確かめてから止める（移せなかったときはターミナルも残す = 何も変えない）。ワークツリーは一番上ごと消えるので一番上の中を見る
+    if (opts.closeTerminals) this.deps.terminals()?.stop(target.root);
     const worktrees = await listWorktrees(repo, { fresh: true });
     await clearChats();
     // 帯を空ける。コンテナとデータ（選ばれたとき。Kickoff が割り当てた組だけ。組の名前で消すのでフォルダがなくてよい）は後片付けで下ろす
