@@ -37,7 +37,7 @@ async function pickReset(ctx: BranchActionContext, to: string, label: string): P
     message: [
       `${target}が指すコミットを「${label}」に動かします。`,
       ...(["soft", "mixed", "hard"] as const).map((m) => `${GIT_RESET_MODE_LABELS[m]}: ${RESET_HELP[m]}`),
-      ...ctx.filesWarning(),
+      ...ctx.busyWarning(),
     ].join("\n\n"),
     choices: [
       { value: "soft", label: GIT_RESET_MODE_LABELS.soft },

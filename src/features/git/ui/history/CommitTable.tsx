@@ -51,12 +51,15 @@ export function CommitTable({
   selected,
   onSelect,
   onRefMenu,
+  onCommitMenu,
 }: {
   log: GitLogController;
   selected?: string;
   onSelect: (commit: GitCommit) => void;
   /** 札の右クリック（ブランチ・タグのメニュー） */
   onRefMenu?: (e: MouseEvent, target: RefTarget) => void;
+  /** 行の右クリック（コミットのメニュー。札の上は札のメニューが先に受ける） */
+  onCommitMenu?: (e: MouseEvent, commit: GitCommit) => void;
 }) {
   const selectedRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -77,6 +80,7 @@ export function CommitTable({
               aria-current={isSelected || undefined}
               title={commit.subject}
               onClick={() => onSelect(commit)}
+              onContextMenu={onCommitMenu && ((e) => onCommitMenu(e, commit))}
             >
               <GraphCell row={log.graph.rows[i]} merge={commit.parents.length > 1} />
               <span className="history-subject">

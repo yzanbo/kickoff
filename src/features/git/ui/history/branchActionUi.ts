@@ -15,6 +15,8 @@ export interface BranchActionContext {
   busyChats: number;
   /** コミットしていない変更（ステージ・未ステージ・衝突）があるか（ハードのリセットで確かめ直す） */
   dirty: boolean;
+  /** 作業中のチャットの注意（なければ空。コミットしていない変更が残るとは言えない操作（リセット）で使う） */
+  busyWarning: () => string[];
   /** ファイルが入れ替わる操作の前の注意（作業中のチャット・コミットしていない変更）。どちらもなければ空 */
   filesWarning: () => string[];
   /** マージ・リベースの見込み（失敗は投げる） */

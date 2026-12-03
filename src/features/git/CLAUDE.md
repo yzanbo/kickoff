@@ -6,7 +6,7 @@
 
 - `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・操作の表 `branches.ts`（コミットの操作 `commitActions.ts` を広げる。共通は `actionKit.ts`）・`repoLock.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`。ファイルと検索は files、取り込みは projects の `core/workspace.ts`。
 - `core/tools.ts`: AI の `open_diff`（パスは files の `workPathIn`）。
-- `ui/`: files の口 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）と、履歴（`ui/history/`。確かめの表 `BRANCH_ACTION_UI`・操作の窓 `GitCommandPalette`。ワークツリーの印は土台の `workplaceDecor`）。
+- `ui/`: files の口 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）と、履歴（`ui/history/`。確かめの表 `BRANCH_ACTION_UI`・操作の窓 `GitCommandPalette`・コミットの右クリック `CommitMenu`・`CommitFileMenu`。ワークツリーの印は土台の `workplaceDecor`）。
 
 ## 決まり
 

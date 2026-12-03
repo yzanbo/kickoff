@@ -29,15 +29,14 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
   // この作業場所で作業中のチャット（チェックアウト・マージでファイルが入れ替わると、作業がぶつかる）
   const busyChats = countBusyAt(chats, target.worktree);
   const dirty = Boolean(status && status.staged.length + status.unstaged.length + status.conflicts.length > 0);
+  const busyWarning = () => (busyChats > 0 ? [`この作業場所では ${busyChats} 件のチャットが作業中です。ファイルが入れ替わると、作業がぶつかります。`] : []);
   const ctx: BranchActionContext = {
     current,
     refs,
     busyChats,
     dirty,
-    filesWarning: () => [
-      ...(busyChats > 0 ? [`この作業場所では ${busyChats} 件のチャットが作業中です。ファイルが入れ替わると、作業がぶつかります。`] : []),
-      ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : []),
-    ],
+    busyWarning,
+    filesWarning: () => [...busyWarning(), ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : [])],
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
   };
 
@@ -146,6 +145,8 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
   return {
     busy,
     current,
+    /** 作業中のチャットの注意（コミットのファイルを戻すときに添える。コミットしていない変更の扱いは、戻す確かめの本文に書く） */
+    busyWarning,
     /** 操作を 1 つ送る（退避の操作 useStashActions も使う） */
     run,
     perform,

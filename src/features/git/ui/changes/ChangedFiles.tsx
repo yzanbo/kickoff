@@ -1,5 +1,5 @@
 import "./ChangedFiles.css";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { GitFileChange } from "@shared/git/types";
 import { GIT_CHANGE_LABELS } from "@shared/git/labels";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -31,6 +31,7 @@ export function ChangedFiles({
   multi,
   actions,
   rename,
+  onFileMenu,
   closed,
   onToggleFolder,
 }: {
@@ -43,6 +44,8 @@ export function ChangedFiles({
   multi?: TreeMulti;
   actions?: (node: Pick<TreeNode, "path" | "name" | "dir">) => ReactNode;
   rename?: FileRename;
+  /** 名前を変えない一覧のファイルの右クリック（履歴のコミットのファイルのメニュー。木・一覧どちらも） */
+  onFileMenu?: (e: MouseEvent<HTMLElement>, file: GitFileChange) => void;
   /** 木で閉じたフォルダ（初めは全部開いておく） */
   closed: ReadonlySet<string>;
   onToggleFolder: (path: string) => void;
@@ -61,6 +64,13 @@ export function ChangedFiles({
         marks={marks}
         actions={actions}
         rename={rename}
+        onFileMenu={
+          onFileMenu &&
+          ((e, path) => {
+            const file = files.find((f) => f.path === path);
+            if (file) onFileMenu(e, file);
+          })
+        }
         // 変更の一覧ではファイルだけ（フォルダには変更のないファイルも入っているので）。消したファイルは変えられない
         canRename={rename && ((node) => !node.dir && marks.files.get(node.path)?.kind !== "D")}
       />
@@ -99,7 +109,10 @@ export function ChangedFiles({
                 rename.start(file.path);
               }}
               onContextMenu={(e) => {
-                if (!rename) return;
+                if (!rename) {
+                  onFileMenu?.(e, file);
+                  return;
+                }
                 // 消したファイルは名前を変えられないので、選んだいくつかの 1 つのときだけメニューを出す
                 const many = multi?.manyFor(file.path) ?? null;
                 if (!many && !renamable) return;
