@@ -1,5 +1,5 @@
 import "./RunSpecBadge.css";
-import { runSpecItems, runSpecTip, type RunSpec } from "@shared/ai/runSpec";
+import { runSpecItems, runSpecTip, runSpecTipLine, type RunSpec } from "@shared/ai/runSpec";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ProviderIcon } from "@/features/ai/ui/provider/ProviderIcon";
 
@@ -23,6 +23,20 @@ export function RunSpecBadge({ spec, parent, className }: { spec: RunSpec; paren
           </span>
         ),
       )}
+    </span>
+  );
+}
+
+/**
+ * 推論の深さだけ（バッジと同じ決め方と見た目: 実際の値が届くまでの予定は薄く、予定と違う実際の値は太字。乗せると予定かどうかを文字で出す）。
+ * 「サブエージェント N 件」の一覧の行など、バッジ全体は出さない所で使う。出す深さがなければ何も出さない
+ */
+export function RunSpecEffort({ spec }: { spec: RunSpec }) {
+  const item = runSpecItems(spec, null).find((i) => i.key === "effort");
+  if (!item) return null;
+  return (
+    <span className={cx("run-spec-effort", item.planned && "planned", item.changed && "changed")} title={runSpecTipLine(spec, null, "effort")}>
+      {item.text}
     </span>
   );
 }

@@ -39,12 +39,14 @@
   }
 
   /* 推論の深さ: 実際の値がまだ届いていない予定（送ったときの値）は薄く */
-  .run-spec-item.planned {
+  .run-spec-item.planned,
+  .run-spec-effort.planned {
     opacity: 0.55;
   }
 
   /* 推論の深さ: 実際の値が予定と違う */
-  .run-spec-item.changed {
+  .run-spec-item.changed,
+  .run-spec-effort.changed {
     font-weight: 700;
   }
 }

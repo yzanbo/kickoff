@@ -1,4 +1,5 @@
-import type { ChatEvent } from "@shared/chat/chatEvent";
+import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
+import { mainTurnEffort } from "@shared/chat/turnEffort";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 
@@ -21,26 +22,10 @@ export interface WorkingExecutionOptions {
  * 推論の深さは、実際の値（メインの記録 effort）があればそれ、なければ作業の始めに残した予定、どちらもなければ開始通知・送った選択
  */
 export function workingExecutionOf(chat: Chat, events: readonly ChatEvent[]): WorkingExecutionOptions {
-  const started = chat.turn_started_at ? Date.parse(chat.turn_started_at) : NaN;
-  const inTurn = (event: ChatEvent) => Number.isFinite(started) && Date.parse(event.created_at) >= started;
-  let init: Extract<ChatEvent, { type: "init" }> | undefined;
-  let actual: string | null = null;
-  let planned: string | null | undefined;
-  for (let i = events.length - 1; i >= 0; i--) {
-    const event = events[i];
-    if (event.type === "result" || event.type === "error") break;
-    if (!inTurn(event)) continue;
-    if (event.type === "init") init ??= event;
-    // 予定はこの作業の始めに 1 つだけ（それより前はこの作業の記録ではない）
-    if (event.type === "effort" && event.data.agent_id === undefined) {
-      if (event.data.planned) {
-        planned = event.data.level;
-        break;
-      }
-      actual ??= event.data.level;
-    }
-  }
-  const turnEffort = actual !== null ? { effort: actual, effortSource: "actual" as const, effortPlanned: planned ?? null } : planned != null ? { effort: planned, effortSource: "planned" as const } : null;
+  const turnEvents = currentTurnEvents(chat, events);
+  const init = turnEvents.findLast((event): event is ChatEventOf<"init"> => event.type === "init");
+  const turn = mainTurnEffort(turnEvents);
+  const turnEffort = turn?.actual != null ? { effort: turn.actual, effortSource: "actual" as const, effortPlanned: turn.planned } : turn?.planned != null ? { effort: turn.planned, effortSource: "planned" as const } : null;
   return {
     provider: chat.provider,
     model: init?.data.model ?? chat.model,
@@ -50,4 +35,12 @@ export function workingExecutionOf(chat: Chat, events: readonly ChatEvent[]): Wo
     fastRequested: chat.fast_mode,
     ...turnEffort,
   };
+}
+
+/** この作業の記録（いちばん新しい作業の終わり・失敗より後ろで、作業を始めた時刻より後ろのもの。始めた時刻が分からなければ空） */
+function currentTurnEvents(chat: Chat, events: readonly ChatEvent[]): readonly ChatEvent[] {
+  const started = chat.turn_started_at ? Date.parse(chat.turn_started_at) : NaN;
+  if (!Number.isFinite(started)) return [];
+  const end = events.findLastIndex((event) => event.type === "result" || event.type === "error");
+  return events.slice(end + 1).filter((event) => Date.parse(event.created_at) >= started);
 }
