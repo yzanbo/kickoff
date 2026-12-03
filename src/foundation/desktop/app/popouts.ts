@@ -2,6 +2,7 @@ import { BrowserWindow, screen, type Rectangle } from "electron";
 import type { IpcArgs, IpcGroup, IpcMethodOf, IpcSpec } from "@shared/foundation/ipc";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { createAppWindow, mainWindow, showMainWindow } from "./window";
+import { fitRect, fitSize, placeIn, type Placement } from "./windowPlacement";
 
 // 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャットと左のサイドバーを、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
 
@@ -11,7 +12,10 @@ const popouts = new Map<string, BrowserWindow>();
 let lastBounds: Rectangle | undefined;
 /** 別ウィンドウの種類ごとの違い（書いていない種類は、いつもの大きさ・webview なし・閉じ方を聞かない） */
 interface PopoutLook {
-  /** 欄ごとの別ウィンドウ（アプリに 1 つ）の初めの大きさと最小の幅。最後の位置と大きさは欄ごとに別に覚える（ほかの別ウィンドウより細いので、ほかに細さを写さない） */
+  /**
+   * 欄ごとの別ウィンドウ（アプリに 1 つ）の初めの大きさと最小の幅。最後の位置と大きさは欄ごとに別に覚える（ほかの別ウィンドウと大きさが違うので、ほかに写さない）。
+   * 開くときは画面の作業領域に収める（初めの大きさが画面より大きくても縮めて開く）
+   */
   pane?: { width: number; height: number; minWidth: number };
   /** 埋め込みブラウザ（webview）を置く */
   webview?: true;
@@ -26,9 +30,9 @@ interface PopoutLook {
 const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   sidebar: { pane: { width: 300, height: 820, minWidth: 220 } },
   // ツールパネル（種類の名前は side のまま。画面の popoutKinds・URL の /popout/side と同じ名前で受ける）
-  side: { pane: { width: 480, height: 820, minWidth: 320 }, webview: true, asksBeforeClose: true },
-  // ツールパネルの画面だけ（行き先がプロジェクトと画面ごとなので、位置と大きさも画面ごとに覚える）
-  view: { pane: { width: 640, height: 820, minWidth: 360 } },
+  side: { pane: { width: 1200, height: 820, minWidth: 320 }, webview: true, asksBeforeClose: true },
+  // ツールパネルの画面だけ（行き先がプロジェクトと画面ごとなので、位置と大きさも画面ごとに覚える。初めの大きさはツールパネルと同じにそろえる）
+  view: { pane: { width: 1200, height: 820, minWidth: 360 } },
   chat: { asksBeforeClose: true, closeOnMinimize: true },
   chats: { firstTabX: 106 },
   browser: { webview: true },
@@ -41,7 +45,7 @@ const closingQuietly = new WeakSet<BrowserWindow>();
 /** IPC の windows（画面から頼まれて開く）。appUrl は Kickoff の画面の URL（同じ画面を、route のハッシュで開く） */
 export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
   return {
-    openPopout: (_e, route, title, at) => openPopout(appUrl, route, title, at),
+    openPopout: (e, route, title, at) => openPopout(appUrl, route, title, at, BrowserWindow.fromWebContents(e.sender)),
     focusMain: () => void showMainWindow(),
     listPopouts: () => openRoutes(),
     captureRegion: (e, rect) => captureThumbnail(e.sender, rect),
@@ -84,21 +88,24 @@ const firstTabInContent = (route: string) => ({ x: lookOf(route).firstTabX ?? 8,
 
 /**
  * 離した所にウィンドウを置く位置（tab = 最初のタブの左上を置く画面の位置。新しいウィンドウのタブが、離したときのタブとぴったり重なるように。
- * titleBar = ウィンドウの枠の上の帯の高さ。その画面の作業領域の中に収める）
+ * titleBar = ウィンドウの枠の上の帯の高さ）。作業領域に収めるのは呼ぶ側（fitRect）
  */
-function placeAtDrop(route: string, tab: { x: number; y: number }, width: number, height: number, titleBar: number): { x: number; y: number } {
+function dropOrigin(route: string, tab: { x: number; y: number }, titleBar: number): { x: number; y: number } {
   const first = firstTabInContent(route);
-  const x = tab.x - first.x;
-  const y = tab.y - first.y - titleBar;
-  const area = screen.getDisplayNearestPoint({ x: Math.round(tab.x), y: Math.round(tab.y) }).workArea;
-  return {
-    x: Math.round(clampInto(x, area.x, area.x + area.width - width)),
-    y: Math.round(clampInto(y, area.y, area.y + area.height - height)),
-  };
+  return { x: tab.x - first.x, y: tab.y - first.y - titleBar };
 }
 
-/** min〜max に収める（入りきらなければ min） */
-const clampInto = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+/**
+ * 別ウィンドウを開く画面の作業領域。離した所があればその画面、位置があればいちばん重なる画面、どちらもなければ開いた窓のある画面
+ * （Electron が位置なしで開くときに選ぶ、前にある窓の画面と同じ。開いた窓がなければポインタのある画面）
+ */
+function areaFor(placement: Placement, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null): Rectangle {
+  if (dropAt) return screen.getDisplayNearestPoint({ x: Math.round(dropAt.x), y: Math.round(dropAt.y) }).workArea;
+  const { x, y, width, height } = placement;
+  if (x !== undefined && y !== undefined) return screen.getDisplayMatching({ x, y, width, height }).workArea;
+  if (opener && !opener.isDestroyed()) return screen.getDisplayMatching(opener.getBounds()).workArea;
+  return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+}
 
 /** タブのドラッグのサムネイルの幅（px。Retina で 220pt に見せるため 2 倍） */
 const THUMBNAIL_WIDTH = 440;
@@ -118,7 +125,7 @@ function isPopout(win: BrowserWindow): boolean {
   return false;
 }
 
-function openPopout(appUrl: string, route: string, title: string, dropAt: { x: number; y: number } | null) {
+function openPopout(appUrl: string, route: string, title: string, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null) {
   const existing = popouts.get(route);
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore();
@@ -128,18 +135,22 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   }
   const look = lookOf(route);
   const pane = look.pane;
-  const usual = pane
+  const usual: Placement = pane
     ? (paneBounds.get(route) ?? { width: pane.width, height: pane.height })
     : lastBounds
       ? { x: lastBounds.x + 24, y: lastBounds.y + 24, width: lastBounds.width, height: lastBounds.height }
       : { width: 920, height: 820 };
+  const min = { width: pane?.minWidth ?? 420, height: 320 };
+  // 開く画面の作業領域に収める（大きさが入らなければ縮め、はみ出す分はずらす。覚えた位置から 24px ずらして画面の外へ出たときも）
+  const area = areaFor(usual, dropAt, opener);
+  const size = fitSize(usual, area, min);
   // タブをウィンドウの外へドラッグして離したときは、離した所にウィンドウの上の端が来るように置く（Chrome のタブと同じ。大きさはいつもの大きさ）
   // 枠の上の帯の高さは、作ってから中身の位置と比べて決める（作るときは帯の分をずらさずに置き、作ってから置き直す）
-  const at = dropAt ? { ...usual, ...placeAtDrop(route, dropAt, usual.width, usual.height, 0) } : usual;
-  const win = createAppWindow({ ...at, minWidth: pane?.minWidth ?? 420, minHeight: 320, title, webview: look.webview ?? false }, `別ウィンドウ（${title}）`);
+  const at = dropAt ? fitRect({ ...size, ...dropOrigin(route, dropAt, 0) }, area, min) : placeIn({ ...usual, ...size }, area, min);
+  const win = createAppWindow({ ...at, minWidth: min.width, minHeight: min.height, title, webview: look.webview ?? false }, `別ウィンドウ（${title}）`);
   if (dropAt) {
     const titleBar = win.getContentBounds().y - win.getBounds().y;
-    const placed = placeAtDrop(route, dropAt, usual.width, usual.height, titleBar);
+    const placed = fitRect({ ...size, ...dropOrigin(route, dropAt, titleBar) }, area, min);
     win.setPosition(placed.x, placed.y);
   }
   // ウィンドウの名前は開いたときのもの（画面の <title> で書き換えない）
