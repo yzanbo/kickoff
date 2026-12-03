@@ -8,7 +8,7 @@
 - `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`projectOrder.ts`・作成先 `projectTargets.ts`
 
 ## 決まり
-- プロジェクトの色を出すのは印 `ProjectMark` だけ。札の地と枠の色は `ProjectMark.css`（サイドバーの見出しは `ProjectList.css`）。色は店の `Project.hue`（部品は `useProjectHue(id)`、塗る要素は `projectTone`。共通は灰色）。
+- プロジェクトの色は印 `ProjectMark` だけが出す。チップの地と枠の色は `ProjectMark.css`（サイドバーの見出しは `ProjectList.css`）。色は店の `Project.hue`（部品は `useProjectHue(id)`、塗るのは `projectTone`。共通は灰色）。
 - 見せるプロジェクトは `useVisibleProjects`。並びは `@shared/projects/order.ts`（スマホも。共通は先頭・絞っても残す・`reorderableIds` の外）。
 - 共通（`kind` あり）は API・店に残す。判定と呼び名は `@shared/projects/kinds`（操作の所は `isUserProject`、Git の作業場所は `hasGitWorkplace`、画面は `useIsCommonProject`）。HTTP の口は `requireUserProject` で 409（PATCH は共通でも `COMMON_PATCH_KEYS` を通す）、店の `update` は断らない。持ち主がフォルダを変えるときは `ProjectsApi.changeOwnedFolder`（作業中なら 409、チャットは `afterRepoMove` で移す）。
 - アーカイブする・戻すは必ず確かめる（`confirmArchiveProject` / `confirmRestoreProject`）。

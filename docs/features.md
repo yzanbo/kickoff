@@ -7,7 +7,7 @@
 - Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
 - チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
 - 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットごとの権限モードで選ぶ。
-- 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）で git 管理し、Kickoff の DB に持たない（デプロイはチャットで AI に頼む）。
+- 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）で git 管理し、Kickoff の DB に持たない。
 - AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、AI ごとに API キーも選べる。
 - 外出中はスマホで承認・質問に答え、進み具合を見て次の指示を出す。
 
@@ -55,7 +55,7 @@
 |---|---|---|---|
 | PRJ-022 | 一覧（サイドバー・全プロジェクト・⌘K・⌘⇧A・Dock）の先頭に共通を出す | projects | T:order,dockBadge |
 | PRJ-023 | 共通の画面のタブ・メニュー・設定を使えるものに絞る | projects | T:projectViews,routes.projects |
-| PRJ-024 | 作成先の札で選び直す・共通とプロジェクトの間で移す | chatPanel | T:projectTargets,routes.workplace |
+| PRJ-024 | 作成先のチップで選び直す・共通とプロジェクトの間で移す | chatPanel | T:projectTargets,routes.workplace |
 | PRJ-025 | AI はノートを頼まれたときだけ使い、全プロジェクトを読む | chat | T:chat/prompts.snapshot,aiChatRead |
 | PRJ-026 | ほかのプロジェクトへ書くときは設定に従って聞く（フォルダは不可） | chat | T:aiWritePolicy,writeScope |
 | PRJ-027 | ターミナルをホームフォルダで開く | terminal | T:folder |
@@ -66,7 +66,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | LST-001 | サイドバーを開閉し、幅を変える | sidebar | M |
-| LST-002 | 作成先の札付きの「新しいチャット」 | sidebar | M |
+| LST-002 | 作成先のチップ付きの新しいチャット | sidebar | M |
 | LST-003 | プロジェクトを縦並び・スライドで並べる | sidebar | M |
 | LST-004 | スワイプ・丸・キーでプロジェクトを切り替える | sidebar | M |
 | LST-005 | プロジェクトの並び順を選び、ドラッグで並べ替える | sidebar | M |
@@ -152,7 +152,7 @@
 | LST-054 | タブの右クリック・名前の変更 | panel | M |
 | LST-055 | 「表示」のメニューでタブの見せ方を選ぶ | panel | M |
 | LST-056 | タブをグループ別・作業場所別にまとめる | chatPanel | M |
-| LST-057 | まとまりの札から一覧・畳む・隠す | chatPanel | M |
+| LST-057 | まとまりのチップから一覧・畳む・隠す | chatPanel | M |
 | LST-058 | ペインに分けて並べる | panel | E:pane-split |
 
 ### 右の欄と別ウィンドウ
@@ -220,7 +220,7 @@
 | CHT-017 | 作業の終わりの行（かかった時間・失敗） | conversation | M |
 | CHT-018 | 発言へなめらかに移って強調する | conversation | M |
 | CHT-019 | 自分の発言のたたみ・時刻・コピー | conversation | M |
-| CHT-020 | 質問への回答・圧縮前後の指示に札を付ける | conversation | M |
+| CHT-020 | 質問への回答・圧縮前後の指示のバッジ | conversation | M |
 | CHT-021 | 費用・ターン数・コンテキスト量を記録する | chat | M |
 
 ### ツールの表示
@@ -425,7 +425,7 @@
 | SUB-018 | 上の帯に親までの系譜と深さを出す | childChats | M |
 | SUB-019 | 聞いた記録の下に子チャットのカード | conversation | T:childCardHosts,cardModel,runSpec |
 | SUB-020 | 「子チャット n 件」のピル・一覧と回答待ちの知らせ | childChats | T:calls |
-| SUB-021 | タブ・一覧に子チャットの印と深さの札 | childChats | M |
+| SUB-021 | タブ・一覧に子チャットの印と深さのバッジ | childChats | M |
 | SUB-022 | サイドバーで親の下に子チャットを出す | sidebar | M |
 | SUB-023 | 子孫ごとアーカイブ・移す・消す | chat | M |
 | SUB-024 | 子チャットを親から外す（親なし・先祖の子に） | childChats | M |
@@ -434,7 +434,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SUB-025 | 答え・まとめを親チャットに渡す | childChats | T:routes.childHandoff |
-| SUB-028 | 出どころの札と、渡したことの印 | childChats | M |
+| SUB-028 | 出どころのチップと、渡したことの印 | childChats | M |
 
 ## ATT 添付・定型文・AI に渡す
 
@@ -442,8 +442,8 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | ATT-001 | ファイルを添付する（📎・ドロップ・貼り付け） | composer | M |
-| ATT-002 | 画像の拡大・札の右クリック | attachments | M |
-| ATT-003 | ノート・「AI に渡す」の札を開いて見る | attachments | M |
+| ATT-002 | 画像の拡大・チップの右クリック | attachments | M |
+| ATT-003 | ノート・「AI に渡す」のチップを開く | attachments | M |
 | ATT-004 | 添付を 1 行にまとめて見せる | attachments | M |
 | ATT-005 | ほかのチャットを参照して添える | composer | M |
 
@@ -456,7 +456,7 @@
 ### AI に渡す
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| ATT-008 | 押した時点の中身を札にして渡す | attachments | T:uploads |
+| ATT-008 | 押した時点の中身をチップにして渡す | attachments | T:uploads |
 | ATT-009 | 渡し先を選ぶ | attachments | M |
 
 ### 定型文
@@ -615,7 +615,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CODE-027 | コミットの表とブランチの線 | git | M |
-| CODE-028 | 手元とリモートのブランチを別の札で見せる | git | M |
+| CODE-028 | 手元とリモートのブランチを別のチップで見せる | git | M |
 | CODE-029 | コミットの詳細と差分を見る | git | M |
 | CODE-030 | ブランチ・タグ・退避の一覧 | git | M |
 | CODE-031 | 履歴の帯から Git を操作する | git | M |
@@ -633,7 +633,7 @@
 | CODE-039 | ワークツリーを作る | 土台:core | M |
 | CODE-040 | 新しいチャットの作業場所を選ぶ | 土台:ui | M |
 | CODE-041 | 見る作業場所を切り替える | 土台:ui | M |
-| CODE-042 | チャットに作業場所の札を出す | 土台:ui | M |
+| CODE-042 | チャットに作業場所のチップを出す | 土台:ui | M |
 | CODE-043 | ブランチの切り替え・コミット・プッシュで作業場所の一覧をすぐ取り直す | worktrees | T:headWatch |
 | CODE-044 | 同じ作業場所の作業中を知らせる | chat | M |
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
@@ -788,7 +788,7 @@
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
-| GH-032 | 全 GitHub の自分に関わるもの（役割の札）・失敗している実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
+| GH-032 | 全 GitHub の自分に関わるもの（役割のバッジ）・失敗している実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -946,13 +946,13 @@
 ### 下の帯と使用枠
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| SET-012 | 接続の切断・CLI の不調を札で出す | ai | M |
+| SET-012 | 接続の切断・CLI の不調をチップで出す | ai | M |
 | SET-013 | 本体のブランチを出す | app | M |
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 前に出しているチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
 | SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は確認先を出す） | ai | T:ai/routes.usage |
-| SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても札を残す） | ai | M |
+| SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
 
 ### 通知

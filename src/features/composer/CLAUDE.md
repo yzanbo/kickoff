@@ -15,7 +15,7 @@
 - 「質問として送る」は同じ送り方で `pause_after` を付ける。送る前の確かめでやめたら `SendCancelled`（失敗を出さない）。
 - ピルの一覧は開いているときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭い所でアイコンと数だけ）。
 - 選択は `useChatOptions`。モデルに合わない選択は描くときに `fitChatOptions` で外す。Fast は対応が分からない間、希望を消さず実行にも渡さない。
-- 添付は選んだ時点でアップロードし、送るか外すまで残す（`mergeAttachments` で入れ替え、札は `AttachmentChip`）。ほかのチャットを読ませるのは「参照」。
+- 添付は選んだ時点でアップロードし、送るか外すまで残す（`mergeAttachments` で入れ替え、チップは `AttachmentChip`）。ほかのチャットを読ませるのは「参照」。
 - 高さは CSS（`field-sizing: content`）で伸ばす。コンパクトは `compact` のクラスで、送信待ち・ピルの列にも付ける。
 
 ## 落とし穴

@@ -5,7 +5,7 @@
 ## 地図
 - `core/auth.ts`（`deviceAuth`。土台の `@/foundation/core/http/caller.ts` の `DeviceAuth`）・`core/pairing.ts`・`core/token.ts`・`core/db/devices.ts`・`core/tailscale.ts`・`core/pushSink.ts`
 - 端末に開く口: 取り決めの `access` と `@/foundation/core/http/deviceAccess.ts`。この機能の口は `@shared/devices/contract.ts`
-- `ui/footer/`（接続の札 `ConnectionFooterItem`・`useConnectionNotice`・`connectionLabel.ts`）・`ui/settings/`・`ui/api.ts`・`ui/native.ts`
+- `ui/footer/`（接続のチップ `ConnectionFooterItem`・`useConnectionNotice`・`connectionLabel.ts`）・`ui/settings/`・`ui/api.ts`・`ui/native.ts`
 
 ## 決まり
 - 呼び主はトークンだけで決める（本体 = この Mac、端末 = hash で引いた端末、ほかは 401）。相手のアドレス・Tailscale の見出しは信じない。本体のトークンは画面の外に出さない。
@@ -15,5 +15,5 @@
 
 ## 落とし穴
 - 取り消したら SSE とターミナルの WebSocket もすぐ切る。
-- 接続の札は、つながらないまま少し経ってから出す（一瞬の切断でちらつかせない）。
+- 接続のチップは、つながらないまま少し経ってから出す（一瞬の切断でちらつかせない）。
 - テスト: `core/routes.test.ts`・`src/app/core/net/deviceAccess.test.ts`（記録 `device-routes.txt`）・`ui/footer/connectionLabel.test.ts`。
