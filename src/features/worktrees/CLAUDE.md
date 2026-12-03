@@ -1,6 +1,6 @@
 # ワークツリー（`features/worktrees`）
 
-チャットごとの作業場所（`chats.worktree_path`。`null` なら本体）のうち、ワークツリーを作る・片付ける・実行環境。作業場所の型・一覧の店・色は土台の `workplace/`（`ui`・`core`）、ファイル・変更は `src/features/files/CLAUDE.md`。
+チャットの作業場所（`chats.worktree_path`。`null` は本体）のうち、ワークツリーを作る・片付ける・実行環境。作業場所の型・一覧の店・色は土台の `workplace/`（`ui`・`core`）、ファイル・変更は `src/features/files/CLAUDE.md`。
 
 ## 地図
 - `core/service.ts`・`create.ts`: 一覧（`present`）・作る・ブランチ名の案・［AI で整える］。
@@ -9,13 +9,13 @@
 - `ui/`: 帯 `WorktreeBar`・作る / 消す（`removeWorktreeFlow.ts`・トースト `removalToasts.ts`・`cleanupNotices.ts`）・実行環境は作業場所の飾り。PR の知らせの店 `prNoticeStore.ts`。全変更 `ui/allChanges/`・`core/allChanges.ts`（git は同時に 4 つ）。
 
 ## 決まり
-- 置き場所は一番上の隣の `<名前>-worktrees/<ブランチ>`。`GitWorktree` の `root` は一番上、`path` は作業するフォルダ（`worktree_path`・`?worktree=`。一番上へ戻すのはコアの中だけ）。
+- 置き場所は一番上の隣の `<名前>-worktrees/<ブランチ>`。`GitWorktree` の `root` は一番上、`path` は作業するフォルダ（`worktree_path`・`?worktree=`。一番上へ戻すのはコアだけ）。
 - 作る道はどれも `WorktreeService.create`（ほかの機能は土台の `creator()`、github は `WorktreesApi.create`）。`node_modules` を APFS の複製で写し、新しく作るときだけ実行環境を整える。
 - 消すのは画面も AI も `WorktreeRemover`（画面は `confirmRemoveWorktree` で失うもの（`leftoversOf`・`only_here`）を先に出す）。すぐの段でフォルダと管理フォルダをゴミ箱へ（prune しない。外付けは隣の `.kickoff-trash/`）・中のターミナルを止め（`close_terminals`）・チャットを本体へ（`usersOf`）・帯を空けて返す。
-- Docker・リモート・本体の pull・外付けから写すのは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる。画面はトースト 1 つで見せ、失敗はダイアログ（`window_id` の窓。ないならメイン）。重ねて消すと 409。
-- 終わるときは後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った段は表 `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動したときに続ける（写し終えるまで `details.place` が隠しフォルダ。途中の戻す・消すは 409）。
+- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ（つなぎ直すと聞き直す）、失敗はダイアログ（`window_id` の窓。ないならメイン）。重ねて消すと 409。
+- 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った段は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` が隠しフォルダで、戻す・消すは 409）。
 - 実行環境はワークツリーごとにポートの帯と Docker の組の名前を分ける（本体と同じ組なら「コンテナとデータも消す」は出さない）。決めるのは作るときだけ、書くのは Git の外のファイルだけ（管理している `.env` があれば `blocked`）。
-- 色は `GitWorktree.hue`。一覧は土台の店 `worktreesStore` の 1 系統だけ。
+- 色は `GitWorktree.hue`。一覧は土台の `worktreesStore` だけ。
 
 ## 落とし穴
 - 片付けを予約したワークツリーは移す先にできない（`reservedFolders`）。Git でないフォルダの一覧は空で返す（失敗だと取り直し続ける）。
