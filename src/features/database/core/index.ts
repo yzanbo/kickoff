@@ -8,7 +8,7 @@ import type { DockerApi } from "@/features/docker/core/index";
 import type { GuardApi } from "@/features/guard/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
-import { hiddenDbRuleSource } from "./guard/hiddenDb";
+import { hiddenDbRuleSource, readableProjectsOf } from "./guard/hiddenDb";
 import type { WorktreesApi } from "@/features/worktrees/core/index";
 import { DbWorkerClient, type WorkerChannel } from "./workerClient";
 import { DbSecretVault } from "./secrets";
@@ -59,7 +59,7 @@ export function createDatabase(k: Kernel, deps: DatabaseDeps, env: DatabaseEnv):
   // AI の SQL の結果を書き出した CSV のうち、7 日を過ぎたもの・消したチャットのものを消す
   if (env.cleanExports) databases.cleanExports();
   deps.chat.onChatsPurged((ids) => databases.forgetChatExports(ids));
-  deps.guard.addRuleSource(hiddenDbRuleSource(databases.hiddenTargets));
+  deps.guard.addRuleSource(hiddenDbRuleSource(databases.hiddenTargets, readableProjectsOf(store.projects)));
   deps.notes.onMoved((e) => stores.dbConnections.remapNotePath(e.project_id, e.from, e.to));
   // ワークツリーを消したら、その DB から作った接続を、選ばれていれば消し、残すなら結び付きだけ外す
   deps.worktrees.useDbConnections((folder) => stores.dbConnections.ofWorktree(folder).map((conn) => ({ id: conn.id, name: conn.name })));

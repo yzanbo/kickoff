@@ -5,8 +5,9 @@ import { messageActions, type MessageMenuContext } from "@/features/conversation
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { lazyPart } from "@/foundation/ui/points";
 import { ciRunTarget, githubItemTarget } from "./openTargets";
-import { projectViews } from "@/features/projects/ui";
+import { allViewContributions, projectViews } from "@/features/projects/ui";
 import { ciView, githubView } from "./projectViews";
+import { allGitHubView } from "./allGitHub/allGitHubView";
 import { settingsSections } from "@/features/settings/ui";
 import { githubSettingsSection } from "./settings/settingsSections";
 import { appHosts } from "@/foundation/ui/shell/points";
@@ -18,6 +19,8 @@ import { githubApi } from "./api/github";
 import { pushPrItem } from "./pushPrItem";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { githubDescriber } from "./viewDescriber";
+import { allGitHubUserView } from "./allGitHub/allGitHubUserView";
+import { userViewAllViews } from "@/features/userView/ui";
 
 export const contributes = [
   // 消したプロジェクトのコメント・issue の書きかけを片付ける
@@ -26,6 +29,8 @@ export const contributes = [
   openTargets.item(ciRunTarget),
   projectViews.item(githubView),
   projectViews.item(ciView),
+  // 左のサイドバーの「全 GitHub」（真ん中の画面・URL #/github・⌘K の「全 GitHub を開く」）
+  ...allViewContributions(allGitHubView),
   // プロジェクトの設定の「GitHub」の節
   settingsSections.item(githubSettingsSection),
   // 発言の右クリックの「issue にする」（ノートの項目の下）
@@ -40,4 +45,6 @@ export const contributes = [
   worktreePullRequests.item({ get: githubApi.pullRequest, create: (target) => githubApi.createPullRequest(target) }),
   // AI の get_user_view に返す、開いている issue・PR
   viewDescribers.item(githubDescriber),
+  // AI の get_user_view に返す、全 GitHub で見ている種類と右に開いているもの
+  userViewAllViews.item(allGitHubUserView),
 ];

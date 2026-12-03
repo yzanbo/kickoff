@@ -1,27 +1,28 @@
 import "./GitHubHtml.css";
 import DOMPurify from "dompurify";
 import { useContext, useMemo, type MouseEvent } from "react";
-import { GITHUB_DEFAULT_HOST, githubWebOrigin } from "@shared/foundation/codeHost";
+import { GITHUB_DEFAULT_HOST } from "@shared/foundation/codeHost";
 import { linkTargetOf } from "@shared/foundation/linkTarget";
 import { domLinkTextOf, MarkdownLinkOpenerContext, pressLink, pressLinkMenu } from "@/foundation/ui/markdown/markdownLinks";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useGitHubDetailContext } from "./githubDetailContext";
-import { githubImageSource, type GitHubBodyPlace } from "./githubLinks";
+import { githubBodyUrl, githubImageSource, type GitHubBodyPlace } from "./githubLinks";
 
 /**
  * GitHub が作った本文の HTML を無害にする（スクリプト・フォーム・埋め込み・style は落とす。GitHub の側でも無害にしてあるが、重ねて守る。
  * チェックリストのチェックボックス（input type=checkbox）だけは、押せない形にして残す（済みかどうかを見分けるため）。
- * 相対の URL は place のホストのページに直し、リポジトリの中のファイルの画像はコアの口から読む）。
+ * 相対の URL は GitHub のページでブラウザが読むのと同じ URL に直し（githubBodyUrl）、リポジトリの中のファイルの画像はコアの口から読む）。
  * DOMPurify のフックはこの呼び出しの間だけ足す（ほかの所の DOMPurify を巻き込まない）
  */
-function sanitizeGitHubHtml(html: string, place: GitHubBodyPlace = { host: GITHUB_DEFAULT_HOST, repo: null, projectId: null }): string {
-  const origin = githubWebOrigin(place.host);
-  // 相対の URL は GitHub の URL にする。リンクは行き先の判定を通ったものだけを残し（読み直した形にする）、押したら GitHubHtml が確認を通して開く
+function sanitizeGitHubHtml(html: string, place: GitHubBodyPlace = { host: GITHUB_DEFAULT_HOST, repo: null, projectId: null, url: null }): string {
+  // 相対の URL は GitHub の URL にする（このリポジトリの issue・PR へのリンクは useGitHubBodyActions が中で開く）。
+  // リンクは行き先の判定を通ったものだけを残し（読み直した形にする）、押したら GitHubHtml が確認を通して開く
   const hook = (node: Node) => {
     if (!(node instanceof Element)) return;
     for (const attr of ["href", "src"]) {
       const v = node.getAttribute(attr);
-      if (v?.startsWith("/") && !v.startsWith("//")) node.setAttribute(attr, origin + v);
+      const url = v === null ? null : githubBodyUrl(place, v);
+      if (url !== null && url !== v) node.setAttribute(attr, url);
     }
     const src = node.tagName === "IMG" ? node.getAttribute("src") : null;
     if (src) node.setAttribute("src", githubImageSource(place, src));

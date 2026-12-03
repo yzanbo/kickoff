@@ -26,6 +26,14 @@ export const isActiveProject = (project: { archived_at: string | null }): boolea
 /** 利用者が作ったプロジェクトのうち、アーカイブしていないものか */
 export const isActiveUserProject = (project: { kind: ProjectKind | null; archived_at: string | null }): boolean => isActiveProject(project) && isUserProject(project);
 
+/** , でつないだ ID の順に、いまあり・アーカイブしていない・利用者が作ったプロジェクトを引く（全 GitHub・全変更の受け口が、渡されたプロジェクトを並びのまま引く） */
+export function activeUserProjectsIn<P extends { kind: ProjectKind | null; archived_at: string | null }>(ids: string, get: (id: number) => P | undefined): P[] {
+  return ids.split(",").flatMap((id) => {
+    const project = get(Number(id));
+    return project && isActiveUserProject(project) ? [project] : [];
+  });
+}
+
 /** projects の中で、id のプロジェクトが共通か（一覧にない ID は共通でないとみなす。一覧が届く前の画面・スマホも同じ） */
 export const isCommonProjectIn = (projects: readonly { id: number; kind: ProjectKind | null }[], id: number): boolean => projects.some((p) => p.id === id && isCommonProject(p));
 

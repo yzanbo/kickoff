@@ -18,6 +18,12 @@ export const flag = z.enum(["0", "1"]);
 
 export const branchName = z.string().trim().min(1).max(200);
 
+/** ?projects=3,1,2 の、, でつないだプロジェクトの ID（並びに意味があるので文字のまま受け、受け口が順に引く） */
+export const projectIdList = z
+  .string()
+  .max(4000)
+  .regex(/^\d+(,\d+)*$/, "プロジェクトの指定が正しくありません");
+
 /** 並べ替えの ID の並び（500 まで） */
 export const idsBody = z.object({ ids: z.array(z.number().int()).max(500) });
 

@@ -14,10 +14,29 @@ const UNSETTLED_RETRIES = 10;
 /** まだコミットを指していない HEAD（作りかけ・コミットのないワークツリー） */
 const unborn = (w: GitWorktree) => !w.main && !w.prunable && /^0+$/.test(w.head);
 
+/** 共有の Git のフォルダ（common）・その中のワークツリーの一覧（list）と参照（refs）のフォルダ */
+interface GitDirs {
+  common: string;
+  list: string;
+  refs: string;
+}
+
 /**
- * ブランチの切り替え・ワークツリーの足し引きを見張り、プロジェクトごとに知らせる（`startCore` が作り、知らせは SSE の `worktrees_changed`。画面が一覧を取り直す）。
+ * dir の中の file の変化を知らせるか。ワークツリーの一覧のフォルダは何が変わっても、参照のフォルダ（下も全部）は鍵（.lock）でないもの
+ * （変わりのないフェッチも鍵だけは作って消す。名前の分からない知らせは知らせる）、ほかは HEAD（共有の Git のフォルダでは worktrees/ の作成・削除と、まとめた参照 packed-refs も）だけ
+ */
+export function isWatchedChange(dir: string, file: string | undefined, { common, list, refs }: GitDirs): boolean {
+  if (dir === list) return true;
+  if (dir === refs) return !file?.endsWith(".lock");
+  return file === "HEAD" || (dir === common && (file === "worktrees" || file === "packed-refs"));
+}
+
+/**
+ * ブランチの切り替え・コミットとプッシュ（ブランチ・リモートの指す先）・ワークツリーの足し引きを見張り、プロジェクトごとに知らせる
+ * （`startCore` が作り、知らせは SSE の `worktrees_changed`。画面が一覧（各ワークツリーの HEAD のコミットも）と全変更の数を取り直す）。
  * 見張るのは本体と各ワークツリーの Git のフォルダ（HEAD があるところ。HEAD は名前を変えて置き換えられるので、ファイルではなくフォルダを見る）と、
- * 共有の Git のフォルダの `worktrees/`（足した・消した）。見張り始めるのは一覧の API が呼ばれたとき（`watch`。そのたびに一覧に合わせて付け外しする）。
+ * 共有の Git のフォルダの `worktrees/`（足した・消した）と `refs/`（下も全部。コミットは HEAD を書き換えずに refs/heads/<ブランチ> を、プッシュは refs/remotes/ を書き換える）。
+ * 見張り始めるのは一覧の API が呼ばれたとき（`watch`。そのたびに一覧に合わせて付け外しする）。
  * 漏れても画面は 30 秒ごと・窓に戻ったときに取り直すので、見張れなかったフォルダは次の一覧で付け直すだけにする
  */
 export class HeadWatch {
@@ -45,8 +64,8 @@ export class HeadWatch {
     const retries = worktrees.some(unborn) ? (this.retries.get(projectId) ?? 0) + 1 : 0;
     this.retries.set(projectId, retries);
     if (retries > 0 && retries <= UNSETTLED_RETRIES) this.notifySoon(projectId, UNSETTLED_RETRY_MS);
-    const list = common ? path.join(common, "worktrees") : "";
-    const wanted = new Set([...dirs, common, list].filter(Boolean));
+    const gitDirs: GitDirs = { common, list: common ? path.join(common, "worktrees") : "", refs: common ? path.join(common, "refs") : "" };
+    const wanted = new Set([...dirs, common, gitDirs.list, gitDirs.refs].filter(Boolean));
     let current = this.watches.get(projectId);
     if (!current) this.watches.set(projectId, (current = new Map()));
     for (const [dir, watcher] of current) {
@@ -57,11 +76,9 @@ export class HeadWatch {
     for (const dir of wanted) {
       if (current.has(dir)) continue;
       try {
-        const watcher = fs.watch(dir, (_type, name) => {
-          // ワークツリーの一覧のフォルダは何が変わっても、ほかは HEAD（共有の Git のフォルダでは worktrees/ の作成・削除も）だけ
-          const file = name?.toString();
-          if (dir !== list && file !== "HEAD" && !(dir === common && file === "worktrees")) return;
-          this.notifySoon(projectId);
+        // 参照のフォルダだけ下まで見張る（ブランチの名前の / はフォルダになる）
+        const watcher = fs.watch(dir, { recursive: dir === gitDirs.refs }, (_type, name) => {
+          if (isWatchedChange(dir, name?.toString(), gitDirs)) this.notifySoon(projectId);
         });
         watcher.on("error", () => {
           watcher.close();

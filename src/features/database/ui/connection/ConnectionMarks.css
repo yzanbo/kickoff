@@ -1,0 +1,20 @@
+/* ==== 接続の行の名前の後ろの印（ConnectionMarks。ツールパネルの DB の木と全 DB の行で共通） ==== */
+@layer feature {
+  .db-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
+  .db-mark-lock {
+    color: var(--muted);
+  }
+
+  .db-mark-note {
+    color: var(--extra-muted);
+  }
+
+  .db-mark-check {
+    color: var(--warn);
+  }
+}

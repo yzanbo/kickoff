@@ -13,7 +13,7 @@ import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { ListHideButton } from "@/foundation/ui/kit/ListRail";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
-import { GitHubConnectionGate } from "@/features/github/ui/GitHubConnectionGate";
+import { CI_GATE_TEXT, GitHubConnectionGate } from "@/features/github/ui/GitHubConnectionGate";
 import { DETAIL_MIN_WIDTH } from "@/features/github/ui/GitHubTab";
 import { githubRepoUrl } from "@/features/github/ui/githubLinks";
 import { GITHUB_REFRESH_MS, githubRefresh } from "@/features/github/ui/githubRefresh";
@@ -32,12 +32,7 @@ export const CI_PENDING_REFRESH_MS = 15_000;
  */
 export function CiTab({ projectId }: { projectId: number }) {
   return (
-    <GitHubConnectionGate
-      projectId={projectId}
-      icon={Workflow}
-      title={(repo) => `${repo} の CI を見られません`}
-      note="CI は、GitHub と同じアカウント・連携先のリポジトリの GitHub Actions を読みます。プロジェクトの設定の「GitHub」で選べます。"
-    >
+    <GitHubConnectionGate projectId={projectId} icon={Workflow} text={CI_GATE_TEXT}>
       {({ host, repo }) => <CiBrowser projectId={projectId} host={host} repo={repo} />}
     </GitHubConnectionGate>
   );

@@ -1,7 +1,7 @@
-// Docker の操作の表（純粋）: compose の見出し・サービスの行・使い捨てのコンテナの行の操作を 1 つの表にし、
+// Docker の操作の表（純粋）: compose の見出し・サービスの行・使い捨てのコンテナの行・全 Docker の Kickoff の外のコンテナの行の操作を 1 つの表にし、
 // ボタン列と右クリックのメニューの両方がここから描く（押せる条件と理由はこの表の 1 か所）
-import type { DockerCompose, DockerContainer, DockerServiceInfo } from "@shared/docker/types";
-import { DOCKER_DB_NO_PORT } from "@shared/docker/types";
+import type { DockerCompose, DockerContainer, DockerOutsideContainer, DockerServiceInfo } from "@shared/docker/types";
+import { DOCKER_DB_NO_PORT, DOCKER_OUTSIDE_STARTABLE, DOCKER_OUTSIDE_STOPPABLE } from "@shared/docker/types";
 
 export interface DockerActionSpec<Id extends string = string> {
   id: Id;
@@ -18,6 +18,7 @@ export interface DockerActionSpec<Id extends string = string> {
 export type ComposeActionId = "start_all" | "stop_all" | "restart_all" | "recreate" | "down" | "logs" | "file";
 export type ServiceActionId = "unpause" | "start" | "stop" | "restart" | "logs" | "shell" | "db";
 export type OneoffActionId = "stop" | "logs";
+export type OutsideActionId = "start" | "stop" | "restart" | "remove" | "logs";
 
 /** 表から 1 つ引く（ボタンが自分の操作の条件を読む） */
 export function specOf<Id extends string>(specs: readonly DockerActionSpec<Id>[], id: Id): DockerActionSpec<Id> | undefined {
@@ -78,5 +79,28 @@ export function oneoffActions(c: DockerContainer, busy: boolean): DockerActionSp
   return [
     { id: "stop", label: "停止", disabled: busy || c.state !== "running" },
     { id: "logs", label: "ログ", disabled: false },
+  ];
+}
+
+/** 外のコンテナを起動できるか（止まった・作っただけのもの。コアの planOutsideAction と同じ決まり） */
+const canStartOutside = (c: Pick<DockerOutsideContainer, "state">): boolean => DOCKER_OUTSIDE_STARTABLE.includes(c.state);
+
+/** 外のコンテナの起動を押せない理由（動いているものは見れば分かるので出さない） */
+function outsideStartBlocked(c: Pick<DockerOutsideContainer, "state">): string | undefined {
+  if (c.state === "paused") return "一時停止中です（止めてから起動できます）";
+  if (c.state === "dead" || c.state === "removing") return "壊れたか消している途中なので起動できません（片付けてください）";
+  return undefined;
+}
+
+/** 全 Docker の Kickoff の外のコンテナの行の操作（操作の最中は全部押せない。起動は止まったものだけ、再起動は動いているときだけ、片付けは毎回確かめる） */
+export function outsideActions(c: Pick<DockerOutsideContainer, "state" | "operation">): DockerActionSpec<OutsideActionId>[] {
+  const busy = c.operation !== null;
+  const live = DOCKER_OUTSIDE_STOPPABLE.includes(c.state);
+  return [
+    { id: "start", label: "起動", disabled: busy || !canStartOutside(c), title: outsideStartBlocked(c) },
+    { id: "stop", label: "停止", disabled: busy || !live },
+    { id: "restart", label: "再起動", disabled: busy || c.state !== "running" },
+    { id: "remove", label: "片付け…", danger: true, disabled: busy },
+    { id: "logs", label: "ログ", disabled: false, separator: true },
   ];
 }

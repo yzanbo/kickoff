@@ -25,3 +25,14 @@ test("DB の画面の説明（get_user_view）: 置き場所の前のタブの�
   writeSetting(storage.settings.tabs("chat-5"), openNewSqlTab(NO_DB_TABS, 4));
   assert.deepEqual(describeView("db", { projectId: 91, surface: "chat-5" }), { kind: "database", connection: "接続 4", table: null, project_id: 91 });
 });
+
+test("DB の画面の説明（get_user_view）: AI に見せない接続は名前もテーブルも返さず、読めていない接続はテーブルの名前を返さない", () => {
+  useTestContributions([viewDescribers.item(databaseDescriber)]);
+  dbConnectionsStore.set(92, [{ id: 7, name: "顧客 DB", ai_access: "none" } as DbConnection]);
+  writeSetting(storage.settings.tabs("project-92"), openTableTab(NO_DB_TABS, { key: tableTabKey(7, path, "customers"), kind: "table", connection_id: 7, path, name: "customers", object: "table" }));
+  const hidden = describeView("db", { projectId: 92, surface: "project-92" });
+  assert.deepEqual(hidden, { kind: "page", label: "DB（AI に見せない接続なので、接続の名前・テーブルは返しません）", project_id: 92 });
+  assert.ok(!JSON.stringify(hidden).includes("顧客") && !JSON.stringify(hidden).includes("customers"));
+  writeSetting(storage.settings.tabs("project-93"), openTableTab(NO_DB_TABS, { key: tableTabKey(8, path, "orders"), kind: "table", connection_id: 8, path, name: "orders", object: "table" }));
+  assert.deepEqual(describeView("db", { projectId: 93, surface: "project-93" }), { kind: "database", connection: "接続 8", table: null, project_id: 93 });
+});

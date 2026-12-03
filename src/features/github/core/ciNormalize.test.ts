@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { CiRun } from "@shared/github/ciTypes";
-import { failuresToNotify, parseRunLog, stepLogsOf, stripAnsi, toCiJob, toCiRun, toExternalChecks } from "./ciNormalize";
+import { failingRuns, failuresToNotify, parseRunLog, stepLogsOf, stripAnsi, toCiJob, toCiRun, toExternalChecks } from "./ciNormalize";
 
 test("toCiRun: REST の workflow run を、題・ブランチ・PR の番号・状態にする", () => {
   const run = toCiRun({
@@ -164,8 +164,72 @@ test("failuresToNotify: 見張るブランチのワークフローごとの最�
   );
 });
 
+test("failingRuns: ワークフローとブランチの組ごとの最新が落ちているものだけを、終わったのが新しい順に（ブランチは見張りに限らない）", () => {
+  const runs = [
+    run(1, "main", "failure", "2026-11-13T10:00:00Z"),
+    // main の CI は最新が通ったので出さない
+    run(2, "main", "success", "2026-11-13T11:00:00Z"),
+    // 同じブランチでも別のワークフローは別に見る
+    run(3, "main", "failure", "2026-11-13T09:00:00Z", "Lint"),
+    // 見張っていない・古いブランチも出す
+    run(4, "someone", "failure", "2026-11-13T11:30:00Z"),
+    run(5, "old", "failure", "2026-11-01T00:00:00Z"),
+    // 落ちたあとやり直している最中の組は、まだ落ちていないので出さない
+    run(6, "wip", "failure", "2026-11-13T08:00:00Z"),
+    run(7, "wip", "pending", "2026-11-13T11:00:00Z"),
+    // 取り消し・飛ばしは落ちたに数えない
+    run(8, "stop", "cancelled", "2026-11-13T11:00:00Z"),
+    // ブランチの分からない実行は組にできないので見ない
+    { ...run(9, "", "failure", "2026-11-13T11:00:00Z"), branch: null },
+  ];
+  assert.deepEqual(
+    failingRuns(runs).map((r) => r.id),
+    [4, 3, 5],
+  );
+});
+
 test("parseRunLog: gh が「^[」と書いた色の印は ESC に戻し、stripAnsi で外せる", () => {
   const [part] = parseRunLog("test\tTest\t2026-11-13T00:00:00.0000000Z ^[[36;1mecho hi^[[0m\n");
   assert.equal(part.lines[0], "\u001b[36;1mecho hi\u001b[0m");
   assert.equal(stripAnsi(part.lines[0]), "echo hi");
+});
+
+/** Dependabot の更新の実行（dynamic のワークフロー。名前の末尾の番号は実行ごとに違う） */
+const update = (id: number, branch: string, state: CiRun["state"], created: string, name: string): CiRun => ({
+  ...run(id, branch, state, created, `${name} - Update #${1568188000 + id}`),
+  event: "dynamic",
+});
+
+test("failingRuns: Dependabot の更新は名前の末尾の「 - Update #番号」を外してまとめる（同じ更新のやり直しは 1 つ・エコシステムやディレクトリの違う更新は別々）", () => {
+  const runs = [
+    update(1, "main", "failure", "2026-11-13T09:00:00Z", "npm_and_yarn in /apps/web for vite"),
+    // 同じ更新のやり直しが落ちた: いちばん新しい 1 つだけ出す
+    update(2, "main", "failure", "2026-11-13T10:00:00Z", "npm_and_yarn in /apps/web for vite"),
+    // ディレクトリが違う更新は別に見る
+    update(3, "main", "failure", "2026-11-13T09:30:00Z", "npm_and_yarn in /apps/api for vite"),
+    // エコシステムが違う更新も別に見る（あとで通ったので出さない）
+    update(4, "main", "failure", "2026-11-13T08:00:00Z", "github_actions in / for checkout"),
+    update(5, "main", "success", "2026-11-13T11:00:00Z", "github_actions in / for checkout"),
+    // dynamic でないワークフローは名前をそのまま見る（末尾が似ていても外さない）
+    run(6, "main", "failure", "2026-11-13T07:00:00Z", "Release - Update #1"),
+    run(7, "main", "failure", "2026-11-13T07:30:00Z", "Release - Update #2"),
+  ];
+  assert.deepEqual(
+    failingRuns(runs).map((r) => r.id),
+    [2, 3, 7, 6],
+  );
+});
+
+test("failuresToNotify: Dependabot の更新も同じまとめ方（やり直しが通ったら前の失敗は知らせない）", () => {
+  const now = Date.parse("2026-11-13T12:00:00Z");
+  const day = 24 * 3600_000;
+  const runs = [
+    update(1, "main", "failure", "2026-11-13T09:00:00Z", "npm_and_yarn in /apps/web for vite"),
+    update(2, "main", "success", "2026-11-13T10:00:00Z", "npm_and_yarn in /apps/web for vite"),
+    update(3, "main", "failure", "2026-11-13T09:30:00Z", "npm_and_yarn in /apps/api for vite"),
+  ];
+  assert.deepEqual(
+    failuresToNotify(runs, new Set(["main"]), new Set(), now, day).map((r) => r.id),
+    [3],
+  );
 });

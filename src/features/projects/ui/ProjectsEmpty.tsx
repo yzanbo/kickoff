@@ -7,6 +7,7 @@ import { openSettings } from "@/features/settings/ui";
 import { useVisibleProjects } from "./useVisibleProjects";
 import { ProjectMark } from "./ProjectMark";
 import { openNewProject } from "@/features/projects/ui/new/openNewProject";
+import { ALL_PROJECTS_ROUTE } from "@/features/projects/ui/allViews/allViews";
 
 /** 移れる先として並べるプロジェクトの数 */
 const LISTED_PROJECTS = 6;
@@ -114,7 +115,7 @@ export function MissingProject({ id }: { id: number }) {
       title="このプロジェクトは見つかりません"
       actions={
         <>
-          <a className="btn btn-primary" href={href({ name: "allProjects" })}>
+          <a className="btn btn-primary" href={href(ALL_PROJECTS_ROUTE)}>
             <LayoutGrid size={15} aria-hidden /> 全プロジェクトへ
           </a>
           <NewProjectActions primary={false} withImport={false} />
@@ -132,7 +133,7 @@ export function MissingProject({ id }: { id: number }) {
               </a>
             ))}
             {active.length > listed.length && (
-              <a className="empty-state-more" href={href({ name: "allProjects" })}>
+              <a className="empty-state-more" href={href(ALL_PROJECTS_ROUTE)}>
                 ほか {active.length - listed.length} 件を全プロジェクトで見る
               </a>
             )}

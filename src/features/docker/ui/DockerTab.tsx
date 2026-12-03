@@ -1,15 +1,14 @@
 import "./DockerTab.css";
 import { useRef, useState, type CSSProperties } from "react";
 import { Container, ShieldCheck } from "lucide-react";
-import type { DockerList } from "@shared/docker/types";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { cx } from "@/foundation/ui/lib/cx";
 import { storage } from "./storage";
-import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { DockerComposeBlock } from "./DockerComposeBlock";
+import { DockerEngineDown } from "./DockerEngineDown";
 import { DockerLogs } from "./DockerLogs";
 import type { DockerLogsRequest } from "./useLogFilters";
 import { othersTip } from "./dockerView";
@@ -58,7 +57,7 @@ export function DockerTab({ projectId }: { projectId: number }) {
       {!list ? (
         !error && <div className="muted small docker-tab-loading">読み込み中…</div>
       ) : list.engine !== "ok" ? (
-        <EngineDown list={list} onOpen={() => void docker.openEngine()} onRetry={() => void docker.reload({ watch: true })} />
+        <DockerEngineDown engine={list} onOpen={() => void docker.openEngine()} onRetry={() => void docker.reload({ watch: true })} />
       ) : list.composes.length === 0 ? (
         <EmptyState icon={Container} title="compose のファイルがありません">
           <p>本体と各ワークツリーの直下（compose.yaml・docker-compose.yml・compose.*.yaml など）と、2 段下までのフォルダの compose のファイルを探しました。</p>
@@ -92,48 +91,5 @@ export function DockerTab({ projectId }: { projectId: number }) {
         </>
       )}
     </div>
-  );
-}
-
-/** エンジンが入っていない・動いていないときの案内 */
-function EngineDown({ list, onOpen, onRetry }: { list: DockerList; onOpen: () => void; onRetry: () => void }) {
-  const retry = (
-    <button type="button" className="btn" data-size="sm" onClick={onRetry}>
-      もう一度確かめる
-    </button>
-  );
-  if (list.engine === "missing")
-    return (
-      <EmptyState icon={Container} title="Docker が入っていません" actions={retry}>
-        <p>docker コマンドが見つかりませんでした。OrbStack・Docker Desktop・Colima のどれかを入れると、ここに compose のサービスが並びます。</p>
-        <p className="muted small">Homebrew なら brew install --cask orbstack など。</p>
-      </EmptyState>
-    );
-  const starter = list.starter;
-  return (
-    <EmptyState
-      icon={Container}
-      title="Docker が動いていません"
-      actions={
-        <>
-          {starter?.kind === "open" && (
-            <button type="button" className="btn btn-primary" data-size="sm" onClick={onOpen}>
-              {starter.label}
-            </button>
-          )}
-          {retry}
-        </>
-      }
-    >
-      <p>docker version に答えがありませんでした{list.context ? `（context: ${list.context}）` : ""}。エンジンを起動すると、自動で一覧に戻ります。</p>
-      {starter?.kind === "copy" && (
-        <p className="docker-starter-command">
-          <code>{starter.command}</code>
-          <CopyButton label="コマンドをコピー" text={starter.command} />
-          <span className="muted small">をターミナルで流してください。</span>
-        </p>
-      )}
-      {!starter && <p className="muted small">いま選ばれている context のエンジンを起動してください。</p>}
-    </EmptyState>
   );
 }

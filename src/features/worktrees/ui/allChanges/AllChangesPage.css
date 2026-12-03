@@ -1,0 +1,108 @@
+/* ==== 全変更の画面の欄の中身（枠と欄は projects の AllViewPage。右はツールパネルの変更と同じ部品） ==== */
+@layer feature {
+  /* 何もないプロジェクトのまとまりの中の欄・何もない作業場所のまとまりは、1 段下げる */
+
+  .all-changes-quiet .all-changes-project,
+  .all-changes-clean {
+    padding-left: 12px;
+  }
+
+  /* 何もない作業場所のまとまりは欄の中の入れ子なので、欄の下の隙間を空けない（:is は欄の共通の隙間より強くするため） */
+
+  .all-changes-clean:is(.all-view-section) {
+    padding-bottom: 0;
+  }
+
+  /* 数の札（変更・未プッシュ・消すと失う） */
+
+  .all-changes-counts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .all-changes-count {
+    --tag-color: var(--muted);
+    font-size: var(--fs-11);
+    line-height: 17px;
+    white-space: nowrap;
+  }
+
+  .all-changes-count[data-kind="changes"] {
+    --tag-color: var(--accent);
+  }
+
+  .all-changes-count[data-kind="unpushed"] {
+    --tag-color: var(--state-needs-input);
+  }
+
+  /* 作業場所の行（行のボタンと、右のチャットの印・「…」を重ねる。ボタンの中にボタンを置かないため） */
+
+  .all-changes-row-wrap {
+    position: relative;
+  }
+
+  .all-changes-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    width: 100%;
+    padding: 6px calc(var(--gutter) + 96px) 6px 28px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .all-changes-row:hover {
+    background: var(--fill-hover);
+  }
+
+  .all-changes-row.selected {
+    background: var(--fill-selected);
+  }
+
+  .all-changes-row-actions {
+    position: absolute;
+    top: 4px;
+    right: var(--gutter);
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  /* つながるチャットの印（押すといちばん最近動いたチャットを開く） */
+
+  .all-changes-chats {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    --tag-color: var(--accent);
+    --tag-edge: 45%;
+    --tag-bg: var(--bg);
+    --tag-fg: var(--accent-fg);
+    font: inherit;
+    font-size: var(--fs-11);
+    line-height: 17px;
+    cursor: pointer;
+  }
+
+  .all-changes-chats:hover {
+    --tag-bg: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  }
+
+  /* 変更の画面（ツールパネルの変更と同じく、作業場所の切り替えの帯と枠で囲んだ一覧＋差分） */
+
+  .all-changes-editor {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 8px var(--gutter) var(--gutter);
+  }
+}

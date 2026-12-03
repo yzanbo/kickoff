@@ -22,7 +22,7 @@ interface ImportChoice {
 /**
  * プロジェクトから接続を取り込むダイアログ: コアが .env の DATABASE_URL など・docker compose の DB のサービス・Prisma の設定・
  * SQLite のファイルから見つけた案を並べ、選んだものを名前と環境を直して作る（パスワードは画面に来ず、コアが見つけた所から読み直す）。
- * Docker の画面の「DB で開く」からは、その DB の案（preselect）だけを選んだ形で開き、作ったらその接続を onImported に渡す
+ * Docker の画面の「DB で開く」からは、その DB の案（preselect）だけを選んだ形で開く。作ったら開く接続（preselect の案、なければ選んだ順の初め）を onImported に渡す
  */
 export function ImportConnectionDialog({
   projectId,
@@ -62,8 +62,8 @@ export function ImportConnectionDialog({
     if (!ok) return;
     created.forEach(applyConnection);
     dialog.close();
-    // 作った接続は選んだ順に返る
-    const opened = preselect ? created[chosen.findIndex((c) => c.key === preselect.key)] : undefined;
+    // 作った接続は選んだ順に返る（Docker の画面からはその DB の案、ほかは初めのもの）
+    const opened = preselect ? created[chosen.findIndex((c) => c.key === preselect.key)] : created[0];
     if (opened) onImported?.(opened);
   };
 

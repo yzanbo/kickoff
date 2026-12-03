@@ -114,18 +114,48 @@ export function stepLogsOf(text: string): CiStepLog[] {
 /** 色・カーソルの制御文字（ANSI のエスケープ）を外す（AI に渡す札の中身） */
 export const stripAnsi = (text: string): string => text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "");
 
+/** Dependabot の更新の実行の名前の末尾（実行ごとに違う番号。「npm_and_yarn in /apps/web for vite - Update #1568188283」） */
+const DYNAMIC_RUN_SUFFIX = / - Update #\d+$/;
+
 /**
- * 失敗を知らせる実行（純粋な関数）: 見張るブランチの、ワークフローごとのいちばん新しい実行（同じブランチ・同じワークフローの古い実行は見ない =
- * 落ちたあと通ったものは知らせない）のうち、終わって落ちていて、まだ知らせておらず、終わってから recentMs 以内のもの
- * （Kickoff を入れた・見張りを入れたときに、ずっと前の失敗をまとめて知らせない）
+ * 実行をまとめるワークフローの見分け（純粋な関数）: ふつうはワークフローの名前。GitHub が用意する dynamic のワークフロー（Dependabot の更新）は
+ * 実行ごとに名前の末尾の番号が違うので外す（同じ更新のやり直しは 1 つ、エコシステム・ディレクトリ・依存の違う更新は別々）
  */
-export function failuresToNotify(runs: CiRun[], branches: Set<string>, notified: Set<number>, now: number, recentMs: number): CiRun[] {
+function workflowKeyOf(run: Pick<CiRun, "workflow" | "event">): string {
+  return run.event === "dynamic" ? run.workflow.replace(DYNAMIC_RUN_SUFFIX, "") : run.workflow;
+}
+
+/**
+ * ワークフローとブランチの組ごとのいちばん新しい実行（同じ組の古い実行は見ない = 落ちたあと通った組は落ちていない。純粋な関数）。
+ * branches を渡せばそのブランチだけ。ブランチの分からない実行は数えない
+ */
+function latestRunsByWorkflowBranch(runs: readonly CiRun[], branches?: ReadonlySet<string>): CiRun[] {
   const latest = new Map<string, CiRun>();
   for (const run of runs) {
-    if (!run.branch || !branches.has(run.branch)) continue;
-    const key = `${run.branch}\u0000${run.workflow}`;
+    if (!run.branch || (branches && !branches.has(run.branch))) continue;
+    const key = `${run.branch}\u0000${workflowKeyOf(run)}`;
     const seen = latest.get(key);
     if (!seen || run.created_at > seen.created_at || (run.created_at === seen.created_at && run.id > seen.id)) latest.set(key, run);
   }
-  return [...latest.values()].filter((r) => r.state === "failure" && !notified.has(r.id) && now - Date.parse(r.updated_at) <= recentMs).sort((a, b) => a.id - b.id);
+  return [...latest.values()];
+}
+
+/**
+ * 失敗している実行（全 GitHub の CI の上の欄。純粋な関数）: ワークフローとブランチの組ごとのいちばん新しい実行が落ちているもの
+ * （落ちたあと同じ組で通っていれば出さない。動いている最中の組も、まだ落ちていないので出さない）。終わったのが新しい順
+ */
+export function failingRuns(runs: readonly CiRun[]): CiRun[] {
+  return latestRunsByWorkflowBranch(runs)
+    .filter((r) => r.state === "failure")
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
+}
+
+/**
+ * 失敗を知らせる実行（純粋な関数）: 見張るブランチの、ワークフローごとのいちばん新しい実行（latestRunsByWorkflowBranch = 落ちたあと通ったものは知らせない）のうち、
+ * 終わって落ちていて、まだ知らせておらず、終わってから recentMs 以内のもの（Kickoff を入れた・見張りを入れたときに、ずっと前の失敗をまとめて知らせない）
+ */
+export function failuresToNotify(runs: CiRun[], branches: Set<string>, notified: Set<number>, now: number, recentMs: number): CiRun[] {
+  return latestRunsByWorkflowBranch(runs, branches)
+    .filter((r) => r.state === "failure" && !notified.has(r.id) && now - Date.parse(r.updated_at) <= recentMs)
+    .sort((a, b) => a.id - b.id);
 }

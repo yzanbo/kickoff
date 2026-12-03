@@ -7,7 +7,7 @@
 | ファイル | 中身 |
 |---|---|
 | `tree/NoteTab.tsx`・`useNoteTab.ts` | ノートの画面（ツールパネル）。右のタブの欄 `notes`・頼み `openNote`・最後に表示したノート |
-| `allNotes/` | 全ノートの画面（Route `allNotes`）。並び・離れる前の確かめ |
+| `allNotes/` | 全ノートの画面（項目 `allNotesView.ts`・枠は projects の `AllViewPage`） |
 | `tree/NoteSplit.tsx` | 一覧と開いたノートの枠 |
 | `tree/NoteSection.tsx`・`useNoteSection.ts` | 欄 1 つ（木・見出し `NoteSectionTools`・メニュー） |
 | `tree/noteDrag.ts`・`noteMoveModel.ts`・`noteTransfer.ts` | ドラッグ・落とせる所・欄の間で動かす |
@@ -30,8 +30,8 @@
 
 ## 落とし穴
 
-- 右のタブの欄の「入れ替える」確かめは、入れ替えられるタブの欄で聞く。
-- 最後に表示したノート（`selected`）はそのプロジェクトのノートだけを覚える。
+- 右のタブの欄の「入れ替える」確かめは、入れ替わるタブの欄で聞く。
+- 最後に表示したノート（`selected`）はそのプロジェクトのノートだけ覚える。
 - 欄の「…」のゴミ箱は共通の欄だけ（`showTrash`）。
 - 欄の間で動かすと、コアは応答より前に元の欄の `notes` を知らせる。元の場所の文書が外れるまで読み直さないよう `whileNoteMoves` で印を付ける。
 - テスト: `tree/noteMoveModel`・`noteImportModel`・`noteRowModel`・`notePanel`・`noteMoving`・`openNote`・`paletteNoteModel`・`noteUserView`・`allNotes/allNotesModel`（`.test.ts`）。

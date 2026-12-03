@@ -244,5 +244,91 @@ export type DockerLogEvent =
   | { type: "started"; container: string; at: string }
   | { type: "error"; message: string };
 
+/** 全 Docker の Kickoff の外のコンテナの操作（ログは別の受け口） */
+export const DOCKER_OUTSIDE_ACTIONS = ["start", "stop", "restart", "remove"] as const;
+export type DockerOutsideAction = (typeof DOCKER_OUTSIDE_ACTIONS)[number];
+
+/** Kickoff の外のコンテナを起動できる様子（止まった・作っただけ。一時停止中は docker start が断り、dead は起動し直せない。コアと画面で同じ決まり） */
+export const DOCKER_OUTSIDE_STARTABLE: readonly DockerContainerState[] = ["exited", "created"];
+
+/** Kickoff の外のコンテナを止められる様子（一時停止・再起動中も止められる。片付けはこの様子なら止めてから消す。コアと画面で同じ決まり） */
+export const DOCKER_OUTSIDE_STOPPABLE: readonly DockerContainerState[] = ["running", "paused", "restarting"];
+
+/** Kickoff の外のコンテナの操作中に出す文 */
+export const DOCKER_OUTSIDE_BUSY_LABELS: Record<DockerOutsideAction, string> = {
+  start: "起動中…",
+  stop: "停止中…",
+  restart: "再起動中…",
+  remove: "片付け中…",
+};
+
+/** Kickoff の外のコンテナで動いている操作（コアがコンテナごとに 1 つだけ持つ） */
+export interface DockerOutsideOperation {
+  action: DockerOutsideAction;
+  started_at: string;
+}
+
+/** Kickoff の外のコンテナの最後の失敗（同じコンテナで次の操作を始めるか［×］で閉じるまで残す） */
+export interface DockerOutsideFailure {
+  action: DockerOutsideAction;
+  /** 標準エラーの最後の数行 */
+  message: string;
+  /** 流したコマンド（「docker stop …」） */
+  command: string;
+  at: string;
+}
+
+/** どのプロジェクトの作業場所（本体・ワークツリー）の compose にも入らないコンテナ（全 Docker の「Kickoff の外」。compose なしで作ったものも） */
+export interface DockerOutsideContainer extends DockerContainer {
+  /** compose で作ったなら組の名前（compose なしで作ったものは null） */
+  compose_project: string | null;
+  /** compose で作ったフォルダ（ラベルの working_dir。compose なし・ラベルにないものは null） */
+  compose_dir: string | null;
+  /** compose のサービスの名前（compose なしは null） */
+  service: string | null;
+  operation: DockerOutsideOperation | null;
+  failure: DockerOutsideFailure | null;
+}
+
+/** Mac に出しているポート 1 つ（全 Docker の Mac 全体。動いているコンテナの分） */
+export interface DockerHostPort {
+  port: number;
+  protocol: string;
+  container_id: string;
+  container_name: string;
+  /** 持ち主のプロジェクト（Kickoff の外は null） */
+  project_id: number | null;
+}
+
+/** プロジェクトごとのコンテナの数（全 Docker のプロジェクトの欄の見出し。持ち主の決め方はプロジェクトの一覧と同じ） */
+export interface DockerProjectCount {
+  project_id: number;
+  running: number;
+  total: number;
+}
+
+/** GET /api/docker（全 Docker の Mac 全体の様子と Kickoff の外のコンテナ） */
+export interface DockerOverview {
+  engine: DockerEngineState;
+  context: string | null;
+  starter: DockerEngineStarter;
+  /** 動いているコンテナの数（Mac 全体。プロジェクトのものも外のものも） */
+  running: number;
+  /** 作ってあるコンテナの数（止まっているものも） */
+  total: number;
+  /** Mac に出しているポート（番号の順） */
+  ports: DockerHostPort[];
+  /** コンテナのあるプロジェクトだけ（ID の順） */
+  projects: DockerProjectCount[];
+  /** Kickoff の外のコンテナ（動いているものが先、それぞれ名前の順） */
+  outside: DockerOutsideContainer[];
+}
+
+/** POST /api/docker/actions の本文（Kickoff の外のコンテナ 1 つ。dismiss は残した失敗を閉じる） */
+export interface DockerOutsideActionBody {
+  action: DockerOutsideAction | "dismiss";
+  container: string;
+}
+
 /** ports: がなく Mac にポートを出していない DB のサービスで「DB で開く」を押せない理由 */
 export const DOCKER_DB_NO_PORT = "Mac にポートを出していないので、DB クライアントからはつなげません";

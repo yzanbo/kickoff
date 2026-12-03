@@ -12,7 +12,7 @@ import type { DockerCli } from "./cli";
 import { findComposeFiles, upFilesFor, type ComposeConfigCache } from "./compose";
 import type { DockerEngineStarters } from "./engine";
 import { buildDockerList, headFileOf, logSourcesOf, type ComposeEntry } from "./listing";
-import { DOCKER_LOG_TAIL, readLog } from "./logs";
+import { readLogBefore } from "./logs";
 import { PS_FORMAT, parsePs, type RawContainer } from "./parse";
 import { hostPortsOf } from "./portConflict";
 import type { DockerPorts } from "./ports";
@@ -39,10 +39,13 @@ export interface DockerDbSource {
 /** 動いている操作と残した失敗（compose のキーごと。DockerOperations が持つ） */
 export type ComposeStateOf = (key: string) => { operation: DockerOperation | null; failure: DockerFailure | null };
 
-/** エンジンが使えなければ投げる（入っていない / 動いていない） */
-export function requireEngine(snap: Snapshot): void {
-  if (snap.list.engine !== "ok") throw new Invalid(snap.list.engine === "missing" ? "Docker が入っていません" : "Docker が動いていません");
+/** エンジンが使えなければ投げる（入っていない / 動いていない。全 Docker の操作も同じ文） */
+export function requireEngineOk(engine: DockerList["engine"]): void {
+  if (engine !== "ok") throw new Invalid(engine === "missing" ? "Docker が入っていません" : "Docker が動いていません");
 }
+
+/** 一覧のもとでエンジンが使えなければ投げる */
+export const requireEngine = (snap: Snapshot): void => requireEngineOk(snap.list.engine);
 
 const pathExists = (p: string) => fs.existsSync(p);
 
@@ -114,8 +117,14 @@ export class DockerLister {
   /** ログの「さらに前を読む」: until より前の 500 行（この compose のコンテナだけ） */
   async logsBefore(project: Project, composeKey: string, container: string, until: string): Promise<DockerLogLine[]> {
     if (!(await this.logSources(project, composeKey)).some((s) => s.container === container)) throw new NotFound("この compose のコンテナではありません");
-    const lines = await readLog(this.cli, ["--until", until, "--tail", String(DOCKER_LOG_TAIL), container]);
-    return lines.filter((l) => !l.ts || l.ts < until);
+    return readLogBefore(this.cli, container, until);
+  }
+
+  /** エンジンが止まっているときの「OrbStack を開く」など（開くアプリは context の名前から決める。起きるまでは待たない = 画面が調べ直す） */
+  async openEngine(): Promise<void> {
+    const starter = this.engine.starterOf(await this.cli.context());
+    if (starter?.kind !== "open") throw new Invalid("開くアプリが分かりません。Docker のアプリを起動してください");
+    await this.engine.start(starter);
   }
 
   /**

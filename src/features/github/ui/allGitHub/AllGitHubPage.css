@@ -1,0 +1,17 @@
+/* ==== 全 GitHub の画面の欄の中身（枠と欄は projects の AllViewPage。行は GitHub・CI の画面と同じ部品） ==== */
+@layer feature {
+  /* 欄の中のいちばん上の行（連携先・件数・取り直し） */
+
+  .all-github-section-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0 var(--gutter) 2px 28px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .all-github-items.stale .github-item {
+    opacity: 0.6;
+  }
+}

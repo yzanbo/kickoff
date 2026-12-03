@@ -11,7 +11,9 @@ import { dockerFacts, dockerRuleSource } from "./facts";
 import type { DockerGuardFacts } from "./guard/dockerGuard";
 import { DockerLister, type DockerDbSource } from "./list";
 import { DockerOperations } from "./operations";
+import { DockerOutside } from "./outside";
 import { DockerPorts, type PortProbe } from "./ports";
+import { allDockerRoutes } from "./routes/allDocker";
 import { dockerRoutes } from "./routes/docker";
 import { DockerWatch } from "./watch";
 
@@ -30,10 +32,11 @@ export interface DockerApi {
   facts(project: Project, cwd: string): DockerGuardFacts;
 }
 
-/** Docker の中の 3 つ（読み・操作・見ている間の流れ。受け口とテストが使う） */
+/** Docker の中の 4 つ（読み・操作・全 Docker の読みと操作・見ている間の流れ。受け口とテストが使う） */
 export interface DockerParts {
   lister: DockerLister;
   operations: DockerOperations;
+  outside: DockerOutside;
   watch: DockerWatch;
 }
 
@@ -46,20 +49,26 @@ export interface DockerEnv {
   portProbe?: PortProbe;
 }
 
-/** Docker の画面（docker events は見ている画面があるときだけ動かす。チャットの AI の Docker の守りも、これで相手を引く） */
-export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "param">; guard: Pick<GuardApi, "addRuleSource"> }, env: DockerEnv): CoreFeature<DockerApi & { parts: DockerParts }> {
+/** Docker の画面と全 Docker（docker events は見ている画面があるときだけ動かす。チャットの AI の Docker の守りも、これで相手を引く） */
+export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; guard: Pick<GuardApi, "addRuleSource"> }, env: DockerEnv): CoreFeature<DockerApi & { parts: DockerParts }> {
   const cli = env.cli ?? new DockerCli();
   const ports = new DockerPorts(k.platform.listeningSockets);
   if (env.portProbe) ports.probe = env.portProbe;
   const configs = new ComposeConfigCache(cli);
   const lister = new DockerLister(cli, configs, ports, env.engine);
-  // 変わったら覚えた一覧のもとを捨ててから知らせる（画面が取り直す）
+  // 変わったら覚えた一覧のもとを捨ててから知らせる（画面が取り直す）。プロジェクトのコンテナが変わると全 Docker の数・ポートも変わるので、そちらの覚えも捨てる
+  const changedOutside = () => {
+    outside.invalidate();
+    k.bus.publish({ type: "docker_changed", project_id: null });
+  };
   const changed = (projectId: number) => {
     lister.invalidate(projectId);
+    outside.invalidate();
     k.bus.publish({ type: "docker_changed", project_id: projectId });
   };
+  const outside = new DockerOutside(lister, () => deps.projects.store.list(), changedOutside);
   const operations = new DockerOperations(lister, ports, changed);
-  const watch = new DockerWatch(lister, (projectIds) => projectIds.forEach(changed), k.clock);
+  const watch = new DockerWatch(lister, outside, (keys) => keys.forEach((key) => (key === null ? changedOutside() : changed(key))), k.clock);
   const facts = (project: Project, cwd: string) => dockerFacts(lister, project, cwd);
   // ほかの作業場所・プロジェクトの Docker の守りを登録する
   deps.guard.addRuleSource(dockerRuleSource(facts));
@@ -68,7 +77,8 @@ export function createDocker(k: Kernel, deps: { projects: Pick<ProjectsApi, "par
     compose: composeReader(configs, cli),
     portProbe: { listeningSockets: () => ports.probe.listeningSockets() },
     facts,
-    parts: { lister, operations, watch },
+    parts: { lister, operations, outside, watch },
   };
-  return { name: "docker", api, routes: [dockerRoutes({ projectParam: deps.projects.param, parts: api.parts, bus: k.bus, clock: k.clock })], stop: () => watch.close() };
+  const routes = [dockerRoutes({ projectParam: deps.projects.param, parts: api.parts, bus: k.bus, clock: k.clock }), allDockerRoutes({ parts: api.parts, bus: k.bus, clock: k.clock })];
+  return { name: "docker", api, routes, stop: () => watch.close() };
 }

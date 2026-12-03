@@ -20,7 +20,8 @@ export type DbDialog =
 
 /**
  * DB クライアントのダイアログ。閉じるのは、そのダイアログが開いたままのときだけ
- * （失敗の案内から準備を開くときなど、閉じる知らせより先に次のダイアログに替わっても消さない）
+ * （失敗の案内から準備を開くときなど、閉じる知らせより先に次のダイアログに替わっても消さない）。
+ * 取り込んだ接続を木で開く（onImported）のは Docker の画面の「DB で開く」から来たときだけ（ほかは木を開いてつながない）
  */
 export function DbClientDialogs({
   dialog,
@@ -28,6 +29,7 @@ export function DbClientDialogs({
   projectId,
   worktree,
   connections,
+  findIn,
   activeTab,
   onImported,
   onNote,
@@ -37,6 +39,8 @@ export function DbClientDialogs({
   projectId: number;
   worktree: string | null;
   connections: DbConnection[];
+  /** テーブル・列を探す接続 */
+  findIn: DbConnection[];
   activeTab: DbClientTab | null;
   onImported: (c: DbConnection) => void;
   onNote: (c: DbConnection) => void;
@@ -51,9 +55,9 @@ export function DbClientDialogs({
     case "copy":
       return <CopyConnectionDialog projectId={projectId} onClose={close} />;
     case "find":
-      return <DbFindPalette connections={connections} activeTab={activeTab} onClose={close} />;
+      return <DbFindPalette connections={findIn} activeTab={activeTab} onClose={close} />;
     case "import":
-      return <ImportConnectionDialog projectId={projectId} preselect={dialog.preselect} onImported={onImported} onClose={close} />;
+      return <ImportConnectionDialog projectId={projectId} preselect={dialog.preselect} onImported={dialog.preselect ? onImported : undefined} onClose={close} />;
     case "failure": {
       const { connection, error, retry } = dialog.failure;
       return (

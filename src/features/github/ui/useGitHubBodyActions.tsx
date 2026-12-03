@@ -6,8 +6,7 @@ import { selectionToMarkdown } from "@/foundation/ui/markdown/selectionMarkdown"
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { HandOffItems } from "@/features/attachments/ui";
-import { selectGitHubItem } from "./openGitHubItem";
-import { githubItemRef } from "./githubLinks";
+import { githubItemRef, type GitHubItemRef } from "./githubLinks";
 import { linkOf, quotePrompt } from "./githubPrompt";
 
 /** 右クリックで選んでいた文（Markdown に戻したものと、コピー用の文のまま） */
@@ -24,25 +23,27 @@ function htmlRootOf(range: Range): Element | null {
 
 /**
  * 中身の本文・コメント（GitHubHtml）への操作（GitHubDetail の本文の入れ物に付ける）:
- * - リンクを押す: このリポジトリの issue・PR（「#12」など）なら Kickoff の中で開く（いま見ている GitHub の画面・右の欄で、そのものに切り替える）。
- *   ほかは外のブラウザ。⌘・Shift などを押しながらなら、このリポジトリのものも外のブラウザ（GitHub で見たいとき）
+ * - リンクを押す: このリポジトリの issue・PR（「#12」など）なら Kickoff の中で開く（selectItem。いま見ている GitHub の画面・右の欄・全 GitHub の右で、
+ *   そのものに切り替える）。ほかは外のブラウザ。⌘・Shift などを押しながらなら、このリポジトリのものも外のブラウザ（GitHub で見たいとき）
  * - 文を選んで右クリック: 「このチャットに追加」（右の欄ではその欄のチャット）・「ほかのチャットに追加 ▸」（最近動いたチャットから選ぶ。画面は移らない）で、
  *   どの issue・PR の文かを添えた引用を入力欄の後ろに足す（札にはしない。チャットは結び付けない）。コピーも。文を選んでいなければ何もしない
  */
-export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail) {
+export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail, selectItem: (ref: GitHubItemRef) => void) {
   const menu = useContextMenu<Picked>();
   const repo = linkOf(detail).repo;
   // ホストは中身の URL から（GitHub Enterprise ならそのホスト）
   const host = githubHostOfUrl(detail.item.url) ?? GITHUB_DEFAULT_HOST;
 
-  const onClick = (e: MouseEvent<HTMLElement>) => {
+  // 入れ物の捕捉（onClickCapture）に付ける: 中の GitHubHtml はリンクを押すと既定の動きを止めて外のページの確認を開くので、それより先に見て、
+  // このリポジトリの issue・PR なら既定の動きを止める（GitHubHtml は止まっているリンクを開かない）
+  const onClickCapture = (e: MouseEvent<HTMLElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const link = (e.target as Element).closest?.("a[href]");
     if (!link?.closest(".github-html") || !e.currentTarget.contains(link)) return;
     const ref = githubItemRef(link.getAttribute("href") ?? "", repo, host);
     if (!ref) return;
     e.preventDefault();
-    selectGitHubItem(projectId, ref);
+    selectItem(ref);
   };
 
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {
@@ -72,6 +73,7 @@ export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetai
   );
 
   // 本文の相対のリンクと、リポジトリの中のファイルの画像の読み先に使う（描くたびに作り直さない）
-  const place = useMemo(() => ({ host, repo, projectId }), [host, repo, projectId]);
-  return { onClick, onContextMenu, menu: element, place };
+  const url = detail.item.url || null;
+  const place = useMemo(() => ({ host, repo, projectId, url }), [host, repo, projectId, url]);
+  return { onClickCapture, onContextMenu, menu: element, place };
 }

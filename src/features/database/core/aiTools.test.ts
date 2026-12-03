@@ -11,7 +11,11 @@ import { inProcessWorker } from "@/features/database/testing/inProcessWorker";
 import type { DbTarget } from "@shared/database/workerProtocol";
 import { createDbAiTools, type DbAiApprove } from "./aiTools";
 import type { SecretCipher } from "./secrets";
-import { databaseServiceOf, sqliteBody } from "./testing";
+import { databaseServiceOf, makeSqlite, sqliteBody } from "./testing";
+import { dbToolGroup } from "./tools";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { callDef, testTurn } from "@/foundation/core/testing/toolCalls";
+import type { AiToolDef } from "@/foundation/core/aiTools/tool";
 
 /** このテストの接続（開発の SQLite） */
 const devBody = (patch: Partial<NewDbConnectionBody> = {}) => sqliteBody({ name: "開発", environment: "dev", ...patch });
@@ -219,4 +223,27 @@ test("AI の DB のツール: キーチェーンの許可を待つ間にチャ�
   release();
   await assert.rejects(running, /チャットの作業を止めたので、SQL も止めました/);
   assert.deepEqual(store.dbQueryHistory.list(c.id, 10), []);
+});
+
+test("kickoff_db の組: 共通の接続を使えるのは共通のチャットの AI だけ（プロジェクトのチャットには出さない）。共通のチャットにもほかのプロジェクトの接続は出さない", async () => {
+  const { store, project, databases } = withService();
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  store.dbConnections.create(common.id, devBody({ name: "共有", file_path: makeSqlite(tempDir()) }));
+  const group = dbToolGroup(databases, store);
+  const chatOf = (projectId: number) => store.chats.create({ project_id: projectId, provider: "claude", title: "c", status: "completed" }).id;
+  const turnOf = (projectId: number) => testTurn({ projectId, chatId: chatOf(projectId) });
+  const run = (tools: AiToolDef[], name: string, args: Record<string, unknown> = {}) => callDef(tools.find((t) => t.name === name)!, args);
+  // プロジェクトに AI に見せる接続がなければ、共通の接続があってもプロジェクトのチャットには組ごと出さない
+  assert.equal(group.open(turnOf(project.id)), null);
+  const commonTools = group.open(turnOf(common.id))!;
+  assert.match(await run(commonTools, "db_connections"), /共有/);
+  assert.match(await run(commonTools, "db_objects", { search: "user" }), /- users（table）/);
+
+  store.dbConnections.create(project.id, devBody({ name: "プロジェクトの DB" }));
+  assert.ok(!(await run(commonTools, "db_connections")).includes("プロジェクトの DB"));
+  await assert.rejects(run(commonTools, "db_objects", { connection: "プロジェクトの DB" }), /AI に見せる接続はありません/);
+  const projectTools = group.open(turnOf(project.id))!;
+  const listed = await run(projectTools, "db_connections");
+  assert.ok(listed.includes("プロジェクトの DB") && !listed.includes("共有"));
+  await assert.rejects(run(projectTools, "db_objects", { connection: "共有" }), /AI に見せる接続はありません/);
 });

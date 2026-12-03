@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { DockerCompose, DockerLogSource } from "@shared/docker/types";
-import { aroundRow, chipOf, fillTs, logChips, logLevelOf, logQuote, mergeRows, normTs, prettyJson, separatorText, type LogContainerInfo, type LogRow } from "./dockerLogView";
+import { aroundRow, chipOf, composeWhere, fillTs, handOffChats, logChips, logLevelOf, logQuote, mergeRows, normTs, prettyJson, separatorText, type LogContainerInfo, type LogRow } from "./dockerLogView";
 
 const line = (id: number, ts: string, text = `l${id}`, container = "c1"): LogRow => ({ id, kind: "line", container, ts, text });
 const ts = (s: number) => `2026-11-13T01:00:${String(s).padStart(2, "0")}.000000000Z`;
@@ -57,15 +57,25 @@ test("logQuote: 文脈の頭とコードのブロック。いくつものコン�
     ["c1", { label: "db", service: "db", name: "myapp-db-1" }],
     ["c2", { label: "web", service: "web", name: "myapp-web-1" }],
   ]);
-  const one = logQuote(compose, [line(1, ts(3), "\u001b[31mERROR\u001b[0m x"), line(2, ts(9), "y")], infos);
+  assert.equal(composeWhere(compose), "本体 | main・compose.yaml");
+  assert.equal(composeWhere({ ...compose, file: null }), "本体 | main・myapp");
+  const one = logQuote(composeWhere(compose), [line(1, ts(3), "\u001b[31mERROR\u001b[0m x"), line(2, ts(9), "y")], infos);
   const [head, fence, first] = one.split("\n");
   assert.match(head, /^Docker のログ: 本体 \| main・compose\.yaml・db（myapp-db-1）・\d\d:\d\d:03〜\d\d:\d\d:09$/);
   assert.equal(fence, "```");
   assert.match(first, /^\d\d:\d\d:03\.000 ERROR x$/);
-  const two = logQuote(compose, [line(1, ts(3)), line(2, ts(4), "```", "c2")], infos);
+  const two = logQuote(composeWhere(compose), [line(1, ts(3)), line(2, ts(4), "```", "c2")], infos);
   assert.match(two, /db（myapp-db-1）、web（myapp-web-1）/);
   assert.match(two, /\n````\n/);
   assert.match(two, /web \| ```/);
+});
+
+test("logQuote: Kickoff の外のコンテナは作った所を頭にし、札と同じコンテナの名前は重ねない。渡す先は共通のチャットと呼ぶ", () => {
+  assert.equal(handOffChats(true), "共通のチャット");
+  assert.equal(handOffChats(false), "チャット");
+  const infos = new Map<string, LogContainerInfo>([["c1", { label: "redis-tmp", service: "redis-tmp", name: "redis-tmp" }]]);
+  const [head] = logQuote("Kickoff の外のコンテナ・docker run（compose なし）", [line(1, ts(3)), line(2, ts(5))], infos).split("\n");
+  assert.match(head, /^Docker のログ: Kickoff の外のコンテナ・docker run（compose なし）・redis-tmp・\d\d:\d\d:03〜\d\d:\d\d:05$/);
 });
 
 test("aroundRow: 前後 n 行（端で切る）", () => {

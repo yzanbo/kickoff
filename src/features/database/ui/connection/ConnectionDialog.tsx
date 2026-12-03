@@ -22,6 +22,7 @@ import { DbFailureHelp } from "./DbFailureDialog";
 import { SecretField } from "./SecretField";
 import { SshHostKeyDialog } from "./SshHostKeyDialog";
 import { isFileDb } from "@shared/database/connectionShape";
+import { useIsCommonProject } from "@/features/projects/ui";
 
 /**
  * DB の接続を登録・編集するダイアログ。URL を貼れば欄が埋まり、「つながるか試す」の結果をその場に出す。
@@ -31,12 +32,15 @@ export function ConnectionDialog({
   projectId,
   connection,
   worktree,
+  onSaved,
   onClose,
 }: {
   projectId: number;
   /** 編集する接続（null なら新しく作る） */
   connection: DbConnection | null;
   worktree: string | null;
+  /** 保存できたら（閉じる前。全 DB の画面が作った接続を開く） */
+  onSaved?: (connection: DbConnection) => void;
   onClose: () => void;
 }) {
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
@@ -52,6 +56,8 @@ export function ConnectionDialog({
   const setSsh: SetPart<SshForm> = (key, value) => setForm((f) => ({ ...f, ssh: { ...f.ssh, [key]: value } }));
   const setPrep: SetPart<PrepForm> = (key, value) => setForm((f) => ({ ...f, prep: { ...f.prep, [key]: value } }));
   const sqlite = isFileDb(form.engine);
+  // 共通の接続はどのプロジェクトにも属さないので、SQLite のファイルはフォルダからの場所で指せない（コアも断る）
+  const common = useIsCommonProject(projectId);
 
   const chooseEnvironment = (environment: DbEnvironment) =>
     setForm((f) => (editing ? { ...f, environment } : { ...f, environment, ...DB_ENVIRONMENT_DEFAULTS[environment] }));
@@ -96,7 +102,12 @@ export function ConnectionDialog({
     e.preventDefault();
     const save = (body: ReturnType<typeof bodyOf>) => (editing ? dbApi("PATCH /api/projects/:projectId/db-connections/:connectionId", { ...dbOne(projectId, connection.id), body }) : dbApi("POST /api/projects/:projectId/db-connections", { params: { projectId }, body }));
     // 送れたら閉じる
-    if (await action.run("submit", async () => applyConnection(await save(bodyOf(form, editing))), { keepBusy: true })) dialog.close();
+    const saved = await action.run("submit", async () => {
+      const c = await save(bodyOf(form, editing));
+      applyConnection(c);
+      onSaved?.(c);
+    }, { keepBusy: true });
+    if (saved) dialog.close();
   };
 
   return (
@@ -115,8 +126,8 @@ export function ConnectionDialog({
           <EngineTiles value={form.engine} onChange={chooseEngine} />
         </Field>
         {sqlite ? (
-          <Field label="ファイル" help="プロジェクトフォルダからの場所（外のファイルは / か ~ から）。ワークツリーでは、その中の同じ場所のファイルを開きます">
-            <input value={form.file_path} onChange={(e) => set("file_path", e.target.value)} required placeholder="db/development.sqlite3" spellCheck={false} />
+          <Field label="ファイル" help={common ? "/ か ~ から始まる場所（共通の接続はどのプロジェクトにも属さないので、フォルダからの場所は使えません）" : "プロジェクトフォルダからの場所（外のファイルは / か ~ から）。ワークツリーでは、その中の同じ場所のファイルを開きます"}>
+            <input value={form.file_path} onChange={(e) => set("file_path", e.target.value)} required placeholder={common ? "~/data/app.sqlite3" : "db/development.sqlite3"} spellCheck={false} />
           </Field>
         ) : (
           <>

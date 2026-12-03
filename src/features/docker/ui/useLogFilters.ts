@@ -1,7 +1,7 @@
 // ログの画面の絞り込み: サービスの札（開いた札を選び直す）・エラーと警告だけ・行の名前と色。絞ったあとの行を返す
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { DockerCompose, DockerLogSource } from "@shared/docker/types";
-import { chipOf, containerInfos, logChips, logLevelOf, prettyJson, type LogLevel, type LogRow } from "./dockerLogView";
+import type { DockerLogSource } from "@shared/docker/types";
+import { chipOf, containerInfos, logChips, logLevelOf, prettyJson, type LogLevel, type LogRow, type LogService } from "./dockerLogView";
 
 /** サービスの色の数（CSS の .docker-log-c0〜） */
 export const HUES = 8;
@@ -25,13 +25,13 @@ export function factsOf(row: LogRow) {
   return facts;
 }
 
-export function useLogFilters(compose: DockerCompose, logs: { sources: DockerLogSource[]; rows: LogRow[] }, request: DockerLogsRequest) {
+export function useLogFilters(services: readonly LogService[], logs: { sources: DockerLogSource[]; rows: LogRow[] }, request: DockerLogsRequest) {
   const [problemsOnly, setProblemsOnly] = useState(false);
-  const chips = useMemo(() => logChips(compose, logs.sources), [compose, logs.sources]);
+  const chips = useMemo(() => logChips({ services }, logs.sources), [services, logs.sources]);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(request.chips && new Set(request.chips));
   useEffect(() => setPicked(request.chips && new Set(request.chips)), [request.nonce, request.chips]);
   const isPicked = useCallback((chip: string) => picked === null || picked.has(chip), [picked]);
-  const infos = useMemo(() => containerInfos(compose, logs.sources), [compose, logs.sources]);
+  const infos = useMemo(() => containerInfos({ services }, logs.sources), [services, logs.sources]);
   const chipOfContainer = useMemo(() => new Map(logs.sources.map((s) => [s.container, chipOf(s)])), [logs.sources]);
   const labelOf = useCallback((row: LogRow) => infos.get(row.container)?.label ?? row.container.slice(0, 12), [infos]);
   const hueOf = useCallback((row: LogRow) => Math.max(0, chips.indexOf(chipOfContainer.get(row.container) ?? "")) % HUES, [chips, chipOfContainer]);

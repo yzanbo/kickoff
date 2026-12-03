@@ -122,6 +122,12 @@ export async function readLog(cli: DockerCli, args: string[]): Promise<DockerLog
   return sortLines(lines);
 }
 
+/** ログの「さらに前を読む」: until より前の 500 行（--until は同じ時刻の行も返すので落とす。コンテナが持ち主の画面のものかは呼び手が確かめる） */
+export async function readLogBefore(cli: DockerCli, container: string, until: string): Promise<DockerLogLine[]> {
+  const lines = await readLog(cli, ["--until", until, "--tail", String(DOCKER_LOG_TAIL), container]);
+  return lines.filter((l) => !l.ts || l.ts < until);
+}
+
 /** 時刻の順に並べる（同じ時刻・時刻のない行は受け取った順のまま） */
 function sortLines(lines: DockerLogLine[]): DockerLogLine[] {
   return lines.map((l, i) => ({ l, i })).sort((a, b) => (a.l.ts && b.l.ts && a.l.ts !== b.l.ts ? (a.l.ts < b.l.ts ? -1 : 1) : a.i - b.i)).map((x) => x.l);

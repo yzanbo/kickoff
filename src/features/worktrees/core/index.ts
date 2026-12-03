@@ -10,6 +10,7 @@ import type { TrashApi } from "@/features/trash/core/index";
 import type { ChatRunPort, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
+import { AllChangesCounter } from "./allChanges";
 import { baseOf } from "./create";
 import { createWorktreeStores, type WorktreeStores } from "./db/stores";
 import { WorktreeEnvService } from "./env/service";
@@ -18,6 +19,7 @@ import { HeadWatch, unwatchedProject } from "./headWatch";
 import type { MergeCheck } from "./inspect";
 import { WorktreeRemover } from "./remove";
 import { worktreeRoutes } from "./routes/worktrees";
+import { allChangesRoutes } from "./routes/allChanges";
 import { WorktreeService } from "./service";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
@@ -56,7 +58,7 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChan
   useDbConnections(fn: (folder: string) => { id: number; name: string }[]): void;
 }
 
-/** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・ワークツリーの足し引きの見張り） */
+/** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・コミット・プッシュ・ワークツリーの足し引きの見張り・全変更の数） */
 export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<WorktreesApi> {
   // ワークツリーの実行環境（ワークツリーを作ったときにポートの帯と組の名前を割り当てる）
   const stores = createWorktreeStores(k.db);
@@ -75,6 +77,8 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   });
   const service = new WorktreeService({ store: { ...stores, chats }, envs, headWatch, runner: deps.chat.runner, providers: deps.ai.providers });
   const create = service.create.bind(service);
+  // 全変更の数（一覧は画面と同じ service.list = HEAD の見張りも合わせる）
+  const counter = new AllChangesCounter({ list: (project) => service.list(project) });
   // 消す（消す前の確かめ・控え（ゴミ箱に 3 日）・チャットを本体へ・実行環境を空ける）と、AI の後始末（ワークツリー自身のチャットからは予約）
   const worktreeEvents = createWorktreeEvents();
   const mergeChecks: MergeCheck[] = [];
@@ -113,7 +117,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       useDbConnections: (fn) => void (connectionsIn = fn),
     },
     aiTools: [worktreeToolGroup(aiFinish)],
-    routes: [worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder) })],
+    routes: [worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder) }), allChangesRoutes({ store: { projects }, counter })],
     stop: () => {
       stopUnwatch();
       headWatch.close();

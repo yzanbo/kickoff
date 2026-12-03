@@ -1,7 +1,6 @@
 import "./CopyConnectionDialog.css";
 import { useState, type FormEvent } from "react";
 import { DB_ENGINE_LABELS, DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
-import { isActiveUserProject } from "@shared/projects/kinds";
 import { dbApi } from "@/features/database/ui/api";
 import { useQuery } from "@/foundation/ui/query";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -12,16 +11,17 @@ import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { connectionScope } from "@/features/database/ui/dbFormat";
-import { copySourcesOf } from "./copySources";
+import { copySourceProjects, copySourcesOf } from "./copySources";
 
 /**
  * ほかのプロジェクトの DB の接続を、このプロジェクトに写すダイアログ（接続はプロジェクトごとなので、同じ DB を使うときに写す）。
- * パスワードは「パスワードも写す」を選んだときだけ（初めはオフ）
+ * 写す元には共通の接続も並べる（写すのはコピーで、元は残る。写した接続はこのプロジェクトのチャットの AI も使える）。
+ * パスワードは「パスワードも写す」を選んだときだけ（初めはオフ）。写せたら写した接続を onCopied に渡す（全 DB の画面が開く）
  */
-export function CopyConnectionDialog({ projectId, onClose }: { projectId: number; onClose: () => void }) {
+export function CopyConnectionDialog({ projectId, onCopied, onClose }: { projectId: number; onCopied?: (connection: DbConnection) => void; onClose: () => void }) {
   const { ref: dialogRef, ...dialog } = useModalDialog();
   const { projects } = useProjects();
-  const others = projects.filter((p) => p.id !== projectId && isActiveUserProject(p));
+  const others = copySourceProjects(projects, projectId);
   // 読めなかったプロジェクトは null にして、一覧の下に名前を出す（黙って出さないと「接続がない」と見分けられない）
   const lists = useQuery(
     ["CopyConnectionDialog.lists", others.map((p) => p.id).join(",")],
@@ -38,8 +38,18 @@ export function CopyConnectionDialog({ projectId, onClose }: { projectId: number
     e.preventDefault();
     if (picked === null) return;
     // 送れたら閉じる（押し直したら前の失敗の文は消える）
-    const ok = await action.run("submit", async () => applyConnection(await dbApi("POST /api/projects/:projectId/db-connections/copy", { params: { projectId }, body: { from_id: picked, copy_password: withPassword } })), { keepBusy: true });
-    if (ok) dialog.close();
+    let copied: DbConnection | null = null;
+    const ok = await action.run(
+      "submit",
+      async () => {
+        copied = await dbApi("POST /api/projects/:projectId/db-connections/copy", { params: { projectId }, body: { from_id: picked, copy_password: withPassword } });
+        applyConnection(copied);
+      },
+      { keepBusy: true },
+    );
+    if (!ok) return;
+    dialog.close();
+    if (copied) onCopied?.(copied);
   };
 
   return (
@@ -47,7 +57,7 @@ export function CopyConnectionDialog({ projectId, onClose }: { projectId: number
       <form className="app-dialog-body" onSubmit={(e) => void submit(e)}>
         <h2 className="app-dialog-title">ほかのプロジェクトの接続を写す</h2>
         {lists.loading && <p className="muted small">読み込み中…</p>}
-        {!lists.loading && groups.length === 0 && failed.length === 0 && <p className="muted small">ほかのプロジェクトに DB の接続がありません。</p>}
+        {!lists.loading && groups.length === 0 && failed.length === 0 && <p className="muted small">写せる DB の接続がありません。</p>}
         {failed.length > 0 && <ErrorText message={`接続の一覧を読めなかったプロジェクト: ${failed.join("・")}`} />}
         <div className="db-copy-list">
           {groups.map((g) => (

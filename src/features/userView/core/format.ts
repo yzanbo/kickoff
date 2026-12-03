@@ -89,7 +89,7 @@ function weight(tab: UserViewTab): number {
   return 6;
 }
 
-/** ほかのプロジェクトのタブ（全プロジェクトの画面で）は中身を伏せる */
+/** ほかのプロジェクトのタブ（プロジェクトの外の画面で）は中身を伏せる */
 const visibleTab = (tab: UserViewTab | null, projectId: number): UserViewTab | null =>
   tab && tab.project_id !== undefined && tab.project_id !== projectId ? { kind: "page", label: "（ほかのプロジェクトのもの。中身は読めません）" } : tab;
 
@@ -144,7 +144,7 @@ export function userViewText(input: UserViewTextInput): string {
   const summary = top ? `画面を見ました（${tabSummary(top)}${tabs.length > 1 ? " ほか" : ""}）` : "画面を見ました";
   return [
     userViewSummaryLine(summary),
-    `利用者がいま見ている画面（${seen === null ? "全プロジェクトの画面" : `プロジェクト「${input.projectName(seen)}」`}・${ago(current.at, input.now)}に知らされた様子）:`,
+    `利用者がいま見ている画面（${seen === null ? "プロジェクトの外の画面（全プロジェクト・全ノートなど）" : `プロジェクト「${input.projectName(seen)}」`}・${ago(current.at, input.now)}に知らされた様子）:`,
     ...viewLines(current.view, projectId, input.chatId),
     "（AI が読むころには、利用者がもう別の画面に移っていることがあります。下の「送ったとき」の様子も手がかりにしてください）",
     ...sentLines(input),

@@ -14,6 +14,7 @@ import { openTab, type DraftScope } from "@/features/panel/ui";
 import { screenProjectFor } from "./commonNotes";
 import { ALL_NOTES_PANEL_KEY, noteTabOf, openNoteInPanel } from "./notePanel";
 import { ALL_NOTES_FOLD_PLACE, allNotesFoldKey } from "./allNotes/allNotesModel";
+import { ALL_NOTES_ROUTE, isAllNotesRoute } from "./allNotes/allNotesView";
 import { requestNoteReveal } from "./noteReveal";
 import { revealNoteFolders } from "./tree/useNoteFolders";
 import { areaField, type NoteArea } from "@shared/notes/areas";
@@ -56,7 +57,7 @@ export function noteShowPlace(viewing: "allNotes" | "project" | "none", hidden: 
 /** いま見ている画面の種類（noteShowPlace に渡す形） */
 function viewing(): "allNotes" | "project" | "none" {
   const route = parse(location.hash);
-  if (route.name === "allNotes") return "allNotes";
+  if (isAllNotesRoute(route)) return "allNotes";
   return routeProjectId(route) === null ? "none" : "project";
 }
 
@@ -80,7 +81,7 @@ function showInAllNotes(projectId: number, area: NoteArea, path: string, hidden:
   setFold(ALL_NOTES_FOLD_PLACE, allNotesFoldKey(projectId, hidden, area), true);
   void openNoteInPanel(projectId, area, path, true, ALL_NOTES_PANEL_KEY);
   revealNoteFolders(projectId, area, path);
-  if (parse(location.hash).name !== "allNotes") navigate({ name: "allNotes" }, { replace });
+  if (!isAllNotesRoute(parse(location.hash))) navigate(ALL_NOTES_ROUTE, { replace });
 }
 
 /** ツールパネルのノートでそのノートを開く（DB クライアントの手順ノートのタブの「ツールパネルのノートで開く」。別ウィンドウの中からはメインのウィンドウに頼む） */

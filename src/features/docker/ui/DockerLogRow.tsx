@@ -24,7 +24,8 @@ export interface LogRowProps {
   marks: { start: number; end: number }[] | undefined;
   current: number | null;
   onToggleJson: (id: number) => void;
-  onAsk: (index: number, at: { x: number; y: number }) => void;
+  /** エラーの行の「AI に聞く」（渡す先がなければ null で、ボタンを出さない） */
+  onAsk: ((index: number, at: { x: number; y: number }) => void) | null;
 }
 
 /**
@@ -50,7 +51,7 @@ export const DockerLogRow = memo(function DockerLogRow({ row, index, label, hue,
         ))}
         {pretty && <pre className="docker-log-json">{pretty}</pre>}
       </span>
-      {level === "error" && (
+      {level === "error" && onAsk && (
         <button
           type="button"
           className="btn docker-log-ask"

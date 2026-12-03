@@ -26,3 +26,6 @@ export function formatTokens(n: number): string {
 
 /** 件数バッジの文字。2 桁に収まらない件数は「99+」 */
 export const formatBadgeCount = (count: number): string => (count > 99 ? "99+" : String(count));
+
+/** 名前に続ける言葉（欧文で終わる名前のあとは空白を入れる: 「Safari で開く」「全 GitHub を開く」「全ノートを開く」） */
+export const afterName = (name: string, rest: string): string => (/[A-Za-z]$/.test(name) ? `${name} ${rest}` : `${name}${rest}`);

@@ -8,6 +8,7 @@ import { DB_NOT_IN_WORKTREE, DB_PREP_UNCONFIRMED, type DbConnection, type DbPrep
 import type { DbConnectionTestBody } from "@shared/database/api";
 import type { DbTarget, DbTargetCommands } from "@shared/database/workerProtocol";
 import type { Project } from "@shared/projects/types";
+import { isCommonProject } from "@shared/projects/kinds";
 import { errorMessage } from "@shared/foundation/errors";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { appDataDir } from "@/foundation/core/system/appEnv";
@@ -31,6 +32,9 @@ const commandsOf = (connectionId: number, c: Pick<DbConnection, "host" | "port" 
   vars: prepVarsOf(c),
 });
 
+/** 共通の接続の SQLite のファイルを相対のパスで指したときの断り */
+const COMMON_FILE_REFUSAL = "共通の接続の SQLite のファイルは、/ か ~ から始まる場所で指定してください";
+
 export interface DbTargetOptions {
   vault: DbSecretVault;
   /** Kickoff 自身の保存先（この中のファイルは登録させない。製品版・開発版の保存先もいつも断る） */
@@ -53,10 +57,12 @@ export function createTargets(opts: DbTargetOptions) {
 
   /**
    * ファイルの DB の絶対パス（相対ならプロジェクトフォルダから。ワークツリーではその中の同じパス）。
-   * ワークツリーになければ 404（code: DB_NOT_IN_WORKTREE）、Kickoff の保存先の中なら 400
+   * ワークツリーになければ 404（code: DB_NOT_IN_WORKTREE）、Kickoff の保存先の中なら 400。
+   * 共通の接続は相対のパスを 400（共通の本体は AI の作業フォルダで、利用者に見せない場所の中を指すことになるため）
    */
   const dbFile = (filePath: string, project: Project, workdir: string | null): string => {
     const expanded = expandHome(filePath);
+    if (isCommonProject(project) && !path.isAbsolute(expanded)) throw new Invalid(COMMON_FILE_REFUSAL);
     const absolute = path.isAbsolute(expanded) ? expanded : path.resolve(workdir ?? project.repo_path, expanded);
     if (insideKickoffData(absolute)) throw new Invalid("Kickoff 自身のデータは登録できません");
     if (workdir && !path.isAbsolute(expanded) && !fs.existsSync(absolute)) throw new NotFound(`このワークツリーにはありません（${filePath}）`, DB_NOT_IN_WORKTREE);

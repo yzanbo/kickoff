@@ -1,9 +1,14 @@
 // GitHub の本文の中のリンクを Kickoff の中で開くかの見分け・本文の画像を読む先と、GitHub のページの URL（純粋関数）
 import { GITHUB_DEFAULT_HOST, githubWebOrigin, normalizeGitHubHost } from "@shared/foundation/codeHost";
+import { hasInvisibleChar } from "@shared/foundation/invisibleChars";
+import { webUrlOf } from "@shared/foundation/linkTarget";
 import { githubSearchQuery } from "@shared/github/searchQuery";
 import { isFileOfRepo, repoFileOfUrl } from "@shared/github/repoImage";
 import type { GitHubLink } from "@shared/chat/types";
 import type { GitHubListFilter } from "@shared/github/types";
+
+/** いま見ているリポジトリの issue・PR 1 つ（種類と番号） */
+export type GitHubItemRef = Pick<GitHubLink, "kind" | "number">;
 
 /** issue・PR の URL（https://ホスト/持ち主/名前/issues|pull/番号。後ろの /files・?…・#… は問わない） */
 const ITEM_URL = /^https:\/\/([^/?#]+)\/([^/?#]+\/[^/?#]+)\/(issues|pull)\/(\d+)(?:[/?#].*)?$/i;
@@ -12,7 +17,7 @@ const ITEM_URL = /^https:\/\/([^/?#]+)\/([^/?#]+\/[^/?#]+)\/(issues|pull)\/(\d+)
  * リンク先が、いま見ているリポジトリ（host のホストの repo。「持ち主/名前」）の issue・PR なら、その種類と番号（Kickoff の GitHub の画面で開く）。
  * ほかのホスト・リポジトリ・issue / PR でないページ（コミット・ファイル・ユーザーなど）は null（外のブラウザで開く）
  */
-export function githubItemRef(href: string, repo: string, host: string = GITHUB_DEFAULT_HOST): Pick<GitHubLink, "kind" | "number"> | null {
+export function githubItemRef(href: string, repo: string, host: string = GITHUB_DEFAULT_HOST): GitHubItemRef | null {
   const m = ITEM_URL.exec(href.trim());
   if (!m || !repo || normalizeGitHubHost(m[1]) !== normalizeGitHubHost(host) || m[2].toLowerCase() !== repo.toLowerCase()) return null;
   const number = Number(m[4]);
@@ -32,11 +37,34 @@ export function githubListUrl(host: string, repo: string, filter: GitHubListFilt
   return `${githubRepoUrl(host, repo)}/${filter.kind === "pr" ? "pulls" : "issues"}?q=${encodeURIComponent(q)}`;
 }
 
-/** 本文を描くときの、いま見ている issue・PR のホスト・リポジトリ（「持ち主/名前」。分からなければ null）・プロジェクト */
+/** 本文を描くときの、いま見ている issue・PR のホスト・リポジトリ（「持ち主/名前」。分からなければ null）・プロジェクト・ページ */
 export interface GitHubBodyPlace {
   host: string;
   repo: string | null;
   projectId: number | null;
+  /** issue・PR のページの URL（html_url。本文の相対のリンクの基準。分からなければ null） */
+  url: string | null;
+}
+
+/** スキームの付いた形（https:・mailto:・javascript: など） */
+const HAS_SCHEME = /^[a-z][a-z\d+.-]*:/i;
+
+/**
+ * 本文の URL（リンクの href・画像の src）を、GitHub のページでブラウザが読むのと同じ形にする: 「/…」はホストの URL、
+ * 「../blob/main/x.md」「../../pull/87」などの相対の形は、いま見ている issue・PR のページ（place.url）からの URL。
+ * スキームの付いたもの・「//…」・「#…」はそのまま（行き先の判定は linkTargetOf）。基準が分からない相対の形もそのまま（リンクにならない）。
+ * 空白・見えない文字を含む相対の形は読み直さない（URL として読むと改行などが黙って消え、linkTargetOf が断る形を通してしまう）
+ */
+export function githubBodyUrl(place: GitHubBodyPlace, value: string): string {
+  if (value.startsWith("/") && !value.startsWith("//")) return githubWebOrigin(place.host) + value;
+  if (value === "" || value.startsWith("#") || value.startsWith("//") || HAS_SCHEME.test(value) || /\s/.test(value) || hasInvisibleChar(value)) return value;
+  const base = place.url ? webUrlOf(place.url) : null;
+  if (!base) return value;
+  try {
+    return new URL(value, base).href;
+  } catch {
+    return value;
+  }
 }
 
 /**

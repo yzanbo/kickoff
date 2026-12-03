@@ -7,7 +7,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・`inspectSchema`・パスとフォルダの中の条件 `pathOrInside`。`settings/`: 設定と秘密の値
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`（閉じた枠のページ。Mermaid・draw.io の枠もここ）・`fileStream.ts`（ファイルを流す。Range に 206）
 - `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）
-- `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
+- `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`・同時に流す数 `limiter.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
 - `workplace/`（git・ワークツリー・`carry.ts`。一覧の `prunable`・`folder_missing` は選べない = `isUsableWorktree`）・`files/`（`folderFiles`。別のディスクへも移す `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`）・`host/`（メインとの RPC）
 - `testing/`: `memoryDb`・`until`・`manualClock`・`tempDir`・`gitRepo`・`sse`・`testClient`・`quietShell`・`record`
 

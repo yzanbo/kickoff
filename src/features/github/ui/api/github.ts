@@ -1,13 +1,14 @@
 import type { GitHubCreatedIssue, GitHubMergeBody, GitHubMergeResult, GitHubNewIssueBody, GitHubPullWorktree, GitHubReviewBody, GitHubStateBody, GitHubCheckoutPlace, GitHubConnection, GitHubIssueDetail, GitHubItemPage, GitHubLabel, GitHubListFilter, GitHubPullDetail, GitHubPullFiles, GitHubRepoMeta } from "@shared/github/types";
 import type { GitHubKind } from "@shared/chat/types";
 import type { ProjectGitHub } from "@shared/git/types";
-import { githubPrContract } from "@shared/github/contract";
+import { githubMineContract, githubPrContract } from "@shared/github/contract";
 import { client } from "@/foundation/ui/api/client";
 import { request, withQuery } from "@/foundation/ui/api/http";
 import { workdirInput, type GitTarget } from "@/foundation/ui/api/workdir";
 
-/** 作業場所のブランチの PR の呼び手（取り決めは @shared/github/contract.ts） */
+/** 作業場所のブランチの PR・全 GitHub のいちばん上の欄の呼び手（取り決めは @shared/github/contract.ts） */
 const prApi = client(githubPrContract);
+const mineApi = client(githubMineContract);
 
 /** GitHub の画面（連携先のリポジトリの issue・PR を読む。コアの routes/github.ts）。中身はいつも GitHub に聞き直したもの */
 export const githubApi = {
@@ -17,6 +18,10 @@ export const githubApi = {
   createPullRequest: (target: GitTarget, branch?: string) => prApi("POST /api/projects/:projectId/git/pr", { ...workdirInput(target), body: branch ? { branch } : {} }),
   /** プロジェクトの GitHub の連携（設定の「GitHub」: gh に入っているアカウント・GitHub の remote・自動の連携先・いまの連携先） */
   projectGitHub: (projectId: number) => request<ProjectGitHub>("GET", `/api/projects/${projectId}/github`),
+  /** 全 GitHub の「自分に関わるもの」（渡したプロジェクトの連携先の中だけ。並びはサイドバーの順で、同じリポジトリなら先のプロジェクトのもの） */
+  githubMine: (kind: GitHubKind, projectIds: readonly number[]) => mineApi("GET /api/github/mine", { query: { kind, projects: projectIds.join(",") } }),
+  /** 全 GitHub の「失敗している実行」（範囲と並びは githubMine と同じ） */
+  githubFailingRuns: (projectIds: readonly number[]) => mineApi("GET /api/github/failing-runs", { query: { projects: projectIds.join(",") } }),
   /** 連携の状態（使えなければ reason に理由と直し方） */
   githubConnection: (projectId: number) => request<GitHubConnection>("GET", `/api/projects/${projectId}/github/connection`),
   /** 絞り込みの候補（ラベル・マイルストーン・担当にできる人） */

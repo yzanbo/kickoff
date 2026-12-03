@@ -1,13 +1,13 @@
 # Kickoff 機能の一覧
 
 作ってある機能の受け入れの一覧。最後に一覧を確かめたコミット: 98d53ceb
-列: ID・機能・持ち主（フォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テストのファイル名>`（同名が複数ならパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめの名前>` / `M`（手で見る））。（一部）は作りかけ。
+列: ID・機能・持ち主（フォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テスト名>`（同名はパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る））。（一部）は作りかけ。
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
-- チャットが中心: プロジェクトに、作業場所・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
+- チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
 - 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットごとの権限モードで選ぶ。
-- 要件などの文書・デプロイの手順はリポジトリのファイル（`docs/` など）として git で管理し、Kickoff の DB に持たない（デプロイはチャットで AI に頼む）。
+- 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）で git 管理し、Kickoff の DB に持たない（デプロイはチャットで AI に頼む）。
 - AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、AI ごとに API キーも選べる。
 - 外出中はスマホで承認・質問に答え、進み具合を見て次の指示を出す。
 
@@ -20,12 +20,12 @@
 | PRJ-002 | 既存のフォルダを取り込む | projects | M |
 | PRJ-003 | プロジェクトがないときの案内 | projects | M |
 | PRJ-020 | Git で管理しないフォルダをプロジェクトにする（ファイル・検索は使える） | projects | M |
-| PRJ-021 | リポジトリの中のフォルダをプロジェクトにする（Git の操作はそのフォルダの中だけ） | projects | M |
+| PRJ-021 | リポジトリの中のフォルダをプロジェクトにする（Git の操作はその中だけ） | projects | M |
 
 ### プロジェクトの画面
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| PRJ-004 | 見出しの歯車の右のアイコンでボードとチャットを切り替える | projects | M |
+| PRJ-004 | 見出しの歯車の右でボードとチャットを切り替える | projects | M |
 | PRJ-006 | 見出しの行の出し方を選ぶ | projects | M |
 | PRJ-007 | 見出しの名前でプロジェクトを切り替える | projects | M |
 | PRJ-008 | 状態ごとの数からチャットの一覧を開く | projects | M |
@@ -76,6 +76,7 @@
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
 | LST-010 | チャットの行で開き、状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
+| LST-084 | 上の「全」の行を行ごとに隠す（右クリック・設定）。⌘K でも開く | sidebar | T:allViewRowsModel,router |
 
 ### 要対応とビュー
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -140,7 +141,7 @@
 | LST-047 | ツールパネルを上下左右に置く（狭い窓は下・別ウィンドウも同じ辺） | projects | T:toolPanelLayoutModel,M |
 | LST-048 | 下のパネル（ターミナル） | terminal | M |
 | LST-049 | 右上のボタンで欄を開閉する | app | M |
-| LST-050 | 欄を全体表示したときも、上の行にプロジェクトの見出しを出す | 土台:ui | M |
+| LST-050 | 欄を全体表示しても上の行にプロジェクトの見出しを出す | 土台:ui | M |
 
 ### タブ
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -180,11 +181,11 @@
 ### ツールパネル
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-074 | ツールバーでブラウザ・ノート・ファイル・検索・変更・履歴・GitHub・CI・DB・Docker・ゴミ箱を切り替える | projects | M |
+| LST-074 | ツールバーで中身を替える | projects | M |
 | LST-075 | 開いている中身のアイコンを押し直して閉じる（ツールバーは残る） | projects | M |
 | LST-076 | ツールバーをドラッグで並べ替える | projects | T:toolBarOrder |
-| LST-077 | 見ていた中身と中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
-| LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（ファイルのタブは作業場所ごと） | projects | M |
+| LST-077 | 見ていた中身と中身ごとに開いた・選んだものをプロジェクトごとに覚える | projects | M |
+| LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（タブは作業場所ごと） | projects | M |
 | LST-079 | ツールパネルを別ウィンドウへ移し、元のツールバーで中身を切り替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートはツールパネルで開く（別ウィンドウならそこ） | projects | M |
 | LST-081 | チャットの右の欄で CI・Docker・ゴミ箱を開く | chatPanel | M |
@@ -211,7 +212,7 @@
 | CHT-009 | 長いチャットは見えている所だけ描く | conversation | M |
 | CHT-010 | 開くときは最新の分だけ読み、上へ戻ると前を読み足す | chat | T:chatStore |
 | CHT-011 | 最近のチャットを先読みする | chat | T:chatStore |
-| CHT-012 | 極端に長い作業の変更カードを、頭を読み終えてから出す | conversation | T:timelineItems |
+| CHT-012 | 極端に長い作業の変更カードを頭を読み終えてから出す | conversation | T:timelineItems |
 | CHT-013 | 返答のコードブロックに文法の色を付ける | 土台:ui | T:highlightPool |
 | CHT-014 | 一番下へ戻るボタン（いまの様子つき） | conversation | M |
 | CHT-015 | 既読にする（一番下まで / ボタンで） | conversation | M |
@@ -254,7 +255,7 @@
 ### 動き
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CHT-039 | すべてのエージェントの動きを時系列で見る | conversation | M |
+| CHT-039 | 全エージェントの動きを時系列で見る | conversation | M |
 | CHT-040 | 動きを絞る・あるエージェントを強調する | conversation | M |
 
 ### 書式・図・数式
@@ -277,7 +278,7 @@
 ### 画像とリンク
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CHT-045 | 返答の手元の画像を表示する | remoteImages | M |
+| CHT-045 | 返答の手元の画像を出す | remoteImages | M |
 | CHT-046 | 外の画像をホストごとのボタンで表示する | remoteImages | T:remoteImages/routes |
 | CHT-047 | 画像の表示を許可したサイトを外す | remoteImages | M |
 | CHT-048 | リンクを開く場所と外部のブラウザを選ぶ | remoteImages | T:linkDestination,M |
@@ -309,7 +310,7 @@
 | RUN-012 | AI を替えた区切りと、返答ごとの担当 AI を出す | providerSwitch | T:ProviderSwitchRecord |
 | RUN-013 | AI ごとのセッションを持ち、前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
-| RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:ai/routes.providerAuth |
+| RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:routes.providerAuth |
 
 ### 作業中
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -356,7 +357,7 @@
 | RUN-042 | 圧縮中に送った指示を預かってあとで送る | compact | M |
 | RUN-043 | 圧縮中の行と圧縮の記録 | compact | M |
 | RUN-044 | コンテキストを消去する | chat | T:runner |
-| RUN-062 | 圧縮した長いチャットを、直近の区切りだけの新しいセッションに移す（画面の会話は残る） | chat | M |
+| RUN-062 | 圧縮した長いチャットを直近の区切りだけの新しいセッションに移す（画面の会話は残る） | chat | M |
 
 ### 再接続と再開
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -527,7 +528,7 @@
 | NOTE-036 | 表・行・列を足す・消す・列の寄せ（右クリック・端の「＋」・Tab・Enter） | notes | T:tableStructure |
 | NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と言語名・コピーの帯 | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML を描く | notes | T:inlineSyntax,previewMarks |
-| NOTE-040 | Markdown 表示で HTML のまとまりと画像を描く（外の画像は許可制） | notes | T:htmlBlocks,previewMarks,remoteImages/noteImages |
+| NOTE-040 | Markdown 表示で HTML のまとまりと画像を描く（外の画像は許可制） | notes | T:htmlBlocks,previewMarks,noteImages |
 | NOTE-041 | Markdown 表示の脚注（上付きの番号・小窓に注と「注へ移る」） | notes | T:footnotes,markdownParity |
 | NOTE-038 | Markdown 表示のリンクを開く（押すと小窓、⌘ ＋クリックですぐ） | notes | T:noteLinkTarget,markdownParity |
 
@@ -554,13 +555,13 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | NOTE-028 | ツールパネルのノート・入力欄の上の一覧に共通の欄 | notes | M |
-| NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,notes/routes.transfer |
+| NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,routes.transfer |
 | NOTE-030 | 全ノートの画面に共通とプロジェクトの欄を並べる | notes | T:allNotesModel,router |
 | NOTE-031 | 「全ノート」・⌘K・open_note から全ノートの画面へ | notes | T:openNote |
-| NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
+| NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
 | NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
-| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付で断る） | guard | T:aiHiddenGuard,notes/core/turnParts,bashSandbox,claude/policy,noteUserView,M |
+| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付） | guard | T:aiHiddenGuard,notes/turnParts,bashSandbox,policy,noteUserView,M |
 
 ## CODE コードと Git
 
@@ -596,7 +597,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CODE-017 | 変更の一覧と差分を見る | git | E:open-diff |
-| CODE-018 | ステージ・取り消し・元に戻す | git | T:git/routes.git |
+| CODE-018 | ステージ・取り消し・元に戻す | git | T:routes.git |
 | CODE-019 | コミットを作る | git | M |
 | CODE-020 | 修正・プッシュ・同期つきのコミット | git | M |
 | CODE-021 | プル・プッシュ・フェッチ | git | M |
@@ -621,7 +622,7 @@
 | CODE-032 | 履歴を開いた・窓に戻ったときにリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチをチェックアウトする | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
-| CODE-035 | マージ・リベースする | git | T:git/routes.gitBranches |
+| CODE-035 | マージ・リベースする | git | T:routes.gitBranches |
 | CODE-036 | 追跡・名前の変更・削除 | git | M |
 | CODE-037 | 変更を退避・戻す・適用する | git | M |
 | CODE-038 | チェリーピック・リバート（一部） | git | M |
@@ -633,18 +634,19 @@
 | CODE-040 | 新しいチャットの作業場所を選ぶ | 土台:ui | M |
 | CODE-041 | 見る作業場所を切り替える | 土台:ui | M |
 | CODE-042 | チャットに作業場所の札を出す | 土台:ui | M |
-| CODE-043 | ブランチの切り替えを見張り、作業場所の一覧をすぐ取り直す | worktrees | T:headWatch |
+| CODE-043 | ブランチの切り替え・コミット・プッシュで作業場所の一覧をすぐ取り直す | worktrees | T:headWatch |
 | CODE-044 | 同じ作業場所の作業中を知らせる | chat | M |
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す | worktrees | M |
 | CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
+| CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 
 ### 実行環境
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:worktrees/routes.worktreeEnv |
-| CODE-050 | AI で実行環境を整える | worktrees | T:worktrees/routes.worktreeEnv |
+| CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
+| CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
 | CODE-051 | 消すときにコンテナと接続も消す | worktrees | M |
 
 ## TERM ターミナル・ブラウザ
@@ -676,22 +678,23 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | DB-001 | 接続を登録して試す | database | M |
-| DB-002 | 接続を写す・複製する・消す | database | M |
-| DB-003 | 接続する・切る | database | T:database/routes.databases |
-| DB-004 | プロジェクトから接続を取り込む | database | T:database/routes.databases |
-| DB-005 | ワークツリーの SQLite を開く | database | T:database/routes.databases |
+| DB-002 | 共通の接続も写す・複製・消す | database | M |
+| DB-003 | 接続する・切る | database | T:routes.databases |
+| DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
+| DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
 | DB-006 | 接続の並びを変える（一部） | database | M |
+| DB-068 | 全 DB に共通とプロジェクトの接続を並べて操作する | database | T:routes.commonDb,allDbModel |
 
 ### つなぎ方と守り
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| DB-007 | SSH トンネルを通す | database | T:database/routes.databases |
-| DB-008 | つなぐ前に準備のコマンドを流す | database | T:database/routes.databases |
+| DB-007 | SSH トンネルを通す | database | T:routes.databases |
+| DB-008 | つなぐ前に準備のコマンドを流す | database | T:routes.databases |
 | DB-009 | 環境ごとの色と書き込みの守り | database | M |
 | DB-010 | 読み取り専用の接続で一時的に書く | database | M |
-| DB-011 | パスワードをキーチェーンで暗号化する | database | T:secrets,database/routes.databases |
-| DB-063 | キーチェーンで開けないパスワードをその場で聞いて使う | database | M |
-| DB-064 | 準備のコマンドを確かめてから流し、次に確かめる日を出す | database | M |
+| DB-011 | パスワードをキーチェーンで暗号化する | database | T:secrets,routes.databases |
+| DB-063 | キーチェーンで開けないパスワードをその場で聞く | database | M |
+| DB-064 | 準備のコマンドを確かめて流し、次に確かめる日を出す | database | M |
 
 ### 手順ノート
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -730,7 +733,7 @@
 | DB-031 | 流す接続を替える | database | M |
 | DB-032 | SQL の履歴から入れ直す | database | M |
 | DB-065 | SQL の中を探す・置き換える（⌘F） | database | M |
-| DB-033 | AI に SQL を書いてもらう | database | T:sqlAssist,database/routes.databases |
+| DB-033 | AI に SQL を書いてもらう | database | T:sqlAssist,routes.databases |
 
 ### ER 図
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -749,51 +752,43 @@
 | DB-041 | AI の大きな結果を CSV に書き出す | database | T:csvExport |
 | DB-042 | AI の SQL を SQL のタブで開く | database | M |
 | DB-043 | 見せない DB に AI が直接つなぐのを断る | database | T:hiddenDb |
+| DB-069 | 共通の接続は共通のチャットの AI だけが使う | database | T:aiTools,database/tools,hiddenDb |
 
-### Docker
+### Docker・ログ・ポート
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| DB-044 | compose のサービスを一覧で見る | docker | M |
-| DB-045 | 止まっているエンジンを起こす | docker | M |
+| DB-044 | compose のサービスの一覧 | docker | M |
+| DB-045 | 止まったエンジンを起こす | docker | M |
 | DB-046 | まとめて起動・停止・再起動する | docker | T:docker/actions,docker/routes |
-| DB-047 | 片付ける・作り直して起動する | docker | M |
-| DB-048 | サービスごとに起動・停止・再開する | docker | M |
+| DB-047 | 片付け・作り直して起動する | docker | M |
+| DB-048 | サービスごとに起動・停止・再開 | docker | M |
 | DB-049 | 失敗をターミナルで流し直す | docker | M |
 | DB-050 | 公開ポートをブラウザで開く | docker | M |
 | DB-051 | コンテナのシェルを開く | docker | T:dockerView |
 | DB-052 | 同じ組の名前を知らせる | docker | T:listing,docker/routes |
 | DB-053 | DB のサービスを DB で開く | docker | M |
-| DB-054 | ほかの作業場所の Docker を止める前に聞く | docker | T:dockerGuard |
-
-### Docker のログ
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
-| DB-055 | ログを時刻順にまとめて見る | docker | T:docker/routes |
+| DB-054 | 別の作業場所の Docker を止める前に聞く | docker | T:dockerGuard |
+| DB-066 | 全 Docker に Mac 全体・プロジェクト・アーカイブと共通の compose を並べる | docker | T:routes.allDocker,allDockerModel |
+| DB-067 | Kickoff の外のコンテナを起動・停止・片付け、ログを AI に渡す | docker | T:overview,routes.allDocker |
+| DB-055 | ログを時刻順にまとめる | docker | T:docker/routes |
 | DB-056 | ログを絞る・探す | docker | M |
 | DB-057 | ログを AI に渡す | docker | M |
-
-### ポート
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
-| DB-058 | ポートを使っているプロセスを見る | ports | M |
+| DB-058 | ポートを使うプロセスを見る | ports | M |
 | DB-059 | プロセスを止める | ports | T:ports/service,ports/routes |
 | DB-060 | ポートをブラウザで開く | ports | M |
-| DB-061 | ポートの取り合いで相手を止めて起動する | docker | T:portConflict,docker/routes |
-| DB-062 | Docker の外のポートの占有を知らせる | docker | M |
+| DB-061 | ポートを取り合う相手を止めて起動する | docker | T:portConflict,docker/routes |
+| DB-062 | Docker の外のポート占有を知らせる | docker | M |
 
 ## GH GitHub・CI
 
-### 連携
+### 連携・一覧
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| GH-001 | gh のアカウントで GitHub につなぐ | github | T:github/routes.github |
-
-### 一覧
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
+| GH-001 | gh のアカウントで GitHub につなぐ | github | T:routes.github |
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
+| GH-032 | 全 GitHub の自分に関わるもの（役割の札）・失敗している実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -809,14 +804,14 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | GH-011 | issue・PR を AI に渡す | github | M |
-| GH-012 | レビューコメントで直してもらう | github | M |
+| GH-012 | レビューコメントで直す | github | M |
 | GH-013 | 本文の選んだ文をチャットに追加する | github | M |
 | GH-014 | チャットと issue・PR を結び付ける | github | M |
 
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| GH-015 | コメントする・閉じる・開き直す | github | T:github/routes.github |
+| GH-015 | コメントする・閉じる・開き直す | github | T:routes.github |
 | GH-016 | ラベルを付け替える | github | M |
 | GH-017 | 新しい issue を作る | github | M |
 | GH-018 | 行にコメントしてレビューを送る | github | M |
@@ -825,10 +820,10 @@
 ### PR
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| GH-020 | プッシュして PR を作る | github | T:github/routes.pulls |
+| GH-020 | プッシュして PR を作る | github | T:routes.pulls |
 | GH-021 | PR をマージする | github | M |
 | GH-022 | PR をチェックアウトする | github | M |
-| GH-023 | マージ・クローズを知らせて片付ける | github | T:prWatch,worktrees/routes.worktreePrs |
+| GH-023 | マージ・クローズを知らせて片付ける | github | T:prWatch,routes.worktreePrs |
 
 ### CI
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -836,11 +831,11 @@
 | GH-024 | GitHub Actions の実行の一覧 | github | M |
 | GH-025 | ジョブとステップを見る | github | M |
 | GH-026 | ジョブのログを読む | github | M |
-| GH-027 | 失敗したジョブ・すべてをやり直す | github | T:github/routes.ci |
+| GH-027 | 失敗したジョブ・すべてをやり直す | github | T:routes.ci |
 | GH-028 | 落ちた CI のログを AI に渡す | github | M |
 | GH-029 | 落ちたブランチの作業場所で直す | github | M |
 | GH-030 | PR のチェックから CI のログを開く | github | M |
-| GH-031 | CI の失敗を Mac の通知で知らせる | github | T:github/routes.ci,notifications/routes |
+| GH-031 | CI の失敗を Mac の通知で知らせる | github | T:routes.ci,notifications/routes |
 
 ## AIT AI の Kickoff 操作ツール
 
@@ -853,7 +848,7 @@
 | AIT-004 | 家系のチャットに下書きを入れる | chat | T:chat/open |
 | AIT-005 | チャットの一覧・会話・使用枠を読む | chat | T:aiChatRead |
 | AIT-006 | 利用者に知らせる | notifications | T:notifications/routes |
-| AIT-007 | 利用者が見ているものを読む | userView | M |
+| AIT-007 | 利用者が見ているもの（「全」の画面も）を読む | userView | M |
 | AIT-008 | AI がチャットの作業場所を移す | workplaceMove | M |
 
 ### 開く
@@ -876,7 +871,7 @@
 | AIT-015 | OS の砂場の拒否ログを読む（限定の診断） | guard | T:sandboxDiagnostics |
 | AIT-016 | どの AI からもつなげる MCP サーバーで出す | 土台:core | M |
 | AIT-017 | ツールの呼び出しを文で見せる | chat | T:toolText |
-| AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/core/aiVisual,shared/visuals/aiVisual |
+| AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/aiVisual,shared/visuals/aiVisual |
 
 ## MOB スマホ連携
 
@@ -890,24 +885,20 @@
 | MOB-005 | Serve の URL をつなぐ先にする | devices | T:tailscale |
 | MOB-006 | アプリと本体の版の違いを断る | 土台:shared | T:version |
 
-### 端末
+### 端末・通知
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | MOB-007 | つないだ端末の一覧を見る | devices | M |
 | MOB-008 | 端末を見るだけにする | 土台:core | M |
 | MOB-009 | 端末を取り消す | devices | T:devices/routes |
 | MOB-010 | 端末に開く API を限る | 土台:core | M |
+| MOB-013 | スマホにプッシュで知らせる | devices | T:push,notifications/routes |
 
 ### Mac の常駐
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | MOB-011 | ログイン時に起動する（窓も出す） | 土台:desktop | M |
 | MOB-012 | 作業中は Mac を眠らせない | 土台:desktop | M |
-
-### 通知
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
-| MOB-013 | スマホにプッシュで知らせる | devices | T:push,notifications/routes |
 
 ### Android のアプリ
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -929,7 +920,7 @@
 ### iPhone
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| MOB-026 | iPhone のブラウザから使う（一部） | devices | T:shared/devices/pairing |
+| MOB-026 | iPhone のブラウザから使う（一部） | devices | T:devices/pairing |
 
 ## SET 設定・使用状況・通知
 
@@ -949,7 +940,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-009 | サーバー・AI・gh の様子を見る | ai | M |
-| SET-010 | Claude Code のログイン状態とプラン | ai | T:ai/routes.providerAuth |
+| SET-010 | Claude Code のログイン状態とプラン | ai | T:routes.providerAuth |
 | SET-011 | AI ごとにログインの仕方（サブスク / API キー）を選び、API キーを置く | ai | M |
 
 ### 下の帯と使用枠
@@ -960,7 +951,7 @@
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 前に出しているチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
-| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は公式の確認先を出す） | ai | T:ai/routes.usage |
+| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は確認先を出す） | ai | T:ai/routes.usage |
 | SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても札を残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
 
@@ -970,9 +961,9 @@
 | SET-018 | Mac の通知で知らせる | notifications | T:notifications/routes |
 | SET-019 | 見ている人（親も）には通知しない | notifications | T:notifications/routes |
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
-| SET-021 | Dock のアイコンの隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
+| SET-021 | Dock の隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
-| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にし、ファイルを片付ける） | notifications | T:pinstageBadges,M |
+| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にする） | notifications | T:pinstageBadges,M |
 | SET-034 | メニューバーの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
@@ -986,10 +977,10 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-029 | 設定とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 署名した製品版だけ、起動の少しあとと 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
-| SET-031 | 設定の上の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットは終わってから開き直す | updates | T:updateBannerModel,updateModel,M |
+| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
+| SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなかったら帯でダウンロードのページへ案内し、版が変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 
@@ -1016,16 +1007,16 @@
 ### ゴミ箱
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-013 | 消したものを 3 日取っておき、元に戻す（Kickoff のゴミ箱） | trash | T:trash/routes.trash |
+| BASE-013 | 消したものを 3 日残し、元に戻す（Kickoff のゴミ箱） | trash | T:routes.trash |
 | BASE-014 | ツールパネルの「ゴミ箱」で見て戻す | trash | E:trash-restore |
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
-| BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,trash/routes.trash |
+| BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,routes.trash |
 | BASE-017 | ゴミ箱のプロジェクトを設定から戻す | trash | M |
 | BASE-018 | アーカイブ済みの古いチャットをまとめてゴミ箱へ | chat | T:archiveCleanup |
 | BASE-019 | どのチャットも使っていない会話記録を探してゴミ箱へ | chat | M |
 | BASE-020 | 3 日を待たずに 1 件ずつ完全に消す | trash | M |
 | BASE-021 | ゴミ箱をまとめて空にする | trash | M |
-| BASE-053 | 巻き戻しなどで使われなくなった、Kickoff が作った会話記録をゴミ箱へ | chat | M |
+| BASE-053 | 巻き戻しなどで使われなくなった Kickoff が作った会話記録をゴミ箱へ | chat | M |
 
 ### 守り
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -1046,14 +1037,10 @@
 | BASE-034 | 画面の権限を Kickoff の画面に限る | 土台:desktop | M |
 | BASE-035 | 画面とファイルを安全に配る | 土台:core | M |
 
-### 通信
+### 通信・OS
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | BASE-036 | 変更をその場で画面とスマホに届ける | 土台:core | T:server |
-
-### OS
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | BASE-037 | ログインシェルの PATH を取り込む | 土台:core | M |
 | BASE-038 | Windows で動かす（一部） | 土台:core | M |
 
@@ -1069,8 +1056,8 @@
 ### 開発と配布
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了してから金庫を開け、指紋を確かめる） | 道具 | M |
-| BASE-055 | 金庫のない Mac は ADHOC=1 で印鑑なしの製品版を作る（ADHOC なしなら止めて案内する） | 道具 | M |
+| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了後に金庫を開け、指紋を確かめる） | 道具 | M |
+| BASE-055 | 金庫のない Mac は ADHOC=1 で印鑑なしの製品版を作る（ADHOC なしなら止めて案内） | 道具 | M |
 | BASE-056 | 配る（npm run publish。確かめ → 金庫で dmg と zip を署名 → タグ・Releases → 版の一覧を Pages へ） | 道具 | M |
 | BASE-045 | コアだけ動かしてブラウザで使う | app | M |
 | BASE-046 | 開発版に製品版のデータを写す | 土台:core | T:devData |
@@ -1084,11 +1071,11 @@
 ## NF 非機能
 | ID | 要件 | 確かめ方 |
 |---|---|---|
-| NF-01 | ローカル完結: データは Mac の中（SQLite）に置く。外へ送るのは AI のプロバイダーとの通信と有効にした通知だけ | M |
-| NF-02 | セキュリティ: 外からのアクセスにはトークンが要る。影響の大きい操作（デプロイ・リポジトリの外への書き込みなど）は承認制 | M |
+| NF-01 | ローカル完結: データは Mac（SQLite）に置く。外へ送るのは AI との通信と有効にした通知だけ | M |
+| NF-02 | セキュリティ: 外からの接続はトークンが要る。影響の大きい操作（デプロイ・リポジトリ外への書き込みなど）は承認制 | M |
 | NF-03 | 使用量: サブスクの上限を意識する（API に換算した推定の費用を出す） | M |
-| NF-04 | 拡張性: プロバイダーを足しやすくする。HTTP API はパソコンの画面・スマホのブラウザ・アプリで共通 | M |
-| NF-05 | 復旧性: アプリが落ちても、止まった実行を続きから再開できる | M |
-| NF-06 | 前提: 開発するアプリのリポジトリは利用者が GitHub に作り、remote（origin）を設定しておく（Kickoff は作らない） | M |
-| NF-07 | 前提: Mac に `claude`（Claude Code）と `gh`（GitHub CLI）が入っていて、ログインしてある | M |
+| NF-04 | 拡張性: プロバイダーを足しやすくする。HTTP API はパソコン・スマホのブラウザ・アプリで共通 | M |
+| NF-05 | 復旧性: アプリが落ちても止まった実行を続きから再開できる | M |
+| NF-06 | 前提: アプリのリポジトリは利用者が GitHub に作り、remote（origin）を付ける（Kickoff は作らない） | M |
+| NF-07 | 前提: Mac に `claude`（Claude Code）と `gh`（GitHub CLI）が入り、ログインしてある | M |
 | NF-08 | 埋め込みブラウザのページは信頼しない（Node.js を使わせない・専用のセッション・http(s) だけ） | M |

@@ -1,6 +1,7 @@
 import type { BranchSuggestions, WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
+import type { AllChanges } from "@shared/worktrees/types";
 import { request, withQuery } from "@/foundation/ui/api/http";
 
 /** プロジェクトのワークツリー（一覧・作る・消す。コアの routes/worktrees.ts）。作る・消すと、そのあとの一覧が返る */
@@ -25,6 +26,8 @@ export const worktreesApi = {
   /** ワークツリーを消す前の確かめ（コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット） */
   worktreeRemovalInfo: (projectId: number, path: string) =>
     request<WorktreeRemovalInfo>("GET", withQuery(`/api/projects/${projectId}/git/worktrees/info`, { path })),
+  /** 全変更の数（渡したプロジェクトの作業場所ごとの、コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット。コアの routes/allChanges.ts） */
+  worktreeChanges: (projectIds: readonly number[]) => request<AllChanges>("GET", withQuery("/api/worktree-changes", { projects: projectIds.join(",") })),
   /** ワークツリーの PR の知らせ（マージされた・マージせずに閉じられた。コアの routes/worktreePrs.ts） */
   worktreePrs: () => request<WorktreePrNotice[]>("GET", "/api/worktree-prs"),
   /** 窓に戻ったときに GitHub に聞き直す（30 秒以内はまとめる）。聞き直したあとの知らせ */

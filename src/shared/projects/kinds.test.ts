@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeProject } from "./testing";
-import { hasUserProjects, isActiveProject, isActiveUserProject, isCommonProject, isCommonProjectIn, isUserProject, projectOwnerLabel } from "./kinds";
+import { activeUserProjectsIn, hasUserProjects, isActiveProject, isActiveUserProject, isCommonProject, isCommonProjectIn, isUserProject, projectOwnerLabel } from "./kinds";
 
 const ARCHIVED = { archived_at: "2026-01-01T00:00:00.000Z" };
 
@@ -18,6 +18,14 @@ test("isActiveProject・isActiveUserProject: アーカイブしていないも�
   assert.equal(isActiveProject(makeProject(1)), true);
   assert.equal(isActiveProject(makeProject(2, ARCHIVED)), false);
   assert.equal(isActiveProject(makeProject(3, { kind: "common" })), true);
+});
+
+test("activeUserProjectsIn: 渡した ID の順に、ない・アーカイブした・共通のプロジェクトを外して引く", () => {
+  const projects = new Map([makeProject(1), makeProject(2, ARCHIVED), makeProject(3, { kind: "common" }), makeProject(4)].map((p) => [p.id, p]));
+  assert.deepEqual(
+    activeUserProjectsIn("4,9,2,3,1", (id) => projects.get(id)).map((p) => p.id),
+    [4, 1],
+  );
 });
 
 test("isCommonProject: 種類が共通のものだけ", () => {

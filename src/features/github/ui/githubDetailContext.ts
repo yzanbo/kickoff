@@ -21,7 +21,7 @@ export interface GitHubDetailValue {
   handOffThread: ((thread: GitHubReviewThread) => void) | null;
 }
 
-const GitHubDetailContext = createContext<GitHubDetailValue>({ place: { host: GITHUB_DEFAULT_HOST, repo: null, projectId: null }, threadActions: null, handOffThread: null });
+const GitHubDetailContext = createContext<GitHubDetailValue>({ place: { host: GITHUB_DEFAULT_HOST, repo: null, projectId: null, url: null }, threadActions: null, handOffThread: null });
 
 export const GitHubDetailProvider = GitHubDetailContext.Provider;
 export const useGitHubDetailContext = () => useContext(GitHubDetailContext);

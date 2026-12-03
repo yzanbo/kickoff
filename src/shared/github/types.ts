@@ -1,5 +1,5 @@
 // GitHub の画面（プロジェクトの連携先のリポジトリの issue・PR を読む）の形。中身は DB に持たず、開くたびに GitHub に聞く
-import type { CiState } from "./ciTypes";
+import type { CiRun, CiState } from "./ciTypes";
 import type { GitHubKind } from "@shared/chat/types";
 
 
@@ -17,6 +17,8 @@ export const GITHUB_MINE_FILTER_LABELS: Record<GitHubMineFilter, string> = {
   review_requested: "レビューを頼まれた",
   mentioned: "自分へのメンション",
 };
+/** 全 GitHub の「自分に関わるもの」の行の役割の札（値は「自分」の絞り込みと同じ） */
+export const GITHUB_MINE_ROLE_LABELS: Record<GitHubMineFilter, string> = { assigned: "担当", created: "作成", review_requested: "レビュー依頼", mentioned: "メンション" };
 
 /** 並べ方 */
 export const GITHUB_SORTS = ["updated", "created", "comments"] as const;
@@ -87,6 +89,49 @@ export interface GitHubItemPage {
   items: GitHubItem[];
   total: number;
   cursor: string | null;
+  /** 取った時刻（ISO） */
+  fetched_at: string;
+}
+
+/** 全 GitHub の「自分に関わるもの」の 1 件（どのプロジェクトの連携先のものか。同じリポジトリのプロジェクトがいくつもあれば、渡した並びの先のもの） */
+export interface GitHubMineItem {
+  project_id: number;
+  /** 連携先のリポジトリ（「持ち主/名前」） */
+  repo: string;
+  item: GitHubItem;
+  /** 自分の役割（当てはまるものすべて。並びは GITHUB_MINE_FILTERS） */
+  roles: GitHubMineFilter[];
+}
+
+/** 聞けなかったプロジェクト（同じアカウントでまとめて聞いたもの）と、その理由 */
+export interface GitHubMineFailure {
+  project_ids: number[];
+  message: string;
+}
+
+/** 全 GitHub の「自分に関わるもの」（更新が新しい順） */
+export interface GitHubMinePage {
+  items: GitHubMineItem[];
+  /** どれかの検索が 1 回で読む上限を超え、古いものを省いた */
+  truncated: boolean;
+  failures: GitHubMineFailure[];
+  /** 取った時刻（ISO） */
+  fetched_at: string;
+}
+
+/** 全 GitHub の「失敗している実行」の 1 件（どのプロジェクトの連携先のものか。同じリポジトリのプロジェクトがいくつもあれば、渡した並びの先のもの） */
+export interface CiFailingRun {
+  project_id: number;
+  /** 連携先のリポジトリ（「持ち主/名前」） */
+  repo: string;
+  run: CiRun;
+}
+
+/** 全 GitHub の「失敗している実行」（ワークフローとブランチの組ごとの最新が落ちているもの。終わったのが新しい順） */
+export interface CiFailingPage {
+  runs: CiFailingRun[];
+  /** 聞けなかったプロジェクト（同じリポジトリのもの）と、その理由 */
+  failures: GitHubMineFailure[];
   /** 取った時刻（ISO） */
   fetched_at: string;
 }

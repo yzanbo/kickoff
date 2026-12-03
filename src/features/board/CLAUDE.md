@@ -7,6 +7,7 @@
 - `ui/StateColumn`・`BoardLanes`・`FlatTasks`・`ProjectGroupColumns`・`useBoardCards`・`ChatCard`
 - `ui/layout.ts`（見え方 `BoardViewState`・`boardLayout`）・`BoardContext`（`useBoard`）・`savedViews.ts`・`initialViews.ts`
 - `ui/useFeed`・`feed.ts`・`FeedList`・`useKanbanFilters`・`archiveFilter.ts`・`chatSort.ts`・`cardFields.ts`
+- `ui/allViews.ts`（「全」の画面の全プロジェクト `AllProjectsPage`。初めに開く画面なので遅延読み込みにしない）
 
 ## 決まり
 

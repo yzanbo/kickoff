@@ -7,20 +7,26 @@ import { definePoint } from "@/foundation/ui/points";
 
 /** プロジェクトの画面（タブ）の ID。知っている ID は app/renderer/registry.ts が configureRouter で入れる */
 export type ProjectViewId = string;
+/** プロジェクトの外の「全」の画面の ID（URL の #/<id>）。知っている ID は app/renderer/registry.ts が configureRouter で入れる */
+export type AllViewId = string;
 
 interface RouterConfig {
   projectViews: readonly ProjectViewId[];
   /** タブのない URL（#/projects/1）と、知らないタブで開く画面 */
   defaultView: ProjectViewId;
+  allViews: readonly AllViewId[];
+  /** URL #/ と、知らない形の URL で開く「全」の画面（初めの画面） */
+  defaultAllView: AllViewId;
 }
-let config: RouterConfig | null = null;
+let config: (RouterConfig & { home: Route }) | null = null;
 
-/** 知っているプロジェクトの画面の ID を入れる（app/renderer/registry.ts が URL を読む前に 1 回。知らない tab は既定の画面） */
+/** 知っている画面の ID を入れる（app/renderer/registry.ts が URL を読む前に 1 回。知らない tab は既定の画面、知らない形は初めの画面） */
 export function configureRouter(next: RouterConfig) {
-  config = next;
+  // 初めの画面は同じ参照を返す（useRoute が描くたびに新しい値を返すと、route を依存にした effect が流れ直す）
+  config = { ...next, home: { name: "allView", id: next.defaultAllView } };
 }
 
-function routerConfig(): RouterConfig {
+function routerConfig() {
   if (!config) throw new Error("ルーターの設定（configureRouter）の前に URL を読んだ");
   return config;
 }
@@ -33,10 +39,8 @@ export interface FileTarget {
 }
 
 export type Route =
-  /** 全プロジェクト（全プロジェクトのチャットのカンバン。URL は #/） */
-  | { name: "allProjects" }
-  /** 全ノート（どのプロジェクトにも属さないノートと、プロジェクトごとのノートを欄に並べた画面。URL は #/notes） */
-  | { name: "allNotes" }
+  /** プロジェクトの外の「全」の画面（全プロジェクト・全ノートなど。中身は持ち主が登録する。URL は #/<id>、初めの画面は #/） */
+  | { name: "allView"; id: AllViewId }
   /** tab: 真ん中の画面（ボード・チャット） */
   | { name: "project"; id: number; tab: ProjectViewId }
   /** group・worktree: 始めるグループ・作業場所のワークツリーのフォルダ（チャットの右クリックの「新しいチャット」。同じグループ・作業場所で始める） */
@@ -44,12 +48,13 @@ export type Route =
   /** focus: 検索結果から開いたとき、スクロールして強調する発言（イベント ID） */
   | { name: "chat"; projectId: number; chatId: number; focus?: number };
 
-/** URL のハッシュを画面に読む（知らない形は全プロジェクト） */
+/** URL のハッシュを画面に読む（知らない形は初めの「全」の画面） */
 export function parse(hash: string): Route {
   const [path, query = ""] = (hash.replace(/^#/, "") || "/").split("?");
   const params = new URLSearchParams(query);
 
-  if (path === "/notes") return { name: "allNotes" };
+  const all = path.match(/^\/([a-z]+)$/);
+  if (all && routerConfig().allViews.includes(all[1])) return { name: "allView", id: all[1] };
 
   const chat = path.match(/^\/projects\/(\d+)\/chats\/(\d+)$/);
   if (chat) {
@@ -75,7 +80,7 @@ export function parse(hash: string): Route {
     const tab = projectViews.includes(project[2] ?? "") ? project[2]! : defaultView;
     return { name: "project", id: Number(project[1]), tab };
   }
-  return { name: "allProjects" };
+  return routerConfig().home;
 }
 
 /**
@@ -120,10 +125,11 @@ export function restoreLastRoute() {
   if (last) history.replaceState(null, "", last);
 }
 
-export const RouteContext = createContext<Route>({ name: "allProjects" });
+/** いまの画面（null = 入れていない。メインの画面を受け取らない別ウィンドウは初めの画面として読む） */
+export const RouteContext = createContext<Route | null>(null);
 
-/** いまの画面（App が入れた RouteContext） */
-export const useRoute = () => useContext(RouteContext);
+/** いまの画面（App が入れた RouteContext。入れていなければ初めの画面） */
+export const useRoute = (): Route => useContext(RouteContext) ?? routerConfig().home;
 
 export function href(route: Route): string {
   switch (route.name) {
@@ -136,10 +142,8 @@ export function href(route: Route): string {
     }
     case "chat":
       return `#/projects/${route.projectId}/chats/${route.chatId}${route.focus ? `?event=${route.focus}` : ""}`;
-    case "allNotes":
-      return "#/notes";
-    default:
-      return "#/";
+    case "allView":
+      return route.id === routerConfig().defaultAllView ? "#/" : `#/${route.id}`;
   }
 }
 
@@ -189,7 +193,7 @@ export type ReopenRoute = Extract<Route, { name: "chat" } | { name: "newChat" }>
  */
 export const reopened = createSignal<ReopenRoute>();
 
-/** 画面がどのプロジェクトに属するか（サイドバーの強調表示・⌘N・AI に見せる画面。全プロジェクト・全ノートの画面なら null） */
+/** 画面がどのプロジェクトに属するか（サイドバーの強調表示・⌘N・AI に見せる画面。「全」の画面なら null = 周りはプロジェクトを見ていない扱い） */
 export function routeProjectId(route: Route): number | null {
   if (route.name === "project") return route.id;
   if (route.name === "newChat" || route.name === "chat") return route.projectId;

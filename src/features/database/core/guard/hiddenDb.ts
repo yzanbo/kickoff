@@ -1,6 +1,9 @@
 import { DB_DEFAULT_PORTS, type DbEngine } from "@shared/database/types";
+import { isCommonProject } from "@shared/projects/kinds";
+import type { Project } from "@shared/projects/types";
 import { type DenyVerdict, type GuardRule, type GuardRuleSource, normalizeCommand } from "@/features/guard/core";
 import { claudeToolOf } from "@shared/ai/claudeTools";
+import { userProjectsForCommonChat } from "@/features/chat/core/index";
 
 /** 利用者が「チャットの AI に見せない」と決めた DB の接続の、つなぎ先（ホスト・ポート・SQLite のファイル） */
 export interface HiddenDbTarget {
@@ -80,14 +83,24 @@ export function hiddenDbRule(targets: HiddenDbTarget[]): GuardRule {
 }
 
 /**
- * 見せない DB の守りを出す口（createDatabase が guard に登録する）。実行のたびにプロジェクトの接続を引き、
- * 見せない接続があるときだけ守りを付ける（SQLite のファイルは作業場所と本体の両方で解く）
+ * チャットのプロジェクトから読めるプロジェクト（見せない DB の守りの readableOf）: 共通のチャットは利用者のプロジェクトも読めるので、
+ * その見せない接続にも直接つながせない（指せる範囲は chat の projectScope と同じ userProjectsForCommonChat）。ほかは自分だけ
  */
-export function hiddenDbRuleSource(targetsOf: (projectId: number, dirs: string[]) => HiddenDbTarget[]): GuardRuleSource {
+export const readableProjectsOf =
+  (projects: { list(): Project[] }) =>
+  (project: Project): Project[] =>
+    isCommonProject(project) ? [project, ...userProjectsForCommonChat(projects.list())] : [project];
+
+/**
+ * 見せない DB の守りを出す口（createDatabase が guard に登録する）。実行のたびに、チャットが読めるプロジェクト（readableOf。共通のチャットは
+ * 利用者のプロジェクトも読めるので、その見せない接続も断る）の接続を引き、見せない接続があるときだけ守りを付ける
+ * （SQLite のファイルは、チャットのプロジェクトは作業場所と本体の両方で、ほかのプロジェクトは本体で解く）
+ */
+export function hiddenDbRuleSource(targetsOf: (projectId: number, dirs: string[]) => HiddenDbTarget[], readableOf: (project: Project) => Project[] = (p) => [p]): GuardRuleSource {
   return {
     name: "hiddenDb",
     rulesFor: (m) => {
-      const targets = targetsOf(m.project.id, [m.cwd, m.project.repo_path]);
+      const targets = readableOf(m.project).flatMap((p) => targetsOf(p.id, p.id === m.project.id ? [m.cwd, p.repo_path] : [p.repo_path]));
       return targets.length > 0 ? [hiddenDbRule(targets)] : [];
     },
   };

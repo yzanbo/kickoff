@@ -7,7 +7,7 @@ import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { noteFromVisualTarget, noteTarget } from "./openTargets";
 import { noteTabKind } from "./noteTabKind";
 import { noteSurface } from "./noteSurface";
-import { newProjectNoteField, projectTrashChoices, projectViews } from "@/features/projects/ui";
+import { allViewContributions, newProjectNoteField, projectTrashChoices, projectViews } from "@/features/projects/ui";
 import { aiHiddenProjectTrashChoice } from "./projectTrashChoice";
 import { chatSideAdds } from "@/features/chatPanel/ui";
 import { notesChatSideAdd, notesView } from "./projectViews";
@@ -22,8 +22,7 @@ import { appHosts } from "@/foundation/ui/shell/points";
 import { notesHosts } from "./appHosts";
 import { userViewPopouts, userViewTabs } from "@/features/userView/ui";
 import { notePopoutUserView, noteTabUserView } from "./noteUserView";
-import { routeLeaveGuards } from "@/foundation/ui/navigation/router";
-import { leaveAllNotes } from "./allNotes/allNotesLeave";
+import { allNotesView } from "./allNotes/allNotesView";
 import { trashKinds } from "@/features/trash/ui";
 import { aiHiddenNoteTrashKind } from "./trashKind";
 import { hiddenFilesCommand } from "./tree/hiddenFiles";
@@ -58,8 +57,8 @@ export const contributes = [
   // ゴミ箱の AI に見せないノートの行（印付き）と、プロジェクトをゴミ箱に入れる確かめの「残す / 一緒に消す」
   trashKinds.item(aiHiddenNoteTrashKind),
   projectTrashChoices.item(aiHiddenProjectTrashChoice),
-  // 全ノートの画面を離れる前の書きかけの確かめ
-  routeLeaveGuards.item(leaveAllNotes),
+  // 全ノートの画面（左のサイドバーの上の行・⌘K の「全ノートを開く」・離れる前の書きかけの確かめ）
+  ...allViewContributions(allNotesView),
   // ⌘⇧. で一覧の隠しファイルを表示 / 隠す
   hiddenFilesCommand,
   // アプリの根に置く物

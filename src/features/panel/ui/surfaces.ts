@@ -18,8 +18,8 @@ export function panelScreen(key: string): Route | undefined {
   const at = parsePanelKey(key);
   // サブエージェントの欄はチャットの中にあり、下書きを持たないので移る先はない
   if (!at || at.surface === "agents") return undefined;
-  // ノートのタブの右の欄の "all" は全ノートの画面のもの
-  if (at.scope === "all") return at.surface === "notes" ? { name: "allNotes" } : { name: "allProjects" };
+  // ノートのタブの右の欄の "all" は全ノートの画面のもの（id は notes・board が「全」の画面の表に登録する名前。URL の #/notes・#/）
+  if (at.scope === "all") return { name: "allView", id: at.surface === "notes" ? "notes" : "projects" };
   if (typeof at.scope !== "number") return undefined;
   return { name: "project", id: at.scope, tab: at.surface === "kanban" ? "chats" : "board" };
 }

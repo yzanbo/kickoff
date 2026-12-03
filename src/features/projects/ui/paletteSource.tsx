@@ -7,10 +7,12 @@ import { useProjects } from "./stores/projects";
 
 
 export function useProjectItems(enabled: boolean, query: string): readonly PaletteItem[] {
-  // すべてのプロジェクト（しまったものも出す）。共通はサイドバーと同じく先頭に
-  const projects = commonFirst(useProjects().projects);
-  const typed = query.trim() !== "";
+  // hook の値は受けてから並べる（hook を関数の引数の中で呼ぶと React Compiler が行を覚えず、描くたびに新しい行を返して ⌘K が描き直しを繰り返す）
+  const { projects: all } = useProjects();
   if (!enabled) return NONE;
+  // すべてのプロジェクト（しまったものも出す）。共通はサイドバーと同じく先頭に
+  const projects = commonFirst(all);
+  const typed = query.trim() !== "";
   const items: PaletteItem[] = [];
   if (typed) {
     for (const p of projects) {

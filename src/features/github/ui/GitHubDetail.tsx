@@ -14,6 +14,7 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { GitHubHtml } from "./GitHubHtml";
+import type { GitHubItemRef } from "./githubLinks";
 import { GitHubChecksList } from "./GitHubChecksList";
 import { GitHubLinkedPulls, GitHubMergeBadges } from "./GitHubDetailBadges";
 import { GitHubPullChanges } from "./GitHubPullChanges";
@@ -29,6 +30,7 @@ import { fixReviewComments } from "./githubHandoff";
 import { linkOf } from "./githubPrompt";
 import { useGitHubDetail, type GitHubDetail as Detail } from "./useGitHubDetail";
 import { useGitHubBodyActions } from "./useGitHubBodyActions";
+import { selectGitHubItem } from "./openGitHubItem";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 
 /** PR の中身の切り替え */
@@ -42,10 +44,24 @@ const isPull = (d: Detail): d is GitHubPullDetail => d.item.kind === "pr";
  * GitHub の画面の右（開いた issue・PR の中身）。見出し（題名・状態・作った人・ラベル・担当・issue を閉じる PR、PR はブランチ・増減・レビュー・マージできるか・承認の数・衝突）と、
  * issue は本文と会話の流れ、PR は会話・変更（差分と行のスレッド）・チェックの切り替え。取り直している間は前の中身に「更新中」の印を出す。
  * 書く: 会話の下のコメント欄（閉じる・開き直すも）・ラベル・URL のコピー、PR はチェックアウト・マージ・行のスレッドへの返信と解決・「変更」でのレビュー。
- * 書いたら中身を取り直す
+ * 書いたら中身を取り直す。onSelectItem は中のこのリポジトリの issue・PR（本文の #番号・結び付いた PR）を押したときに開く先（省けばツールパネルの GitHub の開いているもの。
+ * 全 GitHub は自分の右を切り替える）
  */
-export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: number; kind: GitHubKind; number: number; onBack?: () => void }) {
+export function GitHubDetail({
+  projectId,
+  kind,
+  number,
+  onBack,
+  onSelectItem,
+}: {
+  projectId: number;
+  kind: GitHubKind;
+  number: number;
+  onBack?: () => void;
+  onSelectItem?: (ref: GitHubItemRef) => void;
+}) {
   const link = useLinkOpener();
+  const selectItem = onSelectItem ?? ((ref: GitHubItemRef) => selectGitHubItem(projectId, ref));
   const detail = useGitHubDetail(projectId, kind, number);
   const [view, setView] = useState<PrView>("conversation");
   const data = detail.data;
@@ -114,7 +130,7 @@ export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: n
               )}
               {data.item.review_decision && <span className={`github-review github-review-${data.item.review_decision}`}>{REVIEW_DECISION_LABELS[data.item.review_decision]}</span>}
               {isPull(data) && <GitHubMergeBadges detail={data} />}
-              <GitHubLinkedPulls projectId={projectId} pulls={data.linked_pulls} />
+              <GitHubLinkedPulls pulls={data.linked_pulls} onSelect={selectItem} />
             </div>
             {(data.item.labels.length > 0 || data.item.assignees.length > 0 || data.item.milestone || data.viewer.can_label || isPull(data)) && (
               <div className="github-detail-meta">
@@ -148,6 +164,7 @@ export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: n
         <DetailBody
           projectId={projectId}
           detail={data}
+          onSelectItem={selectItem}
           files={isPull(data) && view === "files"}
           threadActions={isPull(data) ? threadActions : null}
           handOffThread={isPull(data) ? (thread) => void fixReviewComments(projectId, data, linkOf(data), [thread]) : null}
@@ -182,15 +199,16 @@ export function GitHubDetail({ projectId, kind, number, onBack }: { projectId: n
 function DetailBody({
   projectId,
   detail,
+  onSelectItem,
   files = false,
   threadActions,
   handOffThread,
   children,
-}: { projectId: number; detail: Detail; files?: boolean; children: ReactNode } & Omit<GitHubDetailValue, "place">) {
-  const actions = useGitHubBodyActions(projectId, detail);
+}: { projectId: number; detail: Detail; onSelectItem: (ref: GitHubItemRef) => void; files?: boolean; children: ReactNode } & Omit<GitHubDetailValue, "place">) {
+  const actions = useGitHubBodyActions(projectId, detail, onSelectItem);
   return (
     <GitHubDetailProvider value={{ place: actions.place, threadActions, handOffThread }}>
-      <div className={cx("github-detail-body", files && "files")} onClick={actions.onClick} onContextMenu={actions.onContextMenu}>
+      <div className={cx("github-detail-body", files && "files")} onClickCapture={actions.onClickCapture} onContextMenu={actions.onContextMenu}>
         {children}
         {actions.menu}
       </div>

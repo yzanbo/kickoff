@@ -1,0 +1,79 @@
+/* ==== 全 Docker の画面の欄の中身（枠と欄は projects の AllViewPage。compose のまとまりとログはツールパネルの Docker と同じ部品） ==== */
+@layer feature {
+  /* どのプロジェクトにも入らないコンテナの欄: 点線の枠と、うっすら重ねた地（プロジェクトの外だと見て分かるように。
+     枠の色の --border・--border-strong は明るい見た目で重ねた地に溶けて点線が見えないので、文字の色を薄めて使う）。
+     :is(.all-view-section) は欄の共通の下の隙間より強くするため（CSS の読み込みの順に頼らない） */
+
+  .all-docker-outside-section:is(.all-view-section) {
+    margin: 6px 8px;
+    padding-bottom: 4px;
+    border: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+    border-radius: var(--radius);
+    background: var(--fill-subtle);
+  }
+
+  .all-docker-outside-title {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  /* プロジェクトの欄の中の compose のまとまり（見出しの矢印の右から） */
+
+  .all-docker-composes {
+    padding: 4px var(--gutter) 8px 28px;
+  }
+
+  /* アーカイブしたプロジェクトと共通の欄: プロジェクトごとの小見出し（見出しの矢印の右から。中の compose のまとまりと同じ左の位置） */
+
+  .all-docker-rest-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    padding: 6px var(--gutter) 0 28px;
+  }
+
+  /* Mac 全体: 数の行とポートの一覧 */
+
+  .all-docker-mac {
+    padding: 2px var(--gutter) 8px 28px;
+  }
+
+  .all-docker-mac-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+    margin: 0 0 4px;
+  }
+
+  .all-docker-ports {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .all-docker-port {
+    display: contents;
+  }
+
+  .all-docker-port-number {
+    font-family: var(--mono);
+    color: var(--accent-fg);
+  }
+
+  .all-docker-port-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .all-docker-port-outside {
+    font-style: italic;
+  }
+}

@@ -43,7 +43,7 @@ import { settingsItems } from "@/features/settings/ui";
 import { configureRouter } from "@/foundation/ui/navigation/router";
 import { installContributions } from "@/foundation/ui/points";
 import { footerItems } from "@/foundation/ui/shell/points";
-import { projectViews } from "@/features/projects/ui";
+import { ALL_PROJECTS_ROUTE, allViews, projectViews } from "@/features/projects/ui";
 import { aiToolViews } from "@/features/chat/ui";
 import { AI_TOOL_VIEWS } from "@/app/shared/aiToolViews";
 
@@ -58,6 +58,12 @@ export const registryContributions = () => [
 
 export function installRegistry(): void {
   installContributions(registryContributions());
-  // URL の #/projects/<id>/<画面> の画面の名前は、真ん中に置けるプロジェクトの画面の表から（この Mac のアプリの外の desktopOnly も読み、出すときにボードへ読み替える）
-  configureRouter({ projectViews: projectViews.items().filter((v) => v.places.includes("center")).map((v) => v.id), defaultView: "board" });
+  // URL の #/projects/<id>/<画面> の画面の名前は、真ん中に置けるプロジェクトの画面の表から（この Mac のアプリの外の desktopOnly も読み、出すときにボードへ読み替える）。
+  // #/<画面> は「全」の画面の表から（同じく desktopOnly も読み、出すときに全プロジェクトへ読み替える）
+  configureRouter({
+    projectViews: projectViews.items().filter((v) => v.places.includes("center")).map((v) => v.id),
+    defaultView: "board",
+    allViews: allViews.items().map((v) => v.id),
+    defaultAllView: ALL_PROJECTS_ROUTE.id,
+  });
 }

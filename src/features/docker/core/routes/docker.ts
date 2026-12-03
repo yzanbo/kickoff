@@ -1,15 +1,15 @@
 // Docker の画面の受け口（取り決め @shared/docker/contract.ts。端末には開かない。スマホの画面にはタブを出さない）
 import { z } from "zod";
 import { dockerContract } from "@shared/docker/contract";
-import { DOCKER_ACTIONS, type DockerActionBody, type DockerBrewStopBody } from "@shared/docker/types";
+import { DOCKER_ACTIONS, type DockerActionBody, type DockerBrewStopBody, type DockerLogEvent } from "@shared/docker/types";
 import type { Project } from "@shared/projects/types";
 import type { Bus } from "@/foundation/core/bus";
 import type { Clock } from "@/foundation/core/clock";
-import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { sseStream } from "@/foundation/core/http/sseStream";
 import { flag } from "@/foundation/core/http/zodParts";
 import type { DockerParts } from "@/features/docker/core/index";
+import type { DockerLogSession } from "@/features/docker/core/logs";
 
 /** compose の見出しのキー */
 const composeKey = z.string().min(1).max(4000);
@@ -22,12 +22,14 @@ const actionBody = z.object({
   confirm_shared: z.boolean().optional(),
 }) satisfies z.ZodType<DockerActionBody>;
 
+/** コンテナの ID（docker ps の短い ID か長い ID） */
+export const containerId = z.string().regex(/^[0-9a-f]{12,64}$/);
+
+/** ログの「さらに前を読む」の時刻（docker logs --timestamps の形） */
+export const logUntil = z.string().regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+
 /** ログの「さらに前を読む」のクエリ（compose の見出しのキー・コンテナの ID・この時刻より前） */
-const logsBeforeQuery = z.object({
-  compose: composeKey,
-  container: z.string().regex(/^[0-9a-f]{12,64}$/),
-  until: z.string().regex(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
-});
+const logsBeforeQuery = z.object({ compose: composeKey, container: containerId, until: logUntil });
 
 const brewStopBody = z.object({ name: z.string().regex(/^[\w@.+-]{1,200}$/) }) satisfies z.ZodType<DockerBrewStopBody>;
 
@@ -36,6 +38,25 @@ export interface DockerRouteDeps {
   parts: DockerParts;
   bus: Bus;
   clock: Pick<Clock, "setInterval" | "clearInterval">;
+}
+
+/**
+ * ログの画面の SSE（コンテナごとの docker logs を 1 本にまとめる。止まった・起動し直したら区切り。閉じたら止める）。
+ * 同じ持ち主（プロジェクトの ID。全 Docker の Kickoff の外は null）の docker_changed で、いまのコンテナにそろえ直す
+ */
+export function dockerLogStream({ bus, clock }: Pick<DockerRouteDeps, "bus" | "clock">, owner: number | null, open: (send: (event: DockerLogEvent) => void) => DockerLogSession) {
+  return sseStream(clock, async (stream, _finish, send) => {
+    const session = open((event) => send({ data: JSON.stringify(event) }));
+    const unsubscribe = bus.subscribe((event) => {
+      if (event.type === "docker_changed" && event.project_id === owner) void session.sync();
+    });
+    await stream.writeSSE({ event: "ping", data: "" });
+    void session.sync();
+    return () => {
+      unsubscribe();
+      session.close();
+    };
+  });
 }
 
 export function dockerRoutes({ projectParam, parts: { lister, operations, watch }, bus, clock }: DockerRouteDeps) {
@@ -64,19 +85,7 @@ export function dockerRoutes({ projectParam, parts: { lister, operations, watch 
     // ログの画面（compose のコンテナごとの docker logs を 1 本にまとめる。止まった・起動し直したら区切り。閉じたら止める）
     "GET /api/projects/:projectId/docker/logs": {
       query: z.object({ compose: composeKey }),
-      run: ({ projectId: project, query }) =>
-        sseStream(clock, async (stream, _finish, send) => {
-          const session = watch.logSession(project, query.compose, (event) => send({ data: JSON.stringify(event) }));
-          const unsubscribe = bus.subscribe((event) => {
-            if (event.type === "docker_changed" && event.project_id === project.id) void session.sync();
-          });
-          await stream.writeSSE({ event: "ping", data: "" });
-          void session.sync();
-          return () => {
-            unsubscribe();
-            session.close();
-          };
-        }),
+      run: ({ projectId: project, query }) => dockerLogStream({ bus, clock }, project.id, (send) => watch.logSession(project, query.compose, send)),
     },
     "GET /api/projects/:projectId/docker/logs/before": {
       query: logsBeforeQuery,
@@ -88,13 +97,6 @@ export function dockerRoutes({ projectParam, parts: { lister, operations, watch 
       run: async ({ projectId: project, body }) => ({ message: await operations.stopBrewService(project, body.name) }),
     },
     // エンジンが止まっているときの「OrbStack を開く」など（開くアプリは context の名前から決める。本文では受けない）
-    "POST /api/projects/:projectId/docker/open-engine": {
-      run: async () => {
-        const starter = lister.engine.starterOf(await lister.cli.context());
-        if (starter?.kind !== "open") throw new Invalid("開くアプリが分かりません。Docker のアプリを起動してください");
-        // 起きるまでは待たない（画面が 2 秒ごとに調べ直す）
-        await lister.engine.start(starter);
-      },
-    },
+    "POST /api/projects/:projectId/docker/open-engine": { run: () => lister.openEngine() },
   });
 }
