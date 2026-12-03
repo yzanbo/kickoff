@@ -35,7 +35,9 @@ export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetai
   // ホストは中身の URL から（GitHub Enterprise ならそのホスト）
   const host = githubHostOfUrl(detail.item.url) ?? GITHUB_DEFAULT_HOST;
 
-  const onClick = (e: MouseEvent<HTMLElement>) => {
+  // 入れ物の捕捉（onClickCapture）に付ける: 中の GitHubHtml はリンクを押すと既定の動きを止めて外のページの確認を開くので、それより先に見て、
+  // このリポジトリの issue・PR なら既定の動きを止める（GitHubHtml は止まっているリンクを開かない）
+  const onClickCapture = (e: MouseEvent<HTMLElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const link = (e.target as Element).closest?.("a[href]");
     if (!link?.closest(".github-html") || !e.currentTarget.contains(link)) return;
@@ -73,5 +75,5 @@ export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetai
 
   // 本文の相対のリンクと、リポジトリの中のファイルの画像の読み先に使う（描くたびに作り直さない）
   const place = useMemo(() => ({ host, repo, projectId }), [host, repo, projectId]);
-  return { onClick, onContextMenu, menu: element, place };
+  return { onClickCapture, onContextMenu, menu: element, place };
 }

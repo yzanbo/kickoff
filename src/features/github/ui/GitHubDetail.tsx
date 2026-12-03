@@ -207,7 +207,7 @@ function DetailBody({
   const actions = useGitHubBodyActions(projectId, detail, onSelectItem);
   return (
     <GitHubDetailProvider value={{ place: actions.place, threadActions, handOffThread }}>
-      <div className={cx("github-detail-body", files && "files")} onClick={actions.onClick} onContextMenu={actions.onContextMenu}>
+      <div className={cx("github-detail-body", files && "files")} onClickCapture={actions.onClickCapture} onContextMenu={actions.onContextMenu}>
         {children}
         {actions.menu}
       </div>
