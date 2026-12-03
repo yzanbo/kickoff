@@ -56,7 +56,8 @@ export function MineSectionBody({ kind, projectIds, names, selected, onOpen }: {
       {data?.items.map((e) => (
         <MineRow key={`${e.project_id}:${e.item.number}`} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedItem(selected, e.project_id, e.item.kind, e.item.number)} onOpen={onOpen} />
       ))}
-      {data?.truncated && <p className="muted small all-view-note">多いため、アカウントごとに更新が新しい 100 件までを出しています。</p>}
+      {/* 検索は 1 回 100 件まで（続きは読まない）。打ち切ったものも、プロジェクトの欄の一覧には並ぶ */}
+      {data?.truncated && <p className="muted small all-view-note">ほかにもあります（プロジェクトの欄で見られます）</p>}
     </div>
   );
 }
