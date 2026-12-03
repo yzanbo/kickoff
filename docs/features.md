@@ -211,7 +211,7 @@
 | CHT-009 | 長いチャットは見えている所だけ描く | conversation | M |
 | CHT-010 | 開くときは最新の分だけ読み、上へ戻ると前を読み足す | chat | T:chatStore |
 | CHT-011 | 最近のチャットを先読みする | chat | T:chatStore |
-| CHT-012 | 極端に長い作業の変更カードを、頭を読み終えてから出す | conversation | T:timelineItems |
+| CHT-012 | 極端に長い作業の変更カードを頭を読み終えてから出す | conversation | T:timelineItems |
 | CHT-013 | 返答のコードブロックに文法の色を付ける | 土台:ui | T:highlightPool |
 | CHT-014 | 一番下へ戻るボタン（いまの様子つき） | conversation | M |
 | CHT-015 | 既読にする（一番下まで / ボタンで） | conversation | M |
@@ -633,7 +633,7 @@
 | CODE-040 | 新しいチャットの作業場所を選ぶ | 土台:ui | M |
 | CODE-041 | 見る作業場所を切り替える | 土台:ui | M |
 | CODE-042 | チャットに作業場所の札を出す | 土台:ui | M |
-| CODE-043 | ブランチの切り替えを見張り、作業場所の一覧をすぐ取り直す | worktrees | T:headWatch |
+| CODE-043 | ブランチの切り替え・コミット・プッシュで作業場所の一覧をすぐ取り直す | worktrees | T:headWatch |
 | CODE-044 | 同じ作業場所の作業中を知らせる | chat | M |
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |

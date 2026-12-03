@@ -58,7 +58,7 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChan
   useDbConnections(fn: (folder: string) => { id: number; name: string }[]): void;
 }
 
-/** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・ワークツリーの足し引きの見張り・全変更の数） */
+/** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・コミット・プッシュ・ワークツリーの足し引きの見張り・全変更の数） */
 export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<WorktreesApi> {
   // ワークツリーの実行環境（ワークツリーを作ったときにポートの帯と組の名前を割り当てる）
   const stores = createWorktreeStores(k.db);

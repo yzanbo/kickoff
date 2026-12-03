@@ -37,7 +37,7 @@ export class WorktreeService {
   /**
    * 画面の一覧。Git の作業場所を持たないプロジェクト（Git で管理していないフォルダ・共通）は、ワークツリーのないもの（空）として返す
    * （Git の状態の repo: false と同じ扱い。失敗にすると、画面が取り直し続ける。画面は一覧が空なら作業場所を選ばせない）。
-   * HEAD の見張りを一覧に合わせる（ブランチを替えた・ワークツリーを足した消したら worktrees_changed で知らせ、画面が取り直す）
+   * HEAD の見張りを一覧に合わせる（ブランチを替えた・コミットした・プッシュした・ワークツリーを足した消したら worktrees_changed で知らせ、画面が取り直す）
    */
   async list(project: Project): Promise<GitWorktree[]> {
     if (!(await hasGitWorkplace(project))) return [];

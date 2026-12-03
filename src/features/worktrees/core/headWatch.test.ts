@@ -1,4 +1,4 @@
-// HEAD の見張り: 作りかけのワークツリー（HEAD がまだ 0）が一覧にあれば、少しおいて取り直させる
+// HEAD の見張り: 知らせる変化（HEAD・参照・ワークツリーの一覧）と、作りかけのワークツリー（HEAD がまだ 0）が一覧にあれば少しおいて取り直させること
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,19 +10,63 @@ import { afterTest } from "@/foundation/core/testing/afterTest";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { manualClock } from "@/foundation/core/testing/manualClock";
-import { HeadWatch, unwatchedProject } from "./headWatch";
+import { HeadWatch, isWatchedChange, unwatchedProject } from "./headWatch";
 
 const worktree = (path: string, head: string, main = false) => makeWorktree(path, { branch: main ? "main" : null, head, main, locked: !main });
 
-test("本体とワークツリーの HEAD の置き換え、ワークツリー一覧の変更だけを知らせる", async () => {
-  const watchers = new Map<string, fs.FSWatcher>();
-  const mockedWatch = vi.spyOn(fs, "watch").mockImplementation((dir, listener) => {
-    const watcher = Object.assign(new EventEmitter(), { close() {}, unref() { return this; } }) as fs.FSWatcher;
-    if (typeof listener === "function") watcher.on("change", listener);
+type FakeWatcher = fs.FSWatcher & { closed: boolean; recursive: boolean };
+
+/** fs.watch の偽物（見張ったフォルダごとの見張り。閉じた見張りは、本物と同じくもう呼ばない。下まで見張るかも覚える） */
+function fakeWatches(): Map<string, FakeWatcher> {
+  const watchers = new Map<string, FakeWatcher>();
+  // 見張りは fs.watch(dir, { recursive }, listener) の形だけで呼ぶ
+  const fake = (...args: unknown[]): fs.FSWatcher => {
+    const [dir, options, listener] = args as [fs.PathLike, fs.WatchOptions, fs.WatchListener<string>];
+    const emitter = new EventEmitter();
+    const watcher = Object.assign(emitter, {
+      closed: false,
+      recursive: options.recursive === true,
+      close() {
+        watcher.closed = true;
+        emitter.removeAllListeners();
+      },
+      unref() {
+        return watcher;
+      },
+    }) as unknown as FakeWatcher;
+    watcher.on("change", listener);
     watchers.set(String(dir), watcher);
     return watcher;
-  });
+  };
+  const mockedWatch = vi.spyOn(fs, "watch").mockImplementation(fake);
   afterTest(() => mockedWatch.mockRestore());
+  return watchers;
+}
+
+test("isWatchedChange: 一覧のフォルダは何でも、参照のフォルダは鍵でないもの、ほかは HEAD（共有のフォルダは worktrees・packed-refs も）", () => {
+  const dirs = { common: "/r/.git", list: "/r/.git/worktrees", refs: "/r/.git/refs" };
+  const linked = "/r/.git/worktrees/w";
+  assert.equal(isWatchedChange(dirs.list, "w", dirs), true);
+  // コミットは HEAD を置き換えず（HEAD.lock を作って消すだけ）、ブランチの参照を置き換える。変わりのないフェッチは鍵だけ
+  assert.equal(isWatchedChange(dirs.refs, "heads/feat/a", dirs), true);
+  assert.equal(isWatchedChange(dirs.refs, "remotes/origin/feat/a", dirs), true);
+  assert.equal(isWatchedChange(dirs.refs, "heads/feat/a.lock", dirs), false);
+  assert.equal(isWatchedChange(dirs.refs, "remotes/origin/HEAD.lock", dirs), false);
+  assert.equal(isWatchedChange(linked, "HEAD", dirs), true);
+  assert.equal(isWatchedChange(linked, "HEAD.lock", dirs), false);
+  assert.equal(isWatchedChange(linked, "index", dirs), false);
+  assert.equal(isWatchedChange(dirs.common, "worktrees", dirs), true);
+  assert.equal(isWatchedChange(dirs.common, "packed-refs", dirs), true);
+  assert.equal(isWatchedChange(dirs.common, "packed-refs.lock", dirs), false);
+  assert.equal(isWatchedChange(dirs.common, "FETCH_HEAD", dirs), false);
+  // ワークツリーの Git のフォルダの worktrees・packed-refs は Git の物でないので見ない
+  assert.equal(isWatchedChange(linked, "packed-refs", dirs), false);
+  assert.equal(isWatchedChange(dirs.refs, undefined, dirs), true);
+  assert.equal(isWatchedChange(linked, undefined, dirs), false);
+});
+
+test("本体とワークツリーの HEAD の置き換え、参照の書き換え（コミット・プッシュ）、ワークツリー一覧の変更だけを知らせる", async () => {
+  const watchers = fakeWatches();
   const { dir } = gitRepo({ files: { "a.txt": "a\n" } });
   const wt = path.join(tempDir(), "wt");
   gitIn(dir)("worktree", "add", "-q", "-b", "feat/a", wt);
@@ -49,13 +93,20 @@ test("本体とワークツリーの HEAD の置き換え、ワークツリー�
   watchers.get(path.join(common, "worktrees"))!.emit("change", "rename", path.basename(linked));
   await clock.advance(150);
   assert.equal(changed.length, 3);
-  assert.deepEqual(changed, [7, 7, 7]);
+  // 参照のフォルダは下まで見張り、鍵でない書き換えを知らせる
+  const refs = watchers.get(path.join(common, "refs"))!;
+  assert.equal(refs.recursive, true);
+  assert.equal(watchers.get(common)!.recursive, false);
+  refs.emit("change", "rename", "heads/feat/a.lock");
+  assert.equal(clock.pending, 0);
+  refs.emit("change", "rename", "heads/feat/a");
+  await clock.advance(150);
+  assert.deepEqual(changed, [7, 7, 7, 7]);
 });
 
 test("作りかけのワークツリーがあれば 1 秒ほどで取り直させ、仕上がった一覧では取り直させない", async () => {
   // このテストが確かめるのはタイマー。OS の監視エラーの通知とは独立させる。
-  const mockedWatch = vi.spyOn(fs, "watch").mockImplementation(() => Object.assign(new EventEmitter(), { close() {}, unref() { return this; } }) as fs.FSWatcher);
-  afterTest(() => mockedWatch.mockRestore());
+  fakeWatches();
   const { dir } = gitRepo({ files: { "a.txt": "a\n" } });
   const changed: number[] = [];
   const clock = manualClock();
@@ -75,16 +126,7 @@ test("作りかけのワークツリーがあれば 1 秒ほどで取り直さ�
 });
 
 test("消した・アーカイブしたプロジェクトは見張りを外し、そのあとの HEAD の変化を知らせない（B07-6）", async () => {
-  const watchers = new Map<string, fs.FSWatcher & { closed?: boolean }>();
-  const mockedWatch = vi.spyOn(fs, "watch").mockImplementation((dir, listener) => {
-    const emitter = new EventEmitter();
-    // 閉じた見張りは、本物と同じくもう呼ばない
-    const watcher = Object.assign(emitter, { closed: false, close() { watcher.closed = true; emitter.removeAllListeners(); }, unref() { return watcher; } }) as unknown as fs.FSWatcher & { closed?: boolean };
-    if (typeof listener === "function") watcher.on("change", listener);
-    watchers.set(String(dir), watcher);
-    return watcher;
-  });
-  afterTest(() => mockedWatch.mockRestore());
+  const watchers = fakeWatches();
   const { dir } = gitRepo({ files: { "a.txt": "a\n" } });
   const changed: number[] = [];
   const clock = manualClock();
