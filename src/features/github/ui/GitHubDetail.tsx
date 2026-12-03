@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { isStaleThreadKey, threadDraftKey } from "./githubThreadDrafts";
 import { ArrowLeft, ExternalLink, TriangleAlert } from "lucide-react";
 import type { GitHubPullDetail } from "@shared/github/types";
-import type { GitHubKind, GitHubLink } from "@shared/chat/types";
+import type { GitHubKind } from "@shared/chat/types";
 import { githubApi } from "@/features/github/ui/api/github";
 import { cx } from "@/foundation/ui/lib/cx";
 import { CopyButton } from "@/foundation/ui/kit/CopyButton";
@@ -14,6 +14,7 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { GitHubHtml } from "./GitHubHtml";
+import type { GitHubItemRef } from "./githubLinks";
 import { GitHubChecksList } from "./GitHubChecksList";
 import { GitHubLinkedPulls, GitHubMergeBadges } from "./GitHubDetailBadges";
 import { GitHubPullChanges } from "./GitHubPullChanges";
@@ -57,10 +58,10 @@ export function GitHubDetail({
   kind: GitHubKind;
   number: number;
   onBack?: () => void;
-  onSelectItem?: (ref: Pick<GitHubLink, "kind" | "number">) => void;
+  onSelectItem?: (ref: GitHubItemRef) => void;
 }) {
   const link = useLinkOpener();
-  const selectItem = onSelectItem ?? ((ref: Pick<GitHubLink, "kind" | "number">) => selectGitHubItem(projectId, ref));
+  const selectItem = onSelectItem ?? ((ref: GitHubItemRef) => selectGitHubItem(projectId, ref));
   const detail = useGitHubDetail(projectId, kind, number);
   const [view, setView] = useState<PrView>("conversation");
   const data = detail.data;
@@ -203,7 +204,7 @@ function DetailBody({
   threadActions,
   handOffThread,
   children,
-}: { projectId: number; detail: Detail; onSelectItem: (ref: Pick<GitHubLink, "kind" | "number">) => void; files?: boolean; children: ReactNode } & Omit<GitHubDetailValue, "place">) {
+}: { projectId: number; detail: Detail; onSelectItem: (ref: GitHubItemRef) => void; files?: boolean; children: ReactNode } & Omit<GitHubDetailValue, "place">) {
   const actions = useGitHubBodyActions(projectId, detail, onSelectItem);
   return (
     <GitHubDetailProvider value={{ place: actions.place, threadActions, handOffThread }}>

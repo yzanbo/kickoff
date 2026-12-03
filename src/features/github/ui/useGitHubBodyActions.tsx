@@ -1,13 +1,12 @@
 import { useMemo, type MouseEvent } from "react";
 import { Copy } from "lucide-react";
 import { GITHUB_DEFAULT_HOST, githubHostOfUrl } from "@shared/foundation/codeHost";
-import type { GitHubLink } from "@shared/chat/types";
 import type { GitHubIssueDetail } from "@shared/github/types";
 import { selectionToMarkdown } from "@/foundation/ui/markdown/selectionMarkdown";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { HandOffItems } from "@/features/attachments/ui";
-import { githubItemRef } from "./githubLinks";
+import { githubItemRef, type GitHubItemRef } from "./githubLinks";
 import { linkOf, quotePrompt } from "./githubPrompt";
 
 /** 右クリックで選んでいた文（Markdown に戻したものと、コピー用の文のまま） */
@@ -29,7 +28,7 @@ function htmlRootOf(range: Range): Element | null {
  * - 文を選んで右クリック: 「このチャットに追加」（右の欄ではその欄のチャット）・「ほかのチャットに追加 ▸」（最近動いたチャットから選ぶ。画面は移らない）で、
  *   どの issue・PR の文かを添えた引用を入力欄の後ろに足す（札にはしない。チャットは結び付けない）。コピーも。文を選んでいなければ何もしない
  */
-export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail, selectItem: (ref: Pick<GitHubLink, "kind" | "number">) => void) {
+export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail, selectItem: (ref: GitHubItemRef) => void) {
   const menu = useContextMenu<Picked>();
   const repo = linkOf(detail).repo;
   // ホストは中身の URL から（GitHub Enterprise ならそのホスト）

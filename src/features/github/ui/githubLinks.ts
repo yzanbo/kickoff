@@ -7,6 +7,9 @@ import { isFileOfRepo, repoFileOfUrl } from "@shared/github/repoImage";
 import type { GitHubLink } from "@shared/chat/types";
 import type { GitHubListFilter } from "@shared/github/types";
 
+/** いま見ているリポジトリの issue・PR 1 つ（種類と番号） */
+export type GitHubItemRef = Pick<GitHubLink, "kind" | "number">;
+
 /** issue・PR の URL（https://ホスト/持ち主/名前/issues|pull/番号。後ろの /files・?…・#… は問わない） */
 const ITEM_URL = /^https:\/\/([^/?#]+)\/([^/?#]+\/[^/?#]+)\/(issues|pull)\/(\d+)(?:[/?#].*)?$/i;
 
@@ -14,7 +17,7 @@ const ITEM_URL = /^https:\/\/([^/?#]+)\/([^/?#]+\/[^/?#]+)\/(issues|pull)\/(\d+)
  * リンク先が、いま見ているリポジトリ（host のホストの repo。「持ち主/名前」）の issue・PR なら、その種類と番号（Kickoff の GitHub の画面で開く）。
  * ほかのホスト・リポジトリ・issue / PR でないページ（コミット・ファイル・ユーザーなど）は null（外のブラウザで開く）
  */
-export function githubItemRef(href: string, repo: string, host: string = GITHUB_DEFAULT_HOST): Pick<GitHubLink, "kind" | "number"> | null {
+export function githubItemRef(href: string, repo: string, host: string = GITHUB_DEFAULT_HOST): GitHubItemRef | null {
   const m = ITEM_URL.exec(href.trim());
   if (!m || !repo || normalizeGitHubHost(m[1]) !== normalizeGitHubHost(host) || m[2].toLowerCase() !== repo.toLowerCase()) return null;
   const number = Number(m[4]);
