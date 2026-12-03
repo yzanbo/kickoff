@@ -25,6 +25,16 @@
     padding: 4px var(--gutter) 8px 28px;
   }
 
+  /* アーカイブしたプロジェクトと共通の欄: プロジェクトごとの小見出し（見出しの矢印の右から。中の compose のまとまりと同じ左の位置） */
+
+  .all-docker-rest-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    padding: 6px var(--gutter) 0 28px;
+  }
+
   /* Mac 全体: 数の行とポートの一覧 */
 
   .all-docker-mac {

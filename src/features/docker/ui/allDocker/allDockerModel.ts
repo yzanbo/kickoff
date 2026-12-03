@@ -1,6 +1,7 @@
-// 全 Docker の画面の計算（欄の並び・欄の開閉の覚え方・Kickoff の外のコンテナの行の文と印・ログを渡す文の頭・片付けの確かめの文・数とポートの文。純粋）
+// 全 Docker の画面の計算（欄の並び・いちばん下の欄のプロジェクト・欄の開閉の覚え方・Kickoff の外のコンテナの行の文と印・ログを渡す文の頭・片付けの確かめの文・数とポートの文。純粋）
 import type { DockerHostPort, DockerMark, DockerOutsideAction, DockerOutsideContainer, DockerOverview, DockerProjectCount } from "@shared/docker/types";
 import { DOCKER_MARK_LABELS } from "@shared/docker/types";
+import { COMMON_PROJECT_LABEL, isCommonProject, isUserProject, type ProjectKind } from "@shared/projects/kinds";
 import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
 
 /** 欄の開閉を覚える場所（右サイドバーの Docker とは別。欄の並びが違うため） */
@@ -10,24 +11,59 @@ export const ALL_DOCKER_FOLD_PLACE = "allDocker";
 export const MAC_SECTION_TITLE = "Mac 全体";
 export const OUTSIDE_SECTION_TITLE = "どのプロジェクトにも入らないコンテナ";
 export const OUTSIDE_TAG = "Kickoff の外";
+/** いちばん下の欄の見出し（どちらもプロジェクトの欄を作らないので、コンテナのあるものだけをここにまとめる） */
+export const REST_SECTION_TITLE = `アーカイブしたプロジェクトと${COMMON_PROJECT_LABEL}`;
 
-/** 全 Docker の画面の欄 1 つ（開閉の覚えのキーは mac・outside とプロジェクトの欄。上の 2 つは初めから開き、プロジェクトは閉じる = 開くまで compose を聞かない） */
-export type AllDockerSection = AllViewSectionBase & ({ kind: "mac" } | { kind: "outside" } | { kind: "project"; projectId: number });
+/** いちばん下の欄に小見出しで並べるプロジェクト（共通の名前は「共通」） */
+export interface RestProject {
+  id: number;
+  name: string;
+}
 
-/** 欄の並び: いちばん上に Mac 全体、その下に Kickoff の外、その下にプロジェクトを渡した順で（サイドバーと同じ並び。共通・アーカイブしたものは置く側が外して渡す） */
-export function allDockerSections(projects: readonly { id: number; name: string }[]): AllDockerSection[] {
+/**
+ * 全 Docker の画面の欄 1 つ（開閉の覚えのキーは mac・outside・rest とプロジェクトの欄。上の 2 つは初めから開き、プロジェクトといちばん下は閉じる
+ * = 開くまで compose を聞かない）
+ */
+export type AllDockerSection = AllViewSectionBase & ({ kind: "mac" } | { kind: "outside" } | { kind: "project"; projectId: number } | { kind: "rest"; projects: RestProject[] });
+
+/**
+ * 欄の並び: いちばん上に Mac 全体、その下に Kickoff の外、その下にプロジェクトを渡した順で（サイドバーと同じ並び。共通・アーカイブしたものは置く側が外して渡す）。
+ * いちばん下にアーカイブしたプロジェクトと共通（rest。restProjects。なければ欄を出さない）
+ */
+export function allDockerSections(projects: readonly { id: number; name: string }[], rest: readonly RestProject[]): AllDockerSection[] {
   return [
     { kind: "mac", foldKey: "mac", title: MAC_SECTION_TITLE, defaultOpen: true },
     { kind: "outside", foldKey: "outside", title: OUTSIDE_SECTION_TITLE, defaultOpen: true },
     ...projects.map((p): AllDockerSection => ({ kind: "project", ...projectSection(p) })),
+    ...(rest.length > 0 ? [{ kind: "rest" as const, foldKey: "rest", title: REST_SECTION_TITLE, defaultOpen: false, projects: [...rest] }] : []),
   ];
+}
+
+/**
+ * いちばん下の欄に入れるプロジェクト: 共通とアーカイブしたプロジェクトのうち、コンテナのあるもの（持ち主の決め方はプロジェクトの欄と同じで、数は全 Docker の様子の projects。
+ * 共通のチャットの AI が共通の作業フォルダで立ち上げたもの・アーカイブする前に動かしたものを止められるように）。共通を先に、アーカイブしたものは名前の順（サイドバーと同じ）
+ */
+export function restProjects(all: readonly { id: number; name: string; kind: ProjectKind | null; archived_at: string | null }[], counts: readonly DockerProjectCount[]): RestProject[] {
+  const has = new Set(counts.filter((c) => c.total > 0).map((c) => c.project_id));
+  const common = all.filter((p) => isCommonProject(p) && has.has(p.id)).map((p) => ({ id: p.id, name: COMMON_PROJECT_LABEL }));
+  const archived = all
+    .filter((p) => isUserProject(p) && p.archived_at !== null && has.has(p.id))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((p) => ({ id: p.id, name: p.name }));
+  return [...common, ...archived];
+}
+
+/** いくつかのプロジェクトのコンテナの数を足す（いちばん下の欄の見出しに添える数） */
+export function sumCounts(ids: readonly number[], counts: readonly DockerProjectCount[]): Pick<DockerProjectCount, "running" | "total"> {
+  const picked = counts.filter((c) => ids.includes(c.project_id));
+  return { running: picked.reduce((n, c) => n + c.running, 0), total: picked.reduce((n, c) => n + c.total, 0) };
 }
 
 /** Mac 全体の数の文（「動いているコンテナ 3 個（全部で 7 個）」） */
 export const macCountText = (o: Pick<DockerOverview, "running" | "total">) => `動いているコンテナ ${o.running} 個（全部で ${o.total} 個）`;
 
 /** プロジェクトの欄の見出しに添える数（動いていれば「2 個動いている」、止まったものだけなら「3 個（止まっている）」、なければ空） */
-export function projectCountText(count: DockerProjectCount | undefined): string {
+export function projectCountText(count: Pick<DockerProjectCount, "running" | "total"> | undefined): string {
   if (!count || count.total === 0) return "";
   return count.running > 0 ? `${count.running} 個動いている` : `${count.total} 個（止まっている）`;
 }

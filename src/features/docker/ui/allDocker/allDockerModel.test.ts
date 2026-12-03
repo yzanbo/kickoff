@@ -11,13 +11,16 @@ import {
   outsideStatusText,
   portOwnerText,
   projectCountText,
+  restProjects,
+  sumCounts,
 } from "./allDockerModel";
 
-test("allDockerSections: Mac 全体と Kickoff の外を上に開いて置き、その下にプロジェクトを渡した順で閉じて並べる", () => {
-  const sections = allDockerSections([
+test("allDockerSections: Mac 全体と Kickoff の外を上に開いて置き、その下にプロジェクトを渡した順で閉じて並べる。アーカイブと共通は、あればいちばん下に閉じて", () => {
+  const projects = [
     { id: 3, name: "app" },
     { id: 1, name: "memo" },
-  ]);
+  ];
+  const sections = allDockerSections(projects, [{ id: 9, name: "共通" }]);
   assert.deepEqual(
     sections.map((s) => [s.kind, s.foldKey, s.title, s.defaultOpen]),
     [
@@ -25,15 +28,34 @@ test("allDockerSections: Mac 全体と Kickoff の外を上に開いて置き、
       ["outside", "outside", "どのプロジェクトにも入らないコンテナ", true],
       ["project", "p3", "app", false],
       ["project", "p1", "memo", false],
+      ["rest", "rest", "アーカイブしたプロジェクトと共通", false],
     ],
   );
+  assert.deepEqual(sections.at(-1), { kind: "rest", foldKey: "rest", title: "アーカイブしたプロジェクトと共通", defaultOpen: false, projects: [{ id: 9, name: "共通" }] });
+  assert.equal(allDockerSections(projects, []).at(-1)?.kind, "project");
+});
+
+test("restProjects: 共通とアーカイブしたプロジェクトのうちコンテナのあるものだけ。共通を先に「共通」の名前で、アーカイブしたものは名前の順。数を足す", () => {
+  const p = (id: number, name: string, archived: boolean, kind: "common" | null = null) => ({ id, name, kind, archived_at: archived ? "2026-01-01T00:00:00Z" : null });
+  const all = [p(1, "app", false), p(2, "zeta", true), p(3, "alpha", true), p(4, "empty", true), p(5, "共通の中の名前", false, "common")];
+  const count = (project_id: number, running: number, total: number) => ({ project_id, running, total });
+  const counts = [count(1, 1, 1), count(2, 0, 2), count(3, 1, 1), count(5, 2, 3)];
+  const rest = restProjects(all, counts);
+  assert.deepEqual(rest, [
+    { id: 5, name: "共通" },
+    { id: 3, name: "alpha" },
+    { id: 2, name: "zeta" },
+  ]);
+  assert.deepEqual(restProjects(all, [count(1, 1, 1)]), []);
+  assert.deepEqual(sumCounts(rest.map((r) => r.id), counts), { running: 3, total: 6 });
+  assert.equal(projectCountText(sumCounts([2], counts)), "2 個（止まっている）");
 });
 
 test("数とポートの文: 動いている数と全部の数、プロジェクトの欄の数、ポートの持ち主（外・名前の分からないプロジェクト）", () => {
   assert.equal(macCountText({ running: 3, total: 7 }), "動いているコンテナ 3 個（全部で 7 個）");
   assert.equal(projectCountText(undefined), "");
-  assert.equal(projectCountText({ project_id: 1, running: 2, total: 3 }), "2 個動いている");
-  assert.equal(projectCountText({ project_id: 1, running: 0, total: 3 }), "3 個（止まっている）");
+  assert.equal(projectCountText({ running: 2, total: 3 }), "2 個動いている");
+  assert.equal(projectCountText({ running: 0, total: 3 }), "3 個（止まっている）");
   const names = new Map([[1, "app"]]);
   assert.equal(portOwnerText({ project_id: 1 }, names), "app");
   assert.equal(portOwnerText({ project_id: null }, names), "Kickoff の外");

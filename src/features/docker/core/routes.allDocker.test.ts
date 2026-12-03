@@ -88,6 +88,36 @@ test("全 Docker: Mac 全体の数とポート（持ち主つき）、プロジ�
   );
 });
 
+test("全 Docker: アーカイブしたプロジェクトと共通のコンテナは外に入れず、そのプロジェクトの数に入れる（画面はいちばん下の欄に出す）。プロジェクトの一覧の受け口で compose ごと読める", async () => {
+  const s = setup({ features: ["docker"] });
+  const archived = s.store.projects.create({ name: "old", repo_path: tempDir(), provider: "claude" });
+  s.store.projects.update(archived.id, { archived_at: "2026-01-01T00:00:00.000Z" });
+  const common = s.store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  s.dockerFake.set([
+    {
+      match: "ps -a",
+      stdout: psOutput([
+        { id: "cccccccccccc", name: "old-web-1", state: "running", project: "old", service: "web", dir: archived.repo_path },
+        { id: "dddddddddddd", name: "tmp-db-1", project: "tmp", service: "db", dir: common.repo_path, state: "exited", status: "Exited (0) 1 minute ago" },
+      ]),
+    },
+  ]);
+  const o = await overview(s);
+  assert.deepEqual(o.outside, []);
+  assert.deepEqual(o.projects, [
+    { project_id: archived.id, running: 1, total: 1 },
+    { project_id: common.id, running: 0, total: 1 },
+  ]);
+  for (const [project, service] of [
+    [archived, "web"],
+    [common, "db"],
+  ] as const) {
+    const list = (await s.api("GET /api/projects/:projectId/docker", { params: { projectId: project.id } })).body;
+    assert.equal(list.engine, "ok");
+    assert.deepEqual(list.composes.flatMap((c) => c.services.map((x) => x.name)), [service]);
+  }
+});
+
 test("全 Docker: 外のコンテナの停止・片付けはコンテナの ID で / から流し、片付けは止めてから rm（-v なし）", async () => {
   const s = setup({ features: ["docker"] });
   withContainers(s);

@@ -756,18 +756,18 @@
 ### Docker・ログ・ポート
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| DB-044 | compose のサービスを一覧で見る | docker | M |
+| DB-044 | compose のサービスの一覧 | docker | M |
 | DB-045 | 止まったエンジンを起こす | docker | M |
 | DB-046 | まとめて起動・停止・再起動する | docker | T:docker/actions,docker/routes |
-| DB-047 | 片付ける・作り直して起動する | docker | M |
-| DB-048 | サービスごとに起動・停止・再開する | docker | M |
+| DB-047 | 片付け・作り直して起動する | docker | M |
+| DB-048 | サービスごとに起動・停止・再開 | docker | M |
 | DB-049 | 失敗をターミナルで流し直す | docker | M |
 | DB-050 | 公開ポートをブラウザで開く | docker | M |
 | DB-051 | コンテナのシェルを開く | docker | T:dockerView |
 | DB-052 | 同じ組の名前を知らせる | docker | T:listing,docker/routes |
 | DB-053 | DB のサービスを DB で開く | docker | M |
-| DB-054 | ほかの作業場所の Docker を止める前に聞く | docker | T:dockerGuard |
-| DB-066 | 全 Docker に Mac 全体とプロジェクトの compose を並べる | docker | T:routes.allDocker,allDockerModel |
+| DB-054 | 別の作業場所の Docker を止める前に聞く | docker | T:dockerGuard |
+| DB-066 | 全 Docker に Mac 全体・プロジェクト・アーカイブと共通の compose を並べる | docker | T:routes.allDocker,allDockerModel |
 | DB-067 | Kickoff の外のコンテナを起動・停止・片付け、ログを AI に渡す | docker | T:overview,routes.allDocker |
 | DB-055 | ログを時刻順にまとめる | docker | T:docker/routes |
 | DB-056 | ログを絞る・探す | docker | M |
@@ -776,7 +776,7 @@
 | DB-059 | プロセスを止める | ports | T:ports/service,ports/routes |
 | DB-060 | ポートをブラウザで開く | ports | M |
 | DB-061 | ポートを取り合う相手を止めて起動する | docker | T:portConflict,docker/routes |
-| DB-062 | Docker の外のポートの占有を知らせる | docker | M |
+| DB-062 | Docker の外のポート占有を知らせる | docker | M |
 
 ## GH GitHub・CI
 

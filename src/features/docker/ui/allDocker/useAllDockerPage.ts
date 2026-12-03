@@ -1,4 +1,4 @@
-// 全 Docker の画面の状態と操作（欄の並び・Mac 全体と Kickoff の外の様子・外のコンテナの操作・右に出すログ・2 欄の出し方。欄の中は AllDockerSections。描くのは AllDockerPage）
+// 全 Docker の画面の状態と操作（欄の並び・Mac 全体と Kickoff の外の様子・いちばん下のアーカイブと共通・外のコンテナの操作・右に出すログ・2 欄の出し方。欄の中は AllDockerSections。描くのは AllDockerPage）
 import { useState } from "react";
 import type { DockerOutsideActionBody, DockerOverview } from "@shared/docker/types";
 import { COMMON_PROJECT_LABEL, isCommonProject } from "@shared/projects/kinds";
@@ -9,7 +9,7 @@ import { useAllViewProjects, useProjects } from "@/features/projects/ui";
 import { allDockerApi } from "@/features/docker/ui/api/docker";
 import { storage } from "@/features/docker/ui/storage";
 import { useWatchedDocker } from "@/features/docker/ui/useWatchedDocker";
-import { allDockerSections } from "./allDockerModel";
+import { allDockerSections, restProjects } from "./allDockerModel";
 import { useShareAllDockerLogs } from "./allDockerUserView";
 
 /** 右に出しているログ（プロジェクトの compose か、Kickoff の外のコンテナ 1 つ。nonce が変わったら札を選び直す） */
@@ -22,10 +22,11 @@ export function useAllDockerPage() {
   // ポートの持ち主の名前は、欄のないプロジェクト（アーカイブ・共通）も引く
   const { projects: all } = useProjects();
   const names = new Map(all.map((p) => [p.id, isCommonProject(p) ? COMMON_PROJECT_LABEL : p.name]));
-  const sections = allDockerSections(projects);
   // Mac 全体と Kickoff の外は、どのプロジェクトの変化でも数・ポートが変わるので、どの docker_changed でも取り直す
   const { query, reload, openEngine } = useWatchedDocker<DockerOverview>(["allDocker"], { list: allDockerApi.overview, watch: allDockerApi.watch, openEngine: allDockerApi.openEngine }, () => true);
   const { setData } = query;
+  // アーカイブしたプロジェクトと共通は、コンテナのあるものだけをいちばん下の欄にまとめる（数は様子から）
+  const sections = allDockerSections(projects, restProjects(all, query.data?.projects ?? []));
   const [logs, setLogs] = useState<AllDockerLogs | null>(null);
   // ［↻］の回数（開いているプロジェクトの欄が、コアが覚えた compose の設定を捨てたあとに取り直す）
   const [refreshNonce, setRefreshNonce] = useState(0);

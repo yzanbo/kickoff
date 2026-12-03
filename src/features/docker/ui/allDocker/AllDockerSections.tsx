@@ -1,11 +1,13 @@
 import { useEffect, useEffectEvent, useRef } from "react";
+import type { DockerProjectCount } from "@shared/docker/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { AllViewOwner } from "@/features/projects/ui";
 import { DockerComposeBlock } from "@/features/docker/ui/DockerComposeBlock";
 import { DockerEngineDown } from "@/features/docker/ui/DockerEngineDown";
 import { useDocker } from "@/features/docker/ui/useDocker";
 import { AllDockerOutsideRow } from "./AllDockerOutsideRow";
-import { macCountText, portOwnerText } from "./allDockerModel";
+import { macCountText, portOwnerText, projectCountText, type RestProject } from "./allDockerModel";
 import type { AllDockerPageState } from "./useAllDockerPage";
 
 /** Mac 全体の中身: エンジンの様子（止まっていれば起こすボタン）・動いている数・Mac に出しているポート（持ち主つき） */
@@ -87,4 +89,23 @@ export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projec
       )}
     </>
   );
+}
+
+/**
+ * いちばん下の欄の中身: アーカイブしたプロジェクトと共通（どちらもプロジェクトの欄がない）を、プロジェクトごとの小見出し（印・名前・数）と
+ * プロジェクトの欄と同じ compose のまとまりで（操作も同じ）。入るのはコンテナのあるものだけなので、欄を開いたら全部を聞く
+ */
+export function RestSectionBody({ t, projects, counts }: { t: AllDockerPageState; projects: readonly RestProject[]; counts: ReadonlyMap<number, DockerProjectCount> }) {
+  return projects.map((p) => {
+    const count = projectCountText(counts.get(p.id));
+    return (
+      <section key={p.id} className="all-docker-rest" aria-label={p.name}>
+        <div className="all-docker-rest-head small">
+          <AllViewOwner project={p} />
+          {count && <span className="muted">{count}</span>}
+        </div>
+        <ProjectSectionBody projectId={p.id} refreshNonce={t.refreshNonce} onLogs={(compose, chips) => t.openComposeLogs(p.id, compose, chips)} />
+      </section>
+    );
+  });
 }
