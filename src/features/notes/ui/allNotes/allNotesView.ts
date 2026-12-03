@@ -17,5 +17,5 @@ export const allNotesView: AllViewDef = {
   order: 20,
   defaultShown: true,
   unsavedSurface: "all-notes",
-  Page: lazyPart(() => import("@/features/notes/ui/allNotes/AllNotesPage").then((m) => ({ default: m.AllNotesPage }))),
+  Page: lazyPart(() => import("./AllNotesPage").then((m) => ({ default: m.AllNotesPage }))),
 };

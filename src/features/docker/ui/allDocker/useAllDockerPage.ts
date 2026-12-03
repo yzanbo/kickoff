@@ -33,7 +33,7 @@ export function useAllDockerPage() {
     isLiveSelection(s, (id) => names.has(id), outside),
   );
   const [nonce, setNonce] = useState(0);
-  // 覚えた文は描くたびに読み直すので、文が変わったときだけ作り直す（札の配列が毎回新しいと、ログの画面が札を選び直してしまう）
+  // 残す: 覚えた文は描くたびに読み直すので、文が変わったときだけ作り直す（札の配列が毎回新しいと、ログの画面が札を選び直してしまう）
   const selectedText = selected && allDockerSelectedText(selected);
   const logs = useMemo((): AllDockerLogs | null => {
     const s = selectedText ? parseAllDockerSelected(selectedText) : null;
