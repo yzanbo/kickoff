@@ -116,3 +116,24 @@ test("後片付けのない消去の知らせ（removed）は、この窓で始�
     "notify ワークツリー「feat-x」を消しました",
   ]);
 });
+
+test("つなぎ直したとき、もう動いていない後片付けのトーストは「片付けました」と言わずに閉じ、動いているもの・応答を待っているものはそのまま続ける", async () => {
+  const { log, deps } = fakeDeps();
+  const toasts = createRemovalToasts(deps);
+  const other = "/r-worktrees/feat-y";
+  toasts.begin(1, job.path, "feat-x").removed("c1");
+  toasts.begin(1, other, "feat-y").removed("c2");
+  toasts.begin(1, "/r-worktrees/feat-z", "feat-z");
+  await toasts.resync(async () => [{ ...job, id: "c2", path: other, branch: "feat-y" }]);
+  // 動いているものは、そのあとの知らせで同じトーストを続ける
+  toasts.receive(ev({ state: "progress", step: "pull", progress: null, path: other, branch: "feat-y" }));
+  assert.deepEqual(log.slice(5), [
+    "#1 done ワークツリー「feat-x」の後片付けは終わりました（接続が切れていた間に終わったため、結果は分かりません）",
+    "#2 busy ワークツリー「feat-y」の後片付けをしています…",
+  ]);
+  // 聞き直せなければ何もしない
+  await toasts.resync(async () => {
+    throw new Error("切れている");
+  });
+  assert.equal(log.length, 7);
+});

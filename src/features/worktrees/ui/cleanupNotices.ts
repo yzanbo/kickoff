@@ -1,8 +1,9 @@
 // ワークツリーの後片付けの知らせの受け手（どの窓にも置く）: 後片付けの SSE を、頼んだ窓（閉じていた・AI の後始末ならメインのウィンドウ）のトーストとダイアログに出す。
+// SSE をつなぎ直したら、切れていた間に終わった後片付けのトーストを閉じる。
 // メインのウィンドウは起動したときに、前の終了で打ち切った後片付けもダイアログで知らせる。ゴミ箱から外付けのディスクへ戻す間の進み具合もここ
 import { useEffect } from "react";
 import { alert } from "@/foundation/ui/kit/ask";
-import { onServerEvent } from "@/foundation/ui/api/events";
+import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { showProgressToast, type ProgressToast } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { watchPopouts, windowIsOpen } from "@/foundation/ui/navigation/openPopouts";
@@ -33,8 +34,13 @@ function useWorktreeCleanupNotices() {
     const off = onServerEvent("worktree_cleanup", (e) => {
       if (showsHere(e.window_id, here, windowIsOpen)) removalToasts.receive(e);
     });
+    // 切れていた間の知らせは届かないので、動いている後片付けを聞き直す
+    const offOpen = onServerOpen(() => void removalToasts.resync(() => worktreesApi.worktreeCleanups().then((c) => c.running)));
     if (here.main) void showLeftovers();
-    return off;
+    return () => {
+      off();
+      offOpen();
+    };
   }, []);
 }
 
