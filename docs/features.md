@@ -639,7 +639,7 @@
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す | worktrees | M |
-| CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
+| CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー） | workplaceMove | M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
@@ -850,7 +850,7 @@
 ### 開く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| AIT-009 | ノート・チャット・ファイル・差分を画面に開く | chat | T:chat/open |
+| AIT-009 | ノート・チャット・ファイル・差分・コミットを開く | chat | T:chat/open |
 | AIT-010 | SQL のタブに SQL を入れて開く | database | T:database/tools |
 
 ### プロジェクト
@@ -973,7 +973,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA・手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しいバージョンを確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
+| SET-030 | 署名した製品版だけ起動後と 1 時間ごとに新しいバージョンを確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
 | SET-031 | 設定の帯に進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新のバージョンです」） | updates | T:updater,M |
 | SET-033 | 入れられなければ帯でダウンロードのページへ案内し、ビルドが変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |

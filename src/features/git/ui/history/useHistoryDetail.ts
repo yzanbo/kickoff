@@ -38,6 +38,12 @@ export function useHistoryDetail(projectId: number) {
     view,
     setView,
     focus,
+    /** そのコミットの詳細でそのファイルの差分を出す（AI の open_commit） */
+    focusFile: (hash: string, path: string) => {
+      setCompared(null);
+      setView("diff");
+      setFocus({ hash, path });
+    },
     /** ファイルの右クリックの「このコミットのときの中身を見る」（そのファイルを選んで「ファイル全体」にする） */
     showContent: ({ commit, file }: CommitFileTarget) => {
       setCompared(null);

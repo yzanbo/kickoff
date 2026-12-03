@@ -8,7 +8,7 @@ import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { open } from "@/foundation/ui/navigation/open";
 import { changesTab, fileTab, openTab, reopenOf } from "@/features/panel/ui";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
-import { isCommonProjectId } from "@/features/projects/ui";
+import { isCommonProjectId, openToolView } from "@/features/projects/ui";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
@@ -59,6 +59,8 @@ function openRequested(request: OpenViewRequest) {
     return;
   }
   if (request.kind === "file" || request.kind === "diff") return openWorkFile(request);
+  // コミットは、そのプロジェクトのツールパネルの履歴（チャットの右の欄・別ウィンドウには開かない。作業場所はツールパネルが切り替える）
+  if (request.kind === "commit") return openToolView(request.project_id, "history", { kind: "commit", commit: { hash: request.hash, path: request.path, ...(request.worktree ? { worktree: request.worktree } : {}) } });
   const target = request.lineage.at(-1);
   if (!target) return;
   // SQL は、頼んだチャットの右の欄の DB クライアントの新しい SQL のタブ（ツールの行の「SQL のタブで開く」と同じ）
@@ -68,7 +70,7 @@ function openRequested(request: OpenViewRequest) {
 }
 
 /**
- * チャットの AI がノート・家系のチャット・ファイル・差分・SQL を開く（コアの SSE `open_view`）よう頼んだら、
+ * チャットの AI がノート・家系のチャット・ファイル・差分・コミット・SQL を開く（コアの SSE `open_view`）よう頼んだら、
  * 頼まれた場所（省けば設定の開き方）で開く・入れる。Mac のアプリのメインのウィンドウだけが受ける（別ウィンドウ・ほかのブラウザでは開かない。
  * 開いているウィンドウの数だけ開かないように）
  */

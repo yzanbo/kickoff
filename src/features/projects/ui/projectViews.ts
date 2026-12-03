@@ -9,6 +9,7 @@ import type { FileTarget, ReopenRoute } from "@/foundation/ui/navigation/router"
 import type { PanelFrame } from "@/features/panel/ui";
 import { shownInCommon } from "@/features/settings/ui";
 import type { TabGroup } from "./toolPanel/toolBarOrder";
+import type { CommitTarget } from "./toolPanel/toolViewOpenRequests";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 
 /** 画面を置く場所（真ん中 = ボード・チャット・ツールパネル・チャットの右の欄） */
@@ -46,6 +47,8 @@ export interface ProjectViewContext {
   /** ツールパネルで開くよう頼まれたファイル・ノート（1 回だけ。ノートの projectId はノートのプロジェクト、area は notes の置き場の名前） */
   openFile?: FileTarget;
   openNote?: { projectId: number; area: string; path: string; line?: number };
+  /** ツールパネルの履歴で選ぶよう頼まれたコミット（1 回だけ） */
+  openCommit?: CommitTarget;
   /** 頼まれたファイル・ノートを開いたら呼ぶ（ツールパネルの頼みを片付ける） */
   takeRequest?(): void;
   /** チャットの右の欄のとき、どのチャットの右の欄か */

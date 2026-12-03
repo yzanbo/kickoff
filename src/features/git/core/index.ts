@@ -11,7 +11,7 @@ import { registerResetTrash } from "./resetTrash";
 import { createRepoLock, type RepoLockKind } from "./repoLock";
 import { gitRoutes } from "./routes/git";
 import { gitStatus } from "./status";
-import { openDiffToolGroup } from "./tools";
+import { gitOpenToolGroup } from "./tools";
 
 export { gitRefs } from "./history";
 export { dropTrashRefs, saveTrashRefs, trashRef } from "./trashRefs";
@@ -49,6 +49,6 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
     name: "git",
     api,
     routes: [gitRoutes({ remoteGit: k.workplace.git, projectParam: deps.projects.param, withRepoLock: api.withRepoLock, autoFetch, trash: deps.trash })],
-    aiTools: [openDiffToolGroup({ store: deps.chat.store, publish: (e) => k.bus.publish(e) })],
+    aiTools: [gitOpenToolGroup({ store: deps.chat.store, publish: (e) => k.bus.publish(e) })],
   };
 }

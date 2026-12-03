@@ -25,6 +25,8 @@ import { useCommitSelection } from "./useCommitSelection";
 import { useHistoryDetail } from "./useHistoryDetail";
 import { CommitFileMenu, type CommitFileTarget } from "./CommitFileMenu";
 import { GitInitNotice, useProjects } from "@/features/projects/ui";
+import type { OpenCommitRequest } from "./openCommitModel";
+import { useOpenCommitRequest } from "./useOpenCommitRequest";
 
 /**
  * プロジェクトの「履歴」の画面（上に Git の操作の帯、左にブランチ・リモート・ワークツリーなどの一覧、右上にコミットの表、右下に詳細）。
@@ -36,11 +38,14 @@ export function HistoryTab({
   projectId,
   worktree,
   onWorktreeChange,
+  openCommit,
 }: {
   projectId: number;
   /** 見ている作業場所（ワークツリーのフォルダ。undefined なら本体） */
   worktree?: string;
   onWorktreeChange: (worktree: string | undefined) => void;
+  /** 選ぶよう頼まれたコミット（AI の open_commit。ツールパネルから 1 回だけ） */
+  openCommit?: OpenCommitRequest;
 }) {
   // Git の状態（開いている間は一定の間隔でも取り直す。同じ作業場所の変更のタブのバッジとは同じ購読）
   const git = useGitStatus({ projectId, worktree: worktree ?? null }, { active: true });
@@ -51,6 +56,7 @@ export function HistoryTab({
   // 表で選んでいるコミット（いくつでも。下の詳細は最後にクリックした主のコミット）
   const selection = useCommitSelection(projectId, log);
   const { commit } = selection;
+  useOpenCommitRequest(projectId, openCommit, { log, detail, selectOne: selection.selectOne });
   const setCommit = (picked: GitCommit) => {
     detail.closeCompare();
     selection.selectOne(picked);
