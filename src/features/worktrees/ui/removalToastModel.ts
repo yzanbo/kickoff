@@ -36,8 +36,12 @@ const STEP_HINTS: Record<WorktreeCleanupStep, string> = {
   trash_copy: "フォルダは外付けのディスクに残したままです。ゴミ箱から戻せます。",
 };
 
+/** 前の終了で打ち切った段の、あとから済ませる方法（pull は失敗でなく時間切れなので、手元の変更を片付ける案内は出さない） */
+const LEFTOVER_HINTS: Record<WorktreeCleanupStep, string> = { ...STEP_HINTS, pull: "本体を最新にするには、本体のフォルダで git pull を流してください。" };
+
 /** 段の並びの順の、その段のあとから済ませる方法 */
-const hintsOf = (steps: readonly WorktreeCleanupStep[]): string[] => (Object.keys(STEP_HINTS) as WorktreeCleanupStep[]).filter((s) => steps.includes(s)).map((s) => STEP_HINTS[s]);
+const hintsOf = (steps: readonly WorktreeCleanupStep[], hints = STEP_HINTS): string[] =>
+  (Object.keys(hints) as WorktreeCleanupStep[]).filter((s) => steps.includes(s)).map((s) => hints[s]);
 
 /** 後片付けが失敗したときのダイアログ（ワークツリーは消えている。できなかった段と理由と、あとから済ませる方法） */
 export function cleanupFailure(name: string, errors: readonly WorktreeCleanupError[]): { title: string; message: string } {
@@ -78,7 +82,7 @@ export function leftoversDialog(leftovers: readonly WorktreeCleanupLeftover[]): 
   const blocks = leftovers.map((l) => [`ワークツリー「${cleanupName(l.branch, l.path)}」`, ...l.steps.map((s) => `・${WORKTREE_CLEANUP_STEP_LABELS[s]}`)].join("\n"));
   return {
     title: "前回の終了で、ワークツリーの後片付けが終わりませんでした",
-    message: ["終了するときに待ちきれず、消したワークツリーの後片付けのうち次のことができませんでした。", "", ...blocks, "", ...hintsOf(leftovers.flatMap((l) => l.steps))].join("\n"),
+    message: ["終了するときに待ちきれず、消したワークツリーの後片付けのうち次のことができませんでした。", "", ...blocks, "", ...hintsOf(leftovers.flatMap((l) => l.steps), LEFTOVER_HINTS)].join("\n"),
   };
 }
 

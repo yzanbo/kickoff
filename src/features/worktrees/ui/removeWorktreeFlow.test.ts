@@ -9,7 +9,7 @@ test("消すときの注意: 変更・プッシュしていないコミット・
   assert.deepEqual(removalNotes(info({ changes: 2, unpushed: 1, only_here: 3 }), { deleteBranch: true }), [
     "コミットしていない変更が 2 ファイルあります。ワークツリーと一緒にゴミ箱へ移ります（3 日は戻せます）。",
     "GitHub にプッシュしていないコミットが 1 件あります。",
-    "このブランチにしかないコミットが 3 件あります。ブランチも消すと、これらのコミットもなくなります。",
+    "このブランチにしかないコミットが 3 件あります。ブランチも消すと、これらのコミットもゴミ箱へ移ります（3 日は戻せます）。",
   ]);
   assert.deepEqual(removalNotes(info(), { deleteBranch: "ask" }), []);
 });

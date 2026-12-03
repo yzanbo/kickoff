@@ -25,7 +25,7 @@ export function removalNotes(info: WorktreeRemovalInfo, { deleteBranch }: { dele
     info.changes > 0 && `コミットしていない変更が ${info.changes} ファイルあります。ワークツリーと一緒にゴミ箱へ移ります（${TRASH_KEEP_DAYS} 日は戻せます）。`,
     deleteBranch === "ask" && info.has_remote && info.branch && !info.pushed && "このブランチは、まだ GitHub にプッシュしていません。",
     info.has_remote && info.unpushed > 0 && `GitHub にプッシュしていないコミットが ${info.unpushed} 件あります。`,
-    deleteBranch !== false && info.only_here > 0 && `このブランチにしかないコミットが ${info.only_here} 件あります。ブランチも消すと、これらのコミットもなくなります。`,
+    deleteBranch !== false && info.only_here > 0 && `このブランチにしかないコミットが ${info.only_here} 件あります。ブランチも消すと、これらのコミットもゴミ箱へ移ります（${TRASH_KEEP_DAYS} 日は戻せます）。`,
   ].filter((note): note is string => Boolean(note));
 }
 
@@ -98,7 +98,7 @@ export async function confirmRemoveWorktree(projectId: number, worktree: Pick<Gi
   if (deleteBranch && info.only_here > 0) {
     const ok = await confirm({
       title: `ブランチ「${info.branch}」も消しますか？`,
-      message: `このブランチにしかないコミットが ${info.only_here} 件あります。ブランチを消すと、これらのコミットは元に戻せません。`,
+      message: `このブランチにしかないコミットが ${info.only_here} 件あります。ブランチを消すと、これらのコミットは ${TRASH_KEEP_DAYS} 日たつとゴミ箱から消え、戻せなくなります。`,
       confirmLabel: "コミットごと消す",
       danger: true,
     });
