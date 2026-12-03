@@ -1,7 +1,7 @@
 # Kickoff 機能の一覧
 
 作ってある機能の受け入れの一覧。最後に一覧を確かめたコミット: 98d53ceb
-列: ID・機能・持ち主（機能のフォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テストのファイル名>`（同名が複数ならパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめの名前>` / `M`（手で見る））。（一部）は作りかけ。
+列: ID・機能・持ち主（フォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テストのファイル名>`（同名が複数ならパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめの名前>` / `M`（手で見る））。（一部）は作りかけ。
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
@@ -48,6 +48,7 @@
 | PRJ-017 | 使う AI と既定（モデルなど）を選ぶ | projects | M |
 | PRJ-018 | GitHub のアカウント・連携先を選ぶ | projects | M |
 | PRJ-019 | プロジェクトを削除する | projects | M |
+| PRJ-028 | アイコンを頭文字・文字・画像から選び、名前が切れるときは隠す | projects | T:icon,iconCropModel,routes.icon,M |
 
 ### 共通のチャット
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -136,7 +137,7 @@
 ### 欄とパネル
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-047 | 画面の右端のツールパネル（ブラウザ） | projects | M |
+| LST-047 | ツールパネルを上下左右に置く（狭い窓は下・別ウィンドウも同じ辺） | projects | T:toolPanelLayoutModel,M |
 | LST-048 | 下のパネル（ターミナル） | terminal | M |
 | LST-049 | 右上のボタンで欄を開閉する | app | M |
 | LST-050 | 欄を全体表示したときも、上の行にプロジェクトの見出しを出す | 土台:ui | M |
@@ -182,9 +183,9 @@
 | LST-074 | ツールバーでブラウザ・ノート・ファイル・検索・変更・履歴・GitHub・CI・DB・Docker・ゴミ箱を切り替える | projects | M |
 | LST-075 | 開いている中身のアイコンを押し直して閉じる（ツールバーは残る） | projects | M |
 | LST-076 | ツールバーをドラッグで並べ替える | projects | T:toolBarOrder |
-| LST-077 | 見ていた中身と、中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
-| LST-078 | ファイル・検索・変更・履歴が真ん中のチャットの作業場所に付いていく（ファイルのタブは作業場所ごと） | projects | M |
-| LST-079 | ツールパネルを別ウィンドウへ移し、元の窓のツールバーで中身を切り替える | projects | M |
+| LST-077 | 見ていた中身と中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
+| LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（ファイルのタブは作業場所ごと） | projects | M |
+| LST-079 | ツールパネルを別ウィンドウへ移し、元のツールバーで中身を切り替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートはツールパネルで開く（別ウィンドウならそこ） | projects | M |
 | LST-081 | チャットの右の欄で CI・Docker・ゴミ箱を開く | chatPanel | M |
 | LST-082 | ツールバーの「変更」に変更のあるファイルの数 | projects | M |
@@ -342,7 +343,7 @@
 | RUN-033 | 会話の圧縮・コンテキストの消去を挟む | chat | T:shared/chat/outbox |
 | RUN-034 | 新しいチャット・子チャットで聞く / 移す | queue | M |
 | RUN-035 | 再起動しても送信待ちを残す | chat | T:db/outbox |
-| RUN-036 | 起動したときに、前回の終了で止まったチャットの再開を確かめる | queue | M |
+| RUN-036 | 起動時に、前回の終了で止まったチャットの再開を確かめる | queue | M |
 
 ### 圧縮と消去
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -362,8 +363,8 @@
 |---|---|---|---|
 | RUN-045 | 通信が切れたら自動で再開する | chat | M |
 | RUN-046 | 使用枠が戻ったら再開するか聞く | chat | M |
-| RUN-047 | 終了で止まった作業を、起動したときに続けられる | chat | T:restartMoments |
-| RUN-048 | 落ちて終わった作業の終わりを、起動したときに記録する | chat | T:result |
+| RUN-047 | 終了で止まった作業を、起動時に続けられる | chat | T:restartMoments |
+| RUN-048 | 落ちて終わった作業の終わりを、起動時に記録する | chat | T:result |
 
 ### 巻き戻しと分岐
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -461,8 +462,8 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | ATT-010 | 帯から定型文を入れる・すぐ送る | snippets | M |
-| ATT-011 | 一覧から探して使う（取りやめ: 帯のピルと管理のダイアログで使う） | snippets | M |
-| ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | M |
+| ATT-011 | 一覧から探して使う（取りやめ: 帯と管理の窓で使う） | snippets | M |
+| ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | T:snippetScopes |
 | ATT-013 | 帯のピルをドラッグで並べ替える | snippets | M |
 
 ## VOI 音声入力
@@ -864,7 +865,7 @@
 ### プロジェクト
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| AIT-011 | 定型文を足す・ノートを動かす | snippets | T:snippets/tools,notes/tools |
+| AIT-011 | 定型文の欄を開く・ノートを動かす | snippets | T:snippets/tools,notes/tools |
 | AIT-012 | ターミナルの出力を読む | terminal | T:aiTerminal |
 | AIT-013 | 埋め込みブラウザを見る・操作する | browser | M |
 | AIT-014 | ワークツリーを後始末する | worktrees | M |
@@ -959,7 +960,7 @@
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 前に出しているチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
-| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini（Antigravity）は公式の確認先を出す） | ai | T:ai/routes.usage |
+| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は公式の確認先を出す） | ai | T:ai/routes.usage |
 | SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても札を残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
 
@@ -970,9 +971,9 @@
 | SET-019 | 見ている人（親も）には通知しない | notifications | T:notifications/routes |
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
 | SET-021 | Dock のアイコンの隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
-| SET-022 | ntfy でスマホに知らせる（取りやめ: プッシュで知らせる。MOB-013） | notifications | M |
-| SET-028 | macOS 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・画面の終了で空にし、終了後にファイルを片付ける） | notifications | T:pinstageBadges,M |
-| SET-034 | メニューバーのアイコンの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
+| SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
+| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にし、ファイルを片付ける） | notifications | T:pinstageBadges,M |
+| SET-034 | メニューバーの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -985,10 +986,10 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-029 | 設定とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 印鑑で署名した製品版だけ、起動して少しあとと 1 時間ごとに新しい版を確かめ、裏でダウンロードして ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
-| SET-031 | 設定の上の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットがあれば終わってから開き直す | updates | T:updateBannerModel,updateModel,M |
+| SET-030 | 署名した製品版だけ、起動の少しあとと 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
+| SET-031 | 設定の上の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットは終わってから開き直す | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなかったら帯でダウンロードのページへ案内し、版が変わった最初の起動で画面の HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなかったら帯でダウンロードのページへ案内し、版が変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 
@@ -1068,7 +1069,7 @@
 ### 開発と配布
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。製品版を終了してから金庫を開け、指紋を確かめる） | 道具 | M |
+| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了してから金庫を開け、指紋を確かめる） | 道具 | M |
 | BASE-055 | 金庫のない Mac は ADHOC=1 で印鑑なしの製品版を作る（ADHOC なしなら止めて案内する） | 道具 | M |
 | BASE-056 | 配る（npm run publish。確かめ → 金庫で dmg と zip を署名 → タグ・Releases → 版の一覧を Pages へ） | 道具 | M |
 | BASE-045 | コアだけ動かしてブラウザで使う | app | M |

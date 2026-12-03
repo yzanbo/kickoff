@@ -5,12 +5,14 @@ import {
   Check,
   ChevronsDownUp,
   ChevronsUpDown,
+  ImagePlus,
   FolderOpen,
   FolderPlus,
   Pin,
   Plus,
   Settings,
   SquarePen,
+  SquareUser,
   Tag,
   Trash2,
 } from "lucide-react";
@@ -38,6 +40,23 @@ export interface ProjectMenuExtras {
   onCreateGroup?: () => void;
   /** チャット一覧の開閉 */
   collapse?: { collapsed: boolean; toggle: () => void };
+  /** 名前の前のアイコンを出すか（開いた場所の見出しすべてに効く。✓ のとおりに出し、名前が切れても隠さない） */
+  icon?: IconToggle;
+}
+
+/** 名前の前のアイコンの表示の切り替え（サイドバーの見出し・画面の見出しの切り替えで、場所ごとに 1 つ） */
+export interface IconToggle {
+  shown: boolean;
+  toggle: () => void;
+}
+
+/** 「アイコンを表示」の項目（✓ で表示中。押すたびに切り替える） */
+export function IconToggleItem({ icon }: { icon: IconToggle }) {
+  return (
+    <MenuItem checked={icon.shown} onSelect={icon.toggle}>
+      <SquareUser size={14} /> アイコンを表示
+    </MenuItem>
+  );
 }
 
 /**
@@ -135,6 +154,8 @@ function ProjectMenu({
           extras.collapse.collapsed ? "チャット一覧を開く" : "チャット一覧を閉じる",
           extras.collapse.toggle,
         )}
+      {extras?.icon && <IconToggleItem icon={extras.icon} />}
+      {item("icon", <ImagePlus size={14} />, "アイコンを変える…", () => onEdit("basic"))}
       {item("archive", archived ? <ArchiveRestore size={14} /> : <Archive size={14} />, archived ? "アーカイブから戻す" : "アーカイブ", () =>
         // アーカイブするときも戻すときも確かめる
         void (archived ? confirmRestoreProject(project) : confirmArchiveProject(project)),
@@ -193,6 +214,7 @@ function CommonMenu({
           extras.collapse.collapsed ? "チャット一覧を開く" : "チャット一覧を閉じる",
           extras.collapse.toggle,
         )}
+      {extras?.icon && <IconToggleItem icon={extras.icon} />}
     </PopupMenu>
   );
 }

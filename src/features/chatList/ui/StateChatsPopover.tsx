@@ -11,7 +11,7 @@ import { type ApprovalIndex } from "@shared/chat/stateCounts";
 import { bucketChats, type BucketHead, type ChatBucket } from "./buckets";
 import { BucketChip } from "./StateChip";
 import { ChildDepthMark } from "@/features/childChats/ui";
-import { ProjectMark, useProjects } from "@/features/projects/ui";
+import { ProjectMarkedName, useProjects } from "@/features/projects/ui";
 import type { Project } from "@shared/projects/types";
 import { groupByProject, stateCountsLabel } from "./stateChatsGrouping";
 
@@ -90,8 +90,7 @@ export function StateChatsPopover({
         ? byProject.map(({ project, sections: projectSections }) => (
             <section key={project.id} className="state-chats-project-group">
               <h3 className="state-chats-project-head">
-                <ProjectMark project={project} />
-                <span className="state-chats-project-name">{project.name}</span>
+                <ProjectMarkedName project={project} nameClassName="state-chats-project-name" />
                 <span className="state-chats-project-counts muted">{stateCountsLabel(projectSections.map((section) => ({ label: section.label, count: section.chats.length })))}</span>
               </h3>
               {projectSections.map((section) => (

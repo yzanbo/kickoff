@@ -67,9 +67,9 @@ export function useComposerKeys({ busy, onStop, options }: { busy?: boolean; onS
  */
 export function focusChatComposer(): boolean {
   const visible = (el: HTMLTextAreaElement) => el.offsetParent !== null;
-  const inPage = document.activeElement?.closest(".panel-tab-page")?.querySelector<HTMLTextAreaElement>(".composer textarea");
-  const focusedPane = document.querySelector<HTMLTextAreaElement>(".panel-tab-page.pane-focused:not([hidden]) .composer textarea");
-  const target = [inPage, focusedPane, ...document.querySelectorAll<HTMLTextAreaElement>(".composer textarea")].find(
+  const inPage = document.activeElement?.closest(".panel-tab-page")?.querySelector<HTMLTextAreaElement>(".composer-field");
+  const focusedPane = document.querySelector<HTMLTextAreaElement>(".panel-tab-page.pane-focused:not([hidden]) .composer-field");
+  const target = [inPage, focusedPane, ...document.querySelectorAll<HTMLTextAreaElement>(".composer-field")].find(
     (el): el is HTMLTextAreaElement => Boolean(el) && visible(el!),
   );
   if (!target) return false;

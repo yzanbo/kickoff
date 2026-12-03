@@ -19,6 +19,8 @@ export const storage = defineSettings("projects", {
    * 非表示はない: ボードとチャットを切り替えるアイコンがこの行にあるため。前に覚えた hide は初めの show に戻る。page/headerMode.ts）
    */
   headerMode: choice(["show", "hover"], "show"),
+  /** 画面の見出しのプロジェクトの切り替えに、名前の前のアイコン（印）を出すか（切り替えの右クリックの「アイコンを表示」。全プロジェクトで共通） */
+  switcherIcon: flag(true),
   // ここから下のツールパネル・ツールバーの保存のうち、tabOrder・projectChat…・side… はキーが前の名前のまま（キーは名前から作るので、名前を変えると保存した値を引き継げない）
   /** ツールバーの並び（ドラッグで並べ替えた画面の名前の列。空なら初めの並び。toolPanel/toolBarOrder.ts） */
   tabOrder: list(),

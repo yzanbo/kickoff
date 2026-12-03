@@ -4,6 +4,7 @@
  */
 @layer feature {
   .project-mark {
+    position: relative;
     display: inline-grid;
     flex: none;
     place-items: center;
@@ -25,6 +26,36 @@
     width: 20px;
     height: 20px;
     font-size: var(--fs-11);
+  }
+
+  /* 画像の印はプロジェクトの色を付けない（色は札・見出しの薄い地で出す） */
+
+  .project-mark.image {
+    background: transparent;
+  }
+
+  /*
+   * 印の中身（ProjectIconView。印と横スライドの丸で共通）。半角 2 文字は 1px 小さく、字の間を少し詰めて四角に収める。
+   * 画像は親（position を持つ印・丸）の内側いっぱいに、角丸に合わせて切る
+   */
+
+  .project-icon-letters {
+    white-space: nowrap;
+  }
+
+  .project-icon-letters.pair {
+    font-size: calc(1em - 1px);
+    letter-spacing: -0.04em;
+  }
+
+  .project-icon-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+    pointer-events: none;
   }
 
   /*

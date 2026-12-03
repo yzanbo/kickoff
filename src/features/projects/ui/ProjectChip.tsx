@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useProjectTone } from "./projectColor";
 import { href } from "@/foundation/ui/navigation/router";
-import { ProjectMark } from "./ProjectMark";
+import { ProjectMarkedName } from "./ProjectMark";
 
 /**
  * プロジェクトのバッジ（プロジェクトの印 ProjectMark ＋ 名前 ＋ プロジェクトの色の薄い地。サイドバーの見出し・画面の見出しの名前と同じ出し方）。
- * linked: 押すとそのプロジェクトのカンバンを開く（チャットの見出しなど）。children: 名前の代わりに置くもの（選択欄など）。title: 乗せたときの説明（省けば「プロジェクト: 名前」）
+ * 名前が切れるときは印を隠して名前に幅を回す。
+ * linked: 押すとそのプロジェクトのカンバンを開く（チャットの見出しなど）。after: 名前の後ろに置くもの（作成先の札の ▾ など）。title: 乗せたときの説明（省けば「プロジェクト: 名前」）
  */
 export function ProjectChip({
   id,
@@ -15,20 +16,20 @@ export function ProjectChip({
   linked,
   className,
   title,
-  children,
+  after,
 }: {
   id: number;
   name: string;
   linked?: boolean;
   className?: string;
   title?: string;
-  children?: ReactNode;
+  after?: ReactNode;
 }) {
   const tone = useProjectTone(id);
   const chip = (
     <span className={cx("project-chip", tone.className, className)} style={tone.style} title={title ?? `プロジェクト: ${name}`}>
-      <ProjectMark project={{ id, name }} />
-      {children ?? name}
+      <ProjectMarkedName project={{ id, name }} nameClassName="project-chip-name" />
+      {after}
     </span>
   );
   if (!linked) return chip;

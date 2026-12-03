@@ -1,6 +1,6 @@
 # Kickoff の設計
 
-構成・層・機能の一覧と向き・共通の仕組み・語彙・決めたことを書く。書き方の決まりはルートの `CLAUDE.md`、機能ごとの地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。スキーマは `src/app/core/migrations.ts` が並べる各機能の `core/schema.ts`。
+構成・層・機能の一覧と向き・共通の仕組み・語彙・決めたことを書く。書き方の決まりはルートの `CLAUDE.md`、機能ごとの地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。スキーマは下の「DB」。
 
 ## 0. この文書の役目
 
@@ -60,7 +60,7 @@ scripts/  docs/           道具と文書
 
 ## 3. 機能の一覧と向き
 
-並びは下の層から。上の機能は下の機能の入口を読んでよく、逆は読めない。下の機能が上の力を要るときは、口を宣言して上が登録する。
+並びは下の層から。上の機能は下の機能の入口を読んでよく、逆は読めない（下が上の力を要るときは上の口と登録）。
 
 | # | 機能 | 中身 |
 |---|---|---|
@@ -71,7 +71,7 @@ scripts/  docs/           道具と文書
 | 5 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・ツールパネル） |
 | 6 | `groups` | グループ |
 | 7 | `ai` | AI のつなぎ込み（プロバイダー・ログイン・モデルと選択・使用状況・CLI の更新の知らせ） |
-| 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・チャットの AI のツール・開く口・状態の印） |
+| 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・AI のツール・開く口・状態の印） |
 | 9 | `guard` | 守り（書き込み・見せない DB・自分を守る・砂場） |
 | 10 | `attachments` | 添付と「AI に渡す」 |
 | 11 | `composer` | 入力欄（文を書く欄の芯・下書きの店・送る口・差し込み口） |
@@ -197,7 +197,7 @@ scripts/  docs/           道具と文書
 | 送信待ち / 預かり | `Outbox`・`QueuedMessage`・`chat_outbox` | あとで送る / いまの作業のあと先に送る |
 | 送信待ちの操作 | `QueueCommand`・`applyQueueCommand` | 並べ替え・消す・止めるを 1 つの関数で |
 | 預かる理由 | `HoldReason`・`holdOf` | 自動で送らない理由（門） |
-| 起動したときの再開の確かめ | `RestartResume`・`resume_pending` | 途中で止まったチャットを続けるか聞く |
+| 起動時の再開の確かめ | `RestartResume`・`resume_pending` | 途中で止まったチャットを続けるか聞く |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
 | 作業の終わりの予約 | `reserveAtTurnEnd`・`TurnEndTask` | 自分を含む操作を終わりに行う |
 | 末尾 / 索引 | `CHAT_TAIL_TURNS`・`selectIndexIds` | 開くときに読む最新のターンと、全体から作る印 |
@@ -228,23 +228,24 @@ scripts/  docs/           道具と文書
 | タブの入れ物 | `Panel`・`panelTabs` | パネル・ツールパネル・下のパネル |
 | 欄 | `panelSurfaces`・`surface` | 入れ物の置き場所（DB の場所は `scope`） |
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
-| ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 画面の右端の欄 |
-| ツールバー | `ToolBar` | ツールパネルの中身を選ぶアイコンの列 |
+| ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 上下左右に置ける欄 |
+| ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |
+| アイコン（印） | `ProjectMark`・`ProjectIconKind` | プロジェクトの頭文字（null）・文字・画像 |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
-| 拡張点 | `definePoint`・`contributes` | |
-| 画面の保存 | `defineSettings`・`useSetting` | |
+| 拡張点 | `definePoint`・`contributes` | 口に機能が登録する |
+| 画面の保存 | `defineSettings`・`useSetting` | 宣言しないキーは起動で消える |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
 | 土台の束 / 機能 | `Kernel`・`CoreFeature` | コアの機能は `createX(k, deps, env)` |
-| 取り決め | `Contract`・`implement`・`client` | |
+| 取り決め | `Contract`・`implement`・`client` | 表を 1 回書いて両側を作る |
 | 呼び主 / 呼び手 | `Caller`・`ApiClient` | コアから見た相手 / 画面の呼び出し |
 | プロジェクトフォルダ | `repo_path` | ワークツリーと並べるときだけ「本体」 |
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | 作業場所を移す | `move_workplace`・`workplace_moved` | チャットの作業場所を変える |
-| 定型文 | `Snippet` | 使える範囲は、すべてのプロジェクト・共通・そのプロジェクトだけ |
-| すべてのプロジェクト（定型文） | `snippetScopes`・`scopeLabel` | 定型文の `project_id` が null の範囲。札は「すべて」で、共通のチャットにも出る（「共通」と呼ばない） |
+| 定型文 | `Snippet`・`SnippetScope` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ |
+| すべてのプロジェクト（定型文） | `all_projects` | 札は「すべて」（共通のチャットにも出る。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
 | Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は見るだけ） |
@@ -266,7 +267,7 @@ scripts/  docs/           道具と文書
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
 | 版 / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | 版・ビルド番号（コミットの数）・短い SHA。install-app で作った版は手元ビルド |
-| 新しい版 / 更新して開き直す | `UpdateState`・`requestInstall` | 印鑑で署名した製品版だけが確かめる。作業中のチャットがあれば終わってから開き直す |
+| 新しい版 / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめる。作業中のチャットは終わってから開き直す |
 | この版は飛ばす | `skipped_update_version` | 効くのはその版だけ |
 | 本体 / スマホ連携 | `DeviceAccess`・`mobile_enabled` | スマホから見た Mac の Kickoff |
 

@@ -35,7 +35,7 @@ export const RENDERER_PROBE = `JSON.stringify({
   panelTabs: document.querySelectorAll(".panel-tab").length,
   // 隠れていても作り直さずに残している中身（タブ・ペイン）。多いほど、描き直し・メモリが重くなる
   tabPages: document.querySelectorAll(".panel-tab-page").length,
-  composers: document.querySelectorAll(".composer textarea").length,
+  composers: document.querySelectorAll(".composer-field").length,
   webviews: document.querySelectorAll("webview").length,
   terminals: document.querySelectorAll(".xterm").length,
   editors: document.querySelectorAll(".monaco-editor").length,
