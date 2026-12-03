@@ -19,10 +19,7 @@ export function ProjectPicker({ value, onPick }: { value: number; onPick: (proje
   return (
     <>
       <button type="button" className="project-picker" data-project-picker={id} aria-haspopup="menu" aria-expanded={menu.isOpen} onClick={(e) => menu.toggle(e)}>
-        <ProjectChip id={value} name={name} title={`作成先: ${name}（押すと選び直せます。書きかけの文と添付はそのまま）`}>
-          <span className="project-picker-name">{name}</span>
-          <ChevronDown size={11} aria-hidden className="project-picker-caret" />
-        </ProjectChip>
+        <ProjectChip id={value} name={name} title={`作成先: ${name}（押すと選び直せます。書きかけの文と添付はそのまま）`} after={<ChevronDown size={11} aria-hidden className="project-picker-caret" />} />
       </button>
       {menu.menu && (
         <ChoiceMenu

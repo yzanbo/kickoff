@@ -17,6 +17,12 @@
     color: var(--text);
   }
 
+  .project-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* 新しいチャットの作成先を選び直す札（ProjectPicker）: ボタンは枠を持たず、中のバッジに ▾ を足す。乗せた・開いたときの地と枠の色は ProjectMark.css */
 
   .project-picker {
@@ -29,12 +35,6 @@
     color: inherit;
     background: none;
     cursor: pointer;
-  }
-
-  .project-picker-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .project-picker-caret {

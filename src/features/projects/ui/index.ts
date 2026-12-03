@@ -8,7 +8,7 @@ export { reorderableIds } from "./projectOrder";
 export { ProjectPickFlyout } from "./ProjectPickFlyout";
 export { InspectionList } from "./InspectionList";
 export { noteOverlapLines } from "./folderOverlaps";
-export { ProjectMark } from "./ProjectMark";
+export { ProjectMark, ProjectMarkedName } from "./ProjectMark";
 export { ProjectIcon } from "./ProjectIconView";
 export { useProjectHue } from "./projectColor";
 export { projectViewTab } from "./chatSideView";

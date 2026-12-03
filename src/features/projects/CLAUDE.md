@@ -5,7 +5,7 @@
 ## 地図
 - `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・上の機能の口 `ProjectsApi`
 - `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`・`ProjectViewHost`）・`ui/settings/`・`ui/new/`・`ui/rightSidebar/`
-- `ProjectMark`・`useVisibleProjects`・`projectOrder.ts`・作成先 `projectTargets.ts`・`tagActions.ts`・`folderOverlaps.ts`
+- `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`useVisibleProjects`・`projectOrder.ts`・作成先 `projectTargets.ts`・`tagActions.ts`・`folderOverlaps.ts`
 
 ## 決まり
 - プロジェクトの色を出すのは印 `ProjectMark` だけ。札の地と枠の色は `ProjectMark.css`（サイドバーの見出しは `ProjectList.css`）。色は店の `Project.hue`（部品は `useProjectHue(id)`、塗る要素は `projectTone`。共通は灰色）。
@@ -25,4 +25,4 @@
 - プロジェクトの画面は拡張点 `projectViews`（`ui/projectViews.ts`）に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
 - 真ん中はボード・チャットだけ（見出しの歯車の右の `ProjectViewSwitch`。数なし）。ほかの画面はどこからも `openSideView` で右サイドバーに開く（別ウィンドウならそこへ送る）。列の並びは `rightSidebar/railOrder.ts`（`useRailOrder`）。
 - 見出しの行は隠せない（切り替えがある）。「寄せたときだけ表示」はドラッグ領域にしない。
-- テスト: `core/*.test.ts`（API は `routes.projects`・`routes.icon`）・`ui/**/*.test.ts`。
+- テスト: `core/*.test.ts`（API は `routes.*`）・`ui/**/*.test.ts`。

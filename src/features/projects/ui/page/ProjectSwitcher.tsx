@@ -11,7 +11,7 @@ import { navigate, type ProjectViewId } from "@/foundation/ui/navigation/router"
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { ProjectMark } from "@/features/projects/ui/ProjectMark";
+import { ProjectMark, ProjectMarkedName } from "@/features/projects/ui/ProjectMark";
 import { ProjectTags } from "@/features/projects/ui/ProjectTags";
 import { useTrashedProjects } from "@/features/trash/ui";
 import { openSettings } from "@/features/settings/ui";
@@ -104,8 +104,14 @@ function ProjectSwitchMenu({
 }) {
   const item = (id: number | undefined, name: string, tags: readonly string[] = []) => (
     <MenuItem key={id ?? "all"} role="menuitemradio" checked={id === currentId} onSelect={() => id !== currentId && onPick(id)}>
-      <ProjectMark project={id === undefined ? undefined : { id, name }} />
-      <span className="project-switch-item">{name}</span>
+      {id === undefined ? (
+        <>
+          <ProjectMark />
+          <span className="project-switch-item">{name}</span>
+        </>
+      ) : (
+        <ProjectMarkedName project={{ id, name }} nameClassName="project-switch-item" />
+      )}
       <ProjectTags tags={tags} className="project-switch-tags" />
       {id === currentId && <Check size={14} aria-hidden />}
     </MenuItem>

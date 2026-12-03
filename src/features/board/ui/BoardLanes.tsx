@@ -10,7 +10,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { FoldHead, type FoldLook } from "@/foundation/ui/kit/FoldHead";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
-import { ProjectMark, projectHue, projectTone, useProjects } from "@/features/projects/ui";
+import { ProjectMark, ProjectMarkedName, projectHue, projectTone, useProjects } from "@/features/projects/ui";
 import { newChatPlaceOf, type ChatBucket, type DraftTarget, type ChatGrouping, useBucketHueOf } from "@/features/chatList/ui";
 import { NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
@@ -78,9 +78,10 @@ function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>; showP
       </>
     );
   }
+  if (lane.kind === "project" && lane.project) return <ProjectMarkedName project={lane.project} label={lane.label} nameClassName="board-lane-label" />;
   return (
     <>
-      {lane.kind === "project" ? <ProjectMark project={lane.project} /> : <Folder size={14} className="muted" />}
+      {lane.kind === "project" ? <ProjectMark /> : <Folder size={14} className="muted" />}
       <span className="board-lane-label">{lane.label}</span>
     </>
   );

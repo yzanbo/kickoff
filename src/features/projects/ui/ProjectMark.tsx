@@ -5,6 +5,7 @@ import { COMMON_TONE, hueStyle, useProjectHue } from "./projectColor";
 import { useIsCommonProject } from "./currentProject";
 import { useProjectIconFace } from "./projectIcon";
 import { ProjectIconView } from "./ProjectIconView";
+import { useMarkFit } from "./markFit";
 
 /**
  * プロジェクトの印（プロジェクトの色の角丸の四角に、名前の頭文字か自分で決めた文字。画像なら色を付けず画像だけ）。プロジェクトの色はこの印だけで出し、名前はどこでも普通の文字色にする
@@ -33,5 +34,22 @@ export function ProjectMark({ project, size = "sm", className }: { project?: { i
     <span className={cx("project-mark", size, face.kind === "image" && "image", className)} style={hueStyle(hue)} aria-hidden>
       <ProjectIconView face={face} />
     </span>
+  );
+}
+
+/**
+ * 印 ＋ 名前（名前が「…」で切れるときだけ印を隠す。useMarkFit）。名前と並べるところはこれで描く（右クリックで出す・隠すを決める
+ * サイドバーの見出しと画面の見出しの切り替えは除く）。nameClassName は省略できる名前の要素のクラス（overflow: hidden と text-overflow: ellipsis を持つ）
+ */
+export function ProjectMarkedName({ project, label, nameClassName }: { project: { id: number; name: string }; label?: string; nameClassName: string }) {
+  const text = label ?? project.name;
+  const nameRef = useMarkFit<HTMLSpanElement>(text);
+  return (
+    <>
+      <ProjectMark project={project} />
+      <span ref={nameRef} className={nameClassName}>
+        {text}
+      </span>
+    </>
   );
 }
