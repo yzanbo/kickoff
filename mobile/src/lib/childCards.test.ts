@@ -50,11 +50,11 @@ test("カードの中身: 状態・2 行目・動かし方のバッジ（親と�
   assert.equal(handed.line, null);
 });
 
-test("カードの推論の深さ: 実際の値が届くまでは予定（planned）、届いたら実際の値（予定と違えば changed）", () => {
+test("カードの推論の深さ: 実際の値が届くまでは出さず、届いたら実際の値（予定と違えば changed）", () => {
   const parent = makeChat(1, { provider: "claude" });
   const child = makeChat(2, { parent_chat_id: 1, provider: "claude", effort: "high" });
   const base = { chat_id: 2, parent_chat_id: 1, activity: null, reply: null, handed: null, failure: null, last_activity_at: null, runtime: null, origin_note: null, quote: null, ai_generation: 0 };
   const effortOf = (effort: { actual: string | null; planned: string | null }) => childCardView(child, parent, { ...base, effort }, null).spec.find((s) => s.key === "effort");
-  assert.deepEqual(effortOf({ actual: null, planned: "high" }), { key: "effort", text: "High", differs: false, planned: true });
+  assert.equal(effortOf({ actual: null, planned: "high" }), undefined);
   assert.deepEqual(effortOf({ actual: "medium", planned: "high" }), { key: "effort", text: "Medium", differs: false, changed: true });
 });

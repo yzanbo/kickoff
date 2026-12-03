@@ -18,14 +18,12 @@ export interface TurnEffort {
 }
 
 /**
- * 推論の深さ。level: 出す値（AI が知らせた値は Kickoff の一覧にないもの = Codex の minimal なども そのまま）。
- * source: actual = 実際に動いている値 / planned = 実際の値がまだ届いていない作業の、送ったときの値（予定）/ なし = 実際の値を知らせない AI の、選んだ値。
- * planned: actual のとき、その作業の予定の値（違えば目立たせる。分からなければ null）
+ * 推論の深さ。level: 出す値（AI が知らせた実際の値は、Kickoff の一覧にないもの = Codex の minimal なども そのまま）。
+ * planned: 実際の値のときだけある、その作業の予定（送ったときの値。違えば目立たせる。分からなければ null）
  */
 export interface RunSpecEffort {
   level: string;
   preset: boolean;
-  source?: "actual" | "planned";
   planned?: string | null;
 }
 
@@ -38,6 +36,8 @@ export interface RunSpec {
   model: { label: string; preset: boolean } | null;
   effort: RunSpecEffort | null;
   noEffort?: boolean;
+  /** 実際の値を知らせる AI で、まだ届いていない（予定の値は出さず、届くまで深さを出さない。「分からない」とも言わない） */
+  effortPending?: boolean;
   mode: { mode: PermissionMode; preset: boolean } | null;
   fast: boolean;
 }
@@ -53,13 +53,12 @@ export interface RunSpecSource {
 
 /**
  * バッジの 1 項目（text: バッジに出す文。provider は画面では AI の印で出す。differs: 親と違う = 太字で目立たせる。
- * planned: 実際の値がまだ届いていない予定の値 = 薄く出す / changed: 実際の値が予定と違う = 太字で目立たせる）
+ * changed: 実際の深さが予定（送ったときの値）と違う = 太字で目立たせる）
  */
 export interface RunSpecItem {
   key: RunSpecKey;
   text: string;
   differs: boolean;
-  planned?: true;
   changed?: true;
 }
 
@@ -78,15 +77,9 @@ function effectiveEffort(level: EffortLevel, model: ModelOption | undefined): Ef
   return upTo.at(-1) ?? model.efforts[0];
 }
 
-/**
- * 実際の値と予定からの深さ（作業の深さ turn があるとき = 実際の値を知らせる AI）。実際の値が届いていればそれ、なければ予定
- * （予定の記録が分からなければ、選んだ値・一覧の既定 guess を予定とみなす）。どれもなければ null
- */
-function turnEffortOf(turn: TurnEffort, guess: EffortLevel | null, option: ModelOption | undefined): RunSpecEffort | null {
-  if (turn.actual !== null) return { level: turn.actual, preset: false, source: "actual", planned: turn.planned };
-  const planned = turn.planned ?? guess;
-  if (planned === null) return null;
-  return { level: isEffort(planned) ? effectiveEffort(planned, option) : planned, preset: false, source: "planned" };
+/** 実際の値を知らせる AI の深さ: 実際の値が届いていればそれ（予定を添える）、まだなら出さない（effortPending） */
+function actualEffortOf(actual: string | null, planned: string | null): Pick<RunSpec, "effort" | "effortPending"> {
+  return actual !== null ? { effort: { level: actual, preset: false, planned } } : { effort: null, effortPending: true };
 }
 
 /**
@@ -99,12 +92,11 @@ export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null
   const option = value === null ? undefined : findModel(models, value);
   const noEffort = option !== undefined && option.efforts.length === 0;
   const level = chat.effort ?? (isEffort(runtime?.effort) ? runtime.effort : isEffort(option?.default_effort) ? option.default_effort : null);
-  const effort = turn ? turnEffortOf(turn, level, option) : level === null ? null : { level: effectiveEffort(level, option), preset: chat.effort === null };
+  const effort = turn ? actualEffortOf(turn.actual, turn.planned) : { effort: level === null ? null : { level: effectiveEffort(level, option), preset: chat.effort === null } };
   return {
     provider: chat.provider,
     model: value === null ? null : { label: option?.label ?? value, preset: chat.model === null },
-    effort: noEffort ? null : effort,
-    ...(noEffort ? { noEffort: true } : {}),
+    ...(noEffort ? { effort: null, noEffort: true } : effort),
     mode: { mode: chat.permission_mode, preset: false },
     fast: chat.fast_mode && providerCan(chat.provider, "fast_mode"),
   };
@@ -112,8 +104,8 @@ export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null
 
 /**
  * サブエージェントの動かし方。AI とモードは起動したチャットのもの（モードは受け継ぐので preset）。モデルは実際に動いたもの（runModel）、
- * なければ起動のときの指定（model）。深さは実際に動いている値（runEffort）、まだ届いていなければ予定 = 起動のときの指定（effort）、
- * 指定がなければ起動したエージェントの深さ（parentEffort。subagentEffort.ts）。どれも分からなければ出さない
+ * なければ起動のときの指定（model）。深さは実際の値を知らせる AI なら実際に動いている値（runEffort）だけを出し、予定（起動のときの指定 effort、
+ * なければ起動したエージェントの深さ parentEffort。subagentEffort.ts）と違えば目立たせる。知らせない AI は指定があるときだけ
  */
 export function subagentRunSpec(
   entry: { model?: string; runModel?: string; effort?: string; runEffort?: string; parentEffort?: string },
@@ -122,11 +114,13 @@ export function subagentRunSpec(
 ): RunSpec {
   const value = entry.runModel ?? entry.model ?? null;
   const option = value === null ? undefined : findModel(models, value);
-  const planned = entry.effort ?? entry.parentEffort ?? null;
+  const effort = providerCan(chat.provider, "actual_effort")
+    ? actualEffortOf(entry.runEffort ?? null, entry.effort ?? entry.parentEffort ?? null)
+    : { effort: isEffort(entry.effort) ? { level: effectiveEffort(entry.effort, option), preset: false } : null };
   return {
     provider: chat.provider,
     model: value === null ? null : { label: option?.label ?? value, preset: false },
-    effort: turnEffortOf({ actual: entry.runEffort ?? null, planned }, null, option),
+    ...effort,
     mode: isMode(chat.permission_mode) ? { mode: chat.permission_mode, preset: true } : null,
     fast: false,
   };
@@ -161,7 +155,7 @@ function differs(spec: RunSpec, parent: RunSpec | null, key: RunSpecKey): boolea
 const effortLabel = (level: string) => (isEffort(level) ? EFFORT_LABELS[level] : level);
 
 /** 実際の値が、その作業の予定と違うか（予定が分からなければ違うとは言わない） */
-const effortChanged = (effort: RunSpecEffort | null) => effort?.source === "actual" && effort.planned != null && effort.planned !== effort.level;
+const effortChanged = (effort: RunSpecEffort | null) => effort?.planned != null && effort.planned !== effort.level;
 
 /** バッジに並べる項目（分かるものだけ。親 parent と違うものに differs。親がない・比べないなら null） */
 export function runSpecItems(spec: RunSpec, parent: RunSpec | null): RunSpecItem[] {
@@ -169,14 +163,11 @@ export function runSpecItems(spec: RunSpec, parent: RunSpec | null): RunSpecItem
     const text = textOf(spec, key);
     if (text === null) return [];
     const item: RunSpecItem = { key, text, differs: differs(spec, parent, key) };
-    if (key === "effort" && spec.effort?.source === "planned") item.planned = true;
     if (key === "effort" && effortChanged(spec.effort)) item.changed = true;
     return [item];
   });
 }
 
-/** 予定の深さに添える説明（乗せたときの文。実際の値には何も添えない。作業中の行も同じ文） */
-export const PLANNED_EFFORT_NOTE = "（予定。送ったときの値で、まだ実際の値が届いていません）";
 
 const UNKNOWN = "分からない（記録にない）";
 const TIP_HEADS: Record<Exclude<RunSpecKey, "fast">, string> = { provider: "AI", model: "モデル", effort: "推論の深さ", mode: "モード" };
@@ -185,7 +176,6 @@ const TIP_HEADS: Record<Exclude<RunSpecKey, "fast">, string> = { provider: "AI",
 export function runSpecTipLine(spec: RunSpec, parent: RunSpec | null, key: Exclude<RunSpecKey, "fast">): string {
   const presetNote = () => {
     if (key === "model" && spec.model?.preset) return "（既定）";
-    if (key === "effort" && spec.effort?.source === "planned") return PLANNED_EFFORT_NOTE;
     if (key === "effort" && spec.effort?.preset) return "（既定）";
     if (key === "mode" && spec.mode?.preset) return "（親と同じ）";
     return "";
@@ -197,7 +187,7 @@ export function runSpecTipLine(spec: RunSpec, parent: RunSpec | null, key: Exclu
 
 /** 乗せたときの文（全部を文字で 1 行ずつ。runSpecTipLine） */
 export function runSpecTip(spec: RunSpec, parent: RunSpec | null): string {
-  const lines = (["provider", "model", "effort", "mode"] as const).flatMap((key) => (key === "effort" && spec.noEffort ? [] : [runSpecTipLine(spec, parent, key)]));
+  const lines = (["provider", "model", "effort", "mode"] as const).flatMap((key) => (key === "effort" && (spec.noEffort || spec.effortPending) ? [] : [runSpecTipLine(spec, parent, key)]));
   // ファストは、できる AI のときだけ言う
   if (providerCan(spec.provider, "fast_mode")) lines.push(`Fast: ${spec.fast ? "オン" : "オフ"}${parent && differs(spec, parent, "fast") ? `（親は ${parent.fast ? "オン" : "オフ"}）` : ""}`);
   return lines.join("\n");

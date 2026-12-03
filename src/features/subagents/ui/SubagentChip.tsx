@@ -81,7 +81,7 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
   };
 
   const rowOf = (s: SubagentEntry, isArchived: boolean, depth = 0): AgentListRow => {
-    // 推論の深さはカードのバッジと同じ決め方（実際の値、届くまでは予定を薄く）
+    // 推論の深さはカードのバッジと同じ決め方（実際の値だけ。届くまでは出さない）
     const spec = subagentRunSpec(s, chat, models);
     const meta = [
       s.subagentType ?? "general-purpose",

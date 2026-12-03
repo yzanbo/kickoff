@@ -1,4 +1,5 @@
 import type { ChatEvent, ChatEventOf } from "@shared/chat/chatEvent";
+import { providerCan } from "@shared/ai/providers";
 import { mainTurnEffort } from "@shared/chat/turnEffort";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -10,22 +11,22 @@ export interface WorkingExecutionOptions {
   permission: string;
   fastRequested: boolean;
   /**
-   * 推論の深さの出どころ（実際の値を知らせる AI で、この作業の記録 effort があるときだけ）。actual: 実際に動いている値 /
-   * planned: 実際の値がまだ届いていない、送ったときの値（予定）。effortPlanned: actual のときの、その作業の予定
+   * 推論の深さの出どころ（実際の値を知らせる AI のときだけ）。actual: 実際に動いている値（effortPlanned はその作業の予定）/
+   * pending: 実際の値がまだ届いていない（予定の値は出さず、届くまで深さを出さない）
    */
-  effortSource?: "actual" | "planned";
+  effortSource?: "actual" | "pending";
   effortPlanned?: string | null;
 }
 
 /**
  * この作業の開始通知と記録 effort だけを読む。前の作業の値を、起動待ちの間に今の値として見せない。
- * 推論の深さは、実際の値（メインの記録 effort）があればそれ、なければ作業の始めに残した予定、どちらもなければ開始通知・送った選択
+ * 推論の深さは、実際の値を知らせる AI ならメインの記録 effort の実際の値だけ（届くまで出さない）、知らせない AI は開始通知・送った選択
  */
 export function workingExecutionOf(chat: Chat, events: readonly ChatEvent[]): WorkingExecutionOptions {
   const turnEvents = currentTurnEvents(chat, events);
   const init = turnEvents.findLast((event): event is ChatEventOf<"init"> => event.type === "init");
-  const turn = mainTurnEffort(turnEvents);
-  const turnEffort = turn?.actual != null ? { effort: turn.actual, effortSource: "actual" as const, effortPlanned: turn.planned } : turn?.planned != null ? { effort: turn.planned, effortSource: "planned" as const } : null;
+  const turn = providerCan(chat.provider, "actual_effort") ? (mainTurnEffort(turnEvents) ?? { actual: null, planned: null }) : null;
+  const turnEffort = !turn ? null : turn.actual !== null ? { effort: turn.actual, effortSource: "actual" as const, effortPlanned: turn.planned } : { effort: null, effortSource: "pending" as const };
   return {
     provider: chat.provider,
     model: init?.data.model ?? chat.model,

@@ -52,7 +52,7 @@ export interface ChildCardView {
   state: AgentState;
   /** 状態の文（アーカイブした・親へ渡し終えたものは、その文） */
   stateLabel: string;
-  /** 動かし方のバッジ（AI・モデル・推論の深さ・モード。分かるものだけ。親と違う項目は differs、深さの予定は planned、予定と違う実際の値は changed） */
+  /** 動かし方のバッジ（AI・モデル・推論の深さ・モード。分かるものだけ。親と違う項目は differs、予定と違う実際の深さは changed） */
   spec: RunSpecItem[];
   /** 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し。label は頭のバッジ） */
   line: { label: string; text: string } | null;

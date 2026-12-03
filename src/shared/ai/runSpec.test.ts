@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
-import { PLANNED_EFFORT_NOTE, chatRunSpec, findModel, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
+import { chatRunSpec, findModel, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
 
 /** チャットの選択（既定は Claude・指定なし・毎回確認） */
 const makeChat = (_id: number, patch: Partial<RunSpecSource> = {}): RunSpecSource => ({ provider: "claude", model: null, effort: null, permission_mode: "default", fast_mode: false, ...patch });
@@ -11,8 +11,8 @@ const model = (value: string, label: string, patch: Partial<ModelOption> = {}): 
 const CLAUDE = [model("opus", "Opus 5.5", { resolved_model: "claude-opus-5-5", is_default: true, default_effort: "high" }), model("haiku", "Haiku 5.5", { resolved_model: "claude-haiku-5-5" })];
 const CODEX = [model("gpt-5.5", "GPT-5.5", { efforts: ["low", "medium", "high", "xhigh"], supports_fast_mode: null }), model("gpt-mini", "GPT mini", { efforts: [] })];
 
-/** 項目の文（~: 予定 = 薄く出す / !: 実際の値が予定と違う / *: 親と違う） */
-const texts = (items: ReturnType<typeof runSpecItems>) => items.map((i) => `${i.key}=${i.text}${i.planned ? "~" : ""}${i.changed ? "!" : ""}${i.differs ? "*" : ""}`);
+/** 項目の文（!: 実際の深さが予定と違う / *: 親と違う） */
+const texts = (items: ReturnType<typeof runSpecItems>) => items.map((i) => `${i.key}=${i.text}${i.changed ? "!" : ""}${i.differs ? "*" : ""}`);
 
 test("モデルを探す: 選んだ値・別名の指す ID・日付付きの ID のどれでも見つける", () => {
   assert.equal(findModel(CLAUDE, "opus")?.label, "Opus 5.5");
@@ -62,49 +62,46 @@ test("親と違う項目: 違うものだけに印を付け、乗せたときの
   assert.ok(runSpecItems(unknown, parent).every((i) => !i.differs));
 });
 
-test("サブエージェントのバッジ: モデルは実際に動いたもの（なければ指定）、深さは指定があればそれ、モードは起動したチャットから受け継ぐ", () => {
+test("サブエージェントのバッジ: モデルは実際に動いたもの（なければ指定）、モードは起動したチャットから受け継ぐ。実際の深さを知らせない AI の深さは指定があるときだけ", () => {
   const chat = makeChat(1, { model: "opus", effort: "high", permission_mode: "auto" });
-  const ran = subagentRunSpec({ model: "opus", runModel: "claude-haiku-5-5-20261001", effort: "low" }, chat, CLAUDE);
-  assert.deepEqual(texts(runSpecItems(ran, chatRunSpec(chat, null, CLAUDE))), ["provider=Claude Code", "model=Haiku 5.5*", "effort=Low~*", "mode=Auto mode"]);
+  const ran = subagentRunSpec({ model: "opus", runModel: "claude-haiku-5-5-20261001", runEffort: "low", effort: "low" }, chat, CLAUDE);
+  assert.deepEqual(texts(runSpecItems(ran, chatRunSpec(chat, null, CLAUDE))), ["provider=Claude Code", "model=Haiku 5.5*", "effort=Low*", "mode=Auto mode"]);
+  const copilot = makeChat(2, { provider: "copilot", permission_mode: "auto" });
+  assert.deepEqual(texts(runSpecItems(subagentRunSpec({ effort: "low" }, copilot, CLAUDE), null)).at(1), "effort=Low");
+  assert.match(runSpecTip(subagentRunSpec({}, copilot, CLAUDE), null), /推論の深さ: 分からない（記録にない）/);
   assert.match(runSpecTip(ran, null), /モード: Auto mode（親と同じ）/);
   const named = subagentRunSpec({ model: "haiku" }, chat, CLAUDE);
   assert.deepEqual(texts(runSpecItems(named, null)), ["provider=Claude Code", "model=Haiku 5.5", "mode=Auto mode"]);
   // 指定も、動いた記録もなければ、推測で埋めずに出さない
   const unknown = subagentRunSpec({}, chat, CLAUDE);
   assert.deepEqual(texts(runSpecItems(unknown, null)), ["provider=Claude Code", "mode=Auto mode"]);
-  assert.match(runSpecTip(unknown, null), /モデル: 分からない（記録にない）\n推論の深さ: 分からない（記録にない）/);
+  // 実際の深さがまだ届いていないので、深さは「分からない」とも言わない
+  assert.match(runSpecTip(unknown, null), /モデル: 分からない（記録にない）\nモード: Auto mode/);
 });
 
 
-test("実際の深さ: 作業の深さ turn があれば、実際の値が届くまでは予定を薄く出し、届いたら実際の値（予定と違えば目立たせる）", () => {
+test("実際の深さ: 作業の深さ turn があれば、実際の値が届くまでは深さを出さず（乗せたときの文にも出さない）、届いたら実際の値（予定と違えば目立たせる）", () => {
   const chat = makeChat(1, { model: "opus", effort: "high" });
-  const planned = chatRunSpec(chat, null, CLAUDE, { actual: null, planned: "high" });
-  assert.deepEqual(texts(runSpecItems(planned, null)), ["provider=Claude Code", "model=Opus 5.5", "effort=High~", "mode=毎回確認"]);
-  assert.match(runSpecTip(planned, null), new RegExp(`推論の深さ: High${PLANNED_EFFORT_NOTE}`));
+  const pending = chatRunSpec(chat, null, CLAUDE, { actual: null, planned: "high" });
+  assert.deepEqual(texts(runSpecItems(pending, null)), ["provider=Claude Code", "model=Opus 5.5", "mode=毎回確認"]);
+  assert.doesNotMatch(runSpecTip(pending, null), /推論の深さ/);
   const same = chatRunSpec(chat, null, CLAUDE, { actual: "high", planned: "high" });
   assert.deepEqual(texts(runSpecItems(same, null)).at(2), "effort=High");
-  // 実際の値には説明を添えない
   assert.match(runSpecTip(same, null), /推論の深さ: High\n/);
   const changed = chatRunSpec(chat, null, CLAUDE, { actual: "medium", planned: "high" });
   assert.deepEqual(texts(runSpecItems(changed, null)).at(2), "effort=Medium!");
+  // 予定が分からなければ、違うとは言わない
+  assert.deepEqual(texts(runSpecItems(chatRunSpec(chat, null, CLAUDE, { actual: "medium", planned: null }), null)).at(2), "effort=Medium");
   // Kickoff の一覧にない値（Codex の minimal など）はそのまま出す
   assert.deepEqual(texts(runSpecItems(chatRunSpec(chat, null, CLAUDE, { actual: "minimal", planned: null }), null)).at(2), "effort=minimal");
 });
 
-test("実際の深さ: 予定の記録がなければ選んだ値・既定を予定とみなし、それもなければ出さない", () => {
-  const chosen = chatRunSpec(makeChat(1, { model: "opus", effort: "low" }), null, CLAUDE, { actual: null, planned: null });
-  assert.deepEqual(chosen.effort, { level: "low", preset: false, source: "planned" });
-  const preset = chatRunSpec(makeChat(2), null, CLAUDE, { actual: null, planned: null });
-  assert.deepEqual(preset.effort, { level: "high", preset: false, source: "planned" });
-  assert.equal(chatRunSpec(makeChat(3), null, [], { actual: null, planned: null }).effort, null);
-});
-
-test("サブエージェントの実際の深さ: 実際の値 → 起動のときの指定 → 起動したエージェントの深さの順。指定・親の値は予定として出す", () => {
+test("サブエージェントの実際の深さ: 実際の値だけを出し、予定（起動のときの指定 → 起動したエージェントの深さ）と違えば目立たせる。届くまでは出さない", () => {
   const chat = makeChat(1, { permission_mode: "auto" });
   const effortOf = (entry: Parameters<typeof subagentRunSpec>[0]) => texts(runSpecItems(subagentRunSpec(entry, chat, CLAUDE), null)).find((t) => t.startsWith("effort="));
   assert.equal(effortOf({ runEffort: "medium", effort: "high", parentEffort: "xhigh" }), "effort=Medium!");
   assert.equal(effortOf({ runEffort: "xhigh", parentEffort: "xhigh" }), "effort=Extra high");
-  assert.equal(effortOf({ effort: "low", parentEffort: "xhigh" }), "effort=Low~");
-  assert.equal(effortOf({ parentEffort: "xhigh" }), "effort=Extra high~");
+  assert.equal(effortOf({ runEffort: "xhigh", effort: "xhigh", parentEffort: "low" }), "effort=Extra high");
+  assert.equal(effortOf({ effort: "low", parentEffort: "xhigh" }), undefined);
   assert.equal(effortOf({}), undefined);
 });

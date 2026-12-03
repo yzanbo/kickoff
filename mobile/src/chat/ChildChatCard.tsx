@@ -70,7 +70,7 @@ export function ChildCallBand({ calls, onOpen }: { calls: readonly ChildCall<App
   );
 }
 
-/** バッジの項目の見た目（パソコンと同じ: 親と違う・予定と違う実際の深さは太字、実際の深さがまだ届いていない予定は薄く） */
+/** バッジの項目の見た目（パソコンと同じ: 親と違う・予定と違う実際の深さは太字） */
 function specItemStyle(item: ChildCardView["spec"][number]) {
-  return [item.differs && { color: colors.text, fontWeight: "700" as const }, item.changed && { fontWeight: "700" as const }, item.planned && { color: colors.faint }];
+  return [item.differs && { color: colors.text, fontWeight: "700" as const }, item.changed && { fontWeight: "700" as const }];
 }
