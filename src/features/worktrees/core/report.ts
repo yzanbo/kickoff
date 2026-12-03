@@ -16,7 +16,7 @@ export interface FinishFacts {
 
 /** 後始末でしたこと */
 export interface FinishOutcome extends FinishFacts {
-  /** 控えに入れたゴミ箱の ID（失うものがなければ null） */
+  /** ゴミ箱の件の ID（フォルダごと入れた件。フォルダがすでになく、失うコミットもなければ null） */
   trashId: string | null;
   /** Docker のデータ: 消した / 組の名前を共有しているので残した / なし */
   docker: "removed" | "kept_shared" | "none";

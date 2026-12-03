@@ -6,7 +6,8 @@ import { numberedName } from "@shared/foundation/path";
 import type { StoredTrashItem } from "@/features/trash/core/db/trash";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { storedPathOf } from "./inbox";
-import { exists, move, TRASH_COMPANION_DIR } from "./trashFiles";
+import { companionPath } from "./holder";
+import { exists, move } from "./trashFiles";
 
 /**
  * 置き場 place の中身を元の場所へ戻し、置き場のフォルダを消して、戻した場所を返す。元の場所に同じ名前があれば、rename でなければ 409 と
@@ -33,7 +34,7 @@ export async function restoreStored(place: string, item: StoredTrashItem & { ori
 async function restoreCompanions(place: string, item: StoredTrashItem): Promise<void> {
   const companions = "companions" in item.details ? (item.details.companions ?? []) : [];
   for (const [i, origin] of companions.entries()) {
-    const from = path.join(place, item.id, TRASH_COMPANION_DIR, String(i), path.basename(origin));
+    const from = companionPath(place, item.id, i, origin);
     if (!(await exists(from)) || (await exists(origin))) continue;
     await fs.mkdir(path.dirname(origin), { recursive: true });
     await move(from, origin).catch(() => {});
