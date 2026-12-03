@@ -40,6 +40,14 @@ export function useAllDbPage() {
     return true;
   };
 
+  /**
+   * 右の DB クライアントで、同じプロジェクトのほかの接続のタブを押したときに、左の選択をその接続へ移す
+   * （右は同じ DB クライアントのままなので保存していない変更は聞かず、木を開く頼みも送らない = 隠した一覧は隠したまま）
+   */
+  const follow = (s: AllDbSelection) => {
+    if (selected?.projectId === s.projectId) select(s);
+  };
+
   /** 一覧へ戻る（狭い所。右の DB クライアントを閉じるので、保存していない表の変更を先に聞く） */
   const close = async () => {
     if (await confirmLeaveAllDb("一覧へ戻ります。")) select(null);
@@ -53,6 +61,7 @@ export function useAllDbPage() {
     projectOf: (id: number) => byId.get(id),
     selected,
     open,
+    follow,
     close,
     dialog,
     /** 窓を開く（見出しの 足す・写す・取り込む） */

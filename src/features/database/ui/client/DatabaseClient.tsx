@@ -25,6 +25,7 @@ import { DbHome } from "./DbHome";
 import { DbInsideList, DbList } from "./DbList";
 import { DbTabPages } from "./DbTabPage";
 import { canCloseDbTab } from "./dbTabClose";
+import { insideAfterTab } from "./insideModel";
 import { dbSurfaceKey, type DbSurface } from "@/features/database/ui/state/surface";
 import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { treeKey } from "@/features/database/ui/tree/treeKeys";
@@ -42,15 +43,16 @@ const NARROW_WIDTH = 720;
  * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・チャットの右の欄・別ウィンドウで同じものを使い、
  * 開いているタブと木の開き具合は置き場所（surface）ごとに覚える。worktree: SQLite のファイルを開く作業場所（null なら本体）。狭い所では左の一覧を隠し（左上のボタンで重ねて出す）、タブの上にパンくずを出す。
  * 表の変更は、入れ物が渡す未保存の登録簿の置き場所の名前（UnsavedSurfaceContext。なければ置き場所ごとの名前）で出す（入れ物が離れる前に聞く）。
- * inside: 全 DB の右（surface が all）で、全 DB の左で選んだ接続。渡せば左の一覧はその接続の中身だけにし、接続の一覧のホームも出さない（接続は全 DB の左に並ぶ）
+ * inside: 全 DB の右（surface が all）で、全 DB の左で選んだ接続。渡せば左の一覧はその接続の中身だけにし、接続の一覧のホームも出さない（接続は全 DB の左に並ぶ）。
+ * ほかの接続のタブを押したら、全 DB の左の選択をその接続へ移す（onSelect。タブは残す）
  */
-export function DatabaseClient({ projectId, surface, worktree, inside }: { projectId: number; surface: DbSurface; worktree: string | null; inside?: number }) {
+export function DatabaseClient({ projectId, surface, worktree, inside }: { projectId: number; surface: DbSurface; worktree: string | null; inside?: { connectionId: number; onSelect: (connectionId: number) => void } }) {
   const surfaceKey = dbSurfaceKey(surface);
   const unsavedSurface = useUnsavedSurface(`database:${surfaceKey}`);
   const connections = useDbConnections(projectId);
   const list = connections.data ?? [];
   const byId = new Map(list.map((c) => [c.id, c]));
-  const insideConnection = inside === undefined ? undefined : byId.get(inside);
+  const insideConnection = inside === undefined ? undefined : byId.get(inside.connectionId);
   /** テーブル・列を探す接続（全 DB の右では選んだ接続だけ） */
   const findIn = inside === undefined ? list : insideConnection ? [insideConnection] : [];
   const { state, update } = useDbClientTabs(surfaceKey);
@@ -61,7 +63,17 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
   const width = useDragSize({ setting: storage.settings.listWidth, min: 180, keep: 320 });
   const { ref: root, narrow } = useNarrowerThan<HTMLDivElement>(NARROW_WIDTH);
   const [overlay, setOverlay] = useState(false);
-  const tabs = useTabs({ keys: state.tabs.map((t) => t.key), value: state.active, onChange: (key) => update((s) => ({ ...s, active: key })), label: "DB のタブ" });
+  const tabs = useTabs({
+    keys: state.tabs.map((t) => t.key),
+    value: state.active,
+    onChange: (key) => {
+      update((s) => ({ ...s, active: key }));
+      // 全 DB の右: ほかの接続のタブを押したら、左の選択と木をその接続へ
+      const follow = insideAfterTab(inside?.connectionId ?? null, state.tabs.find((t) => t.key === key));
+      if (follow !== null) inside?.onSelect(follow);
+    },
+    label: "DB のタブ",
+  });
 
   /** 接続を選ぶ（木で開いて一覧を出す） */
   const focusConnection = (connectionId: number) => {
