@@ -16,6 +16,7 @@ import {
   TALL_MATH_CLASS,
   TIDY_KATEX_SCRIPT,
 } from "@shared/foundation/math/katexSettings";
+import { repairMermaid } from "@shared/foundation/mermaidRepair";
 import { MERMAID_SAFE_CONFIG, MERMAID_VERSION, mermaidReadsOutside } from "@shared/foundation/mermaidResources";
 import { SANITIZE_SVG_SCRIPT } from "@shared/foundation/mermaidSvg";
 import { VISUAL_MESSAGES, visualDocument, visualThemeCss, type VisualThemeValues } from "@shared/visuals/visualDocument";
@@ -148,11 +149,13 @@ addEventListener("DOMContentLoaded", () => {
 const FAIL_SCRIPT = `const fail = (message) => window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type: ${JSON.stringify(VISUAL_MESSAGES.error)}, message }));`;
 
 /**
- * Mermaid の図のページ（読めない・書き方の誤りなら、書いたとおりの文のまま、理由を React Native へ知らせる）。
+ * Mermaid の図のページ（読めない・書き方の誤りなら、書いたとおりの文のまま、理由を React Native へ知らせる。書き方の誤りは、文字を引用符で囲んだ文で 1 回だけ描き直す）。
  * 描く途中で外を読む書き方の図は Mermaid を読まずに断る（パソコンと同じ判定）。描いた SVG はパソコンと同じ決まりで整えてから置く
  * （リンク・外を指す属性・foreignObject・on… の属性・外を読む CSS を外す。リンクを押して確かめずにブラウザが開かないように）
  */
 export function mermaidPage(code: string): string {
+  const repaired = repairMermaid(code);
+  const fix = repaired !== code && !mermaidReadsOutside(repaired) ? `<div id="fix" hidden>${escapeHtml(repaired)}</div>` : "";
   const render = mermaidReadsOutside(code)
     ? `<script>${FAIL_SCRIPT}
 addEventListener("DOMContentLoaded", () => fail("外の画像・CSS を読む図は描きません"));</script>`
@@ -164,7 +167,12 @@ addEventListener("DOMContentLoaded", async () => {
   mermaid.initialize(${JSON.stringify(MERMAID_CONFIG)});
   const el = document.getElementById("src");
   try {
-    const { svg } = await mermaid.render("m1", el.textContent);
+    // 書き方の誤りで描けなければ、文字を引用符で囲んだ文（#fix。パソコンと同じ repairMermaid）で 1 回だけ描き直す
+    const fix = document.getElementById("fix");
+    const { svg } = await mermaid.render("m1", el.textContent).catch((e) => {
+      if (!fix) throw e;
+      return mermaid.render("m2", fix.textContent).catch(() => { throw e; });
+    });
     // 文書に入れる前に template の中で整える（文書の外なので、整える前に画像などを読みに行かない）
     const template = document.createElement("template");
     template.innerHTML = svg;
@@ -178,7 +186,7 @@ addEventListener("DOMContentLoaded", async () => {
   } catch (e) { fail("図を描けませんでした: " + String((e && e.message) || e)); }
 });</script>`;
   const style = `<style>body { white-space: normal; } #src { white-space: pre; font-family: var(--vis-mono); font-size: 12px; } .diagram svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }</style>`;
-  return `<!doctype html><html><head>${pageHead(MERMAID_PAGE_CSP, render + "\n" + style)}</head><body><div id="src">${escapeHtml(code)}</div></body></html>`;
+  return `<!doctype html><html><head>${pageHead(MERMAID_PAGE_CSP, render + "\n" + style)}</head><body><div id="src">${escapeHtml(code)}</div>${fix}</body></html>`;
 }
 
 /** SVG・HTML の図のページ（パソコンと同じページに、CSP の meta とスマホの配色・押したリンクの知らせ）。maxHeight: 高さの上限（超えたら中でスクロール） */

@@ -3,13 +3,12 @@ import type { CoreProcess } from "./coreProcess";
 import { desktopPlatform, hostPlatform } from "@/foundation/desktop/platform/index";
 import { stopChildElectronApps } from "./childApps";
 import { createQuitRequest, quitConfirmText } from "./quitConfirm";
+import { shutdownLimitMs } from "./shutdownLimit";
 import { childAppsNote, coreCloseNote, createShutdownTimeline, type ShutdownTimeline } from "./shutdownTimeline";
 import { startupLog } from "./startupLog";
 import { hideWindowsForQuit } from "./window";
 import { sleep } from "@shared/foundation/time";
 
-/** 片付けの上限（この中にコアの終わりも収める） */
-const SHUTDOWN_MS = 5000;
 /** 子の Electron のアプリが終わるのを待つ上限（残りの時間はコアに回す） */
 const CHILD_APPS_WAIT_MS = 3000;
 /** コアに残す最後の余り（終わりを待ち切れなければ SIGTERM を送って先へ進む） */
@@ -17,7 +16,7 @@ const CORE_CLOSE_MARGIN_MS = 300;
 
 /**
  * 終了時の片付け（before-quit）: preventDefault → 終了が決まったら窓とアプリを隠す → 自分から起動した Electron のアプリ → コアのプロセス（close を頼み、終わるのを待つ。
- * ターミナルのシェル・DB も）の順に止めて exitKeepingNotifications。片付けは 5 秒で打ち切る。app.quit() は呼び直さない（ウィンドウだけ閉じてアプリが残る）。
+ * ターミナルのシェル・DB も）の順に止めて exitKeepingNotifications。片付けは 5 秒で打ち切る（コアに裏の仕事 = ワークツリーの後片付けがある間だけ 30 秒。shutdownLimit.ts）。app.quit() は呼び直さない（ウィンドウだけ閉じてアプリが残る）。
  * 段ごとにかかった時間は、終える直前に起動の記録へ 1 行で書く（窓を隠すので、遅かったときにどの段で待ったかを後から追うため。shutdownTimeline.ts）。
  * reallyExit はメインの後片付けを飛ばすので、コアは必ず先に終わらせる（メインが先に消えると、コアは片付けの途中で止まる）。
  * 作業中のチャットがあれば、片付けの前に終了してよいかを聞く（⌘Q・メニュー・Dock・AppleScript の quit。名前はコアに RPC の runningChats で聞く）。
@@ -41,7 +40,10 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
     startupLog("終了が決まりました。ウィンドウを隠して片付けます");
     hideWindowsForQuit();
     desktopPlatform.hideApp();
-    const deadline = Date.now() + SHUTDOWN_MS;
+    // 窓を隠してから聞く（聞くのに待っても、終了が遅く見えない）。聞けなければいつもの上限
+    const lingering = await timeline.measure("lingering", () => coreToClose.call("lingeringWork").catch(() => 0), (n) => `${n} 件`);
+    const limitMs = shutdownLimitMs(lingering);
+    const deadline = Date.now() + limitMs;
     const stopProcesses = async () => {
       await timeline.measure("child_apps", () => stopChildElectronApps(CHILD_APPS_WAIT_MS, hostPlatform, desktopPlatform), childAppsNote);
       // ターミナルのシェルもコアが止める（core.close）。残りの時間で終わらなければ SIGTERM
@@ -54,8 +56,8 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
       }
       return false;
     });
-    const timedOut = await Promise.race([cleanup, sleep(SHUTDOWN_MS).then(() => true)]);
-    if (timedOut) timeline.note(`${SHUTDOWN_MS / 1000} 秒で打ち切り`);
+    const timedOut = await Promise.race([cleanup, sleep(limitMs).then(() => true)]);
+    if (timedOut) timeline.note(`${limitMs / 1000} 秒で打ち切り`);
     await exitKeepingNotifications(timeline);
   };
 

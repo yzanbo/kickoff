@@ -17,7 +17,7 @@ export const GITHUB_MINE_FILTER_LABELS: Record<GitHubMineFilter, string> = {
   review_requested: "レビューを頼まれた",
   mentioned: "自分へのメンション",
 };
-/** 全 GitHub の「自分に関わるもの」の行の役割の札（値は「自分」の絞り込みと同じ） */
+/** 全 GitHub の「自分に関わるもの」の行の役割のバッジ（値は「自分」の絞り込みと同じ） */
 export const GITHUB_MINE_ROLE_LABELS: Record<GitHubMineFilter, string> = { assigned: "担当", created: "作成", review_requested: "レビュー依頼", mentioned: "メンション" };
 
 /** 並べ方 */
@@ -35,7 +35,7 @@ export interface GitHubListFilter {
   assignees: string[];
   /** マイルストーンの名前（いくつか選べば、どれかに入っているもの） */
   milestones: string[];
-  /** 札にならない残りの検索の文字（GitHub の検索の書き方も使える: is:draft・author:… など） */
+  /** チップにならない残りの検索の文字（GitHub の検索の書き方も使える: is:draft・author:… など） */
   text: string;
   sort: GitHubSort;
 }

@@ -1,4 +1,4 @@
-// 新しいチャットの作成先を選び直す札（共通・各プロジェクト。並びと選択肢はパソコンの札と同じ chatTargetChoices）
+// 新しいチャットの作成先を選び直すチップ（共通・各プロジェクト。並びと選択肢はパソコンのチップと同じ chatTargetChoices）
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { chatTargetChoices } from "@shared/projects/order";
@@ -11,7 +11,7 @@ interface Props {
   onPick: (projectId: number) => void;
 }
 
-/** 札（押すと下に選択肢を開く。選んだら閉じる）。一覧が届く前は札だけ（選択肢がない） */
+/** チップ（押すと下に選択肢を開く。選んだら閉じる）。一覧が届く前はチップだけ（選択肢がない） */
 export function ChatTargetPicker({ projects, value, onPick }: Props) {
   const [open, setOpen] = useState(false);
   const { values, labels } = chatTargetChoices(projects, value);

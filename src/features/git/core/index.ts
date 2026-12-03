@@ -7,6 +7,7 @@ import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import { pushBranch } from "./branches";
+import { pullBranch } from "./changes";
 import { registerResetTrash } from "./resetTrash";
 import { createRepoLock, type RepoLockKind } from "./repoLock";
 import { gitRoutes } from "./routes/git";
@@ -14,7 +15,7 @@ import { gitStatus } from "./status";
 import { gitOpenToolGroup } from "./tools";
 
 export { gitRefs } from "./history";
-export { dropTrashRefs, saveTrashRefs, trashRef } from "./trashRefs";
+export { dropTrashRefs, saveBranchRef, trashRef } from "./trashRefs";
 
 /** 自動のフェッチの間を空ける時間（前の自動のフェッチからこれだけ経っていなければ飛ばす） */
 const AUTO_FETCH_MIN_MS = 60_000;
@@ -24,6 +25,8 @@ export interface GitApi {
   status(dir: string): Promise<GitStatus>;
   /** プッシュする（branch を省けばいまのブランチ。追いかけていなければ origin に同じ名前で公開する） */
   push(dir: string, branch?: string): Promise<void>;
+  /** いまのブランチを最新にする（git pull --ff-only。画面の「プル」と同じく、利用者の操作の順番の鍵の中で） */
+  pull(dir: string): Promise<void>;
   /** リポジトリの操作の順番の鍵の中で run を動かす（user はフェッチの途中ならその終わりを待つ） */
   withRepoLock<T>(dir: string, kind: RepoLockKind, run: () => Promise<T>): Promise<T>;
 }
@@ -37,6 +40,7 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
     status: gitStatus,
     push: (dir, branch) => pushBranch(dir, k.workplace.git, branch),
     withRepoLock: async (dir, kind, run) => lock.run(await keyOf(dir), kind, run),
+    pull: (dir) => api.withRepoLock(dir, "user", () => pullBranch(dir, k.workplace.git)),
   };
   // リセットで外れたコミットをゴミ箱から戻す（ブランチを作り直す）
   registerResetTrash(deps.trash, { projects: deps.projects.store, withRepoLock: (dir, run) => api.withRepoLock(dir, "user", run) });

@@ -43,7 +43,7 @@ export function revealChildCard(child: Pick<Chat, "id" | "parent_chat_id" | "par
 
 /**
  * 子チャットの答え（その作業の最後の返答）を、親の入力欄の後ろに空行を挟んで足す（送るのは自分で。別ウィンドウからはメインに頼む）。
- * from を渡すと、親の入力欄の上に出どころの札（「子チャット『…』から」）を出し、送った発言に付ける（handBackFrom。保存はウィンドウで共有）
+ * from を渡すと、親の入力欄の上に出どころのチップ（「子チャット『…』から」）を出し、送った発言に付ける（handBackFrom。保存はウィンドウで共有）
  */
 export function handBackToParent(child: Pick<Chat, "id" | "parent_chat_id">, text: string, from?: HandoffFrom) {
   if (child.parent_chat_id === null) return;

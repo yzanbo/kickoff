@@ -132,7 +132,7 @@ export function DataGrid({
       const value = rows[picked.row]?.[picked.col];
       if (value === undefined) return;
       e.preventDefault();
-      // NULL・空文字は空で写す（札の文を写さない）
+      // NULL・空文字は空で写す（セルに出した文を写さない）
       void navigator.clipboard.writeText(value === null || value === "" ? "" : cellText(value));
       return;
     }

@@ -1,4 +1,4 @@
-/* ==== 動かし方の札（AI の印・モデル・推論の深さ・権限モード・ファスト） ==== */
+/* ==== 動かし方のバッジ（AI の印・モデル・推論の深さ・権限モード・ファスト） ==== */
 @layer feature {
   .run-spec {
     display: inline-flex;
@@ -36,5 +36,11 @@
   .run-spec-provider.differs {
     font-weight: 700;
     color: var(--accent);
+  }
+
+  /* 推論の深さ: 実際の値が予定（送ったときの値）と違う */
+  .run-spec-item.changed,
+  .run-spec-effort.changed {
+    font-weight: 700;
   }
 }

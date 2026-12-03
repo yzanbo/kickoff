@@ -29,21 +29,32 @@ export function showToast(message: string, action?: Toast["action"]) {
   setTimeout(() => dismiss(id), TOAST_MS);
 }
 
-/** 進行中の知らせ（終わったら done で結果の文とボタンに、失敗したら fail で失敗の文に替える。替えたあとは少しの間だけ出す） */
+/**
+ * 進行中の知らせ（終わったら done で結果の文とボタンに、失敗したら fail で失敗の文に替える。替えたあとは少しの間だけ出す）。
+ * update は回る印のまま文だけを替える（段が進んだ・割合が進んだ）。close は待たずに閉じる（失敗をダイアログで出すとき）。閉じたあとの呼び出しは何もしない
+ */
 export interface ProgressToast {
   done(message: string, action?: Toast["action"]): void;
   fail(message: string): void;
+  update(message: string): void;
+  close(): void;
 }
 
 /** 進行中の知らせを出す（回る印つき。閉じるまで、または done / fail まで出したまま。timers は消す時の予約） */
 export function showProgressToast(message: string, timers: Pick<Timers, "timer"> = realTimers): ProgressToast {
   const id = nextId++;
   toasts.set((list) => [...list.slice(-2), { id, message, busy: true }]);
+  const replace = (next: Omit<Toast, "id">) => toasts.set((list) => (list.some((t) => t.id === id) ? list.map((t) => (t.id === id ? { id, ...next } : t)) : list));
   const finish = (next: Omit<Toast, "id">) => {
-    toasts.set((list) => list.map((t) => (t.id === id ? { id, ...next } : t)));
+    replace(next);
     timers.timer(() => dismiss(id), TOAST_MS);
   };
-  return { done: (text, action) => finish({ message: text, action }), fail: (text) => finish({ message: text }) };
+  return {
+    done: (text, action) => finish({ message: text, action }),
+    fail: (text) => finish({ message: text }),
+    update: (text) => replace({ message: text, busy: true }),
+    close: () => dismiss(id),
+  };
 }
 
 /** 知らせの置き場所（App と別ウィンドウに 1 つずつ） */

@@ -2,7 +2,7 @@
 
 /**
  * ゴミ箱に入れたものの種類（file = ファイル・フォルダ（ノートも）/ chat = チャット（子チャット・会話記録・添付ごと）/ project = プロジェクト / session = 持ち主のいない会話記録 /
- * worktree = 消したワークツリーの控え（取り込んでいないコミット・途中の変更。戻すと同じ名前でワークツリーを作り直す）/
+ * worktree = 消したワークツリー（フォルダと git の管理フォルダごと。戻すと元の場所へ戻す。前の形の件は控えの参照から作り直す）/
  * ai_hidden_note = AI に見せないノート・フォルダ（AI に読ませない別の置き場に入れる。一覧の印もこの種類）/
  * reset_commits = 履歴のリセットで外れたコミットの控え（戻すと、そのコミットを指すブランチを作り直す）
  */
@@ -21,13 +21,28 @@ export interface FileTrashDetails {
   companions?: string[];
 }
 
-/** 消したワークツリーの控えの覚え書き（worktrees が書き、戻すときに読む） */
-export interface WorktreeTrashDetails {
+/**
+ * 置き場を種類の置き場から差し替えたものの覚え書き（サービスが付け、戻す・消すはそこを見る）。
+ * place: 中身を置いたフォルダ（外付けのディスクの中の隠しフォルダなど。大きいフォルダをディスクをまたいで写して待たせないため）。null か無ければ種類の置き場
+ */
+export interface TrashPlaceDetails {
+  place?: string | null;
+}
+
+/**
+ * 消したワークツリーの覚え書き（worktrees が書き、戻すときに読む）。has_folder の件はフォルダと git の管理フォルダ（companions の 1 つ目）ごと置き場にあり、
+ * 戻すとそのまま元へ移す。has_folder の無い前の形の件は、控えの参照（ブランチの先・途中の変更）から作り直す
+ */
+export interface WorktreeTrashDetails extends TrashPlaceDetails {
   branch: string | null;
   /** 消したときのワークツリーの HEAD（ブランチの控えがないときに作り直す元） */
   head: string | null;
   has_branch_ref: boolean;
   has_changes_ref: boolean;
+  /** フォルダごと置き場に入れた（前の形の件には無い） */
+  has_folder?: boolean;
+  /** 一緒に入れたもの（git の管理フォルダ）の元の場所（サービスが付ける） */
+  companions?: string[];
 }
 
 /** リセットで外れたコミットの控えの覚え書き（git が書き、戻すときに読む） */

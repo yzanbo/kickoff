@@ -1,4 +1,4 @@
-// 「AI に渡す」の共通の口: 各タブの 1 つのもの（issue・PR・DB のつながらない様子など）を、押した時点の中身の札にして、選んだチャットの入力欄に入れる。
+// 「AI に渡す」の共通の口: 各タブの 1 つのもの（issue・PR・DB のつながらない様子など）を、押した時点の中身のチップにして、選んだチャットの入力欄に入れる。
 // どの渡し先でも入力欄で止め、送るのは自分で。渡し先は上の機能が handOffTargets に登録する（この機能は入力欄・子チャット・新しいチャットを知らない）
 import type { Attachment, Chat, GitHubLink } from "@shared/chat/types";
 import { chatsApi } from "@/features/chat/ui";
@@ -17,9 +17,9 @@ export interface HandOffItem {
   projectId: number;
   /** 何を渡すか（乗せたときの説明。「issue #12 の題名・本文・コメント」） */
   what: string;
-  /** 入力欄に入れる一言（書き換えられる。空なら札だけ） */
+  /** 入力欄に入れる一言（書き換えられる。空ならチップだけ） */
   text: string;
-  /** 押した時点の中身を添付にする（コアが鍵らしい値を伏せて保存した札。ブラウザの画面とコンソールのように、いくつかまとめてもよい）。なければ一言だけ（選んだ文の引用など） */
+  /** 押した時点の中身を添付にする（コアが鍵らしい値を伏せて保存したチップ。ブラウザの画面とコンソールのように、いくつかまとめてもよい）。なければ一言だけ（選んだ文の引用など） */
   capture?: () => Promise<Attachment | Attachment[]>;
   /** 結び付ける issue・PR（新しいチャット・まだ結び付いていないチャットに付ける） */
   link?: GitHubLink;
@@ -44,7 +44,7 @@ export interface HandOffPlace {
 export interface HandOffTarget {
   id: HandOffTargetId;
   order: number;
-  /** 渡すもの（既定は一言と札。path はファイルのフルパスで、item.path があるときだけ出す） */
+  /** 渡すもの（既定は一言とチップ。path はファイルのフルパスで、item.path があるときだけ出す） */
   hands?: "path";
   /** メニューの項目の文（null なら出さない） */
   label(place: HandOffPlace): string | null;
@@ -60,7 +60,7 @@ export interface HandOffTarget {
 /** 「AI に渡す」の渡し先（order の順） */
 export const handOffTargets = definePoint<HandOffTarget>("handOffTargets", { key: (t) => t.id, order: (a, b) => a.order - b.order });
 
-/** メニューに出す渡し先（渡すものが隠すもの・渡すもの（一言と札・パス）がないもの・足す先のチャットがなくて出せないものを除く） */
+/** メニューに出す渡し先（渡すものが隠すもの・渡すもの（一言とチップ・パス）がないもの・足す先のチャットがなくて出せないものを除く） */
 export function visibleHandOffTargets(targets: readonly HandOffTarget[], item: HandOffItem, place: HandOffPlace): HandOffTarget[] {
   const hide = new Set(item.hide ?? []);
   const has = { text: item.text !== "" || item.capture !== undefined, path: item.path !== undefined };
@@ -72,7 +72,7 @@ export const handOffChatOf = (target: HandOffTarget, place: HandOffPlace): Chat 
 
 const failed = reportFailure("AI に渡す中身を取れませんでした");
 
-/** 押した時点の中身を取る（札のないものは空。取れなければ知らせて null） */
+/** 押した時点の中身を取る（チップのないものは空。取れなければ知らせて null） */
 export async function captureOf(item: HandOffItem): Promise<Attachment[] | null> {
   if (!item.capture) return [];
   try {

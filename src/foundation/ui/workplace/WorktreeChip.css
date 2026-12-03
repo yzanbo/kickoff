@@ -1,8 +1,8 @@
-/* ==== 作業場所の札（WorktreeChip。札に機能のクラスも付くので機能と同じ feature の層） ==== */
+/* ==== 作業場所のチップ（WorktreeChip。チップに機能のクラスも付くので機能と同じ feature の層） ==== */
 @layer feature {
   /*
    * チャットが作業しているブランチの印（チャットの見出し・ボードのカード・サイドバーの行）。色は作業場所の色（--hue。workplaceHue）で、
-   * タブを作業場所別にまとめたときのまとまりの札・タブの線と同じ色（明るさも ChatTabStrip.css の --group-color と同じ）。
+   * タブを作業場所別にまとめたときのまとまりのチップ・タブの線と同じ色（明るさも ChatTabStrip.css の --group-color と同じ）。
    */
 
   .worktree-chip {

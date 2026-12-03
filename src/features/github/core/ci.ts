@@ -118,7 +118,7 @@ export class CiService {
     });
   }
 
-  /** 失敗したステップのログ（gh run view --log-failed の範囲。「AI に渡す」の札の中身。色の制御文字は外す） */
+  /** 失敗したステップのログ（gh run view --log-failed の範囲。「AI に渡す」のチップの中身。色の制御文字は外す） */
   failedLog(project: Project, runId: number): Promise<CiFailedLog> {
     return this.github.within(project, async (ctx) => {
       const run = await this.runOf(ctx, runId);

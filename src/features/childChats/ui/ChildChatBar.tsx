@@ -21,11 +21,11 @@ const MAX_CRUMBS = 2;
 type Below = Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">;
 
 /**
- * 子チャットの上の帯（別ウィンドウ・右の欄で共通）: 左に親チャットまでの系譜（根 › … › 親 › この子チャット。親は状態の印と名前の札で、
+ * 子チャットの上の帯（別ウィンドウ・右の欄で共通）: 左に親チャットまでの系譜（根 › … › 親 › この子チャット。親は状態の印と名前のチップで、
  * 押すとその親の、聞いた発言へ）と、深さの呼び名（子・孫・ひ孫チャット）・右に「親チャットに渡す ▾」（いちばん新しい答えを、そのまま親に渡す。
  * カード・作業の終わりの行と同じボタン HandBackButton）。
- * 親の札とこの子チャットの名前は、ダブルクリックでその場で名前を変える。帯を右クリックすると「親から外す ▸」（DetachSubmenu）。
- * 閉じるのは、右の欄はタブの ×、別ウィンドウは ✕・最小化（子チャットは残り、親の会話の札から開き直せる）
+ * 親のチップとこの子チャットの名前は、ダブルクリックでその場で名前を変える。帯を右クリックすると「親から外す ▸」（DetachSubmenu）。
+ * 閉じるのは、右の欄はタブの ×、別ウィンドウは ✕・最小化（子チャットは残り、親の会話のチップから開き直せる）
  */
 export function ChildChatBar({
   chat,
@@ -83,12 +83,12 @@ function ChildBarFrame({
   handBack?: ReactNode;
   extra?: ReactNode;
 }) {
-  // 親の札・この子チャットの名前は、ダブルクリックでその場で名前を変える（同時に変えるのは 1 つだけ）
+  // 親のチップ・この子チャットの名前は、ダブルクリックでその場で名前を変える（同時に変えるのは 1 つだけ）
   const rename = useChatRename();
   // 帯の右クリック: 子チャットなら「親から外す ▸」（名前の入力欄では文字の既定のメニューのまま）
   const detachMenu = useContextMenu();
   const selfEditor = self ? rename.editorFor(self) : undefined;
-  // この子の祖先の ID（根 → 親。親の名前・状態は札ごとに引くので、ここでは ID の並びが変わったときだけ描き直す）
+  // この子の祖先の ID（根 → 親。親の名前・状態はチップごとに引くので、ここでは ID の並びが変わったときだけ描き直す）
   const ancestorKey =
     useChatsValue(() => {
       const parent = parentId === null ? undefined : knownChat(parentId);
@@ -97,9 +97,9 @@ function ChildBarFrame({
   const ancestors = ancestorKey ? ancestorKey.split(",").map(Number) : [];
   // 根から何段目か（親が読み込んだ一覧になければ子として出す）
   const depth = Math.max(ancestors.length, 1);
-  // 札ごとに、押したときに見せる「聞いた位置」は、その札のすぐ下の子のもの（いちばん下の親は、この子チャット）
+  // チップごとに、押したときに見せる「聞いた位置」は、そのチップのすぐ下の子のもの（いちばん下の親は、この子チャット）
   const crumbs = ancestors.map((id, i) => ({ id, below: ancestors[i + 1] ?? null }));
-  // 親の札を押したとき: その親の画面を見せ、すぐ下の子を聞いた発言へ（送る前の子チャットは、聞いた位置がないので親を見せるだけ）
+  // 親のチップを押したとき: その親の画面を見せ、すぐ下の子を聞いた発言へ（送る前の子チャットは、聞いた位置がないので親を見せるだけ）
   const reveal = (belowId: number | null, ownerId: number) => {
     const below: Below | undefined = belowId !== null ? knownChat(belowId) : (self ?? { id: -1, parent_chat_id: ownerId, parent_event_id: null });
     if (below) revealInParent(below);
@@ -179,7 +179,7 @@ function ChildBarFrame({
 type ChatRename = ReturnType<typeof useChatRename>;
 
 /**
- * 系譜の親の札（状態の印と名前）。押すと、その親の会話の、すぐ下の子を聞いた位置へ。ダブルクリックでその場で名前を変える
+ * 系譜の親のチップ（状態の印と名前）。押すと、その親の会話の、すぐ下の子を聞いた位置へ。ダブルクリックでその場で名前を変える
  * （1 回押したときは少し待ってから移る。すぐ移ると、移った先の流れにピントが移り、開いた名前の入力欄が閉じるため。キーの Enter・Space はすぐ移る）
  */
 function ParentCrumb({ id, rename, onReveal }: { id: number; rename: ChatRename; onReveal: () => void }) {

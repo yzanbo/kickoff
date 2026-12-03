@@ -95,9 +95,9 @@ export const subagentTabKind = defineTabKind<TabOf<"subagent">>({
 export const childTabKind = defineTabKind<TabOf<"child">>({
   id: "child",
   icon: MessagesSquare,
-  // 子チャットであることは札で見せる（名前の頭の「↳」だけだと、サブエージェントの入れ子と見分けにくい）
+  // 子チャットであることはバッジで見せる（名前の頭の「↳」だけだと、サブエージェントの入れ子と見分けにくい）
   badge: "子",
-  // 孫より深いものは「孫」「ひ孫」にし、札と下線を深さの色にする（孫・ひ孫も同じ欄に子と並ぶので見分ける）
+  // 孫より深いものは「孫」「ひ孫」にし、バッジと下線を深さの色にする（孫・ひ孫も同じ欄に子と並ぶので見分ける）
   BadgeText: ChildTabBadge,
   label: (t) => chatTitle(t.title),
   hint: (t) => `子チャット: ${chatTitle(t.title)}`,

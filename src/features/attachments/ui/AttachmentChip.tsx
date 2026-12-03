@@ -24,7 +24,7 @@ export function viewerImagesOf(attachments: Attachment[]): AttachmentViewerImage
 
 /**
  * 添付の表示（種類ごと: ファイル = 画像はサムネイル、それ以外はファイルの種類のアイコンと名前・種類・大きさ / ノート / 「AI に渡す」で取ったもの）。
- * どれも同じ骨組みの札（AttachmentCard）で、文は種類ごとの表（ATTACHMENT_CARDS）から。
+ * どれも同じ骨組みのチップ（AttachmentCard）で、文は種類ごとの表（ATTACHMENT_CARDS）から。
  * 画像は押すとアプリの中で大きく表示し（右クリックでコピー・保存も）、送ったファイルはアプリの中でダウンロードする（外のブラウザは使わない）。
  * 送ったファイルの右クリックは、ファイルをコピー・保存・Finder で表示・パスをコピー（useFileMenu）
  */

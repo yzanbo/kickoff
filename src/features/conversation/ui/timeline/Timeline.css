@@ -113,6 +113,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* 推論の深さ: 実際の値が予定（送ったときの値）と違えば太字 */
+  .working-execution-item.changed {
+    font-weight: 700;
+  }
+
   /* 作業中の経過時間（桁が変わっても横に揺れないよう、数字の幅をそろえる） */
 
   .working-elapsed {

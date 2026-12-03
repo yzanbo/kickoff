@@ -55,7 +55,7 @@ export function useClusterTabDrop(panel: PanelController, dragging: string | nul
   };
 }
 
-/** 同じ枠に付ける受け口をつなぐ（グループの札の並べ替えと、タブを落としてグループへ移すの両方） */
+/** 同じ枠に付ける受け口をつなぐ（グループのチップの並べ替えと、タブを落としてグループへ移すの両方） */
 export function joinDropHandlers(...list: (DropHandlers | undefined)[]): DropHandlers {
   const all = list.filter((h): h is DropHandlers => h !== undefined);
   return {

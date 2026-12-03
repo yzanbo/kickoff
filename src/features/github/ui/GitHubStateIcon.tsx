@@ -23,7 +23,7 @@ export function GitHubStateIcon({ item, size = 15 }: { item: Pick<GitHubItem, "k
   return <Icon size={size} className="github-state" data-pr-state={tone} aria-label={label} data-tip={label} />;
 }
 
-/** 状態の札（中身の見出し。印 ＋ 名前） */
+/** 状態のバッジ（中身の見出し。印 ＋ 名前） */
 export function GitHubStateChip({ item }: { item: Pick<GitHubItem, "kind" | "state" | "state_reason" | "is_draft"> }) {
   const { icon: Icon, tone, label } = githubStateOf(item);
   return (

@@ -5,7 +5,7 @@ import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 
 /**
  * メニューの「まとまりを色付きで表示」（グループ別・作業場所別のまとまりに色を付けるか。サイドバーは chatList:bucket-colors、
- * タブの列は PANEL_TAB_GROUP_COLORS）。まとめ方のメニュー・まとまりの見出しや札の右クリックで同じ項目を出す。色はどちらも bucketHues.ts で同じ
+ * タブの列は PANEL_TAB_GROUP_COLORS）。まとめ方のメニュー・まとまりの見出しやチップの右クリックで同じ項目を出す。色はどちらも bucketHues.ts で同じ
  */
 export function BucketColorItem({ setting, keepOpen = false }: { setting: Setting<boolean>; keepOpen?: boolean }) {
   const [on, setOn] = useSetting(setting);

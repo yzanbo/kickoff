@@ -5,7 +5,7 @@
 ## 地図
 - `core/move.ts`: `moveChatWorkplace`（手順の順は頭のコメント）・`core/routes.ts`・付け替え `afterRepoMove`
 - `core/userMove.ts`（利用者が移す）・`core/reserve.ts`（AI が移す予約）・`core/aiWorkplace.ts`（`move_workplace`）・`core/tools.ts`（組と知らせの contributor）・`core/target.ts`（`RunningTerminalsPort`）
-- `ui/`: 札 `WorkplaceMoveChip`・予約の行 `WorkplaceMoveRow`・右クリック `WorkplaceMoveItem`
+- `ui/`: チップ `WorkplaceMoveChip`・予約の行 `WorkplaceMoveRow`・右クリック `WorkplaceMoveItem`
 
 ## 決まり
 - 作業場所が変わる道はすべて `workplaceMove.api.move`（`withIdleChat` → `moveChatWorkplace`）を通す。道を足すときも通す（ほかのプロジェクトへ: 右クリックの「プロジェクトを移動」・ノートを欄の間で動かす notes の `noteTransfer.ts`）。
@@ -18,5 +18,5 @@
 
 ## 落とし穴
 - 写せないとき、利用者・AI なら移さずに 400、自動の道・写す口がない・会話がないなら写さずに移す。
-- 札の印と説明は作業場所の飾り `workplaceDecor`（PR・実行環境の機能を読まない）。
+- チップの印と説明は作業場所の飾り `workplaceDecor`（PR・実行環境の機能を読まない）。
 - テスト: `core/routes.test.ts`・`core/prompts.snapshot.test.ts`・`src/app/core/scenarios/workplaceReservation.test.ts`。

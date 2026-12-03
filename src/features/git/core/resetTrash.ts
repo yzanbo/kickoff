@@ -8,7 +8,7 @@ import { Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { currentBranch, hasRef, isAncestor } from "@/foundation/core/workplace/reads";
 import { assertRefName, readLost } from "./actionKit";
-import { dropTrashRefs, saveTrashRefs, trashRef } from "./trashRefs";
+import { dropTrashRefs, saveBranchRef, trashRef } from "./trashRefs";
 
 /** 戻すときに作るブランチの名前を探す数（「x-restored」「x-restored-2」…） */
 const NAME_TRIES = 100;
@@ -49,7 +49,7 @@ export async function resetIntoTrash<R>(
   const details: ResetCommitsTrashDetails = { branch, head };
   const item = trash.addRecord({ project_id: project.id, kind: "reset_commits", label, details: { ...details } });
   try {
-    await saveTrashRefs(repo, item.id, { branch: head, changes: null });
+    await saveBranchRef(repo, item.id, head);
     return { ...(await run()), trashed: { trash_id: item.id, label } };
   } catch (e) {
     await dropTrashRefs(repo, item.id);

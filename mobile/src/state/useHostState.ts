@@ -18,7 +18,7 @@ export function useHostState(hostId: string) {
         const [projects, chats, approvals, self] = await Promise.all([session.client.api("GET /api/projects"), session.client.api("GET /api/chats"), session.client.api("GET /api/approvals"), session.client.api("GET /api/devices/self")]);
         setState({ projects, chats, approvals });
         setAccess(self.access);
-        // できることが本体で変わっていたら覚え直す（一覧の「見るだけ」の札）
+        // できることが本体で変わっていたら覚え直す（一覧の「見るだけ」のバッジ）
         const record = (await registry.list()).find((h) => h.host_id === hostId);
         if (record && record.access !== self.access) await registry.update(hostId, { access: self.access }).then(reload);
         setError(null);

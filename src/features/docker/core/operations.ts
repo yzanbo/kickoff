@@ -107,7 +107,7 @@ export class DockerOperations {
 
   /**
    * ポートで失敗したときの相手（エラー文には最初の 1 つしか出ないので、起動しようとしたサービスの Mac に出すポートを、動いているコンテナとすべて突き合わせる）。
-   * サービスの行ならそのサービス、すべて起動なら札のないサービス
+   * サービスの行ならそのサービス、すべて起動なら profile のないサービス
    */
   private async conflictsFor(project: Project, key: string, service: string | null) {
     const snap = await this.lister.snapshot(project);

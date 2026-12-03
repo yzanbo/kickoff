@@ -7,6 +7,7 @@ import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import { baseName, isUnder } from "@shared/foundation/path";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { isInside, relativeApiPath } from "@/foundation/core/system/paths";
+import { copyTree, type CopyProgress } from "./copyTree";
 
 export interface FolderFilesOptions {
   /** 外を指したときの文（「リポジトリの外のファイルです」「ノートのフォルダの外のファイルです」） */
@@ -63,13 +64,14 @@ const notFound = (rel: string) => (e: unknown) => {
 
 const lstatOrNull = (abs: string) => fs.lstat(abs).catch(() => null);
 
-/** 移す（同じディスクなら名前の変更、別のディスクなら写してから消す） */
-export async function movePath(from: string, to: string): Promise<void> {
+/** 移す（同じディスクなら名前の変更、別のディスクなら写してから消す。onProgress を渡すと、写すときに写した量を知らせる） */
+export async function movePath(from: string, to: string, opts: { onProgress?: CopyProgress } = {}): Promise<void> {
   try {
     await fs.rename(from, to);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
-    await fs.cp(from, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, errorOnExist: true, force: false });
+    if (opts.onProgress) await copyTree(from, to, opts.onProgress);
+    else await fs.cp(from, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true, errorOnExist: true, force: false });
     await fs.rm(from, { recursive: true, force: true });
   }
 }

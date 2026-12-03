@@ -20,7 +20,7 @@ function withAgents(head: string, prompt: string): string {
   return ids.length > 0 ? `${head.slice(0, -1)}:${ids.join(",")}]` : head;
 }
 
-/** AI に送った指示・足した発言の名前（定型文は札に置き換える） */
+/** AI に送った指示・足した発言の名前（定型文は短い名前に置き換える） */
 export function promptLabel(prompt: string, texts: PromptTexts): string {
   if (prompt === "/compact") return prompt;
   for (const t of texts.pre) if (prompt === manualPreCompactMessage(t) || prompt === busyPreCompactMessage(t)) return `前:${t}`;
@@ -38,7 +38,7 @@ export function preCompactLabel(pre: Parameters<AgentProvider["run"]>[0]["preCom
   return pre.message;
 }
 
-/** 発言の印の札 */
+/** 発言の印の名前 */
 function marksLabel(m: { handoff_request?: true; handoff_from?: { chat_id: number } | null; workplace_continuation?: true }): string {
   return `${m.handoff_request ? "#依頼" : ""}${m.handoff_from ? `#from${m.handoff_from.chat_id}` : ""}${m.workplace_continuation ? "#続き" : ""}`;
 }
@@ -50,7 +50,7 @@ export function rowLabel(m: QueuedMessage): string {
   return `${m.post_compact ? "後:" : ""}${m.text}${marksLabel(m)}`;
 }
 
-/** 記録の自分の発言の名前（再開の定型文は札に置き換える） */
+/** 記録の自分の発言の名前（再開の定型文は短い名前に置き換える） */
 function userLabel(e: ChatEvent, texts: PromptTexts): string[] {
   if (e.type !== "user") return [];
   return [`${e.data.pre_compact ? "前:" : e.data.post_compact ? "後:" : ""}${promptLabel(e.data.text, texts)}${marksLabel(e.data)}`];
@@ -85,7 +85,8 @@ export function actual(want: ScenarioExpect, o: Observed): Partial<Record<keyof 
     sessions: () => o.sessions,
     concurrent: () => o.concurrent,
     users: () => events.flatMap((e) => userLabel(e, o.texts)),
-    events: () => events.map((e) => e.type),
+    // 作業ごとの推論の深さの予定（effort）は送信待ち・状態機械の筋書きの関心の外なので数えない（記録は runner.test.ts で見る）
+    events: () => events.flatMap((e) => (e.type === "effort" ? [] : [e.type])),
     notices: () => events.flatMap((e) => (e.type === "notice" ? [e.data.message] : [])),
     errors: () => events.flatMap((e) => (e.type === "error" ? [e.data.message] : [])),
     compacts: () => events.flatMap((e) => (e.type === "compact" ? [e.data.trigger] : [])),

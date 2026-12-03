@@ -114,6 +114,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       },
       "terminal.closeOwnedBy": async (owner) => requireCore().terminals.closeOwnedBy(owner),
       runningChats: async () => requireCore().runningChats(),
+      lingeringWork: async () => requireCore().lingeringWork(),
       "updates.settings": async () => {
         const settings = requireCore().settings();
         return { autoCheck: settings.auto_check_updates, skippedVersion: settings.skipped_update_version };

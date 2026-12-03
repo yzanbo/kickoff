@@ -109,3 +109,14 @@ test("TerminalSessions.attach: snapshot を待つ間に detach したら足さ�
   await wait(30);
   assert.ok(v.got.data.includes("more"));
 });
+
+test("TerminalSessions: 外の都合で止める（stop）と、つないでいる人に理由の 1 行と終わりを知らせて一覧から消す", async () => {
+  const { sessions, fake, client } = setup();
+  const a = client("a");
+  await sessions.open({ key: "k", cwd: tempDir(), cols: 80, rows: 24, client: a.client });
+  sessions.stop("k", "[止めました]");
+  assert.equal(fake.spawned[0].killed, true);
+  assert.ok(a.got.data.some((d) => d.includes("[止めました]")));
+  assert.deepEqual(a.got.exit, [0]);
+  assert.deepEqual(sessions.list(), []);
+});

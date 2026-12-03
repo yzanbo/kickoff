@@ -25,7 +25,7 @@
   /*
    * 色のあるタブ: グループ別にまとめたときのまとまりの中のタブ（まとまりの色）と、右の欄のノート・サブエージェント・子チャット（新しい子チャットも同じ色）のタブ（種類の色）。
    * どちらも色は --tab-color 1 つで、表示中のタブの上の端の線に使う（PanelTab.css の .panel-tab.active::before。上の端へは TabBar.css）。
-   * まとまりの頭の札と種類の札は、同じ「薄い地に色の文字」の丸い札
+   * まとまりの頭のチップと種類のバッジは、同じ「薄い地に色の文字」の丸い形
    * （TabClusterHead.css の .panel-tab-cluster-pill と、下の .panel-tab-kind）
    */
 
@@ -44,7 +44,7 @@
     --tab-color: var(--child-depth-1);
   }
 
-  /* 孫より深い子チャットのタブは、札（「孫」「ひ孫」。ChildTabBadge）と上の端の線を深さの色にする（同じ欄に子と並ぶので見分ける） */
+  /* 孫より深い子チャットのタブは、バッジ（「孫」「ひ孫」。ChildTabBadge）と上の端の線を深さの色にする（同じ欄に子と並ぶので見分ける） */
 
   /* まとまりの中のタブ（ChatTabStrip.css の .panel-tab-group:not(.plain) .panel-tab。同じ詳細度）でも、深さの色にする */
   .panel-tab.tab-kind-child:has(.child-depth-mark-2),
@@ -65,7 +65,7 @@
     --tab-color: hsl(265 50% 48%);
   }
 
-  /* 名前の前の種類の札（まとまりの頭の札と同じ、薄い地に色の文字の丸い札。名前より先に省かない） */
+  /* 名前の前の種類のバッジ（まとまりの頭のチップと同じ、薄い地に色の文字の丸い形。名前より先に省かない） */
 
   .panel-tab-label .panel-tab-kind {
     flex: none;
@@ -76,7 +76,7 @@
     line-height: 16px;
   }
 
-  /* 未読のタブの名前の色（.panel-tab.unread .panel-tab-label span）に札の色を上書きさせない */
+  /* 未読のタブの名前の色（.panel-tab.unread .panel-tab-label span）にバッジの色を上書きさせない */
 
   .panel-tab.unread .panel-tab-label .panel-tab-kind {
     color: var(--tab-color);
@@ -84,7 +84,7 @@
 
   /*
    * 子チャットの動きの印（ChildActivityMark。チャットのタブの名前の後ろ）: 子孫の子チャットが作業中なら、子チャットのマークと作業中のリング（と件数）を
-   * 作業中の色の薄い地の丸い札に、回答待ちがあれば回答待ちの色の「!」にする。どれも動いていなければ子チャットのマークと数だけを薄く。親のタブを見るだけで、子チャットがあること・裏で動いていることが分かるように
+   * 作業中の色の薄い地の丸いバッジに、回答待ちがあれば回答待ちの色の「!」にする。どれも動いていなければ子チャットのマークと数だけを薄く。親のタブを見るだけで、子チャットがあること・裏で動いていることが分かるように
    */
 
   .panel-tab-label .tab-child-activity {
@@ -118,7 +118,7 @@
     --activity-color: var(--dot-needs-input);
   }
 
-  /* 動いている子孫がないときは、子チャットがあることだけを薄く（色の札にせず、名前より控えめな文字の色で。タブに出す項目の「子チャット」） */
+  /* 動いている子孫がないときは、子チャットがあることだけを薄く（色のバッジにせず、名前より控えめな文字の色で。タブに出す項目の「子チャット」） */
 
   .panel-tab-label .tab-child-activity.state-idle {
     --activity-color: var(--muted);

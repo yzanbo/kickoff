@@ -25,3 +25,17 @@ test("showProgressToast: 回る印つきで出し、done で結果の文とボ�
   // 重なりの数は effect で数えるので、最初の描画では変わらない
   assert.equal(overlayCount.get(), 0);
 });
+
+test("showProgressToast: update は回る印のまま文だけを替え、close はすぐ閉じる（閉じたあとの update は何もしない）", () => {
+  const clock = createFakeScheduler();
+  const progress = showProgressToast("消しています…", clock);
+  progress.update("後片付けをしています…（40%）");
+  const busy = renderToString(createElement(ToastHost));
+  assert.match(busy, /class="spinner small"/);
+  assert.match(busy, /後片付けをしています…（40%）/);
+  assert.doesNotMatch(busy, /消しています…/);
+  progress.close();
+  progress.update("また出さない");
+  const closed = renderToString(createElement(ToastHost));
+  assert.doesNotMatch(closed, /後片付けをしています|また出さない/);
+});

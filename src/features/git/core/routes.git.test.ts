@@ -114,7 +114,7 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
 
   // ブランチ・リモート・タグ
   git("tag", "v1", log.commits[1].hash);
-  // GitHub を指す remote は github: true（札に GitHub のマークを出す）
+  // GitHub を指す remote は github: true（チップに GitHub のマークを出す）
   git("remote", "add", "gh", "https://github.com/o/r.git");
   git("update-ref", "refs/remotes/gh/main", log.commits[1].hash);
   const refs = (await api("GET /api/projects/:projectId/git/refs", { params: { projectId: project.id } })).body;
@@ -141,7 +141,7 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
   assert.equal((await call("POST", `${wtUrl}/remove`, { path: wt.path })).status, 400);
   assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: created.body[0].path } })).status, 400);
   const removed = (await call("POST", `${wtUrl}/remove`, { path: wt.path, force: true })).body;
-  assert.equal(removed.length, 1);
+  assert.equal(removed.worktrees.length, 1);
   assert.equal(fs.existsSync(wt.path), false);
 
   // プル: ほかの手元から押されたコミットを、早送りで取り込む
@@ -193,7 +193,7 @@ test("チャットの作業場所: 新しいワークツリーを作って、そ
   assert.deepEqual(await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: "/no/such/worktree", delete_branch: true } }), { status: 404, body: { error: "ワークツリーが見つかりません" } });
   const finished = await call("POST", removeUrl, { path: worktree, delete_branch: true });
   assert.equal(finished.status, 200);
-  assert.equal(finished.body.length, 1);
+  assert.equal(finished.body.worktrees.length, 1);
   // そこで作業していたチャットは、本体に戻る。作業したブランチの名前は残す
   assert.deepEqual(await chatOf(ctx, created.body.id).then((c) => [c.worktree_path, c.branch]), [null, "feat/a"]);
   assert.equal((await chatOf(ctx, main.id)).branch, "main");
@@ -209,7 +209,7 @@ test("チャットの作業場所: 新しいワークツリーを作って、そ
   gitIn(wt)("commit", "-q", "-m", "d");
   fs.writeFileSync(path.join(wt, "e.txt"), "e\n");
   const info = await api("GET /api/projects/:projectId/git/worktrees/info", { params: { projectId: project.id }, query: { path: wt } });
-  assert.deepEqual(info.body, { branch: "feat/d", changes: 1, unpushed: 0, only_here: 1, pushed: false, has_remote: false, db_connections: [] });
+  assert.deepEqual(info.body, { branch: "feat/d", changes: 1, unpushed: 0, only_here: 1, pushed: false, has_remote: false, db_connections: [], terminals: [] });
   // 変更があると force なしでは消せない。force とブランチを消す指定で、フォルダもブランチも消える
   assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt } })).status, 400);
   assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt, force: true, delete_branch: true } })).status, 200);

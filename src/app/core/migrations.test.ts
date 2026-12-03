@@ -80,7 +80,7 @@ test("移行 v5: v4 の DB を開くと定型文の範囲が別の表に移り�
   v4.prepare("INSERT INTO snippets (project_id, label, text, position, created_at, updated_at) VALUES (NULL, 'すべて', 'a', 0, 't0', 't1')").run();
   v4.prepare("INSERT INTO snippets (project_id, label, text, position) VALUES (?, NULL, 'b', 1)").run(project);
   v4.close();
-  const db = openDb(file, MIGRATIONS);
+  const db = openDb(file, MIGRATIONS.slice(0, 5));
   try {
     assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 5);
     assert.deepEqual(
@@ -114,6 +114,26 @@ test("移行 v5: v4 の DB を開くと定型文の範囲が別の表に移り�
     // 定型文を消すと範囲の行も消える
     db.prepare("DELETE FROM snippets WHERE id = 2").run();
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM snippet_scopes").get() as { n: number }).n, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("移行 v6: v5 の DB を開くと、できなかった後片付けの表が足される（済ませられなかった段は JSON の配列・プロジェクトを消せば消える）", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v5 = openDb(file, MIGRATIONS.slice(0, 5));
+  const project = Number(v5.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  v5.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 6));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 6);
+    const insert = db.prepare("INSERT INTO worktree_cleanup_leftovers (id, project_id, path, branch, steps) VALUES (?, ?, ?, ?, ?)");
+    insert.run("c1", project, "/tmp/p-worktrees/a", "a", JSON.stringify(["pull"]));
+    // 段は配列だけ・空文字は「ない」と紛れるので断る
+    assert.throws(() => insert.run("c2", project, "/tmp/p-worktrees/b", null, "{}"), /CHECK constraint failed/);
+    assert.throws(() => insert.run("c3", project, "/tmp/p-worktrees/b", "", "[]"), /CHECK constraint failed/);
+    db.prepare("DELETE FROM projects WHERE id = ?").run(project);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM worktree_cleanup_leftovers").get() as { n: number }).n, 0);
   } finally {
     db.close();
   }

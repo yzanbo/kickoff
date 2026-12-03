@@ -1,6 +1,6 @@
 /*
  * 状態ごとにまとめたチャットの一覧（StateChatsPopover）。画面の見出しの状態ごとの数（StateStats）と、
- * 右のパネルのタブのまとまりの名前の札から開く（押したものの下に出す。枠と地は .popover）
+ * 右のパネルのタブのまとまりの名前のチップから開く（押したものの下に出す。枠と地は .popover）
  */
 @layer feature {
   .state-chats-popover {

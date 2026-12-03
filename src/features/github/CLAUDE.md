@@ -23,8 +23,8 @@
 - この Mac のアプリの中だけ（`window.kickoff`。ブラウザ・スマホ・端末に出さない）。
 - 中身は DB に持たない（一覧は ETag で聞き直す）。書いたらそのプロジェクトの覚えを捨てる。本文の画像は連携先の中だけを取る。
 - 絞り込みと開いているものはプロジェクトごとに覚え、タブと右の欄で同じ値（`github:filters`・`github:selected`）。全 GitHub は別（place `"allGitHub"`。中の #番号もその右で開く `onSelectItem`）。
-- 全 GitHub の上の欄は連携先の中だけ。「自分に関わるもの」はアカウントごとに 1 回（役割の札は別名の検索。`githubMineQueries`）、「失敗している実行」はリポジトリごとに ETag で聞く。
-- AI に渡すのは入力欄に入れるだけ。札は外から来た中身（`uploadsApi.capture`）。選んだ文は引用にして札にしない。
+- 全 GitHub の上の欄は連携先の中だけ。「自分に関わるもの」はアカウントごとに 1 回（役割は別名の検索。`githubMineQueries`）、「失敗している実行」はリポジトリごとに ETag で聞く。
+- AI に渡すのは入力欄に入れるだけ。チップは外から来た中身（`uploadsApi.capture`）。選んだ文は引用にしてチップにしない。
 - 書くボタンは GitHub が許すときだけ出す（`viewer`・`can_*`）。マージはいつも確認し、見ていた `head_sha` で頼む。
 - ダイアログは `openNewIssue`・`openMergeDialog`（タブの外からも）。
 - 2 欄は土台の `ListDetail`（中身の最小幅 `DETAIL_MIN_WIDTH`）。CI の行は GitHub の画面のクラス。ログの色は土台の `AnsiText`。

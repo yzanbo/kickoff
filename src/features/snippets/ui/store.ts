@@ -1,6 +1,6 @@
 // 定型文の一覧（すべての画面で 1 つ。チャット欄の中の帯・設定で同じもの）。使い始めたときに 1 回読み、作る・変える・並べ替える・消すはサーバーの知らせで直す。
 // プロジェクトを消しても・ゴミ箱に入れても範囲からは外さない（知らせは両方 project_deleted で見分けられず、ゴミ箱から戻したときに範囲が消えていないように）。
-// 一覧にないプロジェクトは札・帯に出さないだけで、保存のときにコアがもうないものを外す
+// 一覧にないプロジェクトはバッジ・帯に出さないだけで、保存のときにコアがもうないものを外す
 import type { Snippet } from "@shared/snippets/types";
 import type { ReduceTable } from "@/foundation/ui/store";
 import { bySnippetPosition, snippetsFor } from "@shared/snippets/snippets";

@@ -1,4 +1,4 @@
-// ブランチ・タグの操作（履歴の左の一覧・コミットの札の右クリック）と、途中で止まったマージ・リベースの扱い
+// ブランチ・タグの操作（履歴の左の一覧・コミットのチップの右クリック）と、途中で止まったマージ・リベースの扱い
 import type { GitBranchAction, GitConflictResolution, GitMergePreview, GitOperationAction } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git, type Git } from "@/foundation/core/workplace/git";
@@ -38,7 +38,7 @@ async function requireUpstream(repo: string, branch: string): Promise<string> {
   return upstream;
 }
 
-/** ブランチ・タグ・コミットの操作の表（履歴の左の一覧・コミットの札・コミットの右クリック。プッシュして PR を作るのは github の POST …/git/pr） */
+/** ブランチ・タグ・コミットの操作の表（履歴の左の一覧・コミットのチップ・コミットの右クリック。プッシュして PR を作るのは github の POST …/git/pr） */
 export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRunner<A> } = {
   checkout: (repo, a) => local(repo, ["switch", "-q", assertRefName(a.branch)]),
   checkout_remote: async (repo, a) => {

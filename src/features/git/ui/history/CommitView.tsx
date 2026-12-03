@@ -43,9 +43,9 @@ export function CommitView({
   commit: GitCommit;
   /** 詳細の見方（右側の「差分｜ファイル全体」と、右クリックの近道で出してほしいファイル） */
   view: Pick<HistoryDetail, "view" | "setView" | "focus">;
-  /** ブランチ・リモート・タグの一覧（札を手元・リモート・タグに分ける） */
+  /** ブランチ・リモート・タグの一覧（チップを手元・リモート・タグに分ける） */
   known: GitRefs | undefined;
-  /** 表のこのコミットの線の色（札を同じ色で塗る） */
+  /** 表のこのコミットの線の色（チップを同じ色で塗る） */
   refColor: string;
   canPick: (hash: string) => boolean;
   onPick: (hash: string) => void;

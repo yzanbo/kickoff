@@ -36,7 +36,7 @@ export function parseCommit(record: string): GitCommit {
 /**
  * 履歴に出す参照: ブランチ・リモート・タグ・いまの HEAD（ブランチから外れていても）・最後の退避（左の一覧と同じ種類）。
  * --all にしないのは、ほかの道具が中で使う参照（ワークツリーを消す前の控え refs/kickoff/・履歴を書き換えた残り refs/original/・
- * refs/notes/・refs/pull/ など）まで、札のない枝として出てしまうため
+ * refs/notes/・refs/pull/ など）まで、チップのない枝として出てしまうため
  */
 async function logRevisions(repo: string): Promise<string[]> {
   const base = ["--branches", "--remotes", "--tags", "HEAD"];

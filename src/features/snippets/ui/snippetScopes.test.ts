@@ -38,7 +38,7 @@ test("チェックの切り替え: 選んだものだけを足し・外し、見
   assert.deepEqual(toggleScopeChoice(added, { kind: "project", value: 1 }, false), { all_projects: false, project_ids: [3], tags: ["Pin"] });
 });
 
-test("一覧の札: すべては「すべて」、ほかはタグ → 共通 → プロジェクトを「・」でつなぎ、開いているものは「このプロジェクト」。何もなければ「使うプロジェクトなし」", () => {
+test("一覧のバッジ: すべては「すべて」、ほかはタグ → 共通 → プロジェクトを「・」でつなぎ、開いているものは「このプロジェクト」。何もなければ「使うプロジェクトなし」", () => {
   assert.equal(scopeLabel(allProjectsScope(), { projects, here: 1 }), "すべて");
   assert.equal(scopeLabel({ all_projects: false, project_ids: [2, 9, 1], tags: ["Pin"] }, { projects, here: 1 }), "#Pin・共通・このプロジェクト・api");
   assert.equal(scopeLabel(projectScope(9), { projects, here: 9 }), "共通");

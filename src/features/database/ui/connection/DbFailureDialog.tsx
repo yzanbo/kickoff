@@ -32,7 +32,7 @@ export function DbFailureHelp({ error }: { error: string }) {
   );
 }
 
-/** つながらない様子を渡すもの（一言と、押した時点の失敗の文・接続の設定（パスワードなし）・手順ノートの場所の札。作業場所は聞かずに本体で） */
+/** つながらない様子を渡すもの（一言と、押した時点の失敗の文・接続の設定（パスワードなし）・手順ノートの場所のチップ。作業場所は聞かずに本体で） */
 function failureItem(projectId: number, c: DbConnection, error: string): HandOffItem {
   return {
     projectId,

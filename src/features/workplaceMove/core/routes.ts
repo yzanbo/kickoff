@@ -17,7 +17,7 @@ export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "ter
 }
 
 export function workplaceMoveRoutes({ store, runner, move, terminals, workplace, chatParam }: WorkplaceMoveRouteDeps) {
-  // 作業場所を移す（画面の見出しの札・右クリックの「作業場所を変更」）。子チャットは移さない
+  // 作業場所を移す（画面の見出しのチップ・右クリックの「作業場所を変更」）。子チャットは移さない
   const moveDeps = { reservedFolders: () => runner.reservedFolders(), terminals, workplace };
   return implement(workplaceMoveContract, {
     context: { chatId: chatParam },

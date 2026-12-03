@@ -70,7 +70,7 @@ test("githubSearchText: 欄に出す文はリポジトリ・種類を出さず�
   assert.equal(githubSearchText({ ...defaultGitHubFilter("pr"), state: "all", labels: ["bug"], sort: "comments", text: "fix" }), "label:bug sort:comments-desc fix");
 });
 
-test("parseGitHubSearchText: 文から札に戻す（札にならない語は検索の文に残す）", () => {
+test("parseGitHubSearchText: 文からチップに戻す（チップにならない語は検索の文に残す）", () => {
   const f = parseGitHubSearchText("pr", 'is:closed is:unmerged review-requested:@me label:"good first issue" (assignee:a OR assignee:b) milestone:v1 sort:created-desc is:draft fix');
   assert.equal(f.state, "closed");
   assert.equal(f.mine, "review_requested");
@@ -92,7 +92,7 @@ test("parseGitHubSearchText: 文から札に戻す（札にならない語は検
   assert.equal(h.text, "is:merged review-requested:@me assignee:b (assignee:c OR label:x) sort:created-asc");
 });
 
-test("parseGitHubSearchText: 札の文に戻すと同じ絞り込みになる", () => {
+test("parseGitHubSearchText: チップの文に戻すと同じ絞り込みになる", () => {
   const filters: GitHubListFilter[] = [
     defaultGitHubFilter("issue"),
     { ...defaultGitHubFilter("pr"), state: "merged", mine: "created", labels: ["a b", "c"], assignees: ["x", "y"], milestones: ["v 1"], sort: "comments", text: "is:draft word" },

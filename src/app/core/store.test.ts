@@ -202,7 +202,7 @@ test("ワークツリーのチャット: 作業場所で探し、片付けると
   store.chats.clearWorktree(project.id, wt, "feat/a");
   assert.equal(store.chats.get(inWt.id)!.worktree_path, null);
   assert.equal(store.chats.get(inWt2.id)!.worktree_path, null);
-  // 片付けた印（札は本体のまま、片付けたブランチを説明に添える）。本体のチャットには付けない
+  // 片付けた印（チップは本体のまま、片付けたブランチを説明に添える）。本体のチャットには付けない
   assert.equal(store.chats.get(inWt.id)!.finished_worktree_branch, "feat/a");
   assert.equal(store.chats.get(inMain.id)!.finished_worktree_branch, null);
   assert.equal(store.chats.get(inWt.id)!.active_at, before);

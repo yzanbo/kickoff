@@ -13,7 +13,7 @@
     padding-bottom: 0;
   }
 
-  /* 数の札（変更・未プッシュ・消すと失う） */
+  /* 数のバッジ（変更・未プッシュ・消すと失う） */
 
   .all-changes-counts {
     display: inline-flex;

@@ -6,20 +6,24 @@ import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import type { AiApi } from "@/features/ai/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { DockerApi } from "@/features/docker/core/index";
+import type { GitApi } from "@/features/git/core/index";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ChatRunPort, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
 import { AllChangesCounter } from "./allChanges";
+import { WorktreeCleanups } from "./cleanup";
+import { resumeTrashCopies } from "./cleanupSteps";
 import { baseOf } from "./create";
 import { createWorktreeStores, type WorktreeStores } from "./db/stores";
 import { WorktreeEnvService } from "./env/service";
 import { createWorktreeEvents, type WorktreeEvents } from "./events";
 import { HeadWatch, unwatchedProject } from "./headWatch";
 import type { MergeCheck } from "./inspect";
-import { WorktreeRemover } from "./remove";
+import { WorktreeRemover, type WorktreeTerminalsPort } from "./remove";
 import { worktreeRoutes } from "./routes/worktrees";
 import { allChangesRoutes } from "./routes/allChanges";
+import { cleanupRoutes } from "./routes/cleanups";
 import { WorktreeService } from "./service";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
@@ -27,6 +31,8 @@ import { registerWorktreeTrash } from "./trash";
 export type { WorktreeEnvService } from "./env/service";
 export type { AiWorktreeFinish } from "./aiFinish";
 export type { MergeCheck } from "./inspect";
+export type { WorktreeCleanups } from "./cleanup";
+export type { WorktreeTerminalsPort } from "./remove";
 export { createWorktreeStores, type WorktreeStores } from "./db/stores";
 
 export interface WorktreesDeps {
@@ -35,10 +41,12 @@ export interface WorktreesDeps {
   projects: Pick<ProjectsApi, "param">;
   /** ブランチの名前の案を AI に聞く */
   ai: AiApi;
+  /** 後片付けで本体を最新にする */
+  git: Pick<GitApi, "pull">;
   /** compose の口と待っているソケット（実行環境・後始末） */
   docker: Pick<DockerApi, "compose" | "portProbe">;
   /** 作業中か・送信待ち・作業場所を移す・実行に足すもの（PORT）を登録する */
-  chat: { runner: ChatRunPort; store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "trash">; addTurnContributor(c: TurnContributor): void };
+  chat: { runner: ChatRunPort; store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; addTurnContributor(c: TurnContributor): void };
   /** 片付けたワークツリーのチャットを本体へ移す */
   workplaceMove: Pick<WorkplaceMoveApi, "move">;
 }
@@ -52,17 +60,21 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChan
   aiFinish: AiWorktreeFinish;
   /** 表の店（実行環境と色。ポートの帯の持ち主を ports が読む） */
   stores: WorktreeStores;
+  /** 消したあと裏で続ける後片付け（テストが段を足して待つ・打ち切るのを試す） */
+  cleanups: WorktreeCleanups;
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
   /** ワークツリーの DB から作った接続を引く口（database が登録する。消す確認の「この接続も消す」） */
   useDbConnections(fn: (folder: string) => { id: number; name: string }[]): void;
+  /** そのフォルダの内蔵ターミナルを数える・止める口を受ける（terminal が createTerminal の中で登録する。消す前の確かめと「開いているターミナルも閉じる」） */
+  provideTerminals(port: WorktreeTerminalsPort): void;
 }
 
 /** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・コミット・プッシュ・ワークツリーの足し引きの見張り・全変更の数） */
 export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<WorktreesApi> {
   // ワークツリーの実行環境（ワークツリーを作ったときにポートの帯と組の名前を割り当てる）
   const stores = createWorktreeStores(k.db);
-  const { projects, chats, events, trash } = deps.chat.store;
+  const { projects, chats, events } = deps.chat.store;
   const envs = new WorktreeEnvService(stores, deps.docker);
   // ブランチを替えた・ワークツリーを足した消したら、一覧の覚えを捨ててから知らせる（画面が取り直す）
   const headWatch = new HeadWatch((project_id) => {
@@ -79,13 +91,30 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   const create = service.create.bind(service);
   // 全変更の数（一覧は画面と同じ service.list = HEAD の見張りも合わせる）
   const counter = new AllChangesCounter({ list: (project) => service.list(project) });
-  // 消す（消す前の確かめ・控え（ゴミ箱に 3 日）・チャットを本体へ・実行環境を空ける）と、AI の後始末（ワークツリー自身のチャットからは予約）
+  // 消す（消す前の確かめ・フォルダごとゴミ箱に 3 日・チャットを本体へ・実行環境を空ける）と、AI の後始末（ワークツリー自身のチャットからは予約）
   const worktreeEvents = createWorktreeEvents();
   const mergeChecks: MergeCheck[] = [];
-  const remover = new WorktreeRemover({ store: { ...stores, projects, chats, trash }, runner: deps.chat.runner, moveWorkplace: deps.workplaceMove.move, envs, compose: deps.docker.compose, trashBin: deps.trash, workplace: k.workplace, mergeChecks, events: worktreeEvents });
+  // 消したあと裏で続ける後片付け（できなかったことは頼んだ AI のチャットのお知らせにも残す）
+  let terminalPort: WorktreeTerminalsPort | null = null;
+  const terminals = () => terminalPort;
+  const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }) });
+  const remover = new WorktreeRemover({
+    store: { ...stores, projects, chats },
+    runner: deps.chat.runner,
+    moveWorkplace: deps.workplaceMove.move,
+    envs,
+    cleanups,
+    pull: deps.git.pull,
+    compose: deps.docker.compose,
+    trashBin: deps.trash,
+    terminals,
+    workplace: k.workplace,
+    mergeChecks,
+    events: worktreeEvents,
+  });
   const aiFinish = new AiWorktreeFinish({ store: { projects, chats, events }, runner: deps.chat.runner, remover });
-  // ゴミ箱から戻す: 同じ名前でワークツリーを作り直し、ブランチと途中の変更を戻す。3 日たったら控えの参照を消す
-  registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents });
+  // ゴミ箱から戻す: フォルダと git の管理フォルダを元の場所へ戻す（前の形の件は控えから作り直す）。3 日たったら控えの参照を消す
+  registerWorktreeTrash(deps.trash, { projects, create, events: worktreeEvents, cleanups, publish: (e) => k.bus.publish(e) });
   // ワークツリーを作る人（新しいチャット・AI の create_chat・作業場所の移動が、作業場所の土台から呼ぶ。作ったら実行環境を整える）
   k.workplace.provideCreator({
     createWorktree: async (target, branch, fromDir) => {
@@ -106,6 +135,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       envs,
       aiFinish,
       stores,
+      cleanups,
       onRemoved: worktreeEvents.onRemoved,
       onChanged: worktreeEvents.onChanged,
       mergeChecks: {
@@ -115,9 +145,18 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
         },
       },
       useDbConnections: (fn) => void (connectionsIn = fn),
+      provideTerminals: (port) => void (terminalPort = port),
     },
     aiTools: [worktreeToolGroup(aiFinish)],
-    routes: [worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder) }), allChangesRoutes({ store: { projects }, counter })],
+    routes: [
+      worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder), terminals }),
+      cleanupRoutes({ cleanups, leftovers: stores.cleanupLeftovers }),
+      allChangesRoutes({ store: { projects }, counter }),
+    ],
+    // 終わるときは動いている後片付けを待つ（上限まで。打ち切ったら、できなかった段を表に残す）
+    lingering: { count: () => cleanups.count(), settle: () => cleanups.settle().then(() => undefined) },
+    // 前の終了で打ち切った・落ちた外付けからの写しの続き
+    start: () => resumeTrashCopies(deps.trash, cleanups),
     stop: () => {
       stopUnwatch();
       headWatch.close();

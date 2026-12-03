@@ -1,7 +1,7 @@
 import type { GitRefs } from "@shared/git/types";
 import { refTargetOf, type RefTarget } from "./refTarget";
 
-/** 札に添えるリモート（name = remote の名前・branch = リモートのブランチ "origin/main"。github = GitHub を指す remote。GitHub のマークを出す。そうでなければ雲のマーク） */
+/** チップに添えるリモート（name = remote の名前・branch = リモートのブランチ "origin/main"。github = GitHub を指す remote。GitHub のマークを出す。そうでなければ雲のマーク） */
 export interface BadgeRemote {
   name: string;
   branch: string;
@@ -9,12 +9,12 @@ export interface BadgeRemote {
 }
 
 /**
- * コミットの行の札 1 つ。手元のブランチは、同じコミットにある追いかけ先（なければ同じ名前）のリモートのブランチをまとめて
- * remotes に持つ（手元の札の前に、リモートのマークだけの札をくっつけて並べる）。まとめなかったリモートのブランチは、それだけで 1 つの札
+ * コミットの行のチップ 1 つ。手元のブランチは、同じコミットにある追いかけ先（なければ同じ名前）のリモートのブランチをまとめて
+ * remotes に持つ（手元のチップの前に、リモートのマークだけのチップをくっつけて並べる）。まとめなかったリモートのブランチは、それだけで 1 つのチップ
  */
 export interface RefBadge {
   target: RefTarget;
-  /** git log の札の文（例: "HEAD -> main"） */
+  /** git log が出す ref の文（例: "HEAD -> main"） */
   ref: string;
   /** いまのブランチ */
   head: boolean;
@@ -27,7 +27,7 @@ function remoteOf(name: string, known: GitRefs | undefined): BadgeRemote {
   return { name: group?.name ?? name.slice(0, name.indexOf("/")), branch: name, github: group?.github ?? false };
 }
 
-/** 1 つのコミットの札の文を、表に出す札にする（並びは git log のまま。まとめたリモートの札は消す。純粋な関数） */
+/** 1 つのコミットのチップの文を、表に出すチップにする（並びは git log のまま。まとめたリモートのチップは消す。純粋な関数） */
 export function refBadgesOf(refs: string[], known: GitRefs | undefined): RefBadge[] {
   const badges = refs.flatMap((ref) => {
     const target = refTargetOf(ref, known);

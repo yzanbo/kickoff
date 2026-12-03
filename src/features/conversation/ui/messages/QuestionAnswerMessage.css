@@ -1,6 +1,6 @@
 /* ==== 質問への答えの発言（QuestionAnswerMessage） ==== */
 @layer feature {
-  /* 質問に答えた内容（吹き出しと札は AnswerBubble）: 質問ごとに質問の文（小さく薄く）と答え */
+  /* 質問に答えた内容（吹き出しとバッジは AnswerBubble）: 質問ごとに質問の文（小さく薄く）と答え */
 
   .question-answer-list {
     display: grid;

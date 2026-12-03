@@ -48,7 +48,7 @@ test("初めに開くジョブとステップ: 指したもの → 落ちたも�
   assert.equal(stepToOpen(jobs[0]), null);
 });
 
-test("札の中身: 実行の様子と落ちたステップのログ。ログの ``` で囲みが切れない", () => {
+test("チップの中身: 実行の様子と落ちたステップのログ。ログの ``` で囲みが切れない", () => {
   const doc = ciFailedDocument({ run: run({ pulls: [5] }), steps: [{ job: "test", step: "Test", lines: ["FAIL a.test", "```js", "x"] }] });
   assert.match(doc, /^# CI の失敗ログ: CI #12/);
   assert.match(doc, /- ブランチ: fix-z/);
@@ -58,7 +58,7 @@ test("札の中身: 実行の様子と落ちたステップのログ。ログの
   assert.match(ciFailedDocument({ run: run(), steps: [] }), /取れませんでした/);
 });
 
-test("札の名前と結び付ける PR", () => {
+test("チップの名前と結び付ける PR", () => {
   assert.equal(ciCaptureName(run({ workflow: "Build & Test" })), "ci-Build-Test-12-failed.md");
   assert.deepEqual(ciLinkOf(run({ pulls: [5, 6] }), "o/r"), { repo: "o/r", kind: "pr", number: 5 });
   assert.equal(ciLinkOf(run(), "o/r"), undefined);

@@ -10,7 +10,7 @@ export interface LogRowProps {
   row: LogRow;
   /** 並べている中の何番目か（選んだ範囲を行に戻すのに使う data-row） */
   index: number;
-  /** 札の名前（app#1 など）と色の番号 */
+  /** 行の頭のバッジの名前（app#1 など）と色の番号 */
   label: string;
   hue: number;
   showLabel: boolean;
@@ -29,7 +29,7 @@ export interface LogRowProps {
 }
 
 /**
- * ログの 1 行（エラー・警告の印・時刻・札・文）か、止まった・起動したの区切りの行。
+ * ログの 1 行（エラー・警告の印・時刻・バッジ・文）か、止まった・起動したの区切りの行。
  * エラーの行に乗せると「AI に聞く」（前後 20 行）。JSON の行は押すと整えて開く
  */
 export const DockerLogRow = memo(function DockerLogRow({ row, index, label, hue, showLabel, showTime, level, pretty, json, marks, current, onToggleJson, onAsk }: LogRowProps) {

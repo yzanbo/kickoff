@@ -55,7 +55,7 @@ export interface TabFace {
   lead?: ReactNode;
   /** 名前のすぐ後ろ（子チャットの動きの印・添付ありの印） */
   after?: ReactNode;
-  /** グループの札の後ろ（作業場所の札）と、その中身が変わったら測り直すためのキー */
+  /** グループのバッジの後ろ（作業場所のバッジ）と、その中身が変わったら測り直すためのキー */
   tag?: ReactNode;
   tagKey?: string;
   /** ピン留めしたチャットのプロジェクトの色相（いちばん左にピンをその色で） */
@@ -126,11 +126,11 @@ export interface TabKind<T extends TabBase> {
   icon: LucideIcon;
   iconClass?: string;
   /**
-   * 名前の前に置く種類の札（チャットの画面の右の欄に並ぶノート・サブエージェント・子チャットを、タブを見ただけで見分ける）。札があるタブは、
+   * 名前の前に置く種類のバッジ（チャットの画面の右の欄に並ぶノート・サブエージェント・子チャットを、タブを見ただけで見分ける）。バッジがあるタブは、
    * 上の 1px の線と表示中の枠も同じ形で、色だけ種類ごとに変える（CSS の PaneTab.css）
    */
   badge?: string;
-  /** 札の文をタブごとに変えるときの部品（子チャットの深さ「子 / 孫 / ひ孫」。なければ badge の文） */
+  /** バッジの文をタブごとに変えるときの部品（子チャットの深さ「子 / 孫 / ひ孫」。なければ badge の文） */
   BadgeText?: ComponentType<{ tab: T }>;
   /** アイコンの代わりに名前の前に置く部品（ファイルの種類のアイコン・ブラウザの AI 操作中の印。状態の印は Face が出す） */
   Lead?: ComponentType<{ tab: T }>;
@@ -164,7 +164,7 @@ export interface TabKind<T extends TabBase> {
   rename?: { initial(tab: T): string; max: number; submit(tab: T, name: string, panel: string): void };
   /** 右クリックのメニュー（なければ土台の項目だけ） */
   Menu?: ComponentType<TabMenuProps<T>>;
-  /** タブの見た目の足し替え（状態の印・動きの印・作業場所の札など、店を読むもの） */
+  /** タブの見た目の足し替え（状態の印・動きの印・作業場所のバッジなど、店を読むもの） */
   Face?: ComponentType<TabFaceProps<T>>;
   /** 中身を作る時が shown のタブを、表のタブの隣から手すきのときに先読みする */
   prefetch?(tabs: readonly T[]): void;

@@ -76,7 +76,7 @@
     border-radius: var(--radius);
     /* 外枠の中を押すとカンバンを開く */
     cursor: pointer;
-    /* 地はプロジェクトの色の薄い地（projects の ProjectMark.css の札と同じ色。枠の線は出さない） */
+    /* 地はプロジェクトの色の薄い地（projects の ProjectMark.css のチップと同じ色。枠の線は出さない） */
     background: hsl(var(--hue, 150) var(--hue-tint));
   }
 

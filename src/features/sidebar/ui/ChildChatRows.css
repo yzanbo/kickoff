@@ -45,7 +45,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 印は開閉の行の文字（11px）に合わせて小さく（状態の札の印 .tone-chip .status-slot と同じ考え方） */
+  /* 印は開閉の行の文字（11px）に合わせて小さく（状態のバッジの印 .tone-chip .status-slot と同じ考え方） */
 
   .chat-children-state .status-slot {
     width: 12px;

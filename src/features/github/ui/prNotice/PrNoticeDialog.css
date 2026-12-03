@@ -1,7 +1,7 @@
 /*
  * ワークツリーの PR の知らせ（features/worktree/prNotice）。
- * 印 .pr-notice-mark: 作業場所の札の後ろ・作業場所の切り替えの横・履歴のワークツリーの一覧に出す「マージ済み」「閉じた」。
- * 色は PR の札（.pr-chip）と同じ data-pr-state の --pr-color（マージ済み = 紫、閉じた = 赤）。押すと片付けの確認を開く
+ * 印 .pr-notice-mark: 作業場所のチップの後ろ・作業場所の切り替えの横・履歴のワークツリーの一覧に出す「マージ済み」「閉じた」。
+ * 色は PR のバッジ（.pr-chip）と同じ data-pr-state の --pr-color（マージ済み = 紫、閉じた = 赤）。押すと片付けの確認を開く
  */
 @layer feature {
   /* 確認のダイアログ */

@@ -108,7 +108,7 @@ function extrasOf(end: ChatEvent, prev: TurnExtras | undefined, handoffs: ChatEv
 
 /**
  * 自分の発言ごとの、その作業で AI が create_chat で作った兄弟チャット・親のないチャット（メインの流れの呼び出しで、作れたものだけ。発言の記録の ID → チャットの ID の列）。
- * 子チャットは聞いた位置（parent_event_id）で発言の下に札が出るので除く
+ * 子チャットは聞いた位置（parent_event_id）で発言の下にチップが出るので除く
  */
 export function createdChatsByUser(events: readonly ChatEvent[]): Map<number, number[]> {
   const created = new Map<number, number[]>();

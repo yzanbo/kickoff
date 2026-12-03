@@ -24,6 +24,7 @@ export async function startCore(opts: CoreOptions): Promise<Core> {
     bus: k.bus,
     databaseStats: () => assembled.apis.chat.stats(),
     runningChats: assembled.runningChats,
+    lingeringWork: assembled.lingeringWork,
     awakeNeeds: assembled.awakeNeeds,
     settings: () => k.settings.get(),
     turns: assembled.apis.chat.runner,

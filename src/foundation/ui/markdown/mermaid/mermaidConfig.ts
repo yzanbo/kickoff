@@ -42,7 +42,7 @@ export function mermaidConfig(theme: AppliedTheme): MermaidConfig {
   const dark = theme === "dark";
   const text = v("--text");
   const bg = diagramBackground();
-  // 図形の塗り（ダークは図の地に札の重ねを重ねた色。ライトでは重ねると地に沈むので、白にする）
+  // 図形の塗り（ダークは図の地にチップやバッジの重ねを重ねた色。ライトでは重ねると地に沈むので、白にする）
   const node = dark ? fillOver("dark", "hover", bg) : v("--bg");
   const border = mixColor(text, node, 0.3);
   const line = v("--muted");

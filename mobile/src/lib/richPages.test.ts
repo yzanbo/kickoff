@@ -64,6 +64,14 @@ test("mermaidPage: 書いた文を逃がして置き、描いた SVG を整え�
   assert.match(page, /"secure":\[[^\]]*"themeCSS"/);
 });
 
+test("mermaidPage: 書き方の誤りを直せる図は、文字を引用符で囲んだ文も隠して置き、描けなかったときだけそれで描き直す", () => {
+  const page = mermaidPage("flowchart LR\n  subgraph 通信（TLS）\n    A[送る (人)] --> B\n  end");
+  assert.match(page, /<div id="fix" hidden>flowchart LR\n  subgraph kickoff_sg1\[&quot;通信（TLS）&quot;\]\n    A\[&quot;送る \(人\)&quot;\] --&gt; B\n  end<\/div>/);
+  assert.match(page, /mermaid\.render\("m2", fix\.textContent\)/);
+  // 直すところのない図には置かない
+  assert.ok(!mermaidPage("flowchart LR\nA-->B").includes('id="fix"'));
+});
+
 test("mermaidPage: 描く途中で外を読む書き方の図は、Mermaid を読まずに断る（パソコンと同じ判定）", () => {
   for (const code of ['sequenceDiagram\n  participant A\n  properties A: {"icon": "https://cdn.jsdelivr.net/gh/x/y/a.png"}', 'flowchart TD\n  A@{ img: "https://cdn.jsdelivr.net/gh/x/y/a.png" }', "flowchart TD\n  A-->B\n  style A fill:url(https://cdn.jsdelivr.net/gh/x/y/a.png)"]) {
     const page = mermaidPage(code);

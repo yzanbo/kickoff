@@ -26,6 +26,7 @@ import { byOrder, collectTurnParts, toProviderParams } from "./params";
 import { chatTurnParts } from "./chatParts";
 import { callbacksFor } from "./providerEvents";
 import { applyResult } from "./result";
+import { recordPlannedEffort } from "./plannedEffort";
 
 /**
  * 1 回の実行を最後まで進める: 作業場所を決めてプロバイダーを動かし、結果をチャットに反映する。作業中の様子（裏の作業・再試行・圧縮中・作業中のチャットへの操作）は
@@ -70,7 +71,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     const cwd = await resolveWorkdir(chat, project);
     turnDir = cwd;
     // 作業しているブランチを覚えておく（ワークツリーを片付けたあとも、どのブランチの作業だったか分かるように。外れていれば前のまま）。
-    // 送ったので、ワークツリーを片付けた印は外す（札はもとから本体。説明に片付けたブランチを添えるのは次に送るまで）
+    // 送ったので、ワークツリーを片付けた印は外す（チップはもとから本体。説明に片付けたブランチを添えるのは次に送るまで）
     const branch = await currentBranch(cwd);
     store.chats.update(chatId, { turn_started_at: (deps.clock ?? systemClock).iso(), finished_worktree_branch: null, ...(branch ? { branch } : {}) });
     since = store.events.latestId(chatId) ?? 0;
@@ -90,6 +91,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       // その AI のモデルの一覧にない名前（ほかの AI のモデルなど）は外し、その AI の既定で動かす。チャットにも直して残す
       const model = await knownModel(chat.provider, providers[chat.provider], chat.model);
       if (model !== chat.model) store.chats.update(chatId, { model });
+      if (!compact) await recordPlannedEffort(deps, runtime, chat, model, cwd);
       const recorded: ((event: ChatEvent) => void)[] = [];
       const callbacks = callbacksFor(deps, runtime, chat, signal, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, (event) => recorded.forEach((fn) => fn(event)));
       // 実行に足すものを order の順に集める

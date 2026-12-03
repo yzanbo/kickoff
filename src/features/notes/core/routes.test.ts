@@ -301,7 +301,7 @@ test("ノートの添付: 入力欄に添付したノートの写しは、写し
   assert.ok(provider.prompts.at(-1)!.startsWith(`${NOTE_SNAPSHOT_HEADING}:\n- `));
   assert.ok(provider.prompts.at(-1)!.includes(path.join(noteDir, "設計/DB.md")));
   assert.ok(provider.lastDirs.includes(noteDir));
-  // 記録には添付のまま残す（画面がノートの札で出す）
+  // 記録には添付のまま残す（画面がノートのチップで出す）
   const user = (await eventsOf(ctx, created.body.id)).find((e) => e.type === "user");
   const first = user?.type === "user" ? user.data.attachments?.[0] : undefined;
   assert.equal(first?.kind === "note" && first.note, "設計/DB.md");

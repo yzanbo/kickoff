@@ -31,7 +31,7 @@ export function TrashTab({ projectId, repoPath, title = "ゴミ箱" }: { project
         <ErrorText message={error} />
         {loaded && items.length === 0 ? (
           <EmptyState icon={Trash2} title="ゴミ箱は空です">
-            {`AI が消したファイル（rm の代わりの kickoff-trash）・ファイルやノートの「ゴミ箱に入れる」・削除したチャット・消したワークツリーの控え（取り込んでいないコミット・途中の変更）が、ここに ${TRASH_KEEP_DAYS} 日入ります。`}
+            {`AI が消したファイル（rm の代わりの kickoff-trash）・ファイルやノートの「ゴミ箱に入れる」・削除したチャット・消したワークツリー（フォルダごと）が、ここに ${TRASH_KEEP_DAYS} 日入ります。`}
           </EmptyState>
         ) : (
           <ul className="trash-list">

@@ -22,7 +22,7 @@ export const storage = defineSettings("childChats", {
    */
   handBackAfter: choice(HANDOFF_AFTERS, "keep"),
   /**
-   * 親チャットごとの、入力欄に入れた子チャットからの依頼の出どころ（「親チャットに渡す」の入力欄。入力欄の上の札「子チャット『…』から」。
+   * 親チャットごとの、入力欄に入れた子チャットからの依頼の出どころ（「親チャットに渡す」の入力欄。入力欄の上のチップ「子チャット『…』から」。
    * 送ると発言の handoff_from にして消す。× でも消す。null = なし）
    */
   handBackFrom: family(json(parseHandoffFrom, null, (v) => v === null), { ids: true }),

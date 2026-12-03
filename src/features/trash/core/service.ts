@@ -2,15 +2,16 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestoreResult } from "@shared/trash/types";
+import { TRASH_KEEP_MS, type FileTrashDetails, type TrashKind, type TrashRestoreResult, type WorktreeTrashDetails } from "@shared/trash/types";
 import type { NewTrashItem, StoredTrashItem, TrashChats, TrashStore } from "@/features/trash/core/db/trash";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
 import type { TrashKindDef, TrashKindHandler } from "./kinds";
-import { exists, measure, move, TRASH_COMPANION_DIR } from "./trashFiles";
+import { move } from "./trashFiles";
 import { restoreStored } from "./restoreFiles";
-import { readInbox, TRASH_ITEM_DIR } from "./inbox";
+import { readInbox } from "./inbox";
+import { hold, measureLater, moveCompanions, moveTogether, storedParts, type StoredParts } from "./holder";
 
 /** 片付け（期限の来たものを本当に消す・AI が kickoff-trash で入れたものを覚える）を流す間隔 */
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
@@ -104,19 +105,29 @@ export class TrashService {
     const st = await fs.lstat(abs).catch(() => null);
     if (!st) throw new NotFound(`見つかりません: ${abs}`);
     const kind = opts.kind ?? "file";
-    const { id, place } = await this.hold(kind, abs, (dest) => move(abs, dest));
-    // 一緒に入れるもの（あるものだけ。入れられなくても本体は入れたまま）
-    const companions: string[] = [];
-    for (const extra of opts.companions ?? []) {
-      const abs2 = path.resolve(extra);
-      if (!(await exists(abs2))) continue;
-      const dir = path.join(place, id, TRASH_COMPANION_DIR, String(companions.length));
-      await fs.mkdir(dir, { recursive: true });
-      if (await move(abs2, path.join(dir, path.basename(abs2))).then(() => true, () => false)) companions.push(abs2);
-    }
+    const place = this.dirOf(kind);
+    const id = await hold(place, abs, (dest) => move(abs, dest));
+    const companions = await moveCompanions(place, id, opts.companions ?? []);
     const details = companions.length > 0 ? { ...opts.details, companions } : opts.details;
     const item = this.deps.items.add({ id, project_id: opts.projectId, kind, label: opts.label ?? path.basename(abs), origin: abs, is_dir: st.isDirectory(), by_chat_id: opts.byChatId ?? null, details, trashed_at: this.stamp() });
-    this.measureLater(item.id, place);
+    measureLater(this.deps.items, place, item.id);
+    return item;
+  }
+
+  /**
+   * フォルダと一緒に入れるもの（ワークツリーと git の管理フォルダ）を 1 件にして、名前の変更だけで移す（moveTogether。どれかを移せなければ全部元へ戻して投げる）。
+   * place は置き場を差し替えるとき（本体と違うディスクの置き場は写すことになるため、同じディスクの隠しフォルダなど）。覚え書きに残し、戻す・消すはそこを見る
+   */
+  async putFolder(
+    target: string,
+    opts: { kind: "worktree"; place: string | null; projectId: number | null; byChatId: number | null; label: string; details: WorktreeTrashDetails; companions: string[] },
+  ): Promise<StoredTrashItem> {
+    const id = randomUUID();
+    const place = opts.place ?? this.dirOf(opts.kind);
+    await moveTogether(place, id, target, opts.companions);
+    const details = { ...opts.details, companions: opts.companions, place: opts.place };
+    const item = this.deps.items.add({ id, project_id: opts.projectId, kind: opts.kind, label: opts.label, origin: target, is_dir: true, by_chat_id: opts.byChatId, details, trashed_at: this.stamp() });
+    measureLater(this.deps.items, place, id);
     return item;
   }
 
@@ -128,25 +139,21 @@ export class TrashService {
     const abs = path.resolve(source);
     if (!(await fs.stat(abs).then((st) => st.isFile(), () => false))) throw new NotFound(`見つかりません: ${abs}`);
     const kind = opts.kind ?? "file";
-    const { id, place } = await this.hold(kind, abs, (dest) => fs.copyFile(abs, dest, fs.constants.COPYFILE_EXCL));
+    const place = this.dirOf(kind);
+    const id = await hold(place, abs, (dest) => fs.copyFile(abs, dest, fs.constants.COPYFILE_EXCL));
     const item = this.deps.items.add({ id, project_id: opts.projectId, kind, label: opts.label ?? path.basename(abs), origin: abs, is_dir: false, by_chat_id: null, details: opts.details, trashed_at: this.stamp() });
-    this.measureLater(item.id, place);
+    measureLater(this.deps.items, place, item.id);
     return item;
   }
 
-  /** 種類の置き場に新しい入れ物（<id>/item/）を作り、put で中へ入れる（入れられなければ入れ物ごと消して投げる） */
-  private async hold(kind: TrashKind, abs: string, put: (dest: string) => Promise<void>): Promise<{ id: string; place: string }> {
-    const id = randomUUID();
-    const place = this.dirOf(kind);
-    const holder = path.join(place, id, TRASH_ITEM_DIR);
-    await fs.mkdir(holder, { recursive: true });
-    try {
-      await put(path.join(holder, path.basename(abs)));
-    } catch (e) {
-      await fs.rm(path.join(place, id), { recursive: true, force: true });
-      throw e;
-    }
-    return { id, place };
+  /** その件の中身を置いたフォルダ（覚え書きの place があればそこ。なければ種類の置き場） */
+  placeOf(item: StoredTrashItem): string {
+    return ("place" in item.details && item.details.place) || this.dirOf(item.kind);
+  }
+
+  /** その件の中身の場所（中身を自分で戻す種類 = ownsFiles が、戻す前に確かめて自分で移す） */
+  storedOf(item: StoredTrashItem): Promise<StoredParts> {
+    return storedParts(this.placeOf(item), item);
   }
 
   /** 置き場にファイルを置かないもの（チャット・プロジェクト）を覚える */
@@ -160,13 +167,6 @@ export class TrashService {
    */
   private stamp(): string {
     return new Date(this.now()).toISOString();
-  }
-
-  /** 中身の大きさを待たずに数えて書く（place はその種類の置き場） */
-  private measureLater(id: string, place = this.deps.dir): void {
-    void Promise.all([measure(path.join(place, id, TRASH_ITEM_DIR)), measure(path.join(place, id, TRASH_COMPANION_DIR))]).then(([size, extra]) => {
-      if (size !== null) this.deps.items.setSize(id, size + (extra ?? 0));
-    });
   }
 
   /**
@@ -187,7 +187,7 @@ export class TrashService {
         by_chat_id: chatProject !== null ? entry.chatId : null,
         trashed_at: entry.trashedAt,
       });
-      this.measureLater(entry.id);
+      measureLater(this.deps.items, this.deps.dir, entry.id);
       for (const hook of this.importHooks) hook(added);
     }
     return found.length;
@@ -209,12 +209,14 @@ export class TrashService {
     const item = this.deps.items.get(id);
     if (!item) throw new NotFound("ゴミ箱にありません（もう消えたか、戻したあとです）");
     const handler = this.handlers.get(item.kind);
-    if (item.origin === null) {
-      const note = await handler?.restore?.(item, null);
+    // 中身を自分で戻す種類は、戻せたら空になった入れ物を消す
+    if (item.origin === null || handler?.ownsFiles) {
+      const note = await handler?.restore?.(item, item.origin);
+      if (item.origin !== null) await fs.rm(path.join(this.placeOf(item), id), { recursive: true, force: true });
       this.deps.items.remove(id);
-      return { path: null, note: typeof note === "string" ? note : null };
+      return { path: item.origin, note: typeof note === "string" ? note : null };
     }
-    const target = await restoreStored(this.dirOf(item.kind), { ...item, origin: item.origin }, opts.rename ?? false);
+    const target = await restoreStored(this.placeOf(item), { ...item, origin: item.origin }, opts.rename ?? false);
     this.deps.items.remove(id);
     const note = await handler?.restore?.(item, target);
     return { path: target, note: typeof note === "string" ? note : null };
@@ -229,7 +231,7 @@ export class TrashService {
     this.purging.add(item.id);
     try {
       await this.handlers.get(item.kind)?.purge?.(item);
-      await fs.rm(path.join(this.dirOf(item.kind), item.id), { recursive: true, force: true });
+      await fs.rm(path.join(this.placeOf(item), item.id), { recursive: true, force: true });
       this.deps.items.remove(item.id);
     } finally {
       this.purging.delete(item.id);

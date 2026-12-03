@@ -23,7 +23,7 @@ export type ActiveDraft = NewChatDraft & { panel: string };
 export type ActiveItem<D extends ActiveDraft = ActiveDraft> = { kind: "chat"; key: string; chat: Chat } | { kind: "draft"; key: string; draft: D };
 
 /**
- * 状態ごとのまとまり（section は作業中・回答待ち・未読のまとまり。見出しの札の印に使う。下書きはなし）。
+ * 状態ごとのまとまり（section は作業中・回答待ち・未読のまとまり。見出しのバッジの印に使う。下書きはなし）。
  * projectId はプロジェクトごとにまとめたときの、まとまりのプロジェクト（同じプロジェクトのまとまりは続けて並び、先頭の前にプロジェクトの見出しを出す。下書きと、状態ごとのときは null）
  */
 export interface ActiveGroup<D extends ActiveDraft = ActiveDraft> {

@@ -11,7 +11,7 @@ import { PROVIDER_SWITCH_SCHEMA_V1 } from "@/features/providerSwitch/core/schema
 import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/remoteImages/core/schema";
 import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
 import { TRASH_SCHEMA_V1 } from "@/features/trash/core/schema";
-import { WORKTREES_SCHEMA_V1 } from "@/features/worktrees/core/schema";
+import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
 
 /**
  * Kickoff のスキーマの版（user_version は 300 ＋ 版）。v1 は全部の機能の表を FK の向き（参照する表より後ろ）に並べる。
@@ -40,4 +40,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 3, sql: REMOTE_IMAGES_SCHEMA_V3 },
   { version: 4, sql: PROJECTS_SCHEMA_V4 },
   { version: 5, sql: SNIPPETS_SCHEMA_V5 },
+  { version: 6, sql: WORKTREES_SCHEMA_V6 },
 ];

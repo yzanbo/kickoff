@@ -1,0 +1,184 @@
+// ワークツリーの後片付け（すぐの段で消えたことにしたあと、裏で進める段）を持つ: 段を順に進めて SSE worktree_cleanup で知らせる・
+// 消している途中と後片付けの途中のフォルダを覚えて重ねた頼みを 409 で断る・終わるときは上限まで待ち、打ち切ったら済ませられなかった段を表に残す（次の起動で画面が知らせる）
+import { randomUUID } from "node:crypto";
+import { errorMessage } from "@shared/foundation/errors";
+import { WORKTREE_CLEANUP_STEP_LABELS, type WorktreeCleanupError, type WorktreeCleanupEvent, type WorktreeCleanupJob, type WorktreeCleanupStep } from "@shared/worktrees/cleanup";
+import type { Clock } from "@/foundation/core/clock";
+import { Conflict } from "@/foundation/core/errors";
+import type { WorktreeStores } from "./db/stores";
+
+/**
+ * 終わるときに後片付けを待つ上限。メインは後片付けがある間だけ終了の上限を 5 秒から 30 秒に延ばすので、残りの止める手順（いつもの 5 秒）をその中に収める
+ * （メインの LINGERING_SHUTDOWN_MS と同じ前提）
+ */
+export const CLEANUP_SETTLE_MS = 25_000;
+
+/** 割合 0〜1 を 1% 刻みに間引いて渡す（6 万ファイルを写すとファイルごとに呼ばれ、そのままでは知らせが多すぎる） */
+export function byPercent(report: (ratio: number) => void): (ratio: number) => void {
+  let shown = -1;
+  return (ratio) => {
+    const percent = Math.floor(Math.min(1, Math.max(0, ratio)) * 100);
+    if (percent === shown) return;
+    shown = percent;
+    report(percent / 100);
+  };
+}
+
+/** コロンで終わる 1 行目に続けて添える行の数（git の「次のファイルが…:」のあとのファイル名。多すぎるとダイアログが長くなる） */
+const REASON_DETAIL_LINES = 3;
+
+/**
+ * できなかった理由の 1 行（ダイアログ・お知らせに出す）。ふつうは 1 行目だけだが、git の「Your local changes to the following files would be overwritten by merge:」の
+ * ようにコロンで終わる行は、続く字下げした行（ファイル名）を REASON_DETAIL_LINES まで「、」でつないで添える（1 行目だけでは何が問題か分からないため）
+ */
+export function reasonLine(message: string): string {
+  const [first = "", ...rest] = message.split("\n");
+  if (!/[:：]\s*$/.test(first)) return first;
+  const details: string[] = [];
+  for (const line of rest) {
+    if (!/^\s+\S/.test(line)) break;
+    details.push(line.trim());
+  }
+  if (details.length === 0) return first;
+  const shown = details.slice(0, REASON_DETAIL_LINES).join("、");
+  return `${first.trimEnd()} ${shown}${details.length > REASON_DETAIL_LINES ? ` ほか ${details.length - REASON_DETAIL_LINES} 件` : ""}`;
+}
+
+/** 後片付けの段 1 つ（progress で写した割合 0〜1 を知らせる。できなければ投げる = 理由の 1 行（reasonLine）を知らせる） */
+export interface CleanupStepRun {
+  step: WorktreeCleanupStep;
+  run(progress: (ratio: number) => void): Promise<void>;
+}
+
+/** 始める後片付け */
+export interface CleanupPlan {
+  projectId: number;
+  path: string;
+  branch: string | null;
+  windowId: string | null;
+  /** 頼んだチャット（AI の後始末。できなかったらお知らせを残す。画面からなら null） */
+  byChatId: number | null;
+  /** 外付けから Mac 内のゴミ箱へ写すゴミ箱の件（写している間は戻す・完全に消すを断る。なければ null） */
+  trashId: string | null;
+  steps: CleanupStepRun[];
+}
+
+interface Job {
+  info: WorktreeCleanupJob;
+  byChatId: number | null;
+  trashId: string | null;
+  /** 試し終えた段（できなかった段も。できなかったことはもう知らせてある） */
+  done: Set<WorktreeCleanupStep>;
+}
+
+export interface WorktreeCleanupDeps {
+  publish(event: { type: "worktree_cleanup" } & WorktreeCleanupEvent): void;
+  leftovers: WorktreeStores["cleanupLeftovers"];
+  clock: Pick<Clock, "sleep">;
+  /** できなかった段を、頼んだチャットのお知らせに残す（AI の答えには後片付けの結果が入らないため） */
+  notice(chatId: number, message: string): void;
+}
+
+export class WorktreeCleanups {
+  private readonly jobs = new Map<string, Job & { promise: Promise<void> }>();
+  /** すぐの段の途中のフォルダ */
+  private readonly removing = new Set<string>();
+  /** 打ち切って表に残した後片付け（そのあと済んだ段は表から外す） */
+  private readonly recorded = new Set<string>();
+
+  constructor(private readonly deps: WorktreeCleanupDeps) {}
+
+  /** そのフォルダを消している途中・後片付けの途中か */
+  busy(path: string): boolean {
+    return this.removing.has(path) || [...this.jobs.values()].some((j) => j.info.path === path);
+  }
+
+  /** すぐの段を始める（重ねて消す頼みは 409）。済んだら返した関数で外す（後片付けを始めたなら、そちらが途中のフォルダとして覚え続ける） */
+  claim(path: string): () => void {
+    if (this.busy(path)) throw new Conflict("このワークツリーはいま消している途中です（後片付けが済んでから、もう一度試してください）");
+    this.removing.add(path);
+    return () => void this.removing.delete(path);
+  }
+
+  /** そのゴミ箱の件を外付けから写している途中か（写し終える前に戻す・消すと、写しかけが残る） */
+  copying(trashId: string): boolean {
+    return [...this.jobs.values()].some((j) => j.trashId === trashId && !j.done.has("trash_copy"));
+  }
+
+  /** 動いている後片付け */
+  list(): WorktreeCleanupJob[] {
+    return [...this.jobs.values()].map((j) => j.info);
+  }
+
+  count(): number {
+    return this.jobs.size;
+  }
+
+  /** 後片付けを裏で始め、ID を返す（段がなければ始めずに、すぐの段で済んだこと removed を知らせて null） */
+  start(plan: CleanupPlan): string | null {
+    const info: WorktreeCleanupJob = { id: randomUUID(), project_id: plan.projectId, path: plan.path, branch: plan.branch, window_id: plan.windowId, steps: plan.steps.map((s) => s.step) };
+    if (plan.steps.length === 0) {
+      this.publish({ ...info, state: "removed" });
+      return null;
+    }
+    const job = { info, byChatId: plan.byChatId, trashId: plan.trashId, done: new Set<WorktreeCleanupStep>() };
+    this.publish({ ...info, state: "started" });
+    const promise = this.run(job, plan.steps).finally(() => this.jobs.delete(info.id));
+    this.jobs.set(info.id, { ...job, promise });
+    return info.id;
+  }
+
+  private publish(event: WorktreeCleanupEvent): void {
+    this.deps.publish({ type: "worktree_cleanup", ...event });
+  }
+
+  /** 段を順に試し（1 つできなくても残りは進める）、全部を試してから済んだ・失敗を知らせる */
+  private async run(job: Job, steps: CleanupStepRun[]): Promise<void> {
+    const errors: WorktreeCleanupError[] = [];
+    for (const { step, run } of steps) {
+      this.publish({ ...job.info, state: "progress", step, progress: null });
+      const progress = byPercent((ratio) => this.publish({ ...job.info, state: "progress", step, progress: ratio }));
+      try {
+        await run(progress);
+      } catch (e) {
+        errors.push({ step, message: reasonLine(errorMessage(e)) });
+      }
+      job.done.add(step);
+      if (this.recorded.has(job.info.id)) this.record(job);
+    }
+    if (errors.length === 0) return this.publish({ ...job.info, state: "done" });
+    this.publish({ ...job.info, state: "failed", errors });
+    if (job.byChatId !== null) {
+      const lines = errors.map((e) => `・${WORKTREE_CLEANUP_STEP_LABELS[e.step]}: ${e.message}`);
+      this.deps.notice(job.byChatId, [`ワークツリー${job.info.branch ? `（ブランチ ${job.info.branch}）` : ""}の後片付けの一部ができませんでした。`, ...lines].join("\n"));
+    }
+  }
+
+  /** 済ませられなかった段を表に残す（外付けから写す段は次の起動で続きを写すので入れない。残りがなければ表から外す） */
+  private record(job: Job): void {
+    const steps = job.info.steps.filter((s) => !job.done.has(s) && s !== "trash_copy");
+    if (steps.length === 0) this.deps.leftovers.remove(job.info.id);
+    else this.deps.leftovers.put({ id: job.info.id, project_id: job.info.project_id, path: job.info.path, branch: job.info.branch, steps });
+  }
+
+  /**
+   * 動いている後片付けが終わるのを limitMs まで待つ（コアが終わる前）。待ち切れなければ、済ませられなかった段を表に残して false
+   * （打ち切ったあとも段は止めずに進め、プロセスが終わるまでに済んだ段は表から外す）
+   */
+  async settle(limitMs = CLEANUP_SETTLE_MS): Promise<boolean> {
+    const running = [...this.jobs.values()];
+    if (running.length === 0) return true;
+    const stop = new AbortController();
+    const finished = await Promise.race([
+      Promise.allSettled(running.map((j) => j.promise)).then(() => true),
+      this.deps.clock.sleep(limitMs, stop.signal).then(() => false, () => true),
+    ]);
+    stop.abort();
+    if (finished) return true;
+    for (const job of this.jobs.values()) {
+      this.recorded.add(job.info.id);
+      this.record(job);
+    }
+    return false;
+  }
+}

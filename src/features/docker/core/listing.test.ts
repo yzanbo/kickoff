@@ -42,7 +42,7 @@ const container = (over: Partial<RawContainer>): RawContainer => ({
   ...over,
 });
 
-test("buildDockerList: 作ったものと作っていないものを作業場所ごとに見出しにし、profiles の札付きも後ろに並べる", () => {
+test("buildDockerList: 作ったものと作っていないものを作業場所ごとに見出しにし、 profile 付きも後ろに並べる", () => {
   const list = buildDockerList(
     [main, wt],
     [container({})],
@@ -178,7 +178,7 @@ test("logSourcesOf: 数を増やしたサービスは番号付き、使い捨て
   );
 });
 
-test("sharedMessage: 相手は作業場所の札・同じ作業場所の compose のファイル・ほかのプロジェクトのフォルダ名で出す", () => {
+test("sharedMessage: 相手は作業場所のチップの名前・同じ作業場所の compose のファイル・ほかのプロジェクトのフォルダ名で出す", () => {
   const composes: Record<string, { worktree_path: string | null; branch: string | null; file: string | null; project_name: string | null }> = {
     m1: { worktree_path: null, branch: "main", file: "compose.yaml", project_name: "app" },
     e1: { worktree_path: "/r/app-worktrees/feat-x", branch: "feat-x", file: "compose.e2e.yaml", project_name: "app" },

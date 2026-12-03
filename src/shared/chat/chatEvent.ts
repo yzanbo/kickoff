@@ -82,7 +82,7 @@ export type ChatEventData =
   | { type: "child_moved"; chat_id: number; title: string; anchor_event_id: number | null; to_chat_id: number | null }
   /**
    * 作業場所を移した区切り。from / to: 移す前と後の作業場所。reason: なぜ移ったか。
-   * carried: コミットしていない変更を持っていった。backed_up: ワークツリーを片付けたとき、コミットしていない変更を控えに入れた。
+   * carried: コミットしていない変更を持っていった。backed_up: ワークツリーを片付けたとき、コミットしていない変更をワークツリーごとゴミ箱に入れた。
    * session_id / message_id: 移したあとの会話の起点（新しいセッションに写した、写せなければいまのセッションの、区切りの直前の最後まで終わった作業の終わり。
    * なければ省く）。区切りより前の発言へは巻き戻し・分岐ができず、起点を探すとき区切りを境目にする
    */

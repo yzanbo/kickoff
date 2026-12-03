@@ -46,7 +46,7 @@ function GraphCell({ row, merge }: { row: GraphRow; merge: boolean }) {
 /**
  * コミットの表（列: 線つきの件名・作者・コミットの番号・日時）。⌘クリック・Shift クリックでいくつでも選べ、選んだ行はどれも選んだ見た目にする。
  * 主のコミット（下の詳細に出す行）が見えるようにスクロールする。
- * 狭いときは件名の文より札を残し、作者・番号・日時の列を順に隠す（CSS の @container history-list）
+ * 狭いときは件名の文よりチップを残し、作者・番号・日時の列を順に隠す（CSS の @container history-list）
  */
 export function CommitTable({
   log,
@@ -63,9 +63,9 @@ export function CommitTable({
   selected: ReadonlySet<string>;
   /** 行のクリック（⌘ は足す・外す、Shift は間をまとめて足す。Ctrl も ⌘ と同じに扱う） */
   onClick: (commit: GitCommit, keys: ClickKeys) => void;
-  /** 札の右クリック（ブランチ・タグのメニュー） */
+  /** チップの右クリック（ブランチ・タグのメニュー） */
   onRefMenu?: (e: MouseEvent, target: RefTarget) => void;
-  /** 行の右クリック（コミットのメニュー。札の上は札のメニューが先に受ける） */
+  /** 行の右クリック（コミットのメニュー。チップの上はチップのメニューが先に受ける） */
   onCommitMenu?: (e: MouseEvent, commit: GitCommit) => void;
 }) {
   const primaryRef = useRef<HTMLButtonElement>(null);

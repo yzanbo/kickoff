@@ -31,7 +31,16 @@ test("実行するとイベントが記録され、続きのメッセージは�
   assert.equal(provider.calls[1].permissionMode, "plan");
   assert.deepEqual(
     store.events.list(chat.id).map((e) => e.type),
-    ["user", "init", "text", "result", "user", "init", "text", "result"],
+    // 実際の深さを知らせる AI は、作業の始めに予定の深さ（effort）を残す
+    ["user", "effort", "init", "text", "result", "user", "effort", "init", "text", "result"],
+  );
+  // 予定の値は、その作業で送った深さ
+  assert.deepEqual(
+    store.events.list(chat.id).flatMap((e) => (e.type === "effort" ? [e.data] : [])),
+    [
+      { level: "low", planned: true },
+      { level: "low", planned: true },
+    ],
   );
 });
 
@@ -100,7 +109,7 @@ test("返答の途中経過は配信だけされ、チャット名は AI が付�
   // 続けて届いた途中の文は 1 通にまとまり、確定した記録より前に届く（バスでまとめる）
   assert.deepEqual(order, ["delta:こんにちは", "text"]);
   // 途中経過は保存しない
-  assert.deepEqual(store.events.list(chat.id).map((e) => e.type), ["user", "text", "result"]);
+  assert.deepEqual(store.events.list(chat.id).map((e) => e.type), ["user", "effort", "text", "result"]);
 });
 
 test("実行中のコマンドの出力・サブエージェントの途中経過は、チャットとプロジェクトを添えて配信だけされ、保存しない", async () => {
@@ -122,7 +131,7 @@ test("実行中のコマンドの出力・サブエージェントの途中経�
     { chat_id: chat.id, project_id: project.id, text: "line1\nline2" },
   ]);
   assert.deepEqual(subagents, [{ chat_id: chat.id, project_id: project.id, task_id: "t1", last_tool: "Read" }]);
-  assert.deepEqual(store.events.list(chat.id).map((e) => e.type), ["user", "result"]);
+  assert.deepEqual(store.events.list(chat.id).map((e) => e.type), ["user", "effort", "result"]);
 });
 
 test("作業が終わると未読になり、続けて送ると消える。中断では付かない", async () => {

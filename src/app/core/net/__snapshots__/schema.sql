@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 305
+-- user_version: 306
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_groups_project ON chat_groups(project_id, position);
 CREATE INDEX idx_chat_image_cache_fetched ON chat_image_cache(fetched_at);
@@ -21,6 +21,7 @@ CREATE UNIQUE INDEX idx_snippet_scopes_tag ON snippet_scopes(snippet_id, tag) WH
 CREATE INDEX idx_snippets_position ON snippets(position);
 CREATE INDEX idx_trash_items_project ON trash_items(project_id, trashed_at);
 CREATE INDEX idx_trash_items_trashed ON trash_items(trashed_at);
+CREATE INDEX idx_worktree_cleanup_leftovers_project ON worktree_cleanup_leftovers(project_id);
 CREATE INDEX idx_worktrees_project ON worktrees(project_id);
 CREATE TABLE agent_sessions ( session_id TEXT PRIMARY KEY CHECK (session_id <> ''), provider TEXT NOT NULL CHECK (provider <> ''), project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL, cwd TEXT NOT NULL CHECK (cwd <> ''), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE VIRTUAL TABLE chat_event_search USING fts5(text, content = 'chat_event_texts', content_rowid = 'id', tokenize = 'trigram');
@@ -54,6 +55,7 @@ CREATE TABLE settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL CHECK (json_va
 CREATE TABLE snippet_scopes ( snippet_id INTEGER NOT NULL REFERENCES snippets(id) ON DELETE CASCADE, project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, tag TEXT CHECK (tag <> ''), CHECK ((project_id IS NULL) <> (tag IS NULL)) ) STRICT;
 CREATE TABLE snippets ( id INTEGER PRIMARY KEY AUTOINCREMENT, all_projects INTEGER NOT NULL CHECK (all_projects IN (0, 1)), label TEXT CHECK (label <> ''), text TEXT NOT NULL CHECK (text <> ''), position INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE trash_items ( id TEXT PRIMARY KEY CHECK (id <> ''), project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind <> ''), label TEXT NOT NULL CHECK (label <> ''), origin TEXT CHECK (origin <> ''), is_dir INTEGER NOT NULL DEFAULT 0 CHECK (is_dir IN (0, 1)), size INTEGER CHECK (size IS NULL OR size >= 0), chat_id INTEGER, by_chat_id INTEGER, details TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(details) AND json_type(details) = 'object'), trashed_at TEXT NOT NULL ) STRICT;
+CREATE TABLE worktree_cleanup_leftovers ( id TEXT PRIMARY KEY CHECK (id <> ''), project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, path TEXT NOT NULL CHECK (path <> ''), branch TEXT CHECK (branch <> ''), steps TEXT NOT NULL CHECK (json_valid(steps) AND json_type(steps) = 'array'), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE worktree_pr_dismissals ( project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, pr_number INTEGER NOT NULL CHECK (pr_number > 0), dismissed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (project_id, pr_number) ) STRICT;
 CREATE TABLE worktrees ( path TEXT PRIMARY KEY CHECK (path <> ''), project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, hue INTEGER CHECK (hue IS NULL OR hue BETWEEN 0 AND 359), env_band INTEGER UNIQUE CHECK (env_band IS NULL OR env_band > 0), env_host TEXT CHECK (env_host <> ''), env_slots TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(env_slots) AND json_type(env_slots) = 'array'), env_compose_names TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(env_compose_names) AND json_type(env_compose_names) = 'array'), env_rewritten TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(env_rewritten) AND json_type(env_rewritten) = 'array'), env_issues TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(env_issues) AND json_type(env_issues) = 'array'), env_blocked TEXT CHECK (env_blocked <> ''), env_created_at TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TRIGGER chat_events_search_delete AFTER DELETE ON chat_events WHEN old.text IS NOT NULL BEGIN INSERT INTO chat_event_search (chat_event_search, rowid, text) VALUES ('delete', old.id, old.text); END;

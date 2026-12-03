@@ -128,7 +128,7 @@ export function ChatMenuItems({
       <MenuItem onSelect={() => act(() => manageImageHosts(chat.id))}>
         <ImageIcon size={14} /> 画像の表示を許可したサイト…
       </MenuItem>
-      {/* GitHub の issue・PR との結び付き（GitHub の画面の「AI に渡す」で付く。外すと PR を作るときの「Closes #n」・札・一覧の印からも外れる） */}
+      {/* GitHub の issue・PR との結び付き（GitHub の画面の「AI に渡す」で付く。外すと PR を作るときの「Closes #n」・チップ・一覧の印からも外れる） */}
       {chat.github_number !== null && (
         <MenuItem onSelect={() => act(() => chatsApi.clearChatGitHub(chat.id))}>
           <Unlink size={14} /> GitHub #{chat.github_number} との結び付きを外す

@@ -56,7 +56,7 @@ export function TabBar({
   const split = leaves.length > 1;
   // 一覧のペイン（サイドバーと連動したチャットのタブが自動で入るペイン）。分けていなければ、そのペインが一覧
   const home = !split || pane.id === homePane(panel.layout).id;
-  // タブを 2 行にする（「表示」のメニューの「2 行で表示」。名前の下にグループ・作業場所の札）。チャットを出す欄だけ
+  // タブを 2 行にする（「表示」のメニューの「2 行で表示」。名前の下にグループ・作業場所のバッジ）。チャットを出す欄だけ
   const [tabTwoLine] = useSetting(storage.settings.tabTwoLine);
   const twoLine = tabTwoLine && panel.kinds.has("chat");
   // タブが入らないとき、細くせずにふだんの幅のまま並べ、タブの列を横にスクロールする（「表示」のメニューの「タブが増えたとき」。チャットを出す欄だけ）

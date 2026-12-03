@@ -42,7 +42,8 @@ test("分岐の API: 作業の終わりの時点までの会話を新しいチ�
   assert.deepEqual(provider.forks, [["s1", "m1", project.repo_path]]);
   // 写した記録は時刻もそのまま、最後に分岐した知らせ
   const copied = store.events.list(forked.body.id);
-  assert.deepEqual(copied.map((e) => e.type), ["user", "result", "notice"]);
+  // 作業の始めの予定の深さ（effort）も写す
+  assert.deepEqual(copied.map((e) => e.type), ["user", "effort", "result", "notice"]);
   assert.equal(copied[0].created_at, events[0].created_at);
   assert.equal(store.events.list(chatId).length, events.length);
 
@@ -97,19 +98,19 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
   await until(() => !runner.isBusy(chatId) && provider.prompts.length === 3);
   assert.equal(provider.resumes[2], "fork-1");
   const after = store.events.list(chatId);
-  assert.deepEqual(after.map((e) => e.type), ["user", "result", "notice", "user", "result"]);
-  assert.deepEqual(after.slice(0, 2), before.slice(0, 2));
-  assert.ok(after[2].id > firstResult.id && after[3].id > secondUser.id);
+  assert.deepEqual(after.map((e) => e.type), ["user", "effort", "result", "notice", "user", "effort", "result"]);
+  assert.deepEqual(after.slice(0, 3), before.slice(0, 3));
+  assert.ok(after[3].id > firstResult.id && after[4].id > secondUser.id);
   // 置き場を失った子チャットは巻き戻しのお知らせに付け替え、残る記録から聞いた子はそのまま
-  assert.equal(store.chats.get(lost.id)!.parent_event_id, after[2].id);
+  assert.equal(store.chats.get(lost.id)!.parent_event_id, after[3].id);
   assert.equal(store.chats.get(kept.id)!.parent_event_id, firstResult.id);
-  const { message_uuid, ...rewrittenData } = after[3].data as { message_uuid?: string };
+  const { message_uuid, ...rewrittenData } = after[4].data as { message_uuid?: string };
   assert.deepEqual(rewrittenData, { text: "2 を書き直し", attachments: [attachment] });
   // 発言には Claude Code に渡した ID を残す（ファイルを戻すときの目印）
   assert.equal(message_uuid, provider.promptIds[2]);
   // 消した発言は全文検索にも残らない
-  assert.deepEqual(store.events.search("書き直し", { chatId }).map((h) => h.event_id), [after[3].id]);
-  assert.deepEqual(store.events.search("2", { chatId }).map((h) => h.event_id), [after[3].id]);
+  assert.deepEqual(store.events.search("書き直し", { chatId }).map((h) => h.event_id), [after[4].id]);
+  assert.deepEqual(store.events.search("2", { chatId }).map((h) => h.event_id), [after[4].id]);
 
   // 最初の発言を巻き戻す: 分岐せず、セッションを空にして最初から
   const forks = provider.forks.length;
@@ -120,7 +121,7 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
   assert.equal(provider.forks.length, forks);
   assert.equal(provider.resumes[3], null);
   assert.equal(provider.prompts[3], "やり直し");
-  assert.deepEqual(store.events.list(chatId).map((e) => e.type), ["notice", "user", "result"]);
+  assert.deepEqual(store.events.list(chatId).map((e) => e.type), ["notice", "user", "effort", "result"]);
 
   // 自分の発言でない・ほかのチャットのイベント・見つからないチャットは断る
   const events = store.events.list(chatId);
@@ -148,7 +149,7 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
   release();
   await until(() => !runner.isBusy(chatId) && runner.live(chatId).queue.messages.length === 0);
   // ほかのチャットの記録は変わらない
-  assert.deepEqual(store.events.list(otherId).map((e) => e.type), ["user", "result"]);
+  assert.deepEqual(store.events.list(otherId).map((e) => e.type), ["user", "effort", "result"]);
 });
 
 test("巻き戻すと、消した記録の頭（巻き戻した発言の ID）を SSE の chat_events_deleted で 1 回だけ知らせる", async () => {
@@ -234,7 +235,7 @@ test("巻き戻しの API: 分岐に対応していないプロバイダーな�
   Object.assign(provider, { fork: undefined });
   const res = await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: secondUser.id, text: "x" } });
   assert.deepEqual(res, { status: 400, body: { error: "Fake のチャットでは分岐・巻き戻しは使えません" } });
-  assert.equal(store.events.list(chatId).length, 4);
+  assert.equal(store.events.list(chatId).length, 6);
   assert.equal((await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: firstUser.id, text: "y" } })).status, 200);
   await until(() => !runner.isBusy(chatId));
 });

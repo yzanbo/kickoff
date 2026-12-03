@@ -7,13 +7,13 @@ import { chatTargetChoices } from "@shared/projects/order";
 import { useProjects } from "./stores/projects";
 
 /**
- * 新しいチャットの作成先を選び直す札。見た目はプロジェクトのバッジ（ProjectChip）に ▾ を付けたもので、押すと共通と各プロジェクト
+ * 新しいチャットの作成先を選び直すチップ。見た目はプロジェクトのバッジ（ProjectChip）に ▾ を付けたもので、押すと共通と各プロジェクト
  * （アーカイブしていないもの。並びは chatTargetChoices）から選ぶ。選んだら onPick（いまと同じなら呼ばない）
  */
 export function ProjectPicker({ value, onPick }: { value: number; onPick: (projectId: number) => void }) {
   const { projects, projectName } = useProjects();
   const menu = useContextMenu();
-  // 開いた札をもう一度押したら閉じる（外側のクリックとして閉じたあとに開き直さない）
+  // 開いたチップをもう一度押したら閉じる（外側のクリックとして閉じたあとに開き直さない）
   const id = useId();
   const name = projectName(value);
   return (
@@ -25,7 +25,7 @@ export function ProjectPicker({ value, onPick }: { value: number; onPick: (proje
         <ChoiceMenu
           at={menu.menu.at}
           title="作成先"
-          // 選択肢はメニューを開いている間だけ作る（札は親が描き直すたびに描かれる）
+          // 選択肢はメニューを開いている間だけ作る（チップは親が描き直すたびに描かれる）
           {...chatTargetChoices(projects, value)}
           value={String(value)}
           ignore={`[data-project-picker="${id}"]`}

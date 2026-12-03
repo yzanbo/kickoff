@@ -3,7 +3,7 @@ import { type AskChildTarget } from "@/features/chat/ui";
 
 declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {
-    /** メインのウィンドウで子チャットを開く（設定が右の欄のとき。別ウィンドウの子チャットの札・通知から） */
+    /** メインのウィンドウで子チャットを開く（設定が右の欄のとき。別ウィンドウの子チャットのチップ・通知から） */
     openChild: { chatId: number };
     /** メインのウィンドウで、そのチャットの新しい子チャットのタブを開く（別ウィンドウの「新しい子チャットで聞く」「子チャットを作成」。openAskChild） */
     askChild: AskChildTarget;

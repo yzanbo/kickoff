@@ -58,9 +58,9 @@ export function ChatRow({
   onOpen?: () => void;
   /** ドラッグでの手動の並べ替えの落とし先（入る位置の線の属性と、行に付ける dragover / drop。useChatRowReorder） */
   reorder?: RowReorderProps;
-  /** 2 行目で隠す札（グループ別・作業場所別のまとまりの中では、見出しと同じことを言う札を出さない） */
+  /** 2 行目で隠すチップ（グループ別・作業場所別のまとまりの中では、見出しと同じことを言うチップを出さない） */
   hideChip?: "group" | "worktree";
-  /** 子チャットなら名前の前に深さの札（「子」「孫」）を付けるか（親の行の外に 1 行で並ぶとき。状態・要対応で絞った一覧・要対応のまとまり） */
+  /** 子チャットなら名前の前に深さのバッジ（「子」「孫」）を付けるか（親の行の外に 1 行で並ぶとき。状態・要対応で絞った一覧・要対応のまとまり） */
   childMark?: boolean;
 }) {
   // hooks は、下の早い return（名前の変更中）より前に呼ぶ
@@ -118,7 +118,7 @@ export function ChatRow({
           title={chatTitle(chat.title)}
           pinned={pinned}
           time={<ChatRowTime chat={chat} state={state} />}
-          // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なる札は hideChip で隠し、札がなければ行ごと出さない）
+          // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hideChip で隠し、チップがなければ行ごと出さない）
           meta={
             <span className="chat-row-meta">
               {hideChip !== "group" && <GroupChip chat={chat} />}

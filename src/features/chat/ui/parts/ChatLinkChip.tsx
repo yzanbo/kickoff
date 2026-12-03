@@ -10,7 +10,7 @@ import { useChatStates } from "@/features/chat/ui/state/chatStates";
 import { useKnownChat } from "@/features/chat/ui/store/knownChats";
 
 /**
- * チャットの札 1 つ（状態の印と名前。押すと開く: 子・兄弟チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル。openChat）
+ * チャットのチップ 1 つ（状態の印と名前。押すと開く: 子・兄弟チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル。openChat）
  */
 function ChatLinkChip({ chat }: { chat: Chat }) {
   const { stateOf } = useChatStates();
@@ -29,14 +29,14 @@ function ChatLinkChip({ chat }: { chat: Chat }) {
   );
 }
 
-/** ID で引いた札（一覧にまだ届いていない・消されたチャットは出さない） */
+/** ID で引いたチップ（一覧にまだ届いていない・消されたチャットは出さない） */
 function ChatLinkChipOf({ id }: { id: number }) {
   const chat = useKnownChat(id);
   return chat ? <ChatLinkChip chat={chat} /> : null;
 }
 
 /**
- * 自分の発言の下に並べる、その発言の作業で AI が create_chat で作った兄弟チャット・親のないチャットの札（作った側の流れから見つけられるように）。
+ * 自分の発言の下に並べる、その発言の作業で AI が create_chat で作った兄弟チャット・親のないチャットのチップ（作った側の流れから見つけられるように）。
  * 子チャットは、聞いた記録の下に子チャットのカードが出るので、ここには出さない
  */
 export function CreatedChatMarks({ created }: { created: readonly number[] }) {

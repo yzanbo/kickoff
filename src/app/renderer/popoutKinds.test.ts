@@ -63,7 +63,7 @@ test("popoutKey: 変更は移るファイルによらず同じウィンドウ（
   assert.equal(popoutKey({ kind: "file", chatId: 3, projectId: 1, path: "a.ts", line: 2 }), "/popout/file?chat=3&project=1&path=a.ts&line=2");
 });
 
-test("別ウィンドウの種類: 12 種を持ち主が 1 つずつ登録し、どれも札と中身を持つ。戻し方のないのはツールパネル（欄ごと戻す）だけ", () => {
+test("別ウィンドウの種類: 12 種を持ち主が 1 つずつ登録し、どれも名前と中身を持つ。戻し方のないのはツールパネル（欄ごと戻す）だけ", () => {
   useTestContributions(registryContributions());
   const kinds = popoutKinds.items();
   assert.deepEqual(kinds.map((k) => k.kind).sort(), [...new Set(ROUTES.map(([r]) => r.kind))].sort());
