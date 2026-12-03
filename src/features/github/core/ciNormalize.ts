@@ -115,17 +115,26 @@ export function stepLogsOf(text: string): CiStepLog[] {
 export const stripAnsi = (text: string): string => text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "");
 
 /**
- * 失敗を知らせる実行（純粋な関数）: 見張るブランチの、ワークフローごとのいちばん新しい実行（同じブランチ・同じワークフローの古い実行は見ない =
- * 落ちたあと通ったものは知らせない）のうち、終わって落ちていて、まだ知らせておらず、終わってから recentMs 以内のもの
- * （Kickoff を入れた・見張りを入れたときに、ずっと前の失敗をまとめて知らせない）
+ * ワークフローとブランチの組ごとのいちばん新しい実行（同じ組の古い実行は見ない = 落ちたあと通った組は落ちていない。純粋な関数）。
+ * branches を渡せばそのブランチだけ。ブランチの分からない実行は数えない
  */
-export function failuresToNotify(runs: CiRun[], branches: Set<string>, notified: Set<number>, now: number, recentMs: number): CiRun[] {
+function latestRunsByWorkflowBranch(runs: readonly CiRun[], branches?: ReadonlySet<string>): CiRun[] {
   const latest = new Map<string, CiRun>();
   for (const run of runs) {
-    if (!run.branch || !branches.has(run.branch)) continue;
+    if (!run.branch || (branches && !branches.has(run.branch))) continue;
     const key = `${run.branch}\u0000${run.workflow}`;
     const seen = latest.get(key);
     if (!seen || run.created_at > seen.created_at || (run.created_at === seen.created_at && run.id > seen.id)) latest.set(key, run);
   }
-  return [...latest.values()].filter((r) => r.state === "failure" && !notified.has(r.id) && now - Date.parse(r.updated_at) <= recentMs).sort((a, b) => a.id - b.id);
+  return [...latest.values()];
+}
+
+/**
+ * 失敗を知らせる実行（純粋な関数）: 見張るブランチの、ワークフローごとのいちばん新しい実行（latestRunsByWorkflowBranch = 落ちたあと通ったものは知らせない）のうち、
+ * 終わって落ちていて、まだ知らせておらず、終わってから recentMs 以内のもの（Kickoff を入れた・見張りを入れたときに、ずっと前の失敗をまとめて知らせない）
+ */
+export function failuresToNotify(runs: CiRun[], branches: Set<string>, notified: Set<number>, now: number, recentMs: number): CiRun[] {
+  return latestRunsByWorkflowBranch(runs, branches)
+    .filter((r) => r.state === "failure" && !notified.has(r.id) && now - Date.parse(r.updated_at) <= recentMs)
+    .sort((a, b) => a.id - b.id);
 }
