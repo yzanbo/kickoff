@@ -1,7 +1,7 @@
 // 全 Docker の組み立て（純粋な関数）: コンテナの持ち主のプロジェクト（プロジェクトの一覧 buildDockerList と同じ前提）・
 // Mac 全体の数とポート・どのプロジェクトにも入らないコンテナ（Kickoff の外）・その操作のコマンド
 import type { DockerHostPort, DockerOutsideAction, DockerOutsideContainer, DockerProjectCount } from "@shared/docker/types";
-import { DOCKER_OUTSIDE_STARTABLE } from "@shared/docker/types";
+import { DOCKER_OUTSIDE_STARTABLE, DOCKER_OUTSIDE_STOPPABLE } from "@shared/docker/types";
 import { Invalid } from "@/foundation/core/errors";
 import { deepestWorkplace } from "@/foundation/core/workplace/worktrees";
 import { toContainer } from "./listing";
@@ -63,8 +63,8 @@ export function buildOverview(containers: readonly RawContainer[], places: reado
   };
 }
 
-/** 止める相手になる様子（一時停止・再起動中も止められる） */
-const isLive = (c: Pick<RawContainer, "state">) => c.state === "running" || c.state === "paused" || c.state === "restarting";
+/** 止める相手になる様子 */
+const isLive = (c: Pick<RawContainer, "state">) => DOCKER_OUTSIDE_STOPPABLE.includes(c.state);
 
 /**
  * Kickoff の外のコンテナの操作 → docker の引数の並び（流すのは compose のファイルのないルートのフォルダで）。起動は止まったものだけ（compose を通さずコンテナを起こす）。

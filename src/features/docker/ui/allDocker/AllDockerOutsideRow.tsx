@@ -1,7 +1,7 @@
 import "./AllDockerOutsideRow.css";
 import { Ellipsis, RotateCcw, ScrollText } from "lucide-react";
 import type { DockerOutsideActionBody, DockerOutsideContainer } from "@shared/docker/types";
-import { DOCKER_OUTSIDE_BUSY_LABELS } from "@shared/docker/types";
+import { DOCKER_OUTSIDE_BUSY_LABELS, DOCKER_OUTSIDE_STOPPABLE } from "@shared/docker/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
@@ -40,7 +40,7 @@ export function AllDockerOutsideRow({ container: c, logsOpen, act, onLogs }: { c
   };
   const origin = outsideOrigin(c);
   const mark = outsideMark(c);
-  const live = c.state === "running" || c.state === "paused" || c.state === "restarting";
+  const live = DOCKER_OUTSIDE_STOPPABLE.includes(c.state);
   // 行の主な操作（動いていれば停止、ほかは起動。押せる条件と理由は操作の表）
   const primary: OutsideActionId = live ? "stop" : "start";
 

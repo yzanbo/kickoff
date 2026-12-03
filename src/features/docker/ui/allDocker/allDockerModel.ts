@@ -1,6 +1,6 @@
 // 全 Docker の画面の計算（欄の並び・いちばん下の欄のプロジェクト・欄の開閉と開いたログの覚え方・Kickoff の外のコンテナの行の文と印・ログを渡す文の頭・片付けの確かめの文・数とポートの文。純粋）
 import type { DockerHostPort, DockerMark, DockerOutsideAction, DockerOutsideContainer, DockerOverview, DockerProjectCount } from "@shared/docker/types";
-import { DOCKER_MARK_LABELS } from "@shared/docker/types";
+import { DOCKER_MARK_LABELS, DOCKER_OUTSIDE_STOPPABLE } from "@shared/docker/types";
 import { COMMON_PROJECT_LABEL, isCommonProject, isUserProject, type ProjectKind } from "@shared/projects/kinds";
 import { isRecord } from "@shared/foundation/record";
 import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
@@ -143,7 +143,7 @@ export const outsidePorts = (c: Pick<DockerOutsideContainer, "ports">) => [...ne
 
 /** 片付けの確かめの文（どのプロジェクトにも入らないこと・データを消さないこと。動いていれば止めてから消すことも） */
 export function outsideRemoveMessage(c: Pick<DockerOutsideContainer, "name" | "state">): string {
-  const live = c.state === "running" || c.state === "paused" || c.state === "restarting";
+  const live = DOCKER_OUTSIDE_STOPPABLE.includes(c.state);
   return [
     `コンテナ「${c.name}」を消します${live ? "（動いているので、止めてから消します）" : ""}。`,
     "Kickoff のどのプロジェクトにも入らないコンテナです。ほかのアプリや道具が作ったものかもしれません。",

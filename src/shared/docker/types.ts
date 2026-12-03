@@ -251,6 +251,9 @@ export type DockerOutsideAction = (typeof DOCKER_OUTSIDE_ACTIONS)[number];
 /** Kickoff の外のコンテナを起動できる様子（止まった・作っただけ。一時停止中は docker start が断り、dead は起動し直せない。コアと画面で同じ決まり） */
 export const DOCKER_OUTSIDE_STARTABLE: readonly DockerContainerState[] = ["exited", "created"];
 
+/** Kickoff の外のコンテナを止められる様子（一時停止・再起動中も止められる。片付けはこの様子なら止めてから消す。コアと画面で同じ決まり） */
+export const DOCKER_OUTSIDE_STOPPABLE: readonly DockerContainerState[] = ["running", "paused", "restarting"];
+
 /** Kickoff の外のコンテナの操作中に出す文 */
 export const DOCKER_OUTSIDE_BUSY_LABELS: Record<DockerOutsideAction, string> = {
   start: "起動中…",

@@ -1,7 +1,7 @@
 // Docker の操作の表（純粋）: compose の見出し・サービスの行・使い捨てのコンテナの行・全 Docker の Kickoff の外のコンテナの行の操作を 1 つの表にし、
 // ボタン列と右クリックのメニューの両方がここから描く（押せる条件と理由はこの表の 1 か所）
 import type { DockerCompose, DockerContainer, DockerOutsideContainer, DockerServiceInfo } from "@shared/docker/types";
-import { DOCKER_DB_NO_PORT, DOCKER_OUTSIDE_STARTABLE } from "@shared/docker/types";
+import { DOCKER_DB_NO_PORT, DOCKER_OUTSIDE_STARTABLE, DOCKER_OUTSIDE_STOPPABLE } from "@shared/docker/types";
 
 export interface DockerActionSpec<Id extends string = string> {
   id: Id;
@@ -95,7 +95,7 @@ function outsideStartBlocked(c: Pick<DockerOutsideContainer, "state">): string |
 /** 全 Docker の Kickoff の外のコンテナの行の操作（操作の最中は全部押せない。起動は止まったものだけ、再起動は動いているときだけ、片付けは毎回確かめる） */
 export function outsideActions(c: Pick<DockerOutsideContainer, "state" | "operation">): DockerActionSpec<OutsideActionId>[] {
   const busy = c.operation !== null;
-  const live = c.state === "running" || c.state === "paused" || c.state === "restarting";
+  const live = DOCKER_OUTSIDE_STOPPABLE.includes(c.state);
   return [
     { id: "start", label: "起動", disabled: busy || !canStartOutside(c), title: outsideStartBlocked(c) },
     { id: "stop", label: "停止", disabled: busy || !live },
