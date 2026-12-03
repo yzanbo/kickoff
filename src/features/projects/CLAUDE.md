@@ -23,7 +23,7 @@
 - タグの絞り込み（`useProjectTagFilter`）は一覧・ショートカット・要対応の数・⌘⇧A に効く。
 - もうないプロジェクト（`missing`）は中身を出さない。
 - プロジェクトの画面は `projectViews` に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
-- 真ん中はボード・チャットだけ（`ProjectViewSwitch`）。ほかの画面は `openToolView` でツールパネルに開く（別ウィンドウならそこ）。並べ替えは `useToolBarOrder.ts`、置く辺は `toolPanelPosition`（全体で 1 つ）、出す辺は `toolPanelLayoutModel.ts`。
+- 中央はボード・チャットだけ（`ProjectViewSwitch`）。ほかは `openToolView` でツールパネルへ（別ウィンドウか `sideButtonAction` が window ならそこ）。並び `useToolBarOrder.ts`・置く辺 `toolPanelPosition`（全体で 1 つ）・出す辺 `toolPanelLayoutModel.ts`。
 - 見出しの行は隠せない（切り替えがある）。「寄せたときだけ表示」はドラッグ領域にしない。
 - 「全」の画面は `allViewContributions` で登録（⌘K・離れる前の確かめも）、`AllViewHost` で描く。
 - テスト: `core/*.test.ts`（API は `routes.*`）・`ui/**/*.test.ts`。
