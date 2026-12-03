@@ -18,6 +18,8 @@ export interface FinishFacts {
 export interface FinishOutcome extends FinishFacts {
   /** ゴミ箱の件の ID（フォルダごと入れた件。フォルダがすでになく、失うコミットもなければ null） */
   trashId: string | null;
+  /** フォルダごとゴミ箱に入れたか（フォルダがすでになかったら false = 入れたのは失うコミットの控えだけ） */
+  folderInTrash: boolean;
   /** Docker のデータ: 後片付けで消す / 組の名前を共有しているので残す / なし */
   docker: "removed" | "kept_shared" | "none";
   /** 後片付けで消すリモートのブランチ（「origin/feat-x」。消さなければ null。消せたかは後片付けの知らせとチャットのお知らせ） */
@@ -43,15 +45,20 @@ export function plannedText(facts: FinishFacts): string {
   return `${name} は${merged}${loss ? `${loss}は控えに入れてから消し、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。` : "失うものはありません。"}`;
 }
 
-/** 後始末の結果の文（AI に返す文とチャットのお知らせ。すぐの段の結果で、裏で続ける後片付けは「裏で…します」と書く） */
+/**
+ * 後始末の結果の文（AI に返す文とチャットのお知らせ。すぐの段の結果で、裏で続ける後片付けは「裏で…します」と書き、できたかは入れない）。
+ * フォルダはコミットしていない変更・無視しているファイルごとゴミ箱に入るので、失うものがなくても戻せることを書く
+ */
 export function finishedText(o: FinishOutcome): string {
   const name = o.branch ? `ワークツリー（ブランチ ${o.branch}）` : "ワークツリー";
   const loss = lossText(o);
   const lines: string[] = [];
   if (o.merged && !loss) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。`);
-  else if (o.merged) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。${loss}を控えに入れて消しました。${TRASH_KEEP_DAYS} 日間はゴミ箱から戻せます。`);
-  else if (loss) lines.push(`${name}を片付けました。${loss}を控えに入れて消しました。${TRASH_KEEP_DAYS} 日間はゴミ箱から戻せます。`);
+  else if (o.merged) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。${loss}を控えに入れて消しました。`);
+  else if (loss) lines.push(`${name}を片付けました。${loss}を控えに入れて消しました。`);
   else lines.push(`${name}を片付けました（失うものはありませんでした）。`);
+  if (o.folderInTrash) lines.push(`フォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。`);
+  else if (o.trashId) lines.push(`${TRASH_KEEP_DAYS} 日間はゴミ箱から戻せます。`);
   if (o.docker === "removed") lines.push("Docker のコンテナとデータ（ボリューム）も裏で消します（戻せません）。");
   if (o.docker === "kept_shared") lines.push("Docker の組の名前を本体などと共有しているので、Docker のデータは消さずに残しました。");
   if (o.remote) lines.push(`リモートのブランチ（${o.remote}）も裏で消します。`);

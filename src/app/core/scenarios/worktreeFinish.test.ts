@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { TRASH_KEEP_MS } from "@shared/trash/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo, bareRemote } from "@/foundation/core/testing/gitRepo";
@@ -123,11 +123,16 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   gitIn(wt)("push", "-q", "-u", "origin", "feat/gh");
   prFake.merged["feat/gh"] = { number: 12, url: "https://github.com/o/r/pull/12", head_sha: gitIn(wt)("rev-parse", "HEAD").trim() };
   const main = await mainChat(ctx);
+  const cleanups: (string | null)[] = [];
+  onTestFinished(ctx.bus.subscribe((e) => void (e.type === "worktree_cleanup" && e.path === wt && cleanups.push(e.window_id))));
   const text = await worktreeFinisher.finishFromChat(main, "feat/gh");
   assert.match(text, /取り込み済み（GitHub の PR #12）/);
   // リモートのブランチは後片付けで裏で消す（AI の答えには結果を入れない）
   assert.match(text, /リモートのブランチ（origin\/feat\/gh）も裏で消します/);
   await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/gh"]).toString().trim() === "");
+  // 頼んだ窓はないので、後片付けの知らせは window_id: null（画面はメインのウィンドウに出す）
+  await until(() => cleanups.length >= 2);
+  assert.ok(cleanups.every((id) => id === null));
   assert.deepEqual(store.trash.list(project.id).map((item) => item.label), ["ワークツリー feat/gh"]);
 
   // PR のあとに手元でコミットを足していたら取り込み済みにしない（控えに入れ、リモートのブランチは残す）
@@ -137,7 +142,7 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   prFake.merged["feat/more"] = { number: 13, url: "u", head_sha: gitIn(wt2)("rev-parse", "HEAD").trim() };
   gitIn(wt2)("commit", "-q", "--allow-empty", "-m", "2");
   const more = await worktreeFinisher.finishFromChat(main, "feat/more");
-  assert.match(more, /取り込んでいないコミット 2 個を控えに入れて消しました。3 日間はゴミ箱から戻せます。/);
+  assert.match(more, /取り込んでいないコミット 2 個を控えに入れて消しました。\nフォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、3 日間は Kickoff のゴミ箱から戻せます。/);
   assert.notEqual(execFileSync("git", ["ls-remote", "--heads", remote, "feat/more"]).toString().trim(), "");
   const item = store.trash.list(project.id).find((i) => i.label.startsWith("ワークツリー feat/more"))!;
   assert.equal(item.kind, "worktree");

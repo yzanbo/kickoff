@@ -209,7 +209,7 @@ export class WorktreeRemover {
     await events.changed();
     const steps = cleanupSteps(this.deps, { repo, composeNames: opts.downVolumes ? composeNames : [], remote: upstream, pullDir: opts.pullMain ? repo : null, copyTrashId });
     const cleanupId = this.deps.cleanups.start({ projectId: project.id, path: folder, branch: facts.branch, windowId: opts.windowId, byChatId: opts.byChatId, trashId: copyTrashId, steps });
-    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, docker, remote: upstream && `${upstream.remote}/${upstream.branch}`, chats: moved.length };
+    const outcome: FinishOutcome = { branch: facts.branch, changes: facts.changes, merged: facts.merged, unmerged: facts.unmerged, trashId, folderInTrash: !target.prunable, docker, remote: upstream && `${upstream.remote}/${upstream.branch}`, chats: moved.length };
     return { worktrees, outcome, text: finishedText(outcome), cleanupId };
   }
 }
