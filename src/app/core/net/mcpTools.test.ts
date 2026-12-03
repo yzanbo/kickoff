@@ -106,7 +106,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       writeProjectNoteToolGroup({ ...noteTools, notes: unused("notes") }),
       openFileToolGroup({ store, publish: (e) => core.bus.publish(e) }),
       openDiffToolGroup({ store, publish: (e) => core.bus.publish(e) }),
-      snippetToolGroup({ snippets: store.snippets, chatOf: (id) => store.chats.get(id) }),
+      snippetToolGroup({ chatOf: (id) => store.chats.get(id), projects: () => store.projects.list(), publish: (e) => core.bus.publish(e) }),
       openSqlToolGroup({ store, databases: createAiConnections((id) => store.dbConnections.list(id)), publish: (e) => core.bus.publish(e) }),
       terminalToolGroup({ store, terminals }),
       usageToolGroup(core.usage),

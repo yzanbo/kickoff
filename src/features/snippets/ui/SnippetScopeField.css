@@ -1,0 +1,44 @@
+/* ==== 定型文の使う範囲（SnippetScopeField。チェックの一覧・いま使うプロジェクト・選んでいないときの注意） ==== */
+@layer feature {
+  .snippet-scope-picker {
+    display: grid;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  /* 一覧は長くなるので高さを決めて中で送る（窓ごと伸ばさない） */
+
+  .snippet-scope-list {
+    display: grid;
+    gap: 8px;
+    max-height: 220px;
+    padding: 8px 10px;
+    overflow-y: auto;
+    background: var(--bg-sunken);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .snippet-scope-group {
+    display: grid;
+    gap: 2px;
+  }
+
+  .snippet-scope-group-title {
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+
+  .snippet-scope-choice {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .snippet-scope-used {
+    color: var(--text);
+  }
+
+  .snippet-scope-empty {
+    color: var(--warn);
+  }
+}

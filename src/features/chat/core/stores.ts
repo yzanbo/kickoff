@@ -37,7 +37,7 @@ export type ChatStores = ReturnType<typeof createChatStores>;
 
 /** 定型文に足す口（snippets の店。chat より上の機能なので形だけで受ける） */
 interface ChatSnippets {
-  create(input: { project_id: number | null; label: string | null; text: string }): { id: number };
+  create(input: { scope: { all_projects: boolean; project_ids: number[]; tags: string[] }; label: string | null; text: string }): { id: number };
 }
 
 /**

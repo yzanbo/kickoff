@@ -2,8 +2,8 @@ import "./SnippetManager.css";
 import { ArrowDown, ArrowUp, MessageSquareQuote, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { NewSnippetBody, Snippet } from "@shared/snippets/types";
-import { isActiveUserProject, isCommonProject, projectOwnerLabel } from "@shared/projects/kinds";
-import { moveBy, snippetLabel, snippetsFor } from "@shared/snippets/snippets";
+import { isCommonProject, projectOwnerLabel } from "@shared/projects/kinds";
+import { allProjectsScope, moveBy, projectScope, snippetLabel, snippetsFor } from "@shared/snippets/snippets";
 import { useAllSnippets } from "@/features/snippets/ui/store";
 import { useProjects } from "@/features/projects/ui";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -12,25 +12,34 @@ import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { confirmDeleteSnippet, createSnippet, reorderShown, updateSnippet } from "./snippetActions";
 import { SnippetForm } from "./SnippetForm";
-import { scopeLabel, snippetScopes } from "./snippetScopes";
+import { NO_SCOPE_LABEL, scopeLabel } from "./snippetScopes";
 import { newSnippetDraftKey } from "./snippetDraft";
+
+/** 一覧の範囲の札（すべては目立たせ、使うプロジェクトがないものは注意の色。切れても全部を乗せたときに出す） */
+function ScopeTag({ scope, label }: { scope: Snippet["scope"]; label: string }) {
+  const none = label === NO_SCOPE_LABEL;
+  return (
+    <span className={cx("manage-list-scope tag", scope.all_projects && "accent", none && "warn")} data-look="outline" title={label}>
+      {label}
+    </span>
+  );
+}
 
 /** 編集している行（新しく作るなら "new"） */
 export type SnippetEditing = number | "new" | null;
 
 /**
  * 定型文の一覧と編集（設定の「定型文」・プロジェクトの設定の「定型文」・チャット欄の帯の「定型文を管理」で同じ部品）。
- * 一覧は 1 つで、projectId を渡すとそのプロジェクト（共通も）で使うもの（すべてのプロジェクトのものと、そこだけのもの）を出し、範囲は 2 つから選ぶ。
- * null ならすべてを出し、範囲は すべてのプロジェクト・共通・各プロジェクトから選ぶ（snippetScopes）。↑↓ の並べ替えは、見えている中で隣と入れ替える（見えないものの位置は変えない）
+ * 一覧は 1 つで、projectId を渡すとそのプロジェクト（共通も）で使うもの（すべてのプロジェクト・そこを選んだもの・そこのタグを選んだもの）を出す。
+ * null ならすべてを出す。範囲の欄はどちらも同じ（SnippetScopeField）。↑↓ の並べ替えは、見えている中で隣と入れ替える（見えないものの位置は変えない）
  */
 export function SnippetManager({ projectId, initialEditing = null }: { projectId: number | null; initialEditing?: SnippetEditing }) {
   const all = useAllSnippets();
-  const { projects, projectName } = useProjects();
+  const { projects, projectsById } = useProjects();
   const [editing, setEditing] = useState<SnippetEditing>(initialEditing);
-  const shown = projectId === null ? all : snippetsFor(all, projectId);
+  const shown = projectId === null ? all : snippetsFor(all, { id: projectId, tags: projectsById.get(projectId)?.tags ?? [] });
   const commonId = projects.find(isCommonProject)?.id ?? null;
-  const scopes = snippetScopes(projectId, { commonId, projects: projects.filter(isActiveUserProject) });
-  const nameOf = (id: number) => projectName(id) || undefined;
+  const context = { projects, here: projectId };
   const move = (id: number, delta: number) =>
     reorderShown(
       moveBy(
@@ -48,7 +57,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
   const blank: NewSnippetBody = {
     label: null,
     text: "",
-    project_id: projectId,
+    scope: projectId === null ? allProjectsScope() : projectScope(projectId),
   };
   return (
     <div className="manage-list">
@@ -56,7 +65,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
         <span className="muted small">
           {projectId === null
             ? `すべての定型文 ${all.length} 件`
-            : `${projectOwnerLabel(projectId === commonId)}で使う定型文 ${shown.length} 件（すべてのプロジェクトのものを含む）`}
+            : `${projectOwnerLabel(projectId === commonId)}で使う定型文 ${shown.length} 件（すべてのプロジェクト・ほかのプロジェクトと一緒のものを含む）`}
         </span>
         <button type="button" className="btn" disabled={editing === "new"} onClick={() => setEditing("new")}>
           <Plus size={13} aria-hidden />
@@ -64,7 +73,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
         </button>
       </div>
       {editing === "new" && (
-        <SnippetForm draftKey={newSnippetDraftKey(projectId)} initial={blank} scopes={scopes} saveLabel="追加" onSave={(body) => save(null, body)} onCancel={() => setEditing(null)} />
+        <SnippetForm draftKey={newSnippetDraftKey(projectId)} initial={blank} projects={projects} here={projectId} saveLabel="追加" onSave={(body) => save(null, body)} onCancel={() => setEditing(null)} />
       )}
       {shown.length === 0 && editing !== "new" ? (
         <EmptyState
@@ -84,7 +93,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
           {shown.map((s, i) =>
             editing === s.id ? (
               <li key={s.id}>
-                <SnippetForm draftKey={String(s.id)} initial={s} scopes={scopes} saveLabel="保存" onSave={(body) => save(s, body)} onCancel={() => setEditing(null)} />
+                <SnippetForm draftKey={String(s.id)} initial={s} projects={projects} here={projectId} saveLabel="保存" onSave={(body) => save(s, body)} onCancel={() => setEditing(null)} />
               </li>
             ) : (
               <li key={s.id} className="manage-list-row" onDoubleClick={() => setEditing(s.id)}>
@@ -95,7 +104,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
                 <div className="manage-list-body">
                   <div className="manage-list-title">
                     <span className="manage-list-name">{snippetLabel(s)}</span>
-                    <span className={cx("manage-list-scope tag", s.project_id === null && "accent")} data-look="outline">{scopeLabel(s, { commonId, here: projectId, nameOf })}</span>
+                    <ScopeTag scope={s.scope} label={scopeLabel(s.scope, context)} />
                   </div>
                   <p className="manage-list-text">{s.text}</p>
                 </div>
