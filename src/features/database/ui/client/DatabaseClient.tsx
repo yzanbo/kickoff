@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { DbConnection } from "@shared/database/types";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { useNarrowerThan } from "@/foundation/ui/hooks/useNarrowerThan";
 import { cx } from "@/foundation/ui/lib/cx";
 import { hasAppModifier } from "@/foundation/ui/lib/keys";
 import { closeTab, keepTab } from "@/features/database/ui/tabList";
@@ -26,7 +25,8 @@ import { DbInsideList, DbList } from "./DbList";
 import { DbTabPages } from "./DbTabPage";
 import { canCloseDbTab } from "./dbTabClose";
 import { insideAfterShown, insideAfterTab } from "./insideModel";
-import { DB_MAIN_KEEP, dbNarrowWidth } from "./narrowModel";
+import { DB_MAIN_KEEP, dbClientLayout } from "./narrowModel";
+import { useDbClientLayout } from "./useDbClientLayout";
 import { dbSurfaceKey, type DbSurface } from "@/features/database/ui/state/surface";
 import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { treeKey } from "@/features/database/ui/tree/treeKeys";
@@ -59,9 +59,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
   const [mainOnly, setMainOnly] = useState<ReadonlySet<number>>(new Set());
   const menu = useContextMenu<DbConnection>();
   const width = useDragSize({ setting: storage.settings.listWidth, min: 180, keep: DB_MAIN_KEEP });
-  // 狭い所では左の一覧を自動で隠す（重ねて出し、右にパンくず。テーブルの表示の切り替えはアイコンだけ・行の詳細は下に重ねる）
-  const narrowWidth = dbNarrowWidth(surface, width.size);
-  const { ref: root, narrow } = useNarrowerThan<HTMLDivElement>(narrowWidth);
+  // 狭い所では左の一覧を自動で隠し（overlayList。重ねて出し、右にパンくず）、中身を狭い形にする（compact。テーブルの表示の切り替えはアイコンだけ・行の詳細は下に重ねる）
+  const { ref: root, overlayList, compact } = useDbClientLayout(surface.kind, width.size);
   const [overlay, setOverlay] = useState(false);
   const tabs = useTabs({
     keys: state.tabs.map((t) => t.key),
@@ -80,8 +79,8 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
   const focusConnection = (connectionId: number) => {
     const open = readSetting(storage.settings.treeOpen(surfaceKey));
     if (!open.includes(treeKey.connection(connectionId))) writeSetting(storage.settings.treeOpen(surfaceKey), [...open, treeKey.connection(connectionId)]);
-    // 描いたばかり（預けた頼み）だと narrow がまだ測れていないので、その場で幅を測る
-    if ((root.current?.clientWidth ?? Infinity) < narrowWidth) setOverlay(true);
+    // 描いたばかり（預けた頼み）だと並べ方がまだ測れていないので、その場で幅を測る
+    if (dbClientLayout(surface.kind, root.current?.clientWidth ?? 0, width.size).overlayList) setOverlay(true);
     else setHidden(false);
   };
 
@@ -109,7 +108,7 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
     projectId,
     surfaceKey,
     unsavedSurface,
-    narrow,
+    narrow: compact,
     worktreeOf: (id) => (mainOnly.has(id) ? null : worktree),
     openMain: (id) => setMainOnly((s) => new Set([...s, id])),
     openTable: (c, path, name, object, filter, preview) => {
@@ -177,13 +176,13 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
   };
 
   const active = state.tabs.find((t) => t.key === state.active) ?? null;
-  const listShown = narrow ? overlay : !hidden;
+  const listShown = overlayList ? overlay : !hidden;
 
   return (
     <DbClientContext.Provider value={actions}>
       <div
         ref={root}
-        className={cx("db-client tool-frame", narrow && "narrow")}
+        className={cx("db-client tool-frame", compact && "narrow")}
         // ⌘⇧O: テーブル・列を探す（ピントがこの DB クライアントの中にあるとき）
         onKeyDown={(e) => {
           if (hasAppModifier(e) && e.shiftKey && !e.altKey && e.code === "KeyO" && findIn.length > 0) {
@@ -197,10 +196,10 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
             connection={insideConnection}
             loaded={Boolean(connections.data)}
             error={connections.error}
-            narrow={narrow}
+            narrow={overlayList}
             width={width}
             onFind={() => setDialog({ kind: "find" })}
-            onHide={() => (narrow ? setOverlay(false) : setHidden(true))}
+            onHide={() => (overlayList ? setOverlay(false) : setHidden(true))}
           />
         )}
         {listShown && inside === undefined && (
@@ -209,13 +208,13 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
             connections={list}
             loaded={Boolean(connections.data)}
             error={connections.error}
-            narrow={narrow}
+            narrow={overlayList}
             width={width}
             onAdd={() => setDialog({ kind: "edit", connection: null })}
             onImport={() => setDialog({ kind: "import", preselect: null })}
             onCopy={() => setDialog({ kind: "copy" })}
             onFind={() => setDialog({ kind: "find" })}
-            onHide={() => (narrow ? setOverlay(false) : setHidden(true))}
+            onHide={() => (overlayList ? setOverlay(false) : setHidden(true))}
             onConnectionMenu={(e, c) => menu.open(e, c)}
           />
         )}
@@ -225,13 +224,13 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
             state={state}
             connectionOf={(id) => byId.get(id)}
             surfaceKey={surfaceKey}
-            start={!listShown && <IconButton icon={PanelLeftOpen} label={inside === undefined ? "接続の一覧を表示" : "テーブルの一覧を表示"} onClick={() => (narrow ? setOverlay(true) : setHidden(false))} />}
+            start={!listShown && <IconButton icon={PanelLeftOpen} label={inside === undefined ? "接続の一覧を表示" : "テーブルの一覧を表示"} onClick={() => (overlayList ? setOverlay(true) : setHidden(false))} />}
             // 右の欄では「別ウィンドウで開く」（ほかのタブの中身と同じく右端）
             end={<PopOutTabButton />}
             onPin={(key) => update((s) => keepTab(s, key))}
             onClose={(t) => void closeDbTab(t)}
           />
-          {active && <DbBreadcrumb tab={active} connection={byId.get(active.connection_id)} narrow={narrow} onOverlay={() => setOverlay(true)} />}
+          {active && <DbBreadcrumb tab={active} connection={byId.get(active.connection_id)} narrow={overlayList} onOverlay={() => setOverlay(true)} />}
           <div className="db-tab-body">
             <DbTabPages tabs={tabs} state={state} connectionOf={(id) => byId.get(id)} update={update} note={(path, onRenamed) => <SideNote projectId={projectId} area="notes" path={path} chatId={null} sidebarButton onRenamed={onRenamed} />} />
             {!active && connections.data && inside !== undefined && (

@@ -1,17 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { DB_MAIN_KEEP, dbNarrowWidth } from "./narrowModel";
+import { DB_MAIN_KEEP, dbClientLayout } from "./narrowModel";
 
-test("dbNarrowWidth: 右サイドバー・チャットの右の欄・別ウィンドウは一覧の幅によらず 720", () => {
-  assert.equal(dbNarrowWidth({ kind: "side", projectId: 1 }, 260), 720);
-  assert.equal(dbNarrowWidth({ kind: "window", projectId: 1 }, 400), 720);
-  assert.equal(dbNarrowWidth({ kind: "chat", chatId: 3 }, 260), 720);
+test("dbClientLayout: 右サイドバー・チャットの右の欄・別ウィンドウは 720px 未満で一覧を重ね、中身も狭い形にする（一覧の幅によらない）", () => {
+  for (const kind of ["side", "window", "chat"] as const) {
+    assert.deepEqual(dbClientLayout(kind, 714, 260), { overlayList: true, compact: true });
+    assert.deepEqual(dbClientLayout(kind, 720, 400), { overlayList: false, compact: false });
+  }
 });
 
-test("dbNarrowWidth: 全 DB の右は、左の一覧のいまの幅の横に中身の幅が残らないときだけ狭い扱い（714px なら既定の一覧の幅で並べる）", () => {
-  const all = { kind: "all", projectId: 1 } as const;
-  assert.equal(dbNarrowWidth(all, 260), 260 + DB_MAIN_KEEP);
-  assert.ok(714 >= dbNarrowWidth(all, 260));
+test("dbClientLayout: 全 DB の右は、左の一覧のいまの幅の横に中身の幅が残らないときだけ一覧を重ねる（中身の狭い形は 720px 未満のまま）", () => {
+  const all = "all";
+  // 714px なら既定の一覧の幅（260）で並べる
+  assert.deepEqual(dbClientLayout(all, 714, 260), { overlayList: false, compact: true });
+  assert.deepEqual(dbClientLayout(all, 260 + DB_MAIN_KEEP - 1, 260), { overlayList: true, compact: true });
   // 一覧を広げていれば、そのぶん早く重ねる
-  assert.ok(714 < dbNarrowWidth(all, 400));
+  assert.deepEqual(dbClientLayout(all, 714, 400), { overlayList: true, compact: true });
+  assert.deepEqual(dbClientLayout(all, 900, 260), { overlayList: false, compact: false });
+});
+
+test("dbClientLayout: まだ測れていない・隠れて幅 0 のときは広いとみなす", () => {
+  assert.deepEqual(dbClientLayout("all", 0, 260), { overlayList: false, compact: false });
+  assert.deepEqual(dbClientLayout("side", 0, 260), { overlayList: false, compact: false });
 });
