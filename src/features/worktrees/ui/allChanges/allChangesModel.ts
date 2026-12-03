@@ -8,13 +8,16 @@ export const ALL_CHANGES_FOLD_PLACE = "allChanges";
 export const CHANGE_COUNT_KINDS = ["changes", "unpushed", "only_here"] as const;
 export type ChangeCountKind = (typeof CHANGE_COUNT_KINDS)[number];
 
-/** 数の札の名前（札は「名前 数」。短いので説明は CHANGE_COUNT_TIPS） */
-export const CHANGE_COUNT_LABELS: Record<ChangeCountKind, string> = { changes: "変更", unpushed: "未プッシュ", only_here: "ここだけ" };
+/**
+ * 数の札の名前（札は「名前 数」。短いので説明は CHANGE_COUNT_TIPS）。only_here は数えるもの（このブランチにしかないコミット）でなく、
+ * 消したときに起きること（ワークツリーを消すときの確かめ WorktreeRemovalInfo と同じ数）で呼ぶ
+ */
+export const CHANGE_COUNT_LABELS: Record<ChangeCountKind, string> = { changes: "変更", unpushed: "未プッシュ", only_here: "消すと失う" };
 
 export const CHANGE_COUNT_TIPS: Record<ChangeCountKind, string> = {
   changes: "コミットしていない変更のあるファイル",
   unpushed: "どのリモートにもないコミット",
-  only_here: "このブランチにしかない（ほかのブランチにもリモートにもない）コミット。ブランチも消すとなくなる",
+  only_here: "ワークツリーをブランチごと消すと失うコミット（このブランチにしかなく、ほかのブランチにもリモートにもない）",
 };
 
 /**

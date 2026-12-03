@@ -11,7 +11,7 @@ import { chatTitle, openChat } from "@/features/chat/ui";
 import { CHANGE_COUNT_TIPS, countParts, isSelectedWorkplace, shownCounts, type ChangeCountKind } from "./allChangesModel";
 import type { AllChangesPageState } from "./useAllChangesPage";
 
-/** 数の札の並び（変更・未プッシュ・ここだけ。0 のものは出さない。説明は乗せたとき） */
+/** 数の札の並び（変更・未プッシュ・消すと失う。0 のものは出さない。説明は乗せたとき） */
 export function CountTags({ counts }: { counts: Record<ChangeCountKind, number> }) {
   const parts = countParts(counts);
   if (parts.length === 0) return null;

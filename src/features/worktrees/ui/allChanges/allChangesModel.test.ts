@@ -25,10 +25,10 @@ test("shownCounts: リモートがなければプッシュの数を出さず、�
   assert.deepEqual(shownCounts(place(null, { unpushed: 2, only_here: 30 })), { changes: 0, unpushed: 2, only_here: 0 });
 });
 
-test("countParts: 0 の数は出さず、変更・未プッシュ・ここだけの順", () => {
+test("countParts: 0 の数は出さず、変更・未プッシュ・消すと失うの順", () => {
   assert.deepEqual(
     countParts({ only_here: 1, changes: 3, unpushed: 0 }).map((p) => p.text),
-    ["変更 3", "ここだけ 1"],
+    ["変更 3", "消すと失う 1"],
   );
   assert.deepEqual(countParts({ changes: 0, unpushed: 0, only_here: 0 }), []);
 });

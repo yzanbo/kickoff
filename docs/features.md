@@ -639,7 +639,7 @@
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す | worktrees | M |
 | CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
-| CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・ここだけ）を並べる | worktrees | T:routes.allChanges,allChangesModel |
+| CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 
 ### 実行環境
 | ID | 機能 | 持ち主 | 確かめ方 |

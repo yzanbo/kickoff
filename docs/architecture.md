@@ -263,7 +263,7 @@ scripts/  docs/       道具と文書
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 後者はどのプロジェクトにも入らないコンテナ |
 | ワークツリーの実行環境 | `WorktreeEnv` | ポートの番号など |
-| 未プッシュ / ここだけ | `CHANGE_COUNT_LABELS` | 全変更の数。リモートにない / このブランチだけのコミット |
+| 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
 | 版 / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | 版・ビルド番号（コミットの数）・短い SHA。install-app で作った版は手元ビルド |
