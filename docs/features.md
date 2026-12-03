@@ -303,7 +303,7 @@
 ### 選択
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| RUN-008 | モデル・推論の深さを選ぶ | ai | M |
+| RUN-008 | モデル・推論の深さを選び、実際の値を出す | ai | T:turnEffort,M |
 | RUN-009 | 権限モード・ファストモードを選ぶ | ai | M |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
 | RUN-011 | チャットの途中で AI を替えて会話を続ける | providerSwitch | T:core/providerSwitch |
@@ -326,7 +326,7 @@
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
 | RUN-022 | 止まった作業を再開するか確かめる | conversation | M |
-| RUN-063 | 書きかけ（回答待ち・子チャット・ノート・長い文の欄・書き直し・スマホ）とキャレットを、画面を離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
+| RUN-063 | 書きかけ（回答待ち・子チャット・ノート・長い文の欄・書き直し・スマホ）とキャレットを、離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
 
 ### 送信待ち
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -963,8 +963,8 @@
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
 | SET-021 | Dock の隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
-| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にする） | notifications | T:pinstageBadges,M |
-| SET-034 | メニューバーの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
+| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空に） | notifications | T:pinstageBadges,M |
+| SET-034 | メニューバーの点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -977,10 +977,10 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-029 | 設定とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
+| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
 | SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ帯でダウンロードのページへ導き、版が変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 

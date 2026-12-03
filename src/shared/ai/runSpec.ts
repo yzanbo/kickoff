@@ -175,27 +175,29 @@ export function runSpecItems(spec: RunSpec, parent: RunSpec | null): RunSpecItem
   });
 }
 
-/** 予定の深さに添える説明（乗せたときの文。実際の値には何も添えない） */
-const PLANNED_NOTE = "（予定。送ったときの値で、まだ実際の値が届いていません）";
+/** 予定の深さに添える説明（乗せたときの文。実際の値には何も添えない。作業中の行も同じ文） */
+export const PLANNED_EFFORT_NOTE = "（予定。送ったときの値で、まだ実際の値が届いていません）";
 
 const UNKNOWN = "分からない（記録にない）";
 const TIP_HEADS: Record<Exclude<RunSpecKey, "fast">, string> = { provider: "AI", model: "モデル", effort: "推論の深さ", mode: "モード" };
 
-/** 乗せたときの文（全部を文字で 1 行ずつ。既定の値には「既定」、親と違う項目には親の値、分からない項目は「分からない」） */
-export function runSpecTip(spec: RunSpec, parent: RunSpec | null): string {
-  const presetNote = (key: RunSpecKey) => {
+/** 乗せたときの文の 1 行（既定の値には「既定」、予定の深さには説明、親と違う項目には親の値、分からない項目は「分からない」） */
+export function runSpecTipLine(spec: RunSpec, parent: RunSpec | null, key: Exclude<RunSpecKey, "fast">): string {
+  const presetNote = () => {
     if (key === "model" && spec.model?.preset) return "（既定）";
-    if (key === "effort" && spec.effort?.source === "planned") return PLANNED_NOTE;
+    if (key === "effort" && spec.effort?.source === "planned") return PLANNED_EFFORT_NOTE;
     if (key === "effort" && spec.effort?.preset) return "（既定）";
     if (key === "mode" && spec.mode?.preset) return "（親と同じ）";
     return "";
   };
-  const parentNote = (key: RunSpecKey) => (parent && differs(spec, parent, key) ? `（親は ${textOf(parent, key) ?? "オフ"}）` : "");
-  const lines = (["provider", "model", "effort", "mode"] as const).flatMap((key) => {
-    if (key === "effort" && spec.noEffort) return [];
-    const text = textOf(spec, key);
-    return [`${TIP_HEADS[key]}: ${text === null ? UNKNOWN : `${text}${presetNote(key)}${parentNote(key)}`}`];
-  });
+  const parentNote = () => (parent && differs(spec, parent, key) ? `（親は ${textOf(parent, key) ?? "オフ"}）` : "");
+  const text = textOf(spec, key);
+  return `${TIP_HEADS[key]}: ${text === null ? UNKNOWN : `${text}${presetNote()}${parentNote()}`}`;
+}
+
+/** 乗せたときの文（全部を文字で 1 行ずつ。runSpecTipLine） */
+export function runSpecTip(spec: RunSpec, parent: RunSpec | null): string {
+  const lines = (["provider", "model", "effort", "mode"] as const).flatMap((key) => (key === "effort" && spec.noEffort ? [] : [runSpecTipLine(spec, parent, key)]));
   // ファストは、できる AI のときだけ言う
   if (providerCan(spec.provider, "fast_mode")) lines.push(`Fast: ${spec.fast ? "オン" : "オフ"}${parent && differs(spec, parent, "fast") ? `（親は ${parent.fast ? "オン" : "オフ"}）` : ""}`);
   return lines.join("\n");

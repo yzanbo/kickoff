@@ -15,6 +15,8 @@ export const colors = {
   border: "#363d40",
   text: "#e6e8e9",
   muted: "#9aa3a7",
+  /** 薄い文字（muted をパソコンの薄く出す 0.55 と同じだけ透かす。入れ子の Text は opacity が効かないので色で薄くする） */
+  faint: "#9aa3a78c",
   accent: "#4aa3df",
   ok: "#4cbb7f",
   ng: "#e0655f",

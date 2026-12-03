@@ -32,7 +32,7 @@ export function ChildChatCard({ view, onOpen }: { view: ChildCardView; onOpen: (
       {!view.folded && view.spec.length > 0 && (
         <Text style={[ui.muted, { fontSize: 11 }]} numberOfLines={1}>
           {view.spec.map((item, i) => (
-            <Text key={item.key} style={item.differs ? { color: colors.text, fontWeight: "700" } : undefined}>
+            <Text key={item.key} style={specItemStyle(item)}>
               {i > 0 ? " · " : ""}
               {item.text}
             </Text>
@@ -68,4 +68,9 @@ export function ChildCallBand({ calls, onOpen }: { calls: readonly ChildCall<App
       </Text>
     </Pressable>
   );
+}
+
+/** バッジの項目の見た目（パソコンと同じ: 親と違う・予定と違う実際の深さは太字、実際の深さがまだ届いていない予定は薄く） */
+function specItemStyle(item: ChildCardView["spec"][number]) {
+  return [item.differs && { color: colors.text, fontWeight: "700" as const }, item.changed && { fontWeight: "700" as const }, item.planned && { color: colors.faint }];
 }

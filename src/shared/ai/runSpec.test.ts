@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
-import { chatRunSpec, findModel, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
+import { PLANNED_EFFORT_NOTE, chatRunSpec, findModel, runSpecItems, runSpecTip, subagentRunSpec, type RunSpecSource } from "./runSpec";
 
 /** チャットの選択（既定は Claude・指定なし・毎回確認） */
 const makeChat = (_id: number, patch: Partial<RunSpecSource> = {}): RunSpecSource => ({ provider: "claude", model: null, effort: null, permission_mode: "default", fast_mode: false, ...patch });
@@ -75,13 +75,12 @@ test("サブエージェントの札: モデルは実際に動いたもの（な
   assert.match(runSpecTip(unknown, null), /モデル: 分からない（記録にない）\n推論の深さ: 分からない（記録にない）/);
 });
 
-const PLANNED = "（予定。送ったときの値で、まだ実際の値が届いていません）";
 
 test("実際の深さ: 作業の深さ turn があれば、実際の値が届くまでは予定を薄く出し、届いたら実際の値（予定と違えば目立たせる）", () => {
   const chat = makeChat(1, { model: "opus", effort: "high" });
   const planned = chatRunSpec(chat, null, CLAUDE, { actual: null, planned: "high" });
   assert.deepEqual(texts(runSpecItems(planned, null)), ["provider=Claude Code", "model=Opus 5.5", "effort=High~", "mode=毎回確認"]);
-  assert.match(runSpecTip(planned, null), new RegExp(`推論の深さ: High${PLANNED}`));
+  assert.match(runSpecTip(planned, null), new RegExp(`推論の深さ: High${PLANNED_EFFORT_NOTE}`));
   const same = chatRunSpec(chat, null, CLAUDE, { actual: "high", planned: "high" });
   assert.deepEqual(texts(runSpecItems(same, null)).at(2), "effort=High");
   // 実際の値には説明を添えない

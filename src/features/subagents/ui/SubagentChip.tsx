@@ -1,8 +1,9 @@
+import "./SubagentChip.css";
 import { Bot } from "lucide-react";
-import { useMemo } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ModelOption } from "@shared/ai/types";
-import { EFFORT_LABELS, type EffortLevel } from "@shared/settings/types";
+import { runSpecItems, runSpecTipLine, subagentRunSpec } from "@shared/ai/runSpec";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { subagentState, type SubagentState } from "@shared/chat/subagentState";
 import { confirm } from "@/foundation/ui/kit/ask";
@@ -84,9 +85,9 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
     const meta = [
       s.subagentType ?? "general-purpose",
       modelDisplayName(models, s.model ?? chat.model),
-      s.model ? null : chat.effort ? EFFORT_LABELS[chat.effort as EffortLevel] : null,
+      effortNote(s, chat, models),
       s.tokens !== undefined ? `${formatTokens(s.tokens)} tokens` : null,
-    ].filter(Boolean);
+    ].filter((part): part is NonNullable<typeof part> => Boolean(part));
     return {
       key: s.key,
       name: s.description,
@@ -100,7 +101,12 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
       ),
       meta: (
         <>
-          {meta.join(" · ")}
+          {meta.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && " · "}
+              {part}
+            </Fragment>
+          ))}
           <SubagentStatusText entry={s} prefix=" · " />
           {s.status === "running" && s.lastTool && <span> · {s.lastTool}</span>}
           {s.status === "running" && <ActivityNote entry={s} />}
@@ -171,4 +177,19 @@ export function ActivityNote({ entry }: { entry: SubagentEntry }) {
   const text = activityText(activity, entry.pendingTool);
   if (!text) return null;
   return <span className={activity.level === "stalled" ? "activity-stalled" : undefined}> · {text}</span>;
+}
+
+/**
+ * 行の推論の深さ（カードのバッジと同じ決め方 subagentRunSpec。実際の値が届くまでは予定を薄く、予定と違えば太字。
+ * 乗せると、予定かどうかを文字で出す）。分からなければ null
+ */
+function effortNote(entry: SubagentEntry, chat: Chat, models: ModelOption[]): ReactNode {
+  const spec = subagentRunSpec(entry, chat, models);
+  const item = runSpecItems(spec, null).find((i) => i.key === "effort");
+  if (!item) return null;
+  return (
+    <span className={item.planned ? "subagent-effort planned" : item.changed ? "subagent-effort changed" : "subagent-effort"} title={runSpecTipLine(spec, null, "effort")}>
+      {item.text}
+    </span>
+  );
 }

@@ -72,3 +72,22 @@ test("作業中の札に AI・モデル・推論・権限・Fast の指定を出
     assert.ok(fallback.includes(text), text);
   }
 });
+
+test("実際の深さ: この作業の記録 effort があれば、実際の値（なければ予定）を出し、予定は薄く・予定と違う実際の値は太字にする", () => {
+  const chat = makeChat(1, { provider: "claude", model: "opus", effort: "high", turn_started_at: start });
+  const oldPlan = makeEvent(1, "effort", { level: "low", planned: true }, { created_at: before });
+  const oldActual = makeEvent(2, "effort", { level: "low" }, { created_at: before });
+  const plan = makeEvent(3, "effort", { level: "high", planned: true }, { created_at: after });
+  const sub = makeEvent(4, "effort", { level: "max", agent_id: "a1" }, { created_at: after });
+  const actual = makeEvent(5, "effort", { level: "medium" }, { created_at: after });
+  // 前の作業の記録は数えず、この作業の予定だけなら予定
+  const planned = workingExecutionOf(chat, [oldPlan, oldActual, plan, sub]);
+  assert.deepEqual([planned.effort, planned.effortSource], ["high", "planned"]);
+  const ran = workingExecutionOf(chat, [oldPlan, oldActual, plan, sub, actual]);
+  assert.deepEqual([ran.effort, ran.effortSource, ran.effortPlanned], ["medium", "actual", "high"]);
+  // 記録 effort がまだない（作業の始めの前）なら、送った選択（出どころは付けない）
+  assert.equal(workingExecutionOf(chat, [oldPlan, oldActual]).effortSource, undefined);
+  const render = (execution: ReturnType<typeof workingExecutionOf>) => renderToStaticMarkup(createElement(WorkingExecutionBadges, { execution, model: "Opus" }));
+  assert.match(render(planned), /class="working-execution-item planned" title="推論の深さ: High（予定。送ったときの値で、まだ実際の値が届いていません）">推論: High/);
+  assert.match(render(ran), /class="working-execution-item changed" title="推論の深さ: Medium">推論: Medium/);
+});

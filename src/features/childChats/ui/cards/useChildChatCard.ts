@@ -52,7 +52,7 @@ export function useChildChatCard(chat: Chat, parentId: number) {
     title: chatTitle(chat.title),
     line: cardLineOf({ state, approval, card, error: chat.error, describeTool: (name, input) => toolText().describeTool(name, input) }),
     action: cardActionOf(state, card, archived),
-    spec: chatRunSpec(chat, card?.runtime ?? null, models),
+    spec: chatRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null),
     parentSpec: parent ? chatRunSpec(parent, null, parentModels) : null,
     // 作業中は「始めた時刻〜 · かかっている時間」、待っている・終わったものは最後に動いてからの時間（どのくらい放っておいたか）
     time: running ? `${formatClock(startedAt)}〜 · ${formatDuration(Math.max(0, Date.now() - Date.parse(startedAt)))}` : relativeTime(lastAt),

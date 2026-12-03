@@ -52,7 +52,7 @@ export interface ChildCardView {
   state: AgentState;
   /** 状態の文（アーカイブした・親へ渡し終えたものは、その文） */
   stateLabel: string;
-  /** 動かし方の札（AI・モデル・エフォート・モード。分かるものだけ。親と違う項目は differs） */
+  /** 動かし方のバッジ（AI・モデル・推論の深さ・モード。分かるものだけ。親と違う項目は differs、深さの予定は planned、予定と違う実際の値は changed） */
   spec: RunSpecItem[];
   /** 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し。label は頭の札） */
   line: { label: string; text: string } | null;
@@ -70,7 +70,7 @@ export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard |
     title: chat.title || UNTITLED_CHAT_TITLE,
     state,
     stateLabel: archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : STATE_LOOKS[state].label,
-    spec: runSpecItems(chatRunSpec(chat, card?.runtime ?? null, []), parent ? chatRunSpec(parent, null, []) : null),
+    spec: runSpecItems(chatRunSpec(chat, card?.runtime ?? null, [], card?.effort ?? null), parent ? chatRunSpec(parent, null, []) : null),
     line: folded || !line ? null : { label: CARD_LINE_LABELS[line.kind], text: line.text },
     folded,
   };
