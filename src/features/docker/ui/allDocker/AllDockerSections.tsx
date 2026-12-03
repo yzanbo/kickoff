@@ -99,7 +99,7 @@ export function RestSectionBody({ t, projects, counts }: { t: AllDockerPageState
   return projects.map((p) => {
     const count = projectCountText(counts.get(p.id));
     return (
-      <section key={p.id} className="all-docker-rest" aria-label={p.name}>
+      <section key={p.id} aria-label={p.name}>
         <div className="all-docker-rest-head small">
           <AllViewOwner project={p} />
           {count && <span className="muted">{count}</span>}
