@@ -1,7 +1,7 @@
 import "./DrawioDiagram.css";
 import { useState } from "react";
 import { DRAWIO_FRAME_PATH } from "@shared/foundation/drawioFrame";
-import { cx } from "@/foundation/ui/lib/cx";
+import { RenderFrameView } from "@/foundation/ui/kit/RenderFrameView";
 import { useAppliedTheme } from "@/foundation/ui/theme/useAppliedTheme";
 import { useDrawioFrame } from "./useDrawioFrame";
 
@@ -25,11 +25,16 @@ function DrawioFrame({ xml, dark, title }: { xml: string; dark: boolean; title: 
   if (state.status === "failed") {
     return <p className="muted small drawio-message">draw.io の図を表示できませんでした（{state.message}）。元の XML は表示の切り替えで見られます。</p>;
   }
-  const loading = state.status === "loading";
   return (
-    <div className="drawio-diagram">
-      <iframe ref={frameRef} className={cx("drawio-frame", loading && "is-loading")} src={DRAWIO_FRAME_PATH} sandbox="allow-scripts" referrerPolicy="no-referrer" title={title} onLoad={onLoad} />
-      {loading && <p className="muted small drawio-message drawio-loading">図の準備中…</p>}
-    </div>
+    <RenderFrameView
+      frameRef={frameRef}
+      onLoad={onLoad}
+      loading={state.status === "loading"}
+      src={DRAWIO_FRAME_PATH}
+      title={title}
+      loadingText="図の準備中…"
+      className="drawio-diagram"
+      messageClassName="drawio-message"
+    />
   );
 }

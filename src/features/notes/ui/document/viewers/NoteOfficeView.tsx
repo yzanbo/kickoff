@@ -1,5 +1,5 @@
 import { OFFICE_FRAME_PATH, type OfficeFrameKind } from "@shared/notes/officeFrame";
-import { cx } from "@/foundation/ui/lib/cx";
+import { RenderFrameView } from "@/foundation/ui/kit/RenderFrameView";
 import { officeHandOffMessage } from "./noteOfficeModel";
 import { NoteQuickLookGuide } from "./NoteQuickLookGuide";
 import { useOfficeFrame } from "./useOfficeFrame";
@@ -13,19 +13,15 @@ import { useOfficeFrame } from "./useOfficeFrame";
 export default function NoteOfficeView({ kind, url, name, file }: { kind: OfficeFrameKind; url: string; name: string; file: string }) {
   const { frameRef, state, onLoad } = useOfficeFrame(kind, url);
   if (state.status === "failed" || state.status === "tooLarge") return <NoteQuickLookGuide file={file} name={name} message={officeHandOffMessage(kind, state)} />;
-  const loading = state.status === "loading";
   return (
-    <div className="note-office">
-      <iframe
-        ref={frameRef}
-        className={cx("note-office-frame", loading && "is-loading")}
-        src={OFFICE_FRAME_PATH}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-        title={name}
-        onLoad={onLoad}
-      />
-      {loading && <p className="muted small note-message note-office-loading">表示の準備中…</p>}
-    </div>
+    <RenderFrameView
+      frameRef={frameRef}
+      onLoad={onLoad}
+      loading={state.status === "loading"}
+      src={OFFICE_FRAME_PATH}
+      title={name}
+      loadingText="表示の準備中…"
+      messageClassName="note-message"
+    />
   );
 }
