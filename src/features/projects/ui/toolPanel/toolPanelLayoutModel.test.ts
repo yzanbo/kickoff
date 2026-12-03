@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { isSidePosition, shownToolPanelPosition, toolPanelAxis, toolPanelPositionNote, toolPanelResizeEdge } from "./toolPanelLayoutModel";
+import { isSidePosition, shownToolPanelPosition, toolBarFlow, toolPanelAxis, toolPanelPositionNote, toolPanelResizeEdge } from "./toolPanelLayoutModel";
 
 test("狭い窓では、左右に置いていても下に出し、上下はそのまま出す", () => {
   assert.equal(shownToolPanelPosition("right", true), "bottom");
@@ -20,6 +20,13 @@ test("左右は幅、上下は高さを変える", () => {
   assert.equal(toolPanelAxis("left"), "x");
   assert.equal(toolPanelAxis("top"), "y");
   assert.equal(toolPanelAxis("bottom"), "y");
+});
+
+test("ツールバーのアイコンは、左右に置けば縦、上下に置けば横に並べる（ツールパネルの大きさを変える向きとは逆）", () => {
+  assert.equal(toolBarFlow("right"), "y");
+  assert.equal(toolBarFlow("left"), "y");
+  assert.equal(toolBarFlow("top"), "x");
+  assert.equal(toolBarFlow("bottom"), "x");
 });
 
 test("つまみはチャットパネルとの境目の端に置く", () => {

@@ -22,6 +22,11 @@ export function toolPanelAxis(position: ToolPanelPosition): "x" | "y" {
   return isSidePosition(position) ? "x" : "y";
 }
 
+/** ツールバーのアイコンが並ぶ向き（左右に置けば縦 = y、上下に置けば横 = x。ツールパネルの大きさを変える向きとは逆） */
+export function toolBarFlow(position: ToolPanelPosition): "x" | "y" {
+  return isSidePosition(position) ? "y" : "x";
+}
+
 /**
  * ツールパネルの大きさを変えるつまみが、欄のどちらの端か（チャットパネルとの境目。useDragSize の edge）:
  * 右・下に置けば左・上の端（start）、左・上に置けば右・下の端（end）

@@ -18,7 +18,7 @@ import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
-import { toolPanelAxis } from "./toolPanelLayoutModel";
+import { toolBarFlow } from "./toolPanelLayoutModel";
 
 /**
  * ツールバーの並べ替えの全体のまとまり（ツールパネルに置ける画面。共通でも絞らない）と、ツールバーのまとまり（そこからこのプロジェクトで出せる画面だけ）、
@@ -117,11 +117,11 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
  */
 export function ToolBar({ projectId, position, open, held = false, inWindow = false }: { projectId: number; position: ToolPanelPosition; open: boolean; held?: boolean; inWindow?: boolean }) {
   const groups = useToolBarGroups(useIsCommonProject(projectId));
-  const axis = toolPanelAxis(position);
-  const order = useToolBarOrder(axis, groups.toolBar, groups.all);
+  const flow = toolBarFlow(position);
+  const order = useToolBarOrder(flow, groups.toolBar, groups.all);
   const tipSide = TIP_SIDES[position];
   // まとまりのつまみ（⋮⋮）は並ぶ向きに沿って寝かせる（縦に並べば横向き、横に並べば縦向き）
-  const Grip = axis === "y" ? GripHorizontal : GripVertical;
+  const Grip = flow === "y" ? GripHorizontal : GripVertical;
   const view = useToolView(projectId);
   const project = useProjects().projectsById.get(projectId);
   // 数（変更のあるファイルの数）は、ツールパネルのコードの画面が見ている作業場所のもの
@@ -175,7 +175,7 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     <nav className={cx("tool-bar", inWindow && "in-window")} data-position={position} aria-label="ツールパネルの中身" onContextMenu={(e) => menu.open(e, null)}>
       {/* 信号機ボタン・右上の開閉と同じ行だけをウィンドウのドラッグ領域にする（ほかはドラッグ領域にしない。macOS ではドラッグ領域の右クリックがページに届かず、空きのメニューが開かないため） */}
       <div className="tool-bar-titlebar" aria-hidden />
-      <div className="tool-bar-items" role="tablist" aria-orientation={axis === "y" ? "vertical" : "horizontal"}>
+      <div className="tool-bar-items" role="tablist" aria-orientation={flow === "y" ? "vertical" : "horizontal"}>
         {/* ツールパネルだけの中身（ブラウザ）は、並べ替えずにいつも先頭 */}
         {groups.own.map((v) => (
           <div key={v.id} className="tool-bar-group" aria-label={v.label}>
