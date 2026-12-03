@@ -3,8 +3,8 @@ import { ArrowDown, ArrowUp, MessageSquareQuote, Pencil, Plus, Trash2 } from "lu
 import { useState } from "react";
 import type { NewSnippetBody, Snippet } from "@shared/snippets/types";
 import { isCommonProject, projectOwnerLabel } from "@shared/projects/kinds";
-import { allProjectsScope, moveBy, projectScope, snippetLabel, snippetsFor } from "@shared/snippets/snippets";
-import { useAllSnippets } from "@/features/snippets/ui/store";
+import { allProjectsScope, moveBy, projectScope, snippetLabel } from "@shared/snippets/snippets";
+import { useAllSnippets, useProjectSnippets } from "@/features/snippets/ui/store";
 import { useProjects } from "@/features/projects/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { reportFailure } from "@/foundation/ui/kit/ask";
@@ -35,9 +35,9 @@ export type SnippetEditing = number | "new" | null;
  */
 export function SnippetManager({ projectId, initialEditing = null }: { projectId: number | null; initialEditing?: SnippetEditing }) {
   const all = useAllSnippets();
-  const { projects, projectsById } = useProjects();
+  const shown = useProjectSnippets(projectId);
+  const { projects } = useProjects();
   const [editing, setEditing] = useState<SnippetEditing>(initialEditing);
-  const shown = projectId === null ? all : snippetsFor(all, { id: projectId, tags: projectsById.get(projectId)?.tags ?? [] });
   const commonId = projects.find(isCommonProject)?.id ?? null;
   const context = { projects, here: projectId };
   const move = (id: number, delta: number) =>

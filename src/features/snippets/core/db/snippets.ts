@@ -21,6 +21,9 @@ interface StoredScope {
   tags: string[];
 }
 
+/** 範囲の行がない定型文の範囲（すべてのプロジェクトのもの） */
+const noStoredScope = (): StoredScope => ({ project_ids: [], tags: [] });
+
 /**
  * 定型文（snippets の表と範囲の snippet_scopes の表）。一覧は 1 つで、1 件ずつ使う範囲を持つ。
  * 並び順 position はすべての定型文で 1 つの並び（新しいものは最後）。
@@ -44,13 +47,13 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
     const out = new Map<number, StoredScope>();
     for (const r of list) {
       let s = out.get(r.snippet_id);
-      if (!s) out.set(r.snippet_id, (s = { project_ids: [], tags: [] }));
+      if (!s) out.set(r.snippet_id, (s = noStoredScope()));
       if (r.project_id !== null) s.project_ids.push(r.project_id);
       else if (r.tag !== null) s.tags.push(r.tag);
     }
     return out;
   };
-  const scopesOf = (id: number): StoredScope => group(selectScopesOf.all(id) as unknown as ScopeRow[]).get(id) ?? { project_ids: [], tags: [] };
+  const scopesOf = (id: number): StoredScope => group(selectScopesOf.all(id) as unknown as ScopeRow[]).get(id) ?? noStoredScope();
 
   /** 行と範囲の行から定型文にする（ゴミ箱のプロジェクトを範囲から除く）。範囲のプロジェクトがみなゴミ箱にあるなら null = 一覧に出さない */
   const toSnippet = (row: SnippetRow, stored: StoredScope, trashed: Set<number>): Snippet | null => {
@@ -59,6 +62,12 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
     if (!all_projects && stored.tags.length === 0 && stored.project_ids.length > 0 && project_ids.length === 0) return null;
     const scope: SnippetScope = { all_projects, project_ids: all_projects ? [] : project_ids, tags: all_projects ? [] : stored.tags };
     return { ...rest, scope };
+  };
+  /** ゴミ箱を見ずに定型文にする（ゴミ箱のプロジェクトを除かないので、いつも定型文になる） */
+  const toStoredSnippet = (row: SnippetRow): Snippet => {
+    const { all_projects, ...rest } = row;
+    const stored = scopesOf(row.id);
+    return { ...rest, scope: all_projects ? { all_projects, project_ids: [], tags: [] } : { all_projects, ...stored } };
   };
   /** 一覧に出すものなら知らせる（出さないものは null） */
   const publish = (row: SnippetRow): Snippet | null => {
@@ -75,12 +84,12 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
     } finally {
       quiet = false;
     }
-    return publish(row) ?? toSnippet(row, scopesOf(row.id), new Set())!;
+    return publish(row) ?? toStoredSnippet(row);
   };
   /** 範囲の行を書き直す（ゴミ箱のプロジェクトの行は、送られた範囲になくても残す） */
   const writeScope = (id: number, scope: SnippetScope) => {
     const trashed = trashedProjects();
-    const keep = scopesOf(id).project_ids.filter((p) => trashed.has(p) && !scope.all_projects);
+    const keep = scope.all_projects ? [] : scopesOf(id).project_ids.filter((p) => trashed.has(p));
     deleteScopes.run(id);
     if (scope.all_projects) return;
     for (const p of [...new Set([...scope.project_ids, ...keep])]) insertScope.run(id, p, null);
@@ -94,7 +103,7 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
   const list = (): Snippet[] => {
     const trashed = trashedProjects();
     const scopes = group(selectScopes.all() as unknown as ScopeRow[]);
-    return rows.list().flatMap((r) => toSnippet(r, scopes.get(r.id) ?? { project_ids: [], tags: [] }, trashed) ?? []);
+    return rows.list().flatMap((r) => toSnippet(r, scopes.get(r.id) ?? noStoredScope(), trashed) ?? []);
   };
   return {
     get,

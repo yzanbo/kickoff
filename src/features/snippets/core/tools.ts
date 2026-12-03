@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { SNIPPET_LABEL_MAX, SNIPPET_SCOPE_MAX, SNIPPET_TEXT_MAX, type SnippetScope } from "@shared/snippets/types";
-import { allProjectsScope, normalizeScope, projectScope } from "@shared/snippets/snippets";
+import { allProjectsScope, isScopeEmpty, normalizeScope, projectScope } from "@shared/snippets/snippets";
 import { COMMON_PROJECT_LABEL, isCommonProject } from "@shared/projects/kinds";
 import { MAX_TAG_LENGTH } from "@shared/projects/tags";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -59,7 +59,7 @@ export function snippetToolGroup(d: { chatOf: (chatId: number) => Chat | undefin
           if (input.all_projects && (input.projects?.length || input.tags?.length)) throw new Error("all_projects を true にしたときは、projects・tags を渡さないでください");
           const projectIds = resolveProjects(input.projects ?? [], d.projects());
           const picked: SnippetScope = normalizeScope({ all_projects: false, project_ids: projectIds, tags: input.tags ?? [] });
-          const scope = input.all_projects ? allProjectsScope() : picked.project_ids.length + picked.tags.length > 0 ? picked : projectScope(self.project_id);
+          const scope = input.all_projects ? allProjectsScope() : isScopeEmpty(picked) ? projectScope(self.project_id) : picked;
           d.publish({ type: "snippet_form", request: { project_id: self.project_id, label, text, scope } });
           return `定型文「${label ?? text.split("\n")[0]}」を、定型文の窓の新しい編集欄に入れて開くよう、画面に頼みました（まだ保存していません。名前・本文・使う範囲を確かめて「追加」を押すのは利用者です）。`;
         },
