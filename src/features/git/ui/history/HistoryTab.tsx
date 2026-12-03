@@ -60,7 +60,7 @@ export function HistoryTab({
   const stashMenu = useContextMenu<string>();
   const ops = useHistoryOps({ projectId, worktree, git, log, branch: branchActions, stash: stashActions, worktreeActions });
   // コミットの行・詳細の見出し・変わったファイルの右クリック（右クリックした行を選び、メニューの相手を目で分かるようにする）
-  const commitActions = useCommitMenuActions({ projectId, log, git, branch: branchActions });
+  const commitActions = useCommitMenuActions({ projectId, folder: ops.folder, log, git, branch: branchActions });
   const commitMenu = useContextMenu<GitCommit>();
   const fileMenu = useContextMenu<CommitFileTarget>();
   const { projectName } = useProjects();

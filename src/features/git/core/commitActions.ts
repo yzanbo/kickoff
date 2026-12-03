@@ -1,13 +1,11 @@
 // コミットの操作（履歴のコミット・コミットのファイルの右クリック）: チェリーピック・リバート・リセット・ファイルを戻す。表は branches.ts の BRANCH_ACTIONS に広げる
-import type { GitBranchAction } from "@shared/git/types";
+import type { GitCommitAction } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { gitOperation } from "./status";
 import { assertNoOperation, assertRefName, DONE, local, runStoppable, type BranchActionRunner } from "./actionKit";
 import { assertCommitHash, parentsOf } from "./history";
-
-type CommitActionKind = Extract<GitBranchAction["action"], "cherry_pick" | "revert" | "reset" | "restore_files">;
 
 /**
  * チェリーピック・リバート（途中の操作の間は断る）。マージのコミットは 1 つ目の親を本筋として扱う（-m 1。プルで取り込んだマージを打ち消すときの、いちばんよくある使い方）。
@@ -47,7 +45,7 @@ async function restoreFiles(repo: string, ref: string | null, paths: string[]): 
 }
 
 /** コミットの操作の表（BRANCH_ACTIONS に広げる。送るのは同じ POST …/git/branch-action） */
-export const COMMIT_ACTIONS: { [A in CommitActionKind]: BranchActionRunner<A> } = {
+export const COMMIT_ACTIONS: { [A in GitCommitAction["action"]]: BranchActionRunner<A> } = {
   cherry_pick: (repo, a) => pickOrRevert(repo, "cherry-pick", a.hash),
   revert: (repo, a) => pickOrRevert(repo, "revert", a.hash),
   // いまのブランチ（ブランチから外れていれば HEAD）を to へ動かす。途中の操作の間は断る（マージの途中を消してしまうため）

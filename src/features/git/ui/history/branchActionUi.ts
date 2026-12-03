@@ -5,7 +5,8 @@ import { alert, confirm, prompt } from "@/foundation/ui/kit/ask";
 import { COMMIT_ACTION_UI } from "./commitActionUi";
 
 type BranchActionKind = GitBranchAction["action"];
-type BodyOf<K extends BranchActionKind> = Extract<GitBranchAction, { action: K }>;
+/** 操作 K の送るもの（コミットの操作の表 commitActionUi.ts も使う） */
+export type BodyOf<K extends BranchActionKind> = Extract<GitBranchAction, { action: K }>;
 
 /** 確かめに使う、いまの様子 */
 export interface BranchActionContext {

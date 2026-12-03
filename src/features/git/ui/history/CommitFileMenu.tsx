@@ -44,14 +44,9 @@ export function CommitFileMenu({ at, target, actions, onClose }: { at: Placement
             このファイルのパッチをコピー
           </MenuItem>,
         ],
+        // いまないファイルは外のアプリで開けないので、パスのコピーだけにする
+        [actions.root && <PathMenuItems key="paths" root={actions.root} paths={[file.path]} external={exists} />],
       ])}
-      {actions.root && (
-        <>
-          <div className="menu-separator" role="separator" />
-          {/* いまないファイルは外のアプリで開けないので、パスのコピーだけにする */}
-          <PathMenuItems root={actions.root} paths={[file.path]} external={exists} />
-        </>
-      )}
     </PopupMenu>
   );
 }

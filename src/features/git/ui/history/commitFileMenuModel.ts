@@ -14,29 +14,24 @@ export function restoreRequest(commit: Pick<GitCommit, "hash" | "parents">, file
   return { ref: target === "commit" ? commit.hash : (commit.parents[0] ?? null), paths: pathsOf(file) };
 }
 
-/** ファイルを戻す前の確かめの見出しと本文（何が起きるかを、変更の種類ごとに） */
-export function restoreConfirm(commit: Pick<GitCommit, "hash">, file: GitFileChange, target: RestoreTarget): { title: string; message: string; confirmLabel: string } {
-  const short = shortHash(commit.hash);
+/** 戻すと作業場所で何が起きるか（変更の種類ごと。消える・戻るファイルを名前で書く） */
+function restoreEffect(short: string, file: GitFileChange, target: RestoreTarget): string {
   const name = `「${file.path}」`;
-  const old = file.old_path ? `「${file.old_path}」` : "";
-  let what: string;
+  const old = `「${file.old_path ?? ""}」`;
   if (target === "commit") {
-    what =
-      file.kind === "D"
-        ? `${short} で消したファイルなので、作業場所の${name}を消します。`
-        : file.kind === "R"
-          ? `${name}を ${short} のときの中身にします（名前を変える前の${old}は消します）。`
-          : `作業場所の${name}を、${short} のときの中身にします。`;
-  } else {
-    what =
-      file.kind === "A"
-        ? `${short} で足したファイルなので、作業場所の${name}を消します。`
-        : file.kind === "R"
-          ? `名前の変更を取り消し、${old}を ${short} の前の中身で戻します（${name}は消します）。`
-          : file.kind === "D"
-            ? `${short} で消した${name}を、消す前の中身で戻します。`
-            : `作業場所の${name}を ${short} の前の中身にして、このコミットでの変更を取り消します。`;
+    if (file.kind === "D") return `${short} で消したファイルなので、作業場所の${name}を消します。`;
+    if (file.kind === "R") return `${name}を ${short} のときの中身にします（名前を変える前の${old}は消します）。`;
+    return `作業場所の${name}を、${short} のときの中身にします。`;
   }
+  if (file.kind === "A") return `${short} で足したファイルなので、作業場所の${name}を消します。`;
+  if (file.kind === "R") return `名前の変更を取り消し、${old}を ${short} の前の中身で戻します（${name}は消します）。`;
+  if (file.kind === "D") return `${short} で消した${name}を、消す前の中身で戻します。`;
+  return `作業場所の${name}を ${short} の前の中身にして、このコミットでの変更を取り消します。`;
+}
+
+/** ファイルを戻す前の確かめの見出しと本文 */
+export function restoreConfirm(commit: Pick<GitCommit, "hash">, file: GitFileChange, target: RestoreTarget): { title: string; message: string; confirmLabel: string } {
+  const what = restoreEffect(shortHash(commit.hash), file, target);
   return {
     title: target === "commit" ? `「${baseName(file.path)}」をこのコミットの版に戻す` : `「${baseName(file.path)}」のこの変更を取り消す`,
     message: `${what}\n\n戻した中身はステージに入ります。いまの中身のコミットしていない変更は失われます。`,

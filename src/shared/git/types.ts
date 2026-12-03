@@ -182,6 +182,9 @@ export type GitBranchAction =
   | { action: "reset"; to: string; mode: GitResetMode }
   | { action: "restore_files"; ref: string | null; paths: string[] };
 
+/** コミットの操作（コアの表は commitActions.ts、画面の確かめの表は commitActionUi.ts。どちらもブランチの操作の表に広げる） */
+export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" }>;
+
 /** コミットを含むブランチ・リモートのブランチ・タグの名前（GET /git/commits/:hash/contains） */
 export interface GitCommitContains {
   branches: string[];

@@ -6,8 +6,8 @@ import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import type { GitStatusController } from "@/features/git/ui/useGitStatus";
 import { gitApi } from "@/features/git/ui/api";
-import { useProjects } from "@/features/projects/ui";
 import type { BranchActions } from "./useBranchActions";
+import type { PreparedBranchAction } from "./branchActionUi";
 import type { GitLogController } from "./useGitLog";
 import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
 import { containsText, shortHash, type CommitMenuState } from "./commitMenuModel";
@@ -23,9 +23,21 @@ const copy = (text: string) => void navigator.clipboard.writeText(text);
  * チェックアウト・作る・取り込む・チェリーピック・リバート・リセットはブランチの操作と同じ確かめの表（BRANCH_ACTION_UI）を通して送り、
  * 終わったら Git の状態と履歴を取り直す（衝突したら変更で解くか取りやめるかを選ぶのも同じ）
  */
-export function useCommitMenuActions({ projectId, log, git, branch }: { projectId: number; log: GitLogController; git: GitStatusController; branch: BranchActions }) {
+export function useCommitMenuActions({
+  projectId,
+  folder,
+  log,
+  git,
+  branch,
+}: {
+  projectId: number;
+  /** 見ている作業場所のフォルダ（帯の操作 useHistoryOps と同じもの。パスのコピー・外のアプリの起点で、コミットのファイルはこのフォルダから見たパス） */
+  folder: string | null;
+  log: GitLogController;
+  git: GitStatusController;
+  branch: BranchActions;
+}) {
   const target = useWorkplace(projectId);
-  const { projectsById } = useProjects();
   const link = useLinkOpener();
   const github = useProjectGitHub(projectId);
   const status = git.status?.repo ? git.status : undefined;
@@ -35,13 +47,11 @@ export function useCommitMenuActions({ projectId, log, git, branch }: { projectI
     return { params: { ...input.params, hash }, query: input.query };
   };
   /** コミットを相手にした表の操作（相手の見せ方は短い番号） */
-  const performOn = (kind: "checkout_detached" | "create_branch" | "create_tag" | "merge" | "rebase" | "cherry_pick" | "revert" | "reset") => (hash: string) =>
-    void branch.perform(kind, hash, shortHash(hash));
+  const performOn = (kind: PreparedBranchAction) => (hash: string) => void branch.perform(kind, hash, shortHash(hash));
 
   return {
     state,
-    /** パスのコピー・外のアプリの起点（見ている作業場所のフォルダ。コミットのファイルはこのフォルダから見たパス） */
-    root: target.worktree ?? projectsById.get(projectId)?.repo_path ?? null,
+    root: folder,
     githubUrl: (hash: string) => githubCommitUrl(github, hash),
     openGitHub: (hash: string) => {
       const url = githubCommitUrl(github, hash);

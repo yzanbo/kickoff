@@ -14,9 +14,8 @@ const LOG_FORMAT = "%H%x00%P%x00%an%x00%ae%x00%aI%x00%D%x00%s%x1e";
 const HASH_RE = /^[0-9a-f]{4,64}$/i;
 
 /** コミットの番号の形か確かめる（オプション・範囲の指定と取り違えない） */
-export function assertCommitHash(hash: string): string {
+export function assertCommitHash(hash: string): void {
   if (!HASH_RE.test(hash)) throw new Invalid("コミットの指定が正しくありません");
-  return hash;
 }
 
 /** git log の 1 件（LOG_FORMAT の並び）を読む */
