@@ -2,7 +2,7 @@ import { BrowserWindow, screen, type Rectangle } from "electron";
 import type { IpcArgs, IpcGroup, IpcMethodOf, IpcSpec } from "@shared/foundation/ipc";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { createAppWindow, mainWindow, showMainWindow } from "./window";
-import { screenAreaFor, snapshotOf, windowBounds } from "./windowBounds";
+import { screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./windowBounds";
 import { rememberBounds } from "./windowBoundsStore";
 import { fitRect, fitSize, placeIn, type Placement } from "./windowPlacement";
 
@@ -166,8 +166,7 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
     if (pane) store.setPane(route, rememberBounds(store.pane(route), snapshotOf(win)));
     else store.setPopout(rememberBounds(store.popout(), snapshotOf(win)));
   };
-  win.on("moved", remember);
-  win.on("resized", remember);
+  trackWindowBounds(win, remember);
   win.on("close", () => {
     remember();
     windowBounds().flush();

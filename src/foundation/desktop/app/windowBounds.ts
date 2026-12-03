@@ -10,6 +10,8 @@ import { displayAreaFor, type Rect } from "./windowPlacement";
 const FILE = "window-bounds.json";
 
 let store: WindowBoundsStore | undefined;
+/** 開いている窓ごとの「いまの様子を覚える」手（終了の前に呼び直す） */
+const rememberers = new Set<() => void>();
 
 /** 覚えている窓の位置と大きさ（最初に使うときにファイルから読む。userData を決めたあと = 起動の準備のあとに使う） */
 export function windowBounds(): WindowBoundsStore {
@@ -35,9 +37,22 @@ export function windowBounds(): WindowBoundsStore {
   return store;
 }
 
-/** 終了の片付けに入った: 覚えた様子を書き切り、隠す・閉じるで変わった様子は覚えない（まだ窓を開いていなければ何もしない） */
+/**
+ * 窓の様子を覚える手を登録し、動かし終えた・大きさを変え終えたときに呼ぶ（閉じたら外す）。
+ * macOS の resized は手で変え終えたときだけ来て、プログラムや OS の並べ替えで変わったときは来ないので、終了の前にも呼び直す
+ */
+export function trackWindowBounds(win: BrowserWindow, remember: () => void) {
+  rememberers.add(remember);
+  win.on("moved", remember);
+  win.on("resized", remember);
+  win.once("closed", () => rememberers.delete(remember));
+}
+
+/** 終了の片付けに入った: 開いている窓のいまの様子を覚え直して書き切り、隠す・閉じるで変わった様子は覚えない（まだ窓を開いていなければ何もしない） */
 export function finishWindowBounds() {
-  store?.finish();
+  if (!store) return;
+  for (const remember of rememberers) remember();
+  store.finish();
 }
 
 /** 覚えた位置の窓を開く画面の作業領域（いちばん重なる画面、どこにも重ならなければいちばん近い画面） */

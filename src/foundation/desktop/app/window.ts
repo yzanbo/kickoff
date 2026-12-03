@@ -5,7 +5,7 @@ import { denyNewWindows, guardAppNavigation } from "./windowGuard";
 import { watchWindowLoad } from "./startupLog";
 import { watchRendererHang } from "./hangWatch";
 import { markMain } from "@/foundation/desktop/app/bootRecorder";
-import { finishWindowBounds, screenAreaFor, snapshotOf, windowBounds } from "./windowBounds";
+import { finishWindowBounds, screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./windowBounds";
 import { rememberMain } from "./windowBoundsStore";
 import { centerIn, placeIn } from "./windowPlacement";
 
@@ -104,8 +104,7 @@ function trackMainBounds(win: BrowserWindow) {
   const remember = () => {
     if (!win.isDestroyed()) windowBounds().setMain(rememberMain(windowBounds().main(), snapshotOf(win)));
   };
-  win.on("moved", remember);
-  win.on("resized", remember);
+  trackWindowBounds(win, remember);
   win.on("maximize", remember);
   win.on("unmaximize", remember);
   win.on("enter-full-screen", remember);
@@ -123,7 +122,7 @@ function trackMainBounds(win: BrowserWindow) {
  */
 export function hideWindowsForQuit() {
   quitting = true;
-  // 隠す前に窓の位置と大きさを書き切る（隠す・終わるで変わる様子は覚えず、終える前の様子で次に開く）
+  // 隠す前に窓のいまの位置と大きさを読み直して書き切る（隠す・終わるで変わる様子は覚えず、終える前の様子で次に開く）
   finishWindowBounds();
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.hide();
 }
