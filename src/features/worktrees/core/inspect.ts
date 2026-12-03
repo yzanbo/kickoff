@@ -21,7 +21,7 @@ export interface WorktreeFacts extends FinishFacts {
 }
 
 /**
- * 消す前の確かめ（コミットしていない変更・取り込み済みか・取り込んでいないコミット）。断るためでなく、何を控えに入れたか・取り込み済みかを伝えるため。
+ * 消す前の確かめ（コミットしていない変更・取り込み済みか・取り込んでいないコミット）。変更があれば force でだけ消し、失うもの（ゴミ箱の件の名前・答えの文）と取り込み済みかを伝えるため。
  * 取り込み済み = ブランチの先が本体のブランチに含まれている、または mergeChecks の PR がマージ済みで、PR の最後のコミットが手元の先と同じか祖先（squash・rebase でマージしても見分けられる）
  */
 export async function inspectWorktree(project: Project, worktree: GitWorktree, list: GitWorktree[], mergeChecks: readonly MergeCheck[]): Promise<WorktreeFacts> {

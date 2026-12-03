@@ -10,8 +10,8 @@ import type { FinishOptions, WorktreeRemover } from "./remove";
 import { plannedText } from "./report";
 
 /**
- * AI の後始末の消し方（消し方は 1 つ。失うものは控えに入れて消す。Docker のデータも・取り込み済みならリモートのブランチも。確認を出さないので、
- * 開いている内蔵ターミナルは画面の確認でチェックを入れたままのときと同じく止める）。
+ * AI の後始末の消し方（消し方は 1 つ。コミットしていない変更があってもフォルダごとゴミ箱へ移し、取り込んでいないコミットは控えに入れてブランチも消す。
+ * Docker のデータも・取り込み済みならリモートのブランチも。確認を出さないので、開いている内蔵ターミナルは画面の確認でチェックを入れたままのときと同じく止める）。
  * 頼んだ窓はないので、後片付けの知らせはメインのウィンドウに出す（windowId: null）
  */
 const AI_FINISH: Omit<FinishOptions, "byChatId"> = { force: true, deleteBranch: true, downVolumes: true, dropDbConnections: false, deleteMergedRemote: true, closeTerminals: true, pullMain: false, windowId: null };

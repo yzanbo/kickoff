@@ -156,7 +156,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     // 終わるときは動いている後片付けを待つ（上限まで。打ち切ったら、できなかった段を表に残す）
     lingering: { count: () => cleanups.count(), settle: () => cleanups.settle().then(() => undefined) },
     // 前の終了で打ち切った・落ちた外付けからの写しの続き
-    start: () => resumeTrashCopies({ trashBin: deps.trash, cleanups, envs, workplace: k.workplace, pull: deps.git.pull }),
+    start: () => resumeTrashCopies(deps.trash, cleanups),
     stop: () => {
       stopUnwatch();
       headWatch.close();

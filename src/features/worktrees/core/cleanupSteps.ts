@@ -46,6 +46,9 @@ export interface CleanupNeeds {
   copyTrashId: string | null;
 }
 
+/** 外付けの隠しフォルダにあるゴミ箱の件を Mac 内のゴミ箱へ写す段 */
+const trashCopyStep = (trashBin: TrashApi, id: string): CleanupStepRun => ({ step: "trash_copy", run: (progress) => copyIntoTrash(trashBin, id, progress) });
+
 /** 後片付けの段（WORKTREE_CLEANUP_STEPS の順。時間のかかる写しは最後） */
 export function cleanupSteps(deps: CleanupStepDeps, needs: CleanupNeeds): CleanupStepRun[] {
   const steps: CleanupStepRun[] = [];
@@ -72,8 +75,7 @@ export function cleanupSteps(deps: CleanupStepDeps, needs: CleanupNeeds): Cleanu
   }
   const { pullDir } = needs;
   if (pullDir) steps.push({ step: "pull", run: () => deps.pull(pullDir) });
-  const { copyTrashId } = needs;
-  if (copyTrashId) steps.push({ step: "trash_copy", run: (progress) => copyIntoTrash(deps.trashBin, copyTrashId, progress) });
+  if (needs.copyTrashId) steps.push(trashCopyStep(deps.trashBin, needs.copyTrashId));
   return steps;
 }
 
@@ -81,11 +83,10 @@ export function cleanupSteps(deps: CleanupStepDeps, needs: CleanupNeeds): Cleanu
  * まだ外付けの隠しフォルダにあるゴミ箱の件を、後片付けとして写し直す（起動したとき。終了の上限で打ち切った・落ちた写しの続き。手元のファイルを写すだけで、
  * あとから続けても危なくないため）。写すのに失敗して残した件も試し直す（外付けをつなぎ直していれば写せる）
  */
-export function resumeTrashCopies(deps: CleanupStepDeps & { cleanups: Pick<WorktreeCleanups, "start"> }): void {
-  for (const item of deps.trashBin.items.ofKind("worktree")) {
+export function resumeTrashCopies(trashBin: TrashApi, cleanups: Pick<WorktreeCleanups, "start">): void {
+  for (const item of trashBin.items.ofKind("worktree")) {
     const details = item.details as WorktreeTrashDetails;
     if (item.project_id === null || !item.origin || !awaitingCopy(details)) continue;
-    const steps = cleanupSteps(deps, { repo: item.origin, composeNames: [], remote: null, pullDir: null, copyTrashId: item.id });
-    deps.cleanups.start({ projectId: item.project_id, path: item.origin, branch: details.branch, windowId: null, byChatId: null, trashId: item.id, steps });
+    cleanups.start({ projectId: item.project_id, path: item.origin, branch: details.branch, windowId: null, byChatId: null, trashId: item.id, steps: [trashCopyStep(trashBin, item.id)] });
   }
 }

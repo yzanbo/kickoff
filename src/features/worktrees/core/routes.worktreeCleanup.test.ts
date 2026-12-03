@@ -135,7 +135,7 @@ test("外付けの隠しフォルダにある件は、後片付けで Mac 内の
   await until(() => ctx.worktreeCleanups.count() === 0);
   // 起動したときの写しの続き
   const seen = cleanupEvents(ctx);
-  resumeTrashCopies({ trashBin: ctx.trashBin, cleanups: ctx.worktreeCleanups, envs: ctx.worktreeEnvs, workplace: ctx.k.workplace, pull: async () => {} });
+  resumeTrashCopies(ctx.trashBin, ctx.worktreeCleanups);
   await until(() => seen.some((e) => e.state === "done"));
   const ratios = seen.flatMap((e) => (e.state === "progress" && e.progress !== null ? [e.progress] : []));
   assert.deepEqual([ratios[0], ratios.at(-1)], [0, 1]);
