@@ -1,12 +1,10 @@
 /*
  * ツールバー（ToolBar.tsx。VS Code のアクティビティバーと同じ形）。アイコン・まとまり・つまみ・並べ替えの線・数もここ。
- * 画面の右端の 4 列目に、ツールパネルを閉じていても置く。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域（.tool-bar-titlebar）のまま空け、アイコンはその下から。
+ * ツールパネルと同じ辺（data-position）に、ツールパネルを閉じていても置く（画面の格子 layout.css の .main-column の名前の付いた列・行）。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域（.tool-bar-titlebar）のまま空け、アイコンはその下から。
  * 地は画面の地（--bg）。ツールパネルの中身とは境目の線だけで分ける
  */
 @layer feature {
   .tool-bar {
-    grid-column: 4;
-    grid-row: 1;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -28,6 +26,13 @@
      */
     margin-left: -5px;
     background: var(--bg);
+  }
+
+  /* 右: 窓の右端。行をすべてまたぐ */
+
+  .tool-bar[data-position="right"] {
+    grid-column: right-bar;
+    grid-row: 1 / -1;
   }
 
   /*

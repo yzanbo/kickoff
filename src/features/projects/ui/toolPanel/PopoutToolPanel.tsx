@@ -6,6 +6,7 @@ import { useProjects } from "@/features/projects/ui/stores/projects";
 import { adoptSidePanels, allPanels, browserTab, isSidePanel, openTab, ownSidePanelsOnly, panelKey, setPanelOpen } from "@/features/panel/ui";
 import { ToolPanelBody } from "./ToolPanel";
 import { ToolBar } from "./ToolBar";
+import { useToolPanelPosition } from "./useToolPanel";
 import { useFallbackProject } from "@/features/projects/ui/currentProject";
 import { useMainWindowRoute } from "@/foundation/ui/navigation/useMainWindowRoute";
 import { onCloseRequested } from "@/foundation/ui/lib/desktopApp";
@@ -29,6 +30,7 @@ export function returnToolPanelWindow(open: boolean) {
 
 /**
  * ツールパネルの別ウィンドウの中身（メインのウィンドウのツールパネルと同じ ToolPanelBody と、ツールバーを、ウィンドウいっぱいに）。
+ * ツールバーはメインのウィンドウと同じ辺（設定した位置。狭くても下へは移さない）に置く。
  * 開くとメインのウィンドウがツールパネルの状態（すべてのプロジェクトのタブ）をこのウィンドウに渡し、メインのウィンドウはツールパネルを描かない（panelHandOff.ts）。
  * 出すのはメインのウィンドウで開いているプロジェクトの欄（全プロジェクトの画面ならサイドバーで選んでいるもので、チャットは出さない）。
  * ✕ で閉じるとツールパネルをメインのウィンドウに戻す（閉じたまま。メインプロセスが閉じるのを止めて知らせる）
@@ -63,6 +65,7 @@ export function PopoutToolPanel() {
   const closeRequested = useEffectEvent(() => returnToolPanelWindow(false));
   useEffect(() => onCloseRequested(() => closeRequested()), []);
   const { missing } = useProjects();
+  const { shown: position } = useToolPanelPosition({ inWindow: true });
   const fallbackProject = useFallbackProject();
   const routeProject = routeProjectId(route);
   const projectId = routeProject !== null && !missing(routeProject) ? routeProject : fallbackProject;
@@ -74,11 +77,11 @@ export function PopoutToolPanel() {
   if (projectId === undefined) return <div className="popout-body page muted">プロジェクトがありません</div>;
   return (
     <RouteContext.Provider value={route}>
-      <div className="popout-body popout-tool-panel">
+      <div className="popout-body popout-tool-panel" data-position={position}>
         <div className="popout-tool-panel-body">
           <ToolPanelBody projectId={projectId} />
         </div>
-        <ToolBar projectId={projectId} open inWindow />
+        <ToolBar projectId={projectId} position={position} open inWindow />
       </div>
     </RouteContext.Provider>
   );

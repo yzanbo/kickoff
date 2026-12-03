@@ -12,31 +12,35 @@ import { useToolView } from "./toolView";
 import { writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/projects/ui/storage";
 import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLeave";
+import { toolPanelAxis } from "./toolPanelLayoutModel";
 
 /**
- * ツールパネル（画面の右端。下のパネルより下まで）。ブラウザのタブはチャットタブと同じタブ（Panel）で、
- * ＋からブラウザを開ける。左端のつまみで幅を変える。閉じても要素は残し（幅 0）、開いていたページ・書きかけをなくさない
+ * ツールパネル。チャットパネルの設定した辺（panel.shown）に置き、ブラウザのタブはチャットタブと同じタブ（Panel）で、＋からブラウザを開ける。
+ * チャットパネルとの境目のつまみで大きさ（左右は幅・上下は高さ）を変える。閉じても要素は残し（大きさ 0）、開いていたページ・書きかけをなくさない。
+ * 置く辺を変えても同じ要素のまま、画面の格子（layout.css の .main-column）の場所だけを変える（作り直すとブラウザのページ・書きかけが消えるため）
  */
 export function ToolPanel({ panel }: { panel: ToolPanelController }) {
-  const { width: { paneRef: widthPaneRef, ...width }, projectId, maximized, setMaximized } = panel;
-  // タブの列の左端の「横幅いっぱいに広げる ⇔ 元の幅に戻す」
+  const { size: { paneRef: sizePaneRef, ...size }, projectId, maximized, setMaximized, shown } = panel;
+  const axis = toolPanelAxis(shown);
+  // タブの列の左端の「広げる ⇔ 元の大きさに戻す」
   const frame = useMemo<PanelFrame>(() => ({ maximize: { on: maximized, toggle: () => setMaximized(!maximized) } }), [maximized, setMaximized]);
   if (projectId === undefined) return null;
   return (
     <aside
-      ref={widthPaneRef}
-      className={cx("tool-panel slide-pane", panel.open && "open", maximized && "maximized", width.resizing && "resizing")}
-      data-axis="x"
-      // 開閉は幅の動きで見せる（中身は開いたときの幅のまま。動いている間に中身の並びが崩れないように）
-      style={{ "--tool-panel-w": `${width.size}px` } as CSSProperties}
+      ref={sizePaneRef}
+      className={cx("tool-panel slide-pane", panel.open && "open", maximized && "maximized", size.resizing && "resizing")}
+      data-axis={axis}
+      data-position={shown}
+      // 開閉は大きさの動きで見せる（中身は開いたときの大きさのまま。動いている間に中身の並びが崩れないように）
+      style={{ "--tool-panel-size": `${size.size}px` } as CSSProperties}
       inert={!panel.open}
       aria-hidden={!panel.open}
       aria-label="ツールパネル"
     >
-      <div className="pane-resizer tool-panel-resizer" aria-label="ツールパネルの幅を変える" {...width.handle} />
+      <div className="pane-resizer tool-panel-resizer" aria-label={axis === "x" ? "ツールパネルの幅を変える" : "ツールパネルの高さを変える"} {...size.handle} />
       {/* 書く欄の画面の境目（ツールパネルの外を押して離れたら、戻ったときに欄のピントとキャレットを戻す。useFieldMemory） */}
       <div className="tool-panel-inner slide-pane-inner" {...fieldScopeProps}>
-        {/* 上の行は信号機ボタン・右上のレイアウトの開閉と同じ行のウィンドウのドラッグ領域。タブの列はその下の行 */}
+        {/* 左右に置いたときの上の行は、信号機ボタン・右上のレイアウトの開閉と同じ行のウィンドウのドラッグ領域。タブの列はその下の行（上下では出さない） */}
         <div className="panel-window-titlebar" aria-hidden />
         {/* 中身はチャットの囲いと同じ囲いに入れる（ツールバーと右上の開閉は窓の枠の側なので外） */}
         <div className="tool-panel-card">

@@ -51,7 +51,7 @@ export function App() {
   const fallbackProject = useFallbackProject();
   // サイドバー・ツールパネルの別ウィンドウが開いている間、いまの画面とパネルの状態を送る（ツールパネルは状態ごと渡し、このウィンドウでは描かない）
   const { sideHeld } = usePopoutHosts(route);
-  // ツールパネル（画面の右端に、下のパネルより下まで。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの）
+  // ツールパネル（チャットパネルの設定した辺に置く。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの）
   const toolPanel = useToolPanel(projectId ?? fallbackProject, { inWindow: sideHeld });
   // 下のパネルのターミナル（プロジェクトごと。全プロジェクトの画面ではすべてのプロジェクトのものを出し、開くときにプロジェクトを選ぶ）
   const bottomPanel = useBottomPanel(projectId ?? "all", terminalTargets(projects, projectId));
@@ -69,7 +69,14 @@ export function App() {
     <RouteContext.Provider value={route}>
       <AppShell window="main" projectId={projectId}>
       <div {...sidebar.layout}>
-        <MaximizedHeader active={(bottomPanel.available && bottomPanel.open && bottomPanel.maximized) || (!sideHeld && toolPanel.open && toolPanel.maximized)}>
+        {/* 見出しの行を窓の上の帯に移す: パネルを最大表示したとき（元の画面が隠れる）と、ツールバーを上に置いたとき（見出しの行の下に置くため） */}
+        <MaximizedHeader
+          active={
+            (bottomPanel.available && bottomPanel.open && bottomPanel.maximized) ||
+            (!sideHeld && toolPanel.open && toolPanel.maximized) ||
+            (toolPanel.projectId !== undefined && toolPanel.shown === "top")
+          }
+        >
         <Sidebar
           sidebar={sidebar}
           onNewChat={() => openAppDialog("newChat")}
@@ -77,8 +84,14 @@ export function App() {
           onSearch={() => openAppDialog("commandPalette")}
           onNewProject={() => openAppDialog("newProject", {})}
         />
-        {/* 画面と、その下のパネル（ターミナル） */}
-        <div className={`main-column ${bottomPanel.open && bottomPanel.maximized ? "bottom-maximized" : ""}`}>
+        {/*
+          画面・その下のパネル（ターミナル）・ツールパネル・ツールバーの格子（layout.css）。ツールパネルとツールバーは置く辺（data-tool-panel）を変えても
+          同じ要素のまま格子の場所だけを変える（作り直すと、ブラウザのページ・書きかけが消えるため）
+        */}
+        <div
+          className={`main-column ${bottomPanel.open && bottomPanel.maximized ? "bottom-maximized" : ""}`}
+          data-tool-panel={toolPanel.projectId !== undefined ? toolPanel.shown : undefined}
+        >
         <main className="main">
           {showsProjectPage ? (
             // チャット・新しいチャットはプロジェクトの「チャット」タブで開く（同じ要素のままなので、開いているタブは残る）
@@ -94,10 +107,10 @@ export function App() {
           )}
         </main>
         <BottomPanel bottom={bottomPanel} />
-        </div>
         {!sideHeld && <ToolPanel panel={toolPanel} />}
         {/* ツールバー（ツールパネルを閉じていても・別ウィンドウへ移していても置く） */}
-        {toolPanel.projectId !== undefined && <ToolBar projectId={toolPanel.projectId} open={toolPanel.open} held={sideHeld} />}
+        {toolPanel.projectId !== undefined && <ToolBar projectId={toolPanel.projectId} position={toolPanel.shown} open={toolPanel.open} held={sideHeld} />}
+        </div>
         <MaximizedHeaderBar />
         <AppFooter projectId={projectId} />
         <AppHosts window="main" to={BEFORE_TOGGLES} />

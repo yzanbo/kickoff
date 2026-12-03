@@ -189,7 +189,7 @@
  *   --sidebar-w  左のサイドバーの幅（useSidebar.ts）
  *   --agents-w   チャットの画面の右の欄（サブエージェントの欄）の幅・--agents-shown 開き終えたときの幅（AgentSplit.tsx → useCoverableWidth.ts）
  *   --bottom-h   下のパネルの高さ（useBottomPanel.ts）
- *   --tool-panel-w ツールパネルの幅（useToolPanel.ts・ToolPanel.tsx）
+ *   --tool-panel-size ツールパネルの大きさ（左右は幅・上下は高さ。useToolPanel.ts・ToolPanel.tsx）
  *   --note-chat-w ノートの会話の欄の幅・--note-chat-h 下に置くときの高さ（%）と --note-chat-h-num（同じ値の数）・--note-quick-h ノートの下の入力欄の高さ（NoteView.tsx・useBottomChatMotion.ts）
  *   --docker-log-h Docker の画面のログの画面の高さ（タブの高さに対する %。DockerTab.tsx）
  *   --depth      ファイルの木の段の深さ（FileTree.tsx）

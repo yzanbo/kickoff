@@ -3,8 +3,8 @@ import { canPopout } from "@/foundation/ui/navigation/popout";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "@/features/projects/ui/storage";
-import { openToolPanelWindow } from "./useToolPanel";
-import { ToolPanelPositionMenu, useToolPanelPosition } from "./ToolPanelPositionMenu";
+import { openToolPanelWindow, useToolPanelPosition } from "./useToolPanel";
+import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 
 /**

@@ -1,18 +1,9 @@
 import { Check } from "lucide-react";
-import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { useMediaQuery } from "@/foundation/ui/kit/layout/useMediaQuery";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
-import { storage } from "@/features/projects/ui/storage";
 import { TOOL_PANEL_POSITION_LABELS, TOOL_PANEL_POSITIONS, type ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
-import { NARROW_LAYOUT_QUERY, shownToolPanelPosition, toolPanelPositionNote } from "./toolPanelLayoutModel";
-
-/** 置く位置の設定と、いま出す位置（狭い窓では左右を下に出す。別ウィンドウ inWindow は狭くても移さない） */
-export function useToolPanelPosition({ inWindow = false }: { inWindow?: boolean } = {}) {
-  const [position, setPosition] = useSetting(storage.settings.toolPanelPosition);
-  const narrow = useMediaQuery(NARROW_LAYOUT_QUERY);
-  return { position, shown: shownToolPanelPosition(position, narrow && !inWindow), setPosition };
-}
+import { toolPanelPositionNote } from "./toolPanelLayoutModel";
+import { useToolPanelPosition } from "./useToolPanel";
 
 /**
  * メニューの「ツールパネルの位置 ▸ 上・下・左・右」（右上のツールパネルのボタンの ▾・ツールバーの右クリック）。

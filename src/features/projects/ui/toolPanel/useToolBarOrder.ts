@@ -12,13 +12,11 @@ const TAB_DRAG_TYPE = "application/x-kickoff-tool-bar-item";
  * ツールバーの並べ替え（ドラッグ）。まとまりの外（ほかのまとまりの上）へ動かすと、まとまりごと動かす
  * （ファイル・検索・変更はいつも一緒）。同じまとまりの中では 1 つずつ並べ替える。まとまりの端のつまみ（groupHandleProps）をつかむと、
  * はじめからまとまりごと動かす（写しもまとまり全体）。並びは storage.settings.tabOrder に覚える。
- * 縦に並ぶので、上下の半分で前に入るか後ろに入るかを決める。落としても並びが変わらない所（すぐ前のタブの後ろ半分・
+ * 並ぶ向き（axis。左右に置けば縦 = y、上下に置けば横 = x）の前半・後半で、前に入るか後ろに入るかを決める。落としても並びが変わらない所（すぐ前のタブの後ろ半分・
  * すぐ後ろのタブの前半分・動かしているものの上）は落とす先にしない（線を出さない）。
  * all: defs が全体の一部のとき（共通のツールバー。Git・DB などがない）の全体のまとまり。落としたら全体の並びに戻して覚える（mergeSubsetOrder）
  */
-export function useToolBarOrder<T extends { tab: string }, G extends TabGroup<T>>(defs: readonly G[], all?: readonly TabGroup<{ tab: string }>[]) {
-  // 線の向き（縦に並ぶので横の線）
-  const axis = "y";
+export function useToolBarOrder<T extends { tab: string }, G extends TabGroup<T>>(axis: "x" | "y", defs: readonly G[], all?: readonly TabGroup<{ tab: string }>[]) {
   const [saved, setSaved] = useSetting(storage.settings.tabOrder);
   const groups = useMemo(() => applyTabOrder(defs, saved), [defs, saved]);
   const save = (next: string[]) => setSaved(all ? mergeSubsetOrder(flatTabOrder(applyTabOrder(all, saved)), next) : next);
@@ -32,7 +30,7 @@ export function useToolBarOrder<T extends { tab: string }, G extends TabGroup<T>
   /** 要素の前半なら before、後半なら after */
   const sideOf = (e: DragEvent, el: Element): DropSide => {
     const r = el.getBoundingClientRect();
-    return e.clientY < r.top + r.height / 2 ? "before" : "after";
+    return axis === "y" ? (e.clientY < r.top + r.height / 2 ? "before" : "after") : e.clientX < r.left + r.width / 2 ? "before" : "after";
   };
   /** 動かす先の候補（並びが変わるかは見ない） */
   const candidateOf = (e: DragEvent<HTMLElement>, group: G): TabDropTarget | null => {

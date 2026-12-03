@@ -1,5 +1,5 @@
 /* ==== レイアウト ==== */
-/* 左: サイドバー / 真ん中: 画面と下のパネル / 右: プロジェクトのチャット欄（下のパネルより下まで） / 下: 帯 */
+/* 左: サイドバー / 右: 画面・下のパネル・ツールパネル・ツールバーの格子（.main-column） / 下: 帯 */
 /*
  * Electron のドラッグ領域（.page-header・.sidebar-header・欄のタブの列）:
  * - 中で操作するものには -webkit-app-region: no-drag（JS のクリックでは再現しないので計算後のスタイルで確かめる）
@@ -23,7 +23,7 @@
    * 26px のタブ ＋ 左右 4px ＋ 左の境目の線 1px。プロジェクトがなければツールバーを置かないので 0
    */
   --tool-bar-w: 35px;
-  grid-template-columns: var(--sidebar-w, 260px) minmax(0, 1fr) auto auto;
+  grid-template-columns: var(--sidebar-w, 260px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100vh;
   transition: grid-template-columns var(--panel-motion-duration) var(--panel-motion-ease);
@@ -33,7 +33,7 @@
 
 .layout.sidebar-collapsed {
   --sidebar-shown: 0px;
-  grid-template-columns: 0px minmax(0, 1fr) auto auto;
+  grid-template-columns: 0px minmax(0, 1fr);
 }
 
 /*
@@ -105,23 +105,35 @@
   transition: padding-left var(--panel-motion-duration) var(--panel-motion-ease);
 }
 
-/* 画面と、その下のパネル（ターミナル）を縦に並べる */
+/*
+ * 画面（.main）・下のパネル（ターミナル）・ツールパネル・ツールバーの格子。ツールパネルとツールバーは、置く辺（App が付ける data-tool-panel）で
+ * 名前の付いた列・行のどこに入るかを自分の CSS で決める（同じ要素のまま場所だけを変えるので、作り直さない）。
+ * 列: 左のツールバー・左のツールパネル・真ん中（画面と下のパネル。上下に置いたツールパネルとツールバーも）・右のツールパネル・右のツールバー。
+ * 行: 上のツールバー・上のツールパネル・画面・下のツールパネル・下のツールバー・下のパネル（ターミナル）。
+ * 置いていない辺の列・行は auto で幅 0 になる。左右のツールパネルとツールバーは行をすべてまたぐ（下のパネルより下まで）
+ */
 
 .main-column {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: [left-bar] auto [left-pane] auto [center] minmax(0, 1fr) [right-pane] auto [right-bar] auto [end];
+  grid-template-rows: [top-bar] auto [top-pane] auto [main] minmax(0, 1fr) [bottom-pane] auto [bottom-bar] auto [dock] auto [end];
   min-width: 0;
   min-height: 0;
 }
 
 .main {
-  flex: 1;
+  grid-column: center;
+  grid-row: main;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
 }
 
-/* 下のパネルを最大化しているときは、上の画面を隠す */
+/* 下のパネルを最大化しているときは、上の画面を隠し、伸ばす行を下のパネルに渡す */
+
+.main-column.bottom-maximized {
+  grid-template-rows: [top-bar] auto [top-pane] auto [main] 0 [bottom-pane] auto [bottom-bar] auto [dock] minmax(0, 1fr) [end];
+}
 
 .main-column.bottom-maximized > .main {
   display: none;

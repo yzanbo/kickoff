@@ -1,21 +1,29 @@
-/* ==== ツールパネル（画面の右端。どのタブでも開ける） ==== */
+/* ==== ツールパネル（チャットパネルの設定した辺。どのタブでも開ける） ==== */
 @layer feature {
-  /* 開閉の動きは styles/types/slide-pane.css（幅が --tool-panel-w まで動く。中身は右端に寄せ、右から出てくるように見せる） */
+  /*
+   * 開閉の動きは styles/types/slide-pane.css（左右は幅、上下は高さが --tool-panel-size まで動く。中身はツールバーの側に寄せ、そこから出てくるように見せる）。
+   * 置く辺（data-position）で、画面の格子（layout.css の .main-column）の名前の付いた列・行に入る
+   */
 
   .tool-panel {
     /*
      * 見せる幅: 覚えた幅（--tool-panel-w）のまま、真ん中の画面を --main-min-w だけ残すところまで（ウィンドウを狭めた・サイドバーを開いたときも）。
      * 欄そのものは 320px より狭くしない
      */
-    --pane-shown: min(var(--tool-panel-w), max(320px, calc(100vw - var(--sidebar-shown, 0px) - var(--tool-bar-w, 0px) - var(--main-min-w))));
-    grid-column: 3;
-    grid-row: 1;
+    --pane-shown: min(var(--tool-panel-size), max(320px, calc(100vw - var(--sidebar-shown, 0px) - var(--tool-bar-w, 0px) - var(--main-min-w))));
     position: relative;
     display: flex;
     flex: none;
     flex-direction: column;
     align-items: flex-end;
     background: var(--bg);
+  }
+
+  /* 右: チャットパネルとツールバーの間。行をすべてまたぐ（下のパネルより下まで） */
+
+  .tool-panel[data-position="right"] {
+    grid-column: right-pane;
+    grid-row: 1 / -1;
   }
 
   /*

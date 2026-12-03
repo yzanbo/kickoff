@@ -1,5 +1,5 @@
 import "./ToolBar.css";
-import { AppWindow, GripHorizontal, type LucideIcon } from "lucide-react";
+import { AppWindow, GripHorizontal, GripVertical, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps, type MouseEvent } from "react";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -16,6 +16,8 @@ import { showToolView, useToolView, type ToolView } from "./toolView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
+import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
+import { toolPanelAxis } from "./toolPanelLayoutModel";
 
 /**
  * ツールバーの並べ替えの全体のまとまり（ツールパネルに置ける画面。共通でも絞らない）と、ツールバーのまとまり（そこからこのプロジェクトで出せる画面だけ）、
@@ -33,7 +35,11 @@ function useToolBarGroups(common: boolean) {
 /** 新しいウィンドウで開けるか（view = その画面だけのウィンドウ / tab = いま見ているブラウザのタブをブラウザの別ウィンドウへ / null = 開けない） */
 type Windowable = "view" | "tab" | null;
 
-type ToolBarTabProps = { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: Windowable; badge?: ProjectViewBadge } & Omit<ComponentProps<"button">, "title">;
+type ToolBarTabProps = { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: Windowable; tipSide: TipSide; badge?: ProjectViewBadge } & Omit<ComponentProps<"button">, "title">;
+
+/** 乗せたときの説明を出す側（左右に置けばチャットパネルの側。上下は HoverTip の既定 = 上、入らなければ下） */
+type TipSide = "left" | "right" | undefined;
+const TIP_SIDES: Record<ToolPanelPosition, TipSide> = { right: "left", left: "right", top: undefined, bottom: undefined };
 
 /** 乗せたときの説明に添える、新しいウィンドウの開き方 */
 const WINDOW_NOTES: Record<NonNullable<Windowable>, string> = {
@@ -41,8 +47,8 @@ const WINDOW_NOTES: Record<NonNullable<Windowable>, string> = {
   tab: "⌘クリック・右クリックで、いま見ているタブを新しいウィンドウへ",
 };
 
-/** ツールバーのアイコン 1 つ（押すとその中身で開く。数があれば名前に添え、アイコンの左上に重ねる。取り直している最中は数の代わりに回る印） */
-function ToolBarTab({ label, icon, active, closes, windowable, badge, className, ...rest }: ToolBarTabProps) {
+/** ツールバーのアイコン 1 つ（押すとその中身で開く。数があれば名前に添え、アイコンの角（ToolBar.css。置く辺で変える）に重ねる。取り直している最中は数の代わりに回る印） */
+function ToolBarTab({ label, icon, active, closes, windowable, tipSide, badge, className, ...rest }: ToolBarTabProps) {
   const named = badge?.label ? `${label}（${badge.label}）` : label;
   const notes = [closes && "押すとツールパネルを閉じる", windowable && WINDOW_NOTES[windowable]].filter(Boolean);
   return (
@@ -54,7 +60,7 @@ function ToolBarTab({ label, icon, active, closes, windowable, badge, className,
       className={cx("tool-bar-item", active && "active", className)}
       label={named}
       title={notes.length > 0 ? `${named}（${notes.join("・")}）` : named}
-      data-tip-side="left"
+      data-tip-side={tipSide}
       badge={
         badge?.refreshing ? (
           <span className="tool-bar-refreshing" role="status" aria-label="更新中">
@@ -99,8 +105,8 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
 }
 
 /**
- * ツールバー（VS Code のアクティビティバーと同じ形）。
- * ブラウザが先頭で、その下は画面のまとまり（.tool-bar-group。2 つ以上のまとまりは薄い地でつなぎ、上のつまみで
+ * ツールバー（VS Code のアクティビティバーと同じ形）。ツールパネルと同じ辺（position）に置き、左右なら縦、上下なら横（左から）に並べる。
+ * ブラウザが先頭で、その後ろは画面のまとまり（.tool-bar-group。2 つ以上のまとまりは薄い地でつなぎ、先頭のつまみで
  * まとまりごと動かす）。ドラッグで並べ替えられる（共通では一部の画面だけなので、useToolBarOrder の all で全体の並びに戻して覚える）。
  * ツールパネルを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
  * ツールパネルを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上のツールパネルのボタンの ▾）。
@@ -108,9 +114,13 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
  * 右クリックのメニューには、アイコンの上でも空きでも、ツールパネルの位置の選び直しを入れる。
  * inWindow: ツールパネルの別ウィンドウの中のツールバー（切り替えるだけで、閉じない）
  */
-export function ToolBar({ projectId, open, held = false, inWindow = false }: { projectId: number; open: boolean; held?: boolean; inWindow?: boolean }) {
+export function ToolBar({ projectId, position, open, held = false, inWindow = false }: { projectId: number; position: ToolPanelPosition; open: boolean; held?: boolean; inWindow?: boolean }) {
   const groups = useToolBarGroups(useIsCommonProject(projectId));
-  const order = useToolBarOrder(groups.toolBar, groups.all);
+  const axis = toolPanelAxis(position);
+  const order = useToolBarOrder(axis, groups.toolBar, groups.all);
+  const tipSide = TIP_SIDES[position];
+  // まとまりのつまみ（⋮⋮）は並ぶ向きに沿って寝かせる（縦に並べば横向き、横に並べば縦向き）
+  const Grip = axis === "y" ? GripHorizontal : GripVertical;
   const view = useToolView(projectId);
   const project = useProjects().projectsById.get(projectId);
   // 数（変更のあるファイルの数）は、ツールパネルのコードの画面が見ている作業場所のもの
@@ -149,6 +159,7 @@ export function ToolBar({ projectId, open, held = false, inWindow = false }: { p
       active,
       closes: active && !held && !inWindow,
       windowable,
+      tipSide,
       onClick: (e: MouseEvent) => (e.metaKey && windowable ? openWindow(v) : pick(v)),
       // 開けない画面の上は、ツールバーの空きと同じメニュー（nav が受ける）
       onContextMenu: windowable
@@ -160,10 +171,10 @@ export function ToolBar({ projectId, open, held = false, inWindow = false }: { p
     };
   };
   return (
-    <nav className={cx("tool-bar", inWindow && "in-window")} aria-label="ツールパネルの中身" onContextMenu={(e) => menu.open(e, null)}>
+    <nav className={cx("tool-bar", inWindow && "in-window")} data-position={position} aria-label="ツールパネルの中身" onContextMenu={(e) => menu.open(e, null)}>
       {/* 信号機ボタン・右上の開閉と同じ行だけをウィンドウのドラッグ領域にする（ほかはドラッグ領域にしない。macOS ではドラッグ領域の右クリックがページに届かず、空きのメニューが開かないため） */}
       <div className="tool-bar-titlebar" aria-hidden />
-      <div className="tool-bar-items" role="tablist" aria-orientation="vertical">
+      <div className="tool-bar-items" role="tablist" aria-orientation={axis === "y" ? "vertical" : "horizontal"}>
         {/* ツールパネルだけの中身（ブラウザ）は、並べ替えずにいつも先頭 */}
         {groups.own.map((v) => (
           <div key={v.id} className="tool-bar-group" aria-label={v.label}>
@@ -174,7 +185,7 @@ export function ToolBar({ projectId, open, held = false, inWindow = false }: { p
           <div key={group.key} className={cx("tool-bar-group", group.tabs.length > 1 && "boxed")} {...order.groupAttrs(group)} aria-label={group.label} {...order.groupProps(group)}>
             {group.tabs.length > 1 && (
               <span className="tool-bar-handle" title={`ドラッグで「${group.label}」のまとまりごと動かす`} {...order.groupHandleProps(group)}>
-                <GripHorizontal size={12} aria-hidden />
+                <Grip size={12} aria-hidden />
               </span>
             )}
             {group.tabs.map((t) => (
