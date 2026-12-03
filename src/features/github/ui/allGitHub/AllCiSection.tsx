@@ -1,9 +1,11 @@
 import { Workflow } from "lucide-react";
 import type { CiRun, CiRunList } from "@shared/github/ciTypes";
+import type { CiFailingRun } from "@shared/github/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { ciApi } from "@/features/github/ui/api/ci";
+import { githubApi } from "@/features/github/ui/api/github";
 import { CI_GATE_TEXT, GitHubConnectionGate, useGitHubConnection } from "@/features/github/ui/GitHubConnectionGate";
 import { githubRepoUrl } from "@/features/github/ui/githubLinks";
 import { GITHUB_REFRESH_MS, githubRefresh } from "@/features/github/ui/githubRefresh";
@@ -11,8 +13,46 @@ import { CiRunDetailView } from "@/features/github/ui/ci/CiRunDetail";
 import { CiExternalRow, CiRunRow } from "@/features/github/ui/ci/CiRunRow";
 import { CI_PENDING_REFRESH_MS } from "@/features/github/ui/ci/CiTab";
 import { hasPending } from "@/features/github/ui/ci/ciView";
-import { isSelectedRun, type AllGitHubSelection } from "./allGitHubModel";
+import { isSelectedRun, mineFailureText, type AllGitHubSelection } from "./allGitHubModel";
 import { SectionBar } from "./AllGitHubSections";
+
+/**
+ * 「失敗している実行」の中身: Kickoff のプロジェクトの連携先の、ワークフローとブランチの組ごとの最新の実行が落ちているもの（コアの GET /api/github/failing-runs。
+ * プロジェクトごとのアカウントで聞く）。行は CI の画面と同じ行に、どのプロジェクトのものかの札。取り直しは「自分に関わるもの」と同じ（1 分ごと・窓に戻ったとき）に、
+ * 見張っているブランチが落ちたと知らせが来たときも。聞けなかったプロジェクトは名前と理由を出し、ほかは出す
+ */
+export function FailingRunsSectionBody({ projectIds, names, selected, onOpen }: { projectIds: number[]; names: ReadonlyMap<number, string>; selected: AllGitHubSelection | null; onOpen: (s: AllGitHubSelection) => void }) {
+  const key = projectIds.join(",");
+  const list = useQuery(projectIds.length ? ["allGitHub.failing", key] : null, () => githubApi.githubFailingRuns(projectIds), {
+    keepPrevious: true,
+    ...githubRefresh(),
+    refetchOn: { ci_failed: (e) => projectIds.includes(e.failure.project_id) },
+    refetchOnOpen: false,
+  });
+  const data = list.data;
+  if (projectIds.length === 0) return <p className="muted small all-view-note">プロジェクトがありません。</p>;
+  return (
+    <div className={cx("all-github-items", list.loading && data && "stale")} aria-busy={list.loading || undefined}>
+      <SectionBar count={data ? `${data.runs.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />
+      <ErrorText className="all-view-note" message={errorText(list.error)} />
+      {data?.failures.map((f) => <ErrorText key={f.project_ids.join(",")} className="all-view-note" message={mineFailureText(f, names)} />)}
+      {!data && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
+      {data && data.runs.length === 0 && <p className="muted small all-view-note">失敗している GitHub Actions の実行はありません。</p>}
+      {data?.runs.map((e) => (
+        <FailingRunRow key={e.run.url} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedRun(selected, e.project_id, e.run.id)} onOpen={onOpen} />
+      ))}
+      {/* リポジトリごとに新しい 100 件の実行から探す（core/mine.ts の failingRuns）。それより前にしか実行のない組は見ていない */}
+      {data?.truncated && <p className="muted small all-view-note">ほかにもあるかもしれません（リポジトリごとに新しい 100 件の実行から探しています）</p>}
+    </div>
+  );
+}
+
+/** 「失敗している実行」の 1 行（押すと右に実行の中身。見張っているブランチかは分からないので印は付けない） */
+function FailingRunRow({ entry, name, selected, onOpen }: { entry: CiFailingRun; name: string; selected: boolean; onOpen: (s: AllGitHubSelection) => void }) {
+  const projectId = entry.project_id;
+  const open = (run: CiRun) => onOpen({ kind: "ci", projectId, runId: run.id, jobId: null });
+  return <CiRunRow run={entry.run} project={{ id: projectId, name }} selected={selected} watched={false} onOpen={open} />;
+}
 
 /** プロジェクトの欄の中身（CI）: 連携先が使えなければ CI の画面と同じ文で理由、使えれば GitHub Actions の実行の一覧（CI の画面と同じ行） */
 export function CiSectionBody({ projectId, selected, onOpen }: { projectId: number; selected: AllGitHubSelection | null; onOpen: (s: AllGitHubSelection) => void }) {

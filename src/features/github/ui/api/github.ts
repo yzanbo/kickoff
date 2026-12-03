@@ -6,7 +6,7 @@ import { client } from "@/foundation/ui/api/client";
 import { request, withQuery } from "@/foundation/ui/api/http";
 import { workdirInput, type GitTarget } from "@/foundation/ui/api/workdir";
 
-/** 作業場所のブランチの PR・全 GitHub の「自分に関わるもの」の呼び手（取り決めは @shared/github/contract.ts） */
+/** 作業場所のブランチの PR・全 GitHub のいちばん上の欄の呼び手（取り決めは @shared/github/contract.ts） */
 const prApi = client(githubPrContract);
 const mineApi = client(githubMineContract);
 
@@ -20,6 +20,8 @@ export const githubApi = {
   projectGitHub: (projectId: number) => request<ProjectGitHub>("GET", `/api/projects/${projectId}/github`),
   /** 全 GitHub の「自分に関わるもの」（渡したプロジェクトの連携先の中だけ。並びはサイドバーの順で、同じリポジトリなら先のプロジェクトのもの） */
   githubMine: (kind: GitHubKind, projectIds: readonly number[]) => mineApi("GET /api/github/mine", { query: { kind, projects: projectIds.join(",") } }),
+  /** 全 GitHub の「失敗している実行」（範囲と並びは githubMine と同じ） */
+  githubFailingRuns: (projectIds: readonly number[]) => mineApi("GET /api/github/failing-runs", { query: { projects: projectIds.join(",") } }),
   /** 連携の状態（使えなければ reason に理由と直し方） */
   githubConnection: (projectId: number) => request<GitHubConnection>("GET", `/api/projects/${projectId}/github/connection`),
   /** 絞り込みの候補（ラベル・マイルストーン・担当にできる人） */

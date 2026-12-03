@@ -226,7 +226,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
             return f.ghFake.graphql(query, vars) as T;
           },
           rest: async (path, o = {}) => {
-            f.ghFake.calls.push({ kind: "rest", detail: path, etag: o.etag ?? null });
+            f.ghFake.calls.push({ kind: "rest", detail: path, etag: o.etag ?? null, account: currentGitHubAccount() });
             return f.ghFake.rest(path, o.etag ?? null);
           },
           restPages: async (path) => {

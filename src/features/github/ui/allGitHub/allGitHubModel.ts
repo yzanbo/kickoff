@@ -7,21 +7,26 @@ import { projectSection, type AllViewSectionBase } from "@/features/projects/ui"
 /** 欄の開閉を覚える場所（プロジェクトの GitHub・CI の画面とは別に覚える。欄の数も初めの開き方も違うため。issue・PR・CI で同じ覚え） */
 export const ALL_GITHUB_FOLD_PLACE = "allGitHub";
 
-/** 全 GitHub の画面の欄 1 つ（「自分に関わるもの」は開閉の覚えのキー mine で初めから開き、プロジェクトの欄は閉じる = 開くまで GitHub に聞かない） */
+/**
+ * 全 GitHub の画面の欄 1 つ（いちばん上の欄 = issue・PR の「自分に関わるもの」（開閉の覚えのキー mine）・CI の「失敗している実行」（failing）は初めから開き、
+ * プロジェクトの欄は閉じる = 開くまで GitHub に聞かない）
+ */
 export interface AllGitHubSection extends AllViewSectionBase {
-  /** プロジェクトの欄はその id（「自分に関わるもの」は null） */
+  /** プロジェクトの欄はその id（いちばん上の欄は null） */
   projectId: number | null;
 }
 
-export const MINE_SECTION_TITLE = "自分に関わるもの";
+const MINE_SECTION_TITLE = "自分に関わるもの";
+const FAILING_SECTION_TITLE = "失敗している実行";
 
 /**
- * 欄の並び: issue・PR はいちばん上に「自分に関わるもの」、その下にプロジェクトを渡した順で（サイドバーと同じ並び。共通・アーカイブしたものは置く側が外して渡す）。
- * CI は「自分に関わるもの」を作らず、プロジェクトの欄だけ
+ * 欄の並び: いちばん上に issue・PR は「自分に関わるもの」、CI は「失敗している実行」（中身が違うので開閉は別に覚える）、その下にプロジェクトを渡した順で
+ * （サイドバーと同じ並び。共通・アーカイブしたものは置く側が外して渡す）
  */
 export function allGitHubSections(kind: AllGitHubKind, projects: readonly { id: number; name: string }[]): AllGitHubSection[] {
-  const mine: AllGitHubSection[] = kind === "ci" ? [] : [{ foldKey: "mine", projectId: null, title: MINE_SECTION_TITLE, defaultOpen: true }];
-  return [...mine, ...projects.map(projectSection)];
+  const top: AllGitHubSection =
+    kind === "ci" ? { foldKey: "failing", projectId: null, title: FAILING_SECTION_TITLE, defaultOpen: true } : { foldKey: "mine", projectId: null, title: MINE_SECTION_TITLE, defaultOpen: true };
+  return [top, ...projects.map(projectSection)];
 }
 
 /** 開いているもの（issue・PR はプロジェクトと番号、CI はプロジェクトと実行（とジョブ）） */

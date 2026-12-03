@@ -176,6 +176,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/github/failing-runs",
+    "device": "none"
+  },
+  {
     "route": "GET /api/github/mine",
     "device": "none"
   },

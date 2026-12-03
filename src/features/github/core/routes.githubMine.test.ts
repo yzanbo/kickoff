@@ -146,3 +146,101 @@ test("全 GitHub の「自分に関わるもの」: 行ごとの役割は、作�
   const issue = ghFake.calls.find((c) => c.kind === "graphql" && String(c.vars?.q).includes("repo:o/a"));
   assert.deepEqual(Object.keys(issue?.vars ?? {}).sort(), ["first", "mentioned", "q"]);
 });
+
+/** GitHub Actions の実行（REST の workflow run） */
+const rawRun = (repo: string, id: number, branch: string, conclusion: string | null, updatedAt: string) => ({
+  id,
+  name: "CI",
+  run_number: id,
+  run_attempt: 1,
+  display_title: `run ${id}`,
+  head_branch: branch,
+  head_sha: `sha${id}`,
+  event: "push",
+  status: conclusion ? "completed" : "in_progress",
+  conclusion,
+  html_url: `https://github.com/${repo}/actions/runs/${id}`,
+  pull_requests: [],
+  created_at: updatedAt,
+  updated_at: updatedAt,
+});
+
+/** 実行の一覧の答え（total は実行の総数） */
+const runsAnswer = (etag: string | null, total: number, runs: ReturnType<typeof rawRun>[]) => ({ status: 200, etag, body: { total_count: total, workflow_runs: runs } });
+
+test("全 GitHub の「失敗している実行」: 連携先のリポジトリごとに新しい 100 件を聞き、組ごとの最新が落ちているものを終わったのが新しい順にプロジェクトを添えて返す", async () => {
+  const { api, ghFake, project, ids, a } = withProjects();
+  ghFake.rest = (p) => {
+    if (p.startsWith("repos/o/r/actions/runs?"))
+      return runsAnswer("R1", 3, [rawRun("o/r", 12, "main", "success", "2026-01-02T00:00:00Z"), rawRun("o/r", 11, "main", "failure", "2026-01-01T00:00:00Z"), rawRun("o/r", 10, "feat", "failure", "2026-01-01T00:00:00Z")]);
+    if (p.startsWith("repos/o/a/actions/runs?")) return runsAnswer("A1", 500, [rawRun("o/a", 20, "main", "failure", "2026-01-03T00:00:00Z")]);
+    if (p.startsWith("repos/o/b/actions/runs?")) return runsAnswer(null, 0, []);
+    throw new Error(`思わぬ頼み: ${p}`);
+  };
+
+  const res = await api("GET /api/github/failing-runs", { query: { projects: ids.join(",") } });
+  assert.equal(res.status, 200);
+  // o/r の main は落ちたあと通ったので出さない。同じリポジトリのプロジェクト（same）は先のプロジェクトの行
+  assert.deepEqual(
+    res.body.runs.map((e) => [e.project_id, e.repo, e.run.id, e.run.branch]),
+    [
+      [a.id, "o/a", 20, "main"],
+      [project.id, "o/r", 10, "feat"],
+    ],
+  );
+  // 実行の総数が 1 回で読んだ数より多いリポジトリがあれば truncated
+  assert.equal(res.body.truncated, true);
+  assert.deepEqual(res.body.failures, []);
+  // リポジトリごとに 1 回（同じリポジトリは重ねない）、プロジェクトのアカウントで。アーカイブ・共通・連携先のないプロジェクトは聞かない
+  const rest = () => ghFake.calls.filter((c) => c.kind === "rest");
+  assert.deepEqual(
+    rest().map((c) => [c.detail, c.account, c.etag]),
+    [
+      ["repos/o/r/actions/runs?per_page=100", null, null],
+      ["repos/o/a/actions/runs?per_page=100", null, null],
+      ["repos/o/b/actions/runs?per_page=100", "work", null],
+    ],
+  );
+
+  // 聞き直すときは覚えた ETag を添え、変わっていなければ（304）覚えた一覧から決める
+  ghFake.calls.length = 0;
+  const changed = ghFake.rest;
+  ghFake.rest = (p, etag) => (etag ? { status: 304, etag, body: null } : changed(p, etag));
+  const again = await api("GET /api/github/failing-runs", { query: { projects: ids.join(",") } });
+  assert.deepEqual(
+    rest().map((c) => c.etag),
+    ["R1", "A1", null],
+  );
+  assert.deepEqual(
+    again.body.runs.map((e) => e.run.id),
+    [20, 10],
+  );
+});
+
+test("全 GitHub の「失敗している実行」: 聞けなかったリポジトリのプロジェクトは理由を添え、ほかは返す。指定の形が違えば 400", async () => {
+  const { api, call, ghFake, ids, b } = withProjects();
+  ghFake.rest = (p) => {
+    if (p.startsWith("repos/o/b/")) throw new Error("gh: HTTP 401: Bad credentials");
+    const runs = p.startsWith("repos/o/a/") ? [rawRun("o/a", 20, "main", "failure", "2026-01-03T00:00:00Z")] : [];
+    return runsAnswer(null, runs.length, runs);
+  };
+  const res = await api("GET /api/github/failing-runs", { query: { projects: ids.join(",") } });
+  assert.deepEqual(
+    res.body.runs.map((e) => e.run.id),
+    [20],
+  );
+  assert.deepEqual(
+    res.body.failures.map((f) => f.project_ids),
+    [[b.id]],
+  );
+  assert.equal(res.body.truncated, false);
+
+  // どのプロジェクトも聞けない（連携先がない）なら GitHub に聞かずに空
+  ghFake.calls.length = 0;
+  const empty = await api("GET /api/github/failing-runs", { query: { projects: "9999" } });
+  assert.deepEqual(empty.body.runs, []);
+  assert.equal(ghFake.calls.length, 0);
+
+  assert.equal((await call("GET", "/api/github/failing-runs?projects=")).status, 400);
+  assert.equal((await call("GET", "/api/github/failing-runs?projects=1,a")).status, 400);
+});

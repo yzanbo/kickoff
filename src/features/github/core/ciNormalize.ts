@@ -130,6 +130,16 @@ function latestRunsByWorkflowBranch(runs: readonly CiRun[], branches?: ReadonlyS
 }
 
 /**
+ * 失敗している実行（全 GitHub の CI の上の欄。純粋な関数）: ワークフローとブランチの組ごとのいちばん新しい実行が落ちているもの
+ * （落ちたあと同じ組で通っていれば出さない。動いている最中の組も、まだ落ちていないので出さない）。終わったのが新しい順
+ */
+export function failingRuns(runs: readonly CiRun[]): CiRun[] {
+  return latestRunsByWorkflowBranch(runs)
+    .filter((r) => r.state === "failure")
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
+}
+
+/**
  * 失敗を知らせる実行（純粋な関数）: 見張るブランチの、ワークフローごとのいちばん新しい実行（latestRunsByWorkflowBranch = 落ちたあと通ったものは知らせない）のうち、
  * 終わって落ちていて、まだ知らせておらず、終わってから recentMs 以内のもの（Kickoff を入れた・見張りを入れたときに、ずっと前の失敗をまとめて知らせない）
  */

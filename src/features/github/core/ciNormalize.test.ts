@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { CiRun } from "@shared/github/ciTypes";
-import { failuresToNotify, parseRunLog, stepLogsOf, stripAnsi, toCiJob, toCiRun, toExternalChecks } from "./ciNormalize";
+import { failingRuns, failuresToNotify, parseRunLog, stepLogsOf, stripAnsi, toCiJob, toCiRun, toExternalChecks } from "./ciNormalize";
 
 test("toCiRun: REST の workflow run を、題・ブランチ・PR の番号・状態にする", () => {
   const run = toCiRun({
@@ -161,6 +161,30 @@ test("failuresToNotify: 見張るブランチのワークフローごとの最�
   assert.deepEqual(
     failuresToNotify(runs, branches, new Set([3]), now, day).map((r) => r.id),
     [4],
+  );
+});
+
+test("failingRuns: ワークフローとブランチの組ごとの最新が落ちているものだけを、終わったのが新しい順に（ブランチは見張りに限らない）", () => {
+  const runs = [
+    run(1, "main", "failure", "2026-11-13T10:00:00Z"),
+    // main の CI は最新が通ったので出さない
+    run(2, "main", "success", "2026-11-13T11:00:00Z"),
+    // 同じブランチでも別のワークフローは別に見る
+    run(3, "main", "failure", "2026-11-13T09:00:00Z", "Lint"),
+    // 見張っていない・古いブランチも出す
+    run(4, "someone", "failure", "2026-11-13T11:30:00Z"),
+    run(5, "old", "failure", "2026-11-01T00:00:00Z"),
+    // 落ちたあとやり直している最中の組は、まだ落ちていないので出さない
+    run(6, "wip", "failure", "2026-11-13T08:00:00Z"),
+    run(7, "wip", "pending", "2026-11-13T11:00:00Z"),
+    // 取り消し・飛ばしは落ちたに数えない
+    run(8, "stop", "cancelled", "2026-11-13T11:00:00Z"),
+    // ブランチの分からない実行は組にできないので見ない
+    { ...run(9, "", "failure", "2026-11-13T11:00:00Z"), branch: null },
+  ];
+  assert.deepEqual(
+    failingRuns(runs).map((r) => r.id),
+    [4, 3, 5],
   );
 });
 

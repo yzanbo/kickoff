@@ -787,7 +787,7 @@
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
-| GH-032 | 全 GitHub に自分に関わるもの（連携先だけ・役割の札）とプロジェクトの欄を並べる | github | T:routes.githubMine,allGitHubModel |
+| GH-032 | 全 GitHub の自分に関わるもの（役割の札）・失敗している実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |

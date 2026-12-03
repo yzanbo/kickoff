@@ -1,5 +1,5 @@
 // GitHub の画面（プロジェクトの連携先のリポジトリの issue・PR を読む）の形。中身は DB に持たず、開くたびに GitHub に聞く
-import type { CiState } from "./ciTypes";
+import type { CiRun, CiState } from "./ciTypes";
 import type { GitHubKind } from "@shared/chat/types";
 
 
@@ -114,6 +114,25 @@ export interface GitHubMinePage {
   items: GitHubMineItem[];
   /** どれかの検索が 1 回で読む上限を超え、古いものを省いた */
   truncated: boolean;
+  failures: GitHubMineFailure[];
+  /** 取った時刻（ISO） */
+  fetched_at: string;
+}
+
+/** 全 GitHub の「失敗している実行」の 1 件（どのプロジェクトの連携先のものか。同じリポジトリのプロジェクトがいくつもあれば、渡した並びの先のもの） */
+export interface CiFailingRun {
+  project_id: number;
+  /** 連携先のリポジトリ（「持ち主/名前」） */
+  repo: string;
+  run: CiRun;
+}
+
+/** 全 GitHub の「失敗している実行」（ワークフローとブランチの組ごとの最新が落ちているもの。終わったのが新しい順） */
+export interface CiFailingPage {
+  runs: CiFailingRun[];
+  /** どれかのリポジトリの実行が 1 回で読む上限より多く、それより前にしか実行のない組は見ていない */
+  truncated: boolean;
+  /** 聞けなかったプロジェクト（同じリポジトリのもの）と、その理由 */
   failures: GitHubMineFailure[];
   /** 取った時刻（ISO） */
   fetched_at: string;

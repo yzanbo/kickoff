@@ -19,10 +19,14 @@ test("allGitHubSections: issue・PR はいちばん上に「自分に関わる�
   assert.equal(allGitHubSections("issue", [])[0].foldKey, "mine");
 });
 
-test("allGitHubSections: CI は「自分に関わるもの」を作らずプロジェクトの欄だけ（開閉の覚えは issue・PR と同じキー）", () => {
+test("allGitHubSections: CI はいちばん上に「失敗している実行」（開く。開閉の覚えは別のキー）、プロジェクトの欄の開閉の覚えは issue・PR と同じキー", () => {
   assert.deepEqual(
-    allGitHubSections("ci", projects).map((s) => s.foldKey),
-    ["p3", "p1"],
+    allGitHubSections("ci", projects).map((s) => [s.foldKey, s.projectId, s.title, s.defaultOpen]),
+    [
+      ["failing", null, "失敗している実行", true],
+      ["p3", 3, "アプリ", false],
+      ["p1", 1, "メモ帳", false],
+    ],
   );
 });
 

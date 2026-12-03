@@ -5,11 +5,24 @@ import type { CiExternalCheck, CiRun } from "@shared/github/ciTypes";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatDayTime, relativeTime } from "@/foundation/ui/lib/time";
 import { CheckStateIcon } from "@/features/github/ui/CheckStateIcon";
+import { ProjectChip } from "@/features/projects/ui";
 import { runName } from "./ciView";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
-/** 実行の一覧の 1 行（状態・題・ワークフロー #番号・ブランチ・きっかけ・PR・起こした人・時刻） */
-export const CiRunRow = memo(function CiRunRow({ run, selected, watched, onOpen }: { run: CiRun; selected: boolean; watched: boolean; onOpen: (run: CiRun) => void }) {
+/** 実行の一覧の 1 行（状態・題・ワークフロー #番号・ブランチ・きっかけ・PR・起こした人・時刻。project はどのプロジェクトのものか = 全 GitHub の「失敗している実行」） */
+export const CiRunRow = memo(function CiRunRow({
+  run,
+  selected,
+  watched,
+  project,
+  onOpen,
+}: {
+  run: CiRun;
+  selected: boolean;
+  watched: boolean;
+  project?: { id: number; name: string };
+  onOpen: (run: CiRun) => void;
+}) {
   return (
     <button type="button" className={cx("github-item ci-run-row", selected && "selected")} aria-current={selected || undefined} onClick={() => onOpen(run)}>
       <CheckStateIcon ci state={run.state} />
@@ -18,6 +31,7 @@ export const CiRunRow = memo(function CiRunRow({ run, selected, watched, onOpen 
           <span className="github-item-title-text">{run.title}</span>
         </span>
         <span className="github-item-meta muted small">
+          {project && <ProjectChip id={project.id} name={project.name} />}
           <span>{runName(run)}{run.attempt > 1 ? `（${run.attempt} 回目）` : ""}</span>
           {run.branch && (
             <code className={cx("ci-branch", watched && "watched")} data-tip={watched ? "作業場所のブランチ・既定のブランチ（落ちたら知らせる）" : undefined}>
