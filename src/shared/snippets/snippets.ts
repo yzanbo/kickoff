@@ -1,5 +1,6 @@
 // 定型文の決まり（コアと画面で共通の純粋な関数）
-import type { Snippet } from "@shared/snippets/types";
+import type { Snippet, SnippetScope } from "@shared/snippets/types";
+import { normalizeTags } from "@shared/projects/tags";
 
 /** 名前を省いたときに見せる本文の 1 行目の長さ */
 const FALLBACK_LABEL_CHARS = 24;
@@ -15,9 +16,28 @@ export function snippetLabel(snippet: Pick<Snippet, "label" | "text">): string {
   return line.length > FALLBACK_LABEL_CHARS ? `${line.slice(0, FALLBACK_LABEL_CHARS)}…` : line;
 }
 
-/** そのプロジェクトで使える定型文（すべてのプロジェクトのものと、そのプロジェクトだけのもの。並びは保つ） */
-export const snippetsFor = (snippets: readonly Snippet[], projectId: number): Snippet[] =>
-  snippets.filter((s) => s.project_id === null || s.project_id === projectId);
+/** すべてのプロジェクトの範囲 */
+export const allProjectsScope = (): SnippetScope => ({ all_projects: true, project_ids: [], tags: [] });
+
+/** そのプロジェクトだけの範囲（プロジェクト・共通の中で新しく作るときの初め） */
+export const projectScope = (projectId: number): SnippetScope => ({ all_projects: false, project_ids: [projectId], tags: [] });
+
+/** 範囲をそろえる（すべてのプロジェクトなら選んだものを空に、プロジェクトの重なり・タグの前後の空白・空・重なりを除く。順は最初に出てきた順） */
+export function normalizeScope(scope: SnippetScope): SnippetScope {
+  if (scope.all_projects) return allProjectsScope();
+  return { all_projects: false, project_ids: [...new Set(scope.project_ids)], tags: normalizeTags(scope.tags) };
+}
+
+/** 使うプロジェクトを 1 つも選んでいない範囲か（すべてのプロジェクトでもない） */
+export const isScopeEmpty = (scope: SnippetScope): boolean => !scope.all_projects && scope.project_ids.length === 0 && scope.tags.length === 0;
+
+/** その範囲で、そのプロジェクトの帯に出すか（すべてのプロジェクト・選んだプロジェクト・選んだタグのどれかに当たれば出す） */
+export function scopeIncludes(scope: SnippetScope, project: { id: number; tags: readonly string[] }): boolean {
+  return scope.all_projects || scope.project_ids.includes(project.id) || scope.tags.some((t) => project.tags.includes(t));
+}
+
+/** そのプロジェクトで使える定型文（並びは保つ） */
+export const snippetsFor = (snippets: readonly Snippet[], project: { id: number; tags: readonly string[] }): Snippet[] => snippets.filter((s) => scopeIncludes(s.scope, project));
 
 /** 並び順（position → id） */
 export const bySnippetPosition = (a: Snippet, b: Snippet) => a.position - b.position || a.id - b.id;

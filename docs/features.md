@@ -463,8 +463,8 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | ATT-010 | 帯から定型文を入れる・すぐ送る | snippets | M |
-| ATT-011 | 一覧から探して使う（取りやめ: 帯のピルと管理のダイアログで使う） | snippets | M |
-| ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | M |
+| ATT-011 | 一覧から探して使う（取りやめ: 帯と管理の窓で使う） | snippets | M |
+| ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | T:snippetScopes |
 | ATT-013 | 帯のピルをドラッグで並べ替える | snippets | M |
 
 ## VOI 音声入力
@@ -860,7 +860,7 @@
 ### プロジェクト
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| AIT-011 | 定型文を足す・ノートを動かす | snippets | T:snippets/tools,notes/tools |
+| AIT-011 | 定型文の欄を開く・ノートを動かす | snippets | T:snippets/tools,notes/tools |
 | AIT-012 | ターミナルの出力を読む | terminal | T:aiTerminal |
 | AIT-013 | 埋め込みブラウザを見る・操作する | browser | M |
 | AIT-014 | ワークツリーを後始末する | worktrees | M |

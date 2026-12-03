@@ -55,7 +55,7 @@ test("移行 v4: v3 の DB を開くと projects にアイコンの列が足さ�
   const v3 = openDb(file, MIGRATIONS.slice(0, 3));
   v3.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1)").run();
   v3.close();
-  const db = openDb(file, MIGRATIONS);
+  const db = openDb(file, MIGRATIONS.slice(0, 4));
   try {
     assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 4);
     const row = db.prepare("SELECT id, icon_kind, icon_text, icon_image_at FROM projects").get() as { id: number; icon_kind: null; icon_text: null; icon_image_at: null };
@@ -68,6 +68,52 @@ test("移行 v4: v3 の DB を開くと projects にアイコンの列が足さ�
     insert.run(row.id, new Uint8Array([1]), new Uint8Array([2]), JSON.stringify({ x: 0, y: 0, size: 1 }));
     db.prepare("DELETE FROM projects WHERE id = ?").run(row.id);
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM project_icons").get() as { n: number }).n, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test("移行 v5: v4 の DB を開くと定型文の範囲が別の表に移り（NULL はすべて・番号はそのプロジェクトの行）、プロジェクトを消しても定型文は残る", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v4 = openDb(file, MIGRATIONS.slice(0, 4));
+  const project = Number(v4.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  v4.prepare("INSERT INTO snippets (project_id, label, text, position, created_at, updated_at) VALUES (NULL, 'すべて', 'a', 0, 't0', 't1')").run();
+  v4.prepare("INSERT INTO snippets (project_id, label, text, position) VALUES (?, NULL, 'b', 1)").run(project);
+  v4.close();
+  const db = openDb(file, MIGRATIONS);
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 5);
+    assert.deepEqual(
+      db.prepare("SELECT id, all_projects, label, text, position FROM snippets ORDER BY position").all().map((r) => ({ ...r })),
+      [
+        { id: 1, all_projects: 1, label: "すべて", text: "a", position: 0 },
+        { id: 2, all_projects: 0, label: null, text: "b", position: 1 },
+      ],
+    );
+    // 作った・変えた時刻もそのまま写す
+    assert.deepEqual({ ...db.prepare("SELECT created_at, updated_at FROM snippets WHERE id = 1").get() }, { created_at: "t0", updated_at: "t1" });
+    assert.deepEqual(
+      db.prepare("SELECT snippet_id, project_id, tag FROM snippet_scopes").all().map((r) => ({ ...r })),
+      [{ snippet_id: 2, project_id: project, tag: null }],
+    );
+    // 1 行にプロジェクトかタグのどちらか 1 つ。同じ定型文に同じプロジェクト・タグは 2 回持たない
+    const insert = db.prepare("INSERT INTO snippet_scopes (snippet_id, project_id, tag) VALUES (?, ?, ?)");
+    assert.throws(() => insert.run(2, project, "Pin"), /CHECK constraint failed/);
+    assert.throws(() => insert.run(2, null, null), /CHECK constraint failed/);
+    assert.throws(() => insert.run(2, null, ""), /CHECK constraint failed/);
+    assert.throws(() => insert.run(2, project, null), /UNIQUE constraint failed/);
+    insert.run(2, null, "Pin");
+    assert.throws(() => insert.run(2, null, "Pin"), /UNIQUE constraint failed/);
+    // プロジェクトを消すと、そのプロジェクトの行だけが消え、定型文は残る
+    db.prepare("DELETE FROM projects WHERE id = ?").run(project);
+    assert.deepEqual(
+      db.prepare("SELECT snippet_id, project_id, tag FROM snippet_scopes").all().map((r) => ({ ...r })),
+      [{ snippet_id: 2, project_id: null, tag: "Pin" }],
+    );
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM snippets").get() as { n: number }).n, 2);
+    // 定型文を消すと範囲の行も消える
+    db.prepare("DELETE FROM snippets WHERE id = 2").run();
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM snippet_scopes").get() as { n: number }).n, 0);
   } finally {
     db.close();
   }

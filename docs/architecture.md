@@ -243,8 +243,8 @@ scripts/  docs/    道具と文書
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | 作業場所を移す | `move_workplace`・`workplace_moved` | チャットの作業場所を変える |
-| 定型文 | `Snippet` | 使える範囲は、すべてのプロジェクト・共通・そのプロジェクトだけ |
-| すべてのプロジェクト（定型文） | `snippetScopes`・`scopeLabel` | 定型文の `project_id` が null の範囲。札は「すべて」で、共通のチャットにも出る（「共通」と呼ばない） |
+| 定型文 | `Snippet`・`SnippetScope` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ |
+| すべてのプロジェクト（定型文） | `all_projects` | 札は「すべて」（共通のチャットにも出る。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
 | Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は見るだけ） |

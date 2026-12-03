@@ -14,7 +14,7 @@ test("プロジェクトのゴミ箱: 消すとチャットごと一覧から外
   const project = (await api("POST /api/projects/import", { body: { path: repo, name: "消す", provider: "claude" } })).body;
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "中のチャット", status: "completed" });
   store.events.add(chat.id, { type: "init", session_id: "sess-p" });
-  const snippet = store.snippets.create({ project_id: project.id, label: "このプロジェクトだけ", text: "本文" });
+  const snippet = store.snippets.create({ scope: { all_projects: false, project_ids: [project.id], tags: [] }, label: "このプロジェクトだけ", text: "本文" });
   const noteFolder = store.projects.update(project.id, { note_folder: "消す" }).note_folder;
 
   const removed = await api("DELETE /api/projects/:projectId", { params: { projectId: project.id } });

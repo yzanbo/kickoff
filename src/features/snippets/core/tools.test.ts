@@ -1,26 +1,48 @@
-// 定型文に足すツール（add_snippet）
+// 定型文の編集欄を開くツール（add_snippet）
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { BusEvent } from "@shared/foundation/contract";
+import type { SnippetFormRequest } from "@shared/snippets/types";
+import { allProjectsScope, projectScope } from "@shared/snippets/snippets";
 import { testStore } from "@/app/core/testing/testStore";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { callDef, testTurn } from "@/foundation/core/testing/toolCalls";
 import { snippetToolGroup } from "./tools";
 
-test("add_snippet: このプロジェクトだけの定型文として足す（名前を省けば null）。空・長すぎるは断る", async () => {
+function setupTool() {
   const store = testStore();
-  const ctx = { store, project: store.projects.create({ name: "p", repo_path: tempDir(), provider: "claude" }) };
-  const chat = ctx.store.chats.create({ project_id: ctx.project.id, provider: "claude", title: "作業", status: "completed" });
-  const [tool] = snippetToolGroup({ snippets: ctx.store.snippets, chatOf: (id) => ctx.store.chats.get(id) }).open(testTurn({ chatId: chat.id }))!;
+  const project = store.projects.create({ name: "p", repo_path: tempDir(), provider: "claude" });
+  const other = store.projects.create({ name: "ブログ", repo_path: tempDir(), provider: "claude" });
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "作業", status: "completed" });
+  const published: BusEvent[] = [];
+  const [tool] = snippetToolGroup({ chatOf: (id) => store.chats.get(id), projects: () => store.projects.list(), publish: (e) => published.push(e) }).open(testTurn({ chatId: chat.id }))!;
   const addSnippet = (args: Record<string, unknown>) => callDef(tool, args, testTurn({ chatId: chat.id }));
-  assert.match(await addSnippet({ text: "テストを流して", label: "テスト" }), /定型文「テスト」/);
+  const requests = (): SnippetFormRequest[] => published.flatMap((e) => (e.type === "snippet_form" ? [e.request] : []));
+  return { store, project, other, addSnippet, requests };
+}
+
+test("add_snippet: 保存せず、名前・本文・範囲を入れた編集欄を開くよう画面に頼む（範囲を省けばこのプロジェクトだけ）", async () => {
+  const { store, project, addSnippet, requests } = setupTool();
+  assert.match(await addSnippet({ text: "テストを流して", label: "テスト" }), /まだ保存していません/);
   await addSnippet({ text: "  型を確かめて\n二行目  " });
+  assert.deepEqual(requests(), [
+    { project_id: project.id, label: "テスト", text: "テストを流して", scope: projectScope(project.id) },
+    { project_id: project.id, label: null, text: "型を確かめて\n二行目", scope: projectScope(project.id) },
+  ]);
+  // 定型文はまだ作らない（追加を押すのは利用者）
+  assert.deepEqual(store.snippets.list(), []);
+});
+
+test("add_snippet: すべて・プロジェクトの名前か ID・タグで範囲を選べる。ないプロジェクト・すべてと選んだものの両方・空は断る", async () => {
+  const { project, other, addSnippet, requests } = setupTool();
+  await addSnippet({ text: "a", all_projects: true });
+  await addSnippet({ text: "b", projects: ["ブログ", project.id], tags: [" Pin "] });
   assert.deepEqual(
-    ctx.store.snippets.list().map((s) => [s.project_id, s.label, s.text]),
-    [
-      [ctx.project.id, "テスト", "テストを流して"],
-      [ctx.project.id, null, "型を確かめて\n二行目"],
-    ],
+    requests().map((r) => r.scope),
+    [allProjectsScope(), { all_projects: false, project_ids: [other.id, project.id], tags: ["Pin"] }],
   );
+  await assert.rejects(addSnippet({ text: "c", projects: ["ない"] }), /プロジェクト「ない」が見つかりません.*「ブログ」/);
+  await assert.rejects(addSnippet({ text: "c", all_projects: true, tags: ["Pin"] }), /all_projects/);
   await assert.rejects(addSnippet({ text: "   " }), /空です/);
   await assert.rejects(addSnippet({ text: "a", label: "あ".repeat(41) }), /40 文字まで/);
 });

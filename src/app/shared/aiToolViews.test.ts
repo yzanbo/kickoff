@@ -59,8 +59,8 @@ test("AI が読むだけのツール: 一覧・使用枠は名前だけ、会話
 });
 
 test("AI がプロジェクトに足す・変えるツール: 定型文は名前（なければ 1 行目）、ノートは移す前と後", () => {
-  assert.equal(describeTool(AI_ADD_SNIPPET_TOOL, { text: "テストを流して", label: "テスト" }), "定型文に登録: テスト");
-  assert.equal(describeTool(AI_ADD_SNIPPET_TOOL, { text: "型を確かめて\n二行目" }), "定型文に登録: 型を確かめて");
+  assert.equal(describeTool(AI_ADD_SNIPPET_TOOL, { text: "テストを流して", label: "テスト" }), "定型文の編集欄を開く: テスト");
+  assert.equal(describeTool(AI_ADD_SNIPPET_TOOL, { text: "型を確かめて\n二行目" }), "定型文の編集欄を開く: 型を確かめて");
   assert.equal(describeTool(AI_MOVE_NOTE_TOOL, { from: "案.md", to: "済/案.md" }), "ノートを移動: 案.md → 済/案.md");
 });
 
