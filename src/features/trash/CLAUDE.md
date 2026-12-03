@@ -14,7 +14,7 @@ Kickoff のゴミ箱（消したものを 3 日取っておき戻せる。OS の
 | `ui/TrashMarkRows.tsx` | コマンドの出力の下の［元に戻す］（印の読み方は `@shared/trash/marks`） |
 | `ui/trashActions.ts`・`ui/trashText.ts` | 戻す・完全に消す・消した直後の知らせ `showTrashedToast`・残り時間と確認の文 |
 
-種類を登録するのは `@/features/chat/core/sessions/`（`chatTrashKinds`・`projectTrashKind`。消したチャットの名前は `useChats`）・`@/features/worktrees/core/trash.ts`・notes（`ai_hidden_note`。置き場は `_ai-hidden/.trash`）。取り決めは `@shared/trash/contract.ts`（整理・持ち主のない会話記録の口は chat が受ける）。
+種類を登録するのは `@/features/chat/core/sessions/`（`chatTrashKinds`・`projectTrashKind`。消したチャットの名前は `useChats`）・`@/features/worktrees/core/trash.ts`（中身も自分で戻す `ownsFiles`）・notes（`ai_hidden_note`。置き場は `_ai-hidden/.trash`）。取り決めは `@shared/trash/contract.ts`（整理・持ち主のない会話記録の口は chat が受ける）。
 
 AI の kickoff-trash で入れたものの元の場所の引き当て `addOriginResolver` は projects（本体）とノート、取り込んだあと `addImportHook` はノートが登録する（`createTrash`）。
 
@@ -23,14 +23,14 @@ AI の kickoff-trash で入れたものの元の場所の引き当て `addOrigin
 - 入れた時刻は片付けと同じサービスの時計で付ける。本当に消すのは `sweep` も `purgeNow` も `purge` を通す。
 - チャット・プロジェクトは行を残して読み取りから外すだけ。本当に消すとき（`purgeChatsOf`）は、行を消す前に会話記録と添付の候補を集め、消したあとで使われていないものだけを消す。
 - 同じフォルダのプロジェクトがゴミ箱にあるうちは、作る・取り込む・フォルダの変更を 409。口は端末に開かない。
-- 消す操作をした領域は `showTrashedToast` で知らせる。
-- 戻すとき、元の場所に同じ名前があれば上書きしない（別の名前で戻すかを聞く）。置き場は `placeOf`（種類の `dirOf` か `details.place`。取り込みは trash/ だけ）。`putFolder` は名前の変更だけで移し、失敗したら全部戻す。
-- 完全に消す操作は必ず確認のダイアログを出す（取り消せない）。まとめて消すのは、確かめたときに並んでいた ID だけ。
+- 消す操作の領域は `showTrashedToast` で知らせる。
+- 戻すとき、元の場所に同じ名前があれば上書きしない（別の名前で戻すか聞く）。置き場は `placeOf`（種類の `dirOf` か `details.place`。取り込みは trash/ だけ）。`putFolder` は名前の変更だけで移し、失敗したら全部戻す。
+- 完全に消すときは必ず確認する（取り消せない）。まとめて消すのは確かめたときに並んでいた ID だけ。
 
 ## 落とし穴
 
 - 片付けの途中に頼まれたら、終わってから流し直す。
 - AI の kickoff-trash は画面を通らずに入れ、コアが一覧を読むときに取り込む（守りは `src/features/guard/CLAUDE.md`）。店は SSE `trash` と窓に戻ったときに取り直す。
-- 会話記録を片付ける前に、ほかの Kickoff の DB も使っていないか確かめる（`siblingSessions.ts`。製品版と開発版は同じ `~/.claude/projects`）。使っていない会話記録はターミナルで使った Claude Code の分も出るので、自動では消さない・入れない。
+- 会話記録を片付ける前に、ほかの Kickoff の DB も使っていないか確かめる（`siblingSessions.ts`。製品版と開発版は同じ `~/.claude/projects`）。使っていない会話記録はターミナルの Claude Code の分も出るので、自動では消さない・入れない。
 - 会話の中の行は、呼び出しを開いたときに 1 回だけゴミ箱にあるかを聞く。
 - テストは `core/routes.trash.test.ts`（`trashBin`・`trashClock`）。
