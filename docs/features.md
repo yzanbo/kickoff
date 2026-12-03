@@ -1,7 +1,7 @@
 # Kickoff 機能の一覧
 
 作ってある機能の受け入れの一覧。最後に一覧を確かめたコミット: 98d53ceb
-列: ID・機能・持ち主（機能のフォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テストの名前>`（同名はパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめの名前>` / `M`（手で見る））。（一部）は作りかけ。
+列: ID・機能・持ち主（フォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テスト名>`（同名はパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る））。（一部）は作りかけ。
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
@@ -48,6 +48,7 @@
 | PRJ-017 | 使う AI と既定（モデルなど）を選ぶ | projects | M |
 | PRJ-018 | GitHub のアカウント・連携先を選ぶ | projects | M |
 | PRJ-019 | プロジェクトを削除する | projects | M |
+| PRJ-028 | アイコンを頭文字・文字・画像から選び、名前が切れるときは隠す | projects | T:icon,iconCropModel,routes.icon,M |
 
 ### 共通のチャット
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -180,10 +181,10 @@
 ### 右サイドバー
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-074 | 右端のアイコンの列で右サイドバーの画面を替える | projects | M |
+| LST-074 | 右端のアイコンの列で中身を替える | projects | M |
 | LST-075 | 開いている中身のアイコンを押し直して閉じる（閉じても列は残る） | projects | M |
 | LST-076 | 列のアイコンをドラッグで並べ替える | projects | T:railOrder |
-| LST-077 | 見ていた中身と、中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
+| LST-077 | 見ていた中身と、中身ごとに開いた・選んだものをプロジェクトごとに覚える | projects | M |
 | LST-078 | ファイル・検索・変更・履歴が真ん中のチャットの作業場所に付いていく（タブは作業場所ごと） | projects | M |
 | LST-079 | 右サイドバーを列ごと別ウィンドウへ移し、元の窓の列から中身を切り替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートは右サイドバーで開く（別ウィンドウならそこ） | projects | M |
@@ -560,7 +561,7 @@
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
 | NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
-| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付で断る） | guard | T:aiHiddenGuard,notes/turnParts,bashSandbox,policy,noteUserView,M |
+| NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付） | guard | T:aiHiddenGuard,notes/turnParts,bashSandbox,policy,noteUserView,M |
 
 ## CODE コードと Git
 
@@ -950,7 +951,7 @@
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 前に出しているチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
-| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini（Antigravity）は確認先を出す） | ai | T:routes.usage |
+| SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は確認先を出す） | ai | T:ai/routes.usage |
 | SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても札を残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
 
@@ -976,10 +977,10 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-029 | 設定とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しい版を確かめ、裏でダウンロードして ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
-| SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットを待って開き直す | updates | T:updateBannerModel,updateModel,M |
+| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
+| SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった最初の起動で画面の HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 
@@ -1006,7 +1007,7 @@
 ### ゴミ箱
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-013 | 消したものを 3 日取っておき、元に戻す（Kickoff のゴミ箱） | trash | T:routes.trash |
+| BASE-013 | 消したものを 3 日残し、元に戻す（Kickoff のゴミ箱） | trash | T:routes.trash |
 | BASE-014 | 右サイドバーの「ゴミ箱」で見て戻す | trash | E:trash-restore |
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
 | BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,routes.trash |
@@ -1070,11 +1071,11 @@
 ## NF 非機能
 | ID | 要件 | 確かめ方 |
 |---|---|---|
-| NF-01 | ローカル完結: データは Mac（SQLite）に置く。外へ送るのは AI のプロバイダーとの通信と有効にした通知だけ | M |
+| NF-01 | ローカル完結: データは Mac（SQLite）に置く。外へ送るのは AI との通信と有効にした通知だけ | M |
 | NF-02 | セキュリティ: 外からの接続はトークンが要る。影響の大きい操作（デプロイ・リポジトリ外への書き込みなど）は承認制 | M |
 | NF-03 | 使用量: サブスクの上限を意識する（API に換算した推定の費用を出す） | M |
 | NF-04 | 拡張性: プロバイダーを足しやすくする。HTTP API はパソコン・スマホのブラウザ・アプリで共通 | M |
 | NF-05 | 復旧性: アプリが落ちても止まった実行を続きから再開できる | M |
-| NF-06 | 前提: 開発するアプリのリポジトリは利用者が GitHub に作り、remote（origin）を設定する（Kickoff は作らない） | M |
+| NF-06 | 前提: アプリのリポジトリは利用者が GitHub に作り、remote（origin）を付ける（Kickoff は作らない） | M |
 | NF-07 | 前提: Mac に `claude`（Claude Code）と `gh`（GitHub CLI）が入り、ログインしてある | M |
 | NF-08 | 埋め込みブラウザのページは信頼しない（Node.js を使わせない・専用のセッション・http(s) だけ） | M |

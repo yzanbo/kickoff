@@ -6,7 +6,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import type { ProjectReorder } from "./useProjectNav";
 import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
-import { initialOf, projectTone } from "@/features/projects/ui";
+import { ProjectIcon, projectTone } from "@/features/projects/ui";
 import type { StateCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, stateCountsSummary } from "@/features/chatList/ui";
 
@@ -95,7 +95,7 @@ export function WorkspaceDots({
             {...reorder.handle(p.id)}
             {...dropProps(p.id)}
           >
-            {common ? <MessageCircle size={14} aria-hidden /> : initialOf(p.name)}
+            {common ? <MessageCircle size={14} aria-hidden /> : <ProjectIcon project={p} />}
             {/* 状態ごとの件数（色はカンバンの列と同じ）: 左上 = 作業中、右上 = 未読、左下 = 回答待ち */}
             <StateCornerCounts counts={counts} />
           </button>

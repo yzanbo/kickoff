@@ -11,26 +11,26 @@
 
 ```
 src/
-  shared/             純粋（Node・DOM・React・Electron・npm のパッケージに依らない）。コア・画面・メイン・preload・スマホが読む
-    foundation/       機能に依らない純粋な土台（errors・path・text・time・contract/・ipc/・api/・markdown/・testing/ …）
-    <機能>/           その機能の取り決め（contract.ts・events.ts・settings.ts・tools.ts・types.ts）と、両側で同じに使う決まり
-  foundation/         土台（機能の言葉を持たない）
-    core/             コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
-    ui/               画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
-    desktop/          メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
-  features/<機能>/    機能（下の 3 章の 41 個）
-    core/             コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
-    ui/               画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
-    desktop/          メインの部分（browser・diagnostics・updates だけ）
-    worker/           別プロセスの入口（database だけ）
-    CLAUDE.md         地図・決まり・落とし穴（4KB まで）
-  app/                組み立て（ここだけが全部の機能を知る。並べるだけで仕組みは書かない）
-    shared/           純粋な束ね（contracts.ts・settings.ts・ipc.ts・aiToolViews.ts）
-    core/             startCore.ts・assemble.ts（機能の組み立て）・migrations.ts・daemon.ts・hostMain.ts・net/（網のテスト）・scenarios/・testing/
-    desktop/          index.ts（メインの起動の順）・preload.ts
-    renderer/         index.html・main.tsx・App.tsx・PopoutApp.tsx・registry.ts（拡張点への登録の表）・storage.ts・styles/index.css・shell/
-mobile/               スマホのアプリ（Android・Expo。別の npm のまとまり。読むのは src/shared と src/app/shared）
-scripts/  docs/       道具と文書
+  shared/          純粋（Node・DOM・React・Electron・npm のパッケージに依らない）。コア・画面・メイン・preload・スマホが読む
+    foundation/    機能に依らない純粋な土台（errors・path・text・time・contract/・ipc/・api/・markdown/・testing/ …）
+    <機能>/        その機能の取り決め（contract.ts・events.ts・settings.ts・tools.ts・types.ts）と、両側で同じに使う決まり
+  foundation/      土台（機能の言葉を持たない）
+    core/          コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
+    ui/            画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
+    desktop/       メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
+  features/<機能>/ 機能（下の 3 章の 41 個）
+    core/          コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
+    ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
+    desktop/       メインの部分（browser・diagnostics・updates だけ）
+    worker/        別プロセスの入口（database だけ）
+    CLAUDE.md      地図・決まり・落とし穴（4KB まで）
+  app/             組み立て（ここだけが全部の機能を知る。並べるだけで仕組みは書かない）
+    shared/        純粋な束ね（contracts.ts・settings.ts・ipc.ts・aiToolViews.ts）
+    core/          startCore.ts・assemble.ts（機能の組み立て）・migrations.ts・daemon.ts・hostMain.ts・net/（網のテスト）・scenarios/・testing/
+    desktop/       index.ts（メインの起動の順）・preload.ts
+    renderer/      index.html・main.tsx・App.tsx・PopoutApp.tsx・registry.ts（拡張点への登録の表）・storage.ts・styles/index.css・shell/
+mobile/            スマホのアプリ（Android・Expo。別の npm のまとまり。読むのは src/shared と src/app/shared）
+scripts/  docs/    道具と文書
 ```
 
 - 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのは、スマホと preload が読む範囲をフォルダ 1 つで守るため。
@@ -43,7 +43,7 @@ scripts/  docs/       道具と文書
 | `shared/foundation` | `shared/foundation` だけ |
 | `shared/<機能>` | `shared/foundation`・`shared/<自分と下の機能>` |
 | `foundation/core`・`foundation/ui` | `shared/foundation`・自分の土台 |
-| `foundation/desktop` | `shared/foundation`・`foundation/core`（RPC・OS の口・保存先）・`foundation/desktop` |
+| `foundation/desktop` | `shared/foundation`・`foundation/core`（RPC・OS の口・保存先）・自分の土台 |
 | `features/<機能>/core` | `shared`（自分と下の機能）・`foundation/core`・下の機能の `core/index.ts` |
 | `features/<機能>/ui` | `shared`（自分と下の機能）・`foundation/ui`・下の機能の `ui/index.ts` |
 | `features/<機能>/desktop` | `shared`・`foundation/core`・`foundation/desktop`・自分の `core`（型だけ） |
@@ -54,8 +54,8 @@ scripts/  docs/       道具と文書
 - コアと画面は互いに読まない。土台は機能を、機能は `app` を読まない。機能のテストが `src/app/core/testing` を読むのは例外。
 - 下が上の力を要るときは、下が口（画面は拡張点、コアは `api` の登録の口、土台は `Kernel.workplace` などの登録先）を宣言し、上が登録して `app` が渡す。import したときの副作用で登録しない。
 - ほかの機能を読むのは入口（`core/index.ts`・`ui/index.ts`。テストは `core/testing.ts`・`ui/testing.ts` も）だけ。`shared/<機能>` は直に読んでよい。
-- 兄弟のフォルダどうしを循環させない。1 ファイル 300 行まで（テスト 400・型や表の宣言だけ 500）。
-- `window.kickoff` は `foundation/ui` と機能の `ui/native.ts` だけ。`contributes.ts` を読むのは `src/app/renderer/registry.ts` だけ。外の AI の SDK を読むのは `ai` のその実装の決めたファイルだけ。
+- 兄弟のフォルダどうしを循環させない。1 ファイル 300 行まで（テスト 400・宣言だけ 500）。
+- `window.kickoff` は `foundation/ui` と機能の `ui/native.ts` だけ。`contributes.ts` を読むのは `src/app/renderer/registry.ts` だけ。外の AI の SDK を読むのは `ai` の実装の決めたファイルだけ。
 - これらは `scripts/check-structure.mjs` がコミット時に確かめる（決まりの表は `scripts/structure.config.mjs`）。
 
 ## 3. 機能の一覧と向き
@@ -71,7 +71,7 @@ scripts/  docs/       道具と文書
 | 5 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・右サイドバー） |
 | 6 | `groups` | グループ |
 | 7 | `ai` | AI のつなぎ込み（プロバイダー・ログイン・モデルと選択・使用状況・CLI の更新の知らせ） |
-| 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・チャットの AI のツール・開く口・状態の印） |
+| 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・AI のツール・開く口・状態の印） |
 | 9 | `guard` | 守り（書き込み・見せない DB・自分を守る・砂場） |
 | 10 | `attachments` | 添付と「AI に渡す」 |
 | 11 | `composer` | 入力欄（文を書く欄の芯・下書きの店・送る口・差し込み口） |
@@ -197,7 +197,7 @@ scripts/  docs/       道具と文書
 | 送信待ち / 預かり | `Outbox`・`QueuedMessage`・`chat_outbox` | あとで送る / いまの作業のあと先に送る |
 | 送信待ちの操作 | `QueueCommand`・`applyQueueCommand` | 並べ替え・消す・止めるを 1 つの関数で |
 | 預かる理由 | `HoldReason`・`holdOf` | 自動で送らない理由（門） |
-| 起動したときの再開の確かめ | `RestartResume`・`resume_pending` | 途中で止まったチャットを続けるか聞く |
+| 起動時の再開の確かめ | `RestartResume`・`resume_pending` | 途中で止まったチャットを続けるか聞く |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
 | 作業の終わりの予約 | `reserveAtTurnEnd`・`TurnEndTask` | 自分を含む操作を終わりに行う |
 | 末尾 / 索引 | `CHAT_TAIL_TURNS`・`selectIndexIds` | 開くときに読む最新のターンと全体から作る印 |
@@ -230,6 +230,7 @@ scripts/  docs/       道具と文書
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
 | 右サイドバー | `SideView`・`openSideView` | 画面の右端の欄 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・右サイドバー |
+| アイコン（印） | `ProjectMark`・`ProjectIconKind` | プロジェクトの頭文字（null）・文字・画像 |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 拡張点 | `definePoint`・`contributes` | 入れ物が口を宣言し、機能が登録する |
@@ -279,7 +280,7 @@ scripts/  docs/       道具と文書
 |---|---|
 | 保存データ | 引き継がない。古い DB・古いキーを読む・写す・消すコードは持たない |
 | 機能 | 使っていない機能・設定も消さない（候補は報告にだけ書く） |
-| AI | API キーを前提にしない（Claude などのサブスクで使えるものだけ）。AI の ID は閉じた一覧 |
+| AI | API キーを前提にしない（サブスクで使えるものだけ）。AI の ID は閉じた一覧 |
 | 取り決めに zod を入れない | スマホ・preload・画面の束に入れないため。zod はコアとメインの受け口だけ |
 | npm のワークスペースにしない | スマホの React の版と EAS Build が別のまとまりを前提にするため |
 | 境界の検査は自前 | TypeScript 7 で ESLint 系が素直に動かないため（`scripts/check-structure.mjs`） |

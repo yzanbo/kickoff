@@ -52,6 +52,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/icon-image",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/note",
     "device": "full"
   },
@@ -402,6 +406,18 @@
   {
     "route": "GET /api/projects/:projectId/groups",
     "device": "full"
+  },
+  {
+    "route": "GET /api/projects/:projectId/icon",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/icon-image",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/icon-source",
+    "device": "none"
   },
   {
     "route": "GET /api/projects/:projectId/note",
@@ -1085,6 +1101,10 @@
   },
   {
     "route": "PUT /api/projects/:projectId/groups/order",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/icon-image",
     "device": "none"
   },
   {

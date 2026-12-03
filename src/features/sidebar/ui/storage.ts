@@ -6,6 +6,8 @@ import { DEFAULT_SIDEBAR_VIEWS } from "./initialViews";
 export const storage = defineSettings("sidebar", {
   /** サイドバーを開いているか（"1" / "0"。起動直後の骨組み public/boot.js も同じキーと値を直接読む） */
   open: flag(true),
+  /** プロジェクトの見出しのカードに、名前の前のアイコン（印）を出すか（見出しの右クリックの「アイコンを表示」。全プロジェクトで共通。出さなければ名前に幅を回す） */
+  headIcon: flag(true),
   width: number(294),
   /** 開閉のボタン（見出しの右端・閉じているときの左上）のアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」） */
   buttonAction: choice(PANE_BUTTON_ACTIONS, "toggle"),

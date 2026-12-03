@@ -27,6 +27,9 @@ export function makeProject(id: number, patch: Partial<Project> = {}): Project {
     pr_watch: true,
     ci_watch: true,
     kind: null,
+    icon_kind: null,
+    icon_text: null,
+    icon_image_at: null,
     created_at: TEST_TIME,
     ...patch,
   };
