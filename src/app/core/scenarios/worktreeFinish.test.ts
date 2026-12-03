@@ -41,7 +41,7 @@ test("画面の「消す」: フォルダごとゴミ箱に 3 日残り（失う
   assert.equal(fs.existsSync(wt), false);
   assert.equal(store.chats.get(chatId)?.worktree_path, null);
   assert.equal(store.chats.get(chatId)?.finished_worktree_branch, "feat/d");
-  // 本体に戻した区切りを置く（片付けた理由・コミットしていない変更は控えに入れたこと）
+  // 本体に戻した区切りを置く（片付けた理由・コミットしていない変更はゴミ箱に入れたこと）
   const [moved] = await moves(ctx, chatId);
   assert.deepEqual([moved.reason, moved.from.worktree_path, moved.from.branch, moved.to.worktree_path, moved.backed_up], ["worktree_finished", wt, "feat/d", null, true]);
   const [item] = (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
@@ -114,7 +114,7 @@ test("AI の後始末（本体のチャットから）: ローカルで取り込
   assert.deepEqual(store.trash.list(project.id).map((item) => item.label), ["ワークツリー feat/m"]);
 });
 
-test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら取り込み済みとし、リモートのブランチも消す。取り込んでいなければ控えに入れたことをはっきり書く", async () => {
+test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら取り込み済みとし、リモートのブランチも消す。取り込んでいなければゴミ箱に入れたことをはっきり書く", async () => {
   const ctx = setup();
   const { project, store, prFake, worktreeFinisher } = ctx;
   const { dir: repo } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
@@ -146,7 +146,7 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   prFake.merged["feat/more"] = { number: 13, url: "u", head_sha: gitIn(wt2)("rev-parse", "HEAD").trim() };
   gitIn(wt2)("commit", "-q", "--allow-empty", "-m", "2");
   const more = await worktreeFinisher.finishFromChat(main, "feat/more");
-  assert.match(more, /取り込んでいないコミット 2 個を控えに入れて消しました。\nフォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、3 日間は Kickoff のゴミ箱から戻せます。/);
+  assert.match(more, /取り込んでいないコミット 2 個をゴミ箱に入れて消しました。\nフォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、3 日間は Kickoff のゴミ箱から戻せます。/);
   assert.notEqual(execFileSync("git", ["ls-remote", "--heads", remote, "feat/more"]).toString().trim(), "");
   const item = store.trash.list(project.id).find((i) => i.label.startsWith("ワークツリー feat/more"))!;
   assert.equal(item.kind, "worktree");

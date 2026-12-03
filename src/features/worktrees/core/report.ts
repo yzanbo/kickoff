@@ -42,7 +42,7 @@ export function plannedText(facts: FinishFacts): string {
   const name = facts.branch ? `ブランチ ${facts.branch}` : "ブランチなし";
   const loss = lossText(facts);
   const merged = facts.merged ? `取り込み済み（${mergedText(facts.merged)}）です。` : "まだ本体に取り込まれていません。";
-  return `${name} は${merged}${loss ? `${loss}は控えに入れてから消し、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。` : "失うものはありません。"}`;
+  return `${name} は${merged}${loss ? `${loss}はゴミ箱に入れてから消し、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。` : "失うものはありません。"}`;
 }
 
 /**
@@ -54,8 +54,8 @@ export function finishedText(o: FinishOutcome): string {
   const loss = lossText(o);
   const lines: string[] = [];
   if (o.merged && !loss) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。`);
-  else if (o.merged) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。${loss}を控えに入れて消しました。`);
-  else if (loss) lines.push(`${name}を片付けました。${loss}を控えに入れて消しました。`);
+  else if (o.merged) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。${loss}をゴミ箱に入れて消しました。`);
+  else if (loss) lines.push(`${name}を片付けました。${loss}をゴミ箱に入れて消しました。`);
   else lines.push(`${name}を片付けました（失うものはありませんでした）。`);
   if (o.folderInTrash) lines.push(`フォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。`);
   else if (o.trashId) lines.push(`${TRASH_KEEP_DAYS} 日間はゴミ箱から戻せます。`);

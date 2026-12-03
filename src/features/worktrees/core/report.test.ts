@@ -15,10 +15,10 @@ test("finishedText: 取り込み済みで失うものがなければ、どこで
   assert.equal(finishedText({ ...base, merged: { via: "local", into: "main" } }), "取り込み済み（ローカル（main））のワークツリー（ブランチ feat-x）を片付けました。");
 });
 
-test("finishedText: 失うものがあれば、控えに入れたこととゴミ箱から戻せることをはっきり書く。裏で続ける Docker・リモートと、チャットも", () => {
+test("finishedText: 失うものがあれば、ゴミ箱に入れたことと戻せることをはっきり書く。裏で続ける Docker・リモートと、チャットも", () => {
   const text = finishedText({ ...base, unmerged: 2, changes: 3, trashId: "t", docker: "removed", remote: "origin/feat-x", chats: 1 });
   // フォルダがすでになかったとき（入れたのは失うコミットの控えだけ）
-  assert.match(text, /取り込んでいないコミット 2 個・変更 3 ファイルを控えに入れて消しました。\n3 日間はゴミ箱から戻せます。/);
+  assert.match(text, /取り込んでいないコミット 2 個・変更 3 ファイルをゴミ箱に入れて消しました。\n3 日間はゴミ箱から戻せます。/);
   assert.match(text, /Docker のコンテナとデータ（ボリューム）も裏で消します（戻せません）/);
   assert.match(text, /リモートのブランチ（origin\/feat-x）も裏で消します/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);
@@ -27,7 +27,7 @@ test("finishedText: 失うものがあれば、控えに入れたこととゴミ
 
 test("plannedText: 予約したときの確かめの文", () => {
   assert.equal(plannedText({ ...base, merged: { via: "github", pr: 3 } }), "ブランチ feat-x は取り込み済み（GitHub の PR #3）です。失うものはありません。");
-  assert.match(plannedText({ ...base, changes: 1 }), /まだ本体に取り込まれていません。変更 1 ファイルは控えに入れてから消し/);
+  assert.match(plannedText({ ...base, changes: 1 }), /まだ本体に取り込まれていません。変更 1 ファイルはゴミ箱に入れてから消し/);
 });
 
 test("finishedText: フォルダごとゴミ箱に入れたら、失うものがなくても、変更・無視しているファイルごと戻せることを書く", () => {
