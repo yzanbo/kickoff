@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
@@ -100,6 +100,19 @@ test("消すとき: 帯はすぐ空け、選ばれたら組の名前で docker c
   const z = (await s.call("GET", `/api/projects/${s.project.id}/git/worktrees`)).body.find((w: GitWorktree) => w.branch === "feat/z");
   await s.call("POST", `/api/projects/${s.project.id}/git/worktrees/remove`, { path: z.path });
   assert.equal(s.dockerFake.calls().slice(before).filter((c) => c.args.includes("down")).length, 0);
+});
+
+test("消すとき: フォルダをゴミ箱へ移したあとに一覧を取り直して実行環境の覚えが消えても、選んだ組は後片付けで下ろす", async () => {
+  const s = setup({ features: ["worktrees", "database", "terminal"] });
+  withRepo(s);
+  const wt = await create(s, "feat/x");
+  await s.call("POST", "/api/terminals", { key: "dev", cwd: wt.path, cols: 80, rows: 24, owner: "wc:1", start: null, meta: null });
+  // ターミナルを止めるのはフォルダを移したあと・帯を空ける前。そこで画面が一覧を取り直す（一覧にないワークツリーの覚えは消える）のと同じことを起こす
+  onTestFinished(s.bus.subscribe((e) => void (e.type === "terminals_stopped" && s.worktreeEnvs.attach(s.project.id, []))));
+  const removed = await s.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: s.project.id }, body: { path: wt.path, down_volumes: true } });
+  assert.equal(removed.status, 200);
+  assert.notEqual(removed.body.cleanup_id, null);
+  await until(() => s.dockerFake.calls().some((c) => c.args.join(" ") === "compose -p myapp-feat-x down -v --remove-orphans"));
 });
 
 test("Git で管理している .env があれば、書かずに分けられない理由を返す", async () => {

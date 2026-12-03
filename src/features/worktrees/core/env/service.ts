@@ -247,12 +247,9 @@ export class WorktreeEnvService {
     });
   }
 
-  /** ワークツリーを消すとき（すぐの段）: 実行環境を消して帯を空け、Kickoff が割り当てた組の名前を返す（コンテナとデータを消すのは後片付けの downCompose） */
-  release(worktreePath: string): string[] {
-    const env = this.store.worktreeEnvs.get(worktreePath);
-    if (!env) return [];
+  /** ワークツリーを消すとき（すぐの段）: 実行環境を消して帯を空ける（コンテナとデータを消すのは後片付けの downCompose） */
+  release(worktreePath: string): void {
     this.store.worktreeEnvs.remove(worktreePath);
-    return env.compose_names.map((c) => c.name);
   }
 
   /** 組を docker compose down -v で消す（コンテナとデータ。組の名前で消すのでフォルダがなくてよい）。消せなかった組の文を返す */

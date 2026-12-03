@@ -165,8 +165,8 @@ export class WorktreeRemover {
     const details: WorktreeTrashDetails = { branch: facts.branch, head: target.head || null, has_branch_ref: loseCommits, has_changes_ref: false };
     // ブランチを消すと追いかけ先の設定も消えるので、先に読んでおく
     const upstream = opts.deleteMergedRemote && facts.merged?.via === "github" && facts.branch ? await remoteBranchOf(repo, facts.branch) : null;
-    const envBefore = store.worktreeEnvs.get(folder);
-    const ownCompose = (envBefore?.compose_names.length ?? 0) > 0;
+    // 組の名前も先に読む（フォルダを移したあとに画面が一覧を取り直すと、一覧にないワークツリーの覚えとして消える = 帯を空ける時には残っていないことがある）
+    const composeNames = store.worktreeEnvs.get(folder)?.compose_names.map((c) => c.name) ?? [];
     const hasCompose = !target.prunable && this.deps.compose.findFiles(target.path).length > 0;
     const moved = users.flatMap((u) => store.chats.inWorktree(u.projectId, u.path));
     // そこで作業していたチャットを本体に戻す。作業フォルダが変わるので、作業場所を移すのと同じく会話を新しいセッションに写して区切りを置く
@@ -201,8 +201,8 @@ export class WorktreeRemover {
     const worktrees = await listWorktrees(repo, { fresh: true });
     await clearChats();
     // 帯を空ける。コンテナとデータ（選ばれたとき。Kickoff が割り当てた組だけ。組の名前で消すのでフォルダがなくてよい）は後片付けで下ろす
-    const composeNames = envs.release(folder);
-    const docker: FinishOutcome["docker"] = !opts.downVolumes ? "none" : ownCompose ? "removed" : hasCompose ? "kept_shared" : "none";
+    envs.release(folder);
+    const docker: FinishOutcome["docker"] = !opts.downVolumes ? "none" : composeNames.length > 0 ? "removed" : hasCompose ? "kept_shared" : "none";
     // このワークツリーの DB から作った接続（選ばれたら消す。残すなら結び付きだけ外す。database が受ける）
     events.removed({ project_id: project.id, path: folder, branch: facts.branch, drop_db_connections: opts.dropDbConnections });
     // そのワークツリーの PR の知らせ・印を消す（GitHub には聞き直さない。github が受ける）
