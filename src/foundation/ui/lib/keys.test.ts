@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { consumeKey, hasAppModifier, hasModifiers, heldMetaOf, isCancelKey, isComposing, isFocusRingKey, isKey, isOpenKey, isRenameKey, isSubmitKey, type KeyInput } from "./keys";
+import { consumeKey, hasAppModifier, hasModifiers, heldMetaOf, isCancelKey, isComposing, isFocusRingKey, isKey, isOpenKey, isRenameKey, isSaveKey, isSubmitKey, type KeyInput } from "./keys";
 
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
@@ -31,6 +31,15 @@ test("isCancelKey: 修飾キーのない Esc だけ（変換をやめる Esc は
   assert.equal(isCancelKey(key("Escape")), true);
   assert.equal(isCancelKey(key("Escape", { shiftKey: true })), false);
   assert.equal(isCancelKey(key("Escape", { isComposing: true })), false);
+});
+
+test("isSaveKey: ⌘S と Ctrl+S（大文字も）だけ。⌘⇧S・ほかのキー・変換中は保存しない", () => {
+  assert.equal(isSaveKey(key("s", { metaKey: true })), true);
+  assert.equal(isSaveKey(key("S", { ctrlKey: true })), true);
+  assert.equal(isSaveKey(key("s", { metaKey: true, shiftKey: true })), false);
+  assert.equal(isSaveKey(key("s")), false);
+  assert.equal(isSaveKey(key("d", { metaKey: true })), false);
+  assert.equal(isSaveKey(key("s", { metaKey: true, isComposing: true })), false);
 });
 
 test("isRenameKey / isOpenKey: 名前の変更は修飾キーのない Enter（変換を確定する Enter は除く）、開くのは修飾キーのない Space", () => {

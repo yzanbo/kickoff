@@ -14,7 +14,7 @@
 ## 決まり
 
 - AI には中身でなくパスを添えて Read で読ませる。
-- 元の場所が分かる添付（画面の `native.ts` の `filePathOf`。preload の `webUtils`）は `source_path` を添え、上の機能が `denyUploadFrom` で登録した場所（AI に見せないノート）なら 409。
+- 元の場所が分かる添付（土台の `desktopApp.ts` の `filePathOf`。preload の `webUtils`）は `source_path` を添え、上の機能が `denyUploadFrom` で登録した場所（AI に見せないノート）なら 409。
 - 「AI に渡す」の文は保存するときに鍵らしい値を伏せて切る。見出しは画面から届いた形でなく、保存した `.attachment.json` から書く。
 - 渡す中身は押した時点で取る。どの渡し先も入力欄で止め、送るのは利用者。別ウィンドウからはメインのウィンドウに頼む（`appendToDraft`・`openSeededChat`）。
 - 表示（`GET /api/uploads/:id`）は画像と PDF だけ inline。ツールの画像は決めたフォルダの中だけ読む（理由はどちらもコードのコメント）。

@@ -400,7 +400,15 @@
     "device": "full"
   },
   {
+    "route": "GET /api/projects/:projectId/note/ai-hidden/raw/*",
+    "device": "full"
+  },
+  {
     "route": "GET /api/projects/:projectId/note/file/*",
+    "device": "full"
+  },
+  {
+    "route": "GET /api/projects/:projectId/note/raw/*",
     "device": "full"
   },
   {
@@ -492,11 +500,19 @@
     "device": "none"
   },
   {
+    "route": "GET /drawio-frame",
+    "device": "none"
+  },
+  {
     "route": "GET /login",
     "device": "none"
   },
   {
     "route": "GET /mermaid-frame",
+    "device": "none"
+  },
+  {
+    "route": "GET /office-frame",
     "device": "none"
   },
   {
@@ -920,6 +936,10 @@
     "device": "full"
   },
   {
+    "route": "POST /api/projects/:projectId/notes/import",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/notes/move",
     "device": "full"
   },
@@ -1038,6 +1058,10 @@
   {
     "route": "PUT /api/projects/:projectId/note-image-hosts",
     "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/note/binary",
+    "device": "full"
   },
   {
     "route": "PUT /api/projects/:projectId/repo-path",

@@ -5,7 +5,7 @@ export interface TreeNode {
   name: string;
   path: string;
   dir: boolean;
-  /** .gitignore で無視しているもの（薄く出し、フォルダは中を開かない） */
+  /** 無視しているもの（.gitignore のもの・中を読まない隠しファイルなど。薄く出し、フォルダは中を開かない） */
   ignored: boolean;
   children: TreeNode[];
 }

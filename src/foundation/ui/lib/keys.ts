@@ -63,6 +63,11 @@ export function isOpenKey(e: KeyInput): boolean {
   return isKey(e, " ");
 }
 
+/** 保存する ⌘S か（Mac 以外の Ctrl+S も。ほかの修飾キーを添えたもの・変換中は除く） */
+export function isSaveKey(e: KeyInput): boolean {
+  return isKey(e, "s", { meta: true }) || isKey(e, "s", { ctrl: true });
+}
+
 /** やめる Esc か（修飾キーなし。変換をやめる Esc は除く） */
 export function isCancelKey(e: KeyInput): boolean {
   return isKey(e, "Escape");

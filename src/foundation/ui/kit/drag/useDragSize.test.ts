@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { draggedSize, startPointerDrag } from "./useDragSize";
+import { draggedSize, POINTER_DRAGGING_CLASS, startPointerDrag } from "./useDragSize";
 
 test("draggedSize: つまみが右・下の端（end）なら、右・下へ動かすほど大きく", () => {
   assert.equal(draggedSize(300, 40, { edge: "end", min: 200, max: 480 }), 340);
@@ -44,4 +44,15 @@ test("startPointerDrag: 取り消された・捕まえたポインターを失�
     assert.deepEqual(moved, [10], ending);
     assert.equal(ended, 1, ending);
   }
+});
+
+test("startPointerDrag: ドラッグの間だけ文書の根に印を付け、終えたら外す（枠にポインターを取らせないため）", () => {
+  const classes = new Set<string>();
+  const { e, fire } = fakeHandle();
+  const root = { classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) } };
+  Object.assign(e.currentTarget, { ownerDocument: { documentElement: root } });
+  startPointerDrag(e, "x", { move: () => {}, end: () => {} });
+  assert.deepEqual([...classes], [POINTER_DRAGGING_CLASS]);
+  fire("pointerup");
+  assert.deepEqual([...classes], []);
 });

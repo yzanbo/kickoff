@@ -3,6 +3,9 @@
 /** この Mac のアプリの中か */
 export const inDesktopApp = (): boolean => typeof window !== "undefined" && window.kickoff !== undefined;
 
+/** 選んだ・落とした・貼ったファイルの元の絶対パス（Mac のアプリの外・ディスクのファイルでなければ null。preload の webUtils で、画面のプロセスの中でしか分からない） */
+export const filePathOf = (file: File): string | null => window.kickoff?.filePathOf(file) || null;
+
 /** 別ウィンドウ: 閉じるよう頼まれたら（窓の閉じるボタン・⌘W。メインプロセスが止めて知らせる）handler を呼ぶ。やめるときは返り値を呼ぶ */
 export const onCloseRequested = (handler: () => void): (() => void) | undefined => window.kickoff?.windows.onCloseRequested(handler);
 

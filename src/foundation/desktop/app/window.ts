@@ -29,8 +29,10 @@ export function createAppWindow(options: BrowserWindowConstructorOptions & { web
     ...rest,
     // 画面を読み込む前・大きさを変えている間に見える地の色。選んでいるテーマの --bg と同じにする（app/appearance.ts）
     backgroundColor: windowBackground(),
-    // 埋め込みブラウザのページの安全設定は、browser の hardenWebviews がすべての webview に効かせる
-    webPreferences: { preload: PRELOAD_FILE, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: webview },
+    // 埋め込みブラウザのページの安全設定は、browser の hardenWebviews がすべての webview に効かせる。
+    // plugins: Chromium の組み込みの PDF ビューアー（開いたノートの PDF を iframe で出す）はプラグインとして動くので、既定（false）のままだと描かれない。
+    // Electron が積むプラグインはこれだけで、ほかのプラグインは入れられない。webview には効かない（webview の plugins は別の属性）
+    webPreferences: { preload: PRELOAD_FILE, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: webview, plugins: true },
   });
   followAppearance(win);
   denyNewWindows(win.webContents);

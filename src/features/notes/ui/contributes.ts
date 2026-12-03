@@ -26,6 +26,7 @@ import { routeLeaveGuards } from "@/foundation/ui/navigation/router";
 import { leaveAllNotes } from "./allNotes/allNotesLeave";
 import { trashKinds } from "@/features/trash/ui";
 import { aiHiddenNoteTrashKind } from "./trashKind";
+import { hiddenFilesCommand } from "./tree/hiddenFiles";
 
 export const contributes = [
   panelTabs.item(noteTabKind),
@@ -59,6 +60,8 @@ export const contributes = [
   projectTrashChoices.item(aiHiddenProjectTrashChoice),
   // 全ノートの画面を離れる前の書きかけの確かめ
   routeLeaveGuards.item(leaveAllNotes),
+  // ⌘⇧. で一覧の隠しファイルを表示 / 隠す
+  hiddenFilesCommand,
   // アプリの根に置く物
   ...notesHosts.map((h) => appHosts.item(h)),
 ];

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioFrame";
 import { fenceLanguage, languageOf } from "./languages";
 
 test("languageOf: 拡張子（大文字・小文字を問わない）と Dockerfile から言語を決め、知らない種類・拡張子だけの名前は undefined", () => {
@@ -8,6 +9,8 @@ test("languageOf: 拡張子（大文字・小文字を問わない）と Dockerf
   assert.equal(languageOf("/tmp/net-watch.mjs"), "javascript");
   assert.equal(languageOf("scripts/run.sh"), "shellscript");
   assert.equal(languageOf("docker/Dockerfile"), "dockerfile");
+  // draw.io の図の中身は XML（DRAWIO_EXTENSIONS のどれも）
+  for (const ext of DRAWIO_EXTENSIONS) assert.equal(languageOf(`図/構成.${ext.toUpperCase()}`), "xml", ext);
   assert.equal(languageOf("README"), undefined);
   assert.equal(languageOf(".env"), undefined);
   assert.equal(languageOf("a.unknown"), undefined);

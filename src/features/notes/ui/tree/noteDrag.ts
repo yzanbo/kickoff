@@ -4,12 +4,16 @@ import { parentOf } from "@/features/notes/ui/notePaths";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { readNoteArea } from "@shared/notes/areas";
 import { canDropNotes, sameSection, type NoteDragData, type NoteSectionRef } from "./noteMoveModel";
+import { canImportInto, importDropEffect } from "./noteImportModel";
 
 /** ドラッグで運ぶノートの種類（ほかのドラッグと見分ける。中身は NoteDragData の JSON） */
 const NOTE_DRAG_TYPE = "application/x-kickoff-note";
 
 /** ドラッグで運んでいるノートか */
 const isNoteDrag = (e: DragEvent) => e.dataTransfer.types.includes(NOTE_DRAG_TYPE);
+
+/** Finder などから運んできたファイル・フォルダか（ノートの行のドラッグと見分ける） */
+const isFileDrag = (e: DragEvent) => e.dataTransfer.types.includes("Files") && !isNoteDrag(e);
 
 /** いま運んでいるノート・フォルダ（dragover の間は運ぶ中身を読めないので、つかんだときに覚える。null = 運んでいない） */
 let dragging: NoteDragData | null = null;
@@ -33,6 +37,13 @@ function droppedNotes(e: DragEvent): NoteDragData | null {
   }
 }
 
+/** Finder のファイル・フォルダを落とした（ブラウザがファイルを開きに移らないよう既定の動きを止める。隠しフォルダへは入れない。⌥ なら写す） */
+function dropFiles(e: DragEvent, folder: string, onImport: (files: File[], folder: string, copy: boolean) => void): void {
+  e.preventDefault();
+  e.stopPropagation();
+  if (canImportInto(folder)) onImport(Array.from(e.dataTransfer.files), folder, e.altKey);
+}
+
 /** ドラッグを閉じたフォルダに重ねたまま、このくらい待つと開く（Finder と同じく、奥のフォルダへも落とせるように） */
 const SPRING_OPEN_MS = 700;
 
@@ -43,6 +54,8 @@ interface DropHandlers {
   onDropInto: (drag: NoteDragData, folder: string) => void;
   /** ドラッグを重ねている落とす先のフォルダ（"" は直下。null は重ねていない）。木の段をまたいで 1 つなので、一覧の持ち主が持つ */
   onDropTarget: (folder: string | null) => void;
+  /** Finder のファイル・フォルダを、この欄のフォルダ（"" は根）へ落とした（copy: ⌥ を押していた = 写す）。省けば受けない（入力欄の上の「ノート」は添付に任せる） */
+  onImport?: (files: File[], folder: string, copy: boolean) => void;
 }
 
 type DragProps = Pick<HTMLAttributes<HTMLElement>, "draggable" | "onDragStart" | "onDragEnd" | "onDragOver" | "onDragLeave" | "onDrop">;
@@ -56,9 +69,10 @@ interface RowDragOptions extends DropHandlers {
 
 /**
  * ノートの木の行のドラッグ（ノートのタブの木 `NoteTree` と入力欄の上の「ノート」の木 `NoteChipTree` で共通）。行をつかんでフォルダへ落とすと動かす
- * （ファイルの行に落とすと、そのファイルのあるフォルダへ。閉じたフォルダに重ねて待つと開く）。返す `rowProps(node)` を行の要素に広げる
+ * （ファイルの行に落とすと、そのファイルのあるフォルダへ。閉じたフォルダに重ねて待つと開く）。onImport を渡せば Finder のファイル・フォルダも同じ所へ落とせる。
+ * 返す `rowProps(node)` を行の要素に広げる
  */
-export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTarget, dragPaths }: RowDragOptions) {
+export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTarget, onImport, dragPaths }: RowDragOptions) {
   const folderOfNode = (node: TreeNode) => (node.dir ? node.path : parentOf(node.path));
   // 閉じたフォルダにドラッグを重ねて待ったら開く
   const spring = useRef<{ path: string; timer: number } | null>(null);
@@ -74,7 +88,8 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
   useEffect(() => stopSpring, []);
 
   const rowProps = (node: TreeNode): DragProps => ({
-    draggable: true,
+    // 隠しファイル・隠しフォルダ（ignored）は動かさない（見るだけ）
+    draggable: !node.ignored,
     onDragStart: (e) => {
       const paths = dragPaths?.(node) ?? [node.path];
       const data: NoteDragData = { projectId: section.projectId, area: section.area, paths };
@@ -90,18 +105,19 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
       stopSpring();
     },
     onDragOver: (e) => {
-      if (!isNoteDrag(e)) return;
+      const fromFinder = onImport !== undefined && isFileDrag(e);
+      if (!isNoteDrag(e) && !fromFinder) return;
       e.stopPropagation();
       const folder = folderOfNode(node);
-      // 落とせない所（同じ欄の自分自身・自分の中・いまあるフォルダ）は、印を付けず、カーソルも「落とせない」にする
-      if (!canDropNotes(dragging, section, folder)) {
+      // 落とせない所（同じ欄の自分自身・自分の中・いまあるフォルダ・隠しフォルダ）は、印を付けず、カーソルも「落とせない」にする
+      if (!(fromFinder ? canImportInto(folder) : canDropNotes(dragging, section, folder))) {
         e.dataTransfer.dropEffect = "none";
         onDropTarget(null);
         stopSpring();
         return;
       }
       e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
+      e.dataTransfer.dropEffect = fromFinder ? importDropEffect(e.altKey, e.dataTransfer.effectAllowed) : "move";
       onDropTarget(folder);
       startSpring(node);
     },
@@ -115,6 +131,7 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
       dragging = null;
       onDropTarget(null);
       stopSpring();
+      if (onImport && isFileDrag(e)) return dropFiles(e, folderOfNode(node), onImport);
       if (!drag) return;
       e.preventDefault();
       e.stopPropagation();
@@ -124,12 +141,13 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
   return { rowProps };
 }
 
-/** 欄の見出し・空いている所（木の外側）へ落とすと、欄の根へ動かす。欄の入れ物に広げる（行の上は行が受け取る） */
-export function noteListDropProps({ section, onDropInto, onDropTarget }: DropHandlers): Omit<DragProps, "draggable" | "onDragStart" | "onDragEnd"> {
+/** 欄の見出し・空いている所（木の外側）へ落とすと、欄の根へ動かす（Finder のファイル・フォルダは入れる）。欄の入れ物に広げる（行の上は行が受け取る） */
+export function noteListDropProps({ section, onDropInto, onDropTarget, onImport }: DropHandlers): Omit<DragProps, "draggable" | "onDragStart" | "onDragEnd"> {
   return {
     onDragOver: (e) => {
-      if (!isNoteDrag(e)) return;
-      if (!canDropNotes(dragging, section, "")) {
+      const fromFinder = onImport !== undefined && isFileDrag(e);
+      if (!isNoteDrag(e) && !fromFinder) return;
+      if (!fromFinder && !canDropNotes(dragging, section, "")) {
         e.dataTransfer.dropEffect = "none";
         onDropTarget(null);
         return;
@@ -137,6 +155,7 @@ export function noteListDropProps({ section, onDropInto, onDropTarget }: DropHan
       e.preventDefault();
       // 欄の中の入れ物に重ねて置くこともある（入力欄の上の一覧）ので、外側の欄へは伝えない
       e.stopPropagation();
+      if (fromFinder) e.dataTransfer.dropEffect = importDropEffect(e.altKey, e.dataTransfer.effectAllowed);
       onDropTarget("");
     },
     onDragLeave: (e) => {
@@ -145,6 +164,7 @@ export function noteListDropProps({ section, onDropInto, onDropTarget }: DropHan
     },
     onDrop: (e) => {
       onDropTarget(null);
+      if (onImport && isFileDrag(e)) return dropFiles(e, "", onImport);
       const drag = droppedNotes(e);
       if (!drag) return;
       e.preventDefault();

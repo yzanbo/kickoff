@@ -2,6 +2,7 @@
 import { ancestorsOf, baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
 import { topLevelPaths } from "@/foundation/ui/kit/list/treeModel";
 import { noteKeyPath, noteOfKeyPath, type NoteArea } from "@shared/notes/areas";
+import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { parentOf } from "@/features/notes/ui/notePaths";
 
 /** 運んでいるノート・フォルダ（どの欄 = プロジェクトと置き場の、どのパス。一覧で選んだものをまとめて運ぶこともある） */
@@ -34,9 +35,11 @@ export function canTransferNotes(from: NoteSectionRef, to: NoteSectionRef): bool
 /**
  * 運んでいるものを、その欄（section）のフォルダ folder（"" は欄の根）へ落とせるか。同じ欄なら、自分自身・自分の中のフォルダには入れられず
  * （まとめて運んでいれば、どれか 1 つでも）、どれもいまあるフォルダなら何も変わらないので落とせない。ほかの欄からは、動かせる欄（canTransferNotes）なら
- * どのフォルダへも落とせる（同じ名前はコアが断る）。何を運んでいるか分からないとき（ほかのウィンドウから運んできたなど）は落とせることにする
+ * どのフォルダへも落とせる（同じ名前はコアが断る）。何を運んでいるか分からないとき（ほかのウィンドウから運んできたなど）は落とせることにする。
+ * 隠しフォルダの中へはいつも落とせない（隠しファイルは見るだけ。コアも「.」で始まる名前の中へ動かすのを断る）
  */
 export function canDropNotes(dragging: NoteDragData | null, section: NoteSectionRef, folder: string): boolean {
+  if (isHiddenNotePath(folder)) return false;
   if (!dragging || dragging.paths.length === 0) return true;
   if (!sameSection(dragging, section)) return canTransferNotes(dragging, section);
   if (dragging.paths.some((p) => folder === p || isUnder(folder, p))) return false;

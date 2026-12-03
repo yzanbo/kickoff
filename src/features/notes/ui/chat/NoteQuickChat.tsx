@@ -2,6 +2,7 @@ import "./NoteQuickChat.css";
 import { Maximize2, MessageSquare, OctagonPause } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { AgentState, Attachment, Chat } from "@shared/chat/types";
+import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
 import { notesApi } from "@/features/notes/ui/api";
 import { chatComposerDraft, Composer } from "@/features/composer/ui";
 import { useChatOptions } from "@/features/ai/ui";
@@ -21,8 +22,9 @@ const STATUS_TEXTS: Record<Exclude<AgentState, "read">, string> = {
   unread: "終わりました（返事は会話で）",
 };
 
-/** ふだんの入力欄の案内（作業中は、チャット欄と同じく送り方の案内にする） */
+/** ふだんの入力欄の案内（作業中は、チャット欄と同じく送り方の案内にする）。画像・PDF・Office などは中身を直すより、ファイルについて頼むことが多い */
 const PLACEHOLDER = "このページの直し方を AI に頼む（例: 表を日付順に / 見出しの色を青に）。Enter で送る、Shift+Enter で改行";
+const FILE_PLACEHOLDER = "このファイルについて AI に頼む（例: 要約して / 中の表をノートにまとめて）。Enter で送る、Shift+Enter で改行";
 
 /**
  * ノートのページの下の、そのノートを AI に直してもらう入力欄（ノートのチャットの欄を閉じている間だけ出す）。
@@ -178,7 +180,7 @@ function NoteQuickComposer({
         place={{ projectId, worktree: chat?.worktree_path ?? null, chatId: chat?.id ?? null }}
         options={options}
         // 作業中・止めている送信待ちがあるときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
-        placeholder={busy || queued ? send.placeholder : PLACEHOLDER}
+        placeholder={busy || queued ? send.placeholder : isTextNoteKind(noteFileKindOf(path)) ? PLACEHOLDER : FILE_PLACEHOLDER}
         send={{
           busy,
           stopping,

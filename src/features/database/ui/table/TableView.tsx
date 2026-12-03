@@ -5,7 +5,7 @@ import { DB_OBJECT_KIND_LABELS, type DbConnection, type DbForeignKey, type DbRow
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isKey } from "@/foundation/ui/lib/keys";
+import { isSaveKey } from "@/foundation/ui/lib/keys";
 import { formatBytes } from "@shared/foundation/text/bytes";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -64,7 +64,7 @@ export function TableView({
     <div
       className={cx("db-table-view", edit.write.on && "writing")}
       onKeyDown={(e) => {
-        if (!isKey(e, "s", { meta: true }) && !isKey(e, "s", { ctrl: true })) return;
+        if (!isSaveKey(e)) return;
         e.preventDefault();
         void edit.save();
       }}

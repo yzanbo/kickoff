@@ -1,9 +1,9 @@
 import os from "node:os";
-import { app, shell } from "electron";
+import { app, BrowserWindow, shell } from "electron";
 import { expandHomeWith } from "@shared/foundation/path";
 import type { IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { desktopPlatform } from "@/foundation/desktop/platform/index";
-import { existingFile, existingFolder, vscodeFileUrl } from "./openCommands";
+import { existingEntry, existingFile, existingFolder, vscodeFileUrl } from "./openCommands";
 import { webLinkOf } from "@shared/foundation/linkTarget";
 import { DEFAULT_BROWSER, externalBrowserOfApp } from "@shared/foundation/ipc";
 
@@ -18,6 +18,16 @@ export const externalAppHandlers: IpcHandlers["externalApps"] = {
   revealPath: (_e, target) => shell.showItemInFolder(target),
   // Finder・ほかのアプリ・入力欄にファイルとして貼れる形でクリップボードに入れる（添付の札の右クリック）
   copyFile: (_e, target) => desktopPlatform.copyFileToClipboard(existingFile(target)),
+  // 呼んだ画面の窓（別ウィンドウのノートなら、その窓）の上に出す。パネルは窓に付くので、窓が分からなければ出さない
+  quickLook: (e, target) => {
+    const quickLook = desktopPlatform.quickLook;
+    if (!quickLook) throw new Error("この OS ではクイックルックを使えません");
+    const window = BrowserWindow.fromWebContents(e.sender);
+    if (!window) throw new Error("クイックルックを出す窓が見つかりません");
+    quickLook(window, existingEntry(target));
+  },
+  // macOS のゴミ箱へ（Finder から入れたノートの、別のディスクにあった元。コアは別のプロセスなので、画面がメインに頼む）。ないパスは断り、入れられなければ失敗を返す
+  trashPath: (_e, target) => shell.trashItem(existingEntry(target)),
   // VS Code がなければ失敗を返す
   openInVSCode: (_e, target, line) => shell.openExternal(vscodeFileUrl(target, line)),
   // 設定・パネルのターミナルの ▾ で選ぶ

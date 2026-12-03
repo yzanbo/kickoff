@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { storage } from "@/features/notes/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { noteListStore, notesStore, useNoteList } from "@/features/notes/ui/store";
+import { invalidateNoteList, noteListStore, useNoteList } from "@/features/notes/ui/store";
 import { noteKeyPath, noteOfKeyPath, type NoteArea } from "@shared/notes/areas";
 import { useAiHiddenNotes } from "@/features/notes/ui/aiHiddenNotes";
 import { usePanel, type PanelScope } from "@/features/panel/ui";
@@ -79,7 +79,7 @@ export function useNoteTab({ projectId, openNote, scope, onOpenedNote }: NoteTab
     if (note.line) requestNoteReveal(note.projectId, note.area, note.path, note.line);
     void open(note.projectId, note.area, note.path, true);
     revealNoteFolders(note.projectId, note.area, note.path);
-    noteListStore(note.area).invalidate(note.projectId);
+    invalidateNoteList(note.projectId, note.area);
     onOpenedNote?.();
   });
   useEffect(() => {
@@ -106,8 +106,8 @@ export function useNoteTab({ projectId, openNote, scope, onOpenedNote }: NoteTab
   const refresh = () => {
     const ids = [projectId, ...(common.state === "ready" ? [common.projectId] : [])];
     for (const id of ids) {
-      notesStore.invalidate(id);
-      if (hidden.state === "ready") noteListStore("ai_hidden").invalidate(id);
+      invalidateNoteList(id);
+      if (hidden.state === "ready") invalidateNoteList(id, "ai_hidden");
     }
   };
   const hasTree = Boolean(list.data?.entries.length);

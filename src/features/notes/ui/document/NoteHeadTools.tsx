@@ -1,12 +1,19 @@
-import { CodeXml, Eye, Save } from "lucide-react";
+import { CodeXml, Eye, Save, Table, Workflow, type LucideIcon } from "lucide-react";
 import type { NoteKind } from "@shared/notes/kinds";
 import type { DocumentStatus } from "@/foundation/ui/document/documentState";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { Tag } from "@/foundation/ui/kit/Tag";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
 
+/** 表示を切り替えられる種類（ノートの Markdown・HTML と CSV・TSV・draw.io の図） */
+type NoteViewKind = NoteKind | "csv" | "drawio";
+
+/** 整えて見せる側のアイコン（ふつうは目。CSV の表は表の印、draw.io の図は図の印） */
+const PREVIEW_ICONS: Partial<Record<NoteViewKind, LucideIcon>> = { csv: Table, drawio: Workflow };
+
 /** 表示の切り替えの説明（種類ごと。preview = 整えて見せる / edit = 中身をそのまま） */
-const VIEW_LABELS: Record<NoteKind, { preview: string; edit: string }> = {
+const VIEW_LABELS: Record<NoteViewKind, { preview: string; edit: string }> = {
   markdown: {
     preview: "Markdown で表示（見出し・太字・リストなどを整えて見せる。カーソルのある行だけ記号を見せる）",
     edit: "そのまま表示（Markdown の記号もそのまま見せる）",
@@ -14,6 +21,14 @@ const VIEW_LABELS: Record<NoteKind, { preview: string; edit: string }> = {
   html: {
     preview: "ページで表示（HTML と CSS を描いた見た目。ここでは書けない）",
     edit: "ソースを表示（HTML と CSS をそのまま書く）",
+  },
+  csv: {
+    preview: "表で表示（1 行目を見出しにした表。ここでは書けない）",
+    edit: "元の文字を表示（区切りの文字のまま書く）",
+  },
+  drawio: {
+    preview: "図で表示（draw.io の図を描いた見た目。ここでは書けない）",
+    edit: "元の文字を表示（XML のまま書く）",
   },
 };
 
@@ -40,8 +55,8 @@ export function NoteSaveState({ status, titleChanged, shown, savable, onSave }: 
   );
 }
 
-/** 見出しの表示の切り替え（アイコンだけ。名前と説明は乗せたときに出す。整えて見せる = 目、記号のまま = ソースの </>） */
-export function NoteViewToggle({ kind, value, onChange }: { kind: NoteKind; value: "preview" | "edit"; onChange: (next: "preview" | "edit") => void }) {
+/** 見出しの表示の切り替え（アイコンだけ。名前と説明は乗せたときに出す。整えて見せる = PREVIEW_ICONS、記号のまま = ソースの </>） */
+export function NoteViewToggle({ kind, value, onChange }: { kind: NoteViewKind; value: "preview" | "edit"; onChange: (next: "preview" | "edit") => void }) {
   return (
     <Segmented
       look="toggle"
@@ -49,9 +64,18 @@ export function NoteViewToggle({ kind, value, onChange }: { kind: NoteKind; valu
       value={value}
       onChange={onChange}
       options={[
-        { value: "preview", label: VIEW_LABELS[kind].preview, icon: Eye, iconOnly: true },
+        { value: "preview", label: VIEW_LABELS[kind].preview, icon: PREVIEW_ICONS[kind] ?? Eye, iconOnly: true },
         { value: "edit", label: VIEW_LABELS[kind].edit, icon: CodeXml, iconOnly: true },
       ]}
     />
+  );
+}
+
+/** 見るだけのファイル（隠しファイル・保存すると消える部品のある Excel）の印（保存の様子の代わりに出す。tip はなぜ見るだけか） */
+export function NoteReadOnlyTag({ tip = "隠しファイル（「.」で始まる名前）は、ここでは書き換えられません。直すときは既定のアプリで開いてください" }: { tip?: string }) {
+  return (
+    <Tag className="note-read-only small" data-tip={tip}>
+      見るだけ
+    </Tag>
   );
 }

@@ -16,7 +16,7 @@ export interface NoteList {
   dir: string;
   /** フォルダがあるか（まだ 1 つもノートを作っていなければ、ない） */
   exists: boolean;
-  /** フォルダとファイル（隠しファイルは除く。パスの順） */
+  /** フォルダとファイル（パスの順。隠しファイルは hidden で頼んだときだけで、隠しフォルダの中は出さない） */
   entries: NoteEntry[];
   /** 多すぎて途中で切った */
   truncated: boolean;
@@ -99,4 +99,21 @@ export interface NotePlanMove {
 export interface NotePlan {
   moves: NotePlanMove[];
   skipped: number;
+}
+
+/** Finder から入れた結果（POST /api/projects/:projectId/notes/import） */
+export interface NoteImportResult {
+  /** 入れたもの（置き場のフォルダからの相対パスと、フォルダか。頼んだ順。ぶつかって聞くときは空） */
+  imported: { path: string; dir: boolean }[];
+  /** conflict が ask のとき、行き先に同じ名前があったもの（名前。1 つでもあれば何も入れずに返す） */
+  conflicts: string[];
+  /** 「.」で始まる名前なので入れなかったもの（元の絶対パス。隠しファイルは見るだけで、ノートの一覧で扱わないため） */
+  skipped: string[];
+  /** 入れられなかったもの（元の絶対パスと理由。ほかは入れる） */
+  failed: { source: string; message: string }[];
+  /**
+   * 写して入れたので、macOS のゴミ箱へ入れてほしい元（絶対パス。別のディスク・元の場所を書き換えられないとき。写しは中のファイルの数と大きさを確かめた）。
+   * コアは元を消さない（途中で失敗しても元が残り、ゴミ箱からなら戻せるように）。copy のときは空
+   */
+  trash_sources: string[];
 }

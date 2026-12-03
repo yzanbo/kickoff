@@ -104,7 +104,7 @@ export function useNoteEditMenu(
               editorItems: editor.current?.contextItems() ?? [],
               text: editor.current?.selectedText() ?? "",
               lines: editor.current?.selectedLines() ?? null,
-              insert: (text) => editor.current?.insert(text),
+              insert: editor.current?.insert ?? null,
             }
           : { text: pageSelection, insert: null },
       ),

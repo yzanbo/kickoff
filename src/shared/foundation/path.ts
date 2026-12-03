@@ -20,6 +20,13 @@ export function baseName(rel: string): string {
   return rel.slice(rel.lastIndexOf("/") + 1);
 }
 
+/** 拡張子（小文字・「.」なし。拡張子のない名前と、名前の先頭の「.」だけのもの（.env など）は null。フォルダの名前の「.」は見ない） */
+export function extensionOf(rel: string): string | null {
+  const name = baseName(rel);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : null;
+}
+
 /** フォルダとその中の名前をつなぐ（dir が null・"" ならいちばん上の段） */
 export function joinPath(dir: string | null, name: string): string {
   return dir ? `${dir}/${name}` : name;
@@ -41,6 +48,19 @@ export function ancestorsOf(rel: string): string[] {
 export function remapPrefix(rel: string, from: string, to: string): string {
   if (rel === from) return to;
   return rel.startsWith(`${from}/`) ? `${to}${rel.slice(from.length)}` : rel;
+}
+
+/**
+ * 同じ名前があるとき、重ならない名前を作る（Finder の「両方残す」と同じく「a.txt」→「a 2.txt」→「a 3.txt」。フォルダ・拡張子のない名前・「.env」のような名前は後ろに付ける）。
+ * taken はその名前がもうあるか（ゴミ箱から戻す・Finder から入れるで同じ付け方にする）
+ */
+export function numberedName(name: string, taken: (candidate: string) => boolean): string {
+  const dot = name.lastIndexOf(".");
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  for (let n = 2; ; n++) {
+    const candidate = `${stem} ${n}${ext}`;
+    if (!taken(candidate)) return candidate;
+  }
 }
 
 /** いくつかのパスのうち、ほかのフォルダの中に入っていないものだけ（フォルダと中身を重ねて扱わない。並びは元のまま） */
