@@ -9,14 +9,35 @@ export const RUN_SPEC_KEYS = ["provider", "model", "effort", "mode", "fast"] as 
 export type RunSpecKey = (typeof RUN_SPEC_KEYS)[number];
 
 /**
+ * 1 回の作業の推論の深さ（記録 effort から @shared/chat/turnEffort が読む）。actual: AI が知らせた実際の値（まだ届いていなければ null）/
+ * planned: 作業の始めに残した、送ったときの値（「指定しない」で既定も分からなければ null）
+ */
+export interface TurnEffort {
+  actual: string | null;
+  planned: string | null;
+}
+
+/**
+ * 推論の深さ。level: 出す値（AI が知らせた実際の値は、Kickoff の一覧にないもの = Codex の minimal なども そのまま）。
+ * planned: 実際の値のときだけある、その作業の予定（送ったときの値。違えば目立たせる。分からなければ null）
+ */
+export interface RunSpecEffort {
+  level: string;
+  preset: boolean;
+  planned?: string | null;
+}
+
+/**
  * 動かし方（バッジに出すもとの値）。preset: 指定がなく既定の値（モデル・深さ）／親から受け継いだ値（サブエージェントのモード）。
  * null は分からない（記録にない）。noEffort: その AI・モデルには推論の深さがない（分からないのではなく、出すものがない）
  */
 export interface RunSpec {
   provider: ProviderId;
   model: { label: string; preset: boolean } | null;
-  effort: { level: EffortLevel; preset: boolean } | null;
+  effort: RunSpecEffort | null;
   noEffort?: boolean;
+  /** 実際の値を知らせる AI で、まだ届いていない（予定の値は出さず、届くまで深さを出さない。「分からない」とも言わない） */
+  effortPending?: boolean;
   mode: { mode: PermissionMode; preset: boolean } | null;
   fast: boolean;
 }
@@ -30,11 +51,15 @@ export interface RunSpecSource {
   fast_mode: boolean;
 }
 
-/** バッジの 1 項目（text: バッジに出す文。provider は画面では AI の印で出す。differs: 親と違う = 太字で目立たせる） */
+/**
+ * バッジの 1 項目（text: バッジに出す文。provider は画面では AI の印で出す。differs: 親と違う = 太字で目立たせる。
+ * changed: 実際の深さが予定（送ったときの値）と違う = 太字で目立たせる）
+ */
 export interface RunSpecItem {
   key: RunSpecKey;
   text: string;
   differs: boolean;
+  changed?: true;
 }
 
 const isEffort = (v: unknown): v is EffortLevel => typeof v === "string" && (EFFORT_LEVELS as readonly string[]).includes(v);
@@ -52,21 +77,26 @@ function effectiveEffort(level: EffortLevel, model: ModelOption | undefined): Ef
   return upTo.at(-1) ?? model.efforts[0];
 }
 
+/** 実際の値を知らせる AI の深さ: 実際の値が届いていればそれ（予定を添える）、まだなら出さない（effortPending） */
+function actualEffortOf(actual: string | null, planned: string | null): Pick<RunSpec, "effort" | "effortPending"> {
+  return actual !== null ? { effort: { level: actual, preset: false, planned } } : { effort: null, effortPending: true };
+}
+
 /**
  * チャットの動かし方。モデル・深さは、選んだ値がなければ（既定）実際に動いた値（runtime = セッションの始まりで AI が知らせたもの）・
- * 一覧の既定を出して preset にする。どれも分からなければ null
+ * 一覧の既定を出して preset にする。どれも分からなければ null。turn: いちばん新しい作業の深さ（実際の値を知らせる AI。@shared/chat/turnEffort）があれば、深さはそれで決める
  */
-export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null; effort: string | null } | null, models: readonly ModelOption[]): RunSpec {
+export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null; effort: string | null } | null, models: readonly ModelOption[], turn: TurnEffort | null = null): RunSpec {
   const fallback = chat.model === null ? (runtime?.model ?? models.find((m) => m.is_default)?.value ?? null) : null;
   const value = chat.model ?? fallback;
   const option = value === null ? undefined : findModel(models, value);
   const noEffort = option !== undefined && option.efforts.length === 0;
   const level = chat.effort ?? (isEffort(runtime?.effort) ? runtime.effort : isEffort(option?.default_effort) ? option.default_effort : null);
+  const effort = turn ? actualEffortOf(turn.actual, turn.planned) : { effort: level === null ? null : { level: effectiveEffort(level, option), preset: chat.effort === null } };
   return {
     provider: chat.provider,
     model: value === null ? null : { label: option?.label ?? value, preset: chat.model === null },
-    effort: noEffort || level === null ? null : { level: effectiveEffort(level, option), preset: chat.effort === null },
-    ...(noEffort ? { noEffort: true } : {}),
+    ...(noEffort ? { effort: null, noEffort: true } : effort),
     mode: { mode: chat.permission_mode, preset: false },
     fast: chat.fast_mode && providerCan(chat.provider, "fast_mode"),
   };
@@ -74,15 +104,23 @@ export function chatRunSpec(chat: RunSpecSource, runtime: { model: string | null
 
 /**
  * サブエージェントの動かし方。AI とモードは起動したチャットのもの（モードは受け継ぐので preset）。モデルは実際に動いたもの（runModel）、
- * なければ起動のときの指定（model）。深さは指定があるときだけ（指定がなければ分からない）
+ * なければ起動のときの指定（model）。深さは実際の値を知らせる AI なら実際に動いている値（runEffort）だけを出し、予定（起動のときの指定 effort、
+ * なければ起動したエージェントの深さ parentEffort。subagentEffort.ts）と違えば目立たせる。知らせない AI は指定があるときだけ
  */
-export function subagentRunSpec(entry: { model?: string; runModel?: string; effort?: string }, chat: Pick<RunSpecSource, "provider" | "permission_mode">, models: readonly ModelOption[]): RunSpec {
+export function subagentRunSpec(
+  entry: { model?: string; runModel?: string; effort?: string; runEffort?: string; parentEffort?: string },
+  chat: Pick<RunSpecSource, "provider" | "permission_mode">,
+  models: readonly ModelOption[],
+): RunSpec {
   const value = entry.runModel ?? entry.model ?? null;
   const option = value === null ? undefined : findModel(models, value);
+  const effort = providerCan(chat.provider, "actual_effort")
+    ? actualEffortOf(entry.runEffort ?? null, entry.effort ?? entry.parentEffort ?? null)
+    : { effort: isEffort(entry.effort) ? { level: effectiveEffort(entry.effort, option), preset: false } : null };
   return {
     provider: chat.provider,
     model: value === null ? null : { label: option?.label ?? value, preset: false },
-    effort: isEffort(entry.effort) ? { level: effectiveEffort(entry.effort, option), preset: false } : null,
+    ...effort,
     mode: isMode(chat.permission_mode) ? { mode: chat.permission_mode, preset: true } : null,
     fast: false,
   };
@@ -101,7 +139,7 @@ function valueOf(spec: RunSpec, key: RunSpecKey): string | null {
 function textOf(spec: RunSpec, key: RunSpecKey): string | null {
   if (key === "provider") return PROVIDERS[spec.provider].label;
   if (key === "model") return spec.model?.label ?? null;
-  if (key === "effort") return spec.effort ? EFFORT_LABELS[spec.effort.level] : null;
+  if (key === "effort") return spec.effort ? effortLabel(spec.effort.level) : null;
   if (key === "mode") return spec.mode ? PERMISSION_LABELS[spec.mode.mode] : null;
   return spec.fast ? "Fast" : null;
 }
@@ -113,31 +151,43 @@ function differs(spec: RunSpec, parent: RunSpec | null, key: RunSpecKey): boolea
   return own !== null && theirs !== null && own !== theirs;
 }
 
+/** 深さの表示名（Kickoff の一覧にない値 = AI が知らせた minimal などは、そのまま） */
+const effortLabel = (level: string) => (isEffort(level) ? EFFORT_LABELS[level] : level);
+
+/** 実際の値が、その作業の予定と違うか（予定が分からなければ違うとは言わない） */
+const effortChanged = (effort: RunSpecEffort | null) => effort?.planned != null && effort.planned !== effort.level;
+
 /** バッジに並べる項目（分かるものだけ。親 parent と違うものに differs。親がない・比べないなら null） */
 export function runSpecItems(spec: RunSpec, parent: RunSpec | null): RunSpecItem[] {
-  return RUN_SPEC_KEYS.flatMap((key) => {
+  return RUN_SPEC_KEYS.flatMap((key): RunSpecItem[] => {
     const text = textOf(spec, key);
-    return text === null ? [] : [{ key, text, differs: differs(spec, parent, key) }];
+    if (text === null) return [];
+    const item: RunSpecItem = { key, text, differs: differs(spec, parent, key) };
+    if (key === "effort" && effortChanged(spec.effort)) item.changed = true;
+    return [item];
   });
 }
 
-const UNKNOWN = "分からない（記録にない）";
-const TIP_HEADS: Record<Exclude<RunSpecKey, "fast">, string> = { provider: "AI", model: "モデル", effort: "エフォート", mode: "モード" };
 
-/** 乗せたときの文（全部を文字で 1 行ずつ。既定の値には「既定」、親と違う項目には親の値、分からない項目は「分からない」） */
-export function runSpecTip(spec: RunSpec, parent: RunSpec | null): string {
-  const presetNote = (key: RunSpecKey) => {
+const UNKNOWN = "分からない（記録にない）";
+const TIP_HEADS: Record<Exclude<RunSpecKey, "fast">, string> = { provider: "AI", model: "モデル", effort: "推論の深さ", mode: "モード" };
+
+/** 乗せたときの文の 1 行（既定の値には「既定」、予定の深さには説明、親と違う項目には親の値、分からない項目は「分からない」） */
+export function runSpecTipLine(spec: RunSpec, parent: RunSpec | null, key: Exclude<RunSpecKey, "fast">): string {
+  const presetNote = () => {
     if (key === "model" && spec.model?.preset) return "（既定）";
     if (key === "effort" && spec.effort?.preset) return "（既定）";
     if (key === "mode" && spec.mode?.preset) return "（親と同じ）";
     return "";
   };
-  const parentNote = (key: RunSpecKey) => (parent && differs(spec, parent, key) ? `（親は ${textOf(parent, key) ?? "オフ"}）` : "");
-  const lines = (["provider", "model", "effort", "mode"] as const).flatMap((key) => {
-    if (key === "effort" && spec.noEffort) return [];
-    const text = textOf(spec, key);
-    return [`${TIP_HEADS[key]}: ${text === null ? UNKNOWN : `${text}${presetNote(key)}${parentNote(key)}`}`];
-  });
+  const parentNote = () => (parent && differs(spec, parent, key) ? `（親は ${textOf(parent, key) ?? "オフ"}）` : "");
+  const text = textOf(spec, key);
+  return `${TIP_HEADS[key]}: ${text === null ? UNKNOWN : `${text}${presetNote()}${parentNote()}`}`;
+}
+
+/** 乗せたときの文（全部を文字で 1 行ずつ。runSpecTipLine） */
+export function runSpecTip(spec: RunSpec, parent: RunSpec | null): string {
+  const lines = (["provider", "model", "effort", "mode"] as const).flatMap((key) => (key === "effort" && (spec.noEffort || spec.effortPending) ? [] : [runSpecTipLine(spec, parent, key)]));
   // ファストは、できる AI のときだけ言う
   if (providerCan(spec.provider, "fast_mode")) lines.push(`Fast: ${spec.fast ? "オン" : "オフ"}${parent && differs(spec, parent, "fast") ? `（親は ${parent.fast ? "オン" : "オフ"}）` : ""}`);
   return lines.join("\n");

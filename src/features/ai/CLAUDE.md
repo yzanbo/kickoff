@@ -5,7 +5,7 @@
 ## 地図
 - `core/providers/types.ts`: 口 `AgentProvider`・`ProviderTurnParams`・`ProviderCallbacks`。足す所は `providers/index.ts` の `createProviders`
 - `@shared/ai/providers`: AI ごとの名前・CLI・色・できること `PROVIDERS`（`providerCan`・`hasCapability`）
-- `@shared/ai/chatOptions.ts`: 選択の決め方 `resolveChatOptions`。`runSpec.ts`: 動かし方のバッジ（`RunSpecBadge`）
+- `@shared/ai/chatOptions.ts`: 選択の決め方 `resolveChatOptions`。`runSpec.ts`: 動かし方のバッジ（深さは実際の値だけ）
 - `core/usage/monitor.ts`（`UsageMonitor`）・`core/providers/keys.ts`（API キー）・`core/testing.ts`（偽のプロバイダー）
 - `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/chatOptionsRules.ts`・`ChatDefaultsFields`・`ui/usage/`・バッジ `ui/runSpec/`
 

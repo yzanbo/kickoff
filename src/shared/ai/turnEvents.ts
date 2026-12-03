@@ -1,7 +1,7 @@
 // AI の実行が出す記録（AgentEvent）と、知らせる途中の様子（サブエージェント・コマンドの出力・通信の再試行・裏の作業）。型のみ
 
 /**
- * AI の実行が出す記録（プロバイダーが出す 8 種類。チャットの記録 chat_events にこの形のまま残る。
+ * AI の実行が出す記録（プロバイダーが出す 9 種類。effort の予定だけはコアが作業の始めに残す。チャットの記録 chat_events にこの形のまま残る。
  * 利用者の発言・承認・作業の終わりなどほかの記録はコアが作る = @shared/chat/chatEvent の ChatEventData はこれとの合併）
  */
 export type AgentEvent =
@@ -23,7 +23,14 @@ export type AgentEvent =
    */
   | { type: "compact"; trigger: CompactTrigger; pre_tokens: number; post_tokens?: number; duration_ms?: number }
   /** サブエージェントの開始・終了（途中経過は保存せず、chat_subagent で届く） */
-  | ({ type: "subagent" } & SubagentInfo);
+  | ({ type: "subagent" } & SubagentInfo)
+  /**
+   * 推論の深さ（実際の値を知らせる AI = できること actual_effort だけが残す。turnEffort.ts が読む）。
+   * planned: 作業の始めにコアが残す、送ったときの値（「指定しない」なら設定から求めた既定。分からなければ null）。作業の区切りにもなる。
+   * planned でないもの: AI が知らせた、実際に動いている値（モデルに合わせて下げたあと。変わったときだけ残す）。
+   * agent_id: サブエージェントの値（Claude Code のサブエージェントの ID = subagent の task_id。メインエージェントの値にはない）
+   */
+  | { type: "effort"; level: string | null; planned?: true; agent_id?: string };
 
 /** 会話の圧縮のきっかけ（manual: 手で圧縮した（圧縮のボタン・/compact）/ auto: コンテキストが上限に近づいて Claude Code が自動で） */
 export type CompactTrigger = "manual" | "auto";

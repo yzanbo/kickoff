@@ -7,6 +7,7 @@ import { markSuperseded } from "./subagentSupersede";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { SubagentInfo } from "@shared/ai/turnEvents";
 import { subagentReport } from "./subagentReport";
+import { withSubagentEfforts } from "./subagentEffort";
 
 /** 一覧の 1 行（Agent ツールの呼び出しと、SDK のサブエージェントの通知をまとめたもの） */
 export interface SubagentEntry {
@@ -17,8 +18,12 @@ export interface SubagentEntry {
   model?: string;
   /** 実際に動いたモデル（最初の記録で AI が知らせたもの。まだ動いていない・知らせない AI では undefined） */
   runModel?: string;
-  /** Agent ツールで指定された推論の深さ（指定がなければ分からない） */
+  /** Agent ツールで指定された推論の深さ（指定がなければ、起動したエージェントの深さ parentEffort を受け継ぐ） */
   effort?: string;
+  /** 実際に動いている推論の深さ（AI が知らせたもの。subagentEffort.ts。まだ届いていない・知らせない AI では undefined） */
+  runEffort?: string;
+  /** 起動したエージェントの推論の深さ（Agent で深さを指定しなかったときの予定。subagentEffort.ts） */
+  parentEffort?: string;
   status: SubagentInfo["status"];
   tokens?: number;
   toolUses?: number;
@@ -253,7 +258,8 @@ export function collectSubagents(events: ChatEvent[], progress: Record<string, S
   }
   // 動いていないのに終わっていないもの: Claude Code が終わった、または裏で動いているものの一覧から消えた（終わりの知らせを取りこぼした）。
   // 報告を渡していれば完了、なければ中断とみなす（一覧は裏で動かしたものだけなので、待つ形のものには使わない）
-  return markSuperseded([...map.values()].map((s) => {
+  const rows = withSubagentEfforts([...map.values()], events);
+  return markSuperseded(rows.map((s) => {
     const settled: SubagentEntry =
       s.status === "running" &&
       (!busy || (live !== undefined && backgrounded.has(s.key) && s.agentId !== undefined && !live.has(s.agentId)))

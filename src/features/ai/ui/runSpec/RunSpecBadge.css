@@ -37,4 +37,10 @@
     font-weight: 700;
     color: var(--accent);
   }
+
+  /* 推論の深さ: 実際の値が予定（送ったときの値）と違う */
+  .run-spec-item.changed,
+  .run-spec-effort.changed {
+    font-weight: 700;
+  }
 }

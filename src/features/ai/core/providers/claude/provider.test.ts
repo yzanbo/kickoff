@@ -85,12 +85,39 @@ test("守りのフック: PreToolUse は matcher のない 1 つで、承認カ�
   };
   const ask = async (req: ApprovalRequest) => (asked.push(req), new Promise<ApprovalReply>(() => {}));
   await provider(fake).run(withGate(turnParams({ cwd: tempDir({ real: true }) }), ask, signal(), { deleteGuard: true }), recorder().cb, signal());
-  const [matcher, ...rest] = fake.queries[0].options.hooks?.PreToolUse ?? [];
+  // 守りのフックのあとに、実際の推論の深さを見るだけのフック（effortHook.ts）が並ぶ
+  const [matcher, effortMatcher, ...rest] = fake.queries[0].options.hooks?.PreToolUse ?? [];
   assert.equal(rest.length, 0);
   assert.equal(matcher?.matcher, undefined);
   assert.ok((matcher?.timeout ?? 0) >= 24 * 60 * 60);
-  assert.deepEqual(read, [{}]);
+  assert.equal(effortMatcher?.matcher, undefined);
+  assert.deepEqual(read, [{}, {}]);
   assert.equal(asked.length, 0);
+});
+
+test("実際の推論の深さ: フックの effort をメイン・サブエージェントごとに、変わったときだけ記録 effort に残し、答えは変えない", async () => {
+  const fake = fakeClaudeSdk();
+  const answers: unknown[] = [];
+  const pre = (input: Record<string, unknown>) => fake.queries[0].hook("PreToolUse", { tool_name: "Read", tool_input: { file_path: "/w/a.ts" }, tool_use_id: "t", ...input });
+  fake.onQuery = async (q) => {
+    answers.push(...(await pre({ effort: { level: "high" } })));
+    answers.push(...(await pre({ effort: { level: "high" } })));
+    answers.push(...(await pre({ effort: { level: "medium" }, agent_id: "agent-1" })));
+    answers.push(...(await pre({})));
+    answers.push(...(await pre({ effort: { level: "low" } })));
+    q.finish();
+  };
+  const rec = recorder();
+  await provider(fake).run(withGate(turnParams({ cwd: tempDir({ real: true }) }), async () => ({ action: "allow" }), signal()), rec.cb, signal());
+  assert.deepEqual(
+    rec.events.filter((e) => e.type === "effort"),
+    [
+      { type: "effort", level: "high" },
+      { type: "effort", level: "medium", agent_id: "agent-1" },
+      { type: "effort", level: "low" },
+    ],
+  );
+  assert.ok(answers.every((a) => typeof a === "object" && a !== null));
 });
 
 test("承認: canUseTool が承認を聞き、許せば allow・断れば deny。砂場の中継のツールは聞かずに許す", async () => {

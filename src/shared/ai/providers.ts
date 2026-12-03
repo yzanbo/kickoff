@@ -25,12 +25,12 @@ export const PROVIDER_CAPABILITIES = [
   "any_model",
   /** ファストモード */
   "fast_mode",
-  /** モデルごとの推論の深さの既定 */
-  "model_effort_default",
   /** プランの使用枠（5 時間・週の窓） */
   "plan_usage",
   /** 上限を超えた支払い（超過分・クレジット） */
   "pay_as_you_go",
+  /** 実際に動いている推論の深さを知らせる（作業ごとに記録 effort に残す。画面は届くまで深さを出さない） */
+  "actual_effort",
 ] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 
@@ -69,7 +69,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go"],
+    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort"],
     reachability: ANTHROPIC_API,
     apiKeyOnly: false,
   },
@@ -80,7 +80,7 @@ export const PROVIDERS = {
     hue: 160,
     mark: "letter",
     installHint: "codex CLI が見つかりません（brew install codex）",
-    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "model_effort_default", "pay_as_you_go"],
+    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go", "actual_effort"],
     reachability: "https://api.openai.com/",
     apiKeyOnly: false,
   },

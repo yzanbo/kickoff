@@ -12,6 +12,7 @@ import { agentSpawnNotes } from "./spawnNotes";
 import { agentEnv, claudeAuthEnv } from "./env";
 import { autoCompactEnv } from "./internals";
 import { createMessageState, emitSdkMessage } from "./messages";
+import { effortHooks, mergeHooks } from "./effortHook";
 import { KICKOFF_DISALLOWED_TOOLS, turnContextHook, turnHooks, toAllowedTools, toDeniedTools } from "./policy";
 import { claudeSandboxOption } from "./sandbox";
 import { createTurnTracker } from "./turnTracker";
@@ -91,12 +92,11 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         // API キーで動かす設定なら、キーを渡す（agentEnv はプランで動かすため鍵の環境変数を外すので、そのあとに重ねる）
         env: { ...agentEnv(), ...autoCompactEnv(params.autoCompactPct), ...params.env, ...claudeAuthEnv(params.auth) },
         pathToClaudeCodeExecutable: deps.executable,
-        hooks: {
-          ...turnHooks(params),
+        hooks: mergeHooks(turnHooks(params), effortHooks((event) => cb.emit(event)), {
           ...(preCompact ? { PreCompact: [preCompactHook(preCompact)] } : {}),
           // このチャットの文脈（子チャットの親など）は、実行の初めの指示に添える
           ...(params.turnContext ? { UserPromptSubmit: [turnContextHook(params.turnContext)] } : {}),
-        },
+        }),
         includePartialMessages: true,
         // 編集の前のファイルを取っておく（巻き戻しで、自分の発言の時点のファイルに戻せるように）
         enableFileCheckpointing: true,

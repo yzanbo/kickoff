@@ -29,7 +29,7 @@ test("カードの置き場: 聞いた記録がない・読んだ範囲より前
 });
 
 test("要約の知らせ: その親の子の要約だけを差し替える", () => {
-  const card = (chatId: number, parentId: number) => ({ chat_id: chatId, parent_chat_id: parentId, activity: null, reply: null, handed: null, failure: null, last_activity_at: null, runtime: null, origin_note: null, quote: null, ai_generation: 0 });
+  const card = (chatId: number, parentId: number) => ({ chat_id: chatId, parent_chat_id: parentId, activity: null, reply: null, handed: null, failure: null, last_activity_at: null, runtime: null, effort: null, origin_note: null, quote: null, ai_generation: 0 });
   const cards = [card(2, 1)];
   assert.deepEqual(applyChildCard(cards, 1, { type: "child_card", project_id: 1, card: { ...card(2, 1), failure: "x" } }).map((c) => c.failure), ["x"]);
   assert.equal(applyChildCard(cards, 1, { type: "child_card", project_id: 1, card: card(3, 9) }), cards);
@@ -38,7 +38,7 @@ test("要約の知らせ: その親の子の要約だけを差し替える", () 
 test("カードの中身: 状態・2 行目・動かし方のバッジ（親と違う項目）。親へ渡し終えたら 1 行に畳む", () => {
   const parent = makeChat(1, { provider: "claude", permission_mode: "default" });
   const child = makeChat(2, { parent_chat_id: 1, status: "completed", unread: true, provider: "claude", permission_mode: "plan", title: "原因調べ" });
-  const base = { chat_id: 2, parent_chat_id: 1, activity: null, failure: null, last_activity_at: null, runtime: null, origin_note: null, quote: null, ai_generation: 0 };
+  const base = { chat_id: 2, parent_chat_id: 1, activity: null, failure: null, last_activity_at: null, runtime: null, effort: null, origin_note: null, quote: null, ai_generation: 0 };
   const open = childCardView(child, parent, { ...base, reply: { turn_event_id: 9, excerpt: "原因は A でした。" }, handed: null }, null);
   assert.equal(open.stateLabel, "未読");
   assert.deepEqual(open.line, { label: "結論", text: "原因は A でした。" });
@@ -48,4 +48,13 @@ test("カードの中身: 状態・2 行目・動かし方のバッジ（親と�
   assert.equal(handed.folded, true);
   assert.equal(handed.stateLabel, "親チャットに渡しました");
   assert.equal(handed.line, null);
+});
+
+test("カードの推論の深さ: 実際の値が届くまでは出さず、届いたら実際の値（予定と違えば changed）", () => {
+  const parent = makeChat(1, { provider: "claude" });
+  const child = makeChat(2, { parent_chat_id: 1, provider: "claude", effort: "high" });
+  const base = { chat_id: 2, parent_chat_id: 1, activity: null, reply: null, handed: null, failure: null, last_activity_at: null, runtime: null, origin_note: null, quote: null, ai_generation: 0 };
+  const effortOf = (effort: { actual: string | null; planned: string | null }) => childCardView(child, parent, { ...base, effort }, null).spec.find((s) => s.key === "effort");
+  assert.equal(effortOf({ actual: null, planned: "high" }), undefined);
+  assert.deepEqual(effortOf({ actual: "medium", planned: "high" }), { key: "effort", text: "Medium", differs: false, changed: true });
 });

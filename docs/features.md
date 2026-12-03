@@ -48,7 +48,7 @@
 | PRJ-017 | 使う AI と既定（モデルなど）を選ぶ | projects | M |
 | PRJ-018 | GitHub のアカウント・連携先を選ぶ | projects | M |
 | PRJ-019 | プロジェクトを削除する | projects | M |
-| PRJ-028 | アイコンを頭文字・文字・画像から選び、名前が切れるときは隠す | projects | T:icon,iconCropModel,routes.icon,M |
+| PRJ-028 | アイコンを頭文字・文字・画像から選び名前が切れるときは隠す | projects | T:icon,iconCropModel,routes.icon,M |
 
 ### 共通のチャット
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -272,7 +272,7 @@
 | CHT-055 | 中の HTML は一覧のタグと属性だけ描く（details は開け閉め・文字は 10px 以上） | 土台:ui | T:htmlAttacks,markdownDetails,markdownHtmlCss |
 | CHT-056 | 描く処理が落ちても固まってもそのブロックだけ文字で出す | 土台:ui | T:markdownGuard |
 | CHT-057 | 書式付きコピーを表示と同じ読み方で書く | 土台:ui | T:markdownHtml |
-| CHT-058 | 数式で色を変えず、本文より小さくせず、式の外へはみ出させない | 土台:ui | T:katexOptions,katexLengths |
+| CHT-058 | 数式で色を変えず本文より小さくせず、式の外へはみ出させない | 土台:ui | T:katexOptions,katexLengths |
 | CHT-059 | Mermaid を外を読めない閉じた枠で描く | 土台:ui | T:mermaidFrame,mermaidSvg |
 
 ### 画像とリンク
@@ -303,7 +303,7 @@
 ### 選択
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| RUN-008 | モデル・推論の深さを選ぶ | ai | M |
+| RUN-008 | モデル・推論の深さを選び、実際の値を出す | ai | M |
 | RUN-009 | 権限モード・ファストモードを選ぶ | ai | M |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
 | RUN-011 | チャットの途中で AI を替えて会話を続ける | providerSwitch | T:core/providerSwitch |
@@ -952,8 +952,8 @@
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 表示中のチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
 | SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は確認先を出す） | ai | T:ai/routes.usage |
-| SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
-| SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
+| SET-026 | 下の帯に取れた使用枠を並べ押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
+| SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し動き始めたらチャットに知らせる | ai | M |
 
 ### 通知
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -977,10 +977,10 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-029 | 設定とメニューの「Kickoff について」に版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 署名した製品版だけ起動後と 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
+| SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
 | SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった初回起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ帯でダウンロードのページへ導き、版が変わった初回起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 

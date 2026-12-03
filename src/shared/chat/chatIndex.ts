@@ -56,6 +56,8 @@ const INDEX_TYPES: ReadonlySet<ChatEventType> = new Set<ChatEventType>([
   "subagent",
   "approval_resolved",
   "handoff",
+  // 推論の深さ（作業ごとの予定と、メイン・サブエージェントごとの実際の値。変わったときだけなので作業の数に比例する）
+  "effort",
 ]);
 
 const ACTIVITY_TYPES: ReadonlySet<ChatEventType> = new Set<ChatEventType>(["text", "thinking", "tool_use", "tool_result"]);

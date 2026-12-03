@@ -1,7 +1,9 @@
 // 子チャットのカード用の要約（親の流れの中のカードに出すもの。コアが子チャットの記録の終わりから作り、パソコンの画面とスマホが同じものを読む）
+import type { TurnEffort } from "@shared/ai/runSpec";
 import type { ChatEvent, HandoffVia } from "@shared/chat/chatEvent";
 import { lastReplyOfTurn } from "@shared/chat/handoff";
 import type { Chat } from "@shared/chat/types";
+import { mainTurnEffort } from "@shared/chat/turnEffort";
 import { excerptLine } from "@shared/foundation/text/truncate";
 
 /** 返答の書き出しの長さの上限（カードの 2 行目は 1 行に切って出す。乗せたときに読める分だけ残す） */
@@ -43,6 +45,8 @@ export interface ChildCard {
   /** 最後に動いた時刻（記録がまだなければ null） */
   last_activity_at: string | null;
   runtime: CardRuntime | null;
+  /** いちばん新しい作業の推論の深さ（実際の値と予定。実際の値を知らせない AI・記録がなければ null） */
+  effort: TurnEffort | null;
   /** 始めたときのお知らせ（会話を引き継いだか。なければ null） */
   origin_note: string | null;
   /** 聞いたときに親の会話から選んだ文（最初の発言の頭の引用の書き出し。選ばずに作ったなら null） */
@@ -93,6 +97,8 @@ export interface ChildCardSource {
   handedEventId: number | null;
   /** いちばん新しいセッションの始まり */
   init: ChatEvent | null;
+  /** 終わりのほうの記録 effort（古い順。いちばん新しい作業の予定の記録まで含む分） */
+  efforts: readonly ChatEvent[];
   /** 最初のお知らせ */
   firstNotice: ChatEvent | null;
   /** 最初の自分の発言 */
@@ -161,6 +167,7 @@ export function childCardOf(source: ChildCardSource, parentChatId: number): Chil
     failure: failureOf(source),
     last_activity_at: source.lastActivityAt,
     runtime: init?.type === "init" ? { model: init.data.model ?? null, effort: init.data.effort ?? null, permission_mode: init.data.permission_mode ?? null } : null,
+    effort: mainTurnEffort(source.efforts),
     origin_note: firstNotice?.type === "notice" ? firstNotice.data.message : null,
     quote: source.firstUser?.type === "user" ? leadingQuote(source.firstUser.data.text) : null,
     ai_generation: source.aiGeneration,
