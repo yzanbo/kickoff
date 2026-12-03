@@ -1,7 +1,7 @@
 // Git の状態・差分・履歴・ブランチの操作（とまだ分けていないワークツリー・PR・GitHub の形。P8-2 で worktrees・github へ）
-import type { GitChangeKind, GitOperation } from "./labels";
+import type { GitChangeKind, GitOperation, GitResetMode } from "./labels";
 
-export type { GitChangeKind, GitOperation };
+export type { GitChangeKind, GitOperation, GitResetMode };
 
 export interface GitFileChange {
   /** リポジトリの中のパス */
@@ -174,7 +174,34 @@ export type GitBranchAction =
   | { action: "stash_save"; message: string | null; include_untracked: boolean }
   | { action: "stash_pop"; ref: string }
   | { action: "stash_apply"; ref: string }
-  | { action: "stash_drop"; ref: string };
+  | { action: "stash_drop"; ref: string }
+  // コミットの操作（履歴のコミットの右クリック）: hash の変更だけをいまのブランチへ持ってくる・打ち消すコミットを作る（マージのコミットは 1 つ目の親との差）・
+  // いまのブランチを to へ動かす・ファイルを ref の版にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）
+  | { action: "cherry_pick"; hash: string }
+  | { action: "revert"; hash: string }
+  | { action: "reset"; to: string; mode: GitResetMode }
+  | { action: "restore_files"; ref: string | null; paths: string[] };
+
+/** コミットの操作（コアの表は commitActions.ts、画面の確かめの表は commitActionUi.ts。どちらもブランチの操作の表に広げる） */
+export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" }>;
+
+/** コミットを含むブランチ・リモートのブランチ・タグの名前（GET /git/commits/:hash/contains） */
+export interface GitCommitContains {
+  branches: string[];
+  /** "origin/main" の形（"origin/HEAD" は除く） */
+  remotes: string[];
+  tags: string[];
+}
+
+/** コミットのパッチ（GET /git/commits/:hash/patch。path を付ければそのファイルの差分、なければ git format-patch の形） */
+export interface GitCommitPatch {
+  patch: string;
+}
+
+/** 作業場所にいまファイルがあるか（GET /git/file-exists。コミットのファイルの右クリックで、開く・外のアプリの項目を出すか決める） */
+export interface GitFileExists {
+  exists: boolean;
+}
 
 /** ブランチ・タグの操作の結果（操作のあとの状態。衝突したら conflicts に衝突したファイル） */
 export interface GitBranchActionResult {

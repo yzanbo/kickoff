@@ -1,7 +1,6 @@
 import "./CommitView.css";
 import { List, ListTree } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
-import { GITHUB_DEFAULT_HOST, githubWebOrigin } from "@shared/foundation/codeHost";
 import type { GitCommit, GitFileChange, GitRefs } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
@@ -18,7 +17,8 @@ import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { ChangedFiles, toggleFolder } from "@/features/git/ui/changes/ChangedFiles";
 import { CommitSummary } from "./CommitSummary";
 import type { RefTarget } from "./refTarget";
-import { loadProjectGitHub } from "./projectGitHubSource";
+import type { CommitFileTarget } from "./CommitFileMenu";
+import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
 import { gitApi } from "@/features/git/ui/api";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 
@@ -37,6 +37,8 @@ export function CommitView({
   canPick,
   onPick,
   onRefMenu,
+  onCommitMenu,
+  onFileMenu,
 }: {
   projectId: number;
   commit: GitCommit;
@@ -47,14 +49,18 @@ export function CommitView({
   canPick: (hash: string) => boolean;
   onPick: (hash: string) => void;
   onRefMenu?: (e: MouseEvent, target: RefTarget) => void;
+  /** 見出しの行の右クリック（コミットのメニュー） */
+  onCommitMenu?: (e: MouseEvent, commit: GitCommit) => void;
+  /** 変わったファイルの右クリック（ファイルのメニュー。「変更」ではそのファイルの差分も出す） */
+  onFileMenu?: (e: MouseEvent, target: CommitFileTarget) => void;
 }) {
   const target = useWorkplace(projectId);
   const at = workplaceKey(target);
   // コミットごとに読む（作業場所が変わったら同じコミットでも取り直す。その間は前の内容を出す）
   const loaded = useQuery(commit.hash, () => gitApi("GET /api/projects/:projectId/git/commits/:hash", { params: { ...workdirInput(target).params, hash: commit.hash }, query: workdirInput(target).query }), { deps: [at] });
   const detail = loaded.data;
-  // 連携先が GitHub なら、SHA の横にこのコミットの GitHub のページを開くボタンを出す（プロジェクトごとに 1 回聞く）
-  const github = useQuery(["CommitView.github", projectId], () => loadProjectGitHub(projectId).catch(() => null), { keepPrevious: true });
+  // 連携先が GitHub なら、SHA の横にこのコミットの GitHub のページを開くボタンを出す
+  const github = useProjectGitHub(projectId);
   const [file, setFile] = useState<GitFileChange>();
   const [tab, setTab] = useState<CommitTab>("changes");
   // 変わったファイルを木で出すか（初めは木）
@@ -70,7 +76,7 @@ export function CommitView({
 
   return (
     <div className="commit-view">
-      <header className="commit-line bar">
+      <header className="commit-line bar" onContextMenu={onCommitMenu && ((e) => onCommitMenu(e, commit))}>
         <span className="commit-author" title={commit.email}>
           {commit.author}
         </span>
@@ -97,7 +103,7 @@ export function CommitView({
           detail={detail}
           known={known}
           refColor={refColor}
-          githubUrl={github.data?.repo ? `${githubWebOrigin(github.data.host ?? GITHUB_DEFAULT_HOST)}/${github.data.repo}/commit/${commit.hash}` : null}
+          githubUrl={githubCommitUrl(github, commit.hash)}
           canPick={canPick}
           onPick={onPick}
           onOpenFile={(f) => {
@@ -105,6 +111,7 @@ export function CommitView({
             setTab("changes");
           }}
           onRefMenu={onRefMenu}
+          onFileMenu={onFileMenu && ((e, f) => onFileMenu(e, { commit, file: f }))}
         />
       ) : (
         <div className={cx("commit-changes", filesPane.resizing && "resizing")}>
@@ -123,6 +130,13 @@ export function CommitView({
                 onSelect={(path) => setFile(files.find((f) => f.path === path))}
                 closed={closed}
                 onToggleFolder={(path) => setClosed((prev) => toggleFolder(prev, path))}
+                onFileMenu={
+                  onFileMenu &&
+                  ((e, f) => {
+                    setFile(f);
+                    onFileMenu(e, { commit, file: f });
+                  })
+                }
               />
             </div>
           </aside>

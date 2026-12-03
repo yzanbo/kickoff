@@ -6,30 +6,8 @@ import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { assertBranchName, currentBranch, hasRef, isAncestor, listRemotes, readStashes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "./status";
-
-/** ネットワークを使う操作（プッシュ・プル・フェッチ）の待ち時間 */
-const NETWORK_TIMEOUT = 120_000;
-
-/**
- * 衝突で止まることのある操作（マージ・リベース・プル・続ける）を、エディタを開かずに動かす（コミットのメッセージは git が用意したもの）。
- * 失敗しても衝突したファイルがあれば、止まったとしてそのファイルを返す（衝突でない失敗は、git の説明のまま投げる）
- */
-async function runStoppable(repo: string, args: string[], run: Git = git(repo, { timeout: NETWORK_TIMEOUT })): Promise<{ conflicts: string[] }> {
-  try {
-    await run.run(args, { env: { GIT_EDITOR: "true" } });
-  } catch (e) {
-    const conflicts = await conflictedFiles(repo);
-    if (conflicts.length === 0) throw e;
-    return { conflicts };
-  }
-  return { conflicts: await conflictedFiles(repo) };
-}
-
-/** オプションと取り違える名前（「-」で始まる）を断る */
-function assertRefName(name: string): string {
-  if (!name || name.startsWith("-")) throw new Invalid(`名前に使えません: ${name}`);
-  return name;
-}
+import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, runStoppable, type BranchActionRunner } from "./actionKit";
+import { COMMIT_ACTIONS } from "./commitActions";
 
 /** 新しいブランチ名として使えるか（git の決まり。使えなければ理由を投げる） */
 async function assertNewBranchName(repo: string, name: string): Promise<void> {
@@ -51,16 +29,6 @@ async function splitRemoteBranch(repo: string, remoteBranch: string): Promise<{ 
   return { remote, branch: remoteBranch.slice(remote.length + 1) };
 }
 
-/** 衝突しているファイル（リポジトリの一番上から見たパス。プロジェクトがリポジトリの中のフォルダでも、外の衝突も数える） */
-async function conflictedFiles(repo: string): Promise<string[]> {
-  return (await git(repo).run(["diff", "--name-only", "--diff-filter=U"])).split("\n").filter(Boolean);
-}
-
-/** 途中の操作がないことを確かめる（マージ中に別のマージを始めない） */
-async function assertNoOperation(repo: string): Promise<void> {
-  if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。ツールパネルの変更で、取りやめるか続けるかを決めてから操作してください");
-}
-
 /**
  * マージ・リベースの前の見込み（いまのブランチと branch を合わせたときに衝突するファイル）。
  * 作業場所は変えない（git merge-tree で、合わせた結果を作業場所の外で作る）。リベースも同じ見込みを使う
@@ -75,12 +43,6 @@ export async function mergePreview(repo: string, branch: string): Promise<GitMer
   return { up_to_date: false, fast_forward: false, conflicts };
 }
 
-/** 衝突せずに終わった */
-const DONE = Object.freeze({ conflicts: [] as string[] });
-
-/** ブランチの操作 1 つ（net は remote に触る git。衝突して止まったら衝突したファイルを返す） */
-type BranchActionRunner<A extends GitBranchAction["action"]> = (repo: string, a: Extract<GitBranchAction, { action: A }>, net: Git) => Promise<{ conflicts: string[] }>;
-
 /** 追いかけているリモートのブランチ（なければ断る） */
 async function requireUpstream(repo: string, branch: string): Promise<string> {
   const upstream = await upstreamName(repo, assertRefName(branch));
@@ -88,13 +50,7 @@ async function requireUpstream(repo: string, branch: string): Promise<string> {
   return upstream;
 }
 
-/** remote に触らない git の操作をして、衝突なしで終える */
-const local = async (repo: string, args: string[]) => {
-  await git(repo).run(args);
-  return DONE;
-};
-
-/** ブランチ・タグの操作の表（履歴の左の一覧・コミットの札の右クリック。プッシュして PR を作るのは github の POST …/git/pr） */
+/** ブランチ・タグ・コミットの操作の表（履歴の左の一覧・コミットの札・コミットの右クリック。プッシュして PR を作るのは github の POST …/git/pr） */
 export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRunner<A> } = {
   checkout: (repo, a) => local(repo, ["switch", "-q", assertRefName(a.branch)]),
   checkout_remote: async (repo, a) => {
@@ -191,6 +147,7 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
   stash_pop: (repo, a) => runStoppable(repo, ["stash", "pop", "-q", a.ref]),
   stash_apply: (repo, a) => runStoppable(repo, ["stash", "apply", "-q", a.ref]),
   stash_drop: (repo, a) => local(repo, ["stash", "drop", "-q", a.ref]),
+  ...COMMIT_ACTIONS,
 };
 
 /** ブランチ・タグの操作を 1 つ行う。衝突して止まったら、衝突したファイルを返す（止まっていなければ空）。remote に触る操作は remoteGit で */

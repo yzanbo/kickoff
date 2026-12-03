@@ -10,14 +10,14 @@ const copy = (text: string) => void navigator.clipboard.writeText(text);
  * パスの右クリックの項目（ファイルの木・変更の一覧・検索の結果・チャットの中のファイルで同じ）。組の間に線を入れて返す:
  * - 外のアプリ（Mac のアプリだけ。パスが 1 つのとき）: VS Code で開く（line ならその行へ）・既定のアプリで開く・Finder で表示（フォルダは Finder だけ）
  * - コピー: 「パスをコピー」= root から見たパス（line があれば「パスと行番号をコピー」）・「絶対パスをコピー」= フルパス。いくつかなら 1 行に 1 つずつ。
- *   パスが ""（root そのもの）なら絶対パスだけ
+ *   パスが ""（root そのもの）なら絶対パスだけ。external が false なら外のアプリの項目を出さない（いま作業場所にないファイル）
  */
-export function PathMenuItems({ root, paths, line, dir = false }: { root: string; paths: readonly string[]; line?: number; dir?: boolean }) {
+export function PathMenuItems({ root, paths, line, dir = false, external: canExternal = true }: { root: string; paths: readonly string[]; line?: number; dir?: boolean; external?: boolean }) {
   const absolute = (path: string) => (path ? `${root}/${path}` : root);
   const one = paths.length === 1 ? paths[0] : null;
   const count = one === null ? `（${paths.length} 件）` : "";
   const external =
-    one !== null && canOpenExternal()
+    one !== null && canExternal && canOpenExternal()
       ? [
           !dir && (
             <MenuItem key="vscode" onSelect={() => void openExternal({ kind: "vscode", path: absolute(one), line })}>
