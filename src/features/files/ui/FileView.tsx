@@ -1,5 +1,6 @@
 import "./FileView.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { baseName } from "@shared/foundation/path";
 import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
 import { cx } from "@/foundation/ui/lib/cx";
 import { registerEditorCursor, type EditorCursor } from "@/features/userView/ui";
@@ -100,7 +101,7 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
           (previewSource !== null ? (
             kind === "drawio" ? (
               <Suspense fallback={message("図の準備中…")}>
-                <DrawioDiagram xml={previewSource} title={path.slice(path.lastIndexOf("/") + 1)} />
+                <DrawioDiagram xml={previewSource} title={baseName(path)} />
               </Suspense>
             ) : (
               <PagePreview projectId={projectId} worktree={target.worktree} path={path} kind={kind} content={previewSource} />

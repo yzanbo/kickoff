@@ -1,5 +1,6 @@
 import "./NoteView.css";
 import { StickyNote } from "lucide-react";
+import { baseName } from "@shared/foundation/path";
 import { noteKindOf } from "@shared/notes/kinds";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteArea } from "@shared/notes/areas";
@@ -183,7 +184,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
             )}
             {diagram && (
               <Suspense fallback={<p className="muted small note-message">図の準備中…</p>}>
-                <DrawioDiagram xml={doc.text() ?? doc.initial} title={path.slice(path.lastIndexOf("/") + 1)} />
+                <DrawioDiagram xml={doc.text() ?? doc.initial} title={baseName(path)} />
               </Suspense>
             )}
             {/* 画像の描き方（ノートのフォルダの中はそのまま・外の画像は押して許可したホストだけ。許可はノートごと） */}
