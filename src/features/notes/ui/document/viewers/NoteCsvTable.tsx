@@ -1,6 +1,6 @@
 import "./NoteSheet.css";
 import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
-import { isKey } from "@/foundation/ui/lib/keys";
+import { isSaveKey } from "@/foundation/ui/lib/keys";
 import { progressiveSlice } from "@/foundation/ui/lib/progressive";
 import { csvDelimiterOf, csvTableOf } from "./csvTableModel";
 import { TABLE_MAX_COLUMNS } from "./tableLimits";
@@ -42,7 +42,7 @@ export default function NoteCsvTable({
       // 横・縦にスクロールする表を、キーでも動かせるように
       tabIndex={0}
       onKeyDown={(e) => {
-        if (isKey(e, "s", { meta: true }) || isKey(e, "s", { ctrl: true })) {
+        if (isSaveKey(e)) {
           e.preventDefault();
           onSave();
         }

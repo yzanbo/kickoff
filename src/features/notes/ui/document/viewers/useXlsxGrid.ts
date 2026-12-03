@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { consumeKey, isComposing, isKey } from "@/foundation/ui/lib/keys";
+import { consumeKey, isComposing, isKey, isSaveKey } from "@/foundation/ui/lib/keys";
 import { xlsxMaster, xlsxMove, type XlsxPos } from "./xlsxGridModel";
 import type { XlsxSheetView } from "./xlsxSheetModel";
 
@@ -10,8 +10,6 @@ interface Editing extends XlsxPos {
 
 /** 矢印のキーで動く向き（行・列） */
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-
-const isSaveKey = (e: KeyboardEvent) => isKey(e, "s", { meta: true }) || isKey(e, "s", { ctrl: true });
 
 /**
  * Excel の表のカーソルとセルの書き換えの様子と、キーの受け口。カーソルは表（grid）にピントを置いたまま動かし（矢印・Tab）、

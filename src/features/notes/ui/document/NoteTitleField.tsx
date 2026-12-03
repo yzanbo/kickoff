@@ -1,4 +1,4 @@
-import { isCancelKey, isComposing, isKey } from "@/foundation/ui/lib/keys";
+import { isCancelKey, isComposing, isKey, isSaveKey } from "@/foundation/ui/lib/keys";
 import { noteExtensionOf } from "@shared/notes/kinds";
 import { parentOf } from "@/features/notes/ui/notePaths";
 import type { useNoteEditMenu } from "./useNoteEditMenu";
@@ -61,7 +61,7 @@ export function NoteTitleField({
         }}
         onKeyDown={(e) => {
           if (isComposing(e) || readOnly) return;
-          if (isKey(e, "s", { meta: true }) || isKey(e, "s", { ctrl: true }) || isKey(e, "Enter")) {
+          if (isSaveKey(e) || isKey(e, "Enter")) {
             e.preventDefault();
             onSave();
           } else if (isCancelKey(e) && title !== savedTitle) {
