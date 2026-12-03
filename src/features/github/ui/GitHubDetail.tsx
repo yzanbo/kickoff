@@ -51,7 +51,7 @@ export function GitHubDetail({
   kind,
   number,
   onBack,
-  onSelectItem = (ref) => selectGitHubItem(projectId, ref),
+  onSelectItem,
 }: {
   projectId: number;
   kind: GitHubKind;
@@ -60,6 +60,7 @@ export function GitHubDetail({
   onSelectItem?: (ref: Pick<GitHubLink, "kind" | "number">) => void;
 }) {
   const link = useLinkOpener();
+  const selectItem = onSelectItem ?? ((ref: Pick<GitHubLink, "kind" | "number">) => selectGitHubItem(projectId, ref));
   const detail = useGitHubDetail(projectId, kind, number);
   const [view, setView] = useState<PrView>("conversation");
   const data = detail.data;
@@ -128,7 +129,7 @@ export function GitHubDetail({
               )}
               {data.item.review_decision && <span className={`github-review github-review-${data.item.review_decision}`}>{REVIEW_DECISION_LABELS[data.item.review_decision]}</span>}
               {isPull(data) && <GitHubMergeBadges detail={data} />}
-              <GitHubLinkedPulls pulls={data.linked_pulls} onSelect={onSelectItem} />
+              <GitHubLinkedPulls pulls={data.linked_pulls} onSelect={selectItem} />
             </div>
             {(data.item.labels.length > 0 || data.item.assignees.length > 0 || data.item.milestone || data.viewer.can_label || isPull(data)) && (
               <div className="github-detail-meta">
@@ -162,7 +163,7 @@ export function GitHubDetail({
         <DetailBody
           projectId={projectId}
           detail={data}
-          onSelectItem={onSelectItem}
+          onSelectItem={selectItem}
           files={isPull(data) && view === "files"}
           threadActions={isPull(data) ? threadActions : null}
           handOffThread={isPull(data) ? (thread) => void fixReviewComments(projectId, data, linkOf(data), [thread]) : null}
