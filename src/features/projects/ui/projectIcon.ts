@@ -11,8 +11,11 @@ const keyOf = (id: number, at: string): IconKey => `${id}:${at}`;
 /** 画像の blob の URL（キーごとに 1 回だけ読む。同じ画像を出す印・丸はすべてこれを使う） */
 const iconImages = createKeyedStore<IconKey, string>({
   load: async (key) => {
-    const [id, at] = [Number(key.slice(0, key.indexOf(":"))), key.slice(key.indexOf(":") + 1)];
-    const { blob } = await projectIconsApi("GET /api/projects/:projectId/icon-image", { params: { projectId: id }, query: { v: at } });
+    const colon = key.indexOf(":");
+    const { blob } = await projectIconsApi("GET /api/projects/:projectId/icon-image", {
+      params: { projectId: Number(key.slice(0, colon)) },
+      query: { v: key.slice(colon + 1) },
+    });
     return URL.createObjectURL(blob);
   },
 });

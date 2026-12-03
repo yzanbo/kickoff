@@ -57,10 +57,22 @@ export function IconField({ project }: { project: Project }) {
     else if (choice === "image") setKind(project.icon_image_at === null ? null : "image");
     else setKind(null);
   };
+  // 文字を確かめる（空にしたら頭文字に戻して文字も消す）
   const commitText = () => {
     const text = draft.trim();
-    if (text === "") return void (project.icon_kind === "text" || project.icon_text !== null ? save({ icon_kind: null, icon_text: null }) : undefined);
-    if (isIconText(text) && (text !== project.icon_text || project.icon_kind !== "text")) save({ icon_kind: "text", icon_text: text });
+    if (text === "") {
+      if (project.icon_kind !== null || project.icon_text !== null) save({ icon_kind: null, icon_text: null });
+    } else if (isIconText(text) && (text !== project.icon_text || project.icon_kind !== "text")) {
+      save({ icon_kind: "text", icon_text: text });
+    }
+  };
+  // 落とした・貼り付けた画像で切り抜きの窓を開く（なければ何もしない = ほかの受け手に任せる）
+  const takeImage = (e: { preventDefault: () => void }, data: DataTransfer | null) => {
+    const file = iconFileOf(data);
+    if (!file) return;
+    e.preventDefault();
+    setPicked("image");
+    image.take(file);
   };
   const face = iconFaceOf(
     { name: project.name, icon_kind: selected === "initial" ? null : selected, icon_text: isIconText(draft.trim()) ? draft.trim() : null },
@@ -72,13 +84,7 @@ export function IconField({ project }: { project: Project }) {
     <Field as="div" label="アイコン" help="名前の前の印と、横に並ぶ丸に出します。名前が「…」で切れるところでは、名前に幅を回すために印を隠します。">
       <div
         className="icon-field"
-        onPaste={(e) => {
-          const file = iconFileOf(e.clipboardData);
-          if (!file) return;
-          e.preventDefault();
-          setPicked("image");
-          image.take(file);
-        }}
+        onPaste={(e) => takeImage(e, e.clipboardData)}
       >
         <Segmented<IconChoice>
           label="アイコンの種類"
@@ -95,13 +101,7 @@ export function IconField({ project }: { project: Project }) {
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
           }}
-          onDrop={(e) => {
-            const file = iconFileOf(e.dataTransfer);
-            if (!file) return;
-            e.preventDefault();
-            setPicked("image");
-            image.take(file);
-          }}
+          onDrop={(e) => takeImage(e, e.dataTransfer)}
         >
           <IconPreviews face={face} hue={project.hue} />
         </div>

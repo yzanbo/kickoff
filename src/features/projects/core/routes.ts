@@ -85,26 +85,31 @@ const projectPatchSchema = z
   })
   .partial();
 
-/** 切り抜きの範囲（元の画像の px） */
-const cropSchema = z.object({ x: z.number().min(0), y: z.number().min(0), size: z.number().positive() });
+/** 切り抜きの範囲（元の画像の px。multipart では JSON の文字で届く） */
+const cropField = z
+  .string()
+  .transform((text, ctx) => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      ctx.addIssue({ code: "custom", message: "範囲の形が違います" });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.object({ x: z.number().min(0), y: z.number().min(0), size: z.number().positive() }));
 
 /** 画像を保存する本文（multipart: image・source はファイル、crop は JSON の文字） */
 async function iconForm(body: Record<string, unknown>) {
-  const { image, source, crop } = body;
-  if (!(image instanceof File) || !(source instanceof File) || typeof crop !== "string") throw new Invalid("アイコンの画像・元の画像・範囲を送ってください");
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(crop);
-  } catch {
-    throw new Invalid("範囲の形が違います");
-  }
-  const range = cropSchema.safeParse(parsed);
-  if (!range.success) throw new Invalid("範囲の形が違います");
-  return checkedIcon(new Uint8Array(await image.arrayBuffer()), new Uint8Array(await source.arrayBuffer()), range.data);
+  const { image, source } = body;
+  if (!(image instanceof File) || !(source instanceof File)) throw new Invalid("アイコンの画像・元の画像・範囲を送ってください");
+  const crop = cropField.safeParse(body.crop);
+  if (!crop.success) throw new Invalid("範囲の形が違います");
+  return checkedIcon(new Uint8Array(await image.arrayBuffer()), new Uint8Array(await source.arrayBuffer()), crop.data);
 }
 
 // 画像はプロジェクトの ID と保存した時刻（v）で URL が変わるので、同じ URL は長く覚えてよい
 const ICON_CACHE = "private, max-age=31536000, immutable";
+const iconVersionQuery = z.object({ v: z.string().max(100).optional() });
 
 /** ゴミ箱に入れる確かめで聞いた選択（キーと値は上の機能が登録したもの。確かめるのは trashProjectById） */
 const trashChoicesQuery = z.record(z.string().max(100), z.string().max(100));
@@ -122,11 +127,11 @@ export function projectRoutes(ctx: ProjectsCtx, icons: ProjectIconStore, project
     "PUT /api/projects/:projectId/icon-image": { body: formFields, run: async ({ projectId, body }) => saveProjectIcon(ctx, icons, projectId, await iconForm(body)) },
     "DELETE /api/projects/:projectId/icon-image": { run: ({ projectId }) => removeProjectIcon(ctx, icons, projectId) },
     "GET /api/projects/:projectId/icon-image": {
-      query: z.object({ v: z.string().max(100).optional() }),
+      query: iconVersionQuery,
       run: ({ projectId }) => ({ bytes: new Uint8Array(storedIcon(icons, projectId).image), type: "image/png", cache: ICON_CACHE }),
     },
     "GET /api/projects/:projectId/icon-source": {
-      query: z.object({ v: z.string().max(100).optional() }),
+      query: iconVersionQuery,
       run: ({ projectId }) => ({ bytes: new Uint8Array(storedIcon(icons, projectId).source), type: "image/webp", cache: ICON_CACHE }),
     },
     "GET /api/projects/:projectId/icon": { run: ({ projectId }) => iconInfo(icons, projectId) },

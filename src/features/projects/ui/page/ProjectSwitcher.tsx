@@ -33,9 +33,9 @@ const ALL_PROJECTS = "全プロジェクト";
  * 右クリックで「アイコンを表示」（名前の前の印を出すか。どのプロジェクトでも同じ 1 つの設定で、名前が切れても隠さない）と「アイコンを変える…」
  */
 export function ProjectSwitcher({ project, tab = "board" }: { project?: { id: number; name: string }; tab?: ProjectViewId }) {
-  const { projects } = useProjects();
+  const { projects, projectsById } = useProjects();
   const menu = useContextMenu();
-  const iconMenu = useIconMenu(project === undefined ? undefined : projects.find((p) => p.id === project.id));
+  const iconMenu = useIconMenu(project === undefined ? undefined : projectsById.get(project.id));
   const trashed = useTrashedProjects(menu.isOpen).data?.length ?? 0;
   const tone = useProjectTone(project?.id ?? 0);
   const className = project ? cx("project-switch", tone.className) : "project-switch all-projects";

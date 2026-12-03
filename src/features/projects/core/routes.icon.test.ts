@@ -16,7 +16,8 @@ function iconSetup() {
     const form = new FormData();
     form.append("image", new Blob([new Uint8Array(image)]), "icon.png");
     form.append("source", new Blob([new Uint8Array(source)]), "source.webp");
-    form.append("crop", JSON.stringify(crop));
+    // 文字で渡したら JSON にせずそのまま送る（壊れた範囲の確かめ）
+    form.append("crop", typeof crop === "string" ? crop : JSON.stringify(crop));
     return ctx.app.request(`/api/projects/${projectId}/icon-image`, { method: "PUT", headers: AUTH, body: form });
   };
   const get = (projectId: number, kind: "icon-image" | "icon-source") => ctx.app.request(`/api/projects/${projectId}/${kind}`, { headers: AUTH });
@@ -82,6 +83,7 @@ test("アイコンの画像: PNG でない印・WebP でない元の画像・形
   assert.equal((await put(project.id, png("x"), png("元"))).status, 400);
   assert.equal((await put(project.id, png("x"), webp("元"), { x: -1, y: 0, size: 10 })).status, 400);
   assert.equal((await put(project.id, png("x"), webp("元"), { x: 0, y: 0, size: 0 })).status, 400);
+  assert.equal((await put(project.id, png("x"), webp("元"), "{x:")).status, 400);
 });
 
 test("共通: アイコンの文字・種類・画像は 409 で断る", async () => {
