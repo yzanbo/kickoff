@@ -40,16 +40,24 @@ export async function gitOriginal(repo: string, file: string, staged: boolean, o
   if (oldPath) await workplaceFiles(repo).inside(oldPath);
   const specs = staged ? [`HEAD:./${source}`] : [`:./${source}`, `HEAD:./${source}`];
   for (const spec of specs) {
-    // ないもの（コミットがまだない・追加したファイル）は 128 で終わる
-    const size = (await git(repo).run(["cat-file", "-s", spec], { okCodes: [128] })).trim();
-    if (!size) continue;
-    if (Number(size) > MAX_FILE_BYTES) return { content: "", binary: false, truncated: true };
-    const content = await git(repo).run(["cat-file", "--filters", spec]);
-    // 先頭に NUL があればバイナリとみなす（ファイルの中身と同じ考え方）
-    const binary = content.slice(0, 8000).includes("\0");
-    return { content: binary ? "" : content, binary, truncated: false };
+    const blob = await readBlob(repo, spec);
+    if (blob) return blob;
   }
   return { content: "", binary: false, truncated: false };
+}
+
+/**
+ * Git の中のファイルの中身（spec は "HEAD:./a.txt" の形）。ないもの（コミットがまだない・追加したファイル・そのコミットにない）は null。
+ * 上限（MAX_FILE_BYTES）を超えれば読まずに truncated、先頭に NUL があればバイナリとして中身を空にする（ファイルの中身と同じ考え方）
+ */
+export async function readBlob(repo: string, spec: string): Promise<GitOriginal | null> {
+  // ないものは 128 で終わる
+  const size = (await git(repo).run(["cat-file", "-s", spec], { okCodes: [128] })).trim();
+  if (!size) return null;
+  if (Number(size) > MAX_FILE_BYTES) return { content: "", binary: false, truncated: true };
+  const content = await git(repo).run(["cat-file", "--filters", spec]);
+  const binary = content.slice(0, 8000).includes("\0");
+  return { content: binary ? "" : content, binary, truncated: false };
 }
 
 /** git diff の出力を画面に返す形にする（バイナリの印と、大きすぎれば途中で切る） */

@@ -372,6 +372,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/commits/:hash/file",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/commits/:hash/patch",
     "device": "none"
   },

@@ -17,3 +17,5 @@ export type { FileRename } from "./useFileOps";
 export { useCodeQuoteMenu } from "./useCodeQuoteMenu";
 /** パスの右クリックの項目（外のアプリ・パスのコピー。git の履歴のコミットのファイルも使う） */
 export { PathMenuItems } from "./PathMenuItems";
+/** 読むだけのファイルの中身の表（git の履歴の「ファイル全体」も使う） */
+export { ReadOnlyCode } from "./ReadOnlyCode";

@@ -10,6 +10,9 @@ import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { CommitSummary } from "./CommitSummary";
 import { CommitFilesPane } from "./CommitFilesPane";
+import { CommitFileAtView, DetailViewToggle } from "./CommitFileAtView";
+import { pickDetailFile } from "./commitDetailModel";
+import type { HistoryDetail } from "./useHistoryDetail";
 import type { RefTarget } from "./refTarget";
 import type { CommitFileTarget } from "./CommitFileMenu";
 import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
@@ -21,11 +24,13 @@ type CommitTab = "commit" | "changes";
 /**
  * 履歴で選んだコミットの詳細（1 行の見出しと「コミット」「変更」のタブ）。
  * コミット: 作者・参照・SHA・親・メッセージ・変わったファイル（`CommitSummary`。ファイルを押すと「変更」でその差分）。
- * 変更: 左に変わったファイル（木・一覧）、右に選んだファイルの差分。初めは 1 つ目のファイルの差分を出す
+ * 変更: 左に変わったファイル（木・一覧）、右に選んだファイルの差分かそのコミットのときの中身全体（「差分｜ファイル全体」）。
+ * 初めは 1 つ目のファイル（右クリックの近道で出してほしいファイルがあればそれ）を出す
  */
 export function CommitView({
   projectId,
   commit,
+  view,
   known,
   refColor,
   canPick,
@@ -36,6 +41,8 @@ export function CommitView({
 }: {
   projectId: number;
   commit: GitCommit;
+  /** 詳細の見方（右側の「差分｜ファイル全体」と、右クリックの近道で出してほしいファイル） */
+  view: Pick<HistoryDetail, "view" | "setView" | "focus">;
   /** ブランチ・リモート・タグの一覧（札を手元・リモート・タグに分ける） */
   known: GitRefs | undefined;
   /** 表のこのコミットの線の色（札を同じ色で塗る） */
@@ -58,8 +65,14 @@ export function CommitView({
   const [file, setFile] = useState<GitFileChange>();
   const [tab, setTab] = useState<CommitTab>("changes");
 
-  // 読み込んだら 1 つ目のファイルを選ぶ（別のコミットに変わったら、読み込むまで外す）
-  useEffect(() => setFile(detail?.files[0]), [detail]);
+  // 出してほしいファイル（このコミットのものだけ）
+  const focused = view.focus?.hash === commit.hash ? view.focus : null;
+  // 読み込んだら、出してほしいファイルか 1 つ目を選ぶ（別のコミットに変わったら、読み込むまで外す）
+  useEffect(() => setFile(pickDetailFile(detail?.files, focused?.path)), [detail, focused]);
+  // 近道で頼まれたら「変更」のタブで出す（「コミット」のタブのファイルの右クリックからも）
+  useEffect(() => {
+    if (focused) setTab("changes");
+  }, [focused]);
 
   return (
     <div className="commit-view">
@@ -102,7 +115,12 @@ export function CommitView({
         />
       ) : (
         <CommitFilesPane files={detail?.files} file={file} onSelect={setFile} onFileMenu={onFileMenu && ((e, f) => onFileMenu(e, { commit, file: f }))}>
-          {file && <DiffView projectId={projectId} file={file} staged={false} version={0} commit={commit.hash} />}
+          {file &&
+            (view.view === "file" ? (
+              <CommitFileAtView projectId={projectId} hash={commit.hash} file={file} view={view.view} onViewChange={view.setView} />
+            ) : (
+              <DiffView projectId={projectId} file={file} staged={false} version={0} commit={commit.hash} headerExtra={<DetailViewToggle value={view.view} onChange={view.setView} />} />
+            ))}
         </CommitFilesPane>
       )}
     </div>

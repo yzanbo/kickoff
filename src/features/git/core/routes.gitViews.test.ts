@@ -1,4 +1,4 @@
-// API のテスト: 履歴の詳細の見方（比べる）
+// API のテスト: 履歴の詳細の見方（比べる・そのコミットのときのファイルの中身）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -56,4 +56,25 @@ test("比べる: 2 つのコミットの間・いまの作業場所（コミッ�
   assert.equal((await call("GET", `${base}/compare?from=--cached`)).status, 400);
   assert.equal((await call("GET", `${base}/compare?from=${first}&to=HEAD`)).status, 400);
   assert.equal((await call("GET", `${base}/compare/diff?from=${first}&path=../x`)).status, 400);
+});
+
+test("そのコミットのときのファイルの中身: 中身・消したファイルはない・バイナリと大きいファイルは中身を出さない。外のパス・番号の形でなければ 400", async () => {
+  const { call, base, commit, git, dir, get } = historySetup();
+  const first = git("rev-parse", "HEAD").trim();
+  const changed = commit("a.txt", "two\n", "a を変える");
+  fs.writeFileSync(path.join(dir, "bin.dat"), Buffer.from([0, 1, 2, 3]));
+  fs.writeFileSync(path.join(dir, "big.txt"), "x".repeat(1_000_001));
+  git("add", ".");
+  git("rm", "-q", "a.txt");
+  git("commit", "-q", "-m", "a を消す・大きいファイルを足す");
+  const removed = git("rev-parse", "HEAD").trim();
+
+  assert.deepEqual(await get(`/commits/${first}/file?path=a.txt`), { content: "one\n", binary: false, truncated: false, exists: true });
+  assert.equal((await get(`/commits/${changed}/file?path=a.txt`)).content, "two\n");
+  assert.deepEqual(await get(`/commits/${removed}/file?path=a.txt`), { content: "", binary: false, truncated: false, exists: false });
+  assert.deepEqual(await get(`/commits/${removed}/file?path=bin.dat`), { content: "", binary: true, truncated: false, exists: true });
+  assert.deepEqual(await get(`/commits/${removed}/file?path=big.txt`), { content: "", binary: false, truncated: true, exists: true });
+
+  assert.equal((await call("GET", `${base}/commits/${first}/file?path=../x`)).status, 400);
+  assert.equal((await call("GET", `${base}/commits/HEAD/file?path=a.txt`)).status, 400);
 });

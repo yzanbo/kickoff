@@ -3,7 +3,7 @@ import type { GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, pushBranch, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
-import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitLog, gitRefs } from "@/features/git/core/history";
+import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitRefs } from "@/features/git/core/history";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
@@ -102,6 +102,8 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
       query: workdirQuery.extend({ path: repoPath, old: repoPath.optional() }),
       run: ({ workdir, hash, query }) => gitCommitDiff(workdir, hash, query.path, query.old),
     },
+    // そのコミットのときのファイルの中身（詳細の「ファイル全体」）
+    "GET /api/projects/:projectId/git/commits/:hash/file": { query: workdirQuery.extend({ path: repoPath }), run: ({ workdir, hash, query }) => gitFileAt(workdir, hash, query.path) },
     // コミットのパッチ（右クリックの「パッチをコピー」。path を付ければそのファイルだけ）と、コミットを含むブランチ・タグ（「含まれているブランチ・タグ」）
     "GET /api/projects/:projectId/git/commits/:hash/patch": {
       query: workdirQuery.extend({ path: repoPath.optional(), old: repoPath.optional() }),

@@ -15,10 +15,23 @@ export interface CommitFileTarget {
 
 /**
  * 履歴のコミットの詳細のファイル（「変更」の木・一覧と「コミット」の変わったファイル）の右クリックのメニュー。
- * いまのファイルを開く ｜ このコミットのときの中身に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
+ * いまのファイルを開く・このコミットのときの中身を見る（詳細を「ファイル全体」に） ｜ このコミットのときの中身に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
  * いま作業場所にないファイルは、開く項目を押せなくし、外のアプリの項目を出さない
  */
-export function CommitFileMenu({ at, target, actions, onClose }: { at: Placement; target: CommitFileTarget; actions: CommitMenuActions; onClose: () => void }) {
+export function CommitFileMenu({
+  at,
+  target,
+  actions,
+  onShowContent,
+  onClose,
+}: {
+  at: Placement;
+  target: CommitFileTarget;
+  actions: CommitMenuActions;
+  /** 詳細でこのファイルを選び、「ファイル全体」にする */
+  onShowContent: (target: CommitFileTarget) => void;
+  onClose: () => void;
+}) {
   const { commit, file } = target;
   // メニューを開くたびに確かめる（戻す・消すのあとで変わるため。確かめている間は、ないものとして扱う）
   const exists = useQuery(["CommitFileMenu.exists", actions.root, file.path], () => actions.fileExists(file.path)).data ?? false;
@@ -29,6 +42,14 @@ export function CommitFileMenu({ at, target, actions, onClose }: { at: Placement
         [
           <MenuItem key="open" disabled={!exists} title={missing ?? "作業場所のいまの中身を、ツールパネルのファイルで開きます"} onSelect={() => actions.openCurrent(file.path)}>
             いまのファイルを開く
+          </MenuItem>,
+          <MenuItem
+            key="content"
+            disabled={file.kind === "D"}
+            title={file.kind === "D" ? "このコミットで消したファイルです" : "下の詳細を「ファイル全体」にして、このコミットのときの中身を出します"}
+            onSelect={() => onShowContent(target)}
+          >
+            このコミットのときの中身を見る
           </MenuItem>,
         ],
         [

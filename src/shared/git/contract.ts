@@ -11,6 +11,7 @@ import type {
   GitCompare,
   GitConflictResolution,
   GitDiff,
+  GitFileAt,
   GitFileExists,
   GitLog,
   GitMergePreview,
@@ -49,6 +50,8 @@ export const gitContract = {
   "GET /api/projects/:projectId/git/commits/:hash/diff": route<never, GitDiff, WorkdirQuery & { path: string; old?: string }>({ workdir: true }),
   /** コミットのパッチ（path を付ければそのファイルの差分（old は名前を変えたときの元のパス）、なければ git format-patch の形。マージは 1 つ目の親との差） */
   "GET /api/projects/:projectId/git/commits/:hash/patch": route<never, GitCommitPatch, WorkdirQuery & { path?: string; old?: string }>({ workdir: true }),
+  /** そのコミットのときのファイルの中身（大きすぎれば truncated で中身なし、バイナリは中身なし、そのコミットにないファイルは exists: false） */
+  "GET /api/projects/:projectId/git/commits/:hash/file": route<never, GitFileAt, WorkdirQuery & { path: string }>({ workdir: true }),
   /** コミットを含むブランチ・リモートのブランチ・タグ */
   "GET /api/projects/:projectId/git/commits/:hash/contains": route<never, GitCommitContains, WorkdirQuery>({ workdir: true }),
   /** 比べる（from から to までに違うファイル。to を省けばコミットしていない変更・未追跡のファイルも含むいまの作業場所との違い） */

@@ -1,7 +1,7 @@
 // 履歴（git log・コミットの詳細と差分・ブランチやタグの一覧）
-import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
+import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileAt, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
 import { MAX_PATCH_CHARS } from "@shared/git/labels";
-import { toGitDiff } from "./changes";
+import { readBlob, toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { isGitHubHost } from "@shared/foundation/codeHost";
@@ -112,6 +112,15 @@ async function commitFileDiff(repo: string, hash: string, file: string, oldPath:
 /** コミットでの 1 つのファイルの差分（1 つ目の親との差。最初のコミットは空との差） */
 export async function gitCommitDiff(repo: string, hash: string, file: string, oldPath?: string): Promise<GitDiff> {
   return toGitDiff(await commitFileDiff(repo, hash, file, oldPath));
+}
+
+/** そのコミットのときのファイルの中身（詳細の「ファイル全体」。そのコミットにない = 消したファイルは exists: false） */
+export async function gitFileAt(repo: string, hash: string, file: string): Promise<GitFileAt> {
+  assertCommitHash(hash);
+  await workplaceFiles(repo).inside(file);
+  // ./ を付けて、リポジトリの中のフォルダのプロジェクトでもそのフォルダから見たパスで読む
+  const blob = await readBlob(repo, `${hash}:./${file}`);
+  return blob ? { ...blob, exists: true } : { content: "", binary: false, truncated: false, exists: false };
 }
 
 /**

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitCommit } from "@shared/git/types";
-import { compareOfPair, compareTitle, pickDetailFile } from "./commitDetailModel";
+import { compareOfPair, compareTitle, fileAtMessage, pickDetailFile } from "./commitDetailModel";
 
 const commit = (hash: string, subject: string): GitCommit => ({ hash, parents: [], author: "a", email: "a@example.com", date: "2026-01-01T00:00:00Z", refs: [], subject });
 
@@ -25,4 +25,12 @@ test("最初に出すファイル: 望むパスがあればそれ、なければ
   assert.equal(pickDetailFile(files, undefined), files[0]);
   assert.equal(pickDetailFile([], "a.txt"), undefined);
   assert.equal(pickDetailFile(undefined, "a.txt"), undefined);
+});
+
+test("ファイル全体を出せないときの文: 消したファイル・バイナリ・大きいファイル。出せるなら null", () => {
+  const at = { content: "x", binary: false, truncated: false, exists: true };
+  assert.equal(fileAtMessage(at), null);
+  assert.match(fileAtMessage({ ...at, exists: false }) ?? "", /消したファイル/);
+  assert.match(fileAtMessage({ ...at, binary: true }) ?? "", /バイナリ/);
+  assert.match(fileAtMessage({ ...at, truncated: true }) ?? "", /大きい/);
 });

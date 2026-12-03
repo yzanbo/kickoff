@@ -75,11 +75,12 @@ export function HistoryMain({
       <div ref={detailRef} className="history-detail">
         {find}
         {detail.compare ? (
-          <CompareView projectId={projectId} compare={detail.compare} version={version} onClose={detail.closeCompare} />
+          <CompareView projectId={projectId} compare={detail.compare} view={detail} version={version} onClose={detail.closeCompare} />
         ) : commit ? (
           <CommitView
             projectId={projectId}
             commit={commit}
+            view={detail}
             known={log.refs}
             refColor={refColorOf(commit.hash)}
             canPick={(hash) => Boolean(findCommit(hash))}

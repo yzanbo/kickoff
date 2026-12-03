@@ -52,6 +52,11 @@ export interface GitOriginal {
   truncated: boolean;
 }
 
+/** そのコミットのときのファイルの中身（GET /git/commits/:hash/file。exists が false ならそのコミットにない = 消したファイル） */
+export interface GitFileAt extends GitOriginal {
+  exists: boolean;
+}
+
 /** 履歴の 1 つのコミット（一覧に出すもの） */
 export interface GitCommit {
   hash: string;
