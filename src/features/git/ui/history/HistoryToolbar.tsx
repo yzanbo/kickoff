@@ -1,6 +1,7 @@
 import "./HistoryToolbar.css";
 import {
   Archive,
+  ArrowBigUpDash,
   ArrowDownToLine,
   ArrowUpFromLine,
   ChevronDown,
@@ -77,7 +78,7 @@ function Caret({ label, onClick }: { label: string; onClick: (e: MouseEvent<HTML
 type MenuKind = "stash" | "branch" | "switch" | "open";
 
 /**
- * 履歴の画面の上の帯（よく使う Git の操作を名前つきのボタンで並べる）: 一覧の開閉・Git の操作の窓 ｜ フェッチ・プル（遅れの数）・プッシュ（進みの数）・退避 ▾ ｜
+ * 履歴の画面の上の帯（よく使う Git の操作を名前つきのボタンで並べる）: 一覧の開閉・Git の操作の窓 ｜ フェッチ・プル（遅れの数）・プッシュ（進みの数）・強制プッシュ（分かれたときだけ）・退避 ▾ ｜
  * 真ん中にプロジェクト名といまのブランチ ▾（押すとほかのブランチへ切り替える）と作業場所の切り替え ｜ ブランチ ▾ ｜ 右に外で開く。
  * 狭ければ名前を隠してアイコンだけにする（HistoryToolbar.css のコンテナクエリ）
  */
@@ -115,6 +116,14 @@ export function HistoryToolbar({ ops, projectName, worktreePicker }: { ops: Hist
           blocked={ops.pushBlocked}
           onClick={() => void ops.push()}
         />
+        {ops.forcePushShown && (
+          <ToolButton
+            icon={ArrowBigUpDash}
+            label="強制プッシュ"
+            tip={`手元とリモートが分かれています。「${ops.upstream}」を手元で上書きする（確かめてから）`}
+            onClick={() => void ops.forcePush()}
+          />
+        )}
         <span className="history-tool-split">
           <ToolButton icon={Archive} label="退避" tip="コミットしていない変更を退避する（git stash）" onClick={() => void ops.stashSave()} />
           <Caret label="退避のほかの操作" onClick={(e) => menu.toggle(e, "stash")} />

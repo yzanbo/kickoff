@@ -8,6 +8,7 @@ import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
 import { gitCompare, gitCompareDiff } from "@/features/git/core/compare";
+import { forcePushPreview } from "@/features/git/core/forcePush";
 import { gitContract } from "@shared/git/contract";
 import type { Project } from "@shared/projects/types";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
@@ -49,6 +50,7 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_remote_branch"), remote_branch: refName }),
   z.object({ action: z.literal("push_tag"), name: refName }),
   z.object({ action: z.literal("delete_tag"), name: refName, remote: z.boolean() }),
+  z.object({ action: z.literal("force_push"), branch: refName, expect: z.string().min(4).max(64) }),
   z.object({ action: z.literal("stash_save"), message: z.string().max(10_000).nullable(), include_untracked: z.boolean() }),
   z.object({ action: z.literal("stash_pop"), ref: stashRef }),
   z.object({ action: z.literal("stash_apply"), ref: stashRef }),
@@ -57,6 +59,7 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("revert"), hashes: commitHashes }),
   z.object({ action: z.literal("reset"), to: refName, mode: z.enum(GIT_RESET_MODES) }),
   z.object({ action: z.literal("restore_files"), ref: refName.nullable(), paths: z.array(repoPath).min(1).max(1000) }),
+  z.object({ action: z.literal("reword"), hash: z.string().min(4).max(64), message: z.string().max(10_000) }),
 ]);
 
 /** ステージ・ステージの取り消し・変更を捨てるの本文 */
@@ -146,6 +149,11 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
     },
     // マージ・リベースの前の見込み（取り込むものがあるか・早送りで済むか・衝突しそうなファイル）
     "GET /api/projects/:projectId/git/merge-preview": { query: workdirQuery.extend({ branch: refName }), run: ({ workdir, query }) => mergePreview(workdir, query.branch) },
+    // 強制プッシュの前の見込み（確かめの窓に、リモートから消えるコミットを添える）
+    "GET /api/projects/:projectId/git/force-push-preview": {
+      query: workdirQuery.extend({ branch: refName, amend: flagOn("0") }),
+      run: ({ workdir, query }) => forcePushPreview(workdir, query.branch, query.amend),
+    },
     // 途中で止まっているマージ・リベースなどを、取りやめる・続ける・飛ばす
     "POST /api/projects/:projectId/git/operation": {
       query: workdirQuery,

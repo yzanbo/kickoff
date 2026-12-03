@@ -1,8 +1,9 @@
 // ブランチ・タグ・退避・コミットの操作の画面の表: 実行中の名前（失敗の見出しにも）・衝突したときの操作・送る前の確かめと入力
-import type { GitBranchAction, GitMergePreview, GitOperation, GitRefs } from "@shared/git/types";
+import type { GitBranchAction, GitForcePushPreview, GitMergePreview, GitOperation, GitRefs } from "@shared/git/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { alert, confirm, prompt } from "@/foundation/ui/kit/ask";
 import { COMMIT_ACTION_UI } from "./commitActionUi";
+import { confirmForcePush } from "./forcePushUi";
 
 type BranchActionKind = GitBranchAction["action"];
 /** 操作 K の送るもの（コミットの操作の表 commitActionUi.ts も使う） */
@@ -22,10 +23,12 @@ export interface BranchActionContext {
   filesWarning: () => string[];
   /** マージ・リベースの見込み（失敗は投げる） */
   mergePreview: (branch: string) => Promise<GitMergePreview>;
+  /** 強制プッシュの見込み（amend なら最新のコミットを書き直してからとして数える。失敗は投げる） */
+  forcePushPreview: (branch: string, amend: boolean) => Promise<GitForcePushPreview>;
 }
 
 /** 表の prepare で送るものを作れる操作（ほかは呼ぶ側が確かめて送る） */
-export type PreparedBranchAction = Exclude<BranchActionKind, "checkout_remote" | "set_upstream" | "delete_branch" | "stash_save" | "stash_pop" | "stash_apply" | "stash_drop" | "restore_files">;
+export type PreparedBranchAction = Exclude<BranchActionKind, "checkout_remote" | "set_upstream" | "delete_branch" | "stash_save" | "stash_pop" | "stash_apply" | "stash_drop" | "restore_files" | "reword">;
 
 interface BranchActionUi<K extends BranchActionKind> {
   label: string;
@@ -119,6 +122,7 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
       );
     },
   },
+  force_push: { label: "強制プッシュ", prepare: (ctx, branch) => confirmForcePush(ctx, branch) },
   merge: { label: "マージ", operation: "merge", prepare: (ctx, branch, label) => confirmed(confirmMerge(ctx, "merge", branch, label), { action: "merge", branch }) },
   rebase: { label: "リベース", operation: "rebase", prepare: (ctx, branch, label) => confirmed(confirmMerge(ctx, "rebase", branch, label), { action: "rebase", branch }) },
   /** 新しいブランチ（name から。作ったらチェックアウトするかも選ぶ） */

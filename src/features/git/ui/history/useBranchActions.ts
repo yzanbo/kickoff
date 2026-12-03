@@ -38,6 +38,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     busyWarning,
     filesWarning: () => [...busyWarning(), ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : [])],
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
+    forcePushPreview: (branch, amend) => gitApi("GET /api/projects/:projectId/git/force-push-preview", workdirInput(target, { branch, amend })),
   };
 
   /** 衝突して止まったとき: 変更の画面で解くか、取りやめて元に戻すかを選んでもらう */
@@ -158,6 +159,8 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     perform,
     performWith,
     performItem,
+    /** 確かめに使う、いまの様子（表にない確かめの窓（メッセージの書き直し）に渡す） */
+    ctx,
     remotes: refs?.remotes ?? [],
     /** リモートのブランチをチェックアウト（追いかける手元のブランチを作る。もう追いかけているブランチがあれば、それをチェックアウト） */
     checkoutRemote: async (remoteBranch: string, remote: string) => {

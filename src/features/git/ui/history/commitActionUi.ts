@@ -1,4 +1,4 @@
-// コミットの操作（チェリーピック・リバート・リセット・ファイルを戻す）の画面の表。確かめの表 BRANCH_ACTION_UI に広げる
+// コミットの操作（チェリーピック・リバート・リセット・ファイルを戻す・メッセージの書き直し）の画面の表。確かめの表 BRANCH_ACTION_UI に広げる
 import type { GitCommit, GitResetMode } from "@shared/git/types";
 import { GIT_RESET_MODE_LABELS, GIT_RESET_MODES } from "@shared/git/labels";
 import { choose, confirm } from "@/foundation/ui/kit/ask";
@@ -86,4 +86,6 @@ export const COMMIT_ACTION_UI = {
   reset: { label: "リセット", prepare: pickReset },
   // 戻すファイルとどのときの中身にするかは、ファイルのメニュー（useCommitMenuActions の restoreFile）が確かめて送る
   restore_files: { label: "ファイルを戻す" },
+  // 書き直す窓と、そのあとの強制プッシュは、コミットのメニュー（useCommitMenuActions の reword）が送る
+  reword: { label: "メッセージの書き直し" },
 } as const;

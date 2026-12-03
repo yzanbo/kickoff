@@ -1,4 +1,4 @@
-// 履歴のコミットの右クリックのメニュー（CommitMenu）の計算: 押せない理由・そのコミットを指すブランチ・コピーする文・含まれているブランチの文
+// 履歴のコミットの右クリックのメニュー（CommitMenu）の計算: 押せない理由・そのコミットを指すブランチ・書き直せるか・コピーする文・含まれているブランチの文
 import type { GitCommit, GitCommitContains, GitOperation, GitRefs } from "@shared/git/types";
 
 /** メニューの出し分けに使う、いまの様子 */
@@ -32,6 +32,11 @@ export function mergeBlocked(state: CommitMenuState): string | null {
 /** チェリーピック・リバート・リセットできない理由（できれば null） */
 export function commitOpBlocked(state: CommitMenuState): string | null {
   return state.operation ? OPERATION_BLOCKED : null;
+}
+
+/** いまのブランチの最新のコミットか（「メッセージを書き直す…」を出すのはこれだけ。ブランチから外れているときは出さない） */
+export function isCurrentTip(commit: Pick<GitCommit, "hash">, state: CommitMenuState): boolean {
+  return state.current !== null && state.refs?.branches.find((b) => b.current)?.hash === commit.hash;
 }
 
 /** 「情報をコピー」の文（SHA・作者・日時・件名を 1 行ずつ。日時は git の ISO の形のまま） */

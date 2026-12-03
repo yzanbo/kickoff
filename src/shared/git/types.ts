@@ -177,20 +177,41 @@ export type GitBranchAction =
   | { action: "delete_remote_branch"; remote_branch: string }
   | { action: "push_tag"; name: string }
   | { action: "delete_tag"; name: string; remote: boolean }
+  // 強制プッシュ（git push --force-with-lease。expect は確かめたときの追いかけ先の位置で、リモートがそこから動いていれば上書きせずに断る）
+  | { action: "force_push"; branch: string; expect: string }
   // 退避（stash）: 作業中の変更を退避する（include_untracked なら未追跡のファイルも）・戻す（pop は戻したら消す / apply は残す）・消す。ref は "stash@{0}" の形
   | { action: "stash_save"; message: string | null; include_untracked: boolean }
   | { action: "stash_pop"; ref: string }
   | { action: "stash_apply"; ref: string }
   | { action: "stash_drop"; ref: string }
   // コミットの操作（履歴のコミットの右クリック）: hashes の変更だけをいまのブランチへ持ってくる・打ち消すコミットを作る（並びの順に当てる。マージのコミットは 1 つ目の親との差）・
-  // いまのブランチを to へ動かす・ファイルを ref のときの中身にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）
+  // いまのブランチを to へ動かす・ファイルを ref のときの中身にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）・
+  // いまのブランチの最新のコミット（hash。HEAD でなければ断る）のメッセージを書き直す（ステージしたものは入れない）
   | { action: "cherry_pick"; hashes: string[] }
   | { action: "revert"; hashes: string[] }
   | { action: "reset"; to: string; mode: GitResetMode }
-  | { action: "restore_files"; ref: string | null; paths: string[] };
+  | { action: "restore_files"; ref: string | null; paths: string[] }
+  | { action: "reword"; hash: string; message: string };
 
 /** コミットの操作（コアの表は commitActions.ts、画面の確かめの表は commitActionUi.ts。どちらもブランチの操作の表に広げる） */
-export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" }>;
+export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" | "reword" }>;
+
+/**
+ * 強制プッシュの前の見込み（GET /git/force-push-preview）。upstream が null なら追いかけているリモートのブランチがない（ほかも空）。
+ * amend を付けると、ブランチの最新のコミットを書き直したあとにプッシュするとして数える
+ */
+export interface GitForcePushPreview {
+  /** 追いかけているリモートのブランチ（"origin/main" の形） */
+  upstream: string | null;
+  /** 確かめたときの追いかけ先の位置（強制プッシュの expect に渡す） */
+  upstream_hash: string | null;
+  /** ブランチの最新のコミットが、もう追いかけ先に入っているか（プッシュ済み） */
+  pushed: boolean;
+  /** リモートから消える（どのリモートのブランチからもたどれなくなる）コミットの数 */
+  lost: number;
+  /** そのうち新しい方から 10 件 */
+  lost_commits: { hash: string; subject: string }[];
+}
 
 /** コミットを含むブランチ・リモートのブランチ・タグの名前（GET /git/commits/:hash/contains） */
 export interface GitCommitContains {

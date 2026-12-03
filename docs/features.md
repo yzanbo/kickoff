@@ -625,7 +625,7 @@
 | CODE-035 | マージ・リベース | git | T:routes.gitBranches |
 | CODE-036 | 追跡・名前の変更・削除 | git | M |
 | CODE-037 | 変更の退避・戻す・適用 | git | M |
-| CODE-038 | コミット・ファイルの右クリック（コミットは複数選べる） | git | T:routes.gitCommits,commitMenuModel,commitSelectionModel |
+| CODE-038 | コミット・ファイルの右クリック（コミットは複数選べる・最新のメッセージを直す）・強制プッシュ | git | T:routes.gitCommits,routes.gitRewrite,commitMenuModel,commitSelectionModel |
 
 ### ワークツリー
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -641,10 +641,6 @@
 | CODE-047 | ワークツリーを消す | worktrees | M |
 | CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
-
-### 実行環境
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
 | CODE-051 | 消すときにコンテナと接続も消す | worktrees | M |

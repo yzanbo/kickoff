@@ -396,6 +396,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/force-push-preview",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/log",
     "device": "none"
   },

@@ -1,8 +1,9 @@
-// コミットの操作（履歴のコミット・コミットのファイルの右クリック）: チェリーピック・リバート・リセット・ファイルを戻す。表は branches.ts の BRANCH_ACTIONS に広げる
+// コミットの操作（履歴のコミット・コミットのファイルの右クリック）: チェリーピック・リバート・リセット・ファイルを戻す・メッセージを書き直す。表は branches.ts の BRANCH_ACTIONS に広げる
 import type { GitCommitAction } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
+import { currentBranch } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "./status";
 import { assertNoOperation, assertRefName, DONE, local, runStoppable, type BranchActionRunner } from "./actionKit";
 import { assertCommitHash, parentsOf } from "./history";
@@ -52,6 +53,21 @@ async function restoreFiles(repo: string, ref: string | null, paths: string[]): 
   return DONE;
 }
 
+/**
+ * いまのブランチの最新のコミットのメッセージを書き直す（古いコミットは書き直さない = 対話式のリベースは置かない）。
+ * 画面が見ていたコミット（hash）が HEAD でなくなっていれば断る（開いている間にコミットが増えた）。
+ * --only をパスなしで付けると、ステージしたものを入れずに直前のコミットの中身のまま作り直す。--allow-empty は変更のないコミットでも断られないように
+ */
+async function reword(repo: string, hash: string, message: string): Promise<{ conflicts: string[] }> {
+  assertCommitHash(hash);
+  if (!message.trim()) throw new Invalid("メッセージを入れてください");
+  await assertNoOperation(repo);
+  if (!(await currentBranch(repo))) throw new Invalid("ブランチから外れています。メッセージを書き直せるのは、いまのブランチの最新のコミットだけです");
+  const head = await git(repo).text(["rev-parse", "HEAD"]);
+  if (!head.startsWith(hash.toLowerCase())) throw new Invalid("いまのブランチの最新のコミットではありません（古いコミットのメッセージは書き直せません）");
+  return local(repo, ["commit", "-q", "--amend", "--only", "--allow-empty", "-m", message]);
+}
+
 /** コミットの操作の表（BRANCH_ACTIONS に広げる。送るのは同じ POST …/git/branch-action） */
 export const COMMIT_ACTIONS: { [A in GitCommitAction["action"]]: BranchActionRunner<A> } = {
   cherry_pick: (repo, a) => pickOrRevert(repo, "cherry-pick", a.hashes),
@@ -63,4 +79,5 @@ export const COMMIT_ACTIONS: { [A in GitCommitAction["action"]]: BranchActionRun
     return local(repo, ["reset", "-q", `--${a.mode}`, a.to]);
   },
   restore_files: (repo, a) => restoreFiles(repo, a.ref, a.paths),
+  reword: (repo, a) => reword(repo, a.hash, a.message),
 };

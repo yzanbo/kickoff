@@ -14,6 +14,7 @@ import { containsText, shortHash, type CommitMenuState } from "./commitMenuModel
 import { restoreConfirm, restoreRequest, type RestoreTarget } from "./commitFileMenuModel";
 import { applyOrder, joinPatches } from "./commitSelectionModel";
 import { confirmPickMany } from "./commitActionUi";
+import { askReword } from "./forcePushUi";
 import { MAX_PATCH_CHARS } from "@shared/git/labels";
 
 /** ⌘・Ctrl を押していないクリック（メニューの項目からリンクを開くとき。設定どおりの開き方にする） */
@@ -100,6 +101,25 @@ export function useCommitMenuActions({
       const joined = joinPatches(patches, MAX_PATCH_CHARS);
       if (joined === null) await alert("パッチをコピーできませんでした", "パッチが大きすぎて、コピーできません。選ぶコミットを減らしてください。");
       else copy(joined);
+    },
+    /**
+     * いまのブランチの最新のコミットのメッセージを書き直す（いまのメッセージ全体を入れた窓で。変えなければ何もしない）。
+     * 窓で「反映する」を選んでいれば、書き直せたあとに強制プッシュする（失敗の見出しを分けるため、送るのは 2 回）
+     */
+    reword: async (commit: GitCommit) => {
+      const current = branch.current;
+      if (!current) return;
+      const got = await Promise.all([
+        gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(commit.hash)),
+        branch.ctx.forcePushPreview(current, true),
+      ]).catch(reportFailure("メッセージを読めませんでした"));
+      if (!got) return;
+      const [detail, preview] = got;
+      const picked = await askReword(branch.ctx, current, detail.body, preview);
+      // 変えていなければ書き直さない（書き直すとコミットの番号だけが変わり、プッシュ済みならリモートと分かれるため）
+      if (!picked || picked.message === detail.body.trim()) return;
+      const done = await branch.run({ action: "reword", hash: commit.hash, message: picked.message });
+      if (done && picked.push) await branch.run(picked.push);
     },
     /** 含まれているブランチ・リモートのブランチ・タグを並べたダイアログ */
     showContains: async (commit: GitCommit) => {

@@ -24,6 +24,7 @@ function gitCommands(ops: HistoryOps): GitCommand[] {
     { id: "fetch", label: "フェッチ", hint: "リモートの情報を取ってくる", run: ops.fetch },
     { id: "pull", label: "プル", hint: ops.upstream ?? undefined, blocked: ops.pullBlocked, run: ops.pull },
     { id: "push", label: "プッシュ", hint: ops.upstream ?? "origin", blocked: ops.pushBlocked, run: ops.push },
+    ...(ops.forcePushShown ? [{ id: "force-push", label: "強制プッシュ…", hint: ops.upstream ?? undefined, run: ops.forcePush }] : []),
     { id: "stash", label: "変更を退避…", run: ops.stashSave },
     { id: "stash-pop", label: "最新の退避を戻す", blocked: ops.hasStash ? null : "退避はありません", run: ops.stashPopLatest },
     { id: "stash-apply", label: "最新の退避を適用", blocked: ops.hasStash ? null : "退避はありません", run: ops.stashApplyLatest },
