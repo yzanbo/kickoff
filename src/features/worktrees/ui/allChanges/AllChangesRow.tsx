@@ -11,7 +11,7 @@ import { chatTitle, openChat } from "@/features/chat/ui";
 import { CHANGE_COUNT_TIPS, countParts, isSelectedWorkplace, shownCounts, type ChangeCountKind } from "./allChangesModel";
 import type { AllChangesPageState } from "./useAllChangesPage";
 
-/** 数の札の並び（変更・未プッシュ・消すと失う。0 のものは出さない。説明は乗せたとき） */
+/** 数のバッジの並び（変更・未プッシュ・消すと失う。0 のものは出さない。説明は乗せたとき） */
 export function CountTags({ counts }: { counts: Record<ChangeCountKind, number> }) {
   const parts = countParts(counts);
   if (parts.length === 0) return null;
@@ -45,7 +45,7 @@ export function WorkplaceChats({ chats }: { chats: Chat[] }) {
 }
 
 /**
- * 作業場所 1 行（作業場所の札・数の札・つながるチャット・「…」）。押すと右にその作業場所の変更を開く。
+ * 作業場所 1 行（作業場所のチップ・数のバッジ・つながるチャット・「…」）。押すと右にその作業場所の変更を開く。
  * 「…」と右クリックに、変更を開く・チャットを開く・ワークツリーを消す（本体は消せない）
  */
 export function WorkplaceRow({ t, projectId, w }: { t: AllChangesPageState; projectId: number; w: WorkplaceChanges }) {

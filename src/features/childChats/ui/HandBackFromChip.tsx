@@ -9,7 +9,7 @@ import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 
 /**
- * 子チャットから渡した依頼の出どころの札「子チャット『…』から」（入力欄の上・送った発言の下・送信待ちの行で同じ形）。押すと、流れの中のその子チャットのカードへ移る
+ * 子チャットから渡した依頼の出どころのチップ「子チャット『…』から」（入力欄の上・送った発言の下・送信待ちの行で同じ形）。押すと、流れの中のその子チャットのカードへ移る
  * （カードから子チャットを開ける・カードの「渡した発言へ」で戻れる。消した・読み込んでいない子チャットは押せない）。名前は渡したときのもの
  */
 export function HandBackFromChip({ from, onRemove }: { from: HandoffFrom; onRemove?: () => void }) {
@@ -31,7 +31,7 @@ export function HandBackFromChip({ from, onRemove }: { from: HandoffFrom; onRemo
   );
 }
 
-/** 入力欄の上の出どころの札（「親チャットに渡す」で入力欄に入れた依頼。送ると発言の札になり、ここからは消える。× で外す） */
+/** 入力欄の上の出どころのチップ（「親チャットに渡す」で入力欄に入れた依頼。送ると発言のチップになり、ここからは消える。× で外す） */
 export function ComposerHandBackChip({ chatId }: { chatId: number }) {
   const [from, setFrom] = useSetting(storage.settings.handBackFrom(chatId));
   if (!from) return null;

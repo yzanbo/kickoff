@@ -127,13 +127,13 @@ export function appendDbNoteFix(content: string, entry: string): string {
   return lines.join("\n");
 }
 
-/** つながらない様子を「AI に渡す」ときに入力欄に入れる一言（書き換えられる。様子は札にある） */
+/** つながらない様子を「AI に渡す」ときに入力欄に入れる一言（書き換えられる。様子はチップにある） */
 export function dbFixText(c: Pick<DbConnection, "name">): string {
   return `DB の接続「${c.name}」につながりません。添付のつながらない様子を見て原因を調べ、つながるように直すのを手伝ってください。`;
 }
 
 /**
- * つながらない様子の札の中身（「AI に渡す」）: 失敗の文・接続の設定（パスワードは入れない）・手順ノートの場所と、直したあと・直し方の決まり。
+ * つながらない様子のチップの中身（「AI に渡す」）: 失敗の文・接続の設定（パスワードは入れない）・手順ノートの場所と、直したあと・直し方の決まり。
  * AI はふつうのチャットと同じく承認を通してコマンドを流せる。直ったら手順ノートに追記してもらう
  */
 export function dbFailureDocument(c: Pick<DbConnection, "name" | "engine" | "environment" | "host" | "port" | "database" | "username" | "file_path" | "ssl" | "read_only" | "note_path">, error: string): string {

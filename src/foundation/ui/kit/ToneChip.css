@@ -1,5 +1,5 @@
 /*
- * 状態・まとまりの札（ui/ToneChip.tsx。枠の札 types/tag.css の上に）: 色の点・名前・件数を、その色（--head-color。状態は data-state の --state-color、下書きと「No Group」は灰、
+ * 状態・まとまりのバッジ（ui/ToneChip.tsx。共通の形 types/tag.css の上に）: 色の点・名前・件数を、その色（--head-color。状態は data-state の --state-color、下書きと「No Group」は灰、
  * グループはグループの色 .group-hued）の文字・枠・薄い地にする。文字は状態の文と同じく、色に本文の色を混ぜて読める濃さにする。
  */
 @layer ui {

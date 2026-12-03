@@ -9,7 +9,7 @@ export const userViewView: ToolRowView = {
   Arg: ({ result }) => userViewSummaryOf(result?.content) ?? "",
 };
 
-/** AI が作ったチャット: 開くと送った依頼の全文と作ったチャットの札（結果の文も下に出す） */
+/** AI が作ったチャット: 開くと送った依頼の全文と作ったチャットのチップ（結果の文も下に出す） */
 export const createdChatView: ToolRowView = {
   match: (name, input) => isCreateChatTool(name) && typeof input.text === "string",
   Detail: ({ input, result }) => <CreatedChatToolDetail text={String(input.text)} result={result?.content} />,

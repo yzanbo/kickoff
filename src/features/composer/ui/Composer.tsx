@@ -41,9 +41,9 @@ interface Props {
   history?: string[];
   /** 音声モード（波形のボタン）を出すとき: 読み上げる候補の返答と、起こした文を送る口。既存のチャットは chatId、送る前の新しいチャットは draft */
   voiceMode?: Pick<ComposerVoiceModeInput, "replies" | "send" | "chatId" | "draft">;
-  /** 枠の中のいちばん上に置く、場所だけの帯（預かった指示の書き直しの帯・子チャットからの依頼の札）。定型文の帯はその下に差し込む */
+  /** 枠の中のいちばん上に置く、場所だけの帯（預かった指示の書き直しの帯・子チャットからの依頼のチップ）。定型文の帯はその下に差し込む */
   header?: ReactNode;
-  /** 使う AI の札（下の行のモデルの左に置く） */
+  /** 使う AI のチップ（下の行のモデルの左に置く） */
   providerChip?: ReactNode;
   placeholder: string;
   autoFocus?: boolean;

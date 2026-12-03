@@ -22,7 +22,7 @@ export function jumpToEvent(root: HTMLElement, eventId: number, opts: { smooth?:
   return jumpToElement(root, target, opts);
 }
 
-/** 流れの中の要素（発言・まとまり・記録の区切りの下の札）までスクロールして、一瞬強調する（jumpToEvent と同じ動き） */
+/** 流れの中の要素（発言・まとまり・記録の区切りの下のチップ）までスクロールして、一瞬強調する（jumpToEvent と同じ動き） */
 export function jumpToElement(root: HTMLElement, target: HTMLElement, { smooth = false }: { smooth?: boolean } = {}): boolean {
   pendingFlash.get(root)?.();
   if (!smooth || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

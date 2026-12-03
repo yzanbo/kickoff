@@ -93,7 +93,7 @@ export interface GitRefs {
     /** このブランチを取り出している作業場所（本体・ワークツリーのフォルダ。どこにも取り出していなければ null） */
     worktree: string | null;
   }[];
-  /** リモートごとのブランチ（name は "origin/main" の形。github は GitHub を指す remote か。札に GitHub のマークを出す） */
+  /** リモートごとのブランチ（name は "origin/main" の形。github は GitHub を指す remote か。チップに GitHub のマークを出す） */
   remotes: { name: string; github: boolean; branches: { name: string; hash: string }[] }[];
   tags: { name: string; hash: string }[];
   /** stash（ref は "stash@{0}" の形） */
@@ -150,7 +150,7 @@ export interface PullRequestInfo {
 }
 
 /**
- * 履歴の左の一覧・コミットの札の右クリックから行うブランチ・タグの操作（POST /git/branch-action の本文）。
+ * 履歴の左の一覧・コミットに付いたチップの右クリックから行うブランチ・タグの操作（POST /git/branch-action の本文）。
  * ブランチは手元のブランチの名前、remote_branch は "origin/main" の形
  */
 export type GitBranchAction =

@@ -12,7 +12,7 @@ import { WorkplaceMarks, workplaceDecorLines } from "./workplaceDecor";
  * ブランチ名は区切りの後ろに補足として少し薄く出す（狭いときはブランチ名だけを省く）。色は作業場所ごとの色（workplaceHue）で、タブを作業場所別に
  * まとめたときのまとまりの色と同じ（本体も色を付ける）。ワークツリーのフォルダが見つからない・片付けて本体に戻ったチャットは、最後に作業したブランチを
  * 点線の枠で出す（説明に理由）。Git でない本体（ブランチがない）は出さない。
- * 札の後ろの印（PR がマージされた・閉じられた印。狭い所は markIconOnly でアイコンだけ）と、乗せたときの説明に添える行（実行環境のアプリの URL と
+ * チップの後ろの印（PR がマージされた・閉じられた印。狭い所は markIconOnly でアイコンだけ）と、乗せたときの説明に添える行（実行環境のアプリの URL と
  * ポートの対応表）は、作業場所の飾り（workplaceDecor）に持ち主の機能が登録したもの
  */
 export function WorktreeChip({ chat, markIconOnly }: { chat: WorkplaceChat & { project_id: number }; markIconOnly?: boolean }) {

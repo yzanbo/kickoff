@@ -5,7 +5,7 @@ import { StatusDot } from "./StatusDot";
 import { Tag } from "./Tag";
 
 /**
- * 状態・まとまりの札（色の点・名前・件数を、その色の文字・枠・薄い地の丸い札に入れる。枠の札 Tag の上に、styles/ui/tone-chip.css）。
+ * 状態・まとまりのバッジ（色の点・名前・件数を、その色の文字・枠・薄い地の丸いバッジに入れる。共通の形 Tag の上に、styles/ui/tone-chip.css）。
  * state は色の名前（data-state。色は CSS の [data-state] が決める --state-color。チャットの状態は @shared/chat/stateLooks の tone。なければ灰）、dot で色の点を付ける。グループの色にするなら className に group-hued と
  * style に --hue を渡す。onLabelDoubleClick は名前のダブルクリック（グループの名前を変える）
  */

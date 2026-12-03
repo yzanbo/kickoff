@@ -1,4 +1,4 @@
-// 新しいチャットの作成先の決め方（⌘N・サイドバーで選ぶプロジェクトの既定。純粋。作成先を選び直す札の選択肢は @shared/projects/order の chatTargetChoices）
+// 新しいチャットの作成先の決め方（⌘N・サイドバーで選ぶプロジェクトの既定。純粋。作成先を選び直すチップの選択肢は @shared/projects/order の chatTargetChoices）
 import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import { sidebarOrder } from "@shared/projects/order";

@@ -8,7 +8,7 @@ import { captureNameOf, handOffText, itemDocument, linkOf, sourceOf, worktreeBra
 
 const isPull = (d: GitHubIssueDetail): d is GitHubPullDetail => d.item.kind === "pr";
 
-/** issue・PR を渡すもの（一言と、押した時点の題名・本文・コメントの札。新しいチャットは作業場所を選ぶ） */
+/** issue・PR を渡すもの（一言と、押した時点の題名・本文・コメントのチップ。新しいチャットは作業場所を選ぶ） */
 function handOffItemOf(projectId: number, detail: GitHubIssueDetail | GitHubPullDetail): HandOffItem {
   const kind = detail.item.kind === "pr" ? "pr" : "issue";
   return {

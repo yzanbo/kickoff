@@ -1,4 +1,4 @@
-// ai が下の帯に出す項目: CLI が使えないときの札（左）・AI ごとの使用状況（右）
+// ai が下の帯に出す項目: CLI が使えないときのチップ（左）・AI ごとの使用状況（右）
 import type { FooterItem } from "@/foundation/ui/shell/points";
 import { FooterToolNotices } from "./FooterToolNotices";
 import { FooterUsage } from "./usage/FooterUsage";

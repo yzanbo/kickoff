@@ -1,4 +1,4 @@
-/* ==== 作業を止めたチャットの帯と下の帯の札（RestartResumeBanner・RestartResumeFooterButton） ==== */
+/* ==== 作業を止めたチャットの帯と下の帯のチップ（RestartResumeBanner・RestartResumeFooterButton） ==== */
 @layer feature {
   /* 送信待ちの上の帯（RestartResumeBanner）: 決めるまで続けない・送らないことと、その場で決めるボタン。注意の色の薄い地 */
 

@@ -1,4 +1,4 @@
-// 中身の見出しの札: PR のマージできるか（衝突・保護ルール）と承認の数、issue を閉じる PR
+// 中身の見出しのバッジ: PR のマージできるか（衝突・保護ルール）と承認の数、issue を閉じる PR
 import "./GitHubDetailBadges.css";
 import { Check, CircleDashed, TriangleAlert } from "lucide-react";
 import { GITHUB_MERGE_STATE_LABELS, type GitHubLinkedPull, type GitHubMergeState, type GitHubPullDetail } from "@shared/github/types";
@@ -7,7 +7,7 @@ import { GitHubStateIcon } from "./GitHubStateIcon";
 /** マージの様子の色（clean・フックあり = 通る / まだ分からない = 薄く / ほかは止まっている） */
 const toneOf = (state: GitHubMergeState): "ok" | "wait" | "warn" => (state === "clean" || state === "has_hooks" ? "ok" : state === "unknown" ? "wait" : "warn");
 
-/** PR のマージできるか（開いている PR だけ。下書きは状態の札で分かるので出さない）と承認の数 */
+/** PR のマージできるか（開いている PR だけ。下書きは状態のバッジで分かるので出さない）と承認の数 */
 export function GitHubMergeBadges({ detail }: { detail: GitHubPullDetail }) {
   const open = detail.item.state === "open" && detail.merge_state !== "draft";
   const tone = toneOf(detail.merge_state);

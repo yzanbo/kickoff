@@ -84,7 +84,7 @@ export function ChatTimeline({
   useFollowBottom(scroll, scroll.inner, s.settle);
   // 上に貼り付ける指示は、描く行が変わった・最後の項目が変わったときに確かめ直す
   const sticky = useStickyPrompt(scroll.ref, prompts, w.version, w.last?.key);
-  // 子チャットの札（カード・ゴミ箱の子・外した子のお知らせ）を、聞いた記録の区切りの行の下に出す
+  // 子チャットのチップ（カード・ゴミ箱の子・外した子のお知らせ）を、聞いた記録の区切りの行の下に出す
   const hosts = useChildCardHosts(chat.id, w.items, events, log.hasEarlier);
   // いまの作業の始まり（流れ全体で。これより後ろの行が作業中の行）
   const activeFrom = busy && !log.focused ? activeFloor(w.items) : w.items.length;
@@ -142,7 +142,7 @@ export function ChatTimeline({
           {w.loadingEarlier && <TimelineLoading />}
           {/* 作業中かは項目の props で渡さず、書き直し・分岐のボタンだけが読む（timelineBusy） */}
           <TimelineBusyContext.Provider value={busy}>
-            {/* 親に記録がまだないときに作った子チャットの札は、流れの先頭に */}
+            {/* 親に記録がまだないときに作った子チャットのチップは、流れの先頭に */}
             {hosts.has(HEAD_HOST) && (
               <div className="timeline-row">
                 <ChildCardSlots parentId={chat.id} hostKey={HEAD_HOST} slots={hosts.get(HEAD_HOST)!} />

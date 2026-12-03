@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cellKind, cellText, connectionScope, durationLabel, estimatedRowsLabel, nextSort, objectPathLabel } from "./dbFormat";
 
-test("cellText / cellKind: NULL・バイナリの札・数・文字", () => {
+test("cellText / cellKind: NULL・バイナリの表示・数・文字", () => {
   assert.equal(cellText(null), "NULL");
   assert.equal(cellText({ binary: true, bytes: 12 * 1024, head: "00" }), "バイナリ 12.0 KB");
   assert.equal(cellText(true), "true");
@@ -13,7 +13,7 @@ test("cellText / cellKind: NULL・バイナリの札・数・文字", () => {
   assert.equal(cellKind({ long: true, head: "ab", chars: 20_000 }), "text");
   assert.equal(cellKind(1.5), "number");
   assert.equal(cellKind("a"), "text");
-  // 空文字は NULL と見分ける札
+  // 空文字は NULL と見分ける表示
   assert.equal(cellText(""), "（空文字）");
   assert.equal(cellKind(""), "empty");
 });

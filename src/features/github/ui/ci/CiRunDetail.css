@@ -1,6 +1,6 @@
 /* ==== CI の実行の詳細（CiRunDetail） ==== */
 @layer feature {
-  /* 中身の見出しの状態の札 */
+  /* 中身の見出しの状態のバッジ */
 
   .ci-state-chip {
     display: inline-flex;

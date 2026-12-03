@@ -7,7 +7,7 @@ import { OVERRIDE_FILE } from "./files";
 export const envSetupTitle = (label: string) => `実行環境を整える（${label}）`;
 
 export interface EnvSetupPromptInput {
-  /** ワークツリーの札（ブランチ名。なければフォルダ名） */
+  /** ワークツリーのチップの名前（ブランチ名。なければフォルダ名） */
   label: string;
   /** 作業するフォルダ（ワークツリー） */
   path: string;

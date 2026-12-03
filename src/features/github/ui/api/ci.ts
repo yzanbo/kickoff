@@ -9,7 +9,7 @@ export const ciApi = {
   ciRun: (projectId: number, runId: number) => request<CiRunDetail>("GET", `/api/projects/${projectId}/ci/runs/${runId}`),
   /** ジョブのログ（ステップごと。動いている最中は available: false） */
   ciJobLog: (projectId: number, runId: number, jobId: number) => request<CiJobLog>("GET", `/api/projects/${projectId}/ci/runs/${runId}/jobs/${jobId}/log`),
-  /** 失敗したステップのログ（「AI に渡す」の札の中身） */
+  /** 失敗したステップのログ（「AI に渡す」のチップの中身） */
   ciFailedLog: (projectId: number, runId: number) => request<CiFailedLog>("GET", `/api/projects/${projectId}/ci/runs/${runId}/failed-log`),
   /** やり直す（failed = 失敗したジョブだけ） */
   ciRerun: (projectId: number, runId: number, failed: boolean) => request<void>("POST", `/api/projects/${projectId}/ci/runs/${runId}/rerun`, { failed }),

@@ -43,7 +43,7 @@ export function callbacksFor(
       if (!compact) runtime.setControl(control);
     },
     background: (background) => runtime.setDisplay({ background }),
-    // 上限を超えたあとの支払い（Claude の追加の使用枠・Codex のクレジット）で動き始めたら、どの作業から引かれたかが分かるようお知らせに残す（下の帯の札も赤くなる）
+    // 上限を超えたあとの支払い（Claude の追加の使用枠・Codex のクレジット）で動き始めたら、どの作業から引かれたかが分かるようお知らせに残す（下の帯のチップも赤くなる）
     spending: (note) => {
       const message = SPENDING_NOTICES[chat.provider];
       if (usage?.noteSpending(chat.provider, note) && message) recordEvent(store, runtime, { type: "notice", message });
@@ -64,7 +64,7 @@ export function callbacksFor(
     stream: (text) => {
       bus?.publish({ type: "chat_delta", project_id: projectId, chat_id: chatId, text });
     },
-    // 自動の圧縮の前に圧縮前指示を足した: 札付きの自分の発言として残す（AI には前置きを付けて送っている）
+    // 自動の圧縮の前に圧縮前指示を足した: バッジ付きの自分の発言として残す（AI には前置きを付けて送っている）
     preCompactSent: (uuid) => {
       if (!preCompactText) return;
       // 圧縮が終わるまで、「いま」は預かる（圧縮前指示の作業に混ぜない）。圧縮か消去まで、もう足さない（記録から導く preCompactSent）

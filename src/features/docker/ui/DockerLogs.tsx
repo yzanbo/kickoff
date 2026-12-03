@@ -33,7 +33,7 @@ export function DockerLogs({ projectId, compose, request, onClose }: { projectId
 }
 
 /**
- * ログの画面: compose 全体（全 Docker の Kickoff の外はコンテナ 1 つ）のログを時刻の順に並べ、サービスの札で絞り込む。いちばん下にいる間は流れ、上へ戻すと止まって
+ * ログの画面: compose 全体（全 Docker の Kickoff の外はコンテナ 1 つ）のログを時刻の順に並べ、サービスのチップで絞り込む。いちばん下にいる間は流れ、上へ戻すと止まって
  * 「最新へ ↓（新しい行 n）」。いちばん上で「さらに前を読む」。⌘F・エラーと警告の印と絞り込み・時刻と折り返しの切り替え（覚える）・JSON の整え・
  * 選んだ行とエラーの行を文脈ごとチャットへ（useDockerLogMenu）
  */
@@ -87,7 +87,7 @@ export function DockerLogView({ target, request, onClose }: { target: DockerLogT
   const toggleJson = useCallback((id: number) => setExpanded((s) => new Set(s.has(id) ? [...s].filter((x) => x !== id) : [...s, id])), []);
   const canReadBefore = containers.length > 0 && logs.canReadBefore(containers);
   const title = filters.title;
-  // 選んだ札のサービスがどれもまだ起動していない（何も作っていない compose を開いた）なら、起動したら流れ始めると添える
+  // 選んだチップのサービスがどれもまだ起動していない（何も作っていない compose を開いた）なら、起動したら流れ始めると添える
   const emptyText =
     !logs.connected && logs.rows.length === 0
       ? "読み込み中…"

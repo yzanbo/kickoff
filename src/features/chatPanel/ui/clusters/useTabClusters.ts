@@ -12,7 +12,7 @@ import { type ChatGrouping, type BucketHead, chatHead, draftHead, groupHeads, wo
 /** タブの列のまとめ方（欄ごと: チャットタブ・右端のチャット欄・フッターで別々に覚える。欄の中のペインでは共通。初めはまとめない） */
 export const useTabGrouping = (surface: PanelSurface) => useSetting(storage.settings.tabGrouping(surface));
 
-/** 固定・アーカイブ済みの札の説明（サイドバーの同じまとまりと同じものだと分かるように） */
+/** 固定・アーカイブ済みのチップの説明（サイドバーの同じまとまりと同じものだと分かるように） */
 const TITLES: Partial<Record<BucketHead["kind"], string>> = {
   pinned: "固定したチャット（サイドバーの「固定」と同じ）",
   archived: "アーカイブ済みのチャット（サイドバーの「アーカイブ済み」と同じ）",
@@ -25,9 +25,9 @@ const TITLES: Partial<Record<BucketHead["kind"], string>> = {
  * 新しいチャットはプロジェクトの本体、ターミナルは開いたフォルダ（本体・ワークツリー）。ブラウザ（グループ別ではターミナルも）は「その他」。
  * いくつかのプロジェクトのタブが並ぶとき（全プロジェクトのボード）は、名前の前にプロジェクト名を添える。
  * サイドバーと同じく、固定したチャットは「固定」（いちばん前）、アーカイブ済みは「アーカイブ済み」（後ろ）に抜き出す
- * （グループ・作業場所の札の数がサイドバーの見出しの数と同じになる。どちらのまとめ方でも）。
- * clusterOfChat はチャットがどのまとまりに入るか（タブで開いていないチャットも。まとまりの札から開く状態ごとの一覧に使う）。
- * seeds はグループ別のとき、タブがなくても札を出すまとまり: サイドバーと連動させ、プロジェクトごとに自分で作ったグループをサイドバーと同じ並びで
+ * （グループ・作業場所のチップの数がサイドバーの見出しの数と同じになる。どちらのまとめ方でも）。
+ * clusterOfChat はチャットがどのまとまりに入るか（タブで開いていないチャットも。まとまりのチップから開く状態ごとの一覧に使う）。
+ * seeds はグループ別のとき、タブがなくてもチップを出すまとまり: サイドバーと連動させ、プロジェクトごとに自分で作ったグループをサイドバーと同じ並びで
  * （作ったグループがすぐタブの列にも出る）。projectOrder はまとまりを並べるプロジェクトの順（タブに出てくる順）
  */
 export function useTabClusters(
@@ -49,7 +49,7 @@ export function useTabClusters(
   const ctx = useBucketContext(grouping === "none" ? [] : by, projectIds);
   const many = projectIds.length > 1;
 
-  /** 札に出す形: 本体は「本体 · main」（札が小さいので 1 つの名前にする）、固定・アーカイブ済みはサイドバーと同じものだと添え、いくつかのプロジェクトならプロジェクト名を前に */
+  /** チップに出す形: 本体は「本体 · main」（チップが小さいので 1 つの名前にする）、固定・アーカイブ済みはサイドバーと同じものだと添え、いくつかのプロジェクトならプロジェクト名を前に */
   const present = (head: BucketHead): BucketHead => {
     const place = head.place;
     const label = place?.kind === "main" ? `本体${place.name ? ` · ${place.name}` : ""}` : head.label;

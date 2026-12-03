@@ -26,7 +26,7 @@ test("Claude はいつも出し、Codex は枠を読めるときだけ並べる"
   assert.deepEqual(kinds(usageGroups({ foreground: "claude", statuses: undefined, services: undefined })), ["claude:plan"]);
 });
 
-test("前に出しているチャットの AI は、枠を読めなくても札だけは出す", () => {
+test("前に出しているチャットの AI は、枠を読めなくてもチップだけは出す", () => {
   assert.deepEqual(kinds(usageGroups({ foreground: "codex", statuses: undefined, services: undefined })), ["claude:plan", "codex:missing"]);
   assert.deepEqual(kinds(usageGroups({ foreground: "copilot", statuses: undefined, services: [service("copilot")] })), ["claude:plan", "copilot:service"]);
   assert.deepEqual(kinds(usageGroups({ foreground: "cursor", statuses: undefined, services: [] })), ["claude:plan", "cursor:missing"]);

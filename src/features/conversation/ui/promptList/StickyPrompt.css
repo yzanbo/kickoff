@@ -58,7 +58,7 @@
     white-space: pre-wrap;
   }
 
-  /* AI からの質問への回答の札（文の前。見出しと同じ薄さと大きさで、1 行目の並びにそろえる） */
+  /* AI からの質問への回答のバッジ（文の前。見出しと同じ薄さと大きさで、1 行目の並びにそろえる） */
 
   .sticky-prompt-kind {
     display: inline-flex;

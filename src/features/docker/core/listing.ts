@@ -46,10 +46,10 @@ export function toContainer(c: RawContainer): DockerContainer {
   return { id: c.id, name: c.name, image: c.image, state: c.state, status: c.status, exit_code: exitCode, health, ports: parsePorts(c.ports), number: c.number };
 }
 
-/** サービスの行（設定のサービスに、設定にないコンテナのサービスを足す。札付きは後ろ） */
+/** サービスの行（設定のサービスに、設定にないコンテナのサービスを足す。 profile 付きは後ろ） */
 function servicesOf(config: ComposeConfig | null, containers: RawContainer[]): DockerServiceInfo[] {
   const names = new Set([...(config?.services.map((s) => s.name) ?? []), ...containers.map((c) => c.service ?? "").filter(Boolean)]);
-  // 札付きのサービス（ふだんの up では起動しない）は後ろに、それぞれ名前の順
+  // profile 付きのサービス（ふだんの up では起動しない）は後ろに、それぞれ名前の順
   const optional = (name: string) => (config?.services.find((s) => s.name === name)?.profiles.length ?? 0) > 0;
   return [...names]
     .sort((a, b) => Number(optional(a)) - Number(optional(b)) || a.localeCompare(b))
@@ -185,7 +185,7 @@ export function sharedVictims(composeKey: string, projectName: string | null, co
 }
 
 /**
- * 同じ組になる起動の確かめの文。相手は札（「本体 | main」「WT | feat-x」）、同じ作業場所のほかの compose ならそのファイル、
+ * 同じ組になる起動の確かめの文。相手は作業場所のチップの名前（「本体 | main」「WT | feat-x」）、同じ作業場所のほかの compose ならそのファイル、
  * このプロジェクトの compose のものでなければ「ほかのプロジェクト（フォルダ名）」、compose のフォルダが分からなければコンテナの名前
  */
 export function sharedMessage(

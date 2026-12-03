@@ -39,8 +39,8 @@ export function tabClusterOf(tab: PanelTab, resolve: ClusterResolver): BucketHea
 
 /** タブのまとまり（見出しは bucketChats と同じ形・同じキー。サイドバーの見出し・ボードの段と同じまとまり） */
 /**
- * まとまりの札の名前を省略するときの 1 文字（「まとまりの名前を省略」。グループはグループ名・本体は「本」・ワークツリーはブランチ名の頭。
- * いくつかのプロジェクトが並ぶときに札の名前の前に添えるプロジェクト名は使わない）。サロゲートペア（絵文字など）は切らない
+ * まとまりのチップの名前を省略するときの 1 文字（「まとまりの名前を省略」。グループはグループ名・本体は「本」・ワークツリーはブランチ名の頭。
+ * いくつかのプロジェクトが並ぶときにチップの名前の前に添えるプロジェクト名は使わない）。サロゲートペア（絵文字など）は切らない
  */
 export function clusterInitial(head: BucketHead): string {
   const name = head.group?.name ?? (head.place?.kind === "main" ? "本体" : head.place?.name) ?? head.label.split(" · ").pop() ?? head.label;
@@ -55,7 +55,7 @@ export interface TabCluster extends BucketHead {
 /**
  * ペインのタブ（並び順のキー）を、まとまりごとに分ける。並びは bucketChats と同じ（sortBuckets: プロジェクトの順 projectOrder → その中は
  * 固定 → グループ（サイドバーの並び）・作業場所（本体が先）→ グループなし、後ろにアーカイブ済み → 「その他」）。
- * seeds はタブがなくても札だけ出すまとまり（グループ別のときの、自分で作ったグループ）。まとまりの中はペインの並びのまま
+ * seeds はタブがなくてもチップだけ出すまとまり（グループ別のときの、自分で作ったグループ）。まとまりの中はペインの並びのまま
  * （並べ替えても、まとまりの中の順が変わるだけ）
  */
 export function clusterTabs(keys: readonly string[], clusterOf: (key: string) => BucketHead, seeds: readonly BucketHead[] = [], projectOrder: readonly number[] = []): TabCluster[] {
@@ -73,7 +73,7 @@ export function clusterTabs(keys: readonly string[], clusterOf: (key: string) =>
 /**
  * タブの列に出すまとまり（グループ別のとき）: 隠したグループ（hiddenGroups。自分で作ったグループだけ）と、hideEmpty なら
  * チャットもタブもないグループ（countOf が 0）を外す。隠したグループでも、ペインで表示中のタブ（active）があれば、
- * そのタブがどれか分かるよう札ごと残し、畳んだ形で見せる（forced。そのタブだけが見える）。グループなし・固定・アーカイブ済み・作業場所・その他は外さない
+ * そのタブがどれか分かるようチップごと残し、畳んだ形で見せる（forced。そのタブだけが見える）。グループなし・固定・アーカイブ済み・作業場所・その他は外さない
  */
 export function shownClusters(
   clusters: readonly TabCluster[],

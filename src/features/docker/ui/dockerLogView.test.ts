@@ -25,7 +25,7 @@ test("fillTs: 時刻のない行は前の行の時刻に", () => {
   assert.deepEqual(fillTs([{ ts: "" }, { ts: ts(2) }, { ts: "" }], ts(1)).map((l) => l.ts), [ts(1), ts(2), ts(2)]);
 });
 
-test("chipOf と logChips: 数を増やしたものは 1 つの札、まだ作っていないサービスも並べ、使い捨ては後ろに", () => {
+test("chipOf と logChips: 数を増やしたものは 1 つのチップ、まだ作っていないサービスも並べ、使い捨ては後ろに", () => {
   const src = (label: string, service: string): DockerLogSource => ({ container: label, service, label, running: true, exit_code: null });
   assert.equal(chipOf({ label: "app#2" }), "app");
   const compose = { services: [{ name: "db" }, { name: "app" }] } as unknown as DockerCompose;
@@ -51,7 +51,7 @@ test("separatorText: 止まった（終了コード）・起動した", () => {
   assert.match(separatorText({ id: 1, kind: "started", container: "c", ts: ts(10) }, "db"), /^db が起動しました \d\d:\d\d:10$/);
 });
 
-test("logQuote: 文脈の頭とコードのブロック。いくつものコンテナなら札を付ける", () => {
+test("logQuote: 文脈の頭とコードのブロック。いくつものコンテナなら行の頭に名前を付ける", () => {
   const compose = { worktree_path: null, branch: "main", file: "compose.yaml", project_name: "myapp" } as DockerCompose;
   const infos = new Map<string, LogContainerInfo>([
     ["c1", { label: "db", service: "db", name: "myapp-db-1" }],
@@ -70,7 +70,7 @@ test("logQuote: 文脈の頭とコードのブロック。いくつものコン�
   assert.match(two, /web \| ```/);
 });
 
-test("logQuote: Kickoff の外のコンテナは作った所を頭にし、札と同じコンテナの名前は重ねない。渡す先は共通のチャットと呼ぶ", () => {
+test("logQuote: Kickoff の外のコンテナは作った所を頭にし、行の頭の名前と同じコンテナの名前は重ねない。渡す先は共通のチャットと呼ぶ", () => {
   assert.equal(handOffChats(true), "共通のチャット");
   assert.equal(handOffChats(false), "チャット");
   const infos = new Map<string, LogContainerInfo>([["c1", { label: "redis-tmp", service: "redis-tmp", name: "redis-tmp" }]]);

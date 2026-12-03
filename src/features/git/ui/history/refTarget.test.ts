@@ -10,7 +10,7 @@ const refs: GitRefs = {
   stashes: [],
 };
 
-test("refTargetOf: コミットの札の文を、手元のブランチ・リモートのブランチ・タグに分ける（「/」を含む手元のブランチは一覧で見分ける）", () => {
+test("refTargetOf: コミットのチップの文を、手元のブランチ・リモートのブランチ・タグに分ける（「/」を含む手元のブランチは一覧で見分ける）", () => {
   assert.deepEqual(refTargetOf("HEAD -> main", refs), { kind: "branch", name: "main" });
   assert.deepEqual(refTargetOf("tag: v1.0", refs), { kind: "tag", name: "v1.0" });
   assert.deepEqual(refTargetOf("feature/x", refs), { kind: "branch", name: "feature/x" });
@@ -18,7 +18,7 @@ test("refTargetOf: コミットの札の文を、手元のブランチ・リモ�
   // 一覧がまだないときは、「/」の有無で見当を付ける
   assert.deepEqual(refTargetOf("upstream/dev", undefined), { kind: "remote", name: "upstream/dev" });
   assert.deepEqual(refTargetOf("dev", undefined), { kind: "branch", name: "dev" });
-  // HEAD そのもの・リモートの HEAD は札にしない
+  // HEAD そのもの・リモートの HEAD はチップにしない
   assert.equal(refTargetOf("HEAD", refs), null);
   assert.equal(refTargetOf("origin/HEAD", refs), null);
 });

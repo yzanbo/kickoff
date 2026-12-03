@@ -19,7 +19,7 @@
     cursor: pointer;
   }
 
-  /* 札（ToneChip）は、乗せた・開いている間だけ地を少し濃くして押せると分かるようにする */
+  /* チップ（ToneChip）は、乗せた・開いている間だけ地を少し濃くして押せると分かるようにする */
 
   .state-stats-button:hover .tone-chip,
   .state-stats-button[aria-expanded="true"] .tone-chip {

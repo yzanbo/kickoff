@@ -36,7 +36,7 @@ test("planDockerAction: 作ってあるものだけならすべて起動は star
   assert.equal(plan.usesUp, false);
 });
 
-test("planDockerAction: 札付きのサービスの起動は --profile を付けてそのサービスだけ", () => {
+test("planDockerAction: profile 付きのサービスの起動は --profile を付けてそのサービスだけ", () => {
   const plan = planDockerAction({ compose: compose({ services: [svc("adminer", { profiles: ["tools"] })] }), upFiles, action: "start", service: "adminer" });
   assert.deepEqual(plan.steps[0].args, ["compose", "-p", "app", "-f", upFiles[0], "-f", upFiles[1], "--profile", "tools", "up", "-d", "adminer"]);
 });
@@ -78,23 +78,23 @@ test("planDockerAction: 相手を止めて起動は相手を止め、ぶつか�
   assert.throws(() => planDockerAction({ compose: c, upFiles, action: "stop_others_and_start", retry: { action: "start_all", service: null, conflicts: [] } }), /止める相手がありません/);
 });
 
-test("planDockerAction: サービスを指した作り直しはそのサービスだけ --force-recreate（札付きは札を付けて）", () => {
+test("planDockerAction: サービスを指した作り直しはそのサービスだけ --force-recreate（profile 付きは --profile を付けて）", () => {
   const c = compose({ services: [svc("web", { published: [8080], containers: [ctr("c1")] }), svc("adminer", { profiles: ["tools"], containers: [ctr("c2")] })] });
   assert.deepEqual(planDockerAction({ compose: c, upFiles, action: "recreate", service: "web" }).steps[0].args.slice(-5), ["up", "-d", "--no-deps", "--force-recreate", "web"]);
   assert.deepEqual(planDockerAction({ compose: c, upFiles, action: "recreate", service: "adminer" }).steps[0].args.slice(-7), ["--profile", "tools", "up", "-d", "--no-deps", "--force-recreate", "adminer"]);
   assert.deepEqual(planDockerAction({ compose: c, upFiles, action: "recreate" }).steps[0].args.slice(-2), ["up", "-d"]);
 });
 
-test("planDockerAction: 相手を止めて起動で作り直すのは、元の操作で起動しようとしたサービスのうちぶつかったものだけ（同じポートの札付きは起動しない）", () => {
-  // E2E 用の db（札付き）が開発用の db と同じ 5432 を使う
+test("planDockerAction: 相手を止めて起動で作り直すのは、元の操作で起動しようとしたサービスのうちぶつかったものだけ（同じポートの profile 付きは起動しない）", () => {
+  // E2E 用の db（profile 付き）が開発用の db と同じ 5432 を使う
   const c = compose({
     services: [svc("db", { published: [5432], containers: [ctr("c1", "exited")] }), svc("web", { published: [3000] }), svc("db-e2e", { profiles: ["e2e"], published: [5432] })],
   });
   const conflict = { port: 5432, container_id: "x1", container_name: "x1", label: "x1" };
   const all = planDockerAction({ compose: c, upFiles, action: "stop_others_and_start", retry: { action: "start_all", service: null, conflicts: [conflict] } });
   assert.deepEqual(all.steps[1].args.slice(-5), ["up", "-d", "--no-deps", "--force-recreate", "db"]);
-  assert.ok(!all.steps.some((s) => s.args.includes("--profile") || s.args.includes("db-e2e")), "札付きは作り直さない・起動しない");
-  // 札付きの行の［起動］でぶつかったなら、その札付きだけ（札を付けて）
+  assert.ok(!all.steps.some((s) => s.args.includes("--profile") || s.args.includes("db-e2e")), "profile 付きは作り直さない・起動しない");
+  // profile 付きの行の［起動］でぶつかったなら、その profile 付きだけ（--profile を付けて）
   const e2e = planDockerAction({ compose: c, upFiles, action: "stop_others_and_start", retry: { action: "start", service: "db-e2e", conflicts: [conflict] } });
   assert.equal(e2e.steps.length, 2);
   assert.deepEqual(e2e.steps[1].args.slice(-7), ["--profile", "e2e", "up", "-d", "--no-deps", "--force-recreate", "db-e2e"]);
@@ -103,7 +103,7 @@ test("planDockerAction: 相手を止めて起動で作り直すのは、元の�
   assert.deepEqual(one.steps[1].args.slice(-5), ["up", "-d", "--no-deps", "--force-recreate", "db"]);
 });
 
-test("startedServices: サービスの行ならそのサービス（札付きでも）、指さなければ札のないサービス", () => {
+test("startedServices: サービスの行ならそのサービス（profile 付きでも）、指さなければ profile のないサービス", () => {
   const c = compose({ services: [svc("db"), svc("adminer", { profiles: ["tools"] })] });
   assert.deepEqual(startedServices(c, null).map((s) => s.name), ["db"]);
   assert.deepEqual(startedServices(c, "adminer").map((s) => s.name), ["adminer"]);

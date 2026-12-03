@@ -16,7 +16,7 @@ const CHAT_CHOICES = 15;
 const TARGET_ICONS: Record<HandOffTargetId, typeof SquarePen> = { new: SquarePen, this: AddToChat, thisPath: AddToChat, inner: AddToChat, innerPath: AddToChat, child: MessageSquarePlus, other: AddToChat };
 
 /**
- * 「AI に渡す ▾」のボタン（各タブの 1 つのもの。issue・PR・DB のつながらない様子など）。押した時点の中身を札にして、選んだチャットの入力欄に入れる（送るのは自分で）。
+ * 「AI に渡す ▾」のボタン（各タブの 1 つのもの。issue・PR・DB のつながらない様子など）。押した時点の中身をチップにして、選んだチャットの入力欄に入れる（送るのは自分で）。
  * lead はメニューの上に置くその種類だけの項目（CI の「（ブランチ名）で直す」など。区切り線は呼ぶ側で）、extra は下に足す項目（GitHub の「レビューコメントで直す」など）。
  * small でなければダイアログの下のボタンの大きさ。onPick は渡し先を選んだとき（ダイアログを閉じるなど）
  */

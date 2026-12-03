@@ -121,7 +121,7 @@ test("note/snapshot: 付けたときの中身を写し、送るときは写し�
   assert.equal((await api("POST /api/projects/:projectId/note/snapshot", { params: { projectId: project.id }, body: { path: "../外.md" } })).status, 400);
 });
 
-test("uploads/:id/path: 添付のファイルのフルパスを返す（札の右クリックの Finder で表示・コピー）。ない ID・不正な ID は 404", async () => {
+test("uploads/:id/path: 添付のファイルのフルパスを返す（チップの右クリックの Finder で表示・コピー）。ない ID・不正な ID は 404", async () => {
   const { call, uploads } = setup({ features: ["attachments", "chat"] });
   const saved = await call("POST", "/api/captures", { name: "memo.md", text: "中身", source: issue });
   assert.equal(saved.status, 201);

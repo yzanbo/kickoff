@@ -12,8 +12,8 @@ import { usePanelChats } from "@/features/chatPanel/ui/state/useLinkedChats";
 /**
  * 1 つのペインのタブの並べ方: まとめ方（useTabGrouping。グループ別・作業場所別）を選んでいれば、まとまりごとに並べ替えて見せる
  * （ブラウザのタブのグループと同じ。まとまりの中はペインの並びのまま。ただし一覧のペインのチャットのタブはサイドバーと同じ並び = orderLikeSidebar）。display は見た目の並び（畳んだまとまりは表示中のタブだけ）。
- * home: 一覧のペイン（サイドバーと連動したチャットのタブが自動で入るペイン）だけ、タブのないグループの札・「チャット」の札を出し、札の数をサイドバーの数にする。
- * 分けたほかのペインは自分で置いたタブだけの列なので、札はタブのあるまとまりだけ・数はそのペインのタブの数。active はペインで見せている表示中のタブ
+ * home: 一覧のペイン（サイドバーと連動したチャットのタブが自動で入るペイン）だけ、タブのないグループのチップ・「チャット」のチップを出し、チップの数をサイドバーの数にする。
+ * 分けたほかのペインは自分で置いたタブだけの列なので、チップはタブのあるまとまりだけ・数はそのペインのタブの数。active はペインで見せている表示中のタブ
  */
 export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolean, active: string | null) {
   const showChat = panel.kinds.has("chat");
@@ -22,7 +22,7 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
   // 一覧のペインのチャットのタブは、サイドバーと同じ並び（まとめ方・並び順・固定・アーカイブ済み）にする。
   // 自分で置いたタブだけの分けたペインは、ペインの並びのまま
   const scope = parsePanelKey(panel.key)?.scope;
-  // 欄に出すチャット（サイドバーに出ているもの。まとまりの数・札の一覧もこれで数える）
+  // 欄に出すチャット（サイドバーに出ているもの。まとまりの数・チップから開く一覧もこれで数える）
   const chats = usePanelChats(panel.key);
   const sidebarOrder = useChatOrder(chats, typeof scope === "number" ? scope : undefined, showChat && home);
   const chatIdOf = (key: string) => {
@@ -30,7 +30,7 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
     return t?.kind === "chat" ? t.id : null;
   };
   const known = showChat && home ? orderLikeSidebar(pane.tabs, chatIdOf, sidebarOrder.index) : pane.tabs;
-  // 分けたペイン（一覧のペインでない）は、タブのないまとまりの札を出さない
+  // 分けたペイン（一覧のペインでない）は、タブのないまとまりのチップを出さない
   const shownSeeds = showChat && home ? seeds : [];
   // チャットを出さない欄では、まとめ方のボタンも出さないので、まとめない（ターミナル・ブラウザのタブはそのまま並べる）
   const all = grouping === "none" || !showChat ? null : clusterTabs(known, clusterOf, shownSeeds, projectOrder);
@@ -103,11 +103,11 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
     shownTabs,
     /** まとまりの色（null は色なし）。サイドバーのまとまりと同じ色（プロジェクトごとに被らないよう決める。bucketHues.ts）。色を付けない設定なら、どれも null */
     hueOf,
-    /** 自分で作ったグループの札のドラッグで、グループの並びを入れ替える（サイドバー・全プロジェクトのボードのグループの列も同じ並びになる） */
+    /** 自分で作ったグループのチップのドラッグで、グループの並びを入れ替える（サイドバー・全プロジェクトのボードのグループの列も同じ並びになる） */
     reorder: useClusterReorder(clusters),
     /**
      * まとまり（グループ・作業場所）のチャット: タブで開いているチャットと、ボードの一覧のうち同じまとまりに入るもの（タブで開いていないものも）。
-     * 「その他」はチャットが入らないので undefined（札を押せない）
+     * 「その他」はチャットが入らないので undefined（チップを押せない）
      */
     clusterChats: (c: TabCluster): Chat[] | undefined => {
       if (c.key === OTHER_CLUSTER.key) return undefined;
@@ -115,13 +115,13 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
       return [...open, ...chats.filter((r) => !open.some((o) => o.id === r.id) && clusterOfChat(r).key === c.key)];
     },
     /**
-     * 札の右の数: 一覧のペインでは、サイドバーの見出しと同じく、そのまとまりに入るサイドバーのチャットの数（表示だけ消したタブも数え、下書き・ブラウザは数えない）。
+     * チップの右の数: 一覧のペインでは、サイドバーの見出しと同じく、そのまとまりに入るサイドバーのチャットの数（表示だけ消したタブも数え、下書き・ブラウザは数えない）。
      * 「その他」と分けたペインでは、そのペインのタブの数
      */
     clusterCount: (c: TabCluster) => (c.key === OTHER_CLUSTER.key || !home ? c.tabs.length : chatCount(c)),
     /**
-     * まとめないときの「チャット」の札に出すチャット: タブで開いているチャットと、ボードの一覧のチャットすべて
-     * （まとめているときと同じく、作業中・回答待ち・未読をひと目で分かるように。チャットが 1 つもなければ札を出さない）
+     * まとめないときの「チャット」のチップに出すチャット: タブで開いているチャットと、ボードの一覧のチャットすべて
+     * （まとめているときと同じく、作業中・回答待ち・未読をひと目で分かるように。チャットが 1 つもなければチップを出さない）
      */
     allChats: (() => {
       if (clusters) return [];

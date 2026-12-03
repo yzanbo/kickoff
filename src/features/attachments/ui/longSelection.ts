@@ -1,6 +1,6 @@
-// ターミナルで選んだ文を「チャットに追加」するときの形（純粋関数）。短い選択は入力欄に文で入れ、長い選択は札にする
+// ターミナルで選んだ文を「チャットに追加」するときの形（純粋関数）。短い選択は入力欄に文で入れ、長い選択はチップにする
 
-/** これを超える行数・文字数の選択は札にする（入力欄をログで埋めない。短い引用はその場で直せる） */
+/** これを超える行数・文字数の選択はチップにする（入力欄をログで埋めない。短い引用はその場で直せる） */
 export const LONG_SELECTION_LINES = 30;
 export const LONG_SELECTION_CHARS = 3000;
 
@@ -15,7 +15,7 @@ export function cleanSelection(text: string): string {
 /** 行数 */
 export const lineCount = (text: string): number => (text === "" ? 0 : text.split("\n").length);
 
-/** 札にする長さか（整えたあとの文で数える） */
+/** チップにする長さか（整えたあとの文で数える） */
 export function isLongSelection(text: string): boolean {
   return lineCount(text) > LONG_SELECTION_LINES || text.length > LONG_SELECTION_CHARS;
 }
@@ -26,7 +26,7 @@ export function terminalQuote(text: string): string {
   return `ターミナルの出力:\n${fence}\n${text}\n${fence}`;
 }
 
-/** 長い選択の札の名前（「kickoff・120 行」。フォルダはシェルを始めたフォルダの名前） */
+/** 長い選択のチップの名前（「kickoff・120 行」。フォルダはシェルを始めたフォルダの名前） */
 export function terminalCaptureLabel(cwd: string, text: string): string {
   const folder = cwd.replace(/\/+$/, "").split("/").pop() || cwd;
   return `${folder}・${lineCount(text)} 行`;

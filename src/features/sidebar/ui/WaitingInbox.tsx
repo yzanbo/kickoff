@@ -46,7 +46,7 @@ export function WaitingInbox({ variant, order }: { variant: "top" | "list"; orde
           rows.renderRow(chat, {
             // 状態順はプロジェクトをまたぐので、どのプロジェクトかの印を添える（プロジェクト別は見出しで分かる）
             project: order === "status" ? projectOf.get(chat.project_id) : undefined,
-            // 子チャットも親の外に 1 行で並ぶので、子チャットだと分かる札を付ける
+            // 子チャットも親の外に 1 行で並ぶので、子チャットだと分かるバッジを付ける
             childMark: true,
           })
         }

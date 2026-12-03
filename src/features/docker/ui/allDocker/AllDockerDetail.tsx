@@ -36,7 +36,7 @@ function ComposeLogs({ logs, onClose }: { logs: Extract<AllDockerLogs, { kind: "
 }
 
 /**
- * Kickoff の外のコンテナ 1 つのログ（札はコンテナの名前）。選んだ行は共通のチャットに渡す（どのプロジェクトにも属さないので。
+ * Kickoff の外のコンテナ 1 つのログ（行の頭のバッジはコンテナの名前）。選んだ行は共通のチャットに渡す（どのプロジェクトにも属さないので。
  * 渡し先は新しい共通のチャットか、いまある共通のチャット。入れるだけで送るのは自分で）
  */
 function OutsideLogs({ container: c, logs, commonId, onClose }: { container: DockerOutsideContainer; logs: Extract<AllDockerLogs, { kind: "outside" }>; commonId: number | null; onClose: () => void }) {

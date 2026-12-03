@@ -1,4 +1,4 @@
-// まとまりの色（色相）。サイドバーのまとまりの見出しと、パネルのタブのまとまりの札・タブの線で同じ色にする
+// まとまりの色（色相）。サイドバーのまとまりの見出しと、パネルのタブのまとまりのチップ・タブの線で同じ色にする
 import { pickProjectHue } from "@shared/projects/colors";
 import { PROJECT_HUES } from "@shared/foundation/hues";
 import type { BucketContext, BucketHead } from "./buckets";

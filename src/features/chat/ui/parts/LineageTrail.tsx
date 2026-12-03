@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 
-/** 帯の 1 段（親チャットの札・サブエージェントの名前など） */
+/** 帯の 1 段（親チャットのチップ・サブエージェントの名前など） */
 export interface LineageItem {
   key: string | number;
   node: ReactNode;

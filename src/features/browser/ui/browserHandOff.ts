@@ -1,4 +1,4 @@
-// 埋め込みブラウザのタブの「AI に渡す」: 見えている範囲の画面と、覚えているコンソールのエラー・警告を札にする
+// 埋め込みブラウザのタブの「AI に渡す」: 見えている範囲の画面と、覚えているコンソールのエラー・警告をチップにする
 import type { Attachment } from "@shared/chat/types";
 import { webUrlOf } from "@shared/foundation/linkTarget";
 import { uploadsApi } from "@/features/attachments/ui";
@@ -11,7 +11,7 @@ import { nativeAgentBrowser } from "./native";
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("ja-JP");
 
 /**
- * 画面とコンソールの札を取る（押した時点のもの）。コンソールにエラー・警告がなければ画面だけ、画面が撮れなければ理由を知らせてコンソールだけ
+ * 画面とコンソールのチップを作る（押した時点のもの）。コンソールにエラー・警告がなければ画面だけ、画面が撮れなければ理由を知らせてコンソールだけ
  * （どちらもなければ失敗にする）
  */
 async function captureTab(webContentsId: number, page: { url: string; title: string }): Promise<Attachment[]> {
@@ -55,7 +55,7 @@ export function browserHandOffItem(projectId: number, webContentsId: () => numbe
   };
 }
 
-/** ページで選んだ文は「外から来たデータ」の札にする。URL の資格情報は添付しない */
+/** ページで選んだ文は「外から来たデータ」のチップにする。URL の資格情報は添付しない */
 export function browserSelectionItem(projectId: number, text: string, url: string): HandOffItem {
   const origin = webUrlOf(url);
   const sourceUrl = origin && !origin.username && !origin.password ? (origin.href.length <= 2000 ? origin.href : origin.origin) : null;

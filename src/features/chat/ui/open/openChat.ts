@@ -133,7 +133,7 @@ export function createdChildPlace({ always = false }: { always?: boolean } = {})
 
 /**
  * 作ったばかりの子チャットを、設定の「子チャットを作ったとき」で開く（右の欄 / 別ウィンドウ / 開かない。createdChildPlace）。
- * 作った知らせより先に一覧へ入れる（入っていないと親をたどれず、右の欄でなくふつうのチャットのタブで開いてしまう。入力欄の上の札にもすぐ並ぶ）
+ * 作った知らせより先に一覧へ入れる（入っていないと親をたどれず、右の欄でなくふつうのチャットのタブで開いてしまう。入力欄の上のチップにもすぐ並ぶ）
  */
 export function openCreatedChild(child: Chat, opts: { always?: boolean } = {}) {
   addChat(child);

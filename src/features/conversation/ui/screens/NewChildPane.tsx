@@ -26,7 +26,7 @@ interface Props {
   /** 入力欄に初めに入れる文と添付（「AI に渡す」の「子チャットで聞く」） */
   text?: string;
   attachments?: Attachment[];
-  /** 親の会話の聞いた位置（発言の右クリックから。親の会話のその位置に札が付く） */
+  /** 親の会話の聞いた位置（発言の右クリックから。親の会話のその位置にチップが付く） */
   eventId?: number;
   /** 子チャットができたとき（このタブを、できた子チャットのタブに置き換える・設定どおりに開く） */
   onCreated: OnCreated;
@@ -87,7 +87,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
     const child = await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: parent.id }, body });
     // 作ったら書きかけを消す（このタブはすぐ置き換わり、入力欄の送ったあとの片付けが添付まで届かないため）
     forgetNewChildDraft(parent.id);
-    // 作った知らせより先に一覧へ入れる（入力欄の上の札・タブの状態の印にすぐ出す）
+    // 作った知らせより先に一覧へ入れる（入力欄の上のチップ・タブの状態の印にすぐ出す）
     addChat(child);
     onCreated(child, { always: false });
   };
@@ -114,7 +114,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
           provider={provider}
           projectId={parent.project_id}
           className="new-child-chat"
-          // 作ったあとの子チャットの見出しと同じバッジ（子チャットは親と同じ作業場所で作り、グループには入らないので、グループの札は出さない）
+          // 作ったあとの子チャットの見出しと同じバッジ（子チャットは親と同じ作業場所で作り、グループには入らないので、グループのチップは出さない）
           badges={
             <>
               {project && shows("project") && <ProjectChip id={project.id} name={project.name} linked />}

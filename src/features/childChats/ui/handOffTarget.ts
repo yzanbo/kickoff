@@ -1,5 +1,5 @@
 // 「AI に渡す」の「新しい子チャットで聞く」（attachments の handOffTargets に contributes.ts で登録する）:
-// いちばん上の親の右の欄に、一言と札を入れた新しい子チャットのタブを開く。ノートのチャット・アーカイブしたチャットには作れないので出さない
+// いちばん上の親の右の欄に、一言とチップを入れた新しい子チャットのタブを開く。ノートのチャット・アーカイブしたチャットには作れないので出さない
 import { captureOf, type HandOffTarget } from "@/features/attachments/ui";
 import { chatTitle, openAskChild } from "@/features/chat/ui";
 import type { Chat } from "@shared/chat/types";

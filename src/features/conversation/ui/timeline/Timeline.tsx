@@ -41,7 +41,7 @@ export const activeFloor = (items: TimelineItem[]) => items.findLastIndex((item)
 /**
  * 会話の流れ: 窓（useRowWindow）が決めた行だけを描き、窓の外は測った高さの箱にする。
  * 行と箱は 1 つの並びにする（入れ子の配列にすると、箱が増えたときに後ろの行がすべて作り直される）。
- * activeFrom: いまの作業の始まり（流れ全体で求める。これより後ろの行に data-live）。hosts: 行のキー → その下に出す子チャットの札（childCardHostsOf）
+ * activeFrom: いまの作業の始まり（流れ全体で求める。これより後ろの行に data-live）。hosts: 行のキー → その下に出す子チャットのチップ（childCardHostsOf）
  */
 export function TimelineRows({ window: w, rel, activeFrom, chatId, hosts }: { window: RowWindow & { items: TimelineItem[] }; rel: (s: string) => string; activeFrom: number; chatId: number; hosts: ReadonlyMap<string, ChildCardSlot[]> }) {
   const renderScope = renderScopeOf(rel);
@@ -77,7 +77,7 @@ function TimelineRow({
   ctx: RowContext;
   rowRef?: (el: HTMLElement | null) => () => void;
   style?: CSSProperties;
-  /** この行の下に出す子チャットの札（メインの流れだけ。行と一緒に測り、窓から外す） */
+  /** この行の下に出す子チャットのチップ（メインの流れだけ。行と一緒に測り、窓から外す） */
   cards?: { parentId: number; slots: readonly ChildCardSlot[] };
 }) {
   const kind = rowKindOf(item);

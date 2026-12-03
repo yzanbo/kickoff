@@ -6,7 +6,7 @@ import { addChats, chatTargetName, knownChat } from "@/features/chat/ui";
 import { putDraftQuietly } from "./putDraftQuietly";
 
 /**
- * 入れる先のチャットの下書きの後ろに足し、親チャットに入れるなら「子チャットから渡した」の札も付ける
+ * 入れる先のチャットの下書きの後ろに足し、親チャットに入れるなら「子チャットから渡した」のチップも付ける
  * （「親チャットに渡す」と同じ）。画面は移さず「〇〇に下書きを入れました［開く］」と知らせる
  */
 function putDraft(request: ChatDraftRequest) {

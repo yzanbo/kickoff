@@ -14,7 +14,7 @@ import { outsideActions, specOf, type OutsideActionId } from "@/features/docker/
 import { DockerMarkGlyph } from "@/features/docker/ui/DockerMarkGlyph";
 import { OUTSIDE_TAG, outsideFailureTitle, outsideMark, outsideOrigin, outsidePorts, outsideRemoveMessage, outsideStatusText } from "./allDockerModel";
 
-/** 「Kickoff の外」の札（欄の見出しと、外のコンテナの行ごと。欄を畳んでも行だけで分かるように） */
+/** 「Kickoff の外」のバッジ（欄の見出しと、外のコンテナの行ごと。欄を畳んでも行だけで分かるように） */
 export const OutsideTag = () => (
   <Tag look="outline" className="all-docker-outside-tag small" data-tip="Kickoff のどのプロジェクトの作業場所（本体・ワークツリー）の compose にも入らないコンテナ">
     {OUTSIDE_TAG}
@@ -22,7 +22,7 @@ export const OutsideTag = () => (
 );
 
 /**
- * Kickoff の外のコンテナ 1 行（印・名前・「Kickoff の外」の札・様子・ポート・作った所・操作）。操作はいつもボタンで出し、同じものを右クリックと「⋯」にも入れる。
+ * Kickoff の外のコンテナ 1 行（印・名前・「Kickoff の外」のバッジ・様子・ポート・作った所・操作）。操作はいつもボタンで出し、同じものを右クリックと「⋯」にも入れる。
  * 片付けは毎回確かめる（どのプロジェクトにも入らないこと・名前付きのボリュームを消さないことを書く）。最後の失敗は行の下に残し［×］で閉じる
  */
 export function AllDockerOutsideRow({ container: c, logsOpen, act, onLogs }: { container: DockerOutsideContainer; logsOpen: boolean; act: (body: DockerOutsideActionBody) => Promise<void>; onLogs: () => void }) {

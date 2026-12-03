@@ -58,7 +58,7 @@ test("Codex の既定はモデル一覧の値と明示し、指定や実行値�
   assert.ok(!render({ provider: "claude" }, "high").includes("モデルの既定は"));
 });
 
-test("作業中の札に AI・モデル・推論・権限・Fast の指定を出し、未知の値も隠さない", () => {
+test("作業中のバッジに AI・モデル・推論・権限・Fast の指定を出し、未知の値も隠さない", () => {
   const chat = makeChat(1, { provider: "codex", model: "gpt-6.1-terra", effort: "high", permission_mode: "auto", fast_mode: true });
   const execution = workingExecutionOf(chat, []);
   const html = renderToStaticMarkup(createElement(WorkingExecutionBadges, { execution, model: "Terra 6.1" }));

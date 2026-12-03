@@ -1,4 +1,4 @@
-// ノートを開いたチャットの入力欄に追加する（押した時点の写しの札）（右の欄・別ウィンドウのノート・入力欄の上のノートの一覧から）。
+// ノートを開いたチャットの入力欄に追加する（押した時点の写しのチップ）（右の欄・別ウィンドウのノート・入力欄の上のノートの一覧から）。
 // 別ウィンドウの中からは、メインのウィンドウのそのチャットに知らせる（appendToDraft）
 import { appendToDraft } from "@/features/composer/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";

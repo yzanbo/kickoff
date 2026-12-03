@@ -7,7 +7,7 @@ export interface TurnMarks {
   lastUserId: number;
   lastResultId: number;
   lastCompactId: number;
-  /** 最後の圧縮前指示（札付きの自分の発言） */
+  /** 最後の圧縮前指示（バッジ付きの自分の発言） */
   lastPreCompactId: number;
   lastClearedId: number;
   /** 最後の作業の終わり方（通信の切断か・使用枠の戻る時刻） */

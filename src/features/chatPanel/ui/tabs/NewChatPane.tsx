@@ -47,9 +47,9 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   // 右の欄の操作（流れの中のカードへ移ることがないので、受け取るだけ）
   const side: MutableRefObject<SidePanelHandle | null> = useRef(null);
   const project = projectsById.get(projectId);
-  // 共通は作業中のチャットがあっても聞かずに送る（共通のチャットはみな同じ作業フォルダ）。作業場所の札は、共通のワークツリーの一覧をコアが空で返すので出ない
+  // 共通は作業中のチャットがあっても聞かずに送る（共通のチャットはみな同じ作業フォルダ）。作業場所のチップは、共通のワークツリーの一覧をコアが空で返すので出ない
   const common = useIsCommonProject(projectId);
-  // 使う AI（初めはプロジェクトの AI。チャット欄の札で選び直せ、送ったあとは変えない）
+  // 使う AI（初めはプロジェクトの AI。チャット欄のチップで選び直せ、送ったあとは変えない）
   const [pickedProvider, setPickedProvider] = useState<ProviderId | null>(null);
   const provider: ProviderId = pickedProvider ?? project?.provider ?? "claude";
   const options = useChatOptions({ projectId, provider });
@@ -64,7 +64,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
     patchNewChatDraft(draftKey, { worktree: next.kind === "existing" ? next.path : undefined });
   };
   // 初めの作業場所がもうないワークツリー（作業場所が消えたチャットの右クリックから始めた・下書きを残しているうちに消えた）なら本体に直す
-  // （札は本体に見えるのに、送るとコアが断るため。下書きの作業場所も直す）
+  // （チップは本体に見えるのに、送るとコアが断るため。下書きの作業場所も直す）
   const worktrees = useWorktrees(projectId);
   const gone = place.kind === "existing" && isGoneWorktree(worktrees, place.path);
   const resetGonePlace = useEffectEvent(() => changePlace({ kind: "main" }));
@@ -146,7 +146,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       badges={
         <>
           {/* チャットの見出しと同じバッジ・同じ順（プロジェクト → グループ → 作業場所）。どれも押すと選び直せる（作成先は共通と各プロジェクト）。
-              作成先の札は送る前に作成先を選び直す口なので、見出しの「プロジェクト」を隠していても出す（見出しの項目は初めプロジェクトを隠している） */}
+              作成先のチップは送る前に作成先を選び直す口なので、見出しの「プロジェクト」を隠していても出す（見出しの項目は初めプロジェクトを隠している） */}
           {project && <ProjectPicker value={project.id} onPick={onProjectChange} />}
           {groupBadge && <GroupPicker groups={groups} value={group} onChange={(next) => changeGroup(next, groupNameIn(groups, next))} />}
           {shows("worktree") && <WorkplacePicker projectId={projectId} value={place} onChange={changePlace} />}

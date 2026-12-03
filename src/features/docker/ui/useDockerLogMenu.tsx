@@ -20,7 +20,7 @@ interface MenuValue {
   copy: { label: string; text: string } | null;
 }
 
-/** 渡すもの（短ければ文脈の頭とコードのブロックを入力欄に、長ければ押した時点の中身の札。新しいチャットは本体で始める） */
+/** 渡すもの（短ければ文脈の頭とコードのブロックを入力欄に、長ければ押した時点の中身のチップ。新しいチャットは本体で始める） */
 function logHandOff({ projectId, where }: LogHandOff, rows: LogRow[], infos: Map<string, LogContainerInfo>, what: string): HandOffItem {
   const text = logQuote(where, rows, infos);
   if (!isLongSelection(text)) return { projectId, what, text };

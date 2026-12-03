@@ -6,7 +6,7 @@ import type { GitRefs } from "@shared/git/types";
  */
 export type RefTarget = { kind: "branch" | "remote" | "tag"; name: string; worktree?: string };
 
-/** 札の文（"HEAD -> main"・"tag: v1"・"origin/main"・"feature/x"）が、手元のブランチ・リモートのブランチ・タグのどれか（一覧で引き当てる） */
+/** チップの文（"HEAD -> main"・"tag: v1"・"origin/main"・"feature/x"）が、手元のブランチ・リモートのブランチ・タグのどれか（一覧で引き当てる） */
 export function refTargetOf(ref: string, refs: GitRefs | undefined): RefTarget | null {
   if (ref.startsWith("HEAD -> ")) return { kind: "branch", name: ref.slice(8) };
   if (ref.startsWith("tag: ")) return { kind: "tag", name: ref.slice(5) };

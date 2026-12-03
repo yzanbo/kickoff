@@ -26,7 +26,7 @@ const refName = z.string().trim().min(1).max(255);
 /** 退避の名前（"stash@{0}" の形だけ） */
 const stashRef = z.string().regex(/^stash@\{\d+\}$/);
 
-/** ブランチ・タグの操作の本文（履歴の左の一覧・コミットの札の右クリック） */
+/** ブランチ・タグの操作の本文（履歴の左の一覧・コミットのチップの右クリック） */
 const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("checkout"), branch: refName }),
   z.object({ action: z.literal("checkout_remote"), remote_branch: refName, name: branchName }),

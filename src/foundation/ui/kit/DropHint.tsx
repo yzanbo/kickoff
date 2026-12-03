@@ -4,7 +4,7 @@ import { Ban } from "lucide-react";
 import { createCell, useCell } from "@/foundation/ui/store";
 
 /**
- * ドラッグ中に、落とせない理由をカーソルの横に出す札（作業中のチャットはほかのプロジェクトへ移せない、など）。
+ * ドラッグ中に、落とせない理由をカーソルの横に出す表示（作業中のチャットはほかのプロジェクトへ移せない、など）。
  * 落とせない落とし先の dragover で showDropHint を呼び続ける（dragover はカーソルを止めていても続けて届く）。
  * 呼ばれなくなって少したつと消えるので、落とし先から出た・落とした・やめたときに消す処理は要らない
  */
@@ -24,7 +24,7 @@ export function showDropHint(text: string, x: number, y: number) {
   timer = setTimeout(() => hint.set(null), 200);
 }
 
-/** 札を描く所（App に 1 つ置く） */
+/** 理由の表示を描く所（App に 1 つ置く） */
 export function DropHintHost() {
   const current = useCell(hint);
   if (!current) return null;

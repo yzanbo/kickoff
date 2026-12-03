@@ -28,7 +28,7 @@ function useOpenShell(projectId: number, compose: DockerCompose) {
 
 /**
  * サービスの行（印・名前・イメージ・様子・Mac に出すポート・操作）。操作はいつもボタンで出し、同じものを右クリックにも入れる。
- * 札付きのサービスは動いていなければ薄く。使い捨てのコンテナは行の下に畳んで出す
+ * profile 付きのサービスは動いていなければ薄く。使い捨てのコンテナは行の下に畳んで出す
  */
 export function DockerServiceRow({
   projectId,

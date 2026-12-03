@@ -67,12 +67,12 @@ export function formatSemantic(record) {
   return `${JSON.stringify(head).slice(0, -1)},"items":[\n${items.map((item) => JSON.stringify(item)).join(",\n")}\n]}\n`;
 }
 
-/** 並びを比べるときの物の名札（役割・名前・深さ・data-*。見えるか・押せるか・選ばれているかは含めない） */
+/** 並びを比べるときの物の目印（役割・名前・深さ・data-*。見えるか・押せるか・選ばれているかは含めない） */
 const keyOf = (item) => `${item.depth}|${item.role}|${item.name}|${JSON.stringify(item.data ?? {})}`;
 /** 物の全部の中身 */
 const fullOf = (item) => `${keyOf(item)}|${item.visible}|${item.disabled ?? ""}|${(item.state ?? []).join(",")}`;
 
-/** 名札の並びの最長共通部分（組になる位置の対 [i, j] を前から順に） */
+/** 目印の並びの最長共通部分（組になる位置の対 [i, j] を前から順に） */
 function commonPairs(a, b) {
   const n = a.length;
   const m = b.length;
@@ -96,7 +96,7 @@ function commonPairs(a, b) {
 }
 
 /**
- * 2 つの意味の記録の並びを比べる（純粋）: 名札の最長共通部分で組にし、組になった物のうち中身（見えるか・押せるか・選ばれているか）の違う物を「変わった」、
+ * 2 つの意味の記録の並びを比べる（純粋）: 目印の最長共通部分で組にし、組になった物のうち中身（見えるか・押せるか・選ばれているか）の違う物を「変わった」、
  * 組にならなかった物のうち、同じ隙間で同じ役割・深さの物どうしを順に「変わった」（名前などが変わった）、残りを「前だけ」「後だけ」にする。
  * 番号は items の位置
  */

@@ -34,11 +34,11 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
     const group = groupId === null || groupId === undefined ? undefined : groupsOf(projectId).find((g) => g.id === groupId);
     return group && { name: group.name, hue: group.hue };
   };
-  // タブに出す項目（表示のメニューで選んだもの。まとめ方の項目はまとまりの札に出るので出さない）
+  // タブに出す項目（表示のメニューで選んだもの。まとめ方の項目はまとまりのチップに出るので出さない）
   const [hiddenTabFields] = useSetting(panelSettings.tabHidden);
   const look: TabLook = { show: (field) => tabFieldShown(field as TabField, hiddenTabFields, strip.grouping), groupOf };
   const tab = (key: string, i: number) => renderTab(key, i, display.length, look);
-  // まとめないときは、タブの列の左端（横にスクロールしても動かない位置）に「チャット」の札
+  // まとめないときは、タブの列の左端（横にスクロールしても動かない位置）に「チャット」のチップ
   const lead = !clusters && strip.showChat && home && strip.allChats.length > 0 && (
     <TabClusterHead
       cluster={{ key: "all", kind: "all", label: "チャット", title: "このパネルのチャット", tabs: strip.known }}
@@ -51,7 +51,7 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   return bar(
     clusters
       ? clusters.map((c) => {
-          // まとまりごとに 1 つの枠に入れ、色の付いた名前の札・薄い地・下の線で、どこからどこまでが 1 つのまとまりかを見せる（ブラウザのタブのグループと同じ）
+          // まとまりごとに 1 つの枠に入れ、色の付いた名前のチップ・薄い地・下の線で、どこからどこまでが 1 つのまとまりかを見せる（ブラウザのタブのグループと同じ）
           const hue = strip.hueOf(c);
           const collapsed = strip.isCollapsed(c);
           const shown = strip.shownTabs(c);

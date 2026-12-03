@@ -26,7 +26,7 @@ interface Props {
   onDropTarget: (folder: string | null) => void;
   /** ノートを開く（place を省けば設定の開き方） */
   onOpen: (path: string, place?: "side" | "window") => void;
-  /** ノートを開かずに、このチャットの入力欄に追加する（押した時点の写しの札） */
+  /** ノートを開かずに、このチャットの入力欄に追加する（押した時点の写しのチップ） */
   onAttach: (path: string) => void;
   /** 行の右の「右で開く」「新規ウィンドウで開く」 */
   places: readonly OpenPlace[];

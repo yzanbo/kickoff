@@ -23,7 +23,7 @@
     text-overflow: ellipsis;
   }
 
-  /* 新しいチャットの作成先を選び直す札（ProjectPicker）: ボタンは枠を持たず、中のバッジに ▾ を足す。乗せた・開いたときの地と枠の色は ProjectMark.css */
+  /* 新しいチャットの作成先を選び直すチップ（ProjectPicker）: ボタンは枠を持たず、中のバッジに ▾ を足す。乗せた・開いたときの地と枠の色は ProjectMark.css */
 
   .project-picker {
     display: inline-flex;

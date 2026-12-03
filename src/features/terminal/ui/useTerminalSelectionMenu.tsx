@@ -10,7 +10,7 @@ import { SelectionBox } from "@/foundation/ui/kit/floating/SelectionBox";
 /** 小さなボタンの幅の目安（画面の右端からはみ出さないように寄せる） */
 const BUTTON_WIDTH = 150;
 
-/** 選んだ文を渡すもの（短ければ入力欄の文、長ければ押した時点の中身の札。新しいチャットは本体で始める） */
+/** 選んだ文を渡すもの（短ければ入力欄の文、長ければ押した時点の中身のチップ。新しいチャットは本体で始める） */
 function selectionItem(projectId: number, cwd: string, text: string): HandOffItem {
   const lines = lineCount(text);
   if (!isLongSelection(text)) return { projectId, what: `ターミナルで選んだ文（${lines} 行）`, text: terminalQuote(text) };
