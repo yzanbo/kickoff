@@ -252,3 +252,27 @@ test("ブランチ名の案: やりたいことの概要から AI に 1 回だ�
   provider.askReply = "ログイン画面";
   assert.equal((await api("POST /api/projects/:projectId/git/branch-suggestions", { params: { projectId: project.id }, body: { summary: "ログイン画面を作る" } })).status, 400);
 });
+
+test("履歴はブランチ・リモート・タグ・HEAD・退避だけを読み、ほかの道具の参照（Kickoff の控えなど）は出さない", async () => {
+  const { dir, git } = gitRepo({ files: { "a.txt": "a\n" } });
+  // ワークツリーを消す前の控え・履歴を書き換えた残りと同じ、ブランチでない参照が指すコミット
+  const hidden = (message: string) => git("commit-tree", git("rev-parse", "HEAD^{tree}").trim(), "-p", "HEAD", "-m", message).trim();
+  git("update-ref", "refs/kickoff/trash/x/changes", hidden("控え"));
+  git("update-ref", "refs/original/refs/heads/main", hidden("書き換えの残り"));
+  commitFile(dir, "a.txt", "tagged\n", "タグ");
+  git("tag", "v1");
+  git("reset", "-q", "--hard", "HEAD~1");
+  fs.writeFileSync(path.join(dir, "a.txt"), "stash\n");
+  git("stash", "push", "-q", "-m", "退避");
+  commitFile(dir, "a.txt", "detached\n", "外れた HEAD");
+  git("checkout", "-q", "--detach");
+  git("branch", "-f", "main", "HEAD~1");
+  // 作業場所に HEAD という名前のファイルがあっても、参照として読む
+  fs.writeFileSync(path.join(dir, "HEAD"), "x\n");
+  const subjects = (await gitLog(dir)).commits.map((c) => c.subject);
+  assert.ok(subjects.includes("タグ"));
+  assert.ok(subjects.includes("外れた HEAD"));
+  assert.ok(subjects.some((s) => s.includes("退避")));
+  assert.ok(!subjects.includes("控え"));
+  assert.ok(!subjects.includes("書き換えの残り"));
+});

@@ -14,9 +14,9 @@
 - ブランチ・タグの名前は「-」で始まるものを断る。マージ・リベース・プルは衝突で止まっても失敗にせず、衝突したファイルを返す。
 - Git で管理していないプロジェクト（`repo: false`）のファイルの一覧と検索は `@/foundation/core/workplace/plainFolder.ts`（フォルダの中に何も作らない）。ワークツリー・差分・履歴は 400。
 - リポジトリの中のフォルダを本体にしたプロジェクト（`gitPrefix`）は、そのフォルダから見たパスで返す。コミットは、外にもステージしたファイルがあれば 409。
-- 取り込みとフォルダの変更は `prepareImportedWorkspace` の決まり。登録済みかは実体のパスでも比べる（`projectAt`）。フォルダを変えたら、チャットは `workplaceMove.api.move` で移す（`src/features/workplaceMove/CLAUDE.md`）。
+- 取り込みとフォルダの変更は `prepareImportedWorkspace` の決まり。登録済みかは実体のパスでも比べる（`projectAt`）。フォルダを変えたら、チャットは `workplaceMove.api.move` で移す。
 - プロジェクトの GitHub のアカウントは `runAsGitHubAccount` の中で gh に渡す（github が `k.workplace.projectScopes` に登録し、プロジェクトの引き当てが包むので、ルートで渡さない。gh の有効なアカウントは切り替えない）。git は remote に触る操作（`k.workplace.git`。github が `gitEnv` に登録）だけにトークンを足す。
-- GitHub として扱うホストは `@shared/foundation/codeHost.ts` の `GITHUB_HOSTS` だけ（手順は JSDoc）。
+- GitHub として扱うホストは `@shared/foundation/codeHost.ts` の `GITHUB_HOSTS` だけ。
 - 変更する操作はコアの `withRepoLock`（鍵は共通の .git）の中で。自動のフェッチ（`auto: true`）を飛ばすかもコア（ぶつかると「cannot lock ref」）。
 - ファイルが入れ替わる操作は、作業中のチャット・コミットしていない変更があれば注意を添えて確かめる。マージ・リベースは先に見込みを出す。衝突したら「変更で解決する」か「取りやめる」を利用者が選ぶ。
 - 作者の印に外の画像を取りに行かない。対話式のリベースは置かない。
@@ -28,4 +28,5 @@
 - Git の外・未追跡には行の横の帯・変更の記録を出さない。記録は保存した中身で取るので、未保存の間は出さない。
 - 確認済みの印は差分の指紋（`diffFingerprint`）で覚え、差分が変わったら外す。
 - 操作の窓は閉じてから実行する（確かめのダイアログを重ねない）。終わったら Git の状態（応答の状態は `applyStatus`）と履歴を取り直す。
+- 履歴は `--all` で読まない（控え `refs/kickoff/` が枝で出る）。
 - テスト: `core/routes.*.test.ts`・`ui/**/*.test.ts`。

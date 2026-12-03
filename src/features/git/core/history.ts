@@ -28,14 +28,25 @@ export function parseCommit(record: string): GitCommit {
 }
 
 /**
- * 履歴（すべてのブランチ。新しい順で、親より子が先。skip 件目から limit 件）。リポジトリの中のフォルダなら、その中を変えたコミットだけ
+ * 履歴に出す参照: ブランチ・リモート・タグ・いまの HEAD（ブランチから外れていても）・最後の退避（左の一覧と同じ種類）。
+ * --all にしないのは、ほかの道具が中で使う参照（ワークツリーを消す前の控え refs/kickoff/・履歴を書き換えた残り refs/original/・
+ * refs/notes/・refs/pull/ など）まで、札のない枝として出てしまうため
+ */
+async function logRevisions(repo: string): Promise<string[]> {
+  const base = ["--branches", "--remotes", "--tags", "HEAD"];
+  return (await hasRef(repo, "refs/stash")) ? [...base, "refs/stash"] : base;
+}
+
+/**
+ * 履歴（ブランチ・リモート・タグ・HEAD・退避。新しい順で、親より子が先。skip 件目から limit 件）。リポジトリの中のフォルダなら、その中を変えたコミットだけ
  * （親は git がそのフォルダを変えたコミットへつなぎ直すので、線はつながったまま）
  */
 export async function gitLog(repo: string, skip = 0, limit = 200): Promise<GitLog> {
   // コミットがまだなければ空
   if (!(await hasRef(repo, "HEAD"))) return { commits: [], more: false };
-  const scope = (await gitPrefix(repo)) ? ["--", "."] : [];
-  const out = await git(repo).run(["log", "--all", "--topo-order", `--format=${LOG_FORMAT}`, `--skip=${skip}`, `-n`, String(limit + 1), ...scope]);
+  // 「--」で参照とパスを分ける（作業場所に HEAD という名前のファイルがあっても、参照として読む）
+  const [scope, revisions] = await Promise.all([gitPrefix(repo).then((prefix) => (prefix ? ["--", "."] : ["--"])), logRevisions(repo)]);
+  const out = await git(repo).run(["log", ...revisions, "--topo-order", `--format=${LOG_FORMAT}`, `--skip=${skip}`, `-n`, String(limit + 1), ...scope]);
   const commits = readLog(out);
   return { commits: commits.slice(0, limit), more: commits.length > limit };
 }
