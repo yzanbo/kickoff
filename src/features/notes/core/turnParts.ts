@@ -29,6 +29,9 @@ const REREAD = "話の前に Read で今の中身を読み、変えるときは 
 const officeGuide = (label: string) =>
   `- このファイルは ${label}です（利用者の画面では中身を描いて見ています）。中身は zip の中の XML で、ファイルを読むツール（Read）では読めないので、シェルで unzip -p や python を使って取り出して読んでください。`;
 
+/** 動画・音声の答え方（中身は読めないので、名前・大きさと ffprobe の情報だけ） */
+const mediaGuide = (label: string) => `- このファイルは${label}です。中身は読めないので、名前・大きさと、ffprobe があればその情報（長さ・形式など）だけで答えてください。`;
+
 /**
  * ノートのチャットのファイルの、種類ごとの読み方（1〜2 行）。ほかの AI にも同じ節が渡るので、ツールの名前はこの節のほかの行と同じ Read / Edit / Write とシェルのコマンドだけにする。
  * Markdown・HTML は書き方も伝える
@@ -44,8 +47,8 @@ const FILE_GUIDES: Record<NoteFileKind, string> = {
   docx: officeGuide("Word の文書"),
   xlsx: officeGuide("Excel のブック"),
   pptx: officeGuide("PowerPoint のスライド"),
-  video: `- このファイルは動画です。中身は読めないので、名前・大きさと、ffprobe があればその情報（長さ・形式など）だけで答えてください。`,
-  audio: `- このファイルは音声です。中身は読めないので、名前・大きさと、ffprobe があればその情報（長さ・形式など）だけで答えてください。`,
+  video: mediaGuide("動画"),
+  audio: mediaGuide("音声"),
   quicklook: `- このファイルは Pages・Numbers・Keynote か古い形式の文書です（利用者の画面ではクイックルックで見ています）。中身は読めないことが多いので、textutil などで文字にできるものだけ取り出して読んでください。`,
 };
 
