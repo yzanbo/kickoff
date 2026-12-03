@@ -1,5 +1,6 @@
 // ファイルの種類（拡張子）から、コードの色付けの言語（lib/highlight の言語の名前）を決める。
 // 色付けのライブラリ（Shiki）を読み込まずに使える（ファイルのアイコン・heredoc の本文の言語・返答のコードブロックの言語など）
+import { baseName, extensionOf } from "@shared/foundation/path";
 import { isHighlightLanguage } from "./highlightLanguages";
 
 /** 拡張子 → 言語 */
@@ -51,10 +52,9 @@ const EXTENSIONS: Record<string, string> = {
 
 /** ファイルのパスから言語を決める（色を付けない種類なら undefined） */
 export function languageOf(path: string): string | undefined {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  if (name === "Dockerfile") return "dockerfile";
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? EXTENSIONS[name.slice(dot + 1).toLowerCase()] : undefined;
+  if (baseName(path) === "Dockerfile") return "dockerfile";
+  const ext = extensionOf(path);
+  return ext === null ? undefined : EXTENSIONS[ext];
 }
 
 /** コードブロックの言語名の別名（拡張子と言語の名前のほか） */

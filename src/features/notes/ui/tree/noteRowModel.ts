@@ -1,5 +1,6 @@
 // ノートの一覧の行の見た目と操作の決まり（純粋）: 種類ごとのアイコン・右クリックのメニューに出す項目・新しく作る場所。
 // 隠しファイル（isHiddenNotePath）は見るだけ（開く・Finder で表示・パスのコピーだけ。コアも「.」で始まる名前の作る・動かす・保存・ゴミ箱を断る）
+import { extensionOf } from "@shared/foundation/path";
 import { isHiddenNotePath, noteFileKindOf, type NoteFileKind } from "@shared/notes/fileKinds";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { parentOf } from "@/features/notes/ui/notePaths";
@@ -29,7 +30,7 @@ const QUICKLOOK_ICON_NAMES: Record<string, string> = { pages: "document.docx", n
 export function noteIconName(name: string): string {
   const kind = noteFileKindOf(name);
   if (kind === "text") return name;
-  if (kind === "quicklook") return QUICKLOOK_ICON_NAMES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? name;
+  if (kind === "quicklook") return QUICKLOOK_ICON_NAMES[extensionOf(name) ?? ""] ?? name;
   return KIND_ICON_NAMES[kind];
 }
 

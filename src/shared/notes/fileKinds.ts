@@ -1,6 +1,7 @@
 // ノートのフォルダのファイルの種類（どの部品で表示するか）。拡張子で決める（中身は見ない）。コアと画面で同じ結果にする。
 // 編集の部品の種類（Markdown / HTML）は kinds.ts の noteKindOf
 import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioFrame";
+import { extensionOf } from "@shared/foundation/path";
 
 /**
  * 表示の種類。markdown・html = ノート / csv = 表（.csv・.tsv）/ drawio = draw.io の図（.drawio・.dio。中身は XML の文字）/
@@ -31,13 +32,6 @@ const KIND_EXTENSIONS: Record<Exclude<NoteFileKind, "text">, readonly string[]> 
 const KIND_BY_EXTENSION = new Map<string, NoteFileKind>(
   NOTE_FILE_KINDS.flatMap((kind) => (kind === "text" ? [] : KIND_EXTENSIONS[kind].map((ext) => [ext, kind] as const))),
 );
-
-/** パスの拡張子（小文字・「.」なし。名前の先頭の「.」だけ（.env など）は拡張子でないので null） */
-function extensionOf(path: string): string | null {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot + 1).toLowerCase() : null;
-}
 
 /** パスの表示の種類（大文字・小文字は問わない） */
 export function noteFileKindOf(path: string): NoteFileKind {

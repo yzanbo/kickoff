@@ -20,6 +20,13 @@ export function baseName(rel: string): string {
   return rel.slice(rel.lastIndexOf("/") + 1);
 }
 
+/** 拡張子（小文字・「.」なし。拡張子のない名前と、名前の先頭の「.」だけのもの（.env など）は null。フォルダの名前の「.」は見ない） */
+export function extensionOf(rel: string): string | null {
+  const name = baseName(rel);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : null;
+}
+
 /** フォルダとその中の名前をつなぐ（dir が null・"" ならいちばん上の段） */
 export function joinPath(dir: string | null, name: string): string {
   return dir ? `${dir}/${name}` : name;

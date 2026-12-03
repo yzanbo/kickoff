@@ -3,6 +3,7 @@
 // 既定では外のサイト（図形・フォント・数式・記録）へ読みに行くので、外へ一切通信できない閉じた枠で描く（守りとやり取りは renderFrame.ts）。
 // 画像の図形（draw.io の img/lib の下）は、画面が図に要る分だけ data: にして渡す
 
+import { extensionOf } from "./path";
 import { renderFrameHtml, renderFrameMessages, renderFrameScript } from "./renderFrame";
 
 /** draw.io の図のファイルの拡張子（小文字・「.」なし）。図を書き出した .drawio.svg・.drawio.png はふつうの画像として見せる */
@@ -10,9 +11,8 @@ export const DRAWIO_EXTENSIONS = ["drawio", "dio"] as const;
 
 /** draw.io の図のファイルか（拡張子の大文字・小文字は問わない） */
 export function isDrawioFile(path: string): boolean {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  return dot > 0 && (DRAWIO_EXTENSIONS as readonly string[]).includes(name.slice(dot + 1).toLowerCase());
+  const ext = extensionOf(path);
+  return ext !== null && (DRAWIO_EXTENSIONS as readonly string[]).includes(ext);
 }
 
 /** 枠のページの場所（コアの認証の外。開発版は Vite がコアへ回す） */
