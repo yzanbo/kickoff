@@ -18,6 +18,8 @@ import { ACTIVE_STATES, activeChatGroups, type ActiveDraft, type ActiveGroup, ty
 import { useAllProjectChats } from "./useAllWaiting";
 import { useProjects, useVisibleProjects, TagFilterNotice } from "@/features/projects/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
+import { StateChatsGroupingPill, useStateChatsGrouping } from "@/features/chatList/ui/StateChatsGroupingControls";
+import { stateCountsLabel } from "@/features/chatList/ui/stateChatsGrouping";
 
 
 /**
@@ -28,6 +30,7 @@ import { ChildDepthMark } from "@/features/childChats/ui";
  * プロジェクトのボタン・右クリックから開いたときは initialProject で絞り込んだところから）。
  * アーカイブ済みのプロジェクトのチャットは、行の右端の切り替えで出す（初めは隠す。覚えておく）。
  * その下の行で、並べる状態（下書き・作業中・回答待ち・未読）を選べる（いくつでも。1 つは残す。覚えておく。PaletteStateFilter）。
+ * まとめ方（状態ごと / プロジェクトごと）は、すべてのプロジェクトの状態ごとのチャット（AllStateChats）・設定と同じ 1 つの値で、プロジェクトの行の右端でも替えられる。
  * 下書きとその開き方は、下書きのタブを持つ chatPanel が渡す（ActiveChatsDialog）
  */
 export function ActiveChatsPalette<D extends ActiveDraft>({
@@ -54,6 +57,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   const [showArchived, setShowArchived] = useSetting(paletteSettings.activeShowArchivedProjects);
   // 並べる状態（隠したものだけを覚える。すべて隠した値が残っていても、すべて出す）
   const [hiddenStates, setHiddenStates] = useSetting(paletteSettings.activeHiddenStates);
+  const [grouping] = useStateChatsGrouping();
   const hidden = hiddenItemsOf(ACTIVE_STATES, hiddenStates);
   const shownStates = new Set<ActiveState>(hidden.size === ACTIVE_STATES.length ? ACTIVE_STATES : ACTIVE_STATES.filter((s) => !hidden.has(s)));
   const toggleState = (state: ActiveState) => {
@@ -62,7 +66,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
     setHiddenStates(toggleHiddenItem(ACTIVE_STATES, hiddenStates, state));
   };
 
-  const { groups, items, total, options, selected, stateCounts } = activeChatGroups({
+  const { groups, items, total, options, selected, stateCounts, byProject } = activeChatGroups({
     chats,
     drafts,
     query,
@@ -71,6 +75,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
     project,
     shownStates,
     pending,
+    grouping,
   });
   const archivedCount = archived.length;
 
@@ -81,7 +86,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
     else openChat(item.chat);
   }
   const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go });
-  useEffect(() => nav.setIndex(0), [query, selected, showArchived, shownStates]);
+  useEffect(() => nav.setIndex(0), [query, selected, showArchived, shownStates, byProject]);
   // 入力欄の Tab / Shift+Tab でプロジェクトの絞り込みを順に切り替える（ほかのキーは一覧の ↑↓・Enter）
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Tab" || e.metaKey || e.altKey || e.ctrlKey) return false;
@@ -117,14 +122,17 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
             archivedCount={archivedCount}
             showArchived={showArchived}
             onToggleArchived={() => setShowArchived(!showArchived)}
+            toggles={<StateChatsGroupingPill disabled={selected !== "all"} />}
           />
           <PaletteStateFilter shown={shownStates} counts={stateCounts} onToggle={toggleState} />
         </>
       }
     >
         {items.length === 0 && <li className="palette-empty">{query.trim() ? "見つかりません" : shownStates.size < ACTIVE_STATES.length && total === 0 ? "選んだ状態のチャットはありません（上の行で状態を足せます）" : selected !== "all" ? "このプロジェクトに作業中・待ちのチャットはありません" : tagFilter.active ? "タグで絞り込んだプロジェクトに、作業中・待ちのチャットはありません" : "作業中・待ちのチャットはありません"}</li>}
-        {groups.map((g) => (
+        {groups.map((g, gi) => (
           <Fragment key={g.key}>
+            {/* プロジェクトごとにまとめたときは、そのプロジェクトの最初のまとまりの前にプロジェクトの見出し */}
+            {g.projectId !== null && groups[gi - 1]?.projectId !== g.projectId && <ProjectHead projectId={g.projectId} groups={groups} />}
             <li className="palette-group" role="presentation">
               {/* 見出しの札の印はサイドバーの行と同じ状態の印（作業中は回るリング。作業中のまま未読があれば緑の点。下書きは印なし） */}
               <GroupChip group={g} />
@@ -157,10 +165,11 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
                         {item.chat.parent_chat_id !== null && <ChildDepthMark chat={item.chat} />}
                         <span className="palette-label">{chatTitle(item.chat.title)}</span>
                         <PaletteChatChips chat={item.chat} />
+                        {/* プロジェクトごとにまとめたときは、プロジェクトの見出しと重なるので時刻だけ */}
                         <span className="palette-hint">
-                          <PaletteProjectMark projectId={item.chat.project_id} />
+                          {!byProject && <PaletteProjectMark projectId={item.chat.project_id} />}
                           <span className="palette-hint-text">
-                            {projectName(item.chat.project_id)} · {relativeTime(item.chat.active_at, { style: "short" })}
+                            {byProject ? relativeTime(item.chat.active_at, { style: "short" }) : `${projectName(item.chat.project_id)} · ${relativeTime(item.chat.active_at, { style: "short" })}`}
                           </span>
                         </span>
                       </>
@@ -180,4 +189,17 @@ function GroupChip({ group }: { group: ActiveGroup }) {
   const chats = group.items.flatMap((item) => (item.kind === "chat" ? [item.chat] : []));
   const mark = group.section ? bucketMark(group.section, chats) : undefined;
   return <ToneChip state={group.tone} dot={!mark} icon={mark} label={group.label} count={group.items.length} />;
+}
+
+/** プロジェクトごとにまとめたときのプロジェクトの見出し（印・名前と、右に状態ごとの数） */
+function ProjectHead({ projectId, groups }: { projectId: number; groups: readonly ActiveGroup[] }) {
+  const { projectName } = useProjects();
+  const counts = stateCountsLabel(groups.filter((g) => g.projectId === projectId).map((g) => ({ label: g.label, count: g.items.length })));
+  return (
+    <li className="palette-project-head" role="presentation">
+      <PaletteProjectMark projectId={projectId} />
+      <span>{projectName(projectId)}</span>
+      <span className="palette-project-head-counts">{counts}</span>
+    </li>
+  );
 }

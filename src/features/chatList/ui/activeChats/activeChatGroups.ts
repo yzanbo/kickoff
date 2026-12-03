@@ -1,5 +1,5 @@
-// ⌘⇧A の一覧の中身の決め方（純粋）: 文字・プロジェクト・状態で絞り込み、状態ごとのまとまり（下書き → 作業中・回答待ち・未読）と、
-// プロジェクトの絞り込みの選択肢・状態ごとの数を作る。描くのは ActiveChatsPalette
+// ⌘⇧A の一覧の中身の決め方（純粋）: 文字・プロジェクト・状態で絞り込み、状態ごとのまとまり（下書き → 作業中・回答待ち・未読。
+// プロジェクトごとにまとめるなら、プロジェクトの下を状態ごとに）と、プロジェクトの絞り込みの選択肢・状態ごとの数を作る。描くのは ActiveChatsPalette
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { DRAFT_LOOK, type StateTone } from "@shared/chat/stateLooks";
@@ -9,6 +9,7 @@ import { ACTIVE_URGENCY } from "@shared/chatList/urgency";
 import { draftTitleOf, type NewChatDraft } from "@/features/composer/ui";
 import type { ChatBucket } from "@/features/chatList/ui/buckets";
 import { bucketTone, chatsByState } from "@/features/chatList/ui/StateChatsPopover";
+import { groupByProject, type StateChatsGrouping } from "@/features/chatList/ui/stateChatsGrouping";
 import type { ProjectFilterOption, ProjectFilterValue } from "./PaletteProjectFilter";
 
 /** ⌘⇧A で並べる状態（下書き → 急ぐ順の作業中・回答待ち・未読。この順に並べる） */
@@ -21,12 +22,16 @@ export type ActiveDraft = NewChatDraft & { panel: string };
 /** 一覧の 1 行: チャットか、送る前の新しいチャット（下書き） */
 export type ActiveItem<D extends ActiveDraft = ActiveDraft> = { kind: "chat"; key: string; chat: Chat } | { kind: "draft"; key: string; draft: D };
 
-/** 状態ごとのまとまり（section は作業中・回答待ち・未読のまとまり。見出しの札の印に使う。下書きはなし） */
+/**
+ * 状態ごとのまとまり（section は作業中・回答待ち・未読のまとまり。見出しの札の印に使う。下書きはなし）。
+ * projectId はプロジェクトごとにまとめたときの、まとまりのプロジェクト（同じプロジェクトのまとまりは続けて並び、先頭の前にプロジェクトの見出しを出す。下書きと、状態ごとのときは null）
+ */
 export interface ActiveGroup<D extends ActiveDraft = ActiveDraft> {
   key: string;
   label: string;
   tone: StateTone;
   section?: ChatBucket;
+  projectId: number | null;
   items: ActiveItem<D>[];
 }
 
@@ -42,6 +47,8 @@ export interface ActiveChatsInput<D extends ActiveDraft> {
   project: ProjectFilterValue;
   shownStates: ReadonlySet<ActiveState>;
   pending: ApprovalIndex;
+  /** まとめ方（プロジェクトごとでも、1 つのプロジェクトに絞っているときは状態ごとだけ） */
+  grouping: StateChatsGrouping;
 }
 
 export interface ActiveChatGroups<D extends ActiveDraft> {
@@ -54,14 +61,17 @@ export interface ActiveChatGroups<D extends ActiveDraft> {
   selected: ProjectFilterValue;
   /** 状態ごとの数（文字・プロジェクトの絞り込みを通ったもの。隠している状態も数える） */
   stateCounts: Record<ActiveState, number>;
+  /** プロジェクトごとにまとめたか（行にプロジェクト名を添えない） */
+  byProject: boolean;
 }
 
 /**
  * 状態ごとのまとまり（下書き → 作業中・回答待ち・未読。アーカイブしたもの・既読は除く。最近動いた順）と、↑↓ で移る平らな並び。
+ * プロジェクトごとにまとめるなら、下書きはいちばん上のまま、チャットはプロジェクト（projects の並び = サイドバーの並び → アーカイブ済み）の下を状態ごとに分ける。
  * プロジェクトの絞り込みの選択肢には、ほかの絞り込み（文字・タグ・アーカイブ済みのプロジェクト・状態）を通ったものの数を、
  * 状態の絞り込みの選択肢には、文字・プロジェクトの絞り込みを通ったものの数を添える
  */
-export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, projects, projectName, project, shownStates, pending }: ActiveChatsInput<D>): ActiveChatGroups<D> {
+export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, projects, projectName, project, shownStates, pending, grouping }: ActiveChatsInput<D>): ActiveChatGroups<D> {
   const q = query.trim().toLowerCase();
   const allowed = new Set(projects.map((p) => p.id));
   const inFilter = (projectId: number) => allowed.has(projectId);
@@ -91,15 +101,18 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
     if (section.column && section.column in stateCounts) stateCounts[section.column as ActiveState] = section.chats.filter((c) => inProject(c.project_id)).length;
   }
   const draftItems: ActiveItem<D>[] = baseDrafts.filter((d) => inProject(d.projectId)).map((draft) => ({ kind: "draft", key: `draft:${draft.panel}:${draft.key}`, draft }));
-  const groups: ActiveGroup<D>[] = [
-    { key: "draft", label: DRAFT_LOOK.label, tone: DRAFT_LOOK.tone, items: draftItems },
-    ...sections.map((section) => ({
-      key: section.key,
+  // 1 つのプロジェクトに絞っているときは、プロジェクトで分けても見出しが 1 つ増えるだけなので状態ごとだけ
+  const byProject = grouping === "project" && selected === "all";
+  const stateGroups = (projectId: number | null): ActiveGroup<D>[] =>
+    sections.map((section) => ({
+      key: projectId === null ? section.key : `p${projectId}/${section.key}`,
       label: section.label,
       tone: bucketTone(section),
       section,
-      items: section.chats.filter((chat) => inProject(chat.project_id)).map((chat): ActiveItem<D> => ({ kind: "chat", key: `chat:${chat.id}`, chat })),
-    })),
-  ].filter((g) => g.items.length > 0);
-  return { groups, items: groups.flatMap((g) => g.items), total: baseChats.length + baseDrafts.length, options, selected, stateCounts };
+      projectId,
+      items: section.chats.filter((chat) => inProject(chat.project_id) && (projectId === null || chat.project_id === projectId)).map((chat): ActiveItem<D> => ({ kind: "chat", key: `chat:${chat.id}`, chat })),
+    }));
+  const chatGroups = byProject ? groupByProject(baseChats, (chat) => chat.project_id, projects).flatMap(({ project: p }) => stateGroups(p.id)) : stateGroups(null);
+  const groups: ActiveGroup<D>[] = [{ key: "draft", label: DRAFT_LOOK.label, tone: DRAFT_LOOK.tone, projectId: null, items: draftItems }, ...chatGroups].filter((g) => g.items.length > 0);
+  return { groups, items: groups.flatMap((g) => g.items), total: baseChats.length + baseDrafts.length, options, selected, stateCounts, byProject };
 }

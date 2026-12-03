@@ -24,6 +24,7 @@ const base: ActiveChatsInput<ActiveDraft> = {
   project: "all",
   shownStates: new Set(ACTIVE_STATES),
   pending: approvalIndex([{ chat_id: 3 }]),
+  grouping: "state",
 };
 const keys = (r: ReturnType<typeof activeChatGroups>) => r.groups.map((g) => [g.key, g.items.map((i) => i.key)]);
 
@@ -61,4 +62,28 @@ test("activeChatGroups: 隠した状態は並べないが、状態の数には�
   assert.deepEqual(r.items.map((i) => i.key), ["chat:2"]);
   assert.equal(r.total, 1);
   assert.equal(r.stateCounts.draft, 2);
+});
+
+test("activeChatGroups: プロジェクトごとなら、下書きはいちばん上のまま、プロジェクトの並びの下を状態ごとに分ける", () => {
+  // projects の並び（サイドバーの並び）で、beta を先にする
+  const r = activeChatGroups({ ...base, projects: [beta, alpha], grouping: "project" });
+  assert.equal(r.byProject, true);
+  assert.deepEqual(
+    r.groups.map((g) => [g.projectId, g.label]),
+    [
+      [null, "下書き"],
+      [2, "回答待ち"],
+      [1, "作業中"],
+      [1, "未読"],
+    ],
+  );
+  assert.deepEqual(r.items.map((i) => i.key), ["draft:kanban:1:new:1", "draft:kanban:2:new:2", "chat:3", "chat:1", "chat:2"]);
+  // 状態の数・選択肢はまとめ方で変わらない
+  assert.deepEqual(r.stateCounts, activeChatGroups({ ...base, projects: [beta, alpha] }).stateCounts);
+});
+
+test("activeChatGroups: プロジェクトごとでも、1 つのプロジェクトに絞ったら状態ごとだけ", () => {
+  const r = activeChatGroups({ ...base, project: 1, grouping: "project" });
+  assert.equal(r.byProject, false);
+  assert.deepEqual(r.groups.map((g) => [g.projectId, g.label]), [[null, "下書き"], [null, "作業中"], [null, "未読"]]);
 });

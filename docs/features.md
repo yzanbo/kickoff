@@ -171,7 +171,7 @@
 | LST-067 | ⌘K でプロジェクト・チャット・ノートへ移る | palette | E:palette-open |
 | LST-068 | ⌘K でチャット・ノートの文言を探す | palette | M |
 | LST-069 | やり取りを全文検索する | palette | M |
-| LST-070 | ⌘⇧A で作業中・回答待ちのチャットを一覧する | chatList | M |
+| LST-070 | ⌘⇧A・状態ごとの一覧を状態・プロジェクトごとに並べる | chatList | T:activeChatGroups |
 | LST-071 | 前に見た画面・チャットへ戻る・進む | 土台:ui | M |
 | LST-072 | ⌘F・⌘⇧F・⌘L で探す・ピントを移す | app | E:board-find |
 | LST-073 | ドラッグ中に欄の端でスクロールする | 土台:ui | M |
