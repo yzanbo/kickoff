@@ -5,19 +5,17 @@ import { errorText, useQuery } from "@/foundation/ui/query";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { DiffView } from "@/features/git/ui/DiffView";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { CommitSummary } from "./CommitSummary";
 import { CommitFilesPane } from "./CommitFilesPane";
-import { CommitFileAtView, DetailViewToggle } from "./CommitFileAtView";
+import { DetailFileView } from "./DetailFileView";
 import { pickDetailFile } from "./commitDetailModel";
 import type { HistoryDetail } from "./useHistoryDetail";
 import type { RefTarget } from "./refTarget";
 import type { CommitFileTarget } from "./CommitFileMenu";
 import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
-import { gitApi } from "@/features/git/ui/api";
-import { workdirInput } from "@/foundation/ui/api/workdir";
+import { commitInput, gitApi } from "@/features/git/ui/api";
 
 type CommitTab = "commit" | "changes";
 
@@ -58,12 +56,14 @@ export function CommitView({
   const target = useWorkplace(projectId);
   const at = workplaceKey(target);
   // コミットごとに読む（作業場所が変わったら同じコミットでも取り直す。その間は前の内容を出す）
-  const loaded = useQuery(commit.hash, () => gitApi("GET /api/projects/:projectId/git/commits/:hash", { params: { ...workdirInput(target).params, hash: commit.hash }, query: workdirInput(target).query }), { deps: [at] });
+  const loaded = useQuery(commit.hash, () => gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(target, commit.hash)), { deps: [at] });
   const detail = loaded.data;
   // 連携先が GitHub なら、SHA の横にこのコミットの GitHub のページを開くボタンを出す
   const github = useProjectGitHub(projectId);
   const [file, setFile] = useState<GitFileChange>();
   const [tab, setTab] = useState<CommitTab>("changes");
+  // 変わったファイルの右クリック（「コミット」「変更」のタブで同じ。どのコミットのファイルかを添える）
+  const fileMenu = onFileMenu && ((e: MouseEvent, f: GitFileChange) => onFileMenu(e, { commit, file: f }));
 
   // 出してほしいファイル（このコミットのものだけ）
   const focused = view.focus?.hash === commit.hash ? view.focus : null;
@@ -111,16 +111,11 @@ export function CommitView({
             setTab("changes");
           }}
           onRefMenu={onRefMenu}
-          onFileMenu={onFileMenu && ((e, f) => onFileMenu(e, { commit, file: f }))}
+          onFileMenu={fileMenu}
         />
       ) : (
-        <CommitFilesPane files={detail?.files} file={file} onSelect={setFile} onFileMenu={onFileMenu && ((e, f) => onFileMenu(e, { commit, file: f }))}>
-          {file &&
-            (view.view === "file" ? (
-              <CommitFileAtView projectId={projectId} hash={commit.hash} file={file} view={view.view} onViewChange={view.setView} />
-            ) : (
-              <DiffView projectId={projectId} file={file} staged={false} version={0} commit={commit.hash} headerExtra={<DetailViewToggle value={view.view} onChange={view.setView} />} />
-            ))}
+        <CommitFilesPane files={detail?.files} file={file} onSelect={setFile} onFileMenu={fileMenu}>
+          {file && <DetailFileView projectId={projectId} file={file} view={view} fileAt={commit.hash} diff={{ commit: commit.hash, version: 0 }} />}
         </CommitFilesPane>
       )}
     </div>

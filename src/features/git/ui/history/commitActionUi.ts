@@ -33,29 +33,28 @@ const STOP_NOTE = "衝突したら止まり、ツールパネルの変更で解�
 /** 操作の行き先の見せ方（いまのブランチ。ブランチから外れていればそう書く） */
 const headLabel = (ctx: BranchActionContext) => (ctx.current ? `「${ctx.current}」` : "いまのコミット（ブランチから外れています）");
 
-/** チェリーピック・リバートの確かめ（ファイルが入れ替わるので、作業中のチャット・コミットしていない変更の注意を添える） */
-async function confirmPick<K extends keyof typeof PICK_TEXT>(ctx: BranchActionContext, kind: K, hash: string, label: string): Promise<BodyOf<K> | null> {
+type PickKind = keyof typeof PICK_TEXT;
+
+/** チェリーピック・リバートを確かめて送るものを作る（hashes は当てる順。ファイルが入れ替わるので、作業中のチャット・コミットしていない変更の注意を添える） */
+async function askPick<K extends PickKind>(ctx: BranchActionContext, kind: K, title: string, lines: string[], hashes: string[]): Promise<BodyOf<K> | null> {
+  const ok = await confirm({ title, message: [...lines, ...ctx.filesWarning()].join("\n\n"), confirmLabel: PICK_TEXT[kind].name });
+  return ok && ({ action: kind, hashes } as BodyOf<K>);
+}
+
+/** 1 つのコミットのチェリーピック・リバートの確かめ（label は短い番号） */
+function confirmPick<K extends PickKind>(ctx: BranchActionContext, kind: K, hash: string, label: string) {
   const text = PICK_TEXT[kind];
-  const ok = await confirm({
-    title: `「${label}」を${text.name}`,
-    message: [text.effect(label, headLabel(ctx)), STOP_NOTE, ...ctx.filesWarning()].join("\n\n"),
-    confirmLabel: text.name,
-  });
-  return ok && ({ action: kind, hashes: [hash] } as BodyOf<K>);
+  return askPick(ctx, kind, `「${label}」を${text.name}`, [text.effect(label, headLabel(ctx)), STOP_NOTE], [hash]);
 }
 
 /**
  * いくつか選んだコミットのチェリーピック・リバートの確かめ（commits は当てる順。件数と件名を並べる）。
  * 取りやめると、途中まで当てたものも含めて全部が元に戻る（git の --abort）
  */
-export async function confirmPickMany<K extends keyof typeof PICK_TEXT>(ctx: BranchActionContext, kind: K, commits: readonly Pick<GitCommit, "hash" | "subject">[]): Promise<BodyOf<K> | null> {
+export function confirmPickMany<K extends PickKind>(ctx: BranchActionContext, kind: K, commits: readonly Pick<GitCommit, "hash" | "subject">[]) {
   const text = PICK_TEXT[kind];
-  const ok = await confirm({
-    title: `${commits.length} 件のコミットを${text.name}`,
-    message: [text.effectMany(commits.length, headLabel(ctx)), commitListText(commits), `${STOP_NOTE}取りやめると、当てた分も含めて全部が元に戻ります。`, ...ctx.filesWarning()].join("\n\n"),
-    confirmLabel: text.name,
-  });
-  return ok && ({ action: kind, hashes: commits.map((c) => c.hash) } as BodyOf<K>);
+  const lines = [text.effectMany(commits.length, headLabel(ctx)), commitListText(commits), `${STOP_NOTE}取りやめると、当てた分も含めて全部が元に戻ります。`];
+  return askPick(ctx, kind, `${commits.length} 件のコミットを${text.name}`, lines, commits.map((c) => c.hash));
 }
 
 /**

@@ -47,7 +47,9 @@ test("当てる順: 表の並び（新しい順）にし、チェリーピック
 test("commitListText: 短い番号と件名を 1 行ずつ、多ければ残りの数", () => {
   const commits = ["1111111aaa", "2222222bbb", "3333333ccc"].map((hash, i) => ({ hash, subject: `件名 ${i}` }));
   assert.equal(commitListText(commits), "・1111111 件名 0\n・2222222 件名 1\n・3333333 件名 2");
-  assert.equal(commitListText(commits, 2), "・1111111 件名 0\n・2222222 件名 1\nほか 1 件");
+  assert.equal(commitListText(commits, 3, 2), "・1111111 件名 0\n・2222222 件名 1\nほか 1 件");
+  // 全部の数が並べた分より多ければ（コアが件名を 10 件までしか返さないとき）、残りを数で
+  assert.equal(commitListText(commits.slice(0, 1), 3), "・1111111 件名 0\nほか 2 件");
 });
 
 test("joinPatches: 空行で区切ってつなげ、全体が上限を超えたら null", () => {

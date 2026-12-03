@@ -1,15 +1,14 @@
 import "./HistoryMain.css";
-import { X } from "lucide-react";
 import { useRef, type MouseEvent } from "react";
 import type { GitCommit } from "@shared/git/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { storage } from "@/features/git/ui/storage";
 import { usePageFind } from "@/foundation/ui/kit/usePageFind";
 import { CommitTable } from "./CommitTable";
 import { CommitView } from "./CommitView";
 import { CompareView } from "./CompareView";
+import { HistoryBand } from "./HistoryBand";
 import type { HistoryDetail } from "./useHistoryDetail";
 import { laneColor } from "./laneColors";
 import type { GitLogController } from "./useGitLog";
@@ -73,13 +72,7 @@ export function HistoryMain({
     <div className={cx("history-main", split.resizing && "resizing")}>
       <div ref={splitPaneRef} className="history-table" style={{ flexBasis: `${split.size}%` }}>
         {detail.fileFilter !== null && (
-          <header className="commit-line bar">
-            <span className="history-band-label">ファイル:</span>
-            <span className="commit-line-subject" title={detail.fileFilter}>
-              {detail.fileFilter}
-            </span>
-            <IconButton icon={X} label="ファイルの絞り込みを外す" iconSize={14} onClick={detail.clearFilter} />
-          </header>
+          <HistoryBand label="ファイル:" text={detail.fileFilter} closeLabel="ファイルの絞り込みを外す" onClose={detail.clearFilter} />
         )}
         <div className="history-table-scroll">
           <CommitTable log={log} primary={commit?.hash} selected={selected} onClick={onRowClick} onRefMenu={onRefMenu} onCommitMenu={onRowMenu} />

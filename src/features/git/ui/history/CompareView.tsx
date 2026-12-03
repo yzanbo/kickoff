@@ -1,17 +1,15 @@
-import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { GitFileChange } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { workdirInput } from "@/foundation/ui/api/workdir";
-import { DiffView } from "@/features/git/ui/DiffView";
 import { gitApi } from "@/features/git/ui/api";
 import { CommitFilesPane } from "./CommitFilesPane";
 import { compareTitle, pickDetailFile, type CompareTarget } from "./commitDetailModel";
-import { CommitFileAtView, DetailViewToggle } from "./CommitFileAtView";
+import { DetailFileView } from "./DetailFileView";
+import { HistoryBand } from "./HistoryBand";
 import type { HistoryDetail } from "./useHistoryDetail";
 
 /**
@@ -51,21 +49,10 @@ export function CompareView({
 
   return (
     <div className="commit-view">
-      <header className="commit-line bar">
-        <span className="history-band-label">比べる</span>
-        <span className="commit-line-subject" title={compareTitle(compare)}>
-          {compareTitle(compare)}
-        </span>
-        <IconButton icon={X} label="比べるのをやめる" iconSize={14} onClick={onClose} />
-      </header>
+      <HistoryBand label="比べる" text={compareTitle(compare)} closeLabel="比べるのをやめる" onClose={onClose} />
       <ErrorText message={errorText(loaded.error)} className="code-search-message" />
       <CommitFilesPane files={files} file={file} onSelect={setFile} emptyText="違うファイルはありません。">
-        {file &&
-          (to && view.view === "file" ? (
-            <CommitFileAtView projectId={projectId} hash={to} file={file} view={view.view} onViewChange={view.setView} />
-          ) : (
-            <DiffView projectId={projectId} file={file} staged={false} version={live} compare={{ from, to }} headerExtra={to && <DetailViewToggle value={view.view} onChange={view.setView} />} />
-          ))}
+        {file && <DetailFileView projectId={projectId} file={file} view={view} fileAt={to} diff={{ compare: { from, to }, version: live }} />}
       </CommitFilesPane>
     </div>
   );

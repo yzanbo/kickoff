@@ -18,14 +18,18 @@ export function useHistoryDetail(projectId: number) {
   const [filtered, setFiltered] = useState<{ projectId: number; path: string } | null>(null);
   const [view, setView] = useState<CommitDetailView>("diff");
   const [focus, setFocus] = useState<FileFocus | null>(null);
+  /** 比べる表示を閉じて、そのコミットの詳細でそのファイルを出す（右クリックの近道・AI の open_commit） */
+  const focusOn = (hash: string, path: string) => {
+    setCompared(null);
+    setFocus({ hash, path });
+  };
   return {
     /** 表を絞っているファイル（ファイルの履歴。絞っていなければ null） */
     fileFilter: filtered?.projectId === projectId ? filtered.path : null,
     /** ファイルの右クリックの「このファイルの履歴」（表をそのファイルを変えたコミットだけにし、詳細はそのファイルを出す） */
     showHistory: ({ commit, file }: CommitFileTarget) => {
-      setCompared(null);
       setFiltered({ projectId, path: file.path });
-      setFocus({ hash: commit.hash, path: file.path });
+      focusOn(commit.hash, file.path);
     },
     /** 絞り込みを外して、すべてのコミットに戻る */
     clearFilter: () => setFiltered(null),
@@ -40,15 +44,13 @@ export function useHistoryDetail(projectId: number) {
     focus,
     /** そのコミットの詳細でそのファイルの差分を出す（AI の open_commit） */
     focusFile: (hash: string, path: string) => {
-      setCompared(null);
       setView("diff");
-      setFocus({ hash, path });
+      focusOn(hash, path);
     },
     /** ファイルの右クリックの「このコミットのときの中身を見る」（そのファイルを選んで「ファイル全体」にする） */
     showContent: ({ commit, file }: CommitFileTarget) => {
-      setCompared(null);
       setView("file");
-      setFocus({ hash: commit.hash, path: file.path });
+      focusOn(commit.hash, file.path);
     },
   };
 }

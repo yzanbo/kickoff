@@ -2,8 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import type { GitCommit } from "@shared/git/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
-import { workdirInput } from "@/foundation/ui/api/workdir";
-import { gitApi } from "@/features/git/ui/api";
+import { commitInput, gitApi } from "@/features/git/ui/api";
 import type { GitLogController } from "./useGitLog";
 import type { HistoryDetail } from "./useHistoryDetail";
 import { openCommitStep, type OpenCommitRequest } from "./openCommitModel";
@@ -34,8 +33,7 @@ export function useOpenCommitRequest(
     setPending(null);
     if (want.path) detail.focusFile(want.hash, want.path);
     if (step.kind === "row") return selectOne(step.commit);
-    const input = workdirInput(target);
-    void gitApi("GET /api/projects/:projectId/git/commits/:hash", { params: { ...input.params, hash: want.hash }, query: input.query }).then(selectOne, reportFailure("コミットを開けませんでした"));
+    void gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(target, want.hash)).then(selectOne, reportFailure("コミットを開けませんでした"));
   });
   useEffect(() => {
     if (pending) apply(pending);

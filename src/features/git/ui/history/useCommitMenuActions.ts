@@ -5,7 +5,7 @@ import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import type { GitStatusController } from "@/features/git/ui/useGitStatus";
-import { gitApi } from "@/features/git/ui/api";
+import { commitInput, gitApi } from "@/features/git/ui/api";
 import type { BranchActions } from "./useBranchActions";
 import type { PreparedBranchAction } from "./branchActionUi";
 import type { GitLogController } from "./useGitLog";
@@ -46,10 +46,6 @@ export function useCommitMenuActions({
   const github = useProjectGitHub(projectId);
   const status = git.status?.repo ? git.status : undefined;
   const state: CommitMenuState = { current: branch.current, operation: status?.operation ?? null, refs: log.refs };
-  const commitInput = <Q extends object>(hash: string, query?: Q) => {
-    const input = workdirInput(target, query);
-    return { params: { ...input.params, hash }, query: input.query };
-  };
   /** コミットを相手にした表の操作（相手の見せ方は短い番号） */
   const performOn = (kind: PreparedBranchAction) => (hash: string) => void branch.perform(kind, hash, shortHash(hash));
 
@@ -73,13 +69,13 @@ export function useCommitMenuActions({
     copy,
     /** メッセージ全体（件名と本文。表の行には本文がないので読みに行く） */
     copyMessage: async (commit: GitCommit) => {
-      const detail = await gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(commit.hash)).catch(reportFailure("メッセージを読めませんでした"));
+      const detail = await gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(target, commit.hash)).catch(reportFailure("メッセージを読めませんでした"));
       if (detail) copy(detail.body);
     },
     /** パッチ（file を渡せばそのファイルの差分だけ） */
     copyPatch: async (hash: string, file?: GitFileChange) => {
       const query = file ? { path: file.path, ...(file.old_path ? { old: file.old_path } : {}) } : {};
-      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(hash, query)).catch(reportFailure("パッチをコピーできませんでした"));
+      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(target, hash, query)).catch(reportFailure("パッチをコピーできませんでした"));
       if (got) copy(got.patch);
     },
     /** いくつか選んだコミット（newestFirst は表の並び）のチェリーピック・リバート（古い順・新しい順に当てる。確かめに件数と件名を並べる） */
@@ -91,7 +87,7 @@ export function useCommitMenuActions({
       const patches: string[] = [];
       let total = 0;
       for (const c of applyOrder("cherry_pick", newestFirst)) {
-        const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(c.hash)).catch(reportFailure("パッチをコピーできませんでした"));
+        const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(target, c.hash)).catch(reportFailure("パッチをコピーできませんでした"));
         if (!got) return;
         patches.push(got.patch);
         // 上限を超えたら残りは読まない（つなげても断るため）
@@ -110,7 +106,7 @@ export function useCommitMenuActions({
       const current = branch.current;
       if (!current) return;
       const got = await Promise.all([
-        gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(commit.hash)),
+        gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(target, commit.hash)),
         branch.ctx.forcePushPreview(current, true),
       ]).catch(reportFailure("メッセージを読めませんでした"));
       if (!got) return;
@@ -123,7 +119,7 @@ export function useCommitMenuActions({
     },
     /** 含まれているブランチ・リモートのブランチ・タグを並べたダイアログ */
     showContains: async (commit: GitCommit) => {
-      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/contains", commitInput(commit.hash)).catch(reportFailure("調べられませんでした"));
+      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/contains", commitInput(target, commit.hash)).catch(reportFailure("調べられませんでした"));
       if (got) await alert(`「${shortHash(commit.hash)}」を含むブランチ・タグ`, containsText(got));
     },
     /** 作業場所にいまファイルがあるか（失敗は無いことにする = 開く・外のアプリの項目を出さない） */

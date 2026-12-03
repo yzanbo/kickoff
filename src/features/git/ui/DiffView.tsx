@@ -11,7 +11,7 @@ import { SPLIT_MIN_WIDTH, SplitDiff, UnifiedDiff } from "@/foundation/ui/diff/Di
 import { useDiffHighlight } from "@/foundation/ui/diff/useDiffHighlight";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
-import { gitApi } from "./api";
+import { commitInput, gitApi } from "./api";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import { cx } from "@/foundation/ui/lib/cx";
 
@@ -54,7 +54,7 @@ export function useFileDiff({
     (compare
       ? gitApi("GET /api/projects/:projectId/git/compare/diff", workdirInput(target, { from: compare.from, ...(compare.to ? { to: compare.to } : {}), path: file.path, old: file.old_path }))
       : commit
-      ? gitApi("GET /api/projects/:projectId/git/commits/:hash/diff", { params: { ...workdirInput(target).params, hash: commit }, query: workdirInput(target, { path: file.path, old: file.old_path }).query })
+      ? gitApi("GET /api/projects/:projectId/git/commits/:hash/diff", commitInput(target, commit, { path: file.path, old: file.old_path }))
       : gitApi("GET /api/projects/:projectId/git/diff", workdirInput(target, { path: file.path, old: file.old_path, staged }))
     ).then(
       (diff) => (onLoad?.(diff), diff),

@@ -59,10 +59,13 @@ export function applyOrder<C>(kind: "cherry_pick" | "revert", newestFirst: reado
   return kind === "cherry_pick" ? [...newestFirst].reverse() : [...newestFirst];
 }
 
-/** 確かめの窓に並べるコミット（短い番号と件名を 1 行ずつ。多ければ max 件まで） */
-export function commitListText(commits: readonly Pick<GitCommit, "hash" | "subject">[], max = 10): string {
+/**
+ * 確かめの窓に並べるコミット（短い番号と件名を 1 行ずつ。多ければ max 件まで）。並べきれない分は「ほか n 件」で、
+ * total は全部の数（コアが数だけ数えて件名は 10 件まで返す、強制プッシュ・リセットで消えるコミットのとき）
+ */
+export function commitListText(commits: readonly Pick<GitCommit, "hash" | "subject">[], total = commits.length, max = 10): string {
   const shown = commits.slice(0, max).map((c) => `・${shortHash(c.hash)} ${c.subject}`);
-  if (commits.length > max) shown.push(`ほか ${commits.length - max} 件`);
+  if (total > shown.length) shown.push(`ほか ${total - shown.length} 件`);
   return shown.join("\n");
 }
 
