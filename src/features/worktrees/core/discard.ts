@@ -6,6 +6,7 @@ import path from "node:path";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
 import { Invalid, NotFound } from "@/foundation/core/errors";
+import { ratioProgress } from "@/foundation/core/files/copyTree";
 import { movePath } from "@/foundation/core/files/folderFiles";
 import { git } from "@/foundation/core/workplace/git";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
@@ -72,7 +73,7 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
     return item;
   } catch (e) {
     // 戻せなければ、中身を失わないようゴミ箱の件（と控え）のまま残す
-    if (await putBack(trashBin, item).then(() => true, () => false)) {
+    if (await storedWorktree(trashBin, item).then((parts) => putBack(parts)).then(() => true, () => false)) {
       await dropTrashRefs(plan.repo, item.id);
       await fs.rm(path.join(trashBin.placeOf(item), item.id), { recursive: true, force: true });
       trashBin.items.remove(item.id);
@@ -82,19 +83,31 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
   }
 }
 
+/** ゴミ箱の件のワークツリーのフォルダと git の管理フォルダの、置き場所（stored）と元の場所（origin） */
+interface StoredWorktree {
+  stored: string;
+  origin: string;
+  admin: { stored: string; origin: string };
+}
+
+/** ゴミ箱の件のフォルダと git の管理フォルダの場所（フォルダごと入れた件だけ。見つからなければ 404） */
+export async function storedWorktree(trashBin: TrashApi, item: StoredTrashItem): Promise<StoredWorktree> {
+  const stored = await trashBin.storedOf(item);
+  const [admin] = stored.companions;
+  if (!stored.item || !item.origin || !admin) throw new NotFound("ゴミ箱の中にワークツリーのフォルダが見つかりません");
+  return { stored: stored.item, origin: item.origin, admin };
+}
+
 /**
  * ゴミ箱の件のフォルダと git の管理フォルダを元の場所へ移す（管理フォルダ → フォルダの順。フォルダを移せなければ管理フォルダもゴミ箱へ戻して投げる）。
  * 同じディスクなら名前の変更、違うディスク（外付けへ戻す）なら写す（onProgress でフォルダを写した割合 0〜1 を知らせる）。元の場所が空いているかは呼ぶ側が確かめる
  */
-export async function putBack(trashBin: TrashApi, item: StoredTrashItem, onProgress?: (ratio: number) => void): Promise<void> {
-  const stored = await trashBin.storedOf(item);
-  const [admin] = stored.companions;
-  if (!stored.item || !item.origin || !admin) throw new NotFound("ゴミ箱の中にワークツリーのフォルダが見つかりません");
+export async function putBack({ stored, origin, admin }: StoredWorktree, onProgress?: (ratio: number) => void): Promise<void> {
   await fs.mkdir(path.dirname(admin.origin), { recursive: true });
   await movePath(admin.stored, admin.origin);
   try {
-    await fs.mkdir(path.dirname(item.origin), { recursive: true });
-    await movePath(stored.item, item.origin, onProgress ? { onProgress: (copied, total) => onProgress(total > 0 ? copied / total : 1) } : {});
+    await fs.mkdir(path.dirname(origin), { recursive: true });
+    await movePath(stored, origin, onProgress ? { onProgress: ratioProgress(onProgress) } : {});
   } catch (e) {
     await movePath(admin.origin, admin.stored).catch(() => {});
     throw e;

@@ -5,6 +5,9 @@ import path from "node:path";
 /** 写した量（バイト。total は写し始める前に数えたファイルの大きさの合計） */
 export type CopyProgress = (copied: number, total: number) => void;
 
+/** 写した量を割合 0〜1 にして渡す（中が空なら 1） */
+export const ratioProgress = (report: (ratio: number) => void): CopyProgress => (copied, total) => report(total > 0 ? copied / total : 1);
+
 /** 中のファイルの大きさの合計（シンボリックリンクはたどらない） */
 async function sizeOf(abs: string): Promise<number> {
   const st = await fs.lstat(abs);

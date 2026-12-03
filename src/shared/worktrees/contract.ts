@@ -4,7 +4,7 @@
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { BranchSuggestBody, BranchSuggestions, WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import type { WorktreeCleanups } from "./cleanup";
+import type { WorktreeCleanupStatus } from "./cleanup";
 import type { WorktreeEnvSetupBody, WorktreeEnvSetupResult } from "./envTypes";
 import type { AllChanges } from "./types";
 
@@ -48,7 +48,7 @@ export const worktreesContract = {
 /** 後片付け（消したあと裏で続ける段）の取り決め。受け口は src/features/worktrees/core/routes/cleanups.ts */
 export const worktreeCleanupsContract = {
   /** 動いている後片付けと、前の終了で打ち切ってできなかった後片付け（画面が起動したときに読んで知らせる） */
-  "GET /api/worktree-cleanups": route<never, WorktreeCleanups>(),
+  "GET /api/worktree-cleanups": route<never, WorktreeCleanupStatus>(),
   /** できなかった後片付けを知らせ終えた（一覧から外す） */
   "DELETE /api/worktree-cleanups/leftovers/:leftoverId": empty(),
 } as const satisfies Contract;

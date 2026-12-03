@@ -46,7 +46,7 @@ export interface WorktreesDeps {
   /** compose の口と待っているソケット（実行環境・後始末） */
   docker: Pick<DockerApi, "compose" | "portProbe">;
   /** 作業中か・送信待ち・作業場所を移す・実行に足すもの（PORT）を登録する */
-  chat: { runner: ChatRunPort; store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "trash">; addTurnContributor(c: TurnContributor): void };
+  chat: { runner: ChatRunPort; store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; addTurnContributor(c: TurnContributor): void };
   /** 片付けたワークツリーのチャットを本体へ移す */
   workplaceMove: Pick<WorkplaceMoveApi, "move">;
 }
@@ -74,7 +74,7 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChan
 export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<WorktreesApi> {
   // ワークツリーの実行環境（ワークツリーを作ったときにポートの帯と組の名前を割り当てる）
   const stores = createWorktreeStores(k.db);
-  const { projects, chats, events, trash } = deps.chat.store;
+  const { projects, chats, events } = deps.chat.store;
   const envs = new WorktreeEnvService(stores, deps.docker);
   // ブランチを替えた・ワークツリーを足した消したら、一覧の覚えを捨ててから知らせる（画面が取り直す）
   const headWatch = new HeadWatch((project_id) => {
@@ -99,7 +99,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   const terminals = () => terminalPort;
   const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }) });
   const remover = new WorktreeRemover({
-    store: { ...stores, projects, chats, trash },
+    store: { ...stores, projects, chats },
     runner: deps.chat.runner,
     moveWorkplace: deps.workplaceMove.move,
     envs,

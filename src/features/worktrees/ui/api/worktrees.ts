@@ -2,7 +2,7 @@ import type { BranchSuggestions, WorktreePrNotice, WorktreeRemovalInfo } from "@
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { WorktreeEnvSetupResult } from "@shared/worktrees/envTypes";
 import type { WorktreeRemoveResult } from "@shared/worktrees/contract";
-import type { WorktreeCleanups } from "@shared/worktrees/cleanup";
+import type { WorktreeCleanupStatus } from "@shared/worktrees/cleanup";
 import type { AllChanges } from "@shared/worktrees/types";
 import { request, withQuery } from "@/foundation/ui/api/http";
 
@@ -32,7 +32,7 @@ export const worktreesApi = {
       window_id: windowId,
     }),
   /** 動いている後片付けと、前の終了で打ち切ってできなかった後片付け（コアの routes/cleanups.ts） */
-  worktreeCleanups: () => request<WorktreeCleanups>("GET", "/api/worktree-cleanups"),
+  worktreeCleanups: () => request<WorktreeCleanupStatus>("GET", "/api/worktree-cleanups"),
   /** できなかった後片付けを知らせ終えた */
   dismissCleanupLeftover: (leftoverId: string) => request<void>("DELETE", `/api/worktree-cleanups/leftovers/${encodeURIComponent(leftoverId)}`),
   /** ［AI で整える］: 覚えのないワークツリー（Kickoff の外で作ったものなど）なら手順を流し、そのワークツリーで「実行環境を整える（ブランチ）」のチャットを始める */

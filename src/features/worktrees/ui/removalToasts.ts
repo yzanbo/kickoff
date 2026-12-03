@@ -68,12 +68,13 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
     receive(e: WorktreeCleanupEvent) {
       const key = keyOf(e.project_id, e.path);
       const entry = entries.get(key);
-      const view = cleanupView(e, entry?.name ?? cleanupName(e.branch, e.path));
+      const name = entry?.name ?? cleanupName(e.branch, e.path);
+      const view = cleanupView(e, name);
       if (view.kind === "busy") {
         if (entry) {
           entry.phase = "cleanup";
           entry.toast.update(view.text);
-        } else entries.set(key, { toast: deps.progress(view.text), name: cleanupName(e.branch, e.path), phase: "cleanup" });
+        } else entries.set(key, { toast: deps.progress(view.text), name, phase: "cleanup" });
         return;
       }
       entries.delete(key);

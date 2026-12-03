@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { TrashApi } from "@/features/trash/core/index";
-import { copyTree } from "@/foundation/core/files/copyTree";
+import { copyTree, ratioProgress } from "@/foundation/core/files/copyTree";
 
 /** 写している途中の入れ物の名前の後ろ（ゴミ箱の ID の形でなくなるので、ゴミ箱の取り込みが拾わない） */
 const PARTIAL_SUFFIX = ".copying";
@@ -32,7 +32,7 @@ export async function copyIntoTrash(trashBin: TrashApi, id: string, progress: (r
   await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.rm(partial, { recursive: true, force: true });
   await fs.rm(dest, { recursive: true, force: true });
-  await copyTree(source, partial, (copied, total) => progress(total > 0 ? copied / total : 1));
+  await copyTree(source, partial, ratioProgress(progress));
   await fs.rename(partial, dest);
   trashBin.items.setDetails(id, { ...details, place: null });
   // 写し終えたあとの消し残しは中身を失わないので、失敗しても後片付けは済んだことにする

@@ -1,6 +1,6 @@
-// worktrees が拡張点に出すもの（app/renderer/registry.ts が入れる）: ワークツリーを読む・作る口・下の帯のブランチ・作業場所の飾り（ワークツリーの実行環境・帯・作る / 消す）・ゴミ箱の控えの行・
+// worktrees が拡張点に出すもの（app/renderer/registry.ts が入れる）: ワークツリーを読む・作る口・下の帯のブランチ・作業場所の飾り（ワークツリーの実行環境・帯・作る / 消す）・ゴミ箱の消したワークツリーの行・
 // 後片付けの知らせの受け手・左のサイドバーの「全変更」
-import { footerItems } from "@/foundation/ui/shell/points";
+import { appHosts, footerItems } from "@/foundation/ui/shell/points";
 import { workplaceDecor } from "@/foundation/ui/workplace/workplaceDecor";
 import { worktreeSources } from "@/foundation/ui/workplace/worktreesStore";
 import { worktreesApi } from "./api/worktrees";
@@ -12,7 +12,6 @@ import { allViewContributions } from "@/features/projects/ui";
 import { allChangesView } from "./allChanges/allChangesView";
 import { allChangesUserView } from "./allChanges/allChangesUserView";
 import { userViewAllViews } from "@/features/userView/ui";
-import { appHosts } from "@/foundation/ui/shell/points";
 import { worktreeCleanupHost } from "./cleanupNotices";
 
 const source = {

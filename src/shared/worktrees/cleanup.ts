@@ -63,7 +63,7 @@ export interface WorktreeCleanupLeftover {
 }
 
 /** 後片付けの様子（GET /api/worktree-cleanups。動いているものと、前の終了で打ち切ってできなかったもの） */
-export interface WorktreeCleanups {
+export interface WorktreeCleanupStatus {
   running: WorktreeCleanupJob[];
   leftovers: WorktreeCleanupLeftover[];
 }

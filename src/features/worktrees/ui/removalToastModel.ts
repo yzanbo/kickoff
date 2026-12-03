@@ -11,14 +11,17 @@ export const removingText = (name: string) => `ワークツリー「${name}」�
 /** 後片付けがなく、すぐの段で済んだ */
 export const removedText = (name: string) => `ワークツリー「${name}」を消しました`;
 
+/** 割合 0〜1 の表記（「（40%）」。切り捨てるので、写し終える前に 100% と出さない） */
+const percentText = (ratio: number) => `（${Math.floor(ratio * 100)}%）`;
+
 /** 後片付けの間（外付けのディスクから写す段だけ、写した割合を出す） */
 export function cleanupBusyText(name: string, step: WorktreeCleanupStep | null, progress: number | null): string {
   if (step !== "trash_copy") return `ワークツリー「${name}」の後片付けをしています…`;
-  return `ワークツリー「${name}」をゴミ箱へ移しています…${progress === null ? "" : `（${Math.floor(progress * 100)}%）`}`;
+  return `ワークツリー「${name}」をゴミ箱へ移しています…${progress === null ? "" : percentText(progress)}`;
 }
 
 /** ゴミ箱から外付けのディスクへ写し直している間 */
-export const restoreText = (label: string, progress: number) => `「${label}」をゴミ箱から戻しています…（${Math.floor(progress * 100)}%）`;
+export const restoreText = (label: string, progress: number) => `「${label}」をゴミ箱から戻しています…${percentText(progress)}`;
 
 /** 失敗した段ごとのダイアログの見出し（1 つだけ失敗したとき） */
 const FAILED_TITLES: Record<WorktreeCleanupStep, string> = {

@@ -12,7 +12,7 @@ import { hasRef } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { applySnapshot, dropTrashRefs, trashRef } from "./backup";
 import { byPercent, type WorktreeCleanups } from "./cleanup";
-import { putBack } from "./discard";
+import { putBack, storedWorktree } from "./discard";
 import type { WorktreeEvents } from "./events";
 import type { WorktreeService } from "./service";
 import { partialCopyOf } from "./trashCopy";
@@ -43,17 +43,15 @@ async function recreateBranch(repo: string, item: StoredTrashItem, details: Work
  * ブランチを消していたら作り直してから、管理フォルダとフォルダを元の場所へ移す（索引・無視しているファイルまで消す前と同じになる）
  */
 async function restoreFolder(trashBin: TrashApi, repo: string, item: StoredTrashItem, details: WorktreeTrashDetails, onProgress: (ratio: number) => void): Promise<void> {
-  const stored = await trashBin.storedOf(item);
-  const [admin] = stored.companions;
-  if (!item.origin || !stored.item || !admin) throw new NotFound("ゴミ箱の中にワークツリーのフォルダが見つかりません");
-  if (await exists(item.origin)) throw new Conflict(`元の場所に別のフォルダがあります: ${item.origin}`);
-  if (await exists(admin.origin)) throw new Conflict(`git の管理フォルダの名前（${path.basename(admin.origin)}）を別のワークツリーが使っています`);
+  const parts = await storedWorktree(trashBin, item);
+  if (await exists(parts.origin)) throw new Conflict(`元の場所に別のフォルダがあります: ${parts.origin}`);
+  if (await exists(parts.admin.origin)) throw new Conflict(`git の管理フォルダの名前（${path.basename(parts.admin.origin)}）を別のワークツリーが使っています`);
   const branch = details.branch;
   const holder = branch ? (await listWorktrees(repo, { fresh: true })).find((w) => w.branch === branch) : undefined;
   if (holder) throw new Conflict(`ブランチ ${branch} を別の作業場所（${holder.root}）が取り出しています`);
   const created = branch ? await recreateBranch(repo, item, { ...details, branch }) : false;
   try {
-    await putBack(trashBin, item, onProgress);
+    await putBack(parts, onProgress);
   } catch (e) {
     if (created) await git(repo).maybe(["branch", "-D", branch!]);
     throw e;

@@ -62,7 +62,7 @@ export interface FinishResult {
 }
 
 export interface WorktreeRemoverDeps {
-  store: Pick<WorktreeStores, "worktreeEnvs"> & Pick<ChatStoreDeps, "projects" | "chats" | "trash">;
+  store: Pick<WorktreeStores, "worktreeEnvs"> & Pick<ChatStoreDeps, "projects" | "chats">;
   runner: ChatRunPort;
   moveWorkplace: WorkplaceMoveApi["move"];
   envs: WorktreeEnvService;
@@ -118,7 +118,7 @@ export class WorktreeRemover {
     try {
       await saveBranchRef(project.repo_path, item.id, tip);
     } catch (e) {
-      this.deps.store.trash.remove(item.id);
+      this.deps.trashBin.items.remove(item.id);
       throw e;
     }
     return item.id;
@@ -127,7 +127,7 @@ export class WorktreeRemover {
   /** 控えの記録を取り消す（消せなかったとき） */
   private async dropRecord(repo: string, trashId: string): Promise<void> {
     await dropTrashRefs(repo, trashId);
-    this.deps.store.trash.remove(trashId);
+    this.deps.trashBin.items.remove(trashId);
   }
 
   /**

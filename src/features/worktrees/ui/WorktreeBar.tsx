@@ -36,6 +36,8 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
   const git = useGitStatus(target);
   const env = useWorktreeEnv(projectId, worktree);
   const status = git.status?.repo ? git.status : undefined;
+  // 確認・トースト・ダイアログで呼ぶ名前（ブランチ。ブランチのないワークツリーはフォルダの名前）
+  const label = status?.branch ?? baseName(worktree);
 
   // PR の状態は GitHub に聞くので、開いたとき・ウィンドウに戻ったとき・押したときだけ取り直す（null は PR がまだない）
   const pr = useQuery<PullRequestInfo | null>(
@@ -82,7 +84,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
     if (!answer) return;
     // 片付け = ブランチも消す「消す」（コミットしていない変更は、上で知らせたうえで消すので force で消す）。本体を最新にするのはコアの後片付けで、
     // 確認はすぐ閉じ、進み具合と失敗（本体を最新にできなかったなど）はトーストとダイアログが出す。消せたら作業場所を本体に戻す
-    const removed = await removeWorktreeInBackground(projectId, worktree, status?.branch ?? baseName(worktree), {
+    const removed = await removeWorktreeInBackground(projectId, worktree, label, {
       force: (info?.changes ?? 0) > 0,
       deleteBranch: true,
       ...read(answer.checked),
@@ -102,7 +104,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
 
   // ワークツリーを消す（変更・プッシュしていないコミットを知らせ、ブランチも消すかを選んでもらう。消している間はトーストが見せるので、ここでは待たない）
   const remove = async () => {
-    if (await confirmRemoveWorktree(projectId, { path: worktree, branch: status?.branch ?? null }, status?.branch ?? baseName(worktree))) onFinished();
+    if (await confirmRemoveWorktree(projectId, { path: worktree, branch: status?.branch ?? null }, label)) onFinished();
   };
 
   if (!status) return null;
