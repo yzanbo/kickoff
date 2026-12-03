@@ -9,6 +9,7 @@ import type { TrashApi } from "@/features/trash/core/index";
 import { projectRoutes } from "./routes";
 import { changeOwnedProjectFolder, type NoteFolderName, type ProjectHooks, type ProjectsCtx, type ProjectTrashChoice } from "./service";
 import { createProjectStore, type ProjectStore } from "./db/projects";
+import { createProjectIconStore } from "./db/projectIcons";
 
 export type { ProjectStore } from "./db/projects";
 export { hasGitWorkplace } from "./gitWorkplace";
@@ -82,6 +83,6 @@ export function createProjects(k: Kernel, deps: ProjectsDeps): CoreFeature<Proje
       onTrashed: (fn) => void trashed.push(fn),
       addTrashChoice: (choice) => void trashChoices.push(choice),
     },
-    routes: [projectRoutes(ctx, param)],
+    routes: [projectRoutes(ctx, createProjectIconStore(k.db), param)],
   };
 }

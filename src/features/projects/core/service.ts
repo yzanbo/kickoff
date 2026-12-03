@@ -12,6 +12,7 @@ import { expandHome, realPathLoose, realPathOrSelf } from "@/foundation/core/sys
 import { worktreeMoves } from "@/foundation/core/workplace/worktrees";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "./db/projects";
+import { requireIconPatchUsable } from "./icon";
 import { trashedProjectAt, trashProject } from "./trash";
 import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspace, toFolderName } from "./workspace";
 
@@ -140,6 +141,7 @@ export async function importProject(ctx: ProjectsCtx, input: Defaulted<ImportPro
 /** 書いた項目だけ変える（参照資料はパスを調べ、アーカイブは時刻にする）。変えた項目は上の機能に知らせる */
 export function updateProject(ctx: ProjectsCtx, project: Project, input: ProjectPatch): Project {
   requirePatchable(project, input);
+  requireIconPatchUsable(project, input);
   const { reference_paths, archived, ...patch } = input;
   const updated = ctx.projects.update(project.id, {
     ...patch,
