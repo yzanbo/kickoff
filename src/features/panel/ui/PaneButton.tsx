@@ -7,7 +7,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
 
 interface PaneButtonProps {
-  /** 欄の呼び名（「右サイドバー」「サイドバー」。ボタンとメニューの文言に入れる） */
+  /** 欄の呼び名（「ツールパネル」「サイドバー」。ボタンとメニューの文言に入れる） */
   name: string;
   open: boolean;
   /** 欄を別ウィンドウへ移している間（開閉も別ウィンドウも、そのウィンドウを前に出す） */

@@ -4,7 +4,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useCommandKeys } from "@/foundation/ui/commands";
 import type { ProjectHeaderMode } from "@/features/projects/ui/page/headerMode";
-import { RightSidebarButton } from "@/features/projects/ui/rightSidebar/RightSidebarButton";
+import { ToolPanelButton } from "@/features/projects/ui/toolPanel/ToolPanelButton";
 
 interface Toggle {
   open: boolean;
@@ -13,13 +13,13 @@ interface Toggle {
 
 /**
  * 画面の右上の、レイアウトの開閉（VS Code の右上と同じ）: 左のサイドバー（⌘B）・下のパネル（ターミナル。⌃` / ⌘J）・
- * 右サイドバー = チャット欄（ブラウザと、右端のアイコンの列で切り替えるプロジェクトの画面。⌥⌘B。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの。プロジェクトが 1 つもなければ出さない）。出せないものは渡さない。
+ * ツールパネル（ブラウザと、ツールバーで切り替えるプロジェクトの画面。⌥⌘B。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの。プロジェクトが 1 つもなければ出さない）。出せないものは渡さない。
  * アイコンは、サイドバー・フッター・右の欄の閉じる / 開くボタンと同じ向きのもの（開いていれば閉じる向き、閉じていれば開く向き）。
- * 右サイドバーは ▾ で別ウィンドウ・押したときの既定の動きも選べるボタン（RightSidebarButton）。
+ * ツールパネルは ▾ で別ウィンドウ・押したときの既定の動きも選べるボタン（ToolPanelButton）。
  * プロジェクトの画面では、見出しの行の出し方（reveal）に合わせる: 寄せたときだけ表示なら見出しと一緒に出し入れする（.layout-toggles.auto-hide）
  */
-export function LayoutToggles({ sidebar, bottom, chat, reveal = "show" }: { sidebar: Toggle; bottom?: Toggle; chat?: Toggle & { inWindow: boolean }; reveal?: ProjectHeaderMode }) {
-  const keys = { sidebar: useCommandKeys("sidebar.toggle"), bottom: useCommandKeys("terminal.toggleBottom", { all: true }), chat: useCommandKeys("projects.toggleRightSidebar") };
+export function LayoutToggles({ sidebar, bottom, toolPanel, reveal = "show" }: { sidebar: Toggle; bottom?: Toggle; toolPanel?: Toggle & { inWindow: boolean }; reveal?: ProjectHeaderMode }) {
+  const keys = { sidebar: useCommandKeys("sidebar.toggle"), bottom: useCommandKeys("terminal.toggleBottom", { all: true }), toolPanel: useCommandKeys("projects.toggleToolPanel") };
   return (
     <div className={cx("layout-toggles", reveal === "hover" && "auto-hide")} role="group" aria-label="レイアウト">
       <IconButton
@@ -42,7 +42,7 @@ export function LayoutToggles({ sidebar, bottom, chat, reveal = "show" }: { side
           onClick={bottom.onToggle}
         />
       )}
-      {chat && <RightSidebarButton open={chat.open} inWindow={chat.inWindow} keys={keys.chat} onToggle={chat.onToggle} />}
+      {toolPanel && <ToolPanelButton open={toolPanel.open} inWindow={toolPanel.inWindow} keys={keys.toolPanel} onToggle={toolPanel.onToggle} />}
     </div>
   );
 }

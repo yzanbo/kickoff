@@ -7,7 +7,7 @@ const TerminalPane = lazy(() => import("./TerminalPane"));
 
 export type TerminalTab = Extract<PanelTab, { kind: "terminal" }>;
 
-/** ターミナルのタブの中身（フッター）。⌘ を押しながら押した URL は、そのターミナルのプロジェクトの右サイドバーのブラウザで開く */
+/** ターミナルのタブの中身（フッター）。⌘ を押しながら押した URL は、そのターミナルのプロジェクトのツールパネルのブラウザで開く */
 export function TerminalPage({ tab: t, panel, visible, focused }: TabPageProps<TerminalTab>) {
   return (
     <Suspense fallback={<div className="page muted">読み込み中…</div>}>

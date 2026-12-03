@@ -13,7 +13,7 @@ export function loadCurrentProject(): number | undefined {
 /**
  * URL にプロジェクトがない画面（全プロジェクト）で使うプロジェクト: サイドバーで最後に選んでいたもの（共通も。もうなければ利用者のプロジェクトの先頭、
  * 1 つもなければ共通。共通も使えなければ undefined。決め方は fallbackTargetOf）。
- * ⌘N・全プロジェクトのボードの「新規」の作成先と、全プロジェクトの画面のチャット欄の持ち主（サイドバーで選び直すと描き直す）
+ * ⌘N・全プロジェクトのボードの「新規」の作成先と、全プロジェクトの画面のツールパネルの持ち主（サイドバーで選び直すと描き直す）
  */
 export function useFallbackProject(): number | undefined {
   const current = useSetting(storage.settings.currentProject)[0] || undefined;
@@ -36,7 +36,7 @@ export function saveCurrentProject(id: number) {
 
 /**
  * URL のプロジェクト（routeProjectId）。もうないとわかったもの（消した・URL の番号が違う）は、ないものとする
- * （チャット欄・下のパネル・下の帯に出さず、そのプロジェクトのワークツリー・グループなどを読みに行かない）
+ * （ツールパネル・下のパネル・下の帯に出さず、そのプロジェクトのワークツリー・グループなどを読みに行かない）
  */
 export function useExistingProject(id: number | null): number | undefined {
   const { missing } = useProjects();

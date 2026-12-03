@@ -9,7 +9,7 @@ import { emptyPanel, panelReducer, type PanelAction, type PanelState } from "./p
 /**
  * 欄のパネルの状態を、欄・画面ごと（panelKey）に覚えておく店。ボードとエディタなどのタブを切り替えると欄の部品は
  * 作り直されるので、戻ってきたときに元どおりにできるよう、部品ではなくここで持つ（原則アプリを閉じるまで）。
- * 右サイドバーのブラウザのタブ・配置・欄の開閉は localStorage にも残す（送る前の新しいチャットは composer の下書きの店が残し、chatPanel が restore で戻す）。
+ * ツールパネルのブラウザのタブ・配置・欄の開閉は localStorage にも残す（送る前の新しいチャットは composer の下書きの店が残し、chatPanel が restore で戻す）。
  * 種類と欄の決まりは作るときに受け取る（app/renderer の起動が panelTabs・panelSurfaces の項目を渡して 1 つ作り、installPanelStore で入れる。テストは自分の店を作る）
  */
 export interface PanelStore {
@@ -28,7 +28,7 @@ export interface PanelStore {
   kindOf(tab: TabBase): AnyTabKind;
   /** 欄の決まり（知らない欄なら undefined） */
   surfaceOf(id: PanelSurface): AnySurface | undefined;
-  /** プロジェクトを消したとき: タブを保存する欄（右サイドバー）の保存を消し、このウィンドウが持つそのプロジェクトの欄をタブの後始末をして捨てる */
+  /** プロジェクトを消したとき: タブを保存する欄（ツールパネル）の保存を消し、このウィンドウが持つそのプロジェクトの欄をタブの後始末をして捨てる */
   forgetProject(projectId: number): void;
   /**
    * 写しの店にする / やめる（サイドバーの別ウィンドウ。パネルはメインのウィンドウのものを写した値で読み = chatPanel の panelFollow.ts、自分では変えない。
@@ -93,14 +93,14 @@ export function createPanelStore({ kinds, surfaces }: { kinds: readonly AnyTabKi
     for (const listener of [...listeners]) listener();
   };
 
-  /** 開いているかを覚える欄（チャット欄）の、その画面の設定 */
+  /** 開いているかを覚える欄（ツールパネル）の、その画面の設定 */
   const openSettingOf = (key: string) => {
     const at = parsePanelKey(key);
     const setting = at && surfaceById.get(at.surface)?.openSetting;
     return setting && typeof at.scope === "number" ? setting(at.scope) : undefined;
   };
 
-  /** 欄の初めの状態（開いているかを覚える欄は覚えた値から。タブを保存する欄（右サイドバー）は保存したタブから） */
+  /** 欄の初めの状態（開いているかを覚える欄は覚えた値から。タブを保存する欄（ツールパネル）は保存したタブから） */
   const initialState = (key: string, tabs: readonly PanelTab[] = []): PanelState => {
     const setting = openSettingOf(key);
     const at = savedOf(key);
@@ -219,7 +219,7 @@ function store(): PanelStore {
 
 /**
  * サーバーの知らせで欄を片付ける（起動で 1 回。やめるときは返り値を呼ぶ）: 削除したチャットのタブ（そのチャットのサブエージェントのタブも）は、
- * どの欄でも閉じる（画面に出ていない欄も）。削除したプロジェクトの欄はタブの後始末をして捨て、右サイドバーのブラウザは保存からも外す
+ * どの欄でも閉じる（画面に出ていない欄も）。削除したプロジェクトの欄はタブの後始末をして捨て、ツールパネルのブラウザは保存からも外す
  */
 export function startPanelServerEvents(): () => void {
   return onServerEvent(["project_deleted", "chat_deleted"], (e) => {

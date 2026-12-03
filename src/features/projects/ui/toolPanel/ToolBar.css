@@ -1,10 +1,10 @@
 /*
- * 右サイドバーの右端のアイコンの列（SideRail.tsx。VS Code のアクティビティバーと同じ形）。アイコン・まとまり・つまみ・並べ替えの線・数もここ。
- * 画面の右端の 4 列目に、右サイドバーを閉じていても置く。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域のまま空け、アイコンはその下から。
- * 地は画面の地（--bg）。右サイドバーの中身とは境目の線だけで分ける
+ * ツールバー（ToolBar.tsx。VS Code のアクティビティバーと同じ形）。アイコン・まとまり・つまみ・並べ替えの線・数もここ。
+ * 画面の右端の 4 列目に、ツールパネルを閉じていても置く。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域のまま空け、アイコンはその下から。
+ * 地は画面の地（--bg）。ツールパネルの中身とは境目の線だけで分ける
  */
 @layer feature {
-  .side-rail {
+  .tool-bar {
     grid-column: 4;
     grid-row: 1;
     display: flex;
@@ -12,35 +12,35 @@
     align-items: center;
     justify-content: space-between;
     flex: none;
-    width: var(--side-rail-w, 35px);
+    width: var(--tool-bar-w, 35px);
     min-height: 0;
     padding: 44px 0 8px;
     overflow: hidden;
     /*
-     * 左の境目の線は引かない（右サイドバーの中身・チャットはそれぞれの囲いの線で分かれ、列は右上の開閉と同じ窓の枠の側。
-     * 幅の計算 --side-rail-w に含む左の 1px は透明のまま残す）
+     * 左の境目の線は引かない（ツールパネルの中身・チャットはそれぞれの囲いの線で分かれ、ツールバーは右上の開閉と同じ窓の枠の側。
+     * 幅の計算 --tool-bar-w に含む左の 1px は透明のまま残す）
      */
     border-left: 1px solid transparent;
     /*
-     * アイコンの左の空き（透明な 1px と、26px のアイコンを 34px の真ん中に置く 4px）の分だけ左の欄の余白に重ねる。右サイドバーを開いていても閉じていても、
-     * 左の囲い（右サイドバーかチャット）の線からアイコンまでが、その余白の --gutter になる。右端は動かさない（右上の開閉とそろえたまま）
+     * アイコンの左の空き（透明な 1px と、26px のアイコンを 34px の真ん中に置く 4px）の分だけ左の欄の余白に重ねる。ツールパネルを開いていても閉じていても、
+     * 左の囲い（ツールパネルかチャット）の線からアイコンまでが、その余白の --gutter になる。右端は動かさない（右上の開閉とそろえたまま）
      */
     margin-left: -5px;
     background: var(--bg);
     -webkit-app-region: drag;
   }
 
-  /* 縦 1 列の画面（幅 720px 以下）では置かない（右サイドバーも開かない）。別ウィンドウの中の列は、狭くても残す */
+  /* 縦 1 列の画面（幅 720px 以下）では置かない（ツールパネルも開かない）。別ウィンドウの中のツールバーは、狭くても残す */
 
   @media (max-width: 720px) {
-    .side-rail:not(.in-window) {
+    .tool-bar:not(.in-window) {
       display: none;
     }
   }
 
-  /* 右サイドバーの別ウィンドウの中では、ウィンドウの右端に縦に置く（上の帯の下から。横の並べ方は RightSidebar.css の別ウィンドウの節） */
+  /* ツールパネルの別ウィンドウの中では、ウィンドウの右端に縦に置く（上の帯の下から。横の並べ方は ToolPanel.css の別ウィンドウの節） */
 
-  .side-rail.in-window {
+  .tool-bar.in-window {
     grid-column: auto;
     grid-row: auto;
     padding-top: 8px;
@@ -51,14 +51,14 @@
 
   /* アイコンの並び（縦に並べ、アイコンが多いときは縦に流す） */
 
-  .side-rail-items {
+  .tool-bar-items {
     display: flex;
     flex: none;
     flex-direction: column;
     gap: 4px;
     min-height: 0;
     /*
-     * 縦に流すと横も切り取られるので、角からはみ出す数（.change-count・.side-rail-refreshing の 3px）が欠けないよう、
+     * 縦に流すと横も切り取られるので、角からはみ出す数（.change-count・.tool-bar-refreshing の 3px）が欠けないよう、
      * 左右に同じだけの余白を足し、その分を外へ広げてアイコンの位置は変えない
      */
     margin: 0 -3px;
@@ -69,7 +69,7 @@
 
   /* アイコン 1 つ（26px。アイコンは 14px）。選んでいるアイコンは左の線と地の色で示す */
 
-  .side-rail-item {
+  .tool-bar-item {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -81,12 +81,12 @@
     color: var(--muted);
   }
 
-  .side-rail-item:hover {
+  .tool-bar-item:hover {
     color: var(--text);
     background: var(--fill-hover);
   }
 
-  .side-rail-item.active {
+  .tool-bar-item.active {
     color: var(--text);
     background: var(--fill-selected);
   }
@@ -96,7 +96,7 @@
    * 色はダークは明るい緑・ライトは地に負けない濃い緑の --accent-fg
    */
 
-  .side-rail-item.active::before {
+  .tool-bar-item.active::before {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -107,11 +107,11 @@
   }
 
   /*
-   * アイコンの左上の角に重ねる数（変更のあるファイルの数。files の .change-count の丸より小さく、アイコンを隠さないよう角からはみ出させる。列は横を切り取るので、はみ出しは列の余白の中に収める）。
+   * アイコンの左上の角に重ねる数（変更のあるファイルの数。files の .change-count の丸より小さく、アイコンを隠さないよう角からはみ出させる。ツールバーは横を切り取るので、はみ出しはツールバーの余白の中に収める）。
    * 灰色だと目立たないので、チャットの状態の色（青・緑・オレンジ）と被らない紫の地に白い字
    */
 
-  .side-rail-item .change-count {
+  .tool-bar-item .change-count {
     position: absolute;
     top: -3px;
     left: -3px;
@@ -127,7 +127,7 @@
 
   /* 数を取り直している最中の印（VS Code のバッジと同じく、数の代わりに回る輪。数と同じ角に重ねる） */
 
-  .side-rail-refreshing {
+  .tool-bar-refreshing {
     position: absolute;
     top: -3px;
     left: -3px;
@@ -139,7 +139,7 @@
     background: var(--bg-elev);
   }
 
-  .side-rail-refreshing .spinner {
+  .tool-bar-refreshing .spinner {
     width: 10px;
     height: 10px;
     border-width: 1.5px;
@@ -150,18 +150,18 @@
    * まとまりの間を空けて、どれが同じ仲間か見て分かるようにする
    */
 
-  .side-rail-group {
+  .tool-bar-group {
     display: flex;
     flex: none;
     flex-direction: column;
     gap: 4px;
   }
 
-  .side-rail-group + .side-rail-group {
+  .tool-bar-group + .tool-bar-group {
     margin-top: 8px;
   }
 
-  .side-rail-group.boxed {
+  .tool-bar-group.boxed {
     padding: 3px 0;
     border-radius: var(--radius);
     background: var(--fill-subtle);
@@ -172,7 +172,7 @@
    * つまみに乗せると字の色と地で「ここをつかむ」と分かるようにする（送信待ちのつまみと同じ色の段階）
    */
 
-  .side-rail-handle {
+  .tool-bar-handle {
     display: flex;
     flex: none;
     align-items: center;
@@ -184,11 +184,11 @@
     cursor: grab;
   }
 
-  .side-rail-group:hover > .side-rail-handle {
+  .tool-bar-group:hover > .tool-bar-handle {
     color: var(--muted);
   }
 
-  .side-rail-group > .side-rail-handle:hover {
+  .tool-bar-group > .tool-bar-handle:hover {
     color: var(--text);
     background: var(--fill-hover);
   }
@@ -197,13 +197,13 @@
    * 並べ替え（ドラッグ）: 落とす先のアイコン・まとまりの前か後ろの隙間に、まっすぐな横の線（styles/state.css）。動かしているものは薄く。
    * ほかのまとまりの上では、まとまりごと動かすので、まとまりの外の隙間に線を出す。
    * 線は ::after で隙間の真ん中に引く（内側の影だと、角の丸いまとまり（.boxed）では線が角に沿って曲がる。前の線も ::after なのは、選んでいる印が ::before のため）。
-   * 落としても並びが変わらない所には線を出さない（useRailOrder が落とす先にしない）。
+   * 落としても並びが変わらない所には線を出さない（useToolBarOrder が落とす先にしない）。
    * 線は、上の要素の後ろと下の要素の前のどちらに付けても、同じ位置（隙間の真ん中）に 1 本だけ出るようにする。
    * ずらす量 = -(隙間 / 2 + 線の太さ 2px / 2)。アイコンの間は 4px、まとまりの間は 8px ＋ gap 4px = 12px
    */
 
-  .side-rail-item,
-  .side-rail-group {
+  .tool-bar-item,
+  .tool-bar-group {
     --drop-inset: 0;
     --drop-radius: 1px;
     --drop-glow: none;
@@ -211,22 +211,22 @@
     --drop-z: auto;
   }
 
-  .side-rail-items [data-drop] {
+  .tool-bar-items [data-drop] {
     position: relative;
   }
 
-  .side-rail-item {
+  .tool-bar-item {
     --drop-offset: -3px;
   }
 
-  .side-rail-group {
+  .tool-bar-group {
     --drop-offset: -7px;
   }
 
-  /* 列はウィンドウのドラッグ領域なので、押す・つかむものは外す */
+  /* ツールバーはウィンドウのドラッグ領域なので、押す・つかむものは外す */
 
-  .side-rail-item,
-  .side-rail-handle {
+  .tool-bar-item,
+  .tool-bar-handle {
     -webkit-app-region: no-drag;
   }
 }

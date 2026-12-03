@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useRoute } from "@/foundation/ui/navigation/router";
 import { useKnownProjectChat } from "@/features/projects/ui/projectChats";
 
-/** プロジェクトごとの、右サイドバーのコードの画面が見ている作業場所と、そのとき付いていったチャット（とその作業場所） */
+/** プロジェクトごとの、ツールパネルのコードの画面が見ている作業場所と、そのとき付いていったチャット（とその作業場所） */
 export interface Followed {
   /** 付いていったチャットと作業場所（"<チャット>:<作業場所>"。同じなら付いていき直さない） */
   follow: string | null;
@@ -10,7 +10,7 @@ export interface Followed {
   worktree: string | undefined;
 }
 
-// 右サイドバーの中身を切り替えて描き直しても、見ている作業場所を残す（ウィンドウを閉じるまで）
+// ツールパネルの中身を切り替えて描き直しても、見ている作業場所を残す（ウィンドウを閉じるまで）
 const states = new Map<number, Followed>();
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
@@ -24,12 +24,12 @@ const setState = (projectId: number, next: Followed) => {
 };
 
 /**
- * 右サイドバーのファイル・検索・変更・履歴・DB が見る作業場所。
+ * ツールパネルのファイル・検索・変更・履歴・DB が見る作業場所。
  * 真ん中に開いているチャット（このプロジェクトのもの）に付いていく: そのチャットを開いた・チャットの作業場所が変わったら、その作業場所に切り替える。
  * チャット以外の画面では直前のまま。中の切り替えで選んだ作業場所は、次にチャット（か、その作業場所）が変わるまで保つ。
- * 右サイドバーの別ウィンドウでも、メインのウィンドウの画面（RouteContext）で決める
+ * ツールパネルの別ウィンドウでも、メインのウィンドウの画面（RouteContext）で決める
  */
-export function useSideWorktree(projectId: number): [string | undefined, (worktree: string | undefined) => void] {
+export function useToolPanelWorktree(projectId: number): [string | undefined, (worktree: string | undefined) => void] {
   const route = useRoute();
   const chat = useKnownProjectChat(route.name === "chat" ? route.chatId : 0);
   const stored = useSyncExternalStore(subscribe, () => states.get(projectId) ?? NOT_FOLLOWING);

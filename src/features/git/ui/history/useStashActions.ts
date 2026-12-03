@@ -16,7 +16,7 @@ export function useStashActions(projectId: number, branch: BranchActions, log: G
   const onConflicts = async (conflicts: string[]) => {
     const picked = await choose({
       title: `退避を戻したら衝突しました（${conflicts.length} 件）`,
-      message: `${fileList(conflicts)}\n\n右サイドバーの変更で衝突したところを直してから、解決済みにしてください。退避は消さずに残してあります。`,
+      message: `${fileList(conflicts)}\n\nツールパネルの変更で衝突したところを直してから、解決済みにしてください。退避は消さずに残してあります。`,
       choices: [
         { value: "later", label: "あとで" },
         { value: "resolve", label: "変更で解決する", primary: true },

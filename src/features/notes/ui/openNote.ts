@@ -1,6 +1,6 @@
-// ノートを開く口（open({ kind: "note" }) の行き先の中身。チャットから・右サイドバーで・別ウィンドウから頼まれたときの開き方を 1 か所で決める）。
+// ノートを開く口（open({ kind: "note" }) の行き先の中身。チャットから・ツールパネルで・別ウィンドウから頼まれたときの開き方を 1 か所で決める）。
 // チャットからは設定の開き方（storage.settings.openIn）で: 別ウィンドウ / 送る前の新しいチャット（draftSide）ならその下書きのタブの右の欄 /
-// 別ウィンドウの中ならメインのウィンドウに頼む / ノートのチャットからなら右サイドバーのノート / そのチャット（子チャットなら、いちばん上の親）の右の欄 / だめなら右サイドバーのノート
+// 別ウィンドウの中ならメインのウィンドウに頼む / ノートのチャットからならツールパネルのノート / そのチャット（子チャットなら、いちばん上の親）の右の欄 / だめならツールパネルのノート
 import { canPopout, openPopout, parsePopout } from "@/foundation/ui/navigation/popout";
 import { baseName } from "@shared/foundation/path";
 import { navigate, parse, routeProjectId } from "@/foundation/ui/navigation/router";
@@ -9,7 +9,7 @@ import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { storage } from "./storage";
 import { readSetting } from "@/foundation/ui/storage";
 import { chatSidePanel, knownChat, openInRootSide } from "@/features/chat/ui";
-import { isCommonProjectId, openSideView } from "@/features/projects/ui";
+import { isCommonProjectId, openToolView } from "@/features/projects/ui";
 import { openTab, type DraftScope } from "@/features/panel/ui";
 import { screenProjectFor } from "./commonNotes";
 import { ALL_NOTES_PANEL_KEY, noteTabOf, openNoteInPanel } from "./notePanel";
@@ -18,8 +18,8 @@ import { requestNoteReveal } from "./noteReveal";
 import { revealNoteFolders } from "./tree/useNoteFolders";
 import { areaField, type NoteArea } from "@shared/notes/areas";
 
-/** チャットからノートを開く先（noteOpenWay が決める。rootSide に置けなければ右サイドバーのノート） */
-export type NoteOpenWay = "window" | "draftSide" | "mainWindow" | "rootSide" | "rightSidebar";
+/** チャットからノートを開く先（noteOpenWay が決める。rootSide に置けなければツールパネルのノート） */
+export type NoteOpenWay = "window" | "draftSide" | "mainWindow" | "rootSide" | "toolPanel";
 
 /** チャットからノートを開く先を決める（純粋。上から順に当てはまるもの） */
 export function noteOpenWay(at: {
@@ -35,7 +35,7 @@ export function noteOpenWay(at: {
   if (at.place === "window" && at.canPopout) return "window";
   if (at.chatId === null && at.hasDraftSide) return "draftSide";
   if (at.inPopout) return "mainWindow";
-  if (at.chatId === null || at.fromNoteChat) return "rightSidebar";
+  if (at.chatId === null || at.fromNoteChat) return "toolPanel";
   return "rootSide";
 }
 
@@ -44,8 +44,8 @@ export type NoteShowPlace = "allNotes" | "project" | "host";
 
 /**
  * チャットからでなくノートを開く先（純粋）: 全ノートの画面を見ていれば、どのノートもその画面の中（画面を移ると、見ていた一覧から離れて迷うため）。
- * ふつうのプロジェクトのノート（AI に見せないノートも）はそのプロジェクトの右サイドバー（project）。見えないプロジェクト（共通のノート）はその画面がないので、
- * プロジェクトを見ていればその右サイドバー（host）、見ていなければ（全プロジェクトの画面）全ノートの画面
+ * ふつうのプロジェクトのノート（AI に見せないノートも）はそのプロジェクトのツールパネル（project）。見えないプロジェクト（共通のノート）はその画面がないので、
+ * プロジェクトを見ていればそのツールパネル（host）、見ていなければ（全プロジェクトの画面）全ノートの画面
  */
 export function noteShowPlace(viewing: "allNotes" | "project" | "none", hidden: boolean): NoteShowPlace {
   if (viewing === "allNotes") return "allNotes";
@@ -62,16 +62,16 @@ function viewing(): "allNotes" | "project" | "none" {
 
 /**
  * ノートを見せる（チャットからでなく開くとき。⌘K・ノートのリンク・AI の open_note の行へ移る頼みなど）: 全ノートの画面ならその中、
- * そうでなければ右サイドバーのノート（共通のノート・AI に見せないノートは見ているプロジェクトの右サイドバー。noteShowPlace）。line はそのノートで移る行。area を省けばふつうのノート
+ * そうでなければツールパネルのノート（共通のノート・AI に見せないノートは見ているプロジェクトのツールパネル。noteShowPlace）。line はそのノートで移る行。area を省けばふつうのノート
  */
 export function showNote(projectId: number, path: string, { line, replace, area = "notes" }: { line?: number; replace?: boolean; area?: NoteArea } = {}) {
   const hidden = isCommonProjectId(projectId);
   const place = noteShowPlace(viewing(), hidden);
   if (place === "allNotes") return showInAllNotes(projectId, area, path, hidden, { line, replace });
-  // 共通のノートは見えないプロジェクトのものなので、見ているプロジェクトの右サイドバーに開く（もうなければ全ノートの画面）
+  // 共通のノートは見えないプロジェクトのものなので、見ているプロジェクトのツールパネルに開く（もうなければ全ノートの画面）
   const screen = place === "project" ? projectId : screenProjectFor(projectId);
   if (screen === undefined) return showInAllNotes(projectId, area, path, true, { line, replace });
-  openSideView(screen, "notes", { kind: "note", projectId, area, path, ...(line ? { line } : {}) }, { replace });
+  openToolView(screen, "notes", { kind: "note", projectId, area, path, ...(line ? { line } : {}) }, { replace });
 }
 
 /** 全ノートの画面で開く（入った欄を開いてから右のタブの欄に直に開き、まだ見ていなければ画面を移る） */
@@ -83,8 +83,8 @@ function showInAllNotes(projectId: number, area: NoteArea, path: string, hidden:
   if (parse(location.hash).name !== "allNotes") navigate({ name: "allNotes" }, { replace });
 }
 
-/** 右サイドバーのノートでそのノートを開く（DB クライアントの手順ノートのタブの「右サイドバーのノートで開く」。別ウィンドウの中からはメインのウィンドウに頼む） */
-export function openNoteInSidebar(projectId: number, area: NoteArea, path: string) {
+/** ツールパネルのノートでそのノートを開く（DB クライアントの手順ノートのタブの「ツールパネルのノートで開く」。別ウィンドウの中からはメインのウィンドウに頼む） */
+export function openNoteInToolPanel(projectId: number, area: NoteArea, path: string) {
   if (parsePopout(location.hash)) return postToMainWindow("openNote", { projectId, area, path, chatId: null });
   showNote(projectId, path, { area });
 }

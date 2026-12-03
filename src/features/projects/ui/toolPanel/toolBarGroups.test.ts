@@ -1,9 +1,9 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { railGroupsOf } from "./railGroups";
+import { toolBarGroupsOf } from "./toolBarGroups";
 
-test("並べ替えの全体のまとまりから、出せない画面を除いた列のまとまりを作る（中身がなくなったまとまりは出さない）", () => {
-  const groups = railGroupsOf([
+test("並べ替えの全体のまとまりから、出せない画面を除いたツールバーのまとまりを作る（中身がなくなったまとまりは出さない）", () => {
+  const groups = toolBarGroupsOf([
     { key: "work", label: "チャット", tabs: [{ tab: "board", label: "ボード", icon: "b" }, { tab: "chats", label: "チャット", icon: "c" }] },
     { key: "notes", label: "ノート", tabs: [{ tab: "notes", label: "ノート", icon: "m" }] },
     {

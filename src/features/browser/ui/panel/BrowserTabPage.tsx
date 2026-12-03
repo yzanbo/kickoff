@@ -1,4 +1,4 @@
-// ブラウザのタブの中身（右サイドバー・ブラウザの別ウィンドウ。種類の項目は tabKind.ts）
+// ブラウザのタブの中身（ツールパネル・ブラウザの別ウィンドウ。種類の項目は tabKind.ts）
 import { projectOfPanel, type PanelTab, type TabPageProps } from "@/features/panel/ui";
 import { BrowserPane } from "@/features/browser/ui/BrowserPane";
 

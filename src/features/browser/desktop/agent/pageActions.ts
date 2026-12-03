@@ -52,7 +52,7 @@ export async function laidOut(wc: WebContents): Promise<boolean> {
 
 /** 見えている範囲を撮る（幅は SHOT_MAX_WIDTH まで・白の上に置いた JPEG の base64。AI の browser_screenshot とタブの「AI に渡す」で同じもの） */
 export async function shoot(wc: WebContents): Promise<{ data: string; width: number; height: number }> {
-  if (!(await laidOut(wc))) throw new Error("このタブはいま画面に並んでいないため撮れません（チャット欄・パネルを開くと撮れます）");
+  if (!(await laidOut(wc))) throw new Error("このタブはいま画面に並んでいないため撮れません（ツールパネル・パネルを開くと撮れます）");
   let image = await wc.capturePage();
   if (image.isEmpty()) throw new Error("画面を撮れませんでした（タブが画面に並んでいない可能性があります）");
   if (image.getSize().width > SHOT_MAX_WIDTH) image = image.resize({ width: SHOT_MAX_WIDTH, quality: "good" });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
-import { railOrderGroups, availableProjectViews, projectViewGroups, projectViews, resolveProjectView, type ProjectViewDef } from "./projectViews";
+import { toolBarOrderGroups, availableProjectViews, projectViewGroups, projectViews, resolveProjectView, type ProjectViewDef } from "./projectViews";
 
 const Page = () => null;
 const view = (id: string, order: number, group: ProjectViewDef["group"], more: Partial<ProjectViewDef> = {}): ProjectViewDef => ({
@@ -10,7 +10,7 @@ const view = (id: string, order: number, group: ProjectViewDef["group"], more: P
   icon: (() => null) as unknown as ProjectViewDef["icon"],
   group,
   order,
-  places: ["rightSidebar"],
+  places: ["toolPanel"],
   Page,
   ...more,
 });
@@ -34,7 +34,7 @@ function install({ desktop }: { desktop: boolean }) {
 test("プロジェクトの画面の表: order の順にまとまりごとに分け、置き場所とこの Mac のアプリの中かで絞る", () => {
   install({ desktop: true });
   assert.deepEqual(availableProjectViews("center", false).map((v) => v.id), ["board", "chats"]);
-  const groups = projectViewGroups(availableProjectViews("rightSidebar", false));
+  const groups = projectViewGroups(availableProjectViews("toolPanel", false));
   assert.deepEqual(
     groups.map((g) => [g.key, g.label, g.tabs.map((t) => t.tab)]),
     [
@@ -49,12 +49,12 @@ test("プロジェクトの画面の表: order の順にまとまりごとに分
 test("プロジェクトの画面の表: 共通は common を付けた画面だけ（作業フォルダ・Git・DB などは出さない）", () => {
   install({ desktop: true });
   assert.deepEqual(availableProjectViews("center", true).map((v) => v.id), ["board", "chats"]);
-  assert.deepEqual(availableProjectViews("rightSidebar", true).map((v) => v.id), ["browser", "notes"]);
-  // 右サイドバーの列の並べ替えの全体は共通でも絞らない（ふつうのプロジェクトの列のまとまり。いつも先頭のブラウザは並べ替えない）
-  assert.deepEqual(railOrderGroups().flatMap((g) => g.tabs.map((t) => t.tab)), ["files", "search", "notes", "db"]);
+  assert.deepEqual(availableProjectViews("toolPanel", true).map((v) => v.id), ["browser", "notes"]);
+  // ツールバーの並べ替えの全体は共通でも絞らない（ふつうのプロジェクトのツールバーのまとまり。いつも先頭のブラウザは並べ替えない）
+  assert.deepEqual(toolBarOrderGroups().flatMap((g) => g.tabs.map((t) => t.tab)), ["files", "search", "notes", "db"]);
 });
 
-test("プロジェクトの画面の表: URL の画面は、知らない名前・真ん中に置けない画面（右サイドバーの画面）をボードにする", () => {
+test("プロジェクトの画面の表: URL の画面は、知らない名前・真ん中に置けない画面（ツールパネルの画面）をボードにする", () => {
   install({ desktop: false });
   assert.equal(resolveProjectView("files", false)?.id, "board");
   assert.equal(resolveProjectView("notes", true)?.id, "board");

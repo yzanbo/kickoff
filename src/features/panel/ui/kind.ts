@@ -184,7 +184,7 @@ export interface TabKind<T extends TabBase> {
    * dismiss は元の欄から閉じるとき「表示だけ消した」ことにする（チャットのパネルとの連動で足し直さない）
    */
   transfer?: { save(tab: T): TransferredTab; load(value: TransferredTab): T | null; shownAs: PanelKind; dismiss?: boolean };
-  /** ほかのウィンドウから移ってきたタブを、このウィンドウのものにする（右サイドバーの受け渡し。ターミナルはシェルの持ち主をこのウィンドウにする） */
+  /** ほかのウィンドウから移ってきたタブを、このウィンドウのものにする（ツールパネルの受け渡し。ターミナルはシェルの持ち主をこのウィンドウにする） */
   onMoveToWindow?(tab: T): Promise<void> | void;
   /**
    * チャットの作業場所を移したときの付け替え（チャットの画面の右の欄の、作業場所を指すタブ）。移す前の作業場所のタブでなければ null、

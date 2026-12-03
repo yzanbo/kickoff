@@ -7,7 +7,7 @@ test("画面だけの新しいウィンドウ: ブラウザ（keepAlive）は開
   assert.equal(canOpenViewWindow({}), true);
 });
 
-test("欄の範囲はプロジェクトと画面ごとで、メインの右サイドバー（view-side-）とも、ほかの画面のウィンドウとも重ならない", () => {
+test("欄の範囲はプロジェクトと画面ごとで、メインのツールパネル（view-side-）とも、ほかの画面のウィンドウとも重ならない", () => {
   const files = viewWindowScope(6, "files");
   assert.equal(files, "view-win-6-files");
   assert.equal(files.startsWith("view-side-"), false);

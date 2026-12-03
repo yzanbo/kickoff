@@ -52,7 +52,7 @@ export function evaluateHiddenDbAccess(targets: HiddenDbTarget[], toolName: stri
   if (targets.length === 0) return { kind: "pass" };
   const deny = (t: HiddenDbTarget) => ({
     kind: "deny" as const,
-    reason: `DB の接続「${t.name}」は、利用者がチャットの AI に見せないと決めた DB です。コマンドやファイルで直接つないだり開いたりしないでください。中身が必要なら、利用者に頼んでください（Kickoff の右サイドバーの DB の接続の設定で見せるかを変えられます）`,
+    reason: `DB の接続「${t.name}」は、利用者がチャットの AI に見せないと決めた DB です。コマンドやファイルで直接つないだり開いたりしないでください。中身が必要なら、利用者に頼んでください（Kickoff のツールパネルの DB の接続の設定で見せるかを変えられます）`,
   });
   // ファイルを開くツール（探す Glob・Grep は見ない）
   const tool = claudeToolOf(toolName);

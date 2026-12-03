@@ -19,14 +19,14 @@ import {
   takePanels,
 } from "@/features/panel/ui";
 import { readBrowserSession } from "./browserSession";
-import { sideSurface } from "./browserSurfaces";
+import { toolPanelSurface } from "./browserSurfaces";
 
 installMemoryStorage();
 
-/** 右サイドバーの欄だけの店（ブラウザの種類は中身を描かない）。サーバーの知らせも受ける */
+/** ツールパネルの欄だけの店（ブラウザの種類は中身を描かない）。サーバーの知らせも受ける */
 function useSideStore() {
   const kind = defineTabKind({ id: "browser", icon: Globe, label: () => "", projectOf: () => undefined, Page: () => null });
-  const before = installPanelStore(createPanelStore({ kinds: [kind], surfaces: [sideSurface] }));
+  const before = installPanelStore(createPanelStore({ kinds: [kind], surfaces: [toolPanelSurface] }));
   onTestFinished(() => void installPanelStore(before));
   onTestFinished(startPanelServerEvents());
 }
@@ -35,7 +35,7 @@ const keys = (panel: string) => panelStateOf(panel).tabs.map((t) => t.key);
 
 // 保存（localStorage）はファイルの中で続くので、テストごとに別のプロジェクトの欄を使う
 
-test("右サイドバーのブラウザ: 隠しても開いていたページと選択を復元し、個別に閉じたタブは復元しない", () => {
+test("ツールパネルのブラウザ: 隠しても開いていたページと選択を復元し、個別に閉じたタブは復元しない", () => {
   useSideStore();
   const key = "side:31";
   const start = browserTab("https://example.test/start");

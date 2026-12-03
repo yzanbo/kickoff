@@ -23,7 +23,7 @@ import { chatSideAdds, type ChatSideAdd } from "@/features/chatPanel/ui/chatSide
  * メニューは 新しい子チャット ｜ 子チャット ▸（このチャットの子）・サブエージェント ▸（アーカイブしたものは除く）｜ プロジェクトの画面（画面の表 projectViews の初めの並び。
  * ファイル・検索・変更・履歴 ｜ ノート ▸・DB ▸・Docker・GitHub・CI・ゴミ箱。作業場所はこのチャットの作業場所から。DB・Docker・GitHub・CI はこの Mac のアプリの中だけ。
  * ノート・DB・変更は持ち主の機能が chatSideAdds で出すもの = 最近変えた 12 件・DB クライアントと接続ごとの新しい SQL のタブ・右の欄向けの変更のタブ）。
- * メインウィンドウでは右サイドバーと二重になるので、プロジェクトの画面はノート ▸ だけ（inChatSideMenu）。
+ * メインウィンドウではツールパネルと二重になるので、プロジェクトの画面はノート ▸ だけ（inChatSideMenu）。
  * どれも設定の開き方によらず、この右の欄に開く（▸ の一覧が空なら押せない）。欄のチャットが子チャットを作れないとき（useNewChild）は出さない
  */
 export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: PaneLeaf }) {

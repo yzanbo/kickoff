@@ -1,5 +1,5 @@
 // このウィンドウで利用者が見ているもの（AI の get_user_view）を集める:
-// 見ているプロジェクト・真ん中のボード・右サイドバーで見ている画面・画面に出ている欄（パネル）のペインごとの前のタブ・チャットの画面の右の欄に開いているもの。
+// 見ているプロジェクト・真ん中のボード・ツールパネルで見ている画面・画面に出ている欄（パネル）のペインごとの前のタブ・チャットの画面の右の欄に開いているもの。
 // タブの中身の説明は種類の持ち主が userViewTabs に出す（points.ts。エディタのカーソル・ノートで選んでいる文は viewDetails.ts から読む）
 import type { UserView, UserViewPane, UserViewTab } from "@shared/userView/types";
 import { knownChat } from "@/features/chat/ui";
@@ -7,7 +7,7 @@ import { allPanels, isPanelMounted, kindOf, leavesOf, parsePanelKey, surfaceOf, 
 import type { PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { editorView, projectViewTab, userViewPopouts, userViewTabs } from "./points";
-import { projectViewOf, shownSideView } from "@/features/projects/ui";
+import { projectViewOf, shownToolView } from "@/features/projects/ui";
 
 /** パネルのタブ 1 つの中身（種類の持ち主が userViewTabs に出した説明。なければ種類の名前の画面: プロジェクトの画面と同じ CI・Docker・ゴミ箱・ファイル・検索・履歴） */
 function describePanelTab(tab: PanelTab): UserViewTab {
@@ -19,15 +19,15 @@ function describePanelTab(tab: PanelTab): UserViewTab {
 }
 
 /**
- * プロジェクトの画面のペイン: 真ん中のボード（チャットはパネルのペインで出すので省く）と、右サイドバーで見ている画面（開いているときだけ。
- * ブラウザ・ファイル・ノートの中身はそのタブのペインで出す。DB の説明の置き場所は右サイドバーの side-<プロジェクト>）
+ * プロジェクトの画面のペイン: 真ん中のボード（チャットはパネルのペインで出すので省く）と、ツールパネルで見ている画面（開いているときだけ。
+ * ブラウザ・ファイル・ノートの中身はそのタブのペインで出す。DB の説明の置き場所はツールパネルの side-<プロジェクト>）
  */
 function projectPanes(route: Route, panes: UserViewPane[]) {
   const id = routeProjectId(route);
   if (id === null) return;
   if (route.name === "project" && route.tab === "board") panes.push({ area: "プロジェクトの画面", tab: projectViewTab("board", { projectId: id, surface: `project-${id}` }, "ボード") });
-  const side = shownSideView(id);
-  if (side !== null && side !== "browser") panes.push({ area: "右サイドバー", tab: projectViewTab(side, { projectId: id, surface: `side-${id}` }, projectViewOf(side)?.label ?? side) });
+  const side = shownToolView(id);
+  if (side !== null && side !== "browser") panes.push({ area: "ツールパネル", tab: projectViewTab(side, { projectId: id, surface: `side-${id}` }, projectViewOf(side)?.label ?? side) });
 }
 
 /** 画面に出ている欄（閉じた欄・裏のプロジェクトの欄は入れない）のペインごとの前のタブと、右の欄に開いているもの */

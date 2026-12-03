@@ -24,7 +24,7 @@ export function BoardShell({
   children,
 }: {
   className?: string;
-  /** ツールバーの上に置く、保存したビューのタブ（SavedViewTabs。カンバンだけ） */
+  /** ボードの操作の行の上に置く、保存したビューのタブ（SavedViewTabs。カンバンだけ） */
   views?: ReactNode;
   /** BoardHeader */
   header: ReactNode;

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNoteList } from "./store";
 import { confirmLeaveNote } from "./noteLeave";
 import { NoteView } from "@/features/notes/ui/document/NoteView";
-import { openNoteInSidebar } from "./openNote";
+import { openNoteInToolPanel } from "./openNote";
 import type { NoteArea } from "@shared/notes/areas";
 
 /**
@@ -24,7 +24,7 @@ export function SideNote({
   path: string;
   chatId: number | null;
   onRenamed?: (path: string) => void;
-  /** 見出しに「右サイドバーのノートで開く」を出す（DB クライアントの手順ノートのタブ） */
+  /** 見出しに「ツールパネルのノートで開く」を出す（DB クライアントの手順ノートのタブ） */
   sidebarButton?: boolean;
 }) {
   const list = useNoteList(projectId, true, area);
@@ -39,7 +39,7 @@ export function SideNote({
         path={path}
         dir={list.data.dir}
         attachTo={chatId}
-        onOpenInSidebar={sidebarButton ? () => openNoteInSidebar(projectId, area, path) : undefined}
+        onOpenInToolPanel={sidebarButton ? () => openNoteInToolPanel(projectId, area, path) : undefined}
         onRenamed={(to) => {
           setPath(to);
           onRenamed?.(to);

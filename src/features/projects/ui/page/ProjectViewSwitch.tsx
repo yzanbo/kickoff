@@ -6,7 +6,7 @@ import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 
 /**
  * 見出しの歯車の右の、真ん中の画面（ボード・チャット）の切り替え。画面の表の真ん中に置ける画面を並べる
- * （ほかの画面は右サイドバーで開く）。数は付けない（状態ごとの数は同じ行の右に出ている）
+ * （ほかの画面はツールパネルで開く）。数は付けない（状態ごとの数は同じ行の右に出ている）
  */
 export function ProjectViewSwitch({ projectId, tab }: { projectId: number; tab: ProjectViewId }) {
   const common = useIsCommonProject(projectId);

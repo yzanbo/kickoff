@@ -12,7 +12,7 @@ const HeaderHost = createContext<{
 /** 最大表示した欄の上の操作行を、プロジェクト情報の共通ヘッダーとして使う */
 export function MaximizedHeader({ active, children }: { active: boolean; children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
-  // 右サイドバーを出さない縦 1 列では、見出しも元の画面の中に置く
+  // ツールパネルを出さない縦 1 列では、見出しも元の画面の中に置く
   const wide = useMediaQuery("(min-width: 721px)");
   const shown = active && wide;
   return (

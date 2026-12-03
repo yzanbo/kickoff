@@ -31,7 +31,7 @@ export interface FileMenuContext {
   /** ファイルを新しいタブで開く（staged は変更の一覧から開くときのまとまり。差分を出す） */
   openTab: (path: string, staged?: boolean) => void;
   /** 変更の一覧から、プロジェクトのファイルの画面に移って実際のファイルを開く */
-  openInSidebarFiles: (path: string) => void;
+  openInToolPanelFiles: (path: string) => void;
   onFindInFolder?: (folder: string) => void;
 }
 
@@ -68,12 +68,12 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
       value && !value.dir
         ? [
             { label: "新しいタブで開く", icon: ExternalLink, run: () => ctx.openTab(value.path, value.staged) },
-            { label: "右サイドバーのファイルで開く", icon: ExternalLink, only: "changes", run: () => ctx.openInSidebarFiles(value.path) },
+            { label: "ツールパネルのファイルで開く", icon: ExternalLink, only: "changes", run: () => ctx.openInToolPanelFiles(value.path) },
           ]
         : [],
     ),
     group([
-      value?.dir && ctx.onFindInFolder && { label: "フォルダー内を検索", icon: FolderSearch, title: "右サイドバーの検索で、このフォルダーの中だけを探す", run: () => ctx.onFindInFolder?.(value.path) },
+      value?.dir && ctx.onFindInFolder && { label: "フォルダー内を検索", icon: FolderSearch, title: "ツールパネルの検索で、このフォルダーの中だけを探す", run: () => ctx.onFindInFolder?.(value.path) },
     ]),
     { kind: "paths", paths: [value?.path ?? ""], dir: value?.dir ?? true },
     group(

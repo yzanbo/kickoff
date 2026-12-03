@@ -36,14 +36,14 @@ interface Options {
 }
 
 /**
- * ボードのカード（ボードの表示）と行（リストの表示）・フィードのカードの描き方（出す項目はツールバーの「表示項目」 useCardFields）。すべてのボードで共通:
+ * ボードのカード（ボードの表示）と行（リストの表示）・フィードのカードの描き方（出す項目はボードの操作の行の「表示項目」 useCardFields）。すべてのボードで共通:
  * クリック・Space で開く / Enter で名前を変える / 右クリックでメニュー / ドラッグで移す（全プロジェクトのボードのグループの列だけ）/ 名前をその場で変える。
  * どのボードでも、アーカイブ済みのカードは archived（ArchivedFold の中で薄く出す）、カード・行には回答待ちの依頼の数（「回答 n件」）を付ける。
  * ⌘ / Shift ＋クリックで選んだカードは multi-selected で、その 1 つを右クリックすると選んだものすべてのメニュー（selection.openMenu。中身はサイドバーと同じ SelectionBar）
  */
 export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor, style, projectName, selection }: Options) {
   const { pendingCount, stateOf } = useChatStates();
-  // 出す項目（ツールバーの「表示項目」。すべてのボードで共通）
+  // 出す項目（ボードの操作の行の「表示項目」。すべてのボードで共通）
   const show = useCardFields();
   // ドラッグしている途中のチャット（薄く出す）
   const [dragChat, setDragChat] = useState<number>();

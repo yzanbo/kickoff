@@ -249,7 +249,7 @@ export function followMovedNote(move: NoteMove) {
     writeSetting(storage.settings.openFolders(projectId), folders.from);
     writeSetting(storage.settings.openFolders(toProjectId), folders.to);
   }
-  // 開いているタブも付け替える（ノートのタブの右・右サイドバー・チャットの右の欄）
+  // 開いているタブも付け替える（ノートのタブの右・ツールパネル・チャットの右の欄）
   mapTabs("note", movedNoteTab(move));
   // ノート本文と、まだチャットのないノートのチャットの最初の指示の書きかけも、動かした先のノートに付け替える
   moveNoteDrafts(move);

@@ -15,7 +15,7 @@ interface PopoutLook {
   pane?: { width: number; height: number; minWidth: number };
   /** 埋め込みブラウザ（webview）を置く */
   webview?: true;
-  /** ✕・⌘W で閉じるのを止めて画面に知らせる（子チャット = 閉じ方を聞く・右サイドバー = 状態をメインのウィンドウに戻してから閉じる） */
+  /** ✕・⌘W で閉じるのを止めて画面に知らせる（子チャット = 閉じ方を聞く・ツールパネル = 状態をメインのウィンドウに戻してから閉じる） */
   asksBeforeClose?: true;
   /** 最小化（黄色）で Dock に入れず閉じる（子チャット = メインの会話の札に戻す。✕ と違い、閉じ方を聞かない） */
   closeOnMinimize?: true;
@@ -25,8 +25,9 @@ interface PopoutLook {
 /** 種類（route の /popout/<種類>）ごとの違い。種類の名前は画面の popoutKinds と同じ */
 const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   sidebar: { pane: { width: 300, height: 820, minWidth: 220 } },
+  // ツールパネル（種類の名前は side のまま。画面の popoutKinds・URL の /popout/side と同じ名前で受ける）
   side: { pane: { width: 480, height: 820, minWidth: 320 }, webview: true, asksBeforeClose: true },
-  // 右サイドバーの画面だけ（行き先がプロジェクトと画面ごとなので、位置と大きさも画面ごとに覚える）
+  // ツールパネルの画面だけ（行き先がプロジェクトと画面ごとなので、位置と大きさも画面ごとに覚える）
   view: { pane: { width: 640, height: 820, minWidth: 360 } },
   chat: { asksBeforeClose: true, closeOnMinimize: true },
   chats: { firstTabX: 106 },
@@ -64,7 +65,7 @@ const openRoutes = (): string[] => [...popouts].flatMap(([route, win]) => (win.i
 /** 開いている別ウィンドウが変わったことを、全部のウィンドウに知らせる（どのウィンドウの流れのカードも「別ウィンドウで表示中」を出せるように） */
 const announcePopouts = () => broadcast("windows", "onPopoutsChanged", openRoutes());
 
-/** 画面のウィンドウ（メインのウィンドウと開いている別ウィンドウ。AI の埋め込みブラウザの頼みを送る先。チャット欄・ブラウザのタブは別ウィンドウにもある） */
+/** 画面のウィンドウ（メインのウィンドウと開いている別ウィンドウ。AI の埋め込みブラウザの頼みを送る先。ツールパネル・ブラウザのタブは別ウィンドウにもある） */
 export function appWindows(): BrowserWindow[] {
   const main = mainWindow();
   return [...(main ? [main] : []), ...popouts.values()].filter((w) => !w.isDestroyed());
@@ -157,12 +158,12 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   win.on("closed", () => {
     if (popouts.get(route) === win) popouts.delete(route);
     announcePopouts();
-    // メインのウィンドウに知らせる（サイドバー・チャット欄を移したままにしない。画面が知らせられずに閉じたときも）
+    // メインのウィンドウに知らせる（サイドバー・ツールパネルを移したままにしない。画面が知らせられずに閉じたときも）
     sendEvent(mainWindow()?.webContents, "windows", "onPopoutClosed", route);
   });
   if (look.closeOnMinimize) win.on("minimize", () => win.destroy());
   if (look.asksBeforeClose) {
-    // ✕・⌘W は閉じるのを止めて画面に知らせ、子チャットは閉じ方（表示だけ消す / アーカイブ / 削除）を聞き、チャット欄は状態をメインのウィンドウに戻す。
+    // ✕・⌘W は閉じるのを止めて画面に知らせ、子チャットは閉じ方（表示だけ消す / アーカイブ / 削除）を聞き、ツールパネルは状態をメインのウィンドウに戻す。
     // 済んだら画面が closeSelf で閉じる。
     // 画面の beforeunload では止められない（利用者の操作がないページの beforeunload は Chromium が無視する）。
     // アプリの終了は app.exit で閉じる（close が来ない）ので、ここで止めても終われる

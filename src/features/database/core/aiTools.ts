@@ -33,7 +33,7 @@ async function askUserIfLocked<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
-    if (e instanceof DbPasswordLocked) throw new Invalid(`${e.message}。利用者に右サイドバーの DB から接続し直してもらってください（DB を開くとパスワードを聞かれ、入れたあとはこのツールでも使えます）。`);
+    if (e instanceof DbPasswordLocked) throw new Invalid(`${e.message}。利用者にツールパネルの DB から接続し直してもらってください（DB を開くとパスワードを聞かれ、入れたあとはこのツールでも使えます）。`);
     throw e;
   }
 }

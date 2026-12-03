@@ -1,10 +1,10 @@
 // プロジェクトの画面を離れる前の確かめ: 中の部品は書きかけ（DB の表の変更など）を土台の未保存の登録簿に置き場所の名前 unsavedSurface で出し、
-// 入れ物（右サイドバー・チャットの右の欄）は画面・作業場所を替える・タブを閉じる前にその名前で聞く
+// 入れ物（ツールパネル・チャットの右の欄）は画面・作業場所を替える・タブを閉じる前にその名前で聞く
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { confirmLeave, hasUnsaved } from "@/foundation/ui/document/unsaved";
 import type { ProjectViewPlace } from "./projectViews";
 
-/** 画面 1 つの、未保存の登録簿の置き場所の名前（真ん中・右サイドバーはプロジェクトごと、チャットの右の欄はチャットごと） */
+/** 画面 1 つの、未保存の登録簿の置き場所の名前（真ん中・ツールパネルはプロジェクトごと、チャットの右の欄はチャットごと） */
 export const projectViewSurface = ({ place, projectId, chatId, view }: { place: ProjectViewPlace; projectId: number; chatId?: number; view: string }): string =>
   `project-view:${place === "chatSide" ? `chat-${chatId ?? 0}` : `${place}-${projectId}`}:${view}`;
 

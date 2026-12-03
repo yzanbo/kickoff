@@ -20,7 +20,7 @@ export function PopoutTerminal({ route }: { route: TerminalRoute }) {
           meta={{ projectId: route.projectId, title: terminalTitle(route) }}
           visible
           focused
-          // ⌘ を押しながら押した URL は、そのプロジェクトの右サイドバー（チャット欄）のブラウザのタブで開く（メインのウィンドウに頼む）
+          // ⌘ を押しながら押した URL は、そのプロジェクトのツールパネルのブラウザのタブで開く（メインのウィンドウに頼む）
           onOpenUrl={(url) => open({ kind: "browser", projectId: route.projectId, url }, { surface: "side" })}
           projectId={route.projectId}
         />

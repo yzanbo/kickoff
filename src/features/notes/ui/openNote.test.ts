@@ -10,9 +10,9 @@ const cases: [string, Partial<Parameters<typeof noteOpenWay>[0]>, NoteOpenWay][]
   ["別ウィンドウを開けなければ別ウィンドウにしない", { place: "window", canPopout: false }, "rootSide"],
   ["送る前の新しいチャットならその下書きのタブの右の欄", { chatId: null, hasDraftSide: true }, "draftSide"],
   ["別ウィンドウの中ならメインのウィンドウに頼む", { inPopout: true }, "mainWindow"],
-  ["ノートのチャットからなら右サイドバーのノート", { fromNoteChat: true }, "rightSidebar"],
+  ["ノートのチャットからならツールパネルのノート", { fromNoteChat: true }, "toolPanel"],
   ["ふつうのチャットからなら、いちばん上の親の右の欄", {}, "rootSide"],
-  ["チャットが分からなければ右サイドバーのノート", { chatId: null }, "rightSidebar"],
+  ["チャットが分からなければツールパネルのノート", { chatId: null }, "toolPanel"],
 ];
 
 for (const [name, at, want] of cases) {
@@ -25,9 +25,9 @@ for (const [name, at, want] of cases) {
 const showCases: [string, Parameters<typeof noteShowPlace>, NoteShowPlace][] = [
   ["全ノートの画面ならふつうのノートもその中", ["allNotes", false], "allNotes"],
   ["全ノートの画面なら共通のノートもその中", ["allNotes", true], "allNotes"],
-  ["プロジェクトを見ていればふつうのノートはそのプロジェクトの右サイドバー", ["project", false], "project"],
-  ["プロジェクトを見ていれば共通のノートは見ているプロジェクトの右サイドバー", ["project", true], "host"],
-  ["全プロジェクトの画面ならふつうのノートはそのプロジェクトの右サイドバー", ["none", false], "project"],
+  ["プロジェクトを見ていればふつうのノートはそのプロジェクトのツールパネル", ["project", false], "project"],
+  ["プロジェクトを見ていれば共通のノートは見ているプロジェクトのツールパネル", ["project", true], "host"],
+  ["全プロジェクトの画面ならふつうのノートはそのプロジェクトのツールパネル", ["none", false], "project"],
   ["全プロジェクトの画面なら共通のノートは全ノートの画面", ["none", true], "allNotes"],
 ];
 

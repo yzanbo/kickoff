@@ -48,8 +48,8 @@ interface NoteViewProps {
   onRenamed: (path: string) => void;
   onOpenNote: (path: string) => void;
   attachTo?: number | null;
-  /** あれば見出しに「右サイドバーのノートで開く」（DB クライアントの手順ノートのタブ） */
-  onOpenInSidebar?: () => void;
+  /** あれば見出しに「ツールパネルのノートで開く」（DB クライアントの手順ノートのタブ） */
+  onOpenInToolPanel?: () => void;
 }
 
 /**
@@ -61,16 +61,16 @@ interface NoteViewProps {
 export function NoteView(props: NoteViewProps) {
   const viewer = noteViewerOf(props.path);
   if (isTextViewer(viewer)) return <NoteDocumentView {...props} viewer={viewer} />;
-  const { projectId, area, path, dir, onRenamed, onOpenInSidebar } = props;
+  const { projectId, area, path, dir, onRenamed, onOpenInToolPanel } = props;
   if (viewer === "xlsx") {
     return (
       // ファイルが替われば（名前の変更も。中身は変える前に保存する）読み込んだブックごと作り直す（前のブックの指紋・書きかけを持ち越さない）
       <Suspense fallback={<p className="muted small note-message">表示の準備中…</p>}>
-        <NoteXlsxView key={`${projectId}:${area}:${path}`} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInSidebar={onOpenInSidebar} />
+        <NoteXlsxView key={`${projectId}:${area}:${path}`} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInToolPanel={onOpenInToolPanel} />
       </Suspense>
     );
   }
-  return <NoteFileView viewer={viewer} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInSidebar={onOpenInSidebar} />;
+  return <NoteFileView viewer={viewer} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInToolPanel={onOpenInToolPanel} />;
 }
 
 /**
@@ -91,7 +91,7 @@ export function NoteView(props: NoteViewProps) {
  * ノートでないファイルの見出しには「Finder で表示」「既定のアプリで開く」も置く。
  * 隠しファイルは見るだけ（書けない部品・題名・「見るだけ」の印。⌘S・書きかけを残す・離れる前の確かめもない）。文字として読めないファイルは枠（NoteFileView）の中の案内にする
  */
-function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, attachTo = null, onOpenInSidebar, viewer }: NoteViewProps & { viewer: NoteTextViewer }) {
+function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, attachTo = null, onOpenInToolPanel, viewer }: NoteViewProps & { viewer: NoteTextViewer }) {
   const readOnly = isHiddenNotePath(path);
   const doc = useNoteDocument(projectId, area, path, readOnly);
   const aiHidden = area === "ai_hidden";
@@ -140,7 +140,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const save = readOnly ? () => {} : saveNow;
   // 文字として読めない種類（zip など）・大きすぎる文字のファイルは、画像などと同じ枠の中の案内にする（編集の見出しを出さない）
   if (doc.file && unreadable) {
-    return <NoteFileView viewer={doc.file.binary ? "binary" : "tooLarge"} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInSidebar={onOpenInSidebar} />;
+    return <NoteFileView viewer={doc.file.binary ? "binary" : "tooLarge"} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInToolPanel={onOpenInToolPanel} />;
   }
 
   return (
@@ -159,7 +159,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
         )}
         <NoteChatHeadToggle chat={chat} />
         {viewer !== "document" && <NoteOutsideButtons file={file} />}
-        {onOpenInSidebar && <IconButton icon={StickyNote} label="右サイドバーのノートで開く" title="このノートを右サイドバーのノートで開きます" onClick={onOpenInSidebar} />}
+        {onOpenInToolPanel && <IconButton icon={StickyNote} label="ツールパネルのノートで開く" title="このノートをツールパネルのノートで開きます" onClick={onOpenInToolPanel} />}
         {/* 右の欄のタブのときだけ、右端に「別ウィンドウで開く」 */}
         <PopOutTabButton />
       </header>

@@ -1,4 +1,4 @@
-// ノートの画面の状態と操作（欄を並べる一覧・右のタブの欄・右サイドバーへの頼み・最後に表示したノート。欄の中は useNoteSection。描くのは NoteTab）
+// ノートの画面の状態と操作（欄を並べる一覧・右のタブの欄・ツールパネルへの頼み・最後に表示したノート。欄の中は useNoteSection。描くのは NoteTab）
 import { useEffect, useEffectEvent, useState } from "react";
 import { storage } from "@/features/notes/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -19,11 +19,11 @@ import { sectionKey } from "./noteMoveModel";
 /** ノートの画面に渡すもの */
 export interface NoteTabProps {
   projectId: number;
-  /** 右サイドバーで開くよう頼まれたノート（projectId はノートのプロジェクト。共通のノートは見えないプロジェクト。line はそのノートで移る行） */
+  /** ツールパネルで開くよう頼まれたノート（projectId はノートのプロジェクト。共通のノートは見えないプロジェクト。line はそのノートで移る行） */
   openNote?: { projectId: number; area: NoteArea; path: string; line?: number };
-  /** 右のタブの欄を覚える範囲（右サイドバー・画面だけの別ウィンドウ。なければプロジェクト） */
+  /** 右のタブの欄を覚える範囲（ツールパネル・画面だけの別ウィンドウ。なければプロジェクト） */
   scope?: PanelScope;
-  /** openNote を開いたとき（右サイドバーの頼みを片付ける） */
+  /** openNote を開いたとき（ツールパネルの頼みを片付ける） */
   onOpenedNote?: () => void;
 }
 

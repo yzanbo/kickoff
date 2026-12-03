@@ -7,5 +7,5 @@ import { defineSetting, defineSettingFamily, flag } from "./settings";
 
 /** タブをまとめたときのまとまりに色を付けるか（札・タブの線。サイドバーのまとまりと同じ色。すべての欄で共通。初めは付ける） */
 export const PANEL_TAB_GROUP_COLORS = defineSetting("kickoff:panel-tab-group-colors", flag(true));
-/** プロジェクトごとの、右のチャット欄を開いているか */
-export const projectChatOpen = defineSettingFamily("kickoff:project-chat-open:", flag(), { ids: true });
+/** プロジェクトごとの、ツールパネルを開いているか（キーは前の名前のまま。保存した値を引き継ぐため） */
+export const toolPanelOpen = defineSettingFamily("kickoff:project-chat-open:", flag(), { ids: true });

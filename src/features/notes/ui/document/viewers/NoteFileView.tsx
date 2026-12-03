@@ -33,7 +33,7 @@ export function NoteFileView({
   path,
   dir,
   onRenamed,
-  onOpenInSidebar,
+  onOpenInToolPanel,
 }: {
   viewer: NoteFrameContent;
   projectId: number;
@@ -42,7 +42,7 @@ export function NoteFileView({
   /** ノートのフォルダ（絶対パス。Finder で表示・既定のアプリで開くに渡すパスを作る） */
   dir: string;
   onRenamed: (path: string) => void;
-  onOpenInSidebar?: () => void;
+  onOpenInToolPanel?: () => void;
 }) {
   const file = useNoteFile({ projectId, area, path, onRenamed });
   const frame = useNoteFileFrame({ area, path, dir, file });
@@ -55,7 +55,7 @@ export function NoteFileView({
       path={path}
       saveState={<NoteSaveState status="saved" titleChanged={file.titleChanged} shown={file.titleChanged} savable={file.titleChanged} onSave={file.saveNow} />}
       quickLook={offersQuickLook(viewer)}
-      onOpenInSidebar={onOpenInSidebar}
+      onOpenInToolPanel={onOpenInToolPanel}
     >
       {viewer === "binary" || viewer === "tooLarge" ? (
         // 中で表示できないので、ほかのアプリで開いてもらう（見出しの「既定のアプリで開く」か、Finder で表示して選ぶ）

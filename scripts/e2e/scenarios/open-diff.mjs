@@ -1,4 +1,4 @@
-// 右サイドバーの変更でまだコミットしていないファイル（決まったデータの src/util.ts。1 行足してある）を選ぶと、差分が開き、足した行が 1 行出る
+// ツールパネルの変更でまだコミットしていないファイル（決まったデータの src/util.ts。1 行足してある）を選ぶと、差分が開き、足した行が 1 行出る
 import assert from "node:assert/strict";
 
 // 木の行（TreeView の行。名前と変更の種類は title）
@@ -6,7 +6,7 @@ const FILE = `[...document.querySelectorAll(".tree-row")].find((row) => row.titl
 
 export default {
   name: "open-diff",
-  title: "右サイドバーの変更でファイルを選ぶと差分が開き、行の数が出る",
+  title: "ツールパネルの変更でファイルを選ぶと差分が開き、行の数が出る",
   async setup(ctx) {
     await ctx.openSide(ctx.fixture.projects.alpha, "changes");
     await ctx.waitFor(FILE, "変更の一覧に src/util.ts が出る");

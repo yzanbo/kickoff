@@ -167,7 +167,7 @@ function ChangeSection({ projectId, worktree, file, staged, version, fold, viewe
           <input type="checkbox" checked={state === "viewed"} disabled={fingerprint === undefined} onChange={(e) => mark(e.target.checked)} />
           確認済み
         </label>
-        <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="右サイドバーのファイルで開く" onClick={openInEditor} />
+        <IconButton icon={SquareArrowOutUpRight} iconSize={13} label="ツールパネルのファイルで開く" onClick={openInEditor} />
       </div>
       {open && <DiffView projectId={projectId} file={file} staged={staged} version={version} bare source={source} />}
     </section>

@@ -1,4 +1,4 @@
-// ブラウザのタブの種類（右サイドバー・ブラウザの別ウィンドウ）。ui/contributes.ts が panelTabs に入れる
+// ブラウザのタブの種類（ツールパネル・ブラウザの別ウィンドウ）。ui/contributes.ts が panelTabs に入れる
 import type { HTMLAttributes } from "react";
 import { Globe } from "lucide-react";
 import { defineTabKind, hostOf, projectOfPanel, type PanelTab, type TabFaceProps } from "@/features/panel/ui";

@@ -1,22 +1,22 @@
 import { useMemo, useState, type DragEvent } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/projects/ui/storage";
-import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, orderAfterDrop, type DropSide, type TabDragging, type TabDropTarget, type TabGroup } from "./railOrder";
+import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, orderAfterDrop, type DropSide, type TabDragging, type TabDropTarget, type TabGroup } from "./toolBarOrder";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 
 /** ドラッグで運ぶアイコンの種類（ほかのドラッグと見分ける） */
-const TAB_DRAG_TYPE = "application/x-kickoff-side-rail-item";
+const TAB_DRAG_TYPE = "application/x-kickoff-tool-bar-item";
 
 /**
- * 右サイドバーの右端の列の並べ替え（ドラッグ）。まとまりの外（ほかのまとまりの上）へ動かすと、まとまりごと動かす
+ * ツールバーの並べ替え（ドラッグ）。まとまりの外（ほかのまとまりの上）へ動かすと、まとまりごと動かす
  * （ファイル・検索・変更はいつも一緒）。同じまとまりの中では 1 つずつ並べ替える。まとまりの端のつまみ（groupHandleProps）をつかむと、
  * はじめからまとまりごと動かす（写しもまとまり全体）。並びは storage.settings.tabOrder に覚える。
  * 縦に並ぶので、上下の半分で前に入るか後ろに入るかを決める。落としても並びが変わらない所（すぐ前のタブの後ろ半分・
  * すぐ後ろのタブの前半分・動かしているものの上）は落とす先にしない（線を出さない）。
- * all: defs が全体の一部のとき（共通の列。Git・DB などがない）の全体のまとまり。落としたら全体の並びに戻して覚える（mergeSubsetOrder）
+ * all: defs が全体の一部のとき（共通のツールバー。Git・DB などがない）の全体のまとまり。落としたら全体の並びに戻して覚える（mergeSubsetOrder）
  */
-export function useRailOrder<T extends { tab: string }, G extends TabGroup<T>>(defs: readonly G[], all?: readonly TabGroup<{ tab: string }>[]) {
+export function useToolBarOrder<T extends { tab: string }, G extends TabGroup<T>>(defs: readonly G[], all?: readonly TabGroup<{ tab: string }>[]) {
   // 線の向き（縦に並ぶので横の線）
   const axis = "y";
   const [saved, setSaved] = useSetting(storage.settings.tabOrder);

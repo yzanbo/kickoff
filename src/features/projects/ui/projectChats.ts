@@ -1,4 +1,4 @@
-// projects ⇄ chat・groups の口: プロジェクトの並び（最近動いた順）・プロジェクトの画面・右サイドバー・フォルダの変更が読むチャットと、
+// projects ⇄ chat・groups の口: プロジェクトの並び（最近動いた順）・プロジェクトの画面・ツールパネル・フォルダの変更が読むチャットと、
 // プロジェクトの画面が届くのを待つグループ（チャットは chat、グループは groups が contributes.ts で 1 つずつ登録する。登録がなければチャットなし・読み込み済み）
 import { definePoint } from "@/foundation/ui/points";
 
