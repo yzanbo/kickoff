@@ -1,5 +1,5 @@
 // 開いたファイルをどの部品で描くかと、そのまま表示するファイルの URL（純粋な関数）
-import { noteFileKindOf, type NoteFileKind } from "@shared/notes/fileKinds";
+import { isHiddenNotePath, noteFileKindOf, type NoteFileKind } from "@shared/notes/fileKinds";
 import type { NoteArea } from "@shared/notes/areas";
 import type { NoteEntry } from "@shared/notes/types";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
@@ -50,6 +50,12 @@ const QUICK_LOOK_VIEWERS: ReadonlySet<NoteFrameContent> = new Set<NoteFrameConte
 
 /** 見出しに「クイックルックで見る」を置くか */
 export const offersQuickLook = (viewer: NoteFrameContent): boolean => QUICK_LOOK_VIEWERS.has(viewer);
+
+/**
+ * 開いたファイルに AI に渡す操作（ノートのチャット・チャットに足す・引用・選んだ文で新しいチャット）を出すか。どの種類のファイルにも出し、
+ * AI に見せないノート（AI に中身を読ませない）と隠しファイル（見るだけで、名前の変更・移動にチャットが付いていけない。コアも断る）には出さない
+ */
+export const noteSharesWithAi = (area: NoteArea, path: string): boolean => area !== "ai_hidden" && !isHiddenNotePath(path);
 
 /**
  * 一覧から見た、開いたファイルの版（最後に変えた時刻）。一覧は外の変更の知らせ・窓に戻ったときに取り直すので、変わったときだけ版が変わる

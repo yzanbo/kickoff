@@ -533,7 +533,7 @@
 ### ノートの AI
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-016 | ノートの横で AI と話す | notes | M |
+| NOTE-016 | ノートの横で AI と話す（どの種類も） | notes | T:routes.fileChat,M |
 | NOTE-017 | ノートの下の入力欄から頼む | notes | M |
 | NOTE-018 | AI でフォルダを整理する | notes | M |
 
@@ -558,7 +558,7 @@
 | NOTE-031 | 「全ノート」の行・⌘K・open_note から全ノートの画面へ | notes | T:openNote |
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:notes/routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
-| NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱（プロジェクトのも）・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
+| NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
 | NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付で断る） | guard | T:aiHiddenGuard,notes/core/turnParts,bashSandbox,claude/policy,noteUserView,M |
 
 ## CODE コードと Git

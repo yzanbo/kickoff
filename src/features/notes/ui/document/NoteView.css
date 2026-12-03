@@ -98,6 +98,17 @@
     margin: 16px;
   }
 
+  /* そのまま表示するファイル・Excel の中身の包み（ノートのチャットの欄を横に並べても、中は .note-body と同じ縦の並びのまま） */
+
+  .note-file-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   /* 本文と会話を左右に並べる（狭くても下へ回さない。下は見出しの切り替えで利用者が選ぶ）。ページの ⌘F（.page-find）はこの右上に浮かせる */
 
   .note-view {

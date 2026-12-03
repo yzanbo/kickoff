@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
-import { isTextViewer, noteFileVersion, noteRawUrl, noteViewerOf, offersQuickLook } from "./noteViewerModel";
+import { isTextViewer, noteFileVersion, noteRawUrl, noteSharesWithAi, noteViewerOf, offersQuickLook } from "./noteViewerModel";
 
 test("noteViewerOf: 画像・PDF・動画・音声・Office はそのまま表示し、iWork と古い形式はクイックルックの案内、ノート・文字のファイル・CSV は編集の部品", () => {
   assert.equal(noteViewerOf("資料/図.PNG"), "image");
@@ -22,6 +22,12 @@ const ALL_VIEWERS = ["document", "text", "csv", "image", "pdf", "video", "audio"
 
 test("isTextViewer: 編集の部品で開くのはノート・文字のファイル・CSV だけ", () => {
   assert.deepEqual(ALL_VIEWERS.filter(isTextViewer), ["document", "text", "csv"]);
+});
+
+test("noteSharesWithAi: ノートのチャットなど AI に渡す操作はどの種類にも出し、AI に見せないノートと隠しファイル（隠しフォルダの中も）には出さない", () => {
+  for (const path of ["メモ.md", "表.csv", "図.png", "仕様.pdf", "表.xlsx", "録画.mov", "書類.pages", "a.zip"]) assert.equal(noteSharesWithAi("notes", path), true, path);
+  for (const path of [".env", "資料/.メモ.md", ".隠し/図.png"]) assert.equal(noteSharesWithAi("notes", path), false, path);
+  assert.equal(noteSharesWithAi("ai_hidden", "図.png"), false);
 });
 
 test("offersQuickLook: 見出しに「クイックルックで見る」を置くのは Office とクイックルックの案内だけ（読めなかったときの案内には置かない）", () => {

@@ -2,6 +2,7 @@ import "./NoteChat.css";
 import { MessageSquare, Minimize2, PanelBottom, PanelRight } from "lucide-react";
 import { useImperativeHandle, useState, type MutableRefObject } from "react";
 import type { Attachment, ChatOptions } from "@shared/chat/types";
+import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
 import { notesApi } from "@/features/notes/ui/api";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
@@ -24,7 +25,8 @@ export type NoteChatPlace = "right" | "bottom";
 /**
  * ノートのチャットの欄（本文の右か下を見出しで選ぶ。幅で勝手に入れ替えない）: ノートごとに 1 つの、ふつうのチャット（Claude Code。モデルの選択・音声入力・返事を書きながら見せる・
  * 送信待ち・添付などはメインのチャットと同じ）。AI はノートのファイルを直接読み書きし、書き換えると開いているノートが読み直す（コアがノートの変更を知らせる）。
- * まだチャットがなければ、最初の指示の入力欄だけを出し、送るとチャットを作る。送る前に、書きかけのノートを保存する（beforeSend）
+ * まだチャットがなければ、最初の指示の入力欄だけを出し、送るとチャットを作る。送る前に、書きかけのノートを保存する（beforeSend）。
+ * 画像・PDF・Office などのファイルでは、最初の案内と入力欄の例を、中身を一緒に書く言い方でなくファイルについて頼む言い方にする
  */
 export function NoteChat({
   projectId,
@@ -93,6 +95,7 @@ export function NoteChat({
           <NoteChatStart
             key={path}
             projectId={projectId}
+            textual={isTextNoteKind(noteFileKindOf(path))}
             draft={startDraft}
             onStart={async (text, attachments, options) => {
               await beforeSend();
@@ -117,13 +120,15 @@ function NoteChatView({ chatId, visible, beforeSend, chipsPortal }: { chatId: nu
   );
 }
 
-/** まだチャットがないときの、最初の指示の入力欄（メインの新しいチャットと同じ入力欄。送るとノートのチャットを作る） */
+/** まだチャットがないときの、最初の指示の入力欄（メインの新しいチャットと同じ入力欄。送るとノートのチャットを作る）。textual = 文字のまま書くファイル（ノート・文字のファイル・CSV） */
 function NoteChatStart({
   projectId,
+  textual,
   draft,
   onStart,
 }: {
   projectId: number;
+  textual: boolean;
   draft: ComposerDraft;
   onStart: (text: string, attachments: Attachment[], options: ChatOptions) => Promise<void>;
 }) {
@@ -135,8 +140,14 @@ function NoteChatStart({
       <div className="timeline">
         <div className="note-chat-hero">
           <MessageSquare size={22} aria-hidden />
-          <p>このノートについて AI と話しながら、中身を一緒に作ります。AI はノートを読み、頼むと直接書き換えます（書き換えると本文もすぐ変わります）。</p>
-          <p className="muted small">本文で文を選んで右クリックの「ノートのチャット」の「選択部分を追加」で、その部分を引用して入力欄に足せます。</p>
+          {textual ? (
+            <>
+              <p>このノートについて AI と話しながら、中身を一緒に作ります。AI はノートを読み、頼むと直接書き換えます（書き換えると本文もすぐ変わります）。</p>
+              <p className="muted small">本文で文を選んで右クリックの「ノートのチャット」の「選択部分を追加」で、その部分を引用して入力欄に足せます。</p>
+            </>
+          ) : (
+            <p>このファイルについて AI と話します（要約・読み取り・整理など）。AI は読める形ならファイルを読み、頼むと直します（直すと表示もすぐ変わります）。</p>
+          )}
         </div>
       </div>
       <div className="chat-composer">
@@ -145,7 +156,11 @@ function NoteChatStart({
           place={{ projectId, worktree: null, chatId: null }}
           options={options}
           draft={draft}
-          placeholder="ノートについて話す（例: 機能案を一緒に考えて / 優先度順に並べて反映して）。Enter で送る、Shift+Enter で改行"
+          placeholder={
+            textual
+              ? "ノートについて話す（例: 機能案を一緒に考えて / 優先度順に並べて反映して）。Enter で送る、Shift+Enter で改行"
+              : "ファイルについて話す（例: 要約して / 大事な点を新しいノートにまとめて）。Enter で送る、Shift+Enter で改行"
+          }
           send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: (text) => onStart(text, [], options.options) }}
         />
       </div>
