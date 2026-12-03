@@ -1,6 +1,7 @@
 import { ScrollText } from "lucide-react";
 import type { DockerOutsideContainer } from "@shared/docker/types";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
+import { AllViewNote } from "@/features/projects/ui";
 import { allDockerApi } from "@/features/docker/ui/api/docker";
 import { DockerLogs, DockerLogView } from "@/features/docker/ui/DockerLogs";
 import { handOffChats, type DockerLogTarget } from "@/features/docker/ui/dockerLogView";
@@ -13,7 +14,7 @@ export function AllDockerDetail({ logs, outside, commonId, onClose }: { logs: Al
   if (logs?.kind === "compose") return <ComposeLogs key={`${logs.projectId}:${logs.compose}`} logs={logs} onClose={onClose} />;
   if (logs?.kind === "outside") {
     // 覚えたログを開き直したときは、様子を読むまで待つ（もうないものは開かない = isLiveSelection）
-    if (!outside) return <p className="muted small all-view-note">読み込み中…</p>;
+    if (!outside) return <AllViewNote>読み込み中…</AllViewNote>;
     const c = outside.find((x) => x.id === logs.container);
     if (c) return <OutsideLogs key={c.id} container={c} logs={logs} commonId={commonId} onClose={onClose} />;
     return <Gone onClose={onClose} text="このコンテナはもうないか、Kickoff のプロジェクトのものになりました。" />;
@@ -28,7 +29,7 @@ export function AllDockerDetail({ logs, outside, commonId, onClose }: { logs: Al
 /** プロジェクトの compose のログ（右サイドバーの Docker のログの画面と同じ。compose の一覧はこの欄でも取る = 左の欄を畳んでも流れ続ける） */
 function ComposeLogs({ logs, onClose }: { logs: Extract<AllDockerLogs, { kind: "compose" }>; onClose: () => void }) {
   const { list } = useDocker(logs.projectId);
-  if (!list) return <p className="muted small all-view-note">読み込み中…</p>;
+  if (!list) return <AllViewNote>読み込み中…</AllViewNote>;
   const compose = list.engine === "ok" ? list.composes.find((c) => c.key === logs.compose) : undefined;
   if (!compose) return <Gone onClose={onClose} text="この compose はもうないか、Docker が動いていません。" />;
   return <DockerLogs projectId={logs.projectId} compose={compose} request={{ compose: compose.key, chips: logs.chips, nonce: logs.nonce }} onClose={onClose} />;

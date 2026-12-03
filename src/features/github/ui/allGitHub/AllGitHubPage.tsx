@@ -2,7 +2,7 @@ import "./AllGitHubPage.css";
 import { CircleX, GitPullRequest, UserRound, Workflow } from "lucide-react";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { AllViewOwner, AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
+import { AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
 import { GitHubDetail } from "@/features/github/ui/GitHubDetail";
 import { ALL_GITHUB_KIND_LABELS, ALL_GITHUB_KINDS, type AllGitHubKind } from "@/features/github/ui/allGitHubKinds";
 import { ALL_GITHUB_FOLD_PLACE, type AllGitHubSelection } from "./allGitHubModel";
@@ -48,7 +48,7 @@ function Sections({ t }: { t: AllGitHubPageState }) {
         )}
       </AllViewSection>
     ) : (
-      <AllViewSection key={s.foldKey} place={ALL_GITHUB_FOLD_PLACE} section={s} label={<AllViewOwner project={{ id: s.projectId, name: s.title }} />}>
+      <AllViewSection key={s.foldKey} place={ALL_GITHUB_FOLD_PLACE} section={s} owner={s.projectId}>
         {kind === "ci" ? <CiSectionBody projectId={s.projectId} selected={selected} onOpen={select} /> : <ProjectItemsBody projectId={s.projectId} kind={kind} selected={selected} onOpen={select} />}
       </AllViewSection>
     ),

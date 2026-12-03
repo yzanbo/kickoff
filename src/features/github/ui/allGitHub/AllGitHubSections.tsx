@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { GitPullRequest } from "lucide-react";
 import type { GitHubKind } from "@shared/chat/types";
 import type { GitHubItem, GitHubMineItem } from "@shared/github/types";
@@ -7,6 +8,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
+import { AllViewNote } from "@/features/projects/ui";
 import { useChatsLinkedTo } from "@/features/chat/ui";
 import { githubApi } from "@/features/github/ui/api/github";
 import { GITHUB_GATE_TEXT, GitHubConnectionGate } from "@/features/github/ui/GitHubConnectionGate";
@@ -37,6 +39,18 @@ export function SectionBar({ link, count, busy, onRefresh }: { link?: { href: st
   );
 }
 
+/** 欄の中身の枠: いちばん上の行（bar）・読めなかった理由・初めて読む間の文と、その下の中身。取り直している間は前の中身を薄くして残す */
+export function SectionItems({ loading, loaded, error, bar, children }: { loading: boolean; loaded: boolean; error: string | undefined; bar: ReactNode; children: ReactNode }) {
+  return (
+    <div className={cx("all-github-items", loading && loaded && "stale")} aria-busy={loading || undefined}>
+      {bar}
+      <ErrorText className="all-view-note" message={error} />
+      {!loaded && !error && <AllViewNote>読み込み中…</AllViewNote>}
+      {children}
+    </div>
+  );
+}
+
 /**
  * 「自分に関わるもの」の中身: Kickoff のプロジェクトの連携先の中の、自分に関わる開いている issue・PR（コアの GET /api/github/mine。プロジェクトごとのアカウントで聞く）。
  * 役割ごとに分けず 1 列に並べ、行にはどのプロジェクトのものかと自分の役割（レビュー依頼・担当・作成・メンション）の札。聞けなかったプロジェクトは名前と理由を出し、ほかは出す
@@ -45,20 +59,17 @@ export function MineSectionBody({ kind, projectIds, names, selected, onOpen }: {
   const key = projectIds.join(",");
   const list = useQuery(projectIds.length ? ["allGitHub.mine", kind, key] : null, () => githubApi.githubMine(kind, projectIds), { keepPrevious: true, ...githubRefresh() });
   const data = list.data;
-  if (projectIds.length === 0) return <p className="muted small all-view-note">プロジェクトがありません。</p>;
+  if (projectIds.length === 0) return <AllViewNote>プロジェクトがありません。</AllViewNote>;
   return (
-    <div className={cx("all-github-items", list.loading && data && "stale")} aria-busy={list.loading || undefined}>
-      <SectionBar count={data ? `${data.items.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />
-      <ErrorText className="all-view-note" message={errorText(list.error)} />
+    <SectionItems loading={list.loading} loaded={!!data} error={errorText(list.error)} bar={<SectionBar count={data ? `${data.items.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />}>
       {data?.failures.map((f) => <ErrorText key={f.project_ids.join(",")} className="all-view-note" message={mineFailureText(f, names)} />)}
-      {!data && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
-      {data && data.items.length === 0 && <p className="muted small all-view-note">自分に関わる開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</p>}
+      {data && data.items.length === 0 && <AllViewNote>自分に関わる開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</AllViewNote>}
       {data?.items.map((e) => (
         <MineRow key={`${e.project_id}:${e.item.number}`} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedItem(selected, e.project_id, e.item.kind, e.item.number)} onOpen={onOpen} />
       ))}
       {/* 検索は 1 回 100 件まで（続きは読まない）。打ち切ったものも、プロジェクトの欄の一覧には並ぶ */}
-      {data?.truncated && <p className="muted small all-view-note">ほかにもあります（プロジェクトの欄で見られます）</p>}
-    </div>
+      {data?.truncated && <AllViewNote>ほかにもあります（プロジェクトの欄で見られます）</AllViewNote>}
+    </SectionItems>
   );
 }
 
@@ -89,11 +100,13 @@ function ProjectItems({ projectId, host, repo, kind, selected, onOpen }: { proje
   const moreRef = useWhenVisible<HTMLButtonElement>(list.loadMore, !!page?.cursor && !list.loadingMore && !list.loading, page?.items.length);
   const open = (item: GitHubItem) => onOpen({ kind: item.kind, projectId, number: item.number });
   return (
-    <div className={cx("all-github-items", list.loading && page && "stale")} aria-busy={list.loading || undefined}>
-      <SectionBar link={{ href: githubRepoUrl(host, repo), label: repo, tip: "GitHub でリポジトリを開く" }} count={page ? `${page.total.toLocaleString()} 件` : ""} busy={list.loading} onRefresh={list.refresh} />
-      <ErrorText className="all-view-note" message={list.error ?? undefined} />
-      {!page && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
-      {page && page.items.length === 0 && <p className="muted small all-view-note">開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</p>}
+    <SectionItems
+      loading={list.loading}
+      loaded={!!page}
+      error={list.error ?? undefined}
+      bar={<SectionBar link={{ href: githubRepoUrl(host, repo), label: repo, tip: "GitHub でリポジトリを開く" }} count={page ? `${page.total.toLocaleString()} 件` : ""} busy={list.loading} onRefresh={list.refresh} />}
+    >
+      {page && page.items.length === 0 && <AllViewNote>開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</AllViewNote>}
       {page?.items.map((item) => (
         <GitHubItemRow key={item.number} item={item} selected={isSelectedItem(selected, projectId, item.kind, item.number)} fresh={list.fresh.has(item.number)} chats={linked.get(`${item.kind}:${item.number}`)} onOpen={open} />
       ))}
@@ -102,6 +115,6 @@ function ProjectItems({ projectId, host, repo, kind, selected, onOpen }: { proje
           {list.loadingMore ? "読み込み中…" : `続きを読む（${page.items.length} / ${page.total.toLocaleString()} 件）`}
         </button>
       )}
-    </div>
+    </SectionItems>
   );
 }

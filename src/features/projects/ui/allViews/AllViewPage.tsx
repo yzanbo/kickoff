@@ -60,13 +60,18 @@ export function AllViewSplit({ layout, caption, notice, empty, detail, children 
           {notice}
           <div className="all-view-sections">
             {children}
-            {empty && <p className="muted small all-view-note">プロジェクトがありません。</p>}
+            {empty && <AllViewNote>プロジェクトがありません。</AllViewNote>}
           </div>
         </>
       }
       detail={detail}
     />
   );
+}
+
+/** 欄の中の文（読み込み中・空など。見出しの矢印の右からそろえる） */
+export function AllViewNote({ children }: { children: ReactNode }) {
+  return <p className="muted small all-view-note">{children}</p>;
 }
 
 /** 欄の見出しのプロジェクト（印と名前。長い名前は切る。共通は灰色の印） */
@@ -80,12 +85,14 @@ export function AllViewOwner({ project }: { project: { id: number; name: string 
 
 /**
  * 欄 1 つ（見出し = 名前と開閉と右の添え物。開閉は画面ごとの place の中に覚える）。中身は開いている間だけ描く
- * = 閉じた欄は読みに行かない（プロジェクトの数だけ並ぶため）。label を省けば見出しは名前だけ
+ * = 閉じた欄は読みに行かない（プロジェクトの数だけ並ぶため）。owner（持ち主のプロジェクトの ID）を渡せば見出しはその印と名前、
+ * label を渡せばその中身、どちらも省けば名前だけ
  */
 export function AllViewSection({
   place,
   section,
   icon,
+  owner,
   label,
   actions,
   className,
@@ -94,15 +101,17 @@ export function AllViewSection({
   place: string;
   section: AllViewSectionBase;
   icon?: LucideIcon;
+  owner?: number;
   label?: ReactNode;
   actions?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   const fold = useFold(place, section.foldKey, { defaultOpen: section.defaultOpen });
+  const head = label ?? (owner === undefined ? section.title : <AllViewOwner project={{ id: owner, name: section.title }} />);
   return (
     <section className={cx("all-view-section", className)} aria-label={section.title}>
-      <FoldHead look={FOLD_ROW} className="all-view-section-head" open={fold.open} onToggle={fold.toggle} icon={icon} label={label ?? section.title} actions={actions} />
+      <FoldHead look={FOLD_ROW} className="all-view-section-head" open={fold.open} onToggle={fold.toggle} icon={icon} label={head} actions={actions} />
       <Collapse open={fold.open}>{children}</Collapse>
     </section>
   );

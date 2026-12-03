@@ -3,7 +3,7 @@ import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types
 import { cx } from "@/foundation/ui/lib/cx";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { AllViewOwner, AllViewSection } from "@/features/projects/ui";
+import { AllViewNote, AllViewSection } from "@/features/projects/ui";
 import { useDbConnectedIds, useDbConnections } from "@/features/database/ui/state/connectionsStore";
 import { isSelectedConnection } from "@/features/database/ui/state/allDbSelection";
 import { ConnectionMarks } from "@/features/database/ui/connection/ConnectionMarks";
@@ -26,7 +26,7 @@ export function AllDbSectionFrame({ t, section }: { t: AllDbPageState; section: 
     <AllViewSection
       place={ALL_DB_FOLD_PLACE}
       section={section}
-      label={<AllViewOwner project={{ id: projectId, name: section.title }} />}
+      owner={projectId}
       actions={
         <>
           <IconButton icon={Plus} iconSize={13} label={section.common ? "共通の接続を足す" : CONNECTION_ADD_LABELS.add} onClick={() => t.startDialog({ kind: "add", projectId })} />
@@ -45,8 +45,8 @@ function SectionRows({ t, section }: { t: AllDbPageState; section: AllDbSection 
   const list = useDbConnections(section.projectId);
   const connected = useDbConnectedIds(section.projectId).data;
   const rows = list.data;
-  if (!rows) return list.error ? <ErrorText className="all-view-note" message={list.error} /> : <p className="muted small all-view-note">読み込み中…</p>;
-  if (rows.length === 0) return <p className="muted small all-view-note">{section.common ? COMMON_EMPTY_HINT : "接続はありません。"}</p>;
+  if (!rows) return list.error ? <ErrorText className="all-view-note" message={list.error} /> : <AllViewNote>読み込み中…</AllViewNote>;
+  if (rows.length === 0) return <AllViewNote>{section.common ? COMMON_EMPTY_HINT : "接続はありません。"}</AllViewNote>;
   return (
     <div className="all-db-rows">
       <ErrorText className="all-view-note" message={list.error} />

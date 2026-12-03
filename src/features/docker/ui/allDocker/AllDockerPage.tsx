@@ -2,7 +2,7 @@ import "./AllDockerPage.css";
 import { Archive, Laptop } from "lucide-react";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
-import { AllViewOwner, AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
+import { AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
 import { AllDockerDetail } from "./AllDockerDetail";
 import { OutsideTag } from "./AllDockerOutsideRow";
 import { MacSectionBody, OutsideSectionBody, ProjectSectionBody, RestSectionBody } from "./AllDockerSections";
@@ -81,7 +81,7 @@ function Sections({ t }: { t: AllDockerPageState }) {
         key={s.foldKey}
         place={ALL_DOCKER_FOLD_PLACE}
         section={s}
-        label={<AllViewOwner project={{ id: s.projectId, name: s.title }} />}
+        owner={s.projectId}
         actions={count ? <span className="muted small">{count}</span> : undefined}
       >
         <ProjectSectionBody projectId={s.projectId} refreshNonce={t.refreshNonce} onLogs={(compose, chips) => t.openComposeLogs(s.projectId, compose, chips)} />

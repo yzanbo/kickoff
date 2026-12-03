@@ -2,8 +2,8 @@ import { Workflow } from "lucide-react";
 import type { CiRun, CiRunList } from "@shared/github/ciTypes";
 import type { CiFailingRun } from "@shared/github/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
-import { cx } from "@/foundation/ui/lib/cx";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { AllViewNote } from "@/features/projects/ui";
 import { ciApi } from "@/features/github/ui/api/ci";
 import { githubApi } from "@/features/github/ui/api/github";
 import { CI_GATE_TEXT, GitHubConnectionGate, useGitHubConnection } from "@/features/github/ui/GitHubConnectionGate";
@@ -14,7 +14,7 @@ import { CiExternalRow, CiRunRow } from "@/features/github/ui/ci/CiRunRow";
 import { CI_PENDING_REFRESH_MS } from "@/features/github/ui/ci/CiTab";
 import { hasPending } from "@/features/github/ui/ci/ciView";
 import { isSelectedRun, mineFailureText, type AllGitHubSelection } from "./allGitHubModel";
-import { SectionBar } from "./AllGitHubSections";
+import { SectionBar, SectionItems } from "./AllGitHubSections";
 
 /**
  * 「失敗している実行」の中身: Kickoff のプロジェクトの連携先の、ワークフローとブランチの組ごとの最新の実行が落ちているもの（コアの GET /api/github/failing-runs。
@@ -30,18 +30,15 @@ export function FailingRunsSectionBody({ projectIds, names, selected, onOpen }: 
     refetchOnOpen: false,
   });
   const data = list.data;
-  if (projectIds.length === 0) return <p className="muted small all-view-note">プロジェクトがありません。</p>;
+  if (projectIds.length === 0) return <AllViewNote>プロジェクトがありません。</AllViewNote>;
   return (
-    <div className={cx("all-github-items", list.loading && data && "stale")} aria-busy={list.loading || undefined}>
-      <SectionBar count={data ? `${data.runs.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />
-      <ErrorText className="all-view-note" message={errorText(list.error)} />
+    <SectionItems loading={list.loading} loaded={!!data} error={errorText(list.error)} bar={<SectionBar count={data ? `${data.runs.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />}>
       {data?.failures.map((f) => <ErrorText key={f.project_ids.join(",")} className="all-view-note" message={mineFailureText(f, names)} />)}
-      {!data && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
-      {data && data.runs.length === 0 && <p className="muted small all-view-note">失敗している GitHub Actions の実行はありません。</p>}
+      {data && data.runs.length === 0 && <AllViewNote>失敗している GitHub Actions の実行はありません。</AllViewNote>}
       {data?.runs.map((e) => (
         <FailingRunRow key={e.run.url} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedRun(selected, e.project_id, e.run.id)} onOpen={onOpen} />
       ))}
-    </div>
+    </SectionItems>
   );
 }
 
@@ -73,15 +70,12 @@ function CiRuns({ projectId, host, repo, selected, onOpen }: { projectId: number
   const watched = new Set([...(data?.workplace_branches ?? []), ...(data?.default_branch ? [data.default_branch] : [])]);
   const open = (run: CiRun) => onOpen({ kind: "ci", projectId, runId: run.id, jobId: null });
   return (
-    <div className={cx("all-github-items", list.loading && data && "stale")} aria-busy={list.loading || undefined}>
-      <SectionBar
-        link={{ href: `${githubRepoUrl(host, repo)}/actions`, label: repo, tip: "GitHub Actions のページを開く" }}
-        count={data ? `${data.runs.length} 件` : ""}
-        busy={list.loading}
-        onRefresh={() => void list.reload()}
-      />
-      <ErrorText className="all-view-note" message={errorText(list.error)} />
-      {!data && !list.error && <p className="muted small all-view-note">読み込み中…</p>}
+    <SectionItems
+      loading={list.loading}
+      loaded={!!data}
+      error={errorText(list.error)}
+      bar={<SectionBar link={{ href: `${githubRepoUrl(host, repo)}/actions`, label: repo, tip: "GitHub Actions のページを開く" }} count={data ? `${data.runs.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />}
+    >
       {data && data.external.length > 0 && (
         <section aria-label="外の CI">
           <h3 className="ci-list-heading muted small">外の CI（作業場所・既定のブランチの先頭のコミット）</h3>
@@ -91,11 +85,11 @@ function CiRuns({ projectId, host, repo, selected, onOpen }: { projectId: number
           <h3 className="ci-list-heading muted small">GitHub Actions</h3>
         </section>
       )}
-      {data && data.runs.length === 0 && <p className="muted small all-view-note">GitHub Actions の実行はまだありません。</p>}
+      {data && data.runs.length === 0 && <AllViewNote>GitHub Actions の実行はまだありません。</AllViewNote>}
       {data?.runs.map((run) => (
         <CiRunRow key={run.id} run={run} selected={isSelectedRun(selected, projectId, run.id)} watched={run.branch !== null && watched.has(run.branch)} onOpen={open} />
       ))}
-    </div>
+    </SectionItems>
   );
 }
 
@@ -109,7 +103,7 @@ export function AllCiDetail({ projectId, runId, jobId, onBack }: { projectId: nu
   const repo = connection.data?.repo;
   if (!repo) {
     const message = errorText(connection.error) ?? connection.data?.reason ?? undefined;
-    return message ? <ErrorText message={message} onRetry={() => void connection.reload()} /> : <p className="muted small all-view-note">読み込み中…</p>;
+    return message ? <ErrorText message={message} onRetry={() => void connection.reload()} /> : <AllViewNote>読み込み中…</AllViewNote>;
   }
   return <CiRunDetailView key={runId} projectId={projectId} repo={repo} runId={runId} jobId={jobId} defaultBranch={runs.data?.default_branch ?? null} onChanged={() => void runs.reload()} onBack={onBack} />;
 }

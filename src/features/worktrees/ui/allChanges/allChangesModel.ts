@@ -73,14 +73,16 @@ export function sectionState(p: ProjectChanges | undefined): SectionState {
   return p.workplaces.some(hasLeftovers) ? "left" : "clean";
 }
 
+/** 見るものがない欄か（何もない・Git でない。欄は初めは閉じ、並びでは下の「何もないプロジェクト」にまとめる） */
+export const isQuietSection = (s: Pick<AllChangesSection, "state">): boolean => s.state === "clean" || s.state === "plain";
+
 /**
  * 欄の並び: 上に「見るもの」（残っている・数えている途中・数えられなかった）、下に「何もないプロジェクト」（何もない・Git でない。まとめて畳む）。
  * どちらもプロジェクトを渡した順（サイドバーと同じ並び。共通・アーカイブしたものは置く側が外して渡す）
  */
 export function arrangeSections(projects: readonly { id: number; name: string }[], counts: ReadonlyMap<number, ProjectChanges>): { shown: AllChangesSection[]; quiet: AllChangesSection[] } {
   const sections = projects.map((p) => ({ projectId: p.id, title: p.name, state: sectionState(counts.get(p.id)) }));
-  const isQuiet = (s: AllChangesSection) => s.state === "clean" || s.state === "plain";
-  return { shown: sections.filter((s) => !isQuiet(s)), quiet: sections.filter(isQuiet) };
+  return { shown: sections.filter((s) => !isQuietSection(s)), quiet: sections.filter(isQuietSection) };
 }
 
 /** 何か残っている作業場所の数（左の上に出す。数え終えたプロジェクトだけ） */

@@ -7,6 +7,7 @@ import {
   chatsAt,
   countParts,
   hasLeftovers,
+  isQuietSection,
   leftPlaceCount,
   liveSelection,
   parseAllChangesSelected,
@@ -80,6 +81,13 @@ test("arrangeSections: 残っている・数えている途中・数えられな
       [5, "clean"],
       [4, "plain"],
     ],
+  );
+});
+
+test("isQuietSection: 何もない・Git でない欄だけが見るもののない欄（数えている途中・数えられなかった欄は見るもの）", () => {
+  assert.deepEqual(
+    (["loading", "error", "left", "clean", "plain"] as const).filter((state) => isQuietSection({ state })),
+    ["clean", "plain"],
   );
 });
 
