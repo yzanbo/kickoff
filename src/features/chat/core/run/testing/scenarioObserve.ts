@@ -85,7 +85,8 @@ export function actual(want: ScenarioExpect, o: Observed): Partial<Record<keyof 
     sessions: () => o.sessions,
     concurrent: () => o.concurrent,
     users: () => events.flatMap((e) => userLabel(e, o.texts)),
-    events: () => events.map((e) => e.type),
+    // 作業ごとの推論の深さの予定（effort）は送信待ち・状態機械の筋書きの関心の外なので数えない（記録は runner.test.ts で見る）
+    events: () => events.flatMap((e) => (e.type === "effort" ? [] : [e.type])),
     notices: () => events.flatMap((e) => (e.type === "notice" ? [e.data.message] : [])),
     errors: () => events.flatMap((e) => (e.type === "error" ? [e.data.message] : [])),
     compacts: () => events.flatMap((e) => (e.type === "compact" ? [e.data.trigger] : [])),

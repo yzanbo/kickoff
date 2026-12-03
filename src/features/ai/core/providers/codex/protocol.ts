@@ -51,6 +51,13 @@ export interface ThreadForkParams extends ThreadOverrides {
 export interface ThreadResponse {
   thread: { id: string };
   model: string;
+  /** そのスレッドで使う推論の深さ（設定の値。null は深さを送らない） */
+  reasoningEffort?: string | null;
+}
+/** スレッドの設定が変わった知らせ（thread/settings/updated。turn/start に深さを渡すと、この作業とそれ以降の設定が変わる） */
+export interface ThreadSettingsUpdatedNotification {
+  threadId: string;
+  threadSettings: { effort: string | null };
 }
 
 export interface TurnStartParams {

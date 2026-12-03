@@ -9,10 +9,11 @@ import { startHookServer, type HookServer } from "./hookServer";
 import { assertHookActive, kickoffHookTrust, withHookTrust } from "./hookTrust";
 import { commandOutputDelta, createItemState, itemCompleted, itemStarted } from "./items";
 import { creditsNoteOf } from "./catalog";
-import type { CodexErrorInfo, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnStartParams, TurnSteerParams } from "./protocol";
+import type { CodexErrorInfo, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadSettingsUpdatedNotification, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnStartParams, TurnSteerParams } from "./protocol";
 import { StdioRpcError, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { createPreToolUseHandler } from "./preToolUse";
 import { openSession } from "./session";
+import { createCodexEffortTracker } from "./effort";
 
 /** app-server 0.169 の thread/resume が返す、対象 ID の履歴なしを示す応答だけを認める。 */
 export function confirmedMissingResume(error: unknown, sessionId: string | null): boolean {
@@ -55,6 +56,8 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
   if (signal.aborted) return { status: "cancelled", sessionId: params.resumeSessionId };
   const state = createItemState();
   const items = new Map<string, ThreadItem>();
+  // 実際に動いている深さ（開いた応答と、設定が変わった知らせ。effort.ts）
+  const effort = createCodexEffortTracker((event) => cb.emit(event), codexEffort(params.effort));
   let threadId: string | null = params.resumeSessionId;
   let turnId: string | null = null;
   let lastText = "";
@@ -133,6 +136,9 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
       case "item/commandExecution/outputDelta":
         commandOutputDelta(String(p.itemId), String(p.delta ?? ""), cb, state);
         return;
+      case "thread/settings/updated":
+        effort.settingsUpdated((p as Partial<ThreadSettingsUpdatedNotification>).threadSettings?.effort);
+        return;
       case "thread/tokenUsage/updated":
         state.usage = p.tokenUsage as ThreadTokenUsage;
         return;
@@ -174,6 +180,7 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
     // 守りのフックが効いていなければ動かさない（守りなしで砂場の中のコマンドが流れるため）
     await assertHookActive(rpc, threadId);
     cb.emit({ type: "init", session_id: threadId, model: opened.model, permission_mode: params.permissionMode, effort: codexEffort(params.effort) });
+    effort.opened(opened.reasoningEffort);
     stopper = createStopper(signal, { interrupt, onForced: () => finish({ id: turnId ?? "", status: "interrupted", error: null }) });
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す
     if (signal.aborted) return { status: "cancelled", sessionId: threadId };
