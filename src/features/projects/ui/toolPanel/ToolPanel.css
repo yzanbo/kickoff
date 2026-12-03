@@ -2,7 +2,7 @@
 @layer feature {
   /*
    * 開閉の動きは styles/types/slide-pane.css（左右は幅、上下は高さが --tool-panel-size まで動く。中身はツールバーの側に寄せ、そこから出てくるように見せる）。
-   * 置く辺（data-position）で、画面の格子（layout.css の .main-column）の名前の付いた列・行に入る
+   * 置く辺（data-position）で、画面の格子（mainColumn.css の .main-column）の名前の付いた列・行に入る
    */
 
   .tool-panel {
@@ -77,7 +77,7 @@
 
   /*
    * 広げる（タブの列の左端の切り替え）: 左右は左のサイドバーの右から窓の右端まで広げ、真ん中の画面を覆う（真ん中の列は幅 0 に縮む）。
-   * 幅は同じ動きでなめらかに変える。上下はチャットパネルの高さいっぱい（伸ばす行を画面から渡す。layout.css の .tool-panel-maximized）。つまみは使わない
+   * 幅は同じ動きでなめらかに変える。上下はチャットパネルの高さいっぱい（伸ばす行を画面から渡す。mainColumn.css の .tool-panel-maximized）。つまみは使わない
    */
 
   .tool-panel.maximized {

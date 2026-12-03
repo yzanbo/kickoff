@@ -9,6 +9,12 @@ type Axis = "x" | "y";
 /** ▾ にドラッグを重ねたまま、既定でこのくらい待つと onSpring を呼ぶ（Finder のフォルダと同じく、隠れた所へも落とせるように） */
 const SPRING_MS = 600;
 
+/** 落とす先の物 el の、並ぶ向き along の前半なら前（before）、後半なら後ろ（after）に入る（sideBy: "half"） */
+export function sideByHalf(e: { clientX: number; clientY: number }, el: Element, along: Axis): DropSide {
+  const r = el.getBoundingClientRect();
+  return (along === "y" ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2) ? "before" : "after";
+}
+
 /**
  * 並び keys の from を to に落としたとき、前に入るか後ろに入るか（sideBy: "order"）: 上（前）から下（後ろ）へは相手の後ろ、
  * 下から上へは前（どちらも相手がいた位置に収まる）。どちらかが並びにない・同じなら null
@@ -73,10 +79,7 @@ export function useReorder<K>({ keys, type, axis = "x", sideBy = "half", can = (
     if (dragging === null || !can(key)) return null;
     let side: DropSide | null;
     if (sideBy === "order") side = sideByOrder(keys, dragging, key);
-    else {
-      const r = e.currentTarget.getBoundingClientRect();
-      side = (along === "y" ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2) ? "before" : "after";
-    }
+    else side = sideByHalf(e, e.currentTarget, along);
     return side === null || isNoopMove(keys, dragging, key, side) ? null : { key, side };
   };
   /** いちばん後ろへ落とす先（もういちばん後ろなら null） */

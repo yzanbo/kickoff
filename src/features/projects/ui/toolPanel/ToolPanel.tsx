@@ -17,7 +17,7 @@ import { toolPanelAxis } from "./toolPanelLayoutModel";
 /**
  * ツールパネル。チャットパネルの設定した辺（panel.shown）に置き、ブラウザのタブはチャットタブと同じタブ（Panel）で、＋からブラウザを開ける。
  * チャットパネルとの境目のつまみで大きさ（左右は幅・上下は高さ）を変える。閉じても要素は残し（大きさ 0）、開いていたページ・書きかけをなくさない。
- * 置く辺を変えても同じ要素のまま、画面の格子（layout.css の .main-column）の場所だけを変える（作り直すとブラウザのページ・書きかけが消えるため）
+ * 置く辺を変えても同じ要素のまま、画面の格子（mainColumn.css の .main-column）の場所だけを変える（作り直すとブラウザのページ・書きかけが消えるため）
  */
 export function ToolPanel({ panel }: { panel: ToolPanelController }) {
   const { size: { paneRef: sizePaneRef, ...size }, projectId, maximized, setMaximized, shown } = panel;

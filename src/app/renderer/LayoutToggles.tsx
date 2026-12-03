@@ -5,6 +5,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { useCommandKeys } from "@/foundation/ui/commands";
 import type { ProjectHeaderMode } from "@/features/projects/ui/page/headerMode";
 import { ToolPanelButton } from "@/features/projects/ui/toolPanel/ToolPanelButton";
+import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 
 interface Toggle {
   open: boolean;
@@ -18,7 +19,7 @@ interface Toggle {
  * ツールパネルは ▾ で別ウィンドウ・押したときの既定の動きも選べるボタン（ToolPanelButton）。
  * プロジェクトの画面では、見出しの行の出し方（reveal）に合わせる: 寄せたときだけ表示なら見出しと一緒に出し入れする（.layout-toggles.auto-hide）
  */
-export function LayoutToggles({ sidebar, bottom, toolPanel, reveal = "show" }: { sidebar: Toggle; bottom?: Toggle; toolPanel?: Toggle & { inWindow: boolean }; reveal?: ProjectHeaderMode }) {
+export function LayoutToggles({ sidebar, bottom, toolPanel, reveal = "show" }: { sidebar: Toggle; bottom?: Toggle; toolPanel?: Toggle & { inWindow: boolean; shown: ToolPanelPosition }; reveal?: ProjectHeaderMode }) {
   const keys = { sidebar: useCommandKeys("sidebar.toggle"), bottom: useCommandKeys("terminal.toggleBottom", { all: true }), toolPanel: useCommandKeys("projects.toggleToolPanel") };
   return (
     <div className={cx("layout-toggles", reveal === "hover" && "auto-hide")} role="group" aria-label="レイアウト">
@@ -42,7 +43,7 @@ export function LayoutToggles({ sidebar, bottom, toolPanel, reveal = "show" }: {
           onClick={bottom.onToggle}
         />
       )}
-      {toolPanel && <ToolPanelButton open={toolPanel.open} inWindow={toolPanel.inWindow} keys={keys.toolPanel} onToggle={toolPanel.onToggle} />}
+      {toolPanel && <ToolPanelButton open={toolPanel.open} inWindow={toolPanel.inWindow} shown={toolPanel.shown} keys={keys.toolPanel} onToggle={toolPanel.onToggle} />}
     </div>
   );
 }

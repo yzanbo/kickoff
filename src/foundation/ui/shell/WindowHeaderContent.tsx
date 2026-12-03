@@ -1,7 +1,7 @@
 import "./WindowHeaderContent.css";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useMediaQuery } from "@/foundation/ui/kit/layout/useMediaQuery";
+import { useNarrowLayout } from "@/foundation/ui/kit/layout/useMediaQuery";
 
 const HeaderHost = createContext<{
   host: HTMLElement | null;
@@ -13,8 +13,8 @@ const HeaderHost = createContext<{
 export function MaximizedHeader({ active, children }: { active: boolean; children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   // ツールパネルを出さない縦 1 列では、見出しも元の画面の中に置く
-  const wide = useMediaQuery("(min-width: 721px)");
-  const shown = active && wide;
+  const narrow = useNarrowLayout();
+  const shown = active && !narrow;
   return (
     <HeaderHost.Provider value={{ host, setHost, shown }}>
       {children}
@@ -26,6 +26,12 @@ export function MaximizedHeader({ active, children }: { active: boolean; childre
 export function MaximizedHeaderBar() {
   const target = useContext(HeaderHost);
   return target?.shown ? <header ref={(element) => target.setHost(element)} className="maximized-header page-header" aria-label="プロジェクト情報" /> : null;
+}
+
+/** 中身をいま共通ヘッダー（窓の上の帯）へ移しているか（移した元の入れ物を空けておかないため。見出しは hoisted を付けて隠す） */
+export function useWindowHeaderHoisted(): boolean {
+  const target = useContext(HeaderHost);
+  return Boolean(target?.shown && target.host);
 }
 
 /** 同じ見出しと操作を移す。通常表示では元の位置に戻し、データや設定の状態は二重に持たない */

@@ -1,6 +1,6 @@
 /*
  * ツールバーを右以外の辺に置くとき（ToolBar.tsx の data-position。右の形は ToolBar.css）。
- * 左は右の左右反対。上・下はチャットパネルの幅いっぱいに横に置き、アイコンは左から並べる（収まらなければ横に流し、スクロールバーは出さない）。
+ * 左は右の左右反対。上・下はチャットパネルの幅いっぱいに横に置き（data-orientation="horizontal"）、アイコンは左から並べる（収まらなければ横に流し、スクロールバーは出さない）。
  * 選んでいるアイコンの線はいつもツールパネルの側、数の印は左右ならツールパネルの側の上の角、上下なら左上
  */
 @layer feature {
@@ -30,7 +30,7 @@
    * アイコンの上下は --gutter（隣の囲いの線からアイコンまでを、左右に置いたときと同じ間にする）
    */
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) {
+  .tool-bar[data-orientation="horizontal"] {
     grid-column: center;
     flex-direction: row;
     justify-content: flex-start;
@@ -53,13 +53,13 @@
 
   /* 上下では窓の上の行に掛からない（上は見出しの帯の下）ので、ドラッグ領域を置かない */
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-titlebar {
+  .tool-bar[data-orientation="horizontal"] .tool-bar-titlebar {
     display: none;
   }
 
   /* 横に並べる（角からはみ出す数が欠けないよう、上下左右に同じだけ余白を足し、その分を外へ広げる） */
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-items {
+  .tool-bar[data-orientation="horizontal"] .tool-bar-items {
     flex-direction: row;
     min-width: 0;
     margin: -3px;
@@ -67,22 +67,22 @@
     overflow: auto hidden;
   }
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-group {
+  .tool-bar[data-orientation="horizontal"] .tool-bar-group {
     flex-direction: row;
   }
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-group + .tool-bar-group {
+  .tool-bar[data-orientation="horizontal"] .tool-bar-group + .tool-bar-group {
     margin-top: 0;
     margin-left: 8px;
   }
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-group.boxed {
+  .tool-bar[data-orientation="horizontal"] .tool-bar-group.boxed {
     padding: 0 3px;
   }
 
   /* まとまりのつまみはまとまりの左端に縦向き */
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-handle {
+  .tool-bar[data-orientation="horizontal"] .tool-bar-handle {
     width: 12px;
     height: auto;
     margin: 0 -2px 0 -3px;
@@ -91,7 +91,7 @@
 
   /* 選んでいるアイコンの線: 下に置けば上の辺、上に置けば下の辺（ツールパネルの側） */
 
-  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-item.active::before {
+  .tool-bar[data-orientation="horizontal"] .tool-bar-item.active::before {
     right: 0;
     left: 0;
     width: auto;
@@ -108,17 +108,12 @@
     bottom: auto;
   }
 
-  /* ツールパネルの別ウィンドウの中: 中身を囲わないので、重ねずに中身の側の境目の線を引く（右は ToolBar.css） */
+  /* ツールパネルの別ウィンドウの中: 中身を囲わないので、重ねずに中身の側の境目の線を引く（右は ToolBar.css。上下の余白はメインのウィンドウと同じ） */
 
   .tool-bar.in-window[data-position="left"] {
+    padding-top: 8px;
     margin-right: 0;
     border-right-color: var(--border);
-  }
-
-  /* 上下は上の余白を右の別ウィンドウの形（ToolBar.css の .tool-bar.in-window）より優先して、上下とも --gutter にする */
-
-  .tool-bar.in-window:is([data-position="top"], [data-position="bottom"]) {
-    padding-top: var(--gutter);
   }
 
   .tool-bar.in-window[data-position="top"] {

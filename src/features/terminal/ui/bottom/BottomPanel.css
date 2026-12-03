@@ -5,7 +5,7 @@
   .bottom-panel {
     --pane-shown: var(--bottom-h);
 
-    /* 画面の格子（layout.css の .main-column）の真ん中の列・いちばん下の行 */
+    /* 画面の格子（mainColumn.css の .main-column）の真ん中の列・いちばん下の行 */
     grid-column: center;
     grid-row: dock;
     position: relative;
@@ -15,7 +15,7 @@
     background: var(--bg);
   }
 
-  /* 最大化: 伸ばす行（layout.css の .main-column.bottom-maximized）いっぱいにする */
+  /* 最大化: 伸ばす行（mainColumn.css の .main-column.bottom-maximized）いっぱいにする */
 
   .bottom-panel.open.maximized {
     height: auto;

@@ -54,11 +54,15 @@ export function App() {
   const { sideHeld } = usePopoutHosts(route);
   // ツールパネル（チャットパネルの設定した辺に置く。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの）
   const toolPanel = useToolPanel(projectId ?? fallbackProject, { inWindow: sideHeld });
+  // ツールパネルとツールバーを出す辺（プロジェクトが 1 つもなければ出さない）と、このウィンドウで開いている・広げているか（別ウィンドウへ移している間は描かない）
+  const toolPanelSide = toolPanel.projectId !== undefined ? toolPanel.shown : undefined;
+  const toolPanelHere = !sideHeld && toolPanel.open;
+  const toolPanelMaximized = toolPanelHere && toolPanel.maximized;
   // 下のパネルのターミナル（プロジェクトごと。全プロジェクトの画面ではすべてのプロジェクトのものを出し、開くときにプロジェクトを選ぶ）
   const bottomPanel = useBottomPanel(projectId ?? "all", terminalTargets(projects, projectId));
   // 戻る・進むの行き先が、最大表示したパネルの裏に隠れないようにする
   const navigation = useNavigationHistory(routeHistory, () => {
-    if (toolPanel.open && toolPanel.maximized && !sideHeld) toolPanel.setMaximized(false);
+    if (toolPanelMaximized) toolPanel.setMaximized(false);
     if (bottomPanel.open && bottomPanel.maximized) bottomPanel.toggleMaximized();
   });
   useCommandHandler(historySteps, navigation.step);
@@ -74,8 +78,8 @@ export function App() {
         <MaximizedHeader
           active={
             (bottomPanel.available && bottomPanel.open && bottomPanel.maximized) ||
-            (!sideHeld && toolPanel.open && toolPanel.maximized) ||
-            (toolPanel.projectId !== undefined && toolPanel.shown === "top")
+            toolPanelMaximized ||
+            toolPanelSide === "top"
           }
         >
         <Sidebar
@@ -86,17 +90,18 @@ export function App() {
           onNewProject={() => openAppDialog("newProject", {})}
         />
         {/*
-          画面・その下のパネル（ターミナル）・ツールパネル・ツールバーの格子（layout.css）。ツールパネルとツールバーは置く辺（data-tool-panel）を変えても
+          画面・その下のパネル（ターミナル）・ツールパネル・ツールバーの格子（mainColumn.css）。ツールパネルとツールバーは置く辺（data-tool-panel）を変えても
           同じ要素のまま格子の場所だけを変える（作り直すと、ブラウザのページ・書きかけが消えるため）
         */}
         <div
           className={cx(
             "main-column",
             bottomPanel.open && bottomPanel.maximized && "bottom-maximized",
-            !sideHeld && toolPanel.open && "tool-panel-open",
-            !sideHeld && toolPanel.open && toolPanel.maximized && "tool-panel-maximized",
+            toolPanelMaximized && "tool-panel-maximized",
+            // 画面の左上が窓の左上のボタンの下にある（サイドバーを閉じていて、左にツールパネルを開いていない）: 見出しをボタンの右から始める
+            !sidebar.open && !(toolPanelHere && toolPanelSide === "left") && "under-window-buttons",
           )}
-          data-tool-panel={toolPanel.projectId !== undefined ? toolPanel.shown : undefined}
+          data-tool-panel={toolPanelSide}
         >
         <main className="main">
           {showsProjectPage ? (
@@ -115,7 +120,7 @@ export function App() {
         <BottomPanel bottom={bottomPanel} />
         {!sideHeld && <ToolPanel panel={toolPanel} />}
         {/* ツールバー（ツールパネルを閉じていても・別ウィンドウへ移していても置く） */}
-        {toolPanel.projectId !== undefined && <ToolBar projectId={toolPanel.projectId} position={toolPanel.shown} open={toolPanel.open} held={sideHeld} />}
+        {toolPanel.projectId !== undefined && toolPanelSide && <ToolBar projectId={toolPanel.projectId} position={toolPanelSide} open={toolPanel.open} held={sideHeld} />}
         </div>
         <MaximizedHeaderBar />
         <AppFooter projectId={projectId} />
@@ -128,7 +133,7 @@ export function App() {
         <LayoutToggles
           sidebar={{ open: sidebar.open, onToggle: sidebar.toggle }}
           bottom={bottomPanel.available ? { open: bottomPanel.open, onToggle: bottomPanel.toggle } : undefined}
-          toolPanel={toolPanel.projectId !== undefined ? { open: toolPanel.open, inWindow: toolPanel.inWindow, onToggle: toolPanel.toggle } : undefined}
+          toolPanel={toolPanelSide ? { open: toolPanel.open, inWindow: toolPanel.inWindow, shown: toolPanelSide, onToggle: toolPanel.toggle } : undefined}
           reveal={showsProjectPage ? projectHeaderMode : "show"}
         />
         <AppHosts window="main" from={BEFORE_TOGGLES} />

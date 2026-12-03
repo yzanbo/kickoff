@@ -1,9 +1,6 @@
 // ツールパネルとツールバーを置く辺（設定 toolPanelPosition。全体で 1 つ）から決まる並べ方
 import { TOOL_PANEL_POSITION_LABELS, type ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 
-/** 縦 1 列の画面の境目（layout.css・ToolBar.css の @media (max-width: 720px) と同じ） */
-export const NARROW_LAYOUT_QUERY = "(max-width: 720px)";
-
 /**
  * いま出す位置: 窓が狭い（縦 1 列）ときは、左右に置いていても下に出す（横の幅を取らないため。設定は変えず、幅が戻れば元の左右に戻す）。
  * 上下はそのまま。別ウィンドウは狭くても移さない（チャットがなく、左右のツールバーは幅を少ししか取らない）ので narrow に false を渡す

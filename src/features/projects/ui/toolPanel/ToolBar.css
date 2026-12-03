@@ -1,6 +1,6 @@
 /*
  * ツールバー（ToolBar.tsx。VS Code のアクティビティバーと同じ形）。アイコン・まとまり・つまみ・並べ替えの線・数もここ。
- * ツールパネルと同じ辺（data-position）に、ツールパネルを閉じていても置く（画面の格子 layout.css の .main-column の名前の付いた列・行）。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域（.tool-bar-titlebar）のまま空け、アイコンはその下から。
+ * ツールパネルと同じ辺（data-position）に、ツールパネルを閉じていても置く（画面の格子 mainColumn.css の .main-column の名前の付いた列・行）。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域（.panel-window-titlebar）のまま空け、アイコンはその下から。
  * 地は画面の地（--bg）。ツールパネルの中身とは境目の線だけで分ける
  */
 @layer feature {
@@ -45,19 +45,15 @@
     top: 0;
     right: 0;
     left: 0;
-    height: 40px;
-    -webkit-app-region: drag;
   }
 
   .tool-bar.in-window .tool-bar-titlebar {
     display: none;
   }
 
-  /* ツールパネルの別ウィンドウの中では、ウィンドウの右端に縦に置く（上の帯の下から。横の並べ方は ToolPanel.css の別ウィンドウの節） */
+  /* ツールパネルの別ウィンドウの中の右: ウィンドウの右端に縦に置く（上の帯の下から。ほかの辺は ToolBarPlacement.css、並べ方は PopoutToolPanel.css） */
 
-  .tool-bar.in-window {
-    grid-column: auto;
-    grid-row: auto;
+  .tool-bar.in-window[data-position="right"] {
     padding-top: 8px;
     /* 中身を囲わないので、重ねずに境目の線を引く */
     margin-left: 0;

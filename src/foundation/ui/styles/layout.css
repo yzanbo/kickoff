@@ -1,5 +1,5 @@
 /* ==== レイアウト ==== */
-/* 左: サイドバー / 右: 画面・下のパネル・ツールパネル・ツールバーの格子（.main-column） / 下: 帯 */
+/* 左: サイドバー / 右: 画面・下のパネル・ツールパネル・ツールバーの格子（.main-column。mainColumn.css） / 下: 帯 */
 /*
  * Electron のドラッグ領域（.page-header・.sidebar-header・欄のタブの列）:
  * - 中で操作するものには -webkit-app-region: no-drag（JS のクリックでは再現しないので計算後のスタイルで確かめる）
@@ -99,67 +99,15 @@
   padding-right: 100px;
 }
 
-.page-header:is(.sidebar-collapsed *) > :first-child {
+/*
+ * 画面の左上が窓の左上のボタン（信号機・画面移動・開閉）の下にあるとき（App が .main-column に付ける under-window-buttons。サイドバーを閉じていて、
+ * 左にツールパネルを開いていない）と、サイドバーを閉じて共通ヘッダー（窓の上の帯）に移したとき
+ */
+.page-header:is(.under-window-buttons *) > :first-child,
+.maximized-header:is(.sidebar-collapsed *) > :first-child {
   /* 画面移動と開閉ボタンの右に置く。画面の左右の余白の分を差し引く */
   padding-left: calc(var(--app-titlebar-left-end) - var(--page-x));
   transition: padding-left var(--panel-motion-duration) var(--panel-motion-ease);
-}
-
-/* ツールパネルを左に開いている間は、画面が左上のボタンより右から始まる（ツールパネルの幅は最小でも 320px）ので、ずらさない */
-.page-header:is(.sidebar-collapsed .main-column.tool-panel-open[data-tool-panel="left"] *) > :first-child {
-  padding-left: 0;
-}
-
-/*
- * 画面（.main）・下のパネル（ターミナル）・ツールパネル・ツールバーの格子。ツールパネルとツールバーは、置く辺（App が付ける data-tool-panel）で
- * 名前の付いた列・行のどこに入るかを自分の CSS で決める（同じ要素のまま場所だけを変えるので、作り直さない）。
- * 列: 左のツールバー・左のツールパネル・真ん中（画面と下のパネル。上下に置いたツールパネルとツールバーも）・右のツールパネル・右のツールバー。
- * 行: 上のツールバー・上のツールパネル・画面・下のツールパネル・下のツールバー・下のパネル（ターミナル）。
- * 置いていない辺の列・行は auto で幅 0 になる。左右のツールパネルとツールバーは行をすべてまたぐ（下のパネルより下まで）
- */
-
-.main-column {
-  display: grid;
-  grid-template-columns: [left-bar] auto [left-pane] auto [center] minmax(0, 1fr) [right-pane] auto [right-bar] auto [end];
-  grid-template-rows: [top-bar] auto [top-pane] auto [main] minmax(0, 1fr) [bottom-pane] auto [bottom-bar] auto [dock] auto [end];
-  min-width: 0;
-  min-height: 0;
-}
-
-.main {
-  grid-column: center;
-  grid-row: main;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-/* 下のパネルを最大化しているときは、上の画面を隠し、伸ばす行を下のパネルに渡す */
-
-.main-column.bottom-maximized {
-  grid-template-rows: [top-bar] auto [top-pane] auto [main] 0 [bottom-pane] auto [bottom-bar] auto [dock] minmax(0, 1fr) [end];
-}
-
-.main-column.bottom-maximized > .main {
-  display: none;
-}
-
-/* ツールパネルを上下に置いて広げたときは、伸ばす行をツールパネルの行に渡す（画面の行は 0 にして覆う。左右は幅で広げる） */
-
-.main-column.tool-panel-maximized[data-tool-panel="bottom"] {
-  grid-template-rows: [top-bar] auto [top-pane] auto [main] 0 [bottom-pane] minmax(0, 1fr) [bottom-bar] auto [dock] auto [end];
-}
-
-.main-column.tool-panel-maximized[data-tool-panel="top"] {
-  grid-template-rows: [top-bar] auto [top-pane] minmax(0, 1fr) [main] 0 [bottom-pane] auto [bottom-bar] auto [dock] auto [end];
-}
-
-/* ツールバーを上に置くときは、見出しの行を窓の上の帯（WindowHeaderContent.css の 40px）へ移すので、その下から並べる（縦 1 列では帯に移さない） */
-
-@media not (max-width: 720px) {
-  .main-column[data-tool-panel="top"] {
-    padding-top: 40px;
-  }
 }
 
 .page {

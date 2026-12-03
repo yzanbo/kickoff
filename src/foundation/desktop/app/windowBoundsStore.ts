@@ -4,6 +4,7 @@
 import { z } from "zod";
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
 import type { Rect } from "./windowPlacement";
+import { isRecord } from "@shared/foundation/record";
 
 /** メインのウィンドウの様子（bounds は通常の位置と大きさ。最大化・フルスクリーンから戻したときの大きさ） */
 export interface MainWindowBounds {
@@ -75,12 +76,11 @@ export function parseWindowBounds(text: string | null): State {
   } catch {
     return state;
   }
-  if (typeof raw !== "object" || raw === null || !("version" in raw) || raw.version !== VERSION) return state;
-  const doc = raw as { main?: unknown; popout?: unknown; panes?: unknown };
-  state.main = pick(mainSchema, doc.main);
-  state.popout = pick(rectSchema, doc.popout);
-  if (Array.isArray(doc.panes)) {
-    for (const item of doc.panes) {
+  if (!isRecord(raw) || raw.version !== VERSION) return state;
+  state.main = pick(mainSchema, raw.main);
+  state.popout = pick(rectSchema, raw.popout);
+  if (Array.isArray(raw.panes)) {
+    for (const item of raw.panes) {
       const pane = pick(paneSchema, item);
       if (pane) state.panes.set(pane.key, pane.bounds);
     }

@@ -1,12 +1,12 @@
 import { openPopout } from "@/foundation/ui/navigation/popout";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
-import { useMediaQuery } from "@/foundation/ui/kit/layout/useMediaQuery";
+import { useNarrowLayout } from "@/foundation/ui/kit/layout/useMediaQuery";
 import { commandHandler, useCommandHandler } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/projects/ui/storage";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 import { panelKey, togglePanel, usePanelOpen } from "@/features/panel/ui";
-import { NARROW_LAYOUT_QUERY, shownToolPanelPosition, toolPanelAxis, toolPanelResizeEdge } from "./toolPanelLayoutModel";
+import { shownToolPanelPosition, toolPanelAxis, toolPanelResizeEdge } from "./toolPanelLayoutModel";
 
 export type ToolPanelController = ReturnType<typeof useToolPanel>;
 
@@ -24,7 +24,7 @@ const SIZE_SETTINGS = {
 /** 置く位置の設定と、いま出す位置（狭い窓では左右を下に出す。ツールパネルの別ウィンドウの中 inWindow は狭くても移さない） */
 export function useToolPanelPosition({ inWindow = false }: { inWindow?: boolean } = {}) {
   const [position, setPosition] = useSetting(storage.settings.toolPanelPosition);
-  const narrow = useMediaQuery(NARROW_LAYOUT_QUERY);
+  const narrow = useNarrowLayout();
   const shown: ToolPanelPosition = shownToolPanelPosition(position, narrow && !inWindow);
   return { position, shown, setPosition };
 }
@@ -41,7 +41,7 @@ export function useToolPanel(projectId: number | undefined, { inWindow = false }
   const key = projectId === undefined ? undefined : panelKey("side", projectId);
   // 別ウィンドウへ移している間は、開いているものとして見せる（開閉の操作はそのウィンドウを前に出す）
   const open = usePanelOpen(key) || inWindow;
-  const { position, shown } = useToolPanelPosition();
+  const { shown } = useToolPanelPosition();
   const axis = toolPanelAxis(shown);
   // 大きさ（チャットパネルとの境目のつまみのドラッグ。左右はツールバーと真ん中の画面の 360px（ToolPanel.css の --main-min-w とツールバーの幅）、上下はチャットに 160px は残す）
   const size = useDragSize({
@@ -63,7 +63,7 @@ export function useToolPanel(projectId: number | undefined, { inWindow = false }
 
   useCommandHandler(toolPanelToggles, toggle, projectId !== undefined);
 
-  return { projectId, open, toggle, size, inWindow, maximized, setMaximized, position, shown };
+  return { projectId, open, toggle, size, inWindow, maximized, setMaximized, shown };
 }
 
 /**

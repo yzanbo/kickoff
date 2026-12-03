@@ -1,0 +1,66 @@
+/*
+ * 画面（.main）・下のパネル（ターミナル）・ツールパネル・ツールバーの格子（App の .main-column。入口では layout.css のすぐ後ろで読む）。ツールパネルとツールバーは、置く辺（App が付ける data-tool-panel）で
+ * 名前の付いた列・行のどこに入るかを自分の CSS で決める（同じ要素のまま場所だけを変えるので、作り直さない）。
+ * 列: 左のツールバー・左のツールパネル・真ん中（画面と下のパネル。上下に置いたツールパネルとツールバーも）・右のツールパネル・右のツールバー。
+ * 行: 上のツールバー・上のツールパネル・画面・下のツールパネル・下のツールバー・下のパネル（ターミナル）。
+ * 置いていない辺の列・行は auto で幅 0 になる。左右のツールパネルとツールバーは行をすべてまたぐ（下のパネルより下まで）
+ */
+
+.main-column {
+  /* 伸ばす行の大きさ（下のパネル・ツールパネルを広げたときはここだけを替える。行の並びと名前は下の 1 か所） */
+  --main-row-top-pane: auto;
+  --main-row-main: minmax(0, 1fr);
+  --main-row-bottom-pane: auto;
+  --main-row-dock: auto;
+  display: grid;
+  grid-template-columns: [left-bar] auto [left-pane] auto [center] minmax(0, 1fr) [right-pane] auto [right-bar] auto [end];
+  grid-template-rows:
+    [top-bar] auto [top-pane] var(--main-row-top-pane) [main] var(--main-row-main)
+    [bottom-pane] var(--main-row-bottom-pane) [bottom-bar] auto [dock] var(--main-row-dock) [end];
+  min-width: 0;
+  min-height: 0;
+}
+
+.main {
+  grid-column: center;
+  grid-row: main;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* 下のパネルを最大化しているときは、上の画面を隠し、伸ばす行を下のパネルに渡す */
+
+.main-column.bottom-maximized {
+  --main-row-main: 0;
+  --main-row-dock: minmax(0, 1fr);
+}
+
+.main-column.bottom-maximized > .main {
+  display: none;
+}
+
+/*
+ * ツールパネルを上下に置いて広げたときは、伸ばす行をツールパネルの行に渡す（画面の行は 0 にして覆う。左右は幅で広げる）。
+ * 下のパネルも広げていれば、こちらを優先する（下のパネルの行は伸ばさない）
+ */
+
+.main-column.tool-panel-maximized[data-tool-panel="bottom"] {
+  --main-row-main: 0;
+  --main-row-bottom-pane: minmax(0, 1fr);
+  --main-row-dock: auto;
+}
+
+.main-column.tool-panel-maximized[data-tool-panel="top"] {
+  --main-row-top-pane: minmax(0, 1fr);
+  --main-row-main: 0;
+  --main-row-dock: auto;
+}
+
+/* ツールバーを上に置くときは、見出しの行を窓の上の帯（WindowHeaderContent.css の 40px）へ移すので、その下から並べる（縦 1 列では帯に移さない） */
+
+@media not (max-width: 720px) {
+  .main-column[data-tool-panel="top"] {
+    padding-top: 40px;
+  }
+}

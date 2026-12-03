@@ -109,10 +109,6 @@ function trackMainBounds(win: BrowserWindow) {
   win.on("unmaximize", remember);
   win.on("enter-full-screen", remember);
   win.on("leave-full-screen", remember);
-  win.on("close", () => {
-    remember();
-    windowBounds().flush();
-  });
 }
 
 /**

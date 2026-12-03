@@ -1,9 +1,10 @@
 import { useMemo, useState, type DragEvent } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/projects/ui/storage";
-import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, orderAfterDrop, type DropSide, type TabDragging, type TabDropTarget, type TabGroup } from "./toolBarOrder";
+import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, orderAfterDrop, type TabDragging, type TabDropTarget, type TabGroup } from "./toolBarOrder";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
+import { sideByHalf } from "@/foundation/ui/kit/drag/useReorder";
 
 /** ドラッグで運ぶアイコンの種類（ほかのドラッグと見分ける） */
 const TAB_DRAG_TYPE = "application/x-kickoff-tool-bar-item";
@@ -27,19 +28,14 @@ export function useToolBarOrder<T extends { tab: string }, G extends TabGroup<T>
     setDragging(null);
     setDrop(null);
   };
-  /** 要素の前半なら before、後半なら after */
-  const sideOf = (e: DragEvent, el: Element): DropSide => {
-    const r = el.getBoundingClientRect();
-    return flow === "y" ? (e.clientY < r.top + r.height / 2 ? "before" : "after") : e.clientX < r.left + r.width / 2 ? "before" : "after";
-  };
   /** 動かす先の候補（並びが変わるかは見ない） */
   const candidateOf = (e: DragEvent<HTMLElement>, group: G): TabDropTarget | null => {
     if (!dragging) return null;
-    if (dragging.group !== group.key) return { kind: "group", key: group.key, side: sideOf(e, e.currentTarget) };
+    if (dragging.group !== group.key) return { kind: "group", key: group.key, side: sideByHalf(e, e.currentTarget, flow) };
     if (dragging.tab === null) return null;
     const el = (e.target as Element).closest<HTMLElement>("[data-tab]");
     const tab = el?.dataset.tab;
-    return el && tab && tab !== dragging.tab ? { kind: "tab", key: tab, side: sideOf(e, el) } : null;
+    return el && tab && tab !== dragging.tab ? { kind: "tab", key: tab, side: sideByHalf(e, el, flow) } : null;
   };
   /** いまの位置で落とせる先（なければ null。落としても並びが変わらないなら null） */
   const targetOf = (e: DragEvent<HTMLElement>, group: G): TabDropTarget | null => {

@@ -72,9 +72,9 @@
     margin-bottom: var(--gutter);
   }
 
-  /* 名前の行を上の帯（共通ヘッダー。WindowHeaderContent）へ移している間は、空の見出しの分を空けない */
+  /* 名前の行を上の帯（共通ヘッダー。WindowHeaderContent）へ移している間は、空になった見出しの分を空けない */
 
-  .project-header:empty {
+  .project-header.hoisted {
     display: none;
   }
 
@@ -128,7 +128,9 @@
     -webkit-app-region: no-drag;
   }
 
-  .project-title-row.auto-hide:is(.sidebar-collapsed *):not(.main-column.tool-panel-open[data-tool-panel="left"] *) {
+  /* 左上のボタンの右から（画面の左上がその下にあるとき・サイドバーを閉じて共通ヘッダーに移したとき。layout.css の .page-header と同じ） */
+
+  .project-title-row.auto-hide:is(.under-window-buttons *, .sidebar-collapsed .maximized-header *) {
     padding-left: var(--app-titlebar-left-end);
   }
 

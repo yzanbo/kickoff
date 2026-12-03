@@ -5,6 +5,7 @@ import { useMemo, type ComponentProps, type MouseEvent } from "react";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { MenuSeparator } from "@/foundation/ui/kit/menuParts";
 import { cx } from "@/foundation/ui/lib/cx";
 import { canPopOut, closeTab, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
 import { toolBarOrderGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
@@ -90,7 +91,7 @@ function WindowMenuItem({ way, onSelect }: { way: Windowable; onSelect: () => vo
           <AppWindow size={14} /> 新しいウィンドウで開く
         </MenuItem>
       )}
-      <div className="menu-separator" role="separator" />
+      <MenuSeparator />
     </>
   );
 }
@@ -118,6 +119,7 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
 export function ToolBar({ projectId, position, open, held = false, inWindow = false }: { projectId: number; position: ToolPanelPosition; open: boolean; held?: boolean; inWindow?: boolean }) {
   const groups = useToolBarGroups(useIsCommonProject(projectId));
   const flow = toolBarFlow(position);
+  const orientation = flow === "y" ? "vertical" : "horizontal";
   const order = useToolBarOrder(flow, groups.toolBar, groups.all);
   const tipSide = TIP_SIDES[position];
   // まとまりのつまみ（⋮⋮）は並ぶ向きに沿って寝かせる（縦に並べば横向き、横に並べば縦向き）
@@ -172,10 +174,16 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     };
   };
   return (
-    <nav className={cx("tool-bar", inWindow && "in-window")} data-position={position} aria-label="ツールパネルの中身" onContextMenu={(e) => menu.open(e, null)}>
+    <nav
+      className={cx("tool-bar", inWindow && "in-window")}
+      data-position={position}
+      data-orientation={orientation}
+      aria-label="ツールパネルの中身"
+      onContextMenu={(e) => menu.open(e, null)}
+    >
       {/* 信号機ボタン・右上の開閉と同じ行だけをウィンドウのドラッグ領域にする（ほかはドラッグ領域にしない。macOS ではドラッグ領域の右クリックがページに届かず、空きのメニューが開かないため） */}
-      <div className="tool-bar-titlebar" aria-hidden />
-      <div className="tool-bar-items" role="tablist" aria-orientation={flow === "y" ? "vertical" : "horizontal"}>
+      <div className="panel-window-titlebar tool-bar-titlebar" aria-hidden />
+      <div className="tool-bar-items" role="tablist" aria-orientation={orientation}>
         {/* ツールパネルだけの中身（ブラウザ）は、並べ替えずにいつも先頭 */}
         {groups.own.map((v) => (
           <div key={v.id} className="tool-bar-group" aria-label={v.label}>

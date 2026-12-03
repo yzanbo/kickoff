@@ -38,13 +38,17 @@ export function windowBounds(): WindowBoundsStore {
 }
 
 /**
- * 窓の様子を覚える手を登録し、動かし終えた・大きさを変え終えたときに呼ぶ（閉じたら外す）。
+ * 窓の様子を覚える手を登録し、動かし終えた・大きさを変え終えたときに呼び、閉じるときは呼んでから書き切る（閉じたら外す）。
  * macOS の resized は手で変え終えたときだけ来て、プログラムや OS の並べ替えで変わったときは来ないので、終了の前にも呼び直す
  */
 export function trackWindowBounds(win: BrowserWindow, remember: () => void) {
   rememberers.add(remember);
   win.on("moved", remember);
   win.on("resized", remember);
+  win.on("close", () => {
+    remember();
+    windowBounds().flush();
+  });
   win.once("closed", () => rememberers.delete(remember));
 }
 

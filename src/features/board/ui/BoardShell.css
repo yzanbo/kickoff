@@ -13,7 +13,7 @@
    * 名前の行を上端に寄せて重ねるときは、画面を重ねる基準にする
    */
 
-  .page-board:has(> .project-header:not(.title-out, :empty)) {
+  .page-board:has(> .project-header:not(.title-out, .hoisted)) {
     padding-top: 9px;
   }
 
@@ -22,7 +22,7 @@
    * ほかの面の間と同じ --gutter にする（帯の分はレイアウトが空けるので、サイドバーを閉じていても信号機ボタンの下を空けない）
    */
 
-  .page-board:has(> .project-header:empty) {
+  .page-board:has(> .project-header.hoisted) {
     padding-top: var(--gutter);
   }
 
@@ -31,18 +31,19 @@
   }
 
   /*
-   * サイドバーを閉じているときは、名前の行がなくても信号機ボタンと開くボタンの下から始める（重ならないように。ツールパネルを左に開いていれば、画面が左上のボタンより右から始まるので要らない）。
+   * 画面の左上が左上のボタンの下にあるとき（App の under-window-buttons。サイドバーを閉じていて、左にツールパネルを開いていない）は、
+   * 名前の行がなくても信号機ボタンと開くボタンの下から始める（重ならないように）。
    * 空いた帯はウィンドウのドラッグ領域にする（ほかにドラッグできる所がなくなるため。寄せたときだけ表示の上端の帯は、後ろにある名前の行が優先される）
    */
 
-  .page-board:is(.sidebar-collapsed *):not(.main-column.tool-panel-open[data-tool-panel="left"] *):has(> .project-header.title-out:not(:empty)),
-  .page-board:is(.sidebar-collapsed *):not(.main-column.tool-panel-open[data-tool-panel="left"] *):not(:has(> .project-header)) {
+  .page-board:is(.under-window-buttons *):has(> .project-header.title-out:not(.hoisted)),
+  .page-board:is(.under-window-buttons *):not(:has(> .project-header)) {
     position: relative;
     padding-top: 34px;
   }
 
-  .page-board:is(.sidebar-collapsed *):not(.main-column.tool-panel-open[data-tool-panel="left"] *):has(> .project-header.title-out:not(:empty))::before,
-  .page-board:is(.sidebar-collapsed *):not(.main-column.tool-panel-open[data-tool-panel="left"] *):not(:has(> .project-header))::before {
+  .page-board:is(.under-window-buttons *):has(> .project-header.title-out:not(.hoisted))::before,
+  .page-board:is(.under-window-buttons *):not(:has(> .project-header))::before {
     position: absolute;
     top: 0;
     right: 0;

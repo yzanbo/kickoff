@@ -167,10 +167,6 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
     else store.setPopout(rememberBounds(store.popout(), snapshotOf(win)));
   };
   trackWindowBounds(win, remember);
-  win.on("close", () => {
-    remember();
-    windowBounds().flush();
-  });
   win.on("closed", () => {
     if (popouts.get(route) === win) popouts.delete(route);
     announcePopouts();
