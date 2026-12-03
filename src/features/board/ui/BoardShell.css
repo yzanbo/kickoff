@@ -73,6 +73,15 @@
     container-type: inline-size;
   }
 
+  /* 全プロジェクトのボードも、プロジェクトのボード（projectContent.css の .project-content > .board）と同じ枠で囲む（画面を行き来しても中身の位置が変わらない） */
+
+  .page-board > .board {
+    padding: 10px 10px 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
   /*
    * ⌘ / Shift ＋クリックで選んだカード・リストの行（サイドバーの選んだ行と同じ選択の重ねを、カードの地の上に重ねる）。
    * 乗せても乗せの重ねに戻さない（選んでいるものが分からなくならないように。:hover まで書いて、カード・行の乗せたときの規則より強くする）
