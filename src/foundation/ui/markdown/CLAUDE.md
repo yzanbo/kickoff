@@ -15,7 +15,7 @@
 - 「host から画像を n 件表示」の src は描く木から数える（`imageSourcesOf`。正規表現で拾わない）。
 - たたむ部分（details）は `MarkdownDetails.tsx` が state で開け閉めし、閉じている間は中身を DOM に置かない（コピー・検索・画像の読み込みから外す）。見出しがなければ「詳細」。開閉は `MarkdownOpenStateContext` にも書く。
 - 数式は `math/katexOptions.ts` の設定 1 つ（値はスマホと共有の `@shared/foundation/math`）。色・小さくするサイズの命令は効かせず、`\scriptscriptstyle` は `\scriptstyle`（読めない文字を作らせない）。長さは縦 3em・横 10em、式の箱の高さにも上限（段落はスクロール・行の中は切る）、本文より小さくしない（`Markdown.css`）。描いたあとの整え 3 か所は `math/katexTidy.test.ts` で比べる。
-- Mermaid は閉じた枠（`mermaid/mermaidFrame.ts`・`@shared/foundation/mermaidFrame.ts`。外も画面の DOM も読めない）で描き、戻った SVG は `sanitizeSvg` を通す。整え・判定・設定は `@shared/foundation/mermaidSvg.ts`・`mermaidResources.ts`（スマホと共有）。
+- Mermaid は閉じた枠（`mermaid/` と `@shared/foundation/` の `mermaidFrame`。外も画面の DOM も読めない）で描き、戻った SVG は `sanitizeSvg` を通す。整え・判定・設定・直しは後者の `mermaidSvg`・`mermaidResources`・`mermaidRepair`（スマホと共有）。
 - 書式付きコピー（`markdownHtml.ts`）は表示と同じ木を書く（HTML の要素の id と印のクラスは書かず、たたむ部分は中身ごと）。
 - CSS: HTML だけのタグは `MarkdownHtml.css`（state の層）で、ほかの CSS を戻してから付ける。文字の大きさを変えるタグは 10px〜見出しの大きさ（Markdown も作る sup・code は `Markdown.css` で、HTML の同じタグも戻さない）。
 

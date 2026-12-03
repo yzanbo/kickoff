@@ -1,4 +1,5 @@
 import type { AppliedTheme } from "@/foundation/ui/theme/appliedTheme";
+import { repairMermaid } from "@shared/foundation/mermaidRepair";
 import { mermaidReadsOutside } from "@shared/foundation/mermaidResources";
 import { createLruMap } from "@/foundation/ui/lib/lruMap";
 import { fixLabelContrast } from "./fixLabelContrast";
@@ -53,7 +54,15 @@ export function renderMermaid(code: string, theme: AppliedTheme): Promise<string
   // 描けなかった図としてソースのまま出る。@shared/foundation/mermaidResources.ts）
   if (mermaidReadsOutside(code)) return Promise.reject(new Error("外の画像・CSS を読む図は描きません"));
   const task = queue.then(async () => {
-    const rendered = await renderInMermaidFrame(code, mermaidConfig(theme));
+    const config = mermaidConfig(theme);
+    // 書き方の誤りで描けなければ、文字を引用符で囲んだ文で 1 回だけ描き直す（@shared/foundation/mermaidRepair.ts。直せなければ元の誤りのまま）
+    const rendered = await renderInMermaidFrame(code, config).catch((error: unknown) => {
+      const repaired = repairMermaid(code);
+      if (repaired === code || mermaidReadsOutside(repaired)) throw error;
+      return renderInMermaidFrame(repaired, config).catch(() => {
+        throw error;
+      });
+    });
     // 枠から戻った SVG を信じず、文書に入れる前に、リンクと外を指す画像・CSS を外す（sanitizeSvg.ts・@shared/foundation/mermaidSvg.ts。下の fixLabelContrast は文書に入れて測る）。覚えるのも整えたもの
     const safe = sanitizeMermaidSvg(rendered);
     // 図を書く側が指定した塗り・文字色と、テーマの色が重なって、文字が読めなくならないようにする
