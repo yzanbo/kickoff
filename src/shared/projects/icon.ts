@@ -7,8 +7,20 @@
 export const PROJECT_ICON_KINDS = ["text", "image"] as const;
 export type ProjectIconKind = (typeof PROJECT_ICON_KINDS)[number];
 
+/** 欄の選択肢の呼び名（initial = 頭文字。種類が null のとき） */
+export const PROJECT_ICON_KIND_LABELS: Record<ProjectIconKind | "initial", string> = { initial: "頭文字", text: "文字", image: "画像" };
+
 /** 文字のアイコンの幅の上限（半角を 1、全角を 2 と数える。全角 1 文字か半角 2 文字まで） */
-const ICON_TEXT_MAX_WIDTH = 2;
+export const ICON_TEXT_MAX_WIDTH = 2;
+
+/** 画像のアイコンの一辺（px。16px・20px・28px の印を、画面の細かさが 3 倍でも粗く見せない大きさ） */
+export const ICON_IMAGE_SIZE = 128;
+
+/** 範囲を選び直すために持つ元の画像の長い辺の上限（px） */
+export const ICON_SOURCE_MAX_SIDE = 1024;
+
+/** 画像を選ぶ欄で受ける形式（コアには描き直した PNG と WebP だけが届く） */
+export const ICON_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"] as const;
 
 /** 切り抜きの範囲（元の画像の px。左上と一辺。正方形） */
 export interface IconCrop {

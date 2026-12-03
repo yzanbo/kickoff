@@ -13,7 +13,7 @@
 - 共通（`kind` あり）は API・店に残す。判定と呼び名は `@shared/projects/kinds`（操作の所は `isUserProject`、Git の作業場所は `hasGitWorkplace`、画面は `useIsCommonProject`）。HTTP の口は `requireUserProject` で 409（PATCH は共通でも `COMMON_PATCH_KEYS` を通す）、店の `update` は断らない。持ち主がフォルダを変えるときは `ProjectsApi.changeOwnedFolder`（作業中なら 409、チャットは `afterRepoMove` で移す）。
 - アーカイブする・戻すは必ず確かめる（`confirmArchiveProject` / `confirmRestoreProject`）。
 - 操作は右クリックの `useProjectMenu` に入れる（共通は `CommonMenu`）。すべてのプロジェクトに効く設定はサイドバーの見出しに置く。
-- 印の中身（頭文字・文字・画像）は `@shared/projects/icon.ts`。画像は表 `project_icons`（一覧に入れない。`core/icon.ts`）。
+- 印の中身は `@shared/projects/icon.ts`、欄と切り抜きは `settings/icon/`。画像は表 `project_icons`（一覧に入れない。`core/icon.ts`）。
 - タグの整え方は `@shared/projects/tags.ts`、名前の変更・削除は `tagActions.ts`。
 - フォルダの被りは `folderOverlaps.ts`（ノートは `NoteOverlapNotice`）で知らせる。
 - `openNewProject(request)` で開く（作ったあとの処理は値で渡す）。プロジェクトがなければ先に `NoProjectsGuide`。

@@ -25,9 +25,14 @@ function useIconFields(id: number) {
   return { kind, text, at };
 }
 
+/** 保存した画像の URL（at は保存した時刻。null・読めるまでは null） */
+export function useIconImageUrl(id: number, at: string | null): string | null {
+  return useKeyedStore(iconImages, at === null ? undefined : keyOf(id, at)).data ?? null;
+}
+
 /** プロジェクトの印の中身（一覧に届いた最新のアイコン。name は一覧がまだ届いていないときの頭文字にも使う） */
 export function useProjectIconFace(project: { id: number; name: string }): ProjectIconFace {
   const { kind, text, at } = useIconFields(project.id);
-  const image = useKeyedStore(iconImages, kind === "image" && at !== null ? keyOf(project.id, at) : undefined);
-  return iconFaceOf({ name: project.name, icon_kind: kind, icon_text: text }, image.data ?? null);
+  const image = useIconImageUrl(project.id, kind === "image" ? at : null);
+  return iconFaceOf({ name: project.name, icon_kind: kind, icon_text: text }, image);
 }

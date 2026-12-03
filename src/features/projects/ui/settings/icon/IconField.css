@@ -1,0 +1,113 @@
+/* ==== プロジェクトのアイコン（編集の「基本情報」の欄と、画像の範囲を選ぶ窓） ==== */
+@layer feature {
+  /* 種類の切り替えと見え方を 1 行に。見え方は画像を落とす先にもなる */
+
+  .icon-field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .icon-previews {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 4px 8px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+  }
+
+  /* 28px は横スライドの丸と同じ大きさと字（sidebar の .workspace-dot） */
+
+  .project-mark.icon-preview.lg {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius);
+    font-size: var(--fs-12);
+  }
+
+  .icon-text-row,
+  .icon-image-row {
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .icon-text-input {
+    width: 6em;
+    flex: none;
+  }
+
+  .icon-text-left,
+  .icon-image-row .muted {
+    font-size: var(--fs-12);
+  }
+
+  /* 範囲を選ぶ窓: 左に窓（つかんで動かす・ホイールで寄せる）、右に小さな見え方 */
+
+  .icon-crop-body {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  .icon-crop-stage {
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .icon-crop-stage:active {
+    cursor: grabbing;
+  }
+
+  .icon-crop-view,
+  .icon-crop-preview {
+    position: relative;
+    display: block;
+    overflow: hidden;
+  }
+
+  .icon-crop-view img,
+  .icon-crop-preview img {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+  }
+
+  .icon-crop-previews {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .icon-crop-preview:first-child {
+    border-radius: var(--radius-sm);
+  }
+
+  .icon-crop-preview:last-child {
+    border-radius: 4px;
+  }
+
+  .icon-crop-zoom {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+  }
+
+  .icon-crop-zoom input {
+    flex: 1;
+  }
+
+  /* 「別の画像を選ぶ…」はボタンの行の左に寄せる */
+
+  .icon-crop-other {
+    margin-right: auto;
+  }
+}
