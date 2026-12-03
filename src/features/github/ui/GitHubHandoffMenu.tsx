@@ -8,7 +8,7 @@ import { captureNameOf, handOffText, itemDocument, linkOf, sourceOf, worktreeBra
 
 const isPull = (d: GitHubIssueDetail): d is GitHubPullDetail => d.item.kind === "pr";
 
-/** issue・PR を渡すもの（一言と、押した時点の題名・本文・コメントの札。新しいチャットは作業場所を選ぶ） */
+/** issue・PR を渡すもの（一言と、押した時点の題名・本文・コメントのチップ。新しいチャットは作業場所を選ぶ） */
 function handOffItemOf(projectId: number, detail: GitHubIssueDetail | GitHubPullDetail): HandOffItem {
   const kind = detail.item.kind === "pr" ? "pr" : "issue";
   return {
@@ -35,7 +35,7 @@ export function GitHubHandoffMenu({ projectId, detail }: { projectId: number; de
         title={
           unresolved === 0
             ? "解決していない行のコメントはありません"
-            : "PR のブランチのワークツリー（なければ作る）で作業しているチャットの入力欄に、解決していない行のコメントの札を入れる（チャットがなければ新しく始める）"
+            : "PR のブランチのワークツリー（なければ作る）で作業しているチャットの入力欄に、解決していない行のコメントのチップを入れる（チャットがなければ新しく始める）"
         }
         onSelect={() => void fixReviewComments(projectId, detail, linkOf(detail))}
       >

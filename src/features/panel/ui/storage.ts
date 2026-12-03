@@ -6,7 +6,7 @@ export const storage = defineSettings("panel", {
   popoutWindowTabs: single(json((value) => (Array.isArray(value) ? value.filter(isPopoutWindowTab) : undefined), NO_POPOUT_WINDOW_TABS, (tabs) => tabs.length === 0), { ids: true, session: true }),
   /** タブに出さない項目（状態・ピン留め・グループ・作業場所。features/panel/tabs/tabFields.ts。すべてのパネルで共通。初めはすべて出す） */
   tabHidden: list(),
-  /** チャットを出す欄のタブを 2 行にする（名前の下の行にグループ・作業場所の札。すべてのパネルで共通。初めは 1 行。サイドバーのチャットの行の 1 行 / 2 行とは別） */
+  /** チャットを出す欄のタブを 2 行にする（名前の下の行にグループ・作業場所のバッジ。すべてのパネルで共通。初めは 1 行。サイドバーのチャットの行の 1 行 / 2 行とは別） */
   tabTwoLine: flag(false),
   /**
    * チャットを出す欄で、タブが増えて入らないとき: shrink = タブを細くして収める（Chrome と同じ。初め） / scroll = ふだんの幅のまま並べ、タブの列を横にスクロールする

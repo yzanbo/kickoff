@@ -7,7 +7,7 @@ import { PAY_PER_USE_LABEL, providerChipName, providerLabel } from "@/features/a
 import { planLabel } from "./usage";
 import type { UsageGroup } from "./usageGroups";
 
-/** AI の札に出す文（契約プランが分かればプラン名、分からなければ AI の短い名前。AI はアイコンと色でも分かる） */
+/** AI のチップに出す文（契約プランが分かればプラン名、分からなければ AI の短い名前。AI はアイコンと色でも分かる） */
 export function groupChipText(group: UsageGroup, usage: ProviderUsage | undefined, status: ProviderStatus | undefined): string {
   const name = providerChipName(group.provider, undefined);
   switch (group.kind) {
@@ -22,7 +22,7 @@ export function groupChipText(group: UsageGroup, usage: ProviderUsage | undefine
   }
 }
 
-/** AI の札（アイコン ＋ 文。Claude と Codex は色でも分ける） */
+/** AI のチップ（アイコン ＋ 文。Claude と Codex は色でも分ける） */
 export function UsageChip({ provider, text }: { provider: ProviderId; text: string }) {
   return (
     <span className="footer-usage-chip tag" data-provider={provider}>

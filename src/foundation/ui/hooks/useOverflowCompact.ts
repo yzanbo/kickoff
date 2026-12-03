@@ -10,7 +10,7 @@ const DEFAULT_SLACK = 16;
 export interface OverflowOptions {
   /** 中身の幅に足すゆとり（px） */
   slack?: number;
-  /** ふつうの表示に要る幅を測る（既定は中身の幅 max-content ＋ slack。文字が省かれた幅で見る札など） */
+  /** ふつうの表示に要る幅を測る（既定は中身の幅 max-content ＋ slack。文字が省かれた幅で見るチップなど） */
   measure?: (el: HTMLElement) => number;
 }
 

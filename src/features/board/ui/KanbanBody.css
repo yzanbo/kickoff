@@ -44,7 +44,7 @@
     padding-bottom: 8px;
   }
 
-  /* 列・まとまりの見出しの札は共通の ToneChip（kit/ToneChip.css）。ボードの見出しだけ、名前を少し大きく太く、札を少し高くする */
+  /* 列・まとまりの見出しのバッジは共通の ToneChip（kit/ToneChip.css）。ボードの見出しだけ、名前を少し大きく太く、バッジを少し高くする */
 
   .column-head .tone-chip {
     padding: 2px 9px;
@@ -94,7 +94,7 @@
     cursor: grab;
   }
 
-  /* 段の見出し: 薄い色の地を横幅いっぱいに敷いた角丸の帯。プロジェクトの段（.lane-project）の地は project-mark.css の札と共通（--hue）、
+  /* 段の見出し: 薄い色の地を横幅いっぱいに敷いた角丸の帯。プロジェクトの段（.lane-project）の地は project-mark.css のチップと共通（--hue）、
      グループ・作業場所の段（.lane-hued）はまとまりの色（--hue）の同じ濃さの地とアイコン、色のない段（.lane-plain）は灰色の地。
      上に残るとき、角の外に下の中身が透けないよう、外側を画面の地で塗る */
 

@@ -1,4 +1,4 @@
-// 定型文の使う範囲の選択肢・札・使うプロジェクト（純粋）。「すべてのプロジェクト」の札は「すべて」（どのプロジェクトと共通のチャットでも使う）、
+// 定型文の使う範囲の選択肢・バッジ・使うプロジェクト（純粋）。「すべてのプロジェクト」のバッジは「すべて」（どのプロジェクトと共通のチャットでも使う）、
 // 共通のプロジェクトは「共通」（共通のチャット）。「共通」は共通のチャット・共通のノートの意味だけに使い、すべてのプロジェクトを「共通」と呼ばない
 import type { SnippetScope } from "@shared/snippets/types";
 import { COMMON_PROJECT_LABEL, isActiveUserProject, isCommonProject, isUserProject, type ProjectKind } from "@shared/projects/kinds";
@@ -20,7 +20,7 @@ interface ScopeContext {
   here: number | null;
 }
 
-/** 範囲の札で、選んだものが 1 つも残っていない定型文 */
+/** 範囲のバッジで、選んだものが 1 つも残っていない定型文 */
 export const NO_SCOPE_LABEL = "使うプロジェクトなし";
 
 /** チェックの一覧の 1 行 */
@@ -70,7 +70,7 @@ export function toggleScopeChoice(scope: SnippetScope, choice: Pick<ScopeChoice,
 }
 
 /**
- * 一覧の札に並べる名前（すべてなら「すべて」。ほかはタグ（#）→ 共通 → プロジェクトの順。プロジェクトの画面では開いているものを「このプロジェクト」）。
+ * 一覧のバッジに並べる名前（すべてなら「すべて」。ほかはタグ（#）→ 共通 → プロジェクトの順。プロジェクトの画面では開いているものを「このプロジェクト」）。
  * 一覧にないプロジェクト（ゴミ箱・消した）は出さない。何も残らなければ空
  */
 export function scopeParts(scope: SnippetScope, { projects, here }: ScopeContext): string[] {
@@ -83,7 +83,7 @@ export function scopeParts(scope: SnippetScope, { projects, here }: ScopeContext
   ];
 }
 
-/** 一覧の札（名前を「・」でつなぐ。何も残らなければ「使うプロジェクトなし」） */
+/** 一覧のバッジ（名前を「・」でつなぐ。何も残らなければ「使うプロジェクトなし」） */
 export function scopeLabel(scope: SnippetScope, context: ScopeContext): string {
   const parts = scopeParts(scope, context);
   return parts.length > 0 ? parts.join("・") : NO_SCOPE_LABEL;

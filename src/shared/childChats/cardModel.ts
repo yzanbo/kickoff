@@ -6,7 +6,7 @@ import { excerptOf, hasFreshReply, type ChildCard } from "./cards";
 /** 2 行目の種類（状態で替わる: 聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し） */
 export const CARD_LINE_KINDS = ["question", "approval", "activity", "failure", "reply"] as const;
 export type CardLineKind = (typeof CARD_LINE_KINDS)[number];
-/** 2 行目の頭の札の文 */
+/** 2 行目の頭のバッジの文 */
 export const CARD_LINE_LABELS: Record<CardLineKind, string> = { question: "質問", approval: "承認", activity: "いま", failure: "理由", reply: "結論" };
 
 export interface CardLine {

@@ -96,7 +96,7 @@ test("片付けの確かめの文: どのプロジェクトにも入らないこ
   assert.match(outsideRemoveMessage({ name: "x", state: "exited" }), /^コンテナ「x」を消します。\n/);
 });
 
-test("開いたログの覚え方: compose（どんな文字のキーも・札）と外のコンテナを行き来し、形の違う文は読まない", () => {
+test("開いたログの覚え方: compose（どんな文字のキーも・チップ）と外のコンテナを行き来し、形の違う文は読まない", () => {
   const selections: AllDockerSelection[] = [
     { kind: "compose", projectId: 3, compose: "/w/app-wt/feat:compose.yaml|x", chips: ["db"] },
     { kind: "compose", projectId: 3, compose: "k", chips: null },

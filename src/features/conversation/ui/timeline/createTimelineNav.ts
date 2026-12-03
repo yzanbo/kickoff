@@ -7,16 +7,16 @@ import type { TimelineScroll } from "./timelineScroll";
 /** 遠い記録を読んでいるとき、押した所に回る印を出すまでの時間 */
 const JUMP_PENDING_MS = 150;
 
-/** 札へ移るとき、札の要素が描かれるのを待つフレームの数 */
+/** チップへ移るとき、チップの要素が描かれるのを待つフレームの数 */
 const ATTACHED_FRAMES = 12;
 
 /** 会話の欄が描くたびに入れる、移る処理が読むいまの値（隠れている間は、隠す前の値のまま） */
 export interface TimelineNavWindow {
   /** 窓でその記録の前後を描いて測り終えたら解決する */
   revealEvent: (eventId: number) => Promise<void>;
-  /** 窓で、その記録から聞いた札を下に出す行の前後を描いて測り終えたら解決する */
+  /** 窓で、その記録から聞いたチップを下に出す行の前後を描いて測り終えたら解決する */
   revealAttached: (eventId: number) => Promise<void>;
-  /** その記録から聞いた札の行で、畳んだ札（「ほか n 件」）を全部出す */
+  /** その記録から聞いたチップの行で、畳んだチップ（「ほか n 件」）を全部出す */
   showAllAttached: (eventId: number) => void;
   /** 前後の自分の指示へ移る（⌘⌥↑ / ↓ と同じ） */
   stepPrompt: (dir: -1 | 1, from?: number) => void;
@@ -41,8 +41,8 @@ export interface TimelineNavParts {
   /** 描いたあとに、その記録の要素へ移る（開いたカードの中の行は、カードの中身が描かれるまで数フレーム待つ） */
   jumpWhenDrawn: (eventId: number) => void;
   /**
-   * 記録の区切りの下にぶら下がる札（子チャットのカード。要素の data-attach が key）へ移って強調する。anchor: 聞いた記録（null = 流れの先頭の札）。
-   * 聞いた記録が行にならない種類でも、札の出る行を描いてから移る
+   * 記録の区切りの下にぶら下がるチップ（子チャットのカード。要素の data-attach が key）へ移って強調する。anchor: 聞いた記録（null = 流れの先頭のチップ）。
+   * 聞いた記録が行にならない種類でも、チップの出る行を描いてから移る
    */
   jumpToAttached: (anchor: number | null, key: string) => void;
 }
@@ -77,7 +77,7 @@ export function createTimelineNav({ chatId, scroll, beforeReveal }: TimelineNavD
       const el = scroll.ref.current;
       const target = el?.querySelector<HTMLElement>(`[data-attach="${key}"]`);
       if (el && target) return void jumpToElement(el, target, { smooth: true });
-      // 行を描いても札がなければ、「ほか n 件」に畳まれているので全部出してから探し直す
+      // 行を描いてもチップがなければ、「ほか n 件」に畳まれているので全部出してから探し直す
       if (frames === ATTACHED_FRAMES - 2 && anchor !== null) now().showAllAttached(anchor);
       if (frames > 0) requestAnimationFrame(() => go(frames - 1));
     };

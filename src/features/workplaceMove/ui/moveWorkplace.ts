@@ -1,4 +1,4 @@
-// チャットの作業場所を移す（見出しの札・右クリックの「作業場所を変更」から）:
+// チャットの作業場所を移す（見出しのチップ・右クリックの「作業場所を変更」から）:
 // 移す先で作業中のチャットがあれば新しいチャットと同じ設定に従い、移す前の確かめ（残る変更 / 持っていく・動いているもの）を出して移す
 import type { Chat } from "@shared/chat/types";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
@@ -102,7 +102,7 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
       ...(carry ? { carry: true } : {}),
     };
     await workplaceMoveApi("POST /api/chats/:chatId/workplace", { params: { chatId: chat.id }, body });
-    // チャットはコアの知らせで画面に届く。新しいワークツリーを作ったら、一覧を取り直す（札・タブの作業場所の色）
+    // チャットはコアの知らせで画面に届く。新しいワークツリーを作ったら、一覧を取り直す（チップ・タブの作業場所の色）
     if (place.kind === "new") worktreesStore.invalidate(chat.project_id);
     showToast(`作業場所を ${placeName(place, label)} に移しました`);
   } catch (e) {

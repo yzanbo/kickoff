@@ -165,7 +165,7 @@
 
   /* 挟む行（QueuedRow の会話の圧縮・コンテキストの消去）: 文ではなく列に挟む物なので、色（QueuedHeadActions.css の --queued-tone）とアイコンで見分ける */
 
-  /* サブエージェントに「あとで」伝える指示の宛先の札（QueuedRow。AI への前置きは隠し、宛先をここで示す） */
+  /* サブエージェントに「あとで」伝える指示の宛先のバッジ（QueuedRow。AI への前置きは隠し、宛先をここで示す） */
 
   .queued-relay-tag {
     flex: none;

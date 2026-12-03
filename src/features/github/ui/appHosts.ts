@@ -12,7 +12,7 @@ export const githubHosts: AppHost[] = [
   { id: "prNotice", windows: "main", order: 170, Host: PrNoticeHost },
 ];
 
-/** ワークツリーの PR の知らせ: 札の後ろの印（押すと片付けの確認）と、作業場所を選ぶ欄の名前に添える（マージ済み）など */
+/** ワークツリーの PR の知らせ: チップの後ろの印（押すと片付けの確認）と、作業場所を選ぶ欄の名前に添える（マージ済み）など */
 export const prNoticeDecor: WorkplaceDecor = {
   id: "github-pr",
   Mark: ({ path, iconOnly }) => createElement(WorktreePrMark, { worktree: path, iconOnly }),

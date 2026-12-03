@@ -10,7 +10,7 @@ export interface PaletteItem {
   hint: string;
   /** 右の薄い文の前に置く印（プロジェクトの印） */
   hintMark?: ReactNode;
-  /** 名前のすぐ後ろに並べる札（チャットのグループと作業場所） */
+  /** 名前のすぐ後ろに並べるチップ（チャットのグループと作業場所） */
   chips?: ReactNode;
   icon: ReactNode;
   route?: Route;

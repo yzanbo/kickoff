@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { useGroup } from "@/features/groups/ui/stores/groups";
 
 /**
- * どのグループのチャットかの札（グループの色。タブの名前の後ろの札・グループ別のまとまりの札と同じ色 --hue。形はブランチの印と同じ小さなピル）。
+ * どのグループのチャットかのチップ（グループの色。タブの名前の後ろのバッジ・グループ別のまとまりのチップと同じ色 --hue。形はブランチの印と同じ小さなピル）。
  * チャットの見出しとサイドバーの行（2 行のとき）で使う。グループなし・読み込み中・もうないグループは出さない
  */
 export function GroupChip({ chat }: { chat: { project_id: number; group_id: number | null } }) {

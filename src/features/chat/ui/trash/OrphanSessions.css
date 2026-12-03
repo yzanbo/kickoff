@@ -63,7 +63,7 @@
     font-family: var(--mono);
   }
 
-  /* Kickoff の 1 回だけの問い合わせ（名前付け・要約など）の記録の札 */
+  /* Kickoff の 1 回だけの問い合わせ（名前付け・要約など）の記録のバッジ */
 
   .orphan-session-tag {
     display: inline-block;

@@ -6,9 +6,9 @@ import { payNote, providerChipName, providerLabel, providerPickBlock, statusOf }
 import { PROVIDERS } from "@shared/ai/providers";
 
 /**
- * 送る前の新しいチャット・新しい子チャットのチャット欄（下の行のモデルの左）で、使う AI を選ぶ札。
+ * 送る前の新しいチャット・新しい子チャットのチャット欄（下の行のモデルの左）で、使う AI を選ぶチップ。
  * 選べるのは Kickoff のチャットで使える AI だけで、対応予定のもの・API キーが要るのに置いていないものは押せない形で理由を出す。
- * 始めたあとの AI の切り替えは、チャット欄の同じ場所の札（providerSwitch の ProviderSwitchChip）から行う。
+ * 始めたあとの AI の切り替えは、チャット欄の同じ場所のチップ（providerSwitch の ProviderSwitchChip）から行う。
  */
 export function ProviderPicker({ value, onChange, tipPrefix = "この AI で始めます" }: { value: ProviderId; onChange: (id: ProviderId) => void; tipPrefix?: string }) {
   const statuses = useProviders().data;

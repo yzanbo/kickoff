@@ -23,7 +23,7 @@ const ALWAYS: readonly ProviderId[] = ["claude", "codex"];
 /**
  * 並べるまとまりを決める。Claude はいつも出す（サブスクならプランの枠、API キーなら「使った分の支払い」）。
  * ほかの AI は、API キーを置いて API キーで動かすなら「使った分の支払い」、枠を読めれば（status が ok）その枠、
- * どちらでもなければ出さない（ログインしていない AI を並べない）。ただし前に出しているチャットの AI は、枠を読めなくても札だけは出す
+ * どちらでもなければ出さない（ログインしていない AI を並べない）。ただし前に出しているチャットの AI は、枠を読めなくてもチップだけは出す
  * （いま使っている AI の様子が分からないままにしない）。Claude・Codex 以外の AI も、前に出しているときだけ後ろに足す
  */
 export function usageGroups({ foreground, statuses, services }: {

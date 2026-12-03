@@ -48,7 +48,7 @@ test("captureTitle: 外から来たか・伏せた数・切ったことを書く
   assert.match(title, /元は 45\.0 MB/);
 });
 
-test("attachmentCardOf: 3 種類の札の文と、外から来たか", () => {
+test("attachmentCardOf: 3 種類のチップの文と、外から来たか", () => {
   // ファイル: 種類と大きさ（アップロード中はその文）。外ではない
   assert.deepEqual(attachmentCardOf({ name: "report.pdf", mime: "application/pdf", size: 2048 }, { clock }), { name: "report.pdf", sub: "PDF · 2.0 KB", title: "report.pdf", external: false });
   assert.equal(attachmentCardOf({ name: "a", mime: "text/plain", size: 1 }, { clock, uploading: true }).sub, "アップロード中…");

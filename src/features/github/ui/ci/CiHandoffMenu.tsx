@@ -15,8 +15,8 @@ export function CiHandoffMenu({ projectId, run, repo, defaultBranch }: { project
       <MenuItem
         title={
           branch === defaultBranch
-            ? `本体（${branch}）で作業しているチャットの入力欄に、落ちたステップのログの札を入れる（チャットがなければ本体で新しく始める）`
-            : `${branch} のワークツリー（なければ作る）で作業しているチャットの入力欄に、落ちたステップのログの札を入れる（チャットがなければ新しく始める）`
+            ? `本体（${branch}）で作業しているチャットの入力欄に、落ちたステップのログのチップを入れる（チャットがなければ本体で新しく始める）`
+            : `${branch} のワークツリー（なければ作る）で作業しているチャットの入力欄に、落ちたステップのログのチップを入れる（チャットがなければ新しく始める）`
         }
         onSelect={() => void fixCiRun(projectId, run, repo)}
       >

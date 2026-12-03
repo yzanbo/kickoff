@@ -43,9 +43,9 @@ export function useWorkplaceChoices(chat: Pick<Chat, "project_id" | "worktree_pa
 }
 
 /**
- * チャットの見出しの作業場所の札: 見た目は WorktreeChip のまま ▾ を付け、押すと移す先を選ぶ。
- * 作業中・実行環境を整えるチャットは押せない（理由を説明に）。ワークツリーの一覧がない（Git でない）プロジェクトは押せない札のまま。
- * 札の後ろの印と説明に添える行は、WorktreeChip と同じく作業場所の飾り（workplaceDecor）から。共通のチャットには作業場所の札を出さない
+ * チャットの見出しの作業場所のチップ: 見た目は WorktreeChip のまま ▾ を付け、押すと移す先を選ぶ。
+ * 作業中・実行環境を整えるチャットは押せない（理由を説明に）。ワークツリーの一覧がない（Git でない）プロジェクトは押せないチップのまま。
+ * チップの後ろの印と説明に添える行は、WorktreeChip と同じく作業場所の飾り（workplaceDecor）から。共通のチャットには作業場所のチップを出さない
  */
 export function WorkplaceMoveChip({ chat }: { chat: Chat }) {
   const { place, hue } = useChatWorkplace(chat);
@@ -53,7 +53,7 @@ export function WorkplaceMoveChip({ chat }: { chat: Chat }) {
   // 片付けを予約したワークツリー（開いたときに読み直す）
   const [reserved, setReserved] = useState<string[]>([]);
   const choices = useWorkplaceChoices(chat, reserved);
-  // 共通のチャットは札ごと出さない（一覧は空でも、プロジェクトから移したチャットは前のブランチ名を持っていて WorktreeChip が描くため）
+  // 共通のチャットはチップごと出さない（一覧は空でも、プロジェクトから移したチャットは前のブランチ名を持っていて WorktreeChip が描くため）
   const common = useIsCommonProject(chat.project_id);
   if (common) return null;
   if (!place.name || !choices.available) return <WorktreeChip chat={chat} />;

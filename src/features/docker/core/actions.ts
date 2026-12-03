@@ -29,13 +29,13 @@ export interface PlanInput {
   retry?: Pick<DockerFailure, "action" | "service" | "conflicts">;
 }
 
-/** -p だけで流すフォルダ（compose のファイルがあるフォルダで流すと、そのファイルが読まれて札付きのサービスが動いたまま残る） */
+/** -p だけで流すフォルダ（compose のファイルがあるフォルダで流すと、そのファイルが読まれて profile 付きのサービスが動いたまま残る） */
 const NO_FILE_DIR = "/";
 
 const ids = (list: { id: string }[]) => list.map((c) => c.id);
 
 /**
- * 操作が起動しようとするサービス: サービスの行ならそのサービス（札付きの行ならその札付き）、すべて起動・作り直し（サービスを指さない）なら札のないサービス。
+ * 操作が起動しようとするサービス: サービスの行ならそのサービス（profile 付きの行ならその profile 付き）、すべて起動・作り直し（サービスを指さない）なら profile のないサービス。
  * ポートで失敗したときの相手の探し方と、［相手を止めて起動］で作り直すサービスの選び方で同じ決まりを使う
  */
 export function startedServices(compose: DockerCompose, service: string | null): DockerCompose["services"] {
@@ -68,7 +68,7 @@ export function planDockerAction({ compose, upFiles, action, service, container,
 
   switch (action) {
     case "start_all": {
-      // 札付き（profiles）は含めない。作ってあるものは start（作り直さない・増やした数のまま）、作っていないものだけ up -d --no-deps
+      // profile 付きのサービスは含めない。作ってあるものは start（作り直さない・増やした数のまま）、作っていないものだけ up -d --no-deps
       const regular = compose.services.filter((s) => s.profiles.length === 0);
       if (!compose.created) return { steps: [up(["up", "-d"])], usesUp: true };
       const made = regular.filter((s) => s.containers.length > 0).map((s) => s.name);
@@ -112,7 +112,7 @@ export function planDockerAction({ compose, upFiles, action, service, container,
     case "start": {
       const s = svc();
       if (s.containers.length) return { steps: [docker(["start", ...ids(s.containers)])], usesUp: false };
-      // 作っていないサービス: そのサービスだけ up -d（札付きは札を付けて）
+      // 作っていないサービス: そのサービスだけ up -d（profile 付きは --profile を付けて）
       const profile = s.profiles[0];
       return { steps: [up([...(profile ? ["--profile", profile] : []), "up", "-d", s.name])], usesUp: true };
     }
@@ -136,7 +136,7 @@ export function planDockerAction({ compose, upFiles, action, service, container,
       if (!retry?.conflicts.length) throw new Invalid("止める相手がありません。もう一度起動してください");
       // 相手を止め（データは残る）、ぶつかって起動できなかったサービスは作り直す（ポートで起動に失敗したコンテナは、あとで起動しても Mac にポートを出さない。
       // 止め直しても戻らず、作り直すまで直らない）。すべて起動なら、残りも同じ起動で。
-      // 作り直すのは元の操作で起動しようとしたサービスのうち、ぶつかったものだけ（すべて起動から札付きまで起動すると、同じポートの札付き（E2E 用の db など）と今度はそれが取り合う）
+      // 作り直すのは元の操作で起動しようとしたサービスのうち、ぶつかったものだけ（すべて起動から profile 付きまで起動すると、同じポートの profile 付き（E2E 用の db など）と今度はそれが取り合う）
       const ports = new Set(retry.conflicts.map((c) => c.port));
       const blocked = startedServices(compose, retry.service).filter((s) => s.published.some((p) => ports.has(p)));
       const profiles = [...new Set(blocked.flatMap((s) => s.profiles.slice(0, 1)))];

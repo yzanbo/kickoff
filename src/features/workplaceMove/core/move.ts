@@ -105,7 +105,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     if (input.worktreePath !== null) store.chats.setWorkplace(chatId, input.worktreePath, toBranch);
   } else {
     // 利用者・AI が移したら、移した先のいまのブランチを書く。片付け・フォルダの付け替えは、最後に作業したブランチを残す。
-    // 片付けたときは片付けたワークツリーのブランチを印に残す（札は本体のまま、説明に添える。次に送るまで）。ほかの移し方では印を外す
+    // 片付けたときは片付けたワークツリーのブランチを印に残す（チップは本体のまま、説明に添える。次に送るまで）。ほかの移し方では印を外す
     const finished = input.reason === "worktree_finished" ? (input.finishedBranch ?? from.branch) : null;
     store.chats.setWorkplace(chatId, input.worktreePath, isManual(input.reason) ? toBranch : undefined, finished);
   }

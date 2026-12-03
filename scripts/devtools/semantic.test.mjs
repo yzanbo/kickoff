@@ -20,7 +20,7 @@ test("足した物・消した物を、並びの最長共通部分の外とし�
   assert.deepEqual([removed.onlyA, removed.onlyB, removed.changed], [[2], [], []]);
 });
 
-test("名札が同じで、見えるか・押せるか・選ばれているかが違う物は「変わった」", () => {
+test("目印が同じで、見えるか・押せるか・選ばれているかが違う物は「変わった」", () => {
   const after = [base[0], { ...base[1], state: ["selected=true"] }, { ...base[2], visible: false }, { ...base[3], disabled: true }];
   const result = diffSemantic(record(base), record(after));
   assert.deepEqual(result.changed, [

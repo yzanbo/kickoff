@@ -15,7 +15,7 @@ import { SnippetForm } from "./SnippetForm";
 import { NO_SCOPE_LABEL, scopeLabel } from "./snippetScopes";
 import { newSnippetDraftKey } from "./snippetDraft";
 
-/** 一覧の範囲の札（すべては目立たせ、使うプロジェクトがないものは注意の色。切れても全部を乗せたときに出す） */
+/** 一覧の範囲のバッジ（すべては目立たせ、使うプロジェクトがないものは注意の色。切れても全部を乗せたときに出す） */
 function ScopeTag({ scope, label }: { scope: Snippet["scope"]; label: string }) {
   const none = label === NO_SCOPE_LABEL;
   return (

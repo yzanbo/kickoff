@@ -23,7 +23,7 @@ test("タブのまとめ方: 同じ並びのまとまり（作業場所）は初
   assert.deepEqual(clusterTabs([], () => OTHER_CLUSTER), []);
 });
 
-test("タブのまとめ方: グループはサイドバーの並びで、seeds（自分で作ったグループ）はタブがなくても札だけ出す。グループなしはグループのあと", () => {
+test("タブのまとめ方: グループはサイドバーの並びで、seeds（自分で作ったグループ）はタブがなくてもチップだけ出す。グループなしはグループのあと", () => {
   const g1 = head("p1/g1", "group", { group: group(1, 2) });
   const g2 = head("p1/g2", "group", { group: group(2, 1) });
   const g3 = head("p1/g3", "group", { group: group(3, 3) });
@@ -110,7 +110,7 @@ test("orderLikeSidebar: チャットのタブだけサイドバーの並びに�
   assert.equal(orderLikeSidebar(same, chatIdOf, order), same);
 });
 
-test("まとまりの名前を省略: グループ名・本体・ブランチ名の頭の 1 文字。プロジェクト名を添えた札でもプロジェクト名は使わない。絵文字は切らない", () => {
+test("まとまりの名前を省略: グループ名・本体・ブランチ名の頭の 1 文字。プロジェクト名を添えたチップでもプロジェクト名は使わない。絵文字は切らない", () => {
   const group: BucketHead = { key: "g", kind: "group", label: "Kickoff · 開発", group: makeGroup(1, { name: "開発" }), projectId: 1 };
   assert.equal(clusterInitial(group), "開");
   const main: BucketHead = { key: "m", kind: "worktree", label: "本体 · main", place: { key: "", kind: "main", name: "main", title: "" } };

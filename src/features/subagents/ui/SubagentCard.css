@@ -171,7 +171,7 @@
     font-size: var(--chat-fs-12);
   }
 
-  /* カードの下の子チャットの札（chat の ChatLinkChip）: カードの枠・左の帯にかぶせず、2 行目（まとめ・いまの動き。.subagent-card-now）の文の頭にそろえる */
+  /* カードの下の子チャットのチップ（chat の ChatLinkChip）: カードの枠・左の帯にかぶせず、2 行目（まとめ・いまの動き。.subagent-card-now）の文の頭にそろえる */
 
   .subagent-card > .child-chat-marks {
     margin: 0 10px 8px 56px;

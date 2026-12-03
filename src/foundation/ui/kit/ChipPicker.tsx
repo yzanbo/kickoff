@@ -6,8 +6,8 @@ import { ChoiceMenu } from "./ChoiceMenu";
 import { useContextMenu } from "./useContextMenu";
 
 /**
- * 選べる札: 見た目は札（className で札の形と色。hue は札の色 --hue）のまま、名前の右に ▾ を付け、押すと下に 1 つ選ぶメニュー（ChoiceMenu）を開く。
- * 新しいチャットの見出しの作成先のグループ・作業場所（チャットの見出しのグループの札・ブランチの印と同じ形で、選べることだけを ▾ で示す）。
+ * 選べるチップ: 見た目はチップ（className でチップの形と色。hue はチップの色 --hue）のまま、名前の右に ▾ を付け、押すと下に 1 つ選ぶメニュー（ChoiceMenu）を開く。
+ * 新しいチャットの見出しの作成先のグループ・作業場所（チャットの見出しのグループのチップ・ブランチの印と同じ形で、選べることだけを ▾ で示す）。
  * empty は「選んでいない」（グループなしなど）で、色を付けず控えめに出す。
  * kind は名前の前に出す種類（作業場所の「本体」「WT」など。あれば印の代わりに出し、名前は区切りの後ろの補足になる）
  */
@@ -33,7 +33,7 @@ export function ChipPicker<T extends string>({
   empty?: boolean;
   icon?: LucideIcon;
   kind?: string;
-  /** 札に出す名前 */
+  /** チップに出す名前 */
   name: string;
   /** 乗せたときの説明 */
   tip: string;
@@ -43,14 +43,14 @@ export function ChipPicker<T extends string>({
   value: T;
   /** 選べない選択肢と、その理由（ChoiceMenu の disabled） */
   disabled?: Partial<Record<T, string>>;
-  /** 札ごと押せないときの理由（押せなくして、乗せたときの説明にする） */
+  /** チップごと押せないときの理由（押せなくして、乗せたときの説明にする） */
   inactive?: string | null;
   /** メニューを開いたとき（選べない選択肢を、開いたときに読み直す） */
   onOpen?: () => void;
   onPick: (value: T) => void;
 }) {
   const menu = useContextMenu();
-  // 開いたボタンをもう一度押したら閉じる（外側のクリックとして閉じたあとに開き直さない。ほかの札は外側として扱う）
+  // 開いたボタンをもう一度押したら閉じる（外側のクリックとして閉じたあとに開き直さない。ほかのチップは外側として扱う）
   const id = useId();
   return (
     <>

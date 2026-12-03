@@ -55,7 +55,7 @@ export async function requestHandoff(chat: Pick<Chat, "id" | "title">, via: Hand
 
 /**
  * 頼んだまとめが書けたので、親チャットの入力欄に入れる（コアの知らせ child_handoff_due を、Mac のアプリのメインのウィンドウが受ける）。
- * 自分で押したのではないので、画面は移さず、入力欄にピントも移さない: 親の下書きの後ろに足し（出どころの札も）、「〇〇に入れました［開く］」と知らせる。
+ * 自分で押したのではないので、画面は移さず、入力欄にピントも移さない: 親の下書きの後ろに足し（出どころのチップも）、「〇〇に入れました［開く］」と知らせる。
  * 渡せなかったら何もしない（作業の終わりの「親チャットに渡す」で渡すと、理由が出る）
  */
 export async function putAutoHandBack(childId: number, turnEventId: number) {

@@ -1,4 +1,4 @@
-// ツールパネルの GitHub で issue・PR を開く（チャットの見出し・ボードのカードの札は行き先 githubItem で、本文のリンクは直に呼ぶ）
+// ツールパネルの GitHub で issue・PR を開く（チャットの見出し・ボードのカードのチップは行き先 githubItem で、本文のリンクは直に呼ぶ）
 import type { GitHubKind } from "@shared/chat/types";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";

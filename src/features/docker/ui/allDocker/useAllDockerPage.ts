@@ -12,7 +12,7 @@ import { useWatchedDocker } from "@/features/docker/ui/useWatchedDocker";
 import { allDockerSections, allDockerSelectedText, isLiveSelection, parseAllDockerSelected, restProjects, type AllDockerSelection } from "./allDockerModel";
 import { useShareAllDockerLogs } from "./allDockerUserView";
 
-/** 右に出しているログ（覚えた開いたログと、札を選び直す合図 nonce。開くたびに変え、覚えたものから開き直したときは 0） */
+/** 右に出しているログ（覚えた開いたログと、チップを選び直す合図 nonce。開くたびに変え、覚えたものから開き直したときは 0） */
 export type AllDockerLogs = AllDockerSelection & { nonce: number };
 
 /** 全 Docker の画面の状態と操作（AllDockerPage が描く） */
@@ -33,7 +33,7 @@ export function useAllDockerPage() {
     isLiveSelection(s, (id) => names.has(id), outside),
   );
   const [nonce, setNonce] = useState(0);
-  // 残す: 覚えた文は描くたびに読み直すので、文が変わったときだけ作り直す（札の配列が毎回新しいと、ログの画面が札を選び直してしまう）
+  // 残す: 覚えた文は描くたびに読み直すので、文が変わったときだけ作り直す（チップの配列が毎回新しいと、ログの画面がチップを選び直してしまう）
   const selectedText = selected && allDockerSelectedText(selected);
   const logs = useMemo((): AllDockerLogs | null => {
     const s = selectedText ? parseAllDockerSelected(selectedText) : null;

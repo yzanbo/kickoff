@@ -14,7 +14,7 @@
     gap: 14px;
   }
 
-  /* 詳細の見出し（AI の札 ＋ 名前） */
+  /* 詳細の見出し（AI のチップ ＋ 名前） */
 
   .usage-popover-title {
     display: inline-flex;

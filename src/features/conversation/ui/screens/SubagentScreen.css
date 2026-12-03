@@ -27,7 +27,7 @@
     box-shadow: inset 4px 0 0 var(--agent-color);
     font-size: var(--chat-fs-13);
     background: var(--bg);
-    /* 札を隠すかを見出しの幅で決める（SubagentHead.css の @container subagent-head） */
+    /* バッジやチップを隠すかを見出しの幅で決める（SubagentHead.css の @container subagent-head） */
     container: subagent-head / inline-size;
   }
 

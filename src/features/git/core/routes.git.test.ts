@@ -114,7 +114,7 @@ test("Git の変更の API（状態・ファイルごとの差分・ステージ
 
   // ブランチ・リモート・タグ
   git("tag", "v1", log.commits[1].hash);
-  // GitHub を指す remote は github: true（札に GitHub のマークを出す）
+  // GitHub を指す remote は github: true（チップに GitHub のマークを出す）
   git("remote", "add", "gh", "https://github.com/o/r.git");
   git("update-ref", "refs/remotes/gh/main", log.commits[1].hash);
   const refs = (await api("GET /api/projects/:projectId/git/refs", { params: { projectId: project.id } })).body;

@@ -106,7 +106,7 @@ export interface ScenarioExpect {
   sessions?: (string | null)[];
   /** 同時に動いていた実行の数の最大 */
   concurrent?: number;
-  /** 記録の自分の発言（札は 前:・後:、印は #依頼・#from<チャット>・#続き） */
+  /** 記録の自分の発言（バッジは 前:・後:、印は #依頼・#from<チャット>・#続き） */
   users?: string[];
   /** 記録の種類の列 */
   events?: string[];

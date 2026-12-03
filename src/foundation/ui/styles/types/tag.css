@@ -1,8 +1,8 @@
 /*
- * 札（状態・種類・名前の小さな丸い印。ui/Tag・ToneChip）: 色は --tag-color（既定は --muted）。ふだんは色の文字と薄い地（濃さ --tag-tint。既定 16%）、
+ * チップやバッジ（状態・種類・名前の小さな丸い印。ui/Tag・ToneChip）: 色は --tag-color（既定は --muted）。ふだんは色の文字と薄い地（濃さ --tag-tint。既定 16%）、
  * 文字だけ・地だけを変えるなら --tag-fg・--tag-bg。data-look="outline" は色の枠（濃さ --tag-edge。既定 50%。枠の色そのものは --tag-border）で地なし、
  * "ring" は大きさを変えない内側の線（色は --tag-ring）、"solid" は白い文字の塗り。角は --tag-radius（既定はピル）、余白は --tag-pad（既定 0 6px）。
- * 文字の大きさ・行の高さ・並べ方は使う所のクラスで決める。変数は受け継がない（札の中の物に移らない）
+ * 文字の大きさ・行の高さ・並べ方は使う所のクラスで決める。変数は受け継がない（チップやバッジの中の物に移らない）
  */
 @property --tag-color { syntax: "*"; inherits: false; }
 

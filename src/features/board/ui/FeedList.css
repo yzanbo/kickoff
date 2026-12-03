@@ -39,7 +39,7 @@
     min-width: 0;
   }
 
-  /* 状態の札（ToneChip。列の見出しと同じ色）と「未読あり」。右端に寄せる */
+  /* 状態のバッジ（ToneChip。列の見出しと同じ色）と「未読あり」。右端に寄せる */
 
   .feed-card-state {
     display: inline-flex;

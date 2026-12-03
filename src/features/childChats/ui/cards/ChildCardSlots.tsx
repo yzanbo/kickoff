@@ -10,7 +10,7 @@ import { ChildChatCard } from "./ChildChatCard";
 import { slotKey, type ChildCardSlot } from "./slots";
 
 /**
- * 親の流れの 1 つの行の下に出す、子チャットの札の並び（作った順）: 子チャットのカード・ゴミ箱にある子の 1 行・外した子のお知らせ。
+ * 親の流れの 1 つの行の下に出す、子チャットのチップの並び（作った順）: 子チャットのカード・ゴミ箱にある子の 1 行・外した子のお知らせ。
  * 子チャットが多いときは、見てほしい順に選んだ分だけを出し、残りは「ほか n 件」に畳む（押すと全部出す）。
  * hostKey は置き場の行のキー（「ほか n 件」を広げたかを、流れの見え方の店に覚える）
  */
@@ -20,7 +20,7 @@ export function ChildCardSlots({ parentId, hostKey, slots }: { parentId: number;
   const [allShown, setAllShown] = useTimelineOpen(parentId, openKey.childCardsMore(hostKey));
   const chats = slots.flatMap((s) => (s.kind === "chat" ? (children?.find((c) => c.id === s.chatId) ?? []) : []));
   const { shown, more } = allShown ? { shown: chats, more: [] } : splitCards(chats, stateOf);
-  // 一覧にまだ届いていない・「ほか n 件」に入れた子チャットの札は出さない
+  // 一覧にまだ届いていない・「ほか n 件」に入れた子チャットのチップは出さない
   const visible = slots.flatMap((slot): { slot: ChildCardSlot; chat: Chat | null }[] => {
     if (slot.kind !== "chat") return [{ slot, chat: null }];
     const chat = shown.find((c) => c.id === slot.chatId);

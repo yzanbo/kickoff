@@ -1,15 +1,15 @@
-// 動かし方の札（AI・モデル・推論の深さ・権限モード・ファスト）の決め方。子チャットのカード・孫の行・サブエージェントのカード・スマホで同じ札を出す。
+// 動かし方のバッジ（AI・モデル・推論の深さ・権限モード・ファスト）の決め方。子チャットのカード・孫の行・サブエージェントのカード・スマホで同じバッジを出す。
 // 分からない項目は推測で埋めない（出さずに、乗せたときの文で「分からない」と言う）
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import type { ModelOption } from "@shared/ai/types";
 import { EFFORT_LABELS, EFFORT_LEVELS, PERMISSION_LABELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 
-/** 札の項目（並びはこの順。fast はオンのときだけ出す） */
+/** バッジの項目（並びはこの順。fast はオンのときだけ出す） */
 export const RUN_SPEC_KEYS = ["provider", "model", "effort", "mode", "fast"] as const;
 export type RunSpecKey = (typeof RUN_SPEC_KEYS)[number];
 
 /**
- * 動かし方（札に出すもとの値）。preset: 指定がなく既定の値（モデル・深さ）／親から受け継いだ値（サブエージェントのモード）。
+ * 動かし方（バッジに出すもとの値）。preset: 指定がなく既定の値（モデル・深さ）／親から受け継いだ値（サブエージェントのモード）。
  * null は分からない（記録にない）。noEffort: その AI・モデルには推論の深さがない（分からないのではなく、出すものがない）
  */
 export interface RunSpec {
@@ -21,7 +21,7 @@ export interface RunSpec {
   fast: boolean;
 }
 
-/** 札のもとになる、チャットの選択（Chat の同じ名前の項目。取り決めの層の順で、ここからチャットの型は読まない） */
+/** バッジのもとになる、チャットの選択（Chat の同じ名前の項目。取り決めの層の順で、ここからチャットの型は読まない） */
 export interface RunSpecSource {
   provider: ProviderId;
   model: string | null;
@@ -30,7 +30,7 @@ export interface RunSpecSource {
   fast_mode: boolean;
 }
 
-/** 札の 1 項目（text: 札に出す文。provider は画面では AI の印で出す。differs: 親と違う = 太字で目立たせる） */
+/** バッジの 1 項目（text: バッジに出す文。provider は画面では AI の印で出す。differs: 親と違う = 太字で目立たせる） */
 export interface RunSpecItem {
   key: RunSpecKey;
   text: string;
@@ -97,7 +97,7 @@ function valueOf(spec: RunSpec, key: RunSpecKey): string | null {
   return String(spec.fast);
 }
 
-/** 項目ごとの、札に出す文（出すものがなければ null） */
+/** 項目ごとの、バッジに出す文（出すものがなければ null） */
 function textOf(spec: RunSpec, key: RunSpecKey): string | null {
   if (key === "provider") return PROVIDERS[spec.provider].label;
   if (key === "model") return spec.model?.label ?? null;
@@ -113,7 +113,7 @@ function differs(spec: RunSpec, parent: RunSpec | null, key: RunSpecKey): boolea
   return own !== null && theirs !== null && own !== theirs;
 }
 
-/** 札に並べる項目（分かるものだけ。親 parent と違うものに differs。親がない・比べないなら null） */
+/** バッジに並べる項目（分かるものだけ。親 parent と違うものに differs。親がない・比べないなら null） */
 export function runSpecItems(spec: RunSpec, parent: RunSpec | null): RunSpecItem[] {
   return RUN_SPEC_KEYS.flatMap((key) => {
     const text = textOf(spec, key);

@@ -21,9 +21,9 @@ interface PopoutLook {
   webview?: true;
   /** ✕・⌘W で閉じるのを止めて画面に知らせる（子チャット = 閉じ方を聞く・ツールパネル = 状態をメインのウィンドウに戻してから閉じる） */
   asksBeforeClose?: true;
-  /** 最小化（黄色）で Dock に入れず閉じる（子チャット = メインの会話の札に戻す。✕ と違い、閉じ方を聞かない） */
+  /** 最小化（黄色）で Dock に入れず閉じる（子チャット = メインの会話のチップに戻す。✕ と違い、閉じ方を聞かない） */
   closeOnMinimize?: true;
-  /** 中身の左から最初のタブまで（px。いつもはタブの列の余白 8px。チャット欄は「表示」のボタンと「チャット」の札の後ろ） */
+  /** 中身の左から最初のタブまで（px。いつもはタブの列の余白 8px。チャット欄は「表示」のボタンと「チャット」のチップの後ろ） */
   firstTabX?: number;
 }
 /** 種類（route の /popout/<種類>）ごとの違い。種類の名前は画面の popoutKinds と同じ */
@@ -81,7 +81,7 @@ export function broadcast<G extends IpcGroup, M extends IpcMethodOf<G, "event">>
 
 /**
  * 別ウィンドウの中身の左上から見た、最初のタブの左上の位置（上の帯 .popout-bar の 36px ＋ タブの列の上の余白 6px。左はタブの列の余白 8px、
- * チャットはその後ろに「表示」のボタンと「チャット」の札がある）。開発版で測った値で、画面（styles の .popout-bar・.panel-tabs）を変えたら直す
+ * チャットはその後ろに「表示」のボタンと「チャット」のチップがある）。開発版で測った値で、画面（styles の .popout-bar・.panel-tabs）を変えたら直す
  */
 const firstTabInContent = (route: string) => ({ x: lookOf(route).firstTabX ?? 8, y: 42 });
 

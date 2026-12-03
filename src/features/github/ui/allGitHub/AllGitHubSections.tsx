@@ -52,7 +52,7 @@ export function SectionItems({ loading, loaded, error, bar, children }: { loadin
 
 /**
  * 「自分に関わるもの」の中身: Kickoff のプロジェクトの連携先の中の、自分に関わる開いている issue・PR（コアの GET /api/github/mine。プロジェクトごとのアカウントで聞く）。
- * 役割ごとに分けず 1 列に並べ、行にはどのプロジェクトのものかと自分の役割（レビュー依頼・担当・作成・メンション）の札。聞けなかったプロジェクトは名前と理由を出し、ほかは出す
+ * 役割ごとに分けず 1 列に並べ、行にはどのプロジェクトのものかのチップと、自分の役割（レビュー依頼・担当・作成・メンション）のバッジ。聞けなかったプロジェクトは名前と理由を出し、ほかは出す
  */
 export function MineSectionBody({ kind, projectIds, names, selected, onOpen }: { kind: GitHubKind; projectIds: number[]; names: ReadonlyMap<number, string>; selected: AllGitHubSelection | null; onOpen: OnOpen }) {
   const key = projectIds.join(",");

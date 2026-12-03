@@ -171,7 +171,7 @@ export function useDraftFiles(draft?: ComposerDraft) {
   };
 
   return {
-    /** 札に出すもの（選んだ画像はプレビューの URL 付き） */
+    /** チップに出すもの（選んだ画像はプレビューの URL 付き） */
     files: files.map((f) => (f.preview ? { ...f, previewUrl: previews.of(f.key, f.file) } : f)),
     dragging,
     addFiles,

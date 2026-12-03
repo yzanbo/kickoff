@@ -7,7 +7,7 @@ import { NO_GROUP_LABEL } from "@shared/groups/labels";
 const NONE = "";
 
 /**
- * 新しいチャットの作成先のグループを選ぶ札。見た目はチャットの見出しのグループの札（GroupChip）と同じ（グループの色・フォルダの印・名前）に ▾ を付けたもの。
+ * 新しいチャットの作成先のグループを選ぶチップ。見た目はチャットの見出しのグループのチップ（GroupChip）と同じ（グループの色・フォルダの印・名前）に ▾ を付けたもの。
  * グループなしは色を付けずに「No Group」
  */
 export function GroupPicker({ groups, value, onChange }: { groups: ChatGroup[]; value: number | undefined; onChange: (group: number | undefined) => void }) {

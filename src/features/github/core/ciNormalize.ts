@@ -111,7 +111,7 @@ export function stepLogsOf(text: string): CiStepLog[] {
   return [...steps].map(([name, lines]) => ({ name, lines }));
 }
 
-/** 色・カーソルの制御文字（ANSI のエスケープ）を外す（AI に渡す札の中身） */
+/** 色・カーソルの制御文字（ANSI のエスケープ）を外す（AI に渡すチップの中身） */
 export const stripAnsi = (text: string): string => text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "");
 
 /** Dependabot の更新の実行の名前の末尾（実行ごとに違う番号。「npm_and_yarn in /apps/web for vite - Update #1568188283」） */

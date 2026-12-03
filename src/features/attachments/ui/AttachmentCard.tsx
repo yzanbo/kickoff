@@ -1,9 +1,9 @@
-// 添付の札の骨組み（ファイル・ノート・「AI に渡す」で取ったものの 3 種類で同じ形: 左に角丸のアイコンの地かサムネイル、右に名前と 2 行目。styles/chat/attachments.css）
+// 添付のチップの骨組み（ファイル・ノート・「AI に渡す」で取ったものの 3 種類で同じ形: 左に角丸のアイコンの地かサムネイル、右に名前と 2 行目。styles/chat/attachments.css）
 import "./AttachmentCard.css";
 import type { MouseEvent, ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 
-/** 札を押したとき（button = アプリの中で開く・download = ダウンロード。省けば押せない） */
+/** チップを押したとき（button = アプリの中で開く・download = ダウンロード。省けば押せない） */
 export type CardOpen =
   | { kind: "button"; label: string; onClick: () => void; onContextMenu?: (e: MouseEvent) => void; tip?: string; className?: string }
   | { kind: "download"; href: string; download: string; onContextMenu?: (e: MouseEvent) => void };
@@ -21,7 +21,7 @@ export interface CardProps {
   open?: CardOpen;
   onRemove?: () => void;
   removeLabel: string;
-  /** 札の後ろに置くもの（大きく見る画面・中身を見るダイアログ） */
+  /** チップの後ろに置くもの（大きく見る画面・中身を見るダイアログ） */
   children?: ReactNode;
 }
 

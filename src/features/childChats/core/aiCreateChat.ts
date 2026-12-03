@@ -257,7 +257,7 @@ const INHERIT_TEXT = {
 /** 作ったことを AI に伝える文（どこに作ったか・ワークツリー・引き継いだか・答えは返らないこと・同じ依頼で作り直さないことも） */
 function resultText(chat: Chat, relation: AiChatRelation, inherit: keyof typeof INHERIT_TEXT, worktree: (MadeWorktree & { branch: string }) | null, place: RootPlace): string {
   const name = chat.title.trim() || "（名前は依頼の文から付きます）";
-  const opens = "利用者が、このチャットの発言の下の札から開きます";
+  const opens = "利用者が、このチャットの発言の下のチップから開きます";
   const root =
     place === "project"
       ? `（サイドバーの一覧に並びます。このチャットの家系の外なので、open_chat では開けず、update_chat では名前だけ変えられます。${opens}）`

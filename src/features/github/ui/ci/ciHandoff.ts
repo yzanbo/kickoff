@@ -1,4 +1,4 @@
-// CI の「AI に渡す」: 渡すもの（落ちたステップのログの札と一言）と、「（ブランチ名）で直す」（そのブランチの作業場所のチャットの入力欄に入れる）。
+// CI の「AI に渡す」: 渡すもの（落ちたステップのログのチップと一言）と、「（ブランチ名）で直す」（そのブランチの作業場所のチャットの入力欄に入れる）。
 // 送るのは自分で。ほかの渡し先（新しいチャット・このチャット・子チャット・ほかのチャット）は共通の「AI に渡す」（features/chat/handoff）
 import type { Attachment } from "@shared/chat/types";
 import type { CiRun } from "@shared/github/ciTypes";
@@ -9,7 +9,7 @@ import type { HandOffItem } from "@/features/attachments/ui";
 import { handOffToWorkplaceChat } from "@/features/github/ui/githubHandoff";
 import { ciCaptureName, ciFailedDocument, ciFixText, ciHandOffText, ciLinkOf, runName } from "./ciView";
 
-/** 押した時点の落ちたステップのログを札にする（外から来た中身。鍵らしい値はコアが伏せる。長ければ終わりを多めに残す） */
+/** 押した時点の落ちたステップのログをチップにする（外から来た中身。鍵らしい値はコアが伏せる。長ければ終わりを多めに残す） */
 async function captureFailedLog(projectId: number, run: CiRun): Promise<Attachment> {
   const log = await ciApi.ciFailedLog(projectId, run.id);
   return uploadsApi.capture({
@@ -36,7 +36,7 @@ export function ciHandOffItem(projectId: number, run: CiRun, repo: string, defau
 
 /**
  * （ブランチ名）で直す: そのブランチの作業場所（既定のブランチなら本体。ほかはワークツリー。なければコアがその場で作る）で
- * 作業しているチャット（アーカイブしていないもの。実行の PR に結び付いたもの → 最近動いたもの）の入力欄に、一言と失敗ログの札を入れて開く。
+ * 作業しているチャット（アーカイブしていないもの。実行の PR に結び付いたもの → 最近動いたもの）の入力欄に、一言と失敗ログのチップを入れて開く。
  * チャットがなければ、その作業場所で新しいチャットのタブを開く（GitHub の「レビューコメントで直す」と同じ流れ）
  */
 export async function fixCiRun(projectId: number, run: CiRun, repo: string) {

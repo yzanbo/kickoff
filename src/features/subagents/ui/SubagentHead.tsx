@@ -17,16 +17,16 @@ import { childrenOf, latestActivity } from "@/features/subagents/ui/model/subage
 
 /*
  * サブエージェントの見出しの部品（流れの中のカード SubagentCard と、右の欄のサブエージェントの画面 SubagentScreen で共通）:
- * 「サブエージェント」の札・中で起動したサブエージェントの札と行・開始〜終了の時刻・いまの動き・終わったもののまとめ・見出しの右の行き先のボタン
+ * 「サブエージェント」のバッジ・中で起動したサブエージェントのチップと行・開始〜終了の時刻・いまの動き・終わったもののまとめ・見出しの右の行き先のボタン
  */
 
-/** 中で起動したサブエージェントの札に並べる点の数（多ければ「+n」） */
+/** 中で起動したサブエージェントのチップに並べる点の数（多ければ「+n」） */
 const MAX_CHILD_DOTS = 5;
 /** 閉じたカードの下に並べる、中で起動したサブエージェントの行の数（多ければ「ほか n 件」） */
 const MAX_CHILD_ROWS = 3;
 
 /**
- * 名前の前の「サブエージェント」の札（そのサブエージェントの色）。サブエージェントの中で起動したもの（入れ子）は頭に「↳」を付け、
+ * 名前の前の「サブエージェント」のバッジ（そのサブエージェントの色）。サブエージェントの中で起動したもの（入れ子）は頭に「↳」を付け、
  * 乗せると、どのサブエージェントの中で起動したかを出す（何段目かの数ではなく、起動したサブエージェントの名前で。深さは右の欄の階層・乗せたときの道筋で見る）
  */
 export function SubagentKind({ entry, view }: { entry: SubagentEntry; view: SubagentsView }) {
@@ -40,7 +40,7 @@ export function SubagentKind({ entry, view }: { entry: SubagentEntry; view: Suba
 }
 
 /**
- * 中で起動したサブエージェントがあるときの札（閉じたカードでも、中に子がいると分かるように）: 子の色の点（実行中の子は明滅）と「中に n 件」。
+ * 中で起動したサブエージェントがあるときのチップ（閉じたカードでも、中に子がいると分かるように）: 子の色の点（実行中の子は明滅）と「中に n 件」。
  * 乗せると子の名前と状態の一覧。onOpen があれば押せる（カードを開く・右の欄の画面ではその子のカードへ移る）。子がなければ出さない
  */
 export function SubagentChildren({ entry, view, onOpen }: { entry: SubagentEntry; view: SubagentsView; onOpen?: () => void }) {
@@ -84,7 +84,7 @@ export function SubagentChildren({ entry, view, onOpen }: { entry: SubagentEntry
 
 /**
  * 閉じたカードの下に、中で起動したサブエージェントを木の枝の形で 1 行ずつ並べる（「└ ✳ 洗い出し 完了 · 50秒」。枝はその子の色）。
- * 閉じていても中にサブエージェントがいると分かるように（見出しの札だけでは分かりにくかった）。行を押すとその子を開き（onOpen。設定の開き方）、
+ * 閉じていても中にサブエージェントがいると分かるように（見出しのチップだけでは分かりにくかった）。行を押すとその子を開き（onOpen。設定の開き方）、
  * 多ければ MAX_CHILD_ROWS 件まで出して「ほか n 件」（onMore。カードを開く）。子がなければ出さない
  */
 export function SubagentChildRows({ entry, view, onOpen, onMore }: { entry: SubagentEntry; view: SubagentsView; onOpen: (key: string) => void; onMore: () => void }) {

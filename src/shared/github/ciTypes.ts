@@ -105,7 +105,7 @@ export interface CiStepLog {
   lines: string[];
 }
 
-/** 失敗したステップのログ（「AI に渡す」の札の中身。gh run view --log-failed で取れる範囲） */
+/** 失敗したステップのログ（「AI に渡す」のチップの中身。gh run view --log-failed で取れる範囲） */
 export interface CiFailedLog {
   run: CiRun;
   /** ジョブ・ステップごと（行の頭の時刻と色の制御文字は外す） */

@@ -1,4 +1,4 @@
-// ai が拡張点に出すもの（app/renderer/registry.ts が入れる）: アプリ・プロジェクトの設定の節・下の帯の札と使用状況
+// ai が拡張点に出すもの（app/renderer/registry.ts が入れる）: アプリ・プロジェクトの設定の節・下の帯のチップと使用状況
 import { footerItems } from "@/foundation/ui/shell/points";
 import { settingsSections } from "@/features/settings/ui";
 import { projectAiSection } from "./settings/settingsSections";

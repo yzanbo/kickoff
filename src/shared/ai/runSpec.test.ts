@@ -20,14 +20,14 @@ test("モデルを探す: 選んだ値・別名の指す ID・日付付きの ID
   assert.equal(findModel(CLAUDE, "claude-haiku-5-50"), undefined);
 });
 
-test("チャットの札: AI → モデル → 深さ → モードの順に並べ、Fast はオンで、できる AI のときだけ出す", () => {
+test("チャットのバッジ: AI → モデル → 深さ → モードの順に並べ、Fast はオンで、できる AI のときだけ出す", () => {
   const chat = makeChat(1, { model: "opus", effort: "xhigh", permission_mode: "auto", fast_mode: true });
   assert.deepEqual(texts(runSpecItems(chatRunSpec(chat, null, CLAUDE), null)), ["provider=Claude Code", "model=Opus 5.5", "effort=Extra high", "mode=Auto mode", "fast=Fast"]);
   const codex = makeChat(2, { provider: "codex", model: "gpt-5.5", effort: "medium", permission_mode: "plan", fast_mode: true });
   assert.deepEqual(texts(runSpecItems(chatRunSpec(codex, null, CODEX), null)), ["provider=Codex", "model=GPT-5.5", "effort=Medium", "mode=計画のみ"]);
 });
 
-test("チャットの札: 選んでいない（既定）ときは、実際に動いた値・一覧の既定を出して「既定」と添える。どれも分からなければ出さない", () => {
+test("チャットのバッジ: 選んでいない（既定）ときは、実際に動いた値・一覧の既定を出して「既定」と添える。どれも分からなければ出さない", () => {
   const chat = makeChat(1, { model: null, effort: null });
   const ran = chatRunSpec(chat, { model: "claude-haiku-5-5-20261001", effort: "medium" }, CLAUDE);
   assert.deepEqual([ran.model, ran.effort], [{ label: "Haiku 5.5", preset: true }, { level: "medium", preset: true }]);
@@ -40,7 +40,7 @@ test("チャットの札: 選んでいない（既定）ときは、実際に動
   assert.match(runSpecTip(unknown, null), /モデル: 分からない（記録にない）\nエフォート: 分からない（記録にない）/);
 });
 
-test("チャットの札: そのモデルで選べない深さは、実際に動く深さに寄せる。深さのないモデルでは深さを出さず「分からない」とも言わない", () => {
+test("チャットのバッジ: そのモデルで選べない深さは、実際に動く深さに寄せる。深さのないモデルでは深さを出さず「分からない」とも言わない", () => {
   const max = makeChat(1, { provider: "codex", model: "gpt-5.5", effort: "max" });
   assert.deepEqual(chatRunSpec(max, null, CODEX).effort, { level: "xhigh", preset: false });
   const mini = chatRunSpec(makeChat(2, { provider: "codex", model: "gpt-mini", effort: "high" }), null, CODEX);
@@ -61,7 +61,7 @@ test("親と違う項目: 違うものだけに印を付け、乗せたときの
   assert.ok(runSpecItems(unknown, parent).every((i) => !i.differs));
 });
 
-test("サブエージェントの札: モデルは実際に動いたもの（なければ指定）、深さは指定があるときだけ、モードは起動したチャットから受け継ぐ", () => {
+test("サブエージェントのバッジ: モデルは実際に動いたもの（なければ指定）、深さは指定があるときだけ、モードは起動したチャットから受け継ぐ", () => {
   const chat = makeChat(1, { model: "opus", effort: "high", permission_mode: "auto" });
   const ran = subagentRunSpec({ model: "opus", runModel: "claude-haiku-5-5-20261001", effort: "low" }, chat, CLAUDE);
   assert.deepEqual(texts(runSpecItems(ran, chatRunSpec(chat, null, CLAUDE))), ["provider=Claude Code", "model=Haiku 5.5*", "effort=Low*", "mode=Auto mode"]);

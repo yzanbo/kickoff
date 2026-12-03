@@ -10,13 +10,13 @@ import { SelectionBox } from "@/foundation/ui/kit/floating/SelectionBox";
 /** 小さなボタンの幅の目安（画面の右端からはみ出さないように寄せる） */
 const BUTTON_WIDTH = 150;
 
-/** 選んだ文を渡すもの（短ければ入力欄の文、長ければ押した時点の中身の札。新しいチャットは本体で始める） */
+/** 選んだ文を渡すもの（短ければ入力欄の文、長ければ押した時点の中身のチップ。新しいチャットは本体で始める） */
 function selectionItem(projectId: number, cwd: string, text: string): HandOffItem {
   const lines = lineCount(text);
   if (!isLongSelection(text)) return { projectId, what: `ターミナルで選んだ文（${lines} 行）`, text: terminalQuote(text) };
   return {
     projectId,
-    what: `ターミナルで選んだ文（${lines} 行。長いので札にします）`,
+    what: `ターミナルで選んだ文（${lines} 行。長いのでチップにします）`,
     text: "",
     capture: () => uploadsApi.capture({ name: "terminal.txt", mime: "text/plain", text, source: { type: "terminal", label: terminalCaptureLabel(cwd, text), url: null }, tail_share: 0.8 }),
   };
@@ -67,7 +67,7 @@ export function useTerminalSelectionMenu({ projectId, cwd, term, screen }: { pro
             <button
               type="button"
               className="btn selection-attach-button"
-              title="選んだ文を、チャットの入力欄に足す（長い選択は札にします。送るのは自分で）"
+              title="選んだ文を、チャットの入力欄に足す（長い選択はチップにします。送るのは自分で）"
               // 押しても選択を外さない
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
@@ -90,7 +90,7 @@ export function useTerminalSelectionMenu({ projectId, cwd, term, screen }: { pro
             {projectId !== null && (
               <>
                 {!shown.value.fromButton && <div className="menu-separator" role="separator" />}
-                <div className="menu-label">選んだ文をチャットに追加{isLongSelection(shown.value.text) ? "（長いので札にします）" : ""}</div>
+                <div className="menu-label">選んだ文をチャットに追加{isLongSelection(shown.value.text) ? "（長いのでチップにします）" : ""}</div>
                 <HandOffItems item={selectionItem(projectId, cwd, shown.value.text)} />
               </>
             )}

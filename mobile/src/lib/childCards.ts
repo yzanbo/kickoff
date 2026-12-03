@@ -52,9 +52,9 @@ export interface ChildCardView {
   state: AgentState;
   /** 状態の文（アーカイブした・親へ渡し終えたものは、その文） */
   stateLabel: string;
-  /** 動かし方の札（AI・モデル・エフォート・モード。分かるものだけ。親と違う項目は differs） */
+  /** 動かし方のバッジ（AI・モデル・エフォート・モード。分かるものだけ。親と違う項目は differs） */
   spec: RunSpecItem[];
-  /** 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し。label は頭の札） */
+  /** 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し。label は頭のバッジ） */
   line: { label: string; text: string } | null;
   /** 1 行に畳むか（アーカイブした・親へ渡し終えた） */
   folded: boolean;

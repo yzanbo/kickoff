@@ -134,7 +134,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
             {/* プロジェクトごとにまとめたときは、そのプロジェクトの最初のまとまりの前にプロジェクトの見出し */}
             {g.projectId !== null && groups[gi - 1]?.projectId !== g.projectId && <ProjectHead projectId={g.projectId} groups={groups} />}
             <li className="palette-group" role="presentation">
-              {/* 見出しの札の印はサイドバーの行と同じ状態の印（作業中は回るリング。作業中のまま未読があれば緑の点。下書きは印なし） */}
+              {/* 見出しのバッジの印はサイドバーの行と同じ状態の印（作業中は回るリング。作業中のまま未読があれば緑の点。下書きは印なし） */}
               <GroupChip group={g} />
             </li>
             {g.items.map((item) => {
@@ -159,9 +159,9 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
                       </>
                     ) : (
                       <>
-                        {/* サイドバーの行と同じ状態の印（見出しの札の印の真下） */}
+                        {/* サイドバーの行と同じ状態の印（見出しのバッジの印の真下） */}
                         <ChatStateMark chat={item.chat} />
-                        {/* 子チャットも親の外に 1 行で並ぶので、深さの札（「子」「孫」）を付ける */}
+                        {/* 子チャットも親の外に 1 行で並ぶので、深さのバッジ（「子」「孫」）を付ける */}
                         {item.chat.parent_chat_id !== null && <ChildDepthMark chat={item.chat} />}
                         <span className="palette-label">{chatTitle(item.chat.title)}</span>
                         <PaletteChatChips chat={item.chat} />
@@ -184,7 +184,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   );
 }
 
-/** まとまりの見出しの札（作業中・回答待ち・未読はサイドバーの行と同じ状態の印 = bucketMark、下書きは点） */
+/** まとまりの見出しのバッジ（作業中・回答待ち・未読はサイドバーの行と同じ状態の印 = bucketMark、下書きは点） */
 function GroupChip({ group }: { group: ActiveGroup }) {
   const chats = group.items.flatMap((item) => (item.kind === "chat" ? [item.chat] : []));
   const mark = group.section ? bucketMark(group.section, chats) : undefined;

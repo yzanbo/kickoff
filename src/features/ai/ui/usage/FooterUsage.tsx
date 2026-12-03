@@ -17,7 +17,7 @@ import { UsageDetailsPopover } from "./UsageDetailsPopover";
 import { usageGroups, type UsageGroup } from "./usageGroups";
 
 /**
- * 下の帯の右の使用状況。Claude と Codex（と、前に出しているチャットのほかの AI）を、AI ごとのまとまり（札 ＋ 枠のメーター）で並べる。
+ * 下の帯の右の使用状況。Claude と Codex（と、前に出しているチャットのほかの AI）を、AI ごとのまとまり（チップ ＋ 枠のメーター）で並べる。
  * まとまりごとに別のボタンで、押すとその AI の詳細を開く
  */
 export function FooterUsage() {
@@ -46,7 +46,7 @@ export function FooterUsage() {
 }
 
 /**
- * 1 つの AI のボタン（札と枠のメーター）と、押すと上に開くその AI の詳細。詳細の更新は、その AI の分だけ取り直す
+ * 1 つの AI のボタン（チップと枠のメーター）と、押すと上に開くその AI の詳細。詳細の更新は、その AI の分だけ取り直す
  * （Claude はプランの枠だけ、ほかはすべての AI の使用状況を `POST /api/usage/refresh` で）
  */
 function UsageGroupButton({ group, planUsage, status, loading, loadError }: {
@@ -91,7 +91,7 @@ function UsageGroupButton({ group, planUsage, status, loading, loadError }: {
   );
 }
 
-/** ボタンの中身（札と、枠ごとの短いメーター。リセットまでの時間は乗せたときの説明に） */
+/** ボタンの中身（チップと、枠ごとの短いメーター。リセットまでの時間は乗せたときの説明に） */
 function UsageGroupInline({ group, usage, status, loading }: {
   group: UsageGroup;
   usage: ProviderUsage | undefined;
@@ -128,7 +128,7 @@ function UsageGroupInline({ group, usage, status, loading }: {
   );
 }
 
-/** プランの使用枠の札の横（超過分の印と、5 時間・週・モデル別の週の短いメーター） */
+/** プランの使用枠のチップの横（超過分の印と、5 時間・週・モデル別の週の短いメーター） */
 function PlanMeters({ usage }: { usage: ProviderUsage }) {
   const { fiveHour, sevenDay, modelWeekly } = planWindows(usage);
   return (

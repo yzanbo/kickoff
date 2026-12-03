@@ -14,8 +14,8 @@ import { NewChatItem } from "@/features/chat/ui";
 /**
  * グループの列・リストのまとまりの見出し（全プロジェクトのボードの「列: グループ」）。group が null なら「No Group」。
  * 見出しをドラッグしてグループ・「No Group」を並べ替え、名前のダブルクリックで名前を変え、右クリック・「…」でメニュー（「No Group」の右クリックは「新しいチャット」だけ）。
- * メニューのいちばん上の「新しいチャット」には、どこで始めるか（グループ・作業場所の札）を添える（チャットの右クリックと同じ NewChatItem）。
- * 名前と件数は列の色の札（ToneChip）に入れる: グループはその色（ChatGroup.hue。サイドバー・タブのまとまりと同じ）、「No Group」は灰。
+ * メニューのいちばん上の「新しいチャット」には、どこで始めるか（グループ・作業場所のバッジ）を添える（チャットの右クリックと同じ NewChatItem）。
+ * 名前と件数は列の色のバッジ（ToneChip）に入れる: グループはその色（ChatGroup.hue。サイドバー・タブのまとまりと同じ）、「No Group」は灰。
  * onNewChat: ＋でそのグループに新しいチャットを始める
  */
 export function GroupColumnHead({ group, count, board, onNewChat }: { group: ChatGroup | null; count: number; board: GroupBoardState; onNewChat: () => void }) {

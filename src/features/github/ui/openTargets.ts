@@ -1,4 +1,4 @@
-// GitHub の issue・PR と CI の実行を開く行き先（open({ kind: "githubItem" })・open({ kind: "ciRun" })。チャットの見出し・ボードのカードの札・CI の失敗の通知が使う）
+// GitHub の issue・PR と CI の実行を開く行き先（open({ kind: "githubItem" })・open({ kind: "ciRun" })。チャットの見出し・ボードのカードのチップ・CI の失敗の通知が使う）
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";
 import { openGitHubItem } from "./openGitHubItem";
 import { openCiRun } from "./ci/ciLinks";
