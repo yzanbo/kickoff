@@ -11,6 +11,7 @@ import { parseArgs } from "node:util";
 import type { ChatEventData } from "@shared/chat/chatEvent";
 import type { QueuedMessage } from "@shared/chat/types";
 import { scenarioChat } from "@shared/chat/testing/chatScenarios";
+import { allProjectsScope, projectScope } from "@shared/snippets/snippets";
 import { DB_FILE } from "../../src/foundation/core/db/db.js";
 import { testStore } from "../../src/app/core/testing/testStore.js";
 
@@ -160,11 +161,11 @@ specs.forEach((spec, i) => {
 const queued = (n: number, text: string): QueuedMessage => ({ id: `fixture-queue-${n}`, text, attachments: [], options: {}, created_at: ago((10 - n) * MINUTE) });
 store.outbox.save(chatIds.queued, { now: [], later: [queued(1, "次に一覧の並びを直してください"), queued(2, "そのあとテストを足してください"), queued(3, "最後に説明を書き直してください")], paused: true, stops: [2] });
 
-// 定型文 3（共通 2・alpha だけ 1）
+// 定型文 3（すべてのプロジェクト 2・alpha だけ 1）
 const snippetIds = [
-  store.snippets.create({ project_id: null, label: "確かめ", text: "型検査とテストを流して、結果を教えてください" }),
-  store.snippets.create({ project_id: null, label: null, text: "変更の要約を 3 行で書いてください" }),
-  store.snippets.create({ project_id: alpha.id, label: "alpha の決まり", text: "src の外は書き換えないでください" }),
+  store.snippets.create({ scope: allProjectsScope(), label: "確かめ", text: "型検査とテストを流して、結果を教えてください" }),
+  store.snippets.create({ scope: allProjectsScope(), label: null, text: "変更の要約を 3 行で書いてください" }),
+  store.snippets.create({ scope: projectScope(alpha.id), label: "alpha の決まり", text: "src の外は書き換えないでください" }),
 ].map((s) => s.id);
 
 // DB の接続 1（SQLite）

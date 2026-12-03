@@ -17,6 +17,7 @@ const SSE_TYPES = {
   group_deleted: true,
   snippet: true,
   snippet_deleted: true,
+  snippet_form: true,
   chat_event: true,
   chat_events_deleted: true,
   chat_delta: true,

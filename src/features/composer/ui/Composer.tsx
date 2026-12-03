@@ -186,6 +186,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
       {voice.panel}
       <MessageField
         field={field}
+        className="composer-field"
         hidden={voice.sends}
         rows={1}
         autoFocus={autoFocus}

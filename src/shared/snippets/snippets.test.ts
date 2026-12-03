@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { makeSnippet } from "@shared/snippets/testing";
-import { moveBy, placeWithin, snippetLabel, snippetsFor } from "./snippets";
+import { isScopeEmpty, moveBy, normalizeScope, placeWithin, projectScope, snippetLabel, snippetsFor } from "./snippets";
 
 test("snippetLabel: 名前があれば名前、なければ本文の空でない最初の行を切って出す", () => {
   assert.equal(snippetLabel({ label: "確認", text: "長い本文" }), "確認");
@@ -9,12 +9,31 @@ test("snippetLabel: 名前があれば名前、なければ本文の空でない
   assert.equal(snippetLabel({ label: null, text: "あ".repeat(30) }), `${"あ".repeat(24)}…`);
 });
 
-test("snippetsFor: すべてのプロジェクトのものとそのプロジェクトのものだけを、並びを保って返す", () => {
-  const list = [makeSnippet(1), makeSnippet(2, { project_id: 5 }), makeSnippet(3, { project_id: 6 }), makeSnippet(4)];
+test("snippetsFor: すべてのプロジェクト・選んだプロジェクト・選んだタグのどれかに当たるものだけを、並びを保って返す", () => {
+  const list = [
+    makeSnippet(1),
+    makeSnippet(2, { scope: projectScope(5) }),
+    makeSnippet(3, { scope: projectScope(6) }),
+    makeSnippet(4, { scope: { all_projects: false, project_ids: [], tags: ["Pin"] } }),
+    makeSnippet(5, { scope: { all_projects: false, project_ids: [], tags: [] } }),
+    makeSnippet(6),
+  ];
   assert.deepEqual(
-    snippetsFor(list, 5).map((s) => s.id),
-    [1, 2, 4],
+    snippetsFor(list, { id: 5, tags: [] }).map((s) => s.id),
+    [1, 2, 6],
   );
+  assert.deepEqual(
+    snippetsFor(list, { id: 7, tags: ["仕事", "Pin"] }).map((s) => s.id),
+    [1, 4, 6],
+  );
+});
+
+test("normalizeScope・isScopeEmpty: すべてなら選んだものを空に、重なり・空白を除く。何も選んでいなければ空", () => {
+  assert.deepEqual(normalizeScope({ all_projects: true, project_ids: [1], tags: ["a"] }), { all_projects: true, project_ids: [], tags: [] });
+  assert.deepEqual(normalizeScope({ all_projects: false, project_ids: [2, 1, 2], tags: [" Pin ", "", "Pin"] }), { all_projects: false, project_ids: [2, 1], tags: ["Pin"] });
+  assert.equal(isScopeEmpty({ all_projects: false, project_ids: [], tags: [] }), true);
+  assert.equal(isScopeEmpty({ all_projects: true, project_ids: [], tags: [] }), false);
+  assert.equal(isScopeEmpty({ all_projects: false, project_ids: [], tags: ["Pin"] }), false);
 });
 
 test("moveBy: 見えている並びの中で隣と入れ替え、端を越える・ないものは null", () => {

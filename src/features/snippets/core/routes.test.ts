@@ -1,35 +1,43 @@
-// API のテスト: 定型文（作る・変える・範囲の切り替え・並べ替え・消す・プロジェクトを消したとき）（共通の準備は testing/testServer.ts）
+// API のテスト: 定型文（作る・変える・範囲の切り替え・並べ替え・消す・プロジェクトを消した・ゴミ箱に入れたとき）（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Snippet } from "@shared/snippets/types";
 import type { BusEvent } from "@shared/foundation/contract";
+import { allProjectsScope, projectScope } from "@shared/snippets/snippets";
 import { setup } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
-test("定型文: 作る・変える・範囲を切り替える・並べ替える・消す。変えたら知らせる", async () => {
+test("定型文: 作る・変える・範囲を切り替える・並べ替える・消す。変えたら範囲ごと知らせる", async () => {
   const { api, project, bus } = setup({ features: ["snippets"] });
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
 
-  const common = await api("POST /api/snippets", { body: { project_id: null, label: "  ", text: "テストを流して\n結果を教えて" } });
+  const common = await api("POST /api/snippets", { body: { scope: allProjectsScope(), label: "  ", text: "テストを流して\n結果を教えて" } });
   assert.equal(common.status, 201);
   // 空白だけの名前は null（本文の 1 行目を見せる）
   assert.equal(common.body.label, null);
-  assert.equal(common.body.project_id, null);
-  const mine = (await api("POST /api/snippets", { body: { project_id: project.id, label: "確認", text: "確認して" } })).body;
-  assert.equal(mine.project_id, project.id);
+  assert.deepEqual(common.body.scope, allProjectsScope());
+  // プロジェクトとタグを混ぜて選べる（重なり・タグの前後の空白はそろえる）
+  const mine = (await api("POST /api/snippets", { body: { scope: { all_projects: false, project_ids: [project.id, project.id], tags: [" Pin ", "Pin"] }, label: "確認", text: "確認して" } })).body;
+  assert.deepEqual(mine.scope, { all_projects: false, project_ids: [project.id], tags: ["Pin"] });
   assert.ok(mine.position > common.body.position);
-  assert.ok(events.some((e) => e.type === "snippet" && e.snippet.id === mine.id));
+  // 知らせは範囲を書いたあとの 1 回だけ
+  const told = events.filter((e) => e.type === "snippet" && e.snippet.id === mine.id);
+  assert.equal(told.length, 1);
+  assert.deepEqual(told[0]?.type === "snippet" && told[0].snippet.scope, mine.scope);
 
-  // 範囲をすべてのプロジェクトに切り替える・名前を消す
-  const patched = await api("PATCH /api/snippets/:snippetId", { params: { snippetId: mine.id }, body: { project_id: null, label: null } });
+  // 範囲をすべてのプロジェクトに切り替える（選んだものは消える）・名前を消す
+  const patched = await api("PATCH /api/snippets/:snippetId", { params: { snippetId: mine.id }, body: { scope: { all_projects: true, project_ids: [project.id], tags: ["x"] }, label: null } });
   assert.equal(patched.status, 200);
-  assert.equal(patched.body.project_id, null);
+  assert.deepEqual(patched.body.scope, allProjectsScope());
   assert.equal(patched.body.label, null);
   assert.equal(patched.body.text, "確認して");
+  // 範囲を書かなければ範囲は変えない
+  const renamed = (await api("PATCH /api/snippets/:snippetId", { params: { snippetId: mine.id }, body: { label: "名前" } })).body;
+  assert.deepEqual(renamed.scope, allProjectsScope());
 
   // 並べ替え（書いていないものは後ろに続く）
-  const third = (await api("POST /api/snippets", { body: { project_id: null, label: null, text: "3" } })).body;
+  const third = (await api("POST /api/snippets", { body: { scope: allProjectsScope(), label: null, text: "3" } })).body;
   const ordered = (await api("PUT /api/snippets/order", { body: { ids: [third.id, common.body.id] } })).body;
   assert.deepEqual(
     ordered.map((s) => s.id),
@@ -45,18 +53,57 @@ test("定型文: 作る・変える・範囲を切り替える・並べ替える
   assert.equal((await api("DELETE /api/snippets/:snippetId", { params: { snippetId: third.id } })).status, 404);
 });
 
-test("定型文: 本文が空白だけ・ないプロジェクトは断り、プロジェクトを消すとそのプロジェクトだけのものも消える", async () => {
-  const { api, store } = setup({ features: ["snippets"] });
-  assert.equal((await api("POST /api/snippets", { body: { project_id: null, label: null, text: " \n " } })).status, 400);
-  assert.equal((await api("POST /api/snippets", { body: { project_id: 9999, label: null, text: "a" } })).status, 404);
+test("定型文: 本文が空白だけ・範囲が空・ないプロジェクトは断る", async () => {
+  const { api } = setup({ features: ["snippets"] });
+  assert.equal((await api("POST /api/snippets", { body: { scope: allProjectsScope(), label: null, text: " \n " } })).status, 400);
+  const empty = await api("POST /api/snippets", { body: { scope: { all_projects: false, project_ids: [], tags: ["  "] }, label: null, text: "a" } });
+  assert.equal(empty.status, 400);
+  assert.match(JSON.stringify(empty.body), /1 つ以上選んでください/);
+  assert.equal((await api("POST /api/snippets", { body: { scope: projectScope(9999), label: null, text: "a" } })).status, 404);
+  const only = (await api("POST /api/snippets", { body: { scope: { all_projects: false, project_ids: [], tags: ["Pin"] }, label: null, text: "a" } })).body;
+  // 変えるときは、もうないプロジェクトを外す（外して空なら断る）
+  assert.equal((await api("PATCH /api/snippets/:snippetId", { params: { snippetId: only.id }, body: { scope: projectScope(9999) } })).status, 400);
+  const kept = await api("PATCH /api/snippets/:snippetId", { params: { snippetId: only.id }, body: { scope: { all_projects: false, project_ids: [9999], tags: ["Pin", "Web"] } } });
+  assert.deepEqual(kept.body.scope, { all_projects: false, project_ids: [], tags: ["Pin", "Web"] });
+});
 
+test("定型文: プロジェクトを消しても定型文は残り、そのプロジェクトだけが範囲から外れる（全部外れたら使うプロジェクトなし）", async () => {
+  const { api, store, project } = setup({ features: ["snippets"] });
   const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
-  const only = (await api("POST /api/snippets", { body: { project_id: other.id, label: null, text: "a" } })).body;
-  assert.equal((await api("PATCH /api/snippets/:snippetId", { params: { snippetId: only.id }, body: { project_id: 9999 } })).status, 404);
-  const common = (await api("POST /api/snippets", { body: { project_id: null, label: null, text: "b" } })).body;
+  const both = (await api("POST /api/snippets", { body: { scope: { all_projects: false, project_ids: [project.id, other.id], tags: [] }, label: null, text: "a" } })).body;
+  const only = (await api("POST /api/snippets", { body: { scope: projectScope(other.id), label: null, text: "b" } })).body;
   store.projects.delete(other.id);
+  const listed = (await api("GET /api/snippets")).body as Snippet[];
   assert.deepEqual(
-    (await api("GET /api/snippets")).body.map((s: Snippet) => s.id),
-    [common.id],
+    listed.map((s) => [s.id, s.scope]),
+    [
+      [both.id, projectScope(project.id)],
+      [only.id, { all_projects: false, project_ids: [], tags: [] }],
+    ],
+  );
+});
+
+test("定型文: ゴミ箱のプロジェクトは範囲に出さず、範囲を変えても残す。範囲がみなゴミ箱のものは一覧から外す", async () => {
+  const { api, store, project } = setup({ features: ["snippets"] });
+  const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
+  const both = (await api("POST /api/snippets", { body: { scope: { all_projects: false, project_ids: [project.id, other.id], tags: [] }, label: null, text: "a" } })).body;
+  const only = (await api("POST /api/snippets", { body: { scope: projectScope(other.id), label: null, text: "b" } })).body;
+  store.projects.setTrashed(other.id, new Date().toISOString());
+  const listed = (await api("GET /api/snippets")).body as Snippet[];
+  assert.deepEqual(
+    listed.map((s) => [s.id, s.scope.project_ids]),
+    [[both.id, [project.id]]],
+  );
+  assert.ok(!listed.some((s) => s.id === only.id));
+  // ゴミ箱のプロジェクトを入れずに送っても範囲から外さず、戻すとまた出る
+  await api("PATCH /api/snippets/:snippetId", { params: { snippetId: both.id }, body: { scope: { all_projects: false, project_ids: [project.id], tags: ["Pin"] } } });
+  store.projects.setTrashed(other.id, null);
+  const restored = (await api("GET /api/snippets")).body as Snippet[];
+  assert.deepEqual(
+    restored.map((s) => [s.id, s.scope]),
+    [
+      [both.id, { all_projects: false, project_ids: [project.id, other.id], tags: ["Pin"] }],
+      [only.id, projectScope(other.id)],
+    ],
   );
 });

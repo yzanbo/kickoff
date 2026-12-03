@@ -37,7 +37,7 @@ export function reorderShown(next: readonly number[] | null) {
 export async function confirmDeleteSnippet(snippet: Snippet): Promise<boolean> {
   const ok = await confirm({
     title: `定型文「${snippetLabel(snippet)}」を削除しますか？`,
-    message: snippet.project_id === null ? "すべてのプロジェクトの定型文なので、どのプロジェクト（共通のチャットも）の帯からも消えます。" : undefined,
+    message: snippet.scope.all_projects ? "すべてのプロジェクトの定型文なので、どのプロジェクト（共通のチャットも）の帯からも消えます。" : undefined,
     confirmLabel: "削除",
     danger: true,
   });

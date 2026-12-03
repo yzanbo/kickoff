@@ -1,40 +1,54 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { scopeLabel, snippetScopes } from "./snippetScopes";
+import { allProjectsScope, projectScope } from "@shared/snippets/snippets";
+import { filterScopeChoices, scopeChoices, scopeLabel, toggleScopeChoice, usedProjectNames, type ScopeProject } from "./snippetScopes";
 
-const projects = [
-  { id: 1, name: "web" },
-  { id: 2, name: "api" },
+const project = (id: number, name: string, patch: Partial<ScopeProject> = {}): ScopeProject => ({ id, name, kind: null, archived_at: null, tags: [], ...patch });
+const projects: ScopeProject[] = [
+  project(9, "共通", { kind: "common" }),
+  project(1, "web", { tags: ["Pin"] }),
+  project(2, "api", { tags: ["Pin", "仕事"] }),
+  project(3, "old", { archived_at: "2026-01-01T00:00:00.000Z", tags: ["古い"] }),
 ];
-const commonId = 9;
 
-test("定型文の範囲の選択肢: アプリの設定は すべてのプロジェクト・共通・各プロジェクト、プロジェクト・共通の中は 2 つ", () => {
-  assert.deepEqual(snippetScopes(null, { commonId, projects }), [
-    { value: null, label: "すべてのプロジェクト" },
-    { value: 9, label: "共通" },
-    { value: 1, label: "web" },
-    { value: 2, label: "api" },
-  ]);
-  // 共通が使えないときは選択肢に出さない
-  assert.deepEqual(snippetScopes(null, { commonId: null, projects }).map((s) => s.label), ["すべてのプロジェクト", "web", "api"]);
-  assert.deepEqual(snippetScopes(1, { commonId, projects }), [
-    { value: null, label: "すべてのプロジェクト" },
-    { value: 1, label: "このプロジェクトだけ" },
-  ]);
-  assert.deepEqual(snippetScopes(9, { commonId, projects }), [
-    { value: null, label: "すべてのプロジェクト" },
-    { value: 9, label: "共通だけ" },
-  ]);
+test("チェックの一覧: タグ（使っているもの＋範囲だけのもの）→ 共通 → アーカイブしていないプロジェクト。開いているプロジェクトに印", () => {
+  const scope = { all_projects: false, project_ids: [2, 3], tags: ["Pin", "消えたタグ"] };
+  assert.deepEqual(
+    scopeChoices(scope, { projects, here: 1 }).map((c) => [c.label, c.checked]),
+    [
+      ["#Pin", true],
+      ["#古い", false],
+      ["#仕事", false],
+      ["#消えたタグ", true],
+      ["共通（共通のチャット）", false],
+      ["web（このプロジェクト）", false],
+      ["api", true],
+    ],
+  );
+  assert.deepEqual(
+    filterScopeChoices(scopeChoices(scope, { projects, here: null }), "API").map((c) => c.label),
+    ["api"],
+  );
 });
 
-test("定型文の範囲の札: null は「すべて」、共通の id は「共通」（共通の画面の中でも）、開いているプロジェクトは「このプロジェクト」", () => {
-  const nameOf = (id: number) => projects.find((p) => p.id === id)?.name;
-  const label = (project_id: number | null, here: number | null) => scopeLabel({ project_id }, { commonId, here, nameOf });
-  assert.equal(label(null, null), "すべて");
-  assert.equal(label(null, 1), "すべて");
-  assert.equal(label(9, null), "共通");
-  assert.equal(label(9, 9), "共通");
-  assert.equal(label(1, 1), "このプロジェクト");
-  assert.equal(label(2, 1), "api");
-  assert.equal(label(5, null), "もうないプロジェクト");
+test("チェックの切り替え: 選んだものだけを足し・外し、見えていないもの（アーカイブしたプロジェクト）は残す", () => {
+  const scope = { all_projects: false, project_ids: [3], tags: [] };
+  const added = toggleScopeChoice(toggleScopeChoice(scope, { kind: "project", value: 1 }, true), { kind: "tag", value: "Pin" }, true);
+  assert.deepEqual(added, { all_projects: false, project_ids: [3, 1], tags: ["Pin"] });
+  assert.deepEqual(toggleScopeChoice(added, { kind: "project", value: 1 }, false), { all_projects: false, project_ids: [3], tags: ["Pin"] });
+});
+
+test("一覧の札: すべては「すべて」、ほかはタグ → 共通 → プロジェクトを「・」でつなぎ、開いているものは「このプロジェクト」。何もなければ「使うプロジェクトなし」", () => {
+  assert.equal(scopeLabel(allProjectsScope(), { projects, here: 1 }), "すべて");
+  assert.equal(scopeLabel({ all_projects: false, project_ids: [2, 9, 1], tags: ["Pin"] }, { projects, here: 1 }), "#Pin・共通・このプロジェクト・api");
+  assert.equal(scopeLabel(projectScope(9), { projects, here: 9 }), "共通");
+  assert.equal(scopeLabel(projectScope(3), { projects, here: null }), "old");
+  // 一覧にないプロジェクト（ゴミ箱・消した）は出さない
+  assert.equal(scopeLabel(projectScope(55), { projects, here: null }), "使うプロジェクトなし");
+});
+
+test("いま使うプロジェクト: 選んだプロジェクトとタグから決まる名前（アーカイブは数えない）。すべてなら null", () => {
+  assert.equal(usedProjectNames(allProjectsScope(), projects), null);
+  assert.deepEqual(usedProjectNames({ all_projects: false, project_ids: [9], tags: ["Pin"] }, projects), ["共通", "web", "api"]);
+  assert.deepEqual(usedProjectNames({ all_projects: false, project_ids: [3], tags: ["古い"] }, projects), []);
 });

@@ -1,6 +1,6 @@
 // チャットの AI がプロジェクトに足す・変えるツール（kickoff_chat の add_snippet・move_note）の、コアと画面で共有する名前・引数と、記録の行に出す文
 
-/** 定型文に登録するツールの名前 */
+/** 定型文の編集欄を開くツールの名前（保存は利用者） */
 export const AI_ADD_SNIPPET_TOOL = "mcp__kickoff_chat__add_snippet";
 
 /** ノートの名前を変える・移すツールの名前 */
