@@ -30,7 +30,7 @@ function fromTo(data: MoveData): string {
 export function workplaceMoveLine(data: MoveData): string {
   const notes: string[] = [];
   if (data.carried) notes.push("コミットしていない変更も持っていきました");
-  if (data.backed_up) notes.push(`コミットしていない変更は控えに入れました。${TRASH_KEEP_DAYS} 日はゴミ箱から戻せます`);
+  if (data.backed_up) notes.push(`コミットしていない変更はワークツリーごとゴミ箱に入れました。${TRASH_KEEP_DAYS} 日は戻せます`);
   notes.push(...situationNotes(data));
   return `${REASON_HEADS[data.reason]}: ${fromTo(data)}${notes.length ? `（${notes.join("。")}）` : ""}`;
 }
@@ -56,7 +56,7 @@ const REASON_WORDS: Record<WorkplaceMoveReason, string> = {
 /** コミットしていない変更がどうなったか（AI への知らせ） */
 function changesNote(data: MoveData): string {
   if (data.carried) return "元の作業場所のコミットしていない変更は、移した先に持ってきました（元の場所からは消えています）。";
-  if (data.backed_up) return "ワークツリーのコミットしていない変更は控えに入れました（利用者がゴミ箱から戻せます）。";
+  if (data.backed_up) return "ワークツリーのコミットしていない変更は、ワークツリーごとゴミ箱に入れました（利用者がゴミ箱から戻せます）。";
   if (data.reason === "user" || data.reason === "ai") return "元の作業場所のコミットしていない変更は元の場所に残っていて、移した先にはありません。";
   return "";
 }

@@ -10,7 +10,7 @@ const notice = (state: "MERGED" | "CLOSED"): WorktreePrNotice => ({
   pr: { number: 12, title: "t", url: "u", state },
   dismissed: false,
 });
-const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], ...patch });
+const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
 
 test("PR の知らせ: 見出し・印・ワークツリーの扱いの初めの値（マージ = ブランチも消す / 閉じた = ワークツリーだけ）", () => {
   assert.equal(prNoticeTitle(notice("MERGED")), "PR #12 がマージされました");
@@ -34,9 +34,9 @@ test("PR の知らせ: アーカイブ・削除するのは、親が一緒に入
 test("PR の知らせ: 注意は消すものに合わせて出す（残すならワークツリーの中身の注意は出さない）", () => {
   const all = info({ changes: 2, unpushed: 1, only_here: 3 });
   assert.deepEqual(prNoticeWarnings(all, 0, "both", "archive"), [
-    "コミットしていない変更が 2 ファイルあります。ワークツリーを消すとなくなります。",
+    "コミットしていない変更が 2 ファイルあります。ワークツリーと一緒にゴミ箱へ移ります（3 日は戻せます）。",
     "GitHub にプッシュしていないコミットが 1 件あります。",
-    "このブランチにしかないコミットが 3 件あります。ブランチも消すと、これらのコミットもなくなります。",
+    "このブランチにしかないコミットが 3 件あります。ブランチも消すと、これらのコミットもゴミ箱へ移ります（3 日は戻せます）。",
   ]);
   assert.equal(prNoticeWarnings(all, 0, "worktree", "archive").length, 2);
   assert.deepEqual(prNoticeWarnings(all, 0, "keep", "keep"), []);

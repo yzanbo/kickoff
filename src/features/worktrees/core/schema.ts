@@ -1,5 +1,6 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
+import type { WorktreeCleanupStep } from "@shared/worktrees/cleanup";
 import type { WorktreeComposeName, WorktreePortSlot } from "@shared/worktrees/envTypes";
 
 /**
@@ -45,3 +46,29 @@ export const worktreesTable = table(
   },
   { key: "path" },
 );
+
+/**
+ * できなかった後片付け（v6）。終了の上限で打ち切った後片付けの、済ませられなかった段（steps）を残し、次の起動で画面が知らせる（知らせ終えたら消す）。
+ * id は後片付けの ID。外付けから Mac 内のゴミ箱へ写す段は入れない（次の起動で続きを写す）
+ */
+export const WORKTREES_SCHEMA_V6 = `
+CREATE TABLE worktree_cleanup_leftovers (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  path TEXT NOT NULL CHECK (path <> ''),
+  branch TEXT CHECK (branch <> ''),
+  steps TEXT NOT NULL CHECK (json_valid(steps) AND json_type(steps) = 'array'),
+  created_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_worktree_cleanup_leftovers_project ON worktree_cleanup_leftovers(project_id);
+`;
+
+/** できなかった後片付け（後片付けごとに 1 行） */
+export const worktreeCleanupLeftoversTable = table("worktree_cleanup_leftovers", {
+  id: col.text(),
+  project_id: col.int(),
+  path: col.text(),
+  branch: col.text().nullable(),
+  steps: col.json<WorktreeCleanupStep[]>(),
+  created_at: col.time(),
+}, { order: "created_at, id" });

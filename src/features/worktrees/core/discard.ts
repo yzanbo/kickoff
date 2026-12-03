@@ -1,0 +1,115 @@
+// ワークツリーをフォルダごと Kickoff のゴミ箱へ移す・元へ戻す。git の管理フォルダ（.git/worktrees/<名前>）も一緒に名前を変えて移すので、
+// 中身の多さに関係なく一瞬で git の一覧から外れ、戻すと索引（ステージ）・無視しているファイルまで元どおりになる
+// （git worktree prune すると管理フォルダが消えて戻せないので prune しない）
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { WorktreeTrashDetails } from "@shared/trash/types";
+import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
+import { Invalid, NotFound } from "@/foundation/core/errors";
+import { ratioProgress } from "@/foundation/core/files/copyTree";
+import { movePath } from "@/foundation/core/files/folderFiles";
+import { git } from "@/foundation/core/workplace/git";
+import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
+import { dropTrashRefs, saveBranchRef } from "./backup";
+
+/** 外付けのディスクのワークツリーを、すぐの段で入れておく隠しフォルダの名前（ワークツリーの置き場 <名前>-worktrees/ の中） */
+export const EXTERNAL_TRASH_DIR = ".kickoff-trash";
+
+/** ワークツリーの git の管理フォルダ（一番上の .git のファイルの gitdir:。相対なら一番上から。読めなければ 400） */
+export async function adminDirOf(root: string): Promise<string> {
+  const text = await fs.readFile(path.join(root, ".git"), "utf8").catch(() => "");
+  const dir = /^gitdir:\s*(.+)$/m.exec(text)?.[1]?.trim();
+  if (!dir) throw new Invalid(`ワークツリーの git の管理フォルダが分かりません: ${root}`);
+  const abs = path.resolve(root, dir);
+  if (!(await fs.stat(abs).then((st) => st.isDirectory(), () => false))) throw new Invalid(`ワークツリーの git の管理フォルダが見つかりません: ${abs}`);
+  return abs;
+}
+
+/**
+ * フォルダを入れる置き場（null = Kickoff のゴミ箱）。ゴミ箱と違うディスク（外付け）なら、名前の変更で移せる同じディスクの隣の隠しフォルダ
+ * （ふつうは <名前>-worktrees/.kickoff-trash）。そこからゴミ箱へ写すのは後片付けの段（写し終わるまでは、ゴミ箱の件の覚え書きの place がここを指す）
+ */
+export async function placeFor(root: string, trashDir: string): Promise<string | null> {
+  await fs.mkdir(trashDir, { recursive: true });
+  const [a, b] = await Promise.all([fs.stat(root), fs.stat(trashDir)]);
+  return a.dev === b.dev ? null : path.join(path.dirname(root), EXTERNAL_TRASH_DIR);
+}
+
+/** ゴミ箱へ移すワークツリーと、覚え書き・消すブランチ */
+export interface DiscardPlan {
+  repo: string;
+  /** 一番上のフォルダ */
+  root: string;
+  projectId: number;
+  byChatId: number | null;
+  label: string;
+  details: WorktreeTrashDetails;
+  /** 控えに入れるブランチの先（取り込んでいないコミットを 3 日の間に消されないように。なければ null） */
+  branchTip: string | null;
+  /** 消すブランチ（消さなければ null） */
+  deleteBranch: string | null;
+}
+
+/**
+ * フォルダと git の管理フォルダをゴミ箱の 1 件へ移し、ブランチの先を控えに入れ、頼まれたらブランチを消す。
+ * 途中で失敗したら、移したものを元へ戻し、ゴミ箱の件と控えを取り消して投げる（何も変えない）
+ */
+export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Promise<StoredTrashItem> {
+  const admin = await adminDirOf(plan.root);
+  const place = await placeFor(plan.root, trashBin.dirOf("worktree"));
+  const item = await trashBin.putFolder(plan.root, {
+    kind: "worktree",
+    place,
+    projectId: plan.projectId,
+    byChatId: plan.byChatId,
+    label: plan.label,
+    details: { ...plan.details, has_folder: true },
+    companions: [admin],
+  });
+  forgetWorktrees(plan.repo);
+  try {
+    await saveBranchRef(plan.repo, item.id, plan.branchTip);
+    if (plan.deleteBranch) await git(plan.repo).run(["branch", "-D", plan.deleteBranch]);
+    return item;
+  } catch (e) {
+    // 戻せなければ、中身を失わないようゴミ箱の件（と控え）のまま残す
+    if (await storedWorktree(trashBin, item).then((parts) => putBack(parts)).then(() => true, () => false)) {
+      await dropTrashRefs(plan.repo, item.id);
+      await fs.rm(path.join(trashBin.placeOf(item), item.id), { recursive: true, force: true });
+      trashBin.items.remove(item.id);
+    }
+    forgetWorktrees(plan.repo);
+    throw e;
+  }
+}
+
+/** ゴミ箱の件のワークツリーのフォルダと git の管理フォルダの、置き場所（stored）と元の場所（origin） */
+interface StoredWorktree {
+  stored: string;
+  origin: string;
+  admin: { stored: string; origin: string };
+}
+
+/** ゴミ箱の件のフォルダと git の管理フォルダの場所（フォルダごと入れた件だけ。見つからなければ 404） */
+export async function storedWorktree(trashBin: TrashApi, item: StoredTrashItem): Promise<StoredWorktree> {
+  const stored = await trashBin.storedOf(item);
+  const [admin] = stored.companions;
+  if (!stored.item || !item.origin || !admin) throw new NotFound("ゴミ箱の中にワークツリーのフォルダが見つかりません");
+  return { stored: stored.item, origin: item.origin, admin };
+}
+
+/**
+ * ゴミ箱の件のフォルダと git の管理フォルダを元の場所へ移す（管理フォルダ → フォルダの順。フォルダを移せなければ管理フォルダもゴミ箱へ戻して投げる）。
+ * 同じディスクなら名前の変更、違うディスク（外付けへ戻す）なら写す（onProgress でフォルダを写した割合 0〜1 を知らせる）。元の場所が空いているかは呼ぶ側が確かめる
+ */
+export async function putBack({ stored, origin, admin }: StoredWorktree, onProgress?: (ratio: number) => void): Promise<void> {
+  await fs.mkdir(path.dirname(admin.origin), { recursive: true });
+  await movePath(admin.stored, admin.origin);
+  try {
+    await fs.mkdir(path.dirname(origin), { recursive: true });
+    await movePath(stored, origin, onProgress ? { onProgress: ratioProgress(onProgress) } : {});
+  } catch (e) {
+    await movePath(admin.origin, admin.stored).catch(() => {});
+    throw e;
+  }
+}

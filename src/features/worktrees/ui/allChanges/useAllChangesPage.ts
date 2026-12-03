@@ -1,7 +1,6 @@
 // 全変更の画面の状態と操作（欄の並び・数・開いている作業場所・つながるチャット・ワークツリーを消す・2 欄の出し方。欄の中は AllChangesSections、右は AllChangesDetail。描くのは AllChangesPage）
 import type { WorkplaceChanges } from "@shared/worktrees/types";
 import { baseName } from "@/foundation/ui/lib/format";
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
 import { useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { useAllViewProjects, useAllViewSelection } from "@/features/projects/ui";
@@ -25,22 +24,18 @@ export function useAllChangesPage() {
   const layout = useListDetail({ width: storage.settings.allListWidth, hidden: storage.settings.allListHidden, min: 280, keep: DETAIL_MIN_WIDTH, detailMin: DETAIL_MIN_WIDTH, hasSelection: !!selected });
   const chatsByProject = useChatsWithChildrenByProject();
 
-  /** ワークツリーを消す（ツールパネルの変更・履歴と同じ確かめ・控え・ゴミ箱から戻せる流れ）。開いていたら閉じ、そのプロジェクトをすぐ数え直す */
+  /**
+   * ワークツリーを消す（ツールパネルの変更・履歴と同じ確かめ・ゴミ箱から戻せる流れ。消している間はトースト、消せなければダイアログ）。
+   * すぐの段が済んだら、開いていれば閉じ、そのプロジェクトをすぐ数え直す
+   */
   const removeWorktree = (projectId: number, w: WorkplaceChanges): Promise<void> => {
     const path = w.worktree;
     if (path === null) return Promise.resolve();
-    // try / catch の中の条件は React Compiler が最適化できないので、then の形で書く
-    return confirmRemoveWorktree(projectId, { path, branch: w.branch }, w.branch ?? baseName(path)).then(
-      (list) => {
-        if (list === null) return;
-        if (isSelectedWorkplace(selected, projectId, path)) select(null);
-        all.recount(projectId, true);
-      },
-      (e: unknown) => {
-        reportFailure("ワークツリーを消せませんでした")(e);
-        all.recount(projectId, true);
-      },
-    );
+    return confirmRemoveWorktree(projectId, { path, branch: w.branch }, w.branch ?? baseName(path)).then((list) => {
+      if (list === null) return;
+      if (isSelectedWorkplace(selected, projectId, path)) select(null);
+      all.recount(projectId, true);
+    });
   };
 
   return {

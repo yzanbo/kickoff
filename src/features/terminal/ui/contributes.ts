@@ -9,12 +9,16 @@ import { commands } from "@/foundation/ui/commands";
 import { bottomToggles } from "./bottom/useBottomPanel";
 import { terminalSection } from "./settings/appSettings";
 import { describeTab, userViewTabs } from "@/features/userView/ui";
+import { appHosts } from "@/foundation/ui/shell/points";
+import { stoppedTabsHost } from "./stoppedTabs";
 
 export const contributes = [
   panelTabs.item(terminalTabKind),
   userViewTabs.item(describeTab("terminal", (t) => ({ kind: "terminal", label: t.title ?? t.label, project_id: t.projectId }))),
   panelSurfaces.item(bottomSurface),
   popoutKinds.item(terminalPopout),
+  // ワークツリーを消して止めたシェルのタブを閉じる（どの窓でも）
+  appHosts.item(stoppedTabsHost),
   // ⌃` はキーの位置で見る。ターミナルの中でも効くよう capture の段で受ける
   commands.item({
     id: "terminal.toggleBottom",

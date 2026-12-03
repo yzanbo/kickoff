@@ -4,7 +4,7 @@
 列: ID・機能・持ち主（フォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テスト名>`（同名はパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る））。（一部）は作りかけ。
 
 ## 前提
-- Kickoff は Mac（Apple Silicon）のデスクトップアプリ（Electron）。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
+- Kickoff は Mac（Apple Silicon）の Electron アプリ。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
 - チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
 - 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットごとの権限モードで選ぶ。
 - 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）で git 管理し、Kickoff の DB に持たない。
@@ -69,12 +69,12 @@
 | LST-002 | 作成先のチップ付きの新しいチャット | sidebar | M |
 | LST-003 | プロジェクトを縦並び・スライドで並べる | sidebar | M |
 | LST-004 | スワイプ・丸・キーでプロジェクトを切り替える | sidebar | M |
-| LST-005 | プロジェクトの並び順を選び、ドラッグで並べ替える | sidebar | M |
-| LST-006 | プロジェクトのカードで開閉し、状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,M |
+| LST-005 | プロジェクトの並び順を選びドラッグで並べ替える | sidebar | M |
+| LST-006 | プロジェクトのカードで開閉し状態で絞る（閉じたまとまりにも数） | sidebar | T:familyCounts,M |
 | LST-007 | チャットを名前と中身で探す | sidebar | M |
 | LST-008 | チャットのまとめ方と並び順を選ぶ | chatList | M |
 | LST-009 | 行の 1 行 / 2 行・見出しの色を選ぶ | sidebar | M |
-| LST-010 | チャットの行で開き、状態と経過時間を見る | sidebar | M |
+| LST-010 | チャットの行で開き状態と経過時間を見る | sidebar | M |
 | LST-011 | アーカイブ済みを出す・ドラッグでアーカイブ | sidebar | M |
 | LST-084 | 上の「全」の行を行ごとに隠す（右クリック・設定）。⌘K でも開く | sidebar | T:allViewRowsModel,router |
 
@@ -186,7 +186,7 @@
 | LST-076 | ツールバーをドラッグで並べ替える | projects | T:toolBarOrder |
 | LST-077 | 見ていた中身と中身ごとに開いた・選んだものをプロジェクトごとに覚える | projects | M |
 | LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（タブは作業場所ごと） | projects | M |
-| LST-079 | ツールパネルを別ウィンドウへ移し、元のツールバーで中身を切り替える | projects | M |
+| LST-079 | ツールパネルを別ウィンドウへ移し元のツールバーで中身を切り替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートはツールパネルで開く（別ウィンドウならそこ） | projects | M |
 | LST-081 | チャットの右の欄で CI・Docker・ゴミ箱を開く | chatPanel | M |
 | LST-082 | ツールバーの「変更」に変更のあるファイルの数 | projects | M |
@@ -270,7 +270,7 @@
 | CHT-053 | 1 回の改行も改行で出す | 土台:ui | T:markdownSyntax |
 | CHT-054 | 脚注の見出しは日本語、# のリンクは返答の中へ移る | 土台:ui | T:markdownLinks |
 | CHT-055 | 中の HTML は一覧のタグと属性だけ描く（details は開け閉め・文字は 10px 以上） | 土台:ui | T:htmlAttacks,markdownDetails,markdownHtmlCss |
-| CHT-056 | 描く処理が落ちても固まっても、そのブロックだけ文字で出す | 土台:ui | T:markdownGuard |
+| CHT-056 | 描く処理が落ちても固まってもそのブロックだけ文字で出す | 土台:ui | T:markdownGuard |
 | CHT-057 | 書式付きコピーを表示と同じ読み方で書く | 土台:ui | T:markdownHtml |
 | CHT-058 | 数式で色を変えず、本文より小さくせず、式の外へはみ出させない | 土台:ui | T:katexOptions,katexLengths |
 | CHT-059 | Mermaid を外を読めない閉じた枠で描く | 土台:ui | T:mermaidFrame,mermaidSvg |
@@ -307,8 +307,8 @@
 | RUN-009 | 権限モード・ファストモードを選ぶ | ai | M |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
 | RUN-011 | チャットの途中で AI を替えて会話を続ける | providerSwitch | T:core/providerSwitch |
-| RUN-012 | AI を替えた区切りと、返答ごとの担当 AI を出す | providerSwitch | T:ProviderSwitchRecord |
-| RUN-013 | AI ごとのセッションを持ち、前の AI に戻したら続きから | chat | T:chatProviderSessions |
+| RUN-012 | AI を替えた区切りと返答ごとの担当 AI を出す | providerSwitch | T:ProviderSwitchRecord |
+| RUN-013 | AI ごとのセッションを持ち前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
 | RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:routes.providerAuth |
 
@@ -326,7 +326,7 @@
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
 | RUN-022 | 止まった作業を再開するか確かめる | conversation | M |
-| RUN-063 | 書きかけ（回答待ち・子チャット・ノート・長い文の欄・書き直し・スマホ）とキャレットを、画面を離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
+| RUN-063 | 書きかけ（回答待ち・子チャット・ノート・長い文の欄・書き直し・スマホ）とキャレットを画面を離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
 
 ### 送信待ち
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -344,7 +344,7 @@
 | RUN-033 | 会話の圧縮・コンテキストの消去を挟む | chat | T:shared/chat/outbox |
 | RUN-034 | 新しいチャット・子チャットで聞く / 移す | queue | M |
 | RUN-035 | 再起動しても送信待ちを残す | chat | T:db/outbox |
-| RUN-036 | 起動時に、前回の終了で止まったチャットの再開を確かめる | queue | M |
+| RUN-036 | 起動時に前回の終了で止まったチャットの再開を確かめる | queue | M |
 
 ### 圧縮と消去
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -364,8 +364,8 @@
 |---|---|---|---|
 | RUN-045 | 通信が切れたら自動で再開する | chat | M |
 | RUN-046 | 使用枠が戻ったら再開するか聞く | chat | M |
-| RUN-047 | 終了で止まった作業を、起動時に続けられる | chat | T:restartMoments |
-| RUN-048 | 落ちて終わった作業の終わりを、起動時に記録する | chat | T:result |
+| RUN-047 | 終了で止まった作業を起動時に続けられる | chat | T:restartMoments |
+| RUN-048 | 落ちて終わった作業の終わりを起動時に記録する | chat | T:result |
 
 ### 巻き戻しと分岐
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -473,7 +473,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | VOI-001 | 話して入力欄に入れる | voice | M |
-| VOI-002 | 録音中に送ると、起こした文で送る | composer | M |
+| VOI-002 | 録音中に送ると起こした文で送る | composer | M |
 | VOI-003 | 失敗したら録った音声で起こし直す | voice | M |
 | VOI-004 | 使うマイクと話す言語を選ぶ | voice | M |
 | VOI-005 | 質問の「その他」・送信待ちの書き直しでも使う | voice | M |
@@ -638,7 +638,7 @@
 | CODE-044 | 同じ作業場所の作業中を知らせる | chat | M |
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
-| CODE-047 | ワークツリーを消す | worktrees | M |
+| CODE-047 | ワークツリーを消す（裏で後片付け） | worktrees | T:routes.worktreeTrash,routes.worktreeCleanup,removalToasts,leftoverNotice,M |
 | CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 
@@ -647,7 +647,7 @@
 |---|---|---|---|
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
-| CODE-051 | 消すときにコンテナと接続も消す | worktrees | M |
+| CODE-051 | 消すときにコンテナ・接続・ターミナルも消す | worktrees | T:routes.worktreeTerminals,M |
 
 ## TERM ターミナル・ブラウザ
 
@@ -694,7 +694,7 @@
 | DB-010 | 読み取り専用の接続で一時的に書く | database | M |
 | DB-011 | パスワードをキーチェーンで暗号化する | database | T:secrets,routes.databases |
 | DB-063 | キーチェーンで開けないパスワードをその場で聞く | database | M |
-| DB-064 | 準備のコマンドを確かめて流し、次に確かめる日を出す | database | M |
+| DB-064 | 準備のコマンドを確かめて流し次に確かめる日を出す | database | M |
 
 ### 手順ノート
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -933,7 +933,7 @@
 | SET-004 | サブエージェント・子チャット・ノートを開く場所 | ai | M |
 | SET-005 | 新しいチャットの AI の既定を決める | ai | T:chatDefaultsModel |
 | SET-006 | 新しいチャットの制限（コマンドの砂場・編集先）の既定を選ぶ | ai | M |
-| SET-007 | ✕ と、作業中の作業場所での扱いを選ぶ | chat | M |
+| SET-007 | ✕ と作業中の作業場所での扱いを選ぶ | chat | M |
 | SET-008 | 下の帯の出し方を選ぶ | 土台:ui | M |
 
 ### AI の接続
@@ -941,7 +941,7 @@
 |---|---|---|---|
 | SET-009 | サーバー・AI・gh の様子を見る | ai | M |
 | SET-010 | Claude Code のログイン状態とプラン | ai | T:routes.providerAuth |
-| SET-011 | AI ごとにログインの仕方（サブスク / API キー）を選び、API キーを置く | ai | M |
+| SET-011 | AI ごとにログインの仕方（サブスク / API キー）を選び API キーを置く | ai | M |
 
 ### 下の帯と使用枠
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -950,7 +950,7 @@
 | SET-013 | 本体のブランチを出す | app | M |
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
-| SET-016 | 前に出しているチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
+| SET-016 | 表示中のチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
 | SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は確認先を出す） | ai | T:ai/routes.usage |
 | SET-026 | 下の帯に取れた使用枠を並べ、押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し、動き始めたらチャットに知らせる | ai | M |
@@ -963,8 +963,8 @@
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
 | SET-021 | Dock の隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
-| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にする） | notifications | T:pinstageBadges,M |
-| SET-034 | メニューバーの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
+| SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空に） | notifications | T:pinstageBadges,M |
+| SET-034 | メニューバーの点と数で作業中・未読・回答待ちを出し一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -976,24 +976,24 @@
 ### 版と更新
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| SET-029 | 設定とメニューの「Kickoff について」に、版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
-| SET-030 | 署名した製品版だけ、起動後と 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印を付ける | updates | T:updater,updateModel |
-| SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し、作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
+| SET-029 | 設定とメニューの「Kickoff について」に版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
+| SET-030 | 署名した製品版だけ起動後と 1 時間ごとに新しい版を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
+| SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった最初の起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ帯でダウンロードのページへ案内し、版が変わった初回起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 
 ### 起動と終了
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-001 | 1 つだけ起動し、窓を閉じても残る | app | M |
+| BASE-001 | 1 つだけ起動し窓を閉じても残る | app | M |
 | BASE-002 | 片付けてから終える | 土台:desktop | M |
-| BASE-003 | 作業中のチャットがあれば、終える前に確かめる | 土台:desktop | T:quitConfirm |
-| BASE-004 | コアを別のプロセスで動かし、落ちたら作り直す | 土台:desktop | M |
+| BASE-003 | 作業中のチャットがあれば終える前に確かめる | 土台:desktop | T:quitConfirm |
+| BASE-004 | コアを別のプロセスで動かし落ちたら作り直す | 土台:desktop | M |
 | BASE-005 | 起動直後に地の色と骨組みをすぐ描く | 道具 | M |
 | BASE-006 | 起動の記録を残す | 土台:desktop | M |
-| BASE-007 | 詰まりを見張り、起動の時刻とメモリを記録する | 土台:desktop | M |
+| BASE-007 | 詰まりを見張り起動の時刻とメモリを記録する | 土台:desktop | M |
 
 ### 保存
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -1028,7 +1028,7 @@
 | BASE-025 | 参照資料・作業場所の外への書き込みを断る | guard | T:scope |
 | BASE-026 | Git 管理外だけ書けるチャット | guard | T:scope |
 | BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外だけにする | guard | T:writeScope |
-| BASE-028 | AI の Bash を砂場に入れ、書ける場所を絞る | guard | M |
+| BASE-028 | AI の Bash を砂場に入れ書ける場所を絞る | guard | M |
 | BASE-029 | 砂場で断られた書き込みを AI に説明する | guard | T:sandboxDenied |
 | BASE-030 | AI に会話ごと作業場所を移させない（Claude Code の EnterWorktree） | ai | T:policy |
 | BASE-031 | AI に git のフックを飛ばさせない | guard | T:gitHookGuard |
@@ -1048,7 +1048,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | BASE-039 | 長いチャット・作業中の表示と入力を軽くする | chat | T:chatStore |
-| BASE-040 | サブエージェントのカードの手順を、その記録だけから作る | subagents | T:conversation/subagentEvents |
+| BASE-040 | サブエージェントのカードの手順をその記録だけから作る | subagents | T:conversation/subagentEvents |
 | BASE-041 | 裏のタブのチャットは描くのを止める | conversation | M |
 | BASE-042 | 長い一覧は画面に入る分から描く | 土台:ui | E:sidebar-keys,sidebar-range,sidebar-drag,board-find |
 | BASE-043 | 画面のビルドと配信を速くする | 道具 | M |
@@ -1056,7 +1056,7 @@
 ### 開発と配布
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了後に金庫を開け、指紋を確かめる） | 道具 | M |
+| BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了後に金庫を開け指紋を確かめる） | 道具 | M |
 | BASE-055 | 金庫のない Mac は ADHOC=1 で印鑑なしの製品版を作る（ADHOC なしなら止めて案内） | 道具 | M |
 | BASE-056 | 配る（npm run publish。確かめ → 金庫で dmg と zip を署名 → タグ・Releases → 版の一覧を Pages へ） | 道具 | M |
 | BASE-045 | コアだけ動かしてブラウザで使う | app | M |
@@ -1076,6 +1076,6 @@
 | NF-03 | 使用量: サブスクの上限を意識する（API に換算した推定の費用を出す） | M |
 | NF-04 | 拡張性: プロバイダーを足しやすくする。HTTP API はパソコン・スマホのブラウザ・アプリで共通 | M |
 | NF-05 | 復旧性: アプリが落ちても止まった実行を続きから再開できる | M |
-| NF-06 | 前提: アプリのリポジトリは利用者が GitHub に作り、remote（origin）を付ける（Kickoff は作らない） | M |
+| NF-06 | 前提: アプリのリポジトリは利用者が GitHub に作り remote（origin）を付ける（Kickoff は作らない） | M |
 | NF-07 | 前提: Mac に `claude`（Claude Code）と `gh`（GitHub CLI）が入り、ログインしてある | M |
 | NF-08 | 埋め込みブラウザのページは信頼しない（Node.js を使わせない・専用のセッション・http(s) だけ） | M |

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { finishedText, lossText, plannedText, type FinishOutcome } from "./report";
 
-const base: FinishOutcome = { branch: "feat-x", changes: 0, merged: null, unmerged: 0, trashId: null, docker: "none", remote: null, chats: 0 };
+const base: FinishOutcome = { branch: "feat-x", changes: 0, merged: null, unmerged: 0, trashId: null, folderInTrash: false, docker: "none", remote: null, chats: 0 };
 
 test("lossText: 取り込んでいないコミットとコミットしていない変更（GitHub でマージ済みならコミットは数えない）", () => {
   assert.equal(lossText({ ...base, unmerged: 2, changes: 3 }), "取り込んでいないコミット 2 個・変更 3 ファイル");
@@ -15,17 +15,25 @@ test("finishedText: 取り込み済みで失うものがなければ、どこで
   assert.equal(finishedText({ ...base, merged: { via: "local", into: "main" } }), "取り込み済み（ローカル（main））のワークツリー（ブランチ feat-x）を片付けました。");
 });
 
-test("finishedText: 失うものがあれば、控えに入れたこととゴミ箱から戻せることをはっきり書く。Docker・リモート・チャットも", () => {
-  const text = finishedText({ ...base, unmerged: 2, changes: 3, trashId: "t", docker: "removed", remote: { name: "origin/feat-x", error: null }, chats: 1 });
-  assert.match(text, /取り込んでいないコミット 2 個・変更 3 ファイルを控えに入れて消しました。3 日間はゴミ箱から戻せます。/);
-  assert.match(text, /Docker のコンテナとデータ（ボリューム）も消しました（戻せません）/);
-  assert.match(text, /リモートのブランチ（origin\/feat-x）も消しました/);
+test("finishedText: 失うものがあれば、ゴミ箱に入れたことと戻せることをはっきり書く。裏で続ける Docker・リモートと、チャットも", () => {
+  const text = finishedText({ ...base, unmerged: 2, changes: 3, trashId: "t", docker: "removed", remote: "origin/feat-x", chats: 1 });
+  // フォルダがすでになかったとき（入れたのは失うコミットの控えだけ）
+  assert.match(text, /取り込んでいないコミット 2 個・変更 3 ファイルをゴミ箱に入れて消しました。\n3 日間はゴミ箱から戻せます。/);
+  assert.match(text, /Docker のコンテナとデータ（ボリューム）も裏で消します（戻せません）/);
+  assert.match(text, /リモートのブランチ（origin\/feat-x）も裏で消します/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);
   assert.match(finishedText({ ...base, docker: "kept_shared" }), /共有しているので、Docker のデータは消さずに残しました/);
-  assert.match(finishedText({ ...base, remote: { name: "origin/feat-x", error: "権限がありません" } }), /消せませんでした（権限がありません）/);
 });
 
 test("plannedText: 予約したときの確かめの文", () => {
   assert.equal(plannedText({ ...base, merged: { via: "github", pr: 3 } }), "ブランチ feat-x は取り込み済み（GitHub の PR #3）です。失うものはありません。");
-  assert.match(plannedText({ ...base, changes: 1 }), /まだ本体に取り込まれていません。変更 1 ファイルは控えに入れてから消し/);
+  assert.match(plannedText({ ...base, changes: 1 }), /まだ本体に取り込まれていません。変更 1 ファイルはゴミ箱に入れてから消し/);
+});
+
+test("finishedText: フォルダごとゴミ箱に入れたら、失うものがなくても、変更・無視しているファイルごと戻せることを書く", () => {
+  assert.equal(
+    finishedText({ ...base, merged: { via: "github", pr: 12 }, trashId: "t", folderInTrash: true }),
+    "取り込み済み（GitHub の PR #12）のワークツリー（ブランチ feat-x）を片付けました。\nフォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、3 日間は Kickoff のゴミ箱から戻せます。",
+  );
+  assert.match(finishedText({ ...base, trashId: "t", folderInTrash: true }), /（失うものはありませんでした）。\nフォルダは、/);
 });

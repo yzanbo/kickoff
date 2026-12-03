@@ -1,4 +1,5 @@
 // Git の状態・差分・履歴・ブランチの操作（とまだ分けていないワークツリー・PR・GitHub の形。P8-2 で worktrees・github へ）
+import type { RunningTerminal } from "@shared/workplaceMove/types";
 import type { GitChangeKind, GitOperation, GitResetMode } from "./labels";
 
 export type { GitChangeKind, GitOperation, GitResetMode };
@@ -125,6 +126,8 @@ export interface WorktreeRemovalInfo {
   has_remote: boolean;
   /** Docker の画面の「DB で開く」でこのワークツリーの DB から作った DB クライアントの接続（消す確認の「この接続も消す」） */
   db_connections: { id: number; name: string }[];
+  /** そのワークツリーのフォルダ（とその中）で開いている内蔵ターミナル（消す確認の「開いているターミナルも閉じる」。どのプロジェクトのものも） */
+  terminals: RunningTerminal[];
 }
 
 /**

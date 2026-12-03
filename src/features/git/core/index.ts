@@ -6,6 +6,7 @@ import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import { pushBranch } from "./branches";
+import { pullBranch } from "./changes";
 import { createRepoLock, type RepoLockKind } from "./repoLock";
 import { gitRoutes } from "./routes/git";
 import { gitStatus } from "./status";
@@ -21,6 +22,8 @@ export interface GitApi {
   status(dir: string): Promise<GitStatus>;
   /** プッシュする（branch を省けばいまのブランチ。追いかけていなければ origin に同じ名前で公開する） */
   push(dir: string, branch?: string): Promise<void>;
+  /** いまのブランチを最新にする（git pull --ff-only。画面の「プル」と同じく、利用者の操作の順番の鍵の中で） */
+  pull(dir: string): Promise<void>;
   /** リポジトリの操作の順番の鍵の中で run を動かす（user はフェッチの途中ならその終わりを待つ） */
   withRepoLock<T>(dir: string, kind: RepoLockKind, run: () => Promise<T>): Promise<T>;
 }
@@ -34,6 +37,7 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
     status: gitStatus,
     push: (dir, branch) => pushBranch(dir, k.workplace.git, branch),
     withRepoLock: async (dir, kind, run) => lock.run(await keyOf(dir), kind, run),
+    pull: (dir) => api.withRepoLock(dir, "user", () => pullBranch(dir, k.workplace.git)),
   };
   /** 自動のフェッチ（間がない・フェッチの途中・利用者の操作中なら飛ばす。失敗は知らせない） */
   const autoFetch = async (dir: string, run: () => Promise<void>) => {

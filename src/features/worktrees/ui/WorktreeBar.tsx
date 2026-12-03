@@ -11,7 +11,7 @@ import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { baseName } from "@/foundation/ui/lib/format";
-import { confirmRemoveWorktree, removalNotes, removeWorktreeAndRefresh } from "./removeWorktreeFlow";
+import { confirmRemoveWorktree, removalNotes, removeWorktreeInBackground } from "./removeWorktreeFlow";
 import { useGitStatus } from "@/features/git/ui";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import type { WorkplaceBarProps } from "@/foundation/ui/workplace/workplaceDecor";
@@ -36,6 +36,8 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
   const git = useGitStatus(target);
   const env = useWorktreeEnv(projectId, worktree);
   const status = git.status?.repo ? git.status : undefined;
+  // 確認・トースト・ダイアログで呼ぶ名前（ブランチ。ブランチのないワークツリーはフォルダの名前）
+  const label = status?.branch ?? baseName(worktree);
 
   // PR の状態は GitHub に聞くので、開いたとき・ウィンドウに戻ったとき・押したときだけ取り直す（null は PR がまだない）
   const pr = useQuery<PullRequestInfo | null>(
@@ -49,8 +51,9 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
     { keepPrevious: true },
   );
   useWindowEvent("focus", pr.reload);
-  // PR を作る・片付ける・消すの実行中と失敗（PR の状態を取り直している間も押せなくする。届いた状態で作った PR を上書きしないため）
-  const action = useAction<"create" | "finish" | "remove" | "setup">();
+  // PR を作る・［AI で整える］の実行中と失敗（PR の状態を取り直している間も押せなくする。届いた状態で作った PR を上書きしないため）。
+  // 片付ける・消すは確認で決めたらすぐ戻り、進み具合はトーストが見せるので、ここでは待たない
+  const action = useAction<"create" | "setup">();
   const busy = action.busy !== null || pr.loading;
 
   const create = () =>
@@ -64,27 +67,30 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
   const finish = async () => {
     if (prNotice) return openPrNotice(prNotice);
     // 消す前に失うもの（コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミット）を調べて知らせる
-    // Kickoff が組の名前を割り当てたワークツリーならコンテナとデータも、このワークツリーの DB から作った接続があればそれも消すかを一緒に選ぶ
+    // Kickoff が組の名前を割り当てたワークツリーならコンテナとデータも、このワークツリーの DB から作った接続・中で開いている内蔵ターミナルがあればそれも一緒に選ぶ
     const info = await worktreesApi.worktreeRemovalInfo(projectId, worktree).catch(() => null);
     const notes = info ? removalNotes(info, { deleteBranch: true }).map((note) => `・${note}`) : [];
     const confirm = {
       title: "ワークツリーを片付けますか？",
       message: [
-        `PR がマージされたので、${worktree} のフォルダと、手元のブランチ「${status?.branch ?? ""}」を消します。そのあと本体を最新にします。このワークツリーで作業していたチャットは、続きを本体で進めます。`,
+        `PR がマージされたので、${worktree} のフォルダをゴミ箱へ移し、手元のブランチ「${status?.branch ?? ""}」を消します。そのあと本体を最新にします。このワークツリーで作業していたチャットは、続きを本体で進めます。`,
         ...(notes.length > 0 ? ["", "注意:", ...notes] : []),
       ].join("\n"),
       confirmLabel: "片付ける",
       danger: true,
     };
-    const { checks, read } = removalChecks(env, info?.db_connections ?? []);
+    const { checks, read } = removalChecks(env, info?.db_connections ?? [], info?.terminals ?? []);
     const answer = checks.length ? await askConfirm({ ...confirm, checks }) : (await askConfirm(confirm)) && { checked: [] };
     if (!answer) return;
-    await action.run("finish", async () => {
-      // 片付け = ブランチも消す「消す」（コミットしていない変更は、上で知らせたうえで消すので force で消す）。そのあと本体を最新にする（手元に変更があってできなければ、そう伝える）
-      const { pullError } = await removeWorktreeAndRefresh(projectId, worktree, { force: (info?.changes ?? 0) > 0, deleteBranch: true, ...read(answer.checked), pullMain: true });
-      if (pullError) void alert("本体を最新にできませんでした", pullError);
-      onFinished();
+    // 片付け = ブランチも消す「消す」（コミットしていない変更は、上で知らせたうえで消すので force で消す）。本体を最新にするのはコアの後片付けで、
+    // 確認はすぐ閉じ、進み具合と失敗（本体を最新にできなかったなど）はトーストとダイアログが出す。消せたら作業場所を本体に戻す
+    const removed = await removeWorktreeInBackground(projectId, worktree, label, {
+      force: (info?.changes ?? 0) > 0,
+      deleteBranch: true,
+      ...read(answer.checked),
+      pullMain: true,
     });
+    if (removed) onFinished();
   };
 
   // ［AI で整える］: チャットを作って開く（手順を流したあとの一覧も入れる）
@@ -96,11 +102,10 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
       open({ kind: "chat", projectId: projectId, chatId: chat.id });
     });
 
-  // ワークツリーを消す（変更・プッシュしていないコミットを知らせ、ブランチも消すかを選んでもらう）
-  const remove = () =>
-    action.run("remove", async () => {
-      if (await confirmRemoveWorktree(projectId, { path: worktree, branch: status?.branch ?? null }, status?.branch ?? baseName(worktree))) onFinished();
-    });
+  // ワークツリーを消す（変更・プッシュしていないコミットを知らせ、ブランチも消すかを選んでもらう。消している間はトーストが見せるので、ここでは待たない）
+  const remove = async () => {
+    if (await confirmRemoveWorktree(projectId, { path: worktree, branch: status?.branch ?? null }, label)) onFinished();
+  };
 
   if (!status) return null;
   const value = pr.data;
@@ -118,7 +123,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
           </button>
           {value.state === "MERGED" && (
             <button className="btn btn-primary" data-size="sm" disabled={busy} onClick={() => void finish()}>
-              <Sparkles size={12} aria-hidden /> {action.busy === "finish" ? "片付け中…" : "片付ける"}
+              <Sparkles size={12} aria-hidden /> 片付ける
             </button>
           )}
         </>

@@ -124,6 +124,7 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
     docker: ["docker", () => apis.docker],
     worktreeEnvs: ["worktrees", () => apis.worktrees.envs],
     worktreeFinisher: ["worktrees", () => apis.worktrees.aiFinish],
+    worktreeCleanups: ["worktrees", () => apis.worktrees.cleanups],
     prWatch: ["github", () => apis.github.prWatch],
     notes: ["notes", () => apis.notes],
     terminals: ["terminal", () => assembled.terminals],
