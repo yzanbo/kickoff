@@ -10,7 +10,7 @@ import { relativeTime } from "@/foundation/ui/lib/time";
 import { applyConnection, useDbConnectedIds } from "@/features/database/ui/state/connectionsStore";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
-import { connectionScope } from "@/features/database/ui/dbFormat";
+import { COMMON_CONNECTIONS_TITLE, connectionScope } from "@/features/database/ui/dbFormat";
 import { EngineMark } from "@/features/database/ui/connection/EngineMark";
 import { useIsCommonProject } from "@/features/projects/ui";
 
@@ -39,7 +39,7 @@ export function DbHome({
   return (
     <div className="db-home">
       <div className="db-home-head">
-        <h2 className="db-home-title">{common ? "共通の接続" : "このプロジェクトの DB"}</h2>
+        <h2 className="db-home-title">{common ? COMMON_CONNECTIONS_TITLE : "このプロジェクトの DB"}</h2>
         <span className="small muted">{connections.length} つの接続</span>
         <button type="button" className="btn" data-size="sm" onClick={onAdd}>
           <Plus size={13} aria-hidden /> 接続を足す

@@ -1,12 +1,10 @@
 // 全 DB の画面の計算（欄の並び・欄の開閉の覚え方・行の説明。純粋。開いている接続の覚え方は state/allDbSelection.ts）
 import { DB_ENGINE_LABELS, DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
+import { COMMON_CONNECTIONS_TITLE } from "@/features/database/ui/dbFormat";
 
 /** 欄の開閉を覚える場所（右サイドバーの DB の木とは別。欄の並びが違うため） */
 export const ALL_DB_FOLD_PLACE = "allDb";
-
-/** いちばん上の欄の見出し（どのプロジェクトにも属さない接続。持ち主は共通の見えないプロジェクト） */
-export const COMMON_CONNECTIONS_TITLE = "共通の接続";
 
 /** 全 DB の画面の欄 1 つ（共通の接続は開閉の覚えのキー common で初めから開き、プロジェクトの欄は閉じる = 開くまで接続の一覧を読まない） */
 export interface AllDbSection extends AllViewSectionBase {

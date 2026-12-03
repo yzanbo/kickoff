@@ -2,7 +2,7 @@ import { Database } from "lucide-react";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { AllViewDetail } from "@/features/projects/ui";
 import { LazyDatabaseClient } from "@/features/database/ui/client/LazyDatabaseClient";
-import { COMMON_CONNECTIONS_TITLE } from "./allDbModel";
+import { COMMON_CONNECTIONS_TITLE } from "@/features/database/ui/dbFormat";
 import type { AllDbPageState } from "./useAllDbPage";
 
 /**

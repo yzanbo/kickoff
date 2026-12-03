@@ -677,7 +677,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | DB-001 | 接続を登録して試す | database | M |
-| DB-002 | 接続を写す・複製する・消す | database | M |
+| DB-002 | 共通の接続も写す・複製・消す | database | M |
 | DB-003 | 接続する・切る | database | T:routes.databases |
 | DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
 | DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
@@ -693,7 +693,7 @@
 | DB-010 | 読み取り専用の接続で一時的に書く | database | M |
 | DB-011 | パスワードをキーチェーンで暗号化する | database | T:secrets,routes.databases |
 | DB-063 | キーチェーンで開けないパスワードをその場で聞いて使う | database | M |
-| DB-064 | 準備のコマンドを確かめてから流し、次に確かめる日を出す | database | M |
+| DB-064 | 準備のコマンドを確かめて流し、次に確かめる日を出す | database | M |
 
 ### 手順ノート
 | ID | 機能 | 持ち主 | 確かめ方 |
