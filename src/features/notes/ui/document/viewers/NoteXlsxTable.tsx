@@ -6,17 +6,11 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { progressiveSlice } from "@/foundation/ui/lib/progressive";
 import { columnName } from "./xlsxCellModel";
 import type { XlsxSheetView } from "./xlsxSheetModel";
-import { TABLE_MAX_COLUMNS } from "./tableLimits";
+import { tableCutNote } from "./tableLimits";
 import { useXlsxGrid } from "./useXlsxGrid";
 
 /** Excel の列の幅（標準の文字の数）を画面の幅に（Excel と同じく 1 文字 7px ＋余白 5px） */
 const widthOf = (width: number | null) => (width === null ? undefined : `${Math.round(width * 7 + 5)}px`);
-
-/** 上限で切ったときの案内（どこまで出したか） */
-function cutNote(rows: number, rowsCut: boolean, columnsCut: boolean): string {
-  const parts = [rowsCut && `最初の ${rows.toLocaleString()} 行`, columnsCut && `最初の ${TABLE_MAX_COLUMNS} 列`].filter(Boolean);
-  return `表には${parts.join("と")}だけを出しています。続きは Excel で見てください（ここで行は足せません）。`;
-}
 
 /**
  * Excel のシートの表（中身は React の文字だけ。ファイルの HTML は使わない）。上に列の名前（A, B, …）、左に行の番号を留め、結合したセルは広げる。
@@ -136,7 +130,7 @@ export default function NoteXlsxTable({
             ))}
           </tbody>
         </table>
-        {cut && <p className="muted small note-sheet-cut">{cutNote(view.rows.length, view.rowsCut, view.columnsCut)}</p>}
+        {cut && <p className="muted small note-sheet-cut">{tableCutNote(view.rows.length, view, "続きは Excel で見てください（ここで行は足せません）。")}</p>}
         {editable && !view.rowsCut && (
           <button
             type="button"

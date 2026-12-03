@@ -3,13 +3,7 @@ import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { isSaveKey } from "@/foundation/ui/lib/keys";
 import { progressiveSlice } from "@/foundation/ui/lib/progressive";
 import { csvDelimiterOf, csvTableOf } from "./csvTableModel";
-import { TABLE_MAX_COLUMNS } from "./tableLimits";
-
-/** 上限で切ったときの案内（どこまで出したか） */
-function cutNote(rows: number, rowsCut: boolean, columnsCut: boolean): string {
-  const parts = [rowsCut && `最初の ${rows.toLocaleString()} 行`, columnsCut && `最初の ${TABLE_MAX_COLUMNS} 列`].filter(Boolean);
-  return `表には${parts.join("と")}だけを出しています。続きは元の文字で見てください。`;
-}
+import { tableCutNote } from "./tableLimits";
 
 /**
  * CSV・TSV の表（見るだけ。直すのは元の文字で）。1 行目を見出しにして上に留め、左に行の番号。セルの中の改行はそのまま見せる。
@@ -72,7 +66,7 @@ export default function NoteCsvTable({
           ))}
         </tbody>
       </table>
-      {(table.rowsCut || table.columnsCut) && <p className="muted small note-sheet-cut">{cutNote(table.rows.length, table.rowsCut, table.columnsCut)}</p>}
+      {(table.rowsCut || table.columnsCut) && <p className="muted small note-sheet-cut">{tableCutNote(table.rows.length, table, "続きは元の文字で見てください。")}</p>}
     </div>
   );
 }
