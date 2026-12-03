@@ -3,7 +3,7 @@ import { openSettings } from "@/features/settings/ui";
 import { useGitHubStatus, useProviders } from "./stores/providers";
 import { toolNotices } from "./toolNotices";
 
-/** 下の帯の、Claude Code・gh が使えないときの札（ふだんは出さない。押すと設定の「接続」を開き、そこで確かめ直す） */
+/** 下の帯の、Claude Code・gh が使えないときのチップ（ふだんは出さない。押すと設定の「接続」を開き、そこで確かめ直す） */
 export function FooterToolNotices() {
   const providers = useProviders();
   const github = useGitHubStatus();

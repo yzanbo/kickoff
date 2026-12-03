@@ -37,11 +37,11 @@ export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 export interface ProviderInfo {
   /** 名前（PROVIDER_LABELS と同じ。設定の値の一覧が先に持つ） */
   label: string;
-  /** 札に出す短い名前（null なら名前のまま） */
+  /** チップに出す短い名前（null なら名前のまま） */
   short: string | null;
   /** ログイン・状態に使う CLI のコマンド */
   cli: string;
-  /** 札の色相 */
+  /** チップの色相 */
   hue: number;
   /** アイコン（claude = Claude の印・letter = 頭文字） */
   mark: "claude" | "letter";

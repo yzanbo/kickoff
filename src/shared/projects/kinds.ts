@@ -5,7 +5,7 @@
 const PROJECT_KINDS = ["common"] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
-/** 共通の呼び名（画面の札・AI への文。共通のプロジェクトの name もこれで作る） */
+/** 共通の呼び名（画面のチップ・AI への文。共通のプロジェクトの name もこれで作る） */
 export const COMMON_PROJECT_LABEL = "共通";
 
 /** 共通のチャットが動く作業フォルダ（.common-work）の呼び名 */

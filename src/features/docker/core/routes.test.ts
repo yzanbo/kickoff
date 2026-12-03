@@ -37,7 +37,7 @@ test("Docker: docker が入っていない・エンジンが止まっている",
   assert.deepEqual(stopped.starter, { kind: "open", app: "OrbStack", label: "OrbStack を開く" });
 });
 
-test("Docker: 一覧は作っていない compose・作ったサービス・札付き・ほかのプロジェクトの数", async () => {
+test("Docker: 一覧は作っていない compose・作ったサービス・ profile 付き・ほかのプロジェクトの数", async () => {
   const s = setup({ features: ["docker"] });
   withCompose(s, [], [
     { id: "c1", name: "app-db-1", state: "running", project: "app", service: "db", dir: s.project.repo_path, files: path.join(s.project.repo_path, "compose.yaml"), ports: "0.0.0.0:5432->5432/tcp", hash: "h1" },
@@ -63,7 +63,7 @@ test("Docker: 一覧は作っていない compose・作ったサービス・札�
   assert.deepEqual(l.others, [{ name: "other-1", ports: [8080] }]);
 });
 
-test("Docker: すべて起動は作ってあるものを start（/ で）、作っていないものだけ up -d --no-deps。札付きは含めない", async () => {
+test("Docker: すべて起動は作ってあるものを start（/ で）、作っていないものだけ up -d --no-deps。 profile 付きは含めない", async () => {
   const s = setup({ features: ["docker"] });
   withCompose(s, [], [{ id: "c1", name: "app-db-1", state: "exited", status: "Exited (0) 1 minute ago", project: "app", service: "db", dir: s.project.repo_path, files: path.join(s.project.repo_path, "compose.yaml") }]);
   const [c] = (await list(s)).composes;
@@ -217,7 +217,7 @@ test("Docker: ログの流れは、何も作っていない compose（コンテ�
   }
 });
 
-test("Docker: ログの流れは、作り直された（同じ札の新しいコンテナ）ときも起動の区切りを入れて最新の 500 行から追う", async () => {
+test("Docker: ログの流れは、作り直された（同じサービス・番号の新しいコンテナ）ときも起動の区切りを入れて最新の 500 行から追う", async () => {
   const s = setup({ features: ["docker"] });
   s.dockerFake.set([{ match: "logs -f", stdout: "2026-11-13T01:00:00Z hello\n", hang: true }]);
   const events: DockerLogEvent[] = [];

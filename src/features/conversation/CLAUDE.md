@@ -4,7 +4,7 @@
 
 ## 地図
 - `screen/`: `ChatScreen` → 殻 `ChatShell` → 会話の欄 `ChatColumn`・画面の口 `createScreenActions`。見出しと「表示」は `display/`、キーは `chatHotkeys.ts`（⌘⇧U `useReadControls`）
-- `timeline/`・`streaming/`: 項目 `ui/timelineItems.ts`・種類の表 `rowKinds.tsx`・窓 `useTimelineWindow`・付いていき `useFollowBottom`・書いている途中 `StreamingReply`・子の札 `childCardHosts.ts`
+- `timeline/`・`streaming/`: 項目 `ui/timelineItems.ts`・種類の表 `rowKinds.tsx`・窓 `useTimelineWindow`・付いていき `useFollowBottom`・書きかけ `StreamingReply`・子のチップ `childCardHosts.ts`
 - `messages/`（引用 `quotable.ts`）・`tools/`（`toolText`・`toolRowViewOf`・出力の店 `commandOutputs.ts`）
 - `working/`・`background/`・`todo/`・`activity/`・`approvals/`・`promptList/`・`find/`・`rewind/`（失敗の直す操作 `failedTurnOf`）
 

@@ -1,4 +1,4 @@
-/* ==== 入力欄の上のノートの札と木（NoteChip・NoteChipTree） ==== */
+/* ==== 入力欄の上のノートのチップと木（NoteChip・NoteChipTree） ==== */
 @layer feature {
   .note-chip-item.drop-target {
     position: relative;

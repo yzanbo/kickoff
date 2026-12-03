@@ -27,7 +27,7 @@ export const COMPACT_SCENARIOS: Scenario[] = [
   {
     id: "S17",
     behavior: 14,
-    name: "圧縮前指示: 手で圧縮すると、先に指示を札付きの発言として送り、その作業が最後まで終わってから /compact を送る",
+    name: "圧縮前指示: 手で圧縮すると、先に指示をバッジ付きの発言として送り、その作業が最後まで終わってから /compact を送る",
     settings: pre,
     steps: [
       start("はじめ"),
@@ -89,7 +89,7 @@ export const COMPACT_SCENARIOS: Scenario[] = [
   {
     id: "S22",
     behavior: 16,
-    name: "圧縮後指示: 圧縮が終わったら札付きで伝え、圧縮中・そのやり取りの間に預かった「いま」は、やり取りが終わってから送った順に送る",
+    name: "圧縮後指示: 圧縮が終わったらバッジ付きで伝え、圧縮中・そのやり取りの間に預かった「いま」は、やり取りが終わってから送った順に送る",
     settings: { post_compact_prompt: "読み直す" },
     steps: [
       start("1"),

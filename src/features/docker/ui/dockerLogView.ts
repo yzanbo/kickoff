@@ -1,4 +1,4 @@
-// Docker のログの画面の純粋な関数: 行の並べ方（時刻の順に混ぜる・上限）・札・エラーと警告の見分け・JSON の整え・区切りの文・AI に渡す文
+// Docker のログの画面の純粋な関数: 行の並べ方（時刻の順に混ぜる・上限）・チップ・エラーと警告の見分け・JSON の整え・区切りの文・AI に渡す文
 import type { DockerCompose, DockerContainer, DockerLogLine, DockerLogSource } from "@shared/docker/types";
 import { stripAnsi } from "@/foundation/ui/ansi/ansi";
 import { fenceFor } from "@shared/foundation/markdown/fence";
@@ -58,7 +58,7 @@ export function fillTs<T extends { ts: string }>(lines: T[], before: string): T[
   });
 }
 
-/** 札とコンテナの名前のもとになるサービス（compose のサービス。全 Docker の Kickoff の外のコンテナは、コンテナ 1 つを 1 つのサービスにする） */
+/** チップとコンテナの名前のもとになるサービス（compose のサービス。全 Docker の Kickoff の外のコンテナは、コンテナ 1 つを 1 つのサービスにする） */
 export interface LogService {
   name: string;
   containers: readonly Pick<DockerContainer, "id" | "name">[];
@@ -92,10 +92,10 @@ export interface DockerLogTarget {
   handOff: LogHandOff | null;
 }
 
-/** サービスの札の名前（数を増やしたものの #n を外す。使い捨ては「web · 使い捨て」のまま） */
+/** サービスのチップの名前（数を増やしたものの #n を外す。使い捨ては「web · 使い捨て」のまま） */
 export const chipOf = (source: Pick<DockerLogSource, "label">) => source.label.replace(/#\d+$/, "");
 
-/** compose のサービスの札の並び（まだ作っていないサービスも。使い捨ては動いたことのあるサービスの後ろに） */
+/** compose のサービスのチップの並び（まだ作っていないサービスも。使い捨ては動いたことのあるサービスの後ろに） */
 export function logChips(compose: { services: readonly LogService[] }, sources: DockerLogSource[]): string[] {
   const names = compose.services.map((s) => s.name);
   for (const s of sources) {
@@ -151,7 +151,7 @@ export function separatorText(row: Extract<LogRow, { kind: "stopped" | "started"
   return `${label} が止まりました${row.exit_code !== null ? `（exit ${row.exit_code}）` : ""} ${time}`;
 }
 
-/** コンテナの名前と札（区切り・AI の文・行の頭に出す） */
+/** コンテナの名前とバッジの名前（区切り・AI の文・行の頭に出す） */
 export interface LogContainerInfo {
   label: string;
   service: string;
@@ -159,7 +159,7 @@ export interface LogContainerInfo {
   name: string | null;
 }
 
-/** コンテナの ID → 名前と札（いまの sources と compose の一覧から） */
+/** コンテナの ID → 名前とバッジの名前（いまの sources と compose の一覧から） */
 export function containerInfos(compose: { services: readonly LogService[] }, sources: DockerLogSource[]): Map<string, LogContainerInfo> {
   const names = new Map(compose.services.flatMap((s) => [...s.containers, ...s.oneoffs].map((c) => [c.id, c.name] as const)));
   return new Map(sources.map((s) => [s.container, { label: s.label, service: s.service, name: names.get(s.container) ?? null }]));
@@ -167,7 +167,7 @@ export function containerInfos(compose: { services: readonly LogService[] }, sou
 
 /**
  * AI に渡す文: 頭に「Docker のログ: 本体 | main・compose.yaml・db（myapp-db-1）・12:01:03〜12:01:09」の文脈（where が「本体 | main・compose.yaml」）、
- * 続けてコードのブロック。行は「時刻 札 | 文」（色の印は外す）。区切りの行も「── … ──」で入れる。札とコンテナの名前が同じ（外のコンテナ）なら名前を重ねない
+ * 続けてコードのブロック。行は「時刻 名前 | 文」（色の印は外す）。区切りの行も「── … ──」で入れる。行の頭の名前とコンテナの名前が同じ（外のコンテナ）なら名前を重ねない
  */
 export function logQuote(where: string, rows: LogRow[], infos: Map<string, LogContainerInfo>): string {
   const lines = rows.filter((r) => r.kind === "line");
@@ -187,13 +187,13 @@ export function logQuote(where: string, rows: LogRow[], infos: Map<string, LogCo
   return `${head}\n${fence}\n${body}\n${fence}`;
 }
 
-/** AI に渡す・コピーする 1 行（札はいくつものコンテナを混ぜたときだけ） */
+/** AI に渡す・コピーする 1 行（行の頭の名前はいくつものコンテナを混ぜたときだけ） */
 export function rowText(row: LogRow, label: string, withLabel = true): string {
   if (row.kind !== "line") return `── ${separatorText(row, label)} ──`;
   return `${clockOf(row.ts)} ${withLabel ? `${label} | ` : ""}${stripAnsi(row.text)}`;
 }
 
-/** 長い文の札の名前（「db・120 行」） */
+/** 長い文のチップの名前（「db・120 行」） */
 export function logCaptureLabel(rows: LogRow[], infos: Map<string, LogContainerInfo>): string {
   const chips = [...new Set(rows.map((r) => infos.get(r.container)?.service ?? r.container.slice(0, 12)))];
   return `${chips.join("・")}・${rows.length} 行`;

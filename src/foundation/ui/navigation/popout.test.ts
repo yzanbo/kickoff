@@ -5,7 +5,7 @@ import { createFakeScheduler } from "@shared/foundation/testing/fakeScheduler";
 import { closeWhenDocked, DOCK_WAIT_MS, parsePopout, popoutKey, popoutKinds, popoutPath, publishFollow, type PopoutKind } from "./popout";
 import type { WindowMessageMap } from "./windowBus";
 
-// 項目の読み書きを確かめるための表（本物の表は持ち主の機能の ui/popoutKinds.ts。札と中身は使わない）
+// 項目の読み書きを確かめるための表（本物の表は持ち主の機能の ui/popoutKinds.ts。名前と中身は使わない）
 const look = { label: "", Page: () => null };
 const note: PopoutKind<"note"> = { kind: "note", fields: { projectId: { kind: "number", param: "project" }, area: "string?", path: "string", chatId: { kind: "number?", param: "chat" } }, ...look };
 const changes: PopoutKind<"changes"> = { kind: "changes", fields: { chatId: "number", projectId: "number", worktree: "string?", focus: "string?" }, keyIgnores: ["focus"], ...look };

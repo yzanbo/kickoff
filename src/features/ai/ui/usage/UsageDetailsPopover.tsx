@@ -24,7 +24,7 @@ interface Props {
 }
 
 /**
- * 下の帯の AI のボタンを押したときに、右下から出るその AI の詳細。見出しは札と名前、中身は Claude ならプランの枠（5 時間・週・モデル別の週と取得時刻）、
+ * 下の帯の AI のボタンを押したときに、右下から出るその AI の詳細。見出しはチップと名前、中身は Claude ならプランの枠（5 時間・週・モデル別の週と取得時刻）、
  * ほかの AI はサービスの詳細（全使用枠・リセット時刻・アカウント・補足・取得時刻・取得できない理由）。画面は移らない
  */
 export function UsageDetailsPopover({ anchor, group, usage, status, refreshing, error, onRefresh, onClose }: Props) {

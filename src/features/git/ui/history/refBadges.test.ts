@@ -24,7 +24,7 @@ test("refBadgesOf: 手元のブランチは、同じコミットの追いかけ�
   assert.deepEqual(summary(["HEAD -> main", "origin/main", "tag: v1"]), ["*branch:main[origin(gh)]", "tag:v1[]"]);
   // 追いかけ先がなければ、同じ名前のリモートのブランチをまとめる
   assert.deepEqual(summary(["feature/x", "origin/feature/x"]), ["branch:feature/x[origin(gh)]"]);
-  // 追いかけ先があれば、それだけをまとめる（同じ名前でも、追いかけていないリモートは別の札）
+  // 追いかけ先があれば、それだけをまとめる（同じ名前でも、追いかけていないリモートは別のチップ）
   assert.deepEqual(summary(["dev", "origin/dev", "upstream/develop"]), ["branch:dev[upstream]", "remote:origin/dev[origin(gh)]"]);
   // まとめたリモートは、右クリックでそのリモートのブランチのメニューを開けるよう、ブランチの名前も持つ
   assert.deepEqual(
@@ -33,7 +33,7 @@ test("refBadgesOf: 手元のブランチは、同じコミットの追いかけ�
   );
 });
 
-test("refBadgesOf: 手元のブランチがないリモートのブランチは、それだけで札にする。HEAD そのものは札にしない", () => {
+test("refBadgesOf: 手元のブランチがないリモートのブランチは、それだけでチップにする。HEAD そのものはチップにしない", () => {
   assert.deepEqual(summary(["origin/main", "origin/HEAD"]), ["remote:origin/main[origin(gh)]"]);
   // 一覧がまだなければ、「/」の前を remote にして GitHub かは分からない（雲のマーク）
   assert.deepEqual(

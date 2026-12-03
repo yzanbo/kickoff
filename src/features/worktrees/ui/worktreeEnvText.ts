@@ -1,4 +1,4 @@
-// ワークツリーの実行環境（ポートの帯・組の名前）の画面の文。札の説明・WorktreeBar・消す確認で同じ言葉にする
+// ワークツリーの実行環境（ポートの帯・組の名前）の画面の文。チップの説明・WorktreeBar・消す確認で同じ言葉にする
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import { worktreeSlotLabel, type WorktreeEnv } from "@shared/worktrees/envTypes";
 
@@ -78,7 +78,7 @@ export function removalChecks(env: WorktreeEnv | null, connections: { name: stri
 /** ブラウザで開くときの表記（http:// を外す） */
 export const appAddress = (env: WorktreeEnv) => env.app_url?.replace(/^https?:\/\//, "") ?? null;
 
-/** 札の説明に添える行（アプリの URL と対応表。分けられないときはその理由） */
+/** チップの説明に添える行（アプリの URL と対応表。分けられないときはその理由） */
 export function worktreeEnvLines(env: WorktreeEnv | null): string[] {
   if (!env) return [];
   if (env.blocked) return [`ポートは本体と同じです: ${env.blocked}`];

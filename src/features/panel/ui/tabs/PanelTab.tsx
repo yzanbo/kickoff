@@ -12,9 +12,9 @@ import type { TabGroupBadge } from "@/features/panel/ui/kind";
  * パネルのタブ 1 つ（右のパネル・下のパネルで共通）。タブのどこを押しても表示し（名前のボタンの押せる範囲を CSS でタブ全体に広げる）、× で閉じる。
  * onRename があれば名前のダブルクリック・ピントがあるときの Enter で名前を変え始め、editor がある間は名前の代わりに入力欄を出す（チャットのタブ）。
  * pinHue があればいちばん左にピンを出す（ピン留めしたチャット。サイドバーの「固定」と同じく、まっすぐのピンをそのプロジェクトの色で塗る）。extra は右のパネルで足す属性（ドラッグ・右クリックのメニュー）、className はドラッグで落とす位置の印など。
- * after は名前のすぐ後ろ（子チャットの動きの印）。twoLine なら、グループ・作業場所の札を名前の下の行に置く（「表示」のメニューの「タブに出す項目」の「2 行で表示」）。
- * 作業場所の札（tag）は、入る幅があるときだけ「本体 | main」「WT | ブランチ」、入らなければ「本体」・ブランチ名だけ（省く）にする（useOverflowCompact。
- * 2 行のタブは札の行、1 行のタブは名前ごと見るので、名前を省くことになるならブランチ名を隠す。名前のボタンは flex: 1 なので max-content の幅を測れず、
+ * after は名前のすぐ後ろ（子チャットの動きの印）。twoLine なら、グループ・作業場所のバッジを名前の下の行に置く（「表示」のメニューの「タブに出す項目」の「2 行で表示」）。
+ * 作業場所のバッジ（tag）は、入る幅があるときだけ「本体 | main」「WT | ブランチ」、入らなければ「本体」・ブランチ名だけ（省く）にする（useOverflowCompact。
+ * 2 行のタブはバッジの行、1 行のタブは名前ごと見るので、名前を省くことになるならブランチ名を隠す。名前のボタンは flex: 1 なので max-content の幅を測れず、
  * 省かれた幅で見る = neededWidth）
  */
 export function PanelTab({
@@ -43,18 +43,18 @@ export function PanelTab({
   active: boolean;
   icon: LucideIcon;
   iconClass?: string;
-  /** 名前の前に置く種類の札（ノート・サブ・子）。タブの枠もその種類の色にする（kind で色を分ける。CSS の .tab-kind-<kind>） */
+  /** 名前の前に置く種類のバッジ（ノート・サブ・子）。タブの枠もその種類の色にする（kind で色を分ける。CSS の .tab-kind-<kind>） */
   badge?: { text: ReactNode; kind: string };
   label: string;
   /** 名前のすぐ後ろに添えるもの（子チャットの動きの印 ChildActivityMark。2 行のタブでも名前の行に置く） */
   after?: ReactNode;
-  /** チャットのグループ（名前の後ろに、グループの色の札で添える。グループなしなら出さない） */
+  /** チャットのグループ（名前の後ろに、グループの色のバッジで添える。グループなしなら出さない） */
   group?: TabGroupBadge;
-  /** グループの札の後ろに添えるもの（作業場所の札 TabWorkplaceBadge） */
+  /** グループのバッジの後ろに添えるもの（作業場所のバッジ TabWorkplaceBadge） */
   tag?: ReactNode;
   /** tag の中身が変わったら測り直すためのキー（作業場所とブランチ） */
   tagKey?: string;
-  /** 2 行にする（名前の下の行にグループ・作業場所の札） */
+  /** 2 行にする（名前の下の行にグループ・作業場所のバッジ） */
   twoLine?: boolean;
   /** 名前にマウスを乗せたときの説明（なければ名前） */
   title?: string;
@@ -82,7 +82,7 @@ export function PanelTab({
     </span>
   );
   const lines = twoLine && Boolean(groupBadge || tag);
-  // 作業場所の札のブランチ名が入るか（2 行なら札の行、1 行なら名前のボタンの中で見る）
+  // 作業場所のバッジのブランチ名が入るか（2 行ならバッジの行、1 行なら名前のボタンの中で見る）
   const { ref: measureRef, compact: placeShort } = useOverflowCompact<HTMLElement>(`${label}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}`, { measure: neededWidth });
   const measure = tag ? measureRef : undefined;
   return (
@@ -119,7 +119,7 @@ export function PanelTab({
           {pin}
           {lead ?? <Icon size={12} className={iconClass} aria-hidden />}
           {lines ? (
-            // 2 行: 上に種類の札と名前、下にグループ・作業場所の札
+            // 2 行: 上に種類のバッジと名前、下にグループ・作業場所のバッジ
             <span className="panel-tab-lines">
               <span className="panel-tab-line">
                 {badge && <span className="panel-tab-kind tag">{badge.text}</span>}

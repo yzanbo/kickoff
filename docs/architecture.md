@@ -1,11 +1,11 @@
 # Kickoff の設計
 
-構成・層・機能の一覧と向き・共通の仕組み・語彙・決めたことを書く。書き方の決まりはルートの `CLAUDE.md`、機能ごとの地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
+書き方の決まりはルートの `CLAUDE.md`、機能の地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
 - どの機能がどこにあり、どの向きに読んでよいかの地図。形の細部はコードの JSDoc とテストの名前に任せる。
-- 語彙は画面の言葉とコードの名前の対応。表のコードの名前は `scripts/check-docs.mjs` が実在を確かめ、機能の表の並びは `scripts/structure.config.mjs` の `FEATURES` と同じかを確かめる。
+- 語彙は画面の言葉とコードの名前の対応。表のコードの名前の実在と、機能の表の並びが `FEATURES` と同じかは `scripts/check-docs.mjs` が確かめる。
 
 ## 1. 構成
 
@@ -232,6 +232,7 @@ scripts/  docs/    道具と文書
 | ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |
 | アイコン（印） | `ProjectMark`・`ProjectIconKind` | プロジェクトの頭文字（null）・文字・画像 |
+| チップ / バッジ | `AttachmentChip` / `RunSpecBadge` | 押せる・外せるラベル / 見るだけの表示（形は `Tag`） |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 拡張点 | `definePoint`・`contributes` | 口に機能が登録する |
@@ -244,8 +245,8 @@ scripts/  docs/    道具と文書
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | 作業場所を移す | `move_workplace`・`workplace_moved` | チャットの作業場所を変える |
-| 定型文 | `Snippet`・`SnippetScope` | 範囲はすべてのプロジェクトか、選んだプロジェクト・タグ |
-| すべてのプロジェクト（定型文） | `all_projects` | 札は「すべて」（共通のチャットにも出る。「共通」と呼ばない） |
+| 定型文 | `Snippet`・`SnippetScope` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ |
+| すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
 | Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は見るだけ） |

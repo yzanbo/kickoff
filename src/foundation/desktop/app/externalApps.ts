@@ -16,7 +16,7 @@ export const externalAppHandlers: IpcHandlers["externalApps"] = {
   openPath: async (_e, target) => void (await shell.openPath(target)),
   // Finder で入っているフォルダを開いて選ぶ
   revealPath: (_e, target) => shell.showItemInFolder(target),
-  // Finder・ほかのアプリ・入力欄にファイルとして貼れる形でクリップボードに入れる（添付の札の右クリック）
+  // Finder・ほかのアプリ・入力欄にファイルとして貼れる形でクリップボードに入れる（添付のチップの右クリック）
   copyFile: (_e, target) => desktopPlatform.copyFileToClipboard(existingFile(target)),
   // 呼んだ画面の窓（別ウィンドウのノートなら、その窓）の上に出す。パネルは窓に付くので、窓が分からなければ出さない
   quickLook: (e, target) => {

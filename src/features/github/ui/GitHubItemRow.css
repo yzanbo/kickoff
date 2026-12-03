@@ -115,7 +115,7 @@
     font-size: var(--fs-11);
   }
 
-  /* 自分の役割の札（全 GitHub の「自分に関わるもの」） */
+  /* 自分の役割のバッジ（全 GitHub の「自分に関わるもの」） */
 
   .github-item-role {
     line-height: 16px;

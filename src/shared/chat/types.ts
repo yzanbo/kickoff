@@ -72,7 +72,7 @@ export interface Chat {
   worktree_path: string | null;
   /** 最後に送ったときに作業していたブランチ（ワークツリーを片付けても残す。分からなければ null） */
   branch: string | null;
-  /** ワークツリーを片付けて本体に戻したとき、片付けたワークツリーのブランチ（次に送る・作業場所を移すまで。札は本体のまま、説明にだけ出す。片付けていなければ null） */
+  /** ワークツリーを片付けて本体に戻したとき、片付けたワークツリーのブランチ（次に送る・作業場所を移すまで。チップは本体のまま、説明にだけ出す。片付けていなければ null） */
   finished_worktree_branch: string | null;
   /** いまの作業（最後に送ったもの）を始めた時刻（まだ一度も動いていなければ null） */
   turn_started_at: string | null;
@@ -179,17 +179,17 @@ export interface QueuedMessage extends MessageMarks {
   created_at: string;
   compact?: boolean;
   clear?: boolean;
-  /** 圧縮後指示（圧縮のあとに送る設定・プロジェクトの指示。送ると「圧縮後指示」の札付きの発言になり、AI には前置きを付けて送る） */
+  /** 圧縮後指示（圧縮のあとに送る設定・プロジェクトの指示。送ると「圧縮後指示」のバッジ付きの発言になり、AI には前置きを付けて送る） */
   post_compact?: boolean;
 }
 
 /**
- * 「AI に渡す」で取ったもの（capture の添付）の出どころの種類。札のアイコン・見出しの名前・外から来た中身かは `@shared/attachment/sources` の表で決める
+ * 「AI に渡す」で取ったもの（capture の添付）の出どころの種類。チップのアイコン・見出しの名前・外から来た中身かは `@shared/attachment/sources` の表で決める
  */
 export const ATTACHMENT_SOURCE_TYPES = ["github_issue", "github_pull", "github_review", "db_failure", "browser_console", "browser_screen", "browser_selection", "terminal", "docker_logs", "ci_log"] as const;
 export type AttachmentSourceType = (typeof ATTACHMENT_SOURCE_TYPES)[number];
 
-/** capture の添付の出どころ（種類・札と見出しに出す名前「#12 ログインで落ちる」・元を開くリンク） */
+/** capture の添付の出どころ（種類・チップと見出しに出す名前「#12 ログインで落ちる」・元を開くリンク） */
 export interface AttachmentSource {
   type: AttachmentSourceType;
   label: string;

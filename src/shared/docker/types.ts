@@ -46,7 +46,7 @@ export interface DockerServiceInfo {
   name: string;
   /** イメージ（設定にあればそれ、なければコンテナのもの。build だけなら null） */
   image: string | null;
-  /** profiles の札（空ならふだんの up で起動する） */
+  /** profiles の名前（空ならふだんの up で起動する） */
   profiles: string[];
   /** 設定で Mac に出すポート（published。ポートの取り合いの相手を探すのに使う） */
   published: number[];
@@ -140,7 +140,7 @@ export interface DockerSilentConflict {
 /** 同じ組の名前になっている相手（ほかの作業場所・同じ作業場所のほかの compose のファイル） */
 export interface DockerShare {
   kind: "workplace" | "file";
-  /** 相手の説明（作業場所なら worktree_path と branch から画面が札を作る。ファイルならその場所） */
+  /** 相手の説明（作業場所なら worktree_path と branch から画面が呼び名を作る。ファイルならその場所） */
   worktree_path: string | null;
   branch: string | null;
   file: string | null;

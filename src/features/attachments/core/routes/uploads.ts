@@ -49,7 +49,7 @@ export function uploadRoutes(
     return c.json(attachment, 201);
   });
 
-  // 「AI に渡す」で押したときの中身を添付として保存する（文は鍵らしい値を伏せ、大きすぎれば頭と終わりを残して切る。画像はそのまま。入力欄の札になる）
+  // 「AI に渡す」で押したときの中身を添付として保存する（文は鍵らしい値を伏せ、大きすぎれば頭と終わりを残して切る。画像はそのまま。入力欄のチップになる）
   app.post("/api/captures", async (c) => {
     const body = captureSchema.parse(await jsonBody(c));
     if (body.image_base64 !== undefined) {
@@ -91,7 +91,7 @@ export function uploadRoutes(
     });
   });
 
-  // 添付のファイルのフルパス（札の右クリックの「Finder で表示」「ファイルをコピー」「パスをコピー」。画面は保存先を知らないので、ここで解く）。
+  // 添付のファイルのフルパス（チップの右クリックの「Finder で表示」「ファイルをコピー」「パスをコピー」。画面は保存先を知らないので、ここで解く）。
   // 端末（スマホ）には開かない（その Mac の中のパスは端末では使えない）
   app.get("/api/uploads/:id/path", async (c) => {
     const file = await uploads.resolve(c.req.param("id"));

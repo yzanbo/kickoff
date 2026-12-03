@@ -13,7 +13,7 @@ export function useCommandKeys(id: string, { all = false }: { all?: boolean } = 
   return all ? labels.join(" / ") : labels[0];
 }
 
-/** キーの表示の小さな札（コマンドの id か、キーの書き方を渡す） */
+/** キーの表示の小さなバッジ（コマンドの id か、キーの書き方を渡す） */
 export function KeyHint(props: { command: string } | { keys: KeyCombo }) {
   const fromCommand = useCommandKeys("command" in props ? props.command : "");
   const label = "keys" in props ? keyLabel(props.keys) : fromCommand;

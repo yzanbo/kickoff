@@ -1,4 +1,4 @@
-// 添付の札の右クリックの、ファイルのパスを使う項目（ファイルをコピー・Finder で表示・パスをコピー）。画像のメニューにも、画像以外のファイルのメニューにも並べる
+// 添付のチップの右クリックの、ファイルのパスを使う項目（ファイルをコピー・Finder で表示・パスをコピー）。画像のメニューにも、画像以外のファイルのメニューにも並べる
 import type { ReactNode } from "react";
 import { useQuery } from "@/foundation/ui/query";
 import { reportFailure } from "@/foundation/ui/kit/ask";

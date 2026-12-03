@@ -74,7 +74,7 @@ export const conflictText = (c: Pick<DockerPortConflict, "port" | "label">) => `
 
 /**
  * ポートの取り合いの相手を、ぶつかったサービスごとに分ける（どのサービスがぶつかったのかを、その行に出すため）。
- * ぶつかったサービス = 失敗した操作が起動しようとしたサービス（行の操作ならそのサービス、すべて起動なら札のないもの。コアの startedServices と同じ）のうち、
+ * ぶつかったサービス = 失敗した操作が起動しようとしたサービス（行の操作ならそのサービス、すべて起動なら profile のないもの。コアの startedServices と同じ）のうち、
  * 相手のポートを Mac に出すもの。サービスの並びの順で、どのサービスにも当たらない相手は rest
  */
 export function conflictsByService(

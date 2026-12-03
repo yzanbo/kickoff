@@ -142,7 +142,7 @@ test("預かった指示を書き直している間は、送る順が来ても�
   assert.equal((await edit("x")).status, 404);
 });
 
-test("圧縮後指示: 圧縮が終わったら札付きで伝え、預かった「いま」は圧縮後指示のやり取りが終わってから送る（手で圧縮したときは圧縮の実行のあとに圧縮後指示を新しい作業として送る）", async () => {
+test("圧縮後指示: 圧縮が終わったらバッジ付きで伝え、預かった「いま」は圧縮後指示のやり取りが終わってから送る（手で圧縮したときは圧縮の実行のあとに圧縮後指示を新しい作業として送る）", async () => {
   const { call, api, project, runner, provider, store } = setup({ features: ["chat", "compact", "settings", "subagents"] });
   await call("PUT", "/api/settings", { post_compact_prompt: " 共通のあと " });
   await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { post_compact_prompt: "ノートを読み直す" } });
@@ -223,7 +223,7 @@ test("圧縮前指示・圧縮後指示は送信待ちに入れない: 作業中
   await until(() => provider.prompts.length === 2);
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "次", when: "later" } });
   assert.equal((await api("POST /api/chats/:chatId/compact", { params: { chatId: chatId } })).status, 200);
-  // 圧縮の行で予約せず、いまの作業にそのまま伝える（札付きの自分の発言）。圧縮が終わるまで「いま」は預かる
+  // 圧縮の行で予約せず、いまの作業にそのまま伝える（バッジ付きの自分の発言）。圧縮が終わるまで「いま」は預かる
   assert.deepEqual(provider.told, [busyPreCompactMessage("ノートを書いて")]);
   assert.deepEqual(runner.live(chatId).queue.messages.map((m) => (m.compact ? "圧縮" : m.text)), ["次"]);
   assert.equal(runner.live(chatId).compaction.awaiting, true);

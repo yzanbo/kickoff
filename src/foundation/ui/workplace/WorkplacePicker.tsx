@@ -31,7 +31,7 @@ export function askNewWorktreeBranch(projectId: number, initial?: string): Promi
 
 /**
  * 新しいチャットの作業場所とブランチを選ぶ（並行開発のため、チャットごとに別のワークツリーで作業させられる）。
- * 見た目はチャットの見出しのブランチの印（WorktreeChip）と同じ札（作業場所の色・「本体｜main」「WT｜ブランチ名」）に ▾ を付けたもの。
+ * 見た目はチャットの見出しのブランチの印（WorktreeChip）と同じチップ（作業場所の色・「本体｜main」「WT｜ブランチ名」）に ▾ を付けたもの。
  * 「新しいワークツリー…」を選ぶとブランチ名を聞き、チャットを始めるときに作る
  */
 export function WorkplacePicker({ projectId, value, onChange }: { projectId: number; value: WorkplaceChoice; onChange: (place: WorkplaceChoice) => void }) {

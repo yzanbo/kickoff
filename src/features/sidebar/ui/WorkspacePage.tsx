@@ -93,9 +93,9 @@ export const WorkspacePage = memo(function WorkspacePage({
     setCreating(true);
   };
 
-  // まとまり（グループ別のグループ・No Group、作業場所別の作業場所）の中の行で隠す札（見出しと同じことを言うため）
+  // まとまり（グループ別のグループ・No Group、作業場所別の作業場所）の中の行で隠すチップ（見出しと同じことを言うため）
   const bucketChip = list.layout.showGroups ? "group" : list.layout.grouping === "worktree" ? "worktree" : undefined;
-  // 要対応・固定（まとまりの外）の行は、どのグループ・作業場所かがわかるよう札を残す。要対応の行の後ろには下書きを並べない
+  // 要対応・固定（まとまりの外）の行は、どのグループ・作業場所かがわかるようチップを残す。要対応の行の後ろには下書きを並べない
   const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => {
     const outside = bucket?.kind === "waiting" || bucket?.key === pinnedKey(project.id);
     return (
@@ -105,7 +105,7 @@ export const WorkspacePage = memo(function WorkspacePage({
           after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={renderRow} />,
           reorder: rowReorder(chat),
           hideChip: outside ? undefined : bucketChip,
-          // 状態・要対応で絞ると子チャットも親の外に 1 行で並ぶので、子チャットだと分かる札を付ける
+          // 状態・要対応で絞ると子チャットも親の外に 1 行で並ぶので、子チャットだと分かるバッジを付ける
           childMark: stateFilter !== null || list.filter.waitingOnly,
         })}
         {/* 手動の並びで、タブの列でこのチャットのすぐ後ろにある下書き（タブの位置に合わせる。useDraftPlacement） */}

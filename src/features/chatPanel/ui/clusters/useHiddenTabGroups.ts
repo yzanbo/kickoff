@@ -4,7 +4,7 @@ import { storage } from "@/features/chatPanel/ui/storage";
 
 /**
  * タブの列（グループ別）で隠すグループ: 自分で作ったグループを 1 つずつ隠す（storage.settings.hiddenGroups）と、
- * チャットもタブもないグループの札を隠す（storage.settings.hideEmptyGroups）。どちらもすべてのパネル・ペインで共通。
+ * チャットもタブもないグループのチップを隠す（storage.settings.hideEmptyGroups）。どちらもすべてのパネル・ペインで共通。
  * グループなし（No Group）・固定・アーカイブ済みは隠せない
  */
 export function useHiddenTabGroups() {

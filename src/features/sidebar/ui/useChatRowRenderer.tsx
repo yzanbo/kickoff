@@ -9,7 +9,7 @@ import { useVisibleChildChats } from "@/features/chatPanel/ui";
 import { ChatMenu } from "@/features/chatList/ui";
 import { ChatRow } from "./ChatRow";
 
-/** 行ごとに変える ChatRow の props（札・子チャットの開閉・並べ替え・プロジェクトの印） */
+/** 行ごとに変える ChatRow の props（チップ・子チャットの開閉・並べ替え・プロジェクトの印） */
 type RowExtras = Pick<ComponentProps<typeof ChatRow>, "after" | "reorder" | "hideChip" | "childMark" | "project">;
 
 /**

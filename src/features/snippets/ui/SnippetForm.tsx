@@ -32,7 +32,7 @@ export function SnippetForm({
   /** 書きかけを残す先（定型文の ID か、新規は snippetDraft.ts の newSnippetDraftKey） */
   draftKey: string;
   initial: NewSnippetBody;
-  /** 範囲の選択肢・札に使うプロジェクト（サイドバーの並び） */
+  /** 範囲の選択肢・バッジに使うプロジェクト（サイドバーの並び） */
   projects: readonly ScopeProject[];
   /** 開いているプロジェクト（共通も。アプリの設定なら null） */
   here: number | null;

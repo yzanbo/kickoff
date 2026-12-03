@@ -42,9 +42,9 @@ export function CommitView({
 }: {
   projectId: number;
   commit: GitCommit;
-  /** ブランチ・リモート・タグの一覧（札を手元・リモート・タグに分ける） */
+  /** ブランチ・リモート・タグの一覧（チップを手元・リモート・タグに分ける） */
   known: GitRefs | undefined;
-  /** 表のこのコミットの線の色（札を同じ色で塗る） */
+  /** 表のこのコミットの線の色（チップを同じ色で塗る） */
   refColor: string;
   canPick: (hash: string) => boolean;
   onPick: (hash: string) => void;

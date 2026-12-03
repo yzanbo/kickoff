@@ -1,4 +1,4 @@
-/* Docker の画面（features/docker）のログの画面（DockerLogs）: 一覧の下・境目のつまみ・札・行・区切り・探す欄・最新へ */
+/* Docker の画面（features/docker）のログの画面（DockerLogs）: 一覧の下・境目のつまみ・チップ・行・区切り・探す欄・最新へ */
 @layer feature {
   /* 一覧との境目の高さのつまみ（.pane-resizer の横向き） */
 
@@ -123,7 +123,7 @@
     box-shadow: 0 4px 14px rgb(0 0 0 / 30%);
   }
 
-  /* サービスの色（札・行の頭の名前）。区別できればよいので、図・線の色分けの色を使う */
+  /* サービスの色（チップ・行の頭の名前）。区別できればよいので、図・線の色分けの色を使う */
 
   .docker-log-c0 { --log-hue: var(--chart-1); }
 

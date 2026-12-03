@@ -43,7 +43,7 @@ function PanelBody({ panel, frame }: { panel: PanelController; frame?: PanelFram
   const rules = surfaceOf(panel.surface)!;
   const [tabRowHidden] = useSetting(storage.settings.chatTabRowHidden);
   const tabsHidden = !!rules.hideableTabs && tabRowHidden;
-  // タブの 2 行（名前の下にグループ・作業場所の札）。タブだけの設定で、サイドバーのチャットの行の 1 行 / 2 行とは別
+  // タブの 2 行（名前の下にグループ・作業場所のバッジ）。タブだけの設定で、サイドバーのチャットの行の 1 行 / 2 行とは別
   const [tabTwoLine] = useSetting(storage.settings.tabTwoLine);
   const twoLine = tabTwoLine && panel.kinds.has("chat");
   // パネルそのもの（ピントがパネルの中にあるか・殻が大きさを測る）

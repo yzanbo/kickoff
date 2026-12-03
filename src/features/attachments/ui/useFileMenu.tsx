@@ -13,8 +13,8 @@ export interface SavedFile {
 }
 
 /**
- * 画像以外の添付（動画・PDF・zip など）の札の右クリックのメニュー（ファイルをコピー・保存・Finder で表示・パスをコピー）。
- * 発言の右クリックのメニュー（選んだ文のコピー）には伝えず、札の上ではこちらだけを出す（画像の useImageMenu と同じ）
+ * 画像以外の添付（動画・PDF・zip など）のチップの右クリックのメニュー（ファイルをコピー・保存・Finder で表示・パスをコピー）。
+ * 発言の右クリックのメニュー（選んだ文のコピー）には伝えず、チップの上ではこちらだけを出す（画像の useImageMenu と同じ）
  */
 export function useFileMenu(): { open: (e: MouseEvent, target: SavedFile) => void; element: ReactNode } {
   const menu = useContextMenu<SavedFile>();

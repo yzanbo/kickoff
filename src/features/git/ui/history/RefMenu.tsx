@@ -12,7 +12,7 @@ import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 const Separator = () => <div className="menu-separator" role="separator" />;
 
 /**
- * 履歴の左の一覧・コミットの札の右クリックのメニュー。手元のブランチは
+ * 履歴の左の一覧・コミットのチップの右クリックのメニュー。手元のブランチは
  * チェックアウト ｜ 早送り・プル・プッシュ・PR ｜ マージ・リベース ｜ 新しいブランチ・タグ ｜ 追跡・名前の変更・削除 ｜ 名前のコピー。
  * リモートのブランチ・タグは、それぞれに合う項目だけ。いまのブランチに意味のない項目は押せなくし、理由を乗せたときの説明に出す
  */

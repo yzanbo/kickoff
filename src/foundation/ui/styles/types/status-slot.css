@@ -1,6 +1,6 @@
-/* ==== チャットの状態の色と印（StatusSlot。サイドバーの行・札・タブ・カードの先頭） ==== */
+/* ==== チャットの状態の色と印（StatusSlot。サイドバーの行・バッジ・タブ・カードの先頭） ==== */
 /*
- * 状態の色: data-state（@shared/chat/stateLooks の tone）が --state-color を決める。印・札・点・数はこの変数で塗る（JS で色を渡さない）
+ * 状態の色: data-state（@shared/chat/stateLooks の tone）が --state-color を決める。印・バッジ・点・数はこの変数で塗る（JS で色を渡さない）
  */
 
 [data-state="needs-input"] {
@@ -76,8 +76,8 @@
 }
 
 /*
- * 状態の札の左の印（StatusSlot。ui/tone-chip.css の札・features/chatList/StateChip.tsx）。札の高さに収まる大きさにする。
- * 作業中のまま未読の緑の点の縁は、札を置く欄の地の色（一覧・ボードの列・⌘⇧A はどれも一段明るい地。サイドバーの地の色だと縁が浮く）
+ * 状態のバッジの左の印（StatusSlot。ui/tone-chip.css のバッジ・features/chatList/StateChip.tsx）。バッジの高さに収まる大きさにする。
+ * 作業中のまま未読の緑の点の縁は、バッジを置く欄の地の色（一覧・ボードの列・⌘⇧A はどれも一段明るい地。サイドバーの地の色だと縁が浮く）
  */
 
 .tone-chip .status-slot {

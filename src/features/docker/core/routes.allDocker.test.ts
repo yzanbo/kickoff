@@ -178,7 +178,7 @@ test("全 Docker: 失敗は標準エラーの最後の行と流したコマン�
   assert.ok(!events.some((e) => e.type === "docker_changed" && e.project_id === s.project.id));
 });
 
-test("全 Docker: 見ていますで docker events を立てる。ログは外のコンテナだけ（札はコンテナの名前。プロジェクトのコンテナは空・さかのぼりは 404）", async () => {
+test("全 Docker: 見ていますで docker events を立てる。ログは外のコンテナだけ（行の頭の名前はコンテナの名前。プロジェクトのコンテナは空・さかのぼりは 404）", async () => {
   const s = setup({ features: ["docker"] });
   withContainers(s, [{ match: "logs --timestamps --until", stdout: "2026-11-13T01:00:00Z a\n2026-11-13T01:00:05Z same\n" }]);
   assert.equal((await s.api("POST /api/docker/watch")).body.engine, "ok");

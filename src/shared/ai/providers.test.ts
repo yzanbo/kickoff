@@ -6,12 +6,12 @@ import { PROVIDERS, providerCan, type ProviderCapability } from "./providers";
 const pick = <K extends keyof (typeof PROVIDERS)["claude"]>(key: K) => Object.fromEntries(PROVIDER_IDS.map((id) => [id, PROVIDERS[id][key]]));
 const can = (capability: ProviderCapability) => PROVIDER_IDS.filter((id: ProviderId) => providerCan(id, capability));
 
-test("AI ごとの表は、前の別々の表と同じ値（名前・CLI・札の色と短い名前・入れ方）", () => {
+test("AI ごとの表は、前の別々の表と同じ値（名前・CLI・チップの色と短い名前・入れ方）", () => {
   assert.deepEqual(Object.keys(PROVIDERS), [...PROVIDER_IDS]);
   assert.deepEqual(pick("label"), PROVIDER_LABELS);
   // 前のプロジェクトの設定の AI（PROVIDER_CLI）と対応予定の AI の起動の名前
   assert.deepEqual(pick("cli"), { claude: "claude", codex: "codex", copilot: "copilot", cursor: "agent", gemini: "agy" });
-  // 前のチャットの AI の札（PROVIDER_HUES・CHIP_SHORT_NAMES）とアイコン（Claude だけ印）
+  // 前のチャットの AI のチップ（PROVIDER_HUES・CHIP_SHORT_NAMES）とアイコン（Claude だけ印）
   assert.deepEqual(pick("hue"), { claude: 20, codex: 160, copilot: 280, cursor: 210, gemini: 45 });
   assert.deepEqual(pick("short"), { claude: "Claude", codex: null, copilot: null, cursor: null, gemini: null });
   assert.deepEqual(pick("mark"), { claude: "claude", codex: "letter", copilot: "letter", cursor: "letter", gemini: "letter" });

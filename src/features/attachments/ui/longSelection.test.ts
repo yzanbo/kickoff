@@ -6,7 +6,7 @@ test("cleanSelection: 改行をそろえ、行末の空白と頭と終わりの�
   assert.equal(cleanSelection("\n\n$ npm test   \r\n  ok 1\t\n\n"), "$ npm test\n  ok 1");
 });
 
-test("isLongSelection: 30 行・3000 文字を超えたら札にする", () => {
+test("isLongSelection: 30 行・3000 文字を超えたらチップにする", () => {
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}`).join("\n");
   assert.equal(isLongSelection(lines(LONG_SELECTION_LINES)), false);
   assert.equal(isLongSelection(lines(LONG_SELECTION_LINES + 1)), true);

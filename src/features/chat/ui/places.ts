@@ -1,5 +1,5 @@
 // チャットの置き場所の口: チャットのパネル・チャットの画面の右の欄・チャットの別ウィンドウの住所と、そこへ開く関数。
-// 右の欄に開く側（子チャット・サブエージェント・ファイルのチップ・ノートの札・AI の open_file など）は chatPanel より下の機能なので、住所はここに置く。
+// 右の欄に開く側（子チャット・サブエージェント・ファイルのチップ・ノートのチップ・AI の open_file など）は chatPanel より下の機能なので、住所はここに置く。
 // 欄の決まりと描き方は chatPanel（chatSurfaces.ts）
 import { open } from "@/foundation/ui/navigation/open";
 import { chatKey, chatTab, forwardPanelOp, isTabVisible, openTab, panelKey, panelStateOf, paneOfTab, splitPane, usePanelState, type DraftScope, type SplitDir } from "@/features/panel/ui";

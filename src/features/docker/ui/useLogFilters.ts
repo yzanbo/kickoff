@@ -1,4 +1,4 @@
-// ログの画面の絞り込み: サービスの札（開いた札を選び直す）・エラーと警告だけ・行の名前と色。絞ったあとの行を返す
+// ログの画面の絞り込み: サービスのチップ（開いたチップを選び直す）・エラーと警告だけ・行の名前と色。絞ったあとの行を返す
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DockerLogSource } from "@shared/docker/types";
 import { chipOf, containerInfos, logChips, logLevelOf, prettyJson, type LogLevel, type LogRow, type LogService } from "./dockerLogView";
@@ -6,10 +6,10 @@ import { chipOf, containerInfos, logChips, logLevelOf, prettyJson, type LogLevel
 /** サービスの色の数（CSS の .docker-log-c0〜） */
 export const HUES = 8;
 
-/** 開いているログの画面（どの compose の、どの札で開いたか。nonce が変わったら札を選び直す） */
+/** 開いているログの画面（どの compose の、どのチップで開いたか。nonce が変わったらチップを選び直す） */
 export interface DockerLogsRequest {
   compose: string;
-  /** 付ける札（null = すべて） */
+  /** 選ぶチップ（null = すべて） */
   chips: string[] | null;
   nonce: number;
 }
@@ -35,15 +35,15 @@ export function useLogFilters(services: readonly LogService[], logs: { sources: 
   const chipOfContainer = useMemo(() => new Map(logs.sources.map((s) => [s.container, chipOf(s)])), [logs.sources]);
   const labelOf = useCallback((row: LogRow) => infos.get(row.container)?.label ?? row.container.slice(0, 12), [infos]);
   const hueOf = useCallback((row: LogRow) => Math.max(0, chips.indexOf(chipOfContainer.get(row.container) ?? "")) % HUES, [chips, chipOfContainer]);
-  // 札・エラーの絞り込みのあとの行
+  // チップ・エラーの絞り込みのあとの行
   const rows = useMemo(
     () => logs.rows.filter((r) => isPicked(chipOfContainer.get(r.container) ?? "") && (!problemsOnly || r.kind !== "line" || factsOf(r).level !== null)),
     [logs.rows, isPicked, chipOfContainer, problemsOnly],
   );
-  // 選んだ札のコンテナ（さかのぼって読む対象）
+  // 選んだチップのコンテナ（さかのぼって読む対象）
   const containers = useMemo(() => logs.sources.filter((s) => isPicked(chipOf(s))).map((s) => s.container), [logs.sources, isPicked]);
-  /** 札を 1 つ出す・隠す */
+  /** チップを 1 つ選ぶ・外す */
   const toggleChip = (chip: string) => setPicked(new Set(chips.filter((c) => (c === chip ? !isPicked(c) : isPicked(c)))));
-  const title = picked === null || picked.size === chips.length ? "すべて" : [...picked].join("・") || "（札なし）";
+  const title = picked === null || picked.size === chips.length ? "すべて" : [...picked].join("・") || "（チップなし）";
   return { chips, isPicked, toggleChip, title, infos, labelOf, hueOf, rows, containers, problemsOnly, setProblemsOnly };
 }

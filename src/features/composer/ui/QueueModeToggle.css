@@ -1,7 +1,7 @@
 /* ==== チャット欄の送り方の切り替え（QueueModeToggle。あとで / いま）と、⌘ / ⌘⇧ を押している間の示し方 ==== */
 @layer feature {
   /* 作業中の送り方の切り替え（あとで / いま）。⌘ / ⌘⇧ を押している間だけ、Enter で使われる方を光らせる
-     （Composer の heldMode。包みは添える札の置き場所） */
+     （Composer の heldMode。包みは添えるバッジの置き場所） */
 
   .busy-controls {
     position: relative;
@@ -45,7 +45,7 @@
 
   /*
    * ⌘ / ⌘⇧ を押している間（Composer の heldMode）: Enter で使われる方を、選んでいる方（灰の地）とは別の青で示す
-   * （札は添えず、ボタンが光るだけにする）
+   * （バッジは添えず、ボタンが光るだけにする）
    */
 
   .busy-controls.held-tell .queue-mode button[data-value="tell"],

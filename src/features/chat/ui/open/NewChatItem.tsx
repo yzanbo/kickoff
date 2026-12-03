@@ -11,7 +11,7 @@ import { useGroup } from "@/features/groups/ui";
 
 const hueStyle = (hue: number | null | undefined) => (hue === null || hue === undefined ? undefined : ({ "--hue": hue } as CSSProperties));
 
-/** 新しいチャットを始める先の札と説明に使う値（グループの名前と色・作業場所の短い札と色・作業場所の説明） */
+/** 新しいチャットを始める先のバッジと説明に使う値（グループの名前と色・作業場所の短い呼び名と色・作業場所の説明） */
 export function useNewChatPlace(place: NewChatPlace, branch: string | null = null) {
   const group = useGroup(place.projectId, place.group);
   const workplace = useChatWorkplace({ project_id: place.projectId, worktree_path: place.worktree ?? null, branch });
@@ -25,7 +25,7 @@ export function useNewChatPlace(place: NewChatPlace, branch: string | null = nul
   };
 }
 
-/** グループの札と作業場所の札（「本体」「WT」。色はタブの札と同じ）。右クリックのメニューの「新しいチャット」と、サイドバーの「新しいチャット」のボタンで共通 */
+/** グループのバッジと作業場所のバッジ（「本体」「WT」。色はタブのバッジと同じ）。右クリックのメニューの「新しいチャット」と、サイドバーの「新しいチャット」のボタンで共通 */
 export function NewChatPlaceBadges({ place }: { place: ReturnType<typeof useNewChatPlace> }) {
   return (
     <span className="menu-place-badges" aria-hidden>
@@ -42,8 +42,8 @@ export function NewChatPlaceBadges({ place }: { place: ReturnType<typeof useNewC
 }
 
 /**
- * 右クリックのメニューの「新しいチャット」（チャット・下書き・パネルのタブの右クリック、グループ・No Group・作業場所の見出しとタブのまとまりの札の右クリックで共通。いちばん上に置く）。
- * どのグループ・作業場所で始めるかが分かるよう、項目の右にグループの札と作業場所の札を添える。
+ * 右クリックのメニューの「新しいチャット」（チャット・下書き・パネルのタブの右クリック、グループ・No Group・作業場所の見出しとタブのまとまりのチップの右クリックで共通。いちばん上に置く）。
+ * どのグループ・作業場所で始めるかが分かるよう、項目の右にグループのバッジと作業場所のバッジを添える。
  * branch: 乗せたときの説明に出すブランチ（チャットが最後にいたブランチ。分からなければ作業場所から）。
  * sameAs: 乗せたときの説明の頭（チャットの右クリックは「このチャットと同じ」。見出しの右クリックは空にして、そのグループ・作業場所とだけ言う）
  */

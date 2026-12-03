@@ -1,4 +1,4 @@
-// GitHub の issue・PR を AI に渡すもの（入力欄に入れる一言と、押した時点の中身の札にする Markdown。送るのは自分で）
+// GitHub の issue・PR を AI に渡すもの（入力欄に入れる一言と、押した時点の中身のチップにする Markdown。送るのは自分で）
 import type { AttachmentSource, GitHubLink } from "@shared/chat/types";
 import type { GitHubIssueDetail, GitHubPullDetail, GitHubReviewThread, GitHubUser } from "@shared/github/types";
 import { quoteComment } from "@/features/chat/ui";
@@ -37,14 +37,14 @@ function threadText(thread: GitHubReviewThread): string {
   return [`### ${place}`, ...comments].join("\n");
 }
 
-/** 札の出どころ（「o/r#12 題名」。番号があるので AI が gh で読み直せる）。review ならレビューコメント */
+/** チップの出どころ（「o/r#12 題名」。番号があるので AI が gh で読み直せる）。review ならレビューコメント */
 export function sourceOf(detail: GitHubIssueDetail, review = false): AttachmentSource {
   const { repo, number } = linkOf(detail);
   const label = `${repo}#${number} ${detail.item.title}`;
   return { type: review ? "github_review" : detail.item.kind === "pr" ? "github_pull" : "github_issue", label: review ? `${label} のレビューコメント` : label, url: detail.item.url };
 }
 
-/** 札のファイル名（issue-12.md / pr-12.md。レビューコメントは pr-12-review.md） */
+/** チップのファイル名（issue-12.md / pr-12.md。レビューコメントは pr-12-review.md） */
 export const captureNameOf = (detail: GitHubIssueDetail, review = false) => `${detail.item.kind === "pr" ? "pr" : "issue"}-${detail.item.number}${review ? "-review" : ""}.md`;
 
 /** ワークツリーの名前の案に入れる題名の語の数と長さの上限 */
@@ -67,13 +67,13 @@ export function worktreeBranchOf(detail: GitHubIssueDetail): string {
   return slug ? `issue-${detail.item.number}-${slug}` : `issue-${detail.item.number}`;
 }
 
-/** 入力欄に入れる一言（書き換えられる。中身は札にある） */
+/** 入力欄に入れる一言（書き換えられる。中身はチップにある） */
 export function handOffText(detail: GitHubIssueDetail): string {
   return `GitHub の ${KIND_NAMES[detail.item.kind]} #${detail.item.number}「${detail.item.title}」に対応してください。`;
 }
 
 /**
- * issue・PR の題名・本文・コメントをすべて入れた Markdown（「AI に渡す」の札の中身）。
+ * issue・PR の題名・本文・コメントをすべて入れた Markdown（「AI に渡す」のチップの中身）。
  * PR のレビューは本文のあるものだけ、行のスレッドは解決していないものを後ろに添える
  */
 export function itemDocument(detail: GitHubIssueDetail | GitHubPullDetail): string {
@@ -88,12 +88,12 @@ export function itemDocument(detail: GitHubIssueDetail | GitHubPullDetail): stri
   return lines.join("\n");
 }
 
-/** レビューコメントで直すときの一言（中身は札にある） */
+/** レビューコメントで直すときの一言（中身はチップにある） */
 export function reviewFixText(detail: GitHubPullDetail): string {
   return `GitHub の PR #${detail.item.number}「${detail.item.title}」のレビューコメントに対応して、コードを直してください。直したらコミットしてください。`;
 }
 
-/** レビューコメントの札の中身（解決していない行のスレッドのファイル・行・コメント。threads を渡せばそれだけ） */
+/** レビューコメントのチップの中身（解決していない行のスレッドのファイル・行・コメント。threads を渡せばそれだけ） */
 export function reviewDocument(detail: GitHubPullDetail, threads: GitHubReviewThread[] = detail.review_threads.filter((t) => !t.resolved)): string {
   return [`# GitHub の ${headOf(detail)}のレビューコメント`, "", "## 行のコメント", "", threads.map(threadText).join("\n\n")].join("\n");
 }

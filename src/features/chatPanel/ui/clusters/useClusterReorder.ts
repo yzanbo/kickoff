@@ -12,8 +12,8 @@ const isCustomGroup = (c: TabCluster): c is TabCluster & { projectId: number; gr
   c.projectId !== undefined && c.group !== undefined;
 
 /**
- * タブのまとまり（自分で作ったグループ）の札をドラッグして、グループの並びを入れ替える（同じプロジェクトの中だけ）。
- * 並びは DB のグループの並び（position）をそのまま変えるので、サイドバー・全プロジェクトのボードのグループの列・ほかのパネルの札もサーバーの知らせで同じ並びになる。
+ * タブのまとまり（自分で作ったグループ）のチップをドラッグして、グループの並びを入れ替える（同じプロジェクトの中だけ）。
+ * 並びは DB のグループの並び（position）をそのまま変えるので、サイドバー・全プロジェクトのボードのグループの列・ほかのパネルのチップもサーバーの知らせで同じ並びになる。
  * 並べ替えの線・薄くする見た目は、サイドバーのグループの並べ替えと同じ（kit/drag の useReorder。上から下へは相手の後ろ・下から上へは前）
  */
 export function useClusterReorder(clusters: TabCluster[] | null) {
@@ -37,7 +37,7 @@ export function useClusterReorder(clusters: TabCluster[] | null) {
     },
   });
   return {
-    /** 札（TabClusterHead）に付ける、つかむところ（自分で作ったグループだけ） */
+    /** チップ（TabClusterHead）に付ける、つかむところ（自分で作ったグループだけ） */
     handle: (c: TabCluster) => {
       const handle = isCustomGroup(c) ? reorder.handle(c.group.id) : undefined;
       return handle && { draggable: true, ...handle };

@@ -4,7 +4,7 @@ import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 
 /**
  * 「アーカイブ済みのチャットを表示」（storage.settings.showArchived。パネルのチャットのタブだけの設定で、サイドバーの「アーカイブ」とは別。初めは隠す）。
- * パネルのタブの列の「表示」のメニュー・タブの右クリックの「タブの表示 ›」と、まとまりの札の右クリックに置く
+ * パネルのタブの列の「表示」のメニュー・タブの右クリックの「タブの表示 ›」と、まとまりのチップの右クリックに置く
  */
 export function ArchivedChatsItem() {
   const [archived, setArchived] = useSetting(storage.settings.showArchived);

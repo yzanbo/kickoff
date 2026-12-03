@@ -157,7 +157,7 @@ export function ChatComposerArea({
         providerChip={<ProviderSwitchChip chat={chat} busy={busy} />}
         placeholder={send.placeholder}
         send={composerSend}
-        // 入力欄に入れた子チャットからの依頼の出どころの札（送ると発言の札になる）。その下に定型文の帯（差し込み）
+        // 入力欄に入れた子チャットからの依頼の出どころのチップ（送ると発言のチップになる）。その下に定型文の帯（差し込み）
         header={<ComposerHandBackChip chatId={chat.id} />}
         voiceMode={{ replies, send: sendSnippet, chatId: chat.id }}
         history={prompts.recalls}

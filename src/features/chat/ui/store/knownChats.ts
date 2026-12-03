@@ -236,7 +236,7 @@ export function knownDescendants(id: number, { archived = false }: { archived?: 
 /** 読み込んだ一覧にある子孫（子・孫…）の数。アーカイブ・削除の確かめの文に使う */
 export const knownDescendantCount = (id: number, options: { archived?: boolean } = {}): number => knownDescendants(id, options).length;
 
-/** 子チャットを親ごとに（サイドバーの親の行の開閉・数、チャットの画面の札。archived: アーカイブ済みも含める） */
+/** 子チャットを親ごとに（サイドバーの親の行の開閉・数、チャットの画面のチップ。archived: アーカイブ済みも含める） */
 export function useChildChats({ archived = false }: { archived?: boolean } = {}): ReadonlyMap<number, Chat[]> {
   useStoreStatus(activeChats);
   useStoreStatus(archivedChats, { active: archived });

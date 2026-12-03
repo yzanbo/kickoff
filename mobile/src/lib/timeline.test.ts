@@ -80,7 +80,7 @@ test("mergeEvents・applyEventToLog: 同じ ID は置き換えて順に並べ、
   assert.deepEqual(rewound.map((e) => e.id), [1, 2]);
 });
 
-test("toolText: スマホのツールの行もデスクトップと同じ表（名前の札と入力の 1 行）", () => {
+test("toolText: スマホのツールの行もデスクトップと同じ表（ツールの名前と入力の 1 行）", () => {
   assert.equal(toolText.describeToolInput("Edit", { file_path: "/x.ts", old_string: "a" }), "/x.ts");
   assert.equal(toolText.toolLabel("mcp__kickoff_chat__get_user_view"), "画面を見る");
 });

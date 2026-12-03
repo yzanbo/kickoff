@@ -67,7 +67,7 @@ test("insertIndexAt: タブの真ん中より左なら、そのタブの前", ()
 });
 
 test("insertSlotAt: まとまりの境目では、次の枠に入る前なら前のまとまりの最後の後ろ・枠に入れば次のまとまりの最初の前", () => {
-  // まとまり 0（枠 0〜200）にタブ 2 つ、まとまり 1（枠 210〜。頭の札 210〜250）にタブ 1 つ
+  // まとまり 0（枠 0〜200）にタブ 2 つ、まとまり 1（枠 210〜。頭のチップ 210〜250）にタブ 1 つ
   const tabs = [
     { left: 0, width: 100, group: 0, groupLeft: 0 },
     { left: 100, width: 100, group: 0, groupLeft: 0 },
@@ -78,7 +78,7 @@ test("insertSlotAt: まとまりの境目では、次の枠に入る前なら前
   // 前のまとまりの最後のタブの右半分・枠の間 → 前のまとまりの最後の後ろ
   assert.deepEqual(insertSlotAt(160, tabs), { index: 2, after: true });
   assert.deepEqual(insertSlotAt(205, tabs), { index: 2, after: true });
-  // 次の枠（頭の札）に入った → 次のまとまりの最初の前
+  // 次の枠（頭のチップ）に入った → 次のまとまりの最初の前
   assert.deepEqual(insertSlotAt(230, tabs), { index: 2, after: false });
   // いちばん後ろ・いちばん前は印の付け方が決まっているので after にしない
   assert.deepEqual(insertSlotAt(330, tabs), { index: 3, after: false });

@@ -1,16 +1,16 @@
-// 添付の札（AttachmentCard）に出す文の表（種類ごと。純粋関数）: 名前・2 行目・乗せたときの説明・外から来たか
+// 添付のチップ（AttachmentCard）に出す文の表（種類ごと。純粋関数）: 名前・2 行目・乗せたときの説明・外から来たか
 import { ATTACHMENT_SOURCE_LOOKS } from "@shared/attachments/sources";
 import type { Attachment, CaptureAttachment, NoteAttachment } from "@shared/chat/types";
 import { formatBytes } from "@shared/foundation/text/bytes";
 import { baseName } from "@/foundation/ui/lib/format";
 
-/** 札に出す添付（保存した添付か、アップロード中のファイル。アップロード中は種類も ID もまだない） */
+/** チップに出す添付（保存した添付か、アップロード中のファイル。アップロード中は種類も ID もまだない） */
 export type ChipAttachment = Attachment | { kind?: undefined; id?: string; name: string; mime: string; size: number };
 
-/** ファイルの札（保存したものかアップロード中のもの） */
+/** ファイルのチップ（保存したものかアップロード中のもの） */
 export type FileChip = { id?: string; name: string; mime: string; size: number };
 
-/** 札の文（clock は時刻の書き方。uploading はアップロード中のファイル） */
+/** チップの文（clock は時刻の書き方。uploading はアップロード中のファイル） */
 export interface CardContext {
   clock: (iso: string) => string;
   uploading?: boolean;
@@ -29,13 +29,13 @@ export function fileKindLabel(name: string): string | null {
   return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toUpperCase() : null;
 }
 
-/** ノートの札の 2 行目（「ノート · 開発履歴 · 今日 13:48」。入ったフォルダがあれば添える） */
+/** ノートのチップの 2 行目（「ノート · 開発履歴 · 今日 13:48」。入ったフォルダがあれば添える） */
 export function noteSubline(note: string, takenAt: string, clock: (iso: string) => string): string {
   const folder = note.includes("/") ? note.slice(0, note.lastIndexOf("/")) : "";
   return ["ノート", folder, clock(takenAt)].filter(Boolean).join(" · ");
 }
 
-/** 「AI に渡す」で取ったものの札の 2 行目（出どころの種類と取った時刻、伏せた・切ったときはその印） */
+/** 「AI に渡す」で取ったもののチップの 2 行目（出どころの種類と取った時刻、伏せた・切ったときはその印） */
 export function captureSubline(a: CaptureAttachment, clock: (iso: string) => string): string {
   const marks = [...(a.redacted > 0 ? [`鍵 ${a.redacted} か所を伏せた`] : []), ...(a.truncated ? ["頭と終わりだけ"] : [])];
   return [`${ATTACHMENT_SOURCE_LOOKS[a.source.type].label}`, `${clock(a.taken_at)} に取得`, ...marks].join(" · ");
@@ -50,7 +50,7 @@ export function captureTitle(a: CaptureAttachment, clock: (iso: string) => strin
   return lines.join("\n");
 }
 
-/** 種類ごとの札の文 */
+/** 種類ごとのチップの文 */
 export const ATTACHMENT_CARDS = {
   file: (a: FileChip, ctx: CardContext): CardText => ({
     name: a.name,
@@ -72,7 +72,7 @@ export const ATTACHMENT_CARDS = {
   }),
 };
 
-/** 添付の札の文（種類で表を引く） */
+/** 添付のチップの文（種類で表を引く） */
 export function attachmentCardOf(a: ChipAttachment, ctx: CardContext): CardText {
   if (a.kind === "note") return ATTACHMENT_CARDS.note(a, ctx);
   if (a.kind === "capture") return ATTACHMENT_CARDS.capture(a, ctx);

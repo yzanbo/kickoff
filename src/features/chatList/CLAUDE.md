@@ -12,7 +12,7 @@
 | `ui/chatLayout.ts`・`chatOrder.ts`・`manualOrder.ts` | まとめ方と並び順（`useChatLayout`・`useChatOrder`）・手動の並び |
 | `ui/chatGrouping.ts` | まとめ方の選択肢（要対応・太字の決まりは `@shared/chat/state.ts` の `needsAttention`・`showsBold`） |
 | `ui/selection/`・`NamedViewTabs.tsx` | 複数選択・ビューのタブ（サイドバー・ボード） |
-| `ui/StateCornerCounts`・`StateChatsPopover`・`StateChip`・`StateStats` | 角の数・状態ごとの一覧・札・見出しの数（拡張点 `projectHeaderStats`） |
+| `ui/StateCornerCounts`・`StateChatsPopover`・`StateChip`・`StateStats` | 角の数・状態ごとの一覧・バッジ・見出しの数（拡張点 `projectHeaderStats`） |
 | `ui/ChatRowFace.tsx`・`chatItemProps.ts` | 行の中身（チャット・下書き）・行とカードの同じ操作 |
 | `ui/activeChats/` | ⌘⇧A（中身は純粋な `activeChatGroups`。下書きと開き方は chatPanel の `ActiveChatsDialog` が渡す） |
 | `ui/stateChatsGrouping.ts`・`StateChatsGroupingControls` | 状態ごとの一覧と ⌘⇧A のまとめ方（1 つの設定） |
@@ -23,7 +23,7 @@
 
 - まとまりのキーはプロジェクトを根にした道のりの形（`p3/g5/status:read`）。開閉の記憶・React の key・タブのまとまりにそのまま使う。
 - 状態ごとの数は `@shared/chat/stateCounts.ts` の `stateCounts` だけで数える（`bucketChats` の `counts`・`chatsByState` も）。
-- 状態の札の印はサイドバーの行と同じ `StatusSlot`（`bucketMark`）。
+- 状態のバッジの印はサイドバーの行と同じ `StatusSlot`（`bucketMark`）。
 - 開閉は `ui:fold` 1 つに `<場所>:<キー>` で覚え、`@/foundation/ui/hooks/useFold.ts` を通す。
 - まとめ方の選択肢と文言はサイドバーとタブの列で共通（`CHAT_GROUPINGS`）、覚えるのは別々。まとめ方・並び順はすべてのプロジェクトに効く 1 つの設定。
 - 手動の並びはプロジェクトの中の 1 本（`Chat.position`）。どの並び順でも落とすと見えている並びのまま保存し、手動に切り替える。
@@ -37,7 +37,7 @@
 - 範囲の選択・↑↓・ドラッグは先に `ensureAllRows` で残りを描く。
 - 色は画面に出ているまとまりでなく、なりうるものすべてから決める（`projectBucketHues`）。
 - `useFolds` の開閉は購読した snapshot から読む（保存先を直接読むと React Compiler が描画を使い回す）。
-- アーカイブ済みを出すかは、サイドバー・タブの列・ボードで別の設定（つなげない）。
+- アーカイブ済みを出すかは、サイドバー・タブの列・ボードで別の設定。
 - 作業中のチャット（子孫も）は、ほかのプロジェクトへの移動・アーカイブの落とし先に落とせない（`busyBlockReason`）。
 - ドラッグの種類は `drag.ts`。グループへ落とすのは `useGroupDrop`（`classifyDrop` の種類で表を引く）。受けないものは外へ渡す。
 - テスト: `ui/**/*.test.ts`。

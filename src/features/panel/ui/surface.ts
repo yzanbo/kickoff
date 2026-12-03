@@ -1,4 +1,4 @@
-// 欄の口: 欄ごとの決まり（入れる種類・Esc・ボタン・札・空になったとき）を 1 つの項目にまとめ、拡張点 panelSurfaces で受ける。
+// 欄の口: 欄ごとの決まり（入れる種類・Esc・ボタン・バッジ・空になったとき）を 1 つの項目にまとめ、拡張点 panelSurfaces で受ける。
 // 状態は panelKey(欄, 範囲) の住所ごとに店が覚える
 import "./surface.css";
 import type { LucideIcon } from "lucide-react";
@@ -137,7 +137,7 @@ export interface SurfaceSpec<E = unknown> {
   EmptyHint?: ComponentType<{ panel: PanelController; pane: PaneLeaf; hint: string | undefined }>;
   /** 新しいチャットのタブを送ってチャットができたとき（タブはできたチャットのタブに置き換えたあと） */
   onChatCreated?(chat: { id: number; project_id: number }): void;
-  /** false: タブの種類の札（「ノート」「サブ」「子」）を付けない（1 つの種類しか並ばない欄） */
+  /** false: タブの種類のバッジ（「ノート」「サブ」「子」）を付けない（1 つの種類しか並ばない欄） */
   kindBadges?: false;
   /** タブの列を隠せる欄か（チャットのパネル。設定の chatTabRowHidden で隠す。隠すとタブの列の道具も出ない） */
   hideableTabs?: boolean;

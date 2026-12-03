@@ -6,7 +6,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 
 /**
  * 承認・質問のカードで答えた内容の吹き出し（「質問への回答」・「拒否の理由」で共通）: 自分の発言と同じ吹き出しで右に出し、
- * 上に札（icon と label）を添えて、ふつうの指示と見分けられるようにする。下に答えた時刻。
+ * 上にバッジ（icon と label）を添えて、ふつうの指示と見分けられるようにする。下に答えた時刻。
  * quoteText: 選ばずに右クリックしたときに丸ごと「チャットに追加」・コピーする文（useQuoteMenu。quoteNoun はその呼び名）
  */
 export function AnswerBubble({

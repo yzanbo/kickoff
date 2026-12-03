@@ -26,7 +26,7 @@ test("visibleHandOffTargets: 渡すものが隠す渡し先は出さない", () 
   assert.deepEqual(visibleHandOffTargets(targets, { ...item, hide: ["new", "child"] }, at(makeChat(1))).map((t) => t.id), ["this", "other"]);
 });
 
-test("visibleHandOffTargets: パスの渡し先は item.path があるときだけ・一言も札もなければパスの渡し先だけ", () => {
+test("visibleHandOffTargets: パスの渡し先は item.path があるときだけ・一言もチップもなければパスの渡し先だけ", () => {
   const withPath = [...targets, target("thisPath", true, { hands: "path" })];
   assert.deepEqual(visibleHandOffTargets(withPath, item, at(makeChat(1))).map((t) => t.id), ["new", "this", "child", "other"]);
   assert.deepEqual(visibleHandOffTargets(withPath, { ...item, path: "/r/a.ts" }, at(makeChat(1))).map((t) => t.id), ["new", "this", "child", "other", "thisPath"]);

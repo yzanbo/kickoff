@@ -14,7 +14,7 @@ function RemoteMark({ remote }: { remote: BadgeRemote }) {
   return remote.github ? <GitHubMark size={11} /> : <Cloud size={11} aria-hidden />;
 }
 
-/** 札の右クリックで、そのブランチ・タグのメニューを開く */
+/** チップの右クリックで、そのブランチ・タグのメニューを開く */
 function menuHandler(onMenu: OnMenu | undefined, target: RefTarget) {
   return (
     onMenu &&
@@ -26,10 +26,10 @@ function menuHandler(onMenu: OnMenu | undefined, target: RefTarget) {
 }
 
 /**
- * ブランチ・タグの札（その行の線の色で塗る。いまのブランチは ✓ と濃い色、タグはタグのマーク）。
+ * ブランチ・タグのチップ（その行の線の色で塗る。いまのブランチは ✓ と濃い色、タグはタグのマーク）。
  * リモートのブランチには remote のマーク（GitHub なら GitHub のマーク、ほかは雲）を付ける。
- * 手元のブランチと同じコミットにあるリモートのブランチは、名前を省いたマークだけの札にして手元の札の前にくっつける
- * （手元とリモートを別々の札で見せ、それぞれ右クリックでそのブランチのメニュー）
+ * 手元のブランチと同じコミットにあるリモートのブランチは、名前を省いたマークだけのチップにして手元のチップの前にくっつける
+ * （手元とリモートを別々のチップで見せ、それぞれ右クリックでそのブランチのメニュー）
  */
 export function RefBadges({ refs, known, color, onMenu }: { refs: string[]; known: GitRefs | undefined; color: string; onMenu?: OnMenu }) {
   const style = { "--ref-color": color } as CSSProperties;

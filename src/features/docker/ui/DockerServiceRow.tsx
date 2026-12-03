@@ -28,7 +28,7 @@ function useOpenShell(projectId: number, compose: DockerCompose) {
 
 /**
  * サービスの行（印・名前・イメージ・様子・Mac に出すポート・操作）。操作はいつもボタンで出し、同じものを右クリックにも入れる。
- * 札付きのサービスは動いていなければ薄く。使い捨てのコンテナは行の下に畳んで出す
+ * profile 付きのサービスは動いていなければ薄く。使い捨てのコンテナは行の下に畳んで出す
  */
 export function DockerServiceRow({
   projectId,
@@ -94,7 +94,7 @@ export function DockerServiceRow({
             {primary.label}
           </button>
           {s.running > 0 && <IconButton icon={RotateCcw} label="再起動" disabled={spec("restart")?.disabled} onClick={() => perform("restart")} />}
-          <IconButton icon={ScrollText} label="ログ（一覧の下に、このサービスの札で）" title={s.containers.length ? undefined : "ログ（まだ起動していません。起動したら流れ始めます）"} onClick={() => perform("logs")} />
+          <IconButton icon={ScrollText} label="ログ（一覧の下に、このサービスのチップで）" title={s.containers.length ? undefined : "ログ（まだ起動していません。起動したら流れ始めます）"} onClick={() => perform("logs")} />
           {shellTarget && <IconButton icon={SquareTerminal} label="シェル（下のパネルのターミナル）" onClick={() => perform("shell")} />}
           {s.db_kind && (
             <IconButton icon={Database} label="DB で開く" title={spec("db")?.title ?? "DB で開く（ツールパネルの DB クライアント）"} disabled={spec("db")?.disabled} onClick={() => perform("db")} />

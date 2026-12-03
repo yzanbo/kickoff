@@ -19,7 +19,7 @@ export const sidebarOrder = (projects: readonly Project[], lastActive?: (p: Proj
 };
 
 /**
- * 新しいチャットの作成先を選び直す札の選択肢: 共通を先頭に、アーカイブしていない利用者のプロジェクト（サイドバーの並び）。
+ * 新しいチャットの作成先を選び直すチップの選択肢: 共通を先頭に、アーカイブしていない利用者のプロジェクト（サイドバーの並び）。
  * いまの作成先がその中になければ（アーカイブしたプロジェクトで始めた下書き）いちばん下に足す（チェックを付けて見せるため）。値は ID の文字
  */
 export function chatTargetChoices(projects: readonly Project[], current: number): { values: string[]; labels: Record<string, string> } {

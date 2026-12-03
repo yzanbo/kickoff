@@ -26,7 +26,7 @@ function htmlRootOf(range: Range): Element | null {
  * - リンクを押す: このリポジトリの issue・PR（「#12」など）なら Kickoff の中で開く（selectItem。いま見ている GitHub の画面・右の欄・全 GitHub の右で、
  *   そのものに切り替える）。ほかは外のブラウザ。⌘・Shift などを押しながらなら、このリポジトリのものも外のブラウザ（GitHub で見たいとき）
  * - 文を選んで右クリック: 「このチャットに追加」（右の欄ではその欄のチャット）・「ほかのチャットに追加 ▸」（最近動いたチャットから選ぶ。画面は移らない）で、
- *   どの issue・PR の文かを添えた引用を入力欄の後ろに足す（札にはしない。チャットは結び付けない）。コピーも。文を選んでいなければ何もしない
+ *   どの issue・PR の文かを添えた引用を入力欄の後ろに足す（チップにはしない。チャットは結び付けない）。コピーも。文を選んでいなければ何もしない
  */
 export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail, selectItem: (ref: GitHubItemRef) => void) {
   const menu = useContextMenu<Picked>();

@@ -7,7 +7,7 @@ type TextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" |
 
 /**
  * 承認・質問のカードで答えを書く欄（質問の「その他」・拒否の理由で共通）: チャット欄と同じく書いた分だけ伸びる複数行の欄と、
- * 添付（📎・貼り付け・ドラッグ＆ドロップ）の札、マイク。キーと音声は呼ぶ側の useMessageField、添付は useDraftFiles を渡す。
+ * 添付（📎・貼り付け・ドラッグ＆ドロップ）のチップ、マイク。キーと音声は呼ぶ側の useMessageField、添付は useDraftFiles を渡す。
  * onAttach: 添付を足し始めたとき（貼り付け・📎。質問の「その他」は、そこで「その他」を選ぶ）
  */
 export function ReplyField({

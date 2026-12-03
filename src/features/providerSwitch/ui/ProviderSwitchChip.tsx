@@ -24,7 +24,7 @@ async function switchWithConfirmation(chatId: number, target: SwitchableProvider
   if (result.warning) await alert("AI を切り替えました", result.warning);
 }
 
-/** 札が見るチャットの欄（chat の Chat の型を読まず、要る欄だけを受ける） */
+/** チップが見るチャットの欄（chat の Chat の型を読まず、要る欄だけを受ける） */
 interface ProviderSwitchChipChat {
   id: number;
   provider: ProviderId;
@@ -34,8 +34,8 @@ interface ProviderSwitchChipChat {
 const isSwitchable = (id: ProviderId): id is SwitchableProvider => (SWITCHABLE_PROVIDERS as readonly ProviderId[]).includes(id);
 
 /**
- * 札のメニュー（純粋）: 替えられる AI の名前と、選べない理由（いまの AI は選べる）、押せない理由（アーカイブ済み・作業中・切り替え中。押せるなら null）。
- * いまの AI が替えられない AI なら null（押せない札だけ出す）
+ * チップのメニュー（純粋）: 替えられる AI の名前と、選べない理由（いまの AI は選べる）、押せない理由（アーカイブ済み・作業中・切り替え中。押せるなら null）。
+ * いまの AI が替えられない AI なら null（押せないチップだけ出す）
  */
 export function providerSwitchMenu(chat: ProviderSwitchChipChat, statuses: readonly ProviderStatus[] | undefined, state: { busy: boolean; switching: boolean }) {
   if (!isSwitchable(chat.provider)) return null;
@@ -49,7 +49,7 @@ export function providerSwitchMenu(chat: ProviderSwitchChipChat, statuses: reado
   return { value: chat.provider, labels, disabled, inactive };
 }
 
-/** チャット欄（下の行のモデルの左）の AI の札。切り替えられる AI（表の "switch"）どうしは確認してから切り替える */
+/** チャット欄（下の行のモデルの左）の AI のチップ。切り替えられる AI（表の "switch"）どうしは確認してから切り替える */
 export function ProviderSwitchChip({ chat, busy }: { chat: ProviderSwitchChipChat; busy: boolean }) {
   const provider = chat.provider;
   const statuses = useProviders().data;
