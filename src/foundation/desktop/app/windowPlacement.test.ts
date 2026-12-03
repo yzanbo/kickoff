@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { centerIn, clampInto, fitRect, fitSize, placeIn } from "./windowPlacement";
+import { centerIn, clampInto, displayAreaFor, fitRect, fitSize, placeIn } from "./windowPlacement";
 
 /** MacBook の画面ほど（メニューバー 25px と下の Dock を除いた作業領域） */
 const laptop = { x: 0, y: 25, width: 1440, height: 805 };
@@ -51,4 +51,22 @@ test("位置があれば、真ん中に寄せずにその位置から収める",
 
 test("小数の位置と大きさは整数に丸める（Electron は整数しか受けない）", () => {
   assert.deepEqual(fitRect({ x: 10.4, y: 30.6, width: 500.5, height: 400.2 }, laptop, min), { x: 10, y: 31, width: 501, height: 400 });
+});
+
+test("覚えた位置の画面は、いちばん重なる画面を選ぶ（2 つにまたがるときは広く重なるほう）", () => {
+  assert.equal(displayAreaFor({ x: 100, y: 100, width: 800, height: 600 }, [leftMonitor, laptop]), laptop);
+  assert.equal(displayAreaFor({ x: -1000, y: 100, width: 800, height: 600 }, [leftMonitor, laptop]), leftMonitor);
+  assert.equal(displayAreaFor({ x: -300, y: 100, width: 800, height: 600 }, [leftMonitor, laptop]), laptop);
+});
+
+test("どの画面にも重ならなければ（外付けの画面を外した）、いちばん近い画面を選んで収める", () => {
+  const onRemovedMonitor = { x: 1800, y: 200, width: 1200, height: 820 };
+  const area = displayAreaFor(onRemovedMonitor, [laptop]);
+  assert.equal(area, laptop);
+  assert.deepEqual(placeIn(onRemovedMonitor, laptop, min), { x: 240, y: 25, width: 1200, height: 805 });
+  assert.equal(displayAreaFor({ x: -2600, y: 50, width: 400, height: 300 }, [laptop, leftMonitor]), leftMonitor);
+});
+
+test("画面がなければ選ばない", () => {
+  assert.equal(displayAreaFor({ x: 0, y: 0, width: 100, height: 100 }, []), undefined);
 });

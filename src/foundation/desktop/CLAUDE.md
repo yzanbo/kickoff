@@ -4,7 +4,7 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 
 ## 口の一覧
 - `parts.ts`（`DesktopPart`。土台は `foundationPart.ts`、機能は各機能の `desktop/index.ts`。app が `mergeParts` で並べる）
-- `app/`: 窓 `window.ts`・別ウィンドウ `popouts.ts`（`POPOUT_KINDS`）・置き方 `windowPlacement.ts`・終了 `shutdown.ts`・コアのプロセス `coreProcess.ts`（様子は `coreState.ts`）・子の Electron `childApps.ts`・外のアプリ `externalApps.ts`・窓の守り `windowGuard.ts`・眠らせない `keepAwakeRules.ts`・鍵 `secretCipher.ts`・許可 `mediaPermission.ts`・起動の記録 `startupLog.ts`・`bootRecorder.ts`・詰まり `stalls.ts`・通知 `notifications.ts`・`hangWatch.ts`
+- `app/`: 窓 `window.ts`・別ウィンドウ `popouts.ts`（`POPOUT_KINDS`）・窓の位置 `windowBounds.ts`・終了 `shutdown.ts`・コアのプロセス `coreProcess.ts`（様子は `coreState.ts`）・子の Electron `childApps.ts`・外のアプリ `externalApps.ts`・窓の守り `windowGuard.ts`・眠らせない `keepAwakeRules.ts`・鍵 `secretCipher.ts`・許可 `mediaPermission.ts`・起動の記録 `startupLog.ts`・`bootRecorder.ts`・詰まり `stalls.ts`・通知 `notifications.ts`・`hangWatch.ts`
 - Dock とメニューバー: アイコン `app/dockIcon.ts`・出し入れ `app/dockPresence.ts`・メニューバー `app/statusTray.ts`（補助コマンドと 1 行 1 JSON）
 - `ipc/`: 登録 `register.ts`・引数の zod `args.ts`。表は土台の `FOUNDATION_IPC` と機能の `@shared/<機能>/ipc.ts`（並べるのは `@/app/shared/ipc.ts`）
 - `platform/`（`hostPlatform`・`desktopPlatform`）・`terminal/`・埋め込み・出どころの判定 `urls.ts`
@@ -28,7 +28,7 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 - 子の Electron のアプリはメインプロセスにだけ SIGTERM（シェルを先に止めると開発版の localStorage が消える）。
 - コアが落ちたら残った子を止めてから作り直す（古い子が書いている間に再開すると食い違う。`leftovers.ts`）。
 - RPC の形は `@/foundation/core/host/protocol.ts`（機能の分は `@/app/core/hostRemote.ts` が declare module で足す。時間の上限 `RPC_TIMEOUTS`）。HTTP・SSE・WebSocket は画面からコアへ直接。
-- 別ウィンドウは開く画面の作業領域に収める。メインの最小は 721×480（4 分割に収め、幅 720px 以下のスマホ向けの縦 1 列にしない）。
+- 窓の位置と大きさは userData の `window-bounds.json` に覚え、開く画面の作業領域に収める。メインの最小は 721×480（4 分割に収め、スマホ向けの縦 1 列にしない）。
 - コンパイルキャッシュは `~/Library/Caches` に置かない（AI の砂場が書ける）。
 - `statusTray` の補助コマンドは標準入力が閉じたら終わり、落ちたら `restartDelay` で起こし直す。
 - 作ったばかりの窓は IPC の知らせを落とす。開かせるものは `app/openRequest.ts` が持ち、画面が `useOpenRequest` で引く。

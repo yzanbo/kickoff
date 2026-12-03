@@ -2,14 +2,14 @@ import { BrowserWindow, screen, type Rectangle } from "electron";
 import type { IpcArgs, IpcGroup, IpcMethodOf, IpcSpec } from "@shared/foundation/ipc";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { createAppWindow, mainWindow, showMainWindow } from "./window";
+import { screenAreaFor, snapshotOf, windowBounds } from "./windowBounds";
+import { rememberBounds } from "./windowBoundsStore";
 import { fitRect, fitSize, placeIn, type Placement } from "./windowPlacement";
 
 // 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャットと左のサイドバーを、メインのウィンドウの外に出して見る。2 枚目の画面に置くなど）
 
 /** 開いている別ウィンドウ（画面の route ごとに 1 つ。同じものを開こうとしたら前に出す） */
 const popouts = new Map<string, BrowserWindow>();
-/** 最後に閉じた（動かした）別ウィンドウの位置と大きさ（次に開くとき、少しずらして同じ大きさで開く。アプリを閉じるまで覚える） */
-let lastBounds: Rectangle | undefined;
 /** 別ウィンドウの種類ごとの違い（書いていない種類は、いつもの大きさ・webview なし・閉じ方を聞かない） */
 interface PopoutLook {
   /**
@@ -38,7 +38,6 @@ const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   browser: { webview: true },
 };
 const lookOf = (route: string): PopoutLook => POPOUT_KINDS[route.slice("/popout/".length).split("?")[0]] ?? {};
-const paneBounds = new Map<string, Rectangle>();
 /** 閉じ方を聞かずに閉じてよい別ウィンドウ（closeSelf で閉じるもの） */
 const closingQuietly = new WeakSet<BrowserWindow>();
 
@@ -96,13 +95,13 @@ function dropOrigin(route: string, tab: { x: number; y: number }, titleBar: numb
 }
 
 /**
- * 別ウィンドウを開く画面の作業領域。離した所があればその画面、位置があればいちばん重なる画面、どちらもなければ開いた窓のある画面
- * （Electron が位置なしで開くときに選ぶ、前にある窓の画面と同じ。開いた窓がなければポインタのある画面）
+ * 別ウィンドウを開く画面の作業領域。離した所があればその画面、位置があればいちばん重なる画面（どこにも重ならなければいちばん近い画面）、
+ * どちらもなければ開いた窓のある画面（Electron が位置なしで開くときに選ぶ、前にある窓の画面と同じ。開いた窓がなければポインタのある画面）
  */
-function areaFor(placement: Placement, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null): Rectangle {
+function openingArea(placement: Placement, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null): Rectangle {
   if (dropAt) return screen.getDisplayNearestPoint({ x: Math.round(dropAt.x), y: Math.round(dropAt.y) }).workArea;
   const { x, y, width, height } = placement;
-  if (x !== undefined && y !== undefined) return screen.getDisplayMatching({ x, y, width, height }).workArea;
+  if (x !== undefined && y !== undefined) return screenAreaFor({ x, y, width, height });
   if (opener && !opener.isDestroyed()) return screen.getDisplayMatching(opener.getBounds()).workArea;
   return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
 }
@@ -135,14 +134,16 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   }
   const look = lookOf(route);
   const pane = look.pane;
+  // 覚えた位置と大きさ（再起動しても残る。windowBounds.ts）。欄は欄ごとに同じ所へ、ほかは最後に閉じた（動かした）ものから少しずらして同じ大きさで開く
+  const remembered = pane ? windowBounds().pane(route) : windowBounds().popout();
   const usual: Placement = pane
-    ? (paneBounds.get(route) ?? { width: pane.width, height: pane.height })
-    : lastBounds
-      ? { x: lastBounds.x + 24, y: lastBounds.y + 24, width: lastBounds.width, height: lastBounds.height }
+    ? (remembered ?? { width: pane.width, height: pane.height })
+    : remembered
+      ? { x: remembered.x + 24, y: remembered.y + 24, width: remembered.width, height: remembered.height }
       : { width: 920, height: 820 };
   const min = { width: pane?.minWidth ?? 420, height: 320 };
   // 開く画面の作業領域に収める（大きさが入らなければ縮め、はみ出す分はずらす。覚えた位置から 24px ずらして画面の外へ出たときも）
-  const area = areaFor(usual, dropAt, opener);
+  const area = openingArea(usual, dropAt, opener);
   const size = fitSize(usual, area, min);
   // タブをウィンドウの外へドラッグして離したときは、離した所にウィンドウの上の端が来るように置く（Chrome のタブと同じ。大きさはいつもの大きさ）
   // 枠の上の帯の高さは、作ってから中身の位置と比べて決める（作るときは帯の分をずらさずに置き、作ってから置き直す）
@@ -158,14 +159,19 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   const url = new URL(appUrl);
   url.hash = route;
   void win.loadURL(url.toString());
+  // 動かした・大きさを変えたら覚え（書くのは止まってからまとめて）、閉じるときは書き切る（最小化で閉じる子チャットは close が来ないので、動かしたときの分が残る）
   const remember = () => {
     if (win.isDestroyed()) return;
-    if (pane) paneBounds.set(route, win.getBounds());
-    else lastBounds = win.getBounds();
+    const store = windowBounds();
+    if (pane) store.setPane(route, rememberBounds(store.pane(route), snapshotOf(win)));
+    else store.setPopout(rememberBounds(store.popout(), snapshotOf(win)));
   };
   win.on("moved", remember);
   win.on("resized", remember);
-  win.on("close", remember);
+  win.on("close", () => {
+    remember();
+    windowBounds().flush();
+  });
   win.on("closed", () => {
     if (popouts.get(route) === win) popouts.delete(route);
     announcePopouts();

@@ -1,4 +1,4 @@
-// 窓を置く位置と大きさの計算（Electron に依らないのでテストできる。画面の作業領域は popouts.ts が screen から渡す）。
+// 窓を置く位置と大きさの計算（Electron に依らないのでテストできる。画面の作業領域は windowBounds.ts・popouts.ts が screen から渡す）。
 // 作業領域 = 画面からメニューバーと Dock を除いた所（Electron の Display.workArea）。単位はどれも画面の px（Retina でも point）
 
 /** 位置と大きさ（Electron の Rectangle と同じ形） */
@@ -48,4 +48,36 @@ export function centerIn(size: Size, area: Rect, min: Size): Rect {
 export function placeIn(placement: Placement, area: Rect, min: Size): Rect {
   const { x, y, width, height } = placement;
   return x === undefined || y === undefined ? centerIn({ width, height }, area, min) : fitRect({ x, y, width, height }, area, min);
+}
+
+/** 2 つの範囲が重なる面積（重ならなければ 0） */
+const overlapArea = (a: Rect, b: Rect): number =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+
+/** 2 つの範囲の間の距離（重なれば 0） */
+function gap(a: Rect, b: Rect): number {
+  const dx = Math.max(0, b.x - (a.x + a.width), a.x - (b.x + b.width));
+  const dy = Math.max(0, b.y - (a.y + a.height), a.y - (b.y + b.height));
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * 覚えた位置の窓を開く作業領域（areas = つないでいる画面の作業領域）。いちばん重なる画面、どの画面にも重ならなければいちばん近い画面
+ * （外付けの画面を外した・並べ方を変えたときに、画面の外に開かないため。収めるのは placeIn）。画面がなければ undefined
+ */
+export function displayAreaFor(rect: Rect, areas: readonly Rect[]): Rect | undefined {
+  let best: Rect | undefined;
+  let bestOverlap = 0;
+  for (const area of areas) {
+    const overlap = overlapArea(rect, area);
+    if (overlap > bestOverlap) [best, bestOverlap] = [area, overlap];
+  }
+  if (best) return best;
+  let nearest: Rect | undefined;
+  let nearestGap = Infinity;
+  for (const area of areas) {
+    const d = gap(rect, area);
+    if (d < nearestGap) [nearest, nearestGap] = [area, d];
+  }
+  return nearest;
 }
