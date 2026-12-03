@@ -1,6 +1,7 @@
 // 全 Docker の組み立て（純粋な関数）: コンテナの持ち主のプロジェクト（プロジェクトの一覧 buildDockerList と同じ前提）・
 // Mac 全体の数とポート・どのプロジェクトにも入らないコンテナ（Kickoff の外）・その操作のコマンド
 import type { DockerHostPort, DockerOutsideAction, DockerOutsideContainer, DockerProjectCount } from "@shared/docker/types";
+import { DOCKER_OUTSIDE_STARTABLE } from "@shared/docker/types";
 import { Invalid } from "@/foundation/core/errors";
 import { deepestWorkplace } from "@/foundation/core/workplace/worktrees";
 import { toContainer } from "./listing";
@@ -66,11 +67,14 @@ export function buildOverview(containers: readonly RawContainer[], places: reado
 const isLive = (c: Pick<RawContainer, "state">) => c.state === "running" || c.state === "paused" || c.state === "restarting";
 
 /**
- * Kickoff の外のコンテナの操作 → docker の引数の並び（流すのは compose のファイルのないルートのフォルダで）。
+ * Kickoff の外のコンテナの操作 → docker の引数の並び（流すのは compose のファイルのないルートのフォルダで）。起動は止まったものだけ（compose を通さずコンテナを起こす）。
  * 片付けはコンテナだけを消す（名前付きのボリュームのデータは残すので -v を付けない。動いていれば止めてから消す = 強制終了しない）
  */
 export function planOutsideAction(c: Pick<OutsideContainer, "id" | "state">, action: DockerOutsideAction): string[][] {
   switch (action) {
+    case "start":
+      if (!DOCKER_OUTSIDE_STARTABLE.includes(c.state)) throw new Invalid("止まっているコンテナだけ起動できます");
+      return [["start", c.id]];
     case "stop":
       if (!isLive(c)) throw new Invalid("このコンテナは動いていません");
       return [["stop", c.id]];

@@ -245,11 +245,15 @@ export type DockerLogEvent =
   | { type: "error"; message: string };
 
 /** 全 Docker の Kickoff の外のコンテナの操作（ログは別の受け口） */
-export const DOCKER_OUTSIDE_ACTIONS = ["stop", "restart", "remove"] as const;
+export const DOCKER_OUTSIDE_ACTIONS = ["start", "stop", "restart", "remove"] as const;
 export type DockerOutsideAction = (typeof DOCKER_OUTSIDE_ACTIONS)[number];
+
+/** Kickoff の外のコンテナを起動できる様子（止まった・作っただけ。一時停止中は docker start が断り、dead は起動し直せない。コアと画面で同じ決まり） */
+export const DOCKER_OUTSIDE_STARTABLE: readonly DockerContainerState[] = ["exited", "created"];
 
 /** Kickoff の外のコンテナの操作中に出す文 */
 export const DOCKER_OUTSIDE_BUSY_LABELS: Record<DockerOutsideAction, string> = {
+  start: "起動中…",
   stop: "停止中…",
   restart: "再起動中…",
   remove: "片付け中…",

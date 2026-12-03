@@ -78,6 +78,7 @@ export function outsideRemoveMessage(c: Pick<DockerOutsideContainer, "name" | "s
 
 /** 失敗の見出し（行の下に残す） */
 const OUTSIDE_FAILURE_TITLES: Record<DockerOutsideAction, string> = {
+  start: "起動できませんでした",
   stop: "止められませんでした",
   restart: "再起動できませんでした",
   remove: "片付けられませんでした",

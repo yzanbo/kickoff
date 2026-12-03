@@ -67,7 +67,10 @@ test("buildOverview: 動いている数・Mac に出すポート（持ち主つ�
   );
 });
 
-test("planOutsideAction: 止める・再起動はコンテナの ID で。片付けは動いていれば止めてから消し、-v を付けない（名前付きのボリュームは残す）", () => {
+test("planOutsideAction: 起動・止める・再起動はコンテナの ID で。片付けは動いていれば止めてから消し、-v を付けない（名前付きのボリュームは残す）", () => {
+  assert.deepEqual(planOutsideAction({ id: "c1", state: "exited" }, "start"), [["start", "c1"]]);
+  assert.deepEqual(planOutsideAction({ id: "c1", state: "created" }, "start"), [["start", "c1"]]);
+  for (const state of ["running", "paused", "restarting", "dead"] as const) assert.throws(() => planOutsideAction({ id: "c1", state }, "start"), /止まっているコンテナだけ/);
   assert.deepEqual(planOutsideAction({ id: "c1", state: "running" }, "stop"), [["stop", "c1"]]);
   assert.deepEqual(planOutsideAction({ id: "c1", state: "paused" }, "stop"), [["stop", "c1"]]);
   assert.deepEqual(planOutsideAction({ id: "c1", state: "running" }, "restart"), [["restart", "c1"]]);

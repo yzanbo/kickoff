@@ -41,6 +41,8 @@ export function AllDockerOutsideRow({ container: c, logsOpen, act, onLogs }: { c
   const origin = outsideOrigin(c);
   const mark = outsideMark(c);
   const live = c.state === "running" || c.state === "paused" || c.state === "restarting";
+  // 行の主な操作（動いていれば停止、ほかは起動。押せる条件と理由は操作の表）
+  const primary: OutsideActionId = live ? "stop" : "start";
 
   return (
     <div className={cx("all-docker-outside", logsOpen && "is-logs-open")}>
@@ -60,11 +62,9 @@ export function AllDockerOutsideRow({ container: c, logsOpen, act, onLogs }: { c
           {c.operation ? (
             <span className="all-docker-outside-busy small">{DOCKER_OUTSIDE_BUSY_LABELS[c.operation.action]}</span>
           ) : (
-            live && (
-              <button type="button" className="btn" data-size="sm" disabled={spec("stop")?.disabled} onClick={() => void perform("stop")}>
-                停止
-              </button>
-            )
+            <button type="button" className="btn" data-size="sm" disabled={spec(primary)?.disabled} title={spec(primary)?.title} onClick={() => void perform(primary)}>
+              {spec(primary)?.label}
+            </button>
           )}
           {c.state === "running" && <IconButton icon={RotateCcw} label="再起動" disabled={spec("restart")?.disabled} onClick={() => void perform("restart")} />}
           <IconButton icon={ScrollText} label="ログ（右に出す）" active={logsOpen} onClick={() => void perform("logs")} />

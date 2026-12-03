@@ -768,7 +768,7 @@
 | DB-053 | DB のサービスを DB で開く | docker | M |
 | DB-054 | ほかの作業場所の Docker を止める前に聞く | docker | T:dockerGuard |
 | DB-066 | 全 Docker に Mac 全体とプロジェクトの compose を並べる | docker | T:routes.allDocker,allDockerModel |
-| DB-067 | Kickoff の外のコンテナを止める・片付ける | docker | T:overview,routes.allDocker |
+| DB-067 | Kickoff の外のコンテナを起動・停止・片付ける | docker | T:overview,routes.allDocker |
 | DB-055 | ログを時刻順にまとめて見る | docker | T:docker/routes |
 | DB-056 | ログを絞る・探す | docker | M |
 | DB-057 | ログを AI に渡す | docker | M |

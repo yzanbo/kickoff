@@ -28,7 +28,7 @@ function withContainers(s: S, extra: FakeDockerRule[] = []) {
 }
 
 const overview = async (s: S): Promise<DockerOverview> => (await s.api("GET /api/docker", {})).body;
-const act = (s: S, action: "stop" | "restart" | "remove" | "dismiss", container = OUT) => s.api("POST /api/docker/actions", { body: { action, container } });
+const act = (s: S, action: "start" | "stop" | "restart" | "remove" | "dismiss", container = OUT) => s.api("POST /api/docker/actions", { body: { action, container } });
 /** 外のコンテナに動いている操作がなくなるまで待つ */
 const untilIdle = (s: S) => until(async () => (await overview(s)).outside.every((c) => c.operation === null));
 /** 操作で流したコマンド（読みの version・context・ps を除く） */
@@ -100,6 +100,19 @@ test("全 Docker: 外のコンテナの停止・片付けはコンテナの ID �
   assert.equal((await act(s, "remove")).status, 202);
   await untilIdle(s);
   assert.deepEqual(ran(s), [`/ stop ${OUT}`, `/ stop ${OUT}`, `/ rm ${OUT}`]);
+});
+
+test("全 Docker: 止まっている外のコンテナはコンテナの ID で / から docker start し、動いているものの起動は 400", async () => {
+  const s = setup({ features: ["docker"] });
+  withContainers(s);
+  assert.equal((await act(s, "start")).status, 400);
+  s.dockerFake.set([{ match: "ps -a", stdout: psOutput([{ id: OUT, name: "redis-tmp", state: "exited", status: "Exited (0) 1 minute ago" }]) }]);
+  await until(async () => (await overview(s)).outside[0]?.state === "exited", 5000);
+  s.dockerFake.clearCalls();
+  const res = await act(s, "start");
+  assert.equal(res.status, 202);
+  await untilIdle(s);
+  assert.deepEqual(ran(s), [`/ start ${OUT}`]);
 });
 
 test("全 Docker: プロジェクトのコンテナは 404・動いていないものの停止は 400・同じコンテナに同時に 2 つ届いたら 2 つ目は 409", async () => {
