@@ -12,7 +12,7 @@ export type AllDbDialog =
   | { kind: "edit"; projectId: number; connection: DbConnection }
   | { kind: "prep"; projectId: number; target: DbPrepTarget };
 
-/** 全 DB の窓（作る・写す・取り込むの窓は右サイドバーの DB と同じ。作った・写した・取り込んだ接続は onCreated に渡す） */
+/** 全 DB の窓（作る・写す・取り込むの窓はツールパネルの DB と同じ。作った・写した・取り込んだ接続は onCreated に渡す） */
 export function AllDbDialogs({ dialog, onClose, onCreated }: { dialog: AllDbDialog; onClose: () => void; onCreated: (connection: DbConnection) => void }) {
   switch (dialog.kind) {
     case "add":

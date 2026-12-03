@@ -1,4 +1,4 @@
-// database が「全」の画面の表（allViews）に出す画面: 全 DB（URL は #/db。アイコンは右サイドバーの「DB」と同じ。DB と同じく、この Mac のアプリの中だけ）。
+// database が「全」の画面の表（allViews）に出す画面: 全 DB（URL は #/db。アイコンはツールバーの「DB」と同じ。DB と同じく、この Mac のアプリの中だけ）。
 // 既定は左のサイドバーに出さない。離れる前に、右の DB クライアントの保存していない表の変更を聞く（unsavedSurface）
 import { Database } from "lucide-react";
 import { lazyPart } from "@/foundation/ui/points";

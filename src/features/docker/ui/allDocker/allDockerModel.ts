@@ -5,7 +5,7 @@ import { COMMON_PROJECT_LABEL, isCommonProject, isUserProject, type ProjectKind 
 import { isRecord } from "@shared/foundation/record";
 import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
 
-/** 欄の開閉を覚える場所（右サイドバーの Docker とは別。欄の並びが違うため） */
+/** 欄の開閉を覚える場所（ツールパネルの Docker とは別。欄の並びが違うため） */
 export const ALL_DOCKER_FOLD_PLACE = "allDocker";
 
 /** 欄の見出しと、行ごとに付ける札（どのプロジェクトにも入らないことを、欄を畳んでも行だけで分かるように） */

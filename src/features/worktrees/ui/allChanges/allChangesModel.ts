@@ -1,7 +1,7 @@
 // 全変更の画面の計算（作業場所に残っているもの・数の札・欄の並びと畳み方・開いているものの読み書き・つながるチャット。純粋）
 import type { ProjectChanges, WorkplaceChanges } from "@shared/worktrees/types";
 
-/** 欄の開閉を覚える場所（右サイドバーの変更・ほかの「全」の画面とは別に覚える） */
+/** 欄の開閉を覚える場所（ツールパネルの変更・ほかの「全」の画面とは別に覚える） */
 export const ALL_CHANGES_FOLD_PLACE = "allChanges";
 
 /** 行に出す数の種類（出す順） */

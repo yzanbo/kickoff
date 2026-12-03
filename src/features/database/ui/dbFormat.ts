@@ -28,7 +28,7 @@ export function cellKind(value: DbValue): "null" | "binary" | "empty" | "number"
 /** どのプロジェクトにも属さない接続の呼び名（持ち主は共通の見えないプロジェクト。全 DB のいちばん上の欄・接続のホーム・写す元の組の名前） */
 export const COMMON_CONNECTIONS_TITLE = "共通の接続";
 
-/** 接続を作るボタンの呼び名（右サイドバーの DB の一覧の見出しと、全 DB の左の欄の見出しで同じ。共通の接続は取り込まない） */
+/** 接続を作るボタンの呼び名（ツールパネルの DB の一覧の見出しと、全 DB の左の欄の見出しで同じ。共通の接続は取り込まない） */
 export const CONNECTION_ADD_LABELS = {
   add: "接続を追加",
   import: "プロジェクトから取り込む（.env・docker compose・Prisma・SQLite のファイル）",

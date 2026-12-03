@@ -1,4 +1,4 @@
-/* ==== 全 Docker の画面の欄の中身（枠と欄は projects の AllViewPage。compose のまとまりとログは右サイドバーの Docker と同じ部品） ==== */
+/* ==== 全 Docker の画面の欄の中身（枠と欄は projects の AllViewPage。compose のまとまりとログはツールパネルの Docker と同じ部品） ==== */
 @layer feature {
   /* どのプロジェクトにも入らないコンテナの欄: 点線の枠と、うっすら重ねた地（プロジェクトの外だと見て分かるように。
      枠の色の --border・--border-strong は明るい見た目で重ねた地に溶けて点線が見えないので、文字の色を薄めて使う）。

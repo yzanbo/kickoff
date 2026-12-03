@@ -1,4 +1,4 @@
-// 全変更の画面を AI の get_user_view に説明する（userView の userViewAllViews に出す）: 右に開いている作業場所の変更（右サイドバーの「変更」と同じ形）
+// 全変更の画面を AI の get_user_view に説明する（userView の userViewAllViews に出す）: 右に開いている作業場所の変更（ツールパネルの「変更」と同じ形）
 import type { UserViewTab } from "@shared/userView/types";
 import { readSetting } from "@/foundation/ui/storage";
 import type { UserViewAllViewDescriber } from "@/features/userView/ui";

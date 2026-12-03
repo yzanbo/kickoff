@@ -1,4 +1,4 @@
-// worktrees が「全」の画面の表（allViews）に出す画面: 全変更（URL は #/changes。アイコンは右サイドバーの「変更」と同じ。変更と同じく、ブラウザでも出す）。既定は左のサイドバーに出さない
+// worktrees が「全」の画面の表（allViews）に出す画面: 全変更（URL は #/changes。アイコンはツールバーの「変更」と同じ。変更と同じく、ブラウザでも出す）。既定は左のサイドバーに出さない
 import { FileDiff } from "lucide-react";
 import { lazyPart } from "@/foundation/ui/points";
 import type { AllViewDef } from "@/features/projects/ui";

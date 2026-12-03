@@ -3,7 +3,7 @@ import type { DbConnection } from "@shared/database/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useDbConnectedIds } from "@/features/database/ui/state/connectionsStore";
 
-/** 持ち主の接続の数のまとめ「n つ接続中 · AI に見せる: n」（右サイドバーの DB の一覧の下の帯・全 DB の欄の下） */
+/** 持ち主の接続の数のまとめ「n つ接続中 · AI に見せる: n」（ツールパネルの DB の一覧の下の帯・全 DB の欄の下） */
 export function ConnectionsSummary({ projectId, connections, className }: { projectId: number; connections: DbConnection[]; className: string }) {
   const connected = useDbConnectedIds(projectId).data ?? [];
   const live = connections.filter((c) => connected.includes(c.id)).length;

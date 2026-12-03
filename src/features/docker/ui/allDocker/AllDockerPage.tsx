@@ -9,10 +9,10 @@ import { ALL_DOCKER_FOLD_PLACE, projectCountText, sumCounts } from "./allDockerM
 import { useAllDockerPage, type AllDockerPageState } from "./useAllDockerPage";
 
 /**
- * 全 Docker（左のサイドバーの「全 Docker」）: 左に欄を並べ、右に開いたログ（右サイドバーの Docker のログの画面と同じ部品）。
+ * 全 Docker（左のサイドバーの「全 Docker」）: 左に欄を並べ、右に開いたログ（ツールパネルの Docker のログの画面と同じ部品）。
  * いちばん上に Mac 全体（エンジン・動いている数・Mac に出しているポート）、その下にどのプロジェクトにも入らないコンテナ（Kickoff の外。点線の枠と別の地）、
  * その下にプロジェクトごとの compose をサイドバーと同じ順に（初めは閉じ、開いた欄だけが compose を聞く）。いちばん下にアーカイブしたプロジェクトと共通の compose を
- * プロジェクトごとの小見出しで（コンテナのあるものだけ。初めは閉じる）。欄の開閉と 2 欄の幅は右サイドバーの Docker とは別に覚える
+ * プロジェクトごとの小見出しで（コンテナのあるものだけ。初めは閉じる）。欄の開閉と 2 欄の幅はツールパネルの Docker とは別に覚える
  */
 export function AllDockerPage() {
   const t = useAllDockerPage();

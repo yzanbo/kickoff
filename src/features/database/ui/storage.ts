@@ -4,7 +4,7 @@ import { parseDbPins } from "./dbPins";
 import { NO_DB_TABS, parseDbClientTabs } from "./dbClientTabs";
 
 export const storage = defineSettings("database", {
-  /** DB クライアントの右のタブと表示中のタブ（置き場所ごと: 右サイドバー side-<ID>・その別ウィンドウ window-<ID>・チャットの右の欄と別ウィンドウ chat-<ID>・全 DB all-<ID>） */
+  /** DB クライアントの右のタブと表示中のタブ（置き場所ごと: ツールパネル side-<ID>・その別ウィンドウ window-<ID>・チャットの右の欄と別ウィンドウ chat-<ID>・全 DB all-<ID>） */
   tabs: family(json(parseDbClientTabs, NO_DB_TABS, (v) => v.tabs.length === 0), { ids: true }),
   /** DB クライアントの左の木で開いている段（置き場所ごと。段のキーの列） */
   treeOpen: family(list(), { ids: true }),
@@ -18,7 +18,7 @@ export const storage = defineSettings("database", {
   sqlEditorHeight: number(40),
   /** DB クライアントの左の一覧を隠しているか（どの置き場所でも同じ。狭い所ではいつも隠してパンくずにする） */
   listHidden: flag(false),
-  /** 全 DB の画面で開いている接続（state/allDbSelection.ts の「プロジェクト:接続」。右サイドバーの DB とは別に覚える） */
+  /** 全 DB の画面で開いている接続（state/allDbSelection.ts の「プロジェクト:接続」。ツールパネルの DB とは別に覚える） */
   allSelected: single(text(), { ids: true }),
   /** 全 DB の画面の左の欄の並びの幅と、隠しているか（右に DB クライアントを丸ごと置くので狭め） */
   allListWidth: number(300),

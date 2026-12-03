@@ -6,7 +6,7 @@ import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 
 /**
  * 接続の行の名前の後ろの印: 読み取り専用・つないでいる（木・テーブル・SQL のタブの接続が開いている間）・手順ノートあり・確かめる日が来た。
- * 右サイドバーの DB の木の接続の行と、全 DB の左の行で同じもの（どちらも右クリックで接続のメニュー）
+ * ツールパネルの DB の木の接続の行と、全 DB の左の行で同じもの（どちらも右クリックで接続のメニュー）
  */
 export function ConnectionMarks({ connection: c, connected }: { connection: DbConnection; connected: boolean }) {
   return (

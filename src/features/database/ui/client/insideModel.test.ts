@@ -7,7 +7,7 @@ test("全 DB の右でタブを押したとき: 選んでいる接続とは別�
   // 選んでいる接続のタブ・押したタブが分からないときは移さない
   assert.equal(insideAfterTab(1, { connection_id: 1 }), null);
   assert.equal(insideAfterTab(1, undefined), null);
-  // 全 DB でない（右サイドバーの DB など）なら移さない
+  // 全 DB でない（ツールパネルの DB など）なら移さない
   assert.equal(insideAfterTab(null, { connection_id: 2 }), null);
 });
 

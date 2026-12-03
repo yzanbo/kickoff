@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { DB_MAIN_KEEP, dbClientLayout } from "./narrowModel";
 
-test("dbClientLayout: 右サイドバー・チャットの右の欄・別ウィンドウは 720px 未満で一覧を重ね、中身も狭い形にする（一覧の幅によらない）", () => {
+test("dbClientLayout: ツールパネル・チャットの右の欄・別ウィンドウは 720px 未満で一覧を重ね、中身も狭い形にする（一覧の幅によらない）", () => {
   for (const kind of ["side", "window", "chat"] as const) {
     assert.deepEqual(dbClientLayout(kind, 714, 260), { overlayList: true, compact: true });
     assert.deepEqual(dbClientLayout(kind, 720, 400), { overlayList: false, compact: false });

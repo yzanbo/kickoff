@@ -26,7 +26,7 @@ export function AllDockerDetail({ logs, outside, commonId, onClose }: { logs: Al
   );
 }
 
-/** プロジェクトの compose のログ（右サイドバーの Docker のログの画面と同じ。compose の一覧はこの欄でも取る = 左の欄を畳んでも流れ続ける） */
+/** プロジェクトの compose のログ（ツールパネルの Docker のログの画面と同じ。compose の一覧はこの欄でも取る = 左の欄を畳んでも流れ続ける） */
 function ComposeLogs({ logs, onClose }: { logs: Extract<AllDockerLogs, { kind: "compose" }>; onClose: () => void }) {
   const { list } = useDocker(logs.projectId);
   if (!list) return <AllViewNote>読み込み中…</AllViewNote>;

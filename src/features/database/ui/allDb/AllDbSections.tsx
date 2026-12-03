@@ -16,7 +16,7 @@ import type { AllDbPageState } from "./useAllDbPage";
 const COMMON_EMPTY_HINT = "共通の接続はまだありません。見出しの ＋ から作るか、プロジェクトの接続を写すと、どのプロジェクトにも属さない接続になります（チャットの AI で使えるのは共通のチャットの AI だけ）。";
 
 /**
- * 欄 1 つ（見出し = 印と名前と開閉と、接続を足す・取り込む・写す（右サイドバーの DB の一覧の見出しと同じ。共通は取り込まない）。
+ * 欄 1 つ（見出し = 印と名前と開閉と、接続を足す・取り込む・写す（ツールパネルの DB の一覧の見出しと同じ。共通は取り込まない）。
  * 閉じた欄は接続の一覧を読まない）
  */
 export function AllDbSectionFrame({ t, section }: { t: AllDbPageState; section: AllDbSection }) {
@@ -39,7 +39,7 @@ export function AllDbSectionFrame({ t, section }: { t: AllDbPageState; section: 
   );
 }
 
-/** 欄の中身: 持ち主の接続（右サイドバーの DB と同じ店。並びも同じ）と、下に数のまとめ（右サイドバーの DB の一覧の下の帯と同じ） */
+/** 欄の中身: 持ち主の接続（ツールパネルの DB と同じ店。並びも同じ）と、下に数のまとめ（ツールパネルの DB の一覧の下の帯と同じ） */
 function SectionRows({ t, section }: { t: AllDbPageState; section: AllDbSection }) {
   const list = useDbConnections(section.projectId);
   const connected = useDbConnectedIds(section.projectId).data;
@@ -66,7 +66,7 @@ function SectionRows({ t, section }: { t: AllDbPageState; section: AllDbSection 
 
 /**
  * 接続の 1 行（DB の種類の印・名前・印（読み取り専用・つないでいる・手順ノート・確かめる日）・環境の色と名前）。
- * 押すと右の DB クライアントで開き、右クリックで接続のメニュー（右サイドバーの DB の木の接続の行と同じ）
+ * 押すと右の DB クライアントで開き、右クリックで接続のメニュー（ツールパネルの DB の木の接続の行と同じ）
  */
 function ConnectionRow({ connection: c, connected, selected, onOpen, onMenu }: { connection: DbConnection; connected: boolean; selected: boolean; onOpen: () => void; onMenu: (e: React.MouseEvent) => void }) {
   return (

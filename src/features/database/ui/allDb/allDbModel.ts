@@ -3,7 +3,7 @@ import { DB_ENGINE_LABELS, DB_ENVIRONMENT_LABELS, type DbConnection } from "@sha
 import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
 import { COMMON_CONNECTIONS_TITLE } from "@/features/database/ui/dbFormat";
 
-/** 欄の開閉を覚える場所（右サイドバーの DB の木とは別。欄の並びが違うため） */
+/** 欄の開閉を覚える場所（ツールパネルの DB の木とは別。欄の並びが違うため） */
 export const ALL_DB_FOLD_PLACE = "allDb";
 
 /** 全 DB の画面の欄 1 つ（共通の接続は開閉の覚えのキー common で初めから開き、プロジェクトの欄は閉じる = 開くまで接続の一覧を読まない） */

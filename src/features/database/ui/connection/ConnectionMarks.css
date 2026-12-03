@@ -1,4 +1,4 @@
-/* ==== 接続の行の名前の後ろの印（ConnectionMarks。右サイドバーの DB の木と全 DB の行で共通） ==== */
+/* ==== 接続の行の名前の後ろの印（ConnectionMarks。ツールパネルの DB の木と全 DB の行で共通） ==== */
 @layer feature {
   .db-mark {
     display: inline-flex;

@@ -39,7 +39,7 @@ export const storage = defineSettings("github", {
   allKind: choice(ALL_GITHUB_KINDS, "issue"),
   /** 全 GitHub の画面で開いているもの（キーは種類。値は allGitHubModel の「プロジェクト:番号」「プロジェクト:実行[:ジョブ]」。プロジェクトの GitHub・CI の画面とは別に覚える） */
   allSelected: family(text(), { ids: true }),
-  /** 全 GitHub の画面の左の欄の並びの幅と、隠しているか（右サイドバーの GitHub より広く使うので別に覚える） */
+  /** 全 GitHub の画面の左の欄の並びの幅と、隠しているか（ツールパネルの GitHub より広く使うので別に覚える） */
   allListWidth: number(420),
   allListHidden: flag(false),
 });

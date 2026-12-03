@@ -25,7 +25,7 @@ export function useAllChangesPage() {
   const layout = useListDetail({ width: storage.settings.allListWidth, hidden: storage.settings.allListHidden, min: 280, keep: DETAIL_MIN_WIDTH, detailMin: DETAIL_MIN_WIDTH, hasSelection: !!selected });
   const chatsByProject = useChatsWithChildrenByProject();
 
-  /** ワークツリーを消す（右サイドバーの変更・履歴と同じ確かめ・控え・ゴミ箱から戻せる流れ）。開いていたら閉じ、そのプロジェクトをすぐ数え直す */
+  /** ワークツリーを消す（ツールパネルの変更・履歴と同じ確かめ・控え・ゴミ箱から戻せる流れ）。開いていたら閉じ、そのプロジェクトをすぐ数え直す */
   const removeWorktree = (projectId: number, w: WorkplaceChanges): Promise<void> => {
     const path = w.worktree;
     if (path === null) return Promise.resolve();

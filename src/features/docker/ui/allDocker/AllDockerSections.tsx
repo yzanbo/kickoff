@@ -59,7 +59,7 @@ export function OutsideSectionBody({ t }: { t: AllDockerPageState }) {
 }
 
 /**
- * プロジェクトの欄の中身: 右サイドバーの Docker と同じ compose のまとまり（操作も同じ）。ログは右に出す。
+ * プロジェクトの欄の中身: ツールパネルの Docker と同じ compose のまとまり（操作も同じ）。ログは右に出す。
  * 画面の［↻］（refreshNonce が変わる）で取り直す（コアが覚えた compose の設定を捨てたあとに届く）
  */
 export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projectId: number; refreshNonce: number; onLogs: (compose: string, chips: string[] | null) => void }) {

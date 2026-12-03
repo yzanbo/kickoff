@@ -8,9 +8,9 @@ export const storage = defineSettings("docker", {
   logWrap: flag(true),
   /** ログの画面の高さ（Docker の画面の高さに対する %。一覧との境目のつまみで変える） */
   logHeight: number(55),
-  /** 全 Docker の画面で右に開いたログ（allDockerModel の JSON。プロジェクトの ID とコンテナの ID を含む。右サイドバーの Docker のログは覚えない） */
+  /** 全 Docker の画面で右に開いたログ（allDockerModel の JSON。プロジェクトの ID とコンテナの ID を含む。ツールパネルの Docker のログは覚えない） */
   allSelected: single(text(), { ids: true }),
-  /** 全 Docker の画面の左の欄の並びの幅と、隠しているか（compose の行を並べるので広め。右サイドバーの Docker とは別に覚える） */
+  /** 全 Docker の画面の左の欄の並びの幅と、隠しているか（compose の行を並べるので広め。ツールパネルの Docker とは別に覚える） */
   allListWidth: number(600),
   allListHidden: flag(false),
 });

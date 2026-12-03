@@ -1,4 +1,4 @@
-// docker が「全」の画面の表（allViews）に出す画面: 全 Docker（URL は #/docker。アイコンは右サイドバーの「Docker」と同じ。Docker と同じく、この Mac のアプリの中だけ）
+// docker が「全」の画面の表（allViews）に出す画面: 全 Docker（URL は #/docker。アイコンはツールバーの「Docker」と同じ。Docker と同じく、この Mac のアプリの中だけ）
 import { Container } from "lucide-react";
 import { lazyPart } from "@/foundation/ui/points";
 import type { AllViewDef } from "@/features/projects/ui";

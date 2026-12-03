@@ -1,4 +1,4 @@
-// 全 DB の左の行の右クリックの、接続のメニュー（ConnectionMenu）の開く先。右サイドバーの DB では DB クライアントが自分を渡す
+// 全 DB の左の行の右クリックの、接続のメニュー（ConnectionMenu）の開く先。ツールパネルの DB では DB クライアントが自分を渡す
 import type { DbConnection } from "@shared/database/types";
 import type { ConnectionMenuActions } from "@/features/database/ui/connection/ConnectionMenu";
 import type { DbPrepTarget } from "@/features/database/ui/state/dbClientContext";

@@ -1,4 +1,4 @@
-// 全 DB の画面を AI の get_user_view に説明する（userView の userViewAllViews に出す）: 右の DB クライアントの前のタブ（右サイドバーの DB と同じ説明。
+// 全 DB の画面を AI の get_user_view に説明する（userView の userViewAllViews に出す）: 右の DB クライアントの前のタブ（ツールパネルの DB と同じ説明。
 // AI に見せない接続は名前もテーブルも出さない = databaseDescriber）
 import type { UserViewTab } from "@shared/userView/types";
 import { readSetting } from "@/foundation/ui/storage";

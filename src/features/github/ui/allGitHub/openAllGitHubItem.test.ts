@@ -8,7 +8,7 @@ import { openAllGitHubItem } from "./openAllGitHubItem";
 
 installMemoryStorage();
 
-test("openAllGitHubItem: 全 GitHub の右をその issue・PR にし、種類が違えば種類も切り替える（右サイドバーの GitHub の開いているものは変えない）", () => {
+test("openAllGitHubItem: 全 GitHub の右をその issue・PR にし、種類が違えば種類も切り替える（ツールパネルの GitHub の開いているものは変えない）", () => {
   writeSetting(storage.settings.allKind, "issue");
   writeSetting(storage.settings.allSelected("issue"), "3:12");
   writeSetting(storage.settings.selected(3), "issue:7");

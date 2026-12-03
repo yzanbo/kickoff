@@ -12,8 +12,8 @@ import { WorkplaceChats } from "./AllChangesRow";
 import type { AllChangesPageState } from "./useAllChangesPage";
 
 /**
- * 右の中身: 開いた作業場所の変更（右サイドバーの「変更」と同じ部品。ステージ・コミット・プッシュもここで。上の作業場所の切り替えで同じプロジェクトのほかの作業場所へ）。
- * 開いたファイルのタブは右サイドバーとは別に覚える。選んでいなければ案内、フォルダのなくなったワークツリーは消す案内
+ * 右の中身: 開いた作業場所の変更（ツールパネルの「変更」と同じ部品。ステージ・コミット・プッシュもここで。上の作業場所の切り替えで同じプロジェクトのほかの作業場所へ）。
+ * 開いたファイルのタブはツールパネルとは別に覚える。選んでいなければ案内、フォルダのなくなったワークツリーは消す案内
  */
 export function AllChangesDetail({ t, onBack }: { t: AllChangesPageState; onBack?: () => void }) {
   const s = t.selected;
