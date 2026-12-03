@@ -2,7 +2,7 @@
 import type { Workbook } from "exceljs";
 import { areaField, type NoteArea } from "@shared/notes/areas";
 import { notesApi } from "@/features/notes/ui/api";
-import { officeTooLarge } from "./noteOfficeModel";
+import { fetchOfficeFile } from "./officeFile";
 import { EMPTY_XLSX_DRAWING, xlsxDrawingParts, xlsxLossyParts } from "./xlsxSheetModel";
 
 type ExcelModule = typeof import("exceljs");
@@ -19,18 +19,10 @@ async function sha1Hex(data: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** ファイルの中身と指紋（大きすぎれば tooLarge。見出しで先に確かめ、超えたら中身を読まずに切る） */
+/** ファイルの中身と指紋（大きすぎれば tooLarge）。「読み直す」・保存の間に届いた知らせのあとは同じ版の URL で読み直すことがあるので、覚えた中身を使わない */
 export async function readXlsxFile(url: string): Promise<{ data: ArrayBuffer; hash: string } | "tooLarge"> {
-  const controller = new AbortController();
-  const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
-  if (!res.ok) throw new Error(`ファイルを読めませんでした（${res.status}）`);
-  if (officeTooLarge(res.headers.get("content-length"))) {
-    controller.abort();
-    return "tooLarge";
-  }
-  const data = await res.arrayBuffer();
-  if (officeTooLarge(null, data.byteLength)) return "tooLarge";
-  return { data, hash: await sha1Hex(data) };
+  const data = await fetchOfficeFile(url, { cache: "no-store" });
+  return data === "tooLarge" ? data : { data, hash: await sha1Hex(data) };
 }
 
 /**

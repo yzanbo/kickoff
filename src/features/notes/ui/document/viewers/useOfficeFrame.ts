@@ -1,6 +1,7 @@
 import { OFFICE_FRAME_MESSAGES, type OfficeFrameKind } from "@shared/notes/officeFrame";
 import { useRenderFrame, type RenderFramePayload } from "@/foundation/ui/hooks/useRenderFrame";
-import { officeTooLarge, type OfficeViewState } from "./noteOfficeModel";
+import type { OfficeViewState } from "./noteOfficeModel";
+import { fetchOfficeFile } from "./officeFile";
 
 /**
  * 描く部品のスクリプト（文字。読む順）。種類ごとに、開いたときに初めて読み込む（Vite が文字として別のファイルに分ける）。
@@ -16,15 +17,8 @@ async function loadPayload(kind: OfficeFrameKind, url: string): Promise<RenderFr
   const scripts = SCRIPT_LOADERS[kind]();
   // 大きすぎて使わないときも、未処理の失敗にしない
   scripts.catch(() => undefined);
-  const controller = new AbortController();
-  const res = await fetch(url, { signal: controller.signal });
-  if (!res.ok) throw new Error(`ファイルを読めませんでした（${res.status}）`);
-  if (officeTooLarge(res.headers.get("content-length"))) {
-    controller.abort();
-    return { declined: "tooLarge" };
-  }
-  const data = await res.arrayBuffer();
-  if (officeTooLarge(null, data.byteLength)) return { declined: "tooLarge" };
+  const data = await fetchOfficeFile(url);
+  if (data === "tooLarge") return { declined: "tooLarge" };
   // ファイルの中身（ArrayBuffer）は写さずに渡す
   return { fields: { kind, scripts: await scripts, data }, transfer: [data] };
 }
