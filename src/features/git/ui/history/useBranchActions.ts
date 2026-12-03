@@ -33,6 +33,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     current,
     refs,
     busyChats,
+    dirty,
     filesWarning: () => [
       ...(busyChats > 0 ? [`この作業場所では ${busyChats} 件のチャットが作業中です。ファイルが入れ替わると、作業がぶつかります。`] : []),
       ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : []),

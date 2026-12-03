@@ -1,7 +1,8 @@
-// ブランチ・タグ・退避の操作の画面の表: 実行中の名前（失敗の見出しにも）・衝突したときの操作・送る前の確かめと入力
+// ブランチ・タグ・退避・コミットの操作の画面の表: 実行中の名前（失敗の見出しにも）・衝突したときの操作・送る前の確かめと入力
 import type { GitBranchAction, GitMergePreview, GitOperation, GitRefs } from "@shared/git/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { alert, confirm, prompt } from "@/foundation/ui/kit/ask";
+import { COMMIT_ACTION_UI } from "./commitActionUi";
 
 type BranchActionKind = GitBranchAction["action"];
 type BodyOf<K extends BranchActionKind> = Extract<GitBranchAction, { action: K }>;
@@ -12,6 +13,8 @@ export interface BranchActionContext {
   refs: GitRefs | undefined;
   /** この作業場所で作業中のチャットの数 */
   busyChats: number;
+  /** コミットしていない変更（ステージ・未ステージ・衝突）があるか（ハードのリセットで確かめ直す） */
+  dirty: boolean;
   /** ファイルが入れ替わる操作の前の注意（作業中のチャット・コミットしていない変更）。どちらもなければ空 */
   filesWarning: () => string[];
   /** マージ・リベースの見込み（失敗は投げる） */
@@ -19,7 +22,7 @@ export interface BranchActionContext {
 }
 
 /** 表の prepare で送るものを作れる操作（ほかは呼ぶ側が確かめて送る） */
-export type PreparedBranchAction = Exclude<BranchActionKind, "checkout_remote" | "set_upstream" | "delete_branch" | "stash_save" | "stash_pop" | "stash_apply" | "stash_drop">;
+export type PreparedBranchAction = Exclude<BranchActionKind, "checkout_remote" | "set_upstream" | "delete_branch" | "stash_save" | "stash_pop" | "stash_apply" | "stash_drop" | "restore_files">;
 
 interface BranchActionUi<K extends BranchActionKind> {
   label: string;
@@ -46,7 +49,7 @@ export function fileList(files: string[], max = 8): string {
 }
 
 /** マージ・リベースの前に見込みを見せて確かめる（取り込むものがなければ知らせるだけ） */
-async function confirmMerge(ctx: BranchActionContext, kind: "merge" | "rebase", other: string): Promise<boolean> {
+async function confirmMerge(ctx: BranchActionContext, kind: "merge" | "rebase", other: string, otherLabel = other): Promise<boolean> {
   const { current } = ctx;
   if (!current) {
     await alert("ブランチから外れています", "マージ・リベースは、ブランチをチェックアウトしてから行ってください。");
@@ -60,7 +63,7 @@ async function confirmMerge(ctx: BranchActionContext, kind: "merge" | "rebase", 
     return false;
   }
   if (preview.up_to_date) {
-    await alert("取り込むものはありません", `「${current}」には「${other}」のコミットがすべて入っています。`);
+    await alert("取り込むものはありません", `「${current}」には「${otherLabel}」のコミットがすべて入っています。`);
     return false;
   }
   const outlook = preview.fast_forward
@@ -68,7 +71,7 @@ async function confirmMerge(ctx: BranchActionContext, kind: "merge" | "rebase", 
     : preview.conflicts.length > 0
       ? `衝突しそうなファイルがあります（${preview.conflicts.length} 件）:\n${fileList(preview.conflicts)}\n\n進めると衝突したところで止まり、ツールパネルの変更で解いてから続けます（取りやめることもできます）。`
       : "衝突せずにできる見込みです。";
-  const title = kind === "merge" ? `「${current}」に「${other}」をマージ` : `「${current}」を「${other}」の上にリベース`;
+  const title = kind === "merge" ? `「${current}」に「${otherLabel}」をマージ` : `「${current}」を「${otherLabel}」の上にリベース`;
   return confirm({ title, message: [outlook, ...ctx.filesWarning()].join("\n\n"), confirmLabel: kind === "merge" ? "マージ" : "リベース" }).then((r) => r !== null);
 }
 
@@ -113,8 +116,8 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
       );
     },
   },
-  merge: { label: "マージ", operation: "merge", prepare: (ctx, branch) => confirmed(confirmMerge(ctx, "merge", branch), { action: "merge", branch }) },
-  rebase: { label: "リベース", operation: "rebase", prepare: (ctx, branch) => confirmed(confirmMerge(ctx, "rebase", branch), { action: "rebase", branch }) },
+  merge: { label: "マージ", operation: "merge", prepare: (ctx, branch, label) => confirmed(confirmMerge(ctx, "merge", branch, label), { action: "merge", branch }) },
+  rebase: { label: "リベース", operation: "rebase", prepare: (ctx, branch, label) => confirmed(confirmMerge(ctx, "rebase", branch, label), { action: "rebase", branch }) },
   /** 新しいブランチ（name から。作ったらチェックアウトするかも選ぶ） */
   create_branch: {
     label: "ブランチの作成",
@@ -176,5 +179,6 @@ export const BRANCH_ACTION_UI: { [K in BranchActionKind]: K extends PreparedBran
   stash_pop: { label: "退避の取り出し" },
   stash_apply: { label: "退避の適用" },
   stash_drop: { label: "退避の削除" },
+  ...COMMIT_ACTION_UI,
 };
 

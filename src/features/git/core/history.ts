@@ -1,5 +1,5 @@
 // 履歴（git log・コミットの詳細と差分・ブランチやタグの一覧）
-import type { GitCommit, GitCommitDetail, GitDiff, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
+import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
 import { toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
@@ -12,6 +12,12 @@ import { timed } from "@/foundation/core/system/stallWatch";
 /** 履歴の区切り（コミットの間は RS、項目の間は NUL） */
 const LOG_FORMAT = "%H%x00%P%x00%an%x00%ae%x00%aI%x00%D%x00%s%x1e";
 const HASH_RE = /^[0-9a-f]{4,64}$/i;
+
+/** コミットの番号の形か確かめる（オプション・範囲の指定と取り違えない） */
+export function assertCommitHash(hash: string): string {
+  if (!HASH_RE.test(hash)) throw new Invalid("コミットの指定が正しくありません");
+  return hash;
+}
 
 /** git log の 1 件（LOG_FORMAT の並び）を読む */
 export function parseCommit(record: string): GitCommit {
@@ -75,7 +81,7 @@ export function parseNameStatus(out: string): GitFileChange[] {
 
 /** コミットの詳細（マージは 1 つ目の親との差、最初のコミットは空との差）。ファイルはプロジェクトのフォルダの中だけを、そのフォルダから見たパスで（--relative） */
 export async function gitCommitDetail(repo: string, hash: string): Promise<GitCommitDetail> {
-  if (!HASH_RE.test(hash)) throw new Invalid("コミットの指定が正しくありません");
+  assertCommitHash(hash);
   const head = await git(repo).run(["show", "-s", `--format=${LOG_FORMAT.replace("%x1e", "")}%x00%cn%x00%cI%x00%B`, hash]);
   const [hashFull, parents, author, email, date, refs, subject, committer, committedAt, ...body] = head.split("\0");
   const commit = parseCommit([hashFull, parents, author, email, date, refs, subject].join("\0"));
@@ -86,18 +92,56 @@ export async function gitCommitDetail(repo: string, hash: string): Promise<GitCo
   return { ...commit, body: body.join("\0").trim(), committer, committed_at: committedAt, files: readNameStatus(changes) };
 }
 
-/** コミットでの 1 つのファイルの差分（1 つ目の親との差。最初のコミットは空との差） */
-export async function gitCommitDiff(repo: string, hash: string, file: string, oldPath?: string): Promise<GitDiff> {
-  if (!HASH_RE.test(hash)) throw new Invalid("コミットの指定が正しくありません");
+/** コミットの親（マージなら 2 つ以上、最初のコミットなら空） */
+export async function parentsOf(repo: string, hash: string): Promise<string[]> {
+  return (await git(repo).text(["show", "-s", "--format=%P", hash])).split(" ").filter(Boolean);
+}
+
+/** コミットでの 1 つのファイルの差分の文（1 つ目の親との差。最初のコミットは空との差）。extra は git diff に足すオプション */
+async function commitFileDiff(repo: string, hash: string, file: string, oldPath: string | undefined, extra: string[] = []): Promise<string> {
+  assertCommitHash(hash);
   await workplaceFiles(repo).inside(file);
   if (oldPath) await workplaceFiles(repo).inside(oldPath);
   const paths = oldPath ? ["--", oldPath, file] : ["--", file];
-  const parents = (await git(repo).run(["show", "-s", "--format=%P", hash])).trim();
-  const parent = parents.split(" ")[0];
-  const diff = parent
-    ? await git(repo).run(["diff", "--no-color", "--no-ext-diff", "--relative", "-M", parent, hash, ...paths])
-    : await git(repo).run(["show", "--no-color", "--no-ext-diff", "--relative", "--format=", hash, ...paths]);
-  return toGitDiff(diff);
+  const [parent] = await parentsOf(repo, hash);
+  return parent
+    ? git(repo).run(["diff", "--no-color", "--no-ext-diff", "--relative", "-M", ...extra, parent, hash, ...paths])
+    : git(repo).run(["show", "--no-color", "--no-ext-diff", "--relative", "--format=", ...extra, hash, ...paths]);
+}
+
+/** コミットでの 1 つのファイルの差分（1 つ目の親との差。最初のコミットは空との差） */
+export async function gitCommitDiff(repo: string, hash: string, file: string, oldPath?: string): Promise<GitDiff> {
+  return toGitDiff(await commitFileDiff(repo, hash, file, oldPath));
+}
+
+/** クリップボードに入れるパッチの上限（文字）。途中で切ったパッチは当てられないので、切らずに断る */
+const MAX_PATCH_CHARS = 5_000_000;
+
+/**
+ * コミットのパッチ（クリップボードに入れる）。file を付ければそのファイルの差分（バイナリも当てられる形）、なければ git format-patch の形（件名は符号にせず読めるまま。チャットにも貼るため）。
+ * format-patch はマージのコミットを出さないので、マージは 1 つ目の親との差をメールの形で出す
+ */
+export async function gitCommitPatch(repo: string, hash: string, file?: string, oldPath?: string): Promise<GitCommitPatch> {
+  assertCommitHash(hash);
+  let patch: string;
+  if (file) patch = await commitFileDiff(repo, hash, file, oldPath, ["--binary"]);
+  else if ((await parentsOf(repo, hash)).length > 1) patch = await git(repo).run(["show", "--no-color", "--no-ext-diff", "--binary", "--format=email", "--no-encode-email-headers", "--diff-merges=first-parent", hash]);
+  else patch = await git(repo).run(["format-patch", "-1", "--stdout", "--no-color", "--no-ext-diff", "--no-encode-email-headers", hash]);
+  if (patch.length > MAX_PATCH_CHARS) throw new Invalid("パッチが大きすぎて、コピーできません");
+  return { patch };
+}
+
+/** コミットを含むブランチ・リモートのブランチ・タグ（"origin/HEAD" のような、リモートの既定のブランチを指す名前は除く） */
+export async function gitCommitContains(repo: string, hash: string): Promise<GitCommitContains> {
+  assertCommitHash(hash);
+  const out = await git(repo).lines(["for-each-ref", `--contains=${hash}`, "--format=%(refname)", "refs/heads", "refs/remotes", "refs/tags"]);
+  const contains: GitCommitContains = { branches: [], remotes: [], tags: [] };
+  for (const ref of out) {
+    if (ref.startsWith("refs/heads/")) contains.branches.push(ref.slice(11));
+    else if (ref.startsWith("refs/remotes/") && !ref.endsWith("/HEAD")) contains.remotes.push(ref.slice(13));
+    else if (ref.startsWith("refs/tags/")) contains.tags.push(ref.slice(10));
+  }
+  return contains;
 }
 
 /** ブランチ・リモート・タグ・stash（履歴の左の一覧） */

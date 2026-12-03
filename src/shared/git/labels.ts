@@ -27,3 +27,12 @@ export const GIT_OPERATION_LABELS: Record<GitOperation, string> = {
   "cherry-pick": "チェリーピック",
   revert: "リバート",
 };
+
+/** 履歴の「ここへリセット」の仕方（soft: 変更をステージに残す / mixed: 変更を作業場所に残す / hard: 変更を捨てる） */
+export const GIT_RESET_MODES = ["soft", "mixed", "hard"] as const;
+export type GitResetMode = (typeof GIT_RESET_MODES)[number];
+export const GIT_RESET_MODE_LABELS: Record<GitResetMode, string> = {
+  soft: "ソフト",
+  mixed: "混合",
+  hard: "ハード",
+};
