@@ -21,8 +21,8 @@ interface MenuValue {
 }
 
 /** 渡すもの（短ければ文脈の頭とコードのブロックを入力欄に、長ければ押した時点の中身の札。新しいチャットは本体で始める） */
-function logHandOff({ projectId, compose }: LogHandOff, rows: LogRow[], infos: Map<string, LogContainerInfo>, what: string): HandOffItem {
-  const text = logQuote(compose, rows, infos);
+function logHandOff({ projectId, where }: LogHandOff, rows: LogRow[], infos: Map<string, LogContainerInfo>, what: string): HandOffItem {
+  const text = logQuote(where, rows, infos);
   if (!isLongSelection(text)) return { projectId, what, text };
   return {
     projectId,
@@ -42,7 +42,7 @@ function rowIndexOf(node: Node | null): number | null {
 /**
  * ログの画面の選んだ範囲と右クリック: 選び終えたら範囲の終わりの下に小さな「チャットに追加 ▾」、右クリックに「コピー」と同じ渡し先。
  * 行の右クリック（選んでいないとき）は「この行をコピー」と、この行と前後 20 行の渡し先。エラーの行の「AI に聞く」も同じ渡し先（ask）。
- * 渡す先がない（handOff が null。どのプロジェクトにも入らないコンテナ）ときはコピーだけで、「チャットに追加」と ask は出さない
+ * 「〜に追加」の呼び名は渡す先のもの（Kickoff の外のコンテナは「共通のチャットに追加」）。渡す先がない（handOff が null）ときはコピーだけで、「〜に追加」と ask は出さない
  */
 export function useDockerLogMenu({
   handOff,
@@ -60,6 +60,7 @@ export function useDockerLogMenu({
 }): { handlers: { onMouseUp: (e: MouseEvent) => void; onContextMenu: (e: MouseEvent) => void; onScroll: () => void; onKeyDown: () => void }; ask: ((index: number, at: { x: number; y: number }) => void) | null; element: ReactNode } {
   const menu = useContextMenu<MenuValue>();
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const chats = handOff?.chats ?? "チャット";
 
   /** 選んでいる範囲の行（ログの画面の中で選んでいなければ空） */
   const selected = (): { rows: LogRow[]; text: string } => {
@@ -73,7 +74,7 @@ export function useDockerLogMenu({
   const selectionValue = (picked: { rows: LogRow[]; text: string }, withCopy: boolean): MenuValue => ({
     rows: picked.rows,
     what: `Docker のログで選んだ行（${picked.rows.length} 行）`,
-    label: "選んだ行をチャットに追加",
+    label: `選んだ行を${chats}に追加`,
     copy: withCopy ? { label: "コピー", text: picked.text } : null,
   });
   const aroundValue = (index: number, withCopy: boolean): MenuValue => {
@@ -81,7 +82,7 @@ export function useDockerLogMenu({
     return {
       rows: aroundRow(rows, index),
       what: "Docker のログのこの行と前後 20 行",
-      label: "この行と前後 20 行をチャットに追加",
+      label: `この行と前後 20 行を${chats}に追加`,
       copy: withCopy && row ? { label: "この行をコピー", text: rowText(row, labelOf(row)) } : null,
     };
   };
@@ -118,7 +119,7 @@ export function useDockerLogMenu({
             <button
               type="button"
               className="btn selection-attach-button"
-              title="選んだ行を、文脈（作業場所・compose・サービス・時刻）を付けてチャットの入力欄に足す（長いと札にします。送るのは自分で）"
+              title={`選んだ行を、文脈（どこのコンテナか・時刻）を付けて${chats}の入力欄に足す（長いと札にします。送るのは自分で）`}
               // 押しても選択を外さない
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
@@ -127,7 +128,7 @@ export function useDockerLogMenu({
                 hide();
               }}
             >
-              <AddToChat size={13} /> チャットに追加 <ChevronDown size={12} aria-hidden />
+              <AddToChat size={13} /> {chats}に追加 <ChevronDown size={12} aria-hidden />
             </button>
           </SelectionBox>
         )}

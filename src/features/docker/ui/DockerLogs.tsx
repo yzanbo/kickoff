@@ -12,7 +12,7 @@ import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { registerPageFind } from "@/foundation/ui/kit/pageFind";
 import { stripAnsi } from "@/foundation/ui/ansi/ansi";
 import { DockerLogRow } from "./DockerLogRow";
-import { chipOf, prettyJson, separatorText, type DockerLogTarget, type LogRow } from "./dockerLogView";
+import { chipOf, composeWhere, prettyJson, separatorText, type DockerLogTarget, type LogRow } from "./dockerLogView";
 import { useDockerLogFind } from "./useDockerLogFind";
 import { useDockerLogMenu } from "./useDockerLogMenu";
 import { useDockerLogs } from "./useDockerLogs";
@@ -25,7 +25,7 @@ export function DockerLogs({ projectId, compose, request, onClose }: { projectId
     url: dockerApi.dockerLogsUrl(projectId, compose.key),
     before: (container, until) => dockerApi.dockerLogsBefore(projectId, compose.key, container, until),
     services: compose.services,
-    handOff: { projectId, compose },
+    handOff: { projectId, where: composeWhere(compose), chats: "チャット" },
   };
   return <DockerLogView target={target} request={request} onClose={onClose} />;
 }

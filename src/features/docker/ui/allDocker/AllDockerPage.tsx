@@ -31,7 +31,7 @@ export function AllDockerPage() {
         caption="コンテナとポート"
         notice={<ErrorText className="all-view-note" message={t.error ?? ""} />}
         empty={t.projects.length === 0}
-        detail={<AllDockerDetail logs={t.logs} outside={t.overview?.outside ?? null} onClose={t.closeLogs} />}
+        detail={<AllDockerDetail logs={t.logs} outside={t.overview?.outside ?? null} commonId={t.commonId} onClose={t.closeLogs} />}
       >
         <Sections t={t} />
       </AllViewSplit>

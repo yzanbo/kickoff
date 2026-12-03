@@ -65,11 +65,18 @@ export interface LogService {
   oneoffs: readonly Pick<DockerContainer, "id" | "name">[];
 }
 
-/** AI に渡す先（渡す先のプロジェクトと、文の頭の場所にする compose） */
+/** AI に渡す先（渡す先のプロジェクト・文の頭のどこのログか・メニューに出す渡す先のチャットの呼び名） */
 export interface LogHandOff {
   projectId: number;
-  compose: Pick<DockerCompose, "worktree_path" | "branch" | "file" | "project_name">;
+  /** 文の頭のどこのログか（composeWhere。全 Docker の Kickoff の外のコンテナは、作った所） */
+  where: string;
+  /** 「〜に追加」の呼び名（プロジェクトは「チャット」、Kickoff の外のコンテナは「共通のチャット」） */
+  chats: string;
 }
+
+/** compose のログの、文の頭のどこのログか（「本体 | main・compose.yaml」） */
+export const composeWhere = (compose: Pick<DockerCompose, "worktree_path" | "branch" | "file" | "project_name">): string =>
+  `${workplaceText(compose.worktree_path, compose.branch)}・${compose.file ?? compose.project_name ?? "compose"}`;
 
 /** ログの画面の相手（プロジェクトの compose か、全 Docker の Kickoff の外のコンテナ 1 つ） */
 export interface DockerLogTarget {
@@ -78,7 +85,7 @@ export interface DockerLogTarget {
   /** 「さらに前を読む」（until より前の 500 行） */
   before(container: string, until: string): Promise<{ lines: DockerLogLine[] }>;
   services: readonly LogService[];
-  /** AI に渡す先（null ならチャットに渡さずコピーだけ。どのプロジェクトにも入らないコンテナ） */
+  /** AI に渡す先（null ならチャットに渡さずコピーだけ。Kickoff の外のコンテナで、渡す先の共通のプロジェクトをまだ読んでいないとき） */
   handOff: LogHandOff | null;
 }
 
@@ -156,22 +163,22 @@ export function containerInfos(compose: { services: readonly LogService[] }, sou
 }
 
 /**
- * AI に渡す文: 頭に「Docker のログ: 本体 | main・compose.yaml・db（myapp-db-1）・12:01:03〜12:01:09」の文脈、続けてコードのブロック。
- * 行は「時刻 札 | 文」（色の印は外す）。区切りの行も「── … ──」で入れる
+ * AI に渡す文: 頭に「Docker のログ: 本体 | main・compose.yaml・db（myapp-db-1）・12:01:03〜12:01:09」の文脈（where が「本体 | main・compose.yaml」）、
+ * 続けてコードのブロック。行は「時刻 札 | 文」（色の印は外す）。区切りの行も「── … ──」で入れる。札とコンテナの名前が同じ（外のコンテナ）なら名前を重ねない
  */
-export function logQuote(compose: LogHandOff["compose"], rows: LogRow[], infos: Map<string, LogContainerInfo>): string {
+export function logQuote(where: string, rows: LogRow[], infos: Map<string, LogContainerInfo>): string {
   const lines = rows.filter((r) => r.kind === "line");
   const containers = [...new Set(rows.map((r) => r.container))];
   const who = containers
     .map((id) => {
       const info = infos.get(id);
-      return info ? `${info.label}${info.name ? `（${info.name}）` : ""}` : id.slice(0, 12);
+      return info ? `${info.label}${info.name && info.name !== info.label ? `（${info.name}）` : ""}` : id.slice(0, 12);
     })
     .join("、");
   const first = lines[0] ?? rows[0];
   const last = lines[lines.length - 1] ?? rows[rows.length - 1];
   const span = first && last ? `${clockOf(first.ts, false)}〜${clockOf(last.ts, false)}` : "";
-  const head = ["Docker のログ: " + workplaceText(compose.worktree_path, compose.branch), compose.file ?? compose.project_name ?? "compose", who, span].filter(Boolean).join("・");
+  const head = [`Docker のログ: ${where}`, who, span].filter(Boolean).join("・");
   const body = rows.map((r) => rowText(r, infos.get(r.container)?.label ?? r.container.slice(0, 12), containers.length > 1)).join("\n");
   const fence = fenceFor(body);
   return `${head}\n${fence}\n${body}\n${fence}`;

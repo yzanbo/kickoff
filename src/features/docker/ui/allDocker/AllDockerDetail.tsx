@@ -5,14 +5,15 @@ import { allDockerApi } from "@/features/docker/ui/api/docker";
 import { DockerLogs, DockerLogView } from "@/features/docker/ui/DockerLogs";
 import type { DockerLogTarget } from "@/features/docker/ui/dockerLogView";
 import { useDocker } from "@/features/docker/ui/useDocker";
+import { outsideLogWhere } from "./allDockerModel";
 import type { AllDockerLogs } from "./useAllDockerPage";
 
-/** 右の中身: 開いたログ（プロジェクトの compose か Kickoff の外のコンテナ）。選んでいなければ案内 */
-export function AllDockerDetail({ logs, outside, onClose }: { logs: AllDockerLogs | null; outside: readonly DockerOutsideContainer[] | null; onClose: () => void }) {
+/** 右の中身: 開いたログ（プロジェクトの compose か Kickoff の外のコンテナ）。選んでいなければ案内。commonId は外のコンテナのログを渡す共通のプロジェクト（まだ読んでいなければ null） */
+export function AllDockerDetail({ logs, outside, commonId, onClose }: { logs: AllDockerLogs | null; outside: readonly DockerOutsideContainer[] | null; commonId: number | null; onClose: () => void }) {
   if (logs?.kind === "compose") return <ComposeLogs key={`${logs.projectId}:${logs.compose}`} logs={logs} onClose={onClose} />;
   if (logs?.kind === "outside") {
     const c = outside?.find((x) => x.id === logs.container);
-    if (c) return <OutsideLogs key={c.id} container={c} logs={logs} onClose={onClose} />;
+    if (c) return <OutsideLogs key={c.id} container={c} logs={logs} commonId={commonId} onClose={onClose} />;
     return <Gone onClose={onClose} text="このコンテナはもうないか、Kickoff のプロジェクトのものになりました。" />;
   }
   return (
@@ -31,13 +32,16 @@ function ComposeLogs({ logs, onClose }: { logs: Extract<AllDockerLogs, { kind: "
   return <DockerLogs projectId={logs.projectId} compose={compose} request={{ compose: compose.key, chips: logs.chips, nonce: logs.nonce }} onClose={onClose} />;
 }
 
-/** Kickoff の外のコンテナ 1 つのログ（札はコンテナの名前。どのプロジェクトのチャットにも渡さず、コピーだけ） */
-function OutsideLogs({ container: c, logs, onClose }: { container: DockerOutsideContainer; logs: Extract<AllDockerLogs, { kind: "outside" }>; onClose: () => void }) {
+/**
+ * Kickoff の外のコンテナ 1 つのログ（札はコンテナの名前）。選んだ行は共通のチャットに渡す（どのプロジェクトにも属さないので。
+ * 渡し先は新しい共通のチャットか、いまある共通のチャット。入れるだけで送るのは自分で）
+ */
+function OutsideLogs({ container: c, logs, commonId, onClose }: { container: DockerOutsideContainer; logs: Extract<AllDockerLogs, { kind: "outside" }>; commonId: number | null; onClose: () => void }) {
   const target: DockerLogTarget = {
     url: allDockerApi.logsUrl(c.id),
     before: (container, until) => allDockerApi.logsBefore(container, until),
     services: [{ name: c.name, containers: [c], oneoffs: [] }],
-    handOff: null,
+    handOff: commonId === null ? null : { projectId: commonId, where: outsideLogWhere(c), chats: "共通のチャット" },
   };
   return <DockerLogView target={target} request={{ compose: c.id, chips: null, nonce: logs.nonce }} onClose={onClose} />;
 }

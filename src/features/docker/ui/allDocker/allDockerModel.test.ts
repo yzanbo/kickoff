@@ -3,6 +3,7 @@ import { test } from "vitest";
 import {
   allDockerSections,
   macCountText,
+  outsideLogWhere,
   outsideMark,
   outsideOrigin,
   outsidePorts,
@@ -39,7 +40,7 @@ test("数とポートの文: 動いている数と全部の数、プロジェク
   assert.equal(portOwnerText({ project_id: 9 }, names), "ほかのプロジェクト");
 });
 
-test("外のコンテナの行: 印と様子の文（プロジェクトのサービスの行と同じ決まり）・作った所・ポート", () => {
+test("外のコンテナの行: 印と様子の文（プロジェクトのサービスの行と同じ決まり）・作った所（ログを渡す文の頭にも）・ポート", () => {
   const c = (state: "running" | "exited" | "paused" | "created", exit_code: number | null = null, health: "unhealthy" | null = null) => ({ state, exit_code, health });
   assert.deepEqual(
     [c("running"), c("running", null, "unhealthy"), c("exited", 0), c("exited", 137), c("paused"), c("created")].map((x) => [outsideMark(x), outsideStatusText(x)]),
@@ -55,6 +56,8 @@ test("外のコンテナの行: 印と様子の文（プロジェクトのサー
   assert.deepEqual(outsideOrigin({ compose_project: "else", compose_dir: "/w/else" }), { kind: "dir", path: "/w/else" });
   assert.deepEqual(outsideOrigin({ compose_project: "else", compose_dir: null }), { kind: "text", text: "compose（組 else）" });
   assert.deepEqual(outsideOrigin({ compose_project: null, compose_dir: null }), { kind: "text", text: "docker run（compose なし）" });
+  assert.equal(outsideLogWhere({ compose_project: "else", compose_dir: "/w/else" }), "Kickoff の外のコンテナ・/w/else");
+  assert.equal(outsideLogWhere({ compose_project: null, compose_dir: null }), "Kickoff の外のコンテナ・docker run（compose なし）");
   const port = (host_port: number) => ({ host_ip: "0.0.0.0", host_port, container_port: host_port, protocol: "tcp" });
   assert.deepEqual(outsidePorts({ ports: [port(8080), port(5432), port(8080)] }), [5432, 8080]);
 });

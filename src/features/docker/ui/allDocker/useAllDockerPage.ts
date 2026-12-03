@@ -17,8 +17,8 @@ export type AllDockerLogs = { kind: "compose"; projectId: number; compose: strin
 
 /** 全 Docker の画面の状態と操作（AllDockerPage が描く） */
 export function useAllDockerPage() {
-  // 共通は欄を作らない
-  const { projects } = useAllViewProjects();
+  // 共通は欄を作らない（Kickoff の外のコンテナのログを渡す先にだけ使う）
+  const { projects, common } = useAllViewProjects();
   // ポートの持ち主の名前は、欄のないプロジェクト（アーカイブ・共通）も引く
   const { projects: all } = useProjects();
   const names = new Map(all.map((p) => [p.id, isCommonProject(p) ? COMMON_PROJECT_LABEL : p.name]));
@@ -57,6 +57,7 @@ export function useAllDockerPage() {
 
   return {
     projects,
+    commonId: common?.id ?? null,
     names,
     sections,
     overview: query.data ?? null,

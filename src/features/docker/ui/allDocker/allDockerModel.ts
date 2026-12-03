@@ -1,4 +1,4 @@
-// 全 Docker の画面の計算（欄の並び・欄の開閉の覚え方・Kickoff の外のコンテナの行の文と印・片付けの確かめの文・数とポートの文。純粋）
+// 全 Docker の画面の計算（欄の並び・欄の開閉の覚え方・Kickoff の外のコンテナの行の文と印・ログを渡す文の頭・片付けの確かめの文・数とポートの文。純粋）
 import type { DockerHostPort, DockerMark, DockerOutsideAction, DockerOutsideContainer, DockerOverview, DockerProjectCount } from "@shared/docker/types";
 import { DOCKER_MARK_LABELS } from "@shared/docker/types";
 import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
@@ -61,6 +61,12 @@ export function outsideOrigin(c: Pick<DockerOutsideContainer, "compose_project" 
   if (c.compose_dir) return { kind: "dir", path: c.compose_dir };
   if (c.compose_project) return { kind: "text", text: `compose（組 ${c.compose_project}）` };
   return { kind: "text", text: "docker run（compose なし）" };
+}
+
+/** ログを共通のチャットに渡す文の頭のどこのログか（「Kickoff の外のコンテナ・/w/else」。作った所は outsideOrigin） */
+export function outsideLogWhere(c: Pick<DockerOutsideContainer, "compose_project" | "compose_dir">): string {
+  const origin = outsideOrigin(c);
+  return `${OUTSIDE_TAG}のコンテナ・${origin.kind === "dir" ? origin.path : origin.text}`;
 }
 
 /** Mac に出しているポート（重ねない・番号の順） */

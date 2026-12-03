@@ -7,13 +7,13 @@
 | ファイル | 中身 |
 |---|---|
 | `core/list.ts`・`operations.ts`・`watch.ts` | 読み `DockerLister`（一覧のもとは同時 1 回＋1 秒）・操作 `DockerOperations`・events とログ `DockerWatch`。呼び方は `DockerCli`、compose の覚えは `ComposeConfigCache`。ほかの機能には `DockerApi` だけ |
-| `core/outside.ts` | 全 Docker の数と、Kickoff の外のコンテナの操作 `DockerOutside` |
+| `core/outside.ts` | 全 Docker の数と外のコンテナの操作 `DockerOutside` |
 | `core/actions.ts`・`listing.ts`・`overview.ts` | 操作のコマンド・一覧の見出し・全 Docker の数と外のコンテナ（純粋） |
 | `core/facts.ts`・`core/guard/` | AI の守りが見る様子・守り（`src/features/guard/CLAUDE.md`） |
 | `ui/useDocker.ts`・`ui/useWatchedDocker.ts` | 状態と操作・「見ています」・取り直し（後者は全 Docker と共通） |
 | `ui/dockerActions.ts`・`ui/DockerActionItems.tsx` | 操作の表（押せる条件と理由はここだけ）とメニューの項目 |
 | `ui/DockerTab`・`ui/DockerComposeBlock`・`ui/DockerServiceRow` | 一覧とその部品 |
-| `ui/DockerLogs`・`ui/useDockerLog*.ts*`・`ui/useLog*.ts` | ログの画面（`DockerLogView` は `DockerLogTarget` を受ける） |
+| `ui/DockerLogs`・`ui/useDockerLog*.ts*`・`ui/useLog*.ts` | ログの画面（`DockerLogView` は `DockerLogTarget` を受ける。外は共通のチャットへ渡す） |
 | `ui/allDocker/` | 全 Docker（欄の並びと文は `allDockerModel.ts`） |
 | `ui/dockerView.ts`・`ui/dockerLogView.ts` | 表示の文と行の形（純粋） |
 | `ui/useOpenDockerDb.ts` | 「DB で開く」（受け手・受け口・案は database） |
@@ -36,4 +36,4 @@
 - ログの色は土台の `ansi/`（CI のログと共通）。
 - 操作の前後・events の変化では、覚えた一覧のもとを捨ててから `docker_changed` を出す（外の変化は `project_id: null`。全 Docker はどの値でも取り直す）。
 - 部品の CSS は `DockerTab.css` でなく部品の隣に置く（全 Docker でも使う）。受け口は `@shared/docker/contract.ts`（`…/docker/db` は database）。
-- テストは `core/routes*.test.ts`・`overview.test.ts`・`actions.test.ts`・database の `routes.dockerDb.test.ts`（`dockerFake`）。
+- テストは `core/**/*.test.ts`・`ui/**/*.test.ts`・database の `routes.dockerDb.test.ts`（`dockerFake`）。
