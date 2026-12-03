@@ -45,6 +45,14 @@
     align-items: stretch;
   }
 
+  /* 縦 1 列の画面（幅 720px 以下）では上に左のサイドバーが重なるので、窓の高さの 3 割までにする（チャットを残す） */
+
+  @media (max-width: 720px) {
+    .tool-panel[data-axis="y"] {
+      --pane-shown: min(var(--tool-panel-size), max(120px, 30dvh));
+    }
+  }
+
   .tool-panel[data-position="top"] {
     grid-row: top-pane;
     justify-content: flex-start;
@@ -166,14 +174,6 @@
 
   .tool-panel[data-position="top"] > .tool-panel-resizer {
     bottom: 0;
-  }
-
-  /* スマホ（縦 1 列）ではツールパネルは出さない（チャットタブを使う）。上の基底（display: flex）と同じ詳細度なので、同じファイルの基底の後ろで書く */
-
-  @media (max-width: 720px) {
-    .tool-panel {
-      display: none;
-    }
   }
 
   /* ブラウザ以外の中身（見出しの行と、画面の表の画面） */

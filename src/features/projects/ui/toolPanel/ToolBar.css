@@ -53,14 +53,6 @@
     display: none;
   }
 
-  /* 縦 1 列の画面（幅 720px 以下）では置かない（ツールパネルも開かない）。別ウィンドウの中のツールバーは、狭くても残す */
-
-  @media (max-width: 720px) {
-    .tool-bar:not(.in-window) {
-      display: none;
-    }
-  }
-
   /* ツールパネルの別ウィンドウの中では、ウィンドウの右端に縦に置く（上の帯の下から。横の並べ方は ToolPanel.css の別ウィンドウの節） */
 
   .tool-bar.in-window {
