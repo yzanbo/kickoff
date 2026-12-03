@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { defaultGitHubFilter } from "@shared/github/searchQuery";
-import { githubImageSource, githubItemRef, githubListUrl, githubRepoUrl } from "./githubLinks";
+import { githubBodyUrl, githubImageSource, githubItemRef, githubListUrl, githubRepoUrl } from "./githubLinks";
 
 test("githubItemRef: 同じリポジトリの issue・PR は種類と番号（後ろの /files・#… は問わない。持ち主/名前の大文字・小文字は区別しない）", () => {
   assert.deepEqual(githubItemRef("https://github.com/o/r/issues/12", "o/r"), { kind: "issue", number: 12 });
@@ -34,11 +34,33 @@ test("githubRepoUrl・githubListUrl: リポジトリのページと、いまの�
 });
 
 test("githubImageSource: 連携先のリポジトリのファイルの画像だけコアの口から読む", () => {
-  const place = { host: "github.com", repo: "o/r", projectId: 3 };
+  const place = { host: "github.com", repo: "o/r", projectId: 3, url: "https://github.com/o/r/issues/5" };
   const raw = "https://github.com/O/r/raw/main/a.png";
   assert.equal(githubImageSource(place, raw), `/api/projects/3/github/image?url=${encodeURIComponent(raw)}`);
   assert.equal(githubImageSource(place, "https://github.com/x/y/raw/main/a.png"), "https://github.com/x/y/raw/main/a.png");
   assert.equal(githubImageSource(place, "https://private-user-images.githubusercontent.com/1/a.png?jwt=e"), "https://private-user-images.githubusercontent.com/1/a.png?jwt=e");
   assert.equal(githubImageSource({ ...place, projectId: null }, raw), raw);
   assert.equal(githubImageSource({ ...place, repo: null }, raw), raw);
+});
+
+test("githubBodyUrl: 相対の形は issue・PR のページからの URL（ブラウザと同じ読み方）、/… はホストの URL", () => {
+  const place = { host: "github.com", repo: "o/r", projectId: 3, url: "https://github.com/o/r/pull/86" };
+  assert.equal(githubBodyUrl(place, "../blob/main/x.md"), "https://github.com/o/r/blob/main/x.md");
+  assert.equal(githubBodyUrl(place, "87"), "https://github.com/o/r/pull/87");
+  assert.equal(githubBodyUrl(place, "../../r2/pull/1"), "https://github.com/o/r2/pull/1");
+  assert.equal(githubBodyUrl(place, "../raw/main/a.png"), "https://github.com/o/r/raw/main/a.png");
+  assert.equal(githubBodyUrl(place, "/o/r/issues/3"), "https://github.com/o/r/issues/3");
+  // Enterprise はそのホスト
+  assert.equal(githubBodyUrl({ ...place, host: "ghe.example.com", url: "https://ghe.example.com/o/r/issues/2" }, "../pull/9"), "https://ghe.example.com/o/r/pull/9");
+  // 相対の形で指した同じリポジトリの issue・PR は、中で開く見分けに乗る
+  assert.deepEqual(githubItemRef(githubBodyUrl(place, "../issues/12"), "o/r"), { kind: "issue", number: 12 });
+});
+
+test("githubBodyUrl: スキームの付いたもの・//…・#…・空白や見えない文字を含む形・基準の分からない相対の形はそのまま", () => {
+  const place = { host: "github.com", repo: "o/r", projectId: 3, url: "https://github.com/o/r/issues/5" };
+  for (const v of ["https://example.com/a", "mailto:a@example.com", "javascript:alert(1)", "//example.com/a", "#heading", "", "../a b.md", "../a\nb.md", "../a\u200bb.md"]) {
+    assert.equal(githubBodyUrl(place, v), v);
+  }
+  assert.equal(githubBodyUrl({ ...place, url: null }, "../blob/main/x.md"), "../blob/main/x.md");
+  assert.equal(githubBodyUrl({ ...place, url: "not a url" }, "../blob/main/x.md"), "../blob/main/x.md");
 });

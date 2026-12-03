@@ -74,6 +74,7 @@ export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetai
   );
 
   // 本文の相対のリンクと、リポジトリの中のファイルの画像の読み先に使う（描くたびに作り直さない）
-  const place = useMemo(() => ({ host, repo, projectId }), [host, repo, projectId]);
+  const url = detail.item.url || null;
+  const place = useMemo(() => ({ host, repo, projectId, url }), [host, repo, projectId, url]);
   return { onClickCapture, onContextMenu, menu: element, place };
 }
