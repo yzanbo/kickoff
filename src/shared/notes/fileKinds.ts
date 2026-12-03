@@ -39,12 +39,20 @@ export function noteFileKindOf(path: string): NoteFileKind {
   return (ext === null ? undefined : KIND_BY_EXTENSION.get(ext)) ?? "text";
 }
 
-/** 文字のまま読み書きする種類（ノート・CSV・draw.io の図・文字のファイル）。ほかは中身をそのまま表示するだけで、チャットに写しを足さない */
-const TEXT_KINDS: ReadonlySet<NoteFileKind> = new Set<NoteFileKind>(["markdown", "html", "csv", "drawio", "text"]);
+/**
+ * 文字のまま読み書きする種類（ノート・CSV・draw.io の図・文字のファイル）と、チャットに足す写しの MIME。
+ * ほかは中身をそのまま表示するだけで、チャットに写しを足さない（コアの写しの口と画面の項目が同じ表を見る）
+ */
+const TEXT_KIND_MIMES: Partial<Record<NoteFileKind, string>> = { markdown: "text/markdown", html: "text/html", csv: "text/csv", drawio: "text/xml", text: "text/plain" };
 
 /** 文字のまま読み書きする種類か（チャットに足す写し・ノートのチャットの AI への説明と入力欄の案内を分ける） */
 export function isTextNoteKind(kind: NoteFileKind): boolean {
-  return TEXT_KINDS.has(kind);
+  return textNoteMimeOf(kind) !== null;
+}
+
+/** チャットに足す写しの MIME（文字のまま読み書きする種類だけ。null = 写しを足せない種類） */
+export function textNoteMimeOf(kind: NoteFileKind): string | null {
+  return TEXT_KIND_MIMES[kind] ?? null;
 }
 
 /** 隠しファイルか（パスのどれかの段が「.」で始まる。一覧では切り替えたときだけ出し、見るだけにする） */

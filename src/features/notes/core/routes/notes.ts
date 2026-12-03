@@ -6,7 +6,7 @@ import path from "node:path";
 import { z } from "zod";
 import { notesContract } from "@shared/notes/contract";
 import { NOTE_IMPORT_CONFLICTS, type NoteAiPlanBody, type NoteChatBody, type NoteCreateBody, type NoteFromChatBody, type NoteImportBody, type NoteMoveBody, type NoteWriteBody } from "@shared/notes/api";
-import { isHiddenNotePath, noteFileKindOf, type NoteFileKind } from "@shared/notes/fileKinds";
+import { isHiddenNotePath, noteFileKindOf, textNoteMimeOf } from "@shared/notes/fileKinds";
 import { areaOrNotes, HIDE_NOTE_CHATS, NOTE_AREAS, NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -32,9 +32,6 @@ import type { createNoteChat } from "@/features/notes/core/noteChat";
 const ASSET_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/file\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/file\// };
 /** 画面がそのまま表示するファイルを返す口の前置き（この後ろが置き場のフォルダからの相対パス） */
 const RAW_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/raw\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/raw\// };
-
-/** チャットに足す写しの種類（文字のまま読み書きする種類だけ。画像・PDF・Office などは写しにしない） */
-const SNAPSHOT_MIMES: Partial<Record<NoteFileKind, string>> = { markdown: "text/markdown", html: "text/html", csv: "text/csv", drawio: "text/xml", text: "text/plain" };
 
 /** ノートの中身の上限（文字） */
 const MAX_NOTE_CHARS = 5_000_000;
@@ -181,8 +178,8 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       body: z.object({ path: notePathSchema, area }),
       run: async ({ projectId: project, body }) => {
         if (body.area === "ai_hidden") throw new Conflict(AI_HIDDEN_ATTACH_DENIED);
-        const mime = SNAPSHOT_MIMES[noteFileKindOf(body.path)];
-        if (!mime) throw new Invalid("この種類のファイルは、チャットに写しを足せません（足せるのはノート・CSV・draw.io の図・文字のファイルだけです）");
+        const mime = textNoteMimeOf(noteFileKindOf(body.path));
+        if (mime === null) throw new Invalid("この種類のファイルは、チャットに写しを足せません（足せるのはノート・CSV・draw.io の図・文字のファイルだけです）");
         const bytes = await notes.asset(project, body.path);
         return uploads.saveNoteSnapshot({ note: body.path, mime, bytes });
       },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isHiddenNotePath, isTextNoteKind, noteFileKindOf } from "./fileKinds";
+import { isHiddenNotePath, isTextNoteKind, noteFileKindOf, textNoteMimeOf } from "./fileKinds";
 
 test("noteFileKindOf: 拡張子で種類を決める（大文字・小文字は問わない）", () => {
   const cases: [string, string][] = [
@@ -49,6 +49,13 @@ test("isTextNoteKind: ノート・CSV・draw.io の図・文字のファイル�
   assert.deepEqual(
     ["設計.md", "ページ.html", "表.tsv", "構成.drawio", "設定.json", "写し.png", "仕様.pdf", "録画.mov", "録音.m4a", "文書.docx", "表.xlsx", "発表.pptx", "文書.pages"].filter((p) => isTextNoteKind(noteFileKindOf(p))),
     ["設計.md", "ページ.html", "表.tsv", "構成.drawio", "設定.json"],
+  );
+});
+
+test("textNoteMimeOf: 文字のまま読み書きする種類だけが写しの MIME を持ち、ほかは null", () => {
+  assert.deepEqual(
+    ["設計.md", "ページ.html", "表.csv", "構成.drawio", "設定.json", "写し.png", "文書.docx"].map((p) => textNoteMimeOf(noteFileKindOf(p))),
+    ["text/markdown", "text/html", "text/csv", "text/xml", "text/plain", null, null],
   );
 });
 
