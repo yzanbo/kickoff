@@ -242,12 +242,13 @@
   }
 
   /*
-   * 左: 右の左右反対（左の --gutter はツールバーのアイコンまでの間。右はチャットパネルの左の余白が空ける）。
+   * 左: 右の左右反対（左の --gutter はツールバーのアイコンまでの間。右はチャットパネルの左の余白が空ける）。上は重ねずに上の行のすぐ下から
+   * （左に置くと見出しの行を窓の上の帯へ移し、帯が上の行を覆うので、重ねると囲いの上の線が隠れる。mainColumn.css）。
    * 上: 上はツールバーが空ける。下: 上はチャットの囲いの下の余白、下はツールバーが空ける。左右はチャットの囲いと同じ --gutter
    */
 
   .tool-panel[data-position="left"] .tool-panel-card {
-    margin: -1px 0 var(--gutter) var(--gutter);
+    margin: 0 0 var(--gutter) var(--gutter);
   }
 
   .tool-panel[data-axis="y"] .tool-panel-card {

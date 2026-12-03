@@ -57,10 +57,18 @@
   --main-row-dock: auto;
 }
 
-/* ツールバーを上に置くときは、見出しの行を窓の上の帯（WindowHeaderContent.css の 40px）へ移すので、その下から並べる（縦 1 列では帯に移さない） */
+/*
+ * ツールバーを上か左に置くときは、見出しの行を窓の上の帯（WindowHeaderContent.css の 40px）へ移すので、帯の下から並べる（縦 1 列では帯に移さない）。
+ * 上は格子ごと帯の下から。左は真ん中の画面だけを下げる（左のツールパネルとツールバーは、上の行の空きを帯の下に残したまま、右に置いたときと同じ高さに並べる）。
+ * 画面（ボード）は帯へ移した見出しの代わりに上に --gutter を空けるので、その分を引いて、囲いの上の線を帯のすぐ下にそろえる
+ */
 
 @media not (max-width: 720px) {
   .main-column[data-tool-panel="top"] {
     padding-top: 40px;
+  }
+
+  .main-column[data-tool-panel="left"] > .main {
+    margin-top: calc(40px - var(--gutter));
   }
 }
