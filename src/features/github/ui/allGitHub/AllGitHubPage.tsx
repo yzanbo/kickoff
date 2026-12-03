@@ -8,6 +8,7 @@ import { ALL_GITHUB_KIND_LABELS, ALL_GITHUB_KINDS, type AllGitHubKind } from "@/
 import { ALL_GITHUB_FOLD_PLACE, type AllGitHubSelection } from "./allGitHubModel";
 import { AllCiDetail, CiSectionBody, FailingRunsSectionBody } from "./AllCiSection";
 import { MineSectionBody, ProjectItemsBody } from "./AllGitHubSections";
+import { openAllGitHubItem } from "./openAllGitHubItem";
 import { useAllGitHubPage, type AllGitHubPageState } from "./useAllGitHubPage";
 
 /**
@@ -54,10 +55,15 @@ function Sections({ t }: { t: AllGitHubPageState }) {
   );
 }
 
-/** 右の中身（選んでいなければ案内） */
+/** 右の中身（選んでいなければ案内）。issue・PR の中のこのリポジトリの #番号・結び付いた PR は、画面を移らず全 GitHub の右で開く（openAllGitHubItem） */
 function Detail({ kind, selected, onBack }: { kind: AllGitHubKind; selected: AllGitHubSelection | null; onBack?: () => void }) {
   if (selected?.kind === "ci") return <AllCiDetail key={`${selected.projectId}:${selected.runId}`} projectId={selected.projectId} runId={selected.runId} jobId={selected.jobId} onBack={onBack} />;
-  if (selected) return <GitHubDetail key={`${selected.projectId}:${selected.kind}:${selected.number}`} projectId={selected.projectId} kind={selected.kind} number={selected.number} onBack={onBack} />;
+  if (selected) {
+    const projectId = selected.projectId;
+    return (
+      <GitHubDetail key={`${projectId}:${selected.kind}:${selected.number}`} projectId={projectId} kind={selected.kind} number={selected.number} onSelectItem={(ref) => openAllGitHubItem(projectId, ref)} onBack={onBack} />
+    );
+  }
   if (kind === "ci")
     return (
       <EmptyState icon={Workflow} title="実行を選んでください">

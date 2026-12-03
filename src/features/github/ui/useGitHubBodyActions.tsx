@@ -1,12 +1,12 @@
 import { useMemo, type MouseEvent } from "react";
 import { Copy } from "lucide-react";
 import { GITHUB_DEFAULT_HOST, githubHostOfUrl } from "@shared/foundation/codeHost";
+import type { GitHubLink } from "@shared/chat/types";
 import type { GitHubIssueDetail } from "@shared/github/types";
 import { selectionToMarkdown } from "@/foundation/ui/markdown/selectionMarkdown";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { HandOffItems } from "@/features/attachments/ui";
-import { selectGitHubItem } from "./openGitHubItem";
 import { githubItemRef } from "./githubLinks";
 import { linkOf, quotePrompt } from "./githubPrompt";
 
@@ -24,12 +24,12 @@ function htmlRootOf(range: Range): Element | null {
 
 /**
  * 中身の本文・コメント（GitHubHtml）への操作（GitHubDetail の本文の入れ物に付ける）:
- * - リンクを押す: このリポジトリの issue・PR（「#12」など）なら Kickoff の中で開く（いま見ている GitHub の画面・右の欄で、そのものに切り替える）。
- *   ほかは外のブラウザ。⌘・Shift などを押しながらなら、このリポジトリのものも外のブラウザ（GitHub で見たいとき）
+ * - リンクを押す: このリポジトリの issue・PR（「#12」など）なら Kickoff の中で開く（selectItem。いま見ている GitHub の画面・右の欄・全 GitHub の右で、
+ *   そのものに切り替える）。ほかは外のブラウザ。⌘・Shift などを押しながらなら、このリポジトリのものも外のブラウザ（GitHub で見たいとき）
  * - 文を選んで右クリック: 「このチャットに追加」（右の欄ではその欄のチャット）・「ほかのチャットに追加 ▸」（最近動いたチャットから選ぶ。画面は移らない）で、
  *   どの issue・PR の文かを添えた引用を入力欄の後ろに足す（札にはしない。チャットは結び付けない）。コピーも。文を選んでいなければ何もしない
  */
-export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail) {
+export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetail, selectItem: (ref: Pick<GitHubLink, "kind" | "number">) => void) {
   const menu = useContextMenu<Picked>();
   const repo = linkOf(detail).repo;
   // ホストは中身の URL から（GitHub Enterprise ならそのホスト）
@@ -42,7 +42,7 @@ export function useGitHubBodyActions(projectId: number, detail: GitHubIssueDetai
     const ref = githubItemRef(link.getAttribute("href") ?? "", repo, host);
     if (!ref) return;
     e.preventDefault();
-    selectGitHubItem(projectId, ref);
+    selectItem(ref);
   };
 
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {
