@@ -1,19 +1,19 @@
-// 全 Docker の画面の状態と操作（欄の並び・Mac 全体と Kickoff の外の様子・いちばん下のアーカイブと共通・外のコンテナの操作・右に出すログ・2 欄の出し方。欄の中は AllDockerSections。描くのは AllDockerPage）
-import { useState } from "react";
+// 全 Docker の画面の状態と操作（欄の並び・Mac 全体と Kickoff の外の様子・いちばん下のアーカイブと共通・外のコンテナの操作・右に出すログとその覚え・2 欄の出し方。欄の中は AllDockerSections。描くのは AllDockerPage）
+import { useMemo, useState } from "react";
 import type { DockerOutsideActionBody, DockerOverview } from "@shared/docker/types";
 import { COMMON_PROJECT_LABEL, isCommonProject } from "@shared/projects/kinds";
 import { errorText } from "@/foundation/ui/query";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
-import { useAllViewProjects, useProjects } from "@/features/projects/ui";
+import { useAllViewProjects, useAllViewSelection, useProjects } from "@/features/projects/ui";
 import { allDockerApi } from "@/features/docker/ui/api/docker";
 import { storage } from "@/features/docker/ui/storage";
 import { useWatchedDocker } from "@/features/docker/ui/useWatchedDocker";
-import { allDockerSections, restProjects } from "./allDockerModel";
+import { allDockerSections, allDockerSelectedText, isLiveSelection, parseAllDockerSelected, restProjects, type AllDockerSelection } from "./allDockerModel";
 import { useShareAllDockerLogs } from "./allDockerUserView";
 
-/** 右に出しているログ（プロジェクトの compose か、Kickoff の外のコンテナ 1 つ。nonce が変わったら札を選び直す） */
-export type AllDockerLogs = { kind: "compose"; projectId: number; compose: string; chips: string[] | null; nonce: number } | { kind: "outside"; container: string; nonce: number };
+/** 右に出しているログ（覚えた開いたログと、札を選び直す合図 nonce。開くたびに変え、覚えたものから開き直したときは 0） */
+export type AllDockerLogs = AllDockerSelection & { nonce: number };
 
 /** 全 Docker の画面の状態と操作（AllDockerPage が描く） */
 export function useAllDockerPage() {
@@ -27,7 +27,22 @@ export function useAllDockerPage() {
   const { setData } = query;
   // アーカイブしたプロジェクトと共通は、コンテナのあるものだけをいちばん下の欄にまとめる（数は様子から）
   const sections = allDockerSections(projects, restProjects(all, query.data?.projects ?? []));
-  const [logs, setLogs] = useState<AllDockerLogs | null>(null);
+  // 開いたログは覚え、画面を移って戻った・開き直したときも同じものを開く（全 GitHub と同じ決まり。もうないものは開かない = isLiveSelection）
+  const outside = query.data?.outside ?? (query.error ? [] : null);
+  const [selected, select] = useAllViewSelection(storage.settings.allSelected, { parse: parseAllDockerSelected, format: allDockerSelectedText }, (s) =>
+    isLiveSelection(s, (id) => names.has(id), outside),
+  );
+  const [nonce, setNonce] = useState(0);
+  // 覚えた文は描くたびに読み直すので、文が変わったときだけ作り直す（札の配列が毎回新しいと、ログの画面が札を選び直してしまう）
+  const selectedText = selected && allDockerSelectedText(selected);
+  const logs = useMemo((): AllDockerLogs | null => {
+    const s = selectedText ? parseAllDockerSelected(selectedText) : null;
+    return s && { ...s, nonce };
+  }, [selectedText, nonce]);
+  const open = (s: AllDockerSelection) => {
+    select(s);
+    setNonce(Date.now());
+  };
   // ［↻］の回数（開いているプロジェクトの欄が、コアが覚えた compose の設定を捨てたあとに取り直す）
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -70,9 +85,9 @@ export function useAllDockerPage() {
     openEngine,
     act,
     logs,
-    openComposeLogs: (projectId: number, compose: string, chips: string[] | null) => setLogs({ kind: "compose", projectId, compose, chips, nonce: Date.now() }),
-    openOutsideLogs: (container: string) => setLogs({ kind: "outside", container, nonce: Date.now() }),
-    closeLogs: () => setLogs(null),
+    openComposeLogs: (projectId: number, compose: string, chips: string[] | null) => open({ kind: "compose", projectId, compose, chips }),
+    openOutsideLogs: (container: string) => open({ kind: "outside", container }),
+    closeLogs: () => select(null),
     layout,
   };
 }

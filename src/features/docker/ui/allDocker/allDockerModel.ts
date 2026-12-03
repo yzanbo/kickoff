@@ -1,7 +1,8 @@
-// 全 Docker の画面の計算（欄の並び・いちばん下の欄のプロジェクト・欄の開閉の覚え方・Kickoff の外のコンテナの行の文と印・ログを渡す文の頭・片付けの確かめの文・数とポートの文。純粋）
+// 全 Docker の画面の計算（欄の並び・いちばん下の欄のプロジェクト・欄の開閉と開いたログの覚え方・Kickoff の外のコンテナの行の文と印・ログを渡す文の頭・片付けの確かめの文・数とポートの文。純粋）
 import type { DockerHostPort, DockerMark, DockerOutsideAction, DockerOutsideContainer, DockerOverview, DockerProjectCount } from "@shared/docker/types";
 import { DOCKER_MARK_LABELS } from "@shared/docker/types";
 import { COMMON_PROJECT_LABEL, isCommonProject, isUserProject, type ProjectKind } from "@shared/projects/kinds";
+import { isRecord } from "@shared/foundation/record";
 import { projectSection, type AllViewSectionBase } from "@/features/projects/ui";
 
 /** 欄の開閉を覚える場所（右サイドバーの Docker とは別。欄の並びが違うため） */
@@ -57,6 +58,38 @@ export function restProjects(all: readonly { id: number; name: string; kind: Pro
 export function sumCounts(ids: readonly number[], counts: readonly DockerProjectCount[]): Pick<DockerProjectCount, "running" | "total"> {
   const picked = counts.filter((c) => ids.includes(c.project_id));
   return { running: picked.reduce((n, c) => n + c.running, 0), total: picked.reduce((n, c) => n + c.total, 0) };
+}
+
+/** 右に開いたログ（プロジェクトの compose と開いたときの札（null は全部）か、Kickoff の外のコンテナ 1 つ。画面の保存に覚える） */
+export type AllDockerSelection = { kind: "compose"; projectId: number; compose: string; chips: string[] | null } | { kind: "outside"; container: string };
+
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+/** 覚えた開いたログを読む（compose の見出しのキーはどんな文字も入るので JSON。読めなければ null） */
+export function parseAllDockerSelected(text: string): AllDockerSelection | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(v)) return null;
+  if (v.kind === "outside" && typeof v.container === "string" && /^[0-9a-f]{12,64}$/.test(v.container)) return { kind: "outside", container: v.container };
+  if (v.kind === "compose" && Number.isInteger(v.projectId) && typeof v.compose === "string" && v.compose && (v.chips === null || isStrings(v.chips)))
+    return { kind: "compose", projectId: v.projectId as number, compose: v.compose, chips: v.chips };
+  return null;
+}
+
+/** 開いたログを保存の形にする */
+export const allDockerSelectedText = (s: AllDockerSelection): string => JSON.stringify(s);
+
+/**
+ * 覚えたログを今も開けるか: compose は持ち主のプロジェクトがあるか（compose がなくなった・エンジンが止まったはログの画面が知らせる）、
+ * 外のコンテナは様子に今もあるか（outside が null = 様子を読む前は開いておき、ログの画面が読み込み中と出す。片付けた・プロジェクトのものになったら閉じる）
+ */
+export function isLiveSelection(s: AllDockerSelection, hasProject: (id: number) => boolean, outside: readonly Pick<DockerOutsideContainer, "id">[] | null): boolean {
+  if (s.kind === "compose") return hasProject(s.projectId);
+  return outside === null || outside.some((c) => c.id === s.container);
 }
 
 /** Mac 全体の数の文（「動いているコンテナ 3 個（全部で 7 個）」） */

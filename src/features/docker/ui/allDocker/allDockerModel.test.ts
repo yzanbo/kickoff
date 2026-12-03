@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   allDockerSections,
+  allDockerSelectedText,
+  isLiveSelection,
   macCountText,
   outsideLogWhere,
   outsideMark,
@@ -9,10 +11,12 @@ import {
   outsidePorts,
   outsideRemoveMessage,
   outsideStatusText,
+  parseAllDockerSelected,
   portOwnerText,
   projectCountText,
   restProjects,
   sumCounts,
+  type AllDockerSelection,
 } from "./allDockerModel";
 
 test("allDockerSections: Mac 全体と Kickoff の外を上に開いて置き、その下にプロジェクトを渡した順で閉じて並べる。アーカイブと共通は、あればいちばん下に閉じて", () => {
@@ -90,4 +94,25 @@ test("片付けの確かめの文: どのプロジェクトにも入らないこ
     "コンテナ「redis-tmp」を消します（動いているので、止めてから消します）。\nKickoff のどのプロジェクトにも入らないコンテナです。ほかのアプリや道具が作ったものかもしれません。\n名前付きのボリューム（データ）は消しません。",
   );
   assert.match(outsideRemoveMessage({ name: "x", state: "exited" }), /^コンテナ「x」を消します。\n/);
+});
+
+test("開いたログの覚え方: compose（どんな文字のキーも・札）と外のコンテナを行き来し、形の違う文は読まない", () => {
+  const selections: AllDockerSelection[] = [
+    { kind: "compose", projectId: 3, compose: "/w/app-wt/feat:compose.yaml|x", chips: ["db"] },
+    { kind: "compose", projectId: 3, compose: "k", chips: null },
+    { kind: "outside", container: "aaaaaaaaaaaa" },
+  ];
+  for (const s of selections) assert.deepEqual(parseAllDockerSelected(allDockerSelectedText(s)), s);
+  for (const text of ["", "3:5", "{}", "[]", '{"kind":"outside","container":"not-an-id"}', '{"kind":"compose","projectId":"3","compose":"k","chips":null}', '{"kind":"compose","projectId":3,"compose":"","chips":null}', '{"kind":"compose","projectId":3,"compose":"k","chips":[1]}'])
+    assert.equal(parseAllDockerSelected(text), null, text);
+});
+
+test("開いたログを今も開けるか: compose は持ち主のプロジェクトがあるか、外のコンテナは様子に今もあるか（様子を読む前は開いておく）", () => {
+  const has = (id: number) => id === 3;
+  assert.equal(isLiveSelection({ kind: "compose", projectId: 3, compose: "k", chips: null }, has, []), true);
+  assert.equal(isLiveSelection({ kind: "compose", projectId: 9, compose: "k", chips: null }, has, null), false);
+  const outside = { kind: "outside", container: "aaaaaaaaaaaa" } as const;
+  assert.equal(isLiveSelection(outside, has, null), true);
+  assert.equal(isLiveSelection(outside, has, [{ id: "aaaaaaaaaaaa" }]), true);
+  assert.equal(isLiveSelection(outside, has, [{ id: "bbbbbbbbbbbb" }]), false);
 });

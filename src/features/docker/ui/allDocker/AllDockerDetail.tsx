@@ -12,7 +12,9 @@ import type { AllDockerLogs } from "./useAllDockerPage";
 export function AllDockerDetail({ logs, outside, commonId, onClose }: { logs: AllDockerLogs | null; outside: readonly DockerOutsideContainer[] | null; commonId: number | null; onClose: () => void }) {
   if (logs?.kind === "compose") return <ComposeLogs key={`${logs.projectId}:${logs.compose}`} logs={logs} onClose={onClose} />;
   if (logs?.kind === "outside") {
-    const c = outside?.find((x) => x.id === logs.container);
+    // 覚えたログを開き直したときは、様子を読むまで待つ（もうないものは開かない = isLiveSelection）
+    if (!outside) return <p className="muted small all-view-note">読み込み中…</p>;
+    const c = outside.find((x) => x.id === logs.container);
     if (c) return <OutsideLogs key={c.id} container={c} logs={logs} commonId={commonId} onClose={onClose} />;
     return <Gone onClose={onClose} text="このコンテナはもうないか、Kickoff のプロジェクトのものになりました。" />;
   }
