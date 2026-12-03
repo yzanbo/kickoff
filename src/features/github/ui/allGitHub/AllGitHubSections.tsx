@@ -5,10 +5,9 @@ import type { GitHubItem, GitHubMineItem } from "@shared/github/types";
 import { defaultGitHubFilter } from "@shared/github/searchQuery";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { cx } from "@/foundation/ui/lib/cx";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
-import { AllViewNote } from "@/features/projects/ui";
+import { AllViewError, AllViewNote } from "@/features/projects/ui";
 import { useChatsLinkedTo } from "@/features/chat/ui";
 import { githubApi } from "@/features/github/ui/api/github";
 import { GITHUB_GATE_TEXT, GitHubConnectionGate } from "@/features/github/ui/GitHubConnectionGate";
@@ -44,7 +43,7 @@ export function SectionItems({ loading, loaded, error, bar, children }: { loadin
   return (
     <div className={cx("all-github-items", loading && loaded && "stale")} aria-busy={loading || undefined}>
       {bar}
-      <ErrorText className="all-view-note" message={error} />
+      <AllViewError message={error} />
       {!loaded && !error && <AllViewNote>読み込み中…</AllViewNote>}
       {children}
     </div>
@@ -62,7 +61,7 @@ export function MineSectionBody({ kind, projectIds, names, selected, onOpen }: {
   if (projectIds.length === 0) return <AllViewNote>プロジェクトがありません。</AllViewNote>;
   return (
     <SectionItems loading={list.loading} loaded={!!data} error={errorText(list.error)} bar={<SectionBar count={data ? `${data.items.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />}>
-      {data?.failures.map((f) => <ErrorText key={f.project_ids.join(",")} className="all-view-note" message={mineFailureText(f, names)} />)}
+      {data?.failures.map((f) => <AllViewError key={f.project_ids.join(",")} message={mineFailureText(f, names)} />)}
       {data && data.items.length === 0 && <AllViewNote>自分に関わる開いている {ALL_GITHUB_KIND_LABELS[kind]} はありません。</AllViewNote>}
       {data?.items.map((e) => (
         <MineRow key={`${e.project_id}:${e.item.number}`} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedItem(selected, e.project_id, e.item.kind, e.item.number)} onOpen={onOpen} />

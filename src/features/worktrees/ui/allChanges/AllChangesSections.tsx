@@ -1,7 +1,6 @@
 import { CircleCheck } from "lucide-react";
 import type { ProjectChanges } from "@shared/worktrees/types";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { AllViewNote, AllViewSection, projectFoldKey } from "@/features/projects/ui";
+import { AllViewError, AllViewNote, AllViewSection, projectFoldKey } from "@/features/projects/ui";
 import { ALL_CHANGES_FOLD_PLACE, isQuietSection, projectTotals, splitWorkplaces, type AllChangesSection } from "./allChangesModel";
 import { CountTags, WorkplaceRow } from "./AllChangesRow";
 import type { AllChangesPageState } from "./useAllChangesPage";
@@ -13,6 +12,7 @@ export function ProjectSection({ t, section }: { t: AllChangesPageState; section
     <AllViewSection
       place={ALL_CHANGES_FOLD_PLACE}
       section={{ foldKey: projectFoldKey(section.projectId), title: section.title, defaultOpen: !isQuietSection(section) }}
+      className="all-changes-project"
       owner={section.projectId}
       actions={changes && <CountTags counts={projectTotals(changes)} />}
     >
@@ -24,7 +24,7 @@ export function ProjectSection({ t, section }: { t: AllChangesPageState; section
 /** プロジェクトの欄の中身: 残っている作業場所の行と、何もない作業場所（「何もない作業場所 N 件」に畳む。どこにも残っていなければそのまま並べる） */
 function ProjectBody({ t, projectId, changes }: { t: AllChangesPageState; projectId: number; changes: ProjectChanges | undefined }) {
   if (!changes) return <AllViewNote>数えています…</AllViewNote>;
-  if (changes.error !== null) return <ErrorText className="all-view-note" message={changes.error} onRetry={() => t.recount(projectId, true)} />;
+  if (changes.error !== null) return <AllViewError message={changes.error} onRetry={() => t.recount(projectId, true)} />;
   if (!changes.repo) return <AllViewNote>Git で管理していないフォルダです。</AllViewNote>;
   const { left, clean } = splitWorkplaces(changes.workplaces);
   const rows = (list: typeof left) => list.map((w) => <WorkplaceRow key={w.worktree ?? ""} t={t} projectId={projectId} w={w} />);

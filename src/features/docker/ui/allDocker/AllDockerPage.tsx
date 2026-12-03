@@ -1,8 +1,7 @@
 import "./AllDockerPage.css";
 import { Archive, Laptop } from "lucide-react";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
-import { AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
+import { AllViewError, AllViewPage, AllViewSection, AllViewSplit } from "@/features/projects/ui";
 import { AllDockerDetail } from "./AllDockerDetail";
 import { OutsideTag } from "./AllDockerOutsideRow";
 import { MacSectionBody, OutsideSectionBody, ProjectSectionBody, RestSectionBody } from "./AllDockerSections";
@@ -30,7 +29,7 @@ export function AllDockerPage() {
       <AllViewSplit
         layout={layout}
         caption="コンテナとポート"
-        notice={<ErrorText className="all-view-note" message={t.error ?? ""} />}
+        notice={<AllViewError message={t.error} />}
         empty={t.projects.length === 0}
         detail={<AllDockerDetail logs={t.logs} outside={t.overview?.outside ?? null} commonId={t.commonId} onClose={t.closeLogs} />}
       >

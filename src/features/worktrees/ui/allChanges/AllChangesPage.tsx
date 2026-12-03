@@ -1,7 +1,6 @@
 import "./AllChangesPage.css";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { RefreshButton } from "@/foundation/ui/kit/IconButton";
-import { AllViewPage, AllViewSplit } from "@/features/projects/ui";
+import { AllViewError, AllViewPage, AllViewSplit } from "@/features/projects/ui";
 import { AllChangesDetail } from "./AllChangesDetail";
 import { ProjectSection, QuietProjects } from "./AllChangesSections";
 import { useAllChangesPage } from "./useAllChangesPage";
@@ -27,7 +26,7 @@ export function AllChangesPage() {
         layout={layout}
         // 何か残っている作業場所の数（数え終えるまでは数えている途中だと出す）
         caption={!t.counted ? "数えています…" : t.leftCount > 0 ? `${t.leftCount} か所に残っています` : "どこにも残っていません"}
-        notice={<ErrorText className="all-view-note" message={t.error ?? undefined} onRetry={t.refresh} />}
+        notice={<AllViewError message={t.error} onRetry={t.refresh} />}
         empty={t.projects.length === 0}
         detail={<AllChangesDetail t={t} onBack={layout.narrow ? () => t.select(null) : undefined} />}
       >

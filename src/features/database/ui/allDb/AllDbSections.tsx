@@ -1,9 +1,8 @@
 import { Copy, FolderInput, Plus } from "lucide-react";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { AllViewNote, AllViewSection } from "@/features/projects/ui";
+import { AllViewError, AllViewNote, AllViewSection } from "@/features/projects/ui";
 import { useDbConnectedIds, useDbConnections } from "@/features/database/ui/state/connectionsStore";
 import { isSelectedConnection } from "@/features/database/ui/state/allDbSelection";
 import { ConnectionMarks } from "@/features/database/ui/connection/ConnectionMarks";
@@ -45,11 +44,11 @@ function SectionRows({ t, section }: { t: AllDbPageState; section: AllDbSection 
   const list = useDbConnections(section.projectId);
   const connected = useDbConnectedIds(section.projectId).data;
   const rows = list.data;
-  if (!rows) return list.error ? <ErrorText className="all-view-note" message={list.error} /> : <AllViewNote>読み込み中…</AllViewNote>;
+  if (!rows) return list.error ? <AllViewError message={list.error} /> : <AllViewNote>読み込み中…</AllViewNote>;
   if (rows.length === 0) return <AllViewNote>{section.common ? COMMON_EMPTY_HINT : "接続はありません。"}</AllViewNote>;
   return (
     <div className="all-db-rows">
-      <ErrorText className="all-view-note" message={list.error} />
+      <AllViewError message={list.error} />
       {rows.map((c) => (
         <ConnectionRow
           key={c.id}

@@ -3,7 +3,7 @@ import type { CiRun, CiRunList } from "@shared/github/ciTypes";
 import type { CiFailingRun } from "@shared/github/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { AllViewNote } from "@/features/projects/ui";
+import { AllViewError, AllViewNote } from "@/features/projects/ui";
 import { ciApi } from "@/features/github/ui/api/ci";
 import { githubApi } from "@/features/github/ui/api/github";
 import { CI_GATE_TEXT, GitHubConnectionGate, useGitHubConnection } from "@/features/github/ui/GitHubConnectionGate";
@@ -33,7 +33,7 @@ export function FailingRunsSectionBody({ projectIds, names, selected, onOpen }: 
   if (projectIds.length === 0) return <AllViewNote>プロジェクトがありません。</AllViewNote>;
   return (
     <SectionItems loading={list.loading} loaded={!!data} error={errorText(list.error)} bar={<SectionBar count={data ? `${data.runs.length} 件` : ""} busy={list.loading} onRefresh={() => void list.reload()} />}>
-      {data?.failures.map((f) => <ErrorText key={f.project_ids.join(",")} className="all-view-note" message={mineFailureText(f, names)} />)}
+      {data?.failures.map((f) => <AllViewError key={f.project_ids.join(",")} message={mineFailureText(f, names)} />)}
       {data && data.runs.length === 0 && <AllViewNote>失敗している GitHub Actions の実行はありません。</AllViewNote>}
       {data?.runs.map((e) => (
         <FailingRunRow key={e.run.url} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedRun(selected, e.project_id, e.run.id)} onOpen={onOpen} />

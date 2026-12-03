@@ -5,6 +5,7 @@ import { UnsavedSurfaceContext } from "@/foundation/ui/document/unsaved";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { cx } from "@/foundation/ui/lib/cx";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
+import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { ListDetail } from "@/foundation/ui/kit/layout/ListDetail";
@@ -72,6 +73,11 @@ export function AllViewSplit({ layout, caption, notice, empty, detail, children 
 /** 欄の中の文（読み込み中・空など。見出しの矢印の右からそろえる） */
 export function AllViewNote({ children }: { children: ReactNode }) {
   return <p className="muted small all-view-note">{children}</p>;
+}
+
+/** 欄の中・欄の並びの上に出す、読めなかった理由（文がなければ何も出さない。onRetry を渡せばやり直すボタンも） */
+export function AllViewError({ message, onRetry }: { message: string | null | undefined; onRetry?: () => void }) {
+  return <ErrorText className="all-view-note" message={message ?? undefined} onRetry={onRetry} />;
 }
 
 /** 欄の見出しのプロジェクト（印と名前。長い名前は切る。共通は灰色の印） */

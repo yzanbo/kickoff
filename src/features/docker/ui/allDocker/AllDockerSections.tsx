@@ -1,8 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { DockerProjectCount } from "@shared/docker/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { AllViewNote, AllViewOwner } from "@/features/projects/ui";
+import { AllViewError, AllViewNote, AllViewOwner } from "@/features/projects/ui";
 import { DockerComposeBlock } from "@/features/docker/ui/DockerComposeBlock";
 import { DockerEngineDown } from "@/features/docker/ui/DockerEngineDown";
 import { useDocker } from "@/features/docker/ui/useDocker";
@@ -73,7 +72,7 @@ export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projec
   }, [refreshNonce]);
   return (
     <>
-      <ErrorText className="all-view-note" message={error ?? ""} />
+      <AllViewError message={error} />
       {!list ? (
         !error && <AllViewNote>読み込み中…</AllViewNote>
       ) : list.engine !== "ok" ? (
