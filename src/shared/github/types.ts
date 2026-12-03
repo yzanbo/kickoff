@@ -130,8 +130,6 @@ export interface CiFailingRun {
 /** 全 GitHub の「失敗している実行」（ワークフローとブランチの組ごとの最新が落ちているもの。終わったのが新しい順） */
 export interface CiFailingPage {
   runs: CiFailingRun[];
-  /** どれかのリポジトリの実行が 1 回で読む上限より多く、それより前にしか実行のない組は見ていない */
-  truncated: boolean;
   /** 聞けなかったプロジェクト（同じリポジトリのもの）と、その理由 */
   failures: GitHubMineFailure[];
   /** 取った時刻（ISO） */

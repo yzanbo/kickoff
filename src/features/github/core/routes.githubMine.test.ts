@@ -165,16 +165,16 @@ const rawRun = (repo: string, id: number, branch: string, conclusion: string | n
   updated_at: updatedAt,
 });
 
-/** 実行の一覧の答え（total は実行の総数） */
-const runsAnswer = (etag: string | null, total: number, runs: ReturnType<typeof rawRun>[]) => ({ status: 200, etag, body: { total_count: total, workflow_runs: runs } });
+/** 実行の一覧の答え */
+const runsAnswer = (etag: string | null, runs: ReturnType<typeof rawRun>[]) => ({ status: 200, etag, body: { total_count: runs.length, workflow_runs: runs } });
 
 test("全 GitHub の「失敗している実行」: 連携先のリポジトリごとに新しい 100 件を聞き、組ごとの最新が落ちているものを終わったのが新しい順にプロジェクトを添えて返す", async () => {
   const { api, ghFake, project, ids, a } = withProjects();
   ghFake.rest = (p) => {
     if (p.startsWith("repos/o/r/actions/runs?"))
-      return runsAnswer("R1", 3, [rawRun("o/r", 12, "main", "success", "2026-01-02T00:00:00Z"), rawRun("o/r", 11, "main", "failure", "2026-01-01T00:00:00Z"), rawRun("o/r", 10, "feat", "failure", "2026-01-01T00:00:00Z")]);
-    if (p.startsWith("repos/o/a/actions/runs?")) return runsAnswer("A1", 500, [rawRun("o/a", 20, "main", "failure", "2026-01-03T00:00:00Z")]);
-    if (p.startsWith("repos/o/b/actions/runs?")) return runsAnswer(null, 0, []);
+      return runsAnswer("R1", [rawRun("o/r", 12, "main", "success", "2026-01-02T00:00:00Z"), rawRun("o/r", 11, "main", "failure", "2026-01-01T00:00:00Z"), rawRun("o/r", 10, "feat", "failure", "2026-01-01T00:00:00Z")]);
+    if (p.startsWith("repos/o/a/actions/runs?")) return runsAnswer("A1", [rawRun("o/a", 20, "main", "failure", "2026-01-03T00:00:00Z")]);
+    if (p.startsWith("repos/o/b/actions/runs?")) return runsAnswer(null, []);
     throw new Error(`思わぬ頼み: ${p}`);
   };
 
@@ -188,8 +188,6 @@ test("全 GitHub の「失敗している実行」: 連携先のリポジトリ�
       [project.id, "o/r", 10, "feat"],
     ],
   );
-  // 実行の総数が 1 回で読んだ数より多いリポジトリがあれば truncated
-  assert.equal(res.body.truncated, true);
   assert.deepEqual(res.body.failures, []);
   // リポジトリごとに 1 回（同じリポジトリは重ねない）、プロジェクトのアカウントで。アーカイブ・共通・連携先のないプロジェクトは聞かない
   const rest = () => ghFake.calls.filter((c) => c.kind === "rest");
@@ -222,7 +220,7 @@ test("全 GitHub の「失敗している実行」: 聞けなかったリポジ�
   ghFake.rest = (p) => {
     if (p.startsWith("repos/o/b/")) throw new Error("gh: HTTP 401: Bad credentials");
     const runs = p.startsWith("repos/o/a/") ? [rawRun("o/a", 20, "main", "failure", "2026-01-03T00:00:00Z")] : [];
-    return runsAnswer(null, runs.length, runs);
+    return runsAnswer(null, runs);
   };
   const res = await api("GET /api/github/failing-runs", { query: { projects: ids.join(",") } });
   assert.deepEqual(
@@ -233,7 +231,6 @@ test("全 GitHub の「失敗している実行」: 聞けなかったリポジ�
     res.body.failures.map((f) => f.project_ids),
     [[b.id]],
   );
-  assert.equal(res.body.truncated, false);
 
   // どのプロジェクトも聞けない（連携先がない）なら GitHub に聞かずに空
   ghFake.calls.length = 0;

@@ -41,8 +41,6 @@ export function FailingRunsSectionBody({ projectIds, names, selected, onOpen }: 
       {data?.runs.map((e) => (
         <FailingRunRow key={e.run.url} entry={e} name={names.get(e.project_id) ?? ""} selected={isSelectedRun(selected, e.project_id, e.run.id)} onOpen={onOpen} />
       ))}
-      {/* リポジトリごとに新しい 100 件の実行から探す（core/mine.ts の failingRuns）。それより前にしか実行のない組は見ていない */}
-      {data?.truncated && <p className="muted small all-view-note">ほかにもあるかもしれません（リポジトリごとに新しい 100 件の実行から探しています）</p>}
     </div>
   );
 }

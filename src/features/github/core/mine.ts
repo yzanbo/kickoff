@@ -109,15 +109,13 @@ function firstByUrl<T>(list: readonly T[], urlOf: (x: T) => string): T[] {
 /** まとまり・リポジトリ 1 つの答え（聞けなければ、そのプロジェクトと理由） */
 interface PartResult<T> {
   found: T[];
-  truncated: boolean;
   failure: GitHubMineFailure | null;
 }
 
-/** 覚えたリポジトリの実行（etag を添えて聞き直し、変わっていなければ 304 = 使用量に数えない。total はリポジトリの実行の総数） */
+/** 覚えたリポジトリの実行（etag を添えて聞き直し、変わっていなければ 304 = 使用量に数えない） */
 interface KeptRuns {
   etag: string | null;
   runs: CiRun[];
-  total: number;
 }
 
 export class GitHubMineSearch {
@@ -156,7 +154,8 @@ export class GitHubMineSearch {
    * 「失敗している実行」（CI の上の欄）: 連携先のリポジトリごとに新しい 100 件の実行を 1 回で読み、ワークフローとブランチの組ごとのいちばん新しい実行が
    * 落ちているもの（failingRuns）を、終わったのが新しい順に集める。GitHub Actions にはリポジトリをまたぐ検索がないのでリポジトリごとに 1 回聞くが、
    * 前の ETag を添えて、変わっていなければ 304（使用量に数えない・本文もない）で済ませる。落ちた実行だけを頼む（status=failure）と、そのあと同じ組で
-   * 通ったかが分からず、組ごとに聞き直すと回数が組の数だけ増えるので、新しい実行をまとめて読んで決める（100 件より前にしか実行のない組は見ない = truncated）
+   * 通ったかが分からず、組ごとに聞き直すと回数が組の数だけ増えるので、新しい実行をまとめて読んで決める。新しい 100 件より前にしか実行のない組は見ず、
+   * 見ていないことも知らせない（その組は長く動いていない古いブランチなので、出なくても困らない。実行の多いリポジトリでは知らせがいつも出て意味がなくなる）
    */
   async failingRuns(projects: readonly Project[]): Promise<CiFailingPage> {
     const parts = mineGroups(await this.linked(projects)).flatMap((group) => group.repos.map((repo) => this.run(() => this.failingOf(group, repo))));
@@ -165,7 +164,7 @@ export class GitHubMineSearch {
       results.flatMap((r) => r.found),
       (e) => e.run.url,
     ).sort((a, b) => b.run.updated_at.localeCompare(a.run.updated_at));
-    return { runs, truncated: results.some((r) => r.truncated), failures: results.flatMap((r) => (r.failure ? [r.failure] : [])), fetched_at: this.fetchedAt() };
+    return { runs, failures: results.flatMap((r) => (r.failure ? [r.failure] : [])), fetched_at: this.fetchedAt() };
   }
 
   /** リポジトリ 1 つの失敗している実行（そのアカウントで聞く。聞けなければ、そのリポジトリのプロジェクトと理由を返して、ほかのリポジトリは出す） */
@@ -173,9 +172,9 @@ export class GitHubMineSearch {
     const members = group.members.get(repo.toLowerCase()) ?? [];
     try {
       const kept = await runAsGitHubAccount(group.account, () => this.recentRuns(group, repo));
-      return { found: failingRuns(kept.runs).map((run) => ({ project_id: members[0], repo, run })), truncated: kept.total > kept.runs.length, failure: null };
+      return { found: failingRuns(kept.runs).map((run) => ({ project_id: members[0], repo, run })), failure: null };
     } catch (e) {
-      return { found: [], truncated: false, failure: { project_ids: members, message: errorMessage(e) } };
+      return { found: [], failure: { project_ids: members, message: errorMessage(e) } };
     }
   }
 
@@ -188,15 +187,14 @@ export class GitHubMineSearch {
       this.runs.set(key, kept);
       return kept;
     }
-    const body = res.body as { total_count?: unknown; workflow_runs?: unknown[] } | null;
-    const runs = (body?.workflow_runs ?? []).map(toCiRun);
-    const fresh = { etag: res.etag, runs, total: typeof body?.total_count === "number" ? body.total_count : runs.length };
+    const body = res.body as { workflow_runs?: unknown[] } | null;
+    const fresh = { etag: res.etag, runs: (body?.workflow_runs ?? []).map(toCiRun) };
     this.runs.set(key, fresh);
     return fresh;
   }
 
   /** まとまり 1 つ（そのアカウントで、分けた文をまとめて聞く。聞けなければ、まとまりのプロジェクトと理由を返して、ほかのまとまりは出す） */
-  private async searchGroup(group: MineGroup, kind: GitHubKind): Promise<PartResult<GitHubMineItem>> {
+  private async searchGroup(group: MineGroup, kind: GitHubKind): Promise<PartResult<GitHubMineItem> & { truncated: boolean }> {
     const api = (this.opts.api ?? ghApi)(group.repos.length === 1 ? group.repos[0] : null, group.host);
     try {
       const sets = githubMineQueries(group.repos, kind);
