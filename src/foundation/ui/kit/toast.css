@@ -26,12 +26,15 @@
     animation: dialog-in 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
+  /* 長い知らせ（ゴミ箱に入れたものの名前・パスなど）は切らずに折り返す（切ると「元に戻せます」などの肝心の所が消えるため） */
+
   .toast-text {
     min-width: 0;
     margin-right: 4px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    /* 日本語は文節で折り返し（「3 日は」の途中で切らない）、区切りのない長いパスはどこでも折り返す */
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
   }
 
   .toast-action,
