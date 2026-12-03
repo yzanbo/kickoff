@@ -29,10 +29,16 @@ export function MaximizedHeaderBar() {
   return target?.shown ? <header ref={(element) => target.setHost(element)} className="maximized-header page-header" aria-label="プロジェクト情報" /> : null;
 }
 
+/** 見出しをいま移す先（共通ヘッダーを出していて、描き終えているときだけ。移さないときは null） */
+function useHoistHost(): HTMLElement | null {
+  const target = useContext(HeaderHost);
+  return (target?.shown && target.host) || null;
+}
+
 /** 同じ見出しと操作を移す。通常表示では元の位置に戻し、データや設定の状態は二重に持たない */
 export function WindowHeaderContent({ children }: { children: ReactNode }) {
-  const target = useContext(HeaderHost);
-  return target?.shown && target.host ? createPortal(children, target.host) : children;
+  const host = useHoistHost();
+  return host ? createPortal(children, host) : children;
 }
 
 /**
@@ -40,8 +46,7 @@ export function WindowHeaderContent({ children }: { children: ReactNode }) {
  * （隠して見出しの分を空けないため。隠すのは持ち主の CSS）。after は移さずに入れ物に残すもの
  */
 export function HoistableHeader({ className, after, children }: { className: string; after?: ReactNode; children: ReactNode }) {
-  const target = useContext(HeaderHost);
-  const hoisted = Boolean(target?.shown && target.host);
+  const hoisted = useHoistHost() !== null;
   return (
     <header className={cx(className, hoisted && "hoisted")}>
       <WindowHeaderContent>{children}</WindowHeaderContent>

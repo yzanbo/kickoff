@@ -13,22 +13,8 @@
   }
 
   /*
-   * 真ん中のボードは、同じ真ん中のチャット（ChatsTab.css）と同じく枠で囲む（見出しの切り替えで行き来しても、中身の枠の位置が変わらない）。
-   * ボードの道具・列は枠の線にくっつかないよう、内側に余白を取る（ツールパネル・チャットの右の欄にはボードを置かない）
-   */
-
-  .project-content > .board {
-    flex: 1;
-    min-height: 0;
-    padding: 10px 10px 0;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-
-  /*
    * 中身の枠は、画面の種類で決める: 左に一覧・右に中身の「道具の画面」は枠で囲み、上から下へ読む「ページの画面」（Docker・ゴミ箱）は囲まない。
-   * 道具の画面のうち、チャット（ChatsTab.css）とファイル・検索・変更・履歴・ノート（editor.css の .changes）はそれぞれの規則で囲む。
+   * ボード（BoardShell.css の .board）・チャット（ChatsTab.css）と、道具の画面のうちファイル・検索・変更・履歴・ノート（editor.css の .changes）はそれぞれの規則で囲む。
    * DB・GitHub・CI は部品の根が .tool-frame を付け、ここで囲む（部品だけを別ウィンドウにも置くので、この入れ物の中のときだけ。
    * GitHub・CI はつながっていないときの案内には付けない）
    */

@@ -16,7 +16,7 @@ import { useToolBarOrder } from "./useToolBarOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { toolBarGroupsOf } from "./toolBarGroups";
-import { showToolView, showToolViewInWindow, useToolView, type ToolView } from "./toolView";
+import { showToolView, useToolView, type ToolView } from "./toolView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
@@ -137,11 +137,11 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
   // 右上のツールパネルのボタンの既定の動き（別ウィンドウを開けない画面（ブラウザで開いたもの）では欄で開く）
   const [buttonAction] = useSetting(storage.settings.sideButtonAction);
   const opensWindow = !inWindow && buttonAction === "window" && canPopout();
+  // 開いている中身のアイコンをもう一度押すと閉じるか（メインのウィンドウの欄に開いているときだけ）
+  const closesOnRepeat = !held && !inWindow && !opensWindow;
   const pick = (next: ToolView) => {
-    if (inWindow) return showToolView(projectId, next);
-    if (opensWindow) return showToolViewInWindow(projectId, next);
-    if (!held && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
-    showToolView(projectId, next);
+    if (closesOnRepeat && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
+    showToolView(projectId, next, { toWindow: opensWindow });
   };
   // ブラウザのタブはツールパネルの欄（side）に 1 つしか置けないので、画面だけのウィンドウは作らず、いま見ているタブをブラウザの別ウィンドウへ移す
   // （タブの右クリックの「別ウィンドウで開く」と同じ）。欄を別ウィンドウへ移している間は、このウィンドウの欄の状態が古いので移さない
@@ -167,7 +167,7 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     const windowable = windowableOf(v);
     return {
       active,
-      closes: active && !held && !inWindow && !opensWindow,
+      closes: active && closesOnRepeat,
       windowable,
       tipSide,
       onClick: (e: MouseEvent) => (e.metaKey && windowable ? openWindow(v) : pick(v)),

@@ -65,21 +65,22 @@
     margin-left: auto;
   }
 
+  /*
+   * ボード（プロジェクトのボードも全プロジェクトのボードも、置くのは真ん中だけ）: 真ん中のチャット（ChatsTab.css）と同じく枠で囲み、
+   * 見出しの切り替えや画面の行き来で中身の枠の位置を変えない。道具・列が枠の線にくっつかないよう、内側に余白を取る
+   */
+
   .board {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-height: 0;
-    /* 見出しの並びを、ボードの幅に合わせて変える（下の @container） */
-    container-type: inline-size;
-  }
-
-  /* 全プロジェクトのボードも、プロジェクトのボード（projectContent.css の .project-content > .board）と同じ枠で囲む（画面を行き来しても中身の位置が変わらない） */
-
-  .page-board > .board {
     padding: 10px 10px 0;
     overflow: hidden;
     border: 1px solid var(--border);
     border-radius: var(--radius);
+    /* 見出しの並びを、ボードの幅に合わせて変える（下の @container） */
+    container-type: inline-size;
   }
 
   /*

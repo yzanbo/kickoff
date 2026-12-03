@@ -23,19 +23,13 @@ export function useToolView(projectId: number): ToolView {
 }
 
 /**
- * ツールパネルをその中身で見せる（閉じていれば開く。別ウィンドウへ移していれば、そのウィンドウの中身を切り替えて前に出す）。
- * 中身の値は別ウィンドウと共有しているので、書けばそのウィンドウも切り替わる
+ * ツールパネルをその中身で見せる（閉じていれば開く。別ウィンドウへ移している・toWindow なら、そのウィンドウを開いて（あれば中身を切り替えて）前に出す）。
+ * 中身の値は別ウィンドウと共有しているので、書けばそのウィンドウも切り替わる。toWindow: 別ウィンドウで見せる（右上のボタンの既定の動きが別ウィンドウのときのツールバー）
  */
-export function showToolView(projectId: number, view: ToolView): void {
+export function showToolView(projectId: number, view: ToolView, { toWindow = false }: { toWindow?: boolean } = {}): void {
   writeSetting(storage.settings.sideView(projectId), view);
-  if (sidePanelsHandedOut()) return openToolPanelWindow();
+  if (toWindow || sidePanelsHandedOut()) return openToolPanelWindow();
   setPanelOpen(panelKey("side", projectId), true);
-}
-
-/** ツールパネルをその中身で別ウィンドウに見せる（まだなければ開き、もう開いていれば中身を切り替えて前に出す） */
-export function showToolViewInWindow(projectId: number, view: ToolView): void {
-  writeSetting(storage.settings.sideView(projectId), view);
-  openToolPanelWindow();
 }
 
 /** ツールパネルがいま見せている中身（開いている・別ウィンドウへ移しているときだけ。閉じていれば null。AI の get_user_view） */
