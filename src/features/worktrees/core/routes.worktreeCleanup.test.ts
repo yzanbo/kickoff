@@ -69,6 +69,18 @@ test("本体を最新にする片付けは、すぐの段で返し（後片付�
   assert.deepEqual((await ctx.api("GET /api/worktree-cleanups")).body, { running: [], leftovers: [] });
 });
 
+test("後片付けがなければ、応答の cleanup_id は null で、すぐの段で済んだこと（removed）だけを頼んだ窓の ID つきで知らせる", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const wt = await worktreeOf(ctx, "feat/plain");
+  const seen = cleanupEvents(ctx);
+  const res = await remove(ctx, wt.path, { window_id: "win-1" });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.cleanup_id, null);
+  assert.deepEqual(seen.map((e) => [e.state, e.window_id, e.path, e.branch, e.steps]), [["removed", "win-1", wt.path, "feat/plain", []]]);
+  assert.equal(ctx.worktreeCleanups.count(), 0);
+});
+
 test("後片付けができなければ（本体を最新にできない）、消すのは済ませたまま、できなかった段と理由を知らせる", async () => {
   const ctx = setup({ features: ["worktrees"] });
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });

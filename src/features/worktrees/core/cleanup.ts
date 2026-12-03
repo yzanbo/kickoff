@@ -83,10 +83,13 @@ export class WorktreeCleanups {
     return this.jobs.size;
   }
 
-  /** 後片付けを裏で始め、ID を返す（段がなければ始めずに null） */
+  /** 後片付けを裏で始め、ID を返す（段がなければ始めずに、すぐの段で済んだこと removed を知らせて null） */
   start(plan: CleanupPlan): string | null {
-    if (plan.steps.length === 0) return null;
     const info: WorktreeCleanupJob = { id: randomUUID(), project_id: plan.projectId, path: plan.path, branch: plan.branch, window_id: plan.windowId, steps: plan.steps.map((s) => s.step) };
+    if (plan.steps.length === 0) {
+      this.publish({ ...info, state: "removed" });
+      return null;
+    }
     const job = { info, byChatId: plan.byChatId, trashId: plan.trashId, done: new Set<WorktreeCleanupStep>() };
     this.publish({ ...info, state: "started" });
     const promise = this.run(job, plan.steps).finally(() => this.jobs.delete(info.id));

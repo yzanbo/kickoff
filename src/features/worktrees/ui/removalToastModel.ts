@@ -52,11 +52,16 @@ export function cleanupFailure(name: string, errors: readonly WorktreeCleanupErr
   return { title, message };
 }
 
+/** つなぎ直したときには、もう終わっていた後片付け（切れていた間に済んだか失敗したかは分からないので、「片付けました」とは言わない） */
+export const cleanupUnknownText = (name: string) => `ワークツリー「${name}」の後片付けは終わりました（接続が切れていた間に終わったため、結果は分かりません）`;
+
 /** 後片付けの知らせを、トーストでどう見せるか（busy = 回る印のまま文を替える / done = 済んだ文を少しの間 / failed = トーストを閉じてダイアログ） */
 export type CleanupView = { kind: "busy"; text: string } | { kind: "done"; text: string } | ({ kind: "failed" } & ReturnType<typeof cleanupFailure>);
 
 export function cleanupView(e: WorktreeCleanupEvent, name: string): CleanupView {
   switch (e.state) {
+    case "removed":
+      return { kind: "done", text: removedText(name) };
     case "started":
       return { kind: "busy", text: cleanupBusyText(name, null, null) };
     case "progress":

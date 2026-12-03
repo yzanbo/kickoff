@@ -98,9 +98,13 @@ test("AI の後始末（本体のチャットから）: ローカルで取り込
   gitIn(wt)("commit", "-q", "-m", "m");
   git("merge", "-q", "feat/m");
   const main = await mainChat(ctx);
+  const cleanups: [string, string | null][] = [];
+  onTestFinished(ctx.bus.subscribe((e) => void (e.type === "worktree_cleanup" && e.path === wt && cleanups.push([e.state, e.window_id]))));
   // 指さないと、いまあるワークツリーを添えて断る
   await assert.rejects(worktreeFinisher.finishFromChat(main, undefined), /いまあるワークツリー: feat\/m/);
   const text = await worktreeFinisher.finishFromChat(main, "feat/m");
+  // 後片付けがなくても、すぐの段で済んだことを頼んだ窓なしで知らせる（画面はメインのウィンドウに「消しました」を出す）
+  assert.deepEqual(cleanups, [["removed", null]]);
   assert.match(text, /取り込み済み（ローカル（main））のワークツリー（ブランチ feat\/m）を片付けました。/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);
   assert.equal((await noticesOf(ctx, main)).at(-1), text);

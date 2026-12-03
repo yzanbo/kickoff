@@ -94,3 +94,25 @@ test("この窓で始めていない後片付け（AI の後始末・頼んだ�
   toasts.receive(ev({ state: "done", path: "/r-worktrees/other", branch: null }));
   assert.deepEqual(log, ["#1 busy ワークツリー「feat-x」の後片付けをしています…", "#1 done ワークツリー「feat-x」を片付けました", "notify ワークツリー「other」を片付けました"]);
 });
+
+test("後片付けのない消去の知らせ（removed）は、この窓で始めたなら応答とどちらが先でも「消しました」を 1 回だけ出し、始めていなければ新しく出す", () => {
+  const { log, deps } = fakeDeps();
+  const toasts = createRemovalToasts(deps);
+  const removed = ev({ state: "removed", steps: [] });
+  // 応答が先
+  toasts.begin(1, job.path, "feat-x").removed(null);
+  toasts.receive(removed);
+  // 知らせが先
+  const handle = toasts.begin(1, job.path, "feat-x");
+  toasts.receive(removed);
+  handle.removed(null);
+  // AI の後始末（この窓で始めていない）
+  toasts.receive(removed);
+  assert.deepEqual(log, [
+    "#1 busy ワークツリー「feat-x」を消しています…",
+    "#1 done ワークツリー「feat-x」を消しました",
+    "#2 busy ワークツリー「feat-x」を消しています…",
+    "#2 done ワークツリー「feat-x」を消しました",
+    "notify ワークツリー「feat-x」を消しました",
+  ]);
+});

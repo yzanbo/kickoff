@@ -1,10 +1,10 @@
 // ワークツリーを消している間の 1 つのトースト（窓ごと）。画面から消し始めたら「消しています…」を出し、すぐの段の応答と後片付けの知らせ（SSE worktree_cleanup）で
 // 同じトーストの文を替えていく。応答と知らせは別の道で届くので、どちらが先でもよいように、消しているワークツリー（プロジェクトとフォルダ）ごとに覚える
 // （重ねて消す頼みはコアが 409 で断るので、同じフォルダの消し方は同時に 1 つだけ）
-import type { WorktreeCleanupEvent } from "@shared/worktrees/cleanup";
+import type { WorktreeCleanupEvent, WorktreeCleanupJob } from "@shared/worktrees/cleanup";
 import { alert } from "@/foundation/ui/kit/ask";
 import { showProgressToast, showToast, type ProgressToast } from "@/foundation/ui/kit/toast";
-import { cleanupName, cleanupView, removedText, removingText, cleanupBusyText } from "./removalToastModel";
+import { cleanupBusyText, cleanupName, cleanupUnknownText, cleanupView, removedText, removingText } from "./removalToastModel";
 
 /** トーストとダイアログの出し方（テストは偽物を渡す） */
 export interface RemovalToastDeps {
@@ -28,11 +28,14 @@ interface Entry {
 
 export function createRemovalToasts(deps: RemovalToastDeps) {
   const entries = new Map<string, Entry>();
+  /** 応答で「消しました」を出し終えたもの（あとから届く知らせ removed で 2 回出さない） */
+  const answered = new Set<string>();
   const keyOf = (projectId: number, path: string) => `${projectId}\n${path}`;
   return {
     /** 画面から消し始めた（決めた直後。トースト「消しています…」を出す） */
     begin(projectId: number, path: string, name: string): RemovalHandle {
       const key = keyOf(projectId, path);
+      answered.delete(key);
       // 後片付けの途中のものを重ねて頼んだときは、コアが 409 で断るので、断られたら前のものの見せ方に戻す
       const previous = entries.get(key);
       const entry: Entry = { toast: deps.progress(removingText(name)), name, phase: "removing" };
@@ -44,6 +47,7 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
           if (!mine()) return;
           if (cleanupId === null) {
             entries.delete(key);
+            answered.add(key);
             entry.toast.done(removedText(name));
           } else if (entry.phase === "removing") {
             entry.phase = "cleanup";
@@ -75,11 +79,29 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
       entries.delete(key);
       if (view.kind === "done") {
         if (entry) entry.toast.done(view.text);
+        // この窓で始めた消去は、応答で「消しました」を出し終えている
+        else if (e.state === "removed" && answered.delete(key)) return;
         else deps.notify(view.text);
         return;
       }
       entry?.toast.close();
       deps.fail(view.title, view.message);
+    },
+    /**
+     * SSE をつなぎ直したとき: 後片付けの文に替えたトーストのうち、もう動いていない後片付け（切れていた間に済んだ・失敗した）のものを閉じる。
+     * 一覧を頼む前に後片付けの文だったものだけを見る（その後片付けはもうコアが覚えているので、一覧になければ終わっている。頼んだあとに始まったものは一覧に間に合わないことがある）
+     */
+    async resync(running: () => Promise<WorktreeCleanupJob[]>): Promise<void> {
+      const before = [...entries].filter(([, entry]) => entry.phase === "cleanup");
+      if (before.length === 0) return;
+      const jobs = await running().catch(() => null);
+      if (!jobs) return;
+      const live = new Set(jobs.map((j) => keyOf(j.project_id, j.path)));
+      for (const [key, entry] of before) {
+        if (entries.get(key) !== entry || live.has(key)) continue;
+        entries.delete(key);
+        entry.toast.done(cleanupUnknownText(entry.name));
+      }
     },
   };
 }
