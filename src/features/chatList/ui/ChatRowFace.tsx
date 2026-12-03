@@ -6,20 +6,20 @@ import { formatDayTime, relativeTime } from "@/foundation/ui/lib/time";
 import { useChatActivity, workingFor } from "@/features/chat/ui";
 
 /**
- * チャットの行の中身（サイドバーのチャットの行・下書きの行で 1 つ）: 先頭の印（状態の印・下書きの鉛筆）・名前の行（前に添えるもの・名前・後ろに添えるもの・ピン・時刻）・2 行目の札。
- * editor を渡すと、名前の行と札の代わりに名前の入力欄
+ * チャットの行の中身（サイドバーのチャットの行・下書きの行で 1 つ）: 先頭の印（状態の印・下書きの鉛筆）・名前の行（前に添えるもの・名前・後ろに添えるもの・ピン・時刻）・2 行目のチップ。
+ * editor を渡すと、名前の行とチップの代わりに名前の入力欄
  */
 export function ChatRowFace({ mark, editor, lead, title, after, pinned = false, time, meta }: {
   mark: ReactNode;
   editor?: ReactNode;
-  /** 名前の前（プロジェクトの印・子チャットの深さの札） */
+  /** 名前の前（プロジェクトの印・子チャットの深さのバッジ） */
   lead?: ReactNode;
   title?: ReactNode;
   /** 名前の後ろ（添付の印） */
   after?: ReactNode;
   pinned?: boolean;
   time?: ReactNode;
-  /** 2 行目（グループと作業場所の札。1 行で出すときは CSS で隠す） */
+  /** 2 行目（グループと作業場所のチップ。1 行で出すときは CSS で隠す） */
   meta?: ReactNode;
 }) {
   return (

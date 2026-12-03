@@ -102,6 +102,8 @@ export interface BaseCoreMethods {
   ping(): Promise<number>;
   /** 作業中のチャット（終了してよいかを聞くダイアログに名前を並べる） */
   runningChats(): Promise<{ id: number; title: string }[]>;
+  /** 終わるときに待つ裏の仕事の数（あれば、メインは終了の上限を延ばす） */
+  lingeringWork(): Promise<number>;
   /** コアのプロセスのメモリ（60 秒ごとの metrics.jsonl） */
   metrics(): Promise<{ heapUsedMB: number; rssMB: number }>;
 }
@@ -143,13 +145,14 @@ export interface HostEvents {
 }
 
 /**
- * 呼び出しの時間の上限。ping は見張り・runningChats はコアが詰まっていても終えられるように・close は終了の 5 秒に収める・browser は中の待ちの外側の安全網・
+ * 呼び出しの時間の上限。ping は見張り・runningChats と lingeringWork はコアが詰まっていても終えられるように・close は終了の 5 秒に収める・browser は中の待ちの外側の安全網・
  * secret と diagnostics はキーチェーンの許可の画面と記録の 10 秒を待つ
  */
 export const RPC_TIMEOUTS = {
   default: 30_000,
   ping: 5_000,
   runningChats: 1_000,
+  lingeringWork: 1_000,
   close: 4_500,
   "browser.*": 120_000,
   "dbWorker.*": 10_000,

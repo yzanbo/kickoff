@@ -5,7 +5,7 @@ import { canOpenExternal } from "@/foundation/ui/external/native";
 import { open } from "@/foundation/ui/navigation/open";
 
 /**
- * チャットが結び付いた GitHub の issue・PR の札（「#12」。チャットの見出し・ボードのカード）。押すと GitHub の画面でそれを開く（行き先 githubItem）。
+ * チャットが結び付いた GitHub の issue・PR のチップ（「#12」。チャットの見出し・ボードのカード）。押すと GitHub の画面でそれを開く（行き先 githubItem）。
  * GitHub の画面はこの Mac のアプリの中だけなので、ブラウザ・スマホでは出さない
  */
 export function LinkedItemChip({ chat }: { chat: Pick<Chat, "project_id" | "github_repo" | "github_number" | "github_kind"> }) {

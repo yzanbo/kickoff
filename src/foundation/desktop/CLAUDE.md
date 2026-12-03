@@ -22,9 +22,9 @@ Electron のメインプロセスと preload の土台。窓・OS の口・仲�
 - CDP は `KICKOFF_REMOTE_DEBUG` のときだけ。`KICKOFF_USER_DATA_DIR` は開発時だけ見る（製品版の DB を読まない）。ログイン時に起動は OS の設定を読む（DB に持たない）。
 
 ## 落とし穴
-- メインはコアのプロセスを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（子の Electron → コアの `close` → 終了）。`reallyExit` は後片付けを飛ばすのでコアを必ず先に終わらせる。`app.quit()` を呼び直さない。
-- 終了が決まったら窓を閉じずに隠し（画面は localStorage の書き出しまで要る）、アプリも隠す（Dock は残す）。片付け中は窓を出さない（`isQuitting`）。段ごとの時間は `shutdownTimeline.ts` で数え、`reallyExit` の直前に起動の記録へ書く。
-- 機能が渡す終了時のファイル片付けは、終了が確定したあとだけ始め、子・コアの片付けと同じ待ち時間の上限に収める。
+- メインはコアのプロセスを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（子の Electron → コアの `close` → 終了。上限 5 秒、コアに裏の仕事があれば 30 秒 `shutdownLimit.ts`）。`reallyExit` は後片付けを飛ばすのでコアを必ず先に終わらせる。`app.quit()` を呼び直さない。
+- 終了が決まったら窓を閉じずに隠し（画面は localStorage を書き出す）、アプリも隠す（Dock は残す）。片付け中は窓を出さない（`isQuitting`）。段ごとの時間は `shutdownTimeline.ts` が起動の記録へ書く。
+- 終了時のファイル片付け（機能が渡す）は終了が確定してから始め、同じ上限に収める。
 - 子の Electron のアプリはメインプロセスにだけ SIGTERM（シェルを先に止めると開発版の localStorage が消える）。
 - コアが落ちたら残った子を止めてから作り直す（古い子が書いている間に再開すると食い違う。`leftovers.ts`）。
 - RPC の形は `@/foundation/core/host/protocol.ts`（機能の分は `@/app/core/hostRemote.ts` が declare module で足す。時間の上限 `RPC_TIMEOUTS`）。HTTP・SSE・WebSocket は画面からコアへ直接。

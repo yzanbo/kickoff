@@ -4,7 +4,7 @@ import { providerFeatureMissing, type BlockableCapability, type ProviderStatus }
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { PROVIDERS } from "@shared/ai/providers";
 
-/** API キーで動かす AI に添える印（設定・チャットの AI の札） */
+/** API キーで動かす AI に添える印（設定・チャットの AI のチップ） */
 export const PAY_PER_USE_LABEL = "使った分の支払い";
 
 /** AI の名前（状態がまだ届いていなくても出せるように、共有の名前から） */
@@ -44,11 +44,11 @@ export function featureBlock(status: ProviderStatus | undefined, capability: Blo
 /** API キーで動かすか（使った分の支払い。設定の provider_auth が api_key） */
 export const paysPerUse = (status: ProviderStatus | undefined): boolean => status?.auth_mode === "api_key";
 
-/** AI の札に乗せたときの説明の後ろ（API キーで動かすなら、使った分の支払いであることを添える） */
+/** AI のチップに乗せたときの説明の後ろ（API キーで動かすなら、使った分の支払いであることを添える） */
 export const payNote = (status: ProviderStatus | undefined): string => (paysPerUse(status) ? `。API キーで動かします（${PAY_PER_USE_LABEL}）` : "");
 
 /**
- * AI の札とそのメニューに出す名前（表の短い名前。チャット欄の下の行は狭いので「Claude Code」を「Claude」に。乗せたときの説明は正式な名前のまま）。
+ * AI のチップとそのメニューに出す名前（表の短い名前。チャット欄の下の行は狭いので「Claude Code」を「Claude」に。乗せたときの説明は正式な名前のまま）。
  * API キーで動かすなら「· API キー」を添える
  */
 export const providerChipName = (id: ProviderId, status: ProviderStatus | undefined): string => `${PROVIDERS[id].short ?? providerLabel(id, status)}${paysPerUse(status) ? " · API キー" : ""}`;

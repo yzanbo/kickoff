@@ -1,5 +1,5 @@
 // チャットのパネル・チャットの画面の右の欄のタブの見た目（種類の Face）: サイドバーの行と同じ状態の印（useTabAgentState。未読・失敗のタブは名前も太字）、
-// 子孫の子チャットの印（ChildActivityMark。動いていれば色付き）、作業場所の札、ピン（ピン留めしたチャット）。出すかはタブの列の「表示」のメニューの「タブに出す項目」（tabFields.ts）
+// 子孫の子チャットの印（ChildActivityMark。動いていれば色付き）、作業場所のバッジ、ピン（ピン留めしたチャット）。出すかはタブの列の「表示」のメニューの「タブに出す項目」（tabFields.ts）
 import type { HTMLAttributes } from "react";
 import { Paperclip } from "lucide-react";
 import { StatusSlot, chatTitle, useKnownChat } from "@/features/chat/ui";
@@ -30,7 +30,7 @@ const stateFace = (agent: TabAgentState | undefined, show: (field: string) => bo
 const activityOf = (chatId: number | undefined, show: (field: string) => boolean) =>
   chatId !== undefined && (show("state") || show("children")) ? <ChildActivityMark chatId={chatId} moving={show("state")} always={show("children")} /> : undefined;
 
-/** チャットのタブ: 乗せたときの説明はプロジェクト・グループ・作業場所まで（useChatTabHint）、作業場所の札はそのチャットの作業場所 */
+/** チャットのタブ: 乗せたときの説明はプロジェクト・グループ・作業場所まで（useChatTabHint）、作業場所のバッジはそのチャットの作業場所 */
 export function ChatTabFace({ tab, show, base, groupOf, render }: FaceOf<"chat">) {
   const chat = useKnownChat(tab.id);
   const agent = useTabAgentState(tab);
@@ -51,7 +51,7 @@ export function ChatTabFace({ tab, show, base, groupOf, render }: FaceOf<"chat">
   });
 }
 
-/** 新しいチャットのタブ: 名前・グループは下書きの店から（書くたびに描き直す）、作業場所の札は始める作業場所、書きかけの文がなく添付だけあれば添付の印 */
+/** 新しいチャットのタブ: 名前・グループは下書きの店から（書くたびに描き直す）、作業場所のバッジは始める作業場所、書きかけの文がなく添付だけあれば添付の印 */
 export function NewChatTabFace({ tab: t, show, groupOf, render }: FaceOf<"new">) {
   const draft = useNewChatDraft(t.key);
   if (!draft) return render({});

@@ -8,7 +8,7 @@ import { projectSection, type AllViewSectionBase } from "@/features/projects/ui"
 /** 欄の開閉を覚える場所（ツールパネルの Docker とは別。欄の並びが違うため） */
 export const ALL_DOCKER_FOLD_PLACE = "allDocker";
 
-/** 欄の見出しと、行ごとに付ける札（どのプロジェクトにも入らないことを、欄を畳んでも行だけで分かるように） */
+/** 欄の見出しと、行ごとに付けるバッジ（どのプロジェクトにも入らないことを、欄を畳んでも行だけで分かるように） */
 export const MAC_SECTION_TITLE = "Mac 全体";
 export const OUTSIDE_SECTION_TITLE = "どのプロジェクトにも入らないコンテナ";
 export const OUTSIDE_TAG = "Kickoff の外";
@@ -60,7 +60,7 @@ export function sumCounts(ids: readonly number[], counts: readonly DockerProject
   return { running: picked.reduce((n, c) => n + c.running, 0), total: picked.reduce((n, c) => n + c.total, 0) };
 }
 
-/** 右に開いたログ（プロジェクトの compose と開いたときの札（null は全部）か、Kickoff の外のコンテナ 1 つ。画面の保存に覚える） */
+/** 右に開いたログ（プロジェクトの compose と開いたときのチップ（null は全部）か、Kickoff の外のコンテナ 1 つ。画面の保存に覚える） */
 export type AllDockerSelection = { kind: "compose"; projectId: number; compose: string; chips: string[] | null } | { kind: "outside"; container: string };
 
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");

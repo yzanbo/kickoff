@@ -9,7 +9,7 @@ function editNote(edit: EditChange | null, rel: (s: string) => string): string {
 }
 
 /**
- * ファイルを変える（Edit・MultiEdit・Write。ノートブックは除く）: 行はファイル名の札（押して開ける）、開くと変えた所の差分
+ * ファイルを変える（Edit・MultiEdit・Write。ノートブックは除く）: 行はファイル名のチップ（押して開ける）、開くと変えた所の差分
  * （ほかの AI の写しの edits・消した・名前を変えたも editHunksOf で同じ形に）
  */
 export const editView: ToolRowView = {

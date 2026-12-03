@@ -162,9 +162,16 @@ function exportedNames(node) {
   return [d.id?.name ?? "*"];
 }
 
-/** 禁じる書き方が出る回数（forbid の call は関数の呼び出し、member は `a.b` の参照、new は new、exportExcept は並べた名前のほかの export。args を書けば引数の数、typeArgs を書けば型の引数も合うものだけ） */
+/** 構文を読んで数える禁止か（text だけなら CSS も見られる） */
+const readsSyntax = (f) => f.text === undefined;
+
+/**
+ * 禁じる書き方が出る回数（forbid の call は関数の呼び出し、member は `a.b` の参照、new は new、exportExcept は並べた名前のほかの export。args を書けば引数の数、typeArgs を書けば型の引数も合うものだけ）。
+ * text は文字そのもの（コメント・文字列・CSS も。言葉を禁じるため構文を読まずに数える）
+ */
 export function countForbidden(file, source, forbid) {
-  let count = 0;
+  let count = forbid.reduce((n, f) => (f.text ? n + source.split(f.text).length - 1 : n), 0);
+  if (!forbid.some(readsSyntax)) return count;
   new Visitor({
     CallExpression(node) {
       if (node.callee.type !== "Identifier") return;
@@ -195,8 +202,9 @@ export function checkPatterns(sources, config) {
   const out = [];
   for (const rule of config.patterns ?? []) {
     const files = expandLayers(rule.files, layers);
+    const syntax = rule.forbid.some(readsSyntax);
     for (const [file, source] of sources) {
-      if (!isCodeFile(file) || !matchesAny(file, files) || matchesAny(file, rule.allow ?? []) || skipsTest(file, rule, config, "exclude")) continue;
+      if ((syntax && !isCodeFile(file)) || !matchesAny(file, files) || matchesAny(file, rule.allow ?? []) || skipsTest(file, rule, config, "exclude")) continue;
       const count = countForbidden(file, source, rule.forbid);
       if (count > 0) out.push({ kind: "pattern", key: `pattern:${rule.name}:${file}`, value: count, message: `${file}: ${rule.message}（${count} か所）` });
     }

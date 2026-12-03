@@ -89,7 +89,7 @@ export interface ProjectViewDef {
   /** URL の画面の名前・ツールパネルの中身の値（"board"・"files"…） */
   id: string;
   label: string;
-  /** 乗せたときの名前（札より長く言うとき） */
+  /** 乗せたときの名前（label より長く言うとき） */
   tip?: string;
   icon: LucideIcon;
   group: ProjectViewGroup;

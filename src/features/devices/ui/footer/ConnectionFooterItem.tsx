@@ -8,7 +8,7 @@ import { connectionLabel } from "./connectionLabel";
 import { useConnectionNotice } from "./useConnectionNotice";
 
 /**
- * 下の帯の、サーバーとの接続が切れたときだけの札（SSE が切れると返答・状態・承認待ちが止まって見え、操作も失敗する）。
+ * 下の帯の、サーバーとの接続が切れたときだけのチップ（SSE が切れると返答・状態・承認待ちが止まって見え、操作も失敗する）。
  * 押すと詳細を開き、詳細を開いている間につながったら、閉じるまで残す
  */
 export function ConnectionFooterItem() {

@@ -16,12 +16,14 @@ export interface FinishFacts {
 
 /** 後始末でしたこと */
 export interface FinishOutcome extends FinishFacts {
-  /** 控えに入れたゴミ箱の ID（失うものがなければ null） */
+  /** ゴミ箱の件の ID（フォルダごと入れた件。フォルダがすでになく、失うコミットもなければ null） */
   trashId: string | null;
-  /** Docker のデータ: 消した / 組の名前を共有しているので残した / なし */
+  /** フォルダごとゴミ箱に入れたか（フォルダがすでになかったら false = 入れたのは失うコミットの控えだけ） */
+  folderInTrash: boolean;
+  /** Docker のデータ: 後片付けで消す / 組の名前を共有しているので残す / なし */
   docker: "removed" | "kept_shared" | "none";
-  /** リモートのブランチ（消した名前・消せなかった理由。消さなかったら null） */
-  remote: { name: string; error: string | null } | null;
+  /** 後片付けで消すリモートのブランチ（「origin/feat-x」。消さなければ null。消せたかは後片付けの知らせとチャットのお知らせ） */
+  remote: string | null;
   /** 本体に戻したチャットの数 */
   chats: number;
 }
@@ -40,22 +42,26 @@ export function plannedText(facts: FinishFacts): string {
   const name = facts.branch ? `ブランチ ${facts.branch}` : "ブランチなし";
   const loss = lossText(facts);
   const merged = facts.merged ? `取り込み済み（${mergedText(facts.merged)}）です。` : "まだ本体に取り込まれていません。";
-  return `${name} は${merged}${loss ? `${loss}は控えに入れてから消し、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。` : "失うものはありません。"}`;
+  return `${name} は${merged}${loss ? `${loss}はゴミ箱に入れてから消し、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。` : "失うものはありません。"}`;
 }
 
-/** 後始末の結果の文（AI に返す文とチャットのお知らせ） */
+/**
+ * 後始末の結果の文（AI に返す文とチャットのお知らせ。すぐの段の結果で、裏で続ける後片付けは「裏で…します」と書き、できたかは入れない）。
+ * フォルダはコミットしていない変更・無視しているファイルごとゴミ箱に入るので、失うものがなくても戻せることを書く
+ */
 export function finishedText(o: FinishOutcome): string {
   const name = o.branch ? `ワークツリー（ブランチ ${o.branch}）` : "ワークツリー";
   const loss = lossText(o);
   const lines: string[] = [];
   if (o.merged && !loss) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。`);
-  else if (o.merged) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。${loss}を控えに入れて消しました。${TRASH_KEEP_DAYS} 日間はゴミ箱から戻せます。`);
-  else if (loss) lines.push(`${name}を片付けました。${loss}を控えに入れて消しました。${TRASH_KEEP_DAYS} 日間はゴミ箱から戻せます。`);
+  else if (o.merged) lines.push(`取り込み済み（${mergedText(o.merged)}）の${name}を片付けました。${loss}をゴミ箱に入れて消しました。`);
+  else if (loss) lines.push(`${name}を片付けました。${loss}をゴミ箱に入れて消しました。`);
   else lines.push(`${name}を片付けました（失うものはありませんでした）。`);
-  if (o.docker === "removed") lines.push("Docker のコンテナとデータ（ボリューム）も消しました（戻せません）。");
+  if (o.folderInTrash) lines.push(`フォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、${TRASH_KEEP_DAYS} 日間は Kickoff のゴミ箱から戻せます。`);
+  else if (o.trashId) lines.push(`${TRASH_KEEP_DAYS} 日間はゴミ箱から戻せます。`);
+  if (o.docker === "removed") lines.push("Docker のコンテナとデータ（ボリューム）も裏で消します（戻せません）。");
   if (o.docker === "kept_shared") lines.push("Docker の組の名前を本体などと共有しているので、Docker のデータは消さずに残しました。");
-  if (o.remote && o.remote.error === null) lines.push(`リモートのブランチ（${o.remote.name}）も消しました。`);
-  if (o.remote && o.remote.error !== null) lines.push(`リモートのブランチ（${o.remote.name}）は消せませんでした（${o.remote.error}）。`);
+  if (o.remote) lines.push(`リモートのブランチ（${o.remote}）も裏で消します。`);
   if (o.chats > 0) lines.push(`このワークツリーで作業していたチャット ${o.chats} 件は、次から本体で動きます。`);
   return lines.join("\n");
 }

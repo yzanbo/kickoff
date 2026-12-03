@@ -1,6 +1,6 @@
 # Kickoff の書き方の決まり
 
-どこを触るときにも守る決まり。構成・機能の一覧・語彙は `docs/architecture.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。機能の決まりは、そのフォルダの `CLAUDE.md`（地図・決まり・落とし穴）。
+どこを触るときにも守る決まり。構成・機能の一覧・語彙は `docs/architecture.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。機能の決まりは、そのフォルダの `CLAUDE.md`。
 
 ## 置き場所
 - `src/shared`: 純粋な土台（`foundation/`）と機能の取り決め（`<機能>/` の `contract.ts`・`events.ts`・`settings.ts`・`types.ts`）。コア・画面・スマホで同じ決まりはここに 1 つ。Node・DOM・React・Electron・npm のパッケージ（zod も）を読まない。
@@ -25,7 +25,7 @@
 4. 画面は `ui/index.ts`・`ui/storage.ts`・`ui/contributes.ts`（拡張点への登録。読むのは `src/app/renderer/registry.ts` だけ）。
 
 ## 名前と保存
-- 画面の言葉とコードの名前を 1 対 1 にする（新しい言葉は語彙の表に足す）。画面の文言で単独の「メイン」を使わない。
+- 画面の言葉とコードの名前を 1 対 1 にする（新しい言葉は語彙の表に足す）。画面の文言で単独の「メイン」を使わない。小さなラベルは、押せるものをチップ、見るだけのものをバッジと呼ぶ。
 - HTTP・SSE・DB に出る形は snake_case、コードと IPC は camelCase。外のツールの形（`multiSelect` など）はそのまま。「ない」は `null`（空文字で「本体」「不明」を表さない）。値の一覧は `as const` の配列から型を作り、文言は同じ場所の `…_LABELS`。
 - コメントと画面の文言は日本語、変数名・関数名は英語。大文字・小文字だけが違う名前を付けない（macOS は区別しない）。
 - DB の表は STRICT、真偽値は `CHECK (x IN (0, 1))`、JSON は `json_valid`・`json_type` の CHECK。値の一覧は CHECK にしない（増やすと表を作り直すため）。版は `PRAGMA application_id`（'KICK'）と `user_version`（300 ＋ 版）で、変えるときは `src/app/core/migrations.ts` の末尾に足す。読み書きは表ごとの店（`store.chats.get` など）を通す。
@@ -45,7 +45,7 @@
 
 ## 製品版の Kickoff で Kickoff を作るとき
 このリポジトリのチャットは、製品版の Kickoff（`/Applications/Kickoff.app`。データ `~/Library/Application Support/Kickoff`・ポート 4317）の中で動いていることがある。作って確かめるのは開発版（データ `Kickoff Dev`・ポート 4318）だけ。チャットの AI とシェルはコアのプロセス（`--service-name=Kickoff Core`）の子。
-- 製品版を止めない・入れ替えない（`pkill` / `killall` は `.claude/settings.json` で禁止）。開発版を止めるときは `/api/status` で作業中のチャットがないことを見て、`pgrep -f "Electron.app/Contents/MacOS/Electron \."` のメインプロセスに `kill -TERM` だけを送る（まとめて止めると書きかけの localStorage が消える。コアは直接止めない）。
+- 製品版を止めない・入れ替えない（`pkill` / `killall` は禁止）。開発版を止めるときは `/api/status` で作業中のチャットがないことを見て、`pgrep -f "Electron.app/Contents/MacOS/Electron \."` のメインプロセスに `kill -TERM` だけを送る（まとめて止めると書きかけの localStorage が消える。コアは直接止めない）。
 - `npm run install-app` は製品版の中のチャット・ターミナルから流さない（利用者が macOS のターミナルで流す）。
 - 同じ作業場所を複数のチャットで同時に書き換えない（チャットごとにワークツリー）。終わらないコマンドを裏で動かしたまま返答を終えない。
 - 自分を壊すツールの呼び出しは権限モードに関係なく `PreToolUse` フック（`src/features/guard/core/guard/selfProtection.ts`）が断るが、避ける書き方は見抜けないので上の決まりも守る。

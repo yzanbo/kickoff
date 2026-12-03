@@ -1,7 +1,7 @@
 // 設定の「音声入力」に出す、文字起こしの方法と OpenAI のモデルの説明（無料か・料金の目安）
 import type { OPENAI_TRANSCRIBE_MODELS, VoiceProvider, VoiceTtsProvider } from "@shared/voice/types";
 
-/** 方法のカードに出すもの（名前・料金の札・ひとこと・良いところ・気を付けるところ） */
+/** 方法のカードに出すもの（名前・料金のバッジ・ひとこと・良いところ・気を付けるところ） */
 export interface ProviderInfo {
   title: string;
   price: string;
@@ -13,7 +13,7 @@ export interface ProviderInfo {
 
 type OpenAiTranscribeModel = (typeof OPENAI_TRANSCRIBE_MODELS)[number];
 
-/** 文字起こしの方法のカード（名前・料金の札・良いところ・気を付けるところ） */
+/** 文字起こしの方法のカード（名前・料金のバッジ・良いところ・気を付けるところ） */
 export const VOICE_PROVIDER_INFO: Record<VoiceProvider, ProviderInfo> = {
   local: {
     title: "この Mac（whisper）",

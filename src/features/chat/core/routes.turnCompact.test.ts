@@ -90,7 +90,7 @@ test("手でコンテキストを消去（POST /clear）: 作業していなけ�
   await until(() => !runner.isBusy(chatId));
 });
 
-test("圧縮前指示: 手で圧縮すると、先に共通 → プロジェクトの指示を札付きの発言として送り、その作業が終わってから /compact を送る", async () => {
+test("圧縮前指示: 手で圧縮すると、先に共通 → プロジェクトの指示をバッジ付きの発言として送り、その作業が終わってから /compact を送る", async () => {
   const { call, api, project, store, runner, provider } = setup({ features: ["chat", "compact", "settings", "subagents"] });
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "はじめ" } })).body.id;
   await until(() => !runner.isBusy(chatId));

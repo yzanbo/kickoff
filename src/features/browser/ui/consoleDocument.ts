@@ -1,4 +1,4 @@
-// 埋め込みブラウザのタブの「AI に渡す」で渡すコンソールの中身と、札の名前（純粋関数）
+// 埋め込みブラウザのタブの「AI に渡す」で渡すコンソールの中身と、チップの名前（純粋関数）
 import type { BrowserConsoleEntry } from "@shared/foundation/ipc";
 
 /** ページの呼び名（http(s) ならホストとポート、ほかはそのまま。空のページは「空のページ」） */
@@ -12,10 +12,10 @@ export function pageHostOf(url: string): string {
   return url === "about:blank" || url === "" ? "空のページ" : url;
 }
 
-/** 札の元を開くリンク（http(s) のページだけ） */
+/** チップの元を開くリンク（http(s) のページだけ） */
 export const pageLinkOf = (url: string): string | null => (/^https?:\/\//.test(url) ? url : null);
 
-/** 画面の札の名前（「ログイン（localhost:5173）・1280 × 800」。題がなければホストだけ。大きさは撮った画像の px） */
+/** 画面のチップの名前（「ログイン（localhost:5173）・1280 × 800」。題がなければホストだけ。大きさは撮った画像の px） */
 export function screenLabelOf(page: { url: string; title: string }, size?: { width: number; height: number }): string {
   const host = pageHostOf(page.url);
   const title = page.title.trim();
@@ -29,7 +29,7 @@ function countsOf(entries: BrowserConsoleEntry[]) {
   return { errors, warnings: entries.length - errors };
 }
 
-/** コンソールの札の名前（「localhost:5173・エラー 3・警告 1」） */
+/** コンソールのチップの名前（「localhost:5173・エラー 3・警告 1」） */
 export function consoleLabelOf(page: { url: string }, entries: BrowserConsoleEntry[]): string {
   const { errors, warnings } = countsOf(entries);
   const counts = [...(errors > 0 ? [`エラー ${errors}`] : []), ...(warnings > 0 ? [`警告 ${warnings}`] : [])];

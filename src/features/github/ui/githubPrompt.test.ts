@@ -15,7 +15,7 @@ test("結び付き: GitHub Enterprise のホストの URL でも持ち主/名前
   assert.deepEqual(linkOf(ghe), { repo: "o/r", number: 5, kind: "pr" });
 });
 
-test("issue・PR の札の中身: 題名と URL・本文・コメントとレビューの本文（空のレビューは除く）・解決していない行のコメント", () => {
+test("issue・PR のチップの中身: 題名と URL・本文・コメントとレビューの本文（空のレビューは除く）・解決していない行のコメント", () => {
   const detail = makePullDetail({
     timeline: [
       { type: "comment", id: "a", author: user, created_at: "2026-11-02T10:00:00Z", body_html: "", body_markdown: "再現しました\n手順は…", url: null },
@@ -34,7 +34,7 @@ test("issue・PR の札の中身: 題名と URL・本文・コメントとレビ
   assert.equal(text.match(/### src\/a\.ts/), null);
 });
 
-test("issue の札の中身: 本文が空なら（本文なし）・コメントがなければ見出しも出さない・途中までなら添える", () => {
+test("issue のチップの中身: 本文が空なら（本文なし）・コメントがなければ見出しも出さない・途中までなら添える", () => {
   const issue = makePullDetail({ body_markdown: "", timeline_truncated: true });
   issue.item = { ...issue.item, kind: "issue", url: "https://github.com/o/r/issues/5" };
   const text = itemDocument({ item: issue.item, body_html: "", body_markdown: "", timeline: [], timeline_truncated: true, linked_pulls: [], viewer: issue.viewer, fetched_at: issue.fetched_at });
@@ -44,7 +44,7 @@ test("issue の札の中身: 本文が空なら（本文なし）・コメント
   assert.match(text, /途中までです/);
 });
 
-test("レビューコメントの札の中身: 解決していないスレッドのファイル・行（消した側・古い差分の印）・コメント（複数行は字下げ）", () => {
+test("レビューコメントのチップの中身: 解決していないスレッドのファイル・行（消した側・古い差分の印）・コメント（複数行は字下げ）", () => {
   const detail = makePullDetail({
     review_threads: [
       makeReviewThread(1, { line: null, original_line: 4, side: "LEFT", outdated: true }),
@@ -61,7 +61,7 @@ test("レビューコメントの札の中身: 解決していないスレッド
   assert.equal(reviewDocument(detail, [detail.review_threads[2]]).match(/### /g)?.length, 1);
 });
 
-test("一言と出どころ: 入力欄の一言・札の出どころ（番号付きのラベル・レビューは別の種類）・札のファイル名", () => {
+test("一言と出どころ: 入力欄の一言・チップの出どころ（番号付きのラベル・レビューは別の種類）・チップのファイル名", () => {
   const detail = makePullDetail();
   assert.equal(handOffText(detail), "GitHub の PR #5「直す」に対応してください。");
   assert.match(reviewFixText(detail), /^GitHub の PR #5「直す」のレビューコメントに対応して、コードを直してください。直したらコミットしてください。$/);

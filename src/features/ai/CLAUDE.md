@@ -5,9 +5,9 @@
 ## 地図
 - `core/providers/types.ts`: 口 `AgentProvider`・`ProviderTurnParams`・`ProviderCallbacks`。足す所は `providers/index.ts` の `createProviders`
 - `@shared/ai/providers`: AI ごとの名前・CLI・色・できること `PROVIDERS`（`providerCan`・`hasCapability`）
-- `@shared/ai/chatOptions.ts`: 選択の決め方 `resolveChatOptions`。`runSpec.ts`: 動かし方の札（深さは実際の値・届くまで予定）
+- `@shared/ai/chatOptions.ts`: 選択の決め方 `resolveChatOptions`。`runSpec.ts`: 動かし方のバッジ（深さは実際の値か予定）
 - `core/usage/monitor.ts`（`UsageMonitor`）・`core/providers/keys.ts`（API キー）・`core/testing.ts`（偽のプロバイダー）
-- `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/chatOptionsRules.ts`・`ChatDefaultsFields`・`ui/usage/`・札 `ui/runSpec/`
+- `ui/provider/`（`ProviderPicker`・`useFeatureBlock`・`useProviderStatus`・`modelCatalog.ts`）・`ui/options/chatOptionsRules.ts`・`ChatDefaultsFields`・`ui/usage/`・バッジ `ui/runSpec/`
 
 ## 決まり
 - ほかの機能は `core/index.ts`・`ui/index.ts` からだけ読む。実装どうしは読まない（Cursor・Gemini は `acp/` の上）。

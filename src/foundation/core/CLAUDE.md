@@ -23,7 +23,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - AI の操作ツールは `defineAiTool` で作り、組 `AiToolGroup` を `CoreFeature.aiTools` で出す。`autoAllow` は承認をツールの中で行う・読むだけのもの。権限モードによらず聞くものはツールの中で `turn.ask`。使い方とデータを信頼しないことは組の `instructions`（作業によって足す文は `(turn) => …` で。ツールを出さず文だけの組を作らない）。
 
 ## 落とし穴
-- 終わるときの順: `stopPhase: "first"` → 流れ続けている外部コマンド → 残りの機能を作った順の逆 → `bus.flush` → HTTP → DB（`serve.ts`）。
+- 終わるときの順: 裏の仕事 `lingering` を待つ → `stopPhase: "first"` → 流れ続けている外部コマンド → 残りの機能を作った順の逆 → `bus.flush` → HTTP → DB（`serve.ts`）。
 - 知らない版の DB（ほかのアプリ・新しすぎる版）は開かずに止まる（WAL にする前に `inspectSchema` が投げる）。
 - `chat_delta` はほかの知らせより先に流す（`@/features/chat/core/deltaStage.ts`）。どの購読者から見ても順が同じになるよう `Bus` 1 本。
 - 子のプロセスを起こしたら `reportChildProcess` で知らせる（コアが落ちたらメインが止める）。重い同期の処理は `timed` / `noteSync` で名前を付ける。

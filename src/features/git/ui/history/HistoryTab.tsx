@@ -49,7 +49,7 @@ export function HistoryTab({
   const setCommit = (next: GitCommit) => setPicked({ projectId, commit: next });
   // 左の一覧の幅（右端のつまみをドラッグで変える。ダブルクリックで元に戻す。ファイルの画面の一覧と同じ幅を覚える）
   const { paneRef: listPaneRef, ...list } = useDragSize({ setting: filesSettings.listWidth, min: 200, keep: 320 });
-  // ブランチ・タグの右クリック（左の一覧とコミットの札で同じメニュー）
+  // ブランチ・タグの右クリック（左の一覧とコミットのチップで同じメニュー）
   const branchActions = useBranchActions(projectId, log, git, onWorktreeChange);
   const refMenu = useContextMenu<RefTarget>();
   // ワークツリーの作成・削除（左の一覧の「ワークツリー」と、その行の右クリック）
@@ -64,7 +64,7 @@ export function HistoryTab({
   const commitMenu = useContextMenu<GitCommit>();
   const fileMenu = useContextMenu<CommitFileTarget>();
   const { projectName } = useProjects();
-  // 履歴を開いたら、裏でリモートの情報を取ってくる（ほかの人の push もすぐ札に出す。変更のタブから移ってきたときも。
+  // 履歴を開いたら、裏でリモートの情報を取ってくる（ほかの人の push もすぐチップに出す。変更のタブから移ってきたときも。
   // 前の自動のフェッチから間がなければ飛ばす）。取ってきたら Git の状態と一緒に履歴も読み直す
   const autoFetchOnOpen = useEffectEvent(() => git.autoFetch());
   useEffect(() => {

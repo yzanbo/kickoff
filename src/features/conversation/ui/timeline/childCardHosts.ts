@@ -1,9 +1,9 @@
-// 子チャットの札（カード・ゴミ箱の子・外した子のお知らせ）を、親の流れのどの行の下に出すかを決める（純粋）
+// 子チャットのチップ（カード・ゴミ箱の子・外した子のお知らせ）を、親の流れのどの行の下に出すかを決める（純粋）
 import type { AnchoredSlot, ChildCardSlot } from "@/features/childChats/ui";
 import type { TimelineItem } from "@/features/conversation/ui/timelineItems";
 import { rowKindOf } from "./rowKinds";
 
-/** 流れの先頭に出す札の置き場（親に記録がまだないときに作った子チャット） */
+/** 流れの先頭に出すチップの置き場（親に記録がまだないときに作った子チャット） */
 export const HEAD_HOST = "head";
 
 const NO_HOSTS: ReadonlyMap<string, ChildCardSlot[]> = new Map();
@@ -23,7 +23,7 @@ function segmentEnds(items: readonly TimelineItem[]): number[] {
   return ends;
 }
 
-/** その記録から聞いた札を下に出す行の番号（流れに出していない・読んだ範囲より前なら -1。決まりは childCardHostsOf） */
+/** その記録から聞いたチップを下に出す行の番号（流れに出していない・読んだ範囲より前なら -1。決まりは childCardHostsOf） */
 export function hostIndexOf(items: readonly TimelineItem[], anchor: number, ends: readonly number[] = segmentEnds(items)): number {
   const exact = items.findIndex((item) => rowKindOf(item).contains(item, anchor));
   if (exact >= 0) return hostsItself(items[exact]) ? exact : ends[exact];
@@ -32,13 +32,13 @@ export function hostIndexOf(items: readonly TimelineItem[], anchor: number, ends
 }
 
 /**
- * 札の置き場: 行のキー（流れの先頭は HEAD_HOST）→ その下に出す札（作った順）。
+ * チップの置き場: 行のキー（流れの先頭は HEAD_HOST）→ その下に出すチップ（作った順）。
  * - 聞いた記録が、自分の発言・サブエージェントのカード・AI が子チャットを作った呼び出しなら、その行の下
  * - ほかの記録（返答・ツール・作業の終わり・お知らせなど）なら、その返答の区切り = 次の自分の発言の手前の、最後の行の下
  *   （返答を割らない。作業中は、書き進むごとに最後の行へ付いていく）
  * - 聞いた記録が行にない（出さない種類・サブエージェントの中の記録）なら、その手前の行から同じ決まりで区切りの下
- * - 聞いた記録がない（親に記録がまだなかった）札は、流れを最初から読んでいるときだけ先頭に出す。
- *   読んだ範囲より前の記録から聞いた札は出さない（読み足すと出る）
+ * - 聞いた記録がない（親に記録がまだなかった）チップは、流れを最初から読んでいるときだけ先頭に出す。
+ *   読んだ範囲より前の記録から聞いたチップは出さない（読み足すと出る）
  */
 export function childCardHostsOf(items: readonly TimelineItem[], slots: readonly AnchoredSlot[], opts: { hasEarlier: boolean }): ReadonlyMap<string, ChildCardSlot[]> {
   if (slots.length === 0) return NO_HOSTS;

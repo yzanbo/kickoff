@@ -28,7 +28,7 @@ export function useGroupBoard({ projectId, groups }: { projectId: number; groups
   };
   // グループの「…」メニュー（右クリックでも開く）
   const groupMenu = useGroupMenu({
-    // チャットの右クリックと同じく、どこで始めるか（グループの札と作業場所の札「本体」）を項目の右に添える
+    // チャットの右クリックと同じく、どこで始めるか（グループのバッジと作業場所のバッジ「本体」）を項目の右に添える
     lead: (g) => createElement(NewChatItem, { place: { projectId: g.project_id, group: g.id }, sameAs: "", onSelect: () => open({ kind: "newChat", projectId, groupId: g.id }) }),
     onRename: (g) => setRenaming(g.id),
     onDelete: (g) => void removeGroup(g),

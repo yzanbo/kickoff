@@ -62,7 +62,7 @@ export function chatOpenTools({ store, publish }: { store: Pick<ChatStoreDeps, "
         if (text.length > DRAFT_MAX) throw new Error(`text は ${DRAFT_MAX} 文字までです`);
         const { target, label } = familyMember(self, input.chat_id, "下書きを入れられる");
         if (target.archived_at) throw new Error(`${label}はアーカイブ済みなので、下書きを入れられません`);
-        // 親チャットに入れるなら「子チャットから渡した」の札も付ける（画面の「親チャットに渡す」と同じ）
+        // 親チャットに入れるなら「子チャットから渡した」のチップも付ける（画面の「親チャットに渡す」と同じ）
         const from = target.id === self.parent_chat_id ? { chat_id: self.id, title: chatName(self, "ui") } : null;
         publish({ type: "chat_draft", request: { text, from, lineage: lineageOf(store.chats, target) } });
         return `${label}の入力欄に下書きを入れるよう、画面に頼みました（書きかけがあれば、その後ろに足します。送るのは利用者です）。`;

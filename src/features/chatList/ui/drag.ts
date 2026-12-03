@@ -34,7 +34,7 @@ export const DRAFT_DRAG = dragKind<DraftRef>("application/x-kickoff-draft", {
   },
 });
 
-/** 並べ替えのドラッグの種類（グループ・タブのまとまりの札 / プロジェクト） */
+/** 並べ替えのドラッグの種類（グループ・タブのまとまりのチップ / プロジェクト） */
 export const GROUP_DRAG_TYPE = "application/x-kickoff-group";
 export const PROJECT_DRAG_TYPE = "application/x-kickoff-project";
 

@@ -27,7 +27,7 @@ interface Props {
   show: ShowCardField;
 }
 
-/** カード・リストの行・フィードのカードの札（プロジェクト・グループ・作業場所は表示項目で出すものだけ。結び付いた GitHub の issue・PR とアーカイブ済みの札はいつも） */
+/** カード・リストの行・フィードのカードのチップ（プロジェクト・グループ・作業場所は表示項目で出すものだけ。結び付いた GitHub の issue・PR のチップとアーカイブ済みのバッジはいつも） */
 export function CardBadges({ chat, projectName, show }: Pick<Props, "chat" | "projectName" | "show">) {
   return (
     <>
@@ -89,10 +89,10 @@ export function CardTimes({ chat, show, active: givenActive }: Pick<Props, "chat
 
 /**
  * ボードのカード・リストの行・フィードのカードの中身（出すものはボードの操作の行の「表示項目」で選ぶ）。状態はサイドバーの行と同じ印（StatusSlot。作業中は回るリング・
- * 回答待ちは！・未読は緑の点、作業中のまま未読なら緑の点を重ねる）を名前の左に、フィードはボードの列の見出しと同じ色の札で出す。
- * - card: 状態の印と名前・札・詳細と日時（何も出さない行は描かない）
- * - row: 名前の後ろに札・詳細、右に日時
- * - feed: プロジェクト・名前・札・状態・詳細・返答の時刻、その下に返答の初めの部分（item）
+ * 回答待ちは！・未読は緑の点、作業中のまま未読なら緑の点を重ねる）を名前の左に、フィードはボードの列の見出しと同じ色のバッジで出す。
+ * - card: 状態の印と名前・チップ・バッジ・詳細と日時（何も出さない行は描かない）
+ * - row: 名前の後ろにチップ・バッジ・詳細、右に日時
+ * - feed: プロジェクト・名前・チップ・バッジ・状態・詳細・返答の時刻、その下に返答の初めの部分（item）
  */
 export function ChatCardContent({ layout, chat, state, projectName, pending = 0, rename, show, item }: Props & { layout: "card" | "row" | "feed"; item?: FeedItem }) {
   const mark = show("state") && <StatusSlot state={state} unread={busyWithUnread(chat, state)} />;
@@ -104,7 +104,7 @@ export function ChatCardContent({ layout, chat, state, projectName, pending = 0,
           {show("project") && <ProjectChip id={chat.project_id} name={projectName ?? ""} />}
           {title("card-title one-line")}
           <CardBadges chat={chat} show={show} />
-          {/* 状態はボードの列の見出しと同じ色の札 */}
+          {/* 状態はボードの列の見出しと同じ色のバッジ */}
           {show("state") && (
             <span className="feed-card-state">
               <StateChip state={state} label={STATE_LOOKS[state].label} unread={busyWithUnread(chat, state)} />

@@ -1,4 +1,4 @@
-// 全変更の画面の計算（作業場所に残っているもの・数の札・欄の並びと畳み方・開いているものの読み書き・つながるチャット。純粋）
+// 全変更の画面の計算（作業場所に残っているもの・数のバッジ・欄の並びと畳み方・開いているものの読み書き・つながるチャット。純粋）
 import type { ProjectChanges, WorkplaceChanges } from "@shared/worktrees/types";
 
 /** 欄の開閉を覚える場所（ツールパネルの変更・ほかの「全」の画面とは別に覚える） */
@@ -9,7 +9,7 @@ export const CHANGE_COUNT_KINDS = ["changes", "unpushed", "only_here"] as const;
 export type ChangeCountKind = (typeof CHANGE_COUNT_KINDS)[number];
 
 /**
- * 数の札の名前（札は「名前 数」。短いので説明は CHANGE_COUNT_TIPS）。only_here は数えるもの（このブランチにしかないコミット）でなく、
+ * 数のバッジの名前（バッジは「名前 数」。短いので説明は CHANGE_COUNT_TIPS）。only_here は数えるもの（このブランチにしかないコミット）でなく、
  * 消したときに起きること（ワークツリーを消すときの確かめ WorktreeRemovalInfo と同じ数）で呼ぶ
  */
 export const CHANGE_COUNT_LABELS: Record<ChangeCountKind, string> = { changes: "変更", unpushed: "未プッシュ", only_here: "消すと失う" };
@@ -28,7 +28,7 @@ export function shownCounts(w: WorkplaceChanges): Record<ChangeCountKind, number
   return { changes: w.changes, unpushed: w.has_remote ? w.unpushed : 0, only_here: w.worktree === null ? 0 : w.only_here };
 }
 
-/** 数の札（0 のものは出さない） */
+/** 数のバッジ（0 のものは出さない） */
 export function countParts(counts: Record<ChangeCountKind, number>): { kind: ChangeCountKind; text: string }[] {
   return CHANGE_COUNT_KINDS.flatMap((kind) => (counts[kind] > 0 ? [{ kind, text: `${CHANGE_COUNT_LABELS[kind]} ${counts[kind]}` }] : []));
 }

@@ -6,7 +6,7 @@ import { chatTargetName, chatTitle, screenOfChat } from "@/features/chat/ui";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { appendToDraft } from "./appendToDraft";
 
-/** 一言と札を、そのチャットの入力欄に足す */
+/** 一言とチップを、そのチャットの入力欄に足す */
 async function appendItem(item: HandOffItem, chat: Chat | null) {
   if (!chat) return;
   const attachments = await captureOf(item);

@@ -34,9 +34,12 @@
   "snippet",
   "snippet_deleted",
   "snippet_form",
+  "terminals_stopped",
   "trash",
   "usage",
   "voice_model",
+  "worktree_cleanup",
   "worktree_prs",
+  "worktree_restore_progress",
   "worktrees_changed"
 ]

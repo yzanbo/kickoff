@@ -1,17 +1,17 @@
-// 下の帯の、AI・ツールの CLI が使えないときの札（Claude Code・gh。ふだんは出さない）。React に依らない
+// 下の帯の、AI・ツールの CLI が使えないときのチップ（Claude Code・gh。ふだんは出さない）。React に依らない
 import type { ProviderStatus } from "@shared/ai/types";
 import type { GitHubStatus } from "@shared/foundation/server";
 import { statusOf } from "@/features/ai/ui/provider/providerChoice";
 
 export interface ToolNotice {
   key: "claude" | "github";
-  /** 札の文 */
+  /** チップの文 */
   label: string;
   /** マウスを乗せたときの説明 */
   title: string;
 }
 
-/** 使えない CLI の札（まだ確かめていないものは出さない） */
+/** 使えない CLI のチップ（まだ確かめていないものは出さない） */
 export function toolNotices(providers: ProviderStatus[] | undefined, github: GitHubStatus | undefined): ToolNotice[] {
   const notices: ToolNotice[] = [];
   const claude = statusOf(providers, "claude");

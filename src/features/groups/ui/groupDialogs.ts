@@ -2,9 +2,9 @@ import type { ChatGroup } from "@shared/groups/types";
 import { confirm, prompt } from "@/foundation/ui/kit/ask";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 
-// グループの名前を聞く・削除を確かめるダイアログ（サイドバー・ボード・タブのまとまりの札・チャットのメニューで共通）
+// グループの名前を聞く・削除を確かめるダイアログ（サイドバー・ボード・タブのまとまりのチップ・チャットのメニューで共通）
 
-/** 新しいグループの名前を聞く（ボードの「グループを作成」・タブのまとまりの札・チャットの「グループを変更」で共通）。やめた・空なら null */
+/** 新しいグループの名前を聞く（ボードの「グループを作成」・タブのまとまりのチップ・チャットの「グループを変更」で共通）。やめた・空なら null */
 export async function askNewGroupName(confirmLabel = "作成"): Promise<string | null> {
   const name = await prompt({ title: "新しいグループ", label: "グループ名", placeholder: "例: コードレビュー", confirmLabel }).then((r) => r?.value ?? null);
   return name?.trim() || null;

@@ -17,7 +17,7 @@ export function stateCountsSummary(counts: StateCounts): string {
 
 /**
  * 状態ごとのチャット数を、置いた要素の角に小さな丸で重ねる（左上 = 作業中（青）・右上 = 未読（緑）・左下 = 回答待ち（オレンジ）。
- * 色はカンバンの列と同じ。0 のものは出さない）。サイドバーのプロジェクトの丸・チャットのパネルのタブのまとまりの札で共通。
+ * 色はカンバンの列と同じ。0 のものは出さない）。サイドバーのプロジェクトの丸・チャットのパネルのタブのまとまりのチップで共通。
  * 置く要素は position: relative にする。丸の縁の色は、後ろの地に合わせて --corner-ring で変える（初めは --bg）
  */
 export function StateCornerCounts({ counts }: { counts: StateCounts }) {

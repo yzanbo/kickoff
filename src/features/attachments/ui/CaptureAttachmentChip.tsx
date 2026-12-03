@@ -12,7 +12,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { AttachmentCard } from "./AttachmentCard";
 import { ATTACHMENT_CARDS, captureTitle } from "./attachmentCards";
 
-/** 出どころごとのアイコン（札・中身を見るダイアログで同じ） */
+/** 出どころごとのアイコン（チップ・中身を見るダイアログで同じ） */
 const ATTACHMENT_SOURCE_ICONS: Record<AttachmentSourceType, LucideIcon> = {
   github_issue: CircleDot,
   github_pull: GitPullRequest,
@@ -26,11 +26,11 @@ const ATTACHMENT_SOURCE_ICONS: Record<AttachmentSourceType, LucideIcon> = {
   ci_log: Workflow,
 };
 
-/** 画像の札か（ブラウザの画面など。コアが受けるのは画面で見られる形式だけ） */
+/** 画像のチップか（ブラウザの画面など。コアが受けるのは画面で見られる形式だけ） */
 const isImage = (a: CaptureAttachment) => a.mime.startsWith("image/");
 
 /**
- * 「AI に渡す」で取ったものの札（出どころのアイコン・名前・種類と取った時刻。外から来た中身は盾の印。画像はアイコンの代わりに小さく出す）。
+ * 「AI に渡す」で取ったもののチップ（出どころのアイコン・名前・種類と取った時刻。外から来た中身は盾の印。画像はアイコンの代わりに小さく出す）。
  * 押すと取った中身を読むだけのダイアログで見る（送ったあとも）
  */
 export function CaptureAttachmentChip({ attachment, onRemove }: { attachment: CaptureAttachment; onRemove?: () => void }) {

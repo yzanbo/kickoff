@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { TRASH_KEEP_MS } from "@shared/trash/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo, bareRemote } from "@/foundation/core/testing/gitRepo";
@@ -25,7 +25,7 @@ const mainChat = (ctx: Ctx) => sendAndWait(ctx, { projectId: ctx.project.id, tex
 const moves = async (ctx: Ctx, chatId: number) => (await eventsOf(ctx, chatId)).flatMap((e) => (e.type === "workplace_moved" ? [e.data] : []));
 const refs = (repo: string) => execFileSync("git", ["for-each-ref", "--format=%(refname)", "refs/kickoff/"], { cwd: repo }).toString().trim();
 
-test("画面の「消す」: 失うもの（force の変更・delete_branch の取り込んでいないコミット）は控えに入れてゴミ箱に 3 日残り、戻すと同じ名前で作り直して変更も戻る", async () => {
+test("画面の「消す」: フォルダごとゴミ箱に 3 日残り（失うもの = force の変更・delete_branch の取り込んでいないコミットは名前に出し、ブランチの先は控えの参照に入れる）、戻すと変更も戻る", async () => {
   const ctx = setup();
   const { api, project, store } = ctx;
   const { dir: repo } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n", "gone.txt": "x\n" } });
@@ -41,14 +41,14 @@ test("画面の「消す」: 失うもの（force の変更・delete_branch の�
   assert.equal(fs.existsSync(wt), false);
   assert.equal(store.chats.get(chatId)?.worktree_path, null);
   assert.equal(store.chats.get(chatId)?.finished_worktree_branch, "feat/d");
-  // 本体に戻した区切りを置く（片付けた理由・コミットしていない変更は控えに入れたこと）
+  // 本体に戻した区切りを置く（片付けた理由・コミットしていない変更はゴミ箱に入れたこと）
   const [moved] = await moves(ctx, chatId);
   assert.deepEqual([moved.reason, moved.from.worktree_path, moved.from.branch, moved.to.worktree_path, moved.backed_up], ["worktree_finished", wt, "feat/d", null, true]);
   const [item] = (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
   assert.equal(item.kind, "worktree");
   assert.equal(item.label, "ワークツリー feat/d（取り込んでいないコミット 1 個・変更 3 ファイル）");
   assert.equal(item.by_chat_id, null);
-  assert.match(refs(repo), /refs\/kickoff\/trash\/.*\/branch\nrefs\/kickoff\/trash\/.*\/changes/);
+  assert.match(refs(repo), /^refs\/kickoff\/trash\/.*\/branch$/);
   // 戻す: ブランチ（取り込んでいないコミットも）と途中の変更（まだ Git にないファイル・消したファイルも）が戻り、控えの参照は消える
   assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
   assert.equal(fs.readFileSync(path.join(wt, "d.txt"), "utf8"), "d\n");
@@ -60,26 +60,32 @@ test("画面の「消す」: 失うもの（force の変更・delete_branch の�
   assert.equal((await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body.length, 0);
 });
 
-test("画面の「消す」: 失うものがなければ控えを作らない。控えは 3 日たったら参照ごと消える", async () => {
+test("画面の「消す」: 失うものがなくてもフォルダはゴミ箱に入る（控えの参照は作らない）。3 日たったらフォルダも控えの参照も消える", async () => {
   const ctx = setup();
   const { api, project, trashBin, trashClock } = ctx;
   const { dir: repo } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
   const { chatId, wt } = await worktreeChat(ctx, "feat/clean");
   assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt, delete_branch: true } })).status, 200);
-  assert.equal((await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body.length, 0);
+  const [clean] = (await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body;
+  assert.deepEqual([clean.kind, clean.label], ["worktree", "ワークツリー feat/clean"]);
+  assert.equal(refs(repo), "");
   // 片付けた印は、そのチャットでまた送ったら外れ、最後に作業したブランチは本体のいまのブランチになる
   assert.equal(ctx.store.chats.get(chatId)?.finished_worktree_branch, "feat/clean");
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "本体で続き" } });
   await until(() => ctx.store.chats.get(chatId)?.status === "completed");
   assert.deepEqual([ctx.store.chats.get(chatId)?.finished_worktree_branch, ctx.store.chats.get(chatId)?.branch], [null, "main"]);
-  // 変更を捨てた控えは 3 日で消える
+  // 取り込んでいないコミットごと消したものは、3 日でフォルダも控えの参照も消える
   const { wt: wt2 } = await worktreeChat(ctx, "feat/x");
-  fs.writeFileSync(path.join(wt2, "x.txt"), "x\n");
-  assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt2, force: true } })).status, 200);
+  gitIn(wt2)("commit", "-q", "--allow-empty", "-m", "x");
+  assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: wt2, delete_branch: true } })).status, 200);
   assert.notEqual(refs(repo), "");
+  const held = trashBin.items.list(project.id).map((item) => path.join(trashBin.placeOf(item), item.id));
+  assert.ok(held.every((dir) => fs.existsSync(dir)));
   trashClock.now += TRASH_KEEP_MS + 1000;
   await trashBin.sweep();
   assert.equal(refs(repo), "");
+  assert.ok(held.every((dir) => !fs.existsSync(dir)));
+  assert.equal(trashBin.items.list(project.id).length, 0);
 });
 
 test("AI の後始末（本体のチャットから）: ローカルで取り込み済みなら控えなしでその場で消し、結果をお知らせと AI に返す文に出す", async () => {
@@ -92,19 +98,23 @@ test("AI の後始末（本体のチャットから）: ローカルで取り込
   gitIn(wt)("commit", "-q", "-m", "m");
   git("merge", "-q", "feat/m");
   const main = await mainChat(ctx);
+  const cleanups: [string, string | null][] = [];
+  onTestFinished(ctx.bus.subscribe((e) => void (e.type === "worktree_cleanup" && e.path === wt && cleanups.push([e.state, e.window_id]))));
   // 指さないと、いまあるワークツリーを添えて断る
   await assert.rejects(worktreeFinisher.finishFromChat(main, undefined), /いまあるワークツリー: feat\/m/);
   const text = await worktreeFinisher.finishFromChat(main, "feat/m");
+  // 後片付けがなくても、すぐの段で済んだことを頼んだ窓なしで知らせる（画面はメインのウィンドウに「消しました」を出す）
+  assert.deepEqual(cleanups, [["removed", null]]);
   assert.match(text, /取り込み済み（ローカル（main））のワークツリー（ブランチ feat\/m）を片付けました。/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);
   assert.equal((await noticesOf(ctx, main)).at(-1), text);
   assert.equal(store.chats.get(wtChat)?.worktree_path, null);
   assert.equal(fs.existsSync(wt), false);
   assert.equal(execFileSync("git", ["branch", "--list", "feat/m"], { cwd: repo }).toString().trim(), "");
-  assert.equal(store.trash.list(project.id).length, 0);
+  assert.deepEqual(store.trash.list(project.id).map((item) => item.label), ["ワークツリー feat/m"]);
 });
 
-test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら取り込み済みとし、リモートのブランチも消す。取り込んでいなければ控えに入れたことをはっきり書く", async () => {
+test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら取り込み済みとし、リモートのブランチも消す。取り込んでいなければゴミ箱に入れたことをはっきり書く", async () => {
   const ctx = setup();
   const { project, store, prFake, worktreeFinisher } = ctx;
   const { dir: repo } = gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
@@ -117,11 +127,17 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   gitIn(wt)("push", "-q", "-u", "origin", "feat/gh");
   prFake.merged["feat/gh"] = { number: 12, url: "https://github.com/o/r/pull/12", head_sha: gitIn(wt)("rev-parse", "HEAD").trim() };
   const main = await mainChat(ctx);
+  const cleanups: (string | null)[] = [];
+  onTestFinished(ctx.bus.subscribe((e) => void (e.type === "worktree_cleanup" && e.path === wt && cleanups.push(e.window_id))));
   const text = await worktreeFinisher.finishFromChat(main, "feat/gh");
   assert.match(text, /取り込み済み（GitHub の PR #12）/);
-  assert.match(text, /リモートのブランチ（origin\/feat\/gh）も消しました/);
-  assert.equal(execFileSync("git", ["ls-remote", "--heads", remote, "feat/gh"]).toString().trim(), "");
-  assert.equal(store.trash.list(project.id).length, 0);
+  // リモートのブランチは後片付けで裏で消す（AI の答えには結果を入れない）
+  assert.match(text, /リモートのブランチ（origin\/feat\/gh）も裏で消します/);
+  await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/gh"]).toString().trim() === "");
+  // 頼んだ窓はないので、後片付けの知らせは window_id: null（画面はメインのウィンドウに出す）
+  await until(() => cleanups.length >= 2);
+  assert.ok(cleanups.every((id) => id === null));
+  assert.deepEqual(store.trash.list(project.id).map((item) => item.label), ["ワークツリー feat/gh"]);
 
   // PR のあとに手元でコミットを足していたら取り込み済みにしない（控えに入れ、リモートのブランチは残す）
   const { wt: wt2 } = await worktreeChat(ctx, "feat/more");
@@ -130,9 +146,9 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   prFake.merged["feat/more"] = { number: 13, url: "u", head_sha: gitIn(wt2)("rev-parse", "HEAD").trim() };
   gitIn(wt2)("commit", "-q", "--allow-empty", "-m", "2");
   const more = await worktreeFinisher.finishFromChat(main, "feat/more");
-  assert.match(more, /取り込んでいないコミット 2 個を控えに入れて消しました。3 日間はゴミ箱から戻せます。/);
+  assert.match(more, /取り込んでいないコミット 2 個をゴミ箱に入れて消しました。\nフォルダは、コミットしていない変更・無視しているファイル（.env など）ごと、3 日間は Kickoff のゴミ箱から戻せます。/);
   assert.notEqual(execFileSync("git", ["ls-remote", "--heads", remote, "feat/more"]).toString().trim(), "");
-  const [item] = store.trash.list(project.id);
+  const item = store.trash.list(project.id).find((i) => i.label.startsWith("ワークツリー feat/more"))!;
   assert.equal(item.kind, "worktree");
   assert.equal(item.by_chat_id, main);
 });
@@ -148,8 +164,8 @@ test("AI の後始末: リモートの名前に / があっても、追いかけ
   gitIn(wt)("push", "-q", "-u", "my/fork", "feat/slash");
   prFake.merged["feat/slash"] = { number: 14, url: "u", head_sha: gitIn(wt)("rev-parse", "HEAD").trim() };
   const text = await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/slash");
-  assert.match(text, /リモートのブランチ（my\/fork\/feat\/slash）も消しました/);
-  assert.equal(execFileSync("git", ["ls-remote", "--heads", remote, "feat/slash"]).toString().trim(), "");
+  assert.match(text, /リモートのブランチ（my\/fork\/feat\/slash）も裏で消します/);
+  await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/slash"]).toString().trim() === "");
 });
 
 test("AI の後始末（ワークツリー自身のチャットから）: 予約して作業の終わりに消し、送信待ちは止めておく。ほかのワークツリーのチャットからは消せない", async () => {

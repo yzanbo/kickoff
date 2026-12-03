@@ -1,11 +1,11 @@
 # Kickoff の設計
 
-構成・層・機能の一覧と向き・共通の仕組み・語彙・決めたことを書く。書き方の決まりはルートの `CLAUDE.md`、機能ごとの地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
+書き方の決まりはルートの `CLAUDE.md`、機能の地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
 - どの機能がどこにあり、どの向きに読んでよいかの地図。形の細部はコードの JSDoc とテストの名前に任せる。
-- 語彙は画面の言葉とコードの名前の対応。表のコードの名前は `scripts/check-docs.mjs` が実在を確かめ、機能の表の並びは `scripts/structure.config.mjs` の `FEATURES` と同じかを確かめる。
+- 語彙は画面の言葉とコードの名前の対応。表のコードの名前の実在と、機能の表の並びが `FEATURES` と同じかは `scripts/check-docs.mjs` が確かめる。
 
 ## 1. 構成
 
@@ -118,13 +118,13 @@ scripts/  docs/    道具と文書
 
 ### 取り決め
 - 表を 1 回書き、両側を作る（HTTP・SSE・コアとメインの RPC・IPC・AI のツール・設定）。部品は `@shared/foundation/contract`（`route`・`Contract`・`Same` = 2 つの型が両向きに同じか）。
-- HTTP は `src/shared/<機能>/contract.ts` の `"POST /api/snippets"` の形のキーの表。コアは `implement(contract, { キー: { body: zod, handler } })`、画面とスマホは `client(contract)`（呼び手の型 `ApiClient`）。呼び出しは `呼び出し(キー, { params, query, body }, 選択肢)` の 1 つの形。
+- HTTP は `src/shared/<機能>/contract.ts` の `"POST /api/snippets"` の形のキーの表。コアは `implement(contract, { キー: { body: zod, handler } })`、画面とスマホは `client(contract)`。呼び出しは `呼び出し(キー, { params, query, body }, 選択肢)` の 1 つの形。
 - SSE は `src/shared/<機能>/events.ts` が土台の空の `ServerEventMap` に `declare module` で足す。値の表は `src/app/shared/contracts.ts` が並べる。端末に開く口は取り決めの `access`。
 - 設定は `src/shared/<機能>/settings.ts` の `setting({ default })`（束ねは `src/app/shared/settings.ts`、PUT の zod は機能の `core/settings.ts`）。
 
 ### コアの土台
 - `Kernel`: `clock`・`bus`・`db`・`exec`・`platform`・`paths`・`settings`・`secrets`・`log`・`workplace`。
-- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の機能の `api` の登録の口を呼ぶ（`chat.api.addTurnContributor`・`trash.api.registerKind`・`guard` の `addRuleSource`）。器（DI コンテナ）は入れない。
+- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の機能の `api` の登録の口を呼ぶ（`chat.api.addTurnContributor`・`trash.api.registerKind`）。器（DI コンテナ）は入れない。
 - `src/app/core/assemble.ts` が機能を並び順に作る。本物（`startCore`）もテスト（`createTestCore({ features })`）も同じ組み立てを通る。止める順は `src/foundation/core/serve.ts`。
 - 失敗は `Invalid` / `NotFound` / `Conflict`（`src/foundation/core/errors.ts`）を投げ、HTTP の土台が状態コードにする。
 
@@ -211,7 +211,7 @@ scripts/  docs/    道具と文書
 | 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る指示 |
 | コンテキストの消去 | `context_cleared` | 会話を AI に引き継がない区切り |
 | グループ | `ChatGroup`・表 `chat_groups` | |
-| フィード | `FeedItem` | 全プロジェクトの画面の、チャットごとの返答 |
+| フィード | `FeedItem` | 全プロジェクトの画面のチャットごとの返答 |
 | チャットの状態 | `chatStateOf`・`STATE_STRENGTH` | 印・色・文の決まりは 1 つの表 |
 | 急ぎの順 | `URGENCY_ORDER` | ボードの列とスマホの一覧の並び |
 | メインエージェント / サブエージェント | `SubagentEntry`・`subagentTree` | サブの上は「起動したエージェント」 |
@@ -232,6 +232,7 @@ scripts/  docs/    道具と文書
 | ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
 | プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |
 | アイコン（印） | `ProjectMark`・`ProjectIconKind` | プロジェクトの頭文字（null）・文字・画像 |
+| チップ / バッジ | `AttachmentChip` / `RunSpecBadge` | 押せる・外せるラベル / 見るだけの表示（形は `Tag`） |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 拡張点 | `definePoint`・`contributes` | 口に機能が登録する |
@@ -245,7 +246,7 @@ scripts/  docs/    道具と文書
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | 作業場所を移す | `move_workplace`・`workplace_moved` | チャットの作業場所を変える |
 | 定型文 | `Snippet`・`SnippetScope` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ |
-| すべてのプロジェクト（定型文） | `all_projects` | 札は「すべて」（共通のチャットにも出る。「共通」と呼ばない） |
+| すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
 | Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は見るだけ） |
@@ -264,7 +265,7 @@ scripts/  docs/    道具と文書
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 外はどのプロジェクトにも入らないコンテナ |
-| ワークツリーの実行環境 | `WorktreeEnv` | ポート番号など |
+| ワークツリーの実行環境 / 後片付け | `WorktreeEnv`・`WorktreeCleanups` | ポート番号など / 消したあと裏で進む段 |
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
@@ -291,9 +292,9 @@ scripts/  docs/    道具と文書
 
 測った数:
 
-- 会話の流れの窓（`useRowWindow`）はライブラリに替えない（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。数千ターンで要素が 10 万個を超えて画面が真っ黒になったが、窓なら上へ 50 画面読んでも約 200 個。
+- 会話の流れの窓（`useRowWindow`）はライブラリに替えない（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。数千ターンで要素が 10 万個を超え画面が真っ黒になったが、窓なら上へ 50 画面読んでも約 200 個。
 - 読んでいた位置はブラウザのスクロールアンカーに任せ、いちばん上で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれが最大 0.7px 対 3,300px。
-- サイドバー・ボードは窓にせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全部の行を前提にする）。1,000 チャットで最初に見えるまで、サイドバー 144〜270ms → 29〜51ms・ボード 226〜378ms → 30〜113ms（`scripts/perf/lists.mjs`）。
+- サイドバー・ボードは窓にせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全行を前提にする）。1,000 チャットで最初に見えるまで、サイドバー 144〜270ms → 29〜51ms・ボード 226〜378ms → 30〜113ms（`scripts/perf/lists.mjs`）。
 - 記録が届いたときは記録全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms（95% で 0.8ms）なので、届いた分だけ計算する形は作らない。
 - 裏のタブの会話の欄は `Activity` の hidden で止める。裏に 6 つ開いて表で返答を書かせながら打つと、1 文字の遅れが中央値 22ms → 15ms。
 - 一番下への付いていきは、大きさの知らせの中でずれたときだけ寄せる（effect で毎回 `scrollTop` を書くと 1 文字に約 50ms）。

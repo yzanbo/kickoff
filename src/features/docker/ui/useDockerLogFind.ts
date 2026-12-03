@@ -4,7 +4,7 @@ import { findPattern, spansIn, stepMatch, type TextSpan } from "@/foundation/ui/
 import type { LogRow } from "./dockerLogView";
 
 /**
- * ログの画面の ⌘F: 並べている行（札・エラーの絞り込みのあと）の文（色の印を外したもの）から探す。
+ * ログの画面の ⌘F: 並べている行（チップ・エラーの絞り込みのあと）の文（色の印を外したもの）から探す。
  * 行の ID ごとの見つけた所と、いま選んでいる所（↑↓ で前後へ。端で回り込む）を返す。探し方の「Aa」「ab」「.*」はほかの検索の欄と同じ値
  */
 export function useDockerLogFind(rows: LogRow[], textOf: (row: LogRow) => string) {

@@ -35,11 +35,11 @@ export interface PopoutDockLabel {
 
 export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   kind: K;
-  /** 上の帯の、何のウィンドウかの札 */
+  /** 上の帯の、何のウィンドウかの名前 */
   label: string;
   /** 中身（PopoutApp が描く。右の欄と同じく開いたチャットを「メインのチャット」にするものは、中で SideScope に包む） */
   Page: ComponentType<{ route: RouteOf<K> }>;
-  /** 上の帯（札と「戻す」）を描くか（既定は描く。子チャットは自分の帯に同じボタンを置く） */
+  /** 上の帯（名前と「戻す」）を描くか（既定は描く。子チャットは自分の帯に同じボタンを置く） */
   bar?: boolean;
   /** ⌘F でこのウィンドウを探すか（既定は探す。ブラウザはページの検索） */
   find?: boolean;
@@ -93,7 +93,7 @@ declare module "./windowBus" {
 /** 別ウィンドウの種類（key は kind。持ち主の機能の ui/contributes.ts が出す） */
 export const popoutKinds = definePoint<{ [K in PopoutKindId]: PopoutKind<K> }[PopoutKindId]>("popoutKinds", { key: (k) => k.kind });
 
-const PREFIX = "/popout/";
+export const POPOUT_PREFIX = "/popout/";
 const INVALID = Symbol("invalid");
 
 /** 種類の URL の項目（項目の名前・読み書きの仕方・URL の名前） */
@@ -154,14 +154,14 @@ export function popoutPath(route: PopoutRoute): string {
     if (text !== null) params.set(field.param, text);
   }
   const query = params.toString();
-  return `${PREFIX}${route.kind}${query ? `?${query}` : ""}`;
+  return `${POPOUT_PREFIX}${route.kind}${query ? `?${query}` : ""}`;
 }
 
 /** 別ウィンドウの URL のハッシュを読む（別ウィンドウでなければ・読めなければ undefined） */
 export function parsePopout(hash: string): PopoutRoute | undefined {
   const path = hash.replace(/^#/, "");
-  if (!path.startsWith(PREFIX)) return undefined;
-  const [kind, query = ""] = path.slice(PREFIX.length).split("?");
+  if (!path.startsWith(POPOUT_PREFIX)) return undefined;
+  const [kind, query = ""] = path.slice(POPOUT_PREFIX.length).split("?");
   const fields = fieldsOf(kind);
   if (!fields) return undefined;
   const params = new URLSearchParams(query);

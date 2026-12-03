@@ -1,0 +1,78 @@
+// ワークツリーの後片付け（消したあと裏で進める段）の形。すぐの段で消えたことにし、時間のかかるものだけをコアが裏で続ける
+
+/**
+ * 後片付けの段（並びが進める順）。docker = Kickoff が割り当てた組のコンテナとデータを消す / remote = 取り込み済みのリモートのブランチを消す（AI の後始末）/
+ * pull = 本体を最新にする（PR がマージされたあとの片付け）/ trash_copy = 外付けのディスクの隠しフォルダから Mac 内のゴミ箱へ写す
+ */
+export const WORKTREE_CLEANUP_STEPS = ["docker", "remote", "pull", "trash_copy"] as const;
+export type WorktreeCleanupStep = (typeof WORKTREE_CLEANUP_STEPS)[number];
+
+/** 段の呼び名（トースト・失敗のダイアログ・次の起動の「できなかった」） */
+export const WORKTREE_CLEANUP_STEP_LABELS: Record<WorktreeCleanupStep, string> = {
+  docker: "コンテナとデータを消す",
+  remote: "リモートのブランチを消す",
+  pull: "本体を最新にする",
+  trash_copy: "ゴミ箱へ移す",
+};
+
+/** できなかった段と理由 */
+export interface WorktreeCleanupError {
+  step: WorktreeCleanupStep;
+  message: string;
+}
+
+/** 後片付け 1 件（消したワークツリーごと） */
+export interface WorktreeCleanupJob {
+  /** 後片付けの ID（消す応答の cleanup_id と同じ） */
+  id: string;
+  project_id: number;
+  /** 消したワークツリーの作業するフォルダ（チャットの worktree_path と同じ） */
+  path: string;
+  branch: string | null;
+  /** 消すのを頼んだ窓（画面が消す頼みに付けた window_id。AI の後始末・付けなかったら null = メインのウィンドウに出す） */
+  window_id: string | null;
+  /** 進める段（並びは WORKTREE_CLEANUP_STEPS の順） */
+  steps: WorktreeCleanupStep[];
+}
+
+/**
+ * 後片付けの知らせ（SSE worktree_cleanup）。started → progress（段が変わる・写した割合が進むたび）→ done / failed（全部の段を試してから。できなかった段と理由）。
+ * progress は 0〜1（写す段の割合。割合のない段は null）。removed は後片付けがなく、すぐの段で済んだ（この 1 つだけを知らせる。steps は空で、id はこの知らせだけのもの =
+ * 消す応答の cleanup_id は null。応答を受けない窓（AI の後始末・頼んだ窓を閉じていた）が「消しました」を出すため）
+ */
+export type WorktreeCleanupEvent = WorktreeCleanupJob &
+  (
+    | { state: "removed" }
+    | { state: "started" }
+    | { state: "progress"; step: WorktreeCleanupStep; progress: number | null }
+    | { state: "done" }
+    | { state: "failed"; errors: WorktreeCleanupError[] }
+  );
+
+/** 終了の上限で打ち切って、できなかった後片付け（次の起動で知らせる。外付けから写す段は次の起動で続きを写すので入れない） */
+export interface WorktreeCleanupLeftover {
+  /** 後片付けの ID */
+  id: string;
+  project_id: number;
+  path: string;
+  branch: string | null;
+  /** 済ませられなかった段 */
+  steps: WorktreeCleanupStep[];
+  /** 打ち切った時刻（ISO 8601） */
+  created_at: string;
+}
+
+/** 後片付けの様子（GET /api/worktree-cleanups。動いているものと、前の終了で打ち切ってできなかったもの） */
+export interface WorktreeCleanupStatus {
+  running: WorktreeCleanupJob[];
+  leftovers: WorktreeCleanupLeftover[];
+}
+
+/** ゴミ箱から外付けのディスクへ戻すときに写した割合（SSE worktree_restore_progress。0〜1） */
+export interface WorktreeRestoreProgress {
+  trash_id: string;
+  project_id: number;
+  /** 戻す先（ワークツリーの一番上のフォルダ） */
+  path: string;
+  progress: number;
+}

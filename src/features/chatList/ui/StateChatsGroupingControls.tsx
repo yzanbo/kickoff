@@ -47,7 +47,7 @@ export function StateChatsGroupingButton({ disabled }: { disabled: boolean }) {
   );
 }
 
-/** ⌘⇧A の絞り込みの行の切り替え（アーカイブ済みの切り替えと同じ札の形。1 つのプロジェクトに絞っているときは押せない） */
+/** ⌘⇧A の絞り込みの行の切り替え（アーカイブ済みの切り替えと同じチップの形。1 つのプロジェクトに絞っているときは押せない） */
 export function StateChatsGroupingPill({ disabled }: { disabled: boolean }) {
   const [grouping, setGrouping] = useStateChatsGrouping();
   const on = grouping === "project";

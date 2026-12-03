@@ -1,0 +1,166 @@
+// ワークツリーを消すとフォルダごとゴミ箱へ: フォルダと git の管理フォルダを 1 件へ移す・途中で失敗したら元へ戻す
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import { setup } from "@/app/core/testing/testServer";
+import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+
+type Ctx = ReturnType<typeof setup>;
+
+/** Git のプロジェクトにワークツリー（branch）を作り、その一番上と git の管理フォルダを返す */
+async function worktreeOf(ctx: Ctx, branch: string) {
+  const list = (await ctx.api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id }, body: { branch } })).body;
+  const wt = list.find((w) => w.branch === branch)!;
+  const admin = path.resolve(wt.root, /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(path.join(wt.root, ".git"), "utf8"))![1].trim());
+  return { wt, admin };
+}
+
+const remove = (ctx: Ctx, folder: string, body: { force?: boolean; delete_branch?: boolean } = {}) =>
+  ctx.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: ctx.project.id }, body: { path: folder, ...body } });
+const trashList = async (ctx: Ctx) => (await ctx.api("GET /api/projects/:projectId/trash", { params: { projectId: ctx.project.id } })).body;
+const worktreeList = (repo: string) => gitIn(repo)("worktree", "list", "--porcelain");
+
+test("消すと、フォルダと git の管理フォルダがゴミ箱の 1 件へ移り（無視しているファイルも）、git の一覧から消える", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n", ".gitignore": ".env\n" } });
+  const { wt, admin } = await worktreeOf(ctx, "feat/t");
+  fs.writeFileSync(path.join(wt.root, ".env"), "SECRET=1\n");
+  fs.writeFileSync(path.join(wt.root, "a.txt"), "書きかけ\n");
+  gitIn(wt.root)("add", "a.txt");
+  const res = await remove(ctx, wt.path, { force: true, delete_branch: true });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.worktrees.map((w) => w.main), [true]);
+  assert.equal(res.body.cleanup_id, null, "後片付けがなければ始めない");
+  assert.equal(fs.existsSync(wt.root), false);
+  assert.equal(fs.existsSync(admin), false);
+  assert.doesNotMatch(worktreeList(repo), /feat\/t/);
+  assert.equal(gitIn(repo)("branch", "--list", "feat/t").trim(), "");
+  const [item] = await trashList(ctx);
+  assert.deepEqual([item.kind, item.origin, item.is_dir, item.label], ["worktree", wt.root, true, "ワークツリー feat/t（変更 1 ファイル）"]);
+  // 中身はゴミ箱の置き場にそのまま（無視しているファイル・git の管理フォルダの索引も）
+  const stored = await ctx.trashBin.storedOf(ctx.trashBin.items.get(item.id)!);
+  assert.equal(fs.readFileSync(path.join(stored.item!, ".env"), "utf8"), "SECRET=1\n");
+  assert.deepEqual(stored.companions.map((c) => c.origin), [admin]);
+  assert.ok(fs.existsSync(path.join(stored.companions[0].stored, "index")));
+});
+
+test("消す途中で Git が断ったら（ブランチを消せない）、フォルダと git の管理フォルダを元へ戻し、ゴミ箱にも残さない", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt, admin } = await worktreeOf(ctx, "feat/lock");
+  gitIn(wt.root)("commit", "-q", "--allow-empty", "-m", "ここだけ");
+  // ブランチの参照の鍵を先に取っておくと、git branch -D が断る
+  const lock = path.join(repo, ".git", "refs", "heads", "feat", "lock.lock");
+  fs.writeFileSync(lock, "");
+  const res = await remove(ctx, wt.path, { delete_branch: true });
+  assert.ok(res.status >= 400, `断るはず: ${res.status}`);
+  assert.ok(fs.existsSync(path.join(wt.root, "a.txt")));
+  assert.ok(fs.existsSync(admin));
+  assert.match(worktreeList(repo), /feat\/lock/);
+  assert.equal(gitIn(wt.root)("status", "--porcelain").trim(), "");
+  assert.deepEqual(await trashList(ctx), []);
+  assert.equal(gitIn(repo)("for-each-ref", "refs/kickoff/").trim(), "", "ブランチの先の控えも取り消す");
+  fs.rmSync(lock);
+});
+
+test("コミットしていない変更は force なしでは消さない・ロックしたワークツリーは消さない（何も移さない）", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt } = await worktreeOf(ctx, "feat/keep");
+  fs.writeFileSync(path.join(wt.root, "new.txt"), "n\n");
+  assert.equal((await remove(ctx, wt.path)).status, 400);
+  assert.ok(fs.existsSync(path.join(wt.root, "new.txt")));
+  fs.rmSync(path.join(wt.root, "new.txt"));
+  gitIn(repo)("worktree", "lock", wt.root);
+  assert.equal((await remove(ctx, wt.path, { force: true })).status, 400);
+  assert.ok(fs.existsSync(wt.root));
+  assert.deepEqual(await trashList(ctx), []);
+});
+
+/** 断られたときの理由（応答の本文の error） */
+const errorOf = (res: { body: unknown }) => (res.body as { error: string }).error;
+const restore = (ctx: Ctx, id: string) => ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: id }, body: {} });
+
+test("ゴミ箱から戻すと、フォルダと git の管理フォルダが元の場所へ戻り、ステージ・コミットしていない変更・無視しているファイルまで消す前と同じになる", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n", "b.txt": "b\n", ".gitignore": ".env\n" } });
+  const { wt, admin } = await worktreeOf(ctx, "feat/back");
+  const inWt = gitIn(wt.root);
+  inWt("commit", "-q", "--allow-empty", "-m", "ここだけ");
+  fs.writeFileSync(path.join(wt.root, "a.txt"), "ステージ\n");
+  inWt("add", "a.txt");
+  fs.writeFileSync(path.join(wt.root, "a.txt"), "さらに書きかけ\n");
+  fs.writeFileSync(path.join(wt.root, "new.txt"), "n\n");
+  fs.writeFileSync(path.join(wt.root, ".env"), "SECRET=1\n");
+  const before = inWt("status", "--porcelain");
+  assert.equal((await remove(ctx, wt.path, { force: true, delete_branch: true })).status, 200);
+  const [item] = await trashList(ctx);
+  const res = await restore(ctx, item.id);
+  assert.deepEqual(res, { status: 200, body: { path: wt.root } });
+  assert.ok(fs.existsSync(admin));
+  assert.match(worktreeList(repo), /branch refs\/heads\/feat\/back/);
+  assert.equal(inWt("status", "--porcelain"), before);
+  assert.equal(fs.readFileSync(path.join(wt.root, ".env"), "utf8"), "SECRET=1\n");
+  assert.equal(inWt("log", "-1", "--format=%s").trim(), "ここだけ", "消したブランチは控えから作り直す");
+  assert.deepEqual(await trashList(ctx), []);
+  assert.equal(gitIn(repo)("for-each-ref", "refs/kickoff/").trim(), "");
+  assert.equal(fs.existsSync(path.join(ctx.trashBin.dirOf("worktree"), item.id)), false);
+});
+
+test("戻す先が埋まっている（元の場所・同じブランチを取り出している）と、何も変えずに 409 で断る", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt } = await worktreeOf(ctx, "feat/full");
+  assert.equal((await remove(ctx, wt.path)).status, 200);
+  const [item] = await trashList(ctx);
+  const stored = await ctx.trashBin.storedOf(ctx.trashBin.items.get(item.id)!);
+  fs.mkdirSync(wt.root);
+  const blocked = await restore(ctx, item.id);
+  assert.equal(blocked.status, 409);
+  assert.match(errorOf(blocked), /元の場所に別のフォルダがあります/);
+  fs.rmSync(wt.root, { recursive: true });
+  gitIn(repo)("switch", "-q", "feat/full");
+  const taken = await restore(ctx, item.id);
+  assert.equal(taken.status, 409);
+  assert.match(errorOf(taken), /ブランチ feat\/full を別の作業場所/);
+  assert.ok(fs.existsSync(stored.item!) && fs.existsSync(stored.companions[0].stored), "ゴミ箱の中身はそのまま");
+  assert.equal((await trashList(ctx)).length, 1);
+  gitIn(repo)("switch", "-q", "main");
+  assert.equal((await restore(ctx, item.id)).status, 200);
+  assert.match(worktreeList(repo), /feat\/full/);
+});
+
+test("外付けのディスクの隠しフォルダにまだある件（覚え書きの place）は、そこから名前を変えて戻す", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  const { wt } = await worktreeOf(ctx, "feat/ext");
+  fs.writeFileSync(path.join(wt.root, "b.txt"), "b\n");
+  assert.equal((await remove(ctx, wt.path, { force: true })).status, 200);
+  const [listed] = await trashList(ctx);
+  // すぐの段で隣の隠しフォルダへ移したのと同じ形にする（違うディスクはテストで作れないので、置き場ごと移して覚え書きを書き換える）
+  const item = ctx.trashBin.items.get(listed.id)!;
+  const hidden = path.join(path.dirname(wt.root), ".kickoff-trash");
+  fs.mkdirSync(hidden, { recursive: true });
+  fs.renameSync(path.join(ctx.trashBin.dirOf("worktree"), item.id), path.join(hidden, item.id));
+  ctx.trashBin.items.setDetails(item.id, { ...item.details, place: hidden });
+  assert.equal((await restore(ctx, item.id)).status, 200);
+  assert.equal(fs.readFileSync(path.join(wt.root, "b.txt"), "utf8"), "b\n");
+  assert.match(worktreeList(repo), /feat\/ext/);
+  assert.equal(fs.existsSync(path.join(hidden, item.id)), false);
+});
+
+test("前の形の件（フォルダを持たず控えの参照だけ）も、控えのブランチの先からワークツリーを作り直して戻す", async () => {
+  const ctx = setup({ features: ["worktrees"] });
+  const { dir: repo, git } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
+  git("branch", "feat/old");
+  git("commit", "-q", "--allow-empty", "-m", "本体だけ");
+  const head = git("rev-parse", "feat/old").trim();
+  git("branch", "-D", "feat/old");
+  const item = ctx.trashBin.addRecord({ project_id: ctx.project.id, kind: "worktree", label: "ワークツリー feat/old", by_chat_id: null, details: { branch: "feat/old", head, has_branch_ref: false, has_changes_ref: false } });
+  const res = await restore(ctx, item.id);
+  assert.deepEqual(res, { status: 200, body: { path: null } });
+  const list = (await ctx.api("GET /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id } })).body;
+  assert.equal(list.find((w) => w.branch === "feat/old")?.head, head);
+  assert.match(worktreeList(repo), /feat\/old/);
+});

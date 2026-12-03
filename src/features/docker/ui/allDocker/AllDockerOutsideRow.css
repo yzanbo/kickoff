@@ -34,7 +34,7 @@
     white-space: nowrap;
   }
 
-  /* 「Kickoff の外」の札（欄の見出しと行ごと） */
+  /* 「Kickoff の外」のバッジ（欄の見出しと行ごと） */
 
   .all-docker-outside-tag {
     flex: none;

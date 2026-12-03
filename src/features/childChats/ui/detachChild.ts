@@ -43,7 +43,7 @@ export async function detachChild(chat: Chat, to: DetachTo): Promise<Chat | null
       : `「${chatTitle(raiseTo?.title ?? "")}」の子チャットにします。`;
   const ok = await confirm({
     title: `「${chatTitle(chat.title)}」を${parentName}から外しますか？`,
-    message: `${where}\n親の発言の下の札は消え、${parentName}の下へは戻せません。会話はそのまま続けられ、この下の子チャット（孫など）も一緒についていきます。`,
+    message: `${where}\n親の発言の下のチップは消え、${parentName}の下へは戻せません。会話はそのまま続けられ、この下の子チャット（孫など）も一緒についていきます。`,
     confirmLabel: to.parentId === null ? "親から外す" : "子にする",
   });
   if (!ok) return null;

@@ -5,15 +5,15 @@ import type { Project } from "@shared/projects/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { SegmentOption } from "@/foundation/ui/kit/Segmented";
 
-/** 種類ごとの見た目と言葉（設定の欄・チャット欄のメーターの詳細・会話の札・指示の帯・指示の履歴で同じものを使う） */
+/** 種類ごとの見た目と言葉（設定の欄・チャット欄のメーターの詳細・会話のバッジ・指示の帯・指示の履歴で同じものを使う） */
 export const COMPACT_PROMPT_KINDS: Record<
   CompactPromptKind,
   {
     label: string;
     icon: LucideIcon;
-    /** 会話の札・帯の札・吹き出しに付けるクラス（`pre-compact` / `post-compact`。色は UserMessage.css） */
+    /** 会話のバッジ・帯のバッジ・吹き出しに付けるクラス（`pre-compact` / `post-compact`。色は UserMessage.css） */
     className: string;
-    /** 会話の札に乗せたときの説明 */
+    /** 会話のバッジに乗せたときの説明 */
     sentTitle: string;
     placeholder: string;
     /** いつ送るか（チャット欄のメーターの詳細の 1 行） */

@@ -3,14 +3,15 @@
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
 import { popoutPath, type PopoutRoute } from "./popout";
+import { MAIN_WINDOW_ID } from "./windowId";
 
 const NONE: ReadonlySet<string> = new Set();
 /** 開いている別ウィンドウの route（開いたときの URL のハッシュ） */
 const openRoutes = createCell<ReadonlySet<string>>(NONE);
 let watching = false;
 
-/** メインプロセスの一覧を読み、変わるたびに受ける（アプリで 1 回。デスクトップアプリでなければ空のまま） */
-function watch() {
+/** メインプロセスの一覧を読み、変わるたびに受ける（アプリで 1 回。デスクトップアプリでなければ空のまま。windowIsOpen で聞く前に読み始めておく） */
+export function watchPopouts() {
   if (watching) return;
   watching = true;
   const windows = globalThis.window?.kickoff?.windows;
@@ -34,13 +35,19 @@ export function isPopoutOpen(routes: ReadonlySet<string>, route: PopoutRoute): b
 
 /** その行き先を、いま別ウィンドウで開いているか（押したときに確かめる。描く部品は usePopoutOpen） */
 export function popoutIsOpen(route: PopoutRoute): boolean {
-  watch();
+  watchPopouts();
   return isPopoutOpen(openRoutes.get(), route);
 }
 
 /** その行き先を、いま別ウィンドウで開いているか（開いた・閉じたら描き直す） */
 export function usePopoutOpen(route: PopoutRoute): boolean {
-  useEffect(watch, []);
+  useEffect(watchPopouts, []);
   const path = popoutPath(route);
   return useCell(openRoutes, (routes) => routes.has(path));
+}
+
+/** その ID の窓（thisWindowId）が開いているか（メインのウィンドウはいつも開いている。別ウィンドウは一覧で見る） */
+export function windowIsOpen(id: string): boolean {
+  watchPopouts();
+  return id === MAIN_WINDOW_ID || openRoutes.get().has(id);
 }

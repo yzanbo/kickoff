@@ -20,13 +20,13 @@ interface MenuValue {
   copy: { label: string; text: string } | null;
 }
 
-/** 渡すもの（短ければ文脈の頭とコードのブロックを入力欄に、長ければ押した時点の中身の札。新しいチャットは本体で始める） */
+/** 渡すもの（短ければ文脈の頭とコードのブロックを入力欄に、長ければ押した時点の中身のチップ。新しいチャットは本体で始める） */
 function logHandOff({ projectId, where }: LogHandOff, rows: LogRow[], infos: Map<string, LogContainerInfo>, what: string): HandOffItem {
   const text = logQuote(where, rows, infos);
   if (!isLongSelection(text)) return { projectId, what, text };
   return {
     projectId,
-    what: `${what}（長いので札にします）`,
+    what: `${what}（長いのでチップにします）`,
     text: "",
     capture: () => uploadsApi.capture({ name: "docker-logs.txt", mime: "text/plain", text, source: { type: "docker_logs", label: logCaptureLabel(rows, infos), url: null }, tail_share: 0.8 }),
   };
@@ -119,7 +119,7 @@ export function useDockerLogMenu({
             <button
               type="button"
               className="btn selection-attach-button"
-              title={`選んだ行を、文脈（どこのコンテナか・時刻）を付けて${chats}の入力欄に足す（長いと札にします。送るのは自分で）`}
+              title={`選んだ行を、文脈（どこのコンテナか・時刻）を付けて${chats}の入力欄に足す（長いとチップにします。送るのは自分で）`}
               // 押しても選択を外さない
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {

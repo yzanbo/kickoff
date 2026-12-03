@@ -1,5 +1,12 @@
 // 作業場所の移動の取り決めに出る形
 
+/** 作業場所で動いている内蔵ターミナル（名前とコマンド。移す前の確かめと、ワークツリーを消す前の確かめに出る） */
+export interface RunningTerminal {
+  title: string;
+  /** 決まったコマンドのタブのコマンド（ふつうのシェルなら null） */
+  command: string | null;
+}
+
 /** チャットの作業場所を移す（POST /api/chats/:chatId/workplace）。worktree_path: 移す先のワークツリー（本体なら null） */
 export interface WorkplaceMoveBody {
   worktree_path: string | null;
@@ -14,7 +21,7 @@ export interface WorkplaceMoveCheck {
   /** 元の作業場所のコミットしていない変更（プロジェクトのフォルダの中から見たパス。フォルダがなければ空） */
   changes: string[];
   /** 元の作業場所で動いている内蔵ターミナル（止めずに残す） */
-  terminals: { title: string; command: string | null }[];
+  terminals: RunningTerminal[];
   /** 片付けを予約したワークツリー（移す先にできない） */
   reserved: string[];
   /** 移せない理由（共通のチャット・実行環境を整えるチャット・Git でないプロジェクト。移せれば null） */

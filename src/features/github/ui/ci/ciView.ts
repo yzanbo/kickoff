@@ -1,4 +1,4 @@
-// CI の画面の純粋な部分（開いている実行の読み書き・自動で取り直すか・開くジョブとステップ・「AI に渡す」の札の中身と一言）
+// CI の画面の純粋な部分（開いている実行の読み書き・自動で取り直すか・開くジョブとステップ・「AI に渡す」のチップの中身と一言）
 import type { GitHubLink } from "@shared/chat/types";
 import type { CiFailedLog, CiJob, CiRun, CiRunList } from "@shared/github/ciTypes";
 import { fenceFor } from "@shared/foundation/markdown/fence";
@@ -35,10 +35,10 @@ export function ciLinkOf(run: CiRun, repo: string): GitHubLink | undefined {
   return run.pulls.length > 0 && repo ? { repo, kind: "pr", number: run.pulls[0] } : undefined;
 }
 
-/** 札のファイル名（ci-CI-12-failed.md。ファイル名に使えない文字は - に） */
+/** チップのファイル名（ci-CI-12-failed.md。ファイル名に使えない文字は - に） */
 export const ciCaptureName = (run: Pick<CiRun, "workflow" | "number">) => `ci-${run.workflow.replace(/[^\p{L}\p{N}_.-]+/gu, "-")}-${run.number}-failed.md`;
 
-/** 札の中身（実行の様子と、落ちたステップのログ。gh run view --log-failed の範囲） */
+/** チップの中身（実行の様子と、落ちたステップのログ。gh run view --log-failed の範囲） */
 export function ciFailedDocument(log: CiFailedLog): string {
   const { run } = log;
   const head = [

@@ -1,10 +1,10 @@
-// 動かし方の札（AI・モデル・推論の深さ・権限モード・ファスト）の決め方。子チャットのカード・孫の行・サブエージェントのカード・スマホで同じ札を出す。
+// 動かし方のバッジ（AI・モデル・推論の深さ・権限モード・ファスト）の決め方。子チャットのカード・孫の行・サブエージェントのカード・スマホで同じバッジを出す。
 // 分からない項目は推測で埋めない（出さずに、乗せたときの文で「分からない」と言う）
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import type { ModelOption } from "@shared/ai/types";
 import { EFFORT_LABELS, EFFORT_LEVELS, PERMISSION_LABELS, PERMISSION_MODES, type EffortLevel, type PermissionMode, type ProviderId } from "@shared/settings/types";
 
-/** 札の項目（並びはこの順。fast はオンのときだけ出す） */
+/** バッジの項目（並びはこの順。fast はオンのときだけ出す） */
 export const RUN_SPEC_KEYS = ["provider", "model", "effort", "mode", "fast"] as const;
 export type RunSpecKey = (typeof RUN_SPEC_KEYS)[number];
 
@@ -42,7 +42,7 @@ export interface RunSpec {
   fast: boolean;
 }
 
-/** 札のもとになる、チャットの選択（Chat の同じ名前の項目。取り決めの層の順で、ここからチャットの型は読まない） */
+/** バッジのもとになる、チャットの選択（Chat の同じ名前の項目。取り決めの層の順で、ここからチャットの型は読まない） */
 export interface RunSpecSource {
   provider: ProviderId;
   model: string | null;
@@ -141,7 +141,7 @@ function valueOf(spec: RunSpec, key: RunSpecKey): string | null {
   return String(spec.fast);
 }
 
-/** 項目ごとの、札に出す文（出すものがなければ null） */
+/** 項目ごとの、バッジに出す文（出すものがなければ null） */
 function textOf(spec: RunSpec, key: RunSpecKey): string | null {
   if (key === "provider") return PROVIDERS[spec.provider].label;
   if (key === "model") return spec.model?.label ?? null;

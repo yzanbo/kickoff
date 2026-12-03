@@ -54,7 +54,7 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
               <span className="project-switch-item">{CHAT_GROUPING_LABELS[g]}</span>
             </MenuItem>
           ))}
-          {/* まとめたまとまりの色（色付き / 色なし。まとまりの札の右クリックにも同じ項目）と名前の省略。まとめないときは効かないので出さない。
+          {/* まとめたまとまりの色（色付き / 色なし。まとまりのチップの右クリックにも同じ項目）と名前の省略。まとめないときは効かないので出さない。
               まとめ方の選択肢と見分けられるよう、上に区切り線を引く */}
           {grouping !== "none" && (
             <>
@@ -77,7 +77,7 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
       ),
     );
     // タブに出す項目（状態・ピン留め・グループ・作業場所。すべてのパネルで共通）。いまのまとめ方の項目（グループ別ならグループ・作業場所別なら作業場所）は、
-    // まとまりの札に出るので選んでいてもタブには出さない: チェックはそのまま薄くして押せなくし、別のまとめ方にすれば選んだとおりに出る
+    // まとまりのチップに出るので選んでいてもタブには出さない: チェックはそのまま薄くして押せなくし、別のまとめ方にすれば選んだとおりに出る
     sections.push(
       section(
         "タブに出す項目",
@@ -92,7 +92,7 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
               keepOpen
               title={
                 grouped
-                  ? `${CHAT_GROUPING_LABELS[grouping]}にまとめているので、${TAB_FIELD_LABELS[f]}はまとまりの札に出し、タブには出しません（別のまとめ方にすると、選んだとおりに出ます）`
+                  ? `${CHAT_GROUPING_LABELS[grouping]}にまとめているので、${TAB_FIELD_LABELS[f]}はまとまりのチップに出し、タブには出しません（別のまとめ方にすると、選んだとおりに出ます）`
                   : on
                     ? `タブの${TAB_FIELD_LABELS[f]}を隠す`
                     : `タブに${TAB_FIELD_LABELS[f]}を出す`
@@ -105,12 +105,12 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
         }).concat(
           // 項目の付け外しと見分けられるよう、上に区切り線を引く
           <Fragment key="two-line-sep">{separator}</Fragment>,
-          // 2 行で表示: グループ・作業場所の札を名前の下の行に置く（すべてのパネルで共通。サイドバーのチャットの行の 1 行 / 2 行とは別）
+          // 2 行で表示: グループ・作業場所のバッジを名前の下の行に置く（すべてのパネルで共通。サイドバーのチャットの行の 1 行 / 2 行とは別）
           <MenuItem
             key="two-line"
             checked={twoLine}
             keepOpen
-            title={twoLine ? "タブを 1 行に戻す（札を名前の右に並べる）" : "タブを 2 行にして、グループ・作業場所の札を名前の下の行に並べる（サイドバーのチャットの行とは別の設定です）"}
+            title={twoLine ? "タブを 1 行に戻す（バッジを名前の右に並べる）" : "タブを 2 行にして、グループ・作業場所のバッジを名前の下の行に並べる（サイドバーのチャットの行とは別の設定です）"}
             onSelect={() => setTwoLine(!twoLine)}
           >
             <span className="project-switch-item">2 行で表示</span>

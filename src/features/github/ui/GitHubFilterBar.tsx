@@ -18,7 +18,7 @@ import { FILTER_CHIPS, type FilterMenu } from "./githubFilterChips";
 /** 検索の文を決めるまでの間（打っている間は聞かない） */
 const TEXT_DELAY_MS = 500;
 
-/** 絞り込みの札（押すと下にメニュー。既定から変えていれば色を付ける） */
+/** 絞り込みのチップ（押すと下にメニュー。既定から変えていれば色を付ける） */
 function FilterChip({ label, active, onOpen }: { label: string; active: boolean; onOpen: (e: MouseEvent<HTMLButtonElement>) => void }) {
   return (
     <button type="button" className={cx("github-filter-chip pill", active && "active")} onClick={onOpen}>
@@ -29,9 +29,9 @@ function FilterChip({ label, active, onOpen }: { label: string; active: boolean;
 }
 
 /**
- * GitHub の画面の一覧の上（issue｜PR の切り替え・件数・取り直し・新しい issue、検索の欄、状態・自分・ラベル・担当・マイルストーン・並べ方の札。
- * ラベル・担当・マイルストーンはいくつも選べる。検索の欄は札も含めた検索の文で、書き換えると札も変わる）。
- * 絞り込みの候補（ラベルなど）は meta（なければ札のメニューに「読み込み中…」）
+ * GitHub の画面の一覧の上（issue｜PR の切り替え・件数・取り直し・新しい issue、検索の欄、状態・自分・ラベル・担当・マイルストーン・並べ方のチップ。
+ * ラベル・担当・マイルストーンはいくつも選べる。検索の欄はチップも含めた検索の文で、書き換えるとチップも変わる）。
+ * 絞り込みの候補（ラベルなど）は meta（なければチップのメニューに「読み込み中…」）
  */
 export function GitHubFilterBar({
   filter,
@@ -54,18 +54,18 @@ export function GitHubFilterBar({
   onNewIssue: () => void;
 }) {
   const menu = useContextMenu<FilterMenu>();
-  // 検索の欄は絞り込みすべてを文にしたもの（札を変えると文も変わり、文を書き換えると札も変わる）
+  // 検索の欄は絞り込みすべてを文にしたもの（チップを変えると文も変わり、文を書き換えるとチップも変わる）
   const committed = githubSearchText(filter);
   const [text, setText] = useState(committed);
   const sameAsFilter = (t: string) => githubSearchText(parseGitHubSearchText(filter.kind, t)) === committed;
-  // 札・種類が変わったら欄もそろえる（同じ意味の書き方なら、打っている途中の文を崩さない）
+  // チップ・種類が変わったら欄もそろえる（同じ意味の書き方なら、打っている途中の文を崩さない）
   useEffect(() => {
     setText((cur) => (githubSearchText(parseGitHubSearchText(filter.kind, cur)) === committed ? cur : committed));
   }, [committed, filter.kind]);
   const commitText = (t: string) => {
     if (!sameAsFilter(t)) onChange(parseGitHubSearchText(filter.kind, t));
   };
-  // 打つのが止まったら当てる（待つのは文が変わったときだけ。札が変わっても待ち直さない）
+  // 打つのが止まったら当てる（待つのは文が変わったときだけ。チップが変わっても待ち直さない）
   const isSameAsFilter = useEffectEvent((t: string) => sameAsFilter(t));
   const commitTyped = useEffectEvent((t: string) => commitText(t));
   useEffect(() => {
@@ -73,7 +73,7 @@ export function GitHubFilterBar({
     const timer = setTimeout(() => commitTyped(text), TEXT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [text]);
-  /** 複数選べる札の 1 つを切り替える */
+  /** 複数選べるチップの 1 つを切り替える */
   const toggleIn = (key: "labels" | "assignees" | "milestones", value: string) => {
     const list = filter[key];
     onChange({ [key]: list.includes(value) ? list.filter((x) => x !== value) : [...list, value] });

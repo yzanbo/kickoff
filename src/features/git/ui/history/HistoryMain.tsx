@@ -36,7 +36,7 @@ export function HistoryMain({
   const { paneRef: splitPaneRef, ...split } = useDragSize<HTMLDivElement>({ setting: storage.settings.historySplit, axis: "y", unit: "%", min: 15, max: 85, write: "flexBasis" });
 
   const detailRef = useRef<HTMLDivElement>(null);
-  // 表に読み込んであるコミット（親を押したとき選ぶ）と、その行の線の色（詳細の札も同じ色で塗る）
+  // 表に読み込んであるコミット（親を押したとき選ぶ）と、その行の線の色（詳細のチップも同じ色で塗る）
   const findCommit = (hash: string) => log.commits?.find((c) => c.hash === hash);
   const refColorOf = (hash: string) => {
     const index = log.commits?.findIndex((c) => c.hash === hash) ?? -1;

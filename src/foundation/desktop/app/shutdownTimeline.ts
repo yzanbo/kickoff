@@ -2,12 +2,13 @@
 // 片付けの間はウィンドウを隠すので、遅かったときにどの段で待ったかを後から追えるようにする
 import type { CoreCloseResult } from "./coreProcess";
 
-export const SHUTDOWN_STAGES = ["running_chats", "confirm", "child_apps", "core", "local_files", "storage"] as const;
+export const SHUTDOWN_STAGES = ["running_chats", "confirm", "lingering", "child_apps", "core", "local_files", "storage"] as const;
 export type ShutdownStage = (typeof SHUTDOWN_STAGES)[number];
 
 export const SHUTDOWN_STAGE_LABELS: Record<ShutdownStage, string> = {
   running_chats: "作業中のチャットを聞く",
   confirm: "終了の確認",
+  lingering: "裏の仕事を聞く",
   child_apps: "子の Electron",
   core: "コア",
   local_files: "ファイルの片付け",

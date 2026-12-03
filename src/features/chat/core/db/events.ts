@@ -103,7 +103,7 @@ interface LatestIdQuery {
   type?: ChatEventType | readonly ChatEventType[];
   /** メインエージェントの返答（parent のない text） */
   mainText?: boolean;
-  /** 圧縮前指示（札付きの自分の発言） */
+  /** 圧縮前指示（バッジ付きの自分の発言） */
   preCompact?: true;
   before?: number;
 }

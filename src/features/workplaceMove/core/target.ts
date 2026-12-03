@@ -1,16 +1,16 @@
 // 移す前に見せるもの: 元の作業場所で動いている内蔵ターミナル（terminal が登録する口）と、移す先で作業中のほかのチャット
+import type { RunningTerminal } from "@shared/workplaceMove/types";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 
-/** 内蔵ターミナルの、名前とコマンド */
-export interface RunningTerminal {
-  title: string;
-  command: string | null;
-}
+export type { RunningTerminal };
 
-/** 作業場所で動いている内蔵ターミナルを聞く口（terminal が createTerminal の中で workplaceMove.api.provideRunningTerminals で登録する） */
+/**
+ * 作業場所で動いている内蔵ターミナルを聞く口（terminal が createTerminal の中で workplaceMove.api.provideRunningTerminals で登録する。
+ * ワークツリーを消すときの口 WorktreeTerminalsPort はこれに止める口を足したもので、terminal は同じものを両方に渡す）
+ */
 export interface RunningTerminalsPort {
-  /** dir（とその中）で動いている、そのプロジェクトか、プロジェクトのないターミナル */
-  in(dir: string, projectId: number): RunningTerminal[];
+  /** dir（とその中）で動いているターミナル。projectId を渡せばそのプロジェクトか、プロジェクトのないものだけ（null ならどのプロジェクトのものも） */
+  in(dir: string, projectId: number | null): RunningTerminal[];
 }
 
 /** 区切りと AI への文に書くターミナルの呼び名（「名前（コマンド）」） */

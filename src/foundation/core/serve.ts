@@ -11,7 +11,7 @@ export interface ServedCore {
   /** 本体のトークン（保存先の token） */
   token: string;
   browserLogin: BrowserLogin;
-  /** 止める（機能 → ためた途中の返答 → HTTP → DB） */
+  /** 止める（裏の仕事を待つ → 機能 → ためた途中の返答 → HTTP → DB） */
   close(): Promise<void>;
 }
 
@@ -32,6 +32,8 @@ export async function serveCore(k: Kernel, assembled: AssembledCore, opts: { lis
     token,
     browserLogin,
     close: async () => {
+      // 裏の仕事（後片付け）は、使う機能・外部コマンド・DB を止める前に待つ
+      await Promise.all(assembled.features.map((f) => f.lingering?.settle().catch((e: unknown) => console.error(`[core] ${f.name} の裏の仕事を待てませんでした`, e))));
       await stopFeatures(k, assembled.features);
       // ためている途中の返答を、SSE を切る前に流す
       k.bus.flush();

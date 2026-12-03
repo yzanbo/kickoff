@@ -20,15 +20,15 @@ export interface PromptEntry {
   label: string;
   at: string;
   attachments: Attachment[];
-  /** 圧縮の前後に送った圧縮前指示・圧縮後指示か（記録の pre_compact / post_compact。一覧で札を付けて、自分で書いた指示と見分ける。どちらでもなければ null） */
+  /** 圧縮の前後に送った圧縮前指示・圧縮後指示か（記録の pre_compact / post_compact。一覧でバッジを付けて、自分で書いた指示と見分ける。どちらでもなければ null） */
   compactKind: CompactPromptKind | null;
   /**
-   * AI からの質問への回答なら、質問ごとの問いと答え（記録の approval_resolved。指示の履歴にだけ並べ、「質問への回答」の札を付ける。
+   * AI からの質問への回答なら、質問ごとの問いと答え（記録の approval_resolved。指示の履歴にだけ並べ、「質問への回答」のバッジを付ける。
    * text は空にして入力欄には入れない・label は答えだけを「 / 」でつなぐ（上に貼り付ける指示の帯をたたんだときと同じ）。指示なら null）
    */
   answers: QuestionAnswer[] | null;
   /**
-   * コンテキストを消去した境目か（記録の context_cleared。指示の履歴にだけ並べ、「コンテキスト消去」の札を付ける。
+   * コンテキストを消去した境目か（記録の context_cleared。指示の履歴にだけ並べ、「コンテキスト消去」のバッジを付ける。
    * text は空にして入力欄には入れない・番号は数えない。指示なら false）
    */
   cleared: boolean;

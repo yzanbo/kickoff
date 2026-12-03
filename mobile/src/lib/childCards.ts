@@ -54,7 +54,7 @@ export interface ChildCardView {
   stateLabel: string;
   /** 動かし方のバッジ（AI・モデル・推論の深さ・モード。分かるものだけ。親と違う項目は differs、深さの予定は planned、予定と違う実際の値は changed） */
   spec: RunSpecItem[];
-  /** 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し。label は頭の札） */
+  /** 2 行目（聞かれていること / いまの動き / 失敗の理由 / 結論の書き出し。label は頭のバッジ） */
   line: { label: string; text: string } | null;
   /** 1 行に畳むか（アーカイブした・親へ渡し終えた） */
   folded: boolean;

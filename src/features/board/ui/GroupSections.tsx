@@ -87,7 +87,7 @@ export function GroupSections({
 }
 
 /**
- * グループの中の状態ごとの小分け（小見出しの札 ＋ カード・行。チャットのない状態は出さない。アーカイブ済みはグループのいちばん下の閉じたまとまりのまま）
+ * グループの中の状態ごとの小分け（小見出しのバッジ ＋ カード・行。チャットのない状態は出さない。アーカイブ済みはグループのいちばん下の閉じたまとまりのまま）
  */
 function StateParts({ parts, render }: { parts: readonly ChatBucket<PlacedDraft>[]; render: (chat: Chat) => ReactNode }) {
   // 最初に描く行の上限を、縦に並ぶ小分けの上から順に配る

@@ -16,4 +16,6 @@ test("purgeMessage: 元に戻せないことと、入っている種類ごとに
   assert.equal(purgeMessage(["file"]), "3 日を待たずに、いますぐ消します。元に戻せません。");
   assert.equal(purgeMessage(["chat", "file", "chat"]), "3 日を待たずに、いますぐ消します。元に戻せません。チャットは会話の記録ごと消えます。");
   assert.match(purgeMessage(["project"]), /プロジェクトのフォルダは消えません/);
+  // ワークツリーはフォルダごと入っているので、変更・無視しているファイルも消えることを言う
+  assert.match(purgeMessage(["worktree"]), /フォルダは、コミットしていない変更・無視しているファイルごと消えます/);
 });

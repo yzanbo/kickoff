@@ -84,6 +84,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/worktree-cleanups/leftovers/:leftoverId",
+    "device": "none"
+  },
+  {
     "route": "GET /api/approvals",
     "device": "full"
   },
@@ -545,6 +549,10 @@
   },
   {
     "route": "GET /api/worktree-changes",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/worktree-cleanups",
     "device": "none"
   },
   {

@@ -9,6 +9,11 @@ import type { StoredTrashItem } from "./db/trash";
 export interface TrashKindHandler {
   /** 元に戻す（ファイルの種類は、ファイルを戻したあとに呼ぶ。restoredPath は戻した場所 = 同じ名前があって別の名前で戻したなら元の場所と違う） */
   restore?(item: StoredTrashItem, restoredPath: string | null): void | Promise<void>;
+  /**
+   * 置き場の中身を restore の中で自分で元へ戻す（ワークツリー: 戻す前に元の場所・git の管理フォルダ・ブランチを確かめ、ブランチを作り直してから移す）。
+   * サービスは中身を動かさず、restore が済んだら空になった入れ物を消す（中身の場所は storedOf）
+   */
+  ownsFiles?: boolean;
   /** 本当に消す */
   purge?(item: StoredTrashItem): void | Promise<void>;
 }

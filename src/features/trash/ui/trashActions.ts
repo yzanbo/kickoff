@@ -6,12 +6,22 @@ import { trashApi } from "./api";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { purgeMessage } from "./trashText";
+import { trashKinds } from "./points";
 
 /**
  * 元に戻す。元の場所に同じ名前があれば、上書きせずに「別の名前で戻すか」を聞く。戻せたら知らせて true（やめた・失敗したら false。失敗はお知らせ）。
  * quiet なら戻せた知らせを出さない（まとめて戻すときは、最後に数だけ知らせる）
  */
 export async function restoreFromTrash(item: { id: string; label: string }, { quiet = false } = {}): Promise<boolean> {
+  const stops = trashKinds.items().flatMap((v) => (v.whileRestoring ? [v.whileRestoring(item)] : []));
+  try {
+    return await restoreWithRename(item, quiet);
+  } finally {
+    for (const stop of stops) stop();
+  }
+}
+
+async function restoreWithRename(item: { id: string; label: string }, quiet: boolean): Promise<boolean> {
   try {
     const restore = (rename: boolean) => trashApi("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: { rename } });
     const result = await restore(false).catch(async (e: unknown) => {

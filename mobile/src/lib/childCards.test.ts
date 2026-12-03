@@ -35,7 +35,7 @@ test("要約の知らせ: その親の子の要約だけを差し替える", () 
   assert.equal(applyChildCard(cards, 1, { type: "child_card", project_id: 1, card: card(3, 9) }), cards);
 });
 
-test("カードの中身: 状態・2 行目・動かし方の札（親と違う項目）。親へ渡し終えたら 1 行に畳む", () => {
+test("カードの中身: 状態・2 行目・動かし方のバッジ（親と違う項目）。親へ渡し終えたら 1 行に畳む", () => {
   const parent = makeChat(1, { provider: "claude", permission_mode: "default" });
   const child = makeChat(2, { parent_chat_id: 1, status: "completed", unread: true, provider: "claude", permission_mode: "plan", title: "原因調べ" });
   const base = { chat_id: 2, parent_chat_id: 1, activity: null, failure: null, last_activity_at: null, runtime: null, effort: null, origin_note: null, quote: null, ai_generation: 0 };

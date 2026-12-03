@@ -18,7 +18,7 @@ export type TimelineItem =
   /** AI が描いた図（いちばん新しい中身。書いている途中・失敗なら visual が null で text に様子） */
   | { kind: "visual"; id: number; visual: ChatVisual | null; text: string }
   | { kind: "tool"; id: number; name: string; summary: string; state: "running" | "ok" | "error" }
-  /** 自分が答えた内容（label: 吹き出しの上の札。「質問への回答」か「拒否の理由」） */
+  /** 自分が答えた内容（label: 吹き出しの上のバッジ。「質問への回答」か「拒否の理由」） */
   | { kind: "answer"; id: number; label: string; text: string }
   /** completed: 最後まで終わった作業（子チャットでは、その最後の返答を親チャットに渡せる） */
   | { kind: "end"; id: number; status: string; text: string | null; completed: boolean }

@@ -1,6 +1,6 @@
 import { useProviders } from "@/features/ai/ui/stores/providers";
 
-/** 対応予定の札（設定の「接続」「使用状況」・プロジェクトの設定の「AI」で同じ言葉にする） */
+/** 対応予定のバッジ（設定の「接続」「使用状況」・プロジェクトの設定の「AI」で同じ言葉にする） */
 export const PLANNED_BADGE = "対応予定";
 
 /**

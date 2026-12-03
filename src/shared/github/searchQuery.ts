@@ -86,7 +86,7 @@ export function githubMineQueries(repos: readonly string[], kind: GitHubKind, ma
   return chunks.map((chunk) => ({ all: queryOf(chunk), roles: roles.map((role) => ({ role, q: queryOf(chunk, MINE_QUALIFIERS[role]) })) }));
 }
 
-/** 絞り込み → 検索の欄に出す文（リポジトリ・種類は出さず、並べ方は既定から変えたときだけ。札を変えると欄の文も変わる） */
+/** 絞り込み → 検索の欄に出す文（リポジトリ・種類は出さず、並べ方は既定から変えたときだけ。チップを変えると欄の文も変わる） */
 export function githubSearchText(f: GitHubListFilter): string {
   return [...qualifiers(f), f.sort === "updated" ? "" : `sort:${f.sort}-desc`, f.text.trim()].filter(Boolean).join(" ");
 }
@@ -141,9 +141,9 @@ const STATE_TOKENS: Record<string, GitHubStateFilter> = { "is:open": "open", "is
 const MINE_OF_TOKEN = Object.fromEntries(Object.entries(MINE_QUALIFIERS).map(([m, q]) => [q, m])) as Record<string, GitHubMineFilter>;
 
 /**
- * 検索の欄の文 → 絞り込み（種類はそのまま）。状態・自分・ラベル・担当・マイルストーン・並べ方の語は札に、残りは検索の文に。
- * 状態の語がなければ「すべて」、並べ方がなければ既定。担当・マイルストーンは初めの 1 つ（か OR のまとまり）だけを札にする
- * （2 つ目は「すべて」の意味になり、札の「どれか」と変わるため、文のまま残す）
+ * 検索の欄の文 → 絞り込み（種類はそのまま）。状態・自分・ラベル・担当・マイルストーン・並べ方の語はチップに、残りは検索の文に。
+ * 状態の語がなければ「すべて」、並べ方がなければ既定。担当・マイルストーンは初めの 1 つ（か OR のまとまり）だけをチップにする
+ * （2 つ目は「すべて」の意味になり、チップの「どれか」と変わるため、文のまま残す）
  */
 export function parseGitHubSearchText(kind: GitHubKind, text: string): GitHubListFilter {
   const f: GitHubListFilter = { ...defaultGitHubFilter(kind), state: "all" };

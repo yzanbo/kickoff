@@ -1,4 +1,4 @@
-// 子チャットが新しく作られたことを、入力欄の上の「子チャット n 件」の札を少しの間光らせて知らせる
+// 子チャットが新しく作られたことを、入力欄の上の「子チャット n 件」のチップを少しの間光らせて知らせる
 import { useEffect, useRef, useState } from "react";
 import type { Chat } from "@shared/chat/types";
 

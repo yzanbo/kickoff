@@ -30,6 +30,11 @@ export interface CoreFeature<Api = unknown> {
   stop?(): void | Promise<void>;
   /** "first" は、ほかの機能と流れ続けている外部コマンドより先に止める（止める途中の知らせで通知を出さない・エージェントを先に止める） */
   readonly stopPhase?: "first";
+  /**
+   * 終わるときに待つ裏の仕事（消したあとの後片付けなど）。count はメインが終了の上限を延ばすかを決めるのに聞く数、settle は止める前に待つ（上限は機能が持ち、
+   * 待ち切れなければ、できなかったことを機能が残して返す）
+   */
+  readonly lingering?: { count(): number; settle(): Promise<void> };
 }
 
 /** HTTP の土台が機能から受け取る口 */
@@ -43,6 +48,9 @@ export interface ServeHooks {
   /** AI の操作ツールの MCP の口（/mcp/<名前>。実行ごとの鍵で受ける） */
   mcp?: { handle(server: string, req: Request): Response | Promise<Response> };
 }
+
+/** 終わるときに待つ裏の仕事の数（機能の lingering の合計） */
+export const lingeringCount = (features: readonly CoreFeature[]): number => features.reduce((sum, f) => sum + (f.lingering?.count() ?? 0), 0);
 
 /** 組み立てた機能（作った順）と、HTTP の土台への口 */
 export interface AssembledCore {

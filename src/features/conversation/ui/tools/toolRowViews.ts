@@ -12,7 +12,7 @@ export interface ToolRowProps {
   result: ChatEventOf<"tool_result">["data"] | undefined;
   content: string;
   rel: (s: string) => string;
-  /** ファイル名の札（作業場所の中のファイルなら押して開ける。label は札の文） */
+  /** ファイル名のチップ（作業場所の中のファイルなら押して開ける。label はチップの文） */
   fileArg(path: string, label: string): ReactNode;
 }
 

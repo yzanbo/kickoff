@@ -71,7 +71,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     const cwd = await resolveWorkdir(chat, project);
     turnDir = cwd;
     // 作業しているブランチを覚えておく（ワークツリーを片付けたあとも、どのブランチの作業だったか分かるように。外れていれば前のまま）。
-    // 送ったので、ワークツリーを片付けた印は外す（札はもとから本体。説明に片付けたブランチを添えるのは次に送るまで）
+    // 送ったので、ワークツリーを片付けた印は外す（チップはもとから本体。説明に片付けたブランチを添えるのは次に送るまで）
     const branch = await currentBranch(cwd);
     store.chats.update(chatId, { turn_started_at: (deps.clock ?? systemClock).iso(), finished_worktree_branch: null, ...(branch ? { branch } : {}) });
     since = store.events.latestId(chatId) ?? 0;

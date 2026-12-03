@@ -69,7 +69,7 @@
  * @property {string[]} files            見るファイル（層か glob）
  * @property {string[]} [allow]          決まりを当てないファイル（その口の実装など）
  * @property {"include"|"exclude"} [tests] 既定 exclude
- * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, exportExcept?: string[] }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・exportExcept で並べた名前のほかの export など）
+ * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, exportExcept?: string[], text?: string }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も）など）
  * @property {string} message
  *
  * @typedef {Object} SingleUseRule
@@ -223,6 +223,15 @@ export default {
       files: ["src/features/*/ui/storage.ts", "src/foundation/ui/*/storage.ts"],
       forbid: [{ exportExcept: ["storage"] }],
       message: "storage.ts は defineSettings の群 storage の 1 つだけを出す（ほかの機能が読むものは ui/index.ts の <機能>Settings、型・解析は同じフォルダの別のファイルへ）",
+    },
+    // 何を指すか分からない言葉は、画面の文言・AI に返す文・コメント・テストの名前のどこにも書かない（この決まりを書くファイルは除く）
+    {
+      name: "no-word-fuda",
+      files: ["src/**", "mobile/src/**", "scripts/**"],
+      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"],
+      tests: "include",
+      forbid: [{ text: "札" }],
+      message: "「札」と書かない（押せる・外せる・右クリックできる小さなラベルはチップ、見るだけの表示はバッジ）",
     },
   ],
   placement: [
