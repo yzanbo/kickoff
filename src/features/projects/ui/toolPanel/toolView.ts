@@ -32,6 +32,12 @@ export function showToolView(projectId: number, view: ToolView): void {
   setPanelOpen(panelKey("side", projectId), true);
 }
 
+/** ツールパネルをその中身で別ウィンドウに見せる（まだなければ開き、もう開いていれば中身を切り替えて前に出す） */
+export function showToolViewInWindow(projectId: number, view: ToolView): void {
+  writeSetting(storage.settings.sideView(projectId), view);
+  openToolPanelWindow();
+}
+
 /** ツールパネルがいま見せている中身（開いている・別ウィンドウへ移しているときだけ。閉じていれば null。AI の get_user_view） */
 export function shownToolView(projectId: number): ToolView | null {
   if (!sidePanelsHandedOut() && !panelStateOf(panelKey("side", projectId)).open) return null;

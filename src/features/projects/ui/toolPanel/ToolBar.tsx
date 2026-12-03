@@ -7,6 +7,8 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { MenuSeparator } from "@/foundation/ui/kit/menuParts";
 import { cx } from "@/foundation/ui/lib/cx";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { storage } from "@/features/projects/ui/storage";
 import { canPopOut, closeTab, focusedPane, panelKey, popOutTab, setPanelOpen, usePanelState } from "@/features/panel/ui";
 import { toolBarOrderGroups, availableProjectViews, projectViewOf, type ProjectViewBadge, type ProjectViewBadgeProps, type ProjectViewDef } from "@/features/projects/ui/projectViews";
 import { useProjects } from "@/features/projects/ui/stores/projects";
@@ -14,7 +16,7 @@ import { useToolBarOrder } from "./useToolBarOrder";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { toolBarGroupsOf } from "./toolBarGroups";
-import { showToolView, useToolView, type ToolView } from "./toolView";
+import { showToolView, showToolViewInWindow, useToolView, type ToolView } from "./toolView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
@@ -111,7 +113,8 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
  * ブラウザが先頭で、その後ろは画面のまとまり（.tool-bar-group。2 つ以上のまとまりは薄い地でつなぎ、先頭のつまみで
  * まとまりごと動かす）。ドラッグで並べ替えられる（共通では一部の画面だけなので、useToolBarOrder の all で全体の並びに戻して覚える）。
  * ツールパネルを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
- * ツールパネルを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上のツールパネルのボタンの ▾）。
+ * ツールパネルを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す。右上のツールパネルのボタンの既定の動きが
+ * 「別ウィンドウで開く」なら、どのアイコンもツールパネルの別ウィンドウにその中身で開く（ボタンと同じ動きにそろえる）。
  * ⌘クリックと右クリックのメニューは、その画面だけを新しいウィンドウで開く（viewWindow.ts。リンクの ⌘クリックと同じく、新しく開く）。
  * 右クリックのメニューには、アイコンの上でも空きでも、ツールパネルの位置の選び直しを入れる。
  * inWindow: ツールパネルの別ウィンドウの中のツールバー（切り替えるだけで、閉じない）
@@ -131,8 +134,12 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
   // 右クリックのメニュー（値は新しいウィンドウで開ける画面の名前。空き・開けない画面の上は null で、位置の選び直しだけ）
   const menu = useContextMenu<ToolView | null>();
   const shown = open || held || inWindow;
+  // 右上のツールパネルのボタンの既定の動き（別ウィンドウを開けない画面（ブラウザで開いたもの）では欄で開く）
+  const [buttonAction] = useSetting(storage.settings.sideButtonAction);
+  const opensWindow = !inWindow && buttonAction === "window" && canPopout();
   const pick = (next: ToolView) => {
     if (inWindow) return showToolView(projectId, next);
+    if (opensWindow) return showToolViewInWindow(projectId, next);
     if (!held && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
     showToolView(projectId, next);
   };
@@ -160,7 +167,7 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     const windowable = windowableOf(v);
     return {
       active,
-      closes: active && !held && !inWindow,
+      closes: active && !held && !inWindow && !opensWindow,
       windowable,
       tipSide,
       onClick: (e: MouseEvent) => (e.metaKey && windowable ? openWindow(v) : pick(v)),

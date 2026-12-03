@@ -45,6 +45,6 @@ export const storage = defineSettings("projects", {
   sideWindowOnTop: flag(),
   /** ツールパネルの画面だけの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（画面の名前ごと。別ウィンドウの上の帯のピン） */
   viewWindowOnTop: family(flag()),
-  /** 右上のツールパネルのボタンのアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」。ToolPanelButton） */
+  /** 右上のツールパネルのボタンのアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」。ToolPanelButton。window ならツールバーのアイコンも別ウィンドウで開く） */
   sideButtonAction: choice(PANE_BUTTON_ACTIONS, "toggle"),
 });
