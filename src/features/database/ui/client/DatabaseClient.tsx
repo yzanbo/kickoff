@@ -26,6 +26,7 @@ import { DbInsideList, DbList } from "./DbList";
 import { DbTabPages } from "./DbTabPage";
 import { canCloseDbTab } from "./dbTabClose";
 import { insideAfterShown, insideAfterTab } from "./insideModel";
+import { DB_MAIN_KEEP, dbNarrowWidth } from "./narrowModel";
 import { dbSurfaceKey, type DbSurface } from "@/features/database/ui/state/surface";
 import { useUnsavedSurface } from "@/foundation/ui/document/unsaved";
 import { treeKey } from "@/features/database/ui/tree/treeKeys";
@@ -35,9 +36,6 @@ import { createConnectionNote } from "@/features/database/ui/connection/dbNote";
 import { DbBreadcrumb, DbTabStrip } from "./DbTabParts";
 import { finishSession } from "@/features/database/ui/state/sqlSessions";
 import { unsavedKey, unsavedTables } from "@/features/database/ui/state/tabFlags";
-
-/** 左の一覧を自動で隠す幅（これより狭い所では一覧を重ねて出し、右にパンくず。テーブルの表示の切り替えはアイコンだけ・行の詳細は下に重ねる） */
-const NARROW_WIDTH = 720;
 
 /**
  * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・チャットの右の欄・別ウィンドウで同じものを使い、
@@ -60,8 +58,10 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
   const [dialog, setDialog] = useState<DbDialog | null>(null);
   const [mainOnly, setMainOnly] = useState<ReadonlySet<number>>(new Set());
   const menu = useContextMenu<DbConnection>();
-  const width = useDragSize({ setting: storage.settings.listWidth, min: 180, keep: 320 });
-  const { ref: root, narrow } = useNarrowerThan<HTMLDivElement>(NARROW_WIDTH);
+  const width = useDragSize({ setting: storage.settings.listWidth, min: 180, keep: DB_MAIN_KEEP });
+  // 狭い所では左の一覧を自動で隠す（重ねて出し、右にパンくず。テーブルの表示の切り替えはアイコンだけ・行の詳細は下に重ねる）
+  const narrowWidth = dbNarrowWidth(surface, width.size);
+  const { ref: root, narrow } = useNarrowerThan<HTMLDivElement>(narrowWidth);
   const [overlay, setOverlay] = useState(false);
   const tabs = useTabs({
     keys: state.tabs.map((t) => t.key),
@@ -81,7 +81,7 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
     const open = readSetting(storage.settings.treeOpen(surfaceKey));
     if (!open.includes(treeKey.connection(connectionId))) writeSetting(storage.settings.treeOpen(surfaceKey), [...open, treeKey.connection(connectionId)]);
     // 描いたばかり（預けた頼み）だと narrow がまだ測れていないので、その場で幅を測る
-    if ((root.current?.clientWidth ?? Infinity) < NARROW_WIDTH) setOverlay(true);
+    if ((root.current?.clientWidth ?? Infinity) < narrowWidth) setOverlay(true);
     else setHidden(false);
   };
 
