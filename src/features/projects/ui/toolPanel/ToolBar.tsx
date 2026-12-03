@@ -15,6 +15,7 @@ import { toolBarGroupsOf } from "./toolBarGroups";
 import { showToolView, useToolView, type ToolView } from "./toolView";
 import { canOpenViewWindow, openViewWindow } from "./viewWindow";
 import { useToolPanelWorktree } from "./useToolPanelWorktree";
+import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 
 /**
  * ツールバーの並べ替えの全体のまとまり（ツールパネルに置ける画面。共通でも絞らない）と、ツールバーのまとまり（そこからこのプロジェクトで出せる画面だけ）、
@@ -68,6 +69,25 @@ function ToolBarTab({ label, icon, active, closes, windowable, badge, className,
   );
 }
 
+/** 右クリックのメニューの「新しいウィンドウで開く」（開けない画面では出さない。後ろに区切りの線） */
+function WindowMenuItem({ way, onSelect }: { way: Windowable; onSelect: () => void }) {
+  if (way === null) return null;
+  return (
+    <>
+      {way === "tab" ? (
+        <MenuItem title="いま見ているブラウザのタブを、ブラウザの別ウィンドウへ移す（ページ・ログインはそのまま）" onSelect={onSelect}>
+          <AppWindow size={14} /> いま見ているタブを新しいウィンドウで開く
+        </MenuItem>
+      ) : (
+        <MenuItem title="この画面だけを新しいウィンドウで開く（画面ごとに 1 つ。もう開いていれば前に出す）" onSelect={onSelect}>
+          <AppWindow size={14} /> 新しいウィンドウで開く
+        </MenuItem>
+      )}
+      <div className="menu-separator" role="separator" />
+    </>
+  );
+}
+
 /** 数のない画面の口（数を読む hook を、口のオブジェクトから毎回同じに呼ぶため。hook を値で選んで呼ぶと React Compiler が外す） */
 const NO_BADGE: { useBadge(props: ProjectViewBadgeProps): ProjectViewBadge | undefined } = { useBadge: () => undefined };
 
@@ -84,7 +104,8 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
  * まとまりごと動かす）。ドラッグで並べ替えられる（共通では一部の画面だけなので、useToolBarOrder の all で全体の並びに戻して覚える）。
  * ツールパネルを閉じていても出し、押すとその中身で開く。開いている中身のアイコンをもう一度押すと閉じる。
  * ツールパネルを別ウィンドウへ移している間（held）は、押すとそのウィンドウの中身を切り替えて前に出す（別ウィンドウで開くのは右上のツールパネルのボタンの ▾）。
- * 右クリック・⌘クリックは、その画面だけを新しいウィンドウで開く（viewWindow.ts。リンクの ⌘クリックと同じく、新しく開く）。
+ * ⌘クリックと右クリックのメニューは、その画面だけを新しいウィンドウで開く（viewWindow.ts。リンクの ⌘クリックと同じく、新しく開く）。
+ * 右クリックのメニューには、アイコンの上でも空きでも、ツールパネルの位置の選び直しを入れる。
  * inWindow: ツールパネルの別ウィンドウの中のツールバー（切り替えるだけで、閉じない）
  */
 export function ToolBar({ projectId, open, held = false, inWindow = false }: { projectId: number; open: boolean; held?: boolean; inWindow?: boolean }) {
@@ -94,8 +115,8 @@ export function ToolBar({ projectId, open, held = false, inWindow = false }: { p
   const project = useProjects().projectsById.get(projectId);
   // 数（変更のあるファイルの数）は、ツールパネルのコードの画面が見ている作業場所のもの
   const [toolPanelWorktree] = useToolPanelWorktree(projectId);
-  // 右クリックのメニュー（新しいウィンドウで開く。値は画面の名前）
-  const menu = useContextMenu<ToolView>();
+  // 右クリックのメニュー（値は新しいウィンドウで開ける画面の名前。空き・開けない画面の上は null で、位置の選び直しだけ）
+  const menu = useContextMenu<ToolView | null>();
   const shown = open || held || inWindow;
   const pick = (next: ToolView) => {
     if (inWindow) return showToolView(projectId, next);
@@ -129,11 +150,19 @@ export function ToolBar({ projectId, open, held = false, inWindow = false }: { p
       closes: active && !held && !inWindow,
       windowable,
       onClick: (e: MouseEvent) => (e.metaKey && windowable ? openWindow(v) : pick(v)),
-      onContextMenu: windowable ? (e: MouseEvent) => menu.open(e, v) : undefined,
+      // 開けない画面の上は、ツールバーの空きと同じメニュー（nav が受ける）
+      onContextMenu: windowable
+        ? (e: MouseEvent) => {
+            e.stopPropagation();
+            menu.open(e, v);
+          }
+        : undefined,
     };
   };
   return (
-    <nav className={cx("tool-bar", inWindow && "in-window")} aria-label="ツールパネルの中身">
+    <nav className={cx("tool-bar", inWindow && "in-window")} aria-label="ツールパネルの中身" onContextMenu={(e) => menu.open(e, null)}>
+      {/* 信号機ボタン・右上の開閉と同じ行だけをウィンドウのドラッグ領域にする（ほかはドラッグ領域にしない。macOS ではドラッグ領域の右クリックがページに届かず、空きのメニューが開かないため） */}
+      <div className="tool-bar-titlebar" aria-hidden />
       <div className="tool-bar-items" role="tablist" aria-orientation="vertical">
         {/* ツールパネルだけの中身（ブラウザ）は、並べ替えずにいつも先頭 */}
         {groups.own.map((v) => (
@@ -165,16 +194,9 @@ export function ToolBar({ projectId, open, held = false, inWindow = false }: { p
         ))}
       </div>
       {menu.menu && (
-        <PopupMenu at={menu.menu.at} label="ツールパネルの画面" onClose={menu.close}>
-          {windowableOf(menu.menu.value) === "tab" ? (
-            <MenuItem title="いま見ているブラウザのタブを、ブラウザの別ウィンドウへ移す（ページ・ログインはそのまま）" onSelect={() => openWindow(menu.menu?.value ?? view)}>
-              <AppWindow size={14} /> いま見ているタブを新しいウィンドウで開く
-            </MenuItem>
-          ) : (
-            <MenuItem title="この画面だけを新しいウィンドウで開く（画面ごとに 1 つ。もう開いていれば前に出す）" onSelect={() => openWindow(menu.menu?.value ?? view)}>
-              <AppWindow size={14} /> 新しいウィンドウで開く
-            </MenuItem>
-          )}
+        <PopupMenu at={menu.menu.at} label="ツールバー" onClose={menu.close}>
+          {menu.menu.value !== null && <WindowMenuItem way={windowableOf(menu.menu.value)} onSelect={() => menu.menu?.value && openWindow(menu.menu.value)} />}
+          <ToolPanelPositionMenu inWindow={inWindow} />
         </PopupMenu>
       )}
     </nav>

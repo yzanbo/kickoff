@@ -1,12 +1,13 @@
 /*
  * ツールバー（ToolBar.tsx。VS Code のアクティビティバーと同じ形）。アイコン・まとまり・つまみ・並べ替えの線・数もここ。
- * 画面の右端の 4 列目に、ツールパネルを閉じていても置く。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域のまま空け、アイコンはその下から。
+ * 画面の右端の 4 列目に、ツールパネルを閉じていても置く。上の行（信号機ボタン・右上のレイアウトの開閉と同じ行）はウィンドウのドラッグ領域（.tool-bar-titlebar）のまま空け、アイコンはその下から。
  * 地は画面の地（--bg）。ツールパネルの中身とは境目の線だけで分ける
  */
 @layer feature {
   .tool-bar {
     grid-column: 4;
     grid-row: 1;
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -27,7 +28,24 @@
      */
     margin-left: -5px;
     background: var(--bg);
+  }
+
+  /*
+   * 上の行のドラッグ領域。ツールバーのほかの所はドラッグ領域にしない（macOS ではドラッグ領域の右クリックがページに届かず、
+   * 空きの右クリックのメニュー（ツールパネルの位置）が開かないため）
+   */
+
+  .tool-bar-titlebar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 40px;
     -webkit-app-region: drag;
+  }
+
+  .tool-bar.in-window .tool-bar-titlebar {
+    display: none;
   }
 
   /* 縦 1 列の画面（幅 720px 以下）では置かない（ツールパネルも開かない）。別ウィンドウの中のツールバーは、狭くても残す */
@@ -223,10 +241,4 @@
     --drop-offset: -7px;
   }
 
-  /* ツールバーはウィンドウのドラッグ領域なので、押す・つかむものは外す */
-
-  .tool-bar-item,
-  .tool-bar-handle {
-    -webkit-app-region: no-drag;
-  }
 }
