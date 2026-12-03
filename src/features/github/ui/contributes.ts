@@ -19,6 +19,8 @@ import { githubApi } from "./api/github";
 import { pushPrItem } from "./pushPrItem";
 import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { githubDescriber } from "./viewDescriber";
+import { allGitHubUserView } from "./allGitHub/allGitHubUserView";
+import { userViewAllViews } from "@/features/userView/ui";
 
 export const contributes = [
   // 消したプロジェクトのコメント・issue の書きかけを片付ける
@@ -43,4 +45,6 @@ export const contributes = [
   worktreePullRequests.item({ get: githubApi.pullRequest, create: (target) => githubApi.createPullRequest(target) }),
   // AI の get_user_view に返す、開いている issue・PR
   viewDescribers.item(githubDescriber),
+  // AI の get_user_view に返す、全 GitHub で見ている種類と右に開いているもの
+  userViewAllViews.item(allGitHubUserView),
 ];

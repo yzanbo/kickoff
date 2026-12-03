@@ -2,9 +2,13 @@
 import { allViewContributions, projectViews } from "@/features/projects/ui";
 import { allDockerView } from "./allDocker/allDockerView";
 import { dockerView } from "./projectViews";
+import { allDockerUserView } from "./allDocker/allDockerUserView";
+import { userViewAllViews } from "@/features/userView/ui";
 
 export const contributes = [
   projectViews.item(dockerView),
   // 左のサイドバーの「全 Docker」（真ん中の画面・URL #/docker・⌘K の「全 Docker を開く」）
   ...allViewContributions(allDockerView),
+  // AI の get_user_view に返す、全 Docker で右に出しているログ
+  userViewAllViews.item(allDockerUserView),
 ];

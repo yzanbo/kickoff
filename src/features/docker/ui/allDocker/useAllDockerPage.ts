@@ -10,6 +10,7 @@ import { allDockerApi } from "@/features/docker/ui/api/docker";
 import { storage } from "@/features/docker/ui/storage";
 import { useWatchedDocker } from "@/features/docker/ui/useWatchedDocker";
 import { allDockerSections } from "./allDockerModel";
+import { useShareAllDockerLogs } from "./allDockerUserView";
 
 /** 右に出しているログ（プロジェクトの compose か、Kickoff の外のコンテナ 1 つ。nonce が変わったら札を選び直す） */
 export type AllDockerLogs = { kind: "compose"; projectId: number; compose: string; chips: string[] | null; nonce: number } | { kind: "outside"; container: string; nonce: number };
@@ -30,6 +31,9 @@ export function useAllDockerPage() {
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const layout = useListDetail({ width: storage.settings.allListWidth, hidden: storage.settings.allListHidden, min: 420, keep: 420, detailMin: 420, hasSelection: logs !== null });
+  // AI の get_user_view に右のログを伝える（外のコンテナは ID でなく名前で。もうなければ ID の頭）
+  const outsideName = logs?.kind === "outside" ? (query.data?.outside.find((c) => c.id === logs.container)?.name ?? logs.container.slice(0, 12)) : null;
+  useShareAllDockerLogs(logs?.kind === "compose" ? { kind: "compose", projectId: logs.projectId, compose: logs.compose } : outsideName !== null ? { kind: "outside", name: outsideName } : null);
 
   /** Kickoff の外のコンテナの操作（始めたあとの様子が届けばそのまま出し、届かなければ取り直す） */
   const act = async (body: DockerOutsideActionBody) => {

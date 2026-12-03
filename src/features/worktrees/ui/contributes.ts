@@ -9,6 +9,8 @@ import { trashKinds } from "@/features/trash/ui";
 import { worktreeTrashKind } from "./trashKind";
 import { allViewContributions } from "@/features/projects/ui";
 import { allChangesView } from "./allChanges/allChangesView";
+import { allChangesUserView } from "./allChanges/allChangesUserView";
+import { userViewAllViews } from "@/features/userView/ui";
 
 const source = {
   list: worktreesApi.gitWorktrees,
@@ -23,4 +25,6 @@ export const contributes = [
   trashKinds.item(worktreeTrashKind),
   // 左のサイドバーの「全変更」（真ん中の画面・URL #/changes・⌘K の「全変更を開く」。既定は隠す）
   ...allViewContributions(allChangesView),
+  // AI の get_user_view に返す、全変更で右に開いている作業場所
+  userViewAllViews.item(allChangesUserView),
 ];

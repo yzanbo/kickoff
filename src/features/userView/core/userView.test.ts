@@ -55,14 +55,25 @@ test("userViewText: ほかのプロジェクトを見ているときは中身を
   assert.match(text, /利用者に聞いてください/);
 });
 
-test("userViewText: 画面が開いていない・全プロジェクトの画面でほかのプロジェクトのタブは伏せる", () => {
+test("userViewText: 画面が開いていない・プロジェクトの外の画面でほかのプロジェクトのタブは伏せる", () => {
   const closed = userViewText(input({}));
   assert.equal(userViewSummaryOf(closed), "Kickoff の画面が開いていないため（ウィンドウを閉じている・スマホだけから使っている）、いまの画面は読めません");
   assert.match(closed, /覚えていません/);
-  const all: UserView = { project_id: null, panes: [{ area: "チャットのパネル", tab: { kind: "chat", chat_id: 3, title: "よそ", project_id: 2 } }, { area: "下のパネル", tab: { kind: "terminal", label: "kickoff", project_id: 1 } }], side: [] };
+  const all: UserView = {
+    project_id: null,
+    panes: [
+      { area: "真ん中の画面（全 GitHub）", tab: { kind: "github", item: { kind: "pr", number: 41 }, project_id: 2 } },
+      { area: "チャットのパネル", tab: { kind: "chat", chat_id: 3, title: "よそ", project_id: 2 } },
+      { area: "下のパネル", tab: { kind: "terminal", label: "kickoff", project_id: 1 } },
+    ],
+    side: [],
+  };
   const text = userViewText(input({ current: { view: all, at: 10_000 } }));
-  assert.match(text, /全プロジェクトの画面/);
+  assert.match(text, /プロジェクトの外の画面/);
   assert.doesNotMatch(text, /よそ/);
+  // 「全」の画面で右に開いているものも、ほかのプロジェクトのものなら中身を伏せる
+  assert.match(text, /- 真ん中の画面（全 GitHub）: （ほかのプロジェクトのもの。中身は読めません）/);
+  assert.doesNotMatch(text, /#41/);
   assert.match(text, /ターミナル: kickoff/);
 });
 

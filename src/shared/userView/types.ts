@@ -9,7 +9,7 @@ export interface UserViewSelection {
   to_column: number;
 }
 
-/** 画面のタブ 1 つの中身（種類ごと。project_id はそのタブのプロジェクト（全プロジェクトの画面で、ほかのプロジェクトのものを見分ける。分からなければ省く）） */
+/** 画面のタブ 1 つの中身（種類ごと。project_id はそのタブのプロジェクト（プロジェクトの外の画面で、ほかのプロジェクトのものを見分ける。分からなければ省く）） */
 export type UserViewTab = (
   | { kind: "chat"; chat_id: number; title: string }
   | { kind: "child_chat"; chat_id: number; title: string }
@@ -36,7 +36,7 @@ export interface UserViewPane {
 
 /** 1 つのウィンドウで利用者が見ているもの */
 export interface UserView {
-  /** 見ているプロジェクト（全プロジェクトの画面なら null） */
+  /** 見ているプロジェクト（全プロジェクト・全ノートなどのプロジェクトの外の画面なら null） */
   project_id: number | null;
   panes: UserViewPane[];
   /** チャットの画面の右の欄に開いているもの（前に出ていないタブも） */
