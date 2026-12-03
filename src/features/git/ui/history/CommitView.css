@@ -57,6 +57,24 @@
     border-right: 1px solid var(--border);
   }
 
+  /* 狭いとき（CommitFilesPane の stacked）: 一覧を上・差分を下に積む。一覧は高さの 4 割までにして、残りを差分に回す */
+
+  .commit-changes.stacked {
+    flex-direction: column;
+  }
+
+  .commit-changes.stacked > .commit-files {
+    max-height: 40%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* 一覧の高さは中身から決める（ふだんの flex-basis 0 のままだと、高さの決まっていない一覧の中で 0 に潰れる） */
+
+  .commit-changes.stacked .commit-files-body {
+    flex: 0 1 auto;
+  }
+
   .commit-files-head {
     display: flex;
     flex: none;

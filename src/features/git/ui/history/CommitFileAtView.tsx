@@ -1,6 +1,9 @@
 import type { GitFileChange } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { useNarrowerThan } from "@/foundation/ui/hooks/useNarrowerThan";
+import { SPLIT_MIN_WIDTH } from "@/foundation/ui/diff/DiffTable";
+import { cx } from "@/foundation/ui/lib/cx";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
@@ -28,9 +31,11 @@ export function CommitFileAtView({ projectId, hash, file, view, onViewChange }: 
   });
   const got = loaded.data;
   const message = got ? fileAtMessage(got) : null;
+  // 狭い欄では見出しを折り返す（差分の見出しと同じ幅で。DiffView）
+  const { ref, narrow } = useNarrowerThan<HTMLDivElement>(SPLIT_MIN_WIDTH);
 
   return (
-    <div className="diff-view">
+    <div ref={ref} className={cx("diff-view", narrow && "diff-narrow")}>
       <header className="diff-head bar">
         <span className="diff-path" title={file.path}>
           {file.path}

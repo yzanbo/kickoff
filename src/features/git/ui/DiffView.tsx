@@ -13,6 +13,7 @@ import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
 import { gitApi } from "./api";
 import { workdirInput } from "@/foundation/ui/api/workdir";
+import { cx } from "@/foundation/ui/lib/cx";
 
 /** 読み込んだ差分（まだ読み込んでいなければ undefined） */
 export type LoadedDiff = { diff: GitDiff | undefined; error: string | undefined } | undefined;
@@ -108,7 +109,8 @@ export function DiffView({
   headerExtra?: ReactNode;
 }) {
   const layout = useDiffLayout();
-  // 左右に並べる設定でも、2 つ並べると読めない狭い欄（チャットの画面の右の欄など）では 1 列で出す（設定は変えない）
+  // 左右に並べる設定でも、2 つ並べると読めない狭い欄（チャットの画面の右の欄など）では 1 列で出す（設定は変えない）。
+  // 見出しも、狭い欄ではパス・状態・切り替えが 1 行に入らず潰れるので折り返す（diff-narrow）
   const { ref, narrow } = useNarrowerThan<HTMLDivElement>(SPLIT_MIN_WIDTH);
   const shown = layout === "split" && narrow ? "unified" : layout;
   const own = useFileDiff({ projectId, file, staged, version, commit, compare, active: source === undefined });
@@ -118,7 +120,7 @@ export function DiffView({
   const tokensOf = useDiffHighlight(lines, file.path, file.old_path);
 
   return (
-    <div ref={ref} className="diff-view">
+    <div ref={ref} className={cx("diff-view", narrow && "diff-narrow")}>
       {!bare && (
       <header className="diff-head bar">
         <span className="diff-path" title={file.path}>

@@ -34,6 +34,20 @@
     color: var(--muted);
   }
 
+  /* 狭い欄の差分（diff-narrow。git の DiffView が幅を測って付ける）: パス・状態・切り替えが 1 行に入らず潰れるので、見出しを折り返す */
+
+  .diff-narrow > .diff-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  /* 1 行に入らない状態の文（「そのコミットのときの中身・abc1234」など）は、はみ出さずに折り返す */
+
+  .diff-narrow > .diff-head > .diff-state {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
   /* 差分から編集しているときは見出しにボタンが増えるので、ボタンの文字を折り返さず、パスの方を省略する */
 
   .diff-head .btn,
