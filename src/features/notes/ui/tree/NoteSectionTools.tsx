@@ -1,18 +1,22 @@
-import { ChevronsDownUp, ChevronsUpDown, CircleHelp, Ellipsis, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2 } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, CircleHelp, Ellipsis, Eye, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2 } from "lucide-react";
 import type { NoteKind } from "@shared/notes/kinds";
+import { keyLabel } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { HIDDEN_FILES_KEY } from "./hiddenFiles";
 
 /**
  * ノートの欄の見出しの右の操作: 新しいノート（Markdown / HTML を選ぶメニュー）・新しいフォルダ・説明の「？」（AI に見せないノートだけ）と、あまり使わないものをまとめた「…」
- * （AI でフォルダを整理・フォルダをすべて閉じる / 開く・Finder で開く・欄のゴミ箱。取り直しは一覧のいちばん上の見出しで、すべての欄をまとめて）。欄がいくつも並ぶので、見出しには押すことの多い 2 つだけを出す。
+ * （AI でフォルダを整理・フォルダをすべて閉じる / 開く・隠しファイルを表示・Finder で開く・欄のゴミ箱。取り直しは一覧のいちばん上の見出しで、すべての欄をまとめて）。欄がいくつも並ぶので、見出しには押すことの多い 2 つだけを出す。
+ * 隠しファイルを表示はどの欄でも同じ 1 つの設定（チェックの印はどの欄の「…」にも同じく出る）。
  * すべて閉じる / 開くは 1 つの項目で、開いているフォルダがあれば閉じる、すべて閉じていれば開く（サイドバーの「すべてのプロジェクトを閉じる / 開く」と同じ）
  */
 export function NoteSectionTools({
   title,
   hasNotes,
   folds,
+  hiddenFiles,
   onCreate,
   onCreateFolder,
   onPlan,
@@ -25,6 +29,8 @@ export function NoteSectionTools({
   hasNotes: boolean;
   /** フォルダの開閉: フォルダがあるか・開いているフォルダがあるか・すべて閉じる / すべて開く */
   folds: { hasFolders: boolean; anyOpen: boolean; toggle: () => void };
+  /** 隠しファイルを出しているか・出す / 出さないを切り替える */
+  hiddenFiles: { shown: boolean; toggle: () => void };
   onCreate: (kind: NoteKind) => void;
   onCreateFolder: () => void;
   /** AI でフォルダを整理（AI に見せないノートは AI に名前を渡さないので null） */
@@ -72,6 +78,10 @@ export function NoteSectionTools({
           )}
           <MenuItem disabled={!folds.hasFolders} onSelect={folds.toggle}>
             {folds.anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />} {foldLabel}
+          </MenuItem>
+          <MenuItem checked={hiddenFiles.shown} onSelect={hiddenFiles.toggle}>
+            <Eye size={14} /> 隠しファイルを表示
+            <kbd className="menu-key">{keyLabel(HIDDEN_FILES_KEY)}</kbd>
           </MenuItem>
           {onReveal && (
             <MenuItem onSelect={onReveal}>

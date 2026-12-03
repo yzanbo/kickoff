@@ -13,7 +13,7 @@ export interface FolderFilesOptions {
   outsideMessage: string;
   /** asset で読む上限（バイト） */
   maxAssetBytes: number;
-  /** 「.」で始まる名前を作る・動かす・ゴミ箱へ入れる・名前に使うのを断る（ノート） */
+  /** 「.」で始まる名前を作る・保存する・動かす・ゴミ箱へ入れる・名前に使うのを断る（ノート。読むのは断らない） */
   rejectDotNames?: boolean;
 }
 
@@ -26,8 +26,11 @@ export interface FolderFiles {
   exists(rel: string): Promise<boolean>;
   /** 中身（MAX_FILE_BYTES まで。NUL があればバイナリ） */
   read(rel: string): Promise<FileContent>;
-  /** いまあるファイルを保存する。baseHash（開いたときの指紋）といまの中身が違えば Conflict（null なら確かめない） */
-  write(rel: string, content: string, baseHash: string | null): Promise<SavedFile>;
+  /**
+   * いまあるファイルを保存する（文字は UTF-8、バイトはそのまま）。baseHash（開いたときの指紋）といまの中身が違えば Conflict（null なら確かめない）。
+   * beforeWrite は確かめたあと・書く前に、ファイルの実体のパスで呼ぶ（元を控えるなど。投げたら書かない）
+   */
+  write(rel: string, content: string | Uint8Array, baseHash: string | null, o?: { beforeWrite?: (real: string) => Promise<unknown> }): Promise<SavedFile>;
   /** 作る（途中のフォルダも作る。同じ名前があれば Conflict。いまある途中のフォルダのリンクが外を指せば Invalid） */
   create(rel: string, kind: { dir: boolean; content?: string }): Promise<void>;
   /** 同じフォルダの中で名前を変える（大文字・小文字だけの変更は許す）。変えたあとの相対パスを返す */
@@ -40,6 +43,8 @@ export interface FolderFiles {
   placeFor(rel: string): Promise<string>;
   /** 中身をそのまま（実体も中・上限まで。ファイルでなければ NotFound） */
   asset(rel: string): Promise<Buffer>;
+  /** ファイルの実体のパスと大きさ（実体も中・上限なし。流して返す口が読む。ファイルでなければ NotFound） */
+  rawFile(rel: string): Promise<{ path: string; size: number }>;
   /** ゴミ箱へ（なければ NotFound。入れ方は put に任せる） */
   trash<T>(rel: string, put: (abs: string) => Promise<T>): Promise<T>;
 }
@@ -107,6 +112,13 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
     if (!stat.isFile()) throw new Invalid("ファイルではありません");
     return { real, size: stat.size };
   };
+  /** そのまま返すファイル（ページ・画面の <img> などが読むものなので、フォルダを指したときも「ない」にする） */
+  const rawFile = async (rel: string) => {
+    const real = await resolve(rel);
+    const stat = await fs.stat(real);
+    if (!stat.isFile()) throw new NotFound(`ファイルが見つかりません: ${rel}`);
+    return { path: real, size: stat.size };
+  };
   return {
     root,
     inside,
@@ -126,11 +138,13 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
         await handle.close();
       }
     },
-    async write(rel, content, baseHash) {
+    async write(rel, content, baseHash, o = {}) {
+      checkDots(rel);
       const { real } = await fileOf(rel);
       // 開いたあとで、ほかで（エージェントなどが）変えていたら上書きしない（エージェントの作業を消さないため）
       if (baseHash !== null && hashOf(await fs.readFile(real)) !== baseHash) throw new Conflict("開いたあとで、ほかでファイルが変わりました");
-      const data = Buffer.from(content, "utf8");
+      await o.beforeWrite?.(real);
+      const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
       await fs.writeFile(real, data);
       return { hash: hashOf(data) };
     },
@@ -187,13 +201,11 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
       await movePath(source, await dest.placeFor(to));
     },
     async asset(rel) {
-      // ページが読むもの（CSS・画像）なので、フォルダを指したときも「ない」にする
-      const real = await resolve(rel);
-      const stat = await fs.stat(real);
-      if (!stat.isFile()) throw new NotFound(`ファイルが見つかりません: ${rel}`);
-      if (stat.size > opts.maxAssetBytes) throw new Invalid(`ファイルが大きすぎます（上限 ${opts.maxAssetBytes / 1024 / 1024} MB）`);
+      const { path: real, size } = await rawFile(rel);
+      if (size > opts.maxAssetBytes) throw new Invalid(`ファイルが大きすぎます（上限 ${opts.maxAssetBytes / 1024 / 1024} MB）`);
       return fs.readFile(real);
     },
+    rawFile,
     async trash(rel, put) {
       const target = await named(rel);
       await fs.lstat(target).catch(notFound(rel));

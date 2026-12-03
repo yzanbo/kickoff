@@ -1,0 +1,26 @@
+/* ==== 閉じた枠を欄いっぱいに置く（RenderFrameView。枠の中でスクロールする） ==== */
+@layer ui {
+  .render-frame {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .render-frame-iframe {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: var(--bg);
+  }
+
+  /* 描き終わるまでは枠を隠す（部品の読み込みの途中の崩れを見せない） */
+  .render-frame-iframe.is-loading {
+    visibility: hidden;
+  }
+
+  .render-frame-loading {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+}

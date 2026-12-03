@@ -3,7 +3,7 @@
 // 終わったら知らせの「開く」で、設定の開き方（右の欄 / 別ウィンドウ）でそのノートを開ける（openNoteFromChat）
 import { baseName } from "@shared/foundation/path";
 import { notesApi } from "@/features/notes/ui/api";
-import { notesStore } from "@/features/notes/ui/store";
+import { invalidateNoteList } from "@/features/notes/ui/store";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showProgressToast } from "@/foundation/ui/kit/toast";
 import { openNoteFromChat } from "@/features/notes/ui/openNote";
@@ -57,7 +57,7 @@ export async function addToNote({ projectId, chatId, text, mode, target }: AddTo
       append_to: existing ? target : null,
       folder: null,
     } });
-    notesStore.invalidate(projectId);
+    invalidateNoteList(projectId);
     progress.done(texts.done(baseName(ref.path)), { label: "開く", run: () => openNoteFromChat({ projectId, path: ref.path, chatId }) });
   } catch (e) {
     progress.fail(texts.failed);

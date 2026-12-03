@@ -1,0 +1,144 @@
+/* ==== 欄の中の表（CSV・TSV の NoteCsvTable と Excel の NoteXlsxTable・NoteXlsxView の帯）。見た目は DB の結果の表の見出し・Markdown の表の枠にそろえる ==== */
+@layer feature {
+  /* 欄いっぱいで縦にも横にもスクロールする（見出しの行は上の端に留める。余白は入れ物でなく表に付け、留める位置をずらさない） */
+
+  .note-sheet {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    padding-bottom: 24px;
+    overflow: auto;
+  }
+
+  /* 留めた見出しの枠が消えないよう、枠を重ねない形（separate）で右と下に線を引く。
+     幅は中身に合わせる（欄の幅に押し込むと、狭い欄でセルが 1〜2 文字ずつ折り返して読めない。はみ出た分は横にスクロール） */
+
+  .note-sheet table {
+    width: max-content;
+    margin: 12px 16px 0;
+    border-spacing: 0;
+    border-collapse: separate;
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: var(--fs-12);
+  }
+
+  .note-sheet th,
+  .note-sheet td {
+    max-width: 32em;
+    padding: 4px 10px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+
+  .note-sheet th {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    font-weight: 600;
+    background: var(--bg-elev);
+  }
+
+  /* 行の番号（選んでコピーしたときに入れない） */
+
+  .note-sheet .note-sheet-index {
+    color: var(--extra-muted);
+    text-align: right;
+    user-select: none;
+  }
+
+  .note-sheet-cut {
+    margin: 8px 16px 0;
+  }
+
+  /* ---- ここから Excel の表（NoteXlsxTable）だけ: 表と下のシートのタブを縦に並べる ---- */
+
+  .note-sheet-book {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* 列の名前（A, B, …）は上、行の番号は左の端に留め、左上の角は両方に留める。重なる順は 角 > 列の名前 > 行の番号 > セル */
+
+  .note-sheet .note-sheet-column {
+    z-index: 2;
+    font-weight: 400;
+    color: var(--extra-muted);
+    text-align: center;
+  }
+
+  .note-sheet .note-sheet-row {
+    position: sticky;
+    z-index: 1;
+    left: 0;
+    background: var(--bg-elev);
+  }
+
+  .note-sheet .note-sheet-corner {
+    z-index: 3;
+    left: 0;
+  }
+
+  /* カーソルのある行・列の名前 */
+
+  .note-sheet .note-sheet-column[data-current],
+  .note-sheet .note-sheet-row[data-current] {
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* カーソルのセル（ピントは表に置いたまま。枠の線に重ねて内側に引く） */
+
+  .note-sheet-cell[data-cursor] {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* セルを書いている欄（セルの中で、中身に合わせて伸びる。文字の形・色はセルのまま） */
+
+  .note-sheet-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 6em;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    resize: none;
+    field-sizing: content;
+  }
+
+  .note-sheet-add {
+    margin: 8px 16px 0;
+  }
+
+  .note-sheet-tabs {
+    flex: none;
+    align-self: flex-start;
+    max-width: calc(100% - 32px);
+    margin: 6px 16px;
+    overflow-x: auto;
+  }
+
+  /* 保存すると消える部品があるので見るだけ、の帯（文と「既定のアプリで開く」） */
+
+  .note-sheet-locked {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    font-size: var(--fs-12);
+  }
+}

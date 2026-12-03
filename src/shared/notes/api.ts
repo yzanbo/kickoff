@@ -62,3 +62,26 @@ export interface NoteChatBody extends MessageBody {
 export interface NoteAiPlanBody {
   instruction: string | null;
 }
+
+/**
+ * Finder から入れるとき、行き先に同じ名前があったときの扱い。ask = 何も入れずに、ぶつかった名前（conflicts）を返す（画面が聞いてから選び直して頼む）/
+ * keep_both = 両方残す（入れるほうに「名前 2」などの番号を付ける）/ replace = 置き換える（行き先のいまのものを Kickoff のゴミ箱に入れてから入れる）
+ */
+export const NOTE_IMPORT_CONFLICTS = ["ask", "keep_both", "replace"] as const;
+export type NoteImportConflict = (typeof NOTE_IMPORT_CONFLICTS)[number];
+/** 聞いたときの選択肢の文言（ask は選ばせない） */
+export const NOTE_IMPORT_CONFLICT_LABELS: Record<Exclude<NoteImportConflict, "ask">, string> = { keep_both: "両方残す", replace: "置き換える" };
+
+/** Finder から落としたファイル・フォルダを置き場のフォルダへ入れる（POST /api/projects/:projectId/notes/import） */
+export interface NoteImportBody {
+  /** 落としたファイル・フォルダ（この Mac の絶対パス） */
+  sources: string[];
+  /** 入れるフォルダ（置き場のフォルダからの相対。null ならいちばん上） */
+  dir: string | null;
+  /** 置き場（省けば notes） */
+  area?: NoteArea;
+  /** 写す（元を残す。⌥ を押しながら落とした）。false なら移す（元の場所からはなくなる） */
+  copy: boolean;
+  /** 行き先に同じ名前があるとき（省けば ask） */
+  conflict?: NoteImportConflict;
+}

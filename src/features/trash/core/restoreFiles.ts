@@ -2,9 +2,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { TRASH_RESTORE_EXISTS } from "@shared/trash/types";
+import { numberedName } from "@shared/foundation/path";
 import type { StoredTrashItem } from "@/features/trash/core/db/trash";
 import { Conflict, NotFound } from "@/foundation/core/errors";
-import { restoreName } from "./names";
 import { storedPathOf } from "./inbox";
 import { exists, move, TRASH_COMPANION_DIR } from "./trashFiles";
 
@@ -20,7 +20,7 @@ export async function restoreStored(place: string, item: StoredTrashItem & { ori
     if (!rename) throw new Conflict(`元の場所に同じ名前があります: ${target}`, TRASH_RESTORE_EXISTS);
     const dir = path.dirname(target);
     const taken = new Set(await fs.readdir(dir).catch(() => [] as string[]));
-    target = path.join(dir, restoreName(path.basename(target), (name) => taken.has(name)));
+    target = path.join(dir, numberedName(path.basename(target), (name) => taken.has(name)));
   }
   await fs.mkdir(path.dirname(target), { recursive: true });
   await move(stored, target);

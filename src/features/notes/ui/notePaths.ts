@@ -1,8 +1,10 @@
 // ノートのタブの木と、パスの補助（純粋な関数。パスはノートのフォルダからの相対で、区切りは /）
 import { noteExtensionOf, noteKindOf, type NoteKind } from "@shared/notes/kinds";
+import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { uniqueNoteName } from "@shared/notes/names";
 import { baseName, joinPath, parentPath } from "@shared/foundation/path";
 import type { NoteEntry } from "@shared/notes/types";
+import type { NoteArea } from "@shared/notes/areas";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 
 /** フォルダを先に、名前の順（大文字・小文字を区別しない。数は数として比べる。エディタの木と同じ） */
@@ -11,21 +13,24 @@ function sortNodes(nodes: TreeNode[]) {
   for (const node of nodes) sortNodes(node.children);
 }
 
-/** ノートの一覧から木を作る（中身のないフォルダも出す。いちばん上の段を返す） */
+/**
+ * ノートの一覧から木を作る（中身のないフォルダも出す。いちばん上の段を返す）。隠しファイル・隠しフォルダは ignored にする
+ * （薄く描き、フォルダは中を開かない。コアは隠しフォルダの中を読まない）
+ */
 export function buildNoteTree(entries: readonly NoteEntry[]): TreeNode[] {
   const root: TreeNode = { name: "", path: "", dir: true, ignored: false, children: [] };
   const folders = new Map<string, TreeNode>([["", root]]);
   const folderOf = (dirPath: string): TreeNode => {
     const found = folders.get(dirPath);
     if (found) return found;
-    const node: TreeNode = { name: baseName(dirPath), path: dirPath, dir: true, ignored: false, children: [] };
+    const node: TreeNode = { name: baseName(dirPath), path: dirPath, dir: true, ignored: isHiddenNotePath(dirPath), children: [] };
     folders.set(dirPath, node);
     folderOf(parentOf(dirPath)).children.push(node);
     return node;
   };
   for (const entry of entries) {
     if (entry.dir) folderOf(entry.path);
-    else folderOf(parentOf(entry.path)).children.push({ name: baseName(entry.path), path: entry.path, dir: false, ignored: false, children: [] });
+    else folderOf(parentOf(entry.path)).children.push({ name: baseName(entry.path), path: entry.path, dir: false, ignored: isHiddenNotePath(entry.path), children: [] });
   }
   sortNodes(root.children);
   return root.children;
@@ -37,6 +42,14 @@ export function buildNoteTree(entries: readonly NoteEntry[]): TreeNode[] {
  */
 export function buildNoteFileTree(entries: readonly NoteEntry[]): TreeNode[] {
   return buildNoteTree(entries.filter((e) => !e.dir && noteExtensionOf(e.path) !== null));
+}
+
+/**
+ * ノートのフォルダのファイルを返すコアの口の URL（route: file = HTML のノートが読む口 / raw = 画面がそのまま表示するファイルを流す口）。
+ * AI に見せないノートは …/note/ai-hidden/<route>/…（相対パスは <base> のパスで解くので、置き場はクエリでなくパスに入れる）。段ごとに URL の形にする（"" はフォルダそのもの）
+ */
+export function noteFileUrl(origin: string, projectId: number, area: NoteArea, route: "file" | "raw", path: string): string {
+  return `${origin}/api/projects/${projectId}/note/${area === "ai_hidden" ? "ai-hidden/" : ""}${route}/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 /** 親フォルダ（直下なら ""） */

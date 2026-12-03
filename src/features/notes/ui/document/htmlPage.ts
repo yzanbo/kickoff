@@ -1,13 +1,13 @@
 // HTML のノートをページとして描くための補助（純粋な関数）
 import type { NoteArea } from "@shared/notes/areas";
+import { noteFileUrl } from "@/features/notes/ui/notePaths";
 
 /**
  * HTML のノートの相対パス（CSS・画像）を読む先: ノートの入ったフォルダを指す、コアのファイルを返す口
- * （GET /api/projects/:id/note/file/<フォルダ>/。AI に見せないノートは …/note/ai-hidden/file/<フォルダ>/。相対パスは <base> のパスで解くので、置き場はクエリでなくパスに入れる。段ごとに URL の形にする）
+ * （GET /api/projects/:id/note/file/<フォルダ>/。AI に見せないノートは …/note/ai-hidden/file/<フォルダ>/）
  */
 export function noteAssetBase(origin: string, projectId: number, area: NoteArea, folder: string): string {
-  const encoded = folder ? `${folder.split("/").map(encodeURIComponent).join("/")}/` : "";
-  return `${origin}/api/projects/${projectId}/note/${area === "ai_hidden" ? "ai-hidden/" : ""}file/${encoded}`;
+  return noteFileUrl(origin, projectId, area, "file", folder ? `${folder}/` : "");
 }
 
 /**

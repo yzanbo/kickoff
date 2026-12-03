@@ -31,13 +31,17 @@ test("アプリの窓の移動: アプリの出どころの中だけ通す（ほ
 test("アプリの窓の中の枠の移動: アプリの画面の文書が作った枠の最初の読み込みだけアプリの出どころへ。srcdoc・空のページはまだ通信するページを読んでいない枠だけ", () => {
   const app = "http://127.0.0.1:4318";
   const nav = (url: string, current: string, inAppDocument = true, byAppDocument = true) => frameNavigationAllowed({ url, current, inAppDocument, byAppDocument }, app);
-  // 閉じた枠のページ（図・Mermaid）を、画面の文書が作った枠に読み込む
+  // 閉じた枠のページ（図・Mermaid・ノートの Office）を、画面の文書が作った枠に読み込む
   assert.equal(nav("http://127.0.0.1:4318/visual-frame", ""), true);
   assert.equal(nav("http://127.0.0.1:4318/mermaid-frame", "about:blank"), true);
+  assert.equal(nav("http://127.0.0.1:4318/office-frame", ""), true);
+  assert.equal(nav("http://127.0.0.1:4318/drawio-frame", ""), true);
   // 一度読んだ閉じた枠は、どこへも移れず読み込み直せない（中のスクリプトでも、画面の文書が src を替えても）
   for (const url of ["http://127.0.0.1:4318/api/projects", "http://127.0.0.1:4318/visual-frame", "about:blank", "about:srcdoc", "https://evil.example/"]) {
     assert.equal(nav(url, "http://127.0.0.1:4318/visual-frame", true, false), false, url);
     assert.equal(nav(url, "http://127.0.0.1:4318/mermaid-frame", true, true), false, url);
+    assert.equal(nav(url, "http://127.0.0.1:4318/office-frame", true, false), false, url);
+    assert.equal(nav(url, "http://127.0.0.1:4318/drawio-frame", true, false), false, url);
   }
   // 枠の中のスクリプト・リンクが始めた移動と、枠の中の枠は、アプリの出どころへ移れない
   assert.equal(nav("http://127.0.0.1:4318/api/x", "", true, false), false);
@@ -53,4 +57,13 @@ test("アプリの窓の中の枠の移動: アプリの画面の文書が作っ
   assert.equal(nav("https://evil.example/", ""), false);
   assert.equal(nav("data:text/html,x", ""), false);
   assert.equal(frameNavigationAllowed({ url: "http://127.0.0.1:4318/visual-frame", current: "", inAppDocument: true, byAppDocument: true }, undefined), false);
+});
+
+test("PDF を読んだ枠の中で、組み込みの PDF ビューアーが作る枠は、まだ何も読んでいなければ通す（ほかの拡張・読んだあとの枠は止める）", () => {
+  const app = "http://127.0.0.1:4318";
+  const viewer = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/2239ae29-0700-4332-9b85-263b33523fc1";
+  assert.equal(frameNavigationAllowed({ url: viewer, current: "", inAppDocument: false, byAppDocument: false }, app), true);
+  assert.equal(frameNavigationAllowed({ url: viewer, current: "about:blank", inAppDocument: false, byAppDocument: false }, app), true);
+  assert.equal(frameNavigationAllowed({ url: viewer, current: "http://127.0.0.1:4318/visual-frame", inAppDocument: true, byAppDocument: false }, app), false);
+  assert.equal(frameNavigationAllowed({ url: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/index.html", current: "", inAppDocument: false, byAppDocument: false }, app), false);
 });

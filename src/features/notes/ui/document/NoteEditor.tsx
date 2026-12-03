@@ -5,6 +5,7 @@ import { html } from "@codemirror/lang-html";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
+import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useState, type MutableRefObject } from "react";
 import type { NoteKind } from "@shared/notes/kinds";
@@ -32,8 +33,8 @@ export interface NoteEditorHandle {
   selectedLines: () => NoteLines | null;
   /** 選んでいる範囲の画面の位置（本文にピントがあって選んでいるときだけ。上に「チャットに追加」を出す） */
   selectionRect: () => { left: number; top: number; width: number } | null;
-  /** 選んでいる所を text に置き換える（選んでいなければカーソルの位置に入れる。⌘Z で戻せる） */
-  insert: (text: string) => void;
+  /** 選んでいる所を text に置き換える（選んでいなければカーソルの位置に入れる。⌘Z で戻せる）。見るだけの部品では null */
+  insert: ((text: string) => void) | null;
   /** その行（1 から）を選んで真ん中に見せる（⌘K の「ノート内の文言」から開いたとき。行が足りなければ最後の行） */
   revealLine: (line: number) => void;
   /** 右クリックした所の項目（表のセルなら表の操作、Markdown の本文なら「表を入れる」）。メニューを開くときに 1 回読む */
@@ -48,15 +49,20 @@ export interface EditorMenuGroup {
   items: EditorMenuItem[];
 }
 
+/** 編集の部品の種類（ノートの Markdown・HTML と、飾りも言語もない文字のファイル text） */
+type NoteEditorKind = NoteKind | "text";
+
 interface Props {
   /** 書き始めの中身（作ったときだけ読む。読み直したときは key を変えて作り直す） */
   initialValue: string;
-  /** ノートの種類（Markdown か HTML か。言語の色分けと Enter の続け方。作ったときだけ読む） */
-  kind: NoteKind;
+  /** ノートの種類（Markdown か HTML か文字のファイルか。言語の色分けと Enter の続け方。作ったときだけ読む） */
+  kind: NoteEditorKind;
   /** Markdown 表示（Obsidian のライブプレビューと同じ）か、そのまま表示か（Markdown のノートだけ）。切り替えても書いたもの・元に戻す履歴はそのまま */
   preview: boolean;
-  /** 隠す（HTML のノートをページで見ている間。作り直さずに置いて、書いたもの・元に戻す履歴を残す） */
+  /** 隠す（HTML のノートをページ・CSV を表で見ている間。作り直さずに置いて、書いたもの・元に戻す履歴を残す） */
   hidden?: boolean;
+  /** 見るだけ（隠しファイル。選ぶ・コピー・⌘F だけ。作ったときだけ読む） */
+  readOnly?: boolean;
   onChange: (text: string) => void;
   /** ⌘S */
   onSave: () => void;
@@ -70,6 +76,21 @@ interface Props {
   linkOpener?: NoteLinkOpener;
 }
 
+/** 言語ごとの拡張（文字のファイルは言語なし。Enter はそのまま改行し、字下げだけ続ける） */
+function languageExtensions(kind: NoteEditorKind) {
+  if (kind === "html") return [html(), syntaxHighlighting(htmlHighlight)];
+  return kind === "markdown" ? markdown({ base: markdownLanguage, extensions: NOTE_MARKDOWN_EXTENSIONS }) : [];
+}
+
+/** 部品の名前（読み上げ） */
+const EDITOR_LABELS: Record<NoteEditorKind, string> = { markdown: "ノート", html: "ノート（HTML のソース）", text: "ファイル" };
+
+/**
+ * 見るだけの部品: 打つ・貼る・切り取るを止め（readOnly）、表のセル・チェックボックスなど部品の中からの書き換えも通さない
+ * （readOnly は利用者の入力だけを止めるため）。選ぶ・コピー・⌘F はできる
+ */
+const readOnlyExtensions = [EditorState.readOnly.of(true), EditorState.transactionFilter.of((tr) => (tr.docChanged ? [] : tr))];
+
 /** HTML のソースの色分け（アプリの色の変数で、ダークでもライトでも読める色に。Markdown のノートには付けない） */
 const htmlHighlight = HighlightStyle.define([
   { tag: [tags.tagName, tags.angleBracket], color: "var(--info)" },
@@ -82,13 +103,13 @@ const htmlHighlight = HighlightStyle.define([
 ]);
 
 /**
- * ノートの編集（CodeMirror 6）。HTML のノートは HTML のソースをそのまま書く（色分けと、タグを閉じる補助。ページの見た目は NoteView が別に描く）。
+ * ノートの編集（CodeMirror 6）。文字のファイル（text。CSV の元の文字も）は飾り・言語なしでそのまま書く。HTML のノートは HTML のソースをそのまま書く（色分けと、タグを閉じる補助。ページの見た目は NoteView が別に描く）。
  * Markdown のノートの Markdown 表示は、カーソルのある行だけ記号を見せ、ほかの行は見出し・太字・リストなどを整えて見せる
  * （previewDecorations。ファイルの中身は書いたとおり）。そのまま表示は記号もそのまま。どちらも書けて、⌘S で保存する。
  * 太字・取り消し線は返答の表示と同じ日本語向けの決まりで読む（cjkEmphasis.ts）。行を折り返し、Enter でリスト・引用を続ける（lang-markdown の決まり）。大きいので、ノートを開いたときに初めて読み込む（default export）
  * 右クリックは自前のメニュー（onContextMenu。チャットに追加・コピーなど）。
  */
-export default function NoteEditor({ initialValue, kind, preview, hidden = false, onChange, onSave, handleRef, onContextMenu, onReady, linkOpener }: Props) {
+export default function NoteEditor({ initialValue, kind, preview, hidden = false, readOnly = false, onChange, onSave, handleRef, onContextMenu, onReady, linkOpener }: Props) {
   // 渡される関数は描くたびに変わるので、いつも最新を呼ぶ
   const handlers = useLatest({ onSave, onContextMenu, linkOpener });
   // 表などを置き換えて描く飾りの中身（React の部品）を、この木から描く口
@@ -101,8 +122,9 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
     dynamic: preview && kind === "markdown" ? [blockWidgets, previewRich, previewDecorations, codeHighlight, linkTooltip] : [],
     dynamicDeps: [preview, kind],
     extensions: () => [
-      baseExtensions({ findPlaceholder: "このノートを検索", onSave: () => handlers.current.onSave() }),
-      kind === "html" ? [html(), syntaxHighlighting(htmlHighlight)] : markdown({ base: markdownLanguage, extensions: NOTE_MARKDOWN_EXTENSIONS }),
+      baseExtensions({ findPlaceholder: kind === "text" ? "このファイルを検索" : "このノートを検索", onSave: () => handlers.current.onSave() }),
+      languageExtensions(kind),
+      readOnly ? readOnlyExtensions : [],
       EditorView.lineWrapping,
       widgetPortalsFacet.of(portals),
       // 表のセルの右クリックも、ノートの右クリックのメニューで開く
@@ -113,7 +135,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
         open: (href, text, invert) => handlers.current.linkOpener?.open(href, text, invert),
         menu: (href, text, e) => handlers.current.linkOpener?.menu(href, text, e) ?? false,
       }),
-      EditorView.contentAttributes.of({ "aria-label": kind === "html" ? "ノート（HTML のソース）" : "ノート" }),
+      EditorView.contentAttributes.of({ "aria-label": readOnly ? `${EDITOR_LABELS[kind]}（見るだけ）` : EDITOR_LABELS[kind] }),
       // 右クリックは自前のメニュー（選んだ範囲はそのまま残す）
       EditorView.domEventHandlers({
         contextmenu: (e, view) => {
@@ -152,12 +174,16 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
           // 1 行の中なら選んだ幅の真ん中、行をまたげば選び始めの上
           return { left: start.left, top: start.top, width: end && end.top === start.top ? end.left - start.left : 0 };
         },
-        insert: (text) => {
-          v.dispatch(v.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
-          v.focus();
-        },
+        insert: readOnly
+          ? null
+          : (text) => {
+              v.dispatch(v.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
+              v.focus();
+            },
         contextItems: () => {
           const target = takeTableMenuTarget(v);
+          // 見るだけの部品は表を書き換える項目を出さない
+          if (readOnly) return [];
           if (target) return [{ place: "top", label: "表", items: tableMenuItems(v, target) }];
           return kind === "markdown" ? [{ place: "bottom", label: "表", items: [{ label: "表を入れる", run: () => insertTable(v) }] }] : [];
         },

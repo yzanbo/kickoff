@@ -25,6 +25,7 @@ import { notePopoutUserView, noteTabUserView } from "./noteUserView";
 import { allNotesView } from "./allNotes/allNotesView";
 import { trashKinds } from "@/features/trash/ui";
 import { aiHiddenNoteTrashKind } from "./trashKind";
+import { hiddenFilesCommand } from "./tree/hiddenFiles";
 
 export const contributes = [
   panelTabs.item(noteTabKind),
@@ -58,6 +59,8 @@ export const contributes = [
   projectTrashChoices.item(aiHiddenProjectTrashChoice),
   // 全ノートの画面（左のサイドバーの上の行・⌘K の「全ノートを開く」・離れる前の書きかけの確かめ）
   ...allViewContributions(allNotesView),
+  // ⌘⇧. で一覧の隠しファイルを表示 / 隠す
+  hiddenFilesCommand,
   // アプリの根に置く物
   ...notesHosts.map((h) => appHosts.item(h)),
 ];

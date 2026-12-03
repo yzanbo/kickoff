@@ -11,26 +11,26 @@
 
 ```
 src/
-  shared/                 純粋（Node・DOM・React・Electron・npm のパッケージに依らない）。コア・画面・メイン・preload・スマホが読む
-    foundation/           機能に依らない純粋な土台（errors・path・text・time・contract/・ipc/・api/・markdown/・testing/ …）
-    <機能>/               その機能の取り決め（contract.ts・events.ts・settings.ts・tools.ts・types.ts）と、両側で同じに使う決まり
-  foundation/             土台（機能の言葉を持たない）
-    core/                 コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
-    ui/                   画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
-    desktop/              メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
-  features/<機能>/        機能（下の 3 章の 41 個）
-    core/                 コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
-    ui/                   画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
-    desktop/              メインの部分（browser・diagnostics・updates だけ）
-    worker/               別プロセスの入口（database だけ）
-    CLAUDE.md             地図・決まり・落とし穴（4KB まで）
-  app/                    組み立て（ここだけが全部の機能を知る。並べるだけで仕組みは書かない）
-    shared/               純粋な束ね（contracts.ts・settings.ts・ipc.ts・aiToolViews.ts）
-    core/                 startCore.ts・assemble.ts（機能の組み立て）・migrations.ts・daemon.ts・hostMain.ts・net/（網のテスト）・scenarios/・testing/
-    desktop/              index.ts（メインの起動の順）・preload.ts
-    renderer/             index.html・main.tsx・App.tsx・PopoutApp.tsx・registry.ts（拡張点への登録の表）・storage.ts・styles/index.css・shell/
-mobile/                   スマホのアプリ（Android・Expo。別の npm のまとまり。読むのは src/shared と src/app/shared）
-scripts/  docs/           道具と文書
+  shared/             純粋（Node・DOM・React・Electron・npm のパッケージに依らない）。コア・画面・メイン・preload・スマホが読む
+    foundation/       機能に依らない純粋な土台（errors・path・text・time・contract/・ipc/・api/・markdown/・testing/ …）
+    <機能>/           その機能の取り決め（contract.ts・events.ts・settings.ts・tools.ts・types.ts）と、両側で同じに使う決まり
+  foundation/         土台（機能の言葉を持たない）
+    core/             コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
+    ui/               画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
+    desktop/          メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
+  features/<機能>/    機能（下の 3 章の 41 個）
+    core/             コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
+    ui/               画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
+    desktop/          メインの部分（browser・diagnostics・updates だけ）
+    worker/           別プロセスの入口（database だけ）
+    CLAUDE.md         地図・決まり・落とし穴（4KB まで）
+  app/                組み立て（ここだけが全部の機能を知る。並べるだけで仕組みは書かない）
+    shared/           純粋な束ね（contracts.ts・settings.ts・ipc.ts・aiToolViews.ts）
+    core/             startCore.ts・assemble.ts（機能の組み立て）・migrations.ts・daemon.ts・hostMain.ts・net/（網のテスト）・scenarios/・testing/
+    desktop/          index.ts（メインの起動の順）・preload.ts
+    renderer/         index.html・main.tsx・App.tsx・PopoutApp.tsx・registry.ts（拡張点への登録の表）・storage.ts・styles/index.css・shell/
+mobile/               スマホのアプリ（Android・Expo。別の npm のまとまり。読むのは src/shared と src/app/shared）
+scripts/  docs/       道具と文書
 ```
 
 - 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのは、スマホと preload が読む範囲をフォルダ 1 つで守るため。
@@ -200,7 +200,7 @@ scripts/  docs/           道具と文書
 | 起動したときの再開の確かめ | `RestartResume`・`resume_pending` | 途中で止まったチャットを続けるか聞く |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
 | 作業の終わりの予約 | `reserveAtTurnEnd`・`TurnEndTask` | 自分を含む操作を終わりに行う |
-| 末尾 / 索引 | `CHAT_TAIL_TURNS`・`selectIndexIds` | 開くときに読む最新のターンと、全体から作る印 |
+| 末尾 / 索引 | `CHAT_TAIL_TURNS`・`selectIndexIds` | 開くときに読む最新のターンと全体から作る印 |
 | 書きかけの返答 | `StreamingTexts`・`chat_delta` | 確定する前の AI の文 |
 | 未読 / 既読 | `unread` / `read` | 作業が終わったら未読。既読にするのは利用者 |
 | 既読にするタイミング | `read_timing`・`READ_TIMINGS` | 一番下まで見たら / 一番下まで見て、ボタンで |
@@ -245,20 +245,20 @@ scripts/  docs/           道具と文書
 | 定型文 | `Snippet` | 使える範囲は、すべてのプロジェクト・共通・そのプロジェクトだけ |
 | すべてのプロジェクト（定型文） | `snippetScopes`・`scopeLabel` | 定型文の `project_id` が null の範囲。札は「すべて」で、共通のチャットにも出る（「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
-| ノート | `Note`・`note_path` | プロジェクトの外のフォルダに置く |
-| Markdown で表示 / そのまま表示 | 設定 `view`（`preview` / `edit`）・`NoteEditor` の `preview`・`previewMarks` | Markdown で表示は整えて見せたまま書ける（HTML のノートは「ページで表示」） |
+| ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
+| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は見るだけ） |
 | リンクの小窓 | `LinkTooltip` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
-| セルを開く | `openCell`・`OpenCell` | ノートの表のセルを、表のままその場で書く |
+| セルを開く | `openCell`・`OpenCell` | ノートの表のセルを表のままその場で書く |
 | 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャット・ノート・接続の持ち主。文の中では「共通のチャット」 |
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`（`.common-work`）、ノートは頼まれたときだけ |
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定は `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
-| 自分に関わるもの | `GitHubMinePage` | 全 GitHub の上の欄（連携先の中だけ） |
-| 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず、一覧の先頭に並べる（`commonFirst`） |
+| 自分に関わるもの | `GitHubMinePage` | 全 GitHub の上の欄（連携先だけ） |
+| 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するプロジェクト（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 後者はどのプロジェクトにも入らないコンテナ |
@@ -267,7 +267,7 @@ scripts/  docs/           道具と文書
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
 | 版 / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | 版・ビルド番号（コミットの数）・短い SHA。install-app で作った版は手元ビルド |
-| 新しい版 / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめる。作業中のチャットが終わってから開き直す |
+| 新しい版 / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめる。作業中のチャットを待って開き直す |
 | この版は飛ばす | `skipped_update_version` | 効くのはその版だけ |
 | 本体 / スマホ連携 | `DeviceAccess`・`mobile_enabled` | スマホから見た Mac の Kickoff |
 
@@ -289,8 +289,8 @@ scripts/  docs/           道具と文書
 
 測った数:
 
-- 会話の流れの窓（`useRowWindow`）はライブラリに替えない（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。数千ターンで要素が 10 万個を超えて画面が真っ黒になったが、窓にすると上へ 50 画面読み進めても約 200 個。
-- 読んでいた位置はブラウザのスクロールアンカーに任せ、いちばん上で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読み進めたときのずれが最大 0.7px 対 3,300px。
+- 会話の流れの窓（`useRowWindow`）はライブラリに替えない（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。数千ターンで要素が 10 万個を超えて画面が真っ黒になったが、窓なら上へ 50 画面読んでも約 200 個。
+- 読んでいた位置はブラウザのスクロールアンカーに任せ、いちばん上で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれが最大 0.7px 対 3,300px。
 - サイドバー・ボードは窓にせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全部の行を前提にする）。1,000 チャットで最初に見えるまで、サイドバー 144〜270ms → 29〜51ms・ボード 226〜378ms → 30〜113ms（`scripts/perf/lists.mjs`）。
 - 記録が届いたときは記録全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms（95% で 0.8ms）なので、届いた分だけ計算する形は作らない。
 - 裏のタブの会話の欄は `Activity` の hidden で止める。裏に 6 つ開いて表で返答を書かせながら打つと、1 文字の遅れが中央値 22ms → 15ms。

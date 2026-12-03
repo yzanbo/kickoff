@@ -46,6 +46,12 @@
   background: linear-gradient(var(--info), var(--info)) center / 2px 100% no-repeat;
 }
 
+/* つまみをドラッグしている間は、枠（PDF・閉じた枠・埋め込みブラウザ）がポインターを横取りしないようにする（useDragSize の startPointerDrag が付ける印） */
+
+.pointer-dragging :is(iframe, webview) {
+  pointer-events: none;
+}
+
 /* 左右の欄の境目のつまみ（エディタの一覧と差分・履歴のファイルと差分。線の上に重ねる） */
 
 .pane-resizer {

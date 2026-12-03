@@ -17,6 +17,12 @@ test("canDropNotes: 同じ欄では自分自身・自分の中・いまあるフ
   assert.equal(canDropNotes(null, notes(1), "設計"), true);
 });
 
+test("canDropNotes: 隠しフォルダの中へは、どこから運んできても落とせない", () => {
+  assert.equal(canDropNotes({ ...notes(1), paths: ["メモ.md"] }, notes(1), ".git"), false);
+  assert.equal(canDropNotes({ ...notes(2), paths: ["メモ.md"] }, notes(1), "設計/.cache"), false);
+  assert.equal(canDropNotes(null, notes(1), ".git"), false);
+});
+
 test("canTransferNotes: ふつうのノートどうしはどの欄へも、AI に見せないノートは同じプロジェクトのふつうのノートとの間だけ", () => {
   assert.equal(canTransferNotes(notes(1), notes(2)), true);
   assert.equal(canTransferNotes(notes(1), hidden(1)), true);

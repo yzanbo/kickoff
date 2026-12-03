@@ -1,13 +1,13 @@
-/* ファイルの画面の画像のプレビュー（ImagePreview）。VS Code と同じく、透明な所が分かる市松模様の上に出す */
-@layer feature {
-  .image-preview {
+/* ==== 画像 1 枚を欄いっぱいの台に出す（ImageStage。ファイルの画面・開いたノート）。VS Code と同じく、透明な所が分かる市松模様の上に出す ==== */
+@layer ui {
+  .image-stage {
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
   }
 
-  .image-preview-stage {
+  .image-stage-view {
     display: grid;
     flex: 1;
     min-height: 0;
@@ -16,7 +16,7 @@
     overflow: auto;
   }
 
-  .image-preview-frame {
+  .image-stage-frame {
     --checker: color-mix(in srgb, var(--text) 8%, transparent);
     display: block;
     max-width: 100%;
@@ -36,14 +36,14 @@
 
   /* 入るなら元の大きさ、入らなければ縦横の比を保って縮める（SVG で大きさの指定がないものは、ブラウザの既定の 300 × 150） */
 
-  .image-preview-frame img {
+  .image-stage-frame img {
     display: block;
     max-width: 100%;
     max-height: calc(100vh - 220px);
     object-fit: contain;
   }
 
-  .image-preview-meta {
+  .image-stage-meta {
     flex: none;
     margin: 0;
     padding: 6px 12px;

@@ -1,0 +1,11 @@
+/* ==== draw.io の図を欄いっぱいの閉じた枠に描く（DrawioDiagram。開いたノート・ファイルのタブのプレビュー。枠の置き方は RenderFrameView） ==== */
+@layer ui {
+  .drawio-diagram {
+    height: 100%;
+  }
+
+  .drawio-message {
+    margin: 0;
+    padding: 12px var(--gutter);
+  }
+}

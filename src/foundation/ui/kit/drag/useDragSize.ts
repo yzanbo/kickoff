@@ -8,9 +8,14 @@ export type DragAxis = "x" | "y";
 /** ドラッグを終える知らせ（離した・取り消された（OS の操作・窓が後ろに回ったなど）・捕まえたポインターを失った） */
 const DRAG_ENDS = ["pointerup", "pointercancel", "lostpointercapture"] as const;
 
+/** ドラッグの間、文書の根に付ける印（layout.css が枠（iframe・webview）にポインターを渡さない） */
+export const POINTER_DRAGGING_CLASS = "pointer-dragging";
+
 /**
  * つまみ（区切り線）のドラッグ。つまみがポインターを捕まえるので、指がつまみの外に出ても追従する。
- * move には、その向きのポインターの位置（clientX / clientY）が届く。end は終えたときに 1 回だけ呼ぶ（離したあとの lostpointercapture では呼ばない）
+ * ただし別のプロセスで描く枠（PDF のビューアー・閉じた枠・webview）の上では捕まえても枠に取られるので、ドラッグの間は文書の根に印を付けて
+ * 枠がポインターを受けないようにする。move には、その向きのポインターの位置（clientX / clientY）が届く。end は終えたときに 1 回だけ呼ぶ
+ * （離したあとの lostpointercapture では呼ばない）
  */
 export function startPointerDrag(
   e: Pick<ReactPointerEvent<HTMLElement>, "preventDefault" | "currentTarget" | "pointerId">,
@@ -20,10 +25,13 @@ export function startPointerDrag(
   e.preventDefault();
   const handle = e.currentTarget;
   handle.setPointerCapture(e.pointerId);
+  const root = handle.ownerDocument?.documentElement;
+  root?.classList.add(POINTER_DRAGGING_CLASS);
   const onMove = (ev: PointerEvent) => move(axis === "x" ? ev.clientX : ev.clientY);
   const onEnd = () => {
     handle.removeEventListener("pointermove", onMove);
     for (const type of DRAG_ENDS) handle.removeEventListener(type, onEnd);
+    root?.classList.remove(POINTER_DRAGGING_CLASS);
     end();
   };
   handle.addEventListener("pointermove", onMove);

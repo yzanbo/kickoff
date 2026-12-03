@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ancestorsOf, baseName, buildPathTree, expandHomeWith, isUnder, joinPath, parentPath, remapPrefix, topLevelPaths } from "./path";
+import { ancestorsOf, baseName, buildPathTree, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, remapPrefix, topLevelPaths } from "./path";
 
 test("親・名前・つなぐ・中か・親をたどる", () => {
   assert.equal(parentPath("a/b/c.md"), "a/b");
@@ -43,4 +43,21 @@ test("expandHomeWith: ~ と ~/… だけを展開する", () => {
   assert.equal(expandHomeWith("~/.ssh/id", "/Users/me/"), "/Users/me/.ssh/id");
   assert.equal(expandHomeWith("/keys/a.pem", "/Users/me"), "/keys/a.pem");
   assert.equal(expandHomeWith("~other/a", "/Users/me"), "~other/a");
+});
+
+test("extensionOf: 最後の部分の最後の「.」のあと（小文字）。拡張子のない名前・先頭の「.」だけの名前は null", () => {
+  assert.equal(extensionOf("a/b/図.PNG"), "png");
+  assert.equal(extensionOf("a.tar.gz"), "gz");
+  assert.equal(extensionOf(".隠し.md"), "md");
+  assert.equal(extensionOf("末尾が点."), "");
+  for (const rel of ["Makefile", ".env", "a/.md", "v1.png/README"]) assert.equal(extensionOf(rel), null, rel);
+});
+
+test("numberedName: 拡張子の前に番号を付け、重ならない名前にする", () => {
+  assert.equal(numberedName("a.txt", () => false), "a 2.txt");
+  const taken = new Set(["a 2.txt", "a 3.txt"]);
+  assert.equal(numberedName("a.txt", (n) => taken.has(n)), "a 4.txt");
+  assert.equal(numberedName("dir", () => false), "dir 2");
+  assert.equal(numberedName(".env", () => false), ".env 2");
+  assert.equal(numberedName("a.tar.gz", () => false), "a.tar 2.gz");
 });

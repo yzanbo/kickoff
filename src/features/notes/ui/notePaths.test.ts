@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { ancestorsOf } from "@shared/foundation/path";
 import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
-import { buildNoteFileTree, buildNoteTree, filterNotes, noteTitle, pathTaken, recentNotes, renamedPath, untitledPath } from "./notePaths";
+import { buildNoteFileTree, buildNoteTree, filterNotes, noteFileUrl, noteTitle, pathTaken, recentNotes, renamedPath, untitledPath } from "./notePaths";
 
 const entry = (path: string, dir = false, modified_at = "2026-11-05T00:00:00.000Z"): NoteEntry => ({ path, dir, modified_at });
 
@@ -13,6 +13,15 @@ test("buildNoteTree: フォルダを先に名前の順。中身のないフォ�
     [["空", true], ["設計", true], ["A.md", false], ["b.md", false], ["ノート2.md", false], ["ノート10.md", false]],
   );
   assert.deepEqual(tree[1].children.map((n) => n.path), ["設計/DB.md"]);
+});
+
+test("buildNoteTree: ノートでないファイルも出し、隠しファイル・隠しフォルダだけを ignored にする", () => {
+  const tree = buildNoteTree([entry(".git", true), entry("画像", true), entry("画像/.DS_Store"), entry("画像/図.png"), entry(".env"), entry("表.csv")]);
+  assert.deepEqual(
+    tree.map((n) => [n.path, n.ignored]),
+    [[".git", true], ["画像", false], [".env", true], ["表.csv", false]],
+  );
+  assert.deepEqual(tree[1].children.map((n) => [n.path, n.ignored]), [["画像/.DS_Store", true], ["画像/図.png", false]]);
 });
 
 test("buildNoteFileTree: ノートのファイルだけで木を作り、ノートの入っていないフォルダは出さない", () => {
@@ -68,4 +77,11 @@ test("untitledPath: 同じフォルダの同じ名前（拡張子まで）と重
   assert.equal(untitledPath(entries, "a", "無題のノート", ".md"), "a/無題のノート.md");
   assert.equal(untitledPath(entries, "a", "名称未設定フォルダ"), "a/名称未設定フォルダ-2");
   assert.equal(untitledPath(entries, "", "名称未設定フォルダ"), "名称未設定フォルダ");
+});
+
+test("noteFileUrl: 口と置き場を選び、パスを段ごとに URL の形にする", () => {
+  assert.equal(noteFileUrl("http://x", 3, "notes", "raw", "資料/a #1.png"), "http://x/api/projects/3/note/raw/%E8%B3%87%E6%96%99/a%20%231.png");
+  assert.equal(noteFileUrl("http://x", 3, "ai_hidden", "raw", "b?.pdf"), "http://x/api/projects/3/note/ai-hidden/raw/b%3F.pdf");
+  assert.equal(noteFileUrl("http://x", 3, "notes", "file", "図/"), "http://x/api/projects/3/note/file/%E5%9B%B3/");
+  assert.equal(noteFileUrl("http://x", 3, "notes", "file", ""), "http://x/api/projects/3/note/file/");
 });

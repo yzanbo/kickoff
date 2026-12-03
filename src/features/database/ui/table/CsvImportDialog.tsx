@@ -7,7 +7,8 @@ import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CheckField } from "@/foundation/ui/kit/Field";
-import { CSV_DELIMITER_LABELS, CSV_DELIMITERS, detectDelimiter, mapCsvRows, parseDelimited, type CsvDelimiter } from "./csvImport";
+import { parseDelimited } from "@/foundation/ui/lib/delimited";
+import { CSV_DELIMITER_LABELS, CSV_DELIMITERS, detectDelimiter, mapCsvRows, type CsvDelimiter } from "./csvImport";
 import { cellText } from "@/features/database/ui/dbFormat";
 
 /** 読み込むファイルの大きさの上限 */
@@ -42,7 +43,7 @@ export function CsvImportDialog({
   const action = useAction<"read">();
 
   const used = delimiter === "auto" ? detectDelimiter(text) : delimiter;
-  const mapped = text ? mapCsvRows(parseDelimited(text, used), columns, header, emptyAsNull) : null;
+  const mapped = text ? mapCsvRows(parseDelimited(text, used).rows, columns, header, emptyAsNull) : null;
   const targets = mapped?.mapping.filter((c): c is string => c !== null) ?? [];
   const count = mapped?.rows.length ?? 0;
   const over = count > room;

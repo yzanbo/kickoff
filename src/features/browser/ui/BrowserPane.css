@@ -109,12 +109,6 @@
     pointer-events: none;
   }
 
-  /* 境目をドラッグしている間は、ページ・開発者ツールがポインターを横取りしないようにする */
-
-  .browser-body.resizing webview {
-    pointer-events: none;
-  }
-
   /* 開発者ツールのボタンと、出す場所のメニューのボタン（くっつけて 1 つに見せる） */
 
   .browser-devtools-buttons {

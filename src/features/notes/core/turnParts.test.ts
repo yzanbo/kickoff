@@ -18,6 +18,37 @@ test("ノート: どのチャットでも「ノート」が右サイドバーの
   assert.ok(!noteChat.lines.join("\n").includes("利用者が「ノート」と言ったら"));
 });
 
+test("ノート: ノートのチャットはファイルの種類ごとの読み方を添える（Office は zip の中の XML を取り出す・動画は中身を読めない）。画像・PDF などは直す前に確かめる", () => {
+  const linesOf = (file: string) => noteSection({ dir: "/tmp/notes/a", file: `/tmp/notes/a/${file}`, commonDir: null }).lines.join("\n");
+  const guides: [string, string][] = [
+    ["x.md", "ノートは Markdown のファイルです"],
+    ["x.html", "ノートは HTML のファイルです"],
+    ["x.txt", "このファイルは文字のファイルです"],
+    ["x.tsv", "このファイルは CSV の表です"],
+    ["x.png", "このファイルは画像です"],
+    ["x.pdf", "このファイルは PDF です"],
+    ["x.docx", "このファイルは Word の文書です"],
+    ["x.pptx", "このファイルは PowerPoint のスライドです"],
+    ["x.m4a", "このファイルは音声です"],
+    ["x.key", "Pages・Numbers・Keynote か古い形式の文書です"],
+  ];
+  for (const [file, guide] of guides) assert.ok(linesOf(file).includes(guide), file);
+  assert.ok(linesOf("x.xlsx").includes("unzip -p"));
+  assert.ok(linesOf("x.webm").includes("ffprobe"));
+  assert.ok(linesOf("x.numbers").includes("textutil"));
+  // 文字のまま書くものはノートと同じく一緒に作る。ほかは質問に答え、直す前に確かめて写しを作る
+  assert.ok(linesOf("x.csv").includes("このノートの中身を一緒に作ってください"));
+  assert.ok(!linesOf("x.csv").includes("先に写しを作ってください"));
+  assert.ok(linesOf("x.pdf").includes("直す前に利用者に確かめ、壊さないよう先に写しを作ってください"));
+  assert.ok(!linesOf("x.pdf").includes("一緒に作ってください"));
+});
+
+test("ノート: 隠しファイルは作らないよう、既定では一覧に出ず出しても見るだけだと伝える（プロジェクトのチャット・共通のチャット）", () => {
+  const said = "「.」で始まる名前（隠しファイル）は作らないでください（既定ではノートの一覧に出ず、出しても見るだけで操作できません）";
+  assert.ok(noteSection({ dir: "/tmp/notes/a", file: null, commonDir: null }).lines.join("\n").includes(said));
+  assert.ok(noteSection({ dir: "/tmp/notes/_common", file: null, commonDir: null, inCommon: true }).lines.join("\n").includes(said));
+});
+
 test("ノート: 共通のノートのフォルダはノートフォルダと分けて伝え、共通のノート自身のチャットではノートフォルダがそれだと伝える", () => {
   const plain = noteSection({ dir: "/tmp/notes/a", file: null, commonDir: "/tmp/notes/_common" }).lines.join("\n");
   assert.ok(plain.includes("「共通のノート」と言ったら"));

@@ -37,6 +37,8 @@ test("matchKey: Shift つき・⌥ つきは書いたものだけ。⌥ つき�
   // ⌥ を押すと文字が変わる（⌥⌘T の key は "†"）
   assert.equal(matchKey(key("†", { code: "KeyT", metaKey: true, altKey: true }), "mod+alt+code:KeyT", true), true);
   assert.equal(matchKey(key("t", { code: "KeyT", metaKey: true }), "mod+alt+code:KeyT", true), false);
+  // Shift を押すと「.」が「>」になる（⌘⇧. もキーの位置で見る）
+  assert.equal(matchKey(key(">", { code: "Period", metaKey: true, shiftKey: true }), "mod+shift+code:Period", true), true);
   assert.equal(matchKey(key("[", { metaKey: true }), "mod+[", true), true);
   assert.equal(matchKey(key("+", { metaKey: true }), "mod++", true), true);
   assert.equal(matchKey(key("ArrowRight", { metaKey: true, altKey: true }), "mod+alt+ArrowRight", true), true);
@@ -50,6 +52,7 @@ test("keyLabel: 修飾キーは書いた順に、Mac は記号で続け、ほか
   assert.equal(keyLabel("mod+[", false), "Ctrl+[");
   assert.equal(keyLabel("ctrl+code:Digit1", true), "⌃1");
   assert.equal(keyLabel("Escape", true), "Esc");
+  assert.equal(keyLabel("mod+shift+code:Period", true), "⌘⇧.");
   assert.equal(keyLabel("mod+alt+ArrowUp", true), "⌘⌥↑");
   assert.equal(keyLabel("mod+code:Backslash", true), "⌘\\");
   assert.equal(keyLabel("ctrl+code:Backquote", true), "⌃`");
