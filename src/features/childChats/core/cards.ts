@@ -14,6 +14,8 @@ type CardStore = Pick<ChatStoreDeps, "chats" | "events">;
 const CARD_TAIL_TURNS = 3;
 /** 終わりのほうから読む種類（最後の返答の区切りになるものと、いまの動き・失敗の理由） */
 const TAIL_TYPES: readonly ChatEventType[] = ["user", "text", "tool_use", "result", "error", "approval_resolved"];
+/** 推論の深さを探す記録 effort の数（予定は作業ごとに 1 つ、実際の値は変わったときだけ残るので、いちばん新しい作業の予定まで十分届く） */
+const CARD_EFFORT_LIMIT = 50;
 /** 知らせが続いたときにまとめる間（作業中は記録が続くので、1 つごとに読み直さない） */
 export const CARD_SETTLE_MS = 300;
 
@@ -37,6 +39,7 @@ export function readChildCard(store: CardStore, chat: Chat, parentChatId: number
       handoff,
       handedEventId: handoff?.type === "handoff" ? handedEventId(store, parentChatId, chat.id, handoff.data.turn_event_id) : null,
       init: newest("init"),
+      efforts: events.list(chat.id, { types: ["effort"], desc: true, limit: CARD_EFFORT_LIMIT }).reverse(),
       firstNotice: events.list(chat.id, { types: ["notice"], limit: 1 })[0] ?? null,
       firstUser: events.list(chat.id, { types: ["user"], limit: 1 })[0] ?? null,
       lastActivityAt: latestId === null ? null : (events.get(latestId)?.created_at ?? null),

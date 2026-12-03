@@ -5,7 +5,7 @@ import { CARD_EXCERPT_MAX, childCardOf, excerptOf, hasFreshReply, leadingQuote, 
 
 /** 材料（省いた項目は「何もない」） */
 function source(patch: Partial<ChildCardSource> & Pick<ChildCardSource, "tail">, chat: Parameters<typeof makeChat>[1] = {}): ChildCardSource {
-  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, handedEventId: null, init: null, firstNotice: null, firstUser: null, lastActivityAt: null, aiGeneration: 0, ...patch };
+  return { chat: makeChat(2, { parent_chat_id: 1, ...chat }), handoff: null, handedEventId: null, init: null, efforts: [], firstNotice: null, firstUser: null, lastActivityAt: null, aiGeneration: 0, ...patch };
 }
 
 test("書き出し: 空白をまとめて 1 行にし、上限で切る", () => {
@@ -89,4 +89,11 @@ test("渡したあとの新しい答え: いちばん新しい返答が、最後
   assert.equal(hasFreshReply({ reply: { turn_event_id: 10, excerpt: "同" }, handed }), false);
   assert.equal(hasFreshReply({ reply: { turn_event_id: 20, excerpt: "新" }, handed: null }), false);
   assert.equal(hasFreshReply({ reply: null, handed }), false);
+});
+
+test("カードの推論の深さ: 記録 effort から、いちばん新しい作業の実際の値と予定を読む（記録がなければ null）", () => {
+  const ev = eventSequence();
+  assert.equal(childCardOf(source({ tail: [] }), 1).effort, null);
+  const efforts = [ev("effort", { level: "low", planned: true }), ev("effort", { level: "low" }), ev("effort", { level: "high", planned: true })];
+  assert.deepEqual(childCardOf(source({ tail: [], efforts }), 1).effort, { actual: null, planned: "high" });
 });
