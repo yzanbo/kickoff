@@ -17,7 +17,7 @@ export interface AllViewDef {
   icon: LucideIcon;
   /** 左のサイドバーの上の行の並び（小さいほど上） */
   order: number;
-  /** 覚えがないとき、左のサイドバーに行を出すか（行の右クリック・設定の「表示」で変える） */
+  /** 覚えがないとき、左のサイドバーに行を出すか（サイドバーの上の段の右クリック・設定の「表示」で変える） */
   defaultShown: boolean;
   /** この Mac のアプリの中だけ（ブラウザ・スマホでは表示の設定によらず行を出さず、⌘K にも出さない） */
   desktopOnly?: boolean;

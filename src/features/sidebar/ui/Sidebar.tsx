@@ -16,7 +16,7 @@ import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
 import { NewChatButton } from "./NewChatButton";
-import { AllViewRows } from "./AllViewRows";
+import { AllViewRows, NavRows } from "./AllViewRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { stepIndex } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
@@ -88,13 +88,13 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       )}
       {/* 中身（メインのウィンドウではチャットの囲いと同じ囲い。上の信号機・開閉の行は囲いの外） */}
       <div className="sidebar-body">
-      <div className="nav-rows">
+      <NavRows>
         <NewChatButton projectId={newChatProject} onClick={onNewChat} />
         <AllViewRows />
         <button className="nav-row" onClick={onSearch}>
           <Search size={15} /> 検索 <KeyHint command="palette.open" />
         </button>
-      </div>
+      </NavRows>
       <nav className="sidebar-section" aria-label="プロジェクトとチャット">
         <ChatSelectionContext.Provider value={selection}>
           <ProjectNav chats={chats} groups={groups} onNewProject={onNewProject} />

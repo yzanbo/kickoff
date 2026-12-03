@@ -1,4 +1,4 @@
-// 左のサイドバーの上の「全」の行の表示・非表示（行の右クリックのメニューと設定の「表示」の欄が、同じ覚えを同じ形で読み書きする）
+// 左のサイドバーの上の「全」の行の表示・非表示（上の段の右クリックのメニューと設定の「表示」の欄が、同じ覚えを同じ形で読み書きする）
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { availableAllViews, type AllViewDef } from "@/features/projects/ui";
