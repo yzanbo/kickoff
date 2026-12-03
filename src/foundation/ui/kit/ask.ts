@@ -73,10 +73,18 @@ export type AskRequest =
   | ({ kind: "choice"; resolve: (value: string | null, remember: boolean, checked: boolean[]) => void } & ChooseOptions<string>);
 
 let show: ((req: AskRequest) => void) | undefined;
+/** AskHost が置かれるのを待っている whenAskHost */
+const waiting: (() => void)[] = [];
 
 /** AskHost が置かれた・外れた（undefined） */
 export function setAskHost(next: ((req: AskRequest) => void) | undefined): void {
   show = next;
+  if (next) for (const resolve of waiting.splice(0)) resolve();
+}
+
+/** AskHost が置かれたら解ける（置かれる前に頼んだダイアログは出ずにキャンセル扱いになるので、起動してすぐ出すお知らせはこれを待つ） */
+export function whenAskHost(): Promise<void> {
+  return show ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve));
 }
 
 /** 確認のダイアログ。実行を選べばチェックの状態（checks の順）と一覧で選んだ value（一覧がなければ ""）、キャンセルなら null */

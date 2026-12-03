@@ -2,28 +2,23 @@
 // SSE をつなぎ直したら、切れていた間に終わった後片付けのトーストを閉じる。
 // メインのウィンドウは起動したときに、前の終了で打ち切った後片付けもダイアログで知らせる。ゴミ箱から外付けのディスクへ戻す間の進み具合もここ
 import { useEffect } from "react";
-import { alert } from "@/foundation/ui/kit/ask";
 import { onServerEvent, onServerOpen } from "@/foundation/ui/api/events";
 import { showProgressToast, type ProgressToast } from "@/foundation/ui/kit/toast";
 import { MAIN_WINDOW_ID, thisWindowId } from "@/foundation/ui/navigation/windowId";
 import { watchPopouts, windowIsOpen } from "@/foundation/ui/navigation/openPopouts";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { worktreesApi } from "./api/worktrees";
-import { leftoversDialog, restoreText, showsHere } from "./removalToastModel";
+import { noticeLeftovers } from "./leftoverNotice";
+import { restoreText, showsHere } from "./removalToastModel";
 import { removalToasts } from "./removalToasts";
 
 /** 前の終了の「できなかった」を、この窓で聞いたか（読み込み直すまで 1 回。開発時に effect が 2 回流れても 2 回出さない） */
 let leftoversAsked = false;
 
-/** 前の終了で打ち切った後片付けを知らせ、閉じたら一覧から外す（閉じる前に終了したら次の起動でまた出す） */
-async function showLeftovers() {
+function showLeftovers() {
   if (leftoversAsked) return;
   leftoversAsked = true;
-  const { leftovers } = await worktreesApi.worktreeCleanups().catch(() => ({ leftovers: [] }));
-  if (leftovers.length === 0) return;
-  const { title, message } = leftoversDialog(leftovers);
-  await alert(title, message);
-  for (const l of leftovers) await worktreesApi.dismissCleanupLeftover(l.id).catch(() => undefined);
+  void noticeLeftovers({ list: () => worktreesApi.worktreeCleanups().then((c) => c.leftovers), dismiss: (id) => worktreesApi.dismissCleanupLeftover(id) });
 }
 
 function useWorktreeCleanupNotices() {
@@ -36,7 +31,7 @@ function useWorktreeCleanupNotices() {
     });
     // 切れていた間の知らせは届かないので、動いている後片付けを聞き直す
     const offOpen = onServerOpen(() => void removalToasts.resync(() => worktreesApi.worktreeCleanups().then((c) => c.running)));
-    if (here.main) void showLeftovers();
+    if (here.main) showLeftovers();
     return () => {
       off();
       offOpen();
