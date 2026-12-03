@@ -44,8 +44,28 @@
   }
 
   /*
+   * 履歴は、上の Git の操作の帯（.history-toolbar）と下の中身（.changes）を隙間なく 1 つの枠に続け、間は線 1 本で区切る
+   * （帯の下の余白と並びの間の余白が重なって、帯だけ浮いて見えないように）
+   */
+
+  .side-project-view:has(> .history-toolbar) {
+    gap: 0;
+  }
+
+  .side-project-view > .history-toolbar {
+    margin-bottom: 0;
+    border-bottom-width: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .side-project-view > .history-toolbar + .changes {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  /*
    * メインのウィンドウのツールパネルの囲い（.tool-panel-card）の中では、囲いが枠になるので、中身の余白と、道具の画面の枠（ファイル・検索・変更・履歴・ノートの .changes、
-   * DB・GitHub・CI の .tool-frame、履歴の帯）を外す（枠が二重にならないように）。別ウィンドウは囲いがないので今のまま
+   * DB・GitHub・CI の .tool-frame）を外す（枠が二重にならないように。履歴の帯は区切りの下の線だけ残す）。別ウィンドウは囲いがないので今のまま
    */
 
   .side-project-view:is(.tool-panel-card *) {
@@ -57,14 +77,7 @@
     border-radius: 0;
   }
 
-  /* 履歴の上の Git の操作の帯（.history-toolbar）も、囲いの線に枠が重ならないよう、見出しの下に付いた帯にして、下の中身とは線 1 本で区切る */
-
-  .side-project-view:is(.tool-panel-card *):has(> .history-toolbar) {
-    gap: 0;
-  }
-
   .side-project-view:is(.tool-panel-card *) > .history-toolbar {
-    margin-bottom: 0;
     border-width: 0 0 1px;
     border-radius: 0;
   }
