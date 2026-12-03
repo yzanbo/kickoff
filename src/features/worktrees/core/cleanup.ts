@@ -24,7 +24,27 @@ export function byPercent(report: (ratio: number) => void): (ratio: number) => v
   };
 }
 
-/** 後片付けの段 1 つ（progress で写した割合 0〜1 を知らせる。できなければ投げる = 理由の 1 行目を知らせる） */
+/** コロンで終わる 1 行目に続けて添える行の数（git の「次のファイルが…:」のあとのファイル名。多すぎるとダイアログが長くなる） */
+const REASON_DETAIL_LINES = 3;
+
+/**
+ * できなかった理由の 1 行（ダイアログ・お知らせに出す）。ふつうは 1 行目だけだが、git の「Your local changes to the following files would be overwritten by merge:」の
+ * ようにコロンで終わる行は、続く字下げした行（ファイル名）を REASON_DETAIL_LINES まで「、」でつないで添える（1 行目だけでは何が問題か分からないため）
+ */
+export function reasonLine(message: string): string {
+  const [first = "", ...rest] = message.split("\n");
+  if (!/[:：]\s*$/.test(first)) return first;
+  const details: string[] = [];
+  for (const line of rest) {
+    if (!/^\s+\S/.test(line)) break;
+    details.push(line.trim());
+  }
+  if (details.length === 0) return first;
+  const shown = details.slice(0, REASON_DETAIL_LINES).join("、");
+  return `${first.trimEnd()} ${shown}${details.length > REASON_DETAIL_LINES ? ` ほか ${details.length - REASON_DETAIL_LINES} 件` : ""}`;
+}
+
+/** 後片付けの段 1 つ（progress で写した割合 0〜1 を知らせる。できなければ投げる = 理由の 1 行（reasonLine）を知らせる） */
 export interface CleanupStepRun {
   step: WorktreeCleanupStep;
   run(progress: (ratio: number) => void): Promise<void>;
@@ -121,7 +141,7 @@ export class WorktreeCleanups {
       try {
         await run(progress);
       } catch (e) {
-        errors.push({ step, message: errorMessage(e).split("\n")[0] });
+        errors.push({ step, message: reasonLine(errorMessage(e)) });
       }
       job.done.add(step);
       if (this.recorded.has(job.info.id)) this.record(job);
