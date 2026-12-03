@@ -18,12 +18,16 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { HistoryToolbar } from "./HistoryToolbar";
 import { useHistoryOps } from "./useHistoryOps";
 import { useStashActions } from "./useStashActions";
+import { useCommitMenuActions } from "./useCommitMenuActions";
+import { CommitMenu } from "./CommitMenu";
+import { CommitFileMenu, type CommitFileTarget } from "./CommitFileMenu";
 import { GitInitNotice, useProjects } from "@/features/projects/ui";
 
 /**
  * プロジェクトの「履歴」の画面（上に Git の操作の帯、左にブランチ・リモート・ワークツリーなどの一覧、右上にコミットの表、右下に詳細）。
  * ボード・ファイル・変更と並ぶタブ。帯の真ん中の WorktreePicker で見る作業場所を切り替える（ファイル・検索・変更のタブと同じ作業場所）。
- * ブランチ・タグの右クリックで、チェックアウト・プッシュ・マージなどの操作（RefMenu ＋ useBranchActions）、退避の右クリックで戻す・適用・削除（useStashActions）
+ * ブランチ・タグの右クリックで、チェックアウト・プッシュ・マージなどの操作（RefMenu ＋ useBranchActions）、退避の右クリックで戻す・適用・削除（useStashActions）、
+ * コミット・コミットのファイルの右クリックで、チェリーピック・リセット・コピー・ファイルを戻すなど（CommitMenu・CommitFileMenu ＋ useCommitMenuActions）
  */
 export function HistoryTab({
   projectId,
@@ -55,6 +59,10 @@ export function HistoryTab({
   const stashActions = useStashActions(projectId, branchActions, log);
   const stashMenu = useContextMenu<string>();
   const ops = useHistoryOps({ projectId, worktree, git, log, branch: branchActions, stash: stashActions, worktreeActions });
+  // コミットの行・詳細の見出し・変わったファイルの右クリック（右クリックした行を選び、メニューの相手を目で分かるようにする）
+  const commitActions = useCommitMenuActions({ projectId, folder: ops.folder, log, git, branch: branchActions });
+  const commitMenu = useContextMenu<GitCommit>();
+  const fileMenu = useContextMenu<CommitFileTarget>();
   const { projectName } = useProjects();
   // 履歴を開いたら、裏でリモートの情報を取ってくる（ほかの人の push もすぐ札に出す。変更のタブから移ってきたときも。
   // 前の自動のフェッチから間がなければ飛ばす）。取ってきたら Git の状態と一緒に履歴も読み直す
@@ -106,7 +114,18 @@ export function HistoryTab({
           </>
         )}
         <div className="changes-diff">
-          <HistoryMain projectId={projectId} log={log} commit={commit} onSelect={setCommit} onRefMenu={refMenu.open} />
+          <HistoryMain
+            projectId={projectId}
+            log={log}
+            commit={commit}
+            onSelect={setCommit}
+            onRefMenu={refMenu.open}
+            onCommitMenu={(e, picked) => {
+              setCommit(picked);
+              commitMenu.open(e, picked);
+            }}
+            onFileMenu={fileMenu.open}
+          />
         </div>
       </div>
       {refMenu.menu && (
@@ -126,6 +145,8 @@ export function HistoryTab({
           onClose={refMenu.close}
         />
       )}
+      {commitMenu.menu && <CommitMenu at={commitMenu.menu.at} commit={commitMenu.menu.value} actions={commitActions} onClose={commitMenu.close} />}
+      {fileMenu.menu && <CommitFileMenu at={fileMenu.menu.at} target={fileMenu.menu.value} actions={commitActions} onClose={fileMenu.close} />}
       {stashMenu.menu && (
         <PopupMenu at={stashMenu.menu.at} label="退避のメニュー" onClose={stashMenu.close}>
           <MenuItem title="作業場所に戻して、退避の一覧から消します" onSelect={() => void stashActions.pop(stashMenu.menu!.value)}>

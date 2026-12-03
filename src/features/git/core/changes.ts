@@ -5,9 +5,7 @@ import { MAX_FILE_BYTES, workplaceFiles } from "@/foundation/core/files/folderFi
 import { gitPrefix, hasRef, listRemotes } from "@/foundation/core/workplace/reads";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
-
-/** ネットワークを使う操作（プッシュ・プル・フェッチ）の待ち時間 */
-const NETWORK_TIMEOUT = 120_000;
+import { NETWORK_TIMEOUT } from "./actionKit";
 
 /** 差分を返す上限（これより大きければ途中で切る） */
 const MAX_DIFF_CHARS = 400_000;

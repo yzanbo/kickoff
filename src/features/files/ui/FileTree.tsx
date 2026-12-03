@@ -47,6 +47,8 @@ interface Props {
   /** 名前の変更（行にピントがあるときの Enter・右クリック。canRename が false の行は変えない） */
   rename?: FileRename;
   canRename?: (node: TreeNode) => boolean;
+  /** 名前を変えない木のファイルの行の右クリック（履歴のコミットのファイルのメニュー） */
+  onFileMenu?: (e: MouseEvent<HTMLElement>, path: string) => void;
   /** 新しいファイル・フォルダの名前の欄（その中のいちばん上に出す。ファイルの画面だけ） */
   create?: FileCreate;
   /** ファイルの行をドラッグできるようにする（右のファイルのタブの欄へ落として開く・分ける。ファイルの画面だけ） */
@@ -65,7 +67,7 @@ export const siblingNameError = (siblings: readonly { name: string; path: string
  * エクスプローラーのフォルダの木（土台の TreeView の上。開いているフォルダの中だけ描く）。
  * 押す・Space で開く / 開閉、Enter で名前の変更（Finder・ノートの木と同じ）、↑↓←→ で行を移る・開閉する
  */
-export function FileTree({ nodes, open, onToggle, selected, onSelect, multi, marks, actions, rename, canRename, create, fileDrag, sticky, label = "ファイル" }: Props) {
+export function FileTree({ nodes, open, onToggle, selected, onSelect, multi, marks, actions, rename, canRename, onFileMenu, create, fileDrag, sticky, label = "ファイル" }: Props) {
   const creating = create?.creating ?? null;
   const { roots, childrenOf, levelOf, nodeOf } = fileRows(nodes, creating);
   const markOf = (node: TreeNode) => (node.dir ? marks.folders : marks.files).get(node.path);
@@ -121,7 +123,9 @@ export function FileTree({ nodes, open, onToggle, selected, onSelect, multi, mar
               e.preventDefault();
               rename.openMenu(e, node.path, node, multi?.manyFor(node.path) ?? null);
             }
-          : undefined,
+          : onFileMenu && !node.dir
+            ? (e) => onFileMenu(e, node.path)
+            : undefined,
     };
   };
   return (

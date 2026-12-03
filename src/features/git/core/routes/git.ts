@@ -3,7 +3,9 @@ import type { GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, pushBranch, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
-import { gitCommitDetail, gitCommitDiff, gitLog, gitRefs } from "@/features/git/core/history";
+import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitLog, gitRefs } from "@/features/git/core/history";
+import { workplaceFiles } from "@/foundation/core/files/folderFiles";
+import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
 import { gitContract } from "@shared/git/contract";
 import type { Project } from "@shared/projects/types";
@@ -46,6 +48,10 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("stash_pop"), ref: stashRef }),
   z.object({ action: z.literal("stash_apply"), ref: stashRef }),
   z.object({ action: z.literal("stash_drop"), ref: stashRef }),
+  z.object({ action: z.literal("cherry_pick"), hash: refName }),
+  z.object({ action: z.literal("revert"), hash: refName }),
+  z.object({ action: z.literal("reset"), to: refName, mode: z.enum(GIT_RESET_MODES) }),
+  z.object({ action: z.literal("restore_files"), ref: refName.nullable(), paths: z.array(repoPath).min(1).max(1000) }),
 ]);
 
 /** ステージ・ステージの取り消し・変更を捨てるの本文 */
@@ -90,6 +96,17 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
     "GET /api/projects/:projectId/git/commits/:hash/diff": {
       query: workdirQuery.extend({ path: repoPath, old: repoPath.optional() }),
       run: ({ workdir, hash, query }) => gitCommitDiff(workdir, hash, query.path, query.old),
+    },
+    // コミットのパッチ（右クリックの「パッチをコピー」。path を付ければそのファイルだけ）と、コミットを含むブランチ・タグ（「含まれているブランチ・タグ」）
+    "GET /api/projects/:projectId/git/commits/:hash/patch": {
+      query: workdirQuery.extend({ path: repoPath.optional(), old: repoPath.optional() }),
+      run: ({ workdir, hash, query }) => gitCommitPatch(workdir, hash, query.path, query.old),
+    },
+    "GET /api/projects/:projectId/git/commits/:hash/contains": { query: workdirQuery, run: ({ workdir, hash }) => gitCommitContains(workdir, hash) },
+    // 作業場所にいまファイルがあるか（コミットのファイルの右クリックで、開く・外のアプリの項目を出すか決める）
+    "GET /api/projects/:projectId/git/file-exists": {
+      query: workdirQuery.extend({ path: repoPath }),
+      run: async ({ workdir, query }) => ({ exists: await workplaceFiles(workdir).exists(query.path) }),
     },
     // フェッチ（リモートの情報を取ってくる。作業中のファイルは変えない。auto は画面が裏で頼む自動のフェッチで、飛ばすかはコアが決め、失敗は知らせない）・プル（早送りで最新にする）
     "POST /api/projects/:projectId/git/fetch": {

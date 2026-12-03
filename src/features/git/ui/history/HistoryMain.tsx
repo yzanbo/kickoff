@@ -10,6 +10,7 @@ import { CommitView } from "./CommitView";
 import { laneColor } from "./laneColors";
 import type { GitLogController } from "./useGitLog";
 import type { RefTarget } from "./refTarget";
+import type { CommitFileTarget } from "./CommitFileMenu";
 
 /** 履歴の右側（上にコミットの表、下に選んだコミットの詳細。境目はドラッグで動かせる）。⌘F は、下の詳細（変わったファイル・差分）の中を探す */
 export function HistoryMain({
@@ -18,12 +19,18 @@ export function HistoryMain({
   commit,
   onSelect,
   onRefMenu,
+  onCommitMenu,
+  onFileMenu,
 }: {
   projectId: number;
   log: GitLogController;
   commit?: GitCommit;
   onSelect: (commit: GitCommit) => void;
   onRefMenu: (e: MouseEvent, target: RefTarget) => void;
+  /** コミットの行・詳細の見出しの右クリック（コミットのメニュー） */
+  onCommitMenu: (e: MouseEvent, commit: GitCommit) => void;
+  /** 詳細の変わったファイルの右クリック（ファイルのメニュー） */
+  onFileMenu: (e: MouseEvent, target: CommitFileTarget) => void;
 }) {
   // 上のコミットの表の高さ（全体の高さに対する割合 %。下はコミットの詳細）。ドラッグ中は描き直さず、高さだけを書き換えて指に追従させる
   const { paneRef: splitPaneRef, ...split } = useDragSize<HTMLDivElement>({ setting: storage.settings.historySplit, axis: "y", unit: "%", min: 15, max: 85, write: "flexBasis" });
@@ -40,7 +47,7 @@ export function HistoryMain({
   return (
     <div className={cx("history-main", split.resizing && "resizing")}>
       <div ref={splitPaneRef} className="history-table" style={{ flexBasis: `${split.size}%` }}>
-        <CommitTable log={log} selected={commit?.hash} onSelect={onSelect} onRefMenu={onRefMenu} />
+        <CommitTable log={log} selected={commit?.hash} onSelect={onSelect} onRefMenu={onRefMenu} onCommitMenu={onCommitMenu} />
       </div>
       <div className="pane-resizer-y" aria-label="コミットの表の高さを変える" {...split.handle} />
       <div ref={detailRef} className="history-detail">
@@ -57,6 +64,8 @@ export function HistoryMain({
               if (found) onSelect(found);
             }}
             onRefMenu={onRefMenu}
+            onCommitMenu={onCommitMenu}
+            onFileMenu={onFileMenu}
           />
         ) : (
           <p className="muted small changes-hint">コミットを選ぶと、変わったファイルと差分を表示します。</p>

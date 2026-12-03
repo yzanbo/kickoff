@@ -368,11 +368,23 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/commits/:hash/contains",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/commits/:hash/diff",
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/commits/:hash/patch",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/diff",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/file-exists",
     "device": "none"
   },
   {

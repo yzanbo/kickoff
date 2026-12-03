@@ -15,3 +15,5 @@ export type { Selection } from "./tabSelection";
 export { FileTree, siblingNameError, type TreeMulti } from "./FileTree";
 export type { FileRename } from "./useFileOps";
 export { useCodeQuoteMenu } from "./useCodeQuoteMenu";
+/** パスの右クリックの項目（外のアプリ・パスのコピー。git の履歴のコミットのファイルも使う） */
+export { PathMenuItems } from "./PathMenuItems";
