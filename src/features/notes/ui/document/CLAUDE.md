@@ -6,8 +6,8 @@
 
 | ファイル | 中身 |
 |---|---|
-| `NoteView.tsx`・`useNoteDocument.ts`・`NoteEditor.tsx` | 枠・保存・表示の切り替え・編集の部品（下の飾りは Markdown 表示だけ） |
-| `previewMarks.ts`・`previewDecorations.ts`・`inlineSyntax.ts`・`InlineHtml.tsx` | 行の中の飾り（場所は `previewMarks`。中の HTML は返答と同じ処理） |
+| `NoteView`・`useNoteDocument`・`NoteEditor` | 枠・保存・表示の切り替え・編集の部品（下の飾りは Markdown 表示だけ） |
+| `previewMarks`・`previewDecorations`・`inlineSyntax`・`InlineHtml` | 行の中の飾り（場所は `previewMarks`。中の HTML は返答と同じ処理） |
 | `previewRich.ts`・`mermaidBlocks.ts` | 数式と Mermaid を置き換えて描く |
 | `codeHighlight.tsx`・`codeBlocks.ts` | コードの塊の色（返答と同じ部品）と開きの行の帯 |
 | `blockWidgets.tsx`・`NoteTable.tsx`・`TableCell.tsx`・`HtmlBlock.tsx`・`htmlBlocks.ts`・`NoteImage.tsx`・`widgetPortals.tsx` | 表・HTML のまとまり・画像を置き換えて描く（返答と同じ部品。React は portal） |
@@ -15,9 +15,9 @@
 | `tableBlocks.ts`・`tableModel.ts`・`tableEdit.ts`・`tableSyntax.ts` | 表の場所とセル・書き戻し・段落の途中からの表を読む拡張 |
 | `tableStructure.ts`・`tableActions.ts` | 行・列・寄せ・表の足し消し（右クリックは `NoteEditorHandle.contextItems`） |
 | `noteMarkdown.ts`・`noteDoc.ts`・`treeCache.ts`・`blockWalk.ts`・`noteLinks.ts`・`footnotes.ts`・`cjkEmphasis.ts` | 読み取りの組・文と表（木ごとに覚える）・たどる・リンク・脚注・日本語の強調 |
-| `linkTooltip.tsx`・`noteLinkTarget.ts`・`useNoteLinkOpener.ts` | リンクの小窓と ⌘ ＋クリック・行き先・開き方 |
-| `HtmlNotePage.tsx`・`htmlPage.ts` | HTML のページ（iframe） |
-| `viewers/` | 振り分け `noteViewerOf`・画像の枠 `NoteFileView`・表 `NoteCsvTable`・`NoteXlsxView`・Office `NoteOfficeView` |
+| `linkTooltip`・`noteLinkTarget`・`useNoteLinkOpener` | リンクの小窓と ⌘ ＋クリック・行き先・開き方 |
+| `HtmlNotePage`・`htmlPage` | HTML のページ（iframe） |
+| `viewers/` | 振り分け `noteViewerOf`・画像の枠 `NoteFileView`・表 `NoteCsvTable`・`NoteXlsxView`・Office `NoteOfficeView`（draw.io は土台の `kit/drawio`） |
 
 ## 決まり
 

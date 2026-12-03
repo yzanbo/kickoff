@@ -1,0 +1,32 @@
+/* ==== draw.io の図を欄いっぱいの閉じた枠に描く（DrawioDiagram。開いたノート・ファイルのタブのプレビュー） ==== */
+@layer ui {
+  .drawio-diagram {
+    position: relative;
+    display: flex;
+    flex: 1;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .drawio-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: var(--bg);
+  }
+
+  /* 描き終わるまでは枠を隠す（部品の読み込みの途中の崩れを見せない） */
+  .drawio-frame.is-loading {
+    visibility: hidden;
+  }
+
+  .drawio-message {
+    margin: 0;
+    padding: 12px var(--gutter);
+  }
+
+  .drawio-loading {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+}

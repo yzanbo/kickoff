@@ -35,11 +35,13 @@ test("アプリの窓の中の枠の移動: アプリの画面の文書が作っ
   assert.equal(nav("http://127.0.0.1:4318/visual-frame", ""), true);
   assert.equal(nav("http://127.0.0.1:4318/mermaid-frame", "about:blank"), true);
   assert.equal(nav("http://127.0.0.1:4318/office-frame", ""), true);
+  assert.equal(nav("http://127.0.0.1:4318/drawio-frame", ""), true);
   // 一度読んだ閉じた枠は、どこへも移れず読み込み直せない（中のスクリプトでも、画面の文書が src を替えても）
   for (const url of ["http://127.0.0.1:4318/api/projects", "http://127.0.0.1:4318/visual-frame", "about:blank", "about:srcdoc", "https://evil.example/"]) {
     assert.equal(nav(url, "http://127.0.0.1:4318/visual-frame", true, false), false, url);
     assert.equal(nav(url, "http://127.0.0.1:4318/mermaid-frame", true, true), false, url);
     assert.equal(nav(url, "http://127.0.0.1:4318/office-frame", true, false), false, url);
+    assert.equal(nav(url, "http://127.0.0.1:4318/drawio-frame", true, false), false, url);
   }
   // 枠の中のスクリプト・リンクが始めた移動と、枠の中の枠は、アプリの出どころへ移れない
   assert.equal(nav("http://127.0.0.1:4318/api/x", "", true, false), false);

@@ -10,6 +10,9 @@ test("noteFileKindOf: 拡張子で種類を決める（大文字・小文字は�
     ["ページ.HTM", "html"],
     ["表.csv", "csv"],
     ["表.TSV", "csv"],
+    ["構成.drawio", "drawio"],
+    ["図.DIO", "drawio"],
+    ["書き出し.drawio.svg", "image"],
     ["写し.PNG", "image"],
     ["図.jpeg", "image"],
     ["アイコン.ico", "image"],
@@ -42,10 +45,10 @@ test("noteFileKindOf: 拡張子のない名前・名前の先頭の「.」だけ
   assert.equal(noteFileKindOf(".隠し.png"), "image");
 });
 
-test("isTextNoteKind: ノート・CSV・文字のファイルだけが文字のまま読み書きする種類", () => {
+test("isTextNoteKind: ノート・CSV・draw.io の図・文字のファイルだけが文字のまま読み書きする種類", () => {
   assert.deepEqual(
-    ["設計.md", "ページ.html", "表.tsv", "設定.json", "写し.png", "仕様.pdf", "録画.mov", "録音.m4a", "文書.docx", "表.xlsx", "発表.pptx", "文書.pages"].filter((p) => isTextNoteKind(noteFileKindOf(p))),
-    ["設計.md", "ページ.html", "表.tsv", "設定.json"],
+    ["設計.md", "ページ.html", "表.tsv", "構成.drawio", "設定.json", "写し.png", "仕様.pdf", "録画.mov", "録音.m4a", "文書.docx", "表.xlsx", "発表.pptx", "文書.pages"].filter((p) => isTextNoteKind(noteFileKindOf(p))),
+    ["設計.md", "ページ.html", "表.tsv", "構成.drawio", "設定.json"],
   );
 });
 

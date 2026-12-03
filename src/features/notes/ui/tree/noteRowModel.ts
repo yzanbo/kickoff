@@ -12,6 +12,7 @@ const KIND_ICON_NAMES: Record<Exclude<NoteFileKind, "text" | "quicklook">, strin
   markdown: "note.md",
   html: "note.html",
   csv: "table.csv",
+  drawio: "diagram.drawio",
   image: "image.png",
   pdf: "document.pdf",
   video: "video.mp4",

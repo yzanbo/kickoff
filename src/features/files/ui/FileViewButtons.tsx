@@ -1,4 +1,4 @@
-import { CodeXml, Eye, Image, WrapText } from "lucide-react";
+import { CodeXml, Eye, Image, Workflow, WrapText } from "lucide-react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import type { PagePreviewKind } from "./filePreview";
 
@@ -17,18 +17,23 @@ export function WrapToggle({ wrap, onChange }: { wrap: boolean; onChange: (wrap:
   );
 }
 
-/** ファイルの見出しの「プレビュー / コードを表示」（SVG は画像、Markdown・HTML は書式を付けた表示） */
-export function PreviewToggle({ kind, showCode, onClick }: { kind: PagePreviewKind | "svg"; showCode: boolean; onClick: () => void }) {
-  const name = kind === "svg" ? "SVG" : kind === "html" ? "HTML" : "Markdown";
+/** プレビューへ切り替えるときの説明（種類ごと） */
+const PREVIEW_TITLES = {
+  svg: "画像として表示します",
+  drawio: "図として表示します（draw.io の図を描いた見た目。ここでは書けません）",
+  markdown: "書式を付けて表示します（スクリプトは動かさず、リンクは中で開きません）",
+  html: "書式を付けて表示します（スクリプトは動かさず、リンクは中で開きません）",
+} as const;
+
+/** コードの呼び名（「〜のコードを表示・編集します」） */
+const CODE_NAMES = { svg: "SVG", drawio: "draw.io の図の XML", markdown: "Markdown", html: "HTML" } as const;
+
+/** ファイルの見出しの「プレビュー / コードを表示」（SVG は画像、draw.io は図、Markdown・HTML は書式を付けた表示） */
+export function PreviewToggle({ kind, showCode, onClick }: { kind: PagePreviewKind | "svg" | "drawio"; showCode: boolean; onClick: () => void }) {
+  const icon = !showCode ? <CodeXml size={13} aria-hidden /> : kind === "svg" ? <Image size={13} aria-hidden /> : kind === "drawio" ? <Workflow size={13} aria-hidden /> : <Eye size={13} aria-hidden />;
   return (
-    <button
-      className="btn"
-      data-size="sm"
-      aria-pressed={showCode}
-      title={showCode ? (kind === "svg" ? "画像として表示します" : "書式を付けて表示します（スクリプトは動かさず、リンクは中で開きません）") : `${name} のコードを表示・編集します`}
-      onClick={onClick}
-    >
-      {!showCode ? <CodeXml size={13} aria-hidden /> : kind === "svg" ? <Image size={13} aria-hidden /> : <Eye size={13} aria-hidden />} {showCode ? "プレビュー" : "コードを表示"}
+    <button className="btn" data-size="sm" aria-pressed={showCode} title={showCode ? PREVIEW_TITLES[kind] : `${CODE_NAMES[kind]} のコードを表示・編集します`} onClick={onClick}>
+      {icon} {showCode ? "プレビュー" : "コードを表示"}
     </button>
   );
 }

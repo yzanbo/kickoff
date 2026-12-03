@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
 import { isTextViewer, noteFileVersion, noteRawUrl, noteSharesWithAi, noteViewerOf, offersQuickLook } from "./noteViewerModel";
 
-test("noteViewerOf: 画像・PDF・動画・音声・Office はそのまま表示し、iWork と古い形式はクイックルックの案内、ノート・文字のファイル・CSV は編集の部品", () => {
+test("noteViewerOf: 画像・PDF・動画・音声・Office はそのまま表示し、iWork と古い形式はクイックルックの案内、ノート・文字のファイル・CSV・draw.io の図は編集の部品", () => {
   assert.equal(noteViewerOf("資料/図.PNG"), "image");
   assert.equal(noteViewerOf("図.svg"), "image");
   assert.equal(noteViewerOf("仕様.pdf"), "pdf");
@@ -11,6 +11,7 @@ test("noteViewerOf: 画像・PDF・動画・音声・Office はそのまま表�
   assert.equal(noteViewerOf("会議.m4a"), "audio");
   for (const path of ["メモ.md", "ページ.html"]) assert.equal(noteViewerOf(path), "document", path);
   for (const path of ["表.csv", "表.TSV"]) assert.equal(noteViewerOf(path), "csv", path);
+  for (const path of ["構成.drawio", "図.dio"]) assert.equal(noteViewerOf(path), "drawio", path);
   for (const path of ["a.txt", "設定.json", "README", ".env", "a.zip"]) assert.equal(noteViewerOf(path), "text", path);
   assert.equal(noteViewerOf("文書.DOCX"), "docx");
   assert.equal(noteViewerOf("表.xlsx"), "xlsx");
@@ -18,10 +19,10 @@ test("noteViewerOf: 画像・PDF・動画・音声・Office はそのまま表�
   for (const path of ["書類.pages", "表.numbers", "発表.key", "古い.doc", "古い.xls", "古い.ppt", "a.rtf", "マクロ.xlsm"]) assert.equal(noteViewerOf(path), "quicklook", path);
 });
 
-const ALL_VIEWERS = ["document", "text", "csv", "image", "pdf", "video", "audio", "docx", "pptx", "xlsx", "quicklook"] as const;
+const ALL_VIEWERS = ["document", "text", "csv", "drawio", "image", "pdf", "video", "audio", "docx", "pptx", "xlsx", "quicklook"] as const;
 
-test("isTextViewer: 編集の部品で開くのはノート・文字のファイル・CSV だけ", () => {
-  assert.deepEqual(ALL_VIEWERS.filter(isTextViewer), ["document", "text", "csv"]);
+test("isTextViewer: 編集の部品で開くのはノート・文字のファイル・CSV・draw.io の図だけ", () => {
+  assert.deepEqual(ALL_VIEWERS.filter(isTextViewer), ["document", "text", "csv", "drawio"]);
 });
 
 test("noteSharesWithAi: ノートのチャットなど AI に渡す操作はどの種類にも出し、AI に見せないノートと隠しファイル（隠しフォルダの中も）には出さない", () => {

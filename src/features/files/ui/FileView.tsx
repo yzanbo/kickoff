@@ -17,8 +17,9 @@ import { usePreviewMode } from "./usePreviewMode";
 import { useFileDocument } from "./useFileDocument";
 import { filesGitImpl, useBlame, useQuickDiffBase, type FileChange, type FilesGitStatus } from "./filesGit";
 
-// 編集の部品（Monaco）は大きいので、ファイルの中身を初めて開いたときに読み込む
+// 編集の部品（Monaco）は大きいので、ファイルの中身を初めて開いたときに読み込む。draw.io の図の部品も図をプレビューするときだけ
 const CodeEditor = lazy(() => import("./CodeEditor"));
+const DrawioDiagram = lazy(() => import("@/foundation/ui/kit/drawio/DrawioDiagram"));
 
 interface Props {
   projectId: number;
@@ -46,7 +47,7 @@ const message = (text: string) => <p className="muted small diff-message">{text}
 /**
  * ファイルの中身。開く・保存・ほかで変わったときの読み直し・未保存の登録は文書の土台（useFileDocument → useDocument）で、ここはどれを描くかだけ。
  * 開いたらすぐ書ける編集の部品（CodeEditor。⌘S・保存ボタン）、行番号の横に Git との違いの帯。ほかで変わったのに書きかけがあれば conflict の帯で選ばせる。
- * 途中までのファイルは読むだけの表、画像はプレビュー、SVG・Markdown・HTML はプレビューとコードを切り替える（usePreviewMode）。
+ * 途中までのファイルは読むだけの表、画像はプレビュー、SVG・draw.io の図・Markdown・HTML はプレビューとコードを切り替える（usePreviewMode）。
  * 差分から編集するとき（diffBase）は、VS Code と同じく差分を見ながら編集する（左に元の中身、右に編集する中身）
  */
 export function FileView({ projectId, repoPath, path, line, git, diffBase, onSaved, tab, autoFocus = false, inSide = false }: Props) {
@@ -95,9 +96,15 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
         {kind === "raster" && <ImagePreview projectId={projectId} path={path} version={git.version} />}
         {previewing && kind === "svg" && <ImagePreview projectId={projectId} path={path} version={git.version} source={base ? (previewSource ?? undefined) : undefined} />}
         {previewing &&
-          (kind === "markdown" || kind === "html") &&
+          (kind === "markdown" || kind === "html" || kind === "drawio") &&
           (previewSource !== null ? (
-            <PagePreview projectId={projectId} worktree={target.worktree} path={path} kind={kind} content={previewSource} />
+            kind === "drawio" ? (
+              <Suspense fallback={message("図の準備中…")}>
+                <DrawioDiagram xml={previewSource} title={path.slice(path.lastIndexOf("/") + 1)} />
+              </Suspense>
+            ) : (
+              <PagePreview projectId={projectId} worktree={target.worktree} path={path} kind={kind} content={previewSource} />
+            )
           ) : loadError ? (
             <ErrorText message={loadError} className="diff-message" />
           ) : (

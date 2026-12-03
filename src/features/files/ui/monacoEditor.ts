@@ -157,5 +157,10 @@ import "../../../../node_modules/monaco-editor/esm/vs/editor/contrib/suggest/bro
 import "../../../../node_modules/monaco-editor/esm/vs/editor/common/standaloneStrings.js";
 import "../../../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon-modifiers.css";
 
+import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioFrame";
 // 上の読み込みと同じ道筋で読む（パッケージ名で読むと、開発中は Vite が別にまとめ直し、言語の登録先が分かれる）
+import { languages } from "../../../../node_modules/monaco-editor/esm/vs/editor/editor.api.js";
 export { KeyCode, KeyMod, Uri, editor } from "../../../../node_modules/monaco-editor/esm/vs/editor/editor.api.js";
+
+// draw.io の図（.drawio・.dio）の中身は XML なので XML の色を付ける（Monaco の XML の拡張子の一覧にない。同じ id の登録は拡張子を足す）
+languages.register({ id: "xml", extensions: DRAWIO_EXTENSIONS.map((ext) => `.${ext}`) });

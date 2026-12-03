@@ -506,9 +506,9 @@
 | NOTE-005 | ゴミ箱・パスのコピー | notes | M |
 | NOTE-006 | 名前で探す | notes | T:notePaths |
 | NOTE-007 | タブで開く・分けて並べる | notes | M |
-| NOTE-008 | 一覧を隠す・フォルダをすべて開閉・隠しファイル（見るだけ） | notes | T:noteRowModel,M |
+| NOTE-008 | 一覧を隠す・フォルダをすべて開閉・隠しファイルを見る | notes | T:noteRowModel,M |
 | NOTE-009 | 保存先のフォルダを決める | notes | M |
-| NOTE-044 | 画像・PDF・動画・音声・Office を見る・Excel を直す | notes | T:noteViewerModel,officeFrame,xlsxSheetModel,M |
+| NOTE-044 | 画像・PDF・動画・音声・Office・draw.io を見る・Excel を直す | notes | T:noteViewerModel,officeFrame,drawioFrame,xlsxSheetModel,M |
 
 ### 書く
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -522,7 +522,7 @@
 | NOTE-045 | 文字のファイルを書く・CSV を表で見る | notes | T:csvTableModel,delimited,M |
 | NOTE-027 | Markdown 表示で数式と Mermaid を図にする | notes | M |
 | NOTE-034 | Markdown 表示で表を返答と同じ見た目に（段落の途中からの表も） | notes | T:tableBlocks,markdownParity |
-| NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印で移る・⌘Z も） | notes | T:tableEdit,tableState |
+| NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印・⌘Z） | notes | T:tableEdit,tableState |
 | NOTE-036 | 表・行・列を足す・消す・列の寄せ（右クリック・端の「＋」・Tab・Enter） | notes | T:tableStructure |
 | NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と言語名・コピーの帯 | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML を描く | notes | T:inlineSyntax,previewMarks |
@@ -533,7 +533,7 @@
 ### ノートの AI
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-016 | ノートの横で AI と話す（どの種類も） | notes | T:routes.fileChat,M |
+| NOTE-016 | どの種類のノートの横でも AI と話す | notes | T:routes.fileChat,M |
 | NOTE-017 | ノートの下の入力欄から頼む | notes | M |
 | NOTE-018 | AI でフォルダを整理する | notes | M |
 
@@ -582,7 +582,7 @@
 | CODE-010 | 行をいつ誰が変えたかを見る | git | T:blame |
 | CODE-011 | 差分を見ながら直す | files | M |
 | CODE-012 | ファイルの中を探す・置き換える | files | M |
-| CODE-013 | 画像・Markdown・HTML をプレビューする | files | M |
+| CODE-013 | 画像・Markdown・HTML・draw.io をプレビュー | files | M |
 
 ### 検索
 | ID | 機能 | 持ち主 | 確かめ方 |

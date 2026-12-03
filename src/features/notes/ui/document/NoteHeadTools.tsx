@@ -1,4 +1,4 @@
-import { CodeXml, Eye, Save, Table } from "lucide-react";
+import { CodeXml, Eye, Save, Table, Workflow, type LucideIcon } from "lucide-react";
 import type { NoteKind } from "@shared/notes/kinds";
 import type { DocumentStatus } from "@/foundation/ui/document/documentState";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -6,8 +6,11 @@ import { Tag } from "@/foundation/ui/kit/Tag";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
 
-/** 表示を切り替えられる種類（ノートの Markdown・HTML と CSV・TSV） */
-type NoteViewKind = NoteKind | "csv";
+/** 表示を切り替えられる種類（ノートの Markdown・HTML と CSV・TSV・draw.io の図） */
+type NoteViewKind = NoteKind | "csv" | "drawio";
+
+/** 整えて見せる側のアイコン（ふつうは目。CSV の表は表の印、draw.io の図は図の印） */
+const PREVIEW_ICONS: Partial<Record<NoteViewKind, LucideIcon>> = { csv: Table, drawio: Workflow };
 
 /** 表示の切り替えの説明（種類ごと。preview = 整えて見せる / edit = 中身をそのまま） */
 const VIEW_LABELS: Record<NoteViewKind, { preview: string; edit: string }> = {
@@ -22,6 +25,10 @@ const VIEW_LABELS: Record<NoteViewKind, { preview: string; edit: string }> = {
   csv: {
     preview: "表で表示（1 行目を見出しにした表。ここでは書けない）",
     edit: "元の文字を表示（区切りの文字のまま書く）",
+  },
+  drawio: {
+    preview: "図で表示（draw.io の図を描いた見た目。ここでは書けない）",
+    edit: "元の文字を表示（XML のまま書く）",
   },
 };
 
@@ -48,7 +55,7 @@ export function NoteSaveState({ status, titleChanged, shown, savable, onSave }: 
   );
 }
 
-/** 見出しの表示の切り替え（アイコンだけ。名前と説明は乗せたときに出す。整えて見せる = 目（CSV の表は表の印）、記号のまま = ソースの </>） */
+/** 見出しの表示の切り替え（アイコンだけ。名前と説明は乗せたときに出す。整えて見せる = PREVIEW_ICONS、記号のまま = ソースの </>） */
 export function NoteViewToggle({ kind, value, onChange }: { kind: NoteViewKind; value: "preview" | "edit"; onChange: (next: "preview" | "edit") => void }) {
   return (
     <Segmented
@@ -57,7 +64,7 @@ export function NoteViewToggle({ kind, value, onChange }: { kind: NoteViewKind; 
       value={value}
       onChange={onChange}
       options={[
-        { value: "preview", label: VIEW_LABELS[kind].preview, icon: kind === "csv" ? Table : Eye, iconOnly: true },
+        { value: "preview", label: VIEW_LABELS[kind].preview, icon: PREVIEW_ICONS[kind] ?? Eye, iconOnly: true },
         { value: "edit", label: VIEW_LABELS[kind].edit, icon: CodeXml, iconOnly: true },
       ]}
     />

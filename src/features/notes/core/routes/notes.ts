@@ -34,7 +34,7 @@ const ASSET_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+
 const RAW_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/raw\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/raw\// };
 
 /** チャットに足す写しの種類（文字のまま読み書きする種類だけ。画像・PDF・Office などは写しにしない） */
-const SNAPSHOT_MIMES: Partial<Record<NoteFileKind, string>> = { markdown: "text/markdown", html: "text/html", csv: "text/csv", text: "text/plain" };
+const SNAPSHOT_MIMES: Partial<Record<NoteFileKind, string>> = { markdown: "text/markdown", html: "text/html", csv: "text/csv", drawio: "text/xml", text: "text/plain" };
 
 /** ノートの中身の上限（文字） */
 const MAX_NOTE_CHARS = 5_000_000;
