@@ -1,6 +1,6 @@
 // 機能の組み立て: 機能を下の層から作って並べる（本物の起動 startCore.ts とテストの createTestCore が同じものを通る）。並べた順に作って始め、先に止める機能（stopPhase）のあとは逆の順に止める。
 // テストは機能を名前で絞れる（その機能と、作るのに要る下の機能だけを作る）
-import type { AssembledCore, CoreFeature, FeatureName } from "@/foundation/core/feature";
+import { lingeringCount, type AssembledCore, type CoreFeature, type FeatureName } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import { createSettings } from "@/features/settings/core/index";
 import { createTrash, type TrashApi } from "@/features/trash/core/index";
@@ -56,6 +56,8 @@ export interface AppAssembly extends AssembledCore {
     notes: NotesApi;
   };
   runningChats(): { id: number; title: string }[];
+  /** 終わるときに待つ裏の仕事の数（メインが終了の上限を延ばすかを決める） */
+  lingeringWork(): number;
   awakeNeeds(): { running: number; mobileEnabled: boolean };
   terminals: TerminalApi;
 }
@@ -193,6 +195,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
       },
     },
     runningChats: () => (chat.built ? chat().api.runner.busyChats() : []),
+    lingeringWork: () => lingeringCount(features),
     awakeNeeds: () => ({ running: chat.built ? chat().api.runner.stats().running : 0, mobileEnabled: devices.built && devices().api.mobileEnabled() }),
     get terminals() {
       return existing(terminal).api;

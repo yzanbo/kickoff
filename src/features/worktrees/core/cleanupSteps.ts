@@ -1,11 +1,12 @@
 // 消したワークツリーの後片付けの段を作る（Docker の組を下ろす・取り込み済みのリモートのブランチを消す・本体を最新にする・外付けから Mac 内のゴミ箱へ写す）。
 // 段を進めて知らせるのは cleanup.ts、どの段が要るかを決めるのは remove.ts
+import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { listRemotes, upstreamOf } from "@/foundation/core/workplace/reads";
-import type { CleanupStepRun } from "./cleanup";
+import type { CleanupStepRun, WorktreeCleanups } from "./cleanup";
 import type { WorktreeEnvService } from "./env/service";
-import { copyIntoTrash } from "./trashCopy";
+import { awaitingCopy, copyIntoTrash } from "./trashCopy";
 
 /** リモートとやりとりする git の上限（ms） */
 const REMOTE_TIMEOUT_MS = 60_000;
@@ -74,4 +75,17 @@ export function cleanupSteps(deps: CleanupStepDeps, needs: CleanupNeeds): Cleanu
   const { copyTrashId } = needs;
   if (copyTrashId) steps.push({ step: "trash_copy", run: (progress) => copyIntoTrash(deps.trashBin, copyTrashId, progress) });
   return steps;
+}
+
+/**
+ * まだ外付けの隠しフォルダにあるゴミ箱の件を、後片付けとして写し直す（起動したとき。終了の上限で打ち切った・落ちた写しの続き。手元のファイルを写すだけで、
+ * あとから続けても危なくないため）。写すのに失敗して残した件も試し直す（外付けをつなぎ直していれば写せる）
+ */
+export function resumeTrashCopies(deps: CleanupStepDeps & { cleanups: Pick<WorktreeCleanups, "start"> }): void {
+  for (const item of deps.trashBin.items.ofKind("worktree")) {
+    const details = item.details as WorktreeTrashDetails;
+    if (item.project_id === null || !item.origin || !awaitingCopy(details)) continue;
+    const steps = cleanupSteps(deps, { repo: item.origin, composeNames: [], remote: null, pullDir: null, copyTrashId: item.id });
+    deps.cleanups.start({ projectId: item.project_id, path: item.origin, branch: details.branch, windowId: null, byChatId: null, trashId: item.id, steps });
+  }
 }

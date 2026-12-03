@@ -13,7 +13,7 @@
 - 作る道はどれも `WorktreeService.create`（ほかの機能は土台の `creator()`、github は `WorktreesApi.create`）。`node_modules` を APFS の複製で写し、新しく作るときだけ実行環境を整える。
 - 消すのは画面も AI も `WorktreeRemover`（画面は `confirmRemoveWorktree` で失うものを先に出す。数え方 `leftoversOf`・「消すと失う」は `only_here`）。すぐの段でフォルダと git の管理フォルダをゴミ箱へ移し（prune しない。違うディスクは隣の `.kickoff-trash/`）、チャットを本体へ（`usersOf`）・帯を空けて返す。
 - Docker・リモート・本体の pull・外付けから写すのは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup`（頼んだ窓 `window_id`）で知らせる。途中のフォルダを重ねて消すと 409。
-- 外付けから写し終えるまでは `details.place` が隠しフォルダを指す（戻す・消すはそこを見る。写している途中は 409）。
+- 終わるときは後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った段は表 `worktree_cleanup_leftovers` に残す（`GET /api/worktree-cleanups`）。外付けからの写しは起動したときに続ける（写し終えるまで `details.place` が隠しフォルダ。写している途中の戻す・消すは 409）。
 - 「コンテナとデータも消す」は組の名前が本体と同じなら出さない。
 - 実行環境はワークツリーごとにポートの帯と Docker の組の名前を分ける。決めるのは作るときだけ、書くのは Git の外のファイルだけ（管理している `.env` があれば `blocked`）。
 - 色は `GitWorktree.hue`。一覧は土台の店 `worktreesStore` の 1 系統だけ。

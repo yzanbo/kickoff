@@ -1,5 +1,5 @@
 // ワークツリーを消すと、すぐの段で返して後片付けを裏で続ける: 知らせ（始まり・進み具合・済んだ・失敗）・重ねた頼みは 409・
-// 外付けから Mac 内のゴミ箱へ写す
+// 外付けから Mac 内のゴミ箱へ写す・終わるときに上限まで待ち、打ち切ったら次の起動で知らせが取れる
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,8 +9,9 @@ import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { WorktreeCleanupEvent } from "@shared/worktrees/cleanup";
 import { setup, until } from "@/app/core/testing/testServer";
 import { bareRemote, gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
+import { manualClock } from "@/foundation/core/testing/manualClock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { cleanupSteps } from "./cleanupSteps";
+import { resumeTrashCopies } from "./cleanupSteps";
 
 type Ctx = ReturnType<typeof setup>;
 
@@ -65,7 +66,7 @@ test("本体を最新にする片付けは、すぐの段で返し（後片付�
   assert.deepEqual(seen.map((e) => e.state), ["started", "progress", "done"]);
   assert.deepEqual(seen.map((e) => [e.id, e.window_id, e.path, e.branch, e.steps]), Array(3).fill([id, "win-1", wt.path, "feat/pull", ["pull"]]));
   assert.equal(fs.readFileSync(path.join(repo, "b.txt"), "utf8"), "b\n");
-  assert.equal(ctx.worktreeCleanups.busy(wt.path), false);
+  assert.deepEqual((await ctx.api("GET /api/worktree-cleanups")).body, { running: [], leftovers: [] });
 });
 
 test("後片付けができなければ（本体を最新にできない）、消すのは済ませたまま、できなかった段と理由を知らせる", async () => {
@@ -89,10 +90,11 @@ test("消している途中・後片付けの途中のワークツリーを重�
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const wt = await worktreeOf(ctx, "feat/twice");
   const held = heldStep("pull");
-  ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: wt.path, branch: "feat/twice", windowId: null, byChatId: null, trashId: null, steps: [held] });
+  const id = ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: wt.path, branch: "feat/twice", windowId: null, byChatId: null, trashId: null, steps: [held] });
   const res = await remove(ctx, wt.path);
   assert.equal(res.status, 409);
   assert.ok(fs.existsSync(wt.root), "断ったら何も変えない");
+  assert.deepEqual((await ctx.api("GET /api/worktree-cleanups")).body.running.map((j) => j.id), [id]);
   held.finish();
   await until(() => ctx.worktreeCleanups.count() === 0);
   assert.equal((await remove(ctx, wt.path)).status, 200);
@@ -119,11 +121,9 @@ test("外付けの隠しフォルダにある件は、後片付けで Mac 内の
   assert.equal(blocked.status, 409);
   held.finish();
   await until(() => ctx.worktreeCleanups.count() === 0);
-  // 後片付けで写す
+  // 起動したときの写しの続き
   const seen = cleanupEvents(ctx);
-  const deps = { trashBin: ctx.trashBin, envs: ctx.worktreeEnvs, workplace: ctx.k.workplace, pull: async () => {} };
-  const steps = cleanupSteps(deps, { repo, composeNames: [], remote: null, pullDir: null, copyTrashId: item.id });
-  ctx.worktreeCleanups.start({ projectId: ctx.project.id, path: wt.root, branch: "feat/ext", windowId: null, byChatId: null, trashId: item.id, steps });
+  resumeTrashCopies({ trashBin: ctx.trashBin, cleanups: ctx.worktreeCleanups, envs: ctx.worktreeEnvs, workplace: ctx.k.workplace, pull: async () => {} });
   await until(() => seen.some((e) => e.state === "done"));
   const ratios = seen.flatMap((e) => (e.state === "progress" && e.progress !== null ? [e.progress] : []));
   assert.deepEqual([ratios[0], ratios.at(-1)], [0, 1]);
@@ -137,4 +137,39 @@ test("外付けの隠しフォルダにある件は、後片付けで Mac 内の
   assert.equal(fs.readFileSync(path.join(wt.root, "b.txt"), "utf8"), "b\n");
   assert.match(gitIn(repo)("worktree", "list", "--porcelain"), /feat\/ext/);
   assert.deepEqual(restored, []);
+});
+
+test("終わるときは後片付けを上限まで待ち、打ち切ったら済ませられなかった段を残す。次の起動で取れ、知らせ終えたら消せる", async () => {
+  const dbFile = path.join(tempDir(), "kickoff.db");
+  const clock = manualClock();
+  const first = setup({ features: ["worktrees"], dbFile, clock });
+  // 待てば済むもの
+  const quick = heldStep("pull");
+  first.worktreeCleanups.start({ projectId: first.project.id, path: "/tmp/p-worktrees/quick", branch: "quick", windowId: null, byChatId: null, trashId: null, steps: [quick] });
+  const settled = first.worktreeCleanups.settle(25_000);
+  quick.finish();
+  assert.equal(await settled, true);
+  // 上限を過ぎても終わらないもの（写す段は次の起動で続きを写すので残さない）
+  const slow = heldStep("pull");
+  const id = first.worktreeCleanups.start({
+    projectId: first.project.id,
+    path: "/tmp/p-worktrees/slow",
+    branch: "slow",
+    windowId: "win-1",
+    byChatId: null,
+    trashId: null,
+    steps: [{ step: "docker", run: async () => {} }, slow, { step: "trash_copy", run: () => new Promise(() => {}) }],
+  });
+  const waiting = first.worktreeCleanups.settle(25_000);
+  await until(() => clock.pending > 0);
+  await clock.advance(25_000);
+  assert.equal(await waiting, false);
+  await first.close();
+  const next = setup({ features: ["worktrees"], dbFile });
+  const { leftovers } = (await next.api("GET /api/worktree-cleanups")).body;
+  assert.ok(id);
+  assert.deepEqual(leftovers.map((l) => [l.id, l.project_id, l.path, l.branch, l.steps]), [[id, first.project.id, "/tmp/p-worktrees/slow", "slow", ["pull"]]]);
+  assert.equal((await next.api("DELETE /api/worktree-cleanups/leftovers/:leftoverId", { params: { leftoverId: id } })).status, 204);
+  assert.deepEqual((await next.api("GET /api/worktree-cleanups")).body.leftovers, []);
+  assert.equal((await next.api("DELETE /api/worktree-cleanups/leftovers/:leftoverId", { params: { leftoverId: id } })).status, 404);
 });

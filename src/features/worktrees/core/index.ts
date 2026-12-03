@@ -13,6 +13,7 @@ import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { AiWorktreeFinish } from "./aiFinish";
 import { AllChangesCounter } from "./allChanges";
 import { WorktreeCleanups } from "./cleanup";
+import { resumeTrashCopies } from "./cleanupSteps";
 import { baseOf } from "./create";
 import { createWorktreeStores, type WorktreeStores } from "./db/stores";
 import { WorktreeEnvService } from "./env/service";
@@ -22,6 +23,7 @@ import type { MergeCheck } from "./inspect";
 import { WorktreeRemover } from "./remove";
 import { worktreeRoutes } from "./routes/worktrees";
 import { allChangesRoutes } from "./routes/allChanges";
+import { cleanupRoutes } from "./routes/cleanups";
 import { WorktreeService } from "./service";
 import { worktreeToolGroup, worktreeTurnParts } from "./tools";
 import { registerWorktreeTrash } from "./trash";
@@ -90,7 +92,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
   const worktreeEvents = createWorktreeEvents();
   const mergeChecks: MergeCheck[] = [];
   // 消したあと裏で続ける後片付け（できなかったことは頼んだ AI のチャットのお知らせにも残す）
-  const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), notice: (chatId, message) => void events.add(chatId, { type: "notice", message }) });
+  const cleanups = new WorktreeCleanups({ publish: (e) => k.bus.publish(e), leftovers: stores.cleanupLeftovers, clock: k.clock, notice: (chatId, message) => void events.add(chatId, { type: "notice", message }) });
   const remover = new WorktreeRemover({
     store: { ...stores, projects, chats, trash },
     runner: deps.chat.runner,
@@ -141,8 +143,13 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
     aiTools: [worktreeToolGroup(aiFinish)],
     routes: [
       worktreeRoutes({ projectParam: deps.projects.param, service, remover, connectionsIn: (folder) => connectionsIn(folder) }),
+      cleanupRoutes({ cleanups, leftovers: stores.cleanupLeftovers }),
       allChangesRoutes({ store: { projects }, counter }),
     ],
+    // 終わるときは動いている後片付けを待つ（上限まで。打ち切ったら、できなかった段を表に残す）
+    lingering: { count: () => cleanups.count(), settle: () => cleanups.settle().then(() => undefined) },
+    // 前の終了で打ち切った・落ちた外付けからの写しの続き
+    start: () => resumeTrashCopies({ trashBin: deps.trash, cleanups, envs, workplace: k.workplace, pull: deps.git.pull }),
     stop: () => {
       stopUnwatch();
       headWatch.close();

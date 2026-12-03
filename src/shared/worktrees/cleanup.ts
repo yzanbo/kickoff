@@ -47,6 +47,25 @@ export type WorktreeCleanupEvent = WorktreeCleanupJob &
     | { state: "failed"; errors: WorktreeCleanupError[] }
   );
 
+/** 終了の上限で打ち切って、できなかった後片付け（次の起動で知らせる。外付けから写す段は次の起動で続きを写すので入れない） */
+export interface WorktreeCleanupLeftover {
+  /** 後片付けの ID */
+  id: string;
+  project_id: number;
+  path: string;
+  branch: string | null;
+  /** 済ませられなかった段 */
+  steps: WorktreeCleanupStep[];
+  /** 打ち切った時刻（ISO 8601） */
+  created_at: string;
+}
+
+/** 後片付けの様子（GET /api/worktree-cleanups。動いているものと、前の終了で打ち切ってできなかったもの） */
+export interface WorktreeCleanups {
+  running: WorktreeCleanupJob[];
+  leftovers: WorktreeCleanupLeftover[];
+}
+
 /** ゴミ箱から外付けのディスクへ戻すときに写した割合（SSE worktree_restore_progress。0〜1） */
 export interface WorktreeRestoreProgress {
   trash_id: string;
