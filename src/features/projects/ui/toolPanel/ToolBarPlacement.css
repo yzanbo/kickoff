@@ -1,7 +1,7 @@
 /*
  * ツールバーを右以外の辺に置くとき（ToolBar.tsx の data-position。右の形は ToolBar.css）。
- * 左は右の左右反対。上・下はチャットパネルの幅いっぱいに横に置き（data-orientation="horizontal"）、アイコンは左から並べる（収まらなければ横に流し、スクロールバーは出さない）。
- * 選んでいるアイコンの線はいつもツールパネルの側、数の印は左右ならツールパネルの側の上の角、上下なら左上
+ * 左は置き場所と余白を右の左右反対にする。上・下はチャットパネルの幅いっぱいに横に置き（data-orientation="horizontal"）、アイコンは左から並べる（収まらなければ横に流し、スクロールバーは出さない）。
+ * 選んでいるアイコンの線は並ぶ向きだけで決め（縦の左右は左・横の上下は下）、数の印はどの辺でも左上（置く辺を変えてもアイコンの形を変えない）
  */
 @layer feature {
   /* 左: 窓の左端（左のサイドバーがあればその右）。行をすべてまたぐ。右の欄（ツールパネルかチャット）の余白に重ねるのも右の反対 */
@@ -13,16 +13,6 @@
     margin-left: 0;
     border-right: 1px solid transparent;
     border-left: 0;
-  }
-
-  .tool-bar[data-position="left"] .tool-bar-item.active::before {
-    right: 0;
-    left: auto;
-  }
-
-  .tool-bar[data-position="left"] .tool-bar-item :is(.change-count, .tool-bar-refreshing) {
-    right: -3px;
-    left: auto;
   }
 
   /*
@@ -89,23 +79,14 @@
     border-radius: var(--radius) 0 0 var(--radius);
   }
 
-  /* 選んでいるアイコンの線: 下に置けば上の辺、上に置けば下の辺（ツールパネルの側） */
+  /* 選んでいるアイコンの線: 上下のどちらに置いても下の辺（横に並ぶタブの下線と同じ） */
 
   .tool-bar[data-orientation="horizontal"] .tool-bar-item.active::before {
+    top: auto;
     right: 0;
     left: 0;
     width: auto;
     height: 2px;
-  }
-
-  .tool-bar[data-position="top"] .tool-bar-item.active::before {
-    top: auto;
-    bottom: 0;
-  }
-
-  .tool-bar[data-position="bottom"] .tool-bar-item.active::before {
-    top: 0;
-    bottom: auto;
   }
 
   /* ツールパネルの別ウィンドウの中: 中身を囲わないので、重ねずに中身の側の境目の線を引く（右は ToolBar.css。上下の余白はメインのウィンドウと同じ） */
