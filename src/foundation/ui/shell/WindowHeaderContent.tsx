@@ -2,6 +2,7 @@ import "./WindowHeaderContent.css";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNarrowLayout } from "@/foundation/ui/kit/layout/useMediaQuery";
+import { cx } from "@/foundation/ui/lib/cx";
 
 const HeaderHost = createContext<{
   host: HTMLElement | null;
@@ -28,14 +29,23 @@ export function MaximizedHeaderBar() {
   return target?.shown ? <header ref={(element) => target.setHost(element)} className="maximized-header page-header" aria-label="プロジェクト情報" /> : null;
 }
 
-/** 中身をいま共通ヘッダー（窓の上の帯）へ移しているか（移した元の入れ物を空けておかないため。見出しは hoisted を付けて隠す） */
-export function useWindowHeaderHoisted(): boolean {
-  const target = useContext(HeaderHost);
-  return Boolean(target?.shown && target.host);
-}
-
 /** 同じ見出しと操作を移す。通常表示では元の位置に戻し、データや設定の状態は二重に持たない */
 export function WindowHeaderContent({ children }: { children: ReactNode }) {
   const target = useContext(HeaderHost);
   return target?.shown && target.host ? createPortal(children, target.host) : children;
+}
+
+/**
+ * 共通ヘッダーへ移せる画面の見出し: 中身（children）を WindowHeaderContent で移し、移している間は空になった入れ物に hoisted を付ける
+ * （隠して見出しの分を空けないため。隠すのは持ち主の CSS）。after は移さずに入れ物に残すもの
+ */
+export function HoistableHeader({ className, after, children }: { className: string; after?: ReactNode; children: ReactNode }) {
+  const target = useContext(HeaderHost);
+  const hoisted = Boolean(target?.shown && target.host);
+  return (
+    <header className={cx(className, hoisted && "hoisted")}>
+      <WindowHeaderContent>{children}</WindowHeaderContent>
+      {after}
+    </header>
+  );
 }

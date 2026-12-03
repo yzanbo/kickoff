@@ -5,7 +5,7 @@ import { AllProjectsKanban } from "./KanbanBoard";
 import { GitHubStatusCard, useGitHubStatus, useProviders } from "@/features/ai/ui";
 import { StateStats } from "@/features/chatList/ui";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
-import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
+import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
 import { ProjectSwitcher, tagLabel, useVisibleProjects, TagFilterNotice, NoProjectsWelcome } from "@/features/projects/ui";
 import { useChats } from "@/features/chat/ui";
 
@@ -26,8 +26,7 @@ export function AllProjectsPage() {
 
   return (
     <div className="page page-wide page-board">
-      <header className="page-header project-header">
-        <WindowHeaderContent>
+      <HoistableHeader className="page-header project-header">
         <div className="project-title-row">
           <h1>
             <ProjectSwitcher />
@@ -37,8 +36,7 @@ export function AllProjectsPage() {
             <StateStats chats={shownChats} showProject />
           </div>
         </div>
-        </WindowHeaderContent>
-      </header>
+      </HoistableHeader>
       {notReady && (
         <section className="section">
           <div className="card-grid">

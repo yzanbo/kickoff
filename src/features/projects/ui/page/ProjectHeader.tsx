@@ -7,7 +7,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
 import { confirmRestoreProject } from "@/features/projects/ui/projectOrder";
 import type { ProjectViewId } from "@/foundation/ui/navigation/router";
-import { useWindowHeaderHoisted, WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
+import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
 import { isCommonProject } from "@shared/projects/kinds";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { ProjectViewSwitch } from "./ProjectViewSwitch";
@@ -34,10 +34,23 @@ export function ProjectHeader({
   const { project } = data;
   const [mode, setMode] = useProjectHeaderMode();
   const menu = useContextMenu();
-  const hoisted = useWindowHeaderHoisted();
   return (
-  <header className={cx("page-header project-header", mode !== "show" && "title-out", hoisted && "hoisted")}>
-    <WindowHeaderContent>
+  <HoistableHeader
+    className={cx("page-header project-header", mode !== "show" && "title-out")}
+    after={
+      menu.menu && (
+        <ChoiceMenu
+          at={menu.menu.at}
+          title="プロジェクトの見出し"
+          values={PROJECT_HEADER_MODES}
+          labels={PROJECT_HEADER_MODE_LABELS}
+          value={mode}
+          onPick={setMode}
+          onClose={menu.close}
+        />
+      )
+    }
+  >
     <div className={cx("project-title-row", mode === "hover" && "auto-hide")} onContextMenu={menu.open}>
       <h1>
         <ProjectSwitcher project={project} tab={tab} />
@@ -70,18 +83,6 @@ export function ProjectHeader({
         ))}
       </div>
     </div>
-    </WindowHeaderContent>
-    {menu.menu && (
-      <ChoiceMenu
-        at={menu.menu.at}
-        title="プロジェクトの見出し"
-        values={PROJECT_HEADER_MODES}
-        labels={PROJECT_HEADER_MODE_LABELS}
-        value={mode}
-        onPick={setMode}
-        onClose={menu.close}
-      />
-    )}
-  </header>
+  </HoistableHeader>
   );
 }

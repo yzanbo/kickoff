@@ -11,7 +11,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { ListDetail } from "@/foundation/ui/kit/layout/ListDetail";
 import type { ListDetailState } from "@/foundation/ui/kit/layout/useListDetail";
 import { ListHideButton } from "@/foundation/ui/kit/ListRail";
-import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
+import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
 import { ProjectMark } from "@/features/projects/ui/ProjectMark";
 import { useAllView } from "./allViews";
 import type { AllViewSectionBase } from "./allViewModel";
@@ -26,16 +26,14 @@ export function AllViewPage({ tools, children }: { tools?: ReactNode; children: 
   const body = <div className="all-view-body">{children}</div>;
   return (
     <div className="page page-wide page-board">
-      <header className="page-header project-header">
-        <WindowHeaderContent>
-          <div className="project-title-row">
-            <h1 className="all-view-title">
-              <Icon size={16} aria-hidden /> {view.label}
-            </h1>
-            {tools}
-          </div>
-        </WindowHeaderContent>
-      </header>
+      <HoistableHeader className="page-header project-header">
+        <div className="project-title-row">
+          <h1 className="all-view-title">
+            <Icon size={16} aria-hidden /> {view.label}
+          </h1>
+          {tools}
+        </div>
+      </HoistableHeader>
       {view.unsavedSurface ? <UnsavedSurfaceContext value={view.unsavedSurface}>{body}</UnsavedSurfaceContext> : body}
     </div>
   );
