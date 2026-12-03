@@ -28,6 +28,13 @@ export function cellKind(value: DbValue): "null" | "binary" | "empty" | "number"
 /** どのプロジェクトにも属さない接続の呼び名（持ち主は共通の見えないプロジェクト。全 DB のいちばん上の欄・接続のホーム・写す元の組の名前） */
 export const COMMON_CONNECTIONS_TITLE = "共通の接続";
 
+/** 接続を作るボタンの呼び名（右サイドバーの DB の一覧の見出しと、全 DB の左の欄の見出しで同じ。共通の接続は取り込まない） */
+export const CONNECTION_ADD_LABELS = {
+  add: "接続を追加",
+  import: "プロジェクトから取り込む（.env・docker compose・Prisma・SQLite のファイル）",
+  copy: "ほかのプロジェクトの接続を写す",
+} as const;
+
 /** 接続の行に添える場所（SQLite はファイル、ほかは ユーザー@ホスト:ポート/DB） */
 export function connectionScope(c: Pick<DbConnection, "engine" | "host" | "port" | "database" | "username" | "file_path">): string {
   if (isFileDb(c.engine)) return c.file_path ?? "";

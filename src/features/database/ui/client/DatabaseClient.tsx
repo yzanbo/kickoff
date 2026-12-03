@@ -1,5 +1,5 @@
 import "./DatabaseClient.css";
-import { PanelLeftOpen } from "lucide-react";
+import { PanelLeftOpen, Table2 } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { DbConnection } from "@shared/database/types";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
@@ -16,12 +16,13 @@ import { useDbConnections } from "@/features/database/ui/state/connectionsStore"
 import { SideNote } from "@/features/notes/ui";
 import { PopOutTabButton } from "@/features/panel/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ConnectionMenu } from "@/features/database/ui/connection/ConnectionMenu";
 import { DbClientContext, type DbClientActions } from "@/features/database/ui/state/dbClientContext";
 import { DbClientDialogs, type DbDialog } from "./DbClientDialogs";
 import { DbHome } from "./DbHome";
-import { DbList } from "./DbList";
+import { DbInsideList, DbList } from "./DbList";
 import { DbTabPages } from "./DbTabPage";
 import { canCloseDbTab } from "./dbTabClose";
 import { dbSurfaceKey, type DbSurface } from "@/features/database/ui/state/surface";
@@ -40,14 +41,18 @@ const NARROW_WIDTH = 720;
 /**
  * DB クライアント（左に接続の一覧と木、右にタブ（テーブル・SQL））。プロジェクトの「DB」の画面・チャットの右の欄・別ウィンドウで同じものを使い、
  * 開いているタブと木の開き具合は置き場所（surface）ごとに覚える。worktree: SQLite のファイルを開く作業場所（null なら本体）。狭い所では左の一覧を隠し（左上のボタンで重ねて出す）、タブの上にパンくずを出す。
- * 表の変更は、入れ物が渡す未保存の登録簿の置き場所の名前（UnsavedSurfaceContext。なければ置き場所ごとの名前）で出す（入れ物が離れる前に聞く）
+ * 表の変更は、入れ物が渡す未保存の登録簿の置き場所の名前（UnsavedSurfaceContext。なければ置き場所ごとの名前）で出す（入れ物が離れる前に聞く）。
+ * inside: 全 DB の右（surface が all）で、全 DB の左で選んだ接続。渡せば左の一覧はその接続の中身だけにし、接続の一覧のホームも出さない（接続は全 DB の左に並ぶ）
  */
-export function DatabaseClient({ projectId, surface, worktree }: { projectId: number; surface: DbSurface; worktree: string | null }) {
+export function DatabaseClient({ projectId, surface, worktree, inside }: { projectId: number; surface: DbSurface; worktree: string | null; inside?: number }) {
   const surfaceKey = dbSurfaceKey(surface);
   const unsavedSurface = useUnsavedSurface(`database:${surfaceKey}`);
   const connections = useDbConnections(projectId);
   const list = connections.data ?? [];
   const byId = new Map(list.map((c) => [c.id, c]));
+  const insideConnection = inside === undefined ? undefined : byId.get(inside);
+  /** テーブル・列を探す接続（全 DB の右では選んだ接続だけ） */
+  const findIn = inside === undefined ? list : insideConnection ? [insideConnection] : [];
   const { state, update } = useDbClientTabs(surfaceKey);
   const [hidden, setHidden] = useSetting(storage.settings.listHidden);
   const [dialog, setDialog] = useState<DbDialog | null>(null);
@@ -66,13 +71,6 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
     if ((root.current?.clientWidth ?? Infinity) < NARROW_WIDTH) setOverlay(true);
     else setHidden(false);
   };
-
-  // 右の欄の ▾ の「DB ▸」から: 接続を選ぶ・接続を足す。Docker の画面の「DB で開く」から: 接続を選ぶ・案を選んで取り込みの画面を開く
-  useDbClientRequests(surfaceKey, (r) => {
-    if (r.kind === "add") return setDialog({ kind: "edit", connection: null });
-    if (r.kind === "import") return setDialog({ kind: "import", preselect: r.candidate });
-    focusConnection(r.connectionId);
-  });
 
   // 消した接続のタブは閉じる（一覧が届いてから。タブが変わっても見直さない）
   const closeGoneTabs = useEffectEvent(() => {
@@ -121,6 +119,25 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
     showPrep: (target) => setDialog({ kind: "prep", target }),
   };
 
+  // 右の欄の ▾ の「DB ▸」から: 接続を選ぶ・接続を足す。Docker の画面の「DB で開く」から: 接続を選ぶ・案を選んで取り込みの画面を開く。
+  // 全 DB の左の行の右クリックから: 接続を選んだあとに SQL・ER 図・手順ノートのタブを開く
+  useDbClientRequests(surfaceKey, (r) => {
+    switch (r.kind) {
+      case "add":
+        return setDialog({ kind: "edit", connection: null });
+      case "import":
+        return setDialog({ kind: "import", preselect: r.candidate });
+      case "focus":
+        return focusConnection(r.connectionId);
+      case "sql":
+        return actions.openSql(r.connection);
+      case "er":
+        return actions.openEr(r.connection, r.path, r.focus);
+      case "note":
+        return actions.openNote(r.connection);
+    }
+  });
+
   /** 接続の手順ノートをタブで開く（なければ作ってから。作るのをやめたら何もしない） */
   const openConnectionNote = async (c: DbConnection) => {
     const path = c.note_path ?? (await createConnectionNote(projectId, c));
@@ -145,13 +162,24 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
         className={cx("db-client tool-frame", narrow && "narrow")}
         // ⌘⇧O: テーブル・列を探す（ピントがこの DB クライアントの中にあるとき）
         onKeyDown={(e) => {
-          if (hasAppModifier(e) && e.shiftKey && !e.altKey && e.code === "KeyO" && list.length > 0) {
+          if (hasAppModifier(e) && e.shiftKey && !e.altKey && e.code === "KeyO" && findIn.length > 0) {
             e.preventDefault();
             setDialog({ kind: "find" });
           }
         }}
       >
-        {listShown && (
+        {listShown && inside !== undefined && (
+          <DbInsideList
+            connection={insideConnection}
+            loaded={Boolean(connections.data)}
+            error={connections.error}
+            narrow={narrow}
+            width={width}
+            onFind={() => setDialog({ kind: "find" })}
+            onHide={() => (narrow ? setOverlay(false) : setHidden(true))}
+          />
+        )}
+        {listShown && inside === undefined && (
           <DbList
             projectId={projectId}
             connections={list}
@@ -173,7 +201,7 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
             state={state}
             connectionOf={(id) => byId.get(id)}
             surfaceKey={surfaceKey}
-            start={!listShown && <IconButton icon={PanelLeftOpen} label="接続の一覧を表示" onClick={() => (narrow ? setOverlay(true) : setHidden(false))} />}
+            start={!listShown && <IconButton icon={PanelLeftOpen} label={inside === undefined ? "接続の一覧を表示" : "テーブルの一覧を表示"} onClick={() => (narrow ? setOverlay(true) : setHidden(false))} />}
             // 右の欄では「別ウィンドウで開く」（ほかのタブの中身と同じく右端）
             end={<PopOutTabButton />}
             onPin={(key) => update((s) => keepTab(s, key))}
@@ -182,7 +210,12 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
           {active && <DbBreadcrumb tab={active} connection={byId.get(active.connection_id)} narrow={narrow} onOverlay={() => setOverlay(true)} />}
           <div className="db-tab-body">
             <DbTabPages tabs={tabs} state={state} connectionOf={(id) => byId.get(id)} update={update} note={(path, onRenamed) => <SideNote projectId={projectId} area="notes" path={path} chatId={null} sidebarButton onRenamed={onRenamed} />} />
-            {!active && connections.data && (
+            {!active && connections.data && inside !== undefined && (
+              <EmptyState icon={Table2} title="テーブルを選んでください">
+                <p>左の木からテーブル・ビューを選ぶと、ここにタブで開きます。SQL・ER 図・手順ノートは、全 DB の左の接続の行の右クリックから開けます。</p>
+              </EmptyState>
+            )}
+            {!active && connections.data && inside === undefined && (
               <DbHome
                 projectId={projectId}
                 connections={list}
@@ -194,7 +227,7 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
           </div>
         </section>
         {menu.menu && <ConnectionMenu at={menu.menu.at} connection={menu.menu.value} actions={{ ...actions, focus: (c) => focusConnection(c.id) }} onClose={menu.close} />}
-        <DbClientDialogs dialog={dialog} onChange={setDialog} projectId={projectId} worktree={worktree} connections={list} activeTab={active} onImported={(c) => focusConnection(c.id)} onNote={(c) => void openConnectionNote(c)} />
+        <DbClientDialogs dialog={dialog} onChange={setDialog} projectId={projectId} worktree={worktree} connections={list} findIn={findIn} activeTab={active} onImported={(c) => focusConnection(c.id)} onNote={(c) => void openConnectionNote(c)} />
       </div>
     </DbClientContext.Provider>
   );

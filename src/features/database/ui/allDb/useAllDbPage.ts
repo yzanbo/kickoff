@@ -1,7 +1,8 @@
-// 全 DB の画面の状態と操作（欄の並び・開いている接続・共通の接続を作る窓・2 欄の出し方。欄の中は AllDbSections、右は AllDbDetail。描くのは AllDbPage）
+// 全 DB の画面の状態と操作（欄の並び・開いている接続・接続を作る・写す・取り込む窓・行の右クリック・2 欄の出し方。欄の中は AllDbSections、右は AllDbDetail。描くのは AllDbPage）
 import { useState } from "react";
 import type { DbConnection } from "@shared/database/types";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
+import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useAllViewProjects, useAllViewSelection } from "@/features/projects/ui";
 import { storage } from "@/features/database/ui/storage";
 import { requestDbClient } from "@/features/database/ui/state/dbClientRequests";
@@ -9,8 +10,10 @@ import { dbSurfaceKey } from "@/features/database/ui/state/surface";
 import { allDbSelectedText, parseAllDbSelected, type AllDbSelection } from "@/features/database/ui/state/allDbSelection";
 import { confirmLeaveAllDb } from "@/features/database/ui/state/allDbLeave";
 import { allDbSections } from "./allDbModel";
+import { allDbMenuActions } from "./allDbMenu";
+import type { AllDbDialog } from "./AllDbDialogs";
 
-/** 右の DB クライアントに要る幅（DB クライアントの中にも接続の一覧と木があるので広め） */
+/** 右の DB クライアントに要る幅（DB クライアントの中にも選んだ接続の木があるので広め） */
 const DETAIL_MIN_WIDTH = 560;
 
 /** 全 DB の画面の状態と操作（AllDbPage が描く） */
@@ -21,14 +24,20 @@ export function useAllDbPage() {
   // しまった・消したプロジェクトのものは開かない
   const [selected, select] = useAllViewSelection(storage.settings.allSelected, { parse: parseAllDbSelected, format: allDbSelectedText }, (s) => byId.has(s.projectId));
   const layout = useListDetail({ width: storage.settings.allListWidth, hidden: storage.settings.allListHidden, min: 220, keep: DETAIL_MIN_WIDTH, detailMin: DETAIL_MIN_WIDTH, hasSelection: !!selected });
-  /** 接続を作る窓を開いている持ち主（共通のプロジェクト。閉じていれば null） */
-  const [adding, setAdding] = useState<number | null>(null);
+  /** 開いている窓（閉じていれば null） */
+  const [dialog, setDialog] = useState<AllDbDialog | null>(null);
+  /** 行の右クリックの接続のメニュー（持ち主と接続） */
+  const menu = useContextMenu<{ projectId: number; connection: DbConnection }>();
 
-  /** 接続を開く（右の DB クライアントの左の木でその接続を開く。ほかのプロジェクトへ替えるときは、保存していない表の変更を先に聞く） */
-  const open = async (s: AllDbSelection) => {
-    if (selected && selected.projectId !== s.projectId && !(await confirmLeaveAllDb("ほかのプロジェクトの DB クライアントに切り替えます。"))) return;
+  /**
+   * 接続を開く（右の DB クライアントの左の木にその接続の中身を出す。ほかのプロジェクトへ替えるときは、保存していない表の変更を先に聞く）。
+   * やめたら false
+   */
+  const open = async (s: AllDbSelection): Promise<boolean> => {
+    if (selected && selected.projectId !== s.projectId && !(await confirmLeaveAllDb("ほかのプロジェクトの DB クライアントに切り替えます。"))) return false;
     select(s);
     requestDbClient(dbSurfaceKey({ kind: "all", projectId: s.projectId }), { kind: "focus", connectionId: s.connectionId });
+    return true;
   };
 
   /** 一覧へ戻る（狭い所。右の DB クライアントを閉じるので、保存していない表の変更を先に聞く） */
@@ -45,11 +54,21 @@ export function useAllDbPage() {
     selected,
     open,
     close,
-    adding,
-    startAdd: (projectId: number) => setAdding(projectId),
-    endAdd: () => setAdding(null),
-    /** 作った接続をすぐ開く */
-    onAdded: (c: DbConnection) => void open({ projectId: c.project_id, connectionId: c.id }),
+    dialog,
+    /** 窓を開く（見出しの 足す・写す・取り込む） */
+    startDialog: (next: AllDbDialog) => setDialog(next),
+    /** 窓を閉じる（その窓が開いたままのときだけ。閉じる知らせより先に次の窓に替わっても消さない） */
+    endDialog: (closing: AllDbDialog) => setDialog((current) => (current === closing ? null : current)),
+    /** 作った・写した・取り込んだ接続をすぐ開く */
+    onCreated: (c: DbConnection) => void open({ projectId: c.project_id, connectionId: c.id }),
+    menu,
+    /** 行の右クリックのメニューの開く先（タブは右の DB クライアントに、編集・準備の窓はこの画面に開く） */
+    menuActions: (projectId: number) =>
+      allDbMenuActions(projectId, {
+        open,
+        edit: (owner, connection) => setDialog(connection ? { kind: "edit", projectId: owner, connection } : { kind: "add", projectId: owner }),
+        prep: (owner, target) => setDialog({ kind: "prep", projectId: owner, target }),
+      }),
     layout,
   };
 }

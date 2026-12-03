@@ -22,5 +22,5 @@ export function allDbSections(common: { id: number } | null, projects: readonly 
   return [...top, ...projects.map((p) => ({ ...projectSection(p), common: false }))];
 }
 
-/** 行に乗せたときの説明（「名前（PostgreSQL · 本番）を…」。種類と環境は行に印と札でも出す） */
-export const connectionRowTip = (c: Pick<DbConnection, "name" | "engine" | "environment">): string => `${c.name}（${DB_ENGINE_LABELS[c.engine]} · ${DB_ENVIRONMENT_LABELS[c.environment]}）を右の DB クライアントで開く`;
+/** 行に乗せたときの説明（「名前（PostgreSQL · 本番）を…」。種類と環境は行に印と札でも出す。右クリックは接続のメニュー） */
+export const connectionRowTip = (c: Pick<DbConnection, "name" | "engine" | "environment">): string => `${c.name}（${DB_ENGINE_LABELS[c.engine]} · ${DB_ENVIRONMENT_LABELS[c.environment]}）を右の DB クライアントで開く。右クリックで接続のメニュー`;

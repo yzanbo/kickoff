@@ -29,11 +29,17 @@
     padding: 0 4px 0 var(--gutter);
   }
 
+  /* 名前（全 DB の右では接続の名前。長ければ切る） */
+
   .db-list-title {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
     font-size: var(--fs-12);
     font-weight: 600;
     color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .db-list-empty {

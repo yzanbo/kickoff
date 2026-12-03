@@ -21,6 +21,6 @@ test("全 DB の欄: いちばん上に共通の接続（開いて始める）�
   );
 });
 
-test("全 DB の行の説明: 名前・種類・環境", () => {
-  assert.equal(connectionRowTip({ name: "本番", engine: "postgres", environment: "production" }), "本番（PostgreSQL · 本番）を右の DB クライアントで開く");
+test("全 DB の行の説明: 名前・種類・環境と、右クリックで接続のメニュー", () => {
+  assert.equal(connectionRowTip({ name: "本番", engine: "postgres", environment: "production" }), "本番（PostgreSQL · 本番）を右の DB クライアントで開く。右クリックで接続のメニュー");
 });

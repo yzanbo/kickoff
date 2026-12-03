@@ -682,7 +682,7 @@
 | DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
 | DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
 | DB-006 | 接続の並びを変える（一部） | database | M |
-| DB-068 | 全 DB に共通とプロジェクトの接続を並べる | database | T:routes.commonDb,allDbModel |
+| DB-068 | 全 DB に共通とプロジェクトの接続を並べて操作する | database | T:routes.commonDb,allDbModel |
 
 ### つなぎ方と守り
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -692,7 +692,7 @@
 | DB-009 | 環境ごとの色と書き込みの守り | database | M |
 | DB-010 | 読み取り専用の接続で一時的に書く | database | M |
 | DB-011 | パスワードをキーチェーンで暗号化する | database | T:secrets,routes.databases |
-| DB-063 | キーチェーンで開けないパスワードをその場で聞いて使う | database | M |
+| DB-063 | キーチェーンで開けないパスワードをその場で聞く | database | M |
 | DB-064 | 準備のコマンドを確かめて流し、次に確かめる日を出す | database | M |
 
 ### 手順ノート

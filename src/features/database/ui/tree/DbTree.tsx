@@ -25,9 +25,10 @@ import { useTreeLoads } from "./useTreeLoads";
 
 /**
  * 左の木（土台の TreeView の上）: 接続 → DB → スキーマ（PostgreSQL だけ）→ テーブル / ビュー / 関数 / 列挙型 → 列など（DbTreeObjects）。
- * 開いた段だけ読む（useTreeLoads）。名前を押すとタブを開く。接続の右クリックは onConnectionMenu
+ * 開いた段だけ読む（useTreeLoads）。名前を押すとタブを開く。接続の右クリックは onConnectionMenu。
+ * inside を渡せば、その接続の中身（ピン留め・DB・テーブル）だけを根に並べる（全 DB の右。接続の行と右クリックは全 DB の左の欄にある）
  */
-export function DbTree({ connections, onConnectionMenu }: { connections: DbConnection[]; onConnectionMenu: (e: MouseEvent, connection: DbConnection) => void }) {
+export function DbTree(props: { connections: DbConnection[]; onConnectionMenu: (e: MouseEvent, connection: DbConnection) => void } | { inside: DbConnection }) {
   const client = useDbClient();
   const [openList, setOpenList] = useSetting(storage.settings.treeOpen(client.surfaceKey));
   const isOpen = (key: string) => isTreeKeyOpen(openList, key);
@@ -38,7 +39,8 @@ export function DbTree({ connections, onConnectionMenu }: { connections: DbConne
   const [pins, setPins] = useSetting(storage.settings.pins(String(client.projectId)));
   const roots = useTreeLoads((get) => {
     const b: DbTreeBuild = { get, client, isOpen, menu: menu.open };
-    return connections.map((c) => connectionNode(b, c, connected?.includes(c.id) ?? false, pins, (e) => onConnectionMenu(e, c)));
+    if ("inside" in props) return connectionChildren(b, props.inside, pins);
+    return props.connections.map((c) => connectionNode(b, c, connected?.includes(c.id) ?? false, pins, (e) => props.onConnectionMenu(e, c)));
   });
   // 押す・Space: 開閉する段は開閉、葉はタブを開く。テーブル・ビューは名前でタブを開き、矢印で開閉する
   const activate = (key: string, e: KeyboardEvent | MouseEvent) => {
@@ -50,7 +52,7 @@ export function DbTree({ connections, onConnectionMenu }: { connections: DbConne
     else if (node.children !== undefined) setOpen(key, !isOpen(key));
     else row.onOpen?.();
   };
-  const tree = useTree<string, DbTreeNode>({ roots, open: { isOpen, set: setOpen }, onActivate: activate, label: "DB の接続" });
+  const tree = useTree<string, DbTreeNode>({ roots, open: { isOpen, set: setOpen }, onActivate: activate, label: "inside" in props ? `${props.inside.name} の中身` : "DB の接続" });
   const pin: DbPin | null = target?.table && (target.table.kind === "table" || target.table.kind === "view") ? { connection_id: target.connection.id, path: target.path, name: target.table.name, kind: target.table.kind } : null;
   const pinned = pin !== null && isPinned(pins, pin);
   return (
@@ -108,19 +110,22 @@ function findNode(nodes: readonly DbTreeNode[], key: string): DbTreeNode | undef
   return undefined;
 }
 
-function connectionNode(b: DbTreeBuild, c: DbConnection, connected: boolean, pins: readonly DbPin[], onMenu: (e: MouseEvent) => void): DbTreeNode {
+/** 接続の中身: ピン留めしたテーブル → DB の並び（読むとつながる） */
+function connectionChildren(b: DbTreeBuild, c: DbConnection, pins: readonly DbPin[]): DbTreeNode[] {
   const key = treeKey.connection(c.id);
   const worktree = b.client.worktreeOf(c.id);
-  const children = (): DbTreeNode[] => {
-    const dbs = b.get(JSON.stringify(["databases", c.id, c.updated_at, worktree]), () => dbApi("GET /api/projects/:projectId/db-connections/:connectionId/databases", dbAt(b.client.projectId, c.id, worktree)));
-    return [
-      ...pinNodes(b, c, pins),
-      ...loadedNodes(key, dbs, c, (d) =>
-        // DB が 1 つだけ（SQLite の main など）なら段を飛ばしてテーブルを出す
-        d.databases.length === 1 && !d.has_schemas ? objectNodes(b, c, `${key}:objects`, { database: d.databases[0], schema: null }) : databaseNodes(b, c, d.databases, d.current, d.has_schemas),
-      ),
-    ];
-  };
+  const dbs = b.get(JSON.stringify(["databases", c.id, c.updated_at, worktree]), () => dbApi("GET /api/projects/:projectId/db-connections/:connectionId/databases", dbAt(b.client.projectId, c.id, worktree)));
+  return [
+    ...pinNodes(b, c, pins),
+    ...loadedNodes(key, dbs, c, (d) =>
+      // DB が 1 つだけ（SQLite の main など）なら段を飛ばしてテーブルを出す
+      d.databases.length === 1 && !d.has_schemas ? objectNodes(b, c, `${key}:objects`, { database: d.databases[0], schema: null }) : databaseNodes(b, c, d.databases, d.current, d.has_schemas),
+    ),
+  ];
+}
+
+function connectionNode(b: DbTreeBuild, c: DbConnection, connected: boolean, pins: readonly DbPin[], onMenu: (e: MouseEvent) => void): DbTreeNode {
+  const key = treeKey.connection(c.id);
   return {
     key,
     row: {
@@ -133,7 +138,7 @@ function connectionNode(b: DbTreeBuild, c: DbConnection, connected: boolean, pin
       title: `${c.name}（${DB_ENGINE_LABELS[c.engine]} · ${DB_ENVIRONMENT_LABELS[c.environment]}${c.read_only ? " · 読み取り専用" : ""}）\n${connectionScope(c)}`,
       onMenu,
     },
-    children: b.isOpen(key) ? children() : "lazy",
+    children: b.isOpen(key) ? connectionChildren(b, c, pins) : "lazy",
   };
 }
 

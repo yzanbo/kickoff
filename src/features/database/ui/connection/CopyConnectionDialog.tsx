@@ -16,9 +16,9 @@ import { copySourceProjects, copySourcesOf } from "./copySources";
 /**
  * ほかのプロジェクトの DB の接続を、このプロジェクトに写すダイアログ（接続はプロジェクトごとなので、同じ DB を使うときに写す）。
  * 写す元には共通の接続も並べる（写すのはコピーで、元は残る。写した接続はこのプロジェクトのチャットの AI も使える）。
- * パスワードは「パスワードも写す」を選んだときだけ（初めはオフ）
+ * パスワードは「パスワードも写す」を選んだときだけ（初めはオフ）。写せたら写した接続を onCopied に渡す（全 DB の画面が開く）
  */
-export function CopyConnectionDialog({ projectId, onClose }: { projectId: number; onClose: () => void }) {
+export function CopyConnectionDialog({ projectId, onCopied, onClose }: { projectId: number; onCopied?: (connection: DbConnection) => void; onClose: () => void }) {
   const { ref: dialogRef, ...dialog } = useModalDialog();
   const { projects } = useProjects();
   const others = copySourceProjects(projects, projectId);
@@ -38,8 +38,18 @@ export function CopyConnectionDialog({ projectId, onClose }: { projectId: number
     e.preventDefault();
     if (picked === null) return;
     // 送れたら閉じる（押し直したら前の失敗の文は消える）
-    const ok = await action.run("submit", async () => applyConnection(await dbApi("POST /api/projects/:projectId/db-connections/copy", { params: { projectId }, body: { from_id: picked, copy_password: withPassword } })), { keepBusy: true });
-    if (ok) dialog.close();
+    let copied: DbConnection | null = null;
+    const ok = await action.run(
+      "submit",
+      async () => {
+        copied = await dbApi("POST /api/projects/:projectId/db-connections/copy", { params: { projectId }, body: { from_id: picked, copy_password: withPassword } });
+        applyConnection(copied);
+      },
+      { keepBusy: true },
+    );
+    if (!ok) return;
+    dialog.close();
+    if (copied) onCopied?.(copied);
   };
 
   return (

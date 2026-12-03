@@ -95,11 +95,6 @@
     white-space: nowrap;
   }
 
-  .all-db-row-connected {
-    display: inline-flex;
-    flex: none;
-  }
-
   .all-db-env {
     display: inline-flex;
     flex: none;
@@ -107,6 +102,17 @@
     align-items: center;
     margin-left: auto;
     color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* 欄の下の数のまとめ（右サイドバーの DB の一覧の下の帯と同じ中身） */
+
+  .all-db-summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px var(--gutter) 6px 28px;
+    overflow: hidden;
     white-space: nowrap;
   }
 

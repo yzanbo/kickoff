@@ -10,9 +10,11 @@ import type { DbClientActions } from "@/features/database/ui/state/dbClientConte
 import { disconnectConnection } from "@/features/database/ui/state/sqlSessions";
 
 /** 接続のメニューが開く先（DB クライアントの中からはその DB クライアント。全 DB の左の行からは、選んで右に開いてから頼む） */
-export interface ConnectionMenuActions extends Pick<DbClientActions, "projectId" | "worktreeOf" | "openSql" | "openEr" | "openNote" | "editConnection" | "showPrep"> {
+export interface ConnectionMenuActions extends Pick<DbClientActions, "projectId" | "worktreeOf" | "openEr" | "openNote" | "editConnection" | "showPrep"> {
   /** 接続を木で開く（閉じていた段を読むとつながる） */
   focus(connection: DbConnection): void;
+  /** 新しい SQL のタブを開く */
+  openSql(connection: DbConnection): void;
 }
 
 /** 接続の右クリック: 接続する / 接続を切る・SQL を開く・ER 図・手順ノート・準備のコマンド（あれば）・編集・写す・消す */

@@ -7,8 +7,8 @@ import type { AllDbPageState } from "./useAllDbPage";
 
 /**
  * 右の中身: 開いた接続の持ち主の DB クライアント（右サイドバーの DB と同じ部品。そのプロジェクトのものとして開き、開いているタブ・木の開き具合は
- * 右サイドバーとは別に all-<プロジェクト> で覚える。SQLite のファイルはいつも本体で開く）。保存していない表の変更は画面の書きかけの置き場所に出る
- * （表の項目の unsavedSurface）。選んでいなければ案内
+ * 右サイドバーとは別に all-<プロジェクト> で覚える。左の木は開いた接続の中身だけ。SQLite のファイルはいつも本体で開く）。
+ * 保存していない表の変更は画面の書きかけの置き場所に出る（表の項目の unsavedSurface）。選んでいなければ案内
  */
 export function AllDbDetail({ t, onBack }: { t: AllDbPageState; onBack?: () => void }) {
   const s = t.selected;
@@ -16,7 +16,7 @@ export function AllDbDetail({ t, onBack }: { t: AllDbPageState; onBack?: () => v
     return (
       <EmptyState icon={Database} title="接続を選んでください">
         <p>
-          いちばん上の「共通の接続」は、どのプロジェクトにも属さない接続です（見出しの ＋ から作れます。チャットの AI で使えるのは共通のチャットの AI だけ）。プロジェクトの欄は、開くと接続が並びます。選ぶと、その接続の DB クライアントをここに出します。
+          いちばん上の「共通の接続」は、どのプロジェクトにも属さない接続です（チャットの AI で使えるのは共通のチャットの AI だけ）。プロジェクトの欄は、開くと接続が並びます。選ぶと、その接続のテーブルの一覧と DB クライアントをここに出します。接続を足す・写す・取り込むは欄の見出しのボタン、SQL・ER 図・編集などは行の右クリックからできます。
         </p>
       </EmptyState>
     );
@@ -26,7 +26,7 @@ export function AllDbDetail({ t, onBack }: { t: AllDbPageState; onBack?: () => v
   return (
     <AllViewDetail owner={{ id: s.projectId, name }} onBack={onBack}>
       <div className="all-db-client">
-        <LazyDatabaseClient key={s.projectId} projectId={s.projectId} surface={{ kind: "all", projectId: s.projectId }} worktree={null} />
+        <LazyDatabaseClient key={s.projectId} projectId={s.projectId} surface={{ kind: "all", projectId: s.projectId }} worktree={null} inside={s.connectionId} />
       </div>
     </AllViewDetail>
   );

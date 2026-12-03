@@ -1,4 +1,5 @@
 import "./DbList.css";
+import type { ReactNode } from "react";
 import { Copy, FolderInput, PanelLeftClose, Plus, Search } from "lucide-react";
 import type { DbConnection } from "@shared/database/types";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -7,7 +8,10 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { DbTree } from "@/features/database/ui/tree/DbTree";
 import { ConnectionsSummary } from "@/features/database/ui/connection/ConnectionsSummary";
+import { CONNECTION_ADD_LABELS } from "@/features/database/ui/dbFormat";
 import { useIsCommonProject } from "@/features/projects/ui";
+
+type DbListWidth = ReturnType<typeof useDragSize<HTMLElement>>;
 
 /**
  * 左の一覧: 見出し（接続を足す・取り込む・写す・テーブルと列を探す・隠す）→ 接続の木 → 下の帯（つないでいる数・AI に見せる接続の数）。
@@ -19,7 +23,7 @@ export function DbList({
   loaded,
   error,
   narrow,
-  width: { paneRef: widthPaneRef, ...width },
+  width,
   onAdd,
   onImport,
   onCopy,
@@ -32,7 +36,7 @@ export function DbList({
   loaded: boolean;
   error: string | undefined;
   narrow: boolean;
-  width: ReturnType<typeof useDragSize<HTMLElement>>;
+  width: DbListWidth;
   onAdd: () => void;
   onImport: () => void;
   onCopy: () => void;
@@ -42,15 +46,21 @@ export function DbList({
 }) {
   const common = useIsCommonProject(projectId);
   return (
-    <aside ref={widthPaneRef} className={cx("db-list", narrow && "overlay")} style={narrow ? undefined : { width: width.size }}>
-      <div className="db-list-head bar">
-        <span className="db-list-title">接続</span>
-        <IconButton icon={Search} label="テーブル・列を探す（⌘⇧O）" onClick={onFind} disabled={connections.length === 0} />
-        <IconButton icon={Plus} label="接続を追加" onClick={onAdd} />
-        {!common && <IconButton icon={FolderInput} label="プロジェクトから取り込む（.env・docker compose・Prisma・SQLite のファイル）" onClick={onImport} />}
-        <IconButton icon={Copy} label="ほかのプロジェクトの接続を写す" onClick={onCopy} />
-        <IconButton icon={PanelLeftClose} label="一覧を隠す" onClick={onHide} />
-      </div>
+    <DbListFrame
+      narrow={narrow}
+      width={width}
+      title="接続"
+      findable={connections.length > 0}
+      onFind={onFind}
+      onHide={onHide}
+      tools={
+        <>
+          <IconButton icon={Plus} label={CONNECTION_ADD_LABELS.add} onClick={onAdd} />
+          {!common && <IconButton icon={FolderInput} label={CONNECTION_ADD_LABELS.import} onClick={onImport} />}
+          <IconButton icon={Copy} label={CONNECTION_ADD_LABELS.copy} onClick={onCopy} />
+        </>
+      }
+    >
       <ErrorText message={error} />
       {loaded && connections.length === 0 ? (
         <div className="db-list-empty small muted">
@@ -68,6 +78,60 @@ export function DbList({
         <DbTree connections={connections} onConnectionMenu={onConnectionMenu} />
       )}
       {connections.length > 0 && <ConnectionsSummary className="db-list-foot" projectId={projectId} connections={connections} />}
+    </DbListFrame>
+  );
+}
+
+/**
+ * 全 DB の右の左の一覧: 全 DB の左で選んだ接続の中身（ピン留め・DB・テーブル）だけ。見出しは接続の名前と、テーブル・列を探す・隠す。
+ * 接続の行・足す・写す・取り込む・接続の右クリック・数のまとめは、全 DB の左の欄にある（同じ接続を 2 か所に並べない）
+ */
+export function DbInsideList({ connection, loaded, error, narrow, width, onFind, onHide }: { connection: DbConnection | undefined; loaded: boolean; error: string | undefined; narrow: boolean; width: DbListWidth; onFind: () => void; onHide: () => void }) {
+  return (
+    <DbListFrame narrow={narrow} width={width} title={connection?.name ?? "接続"} findable={connection !== undefined} onFind={onFind} onHide={onHide}>
+      <ErrorText message={error} />
+      {connection ? (
+        <DbTree inside={connection} />
+      ) : (
+        loaded && (
+          <div className="db-list-empty small muted">
+            <p>この接続はもうありません。全 DB の左の欄から選び直してください。</p>
+          </div>
+        )
+      )}
+    </DbListFrame>
+  );
+}
+
+/** 左の一覧の枠: 見出し（名前・テーブルと列を探す・添えるボタン・隠す）→ 中身。狭い所では重ねて出し、幅のつまみは出さない */
+function DbListFrame({
+  narrow,
+  width: { paneRef: widthPaneRef, ...width },
+  title,
+  findable,
+  tools,
+  onFind,
+  onHide,
+  children,
+}: {
+  narrow: boolean;
+  width: DbListWidth;
+  title: string;
+  findable: boolean;
+  tools?: ReactNode;
+  onFind: () => void;
+  onHide: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <aside ref={widthPaneRef} className={cx("db-list", narrow && "overlay")} style={narrow ? undefined : { width: width.size }}>
+      <div className="db-list-head bar">
+        <span className="db-list-title">{title}</span>
+        <IconButton icon={Search} label="テーブル・列を探す（⌘⇧O）" onClick={onFind} disabled={!findable} />
+        {tools}
+        <IconButton icon={PanelLeftClose} label="一覧を隠す" onClick={onHide} />
+      </div>
+      {children}
       {!narrow && <div className="pane-resizer db-list-resizer" {...width.handle} />}
     </aside>
   );
