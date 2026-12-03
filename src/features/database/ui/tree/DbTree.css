@@ -38,14 +38,6 @@
     white-space: nowrap;
   }
 
-  /* 接続の行の名前の後ろの「つないでいる」印（木・テーブル・SQL のタブの接続が開いている間） */
-
-  .db-tree-connected {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-  }
-
   .db-tree-connection .db-tree-label {
     font-weight: 600;
   }
@@ -56,15 +48,12 @@
     box-shadow: inset 3px 0 0 var(--db-env, var(--extra-muted));
   }
 
-  .db-tree-lock {
+  /* 行の名前の後ろに薄く添える文（接続の環境・既定の DB・列の型など） */
+
+  .db-tree-note {
     display: inline-flex;
     flex: none;
     align-items: center;
-    color: var(--muted);
-  }
-
-  .db-tree-note {
-    flex: none;
     font-size: var(--fs-11);
     color: var(--extra-muted);
   }
@@ -142,23 +131,5 @@
 
   .db-tree-row > svg.db-tree-pin {
     color: var(--accent);
-  }
-
-  /* 木の接続の行の名前の後ろの、手順ノートがあることの小さな印 */
-
-  .db-tree-note {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    color: var(--extra-muted);
-  }
-
-  /* 木の接続の行の「確かめる日が来た」印 */
-
-  .db-tree-check {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    color: var(--warn);
   }
 }

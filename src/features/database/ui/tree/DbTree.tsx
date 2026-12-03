@@ -1,7 +1,6 @@
 import "./DbTree.css";
-import { CalendarClock, Database, Layers, Lock, Network, Pin, PinOff, Server, StickyNote, Table2 } from "lucide-react";
+import { Database, Layers, Network, Pin, PinOff, Server, Table2 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { isCheckDue, localToday } from "@shared/database/dbPrep";
 import { DB_ENGINE_LABELS, DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { dbApi, dbAt, dbOne } from "@/features/database/ui/api";
 import { isTreeKeyOpen, treeKey, withTreeKeyOpen } from "./treeKeys";
@@ -13,11 +12,11 @@ import { useTree } from "@/foundation/ui/kit/list/useTree";
 import { useDbConnectedIds } from "@/features/database/ui/state/connectionsStore";
 import { storage } from "@/features/database/ui/storage";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
-import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { connectionScope } from "@/features/database/ui/dbFormat";
 import { EngineMark } from "@/features/database/ui/connection/EngineMark";
+import { ConnectionMarks } from "@/features/database/ui/connection/ConnectionMarks";
 import { isPinned, togglePin, type DbPin } from "@/features/database/ui/dbPins";
 import { objectNodes } from "./DbTreeObjects";
 import { pinNodes } from "./DbTreePins";
@@ -129,30 +128,7 @@ function connectionNode(b: DbTreeBuild, c: DbConnection, connected: boolean, pin
       className: cx("db-tree-connection", `db-env-${c.environment}`),
       icon: <EngineMark engine={c.engine} read="name" />,
       label: c.name,
-      mark: (
-        <>
-          {c.read_only && (
-            <span className="db-tree-lock" data-tip="読み取り専用（書く文は流しません）" aria-label="読み取り専用">
-              <Lock size={11} aria-hidden />
-            </span>
-          )}
-          {connected && (
-            <span className="db-tree-connected" data-tip="つないでいます（右クリックの「接続を切る」で切れます）" aria-label="つないでいます">
-              <StatusDot tone="ok" />
-            </span>
-          )}
-          {c.note_path && (
-            <span className="db-tree-note" data-tip={`手順ノート: ${c.note_path}`} aria-label="手順ノートあり">
-              <StickyNote size={11} aria-hidden />
-            </span>
-          )}
-          {isCheckDue(c.check_on, localToday()) && (
-            <span className="db-tree-check" data-tip={`確かめる日（${c.check_on}）が来ました${c.check_note ? `: ${c.check_note}` : ""}`} aria-label="確かめる日が来ました">
-              <CalendarClock size={11} aria-hidden />
-            </span>
-          )}
-        </>
-      ),
+      mark: <ConnectionMarks connection={c} connected={connected} />,
       note: DB_ENVIRONMENT_LABELS[c.environment],
       title: `${c.name}（${DB_ENGINE_LABELS[c.engine]} · ${DB_ENVIRONMENT_LABELS[c.environment]}${c.read_only ? " · 読み取り専用" : ""}）\n${connectionScope(c)}`,
       onMenu,

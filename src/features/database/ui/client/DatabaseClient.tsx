@@ -193,7 +193,7 @@ export function DatabaseClient({ projectId, surface, worktree }: { projectId: nu
             )}
           </div>
         </section>
-        {menu.menu && <ConnectionMenu at={menu.menu.at} connection={menu.menu.value} onClose={menu.close} />}
+        {menu.menu && <ConnectionMenu at={menu.menu.at} connection={menu.menu.value} actions={{ ...actions, focus: (c) => focusConnection(c.id) }} onClose={menu.close} />}
         <DbClientDialogs dialog={dialog} onChange={setDialog} projectId={projectId} worktree={worktree} connections={list} activeTab={active} onImported={(c) => focusConnection(c.id)} onNote={(c) => void openConnectionNote(c)} />
       </div>
     </DbClientContext.Provider>

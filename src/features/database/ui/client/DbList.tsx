@@ -1,13 +1,12 @@
 import "./DbList.css";
 import { Copy, FolderInput, PanelLeftClose, Plus, Search } from "lucide-react";
-import { isAiVisible } from "@shared/database/aiVisibility";
 import type { DbConnection } from "@shared/database/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
-import { useDbConnectedIds } from "@/features/database/ui/state/connectionsStore";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { DbTree } from "@/features/database/ui/tree/DbTree";
+import { ConnectionsSummary } from "@/features/database/ui/connection/ConnectionsSummary";
 import { useIsCommonProject } from "@/features/projects/ui";
 
 /**
@@ -68,22 +67,8 @@ export function DbList({
       ) : (
         <DbTree connections={connections} onConnectionMenu={onConnectionMenu} />
       )}
-      {connections.length > 0 && <ListFoot projectId={projectId} connections={connections} />}
+      {connections.length > 0 && <ConnectionsSummary className="db-list-foot" projectId={projectId} connections={connections} />}
       {!narrow && <div className="pane-resizer db-list-resizer" {...width.handle} />}
     </aside>
-  );
-}
-
-/** 下の帯: 「n つ接続中 · AI に見せる: n」 */
-function ListFoot({ projectId, connections }: { projectId: number; connections: DbConnection[] }) {
-  const connected = useDbConnectedIds(projectId).data ?? [];
-  const live = connections.filter((c) => connected.includes(c.id)).length;
-  const shown = connections.filter(isAiVisible);
-  return (
-    <div className="db-list-foot small muted">
-      <span title="木・テーブル・SQL のタブでいまつないでいる接続の数">{live} つ接続中</span>
-      <span aria-hidden>·</span>
-      <span title={shown.length > 0 ? `チャットの AI に見せる接続: ${shown.map((c) => c.name).join("、")}` : "チャットの AI に見せる接続はありません"}>AI に見せる: {shown.length}</span>
-    </div>
   );
 }

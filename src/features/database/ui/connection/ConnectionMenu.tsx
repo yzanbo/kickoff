@@ -6,13 +6,17 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import { applyConnection, forgetConnection, useDbConnectedIds } from "@/features/database/ui/state/connectionsStore";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
-import { useDbClient } from "@/features/database/ui/state/dbClientContext";
-import { requestDbClient } from "@/features/database/ui/state/dbClientRequests";
+import type { DbClientActions } from "@/features/database/ui/state/dbClientContext";
 import { disconnectConnection } from "@/features/database/ui/state/sqlSessions";
 
+/** 接続のメニューが開く先（DB クライアントの中からはその DB クライアント。全 DB の左の行からは、選んで右に開いてから頼む） */
+export interface ConnectionMenuActions extends Pick<DbClientActions, "projectId" | "worktreeOf" | "openSql" | "openEr" | "openNote" | "editConnection" | "showPrep"> {
+  /** 接続を木で開く（閉じていた段を読むとつながる） */
+  focus(connection: DbConnection): void;
+}
+
 /** 接続の右クリック: 接続する / 接続を切る・SQL を開く・ER 図・手順ノート・準備のコマンド（あれば）・編集・写す・消す */
-export function ConnectionMenu({ at, connection: c, onClose }: { at: Placement; connection: DbConnection; onClose: () => void }) {
-  const client = useDbClient();
+export function ConnectionMenu({ at, connection: c, actions: client, onClose }: { at: Placement; connection: DbConnection; actions: ConnectionMenuActions; onClose: () => void }) {
   const connected = useDbConnectedIds(client.projectId).data?.includes(c.id) ?? false;
 
   /** 「ER 図」: つないでいる DB（PostgreSQL は public のスキーマ）で開く */
@@ -26,7 +30,7 @@ export function ConnectionMenu({ at, connection: c, onClose }: { at: Placement; 
 
   /** 「接続する」: 左の木で開き（閉じていた段を読むとつながる）、開いたままの木でもつなぎ直す（失敗は木の行に出る） */
   const connect = () => {
-    requestDbClient(client.surfaceKey, { kind: "focus", connectionId: c.id });
+    client.focus(c);
     dbApi("GET /api/projects/:projectId/db-connections/:connectionId/databases", dbAt(client.projectId, c.id, client.worktreeOf(c.id))).catch(() => undefined);
   };
 
