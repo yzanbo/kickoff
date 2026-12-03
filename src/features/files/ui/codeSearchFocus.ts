@@ -1,4 +1,4 @@
-// ⌘⇧F で右サイドバーの検索の欄にピントを置く頼み（コマンド files.codeSearch が検索の画面を見せてから頼む）と、フォルダー内を検索する頼み。
+// ⌘⇧F でツールパネルの検索の欄にピントを置く頼み（コマンド files.codeSearch が検索の画面を見せてから頼む）と、フォルダー内を検索する頼み。
 // もう開いている検索欄には知らせで、これから開く検索欄（画面を移った直後）は描いたときに受け取る
 
 import { commands } from "@/foundation/ui/commands";
@@ -13,12 +13,12 @@ const TTL_MS = 3000;
 export const codeSearchFocus = createRequest(TTL_MS);
 
 /**
- * フォルダーの右クリックの「フォルダー内を検索」の頼み（含めるファイルをそのフォルダーにする）。右サイドバーのファイルと検索は別の部品なので、
+ * フォルダーの右クリックの「フォルダー内を検索」の頼み（含めるファイルをそのフォルダーにする）。ツールパネルのファイルと検索は別の部品なので、
  * 検索へ移ってから描いた検索の画面の EditorTab が受け取る
  */
 export const folderSearch = createRequest<{ projectId: number; folder: string }>(TTL_MS);
 
-/** ⌘⇧F: 開いている（なければサイドバーで選んでいる）プロジェクトの右サイドバーで検索を見せ、検索の欄にピントを置く（チャットの中の文言の全文検索は palette.contentSearch） */
+/** ⌘⇧F: 開いている（なければサイドバーで選んでいる）プロジェクトのツールパネルで検索を見せ、検索の欄にピントを置く（チャットの中の文言の全文検索は palette.contentSearch） */
 export const codeSearchCommand = commands.item({
   id: "files.codeSearch",
   title: "プロジェクトのファイルの中を探す",

@@ -38,7 +38,7 @@ export function KanbanBoard({ projectId }: { projectId: number }) {
 
 /**
  * 全プロジェクトのカンバン（全プロジェクトの画面）。右のパネルを持たず、カードを押すとそのプロジェクトへ移って開く（サイドバー・⌘⇧A・検索と同じ。
- * 同じチャットが全プロジェクトとプロジェクトの 2 つのパネルで別々に開かないように）。ツールバーに「新規」は置かない（プロジェクトのボードにもない。新しいチャットは ⌘N・サイドバー・タブの列の＋から始める）。
+ * 同じチャットが全プロジェクトとプロジェクトの 2 つのパネルで別々に開かないように）。ボードの操作の行に「新規」は置かない（プロジェクトのボードにもない。新しいチャットは ⌘N・サイドバー・タブの列の＋から始める）。
  * 下書きの列には、すべてのプロジェクトの下書きを並べる（押すとその欄の画面へ移って開く）
  */
 export function AllProjectsKanban() {
@@ -101,7 +101,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const drafts = useMemo(() => (projectIds ? allDrafts.filter((d) => projectIds.has(d.projectId)) : allDrafts), [allDrafts, projectIds]);
   // 全プロジェクトのボードのプロジェクトの段は、見出しのドラッグで並べ替える（サイドバーと同じ並び）
   const laneReorder = useProjectLaneReorder(allProjects);
-  // 並び順（ツールバーの「並び順」。列・まとまりの中もこの順）
+  // 並び順（ボードの操作の行の「並び順」。列・まとまりの中もこの順）
   const { sort, setSort, compare } = useChatSort(projectIds ? [...projectIds] : projectId !== undefined ? [projectId] : []);
   // ⌘ / Shift ＋クリックで選んだカード（サイドバーと同じ決まりで、まとめて操作する欄とメニューもサイドバーと同じ SelectionBar。範囲はボードの画面の並び）
   const selection = useChatSelectionState(

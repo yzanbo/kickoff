@@ -20,12 +20,12 @@ const RECORDS_DIR = path.resolve("test-records/ui");
 const STYLES_DIR = path.resolve(".snapshots");
 const THEMES = ["dark", "light"];
 
-/** 右サイドバーでその画面を見せた、プロジェクト alpha の画面（ボード・チャット以外の画面はどれも右サイドバーで開く。画面の口 openSideView を呼ぶ） */
+/** ツールパネルでその画面を見せた、プロジェクト alpha の画面（ボード・チャット以外の画面はどれもツールパネルで開く。画面の口 openToolView を呼ぶ） */
 const sideScreen = (name, title, view) => ({
   name,
   title,
   hash: (f) => `#/projects/${f.projects.alpha}`,
-  pre: (f) => `(await import(${JSON.stringify(rendererModule("src/features/projects/ui/rightSidebar/sideOpenRequests.ts"))})).openSideView(${f.projects.alpha}, ${JSON.stringify(view)});`,
+  pre: (f) => `(await import(${JSON.stringify(rendererModule("src/features/projects/ui/toolPanel/toolViewOpenRequests.ts"))})).openToolView(${f.projects.alpha}, ${JSON.stringify(view)});`,
 });
 
 /**

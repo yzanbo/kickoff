@@ -4,10 +4,10 @@ import { focusedPane, noteTab, openInFocusedPane, panelKey, type PanelScope, typ
 import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";
 import { confirmLeaveNote } from "./noteLeave";
 
-/** 右サイドバーのノートの右のタブの欄の範囲（真ん中のノートのタブとは別に覚える） */
+/** ツールパネルのノートの右のタブの欄の範囲（真ん中のノートのタブとは別に覚える） */
 export const sideNoteScope = (projectId: number): ViewScope => `view-side-${projectId}`;
 
-/** ノートのタブの右の欄の覚える名前（プロジェクトごと。scope を渡せばその範囲 = 右サイドバーのノート） */
+/** ノートのタブの右の欄の覚える名前（プロジェクトごと。scope を渡せばその範囲 = ツールパネルのノート） */
 export const notePanelKey = (projectId: number, scope?: PanelScope) => panelKey("notes", scope ?? projectId);
 
 /** 全ノートの画面の右のタブの欄（どのプロジェクトのノートも 1 つの欄に開く。範囲はプロジェクトによらない "all"） */
@@ -49,7 +49,7 @@ export interface NoteMove {
 }
 
 /**
- * 名前を変えた・動かしたノート（フォルダならその中のノート）のタブの付け替え（パネルの mapTabs に渡す。ノートのタブの右・右サイドバー・チャットの右の欄のどれでも。
+ * 名前を変えた・動かしたノート（フォルダならその中のノート）のタブの付け替え（パネルの mapTabs に渡す。ノートのタブの右・ツールパネル・チャットの右の欄のどれでも。
  * チャットの右の欄のタブはそのチャットに付けたまま）。行き先が別の欄（プロジェクト・置き場）なら、タブのキーが変わるので新しいタブに置き換わる
  */
 export const movedNoteTab = ({ projectId, area, from, to, toProjectId = projectId, toArea = area }: NoteMove) => (t: NoteTab): NoteTab =>

@@ -13,7 +13,7 @@ import { notesApi } from "./api";
 export const COMMON_NOTES_LABEL = "共通のノート";
 
 /** 共通のノートの欄が空のときの案内（ノートのタブ・全ノートの画面で同じ） */
-export const COMMON_NOTES_EMPTY_HINT = "共通のノートはまだありません。見出しの ＋ から作ると、どのプロジェクトの右サイドバーのノート・全ノートの画面からも開けます（どのチャットの AI からも読み書きできます）。";
+export const COMMON_NOTES_EMPTY_HINT = "共通のノートはまだありません。見出しの ＋ から作ると、どのプロジェクトのツールパネルのノート・全ノートの画面からも開けます（どのチャットの AI からも読み書きできます）。";
 
 // 共通のノートの id と使えない理由（コアは知らせを出さないので、設定とプロジェクトの知らせで読み直す。重なり・場所はどちらかが変わったときにだけ変わる）
 const defaultsStore = createStore<NoteDefaults>({ load: () => notesApi("GET /api/notes/defaults"), reloadOn: { settings: true, project: true } });

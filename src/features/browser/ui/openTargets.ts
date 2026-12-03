@@ -4,7 +4,7 @@ import { openSideBrowser } from "./panel/openBrowserTab";
 
 declare module "@/foundation/ui/navigation/open" {
   interface OpenTargetMap {
-    /** そのプロジェクトの右サイドバー（チャット欄）のブラウザの新しいタブ（右サイドバーを別ウィンドウへ移していれば、そのウィンドウで） */
+    /** そのプロジェクトのツールパネルのブラウザの新しいタブ（ツールパネルを別ウィンドウへ移していれば、そのウィンドウで） */
     browser: { projectId: number; url: string };
   }
 }

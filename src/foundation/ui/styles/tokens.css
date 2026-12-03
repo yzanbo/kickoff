@@ -88,7 +88,7 @@
   --radius-lg: 12px;
   --row: 36px;
   /* 欄の余白（左のサイドバー・真ん中の画面・右のチャット欄・パネルの左右と、真ん中の画面の中身の枠のまわり）。どこもこの値にそろえる。
-     6px（12px では右端のアイコンの列の両側などで広すぎ、場所ごとに違う値にすると浮く） */
+     6px（12px ではツールバーの両側などで広すぎ、場所ごとに違う値にすると浮く） */
   --gutter: 6px;
   /* スクロールバーの幅（下の ::-webkit-scrollbar と同じ値にする） */
   --scrollbar-w: 8px;
@@ -189,7 +189,7 @@
  *   --sidebar-w  左のサイドバーの幅（useSidebar.ts）
  *   --agents-w   チャットの画面の右の欄（サブエージェントの欄）の幅・--agents-shown 開き終えたときの幅（AgentSplit.tsx → useCoverableWidth.ts）
  *   --bottom-h   下のパネルの高さ（useBottomPanel.ts）
- *   --chat-w     プロジェクトのチャット欄の幅（useProjectChat.ts・ProjectChat.tsx）
+ *   --tool-panel-size ツールパネルの大きさ（左右は幅・上下は高さ。useToolPanel.ts・ToolPanel.tsx）
  *   --note-chat-w ノートの会話の欄の幅・--note-chat-h 下に置くときの高さ（%）と --note-chat-h-num（同じ値の数）・--note-quick-h ノートの下の入力欄の高さ（NoteView.tsx・useBottomChatMotion.ts）
  *   --docker-log-h Docker の画面のログの画面の高さ（タブの高さに対する %。DockerTab.tsx）
  *   --depth      ファイルの木の段の深さ（FileTree.tsx）

@@ -9,7 +9,7 @@ import { panelStateOf, setPanelOwnership, takePanels } from "./panelStore";
 
 installMemoryStorage();
 
-test("チャット欄の受け渡し: 取り出すときも戻すときもタブの後始末をせず（ターミナルのシェルを止めない）、戻したタブは種類の onMoveToWindow で受け取る", async () => {
+test("ツールパネルの受け渡し: 取り出すときも戻すときもタブの後始末をせず（ターミナルのシェルを止めない）、戻したタブは種類の onMoveToWindow で受け取る", async () => {
   // 閉じたタブの後始末（ターミナルならシェルを止める）と、受け取り（シェルの持ち主になる）を呼んだか
   const closed: string[] = [];
   const moved: string[] = [];

@@ -31,7 +31,7 @@ function routerConfig() {
   return config;
 }
 
-/** 開くファイル（チャットの返答のファイルのチップから右サイドバーへ頼む。worktree はワークツリーのフォルダ、なければ本体） */
+/** 開くファイル（チャットの返答のファイルのチップからツールパネルへ頼む。worktree はワークツリーのフォルダ、なければ本体） */
 export interface FileTarget {
   path: string;
   line?: number;

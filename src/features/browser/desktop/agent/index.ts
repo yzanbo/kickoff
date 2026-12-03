@@ -1,7 +1,7 @@
 // AI（チャットのエージェント）に埋め込みブラウザを操作させる口（コアの BrowserControl の実装）。タブの登録簿は tabRegistry.ts、
 // 画面への頼みと「AI 操作中」の知らせは windowRequests.ts、ページへの操作は pageActions.ts。
 // 画面のブラウザのタブは、webview の準備ができたら自分を登録する（agentBrowser.register。タブのキーとプロジェクト）。
-// AI が新しいタブを開くときは、画面に頼んでそのプロジェクトのチャット欄にタブを足させ、その webview が登録されるのを待つ。
+// AI が新しいタブを開くときは、画面に頼んでそのプロジェクトのツールパネルにタブを足させ、その webview が登録されるのを待つ。
 // 操作したタブは画面に知らせ（onActivity）、タブに「AI 操作中」の印を出し、表に出ていなくても見えない形で並べさせる（撮る・押すため）。
 // 作業の初めに使うタブは、画面に頼んで欄を開いて表に出させ（onRevealRequest。キーボードのピントは動かさない）、並び終えるのを待ってから操作する
 
@@ -29,7 +29,7 @@ export const agentBrowser: BrowserControl = {
     const after = reveal ? afterKeyOf(reveal) : undefined;
     // 前に表に出したタブがもう閉じていれば、利用者は見ていないので表に出さない
     const show = reveal !== null && after !== undefined;
-    // チャット欄はメインのウィンドウか別ウィンドウにあるので、どちらにも頼み、そのプロジェクトのチャット欄を出している画面が答える
+    // ツールパネルはメインのウィンドウか別ウィンドウにあるので、どちらにも頼み、そのプロジェクトのツールパネルを出している画面が答える
     const result = await askWindows<OpenReply>((wc, requestId) => sendEvent(wc, "agentBrowser", "onOpenRequest", requestId, projectId, url, show, after ?? null), {
       ok: (r) => !("error" in r),
       timeoutMs: 5000,

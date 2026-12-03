@@ -10,7 +10,7 @@ export const dockerView: ProjectViewDef = {
   group: "docker",
   order: 90,
   desktopOnly: true,
-  places: ["rightSidebar", "chatSide"],
+  places: ["toolPanel", "chatSide"],
   chatSide: { hint: () => "Docker（このプロジェクトの compose のサービス）", about: "compose のサービス", bare: true },
   Page: DockerViewPage,
 };

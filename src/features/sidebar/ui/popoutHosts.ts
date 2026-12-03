@@ -1,5 +1,5 @@
-// メインのウィンドウ: サイドバー・チャット欄・右サイドバーの画面だけの別ウィンドウの受け口。開いている間、いまの画面を写して送り（どれも、開いているプロジェクト・チャットに合わせるため）、
-// サイドバーには種類の follow の写し（下書き・子チャットの行に要るパネルの値。chatPanel の panelFollow.ts）を、チャット欄にはチャット欄の状態そのものを渡す（panel の state/panelHandOff.ts）
+// メインのウィンドウ: サイドバー・ツールパネル・ツールパネルの画面だけの別ウィンドウの受け口。開いている間、いまの画面を写して送り（どれも、開いているプロジェクト・チャットに合わせるため）、
+// サイドバーには種類の follow の写し（下書き・子チャットの行に要るパネルの値。chatPanel の panelFollow.ts）を、ツールパネルにはツールパネルの状態そのものを渡す（panel の state/panelHandOff.ts）
 import { useEffect, useState } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { handSidePanelsOut, ownSidePanelsAgain, panelKey, setPanelOpen, takeSidePanelsBack } from "@/features/panel/ui";
@@ -14,13 +14,13 @@ let openedCount = 0;
 const nextOpened = () => ++openedCount;
 
 /**
- * 返すのは、チャット欄を別ウィンドウへ移しているか（このウィンドウのチャット欄は描かない）。
+ * 返すのは、ツールパネルを別ウィンドウへ移しているか（このウィンドウのツールパネルは描かない）。
  * 開くたびの番号（0 = 開いていない）が変わったら、いまの状態を送り直す（「閉じた → 開いた」が続けて届き、まとめて描かれても前と同じ値にならないよう、番号は重ねない）
  */
 export function usePopoutHosts(route: Route): { sideHeld: boolean } {
   const [sidebar, setSidebar] = useState(0);
   const [side, setSide] = useState(0);
-  // 開いている右サイドバーの画面だけの別ウィンドウ（行き先。いまの画面を送るため）
+  // 開いているツールパネルの画面だけの別ウィンドウ（行き先。いまの画面を送るため）
   const [views, setViews] = useState<ReadonlySet<string>>(() => new Set());
   const putView = (key: string, open: boolean) =>
     setViews((prev) => {
@@ -30,7 +30,7 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
       else next.delete(key);
       return next;
     });
-  // 戻されたときに開くチャット欄のプロジェクト（知らせを受けたときのいまの画面）
+  // 戻されたときに開くツールパネルのプロジェクト（知らせを受けたときのいまの画面）
   const latestRoute = useLatest(route);
   useEffect(() => {
     const offs = [
@@ -44,10 +44,10 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
         setSide(m.open ? nextOpened() : 0);
       }),
       onWindowMessage("returnSidePanels", (m) => {
-        // 戻されたチャット欄を受け取り（シェルの持ち主をこのウィンドウに）、開くなら開いてから、別ウィンドウに閉じてよいと知らせる
+        // 戻されたツールパネルを受け取り（シェルの持ち主をこのウィンドウに）、開くなら開いてから、別ウィンドウに閉じてよいと知らせる
         const projectId = routeProjectId(latestRoute.current);
         void takeSidePanelsBack(m.panels).finally(() => {
-          // 「チャット欄に戻す」はいまのプロジェクトの欄を開き、✕ は閉じたまま戻す（別ウィンドウではいつも開いていたので、どの欄も閉じる）
+          // 「ツールパネルに戻す」はいまのプロジェクトの欄を開き、✕ は閉じたまま戻す（別ウィンドウではいつも開いていたので、どの欄も閉じる）
           for (const [key] of m.panels) setPanelOpen(key, false);
           if (m.open && projectId !== null) setPanelOpen(panelKey("side", projectId), true);
           setSide(0);
@@ -55,7 +55,7 @@ export function usePopoutHosts(route: Route): { sideHeld: boolean } {
         });
       }),
     ];
-    // 別ウィンドウが閉じた（メインプロセスから。落ちた・画面が知らせられずに閉じたときも）: 移したままにしない。チャット欄は、戻されずに閉じたなら
+    // 別ウィンドウが閉じた（メインプロセスから。落ちた・画面が知らせられずに閉じたときも）: 移したままにしない。ツールパネルは、戻されずに閉じたなら
     // 状態はなくなっているので、このウィンドウでまた持つ（✕ はメインプロセスが止めて、戻してから閉じる）
     const offClosed = onPopoutClosed((closed) => {
       putView(closed, false);

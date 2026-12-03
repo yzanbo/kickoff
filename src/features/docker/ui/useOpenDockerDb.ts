@@ -22,7 +22,7 @@ export function useOpenDockerDb(projectId: number, compose: DockerCompose, servi
 
   const request = async () => {
     if (service.running > 0) return void open();
-    const ok = await confirm({ title: `${service.name} が動いていません。起動しますか`, message: "起動して、動き出したら右サイドバーの DB で開きます。", confirmLabel: "起動して開く" });
+    const ok = await confirm({ title: `${service.name} が動いていません。起動しますか`, message: "起動して、動き出したらツールパネルの DB で開きます。", confirmLabel: "起動して開く" });
     if (!ok) return;
     failureAtStart.current = compose.failure?.at ?? null;
     sawOperation.current = false;

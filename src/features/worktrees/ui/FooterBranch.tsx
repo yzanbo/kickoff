@@ -7,7 +7,7 @@ export function FooterBranch({ projectId }: { projectId: number | undefined }) {
   return projectId === undefined ? null : <MainBranch projectId={projectId} />;
 }
 
-/** VS Code の左下と同じ。押すと右サイドバーで変更を開く */
+/** VS Code の左下と同じ。押すとツールパネルで変更を開く */
 function MainBranch({ projectId }: { projectId: number }) {
   const branch = useMainBranch(projectId);
   if (!branch) return null;
@@ -15,7 +15,7 @@ function MainBranch({ projectId }: { projectId: number }) {
     <button
       type="button"
       className="footer-button footer-branch"
-      title={`ブランチ（本体）: ${branch}\n押すと右サイドバーで変更を開きます`}
+      title={`ブランチ（本体）: ${branch}\n押すとツールパネルで変更を開きます`}
       onClick={() => open({ kind: "projectView", projectId, view: "changes" })}
     >
       <GitBranch size={13} aria-hidden /> {branch}

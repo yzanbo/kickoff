@@ -14,7 +14,7 @@ export function NoteSettings() {
     <section className="section">
       <h2>ノート</h2>
       <p className="muted small">
-        プロジェクトのノート（右サイドバーの「ノート」）は、プロジェクトの外のこのフォルダに Markdown で保存します。この下に、プロジェクトごとのフォルダを自動で作ります（初めてノートを使ったときのプロジェクト名。あとでプロジェクト名を変えてもフォルダは同じ）。Finder やほかのアプリ（Obsidian など）でも開けます。
+        プロジェクトのノート（ツールパネルの「ノート」）は、プロジェクトの外のこのフォルダに Markdown で保存します。この下に、プロジェクトごとのフォルダを自動で作ります（初めてノートを使ったときのプロジェクト名。あとでプロジェクト名を変えてもフォルダは同じ）。Finder やほかのアプリ（Obsidian など）でも開けます。
       </p>
       <div className="form">
         <NoteFolderField

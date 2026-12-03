@@ -1,10 +1,13 @@
-import { app, BrowserWindow, type BrowserWindowConstructorOptions } from "electron";
+import { app, BrowserWindow, screen, type BrowserWindowConstructorOptions } from "electron";
 import { followAppearance, windowBackground } from "./appearance";
 import { PRELOAD_FILE } from "./environment";
 import { denyNewWindows, guardAppNavigation } from "./windowGuard";
 import { watchWindowLoad } from "./startupLog";
 import { watchRendererHang } from "./hangWatch";
 import { markMain } from "@/foundation/desktop/app/bootRecorder";
+import { finishWindowBounds, screenAreaFor, snapshotOf, trackWindowBounds, windowBounds } from "./windowBounds";
+import { rememberMain } from "./windowBoundsStore";
+import { centerIn, placeIn } from "./windowPlacement";
 
 // メインのウィンドウ（Kickoff の画面）。Mac ではウィンドウを閉じてもアプリは残り、Dock を押すと作り直す
 
@@ -41,6 +44,14 @@ export function createAppWindow(options: BrowserWindowConstructorOptions & { web
   return win;
 }
 
+/** メインのウィンドウの初めの大きさ（覚えた位置と大きさがないとき。画面の作業領域に収まらなければ縮める） */
+const MAIN_SIZE = { width: 1360, height: 880 };
+/**
+ * メインのウィンドウの最小。窓を並べるアプリで 4 分割にしても収まる小ささ。幅 720px 以下は縦 1 列の画面（スマホ向け。styles/layout.css の @media）になるので、
+ * その 1 つ上で止める。高さは、チャットの送信欄が欠けずに収まるところ
+ */
+const MAIN_MIN = { width: 721, height: 480 };
+
 /** いまのメインのウィンドウ（閉じていれば undefined） */
 export const mainWindow = (): BrowserWindow | undefined => current;
 
@@ -49,14 +60,16 @@ export const mainWindow = (): BrowserWindow | undefined => current;
  * それが済んでから読み込む（起動のとき: コアの ready と画面のセッションの Cookie。失敗したら読み込まない = アプリは終わる）
  */
 export function openMainWindow(url: string, before?: Promise<unknown>) {
+  // 前に覚えた位置と大きさで開く（つないでいる画面が変わっていれば、いちばん近い画面の作業領域に収める）。初めては主の画面の真ん中
+  const saved = windowBounds().main();
+  const at = saved ? placeIn(saved.bounds, screenAreaFor(saved.bounds), MAIN_MIN) : centerIn(MAIN_SIZE, screen.getPrimaryDisplay().workArea, MAIN_MIN);
   const win = createAppWindow(
     {
-      width: 1360,
-      height: 880,
-      // 窓を並べるアプリで 4 分割にしても収まる小ささ。幅 720px 以下は縦 1 列の画面（スマホ向け。styles/layout.css の @media）になるので、
-      // その 1 つ上で止める。高さは、チャットの送信欄が欠けずに収まるところ
-      minWidth: 721,
-      minHeight: 480,
+      ...at,
+      minWidth: MAIN_MIN.width,
+      minHeight: MAIN_MIN.height,
+      // フルスクリーンで閉じた・終えたなら、フルスクリーンで開く。false を明示すると macOS ではフルスクリーンのボタンが効かなくなるので、そのときは渡さない
+      ...(saved?.fullScreen ? { fullscreen: true } : {}),
       title: app.getName(),
       titleBarStyle: "hiddenInset",
       // 信号機ボタンの位置を固定し、画面側の開閉ボタンと高さをそろえる（画面の .titlebar-toggle と対応）
@@ -66,6 +79,8 @@ export function openMainWindow(url: string, before?: Promise<unknown>) {
     },
     "メインのウィンドウ",
   );
+  if (saved?.maximized && !saved.fullScreen) win.maximize();
+  trackMainBounds(win);
   // 起動の時刻（diagnostics/bootRecorder.ts。最初の 1 回だけ覚える）
   markMain("windowCreated");
   win.webContents.on("did-start-loading", () => markMain("loadStart"));
@@ -84,6 +99,18 @@ export function openMainWindow(url: string, before?: Promise<unknown>) {
   current = win;
 }
 
+/** メインのウィンドウの位置と大きさ・最大化・フルスクリーンを覚える（書くのは止まってからまとめて。閉じるときは書き切る） */
+function trackMainBounds(win: BrowserWindow) {
+  const remember = () => {
+    if (!win.isDestroyed()) windowBounds().setMain(rememberMain(windowBounds().main(), snapshotOf(win)));
+  };
+  trackWindowBounds(win, remember);
+  win.on("maximize", remember);
+  win.on("unmaximize", remember);
+  win.on("enter-full-screen", remember);
+  win.on("leave-full-screen", remember);
+}
+
 /**
  * 終了が決まったら、すべての窓（メイン・別ウィンドウ・埋め込みブラウザ）を隠す。片付けはほかのプロセスを待つだけなので、窓を出しておく要はない。
  * 閉じずに隠すのは、画面のプロセスが最後の保存の書き出し（localStorage）まで要り、閉じると画面の後片付け（ターミナルのシェルを止めるなど）が片付けと別の順で動くため。
@@ -91,6 +118,8 @@ export function openMainWindow(url: string, before?: Promise<unknown>) {
  */
 export function hideWindowsForQuit() {
   quitting = true;
+  // 隠す前に窓のいまの位置と大きさを読み直して書き切る（隠す・終わるで変わる様子は覚えず、終える前の様子で次に開く）
+  finishWindowBounds();
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.hide();
 }
 

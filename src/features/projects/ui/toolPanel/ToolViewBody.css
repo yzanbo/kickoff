@@ -1,6 +1,6 @@
-/* ==== 右サイドバーのプロジェクトの画面（SideViewBody） ==== */
+/* ==== ツールパネルのプロジェクトの画面（ToolViewBody） ==== */
 @layer feature {
-  .side-view {
+  .tool-view {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -8,29 +8,29 @@
   }
 
   /*
-   * 見出しの行（ブラウザのタブの列と同じ高さ。ウィンドウのドラッグ領域）。右上のレイアウトの開閉はその上の行（メインのウィンドウの右サイドバーは囲いの外。
+   * 見出しの行（ブラウザのタブの列と同じ高さ。ウィンドウのドラッグ領域）。右上のレイアウトの開閉はその上の行（メインのウィンドウのツールパネルは囲いの外。
    * 別ウィンドウにはない）にあるので、右端は空けない
    */
 
-  .side-view-head {
+  .tool-view-head {
     flex: none;
     min-height: 40px;
     padding: 0 var(--gutter);
     -webkit-app-region: drag;
   }
 
-  .side-view-head button {
+  .tool-view-head button {
     -webkit-app-region: no-drag;
   }
 
-  .side-view-title {
+  .tool-view-title {
     overflow: hidden;
     font-size: var(--fs-13);
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
-  .side-view .side-project-view {
+  .tool-view .side-project-view {
     flex: 1;
     min-height: 0;
   }
@@ -44,15 +44,15 @@
   }
 
   /*
-   * メインのウィンドウの右サイドバーの囲い（.project-chat-card）の中では、囲いが枠になるので、中身の余白と、道具の画面の枠（ファイル・検索・変更・履歴・ノートの .changes、
+   * メインのウィンドウのツールパネルの囲い（.tool-panel-card）の中では、囲いが枠になるので、中身の余白と、道具の画面の枠（ファイル・検索・変更・履歴・ノートの .changes、
    * DB・GitHub・CI の .tool-frame）を外す（枠が二重にならないように）。別ウィンドウは囲いがないので今のまま
    */
 
-  .side-project-view:is(.project-chat-card *) {
+  .side-project-view:is(.tool-panel-card *) {
     padding: 0;
   }
 
-  .side-project-view:is(.project-chat-card *) > :is(.changes, .tool-frame) {
+  .side-project-view:is(.tool-panel-card *) > :is(.changes, .tool-frame) {
     border: none;
     border-radius: 0;
   }

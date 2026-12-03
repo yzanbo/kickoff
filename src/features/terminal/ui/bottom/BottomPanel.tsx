@@ -4,7 +4,7 @@ import { Panel, usePanel } from "@/features/panel/ui";
 import type { BottomPanelController } from "./useBottomPanel";
 
 /**
- * フッター（画面の下のパネル。VS Code の「パネル」と同じ）。中身は右のパネル・右端のチャット欄と同じタブ（Panel）で、
+ * フッター（画面の下のパネル。VS Code の「パネル」と同じ）。中身は右のパネル・ツールパネルと同じタブ（Panel）で、
  * ターミナルだけを出す。上の端のつまみで高さを変える。
  * 閉じても要素は残し（高さ 0）、もう一度開いたら同じ画面に戻る
  */

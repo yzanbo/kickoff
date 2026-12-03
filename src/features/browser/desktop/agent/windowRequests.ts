@@ -1,4 +1,4 @@
-// 画面（メインのウィンドウ・別ウィンドウ）への頼みと知らせ。どの画面にタブ・チャット欄があるか分からないので、すべての画面に送る
+// 画面（メインのウィンドウ・別ウィンドウ）への頼みと知らせ。どの画面にタブ・ツールパネルがあるか分からないので、すべての画面に送る
 import type { WebContents } from "electron";
 import { appWindows, broadcast } from "@/foundation/desktop/app/popouts";
 import { withTimeout } from "@shared/foundation/time";

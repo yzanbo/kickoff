@@ -1,5 +1,5 @@
 /* ==== レイアウト ==== */
-/* 左: サイドバー / 真ん中: 画面と下のパネル / 右: プロジェクトのチャット欄（下のパネルより下まで） / 下: 帯 */
+/* 左: サイドバー / 右: 画面・下のパネル・ツールパネル・ツールバーの格子（.main-column。mainColumn.css） / 下: 帯 */
 /*
  * Electron のドラッグ領域（.page-header・.sidebar-header・欄のタブの列）:
  * - 中で操作するものには -webkit-app-region: no-drag（JS のクリックでは再現しないので計算後のスタイルで確かめる）
@@ -16,14 +16,14 @@
    */
   --app-navigation-left: 76px;
   --app-titlebar-left-end: 184px;
-  /* いま見えているサイドバーの幅（閉じたら 0。右のチャット欄の幅の上限に使う） */
+  /* いま見えているサイドバーの幅（閉じたら 0。ツールパネルの幅の上限に使う） */
   --sidebar-shown: var(--sidebar-w, 260px);
   /*
-   * 右端のアイコンの列（右サイドバーの中身の切り替え。features/panel/projectChat/SideRail.tsx）の幅。アイコンを小さくして、
-   * 26px のタブ ＋ 左右 4px ＋ 左の境目の線 1px。プロジェクトがなければ列を置かないので 0
+   * ツールバー（ツールパネルの中身の切り替え。features/projects/ui/toolPanel/ToolBar.tsx）の幅。アイコンを小さくして、
+   * 26px のタブ ＋ 左右 4px ＋ 左の境目の線 1px。プロジェクトがなければツールバーを置かないので 0
    */
-  --side-rail-w: 35px;
-  grid-template-columns: var(--sidebar-w, 260px) minmax(0, 1fr) auto auto;
+  --tool-bar-w: 35px;
+  grid-template-columns: var(--sidebar-w, 260px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100vh;
   transition: grid-template-columns var(--panel-motion-duration) var(--panel-motion-ease);
@@ -33,7 +33,7 @@
 
 .layout.sidebar-collapsed {
   --sidebar-shown: 0px;
-  grid-template-columns: 0px minmax(0, 1fr) auto auto;
+  grid-template-columns: 0px minmax(0, 1fr);
 }
 
 /*
@@ -99,32 +99,15 @@
   padding-right: 100px;
 }
 
-.page-header:is(.sidebar-collapsed *) > :first-child {
+/*
+ * 画面の左上が窓の左上のボタン（信号機・画面移動・開閉）の下にあるとき（App が .main-column に付ける under-window-buttons。サイドバーを閉じていて、
+ * 左にツールパネルを開いていない）と、サイドバーを閉じて共通ヘッダー（窓の上の帯）に移したとき
+ */
+.page-header:is(.under-window-buttons *) > :first-child,
+.maximized-header:is(.sidebar-collapsed *) > :first-child {
   /* 画面移動と開閉ボタンの右に置く。画面の左右の余白の分を差し引く */
   padding-left: calc(var(--app-titlebar-left-end) - var(--page-x));
   transition: padding-left var(--panel-motion-duration) var(--panel-motion-ease);
-}
-
-/* 画面と、その下のパネル（ターミナル）を縦に並べる */
-
-.main-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.main {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-/* 下のパネルを最大化しているときは、上の画面を隠す */
-
-.main-column.bottom-maximized > .main {
-  display: none;
 }
 
 .page {

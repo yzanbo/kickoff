@@ -32,7 +32,7 @@ export function useNoteFileFrame({ area, path, dir, file, save }: { area: NoteAr
 
 /**
  * そのまま表示するファイルと Excel の枠。見出しはノートと同じ並び: 題名（名前のまま。⌘S・Enter で名前を変える。隠しファイルは変えられない）・
- * 保存の様子（saveState）・ノートのチャットの吹き出し・（quickLook なら「クイックルックで見る」）「Finder で表示」「既定のアプリで開く」・右サイドバーで開く・別ウィンドウで開く。
+ * 保存の様子（saveState）・ノートのチャットの吹き出し・（quickLook なら「クイックルックで見る」）「Finder で表示」「既定のアプリで開く」・ツールパネルで開く・別ウィンドウで開く。
  * 見出しの下に帯（bands）、その下に中身（children。包み、ノートのチャットの欄を横に並べても中は縦に並べたまま描く）
  */
 export function NoteFileFrame({
@@ -43,7 +43,7 @@ export function NoteFileFrame({
   saveState,
   quickLook,
   bands,
-  onOpenInSidebar,
+  onOpenInToolPanel,
   children,
 }: {
   frame: ReturnType<typeof useNoteFileFrame>;
@@ -53,7 +53,7 @@ export function NoteFileFrame({
   saveState: ReactNode;
   quickLook: boolean;
   bands?: ReactNode;
-  onOpenInSidebar?: () => void;
+  onOpenInToolPanel?: () => void;
   children: ReactNode;
 }) {
   const { absolute, editMenu, chat } = frame;
@@ -64,7 +64,7 @@ export function NoteFileFrame({
         {saveState}
         <NoteChatHeadToggle chat={chat} />
         <NoteOutsideButtons file={absolute} quickLook={quickLook} />
-        {onOpenInSidebar && <IconButton icon={StickyNote} label="右サイドバーのノートで開く" title="このファイルを右サイドバーのノートで開きます" onClick={onOpenInSidebar} />}
+        {onOpenInToolPanel && <IconButton icon={StickyNote} label="ツールパネルのノートで開く" title="このファイルをツールパネルのノートで開きます" onClick={onOpenInToolPanel} />}
         <PopOutTabButton />
       </header>
       {bands}

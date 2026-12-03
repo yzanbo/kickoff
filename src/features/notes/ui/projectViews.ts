@@ -4,7 +4,7 @@ import type { ProjectViewDef } from "@/features/projects/ui";
 import type { ChatSideAdd } from "@/features/chatPanel/ui";
 import { NotesViewPage, RecentNotesSubmenu } from "./projectViewPages";
 
-export const notesView: ProjectViewDef = { id: "notes", label: "ノート", icon: StickyNote, group: "notes", order: 70, common: true, places: ["rightSidebar", "chatSide"], Page: NotesViewPage };
+export const notesView: ProjectViewDef = { id: "notes", label: "ノート", icon: StickyNote, group: "notes", order: 70, common: true, places: ["toolPanel", "chatSide"], Page: NotesViewPage };
 
-/** チャットの右の欄の「＋ ▾」では、ノートの画面の代わりに最近変えたノートの一覧（1 つのノートをチャットの横に開く。右サイドバーにない開き方なのでメインウィンドウでも出す） */
+/** チャットの右の欄の「＋ ▾」では、ノートの画面の代わりに最近変えたノートの一覧（1 つのノートをチャットの横に開く。ツールパネルにない開き方なのでメインウィンドウでも出す） */
 export const notesChatSideAdd: ChatSideAdd = { view: "notes", Submenu: RecentNotesSubmenu, inMainWindow: true };

@@ -1,6 +1,6 @@
 # GitHub と CI（`features/github`）
 
-右サイドバーの「GitHub」（issue・PR）と「CI」、PR の知らせ、全 GitHub。
+ツールパネルの「GitHub」（issue・PR）と「CI」、PR の知らせ、全 GitHub。
 
 ## 地図
 

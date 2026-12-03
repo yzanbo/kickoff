@@ -5,7 +5,7 @@ import { windowScope } from "@/features/panel/ui/surface";
 import { startTabWindow, type TabWindowRoute, type TabWindowSpec } from "./tabWindow";
 
 /**
- * タブの列のある別ウィンドウ（ブラウザ・チャット。Chrome のウィンドウと同じく、タブの列を持ち、ほかのタブを足せる。右サイドバー・チャットのパネルと同じ Panel。
+ * タブの列のある別ウィンドウ（ブラウザ・チャット。Chrome のウィンドウと同じく、タブの列を持ち、ほかのタブを足せる。ツールパネル・チャットのパネルと同じ Panel。
  * 殻は tabWindow.ts）。移したブラウザのタブはページを URL で開き直す（webview はウィンドウをまたげない）
  */
 export function PopoutTabWindow({ route, surface, first }: { route: TabWindowRoute } & TabWindowSpec) {

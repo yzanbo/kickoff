@@ -1,8 +1,8 @@
 // projects の画面の口（ほかの機能から読むもの）
 import { storage } from "./storage";
 
-export { openSideView } from "./rightSidebar/sideOpenRequests";
-export { shownSideView } from "./rightSidebar/sideView";
+export { openToolView } from "./toolPanel/toolViewOpenRequests";
+export { shownToolView } from "./toolPanel/toolView";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";
 export { reorderableIds } from "./projectOrder";
 export { ProjectPickFlyout } from "./ProjectPickFlyout";
@@ -12,7 +12,7 @@ export { ProjectMark, ProjectMarkedName } from "./ProjectMark";
 export { ProjectIcon } from "./ProjectIconView";
 export { useProjectHue } from "./projectColor";
 export { projectViewTab } from "./chatSideView";
-export { viewWindowScope } from "./rightSidebar/viewWindow";
+export { viewWindowScope } from "./toolPanel/viewWindow";
 export { canShowProjectView, projectViewOf, projectViews } from "./projectViews";
 export { projectHeaderStats, type ProjectHeaderStat } from "./projectHeaderStats";
 export type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext, ProjectViewDef } from "./projectViews";

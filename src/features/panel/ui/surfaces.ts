@@ -12,7 +12,7 @@ export function projectOfPanel(key: string): number | null {
 
 /**
  * その欄が出る画面（画面に出ていない欄の下書きを開くとき、ここへ移ってから開く）: 全プロジェクトの欄は全プロジェクトの画面（ノートの欄は全ノートの画面）、
- * プロジェクトの欄（チャット欄・フッター）はそのプロジェクトのボード。チャットのパネルは「チャット」タブ。知らない形なら undefined
+ * プロジェクトの欄（ツールパネル・フッター）はそのプロジェクトのボード。チャットのパネルは「チャット」タブ。知らない形なら undefined
  */
 export function panelScreen(key: string): Route | undefined {
   const at = parsePanelKey(key);

@@ -58,7 +58,7 @@ async function conflictedFiles(repo: string): Promise<string[]> {
 
 /** 途中の操作がないことを確かめる（マージ中に別のマージを始めない） */
 async function assertNoOperation(repo: string): Promise<void> {
-  if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。右サイドバーの変更で、取りやめるか続けるかを決めてから操作してください");
+  if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。ツールパネルの変更で、取りやめるか続けるかを決めてから操作してください");
 }
 
 /**

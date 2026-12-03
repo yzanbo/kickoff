@@ -20,9 +20,9 @@ export const browserPopout: PopoutKind<"browser"> = {
   Page: BrowserTabWindowPage,
   // ⌘F はページの中の検索
   find: false,
-  dockLabel: () => ({ label: "右サイドバーに戻す", tip: "メインのウィンドウの右サイドバーで開き直して、このウィンドウを閉じる" }),
-  // タブをすべて右サイドバーに戻す
+  dockLabel: () => ({ label: "ツールパネルに戻す", tip: "メインのウィンドウのツールパネルで開き直して、このウィンドウを閉じる" }),
+  // タブをすべてツールパネルに戻す
   returnSelf: (route) => returnTabWindow(route, "win"),
-  // ブラウザは右サイドバーだけに置く（ブラウザの別ウィンドウから、さらに移したタブも）
+  // ブラウザはツールパネルだけに置く（ブラウザの別ウィンドウから、さらに移したタブも）
   dock: (route) => reopenInPanel(route.projectId !== null ? panelKey("side", route.projectId) : route.panel, { key: route.key, kind: "browser", url: route.url, title: route.title }),
 };

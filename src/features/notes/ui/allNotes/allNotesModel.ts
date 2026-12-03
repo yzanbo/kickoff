@@ -4,7 +4,7 @@ import type { NoteMoveTarget } from "@/features/notes/ui/tree/NoteListMenu";
 import { canTransferNotes } from "@/features/notes/ui/tree/noteMoveModel";
 import { projectFoldKey } from "@/features/projects/ui";
 
-/** 全ノートの画面の欄の開閉を覚える場所（ノートのタブ・右サイドバーの "notes" とは別に覚える。欄の数も初めの開き方も違うため） */
+/** 全ノートの画面の欄の開閉を覚える場所（ノートのタブ・ツールパネルの "notes" とは別に覚える。欄の数も初めの開き方も違うため） */
 export const ALL_NOTES_FOLD_PLACE = "allNotes";
 
 /** 全ノートの画面の欄 1 つ */

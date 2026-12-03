@@ -6,7 +6,7 @@ import { EMPTY_REVIEW_DRAFT, isEmptyReviewDraft, parseReviewDraft } from "./gith
 import { ALL_GITHUB_KINDS } from "./allGitHubKinds";
 
 export const storage = defineSettings("github", {
-  /** GitHub の画面で開いている issue・PR（プロジェクトごと。「issue:12」「pr:5」の形。右サイドバーとチャットの右の欄で同じ値） */
+  /** GitHub の画面で開いている issue・PR（プロジェクトごと。「issue:12」「pr:5」の形。ツールパネルとチャットの右の欄で同じ値） */
   selected: family(text(), { ids: true }),
   /** GitHub の画面の一覧の絞り込み（プロジェクトごと。issue と PR で別々に、いま見ている種類も） */
   filters: family(json(parseGitHubFilters, DEFAULT_GITHUB_FILTERS), { ids: true }),

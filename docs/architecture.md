@@ -68,7 +68,7 @@ scripts/  docs/    道具と文書
 | 2 | `panel` | タブの入れ物（欄・ペインの分割・タブの列・種類の登録） |
 | 3 | `palette` | 探す窓（⌘K・全文検索。探す対象は各機能が登録） |
 | 4 | `trash` | ゴミ箱（一覧・戻す・消す。種類は各機能が登録） |
-| 5 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・右サイドバー） |
+| 5 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・ツールパネル） |
 | 6 | `groups` | グループ |
 | 7 | `ai` | AI のつなぎ込み（プロバイダー・ログイン・モデルと選択・使用状況・CLI の更新の知らせ） |
 | 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・AI のツール・開く口・状態の印） |
@@ -138,7 +138,7 @@ scripts/  docs/    道具と文書
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
 | `panelTabs`・`panelSurfaces` | `panel` | タブの種類・欄 |
-| `projectViews`・`allViews`・`projectHeaderStats` | `projects` | プロジェクトの画面（真ん中・右サイドバー・右の欄）・「全」の画面 |
+| `projectViews`・`allViews`・`projectHeaderStats` | `projects` | プロジェクトの画面（真ん中・ツールパネル・右の欄）・「全」の画面 |
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
@@ -225,16 +225,17 @@ scripts/  docs/    道具と文書
 | 図 | `Visual` | AI が返答の中に描く SVG・HTML |
 | 利用者が見ているもの | `UserView` | AI が読む、この Mac の画面 |
 | AI からの知らせ | `notify_user` | 長い作業の区切りを知らせる |
-| タブの入れ物 | `Panel`・`panelTabs` | パネル・チャット欄・下のパネル |
+| タブの入れ物 | `Panel`・`panelTabs` | パネル・ツールパネル・下のパネル |
 | 欄 | `panelSurfaces`・`surface` | 入れ物の置き場所（DB の場所は `scope`） |
 | チャットの置き場所 | `ChatHost`・`ChatScreen` | タブ・右の欄・別ウィンドウの違いを 1 つの値に |
-| 右サイドバー | `SideView`・`openSideView` | 画面の右端の欄 |
-| プロジェクトの画面 | `projectViews` | ボード・チャット・右サイドバー |
+| ツールパネル | `ToolPanel`・`ToolView`・`openToolView` | 上下左右に置ける欄 |
+| ツールバー | `ToolBar` | 中身を選ぶアイコンの列 |
+| プロジェクトの画面 | `projectViews` | ボード・チャット・ツールパネル |
 | アイコン（印） | `ProjectMark`・`ProjectIconKind` | プロジェクトの頭文字（null）・文字・画像 |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
-| 拡張点 | `definePoint`・`contributes` | 入れ物が口を宣言し、機能が登録する |
-| 画面の保存 | `defineSettings`・`useSetting` | 宣言していないキーは起動で消える |
+| 拡張点 | `definePoint`・`contributes` | 口に機能が登録する |
+| 画面の保存 | `defineSettings`・`useSetting` | 宣言しないキーは起動で消える |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
 | 土台の束 / 機能 | `Kernel`・`CoreFeature` | コアの機能は `createX(k, deps, env)` |
 | 取り決め | `Contract`・`implement`・`client` | 表を 1 回書いて両側を作る |
@@ -262,7 +263,7 @@ scripts/  docs/    道具と文書
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
-| Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 後者はどのプロジェクトにも入らないコンテナ |
+| Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 外はどのプロジェクトにも入らないコンテナ |
 | ワークツリーの実行環境 | `WorktreeEnv` | ポート番号など |
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |

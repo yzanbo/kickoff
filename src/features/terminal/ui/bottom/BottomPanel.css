@@ -5,6 +5,9 @@
   .bottom-panel {
     --pane-shown: var(--bottom-h);
 
+    /* 画面の格子（mainColumn.css の .main-column）の真ん中の列・いちばん下の行 */
+    grid-column: center;
+    grid-row: dock;
     position: relative;
     display: flex;
     flex: none;
@@ -12,8 +15,9 @@
     background: var(--bg);
   }
 
+  /* 最大化: 伸ばす行（mainColumn.css の .main-column.bottom-maximized）いっぱいにする */
+
   .bottom-panel.open.maximized {
-    flex: 1;
     height: auto;
   }
 
@@ -47,7 +51,7 @@
   }
 
   /*
-   * 中身は右のパネル・右端のチャット欄と同じタブ（.board-panel.as-sidebar.in-footer）。右端のチャット欄と違い、
+   * 中身は右のパネル・ツールパネルと同じタブ（.board-panel.as-sidebar.in-footer）。ツールパネルと違い、
    * タブの列はウィンドウのドラッグ領域にせず、右上のレイアウトの開閉のための空きも要らない（surface.css より詳細度を上げる）。
    * 欄の根の自分のタブの列だけに当てる（surface.css と同じく子セレクタ。間の段は :where()）
    */
@@ -78,7 +82,7 @@
   }
 
   /*
-   * 中身（パネルのタブ）を、左のサイドバー・チャット・右サイドバーと同じ線・角の囲いに入れる。
+   * 中身（パネルのタブ）を、左のサイドバー・チャット・ツールパネルと同じ線・角の囲いに入れる。
    * 上の画面との間は、画面の下の余白（--gutter）がすでに空けているので、囲いは欄の上の端から。左右と下はほかの囲いと同じ --gutter
    * （左は左のサイドバーの囲いとの間・閉じていれば窓の端、右はチャットの囲いの右の端にそろい、下は左右の囲いの下の端にそろう）。
    * 欄の上の境目の線（開閉で動く欄の型 .slide-pane の 1px）は囲いの線が代わるので、幅ごと持たない

@@ -13,14 +13,14 @@
   }
 
   /*
-   * 右端のアイコンの列（SideRail）がある間は、いちばん右の開閉（右サイドバーのボタンのアイコン）を列のアイコンと同じ縦の線に乗せる（列の幅は狭いまま、ボタンのほうを寄せる）。
-   * 列の中身は --side-rail-w から左の境目の線 1px を除いた幅で、その真ん中に右サイドバーのボタンのアイコン（.panel-split-button で詰めた 24px。▾ はその左）を置く間。
-   * 列を置かない幅（720px 以下。SideRail.css と同じ境目）では、列がなくても要素は残るので、幅で外して今の間のままにする
+   * ツールバー（ToolBar）を右に置いている間は、いちばん右の開閉（ツールパネルのボタンのアイコン）をツールバーのアイコンと同じ縦の線に乗せる（ツールバーの幅は狭いまま、ボタンのほうを寄せる）。
+   * ツールバーの中身は --tool-bar-w から左の境目の線 1px を除いた幅で、その真ん中にツールパネルのボタンのアイコン（.panel-split-button で詰めた 24px。▾ はその左）を置く間。
+   * ツールバーを置かない幅（720px 以下。ToolBar.css と同じ境目）では、ツールバーがなくても要素は残るので、幅で外して今の間のままにする
    */
 
   @media not (max-width: 720px) {
-    :root:has(.side-rail:not(.in-window)) .layout-toggles {
-      right: calc((var(--side-rail-w, 35px) - 1px - 24px) / 2);
+    :root:has(.tool-bar[data-position="right"]:not(.in-window)) .layout-toggles {
+      right: calc((var(--tool-bar-w, 35px) - 1px - 24px) / 2);
     }
   }
 

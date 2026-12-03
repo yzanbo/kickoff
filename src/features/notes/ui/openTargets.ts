@@ -1,5 +1,5 @@
 // ノートを開く行き先（open({ kind: "note" })。開き方は openNote.ts が決める: どのチャットから開いたか（fromChatId）か場所（place）を渡せば
-// 設定の開き方（そのチャットの右の欄 / 別ウィンドウ）で、なければ右サイドバーのノート（開いているチャットはチャットタブに残る）
+// 設定の開き方（そのチャットの右の欄 / 別ウィンドウ）で、なければツールパネルのノート（開いているチャットはチャットタブに残る）
 import type { ChatVisual } from "@shared/visuals/aiVisual";
 import { errorMessage } from "@shared/foundation/errors";
 import type { OpenTargetHandler } from "@/foundation/ui/navigation/open";

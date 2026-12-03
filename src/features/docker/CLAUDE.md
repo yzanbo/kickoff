@@ -1,6 +1,6 @@
 # Docker（`features/docker`）
 
-右サイドバーの「Docker」（compose のサービスの一覧・操作・ログ・シェル）と「全 Docker」。
+ツールパネルの「Docker」（compose のサービスの一覧・操作・ログ・シェル）と「全 Docker」。
 
 ## 地図
 

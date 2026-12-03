@@ -20,8 +20,8 @@ import { bandText, originText, portUrl, stopTargetText, uptimeText } from "./por
 type StopState = "stopping" | "stuck";
 
 /**
- * プロジェクトの右サイドバー（チャット欄）のブラウザで開く（ほかのプロジェクトなら、そのプロジェクトへ移ってから。
- * 欄ができるのは待たない: 開く口は欄の店へ入れ、欄が出たときにそのタブを出す。右サイドバーを別ウィンドウへ移していれば、そのウィンドウに頼む）
+ * プロジェクトのツールパネルのブラウザで開く（ほかのプロジェクトなら、そのプロジェクトへ移ってから。
+ * 欄ができるのは待たない: 開く口は欄の店へ入れ、欄が出たときにそのタブを出す。ツールパネルを別ウィンドウへ移していれば、そのウィンドウに頼む）
  */
 function openInPanel(projectId: number, url: string, current: number | null) {
   if (current !== projectId) navigate({ name: "project", id: projectId, tab: "board" });
@@ -132,7 +132,7 @@ function PortRow({
       <div className="ports-main">
         <span className="ports-ports">
           {p.ports.map((port) => (
-            <button key={port} type="button" className="ports-port" data-tip={`${portUrl(port)} を右サイドバーのブラウザで開く`} onClick={() => openPort(port)}>
+            <button key={port} type="button" className="ports-port" data-tip={`${portUrl(port)} をツールパネルのブラウザで開く`} onClick={() => openPort(port)}>
               :{port}
             </button>
           ))}
