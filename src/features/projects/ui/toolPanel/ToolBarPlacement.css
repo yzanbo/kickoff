@@ -1,0 +1,108 @@
+/*
+ * ツールバーを右以外の辺に置くとき（ToolBar.tsx の data-position。右の形は ToolBar.css）。
+ * 左は右の左右反対。上・下はチャットパネルの幅いっぱいに横に置き、アイコンは左から並べる（収まらなければ横に流し、スクロールバーは出さない）。
+ * 選んでいるアイコンの線はいつもツールパネルの側、数の印は左右ならツールパネルの側の上の角、上下なら左上
+ */
+@layer feature {
+  /* 左: 窓の左端（左のサイドバーがあればその右）。行をすべてまたぐ。右の欄（ツールパネルかチャット）の余白に重ねるのも右の反対 */
+
+  .tool-bar[data-position="left"] {
+    grid-column: left-bar;
+    grid-row: 1 / -1;
+    margin-right: -5px;
+    margin-left: 0;
+    border-right: 1px solid transparent;
+    border-left: 0;
+  }
+
+  .tool-bar[data-position="left"] .tool-bar-item.active::before {
+    right: 0;
+    left: auto;
+  }
+
+  .tool-bar[data-position="left"] .tool-bar-item :is(.change-count, .tool-bar-refreshing) {
+    right: -3px;
+    left: auto;
+  }
+
+  /*
+   * 上・下: 真ん中の列（チャットパネルと同じ幅）。上はツールパネルの上の行、下はツールパネルとターミナルの間の行。
+   * アイコンの上下は --gutter（隣の囲いの線からアイコンまでを、左右に置いたときと同じ間にする）
+   */
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) {
+    grid-column: center;
+    flex-direction: row;
+    justify-content: flex-start;
+    width: auto;
+    min-width: 0;
+    padding: var(--gutter) var(--gutter);
+    margin: 0;
+    border: 0;
+  }
+
+  .tool-bar[data-position="top"] {
+    grid-row: top-bar;
+  }
+
+  .tool-bar[data-position="bottom"] {
+    grid-row: bottom-bar;
+  }
+
+  /* 上下では窓の上の行に掛からない（上は見出しの帯の下）ので、ドラッグ領域を置かない */
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-titlebar {
+    display: none;
+  }
+
+  /* 横に並べる（角からはみ出す数が欠けないよう、上下左右に同じだけ余白を足し、その分を外へ広げる） */
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-items {
+    flex-direction: row;
+    min-width: 0;
+    margin: -3px;
+    padding: 3px;
+    overflow: auto hidden;
+  }
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-group {
+    flex-direction: row;
+  }
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-group + .tool-bar-group {
+    margin-top: 0;
+    margin-left: 8px;
+  }
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-group.boxed {
+    padding: 0 3px;
+  }
+
+  /* まとまりのつまみはまとまりの左端に縦向き */
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-handle {
+    width: 12px;
+    height: auto;
+    margin: 0 -2px 0 -3px;
+    border-radius: var(--radius) 0 0 var(--radius);
+  }
+
+  /* 選んでいるアイコンの線: 下に置けば上の辺、上に置けば下の辺（ツールパネルの側） */
+
+  .tool-bar:is([data-position="top"], [data-position="bottom"]) .tool-bar-item.active::before {
+    right: 0;
+    left: 0;
+    width: auto;
+    height: 2px;
+  }
+
+  .tool-bar[data-position="top"] .tool-bar-item.active::before {
+    top: auto;
+    bottom: 0;
+  }
+
+  .tool-bar[data-position="bottom"] .tool-bar-item.active::before {
+    top: 0;
+    bottom: auto;
+  }
+}

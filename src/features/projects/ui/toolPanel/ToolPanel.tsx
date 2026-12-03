@@ -37,7 +37,7 @@ export function ToolPanel({ panel }: { panel: ToolPanelController }) {
       aria-hidden={!panel.open}
       aria-label="ツールパネル"
     >
-      <div className="pane-resizer tool-panel-resizer" aria-label={axis === "x" ? "ツールパネルの幅を変える" : "ツールパネルの高さを変える"} {...size.handle} />
+      <div className={cx(axis === "x" ? "pane-resizer" : "pane-resizer-y", "tool-panel-resizer")} aria-label={axis === "x" ? "ツールパネルの幅を変える" : "ツールパネルの高さを変える"} {...size.handle} />
       {/* 書く欄の画面の境目（ツールパネルの外を押して離れたら、戻ったときに欄のピントとキャレットを戻す。useFieldMemory） */}
       <div className="tool-panel-inner slide-pane-inner" {...fieldScopeProps}>
         {/* 左右に置いたときの上の行は、信号機ボタン・右上のレイアウトの開閉と同じ行のウィンドウのドラッグ領域。タブの列はその下の行（上下では出さない） */}

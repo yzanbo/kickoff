@@ -1,4 +1,5 @@
 import "./ToolBar.css";
+import "./ToolBarPlacement.css";
 import { AppWindow, GripHorizontal, GripVertical, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps, type MouseEvent } from "react";
 import { canPopout } from "@/foundation/ui/navigation/popout";

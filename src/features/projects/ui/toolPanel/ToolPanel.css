@@ -7,7 +7,7 @@
 
   .tool-panel {
     /*
-     * 見せる幅: 覚えた幅（--tool-panel-w）のまま、真ん中の画面を --main-min-w だけ残すところまで（ウィンドウを狭めた・サイドバーを開いたときも）。
+     * 見せる幅（左右）: 覚えた幅（--tool-panel-size）のまま、真ん中の画面を --main-min-w だけ残すところまで（ウィンドウを狭めた・サイドバーを開いたときも）。
      * 欄そのものは 320px より狭くしない
      */
     --pane-shown: min(var(--tool-panel-size), max(320px, calc(100vw - var(--sidebar-shown, 0px) - var(--tool-bar-w, 0px) - var(--main-min-w))));
@@ -26,13 +26,58 @@
     grid-row: 1 / -1;
   }
 
+  /* 左: ツールバーとチャットパネルの間。行をすべてまたぐ。中身は左端（ツールバーの側）に寄せる */
+
+  .tool-panel[data-position="left"] {
+    grid-column: left-pane;
+    grid-row: 1 / -1;
+    align-items: flex-start;
+  }
+
   /*
-   * 横幅いっぱい（タブの列の左端の切り替え）: 左のサイドバーの右から画面の右端まで広げ、真ん中の画面を覆う（真ん中の列は幅 0 に縮む）。
-   * 幅は同じ動きでなめらかに変える。左端のつまみは使わない
+   * 上・下: チャットパネルと同じ幅（真ん中の列）。高さが動き、中身はツールバーの側（上なら上、下なら下）に寄せる。
+   * 見せる高さは、覚えた高さのまま、窓の高さから見出し・ツールバー・チャット・ターミナルの分（360px）を残すところまで。120px より低くしない
+   */
+
+  .tool-panel[data-axis="y"] {
+    --pane-shown: min(var(--tool-panel-size), max(120px, calc(100vh - 360px)));
+    grid-column: center;
+    align-items: stretch;
+  }
+
+  .tool-panel[data-position="top"] {
+    grid-row: top-pane;
+    justify-content: flex-start;
+  }
+
+  .tool-panel[data-position="bottom"] {
+    grid-row: bottom-pane;
+    justify-content: flex-end;
+  }
+
+  /* 上下では窓の上の行に掛からないので、タブの列の上の空き（ドラッグ領域）を置かない */
+
+  .tool-panel[data-axis="y"] .panel-window-titlebar {
+    display: none;
+  }
+
+  /* 下に置いて広げると窓の上端に届くので、上の行（見出しの帯の下）を空ける */
+
+  .tool-panel.maximized[data-position="bottom"] .panel-window-titlebar {
+    display: block;
+  }
+
+  /*
+   * 広げる（タブの列の左端の切り替え）: 左右は左のサイドバーの右から窓の右端まで広げ、真ん中の画面を覆う（真ん中の列は幅 0 に縮む）。
+   * 幅は同じ動きでなめらかに変える。上下はチャットパネルの高さいっぱい（伸ばす行を画面から渡す。layout.css の .tool-panel-maximized）。つまみは使わない
    */
 
   .tool-panel.maximized {
     --pane-shown: calc(100vw - var(--sidebar-shown, 0px) - var(--tool-bar-w, 0px));
+  }
+
+  .tool-panel.maximized[data-axis="y"] {
+    --pane-shown: 100%;
   }
 
   .tool-panel.maximized .tool-panel-resizer {
@@ -48,11 +93,34 @@
 
   .tool-panel:not(.open):has(.panel-tab-page.agent-browsing) {
     z-index: var(--z-hidden);
-    width: var(--pane-shown);
-    /* 欄の幅だけ打ち消す（真ん中の画面の幅を変えない。左の境目の線は持たない） */
-    margin-left: calc(-1 * var(--pane-shown));
     pointer-events: none;
     transition: none;
+  }
+
+  /* 欄の大きさだけチャットパネルの側へ打ち消す（真ん中の画面の大きさを変えない。境目の線は持たない） */
+
+  .tool-panel[data-axis="x"]:not(.open):has(.panel-tab-page.agent-browsing) {
+    width: var(--pane-shown);
+  }
+
+  .tool-panel[data-position="right"]:not(.open):has(.panel-tab-page.agent-browsing) {
+    margin-left: calc(-1 * var(--pane-shown));
+  }
+
+  .tool-panel[data-position="left"]:not(.open):has(.panel-tab-page.agent-browsing) {
+    margin-right: calc(-1 * var(--pane-shown));
+  }
+
+  .tool-panel[data-axis="y"]:not(.open):has(.panel-tab-page.agent-browsing) {
+    height: var(--pane-shown);
+  }
+
+  .tool-panel[data-position="top"]:not(.open):has(.panel-tab-page.agent-browsing) {
+    margin-bottom: calc(-1 * var(--pane-shown));
+  }
+
+  .tool-panel[data-position="bottom"]:not(.open):has(.panel-tab-page.agent-browsing) {
+    margin-top: calc(-1 * var(--pane-shown));
   }
 
   .tool-panel:not(.open) .panel-tab-page.agent-browsing {
@@ -67,14 +135,37 @@
     min-height: 0;
   }
 
-  /* 左端の境目のつまみ（欄の内側に置く。外にはみ出すと隠れる） */
+  /* チャットパネルとの境目のつまみ（欄の内側に置く。外にはみ出すと隠れる。右なら左の端、左なら右の端、下なら上の端、上なら下の端） */
 
   .tool-panel-resizer {
     position: absolute;
+    margin: 0;
+  }
+
+  .tool-panel[data-axis="x"] > .tool-panel-resizer {
     top: 0;
     bottom: 0;
+  }
+
+  .tool-panel[data-position="right"] > .tool-panel-resizer {
     left: 0;
-    margin: 0;
+  }
+
+  .tool-panel[data-position="left"] > .tool-panel-resizer {
+    right: 0;
+  }
+
+  .tool-panel[data-axis="y"] > .tool-panel-resizer {
+    right: 0;
+    left: 0;
+  }
+
+  .tool-panel[data-position="bottom"] > .tool-panel-resizer {
+    top: 0;
+  }
+
+  .tool-panel[data-position="top"] > .tool-panel-resizer {
+    bottom: 0;
   }
 
   /* スマホ（縦 1 列）ではツールパネルは出さない（チャットタブを使う）。上の基底（display: flex）と同じ詳細度なので、同じファイルの基底の後ろで書く */
@@ -129,6 +220,10 @@
     border-left: 0;
   }
 
+  .tool-panel[data-axis="y"] {
+    border-top: 0;
+  }
+
   .tool-panel-card {
     position: relative;
     display: flex;
@@ -147,6 +242,19 @@
   }
 
   /*
+   * 左: 右の左右反対（左の --gutter はツールバーのアイコンまでの間。右はチャットパネルの左の余白が空ける）。
+   * 上: 上はツールバーが空ける。下: 上はチャットの囲いの下の余白、下はツールバーが空ける。左右はチャットの囲いと同じ --gutter
+   */
+
+  .tool-panel[data-position="left"] .tool-panel-card {
+    margin: -1px 0 var(--gutter) var(--gutter);
+  }
+
+  .tool-panel[data-axis="y"] .tool-panel-card {
+    margin: 0 var(--gutter);
+  }
+
+  /*
    * 横幅いっぱい（左のサイドバーの右から）のとき: 上は共通の見出し（40px。WindowHeaderContent.css）の下から（重ねると囲いの上の線が隠れる）、
    * 左は左のサイドバー（閉じていれば窓の端）との間をほかと同じ --gutter 空ける
    */
@@ -154,6 +262,10 @@
   .tool-panel.maximized .tool-panel-card {
     margin-top: 0;
     margin-left: var(--gutter);
+  }
+
+  .tool-panel.maximized[data-position="left"] .tool-panel-card {
+    margin-right: var(--gutter);
   }
 
   /* 囲いの中では、AI が操作しているブラウザを囲いの上から重ねる（上の行の 40px は囲いの外） */

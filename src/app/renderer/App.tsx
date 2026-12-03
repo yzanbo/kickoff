@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { bootMark } from "@/foundation/ui/lib/bootMarks";
+import { cx } from "@/foundation/ui/lib/cx";
 import { useServerConnection } from "@/foundation/ui/api/serverConnection";
 import { parse, RouteContext, routeProjectId, useHashRoute } from "@/foundation/ui/navigation/router";
 import { useNavigationHistory } from "@/foundation/ui/navigation/useNavigationHistory";
@@ -89,7 +90,7 @@ export function App() {
           同じ要素のまま格子の場所だけを変える（作り直すと、ブラウザのページ・書きかけが消えるため）
         */}
         <div
-          className={`main-column ${bottomPanel.open && bottomPanel.maximized ? "bottom-maximized" : ""}`}
+          className={cx("main-column", bottomPanel.open && bottomPanel.maximized && "bottom-maximized", !sideHeld && toolPanel.open && toolPanel.maximized && "tool-panel-maximized")}
           data-tool-panel={toolPanel.projectId !== undefined ? toolPanel.shown : undefined}
         >
         <main className="main">

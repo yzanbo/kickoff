@@ -139,6 +139,24 @@
   display: none;
 }
 
+/* ツールパネルを上下に置いて広げたときは、伸ばす行をツールパネルの行に渡す（画面の行は 0 にして覆う。左右は幅で広げる） */
+
+.main-column.tool-panel-maximized[data-tool-panel="bottom"] {
+  grid-template-rows: [top-bar] auto [top-pane] auto [main] 0 [bottom-pane] minmax(0, 1fr) [bottom-bar] auto [dock] auto [end];
+}
+
+.main-column.tool-panel-maximized[data-tool-panel="top"] {
+  grid-template-rows: [top-bar] auto [top-pane] minmax(0, 1fr) [main] 0 [bottom-pane] auto [bottom-bar] auto [dock] auto [end];
+}
+
+/* ツールバーを上に置くときは、見出しの行を窓の上の帯（WindowHeaderContent.css の 40px）へ移すので、その下から並べる（縦 1 列では帯に移さない） */
+
+@media not (max-width: 720px) {
+  .main-column[data-tool-panel="top"] {
+    padding-top: 40px;
+  }
+}
+
 .page {
   /* 左右の余白（横幅いっぱいの画面は狭くする） */
   --page-x: 40px;
