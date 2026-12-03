@@ -1,5 +1,6 @@
 // 履歴（git log・コミットの詳細と差分・ブランチやタグの一覧）
 import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
+import { MAX_PATCH_CHARS } from "@shared/git/labels";
 import { toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
@@ -112,9 +113,6 @@ async function commitFileDiff(repo: string, hash: string, file: string, oldPath:
 export async function gitCommitDiff(repo: string, hash: string, file: string, oldPath?: string): Promise<GitDiff> {
   return toGitDiff(await commitFileDiff(repo, hash, file, oldPath));
 }
-
-/** クリップボードに入れるパッチの上限（文字）。途中で切ったパッチは当てられないので、切らずに断る */
-const MAX_PATCH_CHARS = 5_000_000;
 
 /**
  * コミットのパッチ（クリップボードに入れる）。file を付ければそのファイルの差分（バイナリも当てられる形）、なければ git format-patch の形（件名は符号にせず読めるまま。チャットにも貼るため）。

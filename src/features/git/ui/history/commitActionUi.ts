@@ -1,8 +1,9 @@
 // コミットの操作（チェリーピック・リバート・リセット・ファイルを戻す）の画面の表。確かめの表 BRANCH_ACTION_UI に広げる
-import type { GitResetMode } from "@shared/git/types";
+import type { GitCommit, GitResetMode } from "@shared/git/types";
 import { GIT_RESET_MODE_LABELS, GIT_RESET_MODES } from "@shared/git/labels";
 import { choose, confirm } from "@/foundation/ui/kit/ask";
 import type { BodyOf, BranchActionContext } from "./branchActionUi";
+import { commitListText } from "./commitSelectionModel";
 
 /** リセットの仕方ごとの説明（選ぶダイアログに並べる） */
 const RESET_HELP: Record<GitResetMode, string> = {
@@ -11,11 +12,21 @@ const RESET_HELP: Record<GitResetMode, string> = {
   hard: "取り消したコミットの変更も、コミットしていない変更も捨てます",
 };
 
-/** チェリーピック・リバートの確かめの文（label は短い番号、where は持ってくる・打ち消す先） */
+/** チェリーピック・リバートの確かめの文（label は短い番号、where は持ってくる・打ち消す先、count はいくつか選んだときの件数） */
 const PICK_TEXT = {
-  cherry_pick: { name: "チェリーピック", effect: (label: string, where: string) => `「${label}」の変更だけを、${where}に新しいコミットとして持ってきます。` },
-  revert: { name: "リバート", effect: (label: string, where: string) => `「${label}」の変更を打ち消すコミットを、${where}に作ります（マージのコミットなら、1 つ目の親との差を打ち消します）。` },
+  cherry_pick: {
+    name: "チェリーピック",
+    effect: (label: string, where: string) => `「${label}」の変更だけを、${where}に新しいコミットとして持ってきます。`,
+    effectMany: (count: number, where: string) => `選んだ ${count} 件のコミットの変更だけを、古い順に 1 件ずつ、${where}に新しいコミットとして持ってきます。`,
+  },
+  revert: {
+    name: "リバート",
+    effect: (label: string, where: string) => `「${label}」の変更を打ち消すコミットを、${where}に作ります（マージのコミットなら、1 つ目の親との差を打ち消します）。`,
+    effectMany: (count: number, where: string) => `選んだ ${count} 件のコミットの変更を打ち消すコミットを、新しい順に 1 件ずつ、${where}に作ります（マージのコミットなら、1 つ目の親との差を打ち消します）。`,
+  },
 } as const;
+/** 衝突したときの成り行き（確かめの窓に添える） */
+const STOP_NOTE = "衝突したら止まり、ツールパネルの変更で解いてから続けます（取りやめることもできます）。";
 
 /** 操作の行き先の見せ方（いまのブランチ。ブランチから外れていればそう書く） */
 const headLabel = (ctx: BranchActionContext) => (ctx.current ? `「${ctx.current}」` : "いまのコミット（ブランチから外れています）");
@@ -25,10 +36,24 @@ async function confirmPick<K extends keyof typeof PICK_TEXT>(ctx: BranchActionCo
   const text = PICK_TEXT[kind];
   const ok = await confirm({
     title: `「${label}」を${text.name}`,
-    message: [text.effect(label, headLabel(ctx)), "衝突したら止まり、ツールパネルの変更で解いてから続けます（取りやめることもできます）。", ...ctx.filesWarning()].join("\n\n"),
+    message: [text.effect(label, headLabel(ctx)), STOP_NOTE, ...ctx.filesWarning()].join("\n\n"),
     confirmLabel: text.name,
   });
-  return ok && ({ action: kind, hash } as BodyOf<K>);
+  return ok && ({ action: kind, hashes: [hash] } as BodyOf<K>);
+}
+
+/**
+ * いくつか選んだコミットのチェリーピック・リバートの確かめ（commits は当てる順。件数と件名を並べる）。
+ * 取りやめると、途中まで当てたものも含めて全部が元に戻る（git の --abort）
+ */
+export async function confirmPickMany<K extends keyof typeof PICK_TEXT>(ctx: BranchActionContext, kind: K, commits: readonly Pick<GitCommit, "hash" | "subject">[]): Promise<BodyOf<K> | null> {
+  const text = PICK_TEXT[kind];
+  const ok = await confirm({
+    title: `${commits.length} 件のコミットを${text.name}`,
+    message: [text.effectMany(commits.length, headLabel(ctx)), commitListText(commits), `${STOP_NOTE}取りやめると、当てた分も含めて全部が元に戻ります。`, ...ctx.filesWarning()].join("\n\n"),
+    confirmLabel: text.name,
+  });
+  return ok && ({ action: kind, hashes: commits.map((c) => c.hash) } as BodyOf<K>);
 }
 
 /** リセットの仕方を選んでもらう（既定は混合 = 変更を失わない）。ハードでコミットしていない変更があれば、捨てることを確かめ直す */

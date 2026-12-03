@@ -23,6 +23,8 @@ async function gitAction(dir: string, action: () => Promise<void>) {
 
 /** ブランチ・タグの名前（手元・リモート・タグ・コミットの番号）。「-」で始まる名前はコアが断る */
 const refName = z.string().trim().min(1).max(255);
+/** まとめて当てるコミット（履歴で選んだもの。当てる順に並べる） */
+const commitHashes = z.array(refName).min(1).max(1000);
 /** 退避の名前（"stash@{0}" の形だけ） */
 const stashRef = z.string().regex(/^stash@\{\d+\}$/);
 
@@ -48,8 +50,8 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("stash_pop"), ref: stashRef }),
   z.object({ action: z.literal("stash_apply"), ref: stashRef }),
   z.object({ action: z.literal("stash_drop"), ref: stashRef }),
-  z.object({ action: z.literal("cherry_pick"), hash: refName }),
-  z.object({ action: z.literal("revert"), hash: refName }),
+  z.object({ action: z.literal("cherry_pick"), hashes: commitHashes }),
+  z.object({ action: z.literal("revert"), hashes: commitHashes }),
   z.object({ action: z.literal("reset"), to: refName, mode: z.enum(GIT_RESET_MODES) }),
   z.object({ action: z.literal("restore_files"), ref: refName.nullable(), paths: z.array(repoPath).min(1).max(1000) }),
 ]);

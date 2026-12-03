@@ -94,6 +94,12 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     await run(body);
   };
 
+  /** 表にない確かめ（いくつか選んだコミットの操作など）で送るものを作ってから送る（null ならやめる） */
+  const performWith = async (prepare: (ctx: BranchActionContext) => Promise<GitBranchAction | null>) => {
+    const body = await prepare(ctx);
+    if (body) await run(body);
+  };
+
   /** ほかの機能が足した項目（branchMenuItems）を、確かめてから送る（実行中の名前・失敗の知らせ・取り直しは表の操作と同じ） */
   const performItem = async (item: BranchMenuItem, branch: string) => {
     if (!(await item.confirm(branch))) return;
@@ -150,6 +156,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     /** 操作を 1 つ送る（退避の操作 useStashActions も使う） */
     run,
     perform,
+    performWith,
     performItem,
     remotes: refs?.remotes ?? [],
     /** リモートのブランチをチェックアウト（追いかける手元のブランチを作る。もう追いかけているブランチがあれば、それをチェックアウト） */

@@ -8,6 +8,7 @@ import { laneColor } from "./laneColors";
 import { RefBadges } from "./CommitRefBadges";
 import type { RefTarget } from "./refTarget";
 import type { GitLogController } from "./useGitLog";
+import type { ClickKeys } from "./commitSelectionModel";
 
 /** グラフの 1 列の幅と、1 行の高さ（px） */
 const LANE = 12;
@@ -43,43 +44,51 @@ function GraphCell({ row, merge }: { row: GraphRow; merge: boolean }) {
 }
 
 /**
- * コミットの表（列: 線つきの件名・作者・コミットの番号・日時）。選んだ行が見えるようにスクロールする。
+ * コミットの表（列: 線つきの件名・作者・コミットの番号・日時）。⌘クリック・Shift クリックでいくつでも選べ、選んだ行はどれも選んだ見た目にする。
+ * 主のコミット（下の詳細に出す行）が見えるようにスクロールする。
  * 狭いときは件名の文より札を残し、作者・番号・日時の列を順に隠す（CSS の @container history-list）
  */
 export function CommitTable({
   log,
+  primary,
   selected,
-  onSelect,
+  onClick,
   onRefMenu,
   onCommitMenu,
 }: {
   log: GitLogController;
-  selected?: string;
-  onSelect: (commit: GitCommit) => void;
+  /** 下の詳細に出している主のコミット */
+  primary?: string;
+  /** 選んでいるコミット（主のコミットも含む） */
+  selected: ReadonlySet<string>;
+  /** 行のクリック（⌘ は足す・外す、Shift は間をまとめて足す。Ctrl も ⌘ と同じに扱う） */
+  onClick: (commit: GitCommit, keys: ClickKeys) => void;
   /** 札の右クリック（ブランチ・タグのメニュー） */
   onRefMenu?: (e: MouseEvent, target: RefTarget) => void;
   /** 行の右クリック（コミットのメニュー。札の上は札のメニューが先に受ける） */
   onCommitMenu?: (e: MouseEvent, commit: GitCommit) => void;
 }) {
-  const selectedRef = useRef<HTMLButtonElement>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+    primaryRef.current?.scrollIntoView({ block: "nearest" });
+  }, [primary]);
 
   if (!log.commits) return <p className="muted small changes-empty">読み込み中…</p>;
   if (log.commits.length === 0) return <p className="muted small changes-empty">まだコミットがありません。</p>;
   return (
     <ul className="history-list" aria-label="コミット">
       {log.commits.map((commit, i) => {
-        const isSelected = selected === commit.hash;
+        const isPrimary = primary === commit.hash;
         return (
           <li key={commit.hash}>
             <button
-              ref={isSelected ? selectedRef : undefined}
-              className={cx("list-item history-row", isSelected && "selected")}
-              aria-current={isSelected || undefined}
+              ref={isPrimary ? primaryRef : undefined}
+              className={cx("list-item history-row", selected.has(commit.hash) && "selected")}
+              aria-current={isPrimary || undefined}
               title={commit.subject}
-              onClick={() => onSelect(commit)}
+              // Shift クリックで件名の文字が選ばれないようにする
+              onMouseDown={(e) => e.shiftKey && e.preventDefault()}
+              onClick={(e) => onClick(commit, { meta: e.metaKey || e.ctrlKey, shift: e.shiftKey })}
               onContextMenu={onCommitMenu && ((e) => onCommitMenu(e, commit))}
             >
               <GraphCell row={log.graph.rows[i]} merge={commit.parents.length > 1} />

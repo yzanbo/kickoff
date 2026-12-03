@@ -12,6 +12,9 @@ import type { GitLogController } from "./useGitLog";
 import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
 import { containsText, shortHash, type CommitMenuState } from "./commitMenuModel";
 import { restoreConfirm, restoreRequest, type RestoreTarget } from "./commitFileMenuModel";
+import { applyOrder, joinPatches } from "./commitSelectionModel";
+import { confirmPickMany } from "./commitActionUi";
+import { MAX_PATCH_CHARS } from "@shared/git/labels";
 
 /** ⌘・Ctrl を押していないクリック（メニューの項目からリンクを開くとき。設定どおりの開き方にする） */
 const PLAIN_PRESS = { metaKey: false, ctrlKey: false };
@@ -77,6 +80,26 @@ export function useCommitMenuActions({
       const query = file ? { path: file.path, ...(file.old_path ? { old: file.old_path } : {}) } : {};
       const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(hash, query)).catch(reportFailure("パッチをコピーできませんでした"));
       if (got) copy(got.patch);
+    },
+    /** いくつか選んだコミット（newestFirst は表の並び）のチェリーピック・リバート（古い順・新しい順に当てる。確かめに件数と件名を並べる） */
+    pickMany: (kind: "cherry_pick" | "revert", newestFirst: GitCommit[]) => void branch.performWith((ctx) => confirmPickMany(ctx, kind, applyOrder(kind, newestFirst))),
+    /** いくつか選んだコミットの SHA（表の並びで、改行区切り） */
+    copyHashes: (newestFirst: GitCommit[]) => copy(newestFirst.map((c) => c.hash).join("\n")),
+    /** いくつか選んだコミットのパッチを古い順につなげて 1 つに（git am でその順に当てられる。全体が上限を超えたら断る） */
+    copyPatches: async (newestFirst: GitCommit[]) => {
+      const patches: string[] = [];
+      let total = 0;
+      for (const c of applyOrder("cherry_pick", newestFirst)) {
+        const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(c.hash)).catch(reportFailure("パッチをコピーできませんでした"));
+        if (!got) return;
+        patches.push(got.patch);
+        // 上限を超えたら残りは読まない（つなげても断るため）
+        total += got.patch.length;
+        if (total > MAX_PATCH_CHARS) break;
+      }
+      const joined = joinPatches(patches, MAX_PATCH_CHARS);
+      if (joined === null) await alert("パッチをコピーできませんでした", "パッチが大きすぎて、コピーできません。選ぶコミットを減らしてください。");
+      else copy(joined);
     },
     /** 含まれているブランチ・リモートのブランチ・タグを並べたダイアログ */
     showContains: async (commit: GitCommit) => {

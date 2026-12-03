@@ -175,10 +175,10 @@ export type GitBranchAction =
   | { action: "stash_pop"; ref: string }
   | { action: "stash_apply"; ref: string }
   | { action: "stash_drop"; ref: string }
-  // コミットの操作（履歴のコミットの右クリック）: hash の変更だけをいまのブランチへ持ってくる・打ち消すコミットを作る（マージのコミットは 1 つ目の親との差）・
-  // いまのブランチを to へ動かす・ファイルを ref の版にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）
-  | { action: "cherry_pick"; hash: string }
-  | { action: "revert"; hash: string }
+  // コミットの操作（履歴のコミットの右クリック）: hashes の変更だけをいまのブランチへ持ってくる・打ち消すコミットを作る（並びの順に当てる。マージのコミットは 1 つ目の親との差）・
+  // いまのブランチを to へ動かす・ファイルを ref のときの中身にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）
+  | { action: "cherry_pick"; hashes: string[] }
+  | { action: "revert"; hashes: string[] }
   | { action: "reset"; to: string; mode: GitResetMode }
   | { action: "restore_files"; ref: string | null; paths: string[] };
 

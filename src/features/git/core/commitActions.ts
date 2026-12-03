@@ -8,22 +8,30 @@ import { assertNoOperation, assertRefName, DONE, local, runStoppable, type Branc
 import { assertCommitHash, parentsOf } from "./history";
 
 /**
- * チェリーピック・リバート（途中の操作の間は断る）。マージのコミットは 1 つ目の親を本筋として扱う（-m 1。プルで取り込んだマージを打ち消すときの、いちばんよくある使い方）。
- * 衝突したら止まって衝突したファイルを返す。衝突でない失敗（変更がもう入っていて空になったなど）で途中の操作が残ったら、取りやめて元に戻してから断る
+ * チェリーピック・リバート（途中の操作の間は断る）。hashes は並びの順に 1 回の git に渡す（チェリーピックは古い順・リバートは新しい順に並べるのは画面）。
+ * マージのコミットは 1 つ目の親を本筋として扱う（-m 1。プルで取り込んだマージを打ち消すときの、いちばんよくある使い方）。混ざっていれば全体に -m 1 を付ける（git はマージでないコミットでは見ない）。
+ * 衝突したらそこで止まって衝突したファイルを返す（続ける・飛ばすと残りを当てる）。衝突でない失敗（変更がもう入っていて空になったなど）で途中の操作が残ったら、
+ * 取りやめて全部を元に戻してから断る
  */
-async function pickOrRevert(repo: string, op: "cherry-pick" | "revert", hash: string): Promise<{ conflicts: string[] }> {
-  assertCommitHash(hash);
+async function pickOrRevert(repo: string, op: "cherry-pick" | "revert", hashes: string[]): Promise<{ conflicts: string[] }> {
+  for (const hash of hashes) assertCommitHash(hash);
+  if (new Set(hashes).size !== hashes.length) throw new Invalid("同じコミットが 2 回選ばれています");
   await assertNoOperation(repo);
-  const merge = (await parentsOf(repo, hash)).length > 1;
+  const parents = await Promise.all(hashes.map((hash) => parentsOf(repo, hash)));
+  const merge = parents.some((p) => p.length > 1);
   try {
-    return await runStoppable(repo, [op, ...(op === "revert" ? ["--no-edit"] : []), ...(merge ? ["-m", "1"] : []), hash], git(repo));
+    return await runStoppable(repo, [op, ...(op === "revert" ? ["--no-edit"] : []), ...(merge ? ["-m", "1"] : []), ...hashes], git(repo));
   } catch (e) {
     if (await gitOperation(repo)) await git(repo).run([op, "--abort"]).catch(() => undefined);
-    if (/is now empty|nothing to commit/.test(String((e as Error).message))) {
-      throw new Invalid(op === "cherry-pick" ? "このコミットの変更は、もういまのブランチに入っています" : "打ち消す変更がありません（もう打ち消してあります）");
-    }
+    if (/is now empty|nothing to commit/.test(String((e as Error).message))) throw new Invalid(emptyMessage(op, hashes.length));
     throw e;
   }
+}
+
+/** 変更が空になって断るときの文（いくつか選んだときは、どれかが空になって全部を取りやめた） */
+function emptyMessage(op: "cherry-pick" | "revert", count: number): string {
+  if (count > 1) return op === "cherry-pick" ? "選んだコミットのどれかの変更が、もういまのブランチに入っています（全部を取りやめて元に戻しました）" : "選んだコミットのどれかは、打ち消す変更がありません（全部を取りやめて元に戻しました）";
+  return op === "cherry-pick" ? "このコミットの変更は、もういまのブランチに入っています" : "打ち消す変更がありません（もう打ち消してあります）";
 }
 
 /**
@@ -46,8 +54,8 @@ async function restoreFiles(repo: string, ref: string | null, paths: string[]): 
 
 /** コミットの操作の表（BRANCH_ACTIONS に広げる。送るのは同じ POST …/git/branch-action） */
 export const COMMIT_ACTIONS: { [A in GitCommitAction["action"]]: BranchActionRunner<A> } = {
-  cherry_pick: (repo, a) => pickOrRevert(repo, "cherry-pick", a.hash),
-  revert: (repo, a) => pickOrRevert(repo, "revert", a.hash),
+  cherry_pick: (repo, a) => pickOrRevert(repo, "cherry-pick", a.hashes),
+  revert: (repo, a) => pickOrRevert(repo, "revert", a.hashes),
   // いまのブランチ（ブランチから外れていれば HEAD）を to へ動かす。途中の操作の間は断る（マージの途中を消してしまうため）
   reset: async (repo, a) => {
     assertRefName(a.to);

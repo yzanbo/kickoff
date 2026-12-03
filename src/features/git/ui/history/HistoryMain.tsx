@@ -11,23 +11,35 @@ import { laneColor } from "./laneColors";
 import type { GitLogController } from "./useGitLog";
 import type { RefTarget } from "./refTarget";
 import type { CommitFileTarget } from "./CommitFileMenu";
+import type { ClickKeys } from "./commitSelectionModel";
 
 /** 履歴の右側（上にコミットの表、下に選んだコミットの詳細。境目はドラッグで動かせる）。⌘F は、下の詳細（変わったファイル・差分）の中を探す */
 export function HistoryMain({
   projectId,
   log,
   commit,
+  selected,
   onSelect,
+  onRowClick,
   onRefMenu,
+  onRowMenu,
   onCommitMenu,
   onFileMenu,
 }: {
   projectId: number;
   log: GitLogController;
+  /** 下の詳細に出す主のコミット */
   commit?: GitCommit;
+  /** 表で選んでいるコミット（主のコミットも含む） */
+  selected: ReadonlySet<string>;
+  /** 1 つだけ選ぶ（詳細の親を押したとき） */
   onSelect: (commit: GitCommit) => void;
+  /** 表の行のクリック（⌘・Shift で足す・間をまとめる） */
+  onRowClick: (commit: GitCommit, keys: ClickKeys) => void;
   onRefMenu: (e: MouseEvent, target: RefTarget) => void;
-  /** コミットの行・詳細の見出しの右クリック（コミットのメニュー） */
+  /** 表の行の右クリック（いくつか選んだうちの行なら、選んだすべてのメニュー） */
+  onRowMenu: (e: MouseEvent, commit: GitCommit) => void;
+  /** 詳細の見出しの右クリック（そのコミットのメニュー） */
   onCommitMenu: (e: MouseEvent, commit: GitCommit) => void;
   /** 詳細の変わったファイルの右クリック（ファイルのメニュー） */
   onFileMenu: (e: MouseEvent, target: CommitFileTarget) => void;
@@ -47,7 +59,7 @@ export function HistoryMain({
   return (
     <div className={cx("history-main", split.resizing && "resizing")}>
       <div ref={splitPaneRef} className="history-table" style={{ flexBasis: `${split.size}%` }}>
-        <CommitTable log={log} selected={commit?.hash} onSelect={onSelect} onRefMenu={onRefMenu} onCommitMenu={onCommitMenu} />
+        <CommitTable log={log} primary={commit?.hash} selected={selected} onClick={onRowClick} onRefMenu={onRefMenu} onCommitMenu={onRowMenu} />
       </div>
       <div className="pane-resizer-y" aria-label="コミットの表の高さを変える" {...split.handle} />
       <div ref={detailRef} className="history-detail">
