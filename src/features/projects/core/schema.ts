@@ -1,3 +1,4 @@
+import type { ProjectIconKind } from "@shared/projects/icon";
 import type { ProjectKind } from "@shared/projects/kinds";
 import type { ProjectReference } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -44,6 +45,24 @@ CREATE TABLE projects (
  */
 export const PROJECTS_SCHEMA_V2 = "ALTER TABLE projects ADD COLUMN kind TEXT CHECK (kind <> '');";
 
+/**
+ * v4: プロジェクトのアイコン。icon_kind は NULL なら名前の頭文字（値の一覧は @shared/projects/icon の配列で、CHECK にしない）。
+ * icon_text は自分で決めた文字、icon_image_at は画像を保存した時刻（画像がなければ NULL）。種類を変えても文字・画像は残す（戻せば前のものが出る）。
+ * 画像は一覧（知らせのたびに送る）を重くしないよう別の表 project_icons に置く: image は印に出す 128px の PNG、source は範囲を選び直すための
+ * 長い辺 1024px までの元の画像（WebP）、crop は source の上の切り抜きの範囲（px の x・y・size）。プロジェクトを消せば一緒に消える
+ */
+export const PROJECTS_SCHEMA_V4 = `
+ALTER TABLE projects ADD COLUMN icon_kind TEXT CHECK (icon_kind <> '');
+ALTER TABLE projects ADD COLUMN icon_text TEXT CHECK (icon_text <> '');
+ALTER TABLE projects ADD COLUMN icon_image_at TEXT;
+CREATE TABLE project_icons (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  image BLOB NOT NULL,
+  source BLOB NOT NULL,
+  crop TEXT NOT NULL CHECK (json_valid(crop) AND json_type(crop) = 'object')
+) STRICT;
+`;
+
 /** projects の表の列（行の型は Project。ゴミ箱に入れたもの = trashed_at がある行は既定で隠す。並びは 1 始まり） */
 export const projectsTable = table(
   "projects",
@@ -67,6 +86,9 @@ export const projectsTable = table(
     pr_watch: col.bool(),
     ci_watch: col.bool(),
     kind: col.text<ProjectKind>().nullable(),
+    icon_kind: col.text<ProjectIconKind>().nullable(),
+    icon_text: col.text().nullable(),
+    icon_image_at: col.time().nullable(),
     position: col.int(),
     pinned: col.bool(),
     archived_at: col.time().nullable(),

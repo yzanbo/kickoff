@@ -4,7 +4,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import type { SearchHit } from "@shared/chat/types";
 import { chatTitle, chatsApi } from "@/features/chat/ui";
 import { sidebarOrder } from "@shared/projects/order";
-import { ProjectMark, useProjects } from "@/features/projects/ui";
+import { ProjectMarkedName, useProjects } from "@/features/projects/ui";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { PaletteDialog, usePaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
@@ -76,8 +76,7 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
                 title: project === projectId ? `${name}（このプロジェクト）` : name,
                 label: (
                   <>
-                    {project && <ProjectMark project={{ id: project, name }} />}
-                    <span className="palette-project-name">{name}</span>
+                    {project ? <ProjectMarkedName project={{ id: project, name }} nameClassName="palette-project-name" /> : <span className="palette-project-name">{name}</span>}
                     {/* いま開いているプロジェクトには、補足として小さく添える */}
                     {project === projectId && project !== undefined && <span className="palette-project-note">このプロジェクト</span>}
                   </>

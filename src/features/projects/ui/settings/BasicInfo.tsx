@@ -15,13 +15,14 @@ import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { settingsItemsOf } from "@/features/settings/ui";
 import { FolderOverlapNotice } from "@/features/projects/ui/OverlapNotice";
 import { TagEditor } from "./TagEditor";
+import { IconField } from "./icon/IconField";
 import { useEditedProject } from "./editedProject";
 import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 import { isCommonProject } from "@shared/projects/kinds";
 
 /**
- * 基本情報（名前と概要・フォルダ・ほかの機能が足す欄（ノートのフォルダ）・色・タグ）。名前と概要は欄の外を押す・Enter で保存する。
- * 共通は概要だけ（名前・色・タグ・フォルダはコアが決めるので変えられない。作業フォルダは利用者に見せない）
+ * 基本情報（名前と概要・フォルダ・ほかの機能が足す欄（ノートのフォルダ）・アイコン・色・タグ）。名前と概要は欄の外を押す・Enter で保存する。
+ * 共通は概要だけ（名前・アイコン・色・タグ・フォルダはコアが決めるので変えられない。作業フォルダは利用者に見せない）
  */
 export function BasicInfo() {
   const project = useEditedProject();
@@ -56,6 +57,7 @@ export function BasicInfo() {
         {settingsItemsOf("basic").map(({ id, Component }) => (
           <Component key={id} projectId={project.id} />
         ))}
+        <IconField project={project} />
         <ColorField project={project} />
         <TagEditor project={project} />
       </div>

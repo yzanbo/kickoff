@@ -10,6 +10,8 @@ import { href, navigate } from "@/foundation/ui/navigation/router";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { HeadCounts } from "./HeadCounts";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { storage } from "./storage";
 import { pressedLeftOfName } from "@/foundation/ui/kit/layout/FoldToggle";
 import { changeProject, confirmRestoreProject, ProjectMark, ProjectTags, useProjectMenu } from "@/features/projects/ui";
 import { GroupPickMenu } from "@/features/groups/ui";
@@ -58,6 +60,8 @@ export function WorkspaceHead({
   // ＋を押したときの、作成先のグループを選ぶメニュー
   const pickMenu = useContextMenu();
   const projectMenu = useProjectMenu([project]);
+  // 名前の前のアイコン（すべての見出しで 1 つの設定。右クリックの「アイコンを表示」）
+  const [headIcon, setHeadIcon] = useSetting(storage.settings.headIcon);
   /**
    * カードの矢印以外を押したとき（サイドバー全体で同じ）: 選んでいて開いていれば閉じる。
    * それ以外（選んでいない・選んでいて閉じている）は、選び直して開く（カンバンを開き、チャット一覧も開く）
@@ -76,7 +80,7 @@ export function WorkspaceHead({
         className={cx("workspace-head", active && "active", project.archived_at && "archived")}
         draggable={Boolean(headDrag)}
         title={headDrag ? `ドラッグでプロジェクトを並べ替える（${menuHint}）` : menuHint}
-        onContextMenu={(e) => projectMenu.open(e, project, { onCreateGroup, collapse: { collapsed, toggle: onToggleCollapsed } })}
+        onContextMenu={(e) => projectMenu.open(e, project, { onCreateGroup, collapse: { collapsed, toggle: onToggleCollapsed }, icon: { shown: headIcon, toggle: () => setHeadIcon(!headIcon) } })}
         onClick={(e) => {
           // カードの矢印以外のところを押すと、選んで開く / 開閉する。中のボタン（矢印・ピン・状態の数・＋）はそちらの動き
           if ((e.target as HTMLElement).closest("button, a, input, select")) return;
@@ -106,8 +110,8 @@ export function WorkspaceHead({
             press();
           }}
         >
-          {/* プロジェクトの色は、この印だけに出す（画面の見出しの名前・バッジと同じ） */}
-          <ProjectMark project={project} size="md" />
+          {/* プロジェクトの色は、この印だけに出す（画面の見出しの名前・バッジと同じ）。隠すのは右クリックの「アイコンを表示」を外したときだけ（名前が切れても隠さない） */}
+          {headIcon && <ProjectMark project={project} size="md" />}
           <span className="workspace-title-text">
             <span className="workspace-name">{project.name}</span>
             {/* 2 行目: チャット数とタグ（カードを 1 行で表示のときは、行ごと出さない） */}

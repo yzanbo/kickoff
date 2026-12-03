@@ -1,4 +1,5 @@
 import type { ProviderId } from "@shared/settings/types";
+import type { ProjectIconKind } from "./icon";
 import type { ProjectKind } from "./kinds";
 
 /** 圧縮前指示・圧縮後指示の長さの上限（文字。設定の共通の指示・プロジェクトのそれぞれ） */
@@ -45,6 +46,12 @@ export interface Project {
   ci_watch: boolean;
   /** 種類（null なら利用者が作ったプロジェクト。種類があれば Kickoff が用意するプロジェクト（共通）。判定は @shared/projects/kinds の isUserProject・isCommonProject） */
   kind: ProjectKind | null;
+  /** アイコンの種類（null なら名前の頭文字。決まりは @shared/projects/icon） */
+  icon_kind: ProjectIconKind | null;
+  /** 自分で決めたアイコンの文字（全角 1 文字か半角 2 文字まで。ないは null。種類を頭文字・画像にしても残す） */
+  icon_text: string | null;
+  /** アイコンの画像を保存した時刻（ないは null。画像は GET /api/projects/:projectId/icon-image で、この時刻を覚えの目印にする） */
+  icon_image_at: string | null;
   created_at: string;
 }
 
@@ -108,7 +115,7 @@ export type ImportProjectBody = {
  * プロジェクトの変更（PATCH /api/projects/:id。書いた項目だけ変える）。tags・reference_paths は送った内容で置き換える。
  * 参照資料はパスだけ送れば、フォルダかファイルかはサーバーで調べる。archived はしまう（アーカイブ）・戻す
  */
-export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "provider" | "hue" | "tags" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
+export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "icon_kind" | "icon_text" | "provider" | "hue" | "tags" | "pinned" | "note_dir" | "pre_compact_prompt" | "post_compact_prompt" | "pre_compact_enabled" | "post_compact_enabled" | "github_account" | "github_remote" | "pr_watch" | "ci_watch">> & {
   archived?: boolean;
   reference_paths?: Pick<ProjectReference, "path">[];
 };

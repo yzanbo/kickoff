@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
 import { cycleValue } from "@/foundation/ui/lib/cycleValue";
-import { ProjectMark } from "@/features/projects/ui";
+import { ProjectMarkedName } from "@/features/projects/ui";
 
 /** 絞り込むプロジェクト（"all" = すべて） */
 export type ProjectFilterValue = number | "all";
@@ -64,8 +64,7 @@ export function PaletteProjectFilter({
             title: p.archived ? `${p.name}（アーカイブ済み）` : p.name,
             label: (
               <>
-                <ProjectMark project={p} />
-                <span className="palette-project-name">{p.name}</span>
+                <ProjectMarkedName project={p} nameClassName="palette-project-name" />
                 <span className="palette-project-count">{p.count}</span>
               </>
             ),

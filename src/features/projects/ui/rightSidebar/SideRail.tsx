@@ -40,7 +40,7 @@ const WINDOW_NOTES: Record<NonNullable<Windowable>, string> = {
   tab: "⌘クリック・右クリックで、いま見ているタブを新しいウィンドウへ",
 };
 
-/** 列のアイコン 1 つ（押すとその中身で開く。数があれば名前に添え、アイコンの右上に重ねる。取り直している最中は数の代わりに回る印） */
+/** 列のアイコン 1 つ（押すとその中身で開く。数があれば名前に添え、アイコンの左上に重ねる。取り直している最中は数の代わりに回る印） */
 function RailTab({ label, icon, active, closes, windowable, badge, className, ...rest }: RailTabProps) {
   const named = badge?.label ? `${label}（${badge.label}）` : label;
   const notes = [closes && "押すと右サイドバーを閉じる", windowable && WINDOW_NOTES[windowable]].filter(Boolean);
