@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isHiddenNotePath, noteFileKindOf } from "./fileKinds";
+import { isHiddenNotePath, isTextNoteKind, noteFileKindOf } from "./fileKinds";
 
 test("noteFileKindOf: 拡張子で種類を決める（大文字・小文字は問わない）", () => {
   const cases: [string, string][] = [
@@ -40,6 +40,13 @@ test("noteFileKindOf: 拡張子のない名前・名前の先頭の「.」だけ
   // フォルダの名前の「.」は拡張子にしない
   assert.equal(noteFileKindOf("v1.png/README"), "text");
   assert.equal(noteFileKindOf(".隠し.png"), "image");
+});
+
+test("isTextNoteKind: ノート・CSV・文字のファイルだけが文字のまま読み書きする種類", () => {
+  assert.deepEqual(
+    ["設計.md", "ページ.html", "表.tsv", "設定.json", "写し.png", "仕様.pdf", "録画.mov", "録音.m4a", "文書.docx", "表.xlsx", "発表.pptx", "文書.pages"].filter((p) => isTextNoteKind(noteFileKindOf(p))),
+    ["設計.md", "ページ.html", "表.tsv", "設定.json"],
+  );
 });
 
 test("isHiddenNotePath: どれかの段が「.」で始まれば隠しファイル", () => {

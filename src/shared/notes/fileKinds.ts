@@ -42,6 +42,14 @@ export function noteFileKindOf(path: string): NoteFileKind {
   return (ext === null ? undefined : KIND_BY_EXTENSION.get(ext)) ?? "text";
 }
 
+/** 文字のまま読み書きする種類（ノート・CSV・文字のファイル）。ほかは中身をそのまま表示するだけで、チャットに写しを足さない */
+const TEXT_KINDS: ReadonlySet<NoteFileKind> = new Set<NoteFileKind>(["markdown", "html", "csv", "text"]);
+
+/** 文字のまま読み書きする種類か（チャットに足す写し・ノートのチャットの AI への説明と入力欄の案内を分ける） */
+export function isTextNoteKind(kind: NoteFileKind): boolean {
+  return TEXT_KINDS.has(kind);
+}
+
 /** 隠しファイルか（パスのどれかの段が「.」で始まる。一覧では切り替えたときだけ出し、見るだけにする） */
 export function isHiddenNotePath(path: string): boolean {
   return path.split("/").some((part) => part.startsWith("."));
