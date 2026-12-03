@@ -53,7 +53,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const terminals = closeTerminalsCheck(info.data?.terminals ?? []);
   const [closeTerminals, setCloseTerminals] = useState(true);
   // ワークツリーを消すと決めて閉じた（閉じても「確認を閉じた」と覚えない。消せなかったときに、ほかの窓・次の起動でも知らせを出し直せるように。
-  // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは、いままでどおり閉じたと覚える）
+  // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは閉じたと覚える）
   const submitted = useRef(false);
   const effectiveChatAction = chats.length > 0 ? chatAction : "keep";
   const warnings = prNoticeWarnings(info.data, running, worktreeAction, effectiveChatAction);

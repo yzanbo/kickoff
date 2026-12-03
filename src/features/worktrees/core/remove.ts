@@ -26,7 +26,7 @@ import { awaitingCopy } from "./trashCopy";
 
 /** 消し方（画面の「消す」の選択と、AI の後始末の決まった選び方） */
 export interface FinishOptions {
-  /** コミットしていない変更があっても消す（あれば控えに入れる） */
+  /** コミットしていない変更があっても消す（変更はフォルダごとゴミ箱へ移る） */
   force: boolean;
   /** 取り出していたブランチも消す（取り込んでいないコミットがあれば控えに入れる） */
   deleteBranch: boolean;

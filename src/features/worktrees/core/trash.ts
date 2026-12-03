@@ -11,7 +11,7 @@ import { git } from "@/foundation/core/workplace/git";
 import { hasRef } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { applySnapshot, dropTrashRefs, trashRef } from "./backup";
-import type { WorktreeCleanups } from "./cleanup";
+import { byPercent, type WorktreeCleanups } from "./cleanup";
 import { putBack } from "./discard";
 import type { WorktreeEvents } from "./events";
 import type { WorktreeService } from "./service";
@@ -81,14 +81,10 @@ export function registerWorktreeTrash(trashBin: TrashApi, deps: WorktreeTrashDep
       const repo = project.repo_path;
       if (details.has_folder) {
         notCopying(item);
-        // 1% 刻みに間引く（外付けへ写し直すとファイルごとに呼ばれる）
-        let shown = -1;
-        const progress = (ratio: number) => {
-          const percent = Math.floor(ratio * 100);
-          if (percent === shown || !item.origin) return;
-          shown = percent;
-          deps.publish({ type: "worktree_restore_progress", trash_id: item.id, project_id: project.id, path: item.origin, progress: percent / 100 });
-        };
+        const origin = item.origin;
+        const progress = byPercent((ratio) => {
+          if (origin) deps.publish({ type: "worktree_restore_progress", trash_id: item.id, project_id: project.id, path: origin, progress: ratio });
+        });
         await restoreFolder(trashBin, repo, item, details, progress);
         await dropTrashRefs(repo, item.id);
         await deps.events.changed();

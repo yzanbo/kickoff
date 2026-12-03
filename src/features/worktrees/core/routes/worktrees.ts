@@ -47,7 +47,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
      * ワークツリーを消す（down_volumes: Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも docker compose down -v で消す。
      * drop_db_connections: 消さなければ、どのワークツリーのものかだけ外す。close_terminals: そのフォルダで開いている内蔵ターミナルも止める。省けば止める =
      * 画面の確認は最初からチェックを入れておき、AI の後始末も止めるのと同じ）。ポートの帯は空ける。中身は AI の finish_worktree と同じ WorktreeRemover
-     * （失うものは Kickoff のゴミ箱に 3 日残る控えに入れてから消す。そこで作業していたチャットは本体に戻してお知らせを残す）。すぐの段で、残ったワークツリーの一覧と
+     * （フォルダは git の管理フォルダごと Kickoff のゴミ箱に 3 日残す。そこで作業していたチャットは本体に戻してお知らせを残す）。すぐの段で、残ったワークツリーの一覧と
      * 裏で続ける後片付けの ID を返す（pull_main: 本体を最新にするのも後片付けで。window_id は後片付けの知らせにそのまま載せる）
      */
     "POST /api/projects/:projectId/git/worktrees/remove": {

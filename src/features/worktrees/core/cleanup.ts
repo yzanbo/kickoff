@@ -13,6 +13,17 @@ import type { WorktreeStores } from "./db/stores";
  */
 export const CLEANUP_SETTLE_MS = 25_000;
 
+/** 割合 0〜1 を 1% 刻みに間引いて渡す（6 万ファイルを写すとファイルごとに呼ばれ、そのままでは知らせが多すぎる） */
+export function byPercent(report: (ratio: number) => void): (ratio: number) => void {
+  let shown = -1;
+  return (ratio) => {
+    const percent = Math.floor(Math.min(1, Math.max(0, ratio)) * 100);
+    if (percent === shown) return;
+    shown = percent;
+    report(percent / 100);
+  };
+}
+
 /** 後片付けの段 1 つ（progress で写した割合 0〜1 を知らせる。できなければ投げる = 理由の 1 行目を知らせる） */
 export interface CleanupStepRun {
   step: WorktreeCleanupStep;
@@ -106,14 +117,7 @@ export class WorktreeCleanups {
     const errors: WorktreeCleanupError[] = [];
     for (const { step, run } of steps) {
       this.publish({ ...job.info, state: "progress", step, progress: null });
-      // 1% 刻みに間引く（6 万ファイルを写すと 1 つごとでは知らせが多すぎる）
-      let shown = -1;
-      const progress = (ratio: number) => {
-        const percent = Math.floor(Math.min(1, Math.max(0, ratio)) * 100);
-        if (percent === shown) return;
-        shown = percent;
-        this.publish({ ...job.info, state: "progress", step, progress: percent / 100 });
-      };
+      const progress = byPercent((ratio) => this.publish({ ...job.info, state: "progress", step, progress: ratio }));
       try {
         await run(progress);
       } catch (e) {
