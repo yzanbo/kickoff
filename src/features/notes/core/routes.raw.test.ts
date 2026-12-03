@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { OFFICE_FRAME_HTML, OFFICE_FRAME_PATH, OFFICE_FRAME_SCRIPT, officeFrameCsp } from "@shared/notes/officeFrame";
+import { renderFrameCsp } from "@shared/foundation/renderFrame";
+import { OFFICE_FRAME_HTML, OFFICE_FRAME_PATH, OFFICE_FRAME_SCRIPT } from "@shared/notes/officeFrame";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { AUTH, setup } from "@/app/core/testing/testServer";
 
@@ -196,7 +197,7 @@ test("Office を描く枠のページ（/office-frame）は認証の外で、中
   const res = await app.request(OFFICE_FRAME_PATH);
   assert.equal(res.status, 200);
   const hash = createHash("sha256").update(OFFICE_FRAME_SCRIPT, "utf8").digest("base64");
-  assert.equal(res.headers.get("content-security-policy"), officeFrameCsp(hash));
+  assert.equal(res.headers.get("content-security-policy"), renderFrameCsp(hash));
   assert.match(res.headers.get("content-security-policy") ?? "", /connect-src 'none'/);
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
