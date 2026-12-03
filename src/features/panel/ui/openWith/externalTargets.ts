@@ -1,4 +1,5 @@
-// パネルのタブの列からターミナルを開くときの、開く先の決め方（useOpenWithMenu が使う。押したペインで見せている表示中のタブの作業場所から決める）
+// 下のパネルのタブの列からターミナルを開くときの、開く先の決め方（useOpenWithMenu が使う。押したペインで見せている表示中のタブの作業場所から決める。
+// ターミナルのボタンは frame.terminals を渡す欄（下のパネルだけ）にしか出ない）
 import { baseName } from "@/foundation/ui/lib/format";
 import type { WorkplaceAt } from "@/features/panel/ui/kind";
 import type { TerminalTarget } from "@/features/panel/ui/panelTypes";

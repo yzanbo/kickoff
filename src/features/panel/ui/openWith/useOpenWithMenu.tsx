@@ -35,7 +35,8 @@ interface OpenWithChoice {
  * ターミナルを開く場所はアイコン・タブがないときのボタン・▾ のどれも同じ決め方（externalTargets の terminalTargetOf: 押したペインで見せているタブの作業場所 →
  * 開く場所が 1 つならそこ）で、決まらなければ開く場所を選ぶメニューを出す（1 つのメニューを、新しいタブ・外のターミナルで共通に使う）。
  * 外のブラウザでは、押したペインで見せている表示中のタブのページ（種類の externalUrl）を、そのブラウザの新しいタブで開く（なければ空の新しいタブ）。
- * openTerminal をターミナルのアイコンに、open を ▾ に渡し、menu を描く。targets は開けるターミナルの場所（欄の殻の frame.terminals）
+ * openTerminal をターミナルのアイコンに、open を ▾ に渡し、menu を描く。targets は開けるターミナルの場所（欄の殻の frame.terminals。渡すのは下のパネルだけなので、
+ * ターミナルのアイコンと ▾ のターミナルは下のパネルにだけ出る）
  */
 export function useOpenWithMenu(panel: PanelController, targets: readonly TerminalTarget[]) {
   const browser = useExternalBrowser();
