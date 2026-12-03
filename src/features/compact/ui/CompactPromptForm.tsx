@@ -43,7 +43,7 @@ export function CompactPromptForm({ kind, projectId }: { kind: CompactPromptKind
           options={COMPACT_PROMPT_SWITCH}
           onChange={(v) => setEnabled(v === "on")}
         />
-        <Field label={projectId === null ? `すべてのプロジェクトの${label}` : `このプロジェクトの${label}`} help={`空にすると送りません。送った指示は、会話に「${label}」の札付きの自分の発言として残ります。`}>
+        <Field label={projectId === null ? `すべてのプロジェクトの${label}` : `このプロジェクトの${label}`} help={`空にすると送りません。送った指示は、会話に「${label}」のバッジ付きの自分の発言として残ります。`}>
           {unsaved && <UnsavedDraftNote onDiscard={discard} />}
           <textarea ref={textRef} rows={4} value={draft} maxLength={COMPACT_PROMPT_MAX} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} />
         </Field>

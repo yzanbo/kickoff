@@ -44,7 +44,7 @@ export function HandOffButton({
         data-size={small ? "sm" : undefined}
         aria-haspopup="menu"
         aria-expanded={menu.isOpen}
-        data-tip={`${item.what}を、押した時点の中身の札にしてチャットの入力欄に入れる（送るのは自分で）`}
+        data-tip={`${item.what}を、押した時点の中身のチップにしてチャットの入力欄に入れる（送るのは自分で）`}
         onClick={(e) => menu.toggle(e)}
       >
         AI に渡す <ChevronDown size={12} aria-hidden />

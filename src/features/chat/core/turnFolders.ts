@@ -10,7 +10,7 @@ import { workdirOf } from "./workdir";
 export async function resolveWorkdir(chat: Chat, project: Project): Promise<string> {
   const cwd = workdirOf(chat, project);
   const isDir = await fs.stat(cwd).then((s) => s.isDirectory(), () => false);
-  if (!isDir) throw new Error(`作業場所のフォルダが見つかりません（${cwd}）。ワークツリーが消された可能性があります。チャットの見出しの作業場所の札から、移す先を選び直してください`);
+  if (!isDir) throw new Error(`作業場所のフォルダが見つかりません（${cwd}）。ワークツリーが消された可能性があります。チャットの見出しの作業場所のチップから、移す先を選び直してください`);
   return cwd;
 }
 

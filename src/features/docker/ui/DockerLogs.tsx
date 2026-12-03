@@ -95,7 +95,7 @@ export function DockerLogView({ target, request, onClose }: { target: DockerLogT
         ? "ログはまだありません"
         : chips.some(isPicked)
           ? "まだ起動していません。起動したら流れ始めます"
-          : "札を選ぶと、そのサービスのログが出ます";
+          : "チップを選ぶと、そのサービスのログが出ます";
 
   return (
     <section ref={rootRef} className="docker-logs" aria-label="ログ" tabIndex={-1}>

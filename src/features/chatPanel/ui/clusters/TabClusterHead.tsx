@@ -166,7 +166,7 @@ export function TabClusterHead({
           {group && onToggleHidden && (
             <MenuItem
               onSelect={onToggleHidden}
-              title={hidden ? "このグループの札とタブを、タブの列に戻します" : "このグループの札とタブを、タブの列に出さないようにします（チャットはそのまま。タブの列の「表示」から戻せます）"}
+              title={hidden ? "このグループのチップとタブを、タブの列に戻します" : "このグループのチップとタブを、タブの列に出さないようにします（チャットはそのまま。タブの列の「表示」から戻せます）"}
             >
               {hidden ? `「${group.name}」をタブの列に表示する` : `「${group.name}」をタブの列から隠す`}
             </MenuItem>

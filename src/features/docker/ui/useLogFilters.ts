@@ -44,6 +44,6 @@ export function useLogFilters(services: readonly LogService[], logs: { sources: 
   const containers = useMemo(() => logs.sources.filter((s) => isPicked(chipOf(s))).map((s) => s.container), [logs.sources, isPicked]);
   /** 札を 1 つ出す・隠す */
   const toggleChip = (chip: string) => setPicked(new Set(chips.filter((c) => (c === chip ? !isPicked(c) : isPicked(c)))));
-  const title = picked === null || picked.size === chips.length ? "すべて" : [...picked].join("・") || "（札なし）";
+  const title = picked === null || picked.size === chips.length ? "すべて" : [...picked].join("・") || "（チップなし）";
   return { chips, isPicked, toggleChip, title, infos, labelOf, hueOf, rows, containers, problemsOnly, setProblemsOnly };
 }

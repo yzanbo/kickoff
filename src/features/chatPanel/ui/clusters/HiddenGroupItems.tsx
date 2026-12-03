@@ -46,7 +46,7 @@ export function HiddenGroupItems({ panel }: { panel: PanelController }) {
                 key={group.id}
                 checked={on}
                 keepOpen
-                title={on ? `「${group.name}」の札とタブを、タブの列から隠す（チャットはそのまま）` : `「${group.name}」をタブの列に表示する`}
+                title={on ? `「${group.name}」のチップとタブを、タブの列から隠す（チャットはそのまま）` : `「${group.name}」をタブの列に表示する`}
                 onSelect={() => hidden.toggle(group.id)}
               >
                 <span className="project-switch-item">{label}</span>
@@ -65,7 +65,7 @@ export function HiddenGroupItems({ panel }: { panel: PanelController }) {
       )}
       <MenuItem
         checked={hidden.hideEmpty}
-        title={`チャットが 1 つもないグループの札を、タブの列に出しません（${NO_GROUP_LABEL} は出します。チャットを入れると出ます）`}
+        title={`チャットが 1 つもないグループのチップを、タブの列に出しません（${NO_GROUP_LABEL} は出します。チャットを入れると出ます）`}
         onSelect={() => hidden.setHideEmpty(!hidden.hideEmpty)}
       >
         <span className="project-switch-item">チャットのないグループを隠す</span>

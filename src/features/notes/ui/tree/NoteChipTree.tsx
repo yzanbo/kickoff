@@ -92,7 +92,7 @@ export function NoteChipTree(props: Props) {
                 icon={AddToChat}
                 iconSize={13}
                 label="このチャットに追加"
-                title="ノートを開かずに、押した時点の中身をこのチャットの入力欄に札で足します"
+                title="ノートを開かずに、押した時点の中身をこのチャットの入力欄にチップで足します"
                 className="open-place-button note-chip-attach"
                 onClick={(ev) => {
                   ev.stopPropagation();

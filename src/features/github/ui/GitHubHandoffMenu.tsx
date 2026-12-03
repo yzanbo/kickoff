@@ -35,7 +35,7 @@ export function GitHubHandoffMenu({ projectId, detail }: { projectId: number; de
         title={
           unresolved === 0
             ? "解決していない行のコメントはありません"
-            : "PR のブランチのワークツリー（なければ作る）で作業しているチャットの入力欄に、解決していない行のコメントの札を入れる（チャットがなければ新しく始める）"
+            : "PR のブランチのワークツリー（なければ作る）で作業しているチャットの入力欄に、解決していない行のコメントのチップを入れる（チャットがなければ新しく始める）"
         }
         onSelect={() => void fixReviewComments(projectId, detail, linkOf(detail))}
       >

@@ -89,7 +89,7 @@ export function useNoteEditMenu(
     {
       key: "all",
       label: "ノートすべてをチャットに追加",
-      title: (name) => `このノート全体の押した時点の中身を、${name}の入力欄に札で足します`,
+      title: (name) => `このノート全体の押した時点の中身を、${name}の入力欄にチップで足します`,
       run: (target) => target.add("", null),
     },
     { key: "path", label: "パスをチャットに追加", title: (name) => `このノートのファイルのフルパスを、${name}の入力欄に足します`, run: (target) => target.addPath() },
