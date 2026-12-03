@@ -637,7 +637,7 @@
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す | worktrees | M |
 | CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
-| CODE-052 | 全変更に作業場所ごとの残り（変更・未プッシュ・ここだけ）を並べる | worktrees | T:routes.allChanges,allChangesModel |
+| CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・ここだけ）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 
 ### 実行環境
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -680,7 +680,7 @@
 | DB-004 | プロジェクトから接続を取り込む | database | T:routes.databases |
 | DB-005 | ワークツリーの SQLite を開く | database | T:routes.databases |
 | DB-006 | 接続の並びを変える（一部） | database | M |
-| DB-068 | 全 DB に共通の接続とプロジェクトごとの接続を並べる | database | T:routes.commonDb,allDbModel |
+| DB-068 | 全 DB に共通の接続とプロジェクトの接続を並べる | database | T:routes.commonDb,allDbModel |
 
 ### つなぎ方と守り
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -765,7 +765,7 @@
 | DB-052 | 同じ組の名前を知らせる | docker | T:listing,docker/routes |
 | DB-053 | DB のサービスを DB で開く | docker | M |
 | DB-054 | ほかの作業場所の Docker を止める前に聞く | docker | T:dockerGuard |
-| DB-066 | 全 Docker に Mac 全体・プロジェクトごとの compose を並べる | docker | T:routes.allDocker,allDockerModel |
+| DB-066 | 全 Docker に Mac 全体とプロジェクトの compose を並べる | docker | T:routes.allDocker,allDockerModel |
 | DB-067 | Kickoff の外のコンテナを止める・片付ける | docker | T:overview,routes.allDocker |
 | DB-055 | ログを時刻順にまとめて見る | docker | T:docker/routes |
 | DB-056 | ログを絞る・探す | docker | M |
@@ -785,7 +785,7 @@
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
-| GH-032 | 全 GitHub に「自分に関わるもの」（連携先の中だけ）とプロジェクトごとの欄を並べる | github | T:routes.githubMine,allGitHubModel |
+| GH-032 | 全 GitHub に「自分に関わるもの」（連携先の中だけ）とプロジェクトの欄を並べる | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -845,7 +845,7 @@
 | AIT-004 | 家系のチャットに下書きを入れる | chat | T:chat/open |
 | AIT-005 | チャットの一覧・会話・使用枠を読む | chat | T:aiChatRead |
 | AIT-006 | 利用者に知らせる | notifications | T:notifications/routes |
-| AIT-007 | 利用者が見ているものを読む | userView | M |
+| AIT-007 | 利用者が見ているもの（「全」の画面も）を読む | userView | M |
 | AIT-008 | AI がチャットの作業場所を移す | workplaceMove | M |
 
 ### 開く
