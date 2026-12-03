@@ -143,7 +143,10 @@
     min-height: 0;
   }
 
-  /* チャットパネルとの境目のつまみ（欄の内側に置く。外にはみ出すと隠れる。右なら左の端、左なら右の端、下なら上の端、上なら下の端） */
+  /*
+   * チャットパネルとの境目のつまみ（欄の内側に置く。外にはみ出すと隠れる。右なら左の端、左なら右の端、下なら上の端、上なら下の端）。
+   * 左右では囲いの縦の範囲だけに置く（乗せたときの線を囲いの線に重ね、上の行（ドラッグ領域・左なら見出しの帯の下）と下の余白には引かない）
+   */
 
   .tool-panel-resizer {
     position: absolute;
@@ -151,8 +154,8 @@
   }
 
   .tool-panel[data-axis="x"] > .tool-panel-resizer {
-    top: 0;
-    bottom: 0;
+    top: 40px;
+    bottom: var(--gutter);
   }
 
   .tool-panel[data-position="right"] > .tool-panel-resizer {
