@@ -198,6 +198,11 @@ export interface GitCommitPatch {
   patch: string;
 }
 
+/** 比べたときに違うファイル（GET /git/compare。履歴のコミットと、いまの作業場所・もう 1 つのコミットとの違い） */
+export interface GitCompare {
+  files: GitFileChange[];
+}
+
 /** 作業場所にいまファイルがあるか（GET /git/file-exists。コミットのファイルの右クリックで、開く・外のアプリの項目を出すか決める） */
 export interface GitFileExists {
   exists: boolean;

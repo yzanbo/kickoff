@@ -8,6 +8,7 @@ import type {
   GitCommitContains,
   GitCommitDetail,
   GitCommitPatch,
+  GitCompare,
   GitConflictResolution,
   GitDiff,
   GitFileExists,
@@ -21,6 +22,8 @@ import type {
 
 /** 変更のあるファイルを指すクエリ（old は名前を変えたときの元のパス。staged ならステージしたもの） */
 type DiffQuery = WorkdirQuery & { path: string; old?: string; staged: boolean };
+/** 比べる両端（from が古い側のコミット。to を省けば作業場所） */
+type CompareQuery = WorkdirQuery & { from: string; to?: string };
 /** パスを並べた本文（ステージ・ステージの取り消し・変更を捨てる） */
 type PathsBody = { paths: string[] };
 
@@ -48,6 +51,10 @@ export const gitContract = {
   "GET /api/projects/:projectId/git/commits/:hash/patch": route<never, GitCommitPatch, WorkdirQuery & { path?: string; old?: string }>({ workdir: true }),
   /** コミットを含むブランチ・リモートのブランチ・タグ */
   "GET /api/projects/:projectId/git/commits/:hash/contains": route<never, GitCommitContains, WorkdirQuery>({ workdir: true }),
+  /** 比べる（from から to までに違うファイル。to を省けばコミットしていない変更・未追跡のファイルも含むいまの作業場所との違い） */
+  "GET /api/projects/:projectId/git/compare": route<never, GitCompare, CompareQuery>({ workdir: true }),
+  /** 比べたときの 1 つのファイルの差分（old は名前を変えたときの元のパス） */
+  "GET /api/projects/:projectId/git/compare/diff": route<never, GitDiff, CompareQuery & { path: string; old?: string }>({ workdir: true }),
   /** 作業場所にいまファイルがあるか */
   "GET /api/projects/:projectId/git/file-exists": route<never, GitFileExists, WorkdirQuery & { path: string }>({ workdir: true }),
   /** フェッチ（リモートの情報を取ってくる。作業中のファイルは変えない。auto は裏の自動のフェッチ: 前から 60 秒以内・操作中ならコアが飛ばし、失敗も知らせずに今の状態を返す） */

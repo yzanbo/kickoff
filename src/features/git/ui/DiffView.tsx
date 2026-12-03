@@ -1,4 +1,5 @@
 import { Pencil } from "lucide-react";
+import type { ReactNode } from "react";
 import type { GitDiff, GitFileChange } from "@shared/git/types";
 import { GIT_CHANGE_LABELS } from "@shared/git/labels";
 import { errorText, useQuery } from "@/foundation/ui/query";
@@ -15,17 +16,43 @@ import { workdirInput } from "@/foundation/ui/api/workdir";
 
 /** 読み込んだ差分（まだ読み込んでいなければ undefined） */
 export type LoadedDiff = { diff: GitDiff | undefined; error: string | undefined } | undefined;
+/** 比べる両端のコミット（履歴の「比べる」。to が null ならいまの作業場所） */
+export interface DiffCompare {
+  from: string;
+  to: string | null;
+}
 
 /**
  * 1 つのファイルの差分を読む（作業場所は WorkplaceProvider。version が変わったら取り直し、取り直している間は前の差分を出しておく。
  * 同じファイルのとき・ちらつかないように）。active: false なら読まない。onLoad は読めたら差分、読めなかったら undefined で呼ぶ
  */
-export function useFileDiff({ projectId, file, staged, version, commit, active = true, onLoad }: { projectId: number; file: GitFileChange; staged: boolean; version: number; commit?: string; active?: boolean; onLoad?: (diff: GitDiff | undefined) => void }): LoadedDiff {
+export function useFileDiff({
+  projectId,
+  file,
+  staged,
+  version,
+  commit,
+  compare,
+  active = true,
+  onLoad,
+}: {
+  projectId: number;
+  file: GitFileChange;
+  staged: boolean;
+  version: number;
+  commit?: string;
+  compare?: DiffCompare;
+  active?: boolean;
+  onLoad?: (diff: GitDiff | undefined) => void;
+}): LoadedDiff {
   const target = useWorkplace(projectId);
   const at = workplaceKey(target);
-  const key = `${at}:${commit ?? (staged ? "staged" : "unstaged")}:${file.path}:${file.old_path ?? ""}`;
+  const side = compare ? `${compare.from}..${compare.to ?? "work"}` : (commit ?? (staged ? "staged" : "unstaged"));
+  const key = `${at}:${side}:${file.path}:${file.old_path ?? ""}`;
   const load = (signal: AbortSignal) =>
-    (commit
+    (compare
+      ? gitApi("GET /api/projects/:projectId/git/compare/diff", workdirInput(target, { from: compare.from, ...(compare.to ? { to: compare.to } : {}), path: file.path, old: file.old_path }))
+      : commit
       ? gitApi("GET /api/projects/:projectId/git/commits/:hash/diff", { params: { ...workdirInput(target).params, hash: commit }, query: workdirInput(target, { path: file.path, old: file.old_path }).query })
       : gitApi("GET /api/projects/:projectId/git/diff", workdirInput(target, { path: file.path, old: file.old_path, staged }))
     ).then(
@@ -40,6 +67,13 @@ export function useFileDiff({ projectId, file, staged, version, commit, active =
   return loaded.loaded ? { diff: loaded.data, error: errorText(loaded.error) } : undefined;
 }
 
+/** 見出しに出す、どこの差分か（コミットの短い番号・比べる両端・ステージ済みか） */
+function diffSideLabel({ commit, compare, staged }: { commit?: string; compare?: DiffCompare; staged: boolean }): string {
+  if (compare) return `${compare.from.slice(0, 7)} → ${compare.to ? compare.to.slice(0, 7) : "いま"}`;
+  if (commit) return commit.slice(0, 7);
+  return staged ? "ステージ済み" : "未ステージ";
+}
+
 /**
  * 選んだファイルの差分。VS Code と同じく左右に並べて出し、git diff と同じ 1 列にもできる（選んだ方を覚えておく）。
  * version が変わったら（変更の一覧を取り直したら）、差分も取り直す
@@ -51,8 +85,10 @@ export function DiffView({
   version,
   onEdit,
   commit,
+  compare,
   bare = false,
   source,
+  headerExtra,
 }: {
   projectId: number;
   file: GitFileChange;
@@ -62,16 +98,20 @@ export function DiffView({
   onEdit?: () => void;
   /** コミットでの差分を出すとき（履歴から開いたとき）。staged は使わない */
   commit?: string;
+  /** 比べたときの差分を出すとき（履歴の「比べる」）。staged・commit は使わない */
+  compare?: DiffCompare;
   /** 見出し（パス・状態・編集・表示のしかた）を出さない（右の欄の「変更」のように、見出しを外で並べるとき） */
   bare?: boolean;
   /** 読み込み済みの差分（useFileDiff。外で読んでいるときは、ここでは読まない） */
   source?: LoadedDiff;
+  /** 見出しの表示のしかたの前に足すもの（履歴の「差分｜ファイル全体」） */
+  headerExtra?: ReactNode;
 }) {
   const layout = useDiffLayout();
   // 左右に並べる設定でも、2 つ並べると読めない狭い欄（チャットの画面の右の欄など）では 1 列で出す（設定は変えない）
   const { ref, narrow } = useNarrowerThan<HTMLDivElement>(SPLIT_MIN_WIDTH);
   const shown = layout === "split" && narrow ? "unified" : layout;
-  const own = useFileDiff({ projectId, file, staged, version, commit, active: source === undefined });
+  const own = useFileDiff({ projectId, file, staged, version, commit, compare, active: source === undefined });
   const current = source ?? own;
   const diff = current?.diff;
   const lines = diff ? parseDiff(diff.diff) : [];
@@ -86,7 +126,7 @@ export function DiffView({
           {file.path}
         </span>
         <span className="diff-state">
-          {GIT_CHANGE_LABELS[file.kind]}・{commit ? commit.slice(0, 7) : staged ? "ステージ済み" : "未ステージ"}
+          {GIT_CHANGE_LABELS[file.kind]}・{diffSideLabel({ commit, compare, staged })}
         </span>
         <span className="spacer" />
         {onEdit && (
@@ -94,6 +134,7 @@ export function DiffView({
             <Pencil size={13} aria-hidden /> 編集
           </button>
         )}
+        {headerExtra}
         <DiffLayoutToggle />
       </header>
       )}

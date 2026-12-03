@@ -4,13 +4,14 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { commitBranches, commitInfoText, commitOpBlocked, mergeBlocked, shortHash } from "./commitMenuModel";
 import type { CommitMenuActions } from "./useCommitMenuActions";
+import type { HistoryDetail } from "./useHistoryDetail";
 
 /**
  * 履歴のコミットの行・詳細の見出しの行の右クリックのメニュー。
- * チェックアウト ｜ ブランチ・タグを作る ｜ マージ・リベース ｜ チェリーピック・リバート ｜ リセット ｜ 含まれているブランチ ｜ コピー ｜ GitHub で開く。
+ * チェックアウト ｜ ブランチ・タグを作る ｜ マージ・リベース ｜ チェリーピック・リバート ｜ リセット ｜ いまの作業場所と比べる・含まれているブランチ ｜ コピー ｜ GitHub で開く。
  * いまのブランチに意味のない項目は押せなくし、理由を乗せたときの説明に出す（ブランチのメニューと同じ決まり）
  */
-export function CommitMenu({ at, commit, actions, onClose }: { at: Placement; commit: GitCommit; actions: CommitMenuActions; onClose: () => void }) {
+export function CommitMenu({ at, commit, actions, detail, onClose }: { at: Placement; commit: GitCommit; actions: CommitMenuActions; detail: HistoryDetail; onClose: () => void }) {
   const { state } = actions;
   const short = shortHash(commit.hash);
   const current = state.current;
@@ -60,6 +61,9 @@ export function CommitMenu({ at, commit, actions, onClose }: { at: Placement; co
           </MenuItem>,
         ],
         [
+          <MenuItem key="compare" title="このコミットのときと、コミットしていない変更も含むいまの手元の違いを、下の詳細に出します" onSelect={() => detail.compareWith({ from: commit, to: null })}>
+            いまの作業場所と比べる
+          </MenuItem>,
           <MenuItem key="contains" onSelect={() => void actions.showContains(commit)}>
             含まれているブランチ・タグ…
           </MenuItem>,

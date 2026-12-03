@@ -1,21 +1,15 @@
 import "./CommitView.css";
-import { List, ListTree } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 import type { GitCommit, GitFileChange, GitRefs } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
-import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
-import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { storage } from "@/features/git/ui/storage";
-import { cx } from "@/foundation/ui/lib/cx";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { DiffView } from "@/features/git/ui/DiffView";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
-import { ChangedFiles, toggleFolder } from "@/features/git/ui/changes/ChangedFiles";
 import { CommitSummary } from "./CommitSummary";
+import { CommitFilesPane } from "./CommitFilesPane";
 import type { RefTarget } from "./refTarget";
 import type { CommitFileTarget } from "./CommitFileMenu";
 import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
@@ -63,16 +57,9 @@ export function CommitView({
   const github = useProjectGitHub(projectId);
   const [file, setFile] = useState<GitFileChange>();
   const [tab, setTab] = useState<CommitTab>("changes");
-  // 変わったファイルを木で出すか（初めは木）
-  const [list, setList] = useSetting(storage.settings.commitFilesTree);
-  // 左のファイルの一覧の幅（境目をドラッグで変える。ダブルクリックで元に戻す）
-  const { paneRef: filesPaneRef, ...filesPane } = useDragSize({ setting: storage.settings.commitFilesWidth, min: 160, keep: 320 });
 
   // 読み込んだら 1 つ目のファイルを選ぶ（別のコミットに変わったら、読み込むまで外す）
   useEffect(() => setFile(detail?.files[0]), [detail]);
-  const files = detail?.files ?? [];
-  // 木で閉じたフォルダ（初めは全部開いておく）
-  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
 
   return (
     <div className="commit-view">
@@ -114,39 +101,9 @@ export function CommitView({
           onFileMenu={onFileMenu && ((e, f) => onFileMenu(e, { commit, file: f }))}
         />
       ) : (
-        <div className={cx("commit-changes", filesPane.resizing && "resizing")}>
-          <aside ref={filesPaneRef} className="commit-files" style={{ width: filesPane.size }}>
-            <div className="commit-files-head">
-              <span className="muted small">{detail ? `${files.length} 個のファイル` : "読み込み中…"}</span>
-              <span className="spacer" />
-              <IconButton icon={list ? ListTree : List} label={list ? "ツリーで表示" : "一覧で表示"} iconSize={14} onClick={() => setList(!list)} />
-            </div>
-            {/* 見出し（ファイルの数と表示の切り替え）は止めたまま、一覧だけを流す */}
-            <div className="commit-files-body">
-              <ChangedFiles
-                files={files}
-                tree={!list}
-                selected={file?.path}
-                onSelect={(path) => setFile(files.find((f) => f.path === path))}
-                closed={closed}
-                onToggleFolder={(path) => setClosed((prev) => toggleFolder(prev, path))}
-                onFileMenu={
-                  onFileMenu &&
-                  ((e, f) => {
-                    setFile(f);
-                    onFileMenu(e, { commit, file: f });
-                  })
-                }
-              />
-            </div>
-          </aside>
-          <div className="pane-resizer" aria-label="ファイルの一覧の幅を変える" {...filesPane.handle} />
-          {file ? (
-            <DiffView projectId={projectId} file={file} staged={false} version={0} commit={commit.hash} />
-          ) : (
-            <p className="muted small changes-hint">ファイルを選ぶと、差分を表示します。</p>
-          )}
-        </div>
+        <CommitFilesPane files={detail?.files} file={file} onSelect={setFile} onFileMenu={onFileMenu && ((e, f) => onFileMenu(e, { commit, file: f }))}>
+          {file && <DiffView projectId={projectId} file={file} staged={false} version={0} commit={commit.hash} />}
+        </CommitFilesPane>
       )}
     </div>
   );

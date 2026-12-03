@@ -376,6 +376,14 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/compare",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/compare/diff",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/diff",
     "device": "none"
   },

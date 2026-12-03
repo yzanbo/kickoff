@@ -22,6 +22,7 @@ import { useCommitMenuActions } from "./useCommitMenuActions";
 import { CommitMenu } from "./CommitMenu";
 import { CommitSelectionMenu } from "./CommitSelectionMenu";
 import { useCommitSelection } from "./useCommitSelection";
+import { useHistoryDetail } from "./useHistoryDetail";
 import { CommitFileMenu, type CommitFileTarget } from "./CommitFileMenu";
 import { GitInitNotice, useProjects } from "@/features/projects/ui";
 
@@ -47,7 +48,13 @@ export function HistoryTab({
   const log = useGitLog(projectId, Boolean(status?.repo), git.version);
   // 表で選んでいるコミット（いくつでも。下の詳細は最後にクリックした主のコミット）
   const selection = useCommitSelection(projectId, log);
-  const { commit, selectOne: setCommit } = selection;
+  // 下の詳細の見方（比べる表示）。コミットを選び直したら、比べる表示を閉じてそのコミットの詳細に戻る
+  const detail = useHistoryDetail(projectId);
+  const { commit } = selection;
+  const setCommit = (picked: GitCommit) => {
+    detail.closeCompare();
+    selection.selectOne(picked);
+  };
   // 左の一覧の幅（右端のつまみをドラッグで変える。ダブルクリックで元に戻す。ファイルの画面の一覧と同じ幅を覚える）
   const { paneRef: listPaneRef, ...list } = useDragSize({ setting: filesSettings.listWidth, min: 200, keep: 320 });
   // ブランチ・タグの右クリック（左の一覧とコミットの札で同じメニュー）
@@ -120,10 +127,15 @@ export function HistoryTab({
           <HistoryMain
             projectId={projectId}
             log={log}
+            version={git.version}
+            detail={detail}
             commit={commit}
             selected={selection.selected}
             onSelect={setCommit}
-            onRowClick={selection.click}
+            onRowClick={(picked, keys) => {
+              detail.closeCompare();
+              selection.click(picked, keys);
+            }}
             onRefMenu={refMenu.open}
             onRowMenu={(e, picked) => {
               const many = selection.menuTargets(picked);
@@ -155,8 +167,8 @@ export function HistoryTab({
           onClose={refMenu.close}
         />
       )}
-      {commitMenu.menu && <CommitMenu at={commitMenu.menu.at} commit={commitMenu.menu.value} actions={commitActions} onClose={commitMenu.close} />}
-      {commitsMenu.menu && <CommitSelectionMenu at={commitsMenu.menu.at} commits={commitsMenu.menu.value} actions={commitActions} onClose={commitsMenu.close} />}
+      {commitMenu.menu && <CommitMenu at={commitMenu.menu.at} commit={commitMenu.menu.value} actions={commitActions} detail={detail} onClose={commitMenu.close} />}
+      {commitsMenu.menu && <CommitSelectionMenu at={commitsMenu.menu.at} commits={commitsMenu.menu.value} actions={commitActions} detail={detail} onClose={commitsMenu.close} />}
       {fileMenu.menu && <CommitFileMenu at={fileMenu.menu.at} target={fileMenu.menu.value} actions={commitActions} onClose={fileMenu.close} />}
       {stashMenu.menu && (
         <PopupMenu at={stashMenu.menu.at} label="退避のメニュー" onClose={stashMenu.close}>

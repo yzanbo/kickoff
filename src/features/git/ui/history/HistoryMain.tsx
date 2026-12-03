@@ -7,16 +7,22 @@ import { storage } from "@/features/git/ui/storage";
 import { usePageFind } from "@/foundation/ui/kit/usePageFind";
 import { CommitTable } from "./CommitTable";
 import { CommitView } from "./CommitView";
+import { CompareView } from "./CompareView";
+import type { HistoryDetail } from "./useHistoryDetail";
 import { laneColor } from "./laneColors";
 import type { GitLogController } from "./useGitLog";
 import type { RefTarget } from "./refTarget";
 import type { CommitFileTarget } from "./CommitFileMenu";
 import type { ClickKeys } from "./commitSelectionModel";
 
-/** 履歴の右側（上にコミットの表、下に選んだコミットの詳細。境目はドラッグで動かせる）。⌘F は、下の詳細（変わったファイル・差分）の中を探す */
+/**
+ * 履歴の右側（上にコミットの表、下に選んだコミットの詳細か比べる表示。境目はドラッグで動かせる）。⌘F は、下の詳細（変わったファイル・差分）の中を探す
+ */
 export function HistoryMain({
   projectId,
   log,
+  version,
+  detail,
   commit,
   selected,
   onSelect,
@@ -28,6 +34,10 @@ export function HistoryMain({
 }: {
   projectId: number;
   log: GitLogController;
+  /** Git の状態を取り直した回数（いまの作業場所と比べる表示を読み直す） */
+  version: number;
+  /** 下の詳細の見方（比べる表示） */
+  detail: HistoryDetail;
   /** 下の詳細に出す主のコミット */
   commit?: GitCommit;
   /** 表で選んでいるコミット（主のコミットも含む） */
@@ -54,7 +64,7 @@ export function HistoryMain({
     const index = log.commits?.findIndex((c) => c.hash === hash) ?? -1;
     return laneColor(index >= 0 ? (log.graph.rows[index]?.color ?? 0) : 0);
   };
-  const find = usePageFind(detailRef, { placeholder: "このコミットを検索", className: "page-find", enabled: Boolean(commit) });
+  const find = usePageFind(detailRef, { placeholder: "このコミットを検索", className: "page-find", enabled: Boolean(commit || detail.compare) });
 
   return (
     <div className={cx("history-main", split.resizing && "resizing")}>
@@ -64,7 +74,9 @@ export function HistoryMain({
       <div className="pane-resizer-y" aria-label="コミットの表の高さを変える" {...split.handle} />
       <div ref={detailRef} className="history-detail">
         {find}
-        {commit ? (
+        {detail.compare ? (
+          <CompareView projectId={projectId} compare={detail.compare} version={version} onClose={detail.closeCompare} />
+        ) : commit ? (
           <CommitView
             projectId={projectId}
             commit={commit}

@@ -31,4 +31,11 @@
     flex-direction: column;
     min-height: 0;
   }
+
+  /* 表・詳細の上の帯（比べる・ファイルの履歴）の見出し。何を出しているかの文の前に置き、✕ で元に戻す */
+
+  .history-band-label {
+    flex: none;
+    font-weight: 600;
+  }
 }

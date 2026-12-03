@@ -19,12 +19,14 @@ export async function gitDiff(repo: string, file: string, staged: boolean, oldPa
   if (oldPath) await workplaceFiles(repo).inside(oldPath);
   const paths = oldPath ? ["--", oldPath, file] : ["--", file];
   const base = ["diff", "--no-color", "--no-ext-diff", "--relative", "-M"];
-  let diff = await git(repo).run(staged ? [...base, "--cached", ...paths] : [...base, ...paths]);
-  if (!staged && !diff) {
-    const untracked = await git(repo).run(["ls-files", "--others", "--exclude-standard", "--", file]);
-    if (untracked.trim()) diff = await git(repo).run(["diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file], { okCodes: [1] });
-  }
-  return toGitDiff(diff);
+  const diff = await git(repo).run(staged ? [...base, "--cached", ...paths] : [...base, ...paths]);
+  return toGitDiff(!staged && !diff ? await untrackedDiff(repo, file) : diff);
+}
+
+/** 未追跡のファイルなら空のファイルとの差分（すべて追加）、そうでなければ空（git diff は未追跡のファイルを出さないため） */
+export async function untrackedDiff(repo: string, file: string): Promise<string> {
+  const untracked = await git(repo).run(["ls-files", "--others", "--exclude-standard", "--", file]);
+  return untracked.trim() ? git(repo).run(["diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file], { okCodes: [1] }) : "";
 }
 
 /**

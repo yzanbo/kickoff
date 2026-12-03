@@ -7,6 +7,7 @@ import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitL
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
+import { gitCompare, gitCompareDiff } from "@/features/git/core/compare";
 import { gitContract } from "@shared/git/contract";
 import type { Project } from "@shared/projects/types";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
@@ -14,6 +15,8 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { branchName, flagOn, repoPath, workdirQuery } from "@/foundation/core/http/zodParts";
 
 const diffQuerySchema = workdirQuery.extend({ path: repoPath, old: repoPath.optional(), staged: flagOn("0") });
+/** 比べる両端（コミットの番号の形はコアが確かめる。to を省けば作業場所） */
+const compareQuery = workdirQuery.extend({ from: z.string().min(1).max(64), to: z.string().min(1).max(64).optional() });
 
 /** Git の操作をしてから、新しい状態を返す（操作の失敗は 400） */
 async function gitAction(dir: string, action: () => Promise<void>) {
@@ -105,6 +108,12 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
       run: ({ workdir, hash, query }) => gitCommitPatch(workdir, hash, query.path, query.old),
     },
     "GET /api/projects/:projectId/git/commits/:hash/contains": { query: workdirQuery, run: ({ workdir, hash }) => gitCommitContains(workdir, hash) },
+    // 比べる（コミットの右クリックの「いまの作業場所と比べる」・2 つ選んだときの「選んだ 2 つのコミットを比べる」）
+    "GET /api/projects/:projectId/git/compare": { query: compareQuery, run: ({ workdir, query }) => gitCompare(workdir, query.from, query.to ?? null) },
+    "GET /api/projects/:projectId/git/compare/diff": {
+      query: compareQuery.extend({ path: repoPath, old: repoPath.optional() }),
+      run: ({ workdir, query }) => gitCompareDiff(workdir, query.from, query.to ?? null, query.path, query.old),
+    },
     // 作業場所にいまファイルがあるか（コミットのファイルの右クリックで、開く・外のアプリの項目を出すか決める）
     "GET /api/projects/:projectId/git/file-exists": {
       query: workdirQuery.extend({ path: repoPath }),
