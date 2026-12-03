@@ -18,7 +18,7 @@ import { iconFileOf, useIconImage } from "./useIconImage";
 type IconChoice = ProjectIconKind | "initial";
 const ICON_CHOICES = ["initial", "text", "image"] as const satisfies readonly IconChoice[];
 
-/** 見え方の大きさ（横スライドの丸・見出し・チップやメニュー） */
+/** 見え方の大きさ（横スライドの丸・見出し・バッジやメニュー） */
 const PREVIEW_SIZES = ["lg", "md", "sm"] as const;
 
 /** 印の見え方（大きさごと。中身は選んでいる種類と書きかけの文字で決める） */

@@ -202,8 +202,9 @@ export function checkPatterns(sources, config) {
   const out = [];
   for (const rule of config.patterns ?? []) {
     const files = expandLayers(rule.files, layers);
+    const syntax = rule.forbid.some(readsSyntax);
     for (const [file, source] of sources) {
-      if ((rule.forbid.some(readsSyntax) && !isCodeFile(file)) || !matchesAny(file, files) || matchesAny(file, rule.allow ?? []) || skipsTest(file, rule, config, "exclude")) continue;
+      if ((syntax && !isCodeFile(file)) || !matchesAny(file, files) || matchesAny(file, rule.allow ?? []) || skipsTest(file, rule, config, "exclude")) continue;
       const count = countForbidden(file, source, rule.forbid);
       if (count > 0) out.push({ kind: "pattern", key: `pattern:${rule.name}:${file}`, value: count, message: `${file}: ${rule.message}（${count} か所）` });
     }
