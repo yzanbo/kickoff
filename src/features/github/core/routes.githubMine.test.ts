@@ -3,18 +3,22 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 
-const node = (repo: string, number: number, updatedAt: string) => ({
+const node = (repo: string, number: number, updatedAt: string, people: { author?: string; assignees?: string[] } = {}) => ({
   __typename: "PullRequest",
   number,
   title: `${repo}#${number}`,
   state: "OPEN",
   url: `https://github.com/${repo}/pull/${number}`,
+  author: people.author ? { login: people.author } : null,
   labels: { nodes: [] },
-  assignees: { nodes: [] },
+  assignees: { nodes: (people.assignees ?? []).map((login) => ({ login })) },
   comments: { totalCount: 0 },
   updatedAt,
   repository: { nameWithOwner: repo },
 });
+
+/** 役割ごとの別名の検索の答え（当たったものの URL だけ） */
+const hits = (...urls: string[]) => ({ nodes: urls.map((url) => ({ url })) });
 
 /** 連携先の違うプロジェクトを足す（a = o/a・b = o/b でアカウント work・none = 連携先なし・same = 最初のプロジェクトと同じ o/r）。アーカイブ・共通も */
 function withProjects() {
@@ -96,4 +100,49 @@ test("全 GitHub の「自分に関わるもの」: 聞けなかったアカウ�
   assert.equal((await call("GET", "/api/github/mine?kind=pr&projects=")).status, 400);
   assert.equal((await call("GET", "/api/github/mine?kind=pr&projects=1,a")).status, 400);
   assert.equal((await call("GET", "/api/github/mine?kind=discussion&projects=1")).status, 400);
+});
+
+test("全 GitHub の「自分に関わるもの」: 行ごとの役割は、作成・担当を答えの作者・担当とログイン名から、レビュー依頼・メンションを同じ頼みの別名の検索から決める", async () => {
+  const { api, ghFake, ids } = withProjects();
+  const url = (n: number) => `https://github.com/o/a/pull/${n}`;
+  ghFake.graphql = (_query, vars) => {
+    if (String(vars.q).includes("repo:o/b")) return { viewer: { login: "work" }, search: { pageInfo: { hasNextPage: false }, nodes: [] } };
+    return {
+      viewer: { login: "Me" },
+      search: {
+        pageInfo: { hasNextPage: false },
+        nodes: [
+          // ログイン名の大文字・小文字は区別しない
+          node("o/a", 1, "2026-01-04T00:00:00Z", { author: "me" }),
+          node("o/a", 2, "2026-01-03T00:00:00Z", { author: "other", assignees: ["x", "ME"] }),
+          node("o/a", 3, "2026-01-02T00:00:00Z", { author: "me", assignees: ["me"] }),
+          node("o/a", 4, "2026-01-01T00:00:00Z", { author: "other" }),
+        ],
+      },
+      review_requested: hits(url(3), url(4)),
+      mentioned: hits(url(4)),
+    };
+  };
+  const res = await api("GET /api/github/mine", { query: { kind: "pr", projects: ids.join(",") } });
+  assert.deepEqual(
+    res.body.items.map((e) => [e.item.number, e.roles]),
+    [
+      [1, ["created"]],
+      [2, ["assigned"]],
+      [3, ["assigned", "created", "review_requested"]],
+      [4, ["review_requested", "mentioned"]],
+    ],
+  );
+  // 役割の検索は同じ 1 回の頼みの中（gh を動かす回数は増えない）。文は全体と同じ範囲で、役割の語だけが違う
+  const search = ghFake.calls.find((c) => c.kind === "graphql" && String(c.vars?.q).includes("repo:o/a"));
+  assert.equal(ghFake.calls.filter((c) => c.kind === "graphql").length, 2);
+  assert.equal(search?.vars?.review_requested, "(repo:o/r OR repo:o/a) is:pr is:open review-requested:@me sort:updated-desc");
+  assert.equal(search?.vars?.mentioned, "(repo:o/r OR repo:o/a) is:pr is:open mentions:@me sort:updated-desc");
+  assert.match(search?.detail ?? "", /review_requested: search\(query: \$review_requested/);
+
+  // issue にレビュー依頼はないので、メンションだけを別名で聞く
+  ghFake.calls.length = 0;
+  await api("GET /api/github/mine", { query: { kind: "issue", projects: ids.join(",") } });
+  const issue = ghFake.calls.find((c) => c.kind === "graphql" && String(c.vars?.q).includes("repo:o/a"));
+  assert.deepEqual(Object.keys(issue?.vars ?? {}).sort(), ["first", "mentioned", "q"]);
 });

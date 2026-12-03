@@ -787,7 +787,7 @@
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
-| GH-032 | 全 GitHub に「自分に関わるもの」（連携先だけ）とプロジェクトの欄を並べる | github | T:routes.githubMine,allGitHubModel |
+| GH-032 | 全 GitHub に自分に関わるもの（連携先だけ・役割の札）とプロジェクトの欄を並べる | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -803,7 +803,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | GH-011 | issue・PR を AI に渡す | github | M |
-| GH-012 | レビューコメントで直してもらう | github | M |
+| GH-012 | レビューコメントで直す | github | M |
 | GH-013 | 本文の選んだ文をチャットに追加する | github | M |
 | GH-014 | チャットと issue・PR を結び付ける | github | M |
 

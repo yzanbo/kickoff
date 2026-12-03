@@ -115,6 +115,13 @@
     font-size: var(--fs-11);
   }
 
+  /* 自分の役割の札（全 GitHub の「自分に関わるもの」） */
+
+  .github-item-role {
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
   .github-item-comments {
     display: inline-flex;
     align-items: center;

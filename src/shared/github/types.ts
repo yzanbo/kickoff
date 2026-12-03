@@ -17,6 +17,8 @@ export const GITHUB_MINE_FILTER_LABELS: Record<GitHubMineFilter, string> = {
   review_requested: "レビューを頼まれた",
   mentioned: "自分へのメンション",
 };
+/** 全 GitHub の「自分に関わるもの」の行の役割の札（値は「自分」の絞り込みと同じ） */
+export const GITHUB_MINE_ROLE_LABELS: Record<GitHubMineFilter, string> = { assigned: "担当", created: "作成", review_requested: "レビュー依頼", mentioned: "メンション" };
 
 /** 並べ方 */
 export const GITHUB_SORTS = ["updated", "created", "comments"] as const;
@@ -97,6 +99,8 @@ export interface GitHubMineItem {
   /** 連携先のリポジトリ（「持ち主/名前」） */
   repo: string;
   item: GitHubItem;
+  /** 自分の役割（当てはまるものすべて。並びは GITHUB_MINE_FILTERS） */
+  roles: GitHubMineFilter[];
 }
 
 /** 聞けなかったプロジェクト（同じアカウントでまとめて聞いたもの）と、その理由 */

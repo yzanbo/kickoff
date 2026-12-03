@@ -54,22 +54,36 @@ export function githubSearchQuery(repo: string, f: GitHubListFilter): string {
 export const MINE_QUERY_MAX_LENGTH = 1000;
 
 /**
+ * 答えの項目からは分からないので、別の検索で確かめる役割。作成・担当は答えの作者・担当（担当は GitHub の上限の 10 人まで読む）と自分のログイン名で分かるが、
+ * レビュー依頼は自分の入ったチームへの依頼も当たり、メンションは本文・コメントの中なので、答えの項目からは決められない
+ */
+const MINE_SEARCHED_ROLES: readonly GitHubMineFilter[] = ["review_requested", "mentioned"];
+
+/** 全 GitHub の「自分に関わるもの」の 1 回の頼み（all = どれかの役割のもの。roles = 答えから分からない役割ごとの、同じ範囲の文） */
+export interface GitHubMineQuerySet {
+  all: string;
+  roles: { role: GitHubMineFilter; q: string }[];
+}
+
+/**
  * 全 GitHub の「自分に関わるもの」（その種類の mineFiltersFor のどれか・開いているもの・更新が新しい順）の検索の文。repos（同じアカウントで聞く連携先）を
  * (repo:a OR repo:b …) にまとめ、文が max を超えるならいくつかの文に分ける（1 つのリポジトリで超えても、その 1 つで 1 文）。
- * ISSUE_ADVANCED では repo:a repo:b と並べると「どちらも」になり何も当たらないので、OR でつなぐ
+ * ISSUE_ADVANCED では repo:a repo:b と並べると「どちらも」になり何も当たらないので、OR でつなぐ。
+ * 役割ごとの文は all の部分（同じ範囲・同じ並び）なので、all の新しい 100 件に入るものは、役割ごとの文の新しい 100 件にも入る
  */
-export function githubMineQueries(repos: readonly string[], kind: GitHubKind, max = MINE_QUERY_MAX_LENGTH): string[] {
+export function githubMineQueries(repos: readonly string[], kind: GitHubKind, max = MINE_QUERY_MAX_LENGTH): GitHubMineQuerySet[] {
   const mine = `(${mineFiltersFor(kind)
     .map((m) => MINE_QUALIFIERS[m])
     .join(" OR ")})`;
-  const queryOf = (chunk: string[]) => [anyOf("repo", chunk), kind === "issue" ? "is:issue" : "is:pr", "is:open", mine, "sort:updated-desc"].join(" ");
+  const queryOf = (chunk: string[], who = mine) => [anyOf("repo", chunk), kind === "issue" ? "is:issue" : "is:pr", "is:open", who, "sort:updated-desc"].join(" ");
   const chunks: string[][] = [];
   for (const repo of repos) {
     const last = chunks.at(-1);
     if (last && queryOf([...last, repo]).length <= max) last.push(repo);
     else chunks.push([repo]);
   }
-  return chunks.map(queryOf);
+  const roles = MINE_SEARCHED_ROLES.filter((role) => mineFiltersFor(kind).includes(role));
+  return chunks.map((chunk) => ({ all: queryOf(chunk), roles: roles.map((role) => ({ role, q: queryOf(chunk, MINE_QUALIFIERS[role]) })) }));
 }
 
 /** 絞り込み → 検索の欄に出す文（リポジトリ・種類は出さず、並べ方は既定から変えたときだけ。札を変えると欄の文も変わる） */

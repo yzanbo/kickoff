@@ -3,9 +3,10 @@ import { memo, type CSSProperties } from "react";
 import { MessageSquare, MessagesSquare } from "lucide-react";
 import type { Chat } from "@shared/chat/types";
 import type { CiState } from "@shared/github/ciTypes";
-import type { GitHubItem, GitHubLabel, GitHubReviewDecision } from "@shared/github/types";
+import { GITHUB_MINE_FILTER_LABELS, GITHUB_MINE_ROLE_LABELS, type GitHubItem, type GitHubLabel, type GitHubMineFilter, type GitHubReviewDecision } from "@shared/github/types";
 import { open } from "@/foundation/ui/navigation/open";
 import { cx } from "@/foundation/ui/lib/cx";
+import { Tag } from "@/foundation/ui/kit/Tag";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { CheckStateIcon } from "./CheckStateIcon";
 import { GitHubStateIcon } from "./GitHubStateIcon";
@@ -34,7 +35,8 @@ export const REVIEW_DECISION_LABELS: Record<GitHubReviewDecision, string> = { ap
 /**
  * 一覧の 1 行（状態の印・題名とラベル・番号・作った人・更新・担当・コメントの数・PR は CI とレビュー）。
  * 結び付いたチャットがあれば（chats。最近動いた順）、右上に印を出し、押すといちばん最近動いたチャットを開く。
- * fresh は取り直しで新しくなった行（少しの間だけ色を付ける）。project はどのプロジェクトのものか（全 GitHub の「自分に関わるもの」。番号の前に札を出す）
+ * fresh は取り直しで新しくなった行（少しの間だけ色を付ける）。project はどのプロジェクトのものか、roles は自分の役割
+ * （どちらも全 GitHub の「自分に関わるもの」。番号の前に札を出す）
  */
 export const GitHubItemRow = memo(function GitHubItemRow({
   item,
@@ -42,6 +44,7 @@ export const GitHubItemRow = memo(function GitHubItemRow({
   fresh = false,
   chats,
   project,
+  roles,
   onOpen,
 }: {
   item: GitHubItem;
@@ -49,6 +52,7 @@ export const GitHubItemRow = memo(function GitHubItemRow({
   fresh?: boolean;
   chats?: Chat[];
   project?: { id: number; name: string };
+  roles?: readonly GitHubMineFilter[];
   onOpen: (item: GitHubItem) => void;
 }) {
   return (
@@ -62,6 +66,11 @@ export const GitHubItemRow = memo(function GitHubItemRow({
         </span>
         <span className="github-item-meta">
           {project && <ProjectChip id={project.id} name={project.name} />}
+          {roles?.map((role) => (
+            <Tag key={role} className="github-item-role" data-tip={GITHUB_MINE_FILTER_LABELS[role]}>
+              {GITHUB_MINE_ROLE_LABELS[role]}
+            </Tag>
+          ))}
           <span>#{item.number}</span>
           {item.author && <span>{item.author.login}</span>}
           <span>更新 {relativeTime(item.updated_at, { style: "ago" })}</span>

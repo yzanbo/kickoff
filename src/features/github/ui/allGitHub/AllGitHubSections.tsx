@@ -39,7 +39,7 @@ export function SectionBar({ link, count, busy, onRefresh }: { link?: { href: st
 
 /**
  * 「自分に関わるもの」の中身: Kickoff のプロジェクトの連携先の中の、自分に関わる開いている issue・PR（コアの GET /api/github/mine。プロジェクトごとのアカウントで聞く）。
- * 行にはどのプロジェクトのものかの札。聞けなかったプロジェクトは名前と理由を出し、ほかは出す
+ * 役割ごとに分けず 1 列に並べ、行にはどのプロジェクトのものかと自分の役割（レビュー依頼・担当・作成・メンション）の札。聞けなかったプロジェクトは名前と理由を出し、ほかは出す
  */
 export function MineSectionBody({ kind, projectIds, names, selected, onOpen }: { kind: GitHubKind; projectIds: number[]; names: ReadonlyMap<number, string>; selected: AllGitHubSelection | null; onOpen: OnOpen }) {
   const key = projectIds.join(",");
@@ -67,7 +67,7 @@ function MineRow({ entry, name, selected, onOpen }: { entry: GitHubMineItem; nam
   const linked = useChatsLinkedTo(projectId, repo);
   const project = { id: projectId, name };
   const open = (i: GitHubItem) => onOpen({ kind: i.kind, projectId, number: i.number });
-  return <GitHubItemRow item={item} selected={selected} chats={linked.get(`${item.kind}:${item.number}`)} project={project} onOpen={open} />;
+  return <GitHubItemRow item={item} selected={selected} chats={linked.get(`${item.kind}:${item.number}`)} project={project} roles={entry.roles} onOpen={open} />;
 }
 
 /** プロジェクトの欄の中身（issue・PR）: 連携先が使えなければ GitHub の画面と同じ文で理由、使えれば開いているものの一覧 */

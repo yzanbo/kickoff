@@ -25,13 +25,23 @@ export const SEARCH_QUERY = `query($q: String!, $first: Int!, $after: String) {
   }
 }`;
 
-/** 全 GitHub の「自分に関わるもの」（いくつものリポジトリをまとめた検索。どのリポジトリのものかも読む。q は @shared/github/searchQuery の githubMineQueries） */
-export const MINE_SEARCH_QUERY = `query($q: String!, $first: Int!) {
+/**
+ * 全 GitHub の「自分に関わるもの」（いくつものリポジトリをまとめた検索。どのリポジトリのものかも読む。q は @shared/github/searchQuery の githubMineQueries）。
+ * 作成・担当の札のために自分のログイン名を、答えから分からない役割（roles。変数の名前と答えの別名は役割の名前）は同じ頼みの中の別名の検索で
+ * 当たるものの URL だけを読む（役割ごとに頼みを分けると gh を動かす回数が役割の数だけ増えるため）
+ */
+export function mineSearchQuery(roles: readonly string[]): string {
+  const vars = roles.map((role) => `, $${role}: String!`).join("");
+  const searches = roles.map((role) => `${role}: search(query: $${role}, type: ISSUE_ADVANCED, first: $first) { nodes { ... on Issue { url } ... on PullRequest { url } } }`);
+  return `query($q: String!, $first: Int!${vars}) {
+  viewer { login }
   search(query: $q, type: ISSUE_ADVANCED, first: $first) {
     pageInfo { hasNextPage endCursor }
     nodes { ${ITEM_FIELDS} ... on Issue { repository { nameWithOwner } } ... on PullRequest { repository { nameWithOwner } } }
   }
+  ${searches.join("\n  ")}
 }`;
+}
 
 /** 絞り込みの候補（ラベル・開いているマイルストーン・担当にできる人）と、使っているアカウント */
 export const META_QUERY = `query($owner: String!, $name: String!) {

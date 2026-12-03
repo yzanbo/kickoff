@@ -64,7 +64,7 @@ function Detail({ kind, selected, onBack }: { kind: AllGitHubKind; selected: All
   return (
     <EmptyState icon={GitPullRequest} title="issue・PR を選んでください">
       <p>
-        いちばん上の「自分に関わるもの」は、Kickoff のプロジェクトの連携先の中で、レビュー依頼・担当・自分が作った・メンションのある開いているものです。プロジェクトの欄は、開くと一覧が並びます。選ぶと、本文と会話をここに出します。
+        いちばん上の「自分に関わるもの」は、Kickoff のプロジェクトの連携先の中で、レビュー依頼・担当・自分が作った・メンションのある開いているものです（行の札が自分の役割）。プロジェクトの欄は、開くと一覧が並びます。選ぶと、本文と会話をここに出します。
       </p>
     </EmptyState>
   );

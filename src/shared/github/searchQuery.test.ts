@@ -23,17 +23,34 @@ test("githubSearchQuery: 状態・自分・ラベル・担当・マイルスト�
 });
 
 test("githubMineQueries: 連携先を OR でまとめ、その種類の「自分」のどれか・開いているもの・更新が新しい順。長ければ分ける", () => {
-  assert.deepEqual(githubMineQueries(["o/a"], "issue"), ["repo:o/a is:issue is:open (assignee:@me OR author:@me OR mentions:@me) sort:updated-desc"]);
-  assert.deepEqual(githubMineQueries(["o/a", "o/b"], "pr"), ["(repo:o/a OR repo:o/b) is:pr is:open (author:@me OR review-requested:@me OR assignee:@me OR mentions:@me) sort:updated-desc"]);
+  assert.deepEqual(
+    githubMineQueries(["o/a"], "issue").map((s) => s.all),
+    ["repo:o/a is:issue is:open (assignee:@me OR author:@me OR mentions:@me) sort:updated-desc"],
+  );
+  assert.deepEqual(
+    githubMineQueries(["o/a", "o/b"], "pr").map((s) => s.all),
+    ["(repo:o/a OR repo:o/b) is:pr is:open (author:@me OR review-requested:@me OR assignee:@me OR mentions:@me) sort:updated-desc"],
+  );
   assert.deepEqual(githubMineQueries([], "pr"), []);
   // 上限に収まるところで分ける（並びは保つ）。1 つで上限を超えても、その 1 つで 1 文
-  const one = githubMineQueries(["o/a"], "issue")[0].length;
+  const one = githubMineQueries(["o/a"], "issue")[0].all.length;
   const split = githubMineQueries(["o/a", "o/b", "o/c"], "issue", one + " OR repo:o/b".length + 2);
   assert.deepEqual(
-    split.map((q) => q.split(" is:")[0]),
+    split.map((s) => s.all.split(" is:")[0]),
     ["(repo:o/a OR repo:o/b)", "repo:o/c"],
   );
   assert.equal(githubMineQueries(["o/a", "o/b"], "issue", 10).length, 2);
+});
+
+test("githubMineQueries: 答えから分からない役割（レビュー依頼・メンション）だけ、同じ範囲の文を添える（issue にレビュー依頼はない）", () => {
+  assert.deepEqual(githubMineQueries(["o/a", "o/b"], "pr")[0].roles, [
+    { role: "review_requested", q: "(repo:o/a OR repo:o/b) is:pr is:open review-requested:@me sort:updated-desc" },
+    { role: "mentioned", q: "(repo:o/a OR repo:o/b) is:pr is:open mentions:@me sort:updated-desc" },
+  ]);
+  assert.deepEqual(
+    githubMineQueries(["o/a"], "issue")[0].roles.map((r) => r.role),
+    ["mentioned"],
+  );
 });
 
 test("searchValue・mineFiltersFor", () => {
