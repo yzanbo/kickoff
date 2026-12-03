@@ -57,6 +57,12 @@
     flex-direction: column;
     gap: 4px;
     min-height: 0;
+    /*
+     * 縦に流すと横も切り取られるので、角からはみ出す数（.change-count・.side-rail-refreshing の 3px）が欠けないよう、
+     * 左右に同じだけの余白を足し、その分を外へ広げてアイコンの位置は変えない
+     */
+    margin: 0 -3px;
+    padding: 0 3px;
     overflow-y: auto;
     scrollbar-width: none;
   }
