@@ -25,7 +25,7 @@ export default function NoteXlsxView({
   path,
   dir,
   onRenamed,
-  onOpenInSidebar,
+  onOpenInToolPanel,
 }: {
   projectId: number;
   area: NoteArea;
@@ -33,7 +33,7 @@ export default function NoteXlsxView({
   /** ノートのフォルダ（絶対パス） */
   dir: string;
   onRenamed: (path: string) => void;
-  onOpenInSidebar?: () => void;
+  onOpenInToolPanel?: () => void;
 }) {
   const book = useXlsxBook({ projectId, area, path, onRenamed });
   const { file, load } = book;
@@ -59,7 +59,7 @@ export default function NoteXlsxView({
       path={path}
       saveState={saveState}
       quickLook
-      onOpenInSidebar={onOpenInSidebar}
+      onOpenInToolPanel={onOpenInToolPanel}
       bands={
         <>
           {book.status === "conflict" && (

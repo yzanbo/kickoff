@@ -43,7 +43,7 @@ export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   bar?: boolean;
   /** ⌘F でこのウィンドウを探すか（既定は探す。ブラウザはページの検索） */
   find?: boolean;
-  /** 上の帯の「戻す」の前に置く、種類だけのボタン（右サイドバーの最前面に固定など） */
+  /** 上の帯の「戻す」の前に置く、種類だけのボタン（ツールパネルの最前面に固定など） */
   BarTools?: ComponentType<{ route: RouteOf<K> }>;
   /** 「戻す」ボタンの名前と説明（なければ「右の欄に戻す」） */
   dockLabel?(route: RouteOf<K>): PopoutDockLabel;

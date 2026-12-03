@@ -137,7 +137,7 @@
 ### 欄とパネル
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-047 | 画面の右端の右サイドバー（ブラウザ） | projects | M |
+| LST-047 | ツールパネルを上下左右に置く（狭い窓は下・別ウィンドウも同じ辺） | projects | T:toolPanelLayoutModel,M |
 | LST-048 | 下のパネル（ターミナル） | terminal | M |
 | LST-049 | 右上のボタンで欄を開閉する | app | M |
 | LST-050 | 欄を全体表示したときも、上の行にプロジェクトの見出しを出す | 土台:ui | M |
@@ -177,19 +177,19 @@
 | LST-072 | ⌘F・⌘⇧F・⌘L で探す・ピントを移す | app | E:board-find |
 | LST-073 | ドラッグ中に欄の端でスクロールする | 土台:ui | M |
 
-### 右サイドバー
+### ツールパネル
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-074 | 右端の列でブラウザ・ノート・ファイル・検索・変更・履歴・GitHub・CI・DB・Docker・ゴミ箱を切り替える | projects | M |
-| LST-075 | 開いている中身のアイコンを押し直して閉じる（閉じても列は残る） | projects | M |
-| LST-076 | 列のアイコンをドラッグで並べ替える | projects | T:railOrder |
-| LST-077 | 見ていた中身と、中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
-| LST-078 | ファイル・検索・変更・履歴が真ん中のチャットの作業場所に付いていく（ファイルのタブは作業場所ごと） | projects | M |
-| LST-079 | 右サイドバーを列ごと別ウィンドウへ移し、元の窓の列から中身を切り替える | projects | M |
-| LST-080 | ほかから開く画面・ファイル・ノートは右サイドバーで開く（別ウィンドウならそこ） | projects | M |
+| LST-074 | ツールバーでブラウザ・ノート・ファイル・検索・変更・履歴・GitHub・CI・DB・Docker・ゴミ箱を切り替える | projects | M |
+| LST-075 | 開いている中身のアイコンを押し直して閉じる（ツールバーは残る） | projects | M |
+| LST-076 | ツールバーをドラッグで並べ替える | projects | T:toolBarOrder |
+| LST-077 | 見ていた中身と中身ごとの開いたもの・選んだものをプロジェクトごとに覚える | projects | M |
+| LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（ファイルのタブは作業場所ごと） | projects | M |
+| LST-079 | ツールパネルを別ウィンドウへ移し、元のツールバーで中身を切り替える | projects | M |
+| LST-080 | ほかから開く画面・ファイル・ノートはツールパネルで開く（別ウィンドウならそこ） | projects | M |
 | LST-081 | チャットの右の欄で CI・Docker・ゴミ箱を開く | chatPanel | M |
-| LST-082 | 列の「変更」に変更のあるファイルの数を出す | projects | M |
-| LST-083 | 列の ⌘クリック・右クリックで新しいウィンドウ | projects | M |
+| LST-082 | ツールバーの「変更」に変更のあるファイルの数 | projects | M |
+| LST-083 | ツールバーの ⌘クリック・右クリックで新しい窓 | projects | M |
 
 ## CHT チャットの画面
 
@@ -553,7 +553,7 @@
 ### 共通のノート・AI に見せないノート
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-028 | 右サイドバーのノート・入力欄の上の一覧に共通の欄 | notes | M |
+| NOTE-028 | ツールパネルのノート・入力欄の上の一覧に共通の欄 | notes | M |
 | NOTE-029 | 欄の間でノートをノートのチャットごと移す | notes | T:noteMoveModel,notes/routes.transfer |
 | NOTE-030 | 全ノートの画面に共通とプロジェクトの欄を並べる | notes | T:allNotesModel,router |
 | NOTE-031 | 「全ノート」・⌘K・open_note から全ノートの画面へ | notes | T:openNote |
@@ -703,7 +703,7 @@
 ### 木と探す
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| DB-015 | 右サイドバー・チャットの右の欄・別ウィンドウで開く | database | M |
+| DB-015 | ツールパネル・チャットの右の欄・別ウィンドウで開く | database | M |
 | DB-016 | 木で DB・テーブル・列をたどる | database | E:db-table |
 | DB-017 | テーブルをピン留めする | database | T:dbPins |
 | DB-018 | テーブル・列を名前で探す | database | M |
@@ -971,7 +971,7 @@
 | SET-019 | 見ている人（親も）には通知しない | notifications | T:notifications/routes |
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
 | SET-021 | Dock のアイコンの隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
-| SET-022 | ntfy でスマホに知らせる（取りやめ: プッシュで知らせる。MOB-013） | notifications | M |
+| SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
 | SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空にし、ファイルを片付ける） | notifications | T:pinstageBadges,M |
 | SET-034 | メニューバーの隅の点と数で作業中・未読・回答待ちを出し、一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
@@ -1017,7 +1017,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | BASE-013 | 消したものを 3 日取っておき、元に戻す（Kickoff のゴミ箱） | trash | T:trash/routes.trash |
-| BASE-014 | 右サイドバーの「ゴミ箱」で見て戻す | trash | E:trash-restore |
+| BASE-014 | ツールパネルの「ゴミ箱」で見て戻す | trash | E:trash-restore |
 | BASE-015 | 消した直後の知らせから元に戻す | trash | M |
 | BASE-016 | AI が消すときもゴミ箱へ（kickoff-trash） | trash | T:command,trash/routes.trash |
 | BASE-017 | ゴミ箱のプロジェクトを設定から戻す | trash | M |

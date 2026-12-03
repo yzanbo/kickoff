@@ -12,7 +12,7 @@ export const storage = defineSettings("chatPanel", {
   hideEmptyGroups: flag(false),
   /** パネルのチャットのタブにアーカイブ済みのチャットを出すか（すべてのパネルで共通。サイドバーの chatList:show-archived とは別。サイドバーで出していてもタブには出さない。初めは隠す） */
   showArchived: flag(false),
-  /** プロジェクトごとの右サイドバーのブラウザ。開いていたタブと配置（panel/state/browserSession.ts で確かめる） */
+  /** プロジェクトごとのツールパネルのブラウザ。開いていたタブと配置（panel/state/browserSession.ts で確かめる） */
   projectBrowserSession: family(record(), { ids: true }),
   /** チャットの画面の右の欄（サブエージェントの欄）の幅（px。左端のつまみのドラッグで変える。どのチャットでも同じ） */
   agentPanelWidth: number(520),

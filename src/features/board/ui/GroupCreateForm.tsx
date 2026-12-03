@@ -6,7 +6,7 @@ import { askNewGroupName, groupsApi } from "@/features/groups/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 
-/** プロジェクトのボードのツールバーの「整える」の「グループを作成」（名前を聞くダイアログで作る） */
+/** プロジェクトのボードの操作の行の「整える」の「グループを作成」（名前を聞くダイアログで作る） */
 export function GroupCreateToolButton({ projectId }: { projectId: number }) {
   const create = async () => {
     const name = await askNewGroupName();

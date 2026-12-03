@@ -12,7 +12,7 @@ export const changesView: ProjectViewDef = {
   icon: FileDiff,
   group: "code",
   order: 50,
-  places: ["rightSidebar"],
+  places: ["toolPanel"],
   followsWorkplace: true,
   // ファイル・検索と同じ部品（行き来しても作り直さない）
   Page: EditorViewPage,
@@ -25,7 +25,7 @@ export const historyView: ProjectViewDef = {
   icon: History,
   group: "code",
   order: 60,
-  places: ["rightSidebar", "chatSide"],
+  places: ["toolPanel", "chatSide"],
   followsWorkplace: true,
   Page: HistoryViewPage,
 };

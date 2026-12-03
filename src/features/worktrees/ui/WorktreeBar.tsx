@@ -134,7 +134,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
         <button
           className="btn"
           data-size="sm"
-          data-tip={`${appAddress(env)} を右サイドバーのブラウザで開く（開発サーバーは、このワークツリーのターミナルで起動すると PORT=${env.band} で動きます）`}
+          data-tip={`${appAddress(env)} をツールパネルのブラウザで開く（開発サーバーは、このワークツリーのターミナルで起動すると PORT=${env.band} で動きます）`}
           onClick={() => open({ kind: "browser", projectId, url: env.app_url! })}
         >
           <Globe size={12} aria-hidden /> アプリを開く

@@ -41,7 +41,7 @@ function SplitAdd({
   );
 }
 
-/** ブラウザの欄（右サイドバー・ブラウザの別ウィンドウ）の新しいタブ: アイコンで新しいタブ、横の ▾ で外のブラウザで開くメニュー */
+/** ブラウザの欄（ツールパネル・ブラウザの別ウィンドウ）の新しいタブ: アイコンで新しいタブ、横の ▾ で外のブラウザで開くメニュー */
 export function BrowserAdds({ panel, pane }: { panel: PanelController; pane: PaneLeaf }) {
   return (
     <span className="panel-bar-buttons panel-tab-adds">

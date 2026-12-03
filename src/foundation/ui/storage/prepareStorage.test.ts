@@ -5,7 +5,7 @@ import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { choice, optionalFlag, readSetting, record, text } from "./settings";
 import { storage as legacyKeys } from "./legacyKeys";
 import { storage as shellStorage } from "./storage";
-import { projectChatOpen } from "./storageKeys";
+import { toolPanelOpen } from "./storageKeys";
 import { adoptDatabase, prepareStorage } from "./prepareStorage";
 
 const { local, session } = installMemoryStorage();
@@ -25,7 +25,7 @@ const picked = extra.settings.picked;
 /** ID を含むもの（まとまりの開閉・チャット欄の開閉・選んだ PR・最後に開いた画面）と、含まないもの（テーマ・送り方）を覚えておく */
 function rememberSome() {
   local.setItem(fold("sidebar:p1/g3").key, "0");
-  local.setItem(projectChatOpen(1).key, "1");
+  local.setItem(toolPanelOpen(1).key, "1");
   local.setItem(picked(7).key, "pr:8");
   local.setItem(fold("panel:p1/g2").key, "0");
   session.setItem(extra.settings.lastHashes.key, JSON.stringify({ 1: "#/projects/1" }));
@@ -33,7 +33,7 @@ function rememberSome() {
   local.setItem(extra.settings.queueMode.key, "queue");
 }
 
-const ID_KEYS = [fold("sidebar:p1/g3").key, projectChatOpen(1).key, picked(7).key, fold("panel:p1/g2").key];
+const ID_KEYS = [fold("sidebar:p1/g3").key, toolPanelOpen(1).key, picked(7).key, fold("panel:p1/g2").key];
 
 /** /api/status の答え（gate を渡せば、それが済むまで答えない。null ならつながらない） */
 function serveStatus(databaseId: string | null, gate: Promise<void> = Promise.resolve()) {

@@ -1,10 +1,10 @@
 # プロジェクト（`features/projects`）
 
-プロジェクトの印・色・タグ・並び・メニュー・画面・編集のダイアログ（節は settings の `settingsSections`）・新しいプロジェクト・右サイドバー。サイドバーの見出しは `src/features/sidebar/CLAUDE.md`、ボードは `src/features/board/CLAUDE.md`。受け入れの一覧: `docs/features.md` の `PRJ-`。
+プロジェクトの印・色・タグ・並び・メニュー・画面・編集のダイアログ（節は settings の `settingsSections`）・新しいプロジェクト・ツールパネル。サイドバーの見出しは `src/features/sidebar/CLAUDE.md`、ボードは `src/features/board/CLAUDE.md`。受け入れの一覧: `docs/features.md` の `PRJ-`。
 
 ## 地図
 - `core/service.ts`（HTTP を知らない手順）・`core/routes.ts`（取り決め `@shared/projects/contract.ts`）・上の機能の口 `ProjectsApi`
-- `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`・`ProjectViewHost`）・`ui/settings/`・`ui/new/`・`ui/rightSidebar/`
+- `ui/page/`（プロジェクトの画面）・`ui/projectViews.ts`（拡張点 `projectViews`・`ProjectViewHost`）・`ui/settings/`・`ui/new/`・`ui/toolPanel/`
 - `ProjectMark`（名前と並べるなら `ProjectMarkedName`）・`useVisibleProjects`・`projectOrder.ts`・作成先 `projectTargets.ts`・`tagActions.ts`・`folderOverlaps.ts`
 
 ## 決まり
@@ -22,7 +22,7 @@
 ## 落とし穴
 - タグの絞り込み（`useProjectTagFilter`）は一覧・ショートカット・要対応の数・⌘⇧A に効く。
 - もうないプロジェクト（`missing`）は中身を出さない。
-- プロジェクトの画面は拡張点 `projectViews`（`ui/projectViews.ts`）に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
-- 真ん中はボード・チャットだけ（見出しの歯車の右の `ProjectViewSwitch`。数なし）。ほかの画面はどこからも `openSideView` で右サイドバーに開く（別ウィンドウならそこへ送る）。列の並びは `rightSidebar/railOrder.ts`（`useRailOrder`）。
+- プロジェクトの画面は拡張点 `projectViews` に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
+- 真ん中はボード・チャットだけ（`ProjectViewSwitch`）。ほかの画面はどこからも `openToolView` でツールパネルに開く（別ウィンドウならそこへ送る）。並べ替えは `useToolBarOrder.ts`、置く辺は `toolPanelPosition`（全体で 1 つ）、出す辺は `toolPanelLayoutModel.ts`。
 - 見出しの行は隠せない（切り替えがある）。「寄せたときだけ表示」はドラッグ領域にしない。
 - テスト: `core/*.test.ts`（API は `routes.*`）・`ui/**/*.test.ts`。

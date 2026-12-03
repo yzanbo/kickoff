@@ -111,7 +111,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
 }
 
 /**
- * サイドバーの開閉のボタン（欄の開閉のボタン PaneButton。右上の右サイドバーのボタンと同じ形）。アイコンは既定の動き（設定 buttonAction）をし、▾・右クリックで
+ * サイドバーの開閉のボタン（欄の開閉のボタン PaneButton。右上のツールパネルのボタンと同じ形）。アイコンは既定の動き（設定 buttonAction）をし、▾・右クリックで
  * 開閉・別ウィンドウ・既定の動きを選ぶ。別ウィンドウへ移すと、このウィンドウのサイドバーは閉じる（別ウィンドウの「左の欄に戻す」で戻せる）。
  * 閉じているときも左上に同じ形で置く（タイトルはその右から。layout.css の --app-titlebar-left-end）
  */

@@ -12,7 +12,7 @@ import type { PanelController } from "./usePanel";
 
 /**
  * 欄の名前（覚える状態の名前の頭）:
- * kanban = チャットのパネル（「チャット」タブ）/ side = 右サイドバー（ブラウザ）/ bottom = フッター（ターミナル）/
+ * kanban = チャットのパネル（「チャット」タブ）/ side = ツールパネル（ブラウザ）/ bottom = フッター（ターミナル）/
  * agents = チャットの画面の右の欄（チャットのタブの中に入れ子で置く）/ notes・files = プロジェクトの「ノート」「ファイル」の画面の右 /
  * win = ブラウザの別ウィンドウ / cwin = チャットの別ウィンドウ
  */
@@ -39,7 +39,7 @@ export type ViewScope = `view-${string}`;
 
 /**
  * ブラウザの別ウィンドウの欄の範囲（win-<プロジェクト>-<開いたタブのキー>。プロジェクトのないものは 0）。
- * どのプロジェクトのブラウザか（AI の操作の対象・右サイドバーに戻す先）を、欄の名前から読めるように入れておく
+ * どのプロジェクトのブラウザか（AI の操作の対象・ツールパネルに戻す先）を、欄の名前から読めるように入れておく
  */
 export type WindowScope = `win-${number}-${string}`;
 
@@ -96,14 +96,14 @@ export interface SurfaceSpec<E = unknown> {
   /** 入れられる種類（新しいタブのボタン・空の欄のボタン・ドラッグで受け入れる種類もこれ） */
   accepts: readonly PanelKind[];
   /**
-   * Esc で閉じるか（チャット欄はページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない）。
+   * Esc で閉じるか（ツールパネルはページの中で Esc を使うので、フッターはターミナルの中で使うので閉じない）。
    * focused は、ピントが欄の中にあるときだけ閉じる（チャットの右の欄。外のチャットで押した Esc では閉じない）
    */
   closeOnEsc: boolean | "focused";
   /** 見せている最後のタブを閉じたとき（close = 欄も閉じる / keep = 開いたまま / closeWindow = ウィンドウごと閉じる（ウィンドウの殻が閉じる）） */
   whenEmpty: "close" | "keep" | "closeWindow";
   /**
-   * タブを保存して、次に欄を作るときに戻す（右サイドバーのブラウザ。プロジェクトの欄だけ・保存するのは欄の持ち主のウィンドウだけ）。
+   * タブを保存して、次に欄を作るときに戻す（ツールパネルのブラウザ。プロジェクトの欄だけ・保存するのは欄の持ち主のウィンドウだけ）。
    * write(…, null) はプロジェクトを消したとき
    */
   saved?: {
@@ -116,7 +116,7 @@ export interface SurfaceSpec<E = unknown> {
   openSetting?: SettingFamily<boolean>;
   /**
    * 閉じるボタン（start / end = タブの列の左の道具の先頭か最後、right = 右上のペインのタブの列の右端（分けるボタンの後ろ）。
-   * なければ出さない: チャット欄は右上のレイアウトの開閉で閉じる）
+   * なければ出さない: ツールパネルは右上のレイアウトの開閉で閉じる）
    */
   /** keys は欄の中のキー（Esc）、command は開閉のコマンド（キーの表示をコマンドの表から出す） */
   closeButton?: { icon: LucideIcon; label: string; keys?: string; command?: string; at: "start" | "end" | "right" };

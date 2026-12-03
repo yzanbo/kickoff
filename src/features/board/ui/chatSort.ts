@@ -1,7 +1,7 @@
 import type { AgentState, Chat } from "@shared/chat/types";
 import { byActive } from "@/features/chat/ui";
 
-// ボードのチャットの並び順（ツールバーの「並び順」で選び、ボード・リストの列・まとまりの中を同じ順に並べる）。
+// ボードのチャットの並び順（ボードの操作の行の「並び順」で選び、ボード・リストの列・まとまりの中を同じ順に並べる）。
 // 決まり: 同じ値どうしは最後に動いた順（byActive）。値のないもの（グループなし・モデル不明・コンテキスト不明）は、向きによらずいちばん後ろ
 
 export const CHAT_SORT_KEYS = ["title", "project", "group", "state", "worktree", "model", "turns", "cost", "context", "active", "created"] as const;

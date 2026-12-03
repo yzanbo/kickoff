@@ -33,7 +33,7 @@ import { GitInitNotice } from "@/features/projects/ui";
 const FIXED_FRAME: PanelFrame = { fixed: true };
 
 /**
- * プロジェクトの「ファイル」「検索」「変更」の画面（VS Code のアクティビティバーと同じく、右サイドバーの右端の列で切り替える。view がいまの画面）。
+ * プロジェクトの「ファイル」「検索」「変更」の画面（VS Code のアクティビティバーと同じく、ツールバーで切り替える。view がいまの画面）。
  * - ファイル（エクスプローラー）: フォルダの木。変更のあるファイルとフォルダだけ色を変える（FilesPane）
  * - 検索: ファイルの中を探す（SearchView）
  * - 変更（ソース管理）: ステージされている変更・変更（未追跡・競合を含む）（ChangesPane）
@@ -59,7 +59,7 @@ export function EditorTab({
   onWorktreeChange: (worktree: string | undefined) => void;
   /** 開くファイル（チャットの返答のファイルのチップから。この作業場所のもの） */
   openFile?: FileTarget;
-  /** 右のファイルのタブを覚える範囲（右サイドバーは作業場所ごと、チャットの右の欄の中では、その部品ごとの名前） */
+  /** 右のファイルのタブを覚える範囲（ツールパネルは作業場所ごと、チャットの右の欄の中では、その部品ごとの名前） */
   panelScope: PanelScope;
   /** チャットの右の欄の中（開いたファイルの編集の部品の右クリックのメニューを出さない） */
   inSide?: boolean;
@@ -115,8 +115,8 @@ export function EditorTab({
     takeFolderSearch();
     return folderSearch.subscribe(takeFolderSearch);
   }, [view]);
-  // ほかから開くよう頼まれたファイル（右サイドバーへの頼み。チャットの返答のファイルのチップなど）: エクスプローラーでそのファイルを選び（行があればその行へ）、
-  // 上のフォルダを開く（頼みは右サイドバーが片付けるので、同じファイルをもう一度押しても開ける）
+  // ほかから開くよう頼まれたファイル（ツールパネルへの頼み。チャットの返答のファイルのチップなど）: エクスプローラーでそのファイルを選び（行があればその行へ）、
+  // 上のフォルダを開く（頼みはツールパネルが片付けるので、同じファイルをもう一度押しても開ける）
   const revealOpenFile = useEffectEvent((path: string, line: number | undefined) => {
     setOpenFolders((prev) => new Set([...prev, ...parentFolders(path)]));
     void setSelected(line ? { path, line } : { path }, true);
@@ -205,14 +205,14 @@ export function EditorTab({
       ops={fileOps}
       root={worktree ?? repoPath}
       explorer={view === "files"}
-      // フォルダーの右クリックの「フォルダー内を検索」: 含めるファイルをそのフォルダーにして、右サイドバーの検索へ
+      // フォルダーの右クリックの「フォルダー内を検索」: 含めるファイルをそのフォルダーにして、ツールパネルの検索へ
       onFindInFolder={(folder) => {
         folderSearch.ask({ projectId, folder });
         open({ kind: "projectView", projectId, view: "search" });
       }}
       // 右クリックの「新しいタブで開く」（変更の一覧からなら、そのまとまりの差分）
       openTab={(path, staged) => void setSelected(staged === undefined ? { path } : changeSelection(git, { path, staged }), true)}
-      openInSidebarFiles={(path) => open({ kind: "file", projectId, path, worktree })}
+      openInToolPanelFiles={(path) => open({ kind: "file", projectId, path, worktree })}
     />
     </>
   );

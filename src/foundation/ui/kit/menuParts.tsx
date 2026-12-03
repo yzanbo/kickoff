@@ -34,11 +34,13 @@ interface ChoiceItemProps {
   onSelect: () => void;
   /** 名前の前に置く物（ラベルの色の点など） */
   lead?: ReactNode;
+  /** 乗せたときに出す説明 */
+  title?: string;
 }
 
-function ChoiceItem({ label, checked, onSelect, lead, multi }: ChoiceItemProps & { multi: boolean }) {
+function ChoiceItem({ label, checked, onSelect, lead, title, multi }: ChoiceItemProps & { multi: boolean }) {
   return (
-    <MenuItem role={multi ? "menuitemcheckbox" : "menuitemradio"} checked={checked} keepOpen={multi} onSelect={onSelect}>
+    <MenuItem role={multi ? "menuitemcheckbox" : "menuitemradio"} checked={checked} keepOpen={multi} title={title} onSelect={onSelect}>
       {lead}
       <span className="project-switch-item">{label}</span>
       {checked && <Check size={14} aria-hidden />}

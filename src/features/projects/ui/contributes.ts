@@ -1,5 +1,5 @@
 // projects が拡張点に出すもの（app/renderer/registry.ts が入れる）: プロジェクトの画面の行き先・ゴミ箱の画面・チャットの右の欄のプロジェクトの画面のタブの種類・
-// プロジェクトの設定の節（基本情報・参照資料・削除）・右サイドバーの別ウィンドウ・⌥⌘B・⌘K のプロジェクト
+// プロジェクトの設定の節（基本情報・参照資料・削除）・ツールパネルの別ウィンドウ・⌥⌘B・⌘K のプロジェクト
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { panelTabs } from "@/features/panel/ui";
@@ -10,15 +10,15 @@ import { projectViews } from "./projectViews";
 import { basicSection, deleteSection, referencesSection } from "./settings/settingsSections";
 import { projectTrashKind, trashedProjectsItem, trashView } from "./trashView";
 import { trashKinds } from "@/features/trash/ui";
-import { sidePopout, viewPopout } from "./popoutKinds";
+import { toolPanelPopout, viewPopout } from "./popoutKinds";
 import { commands } from "@/foundation/ui/commands";
-import { rightSidebarToggles } from "./rightSidebar/useRightSidebar";
+import { toolPanelToggles } from "./toolPanel/useToolPanel";
 import { paletteSources } from "@/features/palette/ui";
 import { projectPaletteSource } from "./paletteSources";
 import { projectsDisplayItems } from "./page/displaySettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { projectsHosts } from "./appHosts";
-import { sideHosts } from "./rightSidebar/sideOpenRequests";
+import { toolViewHosts } from "./toolPanel/toolViewOpenRequests";
 
 export const contributes = [
   openTargets.item(projectViewTarget),
@@ -29,21 +29,21 @@ export const contributes = [
   settingsSections.item(basicSection),
   settingsSections.item(referencesSection),
   settingsSections.item(deleteSection),
-  popoutKinds.item(sidePopout),
+  popoutKinds.item(toolPanelPopout),
   popoutKinds.item(viewPopout),
   paletteSources.item(projectPaletteSource),
   // ⌥ を押すと文字が変わるので、キーの位置で見る。エディタが先に受けても効く
   commands.item({
-    id: "projects.toggleRightSidebar",
-    title: "右サイドバーの開閉",
+    id: "projects.toggleToolPanel",
+    title: "ツールパネルの開閉",
     keys: "alt+mod+code:KeyB",
     evenIfHandled: true,
-    run: () => rightSidebarToggles.run(),
+    run: () => toolPanelToggles.run(),
   }),
   // 設定の「表示」の欄
   ...projectsDisplayItems.map((i) => settingsItems.item(i)),
   // アプリのダイアログ（新しいプロジェクト・プロジェクトがないときの案内）
   ...projectsHosts.map((h) => appHosts.item(h)),
-  // 右サイドバーで開く頼みの受け手（ほかのウィンドウから）
-  ...sideHosts.map((h) => appHosts.item(h)),
+  // ツールパネルで開く頼みの受け手（ほかのウィンドウから）
+  ...toolViewHosts.map((h) => appHosts.item(h)),
 ];

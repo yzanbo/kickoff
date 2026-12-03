@@ -2,7 +2,7 @@
 import { onTestFinished } from "vitest";
 import { Square } from "lucide-react";
 import { defineTabKind, type AnyTabKind, type TabKind } from "./kind";
-import { projectChatOpen } from "@/foundation/ui/storage/storageKeys";
+import { toolPanelOpen } from "@/foundation/ui/storage/storageKeys";
 import { defineSurface, type AnySurface } from "./surface";
 import { createPanelStore, installPanelStore, type PanelStore } from "./state/panelStore";
 import type { PanelTab } from "./panelTypes";
@@ -20,11 +20,11 @@ const DEFAULT_KINDS: readonly AnyTabKind[] = (
 ).map((id) => testTabKind(id));
 
 /**
- * テストの店の欄（決まりは持ち主の機能の欄と同じ: 右サイドバー = browser の side、フッター = terminal の bottom、ブラウザの別ウィンドウ = browser の win。
+ * テストの店の欄（決まりは持ち主の機能の欄と同じ: ツールパネル = browser の side、フッター = terminal の bottom、ブラウザの別ウィンドウ = browser の win。
  * panel のテストは機能を読まないので、確かめる決まり（入れる種類・空になったとき・開閉を覚える設定）だけを写す）
  */
 const TEST_SURFACES: readonly AnySurface[] = [
-  defineSurface({ id: "side", label: "右サイドバー", accepts: ["browser"], closeOnEsc: false, whenEmpty: "close", openSetting: projectChatOpen }),
+  defineSurface({ id: "side", label: "ツールパネル", accepts: ["browser"], closeOnEsc: false, whenEmpty: "close", openSetting: toolPanelOpen }),
   defineSurface({ id: "bottom", label: "下のパネル", accepts: ["terminal"], closeOnEsc: false, whenEmpty: "close" }),
   defineSurface({ id: "win", label: "ブラウザの別ウィンドウ", accepts: ["browser"], closeOnEsc: false, whenEmpty: "closeWindow" }),
 ];

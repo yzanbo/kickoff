@@ -3,7 +3,7 @@ import { Files, Search } from "lucide-react";
 import type { ProjectViewDef } from "@/features/projects/ui";
 import { EditorViewPage } from "./projectViewPages";
 
-const code = { group: "code", places: ["rightSidebar", "chatSide"], followsWorkplace: true, Page: EditorViewPage } as const;
+const code = { group: "code", places: ["toolPanel", "chatSide"], followsWorkplace: true, Page: EditorViewPage } as const;
 
 export const filesView: ProjectViewDef = { id: "files", label: "ファイル", icon: Files, order: 30, ...code };
 export const searchView: ProjectViewDef = { id: "search", label: "検索", icon: Search, order: 40, ...code };

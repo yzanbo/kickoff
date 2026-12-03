@@ -63,11 +63,11 @@ export function fileLinksFor({
   common: boolean;
 }): FileLinkSource {
   const place = { projectId, ...(worktree ? { worktree } : {}) };
-  const at = fileLinkPlaceOf({ side, sidebarFiles: !common });
-  const openInSidebar = (ref: FileRef) => open({ kind: "file", projectId, ...ref, worktree });
+  const at = fileLinkPlaceOf({ side, toolPanelFiles: !common });
+  const openInToolPanel = (ref: FileRef) => open({ kind: "file", projectId, ...ref, worktree });
   // 別ウィンドウの中のリンクも別ウィンドウで開く（PopoutFiles の popoutFileLinks）
   const openInWindow = (ref: FileRef) => openPopout({ kind: "file", chatId, ...place, ...ref }, ref.path);
-  const openOffSide = at === "window" ? openInWindow : openInSidebar;
+  const openOffSide = at === "window" ? openInWindow : openInToolPanel;
   const sidePanel = chatSidePanel(chatId);
   const openChanges = (focus?: string) => {
     if (at !== "side") return focus ? openOffSide({ path: focus }) : undefined;
@@ -82,7 +82,7 @@ export function fileLinksFor({
     index: buildFileIndex(files.files, root, files.truncated),
     side,
     // ファイルのタブがない（共通）印も兼ねる（開き方の項目・説明は FileLinksProvider がこれで決める。別ウィンドウ・開けないリンクに直しても null のまま）
-    openInEditor: common ? null : openInSidebar,
+    openInEditor: common ? null : openInToolPanel,
     openChanges,
     open: (ref: FileRef) => (at === "side" ? openFileRef(ref, place, { file: openFile, changes: openChanges }) : openOffSide(ref)),
   };

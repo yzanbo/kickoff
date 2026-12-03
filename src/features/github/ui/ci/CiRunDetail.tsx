@@ -108,7 +108,7 @@ export function CiRunDetailView({
               <span className="muted small">{run.event}</span>
               <code className="muted small">{run.sha.slice(0, 7)}</code>
               {run.pulls.map((n) => (
-                <button key={n} type="button" className="ci-pull-link small" data-tip="右サイドバーの GitHub でこの PR を開く" onClick={() => openGitHubItem(projectId, { kind: "pr", number: n })}>
+                <button key={n} type="button" className="ci-pull-link small" data-tip="ツールパネルの GitHub でこの PR を開く" onClick={() => openGitHubItem(projectId, { kind: "pr", number: n })}>
                   <GitPullRequest size={12} aria-hidden /> #{n}
                 </button>
               ))}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, moveGroup, moveTabInGroup, orderAfterDrop } from "./railOrder";
+import { applyTabOrder, flatTabOrder, isNoopDrop, mergeSubsetOrder, moveGroup, moveTabInGroup, orderAfterDrop } from "./toolBarOrder";
 
 const t = (tab: string) => ({ tab });
 const GROUPS = [
@@ -47,14 +47,14 @@ test("isNoopDrop: すぐ前の後ろ・すぐ後ろの前に落としても並�
 
 test("mergeSubsetOrder: 一部だけを並べ替えた並びを全体に戻し、ほかのタブ（ボード・チャット）は場所を変えない", () => {
   const full = flatTabOrder(GROUPS);
-  // 右端の列（ボード・チャットなし）で、ノートをコードの前へ
-  const rail = GROUPS.filter((g) => g.key !== "work");
-  const reordered = moveGroup(rail, "notes", "code", "before");
+  // ツールバー（ボード・チャットなし）で、ノートをコードの前へ
+  const toolBar = GROUPS.filter((g) => g.key !== "work");
+  const reordered = moveGroup(toolBar, "notes", "code", "before");
   const merged = mergeSubsetOrder(full, reordered);
   assert.deepEqual(merged, ["board", "chats", "notes", "files", "search", "changes", "history"]);
   assert.deepEqual(keys(applyTabOrder(GROUPS, merged)), ["work:board,chats", "notes:notes", "code:files,search,changes", "history:history"]);
   // ボード・チャットが間にあっても、読むときにまとまりは続けて並ぶ
   const middle = flatTabOrder(applyTabOrder(GROUPS, ["files", "search", "changes", "board", "chats", "history", "notes"]));
-  const moved = mergeSubsetOrder(middle, moveGroup(applyTabOrder(rail, middle), "notes", "code", "before"));
+  const moved = mergeSubsetOrder(middle, moveGroup(applyTabOrder(toolBar, middle), "notes", "code", "before"));
   assert.deepEqual(keys(applyTabOrder(GROUPS, moved)), ["notes:notes", "code:files,search,changes", "work:board,chats", "history:history"]);
 });

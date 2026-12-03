@@ -21,7 +21,7 @@ export function PortButton({ projectId, port, warn, onOpenDb }: { projectId: num
       <button
         type="button"
         className={cx("docker-port small", warn && "is-warn")}
-        data-tip={`${url} を右サイドバーのブラウザで開く`}
+        data-tip={`${url} をツールパネルのブラウザで開く`}
         onClick={() => open({ kind: "browser", projectId, url })}
         onContextMenu={(e) => {
           // 行の右クリックのメニューまで開かないように

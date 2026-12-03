@@ -8,7 +8,7 @@
 - `ui/state/`: `panelReducer`（純粋）・店 `panelStore.ts`・操作 `actions.ts`（`openTab`・`openInFocusedPane`・`mapTabs`）
 - `ui/layout/`: ペインの木 `paneTree.ts`・`paneLayout.ts`・`paneGeometry.ts`・`tabDragOut.ts`
 - `ui/TabBar`（並べ方は欄の `Strip`、既定 `PlainStrip`）・`ui/popout/`・`ui/openWith/`（開く場所 `terminalTargetOf`）
-- 欄の殻: チャットのパネルと右の欄は `@/features/chatPanel/ui/`、右サイドバーは `@/features/projects/ui/rightSidebar/`、下のパネルは `@/features/terminal/ui/bottom/`
+- 欄の殻: チャットのパネルと右の欄は `@/features/chatPanel/ui/`、ツールパネルは `@/features/projects/ui/toolPanel/`、下のパネルは `@/features/terminal/ui/bottom/`
 
 ## 決まり
 - 欄ごとの違い（出す種類・Esc・ボタン・空の案内・「表示」・`alwaysOpen`）は欄の項目に集める。`usePanel(欄, scope)` に渡すのは 2 つだけ。欄の数を文書・コードに書かない。
@@ -16,7 +16,7 @@
 - 状態を変えるのは `panelReducer` だけ（後始末・保存は店）。配置はいつもタブにそろえる（`reconcileLayout`）。
 - 木はタブのキーだけを指し、1 つのタブは 1 つのペインにだけある。最後の 1 つのペインは閉じない。
 - 範囲がチャットの ID かは `typeof scope === "number"` で見分ける。閉じてよいかは `confirmTabClose`（×・右クリック・ペインを閉じる）。
-- ブラウザのタブはどこからでも右サイドバー、ターミナルは下のパネルに開く。
+- ブラウザのタブはどこからでもツールパネル、ターミナルは下のパネルに開く。
 - 別ウィンドウの種類は持ち主の `ui/popoutKinds.ts` が登録し、メインを動かす操作は `windowBus.ts` で頼む（中身はウィンドウをまたげる値だけ）。
 
 ## 落とし穴
@@ -26,6 +26,6 @@
 - 別ウィンドウへ移すタブは後始末なしで閉じる（`closeTab` の `keep`。シェルを止めない）。保存は欄の持ち主のウィンドウだけ。
 - ドラッグ中だけ中身の上に透明の覆いを置く（webview の上でも落とせる）。落とす位置は見た目の並びから `paneIndexOf` でペインの並びに直す。
 - キー（Esc・⌘\）はピントのあるいちばん内側の欄だけが受ける。外側の欄の CSS は子セレクタで内側に効かせない。
-- 右サイドバーと下のパネルは閉じても要素を残す（書きかけ・シェルを保つ）。開閉で動く間は開き終えた幅のまま切り取る。
+- ツールパネルと下のパネルは閉じても要素を残す（書きかけ・シェルを保つ）。開閉で動く間は開き終えた幅のまま切り取る。
 - 子チャットのウィンドウの ✕ はメインプロセスが止めて聞く（`beforeunload` では止められない）。
 - テスト: `ui/state/*.test.ts`・`ui/layout/*.test.ts`・`ui/tabs/*.test.ts`・`ui/surfaces.test.ts`。

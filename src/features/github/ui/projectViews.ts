@@ -10,7 +10,7 @@ export const githubView: ProjectViewDef = {
   group: "github",
   order: 100,
   desktopOnly: true,
-  places: ["rightSidebar", "chatSide"],
+  places: ["toolPanel", "chatSide"],
   chatSide: { hint: () => "GitHub（このプロジェクトの連携先の issue・PR）", about: "issue・PR の一覧と中身", bare: true },
   Page: GitHubViewPage,
 };
@@ -23,7 +23,7 @@ export const ciView: ProjectViewDef = {
   group: "ci",
   order: 110,
   desktopOnly: true,
-  places: ["rightSidebar", "chatSide"],
+  places: ["toolPanel", "chatSide"],
   chatSide: { hint: () => "CI の結果（このプロジェクトの GitHub Actions の実行）", about: "GitHub Actions の実行の一覧とログ", bare: true },
   Page: CiViewPage,
 };

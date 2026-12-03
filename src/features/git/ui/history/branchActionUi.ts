@@ -66,7 +66,7 @@ async function confirmMerge(ctx: BranchActionContext, kind: "merge" | "rebase", 
   const outlook = preview.fast_forward
     ? "早送りで済みます（衝突しません）。"
     : preview.conflicts.length > 0
-      ? `衝突しそうなファイルがあります（${preview.conflicts.length} 件）:\n${fileList(preview.conflicts)}\n\n進めると衝突したところで止まり、右サイドバーの変更で解いてから続けます（取りやめることもできます）。`
+      ? `衝突しそうなファイルがあります（${preview.conflicts.length} 件）:\n${fileList(preview.conflicts)}\n\n進めると衝突したところで止まり、ツールパネルの変更で解いてから続けます（取りやめることもできます）。`
       : "衝突せずにできる見込みです。";
   const title = kind === "merge" ? `「${current}」に「${other}」をマージ` : `「${current}」を「${other}」の上にリベース`;
   return confirm({ title, message: [outlook, ...ctx.filesWarning()].join("\n\n"), confirmLabel: kind === "merge" ? "マージ" : "リベース" }).then((r) => r !== null);

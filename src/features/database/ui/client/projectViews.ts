@@ -12,7 +12,7 @@ export const databaseView: ProjectViewDef = {
   group: "db",
   order: 80,
   desktopOnly: true,
-  places: ["rightSidebar", "chatSide"],
+  places: ["toolPanel", "chatSide"],
   followsWorkplace: true,
   chatSide: {
     hint: (where) => `DB クライアント（SQLite は${where}のファイル）`,

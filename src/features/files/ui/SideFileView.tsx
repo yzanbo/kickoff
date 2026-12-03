@@ -56,7 +56,7 @@ function SideFileBody({ projectId, worktree, path, line, tabOf }: Props) {
         <span className="spacer" />
         {openInEditor && (
           <button type="button" className="btn" data-size="sm" onClick={() => openInEditor(ref)}>
-            <SquareArrowOutUpRight size={13} aria-hidden /> 右サイドバーのファイルで開く
+            <SquareArrowOutUpRight size={13} aria-hidden /> ツールパネルのファイルで開く
           </button>
         )}
         <PopOutTabButton />

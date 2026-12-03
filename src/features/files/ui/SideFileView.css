@@ -1,4 +1,4 @@
-/* ==== 右サイドバーのファイル（SideFileView。変更の SideChanges.css も同じ枠） ==== */
+/* ==== ツールパネルのファイル（SideFileView。変更の SideChanges.css も同じ枠） ==== */
 @layer feature {
   .side-file {
     display: flex;

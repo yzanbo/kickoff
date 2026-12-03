@@ -25,7 +25,7 @@ export function LinkSettings() {
       <div className="form">
         <ChoiceField<LinkOpenTarget>
           label="リンクを開く場所"
-          help="Kickoff の中のリンクを押したときに、いつも開く場所です。⌘ を押しながら押すと、もう一方で開きます。1 回だけほかの場所で開きたいときは、確認の画面かリンクの右クリックで選べます。Kickoff のブラウザは、見ているプロジェクトのチャット欄に新しいタブで開きます（プロジェクトを開いていない画面・別ウィンドウでは外部のブラウザ）。"
+          help="Kickoff の中のリンクを押したときに、いつも開く場所です。⌘ を押しながら押すと、もう一方で開きます。1 回だけほかの場所で開きたいときは、確認の画面かリンクの右クリックで選べます。Kickoff のブラウザは、見ているプロジェクトのツールパネルに新しいタブで開きます（プロジェクトを開いていない画面・別ウィンドウでは外部のブラウザ）。"
           value={settings.link_open_in}
           onChange={(next) => applySettings({ link_open_in: next })}
           options={LINK_OPEN_TARGETS.map((t) => ({ value: t, label: LINK_OPEN_TARGET_LABELS[t] }))}

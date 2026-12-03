@@ -17,7 +17,7 @@ export function LinkedItemChip({ chat }: { chat: Pick<Chat, "project_id" | "gith
       type="button"
       className="github-link-chip tag"
       data-look="outline"
-      data-tip={`GitHub の${kind === "pr" ? " PR" : " issue"} ${chat.github_repo ?? ""}#${number} と結び付いています（押すと右サイドバーの GitHub で開く）`}
+      data-tip={`GitHub の${kind === "pr" ? " PR" : " issue"} ${chat.github_repo ?? ""}#${number} と結び付いています（押すとツールパネルの GitHub で開く）`}
       onClick={(e) => {
         // カードを押したことにしない（チャットを開かずに GitHub の画面へ）
         e.stopPropagation();

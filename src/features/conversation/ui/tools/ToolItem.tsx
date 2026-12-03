@@ -71,7 +71,7 @@ function ToolFileArg({ path, label }: { path: string; label: string }) {
     <button
       type="button"
       className="link-button hover-bg tool-file-link"
-      title={`${ref.path} を${links.side ? "右の欄" : "右サイドバーのファイル"}で開く（⌘クリックで右サイドバーのファイル・右クリックでほかの開き方）`}
+      title={`${ref.path} を${links.side ? "右の欄" : "ツールパネルのファイル"}で開く（⌘クリックでツールパネルのファイル・右クリックでほかの開き方）`}
       onClick={(e) => {
         e.preventDefault();
         openByClick(links, e, ref);

@@ -7,7 +7,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
 import { confirmRestoreProject } from "@/features/projects/ui/projectOrder";
 import type { ProjectViewId } from "@/foundation/ui/navigation/router";
-import { WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
+import { useWindowHeaderHoisted, WindowHeaderContent } from "@/foundation/ui/shell/WindowHeaderContent";
 import { isCommonProject } from "@shared/projects/kinds";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { ProjectViewSwitch } from "./ProjectViewSwitch";
@@ -34,8 +34,9 @@ export function ProjectHeader({
   const { project } = data;
   const [mode, setMode] = useProjectHeaderMode();
   const menu = useContextMenu();
+  const hoisted = useWindowHeaderHoisted();
   return (
-  <header className={cx("page-header project-header", mode !== "show" && "title-out")}>
+  <header className={cx("page-header project-header", mode !== "show" && "title-out", hoisted && "hoisted")}>
     <WindowHeaderContent>
     <div className={cx("project-title-row", mode === "hover" && "auto-hide")} onContextMenu={menu.open}>
       <h1>

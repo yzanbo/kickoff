@@ -3,7 +3,7 @@ import { beforeEach, onTestFinished, test, vi } from "vitest";
 import { publishServerEvent } from "@/foundation/ui/api/events";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
-import { projectChatOpen } from "@/foundation/ui/storage/storageKeys";
+import { toolPanelOpen } from "@/foundation/ui/storage/storageKeys";
 import { closePane, closeTab, openTab, patchTab, setPanelOpen, splitPane, togglePanel } from "./actions";
 import { browserTab, chatTab, terminalTab } from "@/features/panel/ui/tabData";
 import { testTabKind, useTestPanelStore } from "@/features/panel/ui/testing";
@@ -28,13 +28,13 @@ function useStore() {
 
 // 保存（localStorage）はファイルの中で続くので、テストごとに別のプロジェクトの欄を使う
 
-test("チャット欄の開閉は欄の状態 1 つで、プロジェクトごとに覚える（ボードの右のパネルは覚えない）", () => {
+test("ツールパネルの開閉は欄の状態 1 つで、プロジェクトごとに覚える（ボードの右のパネルは覚えない）", () => {
   useStore();
-  writeSetting(projectChatOpen(1), true);
+  writeSetting(toolPanelOpen(1), true);
   assert.equal(panelStateOf("side:1").open, true);
   setPanelOpen("side:1", false);
   assert.equal(panelStateOf("side:1").open, false);
-  assert.equal(readSetting(projectChatOpen(1)), false);
+  assert.equal(readSetting(toolPanelOpen(1)), false);
   setPanelOpen("kanban:1", true);
   assert.deepEqual(
     [...Array(local.length).keys()].map((i) => local.key(i)),
@@ -42,13 +42,13 @@ test("チャット欄の開閉は欄の状態 1 つで、プロジェクトご�
   );
 });
 
-test("見せている最後のタブを閉じると、フッター・右サイドバーは閉じる（欄の決まりの whenEmpty が close。チャットのパネルの決まりは chatPanel の chatSurfaces.ts）", () => {
+test("見せている最後のタブを閉じると、フッター・ツールパネルは閉じる（欄の決まりの whenEmpty が close。チャットのパネルの決まりは chatPanel の chatSurfaces.ts）", () => {
   useStore();
   openTab("bottom:2", terminalTab(target(2)));
   assert.equal(panelStateOf("bottom:2").open, true);
   closeTab("bottom:2", keys("bottom:2")[0]);
   assert.equal(panelStateOf("bottom:2").open, false);
-  // 右サイドバーはブラウザだけ: 2 つのうち 1 つを閉じても開いたまま、最後の 1 つを閉じたら閉じる（下のパネルの最後のターミナルと同じ）
+  // ツールパネルはブラウザだけ: 2 つのうち 1 つを閉じても開いたまま、最後の 1 つを閉じたら閉じる（下のパネルの最後のターミナルと同じ）
   openTab("side:2", browserTab("https://a.example"));
   openTab("side:2", browserTab("https://b.example"));
   const [first, second] = keys("side:2");
@@ -71,7 +71,7 @@ test("閉じたターミナルのタブは、シェルも止める（ペイン�
   assert.deepEqual(keys("bottom:3"), []);
 });
 
-test("開閉: タブがないまま開くと、右サイドバー（チャット欄）は空のまま開き、フッターは殻が渡したターミナルを始める", () => {
+test("開閉: タブがないまま開くと、ツールパネルは空のまま開き、フッターは殻が渡したターミナルを始める", () => {
   useStore();
   togglePanel("side:4");
   assert.deepEqual(keys("side:4"), []);

@@ -1,4 +1,4 @@
-// 欄（左のサイドバー・右サイドバー）の開閉のボタンのアイコンを押したときの動きの一覧（どの欄の保存も、この一覧から選ぶ。部品は panel の PaneButton）
+// 欄（左のサイドバー・ツールパネル）の開閉のボタンのアイコンを押したときの動きの一覧（どの欄の保存も、この一覧から選ぶ。部品は panel の PaneButton）
 
 export const PANE_BUTTON_ACTIONS = ["toggle", "window"] as const;
 export type PaneButtonAction = (typeof PANE_BUTTON_ACTIONS)[number];

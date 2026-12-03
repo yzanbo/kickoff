@@ -42,13 +42,13 @@ function makeContext(page, fixture, scripts) {
     /** 保存を空にして（local だけを置き）hash の画面を読み込み直す */
     open: (hash, local = {}) => resetPage(page, { local, hash, clearSession: true }),
     /**
-     * 保存を空にしてプロジェクトの画面を読み込み直し、右サイドバーでその画面を見せる（ボード・チャット以外の画面はどれも右サイドバーで開く）。
-     * request でファイル・ノートを開く（画面の口 openSideView をそのまま呼ぶ。開発版は同じ URL のモジュールが同じ実体）
+     * 保存を空にしてプロジェクトの画面を読み込み直し、ツールパネルでその画面を見せる（ボード・チャット以外の画面はどれもツールパネルで開く）。
+     * request でファイル・ノートを開く（画面の口 openToolView をそのまま呼ぶ。開発版は同じ URL のモジュールが同じ実体）
      */
     openSide: async (projectId, view, request = null) => {
       await resetPage(page, { local: {}, hash: `#/projects/${projectId}`, clearSession: true });
-      const module = rendererModule("src/features/projects/ui/rightSidebar/sideOpenRequests.ts");
-      await page.evaluate(`(async () => { (await import(${JSON.stringify(module)})).openSideView(${projectId}, ${JSON.stringify(view)}, ${JSON.stringify(request)}); return 1; })()`);
+      const module = rendererModule("src/features/projects/ui/toolPanel/toolViewOpenRequests.ts");
+      await page.evaluate(`(async () => { (await import(${JSON.stringify(module)})).openToolView(${projectId}, ${JSON.stringify(view)}, ${JSON.stringify(request)}); return 1; })()`);
     },
     press: (key, modifiers) => press(page, key, modifiers),
     eval: (expr) => page.evaluate(expr),

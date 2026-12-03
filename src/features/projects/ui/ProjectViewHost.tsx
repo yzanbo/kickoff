@@ -7,7 +7,7 @@ import { projectViewSurface } from "./viewLeave";
 
 /**
  * 画面を描く（中の文書の書きかけはこの画面の置き場所の名前で出す。作業場所に付く画面は、見ている作業場所を中の部品に渡す）。
- * 覚えた作業場所がもうないワークツリーなら、描く前に本体に戻す（真ん中の画面・右サイドバー・チャットの右の欄で共通）。
+ * 覚えた作業場所がもうないワークツリーなら、描く前に本体に戻す（真ん中の画面・ツールパネル・チャットの右の欄で共通）。
  * 別のプロジェクトを読み込んでいる途中（stale）は、作業場所が新しいプロジェクトのもので一覧と合わないので確かめない
  */
 export function ProjectViewHost({ def, ctx }: { def: ProjectViewDef; ctx: Omit<ProjectViewContext, "view"> }) {

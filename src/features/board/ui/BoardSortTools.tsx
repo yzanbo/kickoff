@@ -8,7 +8,7 @@ import { CHAT_SORT_KEYS, CHAT_SORT_LABELS, nextChatSort, type ChatSort } from ".
 const keysFor = (allProjects: boolean) => CHAT_SORT_KEYS.filter((k) => allProjects || k !== "project");
 
 /**
- * ツールバーの「並び順」（すべての表示で）。並べる項目と向きを選ぶ。
+ * ボードの操作の行の「並び順」（すべての表示で）。並べる項目と向きを選ぶ。
  * 並び順はボード・リストの列・まとまりの中にも効く
  */
 export function SortMenuButton({ sort, onSort }: { sort: ChatSort; onSort: (sort: ChatSort) => void }) {

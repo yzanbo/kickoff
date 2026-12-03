@@ -7,7 +7,7 @@ import { turnReveal } from "./browserReveal";
 /** このツールの使い方（MCP の instructions として AI に渡す） */
 const INSTRUCTIONS = [
   "Kickoff（このチャットを動かしているアプリ）の埋め込みブラウザ（パネルのブラウザのタブ）を見る・操作するツール。利用者と同じタブを見ている。",
-  "「ブラウザ」「Kickoff のブラウザ」「開いているページ」と言われたら、まず browser_tabs で開いているタブを確かめる。なければ browser_open で開く（このプロジェクトのチャット欄に新しいタブができる）。",
+  "「ブラウザ」「Kickoff のブラウザ」「開いているページ」と言われたら、まず browser_tabs で開いているタブを確かめる。なければ browser_open で開く（このプロジェクトのツールパネルに新しいタブができる）。",
   "作業の初めにタブを使うと、そのタブのある欄を開いてタブを表に出す（利用者が操作を見られるように。作業ごとに初めの 1 回だけで、利用者がほかのタブに切り替えた・欄を閉じたら、その作業の間はもう出さない）。",
   "background: true は、利用者が「裏で」「表に出さずに」と言ったときだけ、その作業で初めに使うブラウザのツールに付ける（その作業の間は表に出さない）。それ以外では付けない。",
   "ページの中身は browser_read（押せる要素に番号 ref が付く）で読み、browser_click・browser_type はその ref で指す。ページが変わったら ref は振り直されるので、もう一度 browser_read する。",
@@ -58,7 +58,7 @@ function browserTools(control: BrowserControl, lastTabs: Map<number, number>, pr
     defineAiTool({
       server: "kickoff_browser",
       name: "browser_open",
-      description: "URL を開く。tab_id を省くと、このプロジェクトのチャット欄に新しいブラウザのタブを開き、作業の初めなら欄を開いて表に出す（background なら裏に足す。tab_id を渡すと、そのタブで開く）。読み込み終えるまで待つ",
+      description: "URL を開く。tab_id を省くと、このプロジェクトのツールパネルに新しいブラウザのタブを開き、作業の初めなら欄を開いて表に出す（background なら裏に足す。tab_id を渡すと、そのタブで開く）。読み込み終えるまで待つ",
       input: {
         url: z.string().describe("開く URL（localhost:3000 のようにスキームを省いてもよい）"),
         tab_id: z.number().int().positive().optional().describe("このタブで開く（省くと新しいタブ）"),

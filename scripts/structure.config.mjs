@@ -212,7 +212,7 @@ export default {
       allow: [
         "src/foundation/ui/store/**",
         // まだ乗せ替えていない機能の手書きの店（乗せ替えたら、ここから外す）
-        ...["panel/ui/state/panelStore.ts", "projects/ui/rightSidebar/useSideWorktree.ts"].map((f) => `src/features/${f}`),
+        ...["panel/ui/state/panelStore.ts", "projects/ui/toolPanel/useToolPanelWorktree.ts"].map((f) => `src/features/${f}`),
       ],
       forbid: [{ new: "Set", typeArgs: "() => void" }],
       message: "知らせの受け手の Set を手で持たない（@/foundation/ui/store の createCell・createSignal・createRegistry か、店 createStore を使う）",

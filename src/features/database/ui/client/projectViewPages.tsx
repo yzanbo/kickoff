@@ -5,11 +5,11 @@ import { DbMenuItems } from "@/features/database/ui/connection/DbMenuItems";
 import { LazyDatabaseClient } from "./LazyDatabaseClient";
 
 /**
- * SQLite のファイルは、見ている作業場所の中を開く。開いているタブ・木の開き具合は置き場所ごとに覚える（右サイドバー = プロジェクトの右サイドバー、
- * チャットの右の欄 = チャット。右の欄は別ウィンドウと同じ。右サイドバーの DB だけの別ウィンドウは右サイドバーと別）。作業場所を変えたら初めから
+ * SQLite のファイルは、見ている作業場所の中を開く。開いているタブ・木の開き具合は置き場所ごとに覚える（ツールパネルはプロジェクトごと、
+ * チャットの右の欄はチャットごと。右の欄は別ウィンドウと同じ。ツールパネルの DB だけの別ウィンドウはツールパネルと別）。作業場所を変えたら初めから
  */
 export function DatabaseViewPage({ place, project, chatId, worktree, windowed }: ProjectViewContext) {
-  return <LazyDatabaseClient key={worktree ?? ""} projectId={project.id} surface={place === "rightSidebar" ? { kind: windowed ? "window" : "side", projectId: project.id } : { kind: "chat", chatId: chatId ?? 0 }} worktree={worktree} />;
+  return <LazyDatabaseClient key={worktree ?? ""} projectId={project.id} surface={place === "toolPanel" ? { kind: windowed ? "window" : "side", projectId: project.id } : { kind: "chat", chatId: chatId ?? 0 }} worktree={worktree} />;
 }
 
 /** チャットの右の欄の「＋ ▾」の DB: DB クライアントと、接続ごとの新しい SQL のタブを横に並べる（開いているタブはチャットごとに覚える） */

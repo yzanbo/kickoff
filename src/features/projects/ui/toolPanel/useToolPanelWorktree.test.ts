@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { followWorktree, type Followed } from "./useSideWorktree";
+import { followWorktree, type Followed } from "./useToolPanelWorktree";
 
 const NONE: Followed = { follow: null, worktree: undefined };
 const chat = (id: number, projectId: number, worktree: string | null) => ({ id, project_id: projectId, worktree_path: worktree });

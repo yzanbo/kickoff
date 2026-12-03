@@ -19,7 +19,7 @@ export const terminalTabKind = defineTabKind<TerminalTab>({
     const { key, kind: _kind, ...target } = t;
     return { route: { kind: "terminal", panel, key, ...target }, title: `${terminalTitle(t)} — ターミナル` };
   },
-  // 右サイドバーを受け取ったウィンドウがシェルの持ち主になる（渡した側を閉じてもシェルを止めさせない）
+  // ツールパネルを受け取ったウィンドウがシェルの持ち主になる（渡した側を閉じてもシェルを止めさせない）
   onMoveToWindow: (t) => claimTerminal(t.key),
   Page: TerminalPage,
 });

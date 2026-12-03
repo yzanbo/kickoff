@@ -9,7 +9,7 @@ import { useProjects } from "@/features/projects/ui";
 const NO_IDS: readonly number[] = Object.freeze([]);
 
 /**
- * ボードの並び順（見え方の sort。ツールバーの「並び順」で変える）と、その比べ方 compare
+ * ボードの並び順（見え方の sort。ボードの操作の行の「並び順」で変える）と、その比べ方 compare
  * （useChatBuckets の sort に渡す。列・まとまりの中がこの順になる）。projectIds はグループ名で並べるときにグループを読むプロジェクト
  */
 export function useChatSort(projectIds: readonly number[]) {

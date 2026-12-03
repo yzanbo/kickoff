@@ -10,7 +10,7 @@ import { PathMenuItems } from "@/features/files/ui/PathMenuItems";
 const PLACE_ITEMS: Record<FileLinkPlace, { icon: LucideIcon; label: string }> = {
   side: { icon: PanelRight, label: "右の欄で開く" },
   window: { icon: AppWindow, label: "別ウィンドウで開く" },
-  sidebar: { icon: SquareArrowOutUpRight, label: "右サイドバーのファイルで開く" },
+  toolPanel: { icon: SquareArrowOutUpRight, label: "ツールパネルのファイルで開く" },
 };
 
 /**
@@ -19,7 +19,7 @@ const PLACE_ITEMS: Record<FileLinkPlace, { icon: LucideIcon; label: string }> = 
  * 外のアプリとパスのコピー（土台の PathMenuItems。ファイルの木・検索の結果と同じ）
  */
 export function FileMenu({ at, file, links, places, onClose }: { at: Placement; file: FileRef; links: ChatFileLinks; places: FileLinkPlace[]; onClose: () => void }) {
-  const openAt = (place: FileLinkPlace) => (place === "sidebar" ? links.openInEditor?.(file) : links.open(file));
+  const openAt = (place: FileLinkPlace) => (place === "toolPanel" ? links.openInEditor?.(file) : links.open(file));
   return (
     <PopupMenu at={at} label={file.path} onClose={onClose}>
       <div className="menu-label">{file.path}</div>

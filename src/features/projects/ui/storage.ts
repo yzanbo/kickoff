@@ -1,6 +1,7 @@
 // projects の画面の保存（キーは kickoff:projects:<名前の kebab>。ほかの機能が読むものは ui/index.ts から出す）
 import { choice, defineSettings, draftText, family, flag, list, number, single, text } from "@/foundation/ui/storage";
 import { PANE_BUTTON_ACTIONS } from "@shared/foundation/paneButton";
+import { TOOL_PANEL_POSITIONS } from "./toolPanelPositions";
 
 export const storage = defineSettings("projects", {
   /** プロジェクトごとの、概要の保存していない書きかけ（欄の外を押す・Enter で保存したら消す。保存した文に戻した・プロジェクトを消したら消す。settings/BasicInfo.tsx） */
@@ -20,20 +21,30 @@ export const storage = defineSettings("projects", {
   headerMode: choice(["show", "hover"], "show"),
   /** 画面の見出しのプロジェクトの切り替えに、名前の前のアイコン（印）を出すか（切り替えの右クリックの「アイコンを表示」。全プロジェクトで共通） */
   switcherIcon: flag(true),
-  /** 右サイドバーの右端のアイコンの列の並び（ドラッグで並べ替えた画面の名前の列。空なら初めの並び。rightSidebar/railOrder.ts） */
+  // ここから下のツールパネル・ツールバーの保存のうち、tabOrder・projectChat…・side… はキーが前の名前のまま（キーは名前から作るので、名前を変えると保存した値を引き継げない）
+  /** ツールバーの並び（ドラッグで並べ替えた画面の名前の列。空なら初めの並び。toolPanel/toolBarOrder.ts） */
   tabOrder: list(),
+  /** 右に置いたときのツールパネルの幅（px。左端のつまみのドラッグ。アプリ全体。toolPanel/useToolPanel.ts） */
   projectChatWidth: number(367),
-  /** 右サイドバーを横幅いっぱい（左のサイドバーの右から画面の右端まで）に広げているか（タブの列の左端の切り替え。アプリ全体） */
+  /** ツールパネルとツールバーを、チャットパネルのどの辺に置くか（全体で 1 つ。▾ とツールバーの右クリックで選ぶ。toolPanelPositions.ts） */
+  toolPanelPosition: choice(TOOL_PANEL_POSITIONS, "right"),
+  /** 左に置いたときのツールパネルの幅（px。右端のつまみのドラッグ。大きさは置く位置ごとに覚え、戻すと前の大きさに戻る） */
+  toolPanelLeftWidth: number(367),
+  /** 上に置いたときのツールパネルの高さ（px。下端のつまみのドラッグ） */
+  toolPanelTopHeight: number(320),
+  /** 下に置いたとき（狭い窓で左右から下へ移したときも）のツールパネルの高さ（px。上端のつまみのドラッグ） */
+  toolPanelBottomHeight: number(320),
+  /** ツールパネルを横幅いっぱい（左のサイドバーの右から画面の右端まで）に広げているか（タブの列の左端の切り替え。アプリ全体） */
   projectChatMaximized: flag(),
   /**
-   * プロジェクトごとの、右サイドバーで見ている中身（右端のアイコンの列で切り替える。画面の表 projectViews の名前。空・置けない画面はブラウザ。
-   * メインのウィンドウと右サイドバーの別ウィンドウで同じ値を読む。rightSidebar/sideView.ts）
+   * プロジェクトごとの、ツールパネルで見ている中身（ツールバーで切り替える。画面の表 projectViews の名前。空・置けない画面はブラウザ。
+   * メインのウィンドウとツールパネルの別ウィンドウで同じ値を読む。toolPanel/toolView.ts）
    */
   sideView: family(text(), { ids: true }),
-  /** 右サイドバーの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの上の帯のピン。閉じて開き直しても続ける） */
+  /** ツールパネルの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの上の帯のピン。閉じて開き直しても続ける） */
   sideWindowOnTop: flag(),
-  /** 右サイドバーの画面だけの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（画面の名前ごと。別ウィンドウの上の帯のピン） */
+  /** ツールパネルの画面だけの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（画面の名前ごと。別ウィンドウの上の帯のピン） */
   viewWindowOnTop: family(flag()),
-  /** 右上の右サイドバーのボタンのアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」。RightSidebarButton） */
+  /** 右上のツールパネルのボタンのアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」。ToolPanelButton） */
   sideButtonAction: choice(PANE_BUTTON_ACTIONS, "toggle"),
 });
