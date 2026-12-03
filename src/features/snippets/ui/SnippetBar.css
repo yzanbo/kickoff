@@ -14,7 +14,7 @@
 
   /* 帯の下の文を書く欄: 帯との間を詰める（帯がないときは入力欄の既定の余白のまま） */
 
-  .snippet-bar:is(.composer > *) ~ textarea {
+  .snippet-bar:is(.composer > *) ~ .composer-field {
     padding-top: 6px;
   }
 
@@ -22,7 +22,7 @@
     padding: 5px 6px 0 10px;
   }
 
-  .snippet-bar:is(.composer.compact > *) ~ textarea {
+  .snippet-bar:is(.composer.compact > *) ~ .composer-field {
     padding-top: 4px;
   }
 
