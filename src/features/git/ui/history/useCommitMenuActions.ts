@@ -91,7 +91,7 @@ export function useCommitMenuActions({
       ),
     /** 作業場所のいまの中身を、ツールパネルのファイルで開く */
     openCurrent: (path: string) => open({ kind: "file", projectId, path, worktree: target.worktree }),
-    /** ファイルをこのコミットの版・1 つ前の版に戻す（確かめてから。作業中のチャット・コミットしていない変更の注意を添える） */
+    /** ファイルをこのコミットのとき・1 つ前のコミットのときの中身に戻す（確かめてから。作業中のチャット・コミットしていない変更の注意を添える） */
     restoreFile: async (commit: GitCommit, file: GitFileChange, to: RestoreTarget) => {
       const ask = restoreConfirm(commit, file, to);
       const ok = await confirm({ ...ask, message: [ask.message, ...branch.busyWarning()].join("\n\n"), danger: true });

@@ -208,7 +208,7 @@ scripts/  docs/    道具と文書
 | 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（既読なら表示だけ） |
 | チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト |
 | 権限モード | `PermissionMode` | |
-| 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る指示 |
+| 圧縮前指示 / 圧縮後指示 | `pre_compact_prompt`・`post_compact_prompt` | 圧縮の前後に AI に送る |
 | コンテキストの消去 | `context_cleared` | 会話を AI に引き継がない区切り |
 | グループ | `ChatGroup`・表 `chat_groups` | |
 | フィード | `FeedItem` | 全プロジェクトの画面の、チャットごとの返答 |
@@ -268,9 +268,9 @@ scripts/  docs/    道具と文書
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |
-| 版 / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | 版・ビルド番号（コミットの数）・短い SHA。install-app で作った版は手元ビルド |
-| 新しい版 / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめる。作業中のチャットを待って開き直す |
-| この版は飛ばす | `skipped_update_version` | 効くのはその版だけ |
+| バージョン / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | ビルド番号（コミットの数）・短い SHA。install-app で作ると手元ビルド |
+| 新しいバージョン / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめ、作業中のチャットを待つ |
+| このバージョンは飛ばす | `skipped_update_version` | そのバージョンだけ |
 | 本体 / スマホ連携 | `DeviceAccess`・`mobile_enabled` | スマホから見た Mac の Kickoff |
 
 ## 6. 決めたこと

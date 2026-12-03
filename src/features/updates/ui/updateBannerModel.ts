@@ -7,7 +7,7 @@ export const BANNER_ACTIONS = ["install", "skip", "cancel", "notes", "releases"]
 export type BannerAction = (typeof BANNER_ACTIONS)[number];
 export const BANNER_ACTION_LABELS: Record<BannerAction, string> = {
   install: "更新して開き直す",
-  skip: "この版は飛ばす",
+  skip: "このバージョンは飛ばす",
   cancel: "取り消す",
   notes: "変わった点",
   releases: "ダウンロードのページを開く",
@@ -22,30 +22,30 @@ export interface UpdateBanner {
   actions: BannerAction[];
 }
 
-/** 帯の中身（出さないときは null。currentVersion は「最新の版です」に添える、いまの版） */
+/** 帯の中身（出さないときは null。currentVersion は「最新のバージョンです」に添える、いまのバージョン） */
 export function bannerOf(state: UpdateState, currentVersion: string): UpdateBanner | null {
   const info = (text: string, actions: BannerAction[] = [], percent: number | null = null): UpdateBanner => ({ tone: "info", text, percent, actions });
   switch (state.kind) {
     case "idle":
       return null;
     case "checking":
-      return info("新しい版を確かめています…");
+      return info("新しいバージョンを確かめています…");
     case "latest":
-      return info(`最新の版です（${currentVersion}）`);
+      return info(`最新のバージョンです（${currentVersion}）`);
     case "unreachable":
-      return { tone: "error", text: "新しい版を確かめられませんでした。ネットワークを確かめて、もう一度試してください", percent: null, actions: [] };
+      return { tone: "error", text: "新しいバージョンを確かめられませんでした。ネットワークを確かめて、もう一度試してください", percent: null, actions: [] };
     case "downloading":
-      return info(`新しい版 ${state.version} をダウンロードしています（${Math.floor(state.percent)}%）`, [], state.percent);
+      return info(`新しいバージョン ${state.version} をダウンロードしています（${Math.floor(state.percent)}%）`, [], state.percent);
     case "ready":
-      return info(`新しい版 ${state.version} があります`, ["install", "skip", "notes"]);
+      return info(`新しいバージョン ${state.version} があります`, ["install", "skip", "notes"]);
     case "waiting":
       return info(`作業が終わったら開き直します（作業中のチャット ${state.running} 件）`, ["cancel"]);
     case "installing":
-      return info(`新しい版 ${state.version} を入れて開き直しています…`);
+      return info(`新しいバージョン ${state.version} を入れて開き直しています…`);
     case "failed":
-      return { tone: "error", text: `新しい版 ${state.version} を入れられませんでした。ダウンロードのページから入れ直してください`, percent: null, actions: ["releases", "skip"] };
+      return { tone: "error", text: `新しいバージョン ${state.version} を入れられませんでした。ダウンロードのページから入れ直してください`, percent: null, actions: ["releases", "skip"] };
   }
 }
 
-/** ⚙ に印を付けるか（知らせる新しい版があるとき。メニューバーの印と同じ決まり） */
+/** ⚙ に印を付けるか（知らせる新しいバージョンがあるとき。メニューバーの印と同じ決まり） */
 export const showsBadge = (state: UpdateState): boolean => noticeVersionOf(state) !== null;

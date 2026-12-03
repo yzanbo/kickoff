@@ -47,7 +47,7 @@ export function OrphanSessions() {
       setPicked(new Set());
     });
   const total = (list ?? []).reduce((sum, s) => sum + s.size, 0);
-  // Kickoff の 1 回だけの問い合わせ（チャットの名前付け・要約など）の記録。前の版が残したもので、続けることはないので、まとめて選べるようにする
+  // Kickoff の 1 回だけの問い合わせ（チャットの名前付け・要約など）の記録。前のバージョンが残したもので、続けることはないので、まとめて選べるようにする
   const asks = (list ?? []).filter((s) => s.kickoff_ask);
   return (
     <section className="section">
@@ -71,7 +71,7 @@ export function OrphanSessions() {
               <button
                 type="button"
                 className="link-button"
-                title="チャットの名前付け・要約など、Kickoff が 1 回だけ問い合わせたときの記録です（前の版が残したもので、続けることはありません）"
+                title="チャットの名前付け・要約など、Kickoff が 1 回だけ問い合わせたときの記録です（前のバージョンが残したもので、続けることはありません）"
                 onClick={() => setPicked(new Set(asks.map((s) => s.session_id)))}
               >
                 Kickoff の問い合わせの記録を選ぶ（{asks.length} 件・{formatBytes(asks.reduce((sum, s) => sum + s.size, 0))}）

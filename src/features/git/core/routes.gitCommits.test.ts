@@ -105,7 +105,7 @@ test("リセット: ソフトは変更をステージに、混合は作業場所
   assert.equal((await act({ action: "reset", to: "--hard", mode: "soft" })).status, 400);
 });
 
-test("ファイルを戻す: コミットの版にする・親の版にする（足したファイルは消す）・名前を変えたファイルは両方。外のパスは 400", async () => {
+test("ファイルを戻す: コミットのときの中身にする・親のときの中身にする（足したファイルは消す）・名前を変えたファイルは両方。外のパスは 400", async () => {
   const { act, commit, git, read, dir } = commitSetup({ "a.txt": "one\n", "old.txt": "keep\n" });
   const second = commit("a.txt", "two\n", "a を two に");
   commitFile(dir, "n.txt", "new\n", "n を足す");
@@ -115,10 +115,10 @@ test("ファイルを戻す: コミットの版にする・親の版にする（
   const renamed = git("rev-parse", "HEAD").trim();
   commit("a.txt", "three\n", "a を three に");
 
-  // このコミットの版に戻す
+  // このコミットのときの中身に戻す
   assert.equal((await act({ action: "restore_files", ref: second, paths: ["a.txt"] })).status, 200);
   assert.equal(read("a.txt"), "two\n");
-  // この変更を取り消す（親の版。足したファイルは親にないので消える）
+  // この変更を取り消す（親のときの中身。足したファイルは親にないので消える）
   assert.equal((await act({ action: "restore_files", ref: `${added}~1`, paths: ["n.txt"] })).status, 200);
   assert.ok(!fs.existsSync(path.join(dir, "n.txt")));
   // 名前の変更を取り消す: 元の名前が戻り、新しい名前は消える

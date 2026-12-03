@@ -45,7 +45,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     const label = GIT_OPERATION_LABELS[operation];
     const picked = await choose({
       title: `${label}で衝突しました（${conflicts.length} 件）`,
-      message: `${fileList(conflicts)}\n\nツールパネルの変更で衝突したファイルを直し（こちらの版・取り込む側の版を選ぶこともできます）、解決済みにしてから「続ける」を押してください。取りやめると、${label}の前の状態に戻ります。`,
+      message: `${fileList(conflicts)}\n\nツールパネルの変更で衝突したファイルを直し（こちらの中身・取り込む側の中身を選ぶこともできます）、解決済みにしてから「続ける」を押してください。取りやめると、${label}の前の状態に戻ります。`,
       choices: [
         { value: "abort", label: "取りやめる" },
         { value: "resolve", label: "変更で解決する", primary: true },

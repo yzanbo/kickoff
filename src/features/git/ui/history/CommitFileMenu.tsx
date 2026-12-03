@@ -15,7 +15,7 @@ export interface CommitFileTarget {
 
 /**
  * 履歴のコミットの詳細のファイル（「変更」の木・一覧と「コミット」の変わったファイル）の右クリックのメニュー。
- * いまのファイルを開く ｜ このコミットの版に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
+ * いまのファイルを開く ｜ このコミットのときの中身に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
  * いま作業場所にないファイルは、開く項目を押せなくし、外のアプリの項目を出さない
  */
 export function CommitFileMenu({ at, target, actions, onClose }: { at: Placement; target: CommitFileTarget; actions: CommitMenuActions; onClose: () => void }) {
@@ -33,7 +33,7 @@ export function CommitFileMenu({ at, target, actions, onClose }: { at: Placement
         ],
         [
           <MenuItem key="commit" title="作業場所のファイルを、このコミットのときの中身にします" onSelect={() => void actions.restoreFile(commit, file, "commit")}>
-            このコミットの版に戻す…
+            このコミットのときの中身に戻す…
           </MenuItem>,
           <MenuItem key="parent" title="作業場所のファイルを、このコミットの 1 つ前の中身にします" onSelect={() => void actions.restoreFile(commit, file, "parent")}>
             この変更を取り消す…

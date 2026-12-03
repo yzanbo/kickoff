@@ -198,7 +198,7 @@ export async function runOperationAction(repo: string, action: GitOperationActio
   return runStoppable(repo, args);
 }
 
-/** 衝突したファイルを解く（こちらの版・取り込む側の版を使う、またはいまの中身で解決済みにする）。どちらかの版で消えていれば消す */
+/** 衝突したファイルを解く（こちらの中身・取り込む側の中身を使う、またはいまの中身で解決済みにする）。どちらかの中身で消えていれば消す */
 export async function resolveConflict(repo: string, file: string, how: GitConflictResolution): Promise<void> {
   await workplaceFiles(repo).inside(file);
   if (how !== "mark") {

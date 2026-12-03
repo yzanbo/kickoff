@@ -139,7 +139,7 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
         return { status: await gitStatus(dir), conflicts };
       }),
     },
-    // 衝突したファイルを解く（こちらの版・取り込む側の版を使う・いまの中身で解決済みにする）
+    // 衝突したファイルを解く（こちらの中身・取り込む側の中身を使う・いまの中身で解決済みにする）
     "POST /api/projects/:projectId/git/resolve": {
       query: workdirQuery,
       body: z.object({ path: repoPath, how: z.enum(["ours", "theirs", "mark"]) }),

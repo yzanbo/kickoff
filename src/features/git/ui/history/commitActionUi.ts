@@ -59,6 +59,6 @@ export const COMMIT_ACTION_UI = {
   cherry_pick: { label: "チェリーピック", operation: "cherry-pick", prepare: (ctx: BranchActionContext, hash: string, label: string) => confirmPick(ctx, "cherry_pick", hash, label) },
   revert: { label: "リバート", operation: "revert", prepare: (ctx: BranchActionContext, hash: string, label: string) => confirmPick(ctx, "revert", hash, label) },
   reset: { label: "リセット", prepare: pickReset },
-  // 戻すファイルと版は、ファイルのメニュー（useCommitMenuActions の restoreFile）が確かめて送る
+  // 戻すファイルとどのときの中身にするかは、ファイルのメニュー（useCommitMenuActions の restoreFile）が確かめて送る
   restore_files: { label: "ファイルを戻す" },
 } as const;
