@@ -358,6 +358,20 @@ test("禁じる書き方: exportExcept は並べた名前のほかの export を
   );
 });
 
+test("禁じる書き方: text はコメント・文字列・CSS の文字そのものを数え、tests: include ならテストも見る", () => {
+  const sources = new Map([
+    ["src/a.ts", '// 禁句と禁句\nconst s = "禁句";'],
+    ["src/a.css", "/* 禁句 */"],
+    ["src/a.test.ts", 'test("禁句", () => {});'],
+    ["src/ok.ts", "const s = 1;"],
+  ]);
+  const config = { tests: ["**/*.test.ts"], patterns: [{ name: "no-word", files: ["src/**"], tests: "include", forbid: [{ text: "禁句" }], message: "書かない" }] };
+  assert.deepEqual(
+    checkPatterns(sources, config).map((v) => [v.key, v.value]),
+    [["pattern:no-word:src/a.ts", 3], ["pattern:no-word:src/a.css", 1], ["pattern:no-word:src/a.test.ts", 1]],
+  );
+});
+
 test("置かないファイル: deny に合うファイル（except を除く）", () => {
   const files = ["src/features/x/a.ts", "src/features/x/CLAUDE.md", "src/features/x/core/a.ts", "src/features/y/keep.ts"];
   const config = { placement: [{ name: "feature-root-no-code", deny: ["src/features/*/*.{ts,tsx,css}"], except: ["src/features/y/**"], message: "機能の直下にコードを置かない" }] };
