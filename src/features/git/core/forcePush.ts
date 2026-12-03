@@ -3,11 +3,8 @@ import type { GitForcePushPreview } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { isAncestor } from "@/foundation/core/workplace/reads";
-import { assertRefName, DONE, splitRemoteBranch, upstreamName, type BranchActionRunner } from "./actionKit";
+import { assertRefName, DONE, readLost, splitRemoteBranch, upstreamName, type BranchActionRunner } from "./actionKit";
 import { assertCommitHash, parentsOf } from "./history";
-
-/** 見込みに並べる消えるコミットの数（確かめの窓に並べる分。数は全部を数える） */
-const LOST_SHOWN = 10;
 
 /**
  * 強制プッシュの前の見込み。消えるのは、追いかけ先からたどれて、プッシュする先頭からも、ほかのリモートのブランチからもたどれないコミット
@@ -21,19 +18,8 @@ export async function forcePushPreview(repo: string, branch: string, amend: bool
   const [tip, upstreamHash] = await Promise.all([git(repo).text(["rev-parse", `refs/heads/${branch}`]), git(repo).text(["rev-parse", `${branch}@{upstream}`])]);
   const keep = amend ? await parentsOf(repo, tip) : [tip];
   const range = [upstreamHash, "--not", ...keep, `--exclude=${upstream}`, "--exclude=*/HEAD", "--remotes", "--"];
-  const [count, log, pushed] = await Promise.all([
-    git(repo).text(["rev-list", "--count", ...range]),
-    git(repo).run(["log", `--max-count=${LOST_SHOWN}`, "--format=%H%x00%s", ...range]),
-    isAncestor(repo, tip, upstreamHash),
-  ]);
-  const lostCommits = log
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const [hash = "", subject = ""] = line.split("\0");
-      return { hash, subject };
-    });
-  return { upstream, upstream_hash: upstreamHash, pushed, lost: Number(count) || 0, lost_commits: lostCommits };
+  const [lost, pushed] = await Promise.all([readLost(repo, range), isAncestor(repo, tip, upstreamHash)]);
+  return { upstream, upstream_hash: upstreamHash, pushed, ...lost };
 }
 
 /**

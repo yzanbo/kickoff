@@ -210,14 +210,14 @@ export class TrashService {
     if (!item) throw new NotFound("ゴミ箱にありません（もう消えたか、戻したあとです）");
     const handler = this.handlers.get(item.kind);
     if (item.origin === null) {
-      await handler?.restore?.(item, null);
+      const note = await handler?.restore?.(item, null);
       this.deps.items.remove(id);
-      return { path: null };
+      return { path: null, note: typeof note === "string" ? note : null };
     }
     const target = await restoreStored(this.dirOf(item.kind), { ...item, origin: item.origin }, opts.rename ?? false);
     this.deps.items.remove(id);
-    await handler?.restore?.(item, target);
-    return { path: target };
+    const note = await handler?.restore?.(item, target);
+    return { path: target, note: typeof note === "string" ? note : null };
   }
 
   /**

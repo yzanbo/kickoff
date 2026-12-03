@@ -52,6 +52,22 @@ export async function assertNoOperation(repo: string): Promise<void> {
   if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。ツールパネルの変更で、取りやめるか続けるかを決めてから操作してください");
 }
 
+/** 確かめの窓に並べる消えるコミットの数（数は全部を数える） */
+const LOST_SHOWN = 10;
+
+/** range（git rev-list の範囲）のコミットの数と、新しい方から LOST_SHOWN 件の件名（強制プッシュ・リセットで消えるコミットの見込み） */
+export async function readLost(repo: string, range: string[]): Promise<{ lost: number; lost_commits: { hash: string; subject: string }[] }> {
+  const [count, log] = await Promise.all([git(repo).text(["rev-list", "--count", ...range]), git(repo).run(["log", `--max-count=${LOST_SHOWN}`, "--format=%H%x00%s", ...range])]);
+  const lostCommits = log
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [hash = "", subject = ""] = line.split("\0");
+      return { hash, subject };
+    });
+  return { lost: Number(count) || 0, lost_commits: lostCommits };
+}
+
 /** 衝突せずに終わった */
 export const DONE = Object.freeze({ conflicts: [] as string[] });
 

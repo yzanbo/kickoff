@@ -182,7 +182,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | LST-074 | ツールバーで中身を替える | projects | M |
-| LST-075 | 開いている中身のアイコンを押し直して閉じる（ツールバーは残る） | projects | M |
+| LST-075 | 開いた中身のアイコンを押し直して閉じる（ツールバーは残る） | projects | M |
 | LST-076 | ツールバーをドラッグで並べ替える | projects | T:toolBarOrder |
 | LST-077 | 見ていた中身と中身ごとに開いた・選んだものをプロジェクトごとに覚える | projects | M |
 | LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（タブは作業場所ごと） | projects | M |
@@ -209,7 +209,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CHT-008 | 書いている途中の返答を少しずつ出す | conversation | M |
-| CHT-009 | 長いチャットは見えている所だけ描く | conversation | M |
+| CHT-009 | 長いチャットは見える所だけ描く | conversation | M |
 | CHT-010 | 開くときは最新の分だけ読み、上へ戻ると前を読み足す | chat | T:chatStore |
 | CHT-011 | 最近のチャットを先読みする | chat | T:chatStore |
 | CHT-012 | 極端に長い作業の変更カードを頭を読み終えてから出す | conversation | T:timelineItems |
@@ -615,17 +615,17 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CODE-027 | コミットの表・ブランチの線・ファイルの履歴 | git | M |
-| CODE-028 | 手元とリモートのブランチを別の札で見せる | git | M |
+| CODE-028 | 手元とリモートのブランチを札で分ける | git | M |
 | CODE-029 | コミットの詳細・差分・中身を見る・比べる | git | T:routes.gitViews,M |
 | CODE-030 | ブランチ・タグ・退避の一覧 | git | M |
 | CODE-031 | 履歴の帯から Git を操作 | git | M |
-| CODE-032 | 開いた・窓に戻ったときにリモートの最新を取る | git | T:repoLock,statusStore |
+| CODE-032 | 開いた・窓に戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチのチェックアウト | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
 | CODE-035 | マージ・リベース | git | T:routes.gitBranches |
-| CODE-036 | 追跡・名前の変更・削除 | git | M |
+| CODE-036 | 追跡・改名・削除 | git | M |
 | CODE-037 | 変更の退避・戻す・適用 | git | M |
-| CODE-038 | コミット・ファイルの右クリック（コミットは複数選べる・最新のメッセージを直す）・強制プッシュ | git | T:routes.gitCommits,routes.gitRewrite,commitMenuModel,commitSelectionModel |
+| CODE-038 | コミット・ファイルの右クリック（複数選べる・最新のメッセージを直す・リセットで外れたらゴミ箱へ）・強制プッシュ | git | T:routes.gitCommits,routes.gitRewrite,routes.gitReset,commitMenuModel,commitSelectionModel |
 
 ### ワークツリー
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -784,7 +784,7 @@
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
-| GH-032 | 全 GitHub の自分に関わるもの（役割の札）・失敗している実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
+| GH-032 | 全 GitHub の自分に関わるもの（役割の札）・失敗した実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |

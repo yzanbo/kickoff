@@ -7,8 +7,11 @@ import type { StoredTrashItem } from "./db/trash";
  * 行を消す・置き場のフォルダを消すのはサービスがする
  */
 export interface TrashKindHandler {
-  /** 元に戻す（ファイルの種類は、ファイルを戻したあとに呼ぶ。restoredPath は戻した場所 = 同じ名前があって別の名前で戻したなら元の場所と違う） */
-  restore?(item: StoredTrashItem, restoredPath: string | null): void | Promise<void>;
+  /**
+   * 元に戻す（ファイルの種類は、ファイルを戻したあとに呼ぶ。restoredPath は戻した場所 = 同じ名前があって別の名前で戻したなら元の場所と違う）。
+   * 文を返せば、戻した知らせに添える（作り直したブランチの名前など）
+   */
+  restore?(item: StoredTrashItem, restoredPath: string | null): void | string | Promise<void | string>;
   /** 本当に消す */
   purge?(item: StoredTrashItem): void | Promise<void>;
 }

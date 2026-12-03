@@ -25,7 +25,7 @@ export async function restoreFromTrash(item: { id: string; label: string }, { qu
     });
     if (!result) return false;
     if (quiet) return true;
-    showToast(result.path && !result.path.endsWith(`/${item.label}`) ? `「${item.label}」を別の名前で戻しました: ${result.path}` : `「${item.label}」を元に戻しました`);
+    showToast(result.path && !result.path.endsWith(`/${item.label}`) ? `「${item.label}」を別の名前で戻しました: ${result.path}` : `「${item.label}」を元に戻しました${result.note ? `（${result.note}）` : ""}`);
     return true;
   } catch (e) {
     await reportFailure("元に戻せませんでした")(e);

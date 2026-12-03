@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { GitCommit, GitRefs } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
+import { useServerEvent } from "@/foundation/ui/api/events";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
@@ -36,6 +37,10 @@ export function useGitLog(projectId: number, active: boolean, version: number, f
   useEffect(() => {
     if (active) worktreesStore.ensure(projectId);
   }, [projectId, active, version, reload]);
+  // ゴミ箱から「リセットで外れたコミット」を戻すとブランチができるが、Git の状態（version）は変わらないので、このプロジェクトのゴミ箱が変わったら読み直す
+  useServerEvent("trash", (e) => {
+    if (active && e.project_id === projectId) setReload((n) => n + 1);
+  });
   const loaded = log.data?.commits.length ?? 0;
 
   // 続きを足す（読む間に取り直しが先に返って一覧が変わったら足さない）

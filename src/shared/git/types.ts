@@ -213,6 +213,17 @@ export interface GitForcePushPreview {
   lost_commits: { hash: string; subject: string }[];
 }
 
+/**
+ * リセットの前の見込み（GET /git/reset-preview）。外れるのは、いまの HEAD からたどれて、リセット先からも、ほかの手元のブランチ・リモートのブランチ・タグからも
+ * たどれないコミット（リセットのあとは、どのブランチからもたどれなくなる。Kickoff のゴミ箱に 3 日残す）
+ */
+export interface GitResetPreview {
+  /** 外れるコミットの数 */
+  lost: number;
+  /** そのうち新しい方から 10 件 */
+  lost_commits: { hash: string; subject: string }[];
+}
+
 /** コミットを含むブランチ・リモートのブランチ・タグの名前（GET /git/commits/:hash/contains） */
 export interface GitCommitContains {
   branches: string[];
@@ -240,6 +251,8 @@ export interface GitFileExists {
 export interface GitBranchActionResult {
   status: GitStatus;
   conflicts: string[];
+  /** リセットで外れたコミットを入れた Kickoff のゴミ箱の項目（画面が「元に戻す」の知らせを出す。入れていなければ null） */
+  trashed: { trash_id: string; label: string } | null;
 }
 
 /** マージ・リベースの前の見込み（up_to_date: 取り込むものがない / fast_forward: 早送りで済む / conflicts: 衝突しそうなファイル） */

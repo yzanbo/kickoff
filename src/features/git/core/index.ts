@@ -5,13 +5,16 @@ import type { Kernel } from "@/foundation/core/kernel";
 import { gitCommonDir } from "@/foundation/core/workplace/reads";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
+import type { TrashApi } from "@/features/trash/core/index";
 import { pushBranch } from "./branches";
+import { registerResetTrash } from "./resetTrash";
 import { createRepoLock, type RepoLockKind } from "./repoLock";
 import { gitRoutes } from "./routes/git";
 import { gitStatus } from "./status";
 import { openDiffToolGroup } from "./tools";
 
 export { gitRefs } from "./history";
+export { dropTrashRefs, saveTrashRefs, trashRef } from "./trashRefs";
 
 /** 自動のフェッチの間を空ける時間（前の自動のフェッチからこれだけ経っていなければ飛ばす） */
 const AUTO_FETCH_MIN_MS = 60_000;
@@ -26,7 +29,7 @@ export interface GitApi {
 }
 
 /** 作業場所の Git（状態・変更・コミット・履歴・ブランチの受け口。ブランチの PR は github の prRoutes.ts） */
-export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param">; chat: Pick<ChatApi, "store"> }): CoreFeature<GitApi> {
+export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store">; trash: TrashApi }): CoreFeature<GitApi> {
   const lock = createRepoLock(k.clock, { autoFetchMinMs: AUTO_FETCH_MIN_MS });
   // 鍵は共通の .git（Git でなければ、そのフォルダ）
   const keyOf = (dir: string) => gitCommonDir(dir).catch(() => dir);
@@ -35,6 +38,8 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
     push: (dir, branch) => pushBranch(dir, k.workplace.git, branch),
     withRepoLock: async (dir, kind, run) => lock.run(await keyOf(dir), kind, run),
   };
+  // リセットで外れたコミットをゴミ箱から戻す（ブランチを作り直す）
+  registerResetTrash(deps.trash, { projects: deps.projects.store, withRepoLock: (dir, run) => api.withRepoLock(dir, "user", run) });
   /** 自動のフェッチ（間がない・フェッチの途中・利用者の操作中なら飛ばす。失敗は知らせない） */
   const autoFetch = async (dir: string, run: () => Promise<void>) => {
     const key = await keyOf(dir);
@@ -43,7 +48,7 @@ export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param"
   return {
     name: "git",
     api,
-    routes: [gitRoutes({ remoteGit: k.workplace.git, projectParam: deps.projects.param, withRepoLock: api.withRepoLock, autoFetch })],
+    routes: [gitRoutes({ remoteGit: k.workplace.git, projectParam: deps.projects.param, withRepoLock: api.withRepoLock, autoFetch, trash: deps.trash })],
     aiTools: [openDiffToolGroup({ store: deps.chat.store, publish: (e) => k.bus.publish(e) })],
   };
 }

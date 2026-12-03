@@ -1,4 +1,4 @@
-// git が拡張点に出すもの（app/renderer/registry.ts が入れる）: 変更のタブの種類（と AI に返す説明）と、プロジェクトの画面の変更・履歴、チャットの右の欄の「＋ ▾」の変更、ファイルの画面・プロジェクトの設定への Git の口・書きかけの片付け
+// git が拡張点に出すもの（app/renderer/registry.ts が入れる）: 変更のタブの種類（と AI に返す説明）と、プロジェクトの画面の変更・履歴、チャットの右の欄の「＋ ▾」の変更、ファイルの画面・プロジェクトの設定への Git の口・書きかけの片付け・ゴミ箱の行（リセットで外れたコミット）
 import { appHosts } from "@/foundation/ui/shell/points";
 import { gitHosts } from "./appHosts";
 import { panelTabs } from "@/features/panel/ui";
@@ -12,6 +12,8 @@ import { filesGit } from "@/features/files/ui";
 import { gitForFiles } from "./filesGit";
 import { gitForProjects } from "./projectGit";
 import { describeTab, userViewTabs } from "@/features/userView/ui";
+import { trashKinds } from "@/features/trash/ui";
+import { resetCommitsTrashKind } from "./trashKind";
 
 export const contributes = [
   // 消したプロジェクト・ワークツリーのコミットのメッセージの書きかけを片付ける
@@ -19,4 +21,6 @@ export const contributes = [
   panelTabs.item(changesTabKind),
   userViewTabs.item(describeTab("changes", (t) => ({ kind: "changes", worktree: t.worktree ?? null, focus: t.focus ?? null, project_id: t.projectId }))),
   projectViews.item(changesView), projectViews.item(historyView), chatSideAdds.item(changesChatSideAdd), popoutKinds.item(changesPopout), filesGit.item(gitForFiles), projectGit.item(gitForProjects),
+  // リセットで外れたコミットのゴミ箱の行
+  trashKinds.item(resetCommitsTrashKind),
 ];

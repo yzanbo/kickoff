@@ -5,7 +5,8 @@ import type { TrashApi } from "@/features/trash/core/index";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { hasRef } from "@/foundation/core/workplace/reads";
-import { applySnapshot, dropTrashRefs, trashRef } from "./backup";
+import { dropTrashRefs, trashRef } from "@/features/git/core/index";
+import { applySnapshot } from "./backup";
 import type { WorktreeEvents } from "./events";
 import type { WorktreeService } from "./service";
 

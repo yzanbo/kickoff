@@ -9,6 +9,8 @@ import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
 import { gitCompare, gitCompareDiff } from "@/features/git/core/compare";
 import { forcePushPreview } from "@/features/git/core/forcePush";
+import { resetIntoTrash, resetPreview } from "@/features/git/core/resetTrash";
+import type { TrashApi } from "@/features/trash/core/index";
 import { gitContract } from "@shared/git/contract";
 import type { Project } from "@shared/projects/types";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
@@ -71,8 +73,10 @@ const hashParam: Param<string> = { parse: (raw) => raw };
  * 作業場所の Git（ソース管理の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。操作するフォルダは取り決めの workdir: true が ?worktree= から解く。
  * ファイルの一覧・中身は files の routes/files.ts、ワークツリーは worktrees の routes/worktrees.ts
  */
-export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: {
+export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, trash }: {
   remoteGit: RemoteGit;
+  /** リセットで外れたコミットを入れる Kickoff のゴミ箱 */
+  trash: Pick<TrashApi, "addRecord" | "items">;
   projectParam: Param<Project>;
   withRepoLock: GitApi["withRepoLock"];
   autoFetch(dir: string, run: () => Promise<void>): Promise<void>;
@@ -138,13 +142,15 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
       },
     },
     "POST /api/projects/:projectId/git/pull": { query: workdirQuery, run: ({ workdir }) => userAction(workdir, () => pullBranch(workdir, remoteGit)) },
-    // ブランチ・タグの操作（チェックアウト・プッシュ・マージなど）。終わったら状態と、衝突して止まったら衝突したファイルを返す
+    // ブランチ・タグの操作（チェックアウト・プッシュ・マージなど）。終わったら状態と、衝突して止まったら衝突したファイルを返す。
+    // リセットで外れるコミットがあれば、ゴミ箱に入れてその項目も返す
     "POST /api/projects/:projectId/git/branch-action": {
       query: workdirQuery,
       body: branchActionSchema,
-      run: ({ workdir: dir, body }) => withRepoLock(dir, "user", async () => {
-        const { conflicts } = await runBranchAction(dir, body, remoteGit);
-        return { status: await gitStatus(dir), conflicts };
+      run: ({ workdir: dir, body, projectId: project }) => withRepoLock(dir, "user", async () => {
+        const run = () => runBranchAction(dir, body, remoteGit);
+        const { conflicts, trashed } = body.action === "reset" ? await resetIntoTrash(trash, project, dir, body.to, run) : { ...(await run()), trashed: null };
+        return { status: await gitStatus(dir), conflicts, trashed };
       }),
     },
     // マージ・リベースの前の見込み（取り込むものがあるか・早送りで済むか・衝突しそうなファイル）
@@ -154,13 +160,15 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
       query: workdirQuery.extend({ branch: refName, amend: flagOn("0") }),
       run: ({ workdir, query }) => forcePushPreview(workdir, query.branch, query.amend),
     },
+    // リセットの前の見込み（確かめの窓に、どのブランチからもたどれなくなるコミットを添える）
+    "GET /api/projects/:projectId/git/reset-preview": { query: workdirQuery.extend({ to: refName }), run: ({ workdir, query }) => resetPreview(workdir, query.to) },
     // 途中で止まっているマージ・リベースなどを、取りやめる・続ける・飛ばす
     "POST /api/projects/:projectId/git/operation": {
       query: workdirQuery,
       body: z.object({ action: z.enum(["abort", "continue", "skip"]) }),
       run: ({ workdir: dir, body }) => withRepoLock(dir, "user", async () => {
         const { conflicts } = await runOperationAction(dir, body.action);
-        return { status: await gitStatus(dir), conflicts };
+        return { status: await gitStatus(dir), conflicts, trashed: null };
       }),
     },
     // 衝突したファイルを解く（こちらの中身・取り込む側の中身を使う・いまの中身で解決済みにする）

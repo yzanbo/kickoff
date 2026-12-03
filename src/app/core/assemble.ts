@@ -124,7 +124,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const workplaceMove = slot("workplaceMove", () => createWorkplaceMove(k, { chat: chat().api, ai: ai().api, projects: projects().api }));
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
   const files = slot("files", () => createFiles(k, { trash: trash().api, projects: projects().api, chat: chat().api }));
-  const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api }));
+  const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api }));
   const docker = slot("docker", () => createDocker(k, { projects: projects().api, guard: guard().api }, { engine: env.platformParts.dockerEngine, ...env.docker }));
   const worktrees = slot("worktrees", () => createWorktrees(k, { trash: trash().api, projects: projects().api, ai: ai().api, docker: docker().api, chat: chat().api, workplaceMove: workplaceMove().api }));
   const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api }, env.github));

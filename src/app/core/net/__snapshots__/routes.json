@@ -420,6 +420,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/reset-preview",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/status",
     "device": "none"
   },

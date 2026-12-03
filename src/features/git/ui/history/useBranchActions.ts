@@ -14,6 +14,7 @@ import { workdirInput } from "@/foundation/ui/api/workdir";
 import type { BranchMenuItem } from "./branchMenuItems";
 import { BRANCH_ACTION_UI, fileList, type BranchActionContext, type PreparedBranchAction } from "./branchActionUi";
 import { useChats } from "@/features/chat/ui";
+import { showTrashedToast } from "@/features/trash/ui";
 
 /**
  * 履歴の右クリックのブランチ・タグの操作（チェックアウト・プッシュ・マージなど）。確かめ・入力は表 BRANCH_ACTION_UI（perform で引く）、
@@ -39,6 +40,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     filesWarning: () => [...busyWarning(), ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : [])],
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
     forcePushPreview: (branch, amend) => gitApi("GET /api/projects/:projectId/git/force-push-preview", workdirInput(target, { branch, amend })),
+    resetPreview: (to) => gitApi("GET /api/projects/:projectId/git/reset-preview", workdirInput(target, { to })),
   };
 
   /** 衝突して止まったとき: 変更の画面で解くか、取りやめて元に戻すかを選んでもらう */
@@ -66,6 +68,8 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     const result = await gitApi("POST /api/projects/:projectId/git/branch-action", { ...workdirInput(target), body });
     git.applyStatus(result.status);
     log.refresh();
+    // リセットで外れたコミットをゴミ箱に入れた（その場で「元に戻す」と、それを指すブランチを作り直す）
+    if (result.trashed) showTrashedToast(result.trashed.trash_id, result.trashed.label);
     const stopped = result.status.repo ? result.status.operation : null;
     if (result.conflicts.length > 0) {
       if (onConflicts) await onConflicts(result.conflicts);

@@ -14,6 +14,7 @@ import type {
   GitFileAt,
   GitFileExists,
   GitForcePushPreview,
+  GitResetPreview,
   GitLog,
   GitMergePreview,
   GitOperationAction,
@@ -71,6 +72,8 @@ export const gitContract = {
   "GET /api/projects/:projectId/git/merge-preview": route<never, GitMergePreview, WorkdirQuery & { branch: string }>({ workdir: true }),
   /** 強制プッシュの前の見込み（リモートから消えるコミット。amend なら最新のコミットを書き直してからプッシュするとして数える） */
   "GET /api/projects/:projectId/git/force-push-preview": route<never, GitForcePushPreview, WorkdirQuery & { branch: string; amend: boolean }>({ workdir: true }),
+  /** リセットの前の見込み（どのブランチからもたどれなくなるコミット） */
+  "GET /api/projects/:projectId/git/reset-preview": route<never, GitResetPreview, WorkdirQuery & { to: string }>({ workdir: true }),
   /** 途中で止まっているマージ・リベースなどを、取りやめる・続ける・飛ばす */
   "POST /api/projects/:projectId/git/operation": route<{ action: GitOperationAction }, GitBranchActionResult, WorkdirQuery>({ workdir: true }),
   /** 衝突したファイルを解く（こちらの版・取り込む側の版を使う・いまの中身で解決済みにする） */

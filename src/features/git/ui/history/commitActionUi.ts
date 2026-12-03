@@ -1,9 +1,11 @@
 // コミットの操作（チェリーピック・リバート・リセット・ファイルを戻す・メッセージの書き直し）の画面の表。確かめの表 BRANCH_ACTION_UI に広げる
 import type { GitCommit, GitResetMode } from "@shared/git/types";
 import { GIT_RESET_MODE_LABELS, GIT_RESET_MODES } from "@shared/git/labels";
-import { choose, confirm } from "@/foundation/ui/kit/ask";
+import { errorMessage } from "@shared/foundation/errors";
+import { alert, choose, confirm } from "@/foundation/ui/kit/ask";
 import type { BodyOf, BranchActionContext } from "./branchActionUi";
 import { commitListText } from "./commitSelectionModel";
+import { resetLostText } from "./resetModel";
 
 /** リセットの仕方ごとの説明（選ぶダイアログに並べる） */
 const RESET_HELP: Record<GitResetMode, string> = {
@@ -56,13 +58,23 @@ export async function confirmPickMany<K extends keyof typeof PICK_TEXT>(ctx: Bra
   return ok && ({ action: kind, hashes: commits.map((c) => c.hash) } as BodyOf<K>);
 }
 
-/** リセットの仕方を選んでもらう（既定は混合 = 変更を失わない）。ハードでコミットしていない変更があれば、捨てることを確かめ直す */
+/**
+ * リセットの仕方を選んでもらう（既定は混合 = 変更を失わない）。どのブランチからもたどれなくなるコミットがあれば数と件名を添える（どの仕方でも同じ。リセットのあとゴミ箱に残る）。
+ * ハードでコミットしていない変更があれば、捨てることを確かめ直す
+ */
 async function pickReset(ctx: BranchActionContext, to: string, label: string): Promise<BodyOf<"reset"> | null> {
   const head = headLabel(ctx);
+  let lost: string | null;
+  try {
+    lost = resetLostText(await ctx.resetPreview(to));
+  } catch (e) {
+    await alert("見込みを調べられませんでした", errorMessage(e));
+    return null;
+  }
   const picked = await choose<GitResetMode>({
     title: `${head}を「${label}」へリセット`,
     // コミットしていない変更が残るかは仕方で違うので、添えるのは作業中のチャットの注意だけ（ハードは下で確かめ直す）
-    message: [`${head}が指すコミットを「${label}」に動かします。`, ...GIT_RESET_MODES.map((m) => `${GIT_RESET_MODE_LABELS[m]}: ${RESET_HELP[m]}`), ...ctx.busyWarning()].join("\n\n"),
+    message: [`${head}が指すコミットを「${label}」に動かします。`, ...GIT_RESET_MODES.map((m) => `${GIT_RESET_MODE_LABELS[m]}: ${RESET_HELP[m]}`), ...(lost ? [lost] : []), ...ctx.busyWarning()].join("\n\n"),
     choices: GIT_RESET_MODES.map((m) => ({ value: m, label: GIT_RESET_MODE_LABELS[m], primary: m === "mixed", danger: m === "hard" })),
   });
   if (!picked) return null;
@@ -70,7 +82,7 @@ async function pickReset(ctx: BranchActionContext, to: string, label: string): P
   if (mode === "hard" && ctx.dirty) {
     const sure = await confirm({
       title: "コミットしていない変更を捨てます",
-      message: "ハードでリセットすると、コミットしていない変更（ステージしたものも）が消え、元に戻せません。",
+      message: "ハードでリセットすると、コミットしていない変更（ステージしたものも）が消え、元に戻せません（Kickoff のゴミ箱にも残りません）。",
       confirmLabel: "捨ててリセット",
       danger: true,
     });

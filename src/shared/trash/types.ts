@@ -3,9 +3,10 @@
 /**
  * ゴミ箱に入れたものの種類（file = ファイル・フォルダ（ノートも）/ chat = チャット（子チャット・会話記録・添付ごと）/ project = プロジェクト / session = 持ち主のいない会話記録 /
  * worktree = 消したワークツリーの控え（取り込んでいないコミット・途中の変更。戻すと同じ名前でワークツリーを作り直す）/
- * ai_hidden_note = AI に見せないノート・フォルダ（AI に読ませない別の置き場に入れる。一覧の印もこの種類）
+ * ai_hidden_note = AI に見せないノート・フォルダ（AI に読ませない別の置き場に入れる。一覧の印もこの種類）/
+ * reset_commits = 履歴のリセットで外れたコミットの控え（戻すと、そのコミットを指すブランチを作り直す）
  */
-export const TRASH_KINDS = ["file", "chat", "project", "session", "worktree", "ai_hidden_note"] as const;
+export const TRASH_KINDS = ["file", "chat", "project", "session", "worktree", "ai_hidden_note", "reset_commits"] as const;
 export type TrashKind = (typeof TRASH_KINDS)[number];
 
 /** ゴミ箱に入れてから本当に消すまでの日数（AI の rm も画面から消したものも同じ。画面・AI への「3 日」の文はここから作る） */
@@ -29,6 +30,14 @@ export interface WorktreeTrashDetails {
   has_changes_ref: boolean;
 }
 
+/** リセットで外れたコミットの控えの覚え書き（git が書き、戻すときに読む） */
+export interface ResetCommitsTrashDetails {
+  /** リセットしたブランチ（ブランチから外れていたなら null。戻すときに作るブランチの名前の元） */
+  branch: string | null;
+  /** リセットする前の HEAD（控えの参照が指すコミット） */
+  head: string;
+}
+
 /** プロジェクトの覚え書き（choices: ゴミ箱に入れるときに上の機能が聞いた選択。キーと値は聞いた機能が決め、本当に消すときにその機能が読む） */
 export interface ProjectTrashDetails {
   choices?: Record<string, string>;
@@ -43,6 +52,7 @@ export interface TrashDetailsByKind {
   session: FileTrashDetails;
   worktree: WorktreeTrashDetails;
   ai_hidden_note: FileTrashDetails;
+  reset_commits: ResetCommitsTrashDetails;
 }
 export type TrashDetails = TrashDetailsByKind[TrashKind];
 
@@ -84,6 +94,8 @@ export interface TrashRestoreBody {
 /** 元に戻した結果（戻した場所。チャット・プロジェクトは null） */
 export interface TrashRestoreResult {
   path: string | null;
+  /** 戻した知らせに添える文（作り直したブランチの名前など。種類の持ち主が返す。なければ null） */
+  note: string | null;
 }
 
 /** 3 日を待たずにまとめて完全に消す本文（POST /api/trash/purge。画面に出していたものの ID。もうないものは飛ばす） */

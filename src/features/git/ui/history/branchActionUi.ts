@@ -1,5 +1,5 @@
 // ブランチ・タグ・退避・コミットの操作の画面の表: 実行中の名前（失敗の見出しにも）・衝突したときの操作・送る前の確かめと入力
-import type { GitBranchAction, GitForcePushPreview, GitMergePreview, GitOperation, GitRefs } from "@shared/git/types";
+import type { GitBranchAction, GitForcePushPreview, GitMergePreview, GitOperation, GitRefs, GitResetPreview } from "@shared/git/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { alert, confirm, prompt } from "@/foundation/ui/kit/ask";
 import { COMMIT_ACTION_UI } from "./commitActionUi";
@@ -25,6 +25,8 @@ export interface BranchActionContext {
   mergePreview: (branch: string) => Promise<GitMergePreview>;
   /** 強制プッシュの見込み（amend なら最新のコミットを書き直してからとして数える。失敗は投げる） */
   forcePushPreview: (branch: string, amend: boolean) => Promise<GitForcePushPreview>;
+  /** リセットの見込み（どのブランチからもたどれなくなるコミット。失敗は投げる） */
+  resetPreview: (to: string) => Promise<GitResetPreview>;
 }
 
 /** 表の prepare で送るものを作れる操作（ほかは呼ぶ側が確かめて送る） */
