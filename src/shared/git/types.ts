@@ -199,33 +199,32 @@ export type GitBranchAction =
 /** コミットの操作（コアの表は commitActions.ts、画面の確かめの表は commitActionUi.ts。どちらもブランチの操作の表に広げる） */
 export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" | "reword" }>;
 
-/**
- * 強制プッシュの前の見込み（GET /git/force-push-preview）。upstream が null なら追いかけているリモートのブランチがない（ほかも空）。
- * amend を付けると、ブランチの最新のコミットを書き直したあとにプッシュするとして数える
- */
-export interface GitForcePushPreview {
-  /** 追いかけているリモートのブランチ（"origin/main" の形） */
-  upstream: string | null;
-  /** 確かめたときの追いかけ先の位置（強制プッシュの expect に渡す） */
-  upstream_hash: string | null;
-  /** ブランチの最新のコミットが、もう追いかけ先に入っているか（プッシュ済み） */
-  pushed: boolean;
-  /** リモートから消える（どのリモートのブランチからもたどれなくなる）コミットの数 */
+/** 操作で消える（たどれなくなる）コミットの見込み（強制プッシュ・リセットの確かめの窓に添える） */
+export interface GitLostCommits {
+  /** 消えるコミットの数 */
   lost: number;
   /** そのうち新しい方から 10 件 */
   lost_commits: { hash: string; subject: string }[];
 }
 
 /**
+ * 強制プッシュの前の見込み（GET /git/force-push-preview）。upstream が null なら追いかけているリモートのブランチがない（ほかも空）。
+ * 消えるのはリモートから（どのリモートのブランチからもたどれなくなる）コミット。amend を付けると、ブランチの最新のコミットを書き直したあとにプッシュするとして数える
+ */
+export interface GitForcePushPreview extends GitLostCommits {
+  /** 追いかけているリモートのブランチ（"origin/main" の形） */
+  upstream: string | null;
+  /** 確かめたときの追いかけ先の位置（強制プッシュの expect に渡す） */
+  upstream_hash: string | null;
+  /** ブランチの最新のコミットが、もう追いかけ先に入っているか（プッシュ済み） */
+  pushed: boolean;
+}
+
+/**
  * リセットの前の見込み（GET /git/reset-preview）。外れるのは、いまの HEAD からたどれて、リセット先からも、ほかの手元のブランチ・リモートのブランチ・タグからも
  * たどれないコミット（リセットのあとは、どのブランチからもたどれなくなる。Kickoff のゴミ箱に 3 日残す）
  */
-export interface GitResetPreview {
-  /** 外れるコミットの数 */
-  lost: number;
-  /** そのうち新しい方から 10 件 */
-  lost_commits: { hash: string; subject: string }[];
-}
+export type GitResetPreview = GitLostCommits;
 
 /** コミットを含むブランチ・リモートのブランチ・タグの名前（GET /git/commits/:hash/contains） */
 export interface GitCommitContains {

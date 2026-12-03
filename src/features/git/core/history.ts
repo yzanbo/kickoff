@@ -1,7 +1,7 @@
 // 履歴（git log・コミットの詳細と差分・ブランチやタグの一覧）
 import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileAt, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
 import { MAX_PATCH_CHARS } from "@shared/git/labels";
-import { readBlob, toGitDiff } from "./changes";
+import { diffPathArgs, readBlob, toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { isGitHubHost } from "@shared/foundation/codeHost";
@@ -121,9 +121,7 @@ export async function parentsOf(repo: string, hash: string): Promise<string[]> {
 /** コミットでの 1 つのファイルの差分の文（1 つ目の親との差。最初のコミットは空との差）。extra は git diff に足すオプション */
 async function commitFileDiff(repo: string, hash: string, file: string, oldPath: string | undefined, extra: string[] = []): Promise<string> {
   assertCommitHash(hash);
-  await workplaceFiles(repo).inside(file);
-  if (oldPath) await workplaceFiles(repo).inside(oldPath);
-  const paths = oldPath ? ["--", oldPath, file] : ["--", file];
+  const paths = await diffPathArgs(repo, file, oldPath);
   const [parent] = await parentsOf(repo, hash);
   return parent
     ? git(repo).run(["diff", "--no-color", "--no-ext-diff", "--relative", "-M", ...extra, parent, hash, ...paths])

@@ -18,8 +18,10 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { branchName, flagOn, repoPath, workdirQuery } from "@/foundation/core/http/zodParts";
 
 const diffQuerySchema = workdirQuery.extend({ path: repoPath, old: repoPath.optional(), staged: flagOn("0") });
-/** 比べる両端（コミットの番号の形はコアが確かめる。to を省けば作業場所） */
-const compareQuery = workdirQuery.extend({ from: z.string().min(1).max(64), to: z.string().min(1).max(64).optional() });
+/** コミットの番号（短い形も。16 進の形かはコアの assertCommitHash が確かめる） */
+const commitHash = z.string().min(4).max(64);
+/** 比べる両端（to を省けば作業場所） */
+const compareQuery = workdirQuery.extend({ from: commitHash, to: commitHash.optional() });
 
 /** Git の操作をしてから、新しい状態を返す（操作の失敗は 400） */
 async function gitAction(dir: string, action: () => Promise<void>) {
@@ -52,7 +54,7 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_remote_branch"), remote_branch: refName }),
   z.object({ action: z.literal("push_tag"), name: refName }),
   z.object({ action: z.literal("delete_tag"), name: refName, remote: z.boolean() }),
-  z.object({ action: z.literal("force_push"), branch: refName, expect: z.string().min(4).max(64) }),
+  z.object({ action: z.literal("force_push"), branch: refName, expect: commitHash }),
   z.object({ action: z.literal("stash_save"), message: z.string().max(10_000).nullable(), include_untracked: z.boolean() }),
   z.object({ action: z.literal("stash_pop"), ref: stashRef }),
   z.object({ action: z.literal("stash_apply"), ref: stashRef }),
@@ -61,7 +63,7 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("revert"), hashes: commitHashes }),
   z.object({ action: z.literal("reset"), to: refName, mode: z.enum(GIT_RESET_MODES) }),
   z.object({ action: z.literal("restore_files"), ref: refName.nullable(), paths: z.array(repoPath).min(1).max(1000) }),
-  z.object({ action: z.literal("reword"), hash: z.string().min(4).max(64), message: z.string().max(10_000) }),
+  z.object({ action: z.literal("reword"), hash: commitHash, message: z.string().max(10_000) }),
 ]);
 
 /** ステージ・ステージの取り消し・変更を捨てるの本文 */

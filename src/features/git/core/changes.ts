@@ -15,12 +15,20 @@ const MAX_DIFF_CHARS = 400_000;
  * 未追跡のファイルは、空のファイルとの差分（すべて追加）にする。oldPath は名前を変えたときの元のパス
  */
 export async function gitDiff(repo: string, file: string, staged: boolean, oldPath?: string): Promise<GitDiff> {
-  await workplaceFiles(repo).inside(file);
-  if (oldPath) await workplaceFiles(repo).inside(oldPath);
-  const paths = oldPath ? ["--", oldPath, file] : ["--", file];
+  const paths = await diffPathArgs(repo, file, oldPath);
   const base = ["diff", "--no-color", "--no-ext-diff", "--relative", "-M"];
   const diff = await git(repo).run(staged ? [...base, "--cached", ...paths] : [...base, ...paths]);
   return toGitDiff(!staged && !diff ? await untrackedDiff(repo, file) : diff);
+}
+
+/**
+ * git diff に渡す 1 つのファイルのパス（「--」のあと。oldPath は名前を変えたときの元のパスで、両方渡すと -M が名前の変更として 1 つの差分にする）。
+ * どちらも作業場所の外なら断る（変更・コミット・比べるの差分で共通）
+ */
+export async function diffPathArgs(repo: string, file: string, oldPath?: string): Promise<string[]> {
+  await workplaceFiles(repo).inside(file);
+  if (oldPath) await workplaceFiles(repo).inside(oldPath);
+  return oldPath ? ["--", oldPath, file] : ["--", file];
 }
 
 /** 未追跡のファイルなら空のファイルとの差分（すべて追加）、そうでなければ空（git diff は未追跡のファイルを出さないため） */
