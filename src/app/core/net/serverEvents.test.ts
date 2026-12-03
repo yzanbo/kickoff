@@ -32,6 +32,8 @@ const SSE_TYPES = {
   notes: true,
   worktrees_changed: true,
   worktree_prs: true,
+  worktree_cleanup: true,
+  worktree_restore_progress: true,
   chat_image_hosts: true,
   note_image_hosts: true,
   db_connections: true,

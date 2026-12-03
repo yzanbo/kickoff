@@ -44,7 +44,8 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn }
     /**
      * ワークツリーを消す（down_volumes: Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも docker compose down -v で消す。
      * drop_db_connections: 消さなければ、どのワークツリーのものかだけ外す）。ポートの帯は空ける。中身は AI の finish_worktree と同じ WorktreeRemover
-     * （失うものは Kickoff のゴミ箱に 3 日残る控えに入れてから消す。そこで作業していたチャットは本体に戻してお知らせを残す）。残ったワークツリーの一覧を返す
+     * （失うものは Kickoff のゴミ箱に 3 日残る控えに入れてから消す。そこで作業していたチャットは本体に戻してお知らせを残す）。すぐの段で、残ったワークツリーの一覧と
+     * 裏で続ける後片付けの ID を返す（pull_main: 本体を最新にするのも後片付けで。window_id は後片付けの知らせにそのまま載せる）
      */
     "POST /api/projects/:projectId/git/worktrees/remove": {
       body: z.object({
@@ -53,17 +54,21 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn }
         delete_branch: z.boolean().default(false),
         down_volumes: z.boolean().default(false),
         drop_db_connections: z.boolean().default(false),
+        pull_main: z.boolean().default(false),
+        window_id: z.string().min(1).max(100).nullable().default(null),
       }),
       run: async ({ projectId: project, body }) => {
-        const { worktrees } = await remover.remove(project, body.path, {
+        const { worktrees, cleanupId } = await remover.remove(project, body.path, {
           force: body.force,
           deleteBranch: body.delete_branch,
           downVolumes: body.down_volumes,
           dropDbConnections: body.drop_db_connections,
           deleteMergedRemote: false,
+          pullMain: body.pull_main,
           byChatId: null,
+          windowId: body.window_id,
         });
-        return service.present(project.id, worktrees);
+        return { worktrees: service.present(project.id, worktrees), cleanup_id: cleanupId };
       },
     },
   });

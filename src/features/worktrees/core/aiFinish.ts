@@ -9,8 +9,11 @@ import { findNamedWorktree, worktreeNames } from "./inspect";
 import type { FinishOptions, WorktreeRemover } from "./remove";
 import { plannedText } from "./report";
 
-/** AI の後始末の消し方（消し方は 1 つ。失うものは控えに入れて消す。Docker のデータも・取り込み済みならリモートのブランチも） */
-const AI_FINISH: Omit<FinishOptions, "byChatId"> = { force: true, deleteBranch: true, downVolumes: true, dropDbConnections: false, deleteMergedRemote: true };
+/**
+ * AI の後始末の消し方（消し方は 1 つ。失うものは控えに入れて消す。Docker のデータも・取り込み済みならリモートのブランチも）。
+ * 頼んだ窓はないので、後片付けの知らせはメインのウィンドウに出す（windowId: null）
+ */
+const AI_FINISH: Omit<FinishOptions, "byChatId"> = { force: true, deleteBranch: true, downVolumes: true, dropDbConnections: false, deleteMergedRemote: true, pullMain: false, windowId: null };
 
 export interface AiWorktreeFinishDeps {
   store: Pick<ChatStoreDeps, "projects" | "chats" | "events">;
@@ -52,6 +55,8 @@ export class AiWorktreeFinish {
     }
     if (!named) throw new Error(`消すワークツリー（worktree: ブランチの名前かフォルダ）を指してください。いまあるワークツリー: ${worktreeNames(list)}`);
     if (named.main) throw new Error("本体のフォルダは消せません");
+    // 下の Conflict は作業中のチャットの断りなので、重ねて消す頼みは先に見分ける
+    if (remover.removing(named.path)) throw new Error("このワークツリーはいま消している途中です（ほかの窓などから消しています）。もう一度頼む必要はありません");
     try {
       const result = await remover.remove(project, named.path, { ...AI_FINISH, byChatId: chatId });
       store.events.add(chatId, { type: "notice", message: result.text });

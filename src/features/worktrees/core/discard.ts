@@ -84,9 +84,9 @@ export async function discardWorktree(trashBin: TrashApi, plan: DiscardPlan): Pr
 
 /**
  * ゴミ箱の件のフォルダと git の管理フォルダを元の場所へ移す（管理フォルダ → フォルダの順。フォルダを移せなければ管理フォルダもゴミ箱へ戻して投げる）。
- * 同じディスクなら名前の変更、違うディスク（外付けへ戻す）なら写す。元の場所が空いているかは呼ぶ側が確かめる
+ * 同じディスクなら名前の変更、違うディスク（外付けへ戻す）なら写す（onProgress でフォルダを写した割合 0〜1 を知らせる）。元の場所が空いているかは呼ぶ側が確かめる
  */
-export async function putBack(trashBin: TrashApi, item: StoredTrashItem): Promise<void> {
+export async function putBack(trashBin: TrashApi, item: StoredTrashItem, onProgress?: (ratio: number) => void): Promise<void> {
   const stored = await trashBin.storedOf(item);
   const [admin] = stored.companions;
   if (!stored.item || !item.origin || !admin) throw new NotFound("ゴミ箱の中にワークツリーのフォルダが見つかりません");
@@ -94,7 +94,7 @@ export async function putBack(trashBin: TrashApi, item: StoredTrashItem): Promis
   await movePath(admin.stored, admin.origin);
   try {
     await fs.mkdir(path.dirname(item.origin), { recursive: true });
-    await movePath(stored.item, item.origin);
+    await movePath(stored.item, item.origin, onProgress ? { onProgress: (copied, total) => onProgress(total > 0 ? copied / total : 1) } : {});
   } catch (e) {
     await movePath(admin.origin, admin.stored).catch(() => {});
     throw e;

@@ -4,20 +4,27 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Project } from "@shared/projects/types";
 import type { WorktreeTrashDetails } from "@shared/trash/types";
+import type { WorktreeRestoreProgress } from "@shared/worktrees/cleanup";
 import type { StoredTrashItem, TrashApi } from "@/features/trash/core/index";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { hasRef } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { applySnapshot, dropTrashRefs, trashRef } from "./backup";
+import type { WorktreeCleanups } from "./cleanup";
 import { putBack } from "./discard";
 import type { WorktreeEvents } from "./events";
 import type { WorktreeService } from "./service";
+import { partialCopyOf } from "./trashCopy";
 
 interface WorktreeTrashDeps {
   projects: { get(id: number): Project | undefined };
   create: WorktreeService["create"];
   events: Pick<WorktreeEvents, "changed">;
+  /** 外付けから Mac 内のゴミ箱へ写している途中か（写し終える前に戻す・消すと写しかけが残るので断る） */
+  cleanups: Pick<WorktreeCleanups, "copying">;
+  /** 外付けへ写し直している割合を知らせる */
+  publish(event: { type: "worktree_restore_progress" } & WorktreeRestoreProgress): void;
 }
 
 const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
@@ -35,7 +42,7 @@ async function recreateBranch(repo: string, item: StoredTrashItem, details: Work
  * フォルダごと入れた件を戻す: 元の場所・git の管理フォルダの名前・ブランチが空いているかを確かめ（埋まっていれば何も変えずに 409）、
  * ブランチを消していたら作り直してから、管理フォルダとフォルダを元の場所へ移す（索引・無視しているファイルまで消す前と同じになる）
  */
-async function restoreFolder(trashBin: TrashApi, repo: string, item: StoredTrashItem, details: WorktreeTrashDetails): Promise<void> {
+async function restoreFolder(trashBin: TrashApi, repo: string, item: StoredTrashItem, details: WorktreeTrashDetails, onProgress: (ratio: number) => void): Promise<void> {
   const stored = await trashBin.storedOf(item);
   const [admin] = stored.companions;
   if (!item.origin || !stored.item || !admin) throw new NotFound("ゴミ箱の中にワークツリーのフォルダが見つかりません");
@@ -46,7 +53,7 @@ async function restoreFolder(trashBin: TrashApi, repo: string, item: StoredTrash
   if (holder) throw new Conflict(`ブランチ ${branch} を別の作業場所（${holder.root}）が取り出しています`);
   const created = branch ? await recreateBranch(repo, item, { ...details, branch }) : false;
   try {
-    await putBack(trashBin, item);
+    await putBack(trashBin, item, onProgress);
   } catch (e) {
     if (created) await git(repo).maybe(["branch", "-D", branch!]);
     throw e;
@@ -61,6 +68,9 @@ async function restoreFolder(trashBin: TrashApi, repo: string, item: StoredTrash
  */
 export function registerWorktreeTrash(trashBin: TrashApi, deps: WorktreeTrashDeps): void {
   const projectOf = (projectId: number | null) => (projectId !== null ? deps.projects.get(projectId) : undefined);
+  const notCopying = (item: StoredTrashItem) => {
+    if (deps.cleanups.copying(item.id)) throw new Conflict("このワークツリーはいまゴミ箱へ移している途中です。移し終えてから、もう一度試してください");
+  };
   trashBin.registerKind({
     kind: "worktree",
     ownsFiles: true,
@@ -70,7 +80,16 @@ export function registerWorktreeTrash(trashBin: TrashApi, deps: WorktreeTrashDep
       if (!project) throw new NotFound("ワークツリーのプロジェクトが見つかりません");
       const repo = project.repo_path;
       if (details.has_folder) {
-        await restoreFolder(trashBin, repo, item, details);
+        notCopying(item);
+        // 1% 刻みに間引く（外付けへ写し直すとファイルごとに呼ばれる）
+        let shown = -1;
+        const progress = (ratio: number) => {
+          const percent = Math.floor(ratio * 100);
+          if (percent === shown || !item.origin) return;
+          shown = percent;
+          deps.publish({ type: "worktree_restore_progress", trash_id: item.id, project_id: project.id, path: item.origin, progress: percent / 100 });
+        };
+        await restoreFolder(trashBin, repo, item, details, progress);
         await dropTrashRefs(repo, item.id);
         await deps.events.changed();
         return;
@@ -82,10 +101,12 @@ export function registerWorktreeTrash(trashBin: TrashApi, deps: WorktreeTrashDep
       await dropTrashRefs(repo, item.id);
       await deps.events.changed();
     },
-    // 3 日たったら控えの参照を消す
+    // 3 日たったら控えの参照と、打ち切った写しの残りを消す
     purge: async (item) => {
+      notCopying(item);
       const project = projectOf(item.project_id);
       if (project) await dropTrashRefs(project.repo_path, item.id);
+      await fs.rm(partialCopyOf(trashBin, item.id), { recursive: true, force: true });
     },
   });
 }

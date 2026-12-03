@@ -125,8 +125,9 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   const main = await mainChat(ctx);
   const text = await worktreeFinisher.finishFromChat(main, "feat/gh");
   assert.match(text, /取り込み済み（GitHub の PR #12）/);
-  assert.match(text, /リモートのブランチ（origin\/feat\/gh）も消しました/);
-  assert.equal(execFileSync("git", ["ls-remote", "--heads", remote, "feat/gh"]).toString().trim(), "");
+  // リモートのブランチは後片付けで裏で消す（AI の答えには結果を入れない）
+  assert.match(text, /リモートのブランチ（origin\/feat\/gh）も裏で消します/);
+  await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/gh"]).toString().trim() === "");
   assert.deepEqual(store.trash.list(project.id).map((item) => item.label), ["ワークツリー feat/gh"]);
 
   // PR のあとに手元でコミットを足していたら取り込み済みにしない（控えに入れ、リモートのブランチは残す）
@@ -154,8 +155,8 @@ test("AI の後始末: リモートの名前に / があっても、追いかけ
   gitIn(wt)("push", "-q", "-u", "my/fork", "feat/slash");
   prFake.merged["feat/slash"] = { number: 14, url: "u", head_sha: gitIn(wt)("rev-parse", "HEAD").trim() };
   const text = await worktreeFinisher.finishFromChat(await mainChat(ctx), "feat/slash");
-  assert.match(text, /リモートのブランチ（my\/fork\/feat\/slash）も消しました/);
-  assert.equal(execFileSync("git", ["ls-remote", "--heads", remote, "feat/slash"]).toString().trim(), "");
+  assert.match(text, /リモートのブランチ（my\/fork\/feat\/slash）も裏で消します/);
+  await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/slash"]).toString().trim() === "");
 });
 
 test("AI の後始末（ワークツリー自身のチャットから）: 予約して作業の終わりに消し、送信待ちは止めておく。ほかのワークツリーのチャットからは消せない", async () => {

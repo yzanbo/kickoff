@@ -15,14 +15,13 @@ test("finishedText: 取り込み済みで失うものがなければ、どこで
   assert.equal(finishedText({ ...base, merged: { via: "local", into: "main" } }), "取り込み済み（ローカル（main））のワークツリー（ブランチ feat-x）を片付けました。");
 });
 
-test("finishedText: 失うものがあれば、控えに入れたこととゴミ箱から戻せることをはっきり書く。Docker・リモート・チャットも", () => {
-  const text = finishedText({ ...base, unmerged: 2, changes: 3, trashId: "t", docker: "removed", remote: { name: "origin/feat-x", error: null }, chats: 1 });
+test("finishedText: 失うものがあれば、控えに入れたこととゴミ箱から戻せることをはっきり書く。裏で続ける Docker・リモートと、チャットも", () => {
+  const text = finishedText({ ...base, unmerged: 2, changes: 3, trashId: "t", docker: "removed", remote: "origin/feat-x", chats: 1 });
   assert.match(text, /取り込んでいないコミット 2 個・変更 3 ファイルを控えに入れて消しました。3 日間はゴミ箱から戻せます。/);
-  assert.match(text, /Docker のコンテナとデータ（ボリューム）も消しました（戻せません）/);
-  assert.match(text, /リモートのブランチ（origin\/feat-x）も消しました/);
+  assert.match(text, /Docker のコンテナとデータ（ボリューム）も裏で消します（戻せません）/);
+  assert.match(text, /リモートのブランチ（origin\/feat-x）も裏で消します/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);
   assert.match(finishedText({ ...base, docker: "kept_shared" }), /共有しているので、Docker のデータは消さずに残しました/);
-  assert.match(finishedText({ ...base, remote: { name: "origin/feat-x", error: "権限がありません" } }), /消せませんでした（権限がありません）/);
 });
 
 test("plannedText: 予約したときの確かめの文", () => {

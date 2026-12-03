@@ -1,0 +1,41 @@
+// 外付けのディスクのワークツリー: すぐの段で隣の隠しフォルダ（.kickoff-trash）へ移した件を、後片付けで Mac 内のゴミ箱へ写す。
+// 写し終えるまでは覚え書きの place が隠しフォルダを指したまま（戻す・消すはそちらを見る）なので、途中で止まっても中身は失わない
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { WorktreeTrashDetails } from "@shared/trash/types";
+import type { TrashApi } from "@/features/trash/core/index";
+import { copyTree } from "@/foundation/core/files/copyTree";
+
+/** 写している途中の入れ物の名前の後ろ（ゴミ箱の ID の形でなくなるので、ゴミ箱の取り込みが拾わない） */
+const PARTIAL_SUFFIX = ".copying";
+
+/** 写している途中の入れ物（ゴミ箱の件を本当に消すときに、打ち切った写しの残りも消す） */
+export const partialCopyOf = (trashBin: TrashApi, id: string) => path.join(trashBin.dirOf("worktree"), `${id}${PARTIAL_SUFFIX}`);
+
+/** まだ外付けの隠しフォルダにある件か */
+export const awaitingCopy = (details: WorktreeTrashDetails) => Boolean(details.has_folder && details.place);
+
+/**
+ * ゴミ箱の件を外付けの隠しフォルダから Mac 内のゴミ箱へ写す: 途中の入れ物へ写し → 名前を変えて置き場へ → 覚え書きの place を外す → 隠しフォルダの分を消す。
+ * 前に打ち切った写しの残り（途中の入れ物・名前を変えたが覚え書きを書き換える前のもの）は、隠しフォルダにある元から写し直す。
+ * もう無い件（戻した・消した）・もう写した件は何もしない
+ */
+export async function copyIntoTrash(trashBin: TrashApi, id: string, progress: (ratio: number) => void): Promise<void> {
+  const item = trashBin.items.get(id);
+  if (!item || item.kind !== "worktree") return;
+  const details = item.details as WorktreeTrashDetails;
+  const from = details.place;
+  if (!awaitingCopy(details) || !from) return;
+  const source = path.join(from, id);
+  const dest = path.join(trashBin.dirOf("worktree"), id);
+  const partial = partialCopyOf(trashBin, id);
+  await fs.mkdir(path.dirname(dest), { recursive: true });
+  await fs.rm(partial, { recursive: true, force: true });
+  await fs.rm(dest, { recursive: true, force: true });
+  await copyTree(source, partial, (copied, total) => progress(total > 0 ? copied / total : 1));
+  await fs.rename(partial, dest);
+  trashBin.items.setDetails(id, { ...details, place: null });
+  // 写し終えたあとの消し残しは中身を失わないので、失敗しても後片付けは済んだことにする
+  await fs.rm(source, { recursive: true, force: true }).catch(() => {});
+  await fs.rmdir(from).catch(() => {});
+}

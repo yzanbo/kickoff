@@ -30,7 +30,8 @@ test("消すと、フォルダと git の管理フォルダがゴミ箱の 1 件
   gitIn(wt.root)("add", "a.txt");
   const res = await remove(ctx, wt.path, { force: true, delete_branch: true });
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body.map((w) => w.main), [true]);
+  assert.deepEqual(res.body.worktrees.map((w) => w.main), [true]);
+  assert.equal(res.body.cleanup_id, null, "後片付けがなければ始めない");
   assert.equal(fs.existsSync(wt.root), false);
   assert.equal(fs.existsSync(admin), false);
   assert.doesNotMatch(worktreeList(repo), /feat\/t/);

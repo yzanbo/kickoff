@@ -247,20 +247,20 @@ export class WorktreeEnvService {
     });
   }
 
-  /**
-   * ワークツリーを消すとき: downVolumes なら、Kickoff が割り当てた組を docker compose down -v で消す（コンテナとデータ）。そのあと帯を空ける。
-   * 消せなかった組の文を返す
-   */
-  async release(worktreePath: string, { downVolumes }: { downVolumes: boolean }): Promise<string[]> {
+  /** ワークツリーを消すとき（すぐの段）: 実行環境を消して帯を空け、Kickoff が割り当てた組の名前を返す（コンテナとデータを消すのは後片付けの downCompose） */
+  release(worktreePath: string): string[] {
     const env = this.store.worktreeEnvs.get(worktreePath);
     if (!env) return [];
-    const failed: string[] = [];
-    if (downVolumes) {
-      for (const { name } of env.compose_names) {
-        await this.docker.compose.down(name, { volumes: true, cwd: "/" }).catch((e: unknown) => failed.push(`${name}: ${errorMessage(e)}`));
-      }
-    }
     this.store.worktreeEnvs.remove(worktreePath);
+    return env.compose_names.map((c) => c.name);
+  }
+
+  /** 組を docker compose down -v で消す（コンテナとデータ。組の名前で消すのでフォルダがなくてよい）。消せなかった組の文を返す */
+  async downCompose(names: readonly string[]): Promise<string[]> {
+    const failed: string[] = [];
+    for (const name of names) {
+      await this.docker.compose.down(name, { volumes: true, cwd: "/" }).catch((e: unknown) => failed.push(`${name}: ${errorMessage(e)}`));
+    }
     return failed;
   }
 

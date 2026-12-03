@@ -84,14 +84,15 @@ test("ワークツリーを作ると、空いている帯を割り当てて .env
   assert.deepEqual(s.worktreeEnvs.envFor(s.project.repo_path), {});
 });
 
-test("消すとき: 選ばれたら組の名前で docker compose down -v を流し、帯を空ける", async () => {
+test("消すとき: 帯はすぐ空け、選ばれたら組の名前で docker compose down -v を後片付けで流す", async () => {
   const s = setup({ features: ["worktrees", "database"] });
   withRepo(s);
   const wt = await create(s, "feat/x");
   const removed = await s.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: s.project.id }, body: { path: wt.path, down_volumes: true } });
   assert.equal(removed.status, 200);
-  assert.ok(s.dockerFake.calls().some((c) => c.args.join(" ") === "compose -p myapp-feat-x down -v --remove-orphans"));
   assert.equal(s.store.worktreeEnvs.get(wt.path), undefined);
+  assert.notEqual(removed.body.cleanup_id, null);
+  await until(() => s.dockerFake.calls().some((c) => c.args.join(" ") === "compose -p myapp-feat-x down -v --remove-orphans"));
   // 空いた帯をまた使う
   assert.equal((await create(s, "feat/z")).env?.band, 20100);
   // 選ばなければ流さない

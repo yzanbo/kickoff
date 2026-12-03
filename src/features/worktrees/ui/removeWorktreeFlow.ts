@@ -1,10 +1,9 @@
 // ワークツリーを消す流れ（画面から消す所はどれもここを通る: 消す確認・WorktreeBar の「片付ける」・PR の知らせ・マージのあとの片付け）
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { errorMessage } from "@shared/foundation/errors";
+import type { WorktreeCleanupEvent } from "@shared/worktrees/cleanup";
 import { worktreesApi } from "@/features/worktrees/ui/api/worktrees";
-import { gitApi } from "@/features/git/ui";
-import { workdirInput } from "@/foundation/ui/api/workdir";
+import { onServerEvent } from "@/foundation/ui/api/events";
 import { choose, confirm } from "@/foundation/ui/kit/ask";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { worktreeEnvOf } from "./envStore";
@@ -30,24 +29,39 @@ export interface RemoveWorktreeOptions {
   deleteBranch: boolean;
   downVolumes: boolean;
   dropDbConnections: boolean;
-  /** 消したあと本体を最新にする（PR がマージされたあとの片付け） */
+  /** 消したあと本体を最新にする（PR がマージされたあとの片付け。コアの後片付けで） */
   pullMain: boolean;
 }
 
+/** そのワークツリーの後片付けが済む・失敗するのを待つ（消すのを頼む前に聞き始める。重ねて消す頼みはコアが断るので、フォルダで見分けられる） */
+function cleanupEnd(projectId: number, path: string): { done: Promise<WorktreeCleanupEvent>; stop: () => void } {
+  let stop = () => {};
+  const done = new Promise<WorktreeCleanupEvent>((resolve) => {
+    stop = onServerEvent("worktree_cleanup", (e) => {
+      if (e.project_id !== projectId || e.path !== path || (e.state !== "done" && e.state !== "failed")) return;
+      stop();
+      resolve(e);
+    });
+  });
+  return { done, stop };
+}
+
 /**
- * ワークツリーを消し、作業場所の一覧を入れ直す。pullMain なら本体を最新にする（できなければ pullError に理由。消すのは済んでいる）。
+ * ワークツリーを消し、作業場所の一覧を入れ直す。pullMain なら本体を最新にするのをコアの後片付けに頼み、済むまで待つ（できなければ pullError に理由。消すのは済んでいる）。
  * 消すのに失敗したら投げる
  */
-export async function removeWorktreeAndRefresh(
-  projectId: number,
-  path: string,
-  { pullMain, ...opts }: RemoveWorktreeOptions,
-): Promise<{ list: GitWorktree[]; pullError: string | null }> {
-  const list = await worktreesApi.removeWorktree(projectId, path, opts);
-  worktreesStore.set(projectId, list);
-  worktreesStore.invalidate(projectId);
-  const pullError = pullMain ? await gitApi("POST /api/projects/:projectId/git/pull", workdirInput(projectId)).then(() => null, (e: unknown) => errorMessage(e)) : null;
-  return { list, pullError };
+export async function removeWorktreeAndRefresh(projectId: number, path: string, opts: RemoveWorktreeOptions): Promise<{ list: GitWorktree[]; pullError: string | null }> {
+  const end = opts.pullMain ? cleanupEnd(projectId, path) : null;
+  try {
+    const { worktrees: list, cleanup_id } = await worktreesApi.removeWorktree(projectId, path, opts);
+    worktreesStore.set(projectId, list);
+    worktreesStore.invalidate(projectId);
+    const finished = end && cleanup_id !== null ? await end.done : null;
+    const pullError = finished?.state === "failed" ? (finished.errors.find((e) => e.step === "pull")?.message ?? null) : null;
+    return { list, pullError };
+  } finally {
+    end?.stop();
+  }
 }
 
 /**
