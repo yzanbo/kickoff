@@ -32,15 +32,16 @@ export function IconCropDialog({ project, initial, onClose }: { project: Project
   const [crop, setCrop] = useState(() => restoredCrop(initial.crop, initial.source.size));
   const [busy, setBusy] = useState(false);
   const drag = useRef<{ x: number; y: number } | null>(null);
-  const picker = useIconFilePicker((file) =>
-    readIconSource(file).then(
+  const { inputRef, open } = useIconFilePicker();
+  // 別の画像に替える（範囲は初めからに戻す）
+  const replace = (file: File) =>
+    void readIconSource(file).then(
       (next) => {
         setSource(next);
         setCrop(restoredCrop(null, next.size));
       },
       (e: unknown) => alert("画像を読み込めませんでした", errorMessage(e)),
-    ),
-  );
+    );
 
   const save = async () => {
     setBusy(true);
@@ -64,7 +65,7 @@ export function IconCropDialog({ project, initial, onClose }: { project: Project
       onSubmit={() => void save()}
       actions={
         <DialogActions submit={{ label: "保存", busyLabel: "保存しています…", busy }}>
-          <button type="button" className="btn icon-crop-other" onClick={picker.open}>
+          <button type="button" className="btn icon-crop-other" onClick={open}>
             別の画像を選ぶ…
           </button>
           <button type="button" className="btn" onClick={onClose}>
@@ -73,7 +74,7 @@ export function IconCropDialog({ project, initial, onClose }: { project: Project
         </DialogActions>
       }
     >
-      <IconFileInput picker={picker} />
+      <IconFileInput inputRef={inputRef} onFile={replace} />
       <div className="icon-crop-body">
         <div
           className="icon-crop-stage"

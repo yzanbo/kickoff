@@ -27,7 +27,7 @@ export function useIconImage(project: Project) {
       (e: unknown) => alert("画像を読み込めませんでした", errorMessage(e)),
     );
   };
-  const picker = useIconFilePicker(take);
+  const { inputRef, open } = useIconFilePicker();
   const recrop = () =>
     loadSavedIcon(project).then(setCropping, (e: unknown) => alert("保存した画像を読み込めませんでした", errorMessage(e)));
   const remove = () =>
@@ -36,10 +36,10 @@ export function useIconImage(project: Project) {
     );
   const elements = (
     <>
-      <IconFileInput picker={picker} />
+      <IconFileInput inputRef={inputRef} onFile={take} />
       {/* 窓は body に置く（編集のダイアログの中のフォームに、窓のフォームを入れ子にしない） */}
       {cropping && createPortal(<IconCropDialog project={project} initial={cropping} onClose={() => setCropping(null)} />, document.body)}
     </>
   );
-  return { take, pick: picker.open, recrop, remove, elements };
+  return { take, pick: open, recrop, remove, elements };
 }
