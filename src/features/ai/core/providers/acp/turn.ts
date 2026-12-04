@@ -73,13 +73,19 @@ export async function openAgent(
   const refuse = async (method: string) => {
     throw new Error(`Kickoff は ${method} に答えません`);
   };
-  const rpc = new StdioRpc(proc, opts.onNotification ?? (() => {}), opts.onServerRequest ?? refuse, opts.onClosed, { label: deps.spec.label, provider: deps.spec.id, jsonrpc: true });
+  // 起動の途中の失敗で止めるのはこちら（止めた知らせを流すと、呼ぶ側が「止めました」を理由にして、投げた失敗の理由を隠す）
+  let failedToOpen = false;
+  const onClosed = (reason: string) => {
+    if (!failedToOpen) opts.onClosed?.(reason);
+  };
+  const rpc = new StdioRpc(proc, opts.onNotification ?? (() => {}), opts.onServerRequest ?? refuse, onClosed, { label: deps.spec.label, provider: deps.spec.id, jsonrpc: true });
   try {
     const init = await rpc.request<InitializeResponse>("initialize", { protocolVersion: ACP_PROTOCOL_VERSION, clientCapabilities: CLIENT_CAPABILITIES, clientInfo: CLIENT_INFO });
     const method = deps.spec.authMethod(opts.params);
     if (method && (init.authMethods ?? []).some((m) => m.id === method)) await rpc.request("authenticate", { methodId: method });
     return { rpc, init };
   } catch (e) {
+    failedToOpen = true;
     rpc.close();
     throw e;
   }

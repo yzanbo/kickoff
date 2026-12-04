@@ -212,6 +212,16 @@ test("起動の途中（initialize の答えを待つ間）に止めると、指
   assert.ok(!agent.requests.some((r) => r.method === "session/prompt"));
 });
 
+test("起動の途中の失敗（認証で断られたなど）は、その理由を返す（こちらが止めた知らせで隠さない）", async () => {
+  const agent = fakeAcpAgent({}, [{ id: "cursor_login", name: "Cursor" }]);
+  agent.handle("authenticate", () => Promise.reject(new Error("invalid api key")));
+  const result = await cursorProvider({ spawn: agent.spawn }).run(params(), recorder().cb, new AbortController().signal);
+  assert.equal(result.status, "failed");
+  assert.equal(result.error, "invalid api key");
+  assert.equal(agent.killed, 1);
+  assert.ok(!agent.requests.some((r) => r.method === "session/new"));
+});
+
 test("Cursor の API キー: CURSOR_API_KEY で渡し（引数には載せない）、Cursor の質問（cursor/ask_question）は質問カードに写して選んだ ID を返す", async () => {
   const agent = fakeAcpAgent({}, [{ id: "cursor_login", name: "Cursor" }]);
   let reply: any;
