@@ -1,4 +1,4 @@
-// サブエージェントの取り出し口（チャットの店の記録・途中経過・作業中の様子から作る）
+// サブエージェントのセレクター（チャットの店の記録・途中経過・作業中の様子から作る）
 import { useMemo } from "react";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { SubagentInfo, BackgroundState } from "@shared/ai/turnEvents";

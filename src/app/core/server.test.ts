@@ -221,7 +221,7 @@ test("別のページ（Origin が本体と違う）からの書き換える頼�
   assert.equal((await app.request("http://127.0.0.1:4318/api/status", { headers: { ...AUTH, origin: "http://127.0.0.1:3000" } })).status, 200);
 });
 
-test("JSON の口は、本文があれば content-type が application/json でないと 400（別のページの text/plain の POST で呼ばせない）", async () => {
+test("JSON のルートは、本文があれば content-type が application/json でないと 400（別のページの text/plain の POST で呼ばせない）", async () => {
   const { app } = setup();
   const res = await app.request("/api/settings", { method: "PUT", headers: { ...AUTH, "content-type": "text/plain" }, body: "{}" });
   assert.equal(res.status, 400);

@@ -1,4 +1,4 @@
-// 音声入力の API の呼び手（取り決めは @shared/voice/contract.ts。コアの受け口は core/routes/voice.ts）
+// 音声入力の API の呼び手（取り決めは @shared/voice/contract.ts。コアのルートは core/routes/voice.ts）
 import { voiceContract } from "@shared/voice/contract";
 import { client } from "@/foundation/ui/api/client";
 

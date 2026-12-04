@@ -11,7 +11,7 @@ export const macosDockerStarterOf: DockerEngineStarters["starterOf"] = (context)
   return null;
 };
 
-/** アプリを開く口（openApp）から、macOS の Docker のエンジンの起こし方を作る */
+/** アプリを開く関数（openApp）から、macOS の Docker のエンジンの起こし方を作る */
 export function macosDockerEngine(openApp: (name: string) => Promise<void>): DockerEngineStarters {
   return {
     starterOf: macosDockerStarterOf,

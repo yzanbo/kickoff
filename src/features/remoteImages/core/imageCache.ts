@@ -13,7 +13,7 @@ const MAX_REDIRECTS = 3;
 /** 覚えるときの名前（URL の SHA-256。URL には何が入っているか分からないので、そのままファイル名にしない） */
 export const keyOf = (url: string) => createHash("sha256").update(url).digest("hex");
 
-/** 外の画像を取る本物の口（1 枚の上限・時間・転送の回数を決めたもの） */
+/** 外の画像を取る本物の関数（1 枚の上限・時間・転送の回数を決めたもの） */
 export const defaultImageFetcher: ImageFetcher = (url) => fetchRemoteImage(url, { maxBytes: REMOTE_IMAGE_MAX_BYTES, timeoutMs: FETCH_TIMEOUT_MS, maxRedirects: MAX_REDIRECTS });
 
 /** 覚え書きの 1 行（scope は範囲の ID） */

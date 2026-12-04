@@ -1,4 +1,4 @@
-// ポートを使っているプロセスの受け口（取り決め @shared/ports/contract.ts。端末には開かない）
+// ポートを使っているプロセスのルート（取り決め @shared/ports/contract.ts。端末には開かない）
 import { z } from "zod";
 import { portsContract } from "@shared/ports/contract";
 import type { PortStopBody } from "@shared/ports/types";

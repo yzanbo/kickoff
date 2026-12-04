@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
 
-test("ゴミ箱の店: 消したチャットの名前は登録した口で引き、もうないチャットは消したチャットも null（前の FK の ON DELETE SET NULL と同じ見え方）", () => {
+test("ゴミ箱の店: 消したチャットの名前は登録した関数で引き、もうないチャットは消したチャットも null（前の FK の ON DELETE SET NULL と同じ見え方）", () => {
   const store = testStore();
   const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
   const chat = store.chats.create({ project_id: project.id, title: "掃除", provider: "claude", status: "completed" });

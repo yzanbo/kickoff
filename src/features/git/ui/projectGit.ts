@@ -1,4 +1,4 @@
-// projects の口 projectGit の実装（プロジェクトの設定の「git の管理を始める…」の出し分け）
+// projects の登録先 projectGit の実装（プロジェクトの設定の「git の管理を始める…」の出し分け）
 import type { ProjectGit } from "@/features/projects/ui";
 import type { WorkplaceRef } from "@/foundation/ui/workplace/workplace";
 import { useGitStatus } from "./useGitStatus";

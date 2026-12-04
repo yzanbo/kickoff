@@ -8,7 +8,7 @@
  * @property {Record<string, string>} aliases  import の別名の頭 → リポジトリの中のパスの頭
  * @property {Record<string, string[]>} layers 層の名前 → glob の並び（決まりの from・allow・deny に名前で書く。glob を直に書いてもよい）
  * @property {ImportRule[]} imports      import の向き
- * @property {PublicApiRule[]} publicApi 公開の口
+ * @property {PublicApiRule[]} publicApi 公開の API
  * @property {CycleRule[]} siblingCycles 兄弟のフォルダの循環
  * @property {FileSizeRule} fileSize     ファイルの大きさ
  * @property {NativeRule} nativeAccess   window.kickoff を触ってよい場所
@@ -34,7 +34,7 @@
  *
  * @typedef {Object} PublicApiRule
  * @property {string} name
- * @property {string} dirs               口を持つフォルダの glob（例 "src/features/*\/core"。* が 1 つの機能に当たる）
+ * @property {string} dirs               公開の API を持つフォルダの glob（例 "src/features/*\/core"。* が 1 つの機能に当たる）
  * @property {string[]} entry            外から読んでよいファイル（dirs からの相対。例 ["index.ts"]）
  * @property {string[]} [testEntry]      外のテスト（tests）からだけ読んでよいファイル（例 ["core/testing.ts"]）
  * @property {string[]} [except]         決まりを当てない読み手（glob。例 app）
@@ -67,7 +67,7 @@
  * @typedef {Object} PatternRule
  * @property {string} name
  * @property {string[]} files            見るファイル（層か glob）
- * @property {string[]} [allow]          決まりを当てないファイル（その口の実装など）
+ * @property {string[]} [allow]          決まりを当てないファイル（その API の実装など）
  * @property {"include"|"exclude"} [tests] 既定 exclude
  * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, exportExcept?: string[], text?: string }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も）など）
  * @property {string} message
@@ -111,14 +111,14 @@ const AI_PROVIDER_IMPLS = ["claude", "codex", "copilot", "acp", "cursor", "gemin
 
 /** 機能ごとの import の向き（コア・画面・メイン・別プロセス） */
 const featureImports = FEATURES.flatMap((f) => [
-  { name: `feature-core:${f}`, from: [`src/features/${f}/core/**`, `src/features/${f}/testing/**`], tests: "exclude", allow: coreAllow(f), message: `機能（${f}）のコアは、取り決めと土台のコアと、自分と下の機能のコアだけを読む（上の機能の力は、下が口を宣言して上が登録する）` },
+  { name: `feature-core:${f}`, from: [`src/features/${f}/core/**`, `src/features/${f}/testing/**`], tests: "exclude", allow: coreAllow(f), message: `機能（${f}）のコアは、取り決めと土台のコアと、自分と下の機能のコアだけを読む（上の機能の力は、下が登録先を宣言して上が登録する）` },
   { name: `feature-core-tests:${f}`, from: coreTests(f), allow: [...coreAllow(f), `src/features/${f}/worker/**`, "src/app/core/testing/**"], message: `機能（${f}）のコアのテストは、コアと同じ先と、組み立てたコア（src/app/core/testing）・自分の別プロセスだけを読む` },
   { name: `feature-ui:${f}`, from: [`src/features/${f}/ui/**`], allow: [...sharedUpTo(f), "src/foundation/ui/**", `src/features/${upTo(f)}/ui/**`], message: `機能（${f}）の画面は、取り決めと土台の画面と、自分と下の機能の画面だけを読む（上の機能の部品は、下が拡張点を宣言して上が登録する）` },
   { name: `feature-desktop:${f}`, from: [`src/features/${f}/desktop/**`], allow: ["src/shared/**", "src/foundation/core/**", "src/foundation/desktop/**", `src/features/${f}/{desktop,core}/**`], message: `機能（${f}）のメインは、取り決め・土台のコアとメイン・自分のメインだけを読む` },
   { name: `feature-desktop-core-types:${f}`, from: [`src/features/${f}/desktop/**`], typeOnlyAllowed: true, deny: [`src/features/${f}/core/**`], message: `機能（${f}）のメインが自分のコアから読むのは型だけ` },
   { name: `ui-storage:${f}`, from: [`src/features/${f}/ui/storage.ts`], allow: ["src/shared/**", "src/foundation/ui/storage/index.ts", `src/features/${f}/ui/*.ts`], allowModules: [], pureLocal: true, message: `保存の宣言（${f} の ui/storage.ts）は、@/foundation/ui/storage・@shared・同じフォルダの純粋な .ts（パッケージ・React を読まない）だけを読む（起動の片付けより前に読むため）` },
-  // 別プロセスは口を受け取れないので、OS の違い（シェルの起動・プロセスの親子）は土台のコアの platform/ を直に読む
-  { name: `feature-worker:${f}`, from: [`src/features/${f}/worker/**`], tests: "exclude", allow: ["src/shared/**", "src/foundation/core/platform/**", `src/features/${f}/worker/**`], message: `機能（${f}）の別プロセスは、取り決めと土台のコアの OS の口（platform/）と自分の別プロセスだけを読む（コアとは取り決めの型だけでつなぐ）` },
+  // 別プロセスは API を渡してもらえないので、OS の違い（シェルの起動・プロセスの親子）は土台のコアの platform/ を直に読む
+  { name: `feature-worker:${f}`, from: [`src/features/${f}/worker/**`], tests: "exclude", allow: ["src/shared/**", "src/foundation/core/platform/**", `src/features/${f}/worker/**`], message: `機能（${f}）の別プロセスは、取り決めと土台のコアの OS の API（platform/）と自分の別プロセスだけを読む（コアとは取り決めの型だけでつなぐ）` },
   { name: `feature-worker-tests:${f}`, from: [`src/features/${f}/worker/**/*.test.ts`], allow: ["src/shared/**", "src/foundation/core/platform/**", "src/foundation/core/testing/**", `src/features/${f}/worker/**`], message: `機能（${f}）の別プロセスのテストは、別プロセスと同じ先と、土台のコアのテストの補助（src/foundation/core/testing）だけを読む` },
 ]);
 
@@ -147,7 +147,7 @@ export default {
     // 共有（純粋な取り決め）
     { name: "shared-foundation", from: SHARED_BASE, allow: SHARED_BASE, message: "shared/foundation は機能の取り決め（shared/<機能>）を読まない" },
     ...FEATURES.map((f) => ({ name: `shared-order:${f}`, from: [`src/shared/${f}/**`], allow: sharedUpTo(f), message: `取り決め（shared/${f}）は、土台と自分と下の機能の取り決めだけを読む` })),
-    // 土台（機能の言葉を持たない。機能のものが要るときは、土台が口を宣言し、機能が実装して app が渡す）
+    // 土台（機能の言葉を持たない。機能のものが要るときは、土台が登録先を宣言し、機能が実装して app が渡す）
     { name: "foundation-core", from: ["src/foundation/core/**"], allow: [...SHARED_BASE, "src/foundation/core/**"], message: "土台のコアは機能と app を読まない" },
     { name: "foundation-ui", from: ["src/foundation/ui/**"], allow: [...SHARED_BASE, "src/foundation/ui/**"], message: "土台の画面は機能と app を読まない" },
     { name: "foundation-desktop", from: ["src/foundation/desktop/**"], allow: [...SHARED_BASE, "src/foundation/core/**", "src/foundation/desktop/**"], message: "土台のメインは機能と app を読まない（コアから読むのは土台だけ）" },
@@ -161,7 +161,7 @@ export default {
       from: [`src/features/ai/core/providers/${impl}/**`],
       tests: "exclude",
       deny: AI_PROVIDER_IMPLS.filter((other) => other !== impl && !(other === "acp" && ["cursor", "gemini"].includes(impl))).map((other) => `src/features/ai/core/providers/${other}/**`),
-      message: `AI の実装（providers/${impl}）はほかの実装を読まない（共有の小物は providers/shared、口は providers/types.ts）`,
+      message: `AI の実装（providers/${impl}）はほかの実装を読まない（共有の小物は providers/shared、型は providers/types.ts）`,
     })),
     // 土台の保存の宣言（shell・ui・external の群）
     ...["storage", "hooks", "external"].map((d) => ({ name: `ui-storage:foundation/${d}`, from: [`src/foundation/ui/${d}/storage.ts`], allow: ["src/shared/**", `src/foundation/ui/${d}/*.ts`, "src/foundation/ui/storage/index.ts"], allowModules: [], pureLocal: true, message: "土台の保存の宣言（storage.ts）は、@/foundation/ui/storage・@shared・同じフォルダの純粋な .ts だけを読む" })),
@@ -254,7 +254,7 @@ export default {
       "src/foundation/ui/diff/**", // 差分の土台（git・files・github・添付が同じ部品で描く）
       "src/foundation/ui/kit/drag/**", // ドラッグの仕組み（種類と中身は機能が宣言する）
       "src/foundation/ui/kit/list/TreeView.tsx", // 木の部品（ファイル・ノート・DB の木が同じ部品で描く）
-      "src/foundation/ui/document/useDocument.ts", // 文書の土台（ファイルとノートが同じ口で読み書きする）
+      "src/foundation/ui/document/useDocument.ts", // 文書の土台（ファイルとノートが同じ hook で読み書きする）
       "src/foundation/ui/document/HtmlFrame.tsx", // HTML の文書の iframe（ファイルと HTML のノートが使う）
       "src/foundation/ui/kit/layout/ListDetail.tsx", // 一覧＋詳細の 2 欄の型（いまは GitHub・CI。ファイル・ノート・履歴の 2 欄も乗せる先）
       "src/foundation/ui/markdown/markdownHtml.ts", // 書式付きコピーの HTML（表示と同じ読み方の組・ブロック分け・中の HTML の確かめを使うので、Markdown の土台と同じ所に置く）

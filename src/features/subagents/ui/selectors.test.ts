@@ -7,7 +7,7 @@ import type { Approval } from "@shared/chat/approvalTypes";
 import { type ChatSource } from "@/features/chat/ui";
 import { createChatSubagents } from "./selectors";
 
-/** 店の口のうち、サブエージェントの計算が読む欄だけを持つ偽物（記録と回答待ちを差し替えられる） */
+/** 店の API のうち、サブエージェントの計算が読む欄だけを持つ偽物（記録と回答待ちを差し替えられる） */
 function fakeSource() {
   const state = { events: [] as ChatEvent[], approvals: [] as Approval[] };
   const chat = makeChat(1, { status: "running" });

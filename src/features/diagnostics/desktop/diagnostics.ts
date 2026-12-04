@@ -90,7 +90,7 @@ async function startCoreRecording(): Promise<() => Promise<CoreDiagnostics | { e
  * 性能の記録を取る（重いときに、再起動せずその場で）。Kickoff の画面に Electron のデバッガをつなぎ、
  * 10 秒間の CPU プロファイル・画面の要素の数・メモリ・処理の時間と、プロセスごとの CPU・メモリを集めて、
  * diagnostics/<日時>/ に summary.json と profile.cpuprofile（Chrome の開発者ツールで開ける）を保存する。
- * 外から入る口（デバッグ用のポート）は開かない。様子は画面へ知らせる（diagnostics.onState）
+ * 外からつなぐデバッグ用のポートは開かない。様子は画面へ知らせる（diagnostics.onState）
  */
 export async function startDiagnostics(win: BrowserWindow | undefined): Promise<void> {
   if (!win || win.isDestroyed()) return;

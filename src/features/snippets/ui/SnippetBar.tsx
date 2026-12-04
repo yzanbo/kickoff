@@ -45,7 +45,7 @@ export function SnippetBar({
   const snippets = useProjectSnippets(projectId);
   const ids = snippets.map((s) => s.id);
   const drag = useReorder({ keys: ids, type: SNIPPET_DRAG_TYPE, onMove: (from, to, side) => reorderShown(moveInList(ids, from, to, side)) });
-  // 入力欄のキャレットの位置に入れる口（入力欄の枠の中に置いたときだけある）
+  // 入力欄のキャレットの位置に入れる関数（入力欄の枠の中に置いたときだけある）
   const insertText = useComposerInsert();
   const [hidden, setHidden] = useSetting(storage.settings.barHidden);
   const { ref: scrollerRef, ...scroller } = useHorizontalScroller(snippets);

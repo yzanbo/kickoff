@@ -13,7 +13,7 @@ import type { HostSession } from "../state/hostSession";
 
 /** 一番下と見なす余白（逆さの一覧なので、上からのずれ = 一番下からの距離） */
 const BOTTOM_SLACK = 80;
-/** 本体の設定を読めないとき（設定の口がない古い本体）の既読にするタイミング */
+/** 本体の設定を読めないとき（設定の API がない古い本体）の既読にするタイミング */
 const DEFAULT_TIMING = chatSettings.read_timing.default;
 
 export function useReadState(session: HostSession | null, chat: Chat | null, events: ChatEvent[], hasApproval: boolean) {

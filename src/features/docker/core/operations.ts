@@ -14,7 +14,7 @@ import type { DockerPorts } from "./ports";
 /** 失敗の文に残す標準エラーの行数 */
 const FAILURE_LINES = 8;
 
-/** 動いている操作（止める口と、失敗を残すときの操作。［相手を止めて起動］なら、やり直した元の操作） */
+/** 動いている操作（止める関数と、失敗を残すときの操作。［相手を止めて起動］なら、やり直した元の操作） */
 interface RunningOp {
   op: DockerOperation;
   projectId: number;
@@ -26,7 +26,7 @@ interface RunningOp {
 const tail = (s: string) => s.split("\n").filter(Boolean).slice(-FAILURE_LINES).join("\n").trim() || "失敗しました";
 
 export class DockerOperations {
-  /** compose（見出しのキー）ごとの動いている操作と、止める口 */
+  /** compose（見出しのキー）ごとの動いている操作と、止める関数 */
   private readonly running = new Map<string, RunningOp>();
   /**
    * 調べてから始めるまでの間の予約（compose のキー）。一覧を取り直す間に 2 つ目の操作が届いても、すり抜けて両方流れないように、

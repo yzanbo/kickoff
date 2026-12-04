@@ -1,5 +1,5 @@
 // 機能だけが使う OS の値を、いまの OS で選ぶ（いまは macOS だけ。ほかの OS を足すときは、ここと src/foundation/desktop/platform/index.ts で選び分ける）。
-// 機能に依らない OS の口は土台の HostPlatform（@/foundation/core/platform/macos/index.ts）
+// 機能に依らない OS の API は土台の HostPlatform（@/foundation/core/platform/macos/index.ts）
 import type { HostPlatform } from "@/foundation/core/platform/types";
 import type { OsSpeech } from "@/features/voice/core/types";
 import { macosSpeech } from "@/features/voice/core/macos";

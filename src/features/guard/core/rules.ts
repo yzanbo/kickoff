@@ -1,4 +1,4 @@
-// 守りの決まりの形: 判定（どの守りも、どの AI への当て方も、この 1 つを返す）・守りが見る呼び出し・決まりの並び・上の機能が決まりを出す口
+// 守りの決まりの形: 判定（どの守りも、どの AI への当て方も、この 1 つを返す）・守りが見る呼び出し・決まりの並び・上の機能が決まりを出す関数
 import type { GuardMaterials } from "@/features/ai/core/index";
 
 /**
@@ -34,7 +34,7 @@ export interface GuardRule {
   check(call: GuardCall): GuardVerdict | Promise<GuardVerdict>;
 }
 
-/** 実行ごとに守りの決まりを出す口（上の機能 docker・database が、自分の createX の中で guard の addRuleSource に登録する） */
+/** 実行ごとに守りの決まりを出す関数（上の機能 docker・database が、自分の createX の中で guard の addRuleSource に登録する） */
 export interface GuardRuleSource {
   name: GuardName;
   rulesFor(materials: GuardMaterials): GuardRule[];

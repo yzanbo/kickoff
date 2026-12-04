@@ -5,7 +5,7 @@ import { reportChildProcess } from "@/foundation/core/system/childProcesses";
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";
 import type { SandboxDenial, SandboxLogFailure } from "./sandboxDiagnosticsPlatform";
 
-/** macOS の OS 発信の拒否だけ（AI が predicate を指定する口は作らない） */
+/** macOS の OS 発信の拒否だけ（AI が predicate を指定できる引数は作らない） */
 export const SANDBOX_LOG_PREDICATE = '(process == "kernel" OR process == "sandboxd") AND eventMessage BEGINSWITH "Sandbox: " AND eventMessage CONTAINS " deny("';
 
 /** OS の拒否のログを流れているまま読む（保存済みのログの log show だけでは拒否が取れない。--type log・--no-backtrace は外さない = 外すと余分なイベントとバックトレースで出力の上限に達する） */

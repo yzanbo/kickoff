@@ -1,4 +1,4 @@
-// 利用者が見ているものの受け口（取り決め @shared/userView/contract.ts）
+// 利用者が見ているもののルート（取り決め @shared/userView/contract.ts）
 import { userViewContract } from "@shared/userView/contract";
 import { implement } from "@/foundation/core/http/implement";
 import type { UserViewRegistry } from "@/features/userView/core/registry";

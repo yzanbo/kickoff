@@ -105,7 +105,7 @@ test("runCoreHost: init を受けて startCore に渡し、ready で token・URL
   assert.equal(opts.recoveredReason, "crash");
   assert.equal(opts.staticDir, undefined);
   assert.equal(run.platformInit()?.speechHelper, "/x/kickoff-speech");
-  // メインにしかない口は RPC を通る（キーチェーンの鍵）
+  // メインにしかない API は RPC を通る（キーチェーンの鍵）
   assert.equal(await opts.secretCipher!.decrypt("abc"), "plain:abc");
   await until(() => run.events.some((e) => e.name === "children") && run.events.some((e) => e.name === "awake"));
   assert.deepEqual(run.events.find((e) => e.name === "children")?.payload, { pid: 77, group: false, kind: "agent", state: "started" });
@@ -157,7 +157,7 @@ test("runCoreHost: startCore が失敗したら failed を返して終わる（�
   assert.deepEqual(run.exits, [1]);
 });
 
-test("runCoreHost: 親の口が閉じたら（メインが消えた）、片付けて終わる", async () => {
+test("runCoreHost: 親の MessagePort が閉じたら（メインが消えた）、片付けて終わる", async () => {
   const fake = fakeCore();
   const run = start(async () => fake.core);
   run.hostPort.post({ t: "init", init });

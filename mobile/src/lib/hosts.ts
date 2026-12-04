@@ -15,7 +15,7 @@ export interface HostRecord {
   paired_at: string;
 }
 
-/** 文字を置く保管庫（SecureStore の口と同じ形） */
+/** 文字を置く保管庫（SecureStore の APIと同じ形） */
 export interface SecretStore {
   getItemAsync(key: string): Promise<string | null>;
   setItemAsync(key: string, value: string): Promise<void>;

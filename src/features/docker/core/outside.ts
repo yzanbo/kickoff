@@ -32,7 +32,7 @@ export class DockerOutside {
   /** 調べてから始めるまでの間の予約（プロジェクトの操作と同じく、取り直す間に 2 つ目が届いてもすり抜けないように） */
   private readonly reserved = new Set<string>();
   private readonly failures = new Map<string, DockerOutsideFailure>();
-  /** 作業場所の一覧を読む口（読み直しが重なっても、同時に流す数はこの 1 つの口で絞る） */
+  /** 作業場所の一覧を読む関数（読み直しが重なっても、同時に流す数はこの 1 つの関数で絞る） */
   private readonly readLimit = limiter(PLACES_PARALLEL);
 
   constructor(

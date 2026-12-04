@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo, bareRemote, cloneOf, commitFile } from "@/foundation/core/testing/gitRepo";
 
-/** プロジェクトのフォルダに main と最初のコミットを作り、ブランチの操作を呼ぶ口を返す */
+/** プロジェクトのフォルダに main と最初のコミットを作り、ブランチの操作を呼ぶ関数を返す */
 function branchSetup(files: Record<string, string> = { "a.txt": "one\n" }) {
   const ctx = setup({ features: ["git"] });
   const { call, project } = ctx;

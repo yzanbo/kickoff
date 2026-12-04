@@ -1,5 +1,5 @@
 // 通知の判断（コアの 1 か所）: 変更の知らせ（Bus）から、チャットの完了・失敗・回答待ち・AI からの知らせ（notify_user）と CI の失敗を見つけ、
-// それを見ていない人にだけ、登録された届け先へ渡す: この Mac の通知（desktop。Mac のアプリのメインプロセスの口）と、つないだ端末のプッシュ（push。devices が登録する）
+// それを見ていない人にだけ、登録された届け先へ渡す: この Mac の通知（desktop。Mac のアプリのメインプロセスが渡す関数）と、つないだ端末のプッシュ（push。devices が登録する）
 import type { ChatStatus } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { Notice } from "@shared/foundation/ipc/notifications";
@@ -19,7 +19,7 @@ export interface NoticeSink {
   deliver(notice: Notice, seen: (viewer: Viewer) => boolean): void;
 }
 
-/** この Mac の通知を出す口（Mac のアプリのメインプロセス。単体のコアにはない） */
+/** この Mac の通知を出す関数（Mac のアプリのメインプロセス。単体のコアにはない） */
 export type DesktopNotify = (notice: Notice) => void;
 
 interface CenterOptions {

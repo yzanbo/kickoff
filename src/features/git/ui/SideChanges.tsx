@@ -54,7 +54,7 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
   // 確認済みにしたファイル（作業場所ごとに覚える。もう変更のないファイルの印は外す）
   const viewed = useViewedFiles(`${projectId}:${worktree ?? ""}`, git.status ? files.map((f) => f.path) : null);
   const scroller = useRef<HTMLDivElement>(null);
-  // ファイルの右クリックのメニュー（開き方・外のアプリ・パスのコピー。チャットの画面のファイルのリンクの口のもの）
+  // ファイルの右クリックのメニュー（開き方・外のアプリ・パスのコピー。チャットの画面のファイルのリンクと同じもの）
   const links = useChatFileLinks();
 
   if (git.status && !git.status.repo) {

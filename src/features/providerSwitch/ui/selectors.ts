@@ -1,4 +1,4 @@
-// AI を切り替えた区切りの取り出し口
+// AI を切り替えた区切りのセレクター
 import { providerAtEvent, providerBoundaries } from "@shared/providerSwitch/providerSwitch";
 import type { ProviderId } from "@shared/settings/types";
 import { defineChatSelector, memoLast } from "@/features/chat/ui";

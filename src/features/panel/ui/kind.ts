@@ -1,4 +1,4 @@
-// タブの種類の口: 種類ごとの違い（アイコン・名前・中身・後始末・別ウィンドウ）を 1 つの項目にまとめ、拡張点 panelTabs で受ける。
+// タブの種類の API: 種類ごとの違い（アイコン・名前・中身・後始末・別ウィンドウ）を 1 つの項目にまとめ、拡張点 panelTabs で受ける。
 // 種類を名指しして分岐させず、店・タブの列・中身の枠は kindOf(tab) の項目から引く
 import type { ComponentType, HTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";

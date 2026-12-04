@@ -1,4 +1,4 @@
-// 作業場所の移動の受け口（取り決めは @shared/workplaceMove/contract.ts）: 別のプロジェクトへ移す・作業場所を移す前の確かめと移す・AI が予約した移動の取り消し（作業中かは chat の殻で見る）
+// 作業場所の移動のルート（取り決めは @shared/workplaceMove/contract.ts）: 別のプロジェクトへ移す・作業場所を移す前の確かめと移す・AI が予約した移動の取り消し（作業中かは chat の殻で見る）
 import { z } from "zod";
 import type { Chat } from "@shared/chat/types";
 import { workplaceMoveContract } from "@shared/workplaceMove/contract";

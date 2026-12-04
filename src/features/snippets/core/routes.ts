@@ -1,4 +1,4 @@
-// 定型文の受け口（取り決めは @shared/snippets/contract.ts）
+// 定型文のルート（取り決めは @shared/snippets/contract.ts）
 import { snippetContract } from "@shared/snippets/contract";
 import type { Project } from "@shared/projects/types";
 import type { SnippetScope } from "@shared/snippets/types";

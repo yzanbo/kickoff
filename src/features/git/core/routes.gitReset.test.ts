@@ -5,7 +5,7 @@ import { TRASH_KEEP_MS } from "@shared/trash/types";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo, bareRemote, commitFile } from "@/foundation/core/testing/gitRepo";
 
-/** main に a（最初）・b・c・d を積み、リセット・見込み・ゴミ箱を呼ぶ口を返す */
+/** main に a（最初）・b・c・d を積み、リセット・見込み・ゴミ箱を呼ぶ関数を返す */
 function resetSetup() {
   const ctx = setup({ features: ["git", "trash"] });
   const { call, project } = ctx;

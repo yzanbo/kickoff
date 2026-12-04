@@ -22,7 +22,7 @@ export interface WorkplaceMovePlan {
 export interface WorkplaceMoveRunDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace"> {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
   runner: Pick<ChatRunPort, "isBusy" | "live" | "reservedFolders" | "reserveAtTurnEnd" | "continuation">;
-  /** 作業場所を移す口（move.ts の createMover） */
+  /** 作業場所を移す関数（move.ts の createMover） */
   move: ReturnType<typeof createMover>;
 }
 

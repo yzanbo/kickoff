@@ -1,4 +1,4 @@
-// コアの起動の値（CoreOptions）と、起動したコアの口（Core）。startCore と、コアのプロセスの入口（hostRun.ts）が読む
+// コアの起動の値（CoreOptions）と、起動したコアの API（Core）。startCore と、コアのプロセスの入口（hostRun.ts）が読む
 import type { Bus } from "@/foundation/core/bus";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
@@ -37,16 +37,16 @@ export interface CoreOptions {
   browser?: BrowserControl;
   /** 内蔵ターミナルのシェルに足す環境変数（どちらの Kickoff のターミナルか = KICKOFF_TERMINAL_OF。メインプロセス・daemon が渡す） */
   terminalEnv?: Record<string, string>;
-  /** OS ごとに違う処理（機能に依らない口 = macosPlatform と、機能だけが使う値 = ./platform.ts の macosParts。コアのプロセス・daemon が作って渡す） */
+  /** OS ごとに違う処理（機能に依らない API = macosPlatform と、機能だけが使う値 = ./platform.ts の macosParts。コアのプロセス・daemon が作って渡す） */
   platform: HostPlatform;
   platformParts: CorePlatformParts;
   /** DB ワーカーを起動してつなぐ（Electron のアプリはメインが utilityProcess で out/main/dbWorker.js を起動する。渡さなければソースの worker/main.ts を node ＋ tsx で fork） */
   dbWorker?: () => WorkerChannel;
   /** DB のパスワードの暗号化（Electron の safeStorage。渡さなければ、暗号化せずに置く） */
   secretCipher?: SecretCipher;
-  /** この Mac の通知を出す口（Mac のアプリのメインプロセスが渡す。出すかはコアが決める = notifications の center.ts。単体のコアにはない） */
+  /** この Mac の通知を出す関数（Mac のアプリのメインプロセスが渡す。出すかはコアが決める = notifications の center.ts。単体のコアにはない） */
   notify?: DesktopNotify;
-  /** スマホのプッシュを送る口（省けば Expo Push = devices の push.ts。Web Push はまだ送らない） */
+  /** スマホのプッシュを送る関数（省けば Expo Push = devices の push.ts。Web Push はまだ送らない） */
   push?: PushSender;
   /** Electron のメインプロセスの pid（コアのプロセスで動くとき。自分を守る仕組みとポートの一覧がメインも自分として扱う。省けば process.pid = 単体のコア・テスト） */
   hostPid?: number;
@@ -86,7 +86,7 @@ export interface Core {
 }
 
 /**
- * 本物とテストで違う、外の世界の口。本物は realEnv.ts が CoreOptions から、テストは testing/testEnv.ts が偽物から作り、
+ * 本物とテストで違う、外の世界の API。本物は realEnv.ts が CoreOptions から、テストは testing/testEnv.ts が偽物から作り、
  * どちらも同じ assembleCore を通る（省いた欄は本物の既定）
  */
 export interface CoreEnv {
@@ -100,7 +100,7 @@ export interface CoreEnv {
   browser?: BrowserControl;
   /** AI の操作ツールの MCP の URL の頭（http://127.0.0.1:<ポート>） */
   mcpBaseUrl: string;
-  /** 暗号化の口は secretCipher から渡す */
+  /** 暗号化の関数は secretCipher から渡す */
   ai: Omit<AiEnv, "secretCipher">;
   /** 前の終わり方・置いた kickoff-trash・MCP の URL は、ほかの欄から組み立てで渡す */
   chat: Omit<ChatEnv, "recoveredReason" | "trashCommandFile" | "mcpBaseUrl">;
@@ -124,7 +124,7 @@ export interface CoreEnv {
   terminal: Omit<TerminalEnv, "shell">;
   remoteImages: Pick<ChatImageServiceOptions, "fetcher">;
   github: GitHubEnv;
-  /** 暗号化の口は secretCipher から渡す */
+  /** 暗号化の関数は secretCipher から渡す */
   database: Omit<DatabaseEnv, "secretCipher">;
 
   guard: {

@@ -66,7 +66,7 @@ async function fetchJson(port, route) {
 /** 1 つの CDP の呼び出しの答えを待つ上限（測る道具の長い式も入る長さ） */
 const SEND_TIMEOUT_MS = 120_000;
 
-/** WebSocket の CDP の口（send・on・close）。切れたら、答えを待っている呼び出しを失敗にする */
+/** WebSocket の CDP の API（send・on・close）。切れたら、答えを待っている呼び出しを失敗にする */
 async function openSession(url) {
   const ws = new WebSocket(url);
   await new Promise((resolve, reject) => {

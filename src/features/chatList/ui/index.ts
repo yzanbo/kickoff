@@ -1,4 +1,4 @@
-// chatList の画面の口（ほかの機能から読むもの）
+// chatList の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
 export { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./menu/MoveItems";

@@ -101,7 +101,7 @@ function writeFactsOf(m: GuardMaterials): WriteScopeFacts | null {
   return { workdir: realPathOrSelf(m.cwd), writableDirs: scope.writableDirs, exceptionDirs: [...(scope.exceptionDirs ?? []), ...(extra?.writableDirs ?? [])], memoryParents: extra?.memoryParents ?? [], workplaces: scope.workplaces, denied: scope.denied ?? null };
 }
 
-/** 実行の材料から守りの決まりを並べる（材料のない守りは付けない。git のフック・NODE_COMPILE_CACHE・金庫はいつも。AI に見せないノートは場所があれば。見せない DB・Docker は登録された口から） */
+/** 実行の材料から守りの決まりを並べる（材料のない守りは付けない。git のフック・NODE_COMPILE_CACHE・金庫はいつも。AI に見せないノートは場所があれば。見せない DB・Docker は登録された関数から） */
 export function gateRules(m: GuardMaterials, self: SelfInfo | undefined, sources: readonly GuardRuleSource[]): GuardRule[] {
   const facts = writeFactsOf(m);
   return [
@@ -118,7 +118,7 @@ export function gateRules(m: GuardMaterials, self: SelfInfo | undefined, sources
   ];
 }
 
-/** 実行ごとに門を作る口（self: エージェントを動かしている Kickoff 自身。なければ自分を守る守りを付けない = テスト。sources: 上の機能が登録した口） */
+/** 実行ごとに門を作る関数（self: エージェントを動かしている Kickoff 自身。なければ自分を守る守りを付けない = テスト。sources: 上の機能が登録した関数） */
 export function toolGateFactory(self: SelfInfo | undefined, sources: readonly GuardRuleSource[]): ToolGateFactory {
   return (m, cb, signal) =>
     createToolGate({

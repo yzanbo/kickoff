@@ -23,7 +23,7 @@ export interface GuardEnv {
   sandbox: boolean;
   /** OS ごとの砂場の決まり */
   rules: AgentSandboxRules;
-  /** OS の拒否ログを読む口（砂場の診断。なければ診断しない） */
+  /** OS の拒否ログを読む関数（砂場の診断。なければ診断しない） */
   diagnostics?: SandboxDiagnosticsPlatform;
   /** Bash の通信の中継（起こせなければ null。プロバイダーの中継のまま） */
   relay: NetworkRelay | null;
@@ -34,7 +34,7 @@ export interface GuardEnv {
 }
 
 export interface GuardApi {
-  /** 上の機能が守りの決まりを出す口を足す（database = 見せない DB・docker = ほかの作業場所の Docker） */
+  /** 上の機能が守りの決まりを出す関数を足す（database = 見せない DB・docker = ほかの作業場所の Docker） */
   addRuleSource(source: GuardRuleSource): void;
 }
 

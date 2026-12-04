@@ -15,7 +15,7 @@ export interface DevicesEnv {
   tailscaleCli: () => string | null;
   /** ペアリングの番号の期限の時計（省けば本物の時計） */
   pairingNow?: () => number;
-  /** スマホのプッシュを送る口（本物は Expo Push = push.ts の expoPushSender） */
+  /** スマホのプッシュを送る関数（本物は Expo Push = push.ts の expoPushSender） */
   push: PushSender;
 }
 
@@ -30,7 +30,7 @@ export interface DevicesApi {
   pairing: PairingCenter;
 }
 
-/** スマホ連携（ペアリング・端末・Tailscale の案内・通知のプッシュの届け先）。まだトークンを持たない端末の口は認証の外 */
+/** スマホ連携（ペアリング・端末・Tailscale の案内・通知のプッシュの届け先）。まだトークンを持たない端末のルートは認証の外 */
 export function createDevices(k: Kernel, deps: { notifications: NotificationsApi }, env: DevicesEnv): CoreFeature<DevicesApi> {
   const devices = createDeviceStore(k.db);
   const pairing = new PairingCenter({ devices, settings: k.settings, hostId: k.paths.databaseId, publish: (e) => k.bus.publish(e), now: env.pairingNow });

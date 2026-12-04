@@ -60,7 +60,7 @@ function testKernel(dataDir: string, platform: HostPlatform, staticDir?: string,
   return { k, store, project: store.projects.create({ name: "p", repo_path: repo, provider: "claude" }) };
 }
 
-/** 組み立てた機能の口を値で、組み立てていない機能の口は読むと何を足すかを言って落ちる口で並べる（広げても読まない） */
+/** 組み立てた機能の API を値で、組み立てていない機能の API は読むと何を足すかを言って落ちる getter で並べる（広げても読まない） */
 function featureParts<T extends Record<string, unknown>>(built: (name: FeatureName) => boolean, table: { [K in keyof T]: [FeatureName, () => T[K]] }): T {
   const out = {} as T;
   for (const key of Object.keys(table) as (keyof T & string)[]) {
@@ -70,7 +70,7 @@ function featureParts<T extends Record<string, unknown>>(built: (name: FeatureNa
       Object.defineProperty(out, key, {
         enumerable: false,
         get: () => {
-          throw new Error(`${key} は機能 ${name} の口（createTestCore の features に "${name}" を足す）`);
+          throw new Error(`${key} は機能 ${name} の API（createTestCore の features に "${name}" を足す）`);
         },
       });
   }
@@ -106,11 +106,11 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : undefined };
   };
-  /** 取り決めどおりに呼ぶ口（呼び出し(キー, { params, query, body })。取り決めにない・わざと形を違えた呼び出しは call） */
+  /** 取り決めどおりに呼ぶ関数（呼び出し(キー, { params, query, body })。取り決めにない・わざと形を違えた呼び出しは call） */
   const api = testClient({ call }, ALL_CONTRACTS);
   const built = (name: FeatureName) => assembled.features.some((f) => f.name === name);
   const { apis } = assembled;
-  // 機能の口を、組み立てを分ける前と同じ名前で返す（API のテストを書き換えない）
+  // 機能の API を、組み立てを分ける前と同じ名前で返す（API のテストを書き換えない）
   const parts = featureParts(built, {
     runner: ["chat", () => apis.chat.runner],
     approvals: ["chat", () => apis.chat.approvals],
@@ -156,7 +156,7 @@ export function setupCore<P extends AgentProvider>(provider: P, runnerOptions: R
   const approvals = new ApprovalCenter(bus);
   const providers = sameProvider(provider);
   const interrupted = beforeStart?.(store, project);
-  // 足す口のない偽のプロバイダーで「いま」を送るテストを待たせない
+  // 足す関数のない偽のプロバイダーで「いま」を送るテストを待たせない
   const usage = offlineUsage();
   // 守りの門は本物と同じく guard が作る（自分を守る守りはテストでは付けない）。門の材料は実行ごとに覚える（gateMaterials）
   const gateMaterials: GuardMaterials[] = [];
@@ -170,10 +170,10 @@ export function setupCore<P extends AgentProvider>(provider: P, runnerOptions: R
     providerHandoffTurnParts({ store, uploads }),
     ...given,
   ];
-  // 添付の置き場を渡したら、本物と同じく送る文に添付のパスを書き添える口も作る
+  // 添付の置き場を渡したら、本物と同じく送る文に添付のパスを書き添える関数も作る
   const attachments = uploads ? chatAttachmentsOf(uploads) : undefined;
   const runner = createChatRunner({ store, approvals, providers, usage, bus, providerHandoff: providerHandoffPortOf(store), ...(interrupted ? { interrupted } : {}), ...(attachments ? { attachments } : {}), ...rest, contributors, aiTools: () => [diagnosticToolGroup, ...(givenTools?.() ?? [])] });
-  // 子チャットを親から外す口と、AI の切り替えの準備（添付の置き場があるとき）も本物と同じく登録する
+  // 子チャットを親から外す関数と、AI の切り替えの準備（添付の置き場があるとき）も本物と同じく登録する
   const detach = chatDetachPort(store, (chatId) => runner.isBusy(chatId));
   runner.provide({ detach, ...(uploads ? { providerSwitch: providerSwitchPort(store, uploads) } : {}) });
   return { bus, deltas, store, approvals, providers, usage, runner, provider, project, gateMaterials, detach };
@@ -182,7 +182,7 @@ export function setupCore<P extends AgentProvider>(provider: P, runnerOptions: R
 /** 実行の承認に返す答え（聞いたカードの入力から決める） */
 type Decide = (input: Record<string, unknown>) => ApprovalDecision | Promise<ApprovalDecision>;
 
-/** 見張っている口ごとの見張り（同じテストで 2 回呼んでも 1 つ） */
+/** 見張っている host ごとの見張り（同じテストで 2 回呼んでも 1 つ） */
 const watches = new WeakMap<object, ReturnType<typeof startWatch>>();
 
 function startWatch(core: { bus: Bus; approvals: ApprovalCenter }, host: Pick<McpToolHost, "open">) {

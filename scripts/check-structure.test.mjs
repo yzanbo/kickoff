@@ -219,7 +219,7 @@ test("行の数は、最後の改行のあとを数えない", () => {
 
 const keys = (violations) => violations.map((v) => v.key);
 
-test("公開の口: 外からは entry だけ（テストからは testEntry も）。中どうしと except は見ない", () => {
+test("公開の API: 外からは entry だけ（テストからは testEntry も）。中どうしと except は見ない", () => {
   const graph = graphOf([
     ["src/features/board/core/x.ts", ["src/features/chat/core/index.ts", "src/features/chat/core/inner.ts", "src/features/chat/core/run/deep.ts", "src/features/chat/core/testing.ts", "zod"]],
     ["src/features/board/core/x.test.ts", ["src/features/chat/core/testing.ts"]],

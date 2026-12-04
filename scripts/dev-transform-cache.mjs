@@ -154,7 +154,7 @@ export async function pruneCache(dir, now = Date.now()) {
   return stale.length;
 }
 
-/** transform の口から、呼ぶ関数を取り出す（関数の形と { filter, handler } の形がある） */
+/** transform のフックから、呼ぶ関数を取り出す（関数の形と { filter, handler } の形がある） */
 function handlerOf(hook) {
   return typeof hook === "function" ? hook : hook?.handler;
 }
@@ -162,7 +162,7 @@ function handlerOf(hook) {
 /**
  * babel のプラグイン（@rolldown/plugin-babel の戻り値。Promise でもよい）の transform を、開発のときだけ保存を通すように包む。
  * 返すのは [包んだプラグイン, 開発のときだけ働く付き添い]。filter は元のオブジェクトをそのまま使う
- * （@rolldown/plugin-babel は configResolved で transform.filter を差し替えるので、口のオブジェクトを取り替えない）。
+ * （@rolldown/plugin-babel は configResolved で transform.filter を差し替えるので、フックのオブジェクトを取り替えない）。
  * options: versions に入れるパッケージの名前（packages）・変換の設定（config）・保存のフォルダ（dir。既定は Vite の cacheDir の下）
  */
 export async function devTransformCache(pluginOrPromise, { packages, config, dir = null }) {

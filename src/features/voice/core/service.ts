@@ -19,7 +19,7 @@ interface VoiceServiceOptions {
   modelsDir: string;
   /** モデルのダウンロードの進み具合を画面へ配る */
   publish: (event: BusEvent) => void;
-  /** OS の音声認識（設定の provider の macos。OS の口の speech。テストでは偽物） */
+  /** OS の音声認識（設定の provider の macos。OS の API の speech。テストでは偽物） */
   speech: OsSpeech;
   /** テストで差し替える: 文字起こしの処理・コマンドの探し方・ダウンロードの fetch */
   engines?: TranscribeEngines;

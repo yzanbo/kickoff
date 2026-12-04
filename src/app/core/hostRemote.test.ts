@@ -70,7 +70,7 @@ test("remoteBrowser: BrowserControl のすべての操作を RPC に写し、失
   assert.deepEqual(calls[8], ["type", 1, 4, "abc", true]);
 });
 
-test("hostDbWorker: 起動を頼むときにその時の env を渡し、口が届く前に送ったものはためて、届いたら順に送る。止めるとメインに kill を頼む", async () => {
+test("hostDbWorker: 起動を頼むときにその時の env を渡し、MessagePort が届く前に送ったものはためて、届いたら順に送る。止めるとメインに kill を頼む", async () => {
   const { hostPort, corePort } = pair();
   const spawned: Record<string, string>[] = [];
   const killed: number[] = [];
@@ -88,7 +88,7 @@ test("hostDbWorker: 起動を頼むときにその時の env を渡し、口が�
       "dbWorker.spawn": async (env: Record<string, string>) => {
         spawned.push(env);
         await gate;
-        // 番号より先に口を送る（メインの順と同じ）
+        // 番号より先に MessagePort を送る（メインの順と同じ）
         hostPort.post({ t: "port", purpose: "dbWorker", workerId: 7 }, [worker.port1]);
         return 7;
       },

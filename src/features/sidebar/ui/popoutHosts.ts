@@ -1,4 +1,4 @@
-// メインのウィンドウ: サイドバー・ツールパネル・ツールパネルの画面だけの別ウィンドウの受け口。開いている間、いまの画面を写して送り（どれも、開いているプロジェクト・チャットに合わせるため）、
+// メインのウィンドウ: サイドバー・ツールパネル・ツールパネルの画面だけの別ウィンドウの受け手。開いている間、いまの画面を写して送り（どれも、開いているプロジェクト・チャットに合わせるため）、
 // サイドバーには種類の follow の写し（下書き・子チャットの行に要るパネルの値。chatPanel の panelFollow.ts）を、ツールパネルにはツールパネルの状態そのものを渡す（panel の state/panelHandOff.ts）
 import { useEffect, useState } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";

@@ -21,13 +21,13 @@ export interface AttachmentsEnv {
 
 export interface AttachmentsApi {
   uploads: UploadStore;
-  /** チャットの添付の口（保存先・送る文に添付のパスを書き添える） */
+  /** チャットの添付の API（保存先・送る文に添付のパスを書き添える） */
   forChat: ChatAttachments;
   /** ツールの結果の画像を読んでよいフォルダを足す（上の機能が登録する。notes がノートのフォルダを足す） */
   addImageDir(dirOf: (project: Project) => string): void;
-  /** プロジェクトのノートのフォルダを引く口を渡す（notes が登録する。送る文にノートの写しの元のノートのパスを書き添える） */
+  /** プロジェクトのノートのフォルダを引く関数を渡す（notes が登録する。送る文にノートの写しの元のノートのパスを書き添える） */
   useNoteDir(dirOf: (project: Project) => string): void;
-  /** 添付にしてはいけない場所かを聞く口を足す（notes が AI に見せないノートの場所を登録する） */
+  /** 添付にしてはいけない場所かを聞く関数を足す（notes が AI に見せないノートの場所を登録する） */
   denyUploadFrom(check: UploadSourceCheck): void;
 }
 

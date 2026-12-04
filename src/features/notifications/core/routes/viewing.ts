@@ -1,4 +1,4 @@
-// 通知の受け口（取り決め @shared/notifications/contract.ts）
+// 通知のルート（取り決め @shared/notifications/contract.ts）
 import { z } from "zod";
 import { notificationsContract } from "@shared/notifications/contract";
 import type { ViewingBody } from "@shared/notifications/types";

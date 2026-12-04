@@ -1,4 +1,4 @@
-// 端末に開く口は書いたものだけ: 全部の機能を組み立てたアプリで、端末のトークンで閉じた口・DB の口が 403 になり、開いた口の表がいまあるルートと合う
+// 端末に開く API は書いたものだけ: 全部の機能を組み立てたアプリで、端末のトークンで閉じたルート・DB のルートが 403 になり、開いたルートの表がいまあるルートと合う
 // （機能ごとの端末の振る舞いは features/devices/core/routes.test.ts）
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -18,7 +18,7 @@ function withDevice() {
   return ctx;
 }
 
-test("端末: 開いた口だけ使え、ほかは 403 と印で断る（DB・Docker・GitHub・CI・ポート・設定・ファイル・Git も）", async () => {
+test("端末: 開いたルートだけ使え、ほかは 403 と印で断る（DB・Docker・GitHub・CI・ポート・設定・ファイル・Git も）", async () => {
   const { app, project } = withDevice();
   for (const url of ["/api/status", "/api/projects", `/api/projects/${project.id}/chats`, `/api/projects/${project.id}/notes`, "/api/approvals"]) {
     assert.equal((await app.request(url, { headers: DEVICE })).status, 200, url);
@@ -40,10 +40,10 @@ test("端末: 開いた口だけ使え、ほかは 403 と印で断る（DB・Do
     // この Mac（本体のトークン）なら 403 にはしない
     assert.notEqual((await app.request(url, { headers: AUTH })).status, 403, url);
   }
-  // 開いた口でも、書いていないメソッドは断る（プロジェクトを消す・変える）
+  // 開いたルートでも、書いていないメソッドは断る（プロジェクトを消す・変える）
   assert.equal((await app.request(`/api/projects/${project.id}`, { method: "DELETE", headers: DEVICE })).status, 403);
   assert.equal((await app.request(`/api/projects/${project.id}`, { method: "PATCH", headers: DEVICE })).status, 403);
-  // 似た形の口でも、書いたものだけ（送信待ちの「すぐ送る」は開き、分岐・巻き戻しは閉じる）
+  // 似た形のルートでも、書いたものだけ（送信待ちの「すぐ送る」は開き、分岐・巻き戻しは閉じる）
   assert.notEqual((await app.request("/api/chats/999/queue/send", { method: "POST", headers: DEVICE })).status, 403);
   assert.equal((await app.request("/api/chats/999/fork", { method: "POST", headers: DEVICE })).status, 403);
   assert.equal((await app.request("/api/chats/999/rewind", { method: "POST", headers: DEVICE })).status, 403);
@@ -63,7 +63,7 @@ test("端末: DB のルートはどれも端末に開かない（403 と印。LA
   }
 });
 
-test("端末に開く口の記録（取り決めの access と、まだ乗せていない口の表を合わせたもの。どれもいまあるルート）", async () => {
+test("端末に開く API の記録（取り決めの access と、まだ乗せていないルートの表を合わせたもの。どれもいまあるルート）", async () => {
   const { app, routes } = setup();
   const existing = new Set(app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`));
   const open = deviceRoutes(routes);

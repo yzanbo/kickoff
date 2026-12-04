@@ -1,4 +1,4 @@
-// 「AI に渡す」の共通の口: 各タブの 1 つのもの（issue・PR・DB のつながらない様子など）を、押した時点の中身のチップにして、選んだチャットの入力欄に入れる。
+// 「AI に渡す」の共通の仕組み: 各タブの 1 つのもの（issue・PR・DB のつながらない様子など）を、押した時点の中身のチップにして、選んだチャットの入力欄に入れる。
 // どの渡し先でも入力欄で止め、送るのは自分で。渡し先は上の機能が handOffTargets に登録する（この機能は入力欄・子チャット・新しいチャットを知らない）
 import type { Attachment, Chat, GitHubLink } from "@shared/chat/types";
 import { chatsApi } from "@/features/chat/ui";

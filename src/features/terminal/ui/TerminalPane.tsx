@@ -34,7 +34,7 @@ interface Props {
 
 /**
  * 内蔵ターミナル（xterm.js）。シェルはコアで動いていて、タブを裏に回しても・ボードを切り替えても動き続ける。
- * コアの API でシェルを用意してから WebSocket でつなぎ（スマホと同じ口）、つないだらいまの画面の内容（snapshot）をもらって描き直す。
+ * コアの API でシェルを用意してから WebSocket でつなぎ（スマホと同じルート）、つないだらいまの画面の内容（snapshot）をもらって描き直す。
  * 使うときだけ読み込む（Panel から lazy で読む）
  */
 export default function TerminalPane({ termKey, cwd, command, env, meta, visible, focused = visible, onOpenUrl, projectId = null }: Props) {

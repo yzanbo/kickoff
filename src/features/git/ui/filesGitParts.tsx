@@ -1,4 +1,4 @@
-// files の口 filesGit の Git の部品（filesGit.ts が遅れて読む）: 変更の一覧と、読むだけの差分のタブ
+// files の登録先 filesGit の Git の部品（filesGit.ts が遅れて読む）: 変更の一覧と、読むだけの差分のタブ
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import type { FilesChangesPaneProps, FilesDiffTabProps } from "@/features/files/ui";
 import { ChangesPane } from "./ChangesPane";

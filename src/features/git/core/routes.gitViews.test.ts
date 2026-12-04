@@ -7,7 +7,7 @@ import { setup } from "@/app/core/testing/testServer";
 import { gitLog } from "@/features/git/core/history";
 import { gitRepo, commitFile } from "@/foundation/core/testing/gitRepo";
 
-/** プロジェクトのフォルダに main と最初のコミットを作り、履歴の受け口を呼ぶ口を返す */
+/** プロジェクトのフォルダに main と最初のコミットを作り、履歴のルートを呼ぶ関数を返す */
 function historySetup(files: Record<string, string> = { "a.txt": "one\n" }) {
   const ctx = setup({ features: ["git"] });
   const { call, project } = ctx;

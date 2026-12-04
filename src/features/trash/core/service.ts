@@ -58,7 +58,7 @@ export class TrashService {
 
   /** 片付けのたびに一緒に流すもの（Kickoff が作ったセッションのうち、使われなくなったものの会話記録をゴミ箱へ入れるなど） */
   private readonly sweepSteps: (() => Promise<unknown>)[] = [];
-  /** 元の場所からプロジェクトを引く口（本体・ノートのフォルダ。足した順に聞き、最初の答え）と、AI の kickoff-trash で入れたものを取り込んだあとに呼ぶもの（ノートのチャットも一緒に入れる）。上の機能が登録する */
+  /** 元の場所からプロジェクトを引く関数（本体・ノートのフォルダ。足した順に聞き、最初の答え）と、AI の kickoff-trash で入れたものを取り込んだあとに呼ぶもの（ノートのチャットも一緒に入れる）。上の機能が登録する */
   private readonly originResolvers: ((origin: string) => number | null)[] = [];
   private readonly importHooks: ((item: StoredTrashItem) => void)[] = [];
 
@@ -67,7 +67,7 @@ export class TrashService {
     return this.originResolvers.reduce<number | null>((found, resolve) => found ?? resolve(origin), null);
   }
 
-  /** 元の場所からプロジェクトを引く口・取り込んだあとに呼ぶもの・片付け（起動したとき・1 時間ごと）に一緒に流すもの（失敗しても片付けは止めない）を足す */
+  /** 元の場所からプロジェクトを引く関数・取り込んだあとに呼ぶもの・片付け（起動したとき・1 時間ごと）に一緒に流すもの（失敗しても片付けは止めない）を足す */
   addOriginResolver(resolve: (origin: string) => number | null): void {
     this.originResolvers.push(resolve);
   }
@@ -89,7 +89,7 @@ export class TrashService {
     return this.places.get(kind) ?? this.deps.dir;
   }
 
-  /** 読むチャットの口（chat が useChats で登録する。登録するまでは、AI の kickoff-trash で入れたもののチャットは分からない扱い） */
+  /** チャットを読む API（chat が useChats で登録する。登録するまでは、AI の kickoff-trash で入れたもののチャットは分からない扱い） */
   private chats: TrashChats | null = null;
   useChats(chats: TrashChats): void {
     this.chats = chats;
