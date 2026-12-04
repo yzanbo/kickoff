@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { errorMessage } from "@shared/foundation/errors";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -11,8 +12,9 @@ import type { ProviderId } from "@shared/settings/types";
 import { configChoices, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
 import { answerPermission } from "./permissions";
 import { promptLoop } from "./prompting";
-import { ACP_AUTH_REQUIRED, ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason } from "./protocol";
-import { createUpdateState, flushText, sessionUpdate } from "./updates";
+import { ACP_AUTH_REQUIRED, ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason, type ToolCall } from "./protocol";
+import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
+import { emitPlan, endSubagents, type AcpPlanFile, type AcpSubagentCall } from "./delegation";
 import type { AcpCatalog } from "./catalog";
 import { manualCompaction } from "./compact";
 
@@ -67,6 +69,10 @@ export interface AcpAgentSpec {
   systemPromptMeta?(text: string): Record<string, unknown>;
   /** 続ける会話がもうないと答えた失敗か（session/resume・session/load の失敗。AI を替えて続ける・作業場所を移すの戻り道が新しい会話に替える） */
   sessionMissing?(error: unknown): boolean;
+  /** サブエージェントを起動するツールの呼び出しか（あれば Agent の形の 1 行にし、ほかの会話から届いたツールをその下に出す。違えば null） */
+  subagentOf?(call: ToolCall): AcpSubagentCall | null;
+  /** 計画モードで書いた計画の文書か（あれば、計画モードの作業の終わりに ExitPlanMode の形で出す。違えば null。cwd は作業フォルダ） */
+  planFileOf?(call: ToolCall, cwd: string): AcpPlanFile | null;
 }
 
 /** エージェントの起動（起動の口と引数。砂場で包むときは sandbox-exec とその引数） */
@@ -156,7 +162,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const problem = deps.spec.authProblem?.(params);
   if (problem) return { status: "failed", sessionId: params.resumeSessionId, error: problem };
   const tools = params.tools ?? [];
-  const state = createUpdateState(tools.map((t) => t.name));
+  const state = createUpdateState(
+    tools.map((t) => t.name),
+    { subagentOf: deps.spec.subagentOf, planFileOf: deps.spec.planFileOf, cwd: params.cwd },
+  );
   const denials: string[] = [];
   let sessionId: string | null = params.resumeSessionId;
   let loading = false;
@@ -171,7 +180,11 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const onNotification = (method: string, raw: unknown) => {
     if (method !== "session/update") return;
     const p = raw as SessionNotification;
-    if (sessionId && p.sessionId !== sessionId) return;
+    // ほかの会話（CLI がサブエージェントに開いた会話）のツールは、起動したサブエージェントの下に出す
+    if (sessionId && p.sessionId !== sessionId) {
+      if (!loading) foreignUpdate(p.update as Record<string, unknown> & { sessionUpdate: string }, cb, state, p.sessionId);
+      return;
+    }
     // / のコマンドは覚えて候補に出す（会話の流し直しの間に届いたものも）
     if (p.update.sessionUpdate === "available_commands_update") {
       const commands = (p.update as { availableCommands?: unknown }).availableCommands;
@@ -240,6 +253,8 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     let stop: StopReason = await prompts.run(compaction?.blocks ?? promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images }));
     if (signal.aborted) stop = "cancelled";
     compaction?.finish(stop, deps.catalog?.commandNames(params.cwd) ?? []);
+    endSubagents(cb, state, stop);
+    if (params.permissionMode === "plan") await emitPlan(cb, state.planFile, stop, `plan-${params.promptId ?? randomUUID()}`);
     // 止めたので送らなかった預かりの発言は、届かなかったことを知らせる
     const unsent = prompts.takeUnsent();
     if (unsent.length > 0) cb.emit(tellFailedNotice(unsent.length, "止めました"));

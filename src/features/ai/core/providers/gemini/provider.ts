@@ -6,6 +6,7 @@ import { AcpProvider, type AcpProviderOpts, type AcpProviderSpec } from "@/featu
 import type { SessionResponse } from "@/features/ai/core/providers/acp/protocol";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
 import { PROVIDERS } from "@shared/ai/providers";
+import { agyPlanFileOf, agySubagentOf } from "./tools";
 
 /** 確かめた Antigravity CLI（agy）の版（初期化の答え・権限の頼み・続き・作業中の送信・砂場で包んだ動きを確かめた版） */
 export const TESTED_VERSION = "1.5.24";
@@ -62,7 +63,8 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * agy の --sandbox は使わず、まるごと Kickoff の砂場（sandbox-exec）で包む（agy の砂場はネットワークも切り、包んだうえで重ねるとコマンドが全部失敗する）。
  * agy はどの権限の頼みにも allow_once と reject_once しか出さないが、覚えるのはいつも Kickoff の側にする。
  * 作業中に次の指示を送ると、agy はいまの作業を end_turn で区切り、同じ会話で両方に答える（agy 1.5.24 で確かめた）ので、伝えた発言はすぐ送る。
- * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）
+ * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）。
+ * サブエージェント（invoke_subagent）と計画モードの計画の文書は、Claude Code の Agent・ExitPlanMode の形で出す（tools.ts）
  */
 const GEMINI_SPEC: AcpProviderSpec = {
   id: "gemini",
@@ -83,6 +85,8 @@ const GEMINI_SPEC: AcpProviderSpec = {
   steer: true,
   systemPromptMeta: agySystemPrompt,
   sessionMissing: agySessionMissing,
+  subagentOf: agySubagentOf,
+  planFileOf: agyPlanFileOf,
   authMethod: (params) => (params.auth?.mode === "api_key" ? "gemini-api-key" : null),
   authProblem: (params) => (params.auth?.mode === "api_key" && !params.auth.apiKey ? GEMINI_API_KEY_MISSING : null),
 };

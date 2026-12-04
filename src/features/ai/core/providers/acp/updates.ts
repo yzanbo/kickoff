@@ -1,6 +1,7 @@
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import { blockText, clipToolResult, setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ToolCall, ToolCallContent } from "./protocol";
+import { subagentTool, type AcpPlanFile, type DelegationHooks } from "./delegation";
 import { toolUse } from "@shared/ai/claudeTools";
 
 /**
@@ -30,9 +31,29 @@ export interface UpdateState {
   compacted: boolean;
   /** コアの MCP サーバーの名前（MCP のツールの見分けに使う） */
   mcpServers: string[];
+  /** CLI ごとのサブエージェント・計画の文書の見分け */
+  hooks: DelegationHooks;
+  /** この作業で起動したサブエージェントの呼び出し ID（結果は作業の終わりに出す。ほかの会話のツールは最後のものの下に出す） */
+  subagents: string[];
+  /** この作業で書いた計画の文書（最後のもの） */
+  planFile: AcpPlanFile | null;
 }
 
-export const createUpdateState = (mcpServers: string[]): UpdateState => ({ tools: new Map(), text: "", thought: "", lastText: "", usage: null, costUsd: undefined, compacting: false, manualCompact: false, compacted: false, mcpServers });
+export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks = { cwd: "" }): UpdateState => ({
+  tools: new Map(),
+  text: "",
+  thought: "",
+  lastText: "",
+  usage: null,
+  costUsd: undefined,
+  compacting: false,
+  manualCompact: false,
+  compacted: false,
+  mcpServers,
+  hooks,
+  subagents: [],
+  planFile: null,
+});
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
@@ -126,27 +147,49 @@ function resultText(call: ToolCall): string {
 /** ファイルを変えるツールは差分が届くまで記録に出さない（Claude Code の編集の形にするため） */
 const waitsForDiff = (call: ToolCall) => (call.kind === "edit" || call.kind === "delete") && !(call.content ?? []).some((c) => c.type === "diff") && call.status !== "completed" && call.status !== "failed";
 
-/** ツールの呼び出しが届いた・変わった */
-function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState): void {
+/**
+ * ツールの呼び出しが届いた・変わった。nested はほかの会話（サブエージェント）のツール: 起動した呼び出しの下に出し、ID は会話ごとに分ける。
+ * サブエージェントの起動は Agent の形で出し、結果は作業の終わりに出す（delegation.ts）。計画の文書を書いたら覚える
+ */
+function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState, nested?: { parent: string; sessionId: string }): void {
   flushText(cb, state);
-  const entry = state.tools.get(update.toolCallId) ?? { call: { toolCallId: update.toolCallId }, emitted: false, done: false };
+  const key = nested ? `${nested.sessionId}:${update.toolCallId}` : update.toolCallId;
+  const entry = state.tools.get(key) ?? { call: { toolCallId: update.toolCallId }, emitted: false, done: false };
   const defined = Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined && v !== null)) as Partial<ToolCall>;
   entry.call = { ...entry.call, ...defined };
-  state.tools.set(update.toolCallId, entry);
+  state.tools.set(key, entry);
   const call = entry.call;
   if (call.kind === "think") return;
-  const tools = callAsTools(call, state.mcpServers);
-  const ids = tools.map((_, i) => (tools.length > 1 ? `${call.toolCallId}#${i}` : call.toolCallId));
+  const subagent = nested ? null : (state.hooks.subagentOf?.(call) ?? null);
+  const plan = nested ? null : (state.hooks.planFileOf?.(call, state.hooks.cwd) ?? null);
+  if (plan) state.planFile = plan;
+  const tools = subagent ? [subagentTool(subagent)] : callAsTools(call, state.mcpServers);
+  const ids = tools.map((_, i) => (tools.length > 1 ? `${key}#${i}` : key));
+  const parent = nested ? { parent: nested.parent } : {};
   if (!entry.emitted && !waitsForDiff(call)) {
     entry.emitted = true;
-    tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input }));
+    tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
+    if (subagent) state.subagents.push(key);
   }
   if (entry.emitted && !entry.done && (call.status === "completed" || call.status === "failed")) {
     entry.done = true;
     const failed = call.status === "failed";
+    // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わりまで待つ
+    if (subagent && !failed) return;
+    if (subagent) state.subagents = state.subagents.filter((id) => id !== key);
     const content = clipToolResult(resultText(call)) || (failed ? "失敗しました" : "");
-    for (const id of ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed });
+    for (const id of ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed, ...parent });
   }
+}
+
+/**
+ * ほかの会話（CLI がサブエージェントに開いた会話）の知らせ: ツールだけを、この作業でいちばん新しく起動したサブエージェントの下に出す
+ * （発言・考え・使用量は親の会話のものではないので出さない。サブエージェントを起動していなければ読み飛ばす）
+ */
+export function foreignUpdate(update: Record<string, unknown> & { sessionUpdate: string }, cb: ProviderCallbacks, state: UpdateState, sessionId: string): void {
+  const parent = state.subagents.at(-1);
+  if (!parent || (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update")) return;
+  toolUpdate(update as unknown as ToolCall, cb, state, { parent, sessionId });
 }
 
 /** session/update を記録にする（usage・圧縮・返答・思考・ツール。ほかは読み飛ばす） */

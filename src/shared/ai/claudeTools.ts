@@ -123,6 +123,8 @@ export interface ClaudeToolInputs {
   Grep: { pattern: string; path?: string };
   WebSearch: { query: string };
   WebFetch: { url: string };
+  Agent: { description: string; prompt?: string; subagent_type?: string };
+  ExitPlanMode: { plan: string; planFilePath?: string };
 }
 export type ClaudeToolName = keyof ClaudeToolInputs;
 export type ClaudeToolInput<N extends ClaudeToolName> = ClaudeToolInputs[N];
@@ -197,4 +199,8 @@ export const toolUse = {
   grep: (pattern: string, path?: string) => call("Grep", path ? { pattern, path } : { pattern }),
   webSearch: (query: string) => call("WebSearch", { query }),
   webFetch: (url: string) => call("WebFetch", { url }),
+  /** サブエージェントの起動（依頼の文と種類は分かったときだけ） */
+  agent: (description: string, extra: Pick<ClaudeToolInput<"Agent">, "prompt" | "subagent_type"> = {}) => call("Agent", { description, ...extra }),
+  /** 計画の提示（計画の文書の場所は分かったときだけ） */
+  exitPlanMode: (plan: string, planFilePath?: string) => call("ExitPlanMode", planFilePath ? { plan, planFilePath } : { plan }),
 };
