@@ -89,6 +89,8 @@ export class FakeProvider extends FakeProviderBase {
   lastSystemPrompt = "";
   /** 最後に指示に添えた文脈（子チャットの親など。なければ null） */
   lastTurnContext: string | null = null;
+  /** 最後の指示に添えた画像（なければ空） */
+  lastImages: NonNullable<ProviderTurnParams["images"]> = [];
   /** 実行ごとに渡された、自動の圧縮の前に足す圧縮前指示（順に） */
   preCompacts: ProviderTurnParams["preCompact"][] = [];
   /** これがあれば実行の初めに、自動の圧縮の前に圧縮前指示を足したと知らせる（値は足した発言の ID） */
@@ -100,7 +102,7 @@ export class FakeProvider extends FakeProviderBase {
   /** モデルの一覧（テストで入れる。なければ一覧を持たない AI） */
   models?: () => Promise<ModelOption[]>;
   async run(
-    params: { cwd: string; model?: string | null; prompt: string; promptId?: string; resumeSessionId: string | null; additionalDirectories: string[]; systemPrompt: string; preCompact?: ProviderTurnParams["preCompact"]; turnContext?: string | null; gate?: ToolGate },
+    params: { cwd: string; model?: string | null; prompt: string; promptId?: string; resumeSessionId: string | null; additionalDirectories: string[]; systemPrompt: string; preCompact?: ProviderTurnParams["preCompact"]; turnContext?: string | null; gate?: ToolGate; images?: ProviderTurnParams["images"] },
     cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent">,
     signal: AbortSignal,
   ): Promise<ProviderTurnResult> {
@@ -111,6 +113,7 @@ export class FakeProvider extends FakeProviderBase {
     this.lastDirs = params.additionalDirectories;
     this.lastSystemPrompt = params.systemPrompt;
     this.lastTurnContext = params.turnContext ?? null;
+    this.lastImages = params.images ?? [];
     this.lastGate = params.gate ?? null;
     this.prompts.push(params.prompt);
     this.promptIds.push(params.promptId);

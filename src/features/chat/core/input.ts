@@ -1,7 +1,7 @@
 // チャットに送る指示の下ごしらえ（Runner から使う）: チャットの作成・名前の付け方・添付（送る文の組み立て prompt/compose.ts）と届かなかった報告の書き添え
 import { randomUUID } from "node:crypto";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
-import { knownModel, askTitle, canAsk } from "@/features/ai/core/index";
+import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
 import type { Attachment, ChatOptionsPatch, GitHubLink } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -89,7 +89,7 @@ export async function createChat(deps: RunnerDeps, input: StartChatInput, create
   const messageUuid = randomUUID();
   store.events.add(chat.id, { type: "user", text: input.prompt, ...(attachments.length ? { attachments } : {}), message_uuid: messageUuid });
   if (!input.title) void autoTitle(deps, chat.id, titleText || attachments.map((a) => a.name).join("、"));
-  return { chat, prompt: await promptWithAttachments(deps, project, input.prompt, attachments), messageUuid };
+  return { chat, prompt: await promptWithAttachments(deps, project, input.prompt, attachments), messageUuid, images: await attachedImages(deps, attachments) };
 }
 
 /**
@@ -102,7 +102,7 @@ export async function followupPrompt(deps: RunnerDeps, chatId: number, text: str
   const notes = await messageNotes(deps.contributors ?? [], chatId, text);
   const prompt = appendSections(await promptWithAttachments(deps, project, text, attachments), ...notes.map((n) => n.text)) ?? "";
   const handover = notes.flatMap((n) => n.handover ?? []);
-  return { prompt, handover: handover.length ? { handover } : {} };
+  return { prompt, handover: handover.length ? { handover } : {}, images: await attachedImages(deps, attachments) };
 }
 
 /** 送る・伝える指示の後ろに添える文（登録した contributor の messageNote を order の順に。ないものは除く） */
@@ -145,6 +145,21 @@ async function autoTitle({ store, providers }: RunnerDeps, chatId: number, text:
   } catch {
     // 付けられなくても困らない（最初の発言のまま）
   }
+}
+
+/**
+ * 添えた画像の実体の場所（画像を指示と一緒に受け取れる AI に中身を渡すため。見つからない添付は除く。パスは文にも書き添えるので、
+ * 受け取れない AI はそれを読む）
+ */
+async function attachedImages({ attachments: port }: RunnerDeps, attachments: Attachment[]): Promise<TurnImage[]> {
+  if (!port) return [];
+  const images: TurnImage[] = [];
+  for (const a of attachments) {
+    if (!a.mime.startsWith("image/")) continue;
+    const path = await port.locate(a);
+    if (path) images.push({ path, mimeType: a.mime });
+  }
+  return images;
 }
 
 /** 添付のパスを書き添えた、AI に渡す文（添付の口が書く。ノートの写しの元のノートは、プロジェクトのノートのフォルダから引く） */

@@ -11,6 +11,7 @@ import type { ProviderId } from "@shared/settings/types";
 import type { Chat } from "@shared/chat/types";
 import type { RunShell } from "./shell";
 import { withIdleChat } from "./idle";
+import { imagesOf } from "./turnStart";
 import type { TurnEndTasks } from "@/features/chat/core/turnEnd";
 
 export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
@@ -61,12 +62,12 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
         let claimed = false;
         try {
           const attempt = store.events.list(chatId, { after: pending.eventId, types: ["user"], limit: 1 })[0];
-          const prompt = attempt?.type === "user" ? (await followupPrompt(deps, chatId, attempt.data.text, attempt.data.attachments ?? [])).prompt : null;
+          const prepared = attempt?.type === "user" ? await followupPrompt(deps, chatId, attempt.data.text, attempt.data.attachments ?? []) : null;
           const result = await port.retry(chatId, attempt?.type === "user", still);
           claimed = attempt?.type === "user";
-          if (attempt?.type === "user" && prompt !== null) {
+          if (attempt?.type === "user" && prepared !== null) {
             store.chats.update(chatId, { status: "running", error: null, unread: false });
-            void shell.execute(chatId, { chatId, prompt, promptId: attempt.data.message_uuid, claimedHandoffEventId: pending.eventId }, "message", null);
+            void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: attempt.data.message_uuid, ...imagesOf(prepared.images), claimedHandoffEventId: pending.eventId }, "message", null);
           }
           return result;
         } catch (error) {
@@ -89,11 +90,11 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
         made = chatId;
         shell.dispatch(chatId, { type: "begin", why: input.prepareSession ? "inherit" : "send" });
       };
-      const { chat, prompt, messageUuid } = await createChat(deps, input, begin).catch((e: unknown) => {
+      const { chat, prompt, messageUuid, images } = await createChat(deps, input, begin).catch((e: unknown) => {
         if (made !== null) shell.dispatch(made, { type: "prepared" });
         throw e;
       });
-      const item = { chatId: chat.id, prompt, promptId: messageUuid };
+      const item = { chatId: chat.id, prompt, promptId: messageUuid, ...imagesOf(images) };
       if (input.prepareSession) inheritThenExecute(chat.id, input.prepareSession, item);
       else void shell.execute(chat.id, item, "message", null);
       return store.chats.get(chat.id)!;

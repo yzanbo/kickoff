@@ -1,9 +1,12 @@
 // ACP の共通のプロバイダー（Cursor・Gemini）を偽の ACP のエージェントで確かめる（本物の agent・agy・アカウントは使わない。Gemini だけの振る舞いは gemini/provider.test.ts）
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { fakeAcpAgent, type FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { until } from "@/app/core/testing/testCore";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
 import { acpParams as params, guardedRun, onPrompt, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
@@ -159,6 +162,21 @@ test("作業中に伝える: ACP に足す口はないので預かり、いま�
   assert.deepEqual(prompts[1].params.prompt, [{ type: "text", text: "これも" }]);
   assert.equal(result.result, "了解");
   assert.equal(rec.control(), null, "終わったら作業中の操作を外す");
+});
+
+test("添えた画像: 初期化の答えで promptCapabilities.image を受けるなら指示の後ろに image の塊（base64）で渡し、受けないなら渡さない（パスは指示の文のまま）", async () => {
+  const image = path.join(tempDir(), "shot.png");
+  fs.writeFileSync(image, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  const images = [{ path: image, mimeType: "image/png" }, { path: path.join(path.dirname(image), "gone.png"), mimeType: "image/png" }];
+  const takes = fakeAcpAgent({ promptCapabilities: { image: true } });
+  await cursorProvider({ spawn: takes.spawn }).run(params({ prompt: `見て ${image}`, images }), recorder().cb, new AbortController().signal);
+  assert.deepEqual((await takes.waitFor("session/prompt")).prompt.slice(-2), [
+    { type: "text", text: `見て ${image}` },
+    { type: "image", data: Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64"), mimeType: "image/png" },
+  ]);
+  const plain = fakeAcpAgent({});
+  await cursorProvider({ spawn: plain.spawn }).run(params({ prompt: `見て ${image}`, images }), recorder().cb, new AbortController().signal);
+  assert.ok(!(await plain.waitFor("session/prompt")).prompt.some((b: { type: string }) => b.type === "image"));
 });
 
 test("止める: session/cancel を送り、cancelled で終わる。答えを待っている権限の頼みは cancelled で返す", async () => {

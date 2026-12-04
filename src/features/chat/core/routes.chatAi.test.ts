@@ -135,6 +135,29 @@ test("添付・承認依頼・プロバイダー・使用枠の API", async () =
   assert.equal((await api("POST /api/usage/refresh", { body: { provider: "claude" } })).body[0].status, "unavailable");
 });
 
+test("添えた画像: 新しいチャットにも続きの指示にも、画像の添付だけを保存先のパスと MIME で AI に渡す（パスは文にも書き添える。見つからない添付は渡さない）", async () => {
+  const { app, api, project, store, provider } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
+  const form = new FormData();
+  form.append("file", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "shot.png", { type: "image/png" }));
+  form.append("file", new File(["hello"], "a.txt", { type: "text/plain" }));
+  const uploaded = (await (await app.request("/api/uploads", { method: "POST", headers: AUTH, body: form })).json()) as { id: string; name: string; mime: string; size: number; kind: "file" }[];
+  const missing = { kind: "file" as const, id: randomUUID(), name: "gone.png", mime: "image/png", size: 1 };
+  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "見て", attachments: [...uploaded, missing] } })).body.id;
+  await until(() => store.chats.get(chatId)?.status === "completed");
+  assert.equal(provider.lastImages.length, 1);
+  assert.equal(provider.lastImages[0]?.mimeType, "image/png");
+  assert.equal(path.basename(provider.lastImages[0]?.path ?? ""), "shot.png");
+  assert.ok(fs.existsSync(provider.lastImages[0]?.path ?? ""));
+  assert.ok(provider.prompts.at(-1)!.includes(provider.lastImages[0]!.path));
+
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "これも", attachments: [uploaded[0]] } });
+  await until(() => provider.prompts.length === 2 && store.chats.get(chatId)?.status === "completed");
+  assert.deepEqual(provider.lastImages.map((i) => path.basename(i.path)), ["shot.png"]);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "画像なし" } });
+  await until(() => provider.prompts.length === 3 && store.chats.get(chatId)?.status === "completed");
+  assert.deepEqual(provider.lastImages, []);
+});
+
 test("チャット欄の / のコマンド: プロジェクトの作業場所で調べる。プロジェクトがなければ 404", async () => {
   const { call, project, provider } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
   provider.commandList = [{ name: "review", description: "コードを見直す", argument_hint: "" }];

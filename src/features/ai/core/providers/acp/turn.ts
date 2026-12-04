@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import { errorMessage } from "@shared/foundation/errors";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -5,7 +6,7 @@ import { StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc
 import type { SeatbeltPolicy } from "./sandbox";
 import { CLIENT_INFO } from "@/features/ai/core/providers/shared/process";
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
-import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, TurnImage } from "@/features/ai/core/providers/types";
 import type { ProviderId } from "@shared/settings/types";
 import { configChoices, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
 import { answerPermission } from "./permissions";
@@ -93,6 +94,21 @@ function stopResult(stop: StopReason, sessionId: string, state: { lastText: stri
   return { status: "completed", sessionId, result: state.lastText, ...context, ...cost };
 }
 
+/** 指示と一緒に渡す画像の大きさの上限（1 枚。base64 にして JSON-RPC の 1 行に載せるため。超えたものは指示に書き添えたパスで読ませる） */
+const MAX_INLINE_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** 添えた画像の中身（base64。読めない・上限を超えるものは除く） */
+async function inlineImages(images: TurnImage[]): Promise<{ data: string; mimeType: string }[]> {
+  const inlined: { data: string; mimeType: string }[] = [];
+  for (const image of images) {
+    const size = await fs.stat(image.path).then((s) => s.size, () => null);
+    if (size === null || size > MAX_INLINE_IMAGE_BYTES) continue;
+    const data = await fs.readFile(image.path).catch(() => null);
+    if (data) inlined.push({ data: data.toString("base64"), mimeType: image.mimeType });
+  }
+  return inlined;
+}
+
 /**
  * 1 回の実行（initialize → session/new か続き（session/resume、なければ session/load）→ session/prompt → 終わりの理由）。
  * 作業中に伝えた発言・断った理由の送り方は prompting.ts（steer の CLI は発言をすぐ送り、ほかは預かって指示の終わりに送る）
@@ -169,7 +185,9 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
     // システムプロンプトを受ける口（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える
     const takesSystemPrompt = Boolean(caps?.sessionCapabilities?.systemPrompt || deps.spec.systemPromptMeta);
-    let stop: StopReason = await prompts.run(promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt }));
+    // 画像を指示と一緒に受け取れるエージェントには中身を渡す（受け取れなければ、指示に書き添えたパスを読む）
+    const images = caps?.promptCapabilities?.image ? await inlineImages(params.images ?? []) : [];
+    let stop: StopReason = await prompts.run(promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images }));
     if (signal.aborted) stop = "cancelled";
     // 止めたので送らなかった預かりの発言は、届かなかったことを知らせる
     const unsent = prompts.takeUnsent();

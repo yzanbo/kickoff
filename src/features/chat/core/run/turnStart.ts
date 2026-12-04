@@ -9,6 +9,8 @@ import { manualPreCompactMessage, postCompactMessage } from "@shared/chat/prompt
 import { marksOf } from "@shared/chat/handoff";
 import type { ChatRun } from "./chatRun";
 import type { RunShell } from "./shell";
+import type { TurnImage } from "@/features/ai/core/index";
+import type { TurnRequest } from "./turn/contributor";
 
 /** 作業を動かす（指示なら文を組み立てて発言を記録してから。組み立てられなければ送信待ちの次へ進み、送った所に理由を返す・残す） */
 export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, effect: Extract<Effect, { do: "start_turn" }>): Promise<void> {
@@ -44,8 +46,11 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   run.endSending();
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
   store.chats.update(chatId, { status: "running", error: null, unread: false, ...m.options });
-  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid }, effect.turn, null, effect.pauseAfter);
+  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null, effect.pauseAfter);
 }
+
+/** 添えた画像があるときだけ依頼に載せる */
+export const imagesOf = (images: TurnImage[]): Pick<TurnRequest, "images"> => (images.length > 0 ? { images } : {});
 
 /**
  * いまの作業に「いま」を足す（文を組み立ててから。組み立てている間に作業が終わった・足せなくなった・次の命令が出たら足さない = 行は預かりに残る）。

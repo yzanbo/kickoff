@@ -69,12 +69,14 @@ export function sessionRequest(params: ProviderTurnParams, caps: AgentCapabiliti
   };
 }
 
-/** 指示（新しいセッションでシステムプロンプトを受けないエージェントなら頭にそれを、指示に添える文脈があれば次に別の塊で） */
-export function promptBlocks(params: Pick<ProviderTurnParams, "prompt" | "turnContext" | "systemPrompt">, opts: { withSystemPrompt: boolean }): ContentBlock[] {
+/** 指示（新しいセッションでシステムプロンプトを受けないエージェントなら頭にそれを、指示に添える文脈があれば次に別の塊で。画像の中身は最後に） */
+export function promptBlocks(params: Pick<ProviderTurnParams, "prompt" | "turnContext" | "systemPrompt">, opts: { withSystemPrompt: boolean; images?: { data: string; mimeType: string }[] }): ContentBlock[] {
   return [
     ...(opts.withSystemPrompt && params.systemPrompt ? [text(`<kickoff_context>\n${params.systemPrompt}\n</kickoff_context>`)] : []),
     ...(params.turnContext ? [text(params.turnContext)] : []),
     text(params.prompt),
+    // 添えた画像の中身（受け取れるエージェントだけ。パスは指示の文にも書き添えてある）
+    ...(opts.images ?? []).map((image): ContentBlock => ({ type: "image", data: image.data, mimeType: image.mimeType })),
   ];
 }
 

@@ -5,7 +5,7 @@ import { appendSections } from "@/features/chat/core/prompt/compose";
 import { permissionOnlyGate, type PreCompactRequest, type ProviderCallbacks, type ProviderTurnResult, type SandboxPlan, type ToolGate } from "@/features/ai/core/index";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
-import type { ProviderTurnParams } from "@/features/ai/core/index";
+import type { ProviderTurnParams, TurnImage } from "@/features/ai/core/index";
 import { isInsideAnyLoose } from "@/foundation/core/system/paths";
 import type { TurnContext, TurnContributor, TurnParts, TurnRun, TurnRunPatch } from "./contributor";
 
@@ -83,12 +83,13 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
 export function toProviderParams(
   chat: Chat,
   parts: CollectedParts,
-  run: { cwd: string; prompt: string; promptId?: string; model: string | null; compact: boolean; autoCompactPct: number | null; auth: NonNullable<ProviderTurnParams["auth"]>; cb: Pick<ProviderCallbacks, "requestApproval">; signal: AbortSignal },
+  run: { cwd: string; prompt: string; promptId?: string; images?: TurnImage[]; model: string | null; compact: boolean; autoCompactPct: number | null; auth: NonNullable<ProviderTurnParams["auth"]>; cb: Pick<ProviderCallbacks, "requestApproval">; signal: AbortSignal },
 ): ProviderTurnParams {
   return {
     cwd: run.cwd,
     prompt: run.prompt,
     ...(run.promptId ? { promptId: run.promptId } : {}),
+    ...(run.images?.length ? { images: run.images } : {}),
     systemPrompt: parts.systemPrompt,
     turnContext: parts.turnContext,
     resumeSessionId: chat.session_id,

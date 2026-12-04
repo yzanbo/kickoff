@@ -89,11 +89,22 @@ export interface PreCompactRequest {
   doneMark: string;
 }
 
+/** 指示に添えた画像（実体のパスと MIME） */
+export interface TurnImage {
+  path: string;
+  mimeType: string;
+}
+
 export interface ProviderTurnParams {
   cwd: string;
   prompt: string;
   /** 指示の ID（自分の発言の記録の message_uuid。ファイルをこの発言の時点に戻すときの目印） */
   promptId?: string;
+  /**
+   * 指示に添えた画像（パスは prompt にも書き添えてある）。画像を指示と一緒に受け取れる AI だけが中身を渡し、ほかの AI は書き添えたパスを
+   * ファイルを読むツールで読む。省けばなし
+   */
+  images?: TurnImage[];
   /** 手で頼んだ圧縮（prompt は "/compact"。Claude Code はその文で、ほかの CLI はこの印で圧縮の口を呼ぶ） */
   compact: boolean;
   /** プロバイダー既定のシステムプロンプトに追記する Kickoff の文脈 */

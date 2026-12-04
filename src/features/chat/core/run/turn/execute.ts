@@ -33,7 +33,7 @@ import { recordPlannedEffort } from "./plannedEffort";
  * チャットの run に書く（画面には殻が配る）。失敗はチャットの失敗として記録する（投げない）。中断は signal で伝わる
  */
 export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: TurnRequest, signal: AbortSignal): Promise<TurnOutcome> {
-  const { chatId, prompt, promptId, compact = false, compactTrigger } = request;
+  const { chatId, prompt, promptId, images, compact = false, compactTrigger } = request;
   const { store, providers } = deps;
   // 実行に足すもの（チャット自身と、上の機能が登録したもの）
   const contributors = [chatTurnParts(deps, runtime), ...(deps.contributors ?? [])];
@@ -114,6 +114,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         cwd,
         prompt,
         promptId,
+        images,
         model,
         compact: compact || prompt.trim() === "/compact", // 手で頼んだ圧縮（送信待ちの圧縮の行・チャット欄に書いた /compact）
         autoCompactPct: store.settings.get().auto_compact_pct,

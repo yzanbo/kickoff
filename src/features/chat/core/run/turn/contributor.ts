@@ -4,7 +4,7 @@ import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
 import type { Chat, ChatStatus } from "@shared/chat/types";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { Project } from "@shared/projects/types";
-import type { PreCompactRequest, ProviderCallbacks, ProviderTurnResult, SandboxPlan, ToolGate } from "@/features/ai/core/index";
+import type { PreCompactRequest, ProviderCallbacks, ProviderTurnResult, SandboxPlan, ToolGate, TurnImage } from "@/features/ai/core/index";
 import type { TurnKind } from "@/features/chat/core/run/machine/types";
 import type { TurnMarks } from "@/features/chat/core/run/machine/marks";
 import type { PromptSection } from "@/features/chat/core/prompt/sections";
@@ -15,6 +15,8 @@ export interface TurnRequest {
   prompt: string;
   /** 指示の ID（自分の発言の記録の message_uuid。ファイルを戻すときの目印） */
   promptId?: string;
+  /** 指示に添えた画像（ProviderTurnParams.images。パスは prompt にも書き添えてある） */
+  images?: TurnImage[];
   /** 会話の要約（/compact）。発言・結果としては残さず、未読にもしない */
   compact?: boolean;
   /**
