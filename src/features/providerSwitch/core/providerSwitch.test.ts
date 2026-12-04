@@ -81,3 +81,22 @@ test("再準備中に保留が変わったら保存せず、作成したファ�
   await assert.rejects(retryProviderHandoffPreparation({ store, uploads: { save: async (file) => { const saved = await uploads.save(file); created.push(saved.id); return saved; }, resolve: (id) => uploads.resolve(id), remove: (id) => uploads.remove(id) }, requireIdle: () => {}, git: async () => { store.chatProviderHandoffs.remove(chat.id); return git(); } }, chat.id), /状態が変わった/);
   assert.equal(await uploads.resolve(created[0]), undefined);
 });
+
+test("Gemini へも替えられ、離れている間に作業場所を移していたら覚えた Gemini の会話は続けずに新しい会話で記録を渡す（Codex の覚えは移しても続ける）", async () => {
+  const { store, project } = setupCore(new ScriptedProvider(async () => ({ status: "completed", sessionId: "x" })));
+  const deps = { store, uploads: new UploadStore(tempDir()), requireIdle: () => {}, git };
+  const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
+  store.events.add(chat.id, { type: "user", text: "最初", message_uuid: "1" });
+  const done = store.events.add(chat.id, { type: "result", status: "completed", session_id: "claude-1" });
+  store.chatProviderSessions.save(chat.id, "gemini", "agy-old", done.id);
+  store.chatProviderSessions.save(chat.id, "codex", "codex-old", done.id);
+  const place = { project_id: project.id, worktree_path: null, branch: null, dir: project.repo_path };
+  store.events.add(chat.id, { type: "workplace_moved", from: place, to: { ...place, worktree_path: "/w", dir: "/w" }, reason: "user" });
+  const toGemini = await prepareAndCommitProviderSwitch(deps, { chatId: chat.id, expectedProvider: "claude", target: "gemini", queueWasPaused: false });
+  assert.equal(toGemini.chat.provider, "gemini");
+  assert.equal(toGemini.chat.session_id, null);
+  assert.equal(store.chatProviderSessions.get(chat.id, "gemini"), undefined, "古い会話の覚えは捨てる");
+  assert.match(store.chatProviderHandoffs.get(chat.id)!.context, /最初/, "覚えの位置より前の会話も渡す");
+  const toCodex = await prepareAndCommitProviderSwitch(deps, { chatId: chat.id, expectedProvider: "gemini", target: "codex", queueWasPaused: false });
+  assert.equal(toCodex.chat.session_id, "codex-old");
+});

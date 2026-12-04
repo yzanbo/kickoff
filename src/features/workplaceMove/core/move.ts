@@ -1,21 +1,27 @@
 // チャットの作業場所を移す。利用者・AI が移すときも、Kickoff が自動で変えるとき
 // （ワークツリーを片付けた・別のプロジェクトへ移した・プロジェクトのフォルダを変えた）も同じここを通す:
-// 会話を新しいセッションに写し、古い会話記録をゴミ箱へ入れ、作業場所とブランチを書き替え、区切り workplace_moved を置く
+// 会話を新しいセッションに写し（写せない AI は新しい会話にして会話の記録を引き継ぎの文に用意し）、古い会話記録をゴミ箱へ入れ、
+// 作業場所とブランチを書き替え、区切り workplace_moved を置く
 import { errorMessage } from "@shared/foundation/errors";
 import type { ChatEventDataOf, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
-import type { Chat } from "@shared/chat/types";
+import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
+import { providerCan } from "@shared/ai/providers";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
 import { currentBranch } from "@/foundation/core/workplace/reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { AgentProvider } from "@/features/ai/core/index";
+import type { UploadStore } from "@/features/attachments/core/index";
+import { prepareProviderHandoff } from "@/features/providerSwitch/core/index";
 
 export interface WorkplaceMoveDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects">;
   providers: Record<ProviderId, AgentProvider>;
   /** 写したあとの古い会話記録をゴミ箱へ入れる口（ほかのチャット・ほかの Kickoff が使っていれば入れない） */
   sessionTrash?: SessionTrash;
+  /** 新しい会話に渡す会話の記録の長文を置く添付の保存先（作業場所を移しても会話を続けられない AI のとき） */
+  uploads: Pick<UploadStore, "save" | "resolve" | "remove">;
 }
 
 export interface WorkplaceMoveInput {
@@ -82,7 +88,9 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
   const old = chat.session_id;
   const provider = deps.providers[chat.provider];
   const copyForMove = provider.sessions?.copyForMove;
-  if (old && copyForMove) {
+  // 作業場所を移しても会話を続けられない AI（続きの会話が元の作業フォルダのまま動く）は、新しい会話にして会話の記録を渡す
+  const handoff = old && !providerCan(chat.provider, "workplace_resume") ? await restartHandoff(deps, chat.id, isManual(input.reason)) : null;
+  if (old && copyForMove && !handoff) {
     let copied: { sessionId: string; previousFile: string } | null = null;
     let failure: string | null = null;
     try {
@@ -99,6 +107,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
 
   // 移したあとの起点: 区切りの直前の、最後まで終わった作業の終わり（写したなら新しいセッションの同じ発言 ID）
   const point = resumePointBefore(store.events.list(chatId));
+  if (handoff) store.chats.update(chatId, { session_id: null, context_tokens: null, context_window: null });
   if (target.id !== chat.project_id) {
     // 別のプロジェクトへ: グループ・作業場所・ブランチは元のプロジェクトのものなので外す（作業場所は移った先の本体）
     store.chats.move(chatId, target.id);
@@ -120,8 +129,23 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     ...(input.busy ? { busy: input.busy } : {}),
     ...(input.afterFinish ? { after_finish: true as const } : {}),
     ...(point?.session_id && point.message_id ? { session_id: point.session_id, message_id: point.message_id } : {}),
+    ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
   });
   return store.chats.get(chatId)!;
+}
+
+/**
+ * 新しい会話に渡す会話の記録（AI を替えて続けると同じ形。長文は添付の保存先に写す）。用意できなければ、利用者・AI が移すときは移さずに 400、
+ * 自動で変えるとき（元の作業場所はもうない）は記録の読み方だけを案内する（元の会話は元の作業フォルダでしか続かないので、続けない）
+ */
+async function restartHandoff(deps: WorkplaceMoveDeps, chatId: number, manual: boolean): Promise<{ context: string; created: Attachment[] }> {
+  try {
+    const prepared = await prepareProviderHandoff(deps.uploads, chatId, deps.store.events.list(chatId));
+    return { context: `作業場所を移したので、新しい会話で続けます。${prepared.context}`, created: prepared.created };
+  } catch (e) {
+    if (manual) throw new Invalid(`新しい会話に渡す会話の記録を用意できなかったので、作業場所を移しませんでした（${errorMessage(e)}）`);
+    return { context: `作業場所を移したので、新しい会話で続けます。以前の会話の記録を用意できませんでした（${errorMessage(e)}）。必要なら kickoff_chat の read_chat でチャット ${chatId} の記録を確認してください。`, created: [] };
+  }
 }
 
 /** 移したあと最初の実行の指示に添える、移動の知らせ（まだ知らせていない区切りがなければ null） */

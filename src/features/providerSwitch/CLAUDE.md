@@ -14,6 +14,7 @@
 - 引き継ぎの印を取るのは命令の実行（読むだけの判定で取らない）。動かす直前に `sending` と書き、DB のトランザクションと対にする。
 - 送ったあとの失敗・中断・起動時の `sending` は受信不明にし、利用者が確かめるまで送り直さない（`confirmResendProviderHandoff`）。
 - 替えられる AI は `SWITCHABLE_PROVIDERS`（名前で書かない）。チップは権限モード・送信待ち・作業中の子チャット・巻き戻せなくなることを確かめてから替える。
+- 替える先が作業場所を移しても会話を続けられない AI（`workplace_resume` がない）で、離れている間に作業場所を移していたら、覚えた会話は続けずに捨てる（`freshTarget`。記録は覚えの位置より前から渡す）。
 
 ## 落とし穴
 - chat の表は chat の店の操作（`chats.write`・`events.write`・`patchData`）で書く。会話記録の片付けには `rememberedSessions` で覚えを渡す。

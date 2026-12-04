@@ -26,6 +26,8 @@ export interface ProviderSwitchInput {
   afterEventId: number | null;
   currentLastEventId: number | null;
   queueWasPaused: boolean;
+  /** 替える先の AI の覚えた会話を続けずに捨てる（離れている間に作業場所を移し、その AI では元の作業フォルダのまま動くとき） */
+  freshTarget?: boolean;
 }
 
 /** 保存したあとの知らせ（知らせ先の失敗で、保存済みの操作を失敗扱いにしない。再試行による二重切り替えを防ぐ） */
@@ -57,8 +59,9 @@ export function createProviderSwitchStore(db: DatabaseSync, onChange: Notify, s:
           if (pending) s.events.patchData(current.id, pending.eventId, "provider_switched", { handoff_status: "superseded" });
           // いまの AI のセッションは chats.session_id だけが持つ: 離れる AI の分を覚えに書き、戻る AI の分は覚えから読んで消す
           if (current.session_id) s.chatProviderSessions.save(current.id, current.provider, current.session_id, input.currentLastEventId);
-          const targetSession = s.chatProviderSessions.get(current.id, input.target);
-          if (targetSession) s.chatProviderSessions.remove(current.id, input.target);
+          const remembered = s.chatProviderSessions.get(current.id, input.target);
+          if (remembered) s.chatProviderSessions.remove(current.id, input.target);
+          const targetSession = input.freshTarget ? undefined : remembered;
           const id = s.events.write(current.id, {
             type: "provider_switched",
             from: current.provider,

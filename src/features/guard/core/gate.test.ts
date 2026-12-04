@@ -92,7 +92,7 @@ test("書く先をまとめて（guardWrites）: 最初に断られたら止め�
   assert.equal(asked.length, 1);
 });
 
-test("読む先: 自分の保存先・見せない DB の SQLite のファイルは断り、ほかは null。相対パスは作業フォルダ、~ はホームで解く", async () => {
+test("読む先: 自分の保存先（添付の保存先は除く）・見せない DB の SQLite のファイルは断り、ほかは null。相対パスは作業フォルダ、~ はホームで解く", async () => {
   const work = tempDir({ real: true });
   const secret = path.join(work, "data", "secret.db");
   const hiddenDb = [{ name: "本番", engine: "sqlite" as const, host: null, port: null, file: { names: [secret], absolute: [secret] } }];
@@ -103,6 +103,8 @@ test("読む先: 自分の保存先・見せない DB の SQLite のファイル
   assert.equal((await gate.guardRead("~/Library/Application Support/Kickoff/kickoff.db"))?.allow, false);
   assert.equal((await gate.guard({ name: "Write", input: { file_path: "data/secret.db" } }))?.allow, false);
   assert.equal(await gate.guardRead(path.join(work, "src", "a.ts")), null);
+  // 添付の保存先は読める（AI を替えた・作業場所を移した引き継ぎの長文も、ACP の AI のファイルを読むツールの頼みで読む）
+  assert.equal(await gate.guardRead(path.join(self.dataDir, "uploads", "4c9a0817", "chat-1-event-2.txt")), null);
 });
 
 test("権限モードの答え・承認なしのコマンド・断ったことを伝える文", async () => {

@@ -71,12 +71,39 @@ test("uploadsInUse: 候補の添付のうち、記録（発言・回答・AI の
   const store = testStore();
   const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "claude" });
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
-  const [a, b, c, d] = ["aaaaaaaa", "bbbbbbbb", "cccccccc", "dddddddd"].map((h) => `${h}-0000-4000-8000-000000000000`);
+  const [a, b, c, d, e] = ["aaaaaaaa", "bbbbbbbb", "cccccccc", "dddddddd", "eeeeeeee"].map((h) => `${h}-0000-4000-8000-000000000000`);
   store.events.add(chat.id, { type: "user", text: "見て", attachments: [makeAttachment(a)], message_uuid: "u1" });
   store.events.add(chat.id, { type: "provider_switched", from: "claude", to: "codex", handoff_attachments: [makeAttachment(b)] });
+  const place = { project_id: project.id, worktree_path: null, branch: null, dir: "/tmp/p" };
+  store.events.add(chat.id, { type: "workplace_moved", from: place, to: place, reason: "user", handoff_context: "記録", handoff_attachments: [makeAttachment(e)] });
   // ツールの結果の中の同じ形の文字は数えない
   store.events.add(chat.id, { type: "tool_result", tool_use_id: "t1", content: d, is_error: false });
   store.outbox.save(chat.id, { now: [], later: [{ id: "q1", text: "", options: {}, attachments: [makeAttachment(c)], created_at: "2026-11-22T00:00:00.000Z" }], stops: [], paused: false });
-  assert.deepEqual([...store.events.uploadsInUse([a, b, c, d])].sort(), [a, b, c]);
+  assert.deepEqual([...store.events.uploadsInUse([a, b, c, d, e])].sort(), [a, b, c, e]);
+  assert.ok(store.events.uploadIdsIn([chat.id]).has(e), "作業場所を移した引き継ぎの長文も、チャットを消すときの片付けの候補");
   assert.deepEqual([...store.events.uploadsInUse([])], []);
+});
+
+test("pendingWorkplaceHandoff: 作業場所を移して新しい会話にした引き継ぎの文は、そのあと最後まで終わった作業・AI の交代・コンテキストの消去があるまで返す（失敗した作業では外さない）", () => {
+  const store = testStore();
+  const project = store.projects.create({ name: "p", repo_path: "/tmp/p", provider: "gemini" });
+  const chat = store.chats.create({ project_id: project.id, provider: "gemini", title: "c", status: "completed" });
+  const place = { project_id: project.id, worktree_path: null, branch: null, dir: "/tmp/p" };
+  const moved = (context?: string) => store.events.add(chat.id, { type: "workplace_moved", from: place, to: place, reason: "user", ...(context ? { handoff_context: context } : {}) });
+  assert.equal(store.events.pendingWorkplaceHandoff(chat.id), null);
+  moved("記録 1");
+  assert.equal(store.events.pendingWorkplaceHandoff(chat.id), "記録 1");
+  // 新しい会話の前にもう一度移した（会話がないので引き継ぎを作らない）: 前の区切りの文を渡す
+  moved();
+  assert.equal(store.events.pendingWorkplaceHandoff(chat.id), "記録 1");
+  store.events.add(chat.id, { type: "result", status: "failed", session_id: "s2" });
+  assert.equal(store.events.pendingWorkplaceHandoff(chat.id), "記録 1");
+  store.events.add(chat.id, { type: "result", status: "completed", session_id: "s2" });
+  assert.equal(store.events.pendingWorkplaceHandoff(chat.id), null);
+  moved("記録 2");
+  store.events.add(chat.id, { type: "provider_switched", from: "gemini", to: "claude" });
+  assert.equal(store.events.pendingWorkplaceHandoff(chat.id), null, "AI を替えたら、替えた先の引き継ぎに任せる");
+  moved("記録 3");
+  store.events.add(chat.id, { type: "context_cleared" });
+  assert.equal(store.events.pendingWorkplaceHandoff(chat.id), null);
 });

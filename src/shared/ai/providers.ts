@@ -39,6 +39,11 @@ export const PROVIDER_CAPABILITIES = [
   "auto_pre_compact",
   /** 計画モードの計画を承認のカード（ExitPlanMode）で聞ける。ない AI では、計画モードの作業の終わりに計画の文書と「この計画で進める」を出す */
   "plan_approval",
+  /**
+   * 作業場所を移しても同じ会話を続けられる（Claude は会話を新しいセッションに写し、Codex は続きに新しい作業フォルダを渡す）。
+   * ない AI（続きの会話が元の作業フォルダのまま動く Gemini など）は、移したら新しい会話にして、会話の記録を引き継ぎの文で渡す
+   */
+  "workplace_resume",
 ] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 
@@ -77,7 +82,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval"],
+    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
   },
@@ -88,7 +93,7 @@ export const PROVIDERS = {
     hue: 160,
     mark: "letter",
     installHint: "codex CLI が見つかりません（brew install codex）",
-    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go", "actual_effort"],
+    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go", "actual_effort", "workplace_resume"],
     reachability: "https://api.openai.com/",
     loginNotice: null,
   },
@@ -111,7 +116,7 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "wrapped_sandbox"],
+    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "wrapped_sandbox"],
     // agy がサブスクで話す先（Gemini Code Assist の API。agy 1.5.24 の本体の文字列で確かめた）
     reachability: "https://cloudcode-pa.googleapis.com/",
     loginNotice: {

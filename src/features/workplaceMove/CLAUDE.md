@@ -11,6 +11,7 @@
 - 作業場所が変わる道はすべて `workplaceMove.api.move`（`withIdleChat` → `moveChatWorkplace`）を通す。道を足すときも通す（ほかのプロジェクトへ: 右クリックの「プロジェクトを移動」・ノートを欄の間で動かす notes の `noteTransfer.ts`）。
 - 区切りより前へは戻れない: 巻き戻し・分岐・ファイルを戻すは断り（`@shared/chat/boundaries`）、起点は区切りで止まる。画像はそのときの作業場所から解く。
 - 移したあと最初の実行にだけ知らせを添える（知らせたかは保存せず `store.events.pendingWorkplaceMove` で決める）。
+- 移しても会話を続けられない AI（表の `workplace_resume` がない。Gemini の続きは元の作業フォルダのまま動く）は、写さずに新しい会話にし、会話の記録（providerSwitch の `prepareProviderHandoff`）を区切りの `handoff_context` に置く。新しい会話で作業が最後まで終わるまで添える（`store.events.pendingWorkplaceHandoff`）。
 - AI の移動は予約（`reserveAtTurnEnd`）だけで、作業が最後まで終わってから移す（続きは `placeContinuation`）。取り消しは AI にも伝える。
 - AI の `move_workplace` の `project` はほかのプロジェクト・共通へ移す予約（`/move` と同じく子チャットごと・`to: main` だけ・いちばん上の親チャットだけ）。共通のチャットから利用者のプロジェクトへは設定「共通のチャットがほかのプロジェクトに書くとき」に従って聞き、プロジェクトのチャットからは聞かない。
 - 共通のチャットは作業場所を移せない（`workplaceMoveBlocked`。利用者が移すのは 409。作業フォルダが Git の中でも）。Git の作業場所を持つかはワークツリーの一覧と同じ `hasGitWorkplace`（projects）。画面の移す先は一覧が空なら出ない。プロジェクトと共通の間は `/move` で、ワークツリー・グループは外れる（ワークツリーは残す）。

@@ -19,8 +19,12 @@ test("AI ごとの表は、前の別々の表と同じ値（名前・CLI・チ�
 });
 
 test("「できる・できない」は前の AI の名前の分かれ道と同じ", () => {
-  // 砂場の診断・AI の切り替え（turn.ts・runner.ts・providerSwitch の claude・codex の if）
-  for (const capability of ["sandbox_diagnostics", "switch", "pay_as_you_go"] as const) assert.deepEqual(can(capability), ["claude", "codex"]);
+  // 砂場の診断（turn.ts・runner.ts の claude・codex の if）
+  for (const capability of ["sandbox_diagnostics", "pay_as_you_go"] as const) assert.deepEqual(can(capability), ["claude", "codex"]);
+  // AI を替えて続ける（Gemini は続ける会話がなければ新しい会話で引き継ぐ）
+  assert.deepEqual(can("switch"), ["claude", "codex", "gemini"]);
+  // 作業場所を移しても同じ会話を続けられる（Claude は写し、Codex は続きに作業フォルダを渡す。Gemini の続きは元の作業フォルダのまま動く）
+  assert.deepEqual(can("workplace_resume"), ["claude", "codex"]);
   // 砂場のオフ（Gemini は Kickoff の砂場で包まずに起動する）
   assert.deepEqual(can("sandbox_off"), ["claude", "codex", "gemini"]);
   // 画面の if（一覧の外のモデル・ファスト・推論の深さの既定・プランの使用枠は Claude）

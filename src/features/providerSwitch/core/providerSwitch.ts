@@ -35,7 +35,10 @@ export async function prepareAndCommitProviderSwitch(
   if (!project) throw new Error("プロジェクトが見つかりません");
   const events = store.events.list(chat.id);
   const expectedLastEventId = events.at(-1)?.id ?? null;
-  const previousTarget = store.chatProviderSessions.get(chat.id, input.target);
+  const remembered = store.chatProviderSessions.get(chat.id, input.target);
+  // 作業場所を移しても会話を続けられない AI の覚えた会話は、離れている間に作業場所を移していたら元の作業フォルダのまま動くので続けない（新しい会話に記録を渡す）
+  const stale = remembered !== undefined && !providerCan(input.target, "workplace_resume") && events.some((e) => e.type === "workplace_moved" && e.id > (remembered.last_event_id ?? 0));
+  const previousTarget = stale ? undefined : remembered;
   const lastSwitch = events.findLastIndex((e) => e.type === "provider_switched");
   const lastCompleted = events.slice(lastSwitch + 1).findLast((e) => e.type === "result" && e.data.status === "completed" && e.data.session_id === chat.session_id);
   // いまの AI がまだ引き継ぎを受けていなければ、切り替えたときの位置（引き継ぎの保留が持つ）
@@ -67,6 +70,7 @@ export async function prepareAndCommitProviderSwitch(
       afterEventId: previousTarget?.last_event_id ?? null,
       currentLastEventId,
       queueWasPaused: input.queueWasPaused,
+      freshTarget: stale,
     });
     const missing = prepared?.missing.length ? `添付 ${prepared.missing.length} 件が見つかりません` : null;
     return { chat: result.chat, warning: [preparationError, git.warning, missing].filter(Boolean).join("。") || null };

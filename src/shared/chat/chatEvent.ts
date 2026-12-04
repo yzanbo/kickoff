@@ -101,6 +101,12 @@ export type ChatEventData =
       after_finish?: true;
       session_id?: string;
       message_id?: string;
+      /**
+       * 作業場所を移しても会話を続けられない AI（表の workplace_resume がない）で、移したので新しい会話にしたときの、新しい会話に渡す会話の記録の文と、
+       * その長文の写し（チャットの添付の保存先。片付けは添付と同じ）。新しい会話で作業が最後まで終わるまで、送るたびに添える
+       */
+      handoff_context?: string;
+      handoff_attachments?: Attachment[];
     };
 
 /**
