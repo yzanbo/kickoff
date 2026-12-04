@@ -100,7 +100,7 @@ test("骨組みの色は tokens.css の --bg・--bg-sunken・--border と同じ�
   }
 });
 
-test("窓の地の色（THEME_BACKGROUNDS）は tokens.css の --bg と同じ", () => {
+test("ウィンドウの地の色（THEME_BACKGROUNDS）は tokens.css の --bg と同じ", () => {
   assert.equal(THEME_BACKGROUNDS.dark, cssVar(tokensCss, ":root", "--bg"));
   assert.equal(THEME_BACKGROUNDS.light, cssVar(tokensCss, ':root[data-theme="light"]', "--bg"));
 });

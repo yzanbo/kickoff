@@ -21,7 +21,7 @@ async function lostBetween(repo: string, head: string, to: string, branch: strin
   return readLost(repo, [head, "--not", to, ...(branch ? [`--exclude=${branch}`] : []), "--branches", "--remotes", "--tags", "--"]);
 }
 
-/** リセットの前の見込み（いまの HEAD から to へ。確かめの窓に添える） */
+/** リセットの前の見込み（いまの HEAD から to へ。確かめのダイアログに添える） */
 export async function resetPreview(repo: string, to: string): Promise<GitResetPreview> {
   assertRefName(to);
   return lostBetween(repo, "HEAD", to, await currentBranch(repo));

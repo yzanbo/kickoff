@@ -12,7 +12,7 @@ import type { AllChanges } from "./types";
  * 消し方（force: コミットしていない変更があっても消す。delete_branch: 取り出していたブランチも消す = PR がマージされたあとの片付け。
  * down_volumes: Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも消す。drop_db_connections: このワークツリーの DB から作った接続も消す。
  * close_terminals: そのワークツリーのフォルダ（とその中）で開いている内蔵ターミナルも止める（省けば true = 画面の確認の最初のチェックと AI の後始末と同じ）。
- * pull_main: 消したあと本体を最新にする = PR がマージされたあとの片付け。window_id: 頼んだ窓の ID（後片付けの知らせ worktree_cleanup にそのまま載る。省けば null = メインのウィンドウ））
+ * pull_main: 消したあと本体を最新にする = PR がマージされたあとの片付け。window_id: 頼んだウィンドウの ID（後片付けの知らせ worktree_cleanup にそのまま載る。省けば null = メインのウィンドウ））
  */
 export interface WorktreeRemoveBody {
   path: string;

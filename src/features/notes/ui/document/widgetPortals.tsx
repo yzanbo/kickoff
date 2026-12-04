@@ -47,7 +47,7 @@ export const widgetPortalsFacet = Facet.define<WidgetPortals, WidgetPortals | nu
 /** 要素を描いた portals（飾りの destroy では view を受け取れないので、描いたときに覚える） */
 const portalsByElement = new WeakMap<HTMLElement, WidgetPortals>();
 
-/** 飾り（WidgetType の toDOM・updateDOM・小窓の create）の要素 el に、React の部品を描く（同じ el なら描き直す） */
+/** 飾り（WidgetType の toDOM・updateDOM・ポップオーバーの create）の要素 el に、React の部品を描く（同じ el なら描き直す） */
 export function mountInEditor(view: EditorView, el: HTMLElement, node: ReactNode): void {
   const portals = view.state.facet(widgetPortalsFacet);
   if (!portals) return;
@@ -55,7 +55,7 @@ export function mountInEditor(view: EditorView, el: HTMLElement, node: ReactNode
   portals.mount(el, node);
 }
 
-/** 飾りの要素に描いた部品を外す（WidgetType の destroy・小窓の destroy） */
+/** 飾りの要素に描いた部品を外す（WidgetType の destroy・ポップオーバーの destroy） */
 export function unmountFromEditor(el: HTMLElement): void {
   portalsByElement.get(el)?.unmount(el);
 }

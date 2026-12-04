@@ -27,7 +27,7 @@ export function macosDesktopPlatform(): DesktopPlatform {
     quickLook: (window, file) => window.previewFile(file),
     // ログインシェルで動かす（PATH などはふだんのシェルと同じ）
     isDevElectronMain: (command) => ELECTRON_MAIN.test(command),
-    // 窓を隠したあとに呼ぶ。隠した時点で見えている窓がないので、Dock を押して戻っても窓は出ない（出すかは activate の側で決める）
+    // ウィンドウを隠したあとに呼ぶ。隠した時点で見えているウィンドウがないので、Dock を押して戻ってもウィンドウは出ない（出すかは activate の側で決める）
     hideApp: () => app.hide(),
   };
 }

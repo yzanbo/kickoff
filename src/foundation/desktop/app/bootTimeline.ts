@@ -97,7 +97,7 @@ export interface MetricsRow {
   core: { heapUsedMB: number; rssMB: number } | null;
   /** プロセスごと（Browser = メイン・Tab = 画面・GPU・Utility = コア（Kickoff Core）と DB ワーカー（名前で分ける））のメモリ（MB）と CPU（%） */
   processes: { type: string; name: string | null; pid: number; memoryMB: number; cpuPercent: number }[];
-  /** この間に画面から届いたメモリ（窓ごとに最後のもの） */
+  /** この間に画面から届いたメモリ（ウィンドウごとに最後のもの） */
   renderers: (RendererMemory & { pid: number })[];
 }
 

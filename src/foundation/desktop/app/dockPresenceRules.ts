@@ -1,4 +1,4 @@
-// Dock に出すかの決め方（Electron に依らない）: Kickoff の窓を閉じきったら Dock（⌘Tab）から消し、どれかを開いたら戻す。
+// Dock に出すかの決め方（Electron に依らない）: Kickoff のウィンドウを閉じきったら Dock（⌘Tab）から消し、どれかを開いたら戻す。
 // 閉じている間もメニューバーの項目・AI の作業・スマホ連携・通知は動き続ける（Electron の殻は dockPresence.ts）
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
 
@@ -17,7 +17,7 @@ export interface DockPresenceDeps {
 }
 
 export interface DockPresence {
-  /** 開いている窓の数が変わった（0 なら消し、1 つ以上なら出す） */
+  /** 開いているウィンドウの数が変わった（0 なら消し、1 つ以上なら出す） */
   update(openWindows: number): void;
 }
 

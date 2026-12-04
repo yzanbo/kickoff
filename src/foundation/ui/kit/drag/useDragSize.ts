@@ -5,7 +5,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 /** ドラッグの向き（x = 左右に動かして幅 / y = 上下に動かして高さ） */
 export type DragAxis = "x" | "y";
 
-/** ドラッグを終える知らせ（離した・取り消された（OS の操作・窓が後ろに回ったなど）・捕まえたポインターを失った） */
+/** ドラッグを終える知らせ（離した・取り消された（OS の操作・ウィンドウが後ろに回ったなど）・捕まえたポインターを失った） */
 const DRAG_ENDS = ["pointerup", "pointercancel", "lostpointercapture"] as const;
 
 /** ドラッグの間、文書の根に付ける印（layout.css が枠（iframe・webview）にポインターを渡さない） */

@@ -7,7 +7,7 @@ import { githubRefresh } from "./githubRefresh";
 export type GitHubDetail = GitHubIssueDetail | GitHubPullDetail;
 
 /**
- * 開いている issue・PR の中身。開いたとき・取り直しのボタン・窓に戻った・1 分ごとに GitHub に聞く。
+ * 開いている issue・PR の中身。開いたとき・取り直しのボタン・ウィンドウに戻った・1 分ごとに GitHub に聞く。
  * 同じものを取り直している間・失敗しても前の中身を出し（「更新中」の印）、別のものに移ったら読み込み中に戻す。
  * 移ったときは、コアが最後に取った中身（10 分まで）があれば、GitHub の答えが届くまでそれを出す
  */

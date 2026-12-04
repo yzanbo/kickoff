@@ -1,4 +1,4 @@
-// 流れの中を移る口（TimelineNav）の実装。チャットの画面がチャットごとに 1 回だけ作り、会話の欄が描くたびに窓を入れ直す
+// 流れの中を移る口（TimelineNav）の実装。チャットの画面がチャットごとに 1 回だけ作り、会話の欄が描くたびに仮想スクロールを入れ直す
 import { createCell } from "@/foundation/ui/store";
 import { chatLog, chatWindow, type TimelineNav, chatsApi } from "@/features/chat/ui";
 import { jumpToElement, jumpToEvent } from "./jumpToEvent";
@@ -12,9 +12,9 @@ const ATTACHED_FRAMES = 12;
 
 /** 会話の欄が描くたびに入れる、移る処理が読むいまの値（隠れている間は、隠す前の値のまま） */
 export interface TimelineNavWindow {
-  /** 窓でその記録の前後を描いて測り終えたら解決する */
+  /** 仮想スクロールでその記録の前後を描いて測り終えたら解決する */
   revealEvent: (eventId: number) => Promise<void>;
-  /** 窓で、その記録から聞いたチップを下に出す行の前後を描いて測り終えたら解決する */
+  /** 仮想スクロールで、その記録から聞いたチップを下に出す行の前後を描いて測り終えたら解決する */
   revealAttached: (eventId: number) => Promise<void>;
   /** その記録から聞いたチップの行で、畳んだチップ（「ほか n 件」）を全部出す */
   showAllAttached: (eventId: number) => void;
@@ -36,7 +36,7 @@ export interface TimelineNavParts {
   nav: TimelineNav;
   /** 描いた値を入れ直す（会話の欄が描くたびに。描き直しても口は同じ物） */
   setWindow: (window: TimelineNavWindow) => void;
-  /** その記録を読んで流れに出し、窓でその前後を描いて測り終えたら解決する */
+  /** その記録を読んで流れに出し、仮想スクロールでその前後を描いて測り終えたら解決する */
   drawn: (eventId: number) => Promise<void>;
   /** 描いたあとに、その記録の要素へ移る（開いたカードの中の行は、カードの中身が描かれるまで数フレーム待つ） */
   jumpWhenDrawn: (eventId: number) => void;

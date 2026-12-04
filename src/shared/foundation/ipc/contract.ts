@@ -41,7 +41,7 @@ export const invoke = <A extends unknown[], R = void>(): InvokeSpec<A, R> => ({ 
 export const send = <A extends unknown[]>(): SendSpec<A> => ({ kind: "send" });
 export const event = <A extends unknown[]>(): EventSpec<A> => ({ kind: "event" });
 
-/** フォルダを選ぶ窓の文（message: 窓の上に出す説明。省けば title / buttonLabel: 決めるボタンの名前 / defaultPath: 初めに開くフォルダ） */
+/** フォルダを選ぶダイアログの文（message: ダイアログの上に出す説明。省けば title / buttonLabel: 決めるボタンの名前 / defaultPath: 初めに開くフォルダ） */
 export interface PickFolderOptions {
   message?: string;
   buttonLabel?: string;
@@ -52,7 +52,7 @@ export interface PickFolderOptions {
 export const FOUNDATION_IPC = {
   /** ネイティブのダイアログ */
   dialog: {
-    /** フォルダを 1 つ選ぶ（やめたら null）。macOS の窓は title を出さないので、何のために選ぶかは options.message（窓の上の文）と buttonLabel で伝える */
+    /** フォルダを 1 つ選ぶ（やめたら null）。macOS のダイアログは title を出さないので、何のために選ぶかは options.message（ダイアログの上の文）と buttonLabel で伝える */
     pickFolder: invoke<[title?: string, options?: PickFolderOptions], string | null>(),
     /** 参照資料にするフォルダ・ファイルを選ぶ（複数可。やめたら空） */
     pickReferences: invoke<[], string[]>(),
@@ -92,7 +92,7 @@ export const FOUNDATION_IPC = {
     revealPath: invoke<[path: string]>(),
     /** ファイルをクリップボードに入れる（Finder・ほかのアプリ・入力欄に、ファイルとして貼れる形。ないパス・フォルダは断る） */
     copyFile: invoke<[path: string]>(),
-    /** ファイルをクイックルック（Finder のスペースキーと同じパネル）で見る。呼んだ窓の上に出す（macOS だけ。ほかの OS・ないパスは断る） */
+    /** ファイルをクイックルック（Finder のスペースキーと同じパネル）で見る。呼んだウィンドウの上に出す（macOS だけ。ほかの OS・ないパスは断る） */
     quickLook: invoke<[path: string]>(),
     /** ファイル・フォルダを macOS のゴミ箱へ入れる（Finder の「ゴミ箱に入れる」と同じで、Finder から戻せる。ないパス・入れられない場所は断る） */
     trashPath: invoke<[path: string]>(),
@@ -148,9 +148,9 @@ export const FOUNDATION_IPC = {
     /** 切り替えて、切り替えたあとの様子を返す（切り替えられない版では変えない） */
     set: invoke<[openAtLogin: boolean], LoginItemState>(),
   },
-  /** 見た目（窓の地の色） */
+  /** 見た目（ウィンドウの地の色） */
   appearance: {
-    /** 選んでいるテーマ（起動したとき・選び直したとき）。メインが覚えて、次の起動の窓の地の色と、開いている窓の地の色に使う */
+    /** 選んでいるテーマ（起動したとき・選び直したとき）。メインが覚えて、次の起動のウィンドウの地の色と、開いているウィンドウの地の色に使う */
     setTheme: send<[theme: ThemeChoice]>(),
   },
   /** Kickoff のコア（別のプロセス）の様子と、落ちた・応答しないときの操作（画面の上の帯） */

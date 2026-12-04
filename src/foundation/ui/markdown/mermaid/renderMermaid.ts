@@ -8,7 +8,7 @@ import { sanitizeMermaidSvg } from "./sanitizeSvg";
 import { renderInMermaidFrame } from "./mermaidFrame";
 
 /**
- * 描いた図（SVG）を覚えておく数と SVG の字数の合計（同じ図を開き直したとき・タブを切り替えたとき・流れの窓で行を外して戻したときに、描き直さない。
+ * 描いた図（SVG）を覚えておく数と SVG の字数の合計（同じ図を開き直したとき・タブを切り替えたとき・流れの仮想スクロールで行を外して戻したときに、描き直さない。
  * よく見る図ほど残す。1 件の SVG は数十〜数百 KB で、組み立ては画面のスレッドで数十〜数百 ms かかる）
  */
 const CACHE_LIMIT = 200;

@@ -17,7 +17,7 @@ import { pickFolder } from "./native";
  * チャット・設定はそのまま引き継ぐ。ワークツリーのチャットは、同じリポジトリの中なら同じワークツリーの中の新しいフォルダ、そうでなければ本体で続く（コアが付け替える）
  */
 export async function changeProjectFolder(project: Project): Promise<void> {
-  // 何のために選ぶのかを窓の上の文とボタンで伝える（macOS の窓は題を出さないため）
+  // 何のために選ぶのかをダイアログの上の文とボタンで伝える（macOS のダイアログは題を出さないため）
   const picked = await pickFolder("プロジェクトフォルダを変更", {
     message: `「${project.name}」のプロジェクトフォルダを変更します。新しいフォルダを選んでください（いま: ${project.repo_path}）。ファイルは移しません。`,
     buttonLabel: "このフォルダに変更",

@@ -37,7 +37,7 @@ export type MermaidFrameReply =
 /** 理由の文の長さの上限（枠の中から長い文を送らせない） */
 const MESSAGE_MAX = 1_000;
 
-/** 枠から届いた postMessage の中身を、決まった形のときだけ読む（送り主の窓の確かめは受ける側。ほかの形・余計な型は null） */
+/** 枠から届いた postMessage の中身を、決まった形のときだけ読む（送り主のウィンドウの確かめは受ける側。ほかの形・余計な型は null） */
 export function mermaidFrameReply(data: unknown): MermaidFrameReply | null {
   if (typeof data !== "object" || data === null) return null;
   const d = data as Record<string, unknown>;

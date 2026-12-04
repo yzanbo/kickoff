@@ -42,7 +42,7 @@ export function ToolPanel({ panel }: { panel: ToolPanelController }) {
       <div className="tool-panel-inner slide-pane-inner" {...fieldScopeProps}>
         {/* 左右に置いたときの上の行は、信号機ボタン・右上のレイアウトの開閉と同じ行のウィンドウのドラッグ領域。タブの列はその下の行（上下では出さない） */}
         <div className="panel-window-titlebar" aria-hidden />
-        {/* 中身はチャットの囲いと同じ囲いに入れる（ツールバーと右上の開閉は窓の枠の側なので外） */}
+        {/* 中身はチャットの囲いと同じ囲いに入れる（ツールバーと右上の開閉はウィンドウの枠の側なので外） */}
         <div className="tool-panel-card">
           <ToolPanelBody projectId={projectId} frame={frame} />
         </div>

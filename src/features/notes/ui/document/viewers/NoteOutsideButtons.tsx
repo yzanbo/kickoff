@@ -5,7 +5,7 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 
 const reveal = (file: string) => void openExternal({ kind: "reveal", path: file }).catch(reportFailure("Finder で表示できませんでした"));
 const openInApp = (file: string) => void openExternal({ kind: "path", path: file }).catch(reportFailure("既定のアプリで開けませんでした"));
-/** クイックルックのパネルで見る（いま見ている窓の上に出る） */
+/** クイックルックのパネルで見る（いま見ているウィンドウの上に出る） */
 export const quickLook = (file: string) => void openExternal({ kind: "quickLook", path: file }).catch(reportFailure("クイックルックで見られませんでした"));
 
 /**

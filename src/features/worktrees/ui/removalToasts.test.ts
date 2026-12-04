@@ -85,7 +85,7 @@ test("後片付けの途中のものを重ねて頼んで断られても、前�
   assert.deepEqual(log.slice(-3), ["#2 close", "dialog ワークツリーを消せませんでした", "#1 done ワークツリー「feat-x」を片付けました"]);
 });
 
-test("この窓で始めていない後片付け（AI の後始末・頼んだ窓を閉じていた）は、届いた知らせから新しいトーストを出す", () => {
+test("このウィンドウで始めていない後片付け（AI の後始末・頼んだウィンドウを閉じていた）は、届いた知らせから新しいトーストを出す", () => {
   const { log, deps } = fakeDeps();
   const toasts = createRemovalToasts(deps);
   toasts.receive(ev({ state: "started" }));
@@ -95,7 +95,7 @@ test("この窓で始めていない後片付け（AI の後始末・頼んだ�
   assert.deepEqual(log, ["#1 busy ワークツリー「feat-x」の後片付けをしています…", "#1 done ワークツリー「feat-x」を片付けました", "notify ワークツリー「other」を片付けました"]);
 });
 
-test("後片付けのない消去の知らせ（removed）は、この窓で始めたなら応答とどちらが先でも「消しました」を 1 回だけ出し、始めていなければ新しく出す", () => {
+test("後片付けのない消去の知らせ（removed）は、このウィンドウで始めたなら応答とどちらが先でも「消しました」を 1 回だけ出し、始めていなければ新しく出す", () => {
   const { log, deps } = fakeDeps();
   const toasts = createRemovalToasts(deps);
   const removed = ev({ state: "removed", steps: [] });
@@ -106,7 +106,7 @@ test("後片付けのない消去の知らせ（removed）は、この窓で始�
   const handle = toasts.begin(1, job.path, "feat-x");
   toasts.receive(removed);
   handle.removed(null);
-  // AI の後始末（この窓で始めていない）
+  // AI の後始末（このウィンドウで始めていない）
   toasts.receive(removed);
   assert.deepEqual(log, [
     "#1 busy ワークツリー「feat-x」を消しています…",

@@ -1,4 +1,4 @@
-// snippets がアプリの根に置く物: 消した定型文・プロジェクトの、追加・編集の書きかけの片付けと、AI が頼んだ定型文の編集欄（窓）
+// snippets がアプリの根に置く物: 消した定型文・プロジェクトの、追加・編集の書きかけの片付けと、AI が頼んだ定型文の編集欄（ダイアログ）
 import type { AppDialogProps, AppHost } from "@/foundation/ui/shell/points";
 import { lazyPart } from "@/foundation/ui/points";
 import { onMainServerEvent } from "@/foundation/ui/shell/draftCleanup";
@@ -7,7 +7,7 @@ import { storage } from "./storage";
 import { newSnippetDraftKey } from "./snippetDraft";
 import { openSnippetForm } from "./snippetFormRequest";
 
-/** 窓の部品は、AI が頼んだときに読む */
+/** ダイアログの部品は、AI が頼んだときに読む */
 const SnippetFormDialog = lazyPart<AppDialogProps>(() => import("./SnippetFormDialog").then((m) => ({ default: m.SnippetFormDialog })));
 
 export const snippetsHosts: AppHost[] = [

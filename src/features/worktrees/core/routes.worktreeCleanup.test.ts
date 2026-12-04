@@ -41,7 +41,7 @@ function heldStep(step: "pull" | "trash_copy") {
   return { step, run: () => done, finish: () => finish() };
 }
 
-test("本体を最新にする片付けは、すぐの段で返し（後片付けの ID）、裏で pull して始まり・進み具合・済んだを頼んだ窓の ID つきで知らせる", async () => {
+test("本体を最新にする片付けは、すぐの段で返し（後片付けの ID）、裏で pull して始まり・進み具合・済んだを頼んだウィンドウの ID つきで知らせる", async () => {
   const ctx = setup({ features: ["worktrees"] });
   const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const remote = bareRemote(repo);
@@ -69,7 +69,7 @@ test("本体を最新にする片付けは、すぐの段で返し（後片付�
   assert.deepEqual((await ctx.api("GET /api/worktree-cleanups")).body, { running: [], leftovers: [] });
 });
 
-test("後片付けがなければ、応答の cleanup_id は null で、すぐの段で済んだこと（removed）だけを頼んだ窓の ID つきで知らせる", async () => {
+test("後片付けがなければ、応答の cleanup_id は null で、すぐの段で済んだこと（removed）だけを頼んだウィンドウの ID つきで知らせる", async () => {
   const ctx = setup({ features: ["worktrees"] });
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const wt = await worktreeOf(ctx, "feat/plain");

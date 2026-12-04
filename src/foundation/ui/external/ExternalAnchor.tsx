@@ -5,7 +5,7 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "target" | "
 
 /**
  * アプリが作った外のページ（GitHub の URL など）へのリンク。押す（左・中クリック）と、確かめずに設定の開き先で開く（リンクを開く入口の出どころ app。⌘ で反対側）。
- * 右クリックはリンクのメニュー。窓の既定の動き（窓の移動・新しいウィンドウの要求）は止める。本文に書かれたリンクには使わない（確認を通す Markdown のリンク）
+ * 右クリックはリンクのメニュー。既定の動き（ウィンドウの移動・新しいウィンドウの要求）は止める。本文に書かれたリンクには使わない（確認を通す Markdown のリンク）
  */
 export function ExternalAnchor({ href, ...rest }: Props) {
   const link = useLinkOpener();

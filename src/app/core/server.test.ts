@@ -94,7 +94,7 @@ test("リアルタイム配信（SSE）は、つないだらすぐ最初の行 h
   assert.deepEqual(sse.first?.data, hello);
 });
 
-test("SSE: 書いている途中の返答を続けて流すと 1 通（つないだ文）で届き、そのあとの記録の知らせより前に来る（バスでまとめる。窓がいくつでも同じ）", async () => {
+test("SSE: 書いている途中の返答を続けて流すと 1 通（つないだ文）で届き、そのあとの記録の知らせより前に来る（バスでまとめる。ウィンドウがいくつでも同じ）", async () => {
   const { app, bus, project } = setup();
   const windows = [await openSse(app, AUTH), await openSse(app, AUTH)];
   for (const text of ["こん", "にち", "は"]) bus.publish({ type: "chat_delta", project_id: project.id, chat_id: 7, text });
@@ -200,7 +200,7 @@ test("ブラウザのログイン: 一度だけの番号で本体のトークン
   assert.equal((await app.request("/login?code=nope")).status, 401);
 });
 
-test("画面のファイル（index.html）を読めなければ、場所の分かる文で起動を失敗にする（黙って画面を配らないと窓が真っ暗のまま）", () => {
+test("画面のファイル（index.html）を読めなければ、場所の分かる文で起動を失敗にする（黙って画面を配らないとウィンドウが真っ暗のまま）", () => {
   const dir = tempDir();
   assert.throws(() => readIndexHtml(dir), /画面のファイル（.*index\.html）を読めません/);
   assert.throws(() => readIndexHtml(path.join(dir, "ない")), /を読めません/);

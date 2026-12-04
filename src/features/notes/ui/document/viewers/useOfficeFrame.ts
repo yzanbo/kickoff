@@ -5,7 +5,7 @@ import { fetchOfficeFile } from "./officeFile";
 
 /**
  * 描く部品のスクリプト（文字。読む順）。種類ごとに、開いたときに初めて読み込む（Vite が文字として別のファイルに分ける）。
- * docx-preview は JSZip を窓の名前で探すので先に読む。pptx-preview の UMD は JSZip・ECharts などを中に持つ
+ * docx-preview は JSZip を window の名前（グローバル）で探すので先に読む。pptx-preview の UMD は JSZip・ECharts などを中に持つ
  */
 const SCRIPT_LOADERS: Record<OfficeFrameKind, () => Promise<string[]>> = {
   docx: () => Promise.all([import("jszip/dist/jszip.min.js?raw"), import("docx-preview/dist/docx-preview.min.js?raw")]).then((ms) => ms.map((m) => m.default)),

@@ -10,7 +10,7 @@ function setup(visible: boolean) {
   return { clock, calls, presence };
 }
 
-test("窓を閉じきったら消し、開いたら出す（同じ様子なら何もしない）", () => {
+test("ウィンドウを閉じきったら消し、開いたら出す（同じ様子なら何もしない）", () => {
   const { calls, presence } = setup(true);
   presence.update(2);
   presence.update(1);
@@ -23,7 +23,7 @@ test("窓を閉じきったら消し、開いたら出す（同じ様子なら�
   assert.deepEqual(calls, ["hide", "show"]);
 });
 
-test("窓を出さずに起動したら、すぐ消す", () => {
+test("ウィンドウを出さずに起動したら、すぐ消す", () => {
   const { calls, presence } = setup(true);
   presence.update(0);
   assert.deepEqual(calls, ["hide"]);

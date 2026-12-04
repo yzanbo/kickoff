@@ -20,7 +20,7 @@ const FIRST_CHECK_MS = 150;
 /** 知らせ済みの子（画面を開き直しても、同じ子で二度知らせない） */
 const noticed = new Set<number>();
 
-/** その子チャットのカードが、親の流れのどこにあるか（流れは窓の外の行を描かないので、要素がなければ away） */
+/** その子チャットのカードが、親の流れのどこにあるか（流れは仮想スクロールの外の行を描かないので、要素がなければ away） */
 function whereOf(childId: number): CardWhere {
   const card = document.querySelector(`.child-card[data-child-chat="${childId}"]`);
   const view = card?.closest(".timeline");

@@ -28,6 +28,6 @@
 
 - 行へ移る `?line=`（`noteReveal.ts`）は開く前に `requestNoteReveal` で頼み、編集の部品ができたとき（`onReady`）に受け取る。古い頼みは捨てる。
 - 動かす・ゴミ箱に入れると `onMoved`・`onMovedAcross`（欄の間）・`onTrashed` で知らせ、ノートのチャット（`noteChats`）・DB の手順ノート・外の画像の許可を付け替える（AI の kickoff-trash でも同じ）。画面は SSE の `notes` の `moved`・`trashed` で付け替える。
-- 外の変更の知らせは重なって届くので、画面は指紋で読み直しを省く。保存は開いたときの指紋と比べ、念のため窓に戻っても確かめる（`checkFresh`）。
+- 外の変更の知らせは重なって届くので、画面は指紋で読み直しを省く。保存は開いたときの指紋と比べ、ウィンドウに戻ったときも確かめる（`checkFresh`）。
 - ノートのチャットの欄とノートの下の入力欄は同じ下書き（`chatComposerDraft`）。欄は閉じても描いたまま置く。
 - テスト: `core/routes.test.ts`（`noteFake`）。

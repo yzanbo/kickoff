@@ -16,11 +16,11 @@ export interface DesktopPart {
   appMenu?: MenuItemConstructorOptions[];
   /** コア → メインの RPC の処理（browser.* など） */
   hostMethods?: Partial<HostHandlers>;
-  /** 起動の初め、窓を作る前に呼ぶ（webview の守り・見張りなど） */
+  /** 起動の初め、ウィンドウを作る前に呼ぶ（webview の守り・見張りなど） */
   start?(): void;
   /** コアのプロセスを作ったら呼ぶ（コアからの知らせを受ける） */
   connectCore?(core: CoreProcess): void;
-  /** 画面を読み込む前に済ませること（窓は作ってあり、読み込みだけ待たせる。画面の HTTP キャッシュを消すなど） */
+  /** 画面を読み込む前に済ませること（ウィンドウは作ってあり、読み込みだけ待たせる。画面の HTTP キャッシュを消すなど） */
   beforeLoad?(): Promise<void>;
   /** コアの準備ができ、画面のセッションを置いたあとに呼ぶ */
   ready?(): void;

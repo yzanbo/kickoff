@@ -39,7 +39,7 @@ test("buildBootRecord: メインの段階と画面の段階を、メインの始
   assert.equal(bootLogLine(record), "起動の時刻 core=420ms(fork=210ms process=230ms modules=300ms db=350ms listen=400ms) window=480ms 最初の描画=950ms 入力できる=1310ms 取り直した画面の JS=2/23");
 });
 
-test("buildBootRecord: 欠けた段階（ログイン時の起動で窓がない・時間切れ）は入れず、1 行では「-」にする", () => {
+test("buildBootRecord: 欠けた段階（ログイン時の起動でウィンドウがない・時間切れ）は入れず、1 行では「-」にする", () => {
   const record = buildBootRecord({ at, report: { ...report({ entry: 10_700, interactive: null }), assets: null }, main: { mainStart: 10_000, coreReady: 10_400 }, withMain: true, app, openedAtLogin: true });
   assert.equal(record.timedOut, true);
   assert.equal(record.openedAtLogin, true);

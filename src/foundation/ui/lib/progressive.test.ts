@@ -21,7 +21,7 @@ function harness() {
   return { progressive, log, tick: clock.runFrames, frames: () => clock.pending.frames };
 }
 
-test("最初に描く行の数は、窓の高さを 24px で割った数に 8 を足したもの", () => {
+test("最初に描く行の数は、ウィンドウの高さを 24px で割った数に 8 を足したもの", () => {
   assert.equal(firstRowLimit(880), 45);
   assert.equal(firstRowLimit(0), 8);
 });
@@ -110,7 +110,7 @@ test("取り消した予約（開き直した古いもの）は、あとから�
   assert.deepEqual(revealed, ["new"]);
 });
 
-test("横に並ぶ列は、窓の幅に入りうる左の列にだけ同じ上限を配り、見えない列は 0（上限なしならすべて）", () => {
+test("横に並ぶ列は、ウィンドウの幅に入りうる左の列にだけ同じ上限を配り、見えない列は 0（上限なしならすべて）", () => {
   assert.equal(columnsInView(1440), Math.ceil(1440 / COLUMN_MIN_PX));
   assert.equal(columnsInView(0), 1);
   assert.deepEqual(allocateColumns(5, 45, 3), [45, 45, 45, 0, 0]);

@@ -2,9 +2,9 @@ import type { CSSProperties, RefObject } from "react";
 import type { Run } from "./rowLayout";
 import type { RowNewest } from "./rowWindowState";
 
-/** 行の窓（useRowWindow）の入出力 */
+/** 行の仮想スクロール（useRowWindow）の入出力 */
 
-/** 窓の中身を測るときの本文の幅と文字の倍率（幅は 30px 刻み。見積もりを作り直す合図） */
+/** 仮想スクロールの中身を測るときの本文の幅と文字の倍率（幅は 30px 刻み。見積もりを作り直す合図） */
 export interface RowLayoutContext {
   width: number;
   scale: number;
@@ -26,7 +26,7 @@ export interface RowWindowOptions<T> {
   newest: RowNewest;
   /** 開いたときの位置（覚えた位置か、新しい側の端） */
   initial: { key: string; offset: number } | null;
-  /** 変わったら窓を作り直す（チャットが替わった） */
+  /** 変わったら仮想スクロールを作り直す（チャットが替わった） */
   resetKey: unknown;
   /** 読んだ範囲の始まり（先頭の行の側）に近づいた */
   onNearStart?: () => void;

@@ -12,19 +12,19 @@ import { centerIn, placeIn } from "./windowPlacement";
 // メインのウィンドウ（Kickoff の画面）。Mac ではウィンドウを閉じてもアプリは残り、Dock を押すと作り直す
 
 let current: BrowserWindow | undefined;
-/** 画面の URL（窓がないときに作り直すため。index.ts が準備のあとに渡す） */
+/** 画面の URL（ウィンドウがないときに作り直すため。index.ts が準備のあとに渡す） */
 let mainUrl: string | undefined;
-/** 終了の片付け中か（窓を隠したあと。片付けが終わればプロセスごと終わるので戻さない） */
+/** 終了の片付け中か（ウィンドウを隠したあと。片付けが終わればプロセスごと終わるので戻さない） */
 let quitting = false;
 
-/** 画面の URL を覚える（窓を出さずに起動したとき・窓を閉じたあとに、通知・2 つ目の起動から窓を作るため） */
+/** 画面の URL を覚える（ウィンドウを出さずに起動したとき・ウィンドウを閉じたあとに、通知・2 つ目の起動からウィンドウを作るため） */
 export function setMainWindowUrl(url: string) {
   mainUrl = url;
 }
 
 /**
- * Kickoff の画面の窓を作る（メインのウィンドウと別ウィンドウで同じ: preload・砂場・地の色をテーマに合わせる・新しいウィンドウの要求では何も開かず、アプリの出どころの外へは移らない・
- * 応答しなくなったら止まった場所を書き、戻らなければ読み込み直すかを聞く）。webview: 埋め込みブラウザを置くか。label: 応答しないときの文の窓の名前
+ * Kickoff の画面のウィンドウを作る（メインのウィンドウと別ウィンドウで同じ: preload・砂場・地の色をテーマに合わせる・新しいウィンドウの要求では何も開かず、アプリの出どころの外へは移らない・
+ * 応答しなくなったら止まった場所を書き、戻らなければ読み込み直すかを聞く）。webview: 埋め込みブラウザを置くか。label: 応答しないときの文のウィンドウの名前
  */
 export function createAppWindow(options: BrowserWindowConstructorOptions & { webview: boolean }, label: string): BrowserWindow {
   const { webview, ...rest } = options;
@@ -47,7 +47,7 @@ export function createAppWindow(options: BrowserWindowConstructorOptions & { web
 /** メインのウィンドウの初めの大きさ（覚えた位置と大きさがないとき。画面の作業領域に収まらなければ縮める） */
 const MAIN_SIZE = { width: 1360, height: 880 };
 /**
- * メインのウィンドウの最小。窓を並べるアプリで 4 分割にしても収まる小ささ。幅 720px 以下は縦 1 列の画面（スマホ向け。styles/layout.css の @media）になるので、
+ * メインのウィンドウの最小。ウィンドウを並べるアプリで 4 分割にしても収まる小ささ。幅 720px 以下は縦 1 列の画面（スマホ向け。styles/layout.css の @media）になるので、
  * その 1 つ上で止める。高さは、チャットの送信欄が欠けずに収まるところ
  */
 const MAIN_MIN = { width: 721, height: 480 };
@@ -56,7 +56,7 @@ const MAIN_MIN = { width: 721, height: 480 };
 export const mainWindow = (): BrowserWindow | undefined => current;
 
 /**
- * メインのウィンドウを作り、画面（url）を読み込む。before を渡せば、窓だけ先に作って（画面のプロセスの準備をコアの起動と重ねる）、
+ * メインのウィンドウを作り、画面（url）を読み込む。before を渡せば、ウィンドウだけ先に作って（画面のプロセスの準備をコアの起動と重ねる）、
  * それが済んでから読み込む（起動のとき: コアの ready と画面のセッションの Cookie。失敗したら読み込まない = アプリは終わる）
  */
 export function openMainWindow(url: string, before?: Promise<unknown>) {
@@ -112,18 +112,18 @@ function trackMainBounds(win: BrowserWindow) {
 }
 
 /**
- * 終了が決まったら、すべての窓（メイン・別ウィンドウ・埋め込みブラウザ）を隠す。片付けはほかのプロセスを待つだけなので、窓を出しておく要はない。
+ * 終了が決まったら、すべてのウィンドウ（メイン・別ウィンドウ・埋め込みブラウザ）を隠す。片付けはほかのプロセスを待つだけなので、ウィンドウを出しておく要はない。
  * 閉じずに隠すのは、画面のプロセスが最後の保存の書き出し（localStorage）まで要り、閉じると画面の後片付け（ターミナルのシェルを止めるなど）が片付けと別の順で動くため。
- * 以後は窓を出さない（Dock・通知・2 つ目の起動で開き直すと、片付けの途中の画面を触れてしまう）
+ * 以後はウィンドウを出さない（Dock・通知・2 つ目の起動で開き直すと、片付けの途中の画面を触れてしまう）
  */
 export function hideWindowsForQuit() {
   quitting = true;
-  // 隠す前に窓のいまの位置と大きさを読み直して書き切る（隠す・終わるで変わる様子は覚えず、終える前の様子で次に開く）
+  // 隠す前にウィンドウのいまの位置と大きさを読み直して書き切る（隠す・終わるで変わる様子は覚えず、終える前の様子で次に開く）
   finishWindowBounds();
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.hide();
 }
 
-/** 終了の片付け中か（Dock を押したときに窓を作り直さないため） */
+/** 終了の片付け中か（Dock を押したときにウィンドウを作り直さないため） */
 export const isQuitting = (): boolean => quitting;
 
 /** メインのウィンドウを前に出す（2 つ目を起動しようとしたとき・通知を押したとき。終了の片付け中は出さない） */
@@ -134,10 +134,10 @@ export function showMainWindow(hash = ""): boolean {
     if (current.isMinimized()) current.restore();
     current.show();
   } else if (mainUrl) {
-    // 窓がなければ（閉じた）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）
+    // ウィンドウがなければ（閉じた）、その画面（hash）で作る。作ったときは false（中身の画面はまだ読み込んでいない）
     openMainWindow(mainUrl + hash);
   }
-  // 選んだのはほかのアプリ（通知・メニューバーの補助コマンド）のことがあり、窓がない間は Dock からも消えているので、窓がほかのアプリの後ろに出ないよう前に出す
+  // 選んだのはほかのアプリ（通知・メニューバーの補助コマンド）のことがあり、ウィンドウがない間は Dock からも消えているので、ウィンドウがほかのアプリの後ろに出ないよう前に出す
   app.focus({ steal: true });
   return existed;
 }

@@ -23,8 +23,8 @@ export interface TimelinePaging {
 const itemKey = (item: TimelineItem) => item.key;
 
 /**
- * チャットの流れの窓（画素で決める窓 useRowWindow を流れ用に包む）。
- * 流れの項目は、記録の口の読み込んだ範囲（末尾か、遠くへ移ったときの途中の一部分）から作り、窓の外は測った高さ（見え方の店の sizes。
+ * チャットの流れの仮想スクロール（画素で決める仮想スクロール useRowWindow を流れ用に包む）。
+ * 流れの項目は、記録の口の読み込んだ範囲（末尾か、遠くへ移ったときの途中の一部分）から作り、仮想スクロールの外は測った高さ（見え方の店の sizes。
  * なければ見積もり rowEstimate）の箱にする。スクロールバーのつまみは読み込んだ範囲の全体を表す（読んでいない前の分の箱は置かない）。
  * - 読んだ範囲の始まりに近づいたら前の記録を読み（loadEarlier。読んでいる間は流れの上に「読み込み中…」）、途中の一部分の終わりに近づいたら
  *   後ろを読む（loadLater。末尾とつながったら途中の一部分をやめる）
@@ -118,5 +118,5 @@ function contextOf(chatId: number, view: ReturnType<typeof timelineView>, layout
   };
 }
 
-/** 流れの窓（描く行と箱・移る処理・読み足しの様子） */
+/** 流れの仮想スクロール（描く行と箱・移る処理・読み足しの様子） */
 export type TimelineWindow = ReturnType<typeof useTimelineWindow>;

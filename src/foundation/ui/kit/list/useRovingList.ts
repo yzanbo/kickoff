@@ -48,7 +48,7 @@ export interface FocusOptions {
   orientation?: RovingOrientation;
   /** 動ける項目（既定: 入れ物の中の押せるボタン）。from はいまピントのある要素 */
   items?(root: HTMLElement, from: Element | null): HTMLElement[];
-  /** 窓の keydown を先に（捕捉で）受ける。ピントが入れ物の外にあっても動かす（開いたメニュー） */
+  /** ウィンドウの keydown を先に（捕捉で）受ける。ピントが入れ物の外にあっても動かす（開いたメニュー） */
   global?: boolean;
   /** 付けたとき入れ物そのものにピントを置き、項目は選んでいない状態から始める（開いたメニュー） */
   focusSelf?: boolean;

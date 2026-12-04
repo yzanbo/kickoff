@@ -42,7 +42,7 @@ function SubagentCardView({ call, rel, renderScope }: CardProps) {
   const nav = useOptionalSubagentNav();
   const activity = useOptionalActivityNav();
   const key = call.use.data.id;
-  // 開閉は流れの見え方の店（行が窓から外れて戻っても・画面を作り直しても開いたまま）
+  // 開閉は流れの見え方の店（行が仮想スクロールから外れて戻っても・画面を作り直しても開いたまま）
   const [open] = useTimelineOpen(call.use.chat_id, openKey.subagentCard(key));
   // 「伝える」の入力欄を開いているか（カードのいちばん下に開く）
   const telling = usePortValue(nav?.tellOpen, (s) => s.has(key), false);
@@ -154,7 +154,7 @@ function PlainCard({ call }: { call: ToolCall }) {
 
 /**
  * 開いたカードの中身: 親からの依頼（初めはたたむ）→ 手順（発言・ツール・入れ子のカード・実行中の印）→ 親への報告。
- * いちばん外側のカード（windowed）の手順は、高さを決めた窓の中に入れる（依頼と報告は窓の外で、いつも見える。入れ子のカードは窓の中でふつうに開く）
+ * いちばん外側のカード（windowed）の手順は、高さを決めた欄の中に入れる（依頼と報告は欄の外で、いつも見える。入れ子のカードは欄の中でふつうに開く）
  */
 function SubagentCardBody({ entry, view, renderScope, windowed }: { entry: SubagentEntry; view: SubagentsView; renderScope: RenderScope; windowed: boolean }) {
   const scope = useSubagentScope(entry, view);

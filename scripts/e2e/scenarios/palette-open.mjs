@@ -1,4 +1,4 @@
-// ⌘K で探す窓が開き、チャットの名前で探して Enter で開く（ハッシュがそのチャットに変わる）
+// ⌘K でコマンドパレットが開き、チャットの名前で探して Enter で開く（ハッシュがそのチャットに変わる）
 import assert from "node:assert/strict";
 
 const INPUT = `document.querySelector("input[placeholder='プロジェクト・チャット・ノートを検索']")`;
@@ -6,7 +6,7 @@ const SELECTED = `document.querySelector(".palette-list [role=option][aria-selec
 
 export default {
   name: "palette-open",
-  title: "⌘K で探す窓が開き、チャットの名前で探して Enter で開く",
+  title: "⌘K でコマンドパレットが開き、チャットの名前で探して Enter で開く",
   async setup(ctx) {
     await ctx.open(`#/projects/${ctx.fixture.projects.alpha}`);
   },
@@ -18,11 +18,11 @@ export default {
     await ctx.press("Enter");
     const expected = `#/projects/${ctx.fixture.projects.alpha}/chats/${ctx.fixture.chats.long}`;
     ctx.state.hash = await ctx.waitFor(`location.hash === ${JSON.stringify(expected)} && location.hash`, "Enter でチャットが開く");
-    ctx.state.closed = await ctx.waitFor(`!(${INPUT})`, "探す窓が閉じる");
+    ctx.state.closed = await ctx.waitFor(`!(${INPUT})`, "コマンドパレットが閉じる");
   },
   async expect({ state, fixture }) {
     assert.equal(state.focused, true, "⌘K で探す欄にピントが来る");
     assert.equal(state.hash, `#/projects/${fixture.projects.alpha}/chats/${fixture.chats.long}`, "Enter で探したチャットが開く");
-    assert.equal(state.closed, true, "開いたら探す窓が閉じる");
+    assert.equal(state.closed, true, "開いたらコマンドパレットが閉じる");
   },
 };

@@ -11,7 +11,7 @@ import { handBackToParent } from "./askChild";
 
 /**
  * 渡し方ごとの説明（同じ渡し方の言い方をそろえるので 1 か所に置く）。reply: ▾ のメニューの、最後の答えを渡すときの一言 /
- * summary: ▾ のメニューの、まとめを頼むときの一言 / summaryNote: まとめを頼む窓の説明（どちらも書けたら自動で渡す）
+ * summary: ▾ のメニューの、まとめを頼むときの一言 / summaryNote: まとめを頼むダイアログの説明（どちらも書けたら自動で渡す）
  */
 export const HAND_BACK_VIA_TEXTS: Record<HandoffVia, { reply: string; summary: string; summaryNote: string }> = {
   composer: {

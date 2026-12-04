@@ -44,7 +44,7 @@ export interface NewSnippetBody {
 /** 定型文を変える本文（書いた項目だけ変える。scope は丸ごと置き換える） */
 export type SnippetPatch = Partial<NewSnippetBody>;
 
-/** AI が定型文の編集欄に入れて開くよう頼んだ中身（保存は利用者。project_id は頼んだチャットのプロジェクト = 窓で見せる定型文の範囲） */
+/** AI が定型文の編集欄に入れて開くよう頼んだ中身（保存は利用者。project_id は頼んだチャットのプロジェクト = ダイアログで見せる定型文の範囲） */
 export interface SnippetFormRequest {
   project_id: number;
   label: string | null;

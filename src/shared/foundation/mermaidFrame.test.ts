@@ -51,7 +51,7 @@ test("mermaidFrameReply: 決まった形だけを読み、ほかの形・型の�
   }
 });
 
-/** 枠の中のスクリプトを、偽の窓・文書の上で動かす（parent から送った体の postMessage と、中から parent へ送った知らせを受ける） */
+/** 枠の中のスクリプトを、偽のウィンドウ・文書の上で動かす（parent から送った体の postMessage と、中から parent へ送った知らせを受ける） */
 function runFrameScript(mermaid: { initialize: (c: unknown) => void; render: (id: string, code: string) => Promise<{ svg: string }> }) {
   const posts: unknown[] = [];
   const waiters: (() => void)[] = [];
@@ -96,7 +96,7 @@ test("枠の中のスクリプト: parent からの決まった形の頼みだ�
   });
   assert.deepEqual(frame.posts, [{ type: M.ready }]);
 
-  // parent でない窓・形の違う頼みは受けない
+  // parent でないウィンドウ・形の違う頼みは受けない
   frame.send({ type: M.load, script: "x" }, {});
   frame.send({ type: M.load, script: 1 });
   frame.send({ type: M.render, id: 1, code: "x", config: {} }, {});

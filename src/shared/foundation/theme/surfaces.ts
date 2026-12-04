@@ -7,9 +7,9 @@ import { blendRgb, parseColor } from "./color";
 export type ThemeSurfaces = {
   /** 沈んだ地: サイドバーの囲い・タブの列・下の帯・コードのかたまり */
   sunken: string;
-  /** 地: 窓・囲いの中身・入力欄 */
+  /** 地: ウィンドウ・囲いの中身・入力欄 */
   bg: string;
-  /** 浮いた地: カード・チャット欄・浮く窓・ボタン */
+  /** 浮いた地: カード・チャット欄・浮く物・ボタン */
   elev: string;
   /** 強い塗り: 自分の吹き出し・スイッチの溝 */
   strong: string;

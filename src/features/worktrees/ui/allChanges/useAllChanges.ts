@@ -1,6 +1,6 @@
 // 全変更の数を集めて持つ（この画面を開いている間だけ）。どこに残っているかを見つける画面なので、開いた欄だけでなく全部のプロジェクトを初めに 1 回で数え、
 // そのあとは知らせを受けたプロジェクトだけを数え直す: ブランチの切り替え・コミット・プッシュ（ターミナルでも）・ワークツリーの足し引き（worktrees_changed）・チャットが動いた（ファイルが変わったかもしれない。
-// Git の状態の店と同じ知らせ）・窓に戻った・SSE がつなぎ直した。まとめ方と重ねない決まりは allChangesRefresh.ts
+// Git の状態の店と同じ知らせ）・ウィンドウに戻った・SSE がつなぎ直した。まとめ方と重ねない決まりは allChangesRefresh.ts
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ProjectChanges } from "@shared/worktrees/types";
 import { errorMessage } from "@shared/foundation/errors";

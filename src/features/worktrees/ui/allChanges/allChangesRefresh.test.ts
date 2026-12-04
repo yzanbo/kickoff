@@ -34,7 +34,7 @@ test("createRefreshQueue: 続けて届いた頼みは、最初の頼みから待
   assert.deepEqual(runs, [[1, 2]]);
 });
 
-test("createRefreshQueue: 急ぐ頼み（窓に戻った）は、待っている回を早める", () => {
+test("createRefreshQueue: 急ぐ頼み（ウィンドウに戻った）は、待っている回を早める", () => {
   const { timers, runs, queue } = setup();
   queue.request([1]);
   queue.request([2], 0);

@@ -76,7 +76,7 @@ export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "pu
   const ci = new CiService(github, env.ci);
   // 全 GitHub の「自分に関わるもの」（連携先・GitHub に聞く口は GitHub の画面と同じ）
   const mine = new GitHubMineSearch(env.service);
-  // ワークツリーの PR の見張り（GitHub でマージされた・閉じられたことを、5 分ごとと窓に戻ったときに確かめる）。
+  // ワークツリーの PR の見張り（GitHub でマージされた・閉じられたことを、5 分ごととウィンドウに戻ったときに確かめる）。
   // CI の失敗の見張りも相乗りする（ワークツリーのないプロジェクトでも。落ちたら SSE の ci_failed）
   const prWatch = new WorktreePrWatch({
     store,

@@ -29,7 +29,7 @@ export const storage = defineSettings("sidebar", {
   waitingOrder: choice(["project", "status"], "project"),
   savedViews: namedViews(DEFAULT_SIDEBAR_VIEWS),
   /**
-   * 最後に選んだサイドバーのビュー（ID。⚙ の窓の「上書き」の先。まだ一度も選んでいなければ ""。そのときは最初のビュー（初めは標準）を当てる）
+   * 最後に選んだサイドバーのビュー（ID。⚙ のポップオーバーの「上書き」の先。まだ一度も選んでいなければ ""。そのときは最初のビュー（初めは標準）を当てる）
    */
   viewSelected: text(),
 });

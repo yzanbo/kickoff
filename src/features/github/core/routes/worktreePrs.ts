@@ -7,14 +7,14 @@ import { lookups } from "@/foundation/core/http/lookups";
 
 /**
  * ワークツリーの PR の知らせ（ワークツリーのブランチの PR が GitHub でマージされた・マージせずに閉じられた。core/git/prWatch.ts）。
- * 一覧・窓に戻ったときの取り直し・確認を閉じた（同じ PR では確認を出し直さない）
+ * 一覧・ウィンドウに戻ったときの取り直し・確認を閉じた（同じ PR では確認を出し直さない）
  */
 export function worktreePrRoutes(app: Hono, { store, prWatch }: { store: Pick<ChatStoreDeps, "projects" | "chats" | "groups">; prWatch: WorktreePrWatch }) {
   const { withProject } = lookups(store);
 
   app.get("/api/worktree-prs", (c) => c.json(prWatch.list()));
 
-  // 画面が窓に戻ったとき（30 秒以内の続けての取り直しはまとめる）。取り直したあとの一覧を返す
+  // 画面がウィンドウに戻ったとき（30 秒以内の続けての取り直しはまとめる）。取り直したあとの一覧を返す
   app.post("/api/worktree-prs/refresh", async (c) => c.json(await prWatch.refresh()));
 
   // 確認を閉じた。変わった知らせは SSE で届く

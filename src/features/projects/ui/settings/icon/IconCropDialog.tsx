@@ -9,10 +9,10 @@ import { panCrop, stageLayout, zoomCrop, zoomOf, ZOOM_RANGE, restoredCrop } from
 import { readIconSource, saveIconImage, type IconSource } from "./iconImage";
 import { IconFileInput, useIconFilePicker } from "./IconFileInput";
 
-/** 窓の一辺（px） */
+/** 枠の一辺（px） */
 const STAGE = 240;
 
-/** 範囲の見え方（窓・小さな見本で共通。範囲がちょうど箱いっぱいになるように画像を置く） */
+/** 範囲の見え方（枠・小さな見本で共通。範囲がちょうど箱いっぱいになるように画像を置く） */
 function CropView({ source, crop, side, className }: { source: IconSource; crop: IconCrop; side: number; className: string }) {
   const at = stageLayout(crop, source.size, side);
   const style = { left: at.left, top: at.top, width: at.width, height: at.height } satisfies CSSProperties;
@@ -24,7 +24,7 @@ function CropView({ source, crop, side, className }: { source: IconSource; crop:
 }
 
 /**
- * 画像のアイコンの範囲を選ぶ窓。窓の中をつかんで動かし、つまみ・ホイールで寄せる（ホイールはカーソルの位置へ寄せる）。
+ * 画像のアイコンの範囲を選ぶダイアログ。枠の中をつかんで動かし、つまみ・ホイールで寄せる（ホイールはカーソルの位置へ寄せる）。
  * 右に 20px・16px の見え方を出す。保存すると 128px の PNG と元の画像と範囲を送る（取り消しは何も変えない）
  */
 export function IconCropDialog({ project, initial, onClose }: { project: Project; initial: { source: IconSource; crop: IconCrop | null }; onClose: () => void }) {

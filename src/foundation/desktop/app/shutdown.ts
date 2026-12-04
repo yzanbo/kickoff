@@ -15,9 +15,9 @@ const CHILD_APPS_WAIT_MS = 3000;
 const CORE_CLOSE_MARGIN_MS = 300;
 
 /**
- * 終了時の片付け（before-quit）: preventDefault → 終了が決まったら窓とアプリを隠す → 自分から起動した Electron のアプリ → コアのプロセス（close を頼み、終わるのを待つ。
+ * 終了時の片付け（before-quit）: preventDefault → 終了が決まったらウィンドウとアプリを隠す → 自分から起動した Electron のアプリ → コアのプロセス（close を頼み、終わるのを待つ。
  * ターミナルのシェル・DB も）の順に止めて exitKeepingNotifications。片付けは 5 秒で打ち切る（コアに裏の仕事 = ワークツリーの後片付けがある間だけ 30 秒。shutdownLimit.ts）。app.quit() は呼び直さない（ウィンドウだけ閉じてアプリが残る）。
- * 段ごとにかかった時間は、終える直前に起動の記録へ 1 行で書く（窓を隠すので、遅かったときにどの段で待ったかを後から追うため。shutdownTimeline.ts）。
+ * 段ごとにかかった時間は、終える直前に起動の記録へ 1 行で書く（ウィンドウを隠すので、遅かったときにどの段で待ったかを後から追うため。shutdownTimeline.ts）。
  * reallyExit はメインの後片付けを飛ばすので、コアは必ず先に終わらせる（メインが先に消えると、コアは片付けの途中で止まる）。
  * 作業中のチャットがあれば、片付けの前に終了してよいかを聞く（⌘Q・メニュー・Dock・AppleScript の quit。名前はコアに RPC の runningChats で聞く）。
  * Mac の終了・再起動・ログアウトと、シグナル（kill -TERM・Ctrl+C）では聞かない（止めた作業は、次に起動したときの再開の確かめで聞く）
@@ -36,11 +36,11 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
   }
 
   const cleanupAndExit = async (coreToClose: CoreProcess, timeline: ShutdownTimeline) => {
-    // 確認のダイアログ（窓のシート）が済んでから隠す。Dock のアイコンは残し、終わるまでの間も「まだ動いている」と分かるようにする
+    // 確認のダイアログ（ウィンドウのシート）が済んでから隠す。Dock のアイコンは残し、終わるまでの間も「まだ動いている」と分かるようにする
     startupLog("終了が決まりました。ウィンドウを隠して片付けます");
     hideWindowsForQuit();
     desktopPlatform.hideApp();
-    // 窓を隠してから聞く（聞くのに待っても、終了が遅く見えない）。聞けなければいつもの上限
+    // ウィンドウを隠してから聞く（聞くのに待っても、終了が遅く見えない）。聞けなければいつもの上限
     const lingering = await timeline.measure("lingering", () => coreToClose.call("lingeringWork").catch(() => 0), (n) => `${n} 件`);
     const limitMs = shutdownLimitMs(lingering);
     const deadline = Date.now() + limitMs;
@@ -80,7 +80,7 @@ export function registerShutdown(core: () => CoreProcess | undefined, cleanupLoc
 async function confirmQuit(chats: { title: string }[]): Promise<boolean> {
   const { message, detail } = quitConfirmText(chats);
   const options = { type: "warning" as const, message, detail, buttons: ["終了する", "やめる"], defaultId: 0, cancelId: 1, noLink: true };
-  // 前にあるウィンドウのシートにする（なければ、アプリのダイアログ）。前にウィンドウがないとき（窓を閉じて Dock から消えている・
+  // 前にあるウィンドウのシートにする（なければ、アプリのダイアログ）。前にウィンドウがないとき（ウィンドウを閉じて Dock から消えている・
   // メニューバーのメニューから終了した）は、ダイアログがほかのアプリの後ろに隠れないよう、先に Kickoff を前に出す
   const parent = BrowserWindow.getFocusedWindow();
   if (!parent) app.focus({ steal: true });

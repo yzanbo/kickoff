@@ -15,7 +15,7 @@ const stopBody = z.object({
 export function portsRoutes({ ports }: { ports: PortWatch }) {
   return implement(portsContract, {
     context: {},
-    // 調べる（窓を開いた・↻。調べたら SSE の ports_changed でほかの窓に知らせる）。?cached=1 は最後に調べた一覧（知らせを受けた・起動したとき）
+    // 調べる（ポップオーバーを開いた・↻。調べたら SSE の ports_changed でほかのウィンドウに知らせる）。?cached=1 は最後に調べた一覧（知らせを受けた・起動したとき）
     "GET /api/ports": {
       query: z.object({ cached: flag.optional() }),
       run: async ({ query }) => ({ processes: query.cached === "1" ? await ports.latest() : await ports.check() }),

@@ -1,4 +1,4 @@
-/* ==== ノートの Markdown 表示の、置き換えて描く物の見た目（表・セルで書く部品・コードの帯・リンクの小窓）。NoteEditor.unlayered.css と同じく層の外に置く ==== */
+/* ==== ノートの Markdown 表示の、置き換えて描く物の見た目（表・セルで書く部品・コードの帯・リンクのポップオーバー）。NoteEditor.unlayered.css と同じく層の外に置く ==== */
 
 /* 表（blockWidgets。返答の表示と同じ部品で描く）。行の高さは本文に合わせ、表の文字の大きさは返答と同じ */
 
@@ -113,16 +113,16 @@
   height: 18px;
 }
 
-/* リンクの小窓（linkTooltip。カーソルがリンクの中にあるとき、リンクの下に行き先・開く・コピー） */
+/* リンクのポップオーバー（linkPopover。カーソルがリンクの中にあるとき、リンクの下に行き先・開く・コピー） */
 
-.md-editor .cm-tooltip:has(.note-link-tip) {
+.md-editor .cm-tooltip:has(.note-link-popover) {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-elev);
   box-shadow: var(--shadow-md, 0 4px 14px rgb(0 0 0 / 25%));
 }
 
-.md-editor .note-link-tip {
+.md-editor .note-link-popover {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -131,18 +131,18 @@
   font-size: var(--fs-12);
 }
 
-.md-editor .note-link-tip-target {
+.md-editor .note-link-popover-target {
   overflow: hidden;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.md-editor .note-link-tip-target[data-problem] {
+.md-editor .note-link-popover-target[data-problem] {
   color: var(--warn);
 }
 
-.md-editor .note-link-tip-open {
+.md-editor .note-link-popover-open {
   flex: none;
   padding: 1px 8px;
   border: 1px solid var(--border);

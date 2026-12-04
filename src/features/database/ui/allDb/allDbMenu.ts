@@ -10,15 +10,15 @@ import type { AllDbSelection } from "@/features/database/ui/state/allDbSelection
 interface AllDbMenuPage {
   /** 接続を選んで右に開く（ほかのプロジェクトへ替えるのを保存していない表の変更でやめたら false） */
   open(s: AllDbSelection): Promise<boolean>;
-  /** 接続の登録・編集の窓（null なら新しく作る） */
+  /** 接続の登録・編集のダイアログ（null なら新しく作る） */
   edit(projectId: number, connection: DbConnection | null): void;
-  /** 準備のコマンドの窓 */
+  /** 準備のコマンドのダイアログ */
   prep(projectId: number, target: DbPrepTarget): void;
 }
 
 /**
  * タブで開くもの（SQL・ER 図・手順ノート）は、その接続を選んで右の DB クライアントに開いてから頼む（右がまだ描かれていなければ、頼みは預けて
- * 描いたときに受け取る。やめたら頼まない）。編集・準備のコマンドの窓は全 DB の画面で開く（右をほかのプロジェクトへ替えずに済むように）。
+ * 描いたときに受け取る。やめたら頼まない）。編集・準備のコマンドのダイアログは全 DB の画面で開く（右をほかのプロジェクトへ替えずに済むように）。
  * SQLite のファイルはいつも本体で開く（右の DB クライアントと同じ）
  */
 export function allDbMenuActions(projectId: number, page: AllDbMenuPage): ConnectionMenuActions {

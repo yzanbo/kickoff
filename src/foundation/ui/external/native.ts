@@ -8,7 +8,7 @@ export type ExternalTarget =
   | { kind: "path"; path: string }
   /** Finder で表示（入っているフォルダを開いて選ぶ） */
   | { kind: "reveal"; path: string }
-  /** クイックルックのパネルで見る（呼んだ窓の上に出す。macOS だけ） */
+  /** クイックルックのパネルで見る（呼んだウィンドウの上に出す。macOS だけ） */
   | { kind: "quickLook"; path: string }
   /** VS Code（line があればその行へ） */
   | { kind: "vscode"; path: string; line?: number }

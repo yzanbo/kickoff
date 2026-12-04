@@ -15,7 +15,7 @@ interface Props {
 }
 
 /**
- * ⚙ の窓の 1 つの項目のボタン。選択肢が 3 つ以上ならメニュー（HeadMenu）、2 つなら押すたびに切り替え（HeadToggle）。
+ * ⚙ のポップオーバーの 1 つの項目のボタン。選択肢が 3 つ以上ならメニュー（HeadMenu）、2 つなら押すたびに切り替え（HeadToggle）。
  * 選べない形（要対応がオフなど）のときは押せなくする（隠さず薄くする）
  */
 export function TunerFieldButton({ field, state, set, ctx, extra }: Props & { ctx: TunerContext; extra?: ReactNode }) {

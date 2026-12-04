@@ -32,7 +32,7 @@ export const storage = defineSettings("projects", {
   toolPanelLeftWidth: number(367),
   /** 上に置いたときのツールパネルの高さ（px。下端のつまみのドラッグ） */
   toolPanelTopHeight: number(320),
-  /** 下に置いたとき（狭い窓で左右から下へ移したときも）のツールパネルの高さ（px。上端のつまみのドラッグ） */
+  /** 下に置いたとき（狭いウィンドウで左右から下へ移したときも）のツールパネルの高さ（px。上端のつまみのドラッグ） */
   toolPanelBottomHeight: number(320),
   /** ツールパネルを横幅いっぱい（左のサイドバーの右から画面の右端まで）に広げているか（タブの列の左端の切り替え。アプリ全体） */
   projectChatMaximized: flag(),

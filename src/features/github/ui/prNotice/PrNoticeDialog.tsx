@@ -52,7 +52,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   // そのワークツリーの中で開いている内蔵ターミナルも閉じるか（初めは閉じる。残すとフォルダごとゴミ箱へ移ったあとも中のサーバーが動き続ける）
   const terminals = closeTerminalsCheck(info.data?.terminals ?? []);
   const [closeTerminals, setCloseTerminals] = useState(true);
-  // ワークツリーを消すと決めて閉じた（閉じても「確認を閉じた」と覚えない。消せなかったときに、ほかの窓・次の起動でも知らせを出し直せるように。
+  // ワークツリーを消すと決めて閉じた（閉じても「確認を閉じた」と覚えない。消せなかったときに、ほかのウィンドウ・次の起動でも知らせを出し直せるように。
   // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは閉じたと覚える）
   const submitted = useRef(false);
   const effectiveChatAction = chats.length > 0 ? chatAction : "keep";
@@ -62,7 +62,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const merged = notice.pr.state === "MERGED";
   const Icon = merged ? GitMerge : GitPullRequestClosed;
 
-  // ほかの窓などで片付いて知らせが消えたら閉じる
+  // ほかのウィンドウなどで片付いて知らせが消えたら閉じる
   const closeDialog = useEffectEvent(() => dialog.close());
   useEffect(() => {
     if (gone) closeDialog();

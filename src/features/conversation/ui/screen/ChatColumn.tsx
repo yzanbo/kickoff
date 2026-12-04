@@ -100,7 +100,7 @@ export const ChatColumn = memo(function ChatColumn({ chat, project, focus, visib
 
 /**
  * 会話（発言の流れ）と動き（メインとすべてのサブエージェントの動きを 1 本の時系列に）を、見出しの「会話 / 動き」で切り替えて出す。
- * 会話は隠しても描いたまま残す（読んでいた位置・開いたカード・窓の中の位置を保ち、動きの行から戻ってすぐ移れるように）
+ * 会話は隠しても描いたまま残す（読んでいた位置・開いたカード・仮想スクロールの中の位置を保ち、動きの行から戻ってすぐ移れるように）
  */
 function ChatBody({ conversation, activity }: { conversation: (shown: boolean) => ReactNode; activity: ReactNode }) {
   const showing = useCell(useActivityNav().showing);

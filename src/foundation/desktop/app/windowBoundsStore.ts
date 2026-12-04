@@ -1,4 +1,4 @@
-// 窓の位置と大きさの覚え方（Electron に依らないのでテストできる。ファイルの読み書きと時計は windowBounds.ts が渡す）。
+// ウィンドウの位置と大きさの覚え方（Electron に依らないのでテストできる。ファイルの読み書きと時計は windowBounds.ts が渡す）。
 // 覚える単位は、メインのウィンドウ・欄ごとの別ウィンドウ（キー = route）・ほかの別ウィンドウ（全部で 1 つ）。
 // メモリの中の値をそのまま使い、中身を userData の JSON にも書いて次の起動で読む（再起動しても同じ所・同じ大きさで開くため）
 import { z } from "zod";
@@ -13,7 +13,7 @@ export interface MainWindowBounds {
   fullScreen: boolean;
 }
 
-/** いまの窓の様子（BrowserWindow から読む） */
+/** いまのウィンドウの様子（BrowserWindow から読む） */
 export interface WindowSnapshot {
   bounds: Rect;
   /** Electron が覚えている通常の位置と大きさ（最大化などから戻したときの大きさ。前に覚えた値がないときだけ使う） */
@@ -32,7 +32,7 @@ export interface WindowBoundsStore {
   /** ほかの別ウィンドウ（最後に閉じた・動かしたもの） */
   popout(): Rect | null;
   setPopout(bounds: Rect): void;
-  /** まとめて書くのを待たずに、いま書く（窓を閉じたとき。変わっていなければ書かない） */
+  /** まとめて書くのを待たずに、いま書く（ウィンドウを閉じたとき。変わっていなければ書かない） */
   flush(): void;
   /** 終了の片付けに入った: 書き切り、以後の変化は覚えない（隠す・閉じるで変わった様子ではなく、その前の様子を次の起動で使う） */
   finish(): void;
@@ -46,7 +46,7 @@ export interface WindowBoundsStoreDeps {
   clock: Pick<Clock, "setTimeout" | "clearTimeout">;
 }
 
-/** 最後に変わってから書くまで（ms。窓をドラッグしている間は move が続けて来るので、止まってからまとめて 1 回書く） */
+/** 最後に変わってから書くまで（ms。ウィンドウをドラッグしている間は move が続けて来るので、止まってからまとめて 1 回書く） */
 export const WRITE_DELAY_MS = 1000;
 /** 覚える欄の数の上限（画面だけの別ウィンドウはプロジェクトと画面ごとに覚えるので、増え続けないよう古いものから捨てる） */
 export const MAX_PANES = 100;
@@ -107,7 +107,7 @@ const serialize = (state: State): string =>
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * 覚えた値を窓の様子から決める。最大化・フルスクリーン・最小化の間の大きさは利用者が決めた大きさではないので覚えず、前に覚えた通常の大きさを残す
+ * 覚えた値をウィンドウの様子から決める。最大化・フルスクリーン・最小化の間の大きさは利用者が決めた大きさではないので覚えず、前に覚えた通常の大きさを残す
  * （戻したときに開く大きさ。前の値がないとき = 広げた状態で初めて動いたときだけ、Electron の覚えている通常の大きさを使う）
  */
 export function rememberBounds(prev: Rect | null, now: WindowSnapshot): Rect {
@@ -136,7 +136,7 @@ export function createWindowBoundsStore({ read, write, clock }: WindowBoundsStor
       write(serialize(state));
       dirty = false;
     } catch {
-      // 書けなくても窓の操作は止めない（dirty のまま残し、次に変わったとき・閉じたときにまた書く）
+      // 書けなくてもウィンドウの操作は止めない（dirty のまま残し、次に変わったとき・閉じたときにまた書く）
     }
   };
   /** 変わったら覚え、止まってから書く（同じ値なら何もしない） */

@@ -1,4 +1,4 @@
-// 殻の窓口のうち、起動したときの再開の確かめ（前回の終了で作業の途中で止まった・自動で送るまま送信待ちが残ったチャットに、続けるかを聞く）
+// 殻の受け口のうち、起動したときの再開の確かめ（前回の終了で作業の途中で止まった・自動で送るまま送信待ちが残ったチャットに、続けるかを聞く）
 import { Invalid } from "@/foundation/core/errors";
 import { resumeMomentsOf, stoppedSubagentsOf } from "@/features/chat/core/log/restartMoments";
 import type { RestartResume, RestartResumeAction } from "@shared/chat/chatLive";

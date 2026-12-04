@@ -11,7 +11,7 @@ const stamp: BuildStamp = typeof __KICKOFF_BUILD__ === "undefined" ? { buildNumb
 /** この版の情報（開発中の Electron は package.json の版、作った製品版は Info.plist の版） */
 export const buildInfo = (): BuildInfo => ({ ...stamp, version: app.getVersion() });
 
-/** メニューの「Kickoff について」の窓に、版と一緒にビルド番号・短い SHA・作り方を出す */
+/** メニューの「Kickoff について」のダイアログに、版と一緒にビルド番号・短い SHA・作り方を出す */
 export function setAboutPanel(info: BuildInfo) {
   app.setAboutPanelOptions({ applicationName: app.getName(), applicationVersion: info.version, version: buildDetail(info) ?? "" });
 }

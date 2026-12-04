@@ -12,7 +12,7 @@ export interface ChatShellHandles extends ScreenActions {
 }
 
 /**
- * 口は会話の欄を隠しても止まらない殻で 1 回だけ作る。口が読む描いた値（窓・送り方）は会話の欄が描くたびに入れる
+ * 口は会話の欄を隠しても止まらない殻で 1 回だけ作る。口が読む描いた値（仮想スクロール・送り方）は会話の欄が描くたびに入れる
  * （隠れている間は、隠す前の値のまま。隠れた会話の欄の state を変える操作は、表に戻したときに描かれる）
  */
 export function useChatShell({

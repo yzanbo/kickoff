@@ -233,6 +233,14 @@ export default {
       forbid: [{ text: "札" }],
       message: "「札」と書かない（押せる・外せる・右クリックできる小さなラベルはチップ、見るだけの表示はバッジ）",
     },
+    {
+      name: "no-word-mado",
+      files: ["src/**", "mobile/src/**", "scripts/**", "*.{ts,mjs}"],
+      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"],
+      tests: "include",
+      forbid: [{ text: "窓" }],
+      message: "「窓」と書かない（アプリの枠はウィンドウ、<dialog> はダイアログ、Popover はポップオーバー、見えている行だけ描く仕組みは仮想スクロール、AI の文脈はコンテキストウィンドウ）",
+    },
   ],
   placement: [
     { name: "feature-root-no-code", deny: ["src/features/*/*.{ts,tsx,css}"], message: "機能の直下にコードを置かない（core・ui・desktop・worker の下へ。直下はどの tsconfig にも入らない）" },

@@ -37,7 +37,7 @@ function IconPreviews({ face, hue }: { face: ProjectIconFace; hue: number }) {
 /**
  * 基本情報の「アイコン」（頭文字・文字・画像を選ぶ。右に 28・20・16px の見え方）。切り替えても、もう一方の文字・画像は消さない。
  * 文字・画像がまだない種類を選んだ間は頭文字を出す（コアはない文字・画像の種類を断るので、種類は null にしておく）。
- * 画像は「画像を選ぶ…」・見え方へのドラッグ・⌘V で入れ、切り抜きの窓で範囲を選ぶ
+ * 画像は「画像を選ぶ…」・見え方へのドラッグ・⌘V で入れ、切り抜きのダイアログで範囲を選ぶ
  */
 export function IconField({ project }: { project: Project }) {
   // 選んだ種類（コアの値が知らせで届くまでの間と、文字・画像がまだない種類を選んだ間は、こちらを出す）
@@ -66,7 +66,7 @@ export function IconField({ project }: { project: Project }) {
       save({ icon_kind: "text", icon_text: text });
     }
   };
-  // 落とした・貼り付けた画像で切り抜きの窓を開く（なければ何もしない = ほかの受け手に任せる）
+  // 落とした・貼り付けた画像で切り抜きのダイアログを開く（なければ何もしない = ほかの受け手に任せる）
   const takeImage = (e: { preventDefault: () => void }, data: DataTransfer | null) => {
     const file = iconFileOf(data);
     if (!file) return;

@@ -73,8 +73,8 @@ export function App() {
       <AppShell window="main" projectId={projectId}>
       <div {...sidebar.layout}>
         {/*
-          見出しの行を窓の上の帯に移す: パネルを最大表示したとき（元の画面が隠れる）と、ツールバーを上か左に置いたとき（上は見出しの行の下に置くため、
-          左は右に置いたときと同じく窓の左から見出しを始めるため。閉じていても移し、開閉で見出しを動かさない）
+          見出しの行をウィンドウの上の帯に移す: パネルを最大表示したとき（元の画面が隠れる）と、ツールバーを上か左に置いたとき（上は見出しの行の下に置くため、
+          左は右に置いたときと同じくウィンドウの左から見出しを始めるため。閉じていても移し、開閉で見出しを動かさない）
         */}
         <MaximizedHeader
           active={
@@ -100,7 +100,7 @@ export function App() {
             "main-column",
             bottomPanel.open && bottomPanel.maximized && "bottom-maximized",
             toolPanelMaximized && "tool-panel-maximized",
-            // 画面の左上が窓の左上のボタンの下にある（サイドバーを閉じていて、左にツールバーを置いていない）: 見出しをボタンの右から始める
+            // 画面の左上がウィンドウの左上のボタンの下にある（サイドバーを閉じていて、左にツールバーを置いていない）: 見出しをボタンの右から始める
             !sidebar.open && toolPanelSide !== "left" && "under-window-buttons",
           )}
           data-tool-panel={toolPanelSide}

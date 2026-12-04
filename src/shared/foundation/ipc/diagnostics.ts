@@ -63,7 +63,7 @@ export interface DiagnosticsOverview {
 export const BOOT_MARKS = ["entry", "storageReady", "appImported", "firstCommit", "firstPaint", "firstContentfulPaint", "interactive"] as const;
 export type BootMarkName = (typeof BOOT_MARKS)[number];
 
-/** 画面の窓の種類（メインのウィンドウ / 別ウィンドウ） */
+/** 画面のウィンドウの種類（メインのウィンドウ / 別ウィンドウ） */
 export const BOOT_WINDOWS = ["main", "popout"] as const;
 export type BootWindow = (typeof BOOT_WINDOWS)[number];
 

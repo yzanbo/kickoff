@@ -19,7 +19,7 @@ test("範囲は画像からはみ出さず、短い辺より大きく・拡大�
   assert.equal(clampCrop({ x: 0, y: 0, size: 1 }, wide).size, 25);
 });
 
-test("拡大は寄せた点を窓の同じ位置に残す", () => {
+test("拡大は寄せた点を枠の同じ位置に残す", () => {
   const crop = zoomCrop(initialCrop(wide), wide, 2);
   assert.deepEqual(crop, { x: 150, y: 50, size: 100 });
   // 左上を中心に寄せると、左上がそのまま残る
@@ -28,14 +28,14 @@ test("拡大は寄せた点を窓の同じ位置に残す", () => {
   assert.equal(zoomOf(zoomCrop(crop, wide, 50), wide), 8);
 });
 
-test("つかんで動かすと、画像を動かした向きと逆に範囲が動く（窓の px を画像の px に直す）", () => {
+test("つかんで動かすと、画像を動かした向きと逆に範囲が動く（枠の px を画像の px に直す）", () => {
   const crop = { x: 150, y: 50, size: 100 };
   assert.deepEqual(panCrop(crop, wide, 50, 0, 200), { x: 125, y: 50, size: 100 });
   // 端より先には動かない
   assert.deepEqual(panCrop(crop, wide, -10_000, 10_000, 200), { x: 300, y: 0, size: 100 });
 });
 
-test("窓に描く位置は、範囲がちょうど窓いっぱいになる", () => {
+test("枠に描く位置は、範囲がちょうど枠いっぱいになる", () => {
   assert.deepEqual(stageLayout({ x: 150, y: 50, size: 100 }, wide, 200), { left: -300, top: -100, width: 800, height: 400 });
 });
 

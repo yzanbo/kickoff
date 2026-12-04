@@ -10,7 +10,7 @@ type TerminalRoute = Extract<PopoutRoute, { kind: "terminal" }>;
 
 /** パネルのターミナルのタブの別ウィンドウ（同じシェルにつなぎ直す。持ち主はこのウィンドウになり、閉じるとシェルも止まる） */
 export function PopoutTerminal({ route }: { route: TerminalRoute }) {
-  // コアがこのシェルを止めた（ワークツリーを消した）ら、タブと同じくこの窓も閉じる
+  // コアがこのシェルを止めた（ワークツリーを消した）ら、タブと同じくこのウィンドウも閉じる
   useServerEvent("terminals_stopped", ({ keys }) => {
     if (keys.includes(route.key)) closeSelf();
   });

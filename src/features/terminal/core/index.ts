@@ -38,7 +38,7 @@ export function createTerminal(
     stop: (dir) => {
       const keys = inside(dir, null).map((t) => t.key);
       for (const key of keys) terminals.stop(key, "[ワークツリーを消したので止めました]");
-      // 止めたシェルのタブは画面からも閉じる（確認の言葉が「閉じる」なので。どの窓のタブも・AI の後始末で止めたものも）
+      // 止めたシェルのタブは画面からも閉じる（確認の言葉が「閉じる」なので。どのウィンドウのタブも・AI の後始末で止めたものも）
       if (keys.length > 0) k.bus.publish({ type: "terminals_stopped", keys });
     },
   };

@@ -44,8 +44,8 @@ export function useProgressivePage(key: string, hidden = false): number {
 
 /**
  * まとまり（counts はまとまりごとの行の数。閉じているものは 0）に、いまの上限を配る。縦に並ぶ（stacked）なら上から順に分け、
- * 横に並ぶ（カンバンの列。どれも上から見える）なら、窓の幅に入りうる左の列にそれぞれ同じ上限、横にはみ出して見えない列は 0
- * （最初の描画のあと、上限なしですべて描く）。columnsWidth は横に並ぶ列に使える幅の見込み（上限なしのときは読まない。既定は窓の幅）
+ * 横に並ぶ（カンバンの列。どれも上から見える）なら、ウィンドウの幅に入りうる左の列にそれぞれ同じ上限、横にはみ出して見えない列は 0
+ * （最初の描画のあと、上限なしですべて描く）。columnsWidth は横に並ぶ列に使える幅の見込み（上限なしのときは読まない。既定はウィンドウの幅）
  */
 export function useRowBudgets(counts: readonly number[], stacked = true, columnsWidth: () => number = () => window.innerWidth): number[] {
   const budget = useContext(RowBudget);

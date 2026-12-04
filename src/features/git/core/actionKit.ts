@@ -52,7 +52,7 @@ export async function assertNoOperation(repo: string): Promise<void> {
   if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。ツールパネルの変更で、取りやめるか続けるかを決めてから操作してください");
 }
 
-/** 確かめの窓に並べる消えるコミットの数（数は全部を数える） */
+/** 確かめのダイアログに並べる消えるコミットの数（数は全部を数える） */
 const LOST_SHOWN = 10;
 
 /** range（git rev-list の範囲）のコミットの数と、新しい方から LOST_SHOWN 件の件名（強制プッシュ・リセットで消えるコミットの見込み） */

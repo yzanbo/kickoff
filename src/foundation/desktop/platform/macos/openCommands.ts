@@ -9,7 +9,7 @@ import { webLinkOf } from "@shared/foundation/linkTarget";
 
 /**
  * 外部のターミナルでフォルダを開く `open` の引数。アプリごとに作業フォルダの渡し方が違う
- * （Terminal・iTerm2・Warp はフォルダを開かせる。Ghostty・WezTerm・Alacritty・kitty は新しい窓に作業フォルダを渡す）
+ * （Terminal・iTerm2・Warp はフォルダを開かせる。Ghostty・WezTerm・Alacritty・kitty は新しいウィンドウに作業フォルダを渡す）
  */
 export function externalTerminalArgs(id: ExternalTerminalId, dir: string): string[] {
   switch (id) {

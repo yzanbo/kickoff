@@ -17,7 +17,7 @@ import { previewDecorations } from "./previewDecorations";
 import { blockWidgets } from "./blockWidgets";
 import { cellEditorOf } from "./cellEditor";
 import { codeHighlight } from "./codeHighlight";
-import { linkTooltip, noteLinkOpenerFacet, type NoteLinkOpener } from "./linkTooltip";
+import { linkPopover, noteLinkOpenerFacet, type NoteLinkOpener } from "./linkPopover";
 import { insertTable, tableMenuItems } from "./tableActions";
 import { editorContextMenuFacet, setTableMenuTarget, takeTableMenuTarget, type EditorMenuItem } from "./tableField";
 import { previewRich } from "./previewRich";
@@ -72,7 +72,7 @@ interface Props {
   onContextMenu?: (at: { x: number; y: number }) => void;
   /** 作り終えた（外から動かす口が使えるようになった。頼まれていた行へ移るのに使う） */
   onReady?: () => void;
-  /** リンクの行き先の説明と開き方（Markdown 表示のリンクの小窓・⌘ ＋クリック） */
+  /** リンクの行き先の説明と開き方（Markdown 表示のリンクのポップオーバー・⌘ ＋クリック） */
   linkOpener?: NoteLinkOpener;
 }
 
@@ -119,7 +119,7 @@ export default function NoteEditor({ initialValue, kind, preview, hidden = false
     initialValue,
     onChange,
     // 表示の切り替え（Markdown の表示 / そのまま）は作り直さずに差し替える
-    dynamic: preview && kind === "markdown" ? [blockWidgets, previewRich, previewDecorations, codeHighlight, linkTooltip] : [],
+    dynamic: preview && kind === "markdown" ? [blockWidgets, previewRich, previewDecorations, codeHighlight, linkPopover] : [],
     dynamicDeps: [preview, kind],
     extensions: () => [
       baseExtensions({ findPlaceholder: kind === "text" ? "このファイルを検索" : "このノートを検索", onSave: () => handlers.current.onSave() }),

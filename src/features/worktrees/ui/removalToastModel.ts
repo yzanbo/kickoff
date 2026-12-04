@@ -1,4 +1,4 @@
-// ワークツリーを消している間のトーストの文・後片付けの失敗と次の起動の「できなかった」のダイアログの文・どの窓に出すか（純粋な関数）
+// ワークツリーを消している間のトーストの文・後片付けの失敗と次の起動の「できなかった」のダイアログの文・どのウィンドウに出すか（純粋な関数）
 import { WORKTREE_CLEANUP_STEP_LABELS, type WorktreeCleanupError, type WorktreeCleanupEvent, type WorktreeCleanupLeftover, type WorktreeCleanupStep } from "@shared/worktrees/cleanup";
 import { baseName } from "@/foundation/ui/lib/format";
 
@@ -90,8 +90,8 @@ export function leftoversDialog(leftovers: readonly WorktreeCleanupLeftover[]): 
 }
 
 /**
- * 後片付けの知らせを、この窓に出すか（頼んだ窓 = 自分の ID なら出す。メインのウィンドウは、頼んだ窓がない（AI の後始末 = null）・頼んだ窓を閉じていたときにも出す。
- * どの知らせも、開いている窓のどれか 1 つだけが出す）
+ * 後片付けの知らせを、このウィンドウに出すか（頼んだウィンドウ = 自分の ID なら出す。メインのウィンドウは、頼んだウィンドウがない（AI の後始末 = null）・頼んだウィンドウを閉じていたときにも出す。
+ * どの知らせも、開いているウィンドウのどれか 1 つだけが出す）
  */
 export function showsHere(requestedBy: string | null, here: { id: string; main: boolean }, isOpen: (id: string) => boolean): boolean {
   if (requestedBy === here.id) return true;

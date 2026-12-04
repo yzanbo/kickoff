@@ -1,4 +1,4 @@
-// 版の見せ方（設定の「Kickoff について」と、メニューの「Kickoff について」の窓で同じ文にする）
+// 版の見せ方（設定の「Kickoff について」と、メニューの「Kickoff について」のダイアログで同じ文にする）
 import { BUILD_KIND_LABELS, type BuildInfo, type BuildStamp } from "./types";
 
 /** 版のあとに添える括弧の中（ビルド番号・短い SHA・作り方）。何もなければ null */

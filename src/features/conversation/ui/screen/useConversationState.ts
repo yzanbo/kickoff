@@ -20,7 +20,7 @@ export interface ConversationInput {
 /**
  * 1 つのチャットの会話の欄（ChatColumn）の状態: 選択（モデル・深さ・権限）と作業中の様子・送り方（useChatSending）・サブエージェント・
  * 流れ（useConversationTimeline）・失敗した作業の直し方。会話の欄は隠すと止まる Activity の中なので、隠れている間は記録が届いても描き直さない。
- * 子の部品に配る口は殻（ChatShell）が useChatShell で 1 回だけ作り、口が読む描いた値（窓・送り方・直し方）はここで描くたびに入れる
+ * 子の部品に配る口は殻（ChatShell）が useChatShell で 1 回だけ作り、口が読む描いた値（仮想スクロール・送り方・直し方）はここで描くたびに入れる
  */
 export function useConversationState({ chat, project, focus, beforeSend }: ConversationInput, shell: ChatShellHandles) {
   const { options, busy, live, send } = useChatSending(chat, shell.scroll, beforeSend);

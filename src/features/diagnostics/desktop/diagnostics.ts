@@ -141,7 +141,7 @@ async function capture(wc: WebContents, seconds: number) {
     const page = await evaluate(RENDERER_PROBE);
     // 操作の遅れ（キー入力などが画面に出るまで）と長いフレームを、記録の間だけ画面で集める
     await evaluate(RENDERER_OBSERVE);
-    // メインプロセス（窓・IPC・仲立ち）とコアのプロセス（HTTP・SSE・DB・エージェント）を同じ 10 秒で取る
+    // メインプロセス（ウィンドウ・IPC・仲立ち）とコアのプロセス（HTTP・SSE・DB・エージェント）を同じ 10 秒で取る
     const stopMain = await startProcessRecording();
     const stopCore = await startCoreRecording();
     // プロセスごとの CPU は「前に測ってからの使用率」なので、記録の始めに一度測っておく
@@ -183,7 +183,7 @@ async function capture(wc: WebContents, seconds: number) {
       /** 50ms 以上かかったフレームと、その中で時間を使ったスクリプト */
       longFrames: summarizeFrames(timings.frames ?? []),
       longTasks: { count: timings.longTasks ?? 0, totalMs: timings.longTaskMs ?? 0 },
-      /** メインプロセス（窓・IPC・仲立ち）。CPU プロファイルは main.cpuprofile */
+      /** メインプロセス（ウィンドウ・IPC・仲立ち）。CPU プロファイルは main.cpuprofile */
       main: main.summary,
       /** コアのプロセス（HTTP・SSE・DB・エージェント）。CPU プロファイルは core.cpuprofile。取れなければ error */
       core: "error" in coreResult ? coreResult : coreResult.summary,

@@ -66,7 +66,7 @@ export async function bodyOf<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** API を呼ぶ（body は JSON で送る。失敗は ApiError。keepalive は窓を閉じる・読み込み直す間際にも届けたいとき） */
+/** API を呼ぶ（body は JSON で送る。失敗は ApiError。keepalive はウィンドウを閉じる・読み込み直す間際にも届けたいとき） */
 export async function request<T>(method: Method, url: string, body?: unknown, { keepalive = false }: { keepalive?: boolean } = {}): Promise<T> {
   const res = await send(url, {
     method,

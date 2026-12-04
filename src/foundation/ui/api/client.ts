@@ -5,7 +5,7 @@ import { ApiError, bodyOf, failure, send } from "./http";
 
 /** 1 回の呼び出しの選択肢 */
 export interface CallOptions {
-  /** 窓を閉じる・読み込み直す間際にも届ける（pagehide） */
+  /** ウィンドウを閉じる・読み込み直す間際にも届ける（pagehide） */
   keepalive?: boolean;
   signal?: AbortSignal;
 }

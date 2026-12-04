@@ -11,7 +11,7 @@ const NO_PATCH: ChatOptionsPatch = Object.freeze({});
 
 /**
  * プロジェクトの設定の「AI」: このプロジェクトの AI（provider）の新しいチャットの既定（owner は説明の持ち主「このプロジェクト」「共通」）。書いていない項目はアプリの設定のその AI の既定に従う。
- * 変えたらすぐ保存する（ほかの窓・AI を替えて変わったら、店の値をそのまま出す）
+ * 変えたらすぐ保存する（ほかのウィンドウ・AI を替えて変わったら、店の値をそのまま出す）
  */
 export function ProjectAiDefaults({ projectId, owner, provider, app }: { projectId: number; owner: string; provider: ProviderId; app: AppSettings | undefined }) {
   const saved = useProjectAiDefaults(projectId).data?.[provider] ?? NO_PATCH;

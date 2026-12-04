@@ -12,11 +12,11 @@ export interface QueryOptions<T> {
   deps?: readonly unknown[];
   /** 届いたら取り直す SSE の種類（関数なら当てはまるときだけ） */
   refetchOn?: { readonly [E in ServerEventType]?: true | ((event: ServerEvent<E>) => boolean) };
-  /** この間隔（ms）で取り直す。窓が見えている間だけ（document.hidden の間は止める）。関数なら届いている値から決める */
+  /** この間隔（ms）で取り直す。ウィンドウが見えている間だけ（document.hidden の間は止める）。関数なら届いている値から決める */
   interval?: number | ((data: T | undefined) => number | undefined);
-  /** interval の取り直しを、窓がほかのアプリの後ろにある間も止める（前に戻ったら数え直す。既定 false） */
+  /** interval の取り直しを、ウィンドウがほかのアプリの後ろにある間も止める（前に戻ったら数え直す。既定 false） */
   pauseWhenBlurred?: boolean;
-  /** 窓に戻ったら取り直す（既定 false） */
+  /** ウィンドウに戻ったら取り直す（既定 false） */
   refetchOnFocus?: boolean;
   /** SSE がつながったら取り直す（既定: refetchOn があれば true、なければ false） */
   refetchOnOpen?: boolean;
@@ -145,7 +145,7 @@ export function useQuery<T>(key: QueryKey | null, load: (signal: AbortSignal) =>
       const timer = setInterval(() => document.hidden || refetch(), every);
       return () => clearInterval(timer);
     }
-    // 窓が前にある間だけ数える（前に戻ったら初めから）
+    // ウィンドウが前にある間だけ数える（前に戻ったら初めから）
     let timer: ReturnType<typeof setInterval> | undefined;
     const restart = () => {
       clearInterval(timer);

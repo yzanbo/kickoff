@@ -93,7 +93,7 @@ export function useChatDetail(chatId: number): ChatDetailView {
 }
 
 /**
- * 記録の読み足し: 前を読む・途中の一部分の後ろを読む（窓の端からは ask を付ける。読んでいる最中・同じ形のままなら頼まず null）・
+ * 記録の読み足し: 前を読む・途中の一部分の後ろを読む（仮想スクロールの端からは ask を付ける。読んでいる最中・同じ形のままなら頼まず null）・
  * 遠い記録を読む・末尾に戻る・サブエージェントの中を読む・その記録を流れに出しているか
  */
 export const chatLog = {

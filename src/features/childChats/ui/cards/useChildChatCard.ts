@@ -14,7 +14,7 @@ import { useChildCard } from "./childCards";
 
 /**
  * 子チャット chat（親 parentId の流れに出すカード）の状態と操作。中身は、チャットの行・回答待ちの一覧・コアが作る要約（useChildCard）から作る
- * （子チャットの記録は読まない）。広げた・中で開いたは流れの見え方の店に覚える（行が窓から外れて戻ってもそのまま）
+ * （子チャットの記録は読まない）。広げた・中で開いたは流れの見え方の店に覚える（行が仮想スクロールから外れて戻ってもそのまま）
  */
 export function useChildChatCard(chat: Chat, parentId: number) {
   const { stateOf } = useChatStates();
@@ -39,7 +39,7 @@ export function useChildChatCard(chat: Chat, parentId: number) {
   const [openIn] = useSetting(chatSettings.childOpenIn);
   // 右の欄で表示しているか（右の欄は、いちばん上の親のチャットの画面が持つ。そのときは、カードの中では開かない = 同じ会話を 2 か所に出さない）
   const inSide = useShownInChatSide(useMainChat() ?? parentId, childTabKey(chat.id));
-  // 別ウィンドウで開いているか（そのときも、カードの中・右の欄では開かず、押したらその窓を前に出す）
+  // 別ウィンドウで開いているか（そのときも、カードの中・右の欄では開かず、押したらそのウィンドウを前に出す）
   const inWindow = usePopoutOpen({ kind: "chat", chatId: chat.id });
   return {
     state,

@@ -341,7 +341,7 @@ test("AI ごとの既定: 設定の新しいプロジェクトで使う AI と�
   // プロジェクトの既定は書いた項目だけ重ねる
   const put = await api("PUT /api/projects/:projectId/ai-defaults", { params: { projectId: project.id }, body: { provider: "codex", options: { effort: "high" } } });
   assert.deepEqual(put.body, { codex: { effort: "high" } });
-  // 変えたら知らせる（ほかの窓のプロジェクトの設定・新しいチャットの選択が読み直す）
+  // 変えたら知らせる（ほかのウィンドウのプロジェクトの設定・新しいチャットの選択が読み直す）
   assert.ok(events.some((e) => e.type === "project_ai_defaults" && e.project_id === project.id && e.defaults.codex?.effort === "high"));
   const chat = await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1", provider: "codex" } });
   assert.deepEqual([chat.body.model, chat.body.effort, chat.body.permission_mode], [null, "high", "auto"]);

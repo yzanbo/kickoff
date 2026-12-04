@@ -60,7 +60,7 @@ export function applyOrder<C>(kind: "cherry_pick" | "revert", newestFirst: reado
 }
 
 /**
- * 確かめの窓に並べるコミット（短い番号と件名を 1 行ずつ。多ければ max 件まで）。並べきれない分は「ほか n 件」で、
+ * 確かめのダイアログに並べるコミット（短い番号と件名を 1 行ずつ。多ければ max 件まで）。並べきれない分は「ほか n 件」で、
  * total は全部の数（コアが数だけ数えて件名は 10 件まで返す、強制プッシュ・リセットで消えるコミットのとき）
  */
 export function commitListText(commits: readonly Pick<GitCommit, "hash" | "subject">[], total = commits.length, max = 10): string {

@@ -62,7 +62,7 @@ test("前の終了で打ち切った後片付け: ワークツリーごとにで
   assert.doesNotMatch(message, /手元の変更/);
 });
 
-test("出す窓: 頼んだ窓だけ。メインのウィンドウは、頼んだ窓がない・閉じていたときにも出す（二重に出さない・どこにも出さないことがない）", () => {
+test("出すウィンドウ: 頼んだウィンドウだけ。メインのウィンドウは、頼んだウィンドウがない・閉じていたときにも出す（二重に出さない・どこにも出さないことがない）", () => {
   const main = { id: "main", main: true };
   const popout = { id: "/popout/side?project=1", main: false };
   const open = (id: string) => id === "/popout/side?project=1";

@@ -24,7 +24,7 @@ interface BootMarksDeps {
 }
 
 /**
- * 印を受けて、そろったら 1 回だけ送る。expect で窓の種類と待つ部分を決め、最初の描き終わり（firstCommit）と待つ部分がそろったら、
+ * 印を受けて、そろったら 1 回だけ送る。expect でウィンドウの種類と待つ部分を決め、最初の描き終わり（firstCommit）と待つ部分がそろったら、
  * 描いたあとの時刻を interactive にする。BOOT_TIMEOUT_MS でそろわなければ interactive: null で送る
  */
 export function createBootMarks(deps: BootMarksDeps) {
@@ -62,7 +62,7 @@ export function createBootMarks(deps: BootMarksDeps) {
       marks[name] = deps.now();
       check();
     },
-    /** 窓の種類と、入力できるとみなすのに待つ部分を決める（描く前に 1 回） */
+    /** ウィンドウの種類と、入力できるとみなすのに待つ部分を決める（描く前に 1 回） */
     expect(kind: BootWindow, parts: readonly InteractivePart[]) {
       window = kind;
       waitFor ??= new Set(parts);
@@ -113,7 +113,7 @@ const boot = native
 
 /** 起動の段階に印を付ける */
 export const bootMark = (name: Parameters<NonNullable<typeof boot>["mark"]>[0]) => boot?.mark(name);
-/** 窓の種類と、入力できるとみなすのに待つ部分を決める（描く前に 1 回） */
+/** ウィンドウの種類と、入力できるとみなすのに待つ部分を決める（描く前に 1 回） */
 export const expectInteractive = (kind: BootWindow, parts: readonly InteractivePart[]) => boot?.expect(kind, parts);
 /** 待つ部分が描けた（サイドバーの一覧・入力欄） */
 export const markInteractive = (part: InteractivePart) => boot?.markInteractive(part);

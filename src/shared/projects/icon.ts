@@ -29,7 +29,7 @@ export interface IconCrop {
   size: number;
 }
 
-/** 元の画像と切り抜きの範囲（GET /api/projects/:projectId/icon。範囲を選び直す窓が読む） */
+/** 元の画像と切り抜きの範囲（GET /api/projects/:projectId/icon。範囲を選び直すダイアログが読む） */
 export interface ProjectIconInfo {
   crop: IconCrop;
   /** 画像を保存した時刻（画像の URL に付けて、古い覚えを使わないようにする） */

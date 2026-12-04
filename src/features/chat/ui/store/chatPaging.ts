@@ -25,7 +25,7 @@ interface PagingDeps {
   mark: (e: Entry) => void;
 }
 
-/** 画面の端から頼む読み足し（流れ・動きの窓）。sameAs は頼んだときの並びの形 */
+/** 画面の端から頼む読み足し（流れ・動きの仮想スクロール）。sameAs は頼んだときの並びの形 */
 export interface EdgeAsk {
   sameAs: string;
 }

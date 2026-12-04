@@ -40,7 +40,7 @@ export function zoomOf(crop: IconCrop, img: ImageSize): number {
   return shortSide(img) / crop.size;
 }
 
-/** 拡大を変える（at は寄せる中心。窓の中の位置を 0〜1 で、省けば真ん中）。寄せた点が窓の同じ位置に残るように範囲を動かす */
+/** 拡大を変える（at は寄せる中心。枠の中の位置を 0〜1 で、省けば真ん中）。寄せた点が枠の同じ位置に残るように範囲を動かす */
 export function zoomCrop(crop: IconCrop, img: ImageSize, zoom: number, at: { x: number; y: number } = { x: 0.5, y: 0.5 }): IconCrop {
   const size = shortSide(img) / Math.min(ZOOM_RANGE.max, Math.max(ZOOM_RANGE.min, zoom));
   const px = crop.x + crop.size * at.x;
@@ -48,13 +48,13 @@ export function zoomCrop(crop: IconCrop, img: ImageSize, zoom: number, at: { x: 
   return clampCrop({ x: px - size * at.x, y: py - size * at.y, size }, img);
 }
 
-/** 窓の中でつかんで動かす（dx・dy は窓の上の px、stage は窓の一辺の px。画像を動かした向きと逆に範囲が動く） */
+/** 枠の中でつかんで動かす（dx・dy は枠の上の px、stage は枠の一辺の px。画像を動かした向きと逆に範囲が動く） */
 export function panCrop(crop: IconCrop, img: ImageSize, dx: number, dy: number, stage: number): IconCrop {
   const perPixel = crop.size / stage;
   return clampCrop({ x: crop.x - dx * perPixel, y: crop.y - dy * perPixel, size: crop.size }, img);
 }
 
-/** 窓に画像を描く位置と大きさ（窓の一辺 stage の px。範囲がちょうど窓いっぱいになる） */
+/** 枠に画像を描く位置と大きさ（枠の一辺 stage の px。範囲がちょうど枠いっぱいになる） */
 export function stageLayout(crop: IconCrop, img: ImageSize, stage: number) {
   const scale = stage / crop.size;
   return { left: -crop.x * scale, top: -crop.y * scale, width: img.width * scale, height: img.height * scale };

@@ -18,7 +18,7 @@ import { SectionBar, SectionItems } from "./AllGitHubSections";
 
 /**
  * 「失敗している実行」の中身: Kickoff のプロジェクトの連携先の、ワークフローとブランチの組ごとの最新の実行が落ちているもの（コアの GET /api/github/failing-runs。
- * プロジェクトごとのアカウントで聞く）。行は CI の画面と同じ行に、どのプロジェクトのものかのチップ。取り直しは「自分に関わるもの」と同じ（1 分ごと・窓に戻ったとき）に、
+ * プロジェクトごとのアカウントで聞く）。行は CI の画面と同じ行に、どのプロジェクトのものかのチップ。取り直しは「自分に関わるもの」と同じ（1 分ごと・ウィンドウに戻ったとき）に、
  * 見張っているブランチが落ちたと知らせが来たときも。聞けなかったプロジェクトは名前と理由を出し、ほかは出す
  */
 export function FailingRunsSectionBody({ projectIds, names, selected, onOpen }: { projectIds: number[]; names: ReadonlyMap<number, string>; selected: AllGitHubSelection | null; onOpen: (s: AllGitHubSelection) => void }) {

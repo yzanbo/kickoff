@@ -7,11 +7,11 @@ import type { ActiveDescendantList } from "@/foundation/ui/kit/list/useRovingLis
 /** usePaletteDialog が返すもの（PaletteDialog に渡す。close は選んだときに閉じる） */
 export type PaletteModal = ReturnType<typeof useModalDialog>;
 
-/** 探す窓のダイアログ（開いた直後に showModal。背景を押したら閉じる） */
+/** パレットのダイアログ（開いた直後に showModal。背景を押したら閉じる） */
 export const usePaletteDialog = (): PaletteModal => useModalDialog();
 
 /**
- * 探す窓の骨組み（⌘K・⌘⇧A・全文検索）: 入力欄の行（icon・入力欄・その後ろの物）・絞り込みの行（bars）・role="listbox" の一覧（children に role="option" の行）。
+ * パレットの骨組み（⌘K・⌘⇧A・全文検索）: 入力欄の行（icon・入力欄・その後ろの物）・絞り込みの行（bars）・role="listbox" の一覧（children に role="option" の行）。
  * 一覧の下の添え書きは footer。入力欄の ↑↓・Enter は nav（useRovingList の activeDescendant）。onKeyDown が true を返したキーは nav に渡さない（Tab で絞り込みを回すなど）。
  * ↑↓ で選んだ行を見える所へ動かす
  */

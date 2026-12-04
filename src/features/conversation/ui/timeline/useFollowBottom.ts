@@ -7,7 +7,7 @@ import type { TimelineScroll } from "./timelineScroll";
 /**
  * 一番下に付いていく間、流れの枠（.timeline）か中身（.timeline-inner）の大きさが変わったら一番下へ寄せる。
  * 中身が伸びるもの（書いている途中の文・新しい項目・確認のカード・作業中の行と圧縮中の行の入れ替わり・図が描けた・コードに色が付いた）は
- * すべて中身の大きさの知らせ、枠が縮むもの（チャット欄が伸びた・上に貼り付ける指示の帯の高さ・窓の大きさ）は枠の知らせで届く。
+ * すべて中身の大きさの知らせ、枠が縮むもの（チャット欄が伸びた・上に貼り付ける指示の帯の高さ・ウィンドウの大きさ）は枠の知らせで届く。
  * 知らせはレイアウトのあと・描く前に届くので、ここで scrollHeight を読んでもレイアウトを強いない。
  * 上へ戻す操作（ホイールで上へ・↑ / PageUp / Home / Shift+Space・スクロールバーを掴む）は、スクロールの知らせより先に付いていきをやめる（holdUp）。
  * スクロールし終えたら（scrollend・スクロールバーを離した）settle を呼ぶ（上へ戻している途中の印を外し、一番下の近くならまた付いていく）
@@ -58,7 +58,7 @@ export function useFollowBottom(scroll: TimelineScroll, inner: RefObject<HTMLEle
   }, [scroll, inner]);
 }
 
-/** ホイールを回した所が、流れの中のまだ上へ動ける欄（サブエージェントの手順の窓・出力の欄など）の中か（そちらが動くので、流れは動かない） */
+/** ホイールを回した所が、流れの中のまだ上へ動ける欄（サブエージェントの手順の欄・出力の欄など）の中か（そちらが動くので、流れは動かない） */
 function innerScrollsUp(target: EventTarget | null, root: HTMLElement): boolean {
   for (let node = target instanceof Element ? target : null; node && node !== root; node = node.parentElement) {
     if (node.scrollTop > 0 && node.scrollHeight > node.clientHeight) return true;

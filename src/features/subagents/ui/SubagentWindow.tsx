@@ -4,8 +4,8 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { useFollowScroll, openKey, useOptionalSubagentNav, useTimelineOpen } from "@/features/chat/ui";
 
 /**
- * いちばん外側のサブエージェントのカードの、手順を入れる高さを決めた窓（流れの見えている高さの半分ほど。中だけスクロールする）。
- * 長いサブエージェントでもメインの会話が下へ押し流されないようにし、メインの配下の「窓」として見せる。
+ * いちばん外側のサブエージェントのカードの、手順を入れる高さを決めた欄（流れの見えている高さの半分ほど。中だけスクロールする）。
+ * 長いサブエージェントでもメインの会話が下へ押し流されないようにし、メインの配下の「欄」として見せる。
  * 実行中は最新（いちばん下）に付いていき、中で上へ戻したら止まる（ターミナルと同じ。いちばん下へ戻せばまた付いていく。useFollowScroll）。
  * 終わったものは初めから読めるよう、開いたときは上から。「全体を表示」で高さの制限を外す（チャットの画面の状態で覚える）
  */
@@ -24,7 +24,7 @@ export function SubagentWindow({ chatId, cardKey, running, children }: { chatId:
         <button
           type="button"
           className="link-button subagent-window-toggle"
-          title={full ? "中身を、決めた高さの窓の中に戻します" : "高さの制限を外して、中身をすべて流れの中に出します"}
+          title={full ? "中身を、決めた高さの欄の中に戻します" : "高さの制限を外して、中身をすべて流れの中に出します"}
           onClick={() => nav.toggleFull(cardKey)}
         >
           {full ? "高さを戻す" : "全体を表示"}

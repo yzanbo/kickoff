@@ -1,4 +1,4 @@
-// DB クライアントの窓口（ルートとチャットの AI から使う）: 接続の登録（connections）・つなぐ先（target）・木とテーブル（browse）・
+// DB クライアントの受け口（ルートとチャットの AI から使う）: 接続の登録（connections）・つなぐ先（target）・木とテーブル（browse）・
 // SQL のタブ（sqlTabs）・AI の SQL（aiQuery）・準備（prep）を組み、つないでいる接続を数える。DB に触るのは別のプロセスの DB ワーカー
 import { countsAsConnected, parseSession } from "@shared/database/session";
 import type { BusEvent } from "@shared/foundation/contract";

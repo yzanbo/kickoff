@@ -1,5 +1,5 @@
 // コアのプロセス（utilityProcess）の見張り役: 起動して ready を待ち、落ちたら子を止めてから作り直し、応答しなければ知らせ、終わらせる（1 つ分の起動は coreChild.ts・
-// 応答の見張りは coreWatchdog.ts・様子の移り変わりは coreState.ts・DB ワーカーは dbWorkers.ts・残った子は leftovers.ts）。コアは HTTP・SSE・WebSocket・SQLite・エージェント・ターミナル・MCP サーバーを持ち、メインは窓・OS の口・仲立ちだけを持つ（メインの JavaScript の糸は画面の入力の道でもあるので、コアの重さを乗せない）
+// 応答の見張りは coreWatchdog.ts・様子の移り変わりは coreState.ts・DB ワーカーは dbWorkers.ts・残った子は leftovers.ts）。コアは HTTP・SSE・WebSocket・SQLite・エージェント・ターミナル・MCP サーバーを持ち、メインはウィンドウ・OS の口・仲立ちだけを持つ（メインの JavaScript の糸は画面の入力の道でもあるので、コアの重さを乗せない）
 import type { UtilityProcess } from "electron";
 import { errorMessage } from "@shared/foundation/errors";
 import type { CoreState } from "@shared/foundation/ipc";

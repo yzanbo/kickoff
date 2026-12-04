@@ -29,7 +29,7 @@ export interface RowContext {
 export interface RowKind<I extends TimelineItem> {
   /** 行の最初の記録の ID（作業場所を移した区切りより前の行かの見分け） */
   firstEventId(item: I): number | undefined;
-  /** 記録の ID を含むか（発言そのもの・ツールの呼び出しと結果。移る処理が流れの窓の行の番号にする） */
+  /** 記録の ID を含むか（発言そのもの・ツールの呼び出しと結果。移る処理が流れの仮想スクロールの行の番号にする） */
   contains(item: I, eventId: number): boolean;
   /** 自分の発言・質問への回答の行なら、その記録の ID（上に貼り付ける指示の候補。data-prompt-id） */
   promptId?(item: I): number | undefined;

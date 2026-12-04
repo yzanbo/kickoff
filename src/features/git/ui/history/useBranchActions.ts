@@ -163,7 +163,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     perform,
     performWith,
     performItem,
-    /** 確かめに使う、いまの様子（表にない確かめの窓（メッセージの書き直し）に渡す） */
+    /** 確かめに使う、いまの様子（表にない確かめのダイアログ（メッセージの書き直し）に渡す） */
     ctx,
     remotes: refs?.remotes ?? [],
     /** リモートのブランチをチェックアウト（追いかける手元のブランチを作る。もう追いかけているブランチがあれば、それをチェックアウト） */

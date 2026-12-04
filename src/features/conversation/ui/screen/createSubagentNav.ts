@@ -66,7 +66,7 @@ export function createSubagentNav({ chatId, canOpenSide, release, reveal }: Suba
     },
     reveal,
     toggle: (key, open) => {
-      // 開閉は流れの見え方の店（行が窓から外れて戻っても・画面を作り直しても開いたまま）
+      // 開閉は流れの見え方の店（行が仮想スクロールから外れて戻っても・画面を作り直しても開いたまま）
       const view = timelineView(chatId);
       setOpen(view, openKey.subagentCard(key), open ?? !view.open.get().has(openKey.subagentCard(key)));
     },

@@ -1,6 +1,6 @@
-// 窓の地の色（画面を読み込む前・大きさを変えている間に見える色）を、画面で選んでいるテーマに合わせる。
+// ウィンドウの地の色（画面を読み込む前・大きさを変えている間に見える色）を、画面で選んでいるテーマに合わせる。
 // メインは localStorage を読めないので、画面が IPC の appearance.setTheme で知らせたテーマを <userData>/appearance.json に覚え、
-// 次の起動では最初の窓を作る前に 1 回読む（覚えたものがない最初の起動はダーク = テーマの既定と同じ）
+// 次の起動では最初のウィンドウを作る前に 1 回読む（覚えたものがない最初の起動はダーク = テーマの既定と同じ）
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -12,7 +12,7 @@ const FILE = "appearance.json";
 
 /** 覚えているテーマ（最初に使うときに appearance.json から読む） */
 let theme: ThemeChoice | null = null;
-/** 地の色を合わせる窓（メインのウィンドウ・別ウィンドウ。開発者ツールの窓は入れない） */
+/** 地の色を合わせるウィンドウ（メインのウィンドウ・別ウィンドウ。開発者ツールのウィンドウは入れない） */
 const windows = new Set<BrowserWindow>();
 
 function currentTheme(): ThemeChoice {
@@ -25,12 +25,12 @@ function currentTheme(): ThemeChoice {
   return theme;
 }
 
-/** いまの窓の地の色 */
+/** いまのウィンドウの地の色 */
 export const windowBackground = (): string => backgroundFor(currentTheme(), nativeTheme.shouldUseDarkColors);
 
 let watchingOs = false;
 
-/** 窓を作ったら渡す（テーマが変わったら地の色も変える。閉じたら外す） */
+/** ウィンドウを作ったら渡す（テーマが変わったら地の色も変える。閉じたら外す） */
 export function followAppearance(win: BrowserWindow) {
   if (!watchingOs) {
     watchingOs = true;

@@ -25,7 +25,7 @@ export const PROVIDER_CAPABILITIES = [
   "any_model",
   /** ファストモード */
   "fast_mode",
-  /** プランの使用枠（5 時間・週の窓） */
+  /** プランの使用枠（5 時間・週） */
   "plan_usage",
   /** 上限を超えた支払い（超過分・クレジット） */
   "pay_as_you_go",

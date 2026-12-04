@@ -1,7 +1,7 @@
-// 1 回だけ描く閉じた枠のページの中のスクリプト（renderFrameScript で作ったもの）を、偽の窓・文書の上で動かすテストの補助
+// 1 回だけ描く閉じた枠のページの中のスクリプト（renderFrameScript で作ったもの）を、偽のウィンドウ・文書の上で動かすテストの補助
 import vm from "node:vm";
 
-/** 偽の窓に足す・置き換える値（部品の窓の名前など）と、偽の文書に足す値 */
+/** 偽のウィンドウに足す・置き換える値（部品が window に置く名前など）と、偽の文書に足す値 */
 export interface RenderFrameRunOptions {
   globals?: Record<string, unknown>;
   document?: Record<string, unknown>;

@@ -29,7 +29,7 @@ function coveredByOverlay(slot: HTMLElement, box: DevtoolsBounds): boolean {
   return candidates.some((el) => !el.contains(slot) && boxesOf(el).some((r) => boxesOverlap(r, box)));
 }
 
-/** 開発者ツールを置く範囲（見えていない・大きさがなければ null）。はみ出した分は、ブラウザの本体の欄と窓の中に切る */
+/** 開発者ツールを置く範囲（見えていない・大きさがなければ null）。はみ出した分は、ブラウザの本体の欄とウィンドウの中に切る */
 function slotBox(slot: HTMLElement): DevtoolsBounds | null {
   if (!slot.isConnected || !slot.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
   const rect = slot.getBoundingClientRect();

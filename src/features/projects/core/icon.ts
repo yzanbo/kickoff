@@ -65,7 +65,7 @@ function findIcon(icons: ProjectIconStore, project: Project): { icon: StoredProj
 /** 保存した画像（なければ 404） */
 export const storedIcon = (icons: ProjectIconStore, project: Project): StoredProjectIcon => findIcon(icons, project).icon;
 
-/** 範囲を選び直す窓に渡すもの */
+/** 範囲を選び直すダイアログに渡すもの */
 export function iconInfo(icons: ProjectIconStore, project: Project): ProjectIconInfo {
   const { icon, at } = findIcon(icons, project);
   return { crop: icon.crop, image_at: at };

@@ -2,7 +2,7 @@ import { createContext, useContext, useLayoutEffect, useRef, type ComponentProps
 import type { EditorView } from "@codemirror/view";
 import type { Components } from "react-markdown";
 import { COMPONENTS } from "@/foundation/ui/markdown/markdownComponents";
-import { openNoteLink } from "./linkTooltip";
+import { openNoteLink } from "./linkPopover";
 import { createCellEditor, destroyCellEditor } from "./cellEditor";
 import { openCell } from "./cellKeys";
 import { editorContextMenuFacet, setTableMenuTarget } from "./tableField";

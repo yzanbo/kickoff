@@ -1,4 +1,4 @@
-// 更新のメインの部品（src/app/desktop/index.ts が土台へ渡す）: IPC の updates・メニューの「アップデートを確認…」・「Kickoff について」の窓・
+// 更新のメインの部品（src/app/desktop/index.ts が土台へ渡す）: IPC の updates・メニューの「アップデートを確認…」・「Kickoff について」のダイアログ・
 // 版が変わったときの画面の HTTP キャッシュの片付け。新しい版を確かめるのは、印鑑で署名した製品版（配った版・手元ビルド）だけ
 import { app, autoUpdater as nativeUpdater, BrowserWindow, session } from "electron";
 import electronUpdater from "electron-updater";
@@ -67,7 +67,7 @@ function createController(core: CoreProcess): UpdateController {
   });
 }
 
-/** 設定の「Kickoff について」を開く頼み（窓を作り直したばかりの画面は知らせを落とすので、画面が読み込んだときにも引く） */
+/** 設定の「Kickoff について」を開く頼み（ウィンドウを作り直したばかりの画面は知らせを落とすので、画面が読み込んだときにも引く） */
 const aboutRequest = createOpenRequest<true>({
   show: () => showMainWindow(),
   notify: () => sendEvent(mainWindow()?.webContents, "updates", "onOpenRequested"),
@@ -97,7 +97,7 @@ export const updatesDesktop = defineDesktopPart({
     setAboutPanel(info);
     if (!supported) return;
     controller = createController(core);
-    // 入れて開き直すとき、窓を閉じるのを止める部品（別ウィンドウの閉じ方を聞くなど）があると開き直せないので、窓を聞かずに閉じる
+    // 入れて開き直すとき、ウィンドウを閉じるのを止める部品（別ウィンドウの閉じ方を聞くなど）があると開き直せないので、ウィンドウを聞かずに閉じる
     nativeUpdater.on("before-quit-for-update", () => {
       for (const win of BrowserWindow.getAllWindows()) win.destroy();
     });

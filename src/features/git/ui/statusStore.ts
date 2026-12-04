@@ -1,6 +1,6 @@
 // Git の状態を作業場所ごとに 1 つ持つ店（読む部品が何か所あっても、取りに行くのは 1 回）。部品は useGitStatus（useGitStatus.ts）で読む。
-// 取り直す決まりはここに 1 つだけ持つ: 初めて読んだとき・窓に戻ったとき・このプロジェクトのチャットが動いてから 1.5 秒・
-// active（変更・履歴のタブを開いている）の部品がある間は 5 秒ごと。リモートの情報も、active になったとき・窓に戻ったとき・3 分ごとに
+// 取り直す決まりはここに 1 つだけ持つ: 初めて読んだとき・ウィンドウに戻ったとき・このプロジェクトのチャットが動いてから 1.5 秒・
+// active（変更・履歴のタブを開いている）の部品がある間は 5 秒ごと。リモートの情報も、active になったとき・ウィンドウに戻ったとき・3 分ごとに
 // 裏で取ってくるよう頼む（POST fetch { auto: true }。前から間がない・操作中なら飛ばすのはコアの鍵。別ウィンドウ・スマホとも共有）
 import type { GitStatus } from "@shared/git/types";
 import { errorMessage } from "@shared/foundation/errors";
@@ -11,7 +11,7 @@ import { workplaceKey, type WorkplaceRef } from "@/foundation/ui/workplace/workp
 
 /** active の間に取り直す間隔（エディタなど、Kickoff の外での変更にも追いつくため） */
 const POLL_MS = 5000;
-/** active の間に、リモートの情報を取ってくる間隔（開いたとき・窓に戻ったときにも取ってくる） */
+/** active の間に、リモートの情報を取ってくる間隔（開いたとき・ウィンドウに戻ったときにも取ってくる） */
 const FETCH_MS = 3 * 60_000;
 /** チャットが動いたあと、取り直すまで待つ時間（続けて届く知らせをまとめる） */
 const CHAT_ACTIVITY_DELAY_MS = 1500;
@@ -168,7 +168,7 @@ export function createGitStatusStore(deps: GitStatusDeps) {
       setFlags(key, { refreshing: false });
     },
     fetchFailed: (ref: WorkplaceRef, error: unknown) => setFlags(workplaceKey(ref), { fetchError: errorMessage(error) }),
-    /** 窓に戻った（読んでいる作業場所を取り直し、active ならリモートの情報も取ってくる） */
+    /** ウィンドウに戻った（読んでいる作業場所を取り直し、active ならリモートの情報も取ってくる） */
     windowFocused() {
       for (const [key, watch] of watches) {
         void refresh(key);

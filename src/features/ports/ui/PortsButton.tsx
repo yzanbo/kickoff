@@ -8,7 +8,7 @@ import { PortsPopover } from "./PortsPopover";
 
 /**
  * 下の帯の「ポート n」（Kickoff のプロジェクトのフォルダでポートを開いているプロセスの数。0 なら出さない）。
- * チャットの実行の間に新しく現れたものがあれば点を付ける（窓を開くと消える）。⌘K から開いたときは、0 でも窓を開いている間は出す
+ * チャットの実行の間に新しく現れたものがあれば点を付ける（ポップオーバーを開くと消える）。⌘K から開いたときは、0 でもポップオーバーを開いている間は出す
  */
 export function PortsButton() {
   const { anchor: popoverAnchor, ...popover } = usePopover();
@@ -36,7 +36,7 @@ export function PortsButton() {
   );
 }
 
-/** 下の帯を隠しているときの置き場所（⌘K から開いたら、画面の左下から窓を出す） */
+/** 下の帯を隠しているときの置き場所（⌘K から開いたら、画面の左下からポップオーバーを出す） */
 export function PortsFallback() {
   const { anchor: popoverAnchor, ...popover } = usePopover<HTMLSpanElement>();
   useEffect(() => portsOpenRequests.subscribe(() => popover.setOpen(true)), [popover.setOpen]);

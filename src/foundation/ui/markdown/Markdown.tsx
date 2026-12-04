@@ -15,7 +15,7 @@ import { COMPONENTS } from "./markdownComponents";
 
 const NO_SOURCES: readonly string[] = [];
 
-/** 描いたブロックの覚え（書きかけの返答から確定した返答に替わったとき・流れの窓で行を外して戻したときに解析し直さない） */
+/** 描いたブロックの覚え（書きかけの返答から確定した返答に替わったとき・流れの仮想スクロールで行を外して戻したときに解析し直さない） */
 const blockCache = createBlockCache();
 
 type MarkdownProps = { children: string; streaming?: boolean; tail?: readonly number[] };

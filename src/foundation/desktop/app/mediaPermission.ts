@@ -4,7 +4,7 @@ import { sameOrigin } from "@/foundation/desktop/urls";
 // アプリ自身の画面の許可（チャット欄の音声入力のマイク・通知・クリップボードなど）。埋め込みブラウザの webview は別のセッション（browser.ts）なので、ここでは扱わない
 
 /**
- * 許可の問い合わせへの答え。アプリの出どころからのものだけを許す（窓が外のページへ移っても、そのページに権限を渡さない。移動は windowGuard.ts でも止める）。
+ * 許可の問い合わせへの答え。アプリの出どころからのものだけを許す（ウィンドウが外のページへ移っても、そのページに権限を渡さない。移動は windowGuard.ts でも止める）。
  * media（マイク・カメラ）はアプリ自身の画面からの音声だけ許し、カメラは断る。ほか（通知・クリップボードなど）はアプリの画面なら許す（Electron の既定と同じ）
  */
 export function permissionAllowed(req: { permission: string; requestingUrl: string; appUrl: string; mediaTypes?: readonly string[] }): boolean {

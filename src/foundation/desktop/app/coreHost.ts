@@ -50,7 +50,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
     handlers: { ...opts.hostMethods, ...prefixedHandlers("secret", safeStorageCipher, SECRET_METHODS) } as HostHandlers,
     onState: (state) => {
       startupLog(`コアの様子: ${state}`);
-      // 開いている画面（メインの窓・別ウィンドウ）すべてに知らせる
+      // 開いている画面（メインのウィンドウ・別ウィンドウ）すべてに知らせる
       broadcast("core", "onState", { state });
     },
     log: startupLog,

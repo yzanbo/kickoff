@@ -1,4 +1,4 @@
-// 強制プッシュ（帯・ブランチの右クリック・メッセージを書き直す窓）の計算: 出すか・反映する先の言い方・確かめの文
+// 強制プッシュ（帯・ブランチの右クリック・メッセージを書き直すダイアログ）の計算: 出すか・反映する先の言い方・確かめの文
 import type { GitLostCommits, GitRefs } from "@shared/git/types";
 import { commitListText } from "./commitSelectionModel";
 
@@ -7,7 +7,7 @@ export function isDiverged(branch: { upstream: string | null; ahead: number; beh
   return Boolean(branch?.upstream) && (branch?.ahead ?? 0) > 0 && (branch?.behind ?? 0) > 0;
 }
 
-/** メッセージを書き直す窓の「反映する」のチェックの文（連携先が GitHub なら「GitHub」、ほかはプッシュの項目と同じくリモートの名前を「」で） */
+/** メッセージを書き直すダイアログの「反映する」のチェックの文（連携先が GitHub なら「GitHub」、ほかはプッシュの項目と同じくリモートの名前を「」で） */
 export function reflectLabel(upstream: string, refs: GitRefs | undefined): string {
   const remote = refs?.remotes.filter((r) => upstream.startsWith(`${r.name}/`)).sort((a, b) => b.name.length - a.name.length)[0];
   const where = remote?.github ? "GitHub " : `「${remote?.name ?? upstream.slice(0, upstream.indexOf("/"))}」`;
@@ -20,7 +20,7 @@ export function lostText(preview: GitLostCommits): string {
   return `リモートから消える（どのリモートのブランチからもたどれなくなる）コミット: ${preview.lost} 件\n${commitListText(preview.lost_commits, preview.lost)}`;
 }
 
-/** リースの説明（確かめの窓に添える） */
+/** リースの説明（確かめのダイアログに添える） */
 export const LEASE_NOTE = "確かめたあとでほかの人がプッシュしていたら、上書きせずに取りやめます。";
 
 /** 強制プッシュの確かめの本文 */

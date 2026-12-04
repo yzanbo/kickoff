@@ -24,7 +24,7 @@ export interface ScreenActions {
   subagents: SubagentNav;
   activity: ActivityNav;
   rewind: RewindActions;
-  /** 会話の欄が描くたびに入れる（窓・指示の移り方・読んだあとの続き） */
+  /** 会話の欄が描くたびに入れる（仮想スクロール・指示の移り方・読んだあとの続き） */
   setWindow: (window: TimelineNavWindow) => void;
   /** 会話の欄が描くたびに入れる（選択・送り方） */
   setSend: (send: RewindSend) => void;
@@ -32,7 +32,7 @@ export interface ScreenActions {
 
 /**
  * 口はどれも、描き直しても同じ物（中身はいつも最新の値で動く）なので、memo した流れの項目に配っても描き直させない。
- * いまのプロジェクト・サブエージェントの一覧・末尾の位置は店から読み、描いた値（窓・送り方）だけを set… で入れ直す
+ * いまのプロジェクト・サブエージェントの一覧・末尾の位置は店から読み、描いた値（仮想スクロール・送り方）だけを set… で入れ直す
  */
 export function createScreenActions({ chatId, canOpenSide, scroll, side, beforeReveal }: ScreenDeps): ScreenActions {
   const t = createTimelineNav({ chatId, scroll, beforeReveal });
@@ -48,7 +48,7 @@ export function createScreenActions({ chatId, canOpenSide, scroll, side, beforeR
       if (!target) return;
       // 右の欄がメインの会話を覆っていれば、並べる形に戻してから移る
       side()?.uncover();
-      // 外側のカードから自分まで開き、いちばん外側のカードを窓に入れてから移る（動きを見せていれば会話に戻す）
+      // 外側のカードから自分まで開き、いちばん外側のカードを仮想スクロールで描いてから移る（動きを見せていれば会話に戻す）
       openAll(timelineView(chatId), path.map((s) => openKey.subagentCard(s.key)));
       toConversation();
       scroll.release();

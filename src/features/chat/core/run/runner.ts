@@ -106,7 +106,7 @@ export interface ChatRunPort {
 /**
  * チャットの実行の殻 ChatRunner を組み立てる。送った指示はすぐ動かす（同時に動かす数は決めない）。1 つのチャットは 1 つの会話で、追加のメッセージを送ると同じセッションを続きから再開する。
  * 操作も知らせも出来事（RunEvent）にして殻の dispatch に渡し、次の状態と命令は純粋な step（machine/step.ts）が決める。殻（shell.ts）は命令を実行するだけ。
- * 窓口は送る・送信待ち（queueWindow.ts）・長い準備と作業の終わりにすること（preparations.ts）・起動したときの再開の確かめ（restartResumes.ts）に分ける
+ * 受け口は送る・送信待ち（queueWindow.ts）・長い準備と作業の終わりにすること（preparations.ts）・起動したときの再開の確かめ（restartResumes.ts）に分ける
  */
 export function createChatRunner(deps: RunnerDeps) {
   const shell = new RunShell(
@@ -223,5 +223,5 @@ export function createChatRunner(deps: RunnerDeps) {
   return runner satisfies ChatRunPort;
 }
 
-/** チャットの実行の殻（窓口の全部。ほかの機能は ChatRunPort だけを受ける） */
+/** チャットの実行の殻（受け口の全部。ほかの機能は ChatRunPort だけを受ける） */
 export type ChatRunner = ReturnType<typeof createChatRunner>;

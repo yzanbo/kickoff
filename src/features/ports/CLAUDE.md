@@ -5,7 +5,7 @@
 ## 地図
 
 - `core/service.ts`: プロジェクトのフォルダでポートを待っているプロセスを調べる・止める（`PortProcessService`。DB には持たない。OS の読み取りは `ProcessProbe`）。調べる時は `watch.ts`。
-- `ui/`: 下の帯の項目（`footerItems.ts`）と一覧（`portsStore.ts`。⌘K から窓を開く頼みは `portsOpenRequests`）。帯を隠しているときの窓は `PortsFallback`。使えるか（Mac のアプリの中か）は `native.ts`。
+- `ui/`: 下の帯の項目（`footerItems.ts`）と一覧（`portsStore.ts`。⌘K からポップオーバーを開く頼みは `portsOpenRequests`）。帯を隠しているときのポップオーバーは `PortsFallback`。使えるか（Mac のアプリの中か）は `native.ts`。
 - 受け口は取り決め `@shared/ports/contract.ts`（2 本）。
 
 ## 決まり

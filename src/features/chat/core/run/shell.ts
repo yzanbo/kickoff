@@ -118,7 +118,7 @@ export class RunShell {
   /** 出来事を回し、断られたら失敗の種類の例外を投げる（答えを読むので、出来事を回している間 = 命令の実行の中からは呼ばない） */
   run(chatId: number, event: RunEvent): Dispatched {
     const done = this.dispatch(chatId, event);
-    if (done.queued) throw new Error("出来事を回している間に、送る・送信待ちの窓口を呼びました");
+    if (done.queued) throw new Error("出来事を回している間に、送る・送信待ちの受け口を呼びました");
     const rejected = done.effects.find((e) => e.do === "reject");
     if (rejected) throw rejection(rejected.status, rejected.message);
     return done;

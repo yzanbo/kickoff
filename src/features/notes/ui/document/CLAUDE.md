@@ -15,13 +15,13 @@
 | `tableBlocks.ts`・`tableModel.ts`・`tableEdit.ts`・`tableSyntax.ts` | 表の場所とセル・書き戻し・段落の途中からの表を読む拡張 |
 | `tableStructure.ts`・`tableActions.ts` | 行・列・寄せ・表の足し消し（右クリックは `NoteEditorHandle.contextItems`） |
 | `noteMarkdown.ts`・`noteDoc.ts`・`treeCache.ts`・`blockWalk.ts`・`noteLinks.ts`・`footnotes.ts`・`cjkEmphasis.ts` | 読み取りの組・文と表（木ごとに覚える）・たどる・リンク・脚注・日本語の強調 |
-| `linkTooltip`・`noteLinkTarget`・`useNoteLinkOpener` | リンクの小窓と ⌘ ＋クリック・行き先・開き方 |
+| `linkPopover`・`noteLinkTarget`・`useNoteLinkOpener` | リンクのポップオーバーと ⌘ ＋クリック・行き先・開き方 |
 | `HtmlNotePage`・`htmlPage` | HTML のページ（iframe） |
 | `viewers/` | 振り分け `noteViewerOf`・画像の枠 `NoteFileView`・表 `NoteCsvTable`・`NoteXlsxView`・Office `NoteOfficeView`（draw.io は土台の `kit/drawio`） |
 
 ## 決まり
 
-- Markdown で表示は見た目だけ。ファイルを書き換えるのは書いたとき・チェックボックスを押したときだけ。
+- Markdown で表示は見た目だけ。書き換えるのは書いたとき・チェックボックスを押したときだけ。
 - 返答（`@/foundation/ui/markdown`）と同じ所を飾る。読み取り（lezer）は返答（micromark）と別物なので、ずれは `markdownParity.test.ts` に見本を足してノートで合わせる。
 - 表はカーソルが入っても表のまま。開いているセルだけ元の文字を書く部品にし、変更は本体の書き換えにして送る（履歴は本体の 1 本）。本体の選んだ範囲もセルに写す（行番号・選んだ文は本体から）。
 - 書き戻しは表の書き方に合わせる（詰めた表は書いた所だけ、そろえた表は見た目の幅でそろえたまま）。

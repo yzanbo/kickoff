@@ -5,7 +5,7 @@
 ## 地図
 - `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・`compare.ts`・操作の表 `branches.ts`（`commitActions.ts`・`forcePush.ts` を広げる。共通は `actionKit.ts`）・`resetTrash.ts`（控えの参照 `trashRefs.ts`）・`repoLock.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`。ファイルと検索は files。
 - `core/tools.ts`: AI の `open_diff`・`open_commit`（パスは files の `workPathIn`）。
-- `ui/`: files の口 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）と、履歴（`ui/history/`。確かめの表 `BRANCH_ACTION_UI`・操作の窓 `GitCommandPalette`・右クリック `Commit*Menu`・詳細 `useHistoryDetail`。ワークツリーの印 `workplaceDecor`）。
+- `ui/`: files の口 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）と、履歴（`ui/history/`。確かめの表 `BRANCH_ACTION_UI`・操作 `GitCommandPalette`・右クリック `Commit*Menu`・詳細 `useHistoryDetail`。ワークツリーの印 `workplaceDecor`）。
 
 ## 決まり
 - ファイルとパスは土台の `workplaceFiles`（外を断る。保存は開いた時の指紋と比べて 409）。消すのはゴミ箱へ。
@@ -24,5 +24,5 @@
 - 差分の表の行のクラスは `line-add` など（タイムラインの `.diff-add` と別）。`ui:diff-layout` はどの差分でも共通。
 - Git の外・未追跡・未保存の間は行の横の帯・変更の記録を出さない。
 - 確認済みの印は差分の指紋（`diffFingerprint`）で覚え、変わったら外す。
-- 操作の窓は閉じてから実行し、終わったら Git の状態（`applyStatus`）と履歴を取り直す。
+- 操作のポップオーバーは閉じて実行し、終えたら状態（`applyStatus`）と履歴を取り直す。
 - 履歴は `--all` で読まない（控え `refs/kickoff/` が枝で出る）。`--follow` は `--skip` で改名を見落とす（頭から読む）。

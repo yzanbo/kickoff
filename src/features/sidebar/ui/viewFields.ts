@@ -1,4 +1,4 @@
-// サイドバーのビューの項目の表（見え方の 11 項目）。型・読む・比べる・当てる・⚙ の窓のボタン・設定の画面の欄・一覧の説明は、この表を回して作る。
+// サイドバーのビューの項目の表（見え方の 11 項目）。型・読む・比べる・当てる・⚙ のポップオーバーのボタン・設定の画面の欄・一覧の説明は、この表を回して作る。
 // 項目を足すときは、保存の宣言（持ち主の storage.ts）と VIEW_SETTINGS・VIEW_FIELDS の 1 行と、初めのビュー（initialViews.ts）を足す
 import {
   Archive,
@@ -41,7 +41,7 @@ const VIEW_SETTINGS = {
   waitingOrder: storage.settings.waitingOrder,
 } as const;
 
-/** ビューに入れる見え方（⚙ の窓の 3 行のボタンの値。それぞれの設定と 1 対 1） */
+/** ビューに入れる見え方（⚙ のポップオーバーの 3 行のボタンの値。それぞれの設定と 1 対 1） */
 export type SidebarViewState = { -readonly [K in keyof typeof VIEW_SETTINGS]: SettingValue<(typeof VIEW_SETTINGS)[K]> };
 export type ViewKey = keyof SidebarViewState;
 export type SidebarView = NamedView<SidebarViewState>;
@@ -53,7 +53,7 @@ interface ChoiceMeta {
   label?: string;
   icon: LucideIcon;
 }
-/** ⚙ の窓の説明に渡すもの */
+/** ⚙ のポップオーバーの説明に渡すもの */
 export interface TunerContext {
   state: SidebarViewState;
   /** しまったプロジェクトの数 */
@@ -65,7 +65,7 @@ interface ViewField<V extends Value> {
   row: ViewRow;
   /** 設定の画面の欄の名前 */
   label: string;
-  /** ⚙ の窓のボタン（id は見た目のクラス head-menu-… / head-toggle-…。menu があれば選択肢のメニュー、なければ押すたびに切り替え） */
+  /** ⚙ のポップオーバーのボタン（id は見た目のクラス head-menu-… / head-toggle-…。menu があれば選択肢のメニュー、なければ押すたびに切り替え） */
   head: { id: string; label: string; title(value: V, ctx: TunerContext): string; menu?: string; pressed?: true };
   /** 選択肢（画面に並べる順） */
   choices: readonly V[];

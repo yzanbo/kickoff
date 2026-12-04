@@ -1,6 +1,6 @@
 /* ==== Git のコマンドのパレット（GitCommandPalette） ==== */
 @layer feature {
-  /* Git の操作の窓 */
+  /* Git の操作のポップオーバー */
 
   .git-palette {
     display: flex;

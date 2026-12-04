@@ -1,4 +1,4 @@
-// 窓を置く位置と大きさの計算（Electron に依らないのでテストできる。画面の作業領域は windowBounds.ts・popouts.ts が screen から渡す）。
+// ウィンドウを置く位置と大きさの計算（Electron に依らないのでテストできる。画面の作業領域は windowBounds.ts・popouts.ts が screen から渡す）。
 // 作業領域 = 画面からメニューバーと Dock を除いた所（Electron の Display.workArea）。単位はどれも画面の px（Retina でも point）
 
 /** 位置と大きさ（Electron の Rectangle と同じ形） */
@@ -20,7 +20,7 @@ export type Placement = Size & Partial<Pick<Rect, "x" | "y">>;
 /** min〜max に収める（入りきらなければ min = 左・上の端をそろえる。信号機ボタンと上の帯を画面の外に出さないため） */
 export const clampInto = (value: number, min: number, max: number): number => Math.max(min, Math.min(value, max));
 
-/** 大きさを作業領域に収める（窓の最小より小さくはしない。最小も入らない狭い画面では最小のまま、はみ出す分は右と下に出す） */
+/** 大きさを作業領域に収める（ウィンドウの最小より小さくはしない。最小も入らない狭い画面では最小のまま、はみ出す分は右と下に出す） */
 export function fitSize(size: Size, area: Rect, min: Size): Size {
   return {
     width: Math.round(Math.max(min.width, Math.min(size.width, area.width))),
@@ -62,7 +62,7 @@ function gap(a: Rect, b: Rect): number {
 }
 
 /**
- * 覚えた位置の窓を開く作業領域（areas = つないでいる画面の作業領域）。いちばん重なる画面、どの画面にも重ならなければいちばん近い画面
+ * 覚えた位置のウィンドウを開く作業領域（areas = つないでいる画面の作業領域）。いちばん重なる画面、どの画面にも重ならなければいちばん近い画面
  * （外付けの画面を外した・並べ方を変えたときに、画面の外に開かないため。収めるのは placeIn）。画面がなければ undefined
  */
 export function displayAreaFor(rect: Rect, areas: readonly Rect[]): Rect | undefined {

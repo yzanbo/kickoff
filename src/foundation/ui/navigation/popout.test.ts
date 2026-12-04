@@ -50,7 +50,7 @@ test("popoutKey: keyIgnores の項目を外して見分ける", () => {
   assert.equal(popoutKey({ kind: "note", projectId: 2, path: "a.md" }), "/popout/note?project=2&path=a.md");
 });
 
-/** 閉じた回数を数える窓（デスクトップアプリの closeSelf） */
+/** 閉じた回数を数えるウィンドウ（デスクトップアプリの closeSelf） */
 function stubWindow() {
   const closed = vi.fn();
   vi.stubGlobal("window", { kickoff: { windows: { closeSelf: closed } } });

@@ -7,7 +7,7 @@ import { timelineItems } from "@/features/conversation/ui/timeline/selectors";
 import { useTimelineWindow } from "@/features/conversation/ui/timeline/useTimelineWindow";
 
 /**
- * 会話の流れの窓と、指示のキー（⌘⌥↑ / ↓）・検索から開いた発言の読み込み・遠い記録を読んだあとの続き。
+ * 会話の流れの仮想スクロールと、指示のキー（⌘⌥↑ / ↓）・検索から開いた発言の読み込み・遠い記録を読んだあとの続き。
  * 流れに出すのは末尾（遠い発言へ移ったときは途中の一部分）で、最近の項目だけを描く（長いチャットでも軽くする。検索・移り先は、その前後だけを描く）
  */
 export function useConversationTimeline(chatId: number, focus: number | undefined, shell: ChatShellHandles) {
@@ -33,7 +33,7 @@ export function useConversationTimeline(chatId: number, focus: number | undefine
     initial,
     onDrawn: () => shell.timeline.drawn.set((n) => n + 1),
   });
-  // 検索結果から開いた発言を読んでいなければ、その前後を読む（読めたら窓がその前後を描く）。発言ごとに 1 回だけ
+  // 検索結果から開いた発言を読んでいなければ、その前後を読む（読めたら仮想スクロールがその前後を描く）。発言ごとに 1 回だけ
   // （隠したタブを表に戻すと effect が流れ直すので、末尾に戻ったあとに引き戻さない）
   const openedFocus = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -52,7 +52,7 @@ export function useConversationTimeline(chatId: number, focus: number | undefine
     afterShow.then();
   }, [afterShow, log]);
   // ⌘⌥↑ / ↓ で前後の指示へ（上に貼り付けた指示の帯の ↑ / ↓ も）
-  // 指示の位置は、描いていない行も窓の前からの和で（箱の中の指示を見落とさない）。読み込んでいない範囲の指示は記録の順で前後を決める
+  // 指示の位置は、描いていない行も仮想スクロールの前からの和で（箱の中の指示を見落とさない）。読み込んでいない範囲の指示は記録の順で前後を決める
   const loaded = log.shown ? { first: log.shown.first, last: log.focused ? log.shown.last : Number.MAX_SAFE_INTEGER } : null;
   const promptKeys = usePromptKeys({
     root: shell.ports.root,
@@ -62,7 +62,7 @@ export function useConversationTimeline(chatId: number, focus: number | undefine
     loaded,
     onJump: (id) => shell.timeline.jumpTo(id),
   });
-  /** 口に入れる描いた値（窓で移る・指示へ移る・遠い記録を読んだあとの続き） */
+  /** 口に入れる描いた値（仮想スクロールで移る・指示へ移る・遠い記録を読んだあとの続き） */
   const windowPort = { revealEvent: timeline.revealEvent, revealAttached: timeline.revealAttached, showAllAttached: timeline.showAllAttached, stepPrompt: promptKeys.go, showAfter: (eventId: number, then: () => void) => setAfterShow({ eventId, then }) };
   return { timeline, prompts, windowPort };
 }

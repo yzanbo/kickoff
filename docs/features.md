@@ -6,8 +6,8 @@
 ## 前提
 - Kickoff は Mac（Apple Silicon）の Electron アプリ。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
 - チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ AI と並行して進める。作業中・回答待ちがすぐ分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
-- 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットの権限モードで選ぶ。
-- 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）で git 管理し、Kickoff の DB に持たない。
+- 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方は権限モードで選ぶ。
+- 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）に置き、Kickoff の DB に持たない。
 - AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、API キーも選べる。
 - 外出中はスマホで承認・質問に答え、進み具合を見て次の指示を出す。
 
@@ -48,7 +48,7 @@
 | PRJ-017 | 使う AI と既定（モデルなど）を選ぶ | projects | M |
 | PRJ-018 | GitHub のアカウント・連携先を選ぶ | projects | M |
 | PRJ-019 | プロジェクトを削除する | projects | M |
-| PRJ-028 | アイコンを頭文字・文字・画像から選び名前が切れるときは隠す | projects | T:icon,iconCropModel,routes.icon,M |
+| PRJ-028 | アイコンを頭文字・文字・画像から選び名前が切れたら隠す | projects | T:icon,iconCropModel,routes.icon,M |
 
 ### 共通のチャット
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -57,7 +57,7 @@
 | PRJ-023 | 共通の画面のタブ・メニュー・設定を使えるものに絞る | projects | T:projectViews,routes.projects |
 | PRJ-024 | 作成先のチップで選び直す・共通とプロジェクトの間で移す | chatPanel | T:projectTargets,routes.workplace |
 | PRJ-025 | AI はノートを頼まれたときだけ使い、全プロジェクトを読む | chat | T:chat/prompts.snapshot,aiChatRead |
-| PRJ-026 | ほかのプロジェクトへ書くときは設定に従って聞く（フォルダは不可） | chat | T:aiWritePolicy,writeScope |
+| PRJ-026 | ほかのプロジェクトへ書くなら設定に従って聞く（フォルダは不可） | chat | T:aiWritePolicy,writeScope |
 | PRJ-027 | ターミナルをホームフォルダで開く | terminal | T:folder |
 
 ## LST 一覧と画面の構成
@@ -138,7 +138,7 @@
 ### 欄とパネル
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-047 | ツールパネルを上下左右に置く（狭い窓は下・別ウィンドウも同じ辺） | projects | T:toolPanelLayoutModel,M |
+| LST-047 | ツールパネルを上下左右に置く（狭いと下・別ウィンドウも同じ辺） | projects | T:toolPanelLayoutModel,M |
 | LST-048 | 下のパネル（ターミナル） | terminal | M |
 | LST-049 | 右上のボタンで欄を開閉する | app | M |
 | LST-050 | 欄を全体表示しても上の行にプロジェクトの見出しを出す | 土台:ui | M |
@@ -162,7 +162,7 @@
 | LST-060 | 右の欄のタブの中を探す | chatPanel | M |
 | LST-061 | 右の欄のタブを別ウィンドウで開く | app | M |
 | LST-062 | 別ウィンドウから元のチャットへ足す | 土台:ui | M |
-| LST-063 | タブをウィンドウの外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
+| LST-063 | タブを外へドラッグして別ウィンドウで開く | panel | T:tabDragOut |
 | LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く | panel | T:tabTransfer |
 | LST-065 | ブラウザ・ターミナルのタブを別ウィンドウで開く | panel | M |
 | LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation |
@@ -186,11 +186,11 @@
 | LST-076 | ツールバーをドラッグで並べ替える | projects | T:toolBarOrder |
 | LST-077 | 見ていた中身と中身ごとに開いた・選んだものをプロジェクトごとに覚える | projects | M |
 | LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（タブは作業場所ごと） | projects | M |
-| LST-079 | ツールパネルを別ウィンドウへ移し元のツールバーで中身を切り替える | projects | M |
+| LST-079 | ツールパネルを別ウィンドウへ移し元のツールバーで中身を替える | projects | M |
 | LST-080 | ほかから開く画面・ファイル・ノートはツールパネルで開く（別ウィンドウならそこ） | projects | M |
 | LST-081 | チャットの右の欄で CI・Docker・ゴミ箱を開く | chatPanel | M |
 | LST-082 | ツールバーの「変更」に変更のあるファイルの数 | projects | M |
-| LST-083 | ツールバーの ⌘クリック・右クリックで新しい窓 | projects | M |
+| LST-083 | ツールバーの ⌘クリック・右クリックで別ウィンドウ | projects | M |
 
 ## CHT チャットの画面
 
@@ -210,7 +210,7 @@
 |---|---|---|---|
 | CHT-008 | 書いている途中の返答を少しずつ出す | conversation | M |
 | CHT-009 | 長いチャットは見える所だけ描く | conversation | M |
-| CHT-010 | 開くときは最新の分だけ読み、上へ戻ると前を読み足す | chat | T:chatStore |
+| CHT-010 | 開くと最新の分だけ読み、上へ戻ると前を読み足す | chat | T:chatStore |
 | CHT-011 | 最近のチャットを先読みする | chat | T:chatStore |
 | CHT-012 | 極端に長い作業の変更カードを頭を読み終えてから出す | conversation | T:timelineItems |
 | CHT-013 | 返答のコードブロックに文法の色を付ける | 土台:ui | T:highlightPool |
@@ -285,7 +285,7 @@
 | CHT-049 | 外部リンクを開く前に確かめる（文字と行き先が違えば警告） | 土台:ui | T:linkTarget,linkWarnings,M |
 | CHT-061 | 1 回だけ開く場所を選ぶ | 土台:ui | M |
 | CHT-050 | 地図を Kickoff のブラウザで開く案内 | browser | M |
-| CHT-060 | アプリの窓をアプリの出どころの外へ移らせない | 土台:desktop | T:urls |
+| CHT-060 | アプリのウィンドウを出どころの外へ移らせない | 土台:desktop | T:urls |
 
 ## RUN 送る・実行する
 
@@ -326,7 +326,7 @@
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
 | RUN-022 | 止まった作業を再開するか確かめる | conversation | M |
-| RUN-063 | 書きかけ（回答待ち・子チャット・ノート・長い文の欄・書き直し・スマホ）とキャレットを画面を離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
+| RUN-063 | 書きかけ（回答待ち・子チャット・ノート・長い文の欄・書き直し・スマホ）とキャレットを離れても残す | conversation | T:storedApprovalDrafts,fieldMemory,savedDraft,storedQueuedEdits,drafts |
 
 ### 送信待ち
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -463,7 +463,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | ATT-010 | 帯から定型文を入れる・すぐ送る | snippets | M |
-| ATT-011 | 一覧から探して使う（取りやめ: 帯と管理の窓で使う） | snippets | M |
+| ATT-011 | 一覧から探して使う（取りやめ: 帯と管理のダイアログ） | snippets | M |
 | ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | T:snippetScopes |
 | ATT-013 | 帯のピルをドラッグで並べ替える | snippets | M |
 
@@ -529,8 +529,8 @@
 | NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と言語名・コピーの帯 | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML を描く | notes | T:inlineSyntax,previewMarks |
 | NOTE-040 | Markdown 表示で HTML のまとまりと画像を描く（外の画像は許可制） | notes | T:htmlBlocks,previewMarks,noteImages |
-| NOTE-041 | Markdown 表示の脚注（上付きの番号・小窓に注と「注へ移る」） | notes | T:footnotes,markdownParity |
-| NOTE-038 | Markdown 表示のリンクを開く（押すと小窓、⌘ ＋クリックですぐ） | notes | T:noteLinkTarget,markdownParity |
+| NOTE-041 | Markdown 表示の脚注（上付きの番号・ポップオーバーに注と「注へ移る」） | notes | T:footnotes,markdownParity |
+| NOTE-038 | Markdown 表示のリンクを開く（押すとポップオーバー、⌘ ＋クリックですぐ） | notes | T:noteLinkTarget,markdownParity |
 
 ### ノートの AI
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -615,7 +615,7 @@
 | CODE-029 | コミットの詳細・差分・中身を見る・比べる | git | T:routes.gitViews,M |
 | CODE-030 | ブランチ・タグ・退避の一覧 | git | M |
 | CODE-031 | 履歴の帯から Git を操作 | git | M |
-| CODE-032 | 開いた・窓に戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
+| CODE-032 | 開いた・ウィンドウに戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチのチェックアウト | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
 | CODE-035 | マージ・リベース | git | T:routes.gitBranches |
@@ -639,7 +639,7 @@
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
-| CODE-051 | 消すときにコンテナ・接続・ターミナルも消す | worktrees | T:routes.worktreeTerminals,M |
+| CODE-051 | 消すとコンテナ・接続・ターミナルも消す | worktrees | T:routes.worktreeTerminals,M |
 
 ## TERM ターミナル・ブラウザ
 
@@ -889,7 +889,7 @@
 ### Mac の常駐
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| MOB-011 | ログイン時に起動する（窓も出す） | 土台:desktop | M |
+| MOB-011 | ログイン時に起動する（ウィンドウも出す） | 土台:desktop | M |
 | MOB-012 | 作業中は Mac を眠らせない | 土台:desktop | M |
 
 ### Android のアプリ
@@ -956,7 +956,7 @@
 | SET-021 | Dock の隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
 | SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空に） | notifications | T:pinstageBadges,M |
-| SET-034 | メニューバーの点と数で作業中・未読・回答待ちを出し一覧から開く。窓を閉じきったら Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
+| SET-034 | メニューバーの点と数で作業中・未読・回答待ちを出し一覧から開く。ウィンドウがなければ Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 
 ### 診断
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -979,7 +979,7 @@
 ### 起動と終了
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| BASE-001 | 1 つだけ起動し窓を閉じても残る | app | M |
+| BASE-001 | 1 つだけ起動しウィンドウを閉じても残る | app | M |
 | BASE-002 | 片付けてから終える | 土台:desktop | M |
 | BASE-003 | 作業中のチャットがあれば終える前に確かめる | 土台:desktop | T:quitConfirm |
 | BASE-004 | コアを別のプロセスで動かし落ちたら作り直す | 土台:desktop | M |
@@ -1064,7 +1064,7 @@
 | ID | 要件 | 確かめ方 |
 |---|---|---|
 | NF-01 | ローカル完結: データは Mac（SQLite）に置く。外へ送るのは AI との通信と有効にした通知だけ | M |
-| NF-02 | セキュリティ: 外からの接続はトークンが要る。影響の大きい操作（デプロイ・リポジトリ外への書き込みなど）は承認制 | M |
+| NF-02 | セキュリティ: 外からの接続にトークン。影響の大きい操作（デプロイ・リポジトリ外への書き込みなど）は承認制 | M |
 | NF-03 | 使用量: サブスクの上限を意識する（API に換算した推定の費用を出す） | M |
 | NF-04 | 拡張性: AI を足しやすくする。HTTP API はパソコン・スマホのブラウザ・アプリで共通 | M |
 | NF-05 | 復旧性: アプリが落ちても止まった実行を続きから再開できる | M |

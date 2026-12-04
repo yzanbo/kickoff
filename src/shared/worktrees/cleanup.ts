@@ -29,7 +29,7 @@ export interface WorktreeCleanupJob {
   /** 消したワークツリーの作業するフォルダ（チャットの worktree_path と同じ） */
   path: string;
   branch: string | null;
-  /** 消すのを頼んだ窓（画面が消す頼みに付けた window_id。AI の後始末・付けなかったら null = メインのウィンドウに出す） */
+  /** 消すのを頼んだウィンドウ（画面が消す頼みに付けた window_id。AI の後始末・付けなかったら null = メインのウィンドウに出す） */
   window_id: string | null;
   /** 進める段（並びは WORKTREE_CLEANUP_STEPS の順） */
   steps: WorktreeCleanupStep[];
@@ -38,7 +38,7 @@ export interface WorktreeCleanupJob {
 /**
  * 後片付けの知らせ（SSE worktree_cleanup）。started → progress（段が変わる・写した割合が進むたび）→ done / failed（全部の段を試してから。できなかった段と理由）。
  * progress は 0〜1（写す段の割合。割合のない段は null）。removed は後片付けがなく、すぐの段で済んだ（この 1 つだけを知らせる。steps は空で、id はこの知らせだけのもの =
- * 消す応答の cleanup_id は null。応答を受けない窓（AI の後始末・頼んだ窓を閉じていた）が「消しました」を出すため）
+ * 消す応答の cleanup_id は null。応答を受けないウィンドウ（AI の後始末・頼んだウィンドウを閉じていた）が「消しました」を出すため）
  */
 export type WorktreeCleanupEvent = WorktreeCleanupJob &
   (

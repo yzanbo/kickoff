@@ -46,7 +46,7 @@ export function usePopoutOpen(route: PopoutRoute): boolean {
   return useCell(openRoutes, (routes) => routes.has(path));
 }
 
-/** その ID の窓（thisWindowId）が開いているか（メインのウィンドウはいつも開いている。別ウィンドウは一覧で見る） */
+/** その ID のウィンドウ（thisWindowId）が開いているか（メインのウィンドウはいつも開いている。別ウィンドウは一覧で見る） */
 export function windowIsOpen(id: string): boolean {
   watchPopouts();
   return id === MAIN_WINDOW_ID || openRoutes.get().has(id);

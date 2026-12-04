@@ -38,7 +38,7 @@ export interface HighlightPool {
 
 /** これより長いコードは色を付けない（重くならないように） */
 export const HIGHLIGHT_MAX_CHARS = 300_000;
-/** 結果を覚える数・字数の合計・1 件の字数の上限（窓で行が外れて戻ったときに色付けし直さない。大きなファイルでメモリを埋めない） */
+/** 結果を覚える数・字数の合計・1 件の字数の上限（仮想スクロールで行が外れて戻ったときに色付けし直さない。大きなファイルでメモリを埋めない） */
 export const HIGHLIGHT_CACHE = { count: 512, chars: 4_000_000, maxItem: 200_000 };
 
 interface Job {

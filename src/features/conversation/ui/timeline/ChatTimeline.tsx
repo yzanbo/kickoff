@@ -47,7 +47,7 @@ export function ChatTimeline({
   pillDock,
   hidden,
 }: {
-  /** 流れの窓（描く行と箱・移る処理・読み足しの様子。useTimelineWindow） */
+  /** 流れの仮想スクロール（描く行と箱・移る処理・読み足しの様子。useTimelineWindow） */
   window: TimelineWindow;
   rel: (s: string) => string;
   chat: Chat;
@@ -88,7 +88,7 @@ export function ChatTimeline({
   const hosts = useChildCardHosts(chat.id, w.items, events, log.hasEarlier);
   // いまの作業の始まり（流れ全体で。これより後ろの行が作業中の行）
   const activeFrom = busy && !log.focused ? activeFloor(w.items) : w.items.length;
-  // 流れの見えている高さを CSS の --timeline-h に入れる（サブエージェントのカードの窓を、その半分ほどの高さにする）
+  // 流れの見えている高さを CSS の --timeline-h に入れる（サブエージェントのカードの欄を、その半分ほどの高さにする）
   useLayoutEffect(() => {
     const el = scroll.ref.current;
     if (!el) return;
@@ -138,7 +138,7 @@ export function ChatTimeline({
         }}
       >
         <div className="timeline-inner" ref={timelineInnerRef}>
-          {/* 前の記録を読んでいる間だけ、上に 1 行（窓の外は箱なので、スクロールすれば描かれる。ボタンは置かない） */}
+          {/* 前の記録を読んでいる間だけ、上に 1 行（仮想スクロールの外は箱なので、スクロールすれば描かれる。ボタンは置かない） */}
           {w.loadingEarlier && <TimelineLoading />}
           {/* 作業中かは項目の props で渡さず、書き直し・分岐のボタンだけが読む（timelineBusy） */}
           <TimelineBusyContext.Provider value={busy}>

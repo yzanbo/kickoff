@@ -4,7 +4,7 @@ import { blurOutcome, causeOf, clampSelection, createFieldMemory, type FieldSele
 
 const sel = (start: number, end = start): FieldSelection => ({ start, end, direction: "none", scrollTop: 0 });
 
-test("blurOutcome: 窓が後ろに回っただけならピントがあるまま、欄が隠れていれば離れた、ほかの書く欄・同じ画面の中・先が分からないなら忘れ、画面の外を押したら欄が隠れるまで待つ", () => {
+test("blurOutcome: ウィンドウが後ろに回っただけならピントがあるまま、欄が隠れていれば離れた、ほかの書く欄・同じ画面の中・先が分からないなら忘れ、画面の外を押したら欄が隠れるまで待つ", () => {
   const base = { windowFocused: true, shown: true, toField: false };
   assert.equal(blurOutcome({ ...base, windowFocused: false, shown: false, cause: "outside" }), "keep");
   assert.equal(blurOutcome({ ...base, shown: false, toField: true, cause: "inside" }), "leave");

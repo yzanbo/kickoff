@@ -1,4 +1,4 @@
-// 許可したホストの画像を、画面で使う URL（blob:）にして覚える（流れの窓で行が外れて戻っても読み直さない）。コアもディスクに覚えているので、捨てても取り直しは手元から
+// 許可したホストの画像を、画面で使う URL（blob:）にして覚える（流れの仮想スクロールで行が外れて戻っても読み直さない）。コアもディスクに覚えているので、捨てても取り直しは手元から
 import { fetchRemoteImage, scopeKey, type ImageScope } from "./imageScope";
 import { createLruMap } from "@/foundation/ui/lib/lruMap";
 

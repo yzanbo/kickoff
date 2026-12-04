@@ -85,7 +85,7 @@ export function HandBackButton({ chat, turnEventId, look, label = HAND_BACK_LABE
               role="menuitemradio"
               checked={shownAfter === value}
               keepOpen
-              // まとめは、書けてから自動で渡すので、そのあとの片付けは聞けない（確かめの窓を、あとから急に出さない）
+              // まとめは、書けてから自動で渡すので、そのあとの片付けは聞けない（確かめのダイアログを、あとから急に出さない）
               disabled={summary}
               title={summary ? "まとめを渡したあとは、そのまま残します（片付けは、渡ってから）" : value === "delete" ? "削除は今すぐ送る・送信待ちのときだけ（入力欄に入れるときはアーカイブ）。孫チャットも一緒に消えます" : undefined}
               onSelect={() => h.setAfter(value)}

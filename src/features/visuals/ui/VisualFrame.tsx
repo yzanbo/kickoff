@@ -11,7 +11,7 @@ const MIN_HEIGHT = 40;
 
 /**
  * 利用者がいまこの枠の中を押したか。中のページの sendPrompt も押したかを見るが、中のスクリプトは直接 postMessage を
- * 送れるので、外でも確かめる: 押した操作は先祖の窓にも伝わる（navigator.userActivation）。ほかの所を押した直後に
+ * 送れるので、外でも確かめる: 押した操作は先祖のウィンドウにも伝わる（navigator.userActivation）。ほかの所を押した直後に
  * 送られたものと分けるため、ピントがこの枠にあることも見る（中を押すと、外の画面のピントは iframe になる）
  */
 function pressedInside(frame: HTMLIFrameElement): boolean {
@@ -21,7 +21,7 @@ function pressedInside(frame: HTMLIFrameElement): boolean {
 /**
  * AI が描いた SVG・HTML を閉じた枠に描く。枠のページ（コアの /visual-frame。図だけの CSP）を sandbox="allow-scripts"
  * （allow-same-origin なし = 中は別のオリジン）で開き、届いたら中身のページを postMessage で渡す。中からは高さ・失敗・
- * 利用者が押したときの発言だけを受け取る（送り主の窓で見分ける）。テーマを変えたら、SVG は作り直さずに変数だけを送り、
+ * 利用者が押したときの発言だけを受け取る（送り主のウィンドウで見分ける）。テーマを変えたら、SVG は作り直さずに変数だけを送り、
  * HTML は読み直す（Chart.js などは描いた時点の色を canvas に焼き付けるので、変数を変えても色が変わらないため）。
  * maxHeight: 高さの上限（超えたら枠の中でスクロール）。fill: 高さを親に合わせる（全画面）。
  * initialHeight: 中から高さが届くまでの高さ（前に描いたときの高さ。届いた高さに替わるときに上下が動かないように）。onHeight: 届いた高さ。

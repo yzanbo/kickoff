@@ -37,7 +37,7 @@ export function isWatchedChange(dir: string, file: string | undefined, { common,
  * 見張るのは本体と各ワークツリーの Git のフォルダ（HEAD があるところ。HEAD は名前を変えて置き換えられるので、ファイルではなくフォルダを見る）と、
  * 共有の Git のフォルダの `worktrees/`（足した・消した）と `refs/`（下も全部。コミットは HEAD を書き換えずに refs/heads/<ブランチ> を、プッシュは refs/remotes/ を書き換える）。
  * 見張り始めるのは一覧の API が呼ばれたとき（`watch`。そのたびに一覧に合わせて付け外しする）。
- * 漏れても画面は 30 秒ごと・窓に戻ったときに取り直すので、見張れなかったフォルダは次の一覧で付け直すだけにする
+ * 漏れても画面は 30 秒ごと・ウィンドウに戻ったときに取り直すので、見張れなかったフォルダは次の一覧で付け直すだけにする
  */
 export class HeadWatch {
   private watches = new Map<number, Map<string, fs.FSWatcher>>();

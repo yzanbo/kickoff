@@ -61,13 +61,13 @@ const pinstageBadges = createPinstageBadges({
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  // 2 つ目は、いまのウィンドウを前に出して終わる（窓がなければ作る）
+  // 2 つ目は、いまのウィンドウを前に出して終わる（ウィンドウがなければ作る）
   app.on("second-instance", () => showMainWindow());
   app.whenReady().then(start);
 }
 
 /**
- * 準備ができたら: コアのプロセスを fork（ログインシェルの PATH・DB・HTTP はコアの中で進む）→ IPC・メニュー → 窓を先に作る
+ * 準備ができたら: コアのプロセスを fork（ログインシェルの PATH・DB・HTTP はコアの中で進む）→ IPC・メニュー → ウィンドウを先に作る
  * → コアの ready を待って画面のセッション → 画面を読み込む
  */
 async function start() {
@@ -87,7 +87,7 @@ async function start() {
   const merged = mergeParts([...parts, coreDesktop(coreProcess)]);
   registerIpc(url, NATIVE_API, merged);
   setAppMenu(merged.menu, merged.appMenu);
-  // 画面のセッション（認証の Cookie）はコアの ready のあと。窓はその前に作り、読み込みだけ待たせる（部品の読み込み前の用意も待つ）
+  // 画面のセッション（認証の Cookie）はコアの ready のあと。ウィンドウはその前に作り、読み込みだけ待たせる（部品の読み込み前の用意も待つ）
   const session = Promise.all([
     ready.then(async (r) => {
       await prepareAppSession(url, r.token);
@@ -96,9 +96,9 @@ async function start() {
     }),
     ...parts.map((part) => part.beforeLoad?.()),
   ]).then(() => {});
-  // ログイン時に起動したときも、自分で起動したときと同じく窓を出す
+  // ログイン時に起動したときも、自分で起動したときと同じくウィンドウを出す
   openMainWindow(url, session);
-  // 窓を閉じきったら Dock から消し、開いたら戻す
+  // ウィンドウを閉じきったら Dock から消し、開いたら戻す
   watchDockPresence();
   try {
     const r = await ready;
@@ -124,7 +124,7 @@ async function start() {
   startKeepAwake(coreProcess);
   // 内蔵ターミナルのシェルはコアで動き、画面はコアの WebSocket でつなぐ。画面が消えたら、その画面のシェルを止める（terminal/terminals.ts）
   setTerminalCloser((owner) => void coreProcess.call("terminal.closeOwnedBy", owner).catch(() => {}));
-  // Mac では、ウィンドウを閉じたあとにもう一度起動された（Finder・Spotlight）ら作り直す（Dock は窓を開くと戻る。終了の片付け中は作らない）
+  // Mac では、ウィンドウを閉じたあとにもう一度起動された（Finder・Spotlight）ら作り直す（Dock はウィンドウを開くと戻る。終了の片付け中は作らない）
   app.on("activate", () => {
     if (!isQuitting() && BrowserWindow.getAllWindows().length === 0) openMainWindow(url);
   });

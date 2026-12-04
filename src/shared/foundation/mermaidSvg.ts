@@ -1,7 +1,7 @@
 // Mermaid が描いた SVG を、差し込む前に整える決まり（パソコンの画面とスマホの WebView で同じ）。
 // Mermaid は securityLevel: "strict" でも、図に書いた click A "https://…" から SVG のリンク（<a xlink:href>）を作り、
 // 画像の形（@{ img: … }）は <image href> で外を読みに行く（strict が止めるのは関数の呼び出しだけ）。
-// - リンク（a）は外し、中身は位置などを写した g に入れ直す（押すと確認なしで窓が移る・外が開くため。Mermaid は押せる箱の位置を a の transform に付けるので、そのまま外すと箱が左上へずれる）
+// - リンク（a）は外し、中身は位置などを写した g に入れ直す（押すと確認なしでウィンドウが移る・外が開くため。Mermaid は押せる箱の位置を a の transform に付けるので、そのまま外すと箱が左上へずれる）
 // - href・xlink:href・src は、同じ図の中を指す # のほかは消す（image・use・feImage などが外を読みに行かないように）
 // - 中に HTML を入れる foreignObject・スクリプト・埋め込みは消す。on… の属性も消す
 // - CSS の url(…) は # のほかを none にし、@import・image-set・@font-face も消す（style の属性と <style> の中。外を読みに行かないように）

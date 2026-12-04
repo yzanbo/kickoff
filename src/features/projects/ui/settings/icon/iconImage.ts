@@ -3,11 +3,11 @@ import type { Project } from "@shared/projects/types";
 import { projectIconsApi } from "@/features/projects/ui/api/projectIcons";
 import { fitSide, type ImageSize } from "./iconCropModel";
 
-/** 切り抜きの窓が扱う元の画像（長い辺を上限に縮めて描き直したもの。窓に出す URL と、保存に送る WebP の元） */
+/** 切り抜きのダイアログが扱う元の画像（長い辺を上限に縮めて描き直したもの。枠に出す URL と、保存に送る WebP の元） */
 export interface IconSource {
   canvas: HTMLCanvasElement;
   size: ImageSize;
-  /** 窓に出す URL（data URL。blob の URL にしないのは、放す時を部品の外し方（開発の StrictMode の付け直しなど）に預けないため） */
+  /** 枠に出す URL（data URL。blob の URL にしないのは、放す時を部品の外し方（開発の StrictMode の付け直しなど）に預けないため） */
   url: string;
   /** 保存してある元の画像（範囲を選び直すときは描き直さずに送り返す。WebP を書き出し直すたびに粗くならないように） */
   saved: Blob | null;

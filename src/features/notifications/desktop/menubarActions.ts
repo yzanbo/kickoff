@@ -13,7 +13,7 @@ const actionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("openChat"), projectId, chatId: z.number().int().positive() }),
   /** ボードを開く（null は全プロジェクトのボード） */
   z.object({ kind: z.literal("board"), projectId: projectId.nullable() }),
-  /** Kickoff の窓を前に出す */
+  /** Kickoff のウィンドウを前に出す */
   z.object({ kind: z.literal("open") }),
   /** 新しいチャット（共通） */
   z.object({ kind: z.literal("newChat"), projectId }),

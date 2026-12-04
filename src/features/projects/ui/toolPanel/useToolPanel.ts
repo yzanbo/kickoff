@@ -21,7 +21,7 @@ const SIZE_SETTINGS = {
   bottom: storage.settings.toolPanelBottomHeight,
 } as const;
 
-/** 置く位置の設定と、いま出す位置（狭い窓では左右を下に出す。ツールパネルの別ウィンドウの中 inWindow は狭くても移さない） */
+/** 置く位置の設定と、いま出す位置（狭いウィンドウでは左右を下に出す。ツールパネルの別ウィンドウの中 inWindow は狭くても移さない） */
 export function useToolPanelPosition({ inWindow = false }: { inWindow?: boolean } = {}) {
   const [position, setPosition] = useSetting(storage.settings.toolPanelPosition);
   const narrow = useNarrowLayout();
@@ -52,7 +52,7 @@ export function useToolPanel(projectId: number | undefined, { inWindow = false }
     keep: axis === "x" ? 360 : 160,
     write: "--tool-panel-size",
   });
-  // 広げる（左右なら左のサイドバーの右から窓の右端まで、上下ならチャットパネルの高さいっぱい。チャットを覆う）
+  // 広げる（左右なら左のサイドバーの右からウィンドウの右端まで、上下ならチャットパネルの高さいっぱい。チャットを覆う）
   const [maximized, setMaximized] = useSetting(storage.settings.projectChatMaximized);
 
   /** 開閉（タブがなくても、開くだけ） */

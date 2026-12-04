@@ -7,7 +7,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { errorMessage } from "@shared/foundation/errors";
 import { isHashedAsset, rendererCacheControl } from "./rendererCache";
 
-/** 画面のファイルを配る（ほかのルートのあとに登録する。画面のファイルを読めなければ起動を失敗にする = 黙って画面を配らないと、窓が真っ暗のまま理由が分からない） */
+/** 画面のファイルを配る（ほかのルートのあとに登録する。画面のファイルを読めなければ起動を失敗にする = 黙って画面を配らないと、ウィンドウが真っ暗のまま理由が分からない） */
 export function serveRenderer(app: Hono, staticDir: string): void {
   const indexHtml = readIndexHtml(staticDir);
   const root = path.relative(process.cwd(), staticDir);

@@ -23,7 +23,7 @@ export const DRAWIO_FRAME_MESSAGES = renderFrameMessages("drawio");
 
 /**
  * 枠のページの中のスクリプトの、draw.io の部分。根が mxfile か mxGraphModel の XML だけを部品に渡す（壊れた XML で何も描かないまま終わらせず理由を返す）。
- * 部品を読んだあと、外へ出る道を閉じる（新しい窓・リンクの移動・ライトボックス・JS の図形を取りにいって eval する）。
+ * 部品を読んだあと、外へ出る道を閉じる（新しいウィンドウ・リンクの移動・ライトボックス・JS の図形を取りにいって eval する）。
  * 画像の図形は渡された data: だけを使い、ほかの相対パスは部品の既定のまま（外は CSP で止まる）。帯はページ・拡大縮小・レイヤー・タグだけ
  */
 const DRAWIO_FRAME_BODY = `

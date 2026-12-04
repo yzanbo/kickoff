@@ -35,7 +35,7 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
 
   const render = () => tray?.show(menubarCommand({ snapshot, update, dev: !app.isPackaged }));
 
-  // メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。前に出すのは窓を出す showMainWindow
+  // メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。前に出すのはウィンドウを出す showMainWindow
   const run = (action: MenubarAction) => {
     switch (action.kind) {
       case "openChat":
@@ -43,7 +43,7 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
       case "board":
       case "newChat":
       case "settings":
-        // 画面に開かせるもの（窓がなければ作り、読み込んだ画面が引く）。選べることと行き先は同じ形
+        // 画面に開かせるもの（ウィンドウがなければ作り、読み込んだ画面が引く）。選べることと行き先は同じ形
         return openRequest.request(action);
       case "open":
         return void showMainWindow();

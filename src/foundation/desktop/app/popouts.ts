@@ -74,7 +74,7 @@ export function appWindows(): BrowserWindow[] {
   return [...(main ? [main] : []), ...popouts.values()].filter((w) => !w.isDestroyed());
 }
 
-/** 画面のウィンドウすべて（preload のある窓だけ。開発者ツールの窓には送らない）に知らせる */
+/** 画面のウィンドウすべて（preload のあるウィンドウだけ。開発者ツールのウィンドウには送らない）に知らせる */
 export function broadcast<G extends IpcGroup, M extends IpcMethodOf<G, "event">>(group: G, method: M, ...args: IpcArgs<IpcSpec<G, M>>) {
   for (const win of appWindows()) sendEvent(win.webContents, group, method, ...args);
 }
@@ -96,7 +96,7 @@ function dropOrigin(route: string, tab: { x: number; y: number }, titleBar: numb
 
 /**
  * 別ウィンドウを開く画面の作業領域。離した所があればその画面、位置があればいちばん重なる画面（どこにも重ならなければいちばん近い画面）、
- * どちらもなければ開いた窓のある画面（Electron が位置なしで開くときに選ぶ、前にある窓の画面と同じ。開いた窓がなければポインタのある画面）
+ * どちらもなければ開いたウィンドウのある画面（Electron が位置なしで開くときに選ぶ、前にあるウィンドウの画面と同じ。開いたウィンドウがなければポインタのある画面）
  */
 function openingArea(placement: Placement, dropAt: { x: number; y: number } | null, opener: BrowserWindow | null): Rectangle {
   if (dropAt) return screen.getDisplayNearestPoint({ x: Math.round(dropAt.x), y: Math.round(dropAt.y) }).workArea;

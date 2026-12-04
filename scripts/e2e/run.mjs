@@ -15,7 +15,7 @@ import { FIXTURE, readFixture } from "../devtools/fixture.mjs";
 
 const SCENARIOS_DIR = path.join(import.meta.dirname, "scenarios");
 
-/** 画面の式が真になるまで待ち、その値を返す（rAF ごと。窓が隠れて rAF が来なくても 50ms ごとに見る）。決め打ちの時間では待たない */
+/** 画面の式が真になるまで待ち、その値を返す（rAF ごと。ウィンドウが隠れて rAF が来なくても 50ms ごとに見る）。決め打ちの時間では待たない */
 async function waitFor(page, expr, label, { timeoutMs = 5000 } = {}) {
   const value = await page.evaluate(`(async () => {
     const t0 = performance.now();

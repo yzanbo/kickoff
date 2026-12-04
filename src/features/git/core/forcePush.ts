@@ -1,4 +1,4 @@
-// 強制プッシュ（履歴の上の帯・ブランチの右クリック・メッセージを書き直す窓）と、その前の見込み（リモートから消えるコミット）。表は branches.ts の BRANCH_ACTIONS に入れる
+// 強制プッシュ（履歴の上の帯・ブランチの右クリック・メッセージを書き直すダイアログ）と、その前の見込み（リモートから消えるコミット）。表は branches.ts の BRANCH_ACTIONS に入れる
 import type { GitForcePushPreview } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";

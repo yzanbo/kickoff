@@ -35,7 +35,7 @@ export interface RemoveWorktreeOptions {
   deleteBranch: boolean;
   downVolumes: boolean;
   dropDbConnections: boolean;
-  /** 中で開いている内蔵ターミナルも止める（止めたタブは terminal がどの窓からも閉じる） */
+  /** 中で開いている内蔵ターミナルも止める（止めたタブは terminal がどのウィンドウからも閉じる） */
   closeTerminals: boolean;
   /** 消したあと本体を最新にする（PR がマージされたあとの片付け。コアの後片付けで） */
   pullMain: boolean;
@@ -43,7 +43,7 @@ export interface RemoveWorktreeOptions {
 
 /**
  * 決めたあとの消す流れ（ダイアログはもう閉じている）: トースト「消しています…」を出して消し、すぐの段が済んだら一覧を入れ直して、
- * 後片付けがあれば同じトーストで続け（後片付けの知らせはこの窓の ID つきで届く）、なければ「消しました」にする。
+ * 後片付けがあれば同じトーストで続け（後片付けの知らせはこのウィンドウの ID つきで届く）、なければ「消しました」にする。
  * 消せたらすぐの段のあとの一覧を返す。消せなければトーストを閉じて理由をダイアログで出し、null（投げない）
  */
 export async function removeWorktreeInBackground(projectId: number, path: string, name: string, opts: RemoveWorktreeOptions): Promise<GitWorktree[] | null> {

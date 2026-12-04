@@ -18,12 +18,12 @@ export const externalAppHandlers: IpcHandlers["externalApps"] = {
   revealPath: (_e, target) => shell.showItemInFolder(target),
   // Finder・ほかのアプリ・入力欄にファイルとして貼れる形でクリップボードに入れる（添付のチップの右クリック）
   copyFile: (_e, target) => desktopPlatform.copyFileToClipboard(existingFile(target)),
-  // 呼んだ画面の窓（別ウィンドウのノートなら、その窓）の上に出す。パネルは窓に付くので、窓が分からなければ出さない
+  // 呼んだ画面のウィンドウ（別ウィンドウのノートなら、そのウィンドウ）の上に出す。パネルはウィンドウに付くので、ウィンドウが分からなければ出さない
   quickLook: (e, target) => {
     const quickLook = desktopPlatform.quickLook;
     if (!quickLook) throw new Error("この OS ではクイックルックを使えません");
     const window = BrowserWindow.fromWebContents(e.sender);
-    if (!window) throw new Error("クイックルックを出す窓が見つかりません");
+    if (!window) throw new Error("クイックルックを出すウィンドウが見つかりません");
     quickLook(window, existingEntry(target));
   },
   // macOS のゴミ箱へ（Finder から入れたノートの、別のディスクにあった元。コアは別のプロセスなので、画面がメインに頼む）。ないパスは断り、入れられなければ失敗を返す
@@ -32,7 +32,7 @@ export const externalAppHandlers: IpcHandlers["externalApps"] = {
   openInVSCode: (_e, target, line) => shell.openExternal(vscodeFileUrl(target, line)),
   // 設定・パネルのターミナルの ▾ で選ぶ
   terminals: () => desktopPlatform.installedTerminals(),
-  // 外部のターミナル（選んだアプリ。既定は Terminal.app）で、そのフォルダを開く（アプリの中のターミナルとは別の窓）。
+  // 外部のターミナル（選んだアプリ。既定は Terminal.app）で、そのフォルダを開く（アプリの中のターミナルとは別のウィンドウ）。
   // 共通のターミナルはホームフォルダの印（HOME_FOLDER）で届くので展開する
   openTerminal: async (_e, dir, terminal = "terminal") => {
     await desktopPlatform.openTerminal(terminal, existingFolder(expandHomeWith(dir, os.homedir())));

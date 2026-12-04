@@ -51,7 +51,7 @@ export function logDisplayEvents() {
 /**
  * ウィンドウの画面が応答しなくなったら、止まっている JavaScript の場所を起動の記録に書き、ASK_AFTER_MS たっても戻らなければ
  * 「画面を読み込み直す / 待つ」を聞く。読み込み直すは、止まった画面のプロセスを止めて新しいプロセスで読み込み直す（書きかけの入力は
- * 画面が保存したところまで残る）。戻ったら聞く窓を閉じる。label は記録に書くウィンドウの名前
+ * 画面が保存したところまで残る）。戻ったら聞くダイアログを閉じる。label は記録に書くウィンドウの名前
  */
 export function watchRendererHang(win: BrowserWindow, label: string) {
   const contents = win.webContents;

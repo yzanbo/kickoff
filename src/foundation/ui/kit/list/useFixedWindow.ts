@@ -28,7 +28,7 @@ export function scrollTopFor(index: number, rowHeight: number, scrollTop: number
 }
 
 /**
- * 固定の高さの行の窓（DB の表・長い木）。scroller のスクロールと大きさを見て、描く範囲と全体の高さを返す。
+ * 固定の高さの行の仮想スクロール（DB の表・長い木）。scroller のスクロールと大きさを見て、描く範囲と全体の高さを返す。
  * 行は totalHeight の箱の中に offsetOf(index) の位置で置く
  */
 export function useFixedWindow({ count, rowHeight, overscan = 8, scroller }: { count: number; rowHeight: number; overscan?: number; scroller: RefObject<HTMLElement | null> }) {

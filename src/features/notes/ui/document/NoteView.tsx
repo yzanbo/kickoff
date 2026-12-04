@@ -119,7 +119,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const find = usePageFind(viewRef, { native: openEditorFind, placeholder: viewer === "document" ? "このノートを検索" : "このファイルを検索", className: "page-find" });
   // 題名（⌘S・保存のボタン・⌘⇧S で、本文を保存してから題名が変わっていればファイルの名前を変える。離れる前の確かめでも数える）
   const { title, setTitle, savedTitle, titleChanged, saveNow } = useNoteTitle({ projectId, area, path, save: () => doc.save(), rename: doc.rename, onRenamed });
-  // リンクの開き方（Markdown のノートのリンクの小窓・⌘ ＋クリックと、HTML のノートのページでノートのフォルダの中へのリンクを押したとき）
+  // リンクの開き方（Markdown のノートのリンクのポップオーバー・⌘ ＋クリックと、HTML のノートのページでノートのフォルダの中へのリンクを押したとき）
   const links = useNoteLinkOpener({ projectId, area, path, dir, onOpenNote });
   const openLink = links.openInNotes;
   const [noteView, setNoteView] = useSetting(storage.settings.view);

@@ -25,7 +25,7 @@ export const contributes = [
   footerItems.item(branchFooterItem),
   workplaceDecor.item(worktreesDecor),
   trashKinds.item(worktreeTrashKind),
-  // 後片付けのトースト・失敗と前の終了の「できなかった」のダイアログ（どの窓にも置き、出す窓は知らせの window_id で決める）
+  // 後片付けのトースト・失敗と前の終了の「できなかった」のダイアログ（どのウィンドウにも置き、出すウィンドウは知らせの window_id で決める）
   appHosts.item(worktreeCleanupHost),
   // 左のサイドバーの「全変更」（真ん中の画面・URL #/changes・⌘K の「全変更を開く」。既定は隠す）
   ...allViewContributions(allChangesView),

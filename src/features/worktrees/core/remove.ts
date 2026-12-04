@@ -42,7 +42,7 @@ export interface FinishOptions {
   pullMain: boolean;
   /** 頼んだチャット（AI。ゴミ箱の「誰が消したか」・後片付けができなかったときのお知らせ。画面からなら null） */
   byChatId: number | null;
-  /** 頼んだ窓（後片付けの知らせに載せる。AI・付けなかったら null） */
+  /** 頼んだウィンドウ（後片付けの知らせに載せる。AI・付けなかったら null） */
   windowId: string | null;
 }
 

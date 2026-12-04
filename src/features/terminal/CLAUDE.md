@@ -14,7 +14,7 @@
 - 持ち主は画面（`wc:<ID>`。画面が消えたらメインが `closeOwnedBy`）か端末か `host`。持ち主を替える口は、シェルがなければ始めずに 404（終わったコマンドを流し直さない）。
 - 受け口は `@shared/terminal/contract.ts`。WebSocket（ターミナルだけ）は `attach` だけで、始めない。見るだけの端末の入力は捨て、打てるかは送るたびに読み直す。
 - 下の欄（`bottom/`）の中身は、左のサイドバー・チャット・ツールパネルと同じ囲い（線・角・間は `--gutter`）に入れる。欄の上の境目の線は持たないので、ほかの囲いの下の余白は下の帯の上の `--gutter` だけ（1px を足さない）。幅 720px 以下は囲わない。
-- ワークツリーを消すときは、その中のシェルを `stop`（理由と終わりを知らせ、SSE `terminals_stopped` でどの窓のタブも閉じる = `ui/stoppedTabs.ts`。別ウィンドウは `PopoutTerminal` が自分を閉じる）。数える口は作業場所の移動と同じものを `provideRunningTerminals`・`provideTerminals` の両方に渡す。
+- ワークツリーを消すときは、その中のシェルを `stop`（理由と終わりを知らせ、SSE `terminals_stopped` でどのウィンドウのタブも閉じる = `ui/stoppedTabs.ts`。別ウィンドウは `PopoutTerminal` が自分を閉じる）。数える口は作業場所の移動と同じものを `provideRunningTerminals`・`provideTerminals` の両方に渡す。
 - ⌘ のないキーはシェルのもの（ショートカット・Esc に渡さない）。つなぐたびに `meta`（持ち主・名前）を知らせる（AI が名前で示す）。
 
 ## 落とし穴

@@ -12,7 +12,7 @@ import { useProjects } from "@/features/projects/ui";
 import { isDiverged } from "./forcePushModel";
 
 /**
- * 履歴の画面の上の帯と Git の操作の窓で共有する操作（一覧の開閉・フェッチ・プル・プッシュ・強制プッシュ・退避・ブランチ・外で開く）。
+ * 履歴の画面の上の帯と Git の操作のポップオーバーで共有する操作（一覧の開閉・フェッチ・プル・プッシュ・強制プッシュ・退避・ブランチ・外で開く）。
  * プル・プッシュはいまのブランチに対するブランチの操作（確かめ・衝突の扱いも同じ）。外で開くのは見ている作業場所のフォルダ
  */
 export function useHistoryOps({
@@ -51,7 +51,7 @@ export function useHistoryOps({
     ahead: status?.ahead ?? 0,
     behind: status?.behind ?? 0,
     folder,
-    /** フェッチの途中（押した分と、開いた・窓に戻ったときの自動の分。帯のボタンに回る印） */
+    /** フェッチの途中（押した分と、開いた・ウィンドウに戻ったときの自動の分。帯のボタンに回る印） */
     fetching: fetching || git.autoFetching,
     busy: branch.busy ?? (fetching ? "フェッチ" : null),
     branches: log.refs?.branches ?? [],

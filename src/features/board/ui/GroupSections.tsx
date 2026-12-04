@@ -109,7 +109,7 @@ function StateParts({ parts, render }: { parts: readonly ChatBucket<PlacedDraft>
 }
 
 /**
- * 横に並ぶ列に使える幅の見込み（描く前なので列の入れ物はまだない。窓の幅から、先に描いてある左のサイドバー・縦の列の右端までを引く）。
+ * 横に並ぶ列に使える幅の見込み（描く前なので列の入れ物はまだない。ウィンドウの幅から、先に描いてある左のサイドバー・縦の列の右端までを引く）。
  * 最初の描画で行の上限を配るときだけ読む
  */
 function boardWidth(): number {

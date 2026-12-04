@@ -88,13 +88,13 @@ export function GitHubSection() {
       )}
       <CheckField
         label="ワークツリーの PR を見張る"
-        help="ワークツリーのブランチの PR が GitHub でマージされた・マージせずに閉じられたら知らせ、片付けを聞きます（5 分ごとと、Kickoff の窓に戻ったとき）。"
+        help="ワークツリーのブランチの PR が GitHub でマージされた・マージせずに閉じられたら知らせ、片付けを聞きます（5 分ごとと、Kickoff のウィンドウに戻ったとき）。"
         checked={project.pr_watch}
         onChange={(checked) => void save({ pr_watch: checked })}
       />
       <CheckField
         label="CI の失敗を知らせる"
-        help="作業場所（本体・各ワークツリー）でいま取り出しているブランチと既定のブランチ（main など）で GitHub Actions の実行が落ちたら、Mac の通知で知らせます（PR の見張りと同じく 5 分ごとと、Kickoff の窓に戻ったとき。出し方は設定の「通知」に従います）。ほかの人のブランチは知らせません。"
+        help="作業場所（本体・各ワークツリー）でいま取り出しているブランチと既定のブランチ（main など）で GitHub Actions の実行が落ちたら、Mac の通知で知らせます（PR の見張りと同じく 5 分ごとと、Kickoff のウィンドウに戻ったとき。出し方は設定の「通知」に従います）。ほかの人のブランチは知らせません。"
         checked={project.ci_watch}
         onChange={(checked) => void save({ ci_watch: checked })}
       />

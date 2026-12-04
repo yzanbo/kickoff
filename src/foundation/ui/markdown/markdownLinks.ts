@@ -18,7 +18,7 @@ export const MarkdownLinkOpenerContext = createContext<MarkdownLinkOpener | null
 const MARKDOWN_ROOT = ".markdown";
 
 /**
- * # で始まるリンク（脚注の番号・戻る印・[見出し](#…)）を押したとき: 窓を開かず（URL の hash も変えない。アプリのルーターが使う）、
+ * # で始まるリンク（脚注の番号・戻る印・[見出し](#…)）を押したとき: ウィンドウを開かず（URL の hash も変えない。アプリのルーターが使う）、
  * 押したリンクに近い Markdown の表示（返答 1 つ）の中に行き先の ID があれば、そこへスクロールする。なければ何もしない。
  * 返答が 2 つ並んでも、ID（remark-rehype の user-content-…）は返答ごとに同じなので、ほかの返答の中は探さない
  */
@@ -30,7 +30,7 @@ export function scrollToFragment(anchor: Element, id: string): void {
 }
 
 /**
- * 本文のリンクを押したとき（Markdown のリンクと GitHub の本文で同じ）。左・中クリックなら窓の既定の動き（窓の移動・新しいウィンドウ）を止め、
+ * 本文のリンクを押したとき（Markdown のリンクと GitHub の本文で同じ）。左・中クリックなら既定の動き（ウィンドウの移動・新しいウィンドウ）を止め、
  * 行き先の判定（linkTargetOf）を通った外のページは開く口（確認の画面）で、# は本文の中へスクロールする。
  * anchor: 押したリンク（なければ何もしない）。textOf: 確認の画面に渡すリンクの文字（開くときだけ読む）
  */

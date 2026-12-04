@@ -58,7 +58,7 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
   // 折りたたむほど長いか（描いてから測る）と、開いているか
   const [long, setLong] = useState(false);
   const longRef = useRef(false);
-  // 開閉は流れの見え方の店（行が窓から外れて戻っても・画面を作り直しても開いたまま）
+  // 開閉は流れの見え方の店（行が仮想スクロールから外れて戻っても・画面を作り直しても開いたまま）
   const [expanded, setExpanded] = useTimelineOpen(event.chat_id, openKey.longMessage(event.id));
   // 文の高さは、畳むための max-height の内側の要素で測る（畳んでも文の高さは変わらないので、畳む・開くで行き来しない）。
   // 大きさの知らせで測るので、幅・文字の大きさが変わったら測り直し、画面の外で描くのを省いている間は読まない。

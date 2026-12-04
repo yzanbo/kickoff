@@ -1,5 +1,5 @@
 // 埋め込みブラウザのメインの部品（src/app/desktop/index.ts が土台へ渡す）: IPC の 4 つのまとまり・コアから呼ばれる browser.*・
-// AI が操作したタブの印・窓を作る前の webview の守りとコンソールの見張り・拡張機能の読み込み
+// AI が操作したタブの印・ウィンドウを作る前の webview の守りとコンソールの見張り・拡張機能の読み込み
 import { BROWSER_METHODS } from "@shared/browser/control";
 import { prefixedHandlers } from "@/foundation/core/host/protocol";
 import { defineDesktopPart } from "@/foundation/desktop/parts";

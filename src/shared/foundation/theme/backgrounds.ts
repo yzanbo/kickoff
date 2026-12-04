@@ -1,5 +1,5 @@
 // テーマの選び方と、テーマごとの画面の地の色。
-// 画面の設定（画面の保存の shell:theme）と、窓の地の色（メインプロセスの app/appearance.ts。画面を読み込む前・大きさを変えている間に見える色）で同じものを使う
+// 画面の設定（画面の保存の shell:theme）と、ウィンドウの地の色（メインプロセスの app/appearance.ts。画面を読み込む前・大きさを変えている間に見える色）で同じものを使う
 import { THEME_SURFACES } from "./surfaces";
 
 /** テーマの選び方（system は OS のダーク・ライトに合わせる） */
@@ -12,7 +12,7 @@ export const THEME_BACKGROUNDS = { dark: THEME_SURFACES.dark.bg, light: THEME_SU
 /** 出ているテーマがダークか（画面の app/theme.ts・public/boot.js と同じ決め方） */
 export const isDarkTheme = (theme: ThemeChoice, osDark: boolean): boolean => theme === "dark" || (theme === "system" && osDark);
 
-/** 窓の地の色 */
+/** ウィンドウの地の色 */
 export function backgroundFor(theme: ThemeChoice, osDark: boolean): string {
   return isDarkTheme(theme, osDark) ? THEME_BACKGROUNDS.dark : THEME_BACKGROUNDS.light;
 }

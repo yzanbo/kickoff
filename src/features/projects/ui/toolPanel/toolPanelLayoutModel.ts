@@ -2,7 +2,7 @@
 import { TOOL_PANEL_POSITION_LABELS, type ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 
 /**
- * いま出す位置: 窓が狭い（縦 1 列）ときは、左右に置いていても下に出す（横の幅を取らないため。設定は変えず、幅が戻れば元の左右に戻す）。
+ * いま出す位置: ウィンドウが狭い（縦 1 列）ときは、左右に置いていても下に出す（横の幅を取らないため。設定は変えず、幅が戻れば元の左右に戻す）。
  * 上下はそのまま。別ウィンドウは狭くても移さない（チャットがなく、左右のツールバーは幅を少ししか取らない）ので narrow に false を渡す
  */
 export function shownToolPanelPosition(position: ToolPanelPosition, narrow: boolean): ToolPanelPosition {
