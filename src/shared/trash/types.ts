@@ -109,6 +109,8 @@ export interface TrashRestoreBody {
 /** 元に戻した結果（戻した場所。チャット・プロジェクトは null） */
 export interface TrashRestoreResult {
   path: string | null;
+  /** 元の場所に同じ名前があって、別の名前で戻したか（知らせの文を分ける。名前 label はフォルダの名前と違う種類もあるので、パスの終わりでは見分けない） */
+  renamed: boolean;
   /** 戻した知らせに添える文（作り直したブランチの名前など。種類の持ち主が返す。なければ null） */
   note: string | null;
 }

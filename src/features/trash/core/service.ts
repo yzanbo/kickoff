@@ -214,12 +214,12 @@ export class TrashService {
       const note = await handler?.restore?.(item, item.origin);
       if (item.origin !== null) await fs.rm(path.join(this.placeOf(item), id), { recursive: true, force: true });
       this.deps.items.remove(id);
-      return { path: item.origin, note: typeof note === "string" ? note : null };
+      return { path: item.origin, renamed: false, note: typeof note === "string" ? note : null };
     }
     const target = await restoreStored(this.placeOf(item), { ...item, origin: item.origin }, opts.rename ?? false);
     this.deps.items.remove(id);
     const note = await handler?.restore?.(item, target);
-    return { path: target, note: typeof note === "string" ? note : null };
+    return { path: target, renamed: target !== item.origin, note: typeof note === "string" ? note : null };
   }
 
   /**

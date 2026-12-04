@@ -97,7 +97,7 @@ test("ゴミ箱から戻すと、フォルダと git の管理フォルダが元
   assert.equal((await remove(ctx, wt.path, { force: true, delete_branch: true })).status, 200);
   const [item] = await trashList(ctx);
   const res = await restore(ctx, item.id);
-  assert.deepEqual(res, { status: 200, body: { path: wt.root, note: null } });
+  assert.deepEqual(res, { status: 200, body: { path: wt.root, renamed: false, note: null } });
   assert.ok(fs.existsSync(admin));
   assert.match(worktreeList(repo), /branch refs\/heads\/feat\/back/);
   assert.equal(inWt("status", "--porcelain"), before);
@@ -159,7 +159,7 @@ test("前の形の件（フォルダを持たず控えの参照だけ）も、�
   git("branch", "-D", "feat/old");
   const item = ctx.trashBin.addRecord({ project_id: ctx.project.id, kind: "worktree", label: "ワークツリー feat/old", by_chat_id: null, details: { branch: "feat/old", head, has_branch_ref: false, has_changes_ref: false } });
   const res = await restore(ctx, item.id);
-  assert.deepEqual(res, { status: 200, body: { path: null, note: null } });
+  assert.deepEqual(res, { status: 200, body: { path: null, renamed: false, note: null } });
   const list = (await ctx.api("GET /api/projects/:projectId/git/worktrees", { params: { projectId: ctx.project.id } })).body;
   assert.equal(list.find((w) => w.branch === "feat/old")?.head, head);
   assert.match(worktreeList(repo), /feat\/old/);

@@ -35,7 +35,7 @@ async function restoreWithRename(item: { id: string; label: string }, quiet: boo
     });
     if (!result) return false;
     if (quiet) return true;
-    showToast(result.path && !result.path.endsWith(`/${item.label}`) ? `「${item.label}」を別の名前で戻しました: ${result.path}` : `「${item.label}」を元に戻しました${result.note ? `（${result.note}）` : ""}`);
+    showToast(result.renamed ? `「${item.label}」を別の名前で戻しました: ${result.path}` : `「${item.label}」を元に戻しました${result.note ? `（${result.note}）` : ""}`);
     return true;
   } catch (e) {
     await reportFailure("元に戻せませんでした")(e);
