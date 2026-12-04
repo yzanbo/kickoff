@@ -14,7 +14,7 @@ export type { AgentProvider } from "./types";
 /**
  * 本物の CLI・アカウントで確かめる前の新しい AI を、開発のときだけ使う環境変数（, 区切りの ID。例: KICKOFF_EXPERIMENTAL_PROVIDERS=copilot,cursor）。
  * 確かめるまでは対応予定（PlannedProvider）のままにし、画面で選べない。
- * Codex はサブスクで使うので、いつも本物の実装を使う
+ * Codex と Gemini（agy）はサブスクで使うので、いつも本物の実装を使う
  */
 export function experimentalProviders(env: Record<string, string | undefined> = process.env): Set<string> {
   return new Set((env.KICKOFF_EXPERIMENTAL_PROVIDERS ?? "").split(",").map((s) => s.trim()).filter(Boolean));
@@ -32,6 +32,6 @@ export function createProviders(authFor?: (id: ProviderId) => Promise<ProviderAu
     copilot: experimental.has("copilot") ? new CopilotProvider() : new PlannedProvider("copilot", PROVIDER_LABELS.copilot, PROVIDERS.copilot.cli),
     cursor: experimental.has("cursor") ? cursorProvider({ authFor: authFor && (() => authFor("cursor")) }) : new PlannedProvider("cursor", PROVIDER_LABELS.cursor, PROVIDERS.cursor.cli),
     // Gemini は Antigravity CLI（agy）を、agy 自身の Google のログイン（サブスク）か API キーで動かす
-    gemini: experimental.has("gemini") ? geminiProvider({ authFor: authFor && (() => authFor("gemini")) }) : new PlannedProvider("gemini", PROVIDER_LABELS.gemini, PROVIDERS.gemini.cli),
+    gemini: geminiProvider({ authFor: authFor && (() => authFor("gemini")) }),
   };
 }

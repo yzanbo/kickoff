@@ -33,7 +33,8 @@ test("「できる・できない」は前の AI の名前の分かれ道と同�
   assert.deepEqual(PROVIDER_IDS.filter((id) => PROVIDERS[id].loginNotice !== null), ["gemini"]);
 });
 
-test("つながったかを確かめる先は AI ごと（Codex は OpenAI の API、ほかはまだ Anthropic の API）", () => {
+test("つながったかを確かめる先は AI ごと（Codex は OpenAI の API、Gemini は agy が話す Google の API、ほかはまだ Anthropic の API）", () => {
   assert.equal(PROVIDERS.claude.reachability, "https://api.anthropic.com/");
   assert.equal(PROVIDERS.codex.reachability, "https://api.openai.com/");
+  assert.equal(PROVIDERS.gemini.reachability, "https://cloudcode-pa.googleapis.com/");
 });

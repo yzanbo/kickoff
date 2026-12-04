@@ -108,7 +108,8 @@ export const PROVIDERS = {
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
     capabilities: ["ask", "login", "sandbox_off", "wrapped_sandbox"],
-    reachability: ANTHROPIC_API,
+    // agy がサブスクで話す先（Gemini Code Assist の API。agy 1.5.24 の本体の文字列で確かめた）
+    reachability: "https://cloudcode-pa.googleapis.com/",
     loginNotice: {
       text: "Kickoff は Antigravity CLI（agy）を、Google の規約で許された形（ACP）で動かします。ログインは agy 自身が受け、Kickoff はログインの情報を持ちません。",
       link: { label: "Google Antigravity の利用規約", url: "https://antigravity.google/terms" },

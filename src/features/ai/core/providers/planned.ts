@@ -5,7 +5,7 @@ import { cliVersion } from "@/features/ai/core/providers/shared/process";
 
 /**
  * まだ Kickoff から使えない（対応予定の）プロバイダー。状態の表示のため、CLI が入っているかだけ確かめる。
- * 本物の実装（codex/・copilot/・acp/）は、本物の CLI・アカウントで確かめるまで開発用の環境変数のときだけ使う（index.ts の experimentalProviders）
+ * 本物の実装（copilot/・cursor/）は、本物の CLI・アカウントで確かめるまで開発用の環境変数のときだけ使う（index.ts の experimentalProviders。Codex・Gemini はいつも本物）
  */
 export class PlannedProvider implements AgentProvider {
   readonly implemented = false;

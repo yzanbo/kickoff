@@ -19,7 +19,7 @@
 - API キーは `secrets` に暗号化して置き、応答・SSE・起動の引数に出さない。Kickoff 自身はほかのアプリ・CLI の認証ファイル・DB・キーチェーンを読まない。使用状況とログイン状態は公式の CLI・SDK の口で取得する。取らない枠は公式の確認先を出し、認証情報を直接読む方式へ戻さない。
 
 ## 落とし穴
-- 確かめる前の AI は `KICKOFF_EXPERIMENTAL_PROVIDERS` のときだけ本物を使う（ほかは `planned.ts`）。AI を足したら適合テストの adapter（`core/testing/providerAdapters.ts`）も足す。
+- Copilot・Cursor は `KICKOFF_EXPERIMENTAL_PROVIDERS` のときだけ本物（ほかは `planned.ts`）。AI を足したら適合テストの adapter（`core/testing/providerAdapters.ts`）も足す。
 - その AI にない機能は `useFeatureBlock` で理由を読んで止める（文はコアと同じ `providerFeatureMissing`）。前に出しているチャットの AI は裏のタブで上書きしない。
 - 使用状況は同じ AI の取得に相乗りし、終わった AI から SSE で配る。一覧の最初の取得も待ち時間に上限を設け、1 つが失敗してもほかは出す。
 - 下の帯と設定の「使用状況」の自動更新は、使っている間だけ共有の店が行う。
