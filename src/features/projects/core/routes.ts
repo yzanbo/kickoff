@@ -1,4 +1,4 @@
-// プロジェクトの受け口（取り決めは @shared/projects/contract.ts、手順は service.ts）
+// プロジェクトのルート（取り決めは @shared/projects/contract.ts、手順は service.ts）
 import { z } from "zod";
 import { projectContract } from "@shared/projects/contract";
 import type { Project } from "@shared/projects/types";
@@ -114,7 +114,7 @@ const iconVersionQuery = z.object({ v: z.string().max(100).optional() });
 /** ゴミ箱に入れる確かめで聞いた選択（キーと値は上の機能が登録したもの。確かめるのは trashProjectById） */
 const trashChoicesQuery = z.record(z.string().max(100), z.string().max(100));
 
-/** プロジェクトの受け口（:projectId の引き当ては ProjectsApi.param） */
+/** プロジェクトのルート（:projectId の引き当ては ProjectsApi.param） */
 export function projectRoutes(ctx: ProjectsCtx, icons: ProjectIconStore, projectParam: Param<Project>) {
   return implement(projectContract, {
     context: { projectId: projectParam },

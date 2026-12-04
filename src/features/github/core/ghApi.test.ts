@@ -1,4 +1,4 @@
-// gh api の口（偽の gh で、答えの形の扱いを確かめる）
+// gh api を呼ぶ関数（偽の gh で、答えの形の扱いを確かめる）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { Invalid } from "@/foundation/core/errors";

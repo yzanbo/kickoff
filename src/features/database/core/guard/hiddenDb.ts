@@ -92,7 +92,7 @@ export const readableProjectsOf =
     isCommonProject(project) ? [project, ...userProjectsForCommonChat(projects.list())] : [project];
 
 /**
- * 見せない DB の守りを出す口（createDatabase が guard に登録する）。実行のたびに、チャットが読めるプロジェクト（readableOf。共通のチャットは
+ * 見せない DB の守りを出す関数（createDatabase が guard に登録する）。実行のたびに、チャットが読めるプロジェクト（readableOf。共通のチャットは
  * 利用者のプロジェクトも読めるので、その見せない接続も断る）の接続を引き、見せない接続があるときだけ守りを付ける
  * （SQLite のファイルは、チャットのプロジェクトは作業場所と本体の両方で、ほかのプロジェクトは本体で解く）
  */

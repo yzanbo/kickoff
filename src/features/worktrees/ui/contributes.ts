@@ -1,4 +1,4 @@
-// worktrees が拡張点に出すもの（app/renderer/registry.ts が入れる）: ワークツリーを読む・作る口・下の帯のブランチ・作業場所の飾り（ワークツリーの実行環境・帯・作る / 消す）・ゴミ箱の消したワークツリーの行・
+// worktrees が拡張点に出すもの（app/renderer/registry.ts が入れる）: ワークツリーを読む・作る関数・下の帯のブランチ・作業場所の飾り（ワークツリーの実行環境・帯・作る / 消す）・ゴミ箱の消したワークツリーの行・
 // 後片付けの知らせの受け手・左のサイドバーの「全変更」
 import { appHosts, footerItems } from "@/foundation/ui/shell/points";
 import { workplaceDecor } from "@/foundation/ui/workplace/workplaceDecor";

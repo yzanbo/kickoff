@@ -29,7 +29,7 @@ export type { WorktreePrWatch } from "./prWatch";
 type OptionsOf<C extends abstract new (...args: never[]) => unknown> = NonNullable<ConstructorParameters<C>[0]>;
 
 export interface GitHubEnv {
-  /** GitHub に聞く口・連携先（テストは偽物） */
+  /** GitHub に聞く関数・連携先（テストは偽物） */
   service: Omit<OptionsOf<typeof GitHubService>, "createWorktree">;
   ci: NonNullable<ConstructorParameters<typeof CiService>[1]>;
   prWatch: Pick<OptionsOf<typeof WorktreePrWatch>, "resolveTarget" | "listPullRequests">;
@@ -74,7 +74,7 @@ export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "pu
   // PR のブランチのワークツリーを作ったら、実行環境を整える
   const github = new GitHubService({ ...env.service, createWorktree: deps.worktrees.create }, k.workplace.git);
   const ci = new CiService(github, env.ci);
-  // 全 GitHub の「自分に関わるもの」（連携先・GitHub に聞く口は GitHub の画面と同じ）
+  // 全 GitHub の「自分に関わるもの」（連携先・GitHub に聞く関数は GitHub の画面と同じ）
   const mine = new GitHubMineSearch(env.service);
   // ワークツリーの PR の見張り（GitHub でマージされた・閉じられたことを、5 分ごととウィンドウに戻ったときに確かめる）。
   // CI の失敗の見張りも相乗りする（ワークツリーのないプロジェクトでも。落ちたら SSE の ci_failed）

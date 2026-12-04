@@ -35,7 +35,7 @@ export interface AcpProviderSpec extends AcpAgentSpec {
 /**
  * ACP（Agent Client Protocol）のエージェントを動かす共通のプロバイダー。
  * Cursor（`agent acp`）と Gemini（Antigravity CLI の `agy acp`）が、CLI ごとの違い（AcpProviderSpec）だけを決めて使う。
- * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。分岐・モデルの一覧・使用枠は ACP に口がないので持たない。
+ * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。分岐・モデルの一覧・使用枠は ACP にメソッドがないので持たない。
  * 本物のアカウントで確かめるまで、画面では「対応予定」のまま（createProviders が開発用の環境変数のときだけこれを使う）
  */
 export class AcpProvider implements AgentProvider {
@@ -71,7 +71,7 @@ export class AcpProvider implements AgentProvider {
 
   /**
    * ツールを使わずに 1 回だけ聞く: 一時フォルダで（作業場所の決まりのファイルを読ませない）新しいセッションを作り、権限の頼みはすべて断って、返答の文を返す。
-   * ACP にはモデルの段（light / standard）を選ぶ口がないので、エージェントの既定のモデルで聞く。終わったらセッションを消す（消す口がなければ閉じる。CLI の履歴に残りうる）
+   * ACP にはモデルの段（light / standard）を選ぶメソッドがないので、エージェントの既定のモデルで聞く。終わったらセッションを消す（消すメソッドがなければ閉じる。CLI の履歴に残りうる）
    */
   async ask(prompt: string): Promise<string> {
     if (!this.spawn) throw new Error(this.spec.installHint);

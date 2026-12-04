@@ -2,7 +2,7 @@
 // child_process.fork ＋ tsx で起動する）。親とはメッセージだけでやり取りし（utilityProcess は process.parentPort、fork は IPC の process.send）、
 // 親がいなくなったら閉じて終わる（utilityProcess は親が終わると Electron が止める）。
 // Electron のアプリでは、作るのはメインプロセスで、話すのはコアのプロセス: 最初に parentPort に
-// { t: "port" } と MessagePort が届いたら、以後はその口で受け・送る（SQL の結果をメインプロセスに通さない）
+// { t: "port" } と MessagePort が届いたら、以後はその MessagePort で受け・送る（SQL の結果をメインプロセスに通さない）
 import type { WorkerCancel, WorkerEvent, WorkerRequest, WorkerResponse } from "@shared/database/workerProtocol";
 import { macosShell } from "@/foundation/core/platform/macos/shell";
 import { setChildReporter } from "./children";
@@ -17,12 +17,12 @@ interface ParentPort {
   start?(): void;
 }
 const parentPort = (process as unknown as { parentPort?: ParentPort }).parentPort;
-/** コアと直接つないだ口（メインプロセスが作って渡す。届くまでは parentPort） */
+/** コアと直接つないだ MessagePort（メインプロセスが作って渡す。届くまでは parentPort） */
 let corePort: ParentPort | null = null;
 
 const send = (message: WorkerResponse | WorkerEvent) => (corePort ? corePort.postMessage(message) : parentPort ? parentPort.postMessage(message) : process.send?.(message));
 
-// この OS のシェルの口（ワーカーは口を受け取れないので、ここで選ぶ。いまは macOS だけ。ほかの OS を足すときは、ここと src/foundation/desktop/platform/index.ts で選び分ける）
+// この OS のシェルの API（ワーカーは API を受け取れないので、ここで選ぶ。いまは macOS だけ。ほかの OS を足すときは、ここと src/foundation/desktop/platform/index.ts で選び分ける）
 setShellPlatform(macosShell);
 // 流したコマンドの結果（準備の記録）と、起動した子のプロセスはコアに知らせる
 setChildReporter(send);
@@ -39,7 +39,7 @@ const receive = (message: Message) => {
 };
 
 if (parentPort) {
-  // parentPort に届くのはコアと直結する口だけ（頼みはその口で受ける）
+  // parentPort に届くのはコアと直結する MessagePort だけ（頼みはその MessagePort で受ける）
   parentPort.on("message", (e) => {
     const port = e.ports?.[0];
     if (!("t" in e.data) || e.data.t !== "port" || !port) return;

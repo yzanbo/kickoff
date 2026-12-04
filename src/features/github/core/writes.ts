@@ -9,12 +9,12 @@ import { RESOLVE_THREAD_MUTATION, THREAD_REPLY_MUTATION, UNRESOLVE_THREAD_MUTATI
 /** REST のレビューの送り方 */
 const REVIEW_EVENT = { comment: "COMMENT", approve: "APPROVE", request_changes: "REQUEST_CHANGES" } as const;
 
-/** issue・PR にコメントする（PR の会話のコメントも issue の口） */
+/** issue・PR にコメントする（PR の会話のコメントも issue の API） */
 export async function postComment({ api, repo }: GitHubContext, number: number, body: string): Promise<void> {
   await api.send("POST", `repos/${repo}/issues/${number}/comments`, { body });
 }
 
-/** 閉じる / 開き直す（issue は閉じ方も。PR は pulls の口） */
+/** 閉じる / 開き直す（issue は閉じ方も。PR は pulls の API） */
 export async function setState({ api, repo }: GitHubContext, kind: "issue" | "pr", number: number, input: GitHubStateBody): Promise<void> {
   if (kind === "pr") {
     await api.send("PATCH", `repos/${repo}/pulls/${number}`, { state: input.state });

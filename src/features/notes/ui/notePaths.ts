@@ -45,7 +45,7 @@ export function buildNoteFileTree(entries: readonly NoteEntry[]): TreeNode[] {
 }
 
 /**
- * ノートのフォルダのファイルを返すコアの口の URL（route: file = HTML のノートが読む口 / raw = 画面がそのまま表示するファイルを流す口）。
+ * ノートのフォルダのファイルを返すコアのルートの URL（route: file = HTML のノートが読むルート / raw = 画面がそのまま表示するファイルを流すルート）。
  * AI に見せないノートは …/note/ai-hidden/<route>/…（相対パスは <base> のパスで解くので、置き場はクエリでなくパスに入れる）。段ごとに URL の形にする（"" はフォルダそのもの）
  */
 export function noteFileUrl(origin: string, projectId: number, area: NoteArea, route: "file" | "raw", path: string): string {

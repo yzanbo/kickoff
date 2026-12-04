@@ -1,4 +1,4 @@
-// 全 GitHub のいちばん上の欄（「自分に関わるもの」「失敗している実行」）の受け口（取り決め @shared/github/contract.ts の githubMineContract。集め方は core/mine.ts）
+// 全 GitHub のいちばん上の欄（「自分に関わるもの」「失敗している実行」）のルート（取り決め @shared/github/contract.ts の githubMineContract。集め方は core/mine.ts）
 import { z } from "zod";
 import { GITHUB_KINDS } from "@shared/chat/types";
 import { githubMineContract } from "@shared/github/contract";

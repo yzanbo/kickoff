@@ -13,7 +13,7 @@ import { checkoutPullMain, checkoutPullWorktree, pullCheckoutOf } from "./pullWo
 /** 手元の remote なので、足す環境変数のない git で取ってくる */
 const remoteGit = (cwd: string) => git(cwd);
 
-/** ワークツリーを作る口の代わり（隣のフォルダに素の git で取り出す。置き場所と実行環境は worktrees の機能のテスト） */
+/** ワークツリーを作る関数の代わり（隣のフォルダに素の git で取り出す。置き場所と実行環境は worktrees の機能のテスト） */
 const creator = (repo: string) => async (branch: string) => {
   await git(repo).run(["worktree", "add", path.join(path.dirname(repo), `wt-${branch}`), branch]);
   forgetWorktrees(repo);

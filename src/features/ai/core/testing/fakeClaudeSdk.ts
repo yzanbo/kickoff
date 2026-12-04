@@ -16,7 +16,7 @@ interface FakeClaudeResult {
   errors?: string[];
 }
 
-/** 1 回の query の記録と、テストから流す口 */
+/** 1 回の query の記録と、テストから流す関数 */
 interface FakeClaudeQuery {
   /** query に渡された options（hooks・canUseTool・mcpServers・systemPrompt・env・allowedTools・resume・sandbox を確かめる） */
   options: Options;
@@ -167,7 +167,7 @@ export function fakeClaudeSdk(): FakeClaudeSdk {
         .then(() => fake.onQuery(record))
         .catch((e: unknown) => record.fail(e instanceof Error ? e : new Error(String(e))));
     });
-    // Query の口のうち、ClaudeProvider が使うもの（繰り返し・stopTask・close・一覧と使用枠）だけを持つ（ほかの制御の口は持たないので、言い切る）
+    // Query の関数のうち、ClaudeProvider が使うもの（繰り返し・stopTask・close・一覧と使用枠）だけを持つ（ほかの制御の関数は持たないので、言い切る）
     return q as unknown as Query;
   }
 

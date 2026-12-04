@@ -3,12 +3,12 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 
 /**
- * Codex の PreToolUse フック（hooks.ts）が問い合わせる口。1 回の実行ごとに 127.0.0.1 の空いたポートで開き、
+ * Codex の PreToolUse フック（hooks.ts）が問い合わせる HTTP サーバー。1 回の実行ごとに 127.0.0.1 の空いたポートで開き、
  * その実行の鍵（32 バイトの乱数）を持つ頼みだけに答える。答えは判定の JSON か、何も言わない（空 = 通す）。
  * 承認カードの答えを待つ間は接続を開いたまま（Node の頼みの待ち時間の上限は外す）
  */
 
-/** 開いた口（終わったら close） */
+/** 開いた HTTP サーバー（終わったら close） */
 export interface HookServer {
   url: string;
   token: string;
@@ -24,7 +24,7 @@ const sameToken = (header: string | undefined, token: string): boolean => {
   return given.length === want.length && timingSafeEqual(given, want);
 };
 
-/** 口を開く（handler は届いた入力から答えを作る。投げたら 500 = フックは断る答えを出す） */
+/** HTTP サーバーを開く（handler は届いた入力から答えを作る。投げたら 500 = フックは断る答えを出す） */
 export function startHookServer(handler: (input: unknown) => Promise<object | null>): Promise<HookServer> {
   const token = randomBytes(32).toString("base64url");
   const server = http.createServer((req, res) => {

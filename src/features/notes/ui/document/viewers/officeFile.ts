@@ -1,4 +1,4 @@
-// Word・PowerPoint・Excel のファイルを、コアがそのまま流す口（noteRawUrl）から読む。部品は丸ごとメモリに載せて読むので、大きさの上限（noteOfficeModel）を超えたら読まない
+// Word・PowerPoint・Excel のファイルを、コアがそのまま流すルート（noteRawUrl）から読む。部品は丸ごとメモリに載せて読むので、大きさの上限（noteOfficeModel）を超えたら読まない
 import { officeTooLarge } from "./noteOfficeModel";
 
 /** ファイルの中身（大きすぎれば tooLarge。見出しで先に確かめ、超えたら中身を読まずに切る。読めなければ失敗を投げる） */

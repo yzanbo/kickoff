@@ -41,7 +41,7 @@ interface Props {
   onSave: (content: string) => void;
   /** 外から中身を読むための入れ物（保存ボタンで使う） */
   valueRef: React.RefObject<(() => string) | null>;
-  /** カーソルの行と選んでいる範囲を読む口を入れる（利用者が見ているものの知らせ。AI の get_user_view） */
+  /** カーソルの行と選んでいる範囲を読む関数を入れる（利用者が見ているものの知らせ。AI の get_user_view） */
   cursorRef?: React.RefObject<(() => EditorCursor | null) | null>;
   /**
    * 保存した中身（ここから変えたら未保存）。ほかで変わって読み直したとき（書いている中身が前の値のまま = 未保存の変更がない）は、

@@ -1,4 +1,4 @@
-// ドライバの 2 層の口: 種類ごとに書くのは流し方（DbConn）と読み方（DbCatalog）だけ。DbDriver は common.ts の driverOf が組む
+// ドライバの 2 層の API: 種類ごとに書くのは流し方（DbConn）と読み方（DbCatalog）だけ。DbDriver は common.ts の driverOf が組む
 import type { DbEditParam } from "@shared/database/dbEdit";
 import type { DbDatabases, DbDefinition, DbObject, DbObjectPath, DbOutlineTable, DbTableDetail } from "@shared/database/types";
 import type { DbColumns } from "./driver";

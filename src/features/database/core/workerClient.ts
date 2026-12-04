@@ -1,4 +1,4 @@
-// コアの側の DB ワーカーの受け口: 初めて頼んだときに起動し、頼みに番号を付けて送り、答えを待つ。何もしない状態が続いたら止める。
+// コアの側の DB ワーカーの呼び手: 初めて頼んだときに起動し、頼みに番号を付けて送り、答えを待つ。何もしない状態が続いたら止める。
 // ワーカーが落ちても、待っている頼みを失敗にするだけで、次の頼みで起動し直す（コアは落ちない）
 import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -51,7 +51,7 @@ export function forkWorker(entry: WorkerEntry): WorkerChannel {
     },
     kill: () => {
       killed = true;
-      // JS の受け口は使わない（SQLite の文を流している間は動けず、止められなくなる）。OS がグループごと止める
+      // ワーカーの JS で受けて止める頼みは使わない（SQLite の文を流している間は動けず、止められなくなる）。OS がグループごと止める
       try {
         if (child.pid) process.kill(-child.pid, "SIGTERM");
         else child.kill();
@@ -178,7 +178,7 @@ export class DbWorkerClient {
 
   /** 頼む（signal で止める。engine は止め方を決めるのに使う。SQLite はワーカーごと止める） */
   request<M extends WorkerMethod>(method: M, params: WorkerMethods[M]["params"], opts: { signal?: AbortSignal; engine?: DbEngine } = {}): Promise<WorkerMethods[M]["result"]> {
-    // もう止めた頼みは送らない（止めた signal に受け口を付けても呼ばれないので、流れてしまう）
+    // もう止めた頼みは送らない（止めた signal にリスナーを付けても呼ばれないので、流れてしまう）
     if (opts.signal?.aborted) return Promise.reject(new Error("止めました"));
     const channel = this.ensure();
     const id = this.nextId++;

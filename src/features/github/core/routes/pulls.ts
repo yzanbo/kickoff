@@ -1,4 +1,4 @@
-// 作業場所のブランチの PR の受け口（取り決め @shared/github/contract.ts。gh を使う。履歴のブランチの「プッシュして PR を作る」もここ）
+// 作業場所のブランチの PR のルート（取り決め @shared/github/contract.ts。gh を使う。履歴のブランチの「プッシュして PR を作る」もここ）
 import { z } from "zod";
 import { githubPrContract } from "@shared/github/contract";
 import type { Project } from "@shared/projects/types";

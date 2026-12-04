@@ -26,7 +26,7 @@ export interface AttachContext {
   toggleWrap(): void;
   /** ⌘F の検索の欄に渡すエディタ（外したら null） */
   showFind(editor: monaco.editor.IStandaloneCodeEditor | null): void;
-  /** 付け直す口を入れる（テーマ・元の中身・記録が変わったとき。外したら null） */
+  /** 付け直す関数を入れる（テーマ・元の中身・記録が変わったとき。外したら null） */
   setRefresh(kind: "quickDiff" | "blame", refresh: (() => void) | null): void;
 }
 

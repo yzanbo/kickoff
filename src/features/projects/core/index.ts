@@ -21,13 +21,13 @@ export interface ProjectsDeps {
   noteFolderName: NoteFolderName;
 }
 
-/** プロジェクトの口（上の機能はここに登録する。プロジェクトは chat・github より下なので、上の力は登録で受ける） */
+/** プロジェクトの API（上の機能はここに登録する。プロジェクトは chat・github より下なので、上の力は登録で受ける） */
 export interface ProjectsApi {
   /** プロジェクトの店（上の機能が読む） */
   store: ProjectStore;
   /** そのプロジェクト（なければ 404「プロジェクトが見つかりません」） */
   require(id: number): Project;
-  /** ルートの :projectId の引き当て（なければ 404。受け口の全体を登録された包み k.workplace.projectScopes の中で流す） */
+  /** ルートの :projectId の引き当て（なければ 404。ルートの全体を登録された包み k.workplace.projectScopes の中で流す） */
   param: Param<Project>;
   /** 作業中のチャットがあるか（chat が登録。フォルダを変える・git の管理を始める・ゴミ箱に入れるのを 409 で断る） */
   addBusyCheck(check: ProjectHooks["isBusy"]): void;

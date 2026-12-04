@@ -3,7 +3,7 @@ import type { CopilotSession, GetAuthStatusResponse, MCPServerConfig, ModelInfo,
 import { CLIENT_INFO } from "@/features/ai/core/providers/shared/process";
 
 /**
- * Copilot SDK（@github/copilot-sdk）のうち Kickoff が使う所だけの口。テストは偽物に差し替える（testing/fakeCopilotClient.ts）。
+ * Copilot SDK（@github/copilot-sdk）のうち Kickoff が使う所だけの API。テストは偽物に差し替える（testing/fakeCopilotClient.ts）。
  * Copilot は ACP（プレビュー）でなく、この公式の SDK で動かす（SDK が同梱のランタイムを起こすので、copilot CLI を別に入れなくてよい）。
  * SDK の本体は使うときにだけ読み込む（読み込むと Copilot のランタイムの準備まで走るので、コアの起動を遅くしない）
  */
@@ -45,7 +45,7 @@ export interface CopilotClientLike {
 /** クライアントの作り方（env = ランタイムの環境変数・cwd = ランタイムの作業フォルダ） */
 export type CopilotClientFactory = (opts: { env: Record<string, string | undefined>; cwd: string }) => CopilotClientLike;
 
-/** SDK のセッションを口の形にする */
+/** SDK のセッションをこの API の形にする */
 function wrapSession(session: CopilotSession): CopilotSessionLike {
   return {
     get sessionId() {

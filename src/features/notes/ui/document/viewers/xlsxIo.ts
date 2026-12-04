@@ -1,4 +1,4 @@
-// Excel のブックを読む・書く口。exceljs と jszip は Excel を開いたときに初めて読む（どちらも大きいので、起動の束・ノートの束に入れない）
+// Excel のブックを読む・書く関数。exceljs と jszip は Excel を開いたときに初めて読む（どちらも大きいので、起動の束・ノートの束に入れない）
 import type { Workbook } from "exceljs";
 import { areaField, type NoteArea } from "@shared/notes/areas";
 import { notesApi } from "@/features/notes/ui/api";

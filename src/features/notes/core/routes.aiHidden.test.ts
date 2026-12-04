@@ -36,23 +36,23 @@ test("AI に見せないノート: データのフォルダの下の _ai-hidden/
   const read = (await api("GET /api/projects/:projectId/note", { params, query: { path: "鍵/銀行.md", ...HIDDEN } })).body;
   assert.equal(read.content, "暗証\n");
   assert.equal((await api("PUT /api/projects/:projectId/note", { params, body: { path: "鍵/銀行.md", content: "変えた\n", base_hash: read.hash, ...HIDDEN } })).status, 200);
-  assert.deepEqual((await api("POST /api/projects/:projectId/notes/move", { params, body: { from: "鍵/銀行.md", to: "鍵/口座.md", ...HIDDEN } })).body, { path: "鍵/口座.md" });
+  assert.deepEqual((await api("POST /api/projects/:projectId/notes/move", { params, body: { from: "鍵/銀行.md", to: "鍵/アカウント.md", ...HIDDEN } })).body, { path: "鍵/アカウント.md" });
   const list = (await api("GET /api/projects/:projectId/notes", { params, query: HIDDEN })).body;
-  assert.deepEqual(list.entries.map((e) => [e.path, e.dir]), [["鍵", true], ["鍵/口座.md", false]]);
+  assert.deepEqual(list.entries.map((e) => [e.path, e.dir]), [["鍵", true], ["鍵/アカウント.md", false]]);
   // 知らせには置き場が付く（画面がふつうのノートと取り違えない）
-  assert.ok(events.some((e) => e.type === "notes" && e.area === "ai_hidden" && e.moved?.to === "鍵/口座.md"));
+  assert.ok(events.some((e) => e.type === "notes" && e.area === "ai_hidden" && e.moved?.to === "鍵/アカウント.md"));
   assert.ok(!events.some((e) => e.type === "notes" && e.area === undefined));
 
   // ふつうのノートの一覧・中身には出ない（省けば notes）
   assert.equal((await api("GET /api/projects/:projectId/notes", { params })).body.exists, false);
-  assert.equal((await api("GET /api/projects/:projectId/note", { params, query: { path: "鍵/口座.md" } })).status, 404);
-  assert.equal((await api("GET /api/projects/:projectId/note", { params, query: { path: "鍵/口座.md", area: "notes" } })).status, 404);
+  assert.equal((await api("GET /api/projects/:projectId/note", { params, query: { path: "鍵/アカウント.md" } })).status, 404);
+  assert.equal((await api("GET /api/projects/:projectId/note", { params, query: { path: "鍵/アカウント.md", area: "notes" } })).status, 404);
 
   // ノートのチャットは作れない（409）・ほかのプロジェクトへは動かせない（400）
-  assert.equal((await api("POST /api/projects/:projectId/note/chat", { params, body: { path: "鍵/口座.md", text: "読んで", ...HIDDEN } })).status, 409);
+  assert.equal((await api("POST /api/projects/:projectId/note/chat", { params, body: { path: "鍵/アカウント.md", text: "読んで", ...HIDDEN } })).status, 409);
   assert.equal(store.chats.list().length, 0);
   const other = store.projects.create({ name: "ほか", repo_path: tempDir(), provider: "claude" });
-  assert.equal((await api("POST /api/projects/:projectId/notes/move", { params, body: { from: "鍵/口座.md", to: "口座.md", to_project_id: other.id, ...HIDDEN } })).status, 400);
+  assert.equal((await api("POST /api/projects/:projectId/notes/move", { params, body: { from: "鍵/アカウント.md", to: "アカウント.md", to_project_id: other.id, ...HIDDEN } })).status, 400);
   // 知らない置き場は 400
   assert.equal((await call("GET", `/api/projects/${project.id}/notes?area=public`)).status, 400);
 });
@@ -203,7 +203,7 @@ test("AI に見せないノート: ゴミ箱に入れると AI に読ませな�
   assert.equal((await api("GET /api/projects/:projectId/trash", { params })).body.some((item) => item.id === again), false);
 });
 
-test("AI に見せないノート: HTML のノートが読むファイルは別の口（…/note/ai-hidden/file/*）で、ふつうのノートの口からは読めない", async () => {
+test("AI に見せないノート: HTML のノートが読むファイルは別のルート（…/note/ai-hidden/file/*）で、ふつうのノートのルートからは読めない", async () => {
   const { app, api, project } = setup({ features: FEATURES });
   const params = { projectId: project.id };
   await api("POST /api/projects/:projectId/notes", { params, body: { path: "資料/見た目.css", content: "body { color: red }", ...HIDDEN } });

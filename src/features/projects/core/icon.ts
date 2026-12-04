@@ -1,4 +1,4 @@
-// プロジェクトのアイコンの手順（画像の保存・外す・読む、文字と種類の変更の確かめ）。HTTP を知らない（受け口は routes.ts）
+// プロジェクトのアイコンの手順（画像の保存・外す・読む、文字と種類の変更の確かめ）。HTTP を知らない（ルートは routes.ts）
 import type { IconCrop, ProjectIconInfo } from "@shared/projects/icon";
 import type { Project, ProjectPatch } from "@shared/projects/types";
 import { isUserProject } from "@shared/projects/kinds";

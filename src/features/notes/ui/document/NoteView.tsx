@@ -95,7 +95,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const readOnly = isHiddenNotePath(path);
   const doc = useNoteDocument(projectId, area, path, readOnly);
   const aiHidden = area === "ai_hidden";
-  // 編集の部品を外から動かす口（右クリックのメニュー）
+  // 編集の部品を外から動かす API（右クリックのメニュー）
   const editor = useRef<NoteEditorHandle | null>(null);
   const pageHandle = useRef<HtmlNotePageHandle | null>(null);
   // ノートのチャット（読めたノートで、AI に見せないノート・隠しファイルでないとき。読めないファイルは下で枠に替える）。送る前に書きかけの本文を保存する（AI はファイルを読むので）

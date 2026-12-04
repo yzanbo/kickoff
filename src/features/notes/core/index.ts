@@ -39,7 +39,7 @@ const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_S
 /** プロジェクトのノートのフォルダ名（重なれば「名前-2」。新しいプロジェクトのダイアログの「ノートの保存先」で projects が使う） */
 export { projectNoteFolder } from "@shared/notes/names";
 
-/** ほかの機能に出す口 */
+/** ほかの機能に出す API */
 export interface NotesApi {
   /** プロジェクトのノートのフォルダ（読むだけ。フォルダ名をまだ決めていなければ、決めるならこうなるフォルダ） */
   dirOf(project: Project): string;

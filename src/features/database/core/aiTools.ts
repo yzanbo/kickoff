@@ -1,4 +1,4 @@
-// チャットの AI の DB のツール（kickoff_db）の中身。プロバイダーに依らない口で、ツールの宣言は tools.ts。
+// チャットの AI の DB のツール（kickoff_db）の中身。プロバイダーに依らない API で、ツールの宣言は tools.ts。
 // 接続は呼ぶたびに引き直す（作業の途中で利用者が許可を変えたら、次の呼び出しから効く）
 import type { DbConnection } from "@shared/database/types";
 import type { Project } from "@shared/projects/types";

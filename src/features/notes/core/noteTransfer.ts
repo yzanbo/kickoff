@@ -19,7 +19,7 @@ export interface NoteTransferDeps {
   common: Pick<CommonNotes, "project" | "unavailable">;
 }
 
-/** ノートを動かす口（行き先が同じプロジェクトなら、ふつうの名前の変更・移動） */
+/** ノートを動かす関数（行き先が同じプロジェクトなら、ふつうの名前の変更・移動） */
 export type NoteTransfer = (source: Project, from: string, targetId: number, to: string) => Promise<NoteRef>;
 
 /** 移すチャットのノートのパスを、動かしたあとのパスへ（フォルダなら中のノートも） */
@@ -39,7 +39,7 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
   return async (source, from, targetId, to) => {
     if (targetId === source.id) return d.notes.move(source, from, to);
     const target = targetOf(d, targetId);
-    // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫。子孫を先に移す（プロジェクトを移す口と同じ順）
+    // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫。子孫を先に移す（プロジェクトを移す関数と同じ順）
     const noteChats = chats.noteChats(source.id, from);
     const family: Chat[] = noteChats.flatMap((chat) => [...chats.descendants(chat.id), chat]);
     if (family.some((chat) => d.isBusy(chat.id))) {

@@ -1,4 +1,4 @@
-// projects ⇄ chat・groups の口: プロジェクトの並び（最近動いた順）・プロジェクトの画面・ツールパネル・フォルダの変更が読むチャットと、
+// projects ⇄ chat・groups の拡張点: プロジェクトの並び（最近動いた順）・プロジェクトの画面・ツールパネル・フォルダの変更が読むチャットと、
 // プロジェクトの画面が届くのを待つグループ（チャットは chat、グループは groups が contributes.ts で 1 つずつ登録する。登録がなければチャットなし・読み込み済み）
 import { definePoint } from "@/foundation/ui/points";
 
@@ -40,7 +40,7 @@ const LOADED: ProjectLoad = { loaded: true, error: undefined };
 const NO_CHATS: ProjectChats = { useKnownChat: () => undefined, currentChats: () => [], useChatsValue: () => undefined, useLoad: () => LOADED };
 const NO_GROUPS: ProjectGroups = { useLoad: () => LOADED };
 
-/** 登録された口（hook の名前にしない。理由は files の filesGit.ts の filesGitImpl） */
+/** 登録された実装（hook の名前にしない。理由は files の filesGit.ts の filesGitImpl） */
 const chatsImpl = (): ProjectChats => projectChats.items()[0] ?? NO_CHATS;
 const groupsImpl = (): ProjectGroups => projectGroups.items()[0] ?? NO_GROUPS;
 

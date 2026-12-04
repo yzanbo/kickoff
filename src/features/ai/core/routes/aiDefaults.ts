@@ -1,4 +1,4 @@
-// プロジェクトの AI ごとのチャットの既定の受け口（取り決めは @shared/ai/contract.ts）
+// プロジェクトの AI ごとのチャットの既定のルート（取り決めは @shared/ai/contract.ts）
 import { aiDefaultsContract } from "@shared/ai/contract";
 import type { Project } from "@shared/projects/types";
 import { implement, type Param } from "@/foundation/core/http/implement";

@@ -12,7 +12,7 @@ const SCRIPT_LOADERS: Record<OfficeFrameKind, () => Promise<string[]>> = {
   pptx: () => import("pptx-preview/dist/pptx-preview.umd.js?raw").then((m) => [m.default]),
 };
 
-/** ファイル（コアがそのまま流す口）と部品のスクリプトを同時に読む。大きさは見出しで先に確かめ、超えたら中身を読まずに切る */
+/** ファイル（コアがそのまま流すルート）と部品のスクリプトを同時に読む。大きさは見出しで先に確かめ、超えたら中身を読まずに切る */
 async function loadPayload(kind: OfficeFrameKind, url: string): Promise<RenderFramePayload<"tooLarge">> {
   const scripts = SCRIPT_LOADERS[kind]();
   // 大きすぎて使わないときも、未処理の失敗にしない
@@ -23,7 +23,7 @@ async function loadPayload(kind: OfficeFrameKind, url: string): Promise<RenderFr
   return { fields: { kind, scripts: await scripts, data }, transfer: [data] };
 }
 
-/** Word・PowerPoint を閉じた枠（コアの /office-frame）で描く様子と、枠に付ける口（描き方は土台の useRenderFrame） */
+/** Word・PowerPoint を閉じた枠（コアの /office-frame）で描く様子と、枠に付ける ref と onLoad（描き方は土台の useRenderFrame） */
 export function useOfficeFrame(kind: OfficeFrameKind, url: string) {
   const { frameRef, state, onLoad } = useRenderFrame(OFFICE_FRAME_MESSAGES, () => loadPayload(kind, url));
   const office: OfficeViewState = state.status === "declined" ? { status: "tooLarge" } : state;

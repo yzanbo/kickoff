@@ -1,4 +1,4 @@
-// API のテスト: Finder から入れる口（notes/import）。移す・写す・同じ名前（聞く・両方残す・置き換える）・「.」で始まる名前は入れない・
+// API のテスト: Finder から入れるルート（notes/import）。移す・写す・同じ名前（聞く・両方残す・置き換える）・「.」で始まる名前は入れない・
 // 断るもの（相対パス・ないもの・ノートのフォルダの中・自分の中・隠しフォルダ・外のフォルダ・リンク）・AI に見せないノートへ・端末には開かない
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +12,7 @@ import { setup } from "@/app/core/testing/testServer";
 
 const FEATURES = ["notes", "settings", "trash", "database"] as const;
 
-/** ノートのフォルダ（中に「資料」）と、Finder の場所の代わりの外のフォルダを作り、入れる口を呼ぶ補助を返す */
+/** ノートのフォルダ（中に「資料」）と、Finder の場所の代わりの外のフォルダを作り、入れるルートを呼ぶ補助を返す */
 async function importSetup(features: NonNullable<Parameters<typeof setup>[0]>["features"] = FEATURES) {
   const ctx = setup({ features });
   const params = { projectId: ctx.project.id };
@@ -169,7 +169,7 @@ test("notes/import: 端末（スマホ）のトークンでは 403（Mac の好�
   const token = "d".repeat(43);
   store.devices.create("Pixel 8", token);
   const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
-  // ほかのノートの口は端末にも開く（トークンは通る）
+  // ほかのノートのルートは端末にも開く（トークンは通る）
   assert.equal((await app.request(`/api/projects/${project.id}/notes`, { headers })).status, 200);
   const file = place("秘密.txt", "秘密");
   const res = await app.request(`/api/projects/${project.id}/notes/import`, { method: "POST", headers, body: JSON.stringify({ sources: [file], dir: null, copy: true }) });

@@ -248,7 +248,7 @@ export async function listSessionFiles(root = claudeProjectsDir()): Promise<Sess
   return out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
 }
 
-/** Claude Code の会話記録の口（ClaudeProvider.sessions。探して切り出し・写し・ゴミ箱へ・様子・一覧・大きさ） */
+/** Claude Code の会話記録の API（ClaudeProvider.sessions。探して切り出し・写し・ゴミ箱へ・様子・一覧・大きさ） */
 export const claudeSessionStore: SessionStore = {
   /** チャットを消したとき、そのセッションの記録をゴミ箱へ移す（見つからなければすべてのプロジェクトから探す） */
   discard: (sessionIds, cwds, trash) => trashSessions(sessionIds, cwds, trash),

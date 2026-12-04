@@ -14,7 +14,7 @@ import { experimentalProviders } from "@/features/ai/core/providers/index";
 const guardedRun = (provider: AgentProvider, p: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, materials: TestGuardMaterials = {}) =>
   provider.run(withGate(p, cb.requestApproval, signal, materials), cb, signal);
 
-/** このプロバイダーの確かめの実行の指定（AI の操作ツールの口を渡す） */
+/** このプロバイダーの確かめの実行の指定（AI の操作ツールの接続先を渡す） */
 const params = (extra: Partial<ProviderTurnParams> = {}) => turnParams({ tools: [chatToolEndpoint()], ...extra });
 
 /** turn/start のあとに台本を流す（終わりは turn/completed） */
@@ -179,7 +179,7 @@ test("作業中に足す発言はいまのターンの ID を付けた turn/stee
   const rec = recorder();
   const ac = new AbortController();
   const running = guardedRun(new CodexProvider({ spawn: server.spawn }), params(), rec.cb, ac.signal);
-  // 操作の口はターンが始まってから渡る（そのときにはターンの ID が分かっている）
+  // 操作ツールの接続先はターンが始まってから渡る（そのときにはターンの ID が分かっている）
   await until(() => rec.control() !== null);
   assert.equal(rec.control()!.tell("これも", "u-2"), true);
   const steer = await server.waitFor("turn/steer");

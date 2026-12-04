@@ -37,13 +37,13 @@ export { createWorktreeStores, type WorktreeStores } from "./db/stores";
 
 export interface WorktreesDeps {
   trash: TrashApi;
-  /** 受け口の :projectId の引き当て */
+  /** ルートの :projectId の引き当て */
   projects: Pick<ProjectsApi, "param">;
   /** ブランチの名前の案を AI に聞く */
   ai: AiApi;
   /** 後片付けで本体を最新にする */
   git: Pick<GitApi, "pull">;
-  /** compose の口と待っているソケット（実行環境・後始末） */
+  /** compose の関数と待っているソケット（実行環境・後始末） */
   docker: Pick<DockerApi, "compose" | "portProbe">;
   /** 作業中か・送信待ち・作業場所を移す・実行に足すもの（PORT）を登録する */
   chat: { runner: ChatRunPort; store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; addTurnContributor(c: TurnContributor): void };
@@ -64,9 +64,9 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChan
   cleanups: WorktreeCleanups;
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
-  /** ワークツリーの DB から作った接続を引く口（database が登録する。消す確認の「この接続も消す」） */
+  /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
   useDbConnections(fn: (folder: string) => { id: number; name: string }[]): void;
-  /** そのフォルダの内蔵ターミナルを数える・止める口を受ける（terminal が createTerminal の中で登録する。消す前の確かめと「開いているターミナルも閉じる」） */
+  /** そのフォルダの内蔵ターミナルを数える・止める関数を受ける（terminal が createTerminal の中で登録する。消す前の確かめと「開いているターミナルも閉じる」） */
   provideTerminals(port: WorktreeTerminalsPort): void;
 }
 

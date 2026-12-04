@@ -3,7 +3,7 @@ import type { PermissionMode } from "@shared/settings/types";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import type { ApprovalRequest, GateAsk, GateCall, GateOutcome, ProviderCallbacks, ToolGate } from "./providers/types";
 
-/** 承認カードを出す口と、止める合図 */
+/** 承認カードを出す関数と、止める合図 */
 export interface ApprovalContext {
   cb: Pick<ProviderCallbacks, "requestApproval">;
   signal: AbortSignal;
@@ -48,7 +48,7 @@ export async function modeVerdict(ctx: ApprovalContext & { permissionMode: Permi
   return { allow: false, reason: userDenied(wordsOf(decision)) };
 }
 
-/** 守りのない門（権限モードだけで答える。テストと、守りの口のない実行） */
+/** 守りのない門（権限モードだけで答える。テストと、守りの関数を持たない実行） */
 export function permissionOnlyGate(ctx: ApprovalContext & { permissionMode: PermissionMode }): ToolGate {
   return {
     guard: async () => null,

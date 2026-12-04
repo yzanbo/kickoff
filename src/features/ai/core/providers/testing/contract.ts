@@ -1,4 +1,4 @@
-// プロバイダーの確かめの共通の部品: 実行の指定 turnParams・AI の操作ツールの口 chatToolEndpoint・知らせを覚えるコールバック recorder と、
+// プロバイダーの確かめの共通の部品: 実行の指定 turnParams・AI の操作ツールの接続先 chatToolEndpoint・知らせを覚えるコールバック recorder と、
 // どの AI でも同じに振る舞うことを確かめる筋書き PROVIDER_SCENARIOS（台本 FakeAgentScript を adapter が各偽物へ写す）。テストからだけ使う
 import assert from "node:assert/strict";
 import type { ApprovalReply } from "@shared/ai/approvals";
@@ -32,7 +32,7 @@ export function turnParams(patch: Partial<ProviderTurnParams> = {}): ProviderTur
   };
 }
 
-/** AI の操作ツール kickoff_chat の口（鍵 secret-key の見出し付き。鍵が引数・環境変数に出ないことを確かめる） */
+/** AI の操作ツール kickoff_chat の接続先（鍵 secret-key の見出し付き。鍵が引数・環境変数に出ないことを確かめる） */
 export const chatToolEndpoint = (autoAllow: string[] = []): ToolEndpoint => ({ name: "kickoff_chat", url: "http://127.0.0.1:9/mcp/kickoff_chat", headers: { Authorization: "Bearer secret-key" }, autoAllow });
 
 /** 知らせを覚え、承認には answer で答えるコールバック */
@@ -80,7 +80,7 @@ export interface FakeAgentScript {
 /** ask の答え（allow = 流してよい・deny = 断った） */
 export type FakeAgentAnswer = "allow" | "deny";
 
-/** 台本で動く偽の AI と、偽物に届いたものの読み口 */
+/** 台本で動く偽の AI と、偽物に届いたものを読む関数 */
 export interface FakeAgent {
   provider: AgentProvider;
   /** hold で待っているか */
@@ -94,7 +94,7 @@ export interface FakeAgent {
   resumedFrom(): string | null;
   /** 起動した回の引数と環境変数 */
   launches(): { args: string[]; env: Record<string, string | undefined> }[];
-  /** AI の操作ツールの口を渡した設定 */
+  /** AI の操作ツールの接続先を渡した設定 */
   toolConfig(): unknown;
 }
 
@@ -224,7 +224,7 @@ export const PROVIDER_SCENARIOS: readonly { name: string; run(a: ProviderAdapter
     },
   },
   {
-    name: "鍵を載せない: AI の操作ツールの鍵はツールの口の設定でだけ渡し、起動の引数・環境変数に出さない",
+    name: "鍵を載せない: AI の操作ツールの鍵はツールの接続先の設定でだけ渡し、起動の引数・環境変数に出さない",
     async run(a) {
       const agent = a.make({ steps: [{ type: "text", text: "できました" }] });
       assert.equal((await start(agent, { tools: [chatToolEndpoint()] }).result).status, "completed");

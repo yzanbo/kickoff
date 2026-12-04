@@ -74,7 +74,7 @@ function stopResult(stop: StopReason, sessionId: string, state: { lastText: stri
 
 /**
  * 1 回の実行（initialize → session/new か続き（session/resume、なければ session/load）→ session/prompt → 終わりの理由）。
- * ACP には作業中に発言を足す口がないので、control.tell と断った理由は預かり、いまの指示が終わったら同じ実行の中で次の指示として送る
+ * ACP には作業中に発言を足すメソッドがないので、control.tell と断った理由は預かり、いまの指示が終わったら同じ実行の中で次の指示として送る
  */
 export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
   if (signal.aborted) return { status: "cancelled", sessionId: params.resumeSessionId };

@@ -35,7 +35,7 @@ export function usePaletteNotes(enabled: boolean): readonly PaletteItem[] {
 const NONE: readonly PaletteItem[] = [];
 
 /**
- * ⌘K の行（押したときの開き方: AI の open_note・ノートのリンクと同じ口 showNote。ふつうはそのプロジェクトのツールパネルのノート、
+ * ⌘K の行（押したときの開き方: AI の open_note・ノートのリンクと同じ関数 showNote。ふつうはそのプロジェクトのツールパネルのノート、
  * 見えないプロジェクト（共通のノート）はいま見ているプロジェクトのツールパネル、全ノートの画面を見ていればその中。AI に見せないノートはその置き場として開く）
  */
 function itemOf(row: PaletteNoteRow, label: PaletteItem["label"]): PaletteItem {

@@ -23,7 +23,7 @@ export const FileTabsContext = createContext<FileTabsEnv | null>(null);
 /**
  * ファイル・検索・変更のタブの右の、ファイルのタブの中身: エクスプローラー・検索の行から開いたファイルは中身（FileView。開いたらすぐ書け、変更は行の横の色の帯で見せる）、
  * 変更の一覧から開いたファイル・差分の「編集」から開いたファイルは差分を見ながら編集する中身（VS Code と同じ。changeSelection）、
- * 読むだけの差分にするもの（消したファイル・まだステージしていない変更もあるステージ済みの差分）は差分（Git の口の DiffTab）。
+ * 読むだけの差分にするもの（消したファイル・まだステージしていない変更もあるステージ済みの差分）は差分（Git の拡張点の DiffTab）。
  * 差分がもうなければ（コミットした・元に戻した）、いまの中身を出す。⌘F は、開いているファイルの中を探す（編集の部品は Monaco の検索、差分・読むだけの表は右上の検索の欄。usePageFind）
  */
 export function ProjectFileTab({ tab, panelKey }: { tab: FileTab; panelKey: string }) {

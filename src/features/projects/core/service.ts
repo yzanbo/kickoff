@@ -1,4 +1,4 @@
-// プロジェクトの手順（作成・取り込み・点検・設定の変更・フォルダの変更・git の管理を始める・並び順・ゴミ箱へ入れる）。HTTP を知らない（受け口は routes.ts）
+// プロジェクトの手順（作成・取り込み・点検・設定の変更・フォルダの変更・git の管理を始める・並び順・ゴミ箱へ入れる）。HTTP を知らない（ルートは routes.ts）
 import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -16,7 +16,7 @@ import { requireIconPatchUsable } from "./icon";
 import { trashedProjectAt, trashProject } from "./trash";
 import { createWorkspace, initGitRepo, inspectWorkspace, prepareImportedWorkspace, toFolderName } from "./workspace";
 
-/** 上の機能が登録した口（core/index.ts の ProjectsApi の登録を束ねたもの） */
+/** 上の機能が登録した関数（core/index.ts の ProjectsApi の登録を束ねたもの） */
 export interface ProjectHooks {
   /** 作業中のチャットがあるか（chat が登録） */
   isBusy(projectId: number): boolean;
@@ -58,7 +58,7 @@ function requireNoBusyChat(ctx: ProjectsCtx, projectId: number, refusal: string)
 }
 
 /**
- * Kickoff が用意したプロジェクト（共通。ノートのフォルダと作業場所は持ち主の機能が店で直に変える）は、利用者の操作の口から変えさせない
+ * Kickoff が用意したプロジェクト（共通。ノートのフォルダと作業場所は持ち主の機能が店で直に変える）は、利用者の操作の関数から変えさせない
  * （名前・フォルダ・アーカイブ・並び・ゴミ箱を変えると、持ち主の機能が見失う。共通は 1 つだけで、しまうと戻す手段もない）
  */
 function requireUserProject(project: Project, refusal: string) {
@@ -177,7 +177,7 @@ export async function changeProjectFolder(ctx: ProjectsCtx, project: Project, in
 }
 
 /**
- * Kickoff が用意したプロジェクト（共通）のフォルダ（本体とノートのフォルダ）を変える（持ち主の機能だけが呼ぶ。利用者の口は changeProjectFolder で、共通は断る）。
+ * Kickoff が用意したプロジェクト（共通）のフォルダ（本体とノートのフォルダ）を変える（持ち主の機能だけが呼ぶ。利用者が使う関数は changeProjectFolder で、共通は断る）。
  * 作業中のチャットがあれば 409。本体が変わればチャットは changeProjectFolder と同じく、作業場所を付け替え、区切りを置いて会話を新しいセッションに写す
  * （ノートのフォルダだけなら作業場所は変わらないので、区切りを置かない）
  */

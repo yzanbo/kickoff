@@ -49,7 +49,7 @@ export function turnResult(turn: Turn, threadId: string, usage: ThreadTokenUsage
 }
 
 /**
- * 1 回の実行（ProviderTurnParams → フックの口を開く → app-server の thread/start か thread/resume（フックを信頼した覚えごと）→ フックが有効かの確かめ
+ * 1 回の実行（ProviderTurnParams → フックの HTTP サーバーを開く → app-server の thread/start か thread/resume（フックを信頼した覚えごと）→ フックが有効かの確かめ
  * → turn/start → turn/completed）。作業中に足す発言は turn/steer（control.tell）、止めるのは turn/interrupt。チャット欄の /compact は thread/compact/start
  */
 export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
@@ -157,7 +157,7 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
   };
   let stopper: Stopper | null = null;
   try {
-    // 守りを当てる PreToolUse のフックの口（hooks.ts）。URL と鍵は app-server の環境で渡す
+    // 守りを当てる PreToolUse のフックの HTTP サーバー（hooks.ts）。URL と鍵は app-server の環境で渡す
     hook = await startHookServer(createPreToolUseHandler({ params, cb, approvedWrites }));
     const { args, env } = appServerLaunch(deps.baseEnv, params, hook);
     rpc = await openSession({

@@ -33,7 +33,7 @@ test("githubRepoUrl・githubListUrl: リポジトリのページと、いまの�
   assert.equal(githubListUrl("github.com", "o/r", pr), `https://github.com/o/r/pulls?q=${encodeURIComponent('is:pr is:merged label:"bug fix" sort:updated-desc login')}`);
 });
 
-test("githubImageSource: 連携先のリポジトリのファイルの画像だけコアの口から読む", () => {
+test("githubImageSource: 連携先のリポジトリのファイルの画像だけコアのルートから読む", () => {
   const place = { host: "github.com", repo: "o/r", projectId: 3, url: "https://github.com/o/r/issues/5" };
   const raw = "https://github.com/O/r/raw/main/a.png";
   assert.equal(githubImageSource(place, raw), `/api/projects/3/github/image?url=${encodeURIComponent(raw)}`);

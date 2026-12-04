@@ -18,7 +18,7 @@ const SQL_MAX = 20_000;
 
 /**
  * DB クライアントの SQL の履歴（db_query_history の表）。接続ごとに新しい DB_HISTORY_MAX 件だけ残し、足すたびに古いものを消す。
- * 知らせは出さない（画面は SQL のタブの履歴を開いたときに読む）。チャットの名前は titlesOf（chat の口）で添える
+ * 知らせは出さない（画面は SQL のタブの履歴を開いたときに読む）。チャットの名前は titlesOf（chat の API）で添える
  */
 export function createDbQueryHistoryStore(db: DatabaseSync, titlesOf: (ids: readonly number[]) => Map<number, string>) {
   const rows = dbQueryHistoryTable.on(db);

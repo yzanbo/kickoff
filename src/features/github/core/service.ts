@@ -42,7 +42,7 @@ interface CachedPage {
 interface GitHubServiceOptions {
   /** 連携先（テストでは差し替える） */
   resolveTarget?: (repo: string, chosen: string | null) => Promise<GitHubTarget | null>;
-  /** GitHub に聞く口（repo = 失敗の文に使う連携先・host = そのホスト。テストでは差し替える。全 GitHub の「自分に関わるもの」も使う） */
+  /** GitHub に聞く関数（repo = 失敗の文に使う連携先・host = そのホスト。テストでは差し替える。全 GitHub の「自分に関わるもの」も使う） */
   api?: (repo: string | null, host: string) => GitHubApi;
   /** GitHub の remote の一覧（テストでは差し替える） */
   remotes?: (repo: string) => Promise<GitHubRemote[]>;
@@ -63,7 +63,7 @@ export class GitHubService {
   /** remoteGit は PR のブランチを取ってくる git（Kernel.workplace.git。CI の画面の「（ブランチ名）で直す」も使う） */
   constructor(private readonly opts: GitHubServiceOptions, readonly remoteGit: RemoteGit) {}
 
-  /** プロジェクトのワークツリーを作る口（CI の画面の「（ブランチ名）で直す」も同じ） */
+  /** プロジェクトのワークツリーを作る関数（CI の画面の「（ブランチ名）で直す」も同じ） */
   worktreeCreator(project: Project): (branch: string) => Promise<GitWorktree | undefined> {
     return async (branch) => (await this.opts.createWorktree(project, branch)).worktree;
   }

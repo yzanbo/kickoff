@@ -10,7 +10,7 @@ test("⌘K のノートの行: AI に見せないノートも出し、印（右�
   const rows = paletteNoteRows(
     [
       { projectId: 1, area: "notes", entries: [entry("鍵"), entry("鍵/銀行.md"), entry("画像.png")] },
-      { projectId: 1, area: "ai_hidden", entries: [entry("鍵", true), entry("鍵/銀行.md"), entry("口座.html")] },
+      { projectId: 1, area: "ai_hidden", entries: [entry("鍵", true), entry("鍵/銀行.md"), entry("アカウント.html")] },
       { projectId: 2, area: "ai_hidden", entries: [entry("合言葉.md")] },
     ],
     owner,
@@ -20,7 +20,7 @@ test("⌘K のノートの行: AI に見せないノートも出し、印（右�
     [
       ["note-1-鍵/銀行.md", "銀行.md", "鍵/銀行.md", "鍵 · kickoff", "notes"],
       ["note-ai_hidden-1-鍵/銀行.md", "銀行.md", "鍵/銀行.md", "AI に見せないノート · 鍵 · kickoff", "ai_hidden"],
-      ["note-ai_hidden-1-口座.html", "口座.html", "口座.html", "AI に見せないノート · kickoff", "ai_hidden"],
+      ["note-ai_hidden-1-アカウント.html", "アカウント.html", "アカウント.html", "AI に見せないノート · kickoff", "ai_hidden"],
       ["note-ai_hidden-2-合言葉.md", "合言葉.md", "合言葉.md", "AI に見せないノート · 共通のノート", "ai_hidden"],
     ],
   );

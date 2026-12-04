@@ -1,4 +1,4 @@
-// GitHub の画面が GitHub に聞く口（gh api。gh を動かすのは gh.ts。プロジェクトで選んだアカウントのトークンは account.ts の runAsGitHubAccount の中で渡る）。
+// GitHub の画面が GitHub に聞く関数（gh api。gh を動かすのは gh.ts。プロジェクトで選んだアカウントのトークンは account.ts の runAsGitHubAccount の中で渡る）。
 // 失敗は gh.ts の ghFailureMessage で分かる文にする。
 // 書き込みは JSON の本文を一時ファイルから --input で渡し、GitHub が断った理由（保護ルールなど）をそのまま文にする
 import crypto from "node:crypto";
@@ -19,7 +19,7 @@ export interface RestResponse {
   body: unknown;
 }
 
-/** GitHub に聞く口（テストでは差し替える） */
+/** GitHub に聞く関数（テストでは差し替える） */
 export interface GitHubApi {
   graphql<T>(query: string, vars: GraphqlVars): Promise<T>;
   /** etag を渡すと、変わっていなければ 304（使用量に数えられない） */
@@ -94,7 +94,7 @@ export function parseIncludeOutput(out: string): RestResponse {
   return { status, etag, body };
 }
 
-/** gh で GitHub に聞く口（repo は失敗の文に使う連携先。host は聞く先のホスト） */
+/** gh で GitHub に聞く関数（repo は失敗の文に使う連携先。host は聞く先のホスト） */
 export function ghApi(repo: string | null, host: string = GITHUB_DEFAULT_HOST): GitHubApi {
   return {
     async graphql<T>(query: string, vars: GraphqlVars): Promise<T> {

@@ -8,7 +8,7 @@ import { ERROR_LABELS, FAST_MODE_REASONS } from "./labels";
 import { confirmedClaudeMissingResume } from "./missingResume";
 import { replyText } from "./preCompact";
 
-/** 再試行の知らせ（口の retry の引数） */
+/** 再試行の知らせ（ProviderCallbacks の retry の引数） */
 type RetryNote = Parameters<NonNullable<ProviderCallbacks["retry"]>>[0];
 
 /** 1 件のメッセージで分かったこと（そのメッセージで変わったものだけ） */
