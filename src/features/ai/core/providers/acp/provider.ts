@@ -15,6 +15,8 @@ import type { ContentBlock, RequestPermissionRequest, SessionNotification, Sessi
 import { authRequired, openAgent, runAcpTurn, type AcpAgentSpec, type AgentLaunch } from "./turn";
 import { SANDBOX_EXEC, seatbeltArgs, seatbeltPolicy, seatbeltProfile, type SeatbeltPolicy } from "./sandbox";
 import { cliVersion } from "@/features/ai/core/providers/shared/process";
+import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
+import { parseCliVersion, type UpdatableCli } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 
@@ -28,6 +30,8 @@ export interface AcpProviderOpts {
   authFor?: () => Promise<ProviderAuth>;
   /** 砂場で包むときの sandbox-exec（null = 起こせない。省けば OS のもの。テストの偽物の起動では、あるものとして引数だけ作る） */
   sandboxExec?: string | null;
+  /** 入れた CLI の新しい版の確かめ（テストは差し替える。省けば spec.updates の CLI だけ、入れ方の聞く先に 1 日 1 回聞く） */
+  updates?: CliUpdateCheck;
 }
 
 /** CLI ごとに決めるもの（ACP の決まりのほか） */
@@ -43,6 +47,8 @@ export interface AcpProviderSpec extends AcpAgentSpec {
    * 包むのは実行に砂場の一覧（params.sandbox）があり、チャットで砂場なしを選んでいないときだけ
    */
   sandboxOwnDirs?(): string[];
+  /** 新しい版を知らせる CLI（@shared/ai/cliUpdates の名前。設定の「接続」に最新の版と上げるコマンドを出す。省けば知らせない） */
+  updates?: UpdatableCli;
 }
 
 /** 砂場で包む CLI なのに砂場を起こせないときの理由（砂場なしでは流さない） */
@@ -65,6 +71,7 @@ export class AcpProvider implements AgentProvider {
   private readonly baseEnv: Record<string, string | undefined>;
   /** サブスクのログインの様子の覚え（Kickoff から始めるログインがない CLI は null = いつもログイン済み） */
   private readonly loginState: AcpLoginState | null;
+  private readonly updates: CliUpdateCheck | null;
   readonly login?: () => Promise<ProviderLogin>;
 
   constructor(
@@ -79,6 +86,7 @@ export class AcpProvider implements AgentProvider {
     this.sandboxExec = opts.sandboxExec !== undefined ? opts.sandboxExec : fake ? SANDBOX_EXEC : findExecutable([path.basename(SANDBOX_EXEC)], [path.dirname(SANDBOX_EXEC)]);
     this.baseEnv = opts.env ?? process.env;
     this.loginState = spec.login ? new AcpLoginState(() => probeAcpLogin(this.authDeps())) : null;
+    this.updates = opts.updates ?? (spec.updates ? new CliUpdateCheck(spec.updates) : null);
     if (spec.login) {
       this.login = async () => {
         const login = await startAcpLogin(this.authDeps());
@@ -124,9 +132,13 @@ export class AcpProvider implements AgentProvider {
     const base = { id: this.id, label: this.label, implemented: true };
     if (!this.executable) return { ...base, installed: false, logged_in: false, detail: this.spec.installHint };
     const version = this.opts.spawn ? null : await cliVersion(this.executable);
-    const installed = { ...base, installed: true, version };
-    if (!this.loginState || !this.spec.login) return { ...installed, logged_in: true, detail: this.spec.statusDetail };
-    const known = await this.loginState.current();
+    // 新しい版は、ログインの様子と並べて聞く（聞けなくても状態は出す）
+    const [update, known] = await Promise.all([
+      this.updates && version ? this.updates.of(this.executable, parseCliVersion(version)).catch(() => null) : null,
+      this.loginState?.current() ?? null,
+    ]);
+    const installed = { ...base, installed: true, version, ...(this.updates ? { update } : {}) };
+    if (!known || !this.spec.login) return { ...installed, logged_in: true, detail: this.spec.statusDetail };
     if ("error" in known) return { ...installed, logged_in: false, detail: `ログイン状態を取得できませんでした: ${known.error}` };
     if (!known.loggedIn) return { ...installed, logged_in: false, detail: this.spec.login.notLoggedIn };
     return { ...installed, logged_in: true, detail: `${this.spec.statusDetail}${known.plan ? `（${known.plan}）` : ""}` };

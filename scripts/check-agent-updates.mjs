@@ -1,6 +1,7 @@
 // AI の CLI に新しい版が出ていないかを確かめる（開発のチャットと、製品版の入れ替えの最後に知らせる）。
 //   Claude Code … Kickoff に同梱（Claude Agent SDK の package.json の claudeCodeVersion）。上げるのは package.json の SDK
 //   Codex       … 利用者が入れた codex（Homebrew の cask か npm。最新の版は入れ方ごとに聞く。共有の決まりは src/shared/ai/cliUpdates.ts）
+//   agy         … Gemini の Antigravity CLI。Kickoff で確かめた版（gemini/provider.ts の TESTED_VERSION）より新しい版が Homebrew の cask に出たら知らせる
 //   node scripts/check-agent-updates.mjs --hook  … このリポジトリの .claude/settings.json の SessionStart から呼ぶ。
 //                                                  新しい版があれば、エージェントへの文脈（additionalContext）を出す（同じ版は 1 日 1 回まで）
 //   node scripts/check-agent-updates.mjs         … 新しい版があれば 1 行ずつ出す（npm run install-app の最後にも呼ぶ）
@@ -11,9 +12,11 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CODEX_INSTALL_SOURCE_LABELS, CODEX_LATEST_URLS, CODEX_UPDATE_COMMANDS, codexInstallSource, codexLatestOf, compareVersions, parseCodexVersion } from "../src/shared/ai/cliUpdates.ts";
+import { CLI_INSTALLS, cliInstallOf, cliLatestOf, compareVersions, parseCliVersion } from "../src/shared/ai/cliUpdates.ts";
 
 const SDK = "@anthropic-ai/claude-agent-sdk";
+/** agy の確かめた版を書いたファイル（リポジトリからの場所。TESTED_VERSION の行を読む） */
+const AGY_TESTED_FILE = path.join("src", "features", "ai", "core", "providers", "gemini", "provider.ts");
 const CLAUDE_LATEST_URL = `https://registry.npmjs.org/${SDK}/latest`;
 const FETCH_TIMEOUT_MS = 3000;
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -47,6 +50,13 @@ export function hookContext(agent, local, latest, command = null, source = null)
       "返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは package.json の @anthropic-ai/claude-agent-sdk を上げる）。"
     );
   }
+  if (agent === "agy") {
+    return (
+      `Gemini の Antigravity CLI（agy）に、Kickoff で確かめた版より新しい版が出ています（確かめた ${local} → 最新 ${latest}）。` +
+      `返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは \`${command}\` を前後に何も付けずに単独で流す。` +
+      `上げたら開発版で Gemini のチャットを 1 回動かし、ACP のやり取りが変わっていないか確かめてから ${AGY_TESTED_FILE} の TESTED_VERSION を直す）。`
+    );
+  }
   return (
     `Codex に新しい版が出ています（いま ${local} → 最新 ${latest}。${source}）。` +
     `返答の最初に利用者へ短く知らせ、上げるかは利用者に任せてください（上げるときは \`${command}\` を前後に何も付けずに単独で流す。` +
@@ -62,6 +72,7 @@ export function hookOutput(contexts) {
 /** ターミナルに出す 1 行 */
 export function noticeLine(agent, local, latest, command = null) {
   if (agent === "claude") return `Claude Code ${latest} が出ています（Kickoff はいま ${local}）。上げるときは、kickoff のチャットで「Claude Code を上げて」と頼んでください`;
+  if (agent === "agy") return `Antigravity CLI（agy）${latest} が出ています（Kickoff で確かめたのは ${local}）。上げるときは、ターミナルで ${command} を流してください`;
   return `Codex ${latest} が出ています（いま ${local}）。上げるときは、ターミナルで ${command} を流してください`;
 }
 
@@ -82,14 +93,32 @@ function findNodeModules(start) {
   return null;
 }
 
-/** codex の実行ファイル（PATH の順 → Homebrew → /usr/local/bin → ~/.local/bin。コアの findExecutable と同じ順） */
-function findCodex() {
+/** CLI の実行ファイル（PATH の順 → Homebrew → /usr/local/bin → ~/.local/bin。コアの findExecutable と同じ順） */
+function findCli(name) {
   const dirs = [...(process.env.PATH ?? "").split(path.delimiter), "/opt/homebrew/bin", "/usr/local/bin", path.join(os.homedir(), ".local", "bin")];
   for (const dir of dirs) {
-    const file = dir && path.join(dir, "codex");
+    const file = dir && path.join(dir, name);
     if (file && existsSync(file)) return file;
   }
   return null;
+}
+
+/** リンクを解いた実体のパス（解けなければそのまま） */
+function realPathOf(file) {
+  try {
+    return realpathSync(file);
+  } catch {
+    return file;
+  }
+}
+
+/** Kickoff で確かめた agy の版（gemini/provider.ts の TESTED_VERSION の行。読めなければ null） */
+export function readAgyTestedVersion(root) {
+  try {
+    return readFileSync(path.join(root, AGY_TESTED_FILE), "utf8").match(/export const TESTED_VERSION = "(\d+\.\d+\.\d+)"/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function readJson(file) {
@@ -145,34 +174,45 @@ async function claudeNotice(nodeModules, now) {
 
 async function codexNotice(nodeModules, now, codexPath) {
   if (!codexPath) return null;
-  let real = codexPath;
-  try {
-    real = realpathSync(codexPath);
-  } catch {
-    // リンクを解けなければそのまま見る
-  }
-  const source = codexInstallSource(real);
-  if (!source) return null;
+  const install = cliInstallOf("codex", realPathOf(codexPath));
+  if (!install?.latestUrl) return null;
   let local = null;
   try {
-    local = parseCodexVersion(execFileSync(codexPath, ["--version"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }));
+    local = parseCliVersion(execFileSync(codexPath, ["--version"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }));
   } catch {
     return null;
   }
   if (!local) return null;
   const cacheFile = path.join(nodeModules, ".cache", "kickoff", "codex-update.json");
-  const cache = await latestWithCache(cacheFile, now, source, async () => codexLatestOf(await fetchJson(CODEX_LATEST_URLS[source])));
-  return { agent: "codex", local, latest: cache.latest, command: CODEX_UPDATE_COMMANDS[source], source: CODEX_INSTALL_SOURCE_LABELS[source], cache, cacheFile };
+  const latestUrl = install.latestUrl;
+  const cache = await latestWithCache(cacheFile, now, install.id, async () => cliLatestOf(await fetchJson(latestUrl)));
+  return { agent: "codex", local, latest: cache.latest, command: install.command, source: install.label, cache, cacheFile };
+}
+
+/**
+ * agy は手元に入れた版でなく、Kickoff で確かめた版（TESTED_VERSION）と比べる（新しい agy の ACP のやり取りを確かめ直す合図）。
+ * 最新の版は Homebrew の cask に聞く（ほかに聞く先がない）。上げるコマンドは手元の入れ方に合わせる（見つからなければ Homebrew）
+ */
+async function agyNotice(nodeModules, now, agyPath, tested) {
+  if (!tested) return null;
+  const brew = CLI_INSTALLS.agy.find((install) => install.latestUrl !== null);
+  if (!brew?.latestUrl) return null;
+  const latestUrl = brew.latestUrl;
+  const command = (agyPath && cliInstallOf("agy", realPathOf(agyPath))?.command) || brew.command;
+  const cacheFile = path.join(nodeModules, ".cache", "kickoff", "agy-update.json");
+  const cache = await latestWithCache(cacheFile, now, null, async () => cliLatestOf(await fetchJson(latestUrl)));
+  return { agent: "agy", local: tested, latest: cache.latest, command, source: brew.label, cache, cacheFile };
 }
 
 /**
  * 新しい版を確かめ、知らせる文（フックなら JSON、そうでなければ 1 行ずつつないだ文）を返す。知らせることがなければ null
- * @param {{ hook?: boolean, start?: string, now?: number, codexPath?: string | null }} [options]
+ * @param {{ hook?: boolean, start?: string, now?: number, codexPath?: string | null, agyPath?: string | null, agyTested?: string | null }} [options]
  */
-export async function checkAgentUpdates({ hook = false, start = path.join(import.meta.dirname, ".."), now = Date.now(), codexPath = findCodex() } = {}) {
+export async function checkAgentUpdates({ hook = false, start = path.join(import.meta.dirname, ".."), now = Date.now(), codexPath = findCli("codex"), agyPath = findCli("agy"), agyTested = readAgyTestedVersion(start) } = {}) {
   const nodeModules = findNodeModules(start);
   if (!nodeModules) return null;
-  const found = (await Promise.all([claudeNotice(nodeModules, now).catch(() => null), codexNotice(nodeModules, now, codexPath).catch(() => null)])).filter(Boolean);
+  const notices = [claudeNotice(nodeModules, now), codexNotice(nodeModules, now, codexPath), agyNotice(nodeModules, now, agyPath, agyTested)];
+  const found = (await Promise.all(notices.map((n) => n.catch(() => null)))).filter(Boolean);
   const due = found.filter((n) => shouldNotify({ local: n.local, latest: n.latest, notified: n.cache.notified, now, hook }));
   if (due.length === 0) return null;
   if (!hook) return due.map((n) => noticeLine(n.agent, n.local, n.latest, n.command)).join("\n");

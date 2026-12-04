@@ -75,6 +75,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   // ログインと確かめは --process-per-session を付けない（会話のための働き手を起こさずに、1 つのプロセスで答えさせる）
   login: { methodId: "oauth-personal", args: ["acp"], notLoggedIn: GEMINI_NOT_LOGGED_IN, planOf: agyPlanOf },
   sandboxOwnDirs: agyOwnDirs,
+  updates: "agy",
   allowOnceOnly: true,
   steer: true,
   systemPromptMeta: agySystemPrompt,

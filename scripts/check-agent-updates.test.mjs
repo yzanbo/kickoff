@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, vi } from "vitest";
 import { tempDir } from "../src/foundation/core/testing/tempDir.ts";
-import { checkAgentUpdates, hookContext, hookOutput, needsFetch, shouldNotify } from "./check-agent-updates.mjs";
+import { checkAgentUpdates, hookContext, hookOutput, needsFetch, readAgyTestedVersion, shouldNotify } from "./check-agent-updates.mjs";
 
 const at = (s) => Date.parse(s);
 
@@ -73,4 +73,39 @@ test("Codex: 入れ方の聞く先に問い合わせ、新しい版があれば�
   // 同じ日の 2 回目のフックは黙る（ターミナルの 1 行は出す）
   assert.equal(await checkAgentUpdates({ hook: true, start: root, now: now + 60_000, codexPath: codex }), null);
   assert.match(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: codex }), /Codex 0\.170\.0 が出ています（いま 0\.169\.0）/);
+});
+
+test("agy: Kickoff で確かめた版（TESTED_VERSION）より新しい版が Homebrew の cask に出たら、手元の入れ方の上げ方で知らせる", async () => {
+  const root = tempDir();
+  const sdk = path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk");
+  mkdirSync(sdk, { recursive: true });
+  writeFileSync(path.join(sdk, "package.json"), JSON.stringify({ claudeCodeVersion: "2.1.326" }));
+  const agy = path.join(root, "Caskroom", "antigravity-cli", "1.5.24,1", ".homebrew-command-wrappers", "agy");
+  mkdirSync(path.dirname(agy), { recursive: true });
+  writeFileSync(agy, "");
+  const asked = [];
+  vi.stubGlobal("fetch", async (url) => {
+    asked.push(String(url));
+    const body = String(url).includes("antigravity-cli") ? { version: "1.5.25,5270640559783936" } : { claudeCodeVersion: "2.1.326" };
+    return new Response(JSON.stringify(body), { status: 200 });
+  });
+  const now = at("2026-12-05T03:00:00Z");
+  const out = await checkAgentUpdates({ hook: true, start: root, now, codexPath: null, agyPath: agy, agyTested: "1.5.24" });
+  assert.ok(out);
+  const context = JSON.parse(out).hookSpecificOutput.additionalContext;
+  assert.match(context, /agy）に、Kickoff で確かめた版より新しい版.*確かめた 1\.5\.24 → 最新 1\.5\.25.*brew upgrade --cask antigravity-cli.*TESTED_VERSION を直す/);
+  assert.ok(asked.includes("https://formulae.brew.sh/api/cask/antigravity-cli.json"));
+  // 確かめた版が最新なら黙る。ターミナルの 1 行は確かめた版と比べる
+  assert.equal(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: null, agyPath: agy, agyTested: "1.5.25" }), null);
+  assert.match(await checkAgentUpdates({ start: root, now: now + 60_000, codexPath: null, agyPath: null, agyTested: "1.5.24" }), /Antigravity CLI（agy）1\.5\.25 が出ています（Kickoff で確かめたのは 1\.5\.24）.*brew upgrade --cask antigravity-cli/);
+});
+
+test("agy の確かめた版は gemini/provider.ts の TESTED_VERSION の行から読む（読めなければ知らせない）", () => {
+  // 機能の中は入口からしか読めないので、宣言の行そのものと見比べる
+  const root = path.join(import.meta.dirname, "..");
+  const tested = readAgyTestedVersion(root);
+  assert.ok(tested);
+  const source = readFileSync(path.join(root, "src/features/ai/core/providers/gemini/provider.ts"), "utf8");
+  assert.ok(source.includes(`export const TESTED_VERSION = "${tested}";`));
+  assert.equal(readAgyTestedVersion(tempDir()), null);
 });

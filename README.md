@@ -78,7 +78,7 @@ node scripts/ui-snapshot.mjs take <名前>   # 画面の DOM とスタイルを�
 - `npm run publish`: 配る（`release-notes/<版>.md` が要る。dmg と zip を Releases へ、版の一覧を Pages へ置く）。
 - データを引き継がない版へ上げるときは、先に保存先の `Kickoff` を `Kickoff.old` に退避する（知らない版の DB は開かない）。
 
-`.claude/settings.json` の SessionStart フックは、同梱の Claude Code の新しい版を知らせる（`scripts/check-agent-updates.mjs`）。
+`.claude/settings.json` の SessionStart フックは、Claude Code・Codex・agy の新しい版を知らせる（`scripts/check-agent-updates.mjs`）。
 
 | 環境変数 | 説明 |
 |---|---|
