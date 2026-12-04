@@ -1,4 +1,4 @@
-// 編集の部品（Monaco）で選んだ行を、右の欄・別ウィンドウの「チャットに追加」（SelectionAttach の pickedInCode）と右クリック（useCodeQuoteMenu）から読む口。
+// 編集の部品（Monaco）で選んだ行を、右の欄・別ウィンドウの「チャットに追加」（SelectionAttach の pickedInCode）と右クリック（useCodeQuoteMenu）から読む関数。
 // Monaco の選択はページの選択（window.getSelection）にならないので、編集の部品が自分の入れ物（`[data-quote-path]` の要素）に読み方を置く
 
 /** 編集の部品で選んでいる所 */

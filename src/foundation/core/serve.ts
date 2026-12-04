@@ -1,4 +1,4 @@
-// 組み立てた機能を HTTP で出す: 受け口を登録し（http/app.ts）、待ち受けを始めて機能の start を呼ぶ。止めるときは決まった順に止める
+// 組み立てた機能を HTTP で出す: ルートを登録し（http/app.ts）、待ち受けを始めて機能の start を呼ぶ。止めるときは決まった順に止める
 import type { Hono } from "hono";
 import type { AssembledCore, CoreFeature } from "./feature";
 import { closeKernel, type Kernel } from "./kernel";
@@ -43,7 +43,7 @@ export async function serveCore(k: Kernel, assembled: AssembledCore, opts: { lis
   };
 }
 
-/** テスト用: 待ち受けずに Hono のアプリと登録した受け口だけ作る（start() は呼ばない） */
+/** テスト用: 待ち受けずに Hono のアプリと登録したルートだけ作る（start() は呼ばない） */
 export function appOf(k: Pick<Kernel, "bus" | "clock" | "paths" | "workplace">, assembled: AssembledCore, opts: { token: string; browserLogin?: BrowserLogin }): HttpApp {
   return createHttpApp(k, assembled, { token: opts.token, browserLogin: opts.browserLogin ?? new BrowserLogin(k.clock) });
 }

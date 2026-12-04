@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 
 /**
- * 部品が持つ操作を、コマンドの run から呼ぶ口（サイドバーの開閉の外の、部品の中の状態を使う操作: 戻る・進む・欄の開閉・選ぶのをやめる など）。
+ * 部品が持つ操作を、コマンドの run から呼ぶ登録先（サイドバーの開閉の外の、部品の中の状態を使う操作: 戻る・進む・欄の開閉・選ぶのをやめる など）。
  * 部品が出ている間だけ受け、出ている部品すべてを呼ぶ（サイドバーとボードの選択のように 2 つ出ていることがある）
  */
 export interface CommandHandler<A extends unknown[]> {

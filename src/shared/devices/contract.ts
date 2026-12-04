@@ -1,5 +1,5 @@
-// スマホ連携の取り決め（受け口は src/features/devices/core/routes/devices.ts）。まだトークンを持たない端末の口（/pairing/…）は認証の外、
-// 端末が自分を読む・プッシュの宛先を登録する口は端末に開き、ペアリング・端末の一覧・Tailscale はこの Mac の画面だけ
+// スマホ連携の取り決め（ルートは src/features/devices/core/routes/devices.ts）。まだトークンを持たない端末のルート（/pairing/…）は認証の外、
+// 端末が自分を読む・プッシュの宛先を登録するルートは端末に開き、ペアリング・端末の一覧・Tailscale はこの Mac の画面だけ
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TailscaleStatus } from "./tailscale";
 import type { Device, DevicePushBody, DeviceUpdateBody, PairingApproveBody, PairingClaimBody, PairingClaimResult, PairingPollBody, PairingPollResult, PairingState } from "./types";

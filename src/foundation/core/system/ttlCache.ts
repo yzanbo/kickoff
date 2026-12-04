@@ -4,7 +4,7 @@ export interface TtlCacheOptions {
   ms: number;
   /** 覚える数の上限（超えたら古い順に捨てる。省けば限りなし） */
   max?: number;
-  /** テストで時計を差し替える口 */
+  /** テストで時計を差し替える引数 */
   clock?: Pick<Clock, "now">;
 }
 

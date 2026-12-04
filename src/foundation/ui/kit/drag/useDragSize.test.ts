@@ -21,7 +21,7 @@ test("draggedSize: min〜max に収め、丸める。max が min より小さけ
   assert.equal(draggedSize(300, 10, { edge: "end", min: 200, max: 150 }), 200);
 });
 
-/** つまみの代わり（ポインターを捕まえる口だけを持つ） */
+/** つまみの代わり（ポインターを捕まえる関数だけを持つ） */
 function fakeHandle() {
   const target = new EventTarget() as EventTarget & { setPointerCapture(id: number): void };
   target.setPointerCapture = () => {};

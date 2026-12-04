@@ -19,7 +19,7 @@ interface ToolAnnotations {
   readOnlyHint?: boolean;
 }
 
-/** MCP の口に出す 1 つのツール（AiToolDef を 1 回の作業の文脈につないだもの） */
+/** MCP のルートに出す 1 つのツール（AiToolDef を 1 回の作業の文脈につないだもの） */
 export interface ToolDef {
   name: string;
   description: string;

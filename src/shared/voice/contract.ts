@@ -1,4 +1,4 @@
-// 音声入力の取り決め（受け口は src/features/voice/core/routes/voice.ts）。どれも端末には開かない
+// 音声入力の取り決め（ルートは src/features/voice/core/routes/voice.ts）。どれも端末には開かない
 import { blob, form, route, type Contract } from "@shared/foundation/contract";
 import type { OpenAiKeyBody, SecretSaved, SpeechBody, Transcription, VoiceStatus } from "./types";
 

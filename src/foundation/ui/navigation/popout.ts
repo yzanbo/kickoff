@@ -222,7 +222,7 @@ export async function openPopout(route: PopoutRoute, title: string, at: { x: num
 /** 種類の項目（なければ undefined） */
 export const popoutKindOf = <K extends PopoutKindId>(kind: K): PopoutKind<K> | undefined => popoutKinds.items().find((k) => k.kind === kind) as PopoutKind<K> | undefined;
 
-/** メインのウィンドウ: 別ウィンドウの中身を元の欄で開き直す（種類の dock。メインのウィンドウの知らせの受け口が呼び、済んだら docked を送る） */
+/** メインのウィンドウ: 別ウィンドウの中身を元の欄で開き直す（種類の dock。メインのウィンドウの知らせの受け手が呼び、済んだら docked を送る） */
 export async function dockPopout(route: PopoutRoute): Promise<void> {
   const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
   await kind?.dock?.(route as never);

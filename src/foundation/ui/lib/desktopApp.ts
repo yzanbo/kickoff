@@ -1,4 +1,4 @@
-// この Mac のアプリの口のうち、機能が使う小さなもの（window.kickoff はブラウザ（スマホ・ほかのブラウザ）で開いた画面にはない）
+// この Mac のアプリの API のうち、機能が使う小さなもの（window.kickoff はブラウザ（スマホ・ほかのブラウザ）で開いた画面にはない）
 
 /** この Mac のアプリの中か */
 export const inDesktopApp = (): boolean => typeof window !== "undefined" && window.kickoff !== undefined;

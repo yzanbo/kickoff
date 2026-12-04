@@ -1,5 +1,5 @@
-// 受け口を Hono に登録する: 取り決めの受け口（implement.ts）は、パスの引数の引き当て・作業場所・本文とクエリの検証・応答の形を
-// ここでまとめて行う。まだ取り決めに乗せていない受け口（legacy）は、渡された関数がそのまま Hono に登録する
+// ルートを Hono に登録する: 取り決めのルート（implement.ts）は、パスの引数の引き当て・作業場所・本文とクエリの検証・応答の形を
+// ここでまとめて行う。まだ取り決めに乗せていないルート（legacy）は、渡された関数がそのまま Hono に登録する
 import type { Context, Hono, Next } from "hono";
 import { streamSSE } from "hono/streaming";
 import { upgradeWebSocket } from "@hono/node-server";
@@ -11,7 +11,7 @@ import type { ImplementedRoutes, MountEntry, Param, SseHandler, WsHandler } from
 import { jsonBody } from "./input";
 import { resolveWorkdir } from "@/foundation/core/workplace/worktrees";
 
-/** まだ取り決めに乗せていない受け口（Hono に直に登録する関数。access が public なら認証の外に登録する） */
+/** まだ取り決めに乗せていないルート（Hono に直に登録する関数。access が public なら認証の外に登録する） */
 export interface LegacyRoutes {
   readonly legacy: (app: Hono) => void;
   readonly access?: "public";
@@ -19,14 +19,14 @@ export interface LegacyRoutes {
 
 export type Mountable = LegacyRoutes | ImplementedRoutes;
 
-/** 登録の段: public = 認証の外の口・auth = 認証のあとの口 */
+/** 登録の段: public = 認証の外のルート・auth = 認証のあとのルート */
 type Phase = "public" | "auth";
 
 const isLegacy = (r: Mountable): r is LegacyRoutes => "legacy" in r;
 const inPhase = (access: string | undefined, phase: Phase) => (access === "public") === (phase === "public");
 
 /**
- * その段の受け口を登録する。まだ取り決めに乗せていない受け口を先に、取り決めの分をあとに登録する
+ * その段のルートを登録する。まだ取り決めに乗せていないルートを先に、取り決めの分をあとに登録する
  * （同じメソッドとパスが両方にあれば起動で投げる）。取り決めの分は、同じメソッドの中で決まった文字の段を引数の段より先に登録する
  */
 export function mount(app: Hono, routes: readonly Mountable[], phase: Phase): void {
@@ -35,7 +35,7 @@ export function mount(app: Hono, routes: readonly Mountable[], phase: Phase): vo
   for (const { entry, context } of sortBySegments(entries)) register(app, entry, context);
 }
 
-/** 取り決めに乗せた口の一覧（端末の判定と、全ルートの記録が読む） */
+/** 取り決めに乗せたルートの一覧（端末の判定と、全ルートの記録が読む） */
 export function routeTable(routes: readonly Mountable[]): { method: Method; path: string; kind: RouteKind; access: Access | null }[] {
   return routes.flatMap((r) => (isLegacy(r) ? [] : r.entries.map((e) => ({ ...splitKey(e.key), kind: e.spec.kind, access: e.spec.access ?? null }))));
 }
@@ -57,7 +57,7 @@ const shapeOf = (path: string) => path.replace(/:[^/]+/g, ":");
 
 function register(app: Hono, entry: MountEntry, context: Readonly<Record<string, Param<unknown>>>): void {
   const { method, path } = splitKey(entry.key);
-  if (app.routes.some((r) => r.method === method && shapeOf(r.path) === shapeOf(path))) throw new Error(`同じ受け口が 2 つあります: ${entry.key}`);
+  if (app.routes.some((r) => r.method === method && shapeOf(r.path) === shapeOf(path))) throw new Error(`同じルートが 2 つあります: ${entry.key}`);
   const segments = path.split("/");
   const names = segments.flatMap((s) => (s === "*" ? ["*"] : s.startsWith(":") ? [s.slice(1)] : []));
   for (const name of names) if (!context[name]) throw new Error(`パスの引数の文脈がありません: ${name}（${entry.key}）`);
@@ -69,7 +69,7 @@ function register(app: Hono, entry: MountEntry, context: Readonly<Record<string,
     const arounds: ((run: () => Promise<Response>) => Promise<Response>)[] = [];
     for (const name of names) {
       const param = context[name];
-      // * は URL の生のパスの残り（符号化したまま。解くのは受け口。Hono が解いたあとの形だと %2F を取り違える）
+      // * は URL の生のパスの残り（符号化したまま。解くのはルートの処理。Hono が解いたあとの形だと %2F を取り違える）
       const raw = name === "*" ? new URL(c.req.url).pathname.split("/").slice(segments.indexOf("*")).join("/") : c.req.param(name)!;
       const value = await param.parse(raw);
       ctx[name] = value;
@@ -97,7 +97,7 @@ function register(app: Hono, entry: MountEntry, context: Readonly<Record<string,
   });
 }
 
-/** 本文: json は JSON（空なら {}・読めなければ 400）を zod で、form は multipart をそのまま（中の検査は受け口） */
+/** 本文: json は JSON（空なら {}・読めなければ 400）を zod で、form は multipart をそのまま（中の検査はルートの処理） */
 async function bodyOf(c: Context, entry: MountEntry): Promise<unknown> {
   if (entry.spec.kind === "form") {
     const form = await c.req.parseBody({ all: true });
@@ -121,7 +121,7 @@ function queryOf(c: Context, schema: z.ZodType): Record<string, string | string[
 const isArray = (t: z.ZodType): boolean =>
   t instanceof z.ZodOptional || t instanceof z.ZodNullable || t instanceof z.ZodDefault ? isArray(t.unwrap() as z.ZodType) : t instanceof z.ZodArray;
 
-/** 受け口の戻り値を種類ごとの応答にする（失敗は投げるだけ。http/app.ts の onError がまとめる） */
+/** ルートの処理の戻り値を種類ごとの応答にする（失敗は投げるだけ。http/app.ts の onError がまとめる） */
 async function respond(c: Context, next: Next, spec: MountEntry["spec"], reply: unknown, also: boolean): Promise<Response> {
   switch (spec.kind) {
     case "blob":

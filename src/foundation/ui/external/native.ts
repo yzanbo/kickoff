@@ -1,4 +1,4 @@
-// アプリの外で開く口（window.kickoff.externalApps を触るのはここだけ。Mac のアプリでなければ開かない）
+// アプリの外で開く関数（window.kickoff.externalApps を触るのはここだけ。Mac のアプリでなければ開かない）
 import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "@shared/foundation/ipc";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 

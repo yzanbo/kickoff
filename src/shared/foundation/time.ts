@@ -1,6 +1,6 @@
-// 待ちの補助（決めた時間だけ待つ・決めた時間で打ち切る）と、ms 後の予約・時刻の口。メイン・コアの機能・画面で同じものを使う
+// 待ちの補助（決めた時間だけ待つ・決めた時間で打ち切る）と、ms 後の予約・時刻の API。メイン・コアの機能・画面で同じものを使う
 
-/** ms 後の予約（取り消す関数を返す）と時刻の口。時間に頼る create*(deps)・関数が受ける（テストは @shared/foundation/testing/fakeScheduler） */
+/** ms 後の予約（取り消す関数を返す）と時刻の API。時間に頼る create*(deps)・関数が受ける（テストは @shared/foundation/testing/fakeScheduler） */
 export interface Timers {
   timer(fn: () => void, ms: number): () => void;
   now(): number;

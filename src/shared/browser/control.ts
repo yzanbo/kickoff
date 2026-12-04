@@ -1,4 +1,4 @@
-// AI に操作させる埋め込みブラウザの口（コアは Electron に依存しないので、操作の中身はメインプロセスが渡す。
+// AI に操作させる埋め込みブラウザの API（コアは Electron に依存しないので、操作の中身はメインプロセスが渡す。
 // 単体のコア（npm run daemon）にはブラウザがないので、渡されなければ AI にブラウザのツールを出さない）
 import { methodNames } from "@shared/foundation/methodNames";
 

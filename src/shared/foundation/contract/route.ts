@@ -1,11 +1,11 @@
 // HTTP の取り決めの表の部品（純粋。zod を読まない）。機能は src/shared/<機能>/contract.ts に「"メソッド パス": route<本文, 応答>()」の表を書き、
-// コアは implement で受け口を、画面・スマホ・テストは createClient で呼び手を作る
+// コアは implement でルートの処理を、画面・スマホ・テストは createClient で呼び手を作る
 import type { types } from "./phantom";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 /**
  * json = JSON を受けて JSON / 204 を返す。form = multipart を受ける。blob = バイナリを返す。sse = 知らせの流れ。ws = WebSocket。
- * raw = 表に乗らない受け口（受け口が Response を返し、呼ぶ側は url だけ）
+ * raw = 表に乗らないルート（ルートの処理が Response を返し、呼ぶ側は url だけ）
  */
 export type RouteKind = "json" | "form" | "blob" | "sse" | "ws" | "raw";
 /** だれに開くか（省けば「この Mac だけ」）。public = 認証の外。device = 端末（見るだけの端末は GET だけ）。deviceRead = 見るだけの端末も使える（GET 以外でも） */
@@ -15,12 +15,12 @@ type SuccessStatus = 200 | 201 | 202 | 204;
 export interface RouteSpec<B = never, R = unknown, Q = never, K extends RouteKind = RouteKind> {
   readonly kind: K;
   readonly status: SuccessStatus;
-  /** 成功の状態コードがもう 1 つある（受け口が undefined を返したか useAlsoStatus を呼んだときの状態コード。undefined を返すなら応答の型 R に | undefined を書く） */
+  /** 成功の状態コードがもう 1 つある（ルートの処理が undefined を返したか useAlsoStatus を呼んだときの状態コード。undefined を返すなら応答の型 R に | undefined を書く） */
   readonly alsoStatus?: SuccessStatus;
   readonly access?: Access;
   /** ?worktree= を作業場所に解く（パスに :projectId があるルートだけ） */
   readonly workdir?: true;
-  /** そのルートだけの印（コアの受け口の登録は読まない。機能と画面の呼び手が読む） */
+  /** そのルートだけの印（コアのルートの登録は読まない。機能と画面の呼び手が読む） */
   readonly marks?: Readonly<Record<string, true>>;
   readonly [types]?: { body: B; res: R; query: Q };
 }
@@ -52,7 +52,7 @@ export const form = <R, Q = never>(opts: Opts = {}): RouteSpec<FormBody, NoInfer
 export const sse = <E, Q = never>(opts: Omit<Opts, "status"> = {}): RouteSpec<never, SseOf<NoInfer<E>>, NoInfer<Q>, "sse"> => ({ kind: "sse", status: 200, ...extra(opts) });
 /** WebSocket（In = 相手 → コア、Out = コア → 相手） */
 export const ws = <In, Out, Q = never>(opts: Omit<Opts, "status"> = {}): RouteSpec<never, WsOf<NoInfer<In>, NoInfer<Out>>, NoInfer<Q>, "ws"> => ({ kind: "ws", status: 200, ...extra(opts) });
-/** 表に乗らない受け口（受け口が Response をそのまま返す。呼ぶ側は url だけ） */
+/** 表に乗らないルート（ルートの処理が Response をそのまま返す。呼ぶ側は url だけ） */
 export const raw = <Q = never>(opts: Omit<Opts, "status"> = {}): RouteSpec<never, never, NoInfer<Q>, "raw"> => ({ kind: "raw", status: 200, ...extra(opts) });
 
 /** 環境の型（Blob・File・Buffer）を書かないための印 */

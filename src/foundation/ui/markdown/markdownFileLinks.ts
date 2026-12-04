@@ -2,7 +2,7 @@ import { createContext, type MouseEvent } from "react";
 import type { Options } from "react-markdown";
 
 /**
- * Markdown の中のファイルのパスを、押して開けるチップにする口（ここはドメインを知らない。中身はチャットのパネルが
+ * Markdown の中のファイルのパスを、押して開けるチップにする API（ここはドメインを知らない。中身はチャットのパネルが
  * features/fileLinks の FileLinksProvider で入れる）。ないとき（チャット以外の画面）は、ふつうの文のまま
  */
 export interface MarkdownFileLinks {

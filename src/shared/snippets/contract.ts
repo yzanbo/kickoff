@@ -1,4 +1,4 @@
-// 定型文の取り決め（一覧は 1 つ。プロジェクトごとに絞るのは画面）。受け口は src/features/snippets/core/routes.ts
+// 定型文の取り決め（一覧は 1 つ。プロジェクトごとに絞るのは画面）。ルートは src/features/snippets/core/routes.ts
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { NewSnippetBody, Snippet, SnippetPatch } from "./types";
 

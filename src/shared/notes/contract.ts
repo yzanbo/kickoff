@@ -1,4 +1,4 @@
-// ノートの取り決め（受け口は src/features/notes/core/routes/notes.ts）。Finder から入れる口のほかは端末（スマホ）にも開く。パスはノートのフォルダからの相対
+// ノートの取り決め（ルートは src/features/notes/core/routes/notes.ts）。Finder から入れるルートのほかは端末（スマホ）にも開く。パスはノートのフォルダからの相対
 import { form, raw, route, type Contract } from "@shared/foundation/contract";
 import type { Chat, NoteAttachment } from "@shared/chat/types";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";

@@ -21,7 +21,7 @@ async function loadPayload(xml: string, dark: boolean): Promise<RenderFramePaylo
   return { fields: { xml, dark, images, scripts: await scripts } };
 }
 
-/** draw.io の図を閉じた枠（コアの /drawio-frame）で描く様子と、枠に付ける口（描き方は土台の useRenderFrame。図・色が変わったら呼ぶ側が key で作り直す） */
+/** draw.io の図を閉じた枠（コアの /drawio-frame）で描く様子と、枠に付ける props（描き方は土台の useRenderFrame。図・色が変わったら呼ぶ側が key で作り直す） */
 export function useDrawioFrame(xml: string, dark: boolean) {
   return useRenderFrame(DRAWIO_FRAME_MESSAGES, () => loadPayload(xml, dark));
 }

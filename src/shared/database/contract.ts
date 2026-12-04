@@ -1,4 +1,4 @@
-// DB クライアントの取り決め（受け口は src/features/database/core/routes/databases.ts。この Mac のアプリの中だけで、どれも端末には開かない）。
+// DB クライアントの取り決め（ルートは src/features/database/core/routes/databases.ts。この Mac のアプリの中だけで、どれも端末には開かない）。
 // workdir: true は ?worktree= を作業場所に解くルート。marks.locked は、保存したパスワードをキーチェーンで開けないと 409 ＋ DB_PASSWORD_LOCKED を返しうるルート
 // （画面はパスワードを聞いてやり直す）
 import { empty, route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";

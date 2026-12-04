@@ -22,7 +22,7 @@ interface MenuEventLike {
 }
 
 /**
- * リンクを開く口（入口 openLink に、いま見ているプロジェクトを添える）。open は左・中クリック（⌘・Ctrl を押しながらなら反対側）、
+ * リンクを開く関数（入口 openLink に、いま見ているプロジェクトを添える）。open は左・中クリック（⌘・Ctrl を押しながらなら反対側）、
  * menu は右クリック（まわりのメニューを出さず、リンクのメニューを出す）。origin は出どころ（text = 外から来た文で確認する / app = Kickoff が作った URL）。
  * openPage・pageMenu は HTML の文書（HtmlFrame の onLink・onLinkMenu）の中のリンク（外のサイトだけ。出どころ text）
  */
@@ -48,7 +48,7 @@ function linkOpenerFor(projectId: number | undefined) {
   };
 }
 
-/** リンクを開く口（linkOpenerFor。プロジェクトは LinkOpenerProvider が置いた、いま見ているもの） */
+/** リンクを開く関数（linkOpenerFor。プロジェクトは LinkOpenerProvider が置いた、いま見ているもの） */
 export const useLinkOpener = () => linkOpenerFor(useContext(LinkProjectContext));
 
 /**

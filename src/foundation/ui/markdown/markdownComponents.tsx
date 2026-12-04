@@ -12,7 +12,7 @@ import { codeBlock } from "./MarkdownCodeBlock";
 /**
  * リンク。ファイルのパスらしいもの（MarkdownFileLinks の remark のプラグインが data-file-path を付けたもの）は、開けるファイルなら押して開けるチップにする。
  * ほかは行き先の判定（`@shared/foundation/linkTarget`）を通ったものだけをリンクにする: 外のページ（http・https。読み直した URL）は、
- * 開く口（MarkdownLinkOpenerContext。確認の画面・開き先の設定）で開く（中クリックも同じ。右クリックはリンクのメニュー）。# はウィンドウを開かず、同じ返答の中の行き先へスクロールする。
+ * 開く関数（MarkdownLinkOpenerContext。確認の画面・開き先の設定）で開く（中クリックも同じ。右クリックはリンクのメニュー）。# はウィンドウを開かず、同じ返答の中の行き先へスクロールする。
  * ほか（相対のパス・mailto: など）はリンクにせず文字だけ（書かれた文字列を href に入れない。ウィンドウの URL に解決されてコアの URL などへ行かないように）
  */
 const link: Components["a"] = function MarkdownLink({ node, href, children, id, "aria-label": label, "aria-describedby": describedBy }) {

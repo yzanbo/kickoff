@@ -45,7 +45,7 @@ export interface DeviceAuth {
 
 /**
  * /api/* の認証と呼び主: 本体のトークンならこの Mac、端末のトークンならその端末（caller.ts）。
- * 端末は開いた口だけ（deviceAccess.ts。既定で閉じる。ほかは 403）。スマホ連携がオフなら、つないだ端末からの頼みも断る（登録は残す）
+ * 端末は開いたルートだけ（deviceAccess.ts。既定で閉じる。ほかは 403）。スマホ連携がオフなら、つないだ端末からの頼みも断る（登録は残す）
  */
 export function authMiddleware(token: string, deviceAuth: DeviceAuth | undefined, deviceMayUse: DeviceMayUse): MiddlewareHandler {
   return async (c, next) => {

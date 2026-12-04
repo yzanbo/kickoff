@@ -1,4 +1,4 @@
-// HTML のページ（ノート・ファイルのプレビュー）が相対パスで読むファイルと、画面がそのまま表示するファイルを返す口の補助（Content-Type・パスの解き方・応答）
+// HTML のページ（ノート・ファイルのプレビュー）が相対パスで読むファイルと、画面がそのまま表示するファイルを返すルートの補助（Content-Type・パスの解き方・応答）
 import path from "node:path";
 import type { Context } from "hono";
 import { Invalid } from "@/foundation/core/errors";

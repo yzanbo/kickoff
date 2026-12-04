@@ -1,4 +1,4 @@
-// AI の切り替えの取り決め。受け口は src/features/providerSwitch/core/routes.ts
+// AI の切り替えの取り決め。ルートは src/features/providerSwitch/core/routes.ts
 import { route, type Contract } from "@shared/foundation/contract";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import type { SwitchableProvider } from "@shared/ai/providers";

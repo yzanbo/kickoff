@@ -113,7 +113,7 @@ test("mount: workdir は ?worktree= がなければ本体、このプロジェ�
   assert.deepEqual([other.status, (await other.json()).error], [400, "このプロジェクトのワークツリーではありません"]);
 });
 
-test("mount: 引数の around は受け口の待ちのあとも包む", async () => {
+test("mount: 引数の around はルートの処理の待ちのあとも包む", async () => {
   const { app } = appWith();
   assert.deepEqual(await (await app.request("/api/items/1/scope")).json(), { before: "項目 1", after: "項目 1" });
 });
@@ -145,8 +145,8 @@ test("mount: 呼び主は認証が覚えたもの", async () => {
   assert.deepEqual(await (await app.request("/api/whoami")).json(), { kind: "device" });
 });
 
-test("mount: まだ取り決めに乗せていない受け口を先に登録し、同じメソッドとパスが両方にあれば投げる", () => {
+test("mount: まだ取り決めに乗せていないルートを先に登録し、同じメソッドとパスが両方にあれば投げる", () => {
   const app = new Hono();
   const routes = implement({ "GET /api/a/:aId": route<never, string>() } as const satisfies Contract, { context: { aId: idParam(() => "a", "なし") }, "GET /api/a/:aId": { run: () => "a" } });
-  assert.throws(() => mount(app, [routes, { legacy: (a) => void a.get("/api/a/:id", (c) => c.text("前")) }], "auth"), /同じ受け口が 2 つあります: GET \/api\/a\/:aId/);
+  assert.throws(() => mount(app, [routes, { legacy: (a) => void a.get("/api/a/:id", (c) => c.text("前")) }], "auth"), /同じルートが 2 つあります: GET \/api\/a\/:aId/);
 });

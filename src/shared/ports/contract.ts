@@ -1,4 +1,4 @@
-// ポートを使っているプロセスの取り決め（受け口は src/features/ports/core/routes/ports.ts。コマンドの全文を返し、プロセスを止められるので端末には開かない）
+// ポートを使っているプロセスの取り決め（ルートは src/features/ports/core/routes/ports.ts。コマンドの全文を返し、プロセスを止められるので端末には開かない）
 import { route, type Contract } from "@shared/foundation/contract";
 import type { PortProcess, PortStopBody, PortStopResult } from "./types";
 

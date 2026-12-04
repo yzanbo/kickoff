@@ -17,7 +17,7 @@ interface Options {
   dynamicDeps?: readonly unknown[];
   /** 書き換わったときのいまの文（描くたびに変わる関数でよい。いつも最新を呼ぶ） */
   onChange: (text: string) => void;
-  /** 作ったあと（外から動かす口を置くなど）。返した関数は壊す前に呼ぶ */
+  /** 作ったあと（外から動かす関数を置くなど）。返した関数は壊す前に呼ぶ */
   onCreate?: (view: EditorView) => void | (() => void);
 }
 

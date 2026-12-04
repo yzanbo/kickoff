@@ -116,7 +116,7 @@ test("client: blob は本文とヘッダーを返し、sse は呼べずに url �
   assert.equal(items.url("GET /api/items/:itemId/image", { params: { itemId: 3 } }), "/api/items/3/image");
 });
 
-test("client: onError の口は、その code の失敗で呼ばれ、retry で同じ頼みをもう一度送る", async () => {
+test("client: onError の関数は、その code の失敗で呼ばれ、retry で同じ頼みをもう一度送る", async () => {
   const locked = () => Response.json({ error: "鍵がかかっています", code: "locked" }, { status: 409 });
   const seen: string[] = [];
   const unlocking = client(contract, {
@@ -131,12 +131,12 @@ test("client: onError の口は、その code の失敗で呼ばれ、retry で�
   assert.deepEqual(await unlocking("POST /api/items", { body: { name: "あ" } }), { id: 9 });
   assert.deepEqual(seen, ["鍵がかかっています"]);
   assert.equal(calls[1].init.body, calls[0].init.body);
-  // 口のない code（なし）はそのまま失敗
+  // 関数のない code（なし）はそのまま失敗
   const failed = await failureOf(unlocking("GET /api/items"));
   assert.ok(failed instanceof ApiError && failed.message === "壊れました");
 });
 
-test("client: fetch を差し替えた呼び手は、その口だけで送る", async () => {
+test("client: fetch を差し替えた呼び手は、その fetch だけで送る", async () => {
   const own = vi.fn(async () => Response.json(["own"]));
   const global = fakeFetch();
   assert.deepEqual(await client(contract, { fetch: own })("GET /api/items"), ["own"]);

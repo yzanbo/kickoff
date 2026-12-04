@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { canOpenExternal, copyFileToClipboard, moveToMacTrash, openExternal, openInBrowserApp } from "./native";
 
-test("openExternal: 行き先の種類ごとに外のアプリの口を呼ぶ。Mac のアプリでなければ開かずに false", async () => {
+test("openExternal: 行き先の種類ごとに外のアプリの API を呼ぶ。Mac のアプリでなければ開かずに false", async () => {
   const calls: unknown[][] = [];
   const record =
     (name: string) =>

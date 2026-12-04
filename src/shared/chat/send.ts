@@ -1,4 +1,4 @@
-// 送る口の本文・答えの形（新しいチャット・POST /api/chats/:chatId/messages・POST /api/chats/:chatId/queue・POST /api/chats/:chatId/queue/send・PUT /api/chats/:chatId/queue/editing）。
+// 送るルートの本文・答えの形（新しいチャット・POST /api/chats/:chatId/messages・POST /api/chats/:chatId/queue・POST /api/chats/:chatId/queue/send・PUT /api/chats/:chatId/queue/editing）。
 import type { HandoffFrom, HandoffVia } from "./chatEvent";
 import type { QueueState } from "./chatLive";
 import type { QueueCommand } from "./queueCommand";
@@ -50,7 +50,7 @@ export interface TellResult {
 
 /**
  * 送る（POST /api/chats/:chatId/messages）。when: now = 止めずに伝える（作業していなければすぐ送る）/ later = 作業中なら送信待ちに入れる
- * （作業していなければすぐ送る。hold なら送らずに列の最後）。省けば作業中は 409（前からの送る口。答えはチャット）
+ * （作業していなければすぐ送る。hold なら送らずに列の最後）。省けば作業中は 409（前からの送るルート。答えはチャット）
  */
 export interface SendBody extends QueueMessageBody {
   when?: "now" | "later";

@@ -41,7 +41,7 @@ export function noteFileKindOf(path: string): NoteFileKind {
 
 /**
  * 文字のまま読み書きする種類（ノート・CSV・draw.io の図・文字のファイル）と、チャットに足す写しの MIME。
- * ほかは中身をそのまま表示するだけで、チャットに写しを足さない（コアの写しの口と画面の項目が同じ表を見る）
+ * ほかは中身をそのまま表示するだけで、チャットに写しを足さない（コアの写しを作る関数と画面の項目が同じ表を見る）
  */
 const TEXT_KIND_MIMES: Partial<Record<NoteFileKind, string>> = { markdown: "text/markdown", html: "text/html", csv: "text/csv", drawio: "text/xml", text: "text/plain" };
 

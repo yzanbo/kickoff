@@ -1,4 +1,4 @@
-// 送信待ちの取り決め（起動したときの再開の確かめ）。受け口は src/features/queue/core/routes.ts（1 件ごとの送信待ちの口は chat）
+// 送信待ちの取り決め（起動したときの再開の確かめ）。ルートは src/features/queue/core/routes.ts（1 件ごとの送信待ちのルートは chat）
 import { route, type Contract } from "@shared/foundation/contract";
 import type { RestartResume } from "@shared/chat/chatLive";
 import type { RestartResumeBody } from "@shared/queue/types";

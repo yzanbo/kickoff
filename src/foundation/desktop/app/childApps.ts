@@ -3,7 +3,7 @@ import type { DesktopPlatform } from "@/foundation/desktop/platform/types";
 import { stopProcesses } from "./processes";
 
 /**
- * プロセスの表から、root の子孫のうち、Electron のメインプロセス（isMain。OS の口の isDevElectronMain）の pid を返す。
+ * プロセスの表から、root の子孫のうち、Electron のメインプロセス（isMain。OS の API の isDevElectronMain）の pid を返す。
  * 内蔵ターミナルやエージェントの実行から起動した開発中の Electron アプリが当たる
  */
 export function descendantElectronMains(table: ReadonlyMap<number, ProcessRow>, root: number, isMain: (command: string) => boolean): number[] {

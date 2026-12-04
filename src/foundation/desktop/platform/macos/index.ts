@@ -1,4 +1,4 @@
-// macOS の、メインプロセスの口（DesktopPlatform）
+// macOS の、メインプロセスの API（DesktopPlatform）
 import { pathToFileURL } from "node:url";
 import { app, clipboard, ClipboardItem } from "electron";
 import { execFileAsync } from "@/foundation/core/system/exec";
@@ -11,10 +11,10 @@ const ELECTRON_MAIN = /\/Electron\.app\/Contents\/MacOS\/Electron(\s|$)/;
 /** クリップボードの OS の形（public.file-url）を Electron の ClipboardItem で書くときの名前 */
 const MAC_FILE_URL = 'electron application/osclipboard;format="public.file-url"';
 
-/** macOS の、メインプロセスの口を作る */
+/** macOS の、メインプロセスの API を作る */
 export function macosDesktopPlatform(): DesktopPlatform {
   return {
-    // app.dock は使うときに読む（この口はテストでも作るため、作るときには Electron に触れない）
+    // app.dock は使うときに読む（この API はテストでも作るため、作るときには Electron に触れない）
     dock: { isVisible: () => app.dock?.isVisible() ?? false, show: async () => app.dock?.show(), hide: () => app.dock?.hide() },
     installedTerminals: () => installedTerminals(),
     openTerminal: async (id, dir) => void (await execFileAsync("/usr/bin/open", externalTerminalArgs(id, dir))),

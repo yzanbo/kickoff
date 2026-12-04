@@ -1,4 +1,4 @@
-// ルートの入力の読み取り（本文の JSON・クエリ・URL の番号）。取り決めの受け口は mount.ts がこれで読む。形の確かめは zod（共通の部品は zodParts.ts）
+// ルートの入力の読み取り（本文の JSON・クエリ・URL の番号）。取り決めのルートは mount.ts がこれで読む。形の確かめは zod（共通の部品は zodParts.ts）
 import type { Context } from "hono";
 import { Invalid } from "@/foundation/core/errors";
 

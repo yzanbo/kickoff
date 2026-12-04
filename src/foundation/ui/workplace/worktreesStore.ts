@@ -7,7 +7,7 @@ import { definePoint } from "@/foundation/ui/points";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 
-/** ワークツリーを読む・作る口（ルートの持ち主の worktrees が 1 つだけ登録する。土台と worktrees より下の機能はこれを通す） */
+/** ワークツリーを読む・作る API（ルートの持ち主の worktrees が 1 つだけ登録する。土台と worktrees より下の機能はこれを通す） */
 export interface WorktreeSource {
   /** 本体を含む一覧 */
   list(projectId: number): Promise<GitWorktree[]>;
@@ -19,10 +19,10 @@ export interface WorktreeSource {
 
 export const worktreeSources = definePoint<WorktreeSource>("worktreeSources");
 
-const missing = () => Promise.reject(new Error("ワークツリーの口（worktreeSources）が登録されていない"));
+const missing = () => Promise.reject(new Error("ワークツリーの拡張点（worktreeSources）に登録がない"));
 const NO_SOURCE: WorktreeSource = { list: missing, add: missing, suggestBranches: missing };
 
-/** 登録された口（登録がなければ、どれも失敗を返す口） */
+/** 登録された API（登録がなければ、どれも失敗を返す API） */
 export const worktreeSource = (): WorktreeSource => worktreeSources.items()[0] ?? NO_SOURCE;
 
 /** 取り直すまでの間隔（見ている間だけ・ウィンドウに戻ったときに取り直す） */

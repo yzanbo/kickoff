@@ -17,7 +17,7 @@ const progressive = createProgressive({
 
 /**
  * まだ残りを描いていない一覧を、すぐにすべて描く（キーでの移動・Shift での範囲の選択・ドラッグの前。画面に並ぶ行の DOM を読む操作が、
- * 省いた行も拾えるように）。イベントの受け口・タイマーの中で呼ぶ（描いている途中・effect の中では呼ばない）
+ * 省いた行も拾えるように）。イベントの受け手・タイマーの中で呼ぶ（描いている途中・effect の中では呼ばない）
  */
 export const ensureAllRows = (): void => progressive.ensureAll();
 

@@ -1,4 +1,4 @@
-// メインプロセスの OS ごとに違う処理の口（デスクトップのアプリだけで使うもの。コアと共通のものは core/platform の HostPlatform）
+// メインプロセスの OS ごとに違う処理の API（デスクトップのアプリだけで使うもの。コアと共通のものは core/platform の HostPlatform）
 import type { BrowserWindow } from "electron";
 import type { ExternalBrowserId, ExternalTerminalId } from "@shared/foundation/ipc";
 
