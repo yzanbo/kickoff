@@ -9,7 +9,7 @@ import { StreamingTexts } from "./streamingTexts";
  * 流した途中の返答はチャットごとにつないで持ち（チャットの詳細の streaming_text）、chat_delta に書きかけの文の中の位置 offset を付ける（StreamingTexts）
  */
 export function chatDeltaStage(clock: Pick<Clock, "setTimeout" | "clearTimeout">): BusStage & { streamingText(chatId: number): string | null } {
-  // ためた分を配る口（Bus が accept のたびに同じものを渡す。ためるのは accept のあとなので、流すときにはいつも決まっている）
+  // ためた分を配る関数（Bus が accept のたびに同じものを渡す。ためるのは accept のあとなので、流すときにはいつも決まっている）
   let emit: (event: BusInput) => void = () => {};
   const batch = new DeltaBatch((event) => emit(event), clock);
   const texts = new StreamingTexts();

@@ -32,7 +32,7 @@ const preparing = (why: PrepareReason) => (r: ChatRun) => r.commit({ ...r.run, p
 /** 圧縮の様子（書いた欄のほかは立っていない） */
 const compaction = (patch: Partial<ChatLive["compaction"]>): ChatLive["compaction"] => ({ awaiting: false, after_turn: false, done: false, ...patch });
 
-/** 段階 × 預かる理由: 作業中の状態を作り、段階・預かる理由・圧縮の様子・足す口を比べる */
+/** 段階 × 預かる理由: 作業中の状態を作り、段階・預かる理由・圧縮の様子・足す関数を比べる */
 const CASES: { name: string; arrange: (r: ChatRun) => void; want: Partial<ReturnType<typeof pick>> }[] = [
   { name: "作業していない", arrange: () => {}, want: {} },
   { name: "送る準備", arrange: preparing("send"), want: { phase: "preparing", preparing_for: "send" } },

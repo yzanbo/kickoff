@@ -17,14 +17,14 @@ export const CHAT_TOOLS_HEAD = "Kickoff（このチャットを動かしてい�
 
 /**
  * 1 回の実行に渡す、チャットを操作するツールの組（order は使い方の文とツールの並び。どれも聞かずに使わせる）。
- * 中身は作業ごとに作り（1 回の作業の上限はその中で数える）、口がないもの（バス・ターミナル・後始末など）は出さない
+ * 中身は作業ごとに作り（1 回の作業の上限はその中で数える）、使う API がないもの（バス・ターミナル・後始末など）は出さない
  */
 export function chatToolGroups(deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups">; approvals: ApprovalCenter; bus?: Bus; attachments?: ChatAttachments; detach?: ChatDetachPort; chatRemover?: ChatRemover }): AiToolGroup[] {
   const { store } = deps;
   return [
     // 同じ家系のチャットの名前・固定・グループを変え、子チャットを親から外す（孫チャット・子チャットを作らせない設定のときも出す。共通のチャットはほかのプロジェクトのチャットも）
     familyToolGroup({ store, detach: deps.detach }),
-    // 同じ家系のチャットを画面に開く・下書きを入れる（画面に頼む口（バス）があるときだけ）
+    // 同じ家系のチャットを画面に開く・下書きを入れる（画面に頼むバスがあるときだけ）
     ...chatOpenToolGroups({ store, publish: deps.bus ? (e) => deps.bus!.publish(e) : null }),
     // 同じプロジェクトのチャットの一覧・会話を読む（共通のチャットはほかのプロジェクトのものも。使用枠の get_usage は ai の組）
     readToolGroup({ store, approvals: deps.approvals, attachments: deps.attachments }),

@@ -1,11 +1,11 @@
-// 送る口 1 本と送信待ちの口の本文の確かめ（形は @shared/chat/send）
+// 送るルート 1 本と送信待ちのルートの本文の確かめ（形は @shared/chat/send）
 import { z } from "zod";
 import { attachmentsSchema, CONTENT_REQUIRED, editingIdsSchema, hasContent, MAX_QUEUE_SELECTION, messageText, queueId, queueMessageFields } from "./schemas";
 import { QUEUE_ACTIONS } from "@shared/chat/types";
 import type { QueueCommand } from "@shared/chat/queueCommand";
 import type { QueueCommandsBody, QueueEditingBody, QueueSendBody, SendBody } from "@shared/chat/send";
 
-/** 送る口 1 本（POST /api/chats/:id/messages。when を省けば前からの送る口） */
+/** 送るルート 1 本（POST /api/chats/:id/messages。when を省けば前からの送るルート） */
 export const sendBodySchema = queueMessageFields.extend({ when: z.enum(["now", "later"]).optional() }).refine(hasContent, CONTENT_REQUIRED) satisfies z.ZodType<SendBody>;
 
 const queueIdList = z.array(queueId).min(1).max(MAX_QUEUE_SELECTION);

@@ -20,7 +20,7 @@ export interface ConversationInput {
 /**
  * 1 つのチャットの会話の欄（ChatColumn）の状態: 選択（モデル・深さ・権限）と作業中の様子・送り方（useChatSending）・サブエージェント・
  * 流れ（useConversationTimeline）・失敗した作業の直し方。会話の欄は隠すと止まる Activity の中なので、隠れている間は記録が届いても描き直さない。
- * 子の部品に配る口は殻（ChatShell）が useChatShell で 1 回だけ作り、口が読む描いた値（仮想スクロール・送り方・直し方）はここで描くたびに入れる
+ * 子の部品に配る API は殻（ChatShell）が useChatShell で 1 回だけ作り、API が読む描いた値（仮想スクロール・送り方・直し方）はここで描くたびに入れる
  */
 export function useConversationState({ chat, project, focus, beforeSend }: ConversationInput, shell: ChatShellHandles) {
   const { options, busy, live, send } = useChatSending(chat, shell.scroll, beforeSend);
@@ -31,7 +31,7 @@ export function useConversationState({ chat, project, focus, beforeSend }: Conve
   const { timeline, prompts, windowPort } = useConversationTimeline(chat.id, focus, shell);
   // 失敗した作業の直し方（変わる様子として配り、失敗した作業の終わりの行だけが描き直る）
   const retry = useRetryChoices(chat.id, busy, options);
-  // 口がいつも最新の値で動くよう、描くたびに入れ直す（口そのものは作り直さない）
+  // API がいつも最新の値で動くよう、描くたびに入れ直す（API そのものは作り直さない）
   // 描く中で外の値を書かない（React Compiler の決まり）。描いた結果を当てる段で、どの effect よりも先に入れる
   useInsertionEffect(() => {
     shell.setWindow(windowPort);

@@ -1,4 +1,4 @@
-// 入力欄への差し込み口（入力欄より上の機能が ui/contributes.ts で登録する: 定型文の帯と右クリックの項目 = snippets・メーター = compact・
+// 入力欄への登録先（入力欄より上の機能が ui/contributes.ts で登録する: 定型文の帯と右クリックの項目 = snippets・メーター = compact・
 // ピル = notes・音声 = voice）。登録の表は中身を静的に読まず load で渡し、main.tsx が最初の描画の前に loadComposerSlots で読み終える
 // （描くときに待たない。帯・メーター・マイクが遅れて出て、下の行の幅の測り直しが漏れないように。音声の hooks は描く前に決まっていないといけない）
 import type { ComponentType, KeyboardEvent, ReactNode } from "react";
@@ -30,7 +30,7 @@ export interface ComposerPillProps {
   attach?: (attachment: Attachment) => void;
 }
 
-/** 文を書く欄 1 つと音声をつなぐ口（MessageField が作る） */
+/** 文を書く欄 1 つと音声をつなぐ API（MessageField が作る） */
 export interface FieldBridge {
   /** いまの文と選んでいる範囲 */
   read(): { text: string; start: number; end: number };
@@ -56,7 +56,7 @@ export interface FieldVoice {
 export interface ComposerVoiceModeInput {
   /** 読み上げる候補の返答 */
   replies: VoiceReply[];
-  /** 起こした文を送る口（作業中なら、いま / あとでの送り方で） */
+  /** 起こした文を送る関数（作業中なら、いま / あとでの送り方で） */
   send: (text: string) => Promise<void>;
   /** 既存のチャット（引き継がれたら音声モードを続ける） */
   chatId?: number;

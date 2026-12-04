@@ -36,7 +36,7 @@ export function TimelineEnd({
 }: {
   chat: Chat;
   busy: boolean;
-  /** 書いている途中の返答があるか（文はチャットの店の口から StreamingReply が読む） */
+  /** 書いている途中の返答があるか（文はチャットの店のチャンネルから StreamingReply が読む） */
   streaming: boolean;
   /** チャットが見えているか（見えていない間は書いている途中の返答を少しずつ出さない） */
   visible: boolean;

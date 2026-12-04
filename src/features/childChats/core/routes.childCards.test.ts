@@ -1,4 +1,4 @@
-// API のテスト: 子チャットのカード用の要約（親の流れの中のカード。読む口・変わったときの SSE・ゴミ箱の子）
+// API のテスト: 子チャットのカード用の要約（親の流れの中のカード。読むルート・変わったときの SSE・ゴミ箱の子）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ChildCard } from "@shared/childChats/cards";

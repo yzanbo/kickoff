@@ -11,7 +11,7 @@ import type { ChatStatus, QueuedMessage } from "@shared/chat/types";
 
 export type { Lane };
 
-/** チャットの作業中の状態を引く口（ChatRuns。ほかの機能は入れ物の中身を読まず、これだけを受ける） */
+/** チャットの作業中の状態を引く API（ChatRuns。ほかの機能は入れ物の中身を読まず、これだけを受ける） */
 export interface ChatRunLookup {
   get(chatId: number): ChatRun;
 }
@@ -129,7 +129,7 @@ export class ChatRun {
     this.shown = EMPTY_DISPLAY;
   }
 
-  /** プロバイダーが作業中の操作を渡した・なくした（「いま」を足す口ができた・なくなった） */
+  /** プロバイダーが作業中の操作を渡した・なくした（「いま」を足す関数ができた・なくなった） */
   setControl(control: TurnControl | null) {
     if (!this.handle) return;
     this.handle.control = control;

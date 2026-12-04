@@ -21,7 +21,7 @@ interface PagingDeps {
   entries: Map<number, Entry>;
   page: ChatStoreDeps["page"];
   approvals: ChatStoreDeps["approvals"];
-  /** 口 log の差し替えを予約する */
+  /** チャンネル log の差し替えを予約する */
   mark: (e: Entry) => void;
 }
 

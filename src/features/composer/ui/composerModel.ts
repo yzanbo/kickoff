@@ -1,4 +1,4 @@
-// 入力欄の束（送る口と作業中の様子）と、送れるかの決まり（純粋。React に依存しない）
+// 入力欄の束（送る関数と作業中の様子）と、送れるかの決まり（純粋。React に依存しない）
 import type { LucideIcon } from "lucide-react";
 import type { Attachment } from "@shared/chat/types";
 import type { SendWhen } from "./composerKeys";
@@ -21,7 +21,7 @@ export interface SendTarget {
   submit: (message: OutgoingMessage) => Promise<void>;
 }
 
-/** 入力欄の送る口と作業中の様子（置く側が渡す） */
+/** 入力欄の送る関数と作業中の様子（置く側が渡す） */
 export interface ComposerSend {
   /** 作業中（送ると、いま / あとでの送り方で送る。送り方の切り替えを出す） */
   busy?: boolean;

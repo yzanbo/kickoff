@@ -53,7 +53,7 @@ test("描き終えの知らせが来なくても OPEN_HOLD_MAX_MS で当てる",
   assert.equal(c.log, 2);
 });
 
-test("ふだんは同じフレームに届いた知らせを 1 回で当て、変わっていない口は同じ値のまま", async () => {
+test("ふだんは同じフレームに届いた知らせを 1 回で当て、変わっていないチャンネルは同じ値のまま", async () => {
   const { store, counts, clock } = await opened();
   const c = counts(1);
   const before = store.detail(1);

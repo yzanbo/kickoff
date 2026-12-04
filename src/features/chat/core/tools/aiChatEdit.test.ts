@@ -150,7 +150,7 @@ test("update_chat: 親から外せないとき（親のないチャット・先�
   await assert.rejects(tools.update({ chat_id: grandchild.id, title: "新しい", parent_id: childB.id }, noAsk), /親から外せませんでした: 上げられるのは、自分の先祖/);
   await assert.rejects(tools.update({ chat_id: grandchild.id, parent_id: other.id }, noAsk), /先祖/);
   await assert.rejects(tools.update({ chat_id: grandchild.id, parent_id: root.id, group_id: group.id }, noAsk), /グループに入れられるのは親のないチャットだけ/);
-  // 断る決まりは childChats の口（作業中は外せない）。口が断ったら、ほかの項目も変えずに理由の文で返す
+  // 断る決まりは childChats の関数（作業中は外せない）。その関数が断ったら、ほかの項目も変えずに理由の文で返す
   const busy = { detach: (chat: Chat, target: { parentId: number | null }) => (chat.id === childA.id ? (() => { throw new Error("作業中のチャットは親から外せません"); })() : ctx.detach.detach(chat, target)) };
   const busyTools = createAiChatEditTools({ store: ctx.store, detach: busy }, root.id);
   await assert.rejects(busyTools.update({ chat_id: childA.id, title: "変えない", parent_id: null }, noAsk), /親から外せませんでした: 作業中/);

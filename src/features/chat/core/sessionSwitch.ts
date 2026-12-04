@@ -6,7 +6,7 @@ import { UNTITLED_CHAT_TITLE, type Chat } from "@shared/chat/types";
 import type { ChatStoreDeps } from "./stores";
 import type { AgentProvider } from "@/features/ai/core";
 
-/** 古い記録をゴミ箱へ入れる口（ほかの Kickoff が使っていれば入れない。index.ts が作る） */
+/** 古い記録をゴミ箱へ入れる関数（ほかの Kickoff が使っていれば入れない。index.ts が作る） */
 export type SessionTrash = (sessionId: string, file: string, ctx: { projectId: number; label: string }) => Promise<void>;
 
 /**

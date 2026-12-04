@@ -1,4 +1,4 @@
-// 子チャットを親から外す（親のないチャットにする・自分の先祖の子に上げる）。HTTP の口（POST /api/chats/:id/detach）と AI の update_chat で共通。
+// 子チャットを親から外す（親のないチャットにする・自分の先祖の子に上げる）。HTTP のルート（POST /api/chats/:id/detach）と AI の update_chat で共通。
 // 付け替え（別の子チャット・関係のないチャットの下へ置く）はしない。子チャットの AI が覚えているのは元の親（と先祖）の会話なので、
 // 先祖の下までなら「親チャットに渡す」の中身と渡し先の文脈がずれにくい
 import { chatName, type Chat } from "@shared/chat/types";
@@ -48,7 +48,7 @@ export function detachChat(store: Pick<ChatStoreDeps, "chats" | "events" | "proj
   return detached;
 }
 
-/** chat の口（AI の update_chat の parent_id）に登録する、親から外す中身 */
+/** chat の登録先（AI の update_chat の parent_id）に登録する、親から外す中身 */
 export function chatDetachPort(store: Pick<ChatStoreDeps, "chats" | "events" | "projects" | "groups">, isBusy: (chatId: number) => boolean): ChatDetachPort {
   return { detach: (chat, target) => detachChat(store, isBusy, chat, target) };
 }

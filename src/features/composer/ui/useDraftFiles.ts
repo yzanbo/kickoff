@@ -152,7 +152,7 @@ export function useDraftFiles(draft?: ComposerDraft) {
     }
   }
 
-  /** チャット欄の枠に付けるドラッグ＆ドロップの受け口 */
+  /** チャット欄の枠に付けるドラッグ＆ドロップのドロップ先 */
   const dropProps = {
     onDragOver: (e: DragEvent<HTMLDivElement>) => {
       if (e.dataTransfer.types.includes("Files")) {

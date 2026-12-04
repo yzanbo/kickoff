@@ -1,4 +1,4 @@
-// 書き直し・送り直し・ファイルを戻す・再試行の口（RewindActions。conversation の中だけで読む。実装は rewind/、読むのは messages/ と rewind/ なので、輪にならないよう両方の外に置く）
+// 書き直し・送り直し・ファイルを戻す・再試行の API（RewindActions。conversation の中だけで読む。実装は rewind/、読むのは messages/ と rewind/ なので、輪にならないよう両方の外に置く）
 import { createContext, useContext } from "react";
 import type { Attachment } from "@shared/chat/types";
 import type { EffortLevel, ProviderId } from "@shared/settings/types";
@@ -46,5 +46,5 @@ export interface RewindActions {
 
 export const RewindActionsContext = createContext<RewindActions | null>(null);
 
-/** 書き直し・再試行の口（チャットの画面の外では null で、書き直し・再試行を出さない） */
+/** 書き直し・再試行の API（チャットの画面の外では null で、書き直し・再試行を出さない） */
 export const useRewindActions = (): RewindActions | null => useContext(RewindActionsContext);

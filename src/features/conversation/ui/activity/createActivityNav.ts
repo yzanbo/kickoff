@@ -1,4 +1,4 @@
-// 会話と動きを切り替える口（ActivityNav）の実装。チャットの画面がチャットごとに 1 回だけ作る
+// 会話と動きを切り替える API（ActivityNav）の実装。チャットの画面がチャットごとに 1 回だけ作る
 import { createCell } from "@/foundation/ui/store";
 import type { ActivityFilter, ActivityFocus, ActivityNav, ChatShowing } from "@/features/chat/ui";
 

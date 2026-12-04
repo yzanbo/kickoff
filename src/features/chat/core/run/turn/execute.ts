@@ -1,4 +1,4 @@
-// 1 回の実行: 作業場所を決めて PATH を待ち、プロバイダーを動かして（AI のツールの口を開け閉めし、登録した contributor の包みの中で動かす）、結果をチャットに反映する
+// 1 回の実行: 作業場所を決めて PATH を待ち、プロバイダーを動かして（AI のツールの MCP サーバーを開け閉めし、登録した contributor の包みの中で動かす）、結果をチャットに反映する
 import { shellPathSettled } from "@/foundation/core/system/exec";
 import { systemClock } from "@/foundation/core/clock";
 import { errorMessage } from "@shared/foundation/errors";
@@ -121,7 +121,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         cb: callbacks,
         signal,
       });
-      // AI の操作ツールは、この実行の鍵でコアの MCP サーバーに出し、プロバイダーにはその口だけを渡す（どの CLI でも同じツール。終わったら鍵を捨てる）
+      // AI の操作ツールは、この実行の鍵でコアの MCP サーバーに出し、プロバイダーにはその接続先（endpoints）だけを渡す（どの CLI でも同じツール。終わったら鍵を捨てる）
       let tools: ReturnType<McpToolHost["open"]> | null = null;
       try {
         // chat の組と、上の機能が出した組を、レジストリが order の順に並べて作業ごとに開く

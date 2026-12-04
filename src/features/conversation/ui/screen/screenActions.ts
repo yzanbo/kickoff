@@ -1,4 +1,4 @@
-// チャットの画面の口（流れ・サブエージェント・動き・書き直し・入力欄）を 1 回だけ作り、またがる操作（カードへ移る・会話へ戻る）を組む
+// チャットの画面の API（流れ・サブエージェント・動き・書き直し・入力欄）を 1 回だけ作り、またがる操作（カードへ移る・会話へ戻る）を組む
 import { openAll, openKey, timelineView, type ActivityNav, type SidePanelHandle, type SubagentNav, type TimelineNav } from "@/features/chat/ui";
 import { chatSubagents, pathOf } from "@/features/subagents/ui";
 import { createTimelineNav, type TimelineNavWindow } from "@/features/conversation/ui/timeline/createTimelineNav";
@@ -13,7 +13,7 @@ export interface ScreenDeps {
   /** 右の欄を置けるか（パネルの中のチャット） */
   canOpenSide: boolean;
   scroll: TimelineScroll;
-  /** 右の欄の殻の口（呼ぶときに読む） */
+  /** 右の欄の殻の API（呼ぶときに読む） */
   side: () => SidePanelHandle | null;
   /** 会話へ移る前にすること（ピルの列を画面の外に描いているとき、画面を見せる） */
   beforeReveal: () => void;
@@ -31,7 +31,7 @@ export interface ScreenActions {
 }
 
 /**
- * 口はどれも、描き直しても同じ物（中身はいつも最新の値で動く）なので、memo した流れの項目に配っても描き直させない。
+ * API はどれも、描き直しても同じ物（中身はいつも最新の値で動く）なので、memo した流れの項目に配っても描き直させない。
  * いまのプロジェクト・サブエージェントの一覧・末尾の位置は店から読み、描いた値（仮想スクロール・送り方）だけを set… で入れ直す
  */
 export function createScreenActions({ chatId, canOpenSide, scroll, side, beforeReveal }: ScreenDeps): ScreenActions {

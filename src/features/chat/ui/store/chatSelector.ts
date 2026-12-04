@@ -1,18 +1,18 @@
-// チャットの店の取り出し口の仕組み（店が出すのは仕組みだけで、何を計算するかは持ち主の機能が定義する）
+// チャットの店のセレクターの仕組み（店が出すのは仕組みだけで、何を計算するかは持ち主の機能が定義する）
 import { useCallback, useSyncExternalStore } from "react";
 import { createLruMap } from "@/foundation/ui/lib/lruMap";
 import { WARM_CHATS, type Channel, type ChatDetailView, type ChatLogView, type ChatProgressView } from "./chatStoreTypes";
 
 export type ChatChannel = Channel;
 
-/** 取り出し口が読む店の口 */
+/** セレクターが読む店のチャンネル */
 export interface ChatSource {
   detail(chatId: number): ChatDetailView;
   log(chatId: number): ChatLogView;
   progress(chatId: number): ChatProgressView;
 }
 
-/** 取り出し口を置く店（アプリは useChatStore.ts の 1 つ。テストは偽の店） */
+/** セレクターを置く店（アプリは useChatStore.ts の 1 つ。テストは偽の店） */
 export interface SelectorStore extends ChatSource {
   subscribe(chatId: number, channel: Channel, listener: () => void): () => void;
   /** そのチャットの覚えの入れ物（店がチャットを捨てたら一緒に消える。店にないチャットは null） */
@@ -20,9 +20,9 @@ export interface SelectorStore extends ChatSource {
 }
 
 export interface ChatSelector<T> {
-  /** 部品の外（操作・ほかの取り出し口）から読む */
+  /** 部品の外（操作・ほかのセレクター）から読む */
   read(chatId: number): T;
-  /** 部品から読む（channels の口が変わったときだけ読み直す。値は入力が同じなら同じ物。名前を use にしないのは React の use と取り違えられるため） */
+  /** 部品から読む（channels に挙げたチャンネルが変わったときだけ読み直す。値は入力が同じなら同じ物。名前を use にしないのは React の use と取り違えられるため） */
   useFor(chatId: number): T;
   /** 部品から、値の一部だけを読む（pick が同じ値を返す間は描き直さない） */
   useWith<U>(chatId: number, pick: (value: T) => U): U;
@@ -40,7 +40,7 @@ export function memoLast<A extends readonly unknown[], R>(fn: (...args: A) => R)
 }
 
 /**
- * 店に取り出し口を定義する口を作る。create はチャットごとに 1 回呼び、返した計算（memoLast で前の結果を覚える）をそのチャットの覚えに置く
+ * 店にセレクターを定義する関数を作る。create はチャットごとに 1 回呼び、返した計算（memoLast で前の結果を覚える）をそのチャットの覚えに置く
  */
 export function createSelectorKit(store: SelectorStore) {
   // 店にないチャット（読み込む前・捨てたあと）の覚え。同じ値を返せるよう、店に残す数だけ別に覚える

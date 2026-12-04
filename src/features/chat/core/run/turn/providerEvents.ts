@@ -1,4 +1,4 @@
-// プロバイダーからの知らせ: 途中経過は配るだけ、移り変わりに関わるもの（足す口・圧縮中・自動の圧縮の前の指示・圧縮の記録）は殻へ出来事で渡し、
+// プロバイダーからの知らせ: 途中経過は配るだけ、移り変わりに関わるもの（足す関数・圧縮中・自動の圧縮の前の指示・圧縮の記録）は殻へ出来事で渡し、
 // 表示だけの値は run に書き（殻が配る）、記録は残し、承認依頼は回答を待つ
 import { chosenPreviews } from "@shared/chat/questionPreviews";
 import { isUnreadEvent } from "@shared/chat/state";

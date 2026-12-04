@@ -1,9 +1,9 @@
-// 筋書きの利用者の出来事（送る・送信待ちの操作・止める・答えるなど）を、いまの HTTP の口に当て、偽のプロバイダーの出来事を実行に起こす。テストからだけ使う
+// 筋書きの利用者の出来事（送る・送信待ちの操作・止める・答えるなど）を、いまの HTTP のルートに当て、偽のプロバイダーの出来事を実行に起こす。テストからだけ使う
 import type { QueueCommand } from "@shared/chat/queueCommand";
 import type { Driver } from "./scenarioDriver";
 import { SESSIONS, T0, type ChatAlias, type ScenarioQueueCommand, type ScenarioStep } from "./types";
 
-/** 利用者の出来事を HTTP の口に当てる */
+/** 利用者の出来事を HTTP のルートに当てる */
 export async function userStep(d: Driver, st: Extract<ScenarioStep, { do: string }>, alias: ChatAlias) {
   const call = d.core.call;
   if (st.do === "start") {
@@ -70,7 +70,7 @@ export async function userStep(d: Driver, st: Extract<ScenarioStep, { do: string
   }
 }
 
-/** 送信待ちの操作を、送信待ちの口の命令（POST …/queue の commands）に当てる（行は文から ID に引き直す） */
+/** 送信待ちの操作を、送信待ちのルートの命令（POST …/queue の commands）に当てる（行は文から ID に引き直す） */
 async function queueCommand(d: Driver, alias: ChatAlias, c: ScenarioQueueCommand): Promise<{ status: number; body?: unknown }> {
   const row = async (r: string) => (await d.row(alias, r)).id;
   const ids = async (rows: string[]) => Promise.all(rows.map(row));

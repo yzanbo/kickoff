@@ -1,4 +1,4 @@
-// チャットの実行の受け口（取り決めは @shared/chat/contract.ts の chatTurnContract）
+// チャットの実行のルート（取り決めは @shared/chat/contract.ts の chatTurnContract）
 import { z } from "zod";
 import { chatTurnContract } from "@shared/chat/contract";
 import type { ChatRouteDeps } from "./deps";
@@ -19,8 +19,8 @@ export function turnRoutes({ store, runner, providers, userSent, chatParam }: Pi
   const deps = { store, runner, providers };
   return implement(chatTurnContract, {
     context: { chatId: chatParam, taskId: { parse: (raw: string) => raw } },
-    // 送る口 1 本（@shared/chat/send の SendBody。when: now = 止めずに伝える / later = 作業中なら送信待ちへ。答えは SendResult）。
-    // when を省けば前からの続きを送る口（作業中なら 409。答えはチャット）。pause_after なら、この作業が終わったら送信待ちを一時停止する = 質問として送る
+    // 送るルート 1 本（@shared/chat/send の SendBody。when: now = 止めずに伝える / later = 作業中なら送信待ちへ。答えは SendResult）。
+    // when を省けば前からの続きを送るルート（作業中なら 409。答えはチャット）。pause_after なら、この作業が終わったら送信待ちを一時停止する = 質問として送る
     "POST /api/chats/:chatId/messages": {
       body: sendBodySchema,
       run: async ({ chatId: chat, body, caller }) => {

@@ -1,4 +1,4 @@
-// 送信待ちの受け口（取り決めは @shared/queue/contract.ts）: 起動したときの再開の確かめ（決めるのは chat の殻）
+// 送信待ちのルート（取り決めは @shared/queue/contract.ts）: 起動したときの再開の確かめ（決めるのは chat の殻）
 import { z } from "zod";
 import { RESTART_RESUME_ACTIONS } from "@shared/chat/chatLive";
 import { queueContract } from "@shared/queue/contract";

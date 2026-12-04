@@ -51,7 +51,7 @@ export function startCompact(s: ChatRunState, env: Env, trigger: CompactTrigger 
 
 /**
  * 預かりの頭を、いまの作業に足す（足している途中の行があれば、その結果を待つ）。書き直している行・圧縮中と圧縮前指示から圧縮が終わるまで・
- * 圧縮したやり取りの途中の自分の指示（圧縮後指示だけは足す）・口がまだか閉じたときは待つ（作業の終わりに新しい作業として送る）
+ * 圧縮したやり取りの途中の自分の指示（圧縮後指示だけは足す）・足す関数がまだないか閉じたときは待つ（作業の終わりに新しい作業として送る）
  */
 export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
   const p = s.phase;

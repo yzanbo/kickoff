@@ -1,4 +1,4 @@
-// 画面のツールの文の口: Kickoff の AI のツールの表示の表を拡張点 aiToolViews で受け（app/renderer/registry.ts が入れる）、
+// 画面のツールの文の API: Kickoff の AI のツールの表示の表を拡張点 aiToolViews で受け（app/renderer/registry.ts が入れる）、
 // Claude Code の表と合わせた toolText() を 1 回だけ作る
 import { aiToolId, type AiToolView } from "@shared/foundation/aiToolView";
 import { createToolText, type ToolText } from "@shared/chat/toolText";

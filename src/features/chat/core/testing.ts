@@ -7,7 +7,7 @@ import type { Chat } from "@shared/chat/types";
 import { maskVolatile } from "@/foundation/core/testing/record";
 import { until } from "@/foundation/core/testing/until";
 
-/** 補助が使うテストのコアの口（createTestCore の返す物が満たす） */
+/** 補助が使うテストのコアの API（createTestCore の返す物が満たす） */
 interface ChatTestCore {
   call(method: string, url: string, body?: unknown): Promise<{ status: number; body: unknown }>;
 }

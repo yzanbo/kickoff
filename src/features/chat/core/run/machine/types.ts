@@ -9,7 +9,7 @@ import type { Attachment, ChatOptionsPatch, QueuedMessage } from "@shared/chat/t
 /** 作業の種類（ふつうの指示・手で圧縮する前の圧縮前指示・手で圧縮する実行・圧縮後指示の作業・再開） */
 export type TurnKind = "message" | "pre_compact" | "compact" | "post_compact" | "resume";
 
-/** いまの作業に「いま」を足す口: まだ / 足せる / 入力が閉じた（作業が終わるまで預かる）/ 手で圧縮する実行（足さない） */
+/** いまの作業に「いま」を足す関数: まだ / 足せる / 入力が閉じた（作業が終わるまで預かる）/ 手で圧縮する実行（足さない） */
 export type TellGate = "opening" | "open" | "closed" | "never";
 
 /**
@@ -49,7 +49,7 @@ export interface StoppedAgent {
 }
 
 /**
- * 作業の段階: 作業していない / 送る準備（理由。確かめてから動かし始めるまで・長い準備の間）/ 作業中（種類・「いま」を足す口・圧縮の様子・
+ * 作業の段階: 作業していない / 送る準備（理由。確かめてから動かし始めるまで・長い準備の間）/ 作業中（種類・「いま」を足す関数・圧縮の様子・
  * 止めるよう頼んだか・足している途中の行）/ 作業の終わりにすること（予約した作業場所の移動）が済むのを待つ（then: 済んだら続けること。殻が済んだら settled を渡す）。
  * 作業していない以外はどれも作業中に数える（chats.status は作業していないに戻ったときに結果を書く = 画面とコアが同じ時刻に「終わった」になる）
  */
@@ -159,7 +159,7 @@ export type RunEvent =
   | { type: "prepared"; next?: "send_next" | "deliver" }
   /** 殻が作業を動かし始めた（pauseAfter: 質問として送った指示の作業） */
   | { type: "turn_started"; turn: TurnKind; compactBy: CompactTrigger | null; pauseAfter?: boolean }
-  /** プロバイダーの「いま」を足す口ができた・なくなった */
+  /** プロバイダーの「いま」を足す関数ができた・なくなった */
   | { type: "tell_ready"; ready: boolean }
   /** 足した結果（drop: 文を組み立てられなかったので行を外す） */
   | { type: "tell_result"; id: string; ok: boolean; drop?: boolean }

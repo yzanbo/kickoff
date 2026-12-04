@@ -86,7 +86,7 @@ export const SEND_SCENARIOS: Scenario[] = [
   {
     id: "S08",
     behavior: 3,
-    name: "動かし始めたばかりで足す口がまだないときの「いま」は、口ができるまで待って足す（預かったままにしない）",
+    name: "動かし始めたばかりで足す関数がまだないときの「いま」は、足す関数ができるまで待って足す（預かったままにしない）",
     steps: [{ provider: "tellLate" }, start("1"), { parallel: [now("すぐあと", "held"), [{ yield: 3 }, { provider: "tellReady" }]] }, { await: { told: ["すぐあと"] } }, { check: { held: [], live: { input_closed: false } } }, end("completed", "idle")],
     expect: { runs: ["1"], told: ["すぐあと"], users: ["1", "すぐあと"] },
   },

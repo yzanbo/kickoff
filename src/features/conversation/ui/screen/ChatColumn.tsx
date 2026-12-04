@@ -28,15 +28,15 @@ interface ChatColumnProps {
   /** 表示しているか（パネルの裏のタブ・閉じたパネルでは false） */
   visible: boolean;
   beforeSend?: () => Promise<void>;
-  /** 殻（ChatShell）が 1 回だけ作った口・スクロール・チャット欄の口 */
+  /** 殻（ChatShell）が 1 回だけ作った API・スクロール・チャット欄の API */
   shell: ChatShellHandles;
 }
 
 /**
  * チャットの会話の欄（見出し・流れ・チャット欄）。殻（ChatView）の中の Activity の内側に置き、裏のタブでは止まる（effect を片付け、
  * 記録が届いても描き直さない。表に戻したら最新の記録で 1 回描く）。記録・回答待ち・作業中の様子・記録全体から作るものは、ここで
- * チャットの店の口を読む（殻は読まない）。状態は useConversationState にあり、ここは描くだけ。
- * 流れの部品が読むサブエージェント・図・裏の呼び出しは、ここから context で配る（右の欄のサブエージェントの画面は、同じ口を自分で読む）
+ * チャットの店のチャンネルを読む（殻は読まない）。状態は useConversationState にあり、ここは描くだけ。
+ * 流れの部品が読むサブエージェント・図・裏の呼び出しは、ここから context で配る（右の欄のサブエージェントの画面は、同じチャンネルを自分で読む）
  */
 export const ChatColumn = memo(function ChatColumn({ chat, project, focus, visible, beforeSend, shell }: ChatColumnProps) {
   const view = useConversationState({ chat, project, focus, beforeSend }, shell);

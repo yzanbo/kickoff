@@ -1,4 +1,4 @@
-// チャットの店（chatStore.ts）の口 log の値の作り方（チャットごとに、前の値と範囲・頭が同じなら流れの項目に渡す preface を使い回す）
+// チャットの店（chatStore.ts）のチャンネル log の値の作り方（チャットごとに、前の値と範囲・頭が同じなら流れの項目に渡す preface を使い回す）
 import { digestOf, loadedOf, prefaceOf, type LogRange } from "./chatLog";
 import type { ChatLogView, Entry } from "./chatStoreTypes";
 

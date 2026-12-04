@@ -1,5 +1,5 @@
 // 記録から導く印（持たずに済む状態）: 最後の自分の発言・作業の終わり・圧縮・圧縮前指示・消去の記録の ID と、最後の作業の終わり方。
-// 状態を作るときに記録の口から作り（marksFrom）、記録を足すたびに進める（advanceMarks）。純粋（店・時計を読まない）
+// 状態を作るときに記録を読む API から作り（marksFrom）、記録を足すたびに進める（advanceMarks）。純粋（店・時計を読まない）
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatStatus } from "@shared/chat/types";
 
@@ -39,7 +39,7 @@ export function advanceMarks(marks: TurnMarks, event: ChatEvent): TurnMarks {
   }
 }
 
-/** 記録の口（いちばん新しい記録の ID と、最後の作業の終わり） */
+/** 記録を読む API（いちばん新しい記録の ID と、最後の作業の終わり） */
 export interface MarksReader {
   latestId(chatId: number, q: { type: "user" | "result" | "compact" | "context_cleared"; preCompact?: true }): number | null;
   latestResult(chatId: number): ChatEvent | null;

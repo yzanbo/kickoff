@@ -1,4 +1,4 @@
-// 裏でまだ動いている作業の取り出し口
+// 裏でまだ動いている作業のセレクター
 import type { BackgroundState } from "@shared/ai/turnEvents";
 import { defineChatSelector, memoLast, type ChatSource } from "@/features/chat/ui";
 

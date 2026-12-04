@@ -1,4 +1,4 @@
-// チャットを変える決まり（名前・固定・グループ・アーカイブ）を、HTTP の口（PATCH /api/chats/:id）と AI のツール（update_chat・archive_chat）で 1 つにする。
+// チャットを変える決まり（名前・固定・グループ・アーカイブ）を、HTTP のルート（PATCH /api/chats/:id）と AI のツール（update_chat・archive_chat）で 1 つにする。
 // 先にすべて確かめてから変える（planChatUpdate で断るものを全部見て、applyChatUpdate で変える。途中で断って一部だけ変わらないように）。
 // 断る理由は ChatUpdateRefused の kind で返し、文は呼ぶ側が決める（HTTP は 400・404、AI は理由の文）
 import { CHAT_TITLE_MAX } from "@shared/chat/types";
@@ -109,7 +109,7 @@ function requireFamilyIdle(d: ChatUpdateDeps, chat: Chat): void {
   for (const c of [chat, ...descendantsOf(d.store.chats, chat.id)]) if (c.archived_at === null) d.requireIdle(c.id, "アーカイブ");
 }
 
-/** チャットを変える口で断る理由の応答（名前の空・長さは本文の確かめが先に 400 にする） */
+/** チャットを変えるルートで断る理由の応答（名前の空・長さは本文の確かめが先に 400 にする） */
 export const HTTP_REFUSALS: Record<ChatUpdateRefusal, () => Error> = {
   title_empty: () => new Invalid("名前が空です"),
   title_long: () => new Invalid("名前が長すぎます"),

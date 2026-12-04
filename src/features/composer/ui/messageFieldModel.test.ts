@@ -33,7 +33,7 @@ test("fieldKeyAction: 呼ぶ側 → 音声 → Enter → Esc の順に見る", (
   assert.equal(fieldKeyAction(key("Escape"), { ...base, cancellable: true, caller, voice }), "handled");
   assert.deepEqual(order, ["caller", "voice"]);
   assert.equal(fieldKeyAction(key("Escape"), { ...base, cancellable: true }), "cancel");
-  // やめる口がなければ Esc は扱わない（パネルを閉じる Esc に任せる）
+  // やめる関数がなければ Esc は扱わない（パネルを閉じる Esc に任せる）
   assert.equal(fieldKeyAction(key("Escape"), base), null);
   // 変換をやめる Esc はやめない
   assert.equal(fieldKeyAction(key("Escape", { isComposing: true }), { ...base, cancellable: true }), null);

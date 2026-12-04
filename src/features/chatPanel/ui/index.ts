@@ -1,4 +1,4 @@
-// chatPanel の画面の口（ほかの機能から読むもの）
+// chatPanel の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
 declare module "@/foundation/ui/shell/points" {

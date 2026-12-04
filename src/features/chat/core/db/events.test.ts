@@ -38,7 +38,7 @@ test("list: 範囲・種類・ID・件数・向き・サブエージェントを
   assert.deepEqual(idsOf(e.list(chat.id, { types: ["user", "text"], mainOnly: true })), [0, 4, 6]);
   const light = e.list(chat.id, { types: ["tool_use"], light: true })[0];
   assert.deepEqual(light.type === "tool_use" && light.data, { id: "t1", name: "Write", input: {} });
-  // 名前の付いた読み取りは、新しい口と同じものを返す
+  // 名前の付いた読み取りは、汎用の `list` と同じものを返す
   assert.deepEqual(e.before(chat.id, ids[5], 2), e.list(chat.id, { from: ids[3], to: ids[5] }));
   assert.deepEqual(e.before(chat.id, null, 2), e.list(chat.id, { after: ids[5] }));
   assert.deepEqual(idsOf(e.mainTexts(chat.id, ids[6])), [0, 4]);

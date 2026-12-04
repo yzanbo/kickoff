@@ -24,7 +24,7 @@ type DropMark = { kind: "row" | "stop"; index: number; side: "before" | "after" 
 export function useQueueDrag(
   queue: QueuedMessage[],
   stops: number[],
-  /** 送る口（並べ替え・印の線は応答を待たずに落とした形を出し、送れなければ戻して知らせる） */
+  /** 送る関数（並べ替え・印の線は応答を待たずに落とした形を出し、送れなければ戻して知らせる） */
   c: QueueController,
 ) {
   const [drag, setDrag] = useState<QueueDrag>();
@@ -63,7 +63,7 @@ export function useQueueDrag(
     const d = drag;
     setDrag(undefined);
     if (!d || d.at === undefined || !changes(d)) return;
-    // 落とした形は口がその場で出す（応答を待つと、並べ替える前に 1 件目が送られて消えたように見える）。送れなければ元に戻す
+    // 落とした形は API がその場で出す（応答を待つと、並べ替える前に 1 件目が送られて消えたように見える）。送れなければ元に戻す
     if (d.stop !== undefined) {
       // 印を 1 本動かす（1 件目の上にも置ける。同じ位置のほかの線は残る）
       void c.run({ op: "set_stops", stops: moveStopOnce(stops, d.stop, d.at) });

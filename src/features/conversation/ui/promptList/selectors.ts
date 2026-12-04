@@ -1,4 +1,4 @@
-// 自分の指示の一覧の取り出し口
+// 自分の指示の一覧のセレクター
 import { defineChatSelector } from "@/features/chat/ui";
 import { promptListOf } from "./promptHistory";
 
