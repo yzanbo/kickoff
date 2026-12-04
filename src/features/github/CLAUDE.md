@@ -7,7 +7,7 @@
 | ファイル | 中身 |
 |---|---|
 | `core/index.ts` | チャットの実行の環境変数（order 20。選んだアカウント） |
-| `core/gh.ts`・`account.ts` | gh を動かす唯一の口（失敗の文 `ghFailureMessage`）・アカウントの文脈 `runAsGitHubAccount` |
+| `core/gh.ts`・`account.ts` | gh を動かす唯一の所（失敗の文 `ghFailureMessage`）・アカウントの文脈 `runAsGitHubAccount` |
 | `core/service.ts`・`ghApi.ts`・`ci.ts`・`mine.ts` | `GitHubService`（書き込みは `write`）・`CiService`・全 GitHub の上の欄 |
 | `core/pulls.ts`・`routes/pulls.ts` | ブランチの PR。「プッシュして PR を作る」は `ui/pushPrItem.ts` |
 | `core/prWatch.ts` | PR の見張り `WorktreePrWatch`（CI の失敗も見る） |

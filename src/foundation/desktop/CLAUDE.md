@@ -1,8 +1,8 @@
 # メインプロセスの土台（`src/foundation/desktop`）
 
-Electron のメインプロセスと preload の土台。ウィンドウ・OS の口・仲立ちだけを持ち、コアは別のプロセス（`utilityProcess`）で動かす（メインの糸は画面の入力の道なので重さを乗せない）。入口は `src/app/desktop/`（起動の順と理由は `index.ts`）。
+Electron のメインプロセスと preload の土台。ウィンドウ・OS の API・仲立ちだけを持ち、コアは別のプロセス（`utilityProcess`）で動かす（メインの糸は画面の入力の道なので重さを乗せない）。入口は `src/app/desktop/`（起動の順と理由は `index.ts`）。
 
-## 口の一覧
+## API の一覧
 - `parts.ts`（`DesktopPart`。土台は `foundationPart.ts`、機能は各機能の `desktop/index.ts`。app が `mergeParts` で並べる）
 - `app/`: ウィンドウ `window.ts`（位置 `windowBounds.ts`・守り `windowGuard.ts`）・別ウィンドウ `popouts.ts`（`POPOUT_KINDS`）・終了 `shutdown.ts`・コアのプロセス `coreProcess.ts`（様子は `coreState.ts`）・子の Electron `childApps.ts`・外のアプリ `externalApps.ts`・眠らせない `keepAwakeRules.ts`・鍵 `secretCipher.ts`・許可 `mediaPermission.ts`・起動の記録 `startupLog.ts`・`bootRecorder.ts`・詰まり `stalls.ts`・通知 `notifications.ts`・`hangWatch.ts`
 - Dock とメニューバー: アイコン `app/dockIcon.ts`・出し入れ `app/dockPresence.ts`・メニューバー `app/statusTray.ts`（補助コマンドと 1 行 1 JSON）
@@ -17,7 +17,7 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 - アプリのウィンドウはアプリの出どころ（開発版は dev サーバー）の外へ移らせない（`guardAppNavigation`）。枠が出どころへ移れるのは、画面の文書が作った枠の最初の読み込みだけ（読んだ枠は移れず、枠の中の枠は srcdoc・空のページ・PDF ビューアーだけ。`urls.ts`）。許可（`mediaPermission.ts`）も出どころにだけ出す。
 - メインはログインシェルの PATH・localStorage・SQL を読まない（地の色のテーマは画面から受ける）。通知の要否と文・シェルはコア。
 - 画面が読み込み直される・落ちる・閉じるときの持ち物（Dock のアイコン・ターミナルなど）の片付けは `createRendererLifetimeWatcher`。
-- OS ごとの処理は `platform/` の口に集める（DB ワーカーのシェルはワーカーの入口が選ぶ。OS を足すときは両方）。Electron に依らない判定は分けてテストする。
+- OS ごとの処理は `platform/` の API に集める（DB ワーカーのシェルはワーカーの入口が選ぶ。OS を足すときは両方）。Electron に依らない判定は分けてテストする。
 - 子のプロセスは `utilityProcess` で起動する（`ELECTRON_RUN_AS_NODE` の形を足さない。製品版は fuses で切る）。DB ワーカーはコアと `MessageChannelMain` で直結する。Swift の補助コマンド（`out/native`）は `child_process` の spawn。
 - CDP は `KICKOFF_REMOTE_DEBUG` のときだけ。`KICKOFF_USER_DATA_DIR` は開発時だけ見る（製品版の DB を読まない）。ログイン時に起動は OS の設定を読む（DB に持たない）。
 

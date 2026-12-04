@@ -5,7 +5,7 @@
 ## 地図
 - `core/index.ts` が入口（`GitApi`。`status.ts`・`changes.ts`・`history.ts`・`compare.ts`・操作の表 `branches.ts`（`commitActions.ts`・`forcePush.ts` を広げる。共通は `actionKit.ts`）・`resetTrash.ts`（控えの参照 `trashRefs.ts`）・`repoLock.ts`）。取り決めは `@shared/git/contract.ts`（ブランチの PR は github）、画面は `ui/api.ts`。ファイルと検索は files。
 - `core/tools.ts`: AI の `open_diff`・`open_commit`（パスは files の `workPathIn`）。
-- `ui/`: files の口 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）と、履歴（`ui/history/`。確かめの表 `BRANCH_ACTION_UI`・操作 `GitCommandPalette`・右クリック `Commit*Menu`・詳細 `useHistoryDetail`。ワークツリーの印 `workplaceDecor`）。
+- `ui/`: files の登録先 `filesGit.ts`・変更・差分（`ChangesPane`・`DiffView`・`ChangedFiles`・`DiffStack`。表は土台 `diff/`）・履歴（`ui/history/`。確かめの表 `BRANCH_ACTION_UI`・操作 `GitCommandPalette`・右クリック `Commit*Menu`・詳細 `useHistoryDetail`。ワークツリーの印 `workplaceDecor`）。
 
 ## 決まり
 - ファイルとパスは土台の `workplaceFiles`（外を断る。保存は開いた時の指紋と比べて 409）。消すのはゴミ箱へ。

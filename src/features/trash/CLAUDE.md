@@ -22,7 +22,7 @@ AI の kickoff-trash で入れたものの元の場所の引き当て `addOrigin
 
 - 入れた時刻は片付けと同じサービスの時計で付ける。本当に消すのは `sweep`・`purgeNow` とも `purge` を通す。
 - チャット・プロジェクトは行を残して読み取りから外すだけ。本当に消すとき（`purgeChatsOf`）は、行を消す前に会話記録と添付の候補を集め、消したあと使われていないものだけ消す。
-- 同じフォルダのプロジェクトがゴミ箱にあるうちは、作る・取り込む・フォルダの変更を 409。口は端末に開かない。
+- 同じフォルダのプロジェクトがゴミ箱にあるうちは、作る・取り込む・フォルダの変更を 409。API は端末に開かない。
 - 消す操作の領域は `showTrashedToast` で知らせる。
 - 戻すとき元の場所に同じ名前があれば上書きせず、別の名前で戻すか聞く。置き場は `placeOf`（種類の `dirOf` か `details.place`。取り込みは trash/ だけ）。`putFolder` は名前の変更だけで移し、失敗したら全部戻す。
 - 完全に消すときは必ず確認する（取り消せない）。まとめて消すのは確かめたとき並んでいた ID だけ。
@@ -33,4 +33,4 @@ AI の kickoff-trash で入れたものの元の場所の引き当て `addOrigin
 - AI の kickoff-trash は画面を通らずに入れ、コアが一覧を読むときに取り込む（守りは `src/features/guard/CLAUDE.md`）。店は SSE `trash` とウィンドウに戻ったとき取り直す。
 - 会話記録を片付ける前に、ほかの Kickoff の DB も使っていないか確かめる（`siblingSessions.ts`。製品版と開発版は同じ `~/.claude/projects`）。使っていない会話記録はターミナルの Claude Code の分も出るので自動では消さない・入れない。
 - 会話の中の行は、呼び出しを開いたとき 1 回だけゴミ箱にあるか聞く。
-- テストは `core/routes.trash.test.ts`（`trashBin`・`trashClock`）。
+- テスト: `core/routes.trash.test.ts`（`trashBin`・`trashClock`）。

@@ -13,8 +13,8 @@
 | `tree/noteDrag.ts`・`noteMoveModel.ts`・`noteTransfer.ts` | ドラッグ・落とせる所・欄の間で動かす |
 | `links/NoteChipSection.tsx` | 入力欄の上の「ノート」 |
 | `commonNotes.ts`・`aiHiddenNotes.ts` | 共通のノート・AI に見せないノート |
-| `openNote.ts`・`paletteNoteModel.ts` | 開く口・⌘K の行 |
-| `tree/noteRowModel.ts`・`hiddenFiles.ts` | 行のアイコン・メニュー（隠しファイルは見るだけ）・その切り替え（⌘⇧.） |
+| `openNote.ts`・`paletteNoteModel.ts` | 開く受け手・⌘K の行 |
+| `tree/noteRowModel.ts`・`hiddenFiles.ts` | 行のアイコン・メニュー（隠しファイルは見るだけ）・切り替え（⌘⇧.） |
 
 ## 決まり
 
