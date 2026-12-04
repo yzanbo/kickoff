@@ -61,7 +61,8 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * 起動は --process-per-session（付けると初期化の答えで http の MCP を受けると言い、AI の操作ツールを渡せる。付けないと言わない）。
  * agy の --sandbox は使わず、まるごと Kickoff の砂場（sandbox-exec）で包む（agy の砂場はネットワークも切り、包んだうえで重ねるとコマンドが全部失敗する）。
  * agy はどの権限の頼みにも allow_once と reject_once しか出さないが、覚えるのはいつも Kickoff の側にする。
- * 作業中に次の指示を送ると、agy はいまの作業を end_turn で区切り、同じ会話で両方に答える（agy 1.5.24 で確かめた）ので、伝えた発言はすぐ送る
+ * 作業中に次の指示を送ると、agy はいまの作業を end_turn で区切り、同じ会話で両方に答える（agy 1.5.24 で確かめた）ので、伝えた発言はすぐ送る。
+ * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）
  */
 const GEMINI_SPEC: AcpProviderSpec = {
   id: "gemini",
@@ -76,6 +77,8 @@ const GEMINI_SPEC: AcpProviderSpec = {
   login: { methodId: "oauth-personal", args: ["acp"], notLoggedIn: GEMINI_NOT_LOGGED_IN, planOf: agyPlanOf },
   sandboxOwnDirs: agyOwnDirs,
   updates: "agy",
+  models: true,
+  commands: true,
   allowOnceOnly: true,
   steer: true,
   systemPromptMeta: agySystemPrompt,

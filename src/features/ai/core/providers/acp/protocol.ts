@@ -55,7 +55,14 @@ export interface SessionConfigOption {
   category?: string | null;
   type: string;
   currentValue?: unknown;
-  options?: ({ value: string; name: string } | { group: string; name: string; options: { value: string; name: string }[] })[];
+  options?: ({ value: string; name: string; description?: string | null } | { group: string; name: string; options: { value: string; name: string; description?: string | null }[] })[];
+}
+
+/** / のコマンド（available_commands_update の availableCommands。input.hint は引数のヒント） */
+export interface AvailableCommand {
+  name: string;
+  description?: string | null;
+  input?: { hint?: string | null } | null;
 }
 
 /** session/new・session/load・session/resume の答え */
@@ -111,6 +118,7 @@ type SessionUpdate =
   | { sessionUpdate: "usage_update"; used: number; size: number; cost?: { amount: number; currency: string } | null }
   | { sessionUpdate: "compaction_update"; compactionId: string; status: string; error?: string | null }
   | { sessionUpdate: "current_mode_update"; currentModeId: string }
+  | { sessionUpdate: "available_commands_update"; availableCommands: AvailableCommand[] }
   | { sessionUpdate: "notice"; severity: string; title: string; description?: string | null }
   | { sessionUpdate: string; [key: string]: unknown };
 

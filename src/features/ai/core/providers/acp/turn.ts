@@ -13,6 +13,7 @@ import { answerPermission } from "./permissions";
 import { promptLoop } from "./prompting";
 import { ACP_AUTH_REQUIRED, ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason } from "./protocol";
 import { createUpdateState, flushText, sessionUpdate } from "./updates";
+import type { AcpCatalog } from "./catalog";
 
 /** Kickoff から始めるログイン（サブスク。acp/auth.ts） */
 export interface AcpLogin {
@@ -81,6 +82,8 @@ export interface AcpTurnDeps {
   sandbox: SeatbeltPolicy | null;
   /** サブスクで動かしてログインの様子が分かったら知らせる（状態の覚え acp/loginState.ts。plan は答えたプランの名前・分からなければ null） */
   loginSeen?(loggedIn: boolean, plan?: string | null): void;
+  /** 届いたモデルの一覧とコマンドの覚え（acp/catalog.ts。モデル・コマンドを出さない CLI は省く） */
+  catalog?: Pick<AcpCatalog, "noteConfig" | "noteCommands" | "commandNames">;
 }
 
 /** ログインが要ると断られた失敗か（ACP の auth_required） */
@@ -165,9 +168,16 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   const remembered = deps.spec.allowOnceOnly ? new Set<string>() : null;
 
   const onNotification = (method: string, raw: unknown) => {
-    if (method !== "session/update" || loading) return; // session/load は会話を流し直すので読み飛ばす
+    if (method !== "session/update") return;
     const p = raw as SessionNotification;
     if (sessionId && p.sessionId !== sessionId) return;
+    // / のコマンドは覚えて候補に出す（会話の流し直しの間に届いたものも）
+    if (p.update.sessionUpdate === "available_commands_update") {
+      const commands = (p.update as { availableCommands?: unknown }).availableCommands;
+      if (Array.isArray(commands)) deps.catalog?.noteCommands(params.cwd, commands);
+      return;
+    }
+    if (loading) return; // session/load は会話を流し直すので読み飛ばす
     sessionUpdate(p.update as Record<string, unknown> & { sessionUpdate: string }, cb, state);
   };
   const onServerRequest = async (method: string, raw: unknown) => {
@@ -202,6 +212,8 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
       session = await rpc.request<SessionResponse>("session/new", base);
       sessionId = session.sessionId ?? null;
       fresh = true;
+      // 開いたばかりの会話の設定の選択肢（Kickoff が選ぶ前の既定）をモデルの一覧に使う
+      deps.catalog?.noteConfig(session.configOptions);
     }
     if (!sessionId) throw new Error(`${deps.spec.label} がセッションの ID を返しませんでした`);
     const id: string = sessionId;

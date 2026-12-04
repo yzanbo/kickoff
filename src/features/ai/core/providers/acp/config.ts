@@ -2,6 +2,7 @@ import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import type { AgentCapabilities, ContentBlock, McpServerHttp, SessionConfigOption, SessionMode, SessionRequestBase } from "./protocol";
 import { launchEnv } from "@/features/ai/core/providers/shared/process";
+import { choicesOf, selectOf } from "./catalog";
 
 /**
  * 実行の指定を ACP の形にする（純粋関数）。どの CLI でも同じ決まりで、違いはエージェントの初期化の答え（capabilities）で分ける
@@ -27,22 +28,22 @@ export function modeFor(modes: SessionMode[], permissionMode: ProviderTurnParams
   return wanted.find((id) => modes.some((m) => m.id === id)) ?? null;
 }
 
-/** 選べる値の一覧（グループの中も） */
-function optionValues(option: SessionConfigOption): string[] {
-  return (option.options ?? []).flatMap((o) => ("value" in o ? [o.value] : o.options.map((x) => x.value)));
-}
-
-/** 選びたい値（モデル・考える深さ）を、エージェントが出した設定の項目に当てる（その値を選べるときだけ。null は指定しない） */
+/**
+ * 選びたい値（モデル・考える深さ）を、エージェントが出した設定の項目に当てる（その値を選べるときだけ。null は指定しない）。
+ * 深さの max は、選べずに xhigh を選べるなら xhigh に直す（Codex と同じ。agy の考える深さは low〜xhigh）
+ */
 export function configChoices(options: SessionConfigOption[], params: Pick<ProviderTurnParams, "model" | "effort">): { configId: string; value: string }[] {
   const wanted: [string, string | null][] = [
     ["model", params.model],
     ["thought_level", params.effort],
   ];
   return wanted.flatMap(([category, value]) => {
-    if (!value) return [];
-    const option = options.find((o) => o.category === category && o.type === "select");
-    if (!option || option.currentValue === value || !optionValues(option).includes(value)) return [];
-    return [{ configId: option.id, value }];
+    const option = value ? selectOf(options, category) : null;
+    if (!value || !option) return [];
+    const values = choicesOf(option).map((c) => c.value);
+    const chosen = values.includes(value) ? value : value === "max" && values.includes("xhigh") ? "xhigh" : null;
+    if (!chosen || option.currentValue === chosen) return [];
+    return [{ configId: option.id, value: chosen }];
   });
 }
 

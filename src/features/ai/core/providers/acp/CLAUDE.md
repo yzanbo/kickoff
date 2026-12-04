@@ -3,8 +3,9 @@
 Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy acp`）の共通の実装。CLI ごとの違いは `AcpProviderSpec`（`cursor/`・`gemini/` が決める）で分け、AI の名前で if を書かない。
 
 ## 地図
-- `provider.ts`（状態・実行の起動・`ask`）・`turn.ts`（1 回の実行）・`prompting.ts`（指示を送る・作業中に伝える）・`updates.ts`（知らせを記録に）・`permissions.ts`（権限の頼みに守りを当てる）・`config.ts`（モード・設定の選択肢）・`sandbox.ts`（包む砂場）・`auth.ts`・`loginState.ts`（ログイン）。
+- `provider.ts`（状態・実行の起動・`ask`）・`turn.ts`（1 回の実行）・`prompting.ts`（指示を送る・作業中に伝える）・`updates.ts`（知らせを記録に）・`permissions.ts`（権限の頼みに守りを当てる）・`config.ts`（モード・設定の選択肢）・`catalog.ts`（モデルの一覧と / のコマンドの覚え）・`sandbox.ts`（包む砂場）・`auth.ts`・`loginState.ts`（ログイン）。
 
 ## 決まり
 - 作業中の発言・断った理由は指示の後に次の指示で送る（`steer` の CLI は発言をすぐ）。画像は `promptCapabilities.image` のときだけ image の塊でも渡す。
 - `ask`（名前付け・要約）は一時フォルダの新しい会話で聞き、消す口がなければ閉じるだけ（agy は消す口がないので、agy の会話の記録（`~/.gemini` の置き場）に残る）。
+- モデル・深さ・コマンドは ACP に一覧を聞く口がないので、会話を開いた答えの設定の選択肢と `available_commands_update` を `AcpCatalog` に覚え、何も届いていないときだけ一時フォルダで 1 回確かめる（失敗したら 5 分は確かめ直さない）。深さの `max` は `xhigh` があればそれで送り、決めていなければ送らない。

@@ -22,6 +22,8 @@ export interface AcpAuthDeps {
   spawn: AgentLaunch["spawn"];
   spec: AcpAgentSpec & { login: AcpLogin };
   baseEnv: Record<string, string | undefined>;
+  /** ログインの確かめで会話を開けたときの答え（設定の選択肢をモデルの一覧に使う） */
+  seen?(session: SessionResponse): void;
 }
 
 const SUBSCRIPTION: { auth: ProviderAuth } = { auth: { mode: "subscription", apiKey: null } };
@@ -77,6 +79,7 @@ export async function probeAcpLogin(deps: AcpAuthDeps): Promise<AcpLoginProbe> {
   try {
     const cwd = os.tmpdir();
     const session = await withTimeout(rpc.request<SessionResponse>("session/new", { cwd, mcpServers: [] }), PROBE_TIMEOUT_MS, `${deps.spec.label} がログインの様子を時間内に答えませんでした`);
+    deps.seen?.(session);
     if (session.sessionId && init.agentCapabilities?.sessionCapabilities?.close) await rpc.request("session/close", { sessionId: session.sessionId }).catch(() => {});
     return { loggedIn: true, plan: deps.spec.login.planOf?.(session) ?? null };
   } catch (e) {

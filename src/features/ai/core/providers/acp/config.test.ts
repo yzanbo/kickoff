@@ -25,6 +25,9 @@ test("設定の項目: 選んだモデル・考える深さは、エージェン
   ]);
   assert.deepEqual(configChoices(options, { model: "m1", effort: "max" }), [], "いまの値・選べない値は送らない");
   assert.deepEqual(configChoices(options, { model: null, effort: null }), []);
+  // agy の考える深さは low〜xhigh: max は xhigh に直す（Codex と同じ）
+  const agy = [{ id: "thought_level", name: "Thinking Level", category: "thought_level", type: "select", currentValue: "high", options: ["low", "medium", "high", "xhigh"].map((v) => ({ value: v, name: v })) }];
+  assert.deepEqual(configChoices(agy, { model: null, effort: "max" }), [{ configId: "thought_level", value: "xhigh" }]);
 });
 
 test("起動の環境変数: 鍵の変数は外し、API キーのときだけ決めた変数に入れる。Kickoff の変数（GH_TOKEN など）は重ねる", () => {
