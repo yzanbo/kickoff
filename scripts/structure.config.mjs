@@ -69,7 +69,7 @@
  * @property {string[]} files            見るファイル（層か glob）
  * @property {string[]} [allow]          決まりを当てないファイル（その API の実装など）
  * @property {"include"|"exclude"} [tests] 既定 exclude
- * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, exportExcept?: string[], text?: string }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も）など）
+ * @property {{ call?: string, member?: string, new?: string, args?: number, typeArgs?: string, exportExcept?: string[], text?: string, except?: string[] }[]} forbid  禁じる呼び出し（"setTimeout"・member "Date.now"・new "Date" と args 0 で引数なしだけ・member "app.get"・exportExcept で並べた名前のほかの export・text で文字そのもの（コメント・文字列も。except の語は除く）など）
  * @property {string} message
  *
  * @typedef {Object} SingleUseRule
@@ -240,6 +240,14 @@ export default {
       tests: "include",
       forbid: [{ text: "窓" }],
       message: "「窓」と書かない（アプリの枠はウィンドウ、<dialog> はダイアログ、Popover はポップオーバー、見えている行だけ描く仕組みは仮想スクロール、AI の文脈はコンテキストウィンドウ）",
+    },
+    {
+      name: "no-word-kuchi",
+      files: ["src/**", "mobile/src/**", "scripts/**", "*.{ts,mjs}"],
+      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"],
+      tests: "include",
+      forbid: [{ text: "口", except: ["入口"] }],
+      message: "「口」と書かない（関数のまとまりは API、1 つの関数は「〇〇する関数」、HTTP の要求を受ける所はルート、ほかの頼みを受ける所は受け手、上が登録する所は登録先。「入口」は残す）",
     },
   ],
   placement: [

@@ -372,6 +372,18 @@ test("禁じる書き方: text はコメント・文字列・CSS の文字その
   );
 });
 
+test("禁じる書き方: text の except に並べた語は数えない（普通の言葉として残す語）", () => {
+  const sources = new Map([
+    ["src/a.ts", "// 語句と禁句と句"],
+    ["src/ok.ts", "// 文の語句"],
+  ]);
+  const config = { tests: [], patterns: [{ name: "no-word", files: ["src/**"], forbid: [{ text: "句", except: ["語句"] }], message: "書かない" }] };
+  assert.deepEqual(
+    checkPatterns(sources, config).map((v) => [v.key, v.value]),
+    [["pattern:no-word:src/a.ts", 2]],
+  );
+});
+
 test("置かないファイル: deny に合うファイル（except を除く）", () => {
   const files = ["src/features/x/a.ts", "src/features/x/CLAUDE.md", "src/features/x/core/a.ts", "src/features/y/keep.ts"];
   const config = { placement: [{ name: "feature-root-no-code", deny: ["src/features/*/*.{ts,tsx,css}"], except: ["src/features/y/**"], message: "機能の直下にコードを置かない" }] };
