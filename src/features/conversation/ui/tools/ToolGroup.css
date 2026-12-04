@@ -170,7 +170,7 @@
     background: color-mix(in srgb, var(--ng) 10%, transparent);
   }
 
-  /* 失敗した作業の直す操作（FailedTurnActions）: 終わりの行の下に小さなボタンを並べる */
+  /* 失敗した作業の直す操作（FailedTurnActions）・計画で進める操作（PlanReadyActions）: 終わりの行の下に小さなボタンを並べる */
 
   .turn-retry {
     display: flex;

@@ -30,6 +30,8 @@ test("「できる・できない」は前の AI の名前の分かれ道と同�
   assert.deepEqual(can("wrapped_sandbox"), ["gemini"]);
   // 自動の圧縮の前に圧縮前指示を挟む（PreCompact のフックを持つのは Claude だけ。ほかは手での圧縮の前だけ）
   assert.deepEqual(can("auto_pre_compact"), ["claude"]);
+  // 計画の承認のカード（Claude は ExitPlanMode、Cursor は cursor/create_plan）。Gemini は計画の文書と「この計画で進める」
+  assert.deepEqual(can("plan_approval"), ["claude", "cursor"]);
   // ブラウザでのログイン（Codex は ChatGPT、Gemini は agy 自身の Google のログイン）。初めての注意は規約が変わったばかりの Gemini だけ
   assert.deepEqual(can("login"), ["codex", "gemini"]);
   assert.deepEqual(PROVIDER_IDS.filter((id) => PROVIDERS[id].loginNotice !== null), ["gemini"]);

@@ -1,7 +1,7 @@
-// 書き直し・送り直し・ファイルを戻す・再試行の口（RewindActions。conversation の中だけで読む。実装は rewind/、読むのは messages/ と rewind/ なので、輪にならないよう両方の外に置く）
+// 書き直し・送り直し・ファイルを戻す・再試行・計画で進めるの口（RewindActions。conversation の中だけで読む。実装は rewind/、読むのは messages/・rewind/・plan/ なので、輪にならないよう外に置く）
 import { createContext, useContext } from "react";
 import type { Attachment } from "@shared/chat/types";
-import type { EffortLevel, ProviderId } from "@shared/settings/types";
+import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
 import type { Cell } from "@/foundation/ui/store";
 
 /** 直す操作を出す失敗の作業: いちばん新しい作業の終わりが失敗で、そのあと発言していないもの（その作業の終わりの記録と、元の自分の発言） */
@@ -40,6 +40,8 @@ export interface RewindActions {
   restoreFiles: (eventId: number) => Promise<void>;
   /** 失敗した作業を、続きから再試行する（深さ・モデルを変えるときは、チャット欄の選択も同じに変える） */
   retry: (change?: RetryChange) => void;
+  /** 計画モードを mode に戻して、計画で進めるよう送る（チャット欄のモードも同じに変える。計画の承認のカードがない AI の計画モードの作業の終わり） */
+  proceedPlan: (mode: PermissionMode) => void;
   /** 失敗した作業の直し方（作業中・失敗していなければ null） */
   readonly choices: Cell<RetryChoices | null>;
 }

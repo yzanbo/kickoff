@@ -1,4 +1,4 @@
-// 書き直し・送り直し・ファイルを戻す・再試行の口（RewindActions）の実装。チャットの画面がチャットごとに 1 回だけ作り、選択と送り方を描くたびに入れ直す
+// 書き直し・送り直し・ファイルを戻す・再試行・計画で進めるの口（RewindActions）の実装。チャットの画面がチャットごとに 1 回だけ作り、選択と送り方を描くたびに入れ直す
 import type { Attachment } from "@shared/chat/types";
 import { turnsApi } from "@/features/chat/ui";
 import { createCell } from "@/foundation/ui/store";
@@ -8,6 +8,7 @@ import { SendCancelled } from "@/features/composer/ui";
 import { confirmRewindSend, restoreFilesBefore } from "./rewindActions";
 import type { RetryChoices, RewindActions } from "@/features/conversation/ui/rewindContext";
 import { retryTurn } from "./useRetryChoices";
+import { proceedWithPlan } from "@/features/conversation/ui/plan/proceedPlan";
 import { clearStoredIds } from "@/foundation/ui/storage";
 import { storage } from "@/features/conversation/ui/storage";
 import { isBubbleEditFrom } from "@/features/conversation/ui/messages/bubbleEditKeys";
@@ -49,6 +50,7 @@ export function createRewindActions(chatId: number, follow: () => void): RewindP
     },
     restoreFiles: (eventId) => restoreFilesBefore(chatId, eventId),
     retry: (change) => retryTurn(chatId, now().options, change),
+    proceedPlan: (mode) => proceedWithPlan(chatId, now().options, mode),
     choices: createCell<RetryChoices | null>(null),
   };
   return {

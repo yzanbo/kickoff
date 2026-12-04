@@ -11,6 +11,7 @@ import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { TurnChanges } from "@/features/conversation/ui/tools/TurnChanges";
 import { FailedTurnActions } from "@/features/conversation/ui/rewind/FailedTurnActions";
+import { PlanReadyActions } from "@/features/conversation/ui/plan/PlanReadyActions";
 import { HandBackButton, HandBackMarks } from "@/features/childChats/ui";
 import { useFeatureBlock } from "@/features/ai/ui";
 import { useBeforeWorkplaceMove, useTimelineBusy, turnsApi, useKnownChat } from "@/features/chat/ui";
@@ -29,6 +30,7 @@ export function TurnEnd({ event }: { event: ChatEventOf<"result"> }) {
       {extras?.changes && <TurnChanges files={extras.changes} chatId={event.chat_id} resultId={event.id} />}
       <TurnFooter event={event} extras={extras} />
       <FailedTurnActions resultId={event.id} />
+      <PlanReadyActions chatId={event.chat_id} resultId={event.id} />
     </>
   );
 }
