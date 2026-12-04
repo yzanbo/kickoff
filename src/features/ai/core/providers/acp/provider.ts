@@ -7,10 +7,12 @@ import { findExecutable } from "@/foundation/core/system/exec";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
-import type { AgentProvider, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import type { AgentProvider, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
+import { probeAcpLogin, startAcpLogin, type AcpAuthDeps } from "./auth";
 import { acpEnv } from "./config";
+import { AcpLoginState } from "./loginState";
 import type { ContentBlock, RequestPermissionRequest, SessionNotification, SessionResponse } from "./protocol";
-import { openAgent, runAcpTurn, type AcpAgentSpec, type AgentLaunch } from "./turn";
+import { authRequired, openAgent, runAcpTurn, type AcpAgentSpec, type AgentLaunch } from "./turn";
 import { SANDBOX_EXEC, seatbeltArgs, seatbeltPolicy, seatbeltProfile, type SeatbeltPolicy } from "./sandbox";
 import { cliVersion } from "@/features/ai/core/providers/shared/process";
 import { withTimeout } from "@shared/foundation/time";
@@ -34,7 +36,7 @@ export interface AcpProviderSpec extends AcpAgentSpec {
   command: string;
   /** 入っていないときの案内 */
   installHint: string;
-  /** 状態の説明（入っているとき） */
+  /** 状態の説明（入っているとき。Kickoff から始めるログイン（login）があれば、ログインしているときの説明で、後ろに答えたプランの名前を添える） */
   statusDetail: string;
   /**
    * まるごと Kickoff の砂場（sandbox-exec）で包んで起動するときの、CLI 自身が書く置き場（実体のパス）。省けば包まない。
@@ -50,6 +52,7 @@ export const SANDBOX_UNAVAILABLE = "Kickoff の砂場（macOS の sandbox-exec�
  * ACP（Agent Client Protocol）のエージェントを動かす共通のプロバイダー。
  * Cursor（`agent acp`）と Gemini（Antigravity CLI の `agy acp`）が、CLI ごとの違い（AcpProviderSpec）だけを決めて使う。
  * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。分岐・モデルの一覧・使用枠は ACP に口がないので持たない。
+ * Kickoff から始めるログイン（spec.login）がある CLI は、ブラウザでのログイン（login）を持ち、状態はログインしているかを CLI に聞いて見分ける（acp/auth.ts・loginState.ts）。
  * 本物のアカウントで確かめるまで、画面では「対応予定」のまま（createProviders が開発用の環境変数のときだけこれを使う）
  */
 export class AcpProvider implements AgentProvider {
@@ -60,6 +63,9 @@ export class AcpProvider implements AgentProvider {
   private readonly spawnFor: (command: string) => StdioSpawn;
   private readonly sandboxExec: string | null;
   private readonly baseEnv: Record<string, string | undefined>;
+  /** サブスクのログインの様子の覚え（Kickoff から始めるログインがない CLI は null = いつもログイン済み） */
+  private readonly loginState: AcpLoginState | null;
+  readonly login?: () => Promise<ProviderLogin>;
 
   constructor(
     private readonly spec: AcpProviderSpec,
@@ -72,6 +78,28 @@ export class AcpProvider implements AgentProvider {
     this.spawnFor = fake ? () => fake : spawnStdio;
     this.sandboxExec = opts.sandboxExec !== undefined ? opts.sandboxExec : fake ? SANDBOX_EXEC : findExecutable([path.basename(SANDBOX_EXEC)], [path.dirname(SANDBOX_EXEC)]);
     this.baseEnv = opts.env ?? process.env;
+    this.loginState = spec.login ? new AcpLoginState(() => probeAcpLogin(this.authDeps())) : null;
+    if (spec.login) {
+      this.login = async () => {
+        const login = await startAcpLogin(this.authDeps());
+        void login.completed.then(() => this.loginState?.note(true), () => {});
+        return login;
+      };
+    }
+  }
+
+  /** ログインとログインの確かめの起動（砂場で包まない。CLI がキーチェーンに書き、ブラウザを開くため） */
+  private authDeps(): AcpAuthDeps {
+    const login = this.spec.login;
+    if (!this.executable || !login) throw new Error(this.spec.installHint);
+    return { spawn: this.spawnFor(this.executable), spec: { ...this.spec, login }, baseEnv: this.baseEnv };
+  }
+
+  /** サブスクでログインが要ると断られたら、覚えを直してログインの案内の失敗にする（ほかの失敗・API キーのときはそのまま） */
+  private loginFailure(error: unknown, params: Pick<ProviderTurnParams, "auth">): unknown {
+    if (params.auth?.mode === "api_key" || !this.spec.login || !authRequired(error)) return error;
+    this.loginState?.note(false);
+    return new Error(this.spec.login.notLoggedIn);
   }
 
   /**
@@ -96,14 +124,20 @@ export class AcpProvider implements AgentProvider {
     const base = { id: this.id, label: this.label, implemented: true };
     if (!this.executable) return { ...base, installed: false, logged_in: false, detail: this.spec.installHint };
     const version = this.opts.spawn ? null : await cliVersion(this.executable);
-    return { ...base, installed: true, logged_in: true, detail: `${this.spec.statusDetail}${version ? ` · ${version}` : ""}` };
+    const installed = { ...base, installed: true, version };
+    if (!this.loginState || !this.spec.login) return { ...installed, logged_in: true, detail: this.spec.statusDetail };
+    const known = await this.loginState.current();
+    if ("error" in known) return { ...installed, logged_in: false, detail: `ログイン状態を取得できませんでした: ${known.error}` };
+    if (!known.loggedIn) return { ...installed, logged_in: false, detail: this.spec.login.notLoggedIn };
+    return { ...installed, logged_in: true, detail: `${this.spec.statusDetail}${known.plan ? `（${known.plan}）` : ""}` };
   }
 
   run(params: ProviderTurnParams, callbacks: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
     if (!this.executable) return Promise.resolve({ status: "failed", sessionId: params.resumeSessionId, error: this.spec.installHint });
     const launched = this.launchFor(this.executable, params);
     if ("error" in launched) return Promise.resolve({ status: "failed", sessionId: params.resumeSessionId, error: launched.error });
-    return runAcpTurn({ ...launched, spec: this.spec, baseEnv: this.baseEnv }, params, callbacks, signal);
+    const state = this.loginState;
+    return runAcpTurn({ ...launched, spec: this.spec, baseEnv: this.baseEnv, loginSeen: state ? (loggedIn, plan) => state.note(loggedIn, plan) : undefined }, params, callbacks, signal);
   }
 
   /**
@@ -139,7 +173,10 @@ export class AcpProvider implements AgentProvider {
       },
     );
     try {
-      const session = await rpc.request<SessionResponse>("session/new", { cwd, mcpServers: [] });
+      const session = await rpc.request<SessionResponse>("session/new", { cwd, mcpServers: [] }).catch((e: unknown) => {
+        throw this.loginFailure(e, auth);
+      });
+      if (auth.auth?.mode !== "api_key") this.loginState?.note(true, this.spec.login?.planOf?.(session) ?? null);
       sessionId = session.sessionId ?? null;
       if (!sessionId) throw new Error(`${this.label} がセッションの ID を返しませんでした`);
       await withTimeout(rpc.request("session/prompt", { sessionId, prompt: [{ type: "text", text: prompt }] }), ASK_TIMEOUT_MS, `${this.label} が時間内に答えませんでした`);

@@ -13,8 +13,8 @@ export function createLoginSessions(providers: Record<ProviderId, AgentProvider>
   // 利用者がやめたログイン（終わりを「やめた」として知らせる）
   const cancelled = new WeakSet<ProviderLogin>();
   return {
-    /** 始める（ブラウザで開く URL を返す。ブラウザでのログインを持たない AI は 400） */
-    async start(id: ProviderId): Promise<string> {
+    /** 始める（ブラウザで開く URL を返す。CLI が自分でブラウザを開くなら null。ブラウザでのログインを持たない AI は 400） */
+    async start(id: ProviderId): Promise<string | null> {
       const provider = providers[id];
       if (!provider.login) throw new Invalid(`${provider.label} は Kickoff からブラウザでログインできません`);
       // 前のログインは覚えから外してからやめる（やめた知らせが、いまのログインの失敗として流れないように）

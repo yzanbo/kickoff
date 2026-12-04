@@ -53,7 +53,7 @@ export interface AgentProvider {
   rewindFiles?(sessionId: string, messageId: string, cwd: string, dryRun: boolean): Promise<FileRewindResult>;
   /**
    * ブラウザでログインを始める（CLI が自分でログインの戻り先を受け、資格情報を CLI の置き場に書く。Kickoff は資格情報を持たない）。
-   * 開く URL と、終わりを待つ口・やめる口を返す。ブラウザでのログインを持たないプロバイダーは未実装
+   * 開く URL（CLI が自分でブラウザを開くなら null）と、終わりを待つ口・やめる口を返す。ブラウザでのログインを持たないプロバイダーは未実装
    */
   login?(): Promise<ProviderLogin>;
   /** 推論の深さを指定しないとき（既定）に CLI が使う深さを設定から求める（読むだけ。対応していなければ未実装） */
@@ -66,8 +66,8 @@ export interface AgentProvider {
 
 /** 始めたブラウザでのログイン（login の答え） */
 export interface ProviderLogin {
-  /** 利用者のブラウザで開く URL */
-  authUrl: string;
+  /** 利用者のブラウザで開く URL（null なら CLI が自分でブラウザを開く。Gemini の agy） */
+  authUrl: string | null;
   /** ログインの終わり（成功なら true。失敗・やめたら理由で reject） */
   completed: Promise<true>;
   /** やめる */

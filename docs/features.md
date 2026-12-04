@@ -932,8 +932,8 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-009 | サーバー・AI・gh の様子を見る | ai | M |
-| SET-010 | Claude Code のログイン状態とプラン | ai | T:routes.providerAuth |
-| SET-011 | AI ごとにログインの仕方（サブスク / API キー）を選び API キーを置く | ai | M |
+| SET-010 | AI のログイン状態とプラン・ブラウザでログイン | ai | T:routes.providerAuth |
+| SET-011 | AI ごとにログインの仕方を選び API キーを置く | ai | M |
 
 ### 下の帯と使用枠
 | ID | 機能 | 持ち主 | 確かめ方 |

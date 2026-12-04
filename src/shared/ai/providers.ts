@@ -56,10 +56,10 @@ export interface ProviderInfo {
   /** つながったかを確かめる先（通信の切断で止まったあと、返事があれば再開する。その AI の API） */
   reachability: string;
   /**
-   * サブスクでは使わず、API キーでだけ動かすか（Gemini（Antigravity）のログインをほかのアプリから使うのは利用規約で禁じられているので、
-   * 定額のプランとしては扱わない）
+   * 設定の「接続」で初めて「ブラウザでログイン」を押したときに 1 回だけ出す注意と、確かめ先の規約（null なら出さない）。
+   * Gemini（Antigravity）は、規約で許された形（改変しない agy を ACP で包む）で動かすことを、知ったうえで使い始めてもらう
    */
-  apiKeyOnly: boolean;
+  loginNotice: { text: string; link: { label: string; url: string } } | null;
 }
 
 /** つながったかを確かめる先の既定（Anthropic の API。ほかの AI は、その AI の先が決まるまでこれ） */
@@ -75,7 +75,7 @@ export const PROVIDERS = {
     installHint: null,
     capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools"],
     reachability: ANTHROPIC_API,
-    apiKeyOnly: false,
+    loginNotice: null,
   },
   codex: {
     label: PROVIDER_LABELS.codex,
@@ -86,9 +86,9 @@ export const PROVIDERS = {
     installHint: "codex CLI が見つかりません（brew install codex）",
     capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go", "actual_effort"],
     reachability: "https://api.openai.com/",
-    apiKeyOnly: false,
+    loginNotice: null,
   },
-  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, apiKeyOnly: false },
+  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null },
   cursor: {
     label: PROVIDER_LABELS.cursor,
     short: null,
@@ -98,7 +98,7 @@ export const PROVIDERS = {
     installHint: "Cursor の CLI（agent）が見つかりません（curl https://cursor.com/install -fsS | bash）",
     capabilities: ["ask"],
     reachability: ANTHROPIC_API,
-    apiKeyOnly: false,
+    loginNotice: null,
   },
   gemini: {
     label: PROVIDER_LABELS.gemini,
@@ -107,9 +107,12 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["ask", "sandbox_off", "wrapped_sandbox"],
+    capabilities: ["ask", "login", "sandbox_off", "wrapped_sandbox"],
     reachability: ANTHROPIC_API,
-    apiKeyOnly: true,
+    loginNotice: {
+      text: "Kickoff は Antigravity CLI（agy）を、Google の規約で許された形（ACP）で動かします。ログインは agy 自身が受け、Kickoff はログインの情報を持ちません。",
+      link: { label: "Google Antigravity の利用規約", url: "https://antigravity.google/terms" },
+    },
   },
 } as const satisfies Record<ProviderId, ProviderInfo>;
 

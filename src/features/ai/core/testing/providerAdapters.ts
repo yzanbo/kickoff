@@ -163,7 +163,7 @@ function acpAdapterOf(id: "acp" | "gemini", steer: boolean, providerOf: (agent: 
     crashError: /終了コード 2/,
     make(script) {
       // http の MCP と続き（session/resume）を受けるエージェント
-      const agent: FakeAcpAgent = fakeAcpAgent({ mcpCapabilities: { http: true }, sessionCapabilities: { resume: {} } }, id === "gemini" ? [{ id: "gemini-api-key", name: "Gemini API key" }] : []);
+      const agent: FakeAcpAgent = fakeAcpAgent({ mcpCapabilities: { http: true }, sessionCapabilities: { resume: {} } });
       const hold = holdPoint();
       const answers: FakeAgentAnswer[] = [];
       const steered = deferred<void>();
@@ -233,13 +233,7 @@ function acpAdapterOf(id: "acp" | "gemini", steer: boolean, providerOf: (agent: 
 /** ACP（Cursor）: 作業中に足した発言は預かり、いまの指示が終わってから送る */
 export const acpAdapter = acpAdapterOf("acp", false, (agent) => cursorProvider({ spawn: agent.spawn }));
 
-/**
- * Gemini（agy）: 作業中に足した発言はすぐ送り、agy はいまの指示を区切って同じ会話で答える。
- * API キーでだけ動かす（サブスクでは起動しない）ので、確かめの実行に API キーを足す
- */
-export const geminiAdapter = acpAdapterOf("gemini", true, (agent) => {
-  const inner = geminiProvider({ spawn: agent.spawn });
-  return { id: inner.id, label: inner.label, implemented: true, status: () => inner.status(), run: (p, cb, signal) => inner.run({ ...p, auth: { mode: "api_key", apiKey: "AIza-test" } }, cb, signal) };
-});
+/** Gemini（agy）: 作業中に足した発言はすぐ送り、agy はいまの指示を区切って同じ会話で答える（サブスク = agy が保存したログインで動かす） */
+export const geminiAdapter = acpAdapterOf("gemini", true, (agent) => geminiProvider({ spawn: agent.spawn }));
 
 export const PROVIDER_ADAPTERS: readonly ProviderAdapter[] = [claudeAdapter, codexAdapter, copilotAdapter, acpAdapter, geminiAdapter];

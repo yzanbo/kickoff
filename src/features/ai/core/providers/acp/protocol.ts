@@ -63,7 +63,12 @@ export interface SessionResponse {
   sessionId?: string;
   modes?: { currentModeId: string; availableModes: SessionMode[] } | null;
   configOptions?: SessionConfigOption[] | null;
+  /** エージェント独自の拡張（agy はプランの名前をここで答える） */
+  _meta?: Record<string, unknown> | null;
 }
+
+/** ログインが要るときの失敗のコード（ACP の決まりの auth_required。ログインしていないエージェントが session/new などを断る） */
+export const ACP_AUTH_REQUIRED = -32000;
 
 export interface SessionRequestBase {
   cwd: string;

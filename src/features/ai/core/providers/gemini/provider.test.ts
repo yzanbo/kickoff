@@ -1,28 +1,14 @@
-// Gemini（agy）だけの振る舞いを偽の agy で確かめる（本物の agy・アカウントは使わない）: API キーの認証・砂場で包む起動・権限の頼み・作業中に伝える・続き・システムプロンプト
+// Gemini（agy）だけの振る舞いを偽の agy で確かめる（本物の agy・アカウントは使わない）: 砂場で包む起動・権限の頼み・作業中に伝える・続き・システムプロンプト（ログインと API キーは login.test.ts）
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { fakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { until } from "@/app/core/testing/testCore";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { acpParams, agyAgent, agyParams, agyPermission, guardedRun, onPrompt, promptsOf, tick, update } from "@/features/ai/core/providers/testing/acp";
+import { agyAgent, agyParams, agyPermission, guardedRun, onPrompt, promptsOf, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { SANDBOX_UNAVAILABLE } from "@/features/ai/core/providers/acp/provider";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
-import { GEMINI_NEEDS_API_KEY, agySessionMissing, geminiProvider } from "./provider";
-
-test("Gemini（agy）: API キーでないなら起動せずに理由を返し、API キーなら GEMINI_API_KEY と gemini-api-key で認証する", async () => {
-  const agent = fakeAcpAgent({}, [{ id: "oauth-personal", name: "Google" }, { id: "gemini-api-key", name: "Gemini API key" }]);
-  const provider = geminiProvider({ spawn: agent.spawn, env: { GOOGLE_API_KEY: "leak" } });
-  const refused = await provider.run(acpParams(), recorder().cb, new AbortController().signal);
-  assert.deepEqual(refused, { status: "failed", sessionId: null, error: GEMINI_NEEDS_API_KEY });
-  assert.equal(agent.spawned.length, 0);
-
-  const result = await provider.run(acpParams({ auth: { mode: "api_key", apiKey: "AIza-1" } }), recorder().cb, new AbortController().signal);
-  assert.equal(result.status, "completed");
-  assert.equal(agent.spawned[0].env.GEMINI_API_KEY, "AIza-1");
-  assert.equal(agent.spawned[0].env.GOOGLE_API_KEY, undefined);
-  assert.deepEqual(await agent.waitFor("authenticate"), { methodId: "gemini-api-key" });
-});
+import { agySessionMissing, geminiProvider } from "./provider";
 
 test("Gemini（agy）の起動: --process-per-session で、砂場の一覧があれば sandbox-exec の決まりで包む（砂場なし・一覧なしは包まない。起こせなければ動かさない）", async () => {
   const wrapped = agyAgent();

@@ -23,10 +23,10 @@ test("providerSwitchBlock: インストールとログイン・API キーを確�
   assert.equal(providerSwitchBlock(status()), null);
 });
 
-test("providerPickBlock: Gemini（Antigravity）は API キーを置いて API キーの設定にしたときだけ選べる", () => {
+test("providerPickBlock: Gemini（Antigravity）はサブスク（agy 自身のログイン）でも API キーでも選べる（ログインしていなければ送ったときに案内を返す）", () => {
   const gemini = (patch: Partial<ProviderStatus>) => status({ id: "gemini", label: "Gemini（Antigravity）", ...patch });
-  assert.match(providerPickBlock("gemini", gemini({})) ?? "", /API キーでだけ動きます/);
-  assert.match(providerPickBlock("gemini", gemini({ auth_mode: "api_key" })) ?? "", /API キーでだけ/);
+  assert.equal(providerPickBlock("gemini", gemini({})), null);
+  assert.equal(providerPickBlock("gemini", gemini({ logged_in: false })), null);
   assert.equal(providerPickBlock("gemini", gemini({ auth_mode: "api_key", has_api_key: true })), null);
 });
 

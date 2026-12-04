@@ -120,3 +120,25 @@ test("ブラウザでのログイン: 始めると開く URL を返し、終わ�
     unsubscribe();
   }
 });
+
+test("ブラウザでのログイン: CLI が自分でブラウザを開く AI（Gemini の agy）は auth_url が null で、終わりは同じく provider_login で知らせる", async () => {
+  const { call, bus, provider } = setup({ features: ["ai", "chat", "settings", "childChats"] });
+  const events: unknown[] = [];
+  const unsubscribe = bus.subscribe((e) => {
+    if (e.type === "provider_login") events.push(e);
+  });
+  let finish!: () => void;
+  Object.assign(provider, {
+    login: async () => ({ authUrl: null, completed: new Promise<true>((resolve) => (finish = () => resolve(true))), cancel: () => {} }),
+  });
+  try {
+    const started = await call("POST", "/api/providers/gemini/login");
+    assert.equal(started.status, 200);
+    assert.deepEqual(started.body, { auth_url: null });
+    finish();
+    await until(() => events.length === 1);
+    assert.deepEqual(events[0], { type: "provider_login", provider: "gemini", status: "completed", error: null });
+  } finally {
+    unsubscribe();
+  }
+});

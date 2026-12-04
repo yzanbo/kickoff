@@ -22,7 +22,7 @@ export function experimentalProviders(env: Record<string, string | undefined> = 
 
 /**
  * 利用可能なプロバイダー。新しいプロバイダーはここに追加する。
- * authFor: 実行の外で 1 回だけ聞くとき（名前・要約など）のログインの仕方（設定の API キー）。API キーでしか動かない AI（Gemini）が使う
+ * authFor: 実行の外で 1 回だけ聞くとき（名前・要約など）のログインの仕方（設定の API キー）。ACP の AI（Cursor・Gemini）が使う
  */
 export function createProviders(authFor?: (id: ProviderId) => Promise<ProviderAuth>): Record<ProviderId, AgentProvider> {
   const experimental = experimentalProviders();
@@ -31,7 +31,7 @@ export function createProviders(authFor?: (id: ProviderId) => Promise<ProviderAu
     codex: new CodexProvider(),
     copilot: experimental.has("copilot") ? new CopilotProvider() : new PlannedProvider("copilot", PROVIDER_LABELS.copilot, PROVIDERS.copilot.cli),
     cursor: experimental.has("cursor") ? cursorProvider({ authFor: authFor && (() => authFor("cursor")) }) : new PlannedProvider("cursor", PROVIDER_LABELS.cursor, PROVIDERS.cursor.cli),
-    // Gemini は Antigravity CLI を API キーで動かす（定額の枠では使えない）
+    // Gemini は Antigravity CLI（agy）を、agy 自身の Google のログイン（サブスク）か API キーで動かす
     gemini: experimental.has("gemini") ? geminiProvider({ authFor: authFor && (() => authFor("gemini")) }) : new PlannedProvider("gemini", PROVIDER_LABELS.gemini, PROVIDERS.gemini.cli),
   };
 }

@@ -28,6 +28,9 @@ test("「できる・できない」は前の AI の名前の分かれ道と同�
   // システムプロンプトの言い方（Claude Code のツールの名前を出すのは Claude だけ・コマンドもファイルのツールも包んだ砂場の中で動くのは Gemini だけ）
   assert.deepEqual(can("claude_code_tools"), ["claude"]);
   assert.deepEqual(can("wrapped_sandbox"), ["gemini"]);
+  // ブラウザでのログイン（Codex は ChatGPT、Gemini は agy 自身の Google のログイン）。初めての注意は規約が変わったばかりの Gemini だけ
+  assert.deepEqual(can("login"), ["codex", "gemini"]);
+  assert.deepEqual(PROVIDER_IDS.filter((id) => PROVIDERS[id].loginNotice !== null), ["gemini"]);
 });
 
 test("つながったかを確かめる先は AI ごと（Codex は OpenAI の API、ほかはまだ Anthropic の API）", () => {

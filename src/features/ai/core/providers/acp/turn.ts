@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { errorMessage } from "@shared/foundation/errors";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
-import { StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
+import { StdioRpc, StdioRpcError, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import type { SeatbeltPolicy } from "./sandbox";
 import { CLIENT_INFO } from "@/features/ai/core/providers/shared/process";
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
@@ -11,8 +11,20 @@ import type { ProviderId } from "@shared/settings/types";
 import { configChoices, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
 import { answerPermission } from "./permissions";
 import { promptLoop } from "./prompting";
-import { ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason } from "./protocol";
+import { ACP_AUTH_REQUIRED, ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason } from "./protocol";
 import { createUpdateState, flushText, sessionUpdate } from "./updates";
+
+/** Kickoff から始めるログイン（サブスク。acp/auth.ts） */
+export interface AcpLogin {
+  /** ブラウザでのログインに使う authenticate の方法（エージェント自身がブラウザを開き、ログインが終わると答える） */
+  methodId: string;
+  /** ログインとログインの確かめの起動の引数 */
+  args: string[];
+  /** ログインしていないときの案内（状態の文と、実行がログインが要ると断られたときの文） */
+  notLoggedIn: string;
+  /** session/new の答えから、プランの名前（読めなければ null） */
+  planOf?(session: SessionResponse): string | null;
+}
 
 /** CLI ごとの違い（cursor/・gemini/ が決める） */
 export interface AcpAgentSpec {
@@ -27,6 +39,16 @@ export interface AcpAgentSpec {
   authMethod(params: Pick<ProviderTurnParams, "auth">): string | null;
   /** 動かせない理由（API キーが要るのにないなど。なければ null） */
   authProblem?(params: Pick<ProviderTurnParams, "auth">): string | null;
+  /**
+   * API キーのときに authenticate を必ず通す（エージェントが API キーの方法を出さなければ止める）。
+   * 通さないと、エージェントが保存したアカウントのログインに黙って切り替わり、利用者が選んだのと違う支払い・枠で動くため
+   */
+  apiKeyAuthRequired?: boolean;
+  /**
+   * Kickoff から始めるログイン（サブスク）。あれば、状態はログインしているかをエージェントに聞いて見分け、実行がログインが要ると断られたら案内に読み替える。
+   * 省けば Kickoff はログインに関わらない（いつもログイン済みとして扱う）
+   */
+  login?: AcpLogin;
   /** CLI 独自の頼み（Cursor の cursor/ask_question など）。答えなければ undefined */
   extension?(method: string, params: unknown, ctx: ApprovalContext): Promise<unknown> | undefined;
   /**
@@ -57,7 +79,12 @@ export interface AcpTurnDeps {
   baseEnv: Record<string, string | undefined>;
   /** まるごと包んだ砂場の決まり（包んでいなければ null） */
   sandbox: SeatbeltPolicy | null;
+  /** サブスクで動かしてログインの様子が分かったら知らせる（状態の覚え acp/loginState.ts。plan は答えたプランの名前・分からなければ null） */
+  loginSeen?(loggedIn: boolean, plan?: string | null): void;
 }
+
+/** ログインが要ると断られた失敗か（ACP の auth_required） */
+export const authRequired = (error: unknown): boolean => error instanceof StdioRpcError && error.code === ACP_AUTH_REQUIRED;
 
 /** Kickoff はファイルの読み書き・端末をエージェントに貸さない（エージェントが自分のツールで行い、権限の頼みで守りを当てる） */
 const CLIENT_CAPABILITIES = { fs: { readTextFile: false, writeTextFile: false }, terminal: false };
@@ -83,6 +110,7 @@ export async function openAgent(
     const init = await rpc.request<InitializeResponse>("initialize", { protocolVersion: ACP_PROTOCOL_VERSION, clientCapabilities: CLIENT_CAPABILITIES, clientInfo: CLIENT_INFO });
     const method = deps.spec.authMethod(opts.params);
     if (method && (init.authMethods ?? []).some((m) => m.id === method)) await rpc.request("authenticate", { methodId: method });
+    else if (opts.params.auth?.mode === "api_key" && deps.spec.apiKeyAuthRequired) throw new Error(`${deps.spec.label} が API キーでの認証${method ? `（${method}）` : ""}を受け付けないので、保存したログインに切り替わらないよう止めました`);
     return { rpc, init };
   } catch (e) {
     failedToOpen = true;
@@ -177,6 +205,8 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     }
     if (!sessionId) throw new Error(`${deps.spec.label} がセッションの ID を返しませんでした`);
     const id: string = sessionId;
+    // 会話を開けたので、サブスクならログインしている（状態の覚えを、聞き直さずに直す）
+    if (params.auth?.mode !== "api_key") deps.loginSeen?.(true, deps.spec.login?.planOf?.(session) ?? null);
     cb.emit({ type: "init", session_id: id, ...(params.model ? { model: params.model } : {}), permission_mode: params.permissionMode, effort: params.effort });
     const mode = session.modes ? modeFor(session.modes.availableModes, params.permissionMode) : null;
     if (mode && mode !== session.modes?.currentModeId) await rpc.request("session/set_mode", { sessionId: id, modeId: mode });
@@ -201,7 +231,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     if (stop === "max_tokens" || stop === "max_turn_requests") cb.emit({ type: "notice", message: `${deps.spec.label} が上限（${stop}）で止まりました` });
     return stopResult(stop, id, state);
   } catch (e) {
-    const message = closedReason ?? errorMessage(e);
+    // サブスクでログインが要ると断られたら、ログインの案内に読み替える（API キーのときはエージェントの文のまま）
+    const notLoggedIn = params.auth?.mode !== "api_key" && authRequired(e) ? (deps.spec.login?.notLoggedIn ?? null) : null;
+    if (notLoggedIn) deps.loginSeen?.(false);
+    const message = notLoggedIn ?? closedReason ?? errorMessage(e);
     const unsent = loop?.takeUnsent() ?? [];
     if (unsent.length > 0) cb.emit(tellFailedNotice(unsent.length));
     // 続ける会話がない（指示を送る前の失敗）なら、そう印を付ける（呼ぶ側が新しい会話で引き継ぎ直す）

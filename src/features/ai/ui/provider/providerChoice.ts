@@ -20,7 +20,6 @@ export const statusOf = (statuses: readonly ProviderStatus[] | undefined, id: Pr
 export function providerPickBlock(id: ProviderId, status: ProviderStatus | undefined): string | null {
   if (!status) return "確認中…";
   if (!status.implemented) return `${providerLabel(id, status)} は今後の対応予定です（まだ Kickoff のチャットでは使えません）`;
-  if (PROVIDERS[id].apiKeyOnly && (status.auth_mode !== "api_key" || !status.has_api_key)) return `${providerLabel(id, status)} は API キーでだけ動きます（設定の「接続」で API キーを置いてください）`;
   return null;
 }
 

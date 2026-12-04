@@ -32,7 +32,7 @@ test("前に出しているチャットの AI は、枠を読めなくてもチ�
   assert.deepEqual(kinds(usageGroups({ foreground: "cursor", statuses: undefined, services: [] })), ["claude:plan", "cursor:missing"]);
 });
 
-test("API キーで動かす AI は「使った分の支払い」。Codex はキーを置いたときか前に出しているときだけ", () => {
+test("API キーで動かす AI は「使った分の支払い」（枠を出さない理由があれば添える）。Codex はキーを置いたときか前に出しているときだけ", () => {
   const apiKey = { auth_mode: "api_key" as const };
   assert.deepEqual(kinds(usageGroups({ foreground: null, statuses: [makeProviderStatus("claude", apiKey)], services: [] })), ["claude:pay"]);
   assert.deepEqual(kinds(usageGroups({ foreground: null, statuses: [makeProviderStatus("codex", { ...apiKey, has_api_key: true })], services: [] })), ["claude:plan", "codex:pay"]);

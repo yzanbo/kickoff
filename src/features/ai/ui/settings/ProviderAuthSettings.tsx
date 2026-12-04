@@ -1,7 +1,6 @@
 import "./ProviderAuthSettings.css";
 import { useState } from "react";
 import type { ProviderStatus } from "@shared/ai/types";
-import { PROVIDERS } from "@shared/ai/providers";
 import { PROVIDER_AUTH_MODE_LABELS, PROVIDER_AUTH_MODES, type ProviderAuthMode } from "@shared/settings/types";
 import { providersApi } from "@/features/ai/ui/api/providers";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -14,7 +13,7 @@ import { PLANNED_BADGE } from "@/features/ai/ui/provider/plannedProviders";
 
 /**
  * 設定の「接続」の AI ごとのログインの仕方: サブスク（各 CLI のログイン・定額のプラン）か API キー（使った分の支払い）か。
- * API キーは Kickoff がキーチェーンの鍵で暗号化して置き、画面には二度と出さない（置いたかだけ）。Gemini（Antigravity）は API キーでだけ動く
+ * API キーは Kickoff がキーチェーンの鍵で暗号化して置き、画面には二度と出さない（置いたかだけ）
  */
 export function ProviderAuthSettings({ providers }: { providers: ProviderStatus[] }) {
   return (
@@ -32,9 +31,7 @@ function ProviderAuthRow({ status: p }: { status: ProviderStatus }) {
   const settings = useAppSettings().data;
   const save = useAction<"save">();
   const [key, setKey] = useState("");
-  const keyOnly = PROVIDERS[p.id].apiKeyOnly;
-  // API キーでだけ動く AI は、いつも API キーとして見せる（キーを置いたときに設定も API キーにする）
-  const mode: ProviderAuthMode = keyOnly ? "api_key" : (p.auth_mode ?? "subscription");
+  const mode: ProviderAuthMode = p.auth_mode ?? "subscription";
   // 設定は AI ごとの一覧を丸ごと送る（ほかの AI の選択を消さない）
   const writeMode = (next: ProviderAuthMode) => saveSettings({ provider_auth: { ...(settings?.provider_auth ?? {}), [p.id]: next } });
   const setMode = (next: ProviderAuthMode) =>
@@ -45,7 +42,6 @@ function ProviderAuthRow({ status: p }: { status: ProviderStatus }) {
   const storeKey = (value: string | null) =>
     save.run("save", async () => {
       await providersApi.saveProviderApiKey(p.id, value);
-      if (keyOnly && value && p.auth_mode !== "api_key") await writeMode("api_key");
       setKey("");
       await providersStore.reload();
     }, { done: "保存しました" });
@@ -58,15 +54,11 @@ function ProviderAuthRow({ status: p }: { status: ProviderStatus }) {
         <Segmented<ProviderAuthMode>
           label={`${p.label} のログインの仕方`}
           value={mode}
-          options={PROVIDER_AUTH_MODES.map((m) => ({
-            value: m,
-            label: PROVIDER_AUTH_MODE_LABELS[m],
-            ...(m === "subscription" && keyOnly ? { disabled: true, tip: `${p.label} はサブスクでは使いません（API キーでだけ動きます）` } : {}),
-          }))}
+          options={PROVIDER_AUTH_MODES.map((m) => ({ value: m, label: PROVIDER_AUTH_MODE_LABELS[m] }))}
           onChange={(m) => void setMode(m)}
         />
       </div>
-      {(mode === "api_key" || keyOnly) && (
+      {mode === "api_key" && (
         <div className="input-row">
           <input
             type="password"
