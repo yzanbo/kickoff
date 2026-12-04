@@ -49,16 +49,23 @@ export function configChoices(options: SessionConfigOption[], params: Pick<Provi
 const text = (value: string): ContentBlock => ({ type: "text", text: value });
 
 /**
- * 新しいセッション・続きの頼みの共通の形。システムプロンプトに足す文は、エージェントが systemPrompt を受けるなら append で渡し、
- * 受けないなら新しいセッションの最初の指示の前に別の塊で添える（firstPromptPrefix）
+ * 新しいセッション・続きの頼みの共通の形。システムプロンプトに足す文は、CLI 独自の _meta で受けるならそれで（metaPrompt。続きでも渡すので、
+ * 送るたびに作り直す文が届く）、エージェントが systemPrompt を受けるなら append で渡し、どちらもなければ新しいセッションの最初の指示の前に別の塊で添える（promptBlocks）
  */
-export function sessionRequest(params: ProviderTurnParams, caps: AgentCapabilities | undefined): SessionRequestBase {
+export function sessionRequest(params: ProviderTurnParams, caps: AgentCapabilities | undefined, metaPrompt?: (text: string) => Record<string, unknown>): SessionRequestBase {
   const sessionCaps = caps?.sessionCapabilities;
+  const systemPrompt = params.systemPrompt
+    ? metaPrompt
+      ? { _meta: metaPrompt(params.systemPrompt) }
+      : sessionCaps?.systemPrompt
+        ? { systemPrompt: { mode: "append" as const, content: [text(params.systemPrompt)] } }
+        : {}
+    : {};
   return {
     cwd: params.cwd,
     mcpServers: mcpServersFor(params.tools ?? [], caps),
     ...(sessionCaps?.additionalDirectories && params.additionalDirectories.length > 0 ? { additionalDirectories: params.additionalDirectories } : {}),
-    ...(sessionCaps?.systemPrompt && params.systemPrompt ? { systemPrompt: { mode: "append" as const, content: [text(params.systemPrompt)] } } : {}),
+    ...systemPrompt,
   };
 }
 

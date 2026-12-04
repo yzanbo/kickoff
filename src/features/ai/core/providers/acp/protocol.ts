@@ -70,6 +70,8 @@ export interface SessionRequestBase {
   mcpServers: McpServerHttp[];
   additionalDirectories?: string[];
   systemPrompt?: { mode: "append"; content: ContentBlock[] } | null;
+  /** エージェント独自の拡張（ACP はどの頼みにも _meta を許す。agy はシステムプロンプトに足す文をここで受ける） */
+  _meta?: Record<string, unknown>;
 }
 
 export type StopReason = "end_turn" | "max_tokens" | "max_turn_requests" | "refusal" | "cancelled" | string;

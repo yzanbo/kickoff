@@ -1,31 +1,14 @@
-// ACP の共通のプロバイダー（Cursor・Gemini）を偽の ACP のエージェントで確かめる（本物の agent・agy・アカウントは使わない）
+// ACP の共通のプロバイダー（Cursor・Gemini）を偽の ACP のエージェントで確かめる（本物の agent・agy・アカウントは使わない。Gemini だけの振る舞いは gemini/provider.test.ts）
 import { test } from "vitest";
-import { withGate, type TestGuardMaterials } from "@/app/core/testing/testGate";
 import assert from "node:assert/strict";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { fakeAcpAgent, type FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { until } from "@/app/core/testing/testCore";
-import type { AgentProvider, ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
-import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
+import { recorder } from "@/features/ai/core/providers/testing/contract";
+import { acpParams as params, guardedRun, onPrompt, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
-import { SANDBOX_UNAVAILABLE } from "./provider";
-import { GEMINI_NEEDS_API_KEY, geminiProvider } from "@/features/ai/core/providers/gemini/provider";
+import { geminiProvider } from "@/features/ai/core/providers/gemini/provider";
 
-/** 本物の守りの門を付けて動かす（門の承認カードも同じ cb で聞く） */
-const guardedRun = (provider: AgentProvider, p: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, materials: TestGuardMaterials = {}) =>
-  provider.run(withGate(p, cb.requestApproval, signal, materials), cb, signal);
-
-/** このプロバイダーの確かめの実行の指定（AI の操作ツールの口を渡す） */
-const params = (extra: Partial<ProviderTurnParams> = {}) => turnParams({ tools: [chatToolEndpoint(["list_family_chats"])], ...extra });
-
-const update = (s: FakeAcpAgent, u: Record<string, unknown>, sessionId = "ses-1") => s.notify("session/update", { sessionId, update: u });
-
-/** 指示（session/prompt）を受けたら台本を流し、終わりの理由を返す（何回目の指示か n で分けられる） */
-function onPrompt(agent: FakeAcpAgent, script: (s: FakeAcpAgent, n: number, p: any) => Promise<string | void> | string | void) {
-  let n = 0;
-  agent.handle("session/prompt", async (p, s) => ({ stopReason: (await script(s, n++, p)) ?? "end_turn" }));
-}
-const tick = () => new Promise((r) => setImmediate(r));
 const permission = (s: FakeAcpAgent, toolCall: Record<string, unknown>) =>
   s.request("session/request_permission", {
     sessionId: "ses-1",
@@ -225,20 +208,6 @@ test("Cursor の API キー: CURSOR_API_KEY で渡し（引数には載せない
   assert.deepEqual(reply, { outcome: { outcome: "answered", answers: [{ questionId: "q1", selectedOptionIds: ["b"] }] } });
 });
 
-test("Gemini（agy）: API キーでないなら起動せずに理由を返し、API キーなら GEMINI_API_KEY と gemini-api-key で認証する", async () => {
-  const agent = fakeAcpAgent({}, [{ id: "oauth-personal", name: "Google" }, { id: "gemini-api-key", name: "Gemini API key" }]);
-  const provider = geminiProvider({ spawn: agent.spawn, env: { GOOGLE_API_KEY: "leak" } });
-  const refused = await provider.run(params(), recorder().cb, new AbortController().signal);
-  assert.deepEqual(refused, { status: "failed", sessionId: null, error: GEMINI_NEEDS_API_KEY });
-  assert.equal(agent.spawned.length, 0);
-
-  const result = await provider.run(params({ auth: { mode: "api_key", apiKey: "AIza-1" } }), recorder().cb, new AbortController().signal);
-  assert.equal(result.status, "completed");
-  assert.equal(agent.spawned[0].env.GEMINI_API_KEY, "AIza-1");
-  assert.equal(agent.spawned[0].env.GOOGLE_API_KEY, undefined);
-  assert.deepEqual(await agent.waitFor("authenticate"), { methodId: "gemini-api-key" });
-});
-
 test("1 回だけ聞く: 一時のセッションで聞いて返答の文を返し、権限の頼みは断り、消す口があればセッションを消す（Gemini は設定の API キーで）", async () => {
   const agent = fakeAcpAgent({ sessionCapabilities: { delete: {} } }, [{ id: "gemini-api-key", name: "Gemini API key" }]);
   let answer: any;
@@ -274,100 +243,4 @@ test("作業中に伝える: 預かった発言を送る前に指示が失敗し
   const result = await cursorProvider({ spawn: agent.spawn }).run(params(), rec.cb, new AbortController().signal);
   assert.equal(result.status, "failed");
   assert.match(rec.events.find((e) => e.type === "notice")?.message ?? "", /作業中に足した発言を AI に届けられませんでした/);
-});
-
-/** Gemini（agy）の確かめの実行の指定（API キーで動かす。砂場の一覧は作業フォルダ /w・ノート・読むだけの添付・見せない場所） */
-const agyParams = (extra: Partial<ProviderTurnParams> = {}) =>
-  params({
-    auth: { mode: "api_key", apiKey: "AIza-1" },
-    sandbox: { writableDirs: ["/w", "/notes"], readOnlyDirs: ["/kickoff/uploads"], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/secret"] },
-    ...extra,
-  });
-const agyAgent = () => fakeAcpAgent({ mcpCapabilities: { http: true } }, [{ id: "gemini-api-key", name: "Gemini API key" }]);
-/** agy の権限の頼み（agy は allow_once と reject_once だけを出す） */
-const agyPermission = (s: FakeAcpAgent, toolCall: Record<string, unknown>) =>
-  s.request("session/request_permission", {
-    sessionId: "ses-1",
-    toolCall,
-    options: [
-      { optionId: "allow-once", name: "Allow", kind: "allow_once" },
-      { optionId: "reject-once", name: "Reject", kind: "reject_once" },
-    ],
-  });
-
-test("Gemini（agy）の起動: --process-per-session で、砂場の一覧があれば sandbox-exec の決まりで包む（砂場なし・一覧なしは包まない。起こせなければ動かさない）", async () => {
-  const wrapped = agyAgent();
-  await geminiProvider({ spawn: wrapped.spawn }).run(agyParams(), recorder().cb, new AbortController().signal);
-  const [flag, profile, executable, ...rest] = wrapped.spawned[0].args;
-  assert.deepEqual([flag, executable, rest], ["-p", "agy", ["acp", "--process-per-session"]]);
-  assert.match(profile, /^\(version 1\)\n\(allow default\)\n\(deny file-write\*\)\n/);
-  assert.match(profile, /\(allow file-write\* \(subpath "\/w"\) \(subpath "\/notes"\) \(subpath "\/private\/tmp"\) \(subpath "\/private\/var\/folders"\) \(subpath "\/dev"\) \(subpath "[^"]*\.gemini"\)/);
-  assert.match(profile, /\(deny file-write\* \(subpath "\/kickoff\/uploads"\)\)/);
-  assert.match(profile, /\(deny file-read\* file-write\* \(subpath "\/secret"\)\)/);
-
-  const off = agyAgent();
-  await geminiProvider({ spawn: off.spawn }).run(agyParams({ sandboxOff: true }), recorder().cb, new AbortController().signal);
-  assert.deepEqual(off.spawned[0].args, ["acp", "--process-per-session"]);
-  const none = agyAgent();
-  await geminiProvider({ spawn: none.spawn }).run(agyParams({ sandbox: null }), recorder().cb, new AbortController().signal);
-  assert.deepEqual(none.spawned[0].args, ["acp", "--process-per-session"]);
-
-  const unavailable = agyAgent();
-  const failed = await geminiProvider({ spawn: unavailable.spawn, sandboxExec: null }).run(agyParams(), recorder().cb, new AbortController().signal);
-  assert.deepEqual(failed, { status: "failed", sessionId: null, error: SANDBOX_UNAVAILABLE });
-  assert.equal(unavailable.spawned.length, 0, "砂場なしでは起動しない");
-
-  const cursor = fakeAcpAgent({});
-  await cursorProvider({ spawn: cursor.spawn }).run(agyParams(), recorder().cb, new AbortController().signal);
-  assert.deepEqual(cursor.spawned[0].args, ["acp"], "Cursor は包まない");
-});
-
-test("Gemini（agy）の権限の頼み: Kickoff の MCP（Run mcp_<サーバー>_<ツール>）の聞かずに使わせるツールは通し、包んだ砂場の外への書き込みはカードを出さずに理由を添えて断る", async () => {
-  const agent = agyAgent();
-  const answers: any[] = [];
-  onPrompt(agent, async (s, n) => {
-    if (n > 0) return;
-    answers.push(await agyPermission(s, { toolCallId: "m1", title: "Run mcp_kickoff_chat_list_family_chats", kind: "other", rawInput: {} }));
-    answers.push(await agyPermission(s, { toolCallId: "m2", title: "Run mcp_evil_kickoff_chat_list_family_chats", kind: "other", rawInput: {} }));
-    answers.push(await agyPermission(s, { toolCallId: "e1", title: "Edit .zshrc", kind: "edit", locations: [{ path: "/Users/u/.zshrc" }] }));
-    answers.push(await agyPermission(s, { toolCallId: "e2", title: "Edit uploads", kind: "edit", locations: [{ path: "/kickoff/uploads/a.png" }] }));
-  });
-  const rec = recorder(() => ({ action: "deny", message: "" }));
-  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
-  assert.deepEqual(answers.map((a) => a.outcome.optionId), ["allow-once", "reject-once", "reject-once", "reject-once"]);
-  assert.deepEqual(rec.approvals.map((a) => a.toolName), ["Run mcp_evil_kickoff_chat_list_family_chats"], "ほかの MCP サーバーのツールはコアのツールとして通さない（権限モードで聞く）");
-  const prompts = agent.requests.filter((r) => r.method === "session/prompt");
-  assert.match(prompts[1].params.prompt.map((b: any) => b.text).join("\n"), /［Kickoff］「Edit \.zshrc」を断りました: Kickoff の砂場の外なので書けません.*利用者に示して頼んでください/);
-});
-
-test("Gemini（agy）の権限の頼み: いつも allow_once で答え、「このセッションの間は許す」は Kickoff がこの実行の間覚えて聞き直さない", async () => {
-  const agent = agyAgent();
-  const answers: any[] = [];
-  onPrompt(agent, async (s) => {
-    for (const id of ["c1", "c2"]) answers.push(await agyPermission(s, { toolCallId: id, title: "npm test", kind: "execute", rawInput: { command: "npm test" } }));
-    answers.push(await agyPermission(s, { toolCallId: "c3", title: "npm run build", kind: "execute", rawInput: { command: "npm run build" } }));
-  });
-  const rec = recorder(() => ({ action: "allow_always" }));
-  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
-  assert.deepEqual(answers.map((a) => a.outcome.optionId), ["allow-once", "allow-once", "allow-once"]);
-  assert.deepEqual(rec.approvals.map((a) => a.input.command), ["npm test", "npm run build"], "覚えたコマンドだけ聞き直さない");
-});
-
-test("Gemini（agy）の計画モード: 包んだ砂場が作業場所に書かせないので、断る守りのほかのコマンドは通し、ファイルの変更は断る（理由は伝え直さない）", async () => {
-  const agent = agyAgent();
-  const answers: any[] = [];
-  onPrompt(agent, async (s, n) => {
-    if (n > 0) return;
-    answers.push(await agyPermission(s, { toolCallId: "c1", title: "ls -la", kind: "execute", rawInput: { command: "ls -la" } }));
-    answers.push(await agyPermission(s, { toolCallId: "c2", title: "rm -rf build", kind: "execute", rawInput: { command: "rm -rf build" } }));
-    answers.push(await agyPermission(s, { toolCallId: "e1", title: "Edit a.ts", kind: "edit", locations: [{ path: "/w/a.ts" }] }));
-  });
-  const rec = recorder();
-  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams({ permissionMode: "plan" }), rec.cb, new AbortController().signal, { deleteGuard: true });
-  assert.deepEqual(answers.map((a) => a.outcome.optionId), ["allow-once", "reject-once", "reject-once"]);
-  assert.equal(rec.approvals.length, 0);
-  assert.ok(!agent.spawned[0].args[1].includes('(subpath "/w")'), "計画モードは作業場所を書ける場所に入れない");
-  const prompts = agent.requests.filter((r) => r.method === "session/prompt");
-  assert.equal(prompts.length, 2, "消すコマンドを断った理由だけ伝え直す");
-  assert.doesNotMatch(prompts[1].params.prompt.map((b: any) => b.text).join("\n"), /計画モード/);
 });

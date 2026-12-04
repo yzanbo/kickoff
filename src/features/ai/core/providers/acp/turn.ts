@@ -9,11 +9,9 @@ import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "
 import type { ProviderId } from "@shared/settings/types";
 import { configChoices, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
 import { answerPermission } from "./permissions";
-import { ACP_PROTOCOL_VERSION, type ContentBlock, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason } from "./protocol";
+import { promptLoop } from "./prompting";
+import { ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason } from "./protocol";
 import { createUpdateState, flushText, sessionUpdate } from "./updates";
-
-/** 断った理由だけを伝え直す回数の上限（1 回の実行で。伝えるたびに AI が続けて断られ続けるのを防ぐ） */
-const MAX_DENIAL_FOLLOWUPS = 3;
 
 /** CLI ごとの違い（cursor/・gemini/ が決める） */
 export interface AcpAgentSpec {
@@ -35,6 +33,15 @@ export interface AcpAgentSpec {
    * エージェントが覚えると、以後の頼みが来なくなり Kickoff の守りが当たらないため）
    */
   allowOnceOnly?: boolean;
+  /**
+   * 作業中に伝えた発言を、預からずにすぐ次の指示（session/prompt）として送る（エージェントがいまの作業を end_turn で区切り、同じ会話で両方に答える）。
+   * 省けば預かって、いまの指示が終わってから送る
+   */
+  steer?: boolean;
+  /** システムプロンプトに足す文を、標準の systemPrompt の代わりに渡す CLI 独自の _meta（新しい会話と続きの両方で渡す） */
+  systemPromptMeta?(text: string): Record<string, unknown>;
+  /** 続ける会話がもうないと答えた失敗か（session/resume・session/load の失敗。AI を替えて続ける・作業場所を移すの戻り道が新しい会話に替える） */
+  sessionMissing?(error: unknown): boolean;
 }
 
 /** エージェントの起動（起動の口と引数。砂場で包むときは sandbox-exec とその引数） */
@@ -88,7 +95,7 @@ function stopResult(stop: StopReason, sessionId: string, state: { lastText: stri
 
 /**
  * 1 回の実行（initialize → session/new か続き（session/resume、なければ session/load）→ session/prompt → 終わりの理由）。
- * ACP には作業中に発言を足す口がないので、control.tell と断った理由は預かり、いまの指示が終わったら同じ実行の中で次の指示として送る
+ * 作業中に伝えた発言・断った理由の送り方は prompting.ts（steer の CLI は発言をすぐ送り、ほかは預かって指示の終わりに送る）
  */
 export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
   if (signal.aborted) return { status: "cancelled", sessionId: params.resumeSessionId };
@@ -96,7 +103,6 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   if (problem) return { status: "failed", sessionId: params.resumeSessionId, error: problem };
   const tools = params.tools ?? [];
   const state = createUpdateState(tools.map((t) => t.name));
-  const tells: string[] = [];
   const denials: string[] = [];
   let sessionId: string | null = params.resumeSessionId;
   let loading = false;
@@ -127,12 +133,13 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   };
   // 止めたら session/cancel。指示の終わりが返らなければ、待ったあとに中断で返す（エージェントごと止める）
   let stopper: Stopper | null = null;
+  let loop: ReturnType<typeof promptLoop> | null = null;
 
   try {
     const opened = await openAgent(deps, { env: acpEnv(deps.baseEnv, params, deps.spec.keys), cwd: params.cwd, params, onNotification, onServerRequest, onClosed: (reason) => (closedReason = reason) });
     rpc = opened.rpc;
     const caps = opened.init.agentCapabilities;
-    const base = sessionRequest(params, caps);
+    const base = sessionRequest(params, caps, deps.spec.systemPromptMeta);
     let fresh = !sessionId;
     let session: SessionResponse;
     if (sessionId && caps?.sessionCapabilities?.resume) {
@@ -157,30 +164,25 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す
     if (signal.aborted) return { status: "cancelled", sessionId: id };
     state.manualCompact = params.compact;
-    cb.control?.({ tell: (text) => (tells.push(text), true), stopTask: async () => {} });
-    let prompt: ContentBlock[] = promptBlocks(params, { withSystemPrompt: fresh && !caps?.sessionCapabilities?.systemPrompt });
-    let denialRounds = 0;
-    let stop: StopReason = "end_turn";
-    for (;;) {
-      const res = await Promise.race([rpc.request<{ stopReason: StopReason }>("session/prompt", { sessionId: id, prompt }), cancelledNow]);
-      flushText(cb, state);
-      stop = res === "cancelled" ? "cancelled" : res.stopReason;
-      if (stop === "cancelled" || signal.aborted) break;
-      const told = tells.splice(0);
-      const notes = denials.splice(0);
-      if (told.length === 0 && (notes.length === 0 || denialRounds >= MAX_DENIAL_FOLLOWUPS)) break;
-      if (told.length === 0) denialRounds++;
-      prompt = [...notes, ...told].map((t) => ({ type: "text", text: t }));
-    }
+    const prompts = promptLoop({ rpc, sessionId: id, steer: deps.spec.steer ?? false, signal, cancelledNow, onPromptEnd: () => flushText(cb, state), takeDenials: () => denials.splice(0) });
+    loop = prompts;
+    cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
+    // システムプロンプトを受ける口（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える
+    const takesSystemPrompt = Boolean(caps?.sessionCapabilities?.systemPrompt || deps.spec.systemPromptMeta);
+    let stop: StopReason = await prompts.run(promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt }));
     if (signal.aborted) stop = "cancelled";
     // 止めたので送らなかった預かりの発言は、届かなかったことを知らせる
-    if (tells.length > 0) cb.emit(tellFailedNotice(tells.splice(0).length, "止めました"));
+    const unsent = prompts.takeUnsent();
+    if (unsent.length > 0) cb.emit(tellFailedNotice(unsent.length, "止めました"));
     if (stop === "max_tokens" || stop === "max_turn_requests") cb.emit({ type: "notice", message: `${deps.spec.label} が上限（${stop}）で止まりました` });
     return stopResult(stop, id, state);
   } catch (e) {
     const message = closedReason ?? errorMessage(e);
-    if (tells.length > 0) cb.emit(tellFailedNotice(tells.splice(0).length));
-    return { status: signal.aborted ? "cancelled" : "failed", sessionId, error: message, ...failureFlags(message) };
+    const unsent = loop?.takeUnsent() ?? [];
+    if (unsent.length > 0) cb.emit(tellFailedNotice(unsent.length));
+    // 続ける会話がない（指示を送る前の失敗）なら、そう印を付ける（呼ぶ側が新しい会話で引き継ぎ直す）
+    const missing = !signal.aborted && params.resumeSessionId !== null && deps.spec.sessionMissing?.(e) ? { resumeSessionMissing: true as const } : {};
+    return { status: signal.aborted ? "cancelled" : "failed", sessionId, error: message, ...missing, ...failureFlags(message) };
   } finally {
     stopper?.dispose();
     cb.control?.(null);

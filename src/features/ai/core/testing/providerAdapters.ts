@@ -7,6 +7,10 @@ import { CodexProvider } from "@/features/ai/core/providers/codex/provider";
 import { CopilotProvider } from "@/features/ai/core/providers/copilot/provider";
 import type { SessionConfig } from "@/features/ai/core/providers/copilot/sdk";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
+import { geminiProvider } from "@/features/ai/core/providers/gemini/provider";
+import type { AgentProvider } from "@/features/ai/core/providers/types";
+import { deferred } from "@shared/foundation/testing/async";
+import { until } from "@/foundation/core/testing/until";
 import { holdPoint, lastText, type FakeAgentAnswer, type ProviderAdapter } from "@/features/ai/core/providers/testing/contract";
 
 const answerOf = (allowed: boolean): FakeAgentAnswer => (allowed ? "allow" : "deny");
@@ -148,52 +152,94 @@ export const copilotAdapter: ProviderAdapter = {
   },
 };
 
-/** ACP（Cursor）: 最初の指示（session/prompt）で台本を流し、終わりの理由を返す。あとの指示（預かった発言・断った理由）はすぐ終える */
-export const acpAdapter: ProviderAdapter = {
-  id: "acp",
-  tellAtTurnEnd: true,
-  crashError: /終了コード 2/,
-  make(script) {
-    // http の MCP と続き（session/resume）を受けるエージェント
-    const agent: FakeAcpAgent = fakeAcpAgent({ mcpCapabilities: { http: true }, sessionCapabilities: { resume: {} } });
-    const hold = holdPoint();
-    const answers: FakeAgentAnswer[] = [];
-    let prompts = 0;
-    agent.handle("session/prompt", async (p, s) => {
-      if (prompts++ > 0) return { stopReason: "end_turn" };
-      const update = (u: Record<string, unknown>) => s.notify("session/update", { sessionId: p.sessionId, update: u });
-      for (const step of script.steps) {
-        if (step.type === "tool_use") update({ sessionUpdate: "tool_call", toolCallId: step.id, title: step.command, kind: "execute", status: "pending", rawInput: { command: step.command } });
-        else if (step.type === "tool_result") update({ sessionUpdate: "tool_call_update", toolCallId: step.id, status: "completed", content: [{ type: "content", content: { type: "text", text: step.output } }] });
-        else if (step.type === "text") update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: step.text } });
-        else if (step.type === "ask") {
-          const options = [
-            { optionId: "allow-once", name: "Allow", kind: "allow_once" },
-            { optionId: "reject-once", name: "Reject", kind: "reject_once" },
-          ];
-          const reply = await s.request("session/request_permission", { sessionId: p.sessionId, toolCall: { toolCallId: step.command, title: step.command, kind: "execute", rawInput: { command: step.command } }, options });
-          answers.push(answerOf(String(reply.outcome?.optionId).startsWith("allow")));
-        } else if ((await Promise.race([hold.wait().then(() => "released"), agent.waitFor("session/cancel").then(() => "cancelled")])) === "cancelled") return { stopReason: "cancelled" };
-      }
-      if (script.end === "crashed") {
-        s.crash(2);
-        return new Promise(() => {});
-      }
-      await tick();
-      return { stopReason: "end_turn" };
-    });
-    const sent = (method: string) => agent.requests.filter((r) => r.method === method).map((r) => r.params);
-    return {
-      provider: cursorProvider({ spawn: agent.spawn }),
-      holding: hold.reached,
-      release: hold.release,
-      answers,
-      told: () => sent("session/prompt").slice(1).map((p) => p.prompt[0].text),
-      resumedFrom: () => sent("session/resume")[0]?.sessionId ?? null,
-      launches: () => agent.spawned.map(({ args, env }) => ({ args, env })),
-      toolConfig: () => [...sent("session/new"), ...sent("session/resume")].map((p) => p.mcpServers),
-    };
-  },
-};
+/**
+ * ACP: 最初の指示（session/prompt）で台本を流し、終わりの理由を返す。あとの指示（預かった発言・断った理由）はすぐ終える。
+ * steer のエージェント（agy）は、作業中に届いた指示でいまの指示を end_turn で区切り、台本の続きをその指示で流す
+ */
+function acpAdapterOf(id: "acp" | "gemini", steer: boolean, providerOf: (agent: FakeAcpAgent) => AgentProvider): ProviderAdapter {
+  return {
+    id,
+    tellAtTurnEnd: !steer,
+    crashError: /終了コード 2/,
+    make(script) {
+      // http の MCP と続き（session/resume）を受けるエージェント
+      const agent: FakeAcpAgent = fakeAcpAgent({ mcpCapabilities: { http: true }, sessionCapabilities: { resume: {} } }, id === "gemini" ? [{ id: "gemini-api-key", name: "Gemini API key" }] : []);
+      const hold = holdPoint();
+      const answers: FakeAgentAnswer[] = [];
+      const steered = deferred<void>();
+      let prompts = 0;
+      let resumeAt: number | null = null;
+      const play = async (p: any, s: FakeAcpAgent, from: number, steerable: boolean) => {
+        const update = (u: Record<string, unknown>) => s.notify("session/update", { sessionId: p.sessionId, update: u });
+        for (let i = from; i < script.steps.length; i++) {
+          const step = script.steps[i];
+          if (step.type === "tool_use") update({ sessionUpdate: "tool_call", toolCallId: step.id, title: step.command, kind: "execute", status: "pending", rawInput: { command: step.command } });
+          else if (step.type === "tool_result") update({ sessionUpdate: "tool_call_update", toolCallId: step.id, status: "completed", content: [{ type: "content", content: { type: "text", text: step.output } }] });
+          else if (step.type === "text") update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: step.text } });
+          else if (step.type === "ask") {
+            const options = [
+              { optionId: "allow-once", name: "Allow", kind: "allow_once" },
+              { optionId: "reject-once", name: "Reject", kind: "reject_once" },
+            ];
+            const reply = await s.request("session/request_permission", { sessionId: p.sessionId, toolCall: { toolCallId: step.command, title: step.command, kind: "execute", rawInput: { command: step.command } }, options });
+            answers.push(answerOf(String(reply.outcome?.optionId).startsWith("allow")));
+          } else {
+            const waits = [hold.wait().then(() => "released"), agent.waitFor("session/cancel").then(() => "cancelled"), ...(steerable ? [steered.promise.then(() => "steered")] : [])];
+            const reason = await Promise.race(waits);
+            if (reason === "cancelled") return { stopReason: "cancelled" };
+            if (reason === "steered") {
+              resumeAt = i + 1;
+              return { stopReason: "end_turn" };
+            }
+          }
+        }
+        if (script.end === "crashed") {
+          s.crash(2);
+          return new Promise(() => {});
+        }
+        await tick();
+        return { stopReason: "end_turn" };
+      };
+      let firstRunning = false;
+      agent.handle("session/prompt", async (p, s) => {
+        if (prompts++ === 0) {
+          firstRunning = true;
+          return play(p, s, 0, steer).finally(() => (firstRunning = false));
+        }
+        if (!steer || !firstRunning) return { stopReason: "end_turn" };
+        // 作業中に届いた指示: いまの指示を区切らせてから、区切ったところ（hold）の終わりを待って台本の続きを流す
+        steered.resolve();
+        await until(() => resumeAt !== null);
+        const from = resumeAt!;
+        resumeAt = null;
+        const reason = await Promise.race([hold.wait().then(() => "released"), agent.waitFor("session/cancel").then(() => "cancelled")]);
+        return reason === "cancelled" ? { stopReason: "cancelled" } : play(p, s, from, false);
+      });
+      const sent = (method: string) => agent.requests.filter((r) => r.method === method).map((r) => r.params);
+      return {
+        provider: providerOf(agent),
+        holding: hold.reached,
+        release: hold.release,
+        answers,
+        told: () => sent("session/prompt").slice(1).map((p) => p.prompt[0].text),
+        resumedFrom: () => sent("session/resume")[0]?.sessionId ?? null,
+        launches: () => agent.spawned.map(({ args, env }) => ({ args, env })),
+        toolConfig: () => [...sent("session/new"), ...sent("session/resume")].map((p) => p.mcpServers),
+      };
+    },
+  };
+}
 
-export const PROVIDER_ADAPTERS: readonly ProviderAdapter[] = [claudeAdapter, codexAdapter, copilotAdapter, acpAdapter];
+/** ACP（Cursor）: 作業中に足した発言は預かり、いまの指示が終わってから送る */
+export const acpAdapter = acpAdapterOf("acp", false, (agent) => cursorProvider({ spawn: agent.spawn }));
+
+/**
+ * Gemini（agy）: 作業中に足した発言はすぐ送り、agy はいまの指示を区切って同じ会話で答える。
+ * API キーでだけ動かす（サブスクでは起動しない）ので、確かめの実行に API キーを足す
+ */
+export const geminiAdapter = acpAdapterOf("gemini", true, (agent) => {
+  const inner = geminiProvider({ spawn: agent.spawn });
+  return { id: inner.id, label: inner.label, implemented: true, status: () => inner.status(), run: (p, cb, signal) => inner.run({ ...p, auth: { mode: "api_key", apiKey: "AIza-test" } }, cb, signal) };
+});
+
+export const PROVIDER_ADAPTERS: readonly ProviderAdapter[] = [claudeAdapter, codexAdapter, copilotAdapter, acpAdapter, geminiAdapter];

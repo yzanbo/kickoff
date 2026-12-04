@@ -25,4 +25,4 @@
 - 下の帯と設定の「使用状況」の自動更新は、使っている間だけ共有の店が行う。
 - Claude のプランは、Claude Code が名前を変える前の種別で答える（Ultra でも `/usage` と `auth status` は `max`）。使用枠は `accountInfo()` の表示名（`planOfDisplayName`）、ログイン状態は段 `max_20x`（`authStatusPlan`）で `ultra` と読む。
 - 下の帯の使用状況は窓の幅で詰める（`FooterUsage.css`。1000px 以下でバー、820px 以下で枠の名前を見た目だけ隠し、名前は乗せたときの説明に出す）。それでも入らなければ帯の中で切り、窓の外へはみ出させない（画面の横幅が広がる）。
-- テスト: `core/providers/contract.test.ts`（7 つの筋書き × 4 つの AI）・`core/**/*.test.ts`。
+- テスト: `core/providers/contract.test.ts`（7 つの筋書き × 5 つの AI）・`core/**/*.test.ts`。
