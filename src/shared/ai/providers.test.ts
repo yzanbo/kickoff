@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
-import { PROVIDERS, providerCan, type ProviderCapability } from "./providers";
+import { PROVIDERS, earlyToolAnswerMs, providerCan, type ProviderCapability } from "./providers";
 
 const pick = <K extends keyof (typeof PROVIDERS)["claude"]>(key: K) => Object.fromEntries(PROVIDER_IDS.map((id) => [id, PROVIDERS[id][key]]));
 const can = (capability: ProviderCapability) => PROVIDER_IDS.filter((id: ProviderId) => providerCan(id, capability));
@@ -45,4 +45,9 @@ test("つながったかを確かめる先は AI ごと（Codex は OpenAI の A
   assert.equal(PROVIDERS.claude.reachability, "https://api.anthropic.com/");
   assert.equal(PROVIDERS.codex.reachability, "https://api.openai.com/");
   assert.equal(PROVIDERS.gemini.reachability, "https://cloudcode-pa.googleapis.com/");
+});
+
+test("AI の操作ツールの待ち時間の上限は Gemini（agy は 3 分で切る）だけで、その 2/3 で先に答える。Claude・Codex は先に答えない", () => {
+  assert.deepEqual(pick("mcpToolTimeoutMs"), { claude: null, codex: null, copilot: null, cursor: null, gemini: 180_000 });
+  assert.deepEqual(PROVIDER_IDS.map(earlyToolAnswerMs), [null, null, null, null, 120_000]);
 });

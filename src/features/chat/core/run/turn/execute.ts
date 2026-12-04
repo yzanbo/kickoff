@@ -127,7 +127,10 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       try {
         // chat の組と、上の機能が出した組を、レジストリが order の順に並べて作業ごとに開く
         const registry = new AiToolRegistry([...chatToolGroups(deps), ...(deps.aiTools?.() ?? [])]);
-        tools = deps.toolHost?.open(registry.serversFor(aiTurnOf(chat, cwd, callbacks.requestApproval, signal, perTurn), { kickoff_chat: CHAT_TOOLS_HEAD })) ?? null;
+        // ツールの待ち時間に上限のある AI は、ツールを上限より前に答えさせ、あとの結果を次の指示で伝える（止めの印はあとでチャットを止める・消すでも止まる）
+        const late = deps.lateTools?.forTurn(chat.id, chat.provider, signal) ?? null;
+        const turn = aiTurnOf(chat, cwd, callbacks.requestApproval, late?.signal ?? signal, perTurn, late?.lateAnswer);
+        tools = deps.toolHost?.open(registry.serversFor(turn, { kickoff_chat: CHAT_TOOLS_HEAD })) ?? null;
         const endpoints = tools?.endpoints ?? [];
         // 登録した contributor の包み（診断の開け閉め・引き継ぎの印）の中でプロバイダーを動かす（包みが直した指定で動かし直すこともある）
         return await parts.around((patch) => {

@@ -6,7 +6,7 @@
 - `run/machine/`: `step`・型 `types.ts`・預かる理由 `state.ts`（`holdOf`）・終わりにすること `turnEnd.ts`・再開の決まり `recovery.ts`
 - `run/chatRun.ts`: チャットごとの `ChatRun`（`run` は `step` の答えだけで変わる。出す箱だけ保存する）
 - `run/turn/`: 1 回の実行（`execute`・`params`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード（殻）
-- `input.ts`（作る・続きの準備）・`rewind.ts`・`sessionSwitch.ts`・`tools/`（`kickoff_chat` の組）・`transcript.ts`・`autoArchive.ts`
+- `input.ts`（作る・続きの準備）・`rewind.ts`・`sessionSwitch.ts`・`tools/`（`kickoff_chat` の組・待ち時間に上限のある AI に先に答える `lateTools.ts`。止めたら送らない）・`transcript.ts`・`autoArchive.ts`
 
 | 状態機械 | 中身（`run/machine/types.ts`） |
 |---|---|
@@ -31,4 +31,3 @@
 - 起動のとき作業中のまま残ったチャットは未読の失敗にし、止まった印のあるものを再開の確かめに渡す（`recoverInterrupted`）。
 - ターンの頭は `result` の直後（自分の発言で数えない）。`after` の記録が消えていれば `after_missing`。
 - 枠が戻る時刻は待つ時間でなく時計の時刻で見る。
-- テスト: `run/machine/step.test.ts`・`run/scenarios.runner.test.ts`・`routes.*.test.ts`。

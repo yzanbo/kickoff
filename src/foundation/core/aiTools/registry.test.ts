@@ -2,7 +2,9 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { AiToolRegistry } from "./registry";
-import { defineAiTool, type AiToolGroup, type AiTurn } from "./tool";
+import { manualClock } from "@/foundation/core/testing/manualClock";
+import { waitingAnswer } from "./lateAnswer";
+import { defineAiTool, type AiToolGroup, type AiTurn, type ToolResult } from "./tool";
 
 /** 1 回の作業（聞いたら許可で答える。土台の testing はこのフォルダを読むので、ここに書く） */
 function turnOf(chatId = 1): AiTurn {
@@ -103,4 +105,23 @@ test("defineAiTool: 文・中身をそのまま結果にし、投げたら理由
   assert.deepEqual(server.tools.map((t) => t.name), ["echo", "fail"]);
   assert.deepEqual(await server.tools[0].handler({ text: "hi" }), { content: [{ type: "text", text: "echo:hi" }] });
   assert.deepEqual(await server.tools[1].handler({}), { content: [{ type: "text", text: "できません" }], isError: true });
+});
+
+test("レジストリ: ツールの待ち時間に上限のある作業（lateAnswer）では、上限より前に終わらないツールを先に答え、あとの結果を渡す。ない作業はそのまま待つ", async () => {
+  const clock = manualClock();
+  let release = () => {};
+  const slow = new Promise<void>((resolve) => (release = resolve));
+  const waits: AiToolGroup = { server: "kickoff_chat", order: 1, instructions: [], open: () => [defineAiTool({ server: "kickoff_chat", name: "create_chat", description: "待つ", input: {}, run: async () => (await slow, "作りました") })] };
+  const delivered: [string, ToolResult][] = [];
+  const [late] = new AiToolRegistry([waits]).serversFor({ ...turnOf(), lateAnswer: { afterMs: 100, clock, deliver: (tool, result) => void delivered.push([tool, result]) } });
+  const answer = late.tools[0].handler({});
+  await clock.advance(100);
+  assert.deepEqual(await answer, waitingAnswer("create_chat"));
+  const [plain] = new AiToolRegistry([waits]).serversFor(turnOf());
+  const waited = plain.tools[0].handler({});
+  await clock.advance(1_000);
+  release();
+  assert.deepEqual(await waited, { content: [{ type: "text", text: "作りました" }] });
+  await clock.advance(0);
+  assert.deepEqual(delivered, [["create_chat", { content: [{ type: "text", text: "作りました" }] }]]);
 });

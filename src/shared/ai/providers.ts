@@ -69,6 +69,11 @@ export interface ProviderInfo {
    * Gemini（Antigravity）は、規約で許された形（改変しない agy を ACP で包む）で動かすことを、知ったうえで使い始めてもらう
    */
   loginNotice: { text: string; link: { label: string; url: string } } | null;
+  /**
+   * AI の操作ツール（Kickoff の MCP）の答えを待つ時間の上限（ms。CLI が切る。null なら切らない）。
+   * 上限のある AI には、利用者を待つツールなどが切られる前に「まだ終わっていません」と答え、結果は次の指示で伝える（earlyToolAnswerMs）
+   */
+  mcpToolTimeoutMs: number | null;
 }
 
 /** つながったかを確かめる先の既定（Anthropic の API。ほかの AI は、その AI の先が決まるまでこれ） */
@@ -85,6 +90,7 @@ export const PROVIDERS = {
     capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
+    mcpToolTimeoutMs: null,
   },
   codex: {
     label: PROVIDER_LABELS.codex,
@@ -96,8 +102,9 @@ export const PROVIDERS = {
     capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go", "actual_effort", "workplace_resume"],
     reachability: "https://api.openai.com/",
     loginNotice: null,
+    mcpToolTimeoutMs: null,
   },
-  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null },
+  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null },
   cursor: {
     label: PROVIDER_LABELS.cursor,
     short: null,
@@ -108,6 +115,7 @@ export const PROVIDERS = {
     capabilities: ["ask", "plan_approval"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
+    mcpToolTimeoutMs: null,
   },
   gemini: {
     label: PROVIDER_LABELS.gemini,
@@ -123,11 +131,22 @@ export const PROVIDERS = {
       text: "Kickoff は Antigravity CLI（agy）を、Google の規約で許された形（ACP）で動かします。ログインは agy 自身が受け、Kickoff はログインの情報を持ちません。",
       link: { label: "Google Antigravity の利用規約", url: "https://antigravity.google/terms" },
     },
+    // agy は MCP のツールを 3 分で切る（"timed out after 3m0s"。agy 1.5.24 で確かめた）
+    mcpToolTimeoutMs: 180_000,
   },
 } as const satisfies Record<ProviderId, ProviderInfo>;
 
 /** その AI の表にできることがあるか（AI の ID で決まる決まり。本物の実装かは見ない。コアの状態は hasCapability） */
 export const providerCan = (id: ProviderId, capability: ProviderCapability): boolean => (PROVIDERS[id].capabilities as readonly ProviderCapability[]).includes(capability);
+
+/**
+ * AI の操作ツールの答えを「まだ終わっていません」で先に返すまでの時間（ms。ツールの待ち時間に上限のある AI だけ。null なら先に返さない）。
+ * CLI が切る前に答えるよう、上限の 2/3 にする（残りは答えが CLI に届くまでの余裕）
+ */
+export function earlyToolAnswerMs(id: ProviderId): number | null {
+  const limit = PROVIDERS[id].mcpToolTimeoutMs;
+  return limit === null ? null : Math.floor((limit * 2) / 3);
+}
 
 /** 会話を続けたまま替えられる AI（表で "switch" を持つもの） */
 export type SwitchableProvider = { [K in ProviderId]: "switch" extends (typeof PROVIDERS)[K]["capabilities"][number] ? K : never }[ProviderId];
