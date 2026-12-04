@@ -26,11 +26,13 @@ export interface UpdateState {
   compacting: boolean;
   /** 手で頼んだ圧縮か */
   manualCompact: boolean;
+  /** エージェントの圧縮の知らせ（compaction_update）で圧縮の記録を出したか（出していなければ、手で頼んだ圧縮の終わりに Kickoff が出す。compact.ts） */
+  compacted: boolean;
   /** コアの MCP サーバーの名前（MCP のツールの見分けに使う） */
   mcpServers: string[];
 }
 
-export const createUpdateState = (mcpServers: string[]): UpdateState => ({ tools: new Map(), text: "", thought: "", lastText: "", usage: null, costUsd: undefined, compacting: false, manualCompact: false, mcpServers });
+export const createUpdateState = (mcpServers: string[]): UpdateState => ({ tools: new Map(), text: "", thought: "", lastText: "", usage: null, costUsd: undefined, compacting: false, manualCompact: false, compacted: false, mcpServers });
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
@@ -179,7 +181,10 @@ export function sessionUpdate(update: Record<string, unknown> & { sessionUpdate:
         setCompacting(state, cb, true);
         return;
       }
-      if (status === "completed") cb.emit({ type: "compact", trigger: state.manualCompact ? "manual" : "auto", pre_tokens: state.usage?.used ?? 0 });
+      if (status === "completed") {
+        cb.emit({ type: "compact", trigger: state.manualCompact ? "manual" : "auto", pre_tokens: state.usage?.used ?? 0 });
+        state.compacted = true;
+      }
       else if (status === "failed" && update.error) cb.compactFailed?.(String(update.error));
       setCompacting(state, cb, false);
       return;

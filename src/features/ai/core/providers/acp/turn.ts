@@ -14,6 +14,7 @@ import { promptLoop } from "./prompting";
 import { ACP_AUTH_REQUIRED, ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason } from "./protocol";
 import { createUpdateState, flushText, sessionUpdate } from "./updates";
 import type { AcpCatalog } from "./catalog";
+import { manualCompaction } from "./compact";
 
 /** Kickoff から始めるログイン（サブスク。acp/auth.ts） */
 export interface AcpLogin {
@@ -228,15 +229,17 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す
     if (signal.aborted) return { status: "cancelled", sessionId: id };
     state.manualCompact = params.compact;
+    const compaction = params.compact ? manualCompaction(state, cb) : null;
     const prompts = promptLoop({ rpc, sessionId: id, steer: deps.spec.steer ?? false, signal, cancelledNow, onPromptEnd: () => flushText(cb, state), takeDenials: () => denials.splice(0) });
     loop = prompts;
     cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
     // システムプロンプトを受ける口（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える
     const takesSystemPrompt = Boolean(caps?.sessionCapabilities?.systemPrompt || deps.spec.systemPromptMeta);
     // 画像を指示と一緒に受け取れるエージェントには中身を渡す（受け取れなければ、指示に書き添えたパスを読む）
-    const images = caps?.promptCapabilities?.image ? await inlineImages(params.images ?? []) : [];
-    let stop: StopReason = await prompts.run(promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images }));
+    const images = caps?.promptCapabilities?.image && !compaction ? await inlineImages(params.images ?? []) : [];
+    let stop: StopReason = await prompts.run(compaction?.blocks ?? promptBlocks(params, { withSystemPrompt: fresh && !takesSystemPrompt, images }));
     if (signal.aborted) stop = "cancelled";
+    compaction?.finish(stop, deps.catalog?.commandNames(params.cwd) ?? []);
     // 止めたので送らなかった預かりの発言は、届かなかったことを知らせる
     const unsent = prompts.takeUnsent();
     if (unsent.length > 0) cb.emit(tellFailedNotice(unsent.length, "止めました"));

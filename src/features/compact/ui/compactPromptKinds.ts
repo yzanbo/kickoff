@@ -4,6 +4,8 @@ import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { Project } from "@shared/projects/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import type { SegmentOption } from "@/foundation/ui/kit/Segmented";
+import { PROVIDERS, providerCan } from "@shared/ai/providers";
+import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 
 /** 種類ごとの見た目と言葉（設定の欄・チャット欄のメーターの詳細・会話のバッジ・指示の帯・指示の履歴で同じものを使う） */
 export const COMPACT_PROMPT_KINDS: Record<
@@ -37,6 +39,18 @@ export const COMPACT_PROMPT_KINDS: Record<
     when: "圧縮のあと（手で・自動）、圧縮の間に送った指示より先に送ります。空・オフなら送りません。",
   },
 };
+
+/** 自動の圧縮の前にも圧縮前指示を挟める AI の名前（表で auto_pre_compact を持つもの。設定の説明に出す） */
+export const AUTO_PRE_COMPACT_LABELS = PROVIDER_IDS.filter((id) => providerCan(id, "auto_pre_compact")).map((id) => PROVIDERS[id].label);
+
+/**
+ * いつ送るか（チャット欄のメーターの詳細の 1 行）。圧縮前指示は、自動の圧縮の前に挟めない AI のチャットでは、手で圧縮するときだけ送ることを理由付きで出す
+ * （provider はメーターのチャットの AI。送る前のチャットでは null で、どの AI でも同じ 1 行）
+ */
+export function compactPromptWhen(kind: CompactPromptKind, provider: ProviderId | null): string {
+  if (kind !== "pre" || provider === null || providerCan(provider, "auto_pre_compact")) return COMPACT_PROMPT_KINDS[kind].when;
+  return `手で圧縮する前に送ります。${PROVIDERS[provider].label} は自動の圧縮の前に指示を挟めないので、自動の圧縮の前には送りません。空・オフなら送りません。`;
+}
 
 /** オン / オフの選択肢（設定の欄・チャット欄のメーターの詳細で同じ。オフでも文は残し、送らないだけ） */
 export const COMPACT_PROMPT_SWITCH: SegmentOption<"on" | "off">[] = [

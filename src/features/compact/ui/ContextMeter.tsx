@@ -109,8 +109,8 @@ export function ContextMeter({
           {/* 圧縮の設定: 自動圧縮を始める量（設定の「チャット」と同じ値）と、圧縮の前に AI に送る指示（設定の「圧縮前・圧縮後指示」と同じ値） */}
           <section className="context-section">
             <AutoCompactSelect windowSize={windowSize} />
-            <CompactPromptEditor kind="pre" projectId={projectId} />
-            <CompactPromptEditor kind="post" projectId={projectId} />
+            <CompactPromptEditor kind="pre" projectId={projectId} provider={chat?.provider ?? null} />
+            <CompactPromptEditor kind="post" projectId={projectId} provider={chat?.provider ?? null} />
           </section>
 
           {/* コンテキストを空ける: 会話を圧縮（Claude Code の /compact）/ コンテキストを消去（新しい会話で始める）。押したら閉じ、できなかったら開き直して失敗の文を見せる */}

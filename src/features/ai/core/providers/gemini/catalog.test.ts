@@ -1,8 +1,8 @@
-// Gemini（agy）のモデルの一覧・考える深さ・/ のコマンドを偽の agy で確かめる（本物の agy・アカウントは使わない）
+// Gemini（agy）のモデルの一覧・考える深さ・/ のコマンドと、/ のコマンドで頼む手での圧縮を偽の agy で確かめる（本物の agy・アカウントは使わない）
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { agyAgent, agyParams, update } from "@/features/ai/core/providers/testing/acp";
+import { agyAgent, agyParams, onPrompt, promptsOf, update } from "@/features/ai/core/providers/testing/acp";
 import type { FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { geminiProvider } from "./provider";
 
@@ -51,4 +51,22 @@ test("Gemini（agy）の実行: 深さ・モデルを決めていなければ設
   const agent = catalogAgent();
   await geminiProvider({ spawn: agent.spawn }).run(agyParams(), recorder().cb, new AbortController().signal);
   assert.equal(agent.requests.filter((r) => r.method === "session/set_config_option").length, 0);
+});
+
+test("Gemini（agy）の手での圧縮: /compact の文だけを送り（作業ごとの文脈を付けない）、空の返答で終わったら Kickoff が「圧縮しました」の記録を出す", async () => {
+  const agent = agyAgent({ sessionCapabilities: { resume: {} } });
+  agent.handle("session/resume", (p, s) => {
+    update(s, { sessionUpdate: "available_commands_update", availableCommands: AGY_COMMANDS }, p.sessionId);
+    update(s, { sessionUpdate: "usage_update", used: 400_000, size: 1_048_576 }, p.sessionId);
+    return { sessionId: p.sessionId };
+  });
+  onPrompt(agent, (s) => {
+    update(s, { sessionUpdate: "usage_update", used: 30_000, size: 1_048_576 });
+  });
+  const rec = recorder();
+  const result = await geminiProvider({ spawn: agent.spawn }).run(agyParams({ prompt: "/compact", compact: true, resumeSessionId: "ses-1", turnContext: "いまの時刻" }), rec.cb, new AbortController().signal);
+  assert.equal(result.status, "completed");
+  assert.deepEqual(promptsOf(agent).map((r) => r.params.prompt), [[{ type: "text", text: "/compact" }]]);
+  const compact = rec.events.find((e) => e.type === "compact");
+  assert.deepEqual({ ...compact, duration_ms: typeof compact.duration_ms }, { type: "compact", trigger: "manual", pre_tokens: 400_000, post_tokens: 30_000, duration_ms: "number" });
 });

@@ -35,6 +35,8 @@ export const PROVIDER_CAPABILITIES = [
   "claude_code_tools",
   /** CLI ごと Kickoff の砂場（sandbox-exec）で包む（コマンドもファイルのツールも砂場の中で動き、砂場の外へは書かせない） */
   "wrapped_sandbox",
+  /** 上限に近づいた自動の圧縮の前にも圧縮前指示を挟める（圧縮の前のフック。ない AI では、手で圧縮するときだけ先に送る） */
+  "auto_pre_compact",
 ] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 
@@ -73,7 +75,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools"],
+    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
   },
