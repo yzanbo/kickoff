@@ -46,20 +46,23 @@ export function flushText(cb: ProviderCallbacks, state: UpdateState): void {
   state.text = "";
 }
 
-/** コマンドの文（rawInput の command。配列ならつなぐ。なければ題） */
+/** コマンドの文（rawInput の command・agy の CommandLine。配列ならつなぐ。なければ題） */
 export function commandOf(call: ToolCall): string {
   const raw = record(call.rawInput);
-  const command = raw.command ?? raw.cmd;
+  const command = raw.command ?? raw.cmd ?? raw.CommandLine;
   if (Array.isArray(command)) return command.map(String).join(" ");
   return str(command) ?? call.title ?? "";
 }
 
-/** 書く・読むファイル（差分・場所・rawInput の file_path / path） */
+/**
+ * 書く・読むファイル（差分・場所・rawInput の file_path / path。agy は頭が大文字の欄で、読むツールは Path・書くツールは TargetFile。
+ * 場所（locations）を付けない頼みでも、守りがパスに当たるように読む）
+ */
 export function pathsOf(call: ToolCall): string[] {
   const raw = record(call.rawInput);
   const fromDiff = (call.content ?? []).flatMap((c) => (c.type === "diff" ? [c.path] : []));
   const fromLocations = (call.locations ?? []).map((l) => l.path);
-  const fromInput = [str(raw.file_path), str(raw.path), str(raw.destination), str(raw.new_path)].filter((p): p is string => Boolean(p));
+  const fromInput = [str(raw.file_path), str(raw.path), str(raw.destination), str(raw.new_path), str(raw.Path), str(raw.TargetFile)].filter((p): p is string => Boolean(p));
   return [...new Set([...fromDiff, ...fromLocations, ...fromInput])];
 }
 

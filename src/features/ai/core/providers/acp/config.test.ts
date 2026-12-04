@@ -3,7 +3,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { configChoices, acpEnv, modeFor } from "./config";
 import { optionFor } from "./permissions";
-import { callAsTools, mcpToolOf } from "./updates";
+import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
 
 const modes = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
 
@@ -56,4 +56,11 @@ test("ツールの名前: コアの MCP サーバーのツールは mcp__<サー
   assert.equal(mcpToolOf({ toolCallId: "t", title: "my_kickoff_chat/read_chat" }, servers), null);
   assert.deepEqual(callAsTools({ toolCallId: "t", kind: "edit", content: [{ type: "diff", path: "/w/n.ts", oldText: null, newText: "x" }] }, servers), [{ name: "Write", input: { file_path: "/w/n.ts", content: "x" } }]);
   assert.deepEqual(callAsTools({ toolCallId: "t", kind: "delete", locations: [{ path: "/w/old.ts" }] }, servers), [{ name: "MultiEdit", input: { file_path: "/w/old.ts", edits: [{ old_string: "", new_string: "" }], deleted: true } }]);
+});
+
+test("agy の入力の欄: コマンドは CommandLine、読む先は Path、書く先は TargetFile（場所を付けない頼みでも守りがパスに当たる）", () => {
+  assert.equal(commandOf({ toolCallId: "t", title: "ls", kind: "execute", rawInput: { CommandLine: "ls -la", BypassSandbox: false } }), "ls -la");
+  assert.deepEqual(pathsOf({ toolCallId: "t", title: "File ../../a.txt", kind: "read", rawInput: { Path: "/secret/a.txt" } }), ["/secret/a.txt"]);
+  assert.deepEqual(pathsOf({ toolCallId: "t", kind: "edit", rawInput: { TargetFile: "/w/a.ts", CodeContent: "x" } }), ["/w/a.ts"]);
+  assert.deepEqual(callAsTools({ toolCallId: "t", kind: "read", rawInput: { Path: "/w/hello.txt" } }, []), [{ name: "Read", input: { file_path: "/w/hello.txt" } }]);
 });
