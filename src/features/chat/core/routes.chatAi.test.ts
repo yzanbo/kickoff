@@ -96,7 +96,7 @@ test("添付・承認依頼・プロバイダー・使用枠の API", async () =
   const decision = await question.decision;
   assert.equal(decision.action, "answer");
   const text = decision.action === "answer" ? String(decision.answers.Q) : "";
-  assert.match(text, /^この画像のように\n\n回答に添えた添付ファイル（回答の一部です。Read ツールで開いて中身を確かめてから進めてください）:\n- .+a\.txt（text\/plain, 5 B）$/);
+  assert.match(text, /^この画像のように\n\n回答に添えた添付ファイル（回答の一部です。ファイルを読むツールで開いて中身を確かめてから進めてください）:\n- .+a\.txt（text\/plain, 5 B）$/);
   // チャットの記録には、選んだままの回答と添付を残す（AI に渡すのは上の、パスを書き添えた回答）
   assert.deepEqual(decision.action === "answer" ? decision.plain : undefined, { Q: "この画像のように" });
   assert.equal(decision.action === "answer" ? decision.attachments?.Q.length : 0, 2);
@@ -120,7 +120,7 @@ test("添付・承認依頼・プロバイダー・使用枠の API", async () =
   const deny = await denied.decision;
   assert.equal(deny.action, "deny");
   if (deny.action !== "deny") return;
-  assert.match(deny.message ?? "", /^消さずに\n残して\n\n添付ファイル（Read ツールで読めます）:\n- .+a\.txt（text\/plain, 5 B）$/);
+  assert.match(deny.message ?? "", /^消さずに\n残して\n\n添付ファイル（ファイルを読むツールで読めます）:\n- .+a\.txt（text\/plain, 5 B）$/);
   assert.equal(deny.plain, "消さずに\n残して");
   assert.equal(deny.attachments?.length, 1);
   // 空白だけの理由・添付なしは、理由なしの拒否（記録に理由を残さず、AI には既定の文が届く）

@@ -133,7 +133,7 @@ test("Electron を使う作業場所だけ、Electron を起動するスクリ�
 });
 
 test("システムプロンプトの砂場の行: 書けない場所・外のファイルは Edit で・設定を変えるコマンドは利用者に・直接の通信は通らないことと、外で流すコマンドは単独で流すことを伝える", () => {
-  const prompt = sandboxPromptLines(["brew install:*", "npm run dev:*", "pnpm dev:*"], true).join("\n");
+  const prompt = sandboxPromptLines(["brew install:*", "npm run dev:*", "pnpm dev:*"], true, false).join("\n");
   assert.match(prompt, /砂場の中で動き/);
   assert.match(prompt, /Edit \/ Write を使って/);
   assert.match(prompt, /git config --global/);
@@ -142,9 +142,18 @@ test("システムプロンプトの砂場の行: 書けない場所・外のフ
   assert.match(prompt, /`brew install`・`npm run dev`/);
   assert.doesNotMatch(prompt, /pnpm dev/);
   assert.match(prompt, /単独で流して/);
-  const unrestricted = sandboxPromptLines([], false).join("\n");
+  const unrestricted = sandboxPromptLines([], false, false).join("\n");
   assert.match(unrestricted, /編集先を確認する Kickoff の制限はオフ/);
   assert.doesNotMatch(unrestricted, /Kickoff が利用者に確かめます/);
   // 外で流すコマンドがなければ、その行は書かない
-  assert.doesNotMatch(sandboxPromptLines([], true).join("\n"), /砂場の外で流れます/);
+  assert.doesNotMatch(sandboxPromptLines([], true, false).join("\n"), /砂場の外で流れます/);
+});
+
+test("システムプロンプトの砂場の行（CLI ごと包む AI）: ファイルのツールも砂場の中で、書けない場所は Edit で書かせずに利用者に頼ませ、外で流す決まりのコマンドも砂場の中で動く（通信は絞らないので中継の話はしない）", () => {
+  const prompt = sandboxPromptLines(["brew install:*", "npm run dev:*"], true, true).join("\n");
+  assert.match(prompt, /コマンドもファイルのツールも Kickoff の砂場の中で動きます/);
+  assert.match(prompt, /変えたい中身と理由を利用者に示して頼んで/);
+  assert.match(prompt, /次のコマンドも砂場の中で動きます: `brew install`・`npm run dev`。砂場の中で動かないときは、利用者に示して自分のターミナルで流して/);
+  for (const word of ["Bash", "Edit / Write", "砂場の外で流れます", "run_in_background", "HTTP の中継"]) assert.ok(!prompt.includes(word), word);
+  assert.doesNotMatch(sandboxPromptLines([], false, true).join("\n"), /次のコマンド/);
 });

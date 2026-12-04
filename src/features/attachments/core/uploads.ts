@@ -18,7 +18,7 @@ const isUploadId = (id: string) => /^[0-9a-f-]{36}$/.test(id);
 
 /**
  * チャットの添付ファイル。データフォルダの uploads/<id>/<ファイル名> に保存し、
- * エージェントには Read ツールで読めるパスとして渡す（リポジトリには置かない）。
+ * エージェントにはファイルを読むツールで読めるパスとして渡す（リポジトリには置かない）。
  * 「AI に渡す」で取った中身（capture）とノートの写しは、同じフォルダに添付の記録（META_FILE）も置き、送るときの見出しはこの記録から書く
  */
 export class UploadStore {
@@ -124,7 +124,7 @@ export function safeFileName(name: string): string {
 }
 
 /** エージェントへのメッセージに添付の案内を付け足す */
-export function withAttachmentNote(text: string, files: { path: string; attachment: Attachment }[], heading = "添付ファイル（Read ツールで読めます）"): string {
+export function withAttachmentNote(text: string, files: { path: string; attachment: Attachment }[], heading = "添付ファイル（ファイルを読むツールで読めます）"): string {
   if (files.length === 0) return text;
   const lines = files.map(({ path: p, attachment: a }) => `- ${p}（${a.mime}, ${formatBytes(a.size)}）`);
   const note = `${heading}:\n${lines.join("\n")}`;
@@ -132,10 +132,10 @@ export function withAttachmentNote(text: string, files: { path: string; attachme
 }
 
 /** 回答に添えた添付の見出し（回答の一部なので、読み飛ばさずに開いてもらう） */
-const ANSWER_ATTACHMENT_HEADING = "回答に添えた添付ファイル（回答の一部です。Read ツールで開いて中身を確かめてから進めてください）";
+const ANSWER_ATTACHMENT_HEADING = "回答に添えた添付ファイル（回答の一部です。ファイルを読むツールで開いて中身を確かめてから進めてください）";
 
 /**
- * AI からの質問への回答に、質問ごとに添えた添付のパスを書き添える（回答は文字だけなので、エージェントは Read ツールで読む。
+ * AI からの質問への回答に、質問ごとに添えた添付のパスを書き添える（回答は文字だけなので、エージェントはファイルを読むツールで読む。
  * 見つからない添付は書かない）。複数選ぶ質問は、最後の答えに書き添える
  */
 export async function answersWithAttachments(

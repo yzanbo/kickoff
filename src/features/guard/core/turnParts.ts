@@ -106,7 +106,7 @@ export function guardTurnParts(d: GuardTurnDeps): TurnContributor & { forget(cha
       return {
         sandbox,
         sandboxOff: !useSandbox,
-        ...(sandbox ? { promptSections: [{ order: 220, heading: null, lines: sandboxPromptLines(sandbox.unsandboxedCommands, editScope) }] } : {}),
+        ...(sandbox ? { promptSections: [{ order: 220, heading: null, lines: sandboxPromptLines(sandbox.unsandboxedCommands, editScope, providerCan(chat.provider, "wrapped_sandbox")) }] } : {}),
         gate: d.toolGate(materials, { requestApproval }, signal),
       };
     },

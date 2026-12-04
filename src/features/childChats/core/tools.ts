@@ -5,20 +5,35 @@ import { defineAiTool, type AiToolDef, type AiToolGroup } from "@/foundation/cor
 import { AI_CHAT_RELATIONS } from "@shared/chat/aiCreateChat";
 import { CHAT_TITLE_MAX } from "@shared/chat/types";
 import { PROVIDER_IDS } from "@shared/settings/types";
+import { providerCan } from "@shared/ai/providers";
 import { isCommonChatTurn, projectRefInput, type TurnContributor, type ChatStoreDeps } from "@/features/chat/core/index";
 import { canCreateChat, createAiCreateChatTools, type AiCreateChatDeps, type AiCreateChatTools } from "./aiCreateChat";
 import { chatContextNote, chatContextOf } from "./context";
 
-/** チャットを作るツールの使い方（MCP の instructions として AI に渡す） */
+/** 使うとき（利用者が頼んだときだけ） */
+const WHEN_TO_CREATE = "使うのは、利用者がチャットの中で頼んだときだけ（「子チャットで」「新しいチャットで」「兄弟チャットを作って」「ワークツリーで子チャットを作って」など）。";
+
+/** チャットを作るツールの使い方（MCP の instructions として AI に渡す。2 つ目の行は createInstructions が足す） */
 const CREATE_INSTRUCTIONS = [
   "create_chat は、このプロジェクトに新しいチャットを作り、最初の依頼を送る。relation で作る場所を選ぶ: child = このチャットの子チャット（Kickoff の画面で、このチャットにぶら下がる）、sibling = このチャットと同じ親の子（兄弟チャット。子チャット・孫チャットからだけ）、root = 親のないチャット（サイドバーの一覧に並ぶふつうのチャット。group_id でグループに入れられる）。",
-  "使うのは、利用者がチャットの中で頼んだときだけ（「子チャットで」「新しいチャットで」「兄弟チャットを作って」「ワークツリーで子チャットを作って」など）。自分の判断で作業を分けるときは、チャットを作らずに Claude Code のサブエージェント（Agent ツール。書き換えを並行させるならワークツリーの isolation）を使う。",
   "worktree_branch を渡すと、その名前の新しいブランチのワークツリーを、このチャットの作業場所のいまのコミットから作り、作ったチャットはそこで動く（書き換える作業を並行して頼めるように）。このチャットのまだコミットしていない変更は入らない（要るなら先にコミットする）。省けば、child と sibling はこのチャットと同じ作業場所、root はプロジェクトの本体。",
   "作ったチャットの答えはこのツールには返らない（作るだけ）。利用者がそのチャットを開いて見る。答えを待たずに、いまの作業を続ける。",
   "inherit は、このチャットの会話を引き継ぐか（既定は child が引き継ぐ、sibling・root は引き継がない）。引き継げるのは、いまの作業より前に終わったところまで。引き継がないときや、いまの作業で分かったこと・頼む理由は text に書く。",
   "provider は、利用者が別の AI（Codex・Copilot・Cursor など）で頼んだときだけ渡す。違う AI には会話を引き継げないので、経緯と頼む理由は text に書く。",
   "利用者の設定によっては、作る前に利用者に承認を聞く。断られたら、同じ依頼で何度も頼まない。root で作ったチャットはこのチャットの家系の外なので、作ったあと open_chat では開けず、update_chat では名前だけ変えられる。",
 ];
+
+/**
+ * チャットを作るツールの使い方。自分の判断で作業を分けるときの代わりの道は、Claude Code のツールを持つ AI（claude_code_tools）にだけ
+ * サブエージェント（Agent ツール）を勧める（ほかの AI には持たないツールの名前を出さない）
+ */
+export function createInstructions(provider: string): string[] {
+  const claudeTools = PROVIDER_IDS.some((id) => id === provider && providerCan(id, "claude_code_tools"));
+  const split = claudeTools
+    ? "自分の判断で作業を分けるときは、チャットを作らずに Claude Code のサブエージェント（Agent ツール。書き換えを並行させるならワークツリーの isolation）を使う。"
+    : "自分の判断で作業を分けるために、チャットを作らない。";
+  return [CREATE_INSTRUCTIONS[0], `${WHEN_TO_CREATE}${split}`, ...CREATE_INSTRUCTIONS.slice(1)];
+}
 
 /** 共通のチャットにだけ足す使い方（ほかのプロジェクトにチャットを作って頼む） */
 const COMMON_CREATE_INSTRUCTIONS = [
@@ -56,7 +71,7 @@ export function createChatToolGroup(deps: AiCreateChatDeps): AiToolGroup {
   return {
     server: "kickoff_chat",
     order: 20,
-    instructions: (turn) => (isCommonChatTurn(deps.store.projects, turn) ? [...CREATE_INSTRUCTIONS, ...COMMON_CREATE_INSTRUCTIONS] : CREATE_INSTRUCTIONS),
+    instructions: (turn) => [...createInstructions(turn.provider), ...(isCommonChatTurn(deps.store.projects, turn) ? COMMON_CREATE_INSTRUCTIONS : [])],
     open: ({ chatId }) => {
       const chat = deps.store.chats.get(chatId);
       if (!chat || !canCreateChat(deps.store, chat)) return null;

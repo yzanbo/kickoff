@@ -10,7 +10,7 @@ function buildSystemPrompt(p: Project, workdir = p.repo_path, opts: { trash?: bo
   const references = referenceSection(p);
   return joinSections([
     projectSection(p, workdir, opts.editScopeEnabled),
-    workSection(false),
+    workSection(false, true),
     ...(opts.trash ? [TRASH_SECTION] : []),
     ...(opts.sandboxLines ? [{ order: 220, heading: null, lines: opts.sandboxLines }] : []), // 砂場の行（guard の contributor が作る節）
     ...(references ? [references] : []),
@@ -94,4 +94,13 @@ test("砂場: 砂場の行（guard が作る）は渡したときだけ、ゴミ
   assert.doesNotMatch(buildSystemPrompt(project([])), /砂場/);
   const prompt = buildSystemPrompt(project([]), "/tmp/a", { trash: true, sandboxLines: ["- 砂場の行 1", "- 砂場の行 2"] });
   assert.ok(prompt.indexOf("- 砂場の行 1\n- 砂場の行 2") > prompt.indexOf("kickoff-trash"));
+});
+
+test("指示: Claude Code のツールを持たない AI には、ツールの名前（Agent・run_in_background・SendMessage・EnterWorktree）とサブエージェントの行を出さず、書き換えを分けるなら Kickoff のワークツリーを提案させる（共通のチャットには提案しない）", () => {
+  const lines = workSection(false, false).lines.join("\n");
+  for (const word of ["Agent ツール", "run_in_background", "SendMessage", "EnterWorktree", "サブエージェント", "Bash"]) assert.ok(!lines.includes(word), word);
+  assert.match(lines, /裏で動かしたコマンドも止まります/);
+  assert.match(lines, /自分では終わらないコマンドを裏で動かしたまま返答を終えないでください/);
+  assert.match(lines, /画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか/);
+  assert.doesNotMatch(workSection(true, false).lines.join("\n"), /ワークツリー/);
 });

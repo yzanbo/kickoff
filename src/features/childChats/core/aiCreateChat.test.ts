@@ -17,6 +17,7 @@ import { setupCore, until, watchTools } from "@/app/core/testing/testCore";
 import type { AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import type { AiCreateChatRequest } from "./aiCreateChat";
 import { canCreateChat } from "./aiCreateChat";
+import { createInstructions } from "./tools";
 import { depthOf } from "@/features/chat/core/index";
 import { createChildChats } from "./index";
 
@@ -313,4 +314,15 @@ test("チャットを作るツール: 書かせない設定なら聞かずに断
   const other = ctx.store.projects.create({ name: "別", repo_path: ctx.project.repo_path + "-other", provider: "claude" });
   const { tools: projectTools } = await finishedTurn(ctx);
   await assert.rejects(projectTools.createChat!.create({ relation: "root", text: "x", project: other.name }, allow), /プロジェクトのチャットからは、ほかのプロジェクトを指せません/);
+});
+
+test("使い方: 自分の判断で作業を分けるときにサブエージェント（Agent ツール）を勧めるのは Claude Code のツールを持つ AI だけ（ほかの AI にはツールの名前を出さない）", () => {
+  const claude = createInstructions("claude").join("\n");
+  assert.match(claude, /Claude Code のサブエージェント（Agent ツール/);
+  for (const provider of ["codex", "gemini"]) {
+    const other = createInstructions(provider).join("\n");
+    assert.doesNotMatch(other, /Agent ツール|サブエージェント|isolation/);
+    assert.match(other, /使うのは、利用者がチャットの中で頼んだときだけ（.+）。自分の判断で作業を分けるために、チャットを作らない。/);
+  }
+  assert.equal(createInstructions("gemini").length, createInstructions("claude").length);
 });

@@ -7,7 +7,7 @@ import { denyFormModel } from "./denyFormModel";
 /**
  * 承認の拒否の欄: 理由（任意）をチャット欄と同じく書いた分だけ伸びる複数行の欄で書き（Enter で拒否・Shift+Enter で改行・Esc で戻る）、
  * 画像などを添付（📎・貼り付け・ドラッグ＆ドロップ）し、マイクで音声入力できる。理由も添付もなければ「理由なしで拒否」になる。
- * 添付はコアが理由の文にパスを書き添えて AI に渡し、AI は Read ツールで読む（質問の「その他」と同じ）。
+ * 添付はコアが理由の文にパスを書き添えて AI に渡し、AI はファイルを読むツールで読む（質問の「その他」と同じ）。
  * 理由と添付は承認の書きかけの店（draft）に残し、欄が外れても・「戻る」で閉じても戻す（別ウィンドウで書いても映る）
  */
 export function ApprovalDenyForm({ draft, focusOnOpen, sending, onBack, onDeny }: {

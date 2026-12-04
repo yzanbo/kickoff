@@ -91,32 +91,47 @@ function commonChatSection(project: Project, workdir: string, { projectNames }: 
   return { order: 100, heading: `# Kickoff からの指示`, lines };
 }
 
-/** 作業の進め方の行（中断・裏のコマンド・サブエージェントの再開。作業場所の行は workSection が足す） */
-const WORK_LINES = [
-    `- 利用者が作業を中断すると、いまの作業と一緒に、裏で動かしたサブエージェント（Agent ツール）やコマンド（Bash の run_in_background）も止まり、報告は届きません。作業中に利用者が送った指示は、作業を止めずに届きます（いまの手順の切れ目で読んでください）。`,
-    `- 開発サーバーや監視など、自分では終わらないコマンドを裏で動かしたまま返答を終えないでください。裏で動いているものがある間はこのチャットが作業中のまま終わらず、利用者は次の指示を送れません。確かめが済んだら、返答の前に止めてください（動かし続ける必要があるときは、利用者に自分のターミナルで起動してもらってください）。`,
-    `- 急がない作業のサブエージェントは、終わるまで待つ形（run_in_background: false）で動かしてください。`,
-    `- サブエージェントが API・通信のエラー（終わりの知らせに API Error・Connection などとある）で途中で止まったときは、SendMessage でそのサブエージェントに止まったところから続けるよう伝えて、1 回だけ再開してください（記録が見つからず再開できないときだけ、同じ依頼で立ち上げ直してください）。それでも止まったとき、通信以外の理由で失敗したとき、利用者が止めたもの（中断）は、再開も立ち上げ直しもせず、何が止まったかを利用者に伝えてください。`,
-    `- ただし、サブエージェントが 1 回の返答で書ける量の上限（終わりの知らせに max_output_tokens・output token maximum とある）で止まったときは、通信のエラーではありません。同じやり方で続けると同じところでまた止まるので、「報告は短くまとめる」「大きなファイルは何回かに分けて書く」と添えて、SendMessage で 1 回だけ続きを頼んでください。それでも止まったら、利用者に伝えてください。`,
+/** 中断で止まるもの（Claude Code のツールの名前で伝える） */
+const CLAUDE_INTERRUPT_LINE = `- 利用者が作業を中断すると、いまの作業と一緒に、裏で動かしたサブエージェント（Agent ツール）やコマンド（Bash の run_in_background）も止まり、報告は届きません。作業中に利用者が送った指示は、作業を止めずに届きます（いまの手順の切れ目で読んでください）。`;
+
+/** 中断で止まるもの（ツールの名前を出さない言い方。Claude Code のツールを持たない AI） */
+const INTERRUPT_LINE = `- 利用者が作業を中断すると、いまの作業と一緒に、裏で動かしたコマンドも止まります。作業中に利用者が送った指示は、作業を止めずに届きます（いまの手順の切れ目で読んでください）。`;
+
+/** 自分では終わらないコマンドを裏に残さない（どの AI でも同じ） */
+const BACKGROUND_LINE = `- 開発サーバーや監視など、自分では終わらないコマンドを裏で動かしたまま返答を終えないでください。裏で動いているものがある間はこのチャットが作業中のまま終わらず、利用者は次の指示を送れません。確かめが済んだら、返答の前に止めてください（動かし続ける必要があるときは、利用者に自分のターミナルで起動してもらってください）。`;
+
+/** ツールの名前を出さずに伝える作業の進め方（中断・裏のコマンド） */
+const WORK_LINES = [INTERRUPT_LINE, BACKGROUND_LINE];
+
+/** Claude Code のツールの名前で伝える作業の進め方（中断・裏のコマンド・サブエージェントの動かし方と再開。作業場所の行は workSection が足す） */
+const CLAUDE_WORK_LINES = [
+  CLAUDE_INTERRUPT_LINE,
+  BACKGROUND_LINE,
+  `- 急がない作業のサブエージェントは、終わるまで待つ形（run_in_background: false）で動かしてください。`,
+  `- サブエージェントが API・通信のエラー（終わりの知らせに API Error・Connection などとある）で途中で止まったときは、SendMessage でそのサブエージェントに止まったところから続けるよう伝えて、1 回だけ再開してください（記録が見つからず再開できないときだけ、同じ依頼で立ち上げ直してください）。それでも止まったとき、通信以外の理由で失敗したとき、利用者が止めたもの（中断）は、再開も立ち上げ直しもせず、何が止まったかを利用者に伝えてください。`,
+  `- ただし、サブエージェントが 1 回の返答で書ける量の上限（終わりの知らせに max_output_tokens・output token maximum とある）で止まったときは、通信のエラーではありません。同じやり方で続けると同じところでまた止まるので、「報告は短くまとめる」「大きなファイルは何回かに分けて書く」と添えて、SendMessage で 1 回だけ続きを頼んでください。それでも止まったら、利用者に伝えてください。`,
 ];
+
+/** 会話ごと移る機能は使えない（共通のチャット。Git で管理しない作業フォルダなのでワークツリーの道は伝えない） */
+const CLAUDE_COMMON_PLACE_LINE = `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。`;
+
+/** 会話ごと移る機能は使えず、書き換えを分けるなら Kickoff のワークツリーを提案する（サブエージェントのワークツリーの名前の付け方も） */
+const CLAUDE_PLACE_LINE = `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。書き換えを分けたいときは、自分でチャットもワークツリーも作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください（サブエージェントの isolation: "worktree" はこれまでどおり使えます。そのサブエージェントに別の名前のブランチで作業させるときは、新しく作らずに git branch -m <名前> で名前を変えるよう伝えてください。新しく作ると、Claude Code が作った worktree-agent-… のブランチが空のまま残ります）。`;
+
+/** 書き換えを分けたいときの代わりの道（Claude Code のツールを持たない AI。自分でワークツリーを作ると Kickoff の記録と実際の場所がずれる） */
+const WORKTREE_LINE = `- 書き換えを分けたいときは、自分でチャットもワークツリー（git worktree add）も作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください。`;
 
 /**
  * 作業の進め方（中断・裏のコマンド・サブエージェントの再開・作業場所）。作業場所は Kickoff が決めて覚えるので、会話ごと別のフォルダへ移らせない
  * （Claude Code の EnterWorktree は外してある）。プロジェクトのチャットには代わりの道（ワークツリーのチャット）を伝え、共通（Git で管理しない作業フォルダで、
  * ワークツリーを作れない）には伝えない。サブエージェントのワークツリーは Claude Code が worktree-agent-<ID> のブランチで作り、名前を指定できない。
- * 新しいブランチへ乗り換えると元のブランチが空のまま残る（Claude Code はフォルダだけ片付ける）ので、名前を変えさせる
+ * 新しいブランチへ乗り換えると元のブランチが空のまま残る（Claude Code はフォルダだけ片付ける）ので、名前を変えさせる。
+ * claudeTools: Claude Code のツール（Agent・SendMessage・run_in_background・EnterWorktree）の名前で伝えるか（providerCan の claude_code_tools。
+ * ほかの AI には、持たないツールの名前を出さず、サブエージェントの行も足さない）
  */
-export function workSection(common: boolean): PromptSection {
-  return {
-    order: 200,
-    heading: `## 作業の進め方`,
-    lines: [
-      ...WORK_LINES,
-      common
-        ? `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。`
-        : `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。書き換えを分けたいときは、自分でチャットもワークツリーも作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください（サブエージェントの isolation: "worktree" はこれまでどおり使えます。そのサブエージェントに別の名前のブランチで作業させるときは、新しく作らずに git branch -m <名前> で名前を変えるよう伝えてください。新しく作ると、Claude Code が作った worktree-agent-… のブランチが空のまま残ります）。`,
-    ],
-  };
+export function workSection(common: boolean, claudeTools: boolean): PromptSection {
+  const place = claudeTools ? (common ? CLAUDE_COMMON_PLACE_LINE : CLAUDE_PLACE_LINE) : common ? null : WORKTREE_LINE;
+  return { order: 200, heading: `## 作業の進め方`, lines: [...(claudeTools ? CLAUDE_WORK_LINES : WORK_LINES), ...(place ? [place] : [])] };
 }
 
 /** 作業の進め方の続き: rm などは守りが断るので、初めから kickoff-trash を使ってもらう（断られてやり直す手間を省く） */
@@ -135,7 +150,7 @@ export function referenceSection(project: Project): PromptSection | null {
     order: 600,
     heading: `## 参照資料`,
     lines: [
-      `このプロジェクトでは、次のフォルダ・ファイルを参照資料として読めます。必要に応じて Read / Glob / Grep で読んでください（書き込みはできません）。`,
+      `このプロジェクトでは、次のフォルダ・ファイルを参照資料として読めます。必要に応じて読んでください（書き込みはできません）。`,
       ...project.reference_paths.map((r) => `- 「${referenceName(r.path)}」: \`${r.path}${r.kind === "folder" ? "/" : ""}\`（${r.kind === "folder" ? "フォルダ" : "ファイル"}）`),
       // プロジェクトフォルダ・ノートと同じく、名前で言われたら参照資料のことだと分かるようにする（似た名前でも）
       `- 利用者が「参照資料」と言ったら、この一覧のフォルダ・ファイルのことです。`,

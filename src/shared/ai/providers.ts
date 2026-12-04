@@ -31,6 +31,10 @@ export const PROVIDER_CAPABILITIES = [
   "pay_as_you_go",
   /** 実際に動いている推論の深さを知らせる（作業ごとに記録 effort に残す。画面は届くまで深さを出さない） */
   "actual_effort",
+  /** Claude Code のツール（Agent・SendMessage・run_in_background・EnterWorktree）の名前で作業の進め方を伝える（ほかの AI にはツールの名前を出さない言い方で伝える） */
+  "claude_code_tools",
+  /** CLI ごと Kickoff の砂場（sandbox-exec）で包む（コマンドもファイルのツールも砂場の中で動き、砂場の外へは書かせない） */
+  "wrapped_sandbox",
 ] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 
@@ -69,7 +73,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort"],
+    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools"],
     reachability: ANTHROPIC_API,
     apiKeyOnly: false,
   },
@@ -103,7 +107,7 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["ask", "sandbox_off"],
+    capabilities: ["ask", "sandbox_off", "wrapped_sandbox"],
     reachability: ANTHROPIC_API,
     apiKeyOnly: true,
   },

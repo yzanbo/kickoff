@@ -10,7 +10,7 @@ export interface ChatAttachments {
   /** 添付の保存先（AI が読めるフォルダに足す） */
   readonly dir: string;
   /**
-   * 送る文に添付のパスを書き添える（エージェントは Read ツールで読む。中身は書かない）。種類ごとに見出しを分ける:
+   * 送る文に添付のパスを書き添える（エージェントはファイルを読むツールで読む。中身は書かない）。種類ごとに見出しを分ける:
    * ファイル・ノート（写しと、そのプロジェクトのノートのフォルダの元のノートのパス）・「AI に渡す」で取ったもの。見つからない添付は書かない
    */
   promptNote(text: string, attachments: Attachment[], project: Project | null): Promise<string>;
