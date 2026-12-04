@@ -4,8 +4,15 @@ import type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext } from
 import { HistoryTab } from "./history/HistoryTab";
 import { useGitStatus } from "./useGitStatus";
 
-export const HistoryViewPage = ({ project, worktree, setWorktree }: ProjectViewContext) => (
-  <HistoryTab key={worktree ?? ""} projectId={project.id} worktree={worktree ?? undefined} onWorktreeChange={(next) => setWorktree(next ?? null)} />
+/** 履歴の画面（頼まれたコミットは、見ている作業場所のものだけ渡す。違えばツールパネルが先に作業場所を切り替える） */
+export const HistoryViewPage = ({ project, worktree, setWorktree, openCommit, stale }: ProjectViewContext) => (
+  <HistoryTab
+    key={worktree ?? ""}
+    projectId={project.id}
+    worktree={worktree ?? undefined}
+    onWorktreeChange={(next) => setWorktree(next ?? null)}
+    openCommit={!stale && openCommit && (openCommit.worktree ?? null) === worktree ? openCommit : undefined}
+  />
 );
 
 /** ツールバーの変更の数（ツールパネルが見ている作業場所の変更のあるファイル。取り直している最中は数の代わりに更新中の印） */

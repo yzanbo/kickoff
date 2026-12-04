@@ -5,7 +5,7 @@ import { CLAUDE_CODE_TOOLS } from "@shared/ai/claudeTools";
 import { AI_TOOL_VIEWS } from "./aiToolViews";
 import { AI_LIST_FAMILY_TOOL, AI_UPDATE_CHAT_TOOL } from "@shared/chat/aiChatEdit";
 import { AI_CREATE_CHAT_TOOL } from "@shared/chat/aiCreateChat";
-import { AI_ADD_DRAFT_TOOL, AI_OPEN_CHAT_TOOL, AI_OPEN_DIFF_TOOL, AI_OPEN_FILE_TOOL, AI_OPEN_NOTE_TOOL, AI_OPEN_SQL_TOOL } from "@shared/chat/aiOpen";
+import { AI_ADD_DRAFT_TOOL, AI_OPEN_CHAT_TOOL, AI_OPEN_COMMIT_TOOL, AI_OPEN_DIFF_TOOL, AI_OPEN_FILE_TOOL, AI_OPEN_NOTE_TOOL, AI_OPEN_SQL_TOOL } from "@shared/chat/aiOpen";
 import { AI_ADD_SNIPPET_TOOL, AI_MOVE_NOTE_TOOL } from "@shared/chat/aiProject";
 import { AI_LIST_PROJECT_CHATS_TOOL, AI_READ_CHAT_TOOL, AI_USAGE_TOOL } from "@shared/chat/aiRead";
 import { AI_LIST_TERMINALS_TOOL, AI_READ_TERMINAL_TOOL } from "@shared/terminal/aiTerminal";
@@ -64,10 +64,12 @@ test("AI がプロジェクトに足す・変えるツール: 定型文は名前
   assert.equal(describeTool(AI_MOVE_NOTE_TOOL, { from: "案.md", to: "済/案.md" }), "ノートを移動: 案.md → 済/案.md");
 });
 
-test("AI が画面に頼むツール: 開いたファイル・差分・SQL と、下書きを入れたチャット", () => {
+test("AI が画面に頼むツール: 開いたファイル・差分・コミット・SQL と、下書きを入れたチャット", () => {
   assert.equal(describeTool(AI_OPEN_FILE_TOOL, { path: "src/a.ts", line: 12, place: "window" }), "ファイルを開く: src/a.ts:12（別ウィンドウ）");
   assert.equal(describeTool(AI_OPEN_DIFF_TOOL, {}), "差分を開く: 変更の全体");
   assert.equal(describeTool(AI_OPEN_DIFF_TOOL, { path: "src/a.ts", place: "side" }), "差分を開く: src/a.ts（右の欄）");
+  assert.equal(describeTool(AI_OPEN_COMMIT_TOOL, { hash: "abc1234" }), "コミットを開く: abc1234");
+  assert.equal(describeTool(AI_OPEN_COMMIT_TOOL, { hash: "main~2", path: "src/a.ts" }), "コミットを開く: main~2 src/a.ts");
   assert.equal(describeTool(AI_OPEN_SQL_TOOL, { connection: "開発", sql: "UPDATE users\nSET a = 1" }), "SQL のタブに入れる: 開発: UPDATE users");
   assert.equal(describeTool(AI_ADD_DRAFT_TOOL, { chat_id: 3, text: "a" }), "下書きを入れる: チャット 3");
 });

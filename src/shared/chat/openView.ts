@@ -18,6 +18,8 @@ export type OpenViewRequest =
   | { kind: "file"; project_id: number; worktree: string | null; path: string; line: number | null; place: OpenPlace | null; lineage: Chat[] }
   /** 頼んだチャットの作業場所のコミットしていない変更（path を渡せばそのファイルの位置へ） */
   | { kind: "diff"; project_id: number; worktree: string | null; path: string | null; place: OpenPlace | null; lineage: Chat[] }
+  /** 頼んだチャットの作業場所の履歴（ツールパネル）で、そのコミットを選ぶ（hash は解いた番号の全体。path はそのコミットで変わったファイルで、詳細でその差分を出す） */
+  | { kind: "commit"; project_id: number; worktree: string | null; hash: string; path: string | null; lineage: Chat[] }
   /** 頼んだチャットの右の欄の DB クライアントの、その接続の新しい SQL のタブに sql を入れて開く（流さない） */
   | { kind: "sql"; project_id: number; connection_id: number; sql: string; lineage: Chat[] };
 

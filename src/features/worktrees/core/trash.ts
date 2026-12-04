@@ -10,7 +10,7 @@ import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { git } from "@/foundation/core/workplace/git";
 import { hasRef } from "@/foundation/core/workplace/reads";
 import { forgetWorktrees, listWorktrees } from "@/foundation/core/workplace/worktrees";
-import { applySnapshot, dropTrashRefs, trashRef } from "./backup";
+import { dropTrashRefs, trashRef } from "@/features/git/core/index";
 import { byPercent, type WorktreeCleanups } from "./cleanup";
 import { putBack, storedWorktree } from "./discard";
 import type { WorktreeEvents } from "./events";
@@ -28,6 +28,17 @@ interface WorktreeTrashDeps {
 }
 
 const exists = (p: string) => fs.lstat(p).then(() => true, () => false);
+
+/**
+ * 前の形の件の途中の変更の控え（HEAD を親にしたコミット）を、作り直したワークツリーにコミットしていない変更として戻す
+ * （控えの中身を作業ツリーに書き、控えで消えていたファイルを消し、索引は HEAD のままにする）
+ */
+async function applySnapshot(root: string, snapshot: string): Promise<void> {
+  await git(root).run(["checkout", snapshot, "--", "."]);
+  const deleted = (await git(root).run(["diff", "--name-only", "--diff-filter=D", "-z", "HEAD", snapshot])).split("\0").filter(Boolean);
+  for (const file of deleted) await fs.rm(path.join(root, file), { force: true });
+  await git(root).run(["reset", "-q"]);
+}
 
 /** 消したブランチを、控えのブランチの先（なければ消したときの HEAD）から作り直す。作ったら true（まだあれば何もしない = false） */
 async function recreateBranch(repo: string, item: StoredTrashItem, details: WorktreeTrashDetails & { branch: string }): Promise<boolean> {

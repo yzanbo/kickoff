@@ -3,10 +3,14 @@ import type { GitApi } from "@/features/git/core/index";
 import { gitBlame } from "@/features/git/core/blame";
 import { mergePreview, pushBranch, resolveConflict, runBranchAction, runOperationAction } from "@/features/git/core/branches";
 import { commitStaged, discardPaths, fetchRemote, gitDiff, gitOriginal, pullBranch, stagePaths, unstagePaths } from "@/features/git/core/changes";
-import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitLog, gitRefs } from "@/features/git/core/history";
+import { gitCommitContains, gitCommitDetail, gitCommitDiff, gitCommitPatch, gitFileAt, gitLog, gitRefs } from "@/features/git/core/history";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { GIT_RESET_MODES } from "@shared/git/labels";
 import { gitStatus } from "@/features/git/core/status";
+import { gitCompare, gitCompareDiff } from "@/features/git/core/compare";
+import { forcePushPreview } from "@/features/git/core/forcePush";
+import { resetIntoTrash, resetPreview } from "@/features/git/core/resetTrash";
+import type { TrashApi } from "@/features/trash/core/index";
 import { gitContract } from "@shared/git/contract";
 import type { Project } from "@shared/projects/types";
 import type { RemoteGit } from "@/foundation/core/workplace/kit";
@@ -14,6 +18,10 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { branchName, flagOn, repoPath, workdirQuery } from "@/foundation/core/http/zodParts";
 
 const diffQuerySchema = workdirQuery.extend({ path: repoPath, old: repoPath.optional(), staged: flagOn("0") });
+/** コミットの番号（短い形も。16 進の形かはコアの assertCommitHash が確かめる） */
+const commitHash = z.string().min(4).max(64);
+/** 比べる両端（to を省けば作業場所） */
+const compareQuery = workdirQuery.extend({ from: commitHash, to: commitHash.optional() });
 
 /** Git の操作をしてから、新しい状態を返す（操作の失敗は 400） */
 async function gitAction(dir: string, action: () => Promise<void>) {
@@ -23,6 +31,8 @@ async function gitAction(dir: string, action: () => Promise<void>) {
 
 /** ブランチ・タグの名前（手元・リモート・タグ・コミットの番号）。「-」で始まる名前はコアが断る */
 const refName = z.string().trim().min(1).max(255);
+/** まとめて当てるコミット（履歴で選んだもの。当てる順に並べる） */
+const commitHashes = z.array(refName).min(1).max(1000);
 /** 退避の名前（"stash@{0}" の形だけ） */
 const stashRef = z.string().regex(/^stash@\{\d+\}$/);
 
@@ -44,14 +54,16 @@ const branchActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete_remote_branch"), remote_branch: refName }),
   z.object({ action: z.literal("push_tag"), name: refName }),
   z.object({ action: z.literal("delete_tag"), name: refName, remote: z.boolean() }),
+  z.object({ action: z.literal("force_push"), branch: refName, expect: commitHash }),
   z.object({ action: z.literal("stash_save"), message: z.string().max(10_000).nullable(), include_untracked: z.boolean() }),
   z.object({ action: z.literal("stash_pop"), ref: stashRef }),
   z.object({ action: z.literal("stash_apply"), ref: stashRef }),
   z.object({ action: z.literal("stash_drop"), ref: stashRef }),
-  z.object({ action: z.literal("cherry_pick"), hash: refName }),
-  z.object({ action: z.literal("revert"), hash: refName }),
+  z.object({ action: z.literal("cherry_pick"), hashes: commitHashes }),
+  z.object({ action: z.literal("revert"), hashes: commitHashes }),
   z.object({ action: z.literal("reset"), to: refName, mode: z.enum(GIT_RESET_MODES) }),
   z.object({ action: z.literal("restore_files"), ref: refName.nullable(), paths: z.array(repoPath).min(1).max(1000) }),
+  z.object({ action: z.literal("reword"), hash: commitHash, message: z.string().max(10_000) }),
 ]);
 
 /** ステージ・ステージの取り消し・変更を捨てるの本文 */
@@ -63,8 +75,10 @@ const hashParam: Param<string> = { parse: (raw) => raw };
  * 作業場所の Git（ソース管理の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。操作するフォルダは取り決めの workdir: true が ?worktree= から解く。
  * ファイルの一覧・中身は files の routes/files.ts、ワークツリーは worktrees の routes/worktrees.ts
  */
-export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: {
+export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, trash }: {
   remoteGit: RemoteGit;
+  /** リセットで外れたコミットを入れる Kickoff のゴミ箱 */
+  trash: Pick<TrashApi, "addRecord" | "items">;
   projectParam: Param<Project>;
   withRepoLock: GitApi["withRepoLock"];
   autoFetch(dir: string, run: () => Promise<void>): Promise<void>;
@@ -91,18 +105,29 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
     "POST /api/projects/:projectId/git/push": { query: workdirQuery, run: ({ workdir }) => userAction(workdir, () => pushBranch(workdir, remoteGit)) },
     // 履歴（読むだけ）
     "GET /api/projects/:projectId/git/refs": { query: workdirQuery, run: ({ workdir }) => gitRefs(workdir) },
-    "GET /api/projects/:projectId/git/log": { query: workdirQuery.extend({ skip: z.coerce.number().int().min(0).default(0) }), run: ({ workdir, query }) => gitLog(workdir, query.skip) },
+    "GET /api/projects/:projectId/git/log": {
+      query: workdirQuery.extend({ skip: z.coerce.number().int().min(0).default(0), path: repoPath.optional() }),
+      run: ({ workdir, query }) => gitLog(workdir, query.skip, undefined, query.path),
+    },
     "GET /api/projects/:projectId/git/commits/:hash": { query: workdirQuery, run: ({ workdir, hash }) => gitCommitDetail(workdir, hash) },
     "GET /api/projects/:projectId/git/commits/:hash/diff": {
       query: workdirQuery.extend({ path: repoPath, old: repoPath.optional() }),
       run: ({ workdir, hash, query }) => gitCommitDiff(workdir, hash, query.path, query.old),
     },
+    // そのコミットのときのファイルの中身（詳細の「ファイル全体」）
+    "GET /api/projects/:projectId/git/commits/:hash/file": { query: workdirQuery.extend({ path: repoPath }), run: ({ workdir, hash, query }) => gitFileAt(workdir, hash, query.path) },
     // コミットのパッチ（右クリックの「パッチをコピー」。path を付ければそのファイルだけ）と、コミットを含むブランチ・タグ（「含まれているブランチ・タグ」）
     "GET /api/projects/:projectId/git/commits/:hash/patch": {
       query: workdirQuery.extend({ path: repoPath.optional(), old: repoPath.optional() }),
       run: ({ workdir, hash, query }) => gitCommitPatch(workdir, hash, query.path, query.old),
     },
     "GET /api/projects/:projectId/git/commits/:hash/contains": { query: workdirQuery, run: ({ workdir, hash }) => gitCommitContains(workdir, hash) },
+    // 比べる（コミットの右クリックの「いまの作業場所と比べる」・2 つ選んだときの「選んだ 2 つのコミットを比べる」）
+    "GET /api/projects/:projectId/git/compare": { query: compareQuery, run: ({ workdir, query }) => gitCompare(workdir, query.from, query.to ?? null) },
+    "GET /api/projects/:projectId/git/compare/diff": {
+      query: compareQuery.extend({ path: repoPath, old: repoPath.optional() }),
+      run: ({ workdir, query }) => gitCompareDiff(workdir, query.from, query.to ?? null, query.path, query.old),
+    },
     // 作業場所にいまファイルがあるか（コミットのファイルの右クリックで、開く・外のアプリの項目を出すか決める）
     "GET /api/projects/:projectId/git/file-exists": {
       query: workdirQuery.extend({ path: repoPath }),
@@ -119,27 +144,36 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch }: 
       },
     },
     "POST /api/projects/:projectId/git/pull": { query: workdirQuery, run: ({ workdir }) => userAction(workdir, () => pullBranch(workdir, remoteGit)) },
-    // ブランチ・タグの操作（チェックアウト・プッシュ・マージなど）。終わったら状態と、衝突して止まったら衝突したファイルを返す
+    // ブランチ・タグの操作（チェックアウト・プッシュ・マージなど）。終わったら状態と、衝突して止まったら衝突したファイルを返す。
+    // リセットで外れるコミットがあれば、ゴミ箱に入れてその項目も返す
     "POST /api/projects/:projectId/git/branch-action": {
       query: workdirQuery,
       body: branchActionSchema,
-      run: ({ workdir: dir, body }) => withRepoLock(dir, "user", async () => {
-        const { conflicts } = await runBranchAction(dir, body, remoteGit);
-        return { status: await gitStatus(dir), conflicts };
+      run: ({ workdir: dir, body, projectId: project }) => withRepoLock(dir, "user", async () => {
+        const run = () => runBranchAction(dir, body, remoteGit);
+        const { conflicts, trashed } = body.action === "reset" ? await resetIntoTrash(trash, project, dir, body.to, run) : { ...(await run()), trashed: null };
+        return { status: await gitStatus(dir), conflicts, trashed };
       }),
     },
     // マージ・リベースの前の見込み（取り込むものがあるか・早送りで済むか・衝突しそうなファイル）
     "GET /api/projects/:projectId/git/merge-preview": { query: workdirQuery.extend({ branch: refName }), run: ({ workdir, query }) => mergePreview(workdir, query.branch) },
+    // 強制プッシュの前の見込み（確かめの窓に、リモートから消えるコミットを添える）
+    "GET /api/projects/:projectId/git/force-push-preview": {
+      query: workdirQuery.extend({ branch: refName, amend: flagOn("0") }),
+      run: ({ workdir, query }) => forcePushPreview(workdir, query.branch, query.amend),
+    },
+    // リセットの前の見込み（確かめの窓に、どのブランチからもたどれなくなるコミットを添える）
+    "GET /api/projects/:projectId/git/reset-preview": { query: workdirQuery.extend({ to: refName }), run: ({ workdir, query }) => resetPreview(workdir, query.to) },
     // 途中で止まっているマージ・リベースなどを、取りやめる・続ける・飛ばす
     "POST /api/projects/:projectId/git/operation": {
       query: workdirQuery,
       body: z.object({ action: z.enum(["abort", "continue", "skip"]) }),
       run: ({ workdir: dir, body }) => withRepoLock(dir, "user", async () => {
         const { conflicts } = await runOperationAction(dir, body.action);
-        return { status: await gitStatus(dir), conflicts };
+        return { status: await gitStatus(dir), conflicts, trashed: null };
       }),
     },
-    // 衝突したファイルを解く（こちらの版・取り込む側の版を使う・いまの中身で解決済みにする）
+    // 衝突したファイルを解く（こちらの中身・取り込む側の中身を使う・いまの中身で解決済みにする）
     "POST /api/projects/:projectId/git/resolve": {
       query: workdirQuery,
       body: z.object({ path: repoPath, how: z.enum(["ours", "theirs", "mark"]) }),

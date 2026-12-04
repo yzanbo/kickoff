@@ -30,6 +30,9 @@ export const AI_OPEN_FILE_TOOL = "mcp__kickoff_chat__open_file";
 /** コミットしていない変更（差分）を開くツールの名前 */
 export const AI_OPEN_DIFF_TOOL = "mcp__kickoff_chat__open_diff";
 
+/** 履歴でコミットを開くツールの名前 */
+export const AI_OPEN_COMMIT_TOOL = "mcp__kickoff_chat__open_commit";
+
 /** SQL のタブに SQL を入れて開くツールの名前 */
 export const AI_OPEN_SQL_TOOL = "mcp__kickoff_chat__open_sql";
 
@@ -49,6 +52,12 @@ export function describeOpenDiff(input: Record<string, unknown>): string {
   const target = typeof input.path === "string" && input.path ? input.path : "変更の全体";
   const place = placeLabel(input.place);
   return place ? `${target}（${place}）` : target;
+}
+
+/** 記録の行に出す文（「abc1234 src/a.ts」。path を省いたらコミットだけ） */
+export function describeOpenCommit(input: Record<string, unknown>): string {
+  const hash = typeof input.hash === "string" ? input.hash : "";
+  return typeof input.path === "string" && input.path ? `${hash} ${input.path}` : hash;
 }
 
 /** 記録の行に出す文（接続の名前と SQL の 1 行目） */

@@ -102,3 +102,17 @@ export function rowLanes(row: GraphRow): number {
   for (const e of [...row.top, ...row.bottom]) last = Math.max(last, e.from, e.to);
   return last + 1;
 }
+
+/**
+ * ファイルの履歴のグラフの材料: 表の並びのまま 1 本の線でつなぐ（各コミットの親を、表のすぐ下のコミットにする）。
+ * git log --follow は親をつなぎ直さないので、本当の親でつなぐと線が途切れ途切れになるため。枝分かれ・マージは描かない（本当の親は詳細に出す）。
+ * more（まだ続きがある）なら、いちばん下から線を下へ伸ばす
+ */
+export function linearChain(commits: readonly { hash: string }[], more: boolean): { hash: string; parents: string[] }[] {
+  return commits.map((c, i) => {
+    const next = commits[i + 1];
+    if (next) return { hash: c.hash, parents: [next.hash] };
+    // 続きがあるなら、どのコミットとも重ならない印へつないで線を下へ伸ばす
+    return { hash: c.hash, parents: more ? [`${c.hash}+more`] : [] };
+  });
+}

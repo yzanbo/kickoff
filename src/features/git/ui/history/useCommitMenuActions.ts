@@ -5,13 +5,17 @@ import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import type { GitStatusController } from "@/features/git/ui/useGitStatus";
-import { gitApi } from "@/features/git/ui/api";
+import { commitInput, gitApi } from "@/features/git/ui/api";
 import type { BranchActions } from "./useBranchActions";
 import type { PreparedBranchAction } from "./branchActionUi";
 import type { GitLogController } from "./useGitLog";
 import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
 import { containsText, shortHash, type CommitMenuState } from "./commitMenuModel";
 import { restoreConfirm, restoreRequest, type RestoreTarget } from "./commitFileMenuModel";
+import { applyOrder, joinPatches } from "./commitSelectionModel";
+import { confirmPickMany } from "./commitActionUi";
+import { askReword } from "./forcePushUi";
+import { MAX_PATCH_CHARS } from "@shared/git/labels";
 
 /** ⌘・Ctrl を押していないクリック（メニューの項目からリンクを開くとき。設定どおりの開き方にする） */
 const PLAIN_PRESS = { metaKey: false, ctrlKey: false };
@@ -42,10 +46,6 @@ export function useCommitMenuActions({
   const github = useProjectGitHub(projectId);
   const status = git.status?.repo ? git.status : undefined;
   const state: CommitMenuState = { current: branch.current, operation: status?.operation ?? null, refs: log.refs };
-  const commitInput = <Q extends object>(hash: string, query?: Q) => {
-    const input = workdirInput(target, query);
-    return { params: { ...input.params, hash }, query: input.query };
-  };
   /** コミットを相手にした表の操作（相手の見せ方は短い番号） */
   const performOn = (kind: PreparedBranchAction) => (hash: string) => void branch.perform(kind, hash, shortHash(hash));
 
@@ -69,18 +69,57 @@ export function useCommitMenuActions({
     copy,
     /** メッセージ全体（件名と本文。表の行には本文がないので読みに行く） */
     copyMessage: async (commit: GitCommit) => {
-      const detail = await gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(commit.hash)).catch(reportFailure("メッセージを読めませんでした"));
+      const detail = await gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(target, commit.hash)).catch(reportFailure("メッセージを読めませんでした"));
       if (detail) copy(detail.body);
     },
     /** パッチ（file を渡せばそのファイルの差分だけ） */
     copyPatch: async (hash: string, file?: GitFileChange) => {
       const query = file ? { path: file.path, ...(file.old_path ? { old: file.old_path } : {}) } : {};
-      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(hash, query)).catch(reportFailure("パッチをコピーできませんでした"));
+      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(target, hash, query)).catch(reportFailure("パッチをコピーできませんでした"));
       if (got) copy(got.patch);
+    },
+    /** いくつか選んだコミット（newestFirst は表の並び）のチェリーピック・リバート（古い順・新しい順に当てる。確かめに件数と件名を並べる） */
+    pickMany: (kind: "cherry_pick" | "revert", newestFirst: GitCommit[]) => void branch.performWith((ctx) => confirmPickMany(ctx, kind, applyOrder(kind, newestFirst))),
+    /** いくつか選んだコミットの SHA（表の並びで、改行区切り） */
+    copyHashes: (newestFirst: GitCommit[]) => copy(newestFirst.map((c) => c.hash).join("\n")),
+    /** いくつか選んだコミットのパッチを古い順につなげて 1 つに（git am でその順に当てられる。全体が上限を超えたら断る） */
+    copyPatches: async (newestFirst: GitCommit[]) => {
+      const patches: string[] = [];
+      let total = 0;
+      for (const c of applyOrder("cherry_pick", newestFirst)) {
+        const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/patch", commitInput(target, c.hash)).catch(reportFailure("パッチをコピーできませんでした"));
+        if (!got) return;
+        patches.push(got.patch);
+        // 上限を超えたら残りは読まない（つなげても断るため）
+        total += got.patch.length;
+        if (total > MAX_PATCH_CHARS) break;
+      }
+      const joined = joinPatches(patches, MAX_PATCH_CHARS);
+      if (joined === null) await alert("パッチをコピーできませんでした", "パッチが大きすぎて、コピーできません。選ぶコミットを減らしてください。");
+      else copy(joined);
+    },
+    /**
+     * いまのブランチの最新のコミットのメッセージを書き直す（いまのメッセージ全体を入れた窓で。変えなければ何もしない）。
+     * 窓で「反映する」を選んでいれば、書き直せたあとに強制プッシュする（失敗の見出しを分けるため、送るのは 2 回）
+     */
+    reword: async (commit: GitCommit) => {
+      const current = branch.current;
+      if (!current) return;
+      const got = await Promise.all([
+        gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(target, commit.hash)),
+        branch.ctx.forcePushPreview(current, true),
+      ]).catch(reportFailure("メッセージを読めませんでした"));
+      if (!got) return;
+      const [detail, preview] = got;
+      const picked = await askReword(branch.ctx, current, detail.body, preview);
+      // 変えていなければ書き直さない（書き直すとコミットの番号だけが変わり、プッシュ済みならリモートと分かれるため）
+      if (!picked || picked.message === detail.body.trim()) return;
+      const done = await branch.run({ action: "reword", hash: commit.hash, message: picked.message });
+      if (done && picked.push) await branch.run(picked.push);
     },
     /** 含まれているブランチ・リモートのブランチ・タグを並べたダイアログ */
     showContains: async (commit: GitCommit) => {
-      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/contains", commitInput(commit.hash)).catch(reportFailure("調べられませんでした"));
+      const got = await gitApi("GET /api/projects/:projectId/git/commits/:hash/contains", commitInput(target, commit.hash)).catch(reportFailure("調べられませんでした"));
       if (got) await alert(`「${shortHash(commit.hash)}」を含むブランチ・タグ`, containsText(got));
     },
     /** 作業場所にいまファイルがあるか（失敗は無いことにする = 開く・外のアプリの項目を出さない） */
@@ -91,7 +130,7 @@ export function useCommitMenuActions({
       ),
     /** 作業場所のいまの中身を、ツールパネルのファイルで開く */
     openCurrent: (path: string) => open({ kind: "file", projectId, path, worktree: target.worktree }),
-    /** ファイルをこのコミットの版・1 つ前の版に戻す（確かめてから。作業中のチャット・コミットしていない変更の注意を添える） */
+    /** ファイルをこのコミットのとき・1 つ前のコミットのときの中身に戻す（確かめてから。作業中のチャット・コミットしていない変更の注意を添える） */
     restoreFile: async (commit: GitCommit, file: GitFileChange, to: RestoreTarget) => {
       const ask = restoreConfirm(commit, file, to);
       const ok = await confirm({ ...ask, message: [ask.message, ...branch.busyWarning()].join("\n\n"), danger: true });

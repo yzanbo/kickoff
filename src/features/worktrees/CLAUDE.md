@@ -4,7 +4,7 @@
 
 ## 地図
 - `core/service.ts`・`create.ts`: 一覧（`present`）・作る・ブランチ名の案・［AI で整える］。
-- 消す `core/remove.ts`（確かめ `inspect.ts`・ゴミ箱へ `discard.ts`・控え `backup.ts`・戻す `trash.ts`）・後片付け `cleanup.ts`（段 `cleanupSteps.ts`・外付けから写す `trashCopy.ts`）・AI の後始末 `aiFinish.ts`。消した知らせ `events.ts`（`onRemoved` は database・`onChanged`・`mergeChecks` は github）。`core/headWatch.ts`: `.git` と `refs/` を見張って `worktrees_changed`（先に `forgetWorktrees`）。
+- 消す `core/remove.ts`（確かめ `inspect.ts`・ゴミ箱へ `discard.ts`・戻す `trash.ts`）・後片付け `cleanup.ts`（段 `cleanupSteps.ts`・外付けから写す `trashCopy.ts`）・AI の後始末 `aiFinish.ts`。消した知らせ `events.ts`（`onRemoved` は database・`onChanged`・`mergeChecks` は github）。`core/headWatch.ts`: `.git` と `refs/` を見張って `worktrees_changed`（先に `forgetWorktrees`）。
 - `core/env/`: 実行環境（帯 `bands.ts`・`.env` の区切り `envRewrite.ts`）。`core/tools.ts`: `finish_worktree` と `PORT`。
 - `ui/`: 帯 `WorktreeBar`・作る / 消す（`removeWorktreeFlow.ts`・トースト `removalToasts.ts`・`cleanupNotices.ts`）・実行環境は作業場所の飾り。PR の知らせの店 `prNoticeStore.ts`。全変更 `ui/allChanges/`・`core/allChanges.ts`（git は同時に 4 つ）。
 

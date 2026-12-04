@@ -1,37 +1,34 @@
 import "./CommitView.css";
-import { List, ListTree } from "lucide-react";
 import { useEffect, useState, type MouseEvent } from "react";
 import type { GitCommit, GitFileChange, GitRefs } from "@shared/git/types";
 import { errorText, useQuery } from "@/foundation/ui/query";
-import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
-import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { storage } from "@/features/git/ui/storage";
-import { cx } from "@/foundation/ui/lib/cx";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { DiffView } from "@/features/git/ui/DiffView";
 import { useWorkplace } from "@/foundation/ui/workplace/workplaceContext";
 import { workplaceKey } from "@/foundation/ui/workplace/workplace";
-import { ChangedFiles, toggleFolder } from "@/features/git/ui/changes/ChangedFiles";
 import { CommitSummary } from "./CommitSummary";
+import { CommitFilesPane } from "./CommitFilesPane";
+import { DetailFileView } from "./DetailFileView";
+import { pickDetailFile } from "./commitDetailModel";
+import type { HistoryDetail } from "./useHistoryDetail";
 import type { RefTarget } from "./refTarget";
 import type { CommitFileTarget } from "./CommitFileMenu";
 import { githubCommitUrl, useProjectGitHub } from "./projectGitHubSource";
-import { gitApi } from "@/features/git/ui/api";
-import { workdirInput } from "@/foundation/ui/api/workdir";
+import { commitInput, gitApi } from "@/features/git/ui/api";
 
 type CommitTab = "commit" | "changes";
 
 /**
  * 履歴で選んだコミットの詳細（1 行の見出しと「コミット」「変更」のタブ）。
  * コミット: 作者・参照・SHA・親・メッセージ・変わったファイル（`CommitSummary`。ファイルを押すと「変更」でその差分）。
- * 変更: 左に変わったファイル（木・一覧）、右に選んだファイルの差分。初めは 1 つ目のファイルの差分を出す
+ * 変更: 左に変わったファイル（木・一覧）、右に選んだファイルの差分かそのコミットのときの中身全体（「差分｜ファイル全体」）。
+ * 初めは 1 つ目のファイル（右クリックの近道で出してほしいファイル・ファイルの履歴で絞ったファイルがあればそれ）を出す
  */
 export function CommitView({
   projectId,
   commit,
+  view,
   known,
   refColor,
   canPick,
@@ -42,6 +39,8 @@ export function CommitView({
 }: {
   projectId: number;
   commit: GitCommit;
+  /** 詳細の見方（右側の「差分｜ファイル全体」と、右クリックの近道で出してほしいファイル） */
+  view: Pick<HistoryDetail, "view" | "setView" | "focus">;
   /** ブランチ・リモート・タグの一覧（チップを手元・リモート・タグに分ける） */
   known: GitRefs | undefined;
   /** 表のこのコミットの線の色（チップを同じ色で塗る） */
@@ -57,22 +56,23 @@ export function CommitView({
   const target = useWorkplace(projectId);
   const at = workplaceKey(target);
   // コミットごとに読む（作業場所が変わったら同じコミットでも取り直す。その間は前の内容を出す）
-  const loaded = useQuery(commit.hash, () => gitApi("GET /api/projects/:projectId/git/commits/:hash", { params: { ...workdirInput(target).params, hash: commit.hash }, query: workdirInput(target).query }), { deps: [at] });
+  const loaded = useQuery(commit.hash, () => gitApi("GET /api/projects/:projectId/git/commits/:hash", commitInput(target, commit.hash)), { deps: [at] });
   const detail = loaded.data;
   // 連携先が GitHub なら、SHA の横にこのコミットの GitHub のページを開くボタンを出す
   const github = useProjectGitHub(projectId);
   const [file, setFile] = useState<GitFileChange>();
   const [tab, setTab] = useState<CommitTab>("changes");
-  // 変わったファイルを木で出すか（初めは木）
-  const [list, setList] = useSetting(storage.settings.commitFilesTree);
-  // 左のファイルの一覧の幅（境目をドラッグで変える。ダブルクリックで元に戻す）
-  const { paneRef: filesPaneRef, ...filesPane } = useDragSize({ setting: storage.settings.commitFilesWidth, min: 160, keep: 320 });
+  // 変わったファイルの右クリック（「コミット」「変更」のタブで同じ。どのコミットのファイルかを添える）
+  const fileMenu = onFileMenu && ((e: MouseEvent, f: GitFileChange) => onFileMenu(e, { commit, file: f }));
 
-  // 読み込んだら 1 つ目のファイルを選ぶ（別のコミットに変わったら、読み込むまで外す）
-  useEffect(() => setFile(detail?.files[0]), [detail]);
-  const files = detail?.files ?? [];
-  // 木で閉じたフォルダ（初めは全部開いておく）
-  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
+  // 出してほしいファイル（このコミットのものだけ）
+  const focused = view.focus?.hash === commit.hash ? view.focus : null;
+  // 読み込んだら、出してほしいファイル・ファイルの履歴で絞ったファイル（そのときの名前）・1 つ目の順に選ぶ（別のコミットに変わったら、読み込むまで外す）
+  useEffect(() => setFile(pickDetailFile(detail?.files, focused?.path ?? commit.file_path)), [detail, focused]);
+  // 近道で頼まれたら「変更」のタブで出す（「コミット」のタブのファイルの右クリックからも）
+  useEffect(() => {
+    if (focused) setTab("changes");
+  }, [focused]);
 
   return (
     <div className="commit-view">
@@ -111,42 +111,12 @@ export function CommitView({
             setTab("changes");
           }}
           onRefMenu={onRefMenu}
-          onFileMenu={onFileMenu && ((e, f) => onFileMenu(e, { commit, file: f }))}
+          onFileMenu={fileMenu}
         />
       ) : (
-        <div className={cx("commit-changes", filesPane.resizing && "resizing")}>
-          <aside ref={filesPaneRef} className="commit-files" style={{ width: filesPane.size }}>
-            <div className="commit-files-head">
-              <span className="muted small">{detail ? `${files.length} 個のファイル` : "読み込み中…"}</span>
-              <span className="spacer" />
-              <IconButton icon={list ? ListTree : List} label={list ? "ツリーで表示" : "一覧で表示"} iconSize={14} onClick={() => setList(!list)} />
-            </div>
-            {/* 見出し（ファイルの数と表示の切り替え）は止めたまま、一覧だけを流す */}
-            <div className="commit-files-body">
-              <ChangedFiles
-                files={files}
-                tree={!list}
-                selected={file?.path}
-                onSelect={(path) => setFile(files.find((f) => f.path === path))}
-                closed={closed}
-                onToggleFolder={(path) => setClosed((prev) => toggleFolder(prev, path))}
-                onFileMenu={
-                  onFileMenu &&
-                  ((e, f) => {
-                    setFile(f);
-                    onFileMenu(e, { commit, file: f });
-                  })
-                }
-              />
-            </div>
-          </aside>
-          <div className="pane-resizer" aria-label="ファイルの一覧の幅を変える" {...filesPane.handle} />
-          {file ? (
-            <DiffView projectId={projectId} file={file} staged={false} version={0} commit={commit.hash} />
-          ) : (
-            <p className="muted small changes-hint">ファイルを選ぶと、差分を表示します。</p>
-          )}
-        </div>
+        <CommitFilesPane files={detail?.files} file={file} onSelect={setFile} onFileMenu={fileMenu}>
+          {file && <DetailFileView projectId={projectId} file={file} view={view} fileAt={commit.hash} diff={{ commit: commit.hash, version: 0 }} />}
+        </CommitFilesPane>
       )}
     </div>
   );

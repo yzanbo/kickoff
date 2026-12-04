@@ -1,7 +1,8 @@
-// ブランチの操作（branches.ts）とコミットの操作（commitActions.ts）が共に使う部品: 名前の確かめ・途中の操作の確かめ・衝突で止まる操作の動かし方
-import type { GitBranchAction } from "@shared/git/types";
+// ブランチの操作（branches.ts・forcePush.ts）とコミットの操作（commitActions.ts）が共に使う部品: 名前・追いかけ先の確かめ・途中の操作の確かめ・衝突で止まる操作の動かし方
+import type { GitBranchAction, GitLostCommits } from "@shared/git/types";
 import { Invalid } from "@/foundation/core/errors";
 import { git, type Git } from "@/foundation/core/workplace/git";
+import { listRemotes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "./status";
 
 /** ネットワークを使う操作（プッシュ・プル・フェッチ）の待ち時間 */
@@ -27,6 +28,19 @@ export async function runStoppable(repo: string, args: string[], run: Git = git(
   return { conflicts: await conflictedFiles(repo) };
 }
 
+/** ブランチの追いかけているリモートのブランチ（"origin/main" の形。なければ null） */
+export async function upstreamName(repo: string, branch: string): Promise<string | null> {
+  return (await git(repo).maybe(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`])).trim() || null;
+}
+
+/** "origin/feature/x" をリモートと、その中のブランチ名に分ける（リモートの一覧から長いものを先に当てる） */
+export async function splitRemoteBranch(repo: string, remoteBranch: string): Promise<{ remote: string; branch: string }> {
+  const remotes = await listRemotes(repo);
+  const remote = remotes.sort((a, b) => b.length - a.length).find((r) => remoteBranch.startsWith(`${r}/`));
+  if (!remote) throw new Invalid(`リモートのブランチではありません: ${remoteBranch}`);
+  return { remote, branch: remoteBranch.slice(remote.length + 1) };
+}
+
 /** オプションと取り違える名前（「-」で始まる）を断る */
 export function assertRefName(name: string): string {
   if (!name || name.startsWith("-")) throw new Invalid(`名前に使えません: ${name}`);
@@ -36,6 +50,22 @@ export function assertRefName(name: string): string {
 /** 途中の操作がないことを確かめる（マージ中に別のマージ・チェリーピック・リセットを始めない） */
 export async function assertNoOperation(repo: string): Promise<void> {
   if (await gitOperation(repo)) throw new Invalid("マージ・リベースの途中です。ツールパネルの変更で、取りやめるか続けるかを決めてから操作してください");
+}
+
+/** 確かめの窓に並べる消えるコミットの数（数は全部を数える） */
+const LOST_SHOWN = 10;
+
+/** range（git rev-list の範囲）のコミットの数と、新しい方から LOST_SHOWN 件の件名（強制プッシュ・リセットで消えるコミットの見込み） */
+export async function readLost(repo: string, range: string[]): Promise<GitLostCommits> {
+  const [count, log] = await Promise.all([git(repo).text(["rev-list", "--count", ...range]), git(repo).run(["log", `--max-count=${LOST_SHOWN}`, "--format=%H%x00%s", ...range])]);
+  const lostCommits = log
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [hash = "", subject = ""] = line.split("\0");
+      return { hash, subject };
+    });
+  return { lost: Number(count) || 0, lost_commits: lostCommits };
 }
 
 /** 衝突せずに終わった */

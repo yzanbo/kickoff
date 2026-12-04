@@ -1,6 +1,7 @@
 // 履歴（git log・コミットの詳細と差分・ブランチやタグの一覧）
-import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
-import { toGitDiff } from "./changes";
+import type { GitCommit, GitCommitContains, GitCommitDetail, GitCommitPatch, GitDiff, GitFileAt, GitFileChange, GitLog, GitRefs } from "@shared/git/types";
+import { MAX_PATCH_CHARS } from "@shared/git/labels";
+import { diffPathArgs, readBlob, toGitDiff } from "./changes";
 import { git } from "@/foundation/core/workplace/git";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { isGitHubHost } from "@shared/foundation/codeHost";
@@ -44,20 +45,41 @@ async function logRevisions(repo: string): Promise<string[]> {
 
 /**
  * 履歴（ブランチ・リモート・タグ・HEAD・退避。新しい順で、親より子が先。skip 件目から limit 件）。リポジトリの中のフォルダなら、その中を変えたコミットだけ
- * （親は git がそのフォルダを変えたコミットへつなぎ直すので、線はつながったまま）
+ * （親は git がそのフォルダを変えたコミットへつなぎ直すので、線はつながったまま）。
+ * file を渡せば、そのファイルを変えたコミットだけ（ファイルの履歴。名前を変える前もたどる --follow で、コミットごとにそのときの名前を file_path に。
+ * --follow は親をつなぎ直さないので、parents は本当の親のまま。マージのコミットは出ない（git log の既定どおり差分を見ないため））
  */
-export async function gitLog(repo: string, skip = 0, limit = 200): Promise<GitLog> {
+export async function gitLog(repo: string, skip = 0, limit = 200, file?: string): Promise<GitLog> {
   // コミットがまだなければ空
   if (!(await hasRef(repo, "HEAD"))) return { commits: [], more: false };
+  if (file) await workplaceFiles(repo).inside(file);
   // 「--」で参照とパスを分ける（作業場所に HEAD という名前のファイルがあっても、参照として読む）
   const [scope, revisions] = await Promise.all([gitPrefix(repo).then((prefix) => (prefix ? ["--", "."] : ["--"])), logRevisions(repo)]);
-  const out = await git(repo).run(["log", ...revisions, "--topo-order", `--format=${LOG_FORMAT}`, `--skip=${skip}`, `-n`, String(limit + 1), ...scope]);
-  const commits = readLog(out);
+  // --follow は出したコミットで名前の変更を見つけて追うので、--skip で飛ばすと名前を変えたところより前が抜ける。ファイルの履歴は頭から読んで切る
+  const commits = file
+    ? readFollowLog(await git(repo).run(["log", ...revisions, "--topo-order", "-n", String(skip + limit + 1), "--follow", "--relative", "--name-only", "-z", `--format=%x1e${LOG_FORMAT.replace("%x1e", "")}%x00`, "--", file])).slice(skip)
+    : readLog(await git(repo).run(["log", ...revisions, "--topo-order", `--skip=${skip}`, "-n", String(limit + 1), `--format=${LOG_FORMAT}`, ...scope]));
   return { commits: commits.slice(0, limit), more: commits.length > limit };
 }
 
 /** git log の出力を読む（同期の処理なので詰まりの見張りに名前を付ける。system/stallWatch.ts） */
 const readLog = timed("git:log", (out: string) => out.split("\x1e").filter((r) => r.trim()).map(parseCommit));
+
+/**
+ * ファイルの履歴の git log の出力を読む（コミットごとに RS で始まり、LOG_FORMAT の項目・空の項目・改行のあとに、そのときのファイルの名前が NUL 区切りで続く）。
+ * 名前がなければ（マージなど）file_path を付けない
+ */
+const readFollowLog = timed("git:log-follow", (out: string): GitCommit[] =>
+  out
+    .split("\x1e")
+    .filter((r) => r.trim())
+    .map((record) => {
+      const parts = record.split("\0");
+      const commit = parseCommit(parts.slice(0, 7).join("\0"));
+      const name = parts.slice(7).map((p) => p.replace(/^\n/, "")).find(Boolean);
+      return name ? { ...commit, file_path: name } : commit;
+    }),
+);
 const readNameStatus = timed("git:name-status", parseNameStatus);
 
 /** 名前の変わったファイルなども含めた、変わったファイルの一覧（git diff --name-status -z の出力を読む） */
@@ -99,9 +121,7 @@ export async function parentsOf(repo: string, hash: string): Promise<string[]> {
 /** コミットでの 1 つのファイルの差分の文（1 つ目の親との差。最初のコミットは空との差）。extra は git diff に足すオプション */
 async function commitFileDiff(repo: string, hash: string, file: string, oldPath: string | undefined, extra: string[] = []): Promise<string> {
   assertCommitHash(hash);
-  await workplaceFiles(repo).inside(file);
-  if (oldPath) await workplaceFiles(repo).inside(oldPath);
-  const paths = oldPath ? ["--", oldPath, file] : ["--", file];
+  const paths = await diffPathArgs(repo, file, oldPath);
   const [parent] = await parentsOf(repo, hash);
   return parent
     ? git(repo).run(["diff", "--no-color", "--no-ext-diff", "--relative", "-M", ...extra, parent, hash, ...paths])
@@ -113,8 +133,14 @@ export async function gitCommitDiff(repo: string, hash: string, file: string, ol
   return toGitDiff(await commitFileDiff(repo, hash, file, oldPath));
 }
 
-/** クリップボードに入れるパッチの上限（文字）。途中で切ったパッチは当てられないので、切らずに断る */
-const MAX_PATCH_CHARS = 5_000_000;
+/** そのコミットのときのファイルの中身（詳細の「ファイル全体」。そのコミットにない = 消したファイルは exists: false） */
+export async function gitFileAt(repo: string, hash: string, file: string): Promise<GitFileAt> {
+  assertCommitHash(hash);
+  await workplaceFiles(repo).inside(file);
+  // ./ を付けて、リポジトリの中のフォルダのプロジェクトでもそのフォルダから見たパスで読む
+  const blob = await readBlob(repo, `${hash}:./${file}`);
+  return blob ? { ...blob, exists: true } : { content: "", binary: false, truncated: false, exists: false };
+}
 
 /**
  * コミットのパッチ（クリップボードに入れる）。file を付ければそのファイルの差分（バイナリも当てられる形）、なければ git format-patch の形（件名は符号にせず読めるまま。チャットにも貼るため）。

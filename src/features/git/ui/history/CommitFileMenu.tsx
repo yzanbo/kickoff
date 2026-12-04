@@ -15,10 +15,26 @@ export interface CommitFileTarget {
 
 /**
  * 履歴のコミットの詳細のファイル（「変更」の木・一覧と「コミット」の変わったファイル）の右クリックのメニュー。
- * いまのファイルを開く ｜ このコミットの版に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
+ * いまのファイルを開く・このコミットのときの中身を見る（詳細を「ファイル全体」に）・このファイルの履歴（表を絞る） ｜ このコミットのときの中身に戻す・この変更を取り消す ｜ このファイルのパッチをコピー ｜ 外のアプリとパスのコピー（files と同じ項目）。
  * いま作業場所にないファイルは、開く項目を押せなくし、外のアプリの項目を出さない
  */
-export function CommitFileMenu({ at, target, actions, onClose }: { at: Placement; target: CommitFileTarget; actions: CommitMenuActions; onClose: () => void }) {
+export function CommitFileMenu({
+  at,
+  target,
+  actions,
+  onShowContent,
+  onShowHistory,
+  onClose,
+}: {
+  at: Placement;
+  target: CommitFileTarget;
+  actions: CommitMenuActions;
+  /** 詳細でこのファイルを選び、「ファイル全体」にする */
+  onShowContent: (target: CommitFileTarget) => void;
+  /** 履歴の表を、このファイルを変えたコミットだけに絞る */
+  onShowHistory: (target: CommitFileTarget) => void;
+  onClose: () => void;
+}) {
   const { commit, file } = target;
   // メニューを開くたびに確かめる（戻す・消すのあとで変わるため。確かめている間は、ないものとして扱う）
   const exists = useQuery(["CommitFileMenu.exists", actions.root, file.path], () => actions.fileExists(file.path)).data ?? false;
@@ -30,10 +46,21 @@ export function CommitFileMenu({ at, target, actions, onClose }: { at: Placement
           <MenuItem key="open" disabled={!exists} title={missing ?? "作業場所のいまの中身を、ツールパネルのファイルで開きます"} onSelect={() => actions.openCurrent(file.path)}>
             いまのファイルを開く
           </MenuItem>,
+          <MenuItem
+            key="content"
+            disabled={file.kind === "D"}
+            title={file.kind === "D" ? "このコミットで消したファイルです" : "下の詳細を「ファイル全体」にして、このコミットのときの中身を出します"}
+            onSelect={() => onShowContent(target)}
+          >
+            このコミットのときの中身を見る
+          </MenuItem>,
+          <MenuItem key="history" title="履歴の表を、このファイルを変えたコミットだけにします（名前を変える前もたどります）" onSelect={() => onShowHistory(target)}>
+            このファイルの履歴
+          </MenuItem>,
         ],
         [
           <MenuItem key="commit" title="作業場所のファイルを、このコミットのときの中身にします" onSelect={() => void actions.restoreFile(commit, file, "commit")}>
-            このコミットの版に戻す…
+            このコミットのときの中身に戻す…
           </MenuItem>,
           <MenuItem key="parent" title="作業場所のファイルを、このコミットの 1 つ前の中身にします" onSelect={() => void actions.restoreFile(commit, file, "parent")}>
             この変更を取り消す…

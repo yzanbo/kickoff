@@ -6,27 +6,15 @@ import type { RemoteGit } from "@/foundation/core/workplace/kit";
 import { workplaceFiles } from "@/foundation/core/files/folderFiles";
 import { assertBranchName, currentBranch, hasRef, isAncestor, listRemotes, readStashes } from "@/foundation/core/workplace/reads";
 import { gitOperation } from "./status";
-import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, runStoppable, type BranchActionRunner } from "./actionKit";
+import { assertNoOperation, assertRefName, conflictedFiles, DONE, local, NETWORK_TIMEOUT, runStoppable, splitRemoteBranch, upstreamName, type BranchActionRunner } from "./actionKit";
 import { COMMIT_ACTIONS } from "./commitActions";
+import { forcePush } from "./forcePush";
 
 /** 新しいブランチ名として使えるか（git の決まり。使えなければ理由を投げる） */
 async function assertNewBranchName(repo: string, name: string): Promise<void> {
   assertRefName(name);
   await assertBranchName(name);
   if (await hasRef(repo, `refs/heads/${name}`)) throw new Invalid(`同じ名前のブランチがあります: ${name}`);
-}
-
-/** ブランチの追いかけているリモートのブランチ（"origin/main" の形。なければ null） */
-async function upstreamName(repo: string, branch: string): Promise<string | null> {
-  return (await git(repo).maybe(["rev-parse", "--abbrev-ref", `${branch}@{upstream}`])).trim() || null;
-}
-
-/** "origin/feature/x" をリモートと、その中のブランチ名に分ける（リモートの一覧から長いものを先に当てる） */
-async function splitRemoteBranch(repo: string, remoteBranch: string): Promise<{ remote: string; branch: string }> {
-  const remotes = await listRemotes(repo);
-  const remote = remotes.sort((a, b) => b.length - a.length).find((r) => remoteBranch.startsWith(`${r}/`));
-  if (!remote) throw new Invalid(`リモートのブランチではありません: ${remoteBranch}`);
-  return { remote, branch: remoteBranch.slice(remote.length + 1) };
 }
 
 /**
@@ -79,6 +67,7 @@ export const BRANCH_ACTIONS: { [A in GitBranchAction["action"]]: BranchActionRun
     await pushTo(repo, assertRefName(a.branch), net);
     return DONE;
   },
+  force_push: forcePush,
   merge: async (repo, a) => {
     assertRefName(a.branch);
     await assertNoOperation(repo);
@@ -198,7 +187,7 @@ export async function runOperationAction(repo: string, action: GitOperationActio
   return runStoppable(repo, args);
 }
 
-/** 衝突したファイルを解く（こちらの版・取り込む側の版を使う、またはいまの中身で解決済みにする）。どちらかの版で消えていれば消す */
+/** 衝突したファイルを解く（こちらの中身・取り込む側の中身を使う、またはいまの中身で解決済みにする）。どちらかの中身で消えていれば消す */
 export async function resolveConflict(repo: string, file: string, how: GitConflictResolution): Promise<void> {
   await workplaceFiles(repo).inside(file);
   if (how !== "mark") {

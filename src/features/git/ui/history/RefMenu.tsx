@@ -8,12 +8,13 @@ import type { BranchActions } from "./useBranchActions";
 import { branchMenuItems } from "./branchMenuItems";
 import type { RefTarget } from "./refTarget";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
+import { isDiverged } from "./forcePushModel";
 
 const Separator = () => <div className="menu-separator" role="separator" />;
 
 /**
  * 履歴の左の一覧・コミットのチップの右クリックのメニュー。手元のブランチは
- * チェックアウト ｜ 早送り・プル・プッシュ・PR ｜ マージ・リベース ｜ 新しいブランチ・タグ ｜ 追跡・名前の変更・削除 ｜ 名前のコピー。
+ * チェックアウト ｜ 早送り・プル・プッシュ・強制プッシュ（分かれたときだけ）・PR ｜ マージ・リベース ｜ 新しいブランチ・タグ ｜ 追跡・名前の変更・削除 ｜ 名前のコピー。
  * リモートのブランチ・タグは、それぞれに合う項目だけ。いまのブランチに意味のない項目は押せなくし、理由を乗せたときの説明に出す
  */
 export function RefMenu({
@@ -116,6 +117,11 @@ function BranchItems({ name, refs, actions }: { name: string; refs: GitRefs | un
         {upstream ? `「${upstream}」をプル` : "プル"}
       </MenuItem>
       <MenuItem onSelect={() => void actions.perform("push", name)}>{`「${remoteOfUpstream}」へプッシュ…`}</MenuItem>
+      {isDiverged(branch) && (
+        <MenuItem danger title="手元とリモートが分かれています（確かめてから、リモートを手元で上書きします）" onSelect={() => void actions.perform("force_push", name)}>
+          {`「${upstream}」へ強制プッシュ…`}
+        </MenuItem>
+      )}
       {branchMenuItems.items().map((item) => (
         <MenuItem key={item.id} onSelect={() => void actions.performItem(item, name)}>
           {item.label(name, remoteOfUpstream)}

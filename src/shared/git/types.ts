@@ -53,6 +53,11 @@ export interface GitOriginal {
   truncated: boolean;
 }
 
+/** そのコミットのときのファイルの中身（GET /git/commits/:hash/file。exists が false ならそのコミットにない = 消したファイル） */
+export interface GitFileAt extends GitOriginal {
+  exists: boolean;
+}
+
 /** 履歴の 1 つのコミット（一覧に出すもの） */
 export interface GitCommit {
   hash: string;
@@ -65,6 +70,8 @@ export interface GitCommit {
   /** このコミットを指すブランチ・タグ（例: "HEAD -> main"・"origin/main"・"tag: v1.0"） */
   refs: string[];
   subject: string;
+  /** ファイルの履歴（GET /git/log の path）のとき、そのコミットのときのファイルの名前（名前を変える前は前の名前） */
+  file_path?: string;
 }
 
 /** 履歴（新しい順。more が true ならまだ続きがある） */
@@ -173,20 +180,51 @@ export type GitBranchAction =
   | { action: "delete_remote_branch"; remote_branch: string }
   | { action: "push_tag"; name: string }
   | { action: "delete_tag"; name: string; remote: boolean }
+  // 強制プッシュ（git push --force-with-lease。expect は確かめたときの追いかけ先の位置で、リモートがそこから動いていれば上書きせずに断る）
+  | { action: "force_push"; branch: string; expect: string }
   // 退避（stash）: 作業中の変更を退避する（include_untracked なら未追跡のファイルも）・戻す（pop は戻したら消す / apply は残す）・消す。ref は "stash@{0}" の形
   | { action: "stash_save"; message: string | null; include_untracked: boolean }
   | { action: "stash_pop"; ref: string }
   | { action: "stash_apply"; ref: string }
   | { action: "stash_drop"; ref: string }
-  // コミットの操作（履歴のコミットの右クリック）: hash の変更だけをいまのブランチへ持ってくる・打ち消すコミットを作る（マージのコミットは 1 つ目の親との差）・
-  // いまのブランチを to へ動かす・ファイルを ref の版にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）
-  | { action: "cherry_pick"; hash: string }
-  | { action: "revert"; hash: string }
+  // コミットの操作（履歴のコミットの右クリック）: hashes の変更だけをいまのブランチへ持ってくる・打ち消すコミットを作る（並びの順に当てる。マージのコミットは 1 つ目の親との差）・
+  // いまのブランチを to へ動かす・ファイルを ref のときの中身にする（ref に無い・ref が null ならそのファイルを消す。パスは作業場所から見た形）・
+  // いまのブランチの最新のコミット（hash。HEAD でなければ断る）のメッセージを書き直す（ステージしたものは入れない）
+  | { action: "cherry_pick"; hashes: string[] }
+  | { action: "revert"; hashes: string[] }
   | { action: "reset"; to: string; mode: GitResetMode }
-  | { action: "restore_files"; ref: string | null; paths: string[] };
+  | { action: "restore_files"; ref: string | null; paths: string[] }
+  | { action: "reword"; hash: string; message: string };
 
 /** コミットの操作（コアの表は commitActions.ts、画面の確かめの表は commitActionUi.ts。どちらもブランチの操作の表に広げる） */
-export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" }>;
+export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" | "reword" }>;
+
+/** 操作で消える（たどれなくなる）コミットの見込み（強制プッシュ・リセットの確かめの窓に添える） */
+export interface GitLostCommits {
+  /** 消えるコミットの数 */
+  lost: number;
+  /** そのうち新しい方から 10 件 */
+  lost_commits: { hash: string; subject: string }[];
+}
+
+/**
+ * 強制プッシュの前の見込み（GET /git/force-push-preview）。upstream が null なら追いかけているリモートのブランチがない（ほかも空）。
+ * 消えるのはリモートから（どのリモートのブランチからもたどれなくなる）コミット。amend を付けると、ブランチの最新のコミットを書き直したあとにプッシュするとして数える
+ */
+export interface GitForcePushPreview extends GitLostCommits {
+  /** 追いかけているリモートのブランチ（"origin/main" の形） */
+  upstream: string | null;
+  /** 確かめたときの追いかけ先の位置（強制プッシュの expect に渡す） */
+  upstream_hash: string | null;
+  /** ブランチの最新のコミットが、もう追いかけ先に入っているか（プッシュ済み） */
+  pushed: boolean;
+}
+
+/**
+ * リセットの前の見込み（GET /git/reset-preview）。外れるのは、いまの HEAD からたどれて、リセット先からも、ほかの手元のブランチ・リモートのブランチ・タグからも
+ * たどれないコミット（リセットのあとは、どのブランチからもたどれなくなる。Kickoff のゴミ箱に 3 日残す）
+ */
+export type GitResetPreview = GitLostCommits;
 
 /** コミットを含むブランチ・リモートのブランチ・タグの名前（GET /git/commits/:hash/contains） */
 export interface GitCommitContains {
@@ -201,6 +239,11 @@ export interface GitCommitPatch {
   patch: string;
 }
 
+/** 比べたときに違うファイル（GET /git/compare。履歴のコミットと、いまの作業場所・もう 1 つのコミットとの違い） */
+export interface GitCompare {
+  files: GitFileChange[];
+}
+
 /** 作業場所にいまファイルがあるか（GET /git/file-exists。コミットのファイルの右クリックで、開く・外のアプリの項目を出すか決める） */
 export interface GitFileExists {
   exists: boolean;
@@ -210,6 +253,8 @@ export interface GitFileExists {
 export interface GitBranchActionResult {
   status: GitStatus;
   conflicts: string[];
+  /** リセットで外れたコミットを入れた Kickoff のゴミ箱の項目（画面が「元に戻す」の知らせを出す。入れていなければ null） */
+  trashed: { trash_id: string; label: string } | null;
 }
 
 /** マージ・リベースの前の見込み（up_to_date: 取り込むものがない / fast_forward: 早送りで済む / conflicts: 衝突しそうなファイル） */

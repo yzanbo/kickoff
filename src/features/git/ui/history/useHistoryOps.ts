@@ -9,9 +9,10 @@ import type { GitLogController } from "./useGitLog";
 import type { StashActions } from "./useStashActions";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { useProjects } from "@/features/projects/ui";
+import { isDiverged } from "./forcePushModel";
 
 /**
- * 履歴の画面の上の帯と Git の操作の窓で共有する操作（一覧の開閉・フェッチ・プル・プッシュ・退避・ブランチ・外で開く）。
+ * 履歴の画面の上の帯と Git の操作の窓で共有する操作（一覧の開閉・フェッチ・プル・プッシュ・強制プッシュ・退避・ブランチ・外で開く）。
  * プル・プッシュはいまのブランチに対するブランチの操作（確かめ・衝突の扱いも同じ）。外で開くのは見ている作業場所のフォルダ
  */
 export function useHistoryOps({
@@ -70,6 +71,9 @@ export function useHistoryOps({
     pull: () => current && branch.perform("pull", current),
     pushBlocked: noBranch ?? (status?.has_origin || upstream ? null : "プッシュ先のリモート（origin）がありません"),
     push: () => current && branch.perform("push", current),
+    /** 手元とリモートが分かれたときだけ出す強制プッシュ */
+    forcePushShown: current !== null && isDiverged({ upstream, ahead: status?.ahead ?? 0, behind: status?.behind ?? 0 }),
+    forcePush: () => current && branch.perform("force_push", current),
     stashSave: stash.save,
     /** 最新の退避を戻す・適用する（なければ知らせる） */
     stashPopLatest: () => (latestStash ? stash.pop(latestStash) : stash.none()),

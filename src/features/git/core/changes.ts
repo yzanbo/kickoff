@@ -15,16 +15,26 @@ const MAX_DIFF_CHARS = 400_000;
  * 未追跡のファイルは、空のファイルとの差分（すべて追加）にする。oldPath は名前を変えたときの元のパス
  */
 export async function gitDiff(repo: string, file: string, staged: boolean, oldPath?: string): Promise<GitDiff> {
+  const paths = await diffPathArgs(repo, file, oldPath);
+  const base = ["diff", "--no-color", "--no-ext-diff", "--relative", "-M"];
+  const diff = await git(repo).run(staged ? [...base, "--cached", ...paths] : [...base, ...paths]);
+  return toGitDiff(!staged && !diff ? await untrackedDiff(repo, file) : diff);
+}
+
+/**
+ * git diff に渡す 1 つのファイルのパス（「--」のあと。oldPath は名前を変えたときの元のパスで、両方渡すと -M が名前の変更として 1 つの差分にする）。
+ * どちらも作業場所の外なら断る（変更・コミット・比べるの差分で共通）
+ */
+export async function diffPathArgs(repo: string, file: string, oldPath?: string): Promise<string[]> {
   await workplaceFiles(repo).inside(file);
   if (oldPath) await workplaceFiles(repo).inside(oldPath);
-  const paths = oldPath ? ["--", oldPath, file] : ["--", file];
-  const base = ["diff", "--no-color", "--no-ext-diff", "--relative", "-M"];
-  let diff = await git(repo).run(staged ? [...base, "--cached", ...paths] : [...base, ...paths]);
-  if (!staged && !diff) {
-    const untracked = await git(repo).run(["ls-files", "--others", "--exclude-standard", "--", file]);
-    if (untracked.trim()) diff = await git(repo).run(["diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file], { okCodes: [1] });
-  }
-  return toGitDiff(diff);
+  return oldPath ? ["--", oldPath, file] : ["--", file];
+}
+
+/** 未追跡のファイルなら空のファイルとの差分（すべて追加）、そうでなければ空（git diff は未追跡のファイルを出さないため） */
+export async function untrackedDiff(repo: string, file: string): Promise<string> {
+  const untracked = await git(repo).run(["ls-files", "--others", "--exclude-standard", "--", file]);
+  return untracked.trim() ? git(repo).run(["diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file], { okCodes: [1] }) : "";
 }
 
 /**
@@ -38,16 +48,24 @@ export async function gitOriginal(repo: string, file: string, staged: boolean, o
   if (oldPath) await workplaceFiles(repo).inside(oldPath);
   const specs = staged ? [`HEAD:./${source}`] : [`:./${source}`, `HEAD:./${source}`];
   for (const spec of specs) {
-    // ないもの（コミットがまだない・追加したファイル）は 128 で終わる
-    const size = (await git(repo).run(["cat-file", "-s", spec], { okCodes: [128] })).trim();
-    if (!size) continue;
-    if (Number(size) > MAX_FILE_BYTES) return { content: "", binary: false, truncated: true };
-    const content = await git(repo).run(["cat-file", "--filters", spec]);
-    // 先頭に NUL があればバイナリとみなす（ファイルの中身と同じ考え方）
-    const binary = content.slice(0, 8000).includes("\0");
-    return { content: binary ? "" : content, binary, truncated: false };
+    const blob = await readBlob(repo, spec);
+    if (blob) return blob;
   }
   return { content: "", binary: false, truncated: false };
+}
+
+/**
+ * Git の中のファイルの中身（spec は "HEAD:./a.txt" の形）。ないもの（コミットがまだない・追加したファイル・そのコミットにない）は null。
+ * 上限（MAX_FILE_BYTES）を超えれば読まずに truncated、先頭に NUL があればバイナリとして中身を空にする（ファイルの中身と同じ考え方）
+ */
+export async function readBlob(repo: string, spec: string): Promise<GitOriginal | null> {
+  // ないものは 128 で終わる
+  const size = (await git(repo).run(["cat-file", "-s", spec], { okCodes: [128] })).trim();
+  if (!size) return null;
+  if (Number(size) > MAX_FILE_BYTES) return { content: "", binary: false, truncated: true };
+  const content = await git(repo).run(["cat-file", "--filters", spec]);
+  const binary = content.slice(0, 8000).includes("\0");
+  return { content: binary ? "" : content, binary, truncated: false };
 }
 
 /** git diff の出力を画面に返す形にする（バイナリの印と、大きすぎれば途中で切る） */

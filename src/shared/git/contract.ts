@@ -8,9 +8,13 @@ import type {
   GitCommitContains,
   GitCommitDetail,
   GitCommitPatch,
+  GitCompare,
   GitConflictResolution,
   GitDiff,
+  GitFileAt,
   GitFileExists,
+  GitForcePushPreview,
+  GitResetPreview,
   GitLog,
   GitMergePreview,
   GitOperationAction,
@@ -21,6 +25,8 @@ import type {
 
 /** 変更のあるファイルを指すクエリ（old は名前を変えたときの元のパス。staged ならステージしたもの） */
 type DiffQuery = WorkdirQuery & { path: string; old?: string; staged: boolean };
+/** 比べる両端（from が古い側のコミット。to を省けば作業場所） */
+type CompareQuery = WorkdirQuery & { from: string; to?: string };
 /** パスを並べた本文（ステージ・ステージの取り消し・変更を捨てる） */
 type PathsBody = { paths: string[] };
 
@@ -40,14 +46,20 @@ export const gitContract = {
   "POST /api/projects/:projectId/git/push": route<never, GitStatus, WorkdirQuery>({ workdir: true }),
   /** 履歴の左の一覧（ブランチ・リモート・タグ・退避） */
   "GET /api/projects/:projectId/git/refs": route<never, GitRefs, WorkdirQuery>({ workdir: true }),
-  /** 履歴（新しい順に 200 ずつ。skip で続き） */
-  "GET /api/projects/:projectId/git/log": route<never, GitLog, WorkdirQuery & { skip: number }>({ workdir: true }),
+  /** 履歴（新しい順に 200 ずつ。skip で続き。path を付ければそのファイルを変えたコミットだけ（名前を変える前もたどる）） */
+  "GET /api/projects/:projectId/git/log": route<never, GitLog, WorkdirQuery & { skip: number; path?: string }>({ workdir: true }),
   "GET /api/projects/:projectId/git/commits/:hash": route<never, GitCommitDetail, WorkdirQuery>({ workdir: true }),
   "GET /api/projects/:projectId/git/commits/:hash/diff": route<never, GitDiff, WorkdirQuery & { path: string; old?: string }>({ workdir: true }),
   /** コミットのパッチ（path を付ければそのファイルの差分（old は名前を変えたときの元のパス）、なければ git format-patch の形。マージは 1 つ目の親との差） */
   "GET /api/projects/:projectId/git/commits/:hash/patch": route<never, GitCommitPatch, WorkdirQuery & { path?: string; old?: string }>({ workdir: true }),
+  /** そのコミットのときのファイルの中身（大きすぎれば truncated で中身なし、バイナリは中身なし、そのコミットにないファイルは exists: false） */
+  "GET /api/projects/:projectId/git/commits/:hash/file": route<never, GitFileAt, WorkdirQuery & { path: string }>({ workdir: true }),
   /** コミットを含むブランチ・リモートのブランチ・タグ */
   "GET /api/projects/:projectId/git/commits/:hash/contains": route<never, GitCommitContains, WorkdirQuery>({ workdir: true }),
+  /** 比べる（from から to までに違うファイル。to を省けばコミットしていない変更・未追跡のファイルも含むいまの作業場所との違い） */
+  "GET /api/projects/:projectId/git/compare": route<never, GitCompare, CompareQuery>({ workdir: true }),
+  /** 比べたときの 1 つのファイルの差分（old は名前を変えたときの元のパス） */
+  "GET /api/projects/:projectId/git/compare/diff": route<never, GitDiff, CompareQuery & { path: string; old?: string }>({ workdir: true }),
   /** 作業場所にいまファイルがあるか */
   "GET /api/projects/:projectId/git/file-exists": route<never, GitFileExists, WorkdirQuery & { path: string }>({ workdir: true }),
   /** フェッチ（リモートの情報を取ってくる。作業中のファイルは変えない。auto は裏の自動のフェッチ: 前から 60 秒以内・操作中ならコアが飛ばし、失敗も知らせずに今の状態を返す） */
@@ -58,6 +70,10 @@ export const gitContract = {
   "POST /api/projects/:projectId/git/branch-action": route<GitBranchAction, GitBranchActionResult, WorkdirQuery>({ workdir: true }),
   /** マージ・リベースの前の見込み（取り込むものがあるか・早送りで済むか・衝突しそうなファイル） */
   "GET /api/projects/:projectId/git/merge-preview": route<never, GitMergePreview, WorkdirQuery & { branch: string }>({ workdir: true }),
+  /** 強制プッシュの前の見込み（リモートから消えるコミット。amend なら最新のコミットを書き直してからプッシュするとして数える） */
+  "GET /api/projects/:projectId/git/force-push-preview": route<never, GitForcePushPreview, WorkdirQuery & { branch: string; amend: boolean }>({ workdir: true }),
+  /** リセットの前の見込み（どのブランチからもたどれなくなるコミット） */
+  "GET /api/projects/:projectId/git/reset-preview": route<never, GitResetPreview, WorkdirQuery & { to: string }>({ workdir: true }),
   /** 途中で止まっているマージ・リベースなどを、取りやめる・続ける・飛ばす */
   "POST /api/projects/:projectId/git/operation": route<{ action: GitOperationAction }, GitBranchActionResult, WorkdirQuery>({ workdir: true }),
   /** 衝突したファイルを解く（こちらの版・取り込む側の版を使う・いまの中身で解決済みにする） */

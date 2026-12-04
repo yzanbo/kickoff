@@ -164,12 +164,12 @@ export function bodyOf(form: ConnectionForm, editing: boolean): NewDbConnectionB
 const SSL_NOTES: Record<DbSslMode, string> = { off: "SSL なし", require: "SSL（証明書は確かめない）", verify: "SSL（証明書も確かめる）" };
 
 /**
- * 「つながるか試す」の結果の文（つながった: 版・SSL・かかった時間 / つながらない: 失敗の文とかかった時間）。
+ * 「つながるか試す」の結果の文（つながった: バージョン・SSL・かかった時間 / つながらない: 失敗の文とかかった時間）。
  * ssl は SQLite なら null（SSL の話を出さない）
  */
 export function testResultText(result: DbConnectionTestResult, ssl: DbSslMode | null): string {
   const time = result.duration_ms != null ? `${result.duration_ms.toLocaleString()} ms` : null;
   if (!result.ok) return `つながりません: ${result.error}${time ? `（${time}）` : ""}`;
-  const notes = [result.server_version ?? "版は不明", ssl ? SSL_NOTES[ssl] : null, time].filter(Boolean);
+  const notes = [result.server_version ?? "バージョンは不明", ssl ? SSL_NOTES[ssl] : null, time].filter(Boolean);
   return `つながりました（${notes.join(" · ")}）`;
 }

@@ -14,6 +14,7 @@ import { workdirInput } from "@/foundation/ui/api/workdir";
 import type { BranchMenuItem } from "./branchMenuItems";
 import { BRANCH_ACTION_UI, fileList, type BranchActionContext, type PreparedBranchAction } from "./branchActionUi";
 import { useChats } from "@/features/chat/ui";
+import { showTrashedToast } from "@/features/trash/ui";
 
 /**
  * 履歴の右クリックのブランチ・タグの操作（チェックアウト・プッシュ・マージなど）。確かめ・入力は表 BRANCH_ACTION_UI（perform で引く）、
@@ -38,6 +39,8 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     busyWarning,
     filesWarning: () => [...busyWarning(), ...(dirty ? ["コミットしていない変更は、そのまま持っていきます（ぶつかるときは git が取りやめます）。"] : [])],
     mergePreview: (branch) => gitApi("GET /api/projects/:projectId/git/merge-preview", workdirInput(target, { branch })),
+    forcePushPreview: (branch, amend) => gitApi("GET /api/projects/:projectId/git/force-push-preview", workdirInput(target, { branch, amend })),
+    resetPreview: (to) => gitApi("GET /api/projects/:projectId/git/reset-preview", workdirInput(target, { to })),
   };
 
   /** 衝突して止まったとき: 変更の画面で解くか、取りやめて元に戻すかを選んでもらう */
@@ -45,7 +48,7 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     const label = GIT_OPERATION_LABELS[operation];
     const picked = await choose({
       title: `${label}で衝突しました（${conflicts.length} 件）`,
-      message: `${fileList(conflicts)}\n\nツールパネルの変更で衝突したファイルを直し（こちらの版・取り込む側の版を選ぶこともできます）、解決済みにしてから「続ける」を押してください。取りやめると、${label}の前の状態に戻ります。`,
+      message: `${fileList(conflicts)}\n\nツールパネルの変更で衝突したファイルを直し（こちらの中身・取り込む側の中身を選ぶこともできます）、解決済みにしてから「続ける」を押してください。取りやめると、${label}の前の状態に戻ります。`,
       choices: [
         { value: "abort", label: "取りやめる" },
         { value: "resolve", label: "変更で解決する", primary: true },
@@ -65,6 +68,8 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     const result = await gitApi("POST /api/projects/:projectId/git/branch-action", { ...workdirInput(target), body });
     git.applyStatus(result.status);
     log.refresh();
+    // リセットで外れたコミットをゴミ箱に入れた（その場で「元に戻す」と、それを指すブランチを作り直す）
+    if (result.trashed) showTrashedToast(result.trashed.trash_id, result.trashed.label);
     const stopped = result.status.repo ? result.status.operation : null;
     if (result.conflicts.length > 0) {
       if (onConflicts) await onConflicts(result.conflicts);
@@ -92,6 +97,12 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     const body = await BRANCH_ACTION_UI[kind].prepare(ctx, name, label);
     if (!body) return;
     await run(body);
+  };
+
+  /** 表にない確かめ（いくつか選んだコミットの操作など）で送るものを作ってから送る（null ならやめる） */
+  const performWith = async (prepare: (ctx: BranchActionContext) => Promise<GitBranchAction | null>) => {
+    const body = await prepare(ctx);
+    if (body) await run(body);
   };
 
   /** ほかの機能が足した項目（branchMenuItems）を、確かめてから送る（実行中の名前・失敗の知らせ・取り直しは表の操作と同じ） */
@@ -150,7 +161,10 @@ export function useBranchActions(projectId: number, log: GitLogController, git: 
     /** 操作を 1 つ送る（退避の操作 useStashActions も使う） */
     run,
     perform,
+    performWith,
     performItem,
+    /** 確かめに使う、いまの様子（表にない確かめの窓（メッセージの書き直し）に渡す） */
+    ctx,
     remotes: refs?.remotes ?? [],
     /** リモートのブランチをチェックアウト（追いかける手元のブランチを作る。もう追いかけているブランチがあれば、それをチェックアウト） */
     checkoutRemote: async (remoteBranch: string, remote: string) => {

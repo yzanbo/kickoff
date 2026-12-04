@@ -1,4 +1,4 @@
-// ツールパネルで画面を見せる口と、ほかの場所からツールパネルで開くよう頼まれたファイル・ノート。
+// ツールパネルで画面を見せる口と、ほかの場所からツールパネルで開くよう頼まれたファイル・ノート・履歴のコミット。
 // 頼みは中身の部品が受け取って開いたら片付ける（同じ頼みで開き直さない）
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
@@ -11,11 +11,18 @@ import { sidePanelsHandedOut } from "@/features/panel/ui";
 import { storage } from "@/features/projects/ui/storage";
 import { showToolView, type ToolView } from "./toolView";
 
+/** 履歴で選ぶよう頼まれたコミット（hash は番号の全体。path はそのコミットで変わったファイルで、なければ null。worktree は作業場所のワークツリーで、本体なら省く） */
+export interface CommitTarget {
+  hash: string;
+  path: string | null;
+  worktree?: string;
+}
+
 /**
- * ツールパネルで開くよう頼まれたもの（ファイル・ノート）。ノートの projectId はノートのプロジェクト
+ * ツールパネルで開くよう頼まれたもの（ファイル・ノート・履歴のコミット）。ノートの projectId はノートのプロジェクト
  * （共通のノートは、ツールパネルのプロジェクトと違う見えないプロジェクトのもの）。area は notes の置き場の名前（projects は notes を読まないので文字で持ち、notes が読み直す）
  */
-export type ToolViewOpenRequest = { kind: "file"; file: FileTarget } | { kind: "note"; projectId: number; area: string; path: string; line?: number };
+export type ToolViewOpenRequest = { kind: "file"; file: FileTarget } | { kind: "note"; projectId: number; area: string; path: string; line?: number } | { kind: "commit"; commit: CommitTarget };
 
 declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {

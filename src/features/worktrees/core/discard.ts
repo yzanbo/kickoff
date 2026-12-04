@@ -10,7 +10,7 @@ import { ratioProgress } from "@/foundation/core/files/copyTree";
 import { movePath } from "@/foundation/core/files/folderFiles";
 import { git } from "@/foundation/core/workplace/git";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
-import { dropTrashRefs, saveBranchRef } from "./backup";
+import { dropTrashRefs, saveBranchRef } from "@/features/git/core/index";
 
 /** 外付けのディスクのワークツリーを、すぐの段で入れておく隠しフォルダの名前（ワークツリーの置き場 <名前>-worktrees/ の中） */
 export const EXTERNAL_TRASH_DIR = ".kickoff-trash";

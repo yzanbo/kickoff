@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { GitRefs } from "@shared/git/types";
-import { commitBranches, commitInfoText, commitOpBlocked, containsText, mergeBlocked, OPERATION_BLOCKED, shortHash } from "./commitMenuModel";
+import { commitBranches, commitInfoText, commitOpBlocked, containsText, isCurrentTip, mergeBlocked, OPERATION_BLOCKED, shortHash } from "./commitMenuModel";
 
 const branch = (name: string, hash: string, extra: Partial<GitRefs["branches"][number]> = {}): GitRefs["branches"][number] => ({
   name,
@@ -49,4 +49,11 @@ test("コピーする文: 短い番号と情報（SHA・作者・日時・件名
 test("含まれているブランチ・タグの文: ある種類だけ見出しと数、どこにもなければその旨", () => {
   assert.equal(containsText({ branches: ["main", "topic"], remotes: [], tags: ["v1"] }), "ブランチ（2）\n・main\n・topic\n\nタグ（1）\n・v1");
   assert.match(containsText({ branches: [], remotes: [], tags: [] }), /どのブランチ・タグにも含まれていません/);
+});
+
+test("メッセージを書き直せるのは、いまのブランチの最新のコミットだけ（ブランチから外れているときは出さない）", () => {
+  assert.equal(isCurrentTip({ hash: "aaa" }, { current: "main", operation: null, refs }), true);
+  assert.equal(isCurrentTip({ hash: "bbb" }, { current: "main", operation: null, refs }), false);
+  assert.equal(isCurrentTip({ hash: "aaa" }, { current: null, operation: null, refs }), false);
+  assert.equal(isCurrentTip({ hash: "aaa" }, { current: "main", operation: null, refs: undefined }), false);
 });

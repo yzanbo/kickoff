@@ -211,15 +211,15 @@ export class TrashService {
     const handler = this.handlers.get(item.kind);
     // 中身を自分で戻す種類は、戻せたら空になった入れ物を消す
     if (item.origin === null || handler?.ownsFiles) {
-      await handler?.restore?.(item, item.origin);
+      const note = await handler?.restore?.(item, item.origin);
       if (item.origin !== null) await fs.rm(path.join(this.placeOf(item), id), { recursive: true, force: true });
       this.deps.items.remove(id);
-      return { path: item.origin };
+      return { path: item.origin, renamed: false, note: typeof note === "string" ? note : null };
     }
     const target = await restoreStored(this.placeOf(item), { ...item, origin: item.origin }, opts.rename ?? false);
     this.deps.items.remove(id);
-    await handler?.restore?.(item, target);
-    return { path: target };
+    const note = await handler?.restore?.(item, target);
+    return { path: target, renamed: target !== item.origin, note: typeof note === "string" ? note : null };
   }
 
   /**

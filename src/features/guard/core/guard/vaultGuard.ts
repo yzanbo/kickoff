@@ -1,5 +1,5 @@
-// 配る版の印鑑の金庫（~/Library/Keychains/nexy-release.keychain-db）と、金庫を開けるコマンドの守り（純粋な関数）:
-// 金庫を開けている間は、どのプログラムも配る版の印鑑を押せる（使う人の Mac が本物と認める版を作れる）。
+// 配るアプリの印鑑の金庫（~/Library/Keychains/nexy-release.keychain-db）と、金庫を開けるコマンドの守り（純粋な関数）:
+// 金庫を開けている間は、どのプログラムも配るアプリの印鑑を押せる（使う人の Mac が本物と認める版を作れる）。
 // Kickoff は AI が動く場所そのものなので、AI には金庫に触らせず、金庫を開けるコマンド（npm run publish・npm run install-app）も流させない
 // （利用者が macOS のターミナルで流す）。金庫の名前を含むコマンドとファイルのツールを、権限モードに関係なく断る。
 // うっかりを防ぐもので、名前を変数で組み立てる・スクリプトのファイルに書くなど、わざと避ける書き方までは見抜けない
@@ -34,7 +34,7 @@ function vaultScriptOf(words: string[]): string | null {
 
 /** 断るときに AI に返す文 */
 const deniedReason = (what: string) =>
-  `配る版の印鑑の金庫に触る操作（${what}）は、AI からは流せません。金庫を開けている間は、どのプログラムも配る版の印鑑を押せるためです。npm run publish・npm run install-app は、利用者が macOS のターミナルで流します`;
+  `配るアプリの印鑑の金庫に触る操作（${what}）は、AI からは流せません。金庫を開けている間は、どのプログラムも配るアプリの印鑑を押せるためです。npm run publish・npm run install-app は、利用者が macOS のターミナルで流します`;
 
 /** ツールの呼び出しが、金庫に触る・金庫を開けるスクリプトを流すものなら断る */
 export function evaluateVaultAccess(toolName: string, input: Record<string, unknown>): DenyVerdict {

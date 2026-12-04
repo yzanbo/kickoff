@@ -14,7 +14,7 @@ import { diagnosticToolGroup } from "@/features/guard/core/index";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "@/features/notes/core/tools";
 import { writeProjectNoteToolGroup } from "@/features/notes/core/projectNoteWrite";
 import { openFileToolGroup } from "@/features/files/core/tools";
-import { openDiffToolGroup } from "@/features/git/core/tools";
+import { gitOpenToolGroup } from "@/features/git/core/tools";
 import { snippetToolGroup } from "@/features/snippets/core/tools";
 import type { BusEvent } from "@shared/foundation/contract";
 import { usageToolGroup } from "@/features/ai/core/tools";
@@ -105,7 +105,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       moveNoteToolGroup(noteTools),
       writeProjectNoteToolGroup({ ...noteTools, notes: unused("notes") }),
       openFileToolGroup({ store, publish: (e) => core.bus.publish(e) }),
-      openDiffToolGroup({ store, publish: (e) => core.bus.publish(e) }),
+      gitOpenToolGroup({ store, publish: (e) => core.bus.publish(e) }),
       snippetToolGroup({ chatOf: (id) => store.chats.get(id), projects: () => store.projects.list(), publish: (e) => core.bus.publish(e) }),
       openSqlToolGroup({ store, databases: createAiConnections((id) => store.dbConnections.list(id)), publish: (e) => core.bus.publish(e) }),
       terminalToolGroup({ store, terminals }),

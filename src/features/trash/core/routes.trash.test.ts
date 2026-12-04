@@ -44,6 +44,7 @@ test("ゴミ箱: ファイルを入れると一覧に出て、元の場所に戻
   const restored = await api("POST /api/trash/:itemId/restore", { params: { itemId: put.id }, body: {} });
   assert.equal(restored.status, 200);
   assert.equal(restored.body.path, file);
+  assert.equal(restored.body.renamed, false);
   assert.equal(fs.readFileSync(file, "utf8"), "中身");
   assert.deepEqual((await api("GET /api/projects/:projectId/trash", { params: { projectId: project.id } })).body, []);
   assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: put.id }, body: {} })).status, 404);
@@ -65,6 +66,7 @@ test("ゴミ箱: 元の場所に同じ名前があれば上書きせずに断り
 
   const renamed = await api("POST /api/trash/:itemId/restore", { params: { itemId: put.id }, body: { rename: true } });
   assert.equal(renamed.body.path, path.join(dir, "a 2.txt"));
+  assert.equal(renamed.body.renamed, true);
   assert.equal(fs.readFileSync(path.join(dir, "a 2.txt"), "utf8"), "古い");
   assert.equal(fs.readFileSync(file, "utf8"), "新しい");
 });

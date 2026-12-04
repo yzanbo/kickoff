@@ -1,14 +1,14 @@
 # Kickoff 機能の一覧
 
 作ってある機能の受け入れの一覧。最後に一覧を確かめたコミット: 98d53ceb
-列: ID・機能・持ち主（フォルダ名。土台は `土台:core|ui|desktop|shared`、組み立ては `app`、スマホは `mobile`、道具は `道具`）・確かめ方（`T:<テスト名>`（同名はパスの後ろも。例 `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る））。（一部）は作りかけ。
+列: ID・機能・持ち主（フォルダ名。土台 `土台:core|ui|desktop|shared`・組み立て `app`・スマホ `mobile`・道具 `道具`）・確かめ方（`T:<テスト名>`（同名はパスの後ろも: `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る））。（一部）は作りかけ。
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）の Electron アプリ。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない（プロジェクトごとに AI と決める）。
-- チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ、AI と並行して進める。開けば作業中・回答待ちが分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
-- 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットごとの権限モードで選ぶ。
+- チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ AI と並行して進める。作業中・回答待ちがすぐ分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
+- 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方はチャットの権限モードで選ぶ。
 - 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）で git 管理し、Kickoff の DB に持たない。
-- AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、AI ごとに API キーも選べる。
+- AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、API キーも選べる。
 - 外出中はスマホで承認・質問に答え、進み具合を見て次の指示を出す。
 
 ## PRJ プロジェクト
@@ -182,7 +182,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | LST-074 | ツールバーで中身を替える | projects | M |
-| LST-075 | 開いている中身のアイコンを押し直して閉じる（ツールバーは残る） | projects | M |
+| LST-075 | 開いた中身のアイコンを押し直して閉じる（ツールバーは残る） | projects | M |
 | LST-076 | ツールバーをドラッグで並べ替える | projects | T:toolBarOrder |
 | LST-077 | 見ていた中身と中身ごとに開いた・選んだものをプロジェクトごとに覚える | projects | M |
 | LST-078 | ファイル・検索・変更・履歴がチャットの作業場所に付く（タブは作業場所ごと） | projects | M |
@@ -209,7 +209,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CHT-008 | 書いている途中の返答を少しずつ出す | conversation | M |
-| CHT-009 | 長いチャットは見えている所だけ描く | conversation | M |
+| CHT-009 | 長いチャットは見える所だけ描く | conversation | M |
 | CHT-010 | 開くときは最新の分だけ読み、上へ戻ると前を読み足す | chat | T:chatStore |
 | CHT-011 | 最近のチャットを先読みする | chat | T:chatStore |
 | CHT-012 | 極端に長い作業の変更カードを頭を読み終えてから出す | conversation | T:timelineItems |
@@ -575,7 +575,7 @@
 | CODE-005 | いくつも選んでまとめて扱う | files | M |
 | CODE-006 | タブで開く・分けて並べる | files | T:fileTabs |
 
-### エディタ
+### エディタと検索
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | CODE-007 | 開いたらすぐ書いて保存する | files | M |
@@ -585,10 +585,6 @@
 | CODE-011 | 差分を見ながら直す | files | M |
 | CODE-012 | ファイルの中を探す・置き換える | files | M |
 | CODE-013 | 画像・Markdown・HTML・draw.io をプレビュー | files | M |
-
-### 検索
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | CODE-014 | プロジェクトのファイルの中を探す | files | M |
 | CODE-015 | 含める・除くファイルを指定する | files | M |
 | CODE-016 | 検索結果を置き換える | files | M |
@@ -614,18 +610,18 @@
 ### 履歴とブランチ
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| CODE-027 | コミットの表とブランチの線 | git | M |
-| CODE-028 | 手元とリモートのブランチを別のチップで見せる | git | M |
-| CODE-029 | コミットの詳細と差分を見る | git | M |
+| CODE-027 | コミットの表・ブランチの線・ファイルの履歴 | git | M |
+| CODE-028 | 手元とリモートのブランチをチップで分ける | git | M |
+| CODE-029 | コミットの詳細・差分・中身を見る・比べる | git | T:routes.gitViews,M |
 | CODE-030 | ブランチ・タグ・退避の一覧 | git | M |
-| CODE-031 | 履歴の帯から Git を操作する | git | M |
-| CODE-032 | 開いた・窓に戻ったときにリモートの最新を取る | git | T:repoLock,statusStore |
-| CODE-033 | ブランチをチェックアウトする | git | M |
+| CODE-031 | 履歴の帯から Git を操作 | git | M |
+| CODE-032 | 開いた・窓に戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
+| CODE-033 | ブランチのチェックアウト | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
-| CODE-035 | マージ・リベースする | git | T:routes.gitBranches |
-| CODE-036 | 追跡・名前の変更・削除 | git | M |
-| CODE-037 | 変更を退避・戻す・適用する | git | M |
-| CODE-038 | コミット・ファイルの右クリック | git | T:routes.gitCommits,commitMenuModel |
+| CODE-035 | マージ・リベース | git | T:routes.gitBranches |
+| CODE-036 | 追跡・改名・削除 | git | M |
+| CODE-037 | 変更の退避・戻す・適用 | git | M |
+| CODE-038 | コミット・ファイルの右クリック（複数選ぶ・最新のメッセージを直す・リセットで外れたらゴミ箱へ）・強制プッシュ | git | T:routes.gitCommits,routes.gitRewrite,routes.gitReset,commitMenuModel,commitSelectionModel |
 
 ### ワークツリー
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -639,12 +635,8 @@
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す（裏で後片付け） | worktrees | T:routes.worktreeTrash,routes.worktreeCleanup,removalToasts,leftoverNotice,M |
-| CODE-048 | チャットの作業場所を途中で変える（本体 ⇄ ワークツリー） | workplaceMove | M |
+| CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー） | workplaceMove | M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
-
-### 実行環境
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
 | CODE-051 | 消すときにコンテナ・接続・ターミナルも消す | worktrees | T:routes.worktreeTerminals,M |
@@ -788,7 +780,7 @@
 | GH-002 | issue・PR の一覧を見る | github | M |
 | GH-003 | 状態・ラベル・担当などで絞る | github | M |
 | GH-004 | 検索の文で絞る | github | T:searchQuery |
-| GH-032 | 全 GitHub の自分に関わるもの（役割のバッジ）・失敗している実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
+| GH-032 | 全 GitHub の自分に関わるもの（役割のバッジ）・失敗した実行・プロジェクトの欄 | github | T:routes.githubMine,allGitHubModel |
 
 ### 中身
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -854,7 +846,7 @@
 ### 開く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| AIT-009 | ノート・チャット・ファイル・差分を画面に開く | chat | T:chat/open |
+| AIT-009 | ノート・チャット・ファイル・差分・コミットを開く | chat | T:chat/open |
 | AIT-010 | SQL のタブに SQL を入れて開く | database | T:database/tools |
 
 ### プロジェクト
@@ -950,7 +942,7 @@
 | SET-013 | 本体のブランチを出す | app | M |
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
-| SET-016 | 表示中のチャットの AI の使用状況を出す（取りやめ: SET-026） | ai | M |
+| SET-016 | 表示中のチャットの AI の使用状況（取りやめ: SET-026） | ai | M |
 | SET-017 | Claude・Codex・Copilot の使用枠を公式の CLI・SDK から取る（Cursor・Gemini は確認先を出す） | ai | T:ai/routes.usage |
 | SET-026 | 下の帯に取れた使用枠を並べ押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し動き始めたらチャットに知らせる | ai | M |
@@ -976,11 +968,11 @@
 ### 版と更新
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| SET-029 | 設定とメニューの「Kickoff について」に版・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
+| SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA と手元ビルドかを出す | updates | T:buildLabel |
 | SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
-| SET-031 | 設定の帯に進み具合・［更新して開き直す］［この版は飛ばす］・変わった点を出し作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
-| SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新の版です」） | updates | T:updater,M |
-| SET-033 | 入れられなければ帯でダウンロードのページへ導き、版が変わった初回起動で HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-031 | 設定の帯に進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
+| SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新のバージョンです」） | updates | T:updater,M |
+| SET-033 | 入れられなければ帯でダウンロードのページへ導き、ビルドが変わった初回に HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 
@@ -1074,7 +1066,7 @@
 | NF-01 | ローカル完結: データは Mac（SQLite）に置く。外へ送るのは AI との通信と有効にした通知だけ | M |
 | NF-02 | セキュリティ: 外からの接続はトークンが要る。影響の大きい操作（デプロイ・リポジトリ外への書き込みなど）は承認制 | M |
 | NF-03 | 使用量: サブスクの上限を意識する（API に換算した推定の費用を出す） | M |
-| NF-04 | 拡張性: プロバイダーを足しやすくする。HTTP API はパソコン・スマホのブラウザ・アプリで共通 | M |
+| NF-04 | 拡張性: AI を足しやすくする。HTTP API はパソコン・スマホのブラウザ・アプリで共通 | M |
 | NF-05 | 復旧性: アプリが落ちても止まった実行を続きから再開できる | M |
 | NF-06 | 前提: アプリのリポジトリは利用者が GitHub に作り remote（origin）を付ける（Kickoff は作らない） | M |
 | NF-07 | 前提: Mac に `claude`（Claude Code）と `gh`（GitHub CLI）が入り、ログインしてある | M |

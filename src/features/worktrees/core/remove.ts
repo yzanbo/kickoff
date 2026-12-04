@@ -13,7 +13,7 @@ import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import { findWorktree, listWorktrees, removeWorktree } from "@/foundation/core/workplace/worktrees";
-import { dropTrashRefs, saveBranchRef } from "./backup";
+import { dropTrashRefs, saveBranchRef } from "@/features/git/core/index";
 import type { WorktreeCleanups } from "./cleanup";
 import { cleanupSteps, remoteBranchOf, type CleanupStepDeps } from "./cleanupSteps";
 import { discardWorktree } from "./discard";

@@ -45,7 +45,7 @@ test("ブランチの操作: 作る・チェックアウト・名前の変更・
   assert.equal((await status()).branch, "feature/b");
 
   // タグ（注釈つき・軽量）と削除
-  assert.equal((await act({ action: "create_tag", name: "v1", at: "main", message: "最初の版", push: false })).status, 200);
+  assert.equal((await act({ action: "create_tag", name: "v1", at: "main", message: "最初のリリース", push: false })).status, 200);
   assert.equal((await act({ action: "create_tag", name: "v2", at: "feature/b", message: null, push: false })).status, 200);
   assert.equal((await act({ action: "create_tag", name: "v2", at: "main", message: null, push: false })).status, 400);
   assert.deepEqual((await refs()).tags.map((t: { name: string }) => t.name), ["v1", "v2"]);
@@ -169,7 +169,7 @@ test("マージ: 前の見込み（取り込むものなし・早送り・衝突
 
   // 作業場所の外のパスは解かない（400）
   assert.equal((await call("POST", `${base}/resolve`, { path: "../a.txt", how: "mark" })).status, 400);
-  // 取り込む側の版で解いて続ける → マージのコミットができる
+  // 取り込む側の中身で解いて続ける → マージのコミットができる
   const resolved = await call("POST", `${base}/resolve`, { path: "a.txt", how: "theirs" });
   assert.equal(resolved.status, 200);
   assert.deepEqual(resolved.body.conflicts, []);
@@ -194,7 +194,7 @@ test("マージ: 前の見込み（取り込むものなし・早送り・衝突
   assert.equal((await call("POST", `${base}/operation`, { action: "abort" })).status, 400);
 });
 
-test("リベース: 衝突して止まったら、こちらの版で解く・飛ばす・取りやめる。衝突しなければそのまま終わる", async () => {
+test("リベース: 衝突して止まったら、こちらの中身で解く・飛ばす・取りやめる。衝突しなければそのまま終わる", async () => {
   const { act, call, base, commit, git } = branchSetup();
   await act({ action: "create_branch", name: "topic", from: "main", checkout: true });
   commit("a.txt", "topic\n", "topic で変える");

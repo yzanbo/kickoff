@@ -1,4 +1,4 @@
-// updates が window.kickoff を読む所（Mac のアプリの中だけ: 版の情報・更新の様子と操作）
+// updates が window.kickoff を読む所（Mac のアプリの中だけ: バージョンの情報・更新の様子と操作）
 import type { UpdatesSnapshot } from "@shared/updates/types";
 
 /** 更新の口（Mac のアプリの外なら何もしない・null） */

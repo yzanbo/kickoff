@@ -376,7 +376,19 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/git/commits/:hash/file",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/git/commits/:hash/patch",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/compare",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/compare/diff",
     "device": "none"
   },
   {
@@ -385,6 +397,10 @@
   },
   {
     "route": "GET /api/projects/:projectId/git/file-exists",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/force-push-preview",
     "device": "none"
   },
   {
@@ -405,6 +421,10 @@
   },
   {
     "route": "GET /api/projects/:projectId/git/refs",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/git/reset-preview",
     "device": "none"
   },
   {

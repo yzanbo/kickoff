@@ -1,4 +1,4 @@
-// ゴミ箱の行の描き方の拡張点: 種類の持ち主（file = trash・chat / session = chat・project = projects・worktree = worktrees・ai_hidden_note = notes）が、行のアイコン・印と「誰が消したか」の欄を登録する
+// ゴミ箱の行の描き方の拡張点: 種類の持ち主（file = trash・chat / session = chat・project = projects・worktree = worktrees・ai_hidden_note = notes・reset_commits = git）が、行のアイコン・印と「誰が消したか」の欄を登録する
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import type { TrashItem, TrashKind } from "@shared/trash/types";

@@ -9,15 +9,15 @@ import type { GitStatusController } from "./useGitStatus";
 
 /** 衝突したファイルの「こちら」「取り込む側」が、操作ごとに何を指すか（リベースでは git の ours が土台のブランチになる） */
 const SIDES: Record<GitOperation, { ours: string; theirs: string }> = {
-  merge: { ours: "いまのブランチの版", theirs: "取り込むブランチの版" },
-  rebase: { ours: "土台のブランチの版", theirs: "付け直しているコミットの版" },
-  "cherry-pick": { ours: "いまのブランチの版", theirs: "取り込むコミットの版" },
-  revert: { ours: "いまのブランチの版", theirs: "打ち消すコミットの前の版" },
+  merge: { ours: "いまのブランチの中身", theirs: "取り込むブランチの中身" },
+  rebase: { ours: "土台のブランチの中身", theirs: "付け直しているコミットの中身" },
+  "cherry-pick": { ours: "いまのブランチの中身", theirs: "取り込むコミットの中身" },
+  revert: { ours: "いまのブランチの中身", theirs: "打ち消すコミットの前の中身" },
 };
 
 /**
  * 変更の画面の上の「マージ中」などの帯（途中で止まっている操作を取りやめる・続ける・飛ばす）。
- * 衝突したファイルごとに、こちらの版・取り込む側の版を使う・いまの中身で解決済みにする（ファイルを開いて印の行を直してから解決済みにもできる）
+ * 衝突したファイルごとに、こちらの中身・取り込む側の中身を使う・いまの中身で解決済みにする（ファイルを開いて印の行を直してから解決済みにもできる）
  */
 export function OperationBanner({ status, git, action }: { status: Extract<GitStatus, { repo: true }>; git: GitStatusController; action: ActionState<CommitBusy> }) {
   const operation = status.operation;
