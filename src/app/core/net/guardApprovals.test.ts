@@ -108,7 +108,12 @@ const OPTIONS: RequestPermissionRequest["options"] = [
   { optionId: "o3", name: "断る", kind: "reject_once" },
 ];
 const acp = (call: (w: World) => ToolCall): Case => async (w, h) =>
-  h.result(await answerPermission({ gate: h.base.params.gate, signal: h.base.signal, tools: h.base.params.tools ?? [], denied: (n) => h.notes.push(`denied ${n}`) }, { sessionId: "s", toolCall: call(w), options: OPTIONS }));
+  h.result(
+    await answerPermission(
+      { gate: h.base.params.gate, signal: h.base.signal, tools: h.base.params.tools ?? [], denied: (n) => h.notes.push(`denied ${n}`), cwd: h.base.params.cwd, permissionMode: h.base.params.permissionMode, sandbox: null, remembered: null },
+      { sessionId: "s", toolCall: call(w), options: OPTIONS },
+    ),
+  );
 
 const inside = (w: World) => w.inside;
 const outside = (w: World) => w.outside;

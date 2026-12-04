@@ -2,6 +2,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import { tellFailedNotice } from "@/features/ai/core/providers/shared/events";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
+import type { SeatbeltPolicy } from "./sandbox";
 import { CLIENT_INFO } from "@/features/ai/core/providers/shared/process";
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
@@ -29,12 +30,25 @@ export interface AcpAgentSpec {
   authProblem?(params: Pick<ProviderTurnParams, "auth">): string | null;
   /** CLI 独自の頼み（Cursor の cursor/ask_question など）。答えなければ undefined */
   extension?(method: string, params: unknown, ctx: ApprovalContext): Promise<unknown> | undefined;
+  /**
+   * 「このセッションの間は許す」をエージェントに覚えさせず、Kickoff がこの実行の間覚える（エージェントには allow_once だけを返す。
+   * エージェントが覚えると、以後の頼みが来なくなり Kickoff の守りが当たらないため）
+   */
+  allowOnceOnly?: boolean;
+}
+
+/** エージェントの起動（起動の口と引数。砂場で包むときは sandbox-exec とその引数） */
+export interface AgentLaunch {
+  spawn: StdioSpawn;
+  args: string[];
 }
 
 export interface AcpTurnDeps {
-  spawn: StdioSpawn;
+  launch: AgentLaunch;
   spec: AcpAgentSpec;
   baseEnv: Record<string, string | undefined>;
+  /** まるごと包んだ砂場の決まり（包んでいなければ null） */
+  sandbox: SeatbeltPolicy | null;
 }
 
 /** Kickoff はファイルの読み書き・端末をエージェントに貸さない（エージェントが自分のツールで行い、権限の頼みで守りを当てる） */
@@ -42,10 +56,10 @@ const CLIENT_CAPABILITIES = { fs: { readTextFile: false, writeTextFile: false },
 
 /** エージェントを起動して initialize（と、要れば authenticate）まで済ませる */
 export async function openAgent(
-  deps: Pick<AcpTurnDeps, "spawn" | "spec">,
+  deps: Pick<AcpTurnDeps, "launch" | "spec">,
   opts: { env: Record<string, string | undefined>; cwd: string; params: Pick<ProviderTurnParams, "auth" | "onAgentSpawned">; onNotification?: (method: string, params: unknown) => void; onServerRequest?: (method: string, params: unknown) => Promise<unknown>; onClosed?: (reason: string) => void },
 ): Promise<{ rpc: StdioRpc; init: InitializeResponse }> {
-  const proc = deps.spawn(deps.spec.args(opts.params), { env: opts.env, cwd: opts.cwd });
+  const proc = deps.launch.spawn(deps.launch.args, { env: opts.env, cwd: opts.cwd });
   // 診断が今回の AI のプロセスを見分けるよう pid を知らせる（メインへの知らせは spawnStdio が済ませる）
   if (proc.pid !== undefined) opts.params.onAgentSpawned?.(proc.pid);
   const refuse = async (method: string) => {
@@ -91,6 +105,8 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   let cancelled!: () => void;
   const cancelledNow = new Promise<"cancelled">((resolve) => (cancelled = () => resolve("cancelled")));
   const approval: ApprovalContext = { cb, signal };
+  // 「このセッションの間は許す」を Kickoff で覚える呼び出しの印（エージェントに覚えさせない CLI だけ）
+  const remembered = deps.spec.allowOnceOnly ? new Set<string>() : null;
 
   const onNotification = (method: string, raw: unknown) => {
     if (method !== "session/update" || loading) return; // session/load は会話を流し直すので読み飛ばす
@@ -100,7 +116,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   };
   const onServerRequest = async (method: string, raw: unknown) => {
     if (method === "session/request_permission") {
-      return answerPermission({ gate: params.gate, signal, tools, denied: (note) => denials.push(note) }, raw as RequestPermissionRequest);
+      return answerPermission(
+        { gate: params.gate, signal, tools, denied: (note) => denials.push(note), cwd: params.cwd, permissionMode: params.permissionMode, sandbox: deps.sandbox, remembered },
+        raw as RequestPermissionRequest,
+      );
     }
     const handled = deps.spec.extension?.(method, raw, approval);
     if (handled) return handled;

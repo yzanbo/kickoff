@@ -1,13 +1,17 @@
 import os from "node:os";
+import path from "node:path";
 import type { ProviderCliStatus } from "@shared/ai/types";
 import type { ProviderId } from "@shared/settings/types";
+import { errorMessage } from "@shared/foundation/errors";
 import { findExecutable } from "@/foundation/core/system/exec";
+import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
 import type { AgentProvider, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { acpEnv } from "./config";
 import type { ContentBlock, RequestPermissionRequest, SessionNotification, SessionResponse } from "./protocol";
-import { openAgent, runAcpTurn, type AcpAgentSpec } from "./turn";
+import { openAgent, runAcpTurn, type AcpAgentSpec, type AgentLaunch } from "./turn";
+import { SANDBOX_EXEC, seatbeltArgs, seatbeltPolicy, seatbeltProfile, type SeatbeltPolicy } from "./sandbox";
 import { cliVersion } from "@/features/ai/core/providers/shared/process";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -20,6 +24,8 @@ export interface AcpProviderOpts {
   env?: Record<string, string | undefined>;
   /** 1 回だけ聞くとき（名前・要約など。実行の外）のログインの仕方（設定の API キー。省けばサブスク） */
   authFor?: () => Promise<ProviderAuth>;
+  /** 砂場で包むときの sandbox-exec（null = 起こせない。省けば OS のもの。テストの偽物の起動では、あるものとして引数だけ作る） */
+  sandboxExec?: string | null;
 }
 
 /** CLI ごとに決めるもの（ACP の決まりのほか） */
@@ -30,7 +36,15 @@ export interface AcpProviderSpec extends AcpAgentSpec {
   installHint: string;
   /** 状態の説明（入っているとき） */
   statusDetail: string;
+  /**
+   * まるごと Kickoff の砂場（sandbox-exec）で包んで起動するときの、CLI 自身が書く置き場（実体のパス）。省けば包まない。
+   * 包むのは実行に砂場の一覧（params.sandbox）があり、チャットで砂場なしを選んでいないときだけ
+   */
+  sandboxOwnDirs?(): string[];
 }
+
+/** 砂場で包む CLI なのに砂場を起こせないときの理由（砂場なしでは流さない） */
+export const SANDBOX_UNAVAILABLE = "Kickoff の砂場（macOS の sandbox-exec）を起こせないので、砂場なしでは動かさずに止めました";
 
 /**
  * ACP（Agent Client Protocol）のエージェントを動かす共通のプロバイダー。
@@ -43,7 +57,8 @@ export class AcpProvider implements AgentProvider {
   readonly id: ProviderId;
   readonly label: string;
   private readonly executable: string | null;
-  private readonly spawn: StdioSpawn | null;
+  private readonly spawnFor: (command: string) => StdioSpawn;
+  private readonly sandboxExec: string | null;
   private readonly baseEnv: Record<string, string | undefined>;
 
   constructor(
@@ -53,8 +68,28 @@ export class AcpProvider implements AgentProvider {
     this.id = spec.id;
     this.label = spec.label;
     this.executable = opts.spawn ? spec.command : findExecutable([spec.command]);
-    this.spawn = opts.spawn ?? (this.executable ? spawnStdio(this.executable) : null);
+    const fake = opts.spawn;
+    this.spawnFor = fake ? () => fake : spawnStdio;
+    this.sandboxExec = opts.sandboxExec !== undefined ? opts.sandboxExec : fake ? SANDBOX_EXEC : findExecutable([path.basename(SANDBOX_EXEC)], [path.dirname(SANDBOX_EXEC)]);
     this.baseEnv = opts.env ?? process.env;
+  }
+
+  /**
+   * 実行の起動: 砂場で包む CLI で、実行に砂場の一覧があり砂場なしを選んでいなければ sandbox-exec で包む（CLI 自身の砂場は使わない。重ねるとコマンドが全部失敗する）。
+   * 包む CLI は実体のパス（Homebrew の起動の包みなら、自分で上げる仕組みを切る包みのスクリプト）で起動する。起こせなければ理由を返す
+   */
+  private launchFor(executable: string, params: ProviderTurnParams): { launch: AgentLaunch; sandbox: SeatbeltPolicy | null } | { error: string } {
+    const args = this.spec.args(params);
+    const ownDirs = this.spec.sandboxOwnDirs;
+    if (!ownDirs || !params.sandbox || params.sandboxOff) return { launch: { spawn: this.spawnFor(executable), args }, sandbox: null };
+    if (!this.sandboxExec) return { error: SANDBOX_UNAVAILABLE };
+    try {
+      const sandbox = seatbeltPolicy(params.sandbox, { ownDirs: ownDirs(), planMode: params.permissionMode === "plan" });
+      const real = this.opts.spawn ? executable : realPathOrSelf(executable);
+      return { launch: { spawn: this.spawnFor(this.sandboxExec), args: seatbeltArgs(seatbeltProfile(sandbox), real, args) }, sandbox };
+    } catch (e) {
+      return { error: `${SANDBOX_UNAVAILABLE}（${errorMessage(e)}）` };
+    }
   }
 
   async status(): Promise<ProviderCliStatus> {
@@ -65,8 +100,10 @@ export class AcpProvider implements AgentProvider {
   }
 
   run(params: ProviderTurnParams, callbacks: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
-    if (!this.spawn) return Promise.resolve({ status: "failed", sessionId: params.resumeSessionId, error: this.spec.installHint });
-    return runAcpTurn({ spawn: this.spawn, spec: this.spec, baseEnv: this.baseEnv }, params, callbacks, signal);
+    if (!this.executable) return Promise.resolve({ status: "failed", sessionId: params.resumeSessionId, error: this.spec.installHint });
+    const launched = this.launchFor(this.executable, params);
+    if ("error" in launched) return Promise.resolve({ status: "failed", sessionId: params.resumeSessionId, error: launched.error });
+    return runAcpTurn({ ...launched, spec: this.spec, baseEnv: this.baseEnv }, params, callbacks, signal);
   }
 
   /**
@@ -74,7 +111,7 @@ export class AcpProvider implements AgentProvider {
    * ACP にはモデルの段（light / standard）を選ぶ口がないので、エージェントの既定のモデルで聞く。終わったらセッションを消す（消す口がなければ閉じる。CLI の履歴に残りうる）
    */
   async ask(prompt: string): Promise<string> {
-    if (!this.spawn) throw new Error(this.spec.installHint);
+    if (!this.executable) throw new Error(this.spec.installHint);
     const auth: Pick<ProviderTurnParams, "auth"> = this.opts.authFor ? { auth: await this.opts.authFor() } : {};
     const problem = this.spec.authProblem?.(auth);
     if (problem) throw new Error(problem);
@@ -82,7 +119,7 @@ export class AcpProvider implements AgentProvider {
     let text = "";
     let sessionId: string | null = null;
     const { rpc, init } = await openAgent(
-      { spawn: this.spawn, spec: this.spec },
+      { launch: { spawn: this.spawnFor(this.executable), args: this.spec.args(auth) }, spec: this.spec },
       {
         env: acpEnv(this.baseEnv, auth, this.spec.keys),
         cwd,

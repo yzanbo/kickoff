@@ -103,7 +103,7 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["ask"],
+    capabilities: ["ask", "sandbox_off"],
     reachability: ANTHROPIC_API,
     apiKeyOnly: true,
   },

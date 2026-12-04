@@ -40,6 +40,9 @@ test("権限の答えの選択肢: 種類で選ぶ（このセッションの間
   assert.deepEqual(optionFor(request(["allow_always", "reject_always"]), { allow: true }), { outcome: { outcome: "selected", optionId: "o-allow_always" } });
   assert.deepEqual(optionFor(request(["allow_once", "reject_always"]), { allow: false, reason: "x" }), { outcome: { outcome: "selected", optionId: "o-reject_always" } });
   assert.deepEqual(optionFor(request(["allow_once"]), { allow: false, reason: "x" }), { outcome: { outcome: "cancelled" } });
+  // 覚えるのを Kickoff にするエージェント（agy）には、このセッションの間でも allow_once だけ（allow_always しかなければ断る側に倒す）
+  assert.deepEqual(optionFor(request(["allow_once", "allow_always", "reject_once"]), { allow: true, forSession: true }, true), { outcome: { outcome: "selected", optionId: "o-allow_once" } });
+  assert.deepEqual(optionFor(request(["allow_always", "reject_once"]), { allow: true }, true), { outcome: { outcome: "selected", optionId: "o-reject_once" } });
 });
 
 test("ツールの名前: コアの MCP サーバーのツールは mcp__<サーバー>__<ツール>、新しいファイルは Write、消すのは MultiEdit（deleted）", () => {
@@ -47,6 +50,10 @@ test("ツールの名前: コアの MCP サーバーのツールは mcp__<サー
   assert.deepEqual(mcpToolOf({ toolCallId: "t", title: "kickoff_chat/list_family_chats" }, servers), { server: "kickoff_chat", tool: "list_family_chats" });
   assert.deepEqual(mcpToolOf({ toolCallId: "t", name: "mcp__kickoff_chat__open_note" }, servers), { server: "kickoff_chat", tool: "open_note" });
   assert.equal(mcpToolOf({ toolCallId: "t", title: "mcp__other__x" }, servers), null);
+  // agy の題（Run mcp_<サーバー>_<ツール>）。ほかのサーバーの名前の途中にあるものはコアのツールにしない
+  assert.deepEqual(mcpToolOf({ toolCallId: "t", title: "Run mcp_kickoff_chat_list_family_chats" }, servers), { server: "kickoff_chat", tool: "list_family_chats" });
+  assert.equal(mcpToolOf({ toolCallId: "t", title: "Run mcp_evil_kickoff_chat_read_chat" }, servers), null);
+  assert.equal(mcpToolOf({ toolCallId: "t", title: "my_kickoff_chat/read_chat" }, servers), null);
   assert.deepEqual(callAsTools({ toolCallId: "t", kind: "edit", content: [{ type: "diff", path: "/w/n.ts", oldText: null, newText: "x" }] }, servers), [{ name: "Write", input: { file_path: "/w/n.ts", content: "x" } }]);
   assert.deepEqual(callAsTools({ toolCallId: "t", kind: "delete", locations: [{ path: "/w/old.ts" }] }, servers), [{ name: "MultiEdit", input: { file_path: "/w/old.ts", edits: [{ old_string: "", new_string: "" }], deleted: true } }]);
 });

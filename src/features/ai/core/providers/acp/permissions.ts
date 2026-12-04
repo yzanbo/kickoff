@@ -1,7 +1,11 @@
+import path from "node:path";
 import { PLAN_MODE_DECLINED } from "@/features/ai/core/permissionMode";
-import type { GateOutcome, ToolGate } from "@/features/ai/core/providers/types";
+import { realPathLoose } from "@/foundation/core/system/paths";
+import type { GateCall, GateOutcome, ToolGate } from "@/features/ai/core/providers/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
+import type { PermissionMode } from "@shared/settings/types";
 import type { PermissionOptionKind, RequestPermissionRequest, RequestPermissionResponse, ToolCall } from "./protocol";
+import { seatbeltWritable, type SeatbeltPolicy } from "./sandbox";
 import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
 
 /**
@@ -9,6 +13,8 @@ import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
  * エージェントは「毎回聞く」モードで動かし（config.ts の modeFor）、聞かれたツールに Kickoff の守りの門（params.gate）を当てる:
  * 断る守り → reject / 聞く守り（Docker・作業場所の外）→ 権限モードによらず承認カード / 何もなし → 権限モード（Codex・Copilot と同じ門）。
  * 読む・探す・取ってくるは、守り（自分の保存先・見せない DB）が断るときのほかは聞かずに通す（Claude Code と同じ）。
+ * まるごと砂場で包んだ実行（sandbox）では、書ける場所の外へのファイルの変更は承認しても書けないので、カードを出さずに理由を添えて断る。
+ * 計画モードのコマンドは、包んだ砂場が作業場所に書かせないので、断る守りのほかは通す（Codex の読むだけの砂場と同じ）。
  * ACP の答えには理由の欄がないので、断った理由は denied で受け取り、turn.ts がいまの指示が終わったあとに次の指示として伝える
  */
 
@@ -18,13 +24,31 @@ export interface PermissionDeps {
   tools: ToolEndpoint[];
   /** 断った理由（AI に伝える文） */
   denied(note: string): void;
+  /** 作業フォルダ（頼みの相対パスを解く） */
+  cwd: string;
+  permissionMode: PermissionMode;
+  /** まるごと包んだ砂場の決まり（包んでいなければ null） */
+  sandbox: SeatbeltPolicy | null;
+  /**
+   * 「このセッションの間は許す」を Kickoff で覚えた呼び出しの印（この実行の間）。null ならエージェントに覚えさせる（allow_always を返す）。
+   * 覚えるのは権限モードの答えだけで、守りはいつも当てる
+   */
+  remembered: Set<string> | null;
 }
 
 const READ_KINDS = new Set(["read", "search", "fetch", "think", "switch_mode"]);
 
-/** 結果の種類に合う選択肢を選ぶ（通す: このセッションの間なら allow_always → allow_once。断る: reject_once → reject_always） */
-export function optionFor(request: RequestPermissionRequest, outcome: GateOutcome): RequestPermissionResponse {
-  const order: PermissionOptionKind[] = outcome.allow ? (outcome.forSession ? ["allow_always", "allow_once"] : ["allow_once", "allow_always"]) : ["reject_once", "reject_always"];
+/** 包んだ砂場の外へのファイルの変更を断るときに AI に伝える文 */
+export const SANDBOX_WRITE_DECLINED =
+  "Kickoff の砂場の外なので書けません（このチャットの AI はコマンドもファイルのツールも Kickoff の砂場の中で動き、承認しても書けるのは作業フォルダ・ノートフォルダ・一時フォルダなどだけです）。このファイルを変える必要があるときは、自分で書かずに、変えたい中身と理由を利用者に示して頼んでください";
+
+/**
+ * 結果の種類に合う選択肢を選ぶ（通す: このセッションの間なら allow_always → allow_once。断る: reject_once → reject_always）。
+ * onceOnly なら allow_always を選ばない（覚えるのは Kickoff）
+ */
+export function optionFor(request: RequestPermissionRequest, outcome: GateOutcome, onceOnly = false): RequestPermissionResponse {
+  const allowOrder: PermissionOptionKind[] = onceOnly ? ["allow_once"] : outcome.allow && outcome.forSession ? ["allow_always", "allow_once"] : ["allow_once", "allow_always"];
+  const order = outcome.allow ? allowOrder : (["reject_once", "reject_always"] as PermissionOptionKind[]);
   for (const kind of order) {
     const option = request.options.find((o) => o.kind === kind);
     if (option) return { outcome: { outcome: "selected", optionId: option.optionId } };
@@ -36,39 +60,64 @@ export function optionFor(request: RequestPermissionRequest, outcome: GateOutcom
 
 const what = (call: ToolCall) => `「${(call.title ?? call.name ?? call.kind ?? "ツール").slice(0, 200)}」`;
 
+/** 権限モードの答え（Kickoff が覚えた呼び出しは聞き直さない。「このセッションの間は許す」を選ばれたら覚える） */
+async function byMode(deps: PermissionDeps, key: string, kind: "command" | "edit", call: GateCall, toolUseId: string): Promise<GateOutcome> {
+  if (deps.remembered?.has(key)) return { allow: true };
+  const outcome = await deps.gate.byMode(kind, call, { toolUseId });
+  if (outcome.allow && outcome.forSession) deps.remembered?.add(key);
+  return outcome;
+}
+
+/** ファイルの変更: 断る守り → 包んだ砂場の外は断る → 聞く守り（作業場所の外など）→ 権限モード */
+async function decideWrite(deps: PermissionDeps, call: ToolCall, shown: GateCall): Promise<GateOutcome> {
+  const paths = pathsOf(call);
+  const id = call.toolCallId;
+  // 変えるファイルが分からなければ通さない（守りを当てられないため）
+  if (paths.length === 0) return { allow: false, reason: "変えるファイルが分からないため、Kickoff の守りを当てられませんでした" };
+  for (const target of paths) {
+    const denied = await deps.gate.deny({ name: "Write", input: { file_path: target } });
+    if (denied) return denied;
+  }
+  const { sandbox } = deps;
+  if (sandbox && paths.some((p) => !seatbeltWritable(sandbox, realPathLoose(path.resolve(deps.cwd, p))))) {
+    return { allow: false, reason: deps.permissionMode === "plan" ? PLAN_MODE_DECLINED : SANDBOX_WRITE_DECLINED };
+  }
+  const guarded = await deps.gate.guardWrites(paths, { toolUseId: id });
+  if (guarded && !guarded.allow) return guarded;
+  return guarded ? { allow: true } : byMode(deps, `edit:${paths.join("\n")}`, "edit", shown, id);
+}
+
 /** 頼まれたツールを守りと権限モードで決める */
 async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome> {
-  const shown = callAsTools(call, deps.tools.map((t) => t.name))[0] ?? { name: "Tool", input: {} };
+  const servers = deps.tools.map((t) => t.name);
+  const shown = callAsTools(call, servers)[0] ?? { name: "Tool", input: {} };
   const id = call.toolCallId;
   const { gate } = deps;
-  // コアの MCP サーバーのツール（承認と断りはツールの中で行うもの・読むだけのものは聞かずに使わせる）
-  const mcp = mcpToolOf(call, deps.tools.map((t) => t.name));
+  // コアの MCP サーバーのツール（承認と断りはツールの中で行うもの・読むだけのものは聞かずに使わせる。ほかは Claude・Codex と同じく権限モード）
+  const mcp = mcpToolOf(call, servers);
   if (mcp) {
     const endpoint = deps.tools.find((t) => t.name === mcp.server);
     if (endpoint?.autoAllow.includes(mcp.tool)) return { allow: true };
-    return gate.byMode("command", shown, { toolUseId: id });
+    return byMode(deps, `mcp:${mcp.server}/${mcp.tool}`, "command", shown, id);
   }
   if (call.kind === "execute") {
-    const bash = { name: "Bash", input: { command: commandOf(call) } };
-    return (await gate.guard(bash, { toolUseId: id })) ?? gate.byMode("command", bash, { toolUseId: id });
+    const command = commandOf(call);
+    const bash = { name: "Bash", input: { command } };
+    const guarded = await gate.guard(bash, { toolUseId: id });
+    if (guarded) return guarded;
+    if (deps.sandbox && deps.permissionMode === "plan") return { allow: true };
+    return byMode(deps, `execute:${command}`, "command", bash, id);
   }
   if (call.kind && READ_KINDS.has(call.kind)) {
-    for (const path of pathsOf(call)) {
-      const guarded = await gate.guardRead(path, { toolUseId: id });
+    for (const target of pathsOf(call)) {
+      const guarded = await gate.guardRead(target, { toolUseId: id });
       if (guarded && !guarded.allow) return guarded;
     }
     return { allow: true };
   }
-  if (call.kind === "edit" || call.kind === "delete" || call.kind === "move") {
-    const paths = pathsOf(call);
-    // 変えるファイルが分からなければ通さない（守りを当てられないため）
-    if (paths.length === 0) return { allow: false, reason: "変えるファイルが分からないため、Kickoff の守りを当てられませんでした" };
-    const guarded = await gate.guardWrites(paths, { toolUseId: id });
-    if (guarded && !guarded.allow) return guarded;
-    return guarded ? { allow: true } : gate.byMode("edit", shown, { toolUseId: id });
-  }
+  if (call.kind === "edit" || call.kind === "delete" || call.kind === "move") return decideWrite(deps, call, shown);
   // 種類の分からないツールは、コマンドと同じく権限モードに任せる
-  return gate.byMode("command", shown, { toolUseId: id });
+  return byMode(deps, `other:${call.title ?? call.name ?? ""}`, "command", shown, id);
 }
 
 /** 権限の頼みへの答え（止めたら cancelled。断ったら理由を denied に渡す） */
@@ -77,5 +126,5 @@ export async function answerPermission(deps: PermissionDeps, request: RequestPer
   const outcome = await decide(deps, request.toolCall);
   if (deps.signal.aborted) return { outcome: { outcome: "cancelled" } };
   if (!outcome.allow && outcome.reason !== PLAN_MODE_DECLINED) deps.denied(deps.gate.note(what(request.toolCall), outcome.reason));
-  return optionFor(request, outcome);
+  return optionFor(request, outcome, deps.remembered !== null);
 }

@@ -19,8 +19,10 @@ test("AI ごとの表は、前の別々の表と同じ値（名前・CLI・チ�
 });
 
 test("「できる・できない」は前の AI の名前の分かれ道と同じ", () => {
-  // 砂場のオフ・砂場の診断・AI の切り替え（turn.ts・runner.ts・providerSwitch の claude・codex の if）
-  for (const capability of ["sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go"] as const) assert.deepEqual(can(capability), ["claude", "codex"]);
+  // 砂場の診断・AI の切り替え（turn.ts・runner.ts・providerSwitch の claude・codex の if）
+  for (const capability of ["sandbox_diagnostics", "switch", "pay_as_you_go"] as const) assert.deepEqual(can(capability), ["claude", "codex"]);
+  // 砂場のオフ（Gemini は Kickoff の砂場で包まずに起動する）
+  assert.deepEqual(can("sandbox_off"), ["claude", "codex", "gemini"]);
   // 画面の if（一覧の外のモデル・ファスト・推論の深さの既定・プランの使用枠は Claude）
   for (const capability of ["any_model", "fast_mode", "effort_default", "plan_usage"] as const) assert.deepEqual(can(capability), ["claude"]);
 });

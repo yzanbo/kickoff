@@ -63,13 +63,19 @@ export function pathsOf(call: ToolCall): string[] {
   return [...new Set([...fromDiff, ...fromLocations, ...fromInput])];
 }
 
-/** コアの MCP サーバーのツールなら、サーバーとツールの名前 */
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * コアの MCP サーバーのツールなら、サーバーとツールの名前。名前・題の書き方は CLI ごとに違う（mcp__<サーバー>__<ツール>・
+ * Cursor の <サーバー>/<ツール>・agy の題 "Run mcp_<サーバー>_<ツール>"）。サーバーの名前は語の頭からだけ見る
+ * （ほかの MCP サーバーのツールの名前の途中にコアのサーバーの名前があっても、コアのツールとして聞かずに通さないため）
+ */
 export function mcpToolOf(call: ToolCall, servers: string[]): { server: string; tool: string } | null {
   const label = `${call.name ?? ""} ${call.title ?? ""}`;
   const prefixed = /mcp__([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)/.exec(label);
   if (prefixed && servers.includes(prefixed[1])) return { server: prefixed[1], tool: prefixed[2] };
   for (const server of servers) {
-    const m = new RegExp(`${server}[/.:_ -]+([A-Za-z0-9_-]+)`).exec(label);
+    const m = new RegExp(`(?:^|[^A-Za-z0-9_-]|(?<![A-Za-z0-9_-])mcp_)${escapeRegExp(server)}[/.:_ -]+([A-Za-z0-9_-]+)`).exec(label);
     if (m) return { server, tool: m[1] };
   }
   return null;
