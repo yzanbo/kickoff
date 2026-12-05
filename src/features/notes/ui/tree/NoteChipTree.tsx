@@ -83,7 +83,8 @@ export function NoteChipTree(props: Props) {
               style={style}
               title={node.path}
               onClick={() => onOpen(node.path)}
-              onKeyDown={(k) => matchKeyOf(k, itemKeys.rename) && onOpen(node.path)}
+              // 行の中のボタン（このチャットに追加・開く場所）で押したキーは、そのボタンのもの（行のノートは開かない）
+              onKeyDown={(k) => k.target === k.currentTarget && matchKeyOf(k, itemKeys.rename) && onOpen(node.path)}
               {...rowProps(node)}
             >
               {/* フォルダの行の開閉の矢印の分だけ空けて、名前の頭をそろえる */}
