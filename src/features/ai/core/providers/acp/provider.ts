@@ -9,20 +9,22 @@ import { realPathOrSelf } from "@/foundation/core/system/paths";
 import { spawnStdio, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
 import type { AgentProvider, ProviderCallbacks, ProviderLogin, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
-import { probeAcpLogin, startAcpLogin, type AcpAuthDeps } from "./auth";
+import { acpLoginWatch, probeAcpLogin, startAcpLogin, type AcpAuthDeps, type AcpLoginWatch } from "./auth";
 import { acpEnv } from "./config";
 import { AcpLoginState } from "./loginState";
 import type { AvailableCommand, ContentBlock, RequestPermissionRequest, SessionNotification, SessionResponse } from "./protocol";
 import { AcpCatalog, type CatalogProbe } from "./catalog";
-import { authRequired, openAgent, runAcpTurn, type AcpAgentSpec, type AgentLaunch } from "./turn";
+import { runAcpTurn } from "./turn";
+import type { AcpProviderSpec } from "./spec";
 import { SANDBOX_EXEC, seatbeltArgs, seatbeltPolicy, seatbeltProfile, type SeatbeltPolicy } from "./sandbox";
 import { cliVersion } from "@/features/ai/core/providers/shared/process";
 import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
-import { parseCliVersion, type UpdatableCli } from "@shared/ai/cliUpdates";
+import { parseCliVersion } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { readAcpUsage, type AcpUsageDeps, type AcpUsageSpec } from "./usage";
 import { copyAcpSession } from "./fork";
+import { openOutside, type AcpOutsideDeps, type AgentLaunch } from "./agent";
 
 export interface AcpProviderOpts {
   /** エージェントの起動（テストは偽物。省けば PATH の CLI） */
@@ -37,34 +39,6 @@ export interface AcpProviderOpts {
   updates?: CliUpdateCheck;
   /** 使用枠のコマンドの実行（テストは偽物。省けば runCommand） */
   runCommand?: AcpUsageDeps["run"];
-}
-
-/** CLI ごとに決めるもの（ACP の決まりのほか） */
-export interface AcpProviderSpec extends AcpAgentSpec {
-  /** CLI のコマンド名 */
-  command: string;
-  /** 入っていないときの案内 */
-  installHint: string;
-  /** 状態の説明（入っているとき。Kickoff から始めるログイン（login）があれば、ログインしているときの説明で、後ろに答えたプランの名前を添える） */
-  statusDetail: string;
-  /**
-   * まるごと Kickoff の砂場（sandbox-exec）で包んで起動するときの、CLI 自身が書く置き場（実体のパス）。省けば包まない。
-   * 包むのは実行に砂場の一覧（params.sandbox）があり、チャットで砂場なしを選んでいないときだけ
-   */
-  sandboxOwnDirs?(): string[];
-  /** 新しい版を知らせる CLI（@shared/ai/cliUpdates の名前。設定の「接続」に最新の版と上げるコマンドを出す。省けば知らせない） */
-  updates?: UpdatableCli;
-  /** 会話を開いた答えの設定の選択肢（model・thought_level）から、チャット欄のモデルの一覧を作る（acp/catalog.ts） */
-  models?: boolean;
-  /** 届いた / のコマンド（available_commands_update）を候補に出す。compact があれば手での圧縮をそのコマンドで頼む */
-  commands?: boolean;
-  /** プランの使用枠を読むコマンド（会話を使わない公式のコマンド。acp/usage.ts。省けば読まない） */
-  usage?: AcpUsageSpec;
-  /**
-   * 会話を写す session/fork の写し方。whole = 丸ごと写す（時点は指せない。copySession になり、chat は会話の最後の時点からだけ使う）。
-   * ACP が時点を指す分岐を出したら、時点の印を足して fork（時点まで）を持たせる。省けば写さない（chat は会話の記録で引き継ぐ）
-   */
-  sessionFork?: "whole";
 }
 
 /** 確かめの会話で / のコマンドの知らせを待つ長さ（会話を開いた直後に届く。届かなければ設定の選択肢だけで答える） */
@@ -89,8 +63,11 @@ export class AcpProvider implements AgentProvider {
   private readonly spawnFor: (command: string) => StdioSpawn;
   private readonly sandboxExec: string | null;
   private readonly baseEnv: Record<string, string | undefined>;
-  /** サブスクのログインの様子の覚え（Kickoff から始めるログインがない CLI は null = いつもログイン済み） */
-  private readonly loginState: AcpLoginState | null;
+  /** サブスクのログインの様子の覚えと、会話を開いた・断られたときにそれを直す見張り（Kickoff から始めるログインがない CLI は null = いつもログイン済み） */
+  private readonly loginState: AcpLoginState | null = null;
+  private readonly loginWatch: AcpLoginWatch | null = null;
+  /** 実行の外の用事でエージェントを起こすのに要るもの */
+  private readonly outside: AcpOutsideDeps;
   private readonly updates: CliUpdateCheck | null;
   /** 届いたモデルの一覧とコマンドの覚え（どちらも出さない CLI は null） */
   private readonly catalog: AcpCatalog | null;
@@ -111,7 +88,16 @@ export class AcpProvider implements AgentProvider {
     this.spawnFor = fake ? () => fake : spawnStdio;
     this.sandboxExec = opts.sandboxExec !== undefined ? opts.sandboxExec : fake ? SANDBOX_EXEC : findExecutable([path.basename(SANDBOX_EXEC)], [path.dirname(SANDBOX_EXEC)]);
     this.baseEnv = opts.env ?? process.env;
-    this.loginState = spec.login ? new AcpLoginState(() => probeAcpLogin(this.authDeps())) : null;
+    if (spec.login) {
+      const state = new AcpLoginState(() => probeAcpLogin(this.authDeps()));
+      this.loginState = state;
+      this.loginWatch = acpLoginWatch(spec.login, state);
+      this.login = async () => {
+        const login = await startAcpLogin(this.authDeps());
+        void login.completed.then(() => state.note(true), () => {});
+        return login;
+      };
+    }
     this.updates = opts.updates ?? (spec.updates ? new CliUpdateCheck(spec.updates) : null);
     const catalog = spec.models || spec.commands ? new AcpCatalog(() => this.probeCatalog()) : null;
     this.catalog = catalog;
@@ -119,15 +105,9 @@ export class AcpProvider implements AgentProvider {
     if (catalog && spec.commands) this.commands = (cwd) => catalog.commands(cwd);
     const usage = spec.usage;
     if (usage) this.usage = () => this.readUsage(usage);
-    const fork = { executable: this.executable, spawnFor: this.spawnFor, spec, baseEnv: this.baseEnv, authFor: opts.authFor, loginFailure: this.loginFailure.bind(this) };
+    this.outside = { executable: this.executable, spawnFor: this.spawnFor, spec, baseEnv: this.baseEnv, authFor: opts.authFor };
+    const fork = { ...this.outside, loginFailure: this.loginFailure.bind(this) };
     if (spec.sessionFork === "whole") this.copySession = (sessionId, cwd) => copyAcpSession(fork, sessionId, cwd);
-    if (spec.login) {
-      this.login = async () => {
-        const login = await startAcpLogin(this.authDeps());
-        void login.completed.then(() => this.loginState?.note(true), () => {});
-        return login;
-      };
-    }
   }
 
   /** ログインとログインの確かめの起動（砂場で包まない。CLI がキーチェーンに書き、ブラウザを開くため） */
@@ -157,9 +137,8 @@ export class AcpProvider implements AgentProvider {
 
   /** サブスクでログインが要ると断られたら、覚えを直してログインの案内の失敗にする（ほかの失敗・API キーのときはそのまま） */
   private loginFailure(error: unknown, params: Pick<ProviderTurnParams, "auth">): unknown {
-    if (params.auth?.mode === "api_key" || !this.spec.login || !authRequired(error)) return error;
-    this.loginState?.note(false);
-    return new Error(this.spec.login.notLoggedIn);
+    const notLoggedIn = this.loginWatch?.refused(error, params);
+    return notLoggedIn ? new Error(notLoggedIn) : error;
   }
 
   /**
@@ -200,9 +179,8 @@ export class AcpProvider implements AgentProvider {
     if (!this.executable) return Promise.resolve({ status: "failed", sessionId: params.resumeSessionId, error: this.spec.installHint });
     const launched = this.launchFor(this.executable, params);
     if ("error" in launched) return Promise.resolve({ status: "failed", sessionId: params.resumeSessionId, error: launched.error });
-    const state = this.loginState;
     return runAcpTurn(
-      { ...launched, spec: this.spec, baseEnv: this.baseEnv, loginSeen: state ? (loggedIn, plan) => state.note(loggedIn, plan) : undefined, ...(this.catalog ? { catalog: this.catalog } : {}) },
+      { ...launched, spec: this.spec, baseEnv: this.baseEnv, login: this.loginWatch, ...(this.catalog ? { catalog: this.catalog } : {}) },
       params,
       callbacks,
       signal,
@@ -253,35 +231,25 @@ export class AcpProvider implements AgentProvider {
    * 終わったら会話を消す（消すメソッドがなければ閉じる。CLI の会話の記録に残りうる）。開いた答えはログインの様子とモデルの一覧にも使う
    */
   private async tempSession<T>(onUpdate: (update: SessionNotification["update"]) => void, use: (rpc: StdioRpc, sessionId: string, session: SessionResponse) => Promise<T>): Promise<T> {
-    if (!this.executable) throw new Error(this.spec.installHint);
-    const auth: Pick<ProviderTurnParams, "auth"> = this.opts.authFor ? { auth: await this.opts.authFor() } : {};
-    const problem = this.spec.authProblem?.(auth);
-    if (problem) throw new Error(problem);
     const cwd = os.tmpdir();
     let sessionId: string | null = null;
-    const { rpc, init } = await openAgent(
-      { launch: { spawn: this.spawnFor(this.executable), args: this.spec.args(auth) }, spec: this.spec },
-      {
-        env: acpEnv(this.baseEnv, auth, this.spec.keys),
-        cwd,
-        params: auth,
-        // 会話は 1 つだけなので、会話を開いた答えより先に届いた知らせ（ID がまだ分からない）も受ける
-        onNotification: (method, raw) => {
-          const p = raw as SessionNotification;
-          if (method === "session/update" && (sessionId === null || p.sessionId === sessionId)) onUpdate(p.update);
-        },
-        onServerRequest: async (method, raw) => {
-          if (method !== "session/request_permission") throw new Error(`Kickoff は ${method} に答えません`);
-          const reject = (raw as RequestPermissionRequest).options.find((o) => o.kind.startsWith("reject"));
-          return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } };
-        },
+    const { rpc, init, auth } = await openOutside(this.outside, cwd, {
+      // 会話は 1 つだけなので、会話を開いた答えより先に届いた知らせ（ID がまだ分からない）も受ける
+      onNotification: (method, raw) => {
+        const p = raw as SessionNotification;
+        if (method === "session/update" && (sessionId === null || p.sessionId === sessionId)) onUpdate(p.update);
       },
-    );
+      onServerRequest: async (method, raw) => {
+        if (method !== "session/request_permission") throw new Error(`Kickoff は ${method} に答えません`);
+        const reject = (raw as RequestPermissionRequest).options.find((o) => o.kind.startsWith("reject"));
+        return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } };
+      },
+    });
     try {
       const session = await rpc.request<SessionResponse>("session/new", { cwd, mcpServers: [] }).catch((e: unknown) => {
         throw this.loginFailure(e, auth);
       });
-      if (auth.auth?.mode !== "api_key") this.loginState?.note(true, this.spec.login?.planOf?.(session) ?? null);
+      this.loginWatch?.opened(session, auth);
       this.catalog?.noteConfig(session.configOptions);
       sessionId = session.sessionId ?? null;
       if (!sessionId) throw new Error(`${this.label} がセッションの ID を返しませんでした`);

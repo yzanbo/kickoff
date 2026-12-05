@@ -2,10 +2,12 @@ import os from "node:os";
 import { errorMessage } from "@shared/foundation/errors";
 import { withTimeout } from "@shared/foundation/time";
 import type { ProviderAuth } from "@/features/ai/core/providers/keys";
-import type { ProviderLogin } from "@/features/ai/core/providers/types";
+import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
+import type { ProviderLogin, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { acpEnv } from "./config";
-import type { SessionResponse } from "./protocol";
-import { authRequired, openAgent, type AcpAgentSpec, type AcpLogin, type AgentLaunch } from "./turn";
+import { ACP_AUTH_REQUIRED, type SessionResponse } from "./protocol";
+import { openAgent, type AgentLaunch } from "./agent";
+import type { AcpAgentSpec, AcpLogin } from "./spec";
 
 /**
  * サブスクのログイン（エージェント自身のログイン）: ブラウザでのログインと、ログインしているかの確かめ。
@@ -17,6 +19,31 @@ import { authRequired, openAgent, type AcpAgentSpec, type AcpLogin, type AgentLa
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 /** ログインの確かめの答えを待つ長さ（起動・初期化・会話を開くまで） */
 const PROBE_TIMEOUT_MS = 30_000;
+
+/** ログインが要ると断られた失敗か（ACP の auth_required） */
+export const authRequired = (error: unknown): boolean => error instanceof StdioRpcError && error.code === ACP_AUTH_REQUIRED;
+
+/** 会話を開いた・断られたことから分かるサブスクのログインの様子を、覚え（acp/loginState.ts）に渡す（実行と実行の外で同じ。API キーで動かすときは見ない） */
+export interface AcpLoginWatch {
+  /** 会話を開けた: サブスクならログインしている（答えたプランも覚える） */
+  opened(session: SessionResponse, params: Pick<ProviderTurnParams, "auth">): void;
+  /** ログインが要る（auth_required）と断られた失敗なら、覚えを直してログインの案内の文を返す（ほかの失敗・API キーのときは null） */
+  refused(error: unknown, params: Pick<ProviderTurnParams, "auth">): string | null;
+}
+
+export function acpLoginWatch(login: AcpLogin, state: { note(loggedIn: boolean, plan?: string | null): void }): AcpLoginWatch {
+  const subscription = (params: Pick<ProviderTurnParams, "auth">) => params.auth?.mode !== "api_key";
+  return {
+    opened: (session, params) => {
+      if (subscription(params)) state.note(true, login.planOf?.(session) ?? null);
+    },
+    refused: (error, params) => {
+      if (!subscription(params) || !authRequired(error)) return null;
+      state.note(false);
+      return login.notLoggedIn;
+    },
+  };
+}
 
 export interface AcpAuthDeps {
   spawn: AgentLaunch["spawn"];
