@@ -3,6 +3,7 @@
 // 画面の内容は裏の端末（output.ts）にも書いておき、つなぎ直した・あとからつないだ人には、いまの画面の内容（snapshot）を渡す
 import { statSync } from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import * as pty from "node-pty";
 import type { TerminalStart, TerminalTabMeta } from "@shared/terminal/types";
 import type { TerminalShell } from "./shell";
@@ -21,6 +22,8 @@ interface TerminalClient {
 export interface TerminalProcess {
   readonly cols: number;
   readonly rows: number;
+  /** 前で動いているプロセスの名前（シェルが待っていればシェル。分からなければ null） */
+  readonly process: string | null;
   write(data: string): void;
   resize(cols: number, rows: number): void;
   kill(): void;
@@ -38,6 +41,9 @@ const spawnPty: SpawnTerminal = (file, args, { cols, rows, cwd, env }) => {
     },
     get rows() {
       return proc.rows;
+    },
+    get process() {
+      return proc.process || null;
     },
     write: (data) => proc.write(data),
     resize: (c, r) => proc.resize(c, r),
@@ -224,6 +230,22 @@ export class TerminalSessions implements TerminalControl {
     const { clients } = session;
     this.close(key);
     for (const c of clients.values()) c.exit(0);
+  }
+
+  /**
+   * シェルのほかに動いているコマンド（開発サーバーなど。閉じると一緒に止まるので先に聞く）。決まったコマンドのタブは、シェルがある間はそのコマンド
+   * （-c で流すとジョブにならず、前のプロセスがシェルのままのことがある）、ほかは前のプロセスの名前。シェルが待っている・ない・分からなければ null
+   */
+  runningCommand(key: string): string | null {
+    const session = this.sessions.get(key);
+    if (!session || session.command !== null) return session?.command ?? null;
+    const name = session.proc.process;
+    return name && name !== path.basename(this.opts.shell.file) ? name : null;
+  }
+
+  /** その持ち主のシェルの数（画面を読み込み直す前に、止まるシェルがあるか聞く） */
+  countOwnedBy(owner: string): number {
+    return [...this.sessions.values()].filter((s) => s.owner === owner).length;
   }
 
   /** その持ち主のシェルをすべて止める（この Mac の画面を読み直した・閉じた。タブの記録は画面と一緒に消えるので、残すと止められなくなる） */

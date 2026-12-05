@@ -107,6 +107,10 @@ export function terminalRoutes({ projectParam, store, terminals, bus }: Terminal
         terminals.setOwner(key, body.owner);
       },
     },
+    // シェルのほかに動いているコマンド（この Mac の画面がタブ・別ウィンドウを閉じる前に、止まることを聞くか決める）
+    "GET /api/terminals/:key/running": {
+      run: ({ key }) => ({ command: terminals.runningCommand(key) }),
+    },
     // シェルを止める（端末は自分が作ったものだけ）
     "DELETE /api/terminals/:key": {
       run: ({ key, caller }) => {

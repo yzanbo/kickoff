@@ -11,8 +11,8 @@ import type { TerminalShell } from "./shell";
 import { terminalToolGroup } from "./tools";
 import { terminalRoutes, type TerminalDevices } from "./routes/terminals";
 
-/** ほかに出す API（コアのプロセスが、閉じた画面のシェルを止める） */
-export type TerminalApi = Pick<TerminalSessions, "closeOwnedBy">;
+/** ほかに出す API（コアのプロセスが、閉じた画面のシェルを止める・読み込み直す前に数える） */
+export type TerminalApi = Pick<TerminalSessions, "closeOwnedBy" | "countOwnedBy">;
 
 export interface TerminalEnv {
   /** ログインのシェル（macOS は $SHELL -l） */

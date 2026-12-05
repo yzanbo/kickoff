@@ -8,6 +8,8 @@ interface FakeTerminal extends TerminalProcess {
   env: Record<string, string>;
   written: string[];
   killed: boolean;
+  /** 前で動いているプロセスの名前（初めはシェル。コマンドが動いていることにするなら書き換える） */
+  process: string | null;
   /** シェルが出力したことにする */
   emit(data: string): void;
   /** シェルが終わったことにする */
@@ -29,6 +31,7 @@ export function fakeTerminals() {
       rows,
       written: [],
       killed: false,
+      process: file.split("/").at(-1) ?? null,
       write: (data) => void t.written.push(data),
       resize: (c, r) => Object.assign(t, { cols: c, rows: r }),
       kill: () => void (t.killed = true),

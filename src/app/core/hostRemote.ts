@@ -16,10 +16,10 @@ import type { RpcPort } from "@/foundation/core/host/ports";
 import type { HostRpc } from "@/foundation/core/host/rpc";
 
 declare module "@/foundation/core/host/protocol" {
-  /** メイン → コア: 診断の記録（10 秒）と、消えた画面のシェルを止める・更新の設定を読む */
+  /** メイン → コア: 診断の記録（10 秒）と、消えた画面のシェルを止める・読み込み直す前に数える・更新の設定を読む */
   interface CoreFeatureMethods
     extends Prefixed<"diagnostics", { start(): Promise<void>; stop(): Promise<CoreDiagnostics> }>,
-      Prefixed<"terminal", { closeOwnedBy(owner: string): Promise<void> }>,
+      Prefixed<"terminal", { closeOwnedBy(owner: string): Promise<void>; countOwnedBy(owner: string): Promise<number> }>,
       Prefixed<"updates", { settings(): Promise<UpdatePrefs> }> {}
   /** コア → メイン: 埋め込みブラウザの操作とキーチェーンの鍵 */
   interface HostFeatureMethods extends Prefixed<"browser", Omit<BrowserControl, "touch">>, Prefixed<"secret", SecretCipher> {}

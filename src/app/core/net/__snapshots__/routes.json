@@ -532,6 +532,10 @@
     "device": "full"
   },
   {
+    "route": "GET /api/terminals/:key/running",
+    "device": "none"
+  },
+  {
     "route": "GET /api/terminals/:key/ws",
     "device": "full"
   },

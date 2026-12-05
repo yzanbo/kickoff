@@ -74,6 +74,12 @@ export interface TerminalOwnerBody {
   owner: string;
 }
 
+/** シェルのほかに動いているコマンド（GET /api/terminals/:key/running。タブを閉じる前に聞くか決める） */
+export interface TerminalRunning {
+  /** 決まったコマンドのタブはそのコマンド、ほかは前で動いているプロセスの名前。シェルが待っているなら null */
+  command: string | null;
+}
+
 /** 用意したシェル（created: 新しく始めたか） */
 export interface TerminalOpened {
   created: boolean;

@@ -1,9 +1,11 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { closeSelf } from "@/foundation/ui/navigation/popoutDock";
 import { useServerEvent } from "@/foundation/ui/api/events";
+import { onCloseRequested } from "@/foundation/ui/lib/desktopApp";
 import { open } from "@/foundation/ui/navigation/open";
 import { terminalTitle } from "@/features/panel/ui";
+import { confirmStopShell } from "./confirmStop";
 
 const TerminalPane = lazy(() => import("./TerminalPane"));
 
@@ -15,6 +17,9 @@ export function PopoutTerminal({ route }: { route: TerminalRoute }) {
   useServerEvent("terminals_stopped", ({ keys }) => {
     if (keys.includes(route.key)) closeSelf();
   });
+  // ✕・⌘W はメインプロセスが止めて知らせる。動いているコマンドがあれば、タブの × と同じに聞いてから閉じる
+  const title = terminalTitle(route);
+  useEffect(() => onCloseRequested(() => void confirmStopShell(route.key, title).then((ok) => ok && closeSelf())), [route.key, title]);
   return (
     <div className="popout-body">
       <Suspense fallback={<div className="page muted">読み込み中…</div>}>
@@ -23,7 +28,7 @@ export function PopoutTerminal({ route }: { route: TerminalRoute }) {
           cwd={route.cwd}
           command={route.command}
           env={route.env}
-          meta={{ projectId: route.projectId, title: terminalTitle(route) }}
+          meta={{ projectId: route.projectId, title }}
           visible
           focused
           // ⌘ を押しながら押した URL は、そのプロジェクトのツールパネルのブラウザのタブで開く（メインのウィンドウに頼む）

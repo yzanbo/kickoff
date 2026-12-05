@@ -11,6 +11,8 @@ export const terminalsApi = {
   openTerminal: (body: TerminalOpenBody) => request<TerminalOpened>("POST", terminals.url("POST /api/terminals"), body),
   /** シェルの持ち主だけを替える（タブを別ウィンドウへ移す・戻すとき。なければ 404 で、始めない） */
   setTerminalOwner: (key: string, body: TerminalOwnerBody) => terminals("PUT /api/terminals/:key/owner", { params: { key }, body }),
+  /** シェルのほかに動いているコマンド（タブ・別ウィンドウを閉じる前に聞くか決める。シェルがなければ 404） */
+  runningCommand: (key: string) => terminals("GET /api/terminals/:key/running", { params: { key } }),
   /** シェルを止める（タブを閉じたとき） */
   closeTerminal: (key: string) => terminals("DELETE /api/terminals/:key", { params: { key } }),
 };

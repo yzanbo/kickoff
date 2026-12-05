@@ -22,7 +22,7 @@ import { markMain, startMetricsLog } from "@/foundation/desktop/app/bootRecorder
 import { coreDesktop, foundationDesktop, registerIpc } from "@/foundation/desktop/foundationPart";
 import { mergeParts, type DesktopPart } from "@/foundation/desktop/parts";
 import { NATIVE_API } from "@/app/shared/ipc";
-import { setTerminalCloser } from "@/foundation/desktop/terminal/terminals";
+import { confirmReload, setTerminalCore } from "@/foundation/desktop/terminal/terminals";
 import { timed } from "@/foundation/core/system/stallWatch";
 
 // メインのコードを読み終えた時刻（起動の時刻の記録。diagnostics/bootRecorder.ts）
@@ -86,7 +86,7 @@ async function start() {
   setMainWindowUrl(url);
   const merged = mergeParts([...parts, coreDesktop(coreProcess)]);
   registerIpc(url, NATIVE_API, merged);
-  setAppMenu({ helpItems: merged.menu, appItems: merged.appMenu, reload: (win) => win.webContents.reload() });
+  setAppMenu({ helpItems: merged.menu, appItems: merged.appMenu, reload: (win) => void confirmReload(win).then((ok) => ok && win.webContents.reload()) });
   // 画面のセッション（認証の Cookie）はコアの ready のあと。ウィンドウはその前に作り、読み込みだけ待たせる（部品の読み込み前の用意も待つ）
   const session = Promise.all([
     ready.then(async (r) => {
@@ -123,7 +123,10 @@ async function start() {
   // 作業中と、スマホ連携がオンで電源につないでいる間は、本体を眠らせない（app/keepAwake.ts）
   startKeepAwake(coreProcess);
   // 内蔵ターミナルのシェルはコアで動き、画面はコアの WebSocket でつなぐ。画面が消えたら、その画面のシェルを止める（terminal/terminals.ts）
-  setTerminalCloser((owner) => void coreProcess.call("terminal.closeOwnedBy", owner).catch(() => {}));
+  setTerminalCore({
+    closeOwnedBy: (owner) => void coreProcess.call("terminal.closeOwnedBy", owner).catch(() => {}),
+    countOwnedBy: (owner) => coreProcess.call("terminal.countOwnedBy", owner),
+  });
   // Mac では、ウィンドウを閉じたあとにもう一度起動された（Finder・Spotlight）ら作り直す（Dock はウィンドウを開くと戻る。終了の片付け中は作らない）
   app.on("activate", () => {
     if (!isQuitting() && BrowserWindow.getAllWindows().length === 0) openMainWindow(url);

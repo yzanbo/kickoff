@@ -19,7 +19,7 @@ interface PopoutLook {
   pane?: { width: number; height: number; minWidth: number };
   /** 埋め込みブラウザ（webview）を置く */
   webview?: true;
-  /** ✕・⌘W で閉じるのを止めて画面に知らせる（子チャット = 閉じ方を聞く・ツールパネル = 状態をメインのウィンドウに戻してから閉じる） */
+  /** ✕・⌘W で閉じるのを止めて画面に知らせる（子チャット = 閉じ方を聞く・ツールパネル = 状態をメインのウィンドウに戻してから閉じる・ターミナル = 動いているコマンドがあれば聞く） */
   asksBeforeClose?: true;
   /** 最小化（黄色）で Dock に入れず閉じる（子チャット = メインの会話のチップに戻す。✕ と違い、閉じ方を聞かない） */
   closeOnMinimize?: true;
@@ -36,6 +36,7 @@ const POPOUT_KINDS: Readonly<Record<string, PopoutLook>> = {
   chat: { asksBeforeClose: true, closeOnMinimize: true },
   chats: { firstTabX: 106 },
   browser: { webview: true },
+  terminal: { asksBeforeClose: true },
 };
 const lookOf = (route: string): PopoutLook => POPOUT_KINDS[route.slice("/popout/".length).split("?")[0]] ?? {};
 /** 閉じ方を聞かずに閉じてよい別ウィンドウ（closeSelf で閉じるもの） */
@@ -180,7 +181,8 @@ function openPopout(appUrl: string, route: string, title: string, dropAt: { x: n
   });
   if (look.closeOnMinimize) win.on("minimize", () => win.destroy());
   if (look.asksBeforeClose) {
-    // ✕・⌘W は閉じるのを止めて画面に知らせ、子チャットは閉じ方（表示だけ消す / アーカイブ / 削除）を聞き、ツールパネルは状態をメインのウィンドウに戻す。
+    // ✕・⌘W は閉じるのを止めて画面に知らせ、子チャットは閉じ方（表示だけ消す / アーカイブ / 削除）を聞き、ツールパネルは状態をメインのウィンドウに戻し、
+    // ターミナルは動いているコマンドがあれば聞く。
     // 済んだら画面が closeSelf で閉じる。
     // 画面の beforeunload では止められない（利用者の操作がないページの beforeunload は Chromium が無視する）。
     // アプリの終了は app.exit で閉じる（close が来ない）ので、ここで止めても終われる

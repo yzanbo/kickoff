@@ -4,6 +4,7 @@ import { terminalsApi } from "./api/terminals";
 import { nativeTerminal } from "./native";
 import { defineTabKind, terminalTitle } from "@/features/panel/ui";
 import { claimTerminal } from "./terminalOwner";
+import { confirmStopShell } from "./confirmStop";
 import { TerminalPage, type TerminalTab } from "./terminalTabPage";
 
 export const terminalTabKind = defineTabKind<TerminalTab>({
@@ -12,6 +13,8 @@ export const terminalTabKind = defineTabKind<TerminalTab>({
   label: terminalTitle,
   hint: (t) => (t.command ? `${t.command}\n${t.cwd}` : t.cwd),
   projectOf: (t) => t.projectId,
+  // 動いているコマンド（開発サーバーなど）があれば、一緒に止まることを聞く（× と ⌘W で同じ）
+  confirmClose: (t) => confirmStopShell(t.key, terminalTitle(t)),
   // シェルを止める（コアの API。もう終わっていれば 404 なので、失敗は捨てる）
   dispose: (t) => void (nativeTerminal() && terminalsApi.closeTerminal(t.key).catch(() => {})),
   // 同じシェルに別ウィンドウからつなぎ直す（移すときはシェルを止めない。popOutTab の keep）
