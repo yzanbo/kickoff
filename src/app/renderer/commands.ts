@@ -5,7 +5,7 @@
 import { DEVTOOLS_MENU_ID } from "@shared/foundation/ipc";
 import { commandHandler, commands, devtoolsOfFocused, keyItems, REFRESH_COMMAND_ID, refreshFocused, type CommandContext } from "@/foundation/ui/commands";
 import { saveAll } from "@/foundation/ui/document/unsaved";
-import { dialogKeys, documentKeys, fieldKeys, findKeys, imageKeys, itemKeys, linkKeys, menuKeys, paletteFilterKeys, pickerKeys, popoverKeys, selectKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
+import { dialogKeys, documentKeys, editorKeys, fieldKeys, findKeys, imageKeys, itemKeys, linkKeys, menuKeys, paletteFilterKeys, pickerKeys, popoverKeys, selectKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 import { pressFocusedRefresh } from "@/foundation/ui/kit/refreshKey";
 import { appMenuItems } from "@/foundation/ui/shell/appMenu";
@@ -14,9 +14,8 @@ import { appMenuKeys, macKeys } from "@/foundation/ui/shell/appMenuKeys";
 /** ⌘[ / ⌘] が呼ぶ、いまの履歴の 1 歩（App が useNavigationHistory の step を置く。動けなければ false） */
 export const historySteps = commandHandler<[step: -1 | 1]>();
 
-/** ⌘[ ⌘] はコードの字下げや、開いているダイアログの操作を奪わない */
-const outsideEditors = ({ event }: CommandContext): boolean =>
-  !(event?.target as HTMLElement | null)?.closest?.(".monaco-editor, .cm-editor, [role=dialog], [aria-modal=true]");
+/** ⌘[ ⌘] は開いているダイアログの操作を奪わない（エディタの中は字下げのキー。kit/keys の editorKeys） */
+const outsideDialogs = ({ event }: CommandContext): boolean => !(event?.target as HTMLElement | null)?.closest?.("[role=dialog], [aria-modal=true]");
 
 export const appCommands = [
   commands.item({
@@ -36,8 +35,8 @@ export const appCommands = [
   }),
   // このウィンドウで開いている、まだ保存していないノート・ファイルをまとめて保存する
   commands.item({ id: "document.saveAll", title: "すべて保存", keys: "mod+shift+s", windows: "both", run: () => void saveAll() }),
-  commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideEditors, run: () => historySteps.run(-1) }),
-  commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideEditors, run: () => historySteps.run(1) }),
+  commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideDialogs, run: () => historySteps.run(-1) }),
+  commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideDialogs, run: () => historySteps.run(1) }),
   commands.item({
     id: REFRESH_COMMAND_ID,
     title: "いま見ているものを取り直す",
@@ -58,5 +57,5 @@ export const appCommands = [
   }),
   appMenuItems.item({ id: REFRESH_COMMAND_ID, place: "view", order: 10 }),
   appMenuItems.item({ id: DEVTOOLS_MENU_ID, place: "view", order: 30 }),
-  ...[menuKeys, popoverKeys, dialogKeys, pickerKeys, paletteFilterKeys, treeKeys, itemKeys, selectKeys, fieldKeys, findKeys, tabsKeys, verticalTabsKeys, imageKeys, documentKeys, linkKeys, appMenuKeys, macKeys].flatMap((group) => keyItems(group)),
+  ...[menuKeys, popoverKeys, dialogKeys, pickerKeys, paletteFilterKeys, treeKeys, itemKeys, selectKeys, fieldKeys, findKeys, tabsKeys, verticalTabsKeys, imageKeys, documentKeys, editorKeys, linkKeys, appMenuKeys, macKeys].flatMap((group) => keyItems(group)),
 ];

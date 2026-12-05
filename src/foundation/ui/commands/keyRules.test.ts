@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { digitKeys, EVERYWHERE, fixedKey, localKey, type Command, type KeyEntry } from "./index";
-import { canLeaveKeys, judgeKeys, type KeyVerdict } from "./keyRules";
+import { canLeaveKeys, judgeKeys, shadowNotesOf, type KeyVerdict } from "./keyRules";
 
 const command = (id: string, title: string, keys?: string | string[], extra: Partial<Command> = {}): Command => ({ id, title, keys, run: () => {}, ...extra });
 
@@ -110,4 +110,17 @@ test("judgeKeys: 2 か所で効くキーは、どちらの場所の項目とも�
   assert.deepEqual(clashOf(judgeKeys(toggle, ["Enter"], withToggle, {}, true)), ["composer.send"]);
   assert.deepEqual(clashOf(judgeKeys(treeNext, ["mod+shift+u"], withToggle, {}, true)), ["chat.readToggle"]);
   assert.equal(judgeKeys(menuNext, ["mod+shift+u"], withToggle, {}, true).kind, "ok");
+});
+
+test("shadowNotesOf: どこでも効く操作のキーが、エディタだけが受けるキーと同じなら、行にいつも出す知らせ（付けたときの知らせには出さない）", () => {
+  const editors = ["ファイルのエディタ", "ノートの本文", "SQL の入力欄"];
+  const outdent = fixedKey({ id: "editor.outdent", title: "字下げを戻す", keys: "mod+[", where: editors, shadowsEverywhere: true });
+  const back = command("navigation.back", "前の画面", "mod+[");
+  const all = [...entries, outdent, back];
+  assert.deepEqual(shadowNotesOf(back, all, {}, true), ["⌘[ は、ファイルのエディタ・ノートの本文・SQL の入力欄では「字下げを戻す」になります"]);
+  assert.deepEqual(shadowNotesOf(back, all, { "navigation.back": ["mod+y"] }, true), []);
+  assert.deepEqual(shadowNotesOf(sidebar, all, { "sidebar.toggle": ["mod+["] }, true), ["⌘[ は、ファイルのエディタ・ノートの本文・SQL の入力欄では「字下げを戻す」になります"]);
+  // その場所だけのキーには出さない。付けたときの知らせは、行にいつも出すので重ねない
+  assert.deepEqual(shadowNotesOf(outdent, all, {}, true), []);
+  assert.deepEqual(notesOf(judgeKeys(sidebar, ["mod+["], all, {}, true)), []);
 });

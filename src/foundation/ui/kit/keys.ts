@@ -1,4 +1,4 @@
-// 土台の部品（メニュー・ポップオーバー・ダイアログ・候補の一覧・パレットの絞り込み・木・一覧の物・複数選択・欄・検索の欄・タブ・画像・文書・外のリンク）の、その場所だけで効くキーの宣言。
+// 土台の部品（メニュー・ポップオーバー・ダイアログ・候補の一覧・パレットの絞り込み・木・一覧の物・複数選択・欄・検索の欄・タブ・画像・文書・外のリンク・エディタ）の、その場所だけで効くキーの宣言。
 // 殻（app/renderer/commands.ts）が keyItems で一覧に入れ、部品は matchKeyOf（判定）・useCommandKeys（表示）で同じ宣言を読む。
 // id は利用者が変えたキーを覚える鍵になるので、あとで変えない。機能の部品が同じ動作を持つときも、ここの宣言を読む（一覧の物の名前を変える・文書の保存など）。
 // 文書の保存もここに置く: kit/codemirror が読むが、document/ は kit を読む（kit/ask）ので、document/ に置くと兄弟のフォルダが循環する
@@ -142,4 +142,17 @@ export const linkKeys = {
 export const documentKeys = {
   /** 開いている文書のエディタ・DB のテーブルのデータで（CodeMirror は baseExtensions の onSave。すべて保存は殻の document.saveAll） */
   save: localKey({ id: "document.save", title: "保存", keys: "mod+s", where: "ノート・ファイル・表" }),
+};
+
+/** エディタ（ファイルの Monaco・ノートと SQL の CodeMirror）が決めていて、どこでも効くキーと重なるキー。ほかのエディタの既定のキーには、どこでも効くキーが先に動く（commands の editorPlaces.ts） */
+const EDITORS = ["ファイルのエディタ", "ノートの本文", "SQL の入力欄"];
+export const editorKeys = {
+  // 毎日使う編集のキーなので、エディタが使わなかったとき（字下げのない行・1 行目・コメントの書き方のない文書）も、どこでも効くキーを動かさない
+  outdent: fixedKey({ id: "editor.outdent", title: "字下げを戻す", keys: "mod+[", where: EDITORS, shadowsEverywhere: true }),
+  indent: fixedKey({ id: "editor.indent", title: "字下げする", keys: "mod+]", where: EDITORS, shadowsEverywhere: true }),
+  addCursorAbove: fixedKey({ id: "editor.addCursorAbove", title: "上の行にカーソルを足す", keys: "alt+mod+ArrowUp", where: EDITORS, shadowsEverywhere: true }),
+  addCursorBelow: fixedKey({ id: "editor.addCursorBelow", title: "下の行にカーソルを足す", keys: "alt+mod+ArrowDown", where: EDITORS, shadowsEverywhere: true }),
+  toggleComment: fixedKey({ id: "editor.toggleComment", title: "コメントにする・戻す", keys: "mod+/", where: EDITORS, shadowsEverywhere: true }),
+  /** ノートの本文・SQL の入力欄の検索の欄を開く（ファイルのエディタは変えられる files.find） */
+  find: fixedKey({ id: "editor.find", title: "エディタの中を検索", keys: "mod+f", where: ["ノートの本文", "SQL の入力欄"] }),
 };

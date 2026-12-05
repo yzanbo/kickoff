@@ -1,5 +1,5 @@
 // ショートカットの一覧の 1 行: 名前・効く場所のバッジ・キーのチップ（押すと、その場所にキーを覚える欄を開く）・＋（キーを足す）・既定に戻す・
-// 変えたあとの知らせ（付け替えて外したキー・その場所で先に動くキーなど）。変えられないキーは見るだけで、「変えられない」と添える
+// 変えたあとの知らせ（付け替えて外したキー・その場所で先に動くキーなど）といつもの知らせ（エディタの中ではエディタの操作になるキー）。変えられないキーは見るだけで、「変えられない」と添える
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -59,9 +59,9 @@ export function ShortcutRow({ row, overrides, notice, onNotice }: { row: Row; ov
         </span>
       )}
       <span ref={setSlot} className="shortcut-row-slot" />
-      {notice && (
+      {(notice || row.notes.length > 0) && (
         <span className="shortcut-row-note">
-          {notice.map((line) => (
+          {[...new Set([...row.notes, ...(notice ?? [])])].map((line) => (
             <span key={line}>{line}</span>
           ))}
         </span>

@@ -10,7 +10,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { storage } from "./storage";
 import type { AppliedTheme } from "@/foundation/ui/theme/appliedTheme";
-import { attachBlame, attachFind, attachQuickDiff, attachSaveKeys, attachSelection, type AttachContext, type EditorAttachment } from "./codeEditorParts";
+import { attachBlame, attachFind, attachKeyPlaces, attachQuickDiff, attachSaveKeys, attachSelection, type AttachContext, type EditorAttachment } from "./codeEditorParts";
 import { MonacoFindBar } from "./MonacoFindBar";
 import { SPLIT_MIN_WIDTH } from "@/foundation/ui/diff/DiffTable";
 import type { BlameLines } from "./filesGit";
@@ -20,7 +20,7 @@ import { editorModelUris } from "./editorModels";
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
 /** 作ったエディタへの付け足し（この順に付け、逆の順に外す） */
-const ATTACHMENTS: EditorAttachment[] = [attachSaveKeys, attachQuickDiff, attachBlame, attachSelection, attachFind];
+const ATTACHMENTS: EditorAttachment[] = [attachKeyPlaces, attachSaveKeys, attachQuickDiff, attachBlame, attachSelection, attachFind];
 
 /** アプリの地の色に合わせた VS Code の配色（Dark+ / Light+） */
 function applyTheme(theme: AppliedTheme) {

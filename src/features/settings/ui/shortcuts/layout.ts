@@ -111,6 +111,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
   common: [
     "document.save",
     "document.saveAll",
+    ...dirs("editor", ["outdent", "indent", "addCursorAbove", "addCursorBelow", "toggleComment", "find"]),
     ...dirs("menu", ["next", "previous", "openSubmenu", "closeSubmenu", "close"]),
     "popover.close",
     ...dirs("dialog", ["confirm", "suggest", "close"]),

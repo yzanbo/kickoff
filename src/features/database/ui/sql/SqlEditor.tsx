@@ -8,7 +8,7 @@ import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import type { MutableRefObject } from "react";
 import type { DbEngine } from "@shared/database/types";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { placesOf, useCommandKeys } from "@/foundation/ui/commands";
 import { baseExtensions } from "@/foundation/ui/kit/codemirror/baseExtensions";
 import { entryBinding } from "@/foundation/ui/kit/codemirror/entryBinding";
 import { useCodeMirror } from "@/foundation/ui/code/useCodeMirror";
@@ -77,7 +77,7 @@ export function SqlEditor({
     extensions: () => [
       // 補完の選び方のキーを、共通のキー（Enter の改行など）より先に
       keymap.of(completionKeymap),
-      baseExtensions({ findPlaceholder: "この SQL を検索" }),
+      baseExtensions({ findPlaceholder: "この SQL を検索", places: placesOf(databaseKeys.run) }),
       syntaxHighlighting(sqlHighlight),
       // 流すキーで流れる文の行の左に緑の線
       runTargetMark(engine),

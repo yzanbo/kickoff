@@ -1,5 +1,5 @@
 // ショートカットの一覧の計算: まとまりごとの行（効く場所・キーのチップ・既定から変えたか）と、名前・キーでの絞り込み。部品は ShortcutSettings
-import { currentKeysOf, defaultKeysOf, isChangeable, keyChipsOf, keyLabel, sameCombo, whereOf, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { currentKeysOf, defaultKeysOf, isChangeable, keyChipsOf, keyLabel, sameCombo, shadowNotesOf, whereOf, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { SHORTCUT_CATEGORIES, SHORTCUT_CATEGORY_LABELS, SHORTCUT_LAYOUT, type ShortcutCategory } from "./layout";
 
@@ -13,6 +13,8 @@ export interface ShortcutRow {
   changed: boolean;
   /** いまのキー（書いた順。なければ空 = 「なし」） */
   chips: KeyChip[];
+  /** いつも出す知らせ（エディタの中ではエディタの操作になるキー。shadowNotesOf） */
+  notes: readonly string[];
 }
 
 export interface ShortcutGroup {
@@ -24,10 +26,12 @@ export interface ShortcutGroup {
 /** 2 つのキーの並びが同じか（書いた順・大文字小文字だけの違いは同じ） */
 const sameKeyList = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => sameCombo(combo, b.at(i) ?? ""));
 
-export function rowOf(entry: KeyEntry, overrides: KeyOverrides, mac = IS_MAC): ShortcutRow {
+/** 一覧の 1 行（entries はキーの登録の一覧の全部。いつも出す知らせを、ほかの項目のキーから作る） */
+export function rowOf(entry: KeyEntry, overrides: KeyOverrides, mac = IS_MAC, entries: readonly KeyEntry[] = []): ShortcutRow {
   const keys = currentKeysOf(entry, overrides);
   const changeable = isChangeable(entry);
-  return { entry, where: whereOf(entry), changeable, changed: changeable && !sameKeyList(keys, defaultKeysOf(entry)), chips: keyChipsOf(entry, keys, mac) };
+  const changed = changeable && !sameKeyList(keys, defaultKeysOf(entry));
+  return { entry, where: whereOf(entry), changeable, changed, chips: keyChipsOf(entry, keys, mac), notes: shadowNotesOf(entry, entries, overrides, mac) };
 }
 
 /** 既定から変えている操作の数（変えられないキーは数えない） */
@@ -44,7 +48,7 @@ export function shortcutGroups(entries: readonly KeyEntry[], overrides: KeyOverr
     const label = SHORTCUT_CATEGORY_LABELS[category];
     const rows = SHORTCUT_LAYOUT[category].flatMap((id) => {
       const entry = byId.get(id);
-      return entry ? [rowOf(entry, overrides, mac)] : [];
+      return entry ? [rowOf(entry, overrides, mac, entries)] : [];
     });
     const ordered = [...rows.filter((row) => row.changeable), ...rows.filter((row) => !row.changeable)];
     const shown = ordered.filter((row) => match(row, label));

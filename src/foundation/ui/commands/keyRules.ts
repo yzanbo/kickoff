@@ -163,8 +163,8 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
       const first = everywhere(entry) !== everywhere(other) ? "（どこでも、その場所のキーより先に受ける操作）" : "";
       const whole = removed.length > hit.length ? `。付け替えると ${keysText(other, removed, mac)} をまとめて外します` : "";
       clashes.push({ entry: other, keys: removed, message: `${hitText} は「${other.title}」${first}で使っています${whole}` });
-    } else if (hit.some((k) => !(inList(own, k) && inList(defaultKeysOf(other), k)))) {
-      // 両方とも既定のキーどうし（Kickoff が決めた重なり）は知らせない
+    } else if (!shadows(other) && hit.some((k) => !(inList(own, k) && inList(defaultKeysOf(other), k)))) {
+      // 両方とも既定のキーどうし（Kickoff が決めた重なり）は知らせない。エディタだけが受けるキーは、一覧の行にいつも出す（shadowNotesOf）
       (everywhere(entry) ? localsFirst : replaced).push(other);
     }
   }
@@ -178,6 +178,19 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
   if (replaced.length > 0) notes.push(`${whereOf(entry)}では、${replaced.map(whoOf).join("・")}の代わりにこちらが動きます`);
   notes.push(...cautionsOf(entry, fresh, mac));
   return clashes.length > 0 ? { kind: "clash", clashes, notes } : { kind: "ok", notes };
+}
+
+/** その場所では、どこでも効くキーを動かさない項目か（エディタの ⌘[ など） */
+const shadows = (entry: KeyEntry): boolean => "shadowsEverywhere" in entry && entry.shadowsEverywhere === true;
+
+/** どこでも効く項目のいまのキーのうち、ある場所ではその場所の項目だけが動くキーの知らせ（エディタの中の ⌘[ は字下げ。一覧の行にいつも出す） */
+export function shadowNotesOf(entry: KeyEntry, entries: readonly KeyEntry[], overrides: KeyOverrides, mac = IS_MAC): string[] {
+  if (!isCommand(entry)) return [];
+  const keys = currentKeysOf(entry, overrides);
+  return entries.flatMap((other) => {
+    const hit = shadows(other) ? currentKeysOf(other, overrides).filter((k) => inList(keys, k)) : [];
+    return hit.length > 0 ? [`${keysText(entry, hit, mac)} は、${placesText(placesOf(other))}では「${other.title}」になります`] : [];
+  });
 }
 
 /** keys を外したあとのキーで足りるか（閉じる・やめる・決めるのキーは、全部は外せない） */

@@ -1,6 +1,6 @@
 // 編集の部品（CodeEditor）の補助: 作ったエディタへの付け足し（attach…）と、Git との違いの帯の飾り・選んでいる所の読み方
 import * as monaco from "./monacoEditor";
-import { subscribeKeyOverrides, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { placesOf, registerEditorPlaces, subscribeKeyOverrides, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { registerCodeEdit, registerCodeSelection, type CodeSelection } from "@/foundation/ui/code/codeSelection";
 import { quickDiff, type QuickDiffHunk } from "@/foundation/ui/diff/quickDiff";
 import { documentKeys } from "@/foundation/ui/kit/keys";
@@ -142,6 +142,12 @@ export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
     if (keyActions.get(ctx.host) === own) keyActions.delete(ctx.host);
   });
 };
+
+/** Kickoff がファイルのエディタに足したキー（保存・検索・置換・折り返し）の場所。ほかの Monaco の既定のキーより、どこでも効くキーを先にする（commands の editorPlaces.ts） */
+const EDITOR_KEY_PLACES = [...new Set([documentKeys.save, filesKeys.find, filesKeys.findReplace, filesKeys.toggleWrap].flatMap(placesOf))];
+
+/** 入れ物を、エディタの中のキーの振り分けに登録する（差分の両側も入れ物の中） */
+export const attachKeyPlaces: EditorAttachment = (_editor, _model, ctx) => disposable(registerEditorPlaces(ctx.host, EDITOR_KEY_PLACES));
 
 /** 選んでいる所の読み方と書き換え方を入れ物に登録する（選んだ行をチャットに足す・右クリックの切り取りと貼り付け。codeSelection.ts） */
 export const attachSelection: EditorAttachment = (editor, _model, ctx) => {
