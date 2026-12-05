@@ -20,6 +20,11 @@ if [ "$#" -eq 0 ]; then
   echo "使い方: ${TRASH_COMMAND} <パス>…" >&2
   exit 2
 fi
+# 置き場の上（Kickoff の保存先）は AI の砂場が中を見ることも止めるので、mkdir -p で上をたどらず、置き場とその中だけを作る
+if [ ! -d "$dir" ] && ! mkdir -- "$dir"; then
+  echo "${TRASH_COMMAND}: ゴミ箱の置き場を作れませんでした: $dir" >&2
+  exit 1
+fi
 status=0
 names_only=0
 for arg in "$@"; do
@@ -44,7 +49,7 @@ for arg in "$@"; do
     "$HOME"|"$dir"|"$dir"/*) echo "${TRASH_COMMAND}: $abs: これは入れられません" >&2; status=1; continue ;;
   esac
   id=$(uuidgen | tr 'A-Z' 'a-z')
-  mkdir -p "$dir/$id/item" || { status=1; continue; }
+  mkdir -- "$dir/$id" "$dir/$id/item" || { status=1; continue; }
   printf '%s' "$abs" > "$dir/$id/origin"
   printf '%s' "\${KICKOFF_CHAT_ID:-}" > "$dir/$id/chat"
   date -u +%Y-%m-%dT%H:%M:%SZ > "$dir/$id/at"
