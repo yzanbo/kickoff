@@ -3,7 +3,7 @@ import { AI_DB_QUERY_TOOL } from "@shared/database/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { lazyPart } from "@/foundation/ui/points";
-import { allViewContributions, projectViews } from "@/features/projects/ui";
+import { allViewContributions, toolViewContributions } from "@/features/projects/ui";
 import { chatSideAdds } from "@/features/chatPanel/ui";
 import { databaseChatSideAdd, databaseView } from "@/features/database/ui/client/projectViews";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
@@ -21,7 +21,7 @@ import { userViewAllViews } from "@/features/userView/ui";
 import { databaseKeys } from "./keys";
 
 export const contributes = [
-  projectViews.item(databaseView),
+  ...toolViewContributions(databaseView),
   chatSideAdds.item(databaseChatSideAdd),
   popoutKinds.item(databasePopout),
   // チャットの AI が DB に流した SQL: 開くと全文と「SQL のタブで開く」（結果の文も下に出す）。承認カードは SQL を全文 SQL の色で

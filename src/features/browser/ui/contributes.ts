@@ -8,7 +8,7 @@ import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { browserTabKind } from "./panel/tabKind";
 import { browserWindowSurface, toolPanelSurface } from "./panel/browserSurfaces";
 import { browserTarget } from "./openTargets";
-import { projectViews } from "@/features/projects/ui";
+import { toolViewContributions } from "@/features/projects/ui";
 import { browserView } from "./projectViews";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { browserPopout } from "./popoutKinds";
@@ -22,7 +22,7 @@ import { hardReloadOfFocused } from "./useBrowserKeys";
 export const contributes = [
   panelTabs.item(browserTabKind),
   userViewTabs.item(describeTab("browser", (t) => ({ kind: "browser", url: t.current ?? t.url, title: t.title }))),
-  panelSurfaces.item(toolPanelSurface), panelSurfaces.item(browserWindowSurface), openTargets.item(browserTarget), projectViews.item(browserView), popoutKinds.item(browserPopout), settingsSections.item(browserSection), appHosts.item(agentBrowserHost),
+  panelSurfaces.item(toolPanelSurface), panelSurfaces.item(browserWindowSurface), openTargets.item(browserTarget), ...toolViewContributions(browserView), popoutKinds.item(browserPopout), settingsSections.item(browserSection), appHosts.item(agentBrowserHost),
   ...keyItems(browserKeys),
   appMenuItems.item({ id: browserKeys.hardReload.id, place: "view", order: 20, run: () => void hardReloadOfFocused.run() }),
 ];

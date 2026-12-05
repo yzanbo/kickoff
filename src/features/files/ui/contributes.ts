@@ -6,7 +6,7 @@ import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { fileTarget } from "./openTargets";
 import { fileTabKind, projectFileTabKind } from "./fileTabKinds";
 import { fileSurface } from "./fileSurface";
-import { projectViews } from "@/features/projects/ui";
+import { toolViewContributions } from "@/features/projects/ui";
 import { filesView, searchView } from "./projectViews";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { filePopout } from "./popoutKinds";
@@ -26,8 +26,8 @@ export const contributes = [
   userViewTabs.item(describeTab("projectFile", (t) => editorView(t.projectId, t.path, null, t.line))),
   panelSurfaces.item(fileSurface),
   openTargets.item(fileTarget),
-  projectViews.item(filesView),
-  projectViews.item(searchView),
+  ...toolViewContributions(filesView),
+  ...toolViewContributions(searchView),
   popoutKinds.item(filePopout),
   codeSearchCommand,
   chatFileLinks.item(filesChatFileLinks),

@@ -2,6 +2,7 @@ import "./ToolBar.css";
 import "./ToolBarPlacement.css";
 import { AppWindow, GripHorizontal, GripVertical, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps, type MouseEvent } from "react";
+import { useCommandHandler } from "@/foundation/ui/commands";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -22,6 +23,7 @@ import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 import { toolBarFlow } from "./toolPanelLayoutModel";
+import { toolViewKeys } from "./toolViewKeys";
 
 /**
  * ツールバーの並べ替えの全体のまとまり（ツールパネルに置ける画面。共通でも絞らない）と、ツールバーのまとまり（そこからこのプロジェクトで出せる画面だけ）、
@@ -120,7 +122,8 @@ function BadgedToolBarTab({ def, projectId, worktree, ...rest }: Omit<ToolBarTab
  * inWindow: ツールパネルの別ウィンドウの中のツールバー（切り替えるだけで、閉じない）
  */
 export function ToolBar({ projectId, position, open, held = false, inWindow = false }: { projectId: number; position: ToolPanelPosition; open: boolean; held?: boolean; inWindow?: boolean }) {
-  const groups = useToolBarGroups(useIsCommonProject(projectId));
+  const common = useIsCommonProject(projectId);
+  const groups = useToolBarGroups(common);
   const flow = toolBarFlow(position);
   const orientation = flow === "y" ? "vertical" : "horizontal";
   const order = useToolBarOrder(flow, groups.toolBar, groups.all);
@@ -143,6 +146,11 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
     if (closesOnRepeat && open && view === next) return setPanelOpen(panelKey("side", projectId), false);
     showToolView(projectId, next, { toWindow: opensWindow });
   };
+  // ツールパネルで「〜」を開く・閉じるキー（toolViewKeys.ts）は、ボタンを押したのと同じ（このプロジェクトで出せない画面は受けない）
+  useCommandHandler(toolViewKeys, (next: ToolView) => {
+    if (!availableProjectViews("toolPanel", common).some((v) => v.id === next)) return false;
+    pick(next);
+  });
   // ブラウザのタブはツールパネルの欄（side）に 1 つしか置けないので、画面だけのウィンドウは作らず、いま見ているタブをブラウザの別ウィンドウへ移す
   // （タブの右クリックの「別ウィンドウで開く」と同じ）。欄を別ウィンドウへ移している間は、このウィンドウの欄の状態が古いので移さない
   const sideKey = panelKey("side", projectId);

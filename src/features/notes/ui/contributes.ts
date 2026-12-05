@@ -8,7 +8,7 @@ import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { noteFromVisualTarget, noteTarget } from "./openTargets";
 import { noteTabKind } from "./noteTabKind";
 import { noteSurface } from "./noteSurface";
-import { allViewContributions, newProjectNoteField, projectTrashChoices, projectViews } from "@/features/projects/ui";
+import { allViewContributions, newProjectNoteField, projectTrashChoices, toolViewContributions } from "@/features/projects/ui";
 import { aiHiddenProjectTrashChoice } from "./projectTrashChoice";
 import { chatSideAdds } from "@/features/chatPanel/ui";
 import { notesChatSideAdd, notesView } from "./projectViews";
@@ -37,7 +37,7 @@ export const contributes = [
   panelSurfaces.item(noteSurface),
   openTargets.item(noteTarget),
   openTargets.item(noteFromVisualTarget),
-  projectViews.item(notesView),
+  ...toolViewContributions(notesView),
   chatSideAdds.item(notesChatSideAdd),
   // 発言の右クリックの「ノート」の項目と、会話の文を選んだときの「ノート ▾」
   messageActions.item({ kind: "menu", id: "notes.menu", order: 10, Items: lazyPart<MessageMenuContext>(() => import("@/features/notes/ui/links/NoteMenuItems").then((m) => ({ default: m.NoteMenuItems }))) }),

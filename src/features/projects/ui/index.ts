@@ -3,6 +3,7 @@ import { storage } from "./storage";
 
 export { openToolView } from "./toolPanel/toolViewOpenRequests";
 export { shownToolView } from "./toolPanel/toolView";
+export { toolViewContributions } from "./toolPanel/toolViewKeys";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";
 export { reorderableIds } from "./projectOrder";
 export { ProjectPickFlyout } from "./ProjectPickFlyout";

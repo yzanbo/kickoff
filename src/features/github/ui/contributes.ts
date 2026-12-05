@@ -6,7 +6,7 @@ import { messageActions, type MessageMenuContext } from "@/features/conversation
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { lazyPart } from "@/foundation/ui/points";
 import { ciRunTarget, githubItemTarget } from "./openTargets";
-import { allViewContributions, projectViews } from "@/features/projects/ui";
+import { allViewContributions, toolViewContributions } from "@/features/projects/ui";
 import { ciView, githubView } from "./projectViews";
 import { allGitHubView } from "./allGitHub/allGitHubView";
 import { settingsSections } from "@/features/settings/ui";
@@ -29,8 +29,8 @@ export const contributes = [
   appHosts.item(projectDraftCleanup("github.draftCleanup", [storage.settings.commentDraft, storage.settings.newIssueTitle, storage.settings.newIssueBody])),
   openTargets.item(githubItemTarget),
   openTargets.item(ciRunTarget),
-  projectViews.item(githubView),
-  projectViews.item(ciView),
+  ...toolViewContributions(githubView),
+  ...toolViewContributions(ciView),
   // 左のサイドバーの「全 GitHub」（真ん中の画面・URL #/github・⌘K の「全 GitHub を開く」）
   ...allViewContributions(allGitHubView),
   // プロジェクトの設定の「GitHub」の節

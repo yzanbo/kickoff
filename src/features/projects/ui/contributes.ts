@@ -6,7 +6,7 @@ import { panelTabs } from "@/features/panel/ui";
 import { settingsItems, settingsSections } from "@/features/settings/ui";
 import { projectViewTabKind } from "./chatSideView";
 import { projectViewTarget } from "./openTargets";
-import { projectViews } from "./projectViews";
+import { toolViewContributions } from "./toolPanel/toolViewKeys";
 import { basicSection, deleteSection, referencesSection } from "./settings/settingsSections";
 import { projectTrashKind, trashedProjectsItem, trashView } from "./trashView";
 import { trashKinds } from "@/features/trash/ui";
@@ -22,7 +22,7 @@ import { projectsKeys } from "./keys";
 
 export const contributes = [
   openTargets.item(projectViewTarget),
-  projectViews.item(trashView),
+  ...toolViewContributions(trashView),
   trashKinds.item(projectTrashKind),
   settingsItems.item(trashedProjectsItem),
   panelTabs.item(projectViewTabKind),
