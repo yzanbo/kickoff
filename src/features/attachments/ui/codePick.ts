@@ -1,4 +1,4 @@
-// 右の欄・別ウィンドウのコードの行（差分・ファイルの中身）で選んだ所を、パスと行番号付きの引用にする（選んだときのボタン SelectionAttach と右クリック useCodeQuoteMenu が読む）
+// 右の欄・別ウィンドウのコードの行（差分・ファイルの中身）で選んだ所を、パスと行番号付きの引用にする（選んだときのボタン SelectionAttach と右クリック useCodeMenu が読む）
 import { quoteCode } from "@/features/chat/ui";
 import { focusedCodeSelection } from "@/foundation/ui/code/codeSelection";
 import { DIFF_ROW_ATTRS, diffCellOf } from "@/foundation/ui/diff/diffModel";

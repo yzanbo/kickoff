@@ -4,7 +4,7 @@ import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { HandOffItems, pickedInCode, type PickedCode } from "@/features/attachments/ui";
 import { useMainChat } from "@/features/chat/ui";
-import { codeEditOf, codeSelectionOf } from "@/foundation/ui/code/codeSelection";
+import { codeEditOf, codeSelectionOf, type ReplaceSelection } from "@/foundation/ui/code/codeSelection";
 
 /**
  * 開いたときの様子: 選んだ行の引用（なければ空）・ファイルのフルパス・コピーする文・選んだ行のコードと行（パスを含めてコピー。行を選んでいなければ null）・
@@ -15,7 +15,7 @@ interface CodeMenuSource {
   path: string;
   copy: string;
   code: PickedCode["code"] | null;
-  replace: ((text: string) => void) | null;
+  replace: ReplaceSelection | null;
 }
 
 /**
@@ -25,7 +25,7 @@ interface CodeMenuSource {
  * 右の欄・別ウィンドウなら、このチャット・子チャットと「パスをこのチャットに追加」= dir からのフルパスも）と「クリップボード」の組
  * （ClipboardItems: 切り取り・コピー・パスを含めてコピー（行を選んでいれば `パス:12-14` と行のコード）・パスをコピー・貼り付け。切り取り・貼り付けは編集の部品だけ）
  */
-export function useCodeQuoteMenu({ projectId, dir }: { projectId: number; dir: string | undefined }): {
+export function useCodeMenu({ projectId, dir }: { projectId: number; dir: string | undefined }): {
   onContextMenu: (e: MouseEvent<HTMLElement>) => void;
   element: ReactNode;
 } {
@@ -34,6 +34,7 @@ export function useCodeQuoteMenu({ projectId, dir }: { projectId: number; dir: s
   const menu = useContextMenu<CodeMenuSource>();
   const shown = menu.menu;
   const handOff = shown !== null && (mainChat !== null || shown.value.quote !== "");
+  const replace = shown?.value.replace ?? null;
   return {
     onContextMenu: (e) => {
       // 見出しなど、自分のメニューを出す所は任せる
@@ -59,8 +60,8 @@ export function useCodeQuoteMenu({ projectId, dir }: { projectId: number; dir: s
           selection={shown.value.code?.text ?? shown.value.copy}
           path={shown.value.path}
           lines={shown.value.code?.lines ?? null}
-          onCut={shown.value.replace ? () => shown.value.replace?.("") : undefined}
-          onPaste={shown.value.replace ?? undefined}
+          onCut={replace ? () => replace("") : undefined}
+          onPaste={replace ?? undefined}
         />
       </PopupMenu>
     ),

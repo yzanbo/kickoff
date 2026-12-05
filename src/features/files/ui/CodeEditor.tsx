@@ -125,7 +125,7 @@ export default function CodeEditor({
       fontSize: 12,
       scrollBeyondLastLine: false,
       fixedOverflowWidgets: true,
-      // 右クリックは Monaco のメニューを出さず、FileView の Kickoff のメニュー（useCodeQuoteMenu）にそろえる
+      // 右クリックは Monaco のメニューを出さず、FileView の Kickoff のメニュー（useCodeMenu）にそろえる
       // （切ると Monaco は右クリックした所へカーソルを動かすだけになる。貼り付けはそこに入る）
       contextmenu: false,
       wordWrap: wrap ? ("on" as const) : ("off" as const),
@@ -241,7 +241,7 @@ export default function CodeEditor({
     editorRef.current?.setPosition({ lineNumber: line, column: 1 });
   }, [line]);
 
-  // data-quote-path: 右クリックのメニュー（useCodeQuoteMenu）と、右の欄・別ウィンドウで選んだ行をチャットに足すとき（SideSelectionAttach）に読む
+  // data-quote-path: 右クリックのメニュー（useCodeMenu）と、右の欄・別ウィンドウで選んだ行をチャットに足すとき（SideSelectionAttach）に読む
   // monaco-component: Monaco は右クリックのメニューをこの入れ物の下の shadow DOM に描き、テーマの色の変数は
   // .monaco-editor・.monaco-component にだけ置く。入れ物に付けないと、メニューの背景・枠・間隔の変数が届かず崩れる
   return (

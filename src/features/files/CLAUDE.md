@@ -22,6 +22,6 @@
 - 保存・未保存の印は `useDocument`（409 は conflict の帯）。タブの「●」は未保存の登録簿で引く（モジュールの変数に持たない）。
 - Monaco のモデルの住所は部品ごと（同じ住所を 2 つ作ると画面ごと落ちる）。作り直さず `updateOptions`。版を上げたら `monacoEditor.ts` の頭のとおり入口を作り直す。
 - Monaco の選択はページの選択にならない: チャットに足す選択は `registerCodeSelection` から読む。
-- 右クリックは Monaco のメニューを切り `useCodeQuoteMenu` にそろえる。`.code-editor` の `monaco-component` は外さない（入れ物の下の shadow DOM へ色の変数を届ける）。
+- 右クリックは Monaco のメニューを切り `useCodeMenu` にそろえる。`.code-editor` の `monaco-component` は外さない（入れ物の下の shadow DOM へ色の変数を届ける）。
 - チップの開く関数は同じものにして Markdown を描き直させない。remark の差し込みは一覧を受け取らず、開けるかはリンクの部品が `createFileLookup` から読む。
 - テスト: `core/routes.test.ts`・`ui/**/*.test.ts`。

@@ -112,7 +112,7 @@ export const attachSelection: EditorAttachment = (editor, _model, ctx) => {
 /** 選んでいる所（複数のカーソルならそれぞれ）を text に置き換え、元に戻すで 1 回に戻せるようにする。メニューを閉じたあとも打ち続けられるようピントを戻す */
 function replaceSelections(editor: monaco.editor.IStandaloneCodeEditor, text: string) {
   const selections = editor.getSelections();
-  if (!selections || editor.getOption(monaco.editor.EditorOption.readOnly)) return;
+  if (!selections) return;
   editor.pushUndoStop();
   editor.executeEdits("contextMenu", selections.map((range) => ({ range, text, forceMoveMarkers: true })));
   editor.pushUndoStop();
