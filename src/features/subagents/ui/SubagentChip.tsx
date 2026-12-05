@@ -65,7 +65,7 @@ export function SubagentChip({ entries, chat, busy, models }: { entries: Subagen
   const awaiting = count((st) => st.detail === "awaiting");
   const undelivered = count((st) => st.detail === "undelivered");
 
-  // アーカイブ・戻すは、どこから押しても必ず確かめる（チャットのアーカイブと同じ）
+  // アーカイブ・戻すは、どこから押しても必ず確かめる
   const archive = async (keys: string[]) => {
     const ok = await confirm({
       title: keys.length === 1 ? "このサブエージェントをアーカイブしますか？" : `完了した ${keys.length} 件のサブエージェントをアーカイブしますか？`,

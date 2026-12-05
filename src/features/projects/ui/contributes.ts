@@ -15,7 +15,6 @@ import { commands } from "@/foundation/ui/commands";
 import { toolPanelToggles } from "./toolPanel/useToolPanel";
 import { paletteSources } from "@/features/palette/ui";
 import { projectPaletteSource } from "./paletteSources";
-import { projectsDisplayItems } from "./page/displaySettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { projectsHosts } from "./appHosts";
 import { toolViewHosts } from "./toolPanel/toolViewOpenRequests";
@@ -40,8 +39,6 @@ export const contributes = [
     evenIfHandled: true,
     run: () => toolPanelToggles.run(),
   }),
-  // 設定の「表示」の欄
-  ...projectsDisplayItems.map((i) => settingsItems.item(i)),
   // アプリのダイアログ（新しいプロジェクト・プロジェクトがないときの案内）
   ...projectsHosts.map((h) => appHosts.item(h)),
   // ツールパネルで開く頼みの受け手（ほかのウィンドウから）

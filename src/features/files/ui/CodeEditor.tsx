@@ -58,8 +58,6 @@ interface Props {
   goToDiffRef?: React.RefObject<((target: "next" | "previous") => void) | null>;
   /** Git との違いの帯の元の中身（ステージした中身。なければコミットの中身）。null なら帯を出さない（未追跡・Git の外・読めない。original があるときも出さない） */
   quickDiffBase?: string | null;
-  /** Monaco の右クリックのメニューを出すか（右の欄・別ウィンドウでは、チャットに足すメニュー useCodeQuoteMenu に任せる） */
-  nativeContextMenu?: boolean;
   /** 開いたらピントを置く（差分の「編集」から来たとき。ふだんはチャット欄などのピントを奪わない） */
   autoFocus?: boolean;
   /** 行ごとの変更の記録（いまの行の右に、いつ誰が変えたかを出す。null なら出さない） */
@@ -87,7 +85,6 @@ export default function CodeEditor({
   layout = "unified",
   goToDiffRef,
   quickDiffBase = null,
-  nativeContextMenu = true,
   autoFocus = false,
   blame = null,
 }: Props) {
@@ -128,7 +125,9 @@ export default function CodeEditor({
       fontSize: 12,
       scrollBeyondLastLine: false,
       fixedOverflowWidgets: true,
-      contextmenu: nativeContextMenu,
+      // 右クリックは Monaco のメニューを出さず、FileView の Kickoff のメニュー（useCodeMenu）にそろえる
+      // （切ると Monaco は右クリックした所へカーソルを動かすだけになる。貼り付けはそこに入る）
+      contextmenu: false,
       wordWrap: wrap ? ("on" as const) : ("off" as const),
     };
     // 差分の編集: 元の中身は同じ言語で色付けし、読むだけにする
@@ -203,10 +202,6 @@ export default function CodeEditor({
     diffRef.current?.updateOptions({ renderSideBySide: layout === "split" });
   }, [layout]);
 
-  useEffect(() => {
-    editorRef.current?.updateOptions({ contextmenu: nativeContextMenu });
-  }, [nativeContextMenu]);
-
   // 折り返しを切り替えたら、作り直さずに変える（差分の編集では左右とも）
   useEffect(() => {
     const wordWrap = wrap ? "on" : "off";
@@ -246,10 +241,12 @@ export default function CodeEditor({
     editorRef.current?.setPosition({ lineNumber: line, column: 1 });
   }, [line]);
 
-  // data-quote-path: 右の欄・別ウィンドウで選んだ行をチャットに足すとき（useCodeQuoteMenu・SideSelectionAttach）に読む
+  // data-quote-path: 右クリックのメニュー（useCodeMenu）と、右の欄・別ウィンドウで選んだ行をチャットに足すとき（SideSelectionAttach）に読む
+  // monaco-component: Monaco は右クリックのメニューをこの入れ物の下の shadow DOM に描き、テーマの色の変数は
+  // .monaco-editor・.monaco-component にだけ置く。入れ物に付けないと、メニューの背景・枠・間隔の変数が届かず崩れる
   return (
     <>
-      <div ref={hostRef} className="code-editor" data-quote-path={path} />
+      <div ref={hostRef} className="code-editor monaco-component" data-quote-path={path} />
       {findEditor && <MonacoFindBar editor={findEditor.editor} host={findEditor.host} />}
     </>
   );

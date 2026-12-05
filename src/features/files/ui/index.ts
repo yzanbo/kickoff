@@ -14,7 +14,7 @@ export type { BlameLines, ChangeMark, ChangeMarks, FileChange, FilesChangesPaneP
 export type { Selection } from "./tabSelection";
 export { FileTree, siblingNameError, type TreeMulti } from "./FileTree";
 export type { FileRename } from "./useFileOps";
-export { useCodeQuoteMenu } from "./useCodeQuoteMenu";
+export { useCodeMenu } from "./useCodeMenu";
 /** パスの右クリックの項目（外のアプリ・パスのコピー。git の履歴のコミットのファイルも使う） */
 export { PathMenuItems } from "./PathMenuItems";
 /** 読むだけのファイルの中身の表（git の履歴の「ファイル全体」も使う） */

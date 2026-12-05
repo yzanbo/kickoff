@@ -166,8 +166,6 @@ function useIconMenu(project: Project | undefined) {
     shown,
     open: (e: MouseEvent) => {
       if (!project) return;
-      // 見出しの行の右クリック（行の出し方）と重ねて開かない
-      e.stopPropagation();
       menu.open(e);
     },
     element: project && (

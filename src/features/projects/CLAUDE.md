@@ -24,6 +24,6 @@
 - もうないプロジェクト（`missing`）は中身を出さない。
 - プロジェクトの画面は `projectViews` に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
 - 中央はボード・チャットだけ（`ProjectViewSwitch`）。ほかは `openToolView` でツールパネルへ（別ウィンドウか `sideButtonAction` が window ならそこ）。並び `useToolBarOrder.ts`・置く辺 `toolPanelPosition`（全体で 1 つ）・出す辺 `toolPanelLayoutModel.ts`。
-- 見出しの行は隠せない（切り替えがある）。「寄せたときだけ表示」はドラッグ領域にしない。
+- 見出しの行はいつも出す（切り替えがある）。隠す・寄せたときだけ出す出し方は持たない。
 - 「全」の画面は `allViewContributions` で登録（⌘K・離れる前の確かめも）、`AllViewHost` で描く。
 - テスト: `core/*.test.ts`（API は `routes.*`）・`ui/**/*.test.ts`。

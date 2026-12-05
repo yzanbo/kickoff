@@ -13,7 +13,6 @@ import { AppFooter } from "@/app/renderer/shell/footer/AppFooter";
 import { BottomPanel } from "@/features/terminal/ui/bottom/BottomPanel";
 import { useBottomPanel } from "@/features/terminal/ui/bottom/useBottomPanel";
 import { terminalTargets } from "@/features/terminal/ui/bottom/terminalTargets";
-import { useProjectHeaderMode } from "@/features/projects/ui/page/headerMode";
 import { ToolPanel } from "@/features/projects/ui/toolPanel/ToolPanel";
 import { useToolPanel } from "@/features/projects/ui/toolPanel/useToolPanel";
 import { ToolBar } from "@/features/projects/ui/toolPanel/ToolBar";
@@ -64,8 +63,7 @@ export function App() {
     if (bottomPanel.open && bottomPanel.maximized) bottomPanel.toggleMaximized();
   });
   useCommandHandler(historySteps, navigation.step);
-  // プロジェクトの画面（チャット・新しいチャットもその中に出す）では、右上のレイアウトの開閉を見出しの行の出し方に合わせる
-  const [projectHeaderMode] = useProjectHeaderMode();
+  // チャット・新しいチャットもプロジェクトの画面の中に出す
   const showsProjectPage = route.name === "project" || route.name === "chat" || route.name === "newChat";
 
   return (
@@ -135,7 +133,6 @@ export function App() {
           sidebar={{ open: sidebar.open, onToggle: sidebar.toggle }}
           bottom={bottomPanel.available ? { open: bottomPanel.open, onToggle: bottomPanel.toggle } : undefined}
           toolPanel={toolPanelSide ? { open: toolPanel.open, inWindow: toolPanel.inWindow, shown: toolPanelSide, onToggle: toolPanel.toggle } : undefined}
-          reveal={showsProjectPage ? projectHeaderMode : "show"}
         />
         <AppHosts window="main" from={BEFORE_TOGGLES} />
         </MaximizedHeader>

@@ -43,14 +43,13 @@ export function WindowHeaderContent({ children }: { children: ReactNode }) {
 
 /**
  * 共通ヘッダーへ移せる画面の見出し: 中身（children）を WindowHeaderContent で移し、移している間は空になった入れ物に hoisted を付ける
- * （隠して見出しの分を空けないため。隠すのは持ち主の CSS）。after は移さずに入れ物に残すもの
+ * （隠して見出しの分を空けないため。隠すのは持ち主の CSS）
  */
-export function HoistableHeader({ className, after, children }: { className: string; after?: ReactNode; children: ReactNode }) {
+export function HoistableHeader({ className, children }: { className: string; children: ReactNode }) {
   const hoisted = useHoistHost() !== null;
   return (
     <header className={cx(className, hoisted && "hoisted")}>
       <WindowHeaderContent>{children}</WindowHeaderContent>
-      {after}
     </header>
   );
 }
