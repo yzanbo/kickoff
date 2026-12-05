@@ -1,6 +1,7 @@
 import "./ServiceUsageDetails.css";
-import { providerCan, providerShortName } from "@shared/ai/providers";
-import { usageErrorOf, type ProviderUsage } from "@shared/ai/usage";
+import { providerCan } from "@shared/ai/providers";
+import type { ProviderStatus } from "@shared/ai/types";
+import type { ProviderUsage } from "@shared/ai/usage";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { formatClock } from "@/foundation/ui/lib/time";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -9,6 +10,8 @@ import { PLANNED_BADGE } from "@/features/ai/ui/provider/plannedProviders";
 import { idleTextOf, planLabel } from "./usage";
 import { UsageFetchedNote } from "./UsageFetchedNote";
 import { UsageMeter } from "./UsageMeter";
+import { servicePanelView } from "./servicePanelModel";
+import { openConnectionFor } from "@/features/ai/ui/connectionFocus";
 
 interface Props {
   service: ProviderUsage;
@@ -16,13 +19,13 @@ interface Props {
   variant?: "popover" | "panel";
   /** 取り直しの失敗（popover だけ。更新に失敗しても直前の枠は残す） */
   error?: string;
-  /** Kickoff のチャットで使うのは今後の対応予定の AI（panel だけ） */
-  planned?: boolean;
+  /** その AI の CLI の状態・ログインの仕方・対応予定か（panel だけ。まだ届いていなければ省く） */
+  status?: ProviderStatus;
 }
 
 /** サービスごとの使用状況（枠・アカウント・補足と、取得できない理由。取り直しに失敗しても直前の枠は残す） */
-export function ServiceUsageDetails({ service, variant = "popover", error, planned = false }: Props) {
-  return variant === "panel" ? <ServicePanel service={service} planned={planned} /> : <ServicePopover service={service} error={error} />;
+export function ServiceUsageDetails({ service, variant = "popover", error, status }: Props) {
+  return variant === "panel" ? <ServicePanel service={service} status={status} /> : <ServicePopover service={service} error={error} />;
 }
 
 /** 下の帯の詳細の中身（プランの枠でない AI。プランの使用枠の AI は PlanUsageDetails） */
@@ -45,23 +48,11 @@ function ServicePopover({ service, error }: { service: ProviderUsage; error?: st
   );
 }
 
-/**
- * 設定の「使用状況」に出す様子。プランの使用枠の AI（Claude・Codex・Gemini）は下の帯と同じ値を出し、
- * 取れなければ理由（その AI が返した見られない理由。なければ決まりの文）を、最新の取得に失敗したら直前の値に理由を添える
- */
-function panelView(u: ProviderUsage): Pick<ProviderUsage, "status" | "plan" | "account" | "windows" | "notes" | "message"> {
-  if (!providerCan(u.provider, "plan_usage")) return u;
-  const error = usageErrorOf(u);
-  if (u.status !== "ok") {
-    const message = error ?? u.message ?? `${providerShortName(u.provider)} のプランの使用枠を取得できませんでした（API キーで使っている場合は枠がありません）`;
-    return { status: error ? "error" : "unavailable", plan: error ? u.plan : null, account: null, windows: [], notes: [], message };
-  }
-  return { status: "ok", plan: u.plan, account: u.account, windows: u.windows, notes: u.notes, ...(error ? { message: `最新の取得に失敗: ${error}` } : {}) };
-}
-
 /** 設定の「使用状況」の 1 つのサービス: 名前・プラン・アカウントと、枠のメーター（見られなければ理由） */
-function ServicePanel({ service, planned }: { service: ProviderUsage; planned: boolean }) {
-  const s = panelView(service);
+function ServicePanel({ service, status }: { service: ProviderUsage; status: ProviderStatus | undefined }) {
+  const s = servicePanelView(service, status);
+  // Kickoff のチャットで使うのは今後の対応予定の AI
+  const planned = status?.implemented === false;
   // 数値のない枠の説明は、プランの使用枠の AI だけ（まだ始まっていない・今のプランにない）
   const plan = providerCan(service.provider, "plan_usage");
   const label = PROVIDER_LABELS[service.provider];
@@ -86,7 +77,16 @@ function ServicePanel({ service, planned }: { service: ProviderUsage; planned: b
       )}
       {planned && <p className="muted small">Kickoff のチャットで {label} を使えるようにするのは、今後の対応予定です。</p>}
       {s.notes.length > 0 && <p className="muted small">{s.notes.join(" ・ ")}</p>}
-      {s.message && (s.status === "error" ? <ErrorText message={s.message} /> : <p className="muted small">{s.message}</p>)}
+      {s.message && (s.status === "error" ? <ErrorText message={s.message} /> : (
+        <p className="muted small usage-service-reason">
+          {s.message}
+          {s.connect && (
+            <button type="button" className="btn" data-size="sm" onClick={() => openConnectionFor(service.provider)}>
+              接続を開く
+            </button>
+          )}
+        </p>
+      ))}
     </div>
   );
 }

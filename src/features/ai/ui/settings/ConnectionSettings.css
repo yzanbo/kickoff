@@ -1,0 +1,20 @@
+/* ==== 設定の「接続」（ConnectionSettings） ==== */
+@layer feature {
+  /* 使用状況の「接続を開く」から来たときに、その AI のカードを一瞬光らせる（入力欄に文を入れたときの光り方と同じ緑） */
+
+  .connection-card-focus {
+    animation: connection-card-focus 1.6s ease-out;
+  }
+
+  @keyframes connection-card-focus {
+    0%,
+    45% {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-bright) 35%, transparent);
+    }
+
+    100% {
+      box-shadow: 0 0 0 3px transparent;
+    }
+  }
+}

@@ -1,3 +1,6 @@
+import "./ConnectionSettings.css";
+import { useEffect, useState } from "react";
+import type { ProviderId } from "@shared/settings/types";
 import { githubStore, providersStore, useGitHubStatus, useProviders } from "@/features/ai/ui/stores/providers";
 import { settingsItemsOf } from "@/features/settings/ui";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -8,6 +11,10 @@ import { ProviderAuthSettings } from "./ProviderAuthSettings";
 import { canBrowserLogin, ProviderLoginButton } from "./ProviderLoginButton";
 import { ProviderVersion } from "./ProviderVersion";
 import { emitConnectionRecheck } from "./connectionRecheck";
+import { clearConnectionFocus, pendingConnectionFocus } from "@/features/ai/ui/connectionFocus";
+
+/** 「接続」の AI のカードの id（使用状況の「接続を開く」でスクロールして見せる） */
+const cardId = (provider: ProviderId) => `connection-provider-${provider}`;
 
 /**
  * 設定: Kickoff サーバーのカード（devices が settingsItems の「connection」に足す）と、AI エージェントと GitHub の CLI のログイン状態。
@@ -18,6 +25,7 @@ export function ConnectionSettings() {
   const providers = useProviders();
   const github = useGitHubStatus();
   const planned = usePlannedProviders();
+  const focus = useConnectionFocus(providers.data !== undefined);
   return (
     <section className="section">
       <div className="section-head">
@@ -45,6 +53,8 @@ export function ConnectionSettings() {
           providers.data?.map((p) => (
             <StatusCard
               key={p.id}
+              id={cardId(p.id)}
+              className={focus === p.id ? "connection-card-focus" : undefined}
               title={p.label}
               ok={p.implemented ? p.logged_in : null}
               badge={p.implemented ? undefined : PLANNED_BADGE}
@@ -65,4 +75,18 @@ export function ConnectionSettings() {
       <ErrorText message={providers.error} />
     </section>
   );
+}
+
+/**
+ * 開いたときに見せる AI（使用状況の「接続を開く」から来たとき）。カードが描かれたら（AI の一覧が届いたら）一度だけスクロールして見せ、
+ * 目立たせるクラスは開いている間つけたまま（動きは 1 回で終わる）
+ */
+function useConnectionFocus(cardsShown: boolean): ProviderId | null {
+  const [focus] = useState(pendingConnectionFocus);
+  useEffect(() => {
+    if (!focus || !cardsShown) return;
+    clearConnectionFocus();
+    document.getElementById(cardId(focus))?.scrollIntoView({ block: "center" });
+  }, [focus, cardsShown]);
+  return focus;
 }

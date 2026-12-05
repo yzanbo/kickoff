@@ -8,7 +8,7 @@
 - チャットが中心: プロジェクトに作業場所・グループ・状態で分けたチャットを並べ AI と並行して進める。作業中・回答待ちがすぐ分かり、チャット・作業場所・差分・PR が 1 か所でつながる。
 - 関門（確定のボタンで次へ進む）は設けない。AI の役割と権限はどのチャットも同じで、承認の仕方は権限モードで選ぶ。
 - 要件などの文書・デプロイの手順はリポジトリ（`docs/` など）に置き、Kickoff の DB に持たない。
-- AI はチャットごとに選ぶ（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）。既定は各 CLI のログイン（サブスク）で、API キーも選べる。
+- AI はチャットごとに選ぶ（Claude Code・Codex・Gemini・GitHub Copilot・Cursor）。既定は各 CLI のログイン（サブスク）で、API キーも選べる。
 - 外出中はスマホで承認・質問に答え、進み具合を見て次の指示を出す。
 
 ## PRJ プロジェクト
@@ -852,7 +852,7 @@
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 表示中のチャットの AI の使用状況（取りやめ: SET-026） | ai | M |
-| SET-017 | Claude・Codex・Copilot・Gemini の使用枠を公式の CLI・SDK から取る（Cursor は確認先を出す） | ai | T:ai/routes.usage |
+| SET-017 | 公式の CLI・SDK で使用枠を取り、取れない理由と「接続を開く」を出す | ai | T:ai/routes.usage,servicePanelModel |
 | SET-026 | 下の帯に取れた使用枠を並べ押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し動き始めたらチャットに知らせる | ai | M |
 | SET-036 | プランの枠を 1 分ごとと作業の終わりに読む（見られない AI は読まず・失敗で間を延ばす） | ai | T:usage/monitor |

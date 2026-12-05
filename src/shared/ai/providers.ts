@@ -105,19 +105,6 @@ export const PROVIDERS = {
     loginNotice: null,
     mcpToolTimeoutMs: null,
   },
-  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null },
-  cursor: {
-    label: PROVIDER_LABELS.cursor,
-    short: null,
-    cli: "agent",
-    hue: 210,
-    mark: "letter",
-    installHint: "Cursor の CLI（agent）が見つかりません（curl https://cursor.com/install -fsS | bash）",
-    capabilities: ["ask", "plan_approval"],
-    reachability: ANTHROPIC_API,
-    loginNotice: null,
-    mcpToolTimeoutMs: null,
-  },
   gemini: {
     label: PROVIDER_LABELS.gemini,
     short: null,
@@ -134,6 +121,19 @@ export const PROVIDERS = {
     },
     // agy は MCP のツールを 3 分で切る（"timed out after 3m0s"。agy 1.5.24 で確かめた）
     mcpToolTimeoutMs: 180_000,
+  },
+  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null },
+  cursor: {
+    label: PROVIDER_LABELS.cursor,
+    short: null,
+    cli: "agent",
+    hue: 210,
+    mark: "letter",
+    installHint: "Cursor の CLI（agent）が見つかりません（curl https://cursor.com/install -fsS | bash）",
+    capabilities: ["ask", "plan_approval"],
+    reachability: ANTHROPIC_API,
+    loginNotice: null,
+    mcpToolTimeoutMs: null,
   },
 } as const satisfies Record<ProviderId, ProviderInfo>;
 

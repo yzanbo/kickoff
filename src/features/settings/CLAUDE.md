@@ -1,6 +1,6 @@
 # 設定の画面（`features/settings`）
 
-アプリの設定のダイアログ `SettingsDialog`（節の id で開く。部品からは `openSettings(section)`）と、設定の値の宣言の束ね。受け入れの一覧: `docs/features.md` の `SET-`。
+アプリの設定のダイアログ `SettingsDialog`（節の id で開く。部品からは `openSettings(section)`。開いていれば、頼むたびにその節へ切り替える）と、設定の値の宣言の束ね。受け入れの一覧: `docs/features.md` の `SET-`。
 
 ## 地図
 - `ui/points.ts`: 拡張点 `settingsSections`・`settingsItems`（`scope: "app"` はアプリの設定、`project` はプロジェクトの編集 `ProjectEditDialog`。共通の設定に出す節は `common: true` を付け、並べるのは `projectSettingsSections`。印の絞り込み `shownInCommon` は projects の画面の表も使う）。節の外の決まった場所は `SETTINGS_SLOTS`（ダイアログの上の帯・⚙ の印。updates が使う）

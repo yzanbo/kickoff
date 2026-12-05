@@ -33,6 +33,15 @@
     white-space: nowrap;
   }
 
+  /* 枠が取れない理由の 1 行と、その後ろの「接続を開く」 */
+
+  .usage-service-reason {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
   .usage-service .card-grid {
     margin: 10px 0 6px;
   }

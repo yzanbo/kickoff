@@ -29,9 +29,9 @@ export function createProviders(authFor?: (id: ProviderId) => Promise<ProviderAu
   return {
     claude: new ClaudeProvider(),
     codex: new CodexProvider(),
-    copilot: experimental.has("copilot") ? new CopilotProvider() : new PlannedProvider("copilot", PROVIDER_LABELS.copilot, PROVIDERS.copilot.cli),
-    cursor: experimental.has("cursor") ? cursorProvider({ authFor: authFor && (() => authFor("cursor")) }) : new PlannedProvider("cursor", PROVIDER_LABELS.cursor, PROVIDERS.cursor.cli),
     // Gemini は Antigravity CLI（agy）を、agy 自身の Google のログイン（サブスク）か API キーで動かす
     gemini: geminiProvider({ authFor: authFor && (() => authFor("gemini")) }),
+    copilot: experimental.has("copilot") ? new CopilotProvider() : new PlannedProvider("copilot", PROVIDER_LABELS.copilot, PROVIDERS.copilot.cli),
+    cursor: experimental.has("cursor") ? cursorProvider({ authFor: authFor && (() => authFor("cursor")) }) : new PlannedProvider("cursor", PROVIDER_LABELS.cursor, PROVIDERS.cursor.cli),
   };
 }
