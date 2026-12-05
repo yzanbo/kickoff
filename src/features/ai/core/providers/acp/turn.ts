@@ -10,7 +10,7 @@ import type { ApprovalContext } from "@/features/ai/core/permissionMode";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, TurnImage } from "@/features/ai/core/providers/types";
 import type { ProviderId } from "@shared/settings/types";
 import { configChoices, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
-import { answerPermission } from "./permissions";
+import { answerPermission, isRejection } from "./permissions";
 import { promptLoop } from "./prompting";
 import { ACP_AUTH_REQUIRED, ACP_PROTOCOL_VERSION, type InitializeResponse, type RequestPermissionRequest, type SessionNotification, type SessionResponse, type StopReason, type ToolCall } from "./protocol";
 import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
@@ -196,10 +196,13 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   };
   const onServerRequest = async (method: string, raw: unknown) => {
     if (method === "session/request_permission") {
-      return answerPermission(
+      const request = raw as RequestPermissionRequest;
+      const response = await answerPermission(
         { gate: params.gate, signal, tools, denied: (note) => denials.push(note), cwd: params.cwd, permissionMode: params.permissionMode, sandbox: deps.sandbox, remembered },
-        raw as RequestPermissionRequest,
+        request,
       );
+      if (isRejection(request, response)) state.rejected.add(request.toolCall.toolCallId);
+      return response;
     }
     const handled = deps.spec.extension?.(method, raw, approval);
     if (handled) return handled;
@@ -243,7 +246,10 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     if (signal.aborted) return { status: "cancelled", sessionId: id };
     state.manualCompact = params.compact;
     const compaction = params.compact ? manualCompaction(state, cb) : null;
-    const prompts = promptLoop({ rpc, sessionId: id, steer: deps.spec.steer ?? false, signal, cancelledNow, onPromptEnd: () => flushText(cb, state), takeDenials: () => denials.splice(0) });
+    const prompts = promptLoop({ rpc, sessionId: id, steer: deps.spec.steer ?? false, signal, cancelledNow, onPromptEnd: () => {
+        flushText(cb, state);
+        state.rejected.clear();
+      }, takeDenials: () => denials.splice(0) });
     loop = prompts;
     cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
     // システムプロンプトを受ける口（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える

@@ -37,6 +37,11 @@ export interface UpdateState {
   subagents: string[];
   /** この作業で書いた計画の文書（最後のもの） */
   planFile: AcpPlanFile | null;
+  /**
+   * いまの指示の中で Kickoff が断ったツールの呼び出し ID（指示の終わりで空にする）。CLI は 1 つ断られると一緒に頼んだほかのツールも止め、
+   * 止めたツールは中身のない failed で返すので、それを「実行されなかった」と見分けるのに使う
+   */
+  rejected: Set<string>;
 }
 
 export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks = { cwd: "" }): UpdateState => ({
@@ -53,7 +58,11 @@ export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks =
   hooks,
   subagents: [],
   planFile: null,
+  rejected: new Set(),
 });
+
+/** 一緒に頼んだツールが断られ、CLI が止めたツールの結果の文（中身のない failed。何が起きたかを AI と利用者に分かるように） */
+export const SKIPPED_AFTER_REJECT = "実行されませんでした（一緒に頼んだツールが断られたため）";
 
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
@@ -177,7 +186,9 @@ function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState,
     // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わりまで待つ
     if (subagent && !failed) return;
     if (subagent) state.subagents = state.subagents.filter((id) => id !== key);
-    const content = clipToolResult(resultText(call)) || (failed ? "失敗しました" : "");
+    // 中身のない failed は、いまの指示でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
+    const skipped = failed && state.rejected.size > 0 && !state.rejected.has(update.toolCallId);
+    const content = clipToolResult(resultText(call)) || (skipped ? SKIPPED_AFTER_REJECT : failed ? "失敗しました" : "");
     for (const id of ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed, ...parent });
   }
 }

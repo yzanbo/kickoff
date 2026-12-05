@@ -7,7 +7,7 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - `fork.ts`（会話を写す `session/fork`）。
 
 ## 決まり
-- 作業中の発言・断った理由は指示の後に次の指示で送る（`steer` の CLI は発言をすぐ）。画像は `promptCapabilities.image` のときだけ image の塊でも渡す。
+- 作業中の発言・断った理由は指示の後に次の指示で送る（`steer` の CLI は発言をすぐ）。断ったあと CLI が止めた一緒に頼んだツール（いまの指示の中身のない failed）は `SKIPPED_AFTER_REJECT` と出す。画像は `promptCapabilities.image` のときだけ image の塊でも渡す。
 - `ask`（名前付け・要約）は一時フォルダの新しい会話で聞き、消す口がなければ閉じるだけ（agy は消す口がないので、agy の会話の記録（`~/.gemini` の置き場）に残る）。
 - モデル・深さ・コマンドは ACP に一覧を聞く口がないので、会話を開いた答えの設定の選択肢と `available_commands_update` を `AcpCatalog` に覚え、何も届いていないときだけ一時フォルダで 1 回確かめる（失敗したら 5 分は確かめ直さない）。深さの `max` は `xhigh` があればそれで送り、決めていなければ送らない。
 - 手での圧縮は `/compact` の文だけを送る（`compact.ts`）。圧縮の知らせ（`compaction_update`）が来ず、/ のコマンドに `compact` があれば、`end_turn` で Kickoff が圧縮の記録を出す。自動の圧縮は知らせがなければ見分けられないので出さない。

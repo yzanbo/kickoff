@@ -123,6 +123,31 @@ test("権限の頼み: 消すコマンドは守りで断り、理由を次の指
   assert.match(prompts[1].params.prompt[0].text, /［Kickoff］「rm -rf build」を断りました: .*kickoff-trash/);
 });
 
+test("断ったあとに CLI が止めた、一緒に頼んだツール（中身のない failed）は「実行されませんでした」と出す。断ったツールは CLI の文のまま、次の指示の中身のない failed は「失敗しました」", async () => {
+  const agent = fakeAcpAgent({});
+  onPrompt(agent, async (s, n) => {
+    if (n === 0) {
+      update(s, { sessionUpdate: "tool_call", toolCallId: "c1", title: "rm -rf build", kind: "execute", status: "pending", rawInput: { command: "rm -rf build" } });
+      update(s, { sessionUpdate: "tool_call", toolCallId: "c2", title: "ls", kind: "execute", status: "pending", rawInput: { command: "ls" } });
+      await permission(s, { toolCallId: "c1", title: "rm -rf build", kind: "execute", rawInput: { command: "rm -rf build" } });
+      update(s, { sessionUpdate: "tool_call_update", toolCallId: "c1", status: "failed", content: [{ type: "content", content: { type: "text", text: "user denied permission" } }] });
+      update(s, { sessionUpdate: "tool_call_update", toolCallId: "c2", status: "failed" });
+    } else {
+      update(s, { sessionUpdate: "tool_call", toolCallId: "c3", title: "false", kind: "execute", status: "pending", rawInput: { command: "false" } });
+      update(s, { sessionUpdate: "tool_call_update", toolCallId: "c3", status: "failed" });
+    }
+    await tick();
+  });
+  const rec = recorder();
+  await guardedRun(cursorProvider({ spawn: agent.spawn }), params(), rec.cb, new AbortController().signal, { deleteGuard: true });
+  const results = Object.fromEntries(rec.events.filter((e) => e.type === "tool_result").map((e) => [e.tool_use_id, [e.content, e.is_error]]));
+  assert.deepEqual(results, {
+    c1: ["user denied permission", true],
+    c2: ["実行されませんでした（一緒に頼んだツールが断られたため）", true],
+    c3: ["失敗しました", true],
+  });
+});
+
 test("権限モード: Auto mode は通し、計画モードは plan のモードにして変更を断る（理由は伝え直さない）。コアの MCP サーバーの聞かずに使わせるツールは通す", async () => {
   const auto = fakeAcpAgent({});
   const autoAnswers: any[] = [];

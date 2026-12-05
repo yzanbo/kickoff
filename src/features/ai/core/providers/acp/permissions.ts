@@ -120,6 +120,12 @@ async function decide(deps: PermissionDeps, call: ToolCall): Promise<GateOutcome
   return byMode(deps, `other:${call.title ?? call.name ?? ""}`, "command", shown, id);
 }
 
+/** 答えが断る選択肢か（止めた cancelled は断ったに数えない） */
+export function isRejection(request: RequestPermissionRequest, response: RequestPermissionResponse): boolean {
+  const { outcome } = response;
+  return outcome.outcome === "selected" && Boolean(request.options.find((o) => o.optionId === outcome.optionId)?.kind.startsWith("reject"));
+}
+
 /** 権限の頼みへの答え（止めたら cancelled。断ったら理由を denied に渡す） */
 export async function answerPermission(deps: PermissionDeps, request: RequestPermissionRequest): Promise<RequestPermissionResponse> {
   if (deps.signal.aborted) return { outcome: { outcome: "cancelled" } };
