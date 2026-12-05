@@ -6,6 +6,7 @@
 - `ui/points.ts`: 拡張点 `settingsSections`・`settingsItems`（`scope: "app"` はアプリの設定、`project` はプロジェクトの編集 `ProjectEditDialog`。共通の設定に出す節は `common: true` を付け、並べるのは `projectSettingsSections`。印の絞り込み `shownInCommon` は projects の画面の表も使う）。節の外の決まった場所は `SETTINGS_SLOTS`（ダイアログの上の帯・⚙ の印。updates が使う）
 - アプリの設定の店は土台の `@/foundation/ui/settings/appSettings.ts`（`useAppSettings`・`saveSettings(patch)`・`applySettings(patch)`）。`ui/DisplaySettings`（`section: "display"` の欄を並べる）
 - 節と欄の部品は各機能の `ui/settings/`（AI・音声・スマホ連携・通知など）
+- `ui/shortcuts/`: 「ショートカット」の節 `ShortcutSettings`（行 `ShortcutRow`・キーを覚える欄 `KeyCaptureField`・探す欄 `ShortcutSearch`・計算 `shortcutsModel`・`keyCaptureModel`）。まとまりと並び `layout.ts` の `SHORTCUT_LAYOUT`。⌘/ の操作は `ui/commands.ts`
 - 値の表 `@shared/<機能>/settings.ts`（`setting({ default })`）・PUT の zod は機能の `core/settings.ts`（`defineSettingSchemas`）。束ね `@/app/shared/settings.ts`（`ALL_SETTINGS`）・`@/app/core/settings.ts`
 
 ## 決まり
@@ -14,7 +15,9 @@
 - アプリの設定は下書きにせず、選んだらすぐ保存する（保存のボタンはない）。送るのは `saveSettings` だけ（応答を待たずに店へ入れ、失敗したら読み直して投げる）。待たずにお知らせで済ませる欄は `applySettings`。
 - テキストの欄は `CommitInput`（欄の外を押す・Enter で保存）。選ぶ欄は `ChoiceField`・`SwitchField`。キーの文字は `useCommandKeys` でキーの登録の一覧から出す。
 - API キーは保存したら欄を消し、置いたか（`has_api_key`）だけを出す。
+- キーの登録の一覧に項目を足したら、`SHORTCUT_LAYOUT` のまとまりにもちょうど 1 回足す（`@/app/renderer/registry.test.ts` が見る）。変えられないキーは各まとまりの下に見るだけで並ぶ。
+- キーを覚える欄・押したキーで探す欄は `keyCaptureProps` を付け、殻のキー（どこでも効くキーも）を走らせず覚えるだけにする。Enter・Esc はその欄を閉じるだけ（ダイアログは閉じない）、Tab は欄の外へ動く。
 
 ## 落とし穴
 - 書きかけは、ほかで変わっても保つ（ピントのある間はほかの変更で書き換えない）。
-- テスト: `ui/points.test.ts`・`@/app/core/settings.test.ts`。
+- テスト: `ui/points.test.ts`・`ui/shortcuts/*Model.test.ts`・`@/app/core/settings.test.ts`。

@@ -8,7 +8,7 @@ import { IS_MAC, isComposing, type KeyInput } from "@/foundation/ui/lib/keys";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
-import { digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, type HeldModifiers, type KeyCombo } from "./keyCombo";
+import { digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameCombo, type HeldModifiers, type KeyCombo } from "./keyCombo";
 import { storage } from "./storage";
 
 export interface CommandContext {
@@ -54,13 +54,20 @@ export interface LocalKey {
   readonly keys: KeyCombo | readonly KeyCombo[];
   /** 1〜9 の 9 つのキーをまとめて持つ（n 番目を選ぶ。キーは digitKeys で書き、部品は matchDigitOf で何番目かを読む） */
   readonly digits?: boolean;
+  /** 効く場所（ショートカットの一覧のバッジ。同じ名前の項目どうしは、同時に効く同じ場所とみなす） */
+  readonly where: string;
 }
-/** 変えられないキー: エディタ・ターミナル・Mac・アプリのメニュー・入力欄の編集・日本語入力が決めているキー（一覧に見るだけで出す。Kickoff は判定しない） */
+/**
+ * 変えられないキー: エディタ・ターミナル・Mac・アプリのメニュー・入力欄の編集・日本語入力が決めているキーと、クリックと一緒の操作
+ * （一覧に見るだけで出す。Kickoff は判定しない。クリックは "mod+click" のように書く）
+ */
 export interface FixedKey {
   readonly kind: "fixed";
   readonly id: string;
   readonly title: string;
   readonly keys: KeyCombo | readonly KeyCombo[];
+  /** 効く場所（LocalKey と同じ） */
+  readonly where: string;
 }
 /** キーの登録の一覧の項目 */
 export type KeyEntry = Command | LocalKey | FixedKey;
@@ -79,7 +86,13 @@ export const keyItems = (group: Readonly<Record<string, KeyEntry>>) => Object.va
 export const isCommand = (entry: KeyEntry): entry is Command => !("kind" in entry);
 
 /** 利用者がキーを変えられる項目か（変えられないキーのほか） */
-const isChangeable = (entry: KeyEntry): entry is Command | LocalKey => isCommand(entry) || entry.kind === "local";
+export const isChangeable = (entry: KeyEntry): entry is Command | LocalKey => isCommand(entry) || entry.kind === "local";
+
+/** どこでも効くキーの効く場所の名前（アプリのメニューのキーのように、変えられないキーでもどこでも効くものは where に書く） */
+export const EVERYWHERE = "どこでも";
+
+/** 効く場所（どこでも効くキー・⌘K の操作は EVERYWHERE） */
+export const whereOf = (entry: KeyEntry): string => (isCommand(entry) ? EVERYWHERE : entry.where);
 
 /** その項目の既定のキー（書いた順。なければ空） */
 export const defaultKeysOf = (entry: KeyEntry): readonly KeyCombo[] => (entry.keys === undefined ? [] : typeof entry.keys === "string" ? [entry.keys] : entry.keys);
@@ -128,7 +141,8 @@ export const keyLabelsOf = (entry: KeyEntry, overrides?: KeyOverrides, mac = IS_
 export const holdsKeyOf = (held: HeldModifiers, entry: KeyEntry, overrides?: KeyOverrides, mac = IS_MAC): boolean =>
   currentKeysOf(entry, overrides).some((combo) => holdsModifiersOf(held, combo, mac));
 
-const sameKeys = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => combo === b.at(i));
+/** 2 つのキーの並びが同じか（並びの順も見る。書いた順・大文字小文字だけが違うキーは同じ） */
+const sameKeys = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => sameCombo(combo, b.at(i) ?? ""));
 
 /**
  * その項目のキーを変える（keys はいまのキーの全部。空の並び = 全部外す。null か既定と同じ並びなら、変えた値を消して既定に戻す）。

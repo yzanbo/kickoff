@@ -38,7 +38,7 @@ test("monacoKeybinding: 直せないキーは null（⇧ で出る記号・押�
 });
 
 test("monacoKeybindings: 項目のいまのキーを書いた順に Monaco のキーにし、直せないキーは省く", () => {
-  const entry = localKey({ id: "test.monacoKeys", title: "テスト", keys: ["mod+s", "mod++", "alt+code:KeyZ"] });
+  const entry = localKey({ id: "test.monacoKeys", title: "テスト", keys: ["mod+s", "mod++", "alt+code:KeyZ"], where: "欄" });
   assert.deepEqual(monacoKeybindings(entry, table), [2048 | 49, 512 | 56]);
-  assert.deepEqual(monacoKeybindings(localKey({ id: "test.monacoKeysNone", title: "テスト", keys: [] }), table), []);
+  assert.deepEqual(monacoKeybindings(localKey({ id: "test.monacoKeysNone", title: "テスト", keys: [], where: "欄" }), table), []);
 });

@@ -48,13 +48,16 @@ export function hasAppModifier(e: Pick<KeyInput, "metaKey" | "ctrlKey">, mac = I
   return mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
 }
 
-/** 修飾キーだけを押したときの key（これだけでは、ピントの枠を出すキーボードの操作とみなさない） */
-const MODIFIER_KEYS = new Set(["Shift", "Meta", "Control", "Alt", "CapsLock", "Fn", "FnLock", "OS", "Hyper", "Super", "AltGraph"]);
+/** 修飾キーと、押しても文字にも操作にもならないキー（ロックのキーなど）の key */
+const MODIFIER_KEYS = new Set(["Shift", "Meta", "Control", "Alt", "AltGraph", "CapsLock", "Fn", "FnLock", "OS", "Hyper", "Super", "Symbol", "SymbolLock", "NumLock", "ScrollLock"]);
+
+/** 修飾キーだけを押したか（ピントの枠を出す操作とみなさない・キーを覚える欄では続くキーを待つ） */
+export const isModifierKey = (e: Pick<KeyInput, "key">): boolean => MODIFIER_KEYS.has(e.key);
 
 /**
  * ピントの枠（キーボードで操作しているときの枠）を出すキー操作か。修飾キーだけ・⌘ / ⌃ / ⌥ を押しながらのキー（ショートカット）は除く。
  * ブラウザの :focus-visible は Shift だけでもキーボードの操作とみなし、マウスで押したボタンに枠を出すため（app/inputModality.ts）
  */
 export function isFocusRingKey(e: KeyInput): boolean {
-  return !MODIFIER_KEYS.has(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey;
+  return !isModifierKey(e) && !e.metaKey && !e.ctrlKey && !e.altKey;
 }

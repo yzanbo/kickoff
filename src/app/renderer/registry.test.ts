@@ -29,14 +29,34 @@ test("作業場所を移したときの付け替え: 作業場所を持つ右の
   assert.deepEqual(repointing, ["changes", "file", "projectView"]);
 });
 
-test("設定の画面: アプリの節 18 がいまの並びで重ならず、「表示」の欄がいまの順", async () => {
+test("設定の画面: アプリの節 19 がいまの並びで重ならず、「表示」の欄がいまの順", async () => {
   useTestContributions(registryContributions());
   const { settingsItemsOf, settingsSectionsOf } = await import("@/features/settings/ui");
   const ids = settingsSectionsOf("app").map((s) => s.id);
-  assert.deepEqual(ids, ["usage", "display", "sidebar", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
+  assert.deepEqual(ids, ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
   assert.deepEqual(
     settingsItemsOf("display").map((i) => i.id),
     ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.stickyPrompt", "snippets.bar", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.allViews", "shell.footerMode"],
+  );
+});
+
+test("ショートカットの一覧: キーの登録の一覧の項目は、どれも一覧のまとまり（settings の SHORTCUT_LAYOUT）にちょうど 1 回入り、ない id を並べない", async () => {
+  useTestContributions(registryContributions());
+  const { SHORTCUT_LAYOUT } = await import("@/features/settings/ui");
+  const { commands } = await import("@/foundation/ui/commands");
+  const placed = Object.values(SHORTCUT_LAYOUT).flat();
+  const ids = commands.items().map((c) => c.id);
+  assert.deepEqual(
+    placed.filter((id, i) => placed.indexOf(id) !== i),
+    [],
+  );
+  assert.deepEqual(
+    ids.filter((id) => !placed.includes(id)),
+    [],
+  );
+  assert.deepEqual(
+    placed.filter((id) => !ids.includes(id)),
+    [],
   );
 });
 

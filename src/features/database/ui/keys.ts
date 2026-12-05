@@ -7,36 +7,39 @@ export const databaseKeys = {
    * DB クライアント（ツールパネル・チャットの右の欄・別ウィンドウ・全 DB の右）の中にピントがあり、探せる接続があるとき。
    * ⇧ を押すと文字が変わるので、キーの位置で見る
    */
-  find: localKey({ id: "database.find", title: "テーブル・列を探す", keys: "mod+shift+code:KeyO" }),
+  find: localKey({ id: "database.find", title: "テーブル・列を探す", keys: "mod+shift+code:KeyO", where: "DB クライアント" }),
 
   // SQL のタブの入力欄（ピントが入力欄にあるとき）
   /** 選んでいればその範囲の文、なければカーソルのある文（入力欄の上の「流す」と同じ） */
-  run: localKey({ id: "database.run", title: "カーソルの文か選んだ範囲を流す", keys: "mod+Enter" }),
-  /** 失敗した文で止める（入力欄の上の「すべて流す」と同じ）。修飾キーは書いた順に表示するので、Mac の並び（⇧⌘）になるよう shift を先に書く */
-  runAll: localKey({ id: "database.runAll", title: "すべての文を流す", keys: "shift+mod+Enter" }),
+  run: localKey({ id: "database.run", title: "カーソルの文か選んだ範囲を流す", keys: "mod+Enter", where: "SQL の入力欄" }),
+  /** 失敗した文で止める（入力欄の上の「すべて流す」と同じ） */
+  runAll: localKey({ id: "database.runAll", title: "すべての文を流す", keys: "shift+mod+Enter", where: "SQL の入力欄" }),
 
   /** テーブルのデータの絞り込みの帯の、WHERE の欄・条件の値の欄で（「絞る」と同じ） */
-  applyFilter: localKey({ id: "database.applyFilter", title: "絞り込みを当てる", keys: ["Enter", "mod+Enter"] }),
+  applyFilter: localKey({ id: "database.applyFilter", title: "絞り込みを当てる", keys: ["Enter", "mod+Enter"], where: "絞り込みの帯" }),
 
   // 結果の表（テーブルのデータ・SQL の結果）。セルを選んでいて、ピントが表にあるとき（書き直している欄の中は除く）
   /** NULL・空文字は、セルに出した文でなく空でコピーする */
-  copyCell: localKey({ id: "database.copyCell", title: "セルの値をコピー", keys: "mod+c" }),
+  copyCell: localKey({ id: "database.copyCell", title: "セルの値をコピー", keys: "mod+c", where: "結果の表" }),
   /** テーブルのデータで、書き換えられるセルのとき（ダブルクリックでも） */
-  editCell: localKey({ id: "database.editCell", title: "セルを書き直す", keys: ["Enter", "F2"] }),
+  editCell: localKey({ id: "database.editCell", title: "セルを書き直す", keys: ["Enter", "F2"], where: "結果の表" }),
   /** 表の端では動かない */
-  cellUp: localKey({ id: "database.cellUp", title: "上のセルへ", keys: "ArrowUp" }),
+  cellUp: localKey({ id: "database.cellUp", title: "上のセルへ", keys: "ArrowUp", where: "結果の表" }),
   /** 表の端では動かない */
-  cellDown: localKey({ id: "database.cellDown", title: "下のセルへ", keys: "ArrowDown" }),
+  cellDown: localKey({ id: "database.cellDown", title: "下のセルへ", keys: "ArrowDown", where: "結果の表" }),
   /** 表の端では動かない */
-  cellLeft: localKey({ id: "database.cellLeft", title: "左のセルへ", keys: "ArrowLeft" }),
+  cellLeft: localKey({ id: "database.cellLeft", title: "左のセルへ", keys: "ArrowLeft", where: "結果の表" }),
   /** 表の端では動かない */
-  cellRight: localKey({ id: "database.cellRight", title: "右のセルへ", keys: "ArrowRight" }),
+  cellRight: localKey({ id: "database.cellRight", title: "右のセルへ", keys: "ArrowRight", where: "結果の表" }),
 
   // セルを書き直している欄（テーブルのデータ）
   /** 決めて表にピントを戻す（欄の外を押しても決める） */
-  commitCellEdit: localKey({ id: "database.commitCellEdit", title: "セルの書き直しを決める", keys: "Enter" }),
+  commitCellEdit: localKey({ id: "database.commitCellEdit", title: "セルの書き直しを決める", keys: "Enter", where: "セルの書き直し" }),
   /** 書いた文は捨てる（パネルを閉じるキーには渡さない） */
-  cancelCellEdit: localKey({ id: "database.cancelCellEdit", title: "セルの書き直しをやめる", keys: "Escape" }),
+  cancelCellEdit: localKey({ id: "database.cancelCellEdit", title: "セルの書き直しをやめる", keys: "Escape", where: "セルの書き直し" }),
   /** 欄の既定の動きで、Kickoff は判定しない */
-  cellNewline: fixedKey({ id: "database.cellNewline", title: "セルの中で改行", keys: "shift+Enter" }),
+  cellNewline: fixedKey({ id: "database.cellNewline", title: "セルの中で改行", keys: "shift+Enter", where: "セルの書き直し" }),
+
+  /** 結果の表の列の見出しを押すとき（ふつうに押すと、その列だけで並べ替える）。クリックと一緒の操作で、見るだけ */
+  addSortByClick: fixedKey({ id: "database.addSortByClick", title: "並べ替えの列に足す", keys: "shift+click", where: "結果の表の見出し" }),
 };

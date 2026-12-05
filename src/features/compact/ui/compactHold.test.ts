@@ -32,7 +32,7 @@ test("compactingLabel: 自動か手でか", () => {
 });
 
 test("HOLD_TEXTS: 案内のキーの部分はいまのキーから作り、キーのないものは省く", () => {
-  const keys = { send: "Enter", now: "⌘Enter", later: "⌘⇧Enter", newline: "⇧Enter" };
-  assert.equal(HOLD_TEXTS.post.placeholder(keys), "圧縮のあとのやり取りの途中です。Enter で送ると、このやり取りが終わってから送ります（⌘⇧Enter であとで送る）");
+  const keys = { send: "Enter", now: "⌘Enter", later: "⇧⌘Enter", newline: "⇧Enter" };
+  assert.equal(HOLD_TEXTS.post.placeholder(keys), "圧縮のあとのやり取りの途中です。Enter で送ると、このやり取りが終わってから送ります（⇧⌘Enter であとで送る）");
   assert.equal(HOLD_TEXTS.post.placeholder({ ...keys, send: null, later: null }), "圧縮のあとのやり取りの途中です。送ると、このやり取りが終わってから送ります");
 });

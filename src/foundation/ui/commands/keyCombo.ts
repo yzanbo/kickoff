@@ -1,13 +1,17 @@
-// キーの書き方（KeyCombo）の読み方・押したかの判定・表示。キーの登録の一覧（commands.ts）と、部品が自分で判定するキー（matchKeyOf）が同じ決まりで読む。
+// キーの書き方（KeyCombo）の読み方・押したかの判定・表示・押したキーからの書き方。キーの登録の一覧（commands.ts）と、部品が自分で判定するキー（matchKeyOf）が同じ決まりで読む。
 // 判定の決まり: 修飾キーはちょうど書いたものだけ（mod は Mac で ⌘・ほかで Ctrl、ctrl はどこでも Control）・記号のキーは ⇧ を問わない・
 // ⌥ つきは文字が変わるので code: のキーの位置で書く
-import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
+import { IS_MAC, isComposing, isModifierKey, type KeyInput } from "@/foundation/ui/lib/keys";
 
 /** キーの書き方: "mod+k"・"mod+shift+s"・"mod+["・"mod+alt+code:KeyT"・"ctrl+`"・"Enter"。mod は Mac で ⌘、ほかで Ctrl。ctrl はどこでも Control。code: はキーの位置で見る */
 export type KeyCombo = string;
 
 type Modifier = "mod" | "ctrl" | "shift" | "alt";
 const MODIFIERS: readonly Modifier[] = ["mod", "ctrl", "shift", "alt"];
+/** 修飾キーを並べる順: Mac はメニューと同じ ⌃⌥⇧⌘（変えたキーの保存の書き方もこの順）、ほかは Ctrl・Alt・Shift */
+const MAC_ORDER: readonly Modifier[] = ["ctrl", "alt", "shift", "mod"];
+const OTHER_ORDER: readonly Modifier[] = ["mod", "ctrl", "alt", "shift"];
+const ordered = (mods: readonly Modifier[], order: readonly Modifier[]): Modifier[] => order.filter((m) => mods.includes(m));
 
 /**
  * キーの書き方を、修飾キーの名前（書いた順・小文字。知らない名前もそのまま）とキー（code: も付けたまま）に分ける。
@@ -129,10 +133,64 @@ const KEY_NAMES: Record<string, string> = {
   drag: "ドラッグ",
 };
 
-/** キーの表示（修飾キーは書いた順。Mac は "⌘⇧S"、ほかは "Ctrl+Shift+S"） */
+/** 修飾キーとキーの名前の表示（修飾キーは書いた順によらず、Mac は ⌃⌥⇧⌘ の順で続け、ほかは Ctrl・Alt・Shift の順に + でつなぐ） */
+function labelOf(mods: readonly Modifier[], name: string, mac: boolean): string {
+  return mac ? ordered(mods, MAC_ORDER).map((m) => MAC_NAMES[m]).join("") + name : [...ordered(mods, OTHER_ORDER).map((m) => OTHER_NAMES[m]), name].filter(Boolean).join("+");
+}
+
+/** キーの表示（Mac は "⇧⌘S"、ほかは "Ctrl+Shift+S"） */
 export function keyLabel(combo: KeyCombo, mac = IS_MAC): string {
   const { mods, key, byCode } = parseCombo(combo);
   const plain = byCode ? key.replace(/^(Key|Digit)/, "") : key;
   const name = KEY_NAMES[plain] ?? (plain.length === 1 ? plain.toUpperCase() : plain);
-  return mac ? mods.map((m) => MAC_NAMES[m]).join("") + name : [...mods.map((m) => OTHER_NAMES[m]), name].join("+");
+  return labelOf(mods, name, mac);
+}
+
+/** 押している修飾キーの表示（キーを覚える欄で、修飾キーだけを押している間に出す。Mac は "⇧⌘"） */
+export function modifiersLabel(held: HeldModifiers, mac = IS_MAC): string {
+  return labelOf(heldModifiers(held, mac), "", mac);
+}
+
+/** 押している修飾キーを、書き方の名前に（Mac は ⌘ が mod・⌃ が ctrl、ほかは Ctrl が mod） */
+function heldModifiers(held: HeldModifiers, mac: boolean): Modifier[] {
+  const command = mac ? held.metaKey : held.ctrlKey;
+  return [...(mac && held.ctrlKey ? (["ctrl"] as const) : []), ...(held.altKey ? (["alt"] as const) : []), ...(held.shiftKey ? (["shift"] as const) : []), ...(command ? (["mod"] as const) : [])];
+}
+
+/** 比べるための書き方（修飾キーを ⌃⌥⇧⌘ の順に並べ、1 文字のキーは小文字に。知らない修飾キーの名前は省く）。書いた順だけが違う 2 つは同じキー */
+export function normalizeCombo(combo: KeyCombo): KeyCombo {
+  const { mods, key, byCode } = parseCombo(combo);
+  return [...ordered(mods, MAC_ORDER), byCode ? `code:${key}` : key.length === 1 ? key.toLowerCase() : key].join("+");
+}
+
+/** 2 つの書き方が同じキーか（書いた順・大文字小文字だけの違いは同じ） */
+export const sameCombo = (a: KeyCombo, b: KeyCombo): boolean => normalizeCombo(a) === normalizeCombo(b);
+
+/** 名前で書くキー（修飾キーで変わらない） */
+const NAMED_KEYS = new Set(["Enter", "Escape", "Tab", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Insert", "Help"]);
+const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
+
+/**
+ * 押したキーの書き方（キーを覚える欄）。修飾キーだけ・日本語入力の変換中・書けないキー（英数・かな・送るだけで文字のないキーなど）は null。
+ * ⌥ つきは文字が変わるので、英字・数字・記号・Space をキーの位置（code:）で書く。⇧ つきの数字も位置で書く。
+ * ⇧ つきの記号は出た文字で書き、⇧ を書かない（判定が記号の ⇧ を問わないため。⌘⇧/ は "mod+?"）。どれも matchKey でその知らせに合う
+ */
+export function comboOf(e: KeyInput, mac = IS_MAC): KeyCombo | null {
+  if (isComposing(e) || isModifierKey(e) || (!mac && e.metaKey)) return null;
+  const code = e.code ?? "";
+  const key = keyPartOf(e, code);
+  if (key === null) return null;
+  const symbol = !key.startsWith("code:") && isShiftedSymbol(key);
+  const mods = heldModifiers({ ...e, shiftKey: e.shiftKey && !symbol }, mac);
+  return [...ordered(mods, MAC_ORDER), key].join("+");
+}
+
+/** 押したキーの、書き方のキーの所（書けなければ null） */
+function keyPartOf(e: KeyInput, code: string): string | null {
+  if (NAMED_KEYS.has(e.key) || FUNCTION_KEY.test(e.key)) return e.key;
+  if (code === "Space") return e.altKey ? "code:Space" : " ";
+  if (/^Key[A-Z]$/.test(code)) return e.altKey || e.key.length !== 1 ? `code:${code}` : e.key.toLowerCase();
+  if (/^Digit[0-9]$/.test(code)) return e.altKey || e.shiftKey || !/^[0-9]$/.test(e.key) ? `code:${code}` : e.key;
+  if (e.key.length !== 1 || e.key === " ") return null;
+  return e.altKey && code ? `code:${code}` : e.key;
 }
