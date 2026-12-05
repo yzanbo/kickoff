@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import { subagentAskOf } from "@shared/chat/prompts";
 import { handoffRequestExtra } from "@shared/chat/handoff";
-import { LOCKED_LABELS } from "@shared/chat/boundaries";
+import { FILES_LOCKED_LABELS } from "@shared/chat/boundaries";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useSizeObserver } from "@/foundation/ui/hooks/useSizeObserver";
@@ -78,14 +78,13 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
   const setDraft = (next: string | undefined) => setStored(next ?? null);
   // この画面で書き直しを始めたか（文の終わりにピントを置く。戻ったときに開いていた欄は、離れる前にピントがあったときだけ戻す）
   const [openedHere, setOpenedHere] = useState(false);
-  // そのチャットの AI でできないこと（書き直しは分岐・巻き戻しを、ファイルを戻すは控えを使う）
-  // 作業場所を移した区切りより前の発言は、会話もファイルも巻き戻せない
+  // ファイルを戻すのは、控えを使える AI で、区切り（作業場所の移動・AI の切り替え）より後の発言だけ。
+  // 書き直し（巻き戻し）はどの発言からもできる（写せなければ、コアが会話を記録で引き継ぐ）
   const beforeMove = useBeforeWorkplaceMove(event.chat_id, event.id);
   const beforeSwitch = useBeforeProviderSwitch(event.chat_id, event.id);
-  const rewindBlock = useFeatureBlock("fork") ?? (beforeMove ? LOCKED_LABELS.workplace_moved.rewind : beforeSwitch ? LOCKED_LABELS.provider_switched.rewind : null);
-  const filesBlock = useFeatureBlock("rewind_files") ?? (beforeMove ? LOCKED_LABELS.workplace_moved.files : beforeSwitch ? LOCKED_LABELS.provider_switched.files : null);
+  const filesBlock = useFeatureBlock("rewind_files") ?? (beforeMove ? FILES_LOCKED_LABELS.workplace_moved : beforeSwitch ? FILES_LOCKED_LABELS.provider_switched : null);
   // 書き直しを始める（作業中かは操作の部品が見る）
-  const onEdit = rewind && !rewindBlock ? () => (setOpenedHere(true), setDraft(text)) : undefined;
+  const onEdit = rewind ? () => (setOpenedHere(true), setDraft(text)) : undefined;
   // ファイルだけを、この発言を送る前の状態に戻す（ファイルの記録を取り始めてからの発言だけ）
   // 同じ文と添付を、新しい指示としてもう一度送る（文も添付もない発言では出さない）
   const resend = rewind && (text || attachments.length > 0) ? () => void rewind.resend(withHead(text), attachments) : undefined;
@@ -170,7 +169,7 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
           </span>
         )}
         {text && <CopyButton size="sm" text={text} label="メッセージをコピー" className="message-action" />}
-        <UserMessageActions resend={resend} onEdit={onEdit} restoreFiles={restoreFiles} canEdit={rewind !== null} rewindBlock={rewindBlock} />
+        <UserMessageActions resend={resend} onEdit={onEdit} restoreFiles={restoreFiles} canEdit={rewind !== null} />
       </div>
       {/* 子チャットから渡した依頼（「親チャットに渡す」）の出どころ。押すとその子チャットのカードへ移る */}
       {data.handoff_from && (
@@ -203,7 +202,7 @@ function UserMessageMenuItems({ resend, onEdit, restoreFiles }: ActionProps) {
  * 吹き出しの下の、もう一度送る・書き直す・ファイルを戻すのボタン。作業中かはここだけが読む
  * （作業の始まりと終わりで、発言全体ではなくこのボタンだけが描き直る）
  */
-function UserMessageActions({ resend, onEdit, restoreFiles, canEdit, rewindBlock }: ActionProps & { canEdit: boolean; rewindBlock: string | null }) {
+function UserMessageActions({ resend, onEdit, restoreFiles, canEdit }: ActionProps & { canEdit: boolean }) {
   const busy = useTimelineBusy();
   const startEdit = onEdit && !busy ? onEdit : undefined;
   return (
@@ -229,7 +228,7 @@ function UserMessageActions({ resend, onEdit, restoreFiles, canEdit, rewindBlock
           icon={Pencil}
           iconSize={13}
           label="書き直して送り直す"
-          title={rewindBlock ?? (busy ? "作業中は書き直せません（止めてから書き直せます）" : "書き直して送り直す（この発言から後ろのやり取りは消えます）")}
+          title={busy ? "作業中は書き直せません（止めてから書き直せます）" : "書き直して送り直す（この発言から後ろのやり取りは消えます）"}
           className="message-action"
           disabled={!startEdit}
           onClick={startEdit}

@@ -2,6 +2,7 @@
 import type { FileRewindResult } from "@shared/ai/types";
 import { turnsApi } from "@/features/chat/ui";
 import { alert, choose, confirm, reportFailure } from "@/foundation/ui/kit/ask";
+import { errorMessage } from "@shared/foundation/errors";
 
 /**
  * 戻すと変わるファイル（「2 個のファイル（README.md、a.ts。戻すと +3 −12 行）」。名前は多ければ頭の 8 個。
@@ -16,9 +17,9 @@ function describe(r: FileRewindResult): string {
 /** 戻ったときに戻らないもの（確かめの文に添える） */
 const NOT_RESTORED = "コマンドで変えたファイル・アプリの外で変えたファイルは戻りません。";
 
-/** その発言を送る前の状態に戻すと変わるファイル（戻せない（記録がない）なら undefined） */
-async function preview(chatId: number, eventId: number): Promise<FileRewindResult | undefined> {
-  return turnsApi.rewindFiles(chatId, eventId, true).catch(() => undefined);
+/** その発言を送る前の状態に戻すと変わるファイル（戻せない（記録がない・区切りより前の発言）なら、その理由の文） */
+async function preview(chatId: number, eventId: number): Promise<FileRewindResult | string> {
+  return turnsApi.rewindFiles(chatId, eventId, true).catch((e: unknown) => errorMessage(e));
 }
 
 /**
@@ -28,7 +29,7 @@ async function preview(chatId: number, eventId: number): Promise<FileRewindResul
 export async function confirmRewindSend(chatId: number, eventId: number): Promise<{ restoreFiles: boolean } | null> {
   const files = await preview(chatId, eventId);
   const title = "この発言から書き直して送り直しますか？";
-  if (files && (files.files_changed?.length ?? 0) > 0) {
+  if (typeof files !== "string" && (files.files_changed?.length ?? 0) > 0) {
     const choice = await choose({
       title,
       message: `この発言から後ろのやり取りは消えます。この発言のあとに AI が変えた ${describe(files)}も、この発言を送る前の状態に戻せます。${NOT_RESTORED}`,
@@ -41,9 +42,10 @@ export async function confirmRewindSend(chatId: number, eventId: number): Promis
   }
   const ok = await confirm({
     title,
-    message: files
-      ? "この発言から後ろのやり取りは消えます（この発言のあとに AI が変えたファイルはありません）。"
-      : "この発言から後ろのやり取りは消えます。AI が変えたファイルは元に戻りません（この発言のときのファイルの記録がないため）。",
+    message:
+      typeof files !== "string"
+        ? "この発言から後ろのやり取りは消えます（この発言のあとに AI が変えたファイルはありません）。"
+        : `この発言から後ろのやり取りは消えます。AI が変えたファイルは元に戻りません（${files.replace(/。$/, "")}）。`,
     confirmLabel: "送り直す",
   });
   return ok ? { restoreFiles: false } : null;

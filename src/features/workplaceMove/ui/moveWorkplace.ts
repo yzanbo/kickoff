@@ -41,7 +41,7 @@ function checkLines(check: WorkplaceMoveCheck): string[] {
     const sample = check.terminals.find((t) => t.command)?.command;
     lines.push(`元の作業場所で動いているもの: ターミナル ${check.terminals.length}${sample ? `（${sample} など）` : ""}。止めずに残します（止めるならターミナルのタブから）。`);
   }
-  lines.push("会話はそのまま続きます。移す前の発言へは巻き戻せなくなります（分岐も）。子チャットは移りません。");
+  lines.push("会話はそのまま続きます。移す前の発言へはファイルを戻せなくなります（巻き戻し・分岐は、会話を記録で引き継ぎます）。子チャットは移りません。");
   return lines;
 }
 

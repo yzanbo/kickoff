@@ -30,7 +30,7 @@ export type AttachmentPaths = ReadonlyMap<string, string | null>;
 /**
  * 範囲の記録（範囲の中で最後にコンテキストを消去していれば、そのあとだけ。消去より前の会話は新しい会話に引き継がないため）。
  * 自分の発言・質問への回答・断った理由・AI の返答（メインエージェントのもの）・読んだファイル・変えたファイル・流したコマンドと結果の頭・
- * 止まった作業を古い順に。サブエージェントの中の記録は入れない
+ * 止まった作業・ほかのチャットから記録で引き継いだ会話を古い順に。サブエージェントの中の記録は入れない
  */
 export function transcriptEvents(events: readonly ChatEvent[], range: TranscriptRange = {}): ChatEvent[] {
   const after = range.after ?? 0;
@@ -72,6 +72,10 @@ export function transcriptLines(events: readonly ChatEvent[], paths: AttachmentP
         if (line) push(e.id, line);
         break;
       }
+      case "transcript_handoff":
+        // ほかのチャット（親）から記録で引き継いだ会話は、このチャットの記録にないので中身を載せる（このチャットの記録から作ったものは重なるので載せない）
+        if (e.data.from_chat_id !== undefined) push(e.id, `[チャット ${e.data.from_chat_id} から引き継いだ会話の記録・記録 ${e.id}]\n${e.data.context}`);
+        break;
       case "result":
         if (e.data.status === "cancelled") push(e.id, `[記録 ${e.id}] この作業は途中で止めました`);
         else if (e.data.status === "failed") push(e.id, `[記録 ${e.id}] この作業は失敗しました${e.data.text ? `: ${JSON.stringify(e.data.text)}` : ""}`);

@@ -4,26 +4,31 @@ import { providerFeatureMissing, type FileRewindResult } from "@shared/ai/types"
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
-import { lockedBefore } from "@shared/chat/boundaries";
+import { filesLockedBefore } from "@shared/chat/boundaries";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
-import { forkFrom, resumePointBefore, sessionAt } from "./sessionPoints";
+import { sessionAt } from "./sessionPoints";
+import { continuationAt, copyAbilityOf, copyExactly, keptBoundaries } from "./continuation";
+import { prepareTranscriptHandoff, type TranscriptFiles } from "./transcriptHandoffPrepare";
+import type { ChatAttachments, ProviderHandoffPort } from "./ports";
 import type { AgentProvider } from "@/features/ai/core";
 
-type RewindDeps = { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; runner: ChatRunner; providers: Record<ProviderId, AgentProvider> };
-
-/** 区切り（作業場所の移動・AI の切り替え）の手前の発言なら断る（会話もファイルも戻せない） */
-function requireUnlocked(events: ChatEvent[], eventId: number, action: "rewind" | "files") {
-  const locked = lockedBefore(events, eventId, action);
-  if (locked) throw new Invalid(locked);
-}
+type RewindDeps = {
+  store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
+  runner: ChatRunner;
+  providers: Record<ProviderId, AgentProvider>;
+  /** 記録で引き継ぐ文の長文を置く添付の口（確かめ直しで断ったら、置いたものを消す） */
+  files: TranscriptFiles & Pick<ChatAttachments, "discard">;
+  /** 消した記録まで引き継いだ、離れた AI のセッションの覚えを捨てる口（providerSwitch が実装する。なければ覚えがない） */
+  providerHandoff?: Pick<ProviderHandoffPort, "rewound">;
+};
 
 /**
  * チャットを、自分の発言（user イベント）の手前まで巻き戻して、書き直した文で送り直す。
- * その発言より前の、いちばん近い作業の終わり（result イベントの session_id / message_id）から会話を分岐して新しいセッションにし
- * （なければ最初の発言なので、セッションを空にして最初から）、その発言から後ろの記録を消してから、ふつうの送信と同じ流れで送る。
- * 添付は元の発言のものを引き継ぐ。restoreFiles なら、分岐する前にファイルもその発言を送る前の状態に戻す（rewindFiles。
- * ファイルの記録は元のセッションにあるため、先に戻す）。分岐している間も作業中に数え（withIdleChat）、確かめ直しで断ったら記録を消さない。
- * 作業中なら 409、巻き戻せない発言・プロバイダー・ファイルを戻せないなら 400
+ * その発言の手前までの会話は、写せるなら写し（その発言より前の、いちばん近い作業の終わりから分岐・会話の最後なら丸ごと）、写せなければ記録で引き継ぐ
+ * （区切りより前の発言・時点を指して写せない AI。決め方は continuationAt）。引き継ぐ会話がなければセッションを空にして最初から。
+ * その発言から後ろの記録を消し（区切りは起点と引き継ぎを外した写しを置き直す）、ふつうの送信と同じ流れで送る。添付は元の発言のものを引き継ぐ。
+ * restoreFiles なら、写す前にファイルもその発言を送る前の状態に戻す（rewindFiles。ファイルの記録は元のセッションにあるため、先に戻す。区切りより前の発言は断る）。
+ * 写している間も作業中に数え（withIdleChat）、確かめ直しで断ったら記録を消さない。作業中なら 409、巻き戻せない発言・ファイルを戻せないなら 400
  */
 export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId: number; text: string; options: ChatOptionsPatch; cwd: string; restoreFiles?: boolean }): Promise<Chat> {
   const { store, runner, providers } = deps;
@@ -32,27 +37,35 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
   const index = events.findIndex((e) => e.id === input.eventId);
   const target = events[index];
   if (target?.type !== "user") throw new Invalid("自分の発言のところからだけ巻き戻せます");
-  requireUnlocked(events, target.id, "rewind");
   const attachments = target.data.attachments ?? [];
   if (!input.text && attachments.length === 0) throw new Invalid("メッセージか添付ファイルが必要です");
+  const provider = providers[chat.provider];
+  const continuation = continuationAt(events, { end: index, can: copyAbilityOf(provider), session: chat.session_id });
 
   return runner.withIdleChat(
     chat.id,
     "send",
     "巻き戻し",
     async ({ still, release }) => {
-      // その発言より前の、いちばん近い、最後まで終わった作業の終わり（分岐できる時点）。なければ（間でコンテキストを消去していても）最初から
-      const point = resumePointBefore(events, index);
-      // ファイルも戻す: 分岐すると新しいセッションになり、ファイルの記録は元のセッションにしか残らないので先に戻す
+      // ファイルも戻す: 写すと新しいセッションになり、ファイルの記録は元のセッションにしか残らないので先に戻す
       const restored = input.restoreFiles ? await restoreFiles(deps, chat, events, index, { cwd: input.cwd, dryRun: false }) : undefined;
-      const sessionId = point?.session_id && point.message_id ? await forkFrom(providers[chat.provider], { session_id: point.session_id, message_id: point.message_id }, input.cwd) : null;
-      // 分岐している間に状態が変わっていたら、記録を消さずにやめる
-      still();
+      const sessionId = continuation.kind === "fork" || continuation.kind === "copy" ? await copyExactly(provider, continuation, input.cwd) : null;
+      const transcript = continuation.kind === "transcript" ? await prepareTranscriptHandoff(deps.files, chat.id, events, { through: continuation.through }) : null;
+      try {
+        // 写している間に状態が変わっていたら、記録を消さずにやめる
+        still();
+      } catch (e) {
+        if (transcript?.created.length) await deps.files.discard(transcript.created.map((a) => a.id)).catch(() => {});
+        throw e;
+      }
       release();
       runner.clearQueued(chat.id);
       store.events.deleteFrom(chat.id, target.id);
+      deps.providerHandoff?.rewound(chat.id, target.id);
+      for (const boundary of keptBoundaries(events, index)) store.events.add(chat.id, boundary);
       // コンテキストの大きさは、次の応答まで分からない
       store.chats.update(chat.id, { session_id: sessionId, context_tokens: null });
+      if (transcript) store.events.add(chat.id, { type: "transcript_handoff", context: transcript.context, ...(transcript.created.length ? { attachments: transcript.created } : {}) });
       const notice = store.events.add(chat.id, {
         type: "notice",
         message: restored
@@ -91,8 +104,9 @@ async function restoreFiles(deps: RewindDeps, chat: Chat, events: ChatEvent[], i
   const { store, providers } = deps;
   const target = events[index];
   if (target?.type !== "user") throw new Invalid("自分の発言のところからだけ戻せます");
-  // 作業場所を移す前の発言は、ファイルの控えが元の作業場所のファイルを指すので戻さない
-  requireUnlocked(events, target.id, "files");
+  // 区切り（作業場所の移動・AI の切り替え）より前の発言は、ファイルの控えが元の作業場所・元の AI の会話にあるので戻さない
+  const locked = filesLockedBefore(events, target.id);
+  if (locked) throw new Invalid(locked);
   const provider = providers[chat.provider];
   if (!provider.rewindFiles) throw new Invalid(providerFeatureMissing(provider.label, "rewind_files"));
   // ファイルの記録は、その発言を送ったセッションにある（あとでコンテキストを消去していれば、消去の前のセッション）

@@ -115,6 +115,34 @@ test("子チャット: 文の頭に引用を入れて送ると、引用はその
   assert.ok(ctx.provider.lastTurnContext?.includes(`  - 子チャット「ここを直したい」（Kickoff のチャット ID: ${child.id}、Claude Code のセッション ID: ${sent.session_id}、状態: 終わった）`));
 });
 
+test("子チャット: 丸ごとしか写せない AI は、親が作業していなければ丸ごと写し、作業中なら終わったところまでを記録で引き継ぐ（聞くことなしでも開ける）", async () => {
+  const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
+  const { api, provider, project } = ctx;
+  const parentId = await finishedChat(ctx, "親の最初の質問");
+  const copied: [string, string][] = [];
+  Object.assign(provider, { fork: undefined, copySession: async (sessionId: string, cwd: string) => (copied.push([sessionId, cwd]), `copy-${copied.length}`) });
+  const idleChild = (await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "", inherit: true } })).body;
+  assert.equal(idleChild.session_id, "copy-1");
+  assert.deepEqual(copied, [["s1", project.repo_path]]);
+  // 作業中の親: そのセッションには今の作業のやり取りが入っているので、記録で
+  const release = provider.hold();
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: parentId }, body: { text: "親の続き" } });
+  const busyChild = (await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "", inherit: true } })).body;
+  assert.equal(busyChild.session_id, null);
+  const handoff = (await eventsOf(ctx, busyChild.id)).find((e) => e.type === "transcript_handoff");
+  assert.ok(handoff?.type === "transcript_handoff");
+  assert.equal(handoff.data.from_chat_id, parentId);
+  assert.match(handoff.data.context, /親の最初の質問/);
+  assert.doesNotMatch(handoff.data.context, /親の続き/);
+  release();
+  await untilIdle(ctx, parentId);
+  // 最初に送ると、新しい会話に親の記録を添える
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: busyChild.id }, body: { text: "子の質問" } });
+  await untilIdle(ctx, busyChild.id);
+  assert.match(provider.lastTurnContext ?? "", /親の最初の質問/);
+  assert.equal(copied.length, 1);
+});
+
 test("子チャット: 引き継がない・引き継げる会話がないときは、選んだ文と質問だけで始める", async () => {
   const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
   const { api, provider } = ctx;

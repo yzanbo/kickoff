@@ -35,6 +35,7 @@ export function providerHandoffPortOf(s: ProviderHandoffStores): ProviderHandoff
     confirmResend: (chatId, eventId) => s.chatProviderHandoffs.confirmResend(chatId, eventId),
     onBoot: () => void s.chatProviderHandoffs.recoverInterrupted(),
     cleared: (chatId) => s.chatProviderSessions.removeAll(chatId),
+    rewound: (chatId, fromEventId) => s.chatProviderSessions.removeFrom(chatId, fromEventId),
     sessionsOf: (chatId) => s.chatProviderSessions.list(chatId),
     rememberedSessions: (ids, db) => s.chatProviderSessions.remembered(ids, db),
   };

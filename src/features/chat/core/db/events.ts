@@ -322,13 +322,13 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       const ids = new Set<string>();
       if (chatIds.length === 0) return ids;
       const rows = db
-        .prepare(`SELECT data FROM chat_events WHERE chat_id IN (${chatIds.map(() => "?").join(",")}) AND type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved')`)
+        .prepare(`SELECT data FROM chat_events WHERE chat_id IN (${chatIds.map(() => "?").join(",")}) AND type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved', 'transcript_handoff')`)
         .all(...chatIds) as { data: string }[];
       for (const { data } of rows) for (const m of data.matchAll(UUID_PATTERN)) ids.add(m[0]);
       return ids;
     },
     /**
-     * 候補の添付のうち、どれかのチャットの記録（自分の発言・質問への回答・AI の交代・作業場所を移して新しい会話にした引き継ぎ）か送信待ち・預かりが使っているもの（ゴミ箱にあるチャットも数える）。
+     * 候補の添付のうち、どれかのチャットの記録（自分の発言・質問への回答・AI の交代・作業場所を移して新しい会話にした引き継ぎ・記録での引き継ぎ）か送信待ち・預かりが使っているもの（ゴミ箱にあるチャットも数える）。
      * 記録と出す箱を 1 回だけ読んで uuid を集める（添付ごとに全部の記録を探さない）
      */
     uploadsInUse(uploadIds: readonly string[]): Set<string> {
@@ -337,7 +337,7 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       const wanted = new Set(uploadIds);
       const rows = db
         .prepare(
-          `SELECT data AS text FROM chat_events WHERE type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved')
+          `SELECT data AS text FROM chat_events WHERE type IN ('user', 'approval_resolved', 'provider_switched', 'workplace_moved', 'transcript_handoff')
            UNION ALL SELECT now || later FROM chat_outbox`,
         )
         .all() as { text: string }[];
@@ -379,14 +379,15 @@ export function createEventStore(db: DatabaseSync, onChange: Notify, getChat: (i
       return row ? (JSON.parse(row.data) as ChatEventDataOf<"workplace_moved">) : null;
     },
     /**
-     * 作業場所を移して新しい会話にした区切りの、新しい会話にまだ渡し終えていない引き継ぎの文（その区切りのあとに最後まで終わった作業がなく、
-     * AI の交代・コンテキストの消去もない。なければ null）。移したあとの作業が失敗しても渡し直す（同じ資料が 2 度届いても重なるだけで、届かないと会話の文脈を失う）
+     * 新しい会話にまだ渡し終えていない、記録で引き継ぐ文（いちばん新しい、記録での引き継ぎ transcript_handoff か、作業場所を移して新しい会話にした区切りの
+     * handoff_context。そのあとに最後まで終わった作業がなく、AI の交代・コンテキストの消去もない。なければ null）。
+     * 作業が失敗しても渡し直す（同じ資料が 2 度届いても重なるだけで、届かないと会話の文脈を失う）
      */
-    pendingWorkplaceHandoff(chatId: number): string | null {
+    pendingTranscriptHandoff(chatId: number): string | null {
       const row = db
         .prepare(
-          `SELECT json_extract(m.data, '$.handoff_context') AS context FROM chat_events m
-           WHERE m.chat_id = $chat AND m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL
+          `SELECT coalesce(json_extract(m.data, '$.handoff_context'), json_extract(m.data, '$.context')) AS context FROM chat_events m
+           WHERE m.chat_id = $chat AND ((m.type = 'workplace_moved' AND json_extract(m.data, '$.handoff_context') IS NOT NULL) OR m.type = 'transcript_handoff')
              AND NOT EXISTS (SELECT 1 FROM chat_events r WHERE r.chat_id = $chat AND r.id > m.id
                AND ((r.type = 'result' AND json_extract(r.data, '$.status') = 'completed') OR r.type IN ('provider_switched', 'context_cleared')))
            ORDER BY m.id DESC LIMIT 1`,

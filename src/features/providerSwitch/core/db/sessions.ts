@@ -33,6 +33,10 @@ export function createChatProviderSessionStore(db: DatabaseSync) {
     removeAll(chatId: number): void {
       db.prepare("DELETE FROM chat_provider_sessions WHERE chat_id = ?").run(chatId);
     },
+    /** fromEventId から後ろの記録まで引き継いだ覚え（位置の分からないものも）を捨てる（巻き戻して、その記録を消したとき） */
+    removeFrom(chatId: number, fromEventId: number): void {
+      db.prepare("DELETE FROM chat_provider_sessions WHERE chat_id = ? AND (last_event_id IS NULL OR last_event_id >= ?)").run(chatId, fromEventId);
+    },
     /** 覚えているセッションの ID（ids を渡せばそのうちのものだけ。on を渡せば、ほかの Kickoff の DB で調べる。chat の会話記録を片付けるかの判定） */
     remembered(ids?: readonly string[], on: DatabaseSync = db): Set<string> {
       if (ids?.length === 0) return new Set();

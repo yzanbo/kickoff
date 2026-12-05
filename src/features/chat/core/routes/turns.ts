@@ -14,9 +14,9 @@ import { workdirOf } from "@/features/chat/core/workdir";
  * 圧縮は compact、AI が予約した作業場所の移動の取り消しは workplaceMove）。作業中にはできない操作は 409（Runner の requireIdle）。
  * 様子が変わるだけ（止める・やめる）で返すものがなければ 204（変わった様子は SSE の chat_live で届く）
  */
-export function turnRoutes({ store, runner, providers, userSent, chatParam }: Pick<ChatRouteDeps, "store" | "runner" | "providers" | "userSent" | "chatParam">) {
-  /** 巻き戻しで使う（ファイルの記録を、チャットが動いた作業場所で探す） */
-  const deps = { store, runner, providers };
+export function turnRoutes({ store, runner, providers, attachments, providerHandoff, userSent, chatParam }: Pick<ChatRouteDeps, "store" | "runner" | "providers" | "attachments" | "providerHandoff" | "userSent" | "chatParam">) {
+  /** 巻き戻しで使う（ファイルの記録を、チャットが動いた作業場所で探す。記録で引き継ぐ長文は添付の置き場に置く） */
+  const deps = { store, runner, providers, files: attachments, providerHandoff };
   return implement(chatTurnContract, {
     context: { chatId: chatParam, taskId: { parse: (raw: string) => raw } },
     // 送る口 1 本（@shared/chat/send の SendBody。when: now = 止めずに伝える / later = 作業中なら送信待ちへ。答えは SendResult）。

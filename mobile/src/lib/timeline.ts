@@ -5,6 +5,7 @@ import type { ProviderId } from "@shared/settings/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { AI_SHOW_VISUAL_TOOL, AI_UPDATE_VISUAL_TOOL, collectVisuals, visualIdOf, type ChatVisual } from "@shared/visuals/aiVisual";
 import { workplaceMoveLine } from "@shared/workplaceMove/workplaceMoves";
+import { TRANSCRIPT_HANDOFF_LINE } from "@shared/chat/boundaries";
 import { providerAtEvent, providerBoundaries, providerSwitchLine } from "@shared/providerSwitch/providerSwitch";
 import { createToolText } from "@shared/chat/toolText";
 import { denyReasonText, hasDenyReason } from "@shared/chat/denyReason";
@@ -123,6 +124,10 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
       case "workplace_moved":
         // 作業場所を移した区切り
         items.push({ kind: "notice", id: e.id, text: workplaceMoveLine(e.data) });
+        break;
+      case "transcript_handoff":
+        // 会話を記録で引き継いだところ（渡した中身はパソコンのチップで見る）
+        items.push({ kind: "notice", id: e.id, text: TRANSCRIPT_HANDOFF_LINE });
         break;
       default:
         break;

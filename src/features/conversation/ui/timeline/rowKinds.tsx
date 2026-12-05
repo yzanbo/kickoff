@@ -14,6 +14,7 @@ import { ROW_ESTIMATES, type EstimateContext, type EstimateKind } from "./rowEst
 import { TurnEnd } from "./TurnEnd";
 import { Thinking } from "./rows/Thinking";
 import { ContextClearedDivider, WorkplaceMovedDivider } from "./rows/dividers";
+import { TranscriptHandoffRow } from "./rows/TranscriptHandoff";
 import { EventNote, ResolvedRow } from "./rows/notes";
 import { UserRow } from "./rows/UserRow";
 import { CreatedChildRow } from "./rows/CreatedChildRow";
@@ -74,6 +75,7 @@ export const EVENT_ROWS: { [T in ChatEvent["type"]]?: EventRow<ChatEventOf<T>> }
   context_cleared: { render: (e) => <ContextClearedDivider event={e} /> },
   provider_switched: { render: (e) => <ProviderSwitchRecord event={e} /> },
   workplace_moved: { render: (e) => <WorkplaceMovedDivider event={e} /> },
+  transcript_handoff: { render: (e) => <TranscriptHandoffRow event={e} /> },
 };
 
 const eventRowOf = <E extends ChatEvent>(event: E) => EVENT_ROWS[event.type] as EventRow<E> | undefined;

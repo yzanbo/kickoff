@@ -1,7 +1,6 @@
 import "./TurnEnd.css";
 import { GitBranch } from "lucide-react";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
-import { LOCKED_LABELS } from "@shared/chat/boundaries";
 import { cx } from "@/foundation/ui/lib/cx";
 import { formatClock, formatDuration } from "@/foundation/ui/lib/time";
 import { copyRich } from "@/features/conversation/ui/richCopy";
@@ -13,9 +12,7 @@ import { TurnChanges } from "@/features/conversation/ui/tools/TurnChanges";
 import { FailedTurnActions } from "@/features/conversation/ui/rewind/FailedTurnActions";
 import { PlanReadyActions } from "@/features/conversation/ui/plan/PlanReadyActions";
 import { HandBackButton, HandBackMarks } from "@/features/childChats/ui";
-import { useFeatureBlock } from "@/features/ai/ui";
-import { useBeforeWorkplaceMove, useTimelineBusy, turnsApi, useKnownChat } from "@/features/chat/ui";
-import { useBeforeProviderSwitch } from "@/features/providerSwitch/ui";
+import { useTimelineBusy, turnsApi, useKnownChat } from "@/features/chat/ui";
 import type { TurnExtras } from "./turnExtras";
 import { turnExtras } from "./selectors";
 
@@ -37,7 +34,7 @@ export function TurnEnd({ event }: { event: ChatEventOf<"result"> }) {
 
 /**
  * 作業の終わりの行: 中断・失敗の知らせ、作業時間、その作業での返答のコピー、ここから分岐。
- * 時刻に乗せると、終わった時刻を出す。分岐は、その時点の会話の位置が分かるときだけ（作業中は出さない）。
+ * 時刻に乗せると、終わった時刻を出す。分岐は、最後まで終わった作業の終わりからだけ（作業中は出さない）。
  * 子チャットでは「親チャットに渡す ▾」（最後まで終わった作業の最後の返答を、そのまま親に渡す。まとめの頼みに答えた作業では文字のボタンで目立たせる。
  * まとめを書いてもらうのは ▾ から）
  */
@@ -48,11 +45,6 @@ function TurnFooter({ event, extras }: { event: ChatEventOf<"result">; extras: T
   const busy = useTimelineBusy();
   const chat = useKnownChat(event.chat_id);
   const child = chat && chat.parent_chat_id !== null && !chat.archived_at ? chat : undefined;
-  // そのチャットの AI で分岐できなければ、押せない形にして理由を出す
-  // 作業場所を移した区切りより前の地点からは分岐できない
-  const beforeMove = useBeforeWorkplaceMove(event.chat_id, event.id);
-  const beforeSwitch = useBeforeProviderSwitch(event.chat_id, event.id);
-  const forkBlock = useFeatureBlock("fork") ?? (beforeMove ? LOCKED_LABELS.workplace_moved.fork : beforeSwitch ? LOCKED_LABELS.provider_switched.fork : null);
   const status = data.status === "cancelled" ? "中断しました" : data.status === "failed" ? `失敗しました: ${data.text ?? ""}` : null;
   const worked = turnStart && formatDuration(new Date(event.created_at).getTime() - new Date(turnStart).getTime());
   if (!status && !worked && !turnText) return null;
@@ -64,17 +56,16 @@ function TurnFooter({ event, extras }: { event: ChatEventOf<"result">; extras: T
       {turnHandoffs && <HandBackMarks handoffs={turnHandoffs} />}
       {/* 書式付き（見出し・表がほかのアプリでも崩れない）と Markdown の文の両方でコピーする */}
       {turnText && <CopyButton size="sm" copy={() => copyRich(turnText)} label="返答をコピー" className="turn-action" />}
-      {/* 止めた・失敗した作業の終わりからは分岐できない（以前の記録には message_id が付いている） */}
-      {data.message_id && data.status === "completed" && !busy && (
+      {/* 最後まで終わった作業の終わりから分岐できる（止めた・失敗した作業の最後はセッションに残らないことがある）。どの AI・区切りより前の時点でも、写せなければコアが記録で引き継ぐ */}
+      {data.status === "completed" && !busy && (
         <IconButton
           size="sm"
           icon={GitBranch}
           label="ここから分岐"
-          title={forkBlock ?? "ここから分岐（この時点までの会話で新しいチャットを始める。ファイルの変更は戻さない）"}
+          title="ここから分岐（この時点までの会話で新しいチャットを始める。ファイルの変更は戻さない）"
           iconSize={13}
           type="button"
           className="turn-action"
-          disabled={forkBlock !== null}
           onClick={() =>
             void turnsApi
               .forkChat(event.chat_id, event.id)

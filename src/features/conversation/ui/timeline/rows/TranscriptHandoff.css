@@ -1,0 +1,47 @@
+/* 会話を記録で引き継いだ印（TranscriptHandoffChip）: 区切りの文の真下の中央に小さなチップを置き、開いた中身は会話の横幅いっぱいの枠にする */
+@layer feature {
+  .transcript-handoff {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+  }
+
+  .transcript-handoff-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 8px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--fill-chip);
+    color: var(--muted);
+    font-size: var(--chat-fs-12);
+    cursor: pointer;
+  }
+
+  .transcript-handoff-chip:hover {
+    color: var(--text);
+  }
+
+  .transcript-handoff-chip[aria-expanded="true"] {
+    background: var(--fill-selected);
+    color: var(--text);
+  }
+
+  .transcript-handoff-body {
+    align-self: stretch;
+    max-height: 260px;
+    margin: 0;
+    padding: 10px 12px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+    color: var(--text);
+    font-size: var(--chat-fs-12);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

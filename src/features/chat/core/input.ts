@@ -4,6 +4,7 @@ import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
 import type { Attachment, ChatOptionsPatch, GitHubLink } from "@shared/chat/types";
+import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid, NotFound } from "@/foundation/core/errors";
@@ -32,6 +33,8 @@ export interface StartChatInput {
   prepareSession?: () => Promise<string>;
   /** 最初の発言の前に残すお知らせ（子チャットで、親の会話を引き継いだか） */
   notice?: string;
+  /** 記録で引き継ぐ親の会話（子チャットで、親の会話を写せないとき。お知らせのあと・最初の発言の前に残し、最初の作業から添える） */
+  transcript?: ChatEventDataOf<"transcript_handoff">;
   /** 名前（1 行目・AI が付ける名前）のもとにする文（なければ prompt。子チャットでは引用を除いた質問だけ） */
   titleText?: string;
   /** ノートのチャット: どのノートについてのチャットか（ノートのフォルダからの相対パス） */
@@ -85,6 +88,7 @@ export async function createChat(deps: RunnerDeps, input: StartChatInput, create
   // 親の会話を引き継ぐ子チャットは、親の会話を写したセッションの続きから始める
   const chat = input.sessionId ? store.chats.update(made.id, { session_id: input.sessionId }) : made;
   if (input.notice) store.events.add(chat.id, { type: "notice", message: input.notice });
+  if (input.transcript) store.events.add(chat.id, { type: "transcript_handoff", ...input.transcript });
   const attachments = input.attachments ?? [];
   const messageUuid = randomUUID();
   store.events.add(chat.id, { type: "user", text: input.prompt, ...(attachments.length ? { attachments } : {}), message_uuid: messageUuid });

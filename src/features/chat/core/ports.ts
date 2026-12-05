@@ -64,6 +64,8 @@ export interface ProviderHandoffPort {
   onBoot(): void;
   /** コンテキストを消去した: 離れた AI のセッションの覚えを捨てる（戻しても消去前の会話を再開しない） */
   cleared(chatId: number): void;
+  /** 巻き戻して fromEventId から後ろの記録を消した: 消した記録まで引き継いだ離れた AI のセッションの覚えを捨てる（戻しても消した会話を再開しない） */
+  rewound(chatId: number, fromEventId: number): void;
   /** そのチャットが覚えている離れた AI のセッション（会話記録の片付けで、使っているものとして数える） */
   sessionsOf(chatId: number): { session_id: string; provider: ProviderId }[];
   /** どれかのチャットが離れた AI のセッションとして覚えている ID（会話記録を片付けるかの判定） */

@@ -3,7 +3,7 @@ import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import type { AiApi } from "@/features/ai/core/index";
-import type { UploadStore } from "@/features/attachments/core/index";
+import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { AiCreateChatDeps } from "./aiCreateChat";
 import { watchAutoHandBack } from "./autoHandBack";
@@ -36,12 +36,14 @@ export interface ChildChatsApi {
 export function createChildChats(k: Pick<Kernel, "bus" | "clock">, deps: ChildChatsDeps): CoreFeature<ChildChatsApi> {
   const { store, runner } = deps.chat;
   const providers = deps.ai.providers;
-  /** 作る側のチャット（parent）の会話を写す元にしてチャットを作って動かし、会話を引き継いだか（写し終えた・いま写している）を返す */
+  const files = transcriptFilesOf(deps.uploads);
+  /** 作る側のチャット（parent）の会話を写す元にしてチャットを作って動かし、会話を引き継いだか（写し終えた・いま写している・記録で引き継いだ）を返す */
   const startChat: AiCreateChatDeps["startChat"] = async (parent, input) => {
-    const chat = await startChildChat({ store, runner, providers }, parent, input);
+    const chat = await startChildChat({ store, runner, providers, files }, parent, input);
     // 写すのは作ったあとで待たずに進める。もう写し終えていることもあるので店から引き直す
     const live = runner.live(chat.id);
-    return { chat, inherited: (live.phase === "preparing" && live.preparing_for === "inherit") || (store.chats.get(chat.id)?.session_id ?? null) !== null };
+    const copying = live.phase === "preparing" && live.preparing_for === "inherit";
+    return { chat, inherited: copying || (store.chats.get(chat.id)?.session_id ?? null) !== null || store.events.pendingTranscriptHandoff(chat.id) !== null };
   };
   const forked: ((fromChatId: number, toChatId: number) => Promise<void>)[] = [];
   deps.chat.addTurnContributor(childChatTurnParts(store));

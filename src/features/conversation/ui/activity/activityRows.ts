@@ -2,6 +2,7 @@
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { relayedText } from "@shared/chat/prompts";
 import { workplaceMoveLine } from "@shared/workplaceMove/workplaceMoves";
+import { TRANSCRIPT_HANDOFF_LINE } from "@shared/chat/boundaries";
 import { providerSwitchLine } from "@shared/providerSwitch/providerSwitch";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { TREE_MAX_DEPTH, walkDown } from "@shared/foundation/tree";
@@ -190,6 +191,8 @@ function rowOf(item: TimelineItem, agent: string | null, owner: SubagentEntry | 
       return { ...base, kind: "note", text: providerSwitchLine(e.data) };
     case "workplace_moved":
       return { ...base, kind: "note", text: workplaceMoveLine(e.data) };
+    case "transcript_handoff":
+      return { ...base, kind: "note", text: TRANSCRIPT_HANDOFF_LINE };
     case "notice":
       return { ...base, kind: "note", text: firstLine(e.data.message) };
     case "error":
