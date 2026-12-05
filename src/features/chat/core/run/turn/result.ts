@@ -32,10 +32,19 @@ export function applyResult(store: Pick<ChatStoreDeps, "chats" | "events" | "set
     text: result.status === "completed" ? result.result : result.error,
     ...(network ? { network: true } : {}),
     ...(result.usageLimit ? { usage_limit: { resets_at: result.usageLimit.resetsAt ?? null } } : {}),
-    // 分岐・巻き戻しの起点（最後まで終わったときだけ。止めた作業の最後のメッセージはセッションに残らないことがある）
-    ...(result.status === "completed" && result.lastMessageId && result.sessionId ? { session_id: result.sessionId, message_id: result.lastMessageId } : {}),
+    ...resumePointOf(result),
   };
   recordTurnEnd(store, chatId, { since: compact || network ? null : since, result: compact && result.status === "completed" ? null : end }, (event) => void recordEvent(store, runtime, event));
+}
+
+/**
+ * 作業の終わりの記録に残す、分岐・巻き戻しの起点（最後まで終わったときだけ。止めた作業の最後のメッセージはセッションに残らないことがある）。
+ * session_id はメッセージの ID を返さない AI（ACP）でも残す: 会話を丸ごと写す AI は、起点がいまのセッションの最後かを session_id だけで見る
+ * （continuationAt の copy）。message_id は時点を指して写す AI だけが使う
+ */
+export function resumePointOf(result: ProviderTurnResult): Pick<ChatEventDataOf<"result">, "session_id" | "message_id"> {
+  if (result.status !== "completed" || !result.sessionId) return {};
+  return { session_id: result.sessionId, ...(result.lastMessageId ? { message_id: result.lastMessageId } : {}) };
 }
 
 /**

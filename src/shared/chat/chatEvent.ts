@@ -52,7 +52,8 @@ export type ChatEventData =
       previews?: Record<string, string>;
     }
   /**
-   * 作業の終わり。session_id と message_id: その時点の会話の位置（ここから分岐するときに使う。分岐したチャットに写しても元の会話を指す）。
+   * 作業の終わり。session_id と message_id: その時点の会話の位置（ここから分岐するときに使う。分岐したチャットに写しても元の会話を指す。
+   * 最後まで終わった作業だけに付け、message_id はメッセージの ID を返す AI だけ。ACP は session_id だけで、丸ごと写す起点に使う）。
    * network: 通信の切断で失敗した（そのとき動いていたサブエージェントも通信で止まった）。
    * usage_limit: 使用枠の上限で止まった（resets_at: 枠が戻る時刻。分からなければ null）
    */
