@@ -1,5 +1,6 @@
 // 内蔵ターミナル（xterm.js）を作り、コアのシェルにつなぐ（TerminalPane が使う。xterm・WebSocket とのつなぎは部品の外に置く）
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
@@ -21,10 +22,15 @@ const commandExited = (code: number) => `\r\n\x1b[2m[終了しました${code ==
 const disconnected = (command: boolean) => `\r\n\x1b[2m[Kickoff のコアとのつなぎが切れました。${command ? "［もう一度流す］で始め直します" : "キーを押すと新しいシェルを開きます"}]\x1b[0m\r\n`;
 
 
+/** 中を探すとき、印を付けて数える一致の上限（超えたら「1000+」。xterm の検索の部品の既定と同じ） */
+export const TERMINAL_MATCHES_LIMIT = 1000;
+
 /** 作ったターミナル（部品は返り値を ref に持つだけ） */
 export interface TerminalSession {
   term: Terminal;
   fit: FitAddon;
+  /** 中を探す（TerminalFindBar） */
+  search: SearchAddon;
   /** ［もう一度流す］: 画面を消して、同じコマンドで始め直す */
   rerun: () => void;
   dispose: () => void;
@@ -56,9 +62,13 @@ export function createTerminalSession(el: HTMLDivElement, opts: TerminalSessionO
     cursorBlink: true,
     scrollback: 5000,
     theme: terminalTheme(opts.theme),
+    // 検索の一致の印（registerDecoration）が、xterm では実験中の API のため
+    allowProposedApi: true,
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
+  const search = new SearchAddon({ highlightLimit: TERMINAL_MATCHES_LIMIT });
+  term.loadAddon(search);
   // URL は ⌘ を押しながら押すと開く（VS Code と同じ）
   term.loadAddon(new WebLinksAddon((event, uri) => event.metaKey && opts.openUrl(uri)));
   term.open(el);
@@ -172,5 +182,5 @@ export function createTerminalSession(el: HTMLDivElement, opts: TerminalSessionO
     observer.disconnect();
     term.dispose();
   };
-  return { term, fit, rerun, dispose };
+  return { term, fit, search, rerun, dispose };
 }

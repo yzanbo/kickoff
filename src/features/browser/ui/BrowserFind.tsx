@@ -24,9 +24,9 @@ export function useBrowserFind({ paneRef, view, visible, tabKey }: {
     const api = nativeBrowserTab();
     if (!pane || !view || !api) return;
     // タブの名前のボタンにピントがあるときも、そのタブのブラウザで開く
-    const unregister = registerPageFind(pane, open, (target) =>
-      tabKey !== null && target.closest<HTMLElement>(".panel-tab.active[data-browser-tab-key]")?.dataset.browserTabKey === tabKey,
-    );
+    const unregister = registerPageFind(pane, open, {
+      related: (target) => tabKey !== null && target.closest<HTMLElement>(".panel-tab.active[data-browser-tab-key]")?.dataset.browserTabKey === tabKey,
+    });
     const off = api.onFindRequested((id) => {
       if (!pane.checkVisibility() || pane.closest("[inert]")) return;
       try {

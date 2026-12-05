@@ -6,7 +6,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { TerminalTabMeta } from "@shared/terminal/types";
 import { useAppliedTheme } from "@/foundation/ui/theme/useAppliedTheme";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { registerPageFind } from "@/foundation/ui/kit/pageFind";
 import { nativeTerminal, type NativeTerminal } from "./native";
+import { TerminalFindBar } from "./TerminalFindBar";
 import { createTerminalSession, type TerminalSession } from "./terminalSession";
 import { terminalTheme } from "./terminalTheme";
 import { useTerminalSelectionMenu } from "./useTerminalSelectionMenu";
@@ -38,6 +40,7 @@ interface Props {
  * 使うときだけ読み込む（Panel から lazy で読む）
  */
 export default function TerminalPane({ termKey, cwd, command, env, meta, visible, focused = visible, onOpenUrl, projectId = null }: Props) {
+  const paneRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   // 作ったターミナル（xterm と大きさ合わせ・流し直し。作るのは部品の外の createTerminalSession）
   const session = useRef<TerminalSession>(undefined);
@@ -49,6 +52,8 @@ export default function TerminalPane({ termKey, cwd, command, env, meta, visible
   const [commandDone, setCommandDone] = useState(false);
   // 選んだ文の小さな「チャットに追加 ▾」と、右クリックのコピー・「チャットに追加」
   const selectionMenu = useTerminalSelectionMenu({ projectId, cwd, term: () => session.current?.term, screen: () => ref.current });
+  // 中を探す欄（0 = 閉じている。⌘F を押すたびに増やして、欄にピントを置き直す）
+  const [findSignal, setFindSignal] = useState(0);
 
   // 作るのはタブ（termKey）ごとに 1 回。cwd・コマンド・テーマは作るときの値（タブが変わらない限り同じ。テーマの切り替えは下の effect）
   const mount = useEffectEvent((el: HTMLDivElement, native: NativeTerminal) => {
@@ -93,20 +98,38 @@ export default function TerminalPane({ termKey, cwd, command, env, meta, visible
     if (focused) session.current?.term.focus();
   }, [focused]);
 
+  // ページの中を探すキー（page.find。既定 ⌘F）: ターミナルにピントがある・最後に押したのがターミナルなら、ターミナルの中を探す
+  // （ピントがどこにもないときは選ばない。ボードの検索欄・ほかのページの検索を奪わない）
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el || !nativeTerminal()) return;
+    return registerPageFind(el, () => setFindSignal((n) => n + 1), { onlyWhenUsed: true });
+  }, []);
+  const closeFind = () => {
+    setFindSignal(0);
+    session.current?.term.focus();
+  };
+
   return (
-    <div
-      className="terminal-pane"
-      // ⌘ のないキー（⌃B・⌃K・Esc など）はシェルのもの。アプリのショートカットやパネルを閉じる Esc に渡さない
-      // （⌃`・⌃Tab・⌃1〜⌃9 などは、殻が捕捉の段階でここより先に受ける。terminalSession.ts）
-      onKeyDown={(e) => {
-        selectionMenu.handlers.onKeyDown();
-        if (!e.metaKey) e.stopPropagation();
-      }}
-      onContextMenu={selectionMenu.handlers.onContextMenu}
-      onMouseUp={selectionMenu.handlers.onMouseUp}
-      onWheel={selectionMenu.handlers.onWheel}
-    >
-      {nativeTerminal() ? <div ref={ref} className="terminal-screen" /> : <p className="muted small">ターミナルは Mac のアプリでだけ使えます。</p>}
+    <div ref={paneRef} className="terminal-pane">
+      {nativeTerminal() ? (
+        <div
+          ref={ref}
+          className="terminal-screen"
+          // ⌘ のないキー（⌃B・⌃K・Esc など）はシェルのもの。アプリのショートカットやパネルを閉じる Esc に渡さない
+          // （⌃`・⌃Tab・⌃1〜⌃9 などは、殻が捕捉の段階でここより先に受ける。terminalSession.ts）
+          onKeyDown={(e) => {
+            selectionMenu.handlers.onKeyDown();
+            if (!e.metaKey) e.stopPropagation();
+          }}
+          onContextMenu={selectionMenu.handlers.onContextMenu}
+          onMouseUp={selectionMenu.handlers.onMouseUp}
+          onWheel={selectionMenu.handlers.onWheel}
+        />
+      ) : (
+        <p className="muted small">ターミナルは Mac のアプリでだけ使えます。</p>
+      )}
+      {findSignal > 0 && <TerminalFindBar key={termKey} session={() => session.current} theme={theme} focusSignal={findSignal} onClose={closeFind} />}
       {commandDone && (
         <button type="button" className="btn terminal-rerun" onClick={() => session.current?.rerun()} title={command}>
           <RotateCcw size={13} /> もう一度流す
