@@ -3,7 +3,7 @@ import type { PanelTab } from "@/features/panel/ui/panelTypes";
 import { focusedPane, isHomePane, isTabVisible } from "@/features/panel/ui/layout/paneTree";
 import { requestWindowClose } from "@/foundation/ui/lib/desktopApp";
 import { isTablessPopout } from "@/foundation/ui/navigation/popout";
-import { tabKeysPanelKey } from "@/features/panel/ui/panelHost";
+import { overlayOpen, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
 import { parsePanelKey, type PanelSurface } from "@/features/panel/ui/surface";
 import type { TabBase } from "@/features/panel/ui/kind";
 import { closeTab, returnToHome } from "./actions";
@@ -58,7 +58,7 @@ export function closeTabAsButton(panel: string, tab: PanelTab, home: boolean): v
  * ダイアログ・メニューが開いている・欄が閉じている・タブがないときは何もしない（false）
  */
 export function closeFocusedTabOrWindow(): boolean {
-  if (document.querySelector("dialog[open], [role=menu]")) return false;
+  if (overlayOpen()) return false;
   const panel = tabKeysPanelKey();
   if (panel === undefined) {
     if (!isTablessPopout()) return false;

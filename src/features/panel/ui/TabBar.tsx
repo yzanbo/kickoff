@@ -12,6 +12,7 @@ import { confirmTabsClose } from "@/features/panel/ui/state/closeTabs";
 import { splitShownTab } from "@/features/panel/ui/state/actions";
 import { surfaceOf } from "@/features/panel/ui/state/panelStore";
 import { PaneTab } from "@/features/panel/ui/tabs/PaneTab";
+import { tabKeyAttrs } from "@/features/panel/ui/tabs/shownTabOrder";
 import type { PanelViewMenu } from "@/features/panel/ui/tabs/PanelViewMenu";
 import type { TabRename } from "@/features/panel/ui/tabs/useTabRename";
 import { PanelCloseButton, PanelTools, type PanelFrame } from "./PanelTools";
@@ -94,7 +95,7 @@ export function TabBar({
           insertAt && !insertAt.after && insertAt.index === i && "split-insert-before",
           insertAt && (insertAt.after || insertAt.index === count) && i === insertAt.index - 1 && "split-insert-after",
         )}
-        extra={{ ...drag.tabProps(t.key), ...dragAttrs(null, { source: drag.dragging === t.key }), onContextMenu: (e) => onTabMenu(t.key, e) }}
+        extra={{ ...drag.tabProps(t.key), ...dragAttrs(null, { source: drag.dragging === t.key }), ...tabKeyAttrs(t.key), onContextMenu: (e) => onTabMenu(t.key, e) }}
         rename={rename}
       />
     );
@@ -104,6 +105,7 @@ export function TabBar({
     <div
       className={cx("panel-tabs", slideInner && "slide-pane-inner", insertAt !== null && pane.tabs.length === 0 && "split-insert-bar")}
       role="tablist"
+      data-pane-id={pane.id}
       inert={!panel.panelOpen}
       onPointerDown={() => panel.focusPane(pane.id)}
       onContextMenu={view.has ? view.open : undefined}

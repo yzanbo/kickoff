@@ -29,6 +29,9 @@ export function watchPanelFocus(): void {
   for (const type of ["pointerdown", "focusin"] as const) window.addEventListener(type, (e) => (lastPanelKey = panelKeyOf(e.target)), true);
 }
 
+/** ダイアログ・メニューが開いているか（開いている間は、タブを閉じる・替えるキーで欄を動かさない。そちらが先に受ける） */
+export const overlayOpen = (): boolean => document.querySelector("dialog[open], [role=menu]") !== null;
+
 /**
  * タブを閉じるキー（⌘W）が相手にする欄: ピントのある欄。ピントがどこにもない（閉じたタブの中身にピントがあって消えた）ときは、最後に押した・ピントが入った欄
  * （続けて押すと次のタブも閉じる。欄の外を押していれば undefined）
