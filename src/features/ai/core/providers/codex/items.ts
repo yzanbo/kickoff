@@ -1,6 +1,6 @@
 import { cleanTerminalText } from "@shared/foundation/text/terminal";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
-import { clipToolResult, contentText, createCommandOutputTail, setCompacting, type CommandOutputTail } from "@/features/ai/core/providers/shared/events";
+import { clipToolResult, compactTokens, contentText, createCommandOutputTail, setCompacting, type CommandOutputTail } from "@/features/ai/core/providers/shared/events";
 import type { FileUpdateChange, ThreadItem, ThreadTokenUsage } from "./protocol";
 import { toolUse } from "@shared/ai/claudeTools";
 
@@ -128,11 +128,10 @@ export function itemCompleted(item: ThreadItem, cb: ProviderCallbacks, state: It
     }
     case "contextCompaction": {
       // 要約の記録を先に残してから圧縮中を外す（Claude Code と同じ順。圧縮中に預かった「いま」が圧縮の下に並ぶ）
-      // 始めたときの大きさが分かれば前後を、分からなければ（手で頼んだ圧縮は app-server を起こした直後で、まだ数が届いていない）いまの数だけを残す
-      const now = state.usage?.last.totalTokens ?? 0;
+      // 手で頼んだ圧縮は app-server を起こした直後で、始めたときの大きさがまだ届いていないことがある（compactTokens がいまの数だけを残す）
       const pre = state.preCompactTokens;
       state.preCompactTokens = null;
-      cb.emit({ type: "compact", trigger: state.manualCompact ? "manual" : "auto", ...(pre !== null && pre !== now ? { pre_tokens: pre, post_tokens: now } : { pre_tokens: now }) });
+      cb.emit({ type: "compact", trigger: state.manualCompact ? "manual" : "auto", ...compactTokens(pre, state.usage?.last.totalTokens ?? 0) });
       setCompacting(state, cb, false);
       return;
     }

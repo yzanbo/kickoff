@@ -1,3 +1,4 @@
+import { asRecord } from "@shared/foundation/record";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import { blockText, clipToolResult, setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ToolCall, ToolCallContent } from "./protocol";
@@ -64,7 +65,6 @@ export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks =
 /** 一緒に頼んだツールが断られ、CLI が止めたツールの結果の文（中身のない failed。何が起きたかを AI と利用者に分かるように） */
 export const SKIPPED_AFTER_REJECT = "実行されませんでした（一緒に頼んだツールが断られたため）";
 
-const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
 /** 書きかけの返答・思考を記録に出す */
@@ -80,7 +80,7 @@ export function flushText(cb: ProviderCallbacks, state: UpdateState): void {
 
 /** コマンドの文（rawInput の command・agy の CommandLine。配列ならつなぐ。なければ題） */
 export function commandOf(call: ToolCall): string {
-  const raw = record(call.rawInput);
+  const raw = asRecord(call.rawInput);
   const command = raw.command ?? raw.cmd ?? raw.CommandLine;
   if (Array.isArray(command)) return command.map(String).join(" ");
   return str(command) ?? call.title ?? "";
@@ -91,7 +91,7 @@ export function commandOf(call: ToolCall): string {
  * 場所（locations）を付けない頼みでも、守りがパスに当たるように読む）
  */
 export function pathsOf(call: ToolCall): string[] {
-  const raw = record(call.rawInput);
+  const raw = asRecord(call.rawInput);
   const fromDiff = (call.content ?? []).flatMap((c) => (c.type === "diff" ? [c.path] : []));
   const fromLocations = (call.locations ?? []).map((l) => l.path);
   const fromInput = [str(raw.file_path), str(raw.path), str(raw.destination), str(raw.new_path), str(raw.Path), str(raw.TargetFile)].filter((p): p is string => Boolean(p));
@@ -119,7 +119,7 @@ export function mcpToolOf(call: ToolCall, servers: string[]): { server: string; 
 /** ツールの呼び出しを Claude Code の形（名前・入力）にする（ファイルの変更は差分ごとに分ける） */
 export function callAsTools(call: ToolCall, servers: string[]): { name: string; input: Record<string, unknown> }[] {
   const mcp = mcpToolOf(call, servers);
-  if (mcp) return [{ name: `mcp__${mcp.server}__${mcp.tool}`, input: record(call.rawInput) }];
+  if (mcp) return [{ name: `mcp__${mcp.server}__${mcp.tool}`, input: asRecord(call.rawInput) }];
   const diffs = (call.content ?? []).filter((c): c is Extract<ToolCallContent, { type: "diff" }> => c.type === "diff");
   const path = pathsOf(call)[0] ?? "";
   switch (call.kind) {
@@ -133,11 +133,11 @@ export function callAsTools(call: ToolCall, servers: string[]): { name: string; 
     case "read":
       return [toolUse.read(path)];
     case "search":
-      return [toolUse.grep(str(record(call.rawInput).pattern) ?? str(record(call.rawInput).query) ?? call.title ?? "", path || undefined)];
+      return [toolUse.grep(str(asRecord(call.rawInput).pattern) ?? str(asRecord(call.rawInput).query) ?? call.title ?? "", path || undefined)];
     case "fetch":
-      return [toolUse.webFetch(str(record(call.rawInput).url) ?? call.title ?? "")];
+      return [toolUse.webFetch(str(asRecord(call.rawInput).url) ?? call.title ?? "")];
     default:
-      return [{ name: call.name || call.title || "Tool", input: { ...record(call.rawInput), ...(call.title ? { description: call.title } : {}) } }];
+      return [{ name: call.name || call.title || "Tool", input: { ...asRecord(call.rawInput), ...(call.title ? { description: call.title } : {}) } }];
   }
 }
 
@@ -147,7 +147,7 @@ function resultText(call: ToolCall): string {
   if (blocks.length > 0) return blocks.join("\n");
   const out = call.rawOutput;
   if (typeof out === "string") return out;
-  const raw = record(out);
+  const raw = asRecord(out);
   const textOut = str(raw.output) ?? str(raw.stdout) ?? str(raw.text) ?? str(raw.content);
   if (textOut !== undefined) return textOut;
   return out === undefined || out === null ? "" : JSON.stringify(out);

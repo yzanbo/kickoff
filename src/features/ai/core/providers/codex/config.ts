@@ -60,7 +60,7 @@ function writableRootsOf(params: ProviderTurnParams): string[] {
 const tempDirOf = (params: ProviderTurnParams): string | null => params.sandbox?.commandTempDir ?? null;
 
 /** Kickoff が実行ごとに作る権限プロファイルの名前（[permissions.<名前>]。利用者の config.toml は書き換えず、スレッドの上書きで渡す） */
-export const CODEX_PERMISSION_PROFILE = "kickoff";
+const CODEX_PERMISSION_PROFILE = "kickoff";
 
 /** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write が書けるフォルダごとに付けていた扱い。extends では付かないので足す） */
 const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];

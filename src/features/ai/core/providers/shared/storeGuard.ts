@@ -7,3 +7,8 @@ export function storeBlocks(store: StoreGuard | null | undefined, target: string
   if (!store || !isInside(store.dir, target)) return false;
   return ![...store.readable, ...store.writable].some((dir) => isInside(dir, target));
 }
+
+/** その場所（実体のパス）を砂場が読ませないか（保存先の例外でない所か、見せないノートの置き場 deniedRead の中。書ける場所の中でも止める） */
+export function readBlocked(store: StoreGuard | null | undefined, deniedRead: readonly string[], target: string): boolean {
+  return storeBlocks(store, target) || deniedRead.some((dir) => isInside(dir, target));
+}

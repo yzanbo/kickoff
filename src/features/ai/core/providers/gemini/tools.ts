@@ -1,3 +1,4 @@
+import { asRecord } from "@shared/foundation/record";
 import path from "node:path";
 import type { AcpPlanFile, AcpSubagentCall } from "@/features/ai/core/providers/acp/delegation";
 import type { ToolCall } from "@/features/ai/core/providers/acp/protocol";
@@ -5,7 +6,6 @@ import { pathsOf } from "@/features/ai/core/providers/acp/updates";
 
 /** agy の独自のツールの読み方（ACP に決まりがないもの。agy 1.5.24 で確かめた形） */
 
-const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /**
@@ -14,7 +14,7 @@ const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ?
  */
 export function agySubagentOf(call: ToolCall): AcpSubagentCall | null {
   if (!/\binvoke_subagent\b/.test(`${call.name ?? ""} ${call.title ?? ""}`)) return null;
-  const raw = record(call.rawInput);
+  const raw = asRecord(call.rawInput);
   const role = text(raw.Role);
   const type = text(raw.TypeName);
   return { description: role ?? type ?? "サブエージェント", prompt: text(raw.Prompt), subagentType: type };
@@ -33,6 +33,6 @@ export function agyPlanFileOf(call: ToolCall, cwd: string): AcpPlanFile | null {
   const candidates = [...pathsOf(call), ...(fromTitle ? [path.resolve(cwd, fromTitle)] : [])];
   const file = candidates.find((p) => path.basename(p) === PLAN_FILE && path.basename(path.dirname(path.dirname(p))) === "brain");
   if (!file) return null;
-  const content = record(call.rawInput).Content;
+  const content = asRecord(call.rawInput).Content;
   return { path: file, content: typeof content === "string" ? content : null };
 }

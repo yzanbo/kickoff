@@ -3,7 +3,7 @@
 // CLI 自身もそのコマンドもファイルのツールも同じ決まりの中で動かす。読むのとネットワークは絞らず（Claude の砂場と同じ）、書くのは書ける場所だけ、
 // Kickoff の保存先（中の例外のほか）と AI に見せないノートは読みも止める
 import { isInside } from "@/foundation/core/system/paths";
-import { storeBlocks } from "@/features/ai/core/providers/shared/storeGuard";
+import { readBlocked, storeBlocks } from "@/features/ai/core/providers/shared/storeGuard";
 import type { SandboxPlan, StoreGuard } from "@/features/ai/core/providers/types";
 
 /** macOS の砂場を起こすコマンド（OS に付いてくる。ここになければ砂場を起こせない） */
@@ -86,7 +86,7 @@ export function seatbeltWritable(policy: SeatbeltPolicy, target: string): boolea
 
 /** その場所（実体のパス）を、包んだ砂場の中から読めるか（seatbeltProfile と同じ順の判定） */
 export function seatbeltReadable(policy: SeatbeltPolicy, target: string): boolean {
-  return !storeBlocks(policy.store, target) && !insideAny(policy.deniedRead, target);
+  return !readBlocked(policy.store, policy.deniedRead, target);
 }
 
 /** 砂場で包んだ起動の引数（sandbox-exec -p <決まり> <CLI の実体> <CLI の引数>…） */

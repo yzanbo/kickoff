@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import { asRecord } from "@shared/foundation/record";
 import { PROVIDER_AUTH_MODE_LABELS, PROVIDER_LABELS } from "@shared/settings/types";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { AcpProvider, type AcpProviderOpts } from "@/features/ai/core/providers/acp/provider";
@@ -43,9 +44,7 @@ export function agySessionMissing(error: unknown): boolean {
 
 /** session/new の答えのプランの名前（agy 1.5.24 で確かめた形: _meta.antigravity.tier.name。"Antigravity Starter Quota" など。なければ null） */
 export function agyPlanOf(session: SessionResponse): string | null {
-  const antigravity = session._meta?.antigravity;
-  const tier = antigravity && typeof antigravity === "object" ? (antigravity as { tier?: unknown }).tier : null;
-  const name = tier && typeof tier === "object" ? (tier as { name?: unknown }).name : null;
+  const name = asRecord(asRecord(session._meta?.antigravity).tier).name;
   return typeof name === "string" && name.trim() ? name.trim() : null;
 }
 

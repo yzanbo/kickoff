@@ -1,5 +1,5 @@
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
-import { setCompacting } from "@/features/ai/core/providers/shared/events";
+import { compactTokens, setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ContentBlock, StopReason } from "./protocol";
 import type { UpdateState } from "./updates";
 
@@ -22,10 +22,7 @@ export function manualCompaction(state: UpdateState, cb: Pick<ProviderCallbacks,
     /** 指示が終わった（commands: そのエージェントが知らせた / のコマンドの名前） */
     finish(stop: StopReason, commands: string[]): void {
       if (stop === "end_turn" && commands.includes(COMPACT_COMMAND) && !state.compacted) {
-        // 前後が分かれば前後を、分からなければいまの数だけを残す（Codex の手での圧縮と同じ）
-        const after = state.usage?.used ?? before ?? 0;
-        const tokens = before !== null && before !== after ? { pre_tokens: before, post_tokens: after } : { pre_tokens: after };
-        cb.emit({ type: "compact", trigger: "manual", ...tokens, duration_ms: Math.max(0, now() - startedAt) });
+        cb.emit({ type: "compact", trigger: "manual", ...compactTokens(before, state.usage?.used ?? before ?? 0), duration_ms: Math.max(0, now() - startedAt) });
       }
       setCompacting(state, cb, false);
     },

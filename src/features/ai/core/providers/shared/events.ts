@@ -48,6 +48,10 @@ export function createCommandOutputTail() {
 }
 export type CommandOutputTail = ReturnType<typeof createCommandOutputTail>;
 
+/** 圧縮の記録の数（前後が分かれば前後を、分からないか変わらなければいまの数だけを残す。before: 始めたときの数・after: いまの数） */
+export const compactTokens = (before: number | null, after: number): { pre_tokens: number; post_tokens?: number } =>
+  before !== null && before !== after ? { pre_tokens: before, post_tokens: after } : { pre_tokens: after };
+
 /** 圧縮している最中かが変わったときだけ知らせる */
 export function setCompacting(state: { compacting: boolean }, cb: Pick<ProviderCallbacks, "compacting">, active: boolean): void {
   if (state.compacting === active) return;

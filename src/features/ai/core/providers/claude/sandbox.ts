@@ -37,7 +37,7 @@ type ClaudeFilesystem = NonNullable<NonNullable<Options["sandbox"]>["filesystem"
  * 例外があるときは、書ける場所が保存先を含むとき（ホームフォルダをプロジェクトにした・保存先が一時フォルダの中など）に guard が作る書かせない項目（unwritable）を入れる
  * （ふだんの保存先は書ける場所の外にあり、例外のほかはもともと書けない）
  */
-export function claudeFilesystem(sandbox: SandboxPlan): ClaudeFilesystem {
+function claudeFilesystem(sandbox: SandboxPlan): ClaudeFilesystem {
   const store = sandbox.store ?? null;
   const denyRead = [...(sandbox.deniedReadDirs ?? []), ...(store ? [store.dir] : [])];
   const allowRead = store ? [...store.readable, ...store.writable] : [];

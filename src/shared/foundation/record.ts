@@ -3,6 +3,9 @@
 /** 配列でないオブジェクトか（JSON の表として読めるか） */
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** 表として読む（表でなければ空の表。外から届いた形の欄を、ないものとして読み進められるように） */
+export const asRecord = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
+
 /** 表の項目を parseItem で読み直す（表でなければ undefined。null の項目 = 形の合わない項目は捨てる） */
 export function parseRecord<T>(value: unknown, parseItem: (item: unknown) => T | null): Record<string, T> | undefined {
   if (!isRecord(value)) return undefined;

@@ -5,7 +5,7 @@ export { askApproval, declinedNote, isAllowed, modeVerdict, permissionOnlyGate, 
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";
 export { knownModel } from "./providers/modelCatalog";
-export { storeBlocks } from "./providers/shared/storeGuard";
+export { readBlocked } from "./providers/shared/storeGuard";
 export type { ProjectAiDefaultsStore } from "./db/projectAiDefaults";
 import type { ProviderId } from "@shared/settings/types";
 import type { CoreFeature } from "@/foundation/core/feature";

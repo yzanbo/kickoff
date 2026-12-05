@@ -2,7 +2,7 @@
 // どこに書こうとして・なぜ断られたか・代わりの道を AI に書き添える（OS の文だけだと、AI が書き方を変えて試し直すため）
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { GuardVerdict } from "@/features/guard/core/rules";
-import { storeBlocks, type SandboxPlan } from "@/features/ai/core/index";
+import { readBlocked, type SandboxPlan } from "@/features/ai/core/index";
 
 /** 1 回の結果で説明する場所の数の上限 */
 const MAX_PATHS = 5;
@@ -36,7 +36,7 @@ export async function sandboxDeniedNote(output: string, sandbox: SandboxPlan, ju
     paths.map(async (p) => {
       const target = realPathLoose(p);
       // 保存先と見せないノートは、書ける場所（一時フォルダなど）の中にあっても読みも書きも止めている
-      if (storeBlocks(sandbox.store, target) || (sandbox.deniedReadDirs ?? []).some((dir) => isInside(dir, target))) return `- ${p}: ${PROTECTED_NOTE}`;
+      if (readBlocked(sandbox.store, sandbox.deniedReadDirs ?? [], target)) return `- ${p}: ${PROTECTED_NOTE}`;
       if (sandbox.writableDirs.some((dir) => isInside(dir, target))) {
         return `- ${p}: 砂場がいつも書かせないファイル（作業場所の .claude/settings.json・git のフックと設定など）です。書き換えが要るなら、利用者に頼んでください。`;
       }
