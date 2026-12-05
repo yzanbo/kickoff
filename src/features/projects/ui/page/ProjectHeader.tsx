@@ -1,9 +1,6 @@
 import "./ProjectHeader.css";
 import { ArchiveRestore, Settings } from "lucide-react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { ChoiceMenu } from "@/foundation/ui/kit/ChoiceMenu";
-import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { cx } from "@/foundation/ui/lib/cx";
 import { ToneChip } from "@/foundation/ui/kit/ToneChip";
 import { confirmRestoreProject } from "@/features/projects/ui/projectOrder";
 import type { ProjectViewId } from "@/foundation/ui/navigation/router";
@@ -13,14 +10,11 @@ import { ProjectSwitcher } from "./ProjectSwitcher";
 import { ProjectViewSwitch } from "./ProjectViewSwitch";
 import { projectHeaderStats } from "@/features/projects/ui/projectHeaderStats";
 import type { ProjectData } from "./useProjectData";
-import { PROJECT_HEADER_MODE_LABELS, PROJECT_HEADER_MODES, useProjectHeaderMode } from "./headerMode";
 
 /**
  * プロジェクト画面の見出し: 名前（プロジェクトの切り替え）・設定の歯車・ボード / チャットの切り替え（ProjectViewSwitch）・しまったものを戻す・
  * 状態ごとのチャット数など（拡張点 projectHeaderStats）。
- * 名前の行の出し方（表示 / 上端に寄せたときだけ表示。useProjectHeaderMode）は、名前の行の右クリックと設定の「表示」で選ぶ。
- * 切り替えのアイコンがこの行にあるので、行ごと隠す出し方はない。
- * 寄せたときだけ表示は、画面の上に重ねて出し（縦の幅を取らない）、乗せている間・中のメニューや一覧を開いている間は出したまま（.project-title-row.auto-hide）
+ * 名前の行はいつも出す（ボード / チャットの切り替えがこの行にあるため、隠す・上端に寄せたときだけ出す出し方は持たない）。
  */
 export function ProjectHeader({
   data,
@@ -32,26 +26,9 @@ export function ProjectHeader({
   onEdit: () => void;
 }) {
   const { project } = data;
-  const [mode, setMode] = useProjectHeaderMode();
-  const menu = useContextMenu();
   return (
-  <HoistableHeader
-    className={cx("page-header project-header", mode !== "show" && "title-out")}
-    after={
-      menu.menu && (
-        <ChoiceMenu
-          at={menu.menu.at}
-          title="プロジェクトの見出し"
-          values={PROJECT_HEADER_MODES}
-          labels={PROJECT_HEADER_MODE_LABELS}
-          value={mode}
-          onPick={setMode}
-          onClose={menu.close}
-        />
-      )
-    }
-  >
-    <div className={cx("project-title-row", mode === "hover" && "auto-hide")} onContextMenu={menu.open}>
+  <HoistableHeader className="page-header project-header">
+    <div className="project-title-row">
       <h1>
         <ProjectSwitcher project={project} tab={tab} />
       </h1>
