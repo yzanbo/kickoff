@@ -5,7 +5,7 @@ import { isInside } from "@/foundation/core/system/paths";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { launchEnv } from "@/features/ai/core/providers/shared/process";
 import { HOOK_TOKEN_ENV, HOOK_URL_ENV, hookConfig } from "./hooks";
-import type { JsonValue, SandboxPolicy, TextInput, ThreadOverrides } from "./protocol";
+import { BUILTIN_PERMISSIONS, SPECIAL_PATHS, type FileSystemAccess, type JsonValue, type PermissionProfileConfig, type TextInput, type ThreadOverrides, type ThreadResponse } from "./protocol";
 import { APPROVAL_WAIT_S } from "@/features/ai/core/providers/shared/turnLifecycle";
 
 /**
@@ -42,7 +42,7 @@ export function mcpServerOverrides(tools: ToolEndpoint[], permissionMode: Provid
 
 /**
  * 書けるフォルダ（Bash の砂場の一覧。作業場所は Codex が自分で入れる）。一時フォルダを外すとき（tempDirOf）は、書かせないフォルダを中に持つもの
- * （砂場の一覧に入っている /private/tmp・$TMPDIR の実体）も渡さない（excludeSlashTmp は /tmp の既定の書ける場所を外すだけで、書けるフォルダに名前で渡せば書ける）
+ * （砂場の一覧に入っている /private/tmp・$TMPDIR の実体）も渡さない（:slash_tmp を外しても、書けるフォルダに名前で渡せば書ける）
  */
 function writableRootsOf(params: ProviderTurnParams): string[] {
   const dirs = params.sandbox?.writableDirs ?? [];
@@ -52,22 +52,60 @@ function writableRootsOf(params: ProviderTurnParams): string[] {
 }
 
 /**
- * 一時フォルダ（/tmp と app-server の $TMPDIR）を書ける場所から外すか。Codex の砂場（workspaceWrite）には書けるフォルダの中を書かせない口がないので、
- * 一時フォルダの中に書かせないフォルダ（共通のチャットから見た、一時フォルダに置いた利用者のプロジェクト）があるときは一時フォルダごと外す。
+ * 一時フォルダ（/tmp と app-server の $TMPDIR）を書ける場所から外すか。一時フォルダの中に書かせないフォルダ（共通のチャットから見た、
+ * 一時フォルダに置いた利用者のプロジェクト）があるときは一時フォルダごと外す（書かせないフォルダは read でも止めるが、二重にしておく）。
  * 外すとコマンドの一時ファイル（zsh のヒアドキュメント・mktemp -t など）が書けなくなるので、置き場 commandTempDir を TMPDIR・TMPPREFIX で渡す（shellEnvSet）。
  * いつも外すとふつうの置き場所のプロジェクトでも一時フォルダを使うコマンド（引数なしの mktemp は TMPDIR を見ない）が止まるので、要るときだけにする
  */
 const tempDirOf = (params: ProviderTurnParams): string | null => params.sandbox?.commandTempDir ?? null;
 
+/** Kickoff が実行ごとに作る権限プロファイルの名前（[permissions.<名前>]。利用者の config.toml は書き換えず、スレッドの上書きで渡す） */
+export const CODEX_PERMISSION_PROFILE = "kickoff";
+
+/** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write が書けるフォルダごとに付けていた扱い。extends では付かないので足す） */
+const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];
+
 /**
- * Bash とファイルの変更の砂場（Codex の Seatbelt）。計画モードは読むだけ、ほかは作業場所と書けるフォルダ。ネットワークは絞らない（Kickoff の決まり）。
- * Kickoff の砂場の「書かせないフォルダ」（添付・参照資料）は Codex に読めるフォルダとして渡さないので、もともと書けない（一時フォルダの中にあれば tempDirOf）
+ * 権限プロファイルのファイルの扱い。後に書いたものが同じ場所の前の扱いを上書きする順に並べる:
+ * 書けるフォルダの直下の .git など（read）→ 書けるフォルダ（write。共有の .git が入っていれば作業場所の .git も書ける = いまと同じ）
+ * → 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ AI に見せないノートと Kickoff の保存先（deny。読みも止める）。
+ * 計画モードは書く場所を足さず（:read-only）、deny だけ。ネットワークは絞らない（Kickoff の決まり）
  */
-export function codexSandboxPolicy(params: ProviderTurnParams): SandboxPolicy {
-  if (params.permissionMode === "plan") return { type: "readOnly", networkAccess: true };
-  if (params.sandboxOff) return { type: "dangerFullAccess" };
-  const excludeTemp = tempDirOf(params) !== null;
-  return { type: "workspaceWrite", writableRoots: writableRootsOf(params), networkAccess: true, excludeTmpdirEnvVar: excludeTemp, excludeSlashTmp: excludeTemp };
+export function codexFilesystem(params: ProviderTurnParams): Record<string, FileSystemAccess> {
+  const entries: Record<string, FileSystemAccess> = {};
+  if (params.permissionMode !== "plan") {
+    const writable = writableRootsOf(params);
+    for (const root of [params.cwd, ...writable]) for (const sub of PROTECTED_SUBDIRS) entries[path.join(root, sub)] = "read";
+    for (const dir of writable) entries[dir] = "write";
+    for (const dir of params.sandbox?.readOnlyDirs ?? []) entries[dir] = "read";
+    if (tempDirOf(params) !== null) Object.assign(entries, { [SPECIAL_PATHS.slashTmp]: "read", [SPECIAL_PATHS.tmpdir]: "read" });
+  }
+  for (const dir of params.sandbox?.deniedReadDirs ?? []) entries[dir] = "deny";
+  return entries;
+}
+
+/**
+ * Bash とファイルの変更の砂場（Codex の Seatbelt）に使う権限プロファイルの名前と、それを定める config の上書き（default_permissions も同じ名前にして、
+ * フックの信頼を聞く一時のスレッドにも効かせる）。計画モードは読むだけ、利用者が砂場なしを選んだら組み込みの :danger-full-access（計画モードは読むだけのまま）
+ */
+export function codexPermissions(params: ProviderTurnParams): { profile: string; config: Record<string, JsonValue> } {
+  const plan = params.permissionMode === "plan";
+  if (params.sandboxOff && !plan) return { profile: BUILTIN_PERMISSIONS.dangerFullAccess, config: { default_permissions: BUILTIN_PERMISSIONS.dangerFullAccess } };
+  const profile: PermissionProfileConfig = {
+    extends: plan ? BUILTIN_PERMISSIONS.readOnly : BUILTIN_PERMISSIONS.workspace,
+    network: { enabled: true },
+    filesystem: codexFilesystem(params),
+  };
+  return { profile: CODEX_PERMISSION_PROFILE, config: { default_permissions: CODEX_PERMISSION_PROFILE, [`permissions.${CODEX_PERMISSION_PROFILE}`]: profile } };
+}
+
+/** Kickoff の砂場（権限プロファイル）が効かなかったときの文 */
+export const PERMISSIONS_INACTIVE =
+  "Codex に Kickoff の砂場（権限プロファイル）を有効にできなかったので、AI に見せないノートを守れないまま動かしません。codex-cli を最新にするか、Codex の管理者の設定（allowed_permission_profiles など）を確かめてもう一度試してください";
+
+/** 開いたスレッドで、頼んだ Kickoff の砂場が効いているか（砂場なしは守りを弱める向きではないので見ない。応答に欄がない古い codex は効いていない扱い） */
+export function permissionsActive(requested: string | null | undefined, opened: Pick<ThreadResponse, "activePermissionProfile">): boolean {
+  return requested !== CODEX_PERMISSION_PROFILE || opened.activePermissionProfile?.id === CODEX_PERMISSION_PROFILE;
 }
 
 /**
@@ -96,29 +134,28 @@ export const CODEX_APPROVAL_POLICY = "on-request" as const;
 const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 
 /**
- * thread/start・thread/resume の上書き。承認は on-request、守りは PreToolUse のフック（フックを信頼した覚えは turn.ts が足す）。
+ * thread/start・thread/resume の上書き。承認は on-request、守りは PreToolUse のフック（フックを信頼した覚えは turn.ts が足す）、砂場は権限プロファイル（codexPermissions）。
  * システムプロンプトに足す文は developer_instructions（Codex の既定の指示は残す）。API キーで動かすときは、子プロセスから鍵の環境変数を外す既定を強める
  */
 export function threadOverrides(params: ProviderTurnParams): ThreadOverrides {
   const apiKey = params.auth?.mode === "api_key";
   const envSet = shellEnvSet(params);
+  const permissions = codexPermissions(params);
   return {
     model: params.model,
     cwd: params.cwd,
     approvalPolicy: CODEX_APPROVAL_POLICY,
-    sandbox: params.permissionMode === "plan" ? "read-only" : params.sandboxOff ? "danger-full-access" : "workspace-write",
+    permissions: permissions.profile,
     developerInstructions: params.systemPrompt || null,
     config: {
       ...mcpServerOverrides(params.tools ?? [], params.permissionMode),
       ...hookConfig(),
+      ...permissions.config,
       "shell_environment_policy.exclude": HIDDEN_FROM_COMMANDS,
       // 作業フォルダの信頼を毎回こちらから伝える（伝えないと Codex が利用者の config.toml に「信頼済みのプロジェクト」の欄を書き足し続ける）。
       // 値は Kickoff に登録したプロジェクトを信頼する（リポジトリの .codex/ も読む）。信頼するかどうかの決まりは Claude と共通で、まだ決めていない。
       // パスに「.」が入っても区切らないよう入れ子で渡す
       projects: { [params.cwd]: { trust_level: "trusted" } },
-      "sandbox_workspace_write.writable_roots": writableRootsOf(params),
-      "sandbox_workspace_write.network_access": true,
-      ...(tempDirOf(params) !== null ? { "sandbox_workspace_write.exclude_slash_tmp": true, "sandbox_workspace_write.exclude_tmpdir_env_var": true } : {}),
       ...(apiKey ? { "shell_environment_policy.ignore_default_excludes": false } : {}),
       ...(Object.keys(envSet).length > 0 ? { "shell_environment_policy.set": envSet } : {}),
     },

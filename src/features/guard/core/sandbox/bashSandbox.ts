@@ -85,7 +85,7 @@ function realDirs(dirs: (string | null)[]): string[] {
  * （Claude Code の設定のフックは砂場の外で動くので、Bash で書ければ砂場を抜けられる。Edit で書くなら書き込み先の守りが承認カードで聞く）。
  * deniedDirs（共通のチャットから見た利用者のプロジェクト）は、一時フォルダなど書ける場所の中にあっても書かせない側に入れる。ただし書ける場所を中に持つものは入れない
  * （砂場の規則は「書ける → 書かせない」の順で後に書いたほうが勝ち、書かせない場所の中を書ける場所に戻せないため。入れると作業フォルダ・共通のノートまで書けなくなる）。
- * deniedDirs が一時フォルダの中にあれば commandTempDir も付ける（書かせない側を持てない Codex の砂場は、一時フォルダごと書ける場所から外す）。
+ * deniedDirs が一時フォルダの中にあれば commandTempDir も付ける（Codex の砂場は、一時フォルダごと書ける場所から外す）。
  * hiddenDirs（AI に見せないノート）は読ませない側（deniedReadDirs）に入れる（上のフォルダを再帰で読むコマンド・名前を組み立てたコマンドも OS が止める）
  */
 export async function bashSandboxFor(

@@ -7,6 +7,7 @@ import { until } from "@/app/core/testing/testCore";
 import type { AgentProvider, ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
 import { HOOK_INACTIVE } from "./hookTrust";
+import { PERMISSIONS_INACTIVE } from "./config";
 import { CodexProvider } from "./provider";
 import { experimentalProviders } from "@/features/ai/core/providers/index";
 
@@ -84,6 +85,27 @@ test("守りのフックが信頼済みにならなければ、作業を始め�
   assert.equal(result.status, "failed");
   assert.equal(result.error, HOOK_INACTIVE);
   assert.ok(!server.requests.some((r) => r.method === "turn/start"));
+});
+
+test("砂場は権限プロファイル: スレッドとターンに kickoff を渡し（古い sandbox・sandboxPolicy は渡さない）、効かなければ作業を始めずに失敗で返す", async () => {
+  const server = fakeCodexServer();
+  onTurn(server, (s) => complete(s));
+  const sandbox = { writableDirs: ["/w"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/secret"] };
+  await guardedRun(new CodexProvider({ spawn: server.spawn }), params({ sandbox }), recorder().cb, new AbortController().signal);
+  const start = server.requests.find((r) => r.method === "thread/start" && !r.params.ephemeral)!.params;
+  assert.equal(start.permissions, "kickoff");
+  assert.equal(start.sandbox, undefined);
+  assert.equal(start.config["permissions.kickoff"].filesystem["/secret"], "deny");
+  const turn = server.requests.find((r) => r.method === "turn/start")!.params;
+  assert.equal(turn.permissions, "kickoff");
+  assert.equal(turn.sandboxPolicy, undefined);
+
+  // 利用者・管理者の設定が勝って別のプロファイルになったら、見せないノートを守れないまま動かさない
+  const other = fakeCodexServer({ activeProfileId: ":workspace" });
+  const result = await guardedRun(new CodexProvider({ spawn: other.spawn }), params({ sandbox }), recorder().cb, new AbortController().signal);
+  assert.equal(result.status, "failed");
+  assert.equal(result.error, PERMISSIONS_INACTIVE);
+  assert.ok(!other.requests.some((r) => r.method === "turn/start"));
 });
 
 test("続き: resume したスレッドに新しいスレッドを作らずに送り、そのターンの ID を返す", async () => {
