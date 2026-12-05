@@ -51,6 +51,16 @@ function insideLaterLayer(layer: Layer, target: Node): boolean {
 }
 
 /**
+ * target を含む、いま開いている層の要素（ポップオーバー・メニューと、それを開いたボタンなど）。後から開いた層から順に。
+ * 開いたボタンにピントを置いたまま、開いた中身を相手にするキー（⌘R で取り直す。kit/refreshKey.ts）が読む
+ */
+export const layersHolding = (target: Node): HTMLElement[][] =>
+  layers
+    .map((layer) => layer().filter((el): el is HTMLElement => el !== null))
+    .filter((els) => els.some((el) => el.contains(target)))
+    .reverse();
+
+/**
  * ポップオーバー・メニューなどを、外側のクリックと閉じるキー（isCloseKey）で閉じる。
  * ref の要素（いくつか渡せば、そのどれか。ポップオーバーと開いたボタンなど）の中のクリックでは閉じない
  * （ウィンドウのドラッグ領域のクリックでも閉じるよう、開いている間はドラッグ領域を止める）。

@@ -11,6 +11,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { ListDetail } from "@/foundation/ui/kit/layout/ListDetail";
 import type { ListDetailState } from "@/foundation/ui/kit/layout/useListDetail";
 import { ListHideButton } from "@/foundation/ui/kit/ListRail";
+import { refreshScopeProps } from "@/foundation/ui/kit/refreshKey";
 import { HoistableHeader } from "@/foundation/ui/shell/WindowHeaderContent";
 import { ProjectMark } from "@/features/projects/ui/ProjectMark";
 import { useAllView } from "./allViews";
@@ -25,7 +26,8 @@ export function AllViewPage({ tools, children }: { tools?: ReactNode; children: 
   const Icon = view.icon;
   const body = <div className="all-view-body">{children}</div>;
   return (
-    <div className="page page-wide page-board">
+    // ⌘R で取り直すボタンを探す範囲（kit/refreshKey）
+    <div className="page page-wide page-board" {...refreshScopeProps}>
       <HoistableHeader className="page-header project-header">
         <div className="project-title-row">
           <h1 className="all-view-title">

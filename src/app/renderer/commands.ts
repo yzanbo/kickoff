@@ -3,10 +3,11 @@
 // 土台の部品（メニュー・木・検索の欄など）が自分で判定する、その場所だけで効くキーの宣言と、アプリのメニュー・Mac のキー（見るだけ）も、
 // 土台は contributes.ts を持てないのでここで一覧に入れる
 import { DEVTOOLS_MENU_ID } from "@shared/foundation/ipc";
-import { commandHandler, commands, devtoolsOfFocused, keyItems, refreshFocused, type CommandContext } from "@/foundation/ui/commands";
+import { commandHandler, commands, devtoolsOfFocused, keyItems, REFRESH_COMMAND_ID, refreshFocused, type CommandContext } from "@/foundation/ui/commands";
 import { saveAll } from "@/foundation/ui/document/unsaved";
 import { dialogKeys, documentKeys, fieldKeys, findKeys, imageKeys, itemKeys, linkKeys, menuKeys, paletteFilterKeys, pickerKeys, popoverKeys, selectKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
+import { pressFocusedRefresh } from "@/foundation/ui/kit/refreshKey";
 import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { appMenuKeys, macKeys } from "@/foundation/ui/shell/appMenuKeys";
 
@@ -38,12 +39,13 @@ export const appCommands = [
   commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideEditors, run: () => historySteps.run(-1) }),
   commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideEditors, run: () => historySteps.run(1) }),
   commands.item({
-    id: "view.refresh",
+    id: REFRESH_COMMAND_ID,
     title: "いま見ているものを取り直す",
-    // ピントのある所が受ける（ブラウザのタブはページを読み込み直す）。どれも受けなければ何もしない（Kickoff の画面全体は、アプリのメニューの「表示」からキーなしで）
+    // ピントのある所が受ける（ブラウザのタブはページを読み込み直す）。受けなければピントのある範囲（タブ・ツールパネルの画面・ダイアログ・ポップオーバーなど）の
+    // 取り直すボタンを押し、なければ何もしない（Kickoff の画面全体は、アプリのメニューの「表示」からキーなしで）
     keys: "mod+r",
     windows: "both",
-    run: () => refreshFocused.run(),
+    run: () => refreshFocused.run() || pressFocusedRefresh(),
   }),
   commands.item({
     id: DEVTOOLS_MENU_ID,
@@ -54,7 +56,7 @@ export const appCommands = [
     windows: "both",
     run: () => devtoolsOfFocused.run(),
   }),
-  appMenuItems.item({ id: "view.refresh", place: "view", order: 10 }),
+  appMenuItems.item({ id: REFRESH_COMMAND_ID, place: "view", order: 10 }),
   appMenuItems.item({ id: DEVTOOLS_MENU_ID, place: "view", order: 30 }),
   ...[menuKeys, popoverKeys, dialogKeys, pickerKeys, paletteFilterKeys, treeKeys, itemKeys, selectKeys, fieldKeys, findKeys, tabsKeys, verticalTabsKeys, imageKeys, documentKeys, linkKeys, appMenuKeys, macKeys].flatMap((group) => keyItems(group)),
 ];

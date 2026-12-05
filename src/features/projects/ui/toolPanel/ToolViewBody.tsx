@@ -1,6 +1,7 @@
 import "@/features/projects/ui/projectContent.css";
 import "./ToolViewBody.css";
 import { useEffect, useEffectEvent } from "react";
+import { refreshScopeProps } from "@/foundation/ui/kit/refreshKey";
 import { MaximizeButton, type PanelFrame } from "@/features/panel/ui";
 import type { Project } from "@shared/projects/types";
 import type { ProjectViewDef } from "@/features/projects/ui/projectViews";
@@ -58,7 +59,8 @@ export function ToolViewContent({ project, def, frame, windowed }: { project: Pr
 export function ToolViewBody({ project, def, frame, windowed }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean }) {
   const maximize = frame?.maximize;
   return (
-    <div className="tool-view">
+    // ⌘R で取り直すボタンを探す範囲（kit/refreshKey）
+    <div className="tool-view" {...refreshScopeProps}>
       <div className="tool-view-head bar">
         {maximize && <MaximizeButton state={maximize} />}
         <strong className="tool-view-title">{def.tip ?? def.label}</strong>

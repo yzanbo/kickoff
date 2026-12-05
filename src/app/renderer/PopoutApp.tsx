@@ -2,6 +2,7 @@ import "./PopoutApp.css";
 import { useLayoutEffect, useRef, type ComponentType } from "react";
 import { bootMark } from "@/foundation/ui/lib/bootMarks";
 import { useServerConnection } from "@/foundation/ui/api/serverConnection";
+import { refreshScopeProps } from "@/foundation/ui/kit/refreshKey";
 import { usePageFind } from "@/foundation/ui/kit/usePageFind";
 import { openEditorFind } from "@/foundation/ui/code/editorFind";
 import { PopoutDockButton } from "@/foundation/ui/navigation/PopoutDockButton";
@@ -34,7 +35,8 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
         {/* 外部リンクは確かめてから開く。別ウィンドウには Kickoff のブラウザのタブの置き場がないので、開き先は既定のブラウザ。
             ショートカットは、機能が commands に入れたもののうち別ウィンドウでも効くもの（⌘F = page.find・⌘⇧S = document.saveAll など） */}
         <AppShell window="popout" projectId={undefined}>
-        <div ref={rootRef} className="popout">
+        {/* ウィンドウ全体を ⌘R で取り直すボタンを探す範囲にする（中のタブのページは、そのページが範囲。kit/refreshKey） */}
+        <div ref={rootRef} className="popout" {...refreshScopeProps}>
           {find}
           {kind?.bar !== false && (
             // 上の細い帯（子チャットは自分の帯に同じボタンを置く）

@@ -1,7 +1,9 @@
 import { RefreshCw, X, type LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import { useEffect, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
+import { REFRESH_COMMAND_ID, useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { tipProps } from "./HoverTip";
+import { refreshButtonProps, watchRefreshAnchor } from "./refreshKey";
 
 type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label"> & { ref?: Ref<HTMLButtonElement> };
 
@@ -54,7 +56,9 @@ export function CloseButton({ label = "閉じる", ...rest }: ButtonProps & Icon
   return <IconButton icon={X} label={label} {...rest} />;
 }
 
-/** 取り直すボタン。取得中は回して、押せなくする */
+/** 取り直すボタン。取得中は回して、押せなくする。ピントのある範囲にあれば ⌘R でも押せる（refreshKey.ts。説明にキーを添える） */
 export function RefreshButton({ busy, ...rest }: ButtonProps & IconProps & { label: string; busy: boolean }) {
-  return <IconButton icon={RefreshCw} iconClassName={busy ? "spin" : undefined} disabled={busy} aria-busy={busy || undefined} {...rest} />;
+  const keys = useCommandKeys(REFRESH_COMMAND_ID) ?? undefined;
+  useEffect(watchRefreshAnchor, []);
+  return <IconButton icon={RefreshCw} iconClassName={busy ? "spin" : undefined} disabled={busy} aria-busy={busy || undefined} keys={keys} {...refreshButtonProps} {...rest} />;
 }

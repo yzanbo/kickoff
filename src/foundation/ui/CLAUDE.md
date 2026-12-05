@@ -17,10 +17,10 @@
 - サーバーのデータは店に集め、自動更新は `refreshAfterMaxAge`（props で 3 段以上中継しない）。応答の値は `set` / `update` で反映し、失敗は `ApiError` のまま返す。
 - 保存は `defineSettings` で宣言したキーだけ（`kickoff:<機能>:<名前>`）。部品にキーの文字列を書かない。ID を含むものは `ids: true`。値の形を変えたら読む側（`public/boot.js` など）も同じコミットで直す。
 - window のイベントは `useWindowEvent`、大きさは `useSizeObserver`（要素ごとに Observer を作らない）、時刻は `lib/time.ts`（`toLocaleTimeString` を直に呼ばない）、例外の文は `errorMessage`。
-- 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使う（骨組みを手書きしない）。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）。
+- 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使う（骨組みを手書きしない）。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）、取り直すは `RefreshButton`（⌘R の範囲は `refreshScopeProps`）。
 - アイコンだけの操作には名前を付ける（`IconButton` の `label`）。選択肢の組は radiogroup、開閉は aria-expanded。同じ意味には同じ lucide のアイコン（表は `kit/icons.ts`）。
 - アーカイブする・戻すは、いつも確認ダイアログを出す。操作はいつも出すか右クリックに入れる。状態は出す・隠すでなく見た目で分ける。新しいチャットの入力欄に文をあらかじめ入れない。
-- キーは決め打ちせず `ui/keys.ts` に宣言し、判定 `matchKeyOf` と表示 `useCommandKeys` が同じ宣言を読む（`commands/CLAUDE.md`）。
+- キーは決め打ちせず `ui/keys.ts` に宣言する（判定と表示が同じ宣言を読む。`commands/CLAUDE.md`）。
 - リンクは `external` の `openLink`（部品は `useLinkOpener`）を通す（外から来た文は確認・アプリの URL はそのまま。警告は毎回）。
 - 手書きの `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
 
@@ -35,4 +35,4 @@
 - ページの ⌘F は `kit/usePageFind`（要素は `position: relative`。エディタの検索に任せるなら `native`）。チャットの中の検索は捕捉で先に受ける。
 - Markdown の読み方・中の HTML は `markdown/CLAUDE.md`。
 - 重いもの（Mermaid・図・色付け）は `useNearViewport` で手前から。色付けは Web Worker。
-- テスト: `store/`・`storage/`・`navigation/`・`markdown/` の `*.test.ts`。偽の時計は `createFakeScheduler`。
+- テスト: 隣の `*.test.ts`（偽の時計は `createFakeScheduler`）。
