@@ -31,6 +31,16 @@ const CHAT_ROW_SELECTOR = ".workspaces a.chat-row[data-chat-id]";
 /** 画面に出ている行の、上からの並び（横スライドの裏のプロジェクト（inert）・閉じているまとまりの中は除く） */
 export const visibleRows = () =>
   [...document.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => !el.closest("[inert]") && !el.closest(".collapse:not(.open)"));
+
+/**
+ * 行の上からの並びのチャット（同じチャットの 2 つ目からの行は除く。次・前のチャットを開く）。visibleRows と同じく横スライドの裏・閉じているまとまりは除くが、
+ * root（サイドバー）そのものの inert は見ない（サイドバーを閉じていても、開いたときと同じ並びで開く）
+ */
+export function rowChatOrder(root: Element): number[] {
+  ensureAllRows();
+  const rows = [...root.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => [null, root].includes(el.closest("[inert]")) && !el.closest(".collapse:not(.open)"));
+  return [...new Set(rows.map((el) => Number(el.dataset.chatId)))];
+}
 const rowIds = () => visibleRows().map((el) => Number(el.dataset.chatId));
 
 /** 行が消えるのを見張る長さ（ミリ秒。操作の結果がサーバーの知らせで届き、描き直されるまで） */

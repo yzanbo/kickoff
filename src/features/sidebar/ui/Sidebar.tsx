@@ -1,28 +1,30 @@
 import "./Sidebar.css";
 import "./SidebarBody.css";
 import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { KeyHint, matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { KeyHint, matchKeyOf, useCommandHandler, useCommandKeys } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useRoute } from "@/foundation/ui/navigation/router";
+import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
-import { ChatSelectionContext, keepRowFocus, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
+import { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
 import { NewChatButton } from "./NewChatButton";
 import { AllViewRows, NavRows } from "./AllViewRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { rovingStep, stepIndex } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep, stepIndex, stepItem } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
 import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 import { sidebarKeys } from "./keys";
+import { chatSteps } from "./commands";
 
 /** チャットの行を移るキーと、移って選ぶものに足すキー（sidebarKeys） */
 const MOVE_KEYS = { next: sidebarKeys.nextChat, previous: sidebarKeys.previousChat };
@@ -94,6 +96,19 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       selection.add(Number(next.dataset.chatId));
     }
   });
+  // 次・前のチャットを開く（既定はキーなし。commands.ts）: サイドバーに並ぶ順で、開いているチャットの隣を開く（端では回り込み、開いていなければ先頭・最後。
+  // 閉じていても開いたときと同じ並び）。メインのウィンドウのサイドバーだけが受ける
+  useCommandHandler(
+    chatSteps,
+    (step) => {
+      const root = document.querySelector("aside.sidebar");
+      const next = root ? stepItem(rowChatOrder(root), route.name === "chat" ? route.chatId : null, step) : null;
+      const chat = next === null ? undefined : knownChat(next);
+      if (!chat) return false;
+      openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id });
+    },
+    sidebar !== undefined,
+  );
   const hidden = sidebar ? !sidebar.open : undefined;
   return (
     <aside ref={sidebar?.paneRef} className={cx("sidebar", !sidebar && "sidebar-window")} aria-hidden={hidden} inert={hidden}>

@@ -1,4 +1,4 @@
-// サイドバーのコマンド: ⌘B 開閉・⌃Tab ⌥⌘← → 前後のプロジェクト・⌃1〜9 n 番目のプロジェクト
+// サイドバーのコマンド: ⌘B 開閉・⌃Tab ⌥⌘← → 前後のプロジェクト・⌃1〜9 n 番目のプロジェクト・次・前のチャットを開く
 import { commandHandler, commands, digitKeys } from "@/foundation/ui/commands";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
@@ -6,6 +6,9 @@ import { storage } from "./storage";
 /** プロジェクトを移る操作（useProjectNav が置く）: step は前後（wrap = 端まで来たら反対の端へ）、at は n 番目（0 から） */
 export type ProjectMove = { step: -1 | 1; wrap: boolean; vertical: boolean } | { at: number };
 export const projectMoves = commandHandler<[move: ProjectMove]>();
+
+/** 次・前のチャットを開く操作（Sidebar が置く。step: 1 で次・-1 で前） */
+export const chatSteps = commandHandler<[step: 1 | -1]>();
 
 /** ⌥⌘↑ ↓ は縦スライドのときだけ（useProjectNav が vertical を断る） */
 const arrowStep = (step: -1 | 1, vertical: boolean) => () => projectMoves.run({ step, wrap: false, vertical });
@@ -27,4 +30,7 @@ export const sidebarCommands = [
     windows: "both",
     run: ({ digit }) => digit !== undefined && projectMoves.run({ at: digit }),
   }),
+  // 既定はキーなし（利用者が付ける）
+  commands.item({ id: "sidebar.openNextChat", title: "次のチャットを開く", run: () => chatSteps.run(1) }),
+  commands.item({ id: "sidebar.openPreviousChat", title: "前のチャットを開く", run: () => chatSteps.run(-1) }),
 ];

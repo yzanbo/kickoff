@@ -6,7 +6,7 @@ export { ChatMenuItems } from "./menu/ChatMenuItems";
 export { ChatMenu } from "./menu/ChatMenu";
 export { BucketColorItem } from "./BucketColorItem";
 export type { DraftTabSpot } from "./manualOrder";
-export { ChatSelectionContext, keepRowFocus, useChatSelection, useChatSelectionState, visibleRows, type ChatSelection } from "./selection/chatSelection";
+export { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelection, useChatSelectionState, visibleRows, type ChatSelection } from "./selection/chatSelection";
 export { SelectionBar } from "./selection/SelectionBar";
 export { ActiveChatsPalette } from "./activeChats/ActiveChatsPalette";
 export type { ActiveChatsRequest } from "./activeChats/openActiveChats";

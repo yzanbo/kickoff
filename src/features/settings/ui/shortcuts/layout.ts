@@ -38,7 +38,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "paletteFilter.next",
     "paletteFilter.previous",
   ],
-  chat: ["chat.new", "chat.readToggle", "conversation.toggleHeaderRow", "childChats.openCardInWindow", "childChats.toggleTabList"],
+  chat: ["chat.new", "sidebar.openNextChat", "sidebar.openPreviousChat", "chat.readToggle", "conversation.toggleHeaderRow", "childChats.openCardInWindow", "childChats.toggleTabList"],
   composer: [
     "composer.focus",
     ...dirs("composer", ["send", "sendNow", "sendLater", "recallOlder", "recallNewer", "stop", "cyclePermission"]),
