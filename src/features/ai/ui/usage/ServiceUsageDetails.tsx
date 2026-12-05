@@ -19,15 +19,13 @@ interface Props {
   variant?: "popover" | "panel";
   /** 取り直しの失敗（popover だけ。更新に失敗しても直前の枠は残す） */
   error?: string;
-  /** Kickoff のチャットで使うのは今後の対応予定の AI（panel だけ） */
-  planned?: boolean;
-  /** その AI の CLI の状態とログインの仕方（panel だけ。まだ届いていなければ省く） */
+  /** その AI の CLI の状態・ログインの仕方・対応予定か（panel だけ。まだ届いていなければ省く） */
   status?: ProviderStatus;
 }
 
 /** サービスごとの使用状況（枠・アカウント・補足と、取得できない理由。取り直しに失敗しても直前の枠は残す） */
-export function ServiceUsageDetails({ service, variant = "popover", error, planned = false, status }: Props) {
-  return variant === "panel" ? <ServicePanel service={service} planned={planned} status={status} /> : <ServicePopover service={service} error={error} />;
+export function ServiceUsageDetails({ service, variant = "popover", error, status }: Props) {
+  return variant === "panel" ? <ServicePanel service={service} status={status} /> : <ServicePopover service={service} error={error} />;
 }
 
 /** 下の帯の詳細の中身（プランの枠でない AI。プランの使用枠の AI は PlanUsageDetails） */
@@ -51,8 +49,10 @@ function ServicePopover({ service, error }: { service: ProviderUsage; error?: st
 }
 
 /** 設定の「使用状況」の 1 つのサービス: 名前・プラン・アカウントと、枠のメーター（見られなければ理由） */
-function ServicePanel({ service, planned, status }: { service: ProviderUsage; planned: boolean; status: ProviderStatus | undefined }) {
-  const s = servicePanelView(service, status, planned);
+function ServicePanel({ service, status }: { service: ProviderUsage; status: ProviderStatus | undefined }) {
+  const s = servicePanelView(service, status);
+  // Kickoff のチャットで使うのは今後の対応予定の AI
+  const planned = status?.implemented === false;
   // 数値のない枠の説明は、プランの使用枠の AI だけ（まだ始まっていない・今のプランにない）
   const plan = providerCan(service.provider, "plan_usage");
   const label = PROVIDER_LABELS[service.provider];

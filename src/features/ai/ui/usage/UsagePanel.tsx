@@ -1,6 +1,5 @@
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
-import { usePlannedProviders } from "@/features/ai/ui/provider/plannedProviders";
 import { statusOf } from "@/features/ai/ui/provider/providerChoice";
 import { useProviders } from "@/features/ai/ui/stores/providers";
 import { ServiceUsageDetails } from "./ServiceUsageDetails";
@@ -15,9 +14,7 @@ export function UsagePanel() {
   const services = useServiceUsage();
   // 「更新」は押せなくして「更新中…」を出し、失敗を出す（開いている間の取り直しの失敗は店の error）
   const action = useAction<"refresh">();
-  // Kickoff のチャットでまだ使えない AI（GitHub Copilot・Cursor・Gemini）は、今後の対応予定であることを添える
-  const planned = usePlannedProviders();
-  // 枠が取れない理由（入っていない・ログインしていない・API キーで使っている）と「接続を開く」を決めるのに、CLI の状態を読む
+  // 枠が取れない理由（入っていない・ログインしていない・API キーで使っている）・「接続を開く」・対応予定かを決めるのに、CLI の状態を読む
   const providers = useProviders();
 
   return (
@@ -34,7 +31,7 @@ export function UsagePanel() {
       ) : (
         <>
           {services.data.map((s) => (
-            <ServiceUsageDetails key={s.provider} service={s} variant="panel" planned={planned.ids.has(s.provider)} status={statusOf(providers.data, s.provider)} />
+            <ServiceUsageDetails key={s.provider} service={s} variant="panel" status={statusOf(providers.data, s.provider)} />
           ))}
           <p className="muted small">開いている間は 1 分ごとに自動で更新します。使用枠の確認には各サービスの公式の機能を使います。</p>
         </>
