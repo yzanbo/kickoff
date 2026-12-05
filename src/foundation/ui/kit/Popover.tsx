@@ -1,9 +1,11 @@
 import { useEffectEvent, useRef, useState, type ComponentProps, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { anchorPlacement, type FloatingAlign, type FloatingSide } from "@/foundation/ui/lib/floating";
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
+import { popoverKeys } from "./keys";
 import { useOverlayOpen } from "./overlayCount";
 import { PopoverHeader } from "./PopoverHeader";
 
@@ -22,11 +24,11 @@ interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   refresh?: ComponentProps<typeof PopoverHeader>["refresh"];
   /** 読み上げの名前（aria-label） */
   label: string;
-  /** Esc の扱い（useDismiss と同じ。既定は、重なったいちばん上だけ閉じる。none は中のキー操作で閉じるとき） */
+  /** 閉じるキー（popoverKeys.close。Esc）の扱い（useDismiss と同じ。既定は、重なったいちばん上だけ閉じる。none は中のキー操作で閉じるとき） */
   escape?: "stop" | "pass" | "none";
   /** 外側のクリックとして閉じない要素のセレクタ（中から開く確かめのダイアログなど） */
   ignore?: string;
-  /** false の間は、外側のクリック・Esc で閉じない（中で画像を全画面で見ている間など） */
+  /** false の間は、外側のクリック・閉じるキーで閉じない（中で画像を全画面で見ている間など） */
   dismissable?: boolean;
   /** body の直下に出す（開いた場所の文字の大きさ・折り返しなどを受け継がせないとき）。既定は開いた場所に置く */
   portal?: boolean;
@@ -37,7 +39,7 @@ interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
 /**
  * 押すと開く一覧・詳細（チャット欄の上のピル・下の帯の接続と使用状況・状態ごとのチャットなど）。
  * 基準の要素の下（上）に出し、描いてから大きさを測って画面の中に収める。開いている間は基準の要素を追い（送信待ちが増えてピルが動いた、など）、
- * 基準の要素が消えた・隠れた（表示していないタブになった）・押せなくなった（パネルを閉じた・裏のスライドになった）ら閉じる。外側のクリック・Esc で閉じる。
+ * 基準の要素が消えた・隠れた（表示していないタブになった）・押せなくなった（パネルを閉じた・裏のスライドになった）ら閉じる。外側のクリック・閉じるキー（Esc）で閉じる。
  * top layer に出すので、中を切り取る枠（タブの列・送信待ちの一覧）やコンテナクエリの枠の中から開いても、切れずに画面を基準に置ける
  */
 export function Popover({
@@ -59,7 +61,7 @@ export function Popover({
 }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
-  useDismiss([ref, anchor], onClose, { enabled: dismissable, escape, ignore });
+  useDismiss([ref, anchor], onClose, { enabled: dismissable, escape, ignore, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
   useOverlayOpen(true);
   useFloating(
     ref,

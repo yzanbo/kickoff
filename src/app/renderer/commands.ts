@@ -1,6 +1,8 @@
-// アプリの殻が持つコマンド（機能に属さないもの）: ⌘F ページの中を探す・⌘⇧S すべて保存・⌘[ ⌘] 前の画面・次の画面
-import { commandHandler, commands, type CommandContext } from "@/foundation/ui/commands";
+// アプリの殻が持つコマンド（機能に属さないもの）: ⌘F ページの中を探す・⌘⇧S すべて保存・⌘[ ⌘] 前の画面・次の画面。
+// 土台の部品（メニュー・木・検索の欄など）が自分で判定する、その場所だけで効くキーの宣言も、土台は contributes.ts を持てないのでここで一覧に入れる
+import { commandHandler, commands, keyItems, type CommandContext } from "@/foundation/ui/commands";
 import { saveAll } from "@/foundation/ui/document/unsaved";
+import { dialogKeys, documentKeys, fieldKeys, findKeys, imageKeys, itemKeys, menuKeys, pickerKeys, popoverKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 
 /** ⌘[ / ⌘] が呼ぶ、いまの履歴の 1 歩（App が useNavigationHistory の step を置く。動けなければ false） */
@@ -30,4 +32,5 @@ export const appCommands = [
   commands.item({ id: "document.saveAll", title: "すべて保存", keys: "mod+shift+s", windows: "both", run: () => void saveAll() }),
   commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideEditors, run: () => historySteps.run(-1) }),
   commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideEditors, run: () => historySteps.run(1) }),
+  ...[menuKeys, popoverKeys, dialogKeys, pickerKeys, treeKeys, itemKeys, fieldKeys, findKeys, tabsKeys, verticalTabsKeys, imageKeys, documentKeys].flatMap((group) => keyItems(group)),
 ];

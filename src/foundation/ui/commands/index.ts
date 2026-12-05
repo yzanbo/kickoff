@@ -1,6 +1,6 @@
 // キーの登録の一覧とショートカットの土台の入口
 export { commands, fixedKey, keyItems, keyLabelsOf, localKey, matchKeyOf, paletteCommands, runCommand } from "./commands";
-export type { Command, CommandContext } from "./commands";
+export type { Command, CommandContext, KeyEntry } from "./commands";
 export { keyLabel, matchKey } from "./keyCombo";
 export { KeyHint, useCommandKeyList, useCommandKeys } from "./KeyHint";
 export { useCommandShortcuts } from "./useCommandShortcuts";

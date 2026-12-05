@@ -1,9 +1,11 @@
 import "./ImageViewer.css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { imageKeys } from "@/foundation/ui/kit/keys";
 import { ImageView, type ViewerImage } from "./ImageView";
 import { ViewerHead } from "./ViewerHead";
 
@@ -15,7 +17,7 @@ const stop = (e: SyntheticEvent) => e.stopPropagation();
 /**
  * 画像を大きく見る（アプリの中で開く。外のブラウザには Kickoff のログインがないので開けない）。
  * Esc・✕・画像の外を押すと閉じる。画像は拡大・縮小・ドラッグで動かせる（ImageView）。
- * 1 枚なら src と name、何枚もあるなら images と最初の位置 index を渡す（← / → とボタンで前後へ移り、「2 / 3」と出す）。
+ * 1 枚なら src と name、何枚もあるなら images と最初の位置 index を渡す（imageKeys の前後のキー（← / →）とボタンで前後へ移り、「2 / 3」と出す）。
  * children を渡すと、画像の代わりにそれを出す（Mermaid の図など。拡大・縮小は呼ぶ側が actions で持つ）
  */
 export function ImageViewer({
@@ -45,13 +47,14 @@ export function ImageViewer({
   const image = list[current];
   const many = list.length > 1;
   const go = (step: number) => setCurrent((i) => Math.min(list.length - 1, Math.max(0, i + step)));
+  const previousKey = useCommandKeys(imageKeys.previous);
+  const nextKey = useCommandKeys(imageKeys.next);
 
   useWindowEvent(
     "keydown",
     (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      if (e.key === "ArrowLeft") go(-1);
-      else if (e.key === "ArrowRight") go(1);
+      if (matchKeyOf(e, imageKeys.previous)) go(-1);
+      else if (matchKeyOf(e, imageKeys.next)) go(1);
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -81,14 +84,21 @@ export function ImageViewer({
           nav={
             many && (
               <span className="image-viewer-tools">
-                <IconButton icon={ChevronLeft} label="前の画像" title="前の画像（←）" iconSize={16} disabled={current === 0} onClick={() => go(-1)} />
+                <IconButton
+                  icon={ChevronLeft}
+                  label="前の画像"
+                  title={previousKey ? `前の画像（${previousKey}）` : "前の画像"}
+                  iconSize={16}
+                  disabled={current === 0}
+                  onClick={() => go(-1)}
+                />
                 <span className="image-viewer-count" aria-label={`${list.length} 枚中 ${current + 1} 枚目`}>
                   {current + 1} / {list.length}
                 </span>
                 <IconButton
                   icon={ChevronRight}
                   label="次の画像"
-                  title="次の画像（→）"
+                  title={nextKey ? `次の画像（${nextKey}）` : "次の画像"}
                   iconSize={16}
                   disabled={current === list.length - 1}
                   onClick={() => go(1)}

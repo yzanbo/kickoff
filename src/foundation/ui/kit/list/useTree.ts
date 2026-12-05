@@ -1,6 +1,5 @@
 import { useId, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { isComposing } from "@/foundation/ui/lib/keys";
-import { flattenTree, treeKeyMove, type OpenState, type TreeNode, type TreeRow } from "./tree";
+import { flattenTree, treeKeyAction, treeKeyMove, type OpenState, type TreeNode, type TreeRow } from "./tree";
 
 export interface UseTreeOptions<K, N extends TreeNode<K>> {
   roots: readonly N[];
@@ -8,9 +7,9 @@ export interface UseTreeOptions<K, N extends TreeNode<K>> {
   open: OpenState<K>;
   /** 選んでいる行（useMultiSelect の戻り値をそのまま渡せる） */
   selection?: { has(key: K): boolean };
-  /** 行を押した・Space（ファイルを開く・フォルダを開閉するかは呼ぶ側が決める） */
+  /** 行を押した・開くキー（Space。ファイルを開く・フォルダを開閉するかは呼ぶ側が決める） */
   onActivate(key: K, e: KeyboardEvent | MouseEvent): void;
-  /** Enter で名前を変え始める（なければ Enter も onActivate） */
+  /** 名前を変えるキー（Enter）で名前を変え始める（なければそのキーも onActivate） */
   onRename?(key: K): void;
   /** children が "lazy" の行を開いた */
   onLoadChildren?(key: K): void;
@@ -38,7 +37,7 @@ export interface Tree<K, N extends TreeNode<K> = TreeNode<K>> {
 
 /**
  * 木の状態と操作: 開いているフォルダの中だけを行に並べ、木そのものにピントを置いたまま行を移る（aria-activedescendant）。
- * キーは treeKeyMove（↑↓・Home / End・→ で開く / 子へ・← で閉じる / 親へ・Space で開く・Enter で名前の変更）で、
+ * キーは kit/keys の treeKeys・itemKeys の宣言（↑↓・Home / End・→ で開く / 子へ・← で閉じる / 親へ・Space で開く・Enter で名前の変更）を treeKeyAction で読み、
  * 木そのものにピントがあるときだけ受ける（行の中の名前の欄・ボタンのキーはその部品のもの）。木に入ったときは選んでいる行（なければ先頭）にピントを置く
  */
 export function useTree<K, N extends TreeNode<K>>(o: UseTreeOptions<K, N>): Tree<K, N> {
@@ -53,8 +52,9 @@ export function useTree<K, N extends TreeNode<K>>(o: UseTreeOptions<K, N>): Tree
     if (open && rowOf(key)?.node.children === "lazy") o.onLoadChildren?.(key);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.target !== e.currentTarget || isComposing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
-    const move = treeKeyMove(rows, focused, e.key);
+    if (e.target !== e.currentTarget) return;
+    const action = treeKeyAction(e);
+    const move = action && treeKeyMove(rows, focused, action);
     if (!move) return;
     e.preventDefault();
     if (move.type === "focus") setFocused(move.key);

@@ -1,10 +1,12 @@
 import "./TabbedDialog.css";
 import type { LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { CloseButton } from "./IconButton";
+import { dialogKeys } from "./keys";
 
 export interface DialogSection<K extends string> {
   key: K;
@@ -15,7 +17,7 @@ export interface DialogSection<K extends string> {
 }
 
 /**
- * 左に項目の一覧（縦のタブ。↑↓ で移る）、右に選んだ項目の内容を出すダイアログ（アプリの設定・プロジェクトの編集）。
+ * 左に項目の一覧（縦のタブ。verticalTabsKeys（↑↓）で移る）、右に選んだ項目の内容を出すダイアログ（アプリの設定・プロジェクトの編集）。
  * 画面は移らない。Esc・✕・背景で閉じる
  */
 export function TabbedDialog<K extends string>({
@@ -43,11 +45,12 @@ export function TabbedDialog<K extends string>({
   const { ref: dialogRef, ...dialog } = useModalDialog({ focusSelf: true });
   const [section, setSection] = useState<K>(initial ?? sections[0].key);
   const tabs = useTabs<K>({ keys: sections.map((s) => s.key), value: section, onChange: setSection, orientation: "vertical", label });
+  const closeKey = useCommandKeys(dialogKeys.close);
   return (
     <dialog ref={dialogRef} className="dialog floating tabbed-dialog" tabIndex={-1} onClose={onClose} {...dialog.backdropProps}>
       <header className="tabbed-dialog-head">
         <h2>{title}</h2>
-        <CloseButton title="閉じる（Esc）" iconSize={16} onClick={dialog.close} />
+        <CloseButton title={closeKey ? `閉じる（${closeKey}）` : "閉じる"} iconSize={16} onClick={dialog.close} />
       </header>
       {banner}
       <div className="tabbed-dialog-body">

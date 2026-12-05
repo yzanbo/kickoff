@@ -3,7 +3,9 @@ import { search, searchKeymap } from "@codemirror/search";
 import { EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { readFindOptions } from "@/foundation/ui/hooks/useFindOptions";
+import { documentKeys } from "@/foundation/ui/kit/keys";
 import { codeSearchConfig, createCodeFindPanel } from "./codeFindPanel";
+import { entryBinding } from "./entryBinding";
 
 /** 検索の欄の文言（CodeMirror の英語を、アプリの言い方にそろえる） */
 const SEARCH_PHRASES: Record<string, string> = {
@@ -34,19 +36,19 @@ const selectionTheme = EditorView.theme({
 /**
  * アプリの CodeMirror のエディタ（ノート・SQL）に共通の拡張: 元に戻す履歴・選んだ範囲の描き方と色・キー（Tab で字下げ・既定・履歴・検索）・
  * ⌘F の検索の欄（codeFindPanel。本文の右上に浮かせる。見た目は kit/codemirror/codeFind.unlayered.css）・検索の欄の日本語の文言。
- * onSave を渡せば ⌘S で呼ぶ。findPlaceholder は検索の欄の薄い文。使う側の keymap を先に並べれば、そちらが勝つ
+ * onSave を渡せば文書の保存のキー（documentKeys.save。⌘S）で呼ぶ。findPlaceholder は検索の欄の薄い文。使う側の keymap を先に並べれば、そちらが勝つ
  */
 export function baseExtensions({ findPlaceholder, onSave }: { findPlaceholder: string; onSave?: () => void }): Extension {
   const save: KeyBinding[] = onSave
     ? [
-        {
-          key: "Mod-s",
-          preventDefault: true,
-          run: () => {
+        entryBinding(
+          documentKeys.save,
+          () => {
             onSave();
             return true;
           },
-        },
+          { preventDefault: true },
+        ),
       ]
     : [];
   return [

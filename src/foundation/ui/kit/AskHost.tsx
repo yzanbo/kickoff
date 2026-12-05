@@ -1,11 +1,12 @@
 import "./AskHost.css";
 import { useEffect, useRef, useState } from "react";
-import { isSubmitKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { setAskHost, type AskRequest } from "./ask";
 import { finishAsk, nextAskId, pushAsk } from "./askQueue";
 import { Dialog } from "./Dialog";
 import { DialogActions } from "./DialogActions";
 import { CheckField } from "./Field";
+import { dialogKeys } from "./keys";
 import { PromptAssist } from "./PromptAssist";
 import { SelectOptions } from "./SelectOptions";
 
@@ -116,8 +117,8 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
               maxLength={4000}
               onChange={(e) => setValue(e.target.value)}
               onKeyDown={(e) => {
-                // Enter で決める（Shift+Enter は改行・変換を確定する Enter は除く）
-                if (!isSubmitKey(e)) return;
+                // 決めるキー（Enter）で決める（Shift+Enter は改行。変換を確定する Enter は matchKeyOf が合わせない）
+                if (!matchKeyOf(e, dialogKeys.confirm)) return;
                 e.preventDefault();
                 if (value.trim() || req.optional) finish(true);
               }}

@@ -1,8 +1,10 @@
 import "./InlineName.css";
 import { Check, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { consumeKey, isCancelKey, isComposing } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { consumeKey } from "@/foundation/ui/lib/keys";
 import { IconButton } from "./IconButton";
+import { fieldKeys } from "./keys";
 
 interface Props {
   initial?: string;
@@ -14,16 +16,16 @@ interface Props {
   suffix?: string;
   /** 開いたときに選ぶ範囲の始まり（既定は 0 = 全体。頭の日付を残して後ろだけを書き換えてもらうときなど） */
   selectFrom?: number;
-  /** 書いた名前を使えないときの理由（使えるなら null）。理由があれば欄の下に出し、Enter・✓ では決めない（フォーカスを外すと取り消し） */
+  /** 書いた名前を使えないときの理由（使えるなら null）。理由があれば欄の下に出し、決めるキー・✓ では決めない（フォーカスを外すと取り消し） */
   validate?: (name: string) => string | null;
-  /** 横に決定・取り消しのボタンを出すか（既定は出す。狭い木の行は出さず、Enter・ピントを外すで決め、Esc でやめる。Finder と同じ） */
+  /** 横に決定・取り消しのボタンを出すか（既定は出す。狭い木の行は出さず、決めるキー（Enter）・ピントを外すで決め、やめるキー（Esc）でやめる。Finder と同じ） */
   buttons?: boolean;
   onSubmit: (name: string) => void;
   onCancel: () => void;
 }
 
 /**
- * その場で名前を入力・変更する欄（Enter・フォーカスを外すと決定、Esc で取り消し）。
+ * その場で名前を入力・変更する欄（決めるキー fieldKeys.commit（Enter）・フォーカスを外すと決定、やめるキー fieldKeys.cancel（Esc）で取り消し）。
  * 横の ✓ / ✕ でも決定・取り消しできる（押しても入力欄からフォーカスが外れないようにして、二重に動かない）。
  * validate があれば書くたびに確かめ、使えない名前なら理由を欄の下に出して決めさせない（同じ名前のビューなど）
  */
@@ -35,6 +37,8 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const errorId = useId();
+  const commitKey = useCommandKeys(fieldKeys.commit);
+  const cancelKey = useCommandKeys(fieldKeys.cancel);
 
   useEffect(() => {
     ref.current?.focus();
@@ -48,7 +52,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
 
   const finish = (submit: boolean) => {
     if (done.current) return;
-    // 使えない名前は、Enter・✓ では決めずに書き直してもらう（フォーカスを外したときは取り消しにする onBlur）
+    // 使えない名前は、決めるキー・✓ では決めずに書き直してもらう（フォーカスを外したときは取り消しにする onBlur）
     if (submit && error) return;
     done.current = true;
     const name = value.trim();
@@ -70,9 +74,9 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
       maxLength={maxLength}
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={(e) => {
-        // 日本語入力の変換確定の Enter では決定しない
-        if (e.key === "Enter" && !isComposing(e)) finish(true);
-        else if (isCancelKey(e)) {
+        // 日本語入力の変換確定の Enter では決定しない（matchKeyOf が合わせない）
+        if (matchKeyOf(e, fieldKeys.commit)) finish(true);
+        else if (matchKeyOf(e, fieldKeys.cancel)) {
           // 取り消しだけにする（同じ Esc で右のパネル・設定などの <dialog> まで閉じないように）
           consumeKey(e, { immediate: true });
           finish(false);
@@ -94,7 +98,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
           size="sm"
           icon={Check}
           label="決定"
-          title="決定（Enter）"
+          title={commitKey ? `決定（${commitKey}）` : "決定"}
           iconSize={13}
           className="inline-name-ok"
           type="button"
@@ -102,7 +106,16 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
           onMouseDown={keepFocus}
           onClick={() => finish(true)}
         />
-        <IconButton size="sm" icon={X} label="取り消し" title="取り消し（Esc）" iconSize={13} type="button" onMouseDown={keepFocus} onClick={() => finish(false)} />
+        <IconButton
+          size="sm"
+          icon={X}
+          label="取り消し"
+          title={cancelKey ? `取り消し（${cancelKey}）` : "取り消し"}
+          iconSize={13}
+          type="button"
+          onMouseDown={keepFocus}
+          onClick={() => finish(false)}
+        />
       </>
     )}
     </span>

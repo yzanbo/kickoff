@@ -1,9 +1,11 @@
 import { Download, Expand, Shrink, ZoomIn, ZoomOut } from "lucide-react";
 import type { ReactNode } from "react";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { imageKeys } from "@/foundation/ui/kit/keys";
 import { downloadUrl } from "@/foundation/ui/lib/download";
 import { copyImage } from "./imageFile";
 import { useImageMenu } from "./useImageMenu";
@@ -16,13 +18,10 @@ export interface ViewerImage {
   name: string;
 }
 
-/** ⌘ ＋ この文字で拡大（US 配列の = / +、JIS 配列の ; / +） */
-const ZOOM_IN_KEYS = new Set(["=", "+", ";"]);
-
 /**
  * 画像 1 枚を、拡大・縮小・ドラッグで動かしながら見る（見出しと画像の枠）。
  * 開き直す・前後の画像へ移るたびに作り直すので、そのたびに「画面に合わせる」に戻る。
- * ⌘+ / ⌘- / ⌘0（画面に合わせる）。見出しに画像のコピーと保存。画像の右クリックでも同じコピー・保存のメニュー（添付のサムネイルと同じ useImageMenu）。Esc は <dialog> に任せる
+ * キーは kit/keys の imageKeys（⌘+ / ⌘- / ⌘0（画面に合わせる））。見出しに画像のコピーと保存。画像の右クリックでも同じコピー・保存のメニュー（添付のサムネイルと同じ useImageMenu）。Esc は <dialog> に任せる
  */
 export function ImageView({
   image,
@@ -38,14 +37,16 @@ export function ImageView({
 }) {
   const { stageRef: zoomStageRef, ...zoom } = useImageZoom();
   const menu = useImageMenu();
+  const zoomInKey = useCommandKeys(imageKeys.zoomIn);
+  const zoomOutKey = useCommandKeys(imageKeys.zoomOut);
+  const fitKey = useCommandKeys(imageKeys.fit);
 
   useWindowEvent(
     "keydown",
     (e) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-      if (ZOOM_IN_KEYS.has(e.key)) zoom.zoomIn();
-      else if (e.key === "-") zoom.zoomOut();
-      else if (e.key === "0") zoom.fit();
+      if (matchKeyOf(e, imageKeys.zoomIn)) zoom.zoomIn();
+      else if (matchKeyOf(e, imageKeys.zoomOut)) zoom.zoomOut();
+      else if (matchKeyOf(e, imageKeys.fit)) zoom.fit();
       else return;
       // アプリ全体の拡大・縮小やほかのショートカットに渡さない
       e.preventDefault();
@@ -60,15 +61,15 @@ export function ImageView({
       <ViewerHead name={image.name} onClose={onClose}>
         {nav}
         <span className="image-viewer-tools">
-          <IconButton icon={ZoomOut} label="縮小" title="縮小（⌘-）" iconSize={16} onClick={zoom.zoomOut} />
+          <IconButton icon={ZoomOut} label="縮小" title={zoomOutKey ? `縮小（${zoomOutKey}）` : "縮小"} iconSize={16} onClick={zoom.zoomOut} />
           <span className="image-viewer-zoom" aria-live="polite" aria-label={`倍率 ${zoom.percent}%`}>
             {zoom.percent}%
           </span>
-          <IconButton icon={ZoomIn} label="拡大" title="拡大（⌘+）" iconSize={16} onClick={zoom.zoomIn} />
+          <IconButton icon={ZoomIn} label="拡大" title={zoomInKey ? `拡大（${zoomInKey}）` : "拡大"} iconSize={16} onClick={zoom.zoomIn} />
           <IconButton
             icon={zoom.fitted ? Expand : Shrink}
             label={zoom.fitted ? "100%（実寸）で表示" : "画面に合わせる"}
-            title={zoom.fitted ? "100%（実寸）で表示（ダブルクリックでも）" : "画面に合わせる（⌘0・ダブルクリックでも）"}
+            title={zoom.fitted ? "100%（実寸）で表示（ダブルクリックでも）" : `画面に合わせる（${fitKey ? `${fitKey}・` : ""}ダブルクリックでも）`}
             iconSize={16}
             onClick={zoom.toggleActual}
           />

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { menuKeys, pickerKeys, tabsKeys } from "@/foundation/ui/kit/keys";
 import { rovingStep, stepIndex } from "./useRovingList";
+
+/** キーの知らせ（書いたものだけ押している） */
+const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
 test("stepIndex: ↑↓ で 1 つずつ動き、端では回り込む", () => {
   assert.equal(stepIndex(0, 1, 3), 1);
@@ -23,12 +28,20 @@ test("stepIndex: 候補が 1 つなら動かず、なければ -1", () => {
   assert.equal(stepIndex(0, 1, 0), -1);
 });
 
-test("rovingStep: 縦の組は ↑↓、横の組は ←→ だけで動く", () => {
-  assert.equal(rovingStep("ArrowDown"), 1);
-  assert.equal(rovingStep("ArrowUp"), -1);
-  assert.equal(rovingStep("ArrowRight"), null);
-  assert.equal(rovingStep("ArrowRight", "horizontal"), 1);
-  assert.equal(rovingStep("ArrowLeft", "horizontal"), -1);
-  assert.equal(rovingStep("ArrowDown", "horizontal"), null);
-  assert.equal(rovingStep("Enter"), null);
+test("rovingStep: 渡した次・前のキーだけで動く（既定はメニュー・候補が ↑↓、横の組が ←→）", () => {
+  assert.equal(rovingStep(key("ArrowDown"), menuKeys), 1);
+  assert.equal(rovingStep(key("ArrowUp"), menuKeys), -1);
+  assert.equal(rovingStep(key("ArrowRight"), menuKeys), null);
+  assert.equal(rovingStep(key("ArrowRight"), tabsKeys), 1);
+  assert.equal(rovingStep(key("ArrowLeft"), tabsKeys), -1);
+  assert.equal(rovingStep(key("ArrowDown"), tabsKeys), null);
+  assert.equal(rovingStep(key("ArrowDown"), pickerKeys), 1);
+  assert.equal(rovingStep(key("Enter"), pickerKeys), null);
+});
+
+test("rovingStep: 修飾キーを添えたキー・日本語入力の変換中のキー（候補を選ぶ ↑↓）では動かない", () => {
+  assert.equal(rovingStep(key("ArrowDown", { altKey: true }), menuKeys), null);
+  assert.equal(rovingStep(key("ArrowDown", { shiftKey: true }), pickerKeys), null);
+  assert.equal(rovingStep({ ...key("ArrowDown"), isComposing: true }, pickerKeys), null);
+  assert.equal(rovingStep({ ...key("ArrowUp"), keyCode: 229 }, pickerKeys), null);
 });

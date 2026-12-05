@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { tabsKeys } from "./keys";
 import { useRovingList } from "./list/useRovingList";
 
 /** ピル 1 つ */
@@ -21,7 +22,7 @@ export function nextPills<K>(selected: readonly K[], key: K, mode: "single" | "m
 
 /**
  * ピルの行（絞り込みの対象・状態など）。mode が single なら 1 つを選び（radio）、multi なら付け外す（aria-pressed）。
- * ←→ でピルを移る（Tab はどのピルにも止まる）。見た目は className（行）と pillClassName（ピル。選んだものに active）で決める
+ * 横の組のキー（tabsKeys。←→）でピルを移る（Tab はどのピルにも止まる）。見た目は className（行）と pillClassName（ピル。選んだものに active）で決める
  */
 export function PillGroup<K extends string | number>({
   pills,
@@ -42,7 +43,7 @@ export function PillGroup<K extends string | number>({
   pillClassName: string;
   onChange: (next: K[]) => void;
 }) {
-  const nav = useRovingList({ mode: "focus", orientation: "horizontal" });
+  const nav = useRovingList({ mode: "focus", moveKeys: tabsKeys });
   return (
     <div className={className} role={mode === "single" ? "radiogroup" : "group"} aria-label={label} onKeyDown={nav.onKeyDown}>
       {pills.map((pill) => {

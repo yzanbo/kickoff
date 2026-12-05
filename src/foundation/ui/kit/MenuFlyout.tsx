@@ -1,13 +1,15 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
 import { cx } from "@/foundation/ui/lib/cx";
+import { menuKeys } from "./keys";
 
 /**
  * メニューの項目の横に開く子のメニューの開閉。
- * trigger は開く項目に渡す（乗せる・押す・→ で開く。メニューは閉じない）。同じメニューのほかの項目に乗せたら閉じる
+ * trigger は開く項目に渡す（乗せる・押す・子のメニューを開くキー（→）で開く。メニューは閉じない）。同じメニューのほかの項目に乗せたら閉じる
  * （子のメニューの中にさらに子のメニューを開くときは、開いた項目のある子のメニューのほかの項目に乗せたら閉じる）。
- * back は ← で子のメニューを閉じて、開いた項目にピントを戻す
+ * back は子のメニューを閉じるキー（←）で子のメニューを閉じて、開いた項目にピントを戻す
  */
 export function useSubmenu() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -42,7 +44,7 @@ export function useSubmenu() {
       onMouseEnter: open,
       onClick: open,
       onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-        if (e.key !== "ArrowRight") return;
+        if (!matchKeyOf(e, menuKeys.openSubmenu)) return;
         e.preventDefault();
         open(e);
       },
@@ -53,7 +55,7 @@ export function useSubmenu() {
 /**
  * 項目の横に開く子のメニュー（useSubmenu の anchor の横）。メニューの右に、入らなければ左に出し、下にはみ出すなら上へ寄せる
  * （useFloating。自分の大きさが変わったら置き直す）。top layer に出すが、要素はメニューの中に置くので、外側のクリックでメニューごと閉じる。
- * ↑↓ はこの中だけで動き（data-menu-scope）、項目の上の ← で閉じて開いた項目に戻る（onBack）
+ * 次・前のキー（↑↓）はこの中だけで動き（data-menu-scope）、項目の上の子のメニューを閉じるキー（←）で閉じて開いた項目に戻る（onBack）
  */
 export function MenuFlyout({
   anchor,
@@ -84,8 +86,8 @@ export function MenuFlyout({
       aria-label={label}
       data-menu-scope
       onKeyDown={(e) => {
-        // ← は項目の上でだけ（入力欄では文字の間を動く）
-        if (e.key === "ArrowLeft" && (e.target as HTMLElement).tagName === "BUTTON") {
+        // 閉じるキーは項目の上でだけ（入力欄では文字の間を動く）
+        if (matchKeyOf(e, menuKeys.closeSubmenu) && (e.target as HTMLElement).tagName === "BUTTON") {
           e.preventDefault();
           // 子のメニューの中の子のメニューで押したとき、外側の子のメニューまで閉じない
           e.stopPropagation();
@@ -98,7 +100,7 @@ export function MenuFlyout({
   );
 }
 
-/** 横に子のメニューを開く項目（useSubmenu ＋ MenuFlyout。乗せる・押す・→ で開き、← で戻る） */
+/** 横に子のメニューを開く項目（useSubmenu ＋ MenuFlyout。乗せる・押す・→ で開き、← で戻る。キーは menuKeys） */
 export function MenuSub({ label, icon, menuLabel, className, children }: { label: ReactNode; icon?: ReactNode; menuLabel: string; className?: string; children: ReactNode }) {
   const sub = useSubmenu();
   return (

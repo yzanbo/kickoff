@@ -1,10 +1,12 @@
 import { Check } from "lucide-react";
 import { createContext, useContext, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
+import { menuKeys } from "./keys";
 import { useRovingList } from "./list/useRovingList";
 import { useOverlayOpen } from "./overlayCount";
 
@@ -14,7 +16,7 @@ interface Props {
   /** "menu" に加えるクラス */
   className?: string;
   label?: string;
-  /** Esc の扱い（useDismiss と同じ。既定は、重なったいちばん上のメニューだけ閉じる） */
+  /** 閉じるキー（menuKeys.close。Esc）の扱い（useDismiss と同じ。既定は、重なったいちばん上のメニューだけ閉じる） */
   escape?: "stop" | "pass";
   /** 開くボタンのセレクタ。押しても外側として閉じず、ボタンの側で開閉する（開いているときに押したら閉じる） */
   ignore?: string;
@@ -23,7 +25,8 @@ interface Props {
 }
 
 /**
- * 右クリック・「…」で開くメニュー。外側のクリック・Esc で閉じる。開いたらメニューそのものにピントを置き、↑↓ で項目を移る（useRovingList の focus。↓ で先頭・↑ で最後から）。
+ * 右クリック・「…」で開くメニュー。外側のクリック・閉じるキー（Esc）で閉じる。開いたらメニューそのものにピントを置き、menuKeys の次・前（↑↓）で項目を移る
+ * （useRovingList の focus。次で先頭・前で最後から）。
  * 開いたあとに自分の大きさを測って画面の中に収め、中身の大きさが変わったら置き直す（呼ぶ側で大きさを見積もらない）。
  * top layer に出すので、ポップオーバー・ダイアログの中から開いても上に出る。サイドバーの横スライド（transform）の中から開いても
  * 位置がずれず、文字の大きさなども開いた場所に影響されないよう、body の直下に出す
@@ -31,8 +34,8 @@ interface Props {
 export function PopupMenu({ at, className, label, escape = "stop", ignore, onClose, children }: Props) {
   useOverlayOpen(true);
   const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, onClose, { escape, ignore });
-  useRovingList({ mode: "focus", ref, global: true, focusSelf: true, items: menuItems });
+  useDismiss(ref, onClose, { escape, ignore, isCloseKey: (e) => matchKeyOf(e, menuKeys.close) });
+  useRovingList({ mode: "focus", ref, global: true, focusSelf: true, items: menuItems, moveKeys: menuKeys });
   useFloating(ref, () => at);
   return createPortal(
     <MenuCloseContext.Provider value={onClose}>
@@ -45,7 +48,7 @@ export function PopupMenu({ at, className, label, escape = "stop", ignore, onClo
 }
 
 /**
- * ↑↓ で移る項目（メニューのボタン）。メニューの中に横に開く一覧（data-menu-scope の付いた要素）があれば、
+ * 次・前のキー（↑↓）で移る項目（メニューのボタン）。メニューの中に横に開く一覧（data-menu-scope の付いた要素）があれば、
  * ピントのある側の項目の中だけで動く
  */
 function menuItems(root: HTMLElement, active: Element | null): HTMLElement[] {
