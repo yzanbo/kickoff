@@ -5,6 +5,13 @@
   display: none;
 }
 
+/* 入れ物の monaco-component（右クリックのメニューに色の変数を届けるため）に Monaco が付ける文字の指定を、画面の文字に戻す
+   （入れ物に描く ⌘F の検索の欄・メニューの日本語が、ほかの画面と同じ文字になるように） */
+
+.code-editor.monaco-component {
+  font-family: var(--sans);
+}
+
 /* 行番号の横の Git との違いの帯（足した行 = 緑・変えた行 = 青・消した所 = 赤の三角。VS Code と同じ形）。
    Monaco が行ごとに置く要素の幅を、細い帯にする */
 

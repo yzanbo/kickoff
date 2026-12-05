@@ -247,9 +247,11 @@ export default function CodeEditor({
   }, [line]);
 
   // data-quote-path: 右の欄・別ウィンドウで選んだ行をチャットに足すとき（useCodeQuoteMenu・SideSelectionAttach）に読む
+  // monaco-component: Monaco は右クリックのメニューをこの入れ物の下の shadow DOM に描き、テーマの色の変数は
+  // .monaco-editor・.monaco-component にだけ置く。入れ物に付けないと、メニューの背景・枠・間隔の変数が届かず崩れる
   return (
     <>
-      <div ref={hostRef} className="code-editor" data-quote-path={path} />
+      <div ref={hostRef} className="code-editor monaco-component" data-quote-path={path} />
       {findEditor && <MonacoFindBar editor={findEditor.editor} host={findEditor.host} />}
     </>
   );
