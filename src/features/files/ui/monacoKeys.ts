@@ -1,7 +1,7 @@
 // キーの登録の一覧の項目のキー（KeyCombo）を、Monaco のキー（KeyMod と KeyCode を足した数）に直す。
 // ファイルのエディタ（Monaco）は自分のキー（⌘F の Monaco の検索の欄など）に当たると止める（preventDefault と stopPropagation）ので、
 // Kickoff が足すキー（保存・折り返し・検索）は部品の keydown でなく Monaco に登録し、Monaco のキーより先に効かせる。登録するキーは、その項目のいまのキーから作る
-import { currentKeysOf, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
+import { currentKeysOf, splitCombo, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
 import type { KeyCode } from "./monacoEditor";
 
 /** Monaco のキーの名前（KeyCode の名前） */
@@ -57,12 +57,11 @@ function monacoKeyName(key: string): MonacoKeyName | null {
  * ⇧ で出る記号（+ ? など。配列でキーの位置が違う））。記号は、⇧ を問わない Kickoff の判定（keyCombo）と違い、Monaco では ⇧ もちょうど比べる
  */
 export function monacoKeybinding(combo: KeyCombo, table: MonacoKeyTable): number | null {
-  // 最後の "+" の後ろがキー（"mod++" のキーは "+"。keyCombo の読み方と同じ）
-  const at = combo.endsWith("++") ? combo.length - 1 : combo.lastIndexOf("+") + 1;
-  const name = monacoKeyName(combo.slice(at));
+  const { mods, key } = splitCombo(combo);
+  const name = monacoKeyName(key);
   let binding = name === null ? undefined : table.KeyCode[name];
   if (binding === undefined) return null;
-  for (const mod of combo.slice(0, Math.max(0, at - 1)).toLowerCase().split("+").filter(Boolean)) {
+  for (const mod of mods) {
     const modifier = MODIFIERS[mod];
     if (modifier === undefined) return null;
     binding |= table.KeyMod[modifier];

@@ -8,12 +8,20 @@ export type KeyCombo = string;
 type Modifier = "mod" | "ctrl" | "shift" | "alt";
 const MODIFIERS: readonly Modifier[] = ["mod", "ctrl", "shift", "alt"];
 
-/** キーの書き方を、書いた順の修飾キーとキーに分ける（最後の "+" の後ろがキー。"mod++" のキーは "+"） */
-function parseCombo(combo: KeyCombo): { mods: Modifier[]; key: string; byCode: boolean } {
+/**
+ * キーの書き方を、修飾キーの名前（書いた順・小文字。知らない名前もそのまま）とキー（code: も付けたまま）に分ける。
+ * 最後の "+" の後ろがキー（"mod++" のキーは "+"）。ほかのキーの書き方（Monaco のキーなど）に直すときも、この分け方で読む
+ */
+export function splitCombo(combo: KeyCombo): { mods: string[]; key: string } {
   const at = combo.endsWith("++") ? combo.length - 1 : combo.lastIndexOf("+") + 1;
-  const mods = combo.slice(0, Math.max(0, at - 1)).toLowerCase().split("+").filter((m): m is Modifier => MODIFIERS.includes(m as Modifier));
-  const last = combo.slice(at);
-  return last.startsWith("code:") ? { mods, key: last.slice(5), byCode: true } : { mods, key: last, byCode: false };
+  return { mods: combo.slice(0, Math.max(0, at - 1)).toLowerCase().split("+").filter(Boolean), key: combo.slice(at) };
+}
+
+/** キーの書き方を、書いた順の修飾キー（知らない名前は省く）とキーに分ける（code: のキーは byCode） */
+function parseCombo(combo: KeyCombo): { mods: Modifier[]; key: string; byCode: boolean } {
+  const { mods: names, key } = splitCombo(combo);
+  const mods = names.filter((m): m is Modifier => MODIFIERS.includes(m as Modifier));
+  return key.startsWith("code:") ? { mods, key: key.slice(5), byCode: true } : { mods, key, byCode: false };
 }
 
 /**

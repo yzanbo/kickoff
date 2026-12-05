@@ -127,6 +127,6 @@ export const imageKeys = {
 
 /** 文書（ノート・ファイル） */
 export const documentKeys = {
-  /** 開いている文書のエディタで（CodeMirror は baseExtensions の onSave。すべて保存は殻の document.saveAll） */
+  /** 開いている文書のエディタ・DB のテーブルのデータで（CodeMirror は baseExtensions の onSave。すべて保存は殻の document.saveAll） */
   save: localKey({ id: "document.save", title: "保存", keys: "mod+s" }),
 };

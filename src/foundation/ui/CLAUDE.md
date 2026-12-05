@@ -20,7 +20,7 @@
 - 浮かぶもの・メニュー・ダイアログ・タブの列・木・並べ替えは `kit` を使う（骨組みを手書きしない）。説明は `data-tip`（title と重ねない）。空の画面は `EmptyState`（なぜ空かと次にできること）。
 - アイコンだけの操作には名前を付ける（`IconButton` の `label`）。選択肢の組は radiogroup、開閉は aria-expanded。同じ意味には同じ lucide のアイコン（表は `kit/icons.ts`）。
 - アーカイブする・戻すは、いつも確認ダイアログを出す。操作はいつも出すか右クリックに入れる。状態は出す・隠すでなく見た目で分ける。新しいチャットの入力欄に文をあらかじめ入れない。
-- 変換を確定する Enter・やめる Esc を操作に使わない（`isComposing`）。ショートカットは `commands.item`（`matchKey` は Mac で ⌘ だけ）。
+- キーは決め打ちせず `ui/keys.ts` に宣言し、判定 `matchKeyOf`（変換中は合わない）と表示 `useCommandKeys` が同じ宣言を読む。
 - リンクは `external` の `openLink`（部品は `useLinkOpener`）を通す（外から来た文は確認・アプリの URL はそのまま。警告は毎回）。
 - 手書きの `useMemo`・`useCallback`・`memo` は書かない（残すなら `// 残す: 理由`）。
 

@@ -4,7 +4,7 @@
 import { localKey } from "@/foundation/ui/commands";
 
 export const filesKeys = {
-  // ファイルのエディタ（Monaco）に Kickoff が足すキー。Monaco は受けたキーを止めるので、Monaco に登録する（codeEditorParts・MonacoFindBar）
+  // ファイルのエディタ（Monaco）に Kickoff が足すキー。Monaco は自分のキー（⌘F の Monaco の検索など）に当たると止めるので、Monaco に登録して先に受ける（codeEditorParts・MonacoFindBar）
   /** ファイルのエディタの中で（どのファイルでも共通で、見出しの「折り返す」と同じ。⌥ を押すと文字が変わるので、キーの位置で見る） */
   toggleWrap: localKey({ id: "files.toggleWrap", title: "ファイルの折り返しを切り替える", keys: "alt+code:KeyZ" }),
   /** ファイルのエディタの中で（選んでいる 1 行の文を入れて検索の欄を開く。ピントがエディタの外なら、ページの中を探すキー page.find で開く） */
