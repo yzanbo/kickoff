@@ -148,9 +148,9 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
     void sender.send(sendModeOf(how));
   };
 
-  // ⌘ / ⌘⇧ を押している間だけ、その送り方のボタンを光らせる（選んでいる送り方そのものは変えない。キーを離した・ピントが枠の外へ出たら消す）
+  // 「いま」「あとで」のキーの修飾キー（既定 ⌘ / ⌘⇧）を押している間だけ、その送り方のボタンを光らせる（選んでいる送り方そのものは変えない。キーを離した・ピントが枠の外へ出たら消す）
   const held = field.held;
-  const heldMode: SendWhen | undefined = held.held === "meta-shift" ? "later" : held.held === "meta" ? "now" : undefined;
+  const heldMode: SendWhen | undefined = field.heldHow;
   // 停止中の中断のキーは何もしない（パネルを閉じるキーにも渡さない）
   const keys = useComposerKeys({ busy: send.busy, onStop: send.stopping ? ignoreStop : send.stop, options });
   // 送信ボタンの説明に添える、この欄の送るキー

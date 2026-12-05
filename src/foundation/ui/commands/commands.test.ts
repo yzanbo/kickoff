@@ -3,9 +3,32 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
+import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { runCommandKey } from "./commands";
-import { commandHandler, commands, fixedKey, KeyHint, keyItems, keyLabel, keyLabelsOf, localKey, matchIndexOf, matchKey, matchKeyOf, runCommand, useCommandKeys, withKey, type Command, type CommandContext } from "./index";
+import { currentKeysOf, readKeyOverrides, resetAllKeys, runCommandKey, setEntryKeys } from "./commands";
+import { digitModifiersOf, digitOf } from "./keyCombo";
+import {
+  commandHandler,
+  commands,
+  digitKeys,
+  fixedKey,
+  holdsKeyOf,
+  KeyHint,
+  keyItems,
+  keyLabel,
+  keyLabelsOf,
+  localKey,
+  matchDigitOf,
+  matchKey,
+  matchKeyOf,
+  runCommand,
+  useCommandKeys,
+  withKey,
+  type Command,
+  type CommandContext,
+} from "./index";
+
+installMemoryStorage();
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, mods: Partial<KeyInput & { defaultPrevented: boolean }> = {}): KeyInput & { defaultPrevented: boolean } => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, defaultPrevented: false, ...mods });
@@ -22,6 +45,11 @@ test("matchKey: mod は Mac で ⌘ だけ（⌃ は入力欄の編集に残す�
     [key("`", { ctrlKey: true }), "ctrl+`", true, true],
     [key("`", { ctrlKey: true }), "ctrl+`", false, true],
     [key("1", { ctrlKey: true, metaKey: true }), "ctrl+1", true, false],
+    // ⌘ と ⌃ を両方書いたキー（⌃⌘F）は、Mac では両方を押したときだけ。ほかでは Ctrl
+    [key("f", { metaKey: true, ctrlKey: true }), "mod+ctrl+f", true, true],
+    [key("f", { metaKey: true }), "mod+ctrl+f", true, false],
+    [key("f", { ctrlKey: true }), "mod+ctrl+f", true, false],
+    [key("f", { ctrlKey: true }), "mod+ctrl+f", false, true],
     // 修飾キーなしのキーは、⌘・⌃ を押していたら合わない
     [key("Escape"), "Escape", true, true],
     [key("Escape", { metaKey: true }), "Escape", true, false],
@@ -81,7 +109,7 @@ test("runCommandKey: 先に受けたキー（defaultPrevented）は evenIfHandle
   assert.deepEqual(ran, ["save"]);
 });
 
-test("runCommandKey: capture の項目は capture の段だけで受け（ターミナルの中でも効く）、ほかはふだんの段", () => {
+test("runCommandKey: capture の項目は capture の段階だけで受け（ターミナルの中でも効く）、ほかはふだんの段階", () => {
   const { ran, make } = recorder();
   const list = [make("bottom", "ctrl+`", { capture: true }), make("palette", "mod+k")];
   assert.equal(runCommandKey(key("`", { ctrlKey: true }), main, "bubble", list, true), false);
@@ -125,7 +153,7 @@ test("localKey・matchKeyOf: その場所だけで効くキーは部品が判定
   assert.equal(matchKeyOf(key("Enter", { ctrlKey: true }), sendNow, true), true);
   assert.equal(matchKeyOf(key("Enter"), sendNow, true), false);
   assert.equal(matchKeyOf({ ...key("Enter", { metaKey: true }), isComposing: true }, sendNow, true), false);
-  assert.deepEqual(keyLabelsOf(sendNow, true), ["⌘Enter", "⌃Enter"]);
+  assert.deepEqual(keyLabelsOf(sendNow, {}, true), ["⌘Enter", "⌃Enter"]);
   const menu = fixedKey({ id: "x.quit", title: "終了", keys: "mod+q" });
   const { ran, make } = recorder();
   const list = [sendNow, menu, make("palette", "mod+k", { group: "操作" })];
@@ -137,11 +165,98 @@ test("localKey・matchKeyOf: その場所だけで効くキーは部品が判定
   assert.deepEqual(ran, []);
 });
 
-test("matchIndexOf: 1〜9 のような並びは、押したのが何番目のキーか（合わない・変換中は -1）", () => {
-  const pick = localKey({ id: "x.pick", title: "n 番目を選ぶ", keys: ["1", "2", "3"] });
-  assert.equal(matchIndexOf(key("2"), pick, true), 1);
-  assert.equal(matchIndexOf(key("4"), pick, true), -1);
-  assert.equal(matchIndexOf({ ...key("3"), isComposing: true }, pick, true), -1);
+test("digitKeys・digitOf・digitModifiersOf: 1〜9 は数字のキーの位置で書き、修飾キーの組ごとに 1〜9 がそろっているかを見る", () => {
+  assert.deepEqual(digitKeys("ctrl").slice(0, 2), ["ctrl+code:Digit1", "ctrl+code:Digit2"]);
+  assert.equal(digitKeys("").at(-1), "code:Digit9");
+  assert.deepEqual(keyLabelsOf(localKey({ id: "x.n", title: "n 番目", keys: digitKeys("mod+alt") }), {}, true).slice(0, 2), ["⌘⌥1", "⌘⌥2"]);
+  assert.equal(digitOf("ctrl+code:Digit3"), 2);
+  assert.equal(digitOf("ctrl+3"), -1);
+  assert.equal(digitOf("code:Digit0"), -1);
+  assert.deepEqual(digitModifiersOf([...digitKeys("ctrl"), ...digitKeys("mod+alt")]), ["ctrl", "mod+alt"]);
+  assert.deepEqual(digitModifiersOf([]), []);
+  assert.equal(digitModifiersOf(digitKeys("ctrl").slice(0, 8)), null);
+  assert.equal(digitModifiersOf([...digitKeys("ctrl").slice(0, 8), "alt+code:Digit9"]), null);
+  assert.equal(digitModifiersOf(digitKeys("ctrl").reverse()), null);
+});
+
+test("matchDigitOf: 1〜9 をまとめて持つ項目は、数字のキーの位置で何番目か（⌥・⇧ で文字が変わっても。合わない・変換中は -1）", () => {
+  const pick = localKey({ id: "x.pick", title: "n 番目を選ぶ", keys: digitKeys("mod+alt"), digits: true });
+  assert.equal(matchDigitOf(key("¡", { code: "Digit1", metaKey: true, altKey: true }), pick, true), 0);
+  assert.equal(matchDigitOf(key("ª", { code: "Digit9", metaKey: true, altKey: true }), pick, true), 8);
+  assert.equal(matchDigitOf(key("1", { code: "Digit1", metaKey: true }), pick, true), -1);
+  assert.equal(matchDigitOf({ ...key("¡", { code: "Digit1", metaKey: true, altKey: true }), isComposing: true }, pick, true), -1);
+});
+
+test("currentKeysOf: 変えたキーがあればそのキー（空の並び = 全部外した）。変えられないキーと、1〜9 がそろっていない値は既定のまま", () => {
+  const sendNow = localKey({ id: "x.sendNow", title: "いま送る", keys: "mod+Enter" });
+  const quit = fixedKey({ id: "x.quit", title: "終了", keys: "mod+q" });
+  const nth = localKey({ id: "x.nth", title: "n 番目", keys: digitKeys("ctrl"), digits: true });
+  const overrides = { "x.sendNow": ["ctrl+Enter", "mod+shift+Enter"], "x.quit": ["mod+w"], "x.nth": ["mod+code:Digit1"] };
+  assert.deepEqual(currentKeysOf(sendNow, overrides), ["ctrl+Enter", "mod+shift+Enter"]);
+  assert.deepEqual(currentKeysOf(quit, overrides), ["mod+q"]);
+  assert.deepEqual(currentKeysOf(nth, overrides), digitKeys("ctrl"));
+  assert.deepEqual(currentKeysOf(nth, { "x.nth": digitKeys("alt+mod") }), digitKeys("alt+mod"));
+  assert.deepEqual(currentKeysOf(sendNow, { "x.sendNow": [] }), []);
+  assert.deepEqual(keyLabelsOf(sendNow, { "x.sendNow": [] }, true), []);
+  // 宣言の名前（constructor など）と同じ id でも、保存した値だけを見る
+  assert.deepEqual(currentKeysOf(localKey({ id: "constructor", title: "テスト", keys: "mod+k" }), {}), ["mod+k"]);
+});
+
+test("setEntryKeys・resetAllKeys: 変えたキーを画面の保存に置き、判定・表示が読む。既定と同じ並び・null は変えた値を消す", () => {
+  const { ran, make } = recorder();
+  const toggle = make("x.toggle", "mod+b");
+  const quit = fixedKey({ id: "x.quit", title: "終了", keys: "mod+q" });
+  setEntryKeys(toggle, ["mod+shift+b"]);
+  setEntryKeys(quit, ["mod+w"]);
+  assert.deepEqual(readKeyOverrides(), { "x.toggle": ["mod+shift+b"] });
+  assert.deepEqual(keyLabelsOf(toggle, undefined, true), ["⌘⇧B"]);
+  assert.equal(runCommandKey(key("b", { metaKey: true }), main, "bubble", [toggle], true), false);
+  assert.equal(runCommandKey(key("B", { metaKey: true, shiftKey: true }), main, "bubble", [toggle], true), true);
+  assert.deepEqual(ran, ["x.toggle"]);
+  setEntryKeys(toggle, ["mod+b"]);
+  assert.deepEqual(readKeyOverrides(), {});
+  setEntryKeys(toggle, []);
+  assert.deepEqual(readKeyOverrides(), { "x.toggle": [] });
+  setEntryKeys(toggle, null);
+  assert.deepEqual(readKeyOverrides(), {});
+  setEntryKeys(toggle, ["ctrl+b"]);
+  resetAllKeys();
+  assert.deepEqual(readKeyOverrides(), {});
+});
+
+test("useCommandKeys: 変えたキーを読み、変えたら新しいキーを出す（外したら null）", () => {
+  const stop = localKey({ id: "x.stop", title: "中断する", keys: "Escape" });
+  const shown: (string | null)[] = [];
+  const Probe = () => {
+    shown.push(useCommandKeys(stop));
+    return null;
+  };
+  setEntryKeys(stop, ["mod+."]);
+  renderToString(createElement(Probe));
+  setEntryKeys(stop, []);
+  renderToString(createElement(Probe));
+  assert.equal(shown[0] === "⌘." || shown[0] === "Ctrl+.", true);
+  assert.equal(shown[1], null);
+});
+
+test("runCommandKey: 1〜9 をまとめて持つ項目は、押した数字の何番目かを ctx.digit で渡す（修飾キーを変えても同じ番目）", () => {
+  const got: (number | undefined)[] = [];
+  const nth: Command = { id: "x.nth", title: "n 番目", keys: digitKeys("ctrl"), digits: true, run: ({ digit }) => void got.push(digit) };
+  assert.equal(runCommandKey(key("3", { code: "Digit3", ctrlKey: true }), main, "bubble", [nth], true), true);
+  setEntryKeys(nth, digitKeys("mod+alt"));
+  assert.equal(runCommandKey(key("3", { code: "Digit3", ctrlKey: true }), main, "bubble", [nth], true), false);
+  assert.equal(runCommandKey(key("£", { code: "Digit3", metaKey: true, altKey: true }), main, "bubble", [nth], true), true);
+  assert.deepEqual(got, [2, 2]);
+});
+
+test("holdsKeyOf: 押している修飾キーが、いまのキーのどれかの修飾キーとちょうど同じか（修飾キーのないキーは見ない）", () => {
+  const sendNow = localKey({ id: "x.sendNow", title: "いま送る", keys: "mod+Enter" });
+  const held = (mods: Partial<KeyInput>) => ({ metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+  assert.equal(holdsKeyOf(held({ metaKey: true }), sendNow, {}, true), true);
+  assert.equal(holdsKeyOf(held({ metaKey: true, shiftKey: true }), sendNow, {}, true), false);
+  assert.equal(holdsKeyOf(held({}), localKey({ id: "x.send", title: "送る", keys: "Enter" }), {}, true), false);
+  assert.equal(holdsKeyOf(held({ ctrlKey: true }), sendNow, { "x.sendNow": ["ctrl+Enter"] }, true), true);
+  assert.equal(holdsKeyOf(held({ metaKey: true }), sendNow, { "x.sendNow": ["ctrl+Enter"] }, true), false);
 });
 
 test("keyLabel: Enter・Esc・Tab・Space は言葉、矢印・⌫ は記号", () => {

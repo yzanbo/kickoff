@@ -1,6 +1,6 @@
 // 編集の部品（CodeEditor）の補助: 作ったエディタへの付け足し（attach…）と、Git との違いの帯の飾り・選んでいる所の読み方
 import * as monaco from "./monacoEditor";
-import type { KeyEntry } from "@/foundation/ui/commands";
+import { subscribeKeyOverrides, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { registerCodeEdit, registerCodeSelection, type CodeSelection } from "@/foundation/ui/code/codeSelection";
 import { quickDiff, type QuickDiffHunk } from "@/foundation/ui/diff/quickDiff";
 import { documentKeys } from "@/foundation/ui/kit/keys";
@@ -44,8 +44,8 @@ export type EditorAttachment = (editor: monaco.editor.IStandaloneCodeEditor, mod
 
 const disposable = (dispose: () => void): Disposable => ({ dispose });
 
-/** その項目のいまのキーを、Monaco のキーにする（monacoKeybindings に Monaco の KeyMod・KeyCode を渡す。直せないキーは省く） */
-export const editorKeybindings = (entry: KeyEntry): number[] => monacoKeybindings(entry, { KeyMod: monaco.KeyMod, KeyCode: monaco.KeyCode });
+/** その項目のいまのキーを、Monaco のキーにする（monacoKeybindings に Monaco の KeyMod・KeyCode を渡す。直せないキーは省く。描く中では useKeyOverrides の値を渡す） */
+export const editorKeybindings = (entry: KeyEntry, overrides?: KeyOverrides): number[] => monacoKeybindings(entry, { KeyMod: monaco.KeyMod, KeyCode: monaco.KeyCode }, overrides);
 
 /** Git との違いの帯（打つのが止まったら付け直す） */
 export const attachQuickDiff: EditorAttachment = (editor, model, ctx) => {
@@ -112,7 +112,8 @@ let keyCommandCount = 0;
 /**
  * 保存（documentKeys.save）と折り返しの切り替え（filesKeys.toggleWrap。VS Code と同じキー）を、その項目のいまのキーで Monaco に登録する。
  * Monaco のキーの登録は全部のエディタで 1 か所に入り、どのエディタで押しても最後に登録したものが受けるので、受けたらピントのあるエディタへ渡す。
- * editor.addCommand の登録はエディタを閉じても外れない（閉じたエディタが受け続ける）ので、外せる登録にしてエディタと一緒に外す
+ * editor.addCommand の登録はエディタを閉じても外れない（閉じたエディタが受け続ける）ので、外せる登録にしてエディタと一緒に外す。
+ * Monaco は登録したときのキーで受けるので、利用者がキーを変えたらキーの登録だけを付け直す
  */
 export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
   const own: EditorKeyActions = { save: () => ctx.save(editor.getValue()), toggleWrap: () => ctx.toggleWrap() };
@@ -123,12 +124,20 @@ export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
   const registrations = [
     monaco.editor.addCommand({ id: `${id}.save`, run: () => focused().save() }),
     monaco.editor.addCommand({ id: `${id}.toggleWrap`, run: () => focused().toggleWrap() }),
+  ];
+  const bindKeys = () =>
     monaco.editor.addKeybindingRules([
       ...editorKeybindings(documentKeys.save).map((keybinding) => ({ keybinding, command: `${id}.save` })),
       ...editorKeybindings(filesKeys.toggleWrap).map((keybinding) => ({ keybinding, command: `${id}.toggleWrap` })),
-    ]),
-  ];
+    ]);
+  let keys = bindKeys();
+  const unsubscribe = subscribeKeyOverrides(() => {
+    keys.dispose();
+    keys = bindKeys();
+  });
   return disposable(() => {
+    unsubscribe();
+    keys.dispose();
     for (const registration of registrations) registration.dispose();
     if (keyActions.get(ctx.host) === own) keyActions.delete(ctx.host);
   });

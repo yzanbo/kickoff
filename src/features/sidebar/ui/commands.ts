@@ -1,5 +1,5 @@
 // サイドバーのコマンド: ⌘B 開閉・⌃Tab ⌥⌘← → 前後のプロジェクト・⌃1〜9 n 番目のプロジェクト
-import { commandHandler, commands } from "@/foundation/ui/commands";
+import { commandHandler, commands, digitKeys } from "@/foundation/ui/commands";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 
@@ -22,8 +22,9 @@ export const sidebarCommands = [
   commands.item({
     id: "sidebar.projectN",
     title: "n 番目のプロジェクト",
-    keys: ["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => `ctrl+${n}`),
+    keys: digitKeys("ctrl"),
+    digits: true,
     windows: "both",
-    run: ({ event }) => event !== undefined && projectMoves.run({ at: Number(event.key) - 1 }),
+    run: ({ digit }) => digit !== undefined && projectMoves.run({ at: digit }),
   }),
 ];

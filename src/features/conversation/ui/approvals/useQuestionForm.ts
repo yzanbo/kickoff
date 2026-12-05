@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { Approval, Question } from "@shared/chat/approvalTypes";
-import { matchIndexOf } from "@/foundation/ui/commands";
+import { matchDigitOf } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { storage } from "@/features/conversation/ui/storage";
@@ -56,9 +56,9 @@ export function useQuestionForm(approval: Approval) {
     else dispatch({ type: "step", index: current + 1 });
   };
   const skip = () => void resolve({ action: "deny", message: SKIP_MESSAGE });
-  /** 選択肢を選ぶキー（既定は 1〜9）で、いまの質問の選択肢を選ぶ（押したキーの文字でなく、キーの何番目かで選ぶ） */
+  /** 選択肢を選ぶキー（既定は 1〜9）で、いまの質問の選択肢を選ぶ（押したキーの文字でなく、数字のキーの位置で選ぶ） */
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const action = keyPick(matchIndexOf(e, conversationKeys.pickChoice), form, ctx, { inField: Boolean((e.target as HTMLElement).closest("textarea, input[type=text]")) });
+    const action = keyPick(matchDigitOf(e, conversationKeys.pickChoice), form, ctx, { inField: Boolean((e.target as HTMLElement).closest("textarea, input[type=text]")) });
     if (!action) return;
     e.preventDefault();
     dispatch(action);

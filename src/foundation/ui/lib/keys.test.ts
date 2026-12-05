@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { consumeKey, hasAppModifier, heldMetaOf, isComposing, isFocusRingKey, type KeyInput } from "./keys";
+import { consumeKey, hasAppModifier, isComposing, isFocusRingKey, type KeyInput } from "./keys";
 
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
@@ -10,13 +10,6 @@ test("isComposing: 変換中の印（React の nativeEvent・DOM の isComposing
   assert.equal(isComposing(key("Enter", { isComposing: true })), true);
   // 変換を確定する Enter で isComposing を立てない環境
   assert.equal(isComposing(key("Enter", { keyCode: 229, nativeEvent: { isComposing: false } })), true);
-});
-
-test("heldMetaOf: ⌘ だけ・⌘⇧ を見分け、⌘ を押していない・Ctrl / Option も押しているときは null", () => {
-  assert.equal(heldMetaOf(key("Meta", { metaKey: true })), "meta");
-  assert.equal(heldMetaOf(key("Shift", { metaKey: true, shiftKey: true })), "meta-shift");
-  assert.equal(heldMetaOf(key("Shift", { shiftKey: true })), null);
-  assert.equal(heldMetaOf(key("Meta", { metaKey: true, altKey: true })), null);
 });
 
 test("hasAppModifier: Mac は ⌘ だけ（⌃K などの Control は入力欄の編集に残す）、ほかは Ctrl だけ", () => {

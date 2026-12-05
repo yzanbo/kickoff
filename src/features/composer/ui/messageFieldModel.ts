@@ -1,5 +1,5 @@
 // 文を書く欄（MessageField）のキーの決まり（純粋関数。React に依存しない）
-import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
+import { holdsKeyOf, matchKeyOf, type HeldModifiers, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 
 /**
@@ -49,6 +49,24 @@ export function fieldKeyAction(
   if (how) return { kind: "submit", how };
   if (f.cancellable && keys.cancel && matchKeyOf(e, keys.cancel)) return { kind: "cancel" };
   return null;
+}
+
+/** 押している修飾キーを読み直す（どれも押していなければ null。前と同じ組なら前の値を返し、描き直さない） */
+export function nextHeld(prev: HeldModifiers | null, e: HeldModifiers): HeldModifiers | null {
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) return null;
+  if (prev && prev.metaKey === e.metaKey && prev.ctrlKey === e.ctrlKey && prev.altKey === e.altKey && prev.shiftKey === e.shiftKey) return prev;
+  return { metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey };
+}
+
+/**
+ * 押している修飾キーで光らせる送り方（「あとで」のキー・「いま」のキーの修飾キーをちょうど押しているとき。どれでもなければ undefined）。
+ * どちらのキーも利用者が変えたら、変えたキーの修飾キーで光る（描く中では useKeyOverrides の値を渡す）
+ */
+export function heldSubmitHow(held: HeldModifiers | null, keys: FieldKeys, overrides?: KeyOverrides): "now" | "later" | undefined {
+  if (held === null) return undefined;
+  if (keys.later && holdsKeyOf(held, keys.later, overrides)) return "later";
+  if (keys.now && holdsKeyOf(held, keys.now, overrides)) return "now";
+  return undefined;
 }
 
 /** 欄の説明に添える「キー で〜」の並び（「Enter で保存・Esc でやめる」。キーのないものは省き、どれもなければ空の文字） */

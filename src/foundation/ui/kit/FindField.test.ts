@@ -30,7 +30,7 @@ test("findOptionOfKey: ⌥⌘C / ⌥⌘W / ⌥⌘R（キーの位置）を探し
 });
 
 test("探し方の切り替えのキーは、ボタンの説明に Mac の並び（⌥⌘）で出す", () => {
-  assert.deepEqual(keyLabelsOf(findKeys.caseSensitive, true), ["⌥⌘C"]);
-  assert.deepEqual(keyLabelsOf(findKeys.wholeWord, true), ["⌥⌘W"]);
-  assert.deepEqual(keyLabelsOf(findKeys.regex, true), ["⌥⌘R"]);
+  assert.deepEqual(keyLabelsOf(findKeys.caseSensitive, {}, true), ["⌥⌘C"]);
+  assert.deepEqual(keyLabelsOf(findKeys.wholeWord, {}, true), ["⌥⌘W"]);
+  assert.deepEqual(keyLabelsOf(findKeys.regex, {}, true), ["⌥⌘R"]);
 });

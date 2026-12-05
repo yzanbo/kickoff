@@ -1,10 +1,7 @@
 // conversation（会話の画面）のその場所だけで効くキー（キーの登録の一覧に contributes.ts が入れる。部品は matchKeyOf・useCommandKeys で読む）。
 // 自分の発言を書き直す欄（吹き出しの中）は、ほかの書き直しの欄と同じ composer の宣言（composerKeys.saveEdit・cancelEdit）を読む。
 // チャットの画面のキー（find・openPromptHistory・previousPrompt・nextPrompt・scrollToBottom）は useChatHotkey が、ピントがそのチャットにあるときだけ受ける
-import { localKey } from "@/foundation/ui/commands";
-
-/** 質問の選択肢を選ぶキー（書いた順の n 番目のキーで n 番目の選択肢。選択肢の番号の箱と同じ 1〜9） */
-const CHOICE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+import { digitKeys, localKey } from "@/foundation/ui/commands";
 
 export const conversationKeys = {
   /**
@@ -24,8 +21,8 @@ export const conversationKeys = {
   nextPrompt: localKey({ id: "conversation.nextPrompt", title: "次の自分の指示へ", keys: "mod+alt+ArrowDown" }),
   /** チャットの画面で、上を読んでいるとき（ピントがこのチャットの中にあるとき。入力欄の中でも効く） */
   scrollToBottom: localKey({ id: "conversation.scrollToBottom", title: "一番下までスクロール", keys: "mod+ArrowDown" }),
-  /** AI からの質問のカードで（1 問ずつ出しているか、質問が 1 つのとき。書く欄の中では効かない）。n 番目のキーで、いまの質問の n 番目の選択肢 */
-  pickChoice: localKey({ id: "conversation.pickChoice", title: "質問の選択肢を選ぶ", keys: CHOICE_KEYS }),
+  /** AI からの質問のカードで（1 問ずつ出しているか、質問が 1 つのとき。書く欄の中では効かない）。数字の n で、いまの質問の n 番目の選択肢（選択肢の番号の箱と同じ 1〜9） */
+  pickChoice: localKey({ id: "conversation.pickChoice", title: "質問の選択肢を選ぶ", keys: digitKeys(""), digits: true }),
   /** 承認のカードの拒否の理由の欄で（理由も添付もなければ理由なしで拒否する。アップロードの途中・送っている間は何もしない） */
   deny: localKey({ id: "conversation.deny", title: "承認を拒否する", keys: ["Enter", "mod+Enter"] }),
   /** 承認のカードの拒否の理由の欄で（書いた理由と添付は残す。パネルを閉じるキーには渡さない） */

@@ -91,8 +91,8 @@ export function reduceQuestionForm(form: QuestionForm, action: QuestionFormActio
 }
 
 /**
- * 選択肢を選ぶキー（conversationKeys.pickChoice。既定は 1〜9）の何番目を押したか（nth。0 から。どれでもなければ -1）から、選ぶいまの質問の選択肢
- * （n 番目のキーで n 番目。1 問ずつ・質問が 1 つのときだけ。文を書いている欄では効かせない）。選ばないなら null
+ * 選択肢を選ぶキー（conversationKeys.pickChoice。既定は 1〜9）で押した数字の何番目か（nth。0 から。どれでもなければ -1）から、選ぶいまの質問の選択肢
+ * （数字の n で n 番目。1 問ずつ・質問が 1 つのときだけ。文を書いている欄では効かせない）。選ばないなら null
  */
 export function keyPick(nth: number, form: QuestionForm, ctx: QuestionFormContext, { inField }: { inField: boolean }): QuestionFormAction | null {
   if (nth < 0 || inField) return null;

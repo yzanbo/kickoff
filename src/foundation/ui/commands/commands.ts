@@ -1,19 +1,23 @@
 // キーの登録の一覧: ⌘K に出す操作・どこでも効くキー・その場所だけで効くキー・変えられないキーを 1 つの一覧に置く。
 // 判定（殻の keydown と部品の matchKeyOf）・キーの表示・⌘K の行が同じ一覧を読む。項目は機能が ui/contributes.ts で commands.item({…}) を出す。
 // どこでも効くキーの決まり: エディタが先に受けたキー（defaultPrevented）は扱わない・capture の項目はほかより先に受ける（ターミナルの中でも効く）。
-// キーの書き方と判定は keyCombo.ts
+// 利用者が変えたキーは画面の保存（storage.ts）に置き、判定と表示はどれも、いまのキー（currentKeysOf）を読む。キーの書き方と判定は keyCombo.ts
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import { IS_MAC, isComposing, type KeyInput } from "@/foundation/ui/lib/keys";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
-import { matchKey, keyLabel, type KeyCombo } from "./keyCombo";
+import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
+import { digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, type HeldModifiers, type KeyCombo } from "./keyCombo";
+import { storage } from "./storage";
 
 export interface CommandContext {
   readonly window: "main" | "popout";
   readonly route: Route | null;
   readonly projectId: number | null;
   readonly event?: KeyboardEvent;
+  /** 1〜9 をまとめて持つ項目（digits）をそのキーで走らせたとき、押した数字の何番目か（0 から） */
+  readonly digit?: number;
 }
 /** どこでも効くキーと ⌘K に出す操作（殻が window の keydown で一覧を引いて走らせる） */
 export interface Command {
@@ -26,11 +30,13 @@ export interface Command {
   keywords?: string;
   /** 既定のキー（なければキーのない操作） */
   keys?: KeyCombo | readonly KeyCombo[];
+  /** 1〜9 の 9 つのキーをまとめて持つ（n 番目を選ぶ。キーは digitKeys で書き、run は ctx.digit で何番目かを受ける） */
+  digits?: boolean;
   /** どのウィンドウで効くか（既定 "main"） */
   windows?: "main" | "popout" | "both";
   /** エディタ・入力欄が先に受けた（defaultPrevented）キーでも走らせるか（既定 false） */
   evenIfHandled?: boolean;
-  /** keydown を capture の段で受ける（ターミナルの中でも効く ⌃` ⌘J） */
+  /** keydown を capture の段階で受ける（ターミナルの中でも効く ⌃` ⌘J） */
   capture?: boolean;
   when?(ctx: CommandContext): boolean;
   /** 走らせたら true（false ならキーを奪わない。⌘L で入力欄がなかったとき） */
@@ -46,6 +52,8 @@ export interface LocalKey {
   readonly title: string;
   /** 既定のキー */
   readonly keys: KeyCombo | readonly KeyCombo[];
+  /** 1〜9 の 9 つのキーをまとめて持つ（n 番目を選ぶ。キーは digitKeys で書き、部品は matchDigitOf で何番目かを読む） */
+  readonly digits?: boolean;
 }
 /** 変えられないキー: エディタ・ターミナル・Mac・アプリのメニュー・入力欄の編集・日本語入力が決めているキー（一覧に見るだけで出す。Kickoff は判定しない） */
 export interface FixedKey {
@@ -70,27 +78,70 @@ export const keyItems = (group: Readonly<Record<string, KeyEntry>>) => Object.va
 /** どこでも効くキーか ⌘K の操作か（殻が走らせる項目） */
 export const isCommand = (entry: KeyEntry): entry is Command => !("kind" in entry);
 
+/** 利用者がキーを変えられる項目か（変えられないキーのほか） */
+const isChangeable = (entry: KeyEntry): entry is Command | LocalKey => isCommand(entry) || entry.kind === "local";
+
 /** その項目の既定のキー（書いた順。なければ空） */
 export const defaultKeysOf = (entry: KeyEntry): readonly KeyCombo[] => (entry.keys === undefined ? [] : typeof entry.keys === "string" ? [entry.keys] : entry.keys);
 
-/** その項目のいまのキー（書いた順。なければ空） */
-export const currentKeysOf = (entry: KeyEntry): readonly KeyCombo[] => defaultKeysOf(entry);
+/** 利用者が変えたキー（項目の id → その項目のいまのキーの全部。空の並び = キーを全部外した） */
+export type KeyOverrides = Readonly<Record<string, readonly KeyCombo[]>>;
+
+/** いま保存している、利用者が変えたキー（部品は描く中で読まず、useKeyOverrides で受けて keyLabelsOf などに渡す） */
+export const readKeyOverrides = (): KeyOverrides => readSetting(storage.settings.keys);
+
+/** 利用者が変えたキーが変わったら listener を呼ぶ（ほかのウィンドウで変えたときも。やめるときは返り値を呼ぶ） */
+export const subscribeKeyOverrides = (listener: () => void): (() => void) => subscribeSetting(storage.settings.keys, listener);
+
+/**
+ * その項目のいまのキー（利用者が変えていればそのキー、なければ既定。書いた順。なければ空）。変えられないキーは変えた値を見ない。
+ * 1〜9 をまとめて持つ項目は、修飾キーの組ごとに 1〜9 がそろっていない値を見ない（壊れた値で n 番目がずれないように）
+ */
+export function currentKeysOf(entry: KeyEntry, overrides: KeyOverrides = readKeyOverrides()): readonly KeyCombo[] {
+  const changed = isChangeable(entry) && Object.hasOwn(overrides, entry.id) ? overrides[entry.id] : undefined;
+  if (changed === undefined || ("digits" in entry && entry.digits && digitModifiersOf(changed) === null)) return defaultKeysOf(entry);
+  return changed;
+}
+
+/** いまのキーのうち、押したもの（合わなければ undefined） */
+const matchedKeyOf = (e: KeyInput, entry: KeyEntry, mac: boolean, overrides?: KeyOverrides): KeyCombo | undefined =>
+  currentKeysOf(entry, overrides).find((combo) => matchKey(e, combo, mac));
 
 /** その項目のキーを押したか（部品が自分で判定する、その場所だけで効くキー。日本語入力の変換中のキーは合わない） */
 export function matchKeyOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): boolean {
-  return matchIndexOf(e, entry, mac) >= 0;
+  return !isComposing(e) && matchedKeyOf(e, entry, mac) !== undefined;
 }
 
 /**
- * 押したのが、その項目のいまのキーの何番目か（合わなければ -1。日本語入力の変換中も -1）。
- * 1〜9 のように並びの n 番目を選ぶキーは、押したキーの文字でなく、この番目で選ぶ（修飾キーを変えても同じ番目で効くように）
+ * 1〜9 をまとめて持つ項目（digits）のキーを押したなら、押した数字の何番目か（0 から。合わない・変換中は -1）。
+ * 押したキーの文字でなく数字のキーの位置で決める（⌥・⇧ で出る文字が変わっても、修飾キーを変えても同じ番目で効く）
  */
-export function matchIndexOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): number {
-  return isComposing(e) ? -1 : currentKeysOf(entry).findIndex((combo) => matchKey(e, combo, mac));
+export function matchDigitOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): number {
+  const combo = isComposing(e) ? undefined : matchedKeyOf(e, entry, mac);
+  return combo === undefined ? -1 : digitOf(combo);
 }
 
-/** その項目のいまのキーの表示（書いた順。なければ空） */
-export const keyLabelsOf = (entry: KeyEntry, mac = IS_MAC): string[] => currentKeysOf(entry).map((combo) => keyLabel(combo, mac));
+/** その項目のいまのキーの表示（書いた順。なければ空。描く中では useKeyOverrides で受けた値を渡す） */
+export const keyLabelsOf = (entry: KeyEntry, overrides?: KeyOverrides, mac = IS_MAC): string[] => currentKeysOf(entry, overrides).map((combo) => keyLabel(combo, mac));
+
+/** 押している修飾キーが、その項目のいまのキーのどれかの修飾キーとちょうど同じか（⌘Enter で使われるボタンを、⌘ を押している間だけ光らせる） */
+export const holdsKeyOf = (held: HeldModifiers, entry: KeyEntry, overrides?: KeyOverrides, mac = IS_MAC): boolean =>
+  currentKeysOf(entry, overrides).some((combo) => holdsModifiersOf(held, combo, mac));
+
+const sameKeys = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => combo === b.at(i));
+
+/**
+ * その項目のキーを変える（keys はいまのキーの全部。空の並び = 全部外す。null か既定と同じ並びなら、変えた値を消して既定に戻す）。
+ * 変えられないキーは何もしない。ぶつかり・使えないキーは呼ぶ側が先に確かめる
+ */
+export function setEntryKeys(entry: KeyEntry, keys: readonly KeyCombo[] | null): void {
+  if (!isChangeable(entry)) return;
+  const rest = Object.fromEntries(Object.entries(readKeyOverrides()).filter(([id]) => id !== entry.id));
+  writeSetting(storage.settings.keys, keys === null || sameKeys(keys, defaultKeysOf(entry)) ? rest : { ...rest, [entry.id]: keys });
+}
+
+/** 変えたキーを全部消して、どの項目も既定のキーに戻す */
+export const resetAllKeys = (): void => writeSetting(storage.settings.keys, {});
 
 /** id の項目（なければ undefined） */
 export const entryOf = (id: string): KeyEntry | undefined => commands.items().find((c) => c.id === id);
@@ -108,15 +159,18 @@ export function commandContext(window: "main" | "popout" = isPopoutWindow() ? "p
 }
 
 /**
- * キーの知らせに合うどこでも効くキーを、一覧の順に 1 つ走らせる（capture の段は capture の項目だけ、ふだんの段はそれ以外）。
+ * キーの知らせに合うどこでも効くキーを、一覧の順に 1 つ走らせる（capture の段階では capture の項目だけ、ふだんの段階ではそれ以外）。
  * 走らせて run が false を返さなければ true（呼んだ側がキーを奪う）
  */
 export function runCommandKey(e: KeyInput & { defaultPrevented: boolean }, ctx: CommandContext, phase: "capture" | "bubble", list: readonly KeyEntry[] = commands.items(), mac = IS_MAC): boolean {
+  // 変えたキーは知らせ 1 つにつき 1 回だけ読む
+  const overrides = readKeyOverrides();
   for (const command of list) {
     if (!isCommand(command) || Boolean(command.capture) !== (phase === "capture")) continue;
     if (e.defaultPrevented && !command.evenIfHandled) continue;
-    if (!currentKeysOf(command).some((combo) => matchKey(e, combo, mac)) || !allowed(command, ctx)) continue;
-    if (command.run(ctx) !== false) return true;
+    const combo = matchedKeyOf(e, command, mac, overrides);
+    if (combo === undefined || !allowed(command, ctx)) continue;
+    if (command.run(command.digits ? { ...ctx, digit: digitOf(combo) } : ctx) !== false) return true;
   }
   return false;
 }

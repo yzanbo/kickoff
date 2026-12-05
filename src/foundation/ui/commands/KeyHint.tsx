@@ -1,13 +1,21 @@
-import { entryOf, keyLabelsOf, type KeyEntry } from "./commands";
+import { useSyncExternalStore } from "react";
+import { entryOf, keyLabelsOf, readKeyOverrides, subscribeKeyOverrides, type KeyEntry, type KeyOverrides } from "./commands";
 import { keyLabel, type KeyCombo } from "./keyCombo";
 
 /** id か宣言から、キーの登録の一覧の項目を引く（id の項目がなければ undefined） */
 const resolve = (target: string | KeyEntry): KeyEntry | undefined => (typeof target === "string" ? entryOf(target) : target);
 
+/**
+ * 利用者が変えたキー（変えたら描き直す。ほかのウィンドウで変えたときも）。描く中でキーの表示・判定を作るときは、
+ * これを keyLabelsOf・holdsKeyOf に渡す（描く中で保存を直に読むと、変えても古い表示のまま残る）
+ */
+export const useKeyOverrides = (): KeyOverrides => useSyncExternalStore(subscribeKeyOverrides, readKeyOverrides, readKeyOverrides);
+
 /** その項目のキーの表示を、書いた順に全部（⌃1〜⌃9 のように、並びの n 番目を出すとき。なければ空） */
 export function useCommandKeyList(target: string | KeyEntry): readonly string[] {
+  const overrides = useKeyOverrides();
   const entry = resolve(target);
-  return entry ? keyLabelsOf(entry) : [];
+  return entry ? keyLabelsOf(entry, overrides) : [];
 }
 
 /** その項目のキーの表示（title・aria-keyshortcuts に入れる文字。いちばん初めのキー、all なら全部を「 / 」でつなぐ。なければ null） */

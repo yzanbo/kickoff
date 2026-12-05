@@ -1,9 +1,10 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject, type TextareaHTMLAttributes } from "react";
+import { useKeyOverrides } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
-import { useHeldMeta } from "@/foundation/ui/hooks/useHeldMeta";
 import { useFieldMemory, wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
 import { NO_VOICE, useFieldVoice, type FieldBridge } from "./composerSlots";
-import { fieldKeyAction, type FieldKeys, type SubmitHow } from "./messageFieldModel";
+import { fieldKeyAction, heldSubmitHow, type FieldKeys, type SubmitHow } from "./messageFieldModel";
+import { useHeldModifiers } from "./useHeldModifiers";
 
 export interface MessageFieldInput {
   value: string;
@@ -26,13 +27,13 @@ export interface MessageFieldInput {
   memoryKey?: string;
   /** 欄の要素（候補・前の発言の呼び出しなど、欄を作る前に要る hooks と分け合うとき。省けば中で作る） */
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
-  /** 欄からピントが出ても ⌘ の光りを消さない（チャット欄。枠の外へ出たときに呼ぶ側が消す） */
+  /** 欄からピントが出ても、押している修飾キーで光らせたボタンを消さない（チャット欄。枠の外へ出たときに呼ぶ側が消す） */
   keepHeldOnBlur?: boolean;
 }
 
 /**
  * 文を書く欄の芯の状態（チャット欄・送信待ちの書き直し・質問の「その他」・吹き出しの書き直しで共通）:
- * 呼ぶ側が渡したキー（keys）で送る・やめる（変換中のキーは変換に使う）・⇧Enter で改行（入力欄の既定）・⌘ を押している間（held）・
+ * 呼ぶ側が渡したキー（keys）で送る・やめる（変換中のキーは変換に使う）・⇧Enter で改行（入力欄の既定）・押している修飾キー（held）・
  * 音声入力（composerSlots の voice。録音中に送ると、止めて文字にして入れてから送る）。
  * 欄は MessageField に渡し、マイクのボタン（voice.button）・失敗の文（voice.error）は呼ぶ側が置く
  */
@@ -40,7 +41,8 @@ export function useMessageField(input: MessageFieldInput) {
   const { value, onChange, onSubmit, onCancel, keys, voice: voiceOn = true, focusEnd = false, keepHeldOnBlur = false, memoryKey } = input;
   const ownRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = input.textareaRef ?? ownRef;
-  const held = useHeldMeta();
+  const held = useHeldModifiers();
+  const keyOverrides = useKeyOverrides();
   // 録音中に送ったときの送り方（文字にして入れ、描き直したあとで送る）
   const pendingSubmit = useRef<SubmitHow | null>(null);
   const [inserted, setInserted] = useState(0);
@@ -114,8 +116,10 @@ export function useMessageField(input: MessageFieldInput) {
     /** 音声とつなぐ API（音声モードも同じ欄に入れる） */
     bridge,
     voice,
-    /** ⌘ を押している間（⌘Enter・⌘⇧Enter で使われるボタンを光らせる） */
+    /** 押している修飾キー（枠ごと見る欄は、枠の keydown・keyup で track し、ピントが枠の外へ出たら clear する） */
     held,
+    /** 押している修飾キーで光らせる送り方（「いま」「あとで」のキーの修飾キーをちょうど押しているとき。いまのキーで決める） */
+    heldHow: heldSubmitHow(held.held, keys, keyOverrides),
     submit,
     onKeyDown,
     onKeyUp: (e: KeyboardEvent<HTMLTextAreaElement>) => held.track(e),

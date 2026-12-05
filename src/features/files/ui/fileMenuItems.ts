@@ -1,7 +1,5 @@
 import { ExternalLink, FilePlus, FolderPlus, FolderSearch, Minus, Pencil, Plus, Trash2, Undo2, type LucideIcon } from "lucide-react";
-import { keyLabelsOf } from "@/foundation/ui/commands";
 import { baseName } from "@/foundation/ui/lib/format";
-import { itemKeys } from "@/foundation/ui/kit/keys";
 import { parentPath } from "@/foundation/ui/kit/list/treeModel";
 import type { PickedEntry } from "./FileTree";
 import type { FileGitAction } from "./filesGit";
@@ -35,6 +33,8 @@ export interface FileMenuContext {
   /** 変更の一覧から、プロジェクトのファイルの画面に移って実際のファイルを開く */
   openInToolPanelFiles: (path: string) => void;
   onFindInFolder?: (folder: string) => void;
+  /** 行にピントがあるときに名前を変えるキーの表示（一覧の物の名前を変えるキー。「名前を変更」の説明に添える。なければ null = 説明を出さない） */
+  renameKey: string | null;
 }
 
 /** メニューの見出し（読み上げの名前） */
@@ -61,8 +61,6 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
   // 新しく作る場所（フォルダーの行ならその中、ファイルの行ならその入ったフォルダー、空いている所ならいちばん外側）。無視しているフォルダーの中には作らない（開けないため）
   const folder = value === null ? "" : value.dir ? value.path : parentPath(value.path);
   const canCreate = !(value?.dir && value.ignored);
-  // 行にピントがあるときに名前を変えるキー（一覧の物の名前を変えるキー。なければ説明を出さない）
-  const renameKey = keyLabelsOf(itemKeys.rename).at(0);
   return [
     group([
       canCreate && { label: "新しいファイル…", icon: FilePlus, only: "explorer", run: () => ctx.startCreate(folder, false) },
@@ -83,7 +81,7 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
     group(
       value
         ? [
-            { label: "名前を変更", icon: Pencil, title: renameKey ? `${renameKey} でも変えられます` : undefined, run: () => ctx.startRename(value.path) },
+            { label: "名前を変更", icon: Pencil, title: ctx.renameKey ? `${ctx.renameKey} でも変えられます` : undefined, run: () => ctx.startRename(value.path) },
             { label: "ゴミ箱に入れる…", icon: Trash2, danger: true, only: "explorer", run: () => ctx.trash([{ path: value.path, dir: value.dir }]) },
           ]
         : [],

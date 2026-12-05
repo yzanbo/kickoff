@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useKeyOverrides } from "@/foundation/ui/commands";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
 import { findPattern } from "@/foundation/ui/lib/textFind";
 import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
@@ -25,6 +26,8 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
   const inputRef = useRef<HTMLInputElement>(null);
   // 開くたびに増やす（欄にピントを置いて文を選ぶ）
   const [focusSignal, setFocusSignal] = useState(0);
+  // 利用者がキーを変えたら、検索・置換のキーを付け直す（Monaco は登録したときのキーで受ける）
+  const overrides = useKeyOverrides();
 
   // Monaco の検索の様子が変わったら描き直す（件数・何番目か・開け閉め・文）
   useEffect(() => {
@@ -50,11 +53,11 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
         .then(() => setFocusSignal((n) => n + 1));
     };
     // エディタの中の検索・置換のキー（その項目のいまのキー。Monaco の検索の欄を開く既定のキーより先に受け取る）
-    const find = editor.addAction({ id: "kickoff.find", label: "検索", keybindings: editorKeybindings(filesKeys.find), run: () => open(false) });
+    const find = editor.addAction({ id: "kickoff.find", label: "検索", keybindings: editorKeybindings(filesKeys.find, overrides), run: () => open(false) });
     const replace = editor.addAction({
       id: "kickoff.findReplace",
       label: "置換",
-      keybindings: editorKeybindings(filesKeys.findReplace),
+      keybindings: editorKeybindings(filesKeys.findReplace, overrides),
       run: () => open(!editor.getOption(monaco.editor.EditorOption.readOnly)),
     });
     // ページの中を探すキー（page.find。ピントがエディタの外にあるとき）
@@ -64,7 +67,7 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
       replace.dispose();
       unregister();
     };
-  }, [controller, editor, host]);
+  }, [controller, editor, host, overrides]);
 
   useEffect(() => {
     if (!focusSignal) return;

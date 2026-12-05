@@ -163,8 +163,8 @@ export default {
       deny: AI_PROVIDER_IMPLS.filter((other) => other !== impl && !(other === "acp" && ["cursor", "gemini"].includes(impl))).map((other) => `src/features/ai/core/providers/${other}/**`),
       message: `AI の実装（providers/${impl}）はほかの実装を読まない（共有の小物は providers/shared、型は providers/types.ts）`,
     })),
-    // 土台の保存の宣言（shell・ui・external の群）
-    ...["storage", "hooks", "external"].map((d) => ({ name: `ui-storage:foundation/${d}`, from: [`src/foundation/ui/${d}/storage.ts`], allow: ["src/shared/**", `src/foundation/ui/${d}/*.ts`, "src/foundation/ui/storage/index.ts"], allowModules: [], pureLocal: true, message: "土台の保存の宣言（storage.ts）は、@/foundation/ui/storage・@shared・同じフォルダの純粋な .ts だけを読む" })),
+    // 土台の保存の宣言（shell・ui・external・commands の群）
+    ...["storage", "hooks", "external", "commands"].map((d) => ({ name: `ui-storage:foundation/${d}`, from: [`src/foundation/ui/${d}/storage.ts`], allow: ["src/shared/**", `src/foundation/ui/${d}/*.ts`, "src/foundation/ui/storage/index.ts"], allowModules: [], pureLocal: true, message: "土台の保存の宣言（storage.ts）は、@/foundation/ui/storage・@shared・同じフォルダの純粋な .ts だけを読む" })),
     // 拡張点への登録は組み立ての表だけが読み、登録の表は部品を静的に読まない（起動の片付けのあと・最初の描画の前に読むので軽く保つ）
     { name: "ui-contributes-reader", from: ["renderer"], except: ["src/app/renderer/registry.ts"], tests: "exclude", deny: CONTRIBUTES, message: "contributes.ts を読むのは app/renderer/registry.ts だけ（入れた項目は 点.items() で読む）" },
     { name: "ui-contributes-static", from: CONTRIBUTES, typeOnlyAllowed: true, dynamicAllowed: true, deny: ["**/*.tsx"], allowModules: [], message: "contributes.ts が静的に読むのは型・純粋な関数・拡張点・lazyPart だけ（部品は lazyPart(() => import(\"./X\")) で包む）" },

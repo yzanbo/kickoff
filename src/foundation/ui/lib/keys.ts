@@ -37,17 +37,6 @@ export function consumeKey(
   if (immediate) e.nativeEvent?.stopImmediatePropagation();
 }
 
-/**
- * 押している ⌘ の組み合わせ（⌘Enter・⌘⇧Enter で使われるボタンを、押している間だけ光らせる）。
- * ⌘ を押していない・Ctrl / Option も押しているときは null
- */
-export type HeldMeta = "meta" | "meta-shift" | null;
-
-export function heldMetaOf(e: KeyInput): HeldMeta {
-  if (!e.metaKey || e.ctrlKey || e.altKey) return null;
-  return e.shiftKey ? "meta-shift" : "meta";
-}
-
 /** Mac（iPhone・iPad も）か。ブラウザから開いたときは、開いた端末で決まる */
 export const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 

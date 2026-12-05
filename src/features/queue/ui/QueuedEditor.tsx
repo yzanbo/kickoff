@@ -120,7 +120,7 @@ export function QueuedEditor({
               label={sendLabel}
               title={files.uploading ? "アップロードが終わるまでお待ちください" : withKey(sendLabel, nowKey)}
               iconSize={13}
-              className={cx("queued-editor-send", field.held.held === "meta" && "held")}
+              className={cx("queued-editor-send", field.heldHow === "now" && "held")}
               disabled={files.uploading}
               onClick={() => field.submit("now")}
             />

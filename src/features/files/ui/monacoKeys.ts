@@ -1,7 +1,7 @@
 // キーの登録の一覧の項目のキー（KeyCombo）を、Monaco のキー（KeyMod と KeyCode を足した数）に直す。
 // ファイルのエディタ（Monaco）は自分のキー（⌘F の Monaco の検索の欄など）に当たると止める（preventDefault と stopPropagation）ので、
 // Kickoff が足すキー（保存・折り返し・検索）は部品の keydown でなく Monaco に登録し、Monaco のキーより先に効かせる。登録するキーは、その項目のいまのキーから作る
-import { currentKeysOf, splitCombo, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
+import { currentKeysOf, splitCombo, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import type { KeyCode } from "./monacoEditor";
 
 /** Monaco のキーの名前（KeyCode の名前） */
@@ -69,9 +69,9 @@ export function monacoKeybinding(combo: KeyCombo, table: MonacoKeyTable): number
   return binding;
 }
 
-/** その項目のいまのキーを、Monaco のキーにする（書いた順。直せないキーは省く。なければ空） */
-export function monacoKeybindings(entry: KeyEntry, table: MonacoKeyTable): number[] {
-  return currentKeysOf(entry)
+/** その項目のいまのキーを、Monaco のキーにする（書いた順。直せないキーは省く。なければ空。overrides を省けば、いま保存している変えたキー） */
+export function monacoKeybindings(entry: KeyEntry, table: MonacoKeyTable, overrides?: KeyOverrides): number[] {
+  return currentKeysOf(entry, overrides)
     .map((combo) => monacoKeybinding(combo, table))
     .filter((binding) => binding !== null);
 }

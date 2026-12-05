@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Question } from "@shared/chat/approvalTypes";
 import type { Attachment } from "@shared/chat/types";
-import { matchIndexOf } from "@/foundation/ui/commands";
+import { matchDigitOf } from "@/foundation/ui/commands";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { OTHER } from "./questionAnswers";
@@ -73,14 +73,16 @@ test("questionForm: 選択肢を選ぶキーの n 番目は 1 問ずつ・質問
   assert.deepEqual(keyPick(2, EMPTY_QUESTION_FORM, one, outside), { type: "toggle", index: 0, label: "C" });
 });
 
-test("questionForm: 選択肢を選ぶキーは既定で 1〜9 の 9 つ（押したキーが何番目か。修飾キー付き・ほかのキーは合わない）", () => {
-  const nth = (e: KeyInput) => matchIndexOf(e, conversationKeys.pickChoice, true);
-  assert.equal(nth(key("1")), 0);
-  assert.equal(nth(key("9")), 8);
-  assert.equal(nth(key("0")), -1);
-  assert.equal(nth(key("a")), -1);
-  assert.equal(nth(key("1", { metaKey: true })), -1);
-  assert.equal(nth(key("1", { altKey: true })), -1);
+test("questionForm: 選択肢を選ぶキーは既定で 1〜9 の 9 つ（数字のキーの位置で何番目か。修飾キー付き・ほかのキーは合わない）", () => {
+  const nth = (e: KeyInput) => matchDigitOf(e, conversationKeys.pickChoice, true);
+  const digit = (n: number, mods: Partial<KeyInput> = {}) => key(String(n), { code: `Digit${n}`, ...mods });
+  assert.equal(nth(digit(1)), 0);
+  assert.equal(nth(digit(9)), 8);
+  assert.equal(nth(digit(0)), -1);
+  assert.equal(nth(key("a", { code: "KeyA" })), -1);
+  assert.equal(nth(digit(1, { metaKey: true })), -1);
+  assert.equal(nth(digit(1, { altKey: true })), -1);
+  assert.equal(nth(digit(1, { shiftKey: true })), -1);
 });
 
 test("questionForm: 残す形は選択・文・アップロードできた添付・位置・たたんだかで、図を見ている選択肢とアップロードの途中は残さない", () => {
