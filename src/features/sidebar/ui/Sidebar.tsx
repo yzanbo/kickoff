@@ -1,7 +1,7 @@
 import "./Sidebar.css";
 import "./SidebarBody.css";
 import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
+import { KeyHint, matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
@@ -11,7 +11,7 @@ import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
-import { ChatSelectionContext, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
+import { ChatSelectionContext, keepRowFocus, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
@@ -20,7 +20,7 @@ import { AllViewRows, NavRows } from "./AllViewRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { rovingStep, stepIndex } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
-import { useChatsByProject, useChatsLoaded } from "@/features/chat/ui";
+import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 import { sidebarKeys } from "./keys";
 
@@ -62,13 +62,23 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     route.name === "chat" ? route.chatId : null,
   );
   // チャットの行を移るキー（既定 ↑↓）で、チャットの行を移る（サイドバーにピントがあるとき。開く Space・名前を変える Enter は行のキー（ChatRow）。
-  // 選ぶものに足すキー（既定 ⇧↑ / ⇧↓）は、移る前と移った先の行を選ぶものに足す）
+  // 選ぶものに足すキー（既定 ⇧↑ / ⇧↓）は、移る前と移った先の行を選ぶものに足す）。既読と未読を切り替えるキー（既定 ⌘⇧U。チャットの画面と同じ）は、
+  // 選んだチャット（選んでいなければピントのある行のチャット）を切り替える
   useWindowEvent("keydown", (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!target?.closest(".sidebar-section") || target.closest("input, textarea, select, [role=menu]")) return;
+    if (matchKeyOf(e, chatKeys.readToggle)) {
+      const row = target.closest<HTMLElement>("a.chat-row");
+      const ids = selection.ids.size > 0 ? [...selection.ids] : [Number(row?.dataset.chatId)];
+      const picked = ids.flatMap((id) => knownChat(id) ?? []);
+      if (picked.length === 0) return;
+      e.preventDefault();
+      if (row) keepRowFocus(row);
+      return void toggleChatsRead(picked);
+    }
     const selectStep = rovingStep(e, SELECT_KEYS);
     const step = selectStep ?? rovingStep(e, MOVE_KEYS);
     if (step === null) return;
-    const target = e.target as HTMLElement | null;
-    if (!target?.closest(".sidebar-section") || target.closest("input, textarea, select, [role=menu]")) return;
     // 開いた直後でまだ描いていない行があれば、先にすべて描く（最後の行まで移れるように）
     ensureAllRows();
     const rows = visibleRows();

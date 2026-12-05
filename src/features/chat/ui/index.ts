@@ -73,7 +73,7 @@ export { chooseBusyWorkplaceAction } from "./workplace/busyWorkplace";
 export { LineageTrail } from "./parts/LineageTrail";
 export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";
 export { readHolds } from "./state/readHolds";
-export { reportReadFailure, setChatRead } from "./state/readToggle";
+export { reportReadFailure, setChatRead, toggleChatsRead } from "./state/readToggle";
 export { chatKeys } from "./keys";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */

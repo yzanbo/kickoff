@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createReadHolds, readPillOf, readToggleOf, seenToSend } from "./readTiming";
+import { createReadHolds, readPillOf, readToggleOf, readToggleOfMany, seenToSend } from "./readTiming";
 import { makeEvent } from "./testing";
 
 test("readToggleOf: 作業が終わったチャットだけを切り替え、作業中・回答待ちは切り替えない", () => {
@@ -53,4 +53,12 @@ test("createReadHolds: 手で未読にした覚えは、外すか作業が始ま
   assert.equal(holds.isHeld({ ...chat, active_at: "2026-11-26T00:01:00.000Z" }), false);
   holds.release(chat.id);
   assert.equal(holds.isHeld(chat), false);
+});
+
+test("readToggleOfMany: どれかを既読にできれば既読、なければ未読。どれも作業中・回答待ちなら切り替えない", () => {
+  assert.equal(readToggleOfMany(["read", "unread", "running"]), "seen");
+  assert.equal(readToggleOfMany(["read", "failed"]), "seen");
+  assert.equal(readToggleOfMany(["read", "needs_input"]), "unseen");
+  assert.equal(readToggleOfMany(["running", "needs_input"]), null);
+  assert.equal(readToggleOfMany([]), null);
 });

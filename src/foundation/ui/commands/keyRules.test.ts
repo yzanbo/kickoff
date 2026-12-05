@@ -102,3 +102,12 @@ test("judgeKeys: 1〜9 の項目は修飾キーの組の 9 つをまとめて外
   // ほかより先に受ける操作は、ターミナルの中でも効く
   assert.deepEqual(notesOf(judge(terminal, ["ctrl+alt+code:KeyT"])), ["⌃⌥T はキーの位置で覚えます（キー配列を変えると、同じ位置にある別のキーで動きます）"]);
 });
+
+test("judgeKeys: 2 か所で効くキーは、どちらの場所の項目ともぶつかり、ほかの場所とは分かれる", () => {
+  const toggle = localKey({ id: "chat.readToggle", title: "既読と未読を切り替える", keys: "mod+shift+u", where: ["チャット欄", "木"] });
+  const withToggle: KeyEntry[] = [...entries, toggle];
+  const clashOf = (verdict: KeyVerdict) => (verdict.kind === "clash" ? verdict.clashes.map((c) => c.entry.id) : verdict.kind);
+  assert.deepEqual(clashOf(judgeKeys(toggle, ["Enter"], withToggle, {}, true)), ["composer.send"]);
+  assert.deepEqual(clashOf(judgeKeys(treeNext, ["mod+shift+u"], withToggle, {}, true)), ["chat.readToggle"]);
+  assert.equal(judgeKeys(menuNext, ["mod+shift+u"], withToggle, {}, true).kind, "ok");
+});

@@ -37,6 +37,15 @@ export function readToggleOf(state: AgentState): ReadToggle | null {
   return null;
 }
 
+/**
+ * 何件かまとめて切り替える向き（サイドバーで選んだチャットの ⌘⇧U）: どれかを既読にできれば既読、なければ未読（メールの一覧と同じ）。
+ * どれも作業中・回答待ちなら null
+ */
+export function readToggleOfMany(states: readonly AgentState[]): ReadToggle | null {
+  const toggles = states.map(readToggleOf);
+  return toggles.includes("seen") ? "seen" : toggles.includes("unseen") ? "unseen" : null;
+}
+
 /** 既読ボタンの場所に出すもの（unread = 押して既読にするボタン・read = 既読になっていると分かる表示） */
 export type ReadPillKind = "unread" | "read";
 

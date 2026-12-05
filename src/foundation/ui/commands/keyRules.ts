@@ -4,7 +4,7 @@
 // 「どこでも」とその場所だけなら、その場所ではその場所のキーが先に動くと知らせる（ほかより先に受けるどこでも効くキーとは一緒に使えないので聞く）。
 // 場所が分かれるなら、そのまま付ける。項目の既定のキーは断る決まりと知らせに当てない（Kickoff が選んだキー。ぶつかりは見る）
 import { IS_MAC } from "@/foundation/ui/lib/keys";
-import { currentKeysOf, defaultKeysOf, EVERYWHERE, isChangeable, isCommand, keyChipsOf, whereOf, type Command, type KeyEntry, type KeyOverrides, type LocalKey } from "./commands";
+import { currentKeysOf, defaultKeysOf, EVERYWHERE, isChangeable, isCommand, keyChipsOf, placesOf, whereOf, type Command, type KeyEntry, type KeyOverrides, type LocalKey } from "./commands";
 import { keyLabel, sameCombo, splitCombo, typesText, type KeyCombo } from "./keyCombo";
 
 /** 付け替えるときに外す、ほかの項目のキー（1〜9 の項目は修飾キーの組ごとの 9 つ） */
@@ -101,17 +101,20 @@ function cautionsOf(entry: Command | LocalKey, fresh: readonly KeyCombo[], mac: 
 
 /** 2 つの項目のぶつかり方（clash = 片方しか動かない・localFirst = その場所ではその場所のキーが先・apart = 場所が分かれる） */
 function relationOf(a: KeyEntry, b: KeyEntry): "clash" | "localFirst" | "apart" {
-  const aWhere = whereOf(a);
-  const bWhere = whereOf(b);
-  if (aWhere === EVERYWHERE && bWhere === EVERYWHERE) {
+  const aEverywhere = everywhere(a);
+  const bEverywhere = everywhere(b);
+  if (aEverywhere && bEverywhere) {
     // どちらも「どこでも」の操作でも、効くウィンドウが分かれていれば（本体だけ・別ウィンドウだけ）同時には動かない
     if (isCommand(a) && isCommand(b)) return windowsOf(a) === "both" || windowsOf(b) === "both" || windowsOf(a) === windowsOf(b) ? "clash" : "apart";
     return "clash";
   }
-  if (aWhere === bWhere) return "clash";
-  if (aWhere === EVERYWHERE || bWhere === EVERYWHERE) return firstEverywhere(a) || firstEverywhere(b) ? "clash" : "localFirst";
-  return "apart";
+  if (aEverywhere || bEverywhere) return firstEverywhere(a) || firstEverywhere(b) ? "clash" : "localFirst";
+  // その場所だけのキーどうしは、効く場所が 1 つでも重なればぶつかる（2 か所で効くキーは、どちらの場所の項目ともぶつかる）
+  return placesOf(a).some((place) => placesOf(b).includes(place)) ? "clash" : "apart";
 }
+
+/** どこでも効く項目か（変えられないキーでも、アプリのメニューのように where が EVERYWHERE のもの） */
+const everywhere = (entry: KeyEntry): boolean => placesOf(entry).includes(EVERYWHERE);
 
 /** 付け替えるときに相手から外すキー（1〜9 の項目は、当たったキーの修飾キーの組の 9 つをまとめて） */
 function removedKeysOf(other: KeyEntry, hit: readonly KeyCombo[], overrides: KeyOverrides): readonly KeyCombo[] {
@@ -157,19 +160,19 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
       const removed = removedKeysOf(other, hit, overrides);
       if (isRequired(other) && otherKeys.every((k) => inList(removed, k)))
         return { kind: "refuse", reason: `${hitText} は「${other.title}」の最後のキーなので、外せません（閉じる・やめる・決めるのキーは 1 つ残します）` };
-      const first = whereOf(entry) !== whereOf(other) ? "（どこでも、その場所のキーより先に受ける操作）" : "";
+      const first = everywhere(entry) !== everywhere(other) ? "（どこでも、その場所のキーより先に受ける操作）" : "";
       const whole = removed.length > hit.length ? `。付け替えると ${keysText(other, removed, mac)} をまとめて外します` : "";
       clashes.push({ entry: other, keys: removed, message: `${hitText} は「${other.title}」${first}で使っています${whole}` });
     } else if (hit.some((k) => !(inList(own, k) && inList(defaultKeysOf(other), k)))) {
       // 両方とも既定のキーどうし（Kickoff が決めた重なり）は知らせない
-      (whereOf(entry) === EVERYWHERE ? localsFirst : replaced).push(other);
+      (everywhere(entry) ? localsFirst : replaced).push(other);
     }
   }
 
   const notes: string[] = [];
   const first = localsFirst.at(0);
   if (first) {
-    const places = [...new Set(localsFirst.map(whereOf))];
+    const places = [...new Set(localsFirst.flatMap(placesOf))];
     notes.push(`${keysText(entry, keys, mac)} は、${placesText(places)}では、その場所の「${first.title}」${localsFirst.length > 1 ? "など" : ""}が先に動きます`);
   }
   if (replaced.length > 0) notes.push(`${whereOf(entry)}では、${replaced.map(whoOf).join("・")}の代わりにこちらが動きます`);

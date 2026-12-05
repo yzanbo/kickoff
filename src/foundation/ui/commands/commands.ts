@@ -54,8 +54,8 @@ export interface LocalKey {
   readonly keys: KeyCombo | readonly KeyCombo[];
   /** 1〜9 の 9 つのキーをまとめて持つ（n 番目を選ぶ。キーは digitKeys で書き、部品は matchDigitOf で何番目かを読む） */
   readonly digits?: boolean;
-  /** 効く場所（ショートカットの一覧のバッジ。同じ名前の項目どうしは、同時に効く同じ場所とみなす） */
-  readonly where: string;
+  /** 効く場所（ショートカットの一覧のバッジ。同じ名前の場所を持つ項目どうしは、同時に効くとみなす。2 か所以上で効くキーは並べる） */
+  readonly where: string | readonly string[];
   /**
    * 効く場所で文字を打たない（木・一覧・表など。同じ場所の項目はそろえる）。修飾キーのない文字・入力欄の編集のキーも付けられ、
    * そのキーはその場所の中の文字を打つ欄（名前の欄など）では合わない。省けば文字を打つ欄のある場所で、それらのキーは付けられない
@@ -102,8 +102,11 @@ export const isChangeable = (entry: KeyEntry): entry is Command | LocalKey => is
 /** どこでも効くキーの効く場所の名前（アプリのメニューのキーのように、変えられないキーでもどこでも効くものは where に書く） */
 export const EVERYWHERE = "どこでも";
 
-/** 効く場所（どこでも効くキー・⌘K の操作は EVERYWHERE） */
-export const whereOf = (entry: KeyEntry): string => (isCommand(entry) ? EVERYWHERE : entry.where);
+/** 効く場所の並び（どこでも効くキー・⌘K の操作は EVERYWHERE だけ） */
+export const placesOf = (entry: KeyEntry): readonly string[] => (isCommand(entry) ? [EVERYWHERE] : typeof entry.where === "string" ? [entry.where] : entry.where);
+
+/** 効く場所の呼び名（2 か所以上は「・」でつなぐ。設定の一覧のバッジ・守りの文） */
+export const whereOf = (entry: KeyEntry): string => placesOf(entry).join("・");
 
 /** その項目の既定のキー（書いた順。なければ空） */
 export const defaultKeysOf = (entry: KeyEntry): readonly KeyCombo[] => (entry.keys === undefined ? [] : typeof entry.keys === "string" ? [entry.keys] : entry.keys);

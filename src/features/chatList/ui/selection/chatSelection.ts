@@ -33,6 +33,28 @@ export const visibleRows = () =>
   [...document.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => !el.closest("[inert]") && !el.closest(".collapse:not(.open)"));
 const rowIds = () => visibleRows().map((el) => Number(el.dataset.chatId));
 
+/** 行が消えるのを見張る長さ（ミリ秒。操作の結果がサーバーの知らせで届き、描き直されるまで） */
+const ROW_WATCH_MS = 3000;
+
+/**
+ * キーで操作した行が一覧から消えたら（要対応の行は既読にすると消える）、同じチャットのほかの行か、同じ位置の行へピントを移す
+ * （ピントが外れて、続けてキーで操作できなくならないように）。消える前にピントがほかへ移っていれば何もしない
+ */
+export function keepRowFocus(row: HTMLElement): void {
+  const index = visibleRows().indexOf(row);
+  const deadline = performance.now() + ROW_WATCH_MS;
+  const check = () => {
+    if (row.isConnected) {
+      if (performance.now() < deadline) requestAnimationFrame(check);
+      return;
+    }
+    if (document.activeElement !== document.body) return;
+    const rows = visibleRows();
+    (rows.find((el) => el.dataset.chatId === row.dataset.chatId) ?? rows.at(Math.min(index, rows.length - 1)))?.focus();
+  };
+  requestAnimationFrame(check);
+}
+
 /**
  * 選んでいる状態（existing: いまあるチャット。消えたものは選択から外す。order: 範囲を決める画面の並び。省けばサイドバーの行。ボードは board の boardCardIds。
  * current: 開いているチャット（null は開いていない）。⌘ / Shift で選び始めたとき、それも選んだものに入れる）

@@ -21,6 +21,7 @@ export {
   setEntryKeys,
   setKeysOf,
   subscribeKeyOverrides,
+  placesOf,
   whereOf,
 } from "./commands";
 export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";

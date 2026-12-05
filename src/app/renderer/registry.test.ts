@@ -87,16 +87,22 @@ test("⌥ の組の既定のキー: 英字・数字・記号・Space は ⌥ で
   assert.deepEqual(byChar, []);
 });
 
-test("効く場所: 同じ場所の項目は、文字を打つか（typing）がそろう", async () => {
+test("効く場所: 同じ場所の項目は、文字を打つか（typing）がそろう。2 か所で効く項目は、文字を打つ場所があれば typing のまま", async () => {
   useTestContributions(registryContributions());
-  const { commands } = await import("@/foundation/ui/commands");
+  const { commands, placesOf } = await import("@/foundation/ui/commands");
+  const locals = commands.items().filter((entry) => "kind" in entry && entry.kind === "local");
   const typing = new Map<string, Set<boolean>>();
-  for (const entry of commands.items()) {
-    if (!("kind" in entry) || entry.kind !== "local") continue;
-    typing.set(entry.where, (typing.get(entry.where) ?? new Set()).add(entry.typing !== false));
+  for (const entry of locals) {
+    const places = placesOf(entry);
+    if (places.length === 1) typing.set(places[0], (typing.get(places[0]) ?? new Set()).add(!("typing" in entry) || entry.typing !== false));
   }
   assert.deepEqual(
     [...typing].filter(([, values]) => values.size > 1).map(([where]) => where),
+    [],
+  );
+  const typesIn = (place: string) => typing.get(place)?.has(true) ?? true;
+  assert.deepEqual(
+    locals.filter((entry) => placesOf(entry).length > 1 && "typing" in entry && entry.typing === false && placesOf(entry).some(typesIn)).map((entry) => entry.id),
     [],
   );
 });
