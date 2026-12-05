@@ -85,26 +85,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
   const toBranch = await branchAt(toDir, null);
   const to: WorkplaceRef = { project_id: target.id, worktree_path: input.worktreePath, branch: toBranch, dir: toDir };
 
-  // 会話を新しいセッションに写す（直近の区切りだけを写し、古い会話記録はゴミ箱へ入れる）
-  const old = chat.session_id;
-  const provider = deps.providers[chat.provider];
-  const copyForMove = provider.sessions?.copyForMove;
-  // 作業場所を移しても会話を続けられない AI（続きの会話が元の作業フォルダのまま動く）は、新しい会話にして会話の記録を渡す
-  const handoff = old && !providerCan(chat.provider, "workplace_resume") ? await restartHandoff(deps, chat.id, isManual(input.reason)) : null;
-  if (old && copyForMove && !handoff) {
-    let copied: { sessionId: string; previousFile: string } | null = null;
-    let failure: string | null = null;
-    try {
-      copied = await copyForMove(old, fromDir);
-      if (!copied) failure = "会話記録が見つかりません";
-    } catch (e) {
-      failure = errorMessage(e);
-    }
-    if (copied) await replaceSession({ store, trash: deps.sessionTrash }, chat, copied, "作業場所を移す前").catch(() => {});
-    else if (isManual(input.reason)) {
-      throw new Invalid(`会話を新しいセッションに写せなかったので、作業場所を移しませんでした（${failure}）`);
-    }
-  }
+  const handoff = await carryConversation(deps, chat, fromDir, input.reason);
 
   // 移したあとの起点: 区切りの直前の、最後まで終わった作業の終わり（写したなら新しいセッションの同じ発言 ID）
   const point = resumePointBefore(store.events.list(chatId));
@@ -133,6 +114,29 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
   });
   return store.chats.get(chatId)!;
+}
+
+/**
+ * 会話を移した先へ持っていく。移しても会話を続けられない AI（続きの会話が元の作業フォルダのまま動く）は、新しい会話にして渡す会話の記録を返す。
+ * ほかは会話を新しいセッションに写し（直近の区切りだけを写し、古い会話記録はゴミ箱へ入れる）、写せなければ利用者・AI が移すときは移さずに 400
+ */
+async function carryConversation(deps: WorkplaceMoveDeps, chat: Chat, fromDir: string, reason: WorkplaceMoveReason): Promise<{ context: string; created: Attachment[] } | null> {
+  const old = chat.session_id;
+  if (!old) return null;
+  if (!providerCan(chat.provider, "workplace_resume")) return restartHandoff(deps, chat.id, isManual(reason));
+  const copyForMove = deps.providers[chat.provider].sessions?.copyForMove;
+  if (!copyForMove) return null;
+  let copied: { sessionId: string; previousFile: string } | null = null;
+  let failure: string | null = null;
+  try {
+    copied = await copyForMove(old, fromDir);
+    if (!copied) failure = "会話記録が見つかりません";
+  } catch (e) {
+    failure = errorMessage(e);
+  }
+  if (copied) await replaceSession({ store: deps.store, trash: deps.sessionTrash }, chat, copied, "作業場所を移す前").catch(() => {});
+  else if (isManual(reason)) throw new Invalid(`会話を新しいセッションに写せなかったので、作業場所を移しませんでした（${failure}）`);
+  return null;
 }
 
 /**
