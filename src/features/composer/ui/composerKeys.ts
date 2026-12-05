@@ -71,7 +71,8 @@ export function useComposerKeys({ busy, onStop, options }: { busy?: boolean; onS
  * 移せたら true
  */
 export function focusChatComposer(): boolean {
-  const visible = (el: HTMLTextAreaElement) => el.offsetParent !== null;
+  // 見えていて押せる欄（閉じたノートのチャットの欄は、描いたまま inert で置いているので選ばない）
+  const visible = (el: HTMLTextAreaElement) => el.offsetParent !== null && !el.closest("[inert]");
   const inPage = document.activeElement?.closest(".panel-tab-page")?.querySelector<HTMLTextAreaElement>(".composer-field");
   const focusedPane = document.querySelector<HTMLTextAreaElement>(".panel-tab-page.pane-focused:not([hidden]) .composer-field");
   const target = [inPage, focusedPane, ...document.querySelectorAll<HTMLTextAreaElement>(".composer-field")].find(
@@ -79,6 +80,8 @@ export function focusChatComposer(): boolean {
   );
   if (!target) return false;
   target.focus();
+  // 移せなかったら、キーを奪わない（押した所の部品がそのキーを使えるように）
+  if (document.activeElement !== target) return false;
   target.setSelectionRange(target.value.length, target.value.length);
   return true;
 }
