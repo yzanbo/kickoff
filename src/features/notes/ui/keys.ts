@@ -6,7 +6,7 @@ import { fixedKey, localKey } from "@/foundation/ui/commands";
 
 export const notesKeys = {
   /** 開いたノート・ファイルの題名の欄で（本文を保存してから、題名が変わっていれば名前を変える。保存のキー document.save でも同じ） */
-  titleSave: localKey({ id: "notes.titleSave", title: "題名の欄で保存", keys: "Enter", where: "ノートの題名" }),
+  titleSave: localKey({ id: "notes.titleSave", title: "題名の欄で保存", keys: "Enter", where: "ノートの題名", required: true }),
 
   // Markdown で表示したノートの表（本文から表に入るキーと、開いたセルを書く部品のキー）
   /** 本文で、表のすぐ上の行（折り返していれば最後の見た目の行）にカーソルがあるとき（見出しの行の最初のセルへ。表を飛び越さない） */
@@ -22,7 +22,7 @@ export const notesKeys = {
   /** 表のセルを書いているとき（<br> を入れる） */
   tableLineBreak: localKey({ id: "notes.tableLineBreak", title: "表のセルの中で改行", keys: "shift+Enter", where: "ノートの表のセル" }),
   /** 表のセルを書いているとき（表のすぐ後ろの行へ。表が文の最後なら空の行を足す） */
-  tableLeave: localKey({ id: "notes.tableLeave", title: "表の外へ出る", keys: "Escape", where: "ノートの表のセル" }),
+  tableLeave: localKey({ id: "notes.tableLeave", title: "表の外へ出る", keys: "Escape", where: "ノートの表のセル", required: true }),
   /** 表のセルを書いていて、何も選ばずにセルの頭にいるとき（最初のセルでは、ふつうのカーソルの動き） */
   tableEdgePrevious: localKey({ id: "notes.tableEdgePrevious", title: "表のセルの頭で前のセルへ", keys: "ArrowLeft", where: "ノートの表のセル" }),
   /** 表のセルを書いていて、何も選ばずにセルの終わりにいるとき（最後のセルでは、ふつうのカーソルの動き） */
@@ -34,25 +34,25 @@ export const notesKeys = {
 
   // Excel の表（シート）。カーソルはピントを表に置いたまま動かし、セルを書き換えている間は欄のキー
   /** Excel の表にピントがあるとき（書き換えている欄の中は除く。表の端では動かない） */
-  sheetUp: localKey({ id: "notes.sheetUp", title: "Excel の表で上のセルへ", keys: "ArrowUp", where: "Excel の表" }),
+  sheetUp: localKey({ id: "notes.sheetUp", title: "Excel の表で上のセルへ", keys: "ArrowUp", where: "Excel の表", typing: false }),
   /** Excel の表にピントがあるとき（書き換えている欄の中は除く。表の端では動かない） */
-  sheetDown: localKey({ id: "notes.sheetDown", title: "Excel の表で下のセルへ", keys: "ArrowDown", where: "Excel の表" }),
+  sheetDown: localKey({ id: "notes.sheetDown", title: "Excel の表で下のセルへ", keys: "ArrowDown", where: "Excel の表", typing: false }),
   /** Excel の表にピントがあるとき（書き換えている欄の中は除く。表の端では動かない） */
-  sheetLeft: localKey({ id: "notes.sheetLeft", title: "Excel の表で左のセルへ", keys: ["ArrowLeft", "shift+Tab"], where: "Excel の表" }),
+  sheetLeft: localKey({ id: "notes.sheetLeft", title: "Excel の表で左のセルへ", keys: ["ArrowLeft", "shift+Tab"], where: "Excel の表", typing: false }),
   /** Excel の表にピントがあるとき（書き換えている欄の中は除く。表の端では動かない） */
-  sheetRight: localKey({ id: "notes.sheetRight", title: "Excel の表で右のセルへ", keys: ["ArrowRight", "Tab"], where: "Excel の表" }),
+  sheetRight: localKey({ id: "notes.sheetRight", title: "Excel の表で右のセルへ", keys: ["ArrowRight", "Tab"], where: "Excel の表", typing: false }),
   /** Excel の表にピントがあるとき（式のセルと書けない表では、下のセルへ動く） */
-  sheetEdit: localKey({ id: "notes.sheetEdit", title: "Excel のセルを書き換える", keys: ["Enter", "F2"], where: "Excel の表" }),
+  sheetEdit: localKey({ id: "notes.sheetEdit", title: "Excel のセルを書き換える", keys: ["Enter", "F2"], where: "Excel の表", typing: false }),
   /** Excel の書ける表にピントがあり、カーソルのセルが式でないとき */
-  sheetClear: localKey({ id: "notes.sheetClear", title: "Excel のセルを空にする", keys: ["Backspace", "Delete"], where: "Excel の表" }),
+  sheetClear: localKey({ id: "notes.sheetClear", title: "Excel のセルを空にする", keys: ["Backspace", "Delete"], where: "Excel の表", typing: false }),
   /** Excel のセルを書き換えている欄で（⌥Enter・⇧Enter はセルの中の改行。欄の既定の動きで、Kickoff は判定しない） */
-  sheetCommitDown: localKey({ id: "notes.sheetCommitDown", title: "Excel のセルの書き換えを決めて下へ", keys: "Enter", where: "Excel のセルの書き換え" }),
+  sheetCommitDown: localKey({ id: "notes.sheetCommitDown", title: "Excel のセルの書き換えを決めて下へ", keys: "Enter", where: "Excel のセルの書き換え", required: true }),
   /** Excel のセルを書き換えている欄で */
   sheetCommitRight: localKey({ id: "notes.sheetCommitRight", title: "Excel のセルの書き換えを決めて右へ", keys: "Tab", where: "Excel のセルの書き換え" }),
   /** Excel のセルを書き換えている欄で */
   sheetCommitLeft: localKey({ id: "notes.sheetCommitLeft", title: "Excel のセルの書き換えを決めて左へ", keys: "shift+Tab", where: "Excel のセルの書き換え" }),
   /** Excel のセルを書き換えている欄で（書いた文は捨てる。パネルを閉じるキーには渡さない） */
-  sheetCancelEdit: localKey({ id: "notes.sheetCancelEdit", title: "Excel のセルの書き換えをやめる", keys: "Escape", where: "Excel のセルの書き換え" }),
+  sheetCancelEdit: localKey({ id: "notes.sheetCancelEdit", title: "Excel のセルの書き換えをやめる", keys: "Escape", where: "Excel のセルの書き換え", required: true }),
 
   // ノートの欄
   /** ノートの欄で、⌘ / Shift ＋クリックで行をいくつか選んでいるとき（ピントが欄の中にあるとき） */

@@ -1,13 +1,7 @@
 // ショートカットの一覧の計算: まとまりごとの行（効く場所・キーのチップ・既定から変えたか）と、名前・キーでの絞り込み。部品は ShortcutSettings
-import { currentKeysOf, defaultKeysOf, isChangeable, keyLabel, sameCombo, whereOf, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { currentKeysOf, defaultKeysOf, isChangeable, keyChipsOf, keyLabel, sameCombo, whereOf, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { SHORTCUT_CATEGORIES, SHORTCUT_CATEGORY_LABELS, SHORTCUT_LAYOUT, type ShortcutCategory } from "./layout";
-
-/** キーのチップ（1〜9 をまとめて持つ項目は、修飾キーの組ごとに 1 つで、9 つのキーを持つ） */
-export interface KeyChip {
-  label: string;
-  keys: readonly KeyCombo[];
-}
 
 export interface ShortcutRow {
   entry: KeyEntry;
@@ -27,26 +21,13 @@ export interface ShortcutGroup {
   rows: ShortcutRow[];
 }
 
-const DIGIT_COUNT = 9;
-
-/** いまのキーのチップ（書いた順。1〜9 をまとめて持つ項目は 9 つずつ「⌃1〜⌃9」にまとめる） */
-export function chipsOf(entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): KeyChip[] {
-  if (!("digits" in entry && entry.digits)) return keys.map((combo) => ({ label: keyLabel(combo, mac), keys: [combo] }));
-  const chips: KeyChip[] = [];
-  for (let start = 0; start < keys.length; start += DIGIT_COUNT) {
-    const group = keys.slice(start, start + DIGIT_COUNT);
-    chips.push({ label: `${keyLabel(group.at(0) ?? "", mac)}〜${keyLabel(group.at(-1) ?? "", mac)}`, keys: group });
-  }
-  return chips;
-}
-
 /** 2 つのキーの並びが同じか（書いた順・大文字小文字だけの違いは同じ） */
 const sameKeyList = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => sameCombo(combo, b.at(i) ?? ""));
 
 export function rowOf(entry: KeyEntry, overrides: KeyOverrides, mac = IS_MAC): ShortcutRow {
   const keys = currentKeysOf(entry, overrides);
   const changeable = isChangeable(entry);
-  return { entry, where: whereOf(entry), changeable, changed: changeable && !sameKeyList(keys, defaultKeysOf(entry)), chips: chipsOf(entry, keys, mac) };
+  return { entry, where: whereOf(entry), changeable, changed: changeable && !sameKeyList(keys, defaultKeysOf(entry)), chips: keyChipsOf(entry, keys, mac) };
 }
 
 /** 既定から変えている操作の数（変えられないキーは数えない） */

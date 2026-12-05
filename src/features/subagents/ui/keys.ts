@@ -4,5 +4,5 @@ import { localKey } from "@/foundation/ui/commands";
 
 export const subagentsKeys = {
   /** 流れの中のカードの「伝える」で開いた入力欄で（書きかけの文は残る。入力欄の中で先に使ったキーは見ない。パネルを閉じるキーには渡さない） */
-  closeTell: localKey({ id: "subagents.closeTell", title: "伝える・聞く欄を閉じる", keys: "Escape", where: "伝える・聞く欄" }),
+  closeTell: localKey({ id: "subagents.closeTell", title: "伝える・聞く欄を閉じる", keys: "Escape", where: "伝える・聞く欄", required: true }),
 };

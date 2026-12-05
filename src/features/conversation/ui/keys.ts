@@ -10,7 +10,7 @@ export const conversationKeys = {
    */
   find: localKey({ id: "conversation.find", title: "このチャットの中を検索", keys: "mod+f", where: "チャットの画面" }),
   /** チャットの中の検索欄で（印も外す。パネルを閉じるキーには渡さない） */
-  findClear: localKey({ id: "conversation.findClear", title: "検索の文を消してチャット欄へ戻る", keys: "Escape", where: "チャットの検索欄" }),
+  findClear: localKey({ id: "conversation.findClear", title: "検索の文を消してチャット欄へ戻る", keys: "Escape", where: "チャットの検索欄", required: true }),
   /** チャットの画面で、ピントがこのチャットの中にあるとき（指示の履歴を開いて絞り込みの欄にピントを置く。開いていれば 1 つ前の一致へ） */
   openPromptHistory: localKey({ id: "conversation.openPromptHistory", title: "指示の履歴を開く", keys: "ctrl+r", where: "チャットの画面" }),
   /** 指示の履歴の絞り込みの欄で（入力欄に入れるのは、候補を決めるキー picker.pick） */
@@ -22,11 +22,11 @@ export const conversationKeys = {
   /** チャットの画面で、上を読んでいるとき（ピントがこのチャットの中にあるとき。入力欄の中でも効く） */
   scrollToBottom: localKey({ id: "conversation.scrollToBottom", title: "一番下までスクロール", keys: "mod+ArrowDown", where: "チャットの画面" }),
   /** AI からの質問のカードで（1 問ずつ出しているか、質問が 1 つのとき。書く欄の中では効かない）。数字の n で、いまの質問の n 番目の選択肢（選択肢の番号の箱と同じ 1〜9） */
-  pickChoice: localKey({ id: "conversation.pickChoice", title: "質問の選択肢を選ぶ", keys: digitKeys(""), digits: true, where: "質問のカード" }),
+  pickChoice: localKey({ id: "conversation.pickChoice", title: "質問の選択肢を選ぶ", keys: digitKeys(""), digits: true, where: "質問のカード", typing: false }),
   /** 承認のカードの拒否の理由の欄で（理由も添付もなければ理由なしで拒否する。アップロードの途中・送っている間は何もしない） */
-  deny: localKey({ id: "conversation.deny", title: "承認を拒否する", keys: ["Enter", "mod+Enter"], where: "拒否の理由の欄" }),
+  deny: localKey({ id: "conversation.deny", title: "承認を拒否する", keys: ["Enter", "mod+Enter"], where: "拒否の理由の欄", required: true }),
   /** 承認のカードの拒否の理由の欄で（書いた理由と添付は残す。パネルを閉じるキーには渡さない） */
-  denyBack: localKey({ id: "conversation.denyBack", title: "拒否の理由から戻る", keys: "Escape", where: "拒否の理由の欄" }),
+  denyBack: localKey({ id: "conversation.denyBack", title: "拒否の理由から戻る", keys: "Escape", where: "拒否の理由の欄", required: true }),
   /** AI からの質問の「その他」の欄で（1 問ずつなら次の質問へ、すべて並べているなら回答する。回答できないときは何もしない） */
-  answerOther: localKey({ id: "conversation.answerOther", title: "質問の「その他」の回答を決める", keys: ["Enter", "mod+Enter"], where: "「その他」の欄" }),
+  answerOther: localKey({ id: "conversation.answerOther", title: "質問の「その他」の回答を決める", keys: ["Enter", "mod+Enter"], where: "「その他」の欄", required: true }),
 };

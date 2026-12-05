@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { digitKeys, fixedKey, localKey, type Command, type KeyEntry } from "@/foundation/ui/commands";
-import { chipsOf, parseKeyText, rowOf, shortcutGroups } from "./shortcutsModel";
+import { parseKeyText, rowOf, shortcutGroups } from "./shortcutsModel";
 
 const command = (id: string, title: string, keys?: string | string[]): Command => ({ id, title, keys, run: () => {} });
 
@@ -48,14 +48,6 @@ test("rowOf: 効く場所（どこでも効くキーは「どこでも」）・�
   assert.deepEqual([newline.changeable, newline.changed, newline.chips.map((c) => c.label)], [false, false, ["⇧Enter"]]);
   // キーを全部外した行はチップなし（画面は「なし」を出す）
   assert.deepEqual(rowOf(entries.at(0) as KeyEntry, { "palette.open": [] }, true).chips, []);
-});
-
-test("chipsOf: 1〜9 をまとめて持つ項目は、修飾キーの組ごとに 1 つのチップ", () => {
-  const projectN = entries.at(7) as KeyEntry;
-  const chips = chipsOf(projectN, [...digitKeys("ctrl"), ...digitKeys("alt+mod")], true);
-  assert.deepEqual(chips.map((c) => c.label), ["⌃1〜⌃9", "⌥⌘1〜⌥⌘9"]);
-  assert.equal(chips.at(1)?.keys.length, 9);
-  assert.deepEqual(chipsOf(localKey({ id: "x.n", title: "n", keys: digitKeys(""), digits: true, where: "欄" }), digitKeys(""), true).map((c) => c.label), ["1〜9"]);
 });
 
 test("parseKeyText: 記号・英語の名前・+ でのつなぎを、修飾キーの組とキーに読む", () => {

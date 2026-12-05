@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { currentKeysOf, readKeyOverrides, resetAllKeys, runCommandKey, setEntryKeys } from "./commands";
+import { currentKeysOf, readKeyOverrides, resetAllKeys, runCommandKey, setEntryKeys, setKeysOf, subscribeKeyOverrides } from "./commands";
 import { digitModifiersOf, digitOf } from "./keyCombo";
 import {
   commandHandler,
@@ -13,6 +13,7 @@ import {
   digitKeys,
   fixedKey,
   holdsKeyOf,
+  keyChipsOf,
   KeyHint,
   keyItems,
   keyLabel,
@@ -224,6 +225,61 @@ test("setEntryKeys・resetAllKeys: 変えたキーを画面の保存に置き、
   setEntryKeys(toggle, ["ctrl+b"]);
   resetAllKeys();
   assert.deepEqual(readKeyOverrides(), {});
+});
+
+test("setKeysOf: いくつかの項目のキーを 1 回の保存で変える（付け替えで、相手から外して自分に付ける）。変えられないキーは何もしない", () => {
+  const { make } = recorder();
+  const toggle = make("x.toggle", "mod+b");
+  const other = make("x.other", "mod+e");
+  const quit = fixedKey({ id: "x.quit", title: "終了", keys: "mod+q", where: "欄" });
+  let saved = 0;
+  const stop = subscribeKeyOverrides(() => saved++);
+  setKeysOf([
+    { entry: toggle, keys: [] },
+    { entry: other, keys: ["mod+e", "mod+b"] },
+    { entry: quit, keys: ["mod+w"] },
+  ]);
+  stop();
+  assert.equal(saved, 1);
+  assert.deepEqual(readKeyOverrides(), { "x.toggle": [], "x.other": ["mod+e", "mod+b"] });
+  setKeysOf([
+    { entry: toggle, keys: null },
+    { entry: other, keys: ["mod+e"] },
+  ]);
+  assert.deepEqual(readKeyOverrides(), {});
+});
+
+test("keyChipsOf: キーごとに 1 つのチップ。1〜9 をまとめて持つ項目は、修飾キーの組ごとに 1 つ（9 つのキーを持つ）", () => {
+  const nth = localKey({ id: "x.n", title: "n 番目", keys: digitKeys("ctrl"), digits: true, where: "欄" });
+  const chips = keyChipsOf(nth, [...digitKeys("ctrl"), ...digitKeys("alt+mod")], true);
+  assert.deepEqual(chips.map((c) => c.label), ["⌃1〜⌃9", "⌥⌘1〜⌥⌘9"]);
+  assert.equal(chips.at(1)?.keys.length, 9);
+  assert.deepEqual(keyChipsOf(localKey({ id: "x.p", title: "p", keys: digitKeys(""), digits: true, where: "欄" }), digitKeys(""), true).map((c) => c.label), ["1〜9"]);
+  assert.deepEqual(keyChipsOf(localKey({ id: "x.s", title: "s", keys: "mod+n", where: "欄" }), ["mod+n", "shift+mod+t"], true), [
+    { label: "⌘N", keys: ["mod+n"] },
+    { label: "⇧⌘T", keys: ["shift+mod+t"] },
+  ]);
+});
+
+test("matchKeyOf: 文字を打たない場所（typing: false）の文字のキーは、その場所の中の文字を打つ欄（名前の欄など）では合わない", () => {
+  class FakeElement {
+    isContentEditable = false;
+  }
+  class FakeInput extends FakeElement {}
+  vi.stubGlobal("HTMLElement", FakeElement);
+  vi.stubGlobal("HTMLInputElement", FakeInput);
+  vi.stubGlobal("HTMLTextAreaElement", class extends FakeElement {});
+  const at = (target: object) => target as EventTarget;
+  const next = localKey({ id: "x.next", title: "次の行へ", keys: ["j", "ArrowDown", "alt+code:KeyN"], where: "木", typing: false });
+  assert.equal(matchKeyOf({ ...key("j"), target: at(new FakeElement()) }, next, true), true);
+  assert.equal(matchKeyOf({ ...key("j"), target: at(new FakeInput()) }, next, true), false);
+  assert.equal(matchKeyOf({ ...key("j"), target: at(Object.assign(new FakeElement(), { isContentEditable: true })) }, next, true), false);
+  assert.equal(matchKeyOf({ ...key("˜", { code: "KeyN", altKey: true }), target: at(new FakeInput()) }, next, true), false);
+  // 文字にならないキーは欄の中でも合う
+  assert.equal(matchKeyOf({ ...key("ArrowDown"), target: at(new FakeInput()) }, next, true), true);
+  // 文字を打つ所のキーは、欄の中でも合う（その欄が受けるキー）
+  const field = localKey({ id: "x.wrap", title: "折り返す", keys: "alt+code:KeyZ", where: "エディタ" });
+  assert.equal(matchKeyOf({ ...key("Ω", { code: "KeyZ", altKey: true }), target: at(new FakeInput()) }, field, true), true);
 });
 
 test("useCommandKeys: 変えたキーを読み、変えたら新しいキーを出す（外したら null）", () => {

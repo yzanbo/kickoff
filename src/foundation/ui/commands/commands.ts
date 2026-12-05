@@ -4,11 +4,11 @@
 // 利用者が変えたキーは画面の保存（storage.ts）に置き、判定と表示はどれも、いまのキー（currentKeysOf）を読む。キーの書き方と判定は keyCombo.ts
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
-import { IS_MAC, isComposing, type KeyInput } from "@/foundation/ui/lib/keys";
+import { IS_MAC, isComposing, isTextField, type KeyInput } from "@/foundation/ui/lib/keys";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
-import { digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameCombo, type HeldModifiers, type KeyCombo } from "./keyCombo";
+import { DIGIT_COUNT, digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameCombo, typesText, type HeldModifiers, type KeyCombo } from "./keyCombo";
 import { storage } from "./storage";
 
 export interface CommandContext {
@@ -56,6 +56,13 @@ export interface LocalKey {
   readonly digits?: boolean;
   /** 効く場所（ショートカットの一覧のバッジ。同じ名前の項目どうしは、同時に効く同じ場所とみなす） */
   readonly where: string;
+  /**
+   * 効く場所で文字を打たない（木・一覧・表など。同じ場所の項目はそろえる）。修飾キーのない文字・入力欄の編集のキーも付けられ、
+   * そのキーはその場所の中の文字を打つ欄（名前の欄など）では合わない。省けば文字を打つ欄のある場所で、それらのキーは付けられない
+   */
+  readonly typing?: false;
+  /** 閉じる・やめる・決めるのキー（全部は外せない。キーボードだけで抜けられなくならないよう、1 つは残す） */
+  readonly required?: true;
 }
 /**
  * 変えられないキー: エディタ・ターミナル・Mac・アプリのメニュー・入力欄の編集・日本語入力が決めているキーと、クリックと一緒の操作
@@ -68,6 +75,10 @@ export interface FixedKey {
   readonly keys: KeyCombo | readonly KeyCombo[];
   /** 効く場所（LocalKey と同じ） */
   readonly where: string;
+  /** そのキーを決めているもの（「アプリのメニュー」「Mac」。キーを付けるときの断る・知らせる文に出す） */
+  readonly owner?: string;
+  /** どの項目にも付けられないキー（Mac が先に受けて Kickoff に届かない・取られるとアプリを終える・隠すなどができなくなる） */
+  readonly reserved?: true;
 }
 /** キーの登録の一覧の項目 */
 export type KeyEntry = Command | LocalKey | FixedKey;
@@ -116,9 +127,12 @@ export function currentKeysOf(entry: KeyEntry, overrides: KeyOverrides = readKey
   return changed;
 }
 
+/** 文字を打たない場所（typing: false）の、文字を打つキー（その場所の中でも、名前の欄などで打った文字には合わせない） */
+const typesTextAt = (entry: KeyEntry, combo: KeyCombo): boolean => "kind" in entry && entry.kind === "local" && entry.typing === false && typesText(combo);
+
 /** いまのキーのうち、押したもの（合わなければ undefined） */
 const matchedKeyOf = (e: KeyInput, entry: KeyEntry, mac: boolean, overrides?: KeyOverrides): KeyCombo | undefined =>
-  currentKeysOf(entry, overrides).find((combo) => matchKey(e, combo, mac));
+  currentKeysOf(entry, overrides).find((combo) => matchKey(e, combo, mac) && !(typesTextAt(entry, combo) && isTextField(e.target)));
 
 /** その項目のキーを押したか（部品が自分で判定する、その場所だけで効くキー。日本語入力の変換中のキーは合わない） */
 export function matchKeyOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): boolean {
@@ -144,14 +158,47 @@ export const holdsKeyOf = (held: HeldModifiers, entry: KeyEntry, overrides?: Key
 /** 2 つのキーの並びが同じか（並びの順も見る。書いた順・大文字小文字だけが違うキーは同じ） */
 const sameKeys = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => sameCombo(combo, b.at(i) ?? ""));
 
+/** 項目のキーの変え方（keys はいまのキーの全部。空の並び = 全部外す。null か既定と同じ並びなら、変えた値を消して既定に戻す） */
+export interface KeyChange {
+  entry: KeyEntry;
+  keys: readonly KeyCombo[] | null;
+}
+
 /**
- * その項目のキーを変える（keys はいまのキーの全部。空の並び = 全部外す。null か既定と同じ並びなら、変えた値を消して既定に戻す）。
- * 変えられないキーは何もしない。ぶつかり・使えないキーは呼ぶ側が先に確かめる
+ * いくつかの項目のキーを 1 回の保存で変える（付け替えで、相手から外すのと自分に付けるのを一緒に。ほかのウィンドウにも 1 回で伝わる）。
+ * 変えられないキーは何もしない。ぶつかり・使えないキーは呼ぶ側が先に確かめる（keyRules の judgeKeys）
  */
-export function setEntryKeys(entry: KeyEntry, keys: readonly KeyCombo[] | null): void {
-  if (!isChangeable(entry)) return;
-  const rest = Object.fromEntries(Object.entries(readKeyOverrides()).filter(([id]) => id !== entry.id));
-  writeSetting(storage.settings.keys, keys === null || sameKeys(keys, defaultKeysOf(entry)) ? rest : { ...rest, [entry.id]: keys });
+export function setKeysOf(changes: readonly KeyChange[]): void {
+  const next: Record<string, readonly KeyCombo[]> = { ...readKeyOverrides() };
+  for (const { entry, keys } of changes) {
+    if (!isChangeable(entry)) continue;
+    delete next[entry.id];
+    if (keys !== null && !sameKeys(keys, defaultKeysOf(entry))) next[entry.id] = keys;
+  }
+  writeSetting(storage.settings.keys, next);
+}
+
+/** その項目のキーを変える（値の決まりは KeyChange） */
+export const setEntryKeys = (entry: KeyEntry, keys: readonly KeyCombo[] | null): void => setKeysOf([{ entry, keys }]);
+
+/** キーのチップ（1〜9 をまとめて持つ項目は、修飾キーの組ごとに 1 つで、9 つのキーを持つ） */
+export interface KeyChip {
+  label: string;
+  keys: readonly KeyCombo[];
+}
+
+/**
+ * キーの並びのチップ（書いた順。ショートカットの一覧と、キーを付けるときの文）。1〜9 をまとめて持つ項目は 9 つずつ「⌃1〜⌃9」にまとめる
+ * （9 つがそろわない並び（付け替えで当たった 1 つなど）は 1 つずつ）
+ */
+export function keyChipsOf(entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): KeyChip[] {
+  if (!("digits" in entry && entry.digits) || keys.length === 0 || digitModifiersOf(keys) === null) return keys.map((combo) => ({ label: keyLabel(combo, mac), keys: [combo] }));
+  const chips: KeyChip[] = [];
+  for (let start = 0; start < keys.length; start += DIGIT_COUNT) {
+    const group = keys.slice(start, start + DIGIT_COUNT);
+    chips.push({ label: `${keyLabel(group.at(0) ?? "", mac)}〜${keyLabel(group.at(-1) ?? "", mac)}`, keys: group });
+  }
+  return chips;
 }
 
 /** 変えたキーを全部消して、どの項目も既定のキーに戻す */

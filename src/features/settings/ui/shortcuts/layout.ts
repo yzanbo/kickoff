@@ -106,7 +106,8 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
   app: [
     ...dirs("app", ["hide", "hideOthers", "quit", "closeWindow", "minimize", "fullScreen", "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll", "emoji"]),
     ...dirs("app", ["reload", "forceReload", "devTools", "actualSize", "zoomIn", "zoomOut"]),
-    ...dirs("mac", ["spotlight", "inputSource", "switchApp", "switchWindow", "screenshot", "forceQuit", "lockScreen", "logOut"]),
+    ...dirs("mac", ["spotlight", "finderSearch", "inputSource", "switchApp", "switchWindow", "screenshot", "missionControl", "switchSpace", "dock", "helpSearch"]),
+    ...dirs("mac", ["keyboardFocus", "voiceOver", "accessibility", "forceQuit", "lockScreen", "logOut"]),
   ],
   click: [
     "select.toggleByClick",

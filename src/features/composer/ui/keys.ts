@@ -21,11 +21,11 @@ export const composerKeys = {
   /** チャット欄の文を書く欄で（そのモデルで選べるものだけを順に） */
   cyclePermission: localKey({ id: "composer.cyclePermission", title: "権限モードを順に切り替える", keys: "shift+Tab", where: "チャット欄" }),
   /** チャット欄で / と @ の候補を出しているとき（候補を選ぶのは候補の一覧のキー picker.next・picker.previous） */
-  acceptSuggestion: localKey({ id: "composer.acceptSuggestion", title: "候補を入れる", keys: ["Enter", "Tab"], where: "チャット欄の候補" }),
+  acceptSuggestion: localKey({ id: "composer.acceptSuggestion", title: "候補を入れる", keys: ["Enter", "Tab"], where: "チャット欄の候補", required: true }),
   /** チャット欄で / と @ の候補を出しているとき（同じ所で打ち続けている間は出さない。パネルを閉じるキーには渡さない） */
-  closeSuggestions: localKey({ id: "composer.closeSuggestions", title: "候補を閉じる", keys: "Escape", where: "チャット欄の候補" }),
+  closeSuggestions: localKey({ id: "composer.closeSuggestions", title: "候補を閉じる", keys: "Escape", where: "チャット欄の候補", required: true }),
   /** 書き直しの欄（送信待ちの指示・自分の発言・預かった指示）で。送信待ちの書き直しでは、保存していま送るキー（queue.saveEditAndSendNow）を先に見る */
-  saveEdit: localKey({ id: "composer.saveEdit", title: "書き直しを保存", keys: ["Enter", "mod+Enter"], where: "書き直しの欄" }),
+  saveEdit: localKey({ id: "composer.saveEdit", title: "書き直しを保存", keys: ["Enter", "mod+Enter"], where: "書き直しの欄", required: true }),
   /** 書き直しの欄（送信待ちの指示・自分の発言・預かった指示）で（パネルを閉じるキーには渡さない） */
-  cancelEdit: localKey({ id: "composer.cancelEdit", title: "書き直しをやめる", keys: "Escape", where: "書き直しの欄" }),
+  cancelEdit: localKey({ id: "composer.cancelEdit", title: "書き直しをやめる", keys: "Escape", where: "書き直しの欄", required: true }),
 };

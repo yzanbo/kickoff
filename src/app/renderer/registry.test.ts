@@ -60,6 +60,33 @@ test("ショートカットの一覧: キーの登録の一覧の項目は、ど
   );
 });
 
+test("既定のキー: どこでも効くキーどうし（使えるときが違っても）・同じ場所どうしでぶつからず、Mac・アプリのメニューが取るキーもない", async () => {
+  useTestContributions(registryContributions());
+  const { commands, defaultKeysOf, isChangeable, judgeKeys } = await import("@/foundation/ui/commands");
+  const entries = commands.items();
+  const problems = entries.flatMap((entry) => {
+    if (!isChangeable(entry)) return [];
+    const verdict = judgeKeys(entry, defaultKeysOf(entry), entries, {}, true);
+    if (verdict.kind === "refuse") return [`${entry.id}: ${verdict.reason}`];
+    return verdict.kind === "clash" ? verdict.clashes.map((clash) => `${entry.id}: ${clash.message}`) : [];
+  });
+  assert.deepEqual(problems, []);
+});
+
+test("効く場所: 同じ場所の項目は、文字を打つか（typing）がそろう", async () => {
+  useTestContributions(registryContributions());
+  const { commands } = await import("@/foundation/ui/commands");
+  const typing = new Map<string, Set<boolean>>();
+  for (const entry of commands.items()) {
+    if (!("kind" in entry) || entry.kind !== "local") continue;
+    typing.set(entry.where, (typing.get(entry.where) ?? new Set()).add(entry.typing !== false));
+  }
+  assert.deepEqual(
+    [...typing].filter(([, values]) => values.size > 1).map(([where]) => where),
+    [],
+  );
+});
+
 test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・全 Docker・全変更・全 DB の順で、どれにも ⌘K の「〜を開く」がある（左のサイドバーで隠しても開ける。英字の名前のあとは空白。全変更・全 DB は既定で隠す）", async () => {
   useTestContributions(registryContributions());
   const { allViews } = await import("@/features/projects/ui");

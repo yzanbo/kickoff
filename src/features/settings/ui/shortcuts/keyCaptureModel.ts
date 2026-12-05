@@ -1,7 +1,23 @@
-// キーを覚える欄の決まり（押したキーをどう扱うか）と、チップを変えたあとのキーの並び。部品は KeyCaptureField
-import { comboOf, defaultKeysOf, digitKeys, matchKey, modifiersLabel, normalizeCombo, splitCombo, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
+// キーを覚える欄の決まり（押したキーをどう扱うか）と、チップを変えたあとのキーの並び・付け替えの書き込み。部品は KeyCaptureField・ShortcutRow
+import {
+  comboOf,
+  currentKeysOf,
+  defaultKeysOf,
+  digitKeys,
+  keyChipsOf,
+  matchKey,
+  modifiersLabel,
+  normalizeCombo,
+  sameCombo,
+  splitCombo,
+  type KeyChange,
+  type KeyChip,
+  type KeyClash,
+  type KeyCombo,
+  type KeyEntry,
+  type KeyOverrides,
+} from "@/foundation/ui/commands";
 import { IS_MAC, isComposing, isModifierKey, type KeyInput } from "@/foundation/ui/lib/keys";
-import type { KeyChip } from "./shortcutsModel";
 
 /** 単独で押すと、ふつうの欄と同じ動きをするキー（Enter・Esc は閉じる、Tab・⇧Tab は次・前へ）。付けるときは「特別なキー」のメニューから選ぶ */
 export const SPECIAL_KEYS: readonly KeyCombo[] = ["Enter", "Escape", "Tab", "shift+Tab"];
@@ -42,6 +58,9 @@ export function captureStep(e: KeyInput, entry: KeyEntry | null, mac = IS_MAC): 
   return { kind: "set", keys: [defaultKeysOf(entry).find((d) => matchKey(e, d, mac)) ?? combo] };
 }
 
+/** 欄の中のボタン（付け替える・特別なキー・外す）で押したキーが、欄を閉じる Esc か（ボタンの Enter・Space はボタンを押す） */
+export const cancelsCapture = (e: KeyInput, mac = IS_MAC): boolean => comboOf(e, mac) === "Escape";
+
 /** 同じキーは先のものだけを残す */
 const unique = (keys: readonly KeyCombo[]): KeyCombo[] => keys.filter((combo, i) => keys.findIndex((other) => normalizeCombo(other) === normalizeCombo(combo)) === i);
 
@@ -53,3 +72,16 @@ export function withChip(chips: readonly KeyChip[], index: number | null, keys: 
 
 /** index のチップを外したあとの、いまのキーの全部 */
 export const withoutChip = (chips: readonly KeyChip[], index: number): KeyCombo[] => chips.flatMap((chip, i) => (i === index ? [] : chip.keys));
+
+/**
+ * 付け替えの書き込み: ぶつかったほかの項目から、そのキーを外し（残りのキー。なければ「なし」）、entry を keys にする（null は既定に戻す）。
+ * 相手の残りが既定と同じになれば、setKeysOf が変えた印を消す。overrides を省けば、いま保存している値を読む（聞いて待つ間に変わっても、その値から外す）
+ */
+export function reassignChanges(entry: KeyEntry, keys: readonly KeyCombo[] | null, clashes: readonly KeyClash[], overrides?: KeyOverrides): KeyChange[] {
+  const removed = clashes.map(({ entry: other, keys: drop }) => ({ entry: other, keys: currentKeysOf(other, overrides).filter((combo) => !drop.some((d) => sameCombo(d, combo))) }));
+  return [...removed, { entry, keys }];
+}
+
+/** 付け替えたあとの知らせ（「「サイドバーの開閉」から ⌘B を外しました」。1〜9 の項目は「⌃1〜⌃9」） */
+export const reassignNotices = (clashes: readonly KeyClash[], mac = IS_MAC): string[] =>
+  clashes.map(({ entry, keys }) => `「${entry.title}」から ${keyChipsOf(entry, keys, mac).map((chip) => chip.label).join("・")} を外しました`);

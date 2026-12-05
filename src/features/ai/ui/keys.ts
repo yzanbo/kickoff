@@ -4,5 +4,5 @@ import { localKey } from "@/foundation/ui/commands";
 
 export const aiKeys = {
   /** チャット欄の選択（モデル・推論の深さ・権限モードなど）のボタンにピントがあり、メニューが閉じているとき（メニューは上に開く） */
-  openOptionMenu: localKey({ id: "ai.openOptionMenu", title: "選択のメニューを開く", keys: ["ArrowUp", "ArrowDown"], where: "チャット欄の選択" }),
+  openOptionMenu: localKey({ id: "ai.openOptionMenu", title: "選択のメニューを開く", keys: ["ArrowUp", "ArrowDown"], where: "チャット欄の選択", typing: false }),
 };

@@ -14,7 +14,13 @@ export interface KeyInput {
   isComposing?: boolean;
   /** React の KeyboardEvent（変換中かは元の知らせにある） */
   nativeEvent?: { isComposing?: boolean };
+  /** 押したときにピントのあった要素（文字を打つ欄の中かを見る） */
+  target?: EventTarget | null;
 }
+
+/** 文字を打つ欄か（input・textarea・書ける要素。エディタの中も。DOM のない所（テスト）ではいつも false） */
+export const isTextField = (el: EventTarget | null | undefined): boolean =>
+  typeof HTMLElement !== "undefined" && (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || (el instanceof HTMLElement && el.isContentEditable));
 
 /**
  * 日本語入力の変換中のキーか（変換を確定する Enter・変換をやめる Esc・候補を選ぶ ↑↓ は、アプリの操作に使わない）。

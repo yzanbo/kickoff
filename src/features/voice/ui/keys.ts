@@ -8,5 +8,5 @@ export const voiceKeys = {
    */
   toggleDictation: localKey({ id: "voice.toggleDictation", title: "音声入力を始める・止める", keys: "mod+shift+code:Space", where: "文を書く欄" }),
   /** 音声入力の録音中・文字起こし中の欄と、チャット欄の音声モードの間（パネルを閉じるキーには渡さない） */
-  cancel: localKey({ id: "voice.cancel", title: "音声入力・音声モードをやめる", keys: "Escape", where: "音声入力の間" }),
+  cancel: localKey({ id: "voice.cancel", title: "音声入力・音声モードをやめる", keys: "Escape", where: "音声入力の間", required: true }),
 };

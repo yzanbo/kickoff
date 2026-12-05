@@ -1,4 +1,4 @@
-// 設定の「ショートカット」の節: キーの登録の一覧を 13 のまとまりで並べ、名前・キーで絞り込み、行ごとにキーを変える・足す・外す・既定に戻す
+// 設定の「ショートカット」の節: キーの登録の一覧を 13 のまとまりで並べ、名前・キーで絞り込み、行ごとにキーを変える・足す・外す・既定に戻す（変えたあとの知らせは行の下）
 import "./ShortcutSettings.css";
 import { useState } from "react";
 import { commands, resetAllKeys, useKeyOverrides } from "@/foundation/ui/commands";
@@ -7,9 +7,16 @@ import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
 import { changedCount, shortcutGroups } from "./shortcutsModel";
 
+/** 変えたあとの知らせ（行ごとに 1 つ。次に変えるまで、その行の下に出す） */
+interface Notice {
+  id: string;
+  lines: readonly string[];
+}
+
 export function ShortcutSettings() {
   const overrides = useKeyOverrides();
   const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
   const entries = commands.items();
   const groups = shortcutGroups(entries, overrides, query);
   const changed = changedCount(entries, overrides);
@@ -21,7 +28,9 @@ export function ShortcutSettings() {
       confirmLabel: "既定に戻す",
       danger: true,
     });
-    if (ok) resetAllKeys();
+    if (!ok) return;
+    resetAllKeys();
+    setNotice(null);
   };
 
   return (
@@ -36,13 +45,23 @@ export function ShortcutSettings() {
           すべて既定に戻す
         </button>
       </div>
+      {/* 知らせの読み上げ（行の下の知らせは、出たときに読み上げられるとは限らないので、いつも置くこちらで読む） */}
+      <p className="shortcut-announce" role="status">
+        {notice?.lines.join("。")}
+      </p>
       {groups.length === 0 && <p className="empty-note">「{query}」に合うショートカットはありません。名前（「送る」など）か、キー（「⌘K」「cmd+shift+u」など）で探せます。</p>}
       {groups.map((group) => (
         <section key={group.category} className="shortcut-group" aria-label={group.label}>
           <h3 className="shortcut-group-title">{group.label}</h3>
           <ul className="shortcut-rows">
             {group.rows.map((row) => (
-              <ShortcutRow key={row.entry.id} row={row} />
+              <ShortcutRow
+                key={row.entry.id}
+                row={row}
+                overrides={overrides}
+                notice={notice?.id === row.entry.id ? notice.lines : null}
+                onNotice={(lines) => setNotice(lines.length > 0 ? { id: row.entry.id, lines } : null)}
+              />
             ))}
           </ul>
         </section>

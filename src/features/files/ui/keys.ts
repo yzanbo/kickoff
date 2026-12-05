@@ -14,7 +14,7 @@ export const filesKeys = {
 
   // 「ファイル」の左の一覧
   /** ⌘ / Shift ＋クリックで行をいくつか選んでいるとき（ピントが一覧の中にあるとき） */
-  clearSelection: localKey({ id: "files.clearSelection", title: "ファイルの行を選ぶのをやめる", keys: "Escape", where: "ファイルの一覧" }),
+  clearSelection: localKey({ id: "files.clearSelection", title: "ファイルの行を選ぶのをやめる", keys: "Escape", where: "ファイルの一覧", typing: false }),
 
   // 「検索」の画面（VS Code と同じ）
   /** 検索の欄で */

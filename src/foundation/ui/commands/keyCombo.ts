@@ -35,6 +35,15 @@ function parseCombo(combo: KeyCombo): { mods: Modifier[]; key: string; byCode: b
  */
 const isShiftedSymbol = (key: string): boolean => key.length === 1 && !/[\p{L}\p{N}\s]/u.test(key);
 
+/**
+ * 文字を打つキーか: 修飾キーがないか ⇧・⌥ だけで、文字・数字・記号・Space のキー（code: のキーの位置も）。文字を打つ欄では文字の入力になる
+ * （⌥ は記号の入力。⌘・⌃ と一緒なら文字にならない）
+ */
+export function typesText(combo: KeyCombo): boolean {
+  const { mods, key, byCode } = parseCombo(combo);
+  return mods.every((m) => m === "shift" || m === "alt") && (byCode || key.length === 1);
+}
+
 /** 押している修飾キー（押したキーの知らせのうち、修飾キーだけ） */
 export type HeldModifiers = Pick<KeyInput, "metaKey" | "ctrlKey" | "altKey" | "shiftKey">;
 
@@ -71,7 +80,7 @@ export function holdsModifiersOf(held: HeldModifiers, combo: KeyCombo, mac = IS_
 }
 
 /** 1〜9 をまとめて持つ項目の数字（9 つ） */
-const DIGIT_COUNT = 9;
+export const DIGIT_COUNT = 9;
 const DIGIT_KEY = /^code:Digit([1-9])$/;
 
 /**

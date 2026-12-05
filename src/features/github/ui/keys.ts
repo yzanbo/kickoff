@@ -10,5 +10,5 @@ export const githubKeys = {
   /** GitHub の画面の一覧の上の検索の欄で（打つのが止まるのを待たずに当てる。チップも合わせて変わる） */
   applySearch: localKey({ id: "github.applySearch", title: "GitHub の検索をすぐ当てる", keys: "Enter", where: "GitHub の検索欄" }),
   /** ワークツリーの PR の「マージ済み」「閉じた」の印にピントがあるとき（押すのと同じ。印を置いたチャットの行・カードには渡さない） */
-  openPrNotice: localKey({ id: "github.openPrNotice", title: "ワークツリーを片付ける確認を開く", keys: ["Enter", " "], where: "PR の印" }),
+  openPrNotice: localKey({ id: "github.openPrNotice", title: "ワークツリーを片付ける確認を開く", keys: ["Enter", " "], where: "PR の印", typing: false }),
 };

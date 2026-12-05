@@ -7,5 +7,5 @@ export const panelKeys = {
    * 閉じるキーで閉じる欄（欄の決まりの closeOnEsc。いまはチャットの画面の右の欄で、ピントが中にあるとき）で。入れ子の欄では、ピントのあるいちばん内側の欄だけが受ける。
    * ダイアログ・メニューが開いているときは閉じない（そちらが先に受ける）。欄の閉じるボタンの説明にも出す（欄の決まりの closeButton.keys）
    */
-  close: localKey({ id: "panel.close", title: "右の欄を閉じる", keys: "Escape", where: "右の欄" }),
+  close: localKey({ id: "panel.close", title: "右の欄を閉じる", keys: "Escape", where: "右の欄", required: true }),
 };

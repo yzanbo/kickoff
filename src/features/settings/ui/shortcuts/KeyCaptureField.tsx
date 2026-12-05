@@ -1,14 +1,18 @@
-// キーを覚える欄（ショートカットの一覧の行の中に、押したチップの場所で開く）: 押したキーを覚えてすぐ閉じる。
+// キーを覚える欄（ショートカットの一覧の行の中に、押したチップの場所で開く）: 押したキーを守り（judge）にかけ、付けられれば覚えてすぐ閉じる。
+// 断るキーは理由を出して次のキーを待ち、同じ場所のほかの操作が使うキーは「付け替える」を押すまで待つ（Enter・Esc は何も変えずに閉じる）。
+// 「付け替える」は入力のすぐ右（Tab で次に移る所）、理由は行の下（行の幅いっぱい）に出す（キーの並びの幅に押し込むと、行が崩れるため）。
 // Enter・Esc・Tab・⇧Tab を単独で押したときはふつうの欄と同じ動きで、その 4 つを付けるときは「特別なキー」のメニューから選ぶ。
 // この欄で押したキーは、どこでも効くキー（⌘K など）・ダイアログの Esc・アプリのメニューのキーとしては走らせない（keyCaptureProps と consumeKey）
 import { ChevronDown, X } from "lucide-react";
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
-import { keyCaptureProps, keyLabel, modifiersLabel, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
+import { createPortal } from "react-dom";
+import { isCommand, keyCaptureProps, keyChipsOf, keyLabel, modifiersLabel, type Command, type KeyClash, type KeyCombo, type KeyVerdict, type LocalKey } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { cx } from "@/foundation/ui/lib/cx";
 import { consumeKey, isModifierKey } from "@/foundation/ui/lib/keys";
-import { captureStep, SPECIAL_KEYS } from "./keyCaptureModel";
+import { cancelsCapture, captureStep, SPECIAL_KEYS } from "./keyCaptureModel";
 
 /** 覚えなかったときの知らせ */
 const NOTES = {
@@ -16,18 +20,34 @@ const NOTES = {
   unknown: "このキーは使えません。ほかのキーを押してください",
 } as const;
 
+/** 同じ場所のほかの操作が使っていて、付け替えるかを待っているキー */
+interface Pending {
+  keys: readonly KeyCombo[];
+  clashes: readonly KeyClash[];
+  notes: readonly string[];
+}
+
 export function KeyCaptureField({
   entry,
+  judge,
   onSet,
   onRemove,
+  removeBlocked,
+  messageSlot,
   onClose,
   onLeave,
 }: {
-  entry: KeyEntry;
-  /** 覚えたキー（1〜9 をまとめて持つ項目は 9 つ） */
-  onSet: (keys: readonly KeyCombo[]) => void;
+  entry: Command | LocalKey;
+  /** 付ける前の守り（断る・付け替えるか聞く・付けてよい） */
+  judge: (keys: readonly KeyCombo[]) => KeyVerdict;
+  /** 覚えたキーを付ける（1〜9 をまとめて持つ項目は 9 つ。clashes は付け替えてほかの操作から外すキー、notes は付けたあとの知らせ） */
+  onSet: (keys: readonly KeyCombo[], clashes: readonly KeyClash[], notes: readonly string[]) => void;
   /** いまのチップを外す（キーを足すときは null で、外すボタンを出さない） */
   onRemove: (() => void) | null;
+  /** 外せない理由（閉じる・やめる・決めるの最後のキー）。あれば外すボタンを押せなくして、説明に出す */
+  removeBlocked: string | null;
+  /** 断る理由・ぶつかる操作を出す所（行の下。行が置く） */
+  messageSlot: HTMLElement | null;
   /** 何も変えずに閉じる（Enter・Esc。ピントは開いたチップへ戻す） */
   onClose: () => void;
   /** ピントが欄の外へ出た（Tab・ほかを押した。ピントはそのまま） */
@@ -36,11 +56,26 @@ export function KeyCaptureField({
   // 押している修飾キー（「⇧⌘」。続くキーを待つ間だけ欄に出す）
   const [held, setHeld] = useState("");
   const [note, setNote] = useState<string | null>(null);
-  const noteId = useId();
+  const [pending, setPending] = useState<Pending | null>(null);
+  const messageId = useId();
   const menu = useContextMenu();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const digits = "digits" in entry && entry.digits === true;
+  // どこでも効く操作には Enter・Esc・Tab・⇧Tab を付けられない（欄や一覧で使うキー）ので、選ぶメニューを出さない。1〜9 の項目は数字と一緒に押す
+  const special = !digits && !isCommand(entry);
+
+  // 押したキー・選んだ特別なキーを守りにかける（付けられれば付けて閉じる）
+  const offer = (keys: readonly KeyCombo[]) => {
+    const verdict = judge(keys);
+    setHeld("");
+    if (verdict.kind === "ok") {
+      onSet(keys, [], verdict.notes);
+      return;
+    }
+    setNote(verdict.kind === "refuse" ? verdict.reason : null);
+    setPending(verdict.kind === "clash" ? { keys, clashes: verdict.clashes, notes: verdict.notes } : null);
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const step = captureStep(e, entry);
@@ -48,24 +83,29 @@ export function KeyCaptureField({
     if (step.kind === "pass") return;
     consumeKey(e, { immediate: true });
     if (step.kind === "close") onClose();
-    else if (step.kind === "set") onSet(step.keys);
-    else if (step.kind === "hold") {
-      setHeld(step.held);
-      setNote(null);
-    } else {
+    else if (step.kind === "set") offer(step.keys);
+    else if (step.kind === "hold") setHeld(step.held);
+    else {
       setHeld("");
+      setPending(null);
       setNote(NOTES[step.kind]);
     }
   };
 
-  // 欄の中（特別なキー・外すのボタン）と、開いた「特別なキー」のメニューへ移ったときは閉じない
+  // 欄の中（付け替える・特別なキー・外すのボタン）と、開いた「特別なキー」のメニューへ移ったときは閉じない
   const onBlur = (e: FocusEvent<HTMLSpanElement>) => {
     if (menu.isOpen || e.currentTarget.contains(e.relatedTarget)) return;
     onLeave();
   };
+  // 欄の中のボタンで Esc を押したら、欄だけを閉じる（入力のところと同じく何も変えない。ダイアログは閉じない）
+  const onButtonKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
+    if (e.target === inputRef.current || menu.isOpen || !cancelsCapture(e)) return;
+    consumeKey(e, { immediate: true });
+    onClose();
+  };
 
   // メニューを閉じたら: Esc で閉じた（ピントがどこにもない）なら欄へ戻して続けてキーを押せるように、ほかを押して閉じたなら欄も閉じる
-  // （閉じたあとのピントは、メニューが消えてから決まるので次の描画で見る）
+  // （閉じたあとのピントは、メニューが消えてから決まるので次の描画で見る）。選んだキーが断られたときも欄へ戻す
   const closeMenu = () => {
     menu.close();
     requestAnimationFrame(() => {
@@ -75,39 +115,50 @@ export function KeyCaptureField({
     });
   };
 
+  const lines = pending ? pending.clashes.map((clash) => clash.message) : note ? [note] : [];
   return (
-    <span ref={wrapRef} className="shortcut-capture" {...keyCaptureProps} onBlur={onBlur}>
+    <span ref={wrapRef} className="shortcut-capture" {...keyCaptureProps} onBlur={onBlur} onKeyDown={onButtonKeyDown}>
       <input
         ref={inputRef}
         type="text"
         className="shortcut-capture-input"
         readOnly
         autoFocus
-        value={held ? `${held}…` : ""}
+        // 修飾キーを押している間はそれを、付け替えを待つ間はそのキーを出す
+        value={held ? `${held}…` : pending ? keyChipsOf(entry, pending.keys).map((chip) => chip.label).join(" ") : ""}
         placeholder={digits ? "修飾キーと数字を押す" : "キーを押す"}
         aria-label={`${entry.title}の新しいキー`}
-        aria-describedby={note ? noteId : undefined}
+        aria-describedby={lines.length > 0 ? messageId : undefined}
         onKeyDown={onKeyDown}
         // 修飾キーを離したら、押したままのものだけを出す
         onKeyUp={(e) => isModifierKey(e) && setHeld(modifiersLabel(e))}
       />
-      {/* 1〜9 をまとめて持つ項目は数字と一緒に押すので、単独のキーは選ばせない */}
-      {!digits && (
+      {pending && (
+        <button type="button" className="btn" data-size="sm" onClick={() => onSet(pending.keys, pending.clashes, pending.notes)}>
+          付け替える
+        </button>
+      )}
+      {special && (
         <button type="button" className="btn shortcut-capture-special" data-size="sm" aria-haspopup="menu" aria-expanded={menu.isOpen} onClick={(e) => menu.toggle(e)}>
           特別なキー
           <ChevronDown size={12} aria-hidden />
         </button>
       )}
-      {onRemove && <IconButton icon={X} size="xs" iconSize={12} label="このキーを外す" onClick={onRemove} />}
-      {note && (
-        <span id={noteId} role="status" className="muted small">
-          {note}
-        </span>
-      )}
+      {onRemove && <IconButton icon={X} size="xs" iconSize={12} label="このキーを外す" title={removeBlocked ?? undefined} disabled={removeBlocked !== null} onClick={onRemove} />}
+      {/* 断る理由・ぶつかる操作（行の下）。読み上げが拾えるよう、欄を開いている間はいつも置き、空なら場所を取らない */}
+      {messageSlot &&
+        createPortal(
+          <span id={messageId} role="status" className={cx("shortcut-capture-note", lines.length === 0 && "empty")}>
+            {lines.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </span>,
+          messageSlot,
+        )}
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="特別なキー" ignore=".shortcut-capture-special" onClose={closeMenu}>
           {SPECIAL_KEYS.map((combo) => (
-            <MenuItem key={combo} onSelect={() => onSet([combo])}>
+            <MenuItem key={combo} onSelect={() => offer([combo])}>
               {keyLabel(combo)}
             </MenuItem>
           ))}

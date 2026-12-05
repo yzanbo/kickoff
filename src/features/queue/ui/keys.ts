@@ -9,5 +9,5 @@ export const queueKeys = {
    */
   saveEditAndSendNow: localKey({ id: "queue.saveEditAndSendNow", title: "送信待ちの書き直しを保存して、いま送る", keys: "mod+Enter", where: "送信待ちの書き直し" }),
   /** 送信待ちの行を選んでいるとき（ピントの場所によらない。メニュー・ダイアログが開いていれば、そちらを閉じるキーに任せる） */
-  clearSelection: localKey({ id: "queue.clearSelection", title: "送信待ちの行を選ぶのをやめる", keys: "Escape", where: "送信待ちの行" }),
+  clearSelection: localKey({ id: "queue.clearSelection", title: "送信待ちの行を選ぶのをやめる", keys: "Escape", where: "送信待ちの行", typing: false }),
 };

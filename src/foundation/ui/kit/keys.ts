@@ -15,13 +15,13 @@ export const menuKeys = {
   /** 子のメニューの項目で（開いた項目にピントを戻す。入力欄の中では文字の間を動く） */
   closeSubmenu: localKey({ id: "menu.closeSubmenu", title: "子のメニューを閉じる", keys: "ArrowLeft", where: "メニュー" }),
   /** 開いたメニューで（既定は重なったいちばん上のメニューだけを閉じ、パネル・ダイアログを閉じるキーには渡さない） */
-  close: localKey({ id: "menu.close", title: "メニューを閉じる", keys: "Escape", where: "メニュー" }),
+  close: localKey({ id: "menu.close", title: "メニューを閉じる", keys: "Escape", where: "メニュー", required: true }),
 };
 
 /** ポップオーバー（押すと開く一覧・詳細。Popover） */
 export const popoverKeys = {
   /** 開いたポップオーバーで（既定は重なったいちばん上だけを閉じる。中のキー操作で閉じるものは除く） */
-  close: localKey({ id: "popover.close", title: "ポップオーバーを閉じる", keys: "Escape", where: "ポップオーバー" }),
+  close: localKey({ id: "popover.close", title: "ポップオーバーを閉じる", keys: "Escape", where: "ポップオーバー", required: true }),
 };
 
 /** ダイアログ（Dialog・聞くダイアログ ask・パレット・画像を大きく見るダイアログ） */
@@ -29,7 +29,7 @@ export const dialogKeys = {
   /** ダイアログ・パレット（<dialog>）で。閉じるのはブラウザ（Kickoff は判定しない） */
   close: fixedKey({ id: "dialog.close", title: "ダイアログを閉じる", keys: "Escape", where: "ダイアログ" }),
   /** 聞くダイアログの複数行の入力欄で（⇧Enter は改行。1 行の入力欄・ボタンでは、ブラウザのフォームの動きで Enter が決める） */
-  confirm: localKey({ id: "dialog.confirm", title: "決める", keys: ["Enter", "mod+Enter"], where: "聞くダイアログの欄" }),
+  confirm: localKey({ id: "dialog.confirm", title: "決める", keys: ["Enter", "mod+Enter"], where: "聞くダイアログの欄", required: true }),
   /** 入力のダイアログの、文から案を作ってもらう欄で（作っている間は効かない） */
   suggest: localKey({ id: "dialog.suggest", title: "入力の案を作る", keys: "mod+Enter", where: "案を作る欄" }),
 };
@@ -40,7 +40,7 @@ export const pickerKeys = {
   next: localKey({ id: "picker.next", title: "次の候補へ", keys: "ArrowDown", where: "候補の一覧" }),
   /** 端では回り込む（まだ選んでいなければ最後へ） */
   previous: localKey({ id: "picker.previous", title: "前の候補へ", keys: "ArrowUp", where: "候補の一覧" }),
-  pick: localKey({ id: "picker.pick", title: "選んでいる候補に決める", keys: "Enter", where: "候補の一覧" }),
+  pick: localKey({ id: "picker.pick", title: "選んでいる候補に決める", keys: "Enter", where: "候補の一覧", required: true }),
 };
 
 /** パレット（PaletteDialog）の入力欄で、絞り込みの行（全文検索の探す範囲・⌘⇧A の一覧のプロジェクト）を順に切り替える。端では反対の端へ */
@@ -52,22 +52,22 @@ export const paletteFilterKeys = {
 /** 木（ファイル・ノート・DB の木。木そのものにピントがあるとき。行の中の名前の欄・ボタンのキーはその部品のもの。開く・名前を変えるは itemKeys） */
 export const treeKeys = {
   /** 端では回り込む */
-  next: localKey({ id: "tree.next", title: "次の行へ", keys: "ArrowDown", where: "ファイルなどの木" }),
+  next: localKey({ id: "tree.next", title: "次の行へ", keys: "ArrowDown", where: "ファイルなどの木", typing: false }),
   /** 端では回り込む */
-  previous: localKey({ id: "tree.previous", title: "前の行へ", keys: "ArrowUp", where: "ファイルなどの木" }),
-  first: localKey({ id: "tree.first", title: "先頭の行へ", keys: "Home", where: "ファイルなどの木" }),
-  last: localKey({ id: "tree.last", title: "最後の行へ", keys: "End", where: "ファイルなどの木" }),
+  previous: localKey({ id: "tree.previous", title: "前の行へ", keys: "ArrowUp", where: "ファイルなどの木", typing: false }),
+  first: localKey({ id: "tree.first", title: "先頭の行へ", keys: "Home", where: "ファイルなどの木", typing: false }),
+  last: localKey({ id: "tree.last", title: "最後の行へ", keys: "End", where: "ファイルなどの木", typing: false }),
   /** 閉じたフォルダは開き、開いていれば最初の子の行へ */
-  expand: localKey({ id: "tree.expand", title: "開く・子の行へ", keys: "ArrowRight", where: "ファイルなどの木" }),
+  expand: localKey({ id: "tree.expand", title: "開く・子の行へ", keys: "ArrowRight", where: "ファイルなどの木", typing: false }),
   /** 開いたフォルダは閉じ、閉じていれば親の行へ */
-  collapse: localKey({ id: "tree.collapse", title: "閉じる・親の行へ", keys: "ArrowLeft", where: "ファイルなどの木" }),
+  collapse: localKey({ id: "tree.collapse", title: "閉じる・親の行へ", keys: "ArrowLeft", where: "ファイルなどの木", typing: false }),
 };
 
 /** 一覧の物（木の行・チャットの行・カード・タブ・タグ）にピントがあるとき。Finder と同じく、Enter は名前の変更で、開くのは押す・Space */
 export const itemKeys = {
   /** 名前を変えられない物（DB の木など）では開く */
-  rename: localKey({ id: "item.rename", title: "名前を変える", keys: "Enter", where: "一覧の行" }),
-  open: localKey({ id: "item.open", title: "開く", keys: " ", where: "一覧の行" }),
+  rename: localKey({ id: "item.rename", title: "名前を変える", keys: "Enter", where: "一覧の行", typing: false }),
+  open: localKey({ id: "item.open", title: "開く", keys: " ", where: "一覧の行", typing: false }),
 };
 
 /** 一覧の複数選択（useMultiSelect。サイドバー・ボード・送信待ち・ファイル・変更・ノートの欄・履歴のコミット）。クリックと一緒の操作で、見るだけ */
@@ -81,11 +81,11 @@ export const selectKeys = {
 /** 名前を変えている欄・決める欄（InlineName・CommitInput）と、一覧を絞り込む検索欄（SearchField） */
 export const fieldKeys = {
   /** 名前を変えている欄・1 行の決める欄で（ピントを外しても決める） */
-  commit: localKey({ id: "field.commit", title: "決める", keys: ["Enter", "mod+Enter"], where: "名前の欄" }),
+  commit: localKey({ id: "field.commit", title: "決める", keys: ["Enter", "mod+Enter"], where: "名前の欄", required: true }),
   /** 複数行の決める欄で（Enter は改行。ピントを外しても決める） */
-  commitMultiline: localKey({ id: "field.commitMultiline", title: "複数行の欄で決める", keys: "mod+Enter", where: "複数行の決める欄" }),
+  commitMultiline: localKey({ id: "field.commitMultiline", title: "複数行の欄で決める", keys: "mod+Enter", where: "複数行の決める欄", required: true }),
   /** 名前を変えている欄で（パネル・ダイアログを閉じるキーには渡さない） */
-  cancel: localKey({ id: "field.cancel", title: "やめる（元に戻す）", keys: "Escape", where: "名前の欄" }),
+  cancel: localKey({ id: "field.cancel", title: "やめる（元に戻す）", keys: "Escape", where: "名前の欄", required: true }),
   /** 絞り込みの検索欄で、検索語があるとき（なければパネル・ダイアログを閉じるキーに渡す） */
   clearSearch: localKey({ id: "field.clearSearch", title: "検索語を消す", keys: "Escape", where: "絞り込みの欄" }),
 };
@@ -95,7 +95,7 @@ export const findKeys = {
   next: localKey({ id: "find.next", title: "次の一致へ", keys: ["Enter", "ArrowDown"], where: "検索の欄" }),
   previous: localKey({ id: "find.previous", title: "前の一致へ", keys: ["shift+Enter", "ArrowUp"], where: "検索の欄" }),
   /** 置き換えの欄でも効く（呼ぶ側が Esc の動きを決めていれば、その動き） */
-  close: localKey({ id: "find.close", title: "検索を閉じる", keys: "Escape", where: "検索の欄" }),
+  close: localKey({ id: "find.close", title: "検索を閉じる", keys: "Escape", where: "検索の欄", required: true }),
   /** 置き換えの欄で（エディタの検索の欄） */
   replace: localKey({ id: "find.replace", title: "1 つ置き換える", keys: "Enter", where: "置き換えの欄" }),
   /** 置き換えの欄で（エディタの検索の欄） */
@@ -108,26 +108,26 @@ export const findKeys = {
 
 /** 横に並ぶタブの列（useTabs）・切り替えボタンの組（Segmented）・ピルの行（PillGroup）。端では回り込み、タブと切り替えボタンは移った先を選ぶ */
 export const tabsKeys = {
-  next: localKey({ id: "tabs.next", title: "次のタブ・ボタンへ", keys: "ArrowRight", where: "タブの列" }),
-  previous: localKey({ id: "tabs.previous", title: "前のタブ・ボタンへ", keys: "ArrowLeft", where: "タブの列" }),
+  next: localKey({ id: "tabs.next", title: "次のタブ・ボタンへ", keys: "ArrowRight", where: "タブの列", typing: false }),
+  previous: localKey({ id: "tabs.previous", title: "前のタブ・ボタンへ", keys: "ArrowLeft", where: "タブの列", typing: false }),
 };
 
 /** 縦に並ぶタブの列（設定・プロジェクトの編集のダイアログの左の項目）。端では回り込み、移った先を選ぶ */
 export const verticalTabsKeys = {
-  next: localKey({ id: "verticalTabs.next", title: "次のタブへ", keys: "ArrowDown", where: "縦のタブの列" }),
-  previous: localKey({ id: "verticalTabs.previous", title: "前のタブへ", keys: "ArrowUp", where: "縦のタブの列" }),
+  next: localKey({ id: "verticalTabs.next", title: "次のタブへ", keys: "ArrowDown", where: "縦のタブの列", typing: false }),
+  previous: localKey({ id: "verticalTabs.previous", title: "前のタブへ", keys: "ArrowUp", where: "縦のタブの列", typing: false }),
 };
 
 /** 画像を大きく見ているとき（ImageViewer） */
 export const imageKeys = {
   /** 何枚もあるとき */
-  previous: localKey({ id: "image.previous", title: "前の画像", keys: "ArrowLeft", where: "画像の表示" }),
+  previous: localKey({ id: "image.previous", title: "前の画像", keys: "ArrowLeft", where: "画像の表示", typing: false }),
   /** 何枚もあるとき */
-  next: localKey({ id: "image.next", title: "次の画像", keys: "ArrowRight", where: "画像の表示" }),
+  next: localKey({ id: "image.next", title: "次の画像", keys: "ArrowRight", where: "画像の表示", typing: false }),
   /** ⌘+（US 配列は ⌘⇧=、JIS 配列は ⌘⇧;。記号は ⇧ を問わない）と、⇧ なしで押せる ⌘=・⌘;（JIS で + のキー） */
-  zoomIn: localKey({ id: "image.zoomIn", title: "拡大", keys: ["mod++", "mod+=", "mod+;"], where: "画像の表示" }),
-  zoomOut: localKey({ id: "image.zoomOut", title: "縮小", keys: "mod+-", where: "画像の表示" }),
-  fit: localKey({ id: "image.fit", title: "画面に合わせる", keys: "mod+0", where: "画像の表示" }),
+  zoomIn: localKey({ id: "image.zoomIn", title: "拡大", keys: ["mod++", "mod+=", "mod+;"], where: "画像の表示", typing: false }),
+  zoomOut: localKey({ id: "image.zoomOut", title: "縮小", keys: "mod+-", where: "画像の表示", typing: false }),
+  fit: localKey({ id: "image.fit", title: "画面に合わせる", keys: "mod+0", where: "画像の表示", typing: false }),
   /** 指した位置を中心に（トラックパッドのピンチも同じ。useImageZoom）。クリックと一緒の操作で、見るだけ */
   zoomByWheel: fixedKey({ id: "image.zoomByWheel", title: "拡大・縮小", keys: "ctrl+wheel", where: "画像の表示" }),
 };
