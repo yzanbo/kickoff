@@ -1,4 +1,4 @@
-// terminal が拡張点に出すもの（app/renderer/registry.ts が入れる）: ターミナルのタブの種類（と AI に返す説明）とフッターの欄・⌃` / ⌘J・キーの宣言
+// terminal が拡張点に出すもの（app/renderer/registry.ts が入れる）: ターミナルのタブの種類（と AI に返す説明）とフッターの欄・⌃` / ⌘J・⌃⇧`・キーの宣言
 import { settingsSections } from "@/features/settings/ui";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { terminalTabKind } from "./terminalTabKind";
@@ -6,7 +6,7 @@ import { bottomSurface } from "./bottom/bottomSurface";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { terminalPopout } from "./popoutKinds";
 import { commands, keyItems } from "@/foundation/ui/commands";
-import { bottomToggles } from "./bottom/useBottomPanel";
+import { bottomNewTerminals, bottomToggles } from "./bottom/useBottomPanel";
 import { terminalSection } from "./settings/appSettings";
 import { describeTab, userViewTabs } from "@/features/userView/ui";
 import { appHosts } from "@/foundation/ui/shell/points";
@@ -27,6 +27,14 @@ export const contributes = [
     keys: ["ctrl+code:Backquote", "mod+j"],
     capture: true,
     run: () => bottomToggles.run(),
+  }),
+  // ⌃⇧`（VS Code と同じ）。⇧ で「~」が出るので、⌃` と同じくキーの位置で書く
+  commands.item({
+    id: "terminal.new",
+    title: "新しいターミナル",
+    keys: "ctrl+shift+code:Backquote",
+    capture: true,
+    run: () => bottomNewTerminals.run(),
   }),
   ...keyItems(terminalKeys),
   // アプリの設定の節・欄
