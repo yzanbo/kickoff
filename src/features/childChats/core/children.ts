@@ -6,7 +6,7 @@ import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
-import { continuationAt, copyAbilityOf, copyExactly, prepareTranscriptHandoff, settledEnd, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { continuationAt, copyAbilityOf, copyExactly, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import type { ChatRunPort } from "@/features/chat/core/index";
 import { CHILD_FORK_KEEP, type AgentProvider } from "@/features/ai/core";
@@ -101,7 +101,7 @@ export async function startChildChat(
       copied = { from_chat_id: parent.id, through: continuation.through };
     } else if (continuation.kind === "transcript") {
       const prepared = await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, events, { through: continuation.through });
-      transcript = { context: prepared.context, ...(prepared.created.length ? { attachments: prepared.created } : {}), from_chat_id: parent.id };
+      transcript = transcriptHandoffData(prepared, parent.id);
     } else {
       notice = asChild
         ? `親のチャット「${parentName}」には引き継げる会話がまだないので、選択部分だけで始めました`

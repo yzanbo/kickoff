@@ -54,8 +54,8 @@ export { isCommonChatTurn, isOtherProjectWrite, moveTargetProject, projectForToo
 export { approveAiWrite, assertAiWriteAllowed } from "./tools/aiWriteApproval";
 export { workdirOf } from "./workdir";
 export { resumePointBefore } from "./sessionPoints";
-export { continuationAt, copyAbilityOf, copyExactly, keptBoundaries, settledEnd } from "./continuation";
-export { prepareTranscriptHandoff, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
+export { continuationAt, copyAbilityOf, copyExactly, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
+export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 export type { ChatStoreDeps, ChatStores } from "./stores";

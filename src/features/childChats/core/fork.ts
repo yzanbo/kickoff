@@ -1,4 +1,4 @@
-import { continuationAt, copyAbilityOf, copyExactly, keptBoundaries, prepareTranscriptHandoff, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { continuationAt, copyAbilityOf, keptBoundaries, prepareContinuation, transcriptHandoffData, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
@@ -24,8 +24,7 @@ export async function forkChat(
   if (event?.type !== "result" || event.data.status !== "completed") throw new Invalid("この時点からは分岐できません");
   const provider = providers[chat.provider];
   const continuation = continuationAt(events, { end: index + 1, can: copyAbilityOf(provider), session: chat.session_id });
-  const sessionId = continuation.kind === "fork" || continuation.kind === "copy" ? await copyExactly(provider, continuation, cwd) : null;
-  const transcript = continuation.kind === "transcript" ? await prepareTranscriptHandoff({ files: deps.files, events: store.events }, chat.id, events, { through: continuation.through }) : null;
+  const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, cwd);
 
   const forked = store.chats.create({
     project_id: chat.project_id,
@@ -43,7 +42,7 @@ export async function forkChat(
   });
   store.events.copy(chat.id, forked.id, eventId);
   for (const boundary of keptBoundaries(events, index + 1)) store.events.add(forked.id, boundary);
-  if (transcript) store.events.add(forked.id, { type: "transcript_handoff", context: transcript.context, ...(transcript.created.length ? { attachments: transcript.created } : {}) });
+  if (transcript) store.events.add(forked.id, { type: "transcript_handoff", ...transcriptHandoffData(transcript) });
   store.events.add(forked.id, { type: "notice", message: `「${chat.title}」のこの時点から分岐しました（ファイルの変更は戻していません）` });
   return store.chats.update(forked.id, { session_id: sessionId, branch: chat.branch, context_window: chat.context_window });
 }

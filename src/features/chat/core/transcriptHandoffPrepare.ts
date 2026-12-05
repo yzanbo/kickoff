@@ -1,5 +1,5 @@
 // 記録で引き継ぐ文を用意する（添付の場所を引き、長ければ全文を添付の置き場（どの AI からも読める）に置く）。文の形は transcriptHandoff.ts
-import type { ChatEvent } from "@shared/chat/chatEvent";
+import type { ChatEvent, ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { FileAttachment } from "@shared/chat/types";
 import type { ChatAttachments } from "./ports";
 import { inlineTail, segmentLines, transcriptAttachments, transcriptHeader, transcriptSegments, type TranscriptRange } from "./transcriptHandoff";
@@ -21,6 +21,13 @@ export interface TranscriptHandoff {
   /** 見つからなかった添付 */
   missing: { eventId: number; id: string; name: string }[];
 }
+
+/** 記録で引き継いだ印（transcript_handoff）の中身。全文のファイルは添付に付けて残す（fromChatId: 写して始めた子チャットの、写した元のチャット） */
+export const transcriptHandoffData = (prepared: Pick<TranscriptHandoff, "context" | "created">, fromChatId?: number): ChatEventDataOf<"transcript_handoff"> => ({
+  context: prepared.context,
+  ...(prepared.created.length ? { attachments: prepared.created } : {}),
+  ...(fromChatId !== undefined ? { from_chat_id: fromChatId } : {}),
+});
 
 /**
  * 範囲の会話の記録を、新しい会話に渡す文にする（AI を替えて続ける・作業場所を移しても続けられない AI・巻き戻し・分岐・子チャットで写せないとき）。

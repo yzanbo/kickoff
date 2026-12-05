@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
 import { createChat, followupPrompt, type StartChatInput } from "@/features/chat/core/input";
-import { prepareTranscriptHandoff } from "@/features/chat/core/transcriptHandoffPrepare";
+import { prepareTranscriptHandoff, transcriptHandoffData } from "@/features/chat/core/transcriptHandoffPrepare";
 import { holdOf, queuePaused } from "@/features/chat/core/run/machine/state";
 import { recordEvent } from "./record";
 import { Conflict } from "@/foundation/core/errors";
@@ -63,7 +63,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
       recordEvent(store, run, { type: "notice", message: `親の会話を引き継げませんでした（${reason}）。会話を引き継がずに始めます` });
       return;
     }
-    recordEvent(store, run, { type: "transcript_handoff", context: prepared.context, ...(prepared.created.length ? { attachments: prepared.created } : {}) });
+    recordEvent(store, run, { type: "transcript_handoff", ...transcriptHandoffData(prepared) });
     recordEvent(store, run, { type: "notice", message: `親の会話をそのまま写せなかったので（${reason}）、会話の記録で引き継いで始めます` });
   };
 

@@ -5,8 +5,8 @@ import type { FileRestorePlan } from "@shared/chat/fileRestore";
 import type { Chat, ChatOptionsPatch } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
-import { continuationAt, copyAbilityOf, copyExactly, keptBoundaries } from "./continuation";
-import { prepareTranscriptHandoff, type TranscriptFiles } from "./transcriptHandoffPrepare";
+import { continuationAt, copyAbilityOf, keptBoundaries, prepareContinuation } from "./continuation";
+import { transcriptHandoffData, type TranscriptFiles } from "./transcriptHandoffPrepare";
 import type { ChatAttachments, ProviderHandoffPort } from "./ports";
 import type { AgentProvider } from "@/features/ai/core";
 import type { FileSnapshots } from "./snapshots/fileSnapshots";
@@ -55,8 +55,7 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
     async ({ still, release }) => {
       // ファイルも戻す（写すのに失敗しても、戻したファイルはそのまま。会話より先に戻すのは、戻せなければ記録を消さずに断るため）
       const restored = input.restoreFiles ? await restoreFiles(deps, chat, events, index, { cwd: input.cwd, apply: input.restoreFiles }) : undefined;
-      const sessionId = continuation.kind === "fork" || continuation.kind === "copy" ? await copyExactly(provider, continuation, input.cwd) : null;
-      const transcript = continuation.kind === "transcript" ? await prepareTranscriptHandoff({ files: deps.files, events: deps.store.events }, chat.id, events, { through: continuation.through }) : null;
+      const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, input.cwd);
       try {
         // 写している間に状態が変わっていたら、記録を消さずにやめる
         still();
@@ -71,7 +70,7 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
       for (const boundary of keptBoundaries(events, index)) store.events.add(chat.id, boundary);
       // コンテキストの大きさは、次の応答まで分からない
       store.chats.update(chat.id, { session_id: sessionId, context_tokens: null });
-      if (transcript) store.events.add(chat.id, { type: "transcript_handoff", context: transcript.context, ...(transcript.created.length ? { attachments: transcript.created } : {}) });
+      if (transcript) store.events.add(chat.id, { type: "transcript_handoff", ...transcriptHandoffData(transcript) });
       const notice = store.events.add(chat.id, {
         type: "notice",
         message: restored

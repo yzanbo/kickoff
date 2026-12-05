@@ -6,6 +6,7 @@ import { providerFeatureMissing } from "@shared/ai/types";
 import type { AgentProvider } from "@/features/ai/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import { forkFrom, resumePointAt } from "./sessionPoints";
+import { prepareTranscriptHandoff, type TranscriptHandoff, type TranscriptSources } from "./transcriptHandoffPrepare";
 
 /** 時点までの会話を新しい会話に引き継ぐ手段 */
 export type Continuation =
@@ -82,4 +83,20 @@ export async function copyExactly(provider: AgentProvider, c: Extract<Continuati
   if (c.kind === "fork") return forkFrom(provider, c.point, cwd, opts);
   if (!provider.copySession) throw new Invalid(providerFeatureMissing(provider.label, "fork"));
   return provider.copySession(c.session_id, cwd).catch(asInvalid);
+}
+
+/**
+ * 決めた手段で、時点までの会話を新しい会話に引き継ぐ用意をする（巻き戻し・分岐）。fork・copy は写した新しいセッションの ID、
+ * transcript は記録で引き継ぐ文（chatId のチャットの記録から作る）、fresh はどちらも null。写すのに失敗したら 400
+ */
+export async function prepareContinuation(
+  deps: { provider: AgentProvider; sources: TranscriptSources },
+  chatId: number,
+  events: readonly ChatEvent[],
+  c: Continuation,
+  cwd: string,
+): Promise<{ sessionId: string | null; transcript: TranscriptHandoff | null }> {
+  const sessionId = c.kind === "fork" || c.kind === "copy" ? await copyExactly(deps.provider, c, cwd) : null;
+  const transcript = c.kind === "transcript" ? await prepareTranscriptHandoff(deps.sources, chatId, events, { through: c.through }) : null;
+  return { sessionId, transcript };
 }
