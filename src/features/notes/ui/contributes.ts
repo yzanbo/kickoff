@@ -27,6 +27,7 @@ import { allNotesView } from "./allNotes/allNotesView";
 import { trashKinds } from "@/features/trash/ui";
 import { aiHiddenNoteTrashKind } from "./trashKind";
 import { hiddenFilesCommand } from "./tree/hiddenFiles";
+import { newNoteCommand } from "./newNote";
 import { notesKeys } from "./keys";
 
 export const contributes = [
@@ -63,6 +64,8 @@ export const contributes = [
   ...allViewContributions(allNotesView),
   // ⌘⇧. で一覧の隠しファイルを表示 / 隠す
   hiddenFilesCommand,
+  // 新しいノート（既定のキーはなし）
+  newNoteCommand,
   // その場所だけで効くキー（表のセル・Excel の表・題名の欄・選んだ行・整理の頼みの欄）
   ...keyItems(notesKeys),
   // アプリの根に置く物

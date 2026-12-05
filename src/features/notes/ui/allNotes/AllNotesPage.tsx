@@ -60,6 +60,8 @@ export function AllNotesPage() {
             active={t.activeSection === sectionKey(s.projectId, s.area)}
             onActivate={() => t.setActiveSection(sectionKey(s.projectId, s.area))}
             onCreated={t.onCreated}
+            newNoteRequest={t.newNoteSection === sectionKey(s.projectId, s.area)}
+            onNewNoteRequestTaken={() => t.setNewNoteRequest(false)}
             moveTargets={allNotesMoveTargets(sections, s)}
             emptyHint={s.area === "ai_hidden" ? AI_HIDDEN_NOTES_EMPTY_HINT : s.common ? COMMON_NOTES_EMPTY_HINT : "まだノートはありません。見出しの ＋ から作れます。"}
             showTrash={s.common}

@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { allNotesFoldKey, allNotesMoveTargets, allNotesSections, type AllNotesSection } from "./allNotesModel";
+import { allNotesFoldKey, allNotesMoveTargets, allNotesSections, newNoteSectionKey, type AllNotesSection } from "./allNotesModel";
 
 const projects = [
   { id: 3, name: "アプリ" },
@@ -68,4 +68,19 @@ test("allNotesFoldKey: 共通のノートは 1 つのキー、プロジェクト
   assert.equal(allNotesFoldKey(9, true, "notes"), "common");
   assert.equal(allNotesFoldKey(3, false, "notes"), "p3");
   assert.equal(allNotesFoldKey(3, false, "ai_hidden"), "hp3");
+});
+
+test("newNoteSectionKey: 選んでいる欄 → 表示中のノートの欄 → いちばん上のふつうのノートの欄（AI に見せないノートの欄は飛ばす）", () => {
+  const sections = allNotesSections(common, projects, true);
+  assert.equal(newNoteSectionKey(sections, "1:ai_hidden", { projectId: 3, area: "notes" }), "1:ai_hidden");
+  assert.equal(newNoteSectionKey(sections, null, { projectId: 3, area: "notes" }), "3:notes");
+  assert.equal(newNoteSectionKey(sections, null, null), "9:notes");
+  // 共通のノートを使えなければ、いちばん上のプロジェクト
+  assert.equal(newNoteSectionKey(allNotesSections(null, projects, true), null, null), "3:notes");
+});
+
+test("newNoteSectionKey: 並んでいない欄（消えたプロジェクト・使えなくなった置き場）は選ばず、欄がなければ null", () => {
+  const sections = allNotesSections(common, projects, false);
+  assert.equal(newNoteSectionKey(sections, "7:notes", { projectId: 3, area: "ai_hidden" }), "9:notes");
+  assert.equal(newNoteSectionKey([], "3:notes", { projectId: 3, area: "notes" }), null);
 });

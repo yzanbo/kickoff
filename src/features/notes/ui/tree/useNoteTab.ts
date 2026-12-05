@@ -1,5 +1,7 @@
-// ノートの画面の状態と操作（欄を並べる一覧・右のタブの欄・ツールパネルへの頼み・最後に表示したノート。欄の中は useNoteSection。描くのは NoteTab）
+// ノートの画面の状態と操作（欄を並べる一覧・右のタブの欄・ツールパネルへの頼み・新しいノートの頼み・最後に表示したノート。欄の中は useNoteSection。描くのは NoteTab）
 import { useEffect, useEffectEvent, useState } from "react";
+import { useCommandHandler } from "@/foundation/ui/commands";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { storage } from "@/features/notes/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { invalidateNoteList, noteListStore, useNoteList } from "@/features/notes/ui/store";
@@ -15,6 +17,7 @@ import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { usePruneNoteChatStartDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 import { revealNoteFolders } from "./useNoteFolders";
 import { sectionKey } from "./noteMoveModel";
+import { shownNoteViews } from "@/features/notes/ui/newNote";
 
 /** ノートの画面に渡すもの */
 export interface NoteTabProps {
@@ -23,12 +26,14 @@ export interface NoteTabProps {
   openNote?: { projectId: number; area: NoteArea; path: string; line?: number };
   /** 右のタブの欄を覚える範囲（ツールパネル・画面だけの別ウィンドウ。なければプロジェクト） */
   scope?: PanelScope;
-  /** openNote を開いたとき（ツールパネルの頼みを片付ける） */
-  onOpenedNote?: () => void;
+  /** ツールパネルで、新しいノートを作るよう頼まれた（キーの notes.newNote。選んでいる欄に作る） */
+  newNote?: boolean;
+  /** openNote を開いた・newNote を受け取ったとき（ツールパネルの頼みを片付ける） */
+  takeRequest?: () => void;
 }
 
 /** ノートのタブの状態と操作（NoteTab が描く） */
-export function useNoteTab({ projectId, openNote, scope, onOpenedNote }: NoteTabProps) {
+export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }: NoteTabProps) {
   const list = useNoteList(projectId);
   // Kickoff の外で動かした・消したノートの、ノートのチャットの最初の指示の書きかけを片付ける
   usePruneNoteChatStartDrafts(projectId, list.data);
@@ -48,6 +53,10 @@ export function useNoteTab({ projectId, openNote, scope, onOpenedNote }: NoteTab
   const [activeSection, setActiveSection] = useState(sectionKey(projectId, "notes"));
   // 空の画面の「新しいノート」で作ったノート（プロジェクトの欄が受け取って名前を変え始める）
   const [renameRequest, setRenameRequest] = useState<string | null>(null);
+  // キーの「新しいノート」（notes.newNote）の頼み。選んでいる欄（いま出ていなければ、このプロジェクトの欄）が受け取って作る
+  const [newNoteRequest, setNewNoteRequest] = useState(false);
+  const shownSections = [sectionKey(projectId, "notes"), ...(hidden.state === "ready" ? [sectionKey(projectId, "ai_hidden")] : []), ...(common.state === "ready" ? [sectionKey(common.projectId, "notes")] : [])];
+  const newNoteSection = !newNoteRequest ? null : shownSections.includes(activeSection) ? activeSection : sectionKey(projectId, "notes");
 
   /** ノートを右のタブの欄に開く（どの欄のノートも同じ欄に。タブは開いたノートのプロジェクトと置き場を持つ） */
   const open = (id: number, area: NoteArea, path: string, newTab: boolean) => openNoteInPanel(id, area, path, newTab, panelKeyOf);
@@ -80,11 +89,20 @@ export function useNoteTab({ projectId, openNote, scope, onOpenedNote }: NoteTab
     void open(note.projectId, note.area, note.path, true);
     revealNoteFolders(note.projectId, note.area, note.path);
     invalidateNoteList(note.projectId, note.area);
-    onOpenedNote?.();
+    takeRequest?.();
   });
   useEffect(() => {
     if (openNote) openRequested(openNote);
   }, [openNote]);
+  // 新しいノートの頼み: メインのウィンドウはツールパネルへの頼み（newNote）で、別ウィンドウ（ツールパネル・この画面だけのウィンドウ）はそのウィンドウのキーで受ける
+  const takeNewNote = useEffectEvent(() => {
+    setNewNoteRequest(true);
+    takeRequest?.();
+  });
+  useEffect(() => {
+    if (newNote) takeNewNote();
+  }, [newNote]);
+  useCommandHandler(shownNoteViews, () => setNewNoteRequest(true), isPopoutWindow());
 
   // 欄でノート・フォルダを作ったら、探している文を消して一覧を出す（作った行を見せる）
   const onCreated = () => {
@@ -111,5 +129,5 @@ export function useNoteTab({ projectId, openNote, scope, onOpenedNote }: NoteTab
     }
   };
   const hasTree = Boolean(list.data?.entries.length);
-  return { activeSection, common, emptyActions, hidden, hasTree, list, onCreated, open, panel, query, refresh, renameRequest, reveal, setActiveSection, setQuery, setRenameRequest, shownPathIn };
+  return { activeSection, common, emptyActions, hidden, hasTree, list, newNoteSection, onCreated, open, panel, query, refresh, renameRequest, reveal, setActiveSection, setNewNoteRequest, setQuery, setRenameRequest, shownPathIn };
 }

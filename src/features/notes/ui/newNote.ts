@@ -1,0 +1,22 @@
+// 新しいノート（キーの登録の一覧の項目。既定のキーはなく、⌘K には出さない）。欄の見出しの「新しいノート」と同じく、選んでいる欄の、選んでいる行のフォルダ
+// （なければ欄の根）に Markdown のノートを作り、右に開いて名前を変え始める（作るのは欄 = useNoteSection の newNoteRequest）。
+// 作る画面: 全ノートの画面ならその中、別ウィンドウはそのウィンドウのノートの画面（なければ何もしない）、ほかは見ているプロジェクトのツールパネルのノート（開いてから頼む）
+import { commandHandler, commands } from "@/foundation/ui/commands";
+import { openNoProjectsGuide, openToolView, projectInView } from "@/features/projects/ui";
+
+/** いま出ているノートの画面が受ける（全ノートの画面と、別ウィンドウの中のノートの画面。メインのウィンドウのツールパネルは openToolView の頼みで受ける） */
+export const shownNoteViews = commandHandler();
+
+export const newNoteCommand = commands.item({
+  id: "notes.newNote",
+  title: "新しいノート",
+  windows: "both",
+  run: ({ window, projectId }) => {
+    if (shownNoteViews.run()) return;
+    // 別ウィンドウにノートの画面が出ていなければ何もしない（メインのウィンドウの後ろで作っても見えないため）
+    if (window === "popout") return false;
+    const target = projectInView(projectId);
+    if (target === undefined) return openNoProjectsGuide();
+    openToolView(target, "notes", { kind: "newNote" });
+  },
+});

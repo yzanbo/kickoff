@@ -49,7 +49,9 @@ export interface ProjectViewContext {
   openNote?: { projectId: number; area: string; path: string; line?: number };
   /** ツールパネルの履歴で選ぶよう頼まれたコミット（1 回だけ） */
   openCommit?: CommitTarget;
-  /** 頼まれたファイル・ノートを開いたら呼ぶ（ツールパネルの頼みを片付ける） */
+  /** ツールパネルのノートの画面で、新しいノートを作るよう頼まれた（1 回だけ） */
+  newNote?: boolean;
+  /** 頼まれたファイル・ノートを開いた・新しいノートの頼みを受け取ったら呼ぶ（ツールパネルの頼みを片付ける） */
   takeRequest?(): void;
   /** チャットの右の欄のとき、どのチャットの右の欄か */
   chatId?: number;

@@ -1,7 +1,7 @@
-// 全ノートの画面の計算（欄の並び・「〜へ移す」の行き先・欄の開閉の覚え方。純粋）
+// 全ノートの画面の計算（欄の並び・「〜へ移す」の行き先・欄の開閉の覚え方・新しいノートを作る欄。純粋）
 import { NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { NoteMoveTarget } from "@/features/notes/ui/tree/NoteListMenu";
-import { canTransferNotes } from "@/features/notes/ui/tree/noteMoveModel";
+import { canTransferNotes, sectionKey, type NoteSectionRef } from "@/features/notes/ui/tree/noteMoveModel";
 import { projectFoldKey } from "@/features/projects/ui";
 
 /** 全ノートの画面の欄の開閉を覚える場所（ノートのタブ・ツールパネルの "notes" とは別に覚える。欄の数も初めの開き方も違うため） */
@@ -50,4 +50,15 @@ export function allNotesMoveTargets(sections: readonly AllNotesSection[], from: 
   return sections
     .filter((s) => (s.projectId !== from.projectId || s.area !== from.area) && canTransferNotes(from, s))
     .map((s) => ({ projectId: s.projectId, area: s.area, name: s.title, label: moveLabel(s) }));
+}
+
+/**
+ * キーの「新しいノート」（notes.newNote）を作る欄のキー（sectionKey）: 選んでいる欄、なければ右で表示中のノートの欄（その欄でノートの行を選んでいるのと同じ）、
+ * なければいちばん上のふつうのノートの欄（共通のノートを使えれば共通）。並んでいない欄は選ばない（ふつうのノートの欄が 1 つもなければ null）
+ */
+export function newNoteSectionKey(sections: readonly AllNotesSection[], active: string | null, shown: NoteSectionRef | null): string | null {
+  const keys = new Set(sections.map((s) => sectionKey(s.projectId, s.area)));
+  const first = sections.find((s) => s.area === "notes");
+  const candidates = [active, shown && sectionKey(shown.projectId, shown.area), first && sectionKey(first.projectId, first.area)];
+  return candidates.find((k): k is string => typeof k === "string" && keys.has(k)) ?? null;
 }

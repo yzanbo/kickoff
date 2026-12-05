@@ -88,6 +88,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "chatPanel.findInSide",
   ],
   notes: [
+    "notes.newNote",
     "notes.toggleHiddenFiles",
     "notes.titleSave",
     ...dirs("notes", ["intoTableBelow", "intoTableAbove", "tableNextCell", "tablePreviousCell", "tableCellBelow", "tableLineBreak", "tableLeave"]),

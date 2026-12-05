@@ -44,6 +44,8 @@ export function NoteTab(props: NoteTabProps) {
     active: t.activeSection === sectionKey(id, area),
     onActivate: () => t.setActiveSection(sectionKey(id, area)),
     onCreated: t.onCreated,
+    newNoteRequest: t.newNoteSection === sectionKey(id, area),
+    onNewNoteRequestTaken: () => t.setNewNoteRequest(false),
   });
   // このプロジェクトの AI に見せないノートの欄（共通の画面なら共通の分。使えなければ理由の文だけ、分かるまでは出さない）。同じプロジェクトのふつうのノートとの間で動かせる
   const hiddenFold: NoteSectionFold = { place: "notes", key: `h${projectId}`, defaultOpen: false };
