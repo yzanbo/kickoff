@@ -39,8 +39,12 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
   const errorId = useId();
   const commitKey = useCommandKeys(fieldKeys.commit);
   const cancelKey = useCommandKeys(fieldKeys.cancel);
+  // 開く前にピントのあった所（木・タブ・ボタンなど）。閉じたらそこへ戻す
+  const opener = useRef<Element | null>(null);
 
   useEffect(() => {
+    // 開発の StrictMode で付け直したときは、ピントがもうこの欄にあるので、初めに覚えた所を残す
+    if (document.activeElement !== ref.current) opener.current = document.activeElement;
     ref.current?.focus();
     const input = ref.current;
     if (input && selectFrom > 0) {
@@ -48,6 +52,13 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
       // 狭い欄でも頭（残す日付など）から見せる（選んだ範囲の終わりまでスクロールして、頭が隠れるため）
       input.scrollLeft = 0;
     } else input?.select();
+    return () => {
+      // 欄と一緒にピントが消えたら（決めるキー・やめるキー・✓ ✕ で閉じた）、開く前の所へ戻す（木なら続けて ↑↓ で動けるように）。
+      // ほかを押して閉じたときは、押した所のピントを奪わない
+      const back = opener.current;
+      const lost = document.activeElement === null || document.activeElement === document.body;
+      if (lost && back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
+    };
   }, []);
 
   const finish = (submit: boolean) => {
