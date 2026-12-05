@@ -172,8 +172,7 @@ test("子チャット: 丸ごとしか写せない AI は、親が作業して�
   const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
   const { api, provider, project } = ctx;
   const parentId = await finishedChat(ctx, "親の最初の質問");
-  const copied: [string, string][] = [];
-  Object.assign(provider, { fork: undefined, copySession: async (sessionId: string, cwd: string) => (copied.push([sessionId, cwd]), `copy-${copied.length}`) });
+  const copied = provider.copyWholeOnly();
   const idleChild = (await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "", inherit: true } })).body;
   assert.equal(idleChild.session_id, "copy-1");
   assert.deepEqual(copied, [["s1", project.repo_path]]);

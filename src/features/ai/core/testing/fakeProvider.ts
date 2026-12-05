@@ -184,6 +184,12 @@ export class FakeProvider extends FakeProviderBase {
       return sessionIds.length;
     },
   };
+  /** 丸ごとしか写せない AI にする（fork を外して copySession を持たせる。写した会話は copy-<n>）。返す配列に、写した会話と作業フォルダがたまる */
+  copyWholeOnly(): [string, string][] {
+    const copied: [string, string][] = [];
+    Object.assign(this, { fork: undefined, copySession: async (sessionId: string, cwd: string) => (copied.push([sessionId, cwd]), `copy-${copied.length}`) });
+    return copied;
+  }
   /** 次からの分岐を、返した関数を呼ぶまで返さない */
   holdFork(): () => void {
     let release = () => {};

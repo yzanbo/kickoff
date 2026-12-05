@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
+import { sendAndWait } from "./testing";
 
 test("AI の切り替えより前の時点への巻き戻し・分岐は記録で引き継ぐ（区切りは写しを置き直す）", async () => {
-  const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
-  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "前の発言" } })).body.id;
-  await until(() => !runner.isBusy(chatId));
+  const ctx = setup({ features: ["chat", "childChats"] });
+  const { api, project, store, runner, provider } = ctx;
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "前の発言" });
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2" } });
   await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
   const [, secondUser] = store.events.list(chatId).filter((e) => e.type === "user");
@@ -45,9 +46,9 @@ test("AI の切り替えより前の時点への巻き戻し・分岐は記録�
 });
 
 test("分岐の API: 作業の終わりの時点までの会話を新しいチャットに写す（元のチャットは変えない）", async () => {
-  const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
-  const chatId = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => store.chats.get(chatId)?.status === "completed");
+  const ctx = setup({ features: ["chat", "childChats"] });
+  const { api, project, store, runner, provider } = ctx;
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2" } });
   await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
   const events = store.events.list(chatId);
@@ -79,9 +80,9 @@ test("分岐の API: 作業の終わりの時点までの会話を新しいチ�
 });
 
 test("巻き戻し・分岐は、止めた作業の終わりを起点にしない（その時点のメッセージはセッションに残らないことがある）", async () => {
-  const { api, project, store, provider } = setup({ features: ["chat", "childChats"] });
-  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => store.chats.get(chatId)?.status === "completed");
+  const ctx = setup({ features: ["chat", "childChats"] });
+  const { api, project, store, provider } = ctx;
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
   const completed = store.events.list(chatId).find((e) => e.type === "result")!;
   // 以前の記録の形: 止めた作業の終わりにも message_id が付いている
   store.events.add(chatId, { type: "user", text: "2" , message_uuid: "u1" });
@@ -94,10 +95,10 @@ test("巻き戻し・分岐は、止めた作業の終わりを起点にしな�
 });
 
 test("巻き戻しの API: 自分の発言の手前まで戻し、書き直した文で送り直す（添付は引き継ぐ）", async () => {
-  const { call, api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
+  const ctx = setup({ features: ["chat", "childChats"] });
+  const { call, api, project, store, runner, provider } = ctx;
   const attachment = { kind: "file", id: randomUUID(), name: "a.txt", mime: "text/plain", size: 1 };
-  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => store.chats.get(chatId)?.status === "completed");
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
   await call("POST", `/api/chats/${chatId}/messages`, { text: "2", attachments: [attachment] });
   await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
   const before = store.events.list(chatId);
@@ -148,8 +149,7 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
   const user = events.find((e) => e.type === "user")!;
   const notMine = await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: result.id, text: "x" } });
   assert.deepEqual(notMine, { status: 400, body: { error: "自分の発言のところからだけ巻き戻せます" } });
-  const otherId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "別" } })).body.id;
-  await until(() => !runner.isBusy(otherId));
+  const otherId = await sendAndWait(ctx, { projectId: project.id, text: "別" });
   const otherUser = store.events.list(otherId).find((e) => e.type === "user")!;
   assert.equal((await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: otherUser.id, text: "x" } })).status, 400);
   assert.equal((await call("POST", `/api/chats/${chatId}/rewind`, { text: "x" })).status, 400);
@@ -172,9 +172,9 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
 });
 
 test("巻き戻すと、消した記録の頭（巻き戻した発言の ID）を SSE の chat_events_deleted で 1 回だけ知らせる", async () => {
-  const { api, project, store, runner, provider, bus } = setup({ features: ["chat", "childChats"] });
-  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => store.chats.get(chatId)?.status === "completed");
+  const ctx = setup({ features: ["chat", "childChats"] });
+  const { api, project, store, runner, provider, bus } = ctx;
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2" } });
   await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
   const secondUser = store.events.list(chatId).filter((e) => e.type === "user")[1];
@@ -186,14 +186,13 @@ test("巻き戻すと、消した記録の頭（巻き戻した発言の ID）�
 });
 
 test("巻き戻し・分岐: 写せない AI は記録で引き継ぎ、丸ごとしか写せない AI は会話の最後の時点だけ丸ごと写す", async () => {
-  const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
-  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => !runner.isBusy(chatId));
+  const ctx = setup({ features: ["chat", "childChats"] });
+  const { api, project, store, runner, provider } = ctx;
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "1" });
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2" } });
   await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
   const [firstResult, secondResult] = store.events.list(chatId).filter((e) => e.type === "result");
-  const copied: [string, string][] = [];
-  Object.assign(provider, { fork: undefined, copySession: async (sessionId: string, cwd: string) => (copied.push([sessionId, cwd]), `copy-${copied.length}`) });
+  const copied = provider.copyWholeOnly();
   // 最後の時点からの分岐は丸ごと写す。途中の時点は記録で
   const last = await api("POST /api/chats/:chatId/fork", { params: { chatId: chatId }, body: { event_id: secondResult.id } });
   assert.equal(last.body.session_id, "copy-1");
