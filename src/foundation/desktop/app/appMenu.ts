@@ -1,12 +1,15 @@
-import { app, BrowserWindow, Menu, webContents, type MenuItemConstructorOptions } from "electron";
-import { DEVTOOLS_MENU_ID, type AppMenuItemSpec } from "@shared/foundation/ipc";
+import { app, BrowserWindow, Menu, webContents, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { DEVTOOLS_MENU_ID, type AppMenuItemSpec, type AppMenuPassKey } from "@shared/foundation/ipc";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { appMenuTemplate, sameMenuItems } from "./appMenuTemplate";
+import { firstKeyOf, type FirstKey } from "./firstKeys";
 
 /**
  * アプリのメニュー（並びは appMenuTemplate.ts）。画面の操作の項目（タブを閉じるなど）は画面が setItems で名前といまのキーを渡し、
  * 選ばれた・キーが届いたらピントのあるウィンドウの画面に onRun で知らせる。画面が先にキーを受けるので、メニューに届くのは画面・ページが使わなかったキーだけ
- * （Kickoff のブラウザのページの中で押した ⌘R・⌘W など。ページにピントがあると、画面の keydown には届かない）
+ * （Kickoff のブラウザのページの中で押した ⌘R・⌘W など。ページにピントがあると、画面の keydown には届かない）。
+ * 入れ子の文書（ブラウザのページ・図など）が使わなかったキーは、画面が渡した戻すキーの隠した項目で受けて onPassedKey で返す。
+ * タブ・ウィンドウを閉じる・終了のキーは、入れ子の文書にピントがあるときは文書より先に受ける（watchFirstKeys）
  */
 
 interface MenuBase {
@@ -19,6 +22,8 @@ interface MenuBase {
 let base: MenuBase | null = null;
 /** 画面が渡した、画面の操作の項目（届くまでは空） */
 let items: AppMenuItemSpec[] = [];
+/** 画面が渡した、入れ子の文書から戻すキー（届くまでは空） */
+let passKeys: AppMenuPassKey[] = [];
 
 function build() {
   if (!base) return;
@@ -27,7 +32,16 @@ function build() {
     const win = BrowserWindow.getFocusedWindow();
     if (win) fn(win);
   };
-  const template = appMenuTemplate({ appName: app.name, appItems, helpItems, items, run: (id) => focused((win) => runItem(win, id))(), reload: focused(reload) });
+  const template = appMenuTemplate({
+    appName: app.name,
+    appItems,
+    helpItems,
+    items,
+    passKeys,
+    run: (id) => focused((win) => runItem(win, id))(),
+    pass: (combo) => focused((win) => sendEvent(win.webContents, "appMenu", "onPassedKey", combo))(),
+    reload: focused(reload),
+  });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
@@ -43,17 +57,50 @@ function pageFocusedIn(win: BrowserWindow): boolean {
   return focused !== null && focused.getType() === "webview" && focused.hostWebContents === win.webContents;
 }
 
-/** アプリのメニューを置く（起動のとき 1 回。画面の操作の項目は、画面から届くたびに置き直す） */
+/** 入れ子の文書（Kickoff のブラウザのページ・ウィンドウの中の iframe）にピントがあるか */
+function nestedFocus(contents: WebContents): boolean {
+  if (contents.getType() === "webview") return true;
+  return contents.getType() === "window" && (contents.focusedFrame?.parent ?? null) !== null;
+}
+
+/** 先に受けたキーを走らせる（メニューの項目と同じ動き） */
+function runFirst(win: BrowserWindow, first: FirstKey) {
+  if (first === "closeWindow") win.close();
+  else if (first === "quit") app.quit();
+  else runItem(win, first.item);
+}
+
+/**
+ * タブ・ウィンドウを閉じる・終了のキーを、入れ子の文書にピントがあるときは文書より先に受ける（ページに取られると閉じられなくなるため。
+ * ページが使わなかったキーは、ふだんどおりメニューに届く）。押し続けの繰り返しは止めるだけ（終了を呼び直さない・タブを続けて閉じない）
+ */
+function watchFirstKeys() {
+  app.on("web-contents-created", (_e, contents) => {
+    contents.on("before-input-event", (event, input) => {
+      if (input.type !== "keyDown" || input.isComposing) return;
+      const first = firstKeyOf(input, items);
+      if (!first || !nestedFocus(contents)) return;
+      event.preventDefault();
+      const host = contents.getType() === "webview" ? contents.hostWebContents : contents;
+      const win = host ? BrowserWindow.fromWebContents(host) : null;
+      if (win && !input.isAutoRepeat) runFirst(win, first);
+    });
+  });
+}
+
+/** アプリのメニューを置く（起動のとき、ウィンドウを作る前に 1 回。画面の操作の項目は、画面から届くたびに置き直す） */
 export function setAppMenu(menu: MenuBase) {
+  if (!base) watchFirstKeys();
   base = menu;
   build();
 }
 
-/** IPC の appMenu（画面の操作の項目を受ける） */
+/** IPC の appMenu（画面の操作の項目と戻すキーを受ける） */
 export const appMenuHandlers: IpcHandlers["appMenu"] = {
-  setItems: (_e, next) => {
-    if (sameMenuItems(items, next)) return;
-    items = next;
+  setItems: (_e, nextItems, nextPassKeys) => {
+    if (sameMenuItems(items, nextItems) && sameMenuItems(passKeys, nextPassKeys)) return;
+    items = nextItems;
+    passKeys = nextPassKeys;
     build();
   },
 };

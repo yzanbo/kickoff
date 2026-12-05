@@ -20,7 +20,8 @@ export const contributes = [
     windows: "both",
     run: () => closeFocusedTabOrWindow(),
   }),
-  appMenuItems.item({ id: "panel.closeTab", place: "file", order: 10 }),
+  // ブラウザのページ・図などにピントがあっても、ページより先に受ける（ページに取られるとタブを閉じられなくなるため）
+  appMenuItems.item({ id: "panel.closeTab", place: "file", order: 10, first: true }),
   // ⇧⌘] / ⇧⌘[ は出る文字（} / {）で書く。キーの位置（code:BracketRight）では、JIS 配列で ] でなく [ のキーになるため
   commands.item({ id: "panel.nextTab", title: "次のタブ", keys: "mod+}", windows: "both", run: () => showNeighborTab(1) }),
   commands.item({ id: "panel.previousTab", title: "前のタブ", keys: "mod+{", windows: "both", run: () => showNeighborTab(-1) }),

@@ -3,10 +3,8 @@
 import { event, invoke, send, type BrowserExtensionInfo, type BrowserHandOffCapture, type DevtoolsBounds, type IpcTable, type KnownExtensionKey } from "@shared/foundation/ipc";
 
 export const BROWSER_IPC = {
-  /** 埋め込みブラウザ（<webview>）のページ内検索・右クリックの操作 */
+  /** 埋め込みブラウザ（<webview>）の右クリックの操作 */
   browser: {
-    /** ページの中で ⌘F が押された（その WebContents の ID） */
-    onFindRequested: event<[webContentsId: number]>(),
     /** 右クリックした場所の画像をコピーする。座標は webview が知らせた値 */
     copyImageAt: invoke<[webContentsId: number, x: number, y: number]>(),
   },

@@ -1,5 +1,5 @@
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
-import { isComposing } from "@/foundation/ui/lib/keys";
+import { isComposing, mayBeShortcut } from "@/foundation/ui/lib/keys";
 import { commandContext, commands, readKeyOverrides, runCommandKey, type CommandContext } from "./commands";
 import { keyPlacesAt, partKeyTurn } from "./keyPlaces";
 
@@ -7,9 +7,6 @@ import { keyPlacesAt, partKeyTurn } from "./keyPlaces";
 export const keyCaptureProps = { "data-key-capture": "" } as const;
 
 const inKeyCapture = (e: KeyboardEvent): boolean => e.target instanceof Element && e.target.closest("[data-key-capture]") !== null;
-
-/** どこでも効くキーは ⌘・⌃・⌥ か F のキー（それ以外のキーは部品の中で振り分けない。文字を打つたびに一覧を引かない） */
-const mayBeCommandKey = (e: KeyboardEvent): boolean => e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key);
 
 /** キーを自分で受ける部品の中で、捕捉の段階で振り分けを決めたキー（ふだんの段階では、どこでも効くキーを走らせない） */
 const settledInPart = new WeakSet<KeyboardEvent>();
@@ -40,7 +37,7 @@ export function useCommandShortcuts(window: "main" | "popout"): void {
 
 /** 部品の中のキーを、部品より先に、どこでも効くキーとして走らせる（走らせたら true。その場所のキー・部品だけのキー・変換中は部品に任せる） */
 function runBeforePart(e: KeyboardEvent, ctx: CommandContext): boolean {
-  const places = mayBeCommandKey(e) ? keyPlacesAt(e) : null;
+  const places = mayBeShortcut(e) ? keyPlacesAt(e) : null;
   if (!places) return false;
   const turn = partKeyTurn(e, places, commands.items(), readKeyOverrides());
   // 変換中のキーは、いままでどおり部品のあと（ふだんの段階）で見る

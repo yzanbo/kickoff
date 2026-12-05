@@ -67,3 +67,25 @@ export const isModifierKey = (e: Pick<KeyInput, "key">): boolean => MODIFIER_KEY
 export function isFocusRingKey(e: KeyInput): boolean {
   return !isModifierKey(e) && !e.metaKey && !e.ctrlKey && !e.altKey;
 }
+
+/** ショートカットになりうるキーか（⌘・⌃・⌥ か F のキー。ほかは文字の入力と欄の中の動きなので、一覧を引かない・入れ子の文書から渡し直さない） */
+export const mayBeShortcut = (e: KeyInput): boolean => e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key);
+
+/**
+ * 中で押したキーを自分で redispatchKey で渡し直す iframe に付ける印（HtmlFrame）。印のない入れ子の文書のキーは、文書が使わなければ
+ * アプリのメニューから戻ってくる（shell/appMenu.ts）。印のある枠から戻ってきたのは、画面が使わなかったキー
+ */
+export const keyForwardingFrameProps = { "data-forwards-keys": "" } as const;
+
+/** 自分でキーを渡し直す枠か（keyForwardingFrameProps の印） */
+export const forwardsKeys = (el: Element): boolean => el.hasAttribute("data-forwards-keys");
+
+/**
+ * 入れ子の文書（iframe・webview）の中で押したキーを、その要素で押したキーとして画面に渡し直す（中で押したキーは、外の文書の keydown に届かない）。
+ * 外の受け手（どこでも効くキー・その要素を置いた場所のキー）が使ったら（preventDefault）true
+ */
+export function redispatchKey(el: Element, key: KeyInput & { repeat?: boolean }): boolean {
+  const { metaKey, ctrlKey, altKey, shiftKey } = key;
+  const event = new KeyboardEvent("keydown", { key: key.key, code: key.code ?? "", metaKey, ctrlKey, altKey, shiftKey, repeat: key.repeat ?? false, bubbles: true, cancelable: true, composed: true });
+  return !el.dispatchEvent(event);
+}

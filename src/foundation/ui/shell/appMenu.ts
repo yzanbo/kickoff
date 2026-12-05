@@ -1,10 +1,26 @@
 // アプリのメニュー（Mac のメニューバー）の、画面の操作を呼ぶ項目。機能が contributes.ts で appMenuItems に出し、殻（AppShell）が startAppMenu で
 // 名前（キーの登録の一覧の項目の名前）といまのキーをメインに渡し（キーを変えたら渡し直す）、メインから onRun が届いたら走らせる。
 // 画面が先にキーを受けるので、メニューのキーが効くのは画面・ページが使わなかったときだけ（Kickoff のブラウザのページの中で押した ⌘R など）。
-// 開発者ツール（DEVTOOLS_MENU_ID）はメインが自分で開き、ブラウザのページにピントがあるときだけここに届く（foundation/desktop/app/appMenu.ts）
-import type { AppMenuItemSpec, AppMenuPlace } from "@shared/foundation/ipc";
-import { commands, currentKeysOf, menuAcceleratorOf, readKeyOverrides, runCommand, subscribeKeyOverrides, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+// 開発者ツール（DEVTOOLS_MENU_ID）はメインが自分で開き、ブラウザのページにピントがあるときだけここに届く（foundation/desktop/app/appMenu.ts）。
+// 入れ子の文書（ブラウザのページ・図・Word などの表示・PDF）で押したキーは画面の keydown に届かないので、文書が使わなかったキーを
+// メニューの隠した項目で受けて戻してもらい（appMenuPassKeys）、その文書の要素で押したキーとして渡し直す（receivePassedKey）
+import type { AppMenuItemSpec, AppMenuPassKey, AppMenuPlace } from "@shared/foundation/ipc";
+import {
+  commands,
+  currentKeysOf,
+  defaultKeysOf,
+  isChangeable,
+  keyInputOf,
+  menuAcceleratorOf,
+  readKeyOverrides,
+  runCommand,
+  subscribeKeyOverrides,
+  type KeyEntry,
+  type KeyOverrides,
+} from "@/foundation/ui/commands";
+import { forwardsKeys, redispatchKey } from "@/foundation/ui/lib/keys";
 import { definePoint } from "@/foundation/ui/points";
+import { appMenuKeys } from "./appMenuKeys";
 
 export interface AppMenuItem {
   /** キーの登録の一覧の id（メニューの名前といまのキーは、その項目から読む） */
@@ -15,6 +31,8 @@ export interface AppMenuItem {
   order: number;
   /** メニューから走らせる（その場所だけで効くキーの項目のように、殻が走らせない項目。省けばコマンドの run） */
   run?(): void;
+  /** 入れ子の文書にピントがあっても、文書より先に受ける（タブを閉じる。文書に取られると閉じられなくなるため） */
+  first?: true;
 }
 
 /** アプリのメニューの画面の操作（key は id、order で並べる） */
@@ -22,12 +40,32 @@ export const appMenuItems = definePoint<AppMenuItem>("appMenuItems", { key: (i) 
 
 /** メインに渡す項目（名前といまのキーのメニューの書き方。一覧にない id は渡さない。メニューで受けられないキーは省く） */
 export function appMenuSpecs(items: readonly AppMenuItem[], entries: readonly KeyEntry[], overrides: KeyOverrides): AppMenuItemSpec[] {
-  return items.flatMap(({ id, place }) => {
+  return items.flatMap(({ id, place, first }) => {
     const entry = entries.find((e) => e.id === id);
     if (!entry) return [];
     const accelerators = currentKeysOf(entry, overrides).flatMap((combo) => menuAcceleratorOf(combo) ?? []);
-    return [{ id, place, label: entry.title, accelerators: [...new Set(accelerators)] }];
+    return [{ id, place, label: entry.title, accelerators: [...new Set(accelerators)], ...(first ? { first } : {}) }];
   });
+}
+
+/**
+ * 入れ子の文書が使わなかったときに画面へ戻すキー: どこでも効くキーとその場所だけで効くキーの、いまのキーのうちメニューで受けられるもの。
+ * 画面の操作の項目とアプリのメニューの決まった項目のキーは除く（その項目が受ける）。同じメニューのキーは 1 つだけ
+ */
+export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: readonly KeyEntry[], overrides: KeyOverrides): AppMenuPassKey[] {
+  const menuKeys = Object.values(appMenuKeys).flatMap((entry) => defaultKeysOf(entry).flatMap((combo) => menuAcceleratorOf(combo) ?? []));
+  const taken = new Set([...specs.flatMap((spec) => spec.accelerators), ...menuKeys]);
+  const keys: AppMenuPassKey[] = [];
+  for (const entry of entries) {
+    if (!isChangeable(entry)) continue;
+    for (const combo of currentKeysOf(entry, overrides)) {
+      const accelerator = menuAcceleratorOf(combo);
+      if (accelerator === null || taken.has(accelerator)) continue;
+      taken.add(accelerator);
+      keys.push({ combo, accelerator });
+    }
+  }
+  return keys;
 }
 
 /** メインから届いた項目を走らせる（項目の run か、キーの登録の一覧のコマンドの run） */
@@ -37,16 +75,45 @@ export function runAppMenuItem(id: string): void {
   else runCommand(id);
 }
 
+/** 入れ子の文書を入れる要素（別の世界の要素もあるので instanceof で見ない） */
+const FRAME_TAGS = new Set(["IFRAME", "FRAME", "WEBVIEW", "EMBED", "OBJECT"]);
+
 /**
- * 殻が 1 回（どのウィンドウも同じものを渡し、メインは同じ中身なら作り直さない）: 画面の操作の項目をメインに渡し、キーを変えたら渡し直す。
- * メインから届いた項目を走らせる（メインはピントのあるウィンドウにだけ送る）。Mac のアプリの外では何もしない。やめるときは返り値を呼ぶ
+ * ピントのある入れ子の文書の、この文書の中の要素（iframe・webview など。ピントが入れ子の文書になければ null）。
+ * 自分でキーを渡し直す枠（HtmlFrame）は除く（そこから戻ってきたのは画面が使わなかったキー）。ただし、その枠の中のさらに入れ子の文書なら、その枠を返す
+ */
+export function focusedForeignFrame(doc: Document = document): Element | null {
+  const outer = doc.activeElement;
+  if (!outer || !FRAME_TAGS.has(outer.tagName)) return null;
+  if (!forwardsKeys(outer)) return outer;
+  const inner = (outer as HTMLIFrameElement).contentDocument;
+  return inner && focusedForeignFrame(inner) ? outer : null;
+}
+
+/**
+ * メニューの隠した項目から戻ってきたキー（入れ子の文書が使わなかったキー）を、その文書の要素で押したキーとして画面に渡す
+ * （どこでも効くキー・その場所のキーが効く）。ピントが入れ子の文書になければ、画面が使わなかったキーなので何もしない
+ */
+export function receivePassedKey(combo: string, doc: Document = document): void {
+  const frame = focusedForeignFrame(doc);
+  if (frame) redispatchKey(frame, keyInputOf(combo));
+}
+
+/**
+ * 殻が 1 回（どのウィンドウも同じものを渡し、メインは同じ中身なら作り直さない）: 画面の操作の項目と戻すキーをメインに渡し、キーを変えたら渡し直す。
+ * メインから届いた項目を走らせ、戻ってきたキーを渡す（メインはピントのあるウィンドウにだけ送る）。Mac のアプリの外では何もしない。やめるときは返り値を呼ぶ
  */
 export function startAppMenu(): () => void {
   const api = window.kickoff?.appMenu;
   if (!api) return () => {};
-  const send = () => api.setItems(appMenuSpecs(appMenuItems.items(), commands.items(), readKeyOverrides()));
+  const send = () => {
+    const entries = commands.items();
+    const overrides = readKeyOverrides();
+    const specs = appMenuSpecs(appMenuItems.items(), entries, overrides);
+    api.setItems(specs, appMenuPassKeys(specs, entries, overrides));
+  };
   send();
-  const offs = [subscribeKeyOverrides(send), api.onRun(runAppMenuItem)];
+  const offs = [subscribeKeyOverrides(send), api.onRun(runAppMenuItem), api.onPassedKey((combo) => receivePassedKey(combo))];
   return () => {
     for (const off of offs) off();
   };

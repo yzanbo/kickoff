@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { comboOf, keyLabel, matchKey, menuAcceleratorOf, modifiersLabel, normalizeCombo, sameCombo } from "./keyCombo";
+import { comboOf, keyInputOf, keyLabel, matchKey, menuAcceleratorOf, modifiersLabel, normalizeCombo, sameCombo } from "./keyCombo";
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, code: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -89,4 +89,16 @@ test("menuAcceleratorOf: アプリのメニューのキーの書き方（修飾�
 
 test("menuAcceleratorOf: 文字の入力を奪うかもしれないキー・書けないキーはメニューに付けない", () => {
   for (const combo of ["j", "shift+j", "alt+code:KeyR", "Enter", "Escape", "ArrowDown", "shift+Tab", "mod+click", "mod+¥"]) assert.equal(menuAcceleratorOf(combo), null, combo);
+});
+
+test("keyInputOf: キーの書き方を押したキーの知らせにし、matchKey でその書き方に合う（メニューから戻ってきたキーを渡し直す）", () => {
+  const combos = ["mod+k", "shift+mod+t", "alt+mod+code:KeyI", "ctrl+code:Digit3", "mod+[", "mod+{", "mod+code:Backslash", "ctrl+Tab", "ctrl+shift+Tab", "mod+Enter", "F5", "mod++", "mod+ ", "alt+mod+code:Space"];
+  for (const combo of combos) assert.ok(matchKey(keyInputOf(combo, true), combo, true), combo);
+  // 位置で書いたキーは位置と US 配列で出る文字、文字で書いたキーは文字と US 配列の位置
+  assert.deepEqual(keyInputOf("alt+mod+code:KeyI", true), { metaKey: true, ctrlKey: false, altKey: true, shiftKey: false, code: "KeyI", key: "i" });
+  assert.deepEqual(keyInputOf("mod+[", true), { metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, key: "[", code: "BracketLeft" });
+  assert.deepEqual(keyInputOf("ctrl+shift+code:Backquote", true), { metaKey: false, ctrlKey: true, altKey: false, shiftKey: true, code: "Backquote", key: "`" });
+  // Mac 以外は mod が Ctrl
+  assert.deepEqual(keyInputOf("mod+k", false), { metaKey: false, ctrlKey: true, altKey: false, shiftKey: false, key: "k", code: "KeyK" });
+  assert.ok(matchKey(keyInputOf("mod+k", false), "mod+k", false));
 });

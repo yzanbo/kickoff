@@ -1,13 +1,12 @@
-import { useRef, type RefObject } from "react";
+import { useRef, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
+import { isComposing, keyForwardingFrameProps, mayBeShortcut, redispatchKey } from "@/foundation/ui/lib/keys";
 import { withBaseHref } from "./htmlPage";
 
-/** ページの中の操作を親の画面へ渡す（ページの中の押下・キー・右クリックは親に届かない） */
+/** ページの中の操作を親の画面へ渡す（ページの中の押下・右クリックは親に届かない） */
 export interface HtmlFrameInteractive {
   /** 右クリック（画面の位置と、ページの中で選んでいる文） */
   onContextMenu(at: { x: number; y: number }, selected: string): void;
-  /** ⌘ ＋ 文字のキー（key は小文字。受けたら true を返し、ページの既定の動きを止める） */
-  onKey(key: string): boolean;
 }
 
 interface Props {
@@ -21,17 +20,21 @@ interface Props {
   onLink?: (url: string, e: { metaKey: boolean; ctrlKey: boolean }) => void;
   /** ページの中のリンク（# 以外）を右クリックしたとき（画面の位置。リンクのメニューを出したら true。出さなければ interactive の右クリックに回す） */
   onLinkMenu?: (url: string, at: { x: number; y: number }) => boolean;
-  /** あれば、押下・選び終え・スクロールを iframe の要素から伝え直し（開いたメニューが閉じ、選んだ文の上のボタンが出る）、右クリック・⌘ のキーを渡す */
+  /** あれば、押下・選び終え・スクロールを iframe の要素から伝え直し（開いたメニューが閉じ、選んだ文の上のボタンが出る）、右クリックを渡す */
   interactive?: HtmlFrameInteractive;
+  /** ページの中で押したキー（ショートカットになりうるもの。iframe の要素で押したキーとして届く。使ったら preventDefault でページの既定の動きを止める） */
+  onKeyDown?: (e: ReactKeyboardEvent<HTMLIFrameElement>) => void;
   /** iframe の要素（外から読み直す・選んだ文を読む） */
   frameRef?: RefObject<HTMLIFrameElement | null>;
 }
 
 /**
  * HTML の文書をページとして描く iframe（srcdoc。sandbox は allow-same-origin だけで、中の JavaScript・フォームは動かさない）。
- * 中身が変わって文書が作り直されてもスクロールの位置を戻す。リンクは中で開かない（ページ内の # は飛び、ほかは onLink に渡す。右クリックは onLinkMenu）
+ * 中身が変わって文書が作り直されてもスクロールの位置を戻す。リンクは中で開かない（ページ内の # は飛び、ほかは onLink に渡す。右クリックは onLinkMenu）。
+ * 中で押したショートカットになりうるキーは、iframe の要素で押したキーとして画面に渡し直す（どこでも効くキーと、ページを置いた場所のキーが効く。
+ * 中のスクリプトは動かないので、届くのは本物のキーだけ）
  */
-export function HtmlFrame({ html, base, title, className, onLink, onLinkMenu, interactive, frameRef }: Props) {
+export function HtmlFrame({ html, base, title, className, onLink, onLinkMenu, interactive, onKeyDown, frameRef }: Props) {
   const own = useRef<HTMLIFrameElement>(null);
   const frame = frameRef ?? own;
   const scroll = useRef({ x: 0, y: 0 });
@@ -75,6 +78,10 @@ export function HtmlFrame({ html, base, title, className, onLink, onLinkMenu, in
       e.preventDefault();
       handlers.current.interactive.onContextMenu(at, win.getSelection()?.toString() ?? "");
     });
+    // 中で押したキーを iframe の要素で押したキーとして渡し直す。画面が使ったら（preventDefault）、ページの既定の動きにはしない
+    doc.addEventListener("keydown", (e) => {
+      if (mayBeShortcut(e) && !isComposing(e) && redispatchKey(el, e)) e.preventDefault();
+    });
     if (!handlers.current.interactive) return;
     // 押下（開いているメニューが外側のクリックとして閉じ、マウスを乗せたときの説明も消える）と、選び終えた mouseup を iframe の要素から伝え直す
     const forward = (e: MouseEvent) => {
@@ -83,11 +90,7 @@ export function HtmlFrame({ html, base, title, className, onLink, onLinkMenu, in
       el.dispatchEvent(e.type === "pointerdown" ? new PointerEvent("pointerdown", init) : new MouseEvent(e.type, init));
     };
     for (const type of ["pointerdown", "mousedown", "mouseup"] as const) doc.addEventListener(type, forward);
-    doc.addEventListener("keydown", (e) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-      if (handlers.current.interactive?.onKey(e.key.toLowerCase())) e.preventDefault();
-    });
   };
 
-  return <iframe ref={frame} className={className} title={title} sandbox="allow-same-origin" srcDoc={srcDoc} onLoad={attach} />;
+  return <iframe ref={frame} className={className} title={title} sandbox="allow-same-origin" srcDoc={srcDoc} onLoad={attach} onKeyDown={onKeyDown} {...keyForwardingFrameProps} />;
 }

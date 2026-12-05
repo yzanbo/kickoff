@@ -14,6 +14,23 @@ export interface AppMenuItemSpec {
   label: string;
   /** いまのキーの Electron の書き方（初めのものを項目に出し、ほかは隠した項目で受ける。メニューで受けられるキーがなければ空） */
   accelerators: string[];
+  /**
+   * 入れ子の文書（Kickoff のブラウザのページ・図・Word などの表示・PDF）にピントがあるとき、文書より先にメインが受けて走らせる
+   * （タブを閉じる。文書に取られると閉じられなくなるため）
+   */
+  first?: true;
+}
+
+/**
+ * 入れ子の文書が使わなかったキーを画面に戻す、メニューの隠した項目。入れ子の文書で押したキーは画面の keydown に届かず、
+ * 文書が使わなければアプリのメニューに届くので、キーの登録の一覧のキーを隠した項目で受けて onPassedKey で画面に返す
+ * （画面は、ピントが入れ子の文書にあるときだけ、その要素で押したキーとして扱う）
+ */
+export interface AppMenuPassKey {
+  /** キーの書き方（画面に返すときに、そのまま渡す） */
+  combo: string;
+  /** Electron のメニューのキーの書き方 */
+  accelerator: string;
 }
 
 /**

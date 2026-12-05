@@ -88,7 +88,7 @@ export const foundationArgs = {
     set: z.tuple([z.boolean()]),
   },
   appMenu: {
-    // 項目はキーの登録の一覧の操作の数ほど、キーは 1 つの操作に何個か。上限は桁違いに多いものを断るため
+    // 項目はキーの登録の一覧の操作の数ほど、キーは 1 つの操作に何個か、戻すキーは一覧のキーの数ほど。上限は桁違いに多いものを断るため
     setItems: z.tuple([
       z
         .array(
@@ -97,9 +97,11 @@ export const foundationArgs = {
             place: z.enum(APP_MENU_PLACES),
             label: z.string().min(1).max(200),
             accelerators: z.array(acceleratorText).max(20),
+            first: z.literal(true).optional(),
           }),
         )
         .max(200),
+      z.array(z.object({ combo: z.string().min(1).max(100), accelerator: acceleratorText })).max(2000),
     ]),
   },
   appearance: {

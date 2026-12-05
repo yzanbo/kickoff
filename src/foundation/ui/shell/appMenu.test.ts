@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
-import { localKey, type Command } from "@/foundation/ui/commands";
-import { appMenuSpecs, type AppMenuItem } from "./appMenu";
+import { test, vi } from "vitest";
+import { fixedKey, localKey, type Command } from "@/foundation/ui/commands";
+import { appMenuPassKeys, appMenuSpecs, focusedForeignFrame, receivePassedKey, type AppMenuItem } from "./appMenu";
 
 const close: Command = { id: "t.close", title: "タブを閉じる", keys: "mod+w", run: () => {} };
 const hardReload = localKey({ id: "t.hard", title: "キャッシュを使わずに読み込み直す", keys: "shift+mod+r", where: "ブラウザのタブ" });
@@ -24,5 +24,77 @@ test("appMenuSpecs: 変えたキーを読み、全部外したらキーなし。
   assert.deepEqual(
     specs.map((s) => s.accelerators),
     [["Command+W", "Control+W"], []],
+  );
+});
+
+test("appMenuSpecs: 入れ子の文書より先に受ける項目（first）は印を付けて渡す", () => {
+  const specs = appMenuSpecs([{ id: "t.close", place: "file", order: 10, first: true }], [close], {});
+  assert.deepEqual(specs, [{ id: "t.close", place: "file", label: "タブを閉じる", accelerators: ["Command+W"], first: true }]);
+});
+
+test("appMenuPassKeys: どこでも効くキーとその場所のキーの、いまのキーのうちメニューで受けられるもの。項目とアプリのメニューのキー・同じキーは 1 つ", () => {
+  const palette: Command = { id: "t.palette", title: "検索・移動", keys: ["mod+k", "mod+w"], run: () => {} };
+  const projects: Command = { id: "t.projects", title: "n 番目のプロジェクト", keys: ["ctrl+code:Digit1", "ctrl+1"], run: () => {} };
+  const urlField = localKey({ id: "t.url", title: "URL の欄へ", keys: ["mod+l", "Escape"], where: "ブラウザのタブ" });
+  // 変えられないキー（エディタ・Mac のもの）は戻さない
+  const editorKey = fixedKey({ id: "t.indent", title: "字下げ", keys: "mod+]", where: "エディタ" });
+  // アプリのメニューの決まった項目のキー（⌘C）は、その項目が受ける
+  const copyHere = localKey({ id: "t.copy", title: "行をコピー", keys: "mod+c", where: "DB の表" });
+  const specs = appMenuSpecs(items, [close, hardReload], {});
+  const keys = appMenuPassKeys(specs, [close, palette, projects, urlField, editorKey, copyHere], { "t.palette": ["mod+k", "mod+w", "shift+mod+p"] });
+  assert.deepEqual(keys, [
+    { combo: "mod+k", accelerator: "Command+K" },
+    { combo: "shift+mod+p", accelerator: "Shift+Command+P" },
+    { combo: "ctrl+code:Digit1", accelerator: "Control+1" },
+    { combo: "mod+l", accelerator: "Command+L" },
+  ]);
+});
+
+/** 偽の文書（ピントのある要素と、iframe の中の文書だけ） */
+interface FakeElement {
+  tagName: string;
+  forwards?: boolean;
+  contentDocument?: { activeElement: FakeElement | null } | null;
+  dispatchEvent?: (e: Event) => boolean;
+}
+const el = (tagName: string, more: Omit<FakeElement, "tagName"> = {}) => ({ tagName, hasAttribute: (name: string) => name === "data-forwards-keys" && Boolean(more.forwards), ...more });
+const docOf = (activeElement: FakeElement | null) => ({ activeElement }) as unknown as Document;
+
+test("focusedForeignFrame: ピントが入れ子の文書（webview・iframe・PDF）にあるとき、外の文書の要素を返す。自分でキーを渡し直す枠は除く", () => {
+  const webview = el("WEBVIEW");
+  const crossOrigin = el("IFRAME", { contentDocument: null });
+  // PDF の枠は中を読めても、キーを渡し直さない
+  const pdf = el("IFRAME", { contentDocument: { activeElement: el("BODY") } });
+  assert.equal(focusedForeignFrame(docOf(webview)), webview);
+  assert.equal(focusedForeignFrame(docOf(crossOrigin)), crossOrigin);
+  assert.equal(focusedForeignFrame(docOf(pdf)), pdf);
+  // 自分で渡し直す枠（HtmlFrame）から戻ってきたのは、画面が使わなかったキー。その中のさらに入れ子の文書なら、その枠で押したキー
+  const htmlPage = el("IFRAME", { forwards: true, contentDocument: { activeElement: el("BODY") } });
+  const nested = el("IFRAME", { forwards: true, contentDocument: { activeElement: el("IFRAME", { contentDocument: null }) } });
+  assert.equal(focusedForeignFrame(docOf(htmlPage)), null);
+  assert.equal(focusedForeignFrame(docOf(nested)), nested);
+  assert.equal(focusedForeignFrame(docOf(el("BODY"))), null);
+  assert.equal(focusedForeignFrame(docOf(null)), null);
+});
+
+test("receivePassedKey: 戻ってきたキーを、ピントのある入れ子の文書の要素で押したキーとして渡す。ピントが外の文書なら渡さない", () => {
+  vi.stubGlobal(
+    "KeyboardEvent",
+    class extends Event {
+      readonly init: KeyboardEventInit;
+      constructor(type: string, init: KeyboardEventInit) {
+        super(type, init);
+        this.init = init;
+      }
+    },
+  );
+  const got: KeyboardEventInit[] = [];
+  const webview = el("WEBVIEW", { dispatchEvent: (e) => (got.push((e as Event & { init: KeyboardEventInit }).init), true) });
+  receivePassedKey("alt+mod+code:KeyI", docOf(webview));
+  receivePassedKey("mod+k", docOf(el("BODY", { dispatchEvent: () => assert.fail("外の文書には渡さない") })));
+  assert.equal(got.length, 1);
+  assert.deepEqual(
+    { key: got[0].key, code: got[0].code, meta: got[0].metaKey, alt: got[0].altKey, ctrl: got[0].ctrlKey, shift: got[0].shiftKey, bubbles: got[0].bubbles, cancelable: got[0].cancelable },
+    { key: "i", code: "KeyI", meta: true, alt: true, ctrl: false, shift: false, bubbles: true, cancelable: true },
   );
 });

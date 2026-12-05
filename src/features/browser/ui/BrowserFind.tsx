@@ -3,9 +3,11 @@ import type { WebviewTag } from "electron";
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
 import { registerPageFind } from "@/foundation/ui/kit/pageFind";
-import { nativeBrowserTab } from "./native";
 
-/** ページの外の ⌘F はアプリ全体の検索から、webview の中ではメインプロセスから受け取る */
+/**
+ * ページの中を探す（page.find。既定 ⌘F）でこのタブの検索の欄を開く。ページの中で押したキーは、ページが使わなければメニューから戻って
+ * webview の要素で押したキーとして届く（shell/appMenu.ts）ので、ページの外と同じく runPageFind で開く
+ */
 export function useBrowserFind({ paneRef, view, visible, tabKey }: {
   paneRef: RefObject<HTMLDivElement | null>;
   view: WebviewTag | null;
@@ -21,24 +23,11 @@ export function useBrowserFind({ paneRef, view, visible, tabKey }: {
       return;
     }
     const pane = paneRef.current;
-    const api = nativeBrowserTab();
-    if (!pane || !view || !api) return;
+    if (!pane || !view) return;
     // タブの名前のボタンにピントがあるときも、そのタブのブラウザで開く
-    const unregister = registerPageFind(pane, open, {
+    return registerPageFind(pane, open, {
       related: (target) => tabKey !== null && target.closest<HTMLElement>(".panel-tab.active[data-browser-tab-key]")?.dataset.browserTabKey === tabKey,
     });
-    const off = api.onFindRequested((id) => {
-      if (!pane.checkVisibility() || pane.closest("[inert]")) return;
-      try {
-        if (view.getWebContentsId() === id) open();
-      } catch {
-        // webview はまだ準備中、または閉じた直後
-      }
-    });
-    return () => {
-      unregister();
-      off();
-    };
   }, [paneRef, view, visible, tabKey, open]);
 
   const field = visible && view && focusSignal > 0 ? (

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { MenuItemConstructorOptions } from "electron";
-import type { AppMenuItemSpec } from "@shared/foundation/ipc";
+import type { AppMenuItemSpec, AppMenuPassKey } from "@shared/foundation/ipc";
 import { appMenuTemplate, sameMenuItems } from "./appMenuTemplate";
 
 const ITEMS: AppMenuItemSpec[] = [
@@ -10,12 +10,22 @@ const ITEMS: AppMenuItemSpec[] = [
   { id: "view.none", place: "view", label: "キーのない操作", accelerators: [] },
 ];
 
-function build(items: readonly AppMenuItemSpec[]) {
+function build(items: readonly AppMenuItemSpec[], passKeys: readonly AppMenuPassKey[] = []) {
   const ran: string[] = [];
+  const passed: string[] = [];
   let reloaded = 0;
-  const template = appMenuTemplate({ appName: "Kickoff", appItems: [], helpItems: [], items, run: (id) => void ran.push(id), reload: () => void reloaded++ });
+  const template = appMenuTemplate({
+    appName: "Kickoff",
+    appItems: [],
+    helpItems: [],
+    items,
+    passKeys,
+    run: (id) => void ran.push(id),
+    pass: (combo) => void passed.push(combo),
+    reload: () => void reloaded++,
+  });
   const menu = (label: string) => (template.find((m) => m.label === label)?.submenu ?? []) as MenuItemConstructorOptions[];
-  return { template, menu, ran, reloads: () => reloaded };
+  return { template, menu, ran, passed, reloads: () => reloaded };
 }
 
 /** 項目の名前（区切りは "-"）・キー・見えるか */
@@ -54,6 +64,27 @@ test("appMenuTemplate: 画面の操作が届く前も、決まった項目は日
   // ⌘R・⌥⌘I の既定の役割（Kickoff の画面を読み込み直す・開発者ツール）は置かない
   const roles = template.flatMap((m) => (m.submenu as MenuItemConstructorOptions[]).map((i) => i.role));
   for (const role of ["reload", "forceReload", "toggleDevTools"] as const) assert.ok(!roles.includes(role), role);
+});
+
+test("appMenuTemplate: 入れ子の文書から戻すキーは「表示」の最後に隠して置き、画面の操作の項目のキーは除く", () => {
+  const passKeys: AppMenuPassKey[] = [
+    { combo: "mod+k", accelerator: "Command+K" },
+    // 画面の操作の項目（タブを閉じる）のキーは、その項目が受ける
+    { combo: "ctrl+w", accelerator: "Control+W" },
+    { combo: "ctrl+code:Digit3", accelerator: "Control+3" },
+  ];
+  const { menu, passed } = build(ITEMS, passKeys);
+  const hidden = menu("表示").slice(-2);
+  assert.deepEqual(
+    hidden.map((i) => [i.accelerator, i.visible, i.acceleratorWorksWhenHidden]),
+    [
+      ["Command+K", false, true],
+      ["Control+3", false, true],
+    ],
+  );
+  assert.equal(menu("表示").at(-3)?.role, "togglefullscreen");
+  for (const item of hidden) click(item);
+  assert.deepEqual(passed, ["mod+k", "ctrl+code:Digit3"]);
 });
 
 test("sameMenuItems: 中身が同じなら作り直さない", () => {
