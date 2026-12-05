@@ -14,7 +14,7 @@ export function ContextClearedDivider({ event }: { event: ChatEventOf<"context_c
 }
 
 /**
- * 作業場所を移した区切り。これより上の発言へはファイルを戻せない（巻き戻し・分岐は記録で引き継ぐ）。
+ * 作業場所を移した区切り。これより上の発言への巻き戻し・分岐は記録で引き継ぐ（ファイルは控えから戻せる）。
  * 移しても会話を続けられない AI で新しい会話にしたときは、記録で引き継いだチップを真下に出す
  */
 export function WorkplaceMovedDivider({ event }: { event: ChatEventOf<"workplace_moved"> }) {

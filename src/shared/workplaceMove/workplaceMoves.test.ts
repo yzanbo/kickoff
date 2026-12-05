@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { WorkplaceRef } from "@shared/chat/chatEvent";
 import { eventSequence } from "@shared/chat/testing";
 import { latestWorkplaceMove, workplaceAt, workplaceBoundaries, workplaceLabel } from "@shared/chat/workplaceBoundaries";
-import { workplaceMoveLine, workplaceMoveNote } from "./workplaceMoves";
+import { movedConversationNote, workplaceMoveLine, workplaceMoveNote } from "./workplaceMoves";
 
 const main: WorkplaceRef = { project_id: 1, worktree_path: null, branch: "main", dir: "/repo" };
 const wtA: WorkplaceRef = { project_id: 1, worktree_path: "/repo-worktrees/feat-a", branch: "feat/a", dir: "/repo-worktrees/feat-a" };
@@ -54,4 +54,10 @@ test("呼び名・区切りの 1 行・AI への知らせ", () => {
   assert.match(note, /本体（\/repo）→ ワークツリー（feat\/a）（\/repo-worktrees\/feat-a）/);
   assert.match(note, /元の場所に残っていて/);
   assert.doesNotMatch(workplaceMoveNote({ from: main, to: wtA, reason: "ai", carried: true }), /残っていて/);
+});
+
+test("移したあとの会話の文: 移しても会話を続けられる AI はそのまま続き、続けられない AI（Gemini）は新しい会話で記録を引き継ぐ", () => {
+  assert.equal(movedConversationNote("claude"), "会話はそのまま続きます");
+  assert.equal(movedConversationNote("codex"), "会話はそのまま続きます");
+  assert.equal(movedConversationNote("gemini"), "新しい会話にして、これまでの会話の記録を引き継ぎます");
 });
