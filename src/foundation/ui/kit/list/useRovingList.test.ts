@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { menuKeys, pickerKeys, tabsKeys } from "@/foundation/ui/kit/keys";
-import { rovingStep, stepIndex } from "./useRovingList";
+import { rovingStep, stepIndex, stepItem } from "./useRovingList";
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -26,6 +26,22 @@ test("stepIndex: 候補が 1 つなら動かず、なければ -1", () => {
   assert.equal(stepIndex(0, 1, 1), 0);
   assert.equal(stepIndex(0, -1, 1), 0);
   assert.equal(stepIndex(0, 1, 0), -1);
+});
+
+test("stepItem: 並びで隣へ。端では反対の端へ回る", () => {
+  const order = ["a", "b", "c"];
+  assert.equal(stepItem(order, "a", 1), "b");
+  assert.equal(stepItem(order, "c", 1), "a");
+  assert.equal(stepItem(order, "b", -1), "a");
+  assert.equal(stepItem(order, "a", -1), "c");
+});
+
+test("stepItem: 1 つ・空なら動かない。いまのものが並びになければ端から", () => {
+  assert.equal(stepItem(["a"], "a", 1), null);
+  assert.equal(stepItem([], null, 1), null);
+  assert.equal(stepItem(["a", "b"], null, 1), "a");
+  assert.equal(stepItem(["a", "b"], "zzz", -1), "b");
+  assert.equal(stepItem(["a"], null, -1), "a");
 });
 
 test("rovingStep: 渡した次・前のキーだけで動く（既定はメニュー・候補が ↑↓、横の組が ←→）", () => {

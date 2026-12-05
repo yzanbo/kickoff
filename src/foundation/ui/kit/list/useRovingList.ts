@@ -14,6 +14,16 @@ export function stepIndex(index: number, step: 1 | -1, count: number): number {
   return (index + step + count) % count;
 }
 
+/**
+ * 並び order の中で current の次・前のもの（stepIndex と同じ決まり。current が並びになければ次で先頭・前で最後）。
+ * 動く先がない（並びが空・current しかない）なら null（同じものを開き直さない。パネルの次・前のタブ・次・前のチャットを開く）
+ */
+export function stepItem<T>(order: readonly T[], current: T | null, step: 1 | -1): T | null {
+  const at = current === null ? -1 : order.indexOf(current);
+  if (order.length === 0 || (at >= 0 && order.length === 1)) return null;
+  return order[stepIndex(at, step, order.length)];
+}
+
 /** 位置を動かすキー（次・前の宣言。メニューは kit/keys の menuKeys、横の組は tabsKeys など） */
 export interface RovingKeys {
   next: KeyEntry;
