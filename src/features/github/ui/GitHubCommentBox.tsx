@@ -6,7 +6,7 @@ import { useAction } from "@/foundation/ui/hooks/useAction";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { GitHubMarkdownField } from "./GitHubMarkdownField";
+import { GitHubMarkdownField, useSubmitKeyHint } from "./GitHubMarkdownField";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 
@@ -26,6 +26,7 @@ export function GitHubCommentBox({ projectId, detail, onChanged }: { projectId: 
   const what = isPr ? "PR" : "issue";
   const hasText = text.trim() !== "";
   const busy = action.busy !== null;
+  const submitHint = useSubmitKeyHint("送る");
 
   // 書いた文があれば、先にコメントしてから
   const withComment = async (then?: () => Promise<void>) => {
@@ -47,7 +48,7 @@ export function GitHubCommentBox({ projectId, detail, onChanged }: { projectId: 
 
   return (
     <section className="github-comment-box" aria-label="コメントを書く">
-      <GitHubMarkdownField value={text} onChange={setText} memoryKey={draft.key} label="コメント" placeholder="コメントを書く（Markdown。⌘Enter で送る）" onSubmit={comment} disabled={busy} />
+      <GitHubMarkdownField value={text} onChange={setText} memoryKey={draft.key} label="コメント" placeholder={`コメントを書く（Markdown${submitHint}）`} onSubmit={comment} disabled={busy} />
       <ErrorText message={action.error} />
       <div className="github-comment-actions">
         {canClose &&

@@ -4,7 +4,7 @@ import type { GitHubReviewThread } from "@shared/github/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useGitHubDetailContext } from "./githubDetailContext";
-import { GitHubMarkdownField } from "./GitHubMarkdownField";
+import { GitHubMarkdownField, useSubmitKeyHint } from "./GitHubMarkdownField";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 
@@ -24,6 +24,7 @@ export function GitHubThreadActions({ thread }: { thread: GitHubReviewThread }) 
     setWriting(false);
   };
   const action = useAction<"reply" | "resolve">();
+  const submitHint = useSubmitKeyHint("送る");
   if (!actions || (!thread.can_reply && !thread.can_resolve)) return null;
   const busy = action.busy !== null;
   const send = () =>
@@ -37,7 +38,7 @@ export function GitHubThreadActions({ thread }: { thread: GitHubReviewThread }) 
   return (
     <div className="github-thread-actions">
       {writing && (
-        <GitHubMarkdownField value={text} onChange={setText} memoryKey={draft.key} label="返信" placeholder="返信を書く（Markdown。⌘Enter で送る）" onSubmit={send} disabled={busy} autoFocus minRows={2} />
+        <GitHubMarkdownField value={text} onChange={setText} memoryKey={draft.key} label="返信" placeholder={`返信を書く（Markdown${submitHint}）`} onSubmit={send} disabled={busy} autoFocus minRows={2} />
       )}
       <ErrorText message={action.error} />
       <div className="github-thread-buttons">

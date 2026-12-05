@@ -1,12 +1,13 @@
 import "./SearchView.css";
 import { CaseUpper, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, EyeOff, ListX, ReplaceAll } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { hasModifiers, isComposing, isKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { FindOptionButtons, handleFindOptionKey } from "@/foundation/ui/kit/FindOptionButtons";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { ListHideButton } from "@/foundation/ui/kit/ListRail";
 import { codeSearchFocus } from "./codeSearchFocus";
+import { filesKeys } from "./keys";
 import { SearchResults } from "./SearchResults";
 import { resultCounts } from "./searchHits";
 import type { ProjectSearchController } from "./useProjectSearch";
@@ -30,8 +31,9 @@ function Toggle({ icon, label, on, onClick }: { icon: typeof CaseUpper; label: s
 }
 
 /**
- * 「検索」の画面（VS Code と同じ）。検索の欄（大文字と小文字の区別・単語単位・正規表現 = ほかの検索の欄と同じ FindOptionButtons。↑↓ で履歴）、▸ で開く置換の欄
- * （大文字と小文字を保持・すべて置換。⌘Enter でもすべて置換）、… で開く詳細（含める・除外するファイル。除外設定と .gitignore を使うかの切り替え）。
+ * 「検索」の画面（VS Code と同じ）。検索の欄（大文字と小文字の区別・単語単位・正規表現 = ほかの検索の欄と同じ FindOptionButtons。
+ * もう一度探す・履歴をたどるキーは filesKeys の searchRerun・searchOlder・searchNewer）、▸ で開く置換の欄
+ * （大文字と小文字を保持・すべて置換。すべて置換のキー filesKeys.searchReplaceAll でも）、… で開く詳細（含める・除外するファイル。除外設定と .gitignore を使うかの切り替え）。
  * 見出しに、探し直す・すべて閉じる / 開く・結果を消す。結果（SearchResults）の行を選ぶと、そのファイルのその行を右に出す。
  * ⌘⇧F（VS Code と同じ）で、このタブへ移って検索の欄にピントを置き、書いてある文を選ぶ（codeSearchFocus.ts）
  */
@@ -55,11 +57,19 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
     return codeSearchFocus.subscribe(focusQuery);
   }, []);
 
+  // 読み上げの名前とボタンの説明に添えるキー（キーのないものは省く）
+  const olderKey = useCommandKeys(filesKeys.searchOlder);
+  const newerKey = useCommandKeys(filesKeys.searchNewer);
+  const historyKeys = [olderKey, newerKey].filter(Boolean).join(" / ");
+  const replaceAllKey = useCommandKeys(filesKeys.searchReplaceAll);
+
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    // 修飾キーなしの Enter・↑↓ だけ（変換中は除く）
-    if (isComposing(e) || handleFindOptionKey(e, search.toggleFind) || !hasModifiers(e)) return;
-    if (e.key === "Enter") search.rerun();
-    else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && search.stepHistory(e.key === "ArrowUp")) e.preventDefault();
+    // 探し方の切り替えのキーを先に見る（変換中のキーはどれにも合わない）
+    if (handleFindOptionKey(e, search.toggleFind)) return;
+    if (matchKeyOf(e, filesKeys.searchRerun)) search.rerun();
+    // 履歴をたどれなければ、ふつうのカーソルの動きに任せる
+    else if (matchKeyOf(e, filesKeys.searchOlder) && search.stepHistory(true)) e.preventDefault();
+    else if (matchKeyOf(e, filesKeys.searchNewer) && search.stepHistory(false)) e.preventDefault();
   };
 
   return (
@@ -94,7 +104,7 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
               type="text"
               className="code-search-input"
               placeholder="検索"
-              aria-label="ファイルの中を検索（↑↓ で履歴）"
+              aria-label={historyKeys ? `ファイルの中を検索（${historyKeys} で履歴）` : "ファイルの中を検索"}
               autoFocus
               value={search.query}
               onChange={(e) => search.setQuery(e.target.value)}
@@ -108,15 +118,15 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
                 type="text"
                 className="code-search-input"
                 placeholder="置換"
-                aria-label="置換する文字（⌘Enter ですべて置換）"
+                aria-label={replaceAllKey ? `置換する文字（${replaceAllKey} ですべて置換）` : "置換する文字"}
                 value={search.replace}
                 onChange={(e) => search.setReplace(e.target.value)}
                 onKeyDown={(e) => {
-                  if (isKey(e, "Enter", { meta: true }) && canReplace) replacer.replaceAll();
+                  if (canReplace && matchKeyOf(e, filesKeys.searchReplaceAll)) replacer.replaceAll();
                 }}
               />
               <Toggle icon={CaseUpper} label="大文字と小文字を保持する（FOO → BAR・Foo → Bar）" on={search.preserveCase} onClick={() => search.setPreserveCase(!search.preserveCase)} />
-              <IconButton icon={ReplaceAll} iconSize={15} label="すべて置換" keys="⌘Enter" className="code-search-toggle" disabled={!canReplace} onClick={replacer.replaceAll} />
+              <IconButton icon={ReplaceAll} iconSize={15} label="すべて置換" keys={replaceAllKey ?? undefined} className="code-search-toggle" disabled={!canReplace} onClick={replacer.replaceAll} />
             </div>
           )}
         </div>

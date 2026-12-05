@@ -1,4 +1,5 @@
 // github が拡張点に出すもの（app/renderer/registry.ts が入れる）
+import { keyItems } from "@/foundation/ui/commands";
 import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
 import { storage } from "./storage";
 import { messageActions, type MessageMenuContext } from "@/features/conversation/ui";
@@ -21,6 +22,7 @@ import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { githubDescriber } from "./viewDescriber";
 import { allGitHubUserView } from "./allGitHub/allGitHubUserView";
 import { userViewAllViews } from "@/features/userView/ui";
+import { githubKeys } from "./keys";
 
 export const contributes = [
   // 消したプロジェクトのコメント・issue の書きかけを片付ける
@@ -47,4 +49,6 @@ export const contributes = [
   viewDescribers.item(githubDescriber),
   // AI の get_user_view に返す、全 GitHub で見ている種類と右に開いているもの
   userViewAllViews.item(allGitHubUserView),
+  // その場所だけで効くキー（Markdown の欄で送る・検索の欄・ワークツリーの PR の印）
+  ...keyItems(githubKeys),
 ];

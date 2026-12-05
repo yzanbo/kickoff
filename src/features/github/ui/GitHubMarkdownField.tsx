@@ -1,16 +1,23 @@
 import "./GitHubMarkdownField.css";
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
-import { isKey } from "@/foundation/ui/lib/keys";
 import { Markdown } from "@/foundation/ui/markdown/Markdown";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
+import { githubKeys } from "./keys";
 
 const MODES = ["write", "preview"] as const;
 type Mode = (typeof MODES)[number];
 
+/** 薄い文の「（Markdown…）」に添える、送るキー（githubKeys.submit）の説明（「。⌘Enter で送る」。キーがなければ添えない） */
+export function useSubmitKeyHint(verb: string): string {
+  const key = useCommandKeys(githubKeys.submit);
+  return key ? `。${key} で${verb}` : "";
+}
+
 /**
  * GitHub に書く Markdown の欄（コメント・issue の本文・レビュー・スレッドへの返信）。「書く｜プレビュー」で、書きながら見た目を確かめられる。
- * プレビューは Kickoff の Markdown の表示（GitHub の #番号・@名前の自動リンクは送ってから GitHub が付ける）。⌘Enter で onSubmit（送るボタンと同じ）
+ * プレビューは Kickoff の Markdown の表示（GitHub の #番号・@名前の自動リンクは送ってから GitHub が付ける）。送るキー（githubKeys.submit。既定 ⌘Enter）で onSubmit（送るボタンと同じ）
  */
 export function GitHubMarkdownField({
   value,
@@ -41,7 +48,7 @@ export function GitHubMarkdownField({
   const textRef = inputRef ?? ownRef;
   useFieldMemory(mode === "write" ? memoryKey : undefined, textRef);
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (onSubmit && (isKey(e, "Enter", { meta: true }) || isKey(e, "Enter", { ctrl: true }))) {
+    if (onSubmit && matchKeyOf(e, githubKeys.submit)) {
       e.preventDefault();
       onSubmit();
     }

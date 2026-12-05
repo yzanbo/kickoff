@@ -1,15 +1,16 @@
 import "./CommitBox.css";
 import { ArrowDown, ArrowUp, Check, ChevronDown, UploadCloud } from "lucide-react";
 import type { GitStatus } from "@shared/git/types";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { isKey } from "@/foundation/ui/lib/keys";
 import type { CommitActions } from "./useCommitActions";
 import { useRef } from "react";
 import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
+import { gitKeys } from "./keys";
 
 /**
- * 「変更」の上のコミットの欄（VS Code と同じ）。メッセージ（書いた分だけ伸びる 1 行の欄）を書いて「コミット」（⌘Enter）。右の ▾ で
+ * 「変更」の上のコミットの欄（VS Code と同じ）。メッセージ（書いた分だけ伸びる 1 行の欄）を書いて「コミット」（コミットするキー gitKeys.commit。既定 ⌘Enter）。右の ▾ で
  * コミット / コミット (修正) / コミットしてプッシュ / コミットして同期 を選ぶ。ステージしたものがなければ、すべてステージしてコミットするか確かめる。
  * リモートより進んでいれば「プッシュ」、追いかけるブランチがまだなければ「ブランチを公開」、遅れていれば「プル」を下に出す
  */
@@ -19,18 +20,20 @@ export function CommitBox({ status, actions }: { status: Extract<GitStatus, { re
   const messageRef = useRef<HTMLTextAreaElement>(null);
   useFieldMemory(memoryKey, messageRef);
   const menu = useContextMenu({ align: "end" });
+  // 薄い文に添えるコミットするキー（なければ添えない）
+  const commitKey = useCommandKeys(gitKeys.commit);
   return (
     <div className="commit-box">
       <textarea
         ref={messageRef}
         className="commit-message"
         rows={1}
-        placeholder={`メッセージ (⌘Enter で "${status.branch ?? "いまのブランチ"}" にコミット)`}
+        placeholder={`メッセージ (${commitKey ? `${commitKey} で ` : ""}"${status.branch ?? "いまのブランチ"}" にコミット)`}
         aria-label="コミットのメッセージ"
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         onKeyDown={(e) => {
-          if (isKey(e, "Enter", { meta: true })) {
+          if (matchKeyOf(e, gitKeys.commit)) {
             e.preventDefault();
             void commit();
           }

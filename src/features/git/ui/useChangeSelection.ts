@@ -1,10 +1,11 @@
 import type { HTMLAttributes } from "react";
-import { isCancelKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import type { ChangeFold } from "./ChangeGroup";
 import type { ChangeGroups } from "./changes/changeGroups";
 import type { Selection, TreeMulti } from "@/features/files/ui";
 import { buildTree, folderPaths, visibleTreePaths } from "@/foundation/ui/kit/list/treeModel";
+import { gitKeys } from "./keys";
 
 /** 選ぶ印（同じファイルがステージ済みと未ステージの両方にあるので、まとまりも入れる） */
 const keyOf = (staged: boolean, path: string) => `${staged ? "s" : "u"}:${path}`;
@@ -49,13 +50,14 @@ export function useChangeSelection({ groups, folds, tree, selected }: { groups: 
   });
   /** そのまとまりで選んでいるファイル */
   const pickedIn = (staged: boolean) => picks.selected.map(parseKey).filter((k) => k.staged === staged).map((k) => k.path);
-  /** まとまりを包む要素に広げる（Esc・行の外を押したら、選んだものを外す） */
+  /** まとまりを包む要素に広げる（選ぶのをやめるキー gitKeys.clearSelection（既定 Esc）・行の外を押したら、選んだものを外す） */
   const containerProps: Pick<HTMLAttributes<HTMLElement>, "onClick" | "onKeyDown"> = {
     onClick: (e) => {
       if (!(e.target instanceof Element && e.target.closest(".tree-row, .change-file, button, input"))) picks.clear();
     },
     onKeyDown: (e) => {
-      if (!isCancelKey(e) || picks.selected.length === 0) return;
+      // 選んでいなければ、ほかの受け手に渡す
+      if (picks.selected.length === 0 || !matchKeyOf(e, gitKeys.clearSelection)) return;
       e.preventDefault();
       picks.clear();
     },

@@ -1,8 +1,12 @@
 // 編集の部品（CodeEditor）の補助: 作ったエディタへの付け足し（attach…）と、Git との違いの帯の飾り・選んでいる所の読み方
 import * as monaco from "./monacoEditor";
+import type { KeyEntry } from "@/foundation/ui/commands";
 import { registerCodeEdit, registerCodeSelection, type CodeSelection } from "@/foundation/ui/code/codeSelection";
 import { quickDiff, type QuickDiffHunk } from "@/foundation/ui/diff/quickDiff";
+import { documentKeys } from "@/foundation/ui/kit/keys";
 import type { BlameLines } from "./filesGit";
+import { filesKeys } from "./keys";
+import { monacoKeybindings } from "./monacoKeys";
 import { syncMonacoFindOptions } from "./monacoFindOptions";
 
 /** 打つのが止まってから、Git との違いの帯を付け直すまでの時間 */
@@ -20,11 +24,11 @@ export interface AttachContext {
   quickBase(): string | null;
   /** 行ごとの変更の記録（null なら出さない） */
   blame(): BlameLines | null;
-  /** ⌘S */
+  /** 保存のキー（documentKeys.save。既定 ⌘S） */
   save(content: string): void;
-  /** ⌥Z（折り返しの切り替え） */
+  /** 折り返しを切り替えるキー（filesKeys.toggleWrap。既定 ⌥Z） */
   toggleWrap(): void;
-  /** ⌘F の検索の欄に渡すエディタ（外したら null） */
+  /** 検索の欄に渡すエディタ（外したら null） */
   showFind(editor: monaco.editor.IStandaloneCodeEditor | null): void;
   /** 付け直す関数を入れる（テーマ・元の中身・記録が変わったとき。外したら null） */
   setRefresh(kind: "quickDiff" | "blame", refresh: (() => void) | null): void;
@@ -39,6 +43,9 @@ interface Disposable {
 export type EditorAttachment = (editor: monaco.editor.IStandaloneCodeEditor, model: monaco.editor.ITextModel, ctx: AttachContext) => Disposable;
 
 const disposable = (dispose: () => void): Disposable => ({ dispose });
+
+/** その項目のいまのキーを、Monaco のキーにする（monacoKeybindings に Monaco の KeyMod・KeyCode を渡す。直せないキーは省く） */
+export const editorKeybindings = (entry: KeyEntry): number[] => monacoKeybindings(entry, { KeyMod: monaco.KeyMod, KeyCode: monaco.KeyCode });
 
 /** Git との違いの帯（打つのが止まったら付け直す） */
 export const attachQuickDiff: EditorAttachment = (editor, model, ctx) => {
@@ -92,10 +99,10 @@ export const attachBlame: EditorAttachment = (editor, model, ctx) => {
   });
 };
 
-/** ⌘S（保存）と ⌥Z（折り返しの切り替え。VS Code と同じキー）。キーはエディタと一緒に片付く */
+/** 保存（documentKeys.save）と折り返しの切り替え（filesKeys.toggleWrap。VS Code と同じキー）を、その項目のいまのキーで Monaco に登録する */
 export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
-  editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => ctx.save(editor.getValue()));
-  editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => ctx.toggleWrap());
+  for (const keybinding of editorKeybindings(documentKeys.save)) editor.addCommand(keybinding, () => ctx.save(editor.getValue()));
+  for (const keybinding of editorKeybindings(filesKeys.toggleWrap)) editor.addCommand(keybinding, () => ctx.toggleWrap());
   return disposable(() => {});
 };
 
@@ -119,7 +126,7 @@ function replaceSelections(editor: monaco.editor.IStandaloneCodeEditor, text: st
   editor.focus();
 }
 
-/** ⌘F の検索の欄（ほかの検索の欄と同じ部品 MonacoFindBar。「Aa」「ab」「.*」はほかの検索の欄と同じ値にそろえる） */
+/** 検索の欄（ほかの検索の欄と同じ部品 MonacoFindBar。「Aa」「ab」「.*」はほかの検索の欄と同じ値にそろえる） */
 export const attachFind: EditorAttachment = (editor, _model, ctx) => {
   ctx.showFind(editor);
   const unsync = syncMonacoFindOptions(editor);

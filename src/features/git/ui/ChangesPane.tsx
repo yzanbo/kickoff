@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Check, ChevronsDownUp, ChevronsUpDown, Ellipsis, GitBranch, List, ListTree, Minus, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { GitStatus } from "@shared/git/types";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
@@ -18,6 +19,7 @@ import { buildTree, folderPaths } from "@/foundation/ui/kit/list/treeModel";
 import type { ChangeGroups } from "./changes/changeGroups";
 import type { FileRename, Selection } from "@/features/files/ui";
 import type { GitStatusController } from "./useGitStatus";
+import { gitKeys } from "./keys";
 
 /**
  * ファイルの画面の左の「変更」（ソース管理）: 見出しの左にブランチと進み・遅れ、右に VS Code のソース管理の見出しと同じボタン
@@ -51,6 +53,8 @@ export function ChangesPane({
   const [changesTree, setChangesTree] = useSetting(storage.settings.changesTree);
   // 「ステージされている変更」「変更」の開閉（見出しの「すべて開く / すべて閉じる」でまとめて変えるため、ここで持つ）
   const commitActions = useCommitActions({ status, git, action });
+  // 見出しの ✓ の説明に添える、コミットの欄でコミットするキー（なければ添えない）
+  const commitKey = useCommandKeys(gitKeys.commit);
   const moreMenu = useContextMenu({ align: "end" });
   const runGit = (gitAction: GitAction, paths: string[]) => void action.guard(() => git.act(gitAction, paths));
   const unstagedPaths = [...status.conflicts, ...status.unstaged].map((f) => f.path);
@@ -91,7 +95,7 @@ export function ChangesPane({
           </span>
         )}
         <span className="spacer" />
-        <IconButton icon={Check} iconSize={16} label="コミット" keys="⌘Enter" disabled={Boolean(commitActions.busy) || !commitActions.canCommit} onClick={() => void commitActions.commit()} />
+        <IconButton icon={Check} iconSize={16} label="コミット" keys={commitKey ?? undefined} disabled={Boolean(commitActions.busy) || !commitActions.canCommit} onClick={() => void commitActions.commit()} />
         <RefreshButton iconSize={16} label="変更を取り直す（リモートの情報も取ってくる）" busy={git.loading} onClick={() => void git.fetchRemote()} />
         <IconButton icon={changesTree ? List : ListTree} iconSize={16} label={changesTree ? "一覧で表示" : "ツリーで表示"} onClick={() => setChangesTree(!changesTree)} />
         <IconButton

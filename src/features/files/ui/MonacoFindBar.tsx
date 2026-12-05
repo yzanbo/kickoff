@@ -4,15 +4,18 @@ import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
 import { findPattern } from "@/foundation/ui/lib/textFind";
 import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
 import { registerEditorFind } from "@/foundation/ui/code/editorFind";
+import { editorKeybindings } from "./codeEditorParts";
+import { filesKeys } from "./keys";
 import * as monaco from "./monacoEditor";
 import { MONACO_MATCHES_LIMIT, monacoFindController } from "./monacoFindOptions";
 
 /**
- * ファイルのエディタ（Monaco。ファイル・検索・変更のタブ・右の欄・別ウィンドウ）の ⌘F の検索の欄。ほかの検索の欄と同じ部品（ui/FindField）で、
+ * ファイルのエディタ（Monaco。ファイル・検索・変更のタブ・右の欄・別ウィンドウ）の検索の欄。ほかの検索の欄と同じ部品（ui/FindField）で、
  * エディタの右上に浮かせる（Monaco が描く検索の欄は見た目がほかと違うため）。
  * 探す・印・移る・置き換えは Monaco の検索の仕組み（editor.contrib.findController）をそのまま使い、Monaco の検索の欄は CSS で隠す（.code-editor .find-widget）。
  * 欄を出すかは Monaco の検索の様子（isRevealed）に合わせる（エディタの中の Esc・⌘G で Monaco が開け閉めしても、この欄がついていく）。
- * ⌘F（エディタの中・ページの ⌘F）で開き、⌥⌘F で置き換えの行も開く。選んでいる 1 行の文があれば、それを入れる
+ * エディタの中の検索のキー（filesKeys.find。既定 ⌘F）・ページの中を探すキー（page.find）で開き、置換のキー（filesKeys.findReplace。既定 ⌥⌘F）で
+ * 置き換えの行も開く。選んでいる 1 行の文があれば、それを入れる
  */
 export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandaloneCodeEditor; host: HTMLElement }) {
   const controller = monacoFindController(editor);
@@ -46,15 +49,15 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
         })
         .then(() => setFocusSignal((n) => n + 1));
     };
-    // エディタの中の ⌘F・⌥⌘F（Monaco の検索の欄を開く既定のキーより先に受け取る）
-    const find = editor.addAction({ id: "kickoff.find", label: "検索", keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyF], run: () => open(false) });
+    // エディタの中の検索・置換のキー（その項目のいまのキー。Monaco の検索の欄を開く既定のキーより先に受け取る）
+    const find = editor.addAction({ id: "kickoff.find", label: "検索", keybindings: editorKeybindings(filesKeys.find), run: () => open(false) });
     const replace = editor.addAction({
       id: "kickoff.findReplace",
       label: "置換",
-      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyF],
+      keybindings: editorKeybindings(filesKeys.findReplace),
       run: () => open(!editor.getOption(monaco.editor.EditorOption.readOnly)),
     });
-    // ページの ⌘F（ピントがエディタの外にあるとき）
+    // ページの中を探すキー（page.find。ピントがエディタの外にあるとき）
     const unregister = registerEditorFind(host, () => open(false));
     return () => {
       find.dispose();

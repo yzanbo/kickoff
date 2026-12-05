@@ -1,9 +1,12 @@
 import { CodeXml, Eye, Image, Workflow, WrapText } from "lucide-react";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import type { PagePreviewKind } from "./filePreview";
+import { filesKeys } from "./keys";
 
-/** ファイルの見出しの「折り返す」（横幅に入らない行を次の行へ続けるか。エディタの中の ⌥Z と同じ） */
+/** ファイルの見出しの「折り返す」（横幅に入らない行を次の行へ続けるか。エディタの中の折り返しを切り替えるキー filesKeys.toggleWrap と同じ。説明にそのキーを添える） */
 export function WrapToggle({ wrap, onChange }: { wrap: boolean; onChange: (wrap: boolean) => void }) {
+  const wrapKey = useCommandKeys(filesKeys.toggleWrap);
   return (
     <IconButton
       icon={WrapText}
@@ -11,7 +14,7 @@ export function WrapToggle({ wrap, onChange }: { wrap: boolean; onChange: (wrap:
       aria-pressed={wrap}
       label={wrap ? "折り返さない" : "折り返す"}
       title={wrap ? "折り返さない（横幅に入らない行は横にスクロールする）" : "折り返す（横幅に入らない行を次の行へ続ける）"}
-      keys="⌥Z"
+      keys={wrapKey ?? undefined}
       onClick={() => onChange(!wrap)}
     />
   );
