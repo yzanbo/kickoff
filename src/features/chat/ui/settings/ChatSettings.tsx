@@ -9,6 +9,7 @@ import { AiCreateChatField } from "./AiCreateChatField";
 import { AiWriteOtherProjectsField } from "./AiWriteOtherProjectsField";
 import { ReadTimingField } from "./ReadTimingField";
 import { settingsItemsOf } from "@/features/settings/ui";
+import type { Setting } from "@/foundation/ui/storage";
 
 /** 自動のアーカイブで選べる日数（null はしない） */
 const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
@@ -20,14 +21,17 @@ const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
   { value: 30, label: "30 日" },
 ];
 
+/** アーカイブ・削除の前に確かめるか（確かめのダイアログの「次からは確かめない」で切ったものをここで戻す。この Mac の画面の設定） */
+function ConfirmField({ setting, label, help }: { setting: Setting<boolean>; label: string; help: string }) {
+  const [on, setOn] = useSetting(setting);
+  return <CheckField label={label} help={help} checked={on} onChange={setOn} />;
+}
+
 /** 設定: チャットの扱い（既読にするタイミング・完了したチャットの自動のアーカイブ・上の機能の欄（自動圧縮を始める量）・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
 export function ChatSettings() {
   const settings = useAppSettings().data;
   // ✕ を押したときの扱い（この Mac の画面の設定）
   const [closeAction, setCloseAction] = useSetting(storage.settings.closeAction);
-  // アーカイブ・削除の前に確かめるか（確かめのダイアログの「次からは確かめない」で切ったものをここで戻す。この Mac の画面の設定）
-  const [confirmArchive, setConfirmArchive] = useSetting(storage.settings.confirmArchive);
-  const [confirmDelete, setConfirmDelete] = useSetting(storage.settings.confirmDelete);
   // ほかのチャットが作業中の作業場所へ新しいチャットを送るとき（これもこの Mac の画面の設定）
   const [busyAction, setBusyAction] = useSetting(storage.settings.busyWorkplaceAction);
   if (!settings) return null;
@@ -68,17 +72,15 @@ export function ChatSettings() {
           onChange={setCloseAction}
           options={CHAT_CLOSE_ACTIONS.map((value) => ({ value, label: CHAT_CLOSE_ACTION_LABELS[value] }))}
         />
-        <CheckField
+        <ConfirmField
+          setting={storage.settings.confirmArchive}
           label="チャットをアーカイブする前に確かめる"
           help="切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。アーカイブから戻すときはいつも確かめます。"
-          checked={confirmArchive}
-          onChange={setConfirmArchive}
         />
-        <CheckField
+        <ConfirmField
+          setting={storage.settings.confirmDelete}
           label="チャットを削除する前に確かめる"
           help="切ると、確かめずに Kickoff のゴミ箱へ入れます（1 件なら「元に戻す」の知らせを出し、プロジェクトの「ゴミ箱」からも戻せます）。確かめのダイアログの「次からは確かめずに削除する」でも切れます。"
-          checked={confirmDelete}
-          onChange={setConfirmDelete}
         />
         <ChoiceField<BusyWorkplaceAction>
           label="ほかのチャットが作業中の作業場所で、新しいチャットを始めるとき"
