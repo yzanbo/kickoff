@@ -15,7 +15,7 @@ AI ごとの CLI・SDK のつなぎ方。共通の口は `types.ts`、共有の�
 - 守り: Claude はフック（ツールは PreToolUse、スキルの本文のシェルは PreSkillShellCommand。後者で効くのは断るだけ）、聞いてくる CLI は `guard` → `byMode`（`permissionMode.ts`）。Codex は承認を `on-request` にしてフックで当て、砂場は権限プロファイル。効かなければ始めない（`HOOK_INACTIVE`・`PERMISSIONS_INACTIVE`）。ACP はモードを「毎回聞く」か `plan` にして権限の頼みで当てる（Gemini は `acp/sandbox.ts` で包む）。
 - 見せないノートと保存先（`store`。例外は `storeGuardOf`）は Claude・Gemini・Codex の砂場で読みも止める（ほかは門だけ）。Claude は例外を `allowRead` で戻す。書きは戻せないので、書ける場所が保存先を含めば中の項目 `unwritable` を止める。見せないノートは deny にも。
 - 設定は各 CLI と同じく読む（Claude は `settingSources`、Codex は config.toml を書き換えずスレッドの上書きで渡す）。モデル・深さは決めていなければ指定しない。
-- 鍵は引数・環境変数に載せない（ACP の MCP は `mcpCapabilities.http` のときだけ）。Codex の API キーは `CODEX_API_KEY`（ログインの口は使わない）。Gemini は agy のログインか API キー（`acp/auth.ts`）。
+- 鍵は引数・環境変数に載せない（ACP の MCP は `mcpCapabilities.http` のときだけ）。Codex の API キーは `CODEX_API_KEY`（ログインの API は使わない）。Gemini は agy のログインか API キー（`acp/auth.ts`）。
 
 ## 落とし穴
 - 中断済みの signal は後から登録しても知らせが来ない（起動の途中は `turnLifecycle.ts` が `signal.aborted` を先に見る）。
