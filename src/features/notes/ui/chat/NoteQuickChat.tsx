@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import type { AgentState, Attachment, Chat } from "@shared/chat/types";
 import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
 import { notesApi } from "@/features/notes/ui/api";
-import { chatComposerDraft, Composer } from "@/features/composer/ui";
+import { chatComposerDraft, Composer, useSendKeyHints } from "@/features/composer/ui";
 import { useChatOptions } from "@/features/ai/ui";
 import { useChatSend } from "@/features/composer/ui";
 import { handBackFromOf } from "@/features/childChats/ui";
@@ -22,9 +22,12 @@ const STATUS_TEXTS: Record<Exclude<AgentState, "read">, string> = {
   unread: "終わりました（返事は会話で）",
 };
 
-/** ふだんの入力欄の案内（作業中は、チャット欄と同じく送り方の案内にする）。画像・PDF・Office などは中身を直すより、ファイルについて頼むことが多い */
-const PLACEHOLDER = "このページの直し方を AI に頼む（例: 表を日付順に / 見出しの色を青に）。Enter で送る、Shift+Enter で改行";
-const FILE_PLACEHOLDER = "このファイルについて AI に頼む（例: 要約して / 中の表をノートにまとめて）。Enter で送る、Shift+Enter で改行";
+/**
+ * ふだんの入力欄の案内（送るキー・改行のキーは描くときに添える。作業中は、チャット欄と同じく送り方の案内にする）。
+ * 画像・PDF・Office などは中身を直すより、ファイルについて頼むことが多い
+ */
+const PLACEHOLDER = "このページの直し方を AI に頼む（例: 表を日付順に / 見出しの色を青に）";
+const FILE_PLACEHOLDER = "このファイルについて AI に頼む（例: 要約して / 中の表をノートにまとめて）";
 
 /**
  * ノートのページの下の、そのノートを AI に直してもらう入力欄（ノートのチャットの欄を閉じている間だけ出す）。
@@ -167,6 +170,9 @@ function NoteQuickComposer({
     beforeSend,
     from: handBackFromOf(chat?.id ?? 0),
   });
+  // ふだんの案内に添える送るキー・改行のキーは、チャット欄と同じ（キーのないものは省く）
+  const hints = useSendKeyHints("送る");
+  const ask = isTextNoteKind(noteFileKindOf(path)) ? PLACEHOLDER : FILE_PLACEHOLDER;
   // まだチャットがなければ、送るとノートのチャットを作る（一覧の知らせを待たずに入れ、様子の行・チャットの欄がすぐこのチャットを指すように）
   const start = async (text: string, attachments: Attachment[]) => {
     await beforeSend();
@@ -180,7 +186,7 @@ function NoteQuickComposer({
         place={{ projectId, worktree: chat?.worktree_path ?? null, chatId: chat?.id ?? null }}
         options={options}
         // 作業中・止めている送信待ちがあるときは、送り方（いま / あとで）に合わせた案内と送信ボタンの説明（チャット欄と同じ）
-        placeholder={busy || queued ? send.placeholder : isTextNoteKind(noteFileKindOf(path)) ? PLACEHOLDER : FILE_PLACEHOLDER}
+        placeholder={busy || queued ? send.placeholder : hints ? `${ask}。${hints}` : ask}
         send={{
           busy,
           stopping,

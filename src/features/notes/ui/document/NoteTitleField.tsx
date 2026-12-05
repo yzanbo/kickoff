@@ -1,5 +1,7 @@
-import { isCancelKey, isComposing, isKey, isSaveKey } from "@/foundation/ui/lib/keys";
 import { noteExtensionOf } from "@shared/notes/kinds";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { documentKeys, fieldKeys } from "@/foundation/ui/kit/keys";
+import { notesKeys } from "@/features/notes/ui/keys";
 import { parentOf } from "@/features/notes/ui/notePaths";
 import type { useNoteEditMenu } from "./useNoteEditMenu";
 
@@ -7,7 +9,8 @@ const TITLE_MAX = 120; // 題名の欄に書ける長さ（文字）
 
 /**
  * 開いたノートの見出しの題名の欄（すぐ後ろに拡張子を続け、ファイル名と同じに見せる。その後ろにフォルダ）。いつでも書き換えられる欄
- * （押せばそのままキャレットが入る。入力の画面に切り替えない）で、⌘S・Enter で onSave（本文を保存してから名前を変える）、Esc で元の題名に戻す。
+ * （押せばそのままキャレットが入る。入力の画面に切り替えない）で、保存のキー（document.save。⌘S）と題名の欄で保存するキー（notes.titleSave。Enter）で
+ * onSave（本文を保存してから名前を変える）、名前を変えている欄のやめるキー（field.cancel。Esc）で元の題名に戻す。
  * 右クリックは本文と同じメニュー（切り取り・貼り付けはこの欄に効く。何も選んでいなければ、コピーは題名の全体）。
  * readOnly は名前を変えられないファイル（隠しファイル。コアも「.」で始まる名前の操作を断る）で、選んでコピーだけできる
  */
@@ -30,6 +33,8 @@ export function NoteTitleField({
 }) {
   const extension = noteExtensionOf(path);
   const folder = parentOf(path);
+  // 説明に添える保存のキー（なければ添えない）
+  const saveKey = useCommandKeys(documentKeys.save);
   return (
     <div className="note-head-title">
       <input
@@ -38,8 +43,8 @@ export function NoteTitleField({
         maxLength={TITLE_MAX}
         spellCheck={false}
         readOnly={readOnly}
-        aria-label={readOnly ? "ファイルの名前（隠しファイルは名前を変えられません）" : "ノートの名前（⌘S で保存）"}
-        title={readOnly ? path : `${path}（書き換えて ⌘S で名前を変える）`}
+        aria-label={readOnly ? "ファイルの名前（隠しファイルは名前を変えられません）" : saveKey ? `ノートの名前（${saveKey} で保存）` : "ノートの名前"}
+        title={readOnly || !saveKey ? path : `${path}（書き換えて ${saveKey} で名前を変える）`}
         onChange={(e) => onTitle(e.target.value)}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -60,12 +65,12 @@ export function NoteTitleField({
           );
         }}
         onKeyDown={(e) => {
-          if (isComposing(e) || readOnly) return;
-          if (isSaveKey(e) || isKey(e, "Enter")) {
+          if (readOnly) return;
+          if (matchKeyOf(e, documentKeys.save) || matchKeyOf(e, notesKeys.titleSave)) {
             e.preventDefault();
             onSave();
-          } else if (isCancelKey(e) && title !== savedTitle) {
-            // 元の題名に戻す（右の欄を閉じる Esc には渡さない）
+          } else if (title !== savedTitle && matchKeyOf(e, fieldKeys.cancel)) {
+            // 元の題名に戻す（右の欄を閉じるキーには渡さない。題名を変えていなければ渡す）
             e.preventDefault();
             e.stopPropagation();
             onTitle(savedTitle);

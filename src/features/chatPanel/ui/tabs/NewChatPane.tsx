@@ -7,8 +7,7 @@ import { askNewWorktreeBranch, WorkplacePicker } from "@/foundation/ui/workplace
 import { isGoneWorktree, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { countBusyAt } from "@/foundation/ui/workplace/workplace";
 import { chooseBusyWorkplaceAction, currentChats, useChats, chatsApi, BusyNeighborsNotice, useBusyNeighbors } from "@/features/chat/ui";
-import { appendDraft, claimVoiceHandoff, Composer, composerKeys, composerPills, focusDraft, keyHints, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
 import { AgentSplit } from "@/features/chatPanel/ui/agents/AgentSplit";
@@ -89,9 +88,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   const shows = useChatHeaderItems();
   const rowHidden = useChatHeaderRowHidden();
   // 入力欄の案内のキーは、チャット欄と同じ送るキー・改行のキー（キーのないものは案内から省く）
-  const sendKey = useCommandKeys(composerKeys.send);
-  const newlineKey = useCommandKeys(composerKeys.newline);
-  const hints = keyHints([[sendKey, "送信"], [newlineKey, "改行"]], "、");
+  const hints = useSendKeyHints();
 
   const ready = projectsLoaded && (chats.loaded || chats.error !== undefined);
   // 入力欄の下書きは下書きの店（書くたびにすぐ残す。送る前の添付も）

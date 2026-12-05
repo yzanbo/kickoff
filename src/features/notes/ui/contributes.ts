@@ -1,4 +1,5 @@
 // notes が拡張点に出すもの（app/renderer/registry.ts が入れる）
+import { keyItems } from "@/foundation/ui/commands";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { lazyPart } from "@/foundation/ui/points";
 import { messageActions, type MessageMenuContext, type SelectionContext } from "@/features/conversation/ui";
@@ -26,6 +27,7 @@ import { allNotesView } from "./allNotes/allNotesView";
 import { trashKinds } from "@/features/trash/ui";
 import { aiHiddenNoteTrashKind } from "./trashKind";
 import { hiddenFilesCommand } from "./tree/hiddenFiles";
+import { notesKeys } from "./keys";
 
 export const contributes = [
   panelTabs.item(noteTabKind),
@@ -61,6 +63,8 @@ export const contributes = [
   ...allViewContributions(allNotesView),
   // ⌘⇧. で一覧の隠しファイルを表示 / 隠す
   hiddenFilesCommand,
+  // その場所だけで効くキー（表のセル・Excel の表・題名の欄・選んだ行・整理の頼みの欄）
+  ...keyItems(notesKeys),
   // アプリの根に置く物
   ...notesHosts.map((h) => appHosts.item(h)),
 ];

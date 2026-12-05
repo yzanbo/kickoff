@@ -1,7 +1,10 @@
-// 表のセルの中のキー: Tab / ⇧Tab で隣のセル、Enter で下のセル、⇧Enter でセルの中の改行（<br>）、
-// 矢印はセルの端まで来たら隣のセル（表の端なら表の外の行）、Esc で表のすぐ後ろの行へ出る。⌘Z は本体の履歴で戻す
+// 表のセルの中のキー（既定は Tab / ⇧Tab で隣のセル、Enter で下のセル、⇧Enter でセルの中の改行（<br>）、
+// 矢印はセルの端まで来たら隣のセル（表の端なら表の外の行）、Esc で表のすぐ後ろの行へ出る）。キーは notesKeys の宣言から読む（entryBinding）。
+// ⌘Z は本体の履歴で戻す（元に戻すのは CodeMirror の既定のキーなので、キーの名前のまま）
 import { redo, undo } from "@codemirror/commands";
 import type { EditorView, KeyBinding } from "@codemirror/view";
+import { entryBinding } from "@/foundation/ui/kit/codemirror/entryBinding";
+import { notesKeys } from "@/features/notes/ui/keys";
 import { addRow } from "./tableActions";
 import { dispatchOpeningCell, openCellOf, openCellTable } from "./tableField";
 import { bodyRows, cellRange, columnCount, nextCell, previousCell, type CellAddress } from "./tableModel";
@@ -75,28 +78,22 @@ export function cellKeymap(main: EditorView): KeyBinding[] {
   const atStart = (cell: EditorView) => cell.state.selection.main.empty && cell.state.selection.main.head === 0;
   const atEnd = (cell: EditorView) => cell.state.selection.main.empty && cell.state.selection.main.head === cell.state.doc.length;
   return [
-    // 最後のセルの Tab・最後の行の Enter は、行を足して移る
-    { key: "Tab", run: () => move(main, nextCell, "end") || addRowFromCell(main, true) },
-    { key: "Shift-Tab", run: () => move(main, (at, columns) => previousCell(at, columns), "end") || true },
-    { key: "Enter", run: () => move(main, (at, _c, rows) => (at.row + 1 < rows ? { row: at.row + 1, col: at.col } : null), "end") || addRowFromCell(main, false) },
-    {
-      key: "Shift-Enter",
-      run: (cell) => {
-        cell.dispatch(cell.state.replaceSelection("<br>"), { userEvent: "input" });
-        return true;
-      },
-    },
-    { key: "ArrowLeft", run: (cell) => atStart(cell) && move(main, (at, columns) => previousCell(at, columns), "end") },
-    { key: "ArrowRight", run: (cell) => atEnd(cell) && move(main, nextCell, "start") },
-    { key: "ArrowUp", run: (cell) => vertical(main, cell, "up") },
-    { key: "ArrowDown", run: (cell) => vertical(main, cell, "down") },
-    {
-      key: "Escape",
-      run: () => {
-        leaveTable(main, "down");
-        return true;
-      },
-    },
+    // 最後のセルの「次のセル」・最後の行の「下のセル」は、行を足して移る
+    entryBinding(notesKeys.tableNextCell, () => move(main, nextCell, "end") || addRowFromCell(main, true)),
+    entryBinding(notesKeys.tablePreviousCell, () => move(main, (at, columns) => previousCell(at, columns), "end") || true),
+    entryBinding(notesKeys.tableCellBelow, () => move(main, (at, _c, rows) => (at.row + 1 < rows ? { row: at.row + 1, col: at.col } : null), "end") || addRowFromCell(main, false)),
+    entryBinding(notesKeys.tableLineBreak, (cell) => {
+      cell.dispatch(cell.state.replaceSelection("<br>"), { userEvent: "input" });
+      return true;
+    }),
+    entryBinding(notesKeys.tableEdgePrevious, (cell) => atStart(cell) && move(main, (at, columns) => previousCell(at, columns), "end")),
+    entryBinding(notesKeys.tableEdgeNext, (cell) => atEnd(cell) && move(main, nextCell, "start")),
+    entryBinding(notesKeys.tableEdgeUp, (cell) => vertical(main, cell, "up")),
+    entryBinding(notesKeys.tableEdgeDown, (cell) => vertical(main, cell, "down")),
+    entryBinding(notesKeys.tableLeave, () => {
+      leaveTable(main, "down");
+      return true;
+    }),
     { key: "Mod-z", run: () => afterHistory(main, undo(main)) },
     { key: "Mod-Shift-z", run: () => afterHistory(main, redo(main)) },
     { key: "Mod-y", run: () => afterHistory(main, redo(main)) },
@@ -116,10 +113,10 @@ function afterHistory(main: EditorView, done: boolean): boolean {
   return true;
 }
 
-/** 本文から矢印で表に入る（表を飛び越さない）: 表のすぐ上の行から ↓ で見出しの行、すぐ下の行から ↑ で最後の行の最初のセル */
+/** 本文から表に入る（表を飛び越さない）: 表のすぐ上の行から下の表の見出しの行、すぐ下の行から上の表の最後の行の最初のセルへ（既定は ↓ / ↑） */
 export const enterTableKeymap: KeyBinding[] = [
-  { key: "ArrowDown", run: (main) => enterFrom(main, "down") },
-  { key: "ArrowUp", run: (main) => enterFrom(main, "up") },
+  entryBinding(notesKeys.intoTableBelow, (main) => enterFrom(main, "down")),
+  entryBinding(notesKeys.intoTableAbove, (main) => enterFrom(main, "up")),
 ];
 
 function enterFrom(main: EditorView, direction: "up" | "down"): boolean {

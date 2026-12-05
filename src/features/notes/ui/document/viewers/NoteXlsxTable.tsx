@@ -1,9 +1,11 @@
 import "./NoteSheet.css";
 import { Plus } from "lucide-react";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
 import { progressiveSlice } from "@/foundation/ui/lib/progressive";
+import { notesKeys } from "@/features/notes/ui/keys";
 import { columnName } from "./xlsxCellModel";
 import type { XlsxSheetView } from "./xlsxSheetModel";
 import { tableCutNote } from "./tableLimits";
@@ -49,13 +51,21 @@ export default function NoteXlsxTable({
   const budget = useProgressivePage(progressKey);
   const { shown } = progressiveSlice(view.rows, budget);
   const cut = view.rowsCut || view.columnsCut;
+  // 書ける表の読み上げに添える、いまのキー（動く・書き換える。キーのないものは省く）
+  const up = useCommandKeys(notesKeys.sheetUp);
+  const down = useCommandKeys(notesKeys.sheetDown);
+  const left = useCommandKeys(notesKeys.sheetLeft);
+  const right = useCommandKeys(notesKeys.sheetRight);
+  const editKey = useCommandKeys(notesKeys.sheetEdit);
+  const moveKeys = [up, down, left, right].filter(Boolean).join("");
+  const keyHint = [moveKeys && `${moveKeys} で動き`, editKey && `${editKey} で書き換え`].filter(Boolean).join("、");
   return (
     <div className="note-sheet-book">
       <div
         ref={grid}
         className="note-sheet"
         role="region"
-        aria-label={editable ? "シート（矢印で動き、Enter で書き換え）" : "シート"}
+        aria-label={editable && keyHint ? `シート（${keyHint}）` : "シート"}
         // カーソルはピントを表に置いたまま動かす（セルにはピントを置かない）
         tabIndex={0}
         onKeyDown={g.onGridKeyDown}

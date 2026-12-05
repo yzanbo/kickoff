@@ -6,7 +6,7 @@ import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
 import { notesApi } from "@/features/notes/ui/api";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { appendDraft, appendToDraft, Composer, focusDraft, type ComposerDraft } from "@/features/composer/ui";
+import { appendDraft, appendToDraft, Composer, focusDraft, useSendKeyHints, type ComposerDraft } from "@/features/composer/ui";
 import { forgetNoteChatStartDraft, noteChatStartDraft } from "./noteChatStartDraft";
 import { useChatOptions } from "@/features/ai/ui";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -135,6 +135,11 @@ function NoteChatStart({
   const options = useChatOptions({ projectId });
   // 会話の横幅はチャットの画面と同じ（標準なら上限で真ん中、広げるなら幅いっぱい。ノートの下の入力欄とも同じ）
   const [wide] = useWideText();
+  // 案内に添える送るキー・改行のキーは、チャット欄と同じ（キーのないものは省く）
+  const hints = useSendKeyHints("送る");
+  const ask = textual
+    ? "ノートについて話す（例: 機能案を一緒に考えて / 優先度順に並べて反映して）"
+    : "ファイルについて話す（例: 要約して / 大事な点を新しいノートにまとめて）";
   return (
     <div className={cx("chat-page chat-panel note-chat-start", wide && "wide")}>
       <div className="timeline">
@@ -156,11 +161,7 @@ function NoteChatStart({
           place={{ projectId, worktree: null, chatId: null }}
           options={options}
           draft={draft}
-          placeholder={
-            textual
-              ? "ノートについて話す（例: 機能案を一緒に考えて / 優先度順に並べて反映して）。Enter で送る、Shift+Enter で改行"
-              : "ファイルについて話す（例: 要約して / 大事な点を新しいノートにまとめて）。Enter で送る、Shift+Enter で改行"
-          }
+          placeholder={hints ? `${ask}。${hints}` : ask}
           send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: (text) => onStart(text, [], options.options) }}
         />
       </div>

@@ -1,7 +1,9 @@
 import { CodeXml, Eye, Save, Table, Workflow, type LucideIcon } from "lucide-react";
 import type { NoteKind } from "@shared/notes/kinds";
 import type { DocumentStatus } from "@/foundation/ui/document/documentState";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { documentKeys } from "@/foundation/ui/kit/keys";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -32,11 +34,11 @@ const VIEW_LABELS: Record<NoteViewKind, { preview: string; edit: string }> = {
   },
 };
 
-/** 保存の様子の文（見出しの右） */
+/** 保存の様子の文（見出しの右。未保存のときは、描くときに保存のキーを添える） */
 const SAVE_LABELS: Record<DocumentStatus, string> = {
   loading: "",
   saved: "保存済み",
-  dirty: "未保存（⌘S で保存）",
+  dirty: "未保存",
   saving: "保存中…",
   conflict: "ほかで変わりました",
   error: "保存できませんでした",
@@ -45,12 +47,15 @@ const SAVE_LABELS: Record<DocumentStatus, string> = {
 /** 見出しの保存の様子（題名だけ変えていても未保存）と、保存のボタン（読めるときだけ。shown = 読み終えた） */
 export function NoteSaveState({ status, titleChanged, shown, savable, onSave }: { status: DocumentStatus; titleChanged: boolean; shown: boolean; savable: boolean; onSave: () => void }) {
   const unsaved = status === "dirty" || status === "conflict" || status === "error" || titleChanged;
+  const shownStatus = titleChanged && status === "saved" ? "dirty" : status;
+  // 未保存の文とボタンの説明に添える保存のキー（なければ添えない）
+  const saveKey = useCommandKeys(documentKeys.save);
   return (
     <>
       <span className={cx("note-save-state", unsaved && "warn")} role="status">
-        {shown && SAVE_LABELS[titleChanged && status === "saved" ? "dirty" : status]}
+        {shown && (shownStatus === "dirty" && saveKey ? `${SAVE_LABELS.dirty}（${saveKey} で保存）` : SAVE_LABELS[shownStatus])}
       </span>
-      {savable && <IconButton icon={Save} label="保存" keys="⌘S" disabled={(status === "saved" && !titleChanged) || status === "saving"} onClick={onSave} />}
+      {savable && <IconButton icon={Save} label="保存" keys={saveKey ?? undefined} disabled={(status === "saved" && !titleChanged) || status === "saving"} onClick={onSave} />}
     </>
   );
 }

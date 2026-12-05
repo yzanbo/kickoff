@@ -8,8 +8,7 @@ import { useActionButton, useKnownChat, addChat, chatTitle, quoteComment } from 
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { DraftChatPage } from "@/features/conversation/ui/screen/DraftChatPage";
 import { useChatHeaderItems } from "@/features/conversation/ui/display/ChatDisplayMenu";
-import { appendDraft, Composer, composerKeys, composerPills, focusDraft, keyHints } from "@/features/composer/ui";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { appendDraft, Composer, composerPills, focusDraft, useSendKeyHints } from "@/features/composer/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/conversation/ui/storage";
 import { forgetNewChildDraft, newChildDraft } from "./newChildDraft";
@@ -65,9 +64,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   const project = useProjects().projectsById.get(parent.project_id);
   const shows = useChatHeaderItems();
   // 入力欄の案内のキーは、チャット欄と同じ送るキー・改行のキー（キーのないものは案内から省く）
-  const sendKey = useCommandKeys(composerKeys.send);
-  const newlineKey = useCommandKeys(composerKeys.newline);
-  const hints = keyHints([[sendKey, "送信"], [newlineKey, "改行"]], "、");
+  const hints = useSendKeyHints();
   const ask = inherit ? "親の会話の続きで聞きたいこと" : "新しく頼みたいこと";
   // 書きかけは親のチャットごとに残す（タブを移る・閉じる・開き直すでも消えない。作ったら消す）
   const draft = newChildDraft(parent.id);
