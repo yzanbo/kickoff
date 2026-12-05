@@ -5,7 +5,6 @@ import { useChatFileLinks } from "@/features/chat/ui";
 import { WorkplaceProvider } from "@/foundation/ui/workplace/workplaceContext";
 import { FileView } from "./FileView";
 import { fileTabPlace } from "./fileTabs";
-import { useCodeQuoteMenu } from "./useCodeQuoteMenu";
 import { useFilesGitStatus } from "./filesGit";
 import { useProjects } from "@/features/projects/ui";
 import { PopOutTabButton } from "@/features/panel/ui";
@@ -25,7 +24,7 @@ interface Props {
 /**
  * チャットの画面の右の欄の「ファイル」: 作業場所のファイルの中身（ファイルの画面と同じ FileView。編集・保存もできる）。行の番号があればその行を目立たせる。
  * 上の帯に、コミットしていない変更があれば「差分を見る」（右の欄の変更のタブのそのファイルの位置へ）と、「ファイルの画面で開く」（共通のチャットはファイルの画面がないので出さない）。
- * 中身の行の右クリックは「メインのチャット」に足すメニュー（useCodeQuoteMenu）
+ * 中身の行の右クリックは FileView のメニュー（useCodeQuoteMenu。このチャットに足す項目も出る）
  */
 export function SideFileView(props: Props) {
   return (
@@ -44,9 +43,8 @@ function SideFileBody({ projectId, worktree, path, line, tabOf }: Props) {
   // 共通のチャットにはファイルの画面がない（links.openInEditor が null）
   const openInEditor = links ? links.openInEditor : () => open({ kind: "file", projectId, ...ref, worktree });
   const repoPath = projectsById.get(projectId)?.repo_path ?? "";
-  const codeMenu = useCodeQuoteMenu({ projectId, dir: worktree ?? (repoPath || undefined) });
   return (
-    <div className="side-file" onContextMenu={codeMenu.onContextMenu}>
+    <div className="side-file">
       <div className="side-file-bar bar">
         {changed && (
           <button type="button" className="btn" data-size="sm" title="このファイルのコミットしていない変更を、右の欄の「変更」で見ます" onClick={() => links?.openChanges(path)}>
@@ -70,9 +68,7 @@ function SideFileBody({ projectId, worktree, path, line, tabOf }: Props) {
         git={git}
         onSaved={() => void git.refresh()}
         tab={tabOf && fileTabPlace(tabOf.panelKey, tabOf.tabKey)}
-        inSide={codeMenu.inSide}
       />
-      {codeMenu.element}
     </div>
   );
 }

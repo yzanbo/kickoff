@@ -1,6 +1,6 @@
 // 編集の部品（CodeEditor）の補助: 作ったエディタへの付け足し（attach…）と、Git との違いの帯の飾り・選んでいる所の読み方
 import * as monaco from "./monacoEditor";
-import { registerCodeSelection, type CodeSelection } from "@/foundation/ui/code/codeSelection";
+import { registerCodeEdit, registerCodeSelection, type CodeSelection } from "@/foundation/ui/code/codeSelection";
 import { quickDiff, type QuickDiffHunk } from "@/foundation/ui/diff/quickDiff";
 import type { BlameLines } from "./filesGit";
 import { syncMonacoFindOptions } from "./monacoFindOptions";
@@ -99,8 +99,25 @@ export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
   return disposable(() => {});
 };
 
-/** 選んでいる所の読み方を入れ物に登録する（右の欄で選んだ行をチャットに足す。codeSelection.ts） */
-export const attachSelection: EditorAttachment = (editor, _model, ctx) => disposable(registerCodeSelection(ctx.host, () => readSelection(editor)));
+/** 選んでいる所の読み方と書き換え方を入れ物に登録する（選んだ行をチャットに足す・右クリックの切り取りと貼り付け。codeSelection.ts） */
+export const attachSelection: EditorAttachment = (editor, _model, ctx) => {
+  const unread = registerCodeSelection(ctx.host, () => readSelection(editor));
+  const unedit = registerCodeEdit(ctx.host, (text) => replaceSelections(editor, text));
+  return disposable(() => {
+    unedit();
+    unread();
+  });
+};
+
+/** 選んでいる所（複数のカーソルならそれぞれ）を text に置き換え、元に戻すで 1 回に戻せるようにする。メニューを閉じたあとも打ち続けられるようピントを戻す */
+function replaceSelections(editor: monaco.editor.IStandaloneCodeEditor, text: string) {
+  const selections = editor.getSelections();
+  if (!selections || editor.getOption(monaco.editor.EditorOption.readOnly)) return;
+  editor.pushUndoStop();
+  editor.executeEdits("contextMenu", selections.map((range) => ({ range, text, forceMoveMarkers: true })));
+  editor.pushUndoStop();
+  editor.focus();
+}
 
 /** ⌘F の検索の欄（ほかの検索の欄と同じ部品 MonacoFindBar。「Aa」「ab」「.*」はほかの検索の欄と同じ値にそろえる） */
 export const attachFind: EditorAttachment = (editor, _model, ctx) => {

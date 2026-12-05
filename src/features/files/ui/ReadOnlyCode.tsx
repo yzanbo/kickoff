@@ -20,7 +20,7 @@ export function ReadOnlyCode({ path, content, line, wrap }: { path: string; cont
   }, [line, lines]);
 
   return (
-    // data-quote-path・data-no: 右の欄・別ウィンドウで行を選んでチャットに足すとき（useCodeQuoteMenu・SideSelectionAttach）に読む
+    // data-quote-path・data-no: 右クリックのメニュー（useCodeQuoteMenu）と、右の欄・別ウィンドウで行を選んでチャットに足すとき（SideSelectionAttach）に読む
     <table className={cx("diff-table", !wrap && "no-wrap")} data-quote-path={path}>
       <colgroup>
         <col className="diff-col-no" />
