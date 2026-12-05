@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { codexCreditSpendText, codexCreditStateOf, extraUsageSpendText, formatMinorAmount, overageStateOf } from "./overage";
 import type { PayAsYouGo } from "@shared/ai/usage";
+import { makePayAsYouGo as pay } from "@shared/ai/testing";
 
-const pay = (patch: Partial<PayAsYouGo> = {}): PayAsYouGo => ({ enabled: true, unlimited: false, balance: null, utilization: null, used: null, limit: null, currency: "USD", spending: null, checked_at: null, ...patch });
 const checked = "2026-11-18T00:00:00Z";
 
 test("超過分の様子: いま超過分で動いている知らせが先、次に追加の使用枠のオン・オフ、どちらもなければ不明", () => {

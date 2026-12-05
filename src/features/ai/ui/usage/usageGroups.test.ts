@@ -1,20 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ProviderUsage } from "@shared/ai/usage";
-import { makeProviderStatus } from "@shared/ai/testing";
+import { makeProviderStatus, makeProviderUsage } from "@shared/ai/testing";
 import { usageGroups } from "./usageGroups";
 
-const service = (provider: ProviderUsage["provider"], patch: Partial<ProviderUsage> = {}): ProviderUsage => ({
-  provider,
-  status: "ok",
-  plan: "plus",
-  account: null,
-  windows: [{ key: "primary", label: "5時間", utilization: 10, resets_at: null }],
-  notes: [],
-  pay_as_you_go: null,
-  fetched_at: "2026-11-18T00:00:00Z",
-  ...patch,
-});
+const service = (provider: ProviderUsage["provider"], patch: Partial<ProviderUsage> = {}): ProviderUsage =>
+  makeProviderUsage(provider, { plan: "plus", windows: [{ key: "primary", label: "5時間", utilization: 10, resets_at: null }], ...patch });
 
 /** 届いている使用状況の一覧から引く（プランの枠の AI の店と一覧をまとめた形） */
 const from = (list: ProviderUsage[] | undefined) => (provider: ProviderUsage["provider"]) => list?.find((u) => u.provider === provider);

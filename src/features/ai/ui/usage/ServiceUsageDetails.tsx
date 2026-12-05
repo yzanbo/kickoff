@@ -1,12 +1,11 @@
 import "./ServiceUsageDetails.css";
 import { providerCan, PROVIDERS } from "@shared/ai/providers";
-import { paysByCredits, usageErrorOf, type ProviderUsage } from "@shared/ai/usage";
+import { usageErrorOf, type ProviderUsage } from "@shared/ai/usage";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { formatClock } from "@/foundation/ui/lib/time";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { StatusDot, toneOf } from "@/foundation/ui/kit/StatusDot";
 import { PLANNED_BADGE } from "@/features/ai/ui/provider/plannedProviders";
-import { SpendState } from "./SpendState";
 import { idleTextOf, planLabel } from "./usage";
 import { UsageFetchedNote } from "./UsageFetchedNote";
 import { UsageMeter } from "./UsageMeter";
@@ -21,14 +20,13 @@ interface Props {
   planned?: boolean;
 }
 
-/** サービスごとの使用状況（枠・アカウント・クレジットの様子（Codex）・補足と、取得できない理由。取り直しに失敗しても直前の枠は残す） */
+/** サービスごとの使用状況（枠・アカウント・補足と、取得できない理由。取り直しに失敗しても直前の枠は残す） */
 export function ServiceUsageDetails({ service, variant = "popover", error, planned = false }: Props) {
   return variant === "panel" ? <ServicePanel service={service} planned={planned} /> : <ServicePopover service={service} error={error} />;
 }
 
 /** 下の帯の詳細の中身（プランの枠でない AI。プランの使用枠の AI は PlanUsageDetails） */
 function ServicePopover({ service, error }: { service: ProviderUsage; error?: string }) {
-  const credits = paysByCredits(service.provider) ? service.pay_as_you_go : null;
   return (
     <div className="usage-popover-body">
       {service.account && <p className="muted small usage-popover-foot">{service.account}</p>}
@@ -37,7 +35,6 @@ function ServicePopover({ service, error }: { service: ProviderUsage; error?: st
           <UsageMeter key={window.key} window={window} />
         )) : <p className="muted small usage-popover-foot">使用枠の情報はありません</p>
       )}
-      {service.status === "ok" && credits && <SpendState kind="credits" pay={credits} />}
       {service.notes.length > 0 && <p className="muted small usage-popover-foot">{service.notes.join(" ・ ")}</p>}
       {service.message && (service.status === "error"
         ? <ErrorText message={service.message} />
