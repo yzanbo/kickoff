@@ -8,7 +8,7 @@ import { parsePanelKey, type PanelSurface } from "@/features/panel/ui/surface";
 import type { TabBase } from "@/features/panel/ui/kind";
 import { closeTab, returnToHome } from "./actions";
 import { rememberClosedTab } from "./closedTabs";
-import { isLinkedTab } from "./panelState";
+import { focusedTabOf, isLinkedTab } from "./panelState";
 import { allPanels, dispatchPanel, kindOf, panelStateOf, surfaceOf } from "./panelStore";
 
 /**
@@ -73,9 +73,8 @@ export function closeFocusedTabOrWindow(): boolean {
     return true;
   }
   const state = panelStateOf(panel);
-  const pane = focusedPane(state.layout);
-  const tab = state.tabs.find((t) => t.key === pane.active);
+  const tab = focusedTabOf(state);
   if (!state.open || !tab) return false;
-  closeTabAsButton(panel, tab, isHomePane(state.layout, pane.id));
+  closeTabAsButton(panel, tab, isHomePane(state.layout, focusedPane(state.layout).id));
   return true;
 }

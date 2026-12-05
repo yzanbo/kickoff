@@ -3,6 +3,7 @@ import { storage } from "./storage";
 
 export type { PanelTab, TerminalTarget } from "./panelTypes";
 export type { PanelState } from "./state/panelState";
+export { focusedTabOf } from "./state/panelState";
 export type { PaneLayout, PaneLeaf, PaneNode, SplitDir } from "./layout/paneTree";
 export { activeTabOf, focusedPane, homePane, isTabVisible, leavesOf, paneOfTab, singlePane } from "./layout/paneTree";
 export { reconcileLayout } from "./layout/paneLayout";

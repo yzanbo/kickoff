@@ -5,14 +5,12 @@ import { commands, useCommandHandler } from "@/foundation/ui/commands";
 import { parsePopout } from "@/foundation/ui/navigation/popout";
 import type { AppHost } from "@/foundation/ui/shell/points";
 import { activeChatScreen, CHAT_SIDE_SURFACE, chatSidePanel, CHATS_SURFACE, chatsPanel, knownChat, runChatCommand, shownChatCommands } from "@/features/chat/ui";
-import { draftScope, focusedPane, panelStateOf, parsePanelKey, tabKeysPanelKey, togglePanel, type DraftScope, type PanelTab } from "@/features/panel/ui";
+import { draftScope, focusedTabOf, panelStateOf, parsePanelKey, tabKeysPanelKey, togglePanel, type DraftScope, type PanelTab } from "@/features/panel/ui";
 
 /** 欄のピントのあるペインで見ているタブ（欄が閉じていれば undefined） */
 function shownTabIn(key: string): PanelTab | undefined {
   const state = panelStateOf(key);
-  if (!state.open) return undefined;
-  const active = focusedPane(state.layout).active;
-  return state.tabs.find((t) => t.key === active);
+  return state.open ? focusedTabOf(state) : undefined;
 }
 
 /** チャットのタブ・送る前の新しいチャットのタブの右の欄の範囲（ほかのタブは右の欄を持たない） */

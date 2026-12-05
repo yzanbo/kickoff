@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { mapTabs, usePanel, type PanelScope, focusedPane } from "@/features/panel/ui";
+import { mapTabs, usePanel, type PanelScope, focusedTabOf } from "@/features/panel/ui";
 import type { Selection } from "./tabSelection";
 import { isUnder, remapPrefix } from "@shared/foundation/path";
 import { dirtyUnder } from "@/foundation/ui/document/unsaved";
@@ -16,7 +16,7 @@ export function useFileTabs(projectId: number, scope: PanelScope) {
   const panel = usePanel("files", scope);
   const { key } = panel;
   const root = workplaceKey(useWorkplace(projectId));
-  const focused = panel.tabs.find((t) => t.key === focusedPane(panel.layout).active);
+  const focused = focusedTabOf(panel);
   const selected = useMemo(() => (focused?.kind === "projectFile" ? selectionOf(focused) : undefined), [focused]);
   return {
     panel,
