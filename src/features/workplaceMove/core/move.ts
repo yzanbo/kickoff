@@ -8,12 +8,11 @@ import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
-import { replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
+import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
 import { currentBranch } from "@/foundation/core/workplace/reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
 import type { AgentProvider } from "@/features/ai/core/index";
-import type { UploadStore } from "@/features/attachments/core/index";
-import { prepareProviderHandoff } from "@/features/providerSwitch/core/index";
+import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
 
 export interface WorkplaceMoveDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects">;
@@ -21,7 +20,7 @@ export interface WorkplaceMoveDeps {
   /** 写したあとの古い会話記録をゴミ箱へ入れる口（ほかのチャット・ほかの Kickoff が使っていれば入れない） */
   sessionTrash?: SessionTrash;
   /** 新しい会話に渡す会話の記録の長文を置く添付の保存先（作業場所を移しても会話を続けられない AI のとき） */
-  uploads: Pick<UploadStore, "save" | "resolve" | "remove">;
+  uploads: Pick<UploadStore, "save" | "resolve">;
 }
 
 export interface WorkplaceMoveInput {
@@ -135,12 +134,12 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
 }
 
 /**
- * 新しい会話に渡す会話の記録（AI を替えて続けると同じ形。長文は添付の保存先に写す）。用意できなければ、利用者・AI が移すときは移さずに 400、
+ * 新しい会話に渡す会話の記録（AI を替えて続けると同じ chat の prepareTranscriptHandoff。長ければ全文を添付の置き場に置く）。用意できなければ、利用者・AI が移すときは移さずに 400、
  * 自動で変えるとき（元の作業場所はもうない）は記録の読み方だけを案内する（元の会話は元の作業フォルダでしか続かないので、続けない）
  */
 async function restartHandoff(deps: WorkplaceMoveDeps, chatId: number, manual: boolean): Promise<{ context: string; created: Attachment[] }> {
   try {
-    const prepared = await prepareProviderHandoff(deps.uploads, chatId, deps.store.events.list(chatId));
+    const prepared = await prepareTranscriptHandoff(transcriptFilesOf(deps.uploads), chatId, deps.store.events.list(chatId));
     return { context: `作業場所を移したので、新しい会話で続けます。${prepared.context}`, created: prepared.created };
   } catch (e) {
     if (manual) throw new Invalid(`新しい会話に渡す会話の記録を用意できなかったので、作業場所を移しませんでした（${errorMessage(e)}）`);

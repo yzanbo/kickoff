@@ -1,7 +1,7 @@
 // chat が宣言し、上の機能が実装する口（chat は上の機能を読まない。組み立てが渡す）
 import type { DatabaseSync } from "node:sqlite";
 import type { HandoffState } from "@shared/chat/chatLive";
-import type { Attachment, Chat } from "@shared/chat/types";
+import type { Attachment, Chat, FileAttachment } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 
@@ -16,6 +16,8 @@ export interface ChatAttachments {
   promptNote(text: string, attachments: Attachment[], project: Project | null): Promise<string>;
   /** 添付のファイルの場所（見つからなければ null） */
   locate(attachment: Attachment): Promise<string | null>;
+  /** 文をファイルにして添付の置き場に置き、その添付と場所を返す（記録で引き継ぐ会話の全文。AI がファイルを読むツールで読む） */
+  saveText(name: string, text: string): Promise<{ attachment: FileAttachment; path: string }>;
   /** AI からの質問への回答に、質問ごとに添えた添付のパスを書き添える（見つからない添付は書かない。複数選ぶ質問は最後の答えに） */
   answers(answers: Record<string, string | string[]>, attachments: Record<string, Attachment[]> | undefined): Promise<Record<string, string | string[]>>;
   /** 本当に消したチャットの添付のうち、どこからも使われなくなったものを消す（見つからない・消せないものは飛ばす） */

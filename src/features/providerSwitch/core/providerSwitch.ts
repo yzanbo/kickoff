@@ -3,11 +3,10 @@ import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { errorMessage } from "@shared/foundation/errors";
 import type { SwitchStore } from "./store";
-import { prepareProviderHandoff } from "./providerHandoffPrepare";
 import { providerHandoffGit } from "./providerHandoffGit";
 import { providerCan } from "@shared/ai/providers";
-import type { UploadStore } from "@/features/attachments/core";
-import { workdirOf } from "@/features/chat/core";
+import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core";
+import { prepareTranscriptHandoff, workdirOf, type TranscriptHandoff } from "@/features/chat/core";
 
 export interface ProviderSwitchDeps {
   store: SwitchStore;
@@ -19,7 +18,7 @@ export interface ProviderSwitchDeps {
 }
 
 /**
- * 直近の会話と Git の状態を準備してから、担当 AI・区切り・次回送信用の文脈を原子的に保存する。
+ * 会話の記録（前にこの AI と話したあとの全部。chat の prepareTranscriptHandoff）と Git の状態を準備してから、担当 AI・区切り・次回送信用の文脈を原子的に保存する。
  * この関数自体は次の指示を送らない。画面・送信待ち・AI の実行への接続は呼び出し側の責務。
  */
 export async function prepareAndCommitProviderSwitch(
@@ -45,10 +44,10 @@ export async function prepareAndCommitProviderSwitch(
   const pending = store.chatProviderHandoffs.get(chat.id);
   const oldCursor = pending?.provider === chat.provider ? pending.lastEventId : null;
   const currentLastEventId = lastCompleted?.id ?? oldCursor;
-  let prepared: Awaited<ReturnType<typeof prepareProviderHandoff>> | null = null;
+  let prepared: TranscriptHandoff | null = null;
   let preparationError: string | null = null;
   try {
-    prepared = await prepareProviderHandoff(uploads, chat.id, events, previousTarget?.last_event_id ?? 0);
+    prepared = await prepareTranscriptHandoff(transcriptFilesOf(uploads), chat.id, events, { after: previousTarget?.last_event_id ?? 0 });
   } catch (error) {
     preparationError = `会話の引き継ぎを準備できませんでした: ${errorMessage(error)}`;
   }
@@ -94,7 +93,7 @@ export async function retryProviderHandoffPreparation(
   const project = store.projects.get(chat.project_id);
   if (!project) throw new Error("プロジェクトが見つかりません");
   const events = store.events.list(chatId, { before: pending.eventId });
-  const prepared = await prepareProviderHandoff(uploads, chatId, events, pending.lastEventId ?? 0);
+  const prepared = await prepareTranscriptHandoff(transcriptFilesOf(uploads), chatId, events, { after: pending.lastEventId ?? 0 });
   try {
     const git = await (deps.git ?? providerHandoffGit)(workdirOf(chat, project));
     deps.requireIdle(chatId);

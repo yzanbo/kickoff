@@ -173,7 +173,7 @@ test("作業場所を移しても会話を続けられない AI（Gemini）: 会
   await untilIdle(ctx, chatId);
   assert.equal(provider.resumes.at(-1), null, "新しい会話で始める");
   assert.match(provider.lastTurnContext ?? "", /作業場所を移した/);
-  assert.match(provider.lastTurnContext ?? "", /新しい会話で続けます。これは Kickoff のチャット .+ の会話記録です[\s\S]*前の作業場所での相談/);
+  assert.match(provider.lastTurnContext ?? "", /新しい会話で続けます。これは Kickoff のチャット .+ の会話の記録です[\s\S]*前の作業場所での相談/);
   await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "もう一度" } });
   await untilIdle(ctx, chatId);
   assert.doesNotMatch(provider.lastTurnContext ?? "", /会話記録です/, "新しい会話で終わったら添えない");

@@ -50,6 +50,7 @@ export { isCommonChatTurn, isOtherProjectWrite, moveTargetProject, projectForToo
 export { approveAiWrite, assertAiWriteAllowed } from "./tools/aiWriteApproval";
 export { workdirOf } from "./workdir";
 export { forkFrom, resumePointBefore } from "./sessionPoints";
+export { prepareTranscriptHandoff, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 export type { ChatStoreDeps, ChatStores } from "./stores";

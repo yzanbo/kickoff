@@ -10,7 +10,6 @@ import { createProviderSwitchStore, type SwitchStore } from "./store";
 import { providerHandoffTurnParts } from "./turn";
 
 export { providerHandoffTurnParts } from "./turn";
-export { prepareProviderHandoff } from "./providerHandoffPrepare";
 export { createProviderHandoffs, createProviderHandoffStores, providerHandoffPortOf } from "./providerHandoffs";
 export { createProviderSwitchStore } from "./store";
 
