@@ -1,9 +1,10 @@
 import { useState, type KeyboardEvent, type RefObject } from "react";
-import { isKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { composerKeys } from "./keys";
 import { historyMove } from "./promptHistoryKeys";
 
 /**
- * チャット欄の ↑↓ で、前に送った自分の発言を呼び出す。
+ * チャット欄で、前に送った自分の発言を呼び出す（composer.recallOlder・recallNewer。既定 ↑↓）。
  * prompts（新しい順）がなければ使わない（新しいチャットの入力欄）。判定は promptHistoryKeys.ts の historyMove
  */
 export function usePromptHistory({
@@ -22,13 +23,13 @@ export function usePromptHistory({
   // 呼び出した文を書き換えずに出している間（/ と @ の候補を出さない）
   const recalled = index >= 0 && prompts?.[index] === text;
 
-  /** ↑↓ を履歴に使ったら true */
+  /** キーを履歴に使ったら true */
   const handleKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    // 日本語入力の変換中・修飾キー付きは、普通の操作に任せる
-    const key = isKey(e, "ArrowUp") ? "ArrowUp" : isKey(e, "ArrowDown") ? "ArrowDown" : null;
-    if (!prompts || !key) return false;
+    // 日本語入力の変換中・修飾キー付きは、普通の操作に任せる（matchKeyOf が合わせない）
+    const direction = matchKeyOf(e, composerKeys.recallOlder) ? "older" : matchKeyOf(e, composerKeys.recallNewer) ? "newer" : null;
+    if (!prompts || !direction) return false;
     const el = e.currentTarget;
-    const next = historyMove({ key, prompts, index, text, selectionStart: el.selectionStart, selectionEnd: el.selectionEnd });
+    const next = historyMove({ direction, prompts, index, text, selectionStart: el.selectionStart, selectionEnd: el.selectionEnd });
     if (!next) return false;
     e.preventDefault();
     setIndex(next.index);
@@ -37,6 +38,6 @@ export function usePromptHistory({
     return true;
   };
 
-  // 送って空になったら、index は残っていても空の入力欄として扱われ、次の ↑ はいちばん新しい発言から
+  // 送って空になったら、index は残っていても空の入力欄として扱われ、次に呼び出すのはいちばん新しい発言から
   return { recalled, handleKey };
 }

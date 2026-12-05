@@ -118,7 +118,7 @@ export function useDictation({ onText }: { onText: (text: string, send: boolean)
     setState({ kind: "idle" });
   }
 
-  /** 押したとき・⌘⇧Space: 録音していなければ始め、録音中なら止めて起こす */
+  /** 押したとき・録音の開始・停止のキー（voice.toggleDictation）: 録音していなければ始め、録音中なら止めて起こす */
   function toggle() {
     if (state.kind === "recording") void finish(false);
     else if (state.kind === "idle" || state.kind === "error") void start();

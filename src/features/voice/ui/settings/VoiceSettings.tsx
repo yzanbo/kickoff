@@ -2,8 +2,10 @@ import "./VoiceSettings.css";
 import { Mic } from "lucide-react";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { VOICE_LANGUAGES, VOICE_PROVIDERS, type VoiceStatus } from "@shared/voice/types";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useAction } from "@/foundation/ui/hooks/useAction";
+import { voiceKeys } from "@/features/voice/ui/keys";
 import { useVoiceStatus } from "@/features/voice/ui/store";
 import { Field } from "@/foundation/ui/kit/Field";
 import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
@@ -69,6 +71,7 @@ export function VoiceSettings() {
 function VoiceHero({ status, enabled, onToggle }: { status: VoiceStatus | undefined; enabled: boolean; onToggle: (on: boolean) => void }) {
   const tone = status === undefined ? "pending" : status.ready ? "ok" : enabled ? "ng" : "na";
   const state = status === undefined ? "確認中…" : status.ready ? "使えます" : enabled ? "準備が必要です" : "オフ";
+  const toggleKey = useCommandKeys(voiceKeys.toggleDictation);
   return (
     <div className={cx("voice-hero card", status?.ready && "ready")}>
       <span className="voice-hero-icon" aria-hidden>
@@ -85,7 +88,7 @@ function VoiceHero({ status, enabled, onToggle }: { status: VoiceStatus | undefi
           {status && !status.ready && <span className="muted">— {enabled ? status.reason : "スイッチを入れると、マイクのボタンで話せるようになります。"}</span>}
         </p>
         <p className="field-help">
-          チャット欄・AI からの質問の「その他」の欄のマイク（⌘⇧Space）を 1 回押して話し始め、話し終わったらもう一度押すと、文字になって入ります（押したまま話して離しても入ります）。
+          チャット欄・AI からの質問の「その他」の欄のマイク{toggleKey && `（${toggleKey}）`}を 1 回押して話し始め、話し終わったらもう一度押すと、文字になって入ります（押したまま話して離しても入ります）。
           チャット欄の波形のボタンは音声モードで、話し終わったら送るか入力欄に入れ、AI の返答を読み上げます。
         </p>
       </div>

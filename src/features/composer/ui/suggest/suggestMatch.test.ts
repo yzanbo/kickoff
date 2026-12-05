@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { findTrigger, isSuggestAcceptKey, matchCommands, matchFiles } from "./suggestMatch";
+import { composerKeys } from "@/features/composer/ui/keys";
+import { findTrigger, matchCommands, matchFiles } from "./suggestMatch";
 
 test("/ は文の先頭だけ、@ はどこでも（カーソルの前で打っているものを探す）", () => {
   assert.deepEqual(findTrigger("/rev", 4), { kind: "slash", start: 0, query: "rev" });
@@ -26,13 +28,14 @@ test("ファイルはファイル名の始まり → ファイル名に含む �
   assert.deepEqual(matchFiles(files, "api"), ["src/api.ts", "docs/api.md", "src/renderer/src/rapid.ts", "src/core/api/server.ts"]);
 });
 
-test("isSuggestAcceptKey: 修飾キーのない Enter・Tab だけで確定する（Shift+Tab・⌘Enter・⌘⇧Enter・Shift+Enter・変換中の Enter は渡す）", () => {
+test("候補を入れるキー（既定）: 修飾キーのない Enter・Tab だけ（⇧Tab の権限モード・⌘Enter・⌘⇧Enter の送る・⇧Enter の改行・変換中の Enter は渡す）", () => {
   const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
-  assert.equal(isSuggestAcceptKey(key("Enter")), true);
-  assert.equal(isSuggestAcceptKey(key("Tab")), true);
-  assert.equal(isSuggestAcceptKey(key("Tab", { shiftKey: true })), false);
-  assert.equal(isSuggestAcceptKey(key("Enter", { metaKey: true })), false);
-  assert.equal(isSuggestAcceptKey(key("Enter", { metaKey: true, shiftKey: true })), false);
-  assert.equal(isSuggestAcceptKey(key("Enter", { shiftKey: true })), false);
-  assert.equal(isSuggestAcceptKey(key("Enter", { keyCode: 229 })), false);
+  const accepts = (e: KeyInput) => matchKeyOf(e, composerKeys.acceptSuggestion);
+  assert.equal(accepts(key("Enter")), true);
+  assert.equal(accepts(key("Tab")), true);
+  assert.equal(accepts(key("Tab", { shiftKey: true })), false);
+  assert.equal(accepts(key("Enter", { metaKey: true })), false);
+  assert.equal(accepts(key("Enter", { metaKey: true, shiftKey: true })), false);
+  assert.equal(accepts(key("Enter", { shiftKey: true })), false);
+  assert.equal(accepts(key("Enter", { keyCode: 229 })), false);
 });

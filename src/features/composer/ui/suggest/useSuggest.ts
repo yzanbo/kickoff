@@ -1,12 +1,14 @@
 import { useContext, useEffect, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { SlashCommandOption } from "@shared/ai/types";
 import type { GitTarget } from "@/foundation/ui/api/workdir";
-import { stepIndex } from "@/foundation/ui/kit/list/useRovingList";
-import { isComposing } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { pickerKeys } from "@/foundation/ui/kit/keys";
+import { rovingStep, stepIndex } from "@/foundation/ui/kit/list/useRovingList";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { listWorkplaceFiles } from "@/foundation/ui/workplace/workplaceFiles";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
-import { findTrigger, isSuggestAcceptKey, matchCommands, matchFiles } from "./suggestMatch";
+import { composerKeys } from "@/features/composer/ui/keys";
+import { findTrigger, matchCommands, matchFiles } from "./suggestMatch";
 import { ChatProviderContext, useFeatureBlock, providersApi } from "@/features/ai/ui";
 import type { ProviderId } from "@shared/settings/types";
 
@@ -43,7 +45,8 @@ const filesStore = createKeyedStore<string, string[]>({ load: async (key) => (aw
 /**
  * チャット欄の / と @ の候補（Claude Code の VS Code 拡張と同じ）。
  * / は文の先頭で打ったとき、作業場所で使えるコマンド（スキルを含む）を出す。@ はどこでも、作業場所のファイルを出す。
- * ↑↓ で選び、Enter か Tab で入れる。Esc で閉じる。target がなければ出さない（paused の間も出さない）
+ * 候補の一覧のキー（pickerKeys の次・前。既定 ↑↓）で選び、候補を入れるキー（composer.acceptSuggestion。既定 Enter・Tab）で入れる。
+ * 候補を閉じるキー（composer.closeSuggestions。既定 Esc）で閉じる。target がなければ出さない（paused の間も出さない）
  */
 export function useSuggest({
   target,
@@ -56,12 +59,12 @@ export function useSuggest({
   text: string;
   setText: (text: string) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
-  /** 候補を出さない間（↑ で呼び出した前の発言を出している間。候補に ↑↓ を取られないように） */
+  /** 候補を出さない間（呼び出した前の発言を出している間。発言を呼び出すキーを候補に取られないように） */
   paused?: boolean;
 }) {
   const [caret, setCaret] = useState(text.length);
   const [index, setIndex] = useState(0);
-  // Esc で閉じた候補（同じ場所で打ち続けている間は出さない）
+  // 閉じるキーで閉じた候補（同じ場所で打ち続けている間は出さない）
   const [dismissed, setDismissed] = useState<number | null>(null);
 
   const trigger = target ? findTrigger(text, caret) : null;
@@ -110,24 +113,25 @@ export function useSuggest({
     });
   };
 
-  /** 候補を出している間のキー操作。扱ったら true（送信などはしない） */
+  /** 候補を出している間のキー操作。扱ったら true（送信などはしない。日本語入力の変換中のキーは matchKeyOf が合わせない） */
   const handleKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    if (!open || isComposing(e)) return false;
-    if (e.key === "Escape") {
-      // パネルを閉じる Esc に渡さない
+    if (!open) return false;
+    if (matchKeyOf(e, composerKeys.closeSuggestions)) {
+      // パネルを閉じるキーに渡さない
       e.preventDefault();
       e.stopPropagation();
       setDismissed(trigger.start);
       return true;
     }
     if (items.length === 0) return false;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const step = rovingStep(e, pickerKeys);
+    if (step !== null) {
       e.preventDefault();
-      const step = e.key === "ArrowDown" ? 1 : -1;
       setIndex((i) => stepIndex(i, step, items.length));
       return true;
     }
-    if (isSuggestAcceptKey(e)) {
+    // 候補を入れるキー（既定は修飾キーなしの Enter・Tab。⇧Tab の権限モードの切り替え・⌘Enter・⌘⇧Enter の送るには渡す）
+    if (matchKeyOf(e, composerKeys.acceptSuggestion)) {
       e.preventDefault();
       accept(items[Math.min(index, items.length - 1)]);
       return true;

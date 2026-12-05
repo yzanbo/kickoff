@@ -3,19 +3,19 @@ import { consumeKey } from "@/foundation/ui/lib/keys";
 import { useHeldMeta } from "@/foundation/ui/hooks/useHeldMeta";
 import { useFieldMemory, wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
 import { NO_VOICE, useFieldVoice, type FieldBridge } from "./composerSlots";
-import { fieldKeyAction, PLAIN_SUBMIT, submitHowOf, type SubmitHow } from "./messageFieldModel";
+import { fieldKeyAction, type FieldKeys, type SubmitHow } from "./messageFieldModel";
 
 export interface MessageFieldInput {
   value: string;
   onChange: (text: string) => void;
-  /** 送る・決める（Enter・送信ボタン。録音中なら文字にして入れてから） */
+  /** 送る・決める（keys のキー・送信ボタン。録音中なら文字にして入れてから） */
   onSubmit: (how: SubmitHow) => void;
-  /** Esc でやめる（渡さなければ Esc はパネルを閉じるのに任せる） */
+  /** やめるキー（keys.cancel）でやめる（渡さなければ、そのキーはパネルを閉じるのに任せる） */
   onCancel?: () => void;
+  /** 欄のキー（キーの登録の一覧の項目。チャット欄は送る・いま・あとで、書き直しの欄は保存・やめる、ほかの欄は決める・やめる） */
+  keys: FieldKeys;
   /** 先に見るキー（候補の一覧・前の発言の呼び出し。扱ったら true） */
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => boolean;
-  /** ⌘⇧Enter でも送る（チャット欄の「あとで」） */
-  metaShift?: boolean;
   /** false なら音声入力なし（吹き出しの書き直し） */
   voice?: boolean;
   /** 声を文字にした文を入れる直前（質問の「その他」を選ぶ） */
@@ -32,16 +32,16 @@ export interface MessageFieldInput {
 
 /**
  * 文を書く欄の芯の状態（チャット欄・送信待ちの書き直し・質問の「その他」・吹き出しの書き直しで共通）:
- * Enter で送る・Shift+Enter で改行・Esc でやめる（変換中の Enter・Esc は変換に使う）・⌘ を押している間（held）・
+ * 呼ぶ側が渡したキー（keys）で送る・やめる（変換中のキーは変換に使う）・⇧Enter で改行（入力欄の既定）・⌘ を押している間（held）・
  * 音声入力（composerSlots の voice。録音中に送ると、止めて文字にして入れてから送る）。
  * 欄は MessageField に渡し、マイクのボタン（voice.button）・失敗の文（voice.error）は呼ぶ側が置く
  */
 export function useMessageField(input: MessageFieldInput) {
-  const { value, onChange, onSubmit, onCancel, metaShift = false, voice: voiceOn = true, focusEnd = false, keepHeldOnBlur = false, memoryKey } = input;
+  const { value, onChange, onSubmit, onCancel, keys, voice: voiceOn = true, focusEnd = false, keepHeldOnBlur = false, memoryKey } = input;
   const ownRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = input.textareaRef ?? ownRef;
   const held = useHeldMeta();
-  // 録音中に送ったときの修飾キー（文字にして入れ、描き直したあとで送る）
+  // 録音中に送ったときの送り方（文字にして入れ、描き直したあとで送る）
   const pendingSubmit = useRef<SubmitHow | null>(null);
   const [inserted, setInserted] = useState(0);
   const submitInserted = useEffectEvent((how: SubmitHow) => onSubmit(how));
@@ -61,7 +61,7 @@ export function useMessageField(input: MessageFieldInput) {
       input.onVoiceInsert?.();
       onChange(text);
       if (sendNow) {
-        if (!pendingSubmit.current) pendingSubmit.current = PLAIN_SUBMIT;
+        if (!pendingSubmit.current) pendingSubmit.current = "plain";
         setInserted((n) => n + 1);
       } else {
         requestAnimationFrame(() => {
@@ -71,6 +71,7 @@ export function useMessageField(input: MessageFieldInput) {
         });
       }
     },
+    submitKey: keys.submit,
   };
   const slotVoice = useFieldVoice(bridge);
   const voice = voiceOn ? slotVoice : NO_VOICE;
@@ -92,17 +93,16 @@ export function useMessageField(input: MessageFieldInput) {
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     held.track(e);
-    const action = fieldKeyAction(e, {
+    const action = fieldKeyAction(e, keys, {
       recording: voice.recording,
-      metaShift,
       cancellable: onCancel !== undefined,
       caller: () => input.onKeyDown?.(e) ?? false,
       voice: () => voice.onKeyDown(e),
     });
-    if (action === "voiceSend" || action === "submit") {
+    if (action?.kind === "submit") {
       e.preventDefault();
-      submit(submitHowOf(e));
-    } else if (action === "cancel") {
+      submit(action.how);
+    } else if (action?.kind === "cancel") {
       consumeKey(e);
       onCancel?.();
     }

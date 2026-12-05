@@ -4,17 +4,20 @@ import { Pencil } from "lucide-react";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { ApiError } from "@/foundation/ui/api/http";
 import { alert } from "@/foundation/ui/kit/ask";
-import { isCancelKey } from "@/foundation/ui/lib/keys";
-import { appendToDraft, Composer, focusDraft, useEditHold } from "@/features/composer/ui";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { appendToDraft, Composer, composerKeys, focusDraft, keyHints, useEditHold } from "@/features/composer/ui";
 import { chatQueueApi } from "@/features/chat/ui";
 import { endHeldEdit, heldEditDraft, takeFreshHeldEdit, type HeldEdit } from "./heldEdit";
+
+/** 書き直す欄のキー（書き直しを保存する。チャット欄の「いま」「あとで」の送り方はない） */
+const HELD_EDIT_KEYS = { submit: composerKeys.saveEdit };
 
 /**
  * 預かった指示（「このやり取りが終わったら送ります」の吹き出し）を書き直すチャット欄。吹き出しの鉛筆で、ふつうのチャット欄と入れ替わって出る
  * （ふつうの欄は隠して残し、書きかけの文・添付はそのまま。終えたら戻る）。チャット欄と同じ部品なので、画像の添付・定型文・ほかのチャットの参照・
- * 音声入力がそのまま使える。保存（Enter・送信ボタン）すると、その吹き出しの中身だけを差し替え、送る順は変えない（送信待ちの API の edit の命令）。
+ * 音声入力がそのまま使える。保存（書き直しを保存するキー composer.saveEdit・送信ボタン）すると、その吹き出しの中身だけを差し替え、送る順は変えない（送信待ちの API の edit の命令）。
  * 書き直している間は、送る順が来てもその指示から後ろを送らずに待つ（預かりの書き直しを useEditHold で知らせ直す。送信待ちの書き直しと同じ）。
- * やめる（帯のボタン・Esc）と何も変えずに戻る。保存する前に送られてしまった（持ち時間で外れた・消した）ときは、書いた文と添付をふつうのチャット欄に移す。
+ * やめる（帯のボタン・書き直しをやめるキー composer.cancelEdit）と何も変えずに戻る。保存する前に送られてしまった（持ち時間で外れた・消した）ときは、書いた文と添付をふつうのチャット欄に移す。
  * 書き直しは画面を替える・開き直すでも残し（heldEdit.ts）、保存した・やめたら消す
  */
 export function HeldEditComposer({ chat, edit, gone }: { chat: Chat; edit: HeldEdit; gone: boolean }) {
@@ -44,19 +47,23 @@ export function HeldEditComposer({ chat, edit, gone }: { chat: Chat; edit: HeldE
       throw e;
     }
   };
-  // Esc でやめる（候補の一覧・録音など、チャット欄が先に使った Esc は見ない）
+  // 書き直しをやめるキーでやめる（候補の一覧・録音など、チャット欄が先に使ったキーは見ない）
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || !isCancelKey(e)) return;
+    if (e.defaultPrevented || !matchKeyOf(e, composerKeys.cancelEdit)) return;
     e.preventDefault();
     cancel();
   };
+  const saveKey = useCommandKeys(composerKeys.saveEdit);
+  const cancelKey = useCommandKeys(composerKeys.cancelEdit);
+  const hints = keyHints([[saveKey, "保存"], [cancelKey, "やめる"]]);
   return (
     <div className="held-edit" onKeyDown={onKeyDown}>
       <Composer
         // 定型文は書き直す欄に入れる（すぐ送るは、書き直しでは入れるだけ = sendOther なし）。右クリックの帯の切り替え・メーターは出さない
         place={{ projectId: chat.project_id, worktree: chat.worktree_path, chatId: chat.id, slots: { menu: false, meter: false } }}
-        placeholder="書き直す文（Enter で保存・Esc でやめる）"
+        placeholder={hints ? `書き直す文（${hints}）` : "書き直す文"}
         send={{ submit: ({ text, attachments }) => save(text, attachments), label: "保存（送る順はそのまま）" }}
+        fieldKeys={HELD_EDIT_KEYS}
         draft={draft}
         header={
           <div className={gone ? "held-edit-banner gone" : "held-edit-banner"}>

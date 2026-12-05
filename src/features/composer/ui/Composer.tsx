@@ -1,9 +1,9 @@
 import "./Composer.css";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { consumeKey, isCancelKey } from "@/foundation/ui/lib/keys";
 import { storage } from "./storage";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { ChatOptionsBar, type ChatOptionsState } from "@/features/ai/ui";
@@ -19,8 +19,9 @@ import { memoryDraft, useDraftText, type ComposerDraft } from "./composerDraft";
 import { ComposerInsertProvider, useComposerField } from "./composerFields";
 import { usePromptHistory } from "./usePromptHistory";
 import { sendModeOf, useComposerKeys, type SendWhen } from "./composerKeys";
+import { composerKeys } from "./keys";
 import { MessageField, useMessageField } from "./MessageField";
-import { PLAIN_SUBMIT, type SubmitHow } from "./messageFieldModel";
+import type { FieldKeys, SubmitHow } from "./messageFieldModel";
 import { ComposerActions } from "./ComposerActions";
 import { QueueModeToggle, useQueueMode } from "./QueueModeToggle";
 import { useComposerSend } from "./useComposerSend";
@@ -37,7 +38,7 @@ interface Props {
   send: ComposerSend;
   /** モデル・推論の深さ・権限モードの選択（なければ出さない。サブエージェントのタブなど） */
   options?: ChatOptionsState;
-  /** ↑↓ で呼び出す、このチャットで前に送った自分の発言（新しい順。新しいチャットの入力欄では渡さない） */
+  /** 発言を呼び出すキー（既定 ↑↓）で呼び出す、このチャットで前に送った自分の発言（新しい順。新しいチャットの入力欄では渡さない） */
   history?: string[];
   /** 音声モード（波形のボタン）を出すとき: 読み上げる候補の返答と、起こした文を送る関数。既存のチャットは chatId、送る前の新しいチャットは draft */
   voiceMode?: Pick<ComposerVoiceModeInput, "replies" | "send" | "chatId" | "draft">;
@@ -47,19 +48,24 @@ interface Props {
   providerChip?: ReactNode;
   placeholder: string;
   autoFocus?: boolean;
+  /** 文を書く欄のキー（省けばチャット欄の送る・いま・あとで。預かった指示の書き直しは、書き直しを保存するキー） */
+  fieldKeys?: FieldKeys;
 }
 
 const NO_REPLIES: VoiceReply[] = [];
 
-/** 停止中に Esc を押したとき（もう止めているので何もしない） */
+/** チャット欄のキー（送る・作業中の「いま」・「あとで」） */
+const CHAT_FIELD_KEYS: FieldKeys = { submit: composerKeys.send, now: composerKeys.sendNow, later: composerKeys.sendLater };
+
+/** 停止中に中断のキーを押したとき（もう止めているので何もしない） */
 const ignoreStop = () => {};
 
 /**
- * チャットの入力欄（Enter で送信・Shift+Enter で改行。📎・ドラッグ＆ドロップ・貼り付けでファイルを添付。音声入力と音声モードは差し込み）。
+ * チャットの入力欄（送るキー（既定 Enter）で送信・⇧Enter で改行。📎・ドラッグ＆ドロップ・貼り付けでファイルを添付。音声入力と音声モードは差し込み）。
  * 文を書く欄は MessageField、送る処理は useComposerSend、右下の操作（中断・送信・送り方の切り替え）は ComposerActions。
  * 定型文の帯・右クリックの項目・右下のメーターは差し込み（composerSlots）で、place.slots で出さないものを選ぶ
  */
-export function Composer({ place, draft, send, options, history, voiceMode, header, providerChip, placeholder, autoFocus }: Props) {
+export function Composer({ place, draft, send, options, history, voiceMode, header, providerChip, placeholder, autoFocus, fieldKeys = CHAT_FIELD_KEYS }: Props) {
   const parts = composerParts();
   const shows = { band: place.slots?.band !== false, meter: place.slots?.meter !== false, menu: place.slots?.menu !== false };
   // 新しいチャットも含め、入力欄は空から始める（あらかじめ文を入れない）。既存のチャットだけは、自分が書きかけていた文を戻す
@@ -91,18 +97,18 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   const textMenu = useComposerTextMenu({ textareaRef, setText, items: menuItems });
   // コンパクト表示（文字・余白・下の道具を小さくする。設定の「表示」で切り替え、どのチャット欄にもすぐ効く）
   const [compact] = useSetting(storage.settings.compact);
-  // ↑↓ で前の発言を呼び出す
+  // 前に送った発言を呼び出す（composer.recallOlder・recallNewer）
   const promptHistory = usePromptHistory({ prompts: history, text, setText, textareaRef });
   // / と @ の候補（作業場所から探す）。呼び出した発言を出している間は出さない
   const suggest = useSuggest({ target: place.worktree ? { projectId: place.projectId, worktree: place.worktree } : place.projectId, text, setText, textareaRef, paused: promptHistory.recalled });
-  // 文を書く欄（Enter で送る・⌘⇧Enter も。候補を出している間は ↑↓・Enter・Tab・Esc を候補に、空の欄・呼び出した発言の ↑↓ は前の発言に使う）。
-  // 音声入力（マイク・⌘⇧Space）も欄が持つ。録音中の Enter・送信ボタンは、起こした文を入れてそのまま送る
+  // 文を書く欄（fieldKeys で送る。候補を出している間は候補のキーを候補に、空の欄・呼び出した発言では発言を呼び出すキーを前の発言に使う）。
+  // 音声入力（マイク・録音の開始・停止のキー）も欄が持つ。録音中の送るキー・送信ボタンは、起こした文を入れてそのまま送る
   const field = useMessageField({
     value: text,
     onChange: setText,
     onSubmit: (how) => submit(how),
     onKeyDown: (e) => suggest.handleKey(e) || promptHistory.handleKey(e),
-    metaShift: true,
+    keys: fieldKeys,
     textareaRef,
     keepHeldOnBlur: true,
     // 離れる前に書いていたら、戻ったときにピントとキャレットを戻す（同じ下書きの欄は同じ鍵）
@@ -135,7 +141,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
     queueToggle: voiceMode && !voiceMode.draft ? queueToggle : undefined,
   });
 
-  /** 送信ボタン・Enter（⌘Enter = いま・⌘⇧Enter = あとで。録音中なら、文を書く欄が止めて起こした文を入れてから呼ぶ） */
+  /** 送信ボタン・送るキー（「いま」のキー = いま・「あとで」のキー = あとで。録音中なら、文を書く欄が止めて起こした文を入れてから呼ぶ） */
   const submit = (how: SubmitHow) => {
     // 新しいチャットで音声モードの間に送るなら、できたチャットへ音声モードを引き継ぐ
     if (voice.active) voice.beforeSend();
@@ -145,23 +151,24 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   // ⌘ / ⌘⇧ を押している間だけ、その送り方のボタンを光らせる（選んでいる送り方そのものは変えない。キーを離した・ピントが枠の外へ出たら消す）
   const held = field.held;
   const heldMode: SendWhen | undefined = held.held === "meta-shift" ? "later" : held.held === "meta" ? "now" : undefined;
-  // 停止中の Esc は何もしない（パネルを閉じる Esc にも渡さない）
+  // 停止中の中断のキーは何もしない（パネルを閉じるキーにも渡さない）
   const keys = useComposerKeys({ busy: send.busy, onStop: send.stopping ? ignoreStop : send.stop, options });
+  // 送信ボタンの説明に添える、この欄の送るキー
+  const sendKey = useCommandKeys(fieldKeys.submit);
   // 下の行を 1 行に収める段階（入らなくなったらアイコンだけにする。中身の幅が変わるものが変わったら測り直す）
   const { ref: barRef, className: barClass } = useComposerBarFit(
     [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.label, options?.model, options?.effort, options?.permission, options?.fastMode].join("|"),
   );
 
-  /** 枠の中のキー: 音声モードの Esc でやめる・ボタンにピントがあるときの音声のキー。ほかは Esc 2 回で中断・Shift+Tab で権限モード（composerKeys.ts） */
+  /**
+   * 枠の中のキー: 音声モードのやめるキー・ボタンにピントがあるときの音声のキー（どちらも音声の機能が判定する）。
+   * ほかは中断のキーを 2 回で中断・権限モードの切り替え（composerKeys.ts の useComposerKeys）
+   */
   function onComposerKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     held.track(e);
-    if (voice.active && isCancelKey(e)) {
-      consumeKey(e);
-      voice.stop();
-    } else if (e.defaultPrevented || !field.voice.onKeyDown(e)) {
-      // 文を書く欄が先に扱った音声のキーは見ない
-      keys.onKeyDown(e);
-    }
+    if (voice.onKeyDown(e)) return;
+    // 文を書く欄が先に扱った音声のキーは見ない
+    if (e.defaultPrevented || !field.voice.onKeyDown(e)) keys.onKeyDown(e);
   }
 
   const Meter = shows.meter ? parts.meter : null;
@@ -222,7 +229,8 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
           recording={field.voice.recording}
           hasContent={sender.hasContent}
           sendLabel={send.label}
-          onSubmit={() => field.submit(PLAIN_SUBMIT)}
+          sendKey={sendKey}
+          onSubmit={() => field.submit("plain")}
           plain={send.compacting}
           // 録音中は、文字起こしが済むまでほかの送り先には送らない（viaReady）
           sendTargets={send.alternatives?.map((to) => ({ label: to.label, hint: to.hint, icon: to.icon, group: to.group, title: to.title, disabled: !sender.viaReady, onSelect: () => void sender.sendVia(to) }))}

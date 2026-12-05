@@ -1,45 +1,63 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { fieldKeyAction, submitHowOf } from "./messageFieldModel";
+import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
+import { composerKeys } from "./keys";
+import { fieldKeyAction, keyHints, type FieldKeys, type SubmitHow } from "./messageFieldModel";
 
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+// ⌘ は Mac で metaKey、ほかで Ctrl（テストを流す OS によらず同じ判定を見る）
+const mod = IS_MAC ? { metaKey: true } : { ctrlKey: true };
 const no = () => false;
-const base = { recording: false, metaShift: false, cancellable: false, caller: no, voice: no };
+const base = { recording: false, cancellable: false, caller: no, voice: no };
+/** チャット欄（送る・いま・あとで） */
+const chat: FieldKeys = { submit: composerKeys.send, now: composerKeys.sendNow, later: composerKeys.sendLater };
+/** 書き直しの欄（保存・やめる） */
+const edit: FieldKeys = { submit: composerKeys.saveEdit, cancel: composerKeys.cancelEdit };
+const submitted = (how: SubmitHow) => ({ kind: "submit", how });
 
-test("fieldKeyAction: Enter は送る・Shift+Enter は改行・変換を確定する Enter は送らない", () => {
-  assert.equal(fieldKeyAction(key("Enter"), base), "submit");
-  assert.equal(fieldKeyAction(key("Enter", { metaKey: true }), base), "submit");
-  assert.equal(fieldKeyAction(key("Enter", { shiftKey: true }), base), null);
-  assert.equal(fieldKeyAction(key("Enter", { keyCode: 229 }), base), null);
-  // ⌘⇧Enter はチャット欄（metaShift）だけ送る
-  assert.equal(fieldKeyAction(key("Enter", { metaKey: true, shiftKey: true }), base), null);
-  assert.equal(fieldKeyAction(key("Enter", { metaKey: true, shiftKey: true }), { ...base, metaShift: true }), "submit");
+test("fieldKeyAction: チャット欄は Enter で送る・⌘Enter はいま・⌘⇧Enter はあとで・⇧Enter は改行・変換を確定する Enter は送らない", () => {
+  assert.deepEqual(fieldKeyAction(key("Enter"), chat, base), submitted("plain"));
+  assert.deepEqual(fieldKeyAction(key("Enter", mod), chat, base), submitted("now"));
+  assert.deepEqual(fieldKeyAction(key("Enter", { ...mod, shiftKey: true }), chat, base), submitted("later"));
+  assert.equal(fieldKeyAction(key("Enter", { shiftKey: true }), chat, base), null);
+  assert.equal(fieldKeyAction(key("Enter", { keyCode: 229 }), chat, base), null);
 });
 
-test("fieldKeyAction: 録音中の送る Enter は、呼ぶ側（候補の一覧）より先に、文字にしてから送る", () => {
+test("fieldKeyAction: 書き直しの欄は Enter と ⌘Enter で保存し、いまのキーがあればそちらが先（送信待ちの書き直しの ⌘Enter）", () => {
+  assert.deepEqual(fieldKeyAction(key("Enter"), edit, base), submitted("plain"));
+  assert.deepEqual(fieldKeyAction(key("Enter", mod), edit, base), submitted("plain"));
+  // いま・あとでのキーのない欄では、⌘⇧Enter は送らない
+  assert.equal(fieldKeyAction(key("Enter", { ...mod, shiftKey: true }), edit, base), null);
+  assert.deepEqual(fieldKeyAction(key("Enter", mod), { ...edit, now: composerKeys.sendNow }, base), submitted("now"));
+});
+
+test("fieldKeyAction: 録音中の送るキーは、呼ぶ側（候補の一覧）より先に、文字にしてから送る", () => {
   let asked = false;
   const caller = () => (asked = true);
-  assert.equal(fieldKeyAction(key("Enter"), { ...base, recording: true, caller }), "voiceSend");
+  assert.deepEqual(fieldKeyAction(key("Enter"), chat, { ...base, recording: true, caller }), submitted("plain"));
+  assert.deepEqual(fieldKeyAction(key("Enter", mod), chat, { ...base, recording: true, caller }), submitted("now"));
   assert.equal(asked, false);
-  // 録音中でも Shift+Enter は改行（呼ぶ側に渡す）
-  assert.equal(fieldKeyAction(key("Enter", { shiftKey: true }), { ...base, recording: true, caller }), "handled");
+  // 録音中でも ⇧Enter は改行（呼ぶ側に渡す）
+  assert.deepEqual(fieldKeyAction(key("Enter", { shiftKey: true }), chat, { ...base, recording: true, caller }), { kind: "handled" });
 });
 
-test("fieldKeyAction: 呼ぶ側 → 音声 → Enter → Esc の順に見る", () => {
+test("fieldKeyAction: 呼ぶ側 → 音声 → 送る → やめるの順に見る", () => {
   const order: string[] = [];
   const caller = () => (order.push("caller"), false);
   const voice = () => (order.push("voice"), true);
-  assert.equal(fieldKeyAction(key("Escape"), { ...base, cancellable: true, caller, voice }), "handled");
+  assert.deepEqual(fieldKeyAction(key("Escape"), edit, { ...base, cancellable: true, caller, voice }), { kind: "handled" });
   assert.deepEqual(order, ["caller", "voice"]);
-  assert.equal(fieldKeyAction(key("Escape"), { ...base, cancellable: true }), "cancel");
-  // やめる関数がなければ Esc は扱わない（パネルを閉じる Esc に任せる）
-  assert.equal(fieldKeyAction(key("Escape"), base), null);
+  assert.deepEqual(fieldKeyAction(key("Escape"), edit, { ...base, cancellable: true }), { kind: "cancel" });
+  // やめる関数・やめるキーがなければ扱わない（パネルを閉じるキーに任せる）
+  assert.equal(fieldKeyAction(key("Escape"), edit, base), null);
+  assert.equal(fieldKeyAction(key("Escape"), chat, { ...base, cancellable: true }), null);
   // 変換をやめる Esc はやめない
-  assert.equal(fieldKeyAction(key("Escape", { isComposing: true }), { ...base, cancellable: true }), null);
+  assert.equal(fieldKeyAction(key("Escape", { isComposing: true }), edit, { ...base, cancellable: true }), null);
 });
 
-test("submitHowOf: 押していた ⌘ と Shift", () => {
-  assert.deepEqual(submitHowOf(key("Enter", { metaKey: true, shiftKey: true })), { meta: true, shift: true });
-  assert.deepEqual(submitHowOf(key("Enter")), { meta: false, shift: false });
+test("keyHints: 「キー で〜」をつなぎ、キーのないものは省く（どれもなければ空）", () => {
+  assert.equal(keyHints([["Enter", "保存"], ["Esc", "やめる"]]), "Enter で保存・Esc でやめる");
+  assert.equal(keyHints([["Enter", "送信"], ["⇧Enter", "改行"]], "、"), "Enter で送信、⇧Enter で改行");
+  assert.equal(keyHints([[null, "保存"], ["Esc", "やめる"]]), "Esc でやめる");
+  assert.equal(keyHints([[null, "保存"]]), "");
 });

@@ -2,15 +2,14 @@ import "./DictationButton.css";
 import { ChevronDown, Mic } from "lucide-react";
 import { useRef, type PointerEvent } from "react";
 import { useLevelVar } from "@/features/voice/ui/capture/levelChannel";
+import { voiceKeys } from "@/features/voice/ui/keys";
+import { useCommandKeys, type KeyEntry } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useTicker } from "@/foundation/ui/hooks/useTicker";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
 import { useDictationMenu } from "./DictationMenu";
 import type { Dictation } from "./useDictation";
-
-/** 音声入力のショートカット（チャット欄にピントがあるときだけ） */
-const DICTATION_SHORTCUT = "⌘⇧Space";
 
 /** 録音の経過時間（m:ss。録音している間だけ 0.5 秒ごとに描き直す） */
 function RecordingTime({ startedAt }: { startedAt: number }) {
@@ -36,16 +35,22 @@ function useMicLevel(dictation: Dictation) {
   return ref;
 }
 
-/** 録音中の部分（音量で広がる輪の付いたマイク・音量の棒・経過時間・やめる） */
-function RecordingControls({ dictation, startedAt }: { dictation: Dictation; startedAt: number }) {
+/** 「（キー）」（キーがなければ省く） */
+const keyNote = (key: string | null) => (key ? `（${key}）` : "");
+
+/** 録音中の部分（音量で広がる輪の付いたマイク・音量の棒・経過時間・やめる）。説明のキーは、いまのキーから作る */
+function RecordingControls({ dictation, startedAt, submitKey }: { dictation: Dictation; startedAt: number; submitKey: KeyEntry }) {
   const ref = useMicLevel(dictation);
+  const toggleKey = useCommandKeys(voiceKeys.toggleDictation);
+  const sendKey = useCommandKeys(submitKey);
+  const cancelKey = useCommandKeys(voiceKeys.cancel);
   return (
     <span ref={ref} className="dictation-recording">
       <IconButton
         size="lg"
         icon={Mic}
         label="録音を止めて文字起こし"
-        title={`録音を止めて、文字起こしした文を入れる（${DICTATION_SHORTCUT}）。送信ボタン・Enter なら入れてそのまま送る`}
+        title={`録音を止めて、文字起こしした文を入れる${keyNote(toggleKey)}。送信ボタン${sendKey ? `・${sendKey}` : ""}なら入れてそのまま送る`}
         iconSize={16}
         className="attach-button dictation-button recording"
         type="button"
@@ -59,7 +64,7 @@ function RecordingControls({ dictation, startedAt }: { dictation: Dictation; sta
         <i />
       </span>
       <RecordingTime startedAt={startedAt} />
-      <CloseButton size="sm" label="録音をやめる（Esc）" iconSize={13} className="dictation-cancel" type="button" onClick={dictation.cancel} />
+      <CloseButton size="sm" label={`録音をやめる${keyNote(cancelKey)}`} iconSize={13} className="dictation-cancel" type="button" onClick={dictation.cancel} />
     </span>
   );
 }
@@ -91,13 +96,14 @@ function pressHandlers(dictation: Dictation) {
 /**
  * チャット欄の下の道具のマイクのボタン（1 回押して話し始め、話し終わったらもう一度押す。押したまま話して離してもよい）と、
  * 右の ▾（右クリックでも開く）の音声入力の設定のメニュー（使うマイク・話す言語）。
- * 録音中は赤くして、音量（マイクの輪と棒）・経過時間・やめるボタン、文字起こし中はスピナーを添える
+ * 録音中は赤くして、音量（マイクの輪と棒）・経過時間・やめるボタン、文字起こし中はスピナーを添える。
+ * submitKey は欄の送る・決めるキー（録音中の説明に添える）
  */
-export function DictationButton({ dictation }: { dictation: Dictation }) {
+export function DictationButton({ dictation, submitKey }: { dictation: Dictation; submitKey: KeyEntry }) {
   const menu = useDictationMenu();
   return (
     <span className="dictation-control" onContextMenu={menu.open}>
-      <DictationState dictation={dictation} />
+      <DictationState dictation={dictation} submitKey={submitKey} />
       {dictation.state.kind !== "recording" && dictation.state.kind !== "transcribing" && (
         <IconButton icon={ChevronDown} label="音声入力の設定" title="音声入力の設定（使うマイク・話す言語）" iconSize={12} className={cx("dictation-more", menu.isOpen && "open")} type="button" onClick={menu.toggle} />
       )}
@@ -107,9 +113,10 @@ export function DictationButton({ dictation }: { dictation: Dictation }) {
 }
 
 /** マイクのボタン（いまの状態ごと） */
-function DictationState({ dictation }: { dictation: Dictation }) {
+function DictationState({ dictation, submitKey }: { dictation: Dictation; submitKey: KeyEntry }) {
   const { state, ready } = dictation;
-  if (state.kind === "recording") return <RecordingControls dictation={dictation} startedAt={state.startedAt} />;
+  const toggleKey = useCommandKeys(voiceKeys.toggleDictation);
+  if (state.kind === "recording") return <RecordingControls dictation={dictation} startedAt={state.startedAt} submitKey={submitKey} />;
   if (state.kind === "transcribing") {
     return (
       <span className="dictation-status" role="status">
@@ -126,7 +133,7 @@ function DictationState({ dictation }: { dictation: Dictation }) {
       label={ready ? "音声入力" : "音声入力の設定を開く"}
       title={
         ready
-          ? `音声入力（${DICTATION_SHORTCUT}）。1 回押して話し始め、話し終わったらもう一度押してください。押したまま話して、離しても入ります。右クリックでマイクと言語を選べます`
+          ? `音声入力${keyNote(toggleKey)}。1 回押して話し始め、話し終わったらもう一度押してください。押したまま話して、離しても入ります。右クリックでマイクと言語を選べます`
           : "音声入力の準備ができていません。押すと設定の「音声入力」を開きます"
       }
       iconSize={16}

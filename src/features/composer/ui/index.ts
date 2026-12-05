@@ -8,7 +8,8 @@ export { appendDraft, chatComposerDraft, clearDraft, keyedDraft, settingDraft, u
 export { focusComposer, focusDraft, useComposerInsert } from "./composerFields";
 export { claimVoiceHandoff, composerPills, composerSlots, loadComposerSlots, type ComposerBandProps, type ComposerPillProps, type ComposerPlace, type ComposerVoiceHooks, type ComposerVoiceModeInput, type FieldBridge, type FieldVoice, type FieldVoiceMode } from "./composerSlots";
 export { MessageField, useMessageField, type MessageFieldState } from "./MessageField";
-export { PLAIN_SUBMIT } from "./messageFieldModel";
+export { keyHints } from "./messageFieldModel";
+export { composerKeys } from "./keys";
 export { useDraftFiles } from "./useDraftFiles";
 export { useEditHold } from "./useEditHold";
 export { AttachButton } from "./AttachButton";
@@ -19,5 +20,5 @@ export { createNewChatDraft, discardNewChatDraft, draftTitleOf, newChatComposerD
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const composerSettings = { compact: storage.settings.compact } as const;
-export { useQueueMode } from "./QueueModeToggle";
+export { useQueueMode, type SendKeyLabels } from "./QueueModeToggle";
 export type { SendWhen } from "./composerKeys";

@@ -31,7 +31,7 @@ export interface ComposerSend {
   compacting?: boolean;
   /** 止めている送信待ちがある（作業していなくても、すぐ送る / ためておくを選ぶ） */
   holdsQueue?: boolean;
-  /** 入力欄から送る。mode はキーで決めたとき（⌘Enter = now・⌘⇧Enter = later。省けば切り替えのとおり）。SendCancelled ならやめただけ */
+  /** 入力欄から送る。mode はキーで決めたとき（composer.sendNow = now・composer.sendLater = later。省けば切り替えのとおり）。SendCancelled ならやめただけ */
   submit: (message: OutgoingMessage, mode?: SendWhen) => Promise<void>;
   /** 入力欄の文でないもの（定型文の「すぐ送る」）を送る。省けば定型文は入れるだけ */
   sendOther?: (text: string) => Promise<void>;
@@ -44,7 +44,7 @@ export interface ComposerSend {
 
 /**
  * 送れるか: 作業中・止めている送信待ちがあるときは送り方を選んで送る（queueing）。アップロードの途中・送っている途中は送らない。
- * 送信ボタン・Enter は、書いているか録音中のとき（録音中は起こした文を入れてから送る）。ほかの送り先は書いていれば作業中でも
+ * 送信ボタン・送るキーは、書いているか録音中のとき（録音中は起こした文を入れてから送る）。ほかの送り先は書いていれば作業中でも
  */
 export function composerModel(i: { text: string; attachments: number; uploading: boolean; sending: boolean; busy: boolean; holdsQueue: boolean; recording: boolean }) {
   const queueing = i.busy || i.holdsQueue;

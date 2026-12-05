@@ -1,17 +1,22 @@
 import "./QueuedRow.css";
 import { Check, SendHorizontal, X } from "lucide-react";
 import type { Attachment } from "@shared/chat/types";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { AttachmentChips } from "@/features/attachments/ui";
-import { AttachButton, MessageField, PendingFileChips, PLAIN_SUBMIT, useDraftFiles, useMessageField } from "@/features/composer/ui";
+import { AttachButton, composerKeys, MessageField, PendingFileChips, useDraftFiles, useMessageField } from "@/features/composer/ui";
 import { queuedFilesDraft } from "./queuedEditDrafts";
+import { queueKeys } from "./keys";
+
+/** 書き直す欄のキー（保存する・保存していま送る・やめる。いま送るキーを保存するキーより先に見る） */
+const EDITOR_KEYS = { submit: composerKeys.saveEdit, now: queueKeys.saveEditAndSendNow, cancel: composerKeys.cancelEdit };
 
 /**
- * 送信待ちの指示を書き直す欄（Enter で保存・⌘Enter で保存していま送る（チャット欄の「いま」と同じ。作業中なら止めずにいまのやり取りに足す）・
- * Shift+Enter で改行・Esc でやめる）。⌘ を押している間は、⌘Enter で使われる「保存していま送る」のボタンを青く光らせる（チャット欄と同じ）。
+ * 送信待ちの指示を書き直す欄（書き直しを保存するキーで保存・保存していま送るキーで保存していま送る（チャット欄の「いま」と同じ。作業中なら止めずにいまのやり取りに足す）・
+ * ⇧Enter で改行・やめるキーでやめる）。⌘ を押している間は、⌘Enter で使われる「保存していま送る」のボタンを青く光らせる（チャット欄と同じ）。
  * 添付は上にすべて並べ、× で外せる。📎・貼り付け・ドラッグ＆ドロップで足せる（チャット欄と同じく、選んだ時点でアップロードする）。
- * 音声入力もチャット欄と同じマイク（キャレットの位置に入れる。録音中の Enter は入れて保存・⌘Enter は入れて保存していま送る・⌘⇧Space で開始・停止・Esc でやめる）。
+ * 音声入力もチャット欄と同じマイク（キャレットの位置に入れる。録音中の保存するキーは入れて保存・保存していま送るキーは入れて保存していま送る・録音の開始・停止とやめるは音声のキー）。
  * ボタン（マイク・📎・保存・保存していま送る・やめる）は入力欄の右に並べ、入力欄が縦に伸びたら上にそろえる。保存と送るは名前の書き直し（InlineName）・チャット欄と同じく緑
  */
 export function QueuedEditor({
@@ -50,7 +55,7 @@ export function QueuedEditor({
   onAttachmentsChange: (attachments: Attachment[]) => void;
   /** 保存する添付（残したもの ＋ 足してアップロードできたもの） */
   onSave: (attachments: Attachment[]) => void;
-  /** 保存して、いま送る（⌘Enter） */
+  /** 保存して、いま送る（queue.saveEditAndSendNow のキー・ボタン） */
   onSaveAndSend: (attachments: Attachment[]) => void;
   onCancel: () => void;
 }) {
@@ -64,11 +69,16 @@ export function QueuedEditor({
     if (send) onSaveAndSend(all);
     else onSave(all);
   };
-  // Enter で保存・⌘Enter で保存していま送る（チャット欄の ⌘Enter =「いま」と同じ）・Esc でやめる。
+  // 保存するキーで保存・保存していま送るキーで保存していま送る（チャット欄の「いま」と同じ）・やめるキーでやめる。
   // ⌘ を押している間は、⌘Enter で使われる「保存していま送る」のボタンを光らせる
   // 開いたら文の終わりから書き始める（離れる前に書いていたら、戻ったときにピントとキャレットを戻す）
-  const field = useMessageField({ value: text, onChange, onSubmit: ({ meta }) => save(meta), onCancel, focusEnd: focusOnOpen, memoryKey: filesDraft.id });
+  const field = useMessageField({ value: text, onChange, onSubmit: (how) => save(how === "now"), onCancel, keys: EDITOR_KEYS, focusEnd: focusOnOpen, memoryKey: filesDraft.id });
   const sendLabel = busy ? "保存していま送る（止めずに、いまのやり取りに足す）" : "保存していま送る";
+  // ボタンの説明に添えるキー（キーがなければ添えない）
+  const saveKey = useCommandKeys(composerKeys.saveEdit);
+  const nowKey = useCommandKeys(queueKeys.saveEditAndSendNow);
+  const cancelKey = useCommandKeys(composerKeys.cancelEdit);
+  const withKey = (name: string, key: string | null) => (key ? `${name}（${key}）` : name);
   const hasAttachments = attachments.length > 0 || files.files.length > 0;
   return (
     <div className={cx("queued-row editing", files.dragging && "file-over")} data-id={id} {...files.dropProps}>
@@ -99,23 +109,29 @@ export function QueuedEditor({
             <IconButton
               icon={Check}
               label="保存"
-              title={files.uploading ? "アップロードが終わるまでお待ちください" : ready ? "保存して送る（Enter）" : "保存（Enter）"}
+              title={files.uploading ? "アップロードが終わるまでお待ちください" : withKey(ready ? "保存して送る" : "保存", saveKey)}
               iconSize={13}
               className="queued-editor-ok"
               disabled={files.uploading}
               // 録音中なら、止めて起こした文を入れてから保存する
-              onClick={() => field.submit(PLAIN_SUBMIT)}
+              onClick={() => field.submit("plain")}
             />
             <IconButton
               icon={SendHorizontal}
               label={sendLabel}
-              title={files.uploading ? "アップロードが終わるまでお待ちください" : `${sendLabel}（⌘Enter）`}
+              title={files.uploading ? "アップロードが終わるまでお待ちください" : withKey(sendLabel, nowKey)}
               iconSize={13}
               className={cx("queued-editor-send", field.held.held === "meta" && "held")}
               disabled={files.uploading}
-              onClick={() => field.submit({ meta: true, shift: false })}
+              onClick={() => field.submit("now")}
             />
-            <IconButton icon={X} label="やめる" title={ready ? "やめる（Esc。元の文のまま送ります）" : "やめる（Esc）"} iconSize={13} onClick={onCancel} />
+            <IconButton
+              icon={X}
+              label="やめる"
+              title={ready ? `やめる（${cancelKey ? `${cancelKey}。` : ""}元の文のまま送ります）` : withKey("やめる", cancelKey)}
+              iconSize={13}
+              onClick={onCancel}
+            />
           </div>
         </div>
         {field.voice.error}

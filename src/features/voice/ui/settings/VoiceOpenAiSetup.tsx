@@ -1,8 +1,10 @@
 import "./VoiceLocalSetup.css";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 import { OPENAI_TRANSCRIBE_MODELS, type VoiceStatus } from "@shared/voice/types";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { CommitInput } from "@/foundation/ui/kit/CommitInput";
+import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { Field } from "@/foundation/ui/kit/Field";
 import { OpenAiKeyField } from "./OpenAiKeyField";
 import { OPENAI_MODEL_INFO, OPENAI_PRICE_NOTE, perMinuteText } from "./voiceOptions";
@@ -17,6 +19,8 @@ const isListed = (model: string): model is (typeof OPENAI_TRANSCRIBE_MODELS)[num
 export function VoiceOpenAiSetup({ status, settings, apply }: { status: VoiceStatus | undefined; settings: AppSettings; apply: (patch: Partial<AppSettings>) => void }) {
   const model = settings.voice_openai_model;
   const custom = !isListed(model);
+  // Base URL の欄（CommitInput）が保存する決めるキー
+  const commitKey = useCommandKeys(fieldKeys.commit);
   return (
     <Field as="div" label="OpenAI の準備">
       <ol className="voice-steps">
@@ -48,7 +52,7 @@ export function VoiceOpenAiSetup({ status, settings, apply }: { status: VoiceSta
       </ol>
       <details className="voice-advanced" open={custom || Boolean(settings.voice_openai_base_url) || undefined}>
         <summary>詳しい設定（OpenAI 互換のサーバーを使うとき）</summary>
-        <Field label="Base URL" help="空なら https://api.openai.com/v1 です。入れたら欄の外を押す・Enter で保存します。">
+        <Field label="Base URL" help={`空なら https://api.openai.com/v1 です。入れたら欄の外を押す${commitKey ? `・${commitKey} で保存します` : "と保存します"}。`}>
           <CommitInput type="url" value={settings.voice_openai_base_url} placeholder="https://api.openai.com/v1" onCommit={(v) => apply({ voice_openai_base_url: v })} />
         </Field>
         <Field label="モデル名" help="上の一覧にないモデル（互換のサーバーのモデルなど）を使うときに入れます。">
