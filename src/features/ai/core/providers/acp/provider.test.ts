@@ -8,7 +8,7 @@ import { fakeAcpAgent, type FakeAcpAgent } from "@/features/ai/core/testing/fake
 import { until } from "@/app/core/testing/testCore";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { acpParams as params, guardedRun, onPrompt, tick, update } from "@/features/ai/core/providers/testing/acp";
+import { acpParams as params, guardedRun, onPrompt, permissionAnswers, promptsOf, tick, update } from "@/features/ai/core/providers/testing/acp";
 import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
 import { geminiProvider } from "@/features/ai/core/providers/gemini/provider";
 
@@ -103,22 +103,17 @@ test("続き: session/resume があればそれ、なければ session/load（�
 
 test("権限の頼み: 消すコマンドは守りで断り、理由を次の指示で伝える。毎回確認のファイルの変更はカードで聞き、読むのは聞かずに通す", async () => {
   const agent = fakeAcpAgent({});
-  const answers: any[] = [];
-  onPrompt(agent, async (s, n) => {
-    if (n > 0) return;
-    answers.push(await permission(s, { toolCallId: "c1", title: "rm -rf build", kind: "execute", rawInput: { command: "rm -rf build" } }));
-    answers.push(await permission(s, { toolCallId: "e1", title: "Edit a.ts", kind: "edit", locations: [{ path: "/w/a.ts" }], content: [{ type: "diff", path: "/w/a.ts", oldText: "a", newText: "b" }] }));
-    answers.push(await permission(s, { toolCallId: "r1", title: "Read a.ts", kind: "read", locations: [{ path: "/w/a.ts" }] }));
-  });
+  const answers = permissionAnswers(agent, permission, [
+    { toolCallId: "c1", title: "rm -rf build", kind: "execute", rawInput: { command: "rm -rf build" } },
+    { toolCallId: "e1", title: "Edit a.ts", kind: "edit", locations: [{ path: "/w/a.ts" }], content: [{ type: "diff", path: "/w/a.ts", oldText: "a", newText: "b" }] },
+    { toolCallId: "r1", title: "Read a.ts", kind: "read", locations: [{ path: "/w/a.ts" }] },
+  ]);
   const rec = recorder((req) => (req.toolName === "Edit" ? { action: "allow_always" } : { action: "deny", message: "" }));
   const result = await guardedRun(cursorProvider({ spawn: agent.spawn }), params(), rec.cb, new AbortController().signal, { deleteGuard: true });
   assert.equal(result.status, "completed");
-  assert.deepEqual(
-    answers.map((a) => a.outcome.optionId),
-    ["reject-once", "allow-always", "allow-once"],
-  );
+  assert.deepEqual(answers, ["reject-once", "allow-always", "allow-once"]);
   assert.deepEqual(rec.approvals.map((a) => a.toolName), ["Edit"], "守りが断るコマンド・読むのはカードを出さない");
-  const prompts = agent.requests.filter((r) => r.method === "session/prompt");
+  const prompts = promptsOf(agent);
   assert.equal(prompts.length, 2);
   assert.match(prompts[1].params.prompt[0].text, /［Kickoff］「rm -rf build」を断りました: .*kickoff-trash/);
 });
@@ -150,26 +145,22 @@ test("断ったあとに CLI が止めた、一緒に頼んだツール（中身
 
 test("権限モード: Auto mode は通し、計画モードは plan のモードにして変更を断る（理由は伝え直さない）。コアの MCP サーバーの聞かずに使わせるツールは通す", async () => {
   const auto = fakeAcpAgent({});
-  const autoAnswers: any[] = [];
-  onPrompt(auto, async (s) => {
-    autoAnswers.push(await permission(s, { toolCallId: "c1", title: "npm test", kind: "execute", rawInput: { command: "npm test" } }));
-  });
+  const autoAnswers = permissionAnswers(auto, permission, [{ toolCallId: "c1", title: "npm test", kind: "execute", rawInput: { command: "npm test" } }]);
   const autoRec = recorder(() => ({ action: "deny", message: "" }));
   await guardedRun(cursorProvider({ spawn: auto.spawn }), params({ permissionMode: "auto" }), autoRec.cb, new AbortController().signal);
-  assert.equal(autoAnswers[0].outcome.optionId, "allow-once");
+  assert.deepEqual(autoAnswers, ["allow-once"]);
   assert.equal(autoRec.approvals.length, 0);
   assert.equal((await auto.waitFor("session/set_mode")).modeId, "default", "Auto mode でもエージェントは毎回聞くモード");
 
   const plan = fakeAcpAgent({});
-  const planAnswers: any[] = [];
-  onPrompt(plan, async (s) => {
-    planAnswers.push(await permission(s, { toolCallId: "e1", title: "Edit", kind: "edit", locations: [{ path: "/w/a.ts" }] }));
-    planAnswers.push(await permission(s, { toolCallId: "m1", title: "mcp__kickoff_chat__list_family_chats", kind: "other", rawInput: {} }));
-  });
+  const planAnswers = permissionAnswers(plan, permission, [
+    { toolCallId: "e1", title: "Edit", kind: "edit", locations: [{ path: "/w/a.ts" }] },
+    { toolCallId: "m1", title: "mcp__kickoff_chat__list_family_chats", kind: "other", rawInput: {} },
+  ]);
   await guardedRun(cursorProvider({ spawn: plan.spawn }), params({ permissionMode: "plan" }), recorder().cb, new AbortController().signal);
   assert.equal((await plan.waitFor("session/set_mode")).modeId, "plan");
-  assert.deepEqual(planAnswers.map((a) => a.outcome.optionId), ["reject-once", "allow-once"]);
-  assert.equal(plan.requests.filter((r) => r.method === "session/prompt").length, 1);
+  assert.deepEqual(planAnswers, ["reject-once", "allow-once"]);
+  assert.equal(promptsOf(plan).length, 1);
 });
 
 test("作業中に伝える: ACP に発言を足すメソッドはないので預かり、いまの指示が終わったら同じ実行の中で次の指示として送る", async () => {
@@ -183,7 +174,7 @@ test("作業中に伝える: ACP に発言を足すメソッドはないので�
     await tick();
   });
   const result = await guardedRun(cursorProvider({ spawn: agent.spawn }), params(), rec.cb, new AbortController().signal);
-  const prompts = agent.requests.filter((r) => r.method === "session/prompt");
+  const prompts = promptsOf(agent);
   assert.deepEqual(prompts[1].params.prompt, [{ type: "text", text: "これも" }]);
   assert.equal(result.result, "了解");
   assert.equal(rec.control(), null, "終わったら作業中の操作を外す");
@@ -217,7 +208,7 @@ test("止める: session/cancel を送り、cancelled で終わる。答えを�
   const rec = recorder(() => new Promise<ApprovalReply>(() => {}) as unknown as ApprovalReply);
   rec.cb.requestApproval = (_req, signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("止めた"))));
   const running = guardedRun(cursorProvider({ spawn: agent.spawn }), params(), rec.cb, ctrl.signal);
-  await until(() => agent.requests.some((r) => r.method === "session/prompt"));
+  await until(() => promptsOf(agent).length > 0);
   await tick();
   ctrl.abort();
   const result = await running;
@@ -234,7 +225,7 @@ test("起動の途中（initialize の答えを待つ間）に止めると、指
   });
   const result = await guardedRun(cursorProvider({ spawn: agent.spawn }), params(), recorder().cb, ctrl.signal);
   assert.equal(result.status, "cancelled");
-  assert.ok(!agent.requests.some((r) => r.method === "session/prompt"));
+  assert.equal(promptsOf(agent).length, 0);
 });
 
 test("起動の途中の失敗（認証で断られたなど）は、その理由を返す（こちらが止めた知らせで隠さない）", async () => {

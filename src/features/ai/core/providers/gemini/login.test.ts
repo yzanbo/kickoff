@@ -1,9 +1,9 @@
 // Gemini（agy）のログインを偽の agy で確かめる（本物の agy・アカウントは使わない）: サブスクと API キーの起動・ブラウザでのログイン・ログインしているかの確かめと覚え
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { fakeAcpAgent, type FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
+import type { FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { acpParams } from "@/features/ai/core/providers/testing/acp";
+import { acpParams, agySubscriptionAgent, authRequired, promptsOf, rpcError } from "@/features/ai/core/providers/testing/acp";
 import { GEMINI_API_KEY_MISSING, GEMINI_NOT_LOGGED_IN, agyPlanOf, geminiProvider } from "./provider";
 
 const AGY_AUTH_METHODS = [
@@ -12,12 +12,7 @@ const AGY_AUTH_METHODS = [
 ];
 
 /** 偽の agy（初期化の答えに 1.5.24 と同じログインの方法を出し、会話を閉じられる） */
-const agy = (authMethods = AGY_AUTH_METHODS) => fakeAcpAgent({ sessionCapabilities: { close: {} } }, authMethods);
-
-/** ログインしていない agy の答え（ACP の auth_required） */
-const authRequired = () => {
-  throw Object.assign(new Error("Authentication required"), { code: -32000 });
-};
+const agy = (authMethods = AGY_AUTH_METHODS) => agySubscriptionAgent(authMethods);
 
 /** プランの名前を答える session/new（agy 1.5.24 の _meta.antigravity.tier） */
 const withTier = (agent: FakeAcpAgent, name: string) => agent.handle("session/new", () => ({ sessionId: "ses-1", _meta: { antigravity: { tier: { name, id: "free-tier" } } } }));
@@ -98,7 +93,7 @@ test("Gemini（agy）の状態: 一時フォルダで会話を開けたらログ
   assert.equal(status.detail, "Google のアカウントでログイン済み（Antigravity Starter Quota）");
   assert.deepEqual(agent.spawned[0].args, ["acp"]);
   assert.deepEqual(await agent.waitFor("session/close"), { sessionId: "ses-1" });
-  assert.ok(!agent.requests.some((r) => r.method === "session/prompt"), "指示は送らない");
+  assert.equal(promptsOf(agent).length, 0, "指示は送らない");
   await provider.status();
   assert.equal(agent.spawned.length, 1);
 });
@@ -127,7 +122,7 @@ test("Gemini（agy）の状態: auth_required で断られたらログインし�
 
 test("Gemini（agy）の状態: 確かめられなければ理由を出す（ログインしていない扱い）", async () => {
   const agent = agy();
-  agent.handle("session/new", () => Promise.reject(Object.assign(new Error("network down"), { code: -32603 })));
+  agent.handle("session/new", () => Promise.reject(rpcError("network down", -32603)));
   const status = await geminiProvider({ spawn: agent.spawn }).status();
   assert.equal(status.logged_in, false);
   assert.match(status.detail, /ログイン状態を取得できませんでした: network down/);

@@ -3,11 +3,12 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { AcpCatalog, commandOptionsOf, modelOptionsOf, type CatalogProbe } from "./catalog";
 import type { SessionConfigOption } from "./protocol";
+import { AGY_THOUGHT_LEVEL } from "@/features/ai/core/providers/testing/acp";
 
 /** agy 1.5.24 の session/new の答えの設定の選択肢（確かめの記録の形） */
 const AGY_OPTIONS: SessionConfigOption[] = [
   { id: "model", name: "Model", category: "model", type: "select", currentValue: "gemini-4-hydrogen", options: [{ value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" }, { group: "more", name: "More", options: [{ value: "gemini-4-flash", name: "Gemini 4 Flash", description: "速い" }] }] },
-  { id: "thought_level", name: "Thinking Level", category: "thought_level", type: "select", currentValue: "high", options: ["low", "medium", "high", "xhigh"].map((v) => ({ value: v, name: v })) },
+  AGY_THOUGHT_LEVEL,
   { id: "mode", name: "Mode", category: "mode", type: "select", currentValue: "default", options: [{ value: "default", name: "Default" }, { value: "plan", name: "Plan" }] },
 ];
 

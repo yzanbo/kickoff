@@ -2,14 +2,14 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { recorder } from "@/features/ai/core/providers/testing/contract";
-import { agyAgent, agyParams, onPrompt, promptsOf, update } from "@/features/ai/core/providers/testing/acp";
+import { AGY_THOUGHT_LEVEL, agyAgent, agyParams, onPrompt, promptsOf, update } from "@/features/ai/core/providers/testing/acp";
 import type { FakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
 import { geminiProvider } from "./provider";
 
 /** agy 1.5.24 の session/new の答えの設定の選択肢（確かめの記録の形） */
 const AGY_CONFIG = [
   { id: "model", name: "Model", category: "model", type: "select", currentValue: "gemini-4-hydrogen", options: [{ value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" }] },
-  { id: "thought_level", name: "Thinking Level", category: "thought_level", type: "select", currentValue: "high", options: ["low", "medium", "high", "xhigh"].map((v) => ({ value: v, name: v })) },
+  AGY_THOUGHT_LEVEL,
 ];
 const AGY_COMMANDS = [
   { name: "goal", description: "Run until the specified goal is completely finished." },

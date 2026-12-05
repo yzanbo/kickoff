@@ -3,7 +3,7 @@ import os from "node:os";
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { CommandError } from "@/foundation/core/system/exec";
-import { fakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
+import { agySubscriptionAgent, authRequired } from "@/features/ai/core/providers/testing/acp";
 import { readAcpUsage } from "@/features/ai/core/providers/acp/usage";
 import { GEMINI_NOT_LOGGED_IN, geminiProvider } from "./provider";
 import { agyNotLoggedIn, agyUsageOf } from "./usage";
@@ -67,15 +67,13 @@ test("agy usage --json: ログインしていない答えは null、ほかの失
 test("Gemini の使用枠: ログインしていれば一時フォルダで API キーを外して agy usage --json を流す。ログインしていなければ起動しない", async () => {
   const runs: { file: string; args: string[]; cwd?: string; env?: NodeJS.ProcessEnv }[] = [];
   const run = async (file: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {}) => (runs.push({ file, args, ...opts }), WEEKLY_ONLY);
-  const loggedIn = geminiProvider({ spawn: fakeAcpAgent({ sessionCapabilities: { close: {} } }).spawn, env: { GEMINI_API_KEY: "leak", PATH: "/bin" }, runCommand: run });
+  const loggedIn = geminiProvider({ spawn: agySubscriptionAgent().spawn, env: { GEMINI_API_KEY: "leak", PATH: "/bin" }, runCommand: run });
   const usage = await loggedIn.usage!();
   assert.deepEqual([usage.status, usage.windows.length], ["ok", 1]);
   assert.deepEqual(runs.map((r) => [r.file, r.args, r.cwd, r.env?.GEMINI_API_KEY, r.env?.PATH]), [["agy", ["usage", "--json"], os.tmpdir(), undefined, "/bin"]]);
 
-  const agent = fakeAcpAgent({ sessionCapabilities: { close: {} } });
-  agent.handle("session/new", () => {
-    throw Object.assign(new Error("Authentication required"), { code: -32000 });
-  });
+  const agent = agySubscriptionAgent();
+  agent.handle("session/new", authRequired);
   const loggedOut = geminiProvider({ spawn: agent.spawn, runCommand: run });
   const unavailable = await loggedOut.usage!();
   assert.deepEqual([unavailable.status, unavailable.message, runs.length], ["unavailable", GEMINI_NOT_LOGGED_IN, 1]);
@@ -83,7 +81,7 @@ test("Gemini の使用枠: ログインしていれば一時フォルダで API 
 
 test("Gemini の使用枠: agy がログインしていないと断ったら覚えを直し、時間切れ・失敗は CLI のログを出さずに短い理由で投げる", async () => {
   let failure: CommandError = commandFailure("I1205 07:25:03.536967 226 server.go:1] start\nPrint mode: not logged in and no controlling terminal; cannot complete interactive login");
-  const provider = geminiProvider({ spawn: fakeAcpAgent({ sessionCapabilities: { close: {} } }).spawn, runCommand: async () => Promise.reject(failure) });
+  const provider = geminiProvider({ spawn: agySubscriptionAgent().spawn, runCommand: async () => Promise.reject(failure) });
   assert.equal((await provider.usage!()).message, GEMINI_NOT_LOGGED_IN);
   // 覚えが「ログインしていない」になったので、状態もそう答える（agy に聞き直さない）
   assert.equal((await provider.status()).logged_in, false);
