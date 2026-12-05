@@ -99,11 +99,39 @@ export const attachBlame: EditorAttachment = (editor, model, ctx) => {
   });
 };
 
-/** 保存（documentKeys.save）と折り返しの切り替え（filesKeys.toggleWrap。VS Code と同じキー）を、その項目のいまのキーで Monaco に登録する */
+/** エディタごとの保存と折り返しの切り替え */
+interface EditorKeyActions {
+  save(): void;
+  toggleWrap(): void;
+}
+/** 入れ物（.code-editor）ごとの EditorKeyActions（キーを受けた登録が、ピントのあるエディタへ渡すため） */
+const keyActions = new WeakMap<Element, EditorKeyActions>();
+/** キーの登録の id をエディタごとに分ける数 */
+let keyCommandCount = 0;
+
+/**
+ * 保存（documentKeys.save）と折り返しの切り替え（filesKeys.toggleWrap。VS Code と同じキー）を、その項目のいまのキーで Monaco に登録する。
+ * Monaco のキーの登録は全部のエディタで 1 か所に入り、どのエディタで押しても最後に登録したものが受けるので、受けたらピントのあるエディタへ渡す。
+ * editor.addCommand の登録はエディタを閉じても外れない（閉じたエディタが受け続ける）ので、外せる登録にしてエディタと一緒に外す
+ */
 export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
-  for (const keybinding of editorKeybindings(documentKeys.save)) editor.addCommand(keybinding, () => ctx.save(editor.getValue()));
-  for (const keybinding of editorKeybindings(filesKeys.toggleWrap)) editor.addCommand(keybinding, () => ctx.toggleWrap());
-  return disposable(() => {});
+  const own: EditorKeyActions = { save: () => ctx.save(editor.getValue()), toggleWrap: () => ctx.toggleWrap() };
+  keyActions.set(ctx.host, own);
+  // ピントのあるエディタ（検索の欄・差分の左も入れ物の中。見つからなければこのエディタ）
+  const focused = () => keyActions.get(document.activeElement?.closest(".code-editor") ?? ctx.host) ?? own;
+  const id = `kickoff.editorKeys${++keyCommandCount}`;
+  const registrations = [
+    monaco.editor.addCommand({ id: `${id}.save`, run: () => focused().save() }),
+    monaco.editor.addCommand({ id: `${id}.toggleWrap`, run: () => focused().toggleWrap() }),
+    monaco.editor.addKeybindingRules([
+      ...editorKeybindings(documentKeys.save).map((keybinding) => ({ keybinding, command: `${id}.save` })),
+      ...editorKeybindings(filesKeys.toggleWrap).map((keybinding) => ({ keybinding, command: `${id}.toggleWrap` })),
+    ]),
+  ];
+  return disposable(() => {
+    for (const registration of registrations) registration.dispose();
+    if (keyActions.get(ctx.host) === own) keyActions.delete(ctx.host);
+  });
 };
 
 /** 選んでいる所の読み方と書き換え方を入れ物に登録する（選んだ行をチャットに足す・右クリックの切り取りと貼り付け。codeSelection.ts） */
