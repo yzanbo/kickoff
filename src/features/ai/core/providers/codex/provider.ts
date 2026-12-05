@@ -13,7 +13,7 @@ import { withSession } from "./session";
 import { runCodexTurn } from "./turn";
 import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
 import { noCodexUsage, normalizeCodexUsage } from "./usage";
-import { USAGE_QUERY_TIMEOUT_MS } from "@/features/ai/core/providers/shared/usage";
+import { USAGE_QUERY_TIMEOUT_MS, usageResult } from "@/features/ai/core/providers/shared/usage";
 import { parseCliVersion } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -88,8 +88,9 @@ export class CodexProvider implements AgentProvider {
     }
   }
 
-  /** 認証と期限切れの処理は app-server に任せ、Kickoff はアカウントと枠だけを聞く */
+  /** 認証と期限切れの処理は app-server に任せ、Kickoff はアカウントと枠だけを聞く（入っていなければ起動せずに見られない理由を返す） */
   usage(): Promise<ProviderUsage> {
+    if (!this.spawn) return Promise.resolve(usageResult("codex").unavailable(PROVIDERS.codex.installHint));
     return this.session(async (rpc) => {
       const { account } = await rpc.request<AccountResponse>("account/read", {});
       if (account?.type !== "chatgpt") return noCodexUsage(account);

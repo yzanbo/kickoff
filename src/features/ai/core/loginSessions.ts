@@ -6,9 +6,9 @@ import type { AgentProvider, ProviderLogin } from "@/features/ai/core/providers/
 
 /**
  * 進行中の AI のブラウザでのログイン。AI ごとに 1 つだけ持ち（メモリだけ）、始め直したら前のものはやめる。
- * 終わったら provider_login を知らせる（画面は AI の状態を読み直す）。CLI が自分で資格情報を書くので、Kickoff は資格情報を持たない
+ * 終わったら provider_login を知らせ（画面は AI の状態を読み直す）、loggedIn を呼ぶ（使用枠を読み直す）。CLI が自分で資格情報を書くので、Kickoff は資格情報を持たない
  */
-export function createLoginSessions(providers: Record<ProviderId, AgentProvider>, bus: Bus) {
+export function createLoginSessions(providers: Record<ProviderId, AgentProvider>, bus: Bus, loggedIn?: (id: ProviderId) => void) {
   const logins = new Map<ProviderId, ProviderLogin>();
   // 利用者がやめたログイン（終わりを「やめた」として知らせる）
   const cancelled = new WeakSet<ProviderLogin>();
@@ -29,7 +29,10 @@ export function createLoginSessions(providers: Record<ProviderId, AgentProvider>
       logins.set(id, login);
       void login.completed
         .then(
-          () => bus.publish({ type: "provider_login", provider: id, status: "completed", error: null }),
+          () => {
+            bus.publish({ type: "provider_login", provider: id, status: "completed", error: null });
+            loggedIn?.(id);
+          },
           (e: unknown) => {
             // 始め直したときの前のものは知らせない（いまのログインの様子と取り違えるため）
             if (logins.get(id) !== login) return;

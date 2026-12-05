@@ -77,8 +77,8 @@ test("新しいチャット: AI を選べ（省けばプロジェクトの AI）
   assert.equal((await call("POST", `/api/projects/${project.id}/chats`, { text: "q", provider: "nope" })).status, 400);
 });
 
-test("ブラウザでのログイン: 始めると開く URL を返し、終わり・失敗・やめたを provider_login で知らせる（ログインを持たない AI は 400）", async () => {
-  const { call, bus, provider } = setup({ features: ["ai", "chat", "settings", "childChats"] });
+test("ブラウザでのログイン: 始めると開く URL を返し、終わり・失敗・やめたを provider_login で知らせる（ログインを持たない AI は 400）。終わったらその AI の使用枠を読み直す", async () => {
+  const { call, bus, provider, codexCalls } = setup({ features: ["ai", "chat", "settings", "childChats"] });
   assert.equal((await call("POST", "/api/providers/codex/login")).status, 400);
 
   const events: unknown[] = [];
@@ -102,6 +102,7 @@ test("ブラウザでのログイン: 始めると開く URL を返し、終わ�
     pending[0].resolve();
     await until(() => events.length === 1);
     assert.deepEqual(events[0], { type: "provider_login", provider: "codex", status: "completed", error: null });
+    await until(() => codexCalls() === 1);
 
     await call("POST", "/api/providers/codex/login");
     pending[1].reject(new Error("ブラウザで断られました"));

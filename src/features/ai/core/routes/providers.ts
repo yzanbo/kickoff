@@ -15,11 +15,14 @@ import { jsonBody } from "@/foundation/core/http/input";
 import { createLoginSessions } from "@/features/ai/core/loginSessions";
 
 /** 外部 CLI（Claude などのプロバイダー・gh）の状態、チャット欄のモデルの一覧・/ のコマンド・既定の推論の深さ */
-export function providerRoutes(app: Hono, { store, providers, providerKeys, bus }: { store: Pick<Kernel, "settings"> & { projects: ProjectStore }; providers: Record<ProviderId, AgentProvider>; providerKeys: ProviderKeyVault; bus: Bus }) {
+export function providerRoutes(
+  app: Hono,
+  { store, providers, providerKeys, bus, loggedIn }: { store: Pick<Kernel, "settings"> & { projects: ProjectStore }; providers: Record<ProviderId, AgentProvider>; providerKeys: ProviderKeyVault; bus: Bus; loggedIn?: (id: ProviderId) => void },
+) {
   const { withWorkdir } = lookups(store);
 
-  // AI のブラウザでのログイン（loginSessions.ts。始め直したら前のものはやめる）
-  const logins = createLoginSessions(providers, bus);
+  // AI のブラウザでのログイン（loginSessions.ts。始め直したら前のものはやめる。終わったら使用枠を読み直す）
+  const logins = createLoginSessions(providers, bus, loggedIn);
   app.post("/api/providers/:id/login", async (c) => {
     const id = z.enum(PROVIDER_IDS).parse(c.req.param("id"));
     return c.json({ auth_url: await logins.start(id) } satisfies ProviderLoginStart);

@@ -3,7 +3,7 @@ import type { Bus } from "@/foundation/core/bus";
 import { systemClock, type Clock, type TimerHandle } from "@/foundation/core/clock";
 import { errorMessage } from "@shared/foundation/errors";
 import { providerCan } from "@shared/ai/providers";
-import { exhaustedResetOf, limitReachedOf, type PayAsYouGo, type ProviderUsage, type SpendingNote } from "@shared/ai/usage";
+import { exhaustedResetOf, limitReachedOf, paysByCredits, type PayAsYouGo, type ProviderUsage, type SpendingNote } from "@shared/ai/usage";
 import { USAGE_REFRESH_MS } from "@shared/ai/usageRefresh";
 import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { applySpending, NO_PAY_AS_YOU_GO } from "./spending";
@@ -14,8 +14,14 @@ export type UsageFetchers = Partial<Record<ProviderId, () => Promise<ProviderUsa
 /** 連続した取り直しをまとめる最短間隔（プランの枠） */
 const MIN_INTERVAL_MS = 15_000;
 
-/** プランの使用枠を下の帯に出し、1 分ごとと実行のあとに取り直す AI（Claude） */
+/** 読めなかったあと、自動で読み直すまでの間の上限（1 分ごとの読みを、続けて失敗するたびに倍に延ばしてここで止める） */
+const RETRY_MAX_MS = 30 * 60_000;
+
+/** プランの使用枠を下の帯に出し、1 分ごとと作業の終わりに読み直す AI（Claude・Codex・Gemini） */
 const isPlan = (id: ProviderId) => providerCan(id, "plan_usage");
+
+/** 続けて failures 回読めなかったあと、自動で読み直すまでの間（2 分・4 分・8 分…30 分） */
+export const retryDelayMs = (failures: number): number => Math.min(RETRY_MAX_MS, USAGE_REFRESH_MS * 2 ** failures);
 
 /** 取れなかったときの結果（前の値がないとき） */
 const failedUsage = (provider: ProviderId, message: string, at: string): ProviderUsage => ({
@@ -37,8 +43,11 @@ function withSpending(usage: ProviderUsage, spend: PayAsYouGo | null): ProviderU
 }
 
 /**
- * 使用状況を AI ごとに取って配る。プランの枠（Claude）は 1 分ごとと実行のあとに取り（15 秒以内の続けての取得はまとめる）、
- * 取得に失敗しても直前の値を残して理由を添える。ほかの AI は一覧などを頼まれたときに取り、終わったものから配る（取得の時間も鮮度に数える）。
+ * 使用状況を AI ごとに取って配る。プランの枠の AI（Claude・Codex・Gemini）は 1 分ごとと、その AI の作業の終わりに読み（15 秒以内の続けての取得はまとめる）、
+ * 取得に失敗しても直前の値を残して理由を添える。どの AI の枠も Kickoff の外（ターミナル・Web など）と共有なので、何もしていないときも読む（読んでも枠は減らない）。
+ * ただし自動では、見られない（入っていない・ログインしていない・API キーで使っている = unavailable）AI は読まない（CLI を起動しない）。
+ * 読めなかった AI は、すぐに読み直さず間を空ける（retryDelayMs）。「更新」（force）とログインし終えたときは、どちらでもその場で読む。
+ * ほかの AI は一覧などを頼まれたときに取り、終わったものから配る（取得の時間も鮮度に数える）。
  * 支払いの様子（超過分・クレジット）は実行中の知らせと取得を重ねる（spending.ts）
  */
 export class UsageMonitor {
@@ -46,6 +55,8 @@ export class UsageMonitor {
   private readonly spend = new Map<ProviderId, PayAsYouGo>();
   private readonly inflight = new Map<ProviderId, Promise<ProviderUsage>>();
   private readonly lastFetch = new Map<ProviderId, number>();
+  /** 続けて読めなかった数と、それまでは自動で読まない時刻（読めたら消す） */
+  private readonly retry = new Map<ProviderId, { failures: number; until: number }>();
   private list: { at: number; usages: ProviderUsage[] } | undefined;
   private listInflight: { force: boolean; loading: Promise<ProviderUsage[]> } | undefined;
   private timer: TimerHandle | undefined;
@@ -57,17 +68,30 @@ export class UsageMonitor {
   ) {}
 
   start() {
-    this.refreshPolled();
-    this.timer = this.clock.setInterval(() => this.refreshPolled(), USAGE_REFRESH_MS);
+    this.poll();
+    this.timer = this.clock.setInterval(() => this.poll(), USAGE_REFRESH_MS);
   }
 
   stop() {
     this.clock.clearInterval(this.timer);
   }
 
-  /** 見張っている AI（プランの枠）を取り直す（実行のあとなど、使用量が変わりそうなとき） */
-  refreshPolled(): void {
-    for (const id of PROVIDER_IDS) if (isPlan(id) && this.fetchers[id]) void this.refresh(id);
+  /**
+   * その AI の作業が終わったとき: プランの枠をその場で読み直す。見られないと分かっていても読む（作業できたならログインしたかもしれないため。
+   * ログインしていないと分かっている CLI は、取り方が起動せずに答える）。読めなかった直後は間を空ける
+   */
+  afterTurn(id: ProviderId): void {
+    if (isPlan(id) && this.fetchers[id] && !this.waiting(id)) void this.refresh(id);
+  }
+
+  /** 1 分ごと: プランの枠の AI を読み直す（見られない AI・読めなかったあとの間を空けている AI は読まない） */
+  private poll(): void {
+    for (const id of PROVIDER_IDS) if (isPlan(id) && this.fetchers[id] && this.latest.get(id)?.status !== "unavailable" && !this.waiting(id)) void this.refresh(id);
+  }
+
+  /** 読めなかったあとの間を空けているか */
+  private waiting(id: ProviderId): boolean {
+    return this.clock.now() < (this.retry.get(id)?.until ?? 0);
   }
 
   /** 最後に取った使用状況（まだなければ null） */
@@ -116,7 +140,7 @@ export class UsageMonitor {
     const step = applySpending(this.spend.get(id) ?? null, note, this.clock.iso());
     this.spend.set(id, step.next);
     const latest = this.latest.get(id);
-    if (step.changed && latest) this.publish(isPlan(id) ? withSpending(latest, step.next) : { ...latest, pay_as_you_go: step.next });
+    if (step.changed && latest) this.publish(paysByCredits(id) ? { ...latest, pay_as_you_go: step.next } : withSpending(latest, step.next));
     return step.started;
   }
 
@@ -145,7 +169,10 @@ export class UsageMonitor {
       const fetcher = this.fetchers[id];
       if (!fetcher) throw new Error(`${PROVIDER_LABELS[id]} は使用状況の取得に対応していません`);
       usage = await fetcher();
+      this.retry.delete(id);
     } catch (e) {
+      const failures = (this.retry.get(id)?.failures ?? 0) + 1;
+      this.retry.set(id, { failures, until: this.clock.now() + retryDelayMs(failures) });
       const message = errorMessage(e);
       const previous = this.latest.get(id);
       // プランの枠は、取得に失敗しても直前の値は残し、理由だけ添える
@@ -157,11 +184,11 @@ export class UsageMonitor {
   }
 
   /**
-   * 取得した値に支払いの様子を重ねる（枠に空きが戻ったら、超過分ではもう動いていない。クレジットは残りを比べる）。
+   * 取得した値に支払いの様子を重ねる（クレジットは残りを比べる。超過分は、枠に空きが戻ったらもう動いていない）。
    */
   private settle(id: ProviderId, usage: ProviderUsage): ProviderUsage {
     let spend = this.spend.get(id) ?? null;
-    if (isPlan(id)) {
+    if (!paysByCredits(id)) {
       if (spend?.spending && usage.status === "ok" && !usage.windows.some((w) => (w.utilization ?? 0) >= 100)) {
         spend = { ...spend, spending: null, checked_at: usage.fetched_at };
         this.spend.set(id, spend);

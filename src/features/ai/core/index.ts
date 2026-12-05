@@ -50,7 +50,7 @@ export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv)
     name: "ai",
     api: { providers, keys, usage, defaults },
     aiTools: [usageToolGroup(usage)],
-    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus }) }],
+    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true) }) }],
     start: () => usage.start(),
     stop: () => usage.stop(),
   };

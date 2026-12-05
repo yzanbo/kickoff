@@ -7,6 +7,7 @@ import type { SessionResponse } from "@/features/ai/core/providers/acp/protocol"
 import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
 import { PROVIDERS } from "@shared/ai/providers";
 import { agyPlanFileOf, agySubagentOf } from "./tools";
+import { agyNotLoggedIn, agyUsageOf } from "./usage";
 
 /** 確かめた Antigravity CLI（agy）の版（初期化の答え・権限の頼み・続き・作業中の送信・砂場で包んだ動きを確かめた版） */
 export const TESTED_VERSION = "1.5.24";
@@ -64,7 +65,9 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * agy はどの権限の頼みにも allow_once と reject_once しか出さないが、覚えるのはいつも Kickoff の側にする。
  * 作業中に次の指示を送ると、agy はいまの作業を end_turn で区切り、同じ会話で両方に答える（agy 1.5.24 で確かめた）ので、伝えた発言はすぐ送る。
  * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）。
- * サブエージェント（invoke_subagent）と計画モードの計画の文書は、Claude Code の Agent・ExitPlanMode の形で出す（tools.ts）
+ * サブエージェント（invoke_subagent）と計画モードの計画の文書は、Claude Code の Agent・ExitPlanMode の形で出す（tools.ts）。
+ * プランの使用枠は公式のコマンド agy usage --json（会話を使わず枠も減らない。1 回 約 5 秒。agy 1.5.24 で確かめた）で読む（usage.ts）。
+ * 動いている agy acp から枠を読む口はない（usage_update は文脈の量）
  */
 const GEMINI_SPEC: AcpProviderSpec = {
   id: "gemini",
@@ -87,6 +90,14 @@ const GEMINI_SPEC: AcpProviderSpec = {
   sessionMissing: agySessionMissing,
   subagentOf: agySubagentOf,
   planFileOf: agyPlanFileOf,
+  usage: {
+    args: ["usage", "--json"],
+    // 1 回 約 5 秒（裏の仕組みを起動して Google に何度か問い合わせる）。重い Mac でも待てるだけ待ち、止まったものは待ち続けない
+    timeoutMs: 20_000,
+    read: agyUsageOf,
+    notLoggedIn: agyNotLoggedIn,
+    apiKeyMessage: "API キーで使っているため、プランの使用枠はありません。API キーを作ったプロジェクトの Google AI Studio で確認してください。",
+  },
   authMethod: (params) => (params.auth?.mode === "api_key" ? "gemini-api-key" : null),
   authProblem: (params) => (params.auth?.mode === "api_key" && !params.auth.apiKey ? GEMINI_API_KEY_MISSING : null),
 };

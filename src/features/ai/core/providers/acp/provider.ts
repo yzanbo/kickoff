@@ -2,6 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import type { ModelOption, ProviderCliStatus, SlashCommandOption } from "@shared/ai/types";
 import type { ProviderId } from "@shared/settings/types";
+import type { ProviderUsage } from "@shared/ai/usage";
 import { errorMessage } from "@shared/foundation/errors";
 import { findExecutable } from "@/foundation/core/system/exec";
 import { realPathOrSelf } from "@/foundation/core/system/paths";
@@ -20,6 +21,7 @@ import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
 import { parseCliVersion, type UpdatableCli } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
+import { readAcpUsage, type AcpUsageDeps, type AcpUsageSpec } from "./usage";
 
 
 export interface AcpProviderOpts {
@@ -33,6 +35,8 @@ export interface AcpProviderOpts {
   sandboxExec?: string | null;
   /** 入れた CLI の新しい版の確かめ（テストは差し替える。省けば spec.updates の CLI だけ、入れ方の聞く先に 1 日 1 回聞く） */
   updates?: CliUpdateCheck;
+  /** 使用枠のコマンドの実行（テストは偽物。省けば runCommand） */
+  runCommand?: AcpUsageDeps["run"];
 }
 
 /** CLI ごとに決めるもの（ACP の決まりのほか） */
@@ -54,6 +58,8 @@ export interface AcpProviderSpec extends AcpAgentSpec {
   models?: boolean;
   /** 届いた / のコマンド（available_commands_update）を候補に出す。compact があれば手での圧縮をそのコマンドで頼む */
   commands?: boolean;
+  /** プランの使用枠を読むコマンド（会話を使わない公式の口。acp/usage.ts。省けば読まない） */
+  usage?: AcpUsageSpec;
 }
 
 /** 確かめの会話で / のコマンドの知らせを待つ長さ（会話を開いた直後に届く。届かなければ設定の選択肢だけで答える） */
@@ -65,7 +71,7 @@ export const SANDBOX_UNAVAILABLE = "Kickoff の砂場（macOS の sandbox-exec�
 /**
  * ACP（Agent Client Protocol）のエージェントを動かす共通のプロバイダー。
  * Cursor（`agent acp`）と Gemini（Antigravity CLI の `agy acp`）が、CLI ごとの違い（AcpProviderSpec）だけを決めて使う。
- * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。分岐・使用枠は ACP に口がないので持たない。
+ * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。分岐は ACP に口がないので持たない。使用枠は ACP の外の CLI のコマンドで読む（spec.usage の CLI だけ）。
  * モデルの一覧と / のコマンドは、ACP に聞く口がないので届いたものを覚えて出す（spec.models・spec.commands の CLI だけ。acp/catalog.ts）。
  * Kickoff から始めるログイン（spec.login）がある CLI は、ブラウザでのログイン（login）を持ち、状態はログインしているかを CLI に聞いて見分ける（acp/auth.ts・loginState.ts）。
  * Gemini はいつもこれを使い、Cursor は本物のアカウントで確かめるまで画面では「対応予定」のまま（createProviders が開発用の環境変数のときだけこれを使う）
@@ -86,6 +92,7 @@ export class AcpProvider implements AgentProvider {
   readonly login?: () => Promise<ProviderLogin>;
   readonly models?: () => Promise<ModelOption[]>;
   readonly commands?: (cwd: string) => Promise<SlashCommandOption[]>;
+  readonly usage?: () => Promise<ProviderUsage>;
 
   constructor(
     private readonly spec: AcpProviderSpec,
@@ -104,6 +111,8 @@ export class AcpProvider implements AgentProvider {
     this.catalog = catalog;
     if (catalog && spec.models) this.models = () => catalog.models();
     if (catalog && spec.commands) this.commands = (cwd) => catalog.commands(cwd);
+    const usage = spec.usage;
+    if (usage) this.usage = () => this.readUsage(usage);
     if (spec.login) {
       this.login = async () => {
         const login = await startAcpLogin(this.authDeps());
@@ -118,6 +127,24 @@ export class AcpProvider implements AgentProvider {
     const login = this.spec.login;
     if (!this.executable || !login) throw new Error(this.spec.installHint);
     return { spawn: this.spawnFor(this.executable), spec: { ...this.spec, login }, baseEnv: this.baseEnv, seen: (session) => this.catalog?.noteConfig(session.configOptions) };
+  }
+
+  /** プランの使用枠を読む（API キーを外した環境で。ログインしていないと分かっていれば CLI を起動しない） */
+  private readUsage(usage: AcpUsageSpec): Promise<ProviderUsage> {
+    const state = this.loginState;
+    return readAcpUsage({
+      id: this.id,
+      label: this.label,
+      executable: this.executable,
+      installHint: this.spec.installHint,
+      notLoggedIn: this.spec.login?.notLoggedIn ?? `${this.label} にログインしていません`,
+      spec: usage,
+      env: acpEnv(this.baseEnv, {}, this.spec.keys),
+      auth: this.opts.authFor,
+      login: () => state?.current() ?? Promise.resolve(null),
+      noteLogin: (loggedIn) => state?.note(loggedIn),
+      run: this.opts.runCommand,
+    });
   }
 
   /** サブスクでログインが要ると断られたら、覚えを直してログインの案内の失敗にする（ほかの失敗・API キーのときはそのまま） */

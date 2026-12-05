@@ -65,16 +65,24 @@ test("Codex のクレジット: 残りが減っていれば「クレジット使
 
 const panel = (usage: ProviderUsage) => renderToStaticMarkup(createElement(ServiceUsageDetails, { service: usage, variant: "panel" }));
 
-test("設定の Claude: 下の帯と同じ枠を出し、アカウント・補足は出さない。取れなければ理由、最新の取得の失敗は添える", () => {
-  const claude = service({ provider: "claude", plan: "max", windows: [{ key: "five_hour", label: "5時間", utilization: null, resets_at: null }] });
+test("設定の Claude: 下の帯と同じ枠を出す。取れなければ理由、最新の取得の失敗は添える", () => {
+  const claude = service({ provider: "claude", plan: "max", account: null, notes: [], windows: [{ key: "five_hour", label: "5時間", utilization: null, resets_at: null }] });
   const ok = panel(claude);
-  for (const text of ["Claude Code", "Max", "時点", "5 時間枠の情報が返っていません"]) assert.ok(ok.includes(text), text);
-  assert.ok(!ok.includes("test@example.com") && !ok.includes("クレジット残り 150"));
+  for (const text of ["Claude Code", "Max", "時点", "Claude から5時間の枠の情報が返っていません"]) assert.ok(ok.includes(text), text);
   assert.ok(panel({ ...claude, error: "timeout" }).includes("最新の取得に失敗: timeout"));
   const unavailable = panel({ ...claude, status: "unavailable" });
   assert.ok(unavailable.includes("API キーで使っている場合は枠がありません") && !unavailable.includes("Max"));
   const failed = panel({ ...claude, status: "unavailable", error: "timeout" });
   assert.ok(failed.includes('class="error small"') && failed.includes("Max"));
+});
+
+test("設定の Codex・Gemini（プランの枠の AI）: アカウント・補足（クレジットの残り）も出し、見られないときは AI が返した理由を出す", () => {
+  const codex = panel(service());
+  for (const text of ["test@example.com", "クレジット残り 150", "9%"]) assert.ok(codex.includes(text), text);
+  const loggedOut = panel(service({ provider: "gemini", status: "unavailable", windows: [], message: "Gemini にログインしていません" }));
+  assert.ok(loggedOut.includes("Gemini にログインしていません") && !loggedOut.includes("API キーで使っている場合"));
+  const weekly = panel(service({ provider: "gemini", plan: null, account: null, notes: [], windows: [{ key: "gemini-weekly", label: "週", utilization: 34, resets_at: null }] }));
+  assert.equal((weekly.match(/role="meter"/g) ?? []).length, 1);
 });
 
 test("取得しないサービスも設定に案内を出し、枠のメーターは出さない", () => {

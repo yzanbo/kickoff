@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { PayAsYouGo, ProviderUsage } from "@shared/ai/usage";
 import { Bus } from "@/foundation/core/bus";
-import { manualClock } from "@/foundation/core/testing/manualClock";
-import { UsageMonitor } from "./monitor";
+import { manualClock, type ManualClock } from "@/foundation/core/testing/manualClock";
+import { settle } from "@shared/foundation/testing/async";
+import { retryDelayMs, UsageMonitor } from "./monitor";
 
 const claude = (patch: Partial<ProviderUsage> = {}): ProviderUsage => ({
   provider: "claude",
@@ -20,6 +21,13 @@ const claude = (patch: Partial<ProviderUsage> = {}): ProviderUsage => ({
   ...patch,
 });
 const codex = (patch: Partial<ProviderUsage> = {}): ProviderUsage => ({ ...claude(), provider: "codex", windows: [], ...patch });
+const copilot = (patch: Partial<ProviderUsage> = {}): ProviderUsage => ({ ...claude(), provider: "copilot", windows: [], ...patch });
+/** 時計を進め、終わった取得の続き（進行中の取得の片付け）まで流す */
+const step = async (clock: ManualClock, ms: number) => {
+  await clock.advance(ms);
+  await settle();
+};
+const gemini = (patch: Partial<ProviderUsage> = {}): ProviderUsage => ({ ...claude(), provider: "gemini", plan: null, windows: [{ key: "gemini-weekly", label: "週", utilization: 34, resets_at: null }], ...patch });
 
 test("Claude の使用状況を 1 分ごとに取得して下の帯へ知らせ、停止後は取り直さない", async () => {
   const clock = manualClock(Date.parse("2026-11-17T00:00:00Z"));
@@ -75,10 +83,10 @@ test("Claude の枠: 15 秒以内の続けての取得はまとめ、失敗し�
   assert.deepEqual([(await empty.current("claude")).status, (await empty.current("claude")).message], ["error", "boom"]);
 });
 
-test("Codex などの使用状況は 1 分以内は共有し、1 分後に取り直す", async () => {
+test("Copilot などの使用状況（プランの枠でない AI）は 1 分以内は共有し、1 分後に取り直す", async () => {
   const clock = manualClock(Date.parse("2026-11-17T00:00:00Z"));
   let calls = 0;
-  const monitor = new UsageMonitor(undefined, { claude: async () => claude(), codex: async () => (calls++, codex()) }, clock);
+  const monitor = new UsageMonitor(undefined, { claude: async () => claude(), copilot: async () => (calls++, copilot()) }, clock);
   await Promise.all([monitor.all(), monitor.all()]);
   assert.equal(calls, 1);
   await clock.advance(59_999);
@@ -96,10 +104,10 @@ test("サービスの取得が遅くても、取得開始から 1 分後には�
     undefined,
     {
       claude: async () => claude(),
-      codex: async () => {
+      copilot: async () => {
         calls++;
         if (calls === 1) await clock.sleep(5_000);
-        return codex();
+        return copilot();
       },
       cursor: async () => Promise.reject(new Error("つながりません")),
     },
@@ -111,7 +119,7 @@ test("サービスの取得が遅くても、取得開始から 1 分後には�
     (await initial).map((s) => [s.provider, s.status, s.message ?? null]),
     [
       ["claude", "ok", null],
-      ["codex", "ok", null],
+      ["copilot", "ok", null],
       ["cursor", "error", "取得できませんでした（つながりません）"],
     ],
   );
@@ -243,4 +251,83 @@ test("一覧の取得中でも終わった AI から結果を配り、別の AI 
   await clock.advance(5_000);
   assert.deepEqual(published, ["codex", "copilot"]);
   assert.deepEqual((await all).map((usage) => [usage.provider, usage.status]), [["codex", "ok"], ["copilot", "error"]]);
+});
+
+test("プランの枠は Claude・Codex・Gemini とも 1 分ごとに読み、見られない AI は自動では読まない（その AI の作業の終わり・更新では読む）", async () => {
+  const clock = manualClock(Date.parse("2026-12-05T00:00:00Z"));
+  const calls = { claude: 0, codex: 0, gemini: 0, copilot: 0 };
+  let geminiLoggedIn = false;
+  const monitor = new UsageMonitor(
+    undefined,
+    {
+      claude: async () => (calls.claude++, claude()),
+      codex: async () => (calls.codex++, codex()),
+      gemini: async () => (calls.gemini++, geminiLoggedIn ? gemini() : gemini({ status: "unavailable", windows: [], message: "ログインしていません" })),
+      copilot: async () => (calls.copilot++, copilot()),
+    },
+    clock,
+  );
+  try {
+    monitor.start();
+    await step(clock, 0);
+    assert.deepEqual(calls, { claude: 1, codex: 1, gemini: 1, copilot: 0 });
+    await step(clock, 60_000);
+    // ログインしていない Gemini は自動では読まない。プランの枠でない Copilot も読まない
+    assert.deepEqual(calls, { claude: 2, codex: 2, gemini: 1, copilot: 0 });
+    // Gemini の作業が終わったら、その AI だけをその場で読む
+    geminiLoggedIn = true;
+    monitor.afterTurn("gemini");
+    monitor.afterTurn("copilot");
+    await step(clock, 0);
+    assert.deepEqual(calls, { claude: 2, codex: 2, gemini: 2, copilot: 0 });
+    assert.equal(monitor.get("gemini")?.windows[0]?.utilization, 34);
+    // 読めたら 1 分ごとに戻る
+    await step(clock, 60_000);
+    assert.deepEqual(calls, { claude: 3, codex: 3, gemini: 3, copilot: 0 });
+  } finally {
+    monitor.stop();
+  }
+});
+
+test("読めなかった AI はすぐに読み直さず、間を 2 分・4 分…と延ばす（作業の終わりも待つ。「更新」はその場で読む）", async () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(retryDelayMs), [120_000, 240_000, 480_000, 960_000, 1_800_000, 1_800_000]);
+  const clock = manualClock(Date.parse("2026-12-05T00:00:00Z"));
+  let fail = true;
+  let calls = 0;
+  const monitor = new UsageMonitor(
+    undefined,
+    {
+      codex: async () => {
+        calls++;
+        if (fail) throw new Error("timeout");
+        return codex();
+      },
+    },
+    clock,
+  );
+  try {
+    monitor.start();
+    await step(clock, 0);
+    assert.equal(calls, 1);
+    // 1 回目の失敗のあとは 2 分空ける（1 分の時点・作業の終わりでは読まない）
+    await step(clock, 60_000);
+    monitor.afterTurn("codex");
+    await step(clock, 0);
+    assert.equal(calls, 1);
+    await step(clock, 60_000);
+    assert.equal(calls, 2);
+    // 2 回目の失敗のあとは 4 分
+    await step(clock, 3 * 60_000);
+    assert.equal(calls, 2);
+    await step(clock, 60_000);
+    assert.equal(calls, 3);
+    // 「更新」は待たずに読み、読めたら 1 分ごとに戻る
+    fail = false;
+    assert.equal((await monitor.refresh("codex", true)).status, "ok");
+    assert.equal(calls, 4);
+    await step(clock, 60_000);
+    assert.equal(calls, 5);
+  } finally {
+    monitor.stop();
+  }
 });

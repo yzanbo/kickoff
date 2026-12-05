@@ -25,10 +25,12 @@ export const PROVIDER_CAPABILITIES = [
   "any_model",
   /** ファストモード */
   "fast_mode",
-  /** プランの使用枠（5 時間・週の窓） */
+  /** プランの使用枠（5 時間・週の窓）を、公式の CLI・SDK の口で 1 分ごとに読める（下の帯に出す。読んでも使用枠は減らない） */
   "plan_usage",
   /** 上限を超えた支払い（超過分・クレジット） */
   "pay_as_you_go",
+  /** 上限を超えた支払いがクレジット（残りから引く。ない AI の支払いは、プランの追加の使用枠（超過分）） */
+  "credits",
   /** 実際に動いている推論の深さを知らせる（作業ごとに記録 effort に残す。画面は届くまで深さを出さない） */
   "actual_effort",
   /** Claude Code のツール（Agent・SendMessage・run_in_background・EnterWorktree）の名前で作業の進め方を伝える（ほかの AI にはツールの名前を出さない言い方で伝える） */
@@ -99,7 +101,7 @@ export const PROVIDERS = {
     hue: 160,
     mark: "letter",
     installHint: "codex CLI が見つかりません（brew install codex）",
-    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go", "actual_effort", "workplace_resume"],
+    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "workplace_resume"],
     reachability: "https://api.openai.com/",
     loginNotice: null,
     mcpToolTimeoutMs: null,
@@ -124,7 +126,7 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "wrapped_sandbox"],
+    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "plan_usage", "wrapped_sandbox"],
     // agy がサブスクで話す先（Gemini Code Assist の API。agy 1.5.24 の本体の文字列で確かめた）
     reachability: "https://cloudcode-pa.googleapis.com/",
     loginNotice: {

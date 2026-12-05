@@ -27,8 +27,11 @@ test("「できる・できない」は前の AI の名前の分かれ道と同�
   assert.deepEqual(can("workplace_resume"), ["claude", "codex"]);
   // 砂場のオフ（Gemini は Kickoff の砂場で包まずに起動する）
   assert.deepEqual(can("sandbox_off"), ["claude", "codex", "gemini"]);
-  // 画面の if（一覧の外のモデル・ファスト・推論の深さの既定・プランの使用枠は Claude）
-  for (const capability of ["any_model", "fast_mode", "effort_default", "plan_usage"] as const) assert.deepEqual(can(capability), ["claude"]);
+  // 画面の if（一覧の外のモデル・ファスト・推論の深さの既定は Claude）
+  for (const capability of ["any_model", "fast_mode", "effort_default"] as const) assert.deepEqual(can(capability), ["claude"]);
+  // プランの使用枠を 1 分ごとに読む（Claude は送らないセッション・Codex は account/rateLimits/read・Gemini は agy usage --json）。上限のあとの支払いがクレジットなのは Codex（Claude は追加の使用枠）
+  assert.deepEqual(can("plan_usage"), ["claude", "codex", "gemini"]);
+  assert.deepEqual(can("credits"), ["codex"]);
   // システムプロンプトの言い方（Claude Code のツールの名前を出すのは Claude だけ・コマンドもファイルのツールも包んだ砂場の中で動くのは Gemini だけ）
   assert.deepEqual(can("claude_code_tools"), ["claude"]);
   assert.deepEqual(can("wrapped_sandbox"), ["gemini"]);
