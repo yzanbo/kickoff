@@ -4,7 +4,7 @@ import { col, table } from "@/foundation/core/db/table";
 /**
  * Kickoff のゴミ箱（v1）。中身のファイルは保存先の trash/<id>/ に置き、ここには元の場所・だれが消したかなどを持つ。id は置き場のフォルダ名（uuid）。
  * kind（file / chat / project / session / worktree）は CHECK にしない。chat_id はゴミ箱に入れたチャット、by_chat_id は消したチャット（どちらも FK なし。
- * 名前はチャットの機能が登録した口で引く）。trashed_at は片付けと同じ時計で入れる側が付ける（既定を持たない）
+ * 名前はチャットの機能が登録した関数で引く）。trashed_at は片付けと同じ時計で入れる側が付ける（既定を持たない）
  */
 export const TRASH_SCHEMA_V1 = `
 CREATE TABLE trash_items (

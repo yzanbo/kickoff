@@ -14,7 +14,7 @@
     background: var(--dot-running);
   }
 
-  /* 下の帯を隠しているときに ⌘K から開いた窓の置き場所（画面の左下） */
+  /* 下の帯を隠しているときに ⌘K から開いたポップオーバーの置き場所（画面の左下） */
 
   .ports-fallback-anchor {
     position: fixed;

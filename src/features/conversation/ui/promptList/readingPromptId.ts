@@ -25,7 +25,7 @@ const bubbleId = (bubble: HTMLElement) => Number(bubble.id.replace("ev-", ""));
 /**
  * いま読んでいる返答の元の自分の発言（帯に出す指示）の記録の ID: 流れの上端まで流れた（上端より上から始まる）いちばん下の吹き出し。
  * 読んでいる位置より上に描いている吹き出しがなければ、見えている最初の項目より前のいちばん新しい指示を記録の一覧（prompts）から出す
- * （流れは最近の項目だけを描く窓なので、1 回の作業でツール・返答が多いと、窓の中に自分の吹き出しが 1 つも入らず、帯が消えていた）。
+ * （流れは最近の項目だけを描く仮想スクロールなので、1 回の作業でツール・返答が多いと、仮想スクロールの中に自分の吹き出しが 1 つも入らず、帯が消えていた）。
  * それもなければ（いちばん上を見ている）、最初の吹き出し。吹き出しも指示もなければ undefined。AI からの質問への回答も同じ吹き出しなので数える。
  * 帯に出している指示（hold）とそれより前の吹き出しは、選んだときの線まで流れたものとみなす（`PinnedHold`）。
  * 帯の高さは指示ごとに違い（全文を出しているとき）、帯が替わると流れの上端が動くので、上端だけで決めると、
@@ -50,8 +50,8 @@ export function readingPromptId(timeline: HTMLElement, prompts: PromptList, hold
     if (box.bottom > limit && bubble.getBoundingClientRect().top >= limit) break;
     found = bubble;
   }
-  // 見つけた吹き出しと線の間に窓の箱（描いていない行）があれば、その中に新しい指示があるかもしれないので記録から決める。
-  // 読んでいる位置より上に描いている吹き出しがない（窓の外にある・最初の吹き出しより上を見ている）ときも、見えている最初の項目より前の指示を記録から
+  // 見つけた吹き出しと線の間に仮想スクロールの箱（描いていない行）があれば、その中に新しい指示があるかもしれないので記録から決める。
+  // 読んでいる位置より上に描いている吹き出しがない（仮想スクロールの外にある・最初の吹き出しより上を見ている）ときも、見えている最初の項目より前の指示を記録から
   if (!found || boxBetween(timeline, found, line)) {
     const first = firstVisibleEventId(timeline, line);
     const before = first !== undefined ? promptBefore(prompts, first) : undefined;
@@ -63,7 +63,7 @@ export function readingPromptId(timeline: HTMLElement, prompts: PromptList, hold
   return Number.isFinite(id) ? id : undefined;
 }
 
-/** 吹き出しより下・線より上に、流れの窓の箱（描いていない行の代わり）があるか */
+/** 吹き出しより下・線より上に、流れの仮想スクロールの箱（描いていない行の代わり）があるか */
 function boxBetween(timeline: HTMLElement, bubble: HTMLElement, line: number): boolean {
   const from = bubble.getBoundingClientRect().top;
   for (const box of timeline.querySelectorAll<HTMLElement>(":scope > .timeline-inner > .timeline-box")) {

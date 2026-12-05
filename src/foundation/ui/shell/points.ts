@@ -1,4 +1,4 @@
-// 殻の口: アプリの根に置く物（appHosts）・下の帯の項目（footerItems）・アプリのダイアログ（AppDialogMap・openAppDialog）。
+// 殻の拡張点: アプリの根に置く物（appHosts）・下の帯の項目（footerItems）・アプリのダイアログ（AppDialogMap・openAppDialog）。
 // ダイアログの種類と開くときに渡すものは、持ち主の機能が declare module "@/foundation/ui/shell/points" で AppDialogMap に足す
 import type { ComponentType, ReactNode } from "react";
 import { definePoint, type LazyPart } from "@/foundation/ui/points";
@@ -36,7 +36,7 @@ export interface AppDialogProps {
 export interface AppHost {
   id: string;
   windows: "main" | "popout" | "both";
-  /** 根に置く部品（ダイアログの受け口・知らせの帯）。並びは order（ドラッグ領域より後ろに置くものは大きい数） */
+  /** 根に置く部品（ダイアログの受け手・知らせの帯）。並びは order（ドラッグ領域より後ろに置くものは大きい数） */
   Host?: ComponentType;
   /** 殻の中で呼ぶ hook（全体の副作用。ウィンドウ間の知らせの受け手もここで onWindowMessage） */
   useEffect?: () => void;

@@ -1,4 +1,4 @@
-// リンクを開く入口（Kickoff の中のリンクはどこにあってもここを通す）。開く所は設定の「リンクを開く場所」と「外部のブラウザ」・⌘・その回の選びで決める（linkDestination.ts）。
+// リンクを開く関数 openLink（Kickoff の中のリンクはどこにあってもここを通す）。開く所は設定の「リンクを開く場所」と「外部のブラウザ」・⌘・その回の選びで決める（linkDestination.ts）。
 // 外から来た文のリンク（出どころ text）は開く前に確認の画面（URL・警告・開く場所）を出し、Kickoff が作った URL（app）は確かめない。
 // 「今後確認しない」はドメインごとにアプリ全体で覚える（設定の trusted_link_domains）。警告に当たるリンクは覚えていても毎回確かめる
 import { LINK_CONFIRM_TITLE, linkConfirmMessage, linkDomainOf, linkWarnings } from "@shared/foundation/linkWarnings";

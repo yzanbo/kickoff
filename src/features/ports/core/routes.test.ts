@@ -47,7 +47,7 @@ test("GET /api/ports: プロジェクトのフォルダのものだけを、起�
   assert.equal(list[0].uptime_seconds, 720);
   assert.equal(list[0].command_full, "node /work/node_modules/.bin/vite");
   assert.deepEqual(list[1].bands, [{ port: 20100, worktree_path: path.join(repo, "..", "wt-feat-y"), label: "wt-feat-y", slot: "開発サーバー", mismatch: true }]);
-  // ほかの窓には数だけを配る（コマンドの全文は SSE に載せない。窓を開いて調べたときは、新しく現れたものとして知らせない）
+  // ほかのウィンドウには数だけを配る（コマンドの全文は SSE に載せない。ポップオーバーを開いて調べたときは、新しく現れたものとして知らせない）
   const sent = events.find((e) => e.type === "ports_changed");
   assert.deepEqual(sent, { type: "ports_changed", count: 2, fresh: 0 });
 });

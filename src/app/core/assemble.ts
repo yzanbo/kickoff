@@ -39,9 +39,9 @@ import type { CorePrepared } from "./prepare";
 import type { CoreEnv } from "./types";
 import { SETTING_SCHEMAS } from "./settings";
 
-/** 並べた機能と、起動したコアの口（Core）・テストに出すもの */
+/** 並べた機能と、起動したコアの API（Core）・テストに出すもの */
 export interface AppAssembly extends AssembledCore {
-  /** 機能の口（テストが中のサービスを見る） */
+  /** 機能の API（テストが中のサービスを見る） */
   apis: {
     trash: TrashApi;
     ai: AiApi;
@@ -65,7 +65,7 @@ export interface AppAssembly extends AssembledCore {
 /** 端末の SSE に届ける知らせの種類（機能の表の access） */
 const deviceTypes = deviceEventTypes(ALL_EVENT_TABLES);
 
-/** 機能を作る口（初めて呼んだときに作る。作ったかは built） */
+/** 機能を作る関数（初めて呼んだときに作る。作ったかは built） */
 interface Slot<T> {
   (): T;
   readonly label: string;
@@ -97,7 +97,7 @@ function existing<T>(s: Slot<T>): T {
  */
 export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = { relay: null }, only?: readonly FeatureName[]): AppAssembly {
   const settings = slot("settings", () => createSettings(k, { schemas: SETTING_SCHEMAS }));
-  // 下の機能があとで作る上の機能の店を読む所は、呼ばれたときに引く関数を渡す（仮の口。作る順は止める順も決めるので変えない）
+  // 下の機能があとで作る上の機能の店を読む所は、呼ばれたときに引く関数を渡す（仮の関数。作る順は止める順も決めるので変えない）
   const trash: Slot<ReturnType<typeof createTrash>> = slot("trash", () => createTrash(k, { projects: () => existing(projects).api.store }, env.trash));
   const projects: Slot<ReturnType<typeof createProjects>> = slot("projects", () => createProjects(k, { trash: trash().api, noteFolderName: projectNoteFolder }));
   const groups = slot("groups", () => createGroups(k, { projects: projects().api }));
@@ -113,7 +113,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const chat: Slot<ReturnType<typeof createChat>> = slot("chat", () =>
     createChat(k, { trash: trash().api, projects: projects().api, groups: groups().api, snippets: snippets().api.store, ai: ai().api, attachments: attachments().api.forChat, providerHandoff: providerHandoffs().port, aiTools: () => features.flatMap((f) => f.aiTools ?? []) }, { ...env.chat, recoveredReason: env.recoveredReason, trashCommandFile, mcpBaseUrl: env.mcpBaseUrl }),
   );
-  // 利用者が見ているもの（並びは通知の前のまま。送ったときの様子をチャットの送る口から受けるので、チャットのあとに作る）
+  // 利用者が見ているもの（並びは通知の前のまま。送ったときの様子をチャットの送る関数から受けるので、チャットのあとに作る）
   const userView = slot("userView", () => createUserView({ chat: chat().api }));
   // ここからはチャットの上の機能
   const guard = slot("guard", () => createGuard({ trash: trash().api, ai: ai().api, chat: chat().api }, { sandbox: env.guard.sandbox, rules: env.platformParts.agentSandbox, diagnostics: env.platformParts.sandboxDiagnostics, relay: prepared.relay, trashCommandFile, self: env.guard.self, storeDir: k.paths.dataDir }));

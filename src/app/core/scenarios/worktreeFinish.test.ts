@@ -103,7 +103,7 @@ test("AI の後始末（本体のチャットから）: ローカルで取り込
   // 指さないと、いまあるワークツリーを添えて断る
   await assert.rejects(worktreeFinisher.finishFromChat(main, undefined), /いまあるワークツリー: feat\/m/);
   const text = await worktreeFinisher.finishFromChat(main, "feat/m");
-  // 後片付けがなくても、すぐの段で済んだことを頼んだ窓なしで知らせる（画面はメインのウィンドウに「消しました」を出す）
+  // 後片付けがなくても、すぐの段で済んだことを頼んだウィンドウなしで知らせる（画面はメインのウィンドウに「消しました」を出す）
   assert.deepEqual(cleanups, [["removed", null]]);
   assert.match(text, /取り込み済み（ローカル（main））のワークツリー（ブランチ feat\/m）を片付けました。/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);
@@ -134,7 +134,7 @@ test("AI の後始末: GitHub で PR がマージ済み（squash でも）なら
   // リモートのブランチは後片付けで裏で消す（AI の答えには結果を入れない）
   assert.match(text, /リモートのブランチ（origin\/feat\/gh）も裏で消します/);
   await until(() => execFileSync("git", ["ls-remote", "--heads", remote, "feat/gh"]).toString().trim() === "");
-  // 頼んだ窓はないので、後片付けの知らせは window_id: null（画面はメインのウィンドウに出す）
+  // 頼んだウィンドウはないので、後片付けの知らせは window_id: null（画面はメインのウィンドウに出す）
   await until(() => cleanups.length >= 2);
   assert.ok(cleanups.every((id) => id === null));
   assert.deepEqual(store.trash.list(project.id).map((item) => item.label), ["ワークツリー feat/gh"]);

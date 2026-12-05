@@ -1,4 +1,4 @@
-// git の実行の口（作業場所の git はここを通す）。手元だけの操作は git(cwd)、remote に触る操作は Kernel.workplace.git(cwd)（登録された環境変数を足す）
+// git を実行する関数（作業場所の git はここを通す）。手元だけの操作は git(cwd)、remote に触る操作は Kernel.workplace.git(cwd)（登録された環境変数を足す）
 import { nonInteractiveEnv, runCommand } from "@/foundation/core/system/exec";
 
 export interface GitRunOptions {
@@ -39,7 +39,7 @@ export const nulList = (out: string) => out.split("\0").filter(Boolean);
 const lineList = (out: string) => out.split("\n").filter(Boolean);
 
 /**
- * cwd で git を動かす口。パスワードなどを聞かれても答えられないので、待たずに失敗させる（GIT_TERMINAL_PROMPT=0・GH_PROMPT_DISABLED=1）。
+ * cwd で git を動かす関数。パスワードなどを聞かれても答えられないので、待たずに失敗させる（GIT_TERMINAL_PROMPT=0・GH_PROMPT_DISABLED=1）。
  * 足す環境変数はない（remote に触る操作は Kernel.workplace.git を使う）
  */
 export function git(cwd: string, { timeout = 30_000, env: source }: GitOptions = {}): Git {

@@ -1,4 +1,4 @@
-// 後片付けの受け口（取り決め @shared/worktrees/contract.ts の worktreeCleanupsContract）。後片付けを持つのは WorktreeCleanups、できなかったものは表の店
+// 後片付けのルート（取り決め @shared/worktrees/contract.ts の worktreeCleanupsContract）。後片付けを持つのは WorktreeCleanups、できなかったものは表の店
 import { worktreeCleanupsContract } from "@shared/worktrees/contract";
 import type { WorktreeCleanups } from "@/features/worktrees/core/cleanup";
 import type { WorktreeStores } from "@/features/worktrees/core/db/stores";

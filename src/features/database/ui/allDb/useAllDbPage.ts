@@ -1,4 +1,4 @@
-// 全 DB の画面の状態と操作（欄の並び・開いている接続・接続を作る・写す・取り込む窓・行の右クリック・2 欄の出し方。欄の中は AllDbSections、右は AllDbDetail。描くのは AllDbPage）
+// 全 DB の画面の状態と操作（欄の並び・開いている接続・接続を作る・写す・取り込むダイアログ・行の右クリック・2 欄の出し方。欄の中は AllDbSections、右は AllDbDetail。描くのは AllDbPage）
 import { useState } from "react";
 import type { DbConnection } from "@shared/database/types";
 import { useListDetail } from "@/foundation/ui/kit/layout/useListDetail";
@@ -24,7 +24,7 @@ export function useAllDbPage() {
   // しまった・消したプロジェクトのものは開かない
   const [selected, select] = useAllViewSelection(storage.settings.allSelected, { parse: parseAllDbSelected, format: allDbSelectedText }, (s) => byId.has(s.projectId));
   const layout = useListDetail({ width: storage.settings.allListWidth, hidden: storage.settings.allListHidden, min: 220, keep: DETAIL_MIN_WIDTH, detailMin: DETAIL_MIN_WIDTH, hasSelection: !!selected });
-  /** 開いている窓（閉じていれば null） */
+  /** 開いているダイアログ（閉じていれば null） */
   const [dialog, setDialog] = useState<AllDbDialog | null>(null);
   /** 行の右クリックの接続のメニュー（持ち主と接続） */
   const menu = useContextMenu<{ projectId: number; connection: DbConnection }>();
@@ -64,14 +64,14 @@ export function useAllDbPage() {
     follow,
     close,
     dialog,
-    /** 窓を開く（見出しの 足す・写す・取り込む） */
+    /** ダイアログを開く（見出しの 足す・写す・取り込む） */
     startDialog: (next: AllDbDialog) => setDialog(next),
-    /** 窓を閉じる（その窓が開いたままのときだけ。閉じる知らせより先に次の窓に替わっても消さない） */
+    /** ダイアログを閉じる（そのダイアログが開いたままのときだけ。閉じる知らせより先に次のダイアログに替わっても消さない） */
     endDialog: (closing: AllDbDialog) => setDialog((current) => (current === closing ? null : current)),
     /** 作った・写した・取り込んだ接続をすぐ開く */
     onCreated: (c: DbConnection) => void open({ projectId: c.project_id, connectionId: c.id }),
     menu,
-    /** 行の右クリックのメニューの開く先（タブは右の DB クライアントに、編集・準備の窓はこの画面に開く） */
+    /** 行の右クリックのメニューの開く先（タブは右の DB クライアントに、編集・準備のダイアログはこの画面に開く） */
     menuActions: (projectId: number) =>
       allDbMenuActions(projectId, {
         open,

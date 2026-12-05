@@ -15,18 +15,18 @@ const CLICK_PLACE: Record<FileLinkPlace, string> = { side: "右の欄", window: 
  * チャットのパネルの中で、返答のファイルのパス（Markdown）・ターンの変更カード・ツールの行・右の欄の変更を、押して開けるようにする。
  * 右クリックのメニュー（FileMenu）はここで 1 つだけ描く。
  * 返答の Markdown に渡すもの（MarkdownFileLinksContext）は、作業場所が同じ間は同じ物にする: remark の差し込みは作業場所のフォルダだけで
- * パスらしい文字に印を付け、開けるかはリンクがファイルの一覧を引き当てる口（createFileLookup）からパスごとに選んで読む
+ * パスらしい文字に印を付け、開けるかはリンクがファイルの一覧を引き当てる関数（createFileLookup）からパスごとに選んで読む
  * （作業が終わるたびに一覧を取り直しても、すべての返答を解析し直さない）
  */
 export function FileLinksProvider({ source, children }: { source: ChatFileSource | undefined; children: ReactNode }) {
-  // 口の元は files が作ったもの（useFileLinks・fileLinksFor）だけ
+  // リンクの元は files が作ったもの（useFileLinks・fileLinksFor）だけ
   const value = source as FileLinkSource | undefined;
   const menu = useContextMenu<FileRef>();
   // 返答の Markdown を描き直させないよう、メニューを開く関数は同じものにする（中身はいつも最新）
   const openMenu = useLatest(menu.open);
   const showMenu = useCallback((e: MouseEvent, ref: FileRef) => openMenu.current(e, ref), [openMenu]);
   const links = useMemo<ChatFileLinks | undefined>(() => (value ? { root: value.index.root, side: value.side, open: value.open, openInEditor: value.openInEditor, openChanges: value.openChanges, showMenu } : undefined), [value, showMenu]);
-  // ファイルの一覧を引き当てる口。一覧はこの描き直しのうちに入れ（同じ描き直しで描くリンクが読む）、知らせは描いたあとに出す（memo して描き直らないリンクのため）
+  // ファイルの一覧を引き当てる関数。一覧はこの描き直しのうちに入れ（同じ描き直しで描くリンクが読む）、知らせは描いたあとに出す（memo して描き直らないリンクのため）
   const [store] = useState(createFileLookup);
   const index = value?.index;
   store.replace(index);

@@ -1,4 +1,4 @@
-// ワークツリーの後片付けの知らせの受け手（どの窓にも置く）: 後片付けの SSE を、頼んだ窓（閉じていた・AI の後始末ならメインのウィンドウ）のトーストとダイアログに出す。
+// ワークツリーの後片付けの知らせの受け手（どのウィンドウにも置く）: 後片付けの SSE を、頼んだウィンドウ（閉じていた・AI の後始末ならメインのウィンドウ）のトーストとダイアログに出す。
 // SSE をつなぎ直したら、切れていた間に終わった後片付けのトーストを閉じる。
 // メインのウィンドウは起動したときに、前の終了で打ち切った後片付けもダイアログで知らせる。ゴミ箱から外付けのディスクへ戻す間の進み具合もここ
 import { useEffect } from "react";
@@ -12,7 +12,7 @@ import { noticeLeftovers } from "./leftoverNotice";
 import { restoreText, showsHere } from "./removalToastModel";
 import { removalToasts } from "./removalToasts";
 
-/** 前の終了の「できなかった」を、この窓で聞いたか（読み込み直すまで 1 回。開発時に effect が 2 回流れても 2 回出さない） */
+/** 前の終了の「できなかった」を、このウィンドウで聞いたか（読み込み直すまで 1 回。開発時に effect が 2 回流れても 2 回出さない） */
 let leftoversAsked = false;
 
 function showLeftovers() {

@@ -14,7 +14,7 @@ import { baselineOf, changedSkipped, pointsFrom, restoreTargets, workSpansOf, ty
 /** Kickoff の保存先の中の置き場の名前（AI の砂場は、まだなくても書かせない） */
 export const FILE_SNAPSHOTS_FOLDER = "file-snapshots";
 
-/** 戻すときに使うゴミ箱の口（Kickoff のゴミ箱。3 日は戻せる） */
+/** 戻すときに使うゴミ箱の API（Kickoff のゴミ箱。3 日は戻せる） */
 export interface SnapshotTrash {
   putPath(target: string, opts: { projectId: number | null; label?: string }): Promise<unknown>;
   putCopy(source: string, opts: { projectId: number | null; label?: string }): Promise<unknown>;

@@ -1,4 +1,4 @@
-// API のテスト: 共通の接続（共通の見えないプロジェクト kind=common の接続。全 DB の「共通の接続」の欄が使う。受け口はプロジェクトの接続と同じ）
+// API のテスト: 共通の接続（共通の見えないプロジェクト kind=common の接続。全 DB の「共通の接続」の欄が使う。ルートはプロジェクトの接続と同じ）
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "vitest";

@@ -1,4 +1,4 @@
-// AI ごとの使用状況の受け口（取り決めは @shared/ai/contract.ts。下の帯と設定の「使用状況」が読む）
+// AI ごとの使用状況のルート（取り決めは @shared/ai/contract.ts。下の帯と設定の「使用状況」が読む）
 import { z } from "zod";
 import { usageContract } from "@shared/ai/contract";
 import { PROVIDER_IDS } from "@shared/settings/types";

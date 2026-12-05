@@ -35,7 +35,7 @@ test("TreeView: 開いたフォルダの中だけを描き、aria-level・aria-e
   assert.match(opened, /aria-level="2"[^>]*>docs\/a\.md/);
 });
 
-// ノートの木（分冊 09 で乗せる）の違いを、土台の口で受けられること: 行のドラッグ・ダブルクリック（行の属性）・拡張子を添えた名前の欄
+// ノートの木（分冊 09 で乗せる）の違いを、土台の props で受けられること: 行のドラッグ・ダブルクリック（行の属性）・拡張子を添えた名前の欄
 test("TreeView: 行の属性とクラスを足し、名前を変えている行は名前の欄（拡張子の添え）を描く", () => {
   const html = render(["docs"], {
     rowProps: (row) => ({ className: row.key === "b.md" ? "note-row" : undefined, draggable: true, onDoubleClick: () => {}, "data-kind": "M" }),

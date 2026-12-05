@@ -1,6 +1,6 @@
 // DB のパスワード（DB・AI 用のユーザー・SSH）の置き方: いつもキーチェーンの鍵（Electron の safeStorage）で暗号化して secrets に置く。
 // AI がパスワードを知ると psql などで直接 DB に入れ、AI のツールの守りが素通りになるため。
-// 暗号化の口はメインプロセスが startCore に渡す（コアは Electron に依らない）。口のない単体のコア・テストは暗号化せずに置く（予備）
+// 暗号化の関数はメインプロセスが startCore に渡す（コアは Electron に依らない）。暗号化の関数のない単体のコア・テストは暗号化せずに置く（予備）
 import { DB_PASSWORD_LOCKED } from "@shared/database/types";
 import { DB_SECRET_KINDS, dbSecretKey, type DbSecretKey, type DbSecretKind } from "./secretKeys";
 import { Conflict } from "@/foundation/core/errors";
@@ -29,7 +29,7 @@ export class DbSecretVault {
     private readonly cipher: SecretCipher | null,
   ) {}
 
-  /** 暗号化するか（口がなければ暗号化せずに置く） */
+  /** 暗号化するか（暗号化の関数がなければ暗号化せずに置く） */
   get encrypting() {
     return this.cipher !== null;
   }

@@ -1,4 +1,4 @@
-// 作業場所のファイルの受け口（取り決めは @shared/files/contract.ts。操作するフォルダは取り決めの workdir: true が ?worktree= から解く）
+// 作業場所のファイルのルート（取り決めは @shared/files/contract.ts。操作するフォルダは取り決めの workdir: true が ?worktree= から解く）
 import { z } from "zod";
 import { filesContract } from "@shared/files/contract";
 import type { Project } from "@shared/projects/types";
@@ -33,9 +33,9 @@ const globs = z.string().max(2000).default("");
 /** 検索のクエリ（ignore=0 なら .gitignore で無視しているものも探す） */
 const searchQuery = workdirQuery.extend({ q: z.string().max(1000).default(""), case: flagOn("0"), word: flagOn("0"), regex: flagOn("0"), include: globs, exclude: globs, ignore: flagOn("1") });
 
-/** HTML のファイルのプレビューの口の前置き（1 段目が作業場所、その後ろが作業場所からの相対パス。画面の <base> と同じ形） */
+/** HTML のファイルのプレビューのルートの前置き（1 段目が作業場所、その後ろが作業場所からの相対パス。画面の <base> と同じ形） */
 const ASSET_PREFIX = /^\/api\/projects\/[^/]+\/file\/asset\/([^/]+)\/(.+)$/;
-/** 作業場所とパスは受け口が URL の生のパスから読む（Hono が解いたあとの形だと %2F を取り違える） */
+/** 作業場所とパスはルートが URL の生のパスから読む（Hono が解いたあとの形だと %2F を取り違える） */
 const rawSegment: Param<string> = { parse: (raw) => raw };
 
 /** 作業場所のファイル（エクスプローラーの一覧・中身・検索・置換・保存・作る・名前の変更・ゴミ箱） */

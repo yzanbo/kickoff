@@ -4,7 +4,7 @@ import type { AvailableCommand, SessionConfigOption } from "./protocol";
 
 /**
  * ACP のエージェントが答えた・知らせたモデルの一覧（設定の選択肢 configOptions）と / のコマンド（available_commands_update）を、
- * Kickoff の形にして覚える。どちらも ACP に一覧を聞く口がないので、会話を開いたときに届いたものを使い、まだ何も届いていなければ 1 回だけ確かめる
+ * Kickoff の形にして覚える。どちらも ACP に一覧を聞くメソッドがないので、会話を開いたときに届いたものを使い、まだ何も届いていなければ 1 回だけ確かめる
  */
 
 const isEffort = (value: string): value is EffortLevel => (EFFORT_LEVELS as readonly string[]).includes(value);

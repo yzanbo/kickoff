@@ -1,4 +1,4 @@
-// ToDo の取り出し口
+// ToDo のセレクター
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { defineChatSelector, memoLast } from "@/features/chat/ui";
 import { collectTodoList, type TodoList } from "./todoList";

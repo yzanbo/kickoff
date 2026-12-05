@@ -75,7 +75,7 @@ export interface ChatDeps {
   /** 定型文に足す（AI の add_snippet。上の snippets の店を組み立てが渡す） */
   snippets: ChatStoreDeps["snippets"];
   ai: AiApi;
-  /** 添付の口（保存先・送る文と回答に添付のパスを書き添える・消したチャットの添付を消す。attachments が実装する） */
+  /** 添付の API（保存先・送る文と回答に添付のパスを書き添える・消したチャットの添付を消す。attachments が実装する） */
   attachments: ChatAttachments;
   /** AI を替えたあとの引き継ぎの状態（providerSwitch の createProviderHandoffs。起動したときの確かめがこの中で走るので、組み立てが先に作って渡す） */
   providerHandoff: ProviderHandoffPort;
@@ -114,7 +114,7 @@ export interface ChatApi {
   sessionsElsewhere?: SessionsUsedElsewhere;
   /** 乗り換えた古い会話記録をゴミ箱へ入れる（ほかの Kickoff が使っていれば入れない。作業場所を移すときも） */
   sessionTrash: SessionTrash;
-  /** 子チャットを親から外す口を受ける（childChats が createChildChats の中で登録する。AI の update_chat の parent_id） */
+  /** 子チャットを親から外す関数を受ける（childChats が createChildChats の中で登録する。AI の update_chat の parent_id） */
   provideDetach(port: ChatDetachPort): void;
   /** AI の切り替えの準備と確定を受ける（providerSwitch が createProviderSwitch の中で登録する） */
   provideProviderSwitch(port: ProviderSwitchPort): void;
@@ -256,7 +256,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   };
 }
 
-/** プロジェクトの口に、チャットの分を登録する（作業中か・ゴミ箱に入れたら作業中の状態を捨てる。本体のフォルダを変えたら作業場所を移すのは workplaceMove） */
+/** プロジェクトの API に、チャットの分を登録する（作業中か・ゴミ箱に入れたら作業中の状態を捨てる。本体のフォルダを変えたら作業場所を移すのは workplaceMove） */
 function registerProjectHooks(projects: ProjectsApi, store: Pick<ChatStoreDeps, "chats">, runner: ChatRunner): void {
   projects.addBusyCheck((projectId) => store.chats.list({ projectId, includeArchived: true }).some((chat) => runner.isBusy(chat.id)));
   // プロジェクトをゴミ箱に入れたら、中のチャット（アーカイブ・子孫も）を同じ行で入れる（戻すと一緒に戻る）

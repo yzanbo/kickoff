@@ -1,4 +1,4 @@
-// 受け口で共通に使う、機能に依らない zod の部品（検証の失敗の 400 は http/app.ts の onError）
+// ルートで共通に使う、機能に依らない zod の部品（検証の失敗の 400 は http/app.ts の onError）
 import path from "node:path";
 import { z } from "zod";
 import type { FormBody } from "@shared/foundation/contract";
@@ -18,7 +18,7 @@ export const flag = z.enum(["0", "1"]);
 
 export const branchName = z.string().trim().min(1).max(200);
 
-/** ?projects=3,1,2 の、, でつないだプロジェクトの ID（並びに意味があるので文字のまま受け、受け口が順に引く） */
+/** ?projects=3,1,2 の、, でつないだプロジェクトの ID（並びに意味があるので文字のまま受け、ルートの処理が順に引く） */
 export const projectIdList = z
   .string()
   .max(4000)
@@ -27,13 +27,13 @@ export const projectIdList = z
 /** 並べ替えの ID の並び（500 まで） */
 export const idsBody = z.object({ ids: z.array(z.number().int()).max(500) });
 
-/** 作業場所のルート（取り決めの workdir: true）のクエリ。?worktree= は mount が作業場所に解くので受け口は読まない（ほかのクエリは extend で足す） */
+/** 作業場所のルート（取り決めの workdir: true）のクエリ。?worktree= は mount が作業場所に解くのでルートの処理は読まない（ほかのクエリは extend で足す） */
 export const workdirQuery = z.object({ worktree: z.string().optional() });
 
 /** ?staged=1 などの切り替えを真偽にする（省けば fallback） */
 export const flagOn = (fallback: "0" | "1") => flag.default(fallback).transform((v) => v === "1");
 
-/** form の本文（multipart の項目をそのまま渡す。項目の中身は受け口が確かめる） */
+/** form の本文（multipart の項目をそのまま渡す。項目の中身はルートの処理が確かめる） */
 export const formFields = z.custom<FormBody>((v) => typeof v === "object" && v !== null).transform((v) => v as unknown as Record<string, unknown>);
 
 /** 絶対パス（~ で始めてもよい）のフォルダの指定か（ノートの親フォルダ・プロジェクトのノートのフォルダ） */

@@ -24,7 +24,7 @@ export async function confirmForcePush(ctx: BranchActionContext, branch: string)
 }
 
 /**
- * メッセージを書き直す窓（いまのメッセージ全体を入れておく）。もうプッシュしたコミットなら、そう書き添えて「反映する（強制プッシュ）」のチェックを出す
+ * メッセージを書き直すダイアログ（いまのメッセージ全体を入れておく）。もうプッシュしたコミットなら、そう書き添えて「反映する（強制プッシュ）」のチェックを出す
  * （既定は外す: 強制プッシュは取り消しにくいので、選んだときだけ）。push は書き直したあとに強制プッシュするときの送るもの
  */
 export async function askReword(ctx: BranchActionContext, current: string, message: string, preview: GitForcePushPreview): Promise<{ message: string; push: BodyOf<"force_push"> | null } | null> {

@@ -47,7 +47,7 @@ export function ChatTimeline({
   pillDock,
   hidden,
 }: {
-  /** 流れの窓（描く行と箱・移る処理・読み足しの様子。useTimelineWindow） */
+  /** 流れの仮想スクロール（描く行と箱・移る処理・読み足しの様子。useTimelineWindow） */
   window: TimelineWindow;
   rel: (s: string) => string;
   chat: Chat;
@@ -71,12 +71,12 @@ export function ChatTimeline({
   const { ref: timelineRef, inner: timelineInnerRef } = scroll;
   const busy = chat.status === "running";
   // 回答待ち・記録の末尾（最新の結果を一番下まで見たら既読にする）・途中の一部分を出しているか・サブエージェント（実行中の数・長く動きのないもの・
-  // 裏の作業の一覧から中身を開く）は、チャットの店の取り出し口から読む
+  // 裏の作業の一覧から中身を開く）は、チャットの店のセレクターから読む
   const { approvals } = useChatDetail(chat.id);
   const events = chatTail.useFor(chat.id);
   const log = chatWindow.useFor(chat.id);
   const { entries: agents } = chatSubagents.useFor(chat.id);
-  // 書いている途中の返答があるか（文はチャットの店の口から StreamingReply が読む。書き始め・消したときだけ描き直す）
+  // 書いている途中の返答があるか（文はチャットの店のチャンネルから StreamingReply が読む。書き始め・消したときだけ描き直す）
   const stream = useStreaming(chat.id);
   const streaming = stream.active;
   const s = useTimelineScroll({ chatId: chat.id, scroll, root, window: w, focus, focused: log.focused, backToTail: () => chatLog.backToTail(chat.id) });
@@ -88,7 +88,7 @@ export function ChatTimeline({
   const hosts = useChildCardHosts(chat.id, w.items, events, log.hasEarlier);
   // いまの作業の始まり（流れ全体で。これより後ろの行が作業中の行）
   const activeFrom = busy && !log.focused ? activeFloor(w.items) : w.items.length;
-  // 流れの見えている高さを CSS の --timeline-h に入れる（サブエージェントのカードの窓を、その半分ほどの高さにする）
+  // 流れの見えている高さを CSS の --timeline-h に入れる（サブエージェントのカードの欄を、その半分ほどの高さにする）
   useLayoutEffect(() => {
     const el = scroll.ref.current;
     if (!el) return;
@@ -138,7 +138,7 @@ export function ChatTimeline({
         }}
       >
         <div className="timeline-inner" ref={timelineInnerRef}>
-          {/* 前の記録を読んでいる間だけ、上に 1 行（窓の外は箱なので、スクロールすれば描かれる。ボタンは置かない） */}
+          {/* 前の記録を読んでいる間だけ、上に 1 行（仮想スクロールの外は箱なので、スクロールすれば描かれる。ボタンは置かない） */}
           {w.loadingEarlier && <TimelineLoading />}
           {/* 作業中かは項目の props で渡さず、書き直し・分岐のボタンだけが読む（timelineBusy） */}
           <TimelineBusyContext.Provider value={busy}>

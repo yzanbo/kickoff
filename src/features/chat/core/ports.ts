@@ -1,4 +1,4 @@
-// chat が宣言し、上の機能が実装する口（chat は上の機能を読まない。組み立てが渡す）
+// chat が宣言し、上の機能が実装する登録先（chat は上の機能を読まない。組み立てが渡す）
 import type { DatabaseSync } from "node:sqlite";
 import type { HandoffState } from "@shared/chat/chatLive";
 import type { Attachment, Chat, FileAttachment } from "@shared/chat/types";
@@ -48,7 +48,7 @@ export interface PendingProviderHandoff {
 }
 
 /**
- * 引き継ぎの状態の口（providerSwitch が実装し、組み立てが chat を作るときに渡す。起動したときの確かめが chat を作る中で走るため）。
+ * 引き継ぎの状態の API（providerSwitch が実装し、組み立てが chat を作るときに渡す。起動したときの確かめが chat を作る中で走るため）。
  * 殻の決まりの門・作業中の様子・やり直し・消去・会話記録の片付けが読む
  */
 export interface ProviderHandoffPort {

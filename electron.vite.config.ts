@@ -19,7 +19,7 @@ const alias = { "@shared": resolve("src/shared"), "@": resolve("src") };
 
 // 画面だけのエイリアス: docx-preview は package の exports に UMD のビルドを出していないので、ノートの Word の閉じた枠へ文字で渡す
 // UMD（docx-preview/dist/docx-preview.min.js?raw）を読めるよう、dist への道を足す（src/features/notes/ui/document/viewers/useOfficeFrame.ts）。
-// exceljs の画面向けの束（package の browser の dist/exceljs.min.js）は古いブラウザ向けの補い（core-js）を中に持ち、窓の組み込みを差し替えうるので、
+// exceljs の画面向けの束（package の browser の dist/exceljs.min.js）は古いブラウザ向けの補い（core-js）を中に持ち、window の組み込みを差し替えうるので、
 // 補いのない束（dist/exceljs.bare.min.js。Electron の画面は async などをそのまま動かせる）を読む（ノートの Excel の表。viewers/xlsxIo.ts）
 const resolveFrom = createRequire(import.meta.url).resolve;
 const rendererAlias = [

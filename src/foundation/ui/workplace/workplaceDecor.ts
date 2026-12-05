@@ -41,7 +41,7 @@ export interface WorkplaceDecor {
 /** 作業場所の飾り（key は id） */
 export const workplaceDecor = definePoint<WorkplaceDecor>("workplaceDecor", { key: (d) => d.id });
 
-/** ワークツリーを作る・消す口（登録がなければ null = 作る・消すの項目を出さない） */
+/** ワークツリーを作る・消す関数（登録がなければ null = 作る・消すの項目を出さない） */
 export const workplaceActions = (): WorkplaceActions | null => workplaceDecor.items().find((d) => d.actions)?.actions ?? null;
 
 /** チップの後ろに添える印（飾りの登録の順） */

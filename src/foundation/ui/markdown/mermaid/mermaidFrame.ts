@@ -1,5 +1,5 @@
 // Mermaid の図を、画面の文書ではなく閉じた枠（コアの /mermaid-frame・sandbox="allow-scripts"・allow-same-origin なし）の中で描く。
-// 枠は窓ごとに 1 つを使い回し（最初の図で作る）、頼みと結果は postMessage で受け渡す（送り主の窓と決まった形を確かめる）。
+// 枠はウィンドウごとに 1 つを使い回し（最初の図で作る）、頼みと結果は postMessage で受け渡す（送り主のウィンドウと決まった形を確かめる）。
 // 枠の中は外へ読み込み・通信ができず（CSP）、Kickoff の画面の DOM も持たないので、図に書いた画像の URL・getElementById が何も読めない。
 // 戻ってきた SVG は信じず、renderMermaid.ts が sanitizeSvg を通してから画面に入れる
 import type { MermaidConfig } from "mermaid";

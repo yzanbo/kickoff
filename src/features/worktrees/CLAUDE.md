@@ -12,7 +12,7 @@
 - 置き場所は一番上の隣の `<名前>-worktrees/<ブランチ>`。`GitWorktree` の `root` は一番上、`path` は作業するフォルダ（`worktree_path`・`?worktree=`。一番上へ戻すのはコアだけ）。
 - 作る道はどれも `WorktreeService.create`（ほかの機能は土台の `creator()`、github は `WorktreesApi.create`）。`node_modules` を APFS の複製で写し、新しく作るときだけ実行環境を整える。
 - 消すのは画面も AI も `WorktreeRemover`（画面は `confirmRemoveWorktree` で失うもの（`leftoversOf`・`only_here`）を先に出す）。すぐの段でフォルダと管理フォルダをゴミ箱へ（prune しない。外付けは隣の `.kickoff-trash/`）・中のターミナルを止め（`close_terminals`）・チャットを本体へ（`usersOf`）・帯を空けて返す。
-- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ（つなぎ直すと聞き直す）、失敗はダイアログ（`window_id` の窓。ないならメイン）。重ねて消すと 409。
+- Docker・リモート・本体の pull・外付けからの写しは `WorktreeCleanups` が裏で続け、SSE `worktree_cleanup` で知らせる（なければ `removed`）。画面はトースト 1 つ（つなぎ直すと聞き直す）、失敗はダイアログ（`window_id` のウィンドウ。ないならメイン）。重ねて消すと 409。
 - 終了時は後片付けを `CLEANUP_SETTLE_MS` まで待ち（`lingering`）、打ち切った段は `worktree_cleanup_leftovers` へ（次の起動でメインが知らせる）。外付けからの写しは起動時に続ける（写し終えるまで `details.place` が隠しフォルダで、戻す・消すは 409）。
 - 実行環境はワークツリーごとにポートの帯と Docker の組の名前を分ける（本体と同じ組なら「コンテナとデータも消す」は出さない）。決めるのは作るときだけ、書くのは Git の外のファイルだけ（管理している `.env` があれば `blocked`）。
 - 色は `GitWorktree.hue`。一覧は土台の `worktreesStore` だけ。

@@ -6,7 +6,7 @@ import { openKey, useTimelineOpen } from "@/features/chat/ui";
 
 /**
  * 会話を記録で引き継いだ印のチップ（押すと、新しい会話に渡した会話の記録を開く）。そのまま写せたときは出さない。
- * 開閉は流れの見え方の店（行が窓から外れて戻っても開いたまま）
+ * 開閉は流れの見え方の店（行が仮想スクロールの外に出て戻っても開いたまま）
  */
 export function TranscriptHandoffChip({ chatId, eventId, context }: { chatId: number; eventId: number; context: string }) {
   const [open, setOpen] = useTimelineOpen(chatId, openKey.transcript(eventId));

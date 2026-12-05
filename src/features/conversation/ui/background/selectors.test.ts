@@ -5,7 +5,7 @@ import type { ChatSource } from "@/features/chat/ui";
 import { backgroundCallIds, createBackgroundCalls } from "./selectors";
 
 test("裏で動いている呼び出しは、中身が同じなら同じ Set（作業中の様子が替わっても）", () => {
-  // 店の口のうち、作業中の様子の裏の作業だけを差し替えられる偽物
+  // 店のチャンネルのうち、作業中の様子の裏の作業だけを差し替えられる偽物
   const state = { background: null as BackgroundState | null };
   const source = { detail: () => ({ live: { background: state.background } }) } as unknown as ChatSource;
   const calls = createBackgroundCalls();

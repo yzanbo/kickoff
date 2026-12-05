@@ -5,9 +5,9 @@ import { storage } from "./storage";
 import { activeSidebarView, applySidebarView, parseSidebarViews, useSidebarViewState, type SidebarView, type SidebarViewState } from "./viewFields";
 
 /**
- * サイドバーのビュー（見出しのタブ・⚙ の窓・設定の画面で共通）と、いまの見え方・当てる操作。
+ * サイドバーのビュー（見出しのタブ・⚙ のポップオーバー・設定の画面で共通）と、いまの見え方・当てる操作。
  * 見え方の設定（並べ方・まとめ方など）はそれぞれの設定のまま読み書きし、ビューはその組を覚えるだけ（項目の表は viewFields.ts）。
- * selected は最後に選んだビュー（⚙ の窓の「上書き」の先。いまの見え方に合うビューがあれば、そちらを選んでいるものとみなす）
+ * selected は最後に選んだビュー（⚙ のポップオーバーの「上書き」の先。いまの見え方に合うビューがあれば、そちらを選んでいるものとみなす）
  */
 export function useSidebarViews() {
   const [stored, setStored] = useSetting(storage.settings.savedViews);
@@ -26,7 +26,7 @@ export function useSidebarViews() {
     selected,
     /** まだ一度もビューを選んでいないか（初めて開いたときに最初のビューを当てる） */
     neverSelected: selectedId === "",
-    /** いまの見え方の一部を変える（⚙ の窓） */
+    /** いまの見え方の一部を変える（⚙ のポップオーバー） */
     set: applySidebarView,
     /** ビューを選ぶ（見え方を当て、上書きの先として覚える） */
     apply: (view: SidebarView) => {

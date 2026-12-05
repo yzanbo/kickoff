@@ -29,7 +29,7 @@ export function snippetToolGroup(d: { chatOf: (chatId: number) => Chat | undefin
     server: "kickoff_chat",
     order: 60,
     instructions: [
-      "add_snippet は、定型文（チャット欄の上の帯から入力欄に入れる、よく使う文）の窓を開き、新しい定型文の編集欄に名前・本文・使う範囲を入れる。保存するのは利用者（「追加」を押したときだけ）なので、利用者が直す・やめることもある。足すだけで、直す・消すはできない。利用者が「定型文にして」「定型文に登録して」と頼んだときに使う。",
+      "add_snippet は、定型文（チャット欄の上の帯から入力欄に入れる、よく使う文）のダイアログを開き、新しい定型文の編集欄に名前・本文・使う範囲を入れる。保存するのは利用者（「追加」を押したときだけ）なので、利用者が直す・やめることもある。足すだけで、直す・消すはできない。利用者が「定型文にして」「定型文に登録して」と頼んだときに使う。",
       "使う範囲は、頼まれた内容から選ぶ（「すべてのプロジェクトで」なら all_projects、「Pin のタグで」なら tags、プロジェクトの名前を言われたら projects）。言われなければ省く（このチャットのプロジェクトだけになる）。",
     ],
     open: ({ chatId }) => [
@@ -61,7 +61,7 @@ export function snippetToolGroup(d: { chatOf: (chatId: number) => Chat | undefin
           const picked: SnippetScope = normalizeScope({ all_projects: false, project_ids: projectIds, tags: input.tags ?? [] });
           const scope = input.all_projects ? allProjectsScope() : isScopeEmpty(picked) ? projectScope(self.project_id) : picked;
           d.publish({ type: "snippet_form", request: { project_id: self.project_id, label, text, scope } });
-          return `定型文「${label ?? text.split("\n")[0]}」を、定型文の窓の新しい編集欄に入れて開くよう、画面に頼みました（まだ保存していません。名前・本文・使う範囲を確かめて「追加」を押すのは利用者です）。`;
+          return `定型文「${label ?? text.split("\n")[0]}」を、定型文のダイアログの新しい編集欄に入れて開くよう、画面に頼みました（まだ保存していません。名前・本文・使う範囲を確かめて「追加」を押すのは利用者です）。`;
         },
       }),
     ],

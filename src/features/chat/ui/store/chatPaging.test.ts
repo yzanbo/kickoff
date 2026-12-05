@@ -44,7 +44,7 @@ test("読んでいる最中の同じ頼みは 1 つにまとめる", async () =>
   assert.equal(pages.length, 1);
 });
 
-test("窓の端からの読み足しは、読んでいる最中と、同じ側を同じ形で頼んだあとは頼まない", async () => {
+test("仮想スクロールの端からの読み足しは、読んでいる最中と、同じ側を同じ形で頼んだあとは頼まない", async () => {
   const { store, pages } = await openedTail();
   const earlier = store.loadEarlier(1, { sameAs: "a" });
   assert.ok(earlier);

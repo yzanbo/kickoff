@@ -1,4 +1,4 @@
-// 入力欄の取り出し口
+// 入力欄のセレクター
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { defineChatSelector, memoLast } from "@/features/chat/ui";
 

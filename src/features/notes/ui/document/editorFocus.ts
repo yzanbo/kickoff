@@ -1,5 +1,5 @@
 // 編集の部品のどこにピントがあるかを持つ StateField と、その見張り（Markdown 表示の飾りと表のセルが共通に読む。使う拡張がそれぞれ入れる）。
-// inside はピントのある要素が本体の中か（本文・セルの書く部品・⌘F の欄・リンクの小窓。セルの部品にピントが移ると本体は hasFocus を失うため、要素で決める）。
+// inside はピントのある要素が本体の中か（本文・セルの書く部品・⌘F の欄・リンクのポップオーバー。セルの部品にピントが移ると本体は hasFocus を失うため、要素で決める）。
 // text は本体の本文にピントがあるか（view.hasFocus）
 import { StateEffect, StateField, type EditorState } from "@codemirror/state";
 import { ViewPlugin, type EditorView, type ViewUpdate } from "@codemirror/view";

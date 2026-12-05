@@ -6,7 +6,7 @@ import type { RowFrame } from "./rowWindowState";
 import type { RowLayoutContext, RowWindowOptions } from "./rowWindowTypes";
 
 /**
- * 行の窓（useRowWindow）の高さ: 並びのキー・行の要素を測る ref・見積もり・前からの和・描いた時点の --row-est。
+ * 行の仮想スクロール（useRowWindow）の高さ: 並びのキー・行の要素を測る ref・見積もり・前からの和・描いた時点の --row-est。
  * 測った高さは呼ぶ側の店（sizes）に書き、描き直しはしない（前からの和を作り直す印だけ付ける）
  */
 export function createRowHeights<T extends object>(optsOf: () => RowWindowOptions<T>) {

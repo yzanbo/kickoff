@@ -14,7 +14,7 @@ interface FakeTerminal extends TerminalProcess {
   end(exitCode: number): void;
 }
 
-/** 偽のシェルを作る口と、作ったシェルの一覧 */
+/** 偽のシェルを作る関数と、作ったシェルの一覧 */
 export function fakeTerminals() {
   const spawned: FakeTerminal[] = [];
   const spawn: SpawnTerminal = (file, args, { cols, rows, cwd, env }) => {

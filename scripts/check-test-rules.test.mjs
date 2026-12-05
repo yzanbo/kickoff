@@ -64,7 +64,7 @@ test("見張るのはテストのファイルとテストの補助だけ", () =>
   assert.equal(isTestSource("src/foundation/ui/storage/storage.ts"), false);
 });
 
-test("作りに寄りかかる書き方を見つける: 角かっこで名前を読む・偽物に口を生やす・決め打ちの待ち・vi.mock・メモリの DB", () => {
+test("作りに寄りかかる書き方を見つける: 角かっこで名前を読む・偽物に関数を後から足す・決め打ちの待ち・vi.mock・メモリの DB", () => {
   const lines = [
     code("s.docker", '["operations"].size;'),
     code("(fake as unknown as { x: 1 })", ".x = 2;"),

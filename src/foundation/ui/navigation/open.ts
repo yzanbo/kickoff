@@ -1,4 +1,4 @@
-// 「開く」の口: 部品・AI の open_view・通知・ウィンドウ間の知らせのすべてが open(行き先) を通る。
+// 「開く」の関数: 部品・AI の open_view・通知・ウィンドウ間の知らせのすべてが open(行き先) を通る。
 // 行き先の種類は、持ち主の機能が ui/openTargets.ts で OpenTargetMap に足し（declare module）、ui/contributes.ts で openTargets.item({ kind, open }) を出す
 import { definePoint } from "@/foundation/ui/points";
 import { isPopoutWindow } from "./popout";

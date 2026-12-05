@@ -8,7 +8,7 @@ import { createQueueController, queueViewOf } from "./queueController";
 
 const stateOf = (ids: string[], stops: number[] = []): QueueState => ({ ...EMPTY_QUEUE_STATE, messages: ids.map((id) => makeQueuedMessage(id)), stops });
 
-/** 偽の口: 送った命令を覚え、resolve / reject を外から決める */
+/** 偽の送り先: 送った命令を覚え、resolve / reject を外から決める */
 function setup() {
   const clock = createFakeScheduler();
   const calls: { commands: QueueCommand[]; resolve: () => void; reject: (e: unknown) => void }[] = [];

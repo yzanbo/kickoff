@@ -1,4 +1,4 @@
-// git が拡張点に出すもの（app/renderer/registry.ts が入れる）: 変更のタブの種類（と AI に返す説明）と、プロジェクトの画面の変更・履歴、チャットの右の欄の「＋ ▾」の変更、ファイルの画面・プロジェクトの設定への Git の口・書きかけの片付け・ゴミ箱の行（リセットで外れたコミット）
+// git が拡張点に出すもの（app/renderer/registry.ts が入れる）: 変更のタブの種類（と AI に返す説明）と、プロジェクトの画面の変更・履歴、チャットの右の欄の「＋ ▾」の変更、ファイルの画面・プロジェクトの設定への Git の実装・書きかけの片付け・ゴミ箱の行（リセットで外れたコミット）
 import { appHosts } from "@/foundation/ui/shell/points";
 import { gitHosts } from "./appHosts";
 import { panelTabs } from "@/features/panel/ui";

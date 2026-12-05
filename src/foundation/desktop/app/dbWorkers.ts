@@ -30,7 +30,7 @@ export class DbWorkerPool {
     return workerId;
   }
 
-  /** JS の受け口は使わない（SQLite の文を流している間は動けない）。OS が SIGTERM で止める */
+  /** JS で止める関数は使わない（SQLite の文を流している間は動けない）。OS が SIGTERM で止める */
   kill(workerId: number) {
     const worker = this.workers.get(workerId);
     this.workers.delete(workerId);

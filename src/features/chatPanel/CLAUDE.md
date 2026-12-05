@@ -7,7 +7,7 @@
 - `ui/chatSurfaces.ts`: 欄の決まり（並べ方 `ChatTabStrip`・ボタン `ChatPanelAdds`・「表示」 `ChatViewMenu`）・`startNewChat`
 - `ui/state/linkedTabs.ts`: サイドバーとの連動（`useLinkedTabs`・`linkedChatsExt`）・`usePanelChats`
 - `ui/clusters/`: タブのまとまり（`useTabGrouping`・`useTabClusters`・`clusterTabs`）
-- `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）・`ui/panelFollow.ts`（サイドバーの窓へ写す）
+- `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）・`ui/panelFollow.ts`（サイドバーのウィンドウへ写す）
 
 ## 決まり
 - 右の欄の「＋ ▾」（`agents/AgentPanelAdds.tsx`）のプロジェクトの画面は、メインウィンドウではツールパネルと二重になるので `chatSideAdds` の `inMainWindow` のもの（ノートの最近）だけ（`agents/chatSideMenuModel.ts`）。ツールバーのない別ウィンドウのチャットでは全部出す。

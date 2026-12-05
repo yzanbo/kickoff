@@ -13,7 +13,7 @@ export function sameOrigin(a: string, b: string): boolean {
 }
 
 /**
- * アプリの窓の移動を通してよいか。アプリの出どころ（製品版はコアの URL、開発版は electron-vite の dev サーバーの URL）の中だけ。
+ * アプリのウィンドウの移動を通してよいか。アプリの出どころ（製品版はコアの URL、開発版は electron-vite の dev サーバーの URL）の中だけ。
  * appUrl がまだ分からなければ通さない（閉じる側に倒す）
  */
 export function appNavigationAllowed(url: string, appUrl: string | undefined): boolean {
@@ -43,7 +43,7 @@ const LOCAL_DOCUMENTS: ReadonlySet<string> = new Set(["about:srcdoc", "about:bla
 const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/";
 
 /**
- * アプリの窓の中の枠（iframe）の移動を通してよいか。
+ * アプリのウィンドウの中の枠（iframe）の移動を通してよいか。
  * - srcdoc・空のページは、まだ何も読んでいない枠か、srcdoc・空のページの枠だけ（HTML のノート・ファイルのプレビューの srcdoc の入れ替え）
  * - アプリの出どころのページ（閉じた枠のページ /visual-frame・/mermaid-frame・/office-frame・/drawio-frame）は、アプリの画面の文書が自分で作った枠の最初の読み込みだけ
  * 一度アプリの出どころのページを読んだ枠は、どこへも移れず読み込み直せない（乗っ取られた閉じた枠が /api など Cookie の付く GET へ移らないように）。

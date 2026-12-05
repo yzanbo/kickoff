@@ -1,5 +1,5 @@
-// スマホ連携の受け口（取り決め @shared/devices/contract.ts）。この Mac の画面だけが使う口（/api/pairing・/api/devices）と、
-// まだトークンを持たない端末が使う口（/pairing/…。認証の外。番号と、頼んだ端末だけが知る鍵で守る）と、端末が自分を読む・宛先を登録する口
+// スマホ連携のルート（取り決め @shared/devices/contract.ts）。この Mac の画面だけが使うルート（/api/pairing・/api/devices）と、
+// まだトークンを持たない端末が使うルート（/pairing/…。認証の外。番号と、頼んだ端末だけが知る鍵で守る）と、端末が自分を読む・宛先を登録するルート
 import { z } from "zod";
 import { devicesContract } from "@shared/devices/contract";
 import { DEVICE_ACCESSES, type DevicePush, type DevicePushBody, type DeviceUpdateBody, type PairingApproveBody, type PairingClaimBody, type PairingPollBody } from "@shared/devices/types";
@@ -28,7 +28,7 @@ const updateSchema = z.object({ access: accessSchema }) satisfies z.ZodType<Devi
 const deviceIdParam: Param<number> = { parse: parseId };
 const requestIdParam: Param<string> = { parse: (raw) => raw };
 
-/** 端末だけの口の呼び主（この Mac の画面は端末ではないので 400） */
+/** 端末だけのルートの呼び主（この Mac の画面は端末ではないので 400） */
 function deviceCaller(caller: Caller, message: string): Extract<Caller, { kind: "device" }> {
   if (caller.kind !== "device") throw new Invalid(message);
   return caller;
@@ -58,7 +58,7 @@ export function deviceRoutes({ pairing, devices, bus, tailscaleCli, listen }: De
     // ---- 端末 ----
     "GET /api/devices/self": {
       run: ({ caller }) => {
-        const device = devices.get(deviceCaller(caller, "つないだ端末から読む口です").deviceId);
+        const device = devices.get(deviceCaller(caller, "つないだ端末から読むルートです").deviceId);
         if (!device) throw new NotFound("端末が見つかりません");
         return device;
       },

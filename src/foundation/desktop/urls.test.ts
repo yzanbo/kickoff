@@ -15,7 +15,7 @@ test("同じ出どころ: スキーム・ホスト・ポートが同じとき。
   assert.equal(sameOrigin("", "http://127.0.0.1:4318"), false);
 });
 
-test("アプリの窓の移動: アプリの出どころの中だけ通す（ほかのページ・読めない URL・アプリの URL が分からないときは止める）", () => {
+test("アプリのウィンドウの移動: アプリの出どころの中だけ通す（ほかのページ・読めない URL・アプリの URL が分からないときは止める）", () => {
   const app = "http://127.0.0.1:4318";
   assert.equal(appNavigationAllowed("http://127.0.0.1:4318/#/projects/1", app), true);
   assert.equal(appNavigationAllowed("http://127.0.0.1:4318/index.html", app), true);
@@ -28,7 +28,7 @@ test("アプリの窓の移動: アプリの出どころの中だけ通す（ほ
   assert.equal(appNavigationAllowed("http://localhost:5173/#/x", "http://localhost:5173"), true);
 });
 
-test("アプリの窓の中の枠の移動: アプリの画面の文書が作った枠の最初の読み込みだけアプリの出どころへ。srcdoc・空のページはまだ通信するページを読んでいない枠だけ", () => {
+test("アプリのウィンドウの中の枠の移動: アプリの画面の文書が作った枠の最初の読み込みだけアプリの出どころへ。srcdoc・空のページはまだ通信するページを読んでいない枠だけ", () => {
   const app = "http://127.0.0.1:4318";
   const nav = (url: string, current: string, inAppDocument = true, byAppDocument = true) => frameNavigationAllowed({ url, current, inAppDocument, byAppDocument }, app);
   // 閉じた枠のページ（図・Mermaid・ノートの Office）を、画面の文書が作った枠に読み込む

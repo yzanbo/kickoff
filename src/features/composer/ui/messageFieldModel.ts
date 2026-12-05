@@ -21,7 +21,7 @@ export type FieldKeyAction = "voiceSend" | "handled" | "submit" | "cancel" | nul
  * 2. 呼ぶ側（候補の一覧・前の発言の呼び出し。扱ったら true）
  * 3. 音声（⌘⇧Space で録音の開始・停止・録音中の Esc でやめる。扱ったら true）
  * 4. 送る Enter（変換を確定する Enter は送らない。metaShift なら ⌘⇧Enter も）
- * 5. Esc（やめる口があるときだけ）
+ * 5. Esc（やめる関数があるときだけ）
  */
 export function fieldKeyAction(
   e: KeyInput,

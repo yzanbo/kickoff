@@ -46,7 +46,7 @@ export function useServerEvent<E extends ServerEventType>(type: E | readonly E[]
 
 // ---- つながったとき ----
 
-/** つながった知らせ（店の仕組み store/ がこの口を読むので、知らせは共有の土台の createSignal から作る） */
+/** つながった知らせ（店の仕組み store/ がこの知らせを読むので、知らせは共有の土台の createSignal から作る） */
 const opened = createSignal();
 
 /** サーバーとの SSE がつながったことを知らせる（serverConnection.ts が、初めてつながったとき・つなぎ直したときに呼ぶ） */

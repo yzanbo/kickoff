@@ -1,5 +1,5 @@
 // 開発版（npm run dev:cdp。CDP のポート 9333）の画面に CDP でつなぐ補助。開発版を操る道具（scripts/ の点検・scripts/perf/ の測る道具）が共通に使う。
-// 開発版の窓は前に出さない（Input.dispatchKeyEvent は窓が後ろにあっても届く）。製品版（ポート 4317）には触らない
+// 開発版のウィンドウは前に出さない（Input.dispatchKeyEvent はウィンドウが後ろにあっても届く）。製品版（ポート 4317）には触らない
 import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -66,7 +66,7 @@ async function fetchJson(port, route) {
 /** 1 つの CDP の呼び出しの答えを待つ上限（測る道具の長い式も入る長さ） */
 const SEND_TIMEOUT_MS = 120_000;
 
-/** WebSocket の CDP の口（send・on・close）。切れたら、答えを待っている呼び出しを失敗にする */
+/** WebSocket の CDP の API（send・on・close）。切れたら、答えを待っている呼び出しを失敗にする */
 async function openSession(url) {
   const ws = new WebSocket(url);
   await new Promise((resolve, reject) => {
@@ -174,7 +174,7 @@ export async function resetPage(page, { local, hash, clearSession = false }, { t
     `(() => { const ls = ${JSON.stringify(local)}; localStorage.clear(); ${clearSession ? "sessionStorage.clear();" : ""} for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); window.${RELOADING} = true; location.hash = ${JSON.stringify(hash)}; location.reload(); return 1; })()`,
   );
   await waitReloaded(page, timeoutMs);
-  // 画面の知っているマウスの位置を窓の外にする（利用者のマウスが窓の上で止まっていると、出てきた一覧の行に乗った扱いになり、選ぶ行が変わる）
+  // 画面の知っているマウスの位置をウィンドウの外にする（利用者のマウスがウィンドウの上で止まっていると、出てきた一覧の行に乗った扱いになり、選ぶ行が変わる）
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
 }
 
@@ -208,7 +208,7 @@ const KEYS = {
 };
 
 /**
- * 画面にキーを押す（CDP の Input.dispatchKeyEvent。窓を前に出さない）。key は 1 文字か KEYS の名前。
+ * 画面にキーを押す（CDP の Input.dispatchKeyEvent。ウィンドウを前に出さない）。key は 1 文字か KEYS の名前。
  * 修飾キーは { meta, shift, alt, ctrl }。修飾キーなしの 1 文字は文字として入る
  */
 export async function press(page, key, { meta = false, shift = false, alt = false, ctrl = false } = {}) {

@@ -11,7 +11,7 @@ import { AUTH, setup } from "@/app/core/testing/testServer";
 
 const FEATURES = ["notes", "settings", "trash", "database"] as const;
 
-/** ノートのフォルダを作り、その場所と、raw の口を呼ぶ補助を返す */
+/** ノートのフォルダを作り、その場所と、raw のルートを呼ぶ補助を返す */
 async function rawSetup() {
   const ctx = setup({ features: FEATURES });
   const params = { projectId: ctx.project.id };
@@ -101,7 +101,7 @@ test("raw: 種類は拡張子から（画像・音声・CSV・知らないもの
   assert.equal(await empty.text(), "");
 });
 
-test("raw: 大きさの上限なし（HTML のノートが読む口の上限 50 MB を超えても、流して返す）", async () => {
+test("raw: 大きさの上限なし（HTML のノートが読むルートの上限 50 MB を超えても、流して返す）", async () => {
   const { dir, get } = await rawSetup();
   const size = 60 * 1024 * 1024;
   // 中身を書かずに大きさだけを持つファイル（テストを重くしない）
@@ -146,7 +146,7 @@ test("raw: ノートのフォルダの外は読ませない（字面・リンク
   assert.equal((await app.request(`/api/projects/${project.id}/note/raw/.env`)).status, 401);
 });
 
-test("raw: AI に見せないノートは note/ai-hidden/raw/*（ふつうのノートの口からは読めない）", async () => {
+test("raw: AI に見せないノートは note/ai-hidden/raw/*（ふつうのノートのルートからは読めない）", async () => {
   const { api, params, get } = await rawSetup();
   await api("POST /api/projects/:projectId/notes", { params, body: { path: "鍵.md", content: "暗証\n", area: "ai_hidden" } });
   const hiddenDir = (await api("GET /api/projects/:projectId/notes", { params, query: { area: "ai_hidden" } })).body.dir;

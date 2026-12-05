@@ -14,7 +14,7 @@ export const worktreesApi = {
    * ワークツリーを消す（force: コミットしていない変更があっても。deleteBranch: ブランチも消す = PR がマージされたあとの片付け。
    * downVolumes: Kickoff が組の名前を割り当てたワークツリーなら、そのコンテナとデータも消す。
    * dropDbConnections: このワークツリーの DB から作った DB クライアントの接続も消す。closeTerminals: 中で開いている内蔵ターミナルも止める。pullMain: 消したあと本体を最新にする = 後片付けで。
-   * windowId: 頼んだ窓 = 後片付けの知らせに載る）
+   * windowId: 頼んだウィンドウ = 後片付けの知らせに載る）
    */
   removeWorktree: (
     projectId: number,
@@ -44,7 +44,7 @@ export const worktreesApi = {
   worktreeChanges: (projectIds: readonly number[]) => request<AllChanges>("GET", withQuery("/api/worktree-changes", { projects: projectIds.join(",") })),
   /** ワークツリーの PR の知らせ（マージされた・マージせずに閉じられた。コアの routes/worktreePrs.ts） */
   worktreePrs: () => request<WorktreePrNotice[]>("GET", "/api/worktree-prs"),
-  /** 窓に戻ったときに GitHub に聞き直す（30 秒以内はまとめる）。聞き直したあとの知らせ */
+  /** ウィンドウに戻ったときに GitHub に聞き直す（30 秒以内はまとめる）。聞き直したあとの知らせ */
   refreshWorktreePrs: () => request<WorktreePrNotice[]>("POST", "/api/worktree-prs/refresh"),
   /** 確認を閉じた（同じ PR では確認を出し直さない） */
   dismissWorktreePr: (projectId: number, prNumber: number) => request<void>("POST", `/api/projects/${projectId}/worktree-prs/${prNumber}/dismiss`),

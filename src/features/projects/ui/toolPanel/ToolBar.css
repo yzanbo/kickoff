@@ -16,7 +16,7 @@
     padding: 44px 0 8px;
     overflow: hidden;
     /*
-     * 左の境目の線は引かない（ツールパネルの中身・チャットはそれぞれの囲いの線で分かれ、ツールバーは右上の開閉と同じ窓の枠の側。
+     * 左の境目の線は引かない（ツールパネルの中身・チャットはそれぞれの囲いの線で分かれ、ツールバーは右上の開閉と同じウィンドウの枠の側。
      * 幅の計算 --tool-bar-w に含む左の 1px は透明のまま残す）
      */
     border-left: 1px solid transparent;
@@ -28,7 +28,7 @@
     background: var(--bg);
   }
 
-  /* 右: 窓の右端。行をすべてまたぐ */
+  /* 右: ウィンドウの右端。行をすべてまたぐ */
 
   .tool-bar[data-position="right"] {
     grid-column: right-bar;

@@ -28,7 +28,7 @@ export function turnResult(state: EventState, sessionId: string, aborted: boolea
   return { status: "completed", sessionId, result: state.lastText, ...(state.lastEventId ? { lastMessageId: state.lastEventId } : {}), ...context };
 }
 
-/** セッションの設定（作るときと続けるときで同じ。続けるときも砂場・MCP・承認の口は渡し直す） */
+/** セッションの設定（作るときと続けるときで同じ。続けるときも砂場・MCP・承認の関数は渡し直す） */
 function sessionConfig(params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): SessionConfig {
   const deps = { params, cb, signal };
   const byok = byokProvider(params.auth, params.model);

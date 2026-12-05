@@ -1,4 +1,4 @@
-// API のテスト: Excel のファイルを画面が作ったバイトで保存する口（note/binary）。書く前に元の写しを Kickoff のゴミ箱に控える・指紋で 409・
+// API のテスト: Excel のファイルを画面が作ったバイトで保存するルート（note/binary）。書く前に元の写しを Kickoff のゴミ箱に控える・指紋で 409・
 // 隠しファイル・外へのパス・ほかの種類・zip でないバイトは断る・AI に見せないノートは AI に渡さない置き場へ控える
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -11,11 +11,11 @@ import { AUTH, setup } from "@/app/core/testing/testServer";
 
 const FEATURES = ["notes", "settings", "trash", "database"] as const;
 
-/** zip の頭を持つ、Excel のファイルの代わりのバイト（口は中身の zip を読まない） */
+/** zip の頭を持つ、Excel のファイルの代わりのバイト（ルートは中身の zip を読まない） */
 const xlsxBytes = (body: string) => Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(body)]);
 const sha1 = (data: Uint8Array) => createHash("sha1").update(data).digest("hex");
 
-/** ノートのフォルダ（置き場ごと）を作り、ファイルを置く補助と、保存の口を multipart で呼ぶ補助を返す */
+/** ノートのフォルダ（置き場ごと）を作り、ファイルを置く補助と、保存のルートを multipart で呼ぶ補助を返す */
 async function binarySetup(area: NoteArea = "notes") {
   const ctx = setup({ features: FEATURES });
   const params = { projectId: ctx.project.id };
@@ -96,7 +96,7 @@ test("note/binary: 隠しファイル・外へのパス・ないファイル・E
   assert.deepEqual((await api("GET /api/projects/:projectId/trash", { params })).body, []);
 });
 
-test("note/binary: AI に見せないノートも同じ口で書け、控えは AI に渡さない置き場（ai_hidden_note）に入れる", async () => {
+test("note/binary: AI に見せないノートも同じルートで書け、控えは AI に渡さない置き場（ai_hidden_note）に入れる", async () => {
   const { api, k, params, dir, place, put, trashBin } = await binarySetup("ai_hidden");
   const before = xlsxBytes("鍵の表");
   place("表/鍵.xlsx", before);

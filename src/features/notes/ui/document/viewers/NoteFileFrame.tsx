@@ -17,13 +17,13 @@ import type { useNoteFile } from "./useNoteFile";
 type NoteFileState = ReturnType<typeof useNoteFile>;
 
 /**
- * そのまま表示するファイル（NoteFileView）と Excel（NoteXlsxView）の枠の口: 名前・ファイルの絶対パス（Finder で表示・既定のアプリで開くに渡す）・
+ * そのまま表示するファイル（NoteFileView）と Excel（NoteXlsxView）の枠に要るもの: 名前・ファイルの絶対パス（Finder で表示・既定のアプリで開くに渡す）・
  * 題名の右クリックのメニュー（ノートと同じ。写しをチャットに足す項目は出さない）・ノートのチャット（一覧にあるファイルで、AI に見せないノート・隠しファイルでないとき。
  * save は送る前に書きかけを保存する。見るだけのファイルは省く）
  */
 export function useNoteFileFrame({ area, path, dir, file, save }: { area: NoteArea; path: string; dir: string; file: NoteFileState; save?: () => Promise<boolean> }) {
   const absolute = `${dir}/${path}`;
-  // 編集の部品はないが、メニューは編集の部品の口を受けるので、空のまま渡す
+  // 編集の部品はないが、メニューは編集の部品の API を受けるので、空のまま渡す
   const editor = useRef<NoteEditorHandle | null>(null);
   const editMenu = useNoteEditMenu(editor, NO_TARGETS, absolute);
   const chat = useNoteChat({ shown: file.loaded && !file.missing && noteSharesWithAi(area, path), save });

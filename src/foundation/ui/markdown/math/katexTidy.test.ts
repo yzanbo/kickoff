@@ -30,7 +30,7 @@ function matches(node: Element, selector: string): boolean {
   });
 }
 
-/** hast の要素を、整えに使う DOM の口で包んだもの（書き換えは hast に入る） */
+/** hast の要素を、整えに使う DOM の API で包んだもの（書き換えは hast に入る） */
 class HastElement implements KatexElementLike {
   constructor(
     readonly node: Element,

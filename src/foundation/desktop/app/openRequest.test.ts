@@ -12,7 +12,7 @@ function setup(windowExists: boolean) {
   return { request, notified, shown: () => shown };
 }
 
-test("窓を作ったばかりなら知らせず、読み込んだ画面が take で 1 回だけ引ける", () => {
+test("ウィンドウを作ったばかりなら知らせず、読み込んだ画面が take で 1 回だけ引ける", () => {
   const { request, notified, shown } = setup(false);
   request.request("about");
   assert.equal(shown(), 1);
@@ -21,7 +21,7 @@ test("窓を作ったばかりなら知らせず、読み込んだ画面が take
   assert.equal(request.take(), null);
 });
 
-test("窓がもうあれば知らせ、知らせのあとに引ける", () => {
+test("ウィンドウがもうあれば知らせ、知らせのあとに引ける", () => {
   const { request, notified } = setup(true);
   request.request("board");
   assert.deepEqual(notified, [1]);

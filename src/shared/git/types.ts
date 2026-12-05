@@ -199,7 +199,7 @@ export type GitBranchAction =
 /** コミットの操作（コアの表は commitActions.ts、画面の確かめの表は commitActionUi.ts。どちらもブランチの操作の表に広げる） */
 export type GitCommitAction = Extract<GitBranchAction, { action: "cherry_pick" | "revert" | "reset" | "restore_files" | "reword" }>;
 
-/** 操作で消える（たどれなくなる）コミットの見込み（強制プッシュ・リセットの確かめの窓に添える） */
+/** 操作で消える（たどれなくなる）コミットの見込み（強制プッシュ・リセットの確かめのダイアログに添える） */
 export interface GitLostCommits {
   /** 消えるコミットの数 */
   lost: number;

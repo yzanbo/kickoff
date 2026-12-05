@@ -190,7 +190,7 @@ test("続ける会話がない: resume の -32603 Failed to read session と loa
   assert.equal(agySessionMissing(new Error("Failed to read session")), false);
 });
 
-test("Gemini（agy）の会話を写す: session/fork で同じ作業フォルダに丸ごと写した会話の ID を返し、写す口を名乗らなければ投げる（Cursor は写す口を持たない）", async () => {
+test("Gemini（agy）の会話を写す: session/fork で同じ作業フォルダに丸ごと写した会話の ID を返し、写すメソッドを名乗らなければ投げる（Cursor は写すメソッドを持たない）", async () => {
   const agent = agyAgent({ sessionCapabilities: { fork: {} } });
   agent.handle("session/fork", (p) => ({ sessionId: `copy-of-${p.sessionId}` }));
   assert.equal(await geminiProvider({ spawn: agent.spawn }).copySession?.("ses-9", "/w"), "copy-of-ses-9");
@@ -198,6 +198,6 @@ test("Gemini（agy）の会話を写す: session/fork で同じ作業フォル�
   assert.equal(agent.spawned[0].cwd, "/w");
   assert.deepEqual(agent.spawned[0].args, ["acp", "--process-per-session"], "写すだけなので砂場で包まない");
   const old = agyAgent();
-  await assert.rejects(geminiProvider({ spawn: old.spawn }).copySession!("ses-9", "/w"), /会話を写す口（session\/fork）を持っていません/);
+  await assert.rejects(geminiProvider({ spawn: old.spawn }).copySession!("ses-9", "/w"), /会話を写すメソッド（session\/fork）を持っていません/);
   assert.equal(cursorProvider({ spawn: fakeAcpAgent({}).spawn }).copySession, undefined);
 });

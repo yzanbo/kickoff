@@ -1,4 +1,4 @@
-// trash の画面の口（ほかの機能から読むもの）
+// trash の画面の API（ほかの機能から読むもの）
 export { TrashTab } from "./TrashTab";
 export { EmptyTrashButton, TrashRow } from "./TrashRow";
 export { TrashMarkRows } from "./TrashMarkRows";

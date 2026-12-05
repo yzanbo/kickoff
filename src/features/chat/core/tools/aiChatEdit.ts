@@ -57,7 +57,7 @@ interface OtherTarget {
   project: Project;
 }
 
-/** 家系のツールに使うもの（親から外すのは childChats の口。作業中のチャットは childChats が断る） */
+/** 家系のツールに使うもの（親から外すのは childChats の関数。作業中のチャットは childChats が断る） */
 interface AiChatEditDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups">;
   detach?: ChatDetachPort;

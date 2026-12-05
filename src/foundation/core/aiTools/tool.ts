@@ -20,7 +20,7 @@ interface ToolAnnotations {
   readOnlyHint?: boolean;
 }
 
-/** MCP の口に出す 1 つのツール（AiToolDef を 1 回の作業の文脈につないだもの） */
+/** MCP のルートに出す 1 つのツール（AiToolDef を 1 回の作業の文脈につないだもの） */
 export interface ToolDef {
   name: string;
   description: string;
@@ -69,7 +69,7 @@ export interface AiTurn {
   readonly lateAnswer?: LateAnswer;
 }
 
-/** 上限より前に答える口（chat が作る。afterMs までに終わらないツールは「まだ終わっていません」と先に答える） */
+/** 上限より前に答える仕組み（chat が作る。afterMs までに終わらないツールは「まだ終わっていません」と先に答える） */
 export interface LateAnswer {
   /** 先に答えるまでの時間（ms。AI がツールを切る前） */
   afterMs: number;

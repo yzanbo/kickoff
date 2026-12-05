@@ -1,11 +1,11 @@
-// 開いたノートのリンクの行き先の説明と開き方（Markdown のノートのリンクの小窓・⌘ ＋クリックと、HTML のノートのページのリンク）と、画像の読み先
+// 開いたノートのリンクの行き先の説明と開き方（Markdown のノートのリンクのポップオーバー・⌘ ＋クリックと、HTML のノートのページのリンク）と、画像の読み先
 import { useCallback } from "react";
 import { noteExtensionOf } from "@shared/notes/kinds";
 import { alert } from "@/foundation/ui/kit/ask";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { openExternal } from "@/foundation/ui/external/native";
 import { useNoteList } from "@/features/notes/ui/store";
-import type { NoteLinkOpener } from "./linkTooltip";
+import type { NoteLinkOpener } from "./linkPopover";
 import { noteLinkTarget } from "./noteLinkTarget";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import type { NoteArea } from "@shared/notes/areas";
@@ -37,7 +37,7 @@ export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { 
     },
     open(href, text, invert) {
       const target = noteLinkTarget(href, path);
-      // 小窓の「開く」を ⌘ を押しながら押したときだけ反対側（ノートの ⌘ ＋クリックは invert: false で来る。linkTooltip の metaClick）
+      // ポップオーバーの「開く」を ⌘ を押しながら押したときだけ反対側（ノートの ⌘ ＋クリックは invert: false で来る。linkPopover の metaClick）
       if (target.kind === "web") link.open({ metaKey: invert, ctrlKey: false }, target.url, "text", text);
       else if (target.kind === "note" || target.kind === "file") openInNotes(target.path);
       else if (target.kind === "none") void alert("このリンクは開けません", target.reason);
@@ -51,7 +51,7 @@ export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { 
     },
   };
   /**
-   * 画像の src を画面で読める URL に（ノートのフォルダの中だけ。コアのファイルの口。HTML のノートのページと同じ）。
+   * 画像の src を画面で読める URL に（ノートのフォルダの中だけ。コアのファイルのルート。HTML のノートのページと同じ）。
    * ノートが替わったときだけ作り直す（画像の描き方の値がこれに頼るので、毎回替わると中の画像の部品がすべて描き直る）
    */
   const imageUrl = useCallback(

@@ -9,7 +9,7 @@ import type { ActivityRow } from "./activityRows";
 const ACTIVITY_SIZES = 5000;
 
 /**
- * 動きの窓（useRowWindow を新しい側が上で使う）: 行の高さは開いている間だけ覚え、見積もりは 1 行（広げたまとまりは呼び出しの数だけ足す）。
+ * 動きの仮想スクロール（useRowWindow を新しい側が上で使う）: 行の高さは開いている間だけ覚え、見積もりは 1 行（広げたまとまりは呼び出しの数だけ足す）。
  * 絞り込みを変えたら作り直して一番上から。下の端に近づいたら前の記録を読む（同時に 1 つ。読んでも行が増えなければ、増えるまで頼み直さない）
  */
 export function useActivityWindow({

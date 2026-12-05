@@ -42,7 +42,7 @@ const ELECTRON_LAUNCH = /(^|[\s;&|(])(electron(\s|$)|electron-vite\s+(dev|previe
 export const ELECTRON_DIRECT_COMMANDS = ["npx electron:*", "npx electron-vite:*"];
 
 /**
- * Electron を起動するスクリプトの名前（Electron は起動するときにサービスの登録（bootstrap_check_in）をし、砂場の規則がそれを断る。設定で許す口がなく、--no-sandbox でも同じ）
+ * Electron を起動するスクリプトの名前（Electron は起動するときにサービスの登録（bootstrap_check_in）をし、砂場の規則がそれを断る。設定で許す方法がなく、--no-sandbox でも同じ）
  */
 export function electronLaunchScripts(scripts: Record<string, unknown>): string[] {
   return Object.entries(scripts)

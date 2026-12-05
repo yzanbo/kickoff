@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** 窓のフォーカスの変化を知らせる（focus・blur） */
+/** ウィンドウのフォーカスの変化を知らせる（focus・blur） */
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("focus", onChange);
   window.addEventListener("blur", onChange);

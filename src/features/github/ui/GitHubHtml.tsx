@@ -11,7 +11,7 @@ import { githubBodyUrl, githubImageSource, type GitHubBodyPlace } from "./github
 /**
  * GitHub が作った本文の HTML を無害にする（スクリプト・フォーム・埋め込み・style は落とす。GitHub の側でも無害にしてあるが、重ねて守る。
  * チェックリストのチェックボックス（input type=checkbox）だけは、押せない形にして残す（済みかどうかを見分けるため）。
- * 相対の URL は GitHub のページでブラウザが読むのと同じ URL に直し（githubBodyUrl）、リポジトリの中のファイルの画像はコアの口から読む）。
+ * 相対の URL は GitHub のページでブラウザが読むのと同じ URL に直し（githubBodyUrl）、リポジトリの中のファイルの画像はコアのルートから読む）。
  * DOMPurify のフックはこの呼び出しの間だけ足す（ほかの所の DOMPurify を巻き込まない）
  */
 function sanitizeGitHubHtml(html: string, place: GitHubBodyPlace = { host: GITHUB_DEFAULT_HOST, repo: null, projectId: null, url: null }): string {
@@ -72,7 +72,7 @@ export function GitHubHtml({ html, className, empty = "説明はありません�
   const { place } = useGitHubDetailContext();
   const opener = useContext(MarkdownLinkOpenerContext);
   const clean = useMemo(() => sanitizeGitHubHtml(html, place), [html, place]);
-  // 本文のリンクは、押したら（左・中クリック）窓の既定の動きを止め、外のページは Markdown のリンクと同じ口（確認の画面。リンクの文字は画像の alt も数える）で開く。# は本文の中へスクロール
+  // 本文のリンクは、押したら（左・中クリック）ウィンドウの既定の動きを止め、外のページは Markdown のリンクと同じ関数（確認の画面。リンクの文字は画像の alt も数える）で開く。# は本文の中へスクロール
   // 右クリックは、外のページならリンクのメニュー（まわりのメニューには伝えない）
   const onAnchor = (press: typeof pressLink) => (e: MouseEvent<HTMLDivElement>) => {
     const found = e.target instanceof Element ? e.target.closest("a[href]") : null;

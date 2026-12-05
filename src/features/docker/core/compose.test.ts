@@ -1,4 +1,4 @@
-// compose のファイルの探し方・up に渡すファイルの選び方・設定を覚える口（AI の Docker の守りの組の名前も同じ読み方）
+// compose のファイルの探し方・up に渡すファイルの選び方・設定を覚える関数（AI の Docker の守りの組の名前も同じ読み方）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

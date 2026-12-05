@@ -21,7 +21,7 @@ export async function startDbChat(projectId: number, text: string, title: string
 }
 
 /**
- * いまあるチャットに text を送る（作業中なら送信待ちに入れる。「伝える」と同じ口）。画面は移さず、「〇〇に送りました［開く］」と知らせる
+ * いまあるチャットに text を送る（作業中なら送信待ちに入れる。「伝える」と同じ関数）。画面は移さず、「〇〇に送りました［開く］」と知らせる
  */
 export async function askDbInChat(chat: Chat, text: string): Promise<void> {
   const sent = await turnsApi.sendMessage(chat.id, { text, options: {}, attachments: [], when: "later" });

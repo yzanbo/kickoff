@@ -59,7 +59,7 @@ export function closeTerminalsCheck(terminals: RunningTerminal[]): RemovalCheck 
   };
 }
 
-/** 消す確認のチェックの並び（「コンテナとデータも消す」「この接続も消す」「開いているターミナルも閉じる」のうちあるもの）と、選んだ状態を API の項目に戻す口 */
+/** 消す確認のチェックの並び（「コンテナとデータも消す」「この接続も消す」「開いているターミナルも閉じる」のうちあるもの）と、選んだ状態を API の項目に戻す関数 */
 export function removalChecks(env: WorktreeEnv | null, connections: { name: string }[], terminals: RunningTerminal[]) {
   const volumes = downVolumesCheck(env);
   const drop = dropConnectionsCheck(connections);

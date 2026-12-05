@@ -8,13 +8,13 @@ import { marksOf } from "@shared/chat/handoff";
 import type { Lane, RunEvent } from "@/features/chat/core/run/machine/types";
 
 /**
- * 送る・伝える・送信待ち（チャットごとの出す箱の later）と預かり（now）の窓口。どの操作も出来事にして殻の dispatch に渡すだけ
+ * 送る・伝える・送信待ち（チャットごとの出す箱の later）と預かり（now）の受け手。どの操作も出来事にして殻の dispatch に渡すだけ
  * （決まりは machine の step。列の出し入れは @shared/chat/outbox・queueCommand の純粋な関数）。
  * できなければ失敗の種類の例外を投げる（列にない指示は 404・送るものがないなどの状態は 409・入力は 400。@/foundation/core/errors）
  */
 export function queueWindow(shell: RunShell) {
   const boxOf = (chatId: number) => shell.runs.get(chatId).outbox;
-  /** 送る口 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ / 省けば作業中は 409。決まりは step の send）。送った結果と、そのあとのチャット・送信待ち */
+  /** 送る関数 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ / 省けば作業中は 409。決まりは step の send）。送った結果と、そのあとのチャット・送信待ち */
   const message = async (chatId: number, body: SendBody): Promise<SendResult & { id: string | null }> => {
     shell.requireChat(chatId);
     const sent = { text: body.text ?? "", options: body.options ?? {}, attachments: body.attachments ?? [], marks: marksOf(body) };

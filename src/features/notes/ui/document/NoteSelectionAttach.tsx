@@ -24,7 +24,7 @@ export function NoteSelectionAttach({
   /** ノートのファイルのフルパス */
   file: string;
   editor: MutableRefObject<NoteEditorHandle | null>;
-  /** HTML のノートをページで見ているときの、ページを読む口（ソース・Markdown のときは null） */
+  /** HTML のノートをページで見ているときの、ページを読む API（ソース・Markdown のときは null） */
   page: MutableRefObject<HtmlNotePageHandle | null> | null;
 }) {
   const pick = () => {

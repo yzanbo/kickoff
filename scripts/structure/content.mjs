@@ -165,12 +165,15 @@ function exportedNames(node) {
 /** 構文を読んで数える禁止か（text だけなら CSS も見られる） */
 const readsSyntax = (f) => f.text === undefined;
 
+/** text が出る回数から、except に並べた語（text を 1 回ずつ含む。普通の言葉として残す語）が出る回数を引く */
+const countText = (source, f) => (f.except ?? []).reduce((n, word) => n - (source.split(word).length - 1), source.split(f.text).length - 1);
+
 /**
  * 禁じる書き方が出る回数（forbid の call は関数の呼び出し、member は `a.b` の参照、new は new、exportExcept は並べた名前のほかの export。args を書けば引数の数、typeArgs を書けば型の引数も合うものだけ）。
- * text は文字そのもの（コメント・文字列・CSS も。言葉を禁じるため構文を読まずに数える）
+ * text は文字そのもの（コメント・文字列・CSS も。言葉を禁じるため構文を読まずに数える。except の語は数えない）
  */
 export function countForbidden(file, source, forbid) {
-  let count = forbid.reduce((n, f) => (f.text ? n + source.split(f.text).length - 1 : n), 0);
+  let count = forbid.reduce((n, f) => (f.text ? n + countText(source, f) : n), 0);
   if (!forbid.some(readsSyntax)) return count;
   new Visitor({
     CallExpression(node) {

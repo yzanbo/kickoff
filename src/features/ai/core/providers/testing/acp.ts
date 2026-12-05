@@ -8,7 +8,7 @@ import { chatToolEndpoint, turnParams } from "./contract";
 export const guardedRun = (provider: AgentProvider, p: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, materials: TestGuardMaterials = {}) =>
   provider.run(withGate(p, cb.requestApproval, signal, materials), cb, signal);
 
-/** ACP のプロバイダーの確かめの実行の指定（AI の操作ツールの口を渡す） */
+/** ACP のプロバイダーの確かめの実行の指定（AI の操作ツールの接続先を渡す） */
 export const acpParams = (extra: Partial<ProviderTurnParams> = {}) => turnParams({ tools: [chatToolEndpoint(["list_family_chats"])], ...extra });
 
 /** エージェントから session/update を知らせる */

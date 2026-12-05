@@ -22,7 +22,7 @@ export interface AcpCopyDeps {
 
 /**
  * sessionId の会話を丸ごと写した新しい会話を作り、その ID を返す（実行の外。作業フォルダは元と同じ cwd を渡す。agy は別の cwd を渡しても元の cwd のまま動く）。
- * 写すだけでツールは動かさないので、包む砂場には入れず、権限の頼みはすべて断る。初期化の答えに写す口（sessionCapabilities.fork）がなければ投げる
+ * 写すだけでツールは動かさないので、包む砂場には入れず、権限の頼みはすべて断る。初期化の答えに写すメソッドの印（sessionCapabilities.fork）がなければ投げる
  */
 export async function copyAcpSession(deps: AcpCopyDeps, sessionId: string, cwd: string): Promise<string> {
   const { spec } = deps;
@@ -43,7 +43,7 @@ export async function copyAcpSession(deps: AcpCopyDeps, sessionId: string, cwd: 
     },
   ).catch((e: unknown) => Promise.reject(deps.loginFailure(e, params)));
   try {
-    if (!init.agentCapabilities?.sessionCapabilities?.fork) throw new Error(`${spec.label} は会話を写す口（session/fork）を持っていません`);
+    if (!init.agentCapabilities?.sessionCapabilities?.fork) throw new Error(`${spec.label} は会話を写すメソッド（session/fork）を持っていません`);
     const forked = await rpc.request<SessionResponse>("session/fork", { sessionId, cwd, mcpServers: [] }).catch((e: unknown) => Promise.reject(deps.loginFailure(e, params)));
     if (!forked.sessionId) throw new Error(`${spec.label} が写した会話の ID を返しませんでした`);
     return forked.sessionId;

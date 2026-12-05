@@ -7,7 +7,7 @@ import { manualClock } from "@/foundation/core/testing/manualClock";
 import { defineAiTool, type AiToolGroup, type ToolServer } from "@/foundation/core/aiTools/tool";
 import type { ProviderId } from "@shared/settings/types";
 
-/** 利用者に聞くツール ask_user を渡し、「頼む」の指示でそれを呼ぶ偽の AI のコア（ツールの口は渡したツールを覚えるだけ） */
+/** 利用者に聞くツール ask_user を渡し、「頼む」の指示でそれを呼ぶ偽の AI のコア（ツールの接続先は渡したツールを覚えるだけ） */
 function setup() {
   const clock = manualClock();
   let servers: ToolServer[] = [];

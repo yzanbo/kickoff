@@ -1,4 +1,4 @@
-// panel の画面の口（ほかの機能から読むもの）
+// panel の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
 export type { PanelTab, TerminalTarget } from "./panelTypes";

@@ -25,7 +25,7 @@ export function useWorkingStatus({
 }: {
   chat: Chat;
   events: ChatEvent[];
-  /** 流れ全体の最後の項目（窓で途中を描いていても、いまの状態で決める） */
+  /** 流れ全体の最後の項目（仮想スクロールで途中を描いていても、いまの状態で決める） */
   last: TimelineItem | undefined;
   /** 書いている途中の返答があるか */
   streaming: boolean;

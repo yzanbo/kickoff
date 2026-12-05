@@ -1,4 +1,4 @@
-// API のテスト: 内蔵ターミナルを API から使う口（一覧・始める・止める・WebSocket でつなぐ。スマホのターミナル）
+// API のテスト: 内蔵ターミナルを API から使うルート（一覧・始める・止める・WebSocket でつなぐ。スマホのターミナル）
 import assert from "node:assert/strict";
 import os from "node:os";
 import type { AddressInfo } from "node:net";
@@ -85,7 +85,7 @@ test("ターミナル: WebSocket でつなぐと画面の内容と出力が届�
   read.ws.send(JSON.stringify({ type: "input", data: "rm -rf /\r" }));
   full.ws.send(JSON.stringify({ type: "resize", cols: 30, rows: 8 }));
   await until(() => shell.written.length > 0);
-  // test-rules-ignore: 捨てた入力には知らせも答えもないので、届くはずの間だけ待つ（来ないことを見る口がない）
+  // test-rules-ignore: 捨てた入力には知らせも答えもないので、届くはずの間だけ待つ（来ないことを見る手段がない）
   await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(shell.written, ["ls\r"]);
   assert.deepEqual([shell.cols, shell.rows], [80, 24]);
@@ -121,7 +121,7 @@ test("ターミナル: つないだあとで見るだけに変えた端末の入
   // 見るだけに変えたら、開いたままでも打てない
   await api("PATCH /api/devices/:deviceId", { params: { deviceId: full.id }, body: { access: "read" } });
   ws.send(JSON.stringify({ type: "input", data: "b" }));
-  // test-rules-ignore: 捨てた入力には知らせも答えもないので、届くはずの間だけ待つ（来ないことを見る口がない）
+  // test-rules-ignore: 捨てた入力には知らせも答えもないので、届くはずの間だけ待つ（来ないことを見る手段がない）
   await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(shell.written, ["a"]);
   // 取り消したら、つながったままの WebSocket も切る

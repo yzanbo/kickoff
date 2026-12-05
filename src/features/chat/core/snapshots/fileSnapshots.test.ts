@@ -11,7 +11,7 @@ import { createFileSnapshotStore } from "@/features/chat/core/db/fileSnapshots";
 import { FileSnapshots } from "./fileSnapshots";
 import { SnapshotRepo, snapshotDirOf } from "./snapshotRepo";
 
-/** 控えと、偽のゴミ箱（入れたファイルは別の一時フォルダへ動かす）と、作業を 1 回分進める口 */
+/** 控えと、偽のゴミ箱（入れたファイルは別の一時フォルダへ動かす）と、作業を 1 回分進める関数 */
 function setup(workdir: string) {
   const store = testStore();
   const project = store.projects.create({ name: "p", repo_path: workdir, provider: "claude" });

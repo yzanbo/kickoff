@@ -4,6 +4,8 @@ import { makeChat } from "@shared/chat/testing";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { setAskHost, type AskRequest } from "@/foundation/ui/kit/ask";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { readSetting, writeSetting } from "@/foundation/ui/storage";
+import { storage } from "./storage";
 import { confirmArchiveChats, confirmDeleteChats } from "./chatActions";
 
 installMemoryStorage();
@@ -11,12 +13,12 @@ installMemoryStorage();
 // 偽の api（busy の ID は作業中として断る）
 const fake = { busy: new Set<number>(), archived: [] as number[], deleted: [] as number[] };
 
-/** ダイアログをすべて「実行」で答え、出た依頼を順に覚える */
-function answerAll(): AskRequest[] {
+/** ダイアログをすべて「実行」で答え、出た依頼を順に覚える（skip なら「次からは確かめない」をチェックして答える） */
+function answerAll({ skip = false }: { skip?: boolean } = {}): AskRequest[] {
   const asked: AskRequest[] = [];
   setAskHost((req) => {
     asked.push(req);
-    if (req.kind === "confirm") req.resolve(true, [], "");
+    if (req.kind === "confirm") req.resolve(true, (req.checks ?? []).map(() => skip), "");
   });
   fake.busy.clear();
   fake.archived = [];
@@ -33,6 +35,8 @@ function answerAll(): AskRequest[] {
   });
   onTestFinished(() => {
     setAskHost(undefined);
+    writeSetting(storage.settings.confirmArchive, true);
+    writeSetting(storage.settings.confirmDelete, true);
     archive.mockRestore();
     remove.mockRestore();
   });
@@ -72,4 +76,38 @@ test("1 件を直に渡したときは、断りを知らせずに投げる（呼
   fake.busy.add(1);
   await assert.rejects(confirmArchiveChats(makeChat(1, { archived_at: null })), /作業中です/);
   assert.equal(asked.length, 1);
+});
+
+test("「次からは確かめない」をチェックしたら、次からは聞かずにアーカイブ・削除する", async () => {
+  const asked = answerAll({ skip: true });
+  const chat = makeChat(1, { title: "調べもの", archived_at: null });
+  assert.equal(await confirmArchiveChats(chat), true);
+  assert.equal(await confirmDeleteChats([chat]), true);
+  assert.equal(asked.length, 2);
+  assert.ok(asked.every((r) => r.kind === "confirm" && r.checks?.length === 1));
+  assert.equal(readSetting(storage.settings.confirmArchive), false);
+  assert.equal(readSetting(storage.settings.confirmDelete), false);
+  assert.equal(await confirmArchiveChats([chat, makeChat(2, { archived_at: null })]), true);
+  assert.equal(await confirmDeleteChats([chat]), true);
+  assert.equal(asked.length, 2);
+  assert.deepEqual(fake.archived, [1, 1, 2]);
+  assert.deepEqual(fake.deleted, [1, 1]);
+});
+
+test("確かめを切っていても、アーカイブから戻すときは確かめる（チェックは添えない）", async () => {
+  const asked = answerAll();
+  writeSetting(storage.settings.confirmArchive, false);
+  assert.equal(await confirmArchiveChats(makeChat(1, { archived_at: "2026-12-01T00:00:00Z" })), true);
+  assert.equal(asked.length, 1);
+  const [ask] = asked;
+  assert.ok(ask.kind === "confirm" && ask.confirmLabel === "戻す" && ask.checks === undefined);
+});
+
+test("チェックせずに実行したら、次も確かめる", async () => {
+  const asked = answerAll();
+  const chat = makeChat(1, { archived_at: null });
+  await confirmArchiveChats(chat);
+  await confirmArchiveChats(chat);
+  assert.equal(asked.length, 2);
+  assert.equal(readSetting(storage.settings.confirmArchive), true);
 });

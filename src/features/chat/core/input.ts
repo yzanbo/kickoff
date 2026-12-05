@@ -169,7 +169,7 @@ async function attachedImages({ attachments: port }: RunnerDeps, attachments: At
   return images;
 }
 
-/** 添付のパスを書き添えた、AI に渡す文（添付の口が書く。ノートの写しの元のノートは、プロジェクトのノートのフォルダから引く） */
+/** 添付のパスを書き添えた、AI に渡す文（添付の API が書く。ノートの写しの元のノートは、プロジェクトのノートのフォルダから引く） */
 function promptWithAttachments({ attachments: port }: RunnerDeps, project: Project | null, text: string, attachments: Attachment[]): Promise<string> {
   return composePrompt(port, project, text, attachments);
 }

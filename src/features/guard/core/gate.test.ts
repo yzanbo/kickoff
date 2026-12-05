@@ -16,7 +16,7 @@ import { judgeFileWrite, WRITE_SCOPE_DENIED } from "./guard/writeScope";
 import { MACOS_SELF_GUARD } from "./macosRules";
 import type { GuardRuleSource, GuardVerdict } from "./rules";
 
-/** 上の機能が登録する口の代わり: Docker の守り（聞く。判定に失敗したら通す）と見せない DB（断る） */
+/** 上の機能が登録する関数の代わり: Docker の守り（聞く。判定に失敗したら通す）と見せない DB（断る） */
 const DOCKER_DENIED = "利用者が拒否しました";
 function sourcesOf(m: TestGuardMaterials): GuardRuleSource[] {
   const guard = m.dockerGuard;

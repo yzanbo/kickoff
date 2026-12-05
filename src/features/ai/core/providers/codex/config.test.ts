@@ -45,7 +45,7 @@ test("砂場と上書き: 権限プロファイル kickoff を選び、承認は
   assert.equal(over.config?.default_permissions, "kickoff");
   assert.ok(!Object.keys(over.config ?? {}).some((key) => key.startsWith("sandbox_workspace_write")));
   assert.deepEqual(profileOf(over.config), { extends: ":workspace", network: { enabled: true }, filesystem: { ...protectedOf("/w"), ...protectedOf("/note"), "/note": "write", "/ref": "read" } });
-  // 守りのフック（Bash と apply_patch）と、フックの口の URL・鍵を AI のコマンドから外す
+  // 守りのフック（Bash と apply_patch）と、フックの URL・鍵を AI のコマンドから外す
   assert.equal(over.config?.["features.hooks"], true);
   assert.equal((over.config?.["hooks.PreToolUse"] as { matcher: string }[])[0].matcher, "^(Bash|apply_patch)$");
   assert.deepEqual(over.config?.["shell_environment_policy.exclude"], ["KICKOFF_CODEX_HOOK_URL", "KICKOFF_CODEX_HOOK_TOKEN"]);
@@ -176,7 +176,7 @@ test("起動: サブスクは鍵の環境変数を外し、API キーは CODEX_A
   const base = { PATH: "/bin", OPENAI_API_KEY: "old", CODEX_API_KEY: "old2" };
   const sub = appServerLaunch({ ...base, KICKOFF_CODEX_HOOK_TOKEN: "stale" }, { env: { GH_TOKEN: "g" } }, { url: "http://127.0.0.1:1/", token: "t" });
   assert.deepEqual(sub.args, ["app-server"]);
-  // フックの口は環境変数で渡す（起動の引数には載せない。前の値は引き継がない）
+  // フックの URL と鍵は環境変数で渡す（起動の引数には載せない。前の値は引き継がない）
   assert.equal(sub.env.KICKOFF_CODEX_HOOK_URL, "http://127.0.0.1:1/");
   assert.equal(sub.env.KICKOFF_CODEX_HOOK_TOKEN, "t");
   assert.equal(appServerLaunch({ KICKOFF_CODEX_HOOK_TOKEN: "stale" }, {}).env.KICKOFF_CODEX_HOOK_TOKEN, undefined);

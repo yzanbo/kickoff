@@ -28,14 +28,14 @@ import type { SendBody, SendResult } from "@shared/chat/send";
 import type { ProviderId } from "@shared/settings/types";
 import { compactPromptFor } from "@shared/chat/prompts";
 
-/** 殻と 1 回の実行が使うもの（createChat が組む。上の機能の口は登録で受ける） */
+/** 殻と 1 回の実行が使うもの（createChat が組む。上の機能の API は登録で受ける） */
 export interface RunnerDeps {
   /** 時計（省けば本物。作業を始めた時刻・書き直しの持ち時間・行の時刻） */
   clock?: Clock;
   store: Pick<ChatStoreDeps, "chats" | "events" | "outbox" | "settings" | "projects" | "groups" | "aiDefaults">;
   approvals: ApprovalCenter;
   providers: Record<ProviderId, AgentProvider>;
-  /** 添付の口（保存先・送る文に添付のパスを書き添える。attachments が実装する。なければ添えない） */
+  /** 添付の API（保存先・送る文に添付のパスを書き添える。attachments が実装する。なければ添えない） */
   attachments?: ChatAttachments;
   bus?: Bus;
   /** 使用状況の見張り（実行中の支払いの知らせを渡す・使用枠が戻ったかを確かめる） */
@@ -59,7 +59,7 @@ export interface RunnerDeps {
   providerSwitch?: ProviderSwitchPort;
   /** AI を替えたあとの引き継ぎの状態（providerSwitch が実装し、組み立てが渡す。なければ引き継ぎはないものとする） */
   providerHandoff?: ProviderHandoffPort;
-  /** 子チャットを親から外す口（childChats が chat.api.provideDetach で登録する。なければ AI の update_chat は親から外せない） */
+  /** 子チャットを親から外す関数（childChats が chat.api.provideDetach で登録する。なければ AI の update_chat は親から外せない） */
   detach?: ChatDetachPort;
   /** 上の機能が登録した、実行に足すもの（chat.api.addTurnContributor。登録の順に並べ、実行ごとに order の順に集める） */
   contributors?: TurnContributor[];
@@ -71,25 +71,25 @@ export interface RunnerDeps {
   editHoldTtlMs?: number;
   /** 前回の終了で作業の途中で止まったチャット（store.chats.recoverInterrupted が返す印のあるもの。起動したときの再開の確かめで「続ける」を選べる） */
   interrupted?: number[];
-  /** 出来事・変わった項目・命令を 1 行ずつ書く口（KICKOFF_RUN_TRACE=1 のとき） */
+  /** 出来事・変わった項目・命令を 1 行ずつ書く関数（KICKOFF_RUN_TRACE=1 のとき） */
   trace?: (line: string) => void;
-  /** 失敗したときに戻す手順の失敗を書く口（省けば console） */
+  /** 失敗したときに戻す手順の失敗を書く関数（省けば console） */
   log?: Pick<Log, "warn">;
-  /** 先に答えたツールの結果を次の指示で伝える口（殻が作って 1 回の実行に渡す。外からは渡さない） */
+  /** 先に答えたツールの結果を次の指示で伝える受け手（殻が作って 1 回の実行に渡す。外からは渡さない） */
   lateTools?: Pick<LateToolAnswers, "forTurn">;
 }
 
-/** 殻を作ったあとで受ける口（上の機能が登録するもの・殻を使うもの） */
+/** 殻を作ったあとで受ける登録先（上の機能が登録するもの・殻を使うもの） */
 export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover">;
 
-/** ほかの機能に出す口（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
+/** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort {
   isBusy(chatId: number): boolean;
   requireIdle(chatId: number, action: string): void;
   live(chatId: number): ChatLive;
   queueState(chatId: number): QueueState;
   start(input: StartChatInput): Promise<Chat>;
-  /** 送る口 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ / 省けば作業中は 409） */
+  /** 送る関数 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ / 省けば作業中は 409） */
   message(chatId: number, body: SendBody): Promise<SendResult>;
   /** 作業中でないと確かめてから準備の段階で用意して確定する（失敗なら戻す。idle.ts。作業場所の移動が使う） */
   withIdleChat<T>(chatId: number, why: PrepareReason, action: string, fn: (h: IdleChat) => Promise<T>, opts?: IdleChatOptions): Promise<T>;
@@ -109,7 +109,7 @@ export interface ChatRunPort {
 /**
  * チャットの実行の殻 ChatRunner を組み立てる。送った指示はすぐ動かす（同時に動かす数は決めない）。1 つのチャットは 1 つの会話で、追加のメッセージを送ると同じセッションを続きから再開する。
  * 操作も知らせも出来事（RunEvent）にして殻の dispatch に渡し、次の状態と命令は純粋な step（machine/step.ts）が決める。殻（shell.ts）は命令を実行するだけ。
- * 窓口は送る・送信待ち（queueWindow.ts）・長い準備と作業の終わりにすること（preparations.ts）・起動したときの再開の確かめ（restartResumes.ts）に分ける
+ * 受け手は送る・送信待ち（queueWindow.ts）・長い準備と作業の終わりにすること（preparations.ts）・起動したときの再開の確かめ（restartResumes.ts）に分ける
  */
 export function createChatRunner(deps: RunnerDeps) {
   const shell = new RunShell(
@@ -140,7 +140,7 @@ export function createChatRunner(deps: RunnerDeps) {
   const forgetHooks: ((chatId: number) => void)[] = [];
   // ツールの待ち時間に上限のある AI で、先に答えたツールの結果を次の指示（作業中なら止めずに伝える）で送る
   const lateTools = new LateToolAnswers({ send: (chatId, text) => window.message(chatId, { text, when: "now" }), exists: (chatId) => deps.store.chats.get(chatId) !== undefined, clock: shell.deps.clock, log: deps.log });
-  // 1 回の実行に渡すもの（上の機能の口は attach で両方に足す）
+  // 1 回の実行に渡すもの（上の機能の API は attach で両方に足す）
   shell.turnDeps = { ...shell.deps, lateTools };
   shell.recovery = new ChatRecovery({ store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text) => window.message(chatId, { text }), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
   // 前回、AI が指示を受け取る途中でアプリが終了した場合、自動再送せず確認を待つ。
@@ -172,7 +172,7 @@ export function createChatRunner(deps: RunnerDeps) {
     continuation: (chatId: number, text: string, afterFinish: boolean) => void shell.dispatch(chatId, { type: "continuation", text, afterFinish }),
 
     /**
-     * 殻を作ったあとで口を受ける（親から外す・AI の切り替えは上の機能が chat.api.provide… で登録する。アーカイブ・削除は殻を使うので殻のあとで作る。
+     * 殻を作ったあとで登録先を受ける（親から外す・AI の切り替えは上の機能が chat.api.provide… で登録する。アーカイブ・削除は殻を使うので殻のあとで作る。
      * 受けるまでは、その操作を断る・AI にそのツールを出さない）
      */
     provide(given: RunnerProvided) {
@@ -231,5 +231,5 @@ export function createChatRunner(deps: RunnerDeps) {
   return runner satisfies ChatRunPort;
 }
 
-/** チャットの実行の殻（窓口の全部。ほかの機能は ChatRunPort だけを受ける） */
+/** チャットの実行の殻（受け手の全部。ほかの機能は ChatRunPort だけを受ける） */
 export type ChatRunner = ReturnType<typeof createChatRunner>;

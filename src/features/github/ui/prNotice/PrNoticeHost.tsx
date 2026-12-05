@@ -14,14 +14,14 @@ const refreshNotices = () =>
     .catch(() => undefined);
 
 /**
- * ワークツリーの PR の知らせ（メインウィンドウにだけ置く）。開いたとき・窓に戻ったときに GitHub に聞き直してもらい、
- * まだ確認を閉じていない知らせがあれば、1 つずつ確認を開く（閉じると DB に覚え、どの窓でも出し直さない。印から開き直せる = openPrNotice）
+ * ワークツリーの PR の知らせ（メインウィンドウにだけ置く）。開いたとき・ウィンドウに戻ったときに GitHub に聞き直してもらい、
+ * まだ確認を閉じていない知らせがあれば、1 つずつ確認を開く（閉じると DB に覚え、どのウィンドウでも出し直さない。印から開き直せる = openPrNotice）
  */
 export function PrNoticeHost() {
   const notices = useWorktreePrNotices();
   // 開いている確認の知らせ（片付けて一覧から消えても、閉じるまでは開いたときのものを出す）
   const [opened, setOpened] = useState<WorktreePrNotice | null>(null);
-  // この窓で一度開いた知らせ（閉じたあと、DB に覚えるのが届く前に開き直さない）
+  // このウィンドウで一度開いた知らせ（閉じたあと、DB に覚えるのが届く前に開き直さない）
   const shown = useRef(new Set<string>());
   const requested = useCell(prNoticeRequest);
   useEffect(refreshNotices, []);

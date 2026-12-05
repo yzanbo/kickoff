@@ -21,13 +21,13 @@ export interface NewChatSeed {
   newWorktreeBranch?: string;
 }
 
-/** 右の欄の殻を外から動かす口（右の欄の殻が handleRef に入れる） */
+/** 右の欄の殻を外から動かす API（右の欄の殻が handleRef に入れる） */
 export interface SidePanelHandle {
   /** メインの会話を覆っていれば、並べる形に戻す（流れの中のカードへ移るとき） */
   uncover: () => void;
 }
 
-/** 右の欄（チャットのパネルが作る殻）を、チャットの画面が読む口 */
+/** 右の欄（チャットのパネルが作る殻）を、チャットの画面が読む API */
 export interface SidePanelPort {
   /** 会話の欄（children）と右の欄を横に並べる殻 */
   Frame: ComponentType<{ scope: number; handleRef: MutableRefObject<SidePanelHandle | null>; children: ReactNode }>;
@@ -44,7 +44,7 @@ export interface ChatHost {
   readonly surface: "tab" | "side" | "window" | "note";
   /** 裏に回したら会話の欄を止めてよいか（パネルのタブ・右の欄の子チャット。ノートのチャット・別ウィンドウは止めない） */
   readonly pausable: boolean;
-  /** 右の欄を置ける場所なら、その口（パネルのタブのチャットだけ。右の欄の子チャット・ノートのチャット・別ウィンドウは null） */
+  /** 右の欄を置ける場所なら、その API（パネルのタブのチャットだけ。右の欄の子チャット・ノートのチャット・別ウィンドウは null） */
   readonly side: SidePanelPort | null;
   /** 新しいチャットのタブを開く（送信待ちの指示・選んだ文を新しいチャットで聞くとき。パネルの外では渡さない） */
   readonly openNewChat?: (place: NewChatPlace, seed?: NewChatSeed) => void;

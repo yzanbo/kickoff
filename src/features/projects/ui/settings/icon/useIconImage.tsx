@@ -15,8 +15,8 @@ export function iconFileOf(data: DataTransfer | null): File | null {
 }
 
 /**
- * 画像のアイコンの操作（選ぶ・落とす・貼り付ける → 切り抜きの窓、範囲を選び直す、外す）。
- * 窓と隠したファイルの欄は elements に入るので、呼ぶ部品が描く
+ * 画像のアイコンの操作（選ぶ・落とす・貼り付ける → 切り抜きのダイアログ、範囲を選び直す、外す）。
+ * ダイアログと隠したファイルの欄は elements に入るので、呼ぶ部品が描く
  */
 export function useIconImage(project: Project) {
   const [cropping, setCropping] = useState<{ source: IconSource; crop: IconCrop | null } | null>(null);
@@ -37,7 +37,7 @@ export function useIconImage(project: Project) {
   const elements = (
     <>
       <IconFileInput inputRef={inputRef} onFile={take} />
-      {/* 窓は body に置く（編集のダイアログの中のフォームに、窓のフォームを入れ子にしない） */}
+      {/* ダイアログは body に置く（編集のダイアログの中のフォームに、ダイアログのフォームを入れ子にしない） */}
       {cropping && createPortal(<IconCropDialog project={project} initial={cropping} onClose={() => setCropping(null)} />, document.body)}
     </>
   );

@@ -1,5 +1,5 @@
 // ノートのリンクの開き方: ふつうのクリックはカーソルを置き、カーソルがリンクの中にあって何も選んでいない間、
-// リンクの下に小窓（行き先・開く・コピー）を出す。⌘ を押しながらのクリックはすぐ開く（⌘ を押している間はリンクの上で指の形）。
+// リンクの下にポップオーバー（行き先・開く・コピー）を出す。⌘ を押しながらのクリックはすぐ開く（⌘ を押している間はリンクの上で指の形）。
 // 外のサイトへのリンクの右クリックはリンクのメニュー。行き先ごとの開き方は開いたノートの画面（NoteView）が決める（noteLinkOpenerFacet）。# の行き先はこのノートの見出しへ移る
 import { syntaxTree } from "@codemirror/language";
 import { Facet, Prec, StateField, type EditorState } from "@codemirror/state";
@@ -15,9 +15,9 @@ import { mountInEditor, unmountFromEditor } from "./widgetPortals";
 
 /** リンクの行き先の説明と開き方（開いたノートの画面が渡す） */
 export interface NoteLinkOpener {
-  /** 小窓に出す行き先（label）と、開けない理由（開けるなら null） */
+  /** ポップオーバーに出す行き先（label）と、開けない理由（開けるなら null） */
   describe(href: string): { label: string; problem: string | null };
-  /** 開く（invert: 設定と反対の開き先。⌘ を押しながら小窓の「開く」を押したとき） */
+  /** 開く（invert: 設定と反対の開き先。⌘ を押しながらポップオーバーの「開く」を押したとき） */
   open(href: string, text: string, invert: boolean): void;
   /** 右クリック（外のサイトならリンクのメニューを出して true。ほかは false で、ノートの右クリックのメニューに任せる） */
   menu(href: string, text: string, e: MouseEvent): boolean;
@@ -42,16 +42,16 @@ export function openNoteLink(view: EditorView, href: string, text: string, inver
   view.state.facet(noteLinkOpenerFacet)?.open(href, text, invert);
 }
 
-/** 小窓の中身（行き先・開く・コピー。開けないときは理由とコピーだけ） */
-function LinkTooltip({ view, link, opener }: { view: EditorView; link: NoteLinkAt; opener: NoteLinkOpener }) {
+/** ポップオーバーの中身（行き先・開く・コピー。開けないときは理由とコピーだけ） */
+function LinkPopover({ view, link, opener }: { view: EditorView; link: NoteLinkAt; opener: NoteLinkOpener }) {
   const { label, problem } = opener.describe(link.href);
   return (
-    <div className="note-link-tip">
-      <span className="note-link-tip-target" data-problem={problem ? "" : undefined}>
+    <div className="note-link-popover">
+      <span className="note-link-popover-target" data-problem={problem ? "" : undefined}>
         {problem ?? label}
       </span>
       {!problem && (
-        <button type="button" className="note-link-tip-open" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openNoteLink(view, link.href, link.text, e.metaKey)}>
+        <button type="button" className="note-link-popover-open" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openNoteLink(view, link.href, link.text, e.metaKey)}>
           開く
         </button>
       )}
@@ -60,26 +60,26 @@ function LinkTooltip({ view, link, opener }: { view: EditorView; link: NoteLinkA
   );
 }
 
-/** 脚注の小窓（注の文と「注へ移る」） */
-function FootnoteTooltip({ view, number, text, defFrom }: { view: EditorView; number: number; text: string; defFrom: number }) {
+/** 脚注のポップオーバー（注の文と「注へ移る」） */
+function FootnotePopover({ view, number, text, defFrom }: { view: EditorView; number: number; text: string; defFrom: number }) {
   const jump = () => {
     view.dispatch({ selection: { anchor: defFrom }, effects: EditorView.scrollIntoView(defFrom, { y: "center" }) });
     view.focus();
   };
   return (
-    <div className="note-link-tip">
-      <span className="note-link-tip-target">
+    <div className="note-link-popover">
+      <span className="note-link-popover-target">
         注 {number}: {text}
       </span>
-      <button type="button" className="note-link-tip-open" onMouseDown={(e) => e.preventDefault()} onClick={jump}>
+      <button type="button" className="note-link-popover-open" onMouseDown={(e) => e.preventDefault()} onClick={jump}>
         注へ移る
       </button>
     </div>
   );
 }
 
-/** 小窓を、portals で描く部品から作る */
-function tooltipWith(pos: number, render: (view: EditorView) => JSX.Element | null): Tooltip {
+/** ポップオーバーを、portals で描く部品から作る */
+function popoverWith(pos: number, render: (view: EditorView) => JSX.Element | null): Tooltip {
   return {
     pos,
     above: false,
@@ -93,7 +93,7 @@ function tooltipWith(pos: number, render: (view: EditorView) => JSX.Element | nu
   };
 }
 
-function tooltipOf(state: EditorState): Tooltip | null {
+function popoverOf(state: EditorState): Tooltip | null {
   const sel = state.selection.main;
   if (!sel.empty || !editorFocusOf(state).inside) return null;
   const tree = syntaxTree(state);
@@ -101,25 +101,25 @@ function tooltipOf(state: EditorState): Tooltip | null {
   const link = linkAt(tree, text, sel.head);
   if (!link) {
     const note = footnoteAt(footnotes(tree, text), sel.head);
-    return note && tooltipWith(note.ref.from, (view) => <FootnoteTooltip view={view} number={note.ref.number} text={note.def.text} defFrom={note.def.from} />);
+    return note && popoverWith(note.ref.from, (view) => <FootnotePopover view={view} number={note.ref.number} text={note.def.text} defFrom={note.def.from} />);
   }
-  return tooltipWith(link.from, (view) => {
+  return popoverWith(link.from, (view) => {
     const opener = view.state.facet(noteLinkOpenerFacet);
-    return opener && <LinkTooltip view={view} link={link} opener={opener} />;
+    return opener && <LinkPopover view={view} link={link} opener={opener} />;
   });
 }
 
-const sameTip = (a: Tooltip | null, b: Tooltip | null) => a === b || (!!a && !!b && a.pos === b.pos);
+const samePopover = (a: Tooltip | null, b: Tooltip | null) => a === b || (!!a && !!b && a.pos === b.pos);
 
-const linkTooltipField = StateField.define<Tooltip | null>({
-  create: tooltipOf,
+const linkPopoverField = StateField.define<Tooltip | null>({
+  create: popoverOf,
   update(value, tr) {
     // 書いた・選んだ範囲が動いた・ピントが変わった・読み取りの木が育ったときだけ見直す
     const refocused = editorFocusOf(tr.startState).inside !== editorFocusOf(tr.state).inside;
     if (!tr.docChanged && !tr.selection && !refocused && syntaxTree(tr.startState) === syntaxTree(tr.state)) return value;
-    const next = tooltipOf(tr.state);
+    const next = popoverOf(tr.state);
     // 同じリンクのまま（中で動いた・書いた）でも、行き先が変わりうるので作り直す。動かないときは同じ物
-    return !tr.docChanged && sameTip(next, value) ? value : next;
+    return !tr.docChanged && samePopover(next, value) ? value : next;
   },
   provide: (field) => showTooltip.from(field),
 });
@@ -138,7 +138,7 @@ const linkMenu = Prec.high(
 /**
  * ⌘ を押しながらのクリックですぐ開く。⌘ を押している間は、リンクの上で指の形にする。
  * ノートではふつうのクリックがカーソルを置く操作なので、⌘ ＋クリックが「開く」そのものになる。そのため開き先は入れ替えず、いつもの開き先で開く
- * （ほかの画面の ⌘ は「反対側で開く」。ノートで反対側に開くのは、小窓の「開く」を ⌘ を押しながら押したとき）
+ * （ほかの画面の ⌘ は「反対側で開く」。ノートで反対側に開くのは、ポップオーバーの「開く」を ⌘ を押しながら押したとき）
  */
 const metaClick = EditorView.domEventHandlers({
   mousedown(e, view) {
@@ -165,5 +165,5 @@ const metaClick = EditorView.domEventHandlers({
   },
 });
 
-/** リンクの小窓と ⌘ ＋クリック・右クリック（Markdown 表示のときだけ入れる） */
-export const linkTooltip = [editorFocus, linkTooltipField, metaClick, linkMenu];
+/** リンクのポップオーバーと ⌘ ＋クリック・右クリック（Markdown 表示のときだけ入れる） */
+export const linkPopover = [editorFocus, linkPopoverField, metaClick, linkMenu];

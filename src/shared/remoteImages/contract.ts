@@ -1,4 +1,4 @@
-// チャット欄とノートの外の画像の取り決め（受け口は src/features/remoteImages/core/routes/）。どれも端末には開かない
+// チャット欄とノートの外の画像の取り決め（ルートは src/features/remoteImages/core/routes/）。どれも端末には開かない
 import { blob, route, type Contract } from "@shared/foundation/contract";
 import type { ImageHost } from "@shared/remoteImages/types";
 
@@ -7,7 +7,7 @@ export interface ImageHostsReply {
   hosts: ImageHost[];
 }
 
-/** チャット欄の外の画像の取り決め（受け口は src/features/remoteImages/core/routes/chatImages.ts）。許可はチャットごと */
+/** チャット欄の外の画像の取り決め（ルートは src/features/remoteImages/core/routes/chatImages.ts）。許可はチャットごと */
 export const chatImagesContract = {
   /** そのチャットで表示を許可したホスト（許可した順） */
   "GET /api/chats/:chatId/image-hosts": route<never, ImageHostsReply>(),
@@ -19,7 +19,7 @@ export const chatImagesContract = {
   "GET /api/chats/:chatId/remote-image": blob<{ url: string }>(),
 } as const satisfies Contract;
 
-/** ノートの外の画像の取り決め（受け口は src/features/remoteImages/core/routes/noteImages.ts）。許可はノートごと。どれも端末には開かない */
+/** ノートの外の画像の取り決め（ルートは src/features/remoteImages/core/routes/noteImages.ts）。許可はノートごと。どれも端末には開かない */
 export const noteImagesContract = {
   /** そのノートで表示を許可したホスト（path はノートのフォルダからの相対のパス） */
   "GET /api/projects/:projectId/note-image-hosts": route<never, ImageHostsReply, { path: string }>(),

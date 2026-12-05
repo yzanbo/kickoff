@@ -76,7 +76,7 @@ test("draw.io の枠: 図の文字・暗い色・画像の表の形の頼みだ�
   assert.equal(config.toolbar, "pages zoom layers tags");
   assert.deepEqual(frame.appended, [viewer.made[0].el]);
 
-  // 新しい窓・リンクの移動・ライトボックス・JS の図形の eval を止める
+  // 新しいウィンドウ・リンクの移動・ライトボックス・JS の図形の eval を止める
   assert.equal(viewer.editor.suppressNewWindows, true);
   assert.equal(viewer.stencils.allowEval, false);
   assert.equal(new viewer.Graph().openLink(), null);

@@ -165,7 +165,7 @@ export class CiService {
   }
 
   /**
-   * 失敗の見張り（WorktreePrWatch の 5 分ごと・窓に戻ったときに相乗り）: 作業場所でいま取り出しているブランチと既定のブランチの、
+   * 失敗の見張り（WorktreePrWatch の 5 分ごと・ウィンドウに戻ったときに相乗り）: 作業場所でいま取り出しているブランチと既定のブランチの、
    * ワークフローごとの最新の実行が落ちていて、まだ知らせていないものを覚えて返す（見張らない設定・Git でない・GitHub でなければ空）
    */
   async watch(project: Project, store: Pick<GitHubStores, "ciNotices">): Promise<CiFailure[]> {

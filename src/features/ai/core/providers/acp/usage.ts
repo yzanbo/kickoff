@@ -1,4 +1,4 @@
-// ACP の AI のプランの使用枠: ACP に枠を読む口はない（usage_update は文脈の量）ので、CLI の会話を使わない公式のコマンドで読む（Gemini は agy usage --json）
+// ACP の AI のプランの使用枠: ACP に枠を読むメソッドはない（usage_update は文脈の量）ので、CLI の会話を使わない公式のコマンドで読む（Gemini は agy usage --json）
 import os from "node:os";
 import { errorMessage } from "@shared/foundation/errors";
 import type { ProviderUsage } from "@shared/ai/usage";

@@ -29,7 +29,7 @@ export const workplaceBoundaries = defineChatSelector(["log"], () => {
 
 /** 区切りより前の区間 1 つの開き方 */
 interface PastPlace {
-  /** 画像の口に渡す記録の ID（区間の終わり。コアはこれより後ろの最初の区切りの「移す前」から読む） */
+  /** 画像のルートに渡す記録の ID（区間の終わり。コアはこれより後ろの最初の区切りの「移す前」から読む） */
   at: number;
   /** ファイルを押して開く情報（読めるまでは undefined = チップにしない） */
   links: ChatFileSource | undefined;
@@ -39,10 +39,10 @@ interface PastPlace {
 
 /** 区切りの ID → その区切りより前の区間の開き方（ID の小さい順。区切りがなければ null） */
 const PastWorkplacesContext = createContext<ReadonlyMap<number, PastPlace> | null>(null);
-/** 区切りより前の行の中なら、画像の口に渡す記録の ID（いまの作業場所の行は undefined） */
+/** 区切りより前の行の中なら、画像のルートに渡す記録の ID（いまの作業場所の行は undefined） */
 const PastWorkplaceAtContext = createContext<number | undefined>(undefined);
 
-/** 区切りより前の行の中なら、画像の口に渡す記録の ID（ツールの結果の画像・返答の手元の画像） */
+/** 区切りより前の行の中なら、画像のルートに渡す記録の ID（ツールの結果の画像・返答の手元の画像） */
 export const usePastWorkplaceAt = (): number | undefined => useContext(PastWorkplaceAtContext);
 
 const placeKey = (place: WorkplacePlace) => `${place.project_id}\n${place.worktree_path ?? ""}`;

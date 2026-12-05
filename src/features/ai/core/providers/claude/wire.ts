@@ -1,4 +1,4 @@
-// Claude Agent SDK の口を閉じる 1 ファイル（SDK の型・関数の再輸出と、型に出ていない欄を読む関数・同梱のパッケージの場所）。
+// Claude Agent SDK の API を閉じ込める 1 ファイル（SDK の型・関数の再輸出と、型に出ていない欄を読む関数・同梱のパッケージの場所）。
 // SDK（@anthropic-ai/claude-agent-sdk）を直接読むのはここだけ。版を上げたら、ここに書いた欄がまだあるかを確かめて TESTED_VERSION を直す
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -64,7 +64,7 @@ export function bundledClaudeVersion(): string | null {
 /** プランの使用枠を聞く（制御の API。SDK で EXPERIMENTAL 扱い。形が変わったら usage.ts の normalizeUsage を直す） */
 export const planUsageOf = (q: Query) => q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
 
-/** SDK が Claude Code を起動したときに呼ぶ口（型に出ていない。なくなっても知らせが届かないだけで、実行は変わらない） */
+/** SDK が Claude Code を起動したときに呼ぶコールバック（型に出ていない。なくなっても知らせが届かないだけで、実行は変わらない） */
 export const spawnedOption = (onProcessSpawned: (pid: number) => void) => ({ onProcessSpawned });
 
 /** MCP のサーバーを初期化の頼みで渡す指定（型に出ていない欄） */

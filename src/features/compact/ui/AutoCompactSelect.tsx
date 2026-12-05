@@ -7,7 +7,7 @@ import { AUTO_COMPACT_CHOICES, autoCompactThreshold } from "@shared/compact/auto
 
 /**
  * チャット欄のメーターの詳細の「自動圧縮」: 自動圧縮を始める使用率を選ぶ（選んだらすぐ設定の auto_compact_pct に保存する。
- * 設定の「チャット」と同じ値で、どのチャットにも効く。効くのは次に送ったやり取りから）。選択肢には、このチャットの窓でのトークン数を添える。
+ * 設定の「チャット」と同じ値で、どのチャットにも効く。効くのは次に送ったやり取りから）。選択肢には、このチャットのコンテキストウィンドウでのトークン数を添える。
  * 見出しを左・選択欄を右に置く 1 行（下の「圧縮前指示」の開閉の行とそろえる）。すべてのチャットに効くことは見出しに乗せたときの説明で出す
  */
 export function AutoCompactSelect({ windowSize }: { windowSize: number | null }) {

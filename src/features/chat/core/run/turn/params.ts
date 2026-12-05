@@ -39,7 +39,7 @@ const chainPatch = (outer?: TurnRunPatch, inner?: TurnRunPatch): TurnRunPatch | 
 
 /**
  * contributor を order の順（同じ order は登録の順）に呼んで集める: env は後が上書き、フォルダは重なりを除いてつなぐ（AI に読ませない場所の中は外す）、節は order で並べて 1 つの文に、
- * 文脈はつなぐ、門・砂場・圧縮前指示は 1 つだけ、包みは外側から順に、記録の口は全部。フォルダを読んで足すもの（contributeWithDirs）は、全部の contribute のあとに呼ぶ
+ * 文脈はつなぐ、門・砂場・圧縮前指示は 1 つだけ、包みは外側から順に、記録を受ける関数は全部。フォルダを読んで足すもの（contributeWithDirs）は、全部の contribute のあとに呼ぶ
  */
 export async function collectTurnParts(contributors: readonly TurnContributor[], ctx: TurnContext): Promise<CollectedParts> {
   const sorted = byOrder(contributors);

@@ -57,7 +57,7 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * サブスク: ログインは agy 自身が受ける（設定の「接続」の「ブラウザでログイン」= ACP の authenticate の `oauth-personal`。agy が自分でブラウザを開き、
  * 資格情報をキーチェーンに置く。Kickoff は読まない・持たない）。起動の環境から API キーを外し、authenticate は呼ばない（agy が保存したログインを使う）。
  * ログインしているかは、会話を開いて auth_required（-32000）で断られるかで見分ける（acp/auth.ts）。
- * API キー: キーは agy の口が環境変数 GEMINI_API_KEY だけなので、起動の環境に入れ、ACP の authenticate は `gemini-api-key`（agy 1.5.24 の初期化の答えで確かめた）。
+ * API キー: キーは agy の渡し方が環境変数 GEMINI_API_KEY だけなので、起動の環境に入れ、ACP の authenticate は `gemini-api-key`（agy 1.5.24 の初期化の答えで確かめた）。
  * キーがない・agy がその方法を出さないときは止める（agy は API キーの方法でキーがないと保存した Google のログインに切り替えるため）。
  * agy がキーを AI のコマンドの環境から外すかは、使い始める前に確かめる。
  * 起動は --process-per-session（付けると初期化の答えで http の MCP を受けると言い、AI の操作ツールを渡せる。付けないと言わない）。
@@ -67,7 +67,7 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）。
  * サブエージェント（invoke_subagent）と計画モードの計画の文書は、Claude Code の Agent・ExitPlanMode の形で出す（tools.ts）。
  * プランの使用枠は公式のコマンド agy usage --json（会話を使わず枠も減らない。1 回 約 5 秒。agy 1.5.24 で確かめた）で読む（usage.ts）。
- * 動いている agy acp から枠を読む口はない（usage_update は文脈の量）。
+ * 動いている agy acp から枠を読むメソッドはない（usage_update は文脈の量）。
  * session/fork は会話を丸ごと写す（時点は指せない。agy 1.5.24 で確かめた。agy の中の時点を指す分岐は ACP に出ていない）
  */
 const GEMINI_SPEC: AcpProviderSpec = {

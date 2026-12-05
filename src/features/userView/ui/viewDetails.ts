@@ -14,13 +14,13 @@ const notes = createRegistry<string, () => string>();
 
 const editorKey = (projectId: number, path: string) => `${projectId}:${path}`;
 
-/** 開いているエディタのカーソルを読む口を置く（同じファイルをいくつも開いていれば、最後に置いたもの。返した関数で外す） */
+/** 開いているエディタのカーソルを読む関数を置く（同じファイルをいくつも開いていれば、最後に置いたもの。返した関数で外す） */
 export const registerEditorCursor = (projectId: number, path: string, read: () => EditorCursor | null): (() => void) => editors.set(editorKey(projectId, path), read);
 
 /** そのファイルのエディタのカーソル（開いていなければ null） */
 export const editorCursorOf = (projectId: number, path: string): EditorCursor | null => editors.get(editorKey(projectId, path))?.() ?? null;
 
-/** 開いているノートの選んでいる文を読む口を置く（返した関数で外す） */
+/** 開いているノートの選んでいる文を読む関数を置く（返した関数で外す） */
 export const registerNoteSelection = (projectId: number, path: string, read: () => string): (() => void) => notes.set(editorKey(projectId, path), read);
 
 /** そのノートで選んでいる文（選んでいない・開いていなければ null） */

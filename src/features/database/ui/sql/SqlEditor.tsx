@@ -25,7 +25,7 @@ const sqlHighlight = HighlightStyle.define([
 
 const DIALECTS = { sqlite: SQLite, postgres: PostgreSQL, mysql: MySQL } as const;
 
-/** 外から編集の部品を動かす口（流す文を決めるため、文と選んだ範囲・カーソルを読む） */
+/** 外から編集の部品を動かす API（流す文を決めるため、文と選んだ範囲・カーソルを読む） */
 export interface SqlEditorHandle {
   text: () => string;
   /** 選んでいる範囲（なければ null）とカーソルの位置 */

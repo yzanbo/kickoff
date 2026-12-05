@@ -68,7 +68,7 @@ export function waitingEdit(s: ChatRunState): boolean {
 }
 
 /**
- * その「いま」を、いまの作業（送る準備の途中ならこれから動かす作業）に足すところか（預かる理由がなく、口ができるのを待っている・足している途中）。
+ * その「いま」を、いまの作業（送る準備の途中ならこれから動かす作業）に足すところか（預かる理由がなく、足す関数ができるのを待っている・足している途中）。
  * 足すところでなくなったら、預かったことになる（作業の終わりに送信待ちより先に送る）
  */
 export function isTellPending(s: ChatRunState, id: string): boolean {

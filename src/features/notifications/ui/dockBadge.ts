@@ -32,7 +32,7 @@ function publishStateBadges(counts: StateCounts) {
   setStateBadges(makeStateBadges(counts, (name) => css?.getPropertyValue(name) ?? ""));
 }
 
-/** 状態の数を Dock とローカル連携へ渡す（メインの窓だけ。Dock は切ったら・全件 0 なら元のアイコン）。 */
+/** 状態の数を Dock とローカル連携へ渡す（メインのウィンドウだけ。Dock は切ったら・全件 0 なら元のアイコン）。 */
 export function useDockBadge({ enabled, projects, pending }: { enabled: boolean | undefined; projects: readonly Project[]; pending: ApprovalIndex }) {
   const chats = useChatsWithChildren();
   // 丸の色はテーマの色なので、テーマが変わったら描き直す

@@ -48,7 +48,7 @@ export function dockerFacts(lister: DockerLister, project: Project, workdir: str
   };
 }
 
-/** Docker の守りを出す口（createDocker が guard に登録する。実行のたびにプロジェクトと作業フォルダの守りを作る） */
+/** Docker の守りを出す関数（createDocker が guard に登録する。実行のたびにプロジェクトと作業フォルダの守りを作る） */
 export function dockerRuleSource(facts: (project: Project, cwd: string) => DockerGuardFacts): GuardRuleSource {
   return {
     name: "docker",

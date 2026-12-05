@@ -1,4 +1,4 @@
-// 後片付けを頼む口（テストからだけ使う）。テストの中で呼べばそのテストのあと、ファイルの上で呼べばそのファイルのテストがすべて終わったあと
+// 後片付けを頼む関数（テストからだけ使う）。テストの中で呼べばそのテストのあと、ファイルの上で呼べばそのファイルのテストがすべて終わったあと
 import { afterAll, onTestFinished, TestRunner } from "vitest";
 
 export function afterTest(fn: () => unknown): void {

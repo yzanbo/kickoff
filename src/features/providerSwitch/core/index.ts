@@ -13,7 +13,7 @@ export { providerHandoffTurnParts } from "./turn";
 export { createProviderHandoffs, createProviderHandoffStores, providerHandoffPortOf } from "./providerHandoffs";
 export { createProviderSwitchStore } from "./store";
 
-/** chat の口に登録する、切り替えの準備と確定の中身（段取りは chat の殻） */
+/** chat の登録先に入れる、切り替えの準備と確定の中身（段取りは chat の殻） */
 export function providerSwitchPort(store: SwitchStore, uploads: UploadStore): ProviderSwitchPort {
   return {
     commit: (input, requireStable) => prepareAndCommitProviderSwitch({ store, uploads, requireIdle: requireStable }, input),
@@ -24,7 +24,7 @@ export function providerSwitchPort(store: SwitchStore, uploads: UploadStore): Pr
 export interface ProviderSwitchDeps {
   chat: Pick<ChatApi, "addTurnContributor" | "provideProviderSwitch" | "store" | "runner" | "chatParam">;
   uploads: UploadStore;
-  /** 引き継ぎの店と chat の口（組み立てが chat の前に createProviderHandoffs で作ったもの） */
+  /** 引き継ぎの店と chat に渡す API（組み立てが chat の前に createProviderHandoffs で作ったもの） */
   providerHandoffs: ReturnType<typeof createProviderHandoffs>;
 }
 

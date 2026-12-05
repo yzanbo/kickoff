@@ -16,7 +16,7 @@ function Items({ items, projectId }: { items: readonly FooterItem[]; projectId: 
  * 右: AI ごとの使用状況。ターミナルの開閉は右上）。帯は項目を side・order の順に並べるだけ。
  * 出し方（表示 / 下端に寄せたときだけ表示 / 非表示。useFooterMode）は、帯の右クリックと設定の「表示」で選ぶ。下端に寄せたときだけ出すときは、
  * 画面の上に重ねて出し（縦の幅を取らない）、乗せている間・中の詳細を開いている間は出したままにする（.app-footer.auto-hide）。
- * 隠しているときは、項目の Fallback だけを描く（ポートの窓を ⌘K から開けるように）
+ * 隠しているときは、項目の Fallback だけを描く（ポートのポップオーバーを ⌘K から開けるように）
  */
 export function AppFooter({ projectId }: { projectId?: number }) {
   const settingsKeys = useCommandKeys("settings.open");

@@ -69,7 +69,7 @@ export function createDatabase(k: Kernel, deps: DatabaseDeps, env: DatabaseEnv):
   });
   return {
     name: "database",
-    // ほかの機能に出す口はない（サービスはルートと AI のツールだけが使う。テストは core/testing.ts）
+    // ほかの機能に出す API はない（サービスはルートと AI のツールだけが使う。テストは core/testing.ts）
     api: null,
     routes: [databaseRoutes({ projectParam: deps.projects.param, databases, docker: deps.docker })],
     aiTools: [dbToolGroup(databases, store), openSqlToolGroup({ store: deps.chat.store, databases, publish: (e) => k.bus.publish(e) })],

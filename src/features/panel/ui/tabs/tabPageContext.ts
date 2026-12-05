@@ -1,4 +1,4 @@
-// パネルのタブの中身から、自分のタブへの操作を使う口（TabPageFrame が中身を包んで渡す。パネルの外で描いた中身では null）
+// パネルのタブの中身から、自分のタブへの操作を使う API（TabPageFrame が中身を包んで渡す。パネルの外で描いた中身では null）
 import { createContext, useContext } from "react";
 
 export interface TabPageActions {

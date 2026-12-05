@@ -1,4 +1,4 @@
-// Dock の出し入れの殻（Electron）: アプリの窓（メインのウィンドウ・別ウィンドウ・埋め込みブラウザの開発者ツールの窓など、BrowserWindow のすべて）を数え、
+// Dock の出し入れの殻（Electron）: アプリのウィンドウ（メインのウィンドウ・別ウィンドウ・埋め込みブラウザの開発者ツールのウィンドウなど、BrowserWindow のすべて）を数え、
 // 決め方 dockPresenceRules.ts に渡す。画面の開発者ツール（openDevTools）は BrowserWindow ではないので数に入らない
 import { app, BrowserWindow } from "electron";
 import { systemClock } from "@/foundation/core/clock";
@@ -6,7 +6,7 @@ import { desktopPlatform } from "@/foundation/desktop/platform/index";
 import { reapplyDockIcon } from "./dockIcon";
 import { createDockPresence } from "./dockPresenceRules";
 
-/** 窓を数え始める（起動のときに窓を作るかを決めたあとに 1 回。窓がなければすぐ Dock から消す） */
+/** ウィンドウを数え始める（起動のときにウィンドウを作るかを決めたあとに 1 回。ウィンドウがなければすぐ Dock から消す） */
 export function watchDockPresence() {
   const dock = desktopPlatform.dock;
   if (!dock) return;

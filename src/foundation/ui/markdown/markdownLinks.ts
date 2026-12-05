@@ -4,7 +4,7 @@ import { SEE_THROUGH_CLASS } from "@shared/foundation/math/katexSettings";
 import { HTML_ID_PREFIX } from "./html/htmlAllowlist";
 
 /**
- * Markdown の外部リンク（http・https。読み直した URL）を押した（open）・右クリックした（menu。リンクのメニュー）ときの口（ここはドメインを知らない。
+ * Markdown の外部リンク（http・https。読み直した URL）を押した（open）・右クリックした（menu。リンクのメニュー）ときの API（ここはドメインを知らない。
  * 中身は App・別ウィンドウが foundation/ui/external の LinkOpenerProvider で入れる）。ないときは押しても何もしない（新しいウィンドウの要求ではメインプロセスは開かない）
  */
 export interface MarkdownLinkOpener {
@@ -18,7 +18,7 @@ export const MarkdownLinkOpenerContext = createContext<MarkdownLinkOpener | null
 const MARKDOWN_ROOT = ".markdown";
 
 /**
- * # で始まるリンク（脚注の番号・戻る印・[見出し](#…)）を押したとき: 窓を開かず（URL の hash も変えない。アプリのルーターが使う）、
+ * # で始まるリンク（脚注の番号・戻る印・[見出し](#…)）を押したとき: ウィンドウを開かず（URL の hash も変えない。アプリのルーターが使う）、
  * 押したリンクに近い Markdown の表示（返答 1 つ）の中に行き先の ID があれば、そこへスクロールする。なければ何もしない。
  * 返答が 2 つ並んでも、ID（remark-rehype の user-content-…）は返答ごとに同じなので、ほかの返答の中は探さない
  */
@@ -30,8 +30,8 @@ export function scrollToFragment(anchor: Element, id: string): void {
 }
 
 /**
- * 本文のリンクを押したとき（Markdown のリンクと GitHub の本文で同じ）。左・中クリックなら窓の既定の動き（窓の移動・新しいウィンドウ）を止め、
- * 行き先の判定（linkTargetOf）を通った外のページは開く口（確認の画面）で、# は本文の中へスクロールする。
+ * 本文のリンクを押したとき（Markdown のリンクと GitHub の本文で同じ）。左・中クリックなら既定の動き（ウィンドウの移動・新しいウィンドウ）を止め、
+ * 行き先の判定（linkTargetOf）を通った外のページは開く関数（確認の画面）で、# は本文の中へスクロールする。
  * anchor: 押したリンク（なければ何もしない）。textOf: 確認の画面に渡すリンクの文字（開くときだけ読む）
  */
 export function pressLink(e: MouseEvent, anchor: Element | null, opener: MarkdownLinkOpener | null, textOf: () => string): void {
@@ -76,7 +76,7 @@ export function linkTextOf(node: unknown): string {
   return (n.children ?? []).map(linkTextOf).join("");
 }
 
-/** DOM の節の口（Node の一部。テストでは偽の木を渡す） */
+/** DOM の節の API（Node の一部。テストでは偽の木を渡す） */
 export interface LinkDomNode {
   readonly nodeType: number;
   readonly nodeValue: string | null;

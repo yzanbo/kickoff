@@ -1,7 +1,7 @@
 import { rangeFor, releasable, type RowMetrics } from "./rowLayout";
 
 /**
- * 画素で決める窓（useRowWindow）の状態機械（純粋）。描く行・新しい側の端・開いたときの位置・移る処理のあとの静かな間を、
+ * 画素で決める仮想スクロール（useRowWindow）の状態機械（純粋）。描く行・新しい側の端・開いたときの位置・移る処理のあとの静かな間を、
  * 並び（キーと前からの和）と見えている所から決める。DOM を測る・行の要素を持つ・時計を回すのは useRowWindow
  */
 

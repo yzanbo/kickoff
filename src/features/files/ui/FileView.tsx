@@ -17,6 +17,7 @@ import { FileHeader } from "./FileHeader";
 import { usePreviewMode } from "./usePreviewMode";
 import { useFileDocument } from "./useFileDocument";
 import { filesGitImpl, useBlame, useQuickDiffBase, type FileChange, type FilesGitStatus } from "./filesGit";
+import { useCodeMenu } from "./useCodeMenu";
 
 // 編集の部品（Monaco）は大きいので、ファイルの中身を初めて開いたときに読み込む。draw.io の図の部品も図をプレビューするときだけ
 const CodeEditor = lazy(() => import("./CodeEditor"));
@@ -39,8 +40,6 @@ interface Props {
   tab?: string;
   /** 開いたら編集の部品にピントを置く（差分の「編集」から来たとき。チャット欄・一覧のピントを奪わないよう、ふだんは置かない） */
   autoFocus?: boolean;
-  /** チャットの右の欄・別ウィンドウ（右クリックは置く側のチャットに足すメニュー useCodeQuoteMenu に任せ、編集の部品のメニューを出さない） */
-  inSide?: boolean;
 }
 
 const message = (text: string) => <p className="muted small diff-message">{text}</p>;
@@ -49,9 +48,10 @@ const message = (text: string) => <p className="muted small diff-message">{text}
  * ファイルの中身。開く・保存・ほかで変わったときの読み直し・未保存の登録は文書の土台（useFileDocument → useDocument）で、ここはどれを描くかだけ。
  * 開いたらすぐ書ける編集の部品（CodeEditor。⌘S・保存ボタン）、行番号の横に Git との違いの帯。ほかで変わったのに書きかけがあれば conflict の帯で選ばせる。
  * 途中までのファイルは読むだけの表、画像はプレビュー、SVG・draw.io の図・Markdown・HTML はプレビューとコードを切り替える（usePreviewMode）。
- * 差分から編集するとき（diffBase）は、VS Code と同じく差分を見ながら編集する（左に元の中身、右に編集する中身）
+ * 差分から編集するとき（diffBase）は、VS Code と同じく差分を見ながら編集する（左に元の中身、右に編集する中身）。
+ * 中身の右クリックは、編集の部品でも Kickoff のメニュー（useCodeMenu）
  */
-export function FileView({ projectId, repoPath, path, line, git, diffBase, onSaved, tab, autoFocus = false, inSide = false }: Props) {
+export function FileView({ projectId, repoPath, path, line, git, diffBase, onSaved, tab, autoFocus = false }: Props) {
   const target = useWorkplace(projectId); // 作業場所（ワークツリー）を見ていれば、そのフォルダのファイル
   const { key, doc, file, base, readOnly, loadError, state, revision, change, reload } = useFileDocument({ target, path, line, git, onSaved, tab });
   // カーソルと選んでいる範囲（利用者が見ているものの知らせが読む。AI の get_user_view）
@@ -74,9 +74,10 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
   const diffTitle = `左は${diffOf?.staged ? "コミット（HEAD）の中身" : "ステージした中身（なければコミットの中身）"}。右を編集すると、差分がその場で変わります`;
   // プレビューに出す中身（書きかけがあればそれ。読むだけの表なら読み込んだ途中までの中身。まだ読んでいなければ null）
   const previewSource = base ? (doc.dirty && preview.draft !== null ? preview.draft : base.content) : readOnly ? (file?.content ?? null) : null;
+  const codeMenu = useCodeMenu({ projectId, dir: target.worktree ?? (repoPath || undefined) });
 
   return (
-    <div className="diff-view">
+    <div className="diff-view" onContextMenu={codeMenu.onContextMenu}>
       <FileHeader
         path={path}
         absolutePath={`${target.worktree ?? repoPath}/${path}`}
@@ -131,7 +132,6 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
                   goToDiffRef={goToDiff}
                   quickDiffBase={quickDiffBase}
                   blame={blame}
-                  nativeContextMenu={!inSide}
                   autoFocus={autoFocus}
                 />
               </Suspense>
@@ -150,6 +150,7 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
           </div>
         )}
       </div>
+      {codeMenu.element}
     </div>
   );
 }

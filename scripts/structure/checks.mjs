@@ -50,7 +50,7 @@ export function ancestors(file) {
   return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
 }
 
-/** 公開の口: dirs に合うフォルダの中のファイルを、そのフォルダの外から読むとき、行き先が entry か（テストからは testEntry も） */
+/** 公開の API: dirs に合うフォルダの中のファイルを、そのフォルダの外から読むとき、行き先が entry か（テストからは testEntry も） */
 export function checkPublicApi(graph, config) {
   const out = [];
   for (const rule of config.publicApi ?? []) {

@@ -33,7 +33,7 @@ type ClaudeFilesystem = NonNullable<NonNullable<Options["sandbox"]>["filesystem"
  * 砂場のファイルの決まり。Claude Code は読めるフォルダ（additionalDirectories）も書けるようにするので、添付・参照資料は書かせない側に入れる。
  * AI に見せないノートと Kickoff の保存先は読みも止め（砂場の中の Bash の cat・grep -r など。砂場の外で流すコマンドには効かない）、
  * 保存先の中の例外は allowRead で読めるように戻す（allowRead は denyRead より強いので、見せないノートを中に持つ例外は guard の storeGuardOf が外している）。
- * 書きは allowWrite の中だけで、denyWrite の中を書けるように戻す口がないので、保存先を丸ごと書かせない側に入れるのは中に書ける例外（ゴミ箱など）がないときだけ。
+ * 書きは allowWrite の中だけで、denyWrite の中を書けるように戻す設定がないので、保存先を丸ごと書かせない側に入れるのは中に書ける例外（ゴミ箱など）がないときだけ。
  * 例外があるときは、書ける場所が保存先を含むとき（ホームフォルダをプロジェクトにした・保存先が一時フォルダの中など）に guard が作る書かせない項目（unwritable）を入れる
  * （ふだんの保存先は書ける場所の外にあり、例外のほかはもともと書けない）
  */

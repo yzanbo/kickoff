@@ -1,4 +1,4 @@
-// チャットの店の、chat 自身の取り出し口（部品は記録の配列を props で受けず、要るものをここか持ち主の取り出し口で読む）
+// チャットの店の、chat 自身のセレクター（部品は記録の配列を props で受けず、要るものをここか持ち主のセレクターで読む）
 import { memoLast } from "./chatSelector";
 import { defineChatSelector } from "./useChatStore";
 

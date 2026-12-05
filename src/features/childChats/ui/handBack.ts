@@ -11,7 +11,7 @@ import { handBackToParent } from "./askChild";
 
 /**
  * 渡し方ごとの説明（同じ渡し方の言い方をそろえるので 1 か所に置く）。reply: ▾ のメニューの、最後の答えを渡すときの一言 /
- * summary: ▾ のメニューの、まとめを頼むときの一言 / summaryNote: まとめを頼む窓の説明（どちらも書けたら自動で渡す）
+ * summary: ▾ のメニューの、まとめを頼むときの一言 / summaryNote: まとめを頼むダイアログの説明（どちらも書けたら自動で渡す）
  */
 export const HAND_BACK_VIA_TEXTS: Record<HandoffVia, { reply: string; summary: string; summaryNote: string }> = {
   composer: {
@@ -35,7 +35,7 @@ export const HAND_BACK_VIA_TEXTS: Record<HandoffVia, { reply: string; summary: s
  * 子チャットに、親への依頼文（まとめ）を書いてもらい、書けたら via の渡し方で親チャットに渡す（頼み方の文 handoffRequestPrompt を送る。
  * 記録の発言には頼みの印 handoff_request と、書けたら渡す印 handoff_auto を付け、流れでは 1 行にたたむ。渡すのはコアの watchAutoHandBack。
  * 入力欄に入れるときだけ、画面の putAutoHandBack が受けて入れる）。送る前に、書き方の追加の指示を聞く（空のままでも頼める。やめたら送らない）。
- * 作業していなければすぐ送り、作業中なら止めずにいまのやり取りに伝える（チャット欄の「いま」と同じ送る口の when: now）
+ * 作業していなければすぐ送り、作業中なら止めずにいまのやり取りに伝える（チャット欄の「いま」と同じ送るルートの when: now）
  */
 export async function requestHandoff(chat: Pick<Chat, "id" | "title">, via: HandoffVia) {
   const extra = await prompt({

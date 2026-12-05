@@ -1,5 +1,5 @@
 // メニューバーの項目の部品（メイン）: コアから届いた材料（notifications.menubar）で補助コマンドへの指示を作って送り、メニューで選ばれたことを行う。
-// 何を出すかは menubarCommand.ts、描くのは補助コマンド（native/kickoff-menubar）、起動と話す口は foundation/desktop/app/statusTray.ts
+// 何を出すかは menubarCommand.ts、描くのは補助コマンド（native/kickoff-menubar）、起動と話す関数は foundation/desktop/app/statusTray.ts
 import { app } from "electron";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { MenubarOpenTarget } from "@shared/notifications/ipc";
@@ -35,7 +35,7 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
 
   const render = () => tray?.show(menubarCommand({ snapshot, update, dev: !app.isPackaged }));
 
-  // メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。前に出すのは窓を出す showMainWindow
+  // メニューは補助コマンド（別のアプリ）のものなので、選んでも Kickoff は前に来ない。前に出すのはウィンドウを出す showMainWindow
   const run = (action: MenubarAction) => {
     switch (action.kind) {
       case "openChat":
@@ -43,7 +43,7 @@ export function createMenubarDesktop(deps: MenubarDesktopDeps) {
       case "board":
       case "newChat":
       case "settings":
-        // 画面に開かせるもの（窓がなければ作り、読み込んだ画面が引く）。選べることと行き先は同じ形
+        // 画面に開かせるもの（ウィンドウがなければ作り、読み込んだ画面が引く）。選べることと行き先は同じ形
         return openRequest.request(action);
       case "open":
         return void showMainWindow();

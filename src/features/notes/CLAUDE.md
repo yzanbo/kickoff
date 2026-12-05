@@ -1,6 +1,6 @@
 # ノート（`features/notes`）
 
-ツールパネルの「ノート」・チャットからノートを作る・開く・足す口・共通のノート（`core/CLAUDE.md`）。ノートはプロジェクトの外のフォルダのファイル（種類は拡張子。編集 `noteKindOf`・表示 `noteFileKindOf`。DB に入れない）。
+ツールパネルの「ノート」・チャットからノートを作る・開く・足す・共通のノート（`core/CLAUDE.md`）。ノートはプロジェクトの外のフォルダのファイル（種類は拡張子。編集 `noteKindOf`・表示 `noteFileKindOf`。DB に入れない）。
 
 ## 地図
 
@@ -22,12 +22,12 @@
 - ノートのフォルダ（共通のも）は、どのチャットでも書ける場所に足し、システムプロンプトで伝える（`turnParts.ts`・`tools.ts`）。AI に渡すパスは区切りが分かる形に。AI に見せないノートは `hiddenDirs` に出し（プロンプトに書かない。Claude の砂場の設定は場所を AI に見せる）、ツールも断る。
 - 共通のチャットはプロジェクトのノートを `write_project_note`・`move_note` の `project` で書く（承認）。
 - 既存のノートへの追記・AI で組み込むは Markdown だけ（HTML の最後はページの外。コアも 400）。
-- ノートを足すときは付けたときの写し（`note/snapshot`。`taken_at`。文字だけ）。足す口は `appendToDraft`（別ウィンドウはメインに頼む）。
+- ノートを足すときは付けたときの写し（`note/snapshot`。`taken_at`。文字だけ）。足すのは `appendToDraft`（別ウィンドウはメインに頼む）。
 
 ## 落とし穴
 
 - 行へ移る `?line=`（`noteReveal.ts`）は開く前に `requestNoteReveal` で頼み、編集の部品ができたとき（`onReady`）に受け取る。古い頼みは捨てる。
 - 動かす・ゴミ箱に入れると `onMoved`・`onMovedAcross`（欄の間）・`onTrashed` で知らせ、ノートのチャット（`noteChats`）・DB の手順ノート・外の画像の許可を付け替える（AI の kickoff-trash でも同じ）。画面は SSE の `notes` の `moved`・`trashed` で付け替える。
-- 外の変更の知らせは重なって届くので、画面は指紋で読み直しを省く。保存は開いたときの指紋と比べ、念のため窓に戻っても確かめる（`checkFresh`）。
+- 外の変更の知らせは重なって届くので、画面は指紋で読み直しを省く。保存は開いたときの指紋と比べ、ウィンドウに戻ったときも確かめる（`checkFresh`）。
 - ノートのチャットの欄とノートの下の入力欄は同じ下書き（`chatComposerDraft`）。欄は閉じても描いたまま置く。
 - テスト: `core/routes.test.ts`（`noteFake`）。

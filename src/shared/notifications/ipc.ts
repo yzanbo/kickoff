@@ -15,7 +15,7 @@ export const MENUBAR_IPC = {
   menubar: {
     /**
      * メニューで選んだ、まだ開いていない画面を受け取る（受け取ったら消える。なければ null）。
-     * 窓を作り直したばかりで画面が知らせを受けられないときも落とさないよう、画面は読み込んだときと onOpenRequested のたびに引く
+     * ウィンドウを作り直したばかりで画面が知らせを受けられないときも落とさないよう、画面は読み込んだときと onOpenRequested のたびに引く
      */
     takeOpenRequest: invoke<[], MenubarOpenTarget | null>(),
     /** メニューで画面を開くものが選ばれた（takeOpenRequest で中身を引く） */

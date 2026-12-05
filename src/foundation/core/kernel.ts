@@ -1,4 +1,4 @@
-// コアの土台の束（Kernel）。機能はこれと下の機能の口を受けて作る（組み立ては @/app/core/startCore.ts）。
+// コアの土台の束（Kernel）。機能はこれと下の機能の API を受けて作る（組み立ては @/app/core/startCore.ts）。
 // 開くのは createKernel（保存先 → Bus → 子プロセスの知らせ → DB）、閉じるのは closeKernel（HTTP を止めたあと）
 import fs from "node:fs";
 import path from "node:path";
@@ -48,7 +48,7 @@ export interface Kernel {
   readonly bus: Bus;
   readonly db: DatabaseSync;
   readonly exec: Exec;
-  /** 機能に依らない OS の口（機能だけが使う値は組み立てが機能へ渡す） */
+  /** 機能に依らない OS の API（機能だけが使う値は組み立てが機能へ渡す） */
   readonly platform: HostPlatform;
   readonly paths: CorePaths;
   /** アプリ全体の設定（既定 ＋ 保存した値。知らないキーは返さない） */
@@ -56,7 +56,7 @@ export interface Kernel {
   /** 秘密の値（API キー・DB のパスワードなど。名前の形は使う機能が決める。設定・SSE・API の応答には出さない） */
   readonly secrets: SecretStore<string>;
   readonly log: Log;
-  /** 作業場所の登録先（上の機能が登録する口。workplace/kit.ts） */
+  /** 作業場所の登録先（上の機能が関数を登録する。workplace/kit.ts） */
   readonly workplace: WorkplaceKit;
 }
 

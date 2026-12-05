@@ -1,4 +1,4 @@
-// 計画で進められる作業の取り出し口
+// 計画で進められる作業を記録から取り出すセレクター
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { defineChatSelector, memoLast } from "@/features/chat/ui";
 import { planReadyOf, type PlanReady } from "./planReady";

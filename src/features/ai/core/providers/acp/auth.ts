@@ -72,7 +72,7 @@ export type AcpLoginProbe = { loggedIn: true; plan: string | null } | { loggedIn
 
 /**
  * ログインしているかをエージェントに聞く: 一時フォルダで会話を開き（session/new）、ログインが要る（auth_required）と断られたらログインしていない。
- * 開けたら閉じる（agy に消す口はないので、空の会話の記録が agy の置き場に残る。聞き直しを減らすのは acp/loginState.ts）
+ * 開けたら閉じる（agy に消すメソッドはないので、空の会話の記録が agy の置き場に残る。聞き直しを減らすのは acp/loginState.ts）
  */
 export async function probeAcpLogin(deps: AcpAuthDeps): Promise<AcpLoginProbe> {
   const { rpc, init } = await openForLogin(deps);

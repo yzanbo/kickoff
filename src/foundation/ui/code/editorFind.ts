@@ -1,7 +1,7 @@
 import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 
-// ⌘F で、ページの中のエディタ（ファイルの Monaco・ノートと SQL の CodeMirror）の検索を開く口。
+// ⌘F で、ページの中のエディタ（ファイルの Monaco・ノートと SQL の CodeMirror）の検索を開く関数。
 // Monaco は部品の外から検索を開く手立てがないので、MonacoFindBar がエディタの入れ物（.code-editor）に開き方を置く
 
 const finders = new WeakMap<Element, () => void>();

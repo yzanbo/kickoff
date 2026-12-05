@@ -21,7 +21,7 @@ export interface PlaceCaps {
   canWindow: boolean;
 }
 
-/** いまの画面で置ける場所（右の欄はサブエージェントの口が右の欄を持つときだけ） */
+/** いまの画面で置ける場所（右の欄はサブエージェントを開く API が右の欄を持つときだけ） */
 export function usePlaceCaps(): PlaceCaps {
   return { canSide: useOptionalSubagentNav()?.canOpenSide ?? false, canWindow: canPopout() };
 }

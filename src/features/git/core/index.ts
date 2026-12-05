@@ -20,7 +20,7 @@ export { dropTrashRefs, saveBranchRef, trashRef } from "./trashRefs";
 /** 自動のフェッチの間を空ける時間（前の自動のフェッチからこれだけ経っていなければ飛ばす） */
 const AUTO_FETCH_MIN_MS = 60_000;
 
-/** ほかの機能が使う Git の口（dir は作業場所のフォルダ） */
+/** ほかの機能が使う Git の API（dir は作業場所のフォルダ） */
 export interface GitApi {
   status(dir: string): Promise<GitStatus>;
   /** プッシュする（branch を省けばいまのブランチ。追いかけていなければ origin に同じ名前で公開する） */
@@ -31,7 +31,7 @@ export interface GitApi {
   withRepoLock<T>(dir: string, kind: RepoLockKind, run: () => Promise<T>): Promise<T>;
 }
 
-/** 作業場所の Git（状態・変更・コミット・履歴・ブランチの受け口。ブランチの PR は github の prRoutes.ts） */
+/** 作業場所の Git（状態・変更・コミット・履歴・ブランチのルート。ブランチの PR は github の prRoutes.ts） */
 export function createGit(k: Kernel, deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "store">; trash: TrashApi }): CoreFeature<GitApi> {
   const lock = createRepoLock(k.clock, { autoFetchMinMs: AUTO_FETCH_MIN_MS });
   // 鍵は共通の .git（Git でなければ、そのフォルダ）

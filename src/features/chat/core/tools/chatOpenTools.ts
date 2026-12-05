@@ -8,7 +8,7 @@ import { chatOpenTools } from "./open";
 /** kickoff_chat の 1 つの組 */
 const openGroup = (order: number, instructions: readonly string[], open: (chatId: number) => AiToolDef[]): AiToolGroup => ({ server: "kickoff_chat", order, instructions, open: ({ chatId }) => open(chatId) });
 
-/** 画面に頼むツールのうち chat の組（聞かずに頼む。画面に頼む口（バス）がなければ出さない） */
+/** 画面に頼むツールのうち chat の組（聞かずに頼む。画面に頼むバスがなければ出さない） */
 export function chatOpenToolGroups(d: { store: Pick<ChatStoreDeps, "chats" | "projects">; publish: ((event: BusEvent) => void) | null }): AiToolGroup[] {
   const { publish } = d;
   if (!publish) return [];

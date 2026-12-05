@@ -31,7 +31,7 @@ test("ファイルの控え: どの AI の作業も始めと終わりに控え�
   assert.equal(off.fileSnapshots, null);
 });
 
-/** 控えを取る準備と、AI の作業の途中でファイルを変える口（始めの控えを取り終えてから変え、終わりの控えまで待つ） */
+/** 控えを取る準備と、AI の作業の途中でファイルを変える関数（始めの控えを取り終えてから変え、終わりの控えまで待つ） */
 function withSnapshots() {
   const ctx = setup({ features: ["chat", "childChats"], chat: { fileSnapshots: true } });
   const dir = ctx.project.repo_path;

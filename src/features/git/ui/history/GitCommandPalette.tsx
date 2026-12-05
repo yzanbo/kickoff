@@ -6,7 +6,7 @@ import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { Popover } from "@/foundation/ui/kit/Popover";
 import type { HistoryOps } from "./useHistoryOps";
 
-/** 窓に並べる操作 1 つ（blocked があれば押せず、理由を添える） */
+/** ポップオーバーに並べる操作 1 つ（blocked があれば押せず、理由を添える） */
 interface GitCommand {
   id: string;
   label: string;
@@ -63,8 +63,8 @@ function gitCommands(ops: HistoryOps): GitCommand[] {
 }
 
 /**
- * Git の操作の窓（履歴の上の帯の「操作」）。名前の一部を打って絞り込み、↑↓ で選んで Enter（押しても）で実行する。
- * 選ぶと窓を閉じてから実行する（確かめのダイアログが窓の上に重ならないように）
+ * Git の操作のポップオーバー（履歴の上の帯の「操作」）。名前の一部を打って絞り込み、↑↓ で選んで Enter（押しても）で実行する。
+ * 選ぶとポップオーバーを閉じてから実行する（確かめのダイアログがポップオーバーの上に重ならないように）
  */
 export function GitCommandPalette({ anchor, ops, onClose }: { anchor: RefObject<HTMLElement | null>; ops: HistoryOps; onClose: () => void }) {
   const [query, setQuery] = useState("");

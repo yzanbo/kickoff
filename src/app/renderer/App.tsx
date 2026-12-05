@@ -13,7 +13,6 @@ import { AppFooter } from "@/app/renderer/shell/footer/AppFooter";
 import { BottomPanel } from "@/features/terminal/ui/bottom/BottomPanel";
 import { useBottomPanel } from "@/features/terminal/ui/bottom/useBottomPanel";
 import { terminalTargets } from "@/features/terminal/ui/bottom/terminalTargets";
-import { useProjectHeaderMode } from "@/features/projects/ui/page/headerMode";
 import { ToolPanel } from "@/features/projects/ui/toolPanel/ToolPanel";
 import { useToolPanel } from "@/features/projects/ui/toolPanel/useToolPanel";
 import { ToolBar } from "@/features/projects/ui/toolPanel/ToolBar";
@@ -64,8 +63,7 @@ export function App() {
     if (bottomPanel.open && bottomPanel.maximized) bottomPanel.toggleMaximized();
   });
   useCommandHandler(historySteps, navigation.step);
-  // プロジェクトの画面（チャット・新しいチャットもその中に出す）では、右上のレイアウトの開閉を見出しの行の出し方に合わせる
-  const [projectHeaderMode] = useProjectHeaderMode();
+  // チャット・新しいチャットもプロジェクトの画面の中に出す
   const showsProjectPage = route.name === "project" || route.name === "chat" || route.name === "newChat";
 
   return (
@@ -73,8 +71,8 @@ export function App() {
       <AppShell window="main" projectId={projectId}>
       <div {...sidebar.layout}>
         {/*
-          見出しの行を窓の上の帯に移す: パネルを最大表示したとき（元の画面が隠れる）と、ツールバーを上か左に置いたとき（上は見出しの行の下に置くため、
-          左は右に置いたときと同じく窓の左から見出しを始めるため。閉じていても移し、開閉で見出しを動かさない）
+          見出しの行をウィンドウの上の帯に移す: パネルを最大表示したとき（元の画面が隠れる）と、ツールバーを上か左に置いたとき（上は見出しの行の下に置くため、
+          左は右に置いたときと同じくウィンドウの左から見出しを始めるため。閉じていても移し、開閉で見出しを動かさない）
         */}
         <MaximizedHeader
           active={
@@ -100,7 +98,7 @@ export function App() {
             "main-column",
             bottomPanel.open && bottomPanel.maximized && "bottom-maximized",
             toolPanelMaximized && "tool-panel-maximized",
-            // 画面の左上が窓の左上のボタンの下にある（サイドバーを閉じていて、左にツールバーを置いていない）: 見出しをボタンの右から始める
+            // 画面の左上がウィンドウの左上のボタンの下にある（サイドバーを閉じていて、左にツールバーを置いていない）: 見出しをボタンの右から始める
             !sidebar.open && toolPanelSide !== "left" && "under-window-buttons",
           )}
           data-tool-panel={toolPanelSide}
@@ -135,7 +133,6 @@ export function App() {
           sidebar={{ open: sidebar.open, onToggle: sidebar.toggle }}
           bottom={bottomPanel.available ? { open: bottomPanel.open, onToggle: bottomPanel.toggle } : undefined}
           toolPanel={toolPanelSide ? { open: toolPanel.open, inWindow: toolPanel.inWindow, shown: toolPanelSide, onToggle: toolPanel.toggle } : undefined}
-          reveal={showsProjectPage ? projectHeaderMode : "show"}
         />
         <AppHosts window="main" from={BEFORE_TOGGLES} />
         </MaximizedHeader>

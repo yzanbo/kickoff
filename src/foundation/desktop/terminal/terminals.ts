@@ -11,7 +11,7 @@ import { createRendererLifetimeWatcher } from "@/foundation/desktop/app/renderer
 
 let closeOwned: (owner: string) => void = () => {};
 
-/** 持ち主のシェルを止める口を渡す（index.ts がコアを起動したあと） */
+/** 持ち主のシェルを止める関数を渡す（index.ts がコアを起動したあと） */
 export function setTerminalCloser(fn: (owner: string) => void) {
   closeOwned = fn;
 }

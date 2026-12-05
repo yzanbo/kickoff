@@ -41,7 +41,7 @@ export function transcriptEvents(events: readonly ChatEvent[], range: Transcript
   return inRange.slice(cleared + 1);
 }
 
-/** チャットの記録を古い順に読む口（写して引き継いだ元のチャットの記録をさかのぼるため） */
+/** チャットの記録を古い順に読む関数（写して引き継いだ元のチャットの記録をさかのぼるため） */
 export type EventsOf = (chatId: number) => readonly ChatEvent[];
 
 /**

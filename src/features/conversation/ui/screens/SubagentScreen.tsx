@@ -22,7 +22,7 @@ import { BackgroundCallsContext } from "@/features/conversation/ui/background/ba
 import { PopOutTabButton } from "@/features/panel/ui";
 
 /**
- * 別ウィンドウのサブエージェントの画面の口: メインの会話・右の欄が要る操作はこのウィンドウにないので、ほかのサブエージェントの画面は別ウィンドウで開き、
+ * 別ウィンドウのサブエージェントの画面の API: メインの会話・右の欄が要る操作はこのウィンドウにないので、ほかのサブエージェントの画面は別ウィンドウで開き、
  * 会話のその場所へ移る・動きで強調するは、メインのウィンドウに知らせる（チャット欄に足すのは appendToDraft がメインに頼む）（カードの開閉・「伝える」の欄はこのウィンドウの中で）
  */
 export function windowSubagentNav(chatId: number): { subagents: SubagentNav; activity: ActivityNav } {
@@ -44,7 +44,7 @@ export function windowSubagentNav(chatId: number): { subagents: SubagentNav; act
  * 入力欄から送ると、Kickoff から直接は送れないので、メインエージェントに SendMessage でそのまま渡してもらう（カードの「伝える」と同じ）
  */
 export function SubagentScreen({ chatId, agentKey }: { chatId: number; agentKey: string }) {
-  // 記録から作るもの（サブエージェント・図・裏で動かしている呼び出し）は、チャットの店の取り出し口を直接読む（会話の欄が隠れて止まっていても、
+  // 記録から作るもの（サブエージェント・図・裏で動かしている呼び出し）は、チャットの店のセレクターを直接読む（会話の欄が隠れて止まっていても、
   // この画面は動く。会話の欄と同じ世代なら同じ値）。中の部品にはこの画面が配る
   const view = useChatSubagentsView(chatId);
   const visuals = chatVisuals.useFor(chatId);
@@ -72,7 +72,7 @@ export function SubagentScreen({ chatId, agentKey }: { chatId: number; agentKey:
   );
 }
 
-/** 画面の見出しが使う口（右の欄はチャットの画面の口、別ウィンドウはメインのウィンドウに頼む口） */
+/** 画面の見出しが使う API（右の欄はチャットの画面の API、別ウィンドウはメインのウィンドウに頼む API） */
 interface ScreenNav {
   subagents: SubagentNav;
   activity: ActivityNav;

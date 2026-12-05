@@ -1,4 +1,4 @@
-// ノートとノートのチャットの行き来（notes が呼ぶ口。chat はノートのフォルダを知らないので、場所は notes が渡す）
+// ノートとノートのチャットの行き来（notes が呼ぶ関数。chat はノートのフォルダを知らないので、場所は notes が渡す）
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { ChatStoreDeps } from "./stores";

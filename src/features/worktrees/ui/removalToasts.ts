@@ -1,4 +1,4 @@
-// ワークツリーを消している間の 1 つのトースト（窓ごと）。画面から消し始めたら「消しています…」を出し、すぐの段の応答と後片付けの知らせ（SSE worktree_cleanup）で
+// ワークツリーを消している間の 1 つのトースト（ウィンドウごと）。画面から消し始めたら「消しています…」を出し、すぐの段の応答と後片付けの知らせ（SSE worktree_cleanup）で
 // 同じトーストの文を替えていく。応答と知らせは別の道で届くので、どちらが先でもよいように、消しているワークツリー（プロジェクトとフォルダ）ごとに覚える
 // （重ねて消す頼みはコアが 409 で断るので、同じフォルダの消し方は同時に 1 つだけ）
 import type { WorktreeCleanupEvent, WorktreeCleanupJob } from "@shared/worktrees/cleanup";
@@ -64,7 +64,7 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
         },
       };
     },
-    /** 後片付けの知らせ（この窓に出すものだけ渡す。トーストがなければ作る = 頼んだ窓を閉じていた・AI の後始末・読み込み直した） */
+    /** 後片付けの知らせ（このウィンドウに出すものだけ渡す。トーストがなければ作る = 頼んだウィンドウを閉じていた・AI の後始末・読み込み直した） */
     receive(e: WorktreeCleanupEvent) {
       const key = keyOf(e.project_id, e.path);
       const entry = entries.get(key);
@@ -80,7 +80,7 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
       entries.delete(key);
       if (view.kind === "done") {
         if (entry) entry.toast.done(view.text);
-        // この窓で始めた消去は、応答で「消しました」を出し終えている
+        // このウィンドウで始めた消去は、応答で「消しました」を出し終えている
         else if (e.state === "removed" && answered.delete(key)) return;
         else deps.notify(view.text);
         return;
@@ -107,7 +107,7 @@ export function createRemovalToasts(deps: RemovalToastDeps) {
   };
 }
 
-/** この窓のトースト */
+/** このウィンドウのトースト */
 export const removalToasts = createRemovalToasts({
   progress: (message) => showProgressToast(message),
   notify: (message) => showToast(message),

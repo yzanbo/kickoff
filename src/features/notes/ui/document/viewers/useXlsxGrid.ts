@@ -12,7 +12,7 @@ interface Editing extends XlsxPos {
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
 /**
- * Excel の表のカーソルとセルの書き換えの様子と、キーの受け口。カーソルは表（grid）にピントを置いたまま動かし（矢印・Tab）、
+ * Excel の表のカーソルとセルの書き換えの様子と、キーを受ける関数。カーソルは表（grid）にピントを置いたまま動かし（矢印・Tab）、
  * Enter・F2・ダブルクリックで書き始める（式のセルと、書けない表では書かない）。書いている欄は Enter・Tab・外へ出ると書き戻し、Esc でやめる
  * （変換中の Enter・Esc は使わない。⌥Enter・⇧Enter はセルの中の改行）。Delete・Backspace はセルを空にする。⌘S は書き戻してから保存
  */
@@ -59,7 +59,7 @@ export function useXlsxGrid({
   const move = (dr: number, dc: number) => setCursorAt(xlsxMove(view, cursor, dr, dc));
 
   const onGridKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // 書いている欄の中のキーは欄の受け口が受ける
+    // 書いている欄の中のキーは欄のキーの処理が受ける
     if (e.target !== e.currentTarget || isComposing(e)) return;
     const arrow = ARROWS[e.key];
     if (isSaveKey(e)) onSave();

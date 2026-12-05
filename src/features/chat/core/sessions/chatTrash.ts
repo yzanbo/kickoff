@@ -29,7 +29,7 @@ export interface ChatTrashDeps {
 export interface ChatPurgeDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">;
   providers: Record<ProviderId, AgentProvider>;
-  /** 添付の口（どこからも使われなくなった添付を消す） */
+  /** 添付の API（どこからも使われなくなった添付を消す） */
   attachments: Pick<ChatAttachments, "discard">;
   /** 上の機能の後片付け（AI の SQL の結果を書き出した CSV・チャット欄の外の画像の覚え。chat の onChatsPurged に登録したもの） */
   onPurged?: (chatIds: number[]) => Promise<void>;

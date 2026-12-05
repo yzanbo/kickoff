@@ -46,7 +46,7 @@ export function findTextNodes(root: HTMLElement, { skip, blank = false }: { skip
   return nodes;
 }
 
-/** 文書の窓（印を付ける先）。iframe の窓の CSS・Highlight は、その窓のもの */
+/** 文書のウィンドウ（印を付ける先）。iframe のウィンドウの CSS・Highlight は、そのウィンドウのもの */
 type MarkWindow = Window & { CSS?: typeof CSS; Highlight?: typeof Highlight };
 const windowOf = (node: Node) => (node.ownerDocument?.defaultView ?? null) as MarkWindow | null;
 
@@ -71,11 +71,11 @@ function ensureFrameStyle(doc: Document, { all, current }: MarkNames) {
   (doc.head ?? doc.documentElement).append(style);
 }
 
-/** 文書ごとの印を付け外しする。付けた窓を覚えておき、clear でまとめて外す。names は印の名前（既定は pane-find・pane-find-current） */
+/** 文書ごとの印を付け外しする。付けたウィンドウを覚えておき、clear でまとめて外す。names は印の名前（既定は pane-find・pane-find-current） */
 export function createFindMarks({ names = { all: ALL, current: CURRENT } }: { names?: MarkNames } = {}) {
   const touched = new Set<MarkWindow>();
 
-  /** ranges を窓ごとに分けて name の印にする（ほかの窓の同じ印は外す） */
+  /** ranges をウィンドウごとに分けて name の印にする（ほかのウィンドウの同じ印は外す） */
   const set = (name: string, ranges: Range[]) => {
     const byWindow = new Map<MarkWindow, Range[]>();
     for (const range of ranges) {
@@ -87,7 +87,7 @@ export function createFindMarks({ names = { all: ALL, current: CURRENT } }: { na
     }
     for (const win of touched) if (!byWindow.has(win)) win.CSS?.highlights?.delete(name);
     for (const [win, list] of byWindow) {
-      // Highlight はその窓のもので作る（iframe の CSS.highlights はほかの窓の Highlight を受け取らない）
+      // Highlight はそのウィンドウのもので作る（iframe の CSS.highlights はほかのウィンドウの Highlight を受け取らない）
       const HighlightOf = win.Highlight;
       if (!HighlightOf || !win.CSS?.highlights) continue;
       ensureFrameStyle(win.document, names);
@@ -101,7 +101,7 @@ export function createFindMarks({ names = { all: ALL, current: CURRENT } }: { na
     all: (ranges: Range[]) => set(names.all, ranges),
     /** いまの位置の印（なければ外す） */
     current: (range: Range | undefined) => set(names.current, range ? [range] : []),
-    /** すべての窓の印を外す */
+    /** すべてのウィンドウの印を外す */
     clear: () => {
       for (const win of touched) {
         win.CSS?.highlights?.delete(names.all);

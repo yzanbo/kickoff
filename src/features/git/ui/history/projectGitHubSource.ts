@@ -1,4 +1,4 @@
-// プロジェクトの連携先（GitHub のリポジトリ）を読む口（拡張点 projectGitHubSources。ルートの持ち主の github が 1 つだけ登録する）。
+// プロジェクトの連携先（GitHub のリポジトリ）を読む関数（拡張点 projectGitHubSources。ルートの持ち主の github が 1 つだけ登録する）。
 // 履歴のコミットの「GitHub で開く」が読む
 import type { ProjectGitHub } from "@shared/git/types";
 import { GITHUB_DEFAULT_HOST, githubWebOrigin } from "@shared/foundation/codeHost";

@@ -1,6 +1,6 @@
 // このウィンドウで利用者が見ているものをコアに知らせる（AI の get_user_view）:
 // 見ているものが変わったら（欄のタブ・画面・選んでいる範囲・押したもの。少しまとめて）と、見ている間は USER_VIEW_REPORT_MS ごとに知らせ直し、
-// 窓を閉じる・読み込み直すときは「閉じた」を知らせる。送る指示にも、送った時点の様子を添える（chat の setSendExtras）
+// ウィンドウを閉じる・読み込み直すときは「閉じた」を知らせる。送る指示にも、送った時点の様子を添える（chat の setSendExtras）
 import { useEffect } from "react";
 import { USER_VIEW_REPORT_MS, type UserView } from "@shared/userView/types";
 import { reportUserViewClosed, userViewApi } from "./api";
@@ -25,7 +25,7 @@ export function useUserViewReport(collect: () => UserView, chatIds: (view: UserV
   const latest = useLatest({ collect, chatIds });
   // 送る指示に添える様子
   useEffect(() => setSendExtras(() => ({ user_view: latest.current.collect() })), []);
-  // 窓を閉じた・読み込み直したら、このウィンドウを忘れてもらう（ページが消えても届くよう keepalive）
+  // ウィンドウを閉じた・読み込み直したら、このウィンドウを忘れてもらう（ページが消えても届くよう keepalive）
   useWindowEvent("pagehide", () => reportUserViewClosed(WINDOW_ID));
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,7 +41,7 @@ export function useUserViewReport(collect: () => UserView, chatIds: (view: UserV
     schedule();
     const offPanels = subscribePanels(schedule);
     const offOpen = onServerOpen(send);
-    // 選んでいる範囲（エディタ・ノート）・押したもの（GitHub の issue・DB のタブなど、設定に覚えるもの）・窓の前後が変わったら
+    // 選んでいる範囲（エディタ・ノート）・押したもの（GitHub の issue・DB のタブなど、設定に覚えるもの）・ウィンドウの前後が変わったら
     const events = ["selectionchange", "pointerup", "keyup"] as const;
     for (const name of events) document.addEventListener(name, schedule, true);
     window.addEventListener("focus", schedule);

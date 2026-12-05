@@ -3,7 +3,7 @@ import { setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ContentBlock, StopReason } from "./protocol";
 import type { UpdateState } from "./updates";
 
-/** 手で頼んだ圧縮で頼むコマンドの名前（ACP には圧縮の口がないので、エージェントの / のコマンドとして文で頼む） */
+/** 手で頼んだ圧縮で頼むコマンドの名前（ACP には圧縮のメソッドがないので、エージェントの / のコマンドとして文で頼む） */
 const COMPACT_COMMAND = "compact";
 
 /**

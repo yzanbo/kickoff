@@ -11,7 +11,7 @@ import { openFileToolGroup } from "./tools";
 
 export { chatWorkplace, openFileToolGroup, workPathIn } from "./tools";
 
-/** ほかの機能が使うファイルの口（dir は作業場所のフォルダ、path はその中の相対パス） */
+/** ほかの機能が使うファイルの API（dir は作業場所のフォルダ、path はその中の相対パス） */
 export interface FilesApi {
   readProjectFile(dir: string, path: string): Promise<FileContent>;
   /** baseHash は開いたときの指紋（いまの中身と違えば 409。null なら確かめずに上書き） */

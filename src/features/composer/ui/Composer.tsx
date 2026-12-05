@@ -33,13 +33,13 @@ interface Props {
   place: ComposerPlace;
   /** 書きかけの文と送る前の添付の残し先（既存のチャットは chatComposerDraft。渡さなければ入力欄を作り直すと消える） */
   draft?: ComposerDraft;
-  /** 送る口と作業中の様子 */
+  /** 送る関数と作業中の様子 */
   send: ComposerSend;
   /** モデル・推論の深さ・権限モードの選択（なければ出さない。サブエージェントのタブなど） */
   options?: ChatOptionsState;
   /** ↑↓ で呼び出す、このチャットで前に送った自分の発言（新しい順。新しいチャットの入力欄では渡さない） */
   history?: string[];
-  /** 音声モード（波形のボタン）を出すとき: 読み上げる候補の返答と、起こした文を送る口。既存のチャットは chatId、送る前の新しいチャットは draft */
+  /** 音声モード（波形のボタン）を出すとき: 読み上げる候補の返答と、起こした文を送る関数。既存のチャットは chatId、送る前の新しいチャットは draft */
   voiceMode?: Pick<ComposerVoiceModeInput, "replies" | "send" | "chatId" | "draft">;
   /** 枠の中のいちばん上に置く、場所だけの帯（預かった指示の書き直しの帯・子チャットからの依頼のチップ）。定型文の帯はその下に差し込む */
   header?: ReactNode;

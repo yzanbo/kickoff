@@ -51,7 +51,7 @@ export function HtmlFrame({ html, base, title, className, onLink, onLinkMenu, in
       // 選んだ文の上のボタンを消す（親の画面のスクロールとして見せる）
       if (handlers.current.interactive) el.dispatchEvent(new Event("scroll"));
     });
-    // 左クリックと中クリック（auxclick）で同じ扱い（中クリックで窓の既定の動き＝新しいウィンドウの要求を出さない）
+    // 左クリックと中クリック（auxclick）で同じ扱い（中クリックで既定の動き＝新しいウィンドウの要求を出さない）
     // iframe の中の要素は別の世界のものなので instanceof で見分けない
     const anchorOf = (e: Event) => (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null | undefined;
     const onAnchor = (e: MouseEvent) => {

@@ -37,7 +37,7 @@ interface LineProps {
    * 行が多いので、マウスを乗せた行・ピントのある行にだけ出す（右クリックのメニューにも同じ操作）
    */
   onPick?: (row: ActivityRow, where: "inline" | "side") => void;
-  /** 行の要素を窓に知らせる（高さを測る。useRowWindow の measureRef） */
+  /** 行の要素を仮想スクロールに知らせる（高さを測る。useRowWindow の measureRef） */
   rowRef?: (el: HTMLElement | null) => void | (() => void);
 }
 

@@ -1,4 +1,4 @@
-// Git の取り決め（作業場所の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。受け口は src/features/git/core/routes/git.ts
+// Git の取り決め（作業場所の状態・差分・ステージ・コミット・プッシュ・プル・履歴・ブランチの操作）。ルートは src/features/git/core/routes/git.ts
 // 変える操作は、終わったあとの状態（GitStatus）を返す。作業場所のブランチの PR（GET・POST …/git/pr）は github の取り決め（@shared/github/contract.ts）
 import { route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";
 import type {

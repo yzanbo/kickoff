@@ -1,4 +1,4 @@
-// API のテスト: 送る口 1 本（POST /messages の when）と送信待ちの口（POST /queue の commands・POST /queue/send・PUT /queue/editing の lane）（共通の準備は testing/testServer.ts）
+// API のテスト: 送るルート 1 本（POST /messages の when）と送信待ちのルート（POST /queue の commands・POST /queue/send・PUT /queue/editing の lane）（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
@@ -14,7 +14,7 @@ async function busyChat() {
   return { ...ctx, chatId, release };
 }
 
-test("送る口: when を省けば作業中は 409（前からの口・答えはチャット）。now は止めずに伝え、later は送信待ちに入れる（答えは結果・チャット・送信待ち）", async () => {
+test("送るルート: when を省けば作業中は 409（前からのルート・答えはチャット）。now は止めずに伝え、later は送信待ちに入れる（答えは結果・チャット・送信待ち）", async () => {
   const { call, api, chatId, provider, runner, release } = await busyChat();
   assert.equal((await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "x" } })).status, 409);
   const told = (await call("POST", `/api/chats/${chatId}/messages`, { text: "いま", when: "now" })).body;
@@ -24,7 +24,7 @@ test("送る口: when を省けば作業中は 409（前からの口・答えは
   assert.deepEqual([queued.result, texts(queued.queue)], ["queued", ["次"]]);
   release();
   await until(() => provider.prompts.length === 2 && !runner.isBusy(chatId));
-  // 作業していなければ、when があってもすぐ送る（前からの口は答えがチャット）
+  // 作業していなければ、when があってもすぐ送る（前からのルートは答えがチャット）
   const sent = (await call("POST", `/api/chats/${chatId}/messages`, { text: "続き", when: "later" })).body;
   assert.deepEqual([sent.result, sent.chat.status], ["sent", "running"]);
   await until(() => !runner.isBusy(chatId));
@@ -50,7 +50,7 @@ test("送信待ちの命令の列: 全部通るか、1 つも変えない（答�
   release();
 });
 
-test("送信待ちをすぐ送る口: now はその 1 件を伝え、all はまとめて 1 件に、in_order は止めていても順に送る。書き直しは lane で預かりも", async () => {
+test("送信待ちをすぐ送るルート: now はその 1 件を伝え、all はまとめて 1 件に、in_order は止めていても順に送る。書き直しは lane で預かりも", async () => {
   const { call, api, chatId, provider, runner, release } = await busyChat();
   for (const text of ["a", "b", "c"]) await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text, when: "later" } });
   const ids = ((await api("GET /api/chats/:chatId", { params: { chatId: chatId } })).body.live.queue.messages as { id: string }[]).map((m) => m.id);

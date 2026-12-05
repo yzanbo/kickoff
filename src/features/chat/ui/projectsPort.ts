@@ -1,4 +1,4 @@
-// chat が projects に渡すもの: 口 projectChats の実装（プロジェクトの並び・画面・ツールパネル・フォルダの変更が読むチャット）と、
+// chat が projects に渡すもの: 登録先 projectChats の実装（プロジェクトの並び・画面・ツールパネル・フォルダの変更が読むチャット）と、
 // 新しいプロジェクトを作ったあとにチャットを移す処理（チャットのメニューの「プロジェクトを変更」→「新規プロジェクト」）
 import { defineNewProjectAfter, type ProjectChat, type ProjectChats } from "@/features/projects/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";

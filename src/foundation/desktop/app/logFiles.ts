@@ -3,7 +3,7 @@ import path from "node:path";
 import { logsDir } from "./logs";
 
 /**
- * ログの場所（logs.ts）の 1 つのファイルに書き足す口。この起動で初めて書くときに maxBytes を超えていれば、1 世代（.1）だけ残して新しく書き始める
+ * ログの場所（logs.ts）の 1 つのファイルに書き足す関数。この起動で初めて書くときに maxBytes を超えていれば、1 世代（.1）だけ残して新しく書き始める
  * （回すのはメインプロセスだけ）。書けなくてもアプリは止めない
  */
 export function rotatingLog(name: string, maxBytes: number) {

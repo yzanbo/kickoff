@@ -1,4 +1,4 @@
-// RPC の上に作る、メインプロセスにしかない口（コアのプロセスの中で startCore に渡す）: 埋め込みブラウザの操作・キーチェーンの鍵・
+// RPC の上に作る、メインプロセスにしかない API（コアのプロセスの中で startCore に渡す）: 埋め込みブラウザの操作・キーチェーンの鍵・
 // Mac の通知・DB ワーカー（作るのはメイン、話すのはコア。メインが作った MessagePort で直結する）。
 // 機能の呼び出し・知らせの形は、下の declare module で土台の表（@/foundation/core/host/protocol.ts）に足す（メインも同じ形を読む）
 import { BROWSER_METHODS, type BrowserControl } from "@shared/browser/control";
@@ -59,11 +59,11 @@ export function stringEnv(env: NodeJS.ProcessEnv): Record<string, string> {
 }
 
 /**
- * DB ワーカーを作る口（startCore の dbWorker）。メインに dbWorker.spawn を頼み（PATH を読み直し終えてから、そのときの process.env を渡す）、
- * 親の口に { t: "port", workerId } と一緒に届く MessagePort で話す。口が届く前に送ったものはためておき、届いたら順に送る
+ * DB ワーカーを作る関数（startCore の dbWorker）。メインに dbWorker.spawn を頼み（PATH を読み直し終えてから、そのときの process.env を渡す）、
+ * 親の MessagePort に { t: "port", workerId } と一緒に届く MessagePort で話す。MessagePort が届く前に送ったものはためておき、届いたら順に送る
  */
 export function hostDbWorker(rpc: HostRpc, parent: RpcPort, opts: { env?: () => NodeJS.ProcessEnv } = {}): () => WorkerChannel {
-  /** 番号の分かる前に届いた口 */
+  /** 番号の分かる前に届いた MessagePort */
   const ports = new Map<number, WorkerPortLike>();
   const waiting = new Map<number, (port: WorkerPortLike) => void>();
   parent.onMessage((m, transfer) => {
@@ -136,7 +136,7 @@ export function hostDbWorker(rpc: HostRpc, parent: RpcPort, opts: { env?: () => 
         killed = true;
         offExit();
         port?.close?.();
-        // JS の受け口は使わない（SQLite の文を流している間は動けず、止められなくなる）。メインが utilityProcess を OS で止める
+        // ワーカーの JS の受け手に止めさせない（SQLite の文を流している間は動けず、止められなくなる）。メインが utilityProcess を OS で止める
         if (workerId !== null) void rpc.call("dbWorker.kill", workerId).catch(() => {});
       },
     };

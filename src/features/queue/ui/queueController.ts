@@ -1,4 +1,4 @@
-// 送信待ちの操作の口（React に依らない）: 命令を送り、並べ替え・印の線は応答を待たずに先回りして出す（コアと同じ applyQueueCommand で重ねる）
+// 送信待ちの操作の API（React に依らない）: 命令を送り、並べ替え・印の線は応答を待たずに先回りして出す（コアと同じ applyQueueCommand で重ねる）
 import type { QueueState } from "@shared/chat/chatLive";
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import type { Outbox } from "@shared/chat/outbox";

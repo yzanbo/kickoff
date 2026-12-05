@@ -3,7 +3,7 @@ import type { DragEvent } from "react";
 
 /**
  * 透明な 4 × 4 px の PNG。1 px だと Retina（2 倍）の画面では 0.5 pt になり、OS に渡すときに 0 × 0 に切り捨てられて「絵なし」とみなされ、
- * 既定の濃い絵（つかんだ物の写し）が出る（OS が窓の上に描くので画面の写真には写らない）。3 倍の画面でも 1 pt 以上になる大きさにする
+ * 既定の濃い絵（つかんだ物の写し）が出る（OS がウィンドウの上に描くので画面の写真には写らない）。3 倍の画面でも 1 pt 以上になる大きさにする
  */
 const BLANK_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAADElEQVR42mNgoBwAAABEAAHpHptRAAAAAElFTkSuQmCC";
 
@@ -15,7 +15,7 @@ function loadBlank(): HTMLImageElement {
 
 /**
  * ブラウザの既定のドラッグの絵を消すための、透明な 1 px の画像。読み込んだ時点で作っておく（data: の画像でも読み込みは後から済むので、
- * dragstart の中で初めて作ると読み込みが間に合わず、既定の絵（つかんだ物の濃い写し。OS が窓の上に描く）が出て、写しの下の線・枠を隠した）。
+ * dragstart の中で初めて作ると読み込みが間に合わず、既定の絵（つかんだ物の濃い写し。OS がウィンドウの上に描く）が出て、写しの下の線・枠を隠した）。
  * 読み込むだけのテストの Node には Image がないので、そのときは初めて使うときに作る
  */
 let blank: HTMLImageElement | null = typeof Image === "undefined" ? null : loadBlank();

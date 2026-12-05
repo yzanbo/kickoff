@@ -1,6 +1,6 @@
-// コアのプロセス（Electron の utilityProcess）の本体: init を待つ → OS の口 → ログインシェルの PATH を裏で読み始める → startCore → ready。
+// コアのプロセス（Electron の utilityProcess）の本体: init を待つ → OS の API → ログインシェルの PATH を裏で読み始める → startCore → ready。
 // メインとのやり取りは RPC（rpc.ts。形は protocol.ts）、親とのつなぎが切れたら片付けて終わる（残ったコアがポートを持ち続けると、
-// 次の起動が「ポートが使われている」で失敗するため）。startCore・OS の口・時計・終わり方は引数で受ける（テストは偽のコアで手順だけを試す）
+// 次の起動が「ポートが使われている」で失敗するため）。startCore・OS の API・時計・終わり方は引数で受ける（テストは偽のコアで手順だけを試す）
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
@@ -17,7 +17,7 @@ import { hostDbWorker, remoteBrowser, remoteCipher, remoteNotify } from "./hostR
 
 export interface CoreHostDeps {
   startCore: (opts: CoreOptions) => Promise<Core>;
-  /** OS の口を作る */
+  /** OS の APIを作る */
   platform: (init: CoreInit) => HostPlatform;
   /** 機能だけが使う OS の値を作る（音声認識の補助コマンドの場所は init から） */
   platformParts: (init: CoreInit, platform: HostPlatform) => CorePlatformParts;

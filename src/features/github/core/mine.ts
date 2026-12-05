@@ -22,7 +22,7 @@ import { resolveGitHubTarget, type GitHubTarget } from "./target";
 const MINE_PAGE_SIZE = 100;
 /**
  * 連携先を調べる（プロジェクトごとに git を流す）・リポジトリごとに実行の一覧を聞くのを同時に流す数（全部のプロジェクトを 1 分ごとに調べるので、一度に起こさない。
- * 「自分に関わるもの」と「失敗している実行」で同じ口）
+ * 「自分に関わるもの」と「失敗している実行」で同じ関数）
  */
 const RESOLVE_PARALLEL = 4;
 /** 失敗している実行を探す、リポジトリごとの新しい実行の数（REST の 1 ページの上限。リポジトリごとに 1 回で済ませる） */
@@ -65,7 +65,7 @@ export function mineGroups(linked: readonly { project: Pick<Project, "id" | "git
 interface MineSearchOptions {
   /** 連携先（テストでは差し替える。GitHubService と同じ） */
   resolveTarget?: (repo: string, chosen: string | null) => Promise<GitHubTarget | null>;
-  /** GitHub に聞く口（repo は失敗の文に使う連携先。いくつもまとめて聞くので null） */
+  /** GitHub に聞く関数（repo は失敗の文に使う連携先。いくつもまとめて聞くので null） */
   api?: (repo: string | null, host: string) => GitHubApi;
   now?: () => number;
 }
@@ -119,7 +119,7 @@ interface KeptRuns {
 }
 
 export class GitHubMineSearch {
-  /** 連携先を調べる・実行の一覧を聞く口（頼みが重なっても、同時に流す数はこの 1 つの口で絞る。中で口を重ねて使わない = 待ち合って止まらないように） */
+  /** 連携先を調べる・実行の一覧を聞く関数（頼みが重なっても、同時に流す数はこの 1 つの関数で絞る。中でこの関数を重ねて使わない = 待ち合って止まらないように） */
   private readonly run = limiter(RESOLVE_PARALLEL);
   /** リポジトリごとの実行の一覧（キーはアカウント・ホスト・リポジトリ） */
   private readonly runs = ttlCache<string, KeptRuns>({ ms: RUNS_KEEP_MS, max: 200 });

@@ -1,4 +1,4 @@
-// プロジェクトのノートの受け口（取り決めは @shared/notes/contract.ts。Finder から入れる口のほかは端末にも開く）: 一覧・中身・保存・作成・名前の変更と移動・ゴミ箱・
+// プロジェクトのノートのルート（取り決めは @shared/notes/contract.ts。Finder から入れるルートのほかは端末にも開く）: 一覧・中身・保存・作成・名前の変更と移動・ゴミ箱・
 // Finder から入れる・チャットの文から作る・ノートのチャットを始める・AI のフォルダの整理案（動かさない）。パスはノートのフォルダからの相対。
 // 一覧・中身・保存・作成・名前の変更・ゴミ箱は置き場（area。省けば notes）を受け、移動は同じプロジェクトの置き場の間（to_area）も受ける。
 // AI に見せないノートは AI と関わらない場所なので、ノートのチャットは作らせない
@@ -28,9 +28,9 @@ import { AI_HIDDEN_ATTACH_DENIED } from "@/features/notes/core/aiHiddenNotes";
 import { MAX_NOTE_SOURCE_CHARS, type createNoteAi } from "@/features/notes/core/noteAi";
 import type { createNoteChat } from "@/features/notes/core/noteChat";
 
-/** HTML のノートのファイルを返す口の前置き（この後ろが置き場のフォルダからの相対パス。画面の <base> と同じ） */
+/** HTML のノートのファイルを返すルートの前置き（この後ろが置き場のフォルダからの相対パス。画面の <base> と同じ） */
 const ASSET_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/file\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/file\// };
-/** 画面がそのまま表示するファイルを返す口の前置き（この後ろが置き場のフォルダからの相対パス） */
+/** 画面がそのまま表示するファイルを返すルートの前置き（この後ろが置き場のフォルダからの相対パス） */
 const RAW_PREFIX: Record<NoteArea, RegExp> = { notes: /^\/api\/projects\/[^/]+\/note\/raw\//, ai_hidden: /^\/api\/projects\/[^/]+\/note\/ai-hidden\/raw\// };
 
 /** ノートの中身の上限（文字） */
@@ -83,9 +83,9 @@ async function xlsxBytesOf(path: string, file: unknown): Promise<Uint8Array> {
   if (!ZIP_MAGIC.every((b, i) => data[i] === b)) throw new Invalid("Excel のファイルの形ではありません");
   return data;
 }
-/** * は受け口が URL の生のパスから読む（Hono が解いたあとの形だと %2F・%25 を取り違える） */
+/** * はルートが URL の生のパスから読む（Hono が解いたあとの形だと %2F・%25 を取り違える） */
 const rawRest: Param<string> = { parse: (raw) => raw };
-/** ファイルを返す口が受ける Hono の Context */
+/** ファイルを返すルートが受ける Hono の Context */
 type RawContext = Parameters<typeof assetResponse>[0];
 
 export interface NoteRouteDeps {
@@ -108,7 +108,7 @@ export interface NoteRouteDeps {
 }
 
 export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
-  /** 口の前置きの後ろの、置き場のフォルダからの相対パス */
+  /** ルートの前置きの後ろの、置き場のフォルダからの相対パス */
   const fileOf = (c: RawContext, prefix: RegExp) => repoPath.parse(decodeSegments(new URL(c.req.url).pathname.replace(prefix, "")));
   // HTML のノートが読むファイル（中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける）
   const asset = (area: NoteArea) => ({
@@ -164,7 +164,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
         const toArea = body.to_area ?? fromArea;
         const toProjectId = body.to_project_id ?? project.id;
         if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, toProjectId, body.to);
-        // AI に見せないノートは同じプロジェクトの中だけで動かす（ほかの欄へ動かす口は、ノートのチャットを移すふつうのノートのもの）
+        // AI に見せないノートは同じプロジェクトの中だけで動かす（ほかの欄へ動かすルートは、ノートのチャットを移すふつうのノートのもの）
         if (toProjectId !== project.id) throw new Invalid(`${NOTE_AREA_LABELS.ai_hidden}は、同じプロジェクトの中だけで動かせます`);
         if (fromArea === toArea) return notes.move(project, body.from, body.to, fromArea);
         return areaMove(project, { from: body.from, fromArea, to: body.to, toArea, noteChats: body.note_chats });

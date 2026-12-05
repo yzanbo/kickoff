@@ -21,7 +21,7 @@ type StopState = "stopping" | "stuck";
 
 /**
  * プロジェクトのツールパネルのブラウザで開く（ほかのプロジェクトなら、そのプロジェクトへ移ってから。
- * 欄ができるのは待たない: 開く口は欄の店へ入れ、欄が出たときにそのタブを出す。ツールパネルを別ウィンドウへ移していれば、そのウィンドウに頼む）
+ * 欄ができるのは待たない: 開く頼みは欄の店へ入れ、欄が出たときにそのタブを出す。ツールパネルを別ウィンドウへ移していれば、そのウィンドウに頼む）
  */
 function openInPanel(projectId: number, url: string, current: number | null) {
   if (current !== projectId) navigate({ name: "project", id: projectId, tab: "board" });
@@ -34,7 +34,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** 下の帯の「ポート n」を押したときの窓: Kickoff のプロジェクトのフォルダで、ポートを開いているプロセス（全プロジェクト） */
+/** 下の帯の「ポート n」を押したときのポップオーバー: Kickoff のプロジェクトのフォルダで、ポートを開いているプロセス（全プロジェクト） */
 export function PortsPopover({ anchor, onClose }: Props) {
   const { data } = usePorts();
   const [stops, setStops] = useState<Record<number, StopState>>({});
@@ -124,7 +124,7 @@ function PortRow({
     <li
       className="ports-row"
       onContextMenu={(e) => {
-        // 窓は下の帯の中の部品なので、下の帯の右クリックのメニュー（帯の出し方）まで開かないように
+        // ポップオーバーは下の帯の中の部品なので、下の帯の右クリックのメニュー（帯の出し方）まで開かないように
         e.stopPropagation();
         menu.open(e);
       }}

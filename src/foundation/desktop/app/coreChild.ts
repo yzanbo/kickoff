@@ -64,7 +64,7 @@ export interface CoreChild {
   exited: Promise<void>;
 }
 
-/** コアを fork する（handlers: コアから呼ばれる口。onExit: 終わった。afterReady は ready のあとに終わった = 落ちた・止めた） */
+/** コアを fork する（handlers: コアから呼ばれる受け手。onExit: 終わった。afterReady は ready のあとに終わった = 落ちた・止めた） */
 export function forkCore(opts: {
   file: string;
   args: string[];

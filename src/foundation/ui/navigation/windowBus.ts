@@ -6,13 +6,13 @@ import { createSignal, type Signal } from "@/foundation/ui/store";
 export interface WindowMessageMap {}
 type WindowMessageType = keyof WindowMessageMap & string;
 
-/** 知らせを運ぶ口（BroadcastChannel と同じ形。テストは偽物を渡す） */
+/** 知らせを運ぶ channel（BroadcastChannel と同じ形。テストは偽物を渡す） */
 interface WindowChannel {
   postMessage(message: unknown): void;
   addEventListener(type: "message", listener: (e: MessageEvent<{ type: string; payload: unknown }>) => void): void;
 }
 
-/** 送る口と受ける口を作る（送る形は { type, payload }。届いたら種類ごとの知らせに配る。channel がなければ送らず届かない） */
+/** 送る関数と受ける関数を作る（送る形は { type, payload }。届いたら種類ごとの知らせに配る。channel がなければ送らず届かない） */
 export function createWindowBus(channel: WindowChannel | undefined) {
   const signals = new Map<string, Signal<unknown>>();
   channel?.addEventListener("message", (e) => signals.get(e.data.type)?.emit(e.data.payload));

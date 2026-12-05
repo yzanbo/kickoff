@@ -1,4 +1,4 @@
-// チャットを変える口（PATCH /api/chats/:id）の決まり: 名前・固定・グループ・アーカイブ（AI の update_chat・archive_chat と同じ決まり）
+// チャットを変えるルート（PATCH /api/chats/:id）の決まり: 名前・固定・グループ・アーカイブ（AI の update_chat・archive_chat と同じ決まり）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";

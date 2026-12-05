@@ -30,7 +30,7 @@ const ALL_PROJECTS = "全プロジェクト";
  * project がなければ全プロジェクト。押すと全プロジェクト・ほかのプロジェクトを選べ、プロジェクトどうしはいまのタブ（ボード・グループなど）のまま切り替わる
  * （全プロジェクトから選んだときはカンバン）。しまった（アーカイブした）プロジェクトは下の「アーカイブ済み」に分けて出す。
  * プロジェクトの行には名前の右に付いているタグを出す（サイドバーのカードの 2 行目と同じチップ）。
- * ゴミ箱に入れたプロジェクトがあれば、いちばん下に設定の「ゴミ箱と整理」（戻す口）への 1 行を出す。プロジェクトがなければ押せない。
+ * ゴミ箱に入れたプロジェクトがあれば、いちばん下に設定の「ゴミ箱と整理」（戻す所）への 1 行を出す。プロジェクトがなければ押せない。
  * 右クリックで「アイコンを表示」（名前の前の印を出すか。どのプロジェクトでも同じ 1 つの設定で、名前が切れても隠さない）と「アイコンを変える…」
  */
 export function ProjectSwitcher({ project, tab = "board" }: { project?: { id: number; name: string }; tab?: ProjectViewId }) {
@@ -166,8 +166,6 @@ function useIconMenu(project: Project | undefined) {
     shown,
     open: (e: MouseEvent) => {
       if (!project) return;
-      // 見出しの行の右クリック（行の出し方）と重ねて開かない
-      e.stopPropagation();
       menu.open(e);
     },
     element: project && (

@@ -15,7 +15,7 @@ import { FIXTURE, readFixture } from "../devtools/fixture.mjs";
 
 const SCENARIOS_DIR = path.join(import.meta.dirname, "scenarios");
 
-/** 画面の式が真になるまで待ち、その値を返す（rAF ごと。窓が隠れて rAF が来なくても 50ms ごとに見る）。決め打ちの時間では待たない */
+/** 画面の式が真になるまで待ち、その値を返す（rAF ごと。ウィンドウが隠れて rAF が来なくても 50ms ごとに見る）。決め打ちの時間では待たない */
 async function waitFor(page, expr, label, { timeoutMs = 5000 } = {}) {
   const value = await page.evaluate(`(async () => {
     const t0 = performance.now();
@@ -43,7 +43,7 @@ function makeContext(page, fixture, scripts) {
     open: (hash, local = {}) => resetPage(page, { local, hash, clearSession: true }),
     /**
      * 保存を空にしてプロジェクトの画面を読み込み直し、ツールパネルでその画面を見せる（ボード・チャット以外の画面はどれもツールパネルで開く）。
-     * request でファイル・ノートを開く（画面の口 openToolView をそのまま呼ぶ。開発版は同じ URL のモジュールが同じ実体）
+     * request でファイル・ノートを開く（画面の開く関数 openToolView をそのまま呼ぶ。開発版は同じ URL のモジュールが同じ実体）
      */
     openSide: async (projectId, view, request = null) => {
       await resetPage(page, { local: {}, hash: `#/projects/${projectId}`, clearSession: true });

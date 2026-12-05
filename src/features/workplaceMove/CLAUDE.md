@@ -18,6 +18,6 @@
 - 利用者が移すときは子チャットを移さない。持っていく変更は `@/foundation/core/workplace/carry.ts`、移せなければ `undo` で戻す。
 
 ## 落とし穴
-- 写せないとき、利用者・AI なら移さずに 400、自動の道・写す口がない・会話がないなら写さずに移す。
+- 写せないとき、利用者・AI なら移さずに 400、自動の道・写す関数がない・会話がないなら写さずに移す。
 - チップの印と説明は作業場所の飾り `workplaceDecor`（PR・実行環境の機能を読まない）。
 - テスト: `core/routes.test.ts`・`core/prompts.snapshot.test.ts`・`src/app/core/scenarios/workplaceReservation.test.ts`。

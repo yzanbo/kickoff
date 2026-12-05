@@ -39,7 +39,7 @@ function ScopeTimeline({ events, scope, active, empty, rel }: { events: readonly
 export const activeFloor = (items: TimelineItem[]) => items.findLastIndex((item) => item.kind === "event" && item.event.type === "result");
 
 /**
- * 会話の流れ: 窓（useRowWindow）が決めた行だけを描き、窓の外は測った高さの箱にする。
+ * 会話の流れ: 仮想スクロール（useRowWindow）が決めた行だけを描き、仮想スクロールの外は測った高さの箱にする。
  * 行と箱は 1 つの並びにする（入れ子の配列にすると、箱が増えたときに後ろの行がすべて作り直される）。
  * activeFrom: いまの作業の始まり（流れ全体で求める。これより後ろの行に data-live）。hosts: 行のキー → その下に出す子チャットのチップ（childCardHostsOf）
  */
@@ -63,8 +63,8 @@ export function TimelineRows({ window: w, rel, activeFrom, chatId, hosts }: { wi
 }
 
 /**
- * 行の包み（.timeline-row）: 測る・content-visibility を当てる・窓から外す単位。作業中のいまの作業の行には data-live（画面の外でも描くのを省かない）、
- * 自分の発言・質問への回答の行には data-prompt-id（上に貼り付ける指示が、行の位置だけで探す）、data-row-key は窓が選択の端の行を見分ける
+ * 行の包み（.timeline-row）: 測る・content-visibility を当てる・仮想スクロールから外す単位。作業中のいまの作業の行には data-live（画面の外でも描くのを省かない）、
+ * 自分の発言・質問への回答の行には data-prompt-id（上に貼り付ける指示が、行の位置だけで探す）、data-row-key は仮想スクロールが選択の端の行を見分ける
  */
 function TimelineRow({
   item,
@@ -77,7 +77,7 @@ function TimelineRow({
   ctx: RowContext;
   rowRef?: (el: HTMLElement | null) => () => void;
   style?: CSSProperties;
-  /** この行の下に出す子チャットのチップ（メインの流れだけ。行と一緒に測り、窓から外す） */
+  /** この行の下に出す子チャットのチップ（メインの流れだけ。行と一緒に測り、仮想スクロールから外す） */
   cards?: { parentId: number; slots: readonly ChildCardSlot[] };
 }) {
   const kind = rowKindOf(item);

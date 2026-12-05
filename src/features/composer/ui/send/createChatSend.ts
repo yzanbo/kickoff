@@ -1,4 +1,4 @@
-// チャットへの送り方の決まり（画面は when・hold・pause_after を決めて送る口 1 本に渡すだけ。React と API に依存しない）
+// チャットへの送り方の決まり（画面は when・hold・pause_after を決めて送る関数 1 本に渡すだけ。React と API に依存しない）
 import type { HandoffFrom, MessageMarks } from "@shared/chat/chatEvent";
 import type { SendBody } from "@shared/chat/send";
 import type { Attachment, ChatOptionsPatch } from "@shared/chat/types";
@@ -18,7 +18,7 @@ export interface ChatSendDeps {
   /** チャット欄の切り替え（いま / あとで） */
   mode: SendWhen;
   options: ChatOptionsPatch;
-  /** 送る口 1 本（POST /api/chats/:id/messages） */
+  /** 送る関数 1 本（POST /api/chats/:id/messages） */
   send: (body: SendBody) => Promise<unknown>;
   cancel: () => Promise<void>;
   /** 中断の前に、裏のサブエージェント・コマンドも止まることを確かめる（やめたら false） */
@@ -32,7 +32,7 @@ export interface ChatSendDeps {
 }
 
 /**
- * このチャットへの送り方（決まりはコアの送る口の when。画面は when・hold・pause_after を決めて渡すだけ）:
+ * このチャットへの送り方（決まりはコアの送るルートの when。画面は when・hold・pause_after を決めて渡すだけ）:
  * - 作業していなくて送信待ちもない: 続きを送る（when なし）
  * - 作業中: いま = 止めずに伝える（when: now）/ あとで = 送信待ちへ（when: later）。mode はキーで決めたとき（省けば切り替えのとおり）
  * - 作業していなくて止めている送信待ちがある: すぐ送る = 送信待ちより先に送る（when なし）/ ためておく = 列の最後に足す（when: later・hold）

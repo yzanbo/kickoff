@@ -5,7 +5,7 @@ import { ipcEntries, type IpcTable, type NativeApi } from "@shared/foundation/ip
 
 type Listener = (event: unknown, ...args: unknown[]) => void;
 
-/** preload が使う ipcRenderer の口 */
+/** preload が使う ipcRenderer の API */
 export interface RendererIpc {
   invoke(channel: string, ...args: unknown[]): Promise<unknown>;
   send(channel: string, ...args: unknown[]): void;

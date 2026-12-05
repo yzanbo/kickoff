@@ -19,7 +19,7 @@ export interface NoteAreaMoveDeps {
   forgetImages(projectId: number, path: string): void;
 }
 
-/** 置き場をまたいで動かす口（from・to はそれぞれの置き場のフォルダからの相対） */
+/** 置き場をまたいで動かす関数（from・to はそれぞれの置き場のフォルダからの相対） */
 export type NoteAreaMove = (project: Project, move: { from: string; fromArea: NoteArea; to: string; toArea: NoteArea; noteChats?: HideNoteChats }) => Promise<NoteRef>;
 
 export function createNoteAreaMove(d: NoteAreaMoveDeps): NoteAreaMove {

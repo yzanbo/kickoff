@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { backgroundFor, parseThemeChoice, THEME_BACKGROUNDS } from "./backgrounds";
 
-test("窓の地の色: ダーク・ライト・システム（OS のダーク・ライト）の 3 × 2 通り", () => {
+test("ウィンドウの地の色: ダーク・ライト・システム（OS のダーク・ライト）の 3 × 2 通り", () => {
   assert.equal(backgroundFor("dark", false), THEME_BACKGROUNDS.dark);
   assert.equal(backgroundFor("dark", true), THEME_BACKGROUNDS.dark);
   assert.equal(backgroundFor("light", false), THEME_BACKGROUNDS.light);

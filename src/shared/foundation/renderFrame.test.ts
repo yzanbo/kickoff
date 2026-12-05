@@ -68,7 +68,7 @@ test("枠の中のスクリプト: parent からの決まった形の頼みだ�
   frame.send({ type: M.status });
   assert.equal(frame.posts.length, 1);
 
-  // parent でない窓・種類の確かめに通らない頼み・部品の形の違う頼みは受けない
+  // parent でないウィンドウ・種類の確かめに通らない頼み・部品の形の違う頼みは受けない
   frame.send({ type: M.render, ok: true, scripts: ["a"] }, {});
   frame.send({ type: M.render, ok: false, scripts: ["a"] });
   frame.send({ type: M.render, ok: true, scripts: "a" });

@@ -27,7 +27,7 @@ test("Markdown のリンク: 相対のパス・mailto: などはリンクにせ�
   }
 });
 
-test("Markdown のリンク: # で始まるものは href を # のまま（窓は開かない）", () => {
+test("Markdown のリンク: # で始まるものは href を # のまま（ウィンドウは開かない）", () => {
   assert.match(html("[見出し](#a)"), /<a href="#a" rel="noreferrer">見出し<\/a>/);
 });
 
@@ -96,7 +96,7 @@ test("linkTextOf: リンクの中の数式は見た目の部分だけを読み�
   assert.equal(linkTextOf(firstLink("[$a\\phantom{b}c$](https://example.com)", math)), "ac");
 });
 
-test("pressLink: 左・中クリックだけ既定の動きを止め、外のページは読み直した URL とリンクの文字で開く口へ渡す", () => {
+test("pressLink: 左・中クリックだけ既定の動きを止め、外のページは読み直した URL とリンクの文字で開く関数へ渡す", () => {
   const press = (button: number, href: string | null, defaultPrevented = false) => {
     const e = { button, defaultPrevented, preventDefault: vi.fn() };
     const open = vi.fn();
@@ -110,7 +110,7 @@ test("pressLink: 左・中クリックだけ既定の動きを止め、外のペ
   assert.deepEqual(press(2, "https://example.com/"), { prevented: false, opened: [] });
   assert.deepEqual(press(0, "https://example.com/", true), { prevented: false, opened: [] });
   assert.deepEqual(press(0, null), { prevented: false, opened: [] });
-  // リンクにしない行き先は、窓の既定の動きだけ止めて開かない
+  // リンクにしない行き先は、ウィンドウの既定の動きだけ止めて開かない
   assert.deepEqual(press(0, "javascript:alert(1)"), { prevented: true, opened: [] });
 });
 

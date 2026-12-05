@@ -71,7 +71,7 @@ export async function transcribeMacos(audio: AudioInput, opts: MacosOptions): Pr
   }
 }
 
-/** macOS の音声認識の口（補助コマンド kickoff-speech の場所。なければ使えない扱い） */
+/** macOS の音声認識の API（補助コマンド kickoff-speech の場所。なければ使えない扱い） */
 export function macosSpeech(helper: string | null): OsSpeech {
   return {
     check: (language) => checkMacosSpeech(helper, language),

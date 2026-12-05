@@ -13,7 +13,7 @@ const ENGINE_POLL_LIMIT_MS = 30_000;
 type LoadMode = "list" | "watch" | "refresh";
 const MODE_RANK: Record<LoadMode, number> = { list: 0, watch: 1, refresh: 2 };
 
-/** 取り直しの口（プロジェクトの一覧か全 Docker の様子） */
+/** 取り直しの API（プロジェクトの一覧か全 Docker の様子） */
 export interface WatchedDockerLoad<T> {
   list(refresh: boolean): Promise<T>;
   watch(): Promise<T>;

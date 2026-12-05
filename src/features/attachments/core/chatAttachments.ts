@@ -1,4 +1,4 @@
-// チャットの添付の口（chat の ChatAttachments）: 添付の保存先と、送る文に添付のパスを書き添える見出し
+// チャットの添付の API（chat の ChatAttachments）: 添付の保存先と、送る文に添付のパスを書き添える見出し
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { ChatAttachments, TranscriptFiles } from "@/features/chat/core/index";
@@ -7,7 +7,7 @@ import { isInside } from "@/foundation/core/system/paths";
 import { appendNote, CAPTURE_HEADING, captureLine, NOTE_SNAPSHOT_HEADING, noteSnapshotLine } from "./attachmentNotes";
 import { answersWithAttachments, withAttachmentNote, type UploadStore } from "./uploads";
 
-/** 添付の置き場から、チャットの添付の口を作る（noteDirOf = プロジェクトのノートのフォルダ。ノートの写しの元のノートを引く。なければ元のノートは書かない） */
+/** 添付の置き場から、チャットの添付の APIを作る（noteDirOf = プロジェクトのノートのフォルダ。ノートの写しの元のノートを引く。なければ元のノートは書かない） */
 export function chatAttachmentsOf(uploads: UploadStore, noteDirOf: (project: Project) => string | null = () => null): ChatAttachments {
   return {
     dir: uploads.dir,
@@ -35,7 +35,7 @@ export function chatAttachmentsOf(uploads: UploadStore, noteDirOf: (project: Pro
   };
 }
 
-/** 記録で引き継ぐ文の口（添付の場所・会話の全文をファイルにして置く）。チャットの添付の口の一部で、AI を替える・作業場所を移す・子チャットも使う */
+/** 記録で引き継ぐ文の API（添付の場所・会話の全文をファイルにして置く）。チャットの添付の API の一部で、AI を替える・作業場所を移す・子チャットも使う */
 export function transcriptFilesOf(uploads: Pick<UploadStore, "save" | "resolve">): TranscriptFiles {
   return {
     locate: async (attachment) => (await uploads.resolve(attachment.id))?.path ?? null,

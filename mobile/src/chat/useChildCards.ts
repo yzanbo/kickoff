@@ -1,5 +1,5 @@
 // 親チャットの、直接の子チャットのカード用の要約（コアが子チャットの記録の終わりから作る。子チャットの記録は読まない）。
-// つながるたびに読み直し、本体の知らせ（child_card）でその場で直す。要約の口のない前の版の本体では空のまま（カードはチャットの行だけで描く）
+// つながるたびに読み直し、本体の知らせ（child_card）でその場で直す。要約の API のない前の版の本体では空のまま（カードはチャットの行だけで描く）
 import { useEffect, useState } from "react";
 import type { ChildCard } from "@shared/childChats/cards";
 import { applyChildCard } from "../lib/childCards";

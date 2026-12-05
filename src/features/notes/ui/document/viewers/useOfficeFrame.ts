@@ -5,14 +5,14 @@ import { fetchOfficeFile } from "./officeFile";
 
 /**
  * 描く部品のスクリプト（文字。読む順）。種類ごとに、開いたときに初めて読み込む（Vite が文字として別のファイルに分ける）。
- * docx-preview は JSZip を窓の名前で探すので先に読む。pptx-preview の UMD は JSZip・ECharts などを中に持つ
+ * docx-preview は JSZip を window の名前（グローバル）で探すので先に読む。pptx-preview の UMD は JSZip・ECharts などを中に持つ
  */
 const SCRIPT_LOADERS: Record<OfficeFrameKind, () => Promise<string[]>> = {
   docx: () => Promise.all([import("jszip/dist/jszip.min.js?raw"), import("docx-preview/dist/docx-preview.min.js?raw")]).then((ms) => ms.map((m) => m.default)),
   pptx: () => import("pptx-preview/dist/pptx-preview.umd.js?raw").then((m) => [m.default]),
 };
 
-/** ファイル（コアがそのまま流す口）と部品のスクリプトを同時に読む。大きさは見出しで先に確かめ、超えたら中身を読まずに切る */
+/** ファイル（コアがそのまま流すルート）と部品のスクリプトを同時に読む。大きさは見出しで先に確かめ、超えたら中身を読まずに切る */
 async function loadPayload(kind: OfficeFrameKind, url: string): Promise<RenderFramePayload<"tooLarge">> {
   const scripts = SCRIPT_LOADERS[kind]();
   // 大きすぎて使わないときも、未処理の失敗にしない
@@ -23,7 +23,7 @@ async function loadPayload(kind: OfficeFrameKind, url: string): Promise<RenderFr
   return { fields: { kind, scripts: await scripts, data }, transfer: [data] };
 }
 
-/** Word・PowerPoint を閉じた枠（コアの /office-frame）で描く様子と、枠に付ける口（描き方は土台の useRenderFrame） */
+/** Word・PowerPoint を閉じた枠（コアの /office-frame）で描く様子と、枠に付ける ref と onLoad（描き方は土台の useRenderFrame） */
 export function useOfficeFrame(kind: OfficeFrameKind, url: string) {
   const { frameRef, state, onLoad } = useRenderFrame(OFFICE_FRAME_MESSAGES, () => loadPayload(kind, url));
   const office: OfficeViewState = state.status === "declined" ? { status: "tooLarge" } : state;

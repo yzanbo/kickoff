@@ -13,7 +13,7 @@ const pendingFlash = new WeakMap<HTMLElement, () => void>();
 
 /**
  * チャットの発言（id が `ev-<イベント ID>` の要素）か、そのツールの呼び出しを含むまとまり（`data-tool-ids`）までスクロールして、一瞬強調する。
- * 検索結果から開いたとき・指示の履歴・⌘⌥↑ / ↓・上に貼り付けた自分の発言・動きの行から移るときに使う（サブエージェントのカードの窓の中にも届く）。見つからなければ false。
+ * 検索結果から開いたとき・指示の履歴・⌘⌥↑ / ↓・上に貼り付けた自分の発言・動きの行から移るときに使う（サブエージェントのカードの欄の中にも届く）。見つからなければ false。
  * `smooth` ならなめらかにスクロールし（動きを減らす設定のときは一気に）、スクロールし終えてから強調する（動いている間に強調が薄れて見落とさないように）
  */
 export function jumpToEvent(root: HTMLElement, eventId: number, opts: { smooth?: boolean } = {}): boolean {

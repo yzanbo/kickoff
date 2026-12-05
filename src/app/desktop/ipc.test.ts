@@ -126,7 +126,7 @@ test("IPC の引数: 取り決めの形のものだけを処理に渡す（invok
   assert.deepEqual(calls.pop(), { name: "externalApps.quickLook", args: ["/n/書類.pages"] });
   assert.equal(await handled.get("invoke:externalApps.trashPath")!(fromScreen, "/Volumes/USB/写した元.png"), "ok");
   assert.deepEqual(calls.pop(), { name: "externalApps.trashPath", args: ["/Volumes/USB/写した元.png"] });
-  // フォルダを選ぶ窓の文（何のために選ぶか）は渡しても省いてもよい
+  // フォルダを選ぶダイアログの文（何のために選ぶか）は渡しても省いてもよい
   assert.equal(await handled.get("invoke:dialog.pickFolder")!(fromScreen, "t", { message: "m", buttonLabel: "b" }), "ok");
   assert.deepEqual(calls.pop(), { name: "dialog.pickFolder", args: ["t", { message: "m", buttonLabel: "b" }] });
   assert.equal(await handled.get("invoke:dialog.pickFolder")!(fromScreen), "ok");

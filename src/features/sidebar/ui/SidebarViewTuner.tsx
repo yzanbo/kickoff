@@ -9,7 +9,7 @@ import { TunerFieldButton } from "./ViewFieldControl";
 import { keysOfRow, ROW_LABELS, sameSidebarViewState, type ViewRow } from "./viewFields";
 
 /**
- * サイドバーの見え方の調整（見出しの ⚙ で開く窓の中身）。何に効くかで行を分け（プロジェクト・チャット・要対応）、
+ * サイドバーの見え方の調整（見出しの ⚙ で開くポップオーバーの中身）。何に効くかで行を分け（プロジェクト・チャット・要対応）、
  * 項目ごとのボタンを並べる（項目と並びは viewFields.ts の表。1 つのボタンには 1 種類だけ）。
  * 下に、変えた見え方を残す操作（選んでいるビューに上書き・今のビューを新規保存）と、設定の画面の「サイドバー」へ
  */

@@ -15,7 +15,7 @@ test("開いている別ウィンドウ: 開くときに渡すのと同じ URL �
   assert.equal(isPopoutOpen(new Set(), { kind: "changes", chatId: 3, projectId: 1 }), false);
 });
 
-test("窓の ID: 別ウィンドウは開いたときの URL のハッシュ（メインプロセスの一覧のキーと同じ）、ほかはメインのウィンドウ", () => {
+test("ウィンドウの ID: 別ウィンドウは開いたときの URL のハッシュ（メインプロセスの一覧のキーと同じ）、ほかはメインのウィンドウ", () => {
   useTestContributions([popoutKinds.item(changes)]);
   const path = popoutPath({ kind: "changes", chatId: 3, projectId: 1 });
   assert.equal(windowIdOf(path), path);

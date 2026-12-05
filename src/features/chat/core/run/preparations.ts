@@ -1,4 +1,4 @@
-// 殻の窓口のうち、作業を動かす前の長い準備（新しいチャット・親の会話を写す・AI の切り替えと引き継ぎ）と、AI が予約した移動の取り消し（作業場所の移動は workplaceMove が withIdleChat を呼ぶ）
+// 殻の受け手のうち、作業を動かす前の長い準備（新しいチャット・親の会話を写す・AI の切り替えと引き継ぎ）と、AI が予約した移動の取り消し（作業場所の移動は workplaceMove が withIdleChat を呼ぶ）
 import { randomUUID } from "node:crypto";
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
 import { createChat, followupPrompt, type StartChatInput } from "@/features/chat/core/input";
@@ -48,7 +48,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
 
   /**
    * 写せなかった会話を記録で引き継ぐ（写せない時点と同じ。写して始める印 conversation_copied までのこのチャットの記録から作り、印が写した元の記録をさかのぼる）。
-   * 記録は最初の発言のあとに残り、新しい会話で作業が最後まで終わるまで添える。印・添付の口がない・用意できなければ、引き継がずに始める
+   * 記録は最初の発言のあとに残り、新しい会話で作業が最後まで終わるまで添える。印・添付の API がない・用意できなければ、引き継がずに始める
    */
   const handOffUncopied = async (chatId: number, run: ChatRun, reason: string) => {
     const events = store.events.list(chatId);

@@ -5,7 +5,7 @@ import { fileList } from "./branchActionUi";
 import type { GitLogController } from "./useGitLog";
 
 /**
- * 退避（git stash）の操作（履歴の上の帯の「退避」・左の一覧の退避の行の右クリック・Git の操作の窓）。
+ * 退避（git stash）の操作（履歴の上の帯の「退避」・左の一覧の退避の行の右クリック・Git の操作のポップオーバー）。
  * 送り方・実行中の名前（表 BRANCH_ACTION_UI）・失敗の知らせはブランチの操作と同じ（BranchActions の run）。
  * 戻した変更が作業中の変更とぶつかったら、変更の画面で直すよう知らせる（マージとちがい途中の操作にはならないので「取りやめる」はない。pop でも退避は残る）
  */

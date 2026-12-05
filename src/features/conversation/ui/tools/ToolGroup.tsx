@@ -34,7 +34,7 @@ export function ToolGroup({ tools, rel, active }: { tools: ToolCall[]; rel: (s: 
   const status = groupStatus(tools.map((t) => callStatus(t, isRunning(t))));
   // 実行中のコマンドの出力（まとまりを閉じていても、下に最後の行を流す）
   const live = useCommandOutput(current && toolKindOf(current.use.data.name) === "command" ? current.use.data.id : undefined);
-  // 開閉は流れの見え方の店（窓から外れて戻っても・画面を作り直しても開いたまま）
+  // 開閉は流れの見え方の店（仮想スクロールから外れて戻っても・画面を作り直しても開いたまま）
   const [open, setOpen] = useTimelineOpen(tools[0].use.chat_id, openKey.toolGroup(tools[0].use.id));
 
   return (

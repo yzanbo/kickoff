@@ -1,4 +1,4 @@
-// メニューバーの材料（MenubarSnapshot）を作り、変わったときだけ知らせる。メインには画面がないとき（窓を全部閉じた）も数と一覧が要るので、
+// メニューバーの材料（MenubarSnapshot）を作り、変わったときだけ知らせる。メインには画面がないとき（ウィンドウを全部閉じた）も数と一覧が要るので、
 // 画面で数える Dock と違い、コアが作ってメインへ渡す（送るのはコアのプロセスの入口 hostRun.ts）
 import type { Approval } from "@shared/chat/approvalTypes";
 import { approvalIndex, countedColumnOf } from "@shared/chat/stateCounts";

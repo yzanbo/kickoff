@@ -6,8 +6,8 @@
 - `core/files.ts`（読み書き。土台の `workplaceFiles`、ほかの機能へは `FilesApi`）・`core/search.ts`・`core/routes/files.ts`（`@shared/files/contract.ts`・`workdirInput`）・`core/tools.ts`（`open_file`）
 - `ui/EditorTab`（worktrees の全変更も入口から読む）・`FilesPane`・`FileTree`・`useFileOps`・`fileMenuItems`（パスの組は `PathMenuItems`）・`ui/fileTabKinds.ts`・`useFileTabs`・`ProjectFileTab`
 - `ui/FileView`（プレビューの種類は `usePreviewMode`。draw.io は土台の `kit/drawio`）・`useFileDocument`・`CodeEditor`・`monacoEditor.ts`（付け足しは `codeEditorParts.ts`）・`editorModels.ts`・`SideFileView`
-- `ui/useProjectSearch`・`useSearchReplace`・`ui/filesStore.ts`（作業場所ごとの一覧の店）・`ui/links/`（チップ。chat の口 `chatFileLinks` の実装）・土台の口 `workplaceFilesSources`（下の機能が読む一覧。`ui/contributes.ts`）
-- Git の状態・差分のタブは口 `ui/filesGit.ts` で受ける（git が登録。files は git を読まない）
+- `ui/useProjectSearch`・`useSearchReplace`・`ui/filesStore.ts`（作業場所ごとの一覧の店）・`ui/links/`（チップ。chat の拡張点 `chatFileLinks` の実装）・土台の拡張点 `workplaceFilesSources`（下の機能が読む一覧。`ui/contributes.ts`）
+- Git の状態・差分のタブは拡張点 `ui/filesGit.ts` で受ける（git が登録。files は git を読まない）
 
 ## 決まり
 - ファイルの操作は `@/foundation/core/files`。開き方は `openFileTab` 1 つ（キーは `fileTabKeyOf`）。
@@ -22,5 +22,6 @@
 - 保存・未保存の印は `useDocument`（409 は conflict の帯）。タブの「●」は未保存の登録簿で引く（モジュールの変数に持たない）。
 - Monaco のモデルの住所は部品ごと（同じ住所を 2 つ作ると画面ごと落ちる）。作り直さず `updateOptions`。版を上げたら `monacoEditor.ts` の頭のとおり入口を作り直す。
 - Monaco の選択はページの選択にならない: チャットに足す選択は `registerCodeSelection` から読む。
+- 右クリックは Monaco のメニューを切り `useCodeMenu` にそろえる。`.code-editor` の `monaco-component` は外さない（入れ物の下の shadow DOM へ色の変数を届ける）。
 - チップの開く関数は同じものにして Markdown を描き直させない。remark の差し込みは一覧を受け取らず、開けるかはリンクの部品が `createFileLookup` から読む。
 - テスト: `core/routes.test.ts`・`ui/**/*.test.ts`。

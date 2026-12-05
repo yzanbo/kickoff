@@ -5,7 +5,7 @@ import { useState } from "react";
  * 見張りは「枠（root）と余白（margin）の組」ごとに 1 つを使い回す（要素ごとに new IntersectionObserver しない）。
  * 枠は、要素のいちばん外側の data-near-root の先祖（チャットの流れの枠など）。なければ画面。
  * root を省く（画面を枠にする）と、rootMargin が広げるのは画面の見える所だけで、途中のスクロールする枠の切り取りには余白が付かず、
- * 枠の外の要素は手前まで来ても「見えていない」のままになるため、流れの枠を root にする。その中の入れ子のスクロールする枠（カードの窓）の
+ * 枠の外の要素は手前まで来ても「見えていない」のままになるため、流れの枠を root にする。その中の入れ子のスクロールする枠（カードの欄）の
  * 切り取りには scrollMargin に同じ余白を入れて広げる
  */
 export interface ViewportWatchers {
@@ -73,7 +73,7 @@ const NEAR_MARGIN_PX = 1200;
 
 /**
  * 返した ref を付けた要素が、スクロールする枠の見えている所の手前 margin（既定 1200px）まで来たか。一度来たら true のまま
- * （描いた図を、画面から離れるたびに捨てない。行ごと外すのは流れの窓）。enabled が false の間は見張らない（false のまま）
+ * （描いた図を、画面から離れるたびに捨てない。行ごと外すのは流れの仮想スクロール）。enabled が false の間は見張らない（false のまま）
  */
 export function useNearViewport<E extends Element>({ margin = NEAR_MARGIN_PX, enabled = true }: { margin?: number; enabled?: boolean } = {}): [
   ref: (el: E | null) => (() => void) | undefined,

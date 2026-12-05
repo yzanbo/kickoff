@@ -11,10 +11,10 @@ import type { RememberedSessionIds } from "@/features/chat/core/ports";
 
 /** ids のうち、ほかの Kickoff のチャットが使っているもの（チャットの session_id か、記録の init・result・離れた AI のセッションの覚え）。読めない DB があれば、すべて使っている扱い */
 export type SessionsUsedElsewhere = (ids: string[]) => Set<string>;
-/** ほかの Kickoff の DB を調べる口（remembered: chat の表のほかで覚えているセッションを、相手の DB で読む口。createChat が providerSwitch の口を渡す） */
+/** ほかの Kickoff の DB を調べる関数（remembered: chat の表のほかで覚えているセッションを、相手の DB で読む関数。createChat が providerSwitch の関数を渡す） */
 export type SiblingSessionCheck = (ids: string[], remembered: RememberedSessionIds) => Set<string>;
 
-/** 自分の保存先（dataDir）でない製品版・開発版の保存先の DB を調べる口を作る */
+/** 自分の保存先（dataDir）でない製品版・開発版の保存先の DB を調べる関数を作る */
 export function siblingSessionCheck(dataDir: string, appDataRoot: string): SiblingSessionCheck {
   const self = realPathLoose(dataDir);
   const others = [appDataDir(appDataRoot, "production"), appDataDir(appDataRoot, "development")].filter((dir) => realPathLoose(dir) !== self);

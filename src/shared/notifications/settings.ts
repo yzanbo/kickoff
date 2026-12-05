@@ -8,7 +8,7 @@ export const notificationSettings = {
   desktop_notifications: setting({ default: true }),
   /** Dock の Kickoff のアイコンの隅に、作業中・未読・回答待ちのチャットの数を状態の色の丸で出す */
   dock_badge: setting({ default: true }),
-  /** メニューバーのアイコンの右に数を出す状態（空ならアイコンだけ。隅の点はこれに関係なく出す）。コアに置くのは、窓がなくてもメインが読むため */
+  /** メニューバーのアイコンの右に数を出す状態（空ならアイコンだけ。隅の点はこれに関係なく出す）。コアに置くのは、ウィンドウがなくてもメインが読むため */
   menubar_counts: setting<CountedColumn[]>({ default: [...MENUBAR_COUNT_ORDER] }),
   /** メニューバーの一覧の並べ方 */
   menubar_order: setting<MenubarOrder>({ default: "status" }),

@@ -1,4 +1,4 @@
-// OS ごとに違う処理の口。コアはここを通して OS に触れ、OS ごとのコマンド・パスを散らさない（いまは macOS だけ。ほかの OS は同じ形で足す）。
+// OS ごとに違う処理の API。コアはここを通して OS に触れ、OS ごとのコマンド・パスを散らさない（いまは macOS だけ。ほかの OS は同じ形で足す）。
 // 機能だけが使う OS の値（音声認識・自分を守る決まり・砂場・Docker のエンジン・tailscale・ターミナルのシェル）は、その機能が型を持ち、
 // 組み立て（@/app/core/platform.ts）が選んで渡す
 
@@ -24,7 +24,7 @@ export interface ProcessRow {
 }
 
 /**
- * DB ワーカー（別のプロセス）が使う OS の口。ワーカーは関数を受け取れないので、HostPlatform には入れず、
+ * DB ワーカー（別のプロセス）が使う OS の API。ワーカーは関数を受け取れないので、HostPlatform には入れず、
  * ワーカーの入口（databases/worker/main.ts）が自分で選ぶ（ほかの OS を足すときは、そこと src/foundation/desktop/platform/index.ts で選び分ける）
  */
 export interface ShellPlatform {
@@ -59,5 +59,5 @@ export interface HostPlatform {
   appBundleOf: (execPath: string) => string | null;
 }
 
-/** ポートを使っているプロセスを調べる・止めるのに使う口（テストでは偽物に差し替える） */
+/** ポートを使っているプロセスを調べる・止めるのに使う API（テストでは偽物に差し替える） */
 export type ProcessProbe = Pick<HostPlatform, "listeningSockets" | "processTable" | "processCwds" | "kill" | "alive">;

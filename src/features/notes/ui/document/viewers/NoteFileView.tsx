@@ -77,7 +77,7 @@ export function NoteFileView({
           ) : viewer === "video" || viewer === "audio" ? (
             <NoteMediaView url={file.url} name={name} kind={viewer} />
           ) : viewer === "docx" || viewer === "pptx" ? (
-            // 版が変わったら（外で直された）枠ごと作り直す（1 つの枠で描くのは 1 回だけ。読んだ枠は窓の守りがどこへも移らせない）
+            // 版が変わったら（外で直された）枠ごと作り直す（1 つの枠で描くのは 1 回だけ。読んだ枠はウィンドウの守りがどこへも移らせない）
             <NoteOfficeView key={file.url} kind={viewer} url={file.url} name={name} file={absolute} />
           ) : null}
         </Suspense>

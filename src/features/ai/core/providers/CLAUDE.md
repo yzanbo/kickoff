@@ -1,6 +1,6 @@
 # プロバイダーの実装（`features/ai/core/providers`）
 
-AI ごとの CLI・SDK のつなぎ方。共通の口は `types.ts`、共有の小物は `shared/`。
+AI ごとの CLI・SDK のつなぎ方。共通の型は `types.ts`、共有の小物は `shared/`。
 
 ## 地図
 | AI | 動かし方 | 寄りかかる所（外の形を写す 1 ファイル・確かめた版） |

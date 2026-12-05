@@ -14,7 +14,7 @@ import type { ChatDetailView } from "./chatStoreTypes";
 import { useProjects } from "@/features/projects/ui";
 
 /*
- * アプリで使うチャットの店（1 つだけ）と、口ごとの React の hook。サーバーの知らせの購読と document の見張りは startChatStore
+ * アプリで使うチャットの店（1 つだけ）と、チャンネルごとの React の hook。サーバーの知らせの購読と document の見張りは startChatStore
  * （起動のときに app/renderer/main.tsx が 1 回、部品より先に呼ぶ）。テストはこのモジュールを使わず、createChatStore で作った店を試す
  */
 function idle(fn: () => void, timeout: number) {
@@ -42,7 +42,7 @@ const chatStore = createChatStore({
 });
 const prefetchQueue = createPrefetchQueue({ prefetch: (chatId) => chatStore.prefetch(chatId), busy: () => chatStore.busy(), idle, timer });
 
-/** 取り出し口を定義する（計算は持ち主の機能が書く。chatSelector.ts） */
+/** セレクターを定義する（計算は持ち主の機能が書く。chatSelector.ts） */
 export const defineChatSelector = createSelectorKit(chatStore);
 
 /** サーバーの知らせと回答待ちの店の変化を店に当て、document を見張る（起動のときに 1 回。部品の hook より先に知らせを受ける） */
@@ -66,7 +66,7 @@ export function startChatStore(): () => void {
 
 /**
  * チャットを見る（描いている間。見る部品のいない中身は店に残り、知らせを当て続ける）。visible はパネルの裏のタブ・閉じたパネルで false
- * （書いている途中の返答を当てる間隔に効く）。held が false の間は頼まない（休ませたタブ）。読む口より先に、描いたときに頼む
+ * （書いている途中の返答を当てる間隔に効く）。held が false の間は頼まない（休ませたタブ）。チャンネルを読む hook より先に、描いたときに頼む
  */
 function useChatRetain(chatId: number, visible: boolean, held: boolean) {
   const handle = useRef<ReturnType<typeof chatStore.retain> | null>(null);
@@ -84,7 +84,7 @@ function useChatRetain(chatId: number, visible: boolean, held: boolean) {
   useLayoutEffect(() => handle.current?.setVisibility(visible ? "visible" : "hidden"), [visible]);
 }
 
-/** 口 detail（チャット・回答待ち・作業中の様子・読み込みの失敗） */
+/** チャンネル detail（チャット・回答待ち・作業中の様子・読み込みの失敗） */
 export function useChatDetail(chatId: number): ChatDetailView {
   return useSyncExternalStore(
     (l) => chatStore.subscribe(chatId, "detail", l),
@@ -93,7 +93,7 @@ export function useChatDetail(chatId: number): ChatDetailView {
 }
 
 /**
- * 記録の読み足し: 前を読む・途中の一部分の後ろを読む（窓の端からは ask を付ける。読んでいる最中・同じ形のままなら頼まず null）・
+ * 記録の読み足し: 前を読む・途中の一部分の後ろを読む（仮想スクロールの端からは ask を付ける。読んでいる最中・同じ形のままなら頼まず null）・
  * 遠い記録を読む・末尾に戻る・サブエージェントの中を読む・その記録を流れに出しているか
  */
 export const chatLog = {
@@ -132,7 +132,7 @@ function streamingSource(chatId: number, gen: number): StreamingSource {
 
 /**
  * 書いている途中の返答: あるか（書き始め・消したときだけ描き直す）・その世代の文の読み方（StreamingReply が rAF の中で読む）・
- * 最後に届いた時刻（作業中の行の「動きがない」の目安。描くときに読む）。世代は記録の口から選んで読む（消したときだけ変わり、
+ * 最後に届いた時刻（作業中の行の「動きがない」の目安。描くときに読む）。世代は記録のチャンネルから選んで読む（消したときだけ変わり、
  * 確定した返答が記録に入る描き直しと同じ 1 回で進む）
  */
 export function useStreaming(chatId: number): { active: boolean; source: StreamingSource; lastAt: () => string | null } {
@@ -147,7 +147,7 @@ export function useStreaming(chatId: number): { active: boolean; source: Streami
   return { active, source: streamingSource(chatId, gen), lastAt: () => chatStore.streamLastAt(chatId) };
 }
 
-/** 口 detail のチャットだけ（名前・状態などが変わったときだけ描き直す。回答待ち・作業中の様子では描き直さない） */
+/** チャンネル detail のチャットだけ（名前・状態などが変わったときだけ描き直す。回答待ち・作業中の様子では描き直さない） */
 export function useChatOf(chatId: number): Chat | undefined {
   return useSyncExternalStore(
     (l) => chatStore.subscribe(chatId, "detail", l),

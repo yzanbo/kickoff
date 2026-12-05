@@ -61,7 +61,7 @@ export function dispatchOpeningCell(main: EditorView, ...specs: TransactionSpec[
 /** ピントを移す頼みを受け取る（あれば true。受け取ったら消す） */
 export const takeFocusRequest = (main: EditorView) => focusRequests.delete(main);
 
-/** 編集の部品の右クリックのメニューを開く口（表のセルの右クリックから呼ぶ。本体の右クリックは NoteEditor が受ける） */
+/** 編集の部品の右クリックのメニューを開く関数（表のセルの右クリックから呼ぶ。本体の右クリックは NoteEditor が受ける） */
 export const editorContextMenuFacet = Facet.define<(at: { x: number; y: number }) => void, ((at: { x: number; y: number }) => void) | null>({
   combine: (values) => values[0] ?? null,
 });

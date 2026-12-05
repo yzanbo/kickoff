@@ -19,7 +19,7 @@ export interface AllChangesDeps {
 }
 
 export class AllChangesCounter {
-  /** 受け口の頼みが重なっても（初めの全部と、知らせを受けた 1 つの取り直し）、同時に流す数はこの 1 つの口で絞る */
+  /** ルートへの頼みが重なっても（初めの全部と、知らせを受けた 1 つの取り直し）、同時に流す数はこの 1 つの関数で絞る */
   private readonly run = limiter(PARALLEL);
 
   constructor(private readonly deps: AllChangesDeps) {}

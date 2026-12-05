@@ -1,5 +1,5 @@
 // 埋め込みブラウザのメインの部品（src/app/desktop/index.ts が土台へ渡す）: IPC の 4 つのまとまり・コアから呼ばれる browser.*・
-// AI が操作したタブの印・窓を作る前の webview の守りとコンソールの見張り・拡張機能の読み込み
+// AI が操作したタブの印・ウィンドウを作る前の webview の守りとコンソールの見張り・拡張機能の読み込み
 import { BROWSER_METHODS } from "@shared/browser/control";
 import { prefixedHandlers } from "@/foundation/core/host/protocol";
 import { defineDesktopPart } from "@/foundation/desktop/parts";
@@ -15,7 +15,7 @@ export const browserDesktop = defineDesktopPart({
   name: "browser",
   ipc: { browser: browserContextHandlers, devtools: devtoolsHandlers, agentBrowser: agentBrowserHandlers, browserExtensions: browserExtensionHandlers },
   argSchemas: browserArgs,
-  // コアのプロセスから呼ばれる口（RPC の "browser.<名前>"。AI が操作した印 touch はコアからの知らせで受ける）
+  // コアのプロセスから呼ばれる API（RPC の "browser.<名前>"。AI が操作した印 touch はコアからの知らせで受ける）
   hostMethods: prefixedHandlers("browser", agentBrowser, BROWSER_METHODS),
   start() {
     // 埋め込みブラウザの安全設定は、ウィンドウを作る前に登録しておく

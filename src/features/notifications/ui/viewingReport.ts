@@ -25,10 +25,10 @@ function viewingOf(route: Route, focused: boolean): ViewingBody {
   };
 }
 
-/** いま見ているチャット・CI の画面をコアに知らせる（変わったとき・見ている間は少しずつ・SSE がつながり直したとき・窓を閉じたとき） */
+/** いま見ているチャット・CI の画面をコアに知らせる（変わったとき・見ている間は少しずつ・SSE がつながり直したとき・ウィンドウを閉じたとき） */
 export function useViewingReport(route: Route) {
   const focused = useWindowFocused();
-  // 窓を閉じた・読み込み直したら、見ていないことをすぐ知らせる（知らせないと、古くなるまでの間そのチャットの通知が止まる）
+  // ウィンドウを閉じた・読み込み直したら、見ていないことをすぐ知らせる（知らせないと、古くなるまでの間そのチャットの通知が止まる）
   useWindowEvent("pagehide", () => reportLeaving());
   const { chat_id: chatId, ci_project_id: ciProjectId } = viewingOf(route, focused);
   useEffect(() => {

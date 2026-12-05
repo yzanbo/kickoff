@@ -21,7 +21,7 @@ interface FakeRow extends Box {
 const rect = ({ top, bottom }: Box) => ({ top, bottom }) as DOMRect;
 const el = (props: object) => props as unknown as HTMLElement;
 
-/** 流れ（上端 timelineTop）と枠（上端 wrapTop）・行・窓の箱（描いていない行） */
+/** 流れ（上端 timelineTop）と枠（上端 wrapTop）・行・仮想スクロールの箱（描いていない行） */
 function fakeTimeline({ timelineTop = 100, wrapTop = 60, rows, boxes = [] }: { timelineTop?: number; wrapTop?: number; rows: (FakeRow & { id?: number })[]; boxes?: number[] }) {
   const rowEls = rows.map((row) => {
     const bubble = row.promptId === undefined ? null : el({ id: `ev-${row.promptId}`, getBoundingClientRect: () => rect({ top: row.bubbleTop ?? row.top, bottom: row.bottom }) });
@@ -70,14 +70,14 @@ test("流れの上端を越えた、いちばん下の吹き出しの記録の I
 });
 
 test("上端より上に描いた吹き出しがなければ、見えている最初の項目より前の指示を記録から。それもなければ最初の吹き出し", () => {
-  // 窓に吹き出しがない（返答の途中を読んでいる）: 見えている最初の項目 4 より前の指示 3
+  // 仮想スクロールの中に吹き出しがない（返答の途中を読んでいる）: 見えている最初の項目 4 より前の指示 3
   assert.equal(readingPromptId(fakeTimeline({ rows: [{ id: 4, top: 0, bottom: 600 }] }), prompts), 3);
   // いちばん上を見ている: 最初の吹き出し
   assert.equal(readingPromptId(fakeTimeline({ rows: [{ promptId: 1, top: 120, bottom: 170 }] }), prompts), 1);
   assert.equal(readingPromptId(fakeTimeline({ rows: [] }), prompts), undefined);
 });
 
-test("吹き出しと線の間に窓の箱があれば、その中の新しい指示を記録から出す", () => {
+test("吹き出しと線の間に仮想スクロールの箱があれば、その中の新しい指示を記録から出す", () => {
   const timeline = fakeTimeline({ rows: [{ promptId: 1, top: -500, bottom: -450 }, { id: 4, top: 50, bottom: 400 }], boxes: [-300] });
   assert.equal(readingPromptId(timeline, prompts), 3);
 });

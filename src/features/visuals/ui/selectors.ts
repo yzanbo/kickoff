@@ -1,4 +1,4 @@
-// 図の取り出し口（チャットの店の記録から組み立てる）
+// 図のセレクター（チャットの店の記録から組み立てる）
 import { defineChatSelector, memoLast } from "@/features/chat/ui";
 import { chatVisualsOf } from "./visualsContext";
 

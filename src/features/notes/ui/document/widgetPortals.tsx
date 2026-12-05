@@ -1,5 +1,5 @@
-// CodeMirror の飾り（置き換えて描く部品）の中に、React の部品を描く口。
-// 部品は編集の部品（NoteEditor）の React の木から portal で描くので、アプリの文脈（リンクを開く口・テーマなど）がそのまま届く
+// CodeMirror の飾り（置き換えて描く部品）の中に、React の部品を描く仕組み。
+// 部品は編集の部品（NoteEditor）の React の木から portal で描くので、アプリの文脈（リンクを開く関数・テーマなど）がそのまま届く
 import { Facet } from "@codemirror/state";
 import { WidgetType, type EditorView } from "@codemirror/view";
 import type { ReactNode } from "react";
@@ -41,13 +41,13 @@ export function createWidgetPortals(): WidgetPortals {
   };
 }
 
-/** 飾りが部品を描く口（NoteEditor が 1 つ渡す。ないときは描かない） */
+/** 飾りが部品を描くのに使う WidgetPortals（NoteEditor が 1 つ渡す。ないときは描かない） */
 export const widgetPortalsFacet = Facet.define<WidgetPortals, WidgetPortals | null>({ combine: (values) => values[0] ?? null });
 
 /** 要素を描いた portals（飾りの destroy では view を受け取れないので、描いたときに覚える） */
 const portalsByElement = new WeakMap<HTMLElement, WidgetPortals>();
 
-/** 飾り（WidgetType の toDOM・updateDOM・小窓の create）の要素 el に、React の部品を描く（同じ el なら描き直す） */
+/** 飾り（WidgetType の toDOM・updateDOM・ポップオーバーの create）の要素 el に、React の部品を描く（同じ el なら描き直す） */
 export function mountInEditor(view: EditorView, el: HTMLElement, node: ReactNode): void {
   const portals = view.state.facet(widgetPortalsFacet);
   if (!portals) return;
@@ -55,7 +55,7 @@ export function mountInEditor(view: EditorView, el: HTMLElement, node: ReactNode
   portals.mount(el, node);
 }
 
-/** 飾りの要素に描いた部品を外す（WidgetType の destroy・小窓の destroy） */
+/** 飾りの要素に描いた部品を外す（WidgetType の destroy・ポップオーバーの destroy） */
 export function unmountFromEditor(el: HTMLElement): void {
   portalsByElement.get(el)?.unmount(el);
 }

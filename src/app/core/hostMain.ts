@@ -31,7 +31,7 @@ if (!parentPort) {
   const modulesLoaded = epochNow();
   await runCoreHost(parentRpcPort(parentPort, { parentPid: () => process.ppid }), {
     startCore,
-    // OS の口（いまは macOS だけ。ほかの OS を足すときは、ここと ./platform.ts・src/foundation/desktop/platform/index.ts で選び分ける）
+    // OS の API（いまは macOS だけ。ほかの OS を足すときは、ここと ./platform.ts・src/foundation/desktop/platform/index.ts で選び分ける）
     platform: () => macosPlatform(),
     platformParts: (init, platform) => macosParts(platform, { speechHelper: init.speechHelper }),
     now: epochNow,

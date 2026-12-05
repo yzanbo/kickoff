@@ -19,7 +19,7 @@ import { useViewedFiles, type ViewedFiles } from "@/features/git/ui/diff/useView
 import { DiffStack, type StackFold } from "@/features/git/ui/diff/DiffStack";
 import { useGitStatus } from "./useGitStatus";
 import { useProjects, GitInitNotice } from "@/features/projects/ui";
-import { useCodeQuoteMenu } from "@/features/files/ui";
+import { useCodeMenu } from "@/features/files/ui";
 import { PopOutTabButton } from "@/features/panel/ui";
 
 interface Props {
@@ -49,12 +49,12 @@ function ChangesStack({ projectId, worktree, focus, focusAt }: Props) {
   const git = useGitStatus({ projectId, worktree: worktree ?? null });
   // 差分の行の右クリックは「メインのチャット」に足すメニュー（パスは作業場所のフルパス）
   const { projectsById } = useProjects();
-  const codeMenu = useCodeQuoteMenu({ projectId, dir: worktree ?? projectsById.get(projectId)?.repo_path });
+  const codeMenu = useCodeMenu({ projectId, dir: worktree ?? projectsById.get(projectId)?.repo_path });
   const files = changedFiles(git.status).map(({ file, staged }) => ({ path: file.path, file, staged }));
   // 確認済みにしたファイル（作業場所ごとに覚える。もう変更のないファイルの印は外す）
   const viewed = useViewedFiles(`${projectId}:${worktree ?? ""}`, git.status ? files.map((f) => f.path) : null);
   const scroller = useRef<HTMLDivElement>(null);
-  // ファイルの右クリックのメニュー（開き方・外のアプリ・パスのコピー。チャットの画面のファイルのリンクの口のもの）
+  // ファイルの右クリックのメニュー（開き方・外のアプリ・パスのコピー。チャットの画面のファイルのリンクと同じもの）
   const links = useChatFileLinks();
 
   if (git.status && !git.status.repo) {
@@ -142,7 +142,7 @@ function ChangeSection({ projectId, worktree, file, staged, version, fold, viewe
     }
   };
   return (
-    // data-quote-path: 差分の行を選んでチャットに足すとき（useCodeQuoteMenu・SideSelectionAttach）に読む
+    // data-quote-path: 差分の行を選んでチャットに足すとき（useCodeMenu・SideSelectionAttach）に読む
     <section className="side-change" data-change-path={file.path} data-quote-path={file.path}>
       <div className="side-change-head" onContextMenu={(e) => links?.showMenu(e, { path: file.path })}>
         <button type="button" className="side-change-toggle" aria-expanded={open} title={open ? "差分を畳む" : "差分を開く"} onClick={() => fold.set(!open)}>

@@ -20,7 +20,7 @@ interface Greeter {
   touched(id: number): void;
 }
 
-test("頭を付けた写し: 呼ぶ口は <group>.<名前> を呼び、emit の名前は知らせを送る。受ける口は impl のメソッドとして呼ぶ", async () => {
+test("頭を付けた写し: 呼ぶ API は <group>.<名前> を呼び、emit の名前は知らせを送る。受け手は impl のメソッドとして呼ぶ", async () => {
   const calls: unknown[][] = [];
   const events: unknown[][] = [];
   const rpc = {

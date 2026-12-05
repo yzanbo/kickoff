@@ -6,7 +6,7 @@
 
 | ファイル | 中身 |
 |---|---|
-| `ui/buckets.ts`・`useChatBuckets.ts` | 分ける純粋な関数 `bucketChats`・並び `sortBuckets`・画面の口 |
+| `ui/buckets.ts`・`useChatBuckets.ts` | 分ける純粋な関数 `bucketChats`・並び `sortBuckets`・画面の hook |
 | `ui/BucketTree.tsx`・`ChatRowList.tsx` | まとまりの木（見出しは使う側の表 `HeadTable`）・行の一覧 |
 | `ui/bucketHeads.ts`・`bucketHues.ts` | まとまりのキーと見出し・色 |
 | `ui/chatLayout.ts`・`chatOrder.ts`・`manualOrder.ts` | まとめ方と並び順（`useChatLayout`・`useChatOrder`）・手動の並び |

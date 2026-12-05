@@ -10,13 +10,13 @@
 
 | 状態機械 | 中身 |
 |---|---|
-| 状態 `Phase` | `idle` → `preparing` → `turn`（`tell` の口・`compaction`）→ `settling` → `idle` |
+| 状態 `Phase` | `idle` → `preparing` → `turn`（`tell`・`compaction`）→ `settling` → `idle` |
 | 出来事 `RunEvent` | 利用者（`send`・`queue`・`queue_send`・`editing`・`cancel`・`compact`・`clear`）・実行（`turn_started`・`tell_*`・`compacting`・`turn_ended`・`settled`）・再開（`online`・`clock`・`answer_*`）・門 |
 | 命令 `Effect` | `start_turn`・`tell`・`abort_turn`・`record`・`reply` / `reject`・`watch`・`ask_recovery`・`run_turn_end_tasks` |
 
 ## 決まり
 - 作業中（`isBusy`）= `phase` が `idle` でない（これ 1 つ）。作業中にできない操作は `requireIdle` で 409、用意して確定する流れは `withIdleChat`。
-- 送る口は `message`（`when`）1 本と `queue`・`queueSend`。`now` は預かりに置き、口ができたら頭から足す。発言の印はどの道も `marksOf`。
+- 送る関数は `message`（`when`）1 本と `queue`・`queueSend`。`now` は預かりに置き、`tell_ready` で頭から足す。発言の印はどの道も `marksOf`。
 - 送信待ちと預かりは出す箱 `Outbox` 1 つで、変わるたびに `chat_outbox` に丸ごと書く。起動の確かめ（`gates.restart`）・止まったあと（`gates.recovery`）は送らない。門は保存しない。
 - 上の機能は `addTurnContributor` で実行に足す（order の順。門・砂場・圧縮前指示は 1 つ）。`afterTurn` は集める前の失敗でも 1 回呼ぶ。`hiddenDirs` の中は読める場所から外す。
 - 選択は `resolveChatOptions`。砂場と編集先の制限は作るときにアプリの既定を書く（分岐は元を引き継ぐ）。

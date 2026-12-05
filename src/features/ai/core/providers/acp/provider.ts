@@ -58,7 +58,7 @@ export interface AcpProviderSpec extends AcpAgentSpec {
   models?: boolean;
   /** 届いた / のコマンド（available_commands_update）を候補に出す。compact があれば手での圧縮をそのコマンドで頼む */
   commands?: boolean;
-  /** プランの使用枠を読むコマンド（会話を使わない公式の口。acp/usage.ts。省けば読まない） */
+  /** プランの使用枠を読むコマンド（会話を使わない公式のコマンド。acp/usage.ts。省けば読まない） */
   usage?: AcpUsageSpec;
   /**
    * 会話を写す session/fork の写し方。whole = 丸ごと写す（時点は指せない。copySession になり、chat は会話の最後の時点からだけ使う）。
@@ -76,8 +76,8 @@ export const SANDBOX_UNAVAILABLE = "Kickoff の砂場（macOS の sandbox-exec�
 /**
  * ACP（Agent Client Protocol）のエージェントを動かす共通のプロバイダー。
  * Cursor（`agent acp`）と Gemini（Antigravity CLI の `agy acp`）が、CLI ごとの違い（AcpProviderSpec）だけを決めて使う。
- * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。時点を指す分岐は ACP に口がないので持たず、丸ごと写す（spec.sessionFork）だけ。使用枠は ACP の外の CLI のコマンドで読む（spec.usage の CLI だけ）。
- * モデルの一覧と / のコマンドは、ACP に聞く口がないので届いたものを覚えて出す（spec.models・spec.commands の CLI だけ。acp/catalog.ts）。
+ * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。時点を指す分岐は ACP にメソッドがないので持たず、丸ごと写す（spec.sessionFork）だけ。使用枠は ACP の外の CLI のコマンドで読む（spec.usage の CLI だけ）。
+ * モデルの一覧と / のコマンドは、ACP に聞くメソッドがないので届いたものを覚えて出す（spec.models・spec.commands の CLI だけ。acp/catalog.ts）。
  * Kickoff から始めるログイン（spec.login）がある CLI は、ブラウザでのログイン（login）を持ち、状態はログインしているかを CLI に聞いて見分ける（acp/auth.ts・loginState.ts）。
  * Gemini はいつもこれを使い、Cursor は本物のアカウントで確かめるまで画面では「対応予定」のまま（createProviders が開発用の環境変数のときだけこれを使う）
  */
@@ -211,7 +211,7 @@ export class AcpProvider implements AgentProvider {
 
   /**
    * ツールを使わずに 1 回だけ聞く: 一時フォルダの新しい会話で、返答の文を返す。
-   * ACP にはモデルの段（light / standard）を選ぶ口がないので、エージェントの既定のモデルで聞く
+   * ACP にはモデルの段（light / standard）を選ぶメソッドがないので、エージェントの既定のモデルで聞く
    */
   async ask(prompt: string): Promise<string> {
     let text = "";
@@ -250,7 +250,7 @@ export class AcpProvider implements AgentProvider {
 
   /**
    * 一時フォルダ（作業場所の決まりのファイルを読ませない）の新しい会話で用事を済ませる。権限の頼みはすべて断る。
-   * 終わったら会話を消す（消す口がなければ閉じる。CLI の会話の記録に残りうる）。開いた答えはログインの様子とモデルの一覧にも使う
+   * 終わったら会話を消す（消すメソッドがなければ閉じる。CLI の会話の記録に残りうる）。開いた答えはログインの様子とモデルの一覧にも使う
    */
   private async tempSession<T>(onUpdate: (update: SessionNotification["update"]) => void, use: (rpc: StdioRpc, sessionId: string, session: SessionResponse) => Promise<T>): Promise<T> {
     if (!this.executable) throw new Error(this.spec.installHint);

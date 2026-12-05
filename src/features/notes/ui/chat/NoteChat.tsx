@@ -13,7 +13,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { ChatScreen, useWideText } from "@/features/conversation/ui";
 import { screenOfChat, useNoteChatOf, type ChipsPortal } from "@/features/chat/ui";
 
-/** 外からノートのチャットの欄を動かす口（本文の右クリックの「ノートのチャット」の組） */
+/** 外からノートのチャットの欄を動かす API（本文の右クリックの「ノートのチャット」の組） */
 export interface NoteChatHandle {
   /** 入力欄の文の後ろに足す（attachments は添付。まだチャットがなければ、最初の指示の入力欄に） */
   add: (text: string, attachments?: Attachment[]) => void;
@@ -61,7 +61,7 @@ export function NoteChat({
   const chatId = stored?.id ?? (created?.path === path ? created.id : undefined);
   // まだチャットがないときの最初の指示の書きかけ（ノートごとに残す。ノートを替えて戻る・欄を閉じる・開き直すでも消えない）
   const startDraft = noteChatStartDraft(projectId, path);
-  // 外から読む口（描く中で ref に書かない）
+  // 外から読む API（描く中で ref に書かない）
   useImperativeHandle(handleRef, () => ({
     add: (text, attachments) => {
       if (chatId === undefined) {

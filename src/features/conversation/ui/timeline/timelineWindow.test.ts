@@ -8,7 +8,7 @@ import type { TimelineItem } from "@/features/conversation/ui/timelineItems";
 const use = (id: number) => makeEvent(id, "tool_use", { id: `tu${id}`, name: "Read", input: {} });
 const result = (id: number) => makeEvent(id, "tool_result", { tool_use_id: `tu${id - 1}`, content: "" });
 
-test("流れの窓: 記録の ID から項目の位置を探す（発言と、ツールの呼び出し・結果）", () => {
+test("流れの仮想スクロール: 記録の ID から項目の位置を探す（発言と、ツールの呼び出し・結果）", () => {
   const items: TimelineItem[] = [
     { kind: "event", key: "e1", event: makeEvent(1, "text", { text: "" }) },
     { kind: "tools", key: "t2", tools: [{ use: use(2), result: result(3) }, { use: use(4) }] },

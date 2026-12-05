@@ -1,5 +1,5 @@
 // 自分で押したのではない受け渡し（AI の add_draft・書けたまとめの自動の渡し）で、チャットの下書きに文を入れる。
-// 「子チャットから渡した」のチップ（handBackFrom）は子チャットの持ち物なので、入れる口もここ
+// 「子チャットから渡した」のチップ（handBackFrom）は子チャットの持ち物なので、入れる関数もここ
 import type { HandoffFrom } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
 import { writeSetting } from "@/foundation/ui/storage";

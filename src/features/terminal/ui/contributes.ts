@@ -17,7 +17,7 @@ export const contributes = [
   userViewTabs.item(describeTab("terminal", (t) => ({ kind: "terminal", label: t.title ?? t.label, project_id: t.projectId }))),
   panelSurfaces.item(bottomSurface),
   popoutKinds.item(terminalPopout),
-  // ワークツリーを消して止めたシェルのタブを閉じる（どの窓でも）
+  // ワークツリーを消して止めたシェルのタブを閉じる（どのウィンドウでも）
   appHosts.item(stoppedTabsHost),
   // ⌃` はキーの位置で見る。ターミナルの中でも効くよう capture の段で受ける
   commands.item({

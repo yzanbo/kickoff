@@ -1,20 +1,20 @@
-// 取り決め（@shared/<機能>/contract.ts）から型付きで API を呼ぶ口。URL の組み立て・入力の詰め方は @shared/foundation/contract の createClient、
+// 取り決め（@shared/<機能>/contract.ts）から型付きで API を呼ぶ関数。URL の組み立て・入力の詰め方は @shared/foundation/contract の createClient、
 // ここは送り方（fetch・本文の形・応答の読み方）と、失敗の code ごとのやり直し・keepalive・つながらないときの coreDown を足す
 import { createClient, urlOf, type ClientArgs, type Contract, type FormBody, type RouteInput, type RouteKey, type RouteOutput, type SendRequest } from "@shared/foundation/contract";
 import { ApiError, bodyOf, failure, send } from "./http";
 
 /** 1 回の呼び出しの選択肢 */
 export interface CallOptions {
-  /** 窓を閉じる・読み込み直す間際にも届ける（pagehide） */
+  /** ウィンドウを閉じる・読み込み直す間際にも届ける（pagehide） */
   keepalive?: boolean;
   signal?: AbortSignal;
 }
 
 /** その取り決めの呼び手に 1 回付ける選択肢 */
 export interface ClientOptions {
-  /** 失敗の code ごとの口（409 で利用者に聞いてやり直す など）。retry を呼べば同じ要求をもう一度送る。投げれば失敗のまま */
+  /** 失敗の code ごとの関数（409 で利用者に聞いてやり直す など）。retry を呼べば同じ要求をもう一度送る。投げれば失敗のまま */
   onError?: Readonly<Record<string, (error: ApiError, retry: () => Promise<unknown>) => Promise<unknown>>>;
-  /** 呼ぶ口の差し替え（既定は window の fetch） */
+  /** 呼ぶ関数の差し替え（既定は window の fetch） */
   fetch?: typeof fetch;
 }
 
@@ -41,7 +41,7 @@ export function client<C extends Contract>(contract: C, options: ClientOptions =
   return Object.assign(call, { url: urlOf }) as unknown as ApiClient<C>;
 }
 
-/** 送って応答を読む（失敗の code に口があれば、その口の結果を呼び出しの結果にする） */
+/** 送って応答を読む（失敗の code に関数があれば、その関数の結果を呼び出しの結果にする） */
 async function run(req: SendRequest, callOptions: CallOptions, { onError, fetch: fetchImpl }: ClientOptions): Promise<unknown> {
   const attempt = async (): Promise<unknown> => {
     const res = await send(req.path, init(req, callOptions), fetchImpl);

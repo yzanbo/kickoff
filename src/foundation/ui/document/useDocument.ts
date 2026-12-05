@@ -7,9 +7,9 @@ import { readSetting, writeSetting, type SettingFamily } from "@/foundation/ui/s
 import { draftOf, freshAction, startDocument, statusAfterEdit, type DocumentDraft, type DocumentFile, type DocumentStatus } from "./documentState";
 import { notifyUnsavedChange, registerUnsaved, useUnsavedSurface, type UnsavedEntry } from "./unsaved";
 
-/** 文書の読み書きの口（ファイル・ノートが渡す。F は読んだ中身の形で、中身と指紋のほかを持ってよい） */
+/** 文書の読み書きの API（ファイル・ノートが渡す。F は読んだ中身の形で、中身と指紋のほかを持ってよい） */
 export interface DocumentSource<F extends DocumentFile = DocumentFile> {
-  /** いまの中身（SSE・窓に戻ったとき・deps が変わったときに取り直す） */
+  /** いまの中身（SSE・ウィンドウに戻ったとき・deps が変わったときに取り直す） */
   read(signal: AbortSignal): Promise<F>;
   /** 保存。expectedHash が null なら指紋なしで上書き。ほかで変わっていれば 409 の ApiError を投げる */
   write(content: string, expectedHash: string | null): Promise<{ hash: string }>;
@@ -23,7 +23,7 @@ export interface UseDocumentOptions<F extends DocumentFile = DocumentFile> {
   refetchOn?: QueryOptions<F>["refetchOn"];
   /** 変わったら取り直す値（useQuery の deps。ファイルは Git の状態を取り直した回） */
   deps?: readonly unknown[];
-  /** 窓に戻ったら取り直す（既定 true） */
+  /** ウィンドウに戻ったら取り直す（既定 true） */
   refetchOnFocus?: boolean;
   /** 保存できたとき（どこから保存しても。⌘⇧S・閉じる前の確かめも） */
   onSaved?(): void;

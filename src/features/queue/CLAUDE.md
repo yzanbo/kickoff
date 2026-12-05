@@ -1,10 +1,10 @@
 # 送信待ち（`features/queue`）
 
-送信待ちの一覧と操作、起動したときの再開の確かめ。中身と口は chat の殻（`src/features/chat/core/CLAUDE.md`）。受け入れの一覧: `docs/features.md` の `RUN-`。
+送信待ちの一覧と操作、起動したときの再開の確かめ。中身と受け手は chat の殻（`src/features/chat/core/CLAUDE.md`）。受け入れの一覧: `docs/features.md` の `RUN-`。
 
 ## 地図
 - `core/routes.ts`: 起動したときの再開の確かめのルート（コアはこれだけ）
-- `ui/queueController.ts`: 口 `createQueueController`（`POST …/queue` の `commands`・`…/queue/send`）。`useQueue`・一覧の中は `useQueueActions()`
+- `ui/queueController.ts`: API `createQueueController`（`POST …/queue` の `commands`・`…/queue/send`）。`useQueue`・一覧の中は `useQueueActions()`
 - `ui/restartResume/`: 一覧と開いているか（`restartResumes.ts`・`restartResumeDialog`）・`RestartResumeHost`。下の帯のチップ `footerItems.ts`
 - `@shared/chat/queueStops.ts`（止める印）・`QUEUE_ACTION_LOOKS`（挟む行の見た目）
 

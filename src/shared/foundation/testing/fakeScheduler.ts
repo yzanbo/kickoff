@@ -1,7 +1,7 @@
-// 手で進める偽の rAF・手すき・タイマー・時計（テストからだけ使う）。create*(deps) に渡す口（frame・idle・timer・now）の形で、
+// 手で進める偽の rAF・手すき・タイマー・時計（テストからだけ使う）。create*(deps) に渡す関数（frame・idle・timer・now）の形で、
 // 画面とコアのテストが同じものを使う。Node・DOM に依存しない
 
-/** 手で進める偽の rAF・手すき・タイマー・時計（create*(deps) に渡す口の形） */
+/** 手で進める偽の rAF・手すき・タイマー・時計（create*(deps) に渡す関数の形） */
 export interface FakeScheduler {
   /** 次のフレームの予約（取り消す関数を返す） */
   frame(fn: () => void): () => void;
@@ -29,7 +29,7 @@ interface Entry {
   cancelled: boolean;
 }
 
-/** 偽の時計を作る（時刻は start から始まる）。口は this を使わないので、関数だけを渡してよい */
+/** 偽の時計を作る（時刻は start から始まる）。どの関数も this を使わないので、関数だけを渡してよい */
 export function createFakeScheduler(start = 0): FakeScheduler {
   let now = start;
   const frames: Entry[] = [];

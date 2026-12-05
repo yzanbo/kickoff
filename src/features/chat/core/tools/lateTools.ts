@@ -10,7 +10,7 @@ import { lateAnswerText } from "@/foundation/core/aiTools/lateAnswer";
 import type { LateAnswer } from "@/foundation/core/aiTools/tool";
 
 export interface LateToolDeps {
-  /** 次の指示として送る（作業中なら止めずに伝える = 送る口の when: now） */
+  /** 次の指示として送る（作業中なら止めずに伝える = 送る関数の when: now） */
   send(chatId: number, text: string): Promise<unknown>;
   /** チャットがまだあるか（ゴミ箱のチャットは消したものとして扱う） */
   exists(chatId: number): boolean;
@@ -25,7 +25,7 @@ export class LateToolAnswers {
   constructor(private readonly deps: LateToolDeps) {}
 
   /**
-   * 1 回の作業のツールに渡す、先に答える口と止めの印（作業を止める・あとでチャットを止める・消すのどれでも止まる）。
+   * 1 回の作業のツールに渡す、先に答える関数と止めの印（作業を止める・あとでチャットを止める・消すのどれでも止まる）。
    * ツールの待ち時間に上限のない AI（Claude・Codex）は null（いまの振る舞いのまま）
    */
   forTurn(chatId: number, provider: ProviderId, turnSignal: AbortSignal): { signal: AbortSignal; lateAnswer: LateAnswer } | null {

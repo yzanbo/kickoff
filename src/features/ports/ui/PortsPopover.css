@@ -1,4 +1,4 @@
-/* 下の帯の「ポート n」と、押すと開く「ポートを使っているプロセス」の窓（features/footer/ports） */
+/* 下の帯の「ポート n」と、押すと開く「ポートを使っているプロセス」のポップオーバー（features/footer/ports） */
 @layer feature {
   .ports-popover {
     width: min(720px, calc(100vw - 24px));

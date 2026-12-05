@@ -1,4 +1,4 @@
-// リポジトリの中のファイル（一覧・読む・保存・作る・名前の変更・ゴミ箱）。操作は土台の workplaceFiles（folderFiles。ノートと同じ口）で、パスはリポジトリの外を指さないか必ず確かめる
+// リポジトリの中のファイル（一覧・読む・保存・作る・名前の変更・ゴミ箱）。操作は土台の workplaceFiles（folderFiles。ノートと同じ API）で、パスはリポジトリの外を指さないか必ず確かめる
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Invalid } from "@/foundation/core/errors";

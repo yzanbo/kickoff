@@ -1,6 +1,6 @@
 import { keepRange, type RowMetrics } from "./rowLayout";
 
-/** 行の窓（useRowWindow）が DOM から読むもの: 行の包みの位置・読んでいた位置・選択の端の行・本文の幅と文字の倍率 */
+/** 行の仮想スクロール（useRowWindow）が DOM から読むもの: 行の包みの位置・読んでいた位置・選択の端の行・本文の幅と文字の倍率 */
 
 /** 行の包みの重ねた余白（CSS の --row-ink。包みの上下に同じだけ取って外へ戻す余白）。測った高さからこの分を引く。なければ 0 */
 export function inkOf(el: HTMLElement): number {

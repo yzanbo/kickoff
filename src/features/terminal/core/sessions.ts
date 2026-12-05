@@ -247,7 +247,7 @@ export class TerminalSessions implements TerminalControl {
   }
 
   private start(key: string, cwd: string, cols: number, rows: number, owner: string, startWith: TerminalStart = {}): Session {
-    // 決まったコマンドのタブは、そのコマンドだけを流す（シェルと引数は OS の口。macOS はログインシェル）
+    // 決まったコマンドのタブは、そのコマンドだけを流す（シェルと引数は OS の API。macOS はログインシェル）
     const { shell } = this.opts;
     const env = { ...baseEnv(), ...this.opts.env, ...this.opts.envOf?.(cwd), ...startWith.env };
     const proc = this.spawn(shell.file, shell.args(startWith.command ?? null), { cols, rows, cwd, env });

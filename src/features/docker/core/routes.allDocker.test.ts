@@ -88,7 +88,7 @@ test("全 Docker: Mac 全体の数とポート（持ち主つき）、プロジ�
   );
 });
 
-test("全 Docker: アーカイブしたプロジェクトと共通のコンテナは外に入れず、そのプロジェクトの数に入れる（画面はいちばん下の欄に出す）。プロジェクトの一覧の受け口で compose ごと読める", async () => {
+test("全 Docker: アーカイブしたプロジェクトと共通のコンテナは外に入れず、そのプロジェクトの数に入れる（画面はいちばん下の欄に出す）。プロジェクトの一覧のルートで compose ごと読める", async () => {
   const s = setup({ features: ["docker"] });
   const archived = s.store.projects.create({ name: "old", repo_path: tempDir(), provider: "claude" });
   s.store.projects.update(archived.id, { archived_at: "2026-01-01T00:00:00.000Z" });

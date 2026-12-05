@@ -2,14 +2,14 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { isSidePosition, shownToolPanelPosition, toolBarFlow, toolPanelAxis, toolPanelPositionNote, toolPanelResizeEdge } from "./toolPanelLayoutModel";
 
-test("狭い窓では、左右に置いていても下に出し、上下はそのまま出す", () => {
+test("狭いウィンドウでは、左右に置いていても下に出し、上下はそのまま出す", () => {
   assert.equal(shownToolPanelPosition("right", true), "bottom");
   assert.equal(shownToolPanelPosition("left", true), "bottom");
   assert.equal(shownToolPanelPosition("top", true), "top");
   assert.equal(shownToolPanelPosition("bottom", true), "bottom");
 });
 
-test("広い窓では、選んだ位置に出す", () => {
+test("広いウィンドウでは、選んだ位置に出す", () => {
   for (const position of ["top", "bottom", "left", "right"] as const) assert.equal(shownToolPanelPosition(position, false), position);
 });
 

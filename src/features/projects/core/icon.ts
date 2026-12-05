@@ -1,4 +1,4 @@
-// プロジェクトのアイコンの手順（画像の保存・外す・読む、文字と種類の変更の確かめ）。HTTP を知らない（受け口は routes.ts）
+// プロジェクトのアイコンの手順（画像の保存・外す・読む、文字と種類の変更の確かめ）。HTTP を知らない（ルートは routes.ts）
 import type { IconCrop, ProjectIconInfo } from "@shared/projects/icon";
 import type { Project, ProjectPatch } from "@shared/projects/types";
 import { isUserProject } from "@shared/projects/kinds";
@@ -65,7 +65,7 @@ function findIcon(icons: ProjectIconStore, project: Project): { icon: StoredProj
 /** 保存した画像（なければ 404） */
 export const storedIcon = (icons: ProjectIconStore, project: Project): StoredProjectIcon => findIcon(icons, project).icon;
 
-/** 範囲を選び直す窓に渡すもの */
+/** 範囲を選び直すダイアログに渡すもの */
 export function iconInfo(icons: ProjectIconStore, project: Project): ProjectIconInfo {
   const { icon, at } = findIcon(icons, project);
   return { crop: icon.crop, image_at: at };

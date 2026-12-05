@@ -20,9 +20,9 @@ export type RenderFramePayload<R extends string = never> = { fields: Record<stri
 const frameBackground = (): string | null => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || null;
 
 /**
- * 1 つのファイルを閉じた枠（@shared/foundation/renderFrame.ts のページ。sandbox="allow-scripts" だけ）で 1 回だけ描く様子と、枠に付ける口（ref と onLoad）。
+ * 1 つのファイルを閉じた枠（@shared/foundation/renderFrame.ts のページ。sandbox="allow-scripts" だけ）で 1 回だけ描く様子と、枠に付ける props（ref と onLoad）。
  * 渡す中身（load。部品のスクリプトとファイルの中身）は初めて表に出たときに 1 回だけ読み始め、枠が読み込まれたら postMessage で渡し、描けた・描けなかったを受ける
- * （送り主がこの枠の窓で、決まった形の知らせだけ。中身は信頼しない）。1 つの枠で描くのは 1 回だけで、中身が変わったら呼ぶ側が key で作り直す。
+ * （送り主がこの枠のウィンドウで、決まった形の知らせだけ。中身は信頼しない）。1 つの枠で描くのは 1 回だけで、中身が変わったら呼ぶ側が key で作り直す。
  * 裏のタブ（Activity の hidden）では知らせの購読が外れるので、表に戻ったら、まだ渡していなければ渡し、渡していれば結果を送り直させる（status）
  */
 export function useRenderFrame<R extends string = never>(messages: RenderFrameMessages, load: () => Promise<RenderFramePayload<R>>) {

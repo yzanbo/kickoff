@@ -97,7 +97,7 @@ export function katexBoxEm(strutStyles: readonly string[]): number {
   return top + depth;
 }
 
-/** 描いた式の整えに使う DOM の口（Element の一部。テストでは偽の木を渡す） */
+/** 描いた式の整えに使う DOM の API（Element の一部。テストでは偽の木を渡す） */
 export interface KatexElementLike {
   readonly localName: string;
   readonly classList: { add(name: string): void };

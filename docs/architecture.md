@@ -43,7 +43,7 @@ scripts/  docs/    道具と文書
 | `shared/foundation` | `shared/foundation` だけ |
 | `shared/<機能>` | `shared/foundation`・`shared/<自分と下の機能>` |
 | `foundation/core`・`foundation/ui` | `shared/foundation`・自分の土台 |
-| `foundation/desktop` | `shared/foundation`・`foundation/core`（RPC・OS の口・保存先）・自分の土台 |
+| `foundation/desktop` | `shared/foundation`・`foundation/core`（RPC・OS の API・保存先）・自分の土台 |
 | `features/<機能>/core` | `shared`（自分と下の機能）・`foundation/core`・下の機能の `core/index.ts` |
 | `features/<機能>/ui` | `shared`（自分と下の機能）・`foundation/ui`・下の機能の `ui/index.ts` |
 | `features/<機能>/desktop` | `shared`・`foundation/core`・`foundation/desktop`・自分の `core`（型だけ） |
@@ -52,7 +52,7 @@ scripts/  docs/    道具と文書
 | `mobile` | `shared`・`app/shared` |
 
 - コアと画面は互いに読まない。土台は機能を、機能は `app` を読まない。機能のテストが `src/app/core/testing` を読むのは例外。
-- 下が上の力を要るときは、下が口（画面は拡張点、コアは `api` の登録の口、土台は `Kernel.workplace` などの登録先）を宣言し、上が登録して `app` が渡す。import したときの副作用で登録しない。
+- 下が上の力を要るときは、下が登録先（画面は拡張点、コアは `api`、土台は `Kernel.workplace` など）を宣言し、上が登録して `app` が渡す。import したときの副作用で登録しない。
 - ほかの機能を読むのは入口（`core/index.ts`・`ui/index.ts`。テストは `core/testing.ts`・`ui/testing.ts` も）だけ。`shared/<機能>` は直に読んでよい。
 - 外の AI の SDK を読むのは `ai` の実装の決めたファイルだけ。
 - これらは `scripts/check-structure.mjs` がコミット時に確かめる（決まりの表は `scripts/structure.config.mjs`）。
@@ -65,15 +65,15 @@ scripts/  docs/    道具と文書
 |---|---|---|
 | 1 | `settings` | 設定の画面（入れ物。節と項目は各機能が登録）・設定のルート |
 | 2 | `panel` | タブの入れ物（欄・ペインの分割・タブの列・種類の登録） |
-| 3 | `palette` | 探す窓（⌘K・全文検索。探す対象は各機能が登録） |
+| 3 | `palette` | コマンドパレット（⌘K・全文検索。対象は各機能が登録） |
 | 4 | `trash` | ゴミ箱（一覧・戻す・消す。種類は各機能が登録） |
 | 5 | `projects` | プロジェクト（印・並び・新規・編集・プロジェクトの画面とその表・ツールパネル） |
 | 6 | `groups` | グループ |
 | 7 | `ai` | AI のつなぎ込み（プロバイダー・ログイン・モデルと選択・使用状況・CLI の更新の知らせ） |
-| 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・AI のツール・開く口・状態の印） |
+| 8 | `chat` | チャットの背骨（型・店・実行の状態機械・出す箱・記録・承認・AI のツール・開く頼み・状態の印） |
 | 9 | `guard` | 守り（書き込み・見せない DB・自分を守る・砂場） |
 | 10 | `attachments` | 添付と「AI に渡す」 |
-| 11 | `composer` | 入力欄（文を書く欄の芯・下書きの店・送る口・差し込み口） |
+| 11 | `composer` | 入力欄（文を書く欄の芯・下書きの店・送る関数・登録先） |
 | 12 | `snippets` | 定型文 |
 | 13 | `compact` | 圧縮と、圧縮前・圧縮後の指示 |
 | 14 | `subagents` | サブエージェント |
@@ -107,10 +107,10 @@ scripts/  docs/    道具と文書
 
 機能ではなく土台に置くもの:
 
-- 作業場所（本体のフォルダかワークツリーか）: git の実行・いちばん深い作業場所・`?worktree=` の解決・作る人の登録（`src/foundation/core/workplace/`）、型・選ぶ部品・色・ワークツリーの一覧の口（`src/foundation/ui/workplace/`）。
-- 開く口と移動: ルーター・`open(行き先)`・別ウィンドウ・ウィンドウ間の知らせ（`src/foundation/ui/navigation/`）。外で開く・外部リンク（`src/foundation/ui/external/`）。
+- 作業場所（本体のフォルダかワークツリーか）: git の実行・いちばん深い作業場所・`?worktree=` の解決・作る人の登録（`src/foundation/core/workplace/`）、型・選ぶ部品・色・ワークツリーの一覧（`src/foundation/ui/workplace/`）。
+- 開く・移動: ルーター・`open(行き先)`・別ウィンドウ・ウィンドウ間の知らせ（`src/foundation/ui/navigation/`）。外で開く・外部リンク（`src/foundation/ui/external/`）。
 - コマンド（⌘K・ショートカット・キーの表示の表。`src/foundation/ui/commands/`）。殻の拡張点（`appHosts`・`footerItems`。`src/foundation/ui/shell/`）。
-- フォルダの中のファイルの操作（作る・名前を変える・動かす・ゴミ箱へ。ノート・ファイル・添付が同じ口。`src/foundation/core/files/`）。
+- フォルダの中のファイルの操作（作る・名前を変える・動かす・ゴミ箱へ。ノート・ファイル・添付が同じ関数。`src/foundation/core/files/`）。
 - アプリの殻（配置・下の帯・別ウィンドウの入口）は `src/app/renderer/`。
 
 ## 4. 共通の仕組み
@@ -118,12 +118,12 @@ scripts/  docs/    道具と文書
 ### 取り決め
 - 表を 1 回書き、両側を作る（HTTP・SSE・コアとメインの RPC・IPC・AI のツール・設定）。部品は `@shared/foundation/contract`（`route`・`Contract`・`Same` = 2 つの型が両向きに同じか）。
 - HTTP は `src/shared/<機能>/contract.ts` の `"POST /api/snippets"` の形のキーの表。コアは `implement(contract, { キー: { body: zod, handler } })`、画面とスマホは `client(contract)`。呼び出しは `呼び出し(キー, { params, query, body }, 選択肢)` の 1 つの形。
-- SSE は `src/shared/<機能>/events.ts` が土台の空の `ServerEventMap` に `declare module` で足す。値の表は `src/app/shared/contracts.ts` が並べる。端末に開く口は取り決めの `access`。
+- SSE は `src/shared/<機能>/events.ts` が土台の空の `ServerEventMap` に `declare module` で足す。値の表は `src/app/shared/contracts.ts` が並べる。端末に開く API は取り決めの `access`。
 - 設定は `src/shared/<機能>/settings.ts` の `setting({ default })`（束ねは `src/app/shared/settings.ts`、PUT の zod は機能の `core/settings.ts`）。
 
 ### コアの土台
 - `Kernel`: `clock`・`bus`・`db`・`exec`・`platform`・`paths`・`settings`・`secrets`・`log`・`workplace`。
-- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の機能の `api` の登録の口を呼ぶ（`chat.api.addTurnContributor`・`trash.api.registerKind`）。器（DI コンテナ）は入れない。
+- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の機能の `api` に登録する（`chat.api.addTurnContributor`・`trash.api.registerKind`）。器（DI コンテナ）は入れない。
 - `src/app/core/assemble.ts` が機能を並び順に作る。本物（`startCore`）もテスト（`createTestCore({ features })`）も同じ組み立てを通る。止める順は `src/foundation/core/serve.ts`。
 - 失敗は `Invalid` / `NotFound` / `Conflict`（`src/foundation/core/errors.ts`）を投げ、HTTP の土台が状態コードにする。
 
@@ -132,7 +132,7 @@ scripts/  docs/    道具と文書
 - 知らない系統・版の DB は開かずに止まる。秘密の値は `secrets` の表（`createSecretStore`）。
 
 ### 拡張点（画面）
-入れ物が `definePoint<T>(名前)` で口を宣言し、機能が `ui/contributes.ts` で項目を出し、`src/app/renderer/registry.ts` が最初の描画より前に 1 回だけ入れる。重い部品は `lazyPart`。増やすのは、入れ物が 3 つ以上の機能を並べるときだけ。
+入れ物が `definePoint<T>(名前)` で拡張点を宣言し、機能が `ui/contributes.ts` で項目を出し、`src/app/renderer/registry.ts` が最初の描画より前に 1 回だけ入れる。重い部品は `lazyPart`。増やすのは、入れ物が 3 つ以上の機能を並べるときだけ。
 
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
@@ -156,7 +156,7 @@ scripts/  docs/    道具と文書
 
 ### チャットの実行
 - 純粋な `step(state, event, env)`（出来事 → 状態と命令）と、命令を実行する殻 `ChatRunner`。作業中（`isBusy`）は `phase` が `idle` でないことだけ。
-- 送信待ちと預かりは出す箱 `Outbox` 1 つ（`chat_outbox` に丸ごと書く）。自動で送らない理由は門（`gates`）で持ち、保存しない。送る口は `message`（`when`）1 本。
+- 送信待ちと預かりは出す箱 `Outbox` 1 つ（`chat_outbox` に丸ごと書く）。自動で送らない理由は門（`gates`）で持ち、保存しない。送る関数は `message`（`when`）1 本。
 - 上の機能は `TurnContributor`（環境変数・フォルダ・システムプロンプトの節・`gate`・`around`・`afterTurn`）を `addTurnContributor` で足す。AI のツールは足さない。
 - 「作業中でないと確かめる → 用意 → 確定 → 失敗なら戻す」は `withIdleChat`、作業の終わりの予約は `reserveAtTurnEnd`。
 
@@ -218,7 +218,7 @@ scripts/  docs/    道具と文書
 | AI によってできること | `ProviderCapability` | できないものは理由を出す |
 | AI を替えて続ける | `providerHandoff`・`chat_provider_sessions` | 会話を別の AI に引き継ぐ |
 | 記録で引き継ぎ | `transcript_handoff`・`continuationAt` | 会話を写せないとき文で渡す（チップ） |
-| 先に答える | `answerInTime`・`LateToolAnswers` | 待ちに上限のある AI に「まだ終わっていません」と答え、結果は次の指示で |
+| 先に答える | `answerInTime`・`LateToolAnswers` | 待ちに上限のある AI に「まだ終わっていません」と答え結果は次の指示で |
 | AI のログインの仕方 | `ProviderAuthMode` | サブスク / API キー |
 | AI の操作ツール | `defineAiTool`・`AiToolGroup`・`McpToolHost` | Kickoff が AI に渡すツール |
 | 守り | `ToolGate`・`guardWrites` | ツールの形によらず当てる判定 |
@@ -236,23 +236,24 @@ scripts/  docs/    道具と文書
 | チップ / バッジ | `AttachmentChip` / `RunSpecBadge` | 押せる・外せるラベル / 見るだけの表示（形は `Tag`） |
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
-| 拡張点 | `definePoint`・`contributes` | 口に機能が登録する |
+| 登録先 / 拡張点 | `addTurnContributor` / `definePoint` | 上が登録する所 / その画面の仕組み |
 | 画面の保存 | `defineSettings`・`useSetting` | 宣言しないキーは起動で消える |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
 | 土台の束 / 機能 | `Kernel`・`CoreFeature` | |
 | 取り決め | `Contract`・`implement`・`client` | |
 | 呼び主 / 呼び手 | `Caller`・`ApiClient` | コアから見た相手 / 画面の呼び出し |
+| 受け手 | `registerIpcHandlers` | HTTP 以外の頼み・合図を受ける所 |
 | プロジェクトフォルダ | `repo_path` | ワークツリーと並べるときだけ「本体」 |
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
-| ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかから変わった・控えなかったファイル） |
+| ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかで変わった・控えなかったファイル） |
 | 定型文 | `Snippet`・`SnippetScope` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ |
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
 | Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は見るだけ） |
-| リンクの小窓 | `LinkTooltip` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
+| リンクのポップオーバー | `LinkPopover` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
 | セルを開く | `openCell`・`OpenCell` | ノートの表のセルを表のままその場で書く |
@@ -285,7 +286,7 @@ scripts/  docs/    道具と文書
 | 保存データ | 引き継がない。古い DB・古いキーを読む・写す・消すコードは持たない |
 | 機能 | 使っていない機能・設定も消さない（候補は報告にだけ書く） |
 | AI | API キーを前提にしない（サブスクで使えるものだけ）。AI の ID は閉じた一覧 |
-| 取り決めに zod を入れない | スマホ・preload・画面の束に入れないため。zod はコアとメインの受け口だけ |
+| 取り決めに zod を入れない | スマホ・preload・画面の束に入れないため。zod はコアのルートとメインの受け手だけ |
 | npm のワークスペースにしない | スマホの React の版と EAS Build が別のまとまりを前提にするため |
 | 境界の検査は自前 | TypeScript 7 で ESLint 系が素直に動かないため（`scripts/check-structure.mjs`） |
 | CSS Modules・入れ子を採らない | 行が減らず、危なさが増える |
@@ -294,10 +295,10 @@ scripts/  docs/    道具と文書
 
 測った数:
 
-- 会話の流れの窓（`useRowWindow`）はライブラリに替えない（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。数千ターンで要素が 10 万個を超え画面が真っ黒になったが、窓なら上へ 50 画面読んでも約 200 個。
+- 会話の流れの仮想スクロール（`useRowWindow`）は自前（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。上へ 50 画面読んでも要素は約 200 個（なければ数千ターンで 10 万個を超える）。
 - 読んでいた位置はブラウザのスクロールアンカーに任せ、いちばん上で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれが最大 0.7px 対 3,300px。
-- サイドバー・ボードは窓にせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全行を前提にする）。1,000 チャットで最初に見えるまで、サイドバー 144〜270ms → 29〜51ms・ボード 226〜378ms → 30〜113ms（`scripts/perf/lists.mjs`）。
-- 記録が届いたときは記録全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms（95% で 0.8ms）なので、届いた分だけ計算する形は作らない。
+- サイドバー・ボードは仮想スクロールにせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全行を前提）。1,000 チャットで表示まで約 1/3〜1/7（`scripts/perf/lists.mjs`）。
+- 記録が届いたら記録全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms なので、届いた分だけ計算する形は作らない。
 - 裏のタブの会話の欄は `Activity` の hidden で止める。裏に 6 つ開いて表で返答を書かせながら打つと、1 文字の遅れが中央値 22ms → 15ms。
 - 一番下への付いていきは、大きさの知らせの中でずれたときだけ寄せる（effect で毎回 `scrollTop` を書くと 1 文字に約 50ms）。
 - 開発版は React Compiler の結果を控える（`dev-transform-cache.mjs`）。起動 21→5.8 秒。

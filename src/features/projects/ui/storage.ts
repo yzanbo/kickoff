@@ -14,11 +14,6 @@ export const storage = defineSettings("projects", {
   tagFilter: list(),
   // サイドバーのタグの行の並び（ドラッグで並べた順のタグの名前。並べていないタグは後ろに名前順。メニューのタグも同じ順）
   tagOrder: list(),
-  /**
-   * プロジェクトの画面の見出しの行（名前・設定・ボード / チャットの切り替え・状態ごとの数・一覧のボタン）の出し方（show = 表示 / hover = 上端に寄せたときだけ表示。
-   * 非表示はない: ボードとチャットを切り替えるアイコンがこの行にあるため。前に覚えた hide は初めの show に戻る。page/headerMode.ts）
-   */
-  headerMode: choice(["show", "hover"], "show"),
   /** 画面の見出しのプロジェクトの切り替えに、名前の前のアイコン（印）を出すか（切り替えの右クリックの「アイコンを表示」。全プロジェクトで共通） */
   switcherIcon: flag(true),
   // ここから下のツールパネル・ツールバーの保存のうち、tabOrder・projectChat…・side… はキーが前の名前のまま（キーは名前から作るので、名前を変えると保存した値を引き継げない）
@@ -32,7 +27,7 @@ export const storage = defineSettings("projects", {
   toolPanelLeftWidth: number(367),
   /** 上に置いたときのツールパネルの高さ（px。下端のつまみのドラッグ） */
   toolPanelTopHeight: number(320),
-  /** 下に置いたとき（狭い窓で左右から下へ移したときも）のツールパネルの高さ（px。上端のつまみのドラッグ） */
+  /** 下に置いたとき（狭いウィンドウで左右から下へ移したときも）のツールパネルの高さ（px。上端のつまみのドラッグ） */
   toolPanelBottomHeight: number(320),
   /** ツールパネルを横幅いっぱい（左のサイドバーの右から画面の右端まで）に広げているか（タブの列の左端の切り替え。アプリ全体） */
   projectChatMaximized: flag(),

@@ -1,5 +1,5 @@
-// ゴミ箱の取り決め（受け口は src/features/trash/core/routes/trash.ts）と、上の機能が受けるもの（アーカイブ済みのチャットの整理・持ち主のない会話記録。
-// 設定の「ゴミ箱と整理」が呼び、受け口は chat の src/features/chat/core/routes/sessions.ts）。どれも端末には開かない
+// ゴミ箱の取り決め（ルートは src/features/trash/core/routes/trash.ts）と、上の機能が受けるもの（アーカイブ済みのチャットの整理・持ち主のない会話記録。
+// 設定の「ゴミ箱と整理」が呼び、ルートは chat の src/features/chat/core/routes/sessions.ts）。どれも端末には開かない
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type {
   ArchiveCleanupBody,

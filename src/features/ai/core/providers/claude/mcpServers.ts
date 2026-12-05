@@ -1,4 +1,4 @@
-// コアの MCP サーバーの口（ProviderTurnParams.tools）を Claude Code の書き方にする
+// コアの MCP サーバーの接続先（ProviderTurnParams.tools）を Claude Code の書き方にする
 import type { McpHttpServerConfig } from "./wire";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 

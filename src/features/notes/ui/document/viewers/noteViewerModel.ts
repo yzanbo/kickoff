@@ -60,7 +60,7 @@ export const offersQuickLook = (viewer: NoteFrameContent): boolean => QUICK_LOOK
 export const noteSharesWithAi = (area: NoteArea, path: string): boolean => area !== "ai_hidden" && !isHiddenNotePath(path);
 
 /**
- * 一覧から見た、開いたファイルの版（最後に変えた時刻）。一覧は外の変更の知らせ・窓に戻ったときに取り直すので、変わったときだけ版が変わる
+ * 一覧から見た、開いたファイルの版（最後に変えた時刻）。一覧は外の変更の知らせ・ウィンドウに戻ったときに取り直すので、変わったときだけ版が変わる
  * （知らせは重なって届き、どれが変わったか分からない知らせ（path が null）もあるので、知らせのたびに読み直さない）。
  * missing = 読み終えた一覧にない（消された・動かされた）。読み終えるまでは版 null で、ないとはみなさない
  */

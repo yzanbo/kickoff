@@ -15,9 +15,9 @@ type RewindDeps = {
   store: Pick<ChatStoreDeps, "chats" | "events" | "projects">;
   runner: ChatRunner;
   providers: Record<ProviderId, AgentProvider>;
-  /** 記録で引き継ぐ文の長文を置く添付の口（確かめ直しで断ったら、置いたものを消す） */
+  /** 記録で引き継ぐ文の長文を置く添付の API（確かめ直しで断ったら、置いたものを消す） */
   files: TranscriptFiles & Pick<ChatAttachments, "discard">;
-  /** 消した記録まで引き継いだ、離れた AI のセッションの覚えを捨てる口（providerSwitch が実装する。なければ覚えがない） */
+  /** 消した記録まで引き継いだ、離れた AI のセッションの覚えを捨てる関数（providerSwitch が実装する。なければ覚えがない） */
   providerHandoff?: Pick<ProviderHandoffPort, "rewound">;
   /** ファイルの控え（取らない設定なら null で、ファイルは戻せない） */
   fileSnapshots: FileSnapshots | null;

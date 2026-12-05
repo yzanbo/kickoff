@@ -1,4 +1,4 @@
-// ノートの外の画像の受け口（取り決め @shared/remoteImages/contract.ts の noteImagesContract）
+// ノートの外の画像のルート（取り決め @shared/remoteImages/contract.ts の noteImagesContract）
 import { z } from "zod";
 import type { Project } from "@shared/projects/types";
 import { noteImagesContract } from "@shared/remoteImages/contract";

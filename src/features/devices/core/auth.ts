@@ -1,4 +1,4 @@
-// 端末のトークンを呼び主にする口（土台の認証 DeviceAuth の実装）。端末は devices の店（トークンは hash で引く）、スマホ連携のオンは設定
+// 端末のトークンから呼び主を決める認証（土台の DeviceAuth の実装）。端末は devices の店（トークンは hash で引く）、スマホ連携のオンは設定
 import type { DeviceAuth } from "@/foundation/core/http/auth";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { DeviceStore } from "./db/devices";

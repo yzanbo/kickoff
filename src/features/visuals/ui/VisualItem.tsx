@@ -152,7 +152,7 @@ function VisualCard({ visual, eventId }: { visual: ChatVisual; eventId: number }
   const maxHeight = Math.round(window.innerHeight * MAX_HEIGHT_RATIO);
   const heightKey = frameHeightKey(visual.id, visual.code);
   const boxHeight = rememberedFrameHeight(heightKey);
-  // 中を触った図（押した・入力した）は、流れの窓で行を外さない（読み直すと中で選んだ・動かした状態が消えるため）。触っていない図は外し、戻ったら読み直す
+  // 中を触った図（押した・入力した）は、流れの仮想スクロールで行を外さない（読み直すと中で選んだ・動かした状態が消えるため）。触っていない図は外し、戻ったら読み直す
   const [touched, setTouched] = useState(false);
   // 中身が変わったら（描き直した）、前の中身の失敗は消す
   const shownError = error?.code === visual.code ? error.message : null;

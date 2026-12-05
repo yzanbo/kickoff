@@ -26,11 +26,11 @@ export interface WorkplaceMoveDeps {
 export interface WorkplaceMoveApi {
   /** チャットの作業場所を移す（作業場所が変わる道はすべてここ。利用者が移すときは作業中なら 409） */
   move: ReturnType<typeof createMover>;
-  /** 作業場所で動いている内蔵ターミナルを聞く口を受ける（terminal が createTerminal の中で登録する） */
+  /** 作業場所で動いている内蔵ターミナルを聞く関数を受ける（terminal が createTerminal の中で登録する） */
   provideRunningTerminals(port: RunningTerminalsPort): void;
 }
 
-/** 作業場所の移動: 移す口・ルート（別のプロジェクトへ・作業場所・予約の取り消し）・AI が作業場所を移す予約のツール（move_workplace・cancel_workplace_move）と、移したあと最初の実行に添える知らせ */
+/** 作業場所の移動: 移す関数・ルート（別のプロジェクトへ・作業場所・予約の取り消し）・AI が作業場所を移す予約のツール（move_workplace・cancel_workplace_move）と、移したあと最初の実行に添える知らせ */
 export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFeature<WorkplaceMoveApi> {
   const { store, runner, sessionTrash } = deps.chat;
   const move = createMover({ store, providers: deps.ai.providers, sessionTrash, runner, uploads: deps.uploads });

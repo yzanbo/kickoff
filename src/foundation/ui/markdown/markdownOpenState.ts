@@ -1,4 +1,4 @@
-// たたむ部分（details）の開閉を、部品の外に覚える口。チャットの画面を作り直しても（休ませたタブに戻った）開閉を戻すため、
+// たたむ部分（details）の開閉を、部品の外に覚える仕組み。チャットの画面を作り直しても（休ませたタブに戻った）開閉を戻すため、
 // 入れ物（チャットの返答）が見え方の店を渡す。渡さなければ部品の中の state だけで持つ（ノートのプレビューなど）
 import { createContext } from "react";
 import type { Element, ElementContent } from "hast";

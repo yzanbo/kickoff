@@ -42,7 +42,7 @@ export function createCommonNotes(d: {
   settings(): AppSettings;
   /** ノートの親フォルダの既定（設定の notes_dir が null のとき） */
   defaultRoot: string;
-  /** フォルダをノートのフォルダにしているプロジェクトを引く口（_common を予約する前に note_folder が _common になったもの・note_dir で選んだもの） */
+  /** フォルダをノートのフォルダにしているプロジェクトを引く関数（_common を予約する前に note_folder が _common になったもの・note_dir で選んだもの） */
   noteDirOwners: NoteDirs["noteDirOwners"];
 }): CommonNotes {
   const store = d.projects.store;
@@ -56,7 +56,7 @@ export function createCommonNotes(d: {
   // 共通はゴミ箱に入れさせないので、ゴミ箱は探さない
   const owned = () => store.list().find(isCommonProject);
   /**
-   * フォルダ（実体）を本体にしている、共通でないプロジェクトを引く口（ゴミ箱のものも。repo_path は 1 つのプロジェクトにだけ登録できる）。
+   * フォルダ（実体）を本体にしている、共通でないプロジェクトを引く関数（ゴミ箱のものも。repo_path は 1 つのプロジェクトにだけ登録できる）。
    * いくつものフォルダを引けるよう、一覧は 1 回だけ読み、本体の実体のパスは要るものだけを 1 回ずつ解く
    */
   const repoOwners = (except: number | undefined) => {

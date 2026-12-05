@@ -38,7 +38,7 @@ test("待ちの列: 作業中に送った指示は列に入り、終わったら
 
 test("待ちの列: 止めた・失敗したときも次を送り、「すぐ送る」は作業を止めない（伝えられなければ預かり、作業の終わりに送信待ちより先に送る）", async () => {
   const { gates, script } = gatedScript();
-  // 足す口はあるが、発言を足せない（断る）偽のプロバイダー
+  // 足す関数はあるが、発言を足せない（断る）偽のプロバイダー
   const { store, runner, provider, project } = setup((params, cb, signal) => (cb.control?.({ tell: () => false, stopTask: async () => {} }), script(params, cb, signal)));
   const chat = await runner.start({ projectId: project.id, prompt: "1" });
   await until(() => gates.length === 1);
@@ -118,7 +118,7 @@ test("作業が終わるのと同時に「いま」で送って足せなかっ�
   let calls = 0;
   const { store, runner, provider, project } = setup(async (_p, cb) => {
     if (++calls > 1) return { status: "completed", sessionId: "s1" };
-    // 作業中に足せる口はあるが、返答を書き終えて閉じている（足せない）
+    // 作業中に足す関数はあるが、返答を書き終えて閉じている（足せない）
     cb.control?.({ tell: () => false, stopTask: async () => {} });
     await new Promise<void>((r) => (release = r));
     cb.control?.(null);
@@ -138,7 +138,7 @@ test("作業が終わるのと同時に「いま」で送って足せなかっ�
 test("足せなかった「いま」は預かった順に送る: 作業の終わりに 1 件目を新しい作業として送り、その作業にも足せなければ残りは預かりの先頭に残して次の終わりに送る", async () => {
   const releases: (() => void)[] = [];
   const { runner, provider, project } = setup(async (_p, cb) => {
-    // どの作業も、作業中に足せる口はあるが閉じている（足せない）
+    // どの作業も、作業中に足す関数はあるが閉じている（足せない）
     cb.control?.({ tell: () => false, stopTask: async () => {} });
     await new Promise<void>((r) => releases.push(r));
     cb.control?.(null);
@@ -164,14 +164,14 @@ test("足せなかった「いま」は預かった順に送る: 作業の終わ
   await until(() => !runner.isBusy(chat.id));
 });
 
-test("動かし始めたばかりで足す口がまだないときの「いま」は、預かった時点ですぐ答え、口ができたら足す（預かったままにしない）", async () => {
+test("動かし始めたばかりで足す関数がまだないときの「いま」は、預かった時点ですぐ答え、足す関数ができたら足す（預かったままにしない）", async () => {
   const told: string[] = [];
   let release: (() => void) | undefined;
   let openControl: (() => void) | undefined;
-  // 口ができるのは「いま」を頼んだあと（時間では決めない。口ができるまで待つ上限はない = 口ができた知らせで足す）
+  // 足す関数ができるのは「いま」を頼んだあと（時間では決めない。できるまで待つ上限はない = できた知らせで足す）
   const { runner, project } = setupCore(
     new ScriptedProvider(async (_p, cb) => {
-      // Claude Code を立ち上げている間（足す口がまだない）
+      // Claude Code を立ち上げている間（足す関数がまだない）
       await new Promise<void>((r) => (openControl = r));
       cb.control?.({ tell: (text) => Boolean(told.push(text)), stopTask: async () => {} });
       await new Promise<void>((r) => (release = r));

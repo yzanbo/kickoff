@@ -1,4 +1,4 @@
-// プロジェクトの AI ごとのチャットの既定（プロジェクトごと。使い始めたときに 1 回読み、変えたら知らせ project_ai_defaults で直す = ほかの窓で変えても届く）
+// プロジェクトの AI ごとのチャットの既定（プロジェクトごと。使い始めたときに 1 回読み、変えたら知らせ project_ai_defaults で直す = ほかのウィンドウで変えても届く）
 import type { ProjectAiDefaults } from "@shared/ai/chatOptions";
 import type { ChatOptionsPatch, ProviderId } from "@shared/settings/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";

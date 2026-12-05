@@ -13,7 +13,7 @@ function setup() {
 
 const done = { content: [{ type: "text" as const, text: "チャットを作りました" }] };
 
-test("LateToolAnswers: ツールの待ち時間に上限のない AI（Claude・Codex）には先に答える口を渡さない。Gemini は上限 3 分の 2/3 で先に答える", () => {
+test("LateToolAnswers: ツールの待ち時間に上限のない AI（Claude・Codex）には先に答える関数を渡さない。Gemini は上限 3 分の 2/3 で先に答える", () => {
   const { late } = setup();
   const turn = new AbortController().signal;
   assert.equal(late.forTurn(1, "claude", turn), null);

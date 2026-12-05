@@ -1,4 +1,4 @@
-// 変更の一覧のまとまり（ステージ済み / 未ステージ）と、ファイルのタブに出す差分の決め方（files の口 filesGit が使う）
+// 変更の一覧のまとまり（ステージ済み / 未ステージ）と、ファイルのタブに出す差分の決め方（files の登録先 filesGit が使う）
 import type { GitFileChange, GitStatus } from "@shared/git/types";
 import type { Selection } from "@/features/files/ui";
 

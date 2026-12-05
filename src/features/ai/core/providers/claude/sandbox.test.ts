@@ -20,7 +20,7 @@ test("Claude Code の砂場: AI に見せないノートの場所は読みも止
   assert.equal(claudeSandbox({ writableDirs: [], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: [] }).filesystem?.denyRead, undefined);
 });
 
-test("Claude Code の砂場: 保存先は denyRead で読みを止め、中の例外は allowRead で戻す。書きは、中に書ける例外がないときだけ denyWrite に入れる（denyWrite の中を書けるように戻す口がない）", () => {
+test("Claude Code の砂場: 保存先は denyRead で読みを止め、中の例外は allowRead で戻す。書きは、中に書ける例外がないときだけ denyWrite に入れる（denyWrite の中を書けるように戻す設定がない）", () => {
   const store = { dir: "/kf", readable: ["/kf/bin", "/kf/uploads"], writable: ["/kf/trash"] };
   const base = { writableDirs: ["/w", "/kf/trash"], readOnlyDirs: ["/kf/uploads"], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/kf/_ai-hidden"] };
   assert.deepEqual(claudeSandbox({ ...base, store }).filesystem, {

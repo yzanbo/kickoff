@@ -1,4 +1,4 @@
-// 状態ごとのチャット（すべてのプロジェクトの窓 AllStateChats・⌘⇧A）のまとめ方の選択肢と、プロジェクトごとに分ける純粋な関数
+// 状態ごとのチャット（すべてのプロジェクトのポップオーバー AllStateChats・⌘⇧A）のまとめ方の選択肢と、プロジェクトごとに分ける純粋な関数
 
 /** まとめ方（state = 状態ごとだけ / project = プロジェクトの見出しの下を状態ごとに分ける） */
 export const STATE_CHATS_GROUPINGS = ["state", "project"] as const;

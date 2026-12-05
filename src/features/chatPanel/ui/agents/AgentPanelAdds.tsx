@@ -86,7 +86,7 @@ function AgentPanelAddItems({ panel, popout, onNewChild }: { panel: PanelControl
   const chatId = at && typeof at.scope === "number" ? at.scope : 0;
   const chat = useKnownChat(chatId);
   const subagentNav = useOptionalSubagentNav();
-  // チャットの店の取り出し口を直接読む（会話の欄が配る context は、右の欄の外にある）
+  // チャットの店のセレクターを直接読む（会話の欄が配る context は、右の欄の外にある）
   const { tree } = chatSubagents.useFor(chatId);
   const [archivedKeys] = useSetting(subagentsSettings.archived(chatId));
   const children = (useChildChats().get(chatId) ?? []).filter((c) => c.archived_at === null);

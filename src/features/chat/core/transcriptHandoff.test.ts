@@ -58,7 +58,7 @@ test("載せきれなければ新しい方から行ごとに入るだけ。い�
   assert.deepEqual(inlineTail([{ eventId: 1, text: "短い" }]), { lines: ["短い"], cut: false });
 });
 
-/** 置いた文を覚える添付の口 */
+/** 置いた文を覚える添付の API */
 function memoryFiles(known: Record<string, string> = {}) {
   const saved = new Map<string, string>();
   const files: TranscriptFiles = {

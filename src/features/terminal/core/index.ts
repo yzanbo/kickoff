@@ -11,7 +11,7 @@ import type { TerminalShell } from "./shell";
 import { terminalToolGroup } from "./tools";
 import { terminalRoutes, type TerminalDevices } from "./routes/terminals";
 
-/** ほかに出す口（コアのプロセスが、閉じた画面のシェルを止める） */
+/** ほかに出す API（コアのプロセスが、閉じた画面のシェルを止める） */
 export type TerminalApi = Pick<TerminalSessions, "closeOwnedBy">;
 
 export interface TerminalEnv {
@@ -32,13 +32,13 @@ export function createTerminal(
   const terminals = new TerminalSessions({ shell: env.shell, env: env.env, envOf: (cwd) => deps.worktrees.envs.envFor(cwd), spawn: env.spawn });
   // そのフォルダ（とその中）で動いているシェル（projectId を渡せば、そのプロジェクトか、プロジェクトのないものだけ）
   const inside = (dir: string, projectId: number | null) => terminals.list().filter((t) => (projectId === null || t.project_id === null || t.project_id === projectId) && isInside(dir, t.cwd));
-  // 作業場所を移す前の確かめと、ワークツリーを消す前の確かめ・消すときに止めるのは、同じ口を渡す（数え方を 1 つにする）
+  // 作業場所を移す前の確かめと、ワークツリーを消す前の確かめ・消すときに止めるのは、同じ関数を渡す（数え方を 1 つにする）
   const port: WorktreeTerminalsPort = {
     in: (dir, projectId) => inside(dir, projectId).map((t) => ({ title: t.title, command: t.command })),
     stop: (dir) => {
       const keys = inside(dir, null).map((t) => t.key);
       for (const key of keys) terminals.stop(key, "[ワークツリーを消したので止めました]");
-      // 止めたシェルのタブは画面からも閉じる（確認の言葉が「閉じる」なので。どの窓のタブも・AI の後始末で止めたものも）
+      // 止めたシェルのタブは画面からも閉じる（確認の言葉が「閉じる」なので。どのウィンドウのタブも・AI の後始末で止めたものも）
       if (keys.length > 0) k.bus.publish({ type: "terminals_stopped", keys });
     },
   };

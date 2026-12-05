@@ -56,7 +56,7 @@ export function ContextMeter({
   const tokens = chat?.context_tokens ?? 0;
   const windowSize = chat?.context_window ?? null;
   const pct = windowSize ? Math.min(100, Math.round((tokens / windowSize) * 100)) : 0;
-  // 自動圧縮が始まるところ（設定で決めたときだけ。トークン数と、窓に対する %）
+  // 自動圧縮が始まるところ（設定で決めたときだけ。トークン数と、コンテキストウィンドウに対する %）
   const compactPct = useAppSettings().data?.auto_compact_pct ?? null;
   const compactAt = compactPct === null ? null : autoCompactThreshold(windowSize, compactPct);
   const markPct = compactAt !== null && windowSize ? (compactAt / windowSize) * 100 : null;

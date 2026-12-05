@@ -12,7 +12,7 @@ export type CardWhere = "shown" | "above" | "below" | "away";
 /** 少しでも見えていれば「見えている」に数える高さ（px。端に 1 行だけ覗いているものは数えない） */
 const PEEK = 24;
 
-/** カードの場所を決める（card が null = 流れの窓の外で、まだ描いていない） */
+/** カードの場所を決める（card が null = 流れの仮想スクロールの外で、まだ描いていない） */
 export function cardWhere(card: Span | null, view: Span): CardWhere {
   if (!card) return "away";
   if (card.bottom < view.top + PEEK) return "above";

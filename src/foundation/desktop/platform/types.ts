@@ -1,4 +1,4 @@
-// メインプロセスの OS ごとに違う処理の口（デスクトップのアプリだけで使うもの。コアと共通のものは core/platform の HostPlatform）
+// メインプロセスの OS ごとに違う処理の API（デスクトップのアプリだけで使うもの。コアと共通のものは core/platform の HostPlatform）
 import type { BrowserWindow } from "electron";
 import type { ExternalBrowserId, ExternalTerminalId } from "@shared/foundation/ipc";
 
@@ -12,7 +12,7 @@ export interface AppDock {
 
 /** メインプロセスの OS ごとに違う処理 */
 export interface DesktopPlatform {
-  /** Dock の出し入れ（窓を閉じきったら消し、開いたら戻す。Dock のない OS は null） */
+  /** Dock の出し入れ（ウィンドウを閉じきったら消し、開いたら戻す。Dock のない OS は null） */
   dock: AppDock | null;
   /** 入っている外部のターミナル */
   installedTerminals: () => ExternalTerminalId[];

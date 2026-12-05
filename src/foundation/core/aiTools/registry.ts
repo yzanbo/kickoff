@@ -3,7 +3,7 @@ import { AI_TOOL_SERVERS, type AiToolServer } from "@shared/foundation/aiToolVie
 import type { AiToolDef, AiToolGroup, AiTurn, ToolDef, ToolServer } from "./tool";
 import { answerInTime } from "./lateAnswer";
 
-/** 1 回の作業の文脈につないだ、MCP の口のツール（読むだけの印は読むだけのツールにだけ付ける。待ち時間に上限のある AI には上限より前に答える） */
+/** 1 回の作業の文脈につないだ、MCP のルートに出すツール（読むだけの印は読むだけのツールにだけ付ける。待ち時間に上限のある AI には上限より前に答える） */
 function toolDefOf(def: AiToolDef, turn: AiTurn): ToolDef {
   return {
     name: def.name,

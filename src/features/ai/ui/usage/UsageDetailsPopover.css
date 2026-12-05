@@ -1,4 +1,4 @@
-/* ==== 使用状況の詳細の窓（UsageDetailsPopover） ==== */
+/* ==== 使用状況の詳細のポップオーバー（UsageDetailsPopover） ==== */
 @layer feature {
   /* 右下からふわっと出る使用状況の詳細（押した使用状況の右端にそろえて上に出す。枠と地は .popover） */
 

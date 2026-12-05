@@ -18,7 +18,7 @@ export interface PortsEnv {
   stopWaitMs?: number;
 }
 
-/** ポートを使っているプロセス（AI が残した開発サーバーに気付いて止める。調べるのは窓を開いた・チャットの実行が終わったときだけ） */
+/** ポートを使っているプロセス（AI が残した開発サーバーに気付いて止める。調べるのはポップオーバーを開いた・チャットの実行が終わったときだけ） */
 export function createPorts(k: Kernel, deps: { worktrees: WorktreesApi; projects: ProjectsApi; chat: ChatApi }, env: PortsEnv): CoreFeature<null> {
   const service = new PortProcessService({ store: { projects: deps.projects.store, worktreeEnvs: deps.worktrees.stores.worktreeEnvs }, probe: k.platform, selfPid: env.selfPid, selfBundle: k.platform.appBundleOf(process.execPath), stopWaitMs: env.stopWaitMs });
   const ports = new PortWatch(k.bus, deps.chat.runner, service, env.afterTurnMs);

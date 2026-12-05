@@ -17,8 +17,8 @@ export const TEST_RULES = [
   { pattern: /\bObject\.assign\(\s*process\.env\b/, message: "環境変数は vi.stubEnv で変える（テストごとに自動で戻る）" },
   { pattern: /\bprocess\.chdir\(/, message: "今のフォルダを変えない（プロセス全体に残る。パスを渡す）" },
   // 小文字で始まる値の後ろの ["名前"]（型の Chat["status"] は見ない）
-  { pattern: /(?<![\w$.\])])[a-z_$][\w$]*(?:\??\.[\w$]+)*\[\s*(["'])[A-Za-z_$][\w$]*\1\s*\]/, message: "角かっこで名前を読まない（private を読む書き方。公開の口か testing.ts の補助を使う。`.x` で書けるなら `.x`）" },
-  { pattern: /as unknown as \{[^}]*\}\)\.[\w$]+\s*=(?!=)/, message: "偽物に後から口を生やさない（偽物の作り方で渡す）" },
+  { pattern: /(?<![\w$.\])])[a-z_$][\w$]*(?:\??\.[\w$]+)*\[\s*(["'])[A-Za-z_$][\w$]*\1\s*\]/, message: "角かっこで名前を読まない（private を読む書き方。公開の API か testing.ts の補助を使う。`.x` で書けるなら `.x`）" },
+  { pattern: /as unknown as \{[^}]*\}\)\.[\w$]+\s*=(?!=)/, message: "偽物に関数を後から足さない（偽物の作り方で渡す）" },
   { pattern: /new Promise\(\s*\(?\s*(\w+)\s*\)?\s*=>\s*setTimeout\(\s*\1\s*,\s*[1-9]/, message: "決め打ちの時間で待たない（until・時計を進める・settle()）" },
   { pattern: /\bvi\.mock\(/, message: "vi.mock で import 先を差し替えない（計算をモデルの関数に出して確かめる）" },
   { pattern: /["']:memory:["']/, message: "メモリの DB は createTestCore か memoryDb() で作る（テストの中で開かない）" },

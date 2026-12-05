@@ -16,7 +16,7 @@ import { openSession } from "./session";
 /** ログインの終わりを待つ長さ（ブラウザでの操作の分） */
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 
-/** Sign in with ChatGPT を始める（ログインの URL と、終わりを待つ口を返す） */
+/** Sign in with ChatGPT を始める（ログインの URL と、終わりを待つ Promise を返す） */
 export async function startChatgptLogin(opts: Omit<SessionOpts, "onNotification" | "onClosed">): Promise<ProviderLogin> {
   let settle!: { resolve: (v: true) => void; reject: (e: Error) => void };
   const completed = new Promise<true>((resolve, reject) => (settle = { resolve, reject }));

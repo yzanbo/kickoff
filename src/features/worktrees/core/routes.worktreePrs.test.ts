@@ -43,7 +43,7 @@ test("ワークツリーの PR の知らせ: ワークツリーがなければ G
   ]);
   assert.ok(events.some((e) => e.type === "worktree_prs" && e.project_id === project.id && e.notices.length === 1));
 
-  // 窓に戻ったときの取り直しは、30 秒以内ならまとめる（GitHub に聞き直さない）
+  // ウィンドウに戻ったときの取り直しは、30 秒以内ならまとめる（GitHub に聞き直さない）
   await call("POST", "/api/worktree-prs/refresh");
   assert.equal(prFake.asked, 2);
 

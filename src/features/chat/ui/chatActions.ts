@@ -3,7 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
-import { alert, confirm } from "@/foundation/ui/kit/ask";
+import { alert, confirm, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { errorMessage } from "@shared/foundation/errors";
 import { knownDescendantCount } from "@/features/chat/ui/store/knownChats";
 import { open } from "@/foundation/ui/navigation/open";
@@ -11,6 +11,8 @@ import { parse } from "@/foundation/ui/navigation/router";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { showTrashedToast } from "@/features/trash/ui";
 import { readHolds } from "./state/readHolds";
+import { readSetting, writeSetting, type Setting } from "@/foundation/ui/storage";
+import { storage } from "./storage";
 
 /** 子チャットがあれば、アーカイブ・戻す・削除の確かめに添える文（子孫も一緒に扱う） */
 function childNote(chat: Pick<Chat, "id">, action: "archive" | "restore" | "delete"): string {
@@ -47,39 +49,50 @@ async function eachChat<T extends Pick<Chat, "title">>(target: T | readonly T[],
   if (failures.length > 0) await alert(`${failures.length} 件は${action}できませんでした`, failures.slice(0, 5).join("\n"));
 }
 
+/**
+ * 確かめのダイアログに「次からは確かめない」を添えて聞く（やめたら false）。設定で切ってあれば聞かずに true。
+ * チェックして実行したら設定を切る（設定の「チャット」で戻せる）
+ */
+async function confirmUnlessSkipped(setting: Setting<boolean>, options: ConfirmOptions, skipLabel: string): Promise<boolean> {
+  if (!readSetting(setting)) return true;
+  const answer = await confirm({ ...options, checks: [{ label: `${skipLabel}（設定の「チャット」で戻せます）` }] });
+  if (!answer) return false;
+  if (answer.checked[0]) writeSetting(setting, false);
+  return true;
+}
+
 /** 1 件を直に渡したものも配列にする */
 const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(target) ? (target as readonly T[]) : [target as T]);
 
 /**
  * 確かめてから、チャットをアーカイブする（どれもアーカイブ済みなら戻す。どちらも確かめる。やめたら false）。1 件なら確かめの文に名前と子チャットの数を出す。
- * アーカイブ・戻すはどこから押しても必ず確かめる（確かめずにアーカイブする操作は置かない）
+ * アーカイブ・戻すはどこから押してもここを通して確かめる。アーカイブはダイアログの「次からは確かめない」で切れる（chat:confirm-archive）が、戻すはいつも確かめる
  */
 export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarget[]): Promise<boolean> {
   const chats = listOf(target);
   const restore = chats.every((r) => r.archived_at);
   const targets = restore ? chats : chats.filter((r) => !r.archived_at);
   const one = targets.length === 1 && chats.length === 1 ? targets[0] : null;
-  const ok = await confirm(
-    one
-      ? one.archived_at
-        ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${childNote(one, "restore")}`, confirmLabel: "戻す" }
-        : {
-            title: `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
-            message: `一覧から隠れます。会話の記録は残ります。${childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
-            confirmLabel: "アーカイブ",
-          }
-      : restore
-        ? {
-            title: `${targets.length} 件のチャットをアーカイブから戻しますか？`,
-            message: "一覧に、また出るようになります。一緒にアーカイブした子チャットも戻ります（子チャットだけを先にアーカイブしていたものは、アーカイブしたままです）。",
-            confirmLabel: "戻す",
-          }
-        : {
-            title: `${targets.length} 件のチャットをアーカイブしますか？`,
-            message: "一覧から隠れます。会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。",
-            confirmLabel: "アーカイブ",
-          },
-  ).then((r) => r !== null);
+  const options: ConfirmOptions = one
+    ? one.archived_at
+      ? { title: `チャット「${chatTitle(one.title)}」をアーカイブから戻しますか？`, message: `一覧に、また出るようになります。${childNote(one, "restore")}`, confirmLabel: "戻す" }
+      : {
+          title: `チャット「${chatTitle(one.title)}」をアーカイブしますか？`,
+          message: `一覧から隠れます。会話の記録は残ります。${childNote(one, "archive")}サイドバーの「チャット」の行の「アーカイブ」を「表示」にすると出せ、右クリックのメニューから戻せます。`,
+          confirmLabel: "アーカイブ",
+        }
+    : restore
+      ? {
+          title: `${targets.length} 件のチャットをアーカイブから戻しますか？`,
+          message: "一覧に、また出るようになります。一緒にアーカイブした子チャットも戻ります（子チャットだけを先にアーカイブしていたものは、アーカイブしたままです）。",
+          confirmLabel: "戻す",
+        }
+      : {
+          title: `${targets.length} 件のチャットをアーカイブしますか？`,
+          message: "一覧から隠れます。会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。",
+          confirmLabel: "アーカイブ",
+        };
+  const ok = restore ? (await confirm(options)) !== null : await confirmUnlessSkipped(storage.settings.confirmArchive, options, "次からは確かめずにアーカイブする");
   if (ok) await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
   return ok;
 }
@@ -98,19 +111,24 @@ export async function deleteChat(chatId: number, label?: string) {
 
 /**
  * 確かめてから、チャットを削除する（やめたら false）。1 件なら確かめの文に名前と子チャットの数を出す。
+ * ダイアログの「次からは確かめない」で確かめを切れる（chat:confirm-delete。ゴミ箱から戻せ、「元に戻す」の知らせも出るため）。
  * 1 件を直に渡したら「元に戻す」の知らせ、配列で渡したら入れた件数を知らせる
  */
 export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | readonly Pick<Chat, "id" | "title">[]): Promise<boolean> {
   const chats = listOf(target);
   const one = chats.length === 1 ? chats[0] : null;
-  const ok = await confirm({
-    title: one ? `チャット「${chatTitle(one.title)}」を削除しますか？` : `${chats.length} 件のチャットを削除しますか？`,
-    message: one
-      ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${childNote(one, "delete")}残しておきたいときはアーカイブを使ってください。`
-      : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。残しておきたいときはアーカイブを使ってください。作業中のチャットは削除できません。`,
-    confirmLabel: "削除",
-    danger: true,
-  }).then((r) => r !== null);
+  const ok = await confirmUnlessSkipped(
+    storage.settings.confirmDelete,
+    {
+      title: one ? `チャット「${chatTitle(one.title)}」を削除しますか？` : `${chats.length} 件のチャットを削除しますか？`,
+      message: one
+        ? `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。${childNote(one, "delete")}残しておきたいときはアーカイブを使ってください。`
+        : `Kickoff のゴミ箱に ${TRASH_KEEP_DAYS} 日入り、その間はプロジェクトの「ゴミ箱」から戻せます（${TRASH_KEEP_DAYS} 日たつと会話の記録・添付ごと消えます）。子チャット（孫も）も一緒に削除します。残しておきたいときはアーカイブを使ってください。作業中のチャットは削除できません。`,
+      confirmLabel: "削除",
+      danger: true,
+    },
+    "次からは確かめずに削除する",
+  );
   if (!ok) return false;
   if (!Array.isArray(target)) {
     const chat = target as Pick<Chat, "id" | "title">;

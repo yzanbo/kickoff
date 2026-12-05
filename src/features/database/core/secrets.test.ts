@@ -1,4 +1,4 @@
-// DB のパスワードの暗号化（偽の暗号化の口で）: 保存の形・復号の覚え・拒否されたとき・その場で入れた値
+// DB のパスワードの暗号化（偽の暗号化の関数で）: 保存の形・復号の覚え・拒否されたとき・その場で入れた値
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { settle } from "@shared/foundation/testing/async";
@@ -61,7 +61,7 @@ test("DB のパスワード: 暗号化して置き、復号は起動している
   assert.equal(state.decrypts, 2);
 });
 
-test("DB のパスワード: 暗号化の口がなければ暗号化せずに置く（単体のコア・テスト）", async () => {
+test("DB のパスワード: 暗号化の関数がなければ暗号化せずに置く（単体のコア・テスト）", async () => {
   const { store, project } = setup({ features: ["database"] });
   const vault = new DbSecretVault(store, null);
   const c = store.dbConnections.create(project.id, await vault.seal({ ...body(), password: "plain" }));

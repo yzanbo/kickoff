@@ -6,7 +6,7 @@ import { DRAWIO_FRAME_HTML, DRAWIO_FRAME_SCRIPT } from "@shared/foundation/drawi
 import { MERMAID_FRAME_HTML, MERMAID_FRAME_SCRIPT, mermaidFrameCsp } from "@shared/foundation/mermaidFrame";
 import { renderFrameCsp } from "@shared/foundation/renderFrame";
 
-/** 枠のページを返す口（CSP の見出し・覚えない・中身の種類を推測させない） */
+/** 枠のページを返すルート（CSP の見出し・覚えない・中身の種類を推測させない） */
 export function framePage(csp: string, html: string): (c: Context) => Response {
   return (c) => {
     c.header("Content-Security-Policy", csp);

@@ -21,7 +21,7 @@ declare module "@/foundation/ui/navigation/windowBus" {
   }
 }
 
-/** 行き先（登録済みの同じ DB の接続・取り込みの案・押せない理由。受け口は database のコアの routes/dockerDb.ts） */
+/** 行き先（登録済みの同じ DB の接続・取り込みの案・押せない理由。ルートは database のコアの routes/dockerDb.ts） */
 const fetchDockerDbTarget = (projectId: number, compose: string, service: string) =>
   request<DockerDbTarget>("GET", withQuery(`/api/projects/${projectId}/docker/db`, { compose, service }));
 

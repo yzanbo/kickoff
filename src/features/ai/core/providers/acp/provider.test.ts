@@ -172,7 +172,7 @@ test("権限モード: Auto mode は通し、計画モードは plan のモー�
   assert.equal(plan.requests.filter((r) => r.method === "session/prompt").length, 1);
 });
 
-test("作業中に伝える: ACP に足す口はないので預かり、いまの指示が終わったら同じ実行の中で次の指示として送る", async () => {
+test("作業中に伝える: ACP に発言を足すメソッドはないので預かり、いまの指示が終わったら同じ実行の中で次の指示として送る", async () => {
   const agent = fakeAcpAgent({});
   const rec = recorder();
   onPrompt(agent, async (s, n) => {
@@ -261,7 +261,7 @@ test("Cursor の API キー: CURSOR_API_KEY で渡し（引数には載せない
   assert.deepEqual(reply, { outcome: { outcome: "answered", answers: [{ questionId: "q1", selectedOptionIds: ["b"] }] } });
 });
 
-test("1 回だけ聞く: 一時のセッションで聞いて返答の文を返し、権限の頼みは断り、消す口があればセッションを消す（Gemini は設定の API キーで）", async () => {
+test("1 回だけ聞く: 一時のセッションで聞いて返答の文を返し、権限の頼みは断り、消すメソッドがあればセッションを消す（Gemini は設定の API キーで）", async () => {
   const agent = fakeAcpAgent({ sessionCapabilities: { delete: {} } }, [{ id: "gemini-api-key", name: "Gemini API key" }]);
   let answer: any;
   onPrompt(agent, async (s) => {

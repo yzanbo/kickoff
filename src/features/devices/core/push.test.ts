@@ -24,7 +24,7 @@ test("expoPushResult: ok は送った、DeviceNotRegistered は宛先がもう�
   assert.throws(() => expoPushResult(null));
 });
 
-test("expoPushSender: Expo の口へ JSON で送る（アクセストークンは付けない）。Web Push の宛先はまだ送らない", async () => {
+test("expoPushSender: Expo の API へ JSON で送る（アクセストークンは付けない）。Web Push の宛先はまだ送らない", async () => {
   const calls: { url: string; init: RequestInit }[] = [];
   const fakeFetch = (async (url: string, init: RequestInit) => {
     calls.push({ url, init });

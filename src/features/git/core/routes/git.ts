@@ -157,12 +157,12 @@ export function gitRoutes({ remoteGit, projectParam, withRepoLock, autoFetch, tr
     },
     // マージ・リベースの前の見込み（取り込むものがあるか・早送りで済むか・衝突しそうなファイル）
     "GET /api/projects/:projectId/git/merge-preview": { query: workdirQuery.extend({ branch: refName }), run: ({ workdir, query }) => mergePreview(workdir, query.branch) },
-    // 強制プッシュの前の見込み（確かめの窓に、リモートから消えるコミットを添える）
+    // 強制プッシュの前の見込み（確かめのダイアログに、リモートから消えるコミットを添える）
     "GET /api/projects/:projectId/git/force-push-preview": {
       query: workdirQuery.extend({ branch: refName, amend: flagOn("0") }),
       run: ({ workdir, query }) => forcePushPreview(workdir, query.branch, query.amend),
     },
-    // リセットの前の見込み（確かめの窓に、どのブランチからもたどれなくなるコミットを添える）
+    // リセットの前の見込み（確かめのダイアログに、どのブランチからもたどれなくなるコミットを添える）
     "GET /api/projects/:projectId/git/reset-preview": { query: workdirQuery.extend({ to: refName }), run: ({ workdir, query }) => resetPreview(workdir, query.to) },
     // 途中で止まっているマージ・リベースなどを、取りやめる・続ける・飛ばす
     "POST /api/projects/:projectId/git/operation": {

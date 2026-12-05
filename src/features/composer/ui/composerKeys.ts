@@ -5,7 +5,7 @@ import type { SettingValue } from "@/foundation/ui/storage";
 import type { storage } from "./storage";
 import type { SubmitHow } from "./messageFieldModel";
 
-/** 作業中に送るときの扱い（コアの送る口の when と同じ名前。now = 伝える（止めずに、いまのやり取りに足す）/ later = ためておく（終わったら送る）） */
+/** 作業中に送るときの扱い（コアの送るルートの when と同じ名前。now = 伝える（止めずに、いまのやり取りに足す）/ later = ためておく（終わったら送る）） */
 export type SendWhen = SettingValue<typeof storage.settings.queueMode>;
 
 /** 作業中の送り方をキーで決める: ⌘⇧Enter = ためておく、⌘Enter = 伝える（どちらでもなければ、チャット欄の切り替えのとおり。切り替えの値は変えない） */

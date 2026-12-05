@@ -1,11 +1,11 @@
-// チャットの口 chatFileLinks の files の実装（ui/contributes.ts が登録する）: 作業場所のファイルの一覧から、会話の中のファイルのリンクを作って配る
+// チャットの拡張点 chatFileLinks の files の実装（ui/contributes.ts が登録する）: 作業場所のファイルの一覧から、会話の中のファイルのリンクを作って配る
 import type { ChatFileLinksPort, ChatFileSource } from "@/features/chat/ui";
 import { popoutFileLinks } from "@/features/files/ui/PopoutFiles";
 import { isCommonProjectId } from "@/features/projects/ui";
 import { FileLinksProvider } from "./FileLinksProvider";
 import { fileLinksFor, useFileLinks, type FileLinkSource } from "./useFileLinks";
 
-/** 口の元は files が作ったものだけ */
+/** リンクの元は files が作ったものだけ */
 const own = (source: ChatFileSource) => source as FileLinkSource;
 
 export const filesChatFileLinks: ChatFileLinksPort = {

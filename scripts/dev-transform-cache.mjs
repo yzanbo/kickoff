@@ -1,6 +1,6 @@
 // 開発版の変換の保存（electron.vite.config.ts の画面の babel の段＝React Compiler を包む）。
 // Vite の開発サーバーは変換の結果をメモリにしか持たないので、npm run dev のたびに画面の約 2,000 ファイルを React Compiler にかけ直し、
-// 窓が出てから描くまで 10 秒あまり待つ。そこで、変換の入力と設定から作った指紋をラベルにして結果をディスクに置き、同じ入力ならそれを返す。
+// ウィンドウが出てから描くまで 10 秒あまり待つ。そこで、変換の入力と設定から作った指紋をラベルにして結果をディスクに置き、同じ入力ならそれを返す。
 // 働くのは開発サーバー（serve）のときだけ。npm run build は毎回変換する（製品版の中身と React Compiler の報告に保存を混ぜないため）。
 // 保存は消しても困らない（次の起動が 1 回だけ遅くなる）。テストは隣の dev-transform-cache.test.mjs
 import { createHash, randomBytes } from "node:crypto";
@@ -154,7 +154,7 @@ export async function pruneCache(dir, now = Date.now()) {
   return stale.length;
 }
 
-/** transform の口から、呼ぶ関数を取り出す（関数の形と { filter, handler } の形がある） */
+/** transform のフックから、呼ぶ関数を取り出す（関数の形と { filter, handler } の形がある） */
 function handlerOf(hook) {
   return typeof hook === "function" ? hook : hook?.handler;
 }
@@ -162,7 +162,7 @@ function handlerOf(hook) {
 /**
  * babel のプラグイン（@rolldown/plugin-babel の戻り値。Promise でもよい）の transform を、開発のときだけ保存を通すように包む。
  * 返すのは [包んだプラグイン, 開発のときだけ働く付き添い]。filter は元のオブジェクトをそのまま使う
- * （@rolldown/plugin-babel は configResolved で transform.filter を差し替えるので、口のオブジェクトを取り替えない）。
+ * （@rolldown/plugin-babel は configResolved で transform.filter を差し替えるので、フックのオブジェクトを取り替えない）。
  * options: versions に入れるパッケージの名前（packages）・変換の設定（config）・保存のフォルダ（dir。既定は Vite の cacheDir の下）
  */
 export async function devTransformCache(pluginOrPromise, { packages, config, dir = null }) {

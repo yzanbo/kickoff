@@ -1,4 +1,4 @@
-// ワークツリーの受け口（取り決め @shared/worktrees/contract.ts）。手続きは WorktreeService、消すのは WorktreeRemover
+// ワークツリーのルート（取り決め @shared/worktrees/contract.ts）。手続きは WorktreeService、消すのは WorktreeRemover
 import { z } from "zod";
 import type { Project } from "@shared/projects/types";
 import type { BranchSuggestBody } from "@shared/git/types";
@@ -12,14 +12,14 @@ import { branchName, folderPath } from "@/foundation/core/http/zodParts";
 /** ブランチ名の案を頼む本文（やりたいことの概要） */
 const branchSuggestSchema = z.object({ summary: z.string().trim().min(1).max(4000) }) satisfies z.ZodType<BranchSuggestBody>;
 
-/** 受け口が使うもの */
+/** ルートが使うもの */
 interface WorktreeRouteDeps {
   projectParam: Param<Project>;
   service: WorktreeService;
   remover: WorktreeRemover;
   /** ワークツリーの DB から作った接続（database が登録する。名前だけ） */
   connectionsIn: (folder: string) => { id: number; name: string }[];
-  /** 内蔵ターミナル（terminal が登録した口。なければ数えない） */
+  /** 内蔵ターミナル（terminal が登録した関数。なければ数えない） */
   terminals: () => WorktreeTerminalsPort | null;
 }
 

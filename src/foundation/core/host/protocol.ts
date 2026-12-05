@@ -1,5 +1,5 @@
 // メインプロセスとコアのプロセス（utilityProcess）のやり取りの形と、まとまりの頭を付けた写しの補助（Electron に依らない。メインも読む）。
-// 口は utilityProcess の parentPort 1 本で、呼ぶ・答える・知らせる（RpcMessage）と、起動の init / ready / failed、DB ワーカーの port を運ぶ。
+// MessagePort は utilityProcess の parentPort 1 本で、呼ぶ・答える・知らせる（RpcMessage）と、起動の init / ready / failed、DB ワーカーの port を運ぶ。
 // 機能の呼び出し・知らせ（ブラウザ・鍵・診断・ターミナル・通知）は @/app/core/hostRemote.ts が declare module で足す
 import type { StallRecord } from "@/foundation/core/system/stallWatch";
 import type { ChildProcessNote } from "@/foundation/core/system/childProcesses";
@@ -69,7 +69,7 @@ interface RpcLike {
   emit(name: string, payload: unknown): void;
 }
 
-/** 相手の "<group>.<名前>" を呼ぶ口を作る（emit の名前は返事のない知らせ "<group>.<名前>" を送る） */
+/** 相手の "<group>.<名前>" を呼ぶ API を作る（emit の名前は返事のない知らせ "<group>.<名前>" を送る） */
 export function prefixedClient<T>(rpc: RpcLike, group: string, methods: readonly (keyof T & string)[], opts: { emit?: readonly (keyof T & string)[] } = {}): T {
   const client: Record<string, unknown> = {};
   for (const method of methods) client[method] = (...args: unknown[]) => rpc.call(`${group}.${method}`, ...args);
@@ -77,7 +77,7 @@ export function prefixedClient<T>(rpc: RpcLike, group: string, methods: readonly
   return client as T;
 }
 
-/** impl の操作を "<group>.<名前>" で受ける口にする（impl のメソッドとして呼ぶ） */
+/** impl の操作を "<group>.<名前>" の受け手にする（impl のメソッドとして呼ぶ） */
 export function prefixedHandlers<P extends string, T, M extends keyof T & string>(group: P, impl: T, methods: readonly M[]): Prefixed<P, Pick<T, M>> {
   return Object.fromEntries(methods.map((method) => [`${group}.${method}`, (...args: unknown[]) => (impl[method] as (...a: unknown[]) => unknown)(...args)])) as Prefixed<P, Pick<T, M>>;
 }
@@ -108,7 +108,7 @@ export interface BaseCoreMethods {
   metrics(): Promise<{ heapUsedMB: number; rssMB: number }>;
 }
 
-/** DB ワーカーを作る口（作るのはメイン、話すのはコア。メインのコアの見張り役が持つ） */
+/** DB ワーカーを作る API（作るのはメイン、話すのはコア。メインのコアの見張り役が持つ） */
 export interface DbWorkerSpawner {
   /** 作る（env はコアの process.env = 読み込んだログインシェルの PATH を含む）。番号を返し、MessagePort を { t: "port" } で送る */
   spawn(env: Record<string, string>): Promise<number>;

@@ -75,7 +75,7 @@ export interface AcpAgentSpec {
   planFileOf?(call: ToolCall, cwd: string): AcpPlanFile | null;
 }
 
-/** エージェントの起動（起動の口と引数。砂場で包むときは sandbox-exec とその引数） */
+/** エージェントの起動（起動する関数と引数。砂場で包むときは sandbox-exec とその引数） */
 export interface AgentLaunch {
   spawn: StdioSpawn;
   args: string[];
@@ -252,7 +252,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
       }, takeDenials: () => denials.splice(0) });
     loop = prompts;
     cb.control?.({ tell: (text) => prompts.tell(text), stopTask: async () => {} });
-    // システムプロンプトを受ける口（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える
+    // システムプロンプトを受ける項目（標準の systemPrompt・CLI 独自の _meta）がなければ、新しい会話の最初の指示の頭に添える
     const takesSystemPrompt = Boolean(caps?.sessionCapabilities?.systemPrompt || deps.spec.systemPromptMeta);
     // 画像を指示と一緒に受け取れるエージェントには中身を渡す（受け取れなければ、指示に書き添えたパスを読む）
     const images = caps?.promptCapabilities?.image && !compaction ? await inlineImages(params.images ?? []) : [];

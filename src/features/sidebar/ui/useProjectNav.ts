@@ -147,7 +147,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     layout,
     /** すべて閉じる / 開く（一覧の上の見出しの行） */
     fold: { allCollapsed, set: setAllCollapsed },
-    /** 要対応の数（⚙ の窓の「要対応」の行） */
+    /** 要対応の数（⚙ のポップオーバーの「要対応」の行） */
     waitingCount,
     /** しまったものを除いた並び / 絞り込みも通した並び（画面に出す順） */
     visible,

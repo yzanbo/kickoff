@@ -1,5 +1,5 @@
 // Kickoff の HTTP API の土台。デスクトップの画面とスマホのアプリが共通で使う。認証はトークン（Cookie または Authorization: Bearer）。
-// 登録の順: 詰まりの見張りの名前付け → 版の確かめ → 認証の外の口 → /login → /mcp → 認証 → 失敗の応答 → 機能と土台のルート（状態・SSE） → API の 404 → 画面の配信
+// 登録の順: 詰まりの見張りの名前付け → 版の確かめ → 認証の外のルート → /login → /mcp → 認証 → 失敗の応答 → 機能と土台のルート（状態・SSE） → API の 404 → 画面の配信
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
@@ -53,13 +53,13 @@ export interface HttpAppOptions {
   listen?: { host: string; port: number };
 }
 
-/** 組み立てたアプリと、登録した受け口（機能と土台の口。端末に開いた口の一覧の元） */
+/** 組み立てたアプリと、登録したルート（機能と土台のルート。端末に開いたルートの一覧の元） */
 export interface HttpApp {
   app: Hono;
   routes: readonly Mountable[];
 }
 
-/** 組み立てた機能の受け口を、土台の口と決まった順に並べた Hono のアプリを作る */
+/** 組み立てた機能のルートを、土台のルートと決まった順に並べた Hono のアプリを作る */
 export function createHttpApp(k: Pick<Kernel, "bus" | "clock" | "paths" | "workplace">, { features, hooks }: AssembledCore, opts: HttpAppOptions): HttpApp {
   const app = new Hono();
   const routes = [...features.flatMap((f) => f.routes ?? []), serverRoutes(k, hooks, { version: VERSION, startedAt: STARTED_AT, listen: opts.listen })];
@@ -72,7 +72,7 @@ export function createHttpApp(k: Pick<Kernel, "bus" | "clock" | "paths" | "workp
     await done;
   });
 
-  // 版の互換: アプリが見出しで伝えた API の版が、本体の受ける下限より古ければ、決まった印で断る（認証より前。ペアリングの口も同じ）
+  // 版の互換: アプリが見出しで伝えた API の版が、本体の受ける下限より古ければ、決まった印で断る（認証より前。ペアリングのルートも同じ）
   const checkClientVersion = createMiddleware(async (c, next) => {
     const given = c.req.header(API_VERSION_HEADER);
     if (given !== undefined && !(Number(given) >= MIN_CLIENT_API_VERSION)) {
@@ -94,7 +94,7 @@ export function createHttpApp(k: Pick<Kernel, "bus" | "clock" | "paths" | "workp
     app.use(path, limitBody);
   }
 
-  // 認証の外の口（まだトークンを持たない端末のペアリング）とページ（図の枠など。中身を画面が postMessage で渡すので秘密を持たない）
+  // 認証の外のルート（まだトークンを持たない端末のペアリング）とページ（図の枠など。中身を画面が postMessage で渡すので秘密を持たない）
   mount(app, routes, "public");
   for (const f of features) for (const [path, page] of Object.entries(f.pages ?? {})) app.get(path, page);
   // 土台のページ: Markdown の Mermaid の図を描く閉じた枠（画面の文書の外で描く。@shared/foundation/mermaidFrame.ts）
@@ -105,12 +105,12 @@ export function createHttpApp(k: Pick<Kernel, "bus" | "clock" | "paths" | "workp
   // ブラウザからこの Mac の画面として入る（npm run daemon が出す一度だけの番号。本体のトークンの Cookie を置いて画面へ）
   loginRoute(app, opts.token, opts.browserLogin);
 
-  // AI の操作ツールの MCP の口（aiTools/host.ts）。本体・端末のトークンではなく、1 回の実行ごとの鍵で受ける（その実行に決めたツールだけ）
+  // AI の操作ツールの MCP のルート（aiTools/host.ts）。本体・端末のトークンではなく、1 回の実行ごとの鍵で受ける（その実行に決めたツールだけ）
   const mcp = hooks.mcp;
   if (mcp) app.all(`${MCP_PATH}/:server`, (c) => mcp.handle(c.req.param("server"), c.req.raw));
 
   app.use("/api/*", authMiddleware(opts.token, hooks.deviceAuth, deviceAccess(routes)));
-  // まだ取り決めに乗せていないプロジェクトの口（lookups.ts の withProject）が、登録された包み（GitHub のアカウント）を読む
+  // まだ取り決めに乗せていないプロジェクトのルート（lookups.ts の withProject）が、登録された包み（GitHub のアカウント）を読む
   app.use("/api/*", provideProjectScopes(k.workplace.projectScopes));
 
   // 失敗はここでまとめて応答にする（種類は errors.ts。知らない失敗だけ記録する）

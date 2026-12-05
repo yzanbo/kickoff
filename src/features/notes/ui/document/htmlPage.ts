@@ -3,7 +3,7 @@ import type { NoteArea } from "@shared/notes/areas";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 
 /**
- * HTML のノートの相対パス（CSS・画像）を読む先: ノートの入ったフォルダを指す、コアのファイルを返す口
+ * HTML のノートの相対パス（CSS・画像）を読む先: ノートの入ったフォルダを指す、コアのファイルを返すルート
  * （GET /api/projects/:id/note/file/<フォルダ>/。AI に見せないノートは …/note/ai-hidden/file/<フォルダ>/）
  */
 export function noteAssetBase(origin: string, projectId: number, area: NoteArea, folder: string): string {
@@ -12,7 +12,7 @@ export function noteAssetBase(origin: string, projectId: number, area: NoteArea,
 
 /**
  * HTML のノートのリンク（iframe が <base> で解決した URL）が指す、ノートのフォルダの中のパス（ノートのフォルダからの相対。段ごとに戻す）。
- * root はノートのフォルダの口（noteAssetBase(origin, projectId, area, "")）。? と # は除く。ノートのフォルダの外・形が壊れたもの・フォルダそのものは null
+ * root はノートのフォルダを指す URL（noteAssetBase(origin, projectId, area, "")）。? と # は除く。ノートのフォルダの外・形が壊れたもの・フォルダそのものは null
  */
 export function noteLinkPath(url: string, root: string): string | null {
   if (!url.startsWith(root)) return null;

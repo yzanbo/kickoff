@@ -1,4 +1,4 @@
-// 状態ごとのチャットのまとめ方を替えるところ: 設定の「表示」の欄・すべてのプロジェクトの窓の切り替え・⌘⇧A の絞り込みの行の切り替え（3 か所とも同じ 1 つの値）
+// 状態ごとのチャットのまとめ方を替えるところ: 設定の「表示」の欄・すべてのプロジェクトのポップオーバーの切り替え・⌘⇧A の絞り込みの行の切り替え（3 か所とも同じ 1 つの値）
 import { FolderTree } from "lucide-react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
@@ -28,7 +28,7 @@ const toggleLabel = (grouping: StateChatsGrouping) => (grouping === "project" ? 
 const flip = (grouping: StateChatsGrouping): StateChatsGrouping => (grouping === "project" ? "state" : "project");
 
 /**
- * すべてのプロジェクトの窓（AllStateChats）の上の切り替え。1 つのプロジェクトだけを出しているときは分けないので押せない
+ * すべてのプロジェクトのポップオーバー（AllStateChats）の上の切り替え。1 つのプロジェクトだけを出しているときは分けないので押せない
  * （出しておくのは、タブを替えても上の行の幅が動かないように）
  */
 export function StateChatsGroupingButton({ disabled }: { disabled: boolean }) {

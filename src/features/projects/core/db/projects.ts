@@ -13,7 +13,7 @@ export interface NewProject {
   description?: string | null;
   repo_path: string;
   provider: ProviderId;
-  /** 見えないプロジェクトの種類（省けばふつうのプロジェクト。HTTP の作る口からは渡さず、Kickoff が用意するときだけ使う） */
+  /** 見えないプロジェクトの種類（省けばふつうのプロジェクト。HTTP の作るルートからは渡さず、Kickoff が用意するときだけ使う） */
   kind?: ProjectKind;
 }
 

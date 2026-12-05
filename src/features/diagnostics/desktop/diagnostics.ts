@@ -90,7 +90,7 @@ async function startCoreRecording(): Promise<() => Promise<CoreDiagnostics | { e
  * 性能の記録を取る（重いときに、再起動せずその場で）。Kickoff の画面に Electron のデバッガをつなぎ、
  * 10 秒間の CPU プロファイル・画面の要素の数・メモリ・処理の時間と、プロセスごとの CPU・メモリを集めて、
  * diagnostics/<日時>/ に summary.json と profile.cpuprofile（Chrome の開発者ツールで開ける）を保存する。
- * 外から入る口（デバッグ用のポート）は開かない。様子は画面へ知らせる（diagnostics.onState）
+ * 外からつなぐデバッグ用のポートは開かない。様子は画面へ知らせる（diagnostics.onState）
  */
 export async function startDiagnostics(win: BrowserWindow | undefined): Promise<void> {
   if (!win || win.isDestroyed()) return;
@@ -141,7 +141,7 @@ async function capture(wc: WebContents, seconds: number) {
     const page = await evaluate(RENDERER_PROBE);
     // 操作の遅れ（キー入力などが画面に出るまで）と長いフレームを、記録の間だけ画面で集める
     await evaluate(RENDERER_OBSERVE);
-    // メインプロセス（窓・IPC・仲立ち）とコアのプロセス（HTTP・SSE・DB・エージェント）を同じ 10 秒で取る
+    // メインプロセス（ウィンドウ・IPC・仲立ち）とコアのプロセス（HTTP・SSE・DB・エージェント）を同じ 10 秒で取る
     const stopMain = await startProcessRecording();
     const stopCore = await startCoreRecording();
     // プロセスごとの CPU は「前に測ってからの使用率」なので、記録の始めに一度測っておく
@@ -183,7 +183,7 @@ async function capture(wc: WebContents, seconds: number) {
       /** 50ms 以上かかったフレームと、その中で時間を使ったスクリプト */
       longFrames: summarizeFrames(timings.frames ?? []),
       longTasks: { count: timings.longTasks ?? 0, totalMs: timings.longTaskMs ?? 0 },
-      /** メインプロセス（窓・IPC・仲立ち）。CPU プロファイルは main.cpuprofile */
+      /** メインプロセス（ウィンドウ・IPC・仲立ち）。CPU プロファイルは main.cpuprofile */
       main: main.summary,
       /** コアのプロセス（HTTP・SSE・DB・エージェント）。CPU プロファイルは core.cpuprofile。取れなければ error */
       core: "error" in coreResult ? coreResult : coreResult.summary,

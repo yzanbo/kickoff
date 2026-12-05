@@ -138,7 +138,7 @@ function shellEnvSet(params: ProviderTurnParams): Record<string, string> {
  */
 export const CODEX_APPROVAL_POLICY = "on-request" as const;
 
-/** AI のコマンドの環境から外す変数（フックの口の URL と鍵。フックには app-server の環境から届く） */
+/** AI のコマンドの環境から外す変数（フックの URL と鍵。フックには app-server の環境から届く） */
 const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 
 /**
@@ -192,7 +192,7 @@ export function appServerLaunch(
   hook?: { url: string; token: string },
 ): { args: string[]; env: Record<string, string | undefined> } {
   const apiKey = params.auth?.mode === "api_key" && params.auth.apiKey ? params.auth.apiKey : null;
-  // フックの口（PreToolUse のフックが app-server の環境から読む。AI のコマンドからは外す = threadOverrides）
+  // フックの URL と鍵（PreToolUse のフックが app-server の環境から読む。AI のコマンドからは外す = threadOverrides）
   const env = launchEnv(base, params.env, {
     drop: [...CODEX_KEY_VARS, HOOK_URL_ENV, HOOK_TOKEN_ENV],
     set: { ...(hook ? { [HOOK_URL_ENV]: hook.url, [HOOK_TOKEN_ENV]: hook.token } : {}), ...(apiKey ? { CODEX_API_KEY: apiKey } : {}) },

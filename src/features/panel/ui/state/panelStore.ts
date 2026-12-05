@@ -82,7 +82,7 @@ export function createPanelStore({ kinds, surfaces }: { kinds: readonly AnyTabKi
     if (!kind) throw new Error(`タブの種類 ${tab.kind} は登録されていない`);
     return kind;
   };
-  /** タブを保存する欄（欄の決まりの saved。プロジェクトの欄だけ）の、保存の口とプロジェクト */
+  /** タブを保存する欄（欄の決まりの saved。プロジェクトの欄だけ）の、保存の決まりとプロジェクト */
   const savedOf = (key: string) => {
     const at = parsePanelKey(key);
     const saved = at ? surfaceById.get(at.surface)?.saved : undefined;

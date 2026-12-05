@@ -1,4 +1,4 @@
-// テストから取り決めどおりに API を呼ぶ口: 取り決めの呼び手（@shared/foundation/contract の createClient）に、fetch の代わりにテストのコアの call を渡す。
+// テストから取り決めどおりに API を呼ぶ関数: 取り決めの呼び手（@shared/foundation/contract の createClient）に、fetch の代わりにテストのコアの call を渡す。
 // 呼び出しの形は画面と同じ 呼び出し(キー, { params, query, body })。応答の状態コードも見るので、戻りは { status, body }。テストからだけ使う
 import { createClient, type ClientArgs, type Contract, type RouteInput, type RouteKey, type RouteOutput } from "@shared/foundation/contract";
 

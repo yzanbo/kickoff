@@ -5,7 +5,7 @@ import { STREAM_FLUSH_MS, type ChatStoreDeps, type Entry } from "./chatStoreType
 
 /**
  * 届いた分はためて、見え方ごとの間隔（STREAM_FLUSH_MS）で当てる。消すとき（確定した返答が記録に入った・巻き戻し・作業中でなくなった）は
- * 途中の文の購読者に知らせず、世代 gen を進めて前の文を retired に残すだけにし、記録の口の差し替えで streamGen を進める
+ * 途中の文の購読者に知らせず、世代 gen を進めて前の文を retired に残すだけにし、記録のチャンネルの差し替えで streamGen を進める
  */
 export function createStreamOps(deps: Pick<ChatStoreDeps, "timer" | "now" | "windowHidden">, notifyStreaming: (e: Entry) => void, markLog: (e: Entry) => void) {
   const flushInterval = (e: Entry) =>
@@ -21,7 +21,7 @@ export function createStreamOps(deps: Pick<ChatStoreDeps, "timer" | "now" | "win
     notifyStreaming(e);
   };
 
-  /** 消す（世代を進める）。部品に見せている世代の文は retired に残し、記録の口の差し替えで streamGen を進める */
+  /** 消す（世代を進める）。部品に見せている世代の文は retired に残し、記録のチャンネルの差し替えで streamGen を進める */
   const clear = (e: Entry) => {
     const s = e.stream;
     s.cancel?.();

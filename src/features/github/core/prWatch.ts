@@ -14,9 +14,9 @@ import { isGitWorkTree } from "@/foundation/core/workplace/reads";
 import type { Clock } from "@/foundation/core/clock";
 import { createPoller, type Poller } from "@/foundation/core/watch/poller";
 
-/** 見張る間隔（5 分。ほかに、画面の窓に戻ったときも取り直す） */
+/** 見張る間隔（5 分。ほかに、画面のウィンドウに戻ったときも取り直す） */
 const PR_WATCH_INTERVAL_MS = 5 * 60_000;
-/** 窓に戻ったときの取り直しを、この間はまとめる（窓を行き来するたびに GitHub に聞かない） */
+/** ウィンドウに戻ったときの取り直しを、この間はまとめる（ウィンドウを行き来するたびに GitHub に聞かない） */
 const REFRESH_MIN_MS = 30_000;
 
 /**
@@ -67,7 +67,7 @@ interface WatchOptions {
 }
 
 /**
- * ワークツリーの PR の見張り。5 分ごとと、画面が窓に戻ったときに、ワークツリーのあるプロジェクトだけ GitHub に 1 回ずつ聞く
+ * ワークツリーの PR の見張り。5 分ごとと、画面がウィンドウに戻ったときに、ワークツリーのあるプロジェクトだけ GitHub に 1 回ずつ聞く
  * （プロジェクトの設定で見張らないことにしたもの・GitHub の remote がないものは聞かない。連携先の remote・アカウントはプロジェクトの選択のとおり）
  * （ワークツリーがなければ聞かない。gh がない・ログインしていない・GitHub でないなどで聞けなければ、そのプロジェクトは前の知らせのまま）。
  * 知らせはメモリに持ち、変わったら SSE の worktree_prs で配る。ワークツリーを消したときは、GitHub に聞き直さずに覚えた PR の一覧で作り直す
@@ -77,7 +77,7 @@ export class WorktreePrWatch {
   private readonly notices = new Map<number, WorktreePrNotice[]>();
   /** プロジェクトごとに最後に取った PR の一覧と、手元のブランチのプッシュ先の持ち主（ワークツリーを消したときの作り直しに使う） */
   private readonly prs = new Map<number, { prs: BranchPullRequest[]; headOwner: string }>();
-  /** 5 分ごと（始めたらすぐ 1 回）。窓に戻ったときの取り直しは 30 秒以内ならまとめる */
+  /** 5 分ごと（始めたらすぐ 1 回）。ウィンドウに戻ったときの取り直しは 30 秒以内ならまとめる */
   private readonly poller: Poller;
 
   constructor(opts: WatchOptions) {
@@ -98,13 +98,13 @@ export class WorktreePrWatch {
     return [...this.notices.values()].flat();
   }
 
-  /** 画面が窓に戻ったとき（30 秒以内の続けての取り直しはまとめる）。取り直したあとの知らせを返す */
+  /** 画面がウィンドウに戻ったとき（30 秒以内の続けての取り直しはまとめる）。取り直したあとの知らせを返す */
   async refresh(): Promise<WorktreePrNotice[]> {
     await this.poller.refresh();
     return this.list();
   }
 
-  /** すべてのプロジェクトを GitHub に聞いて確かめる（同時に頼まれても 1 回。窓に戻ったときの 30 秒は、ここから数える） */
+  /** すべてのプロジェクトを GitHub に聞いて確かめる（同時に頼まれても 1 回。ウィンドウに戻ったときの 30 秒は、ここから数える） */
   checkAll(): Promise<void> {
     return this.poller.refresh({ force: true });
   }

@@ -27,7 +27,7 @@ const PICK_TEXT = {
     effectMany: (count: number, where: string) => `選んだ ${count} 件のコミットの変更を打ち消すコミットを、新しい順に 1 件ずつ、${where}に作ります（マージのコミットなら、1 つ目の親との差を打ち消します）。`,
   },
 } as const;
-/** 衝突したときの成り行き（確かめの窓に添える） */
+/** 衝突したときの成り行き（確かめのダイアログに添える） */
 const STOP_NOTE = "衝突したら止まり、ツールパネルの変更で解いてから続けます（取りやめることもできます）。";
 
 /** 操作の行き先の見せ方（いまのブランチ。ブランチから外れていればそう書く） */
@@ -97,6 +97,6 @@ export const COMMIT_ACTION_UI = {
   reset: { label: "リセット", prepare: pickReset },
   // 戻すファイルとどのときの中身にするかは、ファイルのメニュー（useCommitMenuActions の restoreFile）が確かめて送る
   restore_files: { label: "ファイルを戻す" },
-  // 書き直す窓と、そのあとの強制プッシュは、コミットのメニュー（useCommitMenuActions の reword）が送る
+  // 書き直すダイアログと、そのあとの強制プッシュは、コミットのメニュー（useCommitMenuActions の reword）が送る
   reword: { label: "メッセージの書き直し" },
 } as const;

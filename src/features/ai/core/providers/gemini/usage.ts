@@ -28,7 +28,7 @@ interface AgyUsageBucket {
 const result = usageResult("gemini");
 
 /**
- * ログインしていないと答えた文か（agy 1.5.24 の本体の文字列: 会話を始める口の "You are not logged into Antigravity." と、
+ * ログインしていないと答えた文か（agy 1.5.24 の本体の文字列: 会話を始める処理の "You are not logged into Antigravity." と、
  * 端末のない起動の "Print mode: not logged in and no controlling terminal…"。agy のログの「not logged in or uses business auth」は含めない）
  */
 export const agyNotLoggedIn = (text: string): boolean => /You are not logged into Antigravity|Print mode: not logged in/.test(text);

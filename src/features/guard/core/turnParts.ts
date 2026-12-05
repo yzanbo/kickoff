@@ -15,11 +15,11 @@ import type { SandboxDiagnosticsPlatform } from "./sandboxDiagnosticsPlatform";
 import { DIAGNOSTICS_KEY } from "./tools";
 
 export interface GuardTurnDeps {
-  /** 実行ごとの守りの門を作る口 */
+  /** 実行ごとの守りの門を作る関数 */
   toolGate: ToolGateFactory;
   /** AI の Bash の砂場（なければ砂場にかけない（テスト）） */
   bashSandbox?: BashSandboxDeps;
-  /** OS の拒否ログを読む口（なければ診断しない） */
+  /** OS の拒否ログを読む関数（なければ診断しない） */
   diagnostics?: SandboxDiagnosticsPlatform;
   /** kickoff-trash を置いたか（置いていれば rm・git clean などでファイルを消す Bash を断り、kickoff-trash を使わせる） */
   deleteGuard: boolean;

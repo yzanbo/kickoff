@@ -1,7 +1,7 @@
 import type { WebContents, WebContentsWillFrameNavigateEventParams } from "electron";
 import { appNavigationAllowed, frameNavigationAllowed, type FrameNavigation } from "@/foundation/desktop/urls";
 
-/** アプリの画面の文書（窓の一番上の枠）か */
+/** アプリの画面の文書（ウィンドウの一番上の枠）か */
 const isTop = (frame: { parent: unknown } | null | undefined) => frame != null && frame.parent === null;
 
 /** Electron の枠の移動の知らせを、判定の形にする（枠が消えていて読めなければ、止める側の形） */
@@ -15,8 +15,8 @@ function frameNavigationOf(e: WebContentsWillFrameNavigateEventParams): FrameNav
 }
 
 /**
- * アプリの窓（メインのウィンドウと別ウィンドウ）は、新しいウィンドウの要求（target="_blank" のリンク・window.open・中クリック）では何も開かない。
- * 外のページは、画面のリンクを開く入口（外から来た文のリンクは確認を通してから・アプリが作った URL はそのまま）が、IPC の externalApps.openBrowser で開く
+ * アプリのウィンドウ（メインのウィンドウと別ウィンドウ）は、新しいウィンドウの要求（target="_blank" のリンク・window.open・中クリック）では何も開かない。
+ * 外のページは、画面のリンクを開く関数 `openLink`（外から来た文のリンクは確認を通してから・アプリが作った URL はそのまま）が、IPC の externalApps.openBrowser で開く
  * （要求をそのまま既定のブラウザに渡すと、確認を通らないリンクが外へ出る）
  */
 export function denyNewWindows(contents: WebContents) {
@@ -24,8 +24,8 @@ export function denyNewWindows(contents: WebContents) {
 }
 
 /**
- * アプリの窓が、アプリの出どころの外へ移らないようにする（窓の中のリンク・location の書き換え・転送・枠の中の移動）。
- * 外のページへ移ると、そのページがアプリの窓の権限（defaultSession の許可）で動くため。同じ出どころの中の移動・hash の移動（ルーター）は止めない。
+ * アプリのウィンドウが、アプリの出どころの外へ移らないようにする（ウィンドウの中のリンク・location の書き換え・転送・枠の中の移動）。
+ * 外のページへ移ると、そのページがアプリのウィンドウの権限（defaultSession の許可）で動くため。同じ出どころの中の移動・hash の移動（ルーター）は止めない。
  * 埋め込みブラウザ（webview）は別の WebContents なので、ここでは扱わない。appUrl: いまのアプリの URL（開発版は dev サーバー）
  */
 export function guardAppNavigation(contents: WebContents, appUrl: () => string | undefined) {

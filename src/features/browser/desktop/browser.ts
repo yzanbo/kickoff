@@ -42,8 +42,8 @@ export function hardenWebviews() {
 }
 
 /**
- * 埋め込みブラウザの中の新しいウィンドウ（target="_blank" のリンク・window.open）は、窓を作らずに既定のブラウザで開く（URL を読み直し、http(s) だけ）。
- * アプリの窓は新しいウィンドウの要求では何も開かない（foundation の denyNewWindows）ので、webview の分はここで持つ
+ * 埋め込みブラウザの中の新しいウィンドウ（target="_blank" のリンク・window.open）は、ウィンドウを作らずに既定のブラウザで開く（URL を読み直し、http(s) だけ）。
+ * アプリのウィンドウは新しいウィンドウの要求では何も開かない（foundation の denyNewWindows）ので、webview の分はここで持つ
  */
 function openPopupsExternally(contents: WebContents) {
   contents.setWindowOpenHandler(({ url }) => {

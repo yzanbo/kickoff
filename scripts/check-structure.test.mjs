@@ -219,7 +219,7 @@ test("行の数は、最後の改行のあとを数えない", () => {
 
 const keys = (violations) => violations.map((v) => v.key);
 
-test("公開の口: 外からは entry だけ（テストからは testEntry も）。中どうしと except は見ない", () => {
+test("公開の API: 外からは entry だけ（テストからは testEntry も）。中どうしと except は見ない", () => {
   const graph = graphOf([
     ["src/features/board/core/x.ts", ["src/features/chat/core/index.ts", "src/features/chat/core/inner.ts", "src/features/chat/core/run/deep.ts", "src/features/chat/core/testing.ts", "zod"]],
     ["src/features/board/core/x.test.ts", ["src/features/chat/core/testing.ts"]],
@@ -369,6 +369,18 @@ test("禁じる書き方: text はコメント・文字列・CSS の文字その
   assert.deepEqual(
     checkPatterns(sources, config).map((v) => [v.key, v.value]),
     [["pattern:no-word:src/a.ts", 3], ["pattern:no-word:src/a.css", 1], ["pattern:no-word:src/a.test.ts", 1]],
+  );
+});
+
+test("禁じる書き方: text の except に並べた語は数えない（普通の言葉として残す語）", () => {
+  const sources = new Map([
+    ["src/a.ts", "// 語句と禁句と句"],
+    ["src/ok.ts", "// 文の語句"],
+  ]);
+  const config = { tests: [], patterns: [{ name: "no-word", files: ["src/**"], forbid: [{ text: "句", except: ["語句"] }], message: "書かない" }] };
+  assert.deepEqual(
+    checkPatterns(sources, config).map((v) => [v.key, v.value]),
+    [["pattern:no-word:src/a.ts", 2]],
   );
 });
 

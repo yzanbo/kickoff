@@ -20,7 +20,7 @@ const RECORDS_DIR = path.resolve("test-records/ui");
 const STYLES_DIR = path.resolve(".snapshots");
 const THEMES = ["dark", "light"];
 
-/** ツールパネルでその画面を見せた、プロジェクト alpha の画面（ボード・チャット以外の画面はどれもツールパネルで開く。画面の口 openToolView を呼ぶ） */
+/** ツールパネルでその画面を見せた、プロジェクト alpha の画面（ボード・チャット以外の画面はどれもツールパネルで開く。画面の開く関数 openToolView を呼ぶ） */
 const sideScreen = (name, title, view) => ({
   name,
   title,

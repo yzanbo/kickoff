@@ -10,7 +10,7 @@ import { makeProject } from "@shared/projects/testing";
 /** テストの守りの材料（見せない DB のつなぎ先・Docker の守りは直に渡す。本物は database・docker がプロジェクトから引く） */
 export type TestGuardMaterials = Partial<GuardMaterials> & { hiddenDb?: HiddenDbTarget[]; dockerGuard?: DockerGuard | null };
 
-/** 直に渡した見せない DB・Docker の守りから決まりを出す口（本物の口と同じく、見せない接続があるとき・Docker の守りがあるときだけ付ける） */
+/** 直に渡した見せない DB・Docker の守りから決まりを出す関数（本物と同じく、見せない接続があるとき・Docker の守りがあるときだけ付ける） */
 export function fixedSources(m: TestGuardMaterials): GuardRuleSource[] {
   const { hiddenDb, dockerGuard } = m;
   return [

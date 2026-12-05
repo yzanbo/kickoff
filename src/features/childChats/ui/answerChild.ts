@@ -11,7 +11,7 @@ const FOCUS_TRIES = 60;
  * 画面が描かれるまで待つので、カードは描くたびに探す（見つからなければ何もしない）
  */
 export function answerChild(chat: Chat) {
-  // 別ウィンドウで開いていれば、その窓を前に出す（同じ会話を右の欄にもう 1 つ開かない。ピントは、その窓の中までは移せない）
+  // 別ウィンドウで開いていれば、そのウィンドウを前に出す（同じ会話を右の欄にもう 1 つ開かない。ピントは、そのウィンドウの中までは移せない）
   if (popoutIsOpen({ kind: "chat", chatId: chat.id })) return void openChat(chat, "window");
   openChat(chat, "side");
   let tries = 0;

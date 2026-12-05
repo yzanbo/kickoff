@@ -18,7 +18,7 @@ function echoServer(name = "kickoff_test"): ToolServer {
   };
 }
 
-/** 口につなぐ MCP のクライアント（HTTP はテストのアプリにそのまま渡す） */
+/** ルートにつなぐ MCP のクライアント（HTTP はテストのアプリにそのまま渡す） */
 async function connect(app: ReturnType<typeof setup>["app"], endpoint: ToolEndpoint) {
   const transport = new StreamableHTTPClientTransport(new URL(endpoint.url), {
     requestInit: { headers: endpoint.headers },
@@ -64,7 +64,7 @@ test("MCP: 鍵がない・違う・捨てた・ほかのサーバーの名前は
   assert.equal((await app.request("/mcp/kickoff_test", init(endpoint.headers))).status, 401);
 });
 
-test("MCP: 出すサーバーがなければ口を作らない", () => {
+test("MCP: 出すサーバーがなければルートを作らない", () => {
   const { mcpTools } = setup({ features: ["chat"] });
   const session = mcpTools.open([]);
   assert.deepEqual(session.endpoints, []);

@@ -4,10 +4,10 @@ import type { FileAttachment } from "@shared/chat/types";
 import type { ChatAttachments } from "./ports";
 import { inlineTail, segmentLines, transcriptAttachments, transcriptHeader, transcriptSegments, type TranscriptRange } from "./transcriptHandoff";
 
-/** 記録で引き継ぐ文に使う添付の口 */
+/** 記録で引き継ぐ文に使う添付の API */
 export type TranscriptFiles = Pick<ChatAttachments, "saveText" | "locate">;
 
-/** 記録で引き継ぐ文を作る口（添付と、写して始めたチャットの元の記録を読む記録の店） */
+/** 記録で引き継ぐ文を作る材料（添付と、写して始めたチャットの元の記録を読む記録の店） */
 export interface TranscriptSources {
   files: TranscriptFiles;
   events: { list(chatId: number): ChatEvent[] };

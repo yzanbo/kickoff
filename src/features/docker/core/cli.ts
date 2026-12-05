@@ -17,7 +17,7 @@ export function findOrb(): string | null {
 /** docker に渡す環境（ヒントの文を出させない） */
 const dockerEnv = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({ ...process.env, DOCKER_CLI_HINTS: "false", ...extra });
 
-/** docker を呼ぶ口（テストでは偽の docker のパスを渡す） */
+/** docker を呼ぶ API（テストでは偽の docker のパスを渡す） */
 export class DockerCli {
   constructor(private readonly resolve: () => string | null = findDocker) {}
 

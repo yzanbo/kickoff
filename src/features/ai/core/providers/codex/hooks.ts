@@ -3,13 +3,13 @@ import { APPROVAL_WAIT_S } from "@/features/ai/core/providers/shared/turnLifecyc
 
 /**
  * Codex の PreToolUse フック。シェルのコマンド（Bash）とファイルの変更（apply_patch）の前に、
- * Codex が下の sh のコマンドを起こし、実行ごとに開く 127.0.0.1 の口（hookServer.ts）へ入力をそのまま渡して、Kickoff の守りと権限モードで判定する。
+ * Codex が下の sh のコマンドを起こし、実行ごとに開く 127.0.0.1 の HTTP サーバー（hookServer.ts）へ入力をそのまま渡して、Kickoff の守りと権限モードで判定する。
  * ふだんのコマンドは Codex の砂場（Kickoff の権限プロファイル。config.ts の codexPermissions）の中で動かし（approvalPolicy は on-request）、守りはこのフックで当てる（Claude Code と同じ組み方）。
  * フックの中身はいつも同じ文にする（Codex はフックの中身の指紋で信頼を覚えるので、実行ごとに変えると毎回信頼し直すことになる）。
- * 口の URL と鍵は app-server の環境変数で渡し、AI のコマンドの環境からは外す（config.ts の shell_environment_policy.exclude）
+ * フックの URL と鍵は app-server の環境変数で渡し、AI のコマンドの環境からは外す（config.ts の shell_environment_policy.exclude）
  */
 
-/** フックの口の URL と鍵を渡す環境変数の名前 */
+/** フックの URL と鍵を渡す環境変数の名前 */
 export const HOOK_URL_ENV = "KICKOFF_CODEX_HOOK_URL";
 export const HOOK_TOKEN_ENV = "KICKOFF_CODEX_HOOK_TOKEN";
 
@@ -19,7 +19,7 @@ const HOOK_MATCHER = "^(Bash|apply_patch)$";
 /** フックの待ち時間（秒。承認カードの答えを待つため長く。Claude Code のフック・MCP の待ち時間と同じ 7 日） */
 const HOOK_TIMEOUT_S = APPROVAL_WAIT_S;
 
-/** 口に問い合わせられなかったときに返す文（守りを当てられないので止める） */
+/** フックの URL に問い合わせられなかったときに返す文（守りを当てられないので止める） */
 export const HOOK_UNREACHABLE = "Kickoff の守りに問い合わせられなかったので止めました。もう一度試すか、利用者に知らせてください";
 
 /** 断る答え（PreToolUse の hookSpecificOutput。理由の文は AI に届く） */
@@ -31,8 +31,8 @@ export function hookDeny(reason: string): { hookSpecificOutput: { hookEventName:
 const shQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /**
- * フックのコマンド: 標準入力の JSON を口へ渡し、答えの JSON をそのまま出す（空なら何も言わない = 通す）。
- * 口に届かない・失敗したら断る答えを出す（守りを当てずに通さない）。curl は macOS に入っている /usr/bin/curl（利用者の HTTP_PROXY などで 127.0.0.1 を中継に送らないよう --noproxy）。
+ * フックのコマンド: 標準入力の JSON をフックの URL へ渡し、答えの JSON をそのまま出す（空なら何も言わない = 通す）。
+ * フックの URL に届かない・失敗したら断る答えを出す（守りを当てずに通さない）。curl は macOS に入っている /usr/bin/curl（利用者の HTTP_PROXY などで 127.0.0.1 を中継に送らないよう --noproxy）。
  * Codex がシェルを通して動かしても、引数に分けて動かしても同じになるよう /bin/sh -c で包む
  */
 const HOOK_SCRIPT = [

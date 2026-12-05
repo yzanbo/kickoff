@@ -26,7 +26,7 @@ export const isActiveProject = (project: { archived_at: string | null }): boolea
 /** 利用者が作ったプロジェクトのうち、アーカイブしていないものか */
 export const isActiveUserProject = (project: { kind: ProjectKind | null; archived_at: string | null }): boolean => isActiveProject(project) && isUserProject(project);
 
-/** , でつないだ ID の順に、いまあり・アーカイブしていない・利用者が作ったプロジェクトを引く（全 GitHub・全変更の受け口が、渡されたプロジェクトを並びのまま引く） */
+/** , でつないだ ID の順に、いまあり・アーカイブしていない・利用者が作ったプロジェクトを引く（全 GitHub・全変更のルートが、渡されたプロジェクトを並びのまま引く） */
 export function activeUserProjectsIn<P extends { kind: ProjectKind | null; archived_at: string | null }>(ids: string, get: (id: number) => P | undefined): P[] {
   return ids.split(",").flatMap((id) => {
     const project = get(Number(id));
