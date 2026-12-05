@@ -1,10 +1,12 @@
 import "./FooterUsage.css";
 import { Fragment } from "react";
+import { providerCan } from "@shared/ai/providers";
 import type { ProviderStatus } from "@shared/ai/types";
-import { paysByCredits, planWindows, type ProviderUsage } from "@shared/ai/usage";
+import { PLAN_USAGE_PROVIDERS, paysByCredits, paysOverage, type ProviderUsage } from "@shared/ai/usage";
+import type { ProviderId } from "@shared/settings/types";
 import { useForegroundProvider } from "@/features/ai/ui/provider/chatProvider";
 import { providerLabel, statusOf } from "@/features/ai/ui/provider/providerChoice";
-import { FIVE_HOUR_IDLE, usePlanUsage } from "./usage";
+import { idleTextOf, usePlanUsage, usePlanUsages } from "./usage";
 import { UsageMeter } from "./UsageMeter";
 import { refreshServiceUsage, useServiceUsage } from "./serviceUsageStore";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -16,17 +18,24 @@ import { CodexCreditsBadge, OverageBadge, useOverageToast } from "./OverageBadge
 import { UsageDetailsPopover } from "./UsageDetailsPopover";
 import { usageGroups, type UsageGroup } from "./usageGroups";
 
+/** 上限のあとの支払いの知らせに使う AI（超過分は Claude・クレジットは Codex） */
+const OVERAGE_PROVIDER = PLAN_USAGE_PROVIDERS.find(paysOverage);
+const CREDITS_PROVIDER = PLAN_USAGE_PROVIDERS.find(paysByCredits);
+
 /**
- * 下の帯の右の使用状況。Claude と Codex（と、前に出しているチャットのほかの AI）を、AI ごとのまとまり（チップ ＋ 枠のメーター）で並べる。
+ * 下の帯の右の使用状況。プランの枠の AI（Claude・Codex・Gemini。と、前に出しているチャットのほかの AI）を、AI ごとのまとまり（チップ ＋ 枠のメーター）で並べる。
  * まとまりごとに別のボタンで、押すとその AI の詳細を開く
  */
 export function FooterUsage() {
-  const planUsage = usePlanUsage();
   const foreground = useForegroundProvider();
   const statuses = useProviders({ active: false }).data;
   const services = useServiceUsage();
-  const groups = usageGroups({ foreground, statuses, services: services.data });
-  useOverageToast(planUsage.usage?.pay_as_you_go, services.data?.find((s) => paysByCredits(s.provider))?.pay_as_you_go);
+  const planOf = usePlanUsages(PLAN_USAGE_PROVIDERS);
+  // プランの枠の AI はその AI の店（まだ届いていなければ一覧）、ほかの AI は一覧の分
+  const listed = (id: ProviderId) => services.data?.find((s) => s.provider === id);
+  const usageOf = (id: ProviderId) => (providerCan(id, "plan_usage") ? (planOf(id) ?? listed(id)) : listed(id));
+  const groups = usageGroups({ foreground, statuses, usageOf });
+  useOverageToast(OVERAGE_PROVIDER && planOf(OVERAGE_PROVIDER)?.pay_as_you_go, CREDITS_PROVIDER && planOf(CREDITS_PROVIDER)?.pay_as_you_go);
   return (
     <span className="footer-usages">
       {groups.map((g, i) => (
@@ -34,7 +43,6 @@ export function FooterUsage() {
           {i > 0 && <span className="footer-usage-sep" aria-hidden />}
           <UsageGroupButton
             group={g}
-            planUsage={planUsage}
             status={statusOf(statuses, g.provider)}
             loading={services.loading}
             loadError={services.error}
@@ -47,11 +55,10 @@ export function FooterUsage() {
 
 /**
  * 1 つの AI のボタン（チップと枠のメーター）と、押すと上に開くその AI の詳細。詳細の更新は、その AI の分だけ取り直す
- * （Claude はプランの枠だけ、ほかはすべての AI の使用状況を `POST /api/usage/refresh` で）
+ * （プランの枠の AI はその AI の枠だけ、ほかはすべての AI の使用状況を `POST /api/usage/refresh` で）
  */
-function UsageGroupButton({ group, planUsage, status, loading, loadError }: {
+function UsageGroupButton({ group, status, loading, loadError }: {
   group: UsageGroup;
-  planUsage: ReturnType<typeof usePlanUsage>;
   status: ProviderStatus | undefined;
   loading: boolean;
   loadError: string | undefined;
@@ -60,6 +67,7 @@ function UsageGroupButton({ group, planUsage, status, loading, loadError }: {
   const action = useAction<"refresh">();
   const name = providerLabel(group.provider, status);
   const plan = group.kind === "plan";
+  const planUsage = usePlanUsage(plan ? group.provider : undefined);
   const refresh = () => action.run("refresh", plan ? planUsage.refresh : refreshServiceUsage);
   return (
     <>
@@ -106,14 +114,7 @@ function UsageGroupInline({ group, usage, status, loading }: {
         if (usage.status !== "ok") return <span className="muted">取得できません</span>;
         return <PlanMeters usage={usage} />;
       case "service":
-        return (
-          <>
-            {paysByCredits(group.provider) && <CodexCreditsBadge pay={group.service.pay_as_you_go} />}
-            {group.service.windows.map((w) => (
-              <UsageMeter key={w.key} window={w} inline />
-            ))}
-          </>
-        );
+        return group.service.windows.map((w) => <UsageMeter key={w.key} window={w} inline />);
       case "pay":
         return null;
       case "missing":
@@ -128,17 +129,17 @@ function UsageGroupInline({ group, usage, status, loading }: {
   );
 }
 
-/** プランの使用枠のチップの横（超過分の印と、5 時間・週・モデル別の週の短いメーター） */
+/**
+ * プランの使用枠のチップの横（上限のあとの支払いの印（超過分・クレジット）と、枠の短いメーター）。枠は AI が返した並びと数のまま
+ * （Claude は 5 時間・週・モデル別の週、Gemini は週の枠だけのプランもある）。モデル別の週枠は 1 行表示では短く「Fable」と出す（usageWindowLabel）
+ */
 function PlanMeters({ usage }: { usage: ProviderUsage }) {
-  const { fiveHour, sevenDay, modelWeekly } = planWindows(usage);
   return (
     <>
-      <OverageBadge pay={usage.pay_as_you_go} />
-      <UsageMeter window={fiveHour} inline idleText={FIVE_HOUR_IDLE} />
-      <UsageMeter window={sevenDay} inline />
-      {/* モデル別の週枠（Fable など）。1 行表示では短く「Fable」と出す（usageWindowLabel） */}
-      {modelWeekly.map((w) => (
-        <UsageMeter key={w.key} window={w} inline />
+      {paysOverage(usage.provider) && <OverageBadge pay={usage.pay_as_you_go} />}
+      {paysByCredits(usage.provider) && <CodexCreditsBadge pay={usage.pay_as_you_go} />}
+      {usage.windows.map((w) => (
+        <UsageMeter key={w.key} window={w} inline idleText={idleTextOf(usage.provider, w)} />
       ))}
     </>
   );

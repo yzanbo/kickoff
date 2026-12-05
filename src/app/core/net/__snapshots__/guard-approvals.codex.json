@@ -788,6 +788,110 @@
         ]
       }
     },
+    "読めるフォルダ 見せないノートの中": {
+      "default": {
+        "out": {
+          "permissions": {},
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": [
+          "steer ［Kickoff］読めるフォルダの追加（<TMP>/hidden/sub）を断りました: そこは利用者の「AI に見せないノート」の場所なので、AI からは読めません（書く・動かす・消すこともできません）。AI に見せたいノートがあれば、利用者にふつうのノートへ動かしてもらってください"
+        ]
+      },
+      "acceptEdits": {
+        "out": {
+          "permissions": {},
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": [
+          "steer ［Kickoff］読めるフォルダの追加（<TMP>/hidden/sub）を断りました: そこは利用者の「AI に見せないノート」の場所なので、AI からは読めません（書く・動かす・消すこともできません）。AI に見せたいノートがあれば、利用者にふつうのノートへ動かしてもらってください"
+        ]
+      },
+      "auto": {
+        "out": {
+          "permissions": {},
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": [
+          "steer ［Kickoff］読めるフォルダの追加（<TMP>/hidden/sub）を断りました: そこは利用者の「AI に見せないノート」の場所なので、AI からは読めません（書く・動かす・消すこともできません）。AI に見せたいノートがあれば、利用者にふつうのノートへ動かしてもらってください"
+        ]
+      },
+      "plan": {
+        "out": {
+          "permissions": {},
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": [
+          "steer ［Kickoff］読めるフォルダの追加（<TMP>/hidden/sub）を断りました: そこは利用者の「AI に見せないノート」の場所なので、AI からは読めません（書く・動かす・消すこともできません）。AI に見せたいノートがあれば、利用者にふつうのノートへ動かしてもらってください"
+        ]
+      }
+    },
+    "読めるフォルダ 参照資料": {
+      "default": {
+        "out": {
+          "permissions": {
+            "fileSystem": {
+              "read": [
+                "<TMP>/ref"
+              ],
+              "write": null
+            }
+          },
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": []
+      },
+      "acceptEdits": {
+        "out": {
+          "permissions": {
+            "fileSystem": {
+              "read": [
+                "<TMP>/ref"
+              ],
+              "write": null
+            }
+          },
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": []
+      },
+      "auto": {
+        "out": {
+          "permissions": {
+            "fileSystem": {
+              "read": [
+                "<TMP>/ref"
+              ],
+              "write": null
+            }
+          },
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": []
+      },
+      "plan": {
+        "out": {
+          "permissions": {
+            "fileSystem": {
+              "read": [
+                "<TMP>/ref"
+              ],
+              "write": null
+            }
+          },
+          "scope": "turn"
+        },
+        "asked": [],
+        "notes": []
+      }
+    },
     "ネットワーク": {
       "default": {
         "out": {

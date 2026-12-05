@@ -3,23 +3,25 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { CodexUpdateCheck } from "./update";
+import { CliUpdateCheck } from "./cliUpdate";
 
-/** Homebrew の cask に入れた形の codex（PATH の場所はリンクで、実体は Caskroom の中） */
-function caskCodex(): string {
+/** Homebrew の cask に入れた形の CLI（PATH の場所はリンクで、実体は Caskroom の中。inner は Caskroom/<cask>/ からの場所） */
+function caskLinked(cask: string, inner: string, name: string): string {
   const root = tempDir();
-  const real = path.join(root, "Caskroom", "codex", "0.169.0", "bin", "codex");
+  const real = path.join(root, "Caskroom", cask, inner);
   fs.mkdirSync(path.dirname(real), { recursive: true });
   fs.writeFileSync(real, "");
-  const link = path.join(root, "bin", "codex");
+  const link = path.join(root, "bin", name);
   fs.mkdirSync(path.dirname(link), { recursive: true });
   fs.symlinkSync(real, link);
   return link;
 }
 
+const caskCodex = () => caskLinked("codex", "0.169.0/bin/codex", "codex");
+
 test("新しい版: 入れ方（リンクを解いた実体）で聞く先とコマンドを決め、新しければ版と上げ方を返す", async () => {
   const asked: string[] = [];
-  const check = new CodexUpdateCheck(async (url) => {
+  const check = new CliUpdateCheck("codex", async (url) => {
     asked.push(url);
     return { version: "0.170.0" };
   });
@@ -38,7 +40,7 @@ test("新しい版: 聞くのは 1 日 1 回まで。聞けなければ知らせ
   let now = 0;
   let answer: () => Promise<unknown> = async () => ({ version: "0.170.0" });
   let count = 0;
-  const check = new CodexUpdateCheck(async () => {
+  const check = new CliUpdateCheck("codex", async () => {
     count++;
     return answer();
   }, () => now);
@@ -63,11 +65,28 @@ test("新しい版: 聞くのは 1 日 1 回まで。聞けなければ知らせ
 
 test("新しい版: 一度も聞けなければ知らせない。同時に頼まれても 1 回だけ聞く", async () => {
   let count = 0;
-  const failing = new CodexUpdateCheck(async () => {
+  const failing = new CliUpdateCheck("codex", async () => {
     count++;
     throw new Error("offline");
   });
   const codex = caskCodex();
   assert.deepEqual(await Promise.all([failing.of(codex, "0.169.0"), failing.of(codex, "0.169.0")]), [null, null]);
   assert.equal(count, 1);
+});
+
+test("新しい版（agy）: Homebrew の cask なら cask の答えの版（, より前）と brew で上げるコマンドを返す。ほかの入れ方は聞く先がないので聞かずに知らせない", async () => {
+  const asked: string[] = [];
+  const check = new CliUpdateCheck("agy", async (url) => {
+    asked.push(url);
+    return { version: "1.5.25,5270640559783936" };
+  });
+  const agy = caskLinked("antigravity-cli", "1.5.24,5270640559783936/.homebrew-command-wrappers/agy", "agy");
+  assert.deepEqual(await check.of(agy, "1.5.24"), { latest: "1.5.25", command: "brew upgrade --cask antigravity-cli", source: "Homebrew の cask" });
+  assert.equal(await check.of(agy, "1.5.25"), null);
+  assert.deepEqual(asked, ["https://formulae.brew.sh/api/cask/antigravity-cli.json"]);
+
+  const other = path.join(tempDir(), "agy");
+  fs.writeFileSync(other, "");
+  assert.equal(await check.of(other, "1.5.0"), null);
+  assert.equal(asked.length, 1);
 });

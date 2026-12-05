@@ -17,6 +17,7 @@ import { setupCore, until, watchTools } from "@/app/core/testing/testCore";
 import type { AiApprovalDecision } from "@/foundation/core/aiTools/tool";
 import type { AiCreateChatRequest } from "./aiCreateChat";
 import { canCreateChat } from "./aiCreateChat";
+import { createInstructions } from "./tools";
 import { depthOf } from "@/features/chat/core/index";
 import { createChildChats } from "./index";
 
@@ -93,9 +94,10 @@ test("チャットを作るツール: 子チャットは、承認されたら呼
   const result = await tools.createChat.create({ relation: "child", text: "  ログの形式を調べて  ", title: "ログの調査" }, approve);
   // 既定は「毎回聞く」。聞く中身は、前後の空白を除いた依頼・名前・引き継ぐか（子は既定で引き継ぐ）・作業場所
   assert.deepEqual(asked, [{ relation: "child", text: "ログの形式を調べて", title: "ログの調査", inherit: true, group: null, worktree_branch: null, workplace: "このチャットと同じ作業場所（本体）", provider: null, project: null }]);
-  // 偽のプロバイダーは会話を写せない（fork がない）ので、引き継げなかったことを伝える
-  assert.match(result, /引き継げなかった/);
+  // 偽のプロバイダーは会話を写せない（fork がない）ので、記録で引き継いだことを伝える
+  assert.match(result, /いまの作業より前に終わったところまでを引き継いでいます/);
   const child = await created(ctx, result);
+  assert.ok(ctx.store.events.list(child.id).some((e) => e.type === "transcript_handoff" && e.data.from_chat_id === chatId));
   assert.equal(child.parent_chat_id, chatId);
   assert.equal(child.parent_event_id, call.id);
   assert.equal(child.title, "ログの調査");
@@ -313,4 +315,15 @@ test("チャットを作るツール: 書かせない設定なら聞かずに断
   const other = ctx.store.projects.create({ name: "別", repo_path: ctx.project.repo_path + "-other", provider: "claude" });
   const { tools: projectTools } = await finishedTurn(ctx);
   await assert.rejects(projectTools.createChat!.create({ relation: "root", text: "x", project: other.name }, allow), /プロジェクトのチャットからは、ほかのプロジェクトを指せません/);
+});
+
+test("使い方: 自分の判断で作業を分けるときにサブエージェント（Agent ツール）を勧めるのは Claude Code のツールを持つ AI だけ（ほかの AI にはツールの名前を出さない）", () => {
+  const claude = createInstructions("claude").join("\n");
+  assert.match(claude, /Claude Code のサブエージェント（Agent ツール/);
+  for (const provider of ["codex", "gemini"]) {
+    const other = createInstructions(provider).join("\n");
+    assert.doesNotMatch(other, /Agent ツール|サブエージェント|isolation/);
+    assert.match(other, /使うのは、利用者がチャットの中で頼んだときだけ（.+）。自分の判断で作業を分けるために、チャットを作らない。/);
+  }
+  assert.equal(createInstructions("gemini").length, createInstructions("claude").length);
 });

@@ -54,8 +54,7 @@ scripts/  docs/    道具と文書
 - コアと画面は互いに読まない。土台は機能を、機能は `app` を読まない。機能のテストが `src/app/core/testing` を読むのは例外。
 - 下が上の力を要るときは、下が登録先（画面は拡張点、コアは `api`、土台は `Kernel.workplace` など）を宣言し、上が登録して `app` が渡す。import したときの副作用で登録しない。
 - ほかの機能を読むのは入口（`core/index.ts`・`ui/index.ts`。テストは `core/testing.ts`・`ui/testing.ts` も）だけ。`shared/<機能>` は直に読んでよい。
-- 兄弟のフォルダどうしを循環させない。1 ファイル 300 行まで（テスト 400・宣言だけ 500）。
-- `window.kickoff` は `foundation/ui` と機能の `ui/native.ts` だけ。`contributes.ts` を読むのは `src/app/renderer/registry.ts` だけ。外の AI の SDK を読むのは `ai` の実装の決めたファイルだけ。
+- 外の AI の SDK を読むのは `ai` の実装の決めたファイルだけ。
 - これらは `scripts/check-structure.mjs` がコミット時に確かめる（決まりの表は `scripts/structure.config.mjs`）。
 
 ## 3. 機能の一覧と向き
@@ -130,7 +129,7 @@ scripts/  docs/    道具と文書
 
 ### DB
 - 表は機能の `core/schema.ts`（`table(名前, 列, 選択肢)` で行と型を変換）。版の SQL は各機能の `…_SCHEMA_V1` を `src/app/core/migrations.ts` が並べ、変更は末尾に足す。トランザクションは `tx`。
-- 版の印は `PRAGMA application_id`（'KICK'）と `user_version`（300 ＋ 版）。知らない系統・版の DB は開かずに止まる。秘密の値は `secrets` の表（`createSecretStore`）。
+- 知らない系統・版の DB は開かずに止まる。秘密の値は `secrets` の表（`createSecretStore`）。
 
 ### 拡張点（画面）
 入れ物が `definePoint<T>(名前)` で拡張点を宣言し、機能が `ui/contributes.ts` で項目を出し、`src/app/renderer/registry.ts` が最初の描画より前に 1 回だけ入れる。重い部品は `lazyPart`。増やすのは、入れ物が 3 つ以上の機能を並べるときだけ。
@@ -159,7 +158,7 @@ scripts/  docs/    道具と文書
 - 純粋な `step(state, event, env)`（出来事 → 状態と命令）と、命令を実行する殻 `ChatRunner`。作業中（`isBusy`）は `phase` が `idle` でないことだけ。
 - 送信待ちと預かりは出す箱 `Outbox` 1 つ（`chat_outbox` に丸ごと書く）。自動で送らない理由は門（`gates`）で持ち、保存しない。送る関数は `message`（`when`）1 本。
 - 上の機能は `TurnContributor`（環境変数・フォルダ・システムプロンプトの節・`gate`・`around`・`afterTurn`）を `addTurnContributor` で足す。AI のツールは足さない。
-- 「作業中でないと確かめる → 用意 → 確定 → 失敗なら戻す」は `withIdleChat`、作業が終わってから行う予約は `reserveAtTurnEnd`。
+- 「作業中でないと確かめる → 用意 → 確定 → 失敗なら戻す」は `withIdleChat`、作業の終わりの予約は `reserveAtTurnEnd`。
 
 ### AI のツール
 - `defineAiTool({ server, name, description, input（zod）, readOnly, run })` を持ち主の機能の `core/tools.ts` に書き、組 `AiToolGroup` を `CoreFeature.aiTools` で出す。MCP のサーバー（`kickoff_chat` など）は土台の `McpToolHost` が持つ。
@@ -167,7 +166,7 @@ scripts/  docs/    道具と文書
 
 ### 画面の土台
 - 店は `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry` だけ。1 つの部品だけが読む値は `useQuery`。SSE は `onServerEvent` / `useServerEvent`。
-- 保存は機能の `ui/storage.ts` の `defineSettings`（キー `kickoff:<機能>:<名前>`。宣言していないキーは起動で消える）。
+- 保存は機能の `ui/storage.ts` の `defineSettings`（キー `kickoff:<機能>:<名前>`）。
 - 部品の計算は `*Model.ts` の関数に出してテストする（DOM の道具は入れない）。
 
 ### CSS
@@ -176,7 +175,7 @@ scripts/  docs/    道具と文書
 
 ## 5. 語彙
 
-画面の言葉とコードの名前を 1 対 1 にする。チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウとだけ使う）。動詞は向きで分ける（頭の 3 行）。
+チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウとだけ使う）。動詞は向きで分ける（頭の 3 行）。
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
@@ -218,10 +217,12 @@ scripts/  docs/    道具と文書
 | AI | `ProviderId`・`AgentProvider` | チャットを動かす CLI。チャットごとに決める |
 | AI によってできること | `ProviderCapability` | できないものは理由を出す |
 | AI を替えて続ける | `providerHandoff`・`chat_provider_sessions` | 会話を別の AI に引き継ぐ |
+| 記録で引き継ぎ | `transcript_handoff`・`continuationAt` | 会話を写せないとき文で渡す（チップ） |
+| 先に答える | `answerInTime`・`LateToolAnswers` | 待ちに上限のある AI に「まだ終わっていません」と答え結果は次の指示で |
 | AI のログインの仕方 | `ProviderAuthMode` | サブスク / API キー |
 | AI の操作ツール | `defineAiTool`・`AiToolGroup`・`McpToolHost` | Kickoff が AI に渡すツール |
 | 守り | `ToolGate`・`guardWrites` | ツールの形によらず当てる判定 |
-| AI の Bash の砂場 | `bashSandboxFor` | 書けるフォルダを絞る |
+| AI の Bash の砂場 | `bashSandboxFor`・`storeGuardOf`・`wrapped_sandbox` | 書けるフォルダを絞り保存先は読みも止める（Gemini は CLI ごと） |
 | 図 | `Visual` | AI が返答の中に描く SVG・HTML |
 | 利用者が見ているもの | `UserView` | AI が読む、この Mac の画面 |
 | AI からの知らせ | `notify_user` | 長い作業の区切りを知らせる |
@@ -238,14 +239,15 @@ scripts/  docs/    道具と文書
 | 登録先 / 拡張点 | `addTurnContributor` / `definePoint` | 上が登録する所 / その画面の仕組み |
 | 画面の保存 | `defineSettings`・`useSetting` | 宣言しないキーは起動で消える |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
-| 土台の束 / 機能 | `Kernel`・`CoreFeature` | コアの機能は `createX(k, deps, env)` |
-| 取り決め | `Contract`・`implement`・`client` | 表を 1 回書いて両側を作る |
+| 土台の束 / 機能 | `Kernel`・`CoreFeature` | |
+| 取り決め | `Contract`・`implement`・`client` | |
 | 呼び主 / 呼び手 | `Caller`・`ApiClient` | コアから見た相手 / 画面の呼び出し |
 | 受け手 | `registerIpcHandlers` | HTTP 以外の頼み・合図を受ける所 |
 | プロジェクトフォルダ | `repo_path` | ワークツリーと並べるときだけ「本体」 |
 | 作業場所 | `Workplace`・`WorkplaceKit`・`WorkplaceCreator` | 本体かワークツリーか |
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
-| 作業場所を移す | `move_workplace`・`workplace_moved` | チャットの作業場所を変える |
+| 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
+| ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかで変わった・控えなかったファイル） |
 | 定型文 | `Snippet`・`SnippetScope` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ |
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
@@ -255,7 +257,7 @@ scripts/  docs/    道具と文書
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |
 | セルを開く | `openCell`・`OpenCell` | ノートの表のセルを表のままその場で書く |
-| 共通 | `isCommonProject`・`ProjectKind`（`common`） | Kickoff が用意する見えないプロジェクト 1 つ。共通のチャット・ノート・接続の持ち主。文の中では「共通のチャット」 |
+| 共通 | `isCommonProject`・`ProjectKind`（`common`） | 見えないプロジェクト 1 つ。共通のチャット・ノート・接続の持ち主。文の中では「共通のチャット」 |
 | 共通のチャット | `isCommonChatProject`・`CommonChatInfo` | どのプロジェクトにも属さないチャット。作業フォルダは `COMMON_WORK_FOLDER`、ノートは頼まれたときだけ |
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
@@ -289,7 +291,7 @@ scripts/  docs/    道具と文書
 | 境界の検査は自前 | TypeScript 7 で ESLint 系が素直に動かないため（`scripts/check-structure.mjs`） |
 | CSS Modules・入れ子を採らない | 行が減らず、危なさが増える |
 | エディタ | ファイルは Monaco、ノート・SQL は CodeMirror |
-| スマホのアプリ | パッケージ名 `app.ade.kickoff` を変えない。`EXPO_PROJECT_ID` を変えると端末のプッシュ用 ID が使えない。プロジェクトの ID と `google-services.json` は EAS の環境変数、署名の鍵はリポジトリに入れない。ファイル・Git の変更はスマホに開かない |
+| スマホのアプリ | パッケージ名 `app.ade.kickoff` と `EXPO_PROJECT_ID` を変えない（`mobile/README.md`）。プロジェクトの ID と `google-services.json` は EAS の環境変数、署名の鍵はリポジトリに入れない。ファイル・Git の変更はスマホに開かない |
 
 測った数:
 

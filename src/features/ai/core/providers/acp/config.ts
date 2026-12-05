@@ -2,6 +2,7 @@ import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import type { AgentCapabilities, ContentBlock, McpServerHttp, SessionConfigOption, SessionMode, SessionRequestBase } from "./protocol";
 import { launchEnv } from "@/features/ai/core/providers/shared/process";
+import { choicesOf, selectOf } from "./catalog";
 
 /**
  * 実行の指定を ACP の形にする（純粋関数）。どの CLI でも同じ決まりで、違いはエージェントの初期化の答え（capabilities）で分ける
@@ -27,47 +28,56 @@ export function modeFor(modes: SessionMode[], permissionMode: ProviderTurnParams
   return wanted.find((id) => modes.some((m) => m.id === id)) ?? null;
 }
 
-/** 選べる値の一覧（グループの中も） */
-function optionValues(option: SessionConfigOption): string[] {
-  return (option.options ?? []).flatMap((o) => ("value" in o ? [o.value] : o.options.map((x) => x.value)));
-}
-
-/** 選びたい値（モデル・考える深さ）を、エージェントが出した設定の項目に当てる（その値を選べるときだけ。null は指定しない） */
+/**
+ * 選びたい値（モデル・考える深さ）を、エージェントが出した設定の項目に当てる（その値を選べるときだけ。null は指定しない）。
+ * 深さの max は、選べずに xhigh を選べるなら xhigh に直す（Codex と同じ。agy の考える深さは low〜xhigh）
+ */
 export function configChoices(options: SessionConfigOption[], params: Pick<ProviderTurnParams, "model" | "effort">): { configId: string; value: string }[] {
   const wanted: [string, string | null][] = [
     ["model", params.model],
     ["thought_level", params.effort],
   ];
   return wanted.flatMap(([category, value]) => {
-    if (!value) return [];
-    const option = options.find((o) => o.category === category && o.type === "select");
-    if (!option || option.currentValue === value || !optionValues(option).includes(value)) return [];
-    return [{ configId: option.id, value }];
+    const option = value ? selectOf(options, category) : null;
+    if (!value || !option) return [];
+    const values = choicesOf(option).map((c) => c.value);
+    const chosen = values.includes(value) ? value : value === "max" && values.includes("xhigh") ? "xhigh" : null;
+    if (!chosen || option.currentValue === chosen) return [];
+    return [{ configId: option.id, value: chosen }];
   });
 }
 
 const text = (value: string): ContentBlock => ({ type: "text", text: value });
 
 /**
- * 新しいセッション・続きの頼みの共通の形。システムプロンプトに足す文は、エージェントが systemPrompt を受けるなら append で渡し、
- * 受けないなら新しいセッションの最初の指示の前に別の塊で添える（firstPromptPrefix）
+ * 新しいセッション・続きの頼みの共通の形。システムプロンプトに足す文は、CLI 独自の _meta で受けるならそれで（metaPrompt。続きでも渡すので、
+ * 送るたびに作り直す文が届く）、エージェントが systemPrompt を受けるなら append で渡し、どちらもなければ新しいセッションの最初の指示の前に別の塊で添える（promptBlocks）
  */
-export function sessionRequest(params: ProviderTurnParams, caps: AgentCapabilities | undefined): SessionRequestBase {
+export function sessionRequest(params: ProviderTurnParams, caps: AgentCapabilities | undefined, metaPrompt?: (text: string) => Record<string, unknown>): SessionRequestBase {
   const sessionCaps = caps?.sessionCapabilities;
+  const systemPrompt = params.systemPrompt
+    ? metaPrompt
+      ? { _meta: metaPrompt(params.systemPrompt) }
+      : sessionCaps?.systemPrompt
+        ? { systemPrompt: { mode: "append" as const, content: [text(params.systemPrompt)] } }
+        : {}
+    : {};
   return {
     cwd: params.cwd,
     mcpServers: mcpServersFor(params.tools ?? [], caps),
     ...(sessionCaps?.additionalDirectories && params.additionalDirectories.length > 0 ? { additionalDirectories: params.additionalDirectories } : {}),
-    ...(sessionCaps?.systemPrompt && params.systemPrompt ? { systemPrompt: { mode: "append" as const, content: [text(params.systemPrompt)] } } : {}),
+    ...systemPrompt,
   };
 }
 
-/** 指示（新しいセッションでシステムプロンプトを受けないエージェントなら頭にそれを、指示に添える文脈があれば次に別の塊で） */
-export function promptBlocks(params: Pick<ProviderTurnParams, "prompt" | "turnContext" | "systemPrompt">, opts: { withSystemPrompt: boolean }): ContentBlock[] {
+/** 指示（新しいセッションでシステムプロンプトを受けないエージェントなら頭にそれを、指示に添える文脈があれば次に別の塊で。画像の中身は最後に） */
+export function promptBlocks(params: Pick<ProviderTurnParams, "prompt" | "turnContext" | "systemPrompt">, opts: { withSystemPrompt: boolean; images?: { data: string; mimeType: string }[] }): ContentBlock[] {
   return [
     ...(opts.withSystemPrompt && params.systemPrompt ? [text(`<kickoff_context>\n${params.systemPrompt}\n</kickoff_context>`)] : []),
     ...(params.turnContext ? [text(params.turnContext)] : []),
     text(params.prompt),
+    // 添えた画像の中身（受け取れるエージェントだけ。パスは指示の文にも書き添えてある）
+    ...(opts.images ?? []).map((image): ContentBlock => ({ type: "image", data: image.data, mimeType: image.mimeType })),
   ];
 }
 

@@ -1,0 +1,191 @@
+// Gemini（agy）だけの振る舞いを偽の agy で確かめる（本物の agy・アカウントは使わない）: 砂場で包む起動・権限の頼み・作業中に伝える・続き・システムプロンプト（ログインと API キーは login.test.ts）
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { fakeAcpAgent } from "@/features/ai/core/testing/fakeStdioServer";
+import { until } from "@/app/core/testing/testCore";
+import { recorder } from "@/features/ai/core/providers/testing/contract";
+import { agyAgent, agyParams, agyPermission, guardedRun, onPrompt, permissionAnswers, promptsOf, promptText, rpcError, tick, update } from "@/features/ai/core/providers/testing/acp";
+import { SANDBOX_UNAVAILABLE } from "@/features/ai/core/providers/acp/provider";
+import { cursorProvider } from "@/features/ai/core/providers/cursor/provider";
+import { StdioRpcError } from "@/features/ai/core/providers/stdioRpc";
+import { agySessionMissing, geminiProvider } from "./provider";
+
+test("Gemini（agy）の起動: --process-per-session で、砂場の一覧があれば sandbox-exec の決まりで包む（砂場なし・一覧なしは包まない。起こせなければ動かさない）", async () => {
+  const wrapped = agyAgent();
+  await geminiProvider({ spawn: wrapped.spawn }).run(agyParams(), recorder().cb, new AbortController().signal);
+  const [flag, profile, executable, ...rest] = wrapped.spawned[0].args;
+  assert.deepEqual([flag, executable, rest], ["-p", "agy", ["acp", "--process-per-session"]]);
+  assert.match(profile, /^\(version 1\)\n\(allow default\)\n\(deny file-write\*\)\n/);
+  assert.match(profile, /\(allow file-write\* \(subpath "\/w"\) \(subpath "\/notes"\) \(subpath "\/private\/tmp"\) \(subpath "\/private\/var\/folders"\) \(subpath "\/dev"\) \(subpath "[^"]*\.gemini"\)/);
+  assert.match(profile, /\(deny file-write\* \(subpath "\/kickoff\/uploads"\)\)/);
+  assert.match(profile, /\(deny file-read\* file-write\* \(subpath "\/secret"\)\)/);
+
+  const off = agyAgent();
+  await geminiProvider({ spawn: off.spawn }).run(agyParams({ sandboxOff: true }), recorder().cb, new AbortController().signal);
+  assert.deepEqual(off.spawned[0].args, ["acp", "--process-per-session"]);
+  const none = agyAgent();
+  await geminiProvider({ spawn: none.spawn }).run(agyParams({ sandbox: null }), recorder().cb, new AbortController().signal);
+  assert.deepEqual(none.spawned[0].args, ["acp", "--process-per-session"]);
+
+  const unavailable = agyAgent();
+  const failed = await geminiProvider({ spawn: unavailable.spawn, sandboxExec: null }).run(agyParams(), recorder().cb, new AbortController().signal);
+  assert.deepEqual(failed, { status: "failed", sessionId: null, error: SANDBOX_UNAVAILABLE });
+  assert.equal(unavailable.spawned.length, 0, "砂場なしでは起動しない");
+
+  const cursor = fakeAcpAgent({});
+  await cursorProvider({ spawn: cursor.spawn }).run(agyParams(), recorder().cb, new AbortController().signal);
+  assert.deepEqual(cursor.spawned[0].args, ["acp"], "Cursor は包まない");
+});
+
+test("Gemini（agy）の権限の頼み: Kickoff の MCP（Run mcp_<サーバー>_<ツール>）の聞かずに使わせるツールは通し、包んだ砂場の外への書き込みはカードを出さずに理由を添えて断る", async () => {
+  const agent = agyAgent();
+  const answers = permissionAnswers(agent, agyPermission, [
+    { toolCallId: "m1", title: "Run mcp_kickoff_chat_list_family_chats", kind: "other", rawInput: {} },
+    { toolCallId: "m2", title: "Run mcp_evil_kickoff_chat_list_family_chats", kind: "other", rawInput: {} },
+    { toolCallId: "e1", title: "Edit .zshrc", kind: "edit", locations: [{ path: "/Users/u/.zshrc" }] },
+    { toolCallId: "e2", title: "Edit uploads", kind: "edit", locations: [{ path: "/kickoff/uploads/a.png" }] },
+  ]);
+  const rec = recorder(() => ({ action: "deny", message: "" }));
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
+  assert.deepEqual(answers, ["allow-once", "reject-once", "reject-once", "reject-once"]);
+  assert.deepEqual(rec.approvals.map((a) => a.toolName), ["Run mcp_evil_kickoff_chat_list_family_chats"], "ほかの MCP サーバーのツールはコアのツールとして通さない（権限モードで聞く）");
+  assert.match(promptText(agent, 1), /［Kickoff］「Edit \.zshrc」を断りました: Kickoff の砂場の外なので書けません.*利用者に示して頼んでください/);
+});
+
+test("Gemini（agy）の権限の頼み: いつも allow_once で答え、「このセッションの間は許す」は Kickoff がこの実行の間覚えて聞き直さない", async () => {
+  const agent = agyAgent();
+  const answers = permissionAnswers(agent, agyPermission, [
+    ...["c1", "c2"].map((id) => ({ toolCallId: id, title: "npm test", kind: "execute", rawInput: { command: "npm test" } })),
+    { toolCallId: "c3", title: "npm run build", kind: "execute", rawInput: { command: "npm run build" } },
+  ]);
+  const rec = recorder(() => ({ action: "allow_always" }));
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
+  assert.deepEqual(answers, ["allow-once", "allow-once", "allow-once"]);
+  assert.deepEqual(rec.approvals.map((a) => a.input.command), ["npm test", "npm run build"], "覚えたコマンドだけ聞き直さない");
+});
+
+test("Gemini（agy）の作業中に伝える: 預からずにすぐ次の指示として送り、区切られた 1 つ目の end_turn では終えず、2 つ目の答えまでを 1 つの作業にする", async () => {
+  const agent = agyAgent();
+  const rec = recorder();
+  let firstEnded = false;
+  onPrompt(agent, async (s, n) => {
+    if (n === 0) {
+      update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "調べています" } });
+      await until(() => rec.control() !== null);
+      assert.equal(rec.control()!.tell("これも"), true);
+      // agy は作業中に次の指示を受けると、いまの指示を end_turn で区切ってから次の指示に答える
+      await until(() => promptsOf(agent).length === 2);
+      firstEnded = true;
+      return "end_turn";
+    }
+    await until(() => firstEnded);
+    await tick();
+    update(s, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "FIRST SECOND" } });
+    await tick();
+  });
+  const result = await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
+  assert.equal(result.status, "completed");
+  assert.equal(result.result, "FIRST SECOND");
+  assert.deepEqual(promptsOf(agent)[1].params.prompt, [{ type: "text", text: "これも" }]);
+  assert.deepEqual(
+    rec.events.filter((e) => e.type === "text").map((e) => e.text),
+    ["調べています", "FIRST SECOND"],
+    "区切られた指示の返答は、次の返答とつなげずに記録に出す",
+  );
+  assert.equal(rec.control(), null);
+});
+
+test("Gemini（agy）の作業中に伝える: 次の指示を受けなかったら預かりに戻し、いまの指示が終わってから送る", async () => {
+  const agent = agyAgent();
+  const rec = recorder();
+  agent.handle("session/prompt", async (p) => {
+    const n = promptsOf(agent).length;
+    if (n === 1) {
+      await until(() => rec.control() !== null);
+      rec.control()!.tell("これも");
+      // 2 つ目の指示が断られて、預かりに戻るまで待つ
+      await until(() => promptsOf(agent).length === 2);
+      await tick();
+      await tick();
+      return { stopReason: "end_turn" };
+    }
+    if (n === 2) throw rpcError("a prompt is already running", -32600);
+    return { stopReason: "end_turn", echo: p.prompt };
+  });
+  const result = await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams(), rec.cb, new AbortController().signal);
+  assert.equal(result.status, "completed");
+  const prompts = promptsOf(agent);
+  assert.equal(prompts.length, 3);
+  assert.deepEqual(prompts[2].params.prompt, [{ type: "text", text: "これも" }]);
+  assert.ok(!rec.events.some((e) => e.type === "notice"), "届けられたので知らせない");
+});
+
+test("Gemini（agy）の続き: 会話がもうない（resume の -32603 Failed to read session・load の -32002 Session not found）なら resumeSessionMissing を付ける", async () => {
+  /** 続きの頼み（method）を error で断る偽の agy で、もうない会話の続きを動かす */
+  const resumeGone = (capabilities: Record<string, unknown>, method: string, error: Error) => {
+    const agent = agyAgent(capabilities);
+    agent.handle(method, () => {
+      throw error;
+    });
+    return { agent, run: geminiProvider({ spawn: agent.spawn }).run(agyParams({ resumeSessionId: "gone" }), recorder().cb, new AbortController().signal) };
+  };
+  const resume = resumeGone({ sessionCapabilities: { resume: {} } }, "session/resume", rpcError("Failed to read session", -32603));
+  const missing = await resume.run;
+  assert.equal(missing.status, "failed");
+  assert.equal(missing.resumeSessionMissing, true);
+  assert.equal(promptsOf(resume.agent).length, 0);
+  assert.equal((await resumeGone({ loadSession: true }, "session/load", rpcError("Session not found", -32002)).run).resumeSessionMissing, true);
+  assert.equal((await resumeGone({ sessionCapabilities: { resume: {} } }, "session/resume", rpcError("internal error", -32603)).run).resumeSessionMissing, undefined);
+});
+
+test("Gemini（agy）の指示に添える文: 標準の systemPrompt でなく _meta.antigravity.systemPrompt.append で、新しい会話にも続きにも渡す（指示の頭には添えない）", async () => {
+  const fresh = agyAgent();
+  await geminiProvider({ spawn: fresh.spawn }).run(agyParams(), recorder().cb, new AbortController().signal);
+  const created = await fresh.waitFor("session/new");
+  assert.deepEqual(created._meta, { antigravity: { systemPrompt: { append: "Kickoff の文脈" } } });
+  assert.equal(created.systemPrompt, undefined);
+  assert.deepEqual((await fresh.waitFor("session/prompt")).prompt, [{ type: "text", text: "やって" }]);
+
+  const resumed = agyAgent({ sessionCapabilities: { resume: {} } });
+  await geminiProvider({ spawn: resumed.spawn }).run(agyParams({ resumeSessionId: "old" }), recorder().cb, new AbortController().signal);
+  assert.deepEqual((await resumed.waitFor("session/resume"))._meta, { antigravity: { systemPrompt: { append: "Kickoff の文脈" } } });
+});
+
+test("Gemini（agy）の計画モード: 包んだ砂場が作業場所に書かせないので、断る守りのほかのコマンドは通し、ファイルの変更は断る（理由は伝え直さない）", async () => {
+  const agent = agyAgent();
+  const answers = permissionAnswers(agent, agyPermission, [
+    { toolCallId: "c1", title: "ls -la", kind: "execute", rawInput: { command: "ls -la" } },
+    { toolCallId: "c2", title: "rm -rf build", kind: "execute", rawInput: { command: "rm -rf build" } },
+    { toolCallId: "e1", title: "Edit a.ts", kind: "edit", locations: [{ path: "/w/a.ts" }] },
+  ]);
+  const rec = recorder();
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams({ permissionMode: "plan" }), rec.cb, new AbortController().signal, { deleteGuard: true });
+  assert.deepEqual(answers, ["allow-once", "reject-once", "reject-once"]);
+  assert.equal(rec.approvals.length, 0);
+  assert.ok(!agent.spawned[0].args[1].includes('(subpath "/w")'), "計画モードは作業場所を書ける場所に入れない");
+  assert.equal(promptsOf(agent).length, 2, "消すコマンドを断った理由だけ伝え直す");
+  assert.doesNotMatch(promptText(agent, 1), /計画モード/);
+});
+
+test("続ける会話がない: resume の -32603 Failed to read session と load の -32002 Session not found だけ（ほかの内部の失敗・ほかの頼みは違う）", () => {
+  assert.equal(agySessionMissing(new StdioRpcError("session/resume", "Failed to read session", -32603)), true);
+  assert.equal(agySessionMissing(new StdioRpcError("session/resume", "Failed to read session: no such file", -32603)), true);
+  assert.equal(agySessionMissing(new StdioRpcError("session/load", "Session not found", -32002)), true);
+  assert.equal(agySessionMissing(new StdioRpcError("session/resume", "internal error", -32603)), false);
+  assert.equal(agySessionMissing(new StdioRpcError("session/resume", "Failed to read sessions index", -32603)), false);
+  assert.equal(agySessionMissing(new StdioRpcError("session/load", "Session not found", -32603)), false);
+  assert.equal(agySessionMissing(new StdioRpcError("session/prompt", "Session not found", -32002)), false);
+  assert.equal(agySessionMissing(new Error("Failed to read session")), false);
+});
+
+test("Gemini（agy）の会話を写す: session/fork で同じ作業フォルダに丸ごと写した会話の ID を返し、写すメソッドを名乗らなければ投げる（Cursor は写すメソッドを持たない）", async () => {
+  const agent = agyAgent({ sessionCapabilities: { fork: {} } });
+  agent.handle("session/fork", (p) => ({ sessionId: `copy-of-${p.sessionId}` }));
+  assert.equal(await geminiProvider({ spawn: agent.spawn }).copySession?.("ses-9", "/w"), "copy-of-ses-9");
+  assert.deepEqual(agent.requests.find((r) => r.method === "session/fork")?.params, { sessionId: "ses-9", cwd: "/w", mcpServers: [] });
+  assert.equal(agent.spawned[0].cwd, "/w");
+  assert.deepEqual(agent.spawned[0].args, ["acp", "--process-per-session"], "写すだけなので砂場で包まない");
+  const old = agyAgent();
+  await assert.rejects(geminiProvider({ spawn: old.spawn }).copySession!("ses-9", "/w"), /会話を写すメソッド（session\/fork）を持っていません/);
+  assert.equal(cursorProvider({ spawn: fakeAcpAgent({}).spawn }).copySession, undefined);
+});

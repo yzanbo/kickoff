@@ -1,6 +1,7 @@
 import { isUsableWorktree } from "@shared/foundation/workplace";
 import { useState } from "react";
 import type { Chat } from "@shared/chat/types";
+import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { workplaceMoveApi } from "./api";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChipPicker } from "@/foundation/ui/kit/ChipPicker";
@@ -66,7 +67,7 @@ export function WorkplaceMoveChip({ chat }: { chat: Chat }) {
         hue={hue}
         kind={WORKPLACE_SHORT_LABELS[place.kind]}
         name={place.name}
-        tip={[place.title, ...decorLines, "押すと作業場所を変えられます（会話はそのまま続きます）"].join("\n")}
+        tip={[place.title, ...decorLines, `押すと作業場所を変えられます（${movedConversationNote(chat.provider)}）`].join("\n")}
         menuTitle="作業場所を変更"
         values={choices.values}
         labels={choices.labels}

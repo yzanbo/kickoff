@@ -8,6 +8,7 @@ import { requireGroupOf } from "@/features/groups/core/index";
 import { chatTitle, githubLinkSchema, newChatSchema } from "./schemas";
 import { flag, optionalId } from "@/foundation/core/http/zodParts";
 import { chatTranscript } from "@/features/chat/core/transcript";
+import { workdirOf } from "@/features/chat/core/workdir";
 import { trashChat } from "@/features/chat/core/sessions/chatTrash";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { chatContract } from "@shared/chat/contract";
@@ -65,11 +66,18 @@ const chatPatchSchema = z
  * チャット（エージェントとの会話）の資源: 一覧・始める・詳細・変更（名前・グループ・固定・アーカイブ）・既読・削除・検索（取り決めは @shared/chat/contract.ts の chatContract）。
  * 送る・伝える・止める・巻き戻しは routes/turns.ts（別のプロジェクト・作業場所への移動は workplaceMove、分岐は childChats）。変えたら、変えたあとのチャットを返す
  */
-export function chatRoutes({ store, streamingText, runner, approvals, workplace, trashBin, userSent, chatParam, projectParam }: ChatRouteDeps) {
+export function chatRoutes({ store, streamingText, runner, approvals, workplace, trashBin, userSent, chatParam, projectParam, fileSnapshots }: ChatRouteDeps) {
   return implement(chatContract, {
     context: { chatId: chatParam, projectId: projectParam },
     // プロジェクトのチャット（絞り込みは全プロジェクトの一覧と同じ）
-    "GET /api/projects/:projectId/chats": { query: chatListQuery, run: ({ projectId: project, query }) => store.chats.list({ ...chatListFilter(query), projectId: project.id }) },
+    // 開いたプロジェクトの本体のフォルダは、初めてのファイルの控えを裏で取っておく（送るときに待たせない）
+    "GET /api/projects/:projectId/chats": {
+      query: chatListQuery,
+      run: ({ projectId: project, query }) => {
+        fileSnapshots?.warm(project.repo_path);
+        return store.chats.list({ ...chatListFilter(query), projectId: project.id });
+      },
+    },
     "POST /api/projects/:projectId/chats": {
       body: newChatSchema,
       run: async ({ projectId: project, body: input, caller }) => {
@@ -111,7 +119,14 @@ export function chatRoutes({ store, streamingText, runner, approvals, workplace,
     "GET /api/chats": { query: chatListQuery, run: ({ query }) => store.chats.list(chatListFilter(query)) },
     // チャットの詳細（作業中の様子 live は SSE の chat_live と同じ形。画面はそれで追いかける）。
     // 記録はクエリで絞れる（ChatDetail の説明。つなぎ直したときは after、スマホは limit と before で少しずつ）
-    "GET /api/chats/:chatId": { query: detailQuerySchema, run: ({ chatId: chat, query }) => chatDetail({ store, streamingText, runner, approvals }, chat, query) },
+    // 開いたチャットの作業場所（ワークツリー）も、初めての控えを裏で取っておく
+    "GET /api/chats/:chatId": {
+      query: detailQuerySchema,
+      run: ({ chatId: chat, query }) => {
+        fileSnapshots?.warm(workdirOf(chat, requireProject(store, chat.project_id)));
+        return chatDetail({ store, streamingText, runner, approvals }, chat, query);
+      },
+    },
     // 記録の一部分（パソコンの画面が末尾の前を読み足す・遠い所の前後を読む・サブエージェントの中を読む。ChatEventsQuery）
     "GET /api/chats/:chatId/events": { query: eventsQuerySchema, run: ({ chatId: chat, query }) => eventPage(store, chat.id, query) },
     // チャットの中の検索で読む本文（before より前の自分の発言とメインエージェントの返答だけ。照らし合わせは画面。コアで利用者の正規表現を流さない）

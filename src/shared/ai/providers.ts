@@ -2,12 +2,11 @@
 import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 
 /**
- * AI によってできたりできなかったりすること。前の 9 つはプロバイダーのメソッドがあること（食い違いは capability.test.ts が見張る）、
+ * AI によってできたりできなかったりすること。前の 8 つはプロバイダーのメソッドがあること（食い違いは capability.test.ts が見張る）、
  * 後ろは実行・画面の決まり
  */
 export const PROVIDER_CAPABILITIES = [
   "fork",
-  "rewind_files",
   "subagent_log",
   "commands",
   "models",
@@ -25,12 +24,27 @@ export const PROVIDER_CAPABILITIES = [
   "any_model",
   /** ファストモード */
   "fast_mode",
-  /** プランの使用枠（5 時間・週） */
+  /** プランの使用枠（5 時間・週）を、公式の CLI・SDK の API で 1 分ごとに読める（下の帯に出す。読んでも使用枠は減らない） */
   "plan_usage",
   /** 上限を超えた支払い（超過分・クレジット） */
   "pay_as_you_go",
+  /** 上限を超えた支払いがクレジット（残りから引く。ない AI の支払いは、プランの追加の使用枠（超過分）） */
+  "credits",
   /** 実際に動いている推論の深さを知らせる（作業ごとに記録 effort に残す。画面は届くまで深さを出さない） */
   "actual_effort",
+  /** Claude Code のツール（Agent・SendMessage・run_in_background・EnterWorktree）の名前で作業の進め方を伝える（ほかの AI にはツールの名前を出さない言い方で伝える） */
+  "claude_code_tools",
+  /** CLI ごと Kickoff の砂場（sandbox-exec）で包む（コマンドもファイルのツールも砂場の中で動き、砂場の外へは書かせない） */
+  "wrapped_sandbox",
+  /** 上限に近づいた自動の圧縮の前にも圧縮前指示を挟める（圧縮の前のフック。ない AI では、手で圧縮するときだけ先に送る） */
+  "auto_pre_compact",
+  /** 計画モードの計画を承認のカード（ExitPlanMode）で聞ける。ない AI では、計画モードの作業の終わりに計画の文書と「この計画で進める」を出す */
+  "plan_approval",
+  /**
+   * 作業場所を移しても同じ会話を続けられる（Claude は会話を新しいセッションに写し、Codex は続きに新しい作業フォルダを渡す）。
+   * ない AI（続きの会話が元の作業フォルダのまま動く Gemini など）は、移したら新しい会話にして、会話の記録を引き継ぎの文で渡す
+   */
+  "workplace_resume",
 ] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 
@@ -52,10 +66,15 @@ export interface ProviderInfo {
   /** つながったかを確かめる先（通信の切断で止まったあと、返事があれば再開する。その AI の API） */
   reachability: string;
   /**
-   * サブスクでは使わず、API キーでだけ動かすか（Gemini（Antigravity）のログインをほかのアプリから使うのは利用規約で禁じられているので、
-   * 定額のプランとしては扱わない）
+   * 設定の「接続」で初めて「ブラウザでログイン」を押したときに 1 回だけ出す注意と、確かめ先の規約（null なら出さない）。
+   * Gemini（Antigravity）は、規約で許された形（改変しない agy を ACP で包む）で動かすことを、知ったうえで使い始めてもらう
    */
-  apiKeyOnly: boolean;
+  loginNotice: { text: string; link: { label: string; url: string } } | null;
+  /**
+   * AI の操作ツール（Kickoff の MCP）の答えを待つ時間の上限（ms。CLI が切る。null なら切らない）。
+   * 上限のある AI には、利用者を待つツールなどが切られる前に「まだ終わっていません」と答え、結果は次の指示で伝える（earlyToolAnswerMs）
+   */
+  mcpToolTimeoutMs: number | null;
 }
 
 /** つながったかを確かめる先の既定（Anthropic の API。ほかの AI は、その AI の先が決まるまでこれ） */
@@ -69,9 +88,10 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort"],
+    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume"],
     reachability: ANTHROPIC_API,
-    apiKeyOnly: false,
+    loginNotice: null,
+    mcpToolTimeoutMs: null,
   },
   codex: {
     label: PROVIDER_LABELS.codex,
@@ -80,11 +100,12 @@ export const PROVIDERS = {
     hue: 160,
     mark: "letter",
     installHint: "codex CLI が見つかりません（brew install codex）",
-    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "pay_as_you_go", "actual_effort"],
+    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "workplace_resume"],
     reachability: "https://api.openai.com/",
-    apiKeyOnly: false,
+    loginNotice: null,
+    mcpToolTimeoutMs: null,
   },
-  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, apiKeyOnly: false },
+  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null },
   cursor: {
     label: PROVIDER_LABELS.cursor,
     short: null,
@@ -92,9 +113,10 @@ export const PROVIDERS = {
     hue: 210,
     mark: "letter",
     installHint: "Cursor の CLI（agent）が見つかりません（curl https://cursor.com/install -fsS | bash）",
-    capabilities: ["ask"],
+    capabilities: ["ask", "plan_approval"],
     reachability: ANTHROPIC_API,
-    apiKeyOnly: false,
+    loginNotice: null,
+    mcpToolTimeoutMs: null,
   },
   gemini: {
     label: PROVIDER_LABELS.gemini,
@@ -103,14 +125,32 @@ export const PROVIDERS = {
     hue: 45,
     mark: "letter",
     installHint: "Antigravity CLI（agy）が見つかりません（brew install --cask antigravity-cli）",
-    capabilities: ["ask"],
-    reachability: ANTHROPIC_API,
-    apiKeyOnly: true,
+    capabilities: ["commands", "models", "ask", "login", "sandbox_off", "switch", "plan_usage", "wrapped_sandbox"],
+    // agy がサブスクで話す先（Gemini Code Assist の API。agy 1.5.24 の本体の文字列で確かめた）
+    reachability: "https://cloudcode-pa.googleapis.com/",
+    loginNotice: {
+      text: "Kickoff は Antigravity CLI（agy）を、Google の規約で許された形（ACP）で動かします。ログインは agy 自身が受け、Kickoff はログインの情報を持ちません。",
+      link: { label: "Google Antigravity の利用規約", url: "https://antigravity.google/terms" },
+    },
+    // agy は MCP のツールを 3 分で切る（"timed out after 3m0s"。agy 1.5.24 で確かめた）
+    mcpToolTimeoutMs: 180_000,
   },
 } as const satisfies Record<ProviderId, ProviderInfo>;
 
+/** その AI の短い名前（チップ・使用枠の文。短い名前がなければ名前） */
+export const providerShortName = (id: ProviderId): string => PROVIDERS[id].short ?? PROVIDER_LABELS[id];
+
 /** その AI の表にできることがあるか（AI の ID で決まる決まり。本物の実装かは見ない。コアの状態は hasCapability） */
 export const providerCan = (id: ProviderId, capability: ProviderCapability): boolean => (PROVIDERS[id].capabilities as readonly ProviderCapability[]).includes(capability);
+
+/**
+ * AI の操作ツールの答えを「まだ終わっていません」で先に返すまでの時間（ms。ツールの待ち時間に上限のある AI だけ。null なら先に返さない）。
+ * CLI が切る前に答えるよう、上限の 2/3 にする（残りは答えが CLI に届くまでの余裕）
+ */
+export function earlyToolAnswerMs(id: ProviderId): number | null {
+  const limit = PROVIDERS[id].mcpToolTimeoutMs;
+  return limit === null ? null : Math.floor((limit * 2) / 3);
+}
 
 /** 会話を続けたまま替えられる AI（表で "switch" を持つもの） */
 export type SwitchableProvider = { [K in ProviderId]: "switch" extends (typeof PROVIDERS)[K]["capabilities"][number] ? K : never }[ProviderId];

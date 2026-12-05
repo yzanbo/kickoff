@@ -1,14 +1,15 @@
 // AI のツールのレジストリ: 機能が出した組（AiToolGroup）を、1 回の作業ごとに MCP サーバーの形（ツール・使い方・聞かずに使わせる名前）にする
 import { AI_TOOL_SERVERS, type AiToolServer } from "@shared/foundation/aiToolView";
 import type { AiToolDef, AiToolGroup, AiTurn, ToolDef, ToolServer } from "./tool";
+import { answerInTime } from "./lateAnswer";
 
-/** 1 回の作業の文脈につないだ、MCP のルートに出すツール（読むだけの印は読むだけのツールにだけ付ける） */
+/** 1 回の作業の文脈につないだ、MCP のルートに出すツール（読むだけの印は読むだけのツールにだけ付ける。待ち時間に上限のある AI には上限より前に答える） */
 function toolDefOf(def: AiToolDef, turn: AiTurn): ToolDef {
   return {
     name: def.name,
     description: def.description,
     shape: def.input,
-    handler: (args) => def.run(args, turn),
+    handler: (args) => (turn.lateAnswer ? answerInTime(def.name, def.run(args, turn), turn.lateAnswer) : def.run(args, turn)),
     ...(def.readOnly ? { annotations: { readOnlyHint: true } } : {}),
   };
 }

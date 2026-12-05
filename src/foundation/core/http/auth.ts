@@ -12,9 +12,12 @@ import type { DeviceMayUse } from "./deviceAccess";
 
 export const AUTH_COOKIE = "kickoff_token";
 
+/** 保存先の中の本体のトークンのファイル名 */
+export const TOKEN_FILE = "token";
+
 /** 本体のトークン（この Mac の画面だけが使う。保存先の token。32 文字以上のものがなければ作って保存する） */
 export function loadOrCreateToken(dataDir: string): string {
-  const file = path.join(dataDir, "token");
+  const file = path.join(dataDir, TOKEN_FILE);
   try {
     const token = fs.readFileSync(file, "utf8").trim();
     if (token.length >= 32) return token;

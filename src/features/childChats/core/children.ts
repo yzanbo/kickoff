@@ -1,11 +1,12 @@
 // 子チャット: チャットの寄り道の質問を、親に紐づいた別のチャットで聞く（親の作業を止めずに並行して動く。何往復でも会話でき、
-// 結果は自分で選んで親に渡す）。親の会話を引き継ぐなら、親のいちばん新しい「最後まで終わった作業」の時点から会話を写して始める。
-// 聞くことがなければ（文も添付もない）、会話を写した子チャットを作るだけで動かさない（開いてから書いて送る）
+// 結果は自分で選んで親に渡す）。親の会話を引き継ぐなら、親のいまの作業より前に終わったところまでを写して始める（写せなければ記録で引き継ぐ）。
+// 聞くことがなければ（文も添付もない）、会話を引き継いだ子チャットを作るだけで動かさない（開いてから書いて送る）
 import type { Attachment, Chat, ChatOptionsPatch } from "@shared/chat/types";
+import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
-import { forkFrom, resumePointBefore, workdirOf, type ChatStoreDeps } from "@/features/chat/core/index";
+import { continuationAt, copyAbilityOf, copyExactly, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import type { ChatRunPort } from "@/features/chat/core/index";
 import { CHILD_FORK_KEEP, type AgentProvider } from "@/features/ai/core";
@@ -55,12 +56,12 @@ function titleSourceOf(text: string): string {
 }
 
 /**
- * 子チャットを作って動かす（作業場所は親と同じ。グループには入れない）。親の会話を引き継ぐときは、親の最後まで終わった作業の時点から
- * 会話を写す（親が作業中でも、1 つ前の終わった時点から始められる）。引き継げない（まだ終わった作業がない・分岐できないプロバイダー）
- * ときは、選んだ文と質問だけで始め、そのことをお知らせに残す
+ * 子チャットを作って動かす（作業場所は親と同じ。グループには入れない）。親の会話を引き継ぐときは、親のいまの作業より前に終わったところまでを
+ * 写す（親が作業中でも、1 つ前の終わった時点から始められる）。写せない時点・AI（区切りより前・丸ごとしか写せず親が作業中など。決め方は chat の continuationAt）は
+ * 記録で引き継ぐ。引き継げる会話がまだないときは、選んだ文と質問だけで始め、そのことをお知らせに残す
  */
 export async function startChildChat(
-  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">; runner: ChatRunPort; providers: Record<ProviderId, AgentProvider> },
+  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">; runner: ChatRunPort; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
   parent: Chat,
   input: ChildChatInput,
 ): Promise<Chat> {
@@ -72,8 +73,11 @@ export async function startChildChat(
   // 動かす AI（既定は親と同じ）。違う AI には会話を写せない（会話の記録は AI ごと）ので、引き継がずに依頼の文で始める
   const providerId = input.provider ?? parent.provider;
   const otherAi = providerId !== parent.provider;
-  // 親の会話を写す手順（写すのは親の記録の大きさに比例して時間がかかる。会話が長いと数十秒）
+  // 親の会話を写す手順（写すのは親の記録の大きさに比例して時間がかかる。会話が長いと数十秒）か、記録で引き継ぐ文
   let fork: (() => Promise<string>) | undefined;
+  let transcript: ChatEventDataOf<"transcript_handoff"> | undefined;
+  // 写して始める印（このチャットの記録にない親の会話を、あとで記録で引き継ぐときにさかのぼるため。chat の transcriptSegments）
+  let copied: ChatEventDataOf<"conversation_copied"> | undefined;
   let notice = asChild
     ? input.inherit
       ? `親のチャット「${parentName}」の会話を引き継いで始めました`
@@ -84,25 +88,31 @@ export async function startChildChat(
       ? `親のチャット「${parentName}」とは AI が違うので、会話を引き継がずに始めました`
       : `チャット「${parentName}」から作りました（AI が違うので、会話は引き継がず依頼の文だけで始めました）`;
   } else if (input.inherit && project) {
-    // 親の最後まで終わった作業の終わり（そのあとでコンテキストを消去していれば、引き継げる会話はない）
-    const point = resumePointBefore(store.events.list(parent.id));
+    const events = store.events.list(parent.id);
     const provider = providers[parent.provider];
-    const { session_id: from, message_id: at } = point ?? {};
-    if (from && at && provider.fork) {
-      const workdir = workdirOf(parent, project);
+    const workdir = workdirOf(parent, project);
+    // 丸ごと写した会話は元の作業フォルダのまま動く AI があるので、作業場所が親と違う子には丸ごとは写さない
+    const samePlace = (input.placement?.projectId ?? parent.project_id) === parent.project_id && (input.placement ? input.placement.worktreePath : parent.worktree_path) === parent.worktree_path;
+    const can = copyAbilityOf(provider);
+    const continuation = continuationAt(events, { end: settledEnd(events), can: { fork: can.fork, copy: can.copy && samePlace }, session: parent.session_id });
+    if (continuation.kind === "fork" || continuation.kind === "copy") {
       // 子チャットは最新の区切り（最後の圧縮の要約とそのあと）だけを写す
-      fork = () => forkFrom(provider, { session_id: from, message_id: at }, workdir, { keep: CHILD_FORK_KEEP });
+      fork = () => copyExactly(provider, continuation, workdir, { keep: CHILD_FORK_KEEP });
+      copied = { from_chat_id: parent.id, through: continuation.through };
+    } else if (continuation.kind === "transcript") {
+      const prepared = await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, events, { through: continuation.through });
+      transcript = transcriptHandoffData(prepared, parent.id);
     } else {
       notice = asChild
         ? `親のチャット「${parentName}」には引き継げる会話がまだないので、選択部分だけで始めました`
         : `チャット「${parentName}」から作りました（引き継げる会話がまだないので、依頼の文だけで始めました）`;
     }
   }
-  // 聞くことがない: 会話を写した子チャットを作るだけ（動かさない。名前は最初に送った文から付ける runner.send）
+  // 聞くことがない: 会話を引き継いだ子チャットを作るだけ（動かさない。名前は最初に送った文から付ける runner.send）
   if (!input.text.trim() && !input.attachments?.length) {
-    if (!fork) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
-    const sessionId = await fork().catch(asInvalid);
-    return openChildChat(store, parent, { sessionId, notice, eventId: anchorEventId(store, parent.id, input.eventId), options: input.options });
+    if (!fork && !transcript) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
+    const sessionId = fork ? await fork().catch(asInvalid) : null;
+    return openChildChat(store, parent, { sessionId, transcript, copied, notice, eventId: anchorEventId(store, parent.id, input.eventId), options: input.options });
   }
   const prompt = input.quote?.trim() ? `${quoteBlock(input.quote)}\n\n${input.text}` : input.text;
   const parentChatId = input.placement ? input.placement.parentChatId : parent.id;
@@ -123,6 +133,8 @@ export async function startChildChat(
     // 会話を写すのは作ったあとで待たずに（写し終えるまで作業中として見せ、終わったら送る Runner.start）
     prepareSession: fork,
     notice,
+    transcript,
+    copied,
   });
 }
 
@@ -135,8 +147,15 @@ function anchorEventId(store: Pick<ChatStoreDeps, "events">, parentChatId: numbe
   return eventId ?? store.events.latestId(parentChatId);
 }
 
-/** 聞かずに開く子チャット: 親の会話を写したセッションを持たせて作り、引き継いだお知らせだけを残す（作業は動かさない。名前は空 = 最初に送った文から付ける） */
-function openChildChat(store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">, parent: Chat, init: { sessionId: string; notice: string; eventId: number | null; options?: ChatOptionsPatch }): Chat {
+/**
+ * 聞かずに開く子チャット: 親の会話を写したセッション（記録で引き継ぐなら、その記録）を持たせて作り、引き継いだお知らせだけを残す
+ * （作業は動かさない。名前は空 = 最初に送った文から付ける）
+ */
+function openChildChat(
+  store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">,
+  parent: Chat,
+  init: { sessionId: string | null; transcript?: ChatEventDataOf<"transcript_handoff">; copied?: ChatEventDataOf<"conversation_copied">; notice: string; eventId: number | null; options?: ChatOptionsPatch },
+): Chat {
   const project = store.projects.get(parent.project_id)!;
   const created = store.chats.create({
     project_id: parent.project_id,
@@ -152,5 +171,7 @@ function openChildChat(store: Pick<ChatStoreDeps, "chats" | "events" | "settings
     note_path: null,
   });
   store.events.add(created.id, { type: "notice", message: init.notice });
+  if (init.transcript) store.events.add(created.id, { type: "transcript_handoff", ...init.transcript });
+  if (init.copied) store.events.add(created.id, { type: "conversation_copied", ...init.copied });
   return store.chats.update(created.id, { session_id: init.sessionId, branch: parent.branch, context_window: parent.context_window });
 }

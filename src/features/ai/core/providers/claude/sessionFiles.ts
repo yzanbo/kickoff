@@ -162,8 +162,8 @@ export async function sessionFilesSize(sessionIds: string[], cwds: string[], roo
 
 /**
  * 長く続けたセッションの記録を、終わりの直近 keep 個の区切り（圧縮の印から次の印まで）だけにした新しいセッションとして同じフォルダに書く
- * （圧縮した作業が終わったら乗り換える）。分岐（forkSession）と違い、発言の ID とファイルの控え（file-history-snapshot）を
- * そのまま残すので、残した区切りの中の発言へは巻き戻し・「ファイルを戻す」ができる。Claude Code は続きのセッションでは最後の印から後ろだけを読むので、
+ * （圧縮した作業が終わったら乗り換える）。分岐（forkSession）と違い、発言の ID をそのまま残すので、残した区切りの中の発言からは
+ * 時点を指して会話を写せる。Claude Code は続きのセッションでは最後の印から後ろだけを読むので、
  * 会話の中身は変わらない。区切りが keep 個に足りない（切るものがない）ときは null
  */
 export async function trimToRecentSegments(path: string, sessionId: string, keep = FORK_KEEP_SEGMENTS): Promise<{ sessionId: string; path: string; dropped: number } | null> {
@@ -176,9 +176,8 @@ export async function trimToRecentSegments(path: string, sessionId: string, keep
  * 作業場所を移すとき、会話を新しい ID のセッションに写して同じフォルダに書く。
  * 終わりの直近 keep 個の区切り（圧縮の印から次の印まで）があればそこから、足りなければ丸ごと写す（短い会話なので小さい）。発言の ID は保つ
  * （移したあとの起点 = 区切りの直前の作業の終わりのメッセージを、新しいセッションでも同じ ID で指せるように）。
- * ファイルの控えの行（file-history-snapshot・file-history-delta）は写さない: 控えは元の作業場所のファイルを指していて、残すと移したあとに
- * 同じ名前のファイルを書き換えた発言の「ファイルを戻す」が、戻したと答えるのに戻らない（分岐の forkSession も控えを写さない）。
- * 区切りより前の発言へは巻き戻せない決まりなので、控えは要らない。同じ名前のフォルダ（サブエージェントの記録など）は新しいセッションの名前に移す
+ * Claude Code のファイルの控えの行（file-history-snapshot・file-history-delta）は写さない: 元の作業場所のファイルを指していて、移したあとの
+ * 作業場所では意味がない（分岐の forkSession も写さない。ファイルは Kickoff の控えから戻す）。同じ名前のフォルダ（サブエージェントの記録など）は新しいセッションの名前に移す
  */
 export async function copyForWorkplaceMove(path: string, sessionId: string, keep = FORK_KEEP_SEGMENTS): Promise<{ sessionId: string; path: string }> {
   return writeSlice(path, sessionId, (await segmentStart(path, keep)) ?? { start: 0 }, { dropFileHistory: true, adoptSidecar: true });

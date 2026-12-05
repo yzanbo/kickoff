@@ -116,14 +116,14 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   // 利用者が見ているもの（並びは通知の前のまま。送ったときの様子をチャットの送る関数から受けるので、チャットのあとに作る）
   const userView = slot("userView", () => createUserView({ chat: chat().api }));
   // ここからはチャットの上の機能
-  const guard = slot("guard", () => createGuard({ trash: trash().api, ai: ai().api, chat: chat().api }, { sandbox: env.guard.sandbox, rules: env.platformParts.agentSandbox, diagnostics: env.platformParts.sandboxDiagnostics, relay: prepared.relay, trashCommandFile, self: env.guard.self }));
+  const guard = slot("guard", () => createGuard({ trash: trash().api, ai: ai().api, chat: chat().api }, { sandbox: env.guard.sandbox, rules: env.platformParts.agentSandbox, diagnostics: env.platformParts.sandboxDiagnostics, relay: prepared.relay, trashCommandFile, self: env.guard.self, storeDir: k.paths.dataDir }));
   const compact = slot("compact", () => createCompact({ chat: chat().api }));
   const subagents = slot("subagents", () => createSubagents({ chat: chat().api }));
   const childChats = slot("childChats", () => createChildChats(k, { chat: chat().api, ai: ai().api, uploads: attachments().api.uploads, workplace: k.workplace }));
   const visuals = slot("visuals", () => createVisuals({ chat: chat().api }));
   const remoteImages = slot("remoteImages", () => createRemoteImages(k, { chat: chat().api, childChats: childChats().api, projects: projects().api }, env.remoteImages));
   const providerSwitch = slot("providerSwitch", () => createProviderSwitch(k, { chat: chat().api, uploads: attachments().api.uploads, providerHandoffs: providerHandoffs() }));
-  const workplaceMove = slot("workplaceMove", () => createWorkplaceMove(k, { chat: chat().api, ai: ai().api, projects: projects().api }));
+  const workplaceMove = slot("workplaceMove", () => createWorkplaceMove(k, { chat: chat().api, ai: ai().api, projects: projects().api, uploads: attachments().api.uploads }));
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
   const files = slot("files", () => createFiles(k, { trash: trash().api, projects: projects().api, chat: chat().api }));
   const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api }));

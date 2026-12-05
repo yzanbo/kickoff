@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { testStore } from "@/app/core/testing/testStore";
 import { collectSubagents } from "@shared/chat/subagents";
-import { endInterruptedTurns, stoppedSubagentsNotice } from "./result";
+import { endInterruptedTurns, resumePointOf, stoppedSubagentsNotice } from "./result";
 
 function setup() {
   const store = testStore();
@@ -70,4 +70,13 @@ test("起動のとき: もう終わりの記録がある・印のない・発言
   assert.equal(count(crashed.id), 1);
   // サブエージェントのない作業には、お知らせを足さない
   assert.equal(store.events.list(crashed.id).some((e) => e.type === "notice"), false);
+});
+
+test("分岐・巻き戻しの起点: 最後まで終わった作業はセッションを残し、メッセージの ID は返した AI だけ（ACP は返さないが、丸ごと写す起点にセッションが要る）", () => {
+  assert.deepEqual(resumePointOf({ status: "completed", sessionId: "s1", lastMessageId: "m1" }), { session_id: "s1", message_id: "m1" });
+  assert.deepEqual(resumePointOf({ status: "completed", sessionId: "s1" }), { session_id: "s1" });
+  // 止めた・失敗した作業の最後のメッセージはセッションに残らないことがあるので、起点にしない
+  assert.deepEqual(resumePointOf({ status: "cancelled", sessionId: "s1", lastMessageId: "m1" }), {});
+  assert.deepEqual(resumePointOf({ status: "failed", sessionId: "s1", lastMessageId: "m1" }), {});
+  assert.deepEqual(resumePointOf({ status: "completed", sessionId: null }), {});
 });

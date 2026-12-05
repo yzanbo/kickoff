@@ -9,11 +9,11 @@ export interface IdleSessionDeps {
   executable: string | undefined;
 }
 
-/** セッションを一瞬開いて fn を呼び、終わったら閉じる（使用枠・モデル・/ のコマンド・ファイルを戻す） */
+/** セッションを一瞬開いて fn を呼び、終わったら閉じる（使用枠・モデル・/ のコマンド） */
 export async function withIdleSession<T>(
   deps: IdleSessionDeps,
   fn: (q: Query) => Promise<T>,
-  extra: Pick<Options, "cwd" | "settingSources" | "resume" | "enableFileCheckpointing"> = {},
+  extra: Pick<Options, "cwd" | "settingSources"> = {},
 ): Promise<T> {
   let release!: () => void;
   const idle = new Promise<void>((resolve) => (release = resolve));

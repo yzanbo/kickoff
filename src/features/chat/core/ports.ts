@@ -1,7 +1,7 @@
 // chat が宣言し、上の機能が実装する登録先（chat は上の機能を読まない。組み立てが渡す）
 import type { DatabaseSync } from "node:sqlite";
 import type { HandoffState } from "@shared/chat/chatLive";
-import type { Attachment, Chat } from "@shared/chat/types";
+import type { Attachment, Chat, FileAttachment } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
 
@@ -10,12 +10,14 @@ export interface ChatAttachments {
   /** 添付の保存先（AI が読めるフォルダに足す） */
   readonly dir: string;
   /**
-   * 送る文に添付のパスを書き添える（エージェントは Read ツールで読む。中身は書かない）。種類ごとに見出しを分ける:
+   * 送る文に添付のパスを書き添える（エージェントはファイルを読むツールで読む。中身は書かない）。種類ごとに見出しを分ける:
    * ファイル・ノート（写しと、そのプロジェクトのノートのフォルダの元のノートのパス）・「AI に渡す」で取ったもの。見つからない添付は書かない
    */
   promptNote(text: string, attachments: Attachment[], project: Project | null): Promise<string>;
   /** 添付のファイルの場所（見つからなければ null） */
   locate(attachment: Attachment): Promise<string | null>;
+  /** 文をファイルにして添付の置き場に置き、その添付と場所を返す（記録で引き継ぐ会話の全文。AI がファイルを読むツールで読む） */
+  saveText(name: string, text: string): Promise<{ attachment: FileAttachment; path: string }>;
   /** AI からの質問への回答に、質問ごとに添えた添付のパスを書き添える（見つからない添付は書かない。複数選ぶ質問は最後の答えに） */
   answers(answers: Record<string, string | string[]>, attachments: Record<string, Attachment[]> | undefined): Promise<Record<string, string | string[]>>;
   /** 本当に消したチャットの添付のうち、どこからも使われなくなったものを消す（見つからない・消せないものは飛ばす） */
@@ -62,6 +64,8 @@ export interface ProviderHandoffPort {
   onBoot(): void;
   /** コンテキストを消去した: 離れた AI のセッションの覚えを捨てる（戻しても消去前の会話を再開しない） */
   cleared(chatId: number): void;
+  /** 巻き戻して fromEventId から後ろの記録を消した: 消した記録まで引き継いだ離れた AI のセッションの覚えを捨てる（戻しても消した会話を再開しない） */
+  rewound(chatId: number, fromEventId: number): void;
   /** そのチャットが覚えている離れた AI のセッション（会話記録の片付けで、使っているものとして数える） */
   sessionsOf(chatId: number): { session_id: string; provider: ProviderId }[];
   /** どれかのチャットが離れた AI のセッションとして覚えている ID（会話記録を片付けるかの判定） */

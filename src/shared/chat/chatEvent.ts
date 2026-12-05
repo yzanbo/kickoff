@@ -12,7 +12,7 @@ export type TurnEndStatus = Exclude<ChatStatus, "running">;
 export type ChatEventData =
   | AgentEvent
   /**
-   * message_uuid: Claude Code に渡した発言の ID（ファイルをこの発言を送る前の状態に戻すときの目印）。
+   * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。
    * handover: この発言に添えて渡した、届いていなかったサブエージェントの報告（一覧の行のキー）。
    * pre_compact: 圧縮の前に送った圧縮前指示 / post_compact: 圧縮のあとに送った圧縮後指示（text は設定・プロジェクトの指示そのもの。AI には前置きを付けて送る）。
    * handoff_request: 子チャットに親への依頼文を頼んだ発言（画面は長い頼み方の文の代わりに 1 行で出す）。
@@ -52,7 +52,8 @@ export type ChatEventData =
       previews?: Record<string, string>;
     }
   /**
-   * 作業の終わり。session_id と message_id: その時点の会話の位置（ここから分岐するときに使う。分岐したチャットに写しても元の会話を指す）。
+   * 作業の終わり。session_id と message_id: その時点の会話の位置（ここから分岐するときに使う。分岐したチャットに写しても元の会話を指す。
+   * 最後まで終わった作業だけに付け、message_id はメッセージの ID を返す AI だけ。ACP は session_id だけで、丸ごと写す起点に使う）。
    * network: 通信の切断で失敗した（そのとき動いていたサブエージェントも通信で止まった）。
    * usage_limit: 使用枠の上限で止まった（resets_at: 枠が戻る時刻。分からなければ null）
    */
@@ -71,7 +72,21 @@ export type ChatEventData =
    * これより前の作業の終わりからは、巻き戻し・子チャットで会話を引き継がない）
    */
   | { type: "context_cleared" }
-  /** 同じチャットで担当 AI を替えた区切り。これより前には巻き戻し・分岐・ファイル復元ができない（0029）。 */
+  /**
+   * 会話を記録で引き継いだ（巻き戻し・分岐・子チャットで、その時点の会話をそのまま写せなかったとき。新しい会話で始める）。
+   * context: 新しい会話に渡す会話の記録の文。attachments: その長文の写し（チャットの添付の保存先。片付けは添付と同じ）。
+   * from_chat_id: ほかのチャット（子チャットの親）の会話の記録なら、そのチャット（このチャットの記録にない会話なので、このチャットの記録で引き継ぐときに中身も渡す）。
+   * 新しい会話で作業が最後まで終わるまで、送るたびに添える（store.events.pendingTranscriptHandoff）
+   */
+  | { type: "transcript_handoff"; context: string; attachments?: Attachment[]; from_chat_id?: number }
+  /**
+   * ほかのチャット（子チャットの親）の会話をそのまま写して始めた印（お知らせのあと・最初の発言の前に残す。画面には出さない）。
+   * from_chat_id: 写した元のチャット / through: 写した時点（元のチャットの記録の ID）。このチャットの会話の頭にはその記録までの会話があるが、
+   * このチャットの記録にはないので、記録で引き継ぐとき（巻き戻し・分岐・AI の切り替え・作業場所の移動）は元のチャットの記録もさかのぼって渡す
+   * （chat の transcriptSegments）。最初の発言への巻き戻しも、引き継ぐ会話があるものとして記録で引き継ぐ。写すのに失敗したら、写すはずだった会話を記録で引き継ぐ
+   */
+  | { type: "conversation_copied"; from_chat_id: number; through: number }
+  /** 同じチャットで担当 AI を替えた区切り。これより前の発言への巻き戻し・分岐は記録で引き継ぐ（ファイルは Kickoff の控えから戻せる）。 */
   | { type: "provider_switched"; from: ProviderId; to: ProviderId; handoff_attachments?: Attachment[]; queued_ids?: string[]; handoff_context?: string; handoff_status?: "ready" | "blocked" | "delivered" | "superseded" }
   /** 子チャットの答えを親チャットに渡した（子チャットの記録。turn_event_id: どの作業の終わりの答えか。via: 渡し方。parent_chat_id: 渡した先） */
   | { type: "handoff"; via: HandoffVia; parent_chat_id: number; turn_event_id: number }
@@ -84,7 +99,8 @@ export type ChatEventData =
    * 作業場所を移した区切り。from / to: 移す前と後の作業場所。reason: なぜ移ったか。
    * carried: コミットしていない変更を持っていった。backed_up: ワークツリーを片付けたとき、コミットしていない変更をワークツリーごとゴミ箱に入れた。
    * session_id / message_id: 移したあとの会話の起点（新しいセッションに写した、写せなければいまのセッションの、区切りの直前の最後まで終わった作業の終わり。
-   * なければ省く）。区切りより前の発言へは巻き戻し・分岐ができず、起点を探すとき区切りを境目にする
+   * なければ省く）。起点を探すとき区切りを境目にし、区切りより前の時点への巻き戻し・分岐は記録で引き継ぐ（ファイルは Kickoff の控えから戻せる）。
+   * 区切りより前へ巻き戻したら、起点と引き継ぎを外した写しを残した記録の後ろに置き直す（chat の continuation.ts の keptBoundaries）
    */
   | {
       type: "workplace_moved";
@@ -99,8 +115,16 @@ export type ChatEventData =
       busy?: number;
       /** 先にこのチャットのワークツリーを片付けてから移した（AI の移す予約と片付けの予約が重なったとき） */
       after_finish?: true;
+      /** 巻き戻し・分岐で置き直した写し（移したのは前なので、画面の右の欄のタブは付け替えない） */
+      replayed?: true;
       session_id?: string;
       message_id?: string;
+      /**
+       * 作業場所を移しても会話を続けられない AI（表の workplace_resume がない）で、移したので新しい会話にしたときの、新しい会話に渡す会話の記録の文と、
+       * その長文の写し（チャットの添付の保存先。片付けは添付と同じ）。新しい会話で作業が最後まで終わるまで、送るたびに添える
+       */
+      handoff_context?: string;
+      handoff_attachments?: Attachment[];
     };
 
 /**

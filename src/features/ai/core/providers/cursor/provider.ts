@@ -1,5 +1,6 @@
 import { PROVIDER_LABELS } from "@shared/settings/types";
-import { AcpProvider, type AcpProviderOpts, type AcpProviderSpec } from "@/features/ai/core/providers/acp/provider";
+import { AcpProvider, type AcpProviderOpts } from "@/features/ai/core/providers/acp/provider";
+import type { AcpProviderSpec } from "@/features/ai/core/providers/acp/spec";
 import { cursorExtension } from "./extensions";
 import { PROVIDERS } from "@shared/ai/providers";
 

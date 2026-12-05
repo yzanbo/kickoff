@@ -4,7 +4,7 @@ import { isNetworkError } from "@shared/ai/networkErrors";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { createApprovalHandler } from "./approvals";
-import { appServerLaunch, CODEX_APPROVAL_POLICY, codexEffort, codexSandboxPolicy, threadOverrides, turnInput } from "./config";
+import { appServerLaunch, CODEX_APPROVAL_POLICY, codexEffort, permissionsActive, PERMISSIONS_INACTIVE, threadOverrides, turnInput } from "./config";
 import { startHookServer, type HookServer } from "./hookServer";
 import { assertHookActive, kickoffHookTrust, withHookTrust } from "./hookTrust";
 import { commandOutputDelta, createItemState, itemCompleted, itemStarted } from "./items";
@@ -177,6 +177,8 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
       ? await rpc.request<ThreadResponse>("thread/resume", { ...overrides, threadId, excludeTurns: true } satisfies ThreadResumeParams)
       : await rpc.request<ThreadResponse>("thread/start", overrides satisfies ThreadStartParams);
     threadId = opened.thread.id;
+    // 権限プロファイルが効いていなければ動かさない（AI に見せないノートの読みを砂場で止められないため。古い指定には戻さない）
+    if (!permissionsActive(overrides.permissions, opened)) throw new Error(PERMISSIONS_INACTIVE);
     // 守りのフックが効いていなければ動かさない（守りなしで砂場の中のコマンドが流れるため）
     await assertHookActive(rpc, threadId);
     cb.emit({ type: "init", session_id: threadId, model: opened.model, permission_mode: params.permissionMode, effort: codexEffort(params.effort) });
@@ -193,7 +195,8 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
         input: turnInput(params),
         clientUserMessageId: params.promptId ?? null,
         approvalPolicy: CODEX_APPROVAL_POLICY,
-        sandboxPolicy: codexSandboxPolicy(params),
+        // 続きのスレッドに前の砂場が残っていても、このターンから Kickoff の権限プロファイルにする
+        permissions: overrides.permissions,
         model: params.model,
         effort: codexEffort(params.effort),
       } satisfies TurnStartParams);

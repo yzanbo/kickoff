@@ -1,6 +1,8 @@
+import { asRecord } from "@shared/foundation/record";
 import type { ProviderCallbacks } from "@/features/ai/core/providers/types";
 import { blockText, clipToolResult, setCompacting } from "@/features/ai/core/providers/shared/events";
 import type { ToolCall, ToolCallContent } from "./protocol";
+import { subagentTool, type AcpPlanFile, type DelegationHooks } from "./delegation";
 import { toolUse } from "@shared/ai/claudeTools";
 
 /**
@@ -26,13 +28,43 @@ export interface UpdateState {
   compacting: boolean;
   /** 手で頼んだ圧縮か */
   manualCompact: boolean;
+  /** エージェントの圧縮の知らせ（compaction_update）で圧縮の記録を出したか（出していなければ、手で頼んだ圧縮の終わりに Kickoff が出す。compact.ts） */
+  compacted: boolean;
   /** コアの MCP サーバーの名前（MCP のツールの見分けに使う） */
   mcpServers: string[];
+  /** CLI ごとのサブエージェント・計画の文書の見分け */
+  hooks: DelegationHooks;
+  /** この作業で起動したサブエージェントの呼び出し ID（結果は作業の終わりに出す。ほかの会話のツールは最後のものの下に出す） */
+  subagents: string[];
+  /** この作業で書いた計画の文書（最後のもの） */
+  planFile: AcpPlanFile | null;
+  /**
+   * いまの指示の中で Kickoff が断ったツールの呼び出し ID（指示の終わりで空にする）。CLI は 1 つ断られると一緒に頼んだほかのツールも止め、
+   * 止めたツールは中身のない failed で返すので、それを「実行されなかった」と見分けるのに使う
+   */
+  rejected: Set<string>;
 }
 
-export const createUpdateState = (mcpServers: string[]): UpdateState => ({ tools: new Map(), text: "", thought: "", lastText: "", usage: null, costUsd: undefined, compacting: false, manualCompact: false, mcpServers });
+export const createUpdateState = (mcpServers: string[], hooks: DelegationHooks = { cwd: "" }): UpdateState => ({
+  tools: new Map(),
+  text: "",
+  thought: "",
+  lastText: "",
+  usage: null,
+  costUsd: undefined,
+  compacting: false,
+  manualCompact: false,
+  compacted: false,
+  mcpServers,
+  hooks,
+  subagents: [],
+  planFile: null,
+  rejected: new Set(),
+});
 
-const record = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+/** 一緒に頼んだツールが断られ、CLI が止めたツールの結果の文（中身のない failed。何が起きたかを AI と利用者に分かるように） */
+export const SKIPPED_AFTER_REJECT = "実行されませんでした（一緒に頼んだツールが断られたため）";
+
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
 /** 書きかけの返答・思考を記録に出す */
@@ -46,30 +78,39 @@ export function flushText(cb: ProviderCallbacks, state: UpdateState): void {
   state.text = "";
 }
 
-/** コマンドの文（rawInput の command。配列ならつなぐ。なければ題） */
+/** コマンドの文（rawInput の command・agy の CommandLine。配列ならつなぐ。なければ題） */
 export function commandOf(call: ToolCall): string {
-  const raw = record(call.rawInput);
-  const command = raw.command ?? raw.cmd;
+  const raw = asRecord(call.rawInput);
+  const command = raw.command ?? raw.cmd ?? raw.CommandLine;
   if (Array.isArray(command)) return command.map(String).join(" ");
   return str(command) ?? call.title ?? "";
 }
 
-/** 書く・読むファイル（差分・場所・rawInput の file_path / path） */
+/**
+ * 書く・読むファイル（差分・場所・rawInput の file_path / path。agy は頭が大文字の欄で、読むツールは Path・書くツールは TargetFile。
+ * 場所（locations）を付けない頼みでも、守りがパスに当たるように読む）
+ */
 export function pathsOf(call: ToolCall): string[] {
-  const raw = record(call.rawInput);
+  const raw = asRecord(call.rawInput);
   const fromDiff = (call.content ?? []).flatMap((c) => (c.type === "diff" ? [c.path] : []));
   const fromLocations = (call.locations ?? []).map((l) => l.path);
-  const fromInput = [str(raw.file_path), str(raw.path), str(raw.destination), str(raw.new_path)].filter((p): p is string => Boolean(p));
+  const fromInput = [str(raw.file_path), str(raw.path), str(raw.destination), str(raw.new_path), str(raw.Path), str(raw.TargetFile)].filter((p): p is string => Boolean(p));
   return [...new Set([...fromDiff, ...fromLocations, ...fromInput])];
 }
 
-/** コアの MCP サーバーのツールなら、サーバーとツールの名前 */
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * コアの MCP サーバーのツールなら、サーバーとツールの名前。名前・題の書き方は CLI ごとに違う（mcp__<サーバー>__<ツール>・
+ * Cursor の <サーバー>/<ツール>・agy の題 "Run mcp_<サーバー>_<ツール>"）。サーバーの名前は語の頭からだけ見る
+ * （ほかの MCP サーバーのツールの名前の途中にコアのサーバーの名前があっても、コアのツールとして聞かずに通さないため）
+ */
 export function mcpToolOf(call: ToolCall, servers: string[]): { server: string; tool: string } | null {
   const label = `${call.name ?? ""} ${call.title ?? ""}`;
   const prefixed = /mcp__([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)/.exec(label);
   if (prefixed && servers.includes(prefixed[1])) return { server: prefixed[1], tool: prefixed[2] };
   for (const server of servers) {
-    const m = new RegExp(`${server}[/.:_ -]+([A-Za-z0-9_-]+)`).exec(label);
+    const m = new RegExp(`(?:^|[^A-Za-z0-9_-]|(?<![A-Za-z0-9_-])mcp_)${escapeRegExp(server)}[/.:_ -]+([A-Za-z0-9_-]+)`).exec(label);
     if (m) return { server, tool: m[1] };
   }
   return null;
@@ -78,7 +119,7 @@ export function mcpToolOf(call: ToolCall, servers: string[]): { server: string; 
 /** ツールの呼び出しを Claude Code の形（名前・入力）にする（ファイルの変更は差分ごとに分ける） */
 export function callAsTools(call: ToolCall, servers: string[]): { name: string; input: Record<string, unknown> }[] {
   const mcp = mcpToolOf(call, servers);
-  if (mcp) return [{ name: `mcp__${mcp.server}__${mcp.tool}`, input: record(call.rawInput) }];
+  if (mcp) return [{ name: `mcp__${mcp.server}__${mcp.tool}`, input: asRecord(call.rawInput) }];
   const diffs = (call.content ?? []).filter((c): c is Extract<ToolCallContent, { type: "diff" }> => c.type === "diff");
   const path = pathsOf(call)[0] ?? "";
   switch (call.kind) {
@@ -92,11 +133,11 @@ export function callAsTools(call: ToolCall, servers: string[]): { name: string; 
     case "read":
       return [toolUse.read(path)];
     case "search":
-      return [toolUse.grep(str(record(call.rawInput).pattern) ?? str(record(call.rawInput).query) ?? call.title ?? "", path || undefined)];
+      return [toolUse.grep(str(asRecord(call.rawInput).pattern) ?? str(asRecord(call.rawInput).query) ?? call.title ?? "", path || undefined)];
     case "fetch":
-      return [toolUse.webFetch(str(record(call.rawInput).url) ?? call.title ?? "")];
+      return [toolUse.webFetch(str(asRecord(call.rawInput).url) ?? call.title ?? "")];
     default:
-      return [{ name: call.name || call.title || "Tool", input: { ...record(call.rawInput), ...(call.title ? { description: call.title } : {}) } }];
+      return [{ name: call.name || call.title || "Tool", input: { ...asRecord(call.rawInput), ...(call.title ? { description: call.title } : {}) } }];
   }
 }
 
@@ -106,7 +147,7 @@ function resultText(call: ToolCall): string {
   if (blocks.length > 0) return blocks.join("\n");
   const out = call.rawOutput;
   if (typeof out === "string") return out;
-  const raw = record(out);
+  const raw = asRecord(out);
   const textOut = str(raw.output) ?? str(raw.stdout) ?? str(raw.text) ?? str(raw.content);
   if (textOut !== undefined) return textOut;
   return out === undefined || out === null ? "" : JSON.stringify(out);
@@ -115,27 +156,51 @@ function resultText(call: ToolCall): string {
 /** ファイルを変えるツールは差分が届くまで記録に出さない（Claude Code の編集の形にするため） */
 const waitsForDiff = (call: ToolCall) => (call.kind === "edit" || call.kind === "delete") && !(call.content ?? []).some((c) => c.type === "diff") && call.status !== "completed" && call.status !== "failed";
 
-/** ツールの呼び出しが届いた・変わった */
-function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState): void {
+/**
+ * ツールの呼び出しが届いた・変わった。nested はほかの会話（サブエージェント）のツール: 起動した呼び出しの下に出し、ID は会話ごとに分ける。
+ * サブエージェントの起動は Agent の形で出し、結果は作業の終わりに出す（delegation.ts）。計画の文書を書いたら覚える
+ */
+function toolUpdate(update: ToolCall, cb: ProviderCallbacks, state: UpdateState, nested?: { parent: string; sessionId: string }): void {
   flushText(cb, state);
-  const entry = state.tools.get(update.toolCallId) ?? { call: { toolCallId: update.toolCallId }, emitted: false, done: false };
+  const key = nested ? `${nested.sessionId}:${update.toolCallId}` : update.toolCallId;
+  const entry = state.tools.get(key) ?? { call: { toolCallId: update.toolCallId }, emitted: false, done: false };
   const defined = Object.fromEntries(Object.entries(update).filter(([, v]) => v !== undefined && v !== null)) as Partial<ToolCall>;
   entry.call = { ...entry.call, ...defined };
-  state.tools.set(update.toolCallId, entry);
+  state.tools.set(key, entry);
   const call = entry.call;
   if (call.kind === "think") return;
-  const tools = callAsTools(call, state.mcpServers);
-  const ids = tools.map((_, i) => (tools.length > 1 ? `${call.toolCallId}#${i}` : call.toolCallId));
+  const subagent = nested ? null : (state.hooks.subagentOf?.(call) ?? null);
+  const plan = nested ? null : (state.hooks.planFileOf?.(call, state.hooks.cwd) ?? null);
+  if (plan) state.planFile = plan;
+  const tools = subagent ? [subagentTool(subagent)] : callAsTools(call, state.mcpServers);
+  const ids = tools.map((_, i) => (tools.length > 1 ? `${key}#${i}` : key));
+  const parent = nested ? { parent: nested.parent } : {};
   if (!entry.emitted && !waitsForDiff(call)) {
     entry.emitted = true;
-    tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input }));
+    tools.forEach((t, i) => cb.emit({ type: "tool_use", id: ids[i], name: t.name, input: t.input, ...parent }));
+    if (subagent) state.subagents.push(key);
   }
   if (entry.emitted && !entry.done && (call.status === "completed" || call.status === "failed")) {
     entry.done = true;
     const failed = call.status === "failed";
-    const content = clipToolResult(resultText(call)) || (failed ? "失敗しました" : "");
-    for (const id of ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed });
+    // 起動できたサブエージェントの結果は、中のツールが届き終わる作業の終わりまで待つ
+    if (subagent && !failed) return;
+    if (subagent) state.subagents = state.subagents.filter((id) => id !== key);
+    // 中身のない failed は、いまの指示でほかのツールを断ったあとなら CLI が止めたもの（断ったツールそのものは CLI が理由を書いてくる）
+    const skipped = failed && state.rejected.size > 0 && !state.rejected.has(update.toolCallId);
+    const content = clipToolResult(resultText(call)) || (skipped ? SKIPPED_AFTER_REJECT : failed ? "失敗しました" : "");
+    for (const id of ids) cb.emit({ type: "tool_result", tool_use_id: id, content, is_error: failed, ...parent });
   }
+}
+
+/**
+ * ほかの会話（CLI がサブエージェントに開いた会話）の知らせ: ツールだけを、この作業でいちばん新しく起動したサブエージェントの下に出す
+ * （発言・考え・使用量は親の会話のものではないので出さない。サブエージェントを起動していなければ読み飛ばす）
+ */
+export function foreignUpdate(update: Record<string, unknown> & { sessionUpdate: string }, cb: ProviderCallbacks, state: UpdateState, sessionId: string): void {
+  const parent = state.subagents.at(-1);
+  if (!parent || (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update")) return;
+  toolUpdate(update as unknown as ToolCall, cb, state, { parent, sessionId });
 }
 
 /** session/update を記録にする（usage・圧縮・返答・思考・ツール。ほかは読み飛ばす） */
@@ -170,7 +235,10 @@ export function sessionUpdate(update: Record<string, unknown> & { sessionUpdate:
         setCompacting(state, cb, true);
         return;
       }
-      if (status === "completed") cb.emit({ type: "compact", trigger: state.manualCompact ? "manual" : "auto", pre_tokens: state.usage?.used ?? 0 });
+      if (status === "completed") {
+        cb.emit({ type: "compact", trigger: state.manualCompact ? "manual" : "auto", pre_tokens: state.usage?.used ?? 0 });
+        state.compacted = true;
+      }
       else if (status === "failed" && update.error) cb.compactFailed?.(String(update.error));
       setCompacting(state, cb, false);
       return;

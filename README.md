@@ -32,29 +32,29 @@
 ## 前提
 
 - macOS（Apple Silicon）、Node.js 22.13 以上
-- Claude Code にログイン済み（Kickoff は Agent SDK に同梱された Claude Code を使い、そのログインで動く。API キーは要らない）。ほかの AI（Codex・GitHub Copilot・Cursor・Gemini）は、それぞれのログインか API キーで選べる
+- Claude Code にログイン済み（Agent SDK に同梱の Claude Code をそのログインで使う。API キーは要らない）。ほかの AI（Codex・GitHub Copilot・Cursor・Gemini）は、それぞれのログインか API キーで選べる（Gemini は agy を `brew install --cask antigravity-cli` で入れ、設定の「接続」でログイン）
 - GitHub CLI にログイン済み（`brew install gh && gh auth login`）。開発するアプリのリポジトリは GitHub に自分で作り、remote（origin）を設定しておく（Kickoff はリポジトリを作らない）
 
 ## 開発
 
 ```sh
 npm install
-npm run dev                    # 開発版を起動（変換の控え node_modules/.vite は消してよい）
-npm run dev:cdp                # CDP のポート 9333 も開いて起動
-npm run fixture:seed           # 決まったデータを /private/tmp/kickoff-fixture に作る
-npm run dev:fixture            # そのデータで開発版を起動（コア 4319・CDP 9335）
-npm run typecheck              # 型（使っていない import・変数も見る）
-npm run test:changed           # 変えたファイルに関係するテストだけ（作業中）
-npm test                       # 全体（Vitest。ファイルの順番を毎回入れ替える）
-npm run test:isolated          # 全体を、ファイルごとに新しいプロセスで
-npm run test:db                # DB のドライバを Docker の本物の DB で確かめる
-npm run knip                   # 使っていない export・ファイル・依存
-npm run build                  # ビルド（out/）
-npm run mobile:typecheck       # スマホのアプリ（mobile/）の型
-npm run daemon                 # Electron なしでコアだけを起動（データは KICKOFF_DATA_DIR）
-npm run dist                   # 印鑑なしで .app・dmg・zip を作る
-npm run install-app            # 手元ビルドで製品版を入れ替える（下の「製品版を作る」）
-npm run icon                   # build/icon*.svg からアイコンを作り直す
+npm run dev               # 開発版を起動（変換の控え node_modules/.vite は消してよい）
+npm run dev:cdp           # CDP のポート 9333 も開いて起動
+npm run fixture:seed      # 決まったデータを /private/tmp/kickoff-fixture に作る
+npm run dev:fixture       # そのデータで開発版を起動（コア 4319・CDP 9335）
+npm run typecheck         # 型（使っていない import・変数も見る）
+npm run test:changed      # 変えたファイルに関係するテストだけ（作業中）
+npm test                  # 全体（Vitest。ファイルの順番を毎回入れ替える）
+npm run test:isolated     # 全体を、ファイルごとに新しいプロセスで
+npm run test:db           # DB のドライバを Docker の本物の DB で確かめる
+npm run knip              # 使っていない export・ファイル・依存
+npm run build             # ビルド（out/）
+npm run mobile:typecheck  # スマホのアプリ（mobile/）の型
+npm run daemon            # Electron なしでコアだけを起動（データは KICKOFF_DATA_DIR）
+npm run dist              # 印鑑なしで .app・dmg・zip を作る
+npm run install-app       # 手元ビルドで製品版を入れ替える（下の「製品版を作る」）
+npm run icon              # build/icon*.svg からアイコンを作り直す
 node scripts/ui-snapshot.mjs take <名前>   # 画面の DOM とスタイルを記録（diff で比べる）
 ```
 
@@ -78,7 +78,7 @@ node scripts/ui-snapshot.mjs take <名前>   # 画面の DOM とスタイルを�
 - `npm run publish`: 配る（`release-notes/<版>.md` が要る。dmg と zip を Releases へ、版の一覧を Pages へ置く）。
 - データを引き継がない版へ上げるときは、先に保存先の `Kickoff` を `Kickoff.old` に退避する（知らない版の DB は開かない）。
 
-`.claude/settings.json` の SessionStart フックは、同梱の Claude Code の新しい版を知らせる（`scripts/check-agent-updates.mjs`）。
+`.claude/settings.json` の SessionStart フックは、Claude Code・Codex・agy の新しい版を知らせる（`scripts/check-agent-updates.mjs`）。
 
 | 環境変数 | 説明 |
 |---|---|

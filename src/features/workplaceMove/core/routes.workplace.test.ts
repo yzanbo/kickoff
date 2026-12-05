@@ -6,7 +6,7 @@ import { test } from "vitest";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import { setup, until } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
-import { chatOf, eventsOf, isBusy, untilIdle } from "@/features/chat/core/testing";
+import { chatOf, eventsOf, isBusy, sendAndWait, untilIdle } from "@/features/chat/core/testing";
 import { mainChat as mainChatWith } from "@/features/workplaceMove/core/testing";
 
 type Ctx = ReturnType<typeof setup>;
@@ -152,4 +152,29 @@ test("共通: 作業フォルダが Git の中でも作業場所は移せない�
   const back = await api("POST /api/chats/:chatId/move", { params: { chatId: chatId }, body: { project_id: project.id } });
   assert.deepEqual([back.body.project_id, back.body.worktree_path], [project.id, null]);
   assert.equal((await boundaryOf(ctx, chatId))?.to.dir, project.repo_path);
+});
+
+test("作業場所を移しても会話を続けられない AI（Gemini）: 会話を写さずに新しい会話にし、会話の記録を新しい会話で作業が終わるまで添える", async () => {
+  const ctx = setup({ features: ["workplaceMove", "terminal", "worktrees"] });
+  const { api, project, provider } = ctx;
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const chatId = await sendAndWait(ctx, { projectId: project.id, text: "前の作業場所での相談", body: { provider: "gemini" } });
+  assert.ok((await chatOf(ctx, chatId)).session_id);
+  const copies = provider.copies.length;
+  const list = (await api("POST /api/projects/:projectId/git/worktrees", { params: { projectId: project.id }, body: { branch: "feat/g" } })).body as { path: string; main: boolean }[];
+  const wt = list.find((w) => !w.main)!.path;
+  const moved = await api("POST /api/chats/:chatId/workplace", { params: { chatId }, body: { worktree_path: wt } });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.session_id, null);
+  assert.equal(provider.copies.length, copies, "会話は写さない");
+  assert.match((await boundaryOf(ctx, chatId))?.handoff_context ?? "", /前の作業場所での相談/);
+
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続けて" } });
+  await untilIdle(ctx, chatId);
+  assert.equal(provider.resumes.at(-1), null, "新しい会話で始める");
+  assert.match(provider.lastTurnContext ?? "", /作業場所を移した/);
+  assert.match(provider.lastTurnContext ?? "", /新しい会話で続けます。これは Kickoff のチャット .+ の会話の記録です[\s\S]*前の作業場所での相談/);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "もう一度" } });
+  await untilIdle(ctx, chatId);
+  assert.doesNotMatch(provider.lastTurnContext ?? "", /会話記録です/, "新しい会話で終わったら添えない");
 });

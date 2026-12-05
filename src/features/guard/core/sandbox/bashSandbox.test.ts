@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { bashSandboxFor, COMMAND_TEMP_FOLDER, electronLaunchScripts, ELECTRON_DIRECT_COMMANDS, HOME_CACHE_DIRS, HOME_STATE_DIRS, sandboxPromptLines, scriptRunCommands } from "./bashSandbox";
+import { bashSandboxFor, COMMAND_TEMP_FOLDER, electronLaunchScripts, ELECTRON_DIRECT_COMMANDS, HOME_CACHE_DIRS, HOME_STATE_DIRS, sandboxPromptLines, scriptRunCommands, storeGuardOf, unwritableStoreEntries } from "./bashSandbox";
 
 const rules = (dirs: string[] = [], commands: string[] = []) => ({ tempDirs: [], writableDirs: async () => dirs, unsandboxedCommands: commands });
 
@@ -100,6 +100,62 @@ test("AI に見せないノートの場所は、実体のパスで読ませな�
   assert.deepEqual((await bashSandboxFor(deps, { workdir: work, writableDirs: [], readOnlyDirs: [] })).deniedReadDirs, []);
 });
 
+test("保存先の止め: 例外は保存先の中の書ける場所（読み書き）と読むだけの場所・kickoff-trash の置き場（読むだけ）だけ。保存先そのもの・見せないノートを中に持つ場所は例外にしない", () => {
+  const dirs = {
+    writable: ["/w", "/kf/trash", "/kf", "/kf/notes"],
+    readOnly: ["/kf/uploads", "/r", "/kf/trash"],
+    commandDir: "/kf/bin",
+    hidden: ["/kf/notes/_ai-hidden"],
+  };
+  assert.deepEqual(storeGuardOf("/kf", dirs), { dir: "/kf", readable: ["/kf/bin", "/kf/uploads"], writable: ["/kf/trash"] });
+  // 名前の頭が同じだけのフォルダは保存先の外
+  assert.deepEqual(storeGuardOf("/kf", { writable: ["/kfx/trash"], readOnly: [], commandDir: null, hidden: [] }), { dir: "/kf", readable: [], writable: [] });
+  assert.equal(storeGuardOf(null, dirs), null);
+});
+
+test("保存先の止め: 砂場の一覧の書ける場所（ゴミ箱）・読むだけの場所（添付）と kickoff-trash の置き場から、実体のパスで作る（保存先を渡さなければ止めない）", async () => {
+  const store = tempDir({ real: true });
+  const work = tempDir({ real: true });
+  const [bin, uploads, trash] = ["bin", "uploads", "trash"].map((d) => path.join(store, d));
+  for (const dir of [bin, uploads, trash]) fs.mkdirSync(dir, { recursive: true });
+  const sandbox = await bashSandboxFor(
+    { rules: rules(), proxyPort: null, trashDir: trash, storeDir: store, commandDir: bin },
+    { workdir: work, writableDirs: [], readOnlyDirs: [uploads], hiddenDirs: [path.join(store, "_ai-hidden")] },
+  );
+  assert.deepEqual(sandbox.store, { dir: store, readable: [bin, uploads], writable: [trash] });
+  assert.equal((await bashSandboxFor({ rules: rules(), proxyPort: null, trashDir: trash }, { workdir: work, writableDirs: [], readOnlyDirs: [uploads] })).store, null);
+});
+
+test("保存先の書かせない項目: 直下の項目と決まりの名前（まだないものも）のうち、書ける例外でもその祖先でもないもの。祖先は中へたどり、読むだけの例外も入れる", async () => {
+  const store = tempDir({ real: true });
+  for (const dir of ["trash", "uploads", "bin", "shared/work", "shared/other"]) fs.mkdirSync(path.join(store, dir), { recursive: true });
+  for (const file of ["kickoff.db", "token", "shared/note.txt"]) fs.writeFileSync(path.join(store, file), "");
+  const guard = { dir: store, readable: [path.join(store, "uploads"), path.join(store, "bin")], writable: [path.join(store, "trash"), path.join(store, "shared", "work")] };
+  const entries = await unwritableStoreEntries(guard, ["kickoff.db", "kickoff.db-wal", "file-snapshots"]);
+  const rel = entries.map((p) => path.relative(store, p));
+  assert.deepEqual(rel, ["bin", "file-snapshots", "kickoff.db", "kickoff.db-wal", "shared/note.txt", "shared/other", "token", "uploads"]);
+  // 保存先がまだなくても決まりの名前は入れる
+  const missing = path.join(store, "missing");
+  assert.deepEqual(await unwritableStoreEntries({ dir: missing, readable: [], writable: [path.join(missing, "trash")] }, ["token"]), [path.join(missing, "token")]);
+});
+
+test("保存先の書かせない項目は、書ける場所が保存先を含み中に書ける例外があるときだけ作る（ふだんの保存先は書ける場所の外なので作らない）", async () => {
+  const root = tempDir({ real: true });
+  const store = path.join(root, "Kickoff");
+  const work = tempDir({ real: true });
+  const trash = path.join(store, "trash");
+  fs.mkdirSync(trash, { recursive: true });
+  fs.writeFileSync(path.join(store, "kickoff.db"), "");
+  const deps = { rules: rules(), proxyPort: null, trashDir: trash, storeDir: store };
+  const containing = await bashSandboxFor(deps, { workdir: work, writableDirs: [root], readOnlyDirs: [] });
+  assert.ok(containing.store?.unwritable?.includes(path.join(store, "kickoff.db")));
+  assert.ok(containing.store?.unwritable?.includes(path.join(store, "token")));
+  assert.ok(!containing.store?.unwritable?.includes(trash));
+  assert.equal((await bashSandboxFor(deps, { workdir: work, writableDirs: [], readOnlyDirs: [] })).store?.unwritable, undefined);
+  // 書ける例外がなければ数えない（砂場が保存先を丸ごと書かせない側に入れる）
+  assert.equal((await bashSandboxFor({ ...deps, trashDir: null }, { workdir: work, writableDirs: [root], readOnlyDirs: [] })).store?.unwritable, undefined);
+});
+
 test("書かせないフォルダが一時フォルダの中にあるときだけ、作業場所の中にコマンドの一時ファイルの置き場を作って返す", async () => {
   const tmp = tempDir({ real: true });
   const elsewhere = tempDir({ real: true });
@@ -133,7 +189,7 @@ test("Electron を使う作業場所だけ、Electron を起動するスクリ�
 });
 
 test("システムプロンプトの砂場の行: 書けない場所・外のファイルは Edit で・設定を変えるコマンドは利用者に・直接の通信は通らないことと、外で流すコマンドは単独で流すことを伝える", () => {
-  const prompt = sandboxPromptLines(["brew install:*", "npm run dev:*", "pnpm dev:*"], true).join("\n");
+  const prompt = sandboxPromptLines(["brew install:*", "npm run dev:*", "pnpm dev:*"], true, false).join("\n");
   assert.match(prompt, /砂場の中で動き/);
   assert.match(prompt, /Edit \/ Write を使って/);
   assert.match(prompt, /git config --global/);
@@ -142,9 +198,18 @@ test("システムプロンプトの砂場の行: 書けない場所・外のフ
   assert.match(prompt, /`brew install`・`npm run dev`/);
   assert.doesNotMatch(prompt, /pnpm dev/);
   assert.match(prompt, /単独で流して/);
-  const unrestricted = sandboxPromptLines([], false).join("\n");
+  const unrestricted = sandboxPromptLines([], false, false).join("\n");
   assert.match(unrestricted, /編集先を確認する Kickoff の制限はオフ/);
   assert.doesNotMatch(unrestricted, /Kickoff が利用者に確かめます/);
   // 外で流すコマンドがなければ、その行は書かない
-  assert.doesNotMatch(sandboxPromptLines([], true).join("\n"), /砂場の外で流れます/);
+  assert.doesNotMatch(sandboxPromptLines([], true, false).join("\n"), /砂場の外で流れます/);
+});
+
+test("システムプロンプトの砂場の行（CLI ごと包む AI）: ファイルのツールも砂場の中で、書けない場所は Edit で書かせずに利用者に頼ませ、外で流す決まりのコマンドも砂場の中で動く（通信は絞らないので中継の話はしない）", () => {
+  const prompt = sandboxPromptLines(["brew install:*", "npm run dev:*"], true, true).join("\n");
+  assert.match(prompt, /コマンドもファイルのツールも Kickoff の砂場の中で動きます/);
+  assert.match(prompt, /変えたい中身と理由を利用者に示して頼んで/);
+  assert.match(prompt, /次のコマンドも砂場の中で動きます: `brew install`・`npm run dev`。砂場の中で動かないときは、利用者に示して自分のターミナルで流して/);
+  for (const word of ["Bash", "Edit / Write", "砂場の外で流れます", "run_in_background", "HTTP の中継"]) assert.ok(!prompt.includes(word), word);
+  assert.doesNotMatch(sandboxPromptLines([], false, true).join("\n"), /次のコマンド/);
 });

@@ -6,7 +6,7 @@ export { relativeOf } from "./timeline/relativePath";
 export { memoLast, type ChatSource } from "./store/chatSelector";
 export { chatLog, defineChatSelector, prefetchChats, useChatDetail, useChatOf, useOpenChat, useStreaming } from "./store/useChatStore";
 export { chatTail, chatWindow } from "./store/selectors";
-export { PastWorkplacesProvider, useBeforeWorkplaceMove, usePastWorkplaceAt } from "./screen/pastWorkplace";
+export { PastWorkplacesProvider, usePastWorkplaceAt } from "./screen/pastWorkplace";
 export { setSendExtras } from "./send/sendExtras";
 export { chatQueueApi } from "./api/queue";
 export { chatsApi } from "./api/chats";

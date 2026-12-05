@@ -117,6 +117,7 @@ export function createTestCore(opts: { features?: readonly FeatureName[]; static
     streamingText: ["chat", () => apis.chat.streamingText],
     mcpTools: ["chat", () => apis.chat.mcpTools],
     chatRemover: ["chat", () => apis.chat.chatRemover],
+    fileSnapshots: ["chat", () => apis.chat.fileSnapshots],
     sessionsElsewhere: ["chat", () => apis.chat.sessionsElsewhere],
     providers: ["ai", () => apis.ai.providers],
     uploads: ["attachments", () => apis.uploads],

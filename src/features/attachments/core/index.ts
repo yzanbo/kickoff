@@ -12,7 +12,7 @@ import { chatAttachmentsOf } from "./chatAttachments";
 import type { ChatAttachments } from "@/features/chat/core/index";
 
 export { UploadStore } from "./uploads";
-export { chatAttachmentsOf } from "./chatAttachments";
+export { chatAttachmentsOf, transcriptFilesOf } from "./chatAttachments";
 
 export interface AttachmentsEnv {
   /** 添付の置き場所（省けば保存先の uploads/） */

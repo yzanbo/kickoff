@@ -1,26 +1,30 @@
-import { forkFrom, type ChatStoreDeps } from "@/features/chat/core/index";
+import { continuationAt, copyAbilityOf, keptBoundaries, prepareContinuation, transcriptHandoffData, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
-import { lockedBefore } from "@shared/chat/boundaries";
 import type { AgentProvider } from "@/features/ai/core";
 
 /**
  * チャットを、作業の終わり（result イベント）の時点から分岐する（「Fork chat from here」）。
- * その時点までの会話を新しいセッションに写し、新しいチャットにその時点までの記録を写す。元のチャットは変えない。
- * ファイルの変更は戻さない（作業場所は元のチャットと同じ）。分岐できない時点・プロバイダーなら 400
+ * その時点までの会話を新しいセッションに写し（写せなければ記録で引き継ぐ。決め方は chat の continuationAt）、新しいチャットにその時点までの記録を写す。
+ * その時点より後に区切り（作業場所の移動・AI の切り替え）があれば、いまの AI・作業場所で動かし、区切りは起点と引き継ぎを外した写しを置く
+ * （それより前の記録がどの AI・作業場所のものかを残す）。元のチャットは変えない。ファイルの変更は戻さない（作業場所は元のチャットと同じ）。
+ * 最後まで終わった作業の終わりからだけ分岐できる（止めた・失敗した作業の最後のメッセージはセッションに残らないことがある）。分岐できない時点・写すのに失敗したら 400
  */
-export async function forkChat(deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; providers: Record<ProviderId, AgentProvider> }, chat: Chat, eventId: number, cwd: string): Promise<Chat> {
+export async function forkChat(
+  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
+  chat: Chat,
+  eventId: number,
+  cwd: string,
+): Promise<Chat> {
   const { store, providers } = deps;
   const events = store.events.list(chat.id);
-  const event = events.find((e) => e.id === eventId);
-  const point = event?.type === "result" ? event.data : undefined;
-  // 区切り（作業場所の移動・AI の切り替え）より前の地点からは分岐できない（新しいチャットがどの作業場所・AI で動くかが決まらない）
-  const locked = event ? lockedBefore(events, event.id, "fork") : null;
-  if (locked) throw new Invalid(locked);
-  // 最後まで終わった作業の終わりからだけ分岐できる（止めた・失敗した作業の最後のメッセージはセッションに残らないことがある）
-  if (point?.status !== "completed" || !point.session_id || !point.message_id) throw new Invalid("この時点からは分岐できません");
-  const sessionId = await forkFrom(providers[chat.provider], { session_id: point.session_id, message_id: point.message_id }, cwd);
+  const index = events.findIndex((e) => e.id === eventId);
+  const event = events[index];
+  if (event?.type !== "result" || event.data.status !== "completed") throw new Invalid("この時点からは分岐できません");
+  const provider = providers[chat.provider];
+  const continuation = continuationAt(events, { end: index + 1, can: copyAbilityOf(provider), session: chat.session_id });
+  const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, cwd);
 
   const forked = store.chats.create({
     project_id: chat.project_id,
@@ -37,6 +41,8 @@ export async function forkChat(deps: { store: Pick<ChatStoreDeps, "chats" | "eve
     worktree_path: chat.worktree_path,
   });
   store.events.copy(chat.id, forked.id, eventId);
+  for (const boundary of keptBoundaries(events, index + 1)) store.events.add(forked.id, boundary);
+  if (transcript) store.events.add(forked.id, { type: "transcript_handoff", ...transcriptHandoffData(transcript) });
   store.events.add(forked.id, { type: "notice", message: `「${chat.title}」のこの時点から分岐しました（ファイルの変更は戻していません）` });
   return store.chats.update(forked.id, { session_id: sessionId, branch: chat.branch, context_window: chat.context_window });
 }

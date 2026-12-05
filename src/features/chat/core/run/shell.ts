@@ -186,7 +186,11 @@ export class RunShell {
       else recordEvent(store, run, { type: "notice", message: effect.message });
     } else if (effect.do === "watch" || effect.do === "ask_recovery" || effect.do === "withdraw_ask" || effect.do === "resume_recovery" || effect.do === "lookup_limit") this.recovery.run(chatId, effect);
     else if (effect.do === "resume_pending") store.chats.setResumePending([chatId], effect.value);
-    else if (effect.do === "refresh_usage") this.deps.usage.refreshPolled();
+    else if (effect.do === "refresh_usage") {
+      // 作業を終えた AI の枠だけを読み直す（ほかの AI の枠はこの作業で変わらない）
+      const provider = store.chats.get(chatId)?.provider;
+      if (provider) this.deps.usage.afterTurn(provider);
+    }
     else if (effect.do === "run_turn_end_tasks" || effect.do === "drop_turn_end_tasks") this.hooks.turnEndTasks(chatId, run, effect);
   }
 

@@ -1,6 +1,6 @@
 /* ==== 下の帯の使用状況（FooterUsage） ==== */
 @layer feature {
-  /* 下の帯の右の使用状況（AI ごとのボタンを区切り線で並べ、押すとその AI の詳細）。2 つ並べるためバーを短くし、リセットまでの時間は説明に出す */
+  /* 下の帯の右の使用状況（AI ごとのボタンを区切り線で並べ、押すとその AI の詳細）。2〜3 つ並べるためバーを短くし、リセットまでの時間は説明に出す */
 
   .footer-usages {
     display: flex;
@@ -81,6 +81,33 @@
     }
 
     .footer-usage .meter.meter-inline .meter-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* AI を 3 つ並べるとき（Claude・Codex・Gemini）は、2 つのときより広いウィンドウの幅から同じ順に詰める（枠のメーターが 1 つ増えるぶん） */
+
+  @media (max-width: 1400px) {
+    .footer-usages:has(> .footer-usage:nth-of-type(3)) .meter.meter-inline .meter-track {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .footer-usages:has(> .footer-usage:nth-of-type(3)) .footer-usage {
+      gap: 8px;
+    }
+
+    .footer-usages:has(> .footer-usage:nth-of-type(3)) .meter.meter-inline .meter-label {
       position: absolute;
       width: 1px;
       height: 1px;

@@ -2,6 +2,7 @@
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { AiApi } from "@/features/ai/core/index";
+import type { UploadStore } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { AiWorkplaceDeps } from "./aiWorkplace";
@@ -18,6 +19,8 @@ export interface WorkplaceMoveDeps {
   ai: Pick<AiApi, "providers">;
   /** プロジェクトの本体のフォルダを変えたら、中のチャットの作業場所を移す */
   projects: Pick<ProjectsApi, "afterRepoMove">;
+  /** 作業場所を移しても会話を続けられない AI に、新しい会話で渡す会話の記録の長文を置く */
+  uploads: UploadStore;
 }
 
 export interface WorkplaceMoveApi {
@@ -30,7 +33,7 @@ export interface WorkplaceMoveApi {
 /** 作業場所の移動: 移す関数・ルート（別のプロジェクトへ・作業場所・予約の取り消し）・AI が作業場所を移す予約のツール（move_workplace・cancel_workplace_move）と、移したあと最初の実行に添える知らせ */
 export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFeature<WorkplaceMoveApi> {
   const { store, runner, sessionTrash } = deps.chat;
-  const move = createMover({ store, providers: deps.ai.providers, sessionTrash, runner });
+  const move = createMover({ store, providers: deps.ai.providers, sessionTrash, runner, uploads: deps.uploads });
   let running: RunningTerminalsPort | null = null;
   const terminals = () => running;
   const { workplace } = k;

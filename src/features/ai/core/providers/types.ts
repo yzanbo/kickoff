@@ -2,7 +2,7 @@ import type { Workplace } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { ProviderAuth } from "./keys";
-import type { FileRewindResult, ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
+import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
@@ -42,6 +42,11 @@ export interface AgentProvider {
    * keep は写す区切り（圧縮の印から次の印まで）の数: 同じ会話を続けるもの（分岐・巻き戻し）は既定の 3、子チャットは 1
    */
   fork?(sessionId: string, messageId: string, cwd: string, opts?: { keep?: number }): Promise<string>;
+  /**
+   * 会話を丸ごと写した新しいセッションを作る（時点は指せない。fork を持たない AI が、会話の最後の時点からの分岐・子チャットに使う。
+   * ほかの時点は chat が会話の記録で引き継ぐ。対応していなければ未実装）
+   */
+  copySession?(sessionId: string, cwd: string): Promise<string>;
   /** 会話記録のファイル（Claude Code だけ。持たないプロバイダーは未実装） */
   readonly sessions?: SessionStore;
   /**
@@ -49,11 +54,9 @@ export interface AgentProvider {
    * sessionId はサブエージェントを動かした親のセッション、cwd はそのセッションを動かした作業フォルダ
    */
   subagentLog?(sessionId: string, agentId: string, cwd: string): Promise<SubagentLogItem[]>;
-  /** ファイルを、その会話の自分の発言（messageId）を送る前の状態に戻す（dryRun なら戻さずに、変わる量だけを返す）。作業中でないときに呼ぶ */
-  rewindFiles?(sessionId: string, messageId: string, cwd: string, dryRun: boolean): Promise<FileRewindResult>;
   /**
    * ブラウザでログインを始める（CLI が自分でログインの戻り先を受け、資格情報を CLI の置き場に書く。Kickoff は資格情報を持たない）。
-   * 開く URL と、終わりを待つ Promise・やめる関数を返す。ブラウザでのログインを持たないプロバイダーは未実装
+   * 開く URL（CLI が自分でブラウザを開くなら null）と、終わりを待つ Promise・やめる関数を返す。ブラウザでのログインを持たないプロバイダーは未実装
    */
   login?(): Promise<ProviderLogin>;
   /** 推論の深さを指定しないとき（既定）に CLI が使う深さを設定から求める（読むだけ。対応していなければ未実装） */
@@ -66,8 +69,8 @@ export interface AgentProvider {
 
 /** 始めたブラウザでのログイン（login の答え） */
 export interface ProviderLogin {
-  /** 利用者のブラウザで開く URL */
-  authUrl: string;
+  /** 利用者のブラウザで開く URL（null なら CLI が自分でブラウザを開く。Gemini の agy） */
+  authUrl: string | null;
   /** ログインの終わり（成功なら true。失敗・やめたら理由で reject） */
   completed: Promise<true>;
   /** やめる */
@@ -89,11 +92,22 @@ export interface PreCompactRequest {
   doneMark: string;
 }
 
+/** 指示に添えた画像（実体のパスと MIME） */
+export interface TurnImage {
+  path: string;
+  mimeType: string;
+}
+
 export interface ProviderTurnParams {
   cwd: string;
   prompt: string;
-  /** 指示の ID（自分の発言の記録の message_uuid。ファイルをこの発言の時点に戻すときの目印） */
+  /** 指示の ID（自分の発言の記録の message_uuid。Claude Code は会話の中の発言の ID に使う） */
   promptId?: string;
+  /**
+   * 指示に添えた画像（パスは prompt にも書き添えてある）。画像を指示と一緒に受け取れる AI だけが中身を渡し、ほかの AI は書き添えたパスを
+   * ファイルを読むツールで読む。省けばなし
+   */
+  images?: TurnImage[];
   /** 手で頼んだ圧縮（prompt は "/compact"。Claude Code はその文で、ほかの CLI はこの印で圧縮の関数を呼ぶ） */
   compact: boolean;
   /** プロバイダー既定のシステムプロンプトに追記する Kickoff の文脈 */
@@ -201,12 +215,32 @@ export interface SandboxPlan {
   proxyPort: number | null;
   /**
    * 一時フォルダの代わりにコマンドの一時ファイルを置くフォルダ（作業場所の中。作ってある）。readOnlyDirs のどれかが一時フォルダの中にあるときだけ（共通のチャットで、
-   * 一時フォルダに置いた利用者のプロジェクト）。書けるフォルダの中を書かせない設定がない砂場（Codex）は、一時フォルダを書ける場所から外してこちらを使わせる。
+   * 一時フォルダに置いた利用者のプロジェクト）。Codex は一時フォルダを書ける場所から外してこちらを使わせる。
    * 省略・null = 一時フォルダをそのまま書ける
    */
   commandTempDir?: string | null;
-  /** 読ませない場所（AI に見せないノート。実体のパス）。読みを止める設定のある砂場（Claude Code の denyRead）だけが使う。省略 = なし */
+  /** 読ませない場所（AI に見せないノート。実体のパス）。読みを止める設定のある砂場（Claude Code の denyRead・Codex の権限プロファイルの deny・包んだ砂場）が使う。省略 = なし */
   deniedReadDirs?: string[];
+  /** Kickoff の保存先の読み書きを止める決まり（guard の storeGuardOf が作る。3 つの砂場が同じものを使う）。省略・null = 止めない */
+  store?: StoreGuard | null;
+}
+
+/**
+ * Kickoff の保存先（DB・token・控えの置き場など）の読み書きを止める決まり（パスはどれも実体のパス）。
+ * 砂場は保存先を読みも書きも止めてから、中の例外だけを戻し、最後に deniedReadDirs（見せないノート）を止め直す
+ */
+export interface StoreGuard {
+  /** 保存先 */
+  dir: string;
+  /** 中で読むだけ許す場所（添付・kickoff-trash の置き場・保存先の中の読むだけのフォルダ） */
+  readable: string[];
+  /** 中で読み書きを許す場所（ゴミ箱・保存先の中の書けるフォルダ。書けるフォルダは writableDirs にも入っている） */
+  writable: string[];
+  /**
+   * 書かせない項目（保存先の中の、writable でもその祖先でもないファイル・フォルダ。祖先は中へたどる）。書ける場所が保存先を含み、writable があるときだけ作る
+   * （書かせない側の中を書ける側に戻す設定のない砂場（Claude Code）が、保存先を丸ごと書かせない側に入れられないため）。省略 = 作っていない
+   */
+  unwritable?: string[];
 }
 
 /** CLI の決まりでいつも書ける場所（実体のパス。Claude Code の計画とメモリ）。書き込み先の守りが聞かずに通す */

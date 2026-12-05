@@ -8,7 +8,8 @@ import { useProjects } from "@/features/projects/ui";
 import { Chevron } from "@/foundation/ui/kit/Chevron";
 import { ResultMessage } from "@/foundation/ui/kit/SaveActions";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
-import { COMPACT_PROMPT_KINDS, COMPACT_PROMPT_SWITCH } from "./compactPromptKinds";
+import { COMPACT_PROMPT_KINDS, COMPACT_PROMPT_SWITCH, compactPromptWhen } from "./compactPromptKinds";
+import type { ProviderId } from "@shared/settings/types";
 import type { CompactPromptKind } from "@shared/chat/prompts";
 import { useCompactPrompt } from "./useCompactPrompt";
 
@@ -31,8 +32,18 @@ function summaryOf(all: { saved: string | null; enabled: boolean }, project: { s
  * 開閉の行（初めは閉じる。開いているかは種類ごとに覚える）に、書いてある指示の範囲（オフのものは「（オフ）」付き）を添える。開くと、すべてのプロジェクト / プロジェクト（名前で出す）を切り替えて書く
  * （両方の書きかけを持ち、切り替えても消さない。送るときはオンの分をすべて → プロジェクトの順につなぐ）。右のオン / オフは選んでいる方の分で、押したらすぐ保存する（オフでも文は残す）
  */
-export function CompactPromptEditor({ kind, projectId }: { kind: CompactPromptKind; projectId: number }) {
-  const { label, placeholder, when } = COMPACT_PROMPT_KINDS[kind];
+export function CompactPromptEditor({
+  kind,
+  projectId,
+  provider,
+}: {
+  kind: CompactPromptKind;
+  projectId: number;
+  /** メーターのチャットの AI（送る前のチャットでは null。圧縮前指示を自動の圧縮の前に挟めない AI では、いつ送るかの 1 行で伝える） */
+  provider: ProviderId | null;
+}) {
+  const { label, placeholder } = COMPACT_PROMPT_KINDS[kind];
+  const when = compactPromptWhen(kind, provider);
   const fold = useFold("composer", `${kind}-compact`, { defaultOpen: false });
   const all = useCompactPrompt(kind, null);
   const project = useCompactPrompt(kind, projectId);

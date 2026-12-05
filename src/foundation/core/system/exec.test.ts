@@ -13,6 +13,8 @@ test("runCommand: 標準出力を返し、失敗は標準エラーを文にし�
   assert.equal(failed.code, 3);
   assert.equal(failed.stderr, "fatal: だめでした");
   assert.equal(await runCommand("sh", ["-c", "printf 'diff'; exit 1"], { okCodes: [1] }), "diff");
+  // input は標準入力に書いて閉じる（--stdin で受けるコマンド）
+  assert.equal(await runCommand("cat", [], { input: "a\0b" }), "a\0b");
 });
 
 test("runCommand: 標準エラーがなければ元の例外の文。コマンドが見つからなければ code は ENOENT", async () => {

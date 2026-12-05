@@ -1,21 +1,27 @@
 // チャットの作業場所を移す。利用者・AI が移すときも、Kickoff が自動で変えるとき
 // （ワークツリーを片付けた・別のプロジェクトへ移した・プロジェクトのフォルダを変えた）も同じここを通す:
-// 会話を新しいセッションに写し、古い会話記録をゴミ箱へ入れ、作業場所とブランチを書き替え、区切り workplace_moved を置く
+// 会話を新しいセッションに写し（写せない AI は新しい会話にして会話の記録を引き継ぎの文に用意し）、古い会話記録をゴミ箱へ入れ、
+// 作業場所とブランチを書き替え、区切り workplace_moved を置く
 import { errorMessage } from "@shared/foundation/errors";
 import type { ChatEventDataOf, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
-import type { Chat } from "@shared/chat/types";
+import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
+import { providerCan } from "@shared/ai/providers";
 import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
-import { replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
+import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
 import { currentBranch } from "@/foundation/core/workplace/reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
+import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { AgentProvider } from "@/features/ai/core/index";
+import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
 
 export interface WorkplaceMoveDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects">;
   providers: Record<ProviderId, AgentProvider>;
   /** 写したあとの古い会話記録をゴミ箱へ入れる関数（ほかのチャット・ほかの Kickoff が使っていれば入れない） */
   sessionTrash?: SessionTrash;
+  /** 新しい会話に渡す会話の記録の長文を置く添付の保存先（作業場所を移しても会話を続けられない AI のとき） */
+  uploads: Pick<UploadStore, "save" | "resolve">;
 }
 
 export interface WorkplaceMoveInput {
@@ -60,7 +66,8 @@ async function branchAt(dir: string, fallback: string | null): Promise<string | 
 
 /**
  * 作業場所を移す。移す先がいまと同じなら何もしない（区切りも置かない）。作業中かは呼ぶ側（createMover の move）が確かめる。
- * 利用者・AI が移すときは、会話を新しいセッションに写せなければ移さずに 400。写せないプロバイダー・まだ会話がないチャットは写さずに移す
+ * 利用者・AI が移すときは、会話を新しいセッションに写せなければ移さずに 400。写せないプロバイダー・まだ会話がないチャットは写さずに移す。
+ * 移しても会話を続けられない AI（workplace_resume がない）は写さずに新しい会話にし、会話の記録を区切りに添える（restartHandoff）
  */
 export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number, input: WorkplaceMoveInput): Promise<Chat> {
   const { store } = deps;
@@ -78,27 +85,11 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
   const toBranch = await branchAt(toDir, null);
   const to: WorkplaceRef = { project_id: target.id, worktree_path: input.worktreePath, branch: toBranch, dir: toDir };
 
-  // 会話を新しいセッションに写す（ファイルの控えが新しいセッションで始まり、移したあとの発言を正しく戻せるように）
-  const old = chat.session_id;
-  const provider = deps.providers[chat.provider];
-  const copyForMove = provider.sessions?.copyForMove;
-  if (old && copyForMove) {
-    let copied: { sessionId: string; previousFile: string } | null = null;
-    let failure: string | null = null;
-    try {
-      copied = await copyForMove(old, fromDir);
-      if (!copied) failure = "会話記録が見つかりません";
-    } catch (e) {
-      failure = errorMessage(e);
-    }
-    if (copied) await replaceSession({ store, trash: deps.sessionTrash }, chat, copied, "作業場所を移す前").catch(() => {});
-    else if (isManual(input.reason)) {
-      throw new Invalid(`会話を新しいセッションに写せなかったので、作業場所を移しませんでした（${failure}）`);
-    }
-  }
+  const handoff = await carryConversation(deps, chat, fromDir, input.reason);
 
   // 移したあとの起点: 区切りの直前の、最後まで終わった作業の終わり（写したなら新しいセッションの同じ発言 ID）
   const point = resumePointBefore(store.events.list(chatId));
+  if (handoff) store.chats.update(chatId, { session_id: null, context_tokens: null, context_window: null });
   if (target.id !== chat.project_id) {
     // 別のプロジェクトへ: グループ・作業場所・ブランチは元のプロジェクトのものなので外す（作業場所は移った先の本体）
     store.chats.move(chatId, target.id);
@@ -120,13 +111,52 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
     ...(input.busy ? { busy: input.busy } : {}),
     ...(input.afterFinish ? { after_finish: true as const } : {}),
     ...(point?.session_id && point.message_id ? { session_id: point.session_id, message_id: point.message_id } : {}),
+    ...(handoff ? { handoff_context: handoff.context, ...(handoff.created.length ? { handoff_attachments: handoff.created } : {}) } : {}),
   });
   return store.chats.get(chatId)!;
 }
 
+/**
+ * 会話を移した先へ持っていく。移しても会話を続けられない AI（続きの会話が元の作業フォルダのまま動く）は、新しい会話にして渡す会話の記録を返す。
+ * ほかは会話を新しいセッションに写し（直近の区切りだけを写し、古い会話記録はゴミ箱へ入れる）、写せなければ利用者・AI が移すときは移さずに 400
+ */
+async function carryConversation(deps: WorkplaceMoveDeps, chat: Chat, fromDir: string, reason: WorkplaceMoveReason): Promise<{ context: string; created: Attachment[] } | null> {
+  const old = chat.session_id;
+  if (!old) return null;
+  if (!providerCan(chat.provider, "workplace_resume")) return restartHandoff(deps, chat.id, isManual(reason));
+  const copyForMove = deps.providers[chat.provider].sessions?.copyForMove;
+  if (!copyForMove) return null;
+  let copied: { sessionId: string; previousFile: string } | null = null;
+  let failure: string | null = null;
+  try {
+    copied = await copyForMove(old, fromDir);
+    if (!copied) failure = "会話記録が見つかりません";
+  } catch (e) {
+    failure = errorMessage(e);
+  }
+  if (copied) await replaceSession({ store: deps.store, trash: deps.sessionTrash }, chat, copied, "作業場所を移す前").catch(() => {});
+  else if (isManual(reason)) throw new Invalid(`会話を新しいセッションに写せなかったので、作業場所を移しませんでした（${failure}）`);
+  return null;
+}
+
+/**
+ * 新しい会話に渡す会話の記録（AI を替えて続けると同じ chat の prepareTranscriptHandoff。長ければ全文を添付の置き場に置く）。用意できなければ、利用者・AI が移すときは移さずに 400、
+ * 自動で変えるとき（元の作業場所はもうない）は記録の読み方だけを案内する（元の会話は元の作業フォルダでしか続かないので、続けない）
+ */
+async function restartHandoff(deps: WorkplaceMoveDeps, chatId: number, manual: boolean): Promise<{ context: string; created: Attachment[] }> {
+  const lead = "作業場所を移したので、新しい会話で続けます。";
+  try {
+    const prepared = await prepareTranscriptHandoff({ files: transcriptFilesOf(deps.uploads), events: deps.store.events }, chatId, deps.store.events.list(chatId));
+    return { context: `${lead}${prepared.context}`, created: prepared.created };
+  } catch (e) {
+    if (manual) throw new Invalid(`新しい会話に渡す会話の記録を用意できなかったので、作業場所を移しませんでした（${errorMessage(e)}）`);
+    return { context: `${lead}以前の会話の記録を用意できませんでした（${errorMessage(e)}）。必要なら kickoff_chat の read_chat でチャット ${chatId} の記録を確認してください。`, created: [] };
+  }
+}
+
 /** 移したあと最初の実行の指示に添える、移動の知らせ（まだ知らせていない区切りがなければ null） */
 export function workplaceMoveContext(pending: ChatEventDataOf<"workplace_moved"> | null): string | null {
-  return pending ? `Kickoff からの知らせ（利用者の発言ではありません）:\n${workplaceMoveNote(pending)}` : null;
+  return pending ? `${KICKOFF_NOTICE_HEAD}\n${workplaceMoveNote(pending)}` : null;
 }
 
 /**

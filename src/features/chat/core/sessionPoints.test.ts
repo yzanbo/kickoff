@@ -1,9 +1,9 @@
-// 会話を引き継げる作業の終わり・発言を送ったときのセッションのテスト（コンテキストの消去を境にする）
+// 会話を引き継げる作業の終わりのテスト（コンテキストの消去・AI の切り替え・作業場所の移動を境にする）
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { eventSequence } from "@shared/chat/testing";
 import type { ChatEvent } from "@shared/chat/chatEvent";
-import { resumePointBefore, sessionAt } from "./sessionPoints";
+import { resumePointBefore } from "./sessionPoints";
 
 const ev = eventSequence();
 const events: ChatEvent[] = [
@@ -28,14 +28,6 @@ test("resumePointBefore: 最後まで終わった作業の終わりだけを数�
   // 消去のあとに終わった作業があれば、それを起点にする
   assert.equal(resumePointBefore(events)?.message_id, "m3");
   assert.equal(resumePointBefore(events.slice(0, 7)), undefined);
-});
-
-test("sessionAt: あとでコンテキストを消去していれば、消去の直前のセッション", () => {
-  assert.equal(sessionAt(events, 0, "s2"), "s1");
-  assert.equal(sessionAt(events, 3, "s2"), "s1");
-  assert.equal(sessionAt(events, 6, "s2"), "s2");
-  assert.equal(sessionAt(events.slice(0, 6), 0, null), "s1");
-  assert.equal(sessionAt([events[0], events[5]], 0, null), null);
 });
 
 test("resumePointBefore: AI の切り替え前の別 AI のセッションを再開点にしない", () => {

@@ -78,7 +78,7 @@ export function evaluateSelfProtection(self: SelfInfo, toolName: string, input: 
   const key = claudeToolOf(toolName)?.pathKey;
   const file = key ? input[key] : undefined;
   if (typeof file === "string" && file) {
-    // チャットの添付ファイル（保存先の uploads）は、Read で読むだけなら通す（画面は「Read ツールで読めます」と案内している）
+    // チャットの添付ファイル（保存先の uploads）は、Read で読むだけなら通す（AI には「ファイルを読むツールで読めます」と案内している）
     const upload = toolName === "Read" && isInside(path.join(self.dataDir, "uploads"), file);
     if (!upload && isInside(self.dataDir, file)) return { kind: "deny", reason: join(who, `その保存先（${self.dataDir}）は読み書きできません`, dev) };
   }

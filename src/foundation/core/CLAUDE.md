@@ -6,7 +6,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - `kernel.ts`（`Kernel`）・`bus.ts`（知らせ `Bus`。SSE で配る）・`errors.ts`（`Invalid` / `NotFound` / `Conflict`）・`clock.ts`（`Clock`）・`undo.ts`・`feature.ts`（`CoreFeature`）・`serve.ts`
 - `db/`: `openDb`・`table()`（列の宣言で行と型を変換）・`inspectSchema`・パスとフォルダの中の条件 `pathOrInside`。`settings/`: 設定と秘密の値
 - `http/`: `implement.ts`（取り決めを受ける）・`mount.ts`・`lookups.ts`（`withProject` / `withWorkdir`）・`input.ts`（`jsonBody`・`queryOf`）・`sseData.ts`・`deviceAccess.ts`・`framePage.ts`（閉じた枠のページ。Mermaid・draw.io の枠もここ）・`fileStream.ts`（ファイルを流す。Range に 206）
-- `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）
+- `aiTools/`: `defineAiTool`・`AiToolRegistry`・`McpToolHost`（1 つの MCP サーバー `/mcp/<名前>`）・先に答える `answerInTime`
 - `system/`: `runCommand`・`streamCommand`・`paths.ts`（`toApiPath`・字面と実体 `pathAndReal`・それで中か `isInsideAnyLoose`）・`appEnv.ts`・`stallWatch.ts`・`childProcesses.ts`・同時に流す数 `limiter.ts`。`platform/`: `HostPlatform`（macOS は `macos/`）
 - `workplace/`（git・ワークツリー・`carry.ts`。一覧の `prunable`・`folder_missing` は選べない = `isUsableWorktree`）・`files/`（`folderFiles`。別のディスクへも移す `movePath`）・`shell/shellWords.ts`・`watch/`（`Poller`・`Lease`）・`host/`（メインとの RPC）
 - `testing/`: `memoryDb`・`until`・`manualClock`・`tempDir`・`gitRepo`・`sse`・`testClient`・`quietShell`・`record`
@@ -26,7 +26,7 @@ Electron に依存しないサーバー（HTTP・SQLite・外部コマンド・A
 - 終わるときの順: 裏の仕事 `lingering` を待つ → `stopPhase: "first"` → 流れ続けている外部コマンド → 残りの機能を作った順の逆 → `bus.flush` → HTTP → DB（`serve.ts`）。
 - 知らない版の DB（ほかのアプリ・新しすぎる版）は開かずに止まる（WAL にする前に `inspectSchema` が投げる）。
 - `chat_delta` はほかの知らせより先に流す（`@/features/chat/core/deltaStage.ts`）。どの購読者から見ても順が同じになるよう `Bus` 1 本。
-- 子のプロセスを起こしたら `reportChildProcess` で知らせる（コアが落ちたらメインが止める）。重い同期の処理は `timed` / `noteSync` で名前を付ける。
+- 子のプロセスは `reportChildProcess` で知らせる（コアが落ちたらメインが止める）。重い同期の処理は `timed` / `noteSync` で名前を付ける。
 - `/api/*` は認証より前に、Origin が本体と違う書き換え・WebSocket を 403、本文 `MAX_BODY_BYTES` 超えを 413 で断る（`http/app.ts`）。JSON の本文は content-type を確かめる（`jsonBody`）。
 - MCP のルートは `/api/*` の認証の外で、実行ごとの鍵だけを受ける（違えば 401）。鍵は環境変数で渡さない（AI が Bash で読めない）。終わったら失敗でも鍵を捨てる。
 - SSE はつないだらすぐ hello を送る（書くまで応答ヘッダーが届かない）。JSON は知らせごとに 1 回だけ作る。知らせは `sseStream` の `send` で送る（読まれずにたまった分が上限を超えたら切る）。

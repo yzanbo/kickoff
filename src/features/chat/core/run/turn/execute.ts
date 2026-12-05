@@ -33,7 +33,7 @@ import { recordPlannedEffort } from "./plannedEffort";
  * チャットの run に書く（画面には殻が配る）。失敗はチャットの失敗として記録する（投げない）。中断は signal で伝わる
  */
 export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: TurnRequest, signal: AbortSignal): Promise<TurnOutcome> {
-  const { chatId, prompt, promptId, compact = false, compactTrigger } = request;
+  const { chatId, prompt, promptId, images, compact = false, compactTrigger } = request;
   const { store, providers } = deps;
   // 実行に足すもの（チャット自身と、上の機能が登録したもの）
   const contributors = [chatTurnParts(deps, runtime), ...(deps.contributors ?? [])];
@@ -114,6 +114,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         cwd,
         prompt,
         promptId,
+        images,
         model,
         compact: compact || prompt.trim() === "/compact", // 手で頼んだ圧縮（送信待ちの圧縮の行・チャット欄に書いた /compact）
         autoCompactPct: store.settings.get().auto_compact_pct,
@@ -126,7 +127,10 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       try {
         // chat の組と、上の機能が出した組を、レジストリが order の順に並べて作業ごとに開く
         const registry = new AiToolRegistry([...chatToolGroups(deps), ...(deps.aiTools?.() ?? [])]);
-        tools = deps.toolHost?.open(registry.serversFor(aiTurnOf(chat, cwd, callbacks.requestApproval, signal, perTurn), { kickoff_chat: CHAT_TOOLS_HEAD })) ?? null;
+        // ツールの待ち時間に上限のある AI は、ツールを上限より前に答えさせ、あとの結果を次の指示で伝える（止めの印はあとでチャットを止める・消すでも止まる）
+        const late = deps.lateTools?.forTurn(chat.id, chat.provider, signal) ?? null;
+        const turn = aiTurnOf(chat, cwd, callbacks.requestApproval, late?.signal ?? signal, perTurn, late?.lateAnswer);
+        tools = deps.toolHost?.open(registry.serversFor(turn, { kickoff_chat: CHAT_TOOLS_HEAD })) ?? null;
         const endpoints = tools?.endpoints ?? [];
         // 登録した contributor の包み（診断の開け閉め・引き継ぎの印）の中でプロバイダーを動かす（包みが直した指定で動かし直すこともある）
         return await parts.around((patch) => {

@@ -11,10 +11,10 @@ import type { AccountResponse, CodexModel, ModelListResponse, RateLimitsResponse
 import { spawnStdio, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { withSession } from "./session";
 import { runCodexTurn } from "./turn";
-import { CodexUpdateCheck } from "./update";
+import { CliUpdateCheck } from "@/features/ai/core/providers/shared/cliUpdate";
 import { noCodexUsage, normalizeCodexUsage } from "./usage";
-import { USAGE_QUERY_TIMEOUT_MS } from "@/features/ai/core/providers/shared/usage";
-import { parseCodexVersion } from "@shared/ai/cliUpdates";
+import { USAGE_QUERY_TIMEOUT_MS, usageResult } from "@/features/ai/core/providers/shared/usage";
+import { parseCliVersion } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { PROVIDERS } from "@shared/ai/providers";
@@ -28,7 +28,7 @@ export interface CodexProviderOpts {
   /** app-server に渡す環境変数の元（省けば process.env） */
   env?: Record<string, string | undefined>;
   /** 入れた codex の新しい版の確かめ（テストは差し替える。省けば Homebrew・npm に 1 日 1 回聞く） */
-  updates?: CodexUpdateCheck;
+  updates?: CliUpdateCheck;
 }
 
 /**
@@ -43,10 +43,10 @@ export class CodexProvider implements AgentProvider {
   private readonly executable: string | null;
   private readonly spawn: StdioSpawn | null;
   private readonly baseEnv: Record<string, string | undefined>;
-  private readonly updates: CodexUpdateCheck;
+  private readonly updates: CliUpdateCheck;
 
   constructor(private readonly opts: CodexProviderOpts = {}) {
-    this.updates = opts.updates ?? new CodexUpdateCheck();
+    this.updates = opts.updates ?? new CliUpdateCheck("codex");
     this.executable = opts.spawn ? "codex" : findExecutable(["codex"]);
     this.spawn = opts.spawn ?? (this.executable ? spawnStdio(this.executable) : null);
     this.baseEnv = opts.env ?? process.env;
@@ -63,7 +63,7 @@ export class CodexProvider implements AgentProvider {
     const base = { id: this.id, label: this.label, implemented: true };
     if (!this.executable) return { ...base, installed: false, logged_in: false, detail: PROVIDERS.codex.installHint };
     const executable = this.executable;
-    const version = this.opts.spawn ? null : await runCommand(executable, ["--version"], { timeout: 5000 }).then(parseCodexVersion, () => null);
+    const version = this.opts.spawn ? null : await runCommand(executable, ["--version"], { timeout: 5000 }).then(parseCliVersion, () => null);
     // 新しい版は、ログインの様子と並べて聞く（聞けなくても状態は出す）
     const update = this.updates.of(executable, version).catch(() => null);
     const extra = async () => ({ version, update: await update });
@@ -88,8 +88,9 @@ export class CodexProvider implements AgentProvider {
     }
   }
 
-  /** 認証と期限切れの処理は app-server に任せ、Kickoff はアカウントと枠だけを聞く */
+  /** 認証と期限切れの処理は app-server に任せ、Kickoff はアカウントと枠だけを聞く（入っていなければ起動せずに見られない理由を返す） */
   usage(): Promise<ProviderUsage> {
+    if (!this.spawn) return Promise.resolve(usageResult("codex").unavailable(PROVIDERS.codex.installHint));
     return this.session(async (rpc) => {
       const { account } = await rpc.request<AccountResponse>("account/read", {});
       if (account?.type !== "chatgpt") return noCodexUsage(account);

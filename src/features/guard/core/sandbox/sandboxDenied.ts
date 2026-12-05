@@ -2,10 +2,13 @@
 // どこに書こうとして・なぜ断られたか・代わりの道を AI に書き添える（OS の文だけだと、AI が書き方を変えて試し直すため）
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { GuardVerdict } from "@/features/guard/core/rules";
-import type { SandboxPlan } from "@/features/ai/core/index";
+import { readBlocked, type SandboxPlan } from "@/features/ai/core/index";
 
 /** 1 回の結果で説明する場所の数の上限 */
 const MAX_PATHS = 5;
+
+/** Kickoff の保存先・AI に見せないノートの中で断られたときの説明 */
+const PROTECTED_NOTE = "Kickoff の保存先か AI に見せないノートなので、読むことも書くこともできません（添付・ゴミ箱など決まった場所のほか）。中身が要るときは、利用者に頼んでください。";
 
 /**
  * 出力から、書き込みを断られた場所（絶対パス）を読む。シェルのリダイレクト（zsh「operation not permitted: /a」・bash「/a: Operation not permitted」）・
@@ -32,6 +35,8 @@ export async function sandboxDeniedNote(output: string, sandbox: SandboxPlan, ju
   const lines = await Promise.all(
     paths.map(async (p) => {
       const target = realPathLoose(p);
+      // 保存先と見せないノートは、書ける場所（一時フォルダなど）の中にあっても読みも書きも止めている
+      if (readBlocked(sandbox.store, sandbox.deniedReadDirs ?? [], target)) return `- ${p}: ${PROTECTED_NOTE}`;
       if (sandbox.writableDirs.some((dir) => isInside(dir, target))) {
         return `- ${p}: 砂場がいつも書かせないファイル（作業場所の .claude/settings.json・git のフックと設定など）です。書き換えが要るなら、利用者に頼んでください。`;
       }
@@ -41,7 +46,7 @@ export async function sandboxDeniedNote(output: string, sandbox: SandboxPlan, ju
     }),
   );
   return [
-    `Kickoff の砂場が、このコマンドの書き込みを OS で断りました（AI の Bash が書けるのは、作業フォルダ・ノートフォルダ・一時フォルダ・キャッシュなどの決まった場所だけです）。書き方を変えて試し直しても通りません。`,
+    `Kickoff の砂場が、このコマンドの読み書きを OS で断りました（AI の Bash が書けるのは、作業フォルダ・ノートフォルダ・一時フォルダ・キャッシュなどの決まった場所だけです。Kickoff の保存先と AI に見せないノートは読むこともできません）。書き方を変えて試し直しても通りません。`,
     ...lines,
   ].join("\n");
 }

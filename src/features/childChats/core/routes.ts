@@ -6,7 +6,7 @@ import { implement, type Param } from "@/foundation/core/http/implement";
 import { requireProject } from "@/foundation/core/http/lookups";
 import type { ChatDetachBody } from "@shared/childChats/types";
 import type { AgentProvider } from "@/features/ai/core/index";
-import type { UploadStore } from "@/features/attachments/core/index";
+import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
 import { CONTENT_REQUIRED, hasContent, messageShape, workdirOf, type ChatRunPort, type ChatStoreDeps } from "@/features/chat/core/index";
 import { HANDOFF_VIAS } from "@shared/chat/chatEvent";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
@@ -52,7 +52,8 @@ const subagentChildSchema = z.object(messageShape).refine(hasContent, CONTENT_RE
 const handoffSchema = z.object({ via: z.enum(HANDOFF_VIAS), turn_event_id: z.number().int().positive() });
 
 export function childChatRoutes({ store, runner, providers, uploads, forked, chatParam }: ChildChatRouteDeps) {
-  const deps = { store, runner, providers };
+  // 記録で引き継ぐ文の長文は添付の置き場に置く（分岐・子チャットで、会話を写せないとき）
+  const deps = { store, runner, providers, files: transcriptFilesOf(uploads) };
   return implement(childChatContract, {
     context: { chatId: chatParam, agentId: { parse: (raw: string) => raw } },
     // 作業の終わりの時点から分岐する（作業中は 409。ファイルの記録を、チャットが動いた作業場所で探す）
@@ -67,7 +68,7 @@ export function childChatRoutes({ store, runner, providers, uploads, forked, cha
         return made;
       },
     },
-    // 子チャットで聞く（親の作業中でも始められる。inherit なら親の最後まで終わった作業の時点から会話を引き継ぐ）
+    // 子チャットで聞く（親の作業中でも始められる。inherit なら親のいまの作業より前に終わったところまでの会話を引き継ぐ）
     "POST /api/chats/:chatId/children": {
       body: childChatSchema,
       run: ({ chatId: chat, body }) => startChildChat(deps, chat, { text: body.text, quote: body.quote, inherit: body.inherit, eventId: body.event_id, options: body.options, attachments: body.attachments, provider: body.provider }),

@@ -2,6 +2,7 @@
 // 移す先で作業中のチャットがあれば新しいチャットと同じ設定に従い、移す前の確かめ（残る変更 / 持っていく・動いているもの）を出して移す
 import type { Chat } from "@shared/chat/types";
 import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
+import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { errorMessage } from "@shared/foundation/errors";
 import { workplaceMoveApi } from "./api";
 import { chooseBusyWorkplaceAction, currentChats } from "@/features/chat/ui";
@@ -33,15 +34,15 @@ function fileList(files: string[]): string {
 const placeName = (place: WorkplaceChoice, label: string | undefined) =>
   place.kind === "main" ? "本体" : place.kind === "new" ? `新しいワークツリー（${place.branch}）` : `ワークツリー（${label ?? place.path}）`;
 
-/** 確かめの本文（元の場所で動いているもの・フォルダがないとき。変更の文は持っていけるかで別に作る） */
-function checkLines(check: WorkplaceMoveCheck): string[] {
+/** 確かめの本文（元の場所で動いているもの・フォルダがないとき・移したあとの会話。変更の文は持っていけるかで別に作る） */
+function checkLines(check: WorkplaceMoveCheck, chat: Pick<Chat, "provider">): string[] {
   const lines: string[] = [];
   if (check.missing) lines.push("元の作業場所のフォルダが見つからないので、変更の確かめは飛ばします。");
   if (check.terminals.length > 0) {
     const sample = check.terminals.find((t) => t.command)?.command;
     lines.push(`元の作業場所で動いているもの: ターミナル ${check.terminals.length}${sample ? `（${sample} など）` : ""}。止めずに残します（止めるならターミナルのタブから）。`);
   }
-  lines.push("会話はそのまま続きます。移す前の発言へは巻き戻せなくなります（分岐も）。子チャットは移りません。");
+  lines.push(`${movedConversationNote(chat.provider)}。移す前の発言への巻き戻し・分岐は、会話を記録で引き継ぎます。子チャットは移りません。`);
   return lines;
 }
 
@@ -74,7 +75,7 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
     return alert("このワークツリーには移せません", "片付けを予約しているワークツリーです。片付けが済むと、そこのチャットは本体に戻ります。");
   }
   const title = `作業場所を ${placeName(place, label)} に移しますか`;
-  const lines = checkLines(check);
+  const lines = checkLines(check, chat);
   let carry = false;
   if (place.kind === "new" && check.changes.length > 0) {
     // 新しいワークツリーはいまのコミットから作るので、変更を持っていっても衝突しない

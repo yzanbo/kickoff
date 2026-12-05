@@ -37,10 +37,10 @@ function repointSideTabs(chatId: number, from: Place, to: Place) {
   }
 }
 
-/** 作業場所を移した区切りの記録を受けて、そのチャットの右の欄のタブを付け替える（App が 1 回置く） */
+/** 作業場所を移した区切りの記録を受けて、そのチャットの右の欄のタブを付け替える（App が 1 回置く。巻き戻し・分岐で置き直した写しは、移したのが前なので付け替えない） */
 export function useWorkplaceMoveTabs() {
   useServerEvent("chat_event", (e) => {
-    if (e.event.type !== "workplace_moved") return;
+    if (e.event.type !== "workplace_moved" || e.event.data.replayed) return;
     repointSideTabs(e.event.chat_id, e.event.data.from, e.event.data.to);
   });
 }

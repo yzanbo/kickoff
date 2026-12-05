@@ -1,10 +1,11 @@
 // AI のつなぎ込みの機能のコアの入口（ほかの機能はここだけを読む）
 export { askSummary, askTitle, canAsk } from "./ask";
-export type { AgentProvider, ApprovalRequest, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, ToolGate, ToolGateFactory } from "./providers/types";
+export type { AgentProvider, ApprovalRequest, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, StoreGuard, ToolGate, ToolGateFactory, TurnImage } from "./providers/types";
 export { askApproval, declinedNote, isAllowed, modeVerdict, permissionOnlyGate, wordsOf } from "./permissionMode";
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";
 export { knownModel } from "./providers/modelCatalog";
+export { readBlocked } from "./providers/shared/storeGuard";
 export type { ProjectAiDefaultsStore } from "./db/projectAiDefaults";
 import type { ProviderId } from "@shared/settings/types";
 import type { CoreFeature } from "@/foundation/core/feature";
@@ -50,7 +51,7 @@ export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv)
     name: "ai",
     api: { providers, keys, usage, defaults },
     aiTools: [usageToolGroup(usage)],
-    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus }) }],
+    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true) }) }],
     start: () => usage.start(),
     stop: () => usage.stop(),
   };

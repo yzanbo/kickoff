@@ -1,6 +1,7 @@
 // AI に渡すツールの書き方（プロバイダーに依らない形）。機能は defineAiTool で定義して組（AiToolGroup）にまとめ、
 // レジストリ（registry.ts）が実行ごとにサーバーの形（ToolServer）にし、コアの MCP サーバー（host.ts）がどの CLI にも同じに出す
 import type { z } from "zod";
+import type { Clock } from "@/foundation/core/clock";
 import { errorMessage } from "@shared/foundation/errors";
 import type { AiToolServer } from "@shared/foundation/aiToolView";
 
@@ -64,6 +65,17 @@ export interface AiTurn {
   ask(card: AiApprovalCard): Promise<AiApprovalDecision>;
   /** 1 回の作業の中だけの値（回数の数えなど）。同じ key は同じ作業の中で同じ値 */
   perTurn<T>(key: string, init: () => T): T;
+  /** ツールの答えを待つ時間に上限のある AI のときだけ: 上限より前に終わらないツールは先に答え、あとの結果を伝える（lateAnswer.ts の answerInTime） */
+  readonly lateAnswer?: LateAnswer;
+}
+
+/** 上限より前に答える仕組み（chat が作る。afterMs までに終わらないツールは「まだ終わっていません」と先に答える） */
+export interface LateAnswer {
+  /** 先に答えるまでの時間（ms。AI がツールを切る前） */
+  afterMs: number;
+  clock: Pick<Clock, "setTimeout" | "clearTimeout">;
+  /** 先に答えたあとで終わった結果を伝える（1 回の呼び出しにつき 1 回だけ。止めた・消したチャットに伝えないのは受け手） */
+  deliver(tool: string, result: ToolResult): void;
 }
 
 /** 定義したツール（defineAiTool が作る。結果の包みはここに 1 つ） */

@@ -10,6 +10,7 @@ import { recordEvent } from "./record";
 import type { StartChatInput } from "@/features/chat/core/input";
 import type { ApprovalCenter } from "@/features/chat/core/approvals";
 import type { ChatRemover } from "@/features/chat/core/tools/aiChatRemove";
+import { LateToolAnswers } from "@/features/chat/core/tools/lateTools";
 import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "@/features/chat/core/ports";
@@ -74,6 +75,8 @@ export interface RunnerDeps {
   trace?: (line: string) => void;
   /** 失敗したときに戻す手順の失敗を書く関数（省けば console） */
   log?: Pick<Log, "warn">;
+  /** 先に答えたツールの結果を次の指示で伝える受け手（殻が作って 1 回の実行に渡す。外からは渡さない） */
+  lateTools?: Pick<LateToolAnswers, "forTurn">;
 }
 
 /** 殻を作ったあとで受ける登録先（上の機能が登録するもの・殻を使うもの） */
@@ -135,8 +138,10 @@ export function createChatRunner(deps: RunnerDeps) {
   const restart = restartResumes(shell);
   // チャットを消したときに聞く上の機能（守りの「このチャットでは許可」の覚えを捨てる）
   const forgetHooks: ((chatId: number) => void)[] = [];
+  // ツールの待ち時間に上限のある AI で、先に答えたツールの結果を次の指示（作業中なら止めずに伝える）で送る
+  const lateTools = new LateToolAnswers({ send: (chatId, text) => window.message(chatId, { text, when: "now" }), exists: (chatId) => deps.store.chats.get(chatId) !== undefined, clock: shell.deps.clock, log: deps.log });
   // 1 回の実行に渡すもの（上の機能の API は attach で両方に足す）
-  shell.turnDeps = { ...shell.deps };
+  shell.turnDeps = { ...shell.deps, lateTools };
   shell.recovery = new ChatRecovery({ store: deps.store, approvals: deps.approvals, runs: shell.runs, clock: shell.deps.clock, dispatch: (chatId, event) => shell.dispatch(chatId, event), send: (chatId, text) => window.message(chatId, { text }), usage: deps.usage, reconnect: deps.reconnect, usageLimit: deps.usageLimit });
   // 前回、AI が指示を受け取る途中でアプリが終了した場合、自動再送せず確認を待つ。
   deps.providerHandoff?.onBoot();
@@ -177,6 +182,7 @@ export function createChatRunner(deps: RunnerDeps) {
 
     /** 止めるよう頼む（Claude Code のプロセスがサブエージェント・裏のコマンドごと終わるまで、画面は停止ボタンを「停止中…」にする） */
     cancel(chatId: number) {
+      lateTools.stop(chatId);
       shell.dispatch(chatId, { type: "cancel" });
     },
 
@@ -184,6 +190,7 @@ export function createChatRunner(deps: RunnerDeps) {
     forget(chatId: number) {
       if (shell.runs.peek(chatId)) shell.dispatch(chatId, { type: "forget_recovery" });
       turnEnds.forget(chatId);
+      lateTools.stop(chatId);
       shell.forget(chatId);
       for (const fn of forgetHooks) fn(chatId);
     },
@@ -217,6 +224,7 @@ export function createChatRunner(deps: RunnerDeps) {
       const stopped = shell.runs.all().filter((r) => r.busy).map((r) => r.chatId);
       deps.store.chats.setResumePending([...new Set([...stopped, ...shell.recovery.waitingForReconnect()])], true);
       shell.recovery.shutdown();
+      lateTools.stopAll();
       for (const run of shell.runs.running()) run.handle?.abort.abort();
     },
   };

@@ -18,18 +18,44 @@ export interface TextInput {
 
 /** 承認を聞く決まり（Kickoff は on-request にして、守りは PreToolUse のフックで当てる） */
 type AskForApproval = "untrusted" | "on-request" | "never";
-type SandboxMode = "read-only" | "workspace-write" | "danger-full-access";
-export type SandboxPolicy =
-  | { type: "dangerFullAccess" }
-  | { type: "readOnly"; networkAccess: boolean }
-  | { type: "workspaceWrite"; writableRoots: string[]; networkAccess: boolean; excludeTmpdirEnvVar: boolean; excludeSlashTmp: boolean };
+
+// 権限プロファイル（config.toml の default_permissions と [permissions.<名前>]。砂場の古い指定 sandbox_mode・sandbox_workspace_write・sandboxPolicy の代わり）。
+// 古い指定と一緒には使えない（thread の sandbox・turn の sandboxPolicy と permissions を一緒に渡すと断られる）。読み込んだ config.toml（利用者・プロジェクト）に
+// sandbox_mode があっても、スレッドの上書き（-c と同じ層）で選んだプロファイルが勝つ（0.173.0 で確かめた）
+
+/** 組み込みのプロファイル（extends の親にできるのは前の 2 つだけ） */
+export const BUILTIN_PERMISSIONS = { workspace: ":workspace", readOnly: ":read-only", dangerFullAccess: ":danger-full-access" } as const;
+/** filesystem の特別な場所（/tmp と $TMPDIR。:workspace はどちらも書ける） */
+export const SPECIAL_PATHS = { slashTmp: ":slash_tmp", tmpdir: ":tmpdir" } as const;
+/**
+ * ファイルの扱い。deny は読みも書きも止める（macOS は Seatbelt。Codex 自身が AGENTS.md などを読むのも砂場の補助を通すので、
+ * 砂場の中から起こした app-server では thread/start が失敗する）。
+ * 深い場所の指定が浅い場所の指定に勝ち、同じ場所なら deny > write > read
+ */
+export type FileSystemAccess = "read" | "write" | "deny";
+/**
+ * [permissions.<名前>] の中身。:workspace を extends しても、書ける場所の .git・.agents・.codex・.aws を読むだけにする扱いは引き継がない
+ * （0.173.0。:workspace をそのまま選んだときと古い指定の workspace-write だけが付ける）
+ */
+export type PermissionProfileConfig = {
+  extends: typeof BUILTIN_PERMISSIONS.workspace | typeof BUILTIN_PERMISSIONS.readOnly;
+  network: { enabled: boolean };
+  /** 場所（絶対パスか SPECIAL_PATHS）→ 扱い。キーに「.」があっても割れないよう、表ごと 1 つの値で渡す */
+  filesystem: Record<string, FileSystemAccess>;
+};
+/** 開いたスレッドで効いているプロファイル（default_permissions か thread の permissions で選んだもの。古い指定のときは null） */
+export interface ActivePermissionProfile {
+  id: string;
+  extends: string | null;
+}
 
 /** thread/start・thread/resume・thread/fork に共通で渡す上書き */
 export interface ThreadOverrides {
   model?: string | null;
   cwd?: string | null;
   approvalPolicy?: AskForApproval | null;
-  sandbox?: SandboxMode | null;
+  /** 名前付きの権限プロファイル（このスレッドとこれからのターン） */
+  permissions?: string | null;
   /** config.toml の上書き（キーは config.toml の書き方の点区切り。mcp_servers.<名前> など） */
   config?: Record<string, JsonValue> | null;
   developerInstructions?: string | null;
@@ -53,6 +79,7 @@ export interface ThreadResponse {
   model: string;
   /** そのスレッドで使う推論の深さ（設定の値。null は深さを送らない） */
   reasoningEffort?: string | null;
+  activePermissionProfile?: ActivePermissionProfile | null;
 }
 /** スレッドの設定が変わった知らせ（thread/settings/updated。turn/start に深さを渡すと、この作業とそれ以降の設定が変わる） */
 export interface ThreadSettingsUpdatedNotification {
@@ -66,7 +93,8 @@ export interface TurnStartParams {
   clientUserMessageId?: string | null;
   cwd?: string | null;
   approvalPolicy?: AskForApproval | null;
-  sandboxPolicy?: SandboxPolicy | null;
+  /** 名前付きの権限プロファイル（このターンとこれから。sandboxPolicy とは一緒に渡せない） */
+  permissions?: string | null;
   model?: string | null;
   effort?: string | null;
 }

@@ -24,9 +24,16 @@ export function workplaceToolGroup(deps: AiWorkplaceDeps): AiToolGroup {
   return { server: "kickoff_chat", order: 130, instructions: WORKPLACE_INSTRUCTIONS, open: ({ chatId }) => workplaceTools(createAiWorkplaceTools(deps, chatId)) };
 }
 
-/** 移したあと最初の実行の指示に添える、移動の知らせ（まだ知らせていない区切りがあるときだけ。家系のあと・一度だけ添える知らせの前） */
+/**
+ * 移したあと最初の実行の指示に添える、移動の知らせ（まだ知らせていない区切りがあるときだけ。家系のあと・chat の添えるもの（一度だけ添える知らせ・
+ * 記録で引き継ぐ文。移したので新しい会話にした AI の分も chat の pendingTranscriptHandoff が渡す）の前）
+ */
 export function workplaceMoveTurnParts(store: Pick<ChatStoreDeps, "events">): TurnContributor {
-  return { name: "workplaceMove", order: 20, contribute: ({ chat }) => ({ turnContext: workplaceMoveContext(store.events.pendingWorkplaceMove(chat.id)) }) };
+  return {
+    name: "workplaceMove",
+    order: 20,
+    contribute: ({ chat }) => ({ turnContext: workplaceMoveContext(store.events.pendingWorkplaceMove(chat.id)) }),
+  };
 }
 
 function workplaceTools(workplace: ReturnType<typeof createAiWorkplaceTools>) {

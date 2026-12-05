@@ -8,12 +8,11 @@ import { PROVIDER_IDS } from "@shared/settings/types";
 import { AUTH, setup, until } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
-test("作業フォルダが変わると（別のプロジェクトへ移す）: 会話を新しいセッションに写して区切りを置く。区切りより前へは巻き戻し・分岐・ファイルを戻すができず、移したあと最初の実行にだけ知らせを添える（0025）", async () => {
+test("作業フォルダが変わると（別のプロジェクトへ移す）: 会話を新しいセッションに写して区切りを置く。区切りより前からの分岐は記録で引き継ぎ、移したあと最初の実行にだけ知らせを添える", async () => {
   const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
   const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "こんにちは" } })).body.id;
   await until(() => !runner.isBusy(chatId));
-  const firstUser = store.events.list(chatId).find((e) => e.type === "user")!;
   const firstResult = store.events.list(chatId).find((e) => e.type === "result")!;
 
   const moved = await api("POST /api/chats/:chatId/move", { params: { chatId: chatId }, body: { project_id: other.id } });
@@ -30,10 +29,11 @@ test("作業フォルダが変わると（別のプロジェクトへ移す）: 
   assert.equal(remapped?.type === "result" ? remapped.data.session_id : null, "moved-1");
   assert.equal(store.events.sessionInUse("s1"), false);
 
-  // 区切りより前へは巻き戻せない・分岐できない・ファイルを戻せない
-  assert.deepEqual(await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: firstUser.id, text: "やり直し" } }), { status: 400, body: { error: "作業場所を移す前の発言なので巻き戻せません（会話もファイルも）" } });
-  assert.equal((await api("POST /api/chats/:chatId/fork", { params: { chatId: chatId }, body: { event_id: firstResult.id } })).status, 400);
-  assert.equal((await api("POST /api/chats/:chatId/rewind-files", { params: { chatId: chatId }, body: { event_id: firstUser.id, dry_run: true } })).status, 400);
+  // 区切りより前からの分岐は写さずに記録で引き継ぐ（区切りは写しを置き直す。ファイルを戻すのは routes.fileSnapshots.test.ts）
+  const forked = await api("POST /api/chats/:chatId/fork", { params: { chatId: chatId }, body: { event_id: firstResult.id } });
+  assert.equal(forked.body.session_id, null);
+  assert.deepEqual(store.events.list(forked.body.id).map((e) => e.type).slice(-3), ["workplace_moved", "transcript_handoff", "notice"]);
+  assert.equal(provider.forks.length, 0);
 
   // 移したあと最初の実行にだけ、移動の知らせを添える。続きは写した会話から
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "続き" } });
@@ -96,7 +96,7 @@ test("添付・承認依頼・プロバイダー・使用枠の API", async () =
   const decision = await question.decision;
   assert.equal(decision.action, "answer");
   const text = decision.action === "answer" ? String(decision.answers.Q) : "";
-  assert.match(text, /^この画像のように\n\n回答に添えた添付ファイル（回答の一部です。Read ツールで開いて中身を確かめてから進めてください）:\n- .+a\.txt（text\/plain, 5 B）$/);
+  assert.match(text, /^この画像のように\n\n回答に添えた添付ファイル（回答の一部です。ファイルを読むツールで開いて中身を確かめてから進めてください）:\n- .+a\.txt（text\/plain, 5 B）$/);
   // チャットの記録には、選んだままの回答と添付を残す（AI に渡すのは上の、パスを書き添えた回答）
   assert.deepEqual(decision.action === "answer" ? decision.plain : undefined, { Q: "この画像のように" });
   assert.equal(decision.action === "answer" ? decision.attachments?.Q.length : 0, 2);
@@ -120,7 +120,7 @@ test("添付・承認依頼・プロバイダー・使用枠の API", async () =
   const deny = await denied.decision;
   assert.equal(deny.action, "deny");
   if (deny.action !== "deny") return;
-  assert.match(deny.message ?? "", /^消さずに\n残して\n\n添付ファイル（Read ツールで読めます）:\n- .+a\.txt（text\/plain, 5 B）$/);
+  assert.match(deny.message ?? "", /^消さずに\n残して\n\n添付ファイル（ファイルを読むツールで読めます）:\n- .+a\.txt（text\/plain, 5 B）$/);
   assert.equal(deny.plain, "消さずに\n残して");
   assert.equal(deny.attachments?.length, 1);
   // 空白だけの理由・添付なしは、理由なしの拒否（記録に理由を残さず、AI には既定の文が届く）
@@ -133,6 +133,29 @@ test("添付・承認依頼・プロバイダー・使用枠の API", async () =
   assert.equal((await call("GET", "/api/providers/unknown/models")).status, 400);
   assert.deepEqual((await api("GET /api/usage", { query: { provider: "claude" } })).body.map((u: { provider: string; status: string }) => [u.provider, u.status]), [["claude", "unavailable"]]); // テストの Claude の枠は取れない
   assert.equal((await api("POST /api/usage/refresh", { body: { provider: "claude" } })).body[0].status, "unavailable");
+});
+
+test("添えた画像: 新しいチャットにも続きの指示にも、画像の添付だけを保存先のパスと MIME で AI に渡す（パスは文にも書き添える。見つからない添付は渡さない）", async () => {
+  const { app, api, project, store, provider } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
+  const form = new FormData();
+  form.append("file", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "shot.png", { type: "image/png" }));
+  form.append("file", new File(["hello"], "a.txt", { type: "text/plain" }));
+  const uploaded = (await (await app.request("/api/uploads", { method: "POST", headers: AUTH, body: form })).json()) as { id: string; name: string; mime: string; size: number; kind: "file" }[];
+  const missing = { kind: "file" as const, id: randomUUID(), name: "gone.png", mime: "image/png", size: 1 };
+  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "見て", attachments: [...uploaded, missing] } })).body.id;
+  await until(() => store.chats.get(chatId)?.status === "completed");
+  assert.equal(provider.lastImages.length, 1);
+  assert.equal(provider.lastImages[0]?.mimeType, "image/png");
+  assert.equal(path.basename(provider.lastImages[0]?.path ?? ""), "shot.png");
+  assert.ok(fs.existsSync(provider.lastImages[0]?.path ?? ""));
+  assert.ok(provider.prompts.at(-1)!.includes(provider.lastImages[0]!.path));
+
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "これも", attachments: [uploaded[0]] } });
+  await until(() => provider.prompts.length === 2 && store.chats.get(chatId)?.status === "completed");
+  assert.deepEqual(provider.lastImages.map((i) => path.basename(i.path)), ["shot.png"]);
+  await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "画像なし" } });
+  await until(() => provider.prompts.length === 3 && store.chats.get(chatId)?.status === "completed");
+  assert.deepEqual(provider.lastImages, []);
 });
 
 test("チャット欄の / のコマンド: プロジェクトの作業場所で調べる。プロジェクトがなければ 404", async () => {

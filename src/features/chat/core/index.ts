@@ -1,4 +1,5 @@
 // チャットの機能のコアの入口（ほかの機能はここだけを読む）
+import path from "node:path";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
 import type { Caller } from "@/foundation/core/http/caller";
 import { idParam, type Param } from "@/foundation/core/http/implement";
@@ -32,6 +33,9 @@ import { databaseStats } from "./db/stats";
 import type { DatabaseStats } from "@shared/chat/databaseStats";
 import type { Chat } from "@shared/chat/types";
 import { createChatStores, type ChatStoreDeps } from "./stores";
+import { createFileSnapshotStore } from "./db/fileSnapshots";
+import { FILE_SNAPSHOTS_FOLDER, FileSnapshots } from "./snapshots/fileSnapshots";
+import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { descendantsOf } from "./family";
 import { createNoteChatLink, type NoteChatLink } from "./notesLink";
 import type { GroupsApi } from "@/features/groups/core/index";
@@ -49,7 +53,9 @@ export { toolChat } from "./tools/context";
 export { isCommonChatTurn, isOtherProjectWrite, moveTargetProject, projectForTool, projectRefInput, projectRefSchema, userProjectsForCommonChat } from "./tools/projectScope";
 export { approveAiWrite, assertAiWriteAllowed } from "./tools/aiWriteApproval";
 export { workdirOf } from "./workdir";
-export { forkFrom, resumePointBefore } from "./sessionPoints";
+export { resumePointBefore } from "./sessionPoints";
+export { continuationAt, copyAbilityOf, copyExactly, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
+export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
 export type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 export type { ChatStoreDeps, ChatStores } from "./stores";
@@ -86,6 +92,8 @@ export interface ChatEnv extends Pick<RunnerDeps, "reconnect" | "usageLimit" | "
   trashCommandFile?: string;
   /** AI の操作ツールの MCP の URL の頭（http://127.0.0.1:<ポート>） */
   mcpBaseUrl: string;
+  /** 作業の始めと終わりにファイルの控えを取るか（省けば取る。テストは切って、控えを確かめるものだけ取る） */
+  fileSnapshots?: boolean;
 }
 
 export interface ChatApi {
@@ -99,6 +107,8 @@ export interface ChatApi {
   mcpTools: McpToolHost;
   /** チャットのアーカイブ・削除（AI の archive_chat・delete_chat） */
   chatRemover: ChatRemover;
+  /** ファイルの控え（作業の始めと終わりに取り、巻き戻しでファイルを戻す。取らない設定なら null） */
+  fileSnapshots: FileSnapshots | null;
   /** ノートとノートのチャットの行き来（notes が呼ぶ。動かした・ゴミ箱へ入れたノートのチャットを付け替える・一緒に入れる） */
   noteChats: NoteChatLink;
   sessionsElsewhere?: SessionsUsedElsewhere;
@@ -147,7 +157,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const approvals = new ApprovalCenter(bus, k.clock);
   // AI の rm の代わりの kickoff-trash（置けていなければ守りも付けない。AI が消せなくなって止まらないように）
   const trashCommand = env.trashCommandFile ? { path: env.trashCommandFile, dir: trashBin.dir } : undefined;
-  const { recoveredReason: _reason, sessionsElsewhere: elsewhere, trashCommandFile: _file, mcpBaseUrl, ...timing } = env;
+  const { recoveredReason: _reason, sessionsElsewhere: elsewhere, trashCommandFile: _file, mcpBaseUrl, fileSnapshots: takeSnapshots, ...timing } = env;
   // ほかの Kickoff の DB でも、離れた AI のセッションの覚えを使っているものに数える
   const sessionsElsewhere: SessionsUsedElsewhere | undefined = elsewhere ? (ids) => elsewhere(ids, deps.providerHandoff.rememberedSessions) : undefined;
   // 長いチャットを直近の区切りだけの新しいセッションに乗り換えたら、古い会話記録を Kickoff のゴミ箱（3 日）へ
@@ -161,6 +171,9 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   const trace = process.env.KICKOFF_RUN_TRACE === "1" ? (line: string) => k.log.info(`[run] ${line}`) : undefined;
   // 上の機能が登録した、実行に足すもの（組み立ての順 = 登録の順。実行ごとに order の順に集める）
   const contributors: TurnContributor[] = [];
+  // ファイルの控えの置き場は保存先の下（AI の砂場からは読めない）。どの AI の作業も、始めと終わりに控える
+  const fileSnapshots = takeSnapshots === false ? null : new FileSnapshots({ root: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER), store: createFileSnapshotStore(k.db), log: k.log, trash: trashBin });
+  if (fileSnapshots) contributors.push(snapshotTurnParts(fileSnapshots, (chatId) => store.events.latestId(chatId)));
   const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: recovered, clock: k.clock, trace, log: k.log, ...timing });
   // Kickoff が作ったセッションのうち、どのチャットからも使われなくなったものの会話記録を、ゴミ箱の片付けのたびにゴミ箱へ（ほかの Kickoff を調べられないときは片付けない）
   if (sessionsElsewhere) trashBin.addSweepStep(() => sweepUnusedSessions({ store, providers, trashBin, sessionsElsewhere }));
@@ -177,6 +190,8 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       for (const fn of purged) await Promise.resolve().then(() => fn(ids)).catch(() => {});
     },
   };
+  // 本当に消したチャットの控えも片付ける
+  if (fileSnapshots) purged.push(() => fileSnapshots.sweep());
   const projectPurgeSteps: ProjectPurgeStep[] = [];
   for (const def of [...chatTrashKinds(purgeDeps), projectTrashKind(trashBin, purgeDeps, projectPurgeSteps)]) trashBin.registerKind(def);
   // ゴミ箱が読むチャット（消したチャットの名前・AI の kickoff-trash で入れたものを出すプロジェクト）
@@ -193,7 +208,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     for (const fn of sendHooks) fn(chatId, extras);
   };
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
-  const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, workplace: k.workplace, chatParam, projectParam: deps.projects.param };
+  const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, workplace: k.workplace, chatParam, projectParam: deps.projects.param, fileSnapshots };
   // 完了したチャットの自動のアーカイブ（設定でオンにしたときだけ。始めるのは待ち受けのあと）
   let stopAutoArchive: (() => void) | null = null;
   return {
@@ -207,6 +222,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       streamingText: deltas.streamingText,
       mcpTools,
       chatRemover,
+      fileSnapshots,
       noteChats: createNoteChatLink({ store, runner, trashBin, publish: (e) => bus.publish(e) }),
       sessionsElsewhere,
       sessionTrash,
@@ -252,3 +268,4 @@ function registerProjectHooks(projects: ProjectsApi, store: Pick<ChatStoreDeps, 
   });
 }
 export { chatTranscript, transcriptFileName } from "./transcript";
+export { FILE_SNAPSHOTS_FOLDER } from "./snapshots/fileSnapshots";

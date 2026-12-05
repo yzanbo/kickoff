@@ -106,10 +106,16 @@ export function fakeStdioServer(defaults: [string, Handler][] = []): FakeStdioSe
 
 /** 偽の Codex の app-server（はじめから答える頼み: initialize・スレッド・ターン） */
 export type FakeCodexServer = FakeStdioServer;
-export function fakeCodexServer(): FakeCodexServer {
+export function fakeCodexServer(opts: { activeProfileId?: string } = {}): FakeCodexServer {
   // スレッドごとの config の上書き（hooks/list が、渡されたフックと信頼の覚えから答える。本物は信頼の覚えがなければ untrusted）
   const configs = new Map<string, Record<string, any>>();
   const remember = (id: string, p: { config?: Record<string, any> | null }) => configs.set(id, p.config ?? {});
+  // 本物と同じく、選んだ権限プロファイル（thread の permissions か config の default_permissions）を効いているものとして返す。
+  // activeProfileId を渡せば、利用者・管理者の設定が勝ったことにしてそれを返す
+  const activeProfile = (p: { permissions?: string | null; config?: Record<string, any> | null }) => {
+    const id = opts.activeProfileId ?? p.permissions ?? p.config?.default_permissions ?? null;
+    return id === null ? null : { id, extends: p.config?.[`permissions.${id}`]?.extends ?? null };
+  };
   return fakeStdioServer([
     ["initialize", () => ({ userAgent: "fake" })],
     [
@@ -117,14 +123,14 @@ export function fakeCodexServer(): FakeCodexServer {
       (p) => {
         const id = p.ephemeral ? "thr-probe" : "thr-1";
         remember(id, p);
-        return { thread: { id }, model: "gpt-fake" };
+        return { thread: { id }, model: "gpt-fake", activePermissionProfile: activeProfile(p) };
       },
     ],
     [
       "thread/resume",
       (p) => {
         remember(p.threadId, p);
-        return { thread: { id: p.threadId }, model: "gpt-fake" };
+        return { thread: { id: p.threadId }, model: "gpt-fake", activePermissionProfile: activeProfile(p) };
       },
     ],
     [

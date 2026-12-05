@@ -77,8 +77,8 @@ test("新しいチャット: AI を選べ（省けばプロジェクトの AI）
   assert.equal((await call("POST", `/api/projects/${project.id}/chats`, { text: "q", provider: "nope" })).status, 400);
 });
 
-test("ブラウザでのログイン: 始めると開く URL を返し、終わり・失敗・やめたを provider_login で知らせる（ログインを持たない AI は 400）", async () => {
-  const { call, bus, provider } = setup({ features: ["ai", "chat", "settings", "childChats"] });
+test("ブラウザでのログイン: 始めると開く URL を返し、終わり・失敗・やめたを provider_login で知らせる（ログインを持たない AI は 400）。終わったらその AI の使用枠を読み直す", async () => {
+  const { call, bus, provider, codexCalls } = setup({ features: ["ai", "chat", "settings", "childChats"] });
   assert.equal((await call("POST", "/api/providers/codex/login")).status, 400);
 
   const events: unknown[] = [];
@@ -102,6 +102,7 @@ test("ブラウザでのログイン: 始めると開く URL を返し、終わ�
     pending[0].resolve();
     await until(() => events.length === 1);
     assert.deepEqual(events[0], { type: "provider_login", provider: "codex", status: "completed", error: null });
+    await until(() => codexCalls() === 1);
 
     await call("POST", "/api/providers/codex/login");
     pending[1].reject(new Error("ブラウザで断られました"));
@@ -116,6 +117,28 @@ test("ブラウザでのログイン: 始めると開く URL を返し、終わ�
     await until(() => events.length === 3);
     assert.deepEqual(events[2], { type: "provider_login", provider: "codex", status: "cancelled", error: null });
     assert.equal((await call("DELETE", "/api/providers/codex/login")).status, 204);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("ブラウザでのログイン: CLI が自分でブラウザを開く AI（Gemini の agy）は auth_url が null で、終わりは同じく provider_login で知らせる", async () => {
+  const { call, bus, provider } = setup({ features: ["ai", "chat", "settings", "childChats"] });
+  const events: unknown[] = [];
+  const unsubscribe = bus.subscribe((e) => {
+    if (e.type === "provider_login") events.push(e);
+  });
+  let finish!: () => void;
+  Object.assign(provider, {
+    login: async () => ({ authUrl: null, completed: new Promise<true>((resolve) => (finish = () => resolve(true))), cancel: () => {} }),
+  });
+  try {
+    const started = await call("POST", "/api/providers/gemini/login");
+    assert.equal(started.status, 200);
+    assert.deepEqual(started.body, { auth_url: null });
+    finish();
+    await until(() => events.length === 1);
+    assert.deepEqual(events[0], { type: "provider_login", provider: "gemini", status: "completed", error: null });
   } finally {
     unsubscribe();
   }

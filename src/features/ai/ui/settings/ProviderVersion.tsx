@@ -3,7 +3,7 @@ import { CommandLine } from "@/foundation/ui/kit/CommandLine";
 
 /**
  * 設定の「接続」の AI のカードに添える CLI のバージョンと、新しいバージョンの知らせ（コアの /api/providers の version・bundled・update）。
- * 同梱の Claude Code はバージョンだけ（上げるのは Kickoff の開発の側）。利用者が入れた CLI（いまは Codex）は、新しいバージョンが出ていれば上げるコマンドも出す
+ * 同梱の Claude Code はバージョンだけ（上げるのは Kickoff の開発の側）。利用者が入れた CLI（Codex・Gemini の agy）は、新しいバージョンが出ていれば上げるコマンドも出す
  */
 export function ProviderVersion({ provider }: { provider: Pick<ProviderStatus, "version" | "bundled" | "update"> }) {
   const { version, bundled, update } = provider;

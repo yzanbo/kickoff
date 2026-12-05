@@ -98,9 +98,9 @@ export interface FakeAgent {
   toolConfig(): unknown;
 }
 
-/** プロバイダーの適合テストの adapter（tellAtTurnEnd: 作業中に足した発言を、いまの指示が終わってから届けるか = ACP。crashError: 落ちたときの失敗の文） */
+/** プロバイダーの適合テストの adapter（tellAtTurnEnd: 作業中に足した発言を、いまの指示が終わってから届けるか = Cursor の ACP。crashError: 落ちたときの失敗の文） */
 export interface ProviderAdapter {
-  id: "claude" | "codex" | "copilot" | "acp";
+  id: "claude" | "codex" | "copilot" | "acp" | "gemini";
   tellAtTurnEnd: boolean;
   crashError: RegExp;
   make(script: FakeAgentScript): FakeAgent;

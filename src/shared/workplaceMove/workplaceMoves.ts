@@ -1,10 +1,17 @@
 // 作業場所を移した区切り（記録の workplace_moved）の 1 行と AI への知らせ。区切りの一覧・そのときの作業場所・呼び名は @shared/chat/workplaceBoundaries。
 // コア（AI への知らせ）と画面（区切りの 1 行）とスマホで同じものを使う
+import { providerCan } from "@shared/ai/providers";
 import type { ChatEventDataOf, WorkplaceMoveReason, WorkplaceRef } from "@shared/chat/chatEvent";
+import type { ProviderId } from "@shared/settings/types";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { folderName, workplaceLabel } from "@shared/chat/workplaceBoundaries";
 
 type MoveData = ChatEventDataOf<"workplace_moved">;
+
+/** 作業場所を移したあとの会話（移す前の確かめ・チップの説明）。移しても会話を続けられない AI（workplace_resume がない）は、新しい会話で記録を引き継ぐ */
+export function movedConversationNote(provider: ProviderId): string {
+  return providerCan(provider, "workplace_resume") ? "会話はそのまま続きます" : "新しい会話にして、これまでの会話の記録を引き継ぎます";
+}
 
 /** 理由の頭（会話の区切りの 1 行） */
 const REASON_HEADS: Record<WorkplaceMoveReason, string> = {

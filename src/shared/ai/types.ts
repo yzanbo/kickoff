@@ -20,7 +20,7 @@ export interface ProviderStatus {
   /** CLI の版（分からなければ null・省く）。bundled なら Kickoff に同梱した版（Claude Code。上げるのは Kickoff の開発の側） */
   version?: string | null;
   bundled?: boolean;
-  /** 利用者が入れた CLI に新しい版が出ていれば、その版と上げ方（自分で上げられるものだけ。いまは Codex） */
+  /** 利用者が入れた CLI に新しい版が出ていれば、その版と上げ方（自分で上げられるものだけ。いまは Codex と Gemini の agy） */
   update?: ProviderUpdate | null;
 }
 
@@ -32,14 +32,13 @@ export interface ProviderUpdate {
   latest: string;
   /** 上げるコマンド（ターミナルで流す） */
   command: string;
-  /** 入れ方の名前（Homebrew の cask・npm） */
+  /** 入れ方の名前（Homebrew の cask・npm など） */
   source: string;
 }
 
 /** できないときに押せない理由を出す「できること」と、その名前（理由の文に使う） */
 const CAPABILITY_LABELS = {
   fork: "分岐・巻き戻し",
-  rewind_files: "ファイルを戻す",
   subagent_log: "サブエージェントの会話の記録",
   commands: "/ のコマンド",
   models: "モデルの選択",
@@ -67,15 +66,6 @@ export interface UsageWindow {
   resets_at: string | null;
   /** 使った量の補足（"120 / 300 回"・"$3.20 / $20.00" など。率だけのサービスはなし） */
   detail?: string;
-}
-
-/** ファイルを戻した結果（can_rewind: 戻せる・戻せたか。files_changed: 変わるファイル。insertions / deletions: 行の増減） */
-export interface FileRewindResult {
-  can_rewind: boolean;
-  error?: string;
-  files_changed?: string[];
-  insertions?: number;
-  deletions?: number;
 }
 
 /** ブラウザでのログインの終わり方（SSE の provider_login） */
@@ -110,7 +100,10 @@ export interface EffortDefault {
 
 // ---- HTTP API の本文と応答（コアのルートと画面で同じものを使う） ----
 
-/** AI のブラウザでのログインを始めた答え（POST /api/providers/:id/login。画面は auth_url を既定のブラウザで開き、provider_login の知らせを待つ） */
+/**
+ * AI のブラウザでのログインを始めた答え（POST /api/providers/:id/login。画面は auth_url を外部のブラウザで開き、provider_login の知らせを待つ）。
+ * auth_url が null なら、CLI が自分でブラウザを開く（Gemini の agy。画面は開かずに待つ）
+ */
 export interface ProviderLoginStart {
-  auth_url: string;
+  auth_url: string | null;
 }

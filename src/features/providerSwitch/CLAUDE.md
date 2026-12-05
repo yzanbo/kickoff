@@ -9,14 +9,15 @@
 - `ui/api.ts`（`providerSwitchApi`）・チップ `ProviderSwitchChip`・知らせ `ProviderHandoffNotice`
 
 ## 決まり
-- 準備と確定は chat の `ProviderSwitchPort`、段取りは `withIdleChat`。確定は確認のハッシュが同じときだけ。準備中に作業・会話・送信待ちが変わったら保存せず、作った長文ファイルを片付ける。
+- 渡す会話の記録は chat の `prepareTranscriptHandoff`（覚えた会話があれば、その位置より後の全部。写して始めたチャットは写した元の記録も）。準備と確定は chat の `ProviderSwitchPort`、段取りは `withIdleChat`。確定は確認のハッシュが同じときだけ。準備中に作業・会話・送信待ちが変わったら保存せず、作った長文ファイルを片付ける。
 - 替え直してよいかは `handoffBlocksSwitch` 1 つ（確認・`switchProvider`・`commit` が使う）。
 - 引き継ぎの印を取るのは命令の実行（読むだけの判定で取らない）。動かす直前に `sending` と書き、DB のトランザクションと対にする。
 - 送ったあとの失敗・中断・起動時の `sending` は受信不明にし、利用者が確かめるまで送り直さない（`confirmResendProviderHandoff`）。
-- 替えられる AI は `SWITCHABLE_PROVIDERS`（名前で書かない）。チップは権限モード・送信待ち・作業中の子チャット・巻き戻せなくなることを確かめてから替える。
+- 替えられる AI は `SWITCHABLE_PROVIDERS`（名前で書かない）。チップは権限モード・送信待ち・作業中の子チャット・切り替え前への巻き戻しは記録で引き継ぐことを確かめてから替える。
+- 替える先が作業場所を移しても会話を続けられない AI（`workplace_resume` がない）で、離れている間に作業場所を移していたら、覚えた会話は続けずに捨てる（`freshTarget`。記録は覚えの位置より前から渡す）。
 
 ## 落とし穴
 - chat の表は chat の店の操作（`chats.write`・`events.write`・`patchData`）で書く。会話記録の片付けには `rememberedSessions` で覚えを渡す。
-- 区切り `provider_switched` をまたぐ巻き戻し・分岐・ファイルを戻すはコアで断り、画面でも止める。セッションの消失は確かめ済みの厳密なエラーだけで認める。
+- 区切り `provider_switched` より前への巻き戻し・分岐は chat が記録で引き継ぐ（ファイルは chat の控えから戻すので、区切りより前へも戻せる）。巻き戻したら、消した記録まで引き継いだ覚えを捨てる（`ProviderHandoffPort.rewound`）。セッションの消失は確かめ済みの厳密なエラーだけで認める。
 - 集める前の失敗も `afterTurn` で戻す。知らせは `ChatLive.provider_handoff` が止まっている間だけ理由を読む（見張りで取りに行かない）。
 - テスト: `core/*.test.ts`・`core/routes.test.ts`・`core/prompts.snapshot.test.ts`。

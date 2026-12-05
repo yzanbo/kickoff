@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { boundaryAfter } from "@shared/chat/boundaries";
 import { test } from "vitest";
 import type { WorkplaceRef } from "@shared/chat/chatEvent";
 import { eventSequence } from "@shared/chat/testing";
 import { latestWorkplaceMove, workplaceAt, workplaceBoundaries, workplaceLabel } from "@shared/chat/workplaceBoundaries";
-import { workplaceMoveLine, workplaceMoveNote } from "./workplaceMoves";
+import { movedConversationNote, workplaceMoveLine, workplaceMoveNote } from "./workplaceMoves";
 
 const main: WorkplaceRef = { project_id: 1, worktree_path: null, branch: "main", dir: "/repo" };
 const wtA: WorkplaceRef = { project_id: 1, worktree_path: "/repo-worktrees/feat-a", branch: "feat/a", dir: "/repo-worktrees/feat-a" };
@@ -23,17 +22,10 @@ function twoMoves() {
   return { events: [u1, r1, m1, u2, r2, m2, u3], u1, r1, m1, u2, r2, m2, u3 };
 }
 
-test("区切りより前の記録だけが「移す前」で、区切りそのものと後ろは違う", () => {
-  const { events, u1, r1, m1, u2, m2, u3 } = twoMoves();
-  assert.equal(boundaryAfter(events, u1.id), "workplace_moved");
-  assert.equal(boundaryAfter(events, r1.id), "workplace_moved");
-  // いちばん新しい区切りで決める（A での発言も、B へ移したあとは移す前）
-  assert.equal(boundaryAfter(events, u2.id), "workplace_moved");
-  assert.equal(boundaryAfter(events, m2.id), null);
-  assert.equal(boundaryAfter(events, u3.id), null);
-  assert.equal(boundaryAfter([u1, r1], u1.id), null);
+test("最後の作業場所の移動は、いちばん新しい区切り（移していなければない）", () => {
+  const { events, u1, r1, m2 } = twoMoves();
   assert.equal(latestWorkplaceMove(events)?.id, m2.id);
-  assert.equal(m1.type, "workplace_moved");
+  assert.equal(latestWorkplaceMove([u1, r1]), null);
 });
 
 test("その発言のときの作業場所は、区間ごとにそのときの場所（何度移しても）", () => {
@@ -62,4 +54,10 @@ test("呼び名・区切りの 1 行・AI への知らせ", () => {
   assert.match(note, /本体（\/repo）→ ワークツリー（feat\/a）（\/repo-worktrees\/feat-a）/);
   assert.match(note, /元の場所に残っていて/);
   assert.doesNotMatch(workplaceMoveNote({ from: main, to: wtA, reason: "ai", carried: true }), /残っていて/);
+});
+
+test("移したあとの会話の文: 移しても会話を続けられる AI はそのまま続き、続けられない AI（Gemini）は新しい会話で記録を引き継ぐ", () => {
+  assert.equal(movedConversationNote("claude"), "会話はそのまま続きます");
+  assert.equal(movedConversationNote("codex"), "会話はそのまま続きます");
+  assert.equal(movedConversationNote("gemini"), "新しい会話にして、これまでの会話の記録を引き継ぎます");
 });

@@ -1,0 +1,112 @@
+// ACP の CLI をまるごと包む砂場（sandbox-exec）の決まりを作る純粋関数
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import type { SandboxPlan } from "@/features/ai/core/providers/types";
+import { sbplString, seatbeltArgs, seatbeltPolicy, seatbeltProfile, seatbeltReadable, seatbeltWritable } from "./sandbox";
+
+const plan = (patch: Partial<SandboxPlan> = {}): SandboxPlan => ({
+  writableDirs: ["/w", "/notes", "/private/tmp"],
+  readOnlyDirs: ["/kickoff/uploads"],
+  unsandboxedCommands: ["brew install:*"],
+  proxyPort: null,
+  deniedReadDirs: ["/notes/_ai-hidden"],
+  ...patch,
+});
+const own = ["/Users/u/.gemini", "/Users/u/Library/Caches"];
+
+test("決まり: 書ける場所は Kickoff の一覧・OS の一時フォルダと /dev・CLI の置き場。書かせない場所と見せない場所は後から止める", () => {
+  const policy = seatbeltPolicy(plan({ commandTempDir: "/w/.kickoff-tmp" }), { ownDirs: own, planMode: false });
+  assert.deepEqual(policy, {
+    writable: ["/w", "/notes", "/private/tmp", "/w/.kickoff-tmp", "/private/var/folders", "/dev", ...own],
+    readOnly: ["/kickoff/uploads"],
+    deniedRead: ["/notes/_ai-hidden"],
+    store: null,
+  });
+  assert.equal(
+    seatbeltProfile(policy),
+    [
+      "(version 1)",
+      "(allow default)",
+      "(deny file-write*)",
+      '(allow file-write* (subpath "/w") (subpath "/notes") (subpath "/private/tmp") (subpath "/w/.kickoff-tmp") (subpath "/private/var/folders") (subpath "/dev") (subpath "/Users/u/.gemini") (subpath "/Users/u/Library/Caches"))',
+      '(deny file-write* (subpath "/kickoff/uploads"))',
+      '(deny file-read* file-write* (subpath "/notes/_ai-hidden"))',
+    ].join("\n"),
+  );
+});
+
+test("計画モード: 書けるのは CLI の置き場と一時フォルダだけ（作業場所・ノートフォルダは書かせない）", () => {
+  const policy = seatbeltPolicy(plan(), { ownDirs: own, planMode: true });
+  assert.deepEqual(policy.writable, ["/private/tmp", "/private/var/folders", "/dev", ...own]);
+  assert.equal(seatbeltWritable(policy, "/w/a.ts"), false);
+  assert.equal(seatbeltWritable(policy, "/Users/u/.gemini/antigravity-cli/brain/plan.md"), true);
+  assert.equal(seatbeltWritable(policy, "/notes/_ai-hidden/x.md"), false);
+});
+
+test("書けるか: 書ける場所の中だけ。書かせない場所・見せない場所は中でも書けない", () => {
+  const policy = seatbeltPolicy(plan({ readOnlyDirs: ["/private/tmp/user-project"] }), { ownDirs: own, planMode: false });
+  assert.equal(seatbeltWritable(policy, "/w/src/a.ts"), true);
+  assert.equal(seatbeltWritable(policy, "/w"), true);
+  assert.equal(seatbeltWritable(policy, "/wx/a.ts"), false, "名前の頭が同じだけのフォルダは外");
+  assert.equal(seatbeltWritable(policy, "/Users/u/.zshrc"), false);
+  assert.equal(seatbeltWritable(policy, "/private/tmp/user-project/a.ts"), false);
+  assert.equal(seatbeltWritable(policy, "/private/tmp/other.txt"), true);
+  assert.equal(seatbeltWritable(policy, "/notes/_ai-hidden/secret.md"), false);
+});
+
+// 保存先を書ける一時フォルダの中に置く（開発版の dev:fixture と同じ形。書ける場所の中でも保存先の止めが勝つことを見る）
+const storePlan = (patch: Partial<SandboxPlan> = {}) =>
+  plan({
+    readOnlyDirs: ["/private/tmp/kf/uploads"],
+    store: { dir: "/private/tmp/kf", readable: ["/private/tmp/kf/bin", "/private/tmp/kf/uploads"], writable: ["/private/tmp/kf/trash"] },
+    ...patch,
+  });
+
+test("保存先: 書ける場所を許した後に読みも書きも止め、その後で例外（読むだけ → 読み書き）を戻し、書かせない場所・見せない場所はさらに後で止める（Seatbelt は後の規則が勝つ）", () => {
+  const lines = seatbeltProfile(seatbeltPolicy(storePlan(), { ownDirs: own, planMode: false })).split("\n");
+  const at = (line: string) => {
+    const i = lines.indexOf(line);
+    assert.ok(i >= 0, `${line} がない:\n${lines.join("\n")}`);
+    return i;
+  };
+  const allowWrite = lines.findIndex((l) => l.startsWith("(allow file-write* "));
+  const storeDeny = at('(deny file-read* file-write* (subpath "/private/tmp/kf"))');
+  const readable = at('(allow file-read* (subpath "/private/tmp/kf/bin") (subpath "/private/tmp/kf/uploads"))');
+  const writable = at('(allow file-read* file-write* (subpath "/private/tmp/kf/trash"))');
+  const readOnly = at('(deny file-write* (subpath "/private/tmp/kf/uploads"))');
+  const hidden = at('(deny file-read* file-write* (subpath "/notes/_ai-hidden"))');
+  assert.ok(allowWrite < storeDeny && storeDeny < readable && readable < writable && writable < readOnly && readOnly < hidden, lines.join("\n"));
+});
+
+test("保存先: DB・token・控えの置き場は書ける一時フォルダの中でも読めず書けない。添付・kickoff-trash は読むだけ、ゴミ箱は読み書きできる", () => {
+  const policy = seatbeltPolicy(storePlan(), { ownDirs: own, planMode: false });
+  for (const p of ["/private/tmp/kf/kickoff.db", "/private/tmp/kf/token", "/private/tmp/kf/file-snapshots/a", "/private/tmp/kf"]) {
+    assert.equal(seatbeltReadable(policy, p), false, p);
+    assert.equal(seatbeltWritable(policy, p), false, p);
+  }
+  for (const p of ["/private/tmp/kf/uploads/a.png", "/private/tmp/kf/bin/kickoff-trash"]) {
+    assert.equal(seatbeltReadable(policy, p), true, p);
+    assert.equal(seatbeltWritable(policy, p), false, p);
+  }
+  assert.equal(seatbeltReadable(policy, "/private/tmp/kf/trash/1/a.txt"), true);
+  assert.equal(seatbeltWritable(policy, "/private/tmp/kf/trash/1/a.txt"), true);
+  // 保存先の外の一時フォルダは、これまでどおり読み書きできる
+  assert.equal(seatbeltWritable(policy, "/private/tmp/kfx/a.txt"), true);
+  // 計画モードはゴミ箱も読むだけ
+  const planning = seatbeltPolicy(storePlan(), { ownDirs: own, planMode: true });
+  assert.deepEqual(planning.store, { dir: "/private/tmp/kf", readable: ["/private/tmp/kf/bin", "/private/tmp/kf/uploads", "/private/tmp/kf/trash"], writable: [] });
+  assert.equal(seatbeltReadable(planning, "/private/tmp/kf/trash/1/a.txt"), true);
+  assert.equal(seatbeltWritable(planning, "/private/tmp/kf/trash/1/a.txt"), false);
+  assert.ok(!seatbeltProfile(planning).includes("(allow file-read* file-write*"));
+});
+
+test("決まりの文字列: \\ と \" は \\ を付けて書き、制御文字のパスは決まりを作らずに失敗にする", () => {
+  assert.equal(sbplString('/a "b"\\c'), '"/a \\"b\\"\\\\c"');
+  assert.equal(sbplString("/日本語 のフォルダ"), '"/日本語 のフォルダ"');
+  assert.throws(() => sbplString("/a\nb"), /砂場の決まりに書けない文字/);
+  assert.throws(() => seatbeltProfile({ writable: ["/a\u0000"], readOnly: [], deniedRead: [], store: null }), /砂場の決まりに書けない文字/);
+});
+
+test("起動の引数: sandbox-exec -p <決まり> <CLI の実体> <CLI の引数>", () => {
+  assert.deepEqual(seatbeltArgs("(version 1)", "/opt/agy", ["acp", "--process-per-session"]), ["-p", "(version 1)", "/opt/agy", "acp", "--process-per-session"]);
+});

@@ -42,6 +42,8 @@ export const openKey = {
   childCardsMore: (hostKey: string) => `cm:${hostKey}`,
   /** 長い発言のもっと見る */
   longMessage: (eventId: number) => `um:${eventId}`,
+  /** 記録で引き継いだ会話の記録（記録での引き継ぎ・作業場所を移した区切りの記録 ID） */
+  transcript: (eventId: number) => `tr:${eventId}`,
   /** 親への依頼文の全文 */
   handBackText: (eventId: number) => `hr:${eventId}`,
   /** サブエージェントの報告の全文 */

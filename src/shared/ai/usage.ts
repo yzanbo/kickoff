@@ -15,7 +15,10 @@ export interface ProviderUsage {
   plan: string | null;
   /** ログインしているアカウント（メールアドレス・GitHub のユーザー名。分からなければ null） */
   account: string | null;
-  /** 枠（key: five_hour・seven_day・model:<名前>・primary・premium_interactions・total など） */
+  /**
+   * 枠（key: five_hour・seven_day・model:<名前>・primary・premium_interactions・gemini-weekly など）。並びのまま出す（Claude は 5 時間・週・モデル別の週）。
+   * 枠の数はプランで違う（Gemini は週の枠だけのプランがある）ので、ない枠を足さない
+   */
   windows: UsageWindow[];
   /** 枠のほかの補足（"クレジット残り 150" など） */
   notes: string[];
@@ -45,27 +48,17 @@ export interface PayAsYouGo {
   checked_at: string | null;
 }
 
-/** プランの使用枠（5 時間・週）を 1 分ごとに取り、下の帯に出す AI（Claude） */
-export const PLAN_USAGE_PROVIDER: ProviderId = PROVIDER_IDS.find((id) => providerCan(id, "plan_usage"))!;
+/** プランの使用枠（5 時間・週など）を 1 分ごとに読み、下の帯に出す AI（表の順。Claude・Codex・Gemini） */
+export const PLAN_USAGE_PROVIDERS: readonly ProviderId[] = PROVIDER_IDS.filter((id) => providerCan(id, "plan_usage"));
 
-/** 上限を超えたあとクレジットから引いて続ける AI（Codex。プランの使用枠の AI の超過分とは見せ方が違う） */
-export const paysByCredits = (id: ProviderId): boolean => providerCan(id, "pay_as_you_go") && !providerCan(id, "plan_usage");
+/** 上限を超えたあとクレジットから引いて続ける AI（Codex。残りが減ったかで見る） */
+export const paysByCredits = (id: ProviderId): boolean => providerCan(id, "credits");
+
+/** 上限を超えたあとプランの追加の使用枠（超過分）で続ける AI（Claude。いま超過分で動いているかを実行中の知らせで見る） */
+export const paysOverage = (id: ProviderId): boolean => providerCan(id, "pay_as_you_go") && !paysByCredits(id);
 
 /** 取得に失敗した理由（最新の取得の失敗か、取れなかったときの理由。なければ undefined） */
 export const usageErrorOf = (usage: ProviderUsage): string | undefined => usage.error ?? (usage.status === "error" ? usage.message : undefined);
-
-/** その枠（なければ、まだ始まっていない枠） */
-const windowOf = (usage: ProviderUsage, key: string, label: string): UsageWindow =>
-  usage.windows.find((w) => w.key === key) ?? { key, label, utilization: null, resets_at: null };
-
-/** プランの使用枠の並び（5 時間・週はいつも出し、モデル別の週（Fable など）はあるだけ。下の帯・AI の get_usage で同じ） */
-export function planWindows(usage: ProviderUsage): { fiveHour: UsageWindow; sevenDay: UsageWindow; modelWeekly: UsageWindow[] } {
-  return {
-    fiveHour: windowOf(usage, "five_hour", "5時間"),
-    sevenDay: windowOf(usage, "seven_day", "週"),
-    modelWeekly: usage.windows.filter((w) => w.key.startsWith("model:")),
-  };
-}
 
 /** 上限に達した枠があるか（使用率の一覧から。枠が 1 つもなければ分からない = null） */
 export function limitReachedOf(percents: readonly (number | null)[]): boolean | null {

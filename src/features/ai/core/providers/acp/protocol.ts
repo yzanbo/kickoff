@@ -22,6 +22,8 @@ export interface AgentCapabilities {
     delete?: object | null;
     resume?: object | null;
     close?: object | null;
+    /** 会話を写す session/fork（答えは SessionResponse） */
+    fork?: object | null;
     additionalDirectories?: object | null;
     systemPrompt?: { mode?: object | null } | null;
   };
@@ -55,21 +57,35 @@ export interface SessionConfigOption {
   category?: string | null;
   type: string;
   currentValue?: unknown;
-  options?: ({ value: string; name: string } | { group: string; name: string; options: { value: string; name: string }[] })[];
+  options?: ({ value: string; name: string; description?: string | null } | { group: string; name: string; options: { value: string; name: string; description?: string | null }[] })[];
 }
 
-/** session/new・session/load・session/resume の答え */
+/** / のコマンド（available_commands_update の availableCommands。input.hint は引数のヒント） */
+export interface AvailableCommand {
+  name: string;
+  description?: string | null;
+  input?: { hint?: string | null } | null;
+}
+
+/** session/new・session/load・session/resume・session/fork の答え */
 export interface SessionResponse {
   sessionId?: string;
   modes?: { currentModeId: string; availableModes: SessionMode[] } | null;
   configOptions?: SessionConfigOption[] | null;
+  /** エージェント独自の拡張（agy はプランの名前をここで答える） */
+  _meta?: Record<string, unknown> | null;
 }
+
+/** ログインが要るときの失敗のコード（ACP の決まりの auth_required。ログインしていないエージェントが session/new などを断る） */
+export const ACP_AUTH_REQUIRED = -32000;
 
 export interface SessionRequestBase {
   cwd: string;
   mcpServers: McpServerHttp[];
   additionalDirectories?: string[];
   systemPrompt?: { mode: "append"; content: ContentBlock[] } | null;
+  /** エージェント独自の拡張（ACP はどの頼みにも _meta を許す。agy はシステムプロンプトに足す文をここで受ける） */
+  _meta?: Record<string, unknown>;
 }
 
 export type StopReason = "end_turn" | "max_tokens" | "max_turn_requests" | "refusal" | "cancelled" | string;
@@ -104,6 +120,7 @@ type SessionUpdate =
   | { sessionUpdate: "usage_update"; used: number; size: number; cost?: { amount: number; currency: string } | null }
   | { sessionUpdate: "compaction_update"; compactionId: string; status: string; error?: string | null }
   | { sessionUpdate: "current_mode_update"; currentModeId: string }
+  | { sessionUpdate: "available_commands_update"; availableCommands: AvailableCommand[] }
   | { sessionUpdate: "notice"; severity: string; title: string; description?: string | null }
   | { sessionUpdate: string; [key: string]: unknown };
 

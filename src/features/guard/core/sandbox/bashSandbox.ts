@@ -1,12 +1,16 @@
 // AI の Bash の砂場（プロバイダー非依存）: Bash のコマンドが書ける場所を、作業場所・ノートのフォルダ・決まりの例外だけにし、AI に見せないノートは読ませない。
+// Kickoff の保存先は、AI に要る場所（添付・ゴミ箱・kickoff-trash など）のほかは読みも書きも止める（storeGuardOf）。
 // 止めるのは OS（Claude Code は macOS の Seatbelt）で、ここは「どこに書けるか・どのコマンドを砂場の外で流すか」の一覧を作るだけ（各 CLI の設定に直すのはプロバイダー）
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DB_FILE } from "@/foundation/core/db/db";
+import { TOKEN_FILE } from "@/foundation/core/http/auth";
 import { git } from "@/foundation/core/workplace/git";
 import type { AgentSandboxRules } from "@/features/guard/core/platformRules";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
-import type { SandboxPlan } from "@/features/ai/core/index";
+import type { SandboxPlan, StoreGuard } from "@/features/ai/core/index";
+import { FILE_SNAPSHOTS_FOLDER } from "@/features/chat/core/index";
 
 /** 実行のたびに使うもの（startCore が作る） */
 export interface BashSandboxDeps {
@@ -16,6 +20,10 @@ export interface BashSandboxDeps {
   proxyPort: number | null;
   /** Kickoff のゴミ箱の置き場（kickoff-trash が書く。置けなかったら null） */
   trashDir: string | null;
+  /** Kickoff の保存先（AI に読ませも書かせもしない。省くか null = 止めない） */
+  storeDir?: string | null;
+  /** kickoff-trash の置き場（保存先の bin/。コマンドとして読ませる。置けなかったら省くか null） */
+  commandDir?: string | null;
 }
 
 /** OS によらないキャッシュ（ホームフォルダからの場所。npm・pnpm・yarn・bun と XDG のキャッシュ） */
@@ -85,7 +93,7 @@ function realDirs(dirs: (string | null)[]): string[] {
  * （Claude Code の設定のフックは砂場の外で動くので、Bash で書ければ砂場を抜けられる。Edit で書くなら書き込み先の守りが承認カードで聞く）。
  * deniedDirs（共通のチャットから見た利用者のプロジェクト）は、一時フォルダなど書ける場所の中にあっても書かせない側に入れる。ただし書ける場所を中に持つものは入れない
  * （砂場の規則は「書ける → 書かせない」の順で後に書いたほうが勝ち、書かせない場所の中を書ける場所に戻せないため。入れると作業フォルダ・共通のノートまで書けなくなる）。
- * deniedDirs が一時フォルダの中にあれば commandTempDir も付ける（書かせない側を持てない Codex の砂場は、一時フォルダごと書ける場所から外す）。
+ * deniedDirs が一時フォルダの中にあれば commandTempDir も付ける（Codex の砂場は、一時フォルダごと書ける場所から外す）。
  * hiddenDirs（AI に見せないノート）は読ませない側（deniedReadDirs）に入れる（上のフォルダを再帰で読むコマンド・名前を組み立てたコマンドも OS が止める）
  */
 export async function bashSandboxFor(
@@ -98,15 +106,58 @@ export async function bashSandboxFor(
   const subagentWorktrees = commonDir && path.basename(commonDir) === ".git" ? path.join(path.dirname(commonDir), ".claude", "worktrees") : null;
   const writable = realDirs([workdir, ...writableDirs, commonDir, subagentWorktrees, deps.trashDir, ...[...HOME_CACHE_DIRS, ...HOME_STATE_DIRS].map((d) => path.join(home, d)), ...platformDirs]);
   const denied = realDirs(deniedDirs).filter((dir) => !writable.some((w) => isInside(dir, w)));
+  // denied はもう実体のパスなので、解き直さずに重なりだけ除く（共通のチャットでは readOnlyDirs は deniedDirs にも入っている）
+  const readOnly = [...new Set([...realDirs(readOnlyDirs), ...denied])];
+  const hidden = realDirs(hiddenDirs);
+  const guard = storeGuardOf(deps.storeDir ?? null, { writable, readOnly, commandDir: deps.commandDir ?? null, hidden });
+  // 書ける場所が保存先を含み、中に書ける例外があるときだけ書かせない項目を数える（ほかのときは保存先を丸ごと書かせない側に入れられるか、もともと書けない）
+  const store = guard && guard.writable.length > 0 && writable.some((w) => isInside(w, guard.dir)) ? { ...guard, unwritable: await unwritableStoreEntries(guard) } : guard;
   return {
     writableDirs: writable,
-    // denied はもう実体のパスなので、解き直さずに重なりだけ除く（共通のチャットでは readOnlyDirs は deniedDirs にも入っている）
-    readOnlyDirs: [...new Set([...realDirs(readOnlyDirs), ...denied])],
+    readOnlyDirs: readOnly,
     unsandboxedCommands: [...new Set([...deps.rules.unsandboxedCommands, ...electronCommands])],
     proxyPort: deps.proxyPort,
     commandTempDir: await commandTempDirFor(workdir, denied, deps.rules.tempDirs),
-    deniedReadDirs: realDirs(hiddenDirs),
+    deniedReadDirs: hidden,
+    store,
   };
+}
+
+/**
+ * Kickoff の保存先の読み書きを止める決まり（3 つの AI の砂場が同じものを使う。保存先がなければ null）。dirs はどれも実体のパス。
+ * 例外は、保存先の中にある書ける場所（ゴミ箱・共通のチャットの作業フォルダなど）と読むだけの場所（添付・引き継ぎの全文の記録）、kickoff-trash の置き場だけ。
+ * DB・token・ファイルの控えの置き場は例外にしない。見せないノートを中に持つ場所は例外にしない（Claude Code の allowRead は denyRead より強く、
+ * 例外の中の見せないノートまで読めてしまうため）
+ */
+export function storeGuardOf(storeDir: string | null, dirs: { writable: string[]; readOnly: string[]; commandDir: string | null; hidden: string[] }): StoreGuard | null {
+  if (storeDir === null) return null;
+  const dir = realPathLoose(storeDir);
+  const exception = (d: string) => d !== dir && isInside(dir, d) && !dirs.hidden.some((h) => isInside(d, h));
+  const writable = [...new Set(dirs.writable.filter(exception))];
+  const readable = [...(dirs.commandDir ? [realPathLoose(dirs.commandDir)] : []), ...dirs.readOnly].filter((d) => exception(d) && !writable.includes(d));
+  return { dir, readable: [...new Set(readable)], writable };
+}
+
+/** 保存先の中の決まりの名前（Kickoff が起動時・初めて使うときに作る。まだなくても書かせない。DB と WAL のファイル・token・ファイルの控えの置き場） */
+const STORE_FIXED_ENTRIES = [DB_FILE, `${DB_FILE}-wal`, `${DB_FILE}-shm`, TOKEN_FILE, FILE_SNAPSHOTS_FOLDER];
+
+/**
+ * 保存先の中の書かせない項目（StoreGuard.unwritable）。保存先の直下（readdir と決まりの名前）のうち、書ける例外でもその祖先でもないもの。
+ * 例外の祖先は中へたどって同じことをする（読めないフォルダは空とみなす）。読むだけの例外（添付・kickoff-trash の置き場）も書かせない側に入る
+ */
+export async function unwritableStoreEntries(store: StoreGuard, fixed: readonly string[] = STORE_FIXED_ENTRIES): Promise<string[]> {
+  const out: string[] = [];
+  const walk = async (dir: string, names: readonly string[]): Promise<void> => {
+    const found = await fs.readdir(dir).catch(() => []);
+    for (const name of [...new Set([...found, ...names])].sort()) {
+      const entry = path.join(dir, name);
+      if (store.writable.some((w) => isInside(w, entry))) continue;
+      if (store.writable.some((w) => isInside(entry, w))) await walk(entry, []);
+      else out.push(entry);
+    }
+  };
+  await walk(store.dir, fixed);
+  return out;
 }
 
 /** コマンドの一時ファイルの置き場（作業場所からの名前。一時フォルダを書ける場所から外す砂場のため） */
@@ -124,16 +175,26 @@ async function commandTempDirFor(workdir: string, denied: string[], tempDirs: st
   return dir;
 }
 
-/** システムプロンプトの砂場の行（書けない場所・外で流すコマンドを初めから伝え、止められてから試し直す手間を省く。editScopeEnabled: 書き込み先の守りがあるか） */
-export function sandboxPromptLines(unsandboxed: string[], editScopeEnabled: boolean): string[] {
+/**
+ * システムプロンプトの砂場の行（書けない場所・外で流すコマンドを初めから伝え、止められてから試し直す手間を省く。editScopeEnabled: 書き込み先の守りがあるか。
+ * wrapped: CLI ごと砂場で包む AI（providerCan の wrapped_sandbox）。ファイルのツールも砂場の中で動き、外への書き込みは承認せずに断る（acp/permissions.ts の
+ * SANDBOX_WRITE_DECLINED と同じ前提）ので、Edit / Write を勧めずに利用者に頼ませる。外で流す決まりのコマンドも砂場の中で動き、通信は絞らない
+ */
+export function sandboxPromptLines(unsandboxed: string[], editScopeEnabled: boolean, wrapped: boolean): string[] {
   // 外で流すコマンドは、npm・npx・brew の形だけを見せる（pnpm・yarn などの言い換えまで並べない）
   const shown = [...new Set(unsandboxed.filter((c) => /^(npm|npx|brew) /.test(c)).map((c) => c.replace(/:\*$/, "")))];
+  const commands = shown.map((c) => `\`${c}\``).join("・");
+  if (wrapped)
+    return [
+      `- このチャットの AI は、コマンドもファイルのツールも Kickoff の砂場の中で動きます。書けるのは作業フォルダ・ノートフォルダ・一時フォルダ・キャッシュ・パッケージの置き場だけで、ほかの場所にはコマンドでも（Operation not permitted になります）ファイルのツールでも書けません（承認しても書けません）。書けない場所のファイルを変える必要があるときは、自分で書かずに、変えたい中身と理由を利用者に示して頼んでください。同じリポジトリのほかの作業場所（本体・ほかのワークツリー）も変えられないので、要るときは自分でチャットを作らずに、利用者に「そのワークツリーのチャットで行うか、そこで子チャットを作るか」を提案してください。利用者の設定を変えるコマンド（git config --global・gh auth login など）は流さずに、利用者に示して自分のターミナルで流してもらってください。`,
+      ...(shown.length > 0 ? [`- 次のコマンドも砂場の中で動きます: ${commands}。砂場の中で動かないときは、利用者に示して自分のターミナルで流してもらってください。`] : []),
+    ];
   return [
     `- Bash のコマンドは砂場の中で動き、作業フォルダ・ノートフォルダ・一時フォルダ・キャッシュ・パッケージの置き場の外には書けません（Operation not permitted になります）。${editScopeEnabled ? "作業フォルダの外のファイルを変えるときは Edit / Write を使ってください（Kickoff が利用者に確かめます）。同じリポジトリのほかの作業場所（本体・ほかのワークツリー）は変えられないので、要るときは自分でチャットを作らずに、利用者に「そのワークツリーのチャットで行うか、そこで子チャットを作るか」を提案してください。" : "ファイル編集ツールの編集先を確認する Kickoff の制限はオフです。"}利用者の設定を変えるコマンド（git config --global・claude mcp add・gh auth login など）は流さずに、利用者に示して自分のターミナルで流してもらってください。`,
     `- 砂場の外への通信は、HTTP の中継を通るもの（curl・npm・git の https・gh など）だけが通ります。ssh などの直接の通信は通りません（git は https で）。`,
     ...(shown.length > 0
       ? [
-          `- 次のコマンドは、砂場の中では動かないので砂場の外で流れます: ${shown.map((c) => `\`${c}\``).join("・")}。前に VAR=値、後ろにパイプ・リダイレクト・&& などを付けると砂場の中に戻って失敗するので、それだけを単独で流してください（裏で動かすときは Bash の run_in_background を使い、出力はその知らせで読んでください）。`,
+          `- 次のコマンドは、砂場の中では動かないので砂場の外で流れます: ${commands}。前に VAR=値、後ろにパイプ・リダイレクト・&& などを付けると砂場の中に戻って失敗するので、それだけを単独で流してください（裏で動かすときは Bash の run_in_background を使い、出力はその知らせで読んでください）。`,
         ]
       : []),
   ];

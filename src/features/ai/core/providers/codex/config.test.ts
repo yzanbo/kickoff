@@ -3,7 +3,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { turnParams } from "@/features/ai/core/providers/testing/contract";
-import { appServerLaunch, codexEffort, codexSandboxPolicy, mcpServerOverrides, threadOverrides, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
+import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions, mcpServerOverrides, permissionsActive, threadOverrides, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
 import { changeAsTool, diffEdits } from "./items";
 import { askModelOf, creditsNoteOf, toModelOptions } from "./catalog";
 import { turnResult } from "./turn";
@@ -30,52 +30,141 @@ test("AI の操作ツール: mcp_servers.<名前> に URL・鍵の見出し・�
   assert.equal((mcpServerOverrides(tools, "auto")["mcp_servers.kickoff_chat"] as { default_tools_approval_mode: string }).default_tools_approval_mode, "approve");
 });
 
-test("砂場と上書き: 計画は読むだけ、ほかは書けるフォルダ。承認は on-request で守りは PreToolUse のフック、システムプロンプトは developer_instructions", () => {
+/** Kickoff の権限プロファイル（config の上書きの permissions.kickoff） */
+const profileOf = (config: Record<string, unknown> | null | undefined) => config?.["permissions.kickoff"] as { extends: string; network: { enabled: boolean }; filesystem: Record<string, string> };
+/** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write と同じ） */
+const protectedOf = (root: string) => Object.fromEntries([".git", ".agents", ".codex", ".aws"].map((d) => [`${root}/${d}`, "read"]));
+
+test("砂場と上書き: 権限プロファイル kickoff を選び、承認は on-request で守りは PreToolUse のフック、システムプロンプトは developer_instructions", () => {
   const sandbox = { writableDirs: ["/note"], readOnlyDirs: ["/ref"], unsandboxedCommands: [], proxyPort: null };
-  assert.deepEqual(codexSandboxPolicy(params({ permissionMode: "plan" })), { type: "readOnly", networkAccess: true });
-  assert.deepEqual(codexSandboxPolicy(params({ sandbox: sandbox })), { type: "workspaceWrite", writableRoots: ["/note"], networkAccess: true, excludeTmpdirEnvVar: false, excludeSlashTmp: false });
   const over = threadOverrides(params({ sandbox: sandbox, model: "gpt-x" }));
   assert.equal(over.approvalPolicy, "on-request");
+  // 古い指定（sandbox・sandbox_workspace_write）は渡さない（権限プロファイルと一緒には使えない）
+  assert.equal(over.permissions, "kickoff");
+  assert.equal((over as Record<string, unknown>).sandbox, undefined);
+  assert.equal(over.config?.default_permissions, "kickoff");
+  assert.ok(!Object.keys(over.config ?? {}).some((key) => key.startsWith("sandbox_workspace_write")));
+  assert.deepEqual(profileOf(over.config), { extends: ":workspace", network: { enabled: true }, filesystem: { ...protectedOf("/w"), ...protectedOf("/note"), "/note": "write", "/ref": "read" } });
   // 守りのフック（Bash と apply_patch）と、フックの URL・鍵を AI のコマンドから外す
   assert.equal(over.config?.["features.hooks"], true);
   assert.equal((over.config?.["hooks.PreToolUse"] as { matcher: string }[])[0].matcher, "^(Bash|apply_patch)$");
   assert.deepEqual(over.config?.["shell_environment_policy.exclude"], ["KICKOFF_CODEX_HOOK_URL", "KICKOFF_CODEX_HOOK_TOKEN"]);
   // 作業フォルダの信頼をこちらから伝える（Codex が利用者の config.toml に書き足さないように。パスの「.」で区切らない入れ子）
   assert.deepEqual(threadOverrides(params({ cwd: "/w/my.app" })).config?.projects, { "/w/my.app": { trust_level: "trusted" } });
-  assert.equal(over.sandbox, "workspace-write");
   assert.equal(over.developerInstructions, "文脈");
-  assert.deepEqual(over.config?.["sandbox_workspace_write.writable_roots"], ["/note"]);
   assert.equal(over.config?.["shell_environment_policy.ignore_default_excludes"], undefined);
   assert.equal(threadOverrides(params({ auth: { mode: "api_key", apiKey: "k" } })).config?.["shell_environment_policy.ignore_default_excludes"], false);
+});
+
+test("ファイルの扱い: 書けるフォルダの .git などは read・書けるフォルダは write・その中の書かせないフォルダは read・AI に見せないノートは deny（後のものが勝つ）", () => {
+  const sandbox = {
+    // 共有の .git（/w/.git）は書けるフォルダに入っているので、作業場所の .git も書ける（いまと同じ）
+    writableDirs: ["/w", "/w/.git", "/notes"],
+    readOnlyDirs: ["/notes/uploads"],
+    unsandboxedCommands: [],
+    proxyPort: null,
+    // 書けるフォルダの中にあっても読ませない
+    deniedReadDirs: ["/notes/secret", "/kickoff/_ai-hidden"],
+  };
+  const files = codexFilesystem(params({ sandbox }));
+  assert.equal(files["/w/.git"], "write");
+  assert.equal(files["/w/.codex"], "read");
+  assert.equal(files["/notes/.agents"], "read");
+  assert.equal(files["/notes"], "write");
+  assert.equal(files["/notes/uploads"], "read");
+  assert.equal(files["/notes/secret"], "deny");
+  assert.equal(files["/kickoff/_ai-hidden"], "deny");
+  // 計画モードは書く場所を足さず、読ませない場所だけ（:read-only をもとに）
+  const plan = codexPermissions(params({ sandbox, permissionMode: "plan" }));
+  assert.equal(plan.profile, "kickoff");
+  assert.deepEqual(plan.config["permissions.kickoff"], { extends: ":read-only", network: { enabled: true }, filesystem: { "/notes/secret": "deny", "/kickoff/_ai-hidden": "deny" } });
+  // 砂場の一覧がなければ（砂場を起こせない OS）作業場所だけ
+  assert.deepEqual(codexFilesystem(params()), protectedOf("/w"));
+});
+
+test("保存先: 丸ごと deny にし、中の例外は深い指定で戻す（Codex はより深い指定が勝つ）。書ける一時フォルダの中にあっても止まり、計画モードは例外も読むだけ", () => {
+  const store = { dir: "/private/tmp/kf", readable: ["/private/tmp/kf/bin", "/private/tmp/kf/uploads"], writable: ["/private/tmp/kf/trash"] };
+  const sandbox = {
+    writableDirs: ["/note", "/private/tmp", "/private/tmp/kf/trash"],
+    readOnlyDirs: ["/private/tmp/kf/uploads"],
+    unsandboxedCommands: [],
+    proxyPort: null,
+    deniedReadDirs: ["/private/tmp/kf/_ai-hidden"],
+    store,
+  };
+  const files = codexFilesystem(params({ sandbox }));
+  assert.equal(files["/private/tmp"], "write");
+  assert.equal(files["/private/tmp/kf"], "deny");
+  assert.equal(files["/private/tmp/kf/bin"], "read");
+  assert.equal(files["/private/tmp/kf/uploads"], "read");
+  assert.equal(files["/private/tmp/kf/trash"], "write");
+  assert.equal(files["/private/tmp/kf/_ai-hidden"], "deny");
+  // 例外はどれも保存先より深い場所なので、保存先の deny に勝つ
+  for (const dir of [...store.readable, ...store.writable]) assert.ok(dir.startsWith(`${store.dir}/`), dir);
+  const plan = profileOf(codexPermissions(params({ sandbox, permissionMode: "plan" })).config).filesystem;
+  assert.deepEqual(plan, {
+    "/private/tmp/kf": "deny",
+    "/private/tmp/kf/bin": "read",
+    "/private/tmp/kf/uploads": "read",
+    "/private/tmp/kf/trash": "read",
+    "/private/tmp/kf/_ai-hidden": "deny",
+  });
+});
+
+test("場所に「.」があっても割れないよう、プロファイルを表ごと 1 つのキーで渡す", () => {
+  const hidden = "/Users/u/Library/Application Support/Kickoff/_ai-hidden";
+  const sandbox = { writableDirs: ["/Users/u/my.app/notes"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: [hidden, "/Users/u/.config/secret.d"] };
+  const config = threadOverrides(params({ sandbox })).config ?? {};
+  // config のキーは点区切りで読まれるので、場所はキーに入れず値の表の中に置く
+  assert.ok(!Object.keys(config).some((key) => key.includes("my.app") || key.includes("secret.d")));
+  const files = profileOf(config).filesystem;
+  assert.equal(files["/Users/u/my.app/notes"], "write");
+  assert.equal(files["/Users/u/.config/secret.d"], "deny");
+  assert.equal(files[hidden], "deny");
 });
 
 test("共通のチャットで一時フォルダに置いた利用者のプロジェクトがあれば、一時フォルダを書ける場所から外し、コマンドの一時ファイルを作業場所の置き場に向ける", () => {
   // 砂場の一覧には一時フォルダの実体（/private/tmp・$TMPDIR）も書けるフォルダとして入っている。書かせないフォルダを中に持つ /private/tmp は渡さない
   const sandbox = { writableDirs: ["/note", "/private/tmp", "/private/var/folders/x/T"], readOnlyDirs: ["/private/tmp/alpha"], unsandboxedCommands: [], proxyPort: null, commandTempDir: "/w/.kickoff-tmp" };
-  assert.deepEqual(codexSandboxPolicy(params({ sandbox })), { type: "workspaceWrite", writableRoots: ["/note", "/private/var/folders/x/T"], networkAccess: true, excludeTmpdirEnvVar: true, excludeSlashTmp: true });
-  const config = threadOverrides(params({ sandbox, env: { GH_TOKEN: "g" } })).config;
-  assert.deepEqual(config?.["sandbox_workspace_write.writable_roots"], ["/note", "/private/var/folders/x/T"]);
-  assert.equal(config?.["sandbox_workspace_write.exclude_slash_tmp"], true);
-  assert.equal(config?.["sandbox_workspace_write.exclude_tmpdir_env_var"], true);
-  assert.deepEqual(config?.["shell_environment_policy.set"], { GH_TOKEN: "g", TMPDIR: "/w/.kickoff-tmp", TMPPREFIX: "/w/.kickoff-tmp/zsh" });
+  const over = threadOverrides(params({ sandbox, env: { GH_TOKEN: "g" } }));
+  const files = profileOf(over.config).filesystem;
+  assert.equal(files["/private/tmp"], undefined);
+  assert.equal(files["/private/var/folders/x/T"], "write");
+  assert.equal(files["/private/tmp/alpha"], "read");
+  // /tmp と $TMPDIR は読むだけ（古い指定の exclude_slash_tmp・exclude_tmpdir_env_var と同じ）
+  assert.equal(files[":slash_tmp"], "read");
+  assert.equal(files[":tmpdir"], "read");
+  assert.deepEqual(over.config?.["shell_environment_policy.set"], { GH_TOKEN: "g", TMPDIR: "/w/.kickoff-tmp", TMPPREFIX: "/w/.kickoff-tmp/zsh" });
   // 置き場がなければ（プロジェクトのチャット・ふつうの置き場所）これまでどおり一時フォルダを書ける
-  const plain = threadOverrides(params({ sandbox: { ...sandbox, commandTempDir: null } })).config;
-  assert.equal(plain?.["sandbox_workspace_write.exclude_slash_tmp"], undefined);
-  assert.deepEqual(plain?.["sandbox_workspace_write.writable_roots"], ["/note", "/private/tmp", "/private/var/folders/x/T"]);
-  assert.equal(plain?.["shell_environment_policy.set"], undefined);
+  const plain = threadOverrides(params({ sandbox: { ...sandbox, commandTempDir: null } }));
+  const plainFiles = profileOf(plain.config).filesystem;
+  assert.equal(plainFiles[":slash_tmp"], undefined);
+  assert.equal(plainFiles["/private/tmp"], "write");
+  assert.equal(plain.config?.["shell_environment_policy.set"], undefined);
   // 計画モード・砂場オフは変えない
-  assert.deepEqual(codexSandboxPolicy(params({ sandbox, permissionMode: "plan" })), { type: "readOnly", networkAccess: true });
-  assert.deepEqual(codexSandboxPolicy(params({ sandbox, sandboxOff: true })), { type: "dangerFullAccess" });
+  assert.equal(profileOf(threadOverrides(params({ sandbox, permissionMode: "plan" })).config).extends, ":read-only");
+  assert.equal(threadOverrides(params({ sandbox, sandboxOff: true })).permissions, ":danger-full-access");
 });
 
-test("利用者が選んだ砂場オフは thread と turn の両方に渡す。計画モードは読むだけを維持する", () => {
-  const off = params({ sandboxOff: true, permissionMode: "auto" });
-  assert.equal(threadOverrides(off).sandbox, "danger-full-access");
-  assert.deepEqual(codexSandboxPolicy(off), { type: "dangerFullAccess" });
-  const plan = params({ sandboxOff: true, permissionMode: "plan" });
-  assert.equal(threadOverrides(plan).sandbox, "read-only");
-  assert.deepEqual(codexSandboxPolicy(plan), { type: "readOnly", networkAccess: true });
-  assert.equal(threadOverrides(params()).sandbox, "workspace-write");
+test("利用者が選んだ砂場オフは組み込みの :danger-full-access。計画モードは読むだけを維持する", () => {
+  const off = threadOverrides(params({ sandboxOff: true, permissionMode: "auto", sandbox: { writableDirs: [], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/secret"] } }));
+  assert.equal(off.permissions, ":danger-full-access");
+  assert.equal(off.config?.default_permissions, ":danger-full-access");
+  assert.equal(off.config?.["permissions.kickoff"], undefined);
+  const plan = threadOverrides(params({ sandboxOff: true, permissionMode: "plan" }));
+  assert.equal(plan.permissions, "kickoff");
+  assert.equal(profileOf(plan.config).extends, ":read-only");
+  assert.equal(threadOverrides(params()).permissions, "kickoff");
+});
+
+test("権限プロファイルが効いたかの確かめ: Kickoff の砂場を頼んだときだけ、応答の activePermissionProfile が kickoff かを見る", () => {
+  assert.equal(permissionsActive("kickoff", { activePermissionProfile: { id: "kickoff", extends: ":workspace" } }), true);
+  // 利用者・管理者の設定が勝った・応答に欄がない古い codex は効いていない扱い
+  assert.equal(permissionsActive("kickoff", { activePermissionProfile: { id: ":workspace", extends: null } }), false);
+  assert.equal(permissionsActive("kickoff", { activePermissionProfile: null }), false);
+  assert.equal(permissionsActive("kickoff", {}), false);
+  // 砂場なしは守りを弱める向きではないので見ない
+  assert.equal(permissionsActive(":danger-full-access", { activePermissionProfile: null }), true);
 });
 
 test("指示: 添える文脈を先に、別の塊で", () => {
