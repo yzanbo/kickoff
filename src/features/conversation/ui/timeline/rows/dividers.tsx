@@ -27,7 +27,9 @@ export function WorkplaceMovedDivider({ event }: { event: ChatEventOf<"workplace
   return (
     <div id={`ev-${event.id}`}>
       {divider}
-      {event.data.handoff_context !== undefined && <TranscriptHandoffChip chatId={event.chat_id} eventId={event.id} context={event.data.handoff_context} />}
+      {event.data.handoff_context !== undefined && (
+        <TranscriptHandoffChip chatId={event.chat_id} eventId={event.id} context={event.data.handoff_context} reason="workplace" />
+      )}
     </div>
   );
 }
