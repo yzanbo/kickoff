@@ -5,6 +5,7 @@ import { PERMISSION_LABELS } from "@shared/settings/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { useChatDefaults } from "@/features/ai/ui";
+import type { Chat } from "@shared/chat/types";
 import { useKnownChat, useTimelineBusy } from "@/features/chat/ui";
 import { useRewindActions } from "@/features/conversation/ui/rewindContext";
 import { modeAfterPlan } from "./planReady";
@@ -15,15 +16,20 @@ import { planReady } from "./selectors";
  * 計画の文書を既定のアプリで開く・この計画で進める（モードをチャットの既定に戻して「進めてください」を送る）。チャットの画面の外では出さない
  */
 export function PlanReadyActions({ chatId, resultId }: { chatId: number; resultId: number }) {
-  const actions = useRewindActions();
   const chat = useKnownChat(chatId);
   const busy = useTimelineBusy();
   const ready = planReady.useFor(chatId);
-  const defaults = useChatDefaults(chat?.project_id, chat?.provider ?? "claude");
-  if (!actions || !chat || busy || ready?.resultId !== resultId) return null;
+  if (!chat || busy || ready?.resultId !== resultId) return null;
   if (chat.permission_mode !== "plan" || providerCan(chat.provider, "plan_approval")) return null;
+  return <PlanReadyButtons chat={chat} planFile={ready.planFile} />;
+}
+
+/** 計画で進められる作業の終わりの行にだけ描くボタン（チャットの既定は、作業の終わりの行ごとに読まないようにここで読む） */
+function PlanReadyButtons({ chat, planFile }: { chat: Chat; planFile: string | null }) {
+  const actions = useRewindActions();
+  const defaults = useChatDefaults(chat.project_id, chat.provider);
+  if (!actions) return null;
   const mode = modeAfterPlan(defaults?.permission_mode ?? "default");
-  const planFile = ready.planFile;
   return (
     <div className="turn-retry" role="group" aria-label="計画で進める">
       {planFile && canOpenExternal() && (

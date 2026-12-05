@@ -32,11 +32,10 @@ function ProviderAuthRow({ status: p }: { status: ProviderStatus }) {
   const save = useAction<"save">();
   const [key, setKey] = useState("");
   const mode: ProviderAuthMode = p.auth_mode ?? "subscription";
-  // 設定は AI ごとの一覧を丸ごと送る（ほかの AI の選択を消さない）
-  const writeMode = (next: ProviderAuthMode) => saveSettings({ provider_auth: { ...(settings?.provider_auth ?? {}), [p.id]: next } });
   const setMode = (next: ProviderAuthMode) =>
     save.run("save", async () => {
-      await writeMode(next);
+      // 設定は AI ごとの一覧を丸ごと送る（ほかの AI の選択を消さない）
+      await saveSettings({ provider_auth: { ...(settings?.provider_auth ?? {}), [p.id]: next } });
       await providersStore.reload();
     }, { done: "保存しました" });
   const storeKey = (value: string | null) =>

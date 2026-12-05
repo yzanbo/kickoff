@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { CODEX_CREDIT_STATE_HINTS, CODEX_CREDIT_STATE_LABELS, codexCreditStateOf, extraUsageSpendText, OVERAGE_STATE_HINTS, OVERAGE_STATE_LABELS, overageStateOf } from "@shared/ai/overage";
-import { PROVIDERS } from "@shared/ai/providers";
+import { providerShortName } from "@shared/ai/providers";
 import type { UsageWindow } from "@shared/ai/types";
 import { PLAN_USAGE_PROVIDERS, paysByCredits, paysOverage, usageErrorOf, type ProviderUsage } from "@shared/ai/usage";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
@@ -16,7 +16,6 @@ function windowText(w: UsageWindow): string {
 }
 
 /** プランの名前に出す AI の短い名前（「Claude」） */
-const planName = (id: ProviderId) => PROVIDERS[id].short ?? PROVIDER_LABELS[id];
 
 /** 上限を超えたあとの支払いの様子（意図せず課金していないか。Claude は超過分とこの請求期間の額、Codex はクレジット） */
 function spendLines(u: ProviderUsage): string[] {
@@ -32,7 +31,7 @@ function spendLines(u: ProviderUsage): string[] {
 
 /** プランの使用枠を AI に返す文にする（枠はその AI が返した並びと数のまま。週の枠だけのプランもある） */
 export function usageText(u: ProviderUsage): string {
-  const name = planName(u.provider);
+  const name = providerShortName(u.provider);
   const error = usageErrorOf(u);
   if (u.status !== "ok") return `${name} のプランの使用枠は取得できません（${error ?? u.message ?? "API キーで使っているなど"}）。`;
   const lines = [
@@ -46,7 +45,7 @@ export function usageText(u: ProviderUsage): string {
 }
 
 /** 枠を読める AI の名前（「Claude・Codex・Gemini」） */
-const planNames = PLAN_USAGE_PROVIDERS.map(planName).join("・");
+const planNames = PLAN_USAGE_PROVIDERS.map(providerShortName).join("・");
 
 /** このチャットの AI がプランの枠を読めないときの文 */
 const noPlanText = (id: ProviderId) => `${PROVIDER_LABELS[id]} のプランの使用枠は Kickoff では読めません（scope: all で、${planNames} の枠を返します）。`;

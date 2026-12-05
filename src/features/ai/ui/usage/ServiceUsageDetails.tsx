@@ -1,5 +1,5 @@
 import "./ServiceUsageDetails.css";
-import { providerCan, PROVIDERS } from "@shared/ai/providers";
+import { providerCan, providerShortName } from "@shared/ai/providers";
 import { usageErrorOf, type ProviderUsage } from "@shared/ai/usage";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { formatClock } from "@/foundation/ui/lib/time";
@@ -53,7 +53,7 @@ function panelView(u: ProviderUsage): Pick<ProviderUsage, "status" | "plan" | "a
   if (!providerCan(u.provider, "plan_usage")) return u;
   const error = usageErrorOf(u);
   if (u.status !== "ok") {
-    const message = error ?? u.message ?? `${PROVIDERS[u.provider].short ?? PROVIDER_LABELS[u.provider]} のプランの使用枠を取得できませんでした（API キーで使っている場合は枠がありません）`;
+    const message = error ?? u.message ?? `${providerShortName(u.provider)} のプランの使用枠を取得できませんでした（API キーで使っている場合は枠がありません）`;
     return { status: error ? "error" : "unavailable", plan: error ? u.plan : null, account: null, windows: [], notes: [], message };
   }
   return { status: "ok", plan: u.plan, account: u.account, windows: u.windows, notes: u.notes, ...(error ? { message: `最新の取得に失敗: ${error}` } : {}) };

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { PROVIDERS } from "@shared/ai/providers";
+import { providerShortName } from "@shared/ai/providers";
 import type { UsageWindow } from "@shared/ai/types";
 import { usageErrorOf, type ProviderUsage } from "@shared/ai/usage";
-import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
+import type { ProviderId } from "@shared/settings/types";
 import { planUsageStore, refreshPlanUsage } from "@/features/ai/ui/stores/usage";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 
@@ -69,4 +69,4 @@ export function accountLine(status: { account?: string; plan?: string }): string
 
 /** 数値のない枠（まだ始まっていない・今のプランにない）の説明（「Claude から 5時間 の枠の情報が返っていません…」） */
 export const idleTextOf = (provider: ProviderId, w: Pick<UsageWindow, "label">): string =>
-  `${PROVIDERS[provider].short ?? PROVIDER_LABELS[provider]} から${usageWindowLabel(w)}の枠の情報が返っていません（枠が始まっていないか、今のプランに適用されていません）`;
+  `${providerShortName(provider)} から${usageWindowLabel(w)}の枠の情報が返っていません（枠が始まっていないか、今のプランに適用されていません）`;

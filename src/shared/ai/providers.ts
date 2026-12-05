@@ -137,6 +137,9 @@ export const PROVIDERS = {
   },
 } as const satisfies Record<ProviderId, ProviderInfo>;
 
+/** その AI の短い名前（チップ・使用枠の文。短い名前がなければ名前） */
+export const providerShortName = (id: ProviderId): string => PROVIDERS[id].short ?? PROVIDER_LABELS[id];
+
 /** その AI の表にできることがあるか（AI の ID で決まる決まり。本物の実装かは見ない。コアの状態は hasCapability） */
 export const providerCan = (id: ProviderId, capability: ProviderCapability): boolean => (PROVIDERS[id].capabilities as readonly ProviderCapability[]).includes(capability);
 
