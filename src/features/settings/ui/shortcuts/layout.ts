@@ -107,7 +107,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     ...dirs("database", ["find", "run", "runAll", "applyFilter", "copyCell", "editCell", "cellUp", "cellDown", "cellLeft", "cellRight"]),
     ...dirs("database", ["commitCellEdit", "cancelCellEdit", "cellNewline"]),
   ],
-  terminal: ["terminal.toggleBottom", "terminal.new", "ports.open", "browser.hardReload", ...dirs("image", ["previous", "next", "zoomIn", "zoomOut", "fit"])],
+  terminal: ["terminal.toggleBottom", "terminal.new", "ports.open", ...dirs("browser", ["newTab", "focusAddress", "back", "forward", "hardReload"]), ...dirs("image", ["previous", "next", "zoomIn", "zoomOut", "fit"])],
   common: [
     "document.save",
     "document.saveAll",

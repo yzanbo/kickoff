@@ -61,8 +61,23 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
   const pageMenu = useBrowserPageMenu(view, visible);
   const textMenu = useBrowserTextMenu(visible);
   const notifyChange = useEffectEvent((page: { url: string; title: string }) => onChange?.(page));
-  // ⌘R・⇧⌘R・⌥⌘I（ピントがこのタブの中にあるとき。ページの中で押したキーはアプリのメニューから届く）
-  const onKeyDown = useBrowserKeys(paneRef, ref, visible, devtools.toggle);
+  const addressRef = useRef<HTMLInputElement>(null);
+  // ⌘R・⇧⌘R・⌥⌘I・⌘L・⌘[ ⌘]・⌘T（ピントがこのタブの中にあるとき。ページの中で押したキーはアプリのメニューから届く）。戻る・進むはツールバーのボタンと同じ
+  const onKeyDown = useBrowserKeys(paneRef, ref, visible, {
+    toggleDevtools: devtools.toggle,
+    focusAddress: () => {
+      // ピントが欄にあれば onFocus が来ないので、ここでも選ぶ
+      addressRef.current?.focus();
+      addressRef.current?.select();
+    },
+    back: () => {
+      if (nav.back) ref.current?.goBack();
+    },
+    forward: () => {
+      if (nav.forward) ref.current?.goForward();
+    },
+    newTab: () => onOpenTab("", false),
+  });
 
   // ページの移動・題・読み込みの様子をアドレス欄・戻る進む・タブの表示に写す
   useWebviewEvents(ref, (view) => {
@@ -149,6 +164,7 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
           onClick={() => (loading ? ref.current?.stop() : ref.current?.reload())}
         />
         <input
+          ref={addressRef}
           className="browser-address"
           type="text"
           aria-label="URL"
