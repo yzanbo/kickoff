@@ -78,7 +78,15 @@ export const currentKeysOf = (entry: KeyEntry): readonly KeyCombo[] => defaultKe
 
 /** その項目のキーを押したか（部品が自分で判定する、その場所だけで効くキー。日本語入力の変換中のキーは合わない） */
 export function matchKeyOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): boolean {
-  return !isComposing(e) && currentKeysOf(entry).some((combo) => matchKey(e, combo, mac));
+  return matchIndexOf(e, entry, mac) >= 0;
+}
+
+/**
+ * 押したのが、その項目のいまのキーの何番目か（合わなければ -1。日本語入力の変換中も -1）。
+ * 1〜9 のように並びの n 番目を選ぶキーは、押したキーの文字でなく、この番目で選ぶ（修飾キーを変えても同じ番目で効くように）
+ */
+export function matchIndexOf(e: KeyInput, entry: KeyEntry, mac = IS_MAC): number {
+  return isComposing(e) ? -1 : currentKeysOf(entry).findIndex((combo) => matchKey(e, combo, mac));
 }
 
 /** その項目のいまのキーの表示（書いた順。なければ空） */

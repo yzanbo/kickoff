@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { runCommandKey } from "./commands";
-import { commandHandler, commands, fixedKey, KeyHint, keyItems, keyLabel, keyLabelsOf, localKey, matchKey, matchKeyOf, runCommand, useCommandKeys, type Command, type CommandContext } from "./index";
+import { commandHandler, commands, fixedKey, KeyHint, keyItems, keyLabel, keyLabelsOf, localKey, matchIndexOf, matchKey, matchKeyOf, runCommand, useCommandKeys, type Command, type CommandContext } from "./index";
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, mods: Partial<KeyInput & { defaultPrevented: boolean }> = {}): KeyInput & { defaultPrevented: boolean } => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, defaultPrevented: false, ...mods });
@@ -135,6 +135,13 @@ test("localKey・matchKeyOf: その場所だけで効くキーは部品が判定
   useTestContributions(keyItems({ sendNow, menu }));
   assert.equal(runCommand("x.sendNow", main), false);
   assert.deepEqual(ran, []);
+});
+
+test("matchIndexOf: 1〜9 のような並びは、押したのが何番目のキーか（合わない・変換中は -1）", () => {
+  const pick = localKey({ id: "x.pick", title: "n 番目を選ぶ", keys: ["1", "2", "3"] });
+  assert.equal(matchIndexOf(key("2"), pick, true), 1);
+  assert.equal(matchIndexOf(key("4"), pick, true), -1);
+  assert.equal(matchIndexOf({ ...key("3"), isComposing: true }, pick, true), -1);
 });
 
 test("keyLabel: Enter・Esc・Tab・Space は言葉、矢印・⌫ は記号", () => {
