@@ -42,6 +42,11 @@ export interface AgentProvider {
    * keep は写す区切り（圧縮の印から次の印まで）の数: 同じ会話を続けるもの（分岐・巻き戻し）は既定の 3、子チャットは 1
    */
   fork?(sessionId: string, messageId: string, cwd: string, opts?: { keep?: number }): Promise<string>;
+  /**
+   * 会話を丸ごと写した新しいセッションを作る（時点は指せない。fork を持たない AI が、会話の最後の時点からの分岐・子チャットに使う。
+   * ほかの時点は chat が会話の記録で引き継ぐ。対応していなければ未実装）
+   */
+  copySession?(sessionId: string, cwd: string): Promise<string>;
   /** 会話記録のファイル（Claude Code だけ。持たない口は未実装） */
   readonly sessions?: SessionStore;
   /**

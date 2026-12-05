@@ -67,7 +67,8 @@ const agySystemPrompt = (text: string) => ({ antigravity: { systemPrompt: { appe
  * モデルと考える深さは設定の選択肢（model・thought_level の low〜xhigh）で選び、/ のコマンドは available_commands_update で届く（agy 1.5.24 で確かめた）。
  * サブエージェント（invoke_subagent）と計画モードの計画の文書は、Claude Code の Agent・ExitPlanMode の形で出す（tools.ts）。
  * プランの使用枠は公式のコマンド agy usage --json（会話を使わず枠も減らない。1 回 約 5 秒。agy 1.5.24 で確かめた）で読む（usage.ts）。
- * 動いている agy acp から枠を読む口はない（usage_update は文脈の量）
+ * 動いている agy acp から枠を読む口はない（usage_update は文脈の量）。
+ * session/fork は会話を丸ごと写す（時点は指せない。agy 1.5.24 で確かめた。agy の中の時点を指す分岐は ACP に出ていない）
  */
 const GEMINI_SPEC: AcpProviderSpec = {
   id: "gemini",
@@ -90,6 +91,7 @@ const GEMINI_SPEC: AcpProviderSpec = {
   sessionMissing: agySessionMissing,
   subagentOf: agySubagentOf,
   planFileOf: agyPlanFileOf,
+  sessionFork: "whole",
   usage: {
     args: ["usage", "--json"],
     // 1 回 約 5 秒（裏の仕組みを起動して Google に何度か問い合わせる）。重い Mac でも待てるだけ待ち、止まったものは待ち続けない

@@ -4,6 +4,7 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 
 ## 地図
 - `provider.ts`（状態・実行の起動・`ask`）・`turn.ts`（1 回の実行）・`prompting.ts`（指示を送る・作業中に伝える）・`updates.ts`（知らせを記録に）・`permissions.ts`（権限の頼みに守りを当てる）・`config.ts`（モード・設定の選択肢）・`catalog.ts`（モデルの一覧と / のコマンドの覚え）・`compact.ts`（手での圧縮）・`delegation.ts`（サブエージェント・計画の文書）・`sandbox.ts`（包む砂場）・`auth.ts`・`loginState.ts`（ログイン）・`usage.ts`（プランの使用枠）。
+- `fork.ts`（会話を写す `session/fork`）。
 
 ## 決まり
 - 作業中の発言・断った理由は指示の後に次の指示で送る（`steer` の CLI は発言をすぐ）。画像は `promptCapabilities.image` のときだけ image の塊でも渡す。
@@ -11,4 +12,5 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - モデル・深さ・コマンドは ACP に一覧を聞く口がないので、会話を開いた答えの設定の選択肢と `available_commands_update` を `AcpCatalog` に覚え、何も届いていないときだけ一時フォルダで 1 回確かめる（失敗したら 5 分は確かめ直さない）。深さの `max` は `xhigh` があればそれで送り、決めていなければ送らない。
 - 手での圧縮は `/compact` の文だけを送る（`compact.ts`）。圧縮の知らせ（`compaction_update`）が来ず、/ のコマンドに `compact` があれば、`end_turn` で Kickoff が圧縮の記録を出す。自動の圧縮は知らせがなければ見分けられないので出さない。
 - サブエージェント（`subagentOf`）は Agent の 1 行にし、結果は作業の終わりに出す。ほかの会話から届いたツールだけをその下に出す（発言・使用量は出さない）。計画モードで書いた計画の文書（`planFileOf`）は、作業の終わりに ExitPlanMode の形で出す（承認は聞かない）。
+- 会話を写すのは `session/fork`（初期化の答えが `sessionCapabilities.fork` を名乗るときだけ）。agy は丸ごと写す（時点は指せない）ので `spec.sessionFork: "whole"` で `copySession` にし、chat は会話の最後の時点からだけ使う。ACP が時点を指す分岐を出したら、印を足して `fork` を持たせる。
 - 使用枠は ACP の外の CLI のコマンド（`spec.usage`）で読む（`usage_update` は文脈の量で枠ではない）。入っていない・API キー・ログインしていない（覚えか、ログインの確かめの答え）ときは起動せずに理由を返し、CLI がログインしていないと答えたら覚えを直す。失敗は CLI のログを出さずに短い理由で投げる。

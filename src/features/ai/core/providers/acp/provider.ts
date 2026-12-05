@@ -22,7 +22,7 @@ import { parseCliVersion, type UpdatableCli } from "@shared/ai/cliUpdates";
 import { withTimeout } from "@shared/foundation/time";
 import { ASK_TIMEOUT_MS } from "@/features/ai/core/providers/shared/turnLifecycle";
 import { readAcpUsage, type AcpUsageDeps, type AcpUsageSpec } from "./usage";
-
+import { copyAcpSession } from "./fork";
 
 export interface AcpProviderOpts {
   /** エージェントの起動（テストは偽物。省けば PATH の CLI） */
@@ -60,6 +60,11 @@ export interface AcpProviderSpec extends AcpAgentSpec {
   commands?: boolean;
   /** プランの使用枠を読むコマンド（会話を使わない公式の口。acp/usage.ts。省けば読まない） */
   usage?: AcpUsageSpec;
+  /**
+   * 会話を写す session/fork の写し方。whole = 丸ごと写す（時点は指せない。copySession になり、chat は会話の最後の時点からだけ使う）。
+   * ACP が時点を指す分岐を出したら、時点の印を足して fork（時点まで）を持たせる。省けば写さない（chat は会話の記録で引き継ぐ）
+   */
+  sessionFork?: "whole";
 }
 
 /** 確かめの会話で / のコマンドの知らせを待つ長さ（会話を開いた直後に届く。届かなければ設定の選択肢だけで答える） */
@@ -71,7 +76,7 @@ export const SANDBOX_UNAVAILABLE = "Kickoff の砂場（macOS の sandbox-exec�
 /**
  * ACP（Agent Client Protocol）のエージェントを動かす共通のプロバイダー。
  * Cursor（`agent acp`）と Gemini（Antigravity CLI の `agy acp`）が、CLI ごとの違い（AcpProviderSpec）だけを決めて使う。
- * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。分岐は ACP に口がないので持たない。使用枠は ACP の外の CLI のコマンドで読む（spec.usage の CLI だけ）。
+ * 会話 = ACP のセッション（Kickoff のセッション ID = ACP の sessionId）。時点を指す分岐は ACP に口がないので持たず、丸ごと写す（spec.sessionFork）だけ。使用枠は ACP の外の CLI のコマンドで読む（spec.usage の CLI だけ）。
  * モデルの一覧と / のコマンドは、ACP に聞く口がないので届いたものを覚えて出す（spec.models・spec.commands の CLI だけ。acp/catalog.ts）。
  * Kickoff から始めるログイン（spec.login）がある CLI は、ブラウザでのログイン（login）を持ち、状態はログインしているかを CLI に聞いて見分ける（acp/auth.ts・loginState.ts）。
  * Gemini はいつもこれを使い、Cursor は本物のアカウントで確かめるまで画面では「対応予定」のまま（createProviders が開発用の環境変数のときだけこれを使う）
@@ -93,6 +98,7 @@ export class AcpProvider implements AgentProvider {
   readonly models?: () => Promise<ModelOption[]>;
   readonly commands?: (cwd: string) => Promise<SlashCommandOption[]>;
   readonly usage?: () => Promise<ProviderUsage>;
+  readonly copySession?: (sessionId: string, cwd: string) => Promise<string>;
 
   constructor(
     private readonly spec: AcpProviderSpec,
@@ -113,6 +119,8 @@ export class AcpProvider implements AgentProvider {
     if (catalog && spec.commands) this.commands = (cwd) => catalog.commands(cwd);
     const usage = spec.usage;
     if (usage) this.usage = () => this.readUsage(usage);
+    const fork = { executable: this.executable, spawnFor: this.spawnFor, spec, baseEnv: this.baseEnv, authFor: opts.authFor, loginFailure: this.loginFailure.bind(this) };
+    if (spec.sessionFork === "whole") this.copySession = (sessionId, cwd) => copyAcpSession(fork, sessionId, cwd);
     if (spec.login) {
       this.login = async () => {
         const login = await startAcpLogin(this.authDeps());

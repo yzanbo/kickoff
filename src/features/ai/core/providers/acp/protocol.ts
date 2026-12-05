@@ -22,6 +22,8 @@ export interface AgentCapabilities {
     delete?: object | null;
     resume?: object | null;
     close?: object | null;
+    /** 会話を写す session/fork（答えは SessionResponse） */
+    fork?: object | null;
     additionalDirectories?: object | null;
     systemPrompt?: { mode?: object | null } | null;
   };
@@ -65,7 +67,7 @@ export interface AvailableCommand {
   input?: { hint?: string | null } | null;
 }
 
-/** session/new・session/load・session/resume の答え */
+/** session/new・session/load・session/resume・session/fork の答え */
 export interface SessionResponse {
   sessionId?: string;
   modes?: { currentModeId: string; availableModes: SessionMode[] } | null;
