@@ -8,6 +8,7 @@ import type { ChatRunner } from "@/features/chat/core/run/runner";
 import type { SessionsUsedElsewhere } from "@/features/chat/core/sessions/siblingSessions";
 import type { ChatAttachments, ProviderHandoffPort } from "@/features/chat/core/ports";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
+import type { FileSnapshots } from "@/features/chat/core/snapshots/fileSnapshots";
 import type { Caller } from "@/foundation/core/http/caller";
 import type { Param } from "@/foundation/core/http/implement";
 import type { Chat } from "@shared/chat/types";
@@ -35,4 +36,6 @@ export interface ChatRouteDeps {
   trashBin: TrashApi;
   /** ワークツリーを作る人（新しいチャットの new_worktree_branch。作業場所の土台） */
   workplace: Pick<WorkplaceKit, "creator">;
+  /** ファイルの控え（開いたプロジェクト・チャットの作業場所を前もって控える・巻き戻しでファイルを戻す。取らない設定なら null） */
+  fileSnapshots: FileSnapshots | null;
 }

@@ -1,6 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
+import type { SkippedFile } from "@shared/chat/fileRestore";
 
 /**
  * チャット（v1）。
@@ -118,6 +119,43 @@ CREATE TABLE agent_sessions (
   created_at TEXT NOT NULL DEFAULT (${NOW})
 ) STRICT;
 `;
+
+/**
+ * ファイルの控え（v7）。作業の始め（kind = start。prompt_id はその作業を始めた自分の発言の message_uuid）と終わり（end）に取った作業場所の控え。
+ * position は頼んだときのチャットの最後の記録の ID（作業の途中に伝えた発言の控えを探す目印）、tree は控えの置き場の Git の木（取れなかった・取っている途中は NULL）、
+ * skipped は控えなかったファイル（大きい・読めない）の JSON の配列。行の ID の順が頼んだ順（同じチャットの控えは 1 つずつ頼む）
+ */
+export const CHAT_SCHEMA_V7 = `
+CREATE TABLE file_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind <> ''),
+  prompt_id TEXT CHECK (prompt_id <> ''),
+  position INTEGER NOT NULL CHECK (position >= 0),
+  workdir TEXT NOT NULL CHECK (workdir <> ''),
+  tree TEXT CHECK (tree <> ''),
+  skipped TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(skipped) AND json_type(skipped) = 'array'),
+  created_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_file_snapshots_chat ON file_snapshots(chat_id, id);
+`;
+
+/** file_snapshots の表の列（行の型は FileSnapshotRow） */
+export const fileSnapshotsTable = table(
+  "file_snapshots",
+  {
+    id: col.int(),
+    chat_id: col.int(),
+    kind: col.text<"start" | "end">(),
+    prompt_id: col.text().nullable(),
+    position: col.int(),
+    workdir: col.text(),
+    tree: col.text().nullable(),
+    skipped: col.json<SkippedFile[]>(),
+    created_at: col.time(),
+  },
+  { order: "id" },
+);
 
 /**
  * chats の表の列（行の型は Chat。並びは DDL と同じ = 応答の項目の順）。ゴミ箱に入れた行（trashed_at）はふだん隠す。店の中だけの列は hidden。

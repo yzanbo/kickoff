@@ -44,6 +44,8 @@ interface RunOptions {
   maxBuffer?: number;
   /** 失敗にしない終了コード（git diff --no-index は差があると 1 で終わる） */
   okCodes?: number[];
+  /** 標準入力に書いて閉じる文（--stdin で受けるコマンド。省けば何も書かない） */
+  input?: string;
 }
 
 /** ログインシェルの PATH の読み直し（コアのプロセスが起動のときに渡す。外部コマンドを起こす前に待つ。単体のコア・テストでは待たない） */
@@ -58,10 +60,13 @@ export function waitForShellPath(ready: Promise<void>): void {
 export const shellPathSettled = (): Promise<void> => shellPathReady;
 
 /** コマンドを実行して標準出力を返す。失敗したら CommandError（標準エラーを文にする） */
-export async function runCommand(file: string, args: string[], { okCodes = [], maxBuffer = 20 * 1024 * 1024, ...opts }: RunOptions = {}): Promise<string> {
+export async function runCommand(file: string, args: string[], { okCodes = [], maxBuffer = 20 * 1024 * 1024, input, ...opts }: RunOptions = {}): Promise<string> {
   await shellPathReady;
   try {
-    const { stdout } = await execFileAsync(file, args, { ...opts, maxBuffer, encoding: "utf8" });
+    const running = execFileAsync(file, args, { ...opts, maxBuffer, encoding: "utf8" });
+    // 読まずに終わったコマンドへの書き込みの失敗（EPIPE）は、終わり方（終了コード）で分かるので落とさない
+    if (input !== undefined) running.child.stdin?.on("error", () => {}).end(input);
+    const { stdout } = await running;
     return stdout;
   } catch (e) {
     const err = e as { code?: unknown; stdout?: unknown };

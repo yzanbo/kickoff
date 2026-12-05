@@ -132,8 +132,8 @@ export interface TestEnvOptions {
   claudeSdk?: FakeClaudeSdk;
   /** どの AI としても呼ぶ偽のプロバイダー（省けば f.provider） */
   provider?: AgentProvider;
-  /** チャットの実行の時間の値（つながったかの確かめ方・枠の時計・持ち時間。省いたものはテストの既定） */
-  chat?: Partial<Pick<CoreEnv["chat"], "reconnect" | "usageLimit" | "editHoldTtlMs">>;
+  /** チャットの実行の値（つながったかの確かめ方・枠の時計・持ち時間・ファイルの控えを取るか。省いたものはテストの既定） */
+  chat?: Partial<Pick<CoreEnv["chat"], "reconnect" | "usageLimit" | "editHoldTtlMs" | "fileSnapshots">>;
 }
 
 /**
@@ -174,6 +174,8 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
       usageLimit: { checkMs: 5, now: () => (f.network.checks.clock++, Date.now()) },
       editHoldTtlMs: 300,
       sessionsElsewhere: null,
+      // ファイルの控えは、控えを確かめるテストだけが chat: { fileSnapshots: true } で取る（ほかの作業で git を動かさない）
+      fileSnapshots: false,
       ...chat,
     },
     trash: { now: () => f.trashClock.now, installCommand: false, projectOfPath: (origin, projects) => projects.find((p) => origin === p.repo_path || origin.startsWith(`${p.repo_path}/`))?.id ?? null },

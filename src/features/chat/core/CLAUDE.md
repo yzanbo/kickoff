@@ -5,8 +5,8 @@
 ## 地図
 - `run/machine/`: `step`・型 `types.ts`・預かる理由 `state.ts`（`holdOf`）・終わりにすること `turnEnd.ts`・再開の決まり `recovery.ts`
 - `run/chatRun.ts`: チャットごとの `ChatRun`（`run` は `step` の答えだけで変わる。出す箱だけ保存する）
-- `run/turn/`: 1 回の実行（`execute`・`params`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード（殻）
-- `input.ts`（作る・続きの準備）・`sessionSwitch.ts`・`tools/`（`kickoff_chat` の組・`lateTools.ts`）・`transcript.ts`・`autoArchive.ts`
+- `run/turn/`: 1 回の実行（`execute`・`params`・`providerEvents`・`result`）。`run/recovery/`: 見張り・カード
+- `input.ts`・`sessionSwitch.ts`・`tools/`（`kickoff_chat` の組・`lateTools.ts`）・`transcript.ts`・`autoArchive.ts`・ファイルの控え `snapshots/`
 
 | 状態機械 | 中身 |
 |---|---|

@@ -138,3 +138,25 @@ test("移行 v6: v5 の DB を開くと、できなかった後片付けの表�
     db.close();
   }
 });
+
+test("移行 v7: v6 の DB を開くと、ファイルの控えの表が足される（控えなかったファイルは JSON の配列・チャットを消せば消える）", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v6 = openDb(file, MIGRATIONS.slice(0, 6));
+  const project = Number(v6.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  const chat = Number(v6.prepare("INSERT INTO chats (project_id, provider, permission_mode, status) VALUES (?, 'claude', 'default', 'idle') RETURNING id").get(project)!.id);
+  v6.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 7));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 7);
+    const insert = db.prepare("INSERT INTO file_snapshots (chat_id, kind, prompt_id, position, workdir, tree, skipped) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    insert.run(chat, "start", "u1", 3, "/tmp/p", null, "[]");
+    insert.run(chat, "end", null, 5, "/tmp/p", "abc", JSON.stringify([{ path: "big.bin", size: 1, mtime: 2 }]));
+    // 控えなかったファイルは配列だけ・空文字は「ない」と紛れるので断る
+    assert.throws(() => insert.run(chat, "end", null, 6, "/tmp/p", "abc", "{}"), /CHECK constraint failed/);
+    assert.throws(() => insert.run(chat, "start", "", 6, "/tmp/p", null, "[]"), /CHECK constraint failed/);
+    db.prepare("DELETE FROM chats WHERE id = ?").run(chat);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM file_snapshots").get() as { n: number }).n, 0);
+  } finally {
+    db.close();
+  }
+});
