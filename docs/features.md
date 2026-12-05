@@ -102,7 +102,7 @@
 | LST-022 | 既読 / 未読・固定・セッション ID のコピー | chatList | M |
 | LST-023 | グループを変える（新しいグループも） | chatList | M |
 | LST-024 | チャットを別のプロジェクトへ移す | chat | M |
-| LST-025 | アーカイブ・戻す・削除（必ず確かめる） | chat | M |
+| LST-025 | アーカイブ・戻す・削除（確かめる・省ける） | chat | M |
 | LST-026 | 右・下に分けて開く | chatList | M |
 | LST-027 | いくつも選んでまとめて操作する | chatList | E:sidebar-range |
 
