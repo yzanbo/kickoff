@@ -11,6 +11,7 @@ import { workplaceMoveNote } from "@shared/workplaceMove/workplaceMoves";
 import { prepareTranscriptHandoff, replaceSession, resumePointBefore, workdirOf, type ChatRunner, type SessionTrash, type ChatStoreDeps } from "@/features/chat/core/index";
 import { currentBranch } from "@/foundation/core/workplace/reads";
 import { Invalid, NotFound } from "@/foundation/core/errors";
+import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { AgentProvider } from "@/features/ai/core/index";
 import { transcriptFilesOf, type UploadStore } from "@/features/attachments/core/index";
 
@@ -65,7 +66,8 @@ async function branchAt(dir: string, fallback: string | null): Promise<string | 
 
 /**
  * 作業場所を移す。移す先がいまと同じなら何もしない（区切りも置かない）。作業中かは呼ぶ側（createMover の move）が確かめる。
- * 利用者・AI が移すときは、会話を新しいセッションに写せなければ移さずに 400。写せないプロバイダー・まだ会話がないチャットは写さずに移す
+ * 利用者・AI が移すときは、会話を新しいセッションに写せなければ移さずに 400。写せないプロバイダー・まだ会話がないチャットは写さずに移す。
+ * 移しても会話を続けられない AI（workplace_resume がない）は写さずに新しい会話にし、会話の記録を区切りに添える（restartHandoff）
  */
 export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number, input: WorkplaceMoveInput): Promise<Chat> {
   const { store } = deps;
@@ -83,7 +85,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
   const toBranch = await branchAt(toDir, null);
   const to: WorkplaceRef = { project_id: target.id, worktree_path: input.worktreePath, branch: toBranch, dir: toDir };
 
-  // 会話を新しいセッションに写す（ファイルの控えが新しいセッションで始まり、移したあとの発言を正しく戻せるように）
+  // 会話を新しいセッションに写す（直近の区切りだけを写し、古い会話記録はゴミ箱へ入れる）
   const old = chat.session_id;
   const provider = deps.providers[chat.provider];
   const copyForMove = provider.sessions?.copyForMove;
@@ -138,18 +140,19 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
  * 自動で変えるとき（元の作業場所はもうない）は記録の読み方だけを案内する（元の会話は元の作業フォルダでしか続かないので、続けない）
  */
 async function restartHandoff(deps: WorkplaceMoveDeps, chatId: number, manual: boolean): Promise<{ context: string; created: Attachment[] }> {
+  const lead = "作業場所を移したので、新しい会話で続けます。";
   try {
     const prepared = await prepareTranscriptHandoff({ files: transcriptFilesOf(deps.uploads), events: deps.store.events }, chatId, deps.store.events.list(chatId));
-    return { context: `作業場所を移したので、新しい会話で続けます。${prepared.context}`, created: prepared.created };
+    return { context: `${lead}${prepared.context}`, created: prepared.created };
   } catch (e) {
     if (manual) throw new Invalid(`新しい会話に渡す会話の記録を用意できなかったので、作業場所を移しませんでした（${errorMessage(e)}）`);
-    return { context: `作業場所を移したので、新しい会話で続けます。以前の会話の記録を用意できませんでした（${errorMessage(e)}）。必要なら kickoff_chat の read_chat でチャット ${chatId} の記録を確認してください。`, created: [] };
+    return { context: `${lead}以前の会話の記録を用意できませんでした（${errorMessage(e)}）。必要なら kickoff_chat の read_chat でチャット ${chatId} の記録を確認してください。`, created: [] };
   }
 }
 
 /** 移したあと最初の実行の指示に添える、移動の知らせ（まだ知らせていない区切りがなければ null） */
 export function workplaceMoveContext(pending: ChatEventDataOf<"workplace_moved"> | null): string | null {
-  return pending ? `Kickoff からの知らせ（利用者の発言ではありません）:\n${workplaceMoveNote(pending)}` : null;
+  return pending ? `${KICKOFF_NOTICE_HEAD}\n${workplaceMoveNote(pending)}` : null;
 }
 
 /**

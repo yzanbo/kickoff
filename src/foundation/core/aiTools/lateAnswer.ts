@@ -4,6 +4,9 @@
 import { errorMessage } from "@shared/foundation/errors";
 import type { LateAnswer, ToolResult } from "./tool";
 
+/** AI に送る Kickoff からの知らせの頭（指示に添えた文を、AI が利用者の発言と取り違えないように） */
+export const KICKOFF_NOTICE_HEAD = "Kickoff からの知らせ（利用者の発言ではありません）:";
+
 /** 先に返す答え（AI が同じ頼みで呼び直さず、待たずに進めるか返答を終えるように） */
 export function waitingAnswer(tool: string): ToolResult {
   return {
@@ -19,7 +22,7 @@ export function waitingAnswer(tool: string): ToolResult {
 /** あとで終わった結果を伝える文（利用者の発言ではないと分かる頭を付ける。画像は中身を渡せないので印だけ） */
 export function lateAnswerText(tool: string, result: ToolResult): string {
   const body = result.content.map((c) => (c.type === "text" ? c.text : "（画像）")).join("\n").trim() || "（結果の文はありません）";
-  return ["Kickoff からの知らせ（利用者の発言ではありません）:", `先ほど「まだ終わっていません」と答えた ${tool} が${result.isError ? "失敗しました" : "終わりました"}。結果:`, body].join("\n");
+  return [KICKOFF_NOTICE_HEAD, `先ほど「まだ終わっていません」と答えた ${tool} が${result.isError ? "失敗しました" : "終わりました"}。結果:`, body].join("\n");
 }
 
 /**

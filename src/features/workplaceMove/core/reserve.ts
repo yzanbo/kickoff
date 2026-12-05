@@ -2,6 +2,7 @@
 // その作業が最後まで終わったら Kickoff が移し、続きの指示を送る。順番は「片付け → 移す → 予約した圧縮・消去 → 続き（＋移動の知らせ）→ 預かった『いま』→ 送信待ち」。
 // 予約は作業中の様子（ChatLive の workplace_move）に出し、画面・スマホ・AI から取り消せる。同じ作業で何度も頼んだら最後のものだけを残す
 import { errorMessage } from "@shared/foundation/errors";
+import { KICKOFF_NOTICE_HEAD } from "@/foundation/core/aiTools/lateAnswer";
 import type { WorkplaceMoveBody } from "@shared/workplaceMove/types";
 import { descendantsOf, workdirOf, type ChatRunPort, type TurnEndTask, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { createMover } from "./move";
@@ -50,7 +51,7 @@ export function reserveMove(deps: WorkplaceMoveRunDeps, chatId: number, plan: Wo
  * 取り消したことを知らないまま「移ってから続けます」と答えたり、移ったつもりで進めたりしないように）
  */
 function cancelledNote(plan: WorkplaceMovePlan): string {
-  return `Kickoff からの知らせ（利用者の発言ではありません）: 利用者が、あなたが予約した作業場所の移動（${plan.label}へ）を取り消しました。作業が終わっても移らず、続きの指示も送りません。いまの作業場所のまま続けてください。`;
+  return `${KICKOFF_NOTICE_HEAD} 利用者が、あなたが予約した作業場所の移動（${plan.label}へ）を取り消しました。作業が終わっても移らず、続きの指示も送りません。いまの作業場所のまま続けてください。`;
 }
 
 /** 止めた・失敗した作業では移さない（予約を消し、そう知らせる） */

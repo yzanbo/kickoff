@@ -36,7 +36,7 @@ export interface RewindActions {
    * 送り方はチャット欄の送信と同じ（作業中・送信待ちがあれば、チャット欄の切り替え（いま / あとで）。圧縮中の「いま」は圧縮が終わってから伝わる）
    */
   resend: (text: string, attachments: Attachment[]) => Promise<void>;
-  /** ファイルだけを、その発言を送る前の状態に戻す（会話はそのまま。変わる量を見せて確かめてから） */
+  /** ファイルだけを、その発言を送る前の状態に戻す（会話はそのまま。戻すファイルの一覧を見せて確かめてから） */
   restoreFiles: (eventId: number) => Promise<void>;
   /** 失敗した作業を、続きから再試行する（深さ・モデルを変えるときは、チャット欄の選択も同じに変える） */
   retry: (change?: RetryChange) => void;

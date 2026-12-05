@@ -86,7 +86,7 @@ export type ChatEventData =
    * （chat の transcriptSegments）。最初の発言への巻き戻しも、引き継ぐ会話があるものとして記録で引き継ぐ。写すのに失敗したら、写すはずだった会話を記録で引き継ぐ
    */
   | { type: "conversation_copied"; from_chat_id: number; through: number }
-  /** 同じチャットで担当 AI を替えた区切り。これより前の発言へはファイルを戻せない（巻き戻し・分岐は記録で引き継ぐ）。 */
+  /** 同じチャットで担当 AI を替えた区切り。これより前の発言への巻き戻し・分岐は記録で引き継ぐ（ファイルは Kickoff の控えから戻せる）。 */
   | { type: "provider_switched"; from: ProviderId; to: ProviderId; handoff_attachments?: Attachment[]; queued_ids?: string[]; handoff_context?: string; handoff_status?: "ready" | "blocked" | "delivered" | "superseded" }
   /** 子チャットの答えを親チャットに渡した（子チャットの記録。turn_event_id: どの作業の終わりの答えか。via: 渡し方。parent_chat_id: 渡した先） */
   | { type: "handoff"; via: HandoffVia; parent_chat_id: number; turn_event_id: number }
@@ -99,7 +99,7 @@ export type ChatEventData =
    * 作業場所を移した区切り。from / to: 移す前と後の作業場所。reason: なぜ移ったか。
    * carried: コミットしていない変更を持っていった。backed_up: ワークツリーを片付けたとき、コミットしていない変更をワークツリーごとゴミ箱に入れた。
    * session_id / message_id: 移したあとの会話の起点（新しいセッションに写した、写せなければいまのセッションの、区切りの直前の最後まで終わった作業の終わり。
-   * なければ省く）。起点を探すとき区切りを境目にし、区切りより前の時点への巻き戻し・分岐は記録で引き継ぐ（ファイルは戻せない）。
+   * なければ省く）。起点を探すとき区切りを境目にし、区切りより前の時点への巻き戻し・分岐は記録で引き継ぐ（ファイルは Kickoff の控えから戻せる）。
    * 区切りより前へ巻き戻したら、起点と引き継ぎを外した写しを残した記録の後ろに置き直す（chat の continuation.ts の keptBoundaries）
    */
   | {
