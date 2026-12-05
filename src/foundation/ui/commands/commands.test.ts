@@ -41,6 +41,12 @@ test("matchKey: Shift つき・⌥ つきは書いたものだけ。⌥ つき�
   assert.equal(matchKey(key(">", { code: "Period", metaKey: true, shiftKey: true }), "mod+shift+code:Period", true), true);
   assert.equal(matchKey(key("[", { metaKey: true }), "mod+[", true), true);
   assert.equal(matchKey(key("+", { metaKey: true }), "mod++", true), true);
+  // 記号は ⇧ を問わない（US の ⌘⇧= も JIS の ⌘⇧; も "+" が出る）。英字・数字・Space は ⇧ をちょうど比べる
+  assert.equal(matchKey(key("+", { metaKey: true, shiftKey: true }), "mod++", true), true);
+  assert.equal(matchKey(key("=", { metaKey: true, shiftKey: true }), "mod+=", true), true);
+  assert.equal(matchKey(key("+", { metaKey: true }), "mod+shift++", true), false);
+  assert.equal(matchKey(key(" ", { metaKey: true, shiftKey: true }), "mod+ ", true), false);
+  assert.equal(matchKey(key("1", { ctrlKey: true, shiftKey: true }), "ctrl+1", true), false);
   assert.equal(matchKey(key("ArrowRight", { metaKey: true, altKey: true }), "mod+alt+ArrowRight", true), true);
 });
 

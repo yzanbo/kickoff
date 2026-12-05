@@ -113,8 +113,8 @@ export const imageKeys = {
   previous: localKey({ id: "image.previous", title: "前の画像", keys: "ArrowLeft" }),
   /** 何枚もあるとき */
   next: localKey({ id: "image.next", title: "次の画像", keys: "ArrowRight" }),
-  /** ⌘+ は US 配列で ⌘⇧=、JIS 配列で ⌘⇧; と打つので ⇧ 付きも、⇧ なしの ⌘=・⌘;（JIS で + のキー）も入れる（修飾キーはちょうど書いたものだけが合うため） */
-  zoomIn: localKey({ id: "image.zoomIn", title: "拡大", keys: ["mod++", "mod+shift++", "mod+=", "mod+;"] }),
+  /** ⌘+（US 配列は ⌘⇧=、JIS 配列は ⌘⇧;。記号は ⇧ を問わない）と、⇧ なしで押せる ⌘=・⌘;（JIS で + のキー） */
+  zoomIn: localKey({ id: "image.zoomIn", title: "拡大", keys: ["mod++", "mod+=", "mod+;"] }),
   zoomOut: localKey({ id: "image.zoomOut", title: "縮小", keys: "mod+-" }),
   fit: localKey({ id: "image.fit", title: "画面に合わせる", keys: "mod+0" }),
 };

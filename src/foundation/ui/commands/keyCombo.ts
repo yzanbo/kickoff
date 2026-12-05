@@ -16,11 +16,22 @@ function parseCombo(combo: KeyCombo): { mods: Modifier[]; key: string; byCode: b
   return last.startsWith("code:") ? { mods, key: last.slice(5), byCode: true } : { mods, key: last, byCode: false };
 }
 
-/** そのキーの書き方を押したか（修飾キーはちょうど書いたものだけ。1 文字のキーは大文字・小文字を区別しない） */
+/**
+ * ⇧ を問わない記号のキーか: 文字（英字・数字）と Space でない 1 文字。記号は ⇧ で別の文字になる（US の ⇧= が "+"、JIS の ⇧; が "+"）ので、
+ * 出た文字で比べれば足り、配列ごとに ⇧ が要るかどうかが違っても同じ書き方（"mod++"）で合う
+ */
+const isShiftedSymbol = (key: string): boolean => key.length === 1 && !/[\p{L}\p{N}\s]/u.test(key);
+
+/**
+ * そのキーの書き方を押したか（修飾キーはちょうど書いたものだけ。1 文字のキーは大文字・小文字を区別しない。
+ * 記号のキーは、⇧ を書いていなければ ⇧ を問わない（isShiftedSymbol）
+ */
 export function matchKey(e: KeyInput, combo: KeyCombo, mac = IS_MAC): boolean {
   const { mods, key, byCode } = parseCombo(combo);
   const held = mods.includes("mod") ? hasAppModifier(e, mac) : mods.includes("ctrl") ? e.ctrlKey && !e.metaKey : !e.metaKey && !e.ctrlKey;
-  if (!held || e.shiftKey !== mods.includes("shift") || e.altKey !== mods.includes("alt")) return false;
+  const shift = mods.includes("shift");
+  const shiftOk = e.shiftKey === shift || (!shift && !byCode && isShiftedSymbol(key));
+  if (!held || !shiftOk || e.altKey !== mods.includes("alt")) return false;
   if (byCode) return e.code === key;
   return key.length === 1 ? e.key.toLowerCase() === key.toLowerCase() : e.key === key;
 }
