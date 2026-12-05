@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { CommandError, nonInteractiveEnv, runCommand } from "@/foundation/core/system/exec";
 import { git, nulList } from "@/foundation/core/workplace/git";
+import { pathExists } from "@/foundation/core/system/paths";
 import { SNAPSHOT_MAX_FILE_BYTES, type SkippedFile } from "@shared/chat/fileRestore";
 
 /** 1 回の控え（木の ID と、控えなかったファイル） */
@@ -112,11 +113,7 @@ export class SnapshotRepo {
   private async create(): Promise<void> {
     await fs.mkdir(this.dir, { recursive: true });
     await fs.rm(path.join(this.gitDir, "index.lock"), { force: true });
-    const made = await fs.stat(path.join(this.gitDir, "HEAD")).then(
-      () => true,
-      () => false,
-    );
-    if (!made) {
+    if (!(await pathExists(path.join(this.gitDir, "HEAD")))) {
       await this.run(["init", "-q", "--template="]);
       await fs.appendFile(path.join(this.gitDir, "config"), REPO_CONFIG);
     }

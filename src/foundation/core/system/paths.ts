@@ -5,6 +5,9 @@ import { expandHomeWith } from "@shared/foundation/path";
 
 // パスの判定（リポジトリの中か・~ の展開・リンクの解決）。各所で同じ形を書かない
 
+/** その場所があるか（リンクは先をたどる。読めない場所はないとみなす） */
+export const pathExists = (p: string): Promise<boolean> => fs.promises.stat(p).then(() => true, () => false);
+
 /** "~" と "~/..." をホームフォルダに展開する（それ以外はそのまま） */
 export const expandHome = (p: string): string => expandHomeWith(p, os.homedir());
 

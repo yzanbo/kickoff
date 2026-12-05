@@ -6,7 +6,7 @@ import type { FileRestorePlan, RestoreFile } from "@shared/chat/fileRestore";
 import { errorMessage } from "@shared/foundation/errors";
 import { Invalid } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
-import { isInside, toApiPath } from "@/foundation/core/system/paths";
+import { isInside, pathExists, toApiPath } from "@/foundation/core/system/paths";
 import type { FileSnapshotRow, FileSnapshotStore } from "@/features/chat/core/db/fileSnapshots";
 import { SnapshotRepo, snapshotDirOf, snapshotReposIn } from "./snapshotRepo";
 import { baselineOf, changedSkipped, pointsFrom, restoreTargets, workSpansOf, type SnapshotPoint } from "./restorePlan";
@@ -47,12 +47,6 @@ interface PlanItem {
 /** 控えがない発言（控えを取り始める前・写して始めたチャットの写した発言など）の断る文 */
 const NO_SNAPSHOT = "この発言のときのファイルの控えがないため、ファイルは戻せません（控えは、Kickoff が作業ごとに控えを取り始めてから送った発言にだけあります）";
 
-const exists = (p: string) =>
-  fs.stat(p).then(
-    () => true,
-    () => false,
-  );
-
 export class FileSnapshots {
   private readonly repos = new Map<string, SnapshotRepo>();
   private readonly locks = new Map<string, Promise<void>>();
@@ -79,7 +73,7 @@ export class FileSnapshots {
     this.warmed.add(key);
     // フォルダがない（移した・消したプロジェクト）なら取らない
     void this.serial(key, async (repo) => {
-      if (await exists(key)) await repo.take();
+      if (await pathExists(key)) await repo.take();
     }).catch((e: unknown) => this.failed(key, e));
   }
 
@@ -109,7 +103,7 @@ export class FileSnapshots {
         const ids = await repo.keptIds();
         const alive = this.deps.store.existing(ids);
         await repo.forget(ids.filter((id) => !alive.has(id)));
-        if (alive.size === 0 && !(await exists(repo.workdir))) {
+        if (alive.size === 0 && !(await pathExists(repo.workdir))) {
           await fs.rm(repo.dir, { recursive: true, force: true });
           this.repos.delete(path.resolve(repo.workdir));
         }
@@ -178,7 +172,7 @@ export class FileSnapshots {
     const spans = workSpansOf(points);
     const plan: FileRestorePlan = { files: [], changed_elsewhere: [], skipped: [], missing_workplaces: [], insertions: 0, deletions: 0 };
     for (const workdir of new Set(points.map((p) => p.workdir))) {
-      if (!(await exists(workdir))) {
+      if (!(await pathExists(workdir))) {
         plan.missing_workplaces.push(workdir);
         continue;
       }
