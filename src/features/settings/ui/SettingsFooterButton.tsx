@@ -1,5 +1,5 @@
 import { Settings } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { DEFAULT_SETTINGS_SECTION, openSettings } from "./openSettings";
 import { SETTINGS_SLOTS, settingsItemsOf } from "./points";
@@ -8,5 +8,5 @@ import { SETTINGS_SLOTS, settingsItemsOf } from "./points";
 export function SettingsFooterButton() {
   const settingsKeys = useCommandKeys("settings.open");
   const badges = settingsItemsOf(SETTINGS_SLOTS.buttonBadge).map(({ id, Component }) => <Component key={id} />);
-  return <IconButton icon={Settings} label="設定" title={`設定（${settingsKeys}）`} className="footer-settings" badge={badges} onClick={() => openSettings(DEFAULT_SETTINGS_SECTION)} />;
+  return <IconButton icon={Settings} label="設定" title={withKey("設定", settingsKeys)} className="footer-settings" badge={badges} onClick={() => openSettings(DEFAULT_SETTINGS_SECTION)} />;
 }

@@ -1,5 +1,5 @@
 import "./SnippetDialog.css";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { dialogKeys } from "@/foundation/ui/kit/keys";
@@ -19,7 +19,7 @@ export function SnippetDialog({ projectId, initialEditing, onClose }: { projectI
       <div className="app-dialog-body">
         <div className="snippet-dialog-head">
           <h2 className="app-dialog-title">定型文</h2>
-          <CloseButton title={closeKey ? `閉じる（${closeKey}）` : "閉じる"} iconSize={16} onClick={dialog.close} />
+          <CloseButton title={withKey("閉じる", closeKey)} iconSize={16} onClick={dialog.close} />
         </div>
         <SnippetManager projectId={projectId} initialEditing={initialEditing} />
         <div className="snippet-dialog-foot">

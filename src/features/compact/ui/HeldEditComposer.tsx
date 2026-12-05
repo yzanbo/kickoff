@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { ApiError } from "@/foundation/ui/api/http";
 import { alert } from "@/foundation/ui/kit/ask";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { appendToDraft, Composer, composerKeys, focusDraft, keyHints, useEditHold } from "@/features/composer/ui";
 import { chatQueueApi } from "@/features/chat/ui";
 import { endHeldEdit, heldEditDraft, takeFreshHeldEdit, type HeldEdit } from "./heldEdit";
@@ -61,7 +61,7 @@ export function HeldEditComposer({ chat, edit, gone }: { chat: Chat; edit: HeldE
       <Composer
         // 定型文は書き直す欄に入れる（すぐ送るは、書き直しでは入れるだけ = sendOther なし）。右クリックの帯の切り替え・メーターは出さない
         place={{ projectId: chat.project_id, worktree: chat.worktree_path, chatId: chat.id, slots: { menu: false, meter: false } }}
-        placeholder={hints ? `書き直す文（${hints}）` : "書き直す文"}
+        placeholder={withKey("書き直す文", hints)}
         send={{ submit: ({ text, attachments }) => save(text, attachments), label: "保存（送る順はそのまま）" }}
         fieldKeys={HELD_EDIT_KEYS}
         draft={draft}

@@ -1,5 +1,5 @@
 import { ArchiveRestore, ChevronDown, ChevronRight, Pin, SquarePen } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import type { DragEvent } from "react";
 import type { ChatGroup } from "@shared/groups/types";
 import { isCommonProject } from "@shared/projects/kinds";
@@ -140,7 +140,7 @@ export function WorkspaceHead({
         <IconButton
           icon={SquarePen}
           label={`${project.name} の新しいチャット`}
-          title={groups.length > 0 ? "新しいチャット（作成先のグループを選ぶ）" : `新しいチャット（${newChatKeys}）`}
+          title={groups.length > 0 ? "新しいチャット（作成先のグループを選ぶ）" : withKey("新しいチャット", newChatKeys)}
           iconSize={15}
           className="workspace-new-chat"
           aria-haspopup={groups.length > 0 ? "menu" : undefined}

@@ -1,7 +1,7 @@
 import "./ComposerActions.css";
 import { ChevronDown, SendHorizontal, Square, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -82,7 +82,7 @@ export function ComposerActions({
   const hasTargets = Boolean(sendTargets?.length);
   const stopKey = useCommandKeys(composerKeys.stop);
   /** 送信ボタンの説明の名前に、送るキーを添える（キーがなければ名前だけ） */
-  const withSendKey = (name: string) => (sendKey ? `${name}（${sendKey}）` : name);
+  const withSendKey = (name: string) => withKey(name, sendKey);
   return (
     <div className="composer-actions">
       {trailing}

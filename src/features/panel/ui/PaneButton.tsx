@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AppWindow, Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { PANE_BUTTON_ACTION_LABELS, PANE_BUTTON_ACTIONS, type PaneButtonAction } from "@shared/foundation/paneButton";
+import { withKey } from "@/foundation/ui/commands";
 import { IconButton, type IconButtonSize } from "@/foundation/ui/kit/IconButton";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -43,8 +44,6 @@ export function PaneButton({ name, open, inWindow = false, keys, action, onActio
   const windowLabel = inWindow ? front : `${name}を別ウィンドウで開く`;
   const label = effective === "window" ? windowLabel : toggleLabel;
   const ToggleIcon = open && !inWindow ? closeIcon : openIcon;
-  // 開閉にはショートカットを添える
-  const withKeys = (text: string) => (keys ? `${text}（${keys}）` : text);
   return (
     <span className={cx("panel-split-button", className)} onContextMenu={hasMenu ? (e) => menu.open(e) : undefined}>
       {hasMenu && (
@@ -65,14 +64,14 @@ export function PaneButton({ name, open, inWindow = false, keys, action, onActio
         size={size}
         iconSize={15}
         label={label}
-        title={effective === "toggle" ? withKeys(label) : label}
+        title={effective === "toggle" ? withKey(label, keys) : label}
         aria-pressed={open}
         active={open}
         onClick={effective === "window" ? onWindow : onToggle}
       />
       {menu.menu && hasMenu && (
         <PopupMenu at={menu.menu.at} label={`${name}の開き方`} ignore=".pane-button-more" onClose={menu.close}>
-          <MenuItem title={withKeys(toggleLabel)} onSelect={onToggle}>
+          <MenuItem title={withKey(toggleLabel, keys)} onSelect={onToggle}>
             <ToggleIcon size={14} /> {toggleLabel}
           </MenuItem>
           {onWindow && (

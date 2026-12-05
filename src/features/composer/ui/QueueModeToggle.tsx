@@ -1,6 +1,6 @@
 import "./QueueModeToggle.css";
 import { ListPlus, MessageSquarePlus } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 import { Segmented, type SegmentOption } from "@/foundation/ui/kit/Segmented";
@@ -84,5 +84,5 @@ export function queueModeTexts(busy: boolean, queued: boolean, mode: SendWhen, k
       ? { placeholder: `送信待ちがあります。${sendNow}（送信待ちより先に${orLater}）`, sendLabel: "いま送る（送信待ちより先に）" }
       : { placeholder: `送信待ちがあります。${sendLater}（送信待ちの最後に足す${orNow}）`, sendLabel: "あとで送る（送信待ちの最後に）" };
   const hints = keyHints([[keys.send, "送信"], [keys.newline, "改行"]], "、");
-  return { placeholder: hints ? `続けて指示する（${hints}）` : "続けて指示する" };
+  return { placeholder: withKey("続けて指示する", hints) };
 }

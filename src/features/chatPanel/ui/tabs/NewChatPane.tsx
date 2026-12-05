@@ -16,6 +16,7 @@ import type { SidePanelHandle } from "@/features/chat/ui";
 import { useProjects, useIsCommonProject, ProjectPicker } from "@/features/projects/ui";
 import { groupNameIn, useGroups, GroupPicker } from "@/features/groups/ui";
 import { wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
+import { withKey } from "@/foundation/ui/commands";
 
 /** 送る前の新しいチャットには、読み上げる返答がまだない */
 const NO_REPLIES: VoiceReply[] = [];
@@ -186,7 +187,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           providerChip={<ProviderPicker value={provider} onChange={setPickedProvider} />}
           autoFocus
           draft={draft}
-          placeholder={hints ? `例: ログイン画面を作って（${hints}）` : "例: ログイン画面を作って"}
+          placeholder={withKey("例: ログイン画面を作って", hints)}
           // 定型文の帯・右クリックの帯の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
           send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: (text) => start(text, []) }}
           // 音声モード（話して最初の指示を送ると、チャットを作り、できたチャットで音声モードを続ける。送る前に確かめてやめたら何もしない）

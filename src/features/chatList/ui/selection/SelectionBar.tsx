@@ -2,7 +2,7 @@ import "./SelectionBar.css";
 import { Archive, ArchiveRestore, FolderInput, MailOpen, Trash2, X } from "lucide-react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
-import { useCommandHandler, useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandHandler, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
 import { confirmArchiveChats, confirmDeleteChats, markChatsSeen, moveChatsToGroup } from "@/features/chat/ui";
 import type { Placement } from "@/foundation/ui/lib/floating";
@@ -43,7 +43,7 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
       <div className="selection-bar" role="toolbar" aria-label="選んだチャットの操作">
         <div className="selection-bar-head">
           <span className="selection-bar-count">{picked.length} 件を選択中</span>
-          <button className="link-button selection-bar-clear" onClick={done} title={`選ぶのをやめる（${clearKeys}）`}>
+          <button className="link-button selection-bar-clear" onClick={done} title={withKey("選ぶのをやめる", clearKeys)}>
             <X size={12} aria-hidden /> 解除
           </button>
         </div>

@@ -1,6 +1,6 @@
 import "./NoteSheet.css";
 import { Plus } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -65,7 +65,7 @@ export default function NoteXlsxTable({
         ref={grid}
         className="note-sheet"
         role="region"
-        aria-label={editable && keyHint ? `シート（${keyHint}）` : "シート"}
+        aria-label={withKey("シート", editable ? keyHint : null)}
         // カーソルはピントを表に置いたまま動かす（セルにはピントを置かない）
         tabIndex={0}
         onKeyDown={g.onGridKeyDown}

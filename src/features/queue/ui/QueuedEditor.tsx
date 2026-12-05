@@ -1,7 +1,7 @@
 import "./QueuedRow.css";
 import { Check, SendHorizontal, X } from "lucide-react";
 import type { Attachment } from "@shared/chat/types";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { AttachmentChips } from "@/features/attachments/ui";
@@ -78,7 +78,6 @@ export function QueuedEditor({
   const saveKey = useCommandKeys(composerKeys.saveEdit);
   const nowKey = useCommandKeys(queueKeys.saveEditAndSendNow);
   const cancelKey = useCommandKeys(composerKeys.cancelEdit);
-  const withKey = (name: string, key: string | null) => (key ? `${name}（${key}）` : name);
   const hasAttachments = attachments.length > 0 || files.files.length > 0;
   return (
     <div className={cx("queued-row editing", files.dragging && "file-over")} data-id={id} {...files.dropProps}>

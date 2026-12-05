@@ -1,7 +1,7 @@
 import "./LayoutToggles.css";
 import { PanelBottomClose, PanelBottomOpen, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { ToolPanelButton } from "@/features/projects/ui/toolPanel/ToolPanelButton";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 
@@ -24,7 +24,7 @@ export function LayoutToggles({ sidebar, bottom, toolPanel }: { sidebar: Toggle;
         icon={sidebar.open ? PanelLeftClose : PanelLeftOpen}
         iconSize={15}
         label={sidebar.open ? "サイドバーを閉じる" : "サイドバーを開く"}
-        title={`${sidebar.open ? "サイドバーを閉じる" : "サイドバーを開く"}（${keys.sidebar}）`}
+        title={withKey(sidebar.open ? "サイドバーを閉じる" : "サイドバーを開く", keys.sidebar)}
         aria-pressed={sidebar.open}
         active={sidebar.open}
         onClick={sidebar.onToggle}
@@ -34,7 +34,7 @@ export function LayoutToggles({ sidebar, bottom, toolPanel }: { sidebar: Toggle;
           icon={bottom.open ? PanelBottomClose : PanelBottomOpen}
           iconSize={15}
           label={bottom.open ? "ターミナルを閉じる" : "ターミナルを開く"}
-          title={`${bottom.open ? "ターミナルを閉じる" : "ターミナルを開く"}（${keys.bottom}）`}
+          title={withKey(bottom.open ? "ターミナルを閉じる" : "ターミナルを開く", keys.bottom)}
           aria-pressed={bottom.open}
           active={bottom.open}
           onClick={bottom.onToggle}

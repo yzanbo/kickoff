@@ -1,7 +1,7 @@
 import "./InlineName.css";
 import { Check, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { IconButton } from "./IconButton";
 import { fieldKeys } from "./keys";
@@ -98,7 +98,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
           size="sm"
           icon={Check}
           label="決定"
-          title={commitKey ? `決定（${commitKey}）` : "決定"}
+          title={withKey("決定", commitKey)}
           iconSize={13}
           className="inline-name-ok"
           type="button"
@@ -110,7 +110,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
           size="sm"
           icon={X}
           label="取り消し"
-          title={cancelKey ? `取り消し（${cancelKey}）` : "取り消し"}
+          title={withKey("取り消し", cancelKey)}
           iconSize={13}
           type="button"
           onMouseDown={keepFocus}

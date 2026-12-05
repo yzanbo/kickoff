@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { CloseButton, RefreshButton } from "./IconButton";
 import { popoverKeys } from "./keys";
 
@@ -19,7 +19,7 @@ export function PopoverHeader({
     <div className="popover-head">
       <span className="popover-title">{title}</span>
       {refresh && <RefreshButton label={refresh.label} title={refresh.title} iconSize={13} busy={refresh.busy} onClick={refresh.onClick} />}
-      <CloseButton title={closeKey ? `閉じる（${closeKey}）` : "閉じる"} onClick={onClose} />
+      <CloseButton title={withKey("閉じる", closeKey)} onClick={onClose} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatLive } from "@shared/chat/chatLive";
 import type { Chat } from "@shared/chat/types";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { lastResultIdOf } from "@/features/conversation/ui/working/workingLabel";
@@ -78,7 +78,7 @@ export function ScrollBottomPill({
       ref={ref}
       type="button"
       className={cx("scroll-bottom guide", tone, (tone === "waiting" || tone === "arrived") && "attention")}
-      title={key ? `一番下までスクロール（${key}）` : "一番下までスクロール"}
+      title={withKey("一番下までスクロール", key)}
       aria-label="一番下までスクロール"
       onClick={onClick}
     >

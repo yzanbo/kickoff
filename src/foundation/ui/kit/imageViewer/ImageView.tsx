@@ -1,6 +1,6 @@
 import { Download, Expand, Shrink, ZoomIn, ZoomOut } from "lucide-react";
 import type { ReactNode } from "react";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { CopyButton } from "@/foundation/ui/kit/CopyButton";
@@ -61,11 +61,11 @@ export function ImageView({
       <ViewerHead name={image.name} onClose={onClose}>
         {nav}
         <span className="image-viewer-tools">
-          <IconButton icon={ZoomOut} label="縮小" title={zoomOutKey ? `縮小（${zoomOutKey}）` : "縮小"} iconSize={16} onClick={zoom.zoomOut} />
+          <IconButton icon={ZoomOut} label="縮小" title={withKey("縮小", zoomOutKey)} iconSize={16} onClick={zoom.zoomOut} />
           <span className="image-viewer-zoom" aria-live="polite" aria-label={`倍率 ${zoom.percent}%`}>
             {zoom.percent}%
           </span>
-          <IconButton icon={ZoomIn} label="拡大" title={zoomInKey ? `拡大（${zoomInKey}）` : "拡大"} iconSize={16} onClick={zoom.zoomIn} />
+          <IconButton icon={ZoomIn} label="拡大" title={withKey("拡大", zoomInKey)} iconSize={16} onClick={zoom.zoomIn} />
           <IconButton
             icon={zoom.fitted ? Expand : Shrink}
             label={zoom.fitted ? "100%（実寸）で表示" : "画面に合わせる"}

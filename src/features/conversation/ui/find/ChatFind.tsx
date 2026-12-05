@@ -1,7 +1,7 @@
 import "./ChatFind.css";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { findPattern, spansIn, type FindPattern } from "@/foundation/ui/lib/textFind";
 import type { ChatEvent } from "@shared/chat/chatEvent";
@@ -149,7 +149,7 @@ export function ChatFind({
       value={query}
       onChange={setQuery}
       placeholder="このチャットを検索"
-      inputProps={{ title: findKey ? `このチャットの中を検索（${findKey}）` : "このチャットの中を検索" }}
+      inputProps={{ title: withKey("このチャットの中を検索", findKey) }}
       invalid={invalid}
       options={options}
       onToggleOption={toggle}

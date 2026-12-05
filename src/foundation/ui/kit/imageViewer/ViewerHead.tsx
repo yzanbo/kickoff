@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { dialogKeys } from "@/foundation/ui/kit/keys";
 
@@ -14,7 +14,7 @@ export function ViewerHead({ name, children, onClose }: { name: string; children
       </span>
       {children}
       <span className="image-viewer-close">
-        <CloseButton title={closeKey ? `閉じる（${closeKey}）` : "閉じる"} iconSize={16} onClick={onClose} />
+        <CloseButton title={withKey("閉じる", closeKey)} iconSize={16} onClick={onClose} />
       </span>
     </div>
   );

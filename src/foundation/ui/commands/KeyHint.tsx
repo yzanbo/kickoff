@@ -17,6 +17,9 @@ export function useCommandKeys(target: string | KeyEntry, { all = false }: { all
   return all ? labels.join(" / ") : labels[0];
 }
 
+/** 文にキーの表示を「（）」で添える（キーがなければ文だけ。title・薄い文に、利用者が外せるキーを出すとき） */
+export const withKey = (text: string, key: string | null): string => (key ? `${text}（${key}）` : text);
+
 /** キーの表示の小さなバッジ（キーの登録の一覧の項目の id か宣言、またはキーの書き方を渡す） */
 export function KeyHint(props: { command: string | KeyEntry } | { keys: KeyCombo }) {
   const fromCommand = useCommandKeys("command" in props ? props.command : "");

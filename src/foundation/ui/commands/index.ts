@@ -3,6 +3,6 @@ export { commands, currentKeysOf, fixedKey, keyItems, keyLabelsOf, localKey, mat
 export type { Command, CommandContext, KeyEntry } from "./commands";
 export { keyLabel, matchKey } from "./keyCombo";
 export type { KeyCombo } from "./keyCombo";
-export { KeyHint, useCommandKeyList, useCommandKeys } from "./KeyHint";
+export { KeyHint, useCommandKeyList, useCommandKeys, withKey } from "./KeyHint";
 export { useCommandShortcuts } from "./useCommandShortcuts";
 export { commandHandler, useCommandHandler } from "./commandHandler";

@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { runCommandKey } from "./commands";
-import { commandHandler, commands, fixedKey, KeyHint, keyItems, keyLabel, keyLabelsOf, localKey, matchIndexOf, matchKey, matchKeyOf, runCommand, useCommandKeys, type Command, type CommandContext } from "./index";
+import { commandHandler, commands, fixedKey, KeyHint, keyItems, keyLabel, keyLabelsOf, localKey, matchIndexOf, matchKey, matchKeyOf, runCommand, useCommandKeys, withKey, type Command, type CommandContext } from "./index";
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, mods: Partial<KeyInput & { defaultPrevented: boolean }> = {}): KeyInput & { defaultPrevented: boolean } => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, defaultPrevented: false, ...mods });
@@ -162,6 +162,11 @@ test("useCommandKeys・KeyHint: その場所だけで効くキーは宣言を渡
   renderToString(createElement(Probe));
   assert.deepEqual(shown, ["Esc"]);
   assert.equal(renderToString(createElement(KeyHint, { command: stop })), "<kbd>Esc</kbd>");
+});
+
+test("withKey: キーがあれば文に「（キー）」を添え、なければ文だけ（外したキーを「（null）」と出さない）", () => {
+  assert.equal(withKey("設定", "⌘,"), "設定（⌘,）");
+  assert.equal(withKey("設定", null), "設定");
 });
 
 test("commandHandler: 出ている部品の操作をすべて呼び、どれかが走らせたら true。なければ・どれも false なら false", () => {

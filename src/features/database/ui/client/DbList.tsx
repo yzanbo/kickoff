@@ -2,7 +2,7 @@ import "./DbList.css";
 import type { ReactNode } from "react";
 import { Copy, FolderInput, PanelLeftClose, Plus, Search } from "lucide-react";
 import type { DbConnection } from "@shared/database/types";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -131,7 +131,7 @@ function DbListFrame({
     <aside ref={widthPaneRef} className={cx("db-list", narrow && "overlay")} style={narrow ? undefined : { width: width.size }}>
       <div className="db-list-head bar">
         <span className="db-list-title">{title}</span>
-        <IconButton icon={Search} label={findKey ? `テーブル・列を探す（${findKey}）` : "テーブル・列を探す"} onClick={onFind} disabled={!findable} />
+        <IconButton icon={Search} label={withKey("テーブル・列を探す", findKey)} onClick={onFind} disabled={!findable} />
         {tools}
         <IconButton icon={PanelLeftClose} label="一覧を隠す" onClick={onHide} />
       </div>

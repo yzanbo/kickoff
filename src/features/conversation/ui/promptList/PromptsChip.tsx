@@ -1,7 +1,7 @@
 import "./PromptsChip.css";
 import { CornerDownLeft, Eraser, History, MessageCircleQuestion } from "lucide-react";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { pickerKeys } from "@/foundation/ui/kit/keys";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
@@ -115,7 +115,7 @@ export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
                   jump(items[nav.index]);
                 } else nav.onKeyDown(e);
               }}
-              placeholder={searchHints ? `指示を探す（${searchHints}）` : "指示を探す"}
+              placeholder={withKey("指示を探す", searchHints)}
               label="指示の履歴を探す"
             />
           </div>

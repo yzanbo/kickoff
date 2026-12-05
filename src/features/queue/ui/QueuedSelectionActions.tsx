@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowUpToLine, Merge, Pencil, SendHorizontal, Trash2, X } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { queueKeys } from "./keys";
 import { useQueueActions } from "./queueContext";
@@ -59,7 +59,7 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
           title={`選んだ ${n} 件を消す（確かめてから）`}
           onClick={group.remove}
         />
-        <IconButton icon={X} iconSize={13} label="選ぶのをやめる" title={clearKey ? `選ぶのをやめる（${clearKey}）` : "選ぶのをやめる"} onClick={clearSelection} />
+        <IconButton icon={X} iconSize={13} label="選ぶのをやめる" title={withKey("選ぶのをやめる", clearKey)} onClick={clearSelection} />
       </span>
     </div>
   );
