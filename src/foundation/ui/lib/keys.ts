@@ -1,4 +1,5 @@
-// キー操作の判定（日本語入力の変換中・送る Enter・やめる Esc・修飾キー）。どの欄・どの部品でも同じ決まりにする（React に依存しない）
+// キー操作の土台（日本語入力の変換中か・キーをここで使い切る・押している修飾キー・Mac か・ピントの枠を出すキーか）。どの欄・どの部品でも同じ決まりにする（React に依存しない）。
+// どのキーを押したかは、キーの登録の一覧の宣言で判定する（matchKeyOf。キーの書き方ごとの比べ方は matchKey）
 
 /** キーの知らせ（DOM の KeyboardEvent と React の KeyboardEvent のどちらでも。テストでは中身だけの物を渡せる） */
 export interface KeyInput {
@@ -21,56 +22,6 @@ export interface KeyInput {
  */
 export function isComposing(e: KeyInput): boolean {
   return Boolean(e.isComposing || e.nativeEvent?.isComposing) || e.keyCode === 229;
-}
-
-/** 修飾キー（書いたものだけを押していること。省いたものは押していない） */
-export interface Modifiers {
-  meta?: boolean;
-  ctrl?: boolean;
-  alt?: boolean;
-  shift?: boolean;
-}
-
-/** 押している修飾キーが、ちょうど mods か */
-export function hasModifiers(e: KeyInput, { meta = false, ctrl = false, alt = false, shift = false }: Modifiers = {}): boolean {
-  return e.metaKey === meta && e.ctrlKey === ctrl && e.altKey === alt && e.shiftKey === shift;
-}
-
-/** key（e.key。1 文字なら大文字・小文字を区別しない）を、ちょうど mods の修飾キーで押したか（変換中は除く） */
-export function isKey(e: KeyInput, key: string, mods?: Modifiers): boolean {
-  const same = key.length === 1 ? e.key.toLowerCase() === key.toLowerCase() : e.key === key;
-  return same && hasModifiers(e, mods) && !isComposing(e);
-}
-
-/**
- * 送る・決める Enter か（Shift+Enter は改行なので除く。⌘ / Ctrl を添えた Enter は含む。変換を確定する Enter は除く）。
- * metaShift: ⌘⇧Enter も含める（チャット欄の「あとで」）
- */
-export function isSubmitKey(e: KeyInput, { metaShift = false }: { metaShift?: boolean } = {}): boolean {
-  return e.key === "Enter" && (!e.shiftKey || (metaShift && e.metaKey)) && !isComposing(e);
-}
-
-/**
- * 選んでいる行・カード・タブの名前を変え始める Enter か（修飾キーなし。変換を確定する Enter は除く）。
- * Finder と同じく、一覧の物にピントがあるときの Enter は名前の変更にし、開くのは押す・Space にする
- */
-export function isRenameKey(e: KeyInput): boolean {
-  return isKey(e, "Enter");
-}
-
-/** 選んでいる行・カードを開く Space か（修飾キーなし） */
-export function isOpenKey(e: KeyInput): boolean {
-  return isKey(e, " ");
-}
-
-/** 保存する ⌘S か（Mac 以外の Ctrl+S も。ほかの修飾キーを添えたもの・変換中は除く） */
-export function isSaveKey(e: KeyInput): boolean {
-  return isKey(e, "s", { meta: true }) || isKey(e, "s", { ctrl: true });
-}
-
-/** やめる Esc か（修飾キーなし。変換をやめる Esc は除く） */
-export function isCancelKey(e: KeyInput): boolean {
-  return isKey(e, "Escape");
 }
 
 /**

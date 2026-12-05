@@ -3,9 +3,10 @@ import { Filter, Plus, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { DB_FILTER_OP_LABELS, DB_FILTER_OPS, type DbFilter, type DbFilterOp, type DbRowFilter } from "@shared/database/types";
 import { activeFilters, filterNeedsValue } from "@shared/database/dbFilter";
-import { isSubmitKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
+import { databaseKeys } from "@/features/database/ui/keys";
 
 type Mode = "conditions" | "where";
 const MODES: { value: Mode; label: string }[] = [
@@ -17,7 +18,7 @@ const blank = (column: string): DbFilter => ({ column, op: "eq", value: "" });
 
 /**
  * テーブルのデータの絞り込みの帯: 条件（列 ▾・演算子 ▾・値。「＋ 条件」で足し、すべてを満たす行）か、WHERE の文を書く。
- * 書いている間は下書きで、「絞る」か Enter で当てる（applied はタブに覚えた、いま当てている絞り込み）
+ * 書いている間は下書きで、「絞る」か当てるキー（databaseKeys.applyFilter。既定 Enter）で当てる（applied はタブに覚えた、いま当てている絞り込み）
  */
 export function TableFilterBar({ columns, applied, onApply }: { columns: string[]; applied: DbRowFilter | undefined; onApply: (filter: DbRowFilter | null) => void }) {
   const [mode, setMode] = useState<Mode>(applied?.where ? "where" : "conditions");
@@ -45,12 +46,14 @@ export function TableFilterBar({ columns, applied, onApply }: { columns: string[
   };
   const update = (i: number, patch: Partial<DbFilter>) => setRows((rs) => rs.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   const onKey = (e: React.KeyboardEvent) => {
-    if (isSubmitKey(e)) {
+    if (matchKeyOf(e, databaseKeys.applyFilter)) {
       e.preventDefault();
       apply();
     }
   };
   const active = Boolean(applied);
+  // 「絞る」の説明に添えるキー（なければ添えない）
+  const applyKey = useCommandKeys(databaseKeys.applyFilter);
 
   return (
     <div className="db-filter-bar bar">
@@ -88,7 +91,7 @@ export function TableFilterBar({ columns, applied, onApply }: { columns: string[
         </div>
       )}
       <span className="db-filter-actions">
-        <button type="button" className="btn btn-primary" data-size="sm" onClick={apply} data-tip="この絞り込みで取り直す" data-tip-keys="Enter">
+        <button type="button" className="btn btn-primary" data-size="sm" onClick={apply} data-tip="この絞り込みで取り直す" data-tip-keys={applyKey ?? undefined}>
           <Filter size={12} aria-hidden /> 絞る
         </button>
         {active && (

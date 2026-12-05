@@ -1,5 +1,6 @@
 // database が拡張点に出すもの（app/renderer/registry.ts が入れる）
 import { AI_DB_QUERY_TOOL } from "@shared/database/tools";
+import { keyItems } from "@/foundation/ui/commands";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { lazyPart } from "@/foundation/ui/points";
 import { allViewContributions, projectViews } from "@/features/projects/ui";
@@ -17,6 +18,7 @@ import { databaseDescriber } from "@/features/database/ui/client/viewDescriber";
 import { allDbView } from "@/features/database/ui/allDb/allDbView";
 import { allDbUserView } from "@/features/database/ui/allDb/allDbUserView";
 import { userViewAllViews } from "@/features/userView/ui";
+import { databaseKeys } from "./keys";
 
 export const contributes = [
   projectViews.item(databaseView),
@@ -41,4 +43,6 @@ export const contributes = [
   ...allViewContributions(allDbView),
   // AI の get_user_view に返す、全 DB の右の DB クライアントの前のタブ（見せない接続は名前も出さない）
   userViewAllViews.item(allDbUserView),
+  // その場所だけで効くキー（テーブル・列を探す・SQL を流す・絞り込み・結果の表のセル）
+  ...keyItems(databaseKeys),
 ];

@@ -5,8 +5,9 @@ import type { DbConnection } from "@shared/database/types";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { cx } from "@/foundation/ui/lib/cx";
-import { hasAppModifier } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { closeTab, keepTab } from "@/features/database/ui/tabList";
+import { databaseKeys } from "@/features/database/ui/keys";
 import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
 import { closeConnectionTabs, openErTab, openNoteTab, openNewSqlTab, openPreviewTab, openTableTab, setSqlConnection, tableTabKey, type DbClientTab } from "@/features/database/ui/dbClientTabs";
 import { storage } from "@/features/database/ui/storage";
@@ -183,9 +184,9 @@ export function DatabaseClient({ projectId, surface, worktree, inside }: { proje
       <div
         ref={root}
         className={cx("db-client tool-frame", compact && "narrow")}
-        // ⌘⇧O: テーブル・列を探す（ピントがこの DB クライアントの中にあるとき）
+        // テーブル・列を探すキー（databaseKeys.find。既定 ⌘⇧O）: ピントがこの DB クライアントの中にあるとき
         onKeyDown={(e) => {
-          if (hasAppModifier(e) && e.shiftKey && !e.altKey && e.code === "KeyO" && findIn.length > 0) {
+          if (findIn.length > 0 && matchKeyOf(e, databaseKeys.find)) {
             e.preventDefault();
             setDialog({ kind: "find" });
           }

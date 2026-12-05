@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { consumeKey, hasAppModifier, hasModifiers, heldMetaOf, isCancelKey, isComposing, isFocusRingKey, isKey, isOpenKey, isRenameKey, isSaveKey, isSubmitKey, type KeyInput } from "./keys";
+import { consumeKey, hasAppModifier, heldMetaOf, isComposing, isFocusRingKey, type KeyInput } from "./keys";
 
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
@@ -10,54 +10,6 @@ test("isComposing: 変換中の印（React の nativeEvent・DOM の isComposing
   assert.equal(isComposing(key("Enter", { isComposing: true })), true);
   // 変換を確定する Enter で isComposing を立てない環境
   assert.equal(isComposing(key("Enter", { keyCode: 229, nativeEvent: { isComposing: false } })), true);
-});
-
-test("isSubmitKey: Enter と ⌘Enter は送る。Shift+Enter（改行）と変換を確定する Enter は送らない", () => {
-  assert.equal(isSubmitKey(key("Enter")), true);
-  assert.equal(isSubmitKey(key("Enter", { metaKey: true })), true);
-  assert.equal(isSubmitKey(key("Enter", { shiftKey: true })), false);
-  assert.equal(isSubmitKey(key("Enter", { keyCode: 229 })), false);
-  assert.equal(isSubmitKey(key("a")), false);
-});
-
-test("isSubmitKey: metaShift なら ⌘⇧Enter も送る（Shift+Enter は改行のまま・変換を確定する ⌘⇧Enter は送らない）", () => {
-  assert.equal(isSubmitKey(key("Enter", { metaKey: true, shiftKey: true })), false);
-  assert.equal(isSubmitKey(key("Enter", { metaKey: true, shiftKey: true }), { metaShift: true }), true);
-  assert.equal(isSubmitKey(key("Enter", { shiftKey: true }), { metaShift: true }), false);
-  assert.equal(isSubmitKey(key("Enter", { metaKey: true, shiftKey: true, keyCode: 229 }), { metaShift: true }), false);
-});
-
-test("isCancelKey: 修飾キーのない Esc だけ（変換をやめる Esc は除く）", () => {
-  assert.equal(isCancelKey(key("Escape")), true);
-  assert.equal(isCancelKey(key("Escape", { shiftKey: true })), false);
-  assert.equal(isCancelKey(key("Escape", { isComposing: true })), false);
-});
-
-test("isSaveKey: ⌘S と Ctrl+S（大文字も）だけ。⌘⇧S・ほかのキー・変換中は保存しない", () => {
-  assert.equal(isSaveKey(key("s", { metaKey: true })), true);
-  assert.equal(isSaveKey(key("S", { ctrlKey: true })), true);
-  assert.equal(isSaveKey(key("s", { metaKey: true, shiftKey: true })), false);
-  assert.equal(isSaveKey(key("s")), false);
-  assert.equal(isSaveKey(key("d", { metaKey: true })), false);
-  assert.equal(isSaveKey(key("s", { metaKey: true, isComposing: true })), false);
-});
-
-test("isRenameKey / isOpenKey: 名前の変更は修飾キーのない Enter（変換を確定する Enter は除く）、開くのは修飾キーのない Space", () => {
-  assert.equal(isRenameKey(key("Enter")), true);
-  assert.equal(isRenameKey(key("Enter", { metaKey: true })), false);
-  assert.equal(isRenameKey(key("Enter", { shiftKey: true })), false);
-  assert.equal(isRenameKey(key("Enter", { keyCode: 229 })), false);
-  assert.equal(isOpenKey(key(" ")), true);
-  assert.equal(isOpenKey(key(" ", { shiftKey: true })), false);
-  assert.equal(isOpenKey(key("Enter")), false);
-});
-
-test("isKey: 修飾キーはちょうど合うものだけ。1 文字のキーは大文字・小文字を区別しない", () => {
-  assert.equal(isKey(key("ArrowDown", { metaKey: true }), "ArrowDown", { meta: true }), true);
-  assert.equal(isKey(key("ArrowDown", { metaKey: true, altKey: true }), "ArrowDown", { meta: true }), false);
-  assert.equal(isKey(key("R", { ctrlKey: true }), "r", { ctrl: true }), true);
-  assert.equal(isKey(key("r", { ctrlKey: true, shiftKey: true }), "r", { ctrl: true }), false);
-  assert.equal(hasModifiers(key("x")), true);
 });
 
 test("heldMetaOf: ⌘ だけ・⌘⇧ を見分け、⌘ を押していない・Ctrl / Option も押しているときは null", () => {
