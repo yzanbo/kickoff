@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
 import { createChat, followupPrompt, type StartChatInput } from "@/features/chat/core/input";
+import { prepareTranscriptHandoff } from "@/features/chat/core/transcriptHandoffPrepare";
 import { holdOf, queuePaused } from "@/features/chat/core/run/machine/state";
 import { recordEvent } from "./record";
 import { Conflict } from "@/foundation/core/errors";
@@ -10,6 +11,7 @@ import { providerCan } from "@shared/ai/providers";
 import type { ProviderId } from "@shared/settings/types";
 import type { Chat } from "@shared/chat/types";
 import type { RunShell } from "./shell";
+import type { ChatRun } from "./chatRun";
 import { withIdleChat } from "./idle";
 import { imagesOf } from "./turnStart";
 import type { TurnEndTasks } from "@/features/chat/core/turnEnd";
@@ -22,7 +24,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
    * 親の会話を写してから動かす（子チャット）。写す間（親の記録が大きいと数十秒）も作業中として数え（送る準備 inherit）、画面には
    * ChatLive の preparing_for（inherit）で「親の会話を引き継いでいます」を出す（写し終えるのを待たずに子チャットを作り、送った発言と作業中の行を出す）。
    * この間の「いま」は預かり、動かし始めたらその作業に伝える。止めたら、写し終えたところで動かさずに中断で終える。
-   * 写せなければ、引き継がずに始めることをお知らせに残して動かす
+   * 写せなければ、写すはずだった会話を記録で引き継いで動かす（handOffUncopied）
    */
   const inheritThenExecute = (chatId: number, prepare: () => Promise<string>, item: TurnRequest) => {
     const run = runs.get(chatId);
@@ -32,7 +34,7 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
       try {
         sessionId = await prepare();
       } catch (e) {
-        if (store.chats.get(chatId)) recordEvent(store, run, { type: "notice", message: `親の会話を引き継げませんでした（${errorMessage(e)}）。会話を引き継がずに始めます` });
+        if (store.chats.get(chatId)) await handOffUncopied(chatId, run, errorMessage(e));
       }
       // 写している間にチャットを消した・アプリを終える
       if (!store.chats.get(chatId) || shell.shuttingDown) {
@@ -42,6 +44,27 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
       if (sessionId) store.chats.update(chatId, { session_id: sessionId });
       void shell.execute(chatId, item, "message", null);
     })();
+  };
+
+  /**
+   * 写せなかった会話を記録で引き継ぐ（写せない時点と同じ。写して始める印 conversation_copied までのこのチャットの記録から作り、印が写した元の記録をさかのぼる）。
+   * 記録は最初の発言のあとに残り、新しい会話で作業が最後まで終わるまで添える。印・添付の口がない・用意できなければ、引き継がずに始める
+   */
+  const handOffUncopied = async (chatId: number, run: ChatRun, reason: string) => {
+    const events = store.events.list(chatId);
+    const copied = events.find((e) => e.type === "conversation_copied");
+    const files = deps.attachments;
+    const prepared = copied && files ? await prepareTranscriptHandoff({ files, events: store.events }, chatId, events, { through: copied.id }).catch(() => null) : null;
+    if (!store.chats.get(chatId)) {
+      if (prepared?.created.length) await files?.discard(prepared.created.map((a) => a.id)).catch(() => {});
+      return;
+    }
+    if (!prepared) {
+      recordEvent(store, run, { type: "notice", message: `親の会話を引き継げませんでした（${reason}）。会話を引き継がずに始めます` });
+      return;
+    }
+    recordEvent(store, run, { type: "transcript_handoff", context: prepared.context, ...(prepared.created.length ? { attachments: prepared.created } : {}) });
+    recordEvent(store, run, { type: "notice", message: `親の会話をそのまま写せなかったので（${reason}）、会話の記録で引き継いで始めます` });
   };
 
   /** 送信前の引き継ぎ失敗をやり直す。すでに記録した指示は同じ発言として再開する。 */

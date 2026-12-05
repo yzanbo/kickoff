@@ -11,10 +11,10 @@ import { forkFrom, resumePointAt } from "./sessionPoints";
 export type Continuation =
   /** 引き継ぐ会話がない（最初から） */
   | { kind: "fresh" }
-  /** 時点を指して会話を写す（provider.fork） */
-  | { kind: "fork"; point: { session_id: string; message_id: string } }
-  /** 会話を丸ごと写す（provider.copySession。写す会話の最後が時点のときだけ） */
-  | { kind: "copy"; session_id: string }
+  /** 時点を指して会話を写す（provider.fork。through: 写す最後の記録 = 起点の ID） */
+  | { kind: "fork"; point: { session_id: string; message_id: string }; through: number }
+  /** 会話を丸ごと写す（provider.copySession。写す会話の最後が時点のときだけ。through: 写す最後の記録 = 起点の ID） */
+  | { kind: "copy"; session_id: string; through: number }
   /** 会話の記録で引き継ぐ（through: 渡す最後の記録の ID） */
   | { kind: "transcript"; through: number };
 
@@ -28,7 +28,7 @@ export const copyAbilityOf = (provider: AgentProvider): CopyAbility => ({ fork: 
 
 /**
  * events[0..end) の会話を、新しい会話にどう引き継ぐか（純粋）。session: その会話を持つチャットのいまのセッション。
- * - 引き継ぐ会話がない（範囲の中の最後のコンテキストの消去より後に、発言・返答・ほかのチャットから引き継いだ記録がない）: fresh
+ * - 引き継ぐ会話がない（範囲の中の最後のコンテキストの消去より後に、発言・返答・ほかのチャットから写した印・記録で引き継いだ記録がない）: fresh
  * - end より後に区切り（作業場所の移動・AI の切り替え）がある: transcript（時点のセッションは元の作業場所の・ほかの AI の会話で、いまの作業場所・AI では続けられない）
  * - 起点（resumePointAt）があり、時点を指して写せる AI: fork（起点より後の止めた・失敗した作業は写らない。前からの決まり）
  * - 丸ごと写せる AI で、起点がいまのセッションの最後（起点より後に発言がない = セッションにそれより後のやり取りがない）: copy
@@ -38,17 +38,19 @@ export function continuationAt(events: readonly ChatEvent[], at: { end: number; 
   const stop = Math.min(at.end, events.length);
   const scope = events.slice(0, stop);
   const cleared = scope.findLastIndex((e) => e.type === "context_cleared");
-  const talked = scope.slice(cleared + 1).some((e) => e.type === "user" || e.type === "text" || (e.type === "transcript_handoff" && e.data.from_chat_id !== undefined));
+  const talked = scope
+    .slice(cleared + 1)
+    .some((e) => e.type === "user" || e.type === "text" || e.type === "conversation_copied" || (e.type === "transcript_handoff" && e.data.from_chat_id !== undefined));
   if (!talked) return { kind: "fresh" };
   const transcript: Continuation = { kind: "transcript", through: scope[stop - 1].id };
   if (events.slice(stop).some(isBoundaryEvent)) return transcript;
   if (at.can.fork) {
     const point = resumePointAt(events, stop, true);
-    if (point?.message_id) return { kind: "fork", point: { session_id: point.session_id, message_id: point.message_id } };
+    if (point?.message_id) return { kind: "fork", point: { session_id: point.session_id, message_id: point.message_id }, through: events[point.index].id };
   }
   if (at.can.copy) {
     const point = resumePointAt(events, stop, false);
-    if (point && point.session_id === at.session && !events.slice(point.index + 1).some((e) => e.type === "user")) return { kind: "copy", session_id: point.session_id };
+    if (point && point.session_id === at.session && !events.slice(point.index + 1).some((e) => e.type === "user")) return { kind: "copy", session_id: point.session_id, through: events[point.index].id };
   }
   return transcript;
 }

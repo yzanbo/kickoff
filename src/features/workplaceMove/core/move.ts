@@ -139,7 +139,7 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
  */
 async function restartHandoff(deps: WorkplaceMoveDeps, chatId: number, manual: boolean): Promise<{ context: string; created: Attachment[] }> {
   try {
-    const prepared = await prepareTranscriptHandoff(transcriptFilesOf(deps.uploads), chatId, deps.store.events.list(chatId));
+    const prepared = await prepareTranscriptHandoff({ files: transcriptFilesOf(deps.uploads), events: deps.store.events }, chatId, deps.store.events.list(chatId));
     return { context: `作業場所を移したので、新しい会話で続けます。${prepared.context}`, created: prepared.created };
   } catch (e) {
     if (manual) throw new Invalid(`新しい会話に渡す会話の記録を用意できなかったので、作業場所を移しませんでした（${errorMessage(e)}）`);

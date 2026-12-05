@@ -22,8 +22,8 @@ function twoTurns() {
 }
 
 test("時点を指して写せる AI は、いちばん近い最後まで終わった作業の終わりから写し、引き継ぐ会話がなければ最初から", () => {
-  const { events } = twoTurns();
-  assert.deepEqual(continuationAt(events, { end: 2, can: FORK, session: "s1" }), { kind: "fork", point: { session_id: "s1", message_id: "m1" } });
+  const { events, r1 } = twoTurns();
+  assert.deepEqual(continuationAt(events, { end: 2, can: FORK, session: "s1" }), { kind: "fork", point: { session_id: "s1", message_id: "m1" }, through: r1.id });
   assert.deepEqual(continuationAt(events, { end: 0, can: FORK, session: "s1" }), { kind: "fresh" });
   // コンテキストを消去したあとの最初の発言からは、最初から
   const { ev, events: more } = twoTurns();
@@ -34,7 +34,7 @@ test("時点を指して写せる AI は、いちばん近い最後まで終わ�
 test("丸ごとしか写せない AI は、いまのセッションの最後の時点だけ丸ごと写し、ほかの時点は記録で引き継ぐ", () => {
   const { ev, events, r1, r2 } = twoTurns();
   // 最後の作業の終わりからの分岐・子チャット: 丸ごと写す（message_id がなくてよい）
-  assert.deepEqual(continuationAt(events, { end: 4, can: COPY, session: "s1" }), { kind: "copy", session_id: "s1" });
+  assert.deepEqual(continuationAt(events, { end: 4, can: COPY, session: "s1" }), { kind: "copy", session_id: "s1", through: r2.id });
   // 途中の時点からの分岐・巻き戻し: セッションにそれより後のやり取りがあるので記録で
   assert.deepEqual(continuationAt(events, { end: 2, can: COPY, session: "s1" }), { kind: "transcript", through: r1.id });
   // いまのセッションでない（コンテキストを消去した・ほかの会話を指す）なら記録で
@@ -57,7 +57,7 @@ test("時点より後に区切りがあれば、どの AI も記録で引き継�
   assert.equal(continuationAt(after, { end: 5, can: FORK, session: "c1" }).kind, "transcript");
   // 作業場所を移した区切りの、移したあとの起点からは写せる
   const afterMove = [...moved, ev("user", { text: "3" })];
-  assert.deepEqual(continuationAt(afterMove, { end: 5, can: FORK, session: "s9" }), { kind: "fork", point: { session_id: "s9", message_id: "m1" } });
+  assert.deepEqual(continuationAt(afterMove, { end: 5, can: FORK, session: "s9" }), { kind: "fork", point: { session_id: "s9", message_id: "m1" }, through: moved[4].id });
 });
 
 test("ほかのチャットから記録で引き継いだだけの子チャットも、引き継ぐ会話があるものとして記録で渡す", () => {
@@ -69,6 +69,21 @@ test("ほかのチャットから記録で引き継いだだけの子チャッ�
   // このチャットの記録から作った引き継ぎ（巻き戻し・分岐）だけなら、会話ではない
   const own = ev("transcript_handoff", { context: "自分の記録" });
   assert.deepEqual(continuationAt([notice, own, user], { end: 2, can: FORK, session: null }), { kind: "fresh" });
+});
+
+test("親の会話を写して始めた子チャットの最初の発言へは、写した親の会話を記録で引き継ぐ（最初からにしない）", () => {
+  const ev = eventSequence();
+  const notice = ev("notice", { message: "親の会話を引き継いで始めました" });
+  const copied = ev("conversation_copied", { from_chat_id: 1, through: 99 });
+  const user = ev("user", { text: "子の質問" });
+  const end = ev("result", { status: "completed", session_id: "fork-1", message_id: "m2" });
+  const events = [notice, copied, user, end];
+  for (const can of [FORK, COPY, NONE]) assert.deepEqual(continuationAt(events, { end: 2, can, session: "fork-1" }), { kind: "transcript", through: copied.id });
+  // 最初の作業の終わりからは、写したセッションのまま写せる
+  assert.deepEqual(continuationAt(events, { end: 4, can: FORK, session: "fork-1" }), { kind: "fork", point: { session_id: "fork-1", message_id: "m2" }, through: end.id });
+  // 印より後にコンテキストを消去していれば、引き継ぐ会話はない
+  const cleared = [...events, ev("context_cleared", {}), ev("user", { text: "消去のあと" })];
+  assert.deepEqual(continuationAt(cleared, { end: 5, can: FORK, session: null }), { kind: "fresh" });
 });
 
 test("子チャットが引き継ぐ範囲: 作業中なら、その作業を始めた発言の手前まで。作業していなければ最後まで", () => {

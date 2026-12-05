@@ -47,7 +47,7 @@ export async function prepareAndCommitProviderSwitch(
   let prepared: TranscriptHandoff | null = null;
   let preparationError: string | null = null;
   try {
-    prepared = await prepareTranscriptHandoff(transcriptFilesOf(uploads), chat.id, events, { after: previousTarget?.last_event_id ?? 0 });
+    prepared = await prepareTranscriptHandoff({ files: transcriptFilesOf(uploads), events: store.events }, chat.id, events, { after: previousTarget?.last_event_id ?? 0 });
   } catch (error) {
     preparationError = `会話の引き継ぎを準備できませんでした: ${errorMessage(error)}`;
   }
@@ -93,7 +93,7 @@ export async function retryProviderHandoffPreparation(
   const project = store.projects.get(chat.project_id);
   if (!project) throw new Error("プロジェクトが見つかりません");
   const events = store.events.list(chatId, { before: pending.eventId });
-  const prepared = await prepareTranscriptHandoff(transcriptFilesOf(uploads), chatId, events, { after: pending.lastEventId ?? 0 });
+  const prepared = await prepareTranscriptHandoff({ files: transcriptFilesOf(uploads), events: store.events }, chatId, events, { after: pending.lastEventId ?? 0 });
   try {
     const git = await (deps.git ?? providerHandoffGit)(workdirOf(chat, project));
     deps.requireIdle(chatId);

@@ -25,7 +25,7 @@ export async function forkChat(
   const provider = providers[chat.provider];
   const continuation = continuationAt(events, { end: index + 1, can: copyAbilityOf(provider), session: chat.session_id });
   const sessionId = continuation.kind === "fork" || continuation.kind === "copy" ? await copyExactly(provider, continuation, cwd) : null;
-  const transcript = continuation.kind === "transcript" ? await prepareTranscriptHandoff(deps.files, chat.id, events, { through: continuation.through }) : null;
+  const transcript = continuation.kind === "transcript" ? await prepareTranscriptHandoff({ files: deps.files, events: store.events }, chat.id, events, { through: continuation.through }) : null;
 
   const forked = store.chats.create({
     project_id: chat.project_id,

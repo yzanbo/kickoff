@@ -50,7 +50,7 @@ export async function rewindChat(deps: RewindDeps, chat: Chat, input: { eventId:
       // ファイルも戻す: 写すと新しいセッションになり、ファイルの記録は元のセッションにしか残らないので先に戻す
       const restored = input.restoreFiles ? await restoreFiles(deps, chat, events, index, { cwd: input.cwd, dryRun: false }) : undefined;
       const sessionId = continuation.kind === "fork" || continuation.kind === "copy" ? await copyExactly(provider, continuation, input.cwd) : null;
-      const transcript = continuation.kind === "transcript" ? await prepareTranscriptHandoff(deps.files, chat.id, events, { through: continuation.through }) : null;
+      const transcript = continuation.kind === "transcript" ? await prepareTranscriptHandoff({ files: deps.files, events: deps.store.events }, chat.id, events, { through: continuation.through }) : null;
       try {
         // 写している間に状態が変わっていたら、記録を消さずにやめる
         still();

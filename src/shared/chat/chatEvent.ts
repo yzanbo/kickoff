@@ -78,6 +78,13 @@ export type ChatEventData =
    * 新しい会話で作業が最後まで終わるまで、送るたびに添える（store.events.pendingTranscriptHandoff）
    */
   | { type: "transcript_handoff"; context: string; attachments?: Attachment[]; from_chat_id?: number }
+  /**
+   * ほかのチャット（子チャットの親）の会話をそのまま写して始めた印（お知らせのあと・最初の発言の前に残す。画面には出さない）。
+   * from_chat_id: 写した元のチャット / through: 写した時点（元のチャットの記録の ID）。このチャットの会話の頭にはその記録までの会話があるが、
+   * このチャットの記録にはないので、記録で引き継ぐとき（巻き戻し・分岐・AI の切り替え・作業場所の移動）は元のチャットの記録もさかのぼって渡す
+   * （chat の transcriptSegments）。最初の発言への巻き戻しも、引き継ぐ会話があるものとして記録で引き継ぐ。写すのに失敗したら、写すはずだった会話を記録で引き継ぐ
+   */
+  | { type: "conversation_copied"; from_chat_id: number; through: number }
   /** 同じチャットで担当 AI を替えた区切り。これより前の発言へはファイルを戻せない（巻き戻し・分岐は記録で引き継ぐ）。 */
   | { type: "provider_switched"; from: ProviderId; to: ProviderId; handoff_attachments?: Attachment[]; queued_ids?: string[]; handoff_context?: string; handoff_status?: "ready" | "blocked" | "delivered" | "superseded" }
   /** 子チャットの答えを親チャットに渡した（子チャットの記録。turn_event_id: どの作業の終わりの答えか。via: 渡し方。parent_chat_id: 渡した先） */

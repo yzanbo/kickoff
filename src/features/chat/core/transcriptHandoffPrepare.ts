@@ -2,10 +2,16 @@
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { FileAttachment } from "@shared/chat/types";
 import type { ChatAttachments } from "./ports";
-import { inlineTail, transcriptAttachments, transcriptEvents, transcriptHeader, transcriptLines, type TranscriptRange } from "./transcriptHandoff";
+import { inlineTail, segmentLines, transcriptAttachments, transcriptHeader, transcriptSegments, type TranscriptRange } from "./transcriptHandoff";
 
 /** 記録で引き継ぐ文に使う添付の口 */
 export type TranscriptFiles = Pick<ChatAttachments, "saveText" | "locate">;
+
+/** 記録で引き継ぐ文を作る口（添付と、写して始めたチャットの元の記録を読む記録の店） */
+export interface TranscriptSources {
+  files: TranscriptFiles;
+  events: { list(chatId: number): ChatEvent[] };
+}
 
 export interface TranscriptHandoff {
   /** 新しい会話に送る指示に添える文 */
@@ -18,13 +24,15 @@ export interface TranscriptHandoff {
 
 /**
  * 範囲の会話の記録を、新しい会話に渡す文にする（AI を替えて続ける・作業場所を移しても続けられない AI・巻き戻し・分岐・子チャットで写せないとき）。
+ * 写して始めたチャットは、写した元のチャットの記録もさかのぼって入れる（transcriptSegments）。
  * 添付は中身を読まず場所だけ書き、長ければ全文をファイルに置いて直近の行だけを載せる。range.after があり、そのあとに会話がなければ、ないとだけ伝える
  */
-export async function prepareTranscriptHandoff(files: TranscriptFiles, chatId: number, events: readonly ChatEvent[], range: TranscriptRange = {}): Promise<TranscriptHandoff> {
-  const scoped = transcriptEvents(events, range);
+export async function prepareTranscriptHandoff(sources: TranscriptSources, chatId: number, events: readonly ChatEvent[], range: TranscriptRange = {}): Promise<TranscriptHandoff> {
+  const { files } = sources;
+  const segments = transcriptSegments(chatId, events, range, (id) => sources.events.list(id));
   const paths = new Map<string, string | null>();
   const missing: TranscriptHandoff["missing"] = [];
-  for (const e of scoped) {
+  for (const e of segments.flatMap((s) => s.events)) {
     if (e.type !== "user") continue;
     for (const a of transcriptAttachments([e])) {
       const at = await files.locate(a);
@@ -32,12 +40,12 @@ export async function prepareTranscriptHandoff(files: TranscriptFiles, chatId: n
       if (!at) missing.push({ eventId: e.id, id: a.id, name: a.name });
     }
   }
-  const lines = transcriptLines(scoped, paths);
+  const lines = segmentLines(chatId, segments, paths);
   if (lines.length === 0) {
     const none = range.after ? `前回この AI と話したあと、Kickoff のチャット ${chatId} に新しい会話はありません。` : `Kickoff のチャット ${chatId} には、引き継ぐ会話がまだありません。`;
     return { context: none, created: [], missing };
   }
-  const header = transcriptHeader(chatId);
+  const header = transcriptHeader(chatId, segments.some((s) => s.chatId !== chatId));
   const tail = inlineTail(lines);
   if (!tail.cut) return { context: [...header, ...tail.lines].join("\n"), created: [], missing };
   const full = await files.saveText(`chat-${chatId}-transcript-${lines.at(-1)!.eventId}.txt`, [...header, ...lines.map((l) => l.text)].join("\n"));

@@ -76,6 +76,8 @@ export async function startChildChat(
   // 親の会話を写す手順（写すのは親の記録の大きさに比例して時間がかかる。会話が長いと数十秒）か、記録で引き継ぐ文
   let fork: (() => Promise<string>) | undefined;
   let transcript: ChatEventDataOf<"transcript_handoff"> | undefined;
+  // 写して始める印（このチャットの記録にない親の会話を、あとで記録で引き継ぐときにさかのぼるため。chat の transcriptSegments）
+  let copied: ChatEventDataOf<"conversation_copied"> | undefined;
   let notice = asChild
     ? input.inherit
       ? `親のチャット「${parentName}」の会話を引き継いで始めました`
@@ -96,8 +98,9 @@ export async function startChildChat(
     if (continuation.kind === "fork" || continuation.kind === "copy") {
       // 子チャットは最新の区切り（最後の圧縮の要約とそのあと）だけを写す
       fork = () => copyExactly(provider, continuation, workdir, { keep: CHILD_FORK_KEEP });
+      copied = { from_chat_id: parent.id, through: continuation.through };
     } else if (continuation.kind === "transcript") {
-      const prepared = await prepareTranscriptHandoff(deps.files, parent.id, events, { through: continuation.through });
+      const prepared = await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, events, { through: continuation.through });
       transcript = { context: prepared.context, ...(prepared.created.length ? { attachments: prepared.created } : {}), from_chat_id: parent.id };
     } else {
       notice = asChild
@@ -109,7 +112,7 @@ export async function startChildChat(
   if (!input.text.trim() && !input.attachments?.length) {
     if (!fork && !transcript) throw new Invalid(input.inherit ? `親のチャット「${parentName}」には引き継げる会話がまだありません。聞きたいことを書いてください` : "メッセージか添付ファイルが必要です");
     const sessionId = fork ? await fork().catch(asInvalid) : null;
-    return openChildChat(store, parent, { sessionId, transcript, notice, eventId: anchorEventId(store, parent.id, input.eventId), options: input.options });
+    return openChildChat(store, parent, { sessionId, transcript, copied, notice, eventId: anchorEventId(store, parent.id, input.eventId), options: input.options });
   }
   const prompt = input.quote?.trim() ? `${quoteBlock(input.quote)}\n\n${input.text}` : input.text;
   const parentChatId = input.placement ? input.placement.parentChatId : parent.id;
@@ -131,6 +134,7 @@ export async function startChildChat(
     prepareSession: fork,
     notice,
     transcript,
+    copied,
   });
 }
 
@@ -150,7 +154,7 @@ function anchorEventId(store: Pick<ChatStoreDeps, "events">, parentChatId: numbe
 function openChildChat(
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups" | "aiDefaults">,
   parent: Chat,
-  init: { sessionId: string | null; transcript?: ChatEventDataOf<"transcript_handoff">; notice: string; eventId: number | null; options?: ChatOptionsPatch },
+  init: { sessionId: string | null; transcript?: ChatEventDataOf<"transcript_handoff">; copied?: ChatEventDataOf<"conversation_copied">; notice: string; eventId: number | null; options?: ChatOptionsPatch },
 ): Chat {
   const project = store.projects.get(parent.project_id)!;
   const created = store.chats.create({
@@ -168,5 +172,6 @@ function openChildChat(
   });
   store.events.add(created.id, { type: "notice", message: init.notice });
   if (init.transcript) store.events.add(created.id, { type: "transcript_handoff", ...init.transcript });
+  if (init.copied) store.events.add(created.id, { type: "conversation_copied", ...init.copied });
   return store.chats.update(created.id, { session_id: init.sessionId, branch: parent.branch, context_window: parent.context_window });
 }

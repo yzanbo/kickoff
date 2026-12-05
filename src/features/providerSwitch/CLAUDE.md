@@ -9,7 +9,7 @@
 - `ui/api.ts`（`providerSwitchApi`）・チップ `ProviderSwitchChip`・知らせ `ProviderHandoffNotice`
 
 ## 決まり
-- 渡す会話の記録は chat の `prepareTranscriptHandoff`（覚えた会話があれば、その位置より後の全部）。準備と確定は chat の `ProviderSwitchPort`、段取りは `withIdleChat`。確定は確認のハッシュが同じときだけ。準備中に作業・会話・送信待ちが変わったら保存せず、作った長文ファイルを片付ける。
+- 渡す会話の記録は chat の `prepareTranscriptHandoff`（覚えた会話があれば、その位置より後の全部。写して始めたチャットは写した元の記録も）。準備と確定は chat の `ProviderSwitchPort`、段取りは `withIdleChat`。確定は確認のハッシュが同じときだけ。準備中に作業・会話・送信待ちが変わったら保存せず、作った長文ファイルを片付ける。
 - 替え直してよいかは `handoffBlocksSwitch` 1 つ（確認・`switchProvider`・`commit` が使う）。
 - 引き継ぎの印を取るのは命令の実行（読むだけの判定で取らない）。動かす直前に `sending` と書き、DB のトランザクションと対にする。
 - 送ったあとの失敗・中断・起動時の `sending` は受信不明にし、利用者が確かめるまで送り直さない（`confirmResendProviderHandoff`）。

@@ -10,7 +10,7 @@
 - 子チャットは `parent_chat_id`・`parent_event_id` を持つふつうのチャット。親が作業中でも作れる。選択は親から引き継がず設定どおり（`resolveChatOptions`）。
 - 聞いた記録（`parent_event_id`）は必ず入れる: 指さなければ親のいちばん新しい記録（`anchorEventId`）、AI はその呼び出し（`ownCallEventId`）。親を巻き戻したらお知らせへ付け替える（`reanchorChildren`）。
 - カードは聞いた記録の区切りの下に出し、親は子の記録を読まない（コアの要約 `useChildCard`）。答える・送るのは子チャットの中。回答待ちは自動で開かず入力欄の上で知らせる。右の欄・別ウィンドウで表示中の子は重ねて開かない。
-- 引き継ぐのは親のいまの作業より前に終わったところまで（写せなければ記録で。`continuationAt`）。写すのは作ってから（`inheritThenExecute`）で、その間は作業中（`preparing_for: inherit`）に数え「いま」は預かる。
+- 引き継ぐのは親のいまの作業より前に終わったところまで（写せない時点・失敗も記録で。`continuationAt`）。写すのは作ってから（`inheritThenExecute`）で、その間は作業中（`preparing_for: inherit`）で「いま」は預かる。
 - 親と違う AI ならお知らせを残して引き継がない。写すのは直近の区切りだけ（`CHILD_FORK_KEEP`）。親子の文脈は送るたびに指示に添える。
 - 移動・削除・アーカイブは子孫ごと。アーカイブは `store.chats.archive` だけで変え、戻すのは `archived_with_parent` の印のあるものだけ。
 - 分岐は最後まで終わった作業からだけで、ファイルは戻さない。親から外すは親なしか先祖の子にだけ上げる（作業中は外さない）。元の親に `child_moved` を残し、右の欄のタブを閉じる。

@@ -35,6 +35,8 @@ export interface StartChatInput {
   notice?: string;
   /** 記録で引き継ぐ親の会話（子チャットで、親の会話を写せないとき。お知らせのあと・最初の発言の前に残し、最初の作業から添える） */
   transcript?: ChatEventDataOf<"transcript_handoff">;
+  /** 親の会話をそのまま写して始める印（子チャットで、sessionId・prepareSession で写すとき。お知らせのあと・最初の発言の前に残す） */
+  copied?: ChatEventDataOf<"conversation_copied">;
   /** 名前（1 行目・AI が付ける名前）のもとにする文（なければ prompt。子チャットでは引用を除いた質問だけ） */
   titleText?: string;
   /** ノートのチャット: どのノートについてのチャットか（ノートのフォルダからの相対パス） */
@@ -89,6 +91,7 @@ export async function createChat(deps: RunnerDeps, input: StartChatInput, create
   const chat = input.sessionId ? store.chats.update(made.id, { session_id: input.sessionId }) : made;
   if (input.notice) store.events.add(chat.id, { type: "notice", message: input.notice });
   if (input.transcript) store.events.add(chat.id, { type: "transcript_handoff", ...input.transcript });
+  if (input.copied) store.events.add(chat.id, { type: "conversation_copied", ...input.copied });
   const attachments = input.attachments ?? [];
   const messageUuid = randomUUID();
   store.events.add(chat.id, { type: "user", text: input.prompt, ...(attachments.length ? { attachments } : {}), message_uuid: messageUuid });

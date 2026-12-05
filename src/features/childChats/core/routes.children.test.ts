@@ -26,8 +26,10 @@ test("子チャット: 親の会話を引き継ぐと、親の最後まで終わ
   assert.deepEqual(provider.forks, [["s1", "m1", project.repo_path]]);
   // 最初の発言は、選んだ文の引用 ＋ 質問。前に引き継いだことのお知らせ
   const events = (await eventsOf(ctx, child.id));
-  assert.deepEqual(events.slice(0, 2).map((e) => e.type), ["notice", "user"]);
-  const user = events[1];
+  assert.deepEqual(events.slice(0, 3).map((e) => e.type), ["notice", "conversation_copied", "user"]);
+  // 写した時点（あとで記録で引き継ぐとき、親の記録をそこまでさかのぼる）
+  assert.deepEqual(events[1].data, { from_chat_id: parentId, through: answer.id });
+  const user = events[2];
   assert.equal(user.type === "user" && user.data.text, "> Hono の middleware\n\nこれはどういう意味？");
   // 続きのセッションから動く
   await until(() => provider.resumes.includes("fork-1"));
@@ -46,7 +48,7 @@ test("子チャット: 親の会話を写すのを待たずに作って最初の
   // 聞いた記録を指さずに作ると、作る時点の親のいちばん新しい記録から聞いたことにする（親の流れのその下に出す）
   assert.equal(child.parent_event_id, (await eventsOf(ctx, parentId)).at(-1)!.id);
   // まだ写している: 発言は残り、作業中で、引き継ぎ中の様子を配る。プロバイダーはまだ動かさない
-  assert.deepEqual((await eventsOf(ctx, child.id)).map((e) => e.type), ["notice", "user"]);
+  assert.deepEqual((await eventsOf(ctx, child.id)).map((e) => e.type), ["notice", "conversation_copied", "user"]);
   assert.equal((await isBusy(ctx, child.id)), true);
   assert.equal((await liveOf(ctx, child.id)).preparing_for, "inherit");
   assert.equal(child.session_id, null);
@@ -81,18 +83,69 @@ test("子チャット: 親の会話を写している間に止めると、写し
   assert.equal((await liveOf(ctx, child.id)).stopping, false);
 });
 
-test("子チャット: 親の会話を写せなければ、お知らせを残して引き継がずに動かす", async () => {
+test("子チャット: 親の会話を写せなければ、写すはずだった親の会話を記録で引き継いで動かす", async () => {
   const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
-  const { api, provider } = ctx;
-  const parentId = await finishedChat(ctx);
+  const { api, provider, store } = ctx;
+  const parentId = await finishedChat(ctx, "親の最初の依頼");
+  const parentUser = store.events.list(parentId).find((e) => e.type === "user")!;
   provider.forkError = "ENOSPC: no space left on device";
   const child = (await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "聞きたい", inherit: true } })).body;
   assert.equal(child.status === "running" || (await isBusy(ctx, child.id)), true);
   await until(async () => !(await isBusy(ctx, child.id)) && (await chatOf(ctx, child.id)).status === "completed");
-  const notices = (await eventsOf(ctx, child.id)).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
-  assert.ok(notices.some((m) => m.includes("親の会話を引き継げませんでした（ENOSPC: no space left on device）")));
-  // 引き継がずに（続きのセッションなしで）動かす
+  const events = await eventsOf(ctx, child.id);
+  const notices = events.flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.ok(notices.some((m) => m.includes("親の会話をそのまま写せなかったので（ENOSPC: no space left on device）、会話の記録で引き継いで始めます")));
+  const handoff = events.find((e) => e.type === "transcript_handoff");
+  assert.ok(handoff?.type === "transcript_handoff" && handoff.data.context.includes(`[利用者・記録 ${parentUser.id}]`));
+  // 続きのセッションなしで、親の記録を添えて動かす
   assert.equal(provider.resumes.at(-1) ?? null, null);
+  assert.ok(provider.lastTurnContext?.includes(`[利用者・記録 ${parentUser.id}]`));
+});
+
+test("子チャット: 親の会話を写して始めた子の最初の発言を巻き戻すと、写した時点までの親の会話を記録で引き継ぐ（最初からにしない）", async () => {
+  const ctx = setup({ features: ["childChats", "settings", "workplaceMove"] });
+  const { api, provider, store } = ctx;
+  const parentId = await finishedChat(ctx, "親の最初の依頼");
+  const parentUser = store.events.list(parentId).find((e) => e.type === "user")!;
+  const child = (await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "子の質問", inherit: true } })).body;
+  await until(async () => (await chatOf(ctx, child.id)).session_id === "fork-1");
+  await untilIdle(ctx, child.id);
+  // 写したあとの親の会話は渡さない
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: parentId }, body: { text: "写したあとの親の依頼" } });
+  await untilIdle(ctx, parentId);
+  const first = store.events.list(child.id).find((e) => e.type === "user")!;
+  const rewound = await api("POST /api/chats/:chatId/rewind", { params: { chatId: child.id }, body: { event_id: first.id, text: "子の質問を書き直し" } });
+  assert.equal(rewound.status, 200);
+  assert.equal(rewound.body.session_id, null);
+  await untilIdle(ctx, child.id);
+  assert.equal(provider.forks.length, 1);
+  assert.equal(provider.resumes.at(-1), null);
+  const handoff = store.events.list(child.id).find((e) => e.type === "transcript_handoff");
+  assert.ok(handoff?.type === "transcript_handoff");
+  assert.equal(handoff.data.from_chat_id, undefined);
+  assert.ok(handoff.data.context.includes(`[利用者・記録 ${parentUser.id}] "親の最初の依頼"`));
+  assert.doesNotMatch(handoff.data.context, /写したあとの親の依頼/);
+  assert.ok(provider.lastTurnContext?.includes(`[利用者・記録 ${parentUser.id}]`));
+});
+
+test("子チャット: 親の会話を写して始めた子が AI を替えると、渡す記録に写した時点までの親の会話も入れる", async () => {
+  const ctx = setup({ features: ["childChats", "settings", "workplaceMove", "providerSwitch"] });
+  const { api, provider, store } = ctx;
+  const parentId = await finishedChat(ctx, "親の最初の依頼");
+  const parentUser = store.events.list(parentId).find((e) => e.type === "user")!;
+  const child = (await api("POST /api/chats/:chatId/children", { params: { chatId: parentId }, body: { text: "子の質問", inherit: true } })).body;
+  await until(async () => (await chatOf(ctx, child.id)).session_id === "fork-1");
+  await untilIdle(ctx, child.id);
+  const preview = await api("GET /api/chats/:chatId/provider-switch", { params: { chatId: child.id }, query: { target: "codex" } });
+  assert.equal(preview.status, 200);
+  assert.equal((await api("POST /api/chats/:chatId/provider-switch", { params: { chatId: child.id }, body: { target: "codex", confirmation: preview.body.confirmation } })).status, 200);
+  const switched = store.events.list(child.id).find((e) => e.type === "provider_switched");
+  assert.ok(switched?.type === "provider_switched");
+  assert.match(switched.data.handoff_context ?? "", new RegExp(`\\[利用者・記録 ${parentUser.id}\\][\\s\\S]*\\[ここからチャット ${child.id} の会話\\][\\s\\S]*子の質問`));
+  const prompts = provider.prompts.length;
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: child.id }, body: { text: "Codex への指示" } });
+  await until(async () => !(await isBusy(ctx, child.id)) && provider.prompts.length === prompts + 1);
+  assert.ok(provider.lastTurnContext?.includes(`[利用者・記録 ${parentUser.id}]`));
 });
 
 test("子チャット: 文の頭に引用を入れて送ると、引用はそのまま指示に入り、名前は引用のあとの文から付ける", async () => {
@@ -179,8 +232,8 @@ test("子チャット: 聞くことなしで会話を引き継ぐと、親の会
   assert.equal(child.title, "");
   assert.equal(child.session_id, "fork-1");
   assert.equal((await isBusy(ctx, child.id)), false);
-  // 引き継いだお知らせだけ（発言はない）。まだ動かしていない
-  assert.deepEqual((await eventsOf(ctx, child.id)).map((e) => e.type), ["notice"]);
+  // 引き継いだお知らせと写した印だけ（発言はない）。まだ動かしていない
+  assert.deepEqual((await eventsOf(ctx, child.id)).map((e) => e.type), ["notice", "conversation_copied"]);
   assert.ok(!provider.resumes.includes("fork-1"));
   // 最初に送ると、写したセッションの続きから動き、その文が名前になる
   await api("POST /api/chats/:chatId/messages", { params: { chatId: child.id }, body: { text: "これはどういう意味？\n2 行目" } });
