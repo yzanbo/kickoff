@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { createContext, useContext, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -29,10 +29,12 @@ interface Props {
  * （useRovingList の focus。次で先頭・前で最後から）。
  * 開いたあとに自分の大きさを測って画面の中に収め、中身の大きさが変わったら置き直す（呼ぶ側で大きさを見積もらない）。
  * top layer に出すので、ポップオーバー・ダイアログの中から開いても上に出る。サイドバーの横スライド（transform）の中から開いても
- * 位置がずれず、文字の大きさなども開いた場所に影響されないよう、body の直下に出す
+ * 位置がずれず、文字の大きさなども開いた場所に影響されないよう、body の直下に出す（モーダルのダイアログの中から開いたときは、そのダイアログの直下。menuHost）
  */
 export function PopupMenu({ at, className, label, escape = "stop", ignore, onClose, children }: Props) {
   useOverlayOpen(true);
+  // 置く親は開いたときに 1 回だけ決める（開いている間にピントが動いても、置き場所を変えない）
+  const [host] = useState(menuHost);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose, { escape, ignore, isCloseKey: (e) => matchKeyOf(e, menuKeys.close) });
   useRovingList({ mode: "focus", ref, global: true, focusSelf: true, items: menuItems, moveKeys: menuKeys });
@@ -43,8 +45,17 @@ export function PopupMenu({ at, className, label, escape = "stop", ignore, onClo
         {children}
       </div>
     </MenuCloseContext.Provider>,
-    document.body,
+    host,
   );
+}
+
+/**
+ * メニューを置く親: モーダルのダイアログが開いていれば、そのダイアログ（ピントのあるもの。なければ文書の中でいちばん後ろのもの）、ほかは body。
+ * モーダルのダイアログが開いている間は、その外（body の直下）に置いた物は top layer で上に見えても押せず、ピントも入らないため
+ */
+function menuHost(): HTMLElement {
+  const modal = document.activeElement?.closest("dialog:modal") ?? [...document.querySelectorAll("dialog:modal")].at(-1);
+  return modal instanceof HTMLElement ? modal : document.body;
 }
 
 /**
