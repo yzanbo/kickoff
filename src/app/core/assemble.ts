@@ -116,7 +116,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   // 利用者が見ているもの（並びは通知の前のまま。送ったときの様子をチャットの送る口から受けるので、チャットのあとに作る）
   const userView = slot("userView", () => createUserView({ chat: chat().api }));
   // ここからはチャットの上の機能
-  const guard = slot("guard", () => createGuard({ trash: trash().api, ai: ai().api, chat: chat().api }, { sandbox: env.guard.sandbox, rules: env.platformParts.agentSandbox, diagnostics: env.platformParts.sandboxDiagnostics, relay: prepared.relay, trashCommandFile, self: env.guard.self }));
+  const guard = slot("guard", () => createGuard({ trash: trash().api, ai: ai().api, chat: chat().api }, { sandbox: env.guard.sandbox, rules: env.platformParts.agentSandbox, diagnostics: env.platformParts.sandboxDiagnostics, relay: prepared.relay, trashCommandFile, self: env.guard.self, storeDir: k.paths.dataDir }));
   const compact = slot("compact", () => createCompact({ chat: chat().api }));
   const subagents = slot("subagents", () => createSubagents({ chat: chat().api }));
   const childChats = slot("childChats", () => createChildChats(k, { chat: chat().api, ai: ai().api, uploads: attachments().api.uploads, workplace: k.workplace }));

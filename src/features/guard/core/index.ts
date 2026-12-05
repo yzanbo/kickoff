@@ -1,4 +1,5 @@
 // 守りの機能のコアの入口（ほかの機能はここだけを読む）
+import path from "node:path";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { AiApi } from "@/features/ai/core/index";
@@ -31,6 +32,8 @@ export interface GuardEnv {
   trashCommandFile?: string;
   /** エージェントを動かしている Kickoff 自身（自分を守る守り。テストは渡さない） */
   self?: SelfInfo;
+  /** Kickoff の保存先（砂場で読みも書きも止める。省けば止めない） */
+  storeDir?: string;
 }
 
 export interface GuardApi {
@@ -44,7 +47,15 @@ export interface GuardApi {
  */
 export function createGuard(deps: { trash: TrashApi; ai: Pick<AiApi, "providers">; chat: Pick<ChatApi, "addTurnContributor" | "onForget" | "store"> }, env: GuardEnv): CoreFeature<GuardApi> {
   const sources: GuardRuleSource[] = [];
-  const bashSandbox: BashSandboxDeps | undefined = env.sandbox ? { rules: env.rules, proxyPort: env.relay?.port ?? null, trashDir: env.trashCommandFile ? deps.trash.dir : null } : undefined;
+  const bashSandbox: BashSandboxDeps | undefined = env.sandbox
+    ? {
+        rules: env.rules,
+        proxyPort: env.relay?.port ?? null,
+        trashDir: env.trashCommandFile ? deps.trash.dir : null,
+        storeDir: env.storeDir ?? null,
+        commandDir: env.trashCommandFile ? path.dirname(env.trashCommandFile) : null,
+      }
+    : undefined;
   const contributor = guardTurnParts({
     toolGate: toolGateFactory(env.self, sources),
     bashSandbox,

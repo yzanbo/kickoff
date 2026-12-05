@@ -36,3 +36,18 @@ test("説明: ほかの作業場所は守りの断る文、外は Edit を案内
   assert.match((await sandboxDeniedNote(out, sandbox, null)) ?? "", /a\.txt: 書ける場所の外です/);
   assert.equal(await sandboxDeniedNote("exit=0", sandbox, judge), null);
 });
+
+test("説明: 保存先の中（例外の外）は、書ける場所の中でも読み書きできない場所として説明し、例外の中はふつうの説明", async () => {
+  const tmp = tempDir({ real: true });
+  const store = path.join(tmp, "kf");
+  const sandbox: SandboxPlan = {
+    writableDirs: [tmp],
+    readOnlyDirs: [],
+    unsandboxedCommands: [],
+    proxyPort: null,
+    store: { dir: store, readable: [path.join(store, "uploads")], writable: [path.join(store, "trash")] },
+  };
+  const note = await sandboxDeniedNote(`cat: ${path.join(store, "token")}: Operation not permitted\ntouch: ${path.join(store, "trash", ".git")}: Operation not permitted`, sandbox, null);
+  assert.match(note ?? "", /token: Kickoff の保存先か AI に見せないノートなので、読むことも書くこともできません/);
+  assert.match(note ?? "", /\.git: 砂場がいつも書かせないファイル/);
+});

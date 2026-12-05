@@ -68,8 +68,9 @@ const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];
 /**
  * 権限プロファイルのファイルの扱い。後に書いたものが同じ場所の前の扱いを上書きする順に並べる:
  * 書けるフォルダの直下の .git など（read）→ 書けるフォルダ（write。共有の .git が入っていれば作業場所の .git も書ける = いまと同じ）
- * → 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ AI に見せないノートと Kickoff の保存先（deny。読みも止める）。
- * 計画モードは書く場所を足さず（:read-only）、deny だけ。ネットワークは絞らない（Kickoff の決まり）
+ * → 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ Kickoff の保存先（deny）とその中の例外（read・write。
+ * 深い指定が浅い deny に勝つので戻せる）→ AI に見せないノート（deny。読みも止める。保存先の中でも例外より深いので勝つ）。
+ * 計画モードは書く場所を足さず（:read-only）、deny と保存先の中の例外（read）だけ。ネットワークは絞らない（Kickoff の決まり）
  */
 export function codexFilesystem(params: ProviderTurnParams): Record<string, FileSystemAccess> {
   const entries: Record<string, FileSystemAccess> = {};
@@ -79,6 +80,13 @@ export function codexFilesystem(params: ProviderTurnParams): Record<string, File
     for (const dir of writable) entries[dir] = "write";
     for (const dir of params.sandbox?.readOnlyDirs ?? []) entries[dir] = "read";
     if (tempDirOf(params) !== null) Object.assign(entries, { [SPECIAL_PATHS.slashTmp]: "read", [SPECIAL_PATHS.tmpdir]: "read" });
+  }
+  // Kickoff の保存先は丸ごと止め、中の例外は深い指定で戻す（上で決めた扱いがあればそのまま。計画モードは読むだけ）
+  const store = params.sandbox?.store ?? null;
+  if (store) {
+    entries[store.dir] = "deny";
+    for (const dir of store.readable) entries[dir] ??= "read";
+    for (const dir of store.writable) entries[dir] ??= params.permissionMode === "plan" ? "read" : "write";
   }
   for (const dir of params.sandbox?.deniedReadDirs ?? []) entries[dir] = "deny";
   return entries;

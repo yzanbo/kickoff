@@ -221,6 +221,21 @@ export interface SandboxPlan {
   commandTempDir?: string | null;
   /** 読ませない場所（AI に見せないノート。実体のパス）。読みを止める口のある砂場（Claude Code の denyRead・Codex の権限プロファイルの deny・包んだ砂場）が使う。省略 = なし */
   deniedReadDirs?: string[];
+  /** Kickoff の保存先の読み書きを止める決まり（guard の storeGuardOf が作る。3 つの砂場が同じものを使う）。省略・null = 止めない */
+  store?: StoreGuard | null;
+}
+
+/**
+ * Kickoff の保存先（DB・token・控えの置き場など）の読み書きを止める決まり（パスはどれも実体のパス）。
+ * 砂場は保存先を読みも書きも止めてから、中の例外だけを戻し、最後に deniedReadDirs（見せないノート）を止め直す
+ */
+export interface StoreGuard {
+  /** 保存先 */
+  dir: string;
+  /** 中で読むだけ許す場所（添付・kickoff-trash の置き場・保存先の中の読むだけのフォルダ） */
+  readable: string[];
+  /** 中で読み書きを許す場所（ゴミ箱・保存先の中の書けるフォルダ。書けるフォルダは writableDirs にも入っている） */
+  writable: string[];
 }
 
 /** CLI の決まりでいつも書ける場所（実体のパス。Claude Code の計画とメモリ）。書き込み先の守りが聞かずに通す */

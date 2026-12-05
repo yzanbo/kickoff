@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { bashSandboxFor, COMMAND_TEMP_FOLDER, electronLaunchScripts, ELECTRON_DIRECT_COMMANDS, HOME_CACHE_DIRS, HOME_STATE_DIRS, sandboxPromptLines, scriptRunCommands } from "./bashSandbox";
+import { bashSandboxFor, COMMAND_TEMP_FOLDER, electronLaunchScripts, ELECTRON_DIRECT_COMMANDS, HOME_CACHE_DIRS, HOME_STATE_DIRS, sandboxPromptLines, scriptRunCommands, storeGuardOf } from "./bashSandbox";
 
 const rules = (dirs: string[] = [], commands: string[] = []) => ({ tempDirs: [], writableDirs: async () => dirs, unsandboxedCommands: commands });
 
@@ -98,6 +98,32 @@ test("AI に見せないノートの場所は、実体のパスで読ませな�
   assert.deepEqual(sandbox.deniedReadDirs, [hidden]);
   assert.ok(!sandbox.writableDirs.includes(hidden));
   assert.deepEqual((await bashSandboxFor(deps, { workdir: work, writableDirs: [], readOnlyDirs: [] })).deniedReadDirs, []);
+});
+
+test("保存先の止め: 例外は保存先の中の書ける場所（読み書き）と読むだけの場所・kickoff-trash の置き場（読むだけ）だけ。保存先そのもの・見せないノートを中に持つ場所は例外にしない", () => {
+  const dirs = {
+    writable: ["/w", "/kf/trash", "/kf", "/kf/notes"],
+    readOnly: ["/kf/uploads", "/r", "/kf/trash"],
+    commandDir: "/kf/bin",
+    hidden: ["/kf/notes/_ai-hidden"],
+  };
+  assert.deepEqual(storeGuardOf("/kf", dirs), { dir: "/kf", readable: ["/kf/bin", "/kf/uploads"], writable: ["/kf/trash"] });
+  // 名前の頭が同じだけのフォルダは保存先の外
+  assert.deepEqual(storeGuardOf("/kf", { writable: ["/kfx/trash"], readOnly: [], commandDir: null, hidden: [] }), { dir: "/kf", readable: [], writable: [] });
+  assert.equal(storeGuardOf(null, dirs), null);
+});
+
+test("保存先の止め: 砂場の一覧の書ける場所（ゴミ箱）・読むだけの場所（添付）と kickoff-trash の置き場から、実体のパスで作る（保存先を渡さなければ止めない）", async () => {
+  const store = tempDir({ real: true });
+  const work = tempDir({ real: true });
+  const [bin, uploads, trash] = ["bin", "uploads", "trash"].map((d) => path.join(store, d));
+  for (const dir of [bin, uploads, trash]) fs.mkdirSync(dir, { recursive: true });
+  const sandbox = await bashSandboxFor(
+    { rules: rules(), proxyPort: null, trashDir: trash, storeDir: store, commandDir: bin },
+    { workdir: work, writableDirs: [], readOnlyDirs: [uploads], hiddenDirs: [path.join(store, "_ai-hidden")] },
+  );
+  assert.deepEqual(sandbox.store, { dir: store, readable: [bin, uploads], writable: [trash] });
+  assert.equal((await bashSandboxFor({ rules: rules(), proxyPort: null, trashDir: trash }, { workdir: work, writableDirs: [], readOnlyDirs: [uploads] })).store, null);
 });
 
 test("書かせないフォルダが一時フォルダの中にあるときだけ、作業場所の中にコマンドの一時ファイルの置き場を作って返す", async () => {

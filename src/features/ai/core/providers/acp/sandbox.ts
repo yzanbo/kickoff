@@ -1,9 +1,10 @@
 // ACP の CLI をまるごと macOS の砂場（sandbox-exec。Seatbelt）で包む決まり（純粋な関数）。
 // CLI に自分の砂場がない・使えないとき（agy の --sandbox はネットワークも切り、Kickoff の砂場と重ねるとコマンドが全部失敗する）に、
 // CLI 自身もそのコマンドもファイルのツールも同じ決まりの中で動かす。読むのとネットワークは絞らず（Claude の砂場と同じ）、書くのは書ける場所だけ、
-// AI に見せないノートは読みも止める
+// Kickoff の保存先（中の例外のほか）と AI に見せないノートは読みも止める
 import { isInside } from "@/foundation/core/system/paths";
-import type { SandboxPlan } from "@/features/ai/core/providers/types";
+import { storeBlocks } from "@/features/ai/core/providers/shared/storeGuard";
+import type { SandboxPlan, StoreGuard } from "@/features/ai/core/providers/types";
 
 /** macOS の砂場を起こすコマンド（OS に付いてくる。ここになければ砂場を起こせない） */
 export const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -20,8 +21,10 @@ export interface SeatbeltPolicy {
   writable: string[];
   /** 書ける場所の中にあっても書かせない場所（添付の保存先・参照資料・共通のチャットから見た利用者のプロジェクト） */
   readOnly: string[];
-  /** 読みも書きも止める場所（AI に見せないノート） */
+  /** 読みも書きも止める場所（AI に見せないノート。保存先の中の例外の中でも止める） */
   deniedRead: string[];
+  /** Kickoff の保存先（読みも書きも止める）と中の例外（readable: 読むだけ・writable: 読み書き）。null = 止めない */
+  store: StoreGuard | null;
 }
 
 const unique = (dirs: readonly string[]) => [...new Set(dirs.filter((d) => d !== ""))];
@@ -33,7 +36,11 @@ const unique = (dirs: readonly string[]) => [...new Set(dirs.filter((d) => d !==
  */
 export function seatbeltPolicy(plan: SandboxPlan, opts: { ownDirs: readonly string[]; planMode: boolean }): SeatbeltPolicy {
   const work = opts.planMode ? [] : [...plan.writableDirs, ...(plan.commandTempDir ? [plan.commandTempDir] : [])];
-  return { writable: unique([...work, ...OS_WRITABLE, ...opts.ownDirs]), readOnly: unique(plan.readOnlyDirs), deniedRead: unique(plan.deniedReadDirs ?? []) };
+  // 計画モードは保存先の中の書ける例外（ゴミ箱など）も読むだけにする（作業場所と同じく書かせない）
+  const store = plan.store
+    ? { dir: plan.store.dir, readable: unique([...plan.store.readable, ...(opts.planMode ? plan.store.writable : [])]), writable: opts.planMode ? [] : unique(plan.store.writable) }
+    : null;
+  return { writable: unique([...work, ...OS_WRITABLE, ...opts.ownDirs]), readOnly: unique(plan.readOnlyDirs), deniedRead: unique(plan.deniedReadDirs ?? []), store };
 }
 
 /**
@@ -48,24 +55,38 @@ export function sbplString(value: string): string {
 const subpaths = (dirs: readonly string[]) => dirs.map((d) => `(subpath ${sbplString(d)})`).join(" ");
 
 /**
- * sandbox-exec に渡す決まり（SBPL）。後に書いた規則が勝つので、「書くのは全部止める → 書ける場所を許す → その中の書かせない場所を止める →
- * 見せない場所は読みも止める」の順に並べる。ほか（読む・ネットワーク・プロセス・キーチェーンなどのサービス）は allow default のまま通す
+ * sandbox-exec に渡す決まり（SBPL）。後に書いた規則が勝つので、「書くのは全部止める → 書ける場所を許す → Kickoff の保存先を読みも書きも止める →
+ * 保存先の中の例外を戻す（読むだけ・読み書き）→ 書かせない場所を止める（保存先の中の書ける例外より後なので勝つ）→ 見せない場所は読みも止める（いちばん後なので、
+ * 例外の中でも勝つ）」の順に並べる。ほか（読む・ネットワーク・プロセス・キーチェーンなどのサービス）は allow default のまま通す
  */
 export function seatbeltProfile(policy: SeatbeltPolicy): string {
+  const { store } = policy;
   return [
     "(version 1)",
     "(allow default)",
     "(deny file-write*)",
     `(allow file-write* ${subpaths(policy.writable)})`,
+    ...(store ? [`(deny file-read* file-write* ${subpaths([store.dir])})`] : []),
+    ...(store && store.readable.length > 0 ? [`(allow file-read* ${subpaths(store.readable)})`] : []),
+    ...(store && store.writable.length > 0 ? [`(allow file-read* file-write* ${subpaths(store.writable)})`] : []),
     ...(policy.readOnly.length > 0 ? [`(deny file-write* ${subpaths(policy.readOnly)})`] : []),
     ...(policy.deniedRead.length > 0 ? [`(deny file-read* file-write* ${subpaths(policy.deniedRead)})`] : []),
   ].join("\n");
 }
 
+const insideAny = (dirs: readonly string[], target: string) => dirs.some((d) => isInside(d, target));
+
 /** その場所（実体のパス）に、包んだ砂場の中から書けるか（seatbeltProfile と同じ順の判定） */
 export function seatbeltWritable(policy: SeatbeltPolicy, target: string): boolean {
-  const inside = (dirs: readonly string[]) => dirs.some((d) => isInside(d, target));
-  return inside(policy.writable) && !inside(policy.readOnly) && !inside(policy.deniedRead);
+  const { store } = policy;
+  const storeReadOnly = store !== null && insideAny(store.readable, target) && !insideAny(store.writable, target);
+  const writable = insideAny(policy.writable, target) || (store !== null && insideAny(store.writable, target));
+  return writable && !storeBlocks(store, target) && !storeReadOnly && !insideAny(policy.readOnly, target) && !insideAny(policy.deniedRead, target);
+}
+
+/** その場所（実体のパス）を、包んだ砂場の中から読めるか（seatbeltProfile と同じ順の判定） */
+export function seatbeltReadable(policy: SeatbeltPolicy, target: string): boolean {
+  return !storeBlocks(policy.store, target) && !insideAny(policy.deniedRead, target);
 }
 
 /** 砂場で包んだ起動の引数（sandbox-exec -p <決まり> <CLI の実体> <CLI の引数>…） */

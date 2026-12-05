@@ -82,6 +82,35 @@ test("ファイルの扱い: 書けるフォルダの .git などは read・書�
   assert.deepEqual(codexFilesystem(params()), protectedOf("/w"));
 });
 
+test("保存先: 丸ごと deny にし、中の例外は深い指定で戻す（Codex はより深い指定が勝つ）。書ける一時フォルダの中にあっても止まり、計画モードは例外も読むだけ", () => {
+  const store = { dir: "/private/tmp/kf", readable: ["/private/tmp/kf/bin", "/private/tmp/kf/uploads"], writable: ["/private/tmp/kf/trash"] };
+  const sandbox = {
+    writableDirs: ["/note", "/private/tmp", "/private/tmp/kf/trash"],
+    readOnlyDirs: ["/private/tmp/kf/uploads"],
+    unsandboxedCommands: [],
+    proxyPort: null,
+    deniedReadDirs: ["/private/tmp/kf/_ai-hidden"],
+    store,
+  };
+  const files = codexFilesystem(params({ sandbox }));
+  assert.equal(files["/private/tmp"], "write");
+  assert.equal(files["/private/tmp/kf"], "deny");
+  assert.equal(files["/private/tmp/kf/bin"], "read");
+  assert.equal(files["/private/tmp/kf/uploads"], "read");
+  assert.equal(files["/private/tmp/kf/trash"], "write");
+  assert.equal(files["/private/tmp/kf/_ai-hidden"], "deny");
+  // 例外はどれも保存先より深い場所なので、保存先の deny に勝つ
+  for (const dir of [...store.readable, ...store.writable]) assert.ok(dir.startsWith(`${store.dir}/`), dir);
+  const plan = profileOf(codexPermissions(params({ sandbox, permissionMode: "plan" })).config).filesystem;
+  assert.deepEqual(plan, {
+    "/private/tmp/kf": "deny",
+    "/private/tmp/kf/bin": "read",
+    "/private/tmp/kf/uploads": "read",
+    "/private/tmp/kf/trash": "read",
+    "/private/tmp/kf/_ai-hidden": "deny",
+  });
+});
+
 test("場所に「.」があっても割れないよう、プロファイルを表ごと 1 つのキーで渡す", () => {
   const hidden = "/Users/u/Library/Application Support/Kickoff/_ai-hidden";
   const sandbox = { writableDirs: ["/Users/u/my.app/notes"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: [hidden, "/Users/u/.config/secret.d"] };

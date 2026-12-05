@@ -20,6 +20,23 @@ test("Claude Code の砂場: AI に見せないノートの場所は読みも止
   assert.equal(claudeSandbox({ writableDirs: [], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: [] }).filesystem?.denyRead, undefined);
 });
 
+test("Claude Code の砂場: 保存先は denyRead で読みを止め、中の例外は allowRead で戻す。書きは、中に書ける例外がないときだけ denyWrite に入れる（denyWrite の中を書けるように戻す口がない）", () => {
+  const store = { dir: "/kf", readable: ["/kf/bin", "/kf/uploads"], writable: ["/kf/trash"] };
+  const base = { writableDirs: ["/w", "/kf/trash"], readOnlyDirs: ["/kf/uploads"], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/kf/_ai-hidden"] };
+  assert.deepEqual(claudeSandbox({ ...base, store }).filesystem, {
+    allowWrite: ["/w", "/kf/trash"],
+    denyWrite: ["/kf/uploads"],
+    denyRead: ["/kf/_ai-hidden", "/kf"],
+    allowRead: ["/kf/bin", "/kf/uploads", "/kf/trash"],
+  });
+  assert.deepEqual(claudeSandbox({ ...base, writableDirs: ["/w"], store: { ...store, writable: [] } }).filesystem, {
+    allowWrite: ["/w"],
+    denyWrite: ["/kf/uploads", "/kf"],
+    denyRead: ["/kf/_ai-hidden", "/kf"],
+    allowRead: ["/kf/bin", "/kf/uploads"],
+  });
+});
+
 test("利用者が砂場オフを選んだら Claude Code の設定も無効にし、省略時は従来どおりにする", () => {
   const sandbox = { writableDirs: ["/w"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null };
   assert.deepEqual(claudeSandboxOption(sandbox, true), { enabled: false });

@@ -1,4 +1,5 @@
 // AI の Bash の砂場（プロバイダー非依存）: Bash のコマンドが書ける場所を、作業場所・ノートのフォルダ・決まりの例外だけにし、AI に見せないノートは読ませない。
+// Kickoff の保存先は、AI に要る場所（添付・ゴミ箱・kickoff-trash など）のほかは読みも書きも止める（storeGuardOf）。
 // 止めるのは OS（Claude Code は macOS の Seatbelt）で、ここは「どこに書けるか・どのコマンドを砂場の外で流すか」の一覧を作るだけ（各 CLI の設定に直すのはプロバイダー）
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -6,7 +7,7 @@ import path from "node:path";
 import { git } from "@/foundation/core/workplace/git";
 import type { AgentSandboxRules } from "@/features/guard/core/platformRules";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
-import type { SandboxPlan } from "@/features/ai/core/index";
+import type { SandboxPlan, StoreGuard } from "@/features/ai/core/index";
 
 /** 実行のたびに使うもの（startCore が作る） */
 export interface BashSandboxDeps {
@@ -16,6 +17,10 @@ export interface BashSandboxDeps {
   proxyPort: number | null;
   /** Kickoff のゴミ箱の置き場（kickoff-trash が書く。置けなかったら null） */
   trashDir: string | null;
+  /** Kickoff の保存先（AI に読ませも書かせもしない。省くか null = 止めない） */
+  storeDir?: string | null;
+  /** kickoff-trash の置き場（保存先の bin/。コマンドとして読ませる。置けなかったら省くか null） */
+  commandDir?: string | null;
 }
 
 /** OS によらないキャッシュ（ホームフォルダからの場所。npm・pnpm・yarn・bun と XDG のキャッシュ） */
@@ -98,15 +103,33 @@ export async function bashSandboxFor(
   const subagentWorktrees = commonDir && path.basename(commonDir) === ".git" ? path.join(path.dirname(commonDir), ".claude", "worktrees") : null;
   const writable = realDirs([workdir, ...writableDirs, commonDir, subagentWorktrees, deps.trashDir, ...[...HOME_CACHE_DIRS, ...HOME_STATE_DIRS].map((d) => path.join(home, d)), ...platformDirs]);
   const denied = realDirs(deniedDirs).filter((dir) => !writable.some((w) => isInside(dir, w)));
+  // denied はもう実体のパスなので、解き直さずに重なりだけ除く（共通のチャットでは readOnlyDirs は deniedDirs にも入っている）
+  const readOnly = [...new Set([...realDirs(readOnlyDirs), ...denied])];
+  const hidden = realDirs(hiddenDirs);
   return {
     writableDirs: writable,
-    // denied はもう実体のパスなので、解き直さずに重なりだけ除く（共通のチャットでは readOnlyDirs は deniedDirs にも入っている）
-    readOnlyDirs: [...new Set([...realDirs(readOnlyDirs), ...denied])],
+    readOnlyDirs: readOnly,
     unsandboxedCommands: [...new Set([...deps.rules.unsandboxedCommands, ...electronCommands])],
     proxyPort: deps.proxyPort,
     commandTempDir: await commandTempDirFor(workdir, denied, deps.rules.tempDirs),
-    deniedReadDirs: realDirs(hiddenDirs),
+    deniedReadDirs: hidden,
+    store: storeGuardOf(deps.storeDir ?? null, { writable, readOnly, commandDir: deps.commandDir ?? null, hidden }),
   };
+}
+
+/**
+ * Kickoff の保存先の読み書きを止める決まり（3 つの AI の砂場が同じものを使う。保存先がなければ null）。dirs はどれも実体のパス。
+ * 例外は、保存先の中にある書ける場所（ゴミ箱・共通のチャットの作業フォルダなど）と読むだけの場所（添付・引き継ぎの全文の記録）、kickoff-trash の置き場だけ。
+ * DB・token・ファイルの控えの置き場は例外にしない。見せないノートを中に持つ場所は例外にしない（Claude Code の allowRead は denyRead より強く、
+ * 例外の中の見せないノートまで読めてしまうため）
+ */
+export function storeGuardOf(storeDir: string | null, dirs: { writable: string[]; readOnly: string[]; commandDir: string | null; hidden: string[] }): StoreGuard | null {
+  if (storeDir === null) return null;
+  const dir = realPathLoose(storeDir);
+  const exception = (d: string) => d !== dir && isInside(dir, d) && !dirs.hidden.some((h) => isInside(d, h));
+  const writable = [...new Set(dirs.writable.filter(exception))];
+  const readable = [...(dirs.commandDir ? [realPathLoose(dirs.commandDir)] : []), ...dirs.readOnly].filter((d) => exception(d) && !writable.includes(d));
+  return { dir, readable: [...new Set(readable)], writable };
 }
 
 /** コマンドの一時ファイルの置き場（作業場所からの名前。一時フォルダを書ける場所から外す砂場のため） */
