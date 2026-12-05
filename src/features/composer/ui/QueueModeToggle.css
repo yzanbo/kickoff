@@ -48,8 +48,8 @@
    * （バッジは添えず、ボタンが光るだけにする）
    */
 
-  .busy-controls.held-tell .queue-mode button[data-value="tell"],
-  .busy-controls.held-queue .queue-mode button[data-value="queue"] {
+  .busy-controls.held-now .queue-mode button[data-value="now"],
+  .busy-controls.held-later .queue-mode button[data-value="later"] {
     color: var(--info);
     background: color-mix(in srgb, var(--info) 22%, transparent);
     box-shadow: inset 0 0 0 1px var(--info);
