@@ -29,9 +29,9 @@ const METHOD_OF: Partial<Record<ProviderCapability, keyof AgentProvider>> = {
 const realProviders = (): AgentProvider[] => [
   new ClaudeProvider({ sdk: fakeClaudeSdk().sdk, executable: "claude" }),
   new CodexProvider({ spawn: fakeCodexServer().spawn }),
+  geminiProvider({ spawn: fakeAcpAgent().spawn }),
   new CopilotProvider({ clientFactory: fakeCopilotClient().factory }),
   cursorProvider({ spawn: fakeAcpAgent().spawn }),
-  geminiProvider({ spawn: fakeAcpAgent().spawn }),
 ];
 
 test("本物の実装のメソッドと、表のメソッドの「できる」は食い違わない", () => {

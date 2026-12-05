@@ -1,6 +1,7 @@
 // プロバイダー・推論の深さ・権限モードなど、設定の項目の値の一覧（設定の項目と既定は各機能の src/shared/<機能>/settings.ts。束ねは src/app/shared/settings.ts）
 
-export const PROVIDER_IDS = ["claude", "codex", "copilot", "cursor", "gemini"] as const;
+// 並びは Kickoff の中の AI の並び全部（設定・AI を選ぶところ・使用状況）に使う。使える AI を先に、使われる見込みの多い順
+export const PROVIDER_IDS = ["claude", "codex", "gemini", "copilot", "cursor"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 /** Claude Code のほかの AI（既定の選択を Claude Code と分けて持つ） */
 export type OtherProviderId = Exclude<ProviderId, "claude">;
@@ -15,9 +16,9 @@ export const PROVIDER_AUTH_MODE_LABELS: Record<ProviderAuthMode, string> = { sub
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   claude: "Claude Code",
   codex: "Codex",
+  gemini: "Gemini（Antigravity）",
   copilot: "GitHub Copilot",
   cursor: "Cursor",
-  gemini: "Gemini（Antigravity）",
 };
 
 export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;

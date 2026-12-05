@@ -52,5 +52,5 @@ test("つながったかを確かめる先は AI ごと（Codex は OpenAI の A
 
 test("AI の操作ツールの待ち時間の上限は Gemini（agy は 3 分で切る）だけで、その 2/3 で先に答える。Claude・Codex は先に答えない", () => {
   assert.deepEqual(pick("mcpToolTimeoutMs"), { claude: null, codex: null, copilot: null, cursor: null, gemini: 180_000 });
-  assert.deepEqual(PROVIDER_IDS.map(earlyToolAnswerMs), [null, null, null, null, 120_000]);
+  assert.deepEqual(PROVIDER_IDS.map(earlyToolAnswerMs), [null, null, 120_000, null, null]);
 });

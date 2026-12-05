@@ -101,9 +101,9 @@
               "enum": [
                 "claude",
                 "codex",
+                "gemini",
                 "copilot",
-                "cursor",
-                "gemini"
+                "cursor"
               ]
             },
             "project": {
