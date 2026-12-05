@@ -43,7 +43,7 @@ export const pickerKeys = {
   pick: localKey({ id: "picker.pick", title: "選んでいる候補に決める", keys: "Enter" }),
 };
 
-/** パレット（PaletteDialog）の入力欄で、絞り込みの行（全文検索の探す範囲など）を順に切り替える。端では反対の端へ */
+/** パレット（PaletteDialog）の入力欄で、絞り込みの行（全文検索の探す範囲・⌘⇧A の一覧のプロジェクト）を順に切り替える。端では反対の端へ */
 export const paletteFilterKeys = {
   next: localKey({ id: "paletteFilter.next", title: "次の絞り込みへ", keys: "Tab" }),
   previous: localKey({ id: "paletteFilter.previous", title: "前の絞り込みへ", keys: "shift+Tab" }),

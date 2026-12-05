@@ -22,6 +22,7 @@ export { isTabShown, panelOfTab } from "./state/tabPlace";
 export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey } from "./surface";
 export { defineTabKind, panelTabs, repointedAt, type TabFaceProps, type TabMenuProps, type TabPageProps, type WorkplaceMove } from "./kind";
 export { panelScreen, projectOfPanel } from "./surfaces";
+export { panelKeys } from "./keys";
 export {
   allPanels,
   createPanelStore,

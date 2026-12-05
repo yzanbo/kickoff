@@ -3,8 +3,10 @@ import { useState } from "react";
 import { ICON_TEXT_MAX_WIDTH, PROJECT_ICON_KIND_LABELS, clampIconText, iconTextWidth, isIconText, type ProjectIconKind } from "@shared/projects/icon";
 import type { Project, ProjectPatch } from "@shared/projects/types";
 import { errorMessage } from "@shared/foundation/errors";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { alert } from "@/foundation/ui/kit/ask";
 import { Field } from "@/foundation/ui/kit/Field";
+import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
 import { projectsApi } from "@/features/projects/ui/api/projects";
@@ -118,11 +120,11 @@ export function IconField({ project }: { project: Project }) {
             onChange={(e) => setDraft((e.nativeEvent as InputEvent).isComposing ? e.target.value : clampIconText(e.target.value))}
             onCompositionEnd={(e) => setDraft(clampIconText(e.currentTarget.value))}
             onBlur={commitText}
+            // 決めるキー（ほかの 1 行の決める欄と同じ fieldKeys.commit。ピントを外しても決める）。変換を確定するキーでは決めない
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                commitText();
-              }
+              if (!matchKeyOf(e, fieldKeys.commit)) return;
+              e.preventDefault();
+              commitText();
             }}
           />
           <span className="muted icon-text-left">

@@ -5,13 +5,14 @@ import { collectTags, MAX_TAG_LENGTH, MAX_TAGS, normalizeTags, validateTagAdd } 
 import type { Project } from "@shared/projects/types";
 import { projectsApi } from "@/features/projects/ui/api/projects";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isCancelKey, isComposing } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { errorMessage } from "@shared/foundation/errors";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
 import { ProjectTags } from "@/features/projects/ui/ProjectTags";
+import { projectsKeys } from "@/features/projects/ui/keys";
 
 /** タグを区切る文字（読点・カンマ。全角のカンマも） */
 const SEPARATORS = /[、,，]/;
@@ -25,6 +26,7 @@ interface Candidate {
 /**
  * プロジェクトの編集の「基本情報」の「タグ」の欄。付いているタグをチップで並べ（× で外す）、入力欄で Enter・読点・カンマで足す。
  * 入力中・↓ で、ほかのプロジェクトで使っているタグを候補に出す（↑↓・Enter。Esc で閉じる）。足す・外すと、すぐ保存する。
+ * キーは projectsKeys の足す・候補を出す・閉じると、候補を選ぶ・決める候補の一覧のキー（pickerKeys）。
  * 入力欄を先に置く（Field は label なので、名前を押したときに最初のチップの × が押されないように）
  */
 export function TagEditor({ project }: { project: Project }) {
@@ -85,18 +87,20 @@ export function TagEditor({ project }: { project: Project }) {
     setOpen(value.trim() !== "");
   };
 
+  const addKey = useCommandKeys(projectsKeys.addTag);
+  const suggestKey = useCommandKeys(projectsKeys.openTagSuggestions);
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (isCancelKey(e) && open) {
+    if (open && matchKeyOf(e, projectsKeys.closeTagSuggestions)) {
       // 候補だけを閉じる（ダイアログは閉じない）
       e.preventDefault();
       e.stopPropagation();
       return setOpen(false);
     }
-    if (e.key === "ArrowDown" && !open) {
+    if (!open && matchKeyOf(e, projectsKeys.openTagSuggestions)) {
       e.preventDefault();
       return setOpen(true);
     }
-    if (e.key === "Enter" && !isComposing(e) && items.length === 0) {
+    if (items.length === 0 && matchKeyOf(e, projectsKeys.addTag)) {
       e.preventDefault();
       if (query) void add(query);
       return;
@@ -107,14 +111,14 @@ export function TagEditor({ project }: { project: Project }) {
   return (
     <Field
       label="タグ"
-      help={`仕事・プライベートなど。Enter・読点・カンマで足し、× で外します（${MAX_TAG_LENGTH} 文字・${MAX_TAGS} 個まで）。↓ でほかのプロジェクトのタグから選べます。サイドバーの見出しの「タグ」で絞り込めます。`}
+      help={`仕事・プライベートなど。${addKey ? `${addKey}・` : ""}読点・カンマで足し、× で外します（${MAX_TAG_LENGTH} 文字・${MAX_TAGS} 個まで）。${suggestKey ? `${suggestKey} で` : ""}ほかのプロジェクトのタグから選べます。サイドバーの見出しの「タグ」で絞り込めます。`}
     >
       <div className="tag-editor">
         <div className="tag-editor-input">
           <input
             type="text"
             value={text}
-            placeholder={tags.length >= MAX_TAGS ? `タグは ${MAX_TAGS} 個までです` : "タグを入力して Enter"}
+            placeholder={tags.length >= MAX_TAGS ? `タグは ${MAX_TAGS} 個までです` : addKey ? `タグを入力して ${addKey}` : "タグを入力"}
             disabled={tags.length >= MAX_TAGS}
             role="combobox"
             aria-expanded={items.length > 0}

@@ -1,5 +1,5 @@
 // projects が拡張点に出すもの（app/renderer/registry.ts が入れる）: プロジェクトの画面の行き先・ゴミ箱の画面・チャットの右の欄のプロジェクトの画面のタブの種類・
-// プロジェクトの設定の節（基本情報・参照資料・削除）・ツールパネルの別ウィンドウ・⌥⌘B・⌘K のプロジェクト
+// プロジェクトの設定の節（基本情報・参照資料・削除）・ツールパネルの別ウィンドウ・⌥⌘B・⌘K のプロジェクト・その場所だけで効くキー（移動先のプロジェクトの欄・タグの欄）
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { panelTabs } from "@/features/panel/ui";
@@ -11,13 +11,14 @@ import { basicSection, deleteSection, referencesSection } from "./settings/setti
 import { projectTrashKind, trashedProjectsItem, trashView } from "./trashView";
 import { trashKinds } from "@/features/trash/ui";
 import { toolPanelPopout, viewPopout } from "./popoutKinds";
-import { commands } from "@/foundation/ui/commands";
+import { commands, keyItems } from "@/foundation/ui/commands";
 import { toolPanelToggles } from "./toolPanel/useToolPanel";
 import { paletteSources } from "@/features/palette/ui";
 import { projectPaletteSource } from "./paletteSources";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { projectsHosts } from "./appHosts";
 import { toolViewHosts } from "./toolPanel/toolViewOpenRequests";
+import { projectsKeys } from "./keys";
 
 export const contributes = [
   openTargets.item(projectViewTarget),
@@ -39,6 +40,7 @@ export const contributes = [
     evenIfHandled: true,
     run: () => toolPanelToggles.run(),
   }),
+  ...keyItems(projectsKeys),
   // アプリのダイアログ（新しいプロジェクト・プロジェクトがないときの案内）
   ...projectsHosts.map((h) => appHosts.item(h)),
   // ツールパネルで開く頼みの受け手（ほかのウィンドウから）

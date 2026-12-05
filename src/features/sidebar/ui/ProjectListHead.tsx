@@ -53,10 +53,10 @@ export function ProjectListHead({ nav }: { nav: ProjectNavController }) {
           label="サイドバーのビュー"
           dragType={VIEW_DRAG_TYPE}
           overflow
-          tabTitle={(modified) =>
+          tabTitle={(modified, renameKey) =>
             modified
               ? "このビューから見え方を変えています（押すとビューの見え方に戻す。⚙ で上書きできる）"
-              : "押すとこのビューの見え方にする（ダブルクリック・Enter・右クリックで名前の変更。ドラッグで並べ替え・右クリックで上書き・削除）"
+              : `押すとこのビューの見え方にする（ダブルクリック${renameKey ? `・${renameKey}` : ""}・右クリックで名前の変更。ドラッグで並べ替え・右クリックで上書き・削除）`
           }
           texts={{ overwrite: "いまの見え方で上書き", same: "いまの見え方と同じです", removeNote: SIDEBAR_REMOVE_NOTE }}
           same={(view) => sameSidebarViewState(view.state, views.current)}

@@ -1,12 +1,13 @@
 import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { Placement } from "@/foundation/ui/lib/floating";
-import { isOpenKey, isRenameKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { chatTitle } from "@/features/chat/ui";
 
 export interface ChatItemOptions {
   open(): void;
-  /** 名前を変え始める（ピントがあるときの Enter・リンクの行のダブルクリック） */
+  /** 名前を変え始める（ピントがあるときの名前を変えるキー itemKeys.rename・リンクの行のダブルクリック） */
   rename(): void;
   menu(at: Placement): void;
   /** クリック（⌘ / Shift なら選んで true = 開かない。修飾キーがなければ選んだものを外して false） */
@@ -24,7 +25,8 @@ export interface ChatItemOptions {
 
 /**
  * チャットの行とカードの同じ操作（サイドバー・ボード）: クリック・Space = 開く / ⌘ / Shift ＋クリック = 選ぶ（開かない）/ Enter = 名前を変え始める（Finder と同じ）/
- * 右クリック = メニュー / ドラッグ = 移す。中のボタンを押したとき・中の入力欄のキーでは開かない
+ * 右クリック = メニュー / ドラッグ = 移す。中のボタンを押したとき・中の入力欄のキーでは開かない。
+ * Space・Enter は既定のキーで、一覧の物と同じ itemKeys（開く item.open・名前を変える item.rename）を読む
  */
 export function chatItemProps(chat: Chat, { open, rename, menu, pick, drag, editing = false, as }: ChatItemOptions) {
   const link = "link" in as;
@@ -58,10 +60,10 @@ export function chatItemProps(chat: Chat, { open, rename, menu, pick, drag, edit
     },
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
       if (e.target !== e.currentTarget) return;
-      if (isRenameKey(e)) {
+      if (matchKeyOf(e, itemKeys.rename)) {
         e.preventDefault();
         rename();
-      } else if (isOpenKey(e)) {
+      } else if (matchKeyOf(e, itemKeys.open)) {
         e.preventDefault();
         open();
       }

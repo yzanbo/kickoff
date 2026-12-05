@@ -30,7 +30,7 @@ export function SavedViewTabs() {
       listClass="board-views"
       label="保存したビュー"
       dragType={VIEW_DRAG_TYPE}
-      tabTitle={() => "押すとこのビューの表示にする（ダブルクリック・Enter で名前の変更。ドラッグで並べ替え・右クリックで名前の変更・上書き・削除）"}
+      tabTitle={(_, renameKey) => `押すとこのビューの表示にする（ダブルクリック${renameKey ? `・${renameKey} ` : ""}で名前の変更。ドラッグで並べ替え・右クリックで名前の変更・上書き・削除）`}
       texts={{ overwrite: "いまの表示で上書き", same: "いまの表示と同じです", removeNote: "表示の設定はいまのまま残ります。" }}
       same={(view) => sameViewState(view.state, saved.current)}
       onApply={(view) => saved.apply(view.state)}

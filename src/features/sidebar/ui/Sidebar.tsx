@@ -18,10 +18,15 @@ import { storage } from "./storage";
 import { NewChatButton } from "./NewChatButton";
 import { AllViewRows, NavRows } from "./AllViewRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { stepIndex } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep, stepIndex } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
 import { useChatsByProject, useChatsLoaded } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";
+import { sidebarKeys } from "./keys";
+
+/** チャットの行を移るキーと、移って選ぶものに足すキー（sidebarKeys） */
+const MOVE_KEYS = { next: sidebarKeys.nextChat, previous: sidebarKeys.previousChat };
+const SELECT_KEYS = { next: sidebarKeys.selectNextChat, previous: sidebarKeys.selectPreviousChat };
 
 interface Props {
   /** 開閉と幅（メインのウィンドウ）。なければ別ウィンドウのサイドバー（ウィンドウいっぱいに出し、開閉・幅のつまみ・信号機ボタンの行を置かない） */
@@ -56,9 +61,12 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     undefined,
     route.name === "chat" ? route.chatId : null,
   );
-  // ↑↓ でチャットを移る（サイドバーにピントがあるとき。Space で開き、Enter で名前を変える（ChatRow）。Shift を押しながらで選ぶものに足す）
+  // チャットの行を移るキー（既定 ↑↓）で、チャットの行を移る（サイドバーにピントがあるとき。開く Space・名前を変える Enter は行のキー（ChatRow）。
+  // 選ぶものに足すキー（既定 ⇧↑ / ⇧↓）は、移る前と移った先の行を選ぶものに足す）
   useWindowEvent("keydown", (e) => {
-    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.metaKey || e.altKey || e.ctrlKey) return;
+    const selectStep = rovingStep(e, SELECT_KEYS);
+    const step = selectStep ?? rovingStep(e, MOVE_KEYS);
+    if (step === null) return;
     const target = e.target as HTMLElement | null;
     if (!target?.closest(".sidebar-section") || target.closest("input, textarea, select, [role=menu]")) return;
     // 開いた直後でまだ描いていない行があれば、先にすべて描く（最後の行まで移れるように）
@@ -67,11 +75,11 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     if (rows.length === 0) return;
     const current = rows.indexOf(target.closest<HTMLElement>("a.chat-row") as HTMLElement);
     // 端では回り込む（最後の次は先頭。候補・メニューと同じ決まり）
-    const next = rows[stepIndex(current, e.key === "ArrowDown" ? 1 : -1, rows.length)];
+    const next = rows[stepIndex(current, step, rows.length)];
     e.preventDefault();
     next.focus();
     next.scrollIntoView({ block: "nearest" });
-    if (e.shiftKey) {
+    if (selectStep !== null) {
       if (current >= 0) selection.add(Number(rows[current].dataset.chatId));
       selection.add(Number(next.dataset.chatId));
     }

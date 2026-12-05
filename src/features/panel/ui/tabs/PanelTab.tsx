@@ -2,15 +2,17 @@ import "./PanelTab.css";
 import { Pin, type LucideIcon } from "lucide-react";
 import type { CSSProperties, HTMLAttributes, ReactNode, RefObject } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isRenameKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { useOverflowCompact } from "@/foundation/ui/hooks/useOverflowCompact";
 import type { TabGroupBadge } from "@/features/panel/ui/kind";
 
 /**
  * パネルのタブ 1 つ（右のパネル・下のパネルで共通）。タブのどこを押しても表示し（名前のボタンの押せる範囲を CSS でタブ全体に広げる）、× で閉じる。
- * onRename があれば名前のダブルクリック・ピントがあるときの Enter で名前を変え始め、editor がある間は名前の代わりに入力欄を出す（チャットのタブ）。
+ * onRename があれば名前のダブルクリック・ピントがあるときの名前を変えるキー（一覧の物と同じ itemKeys.rename。既定は Enter）で名前を変え始め、
+ * editor がある間は名前の代わりに入力欄を出す（チャットのタブ）。
  * pinHue があればいちばん左にピンを出す（ピン留めしたチャット。サイドバーの「固定」と同じく、まっすぐのピンをそのプロジェクトの色で塗る）。extra は右のパネルで足す属性（ドラッグ・右クリックのメニュー）、className はドラッグで落とす位置の印など。
  * after は名前のすぐ後ろ（子チャットの動きの印）。twoLine なら、グループ・作業場所のバッジを名前の下の行に置く（「表示」のメニューの「タブに出す項目」の「2 行で表示」）。
  * 作業場所のバッジ（tag）は、入る幅があるときだけ「本体 | main」「WT | ブランチ」、入らなければ「本体」・ブランチ名だけ（省く）にする（useOverflowCompact。
@@ -85,6 +87,7 @@ export function PanelTab({
   // 作業場所のバッジのブランチ名が入るか（2 行ならバッジの行、1 行なら名前のボタンの中で見る）
   const { ref: measureRef, compact: placeShort } = useOverflowCompact<HTMLElement>(`${label}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}`, { measure: neededWidth });
   const measure = tag ? measureRef : undefined;
+  const renameKey = useCommandKeys(itemKeys.rename);
   return (
     <div
       className={cx("panel-tab", active && "active", dirty && "dirty", twoLine && "two-line", placeShort && "place-short", badge && `panel-tab-typed tab-kind-${badge.kind}`, className)}
@@ -104,17 +107,17 @@ export function PanelTab({
           className="panel-tab-label"
           onClick={onSelect}
           onDoubleClick={onRename}
-          // タブにピントがあるときの Enter は名前の変更（名前を変えられるタブだけ。開くのは押す・Space）
+          // タブにピントがあるときは、名前を変えるキーで名前を変え始める（名前を変えられるタブだけ。開くのは押す・Space）
           onKeyDown={
             onRename
               ? (e) => {
-                  if (!isRenameKey(e)) return;
+                  if (!matchKeyOf(e, itemKeys.rename)) return;
                   e.preventDefault();
                   onRename();
                 }
               : undefined
           }
-          title={onRename ? `${title ?? label}（ダブルクリック・Enter で名前を変更）` : (title ?? label)}
+          title={onRename ? `${title ?? label}（ダブルクリック${renameKey ? `・${renameKey} ` : ""}で名前を変更）` : (title ?? label)}
         >
           {pin}
           {lead ?? <Icon size={12} className={iconClass} aria-hidden />}

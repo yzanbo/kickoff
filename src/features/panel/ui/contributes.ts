@@ -1,5 +1,6 @@
-// panel が拡張点に出すもの（app/renderer/registry.ts が入れる）: ⌘\ ピントのあるペインを右に分ける
-import { commands } from "@/foundation/ui/commands";
+// panel が拡張点に出すもの（app/renderer/registry.ts が入れる）: ⌘\ ピントのあるペインを右に分ける・その場所だけで効くキー（欄を閉じる）
+import { commands, keyItems } from "@/foundation/ui/commands";
+import { panelKeys } from "./keys";
 import { focusedPanelKey } from "./panelHost";
 import { splitShownTab } from "./state/actions";
 
@@ -17,4 +18,5 @@ export const contributes = [
       splitShownTab(key, "row");
     },
   }),
+  ...keyItems(panelKeys),
 ];

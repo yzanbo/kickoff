@@ -3,6 +3,7 @@
 import "./surface.css";
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
+import type { KeyEntry } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 import type { SettingFamily } from "@/foundation/ui/storage";
 import type { PanelTab } from "./panelTypes";
@@ -118,8 +119,8 @@ export interface SurfaceSpec<E = unknown> {
    * 閉じるボタン（start / end = タブの列の左の道具の先頭か最後、right = 右上のペインのタブの列の右端（分けるボタンの後ろ）。
    * なければ出さない: ツールパネルは右上のレイアウトの開閉で閉じる）
    */
-  /** keys は欄の中のキー（Esc）、command は開閉のコマンド（キーの表示をコマンドの表から出す） */
-  closeButton?: { icon: LucideIcon; label: string; keys?: string; command?: string; at: "start" | "end" | "right" };
+  /** keys は欄の中の閉じるキーの宣言（panelKeys.close）、command は開閉のコマンドの id（どちらもキーの表示をキーの登録の一覧から出す） */
+  closeButton?: { icon: LucideIcon; label: string; keys?: KeyEntry; command?: string; at: "start" | "end" | "right" };
   /** 大きくする切り替え（width = 横幅いっぱい ⇔ 元の幅 / height = 最大化 ⇔ 元の高さ。大きさは欄の殻が持ち、Panel の frame で渡す） */
   maximize?: "width" | "height";
   /** false: タブの列の右端に分けるボタンを置かない（狭い欄。分けるのはタブのドラッグ・右クリック・⌘\ でできる） */

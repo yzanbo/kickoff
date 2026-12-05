@@ -4,7 +4,7 @@ import { PanelRightClose } from "lucide-react";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { chatsPanel } from "@/features/chat/ui";
-import { chatKey, defineSurface } from "@/features/panel/ui";
+import { chatKey, defineSurface, panelKeys } from "@/features/panel/ui";
 import { linkedChatsExt } from "./state/linkedTabs";
 import { useLinkedTabs } from "./state/useLinkedChats";
 import { AgentPanelAdds, AgentPanelEmpty } from "./agents/AgentPanelAdds";
@@ -40,7 +40,7 @@ const chatSideSurface = defineSurface({
   accepts: ["subagent", "file"],
   closeOnEsc: "focused",
   whenEmpty: "close",
-  closeButton: { icon: PanelRightClose, label: "右の欄を閉じる", keys: "Esc", at: "right" },
+  closeButton: { icon: PanelRightClose, label: "右の欄を閉じる", keys: panelKeys.close, at: "right" },
   splitButtons: false,
   // 左の会話を覆って横幅いっぱいに広げる ⇔ 元の幅に戻す（タブの列の左端）
   maximize: "width",

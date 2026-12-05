@@ -1,15 +1,17 @@
 import { Check, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Project } from "@shared/projects/types";
-import { isComposing } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { MenuFlyout } from "@/foundation/ui/kit/MenuFlyout";
 import { sidebarOrder } from "@shared/projects/order";
 import { useProjects } from "@/features/projects/ui/stores/projects";
+import { projectsKeys } from "./keys";
 
 /**
  * メニューの項目の横に開く、プロジェクトを選ぶ一覧:
  * 上に「プロジェクトを検索または作成」の欄、その下に「新規プロジェクト」、区切り線、プロジェクトの一覧（サイドバーの並び。
- * 先頭に共通。いまのプロジェクトにチェック。しまったものは出さない）。Enter で絞り込んだ先頭を選び、合うものがなければ書いた名前で新しく作る。
+ * 先頭に共通。いまのプロジェクトにチェック。しまったものは出さない）。検索欄で先頭を選ぶキー（projectsKeys.pickFirst。既定は Enter）で、絞り込んだ先頭を選び、
+ * 合うものがなければ書いた名前で新しく作る。
  * 置き場所・↑↓・← で戻るは MenuFlyout
  */
 export function ProjectPickFlyout({
@@ -47,7 +49,7 @@ export function ProjectPickFlyout({
         aria-label="プロジェクトを検索または作成"
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key !== "Enter" || isComposing(e)) return;
+          if (!matchKeyOf(e, projectsKeys.pickFirst)) return;
           e.preventDefault();
           if (shown[0]) pick(shown[0]);
           else if (words) onCreate(query.trim());

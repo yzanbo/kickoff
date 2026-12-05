@@ -1,8 +1,9 @@
 import { Activity } from "lucide-react";
 import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
 import { openChat, useChatStates, chatTitle } from "@/features/chat/ui";
-import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep, useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { PaletteDialog, usePaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
+import { paletteFilterKeys } from "@/foundation/ui/kit/keys";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { draftTitleOf } from "@/features/composer/ui";
@@ -87,11 +88,12 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   }
   const nav = useRovingList({ mode: "activeDescendant", keys: items, onPick: go });
   useEffect(() => nav.setIndex(0), [query, selected, showArchived, shownStates, byProject]);
-  // 入力欄の Tab / Shift+Tab でプロジェクトの絞り込みを順に切り替える（ほかのキーは一覧の ↑↓・Enter）
+  // 入力欄の絞り込みのキー（paletteFilterKeys。既定は Tab / ⇧Tab）でプロジェクトの絞り込みを順に切り替える（ほかのキーは候補の一覧のキー）
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Tab" || e.metaKey || e.altKey || e.ctrlKey) return false;
+    const step = rovingStep(e, paletteFilterKeys);
+    if (step === null) return false;
     e.preventDefault();
-    setProject(cycleProjectFilter(selected, options, e.shiftKey));
+    setProject(cycleProjectFilter(selected, options, step));
     return true;
   };
 
