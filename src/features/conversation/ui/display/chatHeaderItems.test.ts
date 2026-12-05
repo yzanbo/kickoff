@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { hiddenHeaderItems, isDefaultHeaderOrder, isNoopHeaderMove, moveHeaderItem, orderedHeaderSections, sameHiddenItems, sortHeaderItems, toggleHeaderItem } from "./chatHeaderItems";
+import { chatHeaderItemNotes, hiddenHeaderItems, isDefaultHeaderOrder, isNoopHeaderMove, moveHeaderItem, orderedHeaderSections, sameHiddenItems, sortHeaderItems, toggleHeaderItem } from "./chatHeaderItems";
 
 test("hiddenHeaderItems: 知らない名前は無視する", () => {
   assert.deepEqual([...hiddenHeaderItems(["cost", "old-item", "project"])].sort(), ["cost", "project"]);
@@ -47,4 +47,11 @@ test("isNoopHeaderMove: すぐ前の後ろ・すぐ後ろの前・ほかのま�
   assert.equal(isNoopHeaderMove([], "group", "find", "before"), true);
   assert.equal(isNoopHeaderMove([], "group", "project", "before"), false);
   assert.equal(isNoopHeaderMove([], "turns", "cost", "after"), false);
+});
+
+test("chatHeaderItemNotes: 検索欄の補足は検索のキーの表示を入れ、キーがなければ出さない（ほかの補足はそのまま）", () => {
+  assert.equal(chatHeaderItemNotes("⌘F").find, "隠しても、⌘F でチャットの右上に検索欄が出ます（文を消すと隠れます）");
+  const none = chatHeaderItemNotes(null);
+  assert.equal(none.find, undefined);
+  assert.equal(none.showing, chatHeaderItemNotes("⌘F").showing);
 });

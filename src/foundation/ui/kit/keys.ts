@@ -1,4 +1,4 @@
-// 土台の部品（メニュー・ポップオーバー・ダイアログ・候補の一覧・木・一覧の物・欄・検索の欄・タブ・画像・文書）の、その場所だけで効くキーの宣言。
+// 土台の部品（メニュー・ポップオーバー・ダイアログ・候補の一覧・パレットの絞り込み・木・一覧の物・欄・検索の欄・タブ・画像・文書）の、その場所だけで効くキーの宣言。
 // 殻（app/renderer/commands.ts）が keyItems で一覧に入れ、部品は matchKeyOf（判定）・useCommandKeys（表示）で同じ宣言を読む。
 // id は利用者が変えたキーを覚える鍵になるので、あとで変えない。機能の部品が同じ動作を持つときも、ここの宣言を読む（一覧の物の名前を変える・文書の保存など）。
 // 文書の保存もここに置く: kit/codemirror が読むが、document/ は kit を読む（kit/ask）ので、document/ に置くと兄弟のフォルダが循環する
@@ -41,6 +41,12 @@ export const pickerKeys = {
   /** 端では回り込む（まだ選んでいなければ最後へ） */
   previous: localKey({ id: "picker.previous", title: "前の候補へ", keys: "ArrowUp" }),
   pick: localKey({ id: "picker.pick", title: "選んでいる候補に決める", keys: "Enter" }),
+};
+
+/** パレット（PaletteDialog）の入力欄で、絞り込みの行（全文検索の探す範囲など）を順に切り替える。端では反対の端へ */
+export const paletteFilterKeys = {
+  next: localKey({ id: "paletteFilter.next", title: "次の絞り込みへ", keys: "Tab" }),
+  previous: localKey({ id: "paletteFilter.previous", title: "前の絞り込みへ", keys: "shift+Tab" }),
 };
 
 /** 木（ファイル・ノート・DB の木。木そのものにピントがあるとき。行の中の名前の欄・ボタンのキーはその部品のもの。開く・名前を変えるは itemKeys） */

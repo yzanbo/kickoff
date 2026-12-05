@@ -1,14 +1,14 @@
 import { useRef, type RefObject } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
-import { isKey } from "@/foundation/ui/lib/keys";
 import { useChatHotkey } from "@/features/conversation/ui/chatHotkeys";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { adjacentPrompt, promptAround, promptTops } from "./promptNav";
 
 /** 中の吹き出しの位置を読む、流れの上端からの距離（行の上端の余白より広く） */
 const NEAR_PX = 40;
 
 /**
- * 前後の自分の指示へ移る: ⌘⌥↑ / ↓（このチャットにピントがあるときだけ。縦スライドのプロジェクトの切り替えより先に受け取る）と、
+ * 前後の自分の指示へ移る: ⌘⌥↑ / ↓（conversationKeys.previousPrompt・nextPrompt。このチャットにピントがあるときだけ。縦スライドのプロジェクトの切り替えより先に受け取る）と、
  * 上に貼り付けた指示の帯の ↑ / ↓（`go` を返す）。前に移った先がまだ画面に見えていれば、その前後へ（いちばん下で上端まで送れない指示でも先へ進める）。
  * なければ、帯からは貼り付けた指示（質問への回答なら、その前後の指示）の前後へ、キーからは位置で決める。
  * 位置は流れの仮想スクロールから読む（locate。描いていない行も前からの和で）。流れの上端の近くの行と前に移った先だけ、中の吹き出しの位置を読む
@@ -54,15 +54,13 @@ export function usePromptKeys({
     lastJump.current = next;
     onJump(next);
   };
-  useChatHotkey(
-    root,
-    (e) => isKey(e, "ArrowUp", { meta: true, alt: true }) || isKey(e, "ArrowDown", { meta: true, alt: true }),
-    (e) => {
-      if (!timeline.current) return;
-      e.preventDefault();
-      go(e.key === "ArrowUp" ? -1 : 1);
-    },
-    { capture: true },
-  );
+  /** キーで dir の向きへ（流れがなければキーを奪わない） */
+  const byKey = (dir: -1 | 1) => (e: KeyboardEvent) => {
+    if (!timeline.current) return;
+    e.preventDefault();
+    go(dir);
+  };
+  useChatHotkey(root, conversationKeys.previousPrompt, byKey(-1), { capture: true });
+  useChatHotkey(root, conversationKeys.nextPrompt, byKey(1), { capture: true });
   return { go };
 }

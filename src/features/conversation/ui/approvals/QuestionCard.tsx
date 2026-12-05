@@ -17,7 +17,7 @@ export function QuestionCard({ approval }: { approval: Approval }) {
   const { questions, form, current, stepped } = f;
   const { folded } = form;
   return (
-    // 押すとカードにピントを置き、キーの 1〜9 で選べるようにする
+    // 押すとカードにピントを置き、選択肢を選ぶキー（conversationKeys.pickChoice。既定は 1〜9）で選べるようにする
     <div className={cx("approval-card card question-card", !stepped && questions.length > 1 && "all")} tabIndex={-1} onKeyDown={f.onKeyDown}>
       <div className="approval-head">
         {/* たたむと、見出しといまの質問の 1 行だけにする（縦に場所を取らないように。答えた内容は残る） */}

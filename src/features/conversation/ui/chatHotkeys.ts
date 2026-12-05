@@ -1,8 +1,10 @@
 import type { RefObject } from "react";
+import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { lastPressedElement, lastPressedScreen } from "@/features/chat/ui";
 
-// チャットの画面のキー（⌘↓・⌘⌥↑ / ↓・⌃R・⌘F）を、ピントがそのチャットにあるときだけ受け取る仕組み
+// チャットの画面のキー（conversationKeys の検索・指示の履歴・前後の自分の指示・一番下へと、chatKeys の既読と未読）を、
+// ピントがそのチャットにあるときだけ受け取る仕組み
 
 /**
  * キーをこのチャット（root）で受け取るか: ピントがこのチャットの中にある、または pressed のときは、どこにもピントがなく最後に押したのがこのチャット。
@@ -17,7 +19,7 @@ function isChatTarget(root: HTMLElement | null, pressed = false): boolean {
 
 /**
  * el が、このチャットの画面の中の右の欄（入れ子の欄）にあるか。そこでのキーは右の欄（のタブ）が受け取る
- * （右の欄の中の ⌘F は、親のチャットの検索ではなく、表示しているタブの中を探す。右の欄の子チャットは、自分の画面のキーとして受け取る）
+ * （右の欄の中の検索のキーは、親のチャットの検索ではなく、表示しているタブの中を探す。右の欄の子チャットは、自分の画面のキーとして受け取る）
  */
 function inNestedPanel(root: HTMLElement, el: Element | null): boolean {
   const panel = el?.closest("[data-panel-key^='agents:']");
@@ -25,20 +27,21 @@ function inNestedPanel(root: HTMLElement, el: Element | null): boolean {
 }
 
 /**
- * このチャットのキー: match に合い、このチャットで受け取るとき（isChatTarget）だけ handler を呼ぶ（既定の動きを止めるのは handler）。
- * capture: ほかより先に受け取る（縦スライドのプロジェクトの切り替え・アプリ全体の ⌘F より優先する）。
+ * このチャットのキー: キーの登録の一覧の項目 entry のいまのキーを押し（matchKeyOf。変換中のキーは合わない）、このチャットで受け取るとき（isChatTarget）だけ
+ * handler を呼ぶ（既定の動きを止めるのは handler）。
+ * capture: ほかより先に受け取る（縦スライドのプロジェクトの切り替え・アプリ全体のページの中を探すキーより優先する）。
  * pressed: どこにもピントがないときも、最後に押したのがこのチャットなら受け取る（押した画面はチャットの画面の登録簿 chatScreens.ts が見る）
  */
 export function useChatHotkey(
   root: RefObject<HTMLElement | null>,
-  match: (e: KeyboardEvent) => boolean,
+  entry: KeyEntry,
   handler: (e: KeyboardEvent) => void,
   { enabled = true, capture = false, pressed = false }: { enabled?: boolean; capture?: boolean; pressed?: boolean } = {},
 ) {
   useWindowEvent(
     "keydown",
     (e) => {
-      if (match(e) && isChatTarget(root.current, pressed)) handler(e);
+      if (matchKeyOf(e, entry) && isChatTarget(root.current, pressed)) handler(e);
     },
     enabled,
     capture,

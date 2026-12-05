@@ -1,6 +1,8 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { Approval, Question } from "@shared/chat/approvalTypes";
+import { matchIndexOf } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { storage } from "@/features/conversation/ui/storage";
 import { buildAnswers, SKIP_MESSAGE } from "./questionAnswers";
 import { currentOf, keyPick, NO_QUESTION_LIVE, questionDraftOf, questionFormOf, questionLiveOf, reduceQuestionForm, type QuestionFormAction, type QuestionLive } from "./questionForm";
@@ -54,9 +56,9 @@ export function useQuestionForm(approval: Approval) {
     else dispatch({ type: "step", index: current + 1 });
   };
   const skip = () => void resolve({ action: "deny", message: SKIP_MESSAGE });
-  /** キーの 1〜9 で、いまの質問の選択肢を選ぶ */
+  /** 選択肢を選ぶキー（既定は 1〜9）で、いまの質問の選択肢を選ぶ（押したキーの文字でなく、キーの何番目かで選ぶ） */
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const action = keyPick(e.key, form, ctx, { modified: e.metaKey || e.ctrlKey || e.altKey, inField: Boolean((e.target as HTMLElement).closest("textarea, input[type=text]")) });
+    const action = keyPick(matchIndexOf(e, conversationKeys.pickChoice), form, ctx, { inField: Boolean((e.target as HTMLElement).closest("textarea, input[type=text]")) });
     if (!action) return;
     e.preventDefault();
     dispatch(action);

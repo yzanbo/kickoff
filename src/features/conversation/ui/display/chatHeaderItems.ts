@@ -22,12 +22,15 @@ export const CHAT_HEADER_ITEM_LABELS: Record<ChatHeaderItem, string> = {
   agents: "右の欄の開閉",
 };
 
-/** 隠しても使えることの補足（メニューの項目に乗せたときに出す） */
-export const CHAT_HEADER_ITEM_NOTES: Partial<Record<ChatHeaderItem, string>> = {
+/**
+ * 隠しても使えることの補足（メニューの項目に乗せたときに出す）。
+ * findKey はチャットの中を検索するキー（conversationKeys.find）の表示。キーを外していれば null で、隠した検索欄は出せないので検索欄の補足は出さない
+ */
+export const chatHeaderItemNotes = (findKey: string | null): Partial<Record<ChatHeaderItem, string>> => ({
   showing: "隠しても、動きを見ている間は出します（会話へ戻れるように）",
-  find: "隠しても、⌘F でチャットの右上に検索欄が出ます（文を消すと隠れます）",
+  ...(findKey ? { find: `隠しても、${findKey} でチャットの右上に検索欄が出ます（文を消すと隠れます）` } : {}),
   title: "親のないチャットだけに出します（子チャットは上の帯に名前があります）。隠しても、タブのダブルクリックで名前を変えられます",
-};
+});
 
 /** メニューのまとまり（見出しの行の左から。まとまりの中の順は初めの並びで、ドラッグで並べ替えたら conversation:header-order に覚える） */
 const CHAT_HEADER_SECTIONS: readonly { title: string; items: readonly ChatHeaderItem[] }[] = [

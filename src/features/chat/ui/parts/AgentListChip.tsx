@@ -2,8 +2,10 @@ import "./AgentListChip.css";
 import { Archive, ArchiveRestore, type LucideIcon, Trash2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { ArchivedFold } from "@/foundation/ui/kit/ArchivedFold";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import type { usePopover } from "@/foundation/ui/kit/Popover";
 import { StatusSlot } from "@/features/chat/ui/state/StatusSlot";
 import type { SummaryState } from "@/features/chat/ui/state/chatState";
@@ -146,7 +148,7 @@ export function AgentListChip<P extends OpenPlace>({
 
 /**
  * 一覧の行。押すと設定の開き方で開き、右のボタンでその場所に開く・アーカイブ・戻す・削除。中にボタンがあるので <button> にせず role="button" にし、
- * 行そのものにピントがあるときだけ Enter・Space で開く
+ * 行そのものにピントがあるときだけ、一覧の物と同じ開くキー（itemKeys.open）と、名前を変えられない物では開く名前を変えるキー（itemKeys.rename）で開く
  */
 export function AgentListRowView<P extends OpenPlace>({
   row,
@@ -172,7 +174,7 @@ export function AgentListRowView<P extends OpenPlace>({
       onClick={() => onOpen()}
       onKeyDown={(e) => {
         // 行そのものにピントがあるときだけ（中のボタンの Enter・Space はそのボタンのもの）。Space で下へ流れないようにする
-        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        if (e.target !== e.currentTarget || !(matchKeyOf(e, itemKeys.open) || matchKeyOf(e, itemKeys.rename))) return;
         e.preventDefault();
         onOpen();
       }}

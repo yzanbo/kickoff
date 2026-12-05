@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject, type UIEvent } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { SNAP_PX } from "@/features/chat/ui";
-import { isKey } from "@/foundation/ui/lib/keys";
 import { useChatHotkey } from "@/features/conversation/ui/chatHotkeys";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { jumpToEvent } from "./jumpToEvent";
 import type { TimelineScroll } from "./timelineScroll";
 import type { TimelineWindow } from "./useTimelineWindow";
@@ -80,10 +80,10 @@ export function useTimelineScroll({
     void w.toNewest(true);
   };
 
-  // ⌘↓ で一番下へ（このチャットの中にピントがあり、上を読んでいるとき。入力欄の中でも効く）
+  // ⌘↓（conversationKeys.scrollToBottom）で一番下へ（このチャットの中にピントがあり、上を読んでいるとき。入力欄の中でも効く）
   useChatHotkey(
     root,
-    (e) => isKey(e, "ArrowDown", { meta: true }),
+    conversationKeys.scrollToBottom,
     (e) => {
       e.preventDefault();
       scrollToBottom();

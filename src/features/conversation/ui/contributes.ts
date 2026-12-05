@@ -1,4 +1,4 @@
-// conversation が拡張点に出すもの（app/renderer/registry.ts が入れる）: ⌥⌘T チャットの見出しの行の表示・非表示・⌘K のチャット内の文言・承認と質問の欄のキー
+// conversation が拡張点に出すもの（app/renderer/registry.ts が入れる）: ⌥⌘T チャットの見出しの行の表示・非表示・⌘K のチャット内の文言・チャットの画面と承認と質問の欄のその場所だけで効くキー
 import { settingsItems } from "@/features/settings/ui";
 import { commands, keyItems } from "@/foundation/ui/commands";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";

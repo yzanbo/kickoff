@@ -8,7 +8,8 @@ import { useActionButton, useKnownChat, addChat, chatTitle, quoteComment } from 
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import { DraftChatPage } from "@/features/conversation/ui/screen/DraftChatPage";
 import { useChatHeaderItems } from "@/features/conversation/ui/display/ChatDisplayMenu";
-import { appendDraft, Composer, composerPills, focusDraft } from "@/features/composer/ui";
+import { appendDraft, Composer, composerKeys, composerPills, focusDraft, keyHints } from "@/features/composer/ui";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/conversation/ui/storage";
 import { forgetNewChildDraft, newChildDraft } from "./newChildDraft";
@@ -63,6 +64,11 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   const inherit = inheritChoice && !otherAi;
   const project = useProjects().projectsById.get(parent.project_id);
   const shows = useChatHeaderItems();
+  // 入力欄の案内のキーは、チャット欄と同じ送るキー・改行のキー（キーのないものは案内から省く）
+  const sendKey = useCommandKeys(composerKeys.send);
+  const newlineKey = useCommandKeys(composerKeys.newline);
+  const hints = keyHints([[sendKey, "送信"], [newlineKey, "改行"]], "、");
+  const ask = inherit ? "親の会話の続きで聞きたいこと" : "新しく頼みたいこと";
   // 書きかけは親のチャットごとに残す（タブを移る・閉じる・開き直すでも消えない。作ったら消す）
   const draft = newChildDraft(parent.id);
   // 選んだ文から開いたら、引用を入力欄に入れる（キャレットはその下）。「AI に渡す」から開いたら、一言と添付も入れる。
@@ -151,7 +157,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
             providerChip={<ProviderPicker value={provider} onChange={setProvider} tipPrefix="この AI で子チャットを始めます" />}
             autoFocus
             draft={draft}
-            placeholder={`${inherit ? "親の会話の続きで聞きたいこと" : "新しく頼みたいこと"}（Enter で送信、Shift+Enter で改行）`}
+            placeholder={hints ? `${ask}（${hints}）` : ask}
             // 定型文の帯・右クリックの帯の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
             send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: (text) => start(text, []) }}
           />

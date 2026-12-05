@@ -5,15 +5,17 @@ import type { Attachment } from "@shared/chat/types";
 import type { SubagentEntry } from "@shared/chat/subagents";
 import { relayMessage } from "@shared/chat/prompts";
 import { PROVIDER_LABELS } from "@shared/settings/types";
-import { isCancelKey, isComposing, consumeKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { consumeKey } from "@/foundation/ui/lib/keys";
 import { storage } from "./storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
-import { Composer, settingDraft, type SendWhen, useQueueMode } from "@/features/composer/ui";
+import { Composer, composerKeys, settingDraft, type SendWhen, useQueueMode } from "@/features/composer/ui";
 import { useChatOptions, useFeatureBlock } from "@/features/ai/ui";
 import { openCreatedChild, turnsApi } from "@/features/chat/ui";
 import type { SubagentsView } from "./subagentsContext";
+import { subagentsKeys } from "./keys";
 
 type AskMode = "relay" | "child";
 
@@ -46,6 +48,9 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
   const [queueMode] = useQueueMode();
   // 子チャットで聞くときの選択（新しいチャットと同じく、プロジェクトの既定 → 設定の既定から）
   const options = useChatOptions({ projectId: view.projectId, worktree: view.worktree ?? undefined });
+  // 案内の送るキーは、チャット欄と同じ送るキー（キーがなければ案内から省く）
+  const sendKey = useCommandKeys(composerKeys.send);
+  const sendHint = sendKey ? `。${sendKey} で送信` : "";
   if (!agentId) return <p className="muted small">{`このサブエージェントには伝えられません（${PROVIDER_LABELS[view.provider]} がサブエージェントの ID を知らせていないため）。`}</p>;
   // 伝える: メインエージェントの作業中に「あとで」なら、メインのチャットの送信待ちに入れる（それ以外は止めずに伝える / すぐ送る）
   const relay = async (text: string, attachments: Attachment[], sendMode?: SendWhen) => {
@@ -63,11 +68,11 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
   const send = (text: string, attachments: Attachment[], sendMode?: SendWhen) => (child ? ask(text, attachments) : relay(text, attachments, sendMode));
   const later = !child && view.busy && queueMode === "later";
   const placeholder = child
-    ? `サブエージェント「${description}」について聞きたいこと（会話の記録を添えた子チャットを作ります。Enter で送信）`
+    ? `サブエージェント「${description}」について聞きたいこと（会話の記録を添えた子チャットを作ります${sendHint}）`
     : later
-      ? `サブエージェント「${description}」への指示（メインのチャットの送信待ちに入れ、いまの作業が終わったら伝えます。Enter で送信）`
+      ? `サブエージェント「${description}」への指示（メインのチャットの送信待ちに入れ、いまの作業が終わったら伝えます${sendHint}）`
       : entry.status === "running"
-        ? `サブエージェント「${description}」への追加の指示（メインエージェントが SendMessage で渡します。Enter で送信）`
+        ? `サブエージェント「${description}」への追加の指示（メインエージェントが SendMessage で渡します${sendHint}）`
         : `サブエージェント「${description}」への指示（伝えると、終わったところから再開します。メインエージェントが SendMessage で渡します）`;
   return (
     <>
@@ -107,12 +112,13 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
 
 /**
  * 流れの中のカードの「伝える」で、カードのいちばん下に開く入力欄（閉じているカードでも開く。送り先の切り替えも同じ）。開いたらすぐ書けるようにピントを置く。
- * Enter で送って閉じ、Esc・× でやめる（書きかけの文は残り、もう一度「伝える」で戻る）
+ * 送るキーで送って閉じ、閉じるキー（subagentsKeys.closeTell）・× でやめる（書きかけの文は残り、もう一度「伝える」で戻る）
  */
 export function SubagentTellBox({ entry, view, onClose }: { entry: SubagentEntry; view: SubagentsView; onClose: () => void }) {
+  const closeKey = useCommandKeys(subagentsKeys.closeTell);
   const onKeyDown = (e: KeyboardEvent) => {
-    // 入力欄の中で先に使ったキー（候補の一覧を閉じるなど）・日本語の変換をやめる Esc は見ない。パネルを閉じる Esc にも渡さない
-    if (!isCancelKey(e) || e.defaultPrevented || isComposing(e)) return;
+    // 入力欄の中で先に使ったキー（候補の一覧を閉じるなど）・日本語の変換をやめるキー（matchKeyOf が合わせない）は見ない。パネルを閉じるキーにも渡さない
+    if (!matchKeyOf(e, subagentsKeys.closeTell) || e.defaultPrevented) return;
     consumeKey(e);
     onClose();
   };
@@ -123,7 +129,7 @@ export function SubagentTellBox({ entry, view, onClose }: { entry: SubagentEntry
         <span className="subagent-tell-title">
           「<strong>{entry.description}</strong>」に伝える・聞く
         </span>
-        <CloseButton label="やめる（Esc。書きかけの文は残ります）" iconSize={13} type="button" onClick={onClose} />
+        <CloseButton label={`やめる（${closeKey ? `${closeKey}。` : ""}書きかけの文は残ります）`} iconSize={13} type="button" onClick={onClose} />
       </div>
       <SubagentTellComposer entry={entry} view={view} autoFocus onSent={onClose} />
     </div>

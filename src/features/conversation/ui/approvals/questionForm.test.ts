@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Question } from "@shared/chat/approvalTypes";
 import type { Attachment } from "@shared/chat/types";
+import { matchIndexOf } from "@/foundation/ui/commands";
+import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { OTHER } from "./questionAnswers";
 import { currentOf, EMPTY_QUESTION_FORM, keyPick, NO_QUESTION_LIVE, questionDraftOf, questionFormOf, questionLiveOf, reduceQuestionForm, type QuestionForm, type QuestionFormAction, type QuestionFormContext } from "./questionForm";
 
@@ -14,7 +17,8 @@ const q = (question: string, multiSelect = false, previews = false): Question =>
 const run = (ctx: QuestionFormContext, ...actions: QuestionFormAction[]): QuestionForm => actions.reduce((f, a) => reduceQuestionForm(f, a, ctx), EMPTY_QUESTION_FORM);
 const stepped: QuestionFormContext = { questions: [q("一"), q("二", true), q("三")], stepped: true };
 const all: QuestionFormContext = { ...stepped, stepped: false };
-const noMods = { modified: false, inField: false };
+const outside = { inField: false };
+const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
 test("questionForm: 1 問ずつなら、1 つ選ぶ質問で選択肢を選ぶと次へ。複数選ぶ質問・すべて並べるときは進まない", () => {
   const f = run(stepped, { type: "toggle", index: 0, label: "B" });
@@ -58,16 +62,25 @@ test("questionForm: たたんでも書いた文と添付と選択を残す。図
   assert.equal(reduceQuestionForm(f, { type: "peek", index: 0, label: "B" }, all), f);
 });
 
-test("questionForm: キーの 1〜9 は 1 問ずつ・質問が 1 つのときだけ、いまの質問の選択肢を選ぶ（修飾キー・書く欄・選択肢の外は選ばない）", () => {
+test("questionForm: 選択肢を選ぶキーの n 番目は 1 問ずつ・質問が 1 つのときだけ、いまの質問の n 番目の選択肢を選ぶ（書く欄・選択肢の外・どのキーでもないときは選ばない）", () => {
   const at1 = run(stepped, { type: "step", index: 1 });
-  assert.deepEqual(keyPick("2", at1, stepped, noMods), { type: "toggle", index: 1, label: "B" });
-  assert.equal(keyPick("4", at1, stepped, noMods), null);
-  assert.equal(keyPick("a", at1, stepped, noMods), null);
-  assert.equal(keyPick("1", at1, stepped, { modified: true, inField: false }), null);
-  assert.equal(keyPick("1", at1, stepped, { modified: false, inField: true }), null);
-  assert.equal(keyPick("1", EMPTY_QUESTION_FORM, all, noMods), null);
+  assert.deepEqual(keyPick(1, at1, stepped, outside), { type: "toggle", index: 1, label: "B" });
+  assert.equal(keyPick(3, at1, stepped, outside), null);
+  assert.equal(keyPick(-1, at1, stepped, outside), null);
+  assert.equal(keyPick(0, at1, stepped, { inField: true }), null);
+  assert.equal(keyPick(0, EMPTY_QUESTION_FORM, all, outside), null);
   const one: QuestionFormContext = { questions: [q("一", false, true)], stepped: false };
-  assert.deepEqual(keyPick("3", EMPTY_QUESTION_FORM, one, noMods), { type: "toggle", index: 0, label: "C" });
+  assert.deepEqual(keyPick(2, EMPTY_QUESTION_FORM, one, outside), { type: "toggle", index: 0, label: "C" });
+});
+
+test("questionForm: 選択肢を選ぶキーは既定で 1〜9 の 9 つ（押したキーが何番目か。修飾キー付き・ほかのキーは合わない）", () => {
+  const nth = (e: KeyInput) => matchIndexOf(e, conversationKeys.pickChoice, true);
+  assert.equal(nth(key("1")), 0);
+  assert.equal(nth(key("9")), 8);
+  assert.equal(nth(key("0")), -1);
+  assert.equal(nth(key("a")), -1);
+  assert.equal(nth(key("1", { metaKey: true })), -1);
+  assert.equal(nth(key("1", { altKey: true })), -1);
 });
 
 test("questionForm: 残す形は選択・文・アップロードできた添付・位置・たたんだかで、図を見ている選択肢とアップロードの途中は残さない", () => {

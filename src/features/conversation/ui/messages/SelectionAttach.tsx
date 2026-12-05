@@ -1,6 +1,8 @@
 import { MessagesSquare, SquarePen, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { useDismiss } from "@/foundation/ui/hooks/useDismiss";
+import { popoverKeys } from "@/foundation/ui/kit/keys";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { openAskChild, useMainChat, knownChat, chatTargetName, quoteComment } from "@/features/chat/ui";
 import { appendToDraft } from "@/features/composer/ui";
@@ -192,7 +194,8 @@ export function SelectionAttachBox({
   useWindowEvent("keyup", (e) => e.shiftKey && check(e));
   // スクロールしたら位置がずれるので消す
   useWindowEvent("scroll", () => !held && close(), true, true);
-  useDismiss(boxRef, close, { enabled: Boolean(shown) && !held });
+  // 足す先のボタンは小さなポップオーバーと同じキー（popoverKeys.close。既定は Esc）で消す
+  useDismiss(boxRef, close, { enabled: Boolean(shown) && !held, isCloseKey: (e) => matchKeyOf(e, popoverKeys.close) });
 
   if (!shown) return null;
   const extraNode = extra?.(shown.picked, { hold: setHeld, done: finish });

@@ -1,12 +1,14 @@
 import "./PromptsChip.css";
 import { CornerDownLeft, Eraser, History, MessageCircleQuestion } from "lucide-react";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isKey } from "@/foundation/ui/lib/keys";
+import { pickerKeys } from "@/foundation/ui/kit/keys";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { useChatScreen, useTimelineNav, ChipWord, ComposerChip } from "@/features/chat/ui";
-import { chatComposerDraft, focusComposer } from "@/features/composer/ui";
+import { chatComposerDraft, focusComposer, keyHints } from "@/features/composer/ui";
 import { useChatHotkey } from "@/features/conversation/ui/chatHotkeys";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { formatMessageTime } from "@/foundation/ui/lib/time";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { usePopover } from "@/foundation/ui/kit/Popover";
@@ -21,8 +23,8 @@ import { COMPACT_PROMPT_KINDS, CompactPromptMark } from "@/features/compact/ui";
  * 一覧は会話の順（下ほど新しい）で、開いたらいちばん下（入力欄に近い新しい指示）を見せる。圧縮の前後に送った圧縮前指示・圧縮後指示は、文の前に「圧縮前指示」「圧縮後指示」のバッジを付ける。
  * AI からの質問への回答も同じ並びに入れ（上に貼り付ける指示の帯と同じく）、番号の代わりに「質問への回答」のバッジと答えを出す（入力欄には入れない。絞り込みは問いの文でも当たる）。
  * コンテキストの消去（送信待ちの「コンテキストを消去」）も同じ並びに入れ、番号の代わりに「コンテキスト消去」のバッジと「ここから新しい会話」を出す（押すと会話の流れの境目へ移る）。
- * 上の欄で絞り込め、↑↓ で選んで Enter で入力欄に入れる・⌘Enter でその指示へ移る。
- * チャットにピントがあるときの ⌃R でも開く（シェルの履歴の検索と同じ。開いている間の ⌃R は 1 つ前の一致へ）
+ * 上の欄で絞り込め、↑↓ で選んで Enter で入力欄に入れる（候補の一覧のキー pickerKeys）・⌘Enter でその指示へ移る（conversationKeys.jumpToPrompt）。
+ * チャットにピントがあるときの ⌃R（conversationKeys.openPromptHistory）でも開く（シェルの履歴の検索と同じ。開いている間の ⌃R は 1 つ前の一致へ）
  */
 export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
   const { root, chatId } = useChatScreen();
@@ -66,15 +68,17 @@ export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
   }, [open, items]);
 
   // ⌃R（このチャットにピントがあるとき）: 開いて絞り込みの欄にピントを置く（開いていれば 1 つ前の一致へ）
-  useChatHotkey(
-    root,
-    (e) => isKey(e, "r", { ctrl: true }),
-    (e) => {
-      e.preventDefault();
-      if (!open) setOpen(true);
-      else nav.setIndex((i) => Math.max(i - 1, 0));
-    },
-  );
+  useChatHotkey(root, conversationKeys.openPromptHistory, (e) => {
+    e.preventDefault();
+    if (!open) setOpen(true);
+    else nav.setIndex((i) => Math.max(i - 1, 0));
+  });
+  // 説明・案内に添えるキー（キーの登録の一覧のいまのキー。キーがなければ、その分を省く）
+  const openKey = useCommandKeys(conversationKeys.openPromptHistory);
+  const reuseKey = useCommandKeys(pickerKeys.pick);
+  const jumpKey = useCommandKeys(conversationKeys.jumpToPrompt);
+  const rowHint = reuseKey ? `行を押すとその指示へ移り、${reuseKey} で入力欄に入れる` : "行を押すとその指示へ移る";
+  const searchHints = keyHints([[reuseKey, "入力欄に入れる"], [jumpKey, "その指示へ移る"]]);
 
   if (prompts.length === 0) return null;
   return (
@@ -90,7 +94,7 @@ export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
           </span>
         </>
       }
-      title="このチャットで送った指示の履歴（⌃R。行を押すとその指示へ移り、↵ で入力欄に入れる）"
+      title={`このチャットで送った指示の履歴（${[openKey, rowHint].filter(Boolean).join("。")}）`}
       label="指示の履歴"
       className="prompts-popover"
       onToggle={() => (open ? close() : setOpen(true))}
@@ -105,13 +109,13 @@ export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
               value={query}
               onChange={setQuery}
               onKeyDown={(e) => {
-                // ⌘Enter はその指示へ移る（Enter は入力欄に入れる）
-                if (isKey(e, "Enter", { meta: true })) {
+                // ⌘Enter はその指示へ移る（Enter は候補を決めるキーで入力欄に入れる）
+                if (matchKeyOf(e, conversationKeys.jumpToPrompt)) {
                   e.preventDefault();
                   jump(items[nav.index]);
                 } else nav.onKeyDown(e);
               }}
-              placeholder="指示を探す（Enter で入力欄に入れる・⌘Enter でその指示へ移る）"
+              placeholder={searchHints ? `指示を探す（${searchHints}）` : "指示を探す"}
               label="指示の履歴を探す"
             />
           </div>
