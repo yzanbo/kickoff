@@ -59,6 +59,11 @@ export function popoutHandlers(appUrl: string): IpcHandlers["windows"] {
       closingQuietly.add(win);
       win.close();
     },
+    // ✕ と同じ（閉じ方を聞く種類は close で止めて聞く）。メインのウィンドウは閉じない（⌘W で本体が閉じて Dock から消えないように。閉じるのは ⇧⌘W）
+    requestClose: (e) => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      if (win && isPopout(win)) win.close();
+    },
   };
 }
 

@@ -43,6 +43,8 @@ export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   bar?: boolean;
   /** ⌘F でこのウィンドウを探すか（既定は探す。ブラウザはページの検索） */
   find?: boolean;
+  /** 中身がタブの欄か（ブラウザ・チャット欄・ツールパネル・その画面。⌘W はタブを閉じ、ウィンドウは閉じない。ほかの種類は ⌘W でウィンドウを ✕ と同じに閉じる） */
+  tabs?: true;
   /** 上の帯の「戻す」の前に置く、種類だけのボタン（ツールパネルの最前面に固定など） */
   BarTools?: ComponentType<{ route: RouteOf<K> }>;
   /** 「戻す」ボタンの名前と説明（なければ「右の欄に戻す」） */
@@ -191,6 +193,12 @@ export const canPopout = (): boolean => Boolean(globalThis.window?.kickoff?.wind
 
 /** 別ウィンドウの中か（真ん中の画面・右の欄を開く頼みはメインのウィンドウへ送る） */
 export const isPopoutWindow = (): boolean => globalThis.location !== undefined && parsePopout(location.hash) !== undefined;
+
+/** タブのない別ウィンドウの中か（種類の tabs がない。⌘W でウィンドウを閉じる） */
+export function isTablessPopout(): boolean {
+  const route = globalThis.location === undefined ? undefined : parsePopout(location.hash);
+  return route !== undefined && !popoutKinds.items().find((k) => k.kind === route.kind)?.tabs;
+}
 
 /** サイドバーの別ウィンドウの中か（下書き・パネルの状態はメインのウィンドウのものを写して読み、変えるのはメインに頼む） */
 export const isSidebarWindow = (): boolean => globalThis.location !== undefined && parsePopout(location.hash)?.kind === "sidebar";

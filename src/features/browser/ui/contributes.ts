@@ -1,4 +1,7 @@
-// browser が拡張点に出すもの（app/renderer/registry.ts が入れる）: ブラウザのタブの種類（と AI に返す説明）・欄 2 つ（ツールパネル・ブラウザの別ウィンドウ）と、ブラウザで開く行き先、ツールパネルのブラウザの画面
+// browser が拡張点に出すもの（app/renderer/registry.ts が入れる）: ブラウザのタブの種類（と AI に返す説明）・欄 2 つ（ツールパネル・ブラウザの別ウィンドウ）と、ブラウザで開く行き先、ツールパネルのブラウザの画面・
+// その場所だけで効くキー（⇧⌘R キャッシュを使わずに読み込み直す。アプリのメニューの「表示」にも置く）
+import { keyItems } from "@/foundation/ui/commands";
+import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { settingsSections } from "@/features/settings/ui";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
@@ -13,9 +16,13 @@ import { browserSection } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { agentBrowserHost } from "./appHosts";
 import { describeTab, userViewTabs } from "@/features/userView/ui";
+import { browserKeys } from "./keys";
+import { hardReloadOfFocused } from "./useBrowserKeys";
 
 export const contributes = [
   panelTabs.item(browserTabKind),
   userViewTabs.item(describeTab("browser", (t) => ({ kind: "browser", url: t.current ?? t.url, title: t.title }))),
   panelSurfaces.item(toolPanelSurface), panelSurfaces.item(browserWindowSurface), openTargets.item(browserTarget), projectViews.item(browserView), popoutKinds.item(browserPopout), settingsSections.item(browserSection), appHosts.item(agentBrowserHost),
+  ...keyItems(browserKeys),
+  appMenuItems.item({ id: browserKeys.hardReload.id, place: "view", order: 20, run: () => void hardReloadOfFocused.run() }),
 ];

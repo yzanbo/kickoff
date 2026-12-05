@@ -17,6 +17,7 @@ export const browserPopout: PopoutKind<"browser"> = {
   kind: "browser",
   fields: { panel: "string", key: "string", projectId: { kind: "number|null", param: "project" }, title: { kind: "text", fallback: "" }, url: "text" },
   label: "ブラウザ",
+  tabs: true,
   Page: BrowserTabWindowPage,
   // ⌘F はページの中の検索
   find: false,

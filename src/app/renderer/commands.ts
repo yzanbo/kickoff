@@ -1,11 +1,15 @@
-// アプリの殻が持つコマンド（機能に属さないもの）: ⌘F ページの中を探す・⇧⌘S すべて保存・⌘[ ⌘] 前の画面・次の画面。
+// アプリの殻が持つコマンド（機能に属さないもの）: ⌘F ページの中を探す・⇧⌘S すべて保存・⌘[ ⌘] 前の画面・次の画面・
+// ⌘R いま見ているものを取り直す・⌥⌘I 開発者ツール（この 2 つはアプリのメニューの「表示」にも置く）。
 // 土台の部品（メニュー・木・検索の欄など）が自分で判定する、その場所だけで効くキーの宣言と、アプリのメニュー・Mac のキー（見るだけ）も、
 // 土台は contributes.ts を持てないのでここで一覧に入れる
+import { DEVTOOLS_MENU_ID } from "@shared/foundation/ipc";
 import { commandHandler, commands, keyItems, type CommandContext } from "@/foundation/ui/commands";
 import { saveAll } from "@/foundation/ui/document/unsaved";
 import { dialogKeys, documentKeys, fieldKeys, findKeys, imageKeys, itemKeys, linkKeys, menuKeys, paletteFilterKeys, pickerKeys, popoverKeys, selectKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
+import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { appMenuKeys, macKeys } from "@/foundation/ui/shell/appMenuKeys";
+import { devtoolsOfFocused, refreshFocused } from "@/foundation/ui/shell/focusedActions";
 
 /** ⌘[ / ⌘] が呼ぶ、いまの履歴の 1 歩（App が useNavigationHistory の step を置く。動けなければ false） */
 export const historySteps = commandHandler<[step: -1 | 1]>();
@@ -34,5 +38,24 @@ export const appCommands = [
   commands.item({ id: "document.saveAll", title: "すべて保存", keys: "mod+shift+s", windows: "both", run: () => void saveAll() }),
   commands.item({ id: "navigation.back", title: "前の画面", keys: "mod+[", when: outsideEditors, run: () => historySteps.run(-1) }),
   commands.item({ id: "navigation.forward", title: "次の画面", keys: "mod+]", when: outsideEditors, run: () => historySteps.run(1) }),
+  commands.item({
+    id: "view.refresh",
+    title: "いま見ているものを取り直す",
+    // ピントのある所が受ける（ブラウザのタブはページを読み込み直す）。どれも受けなければ何もしない（Kickoff の画面全体は、アプリのメニューの「表示」からキーなしで）
+    keys: "mod+r",
+    windows: "both",
+    run: () => refreshFocused.run(),
+  }),
+  commands.item({
+    id: DEVTOOLS_MENU_ID,
+    title: "開発者ツールを開く・閉じる",
+    // ブラウザのタブにピントがあれば、そのページの開発者ツール（ボタンと同じ所に出す）。なければキーを使わず、アプリのメニューが Kickoff の画面の開発者ツールを開く
+    // ⌥ を押すと出る文字が変わるので、キーの位置で書く
+    keys: "alt+mod+code:KeyI",
+    windows: "both",
+    run: () => devtoolsOfFocused.run(),
+  }),
+  appMenuItems.item({ id: "view.refresh", place: "view", order: 10 }),
+  appMenuItems.item({ id: DEVTOOLS_MENU_ID, place: "view", order: 30 }),
   ...[menuKeys, popoverKeys, dialogKeys, pickerKeys, paletteFilterKeys, treeKeys, itemKeys, selectKeys, fieldKeys, findKeys, tabsKeys, verticalTabsKeys, imageKeys, documentKeys, linkKeys, appMenuKeys, macKeys].flatMap((group) => keyItems(group)),
 ];

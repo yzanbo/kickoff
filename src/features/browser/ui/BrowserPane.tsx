@@ -17,6 +17,7 @@ import { BrowserPageMenu, useBrowserPageMenu } from "./BrowserPageMenu";
 import { useBrowserTextMenu } from "./useBrowserTextMenu";
 import { isDesktopApp } from "./native";
 import { useWebviewEvents } from "./useWebviewEvents";
+import { useBrowserKeys } from "./useBrowserKeys";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
 interface Props {
@@ -60,6 +61,8 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
   const pageMenu = useBrowserPageMenu(view, visible);
   const textMenu = useBrowserTextMenu(visible);
   const notifyChange = useEffectEvent((page: { url: string; title: string }) => onChange?.(page));
+  // ⌘R・⇧⌘R・⌥⌘I（ピントがこのタブの中にあるとき。ページの中で押したキーはアプリのメニューから届く）
+  const onKeyDown = useBrowserKeys(paneRef, ref, visible, devtools.toggle);
 
   // ページの移動・題・読み込みの様子をアドレス欄・戻る進む・タブの表示に写す
   useWebviewEvents(ref, (view) => {
@@ -134,7 +137,7 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
   }
 
   return (
-    <div ref={paneRef} className="browser-pane" onContextMenu={textMenu.onContextMenu}>
+    <div ref={paneRef} className="browser-pane" onContextMenu={textMenu.onContextMenu} onKeyDown={onKeyDown}>
       <form className="browser-toolbar bar" onSubmit={go}>
         <IconButton icon={ArrowLeft} label="戻る" iconSize={15} type="button" disabled={!nav.back} onClick={() => ref.current?.goBack()} />
         <IconButton icon={ArrowRight} label="進む" iconSize={15} type="button" disabled={!nav.forward} onClick={() => ref.current?.goForward()} />

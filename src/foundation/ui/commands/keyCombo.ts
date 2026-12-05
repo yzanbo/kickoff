@@ -203,3 +203,63 @@ function keyPartOf(e: KeyInput, code: string): string | null {
   if (e.key.length !== 1 || e.key === " ") return null;
   return e.altKey && code ? `code:${code}` : e.key;
 }
+
+/** Electron のメニューのキーの修飾キーの名前（Mac） */
+const ACCELERATOR_MODS: Record<Modifier, string> = { ctrl: "Control", alt: "Alt", shift: "Shift", mod: "Command" };
+/** 名前で書くキー → Electron のメニューのキーの名前 */
+const ACCELERATOR_KEYS: Record<string, string> = {
+  Enter: "Return",
+  Escape: "Escape",
+  Tab: "Tab",
+  Backspace: "Backspace",
+  Delete: "Delete",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  Home: "Home",
+  End: "End",
+  PageUp: "PageUp",
+  PageDown: "PageDown",
+  Insert: "Insert",
+  " ": "Space",
+  Space: "Space",
+  "+": "Plus",
+};
+/** キーの位置（code:）の記号 → Electron のメニューのキーの名前 */
+const ACCELERATOR_CODES: Record<string, string> = {
+  Backquote: "`",
+  Backslash: "\\",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Comma: ",",
+  Equal: "=",
+  Minus: "-",
+  Period: ".",
+  Quote: "'",
+  Semicolon: ";",
+  Slash: "/",
+  Space: "Space",
+};
+/** Electron のメニューのキーに書ける記号（1 文字のキー） */
+const ACCELERATOR_SYMBOLS = new Set([..."`~!@#$%^&*()-_=[]{}\\|;:'\",.<>/?"]);
+
+/** キーの所を Electron のメニューのキーの名前に（書けなければ null） */
+function acceleratorKeyOf(key: string, byCode: boolean): string | null {
+  if (byCode) return /^(Key[A-Z]|Digit[0-9])$/.test(key) ? key.slice(-1) : (ACCELERATOR_CODES[key] ?? null);
+  if (ACCELERATOR_KEYS[key]) return ACCELERATOR_KEYS[key];
+  if (FUNCTION_KEY.test(key)) return key;
+  if (/^[a-z0-9]$/i.test(key)) return key.toUpperCase();
+  return ACCELERATOR_SYMBOLS.has(key) ? key : null;
+}
+
+/**
+ * キーの書き方を、アプリのメニューの項目のキー（Electron の書き方 "Shift+Command+R"）に（Mac の決まり）。メニューで受けると文字の入力を奪うかもしれないキー
+ * （⌘・⌃ のない文字・Enter・矢印など。F1〜F24 は受ける）と、書けないキーは null（メニューの項目にキーを付けない。画面が自分で受ける）
+ */
+export function menuAcceleratorOf(combo: KeyCombo): string | null {
+  const { mods, key, byCode } = parseCombo(combo);
+  const name = acceleratorKeyOf(key, byCode);
+  if (name === null || !(mods.includes("mod") || mods.includes("ctrl") || FUNCTION_KEY.test(name))) return null;
+  return [...ordered(mods, MAC_ORDER).map((m) => ACCELERATOR_MODS[m]), name].join("+");
+}

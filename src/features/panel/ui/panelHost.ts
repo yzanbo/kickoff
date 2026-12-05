@@ -13,3 +13,27 @@ export function focusInNestedPanel(key: string): boolean {
   if (!inner || inner.dataset.panelKey === key) return false;
   return inner.parentElement?.closest(`[data-panel-key="${CSS.escape(key)}"]`) != null;
 }
+
+/** 要素をいちばん内側で含む欄の覚える名前 */
+const panelKeyOf = (target: EventTarget | null): string | undefined =>
+  target instanceof Element ? target.closest<HTMLElement>("[data-panel-key]")?.dataset.panelKey : undefined;
+
+/** 最後に押した・ピントが入った要素の欄（欄の外を押したら undefined） */
+let lastPanelKey: string | undefined;
+let watching = false;
+
+/** 押した・ピントが入った欄を覚え始める（欄の部品が出たときに 1 回。ウィンドウごと） */
+export function watchPanelFocus(): void {
+  if (watching) return;
+  watching = true;
+  for (const type of ["pointerdown", "focusin"] as const) window.addEventListener(type, (e) => (lastPanelKey = panelKeyOf(e.target)), true);
+}
+
+/**
+ * タブを閉じるキー（⌘W）が相手にする欄: ピントのある欄。ピントがどこにもない（閉じたタブの中身にピントがあって消えた）ときは、最後に押した・ピントが入った欄
+ * （続けて押すと次のタブも閉じる。欄の外を押していれば undefined）
+ */
+export function tabKeysPanelKey(): string | undefined {
+  const active = document.activeElement;
+  return active === null || active === document.body ? lastPanelKey : focusedPanelKey();
+}

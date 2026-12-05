@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
-import type { CommandContext } from "@/foundation/ui/commands";
+import { commands, type CommandContext, type KeyEntry } from "@/foundation/ui/commands";
 import { runCommandKey } from "@/foundation/ui/commands/commands";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { appCommands, historySteps } from "./commands";
 
-const list = appCommands.map((c) => c.value);
+// キーの登録の一覧に入れる項目だけ（アプリのメニューの項目は除く）
+const list = appCommands.flatMap((c) => (c.point === commands ? [c.value as KeyEntry] : []));
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput & { defaultPrevented: boolean } => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, defaultPrevented: false, ...mods });
 const ctx = (window: "main" | "popout"): CommandContext => ({ window, route: null, projectId: null });
 

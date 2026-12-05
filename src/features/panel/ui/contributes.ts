@@ -1,10 +1,23 @@
-// panel が拡張点に出すもの（app/renderer/registry.ts が入れる）: ⌘\ ピントのあるペインを右に分ける・その場所だけで効くキー（欄を閉じる）
+// panel が拡張点に出すもの（app/renderer/registry.ts が入れる）: ⌘W ピントのあるタブを閉じる（アプリのメニューの「ファイル」にも置く）・
+// ⌘\ ピントのあるペインを右に分ける・その場所だけで効くキー（欄を閉じる）
 import { commands, keyItems } from "@/foundation/ui/commands";
+import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { panelKeys } from "./keys";
 import { focusedPanelKey } from "./panelHost";
 import { splitShownTab } from "./state/actions";
+import { closeFocusedTabOrWindow } from "./state/closeTabs";
 
 export const contributes = [
+  commands.item({
+    id: "panel.closeTab",
+    title: "タブを閉じる",
+    // × と同じに閉じる（書きかけ・チャットの閉じ方を聞く）。ピントがタブの外・ダイアログやメニューが開いているときは何もしない。
+    // 本体のウィンドウは閉じない（タブのない別ウィンドウは ✕ と同じに閉じる。ウィンドウを閉じるのはアプリのメニューの ⇧⌘W）
+    keys: "mod+w",
+    windows: "both",
+    run: () => closeFocusedTabOrWindow(),
+  }),
+  appMenuItems.item({ id: "panel.closeTab", place: "file", order: 10 }),
   commands.item({
     id: "panel.splitRight",
     title: "ピントのあるペインを右に分ける",

@@ -6,7 +6,7 @@
 
 - `desktop/`: メインの部品 `browserDesktop`（`index.ts`）。webview の守り `hardenWebviews`・`isOurWebview`（`browser.ts`）・開発者ツール・拡張・AI の操作 `agent/`（登録簿・画面への頼み・ページの操作）。
 - `core/`: AI のブラウザのツール（`tools.ts`。最後に使ったタブはチャットごと）・タブを表に出す `browserReveal.ts`・「ブラウザ」の節の contributor（`turnParts.ts`。リンクを開く場所と外部のブラウザの名前・開き方 `open -a` を送るたびに設定から読む）。
-- `ui/`: ブラウザのタブ（`BrowserPane`。種類は `panel/tabKind.ts`・欄 `side`・`win` は `panel/browserSurfaces.ts`）・開く行き先 `openTargets.ts`（`open({ kind: "browser", projectId, url })`）・開発者ツールの重ね `devtoolsBox.ts`・webview のイベント `useWebviewEvents.ts`・AI 操作中の店 `agentBrowsing.ts`・`window.kickoff` は `native.ts`。
+- `ui/`: ブラウザのタブ（`BrowserPane`。種類は `panel/tabKind.ts`・欄 `side`・`win` は `panel/browserSurfaces.ts`）・開く行き先 `openTargets.ts`（`open({ kind: "browser", projectId, url })`）・開発者ツールの重ね `devtoolsBox.ts`・webview のイベント `useWebviewEvents.ts`・AI 操作中の店 `agentBrowsing.ts`・キー `keys.ts`・`useBrowserKeys.ts`・`window.kickoff` は `native.ts`。
 
 ## 決まり
 
@@ -19,4 +19,5 @@
 
 - 開発者ツールは webview の中に出さず、埋め込みブラウザのセッションの WebContents に出す。どこに出したかは画面が持つ（Electron の知らせは遅れる）。
 - 開発者ツールの重ねた表示は HTML より上に描く。メニュー・ダイアログが重なる間は撮った絵に替える（`devtoolsBox.ts`）。
+- ページにピントがあると画面の keydown に届かない（ピントは webview の要素にある）。ページが使わなかったキーはアプリのメニューから届くので、ページで効かせる ⌘R・⇧⌘R・⌥⌘I はメニューの項目で受け、ピントがこのタブの中のときだけ動く。⌥⌘I は、ウィンドウの中のページにピントがなければメインが Kickoff の開発者ツールを開く。
 - テスト: `core/*.test.ts`・`desktop/*.test.ts`・`ui/**/*.test.ts`。

@@ -65,7 +65,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "chatList.clearSelection",
     ...dirs("projects", ["pickFirst", "addTag", "openTagSuggestions", "closeTagSuggestions"]),
   ],
-  panel: ["projects.toggleToolPanel", "panel.splitRight", "panel.close", "chatPanel.findInSide"],
+  panel: ["projects.toggleToolPanel", "panel.closeTab", "view.refresh", "panel.splitRight", "panel.close", "chatPanel.findInSide"],
   notes: [
     "notes.toggleHiddenFiles",
     "notes.titleSave",
@@ -85,7 +85,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     ...dirs("database", ["find", "run", "runAll", "applyFilter", "copyCell", "editCell", "cellUp", "cellDown", "cellLeft", "cellRight"]),
     ...dirs("database", ["commitCellEdit", "cancelCellEdit", "cellNewline"]),
   ],
-  terminal: ["terminal.toggleBottom", "ports.open", ...dirs("image", ["previous", "next", "zoomIn", "zoomOut", "fit"])],
+  terminal: ["terminal.toggleBottom", "ports.open", "browser.hardReload", ...dirs("image", ["previous", "next", "zoomIn", "zoomOut", "fit"])],
   common: [
     "document.save",
     "document.saveAll",
@@ -105,7 +105,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
   ],
   app: [
     ...dirs("app", ["hide", "hideOthers", "quit", "closeWindow", "minimize", "fullScreen", "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll", "emoji"]),
-    ...dirs("app", ["reload", "forceReload", "devTools", "actualSize", "zoomIn", "zoomOut"]),
+    ...dirs("app", ["devTools", "actualSize", "zoomIn", "zoomOut"]),
     ...dirs("mac", ["spotlight", "finderSearch", "inputSource", "switchApp", "switchWindow", "screenshot", "missionControl", "switchSpace", "dock", "helpSearch"]),
     ...dirs("mac", ["keyboardFocus", "voiceOver", "accessibility", "forceQuit", "lockScreen", "logOut"]),
   ],

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { comboOf, keyLabel, matchKey, modifiersLabel, normalizeCombo, sameCombo } from "./keyCombo";
+import { comboOf, keyLabel, matchKey, menuAcceleratorOf, modifiersLabel, normalizeCombo, sameCombo } from "./keyCombo";
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, code: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -67,4 +67,26 @@ test("modifiersLabel: 押している修飾キーだけを ⌃⌥⇧⌘ の順�
   assert.equal(modifiersLabel({ metaKey: true, ctrlKey: true, altKey: true, shiftKey: false }, true), "⌃⌥⌘");
   assert.equal(modifiersLabel({ metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }, true), "");
   assert.equal(modifiersLabel({ metaKey: false, ctrlKey: true, altKey: false, shiftKey: true }, false), "Ctrl+Shift");
+});
+
+test("menuAcceleratorOf: アプリのメニューのキーの書き方（修飾キーは ⌃⌥⇧⌘ の順）", () => {
+  assert.equal(menuAcceleratorOf("mod+w"), "Command+W");
+  assert.equal(menuAcceleratorOf("mod+shift+r"), "Shift+Command+R");
+  assert.equal(menuAcceleratorOf("alt+mod+i"), "Alt+Command+I");
+  assert.equal(menuAcceleratorOf("ctrl+shift+code:Backquote"), "Control+Shift+`");
+  assert.equal(menuAcceleratorOf("mod+code:Backslash"), "Command+\\");
+  assert.equal(menuAcceleratorOf("alt+mod+code:KeyT"), "Alt+Command+T");
+  assert.equal(menuAcceleratorOf("ctrl+code:Digit3"), "Control+3");
+  assert.equal(menuAcceleratorOf("mod++"), "Command+Plus");
+  assert.equal(menuAcceleratorOf("mod+["), "Command+[");
+  assert.equal(menuAcceleratorOf("mod+ "), "Command+Space");
+  assert.equal(menuAcceleratorOf("mod+Enter"), "Command+Return");
+  assert.equal(menuAcceleratorOf("ctrl+ArrowUp"), "Control+Up");
+  // F1〜F24 は修飾キーがなくても受ける
+  assert.equal(menuAcceleratorOf("F5"), "F5");
+  assert.equal(menuAcceleratorOf("shift+F12"), "Shift+F12");
+});
+
+test("menuAcceleratorOf: 文字の入力を奪うかもしれないキー・書けないキーはメニューに付けない", () => {
+  for (const combo of ["j", "shift+j", "alt+code:KeyR", "Enter", "Escape", "ArrowDown", "shift+Tab", "mod+click", "mod+¥"]) assert.equal(menuAcceleratorOf(combo), null, combo);
 });

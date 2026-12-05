@@ -2,7 +2,7 @@ import "./PaneTab.css";
 import type { HTMLAttributes } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { PanelController } from "@/features/panel/ui/usePanel";
-import { confirmTabClose } from "@/features/panel/ui/state/closeTabs";
+import { closeTabAsButton } from "@/features/panel/ui/state/closeTabs";
 import { PanelTab } from "./PanelTab";
 import type { PanelTab as Tab } from "@/features/panel/ui/panelTypes";
 import { kindOf, surfaceOf } from "@/features/panel/ui/state/panelStore";
@@ -11,7 +11,7 @@ import type { TabRename } from "./useTabRename";
 
 /**
  * ペインのタブの列のタブ 1 つ。アイコン・名前・説明・グループ名は種類の項目から引き、店を読む見た目（状態の印・動きの印・作業場所のバッジ・ピン・太字・
- * 保存していない印）は種類の Face が足し替える。名前の変更は種類の rename、× は種類の close（なければ confirmClose で聞いてから閉じる）。
+ * 保存していない印）は種類の Face が足し替える。名前の変更は種類の rename、× は closeTabAsButton（⌘W と同じ。種類の close か、confirmClose で聞いてから閉じる）。
  * 分けたペイン（home でない）のサイドバーと連動したチャットは、× で聞かずに一覧のペインへ戻す（ペインを閉じたときと同じ。アーカイブ・削除は右クリックから）
  */
 export function PaneTab({
@@ -48,11 +48,7 @@ export function PaneTab({
   const label = spec.label(t);
   const group = spec.group?.(t, groupOf);
   const backHome = !home && panel.isLinkedTab(t.key);
-  const close = () => {
-    if (backHome) return panel.returnToHome(t.key);
-    if (spec.close) return spec.close(t, { panel, close: (opts) => panel.closeTab(t.key, opts) });
-    void confirmTabClose(panel.key, t).then((ok) => ok && panel.closeTab(t.key));
-  };
+  const close = () => closeTabAsButton(panel.key, t, home);
   const render = (face: TabFace) => {
     const name = face.label ?? label;
     const shownGroup = face.group ?? group;

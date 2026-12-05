@@ -1,33 +1,59 @@
-import { Menu, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, Menu, webContents, type MenuItemConstructorOptions } from "electron";
+import { DEVTOOLS_MENU_ID, type AppMenuItemSpec } from "@shared/foundation/ipc";
+import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
+import { appMenuTemplate, sameMenuItems } from "./appMenuTemplate";
 
 /**
- * アプリのメニュー。Electron の既定のメニュー（アプリ・ファイル・編集・表示・ウィンドウ）と同じものに、
- * ヘルプへ機能の部品の項目（診断の「性能の記録を取る」など。重いときに、再起動せずその場で記録を取るため）を足す（表示の「開発者ツールの切り替え」も残る）。
- * アプリの名前のメニューは、既定の並びの「Kickoff について」の下に機能の項目（更新の「アップデートを確認…」）を足す
+ * アプリのメニュー（並びは appMenuTemplate.ts）。画面の操作の項目（タブを閉じるなど）は画面が setItems で名前といまのキーを渡し、
+ * 選ばれた・キーが届いたらピントのあるウィンドウの画面に onRun で知らせる。画面が先にキーを受けるので、メニューに届くのは画面・ページが使わなかったキーだけ
+ * （Kickoff のブラウザのページの中で押した ⌘R・⌘W など。ページにピントがあると、画面の keydown には届かない）
  */
-export function setAppMenu(helpItems: MenuItemConstructorOptions[], appItems: MenuItemConstructorOptions[] = []) {
-  const appMenu: MenuItemConstructorOptions = {
-    role: "appMenu",
-    submenu: [
-      { role: "about" },
-      ...appItems,
-      { type: "separator" },
-      { role: "services" },
-      { type: "separator" },
-      { role: "hide" },
-      { role: "hideOthers" },
-      { role: "unhide" },
-      { type: "separator" },
-      { role: "quit" },
-    ],
-  };
-  const menu = Menu.buildFromTemplate([
-    appMenu,
-    { role: "fileMenu" },
-    { role: "editMenu" },
-    { role: "viewMenu" },
-    { role: "windowMenu" },
-    { role: "help", submenu: helpItems },
-  ]);
-  Menu.setApplicationMenu(menu);
+
+interface MenuBase {
+  helpItems: MenuItemConstructorOptions[];
+  appItems: MenuItemConstructorOptions[];
+  /** 「Kickoff の画面を読み込み直す」（そのウィンドウ。ターミナルがあれば止まることを聞いてから） */
+  reload(win: BrowserWindow): void;
 }
+
+let base: MenuBase | null = null;
+/** 画面が渡した、画面の操作の項目（届くまでは空） */
+let items: AppMenuItemSpec[] = [];
+
+function build() {
+  if (!base) return;
+  const { helpItems, appItems, reload } = base;
+  const focused = (fn: (win: BrowserWindow) => void) => () => {
+    const win = BrowserWindow.getFocusedWindow();
+    if (win) fn(win);
+  };
+  const template = appMenuTemplate({ appName: app.name, appItems, helpItems, items, run: (id) => focused((win) => runItem(win, id))(), reload: focused(reload) });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/** 画面の操作の項目を走らせる: 開発者ツールはメインが開く（画面が固まっていても開けるように）。ほかはそのウィンドウの画面に知らせる */
+function runItem(win: BrowserWindow, id: string) {
+  if (id === DEVTOOLS_MENU_ID && !pageFocusedIn(win)) return win.webContents.toggleDevTools();
+  sendEvent(win.webContents, "appMenu", "onRun", id);
+}
+
+/** そのウィンドウの中の Kickoff のブラウザのページ（webview）にピントがあるか（開発者ツールは、画面がそのページのものをボタンと同じ所に出す） */
+function pageFocusedIn(win: BrowserWindow): boolean {
+  const focused = webContents.getFocusedWebContents();
+  return focused !== null && focused.getType() === "webview" && focused.hostWebContents === win.webContents;
+}
+
+/** アプリのメニューを置く（起動のとき 1 回。画面の操作の項目は、画面から届くたびに置き直す） */
+export function setAppMenu(menu: MenuBase) {
+  base = menu;
+  build();
+}
+
+/** IPC の appMenu（画面の操作の項目を受ける） */
+export const appMenuHandlers: IpcHandlers["appMenu"] = {
+  setItems: (_e, next) => {
+    if (sameMenuItems(items, next)) return;
+    items = next;
+    build();
+  },
+};

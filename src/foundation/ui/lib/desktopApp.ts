@@ -9,5 +9,8 @@ export const filePathOf = (file: File): string | null => window.kickoff?.filePat
 /** 別ウィンドウ: 閉じるよう頼まれたら（ウィンドウの閉じるボタン・⌘W。メインプロセスが止めて知らせる）handler を呼ぶ。やめるときは返り値を呼ぶ */
 export const onCloseRequested = (handler: () => void): (() => void) | undefined => window.kickoff?.windows.onCloseRequested(handler);
 
+/** 別ウィンドウ: ✕ を押したのと同じに閉じる（閉じ方を聞く種類は聞く。メインのウィンドウ・ブラウザで開いた画面では何もしない） */
+export const requestWindowClose = (): void => void window.kickoff?.windows.requestClose();
+
 /** 別ウィンドウ: ほかのアプリのウィンドウより前に固定する・外す（ブラウザで開いた画面では何もしない） */
 export const setPopoutOnTop = (on: boolean): void => void window.kickoff?.windows.setAlwaysOnTop(on);

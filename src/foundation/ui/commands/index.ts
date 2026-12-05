@@ -15,6 +15,7 @@ export {
   matchDigitOf,
   matchKeyOf,
   paletteCommands,
+  readKeyOverrides,
   resetAllKeys,
   runCommand,
   setEntryKeys,
@@ -25,7 +26,7 @@ export {
 export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";
 export { canLeaveKeys, judgeKeys } from "./keyRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";
-export { comboOf, digitKeys, keyLabel, matchKey, modifiersLabel, normalizeCombo, sameCombo, splitCombo } from "./keyCombo";
+export { comboOf, digitKeys, keyLabel, matchKey, menuAcceleratorOf, modifiersLabel, normalizeCombo, sameCombo, splitCombo } from "./keyCombo";
 export type { HeldModifiers, KeyCombo } from "./keyCombo";
 export { KeyHint, useCommandKeyList, useCommandKeys, useKeyOverrides, withKey } from "./KeyHint";
 export { keyCaptureProps, useCommandShortcuts } from "./useCommandShortcuts";

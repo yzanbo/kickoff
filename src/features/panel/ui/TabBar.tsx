@@ -6,7 +6,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { homePane, leavesOf, topRightPane, type PaneLeaf } from "@/features/panel/ui/layout/paneTree";
+import { isHomePane, leavesOf, topRightPane, type PaneLeaf } from "@/features/panel/ui/layout/paneTree";
 import type { TabDrag } from "@/features/panel/ui/tabs/useTabDrag";
 import { confirmTabsClose } from "@/features/panel/ui/state/closeTabs";
 import { splitShownTab } from "@/features/panel/ui/state/actions";
@@ -54,8 +54,7 @@ export function TabBar({
   const splitKeys = useCommandKeys("panel.splitRight");
   const leaves = leavesOf(panel.layout.root);
   const split = leaves.length > 1;
-  // 一覧のペイン（サイドバーと連動したチャットのタブが自動で入るペイン）。分けていなければ、そのペインが一覧
-  const home = !split || pane.id === homePane(panel.layout).id;
+  const home = isHomePane(panel.layout, pane.id);
   // タブを 2 行にする（「表示」のメニューの「2 行で表示」。名前の下にグループ・作業場所のバッジ）。チャットを出す欄だけ
   const [tabTwoLine] = useSetting(storage.settings.tabTwoLine);
   const twoLine = tabTwoLine && panel.kinds.has("chat");

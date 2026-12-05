@@ -18,6 +18,7 @@ import type { PanelController } from "./usePanel";
 import { useOpenWithMenu } from "@/features/panel/ui/openWith/useOpenWithMenu";
 import { OpenWithContext } from "@/features/panel/ui/openWith/OpenWithAdds";
 import { usePanelShortcuts } from "./usePanelShortcuts";
+import { watchPanelFocus } from "./panelHost";
 import { kindOf, surfaceOf } from "@/features/panel/ui/state/panelStore";
 import { neighborTabs, useTabPrefetch } from "@/features/panel/ui/tabs/tabPrefetch";
 import { useRestingTabs } from "@/features/panel/ui/tabs/restingTabs";
@@ -65,6 +66,8 @@ function PanelBody({ panel, frame }: { panel: PanelController; frame?: PanelFram
   // ブラウザ・ターミナルを開く（ターミナルの開く場所の決め方と、開く場所を選ぶメニュー・▾ のメニュー）
   const openWith = useOpenWithMenu(panel, terminals);
   usePanelShortcuts(panel, frame);
+  // ⌘W で続けて閉じられるよう、押した・ピントが入った欄を覚える（ウィンドウに 1 回）
+  useEffect(watchPanelFocus, []);
   // いつも開いておく欄（タブがなければ案内）
   const alwaysOpen = rules.alwaysOpen === true || frame?.fixed === true;
   const { setOpen } = panel;

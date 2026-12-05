@@ -86,7 +86,7 @@ async function start() {
   setMainWindowUrl(url);
   const merged = mergeParts([...parts, coreDesktop(coreProcess)]);
   registerIpc(url, NATIVE_API, merged);
-  setAppMenu(merged.menu, merged.appMenu);
+  setAppMenu({ helpItems: merged.menu, appItems: merged.appMenu, reload: (win) => win.webContents.reload() });
   // 画面のセッション（認証の Cookie）はコアの ready のあと。ウィンドウはその前に作り、読み込みだけ待たせる（部品の読み込み前の用意も待つ）
   const session = Promise.all([
     ready.then(async (r) => {

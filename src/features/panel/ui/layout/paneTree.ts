@@ -69,6 +69,9 @@ export const focusedPane = (layout: PaneLayout): PaneLeaf => findPane(layout, la
  */
 export const homePane = (layout: PaneLayout): PaneLeaf => (layout.home ? findPane(layout, layout.home) : undefined) ?? leavesOf(layout.root)[0];
 
+/** 一覧のペイン（サイドバーと連動したチャットのタブが自動で入るペイン）か。分けていなければ、そのペインが一覧 */
+export const isHomePane = (layout: PaneLayout, paneId: string): boolean => leavesOf(layout.root).length === 1 || homePane(layout).id === paneId;
+
 /**
  * タブを閉じたあとに表示するタブ。閉じたのが表示中のタブなら、同じ位置に来たタブ（最後なら 1 つ前）。
  * ほかのタブを閉じたなら表示中のまま。タブがなくなれば null
