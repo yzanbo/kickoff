@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { handSidePanelsOut, ownSidePanelsAgain, panelKey, setPanelOpen, takeSidePanelsBack } from "@/features/panel/ui";
 import { holdChatsElsewhere } from "@/features/chatPanel/ui";
-import { onPopoutClosed, popoutKey, popoutPath, publishFollow } from "@/foundation/ui/navigation/popout";
+import { popoutKey, popoutPath, publishFollow } from "@/foundation/ui/navigation/popout";
+import { onPopoutClosed } from "@/foundation/ui/navigation/popoutDock";
 import { href, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 

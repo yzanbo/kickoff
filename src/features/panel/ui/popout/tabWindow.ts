@@ -3,7 +3,8 @@
 // タブはこのウィンドウの欄（ブラウザ = window:<…>・チャット = cwin:<…>。欄 win / cwin）に持ち、ウィンドウの外へドラッグしたタブはさらに別のウィンドウへ、
 // 元の欄・ほかのウィンドウのタブの列に落とせばそこへ移る（features/panel/layout/tabTransfer.ts）。
 // 最後のタブを閉じた・移したら、ウィンドウごと閉じる。読み込み直しても同じタブを開き直す（sessionStorage はウィンドウごと）
-import { closeSelf, closeWhenDocked, popoutKey, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { popoutKey, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { closeSelf, closeWhenDocked } from "@/foundation/ui/navigation/popoutDock";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/panel/ui/storage";

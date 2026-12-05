@@ -3,7 +3,8 @@ import { PopoutDockButton } from "@/foundation/ui/navigation/PopoutDockButton";
 import { useChatOf, rootChatOf, knownChat, closeChatWithChoice } from "@/features/chat/ui";
 import { SideScope, ChatScreen } from "@/features/conversation/ui";
 import { reportFailure } from "@/foundation/ui/kit/ask";
-import { closeSelf, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { closeSelf } from "@/foundation/ui/navigation/popoutDock";
 import { onCloseRequested } from "@/foundation/ui/lib/desktopApp";
 import { ChildChatBar } from "@/features/childChats/ui";
 

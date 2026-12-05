@@ -4,7 +4,7 @@
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import { realTimers, type Timers } from "@shared/foundation/time";
-import { onWindowMessage, postToMainWindow, postWindowMessage, type WindowMessageMap } from "./windowBus";
+import { onWindowMessage, postWindowMessage, type WindowMessageMap } from "./windowBus";
 
 /** 機能が足していく別ウィンドウの種類の表（declare module "@/foundation/ui/navigation/popout" で足す。値は URL に載せる項目） */
 export interface PopoutParamsMap {}
@@ -222,12 +222,6 @@ export async function openPopout(route: PopoutRoute, title: string, at: { x: num
 /** 種類の項目（なければ undefined） */
 export const popoutKindOf = <K extends PopoutKindId>(kind: K): PopoutKind<K> | undefined => popoutKinds.items().find((k) => k.kind === kind) as PopoutKind<K> | undefined;
 
-/** メインのウィンドウ: 別ウィンドウの中身を元の欄で開き直す（種類の dock。メインのウィンドウの知らせの受け手が呼び、済んだら docked を送る） */
-export async function dockPopout(route: PopoutRoute): Promise<void> {
-  const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
-  await kind?.dock?.(route as never);
-}
-
 /** 続けて変わったときに 1 回にまとめる間（メインのウィンドウが裏にあっても止まらないよう、rAF ではなく時計で） */
 const FOLLOW_DELAY_MS = 50;
 
@@ -267,34 +261,3 @@ export function followMain(kind: PopoutKindId): () => void {
     end();
   };
 }
-
-/** docked を待つ上限（メインのウィンドウが応えなくても閉じる） */
-export const DOCK_WAIT_MS = 3000;
-
-/** このウィンドウを閉じる（閉じ方を聞かない。デスクトップアプリでなければ、ふつうに閉じる） */
-export const closeSelf = (): void => void (window.kickoff ? window.kickoff.windows.closeSelf() : window.close());
-
-/** 戻し終えた知らせ（key の docked）が届いたら・waitMs たったら、このウィンドウを閉じる（onDocked は知らせの受け方・timers は時計。テストが差し替える） */
-export function closeWhenDocked(
-  key: string,
-  waitMs = DOCK_WAIT_MS,
-  onDocked: (handler: (m: { key: string }) => void) => () => void = (handler) => onWindowMessage("docked", handler),
-  timers: Pick<Timers, "timer"> = realTimers,
-): void {
-  const cancel = timers.timer(closeSelf, waitMs);
-  const off = onDocked((m) => {
-    if (m.key !== key) return;
-    cancel();
-    off();
-    closeSelf();
-  });
-}
-
-/** 別ウィンドウ: 中身をメインのウィンドウの元の欄で開き直すよう頼み、docked を waitMs まで待って閉じる */
-export function dockAndClose(route: PopoutRoute, opts: { waitMs?: number } = {}): void {
-  closeWhenDocked(popoutKey(route), opts.waitMs);
-  postToMainWindow("dockPopout", { route });
-}
-
-/** メインのウィンドウ: 別ウィンドウが閉じたら（落ちた・画面が知らせられずに閉じたときも。メインプロセスから）そのパスを知らせる。やめるときは返り値を呼ぶ */
-export const onPopoutClosed = (handler: (path: string) => void): (() => void) | undefined => window.kickoff?.windows.onPopoutClosed(handler);

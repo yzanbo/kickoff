@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { closeSelf, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { closeSelf } from "@/foundation/ui/navigation/popoutDock";
 import { useServerEvent } from "@/foundation/ui/api/events";
 import { open } from "@/foundation/ui/navigation/open";
 import { terminalTitle } from "@/features/panel/ui";
