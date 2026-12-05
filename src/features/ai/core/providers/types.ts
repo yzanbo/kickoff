@@ -236,6 +236,11 @@ export interface StoreGuard {
   readable: string[];
   /** 中で読み書きを許す場所（ゴミ箱・保存先の中の書けるフォルダ。書けるフォルダは writableDirs にも入っている） */
   writable: string[];
+  /**
+   * 書かせない項目（保存先の中の、writable でもその祖先でもないファイル・フォルダ。祖先は中へたどる）。書ける場所が保存先を含み、writable があるときだけ作る
+   * （書かせない側の中を書ける側に戻す口のない砂場（Claude Code）が、保存先を丸ごと書かせない側に入れられないため）。省略 = 作っていない
+   */
+  unwritable?: string[];
 }
 
 /** CLI の決まりでいつも書ける場所（実体のパス。Claude Code の計画とメモリ）。書き込み先の守りが聞かずに通す */

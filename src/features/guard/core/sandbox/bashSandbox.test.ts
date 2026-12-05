@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "vitest";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { bashSandboxFor, COMMAND_TEMP_FOLDER, electronLaunchScripts, ELECTRON_DIRECT_COMMANDS, HOME_CACHE_DIRS, HOME_STATE_DIRS, sandboxPromptLines, scriptRunCommands, storeGuardOf } from "./bashSandbox";
+import { bashSandboxFor, COMMAND_TEMP_FOLDER, electronLaunchScripts, ELECTRON_DIRECT_COMMANDS, HOME_CACHE_DIRS, HOME_STATE_DIRS, sandboxPromptLines, scriptRunCommands, storeGuardOf, unwritableStoreEntries } from "./bashSandbox";
 
 const rules = (dirs: string[] = [], commands: string[] = []) => ({ tempDirs: [], writableDirs: async () => dirs, unsandboxedCommands: commands });
 
@@ -124,6 +124,36 @@ test("保存先の止め: 砂場の一覧の書ける場所（ゴミ箱）・読
   );
   assert.deepEqual(sandbox.store, { dir: store, readable: [bin, uploads], writable: [trash] });
   assert.equal((await bashSandboxFor({ rules: rules(), proxyPort: null, trashDir: trash }, { workdir: work, writableDirs: [], readOnlyDirs: [uploads] })).store, null);
+});
+
+test("保存先の書かせない項目: 直下の項目と決まりの名前（まだないものも）のうち、書ける例外でもその祖先でもないもの。祖先は中へたどり、読むだけの例外も入れる", async () => {
+  const store = tempDir({ real: true });
+  for (const dir of ["trash", "uploads", "bin", "shared/work", "shared/other"]) fs.mkdirSync(path.join(store, dir), { recursive: true });
+  for (const file of ["kickoff.db", "token", "shared/note.txt"]) fs.writeFileSync(path.join(store, file), "");
+  const guard = { dir: store, readable: [path.join(store, "uploads"), path.join(store, "bin")], writable: [path.join(store, "trash"), path.join(store, "shared", "work")] };
+  const entries = await unwritableStoreEntries(guard, ["kickoff.db", "kickoff.db-wal", "file-snapshots"]);
+  const rel = entries.map((p) => path.relative(store, p));
+  assert.deepEqual(rel, ["bin", "file-snapshots", "kickoff.db", "kickoff.db-wal", "shared/note.txt", "shared/other", "token", "uploads"]);
+  // 保存先がまだなくても決まりの名前は入れる
+  const missing = path.join(store, "missing");
+  assert.deepEqual(await unwritableStoreEntries({ dir: missing, readable: [], writable: [path.join(missing, "trash")] }, ["token"]), [path.join(missing, "token")]);
+});
+
+test("保存先の書かせない項目は、書ける場所が保存先を含み中に書ける例外があるときだけ作る（ふだんの保存先は書ける場所の外なので作らない）", async () => {
+  const root = tempDir({ real: true });
+  const store = path.join(root, "Kickoff");
+  const work = tempDir({ real: true });
+  const trash = path.join(store, "trash");
+  fs.mkdirSync(trash, { recursive: true });
+  fs.writeFileSync(path.join(store, "kickoff.db"), "");
+  const deps = { rules: rules(), proxyPort: null, trashDir: trash, storeDir: store };
+  const containing = await bashSandboxFor(deps, { workdir: work, writableDirs: [root], readOnlyDirs: [] });
+  assert.ok(containing.store?.unwritable?.includes(path.join(store, "kickoff.db")));
+  assert.ok(containing.store?.unwritable?.includes(path.join(store, "token")));
+  assert.ok(!containing.store?.unwritable?.includes(trash));
+  assert.equal((await bashSandboxFor(deps, { workdir: work, writableDirs: [], readOnlyDirs: [] })).store?.unwritable, undefined);
+  // 書ける例外がなければ数えない（砂場が保存先を丸ごと書かせない側に入れる）
+  assert.equal((await bashSandboxFor({ ...deps, trashDir: null }, { workdir: work, writableDirs: [root], readOnlyDirs: [] })).store?.unwritable, undefined);
 });
 
 test("書かせないフォルダが一時フォルダの中にあるときだけ、作業場所の中にコマンドの一時ファイルの置き場を作って返す", async () => {

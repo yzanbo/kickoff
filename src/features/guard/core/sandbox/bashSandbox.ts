@@ -4,10 +4,13 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DB_FILE } from "@/foundation/core/db/db";
+import { TOKEN_FILE } from "@/foundation/core/http/auth";
 import { git } from "@/foundation/core/workplace/git";
 import type { AgentSandboxRules } from "@/features/guard/core/platformRules";
 import { isInside, realPathLoose } from "@/foundation/core/system/paths";
 import type { SandboxPlan, StoreGuard } from "@/features/ai/core/index";
+import { FILE_SNAPSHOTS_FOLDER } from "@/features/chat/core/index";
 
 /** 実行のたびに使うもの（startCore が作る） */
 export interface BashSandboxDeps {
@@ -106,6 +109,9 @@ export async function bashSandboxFor(
   // denied はもう実体のパスなので、解き直さずに重なりだけ除く（共通のチャットでは readOnlyDirs は deniedDirs にも入っている）
   const readOnly = [...new Set([...realDirs(readOnlyDirs), ...denied])];
   const hidden = realDirs(hiddenDirs);
+  const guard = storeGuardOf(deps.storeDir ?? null, { writable, readOnly, commandDir: deps.commandDir ?? null, hidden });
+  // 書ける場所が保存先を含み、中に書ける例外があるときだけ書かせない項目を数える（ほかのときは保存先を丸ごと書かせない側に入れられるか、もともと書けない）
+  const store = guard && guard.writable.length > 0 && writable.some((w) => isInside(w, guard.dir)) ? { ...guard, unwritable: await unwritableStoreEntries(guard) } : guard;
   return {
     writableDirs: writable,
     readOnlyDirs: readOnly,
@@ -113,7 +119,7 @@ export async function bashSandboxFor(
     proxyPort: deps.proxyPort,
     commandTempDir: await commandTempDirFor(workdir, denied, deps.rules.tempDirs),
     deniedReadDirs: hidden,
-    store: storeGuardOf(deps.storeDir ?? null, { writable, readOnly, commandDir: deps.commandDir ?? null, hidden }),
+    store,
   };
 }
 
@@ -130,6 +136,28 @@ export function storeGuardOf(storeDir: string | null, dirs: { writable: string[]
   const writable = [...new Set(dirs.writable.filter(exception))];
   const readable = [...(dirs.commandDir ? [realPathLoose(dirs.commandDir)] : []), ...dirs.readOnly].filter((d) => exception(d) && !writable.includes(d));
   return { dir, readable: [...new Set(readable)], writable };
+}
+
+/** 保存先の中の決まりの名前（Kickoff が起動時・初めて使うときに作る。まだなくても書かせない。DB と WAL のファイル・token・ファイルの控えの置き場） */
+const STORE_FIXED_ENTRIES = [DB_FILE, `${DB_FILE}-wal`, `${DB_FILE}-shm`, TOKEN_FILE, FILE_SNAPSHOTS_FOLDER];
+
+/**
+ * 保存先の中の書かせない項目（StoreGuard.unwritable）。保存先の直下（readdir と決まりの名前）のうち、書ける例外でもその祖先でもないもの。
+ * 例外の祖先は中へたどって同じことをする（読めないフォルダは空とみなす）。読むだけの例外（添付・kickoff-trash の置き場）も書かせない側に入る
+ */
+export async function unwritableStoreEntries(store: StoreGuard, fixed: readonly string[] = STORE_FIXED_ENTRIES): Promise<string[]> {
+  const out: string[] = [];
+  const walk = async (dir: string, names: readonly string[]): Promise<void> => {
+    const found = await fs.readdir(dir).catch(() => []);
+    for (const name of [...new Set([...found, ...names])].sort()) {
+      const entry = path.join(dir, name);
+      if (store.writable.some((w) => isInside(w, entry))) continue;
+      if (store.writable.some((w) => isInside(entry, w))) await walk(entry, []);
+      else out.push(entry);
+    }
+  };
+  await walk(store.dir, fixed);
+  return out;
 }
 
 /** コマンドの一時ファイルの置き場（作業場所からの名前。一時フォルダを書ける場所から外す砂場のため） */

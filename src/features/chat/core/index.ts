@@ -34,7 +34,7 @@ import type { DatabaseStats } from "@shared/chat/databaseStats";
 import type { Chat } from "@shared/chat/types";
 import { createChatStores, type ChatStoreDeps } from "./stores";
 import { createFileSnapshotStore } from "./db/fileSnapshots";
-import { FileSnapshots } from "./snapshots/fileSnapshots";
+import { FILE_SNAPSHOTS_FOLDER, FileSnapshots } from "./snapshots/fileSnapshots";
 import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { descendantsOf } from "./family";
 import { createNoteChatLink, type NoteChatLink } from "./notesLink";
@@ -172,7 +172,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
   // 上の機能が登録した、実行に足すもの（組み立ての順 = 登録の順。実行ごとに order の順に集める）
   const contributors: TurnContributor[] = [];
   // ファイルの控えの置き場は保存先の下（AI の砂場からは読めない）。どの AI の作業も、始めと終わりに控える
-  const fileSnapshots = takeSnapshots === false ? null : new FileSnapshots({ root: path.join(k.paths.dataDir, "file-snapshots"), store: createFileSnapshotStore(k.db), log: k.log, trash: trashBin });
+  const fileSnapshots = takeSnapshots === false ? null : new FileSnapshots({ root: path.join(k.paths.dataDir, FILE_SNAPSHOTS_FOLDER), store: createFileSnapshotStore(k.db), log: k.log, trash: trashBin });
   if (fileSnapshots) contributors.push(snapshotTurnParts(fileSnapshots, (chatId) => store.events.latestId(chatId)));
   const runner = createChatRunner({ store, approvals, providers, usage, attachments, aiTools: deps.aiTools, providerHandoff: deps.providerHandoff, bus, trashCommand, sessionTrash, toolHost: mcpTools, providerKeys, contributors, interrupted: recovered, clock: k.clock, trace, log: k.log, ...timing });
   // Kickoff が作ったセッションのうち、どのチャットからも使われなくなったものの会話記録を、ゴミ箱の片付けのたびにゴミ箱へ（ほかの Kickoff を調べられないときは片付けない）
@@ -268,3 +268,4 @@ function registerProjectHooks(projects: ProjectsApi, store: Pick<ChatStoreDeps, 
   });
 }
 export { chatTranscript, transcriptFileName } from "./transcript";
+export { FILE_SNAPSHOTS_FOLDER } from "./snapshots/fileSnapshots";
