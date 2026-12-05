@@ -6,13 +6,13 @@ import { noticeLeftovers } from "./leftoverNotice";
 
 const leftover: WorktreeCleanupLeftover = { id: "c1", project_id: 1, path: "/r-worktrees/feat-x", branch: "feat-x", steps: ["pull"], created_at: "2026-12-01T00:00:00.000Z" };
 
-test("前の終了の「できなかった」は、ダイアログの受け口が置かれるまで出さずに待ち、出して閉じてから一覧から外す", async () => {
+test("前の終了の「できなかった」は、ダイアログの受け手が置かれるまで出さずに待ち、出して閉じてから一覧から外す", async () => {
   setAskHost(undefined);
   onTestFinished(() => setAskHost(undefined));
   const dismissed: string[] = [];
   const asked: AskRequest[] = [];
   const shown = noticeLeftovers({ list: async () => [leftover], dismiss: async (id) => void dismissed.push(id) });
-  // 受け口がないうちは出さない・外さない
+  // 受け手がないうちは出さない・外さない
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(dismissed, []);
   setAskHost((req) => void asked.push(req));
@@ -26,7 +26,7 @@ test("前の終了の「できなかった」は、ダイアログの受け口�
   assert.deepEqual(dismissed, ["c1"]);
 });
 
-test("できなかったものがなければ、受け口を待たずに終わる", async () => {
+test("できなかったものがなければ、受け手を待たずに終わる", async () => {
   setAskHost(undefined);
   await noticeLeftovers({ list: async () => [], dismiss: async () => assert.fail("外すものはない") });
   await noticeLeftovers({ list: () => Promise.reject(new Error("つながらない")), dismiss: async () => assert.fail("外すものはない") });

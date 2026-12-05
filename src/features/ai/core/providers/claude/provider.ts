@@ -102,7 +102,7 @@ export class ClaudeProvider implements AgentProvider {
     return withIdleSession({ query: this.sdk.query, executable: this.executable }, fn, extra);
   }
 
-  /** 1 回の実行（run.ts。SDK の口はテストで偽物に差し替えられる） */
+  /** 1 回の実行（run.ts。SDK の関数はテストで偽物に差し替えられる） */
   run(params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
     return runClaudeTurn({ query: this.sdk.query, executable: this.executable }, params, cb, signal);
   }

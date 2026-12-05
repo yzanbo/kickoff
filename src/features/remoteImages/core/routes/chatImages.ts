@@ -1,4 +1,4 @@
-// チャット欄の外の画像の受け口（取り決め @shared/remoteImages/contract.ts）
+// チャット欄の外の画像のルート（取り決め @shared/remoteImages/contract.ts）
 import { z } from "zod";
 import type { Chat } from "@shared/chat/types";
 import { chatImagesContract } from "@shared/remoteImages/contract";

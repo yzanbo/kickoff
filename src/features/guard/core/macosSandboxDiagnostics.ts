@@ -41,7 +41,7 @@ export const macosSandboxDiagnostics: SandboxDiagnosticsPlatform = {
   watch: (signal, entry, failed) => watchSandboxLog(signal, sandboxDenials, entry, failed),
   processes: async (signal) => diagnosticProcesses(await runCommand("/bin/ps", ["-A", "-o", "pid=,ppid=,lstart="], { timeout: 2000, maxBuffer: 1024 * 1024, env: { ...process.env, LC_ALL: "C" }, signal })),
   denials: async (start, end, signal) => {
-    // 呼び出し側でも制限するが、OS の口でも最大 2 分。文字列を差し込める引数はない
+    // 呼び出し側でも制限するが、OS の API でも最大 2 分。文字列を差し込める引数はない
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 120_000) throw new Error("診断の時間範囲が不正です");
     const output = await runCommand("/usr/bin/log", ["show", "--style", "ndjson", "--info", "--debug", "--start", logDate(start), "--end", logDate(end + 1000), "--predicate", SANDBOX_LOG_PREDICATE], { timeout: 5000, maxBuffer: 1024 * 1024, signal });
     return sandboxDenials(output).filter((e) => e.timestamp >= start && e.timestamp <= end);

@@ -48,7 +48,7 @@ function setup() {
   const commonState = { available: true };
   const common = { project: () => (commonState.available ? store.projects.get(commonProject.id)! : null), unavailable: () => (commonState.available ? null : { message: "重なっています", project_id: null }) };
   const published: BusEvent[] = [];
-  // チャットを移す口の代わり（区切り・セッションの写しは workplaceMove のテストで見る。ここはプロジェクトだけ移す）
+  // チャットを移す関数の代わり（区切り・セッションの写しは workplaceMove のテストで見る。ここはプロジェクトだけ移す）
   const busy = new Set<number>();
   const moveChat = async (chatId: number, input: { projectId?: number }) => store.chats.move(chatId, input.projectId!);
   const transfer = createNoteTransfer({ notes: service, store, isBusy: (chatId) => busy.has(chatId), moveChat, common });

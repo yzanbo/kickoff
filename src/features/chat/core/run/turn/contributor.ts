@@ -82,7 +82,7 @@ export interface TurnParts {
   promptSections?: PromptSection[];
   /** 指示に添える文脈（家系 10 → 作業場所の移動の知らせ 20 → 一度だけ添える知らせ 30 の順につなぐ） */
   turnContext?: string | null;
-  /** 守りの門・Bash の砂場・エージェントのプロセスを知らせる口（guard だけが出す。2 つ出たら実行を失敗で止める） */
+  /** 守りの門・Bash の砂場・エージェントのプロセスを知らせる関数（guard だけが出す。2 つ出たら実行を失敗で止める） */
   gate?: ToolGate;
   sandbox?: SandboxPlan | null;
   sandboxOff?: boolean;

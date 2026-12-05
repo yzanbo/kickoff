@@ -10,7 +10,7 @@ declare module "./windowBus" {
   }
 }
 
-/** 送ったものを並べ、届いたことにできる偽の口 */
+/** 送ったものを並べ、届いたことにできる偽の通り道（channel） */
 function fakeChannel() {
   const sent: unknown[] = [];
   let listener: ((e: MessageEvent<{ type: string; payload: unknown }>) => void) | undefined;
@@ -43,7 +43,7 @@ test("createWindowBus: { type, payload } で送り、届いたものはその種
   assert.deepEqual(gotA, [2]);
 });
 
-test("createWindowBus: 口がなければ（テストの Node）送らず、受け手を付けても届かない", () => {
+test("createWindowBus: channel がなければ（テストの Node）送らず、受け手を付けても届かない", () => {
   const bus = createWindowBus(undefined);
   bus.post("sampleA", { n: 1 });
   const off = bus.on("sampleA", () => assert.fail("届かない"));

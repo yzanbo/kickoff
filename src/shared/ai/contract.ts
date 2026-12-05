@@ -1,4 +1,4 @@
-// AI の取り決め（プロジェクトごとの AI のチャットの既定・AI ごとの使用状況。受け口は src/features/ai/core/routes/aiDefaults.ts・usage.ts）
+// AI の取り決め（プロジェクトごとの AI のチャットの既定・AI ごとの使用状況。ルートは src/features/ai/core/routes/aiDefaults.ts・usage.ts）
 import { route, type Contract } from "@shared/foundation/contract";
 import type { ChatOptionsPatch, ProviderId } from "@shared/settings/types";
 import type { ProjectAiDefaults } from "./chatOptions";

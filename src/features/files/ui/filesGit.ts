@@ -1,4 +1,4 @@
-// files ⇄ git の口: ファイルの画面が Git から受けるもの（git が contributes.ts で 1 つだけ登録する。登録がなければ Git の飾りなしで動く）
+// files ⇄ git の拡張点: ファイルの画面が Git から受けるもの（git が contributes.ts で 1 つだけ登録する。登録がなければ Git の飾りなしで動く）
 import type { ComponentType } from "react";
 import type { ActionState } from "@/foundation/ui/hooks/useAction";
 import { definePoint } from "@/foundation/ui/points";
@@ -18,7 +18,7 @@ export interface ChangeMarks {
   folders: ReadonlyMap<string, ChangeMark>;
 }
 
-/** そのファイルのコミットしていない変更（中身は Git の口が持つ。差分のタブ・差分を見ながら編集の元に渡す） */
+/** そのファイルのコミットしていない変更（中身は Git の拡張点の実装が持つ。差分のタブ・差分を見ながら編集の元に渡す） */
 export interface FileChange {
   readonly path: string;
   readonly staged: boolean;
@@ -109,7 +109,7 @@ export const NO_GIT: FilesGit = {
 
 export const filesGit = definePoint<FilesGit>("filesGit", { key: () => "git" });
 
-/** 登録された口（なければ NO_GIT。登録は描く前に済んでいて、あとで変わらない。hook の名前にすると、中の hook を値から選んで呼ぶ形になり React Compiler が外す） */
+/** 登録された実装（なければ NO_GIT。登録は描く前に済んでいて、あとで変わらない。hook の名前にすると、中の hook を値から選んで呼ぶ形になり React Compiler が外す） */
 export const filesGitImpl = (): FilesGit => filesGit.items()[0] ?? NO_GIT;
 
 export function useFilesGitStatus(target: WorkplaceRef, active: boolean): FilesGitStatus {

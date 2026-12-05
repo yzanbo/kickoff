@@ -55,7 +55,7 @@ export class RunShell {
   readonly runs: ChatRuns;
   /** 止まったあとの再開の段取り（runner.ts が殻を作ったあとで渡す） */
   recovery!: ChatRecovery;
-  /** 1 回の実行に渡すもの（runner.ts が作業中かの口を足して渡す） */
+  /** 1 回の実行に渡すもの（runner.ts が作業中かを返す関数を足して渡す） */
   turnDeps!: RunnerDeps;
   /** アプリを終えるところ（待ちの列を送らない） */
   shuttingDown = false;
@@ -118,7 +118,7 @@ export class RunShell {
   /** 出来事を回し、断られたら失敗の種類の例外を投げる（答えを読むので、出来事を回している間 = 命令の実行の中からは呼ばない） */
   run(chatId: number, event: RunEvent): Dispatched {
     const done = this.dispatch(chatId, event);
-    if (done.queued) throw new Error("出来事を回している間に、送る・送信待ちの受け口を呼びました");
+    if (done.queued) throw new Error("出来事を回している間に、送る・送信待ちの受け手を呼びました");
     const rejected = done.effects.find((e) => e.do === "reject");
     if (rejected) throw rejection(rejected.status, rejected.message);
     return done;
@@ -275,7 +275,7 @@ export class RunShell {
     if (this.isBusy(chatId)) throw new Conflict(`作業中のチャットは${action}できません。終わってから（または中断してから）行ってください`);
   }
 
-  /** 出来事・変わった項目・命令を 1 行ずつ書く（trace の口があるときだけ） */
+  /** 出来事・変わった項目・命令を 1 行ずつ書く（trace の関数があるときだけ） */
   private trace(chatId: number, event: RunEvent, prev: ChatRunState, next: ChatRunState, effects: Effect[]) {
     if (!this.deps.trace) return;
     const changed = (Object.keys(next) as (keyof ChatRunState)[]).filter((key) => JSON.stringify(prev[key]) !== JSON.stringify(next[key]));

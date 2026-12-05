@@ -180,7 +180,7 @@ export function remarkFileLinks(root: string) {
 }
 
 /**
- * 返答のリンクが一覧を引き当てる口（FileLinksProvider が 1 つ持つ）。リンクは自分のパスを引き当てた結果だけを選んで読む
+ * 返答のリンクが一覧を引き当てる関数（FileLinksProvider が 1 つ持つ）。リンクは自分のパスを引き当てた結果だけを選んで読む
  * （useSyncExternalStore）ので、一覧が変わっても描き直るのは結果の変わったリンクだけ（新しくできたファイルも、一覧に入ればあとから押せる）
  */
 export interface FileLookup {

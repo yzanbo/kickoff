@@ -4,7 +4,7 @@ import { SEE_THROUGH_CLASS } from "@shared/foundation/math/katexSettings";
 import { HTML_ID_PREFIX } from "./html/htmlAllowlist";
 
 /**
- * Markdown の外部リンク（http・https。読み直した URL）を押した（open）・右クリックした（menu。リンクのメニュー）ときの口（ここはドメインを知らない。
+ * Markdown の外部リンク（http・https。読み直した URL）を押した（open）・右クリックした（menu。リンクのメニュー）ときの API（ここはドメインを知らない。
  * 中身は App・別ウィンドウが foundation/ui/external の LinkOpenerProvider で入れる）。ないときは押しても何もしない（新しいウィンドウの要求ではメインプロセスは開かない）
  */
 export interface MarkdownLinkOpener {
@@ -31,7 +31,7 @@ export function scrollToFragment(anchor: Element, id: string): void {
 
 /**
  * 本文のリンクを押したとき（Markdown のリンクと GitHub の本文で同じ）。左・中クリックなら既定の動き（ウィンドウの移動・新しいウィンドウ）を止め、
- * 行き先の判定（linkTargetOf）を通った外のページは開く口（確認の画面）で、# は本文の中へスクロールする。
+ * 行き先の判定（linkTargetOf）を通った外のページは開く関数（確認の画面）で、# は本文の中へスクロールする。
  * anchor: 押したリンク（なければ何もしない）。textOf: 確認の画面に渡すリンクの文字（開くときだけ読む）
  */
 export function pressLink(e: MouseEvent, anchor: Element | null, opener: MarkdownLinkOpener | null, textOf: () => string): void {
@@ -76,7 +76,7 @@ export function linkTextOf(node: unknown): string {
   return (n.children ?? []).map(linkTextOf).join("");
 }
 
-/** DOM の節の口（Node の一部。テストでは偽の木を渡す） */
+/** DOM の節の API（Node の一部。テストでは偽の木を渡す） */
 export interface LinkDomNode {
   readonly nodeType: number;
   readonly nodeValue: string | null;

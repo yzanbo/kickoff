@@ -3,7 +3,7 @@ import type { Options, Query, SDKUserMessage } from "./wire";
 import type { ClaudeSdk } from "./sdk";
 import { agentEnv } from "./env";
 
-/** セッションを開くのに要るもの（SDK の query の口と Claude Code の実行ファイル） */
+/** セッションを開くのに要るもの（SDK の query 関数と Claude Code の実行ファイル） */
 export interface IdleSessionDeps {
   query: ClaudeSdk["query"];
   executable: string | undefined;

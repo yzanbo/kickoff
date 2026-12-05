@@ -60,7 +60,7 @@ export function QueuedMessages({
   resume: ChatLive["restart_resume"];
 }) {
   const { chatId } = useChatScreen();
-  // 並べ替え・印の線は、口がコアの応答より先に出す（出す並びは先回りのものになることがある）。送った指示は、発言を記録するまでコアが「送信中」で配る
+  // 並べ替え・印の線は、API がコアの応答より先に出す（出す並びは先回りのものになることがある）。送った指示は、発言を記録するまでコアが「送信中」で配る
   const { c, view } = useQueue(chatId, queue);
   const { sending } = queue;
   const { messages, stops } = view;

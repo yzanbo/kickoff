@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { allocateColumns, allocateRows, columnsInView, createProgressive, firstRowLimit, progressiveSlice } from "@/foundation/ui/lib/progressive";
 
 // 長い一覧（サイドバーのプロジェクトのチャットの一覧・ボード）を段階に分けて描く（決まりは lib/progressive.ts）。
-// ページの入口の useProgressivePage が、開いた直後は画面に入る数（ページ全体で 1 つの上限）を、最初の描画のあとは上限なし（Infinity）を返し、
+// ページ全体の hook の useProgressivePage が、開いた直後は画面に入る数（ページ全体で 1 つの上限）を、最初の描画のあとは上限なし（Infinity）を返し、
 // RowBudget で中の一覧へ配る。縦に並ぶまとまりは useRowBudgets で上から順に分け、行を描く一覧は useProgressiveRows で頭から配った数だけ描く。
 
 const progressive = createProgressive({
@@ -17,7 +17,7 @@ const progressive = createProgressive({
 
 /**
  * まだ残りを描いていない一覧を、すぐにすべて描く（キーでの移動・Shift での範囲の選択・ドラッグの前。画面に並ぶ行の DOM を読む操作が、
- * 省いた行も拾えるように）。イベントの受け口・タイマーの中で呼ぶ（描いている途中・effect の中では呼ばない）
+ * 省いた行も拾えるように）。イベントの受け手・タイマーの中で呼ぶ（描いている途中・effect の中では呼ばない）
  */
 export const ensureAllRows = (): void => progressive.ensureAll();
 
@@ -27,7 +27,7 @@ const RowBudget = createContext<number>(Number.POSITIVE_INFINITY);
 export const RowBudgetScope = RowBudget.Provider;
 
 /**
- * 長い一覧のページの入口: key（見え方。まとめ方・表示・開いたか・読み込めたかなど）が変わったら、初めは画面に入る数だけ
+ * 長い一覧のページ全体の hook: key（見え方。まとめ方・表示・開いたか・読み込めたかなど）が変わったら、初めは画面に入る数だけ
  * （hidden = 見えていないページなら 0）、最初の描画が出たあと割り込める作業で上限なし。返す値を RowBudgetScope に渡す
  */
 export function useProgressivePage(key: string, hidden = false): number {

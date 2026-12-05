@@ -1,4 +1,4 @@
-// チャットの画面の操作の口（型・context・hook）。実装は持ち主の conversation が作り、ChatScreen がチャットごとに 1 回だけ作って配る
+// チャットの画面の操作の API（型・context・hook）。実装は持ち主の conversation が作り、ChatScreen がチャットごとに 1 回だけ作って配る
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { Cell } from "@/foundation/ui/store";
@@ -18,7 +18,7 @@ export interface ActivityFocus {
   nonce: number;
 }
 
-/** 流れの中を移る口（conversation/timeline が作る）。どれも描き直しても同じ物で、中身はいつも最新の値で動く */
+/** 流れの中を移る API（conversation/timeline が作る）。どれも描き直しても同じ物で、中身はいつも最新の値で動く */
 export interface TimelineNav {
   /** その発言へ移って一瞬強調する（一番下への追従をやめ、仮想スクロールの外なら描いてから。流れにピントを置く） */
   jumpTo: (eventId: number) => void;
@@ -35,7 +35,7 @@ export interface TimelineNav {
 }
 
 /**
- * サブエージェントを開く口（conversation/screen が作る。別ウィンドウのサブエージェントの画面は、メインのウィンドウに頼む口に差し替える）。
+ * サブエージェントを開く API（conversation/screen が作る。別ウィンドウのサブエージェントの画面は、メインのウィンドウに頼む API に差し替える）。
  * key は一覧の行のキー（= 起動した呼び出し ID）
  */
 export interface SubagentNav {
@@ -70,7 +70,7 @@ export interface SubagentNav {
   readonly canOpenSide: boolean;
 }
 
-/** 会話と動きを切り替える口（conversation/activity が作る） */
+/** 会話と動きを切り替える API（conversation/activity が作る） */
 export interface ActivityNav {
   /** 会話・動きを切り替える（動きは filter を渡せば、その絞り込みで） */
   show: (showing: ChatShowing, filter?: ActivityFilter) => void;
@@ -100,22 +100,22 @@ function required<T>(value: T | null, name: string): T {
   return value;
 }
 
-/** 流れの中を移る口（チャットの画面の中だけで使う部品から。外で使うと例外） */
+/** 流れの中を移る API（チャットの画面の中だけで使う部品から。外で使うと例外） */
 export const useTimelineNav = (): TimelineNav => required(useContext(TimelineNavContext), "useTimelineNav");
-/** 流れの中を移る口（チャットの画面の外・別ウィンドウのサブエージェントの画面では null） */
+/** 流れの中を移る API（チャットの画面の外・別ウィンドウのサブエージェントの画面では null） */
 export const useOptionalTimelineNav = (): TimelineNav | null => useContext(TimelineNavContext);
-/** サブエージェントを開く口（外で使うと例外） */
+/** サブエージェントを開く API（外で使うと例外） */
 export const useSubagentNav = (): SubagentNav => required(useContext(SubagentNavContext), "useSubagentNav");
-/** サブエージェントを開く口（チャットの画面の外では null） */
+/** サブエージェントを開く API（チャットの画面の外では null） */
 export const useOptionalSubagentNav = (): SubagentNav | null => useContext(SubagentNavContext);
-/** 会話と動きを切り替える口（外で使うと例外） */
+/** 会話と動きを切り替える API（外で使うと例外） */
 export const useActivityNav = (): ActivityNav => required(useContext(ActivityNavContext), "useActivityNav");
-/** 会話と動きを切り替える口（チャットの画面の外では null） */
+/** 会話と動きを切り替える API（チャットの画面の外では null） */
 export const useOptionalActivityNav = (): ActivityNav | null => useContext(ActivityNavContext);
 
 const noSubscribe = () => () => {};
 
-/** 口の変わる値から select で選んだ値（選んだ値が変わったときだけ描き直す。口がなければ fallback） */
+/** API の変わる値から select で選んだ値（選んだ値が変わったときだけ描き直す。API がなければ fallback） */
 export function usePortValue<T, S>(cell: Cell<T> | undefined, select: (value: T) => S, fallback: S): S {
   return useSyncExternalStore(cell ? cell.subscribe : noSubscribe, () => (cell ? select(cell.get()) : fallback));
 }

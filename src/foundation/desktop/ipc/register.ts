@@ -36,7 +36,7 @@ type HandlerOf<S> =
 /** 画面から届くもの（invoke・send）すべての処理。まとまりごとに、その機能のフォルダで作る */
 export type IpcHandlers = { [G in IpcGroup]: { [M in CallMethod<G>]: HandlerOf<IpcSpec<G, M>> } };
 
-/** メインの ipcMain の口 */
+/** メインの ipcMain の API */
 export interface MainIpc {
   handle(channel: string, listener: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown): void;
   on(channel: string, listener: (event: IpcMainEvent, ...args: unknown[]) => void): unknown;

@@ -96,7 +96,7 @@ test("linkTextOf: リンクの中の数式は見た目の部分だけを読み�
   assert.equal(linkTextOf(firstLink("[$a\\phantom{b}c$](https://example.com)", math)), "ac");
 });
 
-test("pressLink: 左・中クリックだけ既定の動きを止め、外のページは読み直した URL とリンクの文字で開く口へ渡す", () => {
+test("pressLink: 左・中クリックだけ既定の動きを止め、外のページは読み直した URL とリンクの文字で開く関数へ渡す", () => {
   const press = (button: number, href: string | null, defaultPrevented = false) => {
     const e = { button, defaultPrevented, preventDefault: vi.fn() };
     const open = vi.fn();

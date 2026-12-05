@@ -1,4 +1,4 @@
-// パネルのタブの中身を AI に説明する口（get_user_view）: タブの種類の持ち主が ui/contributes.ts で userViewTabs.item(describeTab(kind, describe)) を出す。
+// パネルのタブの中身を AI に説明する拡張点（get_user_view）: タブの種類の持ち主が ui/contributes.ts で userViewTabs.item(describeTab(kind, describe)) を出す。
 // 別ウィンドウの中身も、説明を持ち主が決める種類（ノート）は userViewPopouts.item(describePopout(kind, describe)) で出す。
 // 説明の形を作る補助（エディタ・ノート）は、パネルのタブと別ウィンドウ・ツールパネルの画面で共通。プロジェクトの画面（DB・GitHub）の中身は持ち主が土台の viewDescribers に出す。
 // 「全」の画面（全 GitHub・全 Docker・全変更・全 DB）の右に開いているものは、持ち主が userViewAllViews.item({ id, describe }) で出す

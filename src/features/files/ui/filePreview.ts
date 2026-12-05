@@ -12,7 +12,7 @@ export function pagePreviewKind(path: string): PagePreviewKind | null {
 }
 
 /**
- * HTML のファイルの相対パス（CSS・画像）を読む先: そのファイルの入ったフォルダを指す、コアのファイルを返す口
+ * HTML のファイルの相対パス（CSS・画像）を読む先: そのファイルの入ったフォルダを指す、コアのファイルを返すルート
  * （GET /api/projects/:id/file/asset/<作業場所>/<フォルダ>/。作業場所は本体なら "-"、ワークツリーならフォルダを 1 段に符号化したもの。
  * 相対パスで解くとクエリは落ちるので、作業場所もパスに入れる）
  */

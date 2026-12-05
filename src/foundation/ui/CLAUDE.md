@@ -2,7 +2,7 @@
 
 機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS は `styles/CLAUDE.md`、App・起動・下の帯は `@/app/renderer/`。
 
-## 口の一覧
+## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
 - `query/`: `useQuery`（1 つの部品だけが読む値）。`api/`: `client(contract)`（呼び手は各機能の `ui/api.ts`・`ui/api/`。束ねない）・`serverApi`（接続の状態）・SSE の接続 `useServerConnection`・`useServerEvent` / `onServerEvent`
 - `storage/`: `defineSettings(機能, {…})`（各機能の `ui/storage.ts`）・`useSetting`・`readSetting` / `writeSetting`・`draftText`
@@ -10,7 +10,7 @@
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・draw.io の図 `drawio/`
 - `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
-- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（ワークツリーの口 `worktreeSource`・ファイルの一覧 `listWorkplaceFiles` は持ち主が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`footerItems`・片付け `draftCleanup`）・`testing/`
+- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（ワークツリーの API `worktreeSource`・ファイルの一覧 `listWorkplaceFiles` は持ち主が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`footerItems`・片付け `draftCleanup`）・`testing/`
 
 ## 決まり
 - 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。

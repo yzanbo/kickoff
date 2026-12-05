@@ -1,4 +1,4 @@
-// 会話の画面がファイルのリンクを使う口（拡張点 chatFileLinks。files が 1 つだけ登録する）。
+// 会話の画面がファイルのリンクを使う API（拡張点 chatFileLinks。files が 1 つだけ登録する）。
 // 返答のファイルのチップ・ターンの変更カード・ツールの行・右の欄の変更が、押して開く・右クリックのメニューを読む
 import { createContext, useContext, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import type { ProjectFiles } from "@shared/foundation/fileTypes";
@@ -10,7 +10,7 @@ export interface ChatFileRef {
   line?: number;
 }
 
-/** チャットの中のファイルを押して開く口（ChatFileLinksPort の Provider が配る） */
+/** チャットの中のファイルを押して開く API（ChatFileLinksPort の Provider が配る） */
 export interface ChatFileLinks {
   /** 作業場所のフォルダ（この中のパスだけをリンクにする） */
   root: string;
@@ -64,10 +64,10 @@ const NO_FILE_LINKS: ChatFileLinksPort = {
   popout: (source) => source,
 };
 
-/** 登録された口（なければリンクにしない口） */
+/** 登録された API（なければリンクにしない API） */
 export const chatFileLinksPort = (): ChatFileLinksPort => chatFileLinks.items()[0] ?? NO_FILE_LINKS;
 
-/** いまの作業場所のリンクの元（登録がなければ undefined。部品は口の useSource を直に呼ばずにこれを呼ぶ） */
+/** いまの作業場所のリンクの元（登録がなければ undefined。部品は API の useSource を直に呼ばずにこれを呼ぶ） */
 export function useChatFileSource(place: ChatFilePlace, version: unknown): ChatFileSource | undefined {
   return chatFileLinksPort().useSource(place, version);
 }

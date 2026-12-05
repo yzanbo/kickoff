@@ -21,5 +21,5 @@ test("mergeParts: 同じまとまり・同じ RPC の名前を 2 つの部品が
   assert.throws(() => mergeParts([a, b]), /IPC のまとまり の dialog を a と b の 2 つが出しています/);
   const c: DesktopPart = { name: "c", hostMethods: { x: handler } as unknown as DesktopPart["hostMethods"] };
   const d: DesktopPart = { name: "d", hostMethods: { x: handler } as unknown as DesktopPart["hostMethods"] };
-  assert.throws(() => mergeParts([c, d]), /コアから呼ばれる口 の x を c と d/);
+  assert.throws(() => mergeParts([c, d]), /コアから呼ばれる受け手 の x を c と d/);
 });

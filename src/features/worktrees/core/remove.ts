@@ -46,7 +46,7 @@ export interface FinishOptions {
   windowId: string | null;
 }
 
-/** そのフォルダの内蔵ターミナルを数える・止める口（terminal が createTerminal の中で worktrees.api.provideTerminals で登録する。数えるのは作業場所を移すときと同じ口） */
+/** そのフォルダの内蔵ターミナルを数える・止める関数（terminal が createTerminal の中で worktrees.api.provideTerminals で登録する。数えるのは作業場所を移すときと同じ関数） */
 export interface WorktreeTerminalsPort extends RunningTerminalsPort {
   /** dir（とその中）で動いているターミナルを、どのプロジェクトのものもすべて止める（つないでいるタブには止めた理由と終わりを知らせる） */
   stop(dir: string): void;
@@ -73,7 +73,7 @@ export interface WorktreeRemoverDeps {
   /** compose のファイルがあるか（「コンテナとデータも消す」で組を共有していたかの見分け） */
   compose: Pick<ComposeReader, "findFiles">;
   trashBin: TrashApi;
-  /** 内蔵ターミナル（terminal が登録した口。なければ止めない） */
+  /** 内蔵ターミナル（terminal が登録した関数。なければ止めない） */
   terminals: () => WorktreeTerminalsPort | null;
   workplace: Pick<WorkplaceKit, "git" | "projectScopes">;
   mergeChecks: readonly MergeCheck[];

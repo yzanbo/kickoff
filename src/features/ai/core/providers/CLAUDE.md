@@ -1,6 +1,6 @@
 # プロバイダーの実装（`features/ai/core/providers`）
 
-AI ごとの CLI・SDK のつなぎ方。共通の口は `types.ts`、共有の小物は `shared/`。
+AI ごとの CLI・SDK のつなぎ方。共通の API は `types.ts`、共有の小物は `shared/`。
 
 ## 地図
 | AI | 動かし方 | 寄りかかる所（外の形を写す 1 ファイル・確かめた版） |
@@ -12,10 +12,10 @@ AI ごとの CLI・SDK のつなぎ方。共通の口は `types.ts`、共有の�
 
 ## 決まり
 - SDK・外の CLI の形を読むのは上の 1 ファイルだけ（構造の検査 `ai-*`）。版を上げたら写した形と見比べる。
-- 守り: Claude はフック（ツールは PreToolUse、スキルの本文のシェルは PreSkillShellCommand。後者で効くのは断るだけ）、聞いてくる CLI は `guard` → `byMode`（`permissionMode.ts`）。Codex は承認を `on-request` にしてフックで当て、フックが有効にならなければ始めない（`HOOK_INACTIVE`）。ACP はモードを「毎回聞く」か `plan` にして権限の頼みで当てる（砂場の口はない）。
+- 守り: Claude はフック（ツールは PreToolUse、スキルの本文のシェルは PreSkillShellCommand。後者で効くのは断るだけ）、聞いてくる CLI は `guard` → `byMode`（`permissionMode.ts`）。Codex は承認を `on-request` にしてフックで当て、フックが有効にならなければ始めない（`HOOK_INACTIVE`）。ACP はモードを「毎回聞く」か `plan` にして権限の頼みで当てる（砂場の API はない）。
 - AI に見せないノートは、Claude だけ砂場の `denyRead`（`deniedReadDirs`）と権限の deny（門の `hiddenDirs` を `toDeniedTools` で Read・Edit に。Grep・Glob の結果からも外れる）に入れる。Codex 等は門の守りだけで断る。
 - 設定は各 CLI と同じく読む（Claude は `settingSources`、Codex は config.toml を書き換えずスレッドの上書きで渡す）。モデル・深さは決めていなければ指定しない。
-- 鍵は引数・環境変数に載せない（ACP の MCP は `mcpCapabilities.http` のときだけ）。Codex の API キーは `CODEX_API_KEY`（ログインの口は使わない）。Gemini は API キーだけ。
+- 鍵は引数・環境変数に載せない（ACP の MCP は `mcpCapabilities.http` のときだけ）。Codex の API キーは `CODEX_API_KEY`（ログインの API は使わない）。Gemini は API キーだけ。
 
 ## 落とし穴
 - 中断済みの signal は後から登録しても知らせが来ない（起動の途中の止めは `turnLifecycle.ts` が `signal.aborted` を先に見る）。

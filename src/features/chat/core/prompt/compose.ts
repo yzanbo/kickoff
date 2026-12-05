@@ -13,7 +13,7 @@ export function appendSections(text: string | null, ...sections: (string | null)
   return [...(text?.trim() ? [text] : []), ...present].join("\n\n");
 }
 
-/** 送る文（添付のパスを書き添える。添付の口がなければ文のまま） */
+/** 送る文（添付のパスを書き添える。添付の API がなければ文のまま） */
 export async function composePrompt(attachments: ChatAttachments | undefined, project: Project | null, text: string, files: Attachment[]): Promise<string> {
   return attachments ? attachments.promptNote(text, files, project) : text;
 }

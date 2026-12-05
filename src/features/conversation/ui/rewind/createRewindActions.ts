@@ -1,4 +1,4 @@
-// 書き直し・送り直し・ファイルを戻す・再試行の口（RewindActions）の実装。チャットの画面がチャットごとに 1 回だけ作り、選択と送り方を描くたびに入れ直す
+// 書き直し・送り直し・ファイルを戻す・再試行の API（RewindActions）の実装。チャットの画面がチャットごとに 1 回だけ作り、選択と送り方を描くたびに入れ直す
 import type { Attachment } from "@shared/chat/types";
 import { turnsApi } from "@/features/chat/ui";
 import { createCell } from "@/foundation/ui/store";

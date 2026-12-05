@@ -1,4 +1,4 @@
-// 圧縮の取り決め（圧縮・消去。預かった指示を外す・書き直すのは送信待ちの口の命令）。受け口は src/features/compact/core/routes.ts
+// 圧縮の取り決め（圧縮・消去。預かった指示を外す・書き直すのは送信待ちのルートの命令）。ルートは src/features/compact/core/routes.ts
 import { route, type Contract } from "@shared/foundation/contract";
 import type { Chat } from "@shared/chat/types";
 

@@ -1,5 +1,5 @@
 // DB クライアントのテストの補助: 組み立てたコア（createTestCore）と同じ DB・秘密の値の上に、組み立てと同じ形のサービスと金庫を組む。
-// 機能の公開の口は null なので、ルートが持つ実体の中（開いているセッション・その場で入れたパスワード）は読まない（それはサービスの単体のテストで見る）
+// 機能の API は null なので、ルートが持つ実体の中（開いているセッション・その場で入れたパスワード）は読まない（それはサービスの単体のテストで見る）
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { NewDbConnectionBody } from "@shared/database/api";
@@ -23,7 +23,7 @@ export function dbVaultOf(core: Pick<DbTestCore, "store">, cipher: SecretCipher 
 }
 
 /**
- * 同じ DB の上に、組み立てと同じ形のサービスを組む（AI のツールなど、HTTP を通らない口を確かめる）。
+ * 同じ DB の上に、組み立てと同じ形のサービスを組む（AI のツールなど、HTTP を通らない呼び出しを確かめる）。
  * ワーカーは同じプロセスで動かし、テストが終わったら止める。client を渡せば、そのワーカーの呼び手を使う
  */
 export function databaseServiceOf(core: DbTestCore, opts: { secretCipher?: SecretCipher | null; client?: DbWorkerClient } = {}) {

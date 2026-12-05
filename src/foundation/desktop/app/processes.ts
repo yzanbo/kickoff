@@ -1,4 +1,4 @@
-// メインがほかのプロセスを止める補助（SIGTERM → 待つ → 残れば SIGKILL）。生き死には土台の OS の口（HostPlatform.alive。権限がないだけ（EPERM）なら生きている）
+// メインがほかのプロセスを止める補助（SIGTERM → 待つ → 残れば SIGKILL）。生き死には土台の OS の API（HostPlatform.alive。権限がないだけ（EPERM）なら生きている）
 import { sleep } from "@shared/foundation/time";
 import type { HostPlatform } from "@/foundation/core/platform/types";
 

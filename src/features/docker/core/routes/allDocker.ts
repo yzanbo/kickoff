@@ -1,4 +1,4 @@
-// 全 Docker の受け口（取り決め @shared/docker/contract.ts の allDockerContract。端末には開かない）: Mac 全体の様子と、Kickoff の外のコンテナの一覧・操作・ログ
+// 全 Docker のルート（取り決め @shared/docker/contract.ts の allDockerContract。端末には開かない）: Mac 全体の様子と、Kickoff の外のコンテナの一覧・操作・ログ
 import { z } from "zod";
 import { allDockerContract } from "@shared/docker/contract";
 import { DOCKER_OUTSIDE_ACTIONS, type DockerOutsideActionBody } from "@shared/docker/types";

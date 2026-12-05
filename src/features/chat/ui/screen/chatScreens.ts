@@ -9,7 +9,7 @@ export interface ShownScreen {
   /** パネルのタブの置き場所（タブの中の画面だけ） */
   slot?: string;
   root: RefObject<HTMLElement | null>;
-  /** 画面の操作の口（チャットごとに 1 回だけ作ったもの） */
+  /** 画面の操作の API（チャットごとに 1 回だけ作ったもの） */
   timeline: TimelineNav;
   subagents: SubagentNav;
   activity: ActivityNav;
@@ -98,7 +98,7 @@ function registerScreen(screen: ShownScreen): () => void {
   return registry.register(screen);
 }
 
-/** 登録する画面の口（チャットごとに 1 回だけ作ったもの） */
+/** 登録する画面の API（チャットごとに 1 回だけ作ったもの） */
 export interface ScreenPorts {
   root: RefObject<HTMLDivElement | null>;
   timeline: TimelineNav;

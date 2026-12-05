@@ -1,4 +1,4 @@
-// チャットの店（ChatStores）と、chat が使う店の組 ChatStoreDeps（自分の店・下の機能の店・土台の口・上の機能の口）。createChat が組み、chat.api.store で上の機能に出す
+// チャットの店（ChatStores）と、chat が使う店の組 ChatStoreDeps（自分の店・下の機能の店・土台の API・上の機能の API）。createChat が組み、chat.api.store で上の機能に出す
 import type { DatabaseSync } from "node:sqlite";
 import type { Notify } from "@/foundation/core/db/common";
 import type { Kernel } from "@/foundation/core/kernel";
@@ -35,14 +35,14 @@ export function createChatStores(db: DatabaseSync, onChange: Notify, settings: P
 
 export type ChatStores = ReturnType<typeof createChatStores>;
 
-/** 定型文に足す口（snippets の店。chat より上の機能なので形だけで受ける） */
+/** 定型文に足す関数（snippets の店。chat より上の機能なので形だけで受ける） */
 interface ChatSnippets {
   create(input: { scope: { all_projects: boolean; project_ids: number[]; tags: string[] }; label: string | null; text: string }): { id: number };
 }
 
 /**
- * chat が使う店の組: 自分の表の店（ChatStores）と、組み立てが渡す下の機能の店（projects・groups・trash の api の店・ai の既定）・土台の口（DB・設定）・
- * 上の機能の口（snippets）。受ける所は丸ごと受けず、使う店だけを Pick<ChatStoreDeps, …> で受ける
+ * chat が使う店の組: 自分の表の店（ChatStores）と、組み立てが渡す下の機能の店（projects・groups・trash の api の店・ai の既定）・土台の API（DB・設定）・
+ * 上の機能の API（snippets）。受ける所は丸ごと受けず、使う店だけを Pick<ChatStoreDeps, …> で受ける
  */
 export interface ChatStoreDeps extends ChatStores {
   db: DatabaseSync;

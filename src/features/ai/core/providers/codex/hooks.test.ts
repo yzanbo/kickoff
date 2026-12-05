@@ -1,4 +1,4 @@
-// Codex の PreToolUse フック（hooks.ts）と口（hookServer.ts）。フックのコマンドは本物の sh と curl で流し、引用の誤りがないかを確かめる
+// Codex の PreToolUse フック（hooks.ts）と HTTP サーバー（hookServer.ts）。フックのコマンドは本物の sh と curl で流し、引用の誤りがないかを確かめる
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -14,7 +14,7 @@ function runHook(env: Record<string, string>, input: unknown): Promise<string> {
   });
 }
 
-test("フックのコマンド: 入力を口に渡して答えをそのまま出し、何も言わなければ空、口に届かなければ断る答えを出す", async () => {
+test("フックのコマンド: 入力をフックの URL に渡して答えをそのまま出し、何も言わなければ空、URL に届かなければ断る答えを出す", async () => {
   const seen: unknown[] = [];
   const server = await startHookServer(async (input) => {
     seen.push(input);
@@ -28,12 +28,12 @@ test("フックのコマンド: 入力を口に渡して答えをそのまま出
   assert.equal(await runHook(env, { tool_name: "Bash", tool_input: { command: "ls" } }), "");
   assert.deepEqual(seen[1], { tool_name: "Bash", tool_input: { command: "ls" } });
 
-  // 鍵が違う・口がない → 守りを当てずに通さない
+  // 鍵が違う・サーバーがない → 守りを当てずに通さない
   assert.deepEqual(JSON.parse(await runHook({ ...env, [HOOK_TOKEN_ENV]: "wrong" }, { tool_name: "Bash", tool_input: { command: "ls" } })), hookDeny(HOOK_UNREACHABLE));
   assert.deepEqual(JSON.parse(await runHook({}, { tool_name: "Bash", tool_input: { command: "ls" } })), hookDeny(HOOK_UNREACHABLE));
 });
 
-test("口: 判定で投げたら 500（フックは断る答えを出す）", async () => {
+test("HTTP サーバー: 判定で投げたら 500（フックは断る答えを出す）", async () => {
   const server = await startHookServer(async () => {
     throw new Error("x");
   });

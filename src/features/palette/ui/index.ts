@@ -1,4 +1,4 @@
-// palette の画面の口（ほかの機能から読むもの）
+// palette の画面の API（ほかの機能から読むもの）
 import { openAppDialog } from "@/foundation/ui/shell/points";
 import { storage } from "./storage";
 

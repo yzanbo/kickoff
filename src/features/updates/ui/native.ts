@@ -1,7 +1,7 @@
 // updates が window.kickoff を読む所（Mac のアプリの中だけ: バージョンの情報・更新の様子と操作）
 import type { UpdatesSnapshot } from "@shared/updates/types";
 
-/** 更新の口（Mac のアプリの外なら何もしない・null） */
+/** 更新の API（Mac のアプリの外なら何もしない・null） */
 export const updatesNative = {
   snapshot: async (): Promise<UpdatesSnapshot | null> => (await window.kickoff?.updates.snapshot()) ?? null,
   check: () => void window.kickoff?.updates.check(),

@@ -1,4 +1,4 @@
-// 内蔵ターミナルの受け口（取り決め @shared/terminal/contract.ts）。WebSocket は、あるシェルにつなぐだけ（TerminalSessions.attach）
+// 内蔵ターミナルのルート（取り決め @shared/terminal/contract.ts）。WebSocket は、あるシェルにつなぐだけ（TerminalSessions.attach）
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { terminalContract } from "@shared/terminal/contract";
@@ -40,9 +40,9 @@ export const ownerOf = (caller: Caller) => (caller.kind === "device" ? `device:$
 const mayClose = (caller: Caller, owner: string | null) => caller.kind === "host" || owner === ownerOf(caller);
 
 /**
- * 内蔵ターミナルを API から使う口（この Mac の画面のパネルのタブと、スマホのターミナル。
+ * 内蔵ターミナルを API から使うルート（この Mac の画面のパネルのタブと、スマホのターミナル。
  * シェルはコアのプロセスにあるので、この Mac の画面もメインプロセスの IPC でなくここを通す）。
- * シェルはコアの TerminalSessions で動く。キーの入力・出力は WebSocket（細かく行き来するため。この口だけ）。
+ * シェルはコアの TerminalSessions で動く。キーの入力・出力は WebSocket（細かく行き来するため。このルートだけ）。
  * 見るだけの端末は、一覧と WebSocket で見るだけで、シェルを作る・止める（403）・キーを送る（捨てる）はできない
  */
 /** つないだ端末（devices の店。ターミナルより上の機能なので形だけで受ける。名前と、打てるか） */

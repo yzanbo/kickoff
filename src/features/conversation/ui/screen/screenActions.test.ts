@@ -33,7 +33,7 @@ function setup(over: Partial<ScreenDeps> = {}) {
   return { actions, calls, scroll };
 }
 
-test("描いた値を入れ直しても口の関数は同じ物で、いつも最後に入れた値で動く", () => {
+test("描いた値を入れ直しても API の関数は同じ物で、いつも最後に入れた値で動く", () => {
   const { actions } = setup();
   const { timeline, subagents, activity, rewind } = actions;
   const stepPrompt = timeline.stepPrompt;

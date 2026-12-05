@@ -1,13 +1,13 @@
-// コアの MCP サーバー: 1 回の実行ごとに鍵を発行し、その実行に決めたツールだけを、どの CLI からもつなげる HTTP の口（/mcp/<サーバーの名前>）で出す
+// コアの MCP サーバー: 1 回の実行ごとに鍵を発行し、その実行に決めたツールだけを、どの CLI からもつなげる HTTP のルート（/mcp/<サーバーの名前>）で出す
 import { randomBytes } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { ToolServer } from "./tool";
 
-/** MCP の口のパス（コアの HTTP サーバーの /mcp/<サーバーの名前>） */
+/** MCP のルートのパス（コアの HTTP サーバーの /mcp/<サーバーの名前>） */
 export const MCP_PATH = "/mcp";
 
-/** CLI に登録する 1 つの MCP サーバーの口（プロバイダーがそれぞれの書き方で渡す） */
+/** CLI に登録する 1 つの MCP サーバーの接続先（プロバイダーがそれぞれの書き方で渡す） */
 export interface ToolEndpoint {
   /** サーバーの名前（ツールの見え方 mcp__<名前>__<ツール>） */
   name: string;
@@ -18,7 +18,7 @@ export interface ToolEndpoint {
   autoAllow: string[];
 }
 
-/** 1 回の実行の分の口（終わったら close で鍵を捨てる） */
+/** 1 回の実行の分の接続先（終わったら close で鍵を捨てる） */
 export interface ToolSession {
   endpoints: ToolEndpoint[];
   close(): void;
@@ -31,7 +31,7 @@ function bearerOf(header: string | null): string | null {
 }
 
 /** 断るときの答え（鍵が違う・ない・サーバーの名前が違うのを見分けさせない） */
-const unauthorized = () => Response.json({ error: "この MCP の口は使えません（鍵が違うか、作業が終わりました）" }, { status: 401 });
+const unauthorized = () => Response.json({ error: "この MCP の接続先は使えません（鍵が違うか、作業が終わりました）" }, { status: 401 });
 
 export class McpToolHost {
   /** 鍵ごとの、その実行に出すサーバー（名前で引く） */
@@ -40,7 +40,7 @@ export class McpToolHost {
   /** baseUrl: コアの HTTP サーバーをこの Mac の中から呼ぶ URL（http://127.0.0.1:<ポート>） */
   constructor(private readonly baseUrl: () => string) {}
 
-  /** 1 回の実行の分の鍵を発行して、サーバーごとの口を返す（出すサーバーがなければ空） */
+  /** 1 回の実行の分の鍵を発行して、サーバーごとの接続先を返す（出すサーバーがなければ空） */
   open(servers: ToolServer[]): ToolSession {
     if (servers.length === 0) return { endpoints: [], close: () => {} };
     const token = randomBytes(32).toString("base64url");

@@ -1,4 +1,4 @@
-// チャットの取り決め（チャットの資源・実行・送信待ち・承認と質問）。受け口は src/features/chat/core/routes/（アーカイブの整理は @shared/trash/contract.ts）
+// チャットの取り決め（チャットの資源・実行・送信待ち・承認と質問）。ルートは src/features/chat/core/routes/（アーカイブの整理は @shared/trash/contract.ts）
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { Approval, ApprovalDecisionBody } from "./approvalTypes";
 import type { ChatDetail, ChatDetailQuery, ChatEventPage, ChatEventsQuery, ChatTexts, ChatTranscript } from "./detail";
@@ -59,7 +59,7 @@ export const approvalContract = {
 type RewindBody = { event_id: number; text?: string; options?: ChatOptionsPatch; restore_files?: boolean };
 
 export const chatTurnContract = {
-  /** 送る口 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ。答えは SendResult）。when を省けば前からの続きを送る口（作業中なら 409。答えはチャット） */
+  /** 送るルート 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ。答えは SendResult）。when を省けば前からの続きを送るルート（作業中なら 409。答えはチャット） */
   "POST /api/chats/:chatId/messages": route<SendBody, Chat | SendResult>({ access: "device" }),
   /** 止める（変わった様子は SSE の chat_live で届く） */
   "POST /api/chats/:chatId/cancel": empty({ access: "device" }),

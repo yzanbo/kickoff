@@ -6,7 +6,7 @@ import { refreshServiceUsage, useServiceUsage } from "./serviceUsageStore";
 
 /**
  * 設定の「使用状況」: サービスごと（Claude Code・Codex・GitHub Copilot・Cursor・Gemini）の枠。
- * 公式の口だけを使い、見られないサービスは理由と見る方法を出す。
+ * 公式の API だけを使い、見られないサービスは理由と見る方法を出す。
  * 下の帯の使用状況と同じ店を読む（どちらで「更新」しても、両方が同じ値と取得時刻になる）
  */
 export function UsagePanel() {

@@ -26,7 +26,7 @@ export interface NoteImportDeps {
   rename?: (from: string, to: string) => Promise<void>;
 }
 
-/** 入れる口（パスは置き場のフォルダからの相対で返す） */
+/** 入れる関数（パスは置き場のフォルダからの相対で返す） */
 export type NoteImport = (project: Project, body: NoteImportBody) => Promise<NoteImportResult>;
 
 /** 名前の変更で移せないとき、写して入れる失敗（別のディスク・元の場所を書き換えられない。元を消せるかは macOS のゴミ箱へ入れるときに分かる） */

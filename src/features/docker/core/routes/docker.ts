@@ -1,4 +1,4 @@
-// Docker の画面の受け口（取り決め @shared/docker/contract.ts。端末には開かない。スマホの画面にはタブを出さない）
+// Docker の画面のルート（取り決め @shared/docker/contract.ts。端末には開かない。スマホの画面にはタブを出さない）
 import { z } from "zod";
 import { dockerContract } from "@shared/docker/contract";
 import { DOCKER_ACTIONS, type DockerActionBody, type DockerBrewStopBody, type DockerLogEvent } from "@shared/docker/types";

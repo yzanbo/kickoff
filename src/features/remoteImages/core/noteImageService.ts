@@ -31,7 +31,7 @@ export class NoteImageService {
     this.cache = new ScopedImageCache({ dir: opts.dir, rows: opts.store, fetcher: opts.fetcher ?? defaultImageFetcher, maxBytes: opts.maxCacheBytes ?? NOTE_IMAGE_CACHE_MAX_BYTES });
   }
 
-  /** パスは受け口がノートのパスの形を確かめたもの（notePathSchema） */
+  /** パスはルートがノートのパスの形を確かめたもの（notePathSchema） */
   hosts(projectId: number, note: string): ImageHost[] {
     const scope = this.store.scope(projectId, note);
     return scope === null ? [] : this.store.hosts(scope);

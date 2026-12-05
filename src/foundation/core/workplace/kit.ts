@@ -1,4 +1,4 @@
-// 作業場所の土台の登録先（Kernel.workplace）。上の機能が登録する口を 1 つに持つ（モジュールの変数に登録を持たない。
+// 作業場所の土台の登録先（Kernel.workplace）。上の機能が登録する関数を 1 つに持つ（モジュールの変数に登録を持たない。
 // テストは同じプロセスでファイルを続けて流すので、前のテストの登録が残らないように）
 import { Conflict } from "@/foundation/core/errors";
 import { git, type Git } from "./git";

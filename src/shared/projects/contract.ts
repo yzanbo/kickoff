@@ -1,4 +1,4 @@
-// プロジェクトの取り決め（受け口は src/features/projects/core/routes.ts）。GitHub の連携の様子（GET /api/projects/:projectId/github）は github の機能の口
+// プロジェクトの取り決め（ルートは src/features/projects/core/routes.ts）。GitHub の連携の様子（GET /api/projects/:projectId/github）は github の機能のルート
 import { blob, empty, form, route, type Contract } from "@shared/foundation/contract";
 import type { ProjectIconInfo } from "./icon";
 import type { ImportProjectBody, NewProjectBody, ProjectPatch, ProjectRepoPathBody } from "@shared/projects/types";

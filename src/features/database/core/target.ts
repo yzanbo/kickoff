@@ -39,7 +39,7 @@ export interface DbTargetOptions {
   vault: DbSecretVault;
   /** Kickoff 自身の保存先（この中のファイルは登録させない。製品版・開発版の保存先もいつも断る） */
   dataDir: string;
-  /** 製品版・開発版の保存先の親のフォルダ（OS の口の appDataRoot） */
+  /** 製品版・開発版の保存先の親のフォルダ（OS の API の appDataRoot） */
   appDataRoot: string;
 }
 

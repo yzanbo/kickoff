@@ -1,4 +1,4 @@
-// 送信待ちの一覧の中の部品（見出し・行・印の線・メニュー）が読む口（QueuedMessages が配る）
+// 送信待ちの一覧の中の部品（見出し・行・印の線・メニュー）が読む API（QueuedMessages が配る）
 import { createContext, useContext } from "react";
 import type { QueueController, QueueView } from "./queueController";
 import type { useQueueDrag } from "./useQueueDrag";

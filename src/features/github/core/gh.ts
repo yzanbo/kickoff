@@ -1,4 +1,4 @@
-// gh（GitHub CLI）を動かす唯一の口。認証などを聞かれても待たず、プロジェクトで選んだアカウントのトークンを渡し（account.ts）、
+// gh（GitHub CLI）を動かす唯一の関数。認証などを聞かれても待たず、プロジェクトで選んだアカウントのトークンを渡し（account.ts）、
 // 失敗はよくある理由（gh がない・GitHub でない・ログインしていない・見えない・使用量の上限・つながらない）を分かる文にする
 import { GITHUB_DEFAULT_HOST, isDefaultGitHubHost, normalizeGitHubHost } from "@shared/foundation/codeHost";
 import type { GitHubStatus } from "@shared/foundation/server";

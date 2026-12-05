@@ -1,4 +1,4 @@
-// 実行ごとに AI の操作ツールの口を渡し、終わったら鍵を捨てる（turn.ts がレジストリで組み、aiTools/host.ts に登録する）
+// 実行ごとに AI の操作ツールの MCP サーバーを渡し、終わったら鍵を捨てる（turn.ts がレジストリで組み、aiTools/host.ts に登録する）
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { setupCore, until, watchTools } from "@/app/core/testing/testCore";
@@ -7,7 +7,7 @@ import { connectToolHost } from "@/foundation/core/testing/mcpClient";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
 import type { ProviderTurnParams } from "@/features/ai/core";
 
-test("実行に、チャットのツールの口を渡し、そこから家系のチャットを読める。終わったら鍵を捨てる", async () => {
+test("実行に、チャットのツールの MCP サーバーを渡し、そこから家系のチャットを読める。終わったら鍵を捨てる", async () => {
   const host = new McpToolHost(() => "http://127.0.0.1:1");
   let seen: ProviderTurnParams | null = null;
   let listed = "";
@@ -16,7 +16,7 @@ test("実行に、チャットのツールの口を渡し、そこから家系�
     seen = params;
     openDuringRun = host.openSessions;
     const chat = params.tools?.find((t) => t.name === "kickoff_chat");
-    assert.ok(chat, "チャットのツールの口がある");
+    assert.ok(chat, "チャットのツールの MCP サーバーがある");
     const client = await connectToolHost(host, chat);
     const result = await client.callTool({ name: "list_family_chats", arguments: {} });
     listed = (result.content as { text: string }[])[0].text;
@@ -29,14 +29,14 @@ test("実行に、チャットのツールの口を渡し、そこから家系�
 
   assert.equal(openDuringRun, 1);
   assert.match(listed, new RegExp(`"id":\\s*${chat.id}`));
-  // 聞かずに使わせる名前（家系のチャットの名前・固定・グループ）が口に載っている
+  // 聞かずに使わせる名前（家系のチャットの名前・固定・グループ）がそのサーバーに載っている
   const endpoint = seen!.tools!.find((t) => t.name === "kickoff_chat")!;
   assert.ok(endpoint.autoAllow.includes("list_family_chats"));
   assert.ok(endpoint.autoAllow.includes("update_chat"));
   assert.equal(host.openSessions, 0);
 });
 
-test("コアの MCP サーバーがなければ、口を渡さない", async () => {
+test("コアの MCP サーバーがなければ、サーバーを渡さない", async () => {
   let tools: ProviderTurnParams["tools"] = undefined;
   const provider = new ScriptedProvider(async (params) => {
     tools = params.tools;

@@ -1,5 +1,5 @@
 // Docker の取り決め（プロジェクトの Docker の画面は src/features/docker/core/routes/docker.ts、全 Docker は routes/allDocker.ts。この Mac のアプリの中だけで、端末には開かない）。
-// 「DB で開く」の GET …/docker/db は database の取り決めの外の受け口（database の routes/dockerDb.ts）
+// 「DB で開く」の GET …/docker/db は database の取り決めの外のルート（database の routes/dockerDb.ts）
 import { empty, route, sse, type Contract } from "@shared/foundation/contract";
 import type { DockerActionBody, DockerBrewStopBody, DockerList, DockerLogEvent, DockerLogLine, DockerOutsideActionBody, DockerOverview } from "./types";
 

@@ -1,7 +1,7 @@
 // diagnostics が window.kickoff を読む所（Mac のアプリの中だけ: 性能の記録・ログの場所・コアのプロセスの様子）
 import type { CoreStatus, DiagnosticsFolders, DiagnosticsOverview, DiagnosticsState } from "@shared/foundation/ipc";
 
-/** 性能の記録の口（Mac のアプリの外なら何もしない・null） */
+/** 性能の記録の API（Mac のアプリの外なら何もしない・null） */
 export const diagnosticsNative = {
   start: () => void window.kickoff?.diagnostics.start(),
   folders: async (): Promise<DiagnosticsFolders | null> => (await window.kickoff?.diagnostics.folders()) ?? null,
@@ -12,7 +12,7 @@ export const diagnosticsNative = {
   onState: (fn: (state: DiagnosticsState) => void) => window.kickoff?.diagnostics.onState(fn),
 };
 
-/** コアのプロセスの口（Mac のアプリの外なら null） */
+/** コアのプロセスの API（Mac のアプリの外なら null） */
 export const coreNative = () => {
   const core = window.kickoff?.core;
   if (!core) return null;

@@ -65,7 +65,7 @@ function recordDenied(deps: PreToolUseDeps, id: string, name: string, input: Rec
   deps.cb.emit({ type: "tool_result", tool_use_id: id, content: reason, is_error: true });
 }
 
-/** フックの口（hookServer.ts）の判定。シェルのコマンドとパッチのほかは何も言わない */
+/** フックの HTTP サーバー（hookServer.ts）の判定。シェルのコマンドとパッチのほかは何も言わない */
 export function createPreToolUseHandler(deps: PreToolUseDeps): (input: unknown) => Promise<object | null> {
   let seq = 0;
   return async (raw) => {

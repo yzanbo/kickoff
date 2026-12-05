@@ -17,7 +17,7 @@ import type { RunningTerminal, RunningTerminalsPort } from "./target";
 export interface WorkplaceUserMoveDeps {
   /** 片付けを予約したワークツリー（chat の作業の終わりの予約の reservedFolders） */
   reservedFolders: () => Set<string>;
-  /** 作業場所で動いている内蔵ターミナル（terminal が登録した口。なければ見ない） */
+  /** 作業場所で動いている内蔵ターミナル（terminal が登録した関数。なければ見ない） */
   terminals: () => RunningTerminalsPort | null;
   /** ワークツリーを作る人（作業場所の土台。worktrees が登録する） */
   workplace: Pick<WorkplaceKit, "creator">;
@@ -50,7 +50,7 @@ export async function workplaceMoveCheck(deps: WorkplaceUserMoveDeps, chat: Chat
 }
 
 /**
- * 画面から移すときの、移す先と移す前後の段を決める（確かめは移す口 move の前に済ませる）。
+ * 画面から移すときの、移す先と移す前後の段を決める（確かめは移す関数 move の前に済ませる）。
  * 新しいワークツリーは、このチャットのいまの作業場所のいまのコミットから作る。持っていくのは新しいワークツリーのときだけ
  */
 export async function planUserWorkplaceMove(

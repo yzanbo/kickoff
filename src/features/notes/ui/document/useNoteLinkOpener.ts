@@ -51,7 +51,7 @@ export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { 
     },
   };
   /**
-   * 画像の src を画面で読める URL に（ノートのフォルダの中だけ。コアのファイルの口。HTML のノートのページと同じ）。
+   * 画像の src を画面で読める URL に（ノートのフォルダの中だけ。コアのファイルのルート。HTML のノートのページと同じ）。
    * ノートが替わったときだけ作り直す（画像の描き方の値がこれに頼るので、毎回替わると中の画像の部品がすべて描き直る）
    */
   const imageUrl = useCallback(

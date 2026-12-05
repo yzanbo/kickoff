@@ -1,4 +1,4 @@
-// ワークツリーの取り決め（一覧・ブランチ名の案・作る・［AI で整える］・消す前の確かめ・消す）。受け口は src/features/worktrees/core/routes/worktrees.ts
+// ワークツリーの取り決め（一覧・ブランチ名の案・作る・［AI で整える］・消す前の確かめ・消す）。ルートは src/features/worktrees/core/routes/worktrees.ts
 // 作る・消すと、そのあとの一覧（実行環境と作業場所の色つき）を返す。PR の知らせ（/api/worktree-prs）はまだ取り決めの外（P8-2d で github へ）。
 // 全変更の数（allChangesContract）は src/features/worktrees/core/routes/allChanges.ts、後片付け（worktreeCleanupsContract）は routes/cleanups.ts
 import { empty, route, type Contract } from "@shared/foundation/contract";
@@ -45,7 +45,7 @@ export const worktreesContract = {
   "POST /api/projects/:projectId/git/worktrees/remove": route<WorktreeRemoveBody, WorktreeRemoveResult>(),
 } as const satisfies Contract;
 
-/** 後片付け（消したあと裏で続ける段）の取り決め。受け口は src/features/worktrees/core/routes/cleanups.ts */
+/** 後片付け（消したあと裏で続ける段）の取り決め。ルートは src/features/worktrees/core/routes/cleanups.ts */
 export const worktreeCleanupsContract = {
   /** 動いている後片付けと、前の終了で打ち切ってできなかった後片付け（画面が起動したときに読んで知らせる） */
   "GET /api/worktree-cleanups": route<never, WorktreeCleanupStatus>(),

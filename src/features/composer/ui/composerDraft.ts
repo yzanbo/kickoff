@@ -1,4 +1,4 @@
-// 入力欄の下書きの店（書きかけの文と送る前の添付。残す先ごとに 1 つ。入力欄も外から足す口も、これだけを読み書きする）
+// 入力欄の下書きの店（書きかけの文と送る前の添付。残す先ごとに 1 つ。入力欄も外から足す関数も、これだけを読み書きする）
 import { useSyncExternalStore } from "react";
 import type { Attachment } from "@shared/chat/types";
 import { readSetting, subscribeSetting, writeSetting, type Setting } from "@/foundation/ui/storage";

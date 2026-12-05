@@ -62,7 +62,7 @@ export function upFilesFor(file: string): string[] {
   return override ? [file, override] : [file];
 }
 
-/** compose の口（ワークツリーの実行環境と後始末が、Docker の機能の入口から読む） */
+/** compose の API（ワークツリーの実行環境と後始末が、Docker の機能の入口から読む） */
 export interface ComposeReader {
   /** 設定を聞く（覚えた答えを使う） */
   read(files: string[]): Promise<ComposeRead>;
@@ -179,7 +179,7 @@ export class ComposeConfigCache {
   }
 }
 
-/** compose の口の中身（設定は覚えた答えを使う。片付けは組の名前で / から流す） */
+/** compose の APIの中身（設定は覚えた答えを使う。片付けは組の名前で / から流す） */
 export function composeReader(configs: ComposeConfigCache, cli: DockerCli): ComposeReader {
   return {
     read: (files) => configs.read(files, false),

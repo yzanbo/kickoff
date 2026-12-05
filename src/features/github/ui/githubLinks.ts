@@ -68,7 +68,7 @@ export function githubBodyUrl(place: GitHubBodyPlace, value: string): string {
 }
 
 /**
- * 本文の画像を読む先: 連携先のリポジトリの中のファイルを指すもの（非公開のリポジトリは鍵がないと読めない）はコアの口
+ * 本文の画像を読む先: 連携先のリポジトリの中のファイルを指すもの（非公開のリポジトリは鍵がないと読めない）はコアのルート
  * （GET /api/projects/:id/github/image。コアが gh api で取る）、ほかはそのまま（貼った画像は署名つきの URL で鍵なしで読める）
  */
 export function githubImageSource(place: GitHubBodyPlace, url: string): string {

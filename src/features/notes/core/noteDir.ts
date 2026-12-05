@@ -30,7 +30,7 @@ export interface NoteDirs {
   ensureNoteDir(project: Project): string;
   /** dir をノートのフォルダにしているプロジェクト（except を除く。決めていないプロジェクトは数えない。~ とリンクを解いた実体で比べる） */
   usersOf(dir: string, except?: number): Project[];
-  /** usersOf を何度も引く口（プロジェクトの一覧と、それぞれのノートのフォルダの実体は 1 回だけ作る） */
+  /** usersOf を何度も引く関数（プロジェクトの一覧と、それぞれのノートのフォルダの実体は 1 回だけ作る） */
   noteDirOwners(except?: number): (dir: string) => Project[];
   /** AI に見せないノートのフォルダをまとめるフォルダ（データのフォルダの下の _ai-hidden。保存先 notes_dir を変えても動かない） */
   hiddenRoot(): string;

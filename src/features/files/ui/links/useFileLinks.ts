@@ -11,7 +11,7 @@ import type { ChatFileLinks, ChatFilePlace, ChatFileSource } from "@/features/ch
 import { buildFileIndex, type FileIndex, type FileRef } from "./fileRefs";
 import { fileLinkPlaceOf } from "./linkPlace";
 
-/** リンクの元（チャットの口の ChatFileSource の中身）: 作業場所のファイルの一覧（ここにあるものだけをチップにする。root は作業場所のフォルダ）と開き方。右クリックのメニューは FileLinksProvider が足す */
+/** リンクの元（チャットの拡張点の ChatFileSource の中身）: 作業場所のファイルの一覧（ここにあるものだけをチップにする。root は作業場所のフォルダ）と開き方。右クリックのメニューは FileLinksProvider が足す */
 export interface FileLinkSource extends ChatFileSource, Pick<ChatFileLinks, "open" | "openInEditor" | "openChanges"> {
   index: FileIndex;
 }

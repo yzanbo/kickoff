@@ -1,4 +1,4 @@
-// AI を替えた引き継ぎの保存（chat_provider_handoffs・chat_provider_sessions の店）と、chat が読む口 ProviderHandoffPort・作業の終わりの行き先 handoffAfterTurn
+// AI を替えた引き継ぎの保存（chat_provider_handoffs・chat_provider_sessions の店）と、chat が読む API ProviderHandoffPort・作業の終わりの行き先 handoffAfterTurn
 import type { DatabaseSync } from "node:sqlite";
 import type { ProviderHandoffPort } from "@/features/chat/core/index";
 import { createChatProviderHandoffStore, handoffBlocksSwitch } from "./db/handoffs";
@@ -23,7 +23,7 @@ export function handoffAfterTurn(t: { sent: boolean; completed: boolean; resend:
   return t.resend ? "block_before_send" : "block_ready";
 }
 
-/** chat が読む引き継ぎの口（組み立てが chat を作る前に作って渡す。起動のときの確かめが chat を作る中で走るため） */
+/** chat が読む引き継ぎの API（組み立てが chat を作る前に作って渡す。起動のときの確かめが chat を作る中で走るため） */
 export function providerHandoffPortOf(s: ProviderHandoffStores): ProviderHandoffPort {
   return {
     pending: (chatId) => s.chatProviderHandoffs.get(chatId) ?? null,
@@ -40,7 +40,7 @@ export function providerHandoffPortOf(s: ProviderHandoffStores): ProviderHandoff
   };
 }
 
-/** 引き継ぎの店と、chat に渡す口（組み立てが chat の前に作り、createProviderSwitch にも渡す） */
+/** 引き継ぎの店と、chat に渡す API（組み立てが chat の前に作り、createProviderSwitch にも渡す） */
 export function createProviderHandoffs(db: DatabaseSync) {
   const stores = createProviderHandoffStores(db);
   return { stores, port: providerHandoffPortOf(stores) };

@@ -21,7 +21,7 @@ type StopState = "stopping" | "stuck";
 
 /**
  * プロジェクトのツールパネルのブラウザで開く（ほかのプロジェクトなら、そのプロジェクトへ移ってから。
- * 欄ができるのは待たない: 開く口は欄の店へ入れ、欄が出たときにそのタブを出す。ツールパネルを別ウィンドウへ移していれば、そのウィンドウに頼む）
+ * 欄ができるのは待たない: 開く頼みは欄の店へ入れ、欄が出たときにそのタブを出す。ツールパネルを別ウィンドウへ移していれば、そのウィンドウに頼む）
  */
 function openInPanel(projectId: number, url: string, current: number | null) {
   if (current !== projectId) navigate({ name: "project", id: projectId, tab: "board" });

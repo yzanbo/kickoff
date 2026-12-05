@@ -5,7 +5,7 @@ import type { HandoffFrom } from "@shared/chat/chatEvent";
 import { SendCancelled } from "../useComposerSend";
 import { createChatSend, type ChatSendDeps } from "./createChatSend";
 
-/** 偽の送る口と、呼ばれた順の記録 */
+/** 偽の送る関数と、呼ばれた順の記録 */
 function setup(over: Partial<ChatSendDeps> = {}, from: HandoffFrom | null = null) {
   const log: string[] = [];
   const bodies: SendBody[] = [];

@@ -1,4 +1,4 @@
-// 回答待ちの受け口（取り決めは @shared/chat/contract.ts の approvalContract）: ツールの承認依頼・AI からの質問・再開するかの確かめ（一覧と回答）
+// 回答待ちのルート（取り決めは @shared/chat/contract.ts の approvalContract）: ツールの承認依頼・AI からの質問・再開するかの確かめ（一覧と回答）
 import { z } from "zod";
 import { approvalContract } from "@shared/chat/contract";
 import type { ApprovalDecision, ApprovalDecisionBody } from "@shared/chat/approvalTypes";

@@ -1,4 +1,4 @@
-// ファイルの取り決め（作業場所のファイルの一覧・中身・検索・置換・保存・作る・名前の変更・ゴミ箱）。受け口は src/features/files/core/routes/files.ts
+// ファイルの取り決め（作業場所のファイルの一覧・中身・検索・置換・保存・作る・名前の変更・ゴミ箱）。ルートは src/features/files/core/routes/files.ts
 import { blob, raw, route, type Contract, type WorkdirQuery } from "@shared/foundation/contract";
 import type { FileContent, ProjectFiles, RenamedFile, SavedFile } from "@shared/foundation/fileTypes";
 import type { TrashedResult } from "@shared/trash/types";

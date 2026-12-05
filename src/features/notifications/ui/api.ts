@@ -1,4 +1,4 @@
-// 通知の API の呼び手（取り決めは @shared/notifications/contract.ts。コアの受け口は core/routes/viewing.ts）
+// 通知の API の呼び手（取り決めは @shared/notifications/contract.ts。コアのルートは core/routes/viewing.ts）
 import { notificationsContract } from "@shared/notifications/contract";
 import type { ViewingBody } from "@shared/notifications/types";
 import { client } from "@/foundation/ui/api/client";

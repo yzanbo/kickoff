@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { Invalid } from "@/foundation/core/errors";
 
-/** 受け口で受けるホストの名前（形は normalizedHost が確かめる） */
+/** ルートで受けるホストの名前（形は normalizedHost が確かめる） */
 export const hostSchema = z.string().trim().min(1).max(300);
 
 /** 覚えるときのホストの名前（小文字。許可を外すときは、許可したときと同じ形で引く） */

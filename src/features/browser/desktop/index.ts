@@ -15,7 +15,7 @@ export const browserDesktop = defineDesktopPart({
   name: "browser",
   ipc: { browser: browserContextHandlers, devtools: devtoolsHandlers, agentBrowser: agentBrowserHandlers, browserExtensions: browserExtensionHandlers },
   argSchemas: browserArgs,
-  // コアのプロセスから呼ばれる口（RPC の "browser.<名前>"。AI が操作した印 touch はコアからの知らせで受ける）
+  // コアのプロセスから呼ばれる API（RPC の "browser.<名前>"。AI が操作した印 touch はコアからの知らせで受ける）
   hostMethods: prefixedHandlers("browser", agentBrowser, BROWSER_METHODS),
   start() {
     // 埋め込みブラウザの安全設定は、ウィンドウを作る前に登録しておく

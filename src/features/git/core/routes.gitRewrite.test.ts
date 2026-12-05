@@ -6,7 +6,7 @@ import { test } from "vitest";
 import { setup } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo, bareRemote, cloneOf, commitFile } from "@/foundation/core/testing/gitRepo";
 
-/** main と最初のコミットを作り、書き直し・強制プッシュを呼ぶ口を返す */
+/** main と最初のコミットを作り、書き直し・強制プッシュを呼ぶ関数を返す */
 function rewriteSetup() {
   const ctx = setup({ features: ["git"] });
   const { call, project } = ctx;

@@ -1,7 +1,7 @@
 // ポートを使っているプロセスの一覧（全プロジェクト）と、下の帯のボタンの点。
 // 下の帯が出たとき（起動したとき）に、コアが最後に調べた一覧（まだなら調べる）を読む。コアの知らせ ports_changed（ポップオーバーを開いた・↻・止めた・
 // チャットの実行が終わったときに調べた）は数だけなので、受けたら覚えた一覧を読み直す（一覧はコマンドの全文を含むので SSE に載せない）。
-// Mac のアプリの中だけで使う（口はこの Mac からだけ。スマホの画面ではボタンも出さない）
+// Mac のアプリの中だけで使う（API はこの Mac からだけ。スマホの画面ではボタンも出さない）
 import type { PortProcess } from "@shared/ports/types";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import { createCell, createSignal, useCell } from "@/foundation/ui/store";

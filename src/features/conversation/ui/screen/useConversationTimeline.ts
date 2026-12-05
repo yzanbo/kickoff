@@ -12,10 +12,10 @@ import { useTimelineWindow } from "@/features/conversation/ui/timeline/useTimeli
  */
 export function useConversationTimeline(chatId: number, focus: number | undefined, shell: ChatShellHandles) {
   const { scroll } = shell;
-  // 流れに出す記録の範囲と読み足しの様子（記録の配列は読まず、要るものを取り出し口で読む）
+  // 流れに出す記録の範囲と読み足しの様子（記録の配列は読まず、要るものをセレクターで読む）
   const log = chatWindow.useFor(chatId);
   const items = timelineItems.useFor(chatId);
-  // 自分の指示の一覧（指示の履歴・⌘⌥↑ / ↓・上に貼り付ける指示の帯・チャット欄の ↑ の呼び出し。記録全体から作る取り出し口）
+  // 自分の指示の一覧（指示の履歴・⌘⌥↑ / ↓・上に貼り付ける指示の帯・チャット欄の ↑ の呼び出し。記録全体から作るセレクター）
   const prompts = promptList.useFor(chatId);
   // 開き直したとき: 前に読んでいた位置があり、そのあと新しい項目が届いていなければ、その位置から（届いていれば一番下。検索から開いたらその発言）
   const [initial] = useState(() => {
@@ -62,7 +62,7 @@ export function useConversationTimeline(chatId: number, focus: number | undefine
     loaded,
     onJump: (id) => shell.timeline.jumpTo(id),
   });
-  /** 口に入れる描いた値（仮想スクロールで移る・指示へ移る・遠い記録を読んだあとの続き） */
+  /** API に入れる描いた値（仮想スクロールで移る・指示へ移る・遠い記録を読んだあとの続き） */
   const windowPort = { revealEvent: timeline.revealEvent, revealAttached: timeline.revealAttached, showAllAttached: timeline.showAllAttached, stepPrompt: promptKeys.go, showAfter: (eventId: number, then: () => void) => setAfterShow({ eventId, then }) };
   return { timeline, prompts, windowPort };
 }

@@ -3,7 +3,7 @@ import vm from "node:vm";
 import { test } from "vitest";
 import { SANITIZE_SVG_SCRIPT, sanitizeSvgTree, stripCssUrls, type SvgElementLike } from "./mermaidSvg";
 
-/** 偽の要素（整えに使う口だけ。テストに DOM がないため） */
+/** 偽の要素（整えに使う API だけ。テストに DOM がないため） */
 class FakeElement implements SvgElementLike {
   parent: FakeElement | null = null;
   attrs = new Map<string, string>();

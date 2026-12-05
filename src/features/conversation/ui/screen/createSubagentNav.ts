@@ -1,4 +1,4 @@
-// サブエージェントを開く口（SubagentNav）の実装。チャットの画面がチャットごとに 1 回だけ作る
+// サブエージェントを開く API（SubagentNav）の実装。チャットの画面がチャットごとに 1 回だけ作る
 import { createCell } from "@/foundation/ui/store";
 import { readSetting } from "@/foundation/ui/storage";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";

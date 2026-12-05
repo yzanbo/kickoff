@@ -244,7 +244,7 @@ export type DockerLogEvent =
   | { type: "started"; container: string; at: string }
   | { type: "error"; message: string };
 
-/** 全 Docker の Kickoff の外のコンテナの操作（ログは別の受け口） */
+/** 全 Docker の Kickoff の外のコンテナの操作（ログは別のルート） */
 export const DOCKER_OUTSIDE_ACTIONS = ["start", "stop", "restart", "remove"] as const;
 export type DockerOutsideAction = (typeof DOCKER_OUTSIDE_ACTIONS)[number];
 

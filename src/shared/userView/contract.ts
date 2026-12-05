@@ -1,4 +1,4 @@
-// 利用者が見ているものの取り決め（受け口は src/features/userView/core/routes/userView.ts）。この Mac の画面だけ（端末には開かない）
+// 利用者が見ているものの取り決め（ルートは src/features/userView/core/routes/userView.ts）。この Mac の画面だけ（端末には開かない）
 import { empty, type Contract } from "@shared/foundation/contract";
 import type { UserViewBody } from "./types";
 

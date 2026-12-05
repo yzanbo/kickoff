@@ -54,7 +54,7 @@ async function mcp(deps: PermissionDeps, req: Extract<PermissionRequest, { kind:
   return toResult(deps, await deps.params.gate.byMode("command", { name, input }, { toolUseId: req.toolCallId, description: req.toolTitle }), what);
 }
 
-/** 承認の頼み（onPermissionRequest）に答える口 */
+/** 承認の頼み（onPermissionRequest）に答える関数 */
 export function createPermissionHandler(deps: PermissionDeps): (req: PermissionRequest) => Promise<PermissionRequestResult> {
   return async (req) => {
     switch (req.kind) {

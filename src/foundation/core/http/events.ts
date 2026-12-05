@@ -9,7 +9,7 @@ import type { SseHandler } from "./implement";
 import { sseDataOf } from "./sseData";
 import { sseStream } from "./sseStream";
 
-/** 呼び主への知らせの流れ（端末には開いた口の知らせだけを届け、取り消した・スマホ連携をオフにしたらそこで切る） */
+/** 呼び主への知らせの流れ（端末には開いた知らせだけを届け、取り消した・スマホ連携をオフにしたらそこで切る） */
 export function eventStream(k: Pick<Kernel, "bus" | "clock" | "paths">, version: string, hooks: Pick<ServeHooks, "deviceAuth" | "deviceMaySee">, caller: Caller): SseHandler {
   const { deviceAuth, deviceMaySee } = hooks;
   return sseStream(k.clock, async (stream, finish, send) => {

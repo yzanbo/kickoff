@@ -21,7 +21,7 @@ test("captures: 鍵らしい値を伏せて保存し、送るときは出どこ�
   assert.equal(capture.truncated, false);
   assert.equal(capture.mime, "text/markdown");
   assert.deepEqual(capture.source, issue);
-  // 保存したのは伏せたあとの中身。画面の表示用の口も、添付の記録ではなく中身を返す
+  // 保存したのは伏せたあとの中身。画面の表示用のルートも、添付の記録ではなく中身を返す
   const file = await app.request(`/api/uploads/${capture.id}`, { headers: AUTH });
   assert.equal(await file.text(), "本文 [伏せた値: AWS のアクセスキー] と postgres://a:[伏せた値: URL のパスワード]@h/db");
   assert.equal(capture.size, fs.statSync((await uploads.resolve(capture.id))!.path).size);

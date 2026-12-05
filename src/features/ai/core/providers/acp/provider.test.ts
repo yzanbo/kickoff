@@ -14,7 +14,7 @@ import { GEMINI_NEEDS_API_KEY, geminiProvider } from "@/features/ai/core/provide
 const guardedRun = (provider: AgentProvider, p: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, materials: TestGuardMaterials = {}) =>
   provider.run(withGate(p, cb.requestApproval, signal, materials), cb, signal);
 
-/** このプロバイダーの確かめの実行の指定（AI の操作ツールの口を渡す） */
+/** このプロバイダーの確かめの実行の指定（AI の操作ツールの接続先を渡す） */
 const params = (extra: Partial<ProviderTurnParams> = {}) => turnParams({ tools: [chatToolEndpoint(["list_family_chats"])], ...extra });
 
 const update = (s: FakeAcpAgent, u: Record<string, unknown>, sessionId = "ses-1") => s.notify("session/update", { sessionId, update: u });
@@ -160,7 +160,7 @@ test("権限モード: Auto mode は通し、計画モードは plan のモー�
   assert.equal(plan.requests.filter((r) => r.method === "session/prompt").length, 1);
 });
 
-test("作業中に伝える: ACP に足す口はないので預かり、いまの指示が終わったら同じ実行の中で次の指示として送る", async () => {
+test("作業中に伝える: ACP に発言を足すメソッドはないので預かり、いまの指示が終わったら同じ実行の中で次の指示として送る", async () => {
   const agent = fakeAcpAgent({});
   const rec = recorder();
   onPrompt(agent, async (s, n) => {
@@ -238,7 +238,7 @@ test("Gemini（agy）: API キーでないなら起動せずに理由を返し�
   assert.deepEqual(await agent.waitFor("authenticate"), { methodId: "gemini-api-key" });
 });
 
-test("1 回だけ聞く: 一時のセッションで聞いて返答の文を返し、権限の頼みは断り、消す口があればセッションを消す（Gemini は設定の API キーで）", async () => {
+test("1 回だけ聞く: 一時のセッションで聞いて返答の文を返し、権限の頼みは断り、消すメソッドがあればセッションを消す（Gemini は設定の API キーで）", async () => {
   const agent = fakeAcpAgent({ sessionCapabilities: { delete: {} } }, [{ id: "gemini-api-key", name: "Gemini API key" }]);
   let answer: any;
   onPrompt(agent, async (s) => {

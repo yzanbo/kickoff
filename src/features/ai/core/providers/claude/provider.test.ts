@@ -195,7 +195,7 @@ test("失敗の分類: 応答のない再試行のあとの失敗は通信の切
   assert.deepEqual(limited.usageLimit, { resetsAt: new Date(resetsAt * 1000).toISOString() });
 });
 
-test("AI の操作ツールの口は initialize で渡し、聞かずに使わせるツールを許す。API キーの設定がなければ環境変数にキーがない", async () => {
+test("AI の操作ツールの接続先は initialize で渡し、聞かずに使わせるツールを許す。API キーの設定がなければ環境変数にキーがない", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-from-shell");
   vi.stubEnv("KICKOFF_ALLOW_API_KEY", undefined);
   const fake = fakeClaudeSdk();

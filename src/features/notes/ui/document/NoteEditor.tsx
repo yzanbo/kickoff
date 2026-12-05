@@ -25,7 +25,7 @@ import type { NoteLines } from "./noteAttachment";
 import { NOTE_MARKDOWN_EXTENSIONS } from "./noteMarkdown";
 import { createWidgetPortals, WidgetPortalOutlet, widgetPortalsFacet } from "./widgetPortals";
 
-/** 外から編集の部品を動かす口（右クリックのメニュー。選んだ文を読む・選んだ所に入れる） */
+/** 外から編集の部品を動かす API（右クリックのメニュー。選んだ文を読む・選んだ所に入れる） */
 export interface NoteEditorHandle {
   /** 選んでいる文（何も選んでいなければ空） */
   selectedText: () => string;
@@ -66,11 +66,11 @@ interface Props {
   onChange: (text: string) => void;
   /** ⌘S */
   onSave: () => void;
-  /** 外から動かす口を入れる入れ物 */
+  /** 外から動かす API を入れる入れ物 */
   handleRef?: MutableRefObject<NoteEditorHandle | null>;
   /** 本文の右クリック（画面の位置。ノートの右クリックのメニューを開く） */
   onContextMenu?: (at: { x: number; y: number }) => void;
-  /** 作り終えた（外から動かす口が使えるようになった。頼まれていた行へ移るのに使う） */
+  /** 作り終えた（外から動かす API が使えるようになった。頼まれていた行へ移るのに使う） */
   onReady?: () => void;
   /** リンクの行き先の説明と開き方（Markdown 表示のリンクのポップオーバー・⌘ ＋クリック） */
   linkOpener?: NoteLinkOpener;
@@ -112,7 +112,7 @@ const htmlHighlight = HighlightStyle.define([
 export default function NoteEditor({ initialValue, kind, preview, hidden = false, readOnly = false, onChange, onSave, handleRef, onContextMenu, onReady, linkOpener }: Props) {
   // 渡される関数は描くたびに変わるので、いつも最新を呼ぶ
   const handlers = useLatest({ onSave, onContextMenu, linkOpener });
-  // 表などを置き換えて描く飾りの中身（React の部品）を、この木から描く口
+  // 表などを置き換えて描く飾りの中身（React の部品）を、この木から描く関数
   const [portals] = useState(createWidgetPortals);
 
   const { host } = useCodeMirror({

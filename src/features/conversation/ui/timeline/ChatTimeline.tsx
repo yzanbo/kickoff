@@ -71,12 +71,12 @@ export function ChatTimeline({
   const { ref: timelineRef, inner: timelineInnerRef } = scroll;
   const busy = chat.status === "running";
   // 回答待ち・記録の末尾（最新の結果を一番下まで見たら既読にする）・途中の一部分を出しているか・サブエージェント（実行中の数・長く動きのないもの・
-  // 裏の作業の一覧から中身を開く）は、チャットの店の取り出し口から読む
+  // 裏の作業の一覧から中身を開く）は、チャットの店のセレクターから読む
   const { approvals } = useChatDetail(chat.id);
   const events = chatTail.useFor(chat.id);
   const log = chatWindow.useFor(chat.id);
   const { entries: agents } = chatSubagents.useFor(chat.id);
-  // 書いている途中の返答があるか（文はチャットの店の口から StreamingReply が読む。書き始め・消したときだけ描き直す）
+  // 書いている途中の返答があるか（文はチャットの店のチャンネルから StreamingReply が読む。書き始め・消したときだけ描き直す）
   const stream = useStreaming(chat.id);
   const streaming = stream.active;
   const s = useTimelineScroll({ chatId: chat.id, scroll, root, window: w, focus, focused: log.focused, backToTail: () => chatLog.backToTail(chat.id) });

@@ -1,4 +1,4 @@
-// API のテスト: 呼び主（この Mac / 端末）と、端末に開く口・届ける知らせ（既定で閉じる）
+// API のテスト: 呼び主（この Mac / 端末）と、端末に開く API・届ける知らせ（既定で閉じる）
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -39,7 +39,7 @@ test("端末: 知らないトークン・取り消した端末は 401。Tailscal
   assert.equal((await app.request("/api/status", { headers: DEVICE })).status, 401);
 });
 
-test("端末: 見るだけの端末は、見る口・見ているものの知らせ・既読だけ使え、送る・答える・止めるは 403 と印で断る", async () => {
+test("端末: 見るだけの端末は、見るルート・見ているものの知らせ・既読だけ使え、送る・答える・止めるは 403 と印で断る", async () => {
   const { app, store, project, device, call, api } = withDevice();
   store.devices.setAccess(device.id, "read");
   const chat = store.chats.create({ project_id: project.id, provider: "claude", title: "c", status: "completed" });
@@ -59,13 +59,13 @@ test("端末: 見るだけの端末は、見る口・見ているものの知ら
     assert.equal(res.status, 403, url);
     assert.equal(((await res.json()) as { code: string }).code, DEVICE_READ_ONLY, url);
   }
-  // 閉じた口は、見るだけでも端末に開いていない印のまま
+  // 閉じたルートは、見るだけでも端末に開いていない印のまま
   assert.equal(((await (await req("GET", "/api/settings")).json()) as { code: string }).code, DEVICE_FORBIDDEN);
   // 自分を読める（できることが分かる）。この Mac の画面からは 400
   const self = (await (await req("GET", "/api/devices/self")).json()) as Device;
   assert.equal(self.access, "read");
   assert.equal((await api("GET /api/devices/self")).status, 400);
-  // この Mac の画面で「使える」に戻すと、次の頼みから送れる（送る口そのものの答えは 403 以外）
+  // この Mac の画面で「使える」に戻すと、次の頼みから送れる（送るルートそのものの答えは 403 以外）
   const updated = await api("PATCH /api/devices/:deviceId", { params: { deviceId: device.id }, body: { access: "full" } });
   assert.equal((updated.body as Device).access, "full");
   assert.notEqual((await req("POST", `/api/chats/${chat.id}/messages`, {})).status, 403);
@@ -73,7 +73,7 @@ test("端末: 見るだけの端末は、見る口・見ているものの知ら
   assert.equal((await call("PATCH", `/api/devices/${device.id}`, { access: "admin" })).status, 400);
 });
 
-test("SSE: 端末には開いた口の知らせだけを届け、この Mac の画面への頼み・閉じた口の知らせは届けない", async () => {
+test("SSE: 端末には開いたルートの知らせだけを届け、この Mac の画面への頼み・閉じたルートの知らせは届けない", async () => {
   const { app, bus, project } = withDevice();
   // 3 つの知らせを流し、最後の notes が届くまでに届いた知らせの種類（ports_changed・docker_changed は notes より先に流す）
   const read = async (headers: Record<string, string>) => {
@@ -88,7 +88,7 @@ test("SSE: 端末には開いた口の知らせだけを届け、この Mac の�
   assert.deepEqual(await read(AUTH), ["ports_changed", "docker_changed", "notes"]);
 });
 
-/** 番号で頼み、Mac で答え、結果を聞くまで（認証の外の口） */
+/** 番号で頼み、Mac で答え、結果を聞くまで（認証の外のルート） */
 async function claim(app: ReturnType<typeof setup>["app"], code: string, name = "Pixel 8") {
   const res = await app.request("/pairing/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, name }) });
   return { status: res.status, body: (await res.json()) as PairingClaimResult & { error?: string } };
@@ -98,7 +98,7 @@ async function poll(app: ReturnType<typeof setup>["app"], id: string, secret: st
   return (await res.json()) as PairingPollResult;
 }
 
-test("ペアリング: Mac が番号を出し、端末が頼み、Mac で「つなぐ」を押したら端末のトークンを 1 回だけ渡す。そのトークンで開いた口を使える", async () => {
+test("ペアリング: Mac が番号を出し、端末が頼み、Mac で「つなぐ」を押したら端末のトークンを 1 回だけ渡す。そのトークンで開いたルートを使える", async () => {
   const { app, call, api, store, bus } = mobileSetup();
   const events: string[] = [];
   bus.subscribe((e) => events.push(e.type));
@@ -139,7 +139,7 @@ test("ペアリング: Mac が番号を出し、端末が頼み、Mac で「つ�
   assert.equal((await api("DELETE /api/devices/:deviceId", { params: { deviceId: result.device_id } })).status, 404);
 });
 
-test("ペアリング: 番号が違う・期限切れは断り、5 回続けて間違えたら番号を捨てる。断ったら端末には denied。ペアリングの口は端末には開かない", async () => {
+test("ペアリング: 番号が違う・期限切れは断り、5 回続けて間違えたら番号を捨てる。断ったら端末には denied。ペアリングのルートは端末には開かない", async () => {
   const { app, api, pairingClock } = mobileSetup();
   assert.equal((await claim(app, "123456")).status, 404);
   const { code } = (await api("POST /api/pairing")).body;
@@ -174,7 +174,7 @@ test("ペアリング: つないだのに結果を聞かれないまま期限を
   assert.equal(store.devices.list().length, 0);
 });
 
-test("ペアリングと端末の一覧の口は、端末には開かない", async () => {
+test("ペアリングと端末の一覧のルートは、端末には開かない", async () => {
   const { app } = withDevice();
   for (const [method, url] of [["GET", "/api/pairing"], ["POST", "/api/pairing"], ["GET", "/api/devices"], ["DELETE", "/api/devices/1"]] as const) {
     assert.equal((await app.request(url, { method, headers: DEVICE })).status, 403, `${method} ${url}`);

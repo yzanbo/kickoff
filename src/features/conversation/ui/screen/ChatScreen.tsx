@@ -148,13 +148,13 @@ type ColumnState = "ready" | "loading" | "asleep";
 interface ChatEnvironmentProps {
   chat: Chat;
   host: ChatHost;
-  /** 画面の操作の口（チャットごとに 1 回だけ作ったもの。流れの口は timeline で渡す） */
+  /** 画面の操作の API（チャットごとに 1 回だけ作ったもの。流れの API は timeline で渡す） */
   ports: Omit<ScreenPorts, "timeline">;
-  /** 流れの中を移る口（流れのない別ウィンドウのサブエージェントの画面では null） */
+  /** 流れの中を移る API（流れのない別ウィンドウのサブエージェントの画面では null） */
   timeline: TimelineNav | null;
-  /** 書き直し・再試行の口 */
+  /** 書き直し・再試行の API */
   rewind: RewindActions | null;
-  /** 返答の中のファイルのパスを押して開く口（作業場所のファイルだけ） */
+  /** 返答の中のファイルのパスを押して開く関数（作業場所のファイルだけ） */
   links: ChatFileSource | undefined;
   /** 右の欄に開けるか（作業場所を移す前の行の開き方） */
   side: boolean;

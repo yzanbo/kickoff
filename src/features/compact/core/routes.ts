@@ -1,4 +1,4 @@
-// 圧縮の受け口（取り決めは @shared/compact/contract.ts）: 手で圧縮する・消去する（段取りは chat の殻。預かった指示を外す・書き直すのは送信待ちの口の命令）
+// 圧縮のルート（取り決めは @shared/compact/contract.ts）: 手で圧縮する・消去する（段取りは chat の殻。預かった指示を外す・書き直すのは送信待ちの API の命令）
 import type { Chat } from "@shared/chat/types";
 import { compactContract } from "@shared/compact/contract";
 import { implement, type Param } from "@/foundation/core/http/implement";

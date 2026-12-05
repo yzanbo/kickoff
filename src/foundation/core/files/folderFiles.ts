@@ -1,4 +1,4 @@
-// フォルダの中のファイルの操作（読む・保存・作る・名前の変更・動かす・ゴミ箱へ・中身をそのまま）。ファイルのタブとノートが同じ口を使う。
+// フォルダの中のファイルの操作（読む・保存・作る・名前の変更・動かす・ゴミ箱へ・中身をそのまま）。ファイルのタブとノートが同じ関数を使う。
 // パスは root からの相対（区切りは /）で受け、外を指さないか（リンクの先も）必ず確かめる
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
@@ -44,7 +44,7 @@ export interface FolderFiles {
   placeFor(rel: string): Promise<string>;
   /** 中身をそのまま（実体も中・上限まで。ファイルでなければ NotFound） */
   asset(rel: string): Promise<Buffer>;
-  /** ファイルの実体のパスと大きさ（実体も中・上限なし。流して返す口が読む。ファイルでなければ NotFound） */
+  /** ファイルの実体のパスと大きさ（実体も中・上限なし。流して返すルートが読む。ファイルでなければ NotFound） */
   rawFile(rel: string): Promise<{ path: string; size: number }>;
   /** ゴミ箱へ（なければ NotFound。入れ方は put に任せる） */
   trash<T>(rel: string, put: (abs: string) => Promise<T>): Promise<T>;
@@ -219,7 +219,7 @@ export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles
 /** 作業場所のファイルの asset で読む上限（HTML のファイルのプレビューが読むページ・CSS・画像） */
 const WORKPLACE_ASSET_BYTES = 30 * 1024 * 1024;
 
-/** 作業場所（本体・ワークツリー）の中のファイル（ファイルの機能と、Git の差分・記録のパスの確かめが同じ口を使う） */
+/** 作業場所（本体・ワークツリー）の中のファイル（ファイルの機能と、Git の差分・記録のパスの確かめが同じ関数を使う） */
 export function workplaceFiles(dir: string): FolderFiles {
   return folderFiles(dir, { outsideMessage: "リポジトリの外のファイルです", maxAssetBytes: WORKPLACE_ASSET_BYTES });
 }

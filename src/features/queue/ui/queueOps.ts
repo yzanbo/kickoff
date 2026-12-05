@@ -1,4 +1,4 @@
-// 送信待ちの行・選んだもの・別のチャットで聞くの操作（行のボタンと右クリックのメニューで共通。どれも口 c の命令 1 つ）
+// 送信待ちの行・選んだもの・別のチャットで聞くの操作（行のボタンと右クリックのメニューで共通。どれも送信待ちの API `c` の命令 1 つ）
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
 import { isQueueAction } from "@shared/chat/queueActions";
 import { confirm } from "@/foundation/ui/kit/ask";

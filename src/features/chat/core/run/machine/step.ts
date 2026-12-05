@@ -10,7 +10,7 @@ import type { ChatRunState, Effect, Env, RunEvent, Step, TurnPhase } from "./typ
 
 /**
  * 出来事を 1 件受けて、次の状態と命令を返す。断るとき（命令 reject）は状態を変えない。
- * どの出来事のあとも、預かりの頭をいまの作業に足せるなら足す（pumpNow）。足している途中の行が足せなくなったら（圧縮が始まった・口がなくなった）その結果を待たない
+ * どの出来事のあとも、預かりの頭をいまの作業に足せるなら足す（pumpNow）。足している途中の行が足せなくなったら（圧縮が始まった・足す関数がなくなった）その結果を待たない
  */
 export function step(s: ChatRunState, event: RunEvent, env: Env): Step {
   const effects: Effect[] = [];
@@ -116,7 +116,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
 
 /**
  * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印は外す。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
- * 圧縮したやり取りの途中の自分の指示・口がなくなった）なら結果を待たない（殻は足さずにやめ、行は預かりに残る）
+ * 圧縮したやり取りの途中の自分の指示・足す関数がなくなった）なら結果を待たない（殻は足さずにやめ、行は預かりに残る）
  */
 function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;

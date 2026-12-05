@@ -7,7 +7,7 @@
 // - CSS の url(…) は # のほかを none にし、@import・image-set・@font-face も消す（style の属性と <style> の中。外を読みに行かないように）
 // - href を書き換えるアニメーション（set・animate）は消す
 
-/** 整えに使う DOM の口（Element の一部。テストでは偽の木を渡す） */
+/** 整えに使う DOM の API（Element の一部。テストでは偽の木を渡す） */
 export interface SvgElementLike {
   readonly localName: string;
   readonly attributes: ArrayLike<{ readonly name: string; readonly value: string }>;

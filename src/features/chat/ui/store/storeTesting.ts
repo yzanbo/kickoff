@@ -33,7 +33,7 @@ export function setup() {
     chats,
     approvals: (chatId) => approvals.get(chatId) ?? NO_APPROVALS,
   });
-  /** 口ごとの知らせの回数 */
+  /** チャンネルごとの知らせの回数 */
   const counts = (chatId: number) => {
     const c = { detail: 0, log: 0, progress: 0, streaming: 0 };
     for (const channel of ["detail", "log", "progress", "streaming"] as const) store.subscribe(chatId, channel, () => c[channel]++);

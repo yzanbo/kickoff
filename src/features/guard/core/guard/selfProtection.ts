@@ -29,7 +29,7 @@ export interface SelfInfo {
   guard: SelfGuardRules;
 }
 
-/** いま動いているプロセスから、自分の情報を作る（アプリの本体は OS の口から。guard は OS ごとの止めるコマンドの見分け方。hostPid はメインプロセス） */
+/** いま動いているプロセスから、自分の情報を作る（アプリの本体は OS の API から。guard は OS ごとの止めるコマンドの見分け方。hostPid はメインプロセス） */
 export function currentSelf(dataDir: string, port: number, platform: Pick<HostPlatform, "appBundleOf">, guard: SelfGuardRules, hostPid?: number): SelfInfo {
   const bundle = platform.appBundleOf(process.execPath)?.replace(/\/+$/, "");
   return {

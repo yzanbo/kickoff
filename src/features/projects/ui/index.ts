@@ -1,4 +1,4 @@
-// projects の画面の口（ほかの機能から読むもの）
+// projects の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
 export { openToolView } from "./toolPanel/toolViewOpenRequests";

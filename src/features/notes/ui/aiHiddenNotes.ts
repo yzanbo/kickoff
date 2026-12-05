@@ -1,4 +1,4 @@
-// AI に見せないノート（Kickoff のデータのフォルダの _ai-hidden の、プロジェクトごとのノート）の画面の口: 使えるか・説明（欄の「？」と、初めて使うとき）
+// AI に見せないノート（Kickoff のデータのフォルダの _ai-hidden の、プロジェクトごとのノート）の画面の API: 使えるか・説明（欄の「？」と、初めて使うとき）
 import { NOTE_AREA_LABELS } from "@shared/notes/areas";
 import { alert } from "@/foundation/ui/kit/ask";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";

@@ -67,7 +67,7 @@ test("門・砂場・圧縮前指示は 1 つの contributor だけが出せる�
   assert.equal(got.sandboxOff, true);
 });
 
-test("包みは先の order が外側（中の包みが直した指定で動かせる）、記録の口は全部", async () => {
+test("包みは先の order が外側（中の包みが直した指定で動かせる）、記録を受ける関数は全部", async () => {
   const seen: string[] = [];
   const wrap = (name: string): NonNullable<TurnParts["around"]> => async (run) => {
     seen.push(`${name}:前`);

@@ -1,7 +1,7 @@
 // バイナリの応答（ファイル・画像・音声）の見出しを 1 か所に: ページとして開かれても何も動かない sandbox の CSP・種類の推測をさせない・キャッシュ
 import type { Context } from "hono";
 
-/** 取り決めの blob の受け口が返すもの */
+/** 取り決めの blob のルートが返すもの */
 export interface FileReply {
   bytes: Uint8Array<ArrayBuffer>;
   /** Content-Type */

@@ -1,4 +1,4 @@
-// 時計の口。時間に頼る処理（期限・まとめる・定期・待つ）はこれを受け、setTimeout・Date.now を直に書かない
+// 時計の API。時間に頼る処理（期限・まとめる・定期・待つ）はこれを受け、setTimeout・Date.now を直に書かない
 // （テストは testing/manualClock.ts の手で進める時計を渡す。構造の検査が土台と chat のコアの直書きを数える）
 
 declare const timerBrand: unique symbol;

@@ -1,4 +1,4 @@
-// 全変更の数の受け口（取り決め @shared/worktrees/contract.ts の allChangesContract。数え方は core/allChanges.ts）
+// 全変更の数のルート（取り決め @shared/worktrees/contract.ts の allChangesContract。数え方は core/allChanges.ts）
 import { z } from "zod";
 import { allChangesContract } from "@shared/worktrees/contract";
 import { activeUserProjectsIn } from "@shared/projects/kinds";

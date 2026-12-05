@@ -52,7 +52,7 @@ function writableRootsOf(params: ProviderTurnParams): string[] {
 }
 
 /**
- * 一時フォルダ（/tmp と app-server の $TMPDIR）を書ける場所から外すか。Codex の砂場（workspaceWrite）には書けるフォルダの中を書かせない口がないので、
+ * 一時フォルダ（/tmp と app-server の $TMPDIR）を書ける場所から外すか。Codex の砂場（workspaceWrite）には書けるフォルダの中を書かせない設定がないので、
  * 一時フォルダの中に書かせないフォルダ（共通のチャットから見た、一時フォルダに置いた利用者のプロジェクト）があるときは一時フォルダごと外す。
  * 外すとコマンドの一時ファイル（zsh のヒアドキュメント・mktemp -t など）が書けなくなるので、置き場 commandTempDir を TMPDIR・TMPPREFIX で渡す（shellEnvSet）。
  * いつも外すとふつうの置き場所のプロジェクトでも一時フォルダを使うコマンド（引数なしの mktemp は TMPDIR を見ない）が止まるので、要るときだけにする
@@ -92,7 +92,7 @@ function shellEnvSet(params: ProviderTurnParams): Record<string, string> {
  */
 export const CODEX_APPROVAL_POLICY = "on-request" as const;
 
-/** AI のコマンドの環境から外す変数（フックの口の URL と鍵。フックには app-server の環境から届く） */
+/** AI のコマンドの環境から外す変数（フックの URL と鍵。フックには app-server の環境から届く） */
 const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 
 /**
@@ -147,7 +147,7 @@ export function appServerLaunch(
   hook?: { url: string; token: string },
 ): { args: string[]; env: Record<string, string | undefined> } {
   const apiKey = params.auth?.mode === "api_key" && params.auth.apiKey ? params.auth.apiKey : null;
-  // フックの口（PreToolUse のフックが app-server の環境から読む。AI のコマンドからは外す = threadOverrides）
+  // フックの URL と鍵（PreToolUse のフックが app-server の環境から読む。AI のコマンドからは外す = threadOverrides）
   const env = launchEnv(base, params.env, {
     drop: [...CODEX_KEY_VARS, HOOK_URL_ENV, HOOK_TOKEN_ENV],
     set: { ...(hook ? { [HOOK_URL_ENV]: hook.url, [HOOK_TOKEN_ENV]: hook.token } : {}), ...(apiKey ? { CODEX_API_KEY: apiKey } : {}) },

@@ -32,14 +32,14 @@ export interface NoteChatTarget {
   addPath: () => void;
 }
 
-/** 選んだ文の引用を入れた新しいチャットを開く口（start: 選んだ文と行から引用を作る / startQuote: 作った引用をそのまま入れる） */
+/** 選んだ文の引用を入れた新しいチャットを開く関数（start: 選んだ文と行から引用を作る / startQuote: 作った引用をそのまま入れる） */
 export interface NoteNewChat {
   start: (selection: string, lines: NoteLines | null) => void;
   startQuote: (quote: string) => void;
 }
 
 /**
- * ノートから足す先（main = 開いたチャット。あるときだけ）・並べる順の足す先（chats = 開いたチャット → ノートのチャット）と、新しいチャットで始める口
+ * ノートから足す先（main = 開いたチャット。あるときだけ）・並べる順の足す先（chats = 開いたチャット → ノートのチャット）と、新しいチャットで始める関数
  * （AI に見せないノートは chats が空で newChat が null = チャットに足す項目を出さない）
  */
 export interface NoteChatTargets {

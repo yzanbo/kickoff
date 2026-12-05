@@ -2,7 +2,7 @@
 
 入口 `@/app/renderer/styles/index.css` は土台の CSS だけを読み、機能の CSS は部品が import する。
 
-## 口の一覧
+## 層と型の一覧
 - 層: `tokens`（`tokens.css`。末尾に画面のコードが与える変数）→ `base` → `vendor`（`*.vendor.css`）→ `ui` → `feature`（部品は `@layer feature { … }`）→ `state`。後ろの層が詳細度によらず勝つ。層の外は `*.unlayered.css`
 - `types/`: チップとバッジ・ピル・カード・浮く物・帯・ボタン・行・木・開閉の型（色・枠・角・影は型の変数）。`layout.css`（ドラッグ領域の決まりは頭のコメント）・画面とパネルの格子 `mainColumn.css`
 

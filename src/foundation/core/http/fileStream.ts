@@ -1,4 +1,4 @@
-// ファイルを流して返す口の補助（画面の <img>・<video>・<iframe> が src で直に読むもの）。大きさの上限なし・丸ごとメモリに載せない。
+// ファイルを流して返すルートの補助（画面の <img>・<video>・<iframe> が src で直に読むもの）。大きさの上限なし・丸ごとメモリに載せない。
 // 動画・音声のシークのため、Range の 1 つの範囲に 206 で答える
 import fs from "node:fs/promises";
 import type { Context } from "hono";

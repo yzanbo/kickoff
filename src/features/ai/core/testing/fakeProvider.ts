@@ -48,7 +48,7 @@ export function gatedScript() {
   return { gates, script };
 }
 
-/** すぐに完了する偽のプロバイダー（API のテストの既定。渡したもの・呼ばれた回数を覚え、止める・失敗させる口を持つ） */
+/** すぐに完了する偽のプロバイダー（API のテストの既定。渡したもの・呼ばれた回数を覚え、止める・失敗させる関数を持つ） */
 export class FakeProvider extends FakeProviderBase {
   /** 最後に動かした作業フォルダ（チャットの作業場所の確かめに使う） */
   lastCwd = "";
@@ -175,7 +175,7 @@ export class FakeProvider extends FakeProviderBase {
   sessionFiles: SessionFileInfo[] = [];
   /** チャットを消したときにゴミ箱へ移すよう頼まれたセッション（頼まれた順。cwds は作業フォルダの候補） */
   discarded: { sessionIds: string[]; cwds: string[] }[] = [];
-  /** 会話記録の口（写す・一覧・ゴミ箱へだけ。切り出し・様子・大きさは持たない） */
+  /** 会話記録の API（写す・一覧・ゴミ箱へだけ。切り出し・様子・大きさは持たない） */
   readonly sessions: SessionStore = {
     copyForMove: async (sessionId, cwd) => {
       this.copies.push([sessionId, cwd]);

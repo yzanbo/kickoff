@@ -1,4 +1,4 @@
-// チャットの店（chatStore.ts）の口の形・定数・チャットごとの入れ物（店の中と hook・テストで使う）
+// チャットの店（chatStore.ts）のチャンネルの形・定数・チャットごとの入れ物（店の中と hook・テストで使う）
 import type { Approval } from "@shared/chat/approvalTypes";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { SubagentInfo } from "@shared/ai/turnEvents";
@@ -39,16 +39,16 @@ export interface ChatStoreDeps {
   load: (chatId: number, query: ChatDetailQuery) => Promise<ChatDetail>;
   /** 記録の一部分を読む（GET /api/chats/:id/events） */
   page: (chatId: number, query: ChatEventsQuery) => Promise<ChatEventPage>;
-  /** 知っているチャット（knownChats.ts）。詳細の応答のチャットを入れ（remember）、口 detail のチャットはここから引き、中身を捨てたら忘れる */
+  /** 知っているチャット（knownChats.ts）。詳細の応答のチャットを入れ（remember）、チャンネル detail のチャットはここから引き、中身を捨てたら忘れる */
   chats: { remember(chat: Chat): void; get(id: number): Chat | undefined; forget(id: number): void };
-  /** そのチャットの回答待ち（回答待ちの店 approvals.ts の approvalsOf。中身が同じなら同じ配列）。口 detail の回答待ちはここから引く */
+  /** そのチャットの回答待ち（回答待ちの店 approvals.ts の approvalsOf。中身が同じなら同じ配列）。チャンネル detail の回答待ちはここから引く */
   approvals: (chatId: number) => Approval[];
 }
 
 /** 読み込みの印（loading = 中身をまだ一度も読めていない / ready = 読めた） */
 export type ChatLoadState = "loading" | "ready";
 
-/** 口 detail の値 */
+/** チャンネル detail の値 */
 export interface ChatDetailView {
   /** 読み込みの印（会話の欄は ready になってから描く） */
   state: ChatLoadState;
@@ -61,7 +61,7 @@ export interface ChatDetailView {
   error: string | null;
 }
 
-/** 口 log の値（記録。読み込んだ範囲は chatLog.ts） */
+/** チャンネル log の値（記録。読み込んだ範囲は chatLog.ts） */
 export interface ChatLogView {
   /** 流れに出す記録（途中の一部分を読んでいればそれ、なければ末尾） */
   events: ChatEvent[];
@@ -87,7 +87,7 @@ export interface ChatLogView {
   streamGen: number;
 }
 
-/** 口 progress の値（サブエージェントの途中経過と、届いた時刻。作業 ID ごと） */
+/** チャンネル progress の値（サブエージェントの途中経過と、届いた時刻。作業 ID ごと） */
 export interface ChatProgressView {
   progress: Record<string, SubagentInfo>;
   progressAt: Record<string, string>;
@@ -102,7 +102,7 @@ interface StreamState {
   text: string;
   /** まだ当てていない分（次の間隔で足す） */
   pending: string;
-  /** 部品に見せている世代の、消す前の文（記録の口が差し替わるまで同じ文を返す） */
+  /** 部品に見せている世代の、消す前の文（記録のチャンネルが差し替わるまで同じ文を返す） */
   retired: { gen: number; text: string } | null;
   /** 最後に届いた時刻（作業中の行の「動きがない」の目安） */
   lastAt: string | null;
@@ -129,7 +129,7 @@ export interface Entry {
   releasedAt: number;
   /** 先読みしただけのチャットの、先読みした順（大きいほど新しい。一度でも見たら null） */
   prefetched: number | null;
-  /** 取り出し口の覚え（chatSelector.ts。チャットを捨てたら一緒に消える） */
+  /** セレクターの覚え（chatSelector.ts。チャットを捨てたら一緒に消える） */
   memos: Map<object, unknown>;
   /** 見る部品がなくなってから末尾を縮めるタイマー */
   cancelShrink: (() => void) | null;

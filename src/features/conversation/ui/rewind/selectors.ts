@@ -1,4 +1,4 @@
-// 失敗した作業の取り出し口
+// 失敗した作業のセレクター
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { defineChatSelector, memoLast } from "@/features/chat/ui";
 import type { FailedTurn } from "@/features/conversation/ui/rewindContext";

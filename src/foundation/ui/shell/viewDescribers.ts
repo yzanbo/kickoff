@@ -1,4 +1,4 @@
-// 利用者が見ている画面の中身を AI に説明する口（AI の get_user_view が集める）: 画面の持ち主が ui/contributes.ts で viewDescribers.item({ view, describe }) を出し、
+// 利用者が見ている画面の中身を AI に説明する拡張点（AI の get_user_view が集める）: 画面の持ち主が ui/contributes.ts で viewDescribers.item({ view, describe }) を出し、
 // 集める側（userView）が viewDescriber(view) で引く。説明の形は集める側が declare module "@/foundation/ui/shell/viewDescribers" で ViewDescriptionMap に足す
 import { definePoint } from "@/foundation/ui/points";
 

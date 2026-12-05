@@ -7,7 +7,7 @@ import { readSetting, writeSetting, type SettingFamily } from "@/foundation/ui/s
 import { draftOf, freshAction, startDocument, statusAfterEdit, type DocumentDraft, type DocumentFile, type DocumentStatus } from "./documentState";
 import { notifyUnsavedChange, registerUnsaved, useUnsavedSurface, type UnsavedEntry } from "./unsaved";
 
-/** 文書の読み書きの口（ファイル・ノートが渡す。F は読んだ中身の形で、中身と指紋のほかを持ってよい） */
+/** 文書の読み書きの API（ファイル・ノートが渡す。F は読んだ中身の形で、中身と指紋のほかを持ってよい） */
 export interface DocumentSource<F extends DocumentFile = DocumentFile> {
   /** いまの中身（SSE・ウィンドウに戻ったとき・deps が変わったときに取り直す） */
   read(signal: AbortSignal): Promise<F>;

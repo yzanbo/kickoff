@@ -16,7 +16,7 @@ function frameNavigationOf(e: WebContentsWillFrameNavigateEventParams): FrameNav
 
 /**
  * アプリのウィンドウ（メインのウィンドウと別ウィンドウ）は、新しいウィンドウの要求（target="_blank" のリンク・window.open・中クリック）では何も開かない。
- * 外のページは、画面のリンクを開く入口（外から来た文のリンクは確認を通してから・アプリが作った URL はそのまま）が、IPC の externalApps.openBrowser で開く
+ * 外のページは、画面のリンクを開く関数 `openLink`（外から来た文のリンクは確認を通してから・アプリが作った URL はそのまま）が、IPC の externalApps.openBrowser で開く
  * （要求をそのまま既定のブラウザに渡すと、確認を通らないリンクが外へ出る）
  */
 export function denyNewWindows(contents: WebContents) {

@@ -15,7 +15,7 @@ import type { DbScope } from "./scope";
 const sqlSession = (connection: DbConnection, session: string) => sessionName({ kind: "sql", connectionId: connection.id, key: session });
 
 export function createSqlTabs({ store, client, targets }: DbServiceParts) {
-  /** SQL のタブごとの、流している文を止める口 */
+  /** SQL のタブごとの、流している文を止める関数 */
   const running = new Map<string, AbortController>();
 
   /** 消した接続のワーカーの接続（木・SQL のタブ・AI）をすべて閉じる（SSH トンネルも残さない） */

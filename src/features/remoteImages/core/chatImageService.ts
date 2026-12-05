@@ -20,7 +20,7 @@ export interface ChatImageServiceOptions {
   /** 覚えた画像の置き場（データのフォルダの image-cache。中はチャットごと） */
   dir: string;
   publish: (e: BusEvent) => void;
-  /** 外の画像を取る口（省けば本物。テストで差し替える） */
+  /** 外の画像を取る関数（省けば本物。テストで差し替える） */
   fetcher?: ImageFetcher;
   /** 覚える合計の上限（テストで小さくする） */
   maxCacheBytes?: number;

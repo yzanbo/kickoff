@@ -11,7 +11,7 @@ interface KatexToken {
   noexpand?: boolean;
 }
 
-/** KaTeX のマクロに渡る展開器（MacroExpander の口のうち使うもの。consumeArg・expandTokens の字句は積む順＝逆順） */
+/** KaTeX のマクロに渡る展開器（MacroExpander の API のうち使うもの。consumeArg・expandTokens の字句は積む順＝逆順） */
 interface MacroContext {
   future(): KatexToken;
   popToken(): KatexToken;

@@ -1,4 +1,4 @@
-// macOS の口（HostPlatform）。OS のコマンド・パスはこのフォルダに置く（機能だけが使う macOS の値は各機能の core/macos*.ts。@/app/core/platform.ts が選ぶ）
+// macOS の API（HostPlatform）。OS のコマンド・パスはこのフォルダに置く（機能だけが使う macOS の値は各機能の core/macos*.ts。@/app/core/platform.ts が選ぶ）
 import os from "node:os";
 import path from "node:path";
 import { runCommand } from "@/foundation/core/system/exec";
@@ -10,7 +10,7 @@ import { startShellPath } from "./shellPath";
 /** macOS のアプリの保存先の親（Electron の appData と同じ） */
 export const MACOS_APP_DATA_ROOT = path.join(os.homedir(), "Library", "Application Support");
 
-/** macOS の口を作る */
+/** macOS の API を作る */
 export function macosPlatform(): HostPlatform {
   return {
     appDataRoot: MACOS_APP_DATA_ROOT,

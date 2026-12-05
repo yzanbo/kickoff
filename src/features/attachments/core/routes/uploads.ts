@@ -33,7 +33,7 @@ const captureSchema = z
 /** 添付の元のファイル（絶対パス）を断るかの判定（断るなら理由の文、よければ null） */
 export type UploadSourceCheck = (sourcePath: string) => string | null;
 
-/** 添付ファイル（受け取り・画面での表示）と、ツールの結果の画像の表示（sourceChecks: 添付にしてはいけない場所かを聞く口。上の機能が登録する） */
+/** 添付ファイル（受け取り・画面での表示）と、ツールの結果の画像の表示（sourceChecks: 添付にしてはいけない場所かを聞く関数。上の機能が登録する） */
 export function uploadRoutes(
   app: Hono,
   { uploads, store, imageDirs, sourceChecks = [] }: { uploads: UploadStore; store: Pick<ChatStoreDeps, "projects" | "chats" | "groups" | "events">; imageDirs: readonly ((project: Project) => string)[]; sourceChecks?: readonly UploadSourceCheck[] },

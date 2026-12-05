@@ -20,11 +20,11 @@ import { DockerWatch } from "./watch";
 export type { ComposeReader } from "./compose";
 export type { DockerDbSource } from "./list";
 
-/** ほかの機能が読む Docker の口 */
+/** ほかの機能が読む Docker の API */
 export interface DockerApi {
   /** 「DB で開く」の材料（compose に聞いた設定とポート）。案にするのは database */
   dbCandidate(project: Project, composeKey: string, service: string): Promise<DockerDbSource>;
-  /** compose の口（ワークツリーの実行環境と後始末） */
+  /** compose の API（ワークツリーの実行環境と後始末） */
   compose: ComposeReader;
   /** 待っているソケット（ワークツリーの実行環境が空いている帯を選ぶ） */
   portProbe: Pick<PortProbe, "listeningSockets">;
@@ -32,7 +32,7 @@ export interface DockerApi {
   facts(project: Project, cwd: string): DockerGuardFacts;
 }
 
-/** Docker の中の 4 つ（読み・操作・全 Docker の読みと操作・見ている間の流れ。受け口とテストが使う） */
+/** Docker の中の 4 つ（読み・操作・全 Docker の読みと操作・見ている間の流れ。ルートとテストが使う） */
 export interface DockerParts {
   lister: DockerLister;
   operations: DockerOperations;
@@ -45,7 +45,7 @@ export interface DockerEnv {
   engine: DockerEngineStarters;
   /** docker のコマンド（テストは偽の docker。省けば本物） */
   cli?: DockerCli;
-  /** 静かなぶつかりを調べる口（テストは偽の lsof・brew。省けば本物） */
+  /** 静かなぶつかりを調べる関数（テストは偽の lsof・brew。省けば本物） */
   portProbe?: PortProbe;
 }
 

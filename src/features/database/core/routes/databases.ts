@@ -1,4 +1,4 @@
-// DB クライアントの受け口（取り決め @shared/database/contract.ts。接続の登録・試す・木・テーブル・SQL・ER 図・準備と、Docker の画面の「DB で開く」）。
+// DB クライアントのルート（取り決め @shared/database/contract.ts。接続の登録・試す・木・テーブル・SQL・ER 図・準備と、Docker の画面の「DB で開く」）。
 // この Mac からの頼みだけ受ける（access を書かない。LAN は暗号化なしの HTTP で、読むだけでも DB の中身が流れるため）。
 // 変えたら db_connections の知らせ（中身なし）を出し、画面はここから読み直す
 import { z } from "zod";

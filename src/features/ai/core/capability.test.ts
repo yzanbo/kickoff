@@ -14,7 +14,7 @@ import { PlannedProvider } from "@/features/ai/core/providers/planned";
 import type { AgentProvider } from "@/features/ai/core/providers/types";
 import { capabilitiesOf, hasCapability } from "./capability";
 
-/** メソッドがあることで決まる「できる」と、その口の名前 */
+/** メソッドがあることで決まる「できる」と、そのメソッドの名前 */
 const METHOD_OF: Partial<Record<ProviderCapability, keyof AgentProvider>> = {
   fork: "fork",
   rewind_files: "rewindFiles",

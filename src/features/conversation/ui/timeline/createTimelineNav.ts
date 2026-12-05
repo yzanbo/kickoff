@@ -1,4 +1,4 @@
-// 流れの中を移る口（TimelineNav）の実装。チャットの画面がチャットごとに 1 回だけ作り、会話の欄が描くたびに仮想スクロールを入れ直す
+// 流れの中を移る API（TimelineNav）の実装。チャットの画面がチャットごとに 1 回だけ作り、会話の欄が描くたびに仮想スクロールを入れ直す
 import { createCell } from "@/foundation/ui/store";
 import { chatLog, chatWindow, type TimelineNav, chatsApi } from "@/features/chat/ui";
 import { jumpToElement, jumpToEvent } from "./jumpToEvent";
@@ -31,10 +31,10 @@ export interface TimelineNavDeps {
   beforeReveal: () => void;
 }
 
-/** 口と、ほかの口が組むときに使う中の手順 */
+/** API と、ほかの API が組むときに使う中の手順 */
 export interface TimelineNavParts {
   nav: TimelineNav;
-  /** 描いた値を入れ直す（会話の欄が描くたびに。描き直しても口は同じ物） */
+  /** 描いた値を入れ直す（会話の欄が描くたびに。描き直しても API は同じ物） */
   setWindow: (window: TimelineNavWindow) => void;
   /** その記録を読んで流れに出し、仮想スクロールでその前後を描いて測り終えたら解決する */
   drawn: (eventId: number) => Promise<void>;

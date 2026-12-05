@@ -7,7 +7,7 @@ import { clusterGroupOf, clusterTabDrop } from "./clusterTabDrop";
 import type { TabCluster } from "./tabClusters";
 import type { PanelController } from "@/features/panel/ui";
 
-/** まとまりの枠に付けるドロップの受け口 */
+/** まとまりの枠に付けるドロップ先 */
 interface DropHandlers {
   onDragOver?: (e: DragEvent) => void;
   onDragLeave?: (e: DragEvent) => void;
@@ -31,11 +31,11 @@ export function useClusterTabDrop(panel: PanelController, dragging: string | nul
   };
 
   return {
-    /** まとまりの枠に付ける受け口（グループ別のときの、グループ・グループなしのまとまりだけ） */
+    /** まとまりの枠に付けるドロップ先（グループ別のときの、グループ・グループなしのまとまりだけ） */
     dropProps: (c: TabCluster): DropHandlers | undefined => {
       if (!enabled || clusterGroupOf(c) === undefined) return undefined;
       return {
-        // 落とせるようにする preventDefault は、タブの列（親）の受け口がする
+        // 落とせるようにする preventDefault は、タブの列（親）のドロップ先がする
         onDragOver: () => {
           if (dropOf(c) && over !== c.key) setOver(c.key);
         },
@@ -55,7 +55,7 @@ export function useClusterTabDrop(panel: PanelController, dragging: string | nul
   };
 }
 
-/** 同じ枠に付ける受け口をつなぐ（グループのチップの並べ替えと、タブを落としてグループへ移すの両方） */
+/** 同じ枠に付けるドロップ先をつなぐ（グループのチップの並べ替えと、タブを落としてグループへ移すの両方） */
 export function joinDropHandlers(...list: (DropHandlers | undefined)[]): DropHandlers {
   const all = list.filter((h): h is DropHandlers => h !== undefined);
   return {

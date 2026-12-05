@@ -14,7 +14,7 @@ import { experimentalProviders } from "@/features/ai/core/providers/index";
 const guardedRun = (provider: AgentProvider, p: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal, materials: TestGuardMaterials = {}) =>
   provider.run(withGate(p, cb.requestApproval, signal, materials), cb, signal);
 
-/** このプロバイダーの確かめの実行の指定（AI の操作ツールの口を渡す） */
+/** このプロバイダーの確かめの実行の指定（AI の操作ツールの接続先を渡す） */
 const params = (extra: Partial<ProviderTurnParams> = {}) => turnParams({ additionalDirectories: ["/uploads"], env: { GH_TOKEN: "gho_project", PORT: "20100" }, tools: [chatToolEndpoint(["list_family_chats"])], ...extra });
 
 const configOf = (s: FakeCopilotSession) => s.config as SessionConfig;

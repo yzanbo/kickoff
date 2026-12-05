@@ -32,7 +32,7 @@ export interface NotificationsApi {
 }
 
 export interface NotificationsEnv {
-  /** この Mac の通知を出す口（Mac のアプリのメインプロセスが渡す。単体のコアにはない。desktop の届け先になる） */
+  /** この Mac の通知を出す関数（Mac のアプリのメインプロセスが渡す。単体のコアにはない。desktop の届け先になる） */
   notify?: DesktopNotify;
 }
 

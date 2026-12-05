@@ -7,7 +7,7 @@ import type { OutgoingMessage } from "../composerModel";
 import { createChatSend, type HandBackFrom } from "./createChatSend";
 
 /**
- * このチャットの送る口（入力欄・定型文の「すぐ送る」・質問として送る・中断）と、案内・送信ボタンの説明。
+ * このチャットの送る関数（入力欄・定型文の「すぐ送る」・質問として送る・中断）と、案内・送信ボタンの説明。
  * holdTexts は、コアが「いま」を預かる間（圧縮前指示から圧縮のあとのやり取りが終わるまで）の案内（「いま」を選んでいる作業中だけ出す）
  */
 export function useChatSend({

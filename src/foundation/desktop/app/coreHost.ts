@@ -1,4 +1,4 @@
-// コアのプロセスを組み立てる: 起動の値（init）・コアから呼ばれるメインの口（キーチェーンの鍵と、機能の部品の口 = 埋め込みブラウザ）・コアからの知らせの行き先
+// コアのプロセスを組み立てる: 起動の値（init）・コアから呼ばれるメインの受け手（キーチェーンの鍵と、機能の部品の受け手 = 埋め込みブラウザ）・コアからの知らせの行き先
 // （通知・詰まり）・様子の配り先（画面の帯の IPC core.onState）
 import path from "node:path";
 import { app } from "electron";
@@ -17,7 +17,7 @@ import { logsDir } from "./logs";
 import { safeStorageCipher } from "./secretCipher";
 import { startupLog } from "./startupLog";
 
-/** コアから呼ばれるメインの口のうち、機能の部品が出すもの（埋め込みブラウザの操作。土台が持つのは DB のパスワード・API キーの暗号化） */
+/** コアから呼ばれるメインの受け手のうち、機能の部品が出すもの（埋め込みブラウザの操作。土台が持つのは DB のパスワード・API キーの暗号化） */
 type FeatureHostHandlers = Omit<HostHandlers, keyof Prefixed<"secret", SecretCipher>>;
 
 /** コアのプロセスの起動の引数（コンパイルキャッシュの場所。保存先の compile-cache の下の、いまの版・ビルドのフォルダ） */
@@ -46,7 +46,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
       hostStartedAt: performance.timeOrigin,
       recoveredReason,
     }),
-    // 機能の口は部品を合わせたもの（mergeParts。並べ忘れた口は、呼ばれたときに RPC が「知らない呼び出し」で断る）
+    // 機能の受け手は部品を合わせたもの（mergeParts。並べ忘れた受け手は、呼ばれたときに RPC が「知らない呼び出し」で断る）
     handlers: { ...opts.hostMethods, ...prefixedHandlers("secret", safeStorageCipher, SECRET_METHODS) } as HostHandlers,
     onState: (state) => {
       startupLog(`コアの様子: ${state}`);

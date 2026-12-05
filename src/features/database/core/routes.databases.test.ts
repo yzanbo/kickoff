@@ -264,7 +264,7 @@ test("DB の接続: つながるか試す（保存しない）。ないファイ
   assert.equal(fs.existsSync(path.join(project.repo_path, "none.db")), false);
 });
 
-test("DB: 暗号化の口があれば、作る・取り込む・変えるパスワードを暗号化して置き、写すときは暗号化したまま。キーチェーンで拒否されたら 409", async () => {
+test("DB: 暗号化の関数があれば、作る・取り込む・変えるパスワードを暗号化して置き、写すときは暗号化したまま。キーチェーンで拒否されたら 409", async () => {
   let deny = false;
   const secretCipher = {
     encrypt: async (plain: string) => Buffer.from(plain).toString("base64"),

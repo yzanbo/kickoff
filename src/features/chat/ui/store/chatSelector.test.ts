@@ -6,7 +6,7 @@ import { makeChat, makeEvent } from "@shared/chat/testing";
 import { EMPTY_DETAIL } from "./chatDetail";
 import { EMPTY_LOG, EMPTY_PROGRESS, type ChatDetailView, type ChatLogView, type ChatProgressView } from "./chatStoreTypes";
 
-/** 口の値を手で差し替えられる偽の店の口 */
+/** チャンネルの値を手で差し替えられる偽の店 */
 function fakeSource() {
   const state: { detail: ChatDetailView; log: ChatLogView; progress: ChatProgressView } = {
     detail: { state: "ready", chat: makeChat(1, { status: "running" }), approvals: [], live: EMPTY_DETAIL.live, error: null },
@@ -31,7 +31,7 @@ const countEvents = () => {
   return (src: ChatSource, chatId: number) => of(src.log(chatId).digest);
 };
 
-test("取り出し口: 入力が同じ物なら同じ結果を返し、記録が届いたら作り直す", () => {
+test("セレクター: 入力が同じ物なら同じ結果を返し、記録が届いたら作り直す", () => {
   const { store, setEvents } = fakeStore([1]);
   const selector = createSelectorKit(store)(["log"], countEvents);
   setEvents([makeEvent(1, "text", { text: "a" })]);
@@ -42,7 +42,7 @@ test("取り出し口: 入力が同じ物なら同じ結果を返し、記録が
   assert.equal(selector.read(1).count, 2);
 });
 
-test("取り出し口: チャットごとに別に覚え、店がチャットを捨てたら覚えも消える", () => {
+test("セレクター: チャットごとに別に覚え、店がチャットを捨てたら覚えも消える", () => {
   const { store, memos, setEvents } = fakeStore([1, 2]);
   let made = 0;
   const selector = createSelectorKit(store)(["log"], () => {
@@ -59,7 +59,7 @@ test("取り出し口: チャットごとに別に覚え、店がチャットを
   assert.equal(made, 3);
 });
 
-test("取り出し口: 店にないチャットも、同じ入力なら同じ物を返す", () => {
+test("セレクター: 店にないチャットも、同じ入力なら同じ物を返す", () => {
   const { store, setEvents } = fakeStore([]);
   const selector = createSelectorKit(store)(["log"], countEvents);
   setEvents([makeEvent(1, "text", { text: "a" })]);

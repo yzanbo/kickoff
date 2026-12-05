@@ -12,7 +12,7 @@ const SAVE_FAILED = "書きかけを保存できなかったので送りませ�
  * 開いたファイルのノートのチャット（見出しの吹き出し・本文の右か下の欄・欄を閉じている間のノートの下の入力欄）。
  * ノート・文字のファイル・CSV（NoteView）、画像・PDF・動画・Office・読めないファイルの枠（NoteFileView）、Excel（NoteXlsxView）で同じに置く。
  * shown = 出す（読み終えた・一覧にあるファイルで、AI に見せないノート・隠しファイルでないとき。noteSharesWithAi）。出さないときは本文の入れ物だけを描く。
- * save = 送る前に書きかけを保存する（AI はファイルを読むので。保存できなければ送らない。見るだけのファイルは省く）。handle = 欄を外から動かす口（「ノートのチャットに追加」）
+ * save = 送る前に書きかけを保存する（AI はファイルを読むので。保存できなければ送らない。見るだけのファイルは省く）。handle = 欄を外から動かす API（「ノートのチャットに追加」）
  */
 export function useNoteChat({ shown, save }: { shown: boolean; save?: () => Promise<boolean> }) {
   const { body, pane, quickRef, ...layout } = useNoteChatLayout();

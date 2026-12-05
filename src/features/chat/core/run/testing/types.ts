@@ -34,10 +34,10 @@ export type ScenarioQueueCommand =
 /** 発言の印（依頼文の頼み・子チャットから渡した依頼） */
 export type ScenarioMarks = { handoff_request?: true; handoff_from?: { chat_id: number; title: string } };
 
-/** 筋書きの 1 歩。利用者の出来事（RunEvent と同じ名前。HTTP の口を通す）・偽のプロバイダーの出来事・時計と通信・起動し直し・待つ / 確かめる */
+/** 筋書きの 1 歩。利用者の出来事（RunEvent と同じ名前。HTTP のルートを通す）・偽のプロバイダーの出来事・時計と通信・起動し直し・待つ / 確かめる */
 export type ScenarioStep =
   | { do: "start"; text: string; chat?: ChatAlias; then?: Then }
-  /** idle = 作業中なら 409 の送る口（いまの POST /messages）。now = 止めずに伝える。later = 送信待ちに入れる */
+  /** idle = 作業中なら 409 の送るルート（いまの POST /messages）。now = 止めずに伝える。later = 送信待ちに入れる */
   | { do: "send"; when: "idle" | "now" | "later"; text: string; chat?: ChatAlias; pauseAfter?: boolean; hold?: boolean; marks?: ScenarioMarks; result?: "told" | "held" | "sent" | "queued"; status?: number; then?: Then }
   | { do: "queue"; command: ScenarioQueueCommand; chat?: ChatAlias; status?: number; then?: Then }
   | { do: "queue_send"; mode: "now" | "all" | "in_order"; rows?: Row[]; chat?: ChatAlias; status?: number; then?: Then }
@@ -49,7 +49,7 @@ export type ScenarioStep =
   /** 承認・質問のカードに答える（もう待っていなければ 409） */
   | { do: "answer_approval"; kind: "permission" | "question"; allow: boolean; chat?: ChatAlias; status?: number; then?: Then }
   | { do: "settings"; patch: ScenarioSettings }
-  /** いま動いている実行（chat の最後の実行）に。tellReady = 足す口ができた / tellLate = 次からの実行は tellReady まで口を作らない */
+  /** いま動いている実行（chat の最後の実行）に。tellReady = 足す関数ができた / tellLate = 次からの実行は tellReady まで足す関数を作らない */
   | { provider: "tellReady"; chat?: ChatAlias }
   | { provider: "tellLate" }
   /** 圧縮した作業の終わりの会話記録の乗り換えを止めておく（hold）・進める（乗り換えるものはない = null） */

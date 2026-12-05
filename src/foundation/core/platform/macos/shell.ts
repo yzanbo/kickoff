@@ -1,4 +1,4 @@
-// macOS の DB ワーカーの口（ShellPlatform）: ログインシェル（$SHELL -l -c）と、ps で読むプロセスの親子
+// macOS の DB ワーカーの API（ShellPlatform）: ログインシェル（$SHELL -l -c）と、ps で読むプロセスの親子
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { ShellPlatform } from "@/foundation/core/platform/types";

@@ -1,4 +1,4 @@
-// 筋書きの偽のプロバイダー: 実行はすべて外から終わらせるまで動いたままにし、足す口・圧縮・記録・承認・終わり方を筋書きの出来事で起こす。テストからだけ使う
+// 筋書きの偽のプロバイダー: 実行はすべて外から終わらせるまで動いたままにし、足す関数・圧縮・記録・承認・終わり方を筋書きの出来事で起こす。テストからだけ使う
 import type { AgentProvider, ProviderCallbacks } from "@/features/ai/core/index";
 import type { ProviderCliStatus } from "@shared/ai/types";
 import type { Outcome } from "./types";
@@ -6,7 +6,7 @@ import type { Outcome } from "./types";
 type ProviderTurnParams = Parameters<AgentProvider["run"]>[0];
 type ProviderTurnResult = Awaited<ReturnType<AgentProvider["run"]>>;
 
-/** 1 回の実行（渡されたもの・知らせ先・止める合図と、終わらせる口） */
+/** 1 回の実行（渡されたもの・知らせ先・止める合図と、終わらせる関数） */
 export interface ScenarioRun {
   params: ProviderTurnParams;
   cb: ProviderCallbacks;
@@ -29,11 +29,11 @@ export class ScenarioProvider implements AgentProvider {
   readonly answers: string[] = [];
   /** 足せるか（入力が閉じたら false） */
   tellOk = true;
-  /** 次からの実行は、tellReady まで足す口を作らない */
+  /** 次からの実行は、tellReady まで足す関数を作らない */
   tellLate = false;
   /** 会話記録の乗り換え（圧縮した作業の終わり）を止めている間の待ち */
   private trimHold: { done: Promise<void>; release: () => void } | null = null;
-  /** 会話記録の口は乗り換えだけ（止めている間は返さない。乗り換えるものはない = null） */
+  /** 会話記録の関数は乗り換えだけ（止めている間は返さない。乗り換えるものはない = null） */
   readonly sessions = { trim: async () => (await this.trimHold?.done, null) };
   /** いま動いている実行の数と、その最大 */
   active = 0;
@@ -80,7 +80,7 @@ export class ScenarioProvider implements AgentProvider {
     }
   }
 
-  /** 足す口を作る（終わった実行・入力が閉じたときは足せない） */
+  /** 足す関数を作る（終わった実行・入力が閉じたときは足せない） */
   openTell(run: ScenarioRun) {
     run.cb.control?.({ tell: (text) => !run.done && this.tellOk && Boolean(this.told.push({ run, text })), stopTask: async () => {} });
   }

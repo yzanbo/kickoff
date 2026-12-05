@@ -5,8 +5,8 @@ import { timed } from "@/foundation/core/system/stallWatch";
 import { noteAgentProcess } from "@/features/ai/core/providers/shared/process";
 
 /**
- * CLI と標準入出力の JSON-RPC で話す口（1 行に 1 つの JSON）。Codex の app-server（"jsonrpc" の欄なし）と ACP のエージェント（JSON-RPC 2.0）で共有する。
- * 起動は差し替えられる口（StdioSpawn）にして、テストでは台本どおりに答える偽物を使う（src/features/ai/core/testing/fakeStdioServer.ts）
+ * CLI と標準入出力の JSON-RPC で話す仕組み（1 行に 1 つの JSON）。Codex の app-server（"jsonrpc" の欄なし）と ACP のエージェント（JSON-RPC 2.0）で共有する。
+ * 起動は差し替えられる関数（StdioSpawn）にして、テストでは台本どおりに答える偽物を使う（src/features/ai/core/testing/fakeStdioServer.ts）
  */
 
 /** 起動した CLI（標準入出力と終わり） */

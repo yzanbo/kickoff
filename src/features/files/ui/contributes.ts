@@ -1,4 +1,4 @@
-// files が拡張点に出すもの（app/renderer/registry.ts が入れる）: ファイルのタブの種類 2 つ（と AI に返す説明）・ファイルの右の欄と、ファイルの行き先、プロジェクトの画面のファイル・検索、⌘⇧F、会話の中のファイルのリンク・作業場所のファイルの一覧を読む口
+// files が拡張点に出すもの（app/renderer/registry.ts が入れる）: ファイルのタブの種類 2 つ（と AI に返す説明）・ファイルの右の欄と、ファイルの行き先、プロジェクトの画面のファイル・検索、⌘⇧F、会話の中のファイルのリンク・作業場所のファイルの一覧を読む関数
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { fileTarget } from "./openTargets";

@@ -1,4 +1,4 @@
-// 知らせの流れ（SSE）の受け口の芯: 切れるまで待ち、そのあいだ 25 秒ごとに ping を送る（途中の仕掛けに切られないように）
+// 知らせの流れ（SSE）のルートの芯: 切れるまで待ち、そのあいだ 25 秒ごとに ping を送る（途中の仕掛けに切られないように）
 import type { Clock } from "@/foundation/core/clock";
 import type { SseHandler } from "./implement";
 

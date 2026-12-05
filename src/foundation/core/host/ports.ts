@@ -1,15 +1,15 @@
-// メインとコアのやり取りの口の形をそろえる（Electron の parentPort・MessagePortMain・Node の MessagePort の違いを吸う）。
-// RPC（rpc.ts）とコアのプロセスの入口（run.ts）はこの形だけを使う。メインの側の口（utilityProcess の子）は main/app/coreProcess.ts で同じ形に包む
+// メインとコアのやり取りの MessagePort の形をそろえる（Electron の parentPort・MessagePortMain・Node の MessagePort の違いを吸う）。
+// RPC（rpc.ts）とコアのプロセスの入口（run.ts）はこの形だけを使う。メインの側の MessagePort（utilityProcess の子）は main/app/coreProcess.ts で同じ形に包む
 import type { MessagePort as NodeMessagePort } from "node:worker_threads";
 import { systemClock } from "@/foundation/core/clock";
 
-/** やり取りの口。onMessage・onClose は受けるのをやめる関数を返す */
+/** やり取りの MessagePort。onMessage・onClose は受けるのをやめる関数を返す */
 export interface RpcPort {
-  /** 送る（transfer: 添えて渡す口。DB ワーカーの MessagePort） */
+  /** 送る（transfer: 添えて渡す MessagePort。DB ワーカーの分） */
   post(message: unknown, transfer?: unknown[]): void;
-  /** 届いたもの（ports: 添えて届いた口） */
+  /** 届いたもの（ports: 添えて届いた MessagePort） */
   onMessage(fn: (message: unknown, ports: unknown[]) => void): () => void;
-  /** 相手が終わった・口が閉じた（1 回だけ呼ぶ） */
+  /** 相手が終わった・MessagePort が閉じた（1 回だけ呼ぶ） */
   onClose(fn: () => void): () => void;
 }
 
@@ -28,8 +28,8 @@ function listeners<A extends unknown[]>() {
 }
 
 /**
- * Node の MessagePort（テストの MessageChannel）を包む。Node は添えて渡した口を中身から参照しないと届けないので、
- * 中身と口を 1 つの包みにして送る（両端ともこの包みで使う）
+ * Node の MessagePort（テストの MessageChannel）を包む。Node は添えて渡した MessagePort を中身から参照しないと届けないので、
+ * 中身と MessagePort を 1 つの包みにして送る（両端ともこの包みで使う）
  */
 export function nodeRpcPort(port: NodeMessagePort): RpcPort {
   const messages = listeners<[unknown, unknown[]]>();

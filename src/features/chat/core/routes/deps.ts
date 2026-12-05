@@ -1,4 +1,4 @@
-// チャットのルートが受ける値（createChat が組む。チャットより上の機能の口は、使う形だけを書く）
+// チャットのルートが受ける値（createChat が組む。チャットより上の機能の API は、使う形だけを書く）
 import type { Bus } from "@/foundation/core/bus";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { AiApi } from "@/features/ai/core/index";
@@ -23,7 +23,7 @@ export interface ChatRouteDeps {
   approvals: ApprovalCenter;
   /** AI を替えたあとの引き継ぎ（チャットが覚えている離れた AI のセッション） */
   providerHandoff: ProviderHandoffPort;
-  /** 添付の口（回答に添付のパスを書き添える） */
+  /** 添付の API（回答に添付のパスを書き添える） */
   attachments: ChatAttachments;
   /** 送る指示を受けた（本文の user_view と、この Mac の画面から送ったか。上の機能が onUserSend で聞く） */
   userSent(caller: Caller, chatId: number, userView: unknown): void;

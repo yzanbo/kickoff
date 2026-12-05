@@ -21,7 +21,7 @@ test("圧縮前指示を送ったかは記録から導く: 圧縮前指示のあ
   assert.deepEqual([marks.lastResultId, marks.lastResult?.usageLimitResetsAt], [5, "2026-11-21T10:00:00.000Z"]);
 });
 
-test("状態を作るときは、記録の口のいちばん新しい ID から作る（全記録を読まない）", () => {
+test("状態を作るときは、記録を読む API（MarksReader）のいちばん新しい ID から作る（全記録を読まない）", () => {
   const asked: string[] = [];
   const reader: MarksReader = {
     latestId: (_chatId, q) => (asked.push(`${q.type}${q.preCompact ? "+pre" : ""}`), { user: 9, compact: 4, context_cleared: null, result: 8 }[q.type] ?? null) as number | null,

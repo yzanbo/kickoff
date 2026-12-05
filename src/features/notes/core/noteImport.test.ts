@@ -13,7 +13,7 @@ const failingRename = (code: string) => async () => {
   throw Object.assign(new Error(code), { code });
 };
 
-/** ノートのフォルダ（root）と外のフォルダ、偽のノートの口で作った入れる口 */
+/** ノートのフォルダ（root）と外のフォルダ、偽のノートの API で作った入れる関数 */
 function importWith(rename: (from: string, to: string) => Promise<void>) {
   const root = tempDir();
   const outside = tempDir();

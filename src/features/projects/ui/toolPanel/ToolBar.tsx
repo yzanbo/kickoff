@@ -98,7 +98,7 @@ function WindowMenuItem({ way, onSelect }: { way: Windowable; onSelect: () => vo
   );
 }
 
-/** 数のない画面の口（数を読む hook を、口のオブジェクトから毎回同じに呼ぶため。hook を値で選んで呼ぶと React Compiler が外す） */
+/** 数のない画面の既定（数を読む hook を、このオブジェクトから毎回同じに呼ぶため。hook を値で選んで呼ぶと React Compiler が外す） */
 const NO_BADGE: { useBadge(props: ProjectViewBadgeProps): ProjectViewBadge | undefined } = { useBadge: () => undefined };
 
 /** ツールバーのアイコン（数は画面の表の useBadge。ツールパネルが見ている作業場所のもの。def が変わるときは key を変えて作り直す） */

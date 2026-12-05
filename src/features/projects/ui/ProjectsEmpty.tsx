@@ -46,7 +46,7 @@ const STEPS = [
  * プロジェクトがまだないときの案内（全プロジェクトの画面・見つからないプロジェクトの画面・新しいチャットを始めようとしたときの案内のダイアログで共通）。
  * Kickoff で何をするか・始め方の 3 段・作る / 取り込むのボタン。archived: しまったプロジェクトの数（あれば「まだない」とは言わず、その旨を添える）。
  * forNewChat: 新しいチャットを始めようとしたとき（すべてのチャットはプロジェクトの中で行うことを先に伝え、作るとそこで新しいチャットが開くと添える）。
- * onPick: 作る・取り込むを押したとき（ダイアログを閉じる）。ゴミ箱に入れたプロジェクトがあれば、その数と設定の「ゴミ箱と整理」（戻す口）を開くボタンを添える
+ * onPick: 作る・取り込むを押したとき（ダイアログを閉じる）。ゴミ箱に入れたプロジェクトがあれば、その数と設定の「ゴミ箱と整理」（戻す所）を開くボタンを添える
  */
 export function NoProjectsWelcome({ archived = 0, forNewChat = false, onPick }: { archived?: number; forNewChat?: boolean; onPick?: () => void }) {
   const trashed = useTrashedProjects().data?.length ?? 0;

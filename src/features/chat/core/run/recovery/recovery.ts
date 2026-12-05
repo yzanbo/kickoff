@@ -80,7 +80,7 @@ export class ChatRecovery {
       this.asking.delete(chatId);
       controller?.abort();
     } else if (effect.do === "resume_recovery") {
-      // 送るのは出来事を回し終えてから（送る口は dispatch を呼ぶので、回している間に呼ぶと入れ子になる）
+      // 送るのは出来事を回し終えてから（送る関数は dispatch を呼ぶので、回している間に呼ぶと入れ子になる）
       void Promise.resolve().then(() => this.resume(chatId, effect.reason, effect.agents));
     } else void this.lookup(chatId);
   }

@@ -1,4 +1,4 @@
-// チャットの入力欄の後ろに文（と添付）を足す口（右の欄・別ウィンドウの「チャットに追加」・右クリックの「メインのチャット」・ノートの添付・「AI に渡す」・子チャットの答えで共通）
+// チャットの入力欄の後ろに文（と添付）を足す関数（右の欄・別ウィンドウの「チャットに追加」・右クリックの「メインのチャット」・ノートの添付・「AI に渡す」・子チャットの答えで共通）
 import type { Attachment } from "@shared/chat/types";
 import { onServerEvent } from "@/foundation/ui/api/events";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";

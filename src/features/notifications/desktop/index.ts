@@ -6,7 +6,7 @@ import { createPinstageBadgeFile } from "./pinstageBadgeFile";
 import { createPinstageBadgePublisher } from "./pinstageBadges";
 import { pinstageBadgeItems } from "./pinstageBadgesModel";
 
-/** 製品版のメインのウィンドウだけを集計元にする。開発版ではファイルの口も作らない。 */
+/** 製品版のメインのウィンドウだけを集計元にする。開発版ではファイルへの書き出しも作らない。 */
 export function createPinstageBadges({ platform, packaged, appData, mainContents, log }: {
   platform: NodeJS.Platform;
   packaged: boolean;

@@ -23,7 +23,7 @@ export interface FetchImageOptions {
   blocked?: (address: string) => boolean;
 }
 
-/** 外の画像を取る口（テストで差し替える） */
+/** 外の画像を取る関数（テストで差し替える） */
 export type ImageFetcher = (url: string) => Promise<FetchedImage>;
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);

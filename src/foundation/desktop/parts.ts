@@ -58,7 +58,7 @@ export function mergeParts(parts: readonly DesktopPart[]): MergedParts {
   return {
     ipc: mergeTables(parts, (p) => p.ipc, "IPC のまとまり") as IpcHandlers,
     argSchemas: mergeTables(parts, (p) => p.argSchemas, "IPC の引数の形") as IpcArgSchemas,
-    hostMethods: mergeTables(parts, (p) => p.hostMethods, "コアから呼ばれる口") as Partial<HostHandlers>,
+    hostMethods: mergeTables(parts, (p) => p.hostMethods, "コアから呼ばれる受け手") as Partial<HostHandlers>,
     menu: parts.flatMap((p) => p.menu ?? []),
     appMenu: parts.flatMap((p) => p.appMenu ?? []),
   };

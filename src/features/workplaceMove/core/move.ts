@@ -14,7 +14,7 @@ import type { AgentProvider } from "@/features/ai/core/index";
 export interface WorkplaceMoveDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects">;
   providers: Record<ProviderId, AgentProvider>;
-  /** 写したあとの古い会話記録をゴミ箱へ入れる口（ほかのチャット・ほかの Kickoff が使っていれば入れない） */
+  /** 写したあとの古い会話記録をゴミ箱へ入れる関数（ほかのチャット・ほかの Kickoff が使っていれば入れない） */
   sessionTrash?: SessionTrash;
 }
 
@@ -130,7 +130,7 @@ export function workplaceMoveContext(pending: ChatEventDataOf<"workplace_moved">
 }
 
 /**
- * チャットの作業場所を移す口（作業場所が変わる道はすべてここを通す）。利用者・AI が移すときは作業中なら 409。
+ * チャットの作業場所を移す関数（作業場所が変わる道はすべてここを通す）。利用者・AI が移すときは作業中なら 409。
  * 移している間（会話を写す間）も作業中として数え（chat の withIdleChat。送る準備 move_workplace）、その間の「いま」は預かって、
  * 利用者が移したなら済んでから送る。止まったあとの再開を待っていたら、待つのをやめる（再開の指示を移した先で送らない。止めた送信待ちは止めたまま）
  */

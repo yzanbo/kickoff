@@ -16,7 +16,7 @@ export function SubagentPopoutPage({ route }: { route: Extract<PopoutRoute, { ki
 
 /**
  * 別ウィンドウのサブエージェントの画面: チャットの中身をチャットの店から読み、右の欄と同じ SubagentScreen を描く
- * （メインエージェントの書いている途中の返答は出さないので、途中の文の口は読まない = 返答中に描き直さない）
+ * （メインエージェントの書いている途中の返答は出さないので、途中の文のチャンネルは読まない = 返答中に描き直さない）
  */
 function PopoutSubagent({ chatId, agentKey }: { chatId: number; agentKey: string }) {
   const { chat, project, error, ready } = useOpenChat(chatId, true);
@@ -26,13 +26,13 @@ function PopoutSubagent({ chatId, agentKey }: { chatId: number; agentKey: string
 }
 
 /**
- * サブエージェントの画面だけを描く。メインの会話・右の欄が要る操作はこのウィンドウにないので、口はメインのウィンドウに頼むもの（windowSubagentNav）に差し替える。
+ * サブエージェントの画面だけを描く。メインの会話・右の欄が要る操作はこのウィンドウにないので、API はメインのウィンドウに頼むもの（windowSubagentNav）に差し替える。
  * 伝えた指示（自分の発言）の書き直し・送り直しは、チャットの画面と同じ選択と送り方で送る
  */
 function PopoutSubagentView({ agentKey, chat, project }: { agentKey: string; chat: Chat; project?: Project }) {
   const scroll = useTimelineScrollHandle(true);
   const root = useRef<HTMLDivElement>(null);
-  // 口はチャットごとに 1 回だけ作る
+  // API はチャットごとに 1 回だけ作る
   const [nav] = useState(() => ({ ...windowSubagentNav(chat.id), rewind: createRewindActions(chat.id, () => scroll.follow()) }));
   const { options, send } = useChatSending(chat, scroll);
   useInsertionEffect(() => {

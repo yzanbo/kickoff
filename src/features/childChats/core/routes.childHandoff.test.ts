@@ -289,7 +289,7 @@ test("書けたら渡す: 頼んだ依頼文の作業が終わったら、今す
   assert.equal((await chatOf(ctx, child.id)).unread, false);
   assert.deepEqual(due, []);
 
-  // 入力欄に入れる: コアは渡さず、画面に頼む（受けた画面が、渡す口を呼んで入力欄に入れる）
+  // 入力欄に入れる: コアは渡さず、画面に頼む（受けた画面が、渡す関数を呼んで入力欄に入れる）
   const end = await ask("composer");
   await until(() => due.length === 1);
   assert.deepEqual(due, [{ chat_id: child.id, turn_event_id: end.id }]);

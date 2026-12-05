@@ -104,13 +104,13 @@ export function testFakes(dataDir: string) {
     terminalFake: fakeTerminals(),
     // チャット欄の外の画像: 外へは取りに行かず、imageFake.images の URL → 画像を返す（なければ 400 の文。取った URL は imageFake.fetched）
     imageFake: { images: {} as Record<string, FetchedImage>, fetched: [] as string[] },
-    // DB クライアント: Kickoff 自身の保存先と、製品版・開発版の保存先の親（OS の口の appDataRoot の代わり）
+    // DB クライアント: Kickoff 自身の保存先と、製品版・開発版の保存先の親（OS の APIの appDataRoot の代わり）
     dbFake: { dataDir, appDataRoot: tempDir() },
   };
 }
 export type TestFakes = ReturnType<typeof testFakes>;
 
-/** OS の口（ポートとプロセスは portsFake を読む。アプリの本体は /dev/Electron.app/） */
+/** OS の API（ポートとプロセスは portsFake を読む。アプリの本体は /dev/Electron.app/） */
 export function testPlatform({ portsFake, dbFake }: TestFakes): HostPlatform {
   return {
     appDataRoot: dbFake.appDataRoot,
@@ -168,7 +168,7 @@ export function testEnv(f: TestFakes, { secretCipher = null, claudeSdk, provider
         cursor: async () => Promise.reject(new Error("つながりません")),
       },
     },
-    // 足す口のない偽のプロバイダーで「いま」を送るテストを待たせない・書き直している印は短い持ち時間にする（知らせが途絶えたら外れて送るのを確かめる）
+    // 足す関数のない偽のプロバイダーで「いま」を送るテストを待たせない・書き直している印は短い持ち時間にする（知らせが途絶えたら外れて送るのを確かめる）
     chat: {
       reconnect: { check: async () => (f.network.checks.online++, f.network.online), intervalMs: 5 },
       usageLimit: { checkMs: 5, now: () => (f.network.checks.clock++, Date.now()) },

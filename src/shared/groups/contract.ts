@@ -1,4 +1,4 @@
-// グループの取り決め（プロジェクトごとの一覧・作る・並べ替える・名前を変える・消す）。受け口は src/features/groups/core/routes.ts
+// グループの取り決め（プロジェクトごとの一覧・作る・並べ替える・名前を変える・消す）。ルートは src/features/groups/core/routes.ts
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { ChatGroup } from "./types";
 

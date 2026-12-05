@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { editorCursorOf, noteSelectionOf, registerEditorCursor, registerNoteSelection } from "./viewDetails";
 
-test("エディタのカーソル: 開いている間だけ読め、同じファイルは最後に置いた口、外したら null", () => {
+test("エディタのカーソル: 開いている間だけ読め、同じファイルは最後に置いた関数、外したら null", () => {
   assert.equal(editorCursorOf(1, "a.ts"), null);
   const offFirst = registerEditorCursor(1, "a.ts", () => ({ line: 3, selection: null }));
   const offSecond = registerEditorCursor(1, "a.ts", () => ({ line: 9, selection: null }));

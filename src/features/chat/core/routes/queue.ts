@@ -1,4 +1,4 @@
-// 送信待ちの受け口（取り決めは @shared/chat/contract.ts の chatQueueContract）
+// 送信待ちのルート（取り決めは @shared/chat/contract.ts の chatQueueContract）
 import { chatQueueContract } from "@shared/chat/contract";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";

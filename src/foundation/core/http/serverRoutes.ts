@@ -1,4 +1,4 @@
-// 土台の口（@shared/foundation/serverContract.ts）の受け口: 接続の状態（/api/status）と知らせの流れ（/api/events）
+// 土台の取り決め（@shared/foundation/serverContract.ts）のルート: 接続の状態（/api/status）と知らせの流れ（/api/events）
 import { API_VERSION, MIN_CLIENT_API_VERSION } from "@shared/foundation/api/version";
 import { serverContract } from "@shared/foundation/serverContract";
 import type { ServeHooks } from "@/foundation/core/feature";

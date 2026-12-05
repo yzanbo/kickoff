@@ -26,7 +26,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
 
 /**
  * サブエージェントからの依頼なら、カードの上に「サブエージェント「調査」からの依頼」と添え、「開く」でそのサブエージェントを開く
- * （設定の開き方。どのサブエージェントが待っているかはサブエージェントの取り出し口の askers。メインエージェントの依頼・チャットの画面の外では出さない）
+ * （設定の開き方。どのサブエージェントが待っているかはサブエージェントのセレクターの askers。メインエージェントの依頼・チャットの画面の外では出さない）
  */
 function ApprovalFrom({ approval }: { approval: Approval }) {
   const view = useSubagentsView();

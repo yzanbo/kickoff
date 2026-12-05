@@ -121,7 +121,7 @@ async function elicitation(deps: ApprovalDeps, p: ElicitationParams): Promise<un
   return isAllowed(decision) ? { action: "accept", content: {}, _meta: null } : { action: "decline", content: null, _meta: null };
 }
 
-/** サーバーからの頼みに答える口（rpc.ts の ServerRequestHandler。知らない頼みは断る） */
+/** サーバーからの頼みに答える関数（rpc.ts の ServerRequestHandler。知らない頼みは断る） */
 export function createApprovalHandler(deps: ApprovalDeps): (method: string, params: unknown) => Promise<unknown> {
   return async (method, params) => {
     switch (method) {

@@ -1,4 +1,4 @@
-// 本物の起動の外の世界の口（CoreOptions から作る。テストの偽物は testing/testEnv.ts）
+// 本物の起動の外の世界の API（CoreOptions から作る。テストの偽物は testing/testEnv.ts）
 import os from "node:os";
 import path from "node:path";
 import { createProviders } from "@/features/ai/core/providers/index";

@@ -23,7 +23,7 @@ interface BEvents {
   done: { ok: boolean };
 }
 
-/** Node の MessageChannel の両端を口に包む（テストのあとに閉じる） */
+/** Node の MessageChannel の両端を RpcPort に包む（テストのあとに閉じる） */
 function channel() {
   const { port1, port2 } = new MessageChannel();
   afterTest(() => {
@@ -109,7 +109,7 @@ test("RPC: メインがコアに作業中のチャットを聞く runningChats �
   assert.equal(clock.pending, 0);
 });
 
-test("RPC: 口が閉じたら、待っている呼び出しを失敗にし、以後の呼び出しもすぐ失敗にする", async () => {
+test("RPC: MessagePort が閉じたら、待っている呼び出しを失敗にし、以後の呼び出しもすぐ失敗にする", async () => {
   const { a, b, port2 } = channel();
   const sideA = createRpc<A, B, AEvents, BEvents>(a, { handlers: { add: async (x, y) => x + y, fail: async () => {} } });
   createRpc<B, A, BEvents, AEvents>(b, { handlers: { hello: async (n) => n, slow: () => new Promise<void>(() => {}) } });
@@ -121,7 +121,7 @@ test("RPC: 口が閉じたら、待っている呼び出しを失敗にし、以
   sideA.emit("tick", 1);
 });
 
-test("RPC: 口を添えた知らせ（DB ワーカーの port）は RPC の外の形として持ち主に届く", async () => {
+test("RPC: MessagePort を添えた知らせ（DB ワーカーの port）は RPC の外の形として持ち主に届く", async () => {
   const { a, b } = channel();
   const extra = new MessageChannel();
   afterTest(() => {

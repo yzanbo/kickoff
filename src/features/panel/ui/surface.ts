@@ -1,4 +1,4 @@
-// 欄の口: 欄ごとの決まり（入れる種類・Esc・ボタン・バッジ・空になったとき）を 1 つの項目にまとめ、拡張点 panelSurfaces で受ける。
+// 欄の API: 欄ごとの決まり（入れる種類・Esc・ボタン・バッジ・空になったとき）を 1 つの項目にまとめ、拡張点 panelSurfaces で受ける。
 // 状態は panelKey(欄, 範囲) の住所ごとに店が覚える
 import "./surface.css";
 import type { LucideIcon } from "lucide-react";
@@ -184,7 +184,7 @@ export interface StripProps {
   dragging: string | null;
   /** タブ 1 つ（index は見た目の並びの位置・count は見た目の並びのタブの数。ドラッグで落とす位置の印もこの並びで付ける） */
   renderTab(key: string, index: number, count: number, look?: TabLook): ReactNode;
-  /** 並べたタブを、タブの列の外枠（道具・新しいタブ・分けるボタン・ドラッグの受け口）に入れて返す */
+  /** 並べたタブを、タブの列の外枠（道具・新しいタブ・分けるボタン・ドロップ先）に入れて返す */
   bar(content: ReactNode, order?: StripOrder): ReactNode;
 }
 

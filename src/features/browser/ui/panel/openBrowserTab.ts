@@ -1,4 +1,4 @@
-// 埋め込みブラウザのタブを開く口（ブラウザはツールパネル（欄の名前は side）だけに置く）。
+// 埋め込みブラウザのタブを開く関数（ブラウザはツールパネル（欄の名前は side）だけに置く）。
 // ツールパネルを別ウィンドウへ移しているときは、そのウィンドウに頼む（このウィンドウには欄の状態がないため）
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { writeSetting } from "@/foundation/ui/storage";

@@ -1,5 +1,5 @@
 // メニューバーの項目の部品（メイン）: コアから届いた材料（notifications.menubar）で補助コマンドへの指示を作って送り、メニューで選ばれたことを行う。
-// 何を出すかは menubarCommand.ts、描くのは補助コマンド（native/kickoff-menubar）、起動と話す口は foundation/desktop/app/statusTray.ts
+// 何を出すかは menubarCommand.ts、描くのは補助コマンド（native/kickoff-menubar）、起動と話す関数は foundation/desktop/app/statusTray.ts
 import { app } from "electron";
 import type { MenubarSnapshot } from "@shared/notifications/menubar";
 import type { MenubarOpenTarget } from "@shared/notifications/ipc";

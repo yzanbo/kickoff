@@ -1,4 +1,4 @@
-// 拒否ログの読み取り専用の口。任意のコマンド・predicate・PID を AI から受け取らない
+// 拒否ログの読み取り専用の API。任意のコマンド・predicate・PID を AI から受け取らない
 export interface DiagnosticProcess {
   pid: number;
   ppid: number;
@@ -20,6 +20,6 @@ export interface SandboxDiagnosticsPlatform {
   /** 保存されない拒否も、診断中だけ読む。close はプロセスの終了まで待つ */
   watch?(signal: AbortSignal, entry: (entry: SandboxDenial) => void, failed: (reason: SandboxLogFailure) => void): Promise<() => Promise<void>>;
   processes(signal: AbortSignal): Promise<DiagnosticProcess[]>;
-  /** 生の OS ログや失敗時の標準エラーは、この口の外に出さない */
+  /** 生の OS ログや失敗時の標準エラーは、この API の外に出さない */
   denials(start: number, end: number, signal: AbortSignal): Promise<SandboxDenial[]>;
 }

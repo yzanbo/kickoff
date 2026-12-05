@@ -19,7 +19,7 @@ test("filesGit: git を登録しない組み立てでは Git の飾りなし（G
   assert.deepEqual(NO_GIT.changeSelection(NO_GIT.useStatus(target, false), { path: "a.ts", staged: true }), { path: "a.ts", staged: true });
 });
 
-test("filesGit: 登録した口を使う（1 つだけ）", () => {
+test("filesGit: 登録した実装を使う（1 つだけ）", () => {
   const git = { ...NO_GIT, hasChange: async () => true };
   useTestContributions([filesGit.item(git)]);
   assert.equal(filesGitImpl(), git);

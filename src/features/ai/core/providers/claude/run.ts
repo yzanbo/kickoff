@@ -19,7 +19,7 @@ import { createTurnTracker } from "./turnTracker";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { noteSyncSince, syncStart } from "@/foundation/core/system/stallWatch";
 
-/** 実行に要るもの（SDK の query の口・Claude Code の実行ファイル） */
+/** 実行に要るもの（SDK の query 関数・Claude Code の実行ファイル） */
 export interface ClaudeRunDeps {
   query: ClaudeSdk["query"];
   executable: string | undefined;
@@ -40,7 +40,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
   if (signal.aborted) onAbort();
 
   const canUseTool = createCanUseTool(cb);
-  // AI の操作ツール（埋め込みブラウザ・DB・チャット）は、コアの MCP サーバーの口を HTTP でつなぐ（中身と承認はコアが持つ）
+  // AI の操作ツール（埋め込みブラウザ・DB・チャット）は、コアの MCP サーバーの接続先に HTTP でつなぐ（中身と承認はコアが持つ）
   const tools = params.tools ?? [];
   const mcpServers = mcpServersOf(tools);
   const tracker = createTurnTracker(params.resumeSessionId);
@@ -82,7 +82,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         allowedTools: [...toAllowedTools(params.gate.allowedCommands), ...toolAllowList(tools)],
         // Kickoff のチャットでは使わせないツール（PushNotification・EnterWorktree / ExitWorktree。理由は KICKOFF_DISALLOWED_TOOLS）
         disallowedTools: KICKOFF_DISALLOWED_TOOLS,
-        // AI の操作ツールの口は、鍵の見出しを Claude Code の起動の引数に載せないよう標準入力の initialize で渡す
+        // AI の操作ツールの接続先は、鍵の見出しを Claude Code の起動の引数に載せないよう標準入力の initialize で渡す
         // （同梱の Claude Code は SDK と同じ版なので読める。決めずにおくと SDK が廃止予定の警告を出す）
         ...(Object.keys(mcpServers).length > 0 ? { mcpServers, ...MCP_SERVERS_DELIVERY } : {}),
         canUseTool,

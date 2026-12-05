@@ -10,7 +10,7 @@ export interface TreeLoad<T> {
   reload(): void;
 }
 
-/** 段を読む口（key が同じなら同じ読み込みを使う。キーには読み方を変える値をすべて入れる） */
+/** 段を読む関数（key が同じなら同じ読み込みを使う。キーには読み方を変える値をすべて入れる） */
 export type TreeGet = <T>(key: string, load: () => Promise<T>) => TreeLoad<T>;
 
 interface Entry {
@@ -21,7 +21,7 @@ interface Entry {
   seq: number;
 }
 
-/** build に段を読む口を渡して木を組む。build の中で get した段のうち、まだ読んでいないものを描いたあとに読み始める */
+/** build に段を読む関数を渡して木を組む。build の中で get した段のうち、まだ読んでいないものを描いたあとに読み始める */
 export function useTreeLoads<R>(build: (get: TreeGet) => R): R {
   const [entries, setEntries] = useState<ReadonlyMap<string, Entry>>(() => new Map());
   const seq = useRef(0);

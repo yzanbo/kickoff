@@ -79,7 +79,7 @@ test("untitledPath: 同じフォルダの同じ名前（拡張子まで）と重
   assert.equal(untitledPath(entries, "", "名称未設定フォルダ"), "名称未設定フォルダ");
 });
 
-test("noteFileUrl: 口と置き場を選び、パスを段ごとに URL の形にする", () => {
+test("noteFileUrl: ルートと置き場を選び、パスを段ごとに URL の形にする", () => {
   assert.equal(noteFileUrl("http://x", 3, "notes", "raw", "資料/a #1.png"), "http://x/api/projects/3/note/raw/%E8%B3%87%E6%96%99/a%20%231.png");
   assert.equal(noteFileUrl("http://x", 3, "ai_hidden", "raw", "b?.pdf"), "http://x/api/projects/3/note/ai-hidden/raw/b%3F.pdf");
   assert.equal(noteFileUrl("http://x", 3, "notes", "file", "図/"), "http://x/api/projects/3/note/file/%E5%9B%B3/");

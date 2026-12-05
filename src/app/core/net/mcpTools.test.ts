@@ -1,4 +1,4 @@
-// AI に見せるツールの記録: 実行に渡す MCP の口ごとの名前・使い方・聞かずに使わせる一覧と、ツールの名前・説明・入力の形・注釈。
+// AI に見せるツールの記録: 実行に渡す MCP サーバーごとの名前・使い方・聞かずに使わせる一覧と、ツールの名前・説明・入力の形・注釈。
 // ツールを足す・変えるときは、記録（__snapshots__/mcp-tools.<場合>.json）の更新をコミットに含める
 import { test } from "vitest";
 import type { BrowserControl } from "@shared/browser/control";
@@ -34,7 +34,7 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { setupCore, until } from "@/app/core/testing/testCore";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
 
-/** 1 つの MCP の口で AI に見せるもの */
+/** 1 つの MCP サーバーで AI に見せるもの */
 interface ListedServer {
   server: string;
   autoAllow: string[];
@@ -45,7 +45,7 @@ interface ListedServer {
 type Core = ReturnType<typeof setupCore<ScriptedProvider>>;
 type RunnerOptions = Parameters<typeof setupCore>[1];
 
-/** 一覧を取るだけで中身は呼ばない口（呼ばれたら落とす） */
+/** 一覧を取るだけで中身は呼ばない偽物（呼ばれたら落とす） */
 function unused<T extends object>(name: string): T {
   return new Proxy({} as T, {
     get: (_target, key) => () => {
@@ -57,7 +57,7 @@ function unused<T extends object>(name: string): T {
 /** 内蔵ターミナル（タブなし） */
 const terminals: TerminalControl = { list: () => [], tail: async () => null };
 
-/** 実行に渡された口ごとにつなぎ、AI に見せるものを読む */
+/** 実行に渡された MCP サーバーごとにつなぎ、AI に見せるものを読む */
 async function describeTools(host: McpToolHost, endpoints: NonNullable<ProviderTurnParams["tools"]>): Promise<ListedServer[]> {
   const servers: ListedServer[] = [];
   for (const endpoint of endpoints) {

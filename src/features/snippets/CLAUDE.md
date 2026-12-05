@@ -18,6 +18,6 @@
 - 帯を出すかは `snippets:bar-hidden` 1 つ（どこで切り替えても同じ値）。ダイアログは背景を押しても閉じない（書きかけを消さない）。
 
 ## 落とし穴
-- 「すぐ送る」は入力欄の文を残し、定型文だけを composer の送る口で送る（作業中なら送信待ち）。
+- 「すぐ送る」は入力欄の文を残し、定型文だけを composer の送る関数で送る（作業中なら送信待ち）。
 - 作る・直すは表 2 つを書くので、知らせは範囲を書いたあとに 1 回だけ出す（`core/db/snippets.ts` の `writeQuietly`）。
 - テスト: `core/routes.test.ts`・`core/tools.test.ts`・`ui/store.test.ts`・`ui/snippetScopes.test.ts`・`ui/snippetDraft.test.ts`・`@shared/snippets/snippets.test.ts`。

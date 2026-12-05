@@ -1,4 +1,4 @@
-// グループの受け口（取り決めは @shared/groups/contract.ts）
+// グループのルート（取り決めは @shared/groups/contract.ts）
 import { z } from "zod";
 import { groupContract } from "@shared/groups/contract";
 import type { Project } from "@shared/projects/types";

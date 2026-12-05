@@ -12,7 +12,7 @@ import { EMPTY_LOG, EMPTY_PROGRESS, EMPTY_VIEW, HEAD_FILL_IDLE_MS, OPEN_HOLD_MAX
  * チャットの店。開いているチャットの中身（チャット・記録・回答待ち・作業中の様子・書いている途中の返答・サブエージェントの途中経過）を、部品の外にチャットごとに 1 つ持つ。同じチャットを何か所（パネルのタブ・右の欄・ノートの欄）で
  * 開いても、読み込みと SSE の当て方はここで 1 回。React には依存しない（hook は useChatStore.ts）。
  *
- * 口は用途ごとに分け、部品は要る口だけを購読する:
+ * チャンネルは用途ごとに分け、部品は要るチャンネルだけを購読する:
  * - detail: 読み込みの印・チャット（知っているチャット knownChats.ts から引く）・回答待ち（回答待ちの店 approvals.ts から引く）・作業中の様子・読み込みの失敗（変わることが少ない）
  * - log: 記録（流れに出す記録・末尾・記録全体から作るものに渡す digest など。chatLog.ts）と、書いている途中の返答の世代 streamGen
  * - streaming: 書いている途中の返答（React の state に入れない。少しずつ出す部品が rAF の中で streamText で読む。chatStream.ts）
@@ -119,7 +119,7 @@ export function createChatStore(deps: ChatStoreDeps) {
 
   // ---- 読み込み ----
 
-  /** 当てたあとの中身と前の中身を比べ、変わった口を差し替えの予約に入れる */
+  /** 当てたあとの中身と前の中身を比べ、変わったチャンネルを差し替えの予約に入れる */
   const changed = (e: Entry, prev: ChatDetailState) => {
     if (prev.live !== e.detail.live) mark(e, "detail");
     if (prev.events !== e.detail.events || prev.range !== e.detail.range) mark(e, "log");
@@ -275,10 +275,10 @@ export function createChatStore(deps: ChatStoreDeps) {
     /** 書いている途中の返答が最後に届いた時刻（ISO。届いていなければ null） */
     streamLastAt: (chatId: number): string | null => entries.get(chatId)?.stream.lastAt ?? null,
 
-    /** 取り出し口の覚え（店にないチャットは null） */
+    /** セレクターの覚え（店にないチャットは null） */
     memos: (chatId: number): Map<object, unknown> | null => entries.get(chatId)?.memos ?? null,
 
-    /** 口の変化を購読する（チャットの中身を捨てても、購読はそのまま） */
+    /** チャンネルの変化を購読する（チャットの中身を捨てても、購読はそのまま） */
     subscribe(chatId: number, channel: Channel, listener: () => void): () => void {
       let sets = listeners.get(chatId);
       if (!sets) {

@@ -42,7 +42,7 @@ export interface AgentProvider {
    * keep は写す区切り（圧縮の印から次の印まで）の数: 同じ会話を続けるもの（分岐・巻き戻し）は既定の 3、子チャットは 1
    */
   fork?(sessionId: string, messageId: string, cwd: string, opts?: { keep?: number }): Promise<string>;
-  /** 会話記録のファイル（Claude Code だけ。持たない口は未実装） */
+  /** 会話記録のファイル（Claude Code だけ。持たないプロバイダーは未実装） */
   readonly sessions?: SessionStore;
   /**
    * サブエージェントの会話（依頼・発言・ツールと結果）を、記録から読む（「サブエージェントに子チャットで聞く」で添える。読めなければ空）。
@@ -53,7 +53,7 @@ export interface AgentProvider {
   rewindFiles?(sessionId: string, messageId: string, cwd: string, dryRun: boolean): Promise<FileRewindResult>;
   /**
    * ブラウザでログインを始める（CLI が自分でログインの戻り先を受け、資格情報を CLI の置き場に書く。Kickoff は資格情報を持たない）。
-   * 開く URL と、終わりを待つ口・やめる口を返す。ブラウザでのログインを持たないプロバイダーは未実装
+   * 開く URL と、終わりを待つ Promise・やめる関数を返す。ブラウザでのログインを持たないプロバイダーは未実装
    */
   login?(): Promise<ProviderLogin>;
   /** 推論の深さを指定しないとき（既定）に CLI が使う深さを設定から求める（読むだけ。対応していなければ未実装） */
@@ -94,7 +94,7 @@ export interface ProviderTurnParams {
   prompt: string;
   /** 指示の ID（自分の発言の記録の message_uuid。ファイルをこの発言の時点に戻すときの目印） */
   promptId?: string;
-  /** 手で頼んだ圧縮（prompt は "/compact"。Claude Code はその文で、ほかの CLI はこの印で圧縮の口を呼ぶ） */
+  /** 手で頼んだ圧縮（prompt は "/compact"。Claude Code はその文で、ほかの CLI はこの印で圧縮の関数を呼ぶ） */
   compact: boolean;
   /** プロバイダー既定のシステムプロンプトに追記する Kickoff の文脈 */
   systemPrompt: string;
@@ -126,7 +126,7 @@ export interface ProviderTurnParams {
   /** 子プロセスに足す環境変数（プロジェクトで選んだ GitHub のアカウントのトークン GH_TOKEN。省略なら足さない） */
   env?: Record<string, string>;
   /**
-   * この実行の AI の操作ツールの口（コアの MCP サーバー。aiTools/host.ts）。turn.ts が機能の組からレジストリで作って登録し、
+   * この実行の AI の操作ツールの接続先（コアの MCP サーバー。aiTools/host.ts）。turn.ts が機能の組からレジストリで作って登録し、
    * プロバイダーはそれぞれの CLI の書き方で MCP サーバーとして渡すだけ（中身を自分で作らない・知らない）。省略・空なら渡さない
    */
   tools?: ToolEndpoint[];
@@ -201,11 +201,11 @@ export interface SandboxPlan {
   proxyPort: number | null;
   /**
    * 一時フォルダの代わりにコマンドの一時ファイルを置くフォルダ（作業場所の中。作ってある）。readOnlyDirs のどれかが一時フォルダの中にあるときだけ（共通のチャットで、
-   * 一時フォルダに置いた利用者のプロジェクト）。書けるフォルダの中を書かせない口がない砂場（Codex）は、一時フォルダを書ける場所から外してこちらを使わせる。
+   * 一時フォルダに置いた利用者のプロジェクト）。書けるフォルダの中を書かせない設定がない砂場（Codex）は、一時フォルダを書ける場所から外してこちらを使わせる。
    * 省略・null = 一時フォルダをそのまま書ける
    */
   commandTempDir?: string | null;
-  /** 読ませない場所（AI に見せないノート。実体のパス）。読みを止める口のある砂場（Claude Code の denyRead）だけが使う。省略 = なし */
+  /** 読ませない場所（AI に見せないノート。実体のパス）。読みを止める設定のある砂場（Claude Code の denyRead）だけが使う。省略 = なし */
   deniedReadDirs?: string[];
 }
 
@@ -256,7 +256,7 @@ export interface GuardMaterials {
   hiddenDirs?: string[];
 }
 
-/** 実行ごとに門を作る口（guard が出し、chat が実行の材料と承認の口を渡して作る） */
+/** 実行ごとに門を作る関数（guard が出し、chat が実行の材料と承認の関数を渡して作る） */
 export type ToolGateFactory = (materials: GuardMaterials, cb: Pick<ProviderCallbacks, "requestApproval">, signal: AbortSignal) => ToolGate;
 
 export interface ApprovalRequest {
@@ -342,7 +342,7 @@ export interface ProviderTurnResult {
 /** 子チャットが親の会話を写すときに残す区切りの数（最新の要約とそのあとのやり取りだけ） */
 export const CHILD_FORK_KEEP = 1;
 
-/** 会話記録のファイルの口（AgentProvider.sessions。どれも、記録を持たない・写せないプロバイダーは未実装） */
+/** 会話記録のファイルの API（AgentProvider.sessions。どれも、記録を持たない・写せないプロバイダーは未実装） */
 export interface SessionStore {
   /** チャットを消したとき、そのセッションの記録を trash で移す（cwds は動かした作業フォルダの候補。移した数を返す） */
   discard?(sessionIds: string[], cwds: string[], trash: (path: string) => Promise<void>): Promise<number>;

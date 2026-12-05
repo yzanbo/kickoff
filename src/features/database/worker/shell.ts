@@ -1,6 +1,6 @@
 // 準備のコマンドの流し方（DB ワーカーの中）: 利用者のログインシェルで流す（AWS のプロファイルなど、ターミナルと同じ設定が要るため）。
 // 止めるときは子孫のプロセスごと止める（aws ssm のように、コマンドが別のプログラムを起動するため）。
-// シェルの起動の仕方とプロセスの親子は OS の口（ShellPlatform）から。ワーカーは口を受け取れないので、入口が setShellPlatform で渡す
+// シェルの起動の仕方とプロセスの親子は OS の API（ShellPlatform）から。ワーカーは API を受け取れないので、入口が setShellPlatform で渡す
 import type { ChildProcess } from "node:child_process";
 import type { ShellPlatform } from "@/foundation/core/platform/types";
 import { spawnTracked } from "./children";
@@ -10,13 +10,13 @@ const OUTPUT_MAX = 20_000;
 
 let shellPlatform: ShellPlatform | null = null;
 
-/** この OS のシェルの口を決める（ワーカーの入口 worker/main.ts と、同じプロセスで動かす inProcessWorker.ts が呼ぶ） */
+/** この OS のシェルの API を決める（ワーカーの入口 worker/main.ts と、同じプロセスで動かす inProcessWorker.ts が呼ぶ） */
 export function setShellPlatform(platform: ShellPlatform) {
   shellPlatform = platform;
 }
 
 function platformOf(): ShellPlatform {
-  if (!shellPlatform) throw new Error("DB ワーカーのシェルの口が決まっていません（setShellPlatform を呼んでください）");
+  if (!shellPlatform) throw new Error("DB ワーカーのシェルの API が決まっていません（setShellPlatform を呼んでください）");
   return shellPlatform;
 }
 

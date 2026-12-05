@@ -1,4 +1,4 @@
-// メニューバーの項目の口（Mac）: 補助コマンド kickoff-menubar（native/kickoff-menubar/main.swift）を起動し、標準入出力の 1 行 1 JSON で話す。
+// メニューバーの項目の API（Mac）: 補助コマンド kickoff-menubar（native/kickoff-menubar/main.swift）を起動し、標準入出力の 1 行 1 JSON で話す。
 // 何を描くか・メニューに何を並べるかは機能（notifications の desktop）が決めて渡し、ここは送る・受ける・落ちたら起こし直すだけ（土台は機能の言葉を持たない）。
 // Electron の Tray を使わないのは、メニューバーの実際の明るさに合わせた色の絵と、16 色より多い色の文字を出せないため。
 //
@@ -34,7 +34,7 @@ function spawnHelper(file: string): HelperProcess {
   const finish = (detail: Parameters<Parameters<HelperProcess["onExit"]>[0]>[0]) => {
     if (exited) return;
     exited = true;
-    // こちらの書き口も閉じる（補助コマンドの子が標準入力を受け継いでいても、終わったものとして残さない）
+    // こちらの書く側（標準入力）も閉じる（補助コマンドの子が標準入力を受け継いでいても、終わったものとして残さない）
     child.stdin.destroy();
     for (const fn of exitListeners) fn(detail);
   };

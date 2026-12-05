@@ -1,5 +1,5 @@
 // プロジェクトを Kickoff のゴミ箱に入れる。ゴミ箱にある間はプロジェクトの行（チャット・DB の接続・定型文・設定など、プロジェクトに付くもの）を丸ごと残し、
-// ふだんの読み取りから外すだけ。中のチャットは、上の機能 chat が登録した口が同じ行で入れる（chats.trashed_with）。戻す・本当に消すのは chat が登録する種類の扱い
+// ふだんの読み取りから外すだけ。中のチャットは、上の機能 chat が登録した関数が同じ行で入れる（chats.trashed_with）。戻す・本当に消すのは chat が登録する種類の扱い
 import type { DatabaseSync } from "node:sqlite";
 import type { Project } from "@shared/projects/types";
 import { tx } from "@/foundation/core/db/tx";

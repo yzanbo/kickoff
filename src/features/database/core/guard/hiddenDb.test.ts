@@ -100,7 +100,7 @@ test("見せない接続: 見せる接続と同じファイル名なら名前だ
   assert.equal(evaluateHiddenDbAccess([], "Bash", { command: "psql -h db.example.com" }).kind, "pass");
 });
 
-test("守りを出す口: 実行のたびにプロジェクトの接続を引き、見せない接続があるときだけ守りを付ける（SQLite は作業場所と本体の両方で解く）", async () => {
+test("守りを出す関数: 実行のたびにプロジェクトの接続を引き、見せない接続があるときだけ守りを付ける（SQLite は作業場所と本体の両方で解く）", async () => {
   const byProject: Record<number, DbConnection[]> = { 1: [conn({ engine: "sqlite", host: null, port: null, file_path: "db/app.sqlite3" })], 2: [conn({ ai_access: "ask" })] };
   const source = hiddenDbRuleSource((projectId, dirs) => hiddenDbTargets(byProject[projectId] ?? [], dirs));
   const materials = testMaterials({ cwd: "/wt" });
@@ -112,7 +112,7 @@ test("守りを出す口: 実行のたびにプロジェクトの接続を引き
   assert.deepEqual(source.rulesFor({ ...materials, project: { ...materials.project, id: 2 } }), []);
 });
 
-test("守りを出す口: 共通のチャットは、読める利用者のプロジェクトの見せない接続も断る（SQLite はそのプロジェクトの本体で解く）。プロジェクトのチャットはほかのプロジェクトの分を見ない", async () => {
+test("守りを出す関数: 共通のチャットは、読める利用者のプロジェクトの見せない接続も断る（SQLite はそのプロジェクトの本体で解く）。プロジェクトのチャットはほかのプロジェクトの分を見ない", async () => {
   const byProject: Record<number, DbConnection[]> = {
     1: [conn({ engine: "sqlite", host: null, port: null, file_path: "db/app.sqlite3" })],
     2: [conn({ host: "archived.example.com" })],
