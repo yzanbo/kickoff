@@ -3,13 +3,12 @@
 // 土台の部品（メニュー・木・検索の欄など）が自分で判定する、その場所だけで効くキーの宣言と、アプリのメニュー・Mac のキー（見るだけ）も、
 // 土台は contributes.ts を持てないのでここで一覧に入れる
 import { DEVTOOLS_MENU_ID } from "@shared/foundation/ipc";
-import { commandHandler, commands, keyItems, type CommandContext } from "@/foundation/ui/commands";
+import { commandHandler, commands, devtoolsOfFocused, keyItems, refreshFocused, type CommandContext } from "@/foundation/ui/commands";
 import { saveAll } from "@/foundation/ui/document/unsaved";
 import { dialogKeys, documentKeys, fieldKeys, findKeys, imageKeys, itemKeys, linkKeys, menuKeys, paletteFilterKeys, pickerKeys, popoverKeys, selectKeys, tabsKeys, treeKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
 import { runPageFind } from "@/foundation/ui/kit/pageFind";
 import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { appMenuKeys, macKeys } from "@/foundation/ui/shell/appMenuKeys";
-import { devtoolsOfFocused, refreshFocused } from "@/foundation/ui/shell/focusedActions";
 
 /** ⌘[ / ⌘] が呼ぶ、いまの履歴の 1 歩（App が useNavigationHistory の step を置く。動けなければ false） */
 export const historySteps = commandHandler<[step: -1 | 1]>();

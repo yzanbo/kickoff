@@ -18,6 +18,6 @@
 - 判定と表示は宣言でなく、いまのキー（変えたキー → 既定）を読む。変えられないキーは変えた値を見ない。部品の判定は日本語入力の変換中のキーに合わない。
 - 描く中でキーを読むときは `useKeyOverrides` の値を `keyLabelsOf`・`holdsKeyOf` に渡す（描く中で保存を直に読まない）。
 - 作ったときのキーで受ける仕組み（Monaco の登録）は `subscribeKeyOverrides` で付け直す。
-- アプリのメニューに出す操作は `shell/appMenu.ts` の `appMenuItems` に入れる（名前といまのキーを送る。ページにピントがあってもメニューから届く）。ピントのある所に頼む操作は `shell/focusedActions.ts`。
+- アプリのメニューに出す操作は `shell/appMenu.ts` の `appMenuItems` に入れる（名前といまのキーを送る。ページにピントがあってもメニューから届く）。ピントのある所に頼む操作は `focusedActions.ts`。
 - 1〜9 をまとめて持つ項目は `digits` を付けて `digitKeys` で書く。何番目かは数字のキーの位置で決め（`ctx.digit`・`matchDigitOf`）、修飾キーの組ごとに 1〜9 がそろわない値は読まない。
 - 修飾キーはちょうど書いたものだけ（mod は Mac で ⌘、ctrl は ⌃）。押している修飾キーでボタンを光らせるのは `holdsKeyOf`。

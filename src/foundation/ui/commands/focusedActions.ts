@@ -1,6 +1,6 @@
 // ピントのある所が受ける操作（殻のコマンド ⌘R・⌥⌘I が呼ぶ。app/renderer/commands.ts）。部品は出ている間だけ useCommandHandler で受け、
 // ピントが自分の中にあるときだけ動いて true を返す（ほかは false。どれも受けなければキーを奪わない）
-import { commandHandler } from "@/foundation/ui/commands";
+import { commandHandler } from "./commandHandler";
 
 /** いま見ているものを取り直す（⌘R。ブラウザのタブはページを読み込み直す。どれも受けなければ何もしない = Kickoff の画面は読み込み直さない） */
 export const refreshFocused = commandHandler();

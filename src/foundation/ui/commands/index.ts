@@ -32,3 +32,4 @@ export type { HeldModifiers, KeyCombo } from "./keyCombo";
 export { KeyHint, useCommandKeyList, useCommandKeys, useKeyOverrides, withKey } from "./KeyHint";
 export { keyCaptureProps, useCommandShortcuts } from "./useCommandShortcuts";
 export { commandHandler, useCommandHandler } from "./commandHandler";
+export { devtoolsOfFocused, refreshFocused } from "./focusedActions";

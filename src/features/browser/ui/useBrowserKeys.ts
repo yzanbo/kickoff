@@ -3,8 +3,7 @@
 // ページにピントがあると画面の keydown に届かないので、ページが使わなかったキーはアプリのメニューから届く（殻のコマンドの run・hardReloadOfFocused）
 import type { WebviewTag } from "electron";
 import type { KeyboardEvent, RefObject } from "react";
-import { commandHandler, matchKeyOf, useCommandHandler } from "@/foundation/ui/commands";
-import { devtoolsOfFocused, refreshFocused } from "@/foundation/ui/shell/focusedActions";
+import { commandHandler, devtoolsOfFocused, matchKeyOf, refreshFocused, useCommandHandler } from "@/foundation/ui/commands";
 import { browserKeys } from "./keys";
 
 /** キャッシュを使わずに読み込み直す（アプリのメニューの項目が呼ぶ。ピントのあるブラウザのタブだけが受ける） */
