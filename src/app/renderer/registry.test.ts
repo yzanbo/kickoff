@@ -73,6 +73,20 @@ test("既定のキー: どこでも効くキーどうし（使えるときが違
   assert.deepEqual(problems, []);
 });
 
+test("⌥ の組の既定のキー: 英字・数字・記号・Space は ⌥ で文字が変わるので、押したキーと同じにキーの位置（code:）で書く（文字で書くと合わず、守りも効かない）", async () => {
+  useTestContributions(registryContributions());
+  const { commands, defaultKeysOf, splitCombo } = await import("@/foundation/ui/commands");
+  const byChar = commands.items().flatMap((entry) =>
+    defaultKeysOf(entry)
+      .filter((combo) => {
+        const { mods, key } = splitCombo(combo);
+        return mods.includes("alt") && key.length === 1;
+      })
+      .map((combo) => `${entry.id}: ${combo}`),
+  );
+  assert.deepEqual(byChar, []);
+});
+
 test("効く場所: 同じ場所の項目は、文字を打つか（typing）がそろう", async () => {
   useTestContributions(registryContributions());
   const { commands } = await import("@/foundation/ui/commands");

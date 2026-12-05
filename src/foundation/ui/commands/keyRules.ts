@@ -31,7 +31,7 @@ const TEXT_EDITING_KEYS: readonly KeyCombo[] = [
   ...[..."aefbnpdhkytovl"].map((k) => `ctrl+${k}`),
   ...ARROWS_AND_DELETE.flatMap((k) => [`mod+${k}`, `shift+mod+${k}`, `alt+${k}`, `alt+shift+${k}`]),
   ...["Backspace", "Delete"].flatMap((k) => [k, `shift+${k}`]),
-  ...["mod+z", "shift+mod+z", "mod+x", "mod+c", "mod+v", "alt+shift+mod+v", "mod+a"],
+  ...["mod+z", "shift+mod+z", "mod+x", "mod+c", "mod+v", "alt+shift+mod+code:KeyV", "mod+a"],
 ];
 /** 日本語入力のキー（ひらがな・カタカナ・英数などに変える） */
 const IME_KEYS: readonly KeyCombo[] = ["ctrl+j", "ctrl+k", "ctrl+l", "ctrl+;", "ctrl+:", "ctrl+shift+j", "ctrl+shift+k", "ctrl+shift+l"];

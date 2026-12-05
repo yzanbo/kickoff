@@ -50,6 +50,8 @@ test("judgeKeys: どこでも効く操作には、⌘・⌃・⌥ のないキ�
 test("judgeKeys: 文字を打つ所のキーは文字・入力欄の編集を断り、文字を打たない場所（typing: false）には付けられる。項目の既定のキーは断らない", () => {
   assert.match(String(reasonOf(judge(sendNow, ["j"]))), /文字を打つ所で効く操作には付けられません/);
   assert.match(String(reasonOf(judge(send, ["mod+v"]))), /入力欄の文字の編集/);
+  // ⌥ つきは押したキーを位置（code:）で書く（⌥⇧⌘V で押したもの）
+  assert.match(String(reasonOf(judge(send, ["alt+shift+mod+code:KeyV"]))), /入力欄の文字の編集/);
   assert.deepEqual(judge(treeNext, ["j"]), { kind: "ok", notes: [] });
   assert.deepEqual(judge(treeNext, ["ctrl+a"]), { kind: "ok", notes: [] });
   // Enter・矢印などは、文字を打つ所のその場所だけのキーに付けられる

@@ -13,7 +13,7 @@ const macKey = (entry: Omit<FixedKey, "kind" | "where" | "owner" | "reserved">):
 /** アプリのメニュー（アプリ・ファイル・編集・表示・ウィンドウ。編集の「絵文字と記号」は Mac が足す） */
 export const appMenuKeys = {
   hide: menuKey({ id: "app.hide", title: "Kickoff を隠す", keys: "mod+h", reserved: true }),
-  hideOthers: menuKey({ id: "app.hideOthers", title: "ほかを隠す", keys: "alt+mod+h", reserved: true }),
+  hideOthers: menuKey({ id: "app.hideOthers", title: "ほかを隠す", keys: "alt+mod+code:KeyH", reserved: true }),
   quit: menuKey({ id: "app.quit", title: "Kickoff を終了", keys: "mod+q", reserved: true }),
   closeWindow: menuKey({ id: "app.closeWindow", title: "ウィンドウを閉じる", keys: "shift+mod+w", reserved: true }),
   minimize: menuKey({ id: "app.minimize", title: "しまう", keys: "mod+m", reserved: true }),
@@ -23,7 +23,7 @@ export const appMenuKeys = {
   cut: menuKey({ id: "app.cut", title: "カット", keys: "mod+x" }),
   copy: menuKey({ id: "app.copy", title: "コピー", keys: "mod+c" }),
   paste: menuKey({ id: "app.paste", title: "ペースト", keys: "mod+v" }),
-  pasteAndMatchStyle: menuKey({ id: "app.pasteAndMatchStyle", title: "ペーストしてスタイルを合わせる", keys: "alt+shift+mod+v" }),
+  pasteAndMatchStyle: menuKey({ id: "app.pasteAndMatchStyle", title: "ペーストしてスタイルを合わせる", keys: "alt+shift+mod+code:KeyV" }),
   selectAll: menuKey({ id: "app.selectAll", title: "すべてを選択", keys: "mod+a" }),
   emoji: menuKey({ id: "app.emoji", title: "絵文字と記号", keys: "ctrl+mod+ ", reserved: true }),
   actualSize: menuKey({ id: "app.actualSize", title: "実際のサイズ", keys: "mod+0" }),
@@ -34,15 +34,15 @@ export const appMenuKeys = {
 /** Mac が先に受けるキー（Kickoff に届かない） */
 export const macKeys = {
   spotlight: macKey({ id: "mac.spotlight", title: "Spotlight で探す", keys: "mod+ " }),
-  finderSearch: macKey({ id: "mac.finderSearch", title: "Finder の検索ウィンドウを開く", keys: "alt+mod+ " }),
-  inputSource: macKey({ id: "mac.inputSource", title: "入力ソースを切り替える", keys: ["ctrl+ ", "alt+ctrl+ "] }),
+  finderSearch: macKey({ id: "mac.finderSearch", title: "Finder の検索ウィンドウを開く", keys: "alt+mod+code:Space" }),
+  inputSource: macKey({ id: "mac.inputSource", title: "入力ソースを切り替える", keys: ["ctrl+ ", "alt+ctrl+code:Space"] }),
   switchApp: macKey({ id: "mac.switchApp", title: "アプリを切り替える", keys: ["mod+Tab", "shift+mod+Tab"] }),
   switchWindow: macKey({ id: "mac.switchWindow", title: "同じアプリのウィンドウを切り替える", keys: "mod+`" }),
   /** ⇧ を押すと文字が変わるので、キーの位置で書く */
   screenshot: macKey({ id: "mac.screenshot", title: "画面を撮る", keys: ["shift+mod+code:Digit3", "shift+mod+code:Digit4", "shift+mod+code:Digit5"] }),
   missionControl: macKey({ id: "mac.missionControl", title: "Mission Control・アプリのウィンドウを並べる", keys: ["ctrl+ArrowUp", "ctrl+ArrowDown"] }),
   switchSpace: macKey({ id: "mac.switchSpace", title: "左右の操作スペースへ移る", keys: ["ctrl+ArrowLeft", "ctrl+ArrowRight"] }),
-  dock: macKey({ id: "mac.dock", title: "Dock を表示する・隠す", keys: "alt+mod+d" }),
+  dock: macKey({ id: "mac.dock", title: "Dock を表示する・隠す", keys: "alt+mod+code:KeyD" }),
   /** ⇧/ は「?」が出るので、出た文字で書く（記号のキーは ⇧ を問わない） */
   helpSearch: macKey({ id: "mac.helpSearch", title: "ヘルプのメニューで探す", keys: "mod+?" }),
   keyboardFocus: macKey({ id: "mac.keyboardFocus", title: "キーボードでメニューバー・Dock などを操作する", keys: ["ctrl+F1", "ctrl+F2", "ctrl+F3", "ctrl+F4", "ctrl+F5", "ctrl+F6", "ctrl+F7", "ctrl+F8"] }),
