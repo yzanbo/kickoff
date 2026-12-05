@@ -19,6 +19,7 @@ import { appHosts } from "@/foundation/ui/shell/points";
 import { projectsHosts } from "./appHosts";
 import { toolViewHosts } from "./toolPanel/toolViewOpenRequests";
 import { projectsKeys } from "./keys";
+import { switchViewCommand } from "./page/viewSwitchKeys";
 
 export const contributes = [
   openTargets.item(projectViewTarget),
@@ -33,6 +34,7 @@ export const contributes = [
   popoutKinds.item(viewPopout),
   paletteSources.item(projectPaletteSource),
   // ⌥ を押すと文字が変わるので、キーの位置で見る。エディタが先に受けても効く
+  switchViewCommand,
   commands.item({
     id: "projects.toggleToolPanel",
     title: "ツールパネルの開閉",
