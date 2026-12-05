@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { runCommandKey } from "./commands";
-import { commandHandler, commands, KeyHint, keyLabel, matchKey, runCommand, useCommandKeys, type Command, type CommandContext } from "./index";
+import { commandHandler, commands, fixedKey, KeyHint, keyItems, keyLabel, keyLabelsOf, localKey, matchKey, matchKeyOf, runCommand, useCommandKeys, type Command, type CommandContext } from "./index";
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, mods: Partial<KeyInput & { defaultPrevented: boolean }> = {}): KeyInput & { defaultPrevented: boolean } => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, defaultPrevented: false, ...mods });
@@ -111,6 +111,44 @@ test("runCommand・useCommandKeys・KeyHint: 表のコマンドを id で走ら�
   assert.deepEqual(shown.slice(1), [null, null]);
   assert.match(renderToString(createElement(KeyHint, { keys: "mod+k" })), /<kbd>(⌘K|Ctrl\+K)<\/kbd>/);
   assert.equal(renderToString(createElement(KeyHint, { command: "none" })), "");
+});
+
+test("localKey・matchKeyOf: その場所だけで効くキーは部品が判定する（変換中のキーは合わない）。殻の keydown・runCommand は走らせない", () => {
+  const sendNow = localKey({ id: "x.sendNow", title: "いま送る", keys: ["mod+Enter", "ctrl+Enter"] });
+  assert.equal(matchKeyOf(key("Enter", { metaKey: true }), sendNow, true), true);
+  assert.equal(matchKeyOf(key("Enter", { ctrlKey: true }), sendNow, true), true);
+  assert.equal(matchKeyOf(key("Enter"), sendNow, true), false);
+  assert.equal(matchKeyOf({ ...key("Enter", { metaKey: true }), isComposing: true }, sendNow, true), false);
+  assert.deepEqual(keyLabelsOf(sendNow, true), ["⌘Enter", "⌃Enter"]);
+  const menu = fixedKey({ id: "x.quit", title: "終了", keys: "mod+q" });
+  const { ran, make } = recorder();
+  const list = [sendNow, menu, make("palette", "mod+k", { group: "操作" })];
+  // 殻の keydown は、その場所だけで効くキー・変えられないキーを走らせない（同じキーでも奪わない）
+  assert.equal(runCommandKey(key("Enter", { metaKey: true }), main, "bubble", list, true), false);
+  assert.equal(runCommandKey(key("q", { metaKey: true }), main, "bubble", list, true), false);
+  useTestContributions(keyItems({ sendNow, menu }));
+  assert.equal(runCommand("x.sendNow", main), false);
+  assert.deepEqual(ran, []);
+});
+
+test("keyLabel: Enter・Esc・Tab・Space は言葉、矢印・⌫ は記号", () => {
+  assert.equal(keyLabel("mod+shift+Enter", true), "⌘⇧Enter");
+  assert.equal(keyLabel("shift+Tab", true), "⇧Tab");
+  assert.equal(keyLabel("mod+shift+ ", true), "⌘⇧Space");
+  assert.equal(keyLabel("mod+Backspace", true), "⌘⌫");
+  assert.equal(keyLabel("mod+code:Slash", true), "⌘/");
+});
+
+test("useCommandKeys・KeyHint: その場所だけで効くキーは宣言を渡して出す（一覧に入れていなくても出せる）", () => {
+  const stop = localKey({ id: "x.stop", title: "中断する", keys: "Escape" });
+  let shown: (string | null)[] = [];
+  const Probe = () => {
+    shown = [useCommandKeys(stop)];
+    return null;
+  };
+  renderToString(createElement(Probe));
+  assert.deepEqual(shown, ["Esc"]);
+  assert.equal(renderToString(createElement(KeyHint, { command: stop })), "<kbd>Esc</kbd>");
 });
 
 test("commandHandler: 出ている部品の操作をすべて呼び、どれかが走らせたら true。なければ・どれも false なら false", () => {

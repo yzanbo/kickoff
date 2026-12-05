@@ -1,8 +1,8 @@
 import "./ScrollBottomPill.css";
 import { CheckCheck, MailOpen } from "lucide-react";
 import { READ_DONE_LABEL, READ_TOGGLE_LABELS, type ReadPillKind } from "@shared/chat/readTiming";
-import { keyLabel } from "@/foundation/ui/commands";
-import { READ_TOGGLE_KEY } from "@/features/chat/ui";
+import { useCommandKeys } from "@/foundation/ui/commands";
+import { chatKeys } from "@/features/chat/ui";
 import { usePillDock } from "./usePillDock";
 
 /**
@@ -17,20 +17,20 @@ export function ReadPill({ kind, dock, onClick }: {
   onClick: () => void;
 }) {
   const { ref, place } = usePillDock(dock);
-  const keys = keyLabel(READ_TOGGLE_KEY);
+  const keys = useCommandKeys(chatKeys.readToggle);
   if (kind === "read") {
     return place(
-      <span ref={ref} role="status" className="scroll-bottom guide idle read-done" title={`${READ_DONE_LABEL}（${keys} で未読に戻せます）`}>
+      <span ref={ref} role="status" className="scroll-bottom guide idle read-done" title={keys ? `${READ_DONE_LABEL}（${keys} で未読に戻せます）` : READ_DONE_LABEL}>
         <CheckCheck size={14} aria-hidden />
         <span className="scroll-bottom-label">{READ_DONE_LABEL}</span>
       </span>,
     );
   }
   return place(
-    <button ref={ref} type="button" className="scroll-bottom guide arrived" title={`${READ_TOGGLE_LABELS.seen}（${keys}）`} aria-label={READ_TOGGLE_LABELS.seen} onClick={onClick}>
+    <button ref={ref} type="button" className="scroll-bottom guide arrived" title={keys ? `${READ_TOGGLE_LABELS.seen}（${keys}）` : READ_TOGGLE_LABELS.seen} aria-label={READ_TOGGLE_LABELS.seen} onClick={onClick}>
       <MailOpen size={14} aria-hidden />
       <span className="scroll-bottom-label">{READ_TOGGLE_LABELS.seen}</span>
-      <kbd>{keys}</kbd>
+      {keys && <kbd>{keys}</kbd>}
     </button>,
   );
 }

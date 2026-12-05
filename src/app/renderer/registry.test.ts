@@ -46,7 +46,7 @@ test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・�
   const { commands } = await import("@/foundation/ui/commands");
   assert.deepEqual(allViews.items().map((v) => [v.id, v.label, v.defaultShown, v.desktopOnly ?? false]), [["projects", "全プロジェクト", true, false], ["notes", "全ノート", true, false], ["github", "全 GitHub", true, true], ["docker", "全 Docker", true, true], ["changes", "全変更", false, false], ["db", "全 DB", false, true]]);
   const opens = commands.items().filter((c) => c.id.startsWith("allViews."));
-  assert.deepEqual(opens.map((c) => [c.title, c.group]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"]]);
+  assert.deepEqual(opens.map((c) => [c.title, "group" in c ? c.group : undefined]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"]]);
 });
 
 test("下の帯: 項目 8 が前の帯の並び（左 7・右 1）で重ならない", async () => {
