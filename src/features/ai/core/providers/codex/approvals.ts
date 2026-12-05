@@ -82,8 +82,20 @@ async function fileChangeApproval(deps: ApprovalDeps, p: FileChangeApprovalParam
   return { decision: toDecision(deps, await deps.params.gate.byMode("edit", { name: shown.name, input }, { toolUseId: p.itemId, description: p.reason }), what) };
 }
 
-/** 追加の権限（書けるフォルダ・ネットワーク）。書く先には書き込みの守りを当て、ネットワークは絞らないので通す */
+/**
+ * 追加の権限（読める・書けるフォルダ・ネットワーク）。読む先には断る守り（AI に見せないノートなど）を当て、書く先には書き込みの守りを当て、
+ * ネットワークは絞らないので通す。読む先を当てるのは、権限プロファイルの deny より深い場所に read を足されると深い指定が勝って読めてしまうため
+ * （書く先がなければ Auto mode では聞かずに許すので、ここで止めないと黙って抜けられる）
+ */
 async function permissionsApproval(deps: ApprovalDeps, p: PermissionsApprovalParams): Promise<unknown> {
+  const reads = p.permissions.fileSystem?.read ?? [];
+  for (const target of reads) {
+    const denied = await deps.params.gate.deny({ name: "Read", input: { file_path: target } });
+    if (denied) {
+      toDecision(deps, denied, `読めるフォルダの追加（${reads.join("・")}）`);
+      return { permissions: {}, scope: "turn" };
+    }
+  }
   const writes = p.permissions.fileSystem?.write ?? [];
   const what = `書けるフォルダの追加（${writes.join("・")}）`;
   const guarded = await deps.params.gate.guardWrites(writes, { toolUseId: p.itemId });

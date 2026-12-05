@@ -33,9 +33,11 @@ function world() {
   const root = tempDir({ real: true });
   const cwd = path.join(root, "work");
   const ref = path.join(root, "ref");
+  const hidden = path.join(root, "hidden");
   fs.mkdirSync(cwd);
   fs.mkdirSync(ref);
-  return { root, cwd, ref, inside: path.join(cwd, "a.ts"), outside: path.join(root, "outside.txt"), refFile: path.join(ref, "a.md") };
+  fs.mkdirSync(hidden);
+  return { root, cwd, ref, hidden, inside: path.join(cwd, "a.ts"), outside: path.join(root, "outside.txt"), refFile: path.join(ref, "a.md") };
 }
 type World = ReturnType<typeof world>;
 
@@ -48,6 +50,7 @@ function harness(w: World, mode: PermissionMode, answer: ApprovalDecision, sandb
     cwd: w.cwd,
     permissionMode: mode,
     readOnlyPaths: [w.ref],
+    hiddenDirs: [w.hidden],
     deleteGuard: true,
     dockerGuard: { check: async (c: string) => (c.includes("down") ? { title: "ほかの作業場所の Docker を止めます", description: "本体の db" } : null) },
     writeScope: { writableDirs: [], workplaces: async () => [{ path: w.cwd, worktree_path: null, branch: "main" }], allowed },
@@ -131,6 +134,8 @@ test("Codex: 承認の頼み（砂場の外のコマンド・ファイルの変�
     "変更 フックで許した書く先": codexApproval("item/fileChange/requestApproval", () => ({ threadId: "t", turnId: "u", itemId: "i1" }), change(outside), (w) => [w.outside]),
     "書けるフォルダ 外": codexApproval("item/permissions/requestApproval", (w) => ({ threadId: "t", turnId: "u", itemId: "i1", cwd: w.cwd, reason: null, permissions: { network: null, fileSystem: { read: null, write: [w.root] } } })),
     "書けるフォルダ 参照資料": codexApproval("item/permissions/requestApproval", (w) => ({ threadId: "t", turnId: "u", itemId: "i1", cwd: w.cwd, reason: null, permissions: { network: null, fileSystem: { read: null, write: [w.ref] } } })),
+    "読めるフォルダ 見せないノートの中": codexApproval("item/permissions/requestApproval", (w) => ({ threadId: "t", turnId: "u", itemId: "i1", cwd: w.cwd, reason: null, permissions: { network: null, fileSystem: { read: [path.join(w.hidden, "sub")], write: null } } })),
+    "読めるフォルダ 参照資料": codexApproval("item/permissions/requestApproval", (w) => ({ threadId: "t", turnId: "u", itemId: "i1", cwd: w.cwd, reason: null, permissions: { network: null, fileSystem: { read: [w.ref], write: null } } })),
     ネットワーク: codexApproval("item/permissions/requestApproval", (w) => ({ threadId: "t", turnId: "u", itemId: "i1", cwd: w.cwd, reason: null, permissions: { network: { enabled: true }, fileSystem: null } })),
     確かめ: codexApproval("mcpServer/elicitation/request", () => ({ threadId: "t", turnId: null, serverName: "s", mode: "form", message: "使ってよいですか" })),
     古い形: codexApproval("applyPatchApproval", () => ({})),
