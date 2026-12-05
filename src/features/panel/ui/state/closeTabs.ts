@@ -7,6 +7,7 @@ import { overlayOpen, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
 import { parsePanelKey, type PanelSurface } from "@/features/panel/ui/surface";
 import type { TabBase } from "@/features/panel/ui/kind";
 import { closeTab, returnToHome } from "./actions";
+import { rememberClosedTab } from "./closedTabs";
 import { isLinkedTab } from "./panelState";
 import { allPanels, dispatchPanel, kindOf, panelStateOf, surfaceOf } from "./panelStore";
 
@@ -48,8 +49,14 @@ export function returnsHome(panel: string, tabKey: string, home: boolean): boole
 export function closeTabAsButton(panel: string, tab: PanelTab, home: boolean): void {
   if (returnsHome(panel, tab.key, home)) return returnToHome(panel, tab.key);
   const spec = kindOf(tab);
-  if (spec.close) return spec.close(tab, { panel, close: (opts) => closeTab(panel, tab.key, opts) });
-  void confirmTabClose(panel, tab).then((ok) => ok && closeTab(panel, tab.key));
+  if (spec.close) return spec.close(tab, { panel, close: (opts) => closeAndRemember(panel, tab, opts) });
+  void confirmTabClose(panel, tab).then((ok) => ok && closeAndRemember(panel, tab));
+}
+
+/** 利用者が閉じたタブを閉じる（⇧⌘T で開き直せるよう覚える。dismiss: false = アーカイブ・削除のあとは覚えない） */
+export function closeAndRemember(panel: string, tab: PanelTab, opts: { dismiss?: boolean } = {}): void {
+  if (opts.dismiss !== false) rememberClosedTab(panel, tab);
+  closeTab(panel, tab.key, opts);
 }
 
 /**

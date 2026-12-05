@@ -3,7 +3,7 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { homePane, leavesOf, paneOfTab } from "@/features/panel/ui/layout/paneTree";
 import type { PanelController } from "@/features/panel/ui/usePanel";
-import { confirmTabClose } from "@/features/panel/ui/state/closeTabs";
+import { closeAndRemember, confirmTabClose } from "@/features/panel/ui/state/closeTabs";
 import { kindOf } from "@/features/panel/ui/state/panelStore";
 import { canPopOut, popOutTab } from "./popOutTab";
 import { ViewSubmenu } from "./PanelViewMenu";
@@ -74,7 +74,7 @@ export function TabMenu({
       <div className="menu-separator" role="separator" />
       <ViewSubmenu panel={panel} />
       {/* メニューの「閉じる」は、チャットの閉じ方を聞かずに閉じる（× と違い、アーカイブ・削除はこのメニューの項目で選べる）。保存していない書きかけのあるファイル・ノートは × と同じく保存するかを聞く */}
-      <MenuItem onSelect={() => void (tab ? confirmTabClose(panel.key, tab) : Promise.resolve(true)).then((ok) => ok && panel.closeTab(tabKey))}>
+      <MenuItem onSelect={() => (tab ? void confirmTabClose(panel.key, tab).then((ok) => ok && closeAndRemember(panel.key, tab)) : panel.closeTab(tabKey))}>
         <X size={14} /> タブを閉じる
       </MenuItem>
     </>

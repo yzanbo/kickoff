@@ -156,6 +156,11 @@ export interface TabKind<T extends TabBase> {
   reopen?(tab: T): TabPatch | undefined;
   /** 閉じたときの後始末（ターミナルはシェルも止める。別ウィンドウへ移すとき（keep）は呼ばない） */
   dispose?(tab: T): void;
+  /**
+   * 閉じたタブを開き直す（⇧⌘T）ときのタブ。null は開き直さない（消した・アーカイブしたチャット・送る前の新しいチャット・決まったコマンドのターミナル）。
+   * なければ閉じたときのタブのまま
+   */
+  restore?(tab: T): T | null;
   /** 閉じてよいか（保存していない書きかけを聞く）。×・右クリックの「タブを閉じる」・ペインを閉じる、のどれでも聞く */
   confirmClose?(tab: T, panel: string): Promise<boolean>;
   /** × と ⌘W の動きの差し替え（チャットは閉じ方を聞く。panel は欄の住所）。分けたペインの連動したチャットを一覧のペインへ戻すのは、これより先に土台がする */

@@ -1,11 +1,12 @@
 // panel が拡張点に出すもの（app/renderer/registry.ts が入れる）: ⌘W ピントのあるタブを閉じる（アプリのメニューの「ファイル」にも置く）・
-// ⌘} / ⌘{ 次・前のタブ・⌘\ ピントのあるペインを右に分ける・その場所だけで効くキー（欄を閉じる）
+// ⌘} / ⌘{ 次・前のタブ・⇧⌘T 閉じたタブを開き直す・⌘\ ピントのあるペインを右に分ける・その場所だけで効くキー（欄を閉じる）
 import { commands, keyItems } from "@/foundation/ui/commands";
 import { appMenuItems } from "@/foundation/ui/shell/appMenu";
 import { panelKeys } from "./keys";
 import { focusedPanelKey } from "./panelHost";
 import { splitShownTab } from "./state/actions";
 import { closeFocusedTabOrWindow } from "./state/closeTabs";
+import { reopenClosedTab } from "./state/closedTabs";
 import { showNeighborTab } from "./tabs/neighborTab";
 
 export const contributes = [
@@ -22,6 +23,8 @@ export const contributes = [
   // ⇧⌘] / ⇧⌘[ は出る文字（} / {）で書く。キーの位置（code:BracketRight）では、JIS 配列で ] でなく [ のキーになるため
   commands.item({ id: "panel.nextTab", title: "次のタブ", keys: "mod+}", windows: "both", run: () => showNeighborTab(1) }),
   commands.item({ id: "panel.previousTab", title: "前のタブ", keys: "mod+{", windows: "both", run: () => showNeighborTab(-1) }),
+  // ピントのある欄で、×・⌘W・タブのメニューで閉じたタブを、閉じた順の逆に元の位置へ（このウィンドウの中だけ覚える）
+  commands.item({ id: "panel.reopenClosedTab", title: "閉じたタブを開き直す", keys: "shift+mod+t", windows: "both", run: () => reopenClosedTab() }),
   commands.item({
     id: "panel.splitRight",
     title: "ピントのあるペインを右に分ける",

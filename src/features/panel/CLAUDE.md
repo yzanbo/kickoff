@@ -1,11 +1,11 @@
 # タブの入れ物（`features/panel`）
 
-タブを並べる欄。どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と欄の殻が渡す `frame` だけ（欄の項目・殻・タブの種類は持ち主の機能が出す）。チャットの部分は `src/features/chatPanel/CLAUDE.md`。受け入れ: `docs/features.md` の `BASE-`。
+タブを並べる欄。どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と欄の殻が渡す `frame` だけ（欄の項目・殻・タブの種類は持ち主の機能が出す）。受け入れ: `docs/features.md` の `BASE-`。
 
 ## 地図
 - `ui/surface.ts`: 欄の API（`defineSurface`・`panelSurfaces`・`panelKey(欄, scope)`・`parsePanelKey`）。欄の一覧は `PANEL_SURFACE_IDS` が正
 - `ui/kind.ts`: タブの種類の API（`defineTabKind`・`panelTabs`・`kindOf(tab)`）。作る関数 `ui/tabData.ts`・型 `ui/panelTypes.ts`。`ui/tabs/`: `TabPageFrame`・ドラッグ `useTabDrag`・`tabTransfer.ts`
-- `ui/state/`: `panelReducer`（純粋）・店 `panelStore.ts`・操作 `actions.ts`（`openTab`・`openInFocusedPane`・`mapTabs`）
+- `ui/state/`: `panelReducer`（純粋）・店 `panelStore.ts`・操作 `actions.ts`（`openTab`・`openInFocusedPane`・`mapTabs`）・閉じたタブの履歴 `closedTabs.ts`
 - `ui/layout/`: ペインの木 `paneTree.ts`・`paneLayout.ts`・`paneGeometry.ts`・`tabDragOut.ts`
 - `ui/TabBar`（並べ方は欄の `Strip`、既定 `PlainStrip`。見た目の並び `shownTabOrder`）・`ui/popout/`・`ui/openWith/`（開く場所 `terminalTargetOf`）
 - 欄の殻: チャットのパネルと右の欄は `@/features/chatPanel/ui/`、ツールパネルは `@/features/projects/ui/toolPanel/`、下のパネルは `@/features/terminal/ui/bottom/`
@@ -25,7 +25,7 @@
 - 表示していないタブも hidden で残し、チャットは `Activity` で止め、`rests` の種類は `AWAKE_TABS` 件より古いと `resting`（外し方は中身）。タブの中身は中身の直下に置いて style で重ね、分けても作り直さない。
 - 別ウィンドウへ移すタブは後始末なしで閉じる（`closeTab` の `keep`）。保存は欄の持ち主のウィンドウだけ。
 - ドラッグ中だけ中身の上に透明の覆いを置く（webview の上でも落とせる）。落とす位置は見た目の並びから `paneIndexOf` でペインの並びに直す。
-- タブのキー（⌘W・⌘}・⌘{）と Esc・⌘\ は、ピントのあるいちばん内側の欄だけが受ける（タブのキーは、ピントが中身ごと消えたら最後に触った欄）。外側の欄の CSS は子セレクタで内側に効かせない。
+- タブのキー（⌘W・⌘}・⌘{・⇧⌘T）と Esc・⌘\ は、ピントのあるいちばん内側の欄だけが受ける（タブのキーは、ピントが中身ごと消えたら最後に触った欄）。外側の欄の CSS は子セレクタで内側に効かせない。
 - ツールパネルと下のパネルは閉じても要素を残す（書きかけ・シェルを保つ）。開閉で動く間は開き終えた幅のまま切り取る。
 - 子チャット・ターミナルのウィンドウの ✕ はメインプロセスが止めて聞く。
 - テスト: `ui/**/*.test.ts`。

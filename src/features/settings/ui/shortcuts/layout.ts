@@ -65,7 +65,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "chatList.clearSelection",
     ...dirs("projects", ["pickFirst", "addTag", "openTagSuggestions", "closeTagSuggestions"]),
   ],
-  panel: ["projects.toggleToolPanel", "panel.closeTab", "panel.nextTab", "panel.previousTab", "view.refresh", "panel.splitRight", "panel.close", "chatPanel.findInSide"],
+  panel: ["projects.toggleToolPanel", "panel.closeTab", "panel.nextTab", "panel.previousTab", "panel.reopenClosedTab", "view.refresh", "panel.splitRight", "panel.close", "chatPanel.findInSide"],
   notes: [
     "notes.toggleHiddenFiles",
     "notes.titleSave",
