@@ -3,7 +3,8 @@ import { ArrowUpLeft, ChevronRight, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { childDepthLabel } from "@shared/childChats/childDepth";
 import type { Chat } from "@shared/chat/types";
-import { chatTitle, ChatStateMark, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat } from "@/features/chat/ui";
+import { chatTitle, ChatStateMark, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat, chatRenameRequests } from "@/features/chat/ui";
+import { useCommandHandler } from "@/foundation/ui/commands";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { alert } from "@/foundation/ui/kit/ask";
@@ -83,8 +84,10 @@ function ChildBarFrame({
   handBack?: ReactNode;
   extra?: ReactNode;
 }) {
-  // 親のチップ・この子チャットの名前は、ダブルクリックでその場で名前を変える（同時に変えるのは 1 つだけ）
+  // 親のチップ・この子チャットの名前は、ダブルクリックでその場で名前を変える（同時に変えるのは 1 つだけ）。
+  // 名前を変更するキー（chat.rename）で、いま見ているチャットがこの子チャットなら、この子チャットの名前を変え始める
   const rename = useChatRename();
+  useCommandHandler(chatRenameRequests, (id) => (self && id === self.id ? rename.start(self) : false));
   // 帯の右クリック: 子チャットなら「親から外す ▸」（名前の入力欄では文字の既定のメニューのまま）
   const detachMenu = useContextMenu();
   const selfEditor = self ? rename.editorFor(self) : undefined;

@@ -8,6 +8,7 @@
 - `ui/state/linkedTabs.ts`: サイドバーとの連動（`useLinkedTabs`・`linkedChatsExt`）・`usePanelChats`
 - `ui/clusters/`: タブのまとまり（`useTabGrouping`・`useTabClusters`・`clusterTabs`）
 - `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）・`ui/panelFollow.ts`（サイドバーのウィンドウへ写す）
+- `ui/shownChat.ts`: キーでいま見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉・chat の `chatCommands`）
 
 ## 決まり
 - 右の欄の「＋ ▾」（`agents/AgentPanelAdds.tsx`）のプロジェクトの画面は、メインウィンドウではツールパネルと二重になるので `chatSideAdds` の `inMainWindow` のもの（ノートの最近）だけ（`agents/chatSideMenuModel.ts`）。ツールバーのない別ウィンドウのチャットでは全部出す。

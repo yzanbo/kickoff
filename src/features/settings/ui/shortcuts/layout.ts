@@ -38,7 +38,18 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "paletteFilter.next",
     "paletteFilter.previous",
   ],
-  chat: ["chat.new", "sidebar.openNextChat", "sidebar.openPreviousChat", "chat.readToggle", "conversation.toggleHeaderRow", "childChats.openCardInWindow", "childChats.toggleTabList"],
+  chat: [
+    "chat.new",
+    "chat.newChild",
+    "sidebar.openNextChat",
+    "sidebar.openPreviousChat",
+    "chat.readToggle",
+    "chat.rename",
+    "chat.archive",
+    "conversation.toggleHeaderRow",
+    "childChats.openCardInWindow",
+    "childChats.toggleTabList",
+  ],
   composer: [
     "composer.focus",
     ...dirs("composer", ["send", "sendNow", "sendLater", "recallOlder", "recallNewer", "stop", "cyclePermission"]),
@@ -67,6 +78,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
   ],
   panel: [
     "projects.toggleToolPanel",
+    "chatPanel.toggleSide",
     ...dirs("toolViews", ["files", "search", "changes", "history", "notes", "db", "docker", "github", "ci", "trash", "browser"]),
     ...dirs("panel", ["closeTab", "nextTab", "previousTab", "reopenClosedTab"]),
     "view.refresh",

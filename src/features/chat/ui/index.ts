@@ -16,7 +16,7 @@ export { readApprovals, subscribeApprovals, useApprovals } from "./store/approva
 export { chatRoleOf, type ChatHost, type NewChatPlace, type NewChatSeed, type SidePanelHandle, type SidePanelPort } from "./screen/chatHost";
 export { NewChatItem, NewChatPlaceBadges, useNewChatPlace } from "./open/NewChatItem";
 export { askInNewChatOf, ChatScreenContext, useChatScreen, useOptionalChatScreen, type ChatScreenValue } from "./screen/chatScreen";
-export { isScreenShown, lastPressedElement, lastPressedScreen, screenAt, screenOfChat, shownChatIds, useRegisterScreen, type ScreenPorts } from "./screen/chatScreens";
+export { activeChatScreen, isScreenShown, lastPressedElement, lastPressedScreen, screenAt, screenOfChat, shownChatIds, useRegisterScreen, type ScreenPorts } from "./screen/chatScreens";
 export { clearKeepAlive, KeepAliveContext, setKeepAlive, useKeepAlive, useKeepAliveHold } from "./screen/keepAlive";
 export { Elapsed } from "./parts/Elapsed";
 export {
@@ -43,7 +43,7 @@ export type { RenderScope, ToolCall } from "./timeline/toolCall";
 export { useMainChat } from "./screen/mainChat";
 export { addTargetsOf } from "./screen/addTargets";
 export { chatFileLinks, chatFileLinksPort, ChatFileLinksContext, openByClick, useChatFileLinks, useChatFileSource, type ChatFileLinks, type ChatFileLinksPort, type ChatFilePlace, type ChatFileSource } from "./screen/fileLinks";
-export { chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
+export { CHAT_SIDE_SURFACE, CHATS_SURFACE, chatSidePanel, chatsPanel, openChatTab, useShownInChatSide } from "./places";
 export { childCardAttach, createdChildPlace, openAskChild, openChat, type AskChildTarget, openCreatedChild, openInRootSide, resolveOpenPlace } from "./open/openChat";
 export { addChat, addChats, knownChat } from "./store/knownChats";
 export { appendBlock, quoteCode, quoteComment } from "./quote";
@@ -74,7 +74,8 @@ export { LineageTrail } from "./parts/LineageTrail";
 export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";
 export { readHolds } from "./state/readHolds";
 export { reportReadFailure, setChatRead, toggleChatsRead } from "./state/readToggle";
-export { chatKeys } from "./keys";
+export { chatCommands, chatKeys, shownChatCommands } from "./keys";
+export { chatCommandOf, chatRenameRequests, runChatCommand } from "./chatCommands";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatSettings = { childOpenOnCreate: storage.settings.childOpenOnCreate, subagentOpenIn: storage.settings.subagentOpenIn, childOpenIn: storage.settings.childOpenIn };

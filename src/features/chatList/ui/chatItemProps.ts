@@ -3,7 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { itemKeys } from "@/foundation/ui/kit/keys";
-import { chatTitle } from "@/features/chat/ui";
+import { chatCommandOf, chatTitle, knownChat, runChatCommand } from "@/features/chat/ui";
 
 export interface ChatItemOptions {
   open(): void;
@@ -12,6 +12,8 @@ export interface ChatItemOptions {
   menu(at: Placement): void;
   /** クリック（⌘ / Shift なら選んで true = 開かない。修飾キーがなければ選んだものを外して false） */
   pick?(e: MouseEvent): boolean;
+  /** 選んでいるチャット（サイドバー・ボード）。アーカイブするキーは、選んでいれば選んだチャット全部に効かせる（既読と未読の ⌘⇧U と同じ） */
+  selected?: ReadonlySet<number>;
   /** ドラッグで移せるときだけ（ボードの状態の列は AI の状態で決まるので動かさない） */
   drag?: { start(e: DragEvent): void; end?(): void };
   /** 名前をその場で変えている途中（ドラッグしない） */
@@ -26,9 +28,10 @@ export interface ChatItemOptions {
 /**
  * チャットの行とカードの同じ操作（サイドバー・ボード）: クリック・Space = 開く / ⌘ / Shift ＋クリック = 選ぶ（開かない）/ Enter = 名前を変え始める（Finder と同じ）/
  * 右クリック = メニュー / ドラッグ = 移す。中のボタンを押したとき・中の入力欄のキーでは開かない。
- * Space・Enter は既定のキーで、一覧の物と同じ itemKeys（開く item.open・名前を変える item.rename）を読む
+ * Space・Enter は既定のキーで、一覧の物と同じ itemKeys（開く item.open・名前を変える item.rename）を読む。
+ * 利用者がキーを付けたチャットの操作（子チャットを作成・名前を変更・アーカイブ。chat の chatCommands）は、いま見ているチャットでなくこのチャットに効かせる
  */
-export function chatItemProps(chat: Chat, { open, rename, menu, pick, drag, editing = false, as }: ChatItemOptions) {
+export function chatItemProps(chat: Chat, { open, rename, menu, pick, selected, drag, editing = false, as }: ChatItemOptions) {
   const link = "link" in as;
   return {
     ...("button" in as && {
@@ -66,6 +69,13 @@ export function chatItemProps(chat: Chat, { open, rename, menu, pick, drag, edit
       } else if (matchKeyOf(e, itemKeys.open)) {
         e.preventDefault();
         open();
+      } else {
+        const action = chatCommandOf(e);
+        if (action === null) return;
+        // どこでも効くキーとしては走らせない（殻は先に受けたキーを見ない）
+        e.preventDefault();
+        const bulk = selected && selected.size > 0 ? [...selected].flatMap((id) => knownChat(id) ?? []) : undefined;
+        runChatCommand(action, chat, { rename, bulk });
       }
     },
   };

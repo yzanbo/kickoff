@@ -129,7 +129,7 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
               type="text"
               value={value}
               placeholder={req.placeholder}
-              maxLength={200}
+              maxLength={req.maxLength ?? 200}
               onChange={(e) => setValue(e.target.value)}
             />
           )}

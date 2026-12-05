@@ -23,6 +23,7 @@ export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey } fro
 export { defineTabKind, panelTabs, repointedAt, type TabFaceProps, type TabMenuProps, type TabPageProps, type WorkplaceMove } from "./kind";
 export { panelScreen, projectOfPanel } from "./surfaces";
 export { panelKeys } from "./keys";
+export { tabKeysPanelKey } from "./panelHost";
 export {
   allPanels,
   createPanelStore,

@@ -52,6 +52,7 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
       as: { button: true, dragHint: drag?.hint },
       open: () => onOpen(chat),
       pick: selection && ((e) => selection.click(e, chat.id)),
+      selected: selection?.ids,
       rename: () => rename.start(chat),
       menu: (at) => {
         // 選んだいくつかのカードの 1 つなら、まとめて操作するメニュー。ほかのカードなら選んだものを外して、そのカードのメニュー
