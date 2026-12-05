@@ -34,7 +34,7 @@ export function createRewindActions(chatId: number, follow: () => void): RewindP
       const choice = await confirmRewindSend(chatId, eventId);
       if (!choice) return false;
       follow();
-      await turnsApi.rewindChat(chatId, eventId, text, now().options.options, choice.restoreFiles);
+      await turnsApi.rewindChat(chatId, eventId, text, now().options.options, choice.restoreFiles ? { changedElsewhere: choice.changedElsewhere } : null);
       // 巻き戻した発言（送り直した）と、消えた後ろの発言の書き直しの書きかけを残さない
       clearStoredIds(storage.settings.bubbleEdit, (key) => isBubbleEditFrom(key, chatId, eventId));
       return true;

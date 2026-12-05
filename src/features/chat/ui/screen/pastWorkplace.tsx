@@ -27,9 +27,6 @@ export const workplaceBoundaries = defineChatSelector(["log"], () => {
   return (src, chatId) => of(src.log(chatId).digest);
 });
 
-/** その記録が、作業場所を移した区切りより前か（区切りが変わったときだけ描き直す） */
-export const useBeforeWorkplaceMove = (chatId: number, eventId: number): boolean => workplaceBoundaries.useWith(chatId, (list) => list.some((b) => b.id > eventId));
-
 /** 区切りより前の区間 1 つの開き方 */
 interface PastPlace {
   /** 画像の口に渡す記録の ID（区間の終わり。コアはこれより後ろの最初の区切りの「移す前」から読む） */

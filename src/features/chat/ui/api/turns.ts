@@ -1,6 +1,6 @@
-import type { FileRewindResult } from "@shared/ai/types";
 import type { Chat, ChatOptionsPatch, MessageBody } from "@shared/chat/types";
 import type { SendBody, SendResult } from "@shared/chat/send";
+import type { FileRestorePlan } from "@shared/chat/fileRestore";
 import { withSendExtras } from "@/features/chat/ui/send/sendExtras";
 import { request } from "@/foundation/ui/api/http";
 
@@ -32,10 +32,23 @@ export const turnsApi = {
   /** サブエージェントに子チャットで聞く（サブエージェントの会話の記録を添付にして、このチャットの子チャットを作って送る） */
   askSubagentInChild: (chatId: number, agentId: string, body: MessageBody) =>
     request<Chat>("POST", `/api/chats/${chatId}/subagents/${encodeURIComponent(agentId)}/children`, body),
-  /** 自分の発言（user イベント）の手前まで巻き戻して、書き直した文で送り直す（添付は元の発言のもの。restoreFiles ならファイルも戻す） */
-  rewindChat: (chatId: number, eventId: number, text: string, options: ChatOptionsPatch = {}, restoreFiles = false) =>
-    request<Chat>("POST", `/api/chats/${chatId}/rewind`, { event_id: eventId, text, options, restore_files: restoreFiles }),
-  /** ファイルだけを、自分の発言を送る前の状態に戻す（dryRun なら戻さずに、変わる量だけ） */
-  rewindFiles: (chatId: number, eventId: number, dryRun: boolean) =>
-    request<FileRewindResult>("POST", `/api/chats/${chatId}/rewind-files`, { event_id: eventId, dry_run: dryRun }),
+  /**
+   * 自分の発言（user イベント）の手前まで巻き戻して、書き直した文で送り直す（添付は元の発言のもの）。
+   * restoreFiles ならファイルも戻す（changedElsewhere は、ほかから変わったファイルのうち戻すものの絶対パス）
+   */
+  rewindChat: (chatId: number, eventId: number, text: string, options: ChatOptionsPatch = {}, restoreFiles: { changedElsewhere: string[] } | null = null) =>
+    request<Chat>("POST", `/api/chats/${chatId}/rewind`, {
+      event_id: eventId,
+      text,
+      options,
+      restore_files: restoreFiles !== null,
+      ...(restoreFiles ? { restore_changed_elsewhere: restoreFiles.changedElsewhere } : {}),
+    }),
+  /** ファイルだけを、自分の発言を送る前の状態に戻す（changedElsewhere を省けば戻さずに、戻すファイル・ほかから変わったファイル・控えなかったファイルの一覧だけ） */
+  rewindFiles: (chatId: number, eventId: number, changedElsewhere?: string[]) =>
+    request<FileRestorePlan>("POST", `/api/chats/${chatId}/rewind-files`, {
+      event_id: eventId,
+      dry_run: changedElsewhere === undefined,
+      ...(changedElsewhere ? { restore_changed_elsewhere: changedElsewhere } : {}),
+    }),
 };

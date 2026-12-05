@@ -8,12 +8,11 @@ import { PROVIDER_IDS } from "@shared/settings/types";
 import { AUTH, setup, until } from "@/app/core/testing/testServer";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 
-test("作業フォルダが変わると（別のプロジェクトへ移す）: 会話を新しいセッションに写して区切りを置く。区切りより前へはファイルを戻せず（分岐は記録で引き継ぐ）、移したあと最初の実行にだけ知らせを添える", async () => {
+test("作業フォルダが変わると（別のプロジェクトへ移す）: 会話を新しいセッションに写して区切りを置く。区切りより前からの分岐は記録で引き継ぎ、移したあと最初の実行にだけ知らせを添える", async () => {
   const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats", "settings", "workplaceMove"] });
   const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "こんにちは" } })).body.id;
   await until(() => !runner.isBusy(chatId));
-  const firstUser = store.events.list(chatId).find((e) => e.type === "user")!;
   const firstResult = store.events.list(chatId).find((e) => e.type === "result")!;
 
   const moved = await api("POST /api/chats/:chatId/move", { params: { chatId: chatId }, body: { project_id: other.id } });
@@ -30,12 +29,11 @@ test("作業フォルダが変わると（別のプロジェクトへ移す）: 
   assert.equal(remapped?.type === "result" ? remapped.data.session_id : null, "moved-1");
   assert.equal(store.events.sessionInUse("s1"), false);
 
-  // 区切りより前へはファイルを戻せない。分岐は写さずに記録で引き継ぐ（区切りは写しを置き直す）
+  // 区切りより前からの分岐は写さずに記録で引き継ぐ（区切りは写しを置き直す。ファイルを戻すのは routes.fileSnapshots.test.ts）
   const forked = await api("POST /api/chats/:chatId/fork", { params: { chatId: chatId }, body: { event_id: firstResult.id } });
   assert.equal(forked.body.session_id, null);
   assert.deepEqual(store.events.list(forked.body.id).map((e) => e.type).slice(-3), ["workplace_moved", "transcript_handoff", "notice"]);
   assert.equal(provider.forks.length, 0);
-  assert.deepEqual(await api("POST /api/chats/:chatId/rewind-files", { params: { chatId: chatId }, body: { event_id: firstUser.id, dry_run: true } }), { status: 400, body: { error: "作業場所を移す前の発言なので、ファイルは戻せません" } });
 
   // 移したあと最初の実行にだけ、移動の知らせを添える。続きは写した会話から
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "続き" } });

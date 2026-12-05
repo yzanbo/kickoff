@@ -6,7 +6,7 @@
 - `screen/`: `ChatScreen` → 殻 `ChatShell` → 会話の欄 `ChatColumn`・画面の口 `createScreenActions`。見出しと「表示」は `display/`、キーは `chatHotkeys.ts`（⌘⇧U `useReadControls`）
 - `timeline/`・`streaming/`: 項目 `ui/timelineItems.ts`・種類の表 `rowKinds.tsx`・窓 `useTimelineWindow`・付いていき `useFollowBottom`・書きかけ `StreamingReply`・子のチップ `childCardHosts.ts`
 - `messages/`（引用 `quotable.ts`）・`tools/`（`toolText`・`toolRowViewOf`・出力の店 `commandOutputs.ts`）
-- `working/`・`background/`・`todo/`・`activity/`・`approvals/`・`promptList/`・`find/`・`rewind/`（失敗の直す操作 `failedTurnOf`）・`plan/`（`planReadyOf`）
+- `working/`・`background/`・`todo/`・`activity/`・`approvals/`・`promptList/`・`find/`・`rewind/`（失敗の直す操作 `failedTurnOf`・`FileRestoreDialog`）・`plan/`（`planReadyOf`）
 
 ## 決まり
 - チャットの画面は `ChatScreen` 1 つ。置き場所の違いは `ChatHost` で受ける。店はチャットごとに 1 つ（読み込みと SSE は 1 回）。
@@ -28,5 +28,5 @@
 - 動いているかは最後に届いた時刻（`stall.ts`）。中断は裏の作業も止まると確かめてから。
 - ToDo は会話が替わると番号が振り直るので、前の分を締める。指示の一覧は `promptListOf` 1 回で作る。
 - 検索の印は描く範囲だけに CSS Custom Highlight API で付ける（DOM を書き換えない）。正規表現はコアで流さない。
-- 区切りより前の行は `PastWorkplace`（そのときの作業場所から開く・ファイルは戻さない）。
+- 区切りより前の行は `PastWorkplace`（そのときの作業場所から開く）。
 - テスト: `ui/**/*.test.ts`（索引＋末尾は `chatLogDigest.test.ts`）。

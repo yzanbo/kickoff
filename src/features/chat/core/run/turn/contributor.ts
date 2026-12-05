@@ -13,7 +13,7 @@ import type { PromptSection } from "@/features/chat/core/prompt/sections";
 export interface TurnRequest {
   chatId: number;
   prompt: string;
-  /** 指示の ID（自分の発言の記録の message_uuid。ファイルを戻すときの目印） */
+  /** 指示の ID（自分の発言の記録の message_uuid。ファイルの控えを、その発言で始めた作業として探す目印） */
   promptId?: string;
   /** 指示に添えた画像（ProviderTurnParams.images。パスは prompt にも書き添えてある） */
   images?: TurnImage[];

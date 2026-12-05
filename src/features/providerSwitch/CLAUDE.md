@@ -18,6 +18,6 @@
 
 ## 落とし穴
 - chat の表は chat の店の操作（`chats.write`・`events.write`・`patchData`）で書く。会話記録の片付けには `rememberedSessions` で覚えを渡す。
-- 区切り `provider_switched` より前へファイルを戻すのはコアで断り、画面でも止める（巻き戻し・分岐は chat が記録で引き継ぐ）。巻き戻したら、消した記録まで引き継いだ覚えを捨てる（`ProviderHandoffPort.rewound`）。セッションの消失は確かめ済みの厳密なエラーだけで認める。
+- 区切り `provider_switched` より前への巻き戻し・分岐は chat が記録で引き継ぐ（ファイルは chat の控えから戻すので、区切りより前へも戻せる）。巻き戻したら、消した記録まで引き継いだ覚えを捨てる（`ProviderHandoffPort.rewound`）。セッションの消失は確かめ済みの厳密なエラーだけで認める。
 - 集める前の失敗も `afterTurn` で戻す。知らせは `ChatLive.provider_handoff` が止まっている間だけ理由を読む（見張りで取りに行かない）。
 - テスト: `core/*.test.ts`・`core/routes.test.ts`・`core/prompts.snapshot.test.ts`。

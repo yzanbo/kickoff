@@ -83,7 +83,7 @@ test("添付ファイルはパスがメッセージに書き添えられ、会�
   await until(() => store.chats.get(chat.id)?.status === "completed");
   assert.match(provider.calls[0].prompt, /spec\.md（text\/markdown/);
   assert.deepEqual(provider.calls[0].additionalDirectories, [uploadsDir]);
-  // 発言には、Claude Code に渡した ID も残す（ファイルを戻すときの目印）
+  // 発言には、AI に渡した ID も残す（ファイルの控えを探す目印）
   const { message_uuid, ...data } = store.events.list(chat.id)[0].data as { message_uuid?: string };
   assert.deepEqual(data, { text: "読んで", attachments: [attachment] });
   assert.equal(message_uuid, provider.calls[0].promptId);

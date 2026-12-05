@@ -20,7 +20,7 @@ AI ごとの CLI・SDK のつなぎ方。共通の口は `types.ts`、共有の�
 ## 落とし穴
 - 中断済みの signal は後から登録しても知らせが来ない（起動の途中の止めは `turnLifecycle.ts` が `signal.aborted` を先に見る）。
 - Claude: 入力を閉じるのは `session_state_changed` の `idle` で裏の作業がないとき（`result` だけでは閉じない）。`promptId` を渡す（巻き戻しの目印）。送るたびの文脈は `turnContextHook`。承認の待ち時間は `APPROVAL_WAIT_S`。圧縮では要約の `compact` を先に出す。
-- Claude の実行の外（使用枠・モデル・ファイルを戻す）は送らないセッション `withIdleSession`。使用枠とプラン種別は SDK の実験的な使用状況 API だけから取る。`askOnce` は空の一時フォルダで動かす。分岐は直近の区切りだけを写す。
+- Claude の実行の外（使用枠・モデル・/ のコマンド）は送らないセッション `withIdleSession`。使用枠とプラン種別は SDK の実験的な使用状況 API だけから取る。`askOnce` は空の一時フォルダで動かす。分岐は直近の区切りだけを写す。
 - Codex: 使用枠は短命の app-server の `account/read` と `account/rateLimits/read`。作業フォルダの信頼は毎回 `trusted` で伝える（入れ子で渡す）。断った理由は `turn/steer` で伝える。
 - Copilot: ランタイムの環境から GitHub のトークンを外す。使用枠はチャットと同じ SDK のログインで、実験的な `account.getQuota` だけで取る（SDK 内の認証には介入しない）。短い用事は `withClient` で起動・終了し、使用枠には起動からの期限を設ける。
 - Gemini: 使用枠は `agy usage --json`（`gemini/usage.ts`。決まりは `acp/CLAUDE.md`）。

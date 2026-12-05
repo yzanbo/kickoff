@@ -2,7 +2,7 @@ import type { Workplace } from "@/foundation/core/workplace/worktrees";
 import type { Project } from "@shared/projects/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import type { ProviderAuth } from "./keys";
-import type { FileRewindResult, ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
+import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
@@ -54,8 +54,6 @@ export interface AgentProvider {
    * sessionId はサブエージェントを動かした親のセッション、cwd はそのセッションを動かした作業フォルダ
    */
   subagentLog?(sessionId: string, agentId: string, cwd: string): Promise<SubagentLogItem[]>;
-  /** ファイルを、その会話の自分の発言（messageId）を送る前の状態に戻す（dryRun なら戻さずに、変わる量だけを返す）。作業中でないときに呼ぶ */
-  rewindFiles?(sessionId: string, messageId: string, cwd: string, dryRun: boolean): Promise<FileRewindResult>;
   /**
    * ブラウザでログインを始める（CLI が自分でログインの戻り先を受け、資格情報を CLI の置き場に書く。Kickoff は資格情報を持たない）。
    * 開く URL（CLI が自分でブラウザを開くなら null）と、終わりを待つ口・やめる口を返す。ブラウザでのログインを持たないプロバイダーは未実装
@@ -103,7 +101,7 @@ export interface TurnImage {
 export interface ProviderTurnParams {
   cwd: string;
   prompt: string;
-  /** 指示の ID（自分の発言の記録の message_uuid。ファイルをこの発言の時点に戻すときの目印） */
+  /** 指示の ID（自分の発言の記録の message_uuid。Claude Code は会話の中の発言の ID に使う） */
   promptId?: string;
   /**
    * 指示に添えた画像（パスは prompt にも書き添えてある）。画像を指示と一緒に受け取れる AI だけが中身を渡し、ほかの AI は書き添えたパスを

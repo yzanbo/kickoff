@@ -37,20 +37,6 @@ export function resumePointBefore(events: readonly ChatEvent[], end = events.len
 }
 
 /**
- * index の記録（自分の発言）を送ったときのセッション（ファイルを戻すときの、ファイルの記録があるセッション）。
- * あとでコンテキストを消去していれば、消去の直前に使っていたセッション（なければ null）、消去していなければいまのセッション（current）
- */
-export function sessionAt(events: ChatEvent[], index: number, current: string | null): string | null {
-  const cleared = events.findIndex((e, i) => i > index && e.type === "context_cleared");
-  if (cleared < 0) return current;
-  for (let i = cleared - 1; i >= 0; i--) {
-    const e = events[i];
-    if (e.type === "init") return e.data.session_id;
-  }
-  return null;
-}
-
-/**
  * 起点（最後まで終わった作業の終わり）から会話を新しいセッションに分岐し、新しいセッションの ID を返す（巻き戻し・分岐・子チャット。continuation.ts の copyExactly）。
  * 分岐できない AI・分岐に失敗したら 400
  */

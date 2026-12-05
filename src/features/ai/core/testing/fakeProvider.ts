@@ -1,5 +1,5 @@
 import type { AgentProvider, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
-import type { FileRewindResult, ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
+import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
 import { claudeEffortDefault } from "@/features/ai/core/providers/claude/effortDefault";
 import { summarizePrompt, titlePrompt } from "@/features/ai/core/providers/askPrompts";
@@ -152,13 +152,6 @@ export class FakeProvider extends FakeProviderBase {
   }
   /** 分岐したときの引数（会話・位置・作業フォルダ） */
   forks: [string, string, string][] = [];
-  /** ファイルを戻した呼び出し（会話・発言の ID・作業フォルダ・dryRun）と、返す結果 */
-  rewinds: [string, string, string, boolean][] = [];
-  rewindResult: FileRewindResult = { can_rewind: true, files_changed: ["/r/a.ts", "/r/b.ts"], insertions: 3, deletions: 1 };
-  async rewindFiles(sessionId: string, messageId: string, cwd: string, dryRun: boolean) {
-    this.rewinds.push([sessionId, messageId, cwd, dryRun]);
-    return this.rewindResult;
-  }
   /** 渡した指示の ID（自分の発言の記録の message_uuid と同じもの） */
   promptIds: (string | undefined)[] = [];
   /** 分岐を返すまで待たせる（親の会話が長くて写すのに時間がかかるとき。holdFork で立てる）と、写せないときの失敗 */

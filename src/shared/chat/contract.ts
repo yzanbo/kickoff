@@ -2,7 +2,7 @@
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { Approval, ApprovalDecisionBody } from "./approvalTypes";
 import type { ChatDetail, ChatDetailQuery, ChatEventPage, ChatEventsQuery, ChatTexts, ChatTranscript } from "./detail";
-import type { FileRewindResult } from "@shared/ai/types";
+import type { FileRestorePlan } from "./fileRestore";
 import type { QueueState } from "./chatLive";
 import type { NewChatBody, QueueCommandsBody, QueueEditingBody, QueueSendBody, SendBody, SendResult } from "./send";
 import type { ReadTiming } from "./readTiming";
@@ -55,8 +55,13 @@ export const approvalContract = {
   "POST /api/approvals/:approvalId": empty<ApprovalDecisionBody>({ access: "device" }),
 } as const satisfies Contract;
 
-/** 巻き戻して送り直す（自分の発言の手前まで。restore_files ならファイルもその発言を送る前に戻す） */
-type RewindBody = { event_id: number; text?: string; options?: ChatOptionsPatch; restore_files?: boolean };
+/**
+ * 巻き戻して送り直す（自分の発言の手前まで。restore_files ならファイルもその発言を送る前に戻す。
+ * restore_changed_elsewhere は、ほかから変わったファイルのうち戻すもの = 戻す前の一覧の changed_elsewhere の path）
+ */
+type RewindBody = { event_id: number; text?: string; options?: ChatOptionsPatch; restore_files?: boolean; restore_changed_elsewhere?: string[] };
+/** ファイルだけを戻す（dry_run なら戻さずに一覧だけ。restore_changed_elsewhere は RewindBody と同じ） */
+type RewindFilesBody = { event_id: number; dry_run?: boolean; restore_changed_elsewhere?: string[] };
 
 export const chatTurnContract = {
   /** 送る口 1 本（when: now = 止めずに伝える / later = 作業中なら送信待ちへ。答えは SendResult）。when を省けば前からの続きを送る口（作業中なら 409。答えはチャット） */
@@ -69,8 +74,8 @@ export const chatTurnContract = {
   "POST /api/chats/:chatId/background/:taskId/stop": empty({ access: "device" }),
   /** 自分の発言の手前まで巻き戻して、書き直した文で送り直す（作業中は 409、巻き戻せない発言・ファイルを戻せないときは 400） */
   "POST /api/chats/:chatId/rewind": route<RewindBody, Chat>(),
-  /** ファイルだけを、自分の発言を送る前の状態に戻す（dry_run なら戻さずに、変わるファイルと行の増減だけ） */
-  "POST /api/chats/:chatId/rewind-files": route<{ event_id: number; dry_run?: boolean }, FileRewindResult>(),
+  /** ファイルだけを、自分の発言を送る前の状態に戻す（dry_run なら戻さずに、戻すファイル・ほかから変わったファイル・控えなかったファイルの一覧。答えは戻したもの） */
+  "POST /api/chats/:chatId/rewind-files": route<RewindFilesBody, FileRestorePlan>(),
 } as const satisfies Contract;
 
 /** 送信待ち（作業中のチャットに送った次の指示の列）と預かり。応答はどれも、変えたあとの送信待ち（SSE の chat_live の queue と同じ形）。列にない指示は 404、送るものがないなどの状態は 409 */

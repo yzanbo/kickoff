@@ -39,7 +39,6 @@ export interface ProviderUpdate {
 /** できないときに押せない理由を出す「できること」と、その名前（理由の文に使う） */
 const CAPABILITY_LABELS = {
   fork: "分岐・巻き戻し",
-  rewind_files: "ファイルを戻す",
   subagent_log: "サブエージェントの会話の記録",
   commands: "/ のコマンド",
   models: "モデルの選択",
@@ -67,15 +66,6 @@ export interface UsageWindow {
   resets_at: string | null;
   /** 使った量の補足（"120 / 300 回"・"$3.20 / $20.00" など。率だけのサービスはなし） */
   detail?: string;
-}
-
-/** ファイルを戻した結果（can_rewind: 戻せる・戻せたか。files_changed: 変わるファイル。insertions / deletions: 行の増減） */
-export interface FileRewindResult {
-  can_rewind: boolean;
-  error?: string;
-  files_changed?: string[];
-  insertions?: number;
-  deletions?: number;
 }
 
 /** ブラウザでのログインの終わり方（SSE の provider_login） */

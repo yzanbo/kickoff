@@ -12,7 +12,7 @@ export type TurnEndStatus = Exclude<ChatStatus, "running">;
 export type ChatEventData =
   | AgentEvent
   /**
-   * message_uuid: Claude Code に渡した発言の ID（ファイルをこの発言を送る前の状態に戻すときの目印）。
+   * message_uuid: AI に渡した発言の ID（ファイルの控えを、この発言で始めた作業として探す目印）。
    * handover: この発言に添えて渡した、届いていなかったサブエージェントの報告（一覧の行のキー）。
    * pre_compact: 圧縮の前に送った圧縮前指示 / post_compact: 圧縮のあとに送った圧縮後指示（text は設定・プロジェクトの指示そのもの。AI には前置きを付けて送る）。
    * handoff_request: 子チャットに親への依頼文を頼んだ発言（画面は長い頼み方の文の代わりに 1 行で出す）。

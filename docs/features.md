@@ -371,7 +371,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | RUN-049 | 書き直して送り直す | conversation | M |
-| RUN-050 | ファイルだけ発言の前に戻す | chat | T:rewind |
+| RUN-050 | ファイルだけ発言の前に戻す | chat | T:routes.fileSnapshots |
 | RUN-051 | ここから分岐する | childChats | M |
 
 ### 失敗の直し方

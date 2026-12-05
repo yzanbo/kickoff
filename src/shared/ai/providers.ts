@@ -2,12 +2,11 @@
 import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 
 /**
- * AI によってできたりできなかったりすること。前の 9 つはプロバイダーのメソッドがあること（食い違いは capability.test.ts が見張る）、
+ * AI によってできたりできなかったりすること。前の 8 つはプロバイダーのメソッドがあること（食い違いは capability.test.ts が見張る）、
  * 後ろは実行・画面の決まり
  */
 export const PROVIDER_CAPABILITIES = [
   "fork",
-  "rewind_files",
   "subagent_log",
   "commands",
   "models",
@@ -89,7 +88,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume"],
+    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
     mcpToolTimeoutMs: null,

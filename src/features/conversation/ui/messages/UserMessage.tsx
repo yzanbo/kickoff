@@ -5,7 +5,6 @@ import { flushSync } from "react-dom";
 import type { ChatEventOf } from "@shared/chat/chatEvent";
 import { subagentAskOf } from "@shared/chat/prompts";
 import { handoffRequestExtra } from "@shared/chat/handoff";
-import { FILES_LOCKED_LABELS } from "@shared/chat/boundaries";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useSizeObserver } from "@/foundation/ui/hooks/useSizeObserver";
@@ -13,7 +12,7 @@ import { formatFullDateTime, formatMessageTime } from "@/foundation/ui/lib/time"
 import { CopyButton } from "@/foundation/ui/kit/CopyButton";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { AttachmentChips } from "@/features/attachments/ui";
-import { openKey, useOptionalChatScreen, useTimelineBusy, useTimelineOpen, CreatedChatMarks, useBeforeWorkplaceMove } from "@/features/chat/ui";
+import { openKey, useOptionalChatScreen, useTimelineBusy, useTimelineOpen, CreatedChatMarks } from "@/features/chat/ui";
 import { useRewindActions } from "@/features/conversation/ui/rewindContext";
 import { BubbleEditor } from "./BubbleEditor";
 import { bubbleEditKey } from "./bubbleEditKeys";
@@ -23,8 +22,6 @@ import { shouldCollapse } from "./collapse";
 import { useMessageMenu } from "./useMessageMenu";
 import { HandBackFromChip } from "@/features/childChats/ui";
 import { COMPACT_PROMPT_KINDS, compactKindOf, CompactPromptMark } from "@/features/compact/ui";
-import { useFeatureBlock } from "@/features/ai/ui";
-import { useBeforeProviderSwitch } from "@/features/providerSwitch/ui";
 
 /**
  * 自分の発言（吹き出し）。長い発言は途中まで出して「もっと見る / たたむ」で開閉する。
@@ -78,17 +75,12 @@ export function UserMessage({ event, createdChats }: { event: ChatEventOf<"user"
   const setDraft = (next: string | undefined) => setStored(next ?? null);
   // この画面で書き直しを始めたか（文の終わりにピントを置く。戻ったときに開いていた欄は、離れる前にピントがあったときだけ戻す）
   const [openedHere, setOpenedHere] = useState(false);
-  // ファイルを戻すのは、控えを使える AI で、区切り（作業場所の移動・AI の切り替え）より後の発言だけ。
-  // 書き直し（巻き戻し）はどの発言からもできる（写せなければ、コアが会話を記録で引き継ぐ）
-  const beforeMove = useBeforeWorkplaceMove(event.chat_id, event.id);
-  const beforeSwitch = useBeforeProviderSwitch(event.chat_id, event.id);
-  const filesBlock = useFeatureBlock("rewind_files") ?? (beforeMove ? FILES_LOCKED_LABELS.workplace_moved : beforeSwitch ? FILES_LOCKED_LABELS.provider_switched : null);
   // 書き直しを始める（作業中かは操作の部品が見る）
   const onEdit = rewind ? () => (setOpenedHere(true), setDraft(text)) : undefined;
-  // ファイルだけを、この発言を送る前の状態に戻す（ファイルの記録を取り始めてからの発言だけ）
   // 同じ文と添付を、新しい指示としてもう一度送る（文も添付もない発言では出さない）
   const resend = rewind && (text || attachments.length > 0) ? () => void rewind.resend(withHead(text), attachments) : undefined;
-  const restoreFiles = rewind && data.message_uuid && !filesBlock ? () => void rewind.restoreFiles(event.id) : undefined;
+  // ファイルだけを、この発言を送る前の状態に戻す（どの AI でも・区切りより前の発言でも。Kickoff が控えを取り始める前の発言は、押すとコアが断る）
+  const restoreFiles = rewind && data.message_uuid ? () => void rewind.restoreFiles(event.id) : undefined;
   const menu = useMessageMenu(text, <UserMessageMenuItems resend={resend} onEdit={onEdit} restoreFiles={restoreFiles} />, { eventId: event.id });
   return (
     <div

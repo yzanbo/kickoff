@@ -1,0 +1,67 @@
+/* ==== 巻き戻しの確かめのファイルの一覧（FileRestoreDialog） ==== */
+@layer feature {
+  /* 組（戻すファイル・ほかから変わったファイル・控えなかったファイル・もうない作業場所） */
+
+  .file-restore-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .file-restore-group-title {
+    margin: 0;
+    font-size: var(--fs-12);
+    font-weight: 600;
+  }
+
+  .file-restore-help,
+  .file-restore-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    line-height: 1.6;
+  }
+
+  /* 行が多ければ一覧の中でスクロールする（ボタンの行を窓の外へ押し出さない） */
+
+  .file-restore-list {
+    max-height: 160px;
+    margin: 0;
+    padding: 4px 8px;
+    overflow: auto;
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+    list-style: none;
+  }
+
+  .file-restore-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 22px;
+    font-size: var(--fs-12);
+  }
+
+  .file-restore-check {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .file-restore-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: text;
+  }
+
+  .file-restore-change {
+    flex: none;
+    color: var(--muted);
+  }
+}

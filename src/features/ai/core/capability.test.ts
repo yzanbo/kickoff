@@ -17,7 +17,6 @@ import { capabilitiesOf, hasCapability } from "./capability";
 /** メソッドがあることで決まる「できる」と、その口の名前 */
 const METHOD_OF: Partial<Record<ProviderCapability, keyof AgentProvider>> = {
   fork: "fork",
-  rewind_files: "rewindFiles",
   subagent_log: "subagentLog",
   commands: "commands",
   models: "models",
@@ -52,4 +51,4 @@ test("できることは本物の実装なら表のとおり、対応予定の A
   assert.equal(hasCapability(planned, "ask"), false);
 });
 
-const order = (c: ProviderCapability) => (["fork", "rewind_files", "subagent_log", "commands", "models", "ask", "login", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "claude_code_tools", "wrapped_sandbox", "auto_pre_compact", "plan_approval", "workplace_resume"] as const).indexOf(c);
+const order = (c: ProviderCapability) => (["fork", "subagent_log", "commands", "models", "ask", "login", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "claude_code_tools", "wrapped_sandbox", "auto_pre_compact", "plan_approval", "workplace_resume"] as const).indexOf(c);

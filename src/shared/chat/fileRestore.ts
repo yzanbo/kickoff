@@ -5,6 +5,13 @@
 export const FILE_CHANGES = ["modified", "added", "deleted"] as const;
 export type FileChange = (typeof FILE_CHANGES)[number];
 
+/** 戻すとそのファイルに起きること（一覧の行に添える） */
+export const FILE_RESTORE_LABELS: Record<FileChange, string> = {
+  modified: "中身を戻す",
+  added: "ゴミ箱へ",
+  deleted: "作り直す",
+};
+
 /** 戻すファイルの 1 行 */
 export interface RestoreFile {
   /** 絶対パス（ほかから変わったファイルを選ぶときの鍵） */
@@ -40,3 +47,6 @@ export interface SkippedFile {
 
 /** 控えないファイルの上限（バイト。これより大きいファイルは控えず、戻す前の一覧に出す） */
 export const SNAPSHOT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** 戻す前の確かめに添える、控えていないもの */
+export const NOT_SNAPSHOTTED_NOTE = "作業場所の外のファイルと、Git で無視するファイル（node_modules・.env など）は控えていないので戻りません。";

@@ -1,24 +1,21 @@
-// API のテスト: 分岐・巻き戻し・ファイルを戻す（共通の準備は testing/testServer.ts）
+// API のテスト: 分岐・巻き戻し（ファイルを戻すのは routes.fileSnapshots.test.ts。共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
 
-test("AI の切り替えより前の時点への巻き戻し・分岐は記録で引き継ぎ（区切りは写しを置き直す）、ファイルは戻さない", async () => {
-  const { call, api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
+test("AI の切り替えより前の時点への巻き戻し・分岐は記録で引き継ぐ（区切りは写しを置き直す）", async () => {
+  const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
   const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "前の発言" } })).body.id;
   await until(() => !runner.isBusy(chatId));
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2" } });
   await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
-  const [firstUser, secondUser] = store.events.list(chatId).filter((e) => e.type === "user");
+  const [, secondUser] = store.events.list(chatId).filter((e) => e.type === "user");
   const firstResult = store.events.list(chatId).find((e) => e.type === "result")!;
   store.events.add(chatId, { type: "provider_switched", from: "claude", to: "codex", handoff_context: "前の引き継ぎ" });
   // 離れた AI の覚え: 巻き戻す発言より前まで引き継いだものは残し、消す記録まで引き継いだものは捨てる
   store.chatProviderSessions.save(chatId, "gemini", "agy-old", firstResult.id);
   store.chatProviderSessions.save(chatId, "cursor", "cursor-old", store.events.latestId(chatId));
-  const files = await call("POST", `/api/chats/${chatId}/rewind-files`, { event_id: firstUser.id, dry_run: true });
-  assert.equal(files.status, 400);
-  assert.match(files.body.error, /AI を切り替える前/);
 
   // 分岐: 写さずに、その時点までの記録で引き継ぐ（区切りは起点と引き継ぎを外して置き直す）
   const forked = await api("POST /api/chats/:chatId/fork", { params: { chatId: chatId }, body: { event_id: firstResult.id } });
@@ -41,8 +38,6 @@ test("AI の切り替えより前の時点への巻き戻し・分岐は記録�
   const after = store.events.list(chatId);
   assert.deepEqual(after.slice(0, 7).map((e) => e.type), ["user", "effort", "result", "provider_switched", "transcript_handoff", "notice", "user"]);
   assert.deepEqual(after[3].data, { from: "claude", to: "codex" });
-  // 置き直した区切りより前の発言へは、まだファイルを戻せない
-  assert.equal((await call("POST", `/api/chats/${chatId}/rewind-files`, { event_id: firstUser.id, dry_run: true })).status, 400);
   // 最後まで終わったら、記録はもう添えない
   await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "3" } });
   await until(() => !runner.isBusy(chatId) && provider.prompts.length === 4);
@@ -130,7 +125,7 @@ test("巻き戻しの API: 自分の発言の手前まで戻し、書き直し�
   assert.equal(store.chats.get(kept.id)!.parent_event_id, firstResult.id);
   const { message_uuid, ...rewrittenData } = after[4].data as { message_uuid?: string };
   assert.deepEqual(rewrittenData, { text: "2 を書き直し", attachments: [attachment] });
-  // 発言には Claude Code に渡した ID を残す（ファイルを戻すときの目印）
+  // 発言には AI に渡した ID を残す（ファイルの控えを探す目印）
   assert.equal(message_uuid, provider.promptIds[2]);
   // 消した発言は全文検索にも残らない
   assert.deepEqual(store.events.search("書き直し", { chatId }).map((h) => h.event_id), [after[4].id]);
@@ -188,65 +183,6 @@ test("巻き戻すと、消した記録の頭（巻き戻した発言の ID）�
   assert.equal((await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: secondUser.id, text: "2 を書き直し" } })).status, 200);
   await until(() => !runner.isBusy(chatId) && provider.prompts.length === 3);
   assert.deepEqual(deleted, [{ type: "chat_events_deleted", project_id: project.id, chat_id: chatId, from_event_id: secondUser.id }]);
-});
-
-test("ファイルを戻す API: 自分の発言を送る前の状態にファイルだけ戻す（会話はそのまま）。dry_run は量だけ。戻せない・作業中は断る", async () => {
-  const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
-  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => store.chats.get(chatId)?.status === "completed");
-  const [user] = store.events.list(chatId).filter((e) => e.type === "user");
-  const messageId = user.type === "user" ? user.data.message_uuid : "";
-  assert.equal(messageId, provider.promptIds[0]);
-
-  // 量だけを見る（戻さない・お知らせも残さない）
-  const dry = await api("POST /api/chats/:chatId/rewind-files", { params: { chatId: chatId }, body: { event_id: user.id, dry_run: true } });
-  assert.deepEqual(dry.body, provider.rewindResult);
-  assert.deepEqual(provider.rewinds, [["s1", messageId, project.repo_path, true]]);
-  const events = store.events.list(chatId).length;
-  // 戻す: お知らせを残し、会話の記録は消さない
-  const done = await api("POST /api/chats/:chatId/rewind-files", { params: { chatId: chatId }, body: { event_id: user.id } });
-  // 応答は dry_run と同じ形（キーは files_changed。本当に戻したときの結果には変わったファイルが付かないので、先に量を測ってから戻す）
-  assert.deepEqual(done.body, provider.rewindResult);
-  assert.deepEqual(provider.rewinds.slice(1).map((r) => r[3]), [true, false]);
-  const after = store.events.list(chatId);
-  assert.equal(after.length, events + 1);
-  assert.match(JSON.stringify(after.at(-1)!.data), /2 個のファイル: a\.ts、b\.ts/);
-
-  // 戻せない（Claude Code が断った）・作業中
-  provider.rewindResult = { can_rewind: false, error: "No file checkpoint found" };
-  assert.equal((await api("POST /api/chats/:chatId/rewind-files", { params: { chatId: chatId }, body: { event_id: user.id, dry_run: true } })).status, 400);
-  provider.rewindResult = { can_rewind: true, files_changed: [] };
-  const release = provider.hold();
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2" } });
-  await until(() => runner.isBusy(chatId));
-  assert.equal((await api("POST /api/chats/:chatId/rewind-files", { params: { chatId: chatId }, body: { event_id: user.id } })).status, 409);
-  release();
-  await until(() => !runner.isBusy(chatId));
-});
-
-test("巻き戻しの API: restore_files なら、分岐する前にファイルも戻す（ファイルの記録は元のセッションにあるため）", async () => {
-  const { api, project, store, runner, provider } = setup({ features: ["chat", "childChats"] });
-  const chatId: number = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => store.chats.get(chatId)?.status === "completed");
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2" } });
-  await until(() => !runner.isBusy(chatId) && store.events.list(chatId).filter((e) => e.type === "result").length === 2);
-  const second = store.events.list(chatId).filter((e) => e.type === "user")[1];
-  const messageId = (second.data as { message_uuid: string }).message_uuid;
-  assert.equal((await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: second.id, text: "2'", restore_files: true } })).status, 200);
-  // 元のセッション（s1）で（量を測って）戻してから、分岐する
-  assert.deepEqual(provider.rewinds, [
-    ["s1", messageId, project.repo_path, true],
-    ["s1", messageId, project.repo_path, false],
-  ]);
-  assert.equal(provider.forks.length, 1);
-  await until(() => !runner.isBusy(chatId) && provider.prompts.length === 3);
-  assert.ok(store.events.list(chatId).some((e) => e.type === "notice" && /ファイルもこの発言を送る前の状態に戻しました/.test(JSON.stringify(e.data))));
-  // 戻せなければ、何も消さずに 400
-  provider.rewindResult = { can_rewind: false };
-  const count = store.events.list(chatId).length;
-  const third = store.events.list(chatId).filter((e) => e.type === "user")[1];
-  assert.equal((await api("POST /api/chats/:chatId/rewind", { params: { chatId: chatId }, body: { event_id: third.id, text: "x", restore_files: true } })).status, 400);
-  assert.equal(store.events.list(chatId).length, count);
 });
 
 test("巻き戻し・分岐: 写せない AI は記録で引き継ぎ、丸ごとしか写せない AI は会話の最後の時点だけ丸ごと写す", async () => {

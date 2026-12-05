@@ -20,7 +20,7 @@
 - 送信待ちと預かりは出す箱 `Outbox` 1 つで、変わるたびに `chat_outbox` に丸ごと書く。起動の確かめ（`gates.restart`）・止まったあと（`gates.recovery`）は送らない。門は保存しない。
 - 上の機能は `addTurnContributor` で実行に足す（order の順。門・砂場・圧縮前指示は 1 つ）。`afterTurn` は集める前の失敗でも 1 回呼ぶ。`hiddenDirs` の中は読める場所から外す。
 - 選択は `resolveChatOptions`。砂場と編集先の制限は作るときにアプリの既定を書く（分岐は元を引き継ぐ）。
-- 巻き戻し・分岐・子チャットは写せなければ記録で引き継ぐ（`continuation.ts`・`transcriptHandoff*.ts`。写した元の記録も `conversation_copied` から）。区切りより前へはファイルを戻さない（`@shared/chat/boundaries`）。
+- 巻き戻し・分岐・子チャットは写せなければ記録で引き継ぐ（`continuation.ts`・`transcriptHandoff*.ts`。写した元の記録も `conversation_copied` から）。ファイルは控えから戻す（AI・区切りによらない）。
 - AI のツールは呼ぶたびに相手・設定・深さを引き直し、先に確かめてから変える。自分を含む操作は `reserveAtTurnEnd` で終わりに。承認を聞くのは `create_chat`・`move_workplace` の carry・ほかのプロジェクトへの書き込み。
 
 ## 落とし穴

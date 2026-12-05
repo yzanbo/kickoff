@@ -4,7 +4,7 @@ import { realClaudeSdk, type ClaudeProviderOptions, type ClaudeSdk } from "./sdk
 import { claudeSessionStore, findSessionFile, removeSession, writeRecentSegments } from "./sessionFiles";
 import { errorMessage } from "@shared/foundation/errors";
 import { TERMINAL_ONLY_COMMANDS } from "./labels";
-import type { FileRewindResult, ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
+import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
 import { agentEnv } from "./env";
 import { authStatusPlan, type ClaudeAuthStatus } from "./internals";
@@ -143,18 +143,6 @@ export class ClaudeProvider implements AgentProvider {
     let messages = await this.sdk.getSubagentMessages(sessionId, agentId, { dir: cwd }).catch(() => []);
     if (messages.length === 0) messages = await this.sdk.getSubagentMessages(sessionId, agentId).catch(() => []);
     return subagentLogOf(messages);
-  }
-
-  /** ファイルを、会話の自分の発言（messageId）を送る前の状態に戻す（dryRun なら戻さずに量だけ）。発言は送らずにセッションを開いて頼む */
-  async rewindFiles(sessionId: string, messageId: string, cwd: string, dryRun: boolean): Promise<FileRewindResult> {
-    const result = await this.withIdleSession((q) => q.rewindFiles(messageId, { dryRun }), { cwd, resume: sessionId, enableFileCheckpointing: true });
-    return {
-      can_rewind: result.canRewind,
-      ...(result.error ? { error: result.error } : {}),
-      ...(result.filesChanged ? { files_changed: result.filesChanged } : {}),
-      ...(result.insertions !== undefined ? { insertions: result.insertions } : {}),
-      ...(result.deletions !== undefined ? { deletions: result.deletions } : {}),
-    };
   }
 
   /** 最初のメッセージから短いチャット名を作る（軽いモデルで 1 回だけ問い合わせる） */

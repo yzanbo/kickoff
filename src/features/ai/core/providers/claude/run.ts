@@ -98,8 +98,6 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
           ...(params.turnContext ? { UserPromptSubmit: [turnContextHook(params.turnContext)] } : {}),
         }),
         includePartialMessages: true,
-        // 編集の前のファイルを取っておく（巻き戻しで、自分の発言の時点のファイルに戻せるように）
-        enableFileCheckpointing: true,
         // AI に見せないノートは権限の deny にも入れる（Grep・Glob の結果から外す。砂場を切ったチャットでも効く）
         ...settingsOf(params),
         // Bash を砂場に入れ、書ける場所を作業場所・ノートのフォルダ・決まりの例外だけにする（止めるのは OS）
