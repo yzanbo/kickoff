@@ -1,6 +1,9 @@
 // Monaco の編集の部品の入口。editor.main から、補完・型チェックの言語サービス（languages/features）と LSP を除いたもの
 // （言語サービスは .ts などを開くと重い処理を始めるので入れない。色付けの定義 languages/definitions は残す）。
 // Monaco を上げたときは、node_modules/monaco-editor/esm/vs/editor/editor.main.js と見比べて作り直す
+// 日本語の文言（右クリックのメニュー・コマンドパレットなど）。Monaco の文言は読み込んだときに番号で引くものがあるので、
+// ほかの Monaco のモジュールより先に読む（いちばん上から動かさない）
+import "../../../../node_modules/monaco-editor/esm/vs/nls/lang/ja.js";
 import "../../../../node_modules/monaco-editor/esm/vs/languages/definitions/abap/register.js";
 import "../../../../node_modules/monaco-editor/esm/vs/languages/definitions/apex/register.js";
 import "../../../../node_modules/monaco-editor/esm/vs/languages/definitions/azcli/register.js";
