@@ -97,6 +97,7 @@ export default function TerminalPane({ termKey, cwd, command, env, meta, visible
     <div
       className="terminal-pane"
       // ⌘ のないキー（⌃B・⌃K・Esc など）はシェルのもの。アプリのショートカットやパネルを閉じる Esc に渡さない
+      // （⌃`・⌃Tab・⌃1〜⌃9 などは、殻が捕捉の段階でここより先に受ける。terminalSession.ts）
       onKeyDown={(e) => {
         selectionMenu.handlers.onKeyDown();
         if (!e.metaKey) e.stopPropagation();

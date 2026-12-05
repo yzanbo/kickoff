@@ -1,6 +1,6 @@
 // キーの登録の一覧: ⌘K に出す操作・どこでも効くキー・その場所だけで効くキー・変えられないキーを 1 つの一覧に置く。
 // 判定（殻の keydown と部品の matchKeyOf）・キーの表示・⌘K の行が同じ一覧を読む。項目は機能が ui/contributes.ts で commands.item({…}) を出す。
-// どこでも効くキーの決まり: 部品が先に受けたキー（defaultPrevented）は扱わない・capture の項目はほかより先に受ける（ターミナルの中でも効く）・エディタの中は editorPlaces.ts で振り分ける。
+// どこでも効くキーの決まり: 部品が先に受けたキー（defaultPrevented）は扱わない・capture の項目はほかより先に受ける（ターミナルの中でも効く）・キーを自分で受ける部品（エディタ・ターミナル）の中は keyPlaces.ts で振り分ける。
 // 利用者が変えたキーは画面の保存（storage.ts）に置き、判定と表示はどれも、いまのキー（currentKeysOf）を読む。キーの書き方と判定は keyCombo.ts
 import type { ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
@@ -80,7 +80,7 @@ export interface FixedKey {
   /** どの項目にも付けられないキー（Mac が先に受けて Kickoff に届かない・取られるとアプリを終える・隠すなどができなくなる） */
   readonly reserved?: true;
   /**
-   * エディタの中では、どこでも効くキーを動かさない（エディタが使わなかったときも。1 行目の ⌥⌘↑ でプロジェクトを替えない。editorPlaces.ts）。
+   * エディタの中では、どこでも効くキーを動かさない（エディタが使わなかったときも。1 行目の ⌥⌘↑ でプロジェクトを替えない。keyPlaces.ts）。
    * 同じキーのどこでも効く操作の行に、エディタの中ではこちらになると出す
    */
   readonly shadowsEverywhere?: true;

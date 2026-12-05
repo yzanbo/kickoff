@@ -3,9 +3,9 @@
 // ぶつかり方は効く場所で分ける: 同じ場所（どちらも「どこでも」も。使えるとき when の違いは見ない）は、付け替える（相手から外す）かを聞く。
 // 「どこでも」とその場所だけなら、その場所ではその場所のキーが先に動くと知らせる（ほかより先に受けるどこでも効くキーとは一緒に使えないので聞く）。
 // 場所が分かれるなら、そのまま付ける。項目の既定のキーは断る決まりと知らせに当てない（Kickoff が選んだキー。ぶつかりは見る）
-import { IS_MAC } from "@/foundation/ui/lib/keys";
+import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
 import { currentKeysOf, defaultKeysOf, EVERYWHERE, isChangeable, isCommand, keyChipsOf, placesOf, whereOf, type Command, type KeyEntry, type KeyOverrides, type LocalKey } from "./commands";
-import { keyLabel, sameCombo, splitCombo, typesText, type KeyCombo } from "./keyCombo";
+import { digitKeys, keyLabel, matchKey, sameCombo, splitCombo, typesText, type KeyCombo } from "./keyCombo";
 
 /** 付け替えるときに外す、ほかの項目のキー（1〜9 の項目は修飾キーの組ごとの 9 つ） */
 export interface KeyClash {
@@ -37,6 +37,11 @@ const TEXT_EDITING_KEYS: readonly KeyCombo[] = [
 const IME_KEYS: readonly KeyCombo[] = ["ctrl+j", "ctrl+k", "ctrl+l", "ctrl+;", "ctrl+:", "ctrl+shift+j", "ctrl+shift+k", "ctrl+shift+l"];
 /** Mac のサービスのキー（文を選んでいるときに、Kickoff が受けなければサービスが動く） */
 const SERVICE_KEYS: readonly KeyCombo[] = ["shift+mod+a", "shift+mod+l", "shift+mod+m", "shift+mod+y"];
+/**
+ * シェルがほとんど使わない ⌃ のキー（⌃Tab はシェルでは Tab と区別されず、⌃1〜⌃9 はまず使わない）。ターミナルの中でも、どこでも効くキーに付いていれば
+ * Kickoff が先に受ける（⌃3〜⌃8 の制御文字はシェルに送れなくなる）。ほかの ⌘ のないキーはシェルに送るので、どこでも効く操作に付けたときに知らせる
+ */
+const SHELL_SPARE_KEYS: readonly KeyCombo[] = ["ctrl+Tab", "ctrl+shift+Tab", ...digitKeys("ctrl")];
 const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
 /** 一覧に場所を並べる数（多ければ「ほか n か所」） */
 const PLACES_SHOWN = 3;
@@ -48,6 +53,9 @@ const typingAt = (entry: Command | LocalKey): boolean => isCommand(entry) || ent
 /** ほかより先に受けるどこでも効く項目（capture・エディタが先に受けても走る）: その場所のキーと同じキーにすると、片方しか動かない */
 const firstEverywhere = (entry: KeyEntry): boolean => isCommand(entry) && Boolean(entry.capture || entry.evenIfHandled);
 const windowsOf = (command: Command) => command.windows ?? "main";
+
+/** 押したキーが、シェルがほとんど使わない ⌃ のキーか（ターミナルが registerKeyPlaces の only に渡す） */
+export const isShellSpareKey = (e: KeyInput, mac = IS_MAC): boolean => SHELL_SPARE_KEYS.some((combo) => matchKey(e, combo, mac));
 
 /** 閉じる・やめる・決めるのキー（全部は外せない） */
 export const isRequired = (entry: KeyEntry): boolean => "kind" in entry && entry.kind === "local" && entry.required === true;
@@ -92,7 +100,9 @@ function cautionsOf(entry: Command | LocalKey, fresh: readonly KeyCombo[], mac: 
     notes.push(`${keysText(entry, desktop, mac)} は、Mac の設定で「デスクトップ ${n} へ切り替え」をオンにしていると届きません`);
   }
   for (const combo of fresh.filter((c) => inList(SERVICE_KEYS, c))) notes.push(`${keyLabel(combo, mac)} は Mac のサービスにも使われていて、この操作が動かない所で文を選んで押すと、サービスが動きます`);
-  if (isCommand(entry) && !entry.capture && fresh.some((combo) => !modsOf(combo).includes("mod"))) notes.push("⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません");
+  if (isCommand(entry) && !entry.capture && fresh.some((combo) => !modsOf(combo).includes("mod") && !inList(SHELL_SPARE_KEYS, combo))) {
+    notes.push("⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません");
+  }
   // 数字・Space の位置はどの配列でも同じなので、英字・記号のキーの位置だけ
   const byPosition = fresh.filter((combo) => /^code:(?!Digit|Space)/.test(splitCombo(combo).key));
   for (const combo of byPosition) notes.push(`${keyLabel(combo, mac)} はキーの位置で覚えます（キー配列を変えると、同じ位置にある別のキーで動きます）`);

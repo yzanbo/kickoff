@@ -4,10 +4,12 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import { errorMessage } from "@shared/foundation/errors";
+import { isShellSpareKey, registerKeyPlaces } from "@/foundation/ui/commands";
 import type { TerminalServerMessage, TerminalTabMeta } from "@shared/terminal/types";
 import type { AppliedTheme } from "@/foundation/ui/theme/appliedTheme";
 import { terminalSocketUrl, terminalsApi } from "./api/terminals";
 import type { NativeTerminal } from "./native";
+import { TERMINAL_PLACE } from "./keys";
 import { windowOwner } from "./terminalOwner";
 import { terminalFont, terminalTheme } from "./terminalTheme";
 
@@ -60,6 +62,8 @@ export function createTerminalSession(el: HTMLDivElement, opts: TerminalSessionO
   // URL は ⌘ を押しながら押すと開く（VS Code と同じ）
   term.loadAddon(new WebLinksAddon((event, uri) => event.metaKey && opts.openUrl(uri)));
   term.open(el);
+  // シェルがほとんど使わない ⌃ のキー（⌃Tab・⌃⇧Tab・⌃1〜⌃9）は、どこでも効くキーに付いていれば、シェルより先に殻が受ける（ほかの ⌘ のないキーはシェルへ）
+  const unregisterKeys = registerKeyPlaces(el, [TERMINAL_PLACE], isShellSpareKey);
   // GPU で描く（速く、プロンプトの区切り記号（Powerline）や罫線も、文字にない分を自前で描ける）。使えなければ普通の描き方に戻す
   try {
     const webgl = new WebglAddon();
@@ -162,6 +166,7 @@ export function createTerminalSession(el: HTMLDivElement, opts: TerminalSessionO
   const dispose = () => {
     alive = false;
     socket?.close();
+    unregisterKeys();
     input.dispose();
     resize.dispose();
     observer.disconnect();

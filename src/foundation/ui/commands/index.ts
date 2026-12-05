@@ -25,12 +25,12 @@ export {
   whereOf,
 } from "./commands";
 export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";
-export { canLeaveKeys, judgeKeys, shadowNotesOf } from "./keyRules";
+export { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf } from "./keyRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";
 export { comboOf, digitKeys, keyLabel, matchKey, menuAcceleratorOf, modifiersLabel, normalizeCombo, sameCombo, splitCombo } from "./keyCombo";
 export type { HeldModifiers, KeyCombo } from "./keyCombo";
 export { KeyHint, useCommandKeyList, useCommandKeys, useKeyOverrides, withKey } from "./KeyHint";
 export { keyCaptureProps, useCommandShortcuts } from "./useCommandShortcuts";
-export { registerEditorPlaces } from "./editorPlaces";
+export { registerKeyPlaces } from "./keyPlaces";
 export { commandHandler, useCommandHandler } from "./commandHandler";
 export { devtoolsOfFocused, REFRESH_COMMAND_ID, refreshFocused } from "./focusedActions";

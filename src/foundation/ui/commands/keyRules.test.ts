@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { digitKeys, EVERYWHERE, fixedKey, localKey, type Command, type KeyEntry } from "./index";
-import { canLeaveKeys, judgeKeys, shadowNotesOf, type KeyVerdict } from "./keyRules";
+import { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf, type KeyVerdict } from "./keyRules";
 
 const command = (id: string, title: string, keys?: string | string[], extra: Partial<Command> = {}): Command => ({ id, title, keys, run: () => {}, ...extra });
 
@@ -94,13 +94,34 @@ test("judgeKeys: 1〜9 の項目は修飾キーの組の 9 つをまとめて外
   const verdict = judge(sidebar, ["ctrl+code:Digit3"]);
   assert.equal(verdict.kind, "clash");
   assert.deepEqual(verdict.kind === "clash" && verdict.clashes.map((c) => [c.keys, c.message]), [[digitKeys("ctrl"), "⌃3 は「n 番目のプロジェクト」で使っています。付け替えると ⌃1〜⌃9 をまとめて外します"]]);
-  assert.deepEqual(notesOf(verdict), ["⌃3 は、Mac の設定で「デスクトップ 3 へ切り替え」をオンにしていると届きません", "⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません"]);
+  // ⌃1〜⌃9 はターミナルの中でも Kickoff が先に受けるので、ターミナルの知らせは出さない
+  assert.deepEqual(notesOf(verdict), ["⌃3 は、Mac の設定で「デスクトップ 3 へ切り替え」をオンにしていると届きません"]);
   assert.deepEqual(notesOf(judge(projectN, digitKeys("ctrl"), { "sidebar.projectN": digitKeys("alt+mod") })), []);
   assert.deepEqual(notesOf(judge(projectN, digitKeys("alt+ctrl"))), ["⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません"]);
   assert.deepEqual(notesOf(judge(palette, ["shift+mod+a"])), ["⇧⌘A は Mac のサービスにも使われていて、この操作が動かない所で文を選んで押すと、サービスが動きます"]);
   assert.deepEqual(notesOf(judge(palette, ["alt+mod+code:KeyK"])), ["⌥⌘K はキーの位置で覚えます（キー配列を変えると、同じ位置にある別のキーで動きます）"]);
   // ほかより先に受ける操作は、ターミナルの中でも効く
   assert.deepEqual(notesOf(judge(terminal, ["ctrl+alt+code:KeyT"])), ["⌃⌥T はキーの位置で覚えます（キー配列を変えると、同じ位置にある別のキーで動きます）"]);
+});
+
+test("judgeKeys: シェルがほとんど使わない ⌃ のキー（⌃Tab・⌃⇧Tab・⌃1〜⌃9）は、ターミナルの中でも効くので知らせない", () => {
+  assert.deepEqual(notesOf(judge(palette, ["ctrl+Tab"])), []);
+  assert.deepEqual(notesOf(judge(palette, ["ctrl+shift+Tab"])), []);
+  assert.deepEqual(notesOf(judge(palette, ["ctrl+g"])), ["⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません"]);
+  assert.deepEqual(notesOf(judge(palette, ["alt+Tab"])), ["⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません"]);
+});
+
+test("isShellSpareKey: ⌃Tab・⌃⇧Tab・⌃1〜⌃9（数字はキーの位置）だけ", () => {
+  const press = (key: string, code: string, mods: { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }) => ({ key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+  assert.equal(isShellSpareKey(press("Tab", "Tab", { ctrlKey: true }), true), true);
+  assert.equal(isShellSpareKey(press("Tab", "Tab", { ctrlKey: true, shiftKey: true }), true), true);
+  assert.equal(isShellSpareKey(press("1", "Digit1", { ctrlKey: true }), true), true);
+  assert.equal(isShellSpareKey(press("9", "Digit9", { ctrlKey: true }), true), true);
+  assert.equal(isShellSpareKey(press("0", "Digit0", { ctrlKey: true }), true), false);
+  assert.equal(isShellSpareKey(press("e", "KeyE", { ctrlKey: true }), true), false);
+  assert.equal(isShellSpareKey(press("Tab", "Tab", {}), true), false);
+  assert.equal(isShellSpareKey(press("Tab", "Tab", { metaKey: true }), true), false);
+  assert.equal(isShellSpareKey(press("¡", "Digit1", { ctrlKey: true, altKey: true }), true), false);
 });
 
 test("judgeKeys: 2 か所で効くキーは、どちらの場所の項目ともぶつかり、ほかの場所とは分かれる", () => {

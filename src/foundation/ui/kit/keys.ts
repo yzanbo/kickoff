@@ -144,7 +144,7 @@ export const documentKeys = {
   save: localKey({ id: "document.save", title: "保存", keys: "mod+s", where: "ノート・ファイル・表" }),
 };
 
-/** エディタ（ファイルの Monaco・ノートと SQL の CodeMirror）が決めていて、どこでも効くキーと重なるキー。ほかのエディタの既定のキーには、どこでも効くキーが先に動く（commands の editorPlaces.ts） */
+/** エディタ（ファイルの Monaco・ノートと SQL の CodeMirror）が決めていて、どこでも効くキーと重なるキー。ほかのエディタの既定のキーには、どこでも効くキーが先に動く（commands の keyPlaces.ts） */
 const EDITORS = ["ファイルのエディタ", "ノートの本文", "SQL の入力欄"];
 export const editorKeys = {
   // 毎日使う編集のキーなので、エディタが使わなかったとき（字下げのない行・1 行目・コメントの書き方のない文書）も、どこでも効くキーを動かさない
