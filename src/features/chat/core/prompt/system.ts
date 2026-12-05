@@ -115,11 +115,14 @@ const CLAUDE_WORK_LINES = [
 /** 会話ごと移る機能は使えない（共通のチャット。Git で管理しない作業フォルダなのでワークツリーの道は伝えない） */
 const CLAUDE_COMMON_PLACE_LINE = `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。`;
 
-/** 会話ごと移る機能は使えず、書き換えを分けるなら Kickoff のワークツリーを提案する（サブエージェントのワークツリーの名前の付け方も） */
-const CLAUDE_PLACE_LINE = `- 会話ごと別のフォルダへ移る機能（Claude Code の EnterWorktree / ExitWorktree）は使えません。書き換えを分けたいときは、自分でチャットもワークツリーも作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください（サブエージェントの isolation: "worktree" はこれまでどおり使えます。そのサブエージェントに別の名前のブランチで作業させるときは、新しく作らずに git branch -m <名前> で名前を変えるよう伝えてください。新しく作ると、Claude Code が作った worktree-agent-… のブランチが空のまま残ります）。`;
+/** 書き換えを分けたいときは Kickoff のワークツリーのチャットを提案させる（自分でワークツリーを作ると Kickoff の記録と実際の場所がずれる）。worktree: 作らせないワークツリーの呼び方 */
+const suggestWorktree = (worktree: string) => `書き換えを分けたいときは、自分でチャットも${worktree}も作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください`;
 
-/** 書き換えを分けたいときの代わりの道（Claude Code のツールを持たない AI。自分でワークツリーを作ると Kickoff の記録と実際の場所がずれる） */
-const WORKTREE_LINE = `- 書き換えを分けたいときは、自分でチャットもワークツリー（git worktree add）も作らずに、利用者に「画面の［ワークツリーを作る］で作ったワークツリーのチャットで行うか、ワークツリーの子チャットを作るか」を提案してください。`;
+/** 会話ごと移る機能は使えず、書き換えを分けるなら Kickoff のワークツリーを提案する（サブエージェントのワークツリーの名前の付け方も） */
+const CLAUDE_PLACE_LINE = `${CLAUDE_COMMON_PLACE_LINE}${suggestWorktree("ワークツリー")}（サブエージェントの isolation: "worktree" はこれまでどおり使えます。そのサブエージェントに別の名前のブランチで作業させるときは、新しく作らずに git branch -m <名前> で名前を変えるよう伝えてください。新しく作ると、Claude Code が作った worktree-agent-… のブランチが空のまま残ります）。`;
+
+/** 書き換えを分けたいときの代わりの道（Claude Code のツールを持たない AI） */
+const WORKTREE_LINE = `- ${suggestWorktree("ワークツリー（git worktree add）")}。`;
 
 /**
  * 作業の進め方（中断・裏のコマンド・サブエージェントの再開・作業場所）。作業場所は Kickoff が決めて覚えるので、会話ごと別のフォルダへ移らせない
