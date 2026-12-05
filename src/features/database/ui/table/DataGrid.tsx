@@ -5,7 +5,7 @@ import type { DbColumnInfo, DbSort, DbValue } from "@shared/database/types";
 import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
-import { cellKind, cellText } from "@/features/database/ui/dbFormat";
+import { cellCopyText, cellKind, cellText } from "@/features/database/ui/dbFormat";
 import { databaseKeys } from "@/features/database/ui/keys";
 import type { ColumnKeys } from "./dbRowTools";
 import { editableText, type TableCellState, type TableRowState } from "./tableEdits";
@@ -138,10 +138,11 @@ export function DataGrid({
     if (editing || !picked) return;
     if (matchKeyOf(e, databaseKeys.copyCell)) {
       const value = rows[picked.row]?.[picked.col];
-      if (value === undefined) return;
+      // 足す行の既定値のセルはまだ値がない（右クリックの「値をコピー」と同じく写さない）
+      const text = value === undefined || edit?.cellState(picked.row, picked.col) === "default" ? null : cellCopyText(value);
+      if (text === null) return;
       e.preventDefault();
-      // NULL・空文字は空で写す（セルに出した文を写さない）
-      void navigator.clipboard.writeText(value === null || value === "" ? "" : cellText(value));
+      void navigator.clipboard.writeText(text);
       return;
     }
     if (edit && matchKeyOf(e, databaseKeys.editCell)) {
