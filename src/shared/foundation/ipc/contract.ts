@@ -113,7 +113,7 @@ export const FOUNDATION_IPC = {
     defaultBrowserName: invoke<[], string | null>(),
     /**
      * 既定のブラウザで http(s) のページを開く（メインは URL を読み直し、http(s) でなければ断る。新しいウィンドウの要求では開かない）。
-     * 画面のリンクはリンクを開く入口（linkOpen.ts の openLink）から openBrowser で開くので、これを呼ぶのは決まった URL だけ（更新のページ）
+     * 画面のリンクはリンクを開く関数（linkOpen.ts の openLink）から openBrowser で開くので、これを呼ぶのは決まった URL だけ（更新のページ）
      */
     openWebUrl: invoke<[url: string]>(),
   },

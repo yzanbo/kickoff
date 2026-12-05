@@ -68,7 +68,7 @@ export const installedBrowsers = (): Promise<ExternalBrowserId[]> | undefined =>
 export const defaultBrowserName = (): Promise<string | null> | undefined => window.kickoff?.externalApps.defaultBrowserName();
 
 /**
- * 外部のブラウザ（app。default は既定のブラウザ）で http(s) のページを開く（確かめは出さない。リンクを開く入口 linkOpen.ts の openLink と「外部で開く」のボタンが呼ぶ）。
+ * 外部のブラウザ（app。default は既定のブラウザ）で http(s) のページを開く（確かめは出さない。リンクを開く関数（linkOpen.ts の openLink）と「外部で開く」のボタンが呼ぶ）。
  * Mac のアプリではメインの IPC（openBrowser。メインが URL を読み直し、選んだブラウザで開けなければ既定のブラウザ）で開く。
  * Mac のアプリでなければ（ブラウザで開いた画面）、ブラウザの新しいタブ（開き元を渡さない）
  */

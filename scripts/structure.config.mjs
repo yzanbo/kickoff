@@ -243,7 +243,8 @@ export default {
     },
     {
       name: "no-word-kuchi",
-      files: ["src/**", "mobile/src/**", "scripts/**", "*.{ts,mjs}"],
+      // 画面・AI・利用者に出る文はコードの外（リリースノート・メニューバーの Swift・スマホの設定・フック）にもあるので、日本語を書くファイル全部を見る
+      files: ["src/**", "mobile/**", "scripts/**", "native/**", "release-notes/**", ".githooks/**", "build/**", "*.{ts,mjs,yml,json,toml}"],
       allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"],
       tests: "include",
       forbid: [{ text: "口", except: ["入口"] }],
