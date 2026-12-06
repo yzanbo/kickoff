@@ -50,6 +50,12 @@ test("appMenuPassKeys: どこでも効くキーとその場所のキーの、い
   ]);
 });
 
+test("appMenuPassKeys: Fn の印のキー（F キー・矢印・Home・End・PageUp・PageDown・前方削除）は戻さない（メニューが画面より先に受けてしまうため）", () => {
+  const moves: Command = { id: "t.moves", title: "前のプロジェクト", keys: ["mod+alt+ArrowUp", "mod+ArrowDown", "ctrl+Home", "mod+PageDown", "alt+mod+Delete", "mod+k"], run: () => {} };
+  const editCell = localKey({ id: "t.cell", title: "セルを書き直す", keys: ["Enter", "F2", "ctrl+F12"], where: "結果の表" });
+  assert.deepEqual(appMenuPassKeys([], [moves, editCell], {}), [{ combo: "mod+k", accelerator: "Command+K" }]);
+});
+
 /** 偽の文書（ピントのある要素と、iframe の中の文書だけ） */
 interface FakeElement {
   tagName: string;

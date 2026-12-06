@@ -1,6 +1,7 @@
 // アプリのメニュー（Mac のメニューバー）の、画面の操作を呼ぶ項目。機能が contributes.ts で appMenuItems に出し、殻（AppShell）が startAppMenu で
 // 名前（キーの登録の一覧の項目の名前）といまのキーをメインに渡し（キーを変えたら渡し直す）、メインから onRun が届いたら走らせる。
-// 画面が先にキーを受けるので、メニューのキーが効くのは画面・ページが使わなかったときだけ（Kickoff のブラウザのページの中で押した ⌘R など）。
+// 画面が先にキーを受けるので、メニューのキーが効くのは画面・ページが使わなかったときだけ（Kickoff のブラウザのページの中で押した ⌘R など。
+// F キー・矢印などの Fn の印のキーは、合う項目があればメニューが先）。
 // 開発者ツール（DEVTOOLS_MENU_ID）はメインが自分で開き、ブラウザのページにピントがあるときだけここに届く（foundation/desktop/app/appMenu.ts）。
 // 入れ子の文書（ブラウザのページ・図・Word などの表示・PDF）で押したキーは画面の keydown に届かないので、文書が使わなかったキーを
 // メニューの隠した項目で受けて戻してもらい（appMenuPassKeys）、その文書の要素で押したキーとして渡し直す（receivePassedKey）
@@ -14,6 +15,7 @@ import {
   menuAcceleratorOf,
   readKeyOverrides,
   runCommand,
+  splitCombo,
   subscribeKeyOverrides,
   type KeyEntry,
   type KeyOverrides,
@@ -49,8 +51,15 @@ export function appMenuSpecs(items: readonly AppMenuItem[], entries: readonly Ke
 }
 
 /**
- * 入れ子の文書が使わなかったときに画面へ戻すキー: どこでも効くキーとその場所だけで効くキーの、いまのキーのうちメニューで受けられるもの。
- * 画面の操作の項目とアプリのメニューの決まった項目のキーは除く（その項目が受ける）。同じメニューのキーは 1 つだけ
+ * Mac が Fn の印を付けるキー（F1〜F24・矢印・Home・End・PageUp・PageDown・前方削除）。Chromium は、このキーに合うメニューの項目
+ * （隠した項目も）があると、画面より先にメニューへ渡して画面には送らないので、戻すキーにすると本体の画面でも効かなくなる。
+ * 入れ子の文書が使わなかったかを知る道もないので、文書の中ではこのキーは文書のまま
+ */
+const MAC_FUNCTION_KEY = /^(F([1-9]|1[0-9]|2[0-4])|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Delete)$/;
+
+/**
+ * 入れ子の文書が使わなかったときに画面へ戻すキー: どこでも効くキーとその場所だけで効くキーの、いまのキーのうちメニューで受けられるもの
+ * （Fn の印のキーは除く）。画面の操作の項目とアプリのメニューの決まった項目のキーは除く（その項目が受ける）。同じメニューのキーは 1 つだけ
  */
 export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: readonly KeyEntry[], overrides: KeyOverrides): AppMenuPassKey[] {
   const menuKeys = Object.values(appMenuKeys).flatMap((entry) => defaultKeysOf(entry).flatMap((combo) => menuAcceleratorOf(combo) ?? []));
@@ -60,7 +69,7 @@ export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: read
     if (!isChangeable(entry)) continue;
     for (const combo of currentKeysOf(entry, overrides)) {
       const accelerator = menuAcceleratorOf(combo);
-      if (accelerator === null || taken.has(accelerator)) continue;
+      if (accelerator === null || taken.has(accelerator) || MAC_FUNCTION_KEY.test(splitCombo(combo).key)) continue;
       taken.add(accelerator);
       keys.push({ combo, accelerator });
     }
