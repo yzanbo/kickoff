@@ -4,9 +4,11 @@ import type { Chat } from "@shared/chat/types";
 import { workplaceMoveContract } from "@shared/workplaceMove/contract";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { requireProject } from "@/foundation/core/http/lookups";
+import { Invalid } from "@/foundation/core/errors";
 import { branchName } from "@/foundation/core/http/zodParts";
 import { descendantsOf, type ChatRunner, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { createMover } from "./move";
+import { CHILD_PROJECT_MOVE_REFUSAL } from "./target";
 import { planUserWorkplaceMove, workplaceMoveCheck, type WorkplaceUserMoveDeps } from "./userMove";
 
 export interface WorkplaceMoveRouteDeps extends Pick<WorkplaceUserMoveDeps, "terminals" | "workplace"> {
@@ -27,6 +29,8 @@ export function workplaceMoveRoutes({ store, runner, move, terminals, workplace,
       run: async ({ chatId: chat, body }) => {
         const target = requireProject(store, body.project_id);
         if (target.id === chat.project_id) return chat;
+        // 子チャットだけは移さない（親を置いたまま、ほかのプロジェクトの親のないチャットになるため）。移すのはいちばん上の親チャットから
+        if (chat.parent_chat_id !== null) throw new Invalid(CHILD_PROJECT_MOVE_REFUSAL);
         // 子チャット（子・孫…）も一緒に移す
         const family = descendantsOf(store.chats, chat.id);
         for (const c of [chat, ...family]) runner.requireIdle(c.id, "移動");

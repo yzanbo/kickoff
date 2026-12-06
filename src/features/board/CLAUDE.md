@@ -12,7 +12,7 @@
 ## 決まり
 
 - 状態の列は AI の状態から `boardColumnOf` で決め、人は動かさない。
-- グループの列・段へ落とすのは `useGroupDropTargets`（アーカイブ済みは確かめて戻してから入れる）。
+- グループの列・段へ落とすのは `useGroupDropTargets`（選んだカードはまとめて。決まりはサイドバーと同じ。アーカイブ済みは確かめて戻してから入れる）。
 - プロジェクトのボードはチャットを開かず、カードを押すと「チャット」タブへ移って開く（`useChatsTabLinks` の `BoardChats`）。全プロジェクトのボードはそのプロジェクトへ移って開く。ボードはパネルを持たない。
 - ボードごとの違いは `useBoardCards` の `classFor` などだけで渡す（カードを描く所を増やさない）。
 - 見え方は 1 つの設定 `BoardViewState`。全プロジェクトとプロジェクトのボードで別のキー（`layoutAll`・`layoutProject`）。部品は `useBoard()` から読み、`allProjects` を props で渡さない。列・段の決まりは純粋な `boardLayout` に足す。

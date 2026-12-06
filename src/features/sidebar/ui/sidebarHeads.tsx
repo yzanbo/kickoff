@@ -35,8 +35,8 @@ function BucketMark({ bucket }: { bucket: Bucket }) {
 }
 
 /** まとまり（グループ・No Group・作業場所）のいちばん下の「アーカイブ済み」の落とし先（落とすとアーカイブ。中の行をまとまりへ落とすと戻す） */
-function ArchiveDropFrame({ projectId, chats, groupId, children }: { projectId: number; chats: readonly Chat[]; groupId: number | null | undefined; children: ReactNode }) {
-  const drop = useBucketArchiveDrop(projectId, chats, groupId);
+function ArchiveDropFrame({ projectId, groupId, children }: { projectId: number; groupId: number | null | undefined; children: ReactNode }) {
+  const drop = useBucketArchiveDrop(projectId, groupId);
   return (
     <div className={cx("archive-drop nested-archive", dropClass(drop))} {...drop.props}>
       {children}
@@ -62,8 +62,6 @@ const PINNED_LIST: HeadSpec = {
 
 export interface WorkspaceHeadsInput {
   projectId: number;
-  /** プロジェクトのチャット（アーカイブ済みも。落としたチャットを引く） */
-  chats: readonly Chat[];
   /** 見出しの下の一覧（グループの見出しを出していないときの一覧・まとめないときの all） */
   mainKey: string;
   showGroups: boolean;
@@ -270,7 +268,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
         ? {
             head: { look: FOLD_ROW, icon: Archive, label: "アーカイブ済み", count: bucket.chats.length, title: "ここへチャットをドラッグすると、確かめてからアーカイブします" },
             frame: (s) => (
-              <ArchiveDropFrame projectId={projectId} chats={o.chats} groupId={parent.kind === "group" ? parent.group?.id : parent.kind === "ungrouped" ? null : undefined}>
+              <ArchiveDropFrame projectId={projectId} groupId={parent.kind === "group" ? parent.group?.id : parent.kind === "ungrouped" ? null : undefined}>
                 {s}
               </ArchiveDropFrame>
             ),

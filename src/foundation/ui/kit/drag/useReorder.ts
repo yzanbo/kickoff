@@ -37,6 +37,8 @@ export interface ReorderOptions<K> {
   sideBy?: "half" | "order";
   /** 並べ替えられる物か（ほかはつかめず、落とす先にもならない。省くとすべて） */
   can?: (key: K) => boolean;
+  /** from を to に落とせるか（落としても to の所に収まらない物には線を出さない。省くとすべて） */
+  canDrop?: (from: K, to: K) => boolean;
   /** つかんだ次の回に呼ぶ（まだ描いていない一覧の行も描くなど。動かしている印の state より先） */
   onStart?: () => void;
   /** 落とした（並びが変わる所だけ）。並びは呼ぶ側が覚える */
@@ -54,7 +56,7 @@ type DropHandlers = Partial<Record<"onDragOver" | "onDragLeave" | "onDrop", (e: 
  * 物に付けるのは itemProps（つかむ・落とす先の両方）か、つかむ所 handle と落とす先 dropProps（ほかの落とし先と同じ要素に重ねるときは over・leave・drop）。
  * 入る位置は物の data-drop（before / after。横に並ぶ物は data-drop-axis="x"）、動かしている物は data-drag-source、endProps を付けた物（入りきらない物を入れた ▾）は data-drop="end"
  */
-export function useReorder<K>({ keys, type, axis = "x", sideBy = "half", can = () => true, onStart, onMove, springMs = SPRING_MS }: ReorderOptions<K>) {
+export function useReorder<K>({ keys, type, axis = "x", sideBy = "half", can = () => true, canDrop = () => true, onStart, onMove, springMs = SPRING_MS }: ReorderOptions<K>) {
   const [dragging, setDragging] = useState<K | null>(null);
   const [drop, setDropState] = useState<DropAt<K> | null>(null);
   const [overEnd, setOverEnd] = useState(false);
@@ -76,7 +78,7 @@ export function useReorder<K>({ keys, type, axis = "x", sideBy = "half", can = (
   };
   /** いまの位置で落とせる先（なければ null） */
   const targetOf = (e: DragEvent, key: K, along: Axis): DropAt<K> | null => {
-    if (dragging === null || !can(key)) return null;
+    if (dragging === null || !can(key) || !canDrop(dragging, key)) return null;
     let side: DropSide | null;
     if (sideBy === "order") side = sideByOrder(keys, dragging, key);
     else side = sideByHalf(e, e.currentTarget, along);
@@ -85,7 +87,7 @@ export function useReorder<K>({ keys, type, axis = "x", sideBy = "half", can = (
   /** いちばん後ろへ落とす先（もういちばん後ろなら null） */
   const lastTarget = (): DropAt<K> | null => {
     const last = keys.at(-1);
-    if (dragging === null || last === undefined || isNoopMove(keys, dragging, last, "after")) return null;
+    if (dragging === null || last === undefined || !canDrop(dragging, last) || isNoopMove(keys, dragging, last, "after")) return null;
     return { key: last, side: "after" };
   };
   const dropOn = (e: DragEvent, target: DropAt<K> | null) => {

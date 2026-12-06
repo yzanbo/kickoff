@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import { busyTurn, continuations, mainChat } from "@/features/workplaceMove/core/testing";
 import { chatOf, sendAndWait, untilIdle } from "@/features/chat/core/testing";
 
@@ -73,4 +74,20 @@ test("共通のチャットから利用者のプロジェクトへ移すのは�
   await until(async () => (await chatOf(ctx, chatId)).project_id === project.id);
   await untilIdle(ctx, chatId);
   assert.deepEqual([(await chatOf(ctx, chatId)).worktree_path, store.chats.get(childId)?.project_id], [null, project.id]);
+});
+
+test("画面の「プロジェクトを変更」（POST /api/chats/:chatId/move）は、子チャットだけを移さずに断る（親を移せば子チャットも一緒に移る）", async () => {
+  const ctx = setup({ features: ["workplaceMove", "childChats"] });
+  const { api, store, project } = ctx;
+  const other = store.projects.create({ name: "o", repo_path: tempDir(), provider: "claude" });
+  const parentId = await sendAndWait(ctx, { projectId: project.id, text: "親" });
+  const childId = await sendAndWait(ctx, { projectId: project.id, parentChatId: parentId, text: "子" });
+  const refused = await api("POST /api/chats/:chatId/move", { params: { chatId: childId }, body: { project_id: other.id } });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error ?? "", /子チャットはほかのプロジェクトへ移せません/);
+  assert.equal(store.chats.get(childId)?.project_id, project.id);
+  // 同じプロジェクトを指したときは、子チャットでもそのまま返す
+  assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: childId }, body: { project_id: project.id } })).status, 200);
+  assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: parentId }, body: { project_id: other.id } })).status, 200);
+  assert.deepEqual([store.chats.get(parentId)?.project_id, store.chats.get(childId)?.project_id], [other.id, other.id]);
 });

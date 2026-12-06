@@ -34,7 +34,7 @@ const TRANSIENT_ATTRS = [SOURCE_ATTR, "data-drop", "data-drop-axis", "data-drop-
 interface DragGhostOptions {
   /** 写して薄くする物（初めは e.currentTarget。つまみだけをドラッグできる行は、行を渡す） */
   source?: Element | null;
-  /** まとめて動かすときの件数（写しの右上に「n 件」と添える） */
+  /** まとめて動かすときの件数（2 以上なら写しの後ろに重なりを付け、右上に「n 件」と添える） */
   count?: number;
   /**
    * ドラッグ中の見た目を変える state（動かしているものの印・覆い）は、ここで変える。dragstart の中で描き直すと、
@@ -66,6 +66,7 @@ export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after
   frame.appendChild(root);
   ghost.appendChild(frame);
   if (count > 1) {
+    ghost.classList.add("stacked");
     const badge = document.createElement("span");
     badge.className = "drag-ghost-count";
     badge.textContent = `${count} 件`;
@@ -102,11 +103,27 @@ export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after
   document.addEventListener("dragover", move, true);
   document.addEventListener("drop", end, true);
   document.addEventListener("dragend", end, true);
+  forwardDetachedDragEnd(e.target);
   setTimeout(() => {
     // すぐに落とした（end が先に済んだ）ときは印を付けない
     if (ghost.isConnected) el.setAttribute(SOURCE_ATTR, "");
     after?.();
   }, 0);
+}
+
+/**
+ * つかんだ物がドラッグの間に画面から外れたら（描き直しで行が別のまとまりへ移った・消えた）、dragend はその外れた物にだけ届き、document・window へ
+ * 伝わらない。そのままだと、ドラッグの終わりで消すもの（この写し・覚えた物 dragKind・ドラッグの間だけの落とし先 useDragEnd）が残るので、document へ知らせ直す
+ */
+function forwardDetachedDragEnd(target: EventTarget | null): void {
+  if (!(target instanceof Node)) return;
+  target.addEventListener(
+    "dragend",
+    () => {
+      if (!target.isConnected) document.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+    },
+    { once: true },
+  );
 }
 
 /**

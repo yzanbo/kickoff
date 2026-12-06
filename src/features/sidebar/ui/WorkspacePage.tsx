@@ -78,7 +78,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   // 最初の描画のあとに残りを描く（見えていない裏のページは初めは描かない）
   const rowBudget = useProgressivePage(`${grouping}/${order}/${collapsed ? 1 : 0}/${showArchivedChats ? 1 : 0}/${chats.length > 0 ? 1 : 0}`, hidden);
   // 「アーカイブ済み」へ落とすとアーカイブ・見出しの下の一覧へ落とすと戻す・ほかのプロジェクトのチャットを落とすと移す（どれも確かめてから）
-  const drops = useWorkspaceDrops(project, chats);
+  const drops = useWorkspaceDrops(project);
   const chatDragging = useChatDragging();
   const rows = useChatRowRenderer();
   // 同じまとまりの中のチャットの行をドラッグで並べ替える（手動の並び。最近順・状態順なら手動に切り替わる）
@@ -96,20 +96,24 @@ export const WorkspacePage = memo(function WorkspacePage({
   // まとまり（グループ別のグループ・No Group、作業場所別の作業場所）の中の行で隠すチップ（見出しと同じことを言うため）
   const bucketChip = list.layout.showGroups ? "group" : list.layout.grouping === "worktree" ? "worktree" : undefined;
   // 要対応・固定（まとまりの外）の行は、どのグループ・作業場所かがわかるようチップを残す。要対応の行の後ろには下書きを並べない
-  const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => {
-    const outside = bucket?.kind === "waiting" || bucket?.key === pinnedKey(project.id);
+  const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => renderChat(chat, bucket, bucket?.kind === "waiting", false);
+  // inWaiting: 要対応のまとまりの中の行（親の下の子も）。並べ替えない（落とすと見えていないグループの中の並びが変わり、手動の並びに切り替わるため）。
+  // nested: 親の行の中の子の行。どちらも同じチャットがほかにも出うる置き場なので、行の置き場（place）を分ける
+  const renderChat = (chat: Chat, bucket: ChatBucket<PlacedDraft> | undefined, inWaiting: boolean, nested: boolean) => {
+    const outside = inWaiting || bucket?.key === pinnedKey(project.id);
     return (
       <Fragment key={chat.id}>
         {rows.renderRow(chat, {
+          place: `${inWaiting ? "waiting" : "list"}${nested ? "/child" : ""}`,
           // 子チャットは親の行の中にだけ置く（開閉と数。孫・ひ孫も同じ形で）
-          after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={renderRow} />,
-          reorder: rowReorder(chat),
+          after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={(child) => renderChat(child, undefined, inWaiting, true)} />,
+          reorder: inWaiting ? undefined : rowReorder(chat),
           hideChip: outside ? undefined : bucketChip,
           // 状態・要対応で絞ると子チャットも親の外に 1 行で並ぶので、子チャットだと分かるバッジを付ける
           childMark: stateFilter !== null || list.filter.waitingOnly,
         })}
         {/* 手動の並びで、タブの列でこのチャットのすぐ後ろにある下書き（タブの位置に合わせる。useDraftPlacement） */}
-        {bucket?.kind !== "waiting" && list.draftsAfter.get(chat.id)?.map((d) => <DraftRow key={`${d.panel}:${d.key}`} draft={d} />)}
+        {!inWaiting && list.draftsAfter.get(chat.id)?.map((d) => <DraftRow key={`${d.panel}:${d.key}`} draft={d} />)}
       </Fragment>
     );
   };
@@ -117,7 +121,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   const commonEmpty = isCommonProject(project) && list.counts.chats === 0;
   const mainEmpty = commonEmpty ? () => null : list.layout.mainEmpty;
   const tone = projectTone(project);
-  const heads = workspaceHeads({ projectId: project.id, chats, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending) });
+  const heads = workspaceHeads({ projectId: project.id, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending) });
 
   return (
     <section

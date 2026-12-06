@@ -13,6 +13,9 @@ export interface RunningTerminalsPort {
   in(dir: string, projectId: number | null): RunningTerminal[];
 }
 
+/** 子チャットだけをほかのプロジェクトへ移そうとしたときの断り（画面のルートと AI の move_workplace で同じ文。親を置いたまま移らないように） */
+export const CHILD_PROJECT_MOVE_REFUSAL = "子チャットはほかのプロジェクトへ移せません（いちばん上の親チャットを移すと、子チャットも一緒に移ります）";
+
 /** 区切りと AI への文に書くターミナルの呼び名（「名前（コマンド）」） */
 export const terminalLabel = (t: RunningTerminal): string => (t.command ? `${t.title}（${t.command}）` : t.title);
 

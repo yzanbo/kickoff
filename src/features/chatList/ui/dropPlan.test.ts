@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { Chat } from "@shared/chat/types";
+import { makeChat } from "@shared/chat/testing";
+import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, skipBusy, type DropLookup } from "./dropPlan";
+
+// プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
+// プロジェクト 2: 20・21
+const chats: Chat[] = [
+  makeChat(1, { group_id: 4 }),
+  makeChat(2, { parent_chat_id: 1 }),
+  makeChat(3, { parent_chat_id: 2 }),
+  makeChat(5, { status: "running" }),
+  makeChat(6, { archived_at: "2026-12-01T00:00:00Z", group_id: 4 }),
+  makeChat(7, { parent_chat_id: 1, status: "running" }),
+  makeChat(8),
+  makeChat(9, { parent_chat_id: 8, status: "running" }),
+  makeChat(20, { project_id: 2 }),
+  makeChat(21, { project_id: 2, status: "running" }),
+];
+const byId = (id: number) => chats.find((c) => c.id === id)!;
+const pick = (...ids: number[]) => ids.map(byId);
+const lookup: DropLookup<Chat> = {
+  parentOf: (id) => byId(id).parent_chat_id,
+  // 自分か子孫が作業中（8 は子の 9 が作業中）
+  busyReason: (c, action) => (c.status === "running" ? `作業中のチャットは${action}できません` : c.id === 8 ? `作業中の子チャットがあるので${action}できません` : null),
+  detachReason: (c) => (c.status === "running" ? "作業中の子チャットは親から外せません" : null),
+};
+const ids = (list: readonly { id: number }[]) => list.map((c) => c.id);
+const okPlan = <P>(v: { kind: string; plan?: P }): P => {
+  assert.equal(v.kind, "ok");
+  return v.plan!;
+};
+
+test("planProjectMove: ほかのプロジェクトのチャットを移す。作業中（子孫も）と子チャットだけのものは除いて知らせ、先祖と一緒の子は除く（先祖についていく）", () => {
+  assert.deepEqual(planProjectMove(pick(1, 2, 3, 5, 8), 2, lookup), { kind: "ok", plan: pick(1), note: "作業中の 2 件は移しません" });
+  assert.deepEqual(planProjectMove(pick(1, 7), 2, lookup), { kind: "ok", plan: pick(1), note: null });
+  assert.deepEqual(planProjectMove(pick(6, 2), 2, lookup), { kind: "ok", plan: pick(6), note: "子チャットの 1 件は移しません" });
+});
+
+test("planProjectMove: 全部を除くなら落とせない（1 件ならその理由）。プロジェクトが混ざれば落とせず、同じプロジェクトは受けない", () => {
+  assert.deepEqual(planProjectMove(pick(5), 2, lookup), { kind: "blocked", reason: "作業中のチャットは移動できません" });
+  assert.deepEqual(planProjectMove(pick(2), 2, lookup), { kind: "blocked", reason: CHILD_TO_PROJECT_REASON });
+  assert.deepEqual(planProjectMove(pick(5, 8, 2), 2, lookup), { kind: "blocked", reason: "作業中の 2 件・子チャットの 1 件は移せません" });
+  assert.deepEqual(planProjectMove(pick(1, 20), 3, lookup), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
+  assert.deepEqual(planProjectMove(pick(20, 21), 2, lookup), { kind: "ignore" });
+  assert.deepEqual(planProjectMove([], 2, lookup), { kind: "ignore" });
+});
+
+test("planArchiveDrop: アーカイブしていないものをアーカイブし（作業中は除く）、もうアーカイブ済みのものはグループが違えば移すだけ", () => {
+  assert.deepEqual(planArchiveDrop(pick(1, 5, 6), { projectId: 1 }, lookup), { kind: "ok", plan: { archive: pick(1), regroup: [] }, note: "作業中の 1 件はアーカイブしません" });
+  // まとまりの中の「アーカイブ済み」（グループなし）: 6 はグループだけ移す・子は先祖と一緒にしまう・子のグループは変えない
+  const plan = okPlan(planArchiveDrop(pick(1, 2, 6), { projectId: 1, groupId: null }, lookup));
+  assert.deepEqual({ archive: ids(plan.archive), regroup: ids(plan.regroup) }, { archive: [1], regroup: [1, 6] });
+  assert.deepEqual(okPlan(planArchiveDrop(pick(7, 2), { projectId: 1, groupId: null }, lookup)).archive, pick(2));
+});
+
+test("planArchiveDrop: 扱うものがなければ受けず、作業中だけなら落とせない。ほかのプロジェクトは外へ渡し、混ざれば落とせない", () => {
+  assert.deepEqual(planArchiveDrop(pick(6), { projectId: 1 }, lookup), { kind: "ignore" });
+  assert.deepEqual(planArchiveDrop(pick(6), { projectId: 1, groupId: 4 }, lookup), { kind: "ignore" });
+  assert.deepEqual(planArchiveDrop(pick(5, 6), { projectId: 1 }, lookup), { kind: "blocked", reason: "作業中のチャットはアーカイブできません" });
+  assert.deepEqual(planArchiveDrop(pick(5, 8), { projectId: 1 }, lookup), { kind: "blocked", reason: "作業中の 2 件はアーカイブできません" });
+  assert.deepEqual(planArchiveDrop(pick(20), { projectId: 1 }, lookup), { kind: "pass" });
+  assert.deepEqual(planArchiveDrop(pick(1, 20), { projectId: 1 }, lookup), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
+});
+
+test("planRestoreDrop: アーカイブ済みのものだけを戻す（なければ受けない）", () => {
+  assert.deepEqual(planRestoreDrop(pick(1, 6), 1), { kind: "ok", plan: pick(6), note: null });
+  assert.deepEqual(planRestoreDrop(pick(1), 1), { kind: "ignore" });
+  assert.deepEqual(planRestoreDrop(pick(20), 1), { kind: "pass" });
+  assert.deepEqual(planRestoreDrop(pick(6, 20), 1), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
+});
+
+const all = { archived: true, foreign: true, child: true };
+
+test("planGroupDrop: グループを移す・アーカイブ済みは戻す・子だけの子チャットは親から外す（作業中でも移す。作業中の子は外せないので除く）", () => {
+  const v = planGroupDrop(pick(8, 5, 6, 3, 7), { projectId: 1, groupId: 9, handles: all }, lookup);
+  const plan = okPlan(v);
+  assert.deepEqual({ move: ids(plan.move), restore: ids(plan.restore), detach: ids(plan.detach), foreign: ids(plan.foreign) }, { move: [8, 5], restore: [6], detach: [3], foreign: [] });
+  assert.equal(v.kind === "ok" && v.note, "作業中の子チャットの 1 件は移しません");
+  // 親も選んでいれば、子は外さず親と一緒に動く。もうそのグループにあるものは何もしない
+  assert.deepEqual(okPlan(planGroupDrop(pick(1, 2, 3), { projectId: 1, groupId: 4, handles: all }, lookup)), { move: [], restore: [], detach: [], foreign: [] });
+  // アーカイブ済みを受けない落とし先では、グループだけ移す
+  assert.deepEqual(ids(okPlan(planGroupDrop(pick(6), { projectId: 1, groupId: null, handles: { ...all, archived: false } }, lookup)).move), [6]);
+});
+
+test("planGroupDrop: 作業中の子だけなら落とせない。子を受けない落とし先は、子だけなら外へ渡し、混ざれば除く", () => {
+  assert.deepEqual(planGroupDrop(pick(7), { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "blocked", reason: "作業中の子チャットは親から外せません" });
+  const noChild = { ...all, child: false };
+  assert.deepEqual(planGroupDrop(pick(2), { projectId: 1, groupId: 4, handles: noChild }, lookup), { kind: "pass" });
+  const v = planGroupDrop(pick(5, 2), { projectId: 1, groupId: 4, handles: noChild }, lookup);
+  assert.equal(v.kind === "ok" && v.note, "子チャットの 1 件は移しません");
+});
+
+test("planGroupDrop: ほかのプロジェクトのチャットは planProjectMove と同じく除いて移す（受けない落とし先は外へ渡す）。プロジェクトが混ざれば落とせない", () => {
+  assert.deepEqual(planGroupDrop(pick(20, 21), { projectId: 1, groupId: 4, handles: all }, lookup), {
+    kind: "ok",
+    plan: { move: [], restore: [], detach: [], foreign: pick(20) },
+    note: "作業中の 1 件は移しません",
+  });
+  assert.deepEqual(planGroupDrop(pick(21), { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "blocked", reason: "作業中のチャットは移動できません" });
+  assert.deepEqual(planGroupDrop(pick(20), { projectId: 1, groupId: 4, handles: { ...all, foreign: false } }, lookup), { kind: "pass" });
+  assert.deepEqual(planGroupDrop(pick(1, 20), { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
+  // 知らないチャットしかない（ほかのウィンドウから運んだ）ときは、落とせるが何もしない
+  assert.deepEqual(planGroupDrop([], { projectId: 1, groupId: 4, handles: all }, lookup), { kind: "ok", plan: { move: [], restore: [], detach: [], foreign: [] }, note: null });
+});
+
+test("acceptsDraftDrop: 下書きは同じプロジェクトのものだけ（プロジェクトが分からない間は受け、落としたときに確かめる）", () => {
+  assert.equal(acceptsDraftDrop(1, 1), true);
+  assert.equal(acceptsDraftDrop(2, 1), false);
+  assert.equal(acceptsDraftDrop(undefined, 1), true);
+});
+
+test("skipBusy: 作業中のものを除いて知らせ、全部がそうなら落とせない（1 件ならその理由）", () => {
+  const reason = (c: Chat) => lookup.detachReason(c);
+  assert.deepEqual(skipBusy(pick(3, 7), reason), { kind: "ok", plan: pick(3), note: "作業中の 1 件は移しません" });
+  assert.deepEqual(skipBusy(pick(7), reason), { kind: "blocked", reason: "作業中の子チャットは親から外せません" });
+  assert.deepEqual(skipBusy(pick(7, 9), reason), { kind: "blocked", reason: "作業中の 2 件は移せません" });
+  assert.deepEqual(skipBusy(pick(2, 3), reason), { kind: "ok", plan: pick(2, 3), note: null });
+});

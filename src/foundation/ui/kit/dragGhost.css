@@ -28,7 +28,34 @@
     background: transparent;
   }
 
-  /* まとめて動かすときの件数（写しの右上） */
+  /*
+   * まとめて動かすとき: 写しの後ろに 2 枚の重なり（::before・::after。.drag-ghost の中の後ろに置く）と、右上の件数。
+   * 重なりが透けて写しが濁らないよう、写しの枠の地は透かさない
+   */
+
+  .drag-ghost.stacked::before,
+  .drag-ghost.stacked::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elev);
+  }
+
+  .drag-ghost.stacked::before {
+    transform: translate(4px, 4px);
+  }
+
+  .drag-ghost.stacked::after {
+    transform: translate(8px, 8px);
+    opacity: 0.6;
+  }
+
+  .drag-ghost.stacked .drag-ghost-frame {
+    background: var(--bg-elev);
+  }
 
   .drag-ghost-count {
     position: absolute;
@@ -70,5 +97,13 @@
     background: var(--ng);
     box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
     pointer-events: none;
+  }
+
+  /* 落とせるときの知らせ（運んだうちの何件は扱わない、など） */
+
+  .drop-blocked-hint.note {
+    color: var(--text);
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
   }
 }

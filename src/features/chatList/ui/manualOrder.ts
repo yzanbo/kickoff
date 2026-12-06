@@ -54,3 +54,12 @@ export function insertNear(ids: readonly number[], moved: number, target: number
   const list = ids.includes(moved) ? ids : [...ids, moved];
   return moveInList(list, moved, target, side) ?? [...list];
 }
+
+/**
+ * moved（選んでいた複数も）を target の前後へ並べ替えられるか: 全部が target と同じ範囲（bucketScopes）のときだけ。
+ * target が動かすものの中・範囲にないものが混ざる（ほかのグループ・アーカイブ済み・子チャット）なら false（グループの落とし先に任せ、全部をそのグループへ移す）
+ */
+export function canMoveTogether(scope: ReadonlyMap<number, string>, moved: readonly number[], target: number): boolean {
+  const at = scope.get(target);
+  return at !== undefined && moved.length > 0 && !moved.includes(target) && moved.every((id) => scope.get(id) === at);
+}

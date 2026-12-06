@@ -3,7 +3,7 @@ import type { Chat } from "@shared/chat/types";
 import { chatsApi, addChats } from "@/features/chat/ui";
 import { flattenBucketChats, type BucketBy, type BucketOptions } from "./buckets";
 import type { ChatGrouping } from "./chatGrouping";
-import { bucketScopes, byManual, insertNear } from "./manualOrder";
+import { bucketScopes, byManual, canMoveTogether, insertNear } from "./manualOrder";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { useChatBuckets } from "./useChatBuckets";
 import { useChatLayout, type ChatOrder } from "./chatLayout";
@@ -65,13 +65,13 @@ export function useChatOrder(chats: readonly Chat[], project: number | undefined
  */
 export function useManualChatReorder(order: ChatListOrder) {
   const { order: current, setOrder } = useChatLayout();
-  /** moved を target の側へ動かせるか（同じ範囲のチャットどうしか） */
-  const canMove = useCallback(
-    (moved: number, target: number) => moved !== target && order.scope.has(moved) && order.scope.get(moved) === order.scope.get(target),
-    [order],
-  );
+  /** moved（選んでいた複数も）を target の側へ動かせるか（同じ範囲のチャットどうしか） */
+  const canMove = useCallback((moved: number | readonly number[], target: number) => canMoveTogether(order.scope, [moved].flat(), target), [order]);
+  /** 落としても並びが変わるか（変わらない所には入る位置の線を出さない） */
+  const changes = (moved: readonly number[], target: number, side: "before" | "after") => moveInList(order.ids, moved, target, side) !== null;
+  /** moved（選んでいた複数なら、いまの並びの順のまま続けて）を target の前後へ動かす */
   const move = useCallback(
-    (projectId: number, moved: number, target: number, side: "before" | "after") => {
+    (projectId: number, moved: number | readonly number[], target: number, side: "before" | "after") => {
       if (!canMove(moved, target)) return;
       const next = moveInList(order.ids, moved, target, side);
       if (!next) return;
@@ -90,5 +90,5 @@ export function useManualChatReorder(order: ChatListOrder) {
     },
     [order, current, setOrder],
   );
-  return { canMove, move, insert };
+  return { canMove, changes, move, insert };
 }

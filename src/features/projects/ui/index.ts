@@ -43,7 +43,7 @@ export { useProjectMenu } from "./ProjectMenu";
 export { ProjectTags } from "./ProjectTags";
 export { NoProjectsWelcome } from "./ProjectsEmpty";
 export { TagFilterNotice } from "./TagFilterNotice";
-export { loadCurrentProject, saveCurrentProject } from "./currentProject";
+export { loadCurrentProject, saveCurrentProject, useSavedCurrentProject } from "./currentProject";
 export { ProjectSwitcher } from "./page/ProjectSwitcher";
 export { projectHue, projectTone } from "./projectColor";
 export { changeProject, confirmRestoreProject } from "./projectOrder";

@@ -18,6 +18,8 @@ import { tagLabel } from "@/features/projects/ui";
 interface Props {
   /** プロジェクトごとのチャット（アーカイブ済みは一覧の下に出すときだけ含む）とグループ（どちらも店 stores/ から） */
   chats: Record<number, Chat[]>;
+  /** ⌘ / Shift で選べるチャット（chats に子チャット（孫も）を足したもの。まとめて操作する欄が選んだものを引く） */
+  selectable: Record<number, Chat[]>;
   groups: Record<number, ChatGroup[]>;
   onNewProject: () => void;
 }
@@ -28,7 +30,7 @@ interface Props {
  * 縦に並べる（ProjectList）。状態と操作は useProjectNav。
  * タグで絞り込んで合うプロジェクトがないとき・要対応がないときは、その旨と戻すボタンを出す（waitingEmpty）
  */
-export function ProjectNav({ chats, groups, onNewProject }: Props) {
+export function ProjectNav({ chats, selectable, groups, onNewProject }: Props) {
   const nav = useProjectNav(chats);
   const { projects, archived, ordered, visible, waitingOnly, waitingScope, waitingOrder, filterByWaiting, setWaitingOnly, tagFilter, showArchived, setShowArchived } = nav;
   // 複数選んだチャットをまとめて操作する欄（選んでいるときだけ、下の行の上に出す）。hooks は、下の早い return より前に呼ぶ
@@ -57,14 +59,17 @@ export function ProjectNav({ chats, groups, onNewProject }: Props) {
             </button>
           </div>
         </div>
-        {selection && <SelectionBar selection={selection} chats={chats} groups={groups} />}
+        {selection && <SelectionBar selection={selection} chats={selectable} groups={groups} />}
       </div>
     );
   }
 
-  /** 縦並びの、しまったプロジェクトのまとまりの見出し（サイドバーのアーカイブ済みのチャットと同じ形） */
+  /**
+   * 縦並びの、しまったプロジェクトのまとまりの見出し（サイドバーのアーカイブ済みのチャットと同じ形）。要対応でプロジェクトを絞っているとき
+   * （要対応だけ × プロジェクト別。しまったものは並べない）だけ隠す（一覧の上に・プロジェクト内は、要対応がオンでもすべてのプロジェクトを並べる）
+   */
   const toggleArchived = () => setShowArchived(!showArchived);
-  const archivedHead = archived.length > 0 && !waitingOnly && (
+  const archivedHead = archived.length > 0 && !filterByWaiting && (
     <FoldHead look={FOLD_ROW} className="archived-projects-head" icon={Archive} open={showArchived} onToggle={toggleArchived} label="アーカイブしたプロジェクト" count={archived.length} />
   );
 
@@ -89,7 +94,7 @@ export function ProjectNav({ chats, groups, onNewProject }: Props) {
     </div>
   ));
 
-  const selectionBar = selection && <SelectionBar selection={selection} chats={chats} groups={groups} />;
+  const selectionBar = selection && <SelectionBar selection={selection} chats={selectable} groups={groups} />;
 
   // 要対応の表示の出し方と並べ方（要対応だけ × プロジェクト別は、プロジェクトの一覧そのものを絞る filterByWaiting）
   // 要対応だけ × 状態順: プロジェクトの一覧の代わりに、待っているチャットだけをプロジェクトをまたいで状態順に並べる

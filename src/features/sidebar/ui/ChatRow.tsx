@@ -1,13 +1,13 @@
 import "./ChatRow.css";
 import { Ellipsis } from "lucide-react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { busyWithUnread, showsBold } from "@shared/chat/state";
 import type { AgentState, Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { chatRowClass, showsPinned } from "./chatRowClass";
 import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
-import { startChatDrag } from "@/features/chatList/ui";
+import { draggedIds, startChatDrag } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
 import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection } from "@/features/chatList/ui";
@@ -73,6 +73,20 @@ export function ChatRow({
   const busyUnread = busyWithUnread(chat, state);
   const pinned = showsPinned(chat);
   const mark = <StatusSlot state={state} unread={busyUnread} />;
+  // 名前の変更を Enter・Esc で終えたら、ピントをこの行に戻す（続けて ↑↓ で移れるように）。変えている間はリンクを別の要素に替えるので、
+  // 入力欄（InlineName）が覚えた開く前の要素はもうなく、欄の戻し先にならない。ほかを押して閉じたときは押した所のピントを奪わない
+  const link = useRef<HTMLAnchorElement>(null);
+  const wasRenaming = useRef(false);
+  const renaming = rename !== undefined;
+  useEffect(() => {
+    if (renaming) {
+      wasRenaming.current = true;
+      return;
+    }
+    if (!wasRenaming.current) return;
+    wasRenaming.current = false;
+    if (document.activeElement === null || document.activeElement === document.body) link.current?.focus({ preventScroll: true });
+  }, [renaming]);
   if (rename) {
     // 押しても開かず、ドラッグもしない（入力欄の文字を選べるように）
     return (
@@ -93,6 +107,7 @@ export function ChatRow({
   return (
     <li className="chat-row-item" {...reorder?.attrs} {...reorder?.handlers}>
       <a
+        ref={link}
         className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, busyUnread) })}
         aria-selected={picking ? selected : undefined}
         href={href({ name: "chat", projectId: chat.project_id, chatId: chat.id })}
@@ -102,9 +117,10 @@ export function ChatRow({
           open,
           rename: onRename,
           menu: openMenuAt,
-          pick: selection ? (e) => selection.click(e, chat.id) : undefined,
+          pick: selection ? (e) => selection.click(e, chat.id, e.currentTarget as HTMLElement) : undefined,
           selected: selection?.ids,
-          drag: { start: (e) => startChatDrag(e, chat.id) },
+          // 選んでいる行をつかめば、選んだものすべてを運ぶ（ほかの行なら、その 1 つ）
+          drag: { start: (e) => startChatDrag(e, draggedIds(chat.id, selection?.ids)) },
           as: { link: true },
         })}
       >

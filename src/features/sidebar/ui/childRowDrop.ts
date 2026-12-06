@@ -1,5 +1,6 @@
 import type { Chat } from "@shared/chat/types";
 import { ancestorsOf, rootChatOf } from "@/features/chat/ui";
+import { skipBusy, topmostChats } from "@/features/chatList/ui";
 
 /**
  * 子チャットの行をサイドバーの行に重ねたときの扱い（子チャットを親から外す）:
@@ -20,4 +21,40 @@ export function childRowDrop<T extends DropChat>(dragged: T, target: T, lookup: 
   }
   if (flatList && target.parent_chat_id === null && !target.pinned && target.archived_at === null) return "between";
   return null;
+}
+
+/** 選んだ複数に、ほかの家系のチャットが混ざっていて、まとめて重ねた行の子にできないとき */
+export const MIXED_FAMILY_REASON = "ほかの家系のチャットが混ざっているので、まとめて子にできません";
+
+/** 運んだもの（選んでいた複数も）を行に重ねたときの扱い。chats は親から外すもの、note は除いたものの知らせ、block の reason は落とせない理由（なければ黙って落とせない） */
+export type ChildRowsDrop<T> = { kind: "into" | "between"; chats: T[]; note: string | null } | { kind: "block"; reason: string | null } | null;
+
+/**
+ * 運んだもの（1 つか、選んでいた複数）を行に重ねたときの扱い。1 つ（先祖と一緒に選んだ子は先祖についていくので数えない）なら childRowDrop のまま
+ * （作業中かは外すときに確かめる）。複数のときは、子チャットが混ざっていて、全部がその行の子孫ならまとめてその行の子に上げる（もう直接の子のものは動かさない・
+ * 作業中のものは外せないので除いて知らせる。detachReason は外せない理由）。ほかの家系のものが混ざっていれば落とせない。
+ * 子チャットがない・ほかのプロジェクト・その行の家系と関係ないものだけなら null（並べ替え・グループの落とし先に任せる）
+ */
+export function childRowsDrop<T extends DropChat>(
+  dragged: readonly T[],
+  target: T,
+  lookup: (id: number) => T | undefined,
+  flatList: boolean,
+  detachReason: (chat: T) => string | null,
+): ChildRowsDrop<T> {
+  const top = topmostChats(dragged, (id) => lookup(id)?.parent_chat_id ?? null);
+  if (top.length === 1) {
+    const one = childRowDrop(top[0], target, lookup, flatList);
+    return one === null ? null : one === "block" ? { kind: "block", reason: null } : { kind: one, chats: top, note: null };
+  }
+  if (!top.some((c) => c.parent_chat_id !== null) || top.some((c) => c.project_id !== target.project_id)) return null;
+  if (top.every((c) => ancestorsOf(c, lookup).some((a) => a.id === target.id))) {
+    const movers = top.filter((c) => c.parent_chat_id !== target.id);
+    // 全部がもう直接の子なら黙って落とせない（1 件のときのいまの親と同じ）
+    if (movers.length === 0) return { kind: "block", reason: null };
+    const v = skipBusy(movers, detachReason);
+    return v.kind === "ok" ? { kind: "into", chats: v.plan, note: v.note } : { kind: "block", reason: v.kind === "blocked" ? v.reason : null };
+  }
+  const family = rootChatOf(target, lookup).id;
+  return top.some((c) => rootChatOf(c, lookup).id === family) ? { kind: "block", reason: MIXED_FAMILY_REASON } : null;
 }

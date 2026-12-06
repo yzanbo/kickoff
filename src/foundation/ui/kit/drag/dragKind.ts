@@ -44,13 +44,24 @@ export function dragKind<T>(type: string, codec: { write(value: T): string; read
   };
 }
 
+/**
+ * ドラッグが終わったら onEnd を呼ぶ（active の間だけ見る）: 落とした（drop）・やめた（dragend）・ウィンドウを離れた（blur。Esc でやめて dragend が来ないことがある）。
+ * 落とし先の枠（重ねている印）は、その落とし先が dragleave・drop を受けたときしか消えないと、中の物（行の並べ替えなど）が stopPropagation した・
+ * 重ねたままやめたときに残るので、これで必ず消す
+ */
+export function useDragEnd(onEnd: () => void, active: boolean) {
+  useWindowEvent("dragend", onEnd, active, true);
+  useWindowEvent("drop", onEnd, active, true);
+  useWindowEvent("blur", onEnd, active);
+}
+
 /** いまこの種類の物をドラッグしているか（ドラッグの間だけ出す落とし先に使う） */
 export function useDragging(kind: DragKind<unknown>): boolean {
   const [dragging, setDragging] = useState(false);
   // 物がドラッグのデータを入れたあと（React の onDragStart のあと）に見るので、window の bubble で受ける
   useWindowEvent("dragstart", (e) => e.dataTransfer?.types.includes(kind.type) && setDragging(true));
-  useWindowEvent("dragend", () => setDragging(false), dragging, true);
-  useWindowEvent("drop", () => setDragging(false), dragging, true);
-  useWindowEvent("blur", () => setDragging(false), dragging);
+  // 消すのは落とし先の処理のあと（drop は window の capture で先に受けるので、その場で消すと描き直しが先に済み、ドラッグの間だけ出す落とし先が
+  // drop を受ける前に消えて、落としても何も起きない。上の current と同じ）
+  useDragEnd(() => setTimeout(() => setDragging(false)), dragging);
   return dragging;
 }

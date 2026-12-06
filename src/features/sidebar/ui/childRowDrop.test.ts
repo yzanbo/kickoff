@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
-import { childRowDrop } from "./childRowDrop";
+import { childRowDrop, childRowsDrop, MIXED_FAMILY_REASON } from "./childRowDrop";
 
-// 根 1 → 子 2 → 孫 3 → ひ孫 4、根 1 の下の子 5（兄弟）、ほかの家系の 6・固定の 7・アーカイブ済みの 8・ほかのプロジェクトの 9
+// 根 1 → 子 2 → 孫 3 → ひ孫 4、根 1 の下の子 5（兄弟）→ 孫 10、ほかの家系の 6・固定の 7・アーカイブ済みの 8・ほかのプロジェクトの 9
 const chats = [
   makeChat(1),
   makeChat(2, { parent_chat_id: 1 }),
@@ -14,6 +14,7 @@ const chats = [
   makeChat(7, { pinned: true }),
   makeChat(8, { archived_at: "2026-11-14T00:00:00Z" }),
   makeChat(9, { project_id: 2 }),
+  makeChat(10, { parent_chat_id: 5 }),
 ];
 const lookup = (id: number) => chats.find((c) => c.id === id);
 const drop = (dragged: number, target: number, flat = true) => childRowDrop(lookup(dragged)!, lookup(target)!, lookup, flat);
@@ -36,4 +37,38 @@ test("childRowDrop: ほかの家系の親のない行は、まとめないとき
   assert.equal(drop(3, 9), null);
   // 親のないチャットのドラッグは扱わない（いつもの並べ替え）
   assert.equal(drop(6, 1), null);
+});
+
+// 作業中で親から外せないもの
+const busy = new Set<number>();
+const many = (dragged: number[], target: number) =>
+  childRowsDrop(dragged.map((id) => lookup(id)!), lookup(target)!, lookup, true, (c) => (busy.has(c.id) ? "作業中の子チャットは親から外せません" : null));
+const idsOf = (v: ReturnType<typeof many>) => (v && v.kind !== "block" ? { kind: v.kind, ids: v.chats.map((c) => c.id), note: v.note } : v);
+
+test("childRowsDrop: 全部が重ねた行の子孫なら、まとめてその行の子に上げる（もう直接の子は動かさない・先祖と一緒の子は先祖についていく）", () => {
+  assert.deepEqual(idsOf(many([3, 10], 1)), { kind: "into", ids: [3, 10], note: null });
+  // 10 は親の 5 についていき、5 はもう 1 の直接の子なので動かさない
+  assert.deepEqual(idsOf(many([3, 5, 10], 1)), { kind: "into", ids: [3], note: null });
+  // 先祖と一緒に選んだ子は数えないので 1 つのとき（childRowDrop）と同じ
+  assert.deepEqual(idsOf(many([4, 3], 1)), { kind: "into", ids: [3], note: null });
+  assert.deepEqual(many([3, 4], 2), { kind: "block", reason: null });
+  // 全部がもう直接の子なら黙って落とせない
+  assert.deepEqual(many([2, 5], 1), { kind: "block", reason: null });
+});
+
+test("childRowsDrop: 作業中のものは除いて知らせ、全部がそうなら落とせない", () => {
+  busy.add(10);
+  try {
+    assert.deepEqual(idsOf(many([3, 10], 1)), { kind: "into", ids: [3], note: "作業中の 1 件は移しません" });
+    assert.deepEqual(many([2, 10], 1), { kind: "block", reason: "作業中の子チャットは親から外せません" });
+  } finally {
+    busy.clear();
+  }
+});
+
+test("childRowsDrop: ほかの家系が混ざれば落とせない。子チャットがない・関係のない家系の行・ほかのプロジェクトは受けない", () => {
+  assert.deepEqual(many([3, 6], 1), { kind: "block", reason: MIXED_FAMILY_REASON });
+  assert.equal(many([3, 10], 7), null);
+  assert.equal(many([6, 7], 1), null);
+  assert.equal(many([3, 9], 1), null);
 });

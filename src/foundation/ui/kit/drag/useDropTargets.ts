@@ -1,8 +1,8 @@
 import { useState, type DragEvent } from "react";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
-import type { DragKind } from "./dragKind";
+import { useDragEnd, type DragKind } from "./dragKind";
 
-/** 落とし先の決まり（useDropTarget / useDropTargets。key は落とし先を見分けるもの） */
+/** 落とし先の決まり（useDropTargets。key は落とし先を見分けるもの） */
 export interface DropRules<V, K> {
   /** 受ける物か（省くとすべて受ける） */
   accepts?: (value: V, key: K) => boolean;
@@ -10,6 +10,8 @@ export interface DropRules<V, K> {
   passThrough?: (value: V, key: K) => boolean;
   /** 受ける物でも、いまは落とせない理由。あれば落とせなくし、落とし先を赤く、カーソルの横に理由を出す */
   blockedBy?: (value: V, key: K) => string | null;
+  /** 落とせるときに、カーソルの横に添える知らせ（運んだものの一部を扱わない、など。なければ null） */
+  noteBy?: (value: V, key: K) => string | null;
 }
 
 /**
@@ -17,8 +19,10 @@ export interface DropRules<V, K> {
  * blockedAt(key) はその落とし先に落とせない理由。propsFor(key) を落とし先の要素に渡す（ほかの種類のドラッグは受けない）。
  * accepts を渡すと受ける物だけで over にし、受けない物は外側の落とし先へも渡さない。ただし passThrough が true の物は、受けずに外側へ渡す
  */
-export function useDropTargets<V, K>(kind: DragKind<V>, onDrop: (value: V, key: K) => void, { accepts, passThrough, blockedBy }: DropRules<V, K> = {}) {
+export function useDropTargets<V, K>(kind: DragKind<V>, onDrop: (value: V, key: K) => void, { accepts, passThrough, blockedBy, noteBy }: DropRules<V, K> = {}) {
   const [over, setOver] = useState<{ key: K; blocked: string | null }>();
+  // 中の落とし先が stopPropagation した・重ねたままやめたときも、ドラッグが終われば枠を消す
+  useDragEnd(() => setOver(undefined), over !== undefined);
   const ok = (value: V, key: K) => accepts === undefined || accepts(value, key);
   return {
     over: over?.key,
@@ -36,6 +40,8 @@ export function useDropTargets<V, K>(kind: DragKind<V>, onDrop: (value: V, key: 
         if (blocked) return showDropHint(blocked, e.clientX, e.clientY);
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
+        const note = noteBy?.(value, key);
+        if (note) showDropHint(note, e.clientX, e.clientY, "note");
       },
       onDragLeave: (e: DragEvent) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((cur) => (cur?.key === key ? undefined : cur));
@@ -53,8 +59,3 @@ export function useDropTargets<V, K>(kind: DragKind<V>, onDrop: (value: V, key: 
   };
 }
 
-/** useDropTargets の、落とし先が 1 つの形 */
-export function useDropTarget<V>(kind: DragKind<V>, onDrop: (value: V) => void, rules: DropRules<V, true> = {}) {
-  const targets = useDropTargets<V, true>(kind, (value) => onDrop(value), rules);
-  return { over: targets.over === true, blocked: targets.blockedAt(true), props: targets.propsFor(true) };
-}

@@ -78,7 +78,7 @@
 |---|---|---|---|
 | LST-015 | グループを作る・名前を変える・消す | groups | M |
 | LST-016 | グループと No Group を並べ替える | groups | T:groups/groups |
-| LST-017 | チャットをドラッグでグループへ移す | groups | T:groups/groups,E:sidebar-drag |
+| LST-017 | チャットをドラッグでグループへ移す（複数も） | groups | T:groups/groups,E:sidebar-drag |
 | LST-018 | グループを選んで新しいチャットを始める | groups | M |
 | LST-019 | 右クリックで同じ場所に新しいチャット | chat | M |
 | LST-020 | チャットの名前をその場で変える | chat | M |

@@ -12,7 +12,7 @@ import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
-import { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
+import { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelectionState, visibleRows, withChildChats } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
@@ -21,7 +21,7 @@ import { AllViewRows, NavRows } from "./AllViewRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { rovingStep, stepIndex, stepItem } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
-import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded } from "@/features/chat/ui";
+import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded, useChildChats } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 import { sidebarKeys } from "./keys";
 import { chatSteps } from "./commands";
@@ -57,9 +57,12 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
   const chats = useChatsByProject({ archived: showArchivedChats });
   const groupsOf = useGroupsOf(projects.map((p) => p.id));
   const groups = Object.fromEntries(projects.map((p) => [p.id, groupsOf(p.id)]));
-  // チャットの複数選択（⌘ / Shift を押しながらクリック）。サイドバー全体で 1 つ。選び始めたときは、開いているチャットも選んだものに入れる（Finder と同じ）
+  // チャットの複数選択（⌘ / Shift を押しながらクリック）。サイドバー全体で 1 つ。選び始めたときは、開いているチャットも選んだものに入れる（Finder と同じ）。
+  // 子チャット（孫も）の行も選べる（親の下・要対応・状態で絞ったときの行。アーカイブ済みは一覧の下に出すときだけ）
+  const childChats = useChildChats({ archived: showArchivedChats });
+  const selectable = withChildChats(chats, childChats);
   const selection = useChatSelectionState(
-    Object.values(chats).flatMap((list) => list.map((r) => r.id)),
+    Object.values(selectable).flatMap((list) => list.map((r) => r.id)),
     undefined,
     route.name === "chat" ? route.chatId : null,
   );
@@ -86,14 +89,14 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     const rows = visibleRows();
     if (rows.length === 0) return;
     const current = rows.indexOf(target.closest<HTMLElement>("a.chat-row") as HTMLElement);
-    // 端では回り込む（最後の次は先頭。候補・メニューと同じ決まり）
-    const next = rows[stepIndex(current, step, rows.length)];
+    // 移るキーは端で回り込む（最後の次は先頭。候補・メニューと同じ決まり）。選ぶものに足すキーは端で止まる（回り込むと離れた 2 か所が選ばれる。Finder と同じ）
+    const next = rows[stepIndex(current, step, rows.length, selectStep === null)];
     e.preventDefault();
     next.focus();
     next.scrollIntoView({ block: "nearest" });
     if (selectStep !== null) {
-      if (current >= 0) selection.add(Number(rows[current].dataset.chatId));
-      selection.add(Number(next.dataset.chatId));
+      if (current >= 0) selection.add(Number(rows[current].dataset.chatId), rows[current]);
+      selection.add(Number(next.dataset.chatId), next);
     }
   });
   // 次・前のチャットを開く（既定はキーなし。commands.ts）: サイドバーに並ぶ順で、開いているチャットの隣を開く（端では回り込み、開いていなければ先頭・最後。
@@ -132,7 +135,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       </NavRows>
       <nav className="sidebar-section" aria-label="プロジェクトとチャット">
         <ChatSelectionContext.Provider value={selection}>
-          <ProjectNav chats={chats} groups={groups} onNewProject={onNewProject} />
+          <ProjectNav chats={chats} selectable={selectable} groups={groups} onNewProject={onNewProject} />
         </ChatSelectionContext.Provider>
       </nav>
       </div>

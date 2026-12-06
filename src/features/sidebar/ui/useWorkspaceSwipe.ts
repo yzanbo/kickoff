@@ -27,12 +27,15 @@ function pageCanScroll(target: EventTarget | null, delta: number): boolean {
 export function useWorkspaceSwipe({
   index,
   count,
+  current,
   go,
   active = true,
   axis = "x",
 }: {
   index: number;
   count: number;
+  /** いま出しているページのもの（プロジェクトの ID）。これが替わったときだけ動かして見せる（並びが変わって位置だけが変わったときは動かさない） */
+  current: number | undefined;
   go: (to: number) => void;
   active?: boolean;
   axis?: "x" | "y";
@@ -57,22 +60,39 @@ export function useWorkspaceSwipe({
 
   /**
    * スライド位置を要素に直接反映する（指に追従させる間は React の再描画を挟まない）。
-   * offset は指で動かしている量（px）。0 ならアニメーションで index の位置へ戻る。
+   * offset は指で動かしている量（px）。0 ならアニメーションで index の位置へ戻る（instant なら動かさずにその位置にする）。
    */
   const place = useCallback(
-    (offset: number) => {
+    (offset: number, instant = false) => {
       const track = trackRef.current;
       if (!track) return;
-      track.classList.toggle("dragging", offset !== 0);
+      // dragging の間は transition を切る（ProjectList.css）。instant は切ったまま位置を当て、当たったのを読んでから戻す（戻したあとに動き出さないように）
+      track.classList.toggle("dragging", offset !== 0 || instant);
       track.style.transform = `${vertical ? "translateY" : "translateX"}(calc(${-index * 100}% - ${offset}px))`;
+      if (instant) {
+        track.getBoundingClientRect();
+        track.classList.remove("dragging");
+      }
     },
     [index, vertical],
   );
 
-  // 縦並びから横スライドに切り替えたとき（スライドの要素が新しくできたとき）も、いまのプロジェクトの位置に合わせる
+  // 位置が変わったときと、スライドの要素が新しくできたとき（縦並びから切り替えた・要対応の「要対応だけ × 状態順」から戻した。どちらも index は同じまま）に、
+  // いまのプロジェクトの位置に合わせる。要素が替わったかは描くたびに見る（替わったことを知らせる依存の値がないため）。合わせ済みの組なら何もしない（指で動かしている間を戻さない）。
+  // 動かして見せるのは、出すページ（current）が替わったときだけ。同じページのまま位置が変わった（最近順で並びが変わった）・要素ができたときは
+  // 動かさずに合わせる（前の位置から動くと、途中でほかのプロジェクトのページが映るため）
+  const placed = useRef<{ track: HTMLDivElement; place: typeof place; current: number | undefined } | null>(null);
   useLayoutEffect(() => {
-    if (active) place(0);
-  }, [place, active]);
+    const track = trackRef.current;
+    if (!active || !track) {
+      placed.current = null;
+      return;
+    }
+    const prev = placed.current;
+    if (prev?.track === track && prev.place === place && prev.current === current) return;
+    placed.current = { track, place, current };
+    place(0, prev?.track !== track || prev.current === current);
+  });
 
   /** スワイプの向きのページの大きさ（横は幅、縦は高さ） */
   const width = () => (vertical ? viewportRef.current?.clientHeight : viewportRef.current?.clientWidth) ?? 260;

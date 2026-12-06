@@ -14,7 +14,7 @@ import { approveAiWrite, isOtherProjectWrite, moveTargetProject, workdirOf, type
 import { carryFiles } from "@/foundation/core/workplace/carry";
 import { listWorktrees, newWorktreeProblem } from "@/foundation/core/workplace/worktrees";
 import type { WorkplaceMovePlan } from "./reserve";
-import { busyChatsIn, terminalLabel } from "./target";
+import { busyChatsIn, CHILD_PROJECT_MOVE_REFUSAL, terminalLabel } from "./target";
 import { runningTerminals, workplaceMoveBlocked, type WorkplaceUserMoveDeps } from "./userMove";
 
 interface AiWorkplaceMoveInput {
@@ -68,7 +68,7 @@ async function reserveProjectMove(deps: AiWorkplaceDeps, chat: Chat, input: AiWo
   if (target.id === chat.project_id) throw new Error(`このチャットはもうプロジェクト「${target.name}」にあります（作業場所を変えるなら project を省いてください）`);
   if (input.to !== "main" || input.worktree || input.branch || input.carry) throw new Error("ほかのプロジェクトへ移すときは to: main だけです（移った先の本体、共通なら共通の作業フォルダへ移ります。変更は持っていけず、作業したファイルは元のフォルダに残ります）");
   if (chat.note_path !== null) throw new Error("ノートのチャットは、ノートごと動かすと一緒に移ります（move_note）");
-  if (chat.parent_chat_id !== null) throw new Error("子チャットはほかのプロジェクトへ移せません（いちばん上の親チャットを移すと、子チャットも一緒に移ります）");
+  if (chat.parent_chat_id !== null) throw new Error(CHILD_PROJECT_MOVE_REFUSAL);
   if (chat.untracked_only) throw new Error("実行環境を整えるチャットは、そのワークツリーのためのものなので移せません");
   if (deps.reservations.finishing(chat.id)) throw new Error("このワークツリーは片付けを予約しているので、ほかのプロジェクトへは移せません（片付けが済んでから移してください）");
   const label = isCommonProject(target) ? COMMON_PROJECT_LABEL : `プロジェクト「${target.name}」`;

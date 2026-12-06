@@ -4,10 +4,10 @@ import type { Project } from "@shared/projects/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { foldAll, useFolds } from "@/foundation/ui/hooks/useFold";
 import { useCommandHandler } from "@/foundation/ui/commands";
-import { href, navigate, routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
+import { href, routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
-import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, loadCurrentProject, saveCurrentProject, useProjectMenu, firstTargetOf } from "@/features/projects/ui";
+import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, loadCurrentProject, saveCurrentProject, useProjectMenu, firstTargetOf, useSavedCurrentProject } from "@/features/projects/ui";
 import { chatListSettings, projectKey } from "@/features/chatList/ui";
 import { waitingChats, useChatStates, useChatSearch, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
@@ -17,6 +17,8 @@ import { PROJECT_DRAG_TYPE } from "@/features/chatList/ui";
 import { useWorkspaceSwipe } from "./useWorkspaceSwipe";
 import { projectMoves } from "./commands";
 import { useAllDrafts } from "@/features/chatPanel/ui";
+import { samePinBand } from "./projectListModel";
+import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
 
 /**
  * サイドバーのプロジェクトの並びの状態と操作（並べ方・並び順・しまったものを出すか・要対応だけ・検索・
@@ -65,6 +67,8 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     axis: "y",
     sideBy: "order",
     can: (id) => projectIds.includes(id),
+    // 固定したものはいつも先に並ぶので、固定したものとしていないものの境をまたぐ所には線を出さない（落とした所に収まる所だけ）
+    canDrop: (from, to) => samePinBand(sorted, from, to),
     onStart: ensureAllRows,
     onMove: (from, to, side) => {
       void projectsApi.reorderProjects(moveInList(projectIds, from, to, side) ?? projectIds);
@@ -72,6 +76,11 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     },
   });
   const [currentId, setCurrentId] = useState(loadCurrentProject);
+  // ほかのウィンドウ（別ウィンドウのサイドバー）で選び直したら、このウィンドウの選んでいるものも合わせる（古いまま保存し直さないように）
+  const savedId = useSavedCurrentProject();
+  useEffect(() => {
+    if (savedId !== undefined) setCurrentId(savedId);
+  }, [savedId]);
   // 下の丸の右クリックメニュー（プロジェクトに対する操作）
   const projectMenu = useProjectMenu(projects);
   // チャット一覧の開閉（プロジェクトのまとまりのキーで覚える。見出しの行の「すべて閉じる / 開く」でそろえる）。set は参照が変わらない（memo したページに渡す）
@@ -103,17 +112,19 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     writeSetting(storage.settings.lastHashByProject, { ...readSetting(storage.settings.lastHashByProject), [routeProject]: href(route) });
   }, [route, routeProject]);
 
-  /** 横スライドで切り替えたプロジェクトを、右側にも表示する */
+  /** 横スライドで切り替えたプロジェクトを、右側にも表示する（最後に見ていた画面。サイドバーの別ウィンドウからはメインのウィンドウの覚えで） */
   const showProject = (id: number) => {
     if (layout === "stack" || routeProject === id) return;
-    const hash = readSetting(storage.settings.lastHashByProject)[id];
-    if (hash) location.hash = hash;
-    else navigate({ name: "project", id, tab: "board" });
+    showProjectScreen(id);
   };
+  useProjectScreenReceiver();
 
+  // 保存するのは選んでいるものが替わったときだけ（同じプロジェクトの中身が変わって描き直したときに保存し直すと、
+  // ほかのウィンドウで選び直した値を、このウィンドウの古い値で上書きする）
+  const currentKey = current?.id;
   useEffect(() => {
-    if (current) saveCurrentProject(current.id);
-  }, [current]);
+    if (currentKey !== undefined) saveCurrentProject(currentKey);
+  }, [currentKey]);
 
   // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする
   useEffect(() => {
@@ -128,7 +139,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     showProject(target.id);
   };
   // トラックパッドの 2 本指スワイプ・タッチのドラッグで隣のプロジェクトへ（縦スライドは縦方向で受け取る）
-  const swipe = useWorkspaceSwipe({ index, count: ordered.length, go, active: layout !== "stack", axis: layout === "rail" ? "y" : "x" });
+  const swipe = useWorkspaceSwipe({ index, count: ordered.length, current: current?.id, go, active: layout !== "stack", axis: layout === "rail" ? "y" : "x" });
 
   // ショートカット（コマンドの表は ./commands.ts）: ⌥⌘← / ⌥⌘→（縦スライドは ↑ / ↓ も）・⌃Tab / ⌃⇧Tab で前後、⌃1〜9 で n 番目
   useCommandHandler(projectMoves, (move) => {
