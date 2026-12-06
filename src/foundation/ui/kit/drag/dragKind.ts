@@ -60,6 +60,8 @@ export function useDragging(kind: DragKind<unknown>): boolean {
   const [dragging, setDragging] = useState(false);
   // 物がドラッグのデータを入れたあと（React の onDragStart のあと）に見るので、window の bubble で受ける
   useWindowEvent("dragstart", (e) => e.dataTransfer?.types.includes(kind.type) && setDragging(true));
-  useDragEnd(() => setDragging(false), dragging);
+  // 消すのは落とし先の処理のあと（drop は window の capture で先に受けるので、その場で消すと描き直しが先に済み、ドラッグの間だけ出す落とし先が
+  // drop を受ける前に消えて、落としても何も起きない。上の current と同じ）
+  useDragEnd(() => setTimeout(() => setDragging(false)), dragging);
   return dragging;
 }
