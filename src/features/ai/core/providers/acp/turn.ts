@@ -7,10 +7,10 @@ import type { StdioRpc } from "@/features/ai/core/providers/stdioRpc";
 import type { SeatbeltPolicy } from "./sandbox";
 import type { ApprovalContext } from "@/features/ai/core/permissionMode";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, TurnImage } from "@/features/ai/core/providers/types";
-import { configChoices, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
+import { configChoiceFor, acpEnv, modeFor, promptBlocks, sessionRequest } from "./config";
 import { answerPermission, isRejection } from "./permissions";
 import { promptLoop } from "./prompting";
-import type { RequestPermissionRequest, SessionNotification, SessionResponse, StopReason } from "./protocol";
+import type { RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse, SetConfigOptionResponse, StopReason } from "./protocol";
 import { createUpdateState, flushText, foreignUpdate, sessionUpdate } from "./updates";
 import { emitPlan, endSubagents } from "./delegation";
 import type { AcpCatalog } from "./catalog";
@@ -28,7 +28,7 @@ export interface AcpTurnDeps {
   /** 会話を開いた・ログインが要ると断られたときに、サブスクのログインの様子を覚えに渡す（Kickoff がログインに関わらない CLI は省く） */
   login?: AcpLoginWatch | null;
   /** 届いたモデルの一覧とコマンドの覚え（acp/catalog.ts。モデル・コマンドを出さない CLI は省く） */
-  catalog?: Pick<AcpCatalog, "noteConfig" | "noteCommands" | "commandNames">;
+  catalog?: Pick<AcpCatalog, "noteConfig" | "noteConfigUpdate" | "noteCommands" | "commandNames">;
 }
 
 /** 指示の終わりの理由を Kickoff の結果にする */
@@ -70,6 +70,7 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
   );
   const denials: string[] = [];
   let sessionId: string | null = params.resumeSessionId;
+  let currentOptions: SessionConfigOption[] = [];
   let loading = false;
   let rpc: StdioRpc | null = null;
   let closedReason: string | null = null;
@@ -91,6 +92,15 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     if (p.update.sessionUpdate === "available_commands_update") {
       const commands = (p.update as { availableCommands?: unknown }).availableCommands;
       if (Array.isArray(commands)) deps.catalog?.noteCommands(params.cwd, commands);
+      return;
+    }
+    // 設定の選択肢の更新（モデル切り替えに伴う thought_level の変化など）を覚える
+    if (p.update.sessionUpdate === "config_option_update") {
+      const opts = (p.update as { configOptions?: unknown }).configOptions;
+      if (Array.isArray(opts) && opts.length > 0) {
+        currentOptions = opts as SessionConfigOption[];
+        deps.catalog?.noteConfigUpdate(currentOptions);
+      }
       return;
     }
     if (loading) return; // session/load は会話を流し直すので読み飛ばす
@@ -139,9 +149,22 @@ export async function runAcpTurn(deps: AcpTurnDeps, params: ProviderTurnParams, 
     // 会話を開けたので、サブスクならログインしている（状態の覚えを、聞き直さずに直す）
     deps.login?.opened(session, params);
     cb.emit({ type: "init", session_id: id, ...(params.model ? { model: params.model } : {}), permission_mode: params.permissionMode, effort: params.effort });
+    if (session.configOptions && session.configOptions.length > 0) currentOptions = session.configOptions;
     const mode = session.modes ? modeFor(session.modes.availableModes, params.permissionMode) : null;
     if (mode && mode !== session.modes?.currentModeId) await rpc.request("session/set_mode", { sessionId: id, modeId: mode });
-    for (const choice of configChoices(session.configOptions ?? [], params)) await rpc.request("session/set_config_option", { sessionId: id, ...choice }).catch(() => {});
+    // モデルを先に切り替え、その応答（または config_option_update）で更新された選択肢に対して考える深さを送る
+    const modelChoice = configChoiceFor(currentOptions, "model", params.model);
+    if (modelChoice) {
+      const res = await rpc.request<SetConfigOptionResponse>("session/set_config_option", { sessionId: id, ...modelChoice }).catch(() => null);
+      if (res?.configOptions && res.configOptions.length > 0) {
+        currentOptions = res.configOptions;
+        deps.catalog?.noteConfigUpdate(currentOptions, modelChoice.value);
+      }
+    }
+    const effortChoice = configChoiceFor(currentOptions, "thought_level", params.effort);
+    if (effortChoice) {
+      await rpc.request("session/set_config_option", { sessionId: id, ...effortChoice }).catch(() => {});
+    }
 
     stopper = createStopper(signal, { interrupt: () => rpc?.notify("session/cancel", { sessionId: id }), onForced: cancelled });
     // 起動の途中（ここまで）で止められていたら、指示を送らずに中断で返す

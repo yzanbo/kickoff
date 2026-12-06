@@ -30,21 +30,20 @@ export function modeFor(modes: SessionMode[], permissionMode: ProviderTurnParams
 
 /**
  * 選びたい値（モデル・考える深さ）を、エージェントが出した設定の項目に当てる（その値を選べるときだけ。null は指定しない）。
- * 深さの max は、選べずに xhigh を選べるなら xhigh に直す（Codex と同じ。agy の考える深さは low〜xhigh）
+ * 深さの max は、選べずに xhigh を選べるなら xhigh に直す（Codex と同じ。agy の考える深さは low〜xhigh）。
+ * モデルを切り替えると thought_level の選択肢や既定が変わるため、呼び出し側で model を先に適用した応答の options に対して thought_level を選ぶ
  */
-export function configChoices(options: SessionConfigOption[], params: Pick<ProviderTurnParams, "model" | "effort">): { configId: string; value: string }[] {
-  const wanted: [string, string | null][] = [
-    ["model", params.model],
-    ["thought_level", params.effort],
-  ];
-  return wanted.flatMap(([category, value]) => {
-    const option = value ? selectOf(options, category) : null;
-    if (!value || !option) return [];
-    const values = choicesOf(option).map((c) => c.value);
-    const chosen = values.includes(value) ? value : value === "max" && values.includes("xhigh") ? "xhigh" : null;
-    if (!chosen || option.currentValue === chosen) return [];
-    return [{ configId: option.id, value: chosen }];
-  });
+export function configChoiceFor(
+  options: SessionConfigOption[],
+  category: "model" | "thought_level",
+  value: string | null,
+): { configId: string; value: string } | null {
+  const option = value ? selectOf(options, category) : null;
+  if (!value || !option) return null;
+  const values = choicesOf(option).map((c) => c.value);
+  const chosen = values.includes(value) ? value : category === "thought_level" && value === "max" && values.includes("xhigh") ? "xhigh" : null;
+  if (!chosen || option.currentValue === chosen) return null;
+  return { configId: option.id, value: chosen };
 }
 
 const text = (value: string): ContentBlock => ({ type: "text", text: value });

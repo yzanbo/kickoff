@@ -12,8 +12,8 @@ import type { AgentProvider, ProviderCallbacks, ProviderLogin, ProviderTurnParam
 import { acpLoginWatch, probeAcpLogin, startAcpLogin, type AcpAuthDeps, type AcpLoginWatch } from "./auth";
 import { acpEnv } from "./config";
 import { AcpLoginState } from "./loginState";
-import type { AvailableCommand, ContentBlock, RequestPermissionRequest, SessionNotification, SessionResponse } from "./protocol";
-import { AcpCatalog, type CatalogProbe } from "./catalog";
+import type { AvailableCommand, ContentBlock, RequestPermissionRequest, SessionConfigOption, SessionNotification, SessionResponse } from "./protocol";
+import { AcpCatalog, probeModelThoughts, recordModelThought, type CatalogProbe, type ModelThought } from "./catalog";
 import { runAcpTurn } from "./turn";
 import type { AcpProviderSpec } from "./spec";
 import { SANDBOX_EXEC, seatbeltArgs, seatbeltPolicy, seatbeltProfile, type SeatbeltPolicy } from "./sandbox";
@@ -205,23 +205,33 @@ export class AcpProvider implements AgentProvider {
   }
 
   /**
-   * モデルの一覧とコマンドがまだ届いていないときの確かめ: 一時フォルダで会話を開き、設定の選択肢と、続けて届く / のコマンドを待って閉じる
-   * （コマンドの知らせは会話を開いた直後に届く。届かなければ待つのをやめて、設定の選択肢だけで答える）
+   * モデルの一覧とコマンドがまだ揃っていないときの確かめ: 一時フォルダで会話を開き、設定の選択肢・各モデルの考える深さ・
+   * 続けて届く / のコマンドを集めて閉じる（コマンドが届かなければ待つのをやめて集めた選択肢だけで答える）
    */
   private probeCatalog(): Promise<CatalogProbe> {
     let commands: AvailableCommand[] | null = null;
     let arrived!: () => void;
     const commandsArrived = new Promise<void>((resolve) => (arrived = resolve));
+    const thoughtsByModel = new Map<string, ModelThought>();
     return this.tempSession(
       (update) => {
-        const list = update.sessionUpdate === "available_commands_update" ? (update as { availableCommands?: unknown }).availableCommands : null;
-        if (!Array.isArray(list)) return;
-        commands = list;
-        arrived();
+        if (update.sessionUpdate === "available_commands_update") {
+          const list = (update as { availableCommands?: unknown }).availableCommands;
+          if (!Array.isArray(list)) return;
+          commands = list;
+          arrived();
+          return;
+        }
+        if (update.sessionUpdate === "config_option_update") {
+          const opts = (update as { configOptions?: unknown }).configOptions;
+          if (Array.isArray(opts)) recordModelThought(thoughtsByModel, opts as SessionConfigOption[]);
+        }
       },
-      async (_rpc, _sessionId, session) => {
+      async (rpc, sessionId, session) => {
+        const configOptions = session.configOptions ?? [];
+        if (this.spec.models) await probeModelThoughts(rpc, sessionId, configOptions, thoughtsByModel);
         await withTimeout(commandsArrived, CATALOG_COMMANDS_WAIT_MS, "").catch(() => {});
-        return { configOptions: session.configOptions ?? [], commands };
+        return { configOptions, thoughtsByModel, commands };
       },
     );
   }

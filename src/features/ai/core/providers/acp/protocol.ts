@@ -76,6 +76,11 @@ export interface SessionResponse {
   _meta?: Record<string, unknown> | null;
 }
 
+/** session/set_config_option の答え（切り替えたあとの設定の選択肢の全体） */
+export interface SetConfigOptionResponse {
+  configOptions?: SessionConfigOption[] | null;
+}
+
 /** ログインが要るときの失敗のコード（ACP の決まりの auth_required。ログインしていないエージェントが session/new などを断る） */
 export const ACP_AUTH_REQUIRED = -32000;
 
@@ -120,6 +125,7 @@ type SessionUpdate =
   | { sessionUpdate: "usage_update"; used: number; size: number; cost?: { amount: number; currency: string } | null }
   | { sessionUpdate: "compaction_update"; compactionId: string; status: string; error?: string | null }
   | { sessionUpdate: "current_mode_update"; currentModeId: string }
+  | { sessionUpdate: "config_option_update"; configOptions: SessionConfigOption[] }
   | { sessionUpdate: "available_commands_update"; availableCommands: AvailableCommand[] }
   | { sessionUpdate: "notice"; severity: string; title: string; description?: string | null }
   | { sessionUpdate: string; [key: string]: unknown };

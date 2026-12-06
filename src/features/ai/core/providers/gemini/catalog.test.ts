@@ -70,3 +70,82 @@ test("Gemini（agy）の手での圧縮: /compact の文だけを送り（作業
   const compact = rec.events.find((e) => e.type === "compact");
   assert.deepEqual({ ...compact, duration_ms: typeof compact.duration_ms }, { type: "compact", trigger: "manual", pre_tokens: 400_000, post_tokens: 30_000, duration_ms: "number" });
 });
+
+/** 複数モデルを持つ agy 1.5.25 相当の偽エージェント（モデルごとに選べる深さが違う） */
+function multiModelAgent(viaUpdate = false): FakeAcpAgent {
+  const modelChoices = [
+    { value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+    { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+    { value: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+    { value: "claude-opus-5-5", name: "Claude Opus 5.5" },
+    { value: "gemini-pro-orchestrator-neon", name: "Orchestrator (Neon)" },
+  ];
+  const levelsOf = (id: string): { levels: string[]; current: string } | null => {
+    if (id === "gemini-4-hydrogen" || id === "gemini-4-neon") return { levels: ["low", "medium", "high", "xhigh"], current: "high" };
+    if (id === "gemini-4-carbon" || id === "claude-opus-5-5") return { levels: ["low", "medium", "high"], current: "medium" };
+    return null;
+  };
+  const configFor = (id: string) => {
+    const model = { id: "model", name: "Model", category: "model", type: "select", currentValue: id, options: modelChoices };
+    const t = levelsOf(id);
+    return t ? [model, { id: "thought_level", name: "Thinking Level", category: "thought_level", type: "select", currentValue: t.current, options: t.levels.map((v) => ({ value: v, name: v })) }] : [model];
+  };
+  const agent = agyAgent();
+  agent.handle("session/new", (_p, s) => {
+    update(s, { sessionUpdate: "available_commands_update", availableCommands: AGY_COMMANDS });
+    return { sessionId: "ses-1", configOptions: configFor("gemini-4-hydrogen"), modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }, { id: "plan", name: "Plan" }] } };
+  });
+  agent.handle("session/set_config_option", (p, s) => {
+    const { configId, value } = p as { configId: string; value: string };
+    if (configId !== "model") return { configOptions: [] };
+    const next = configFor(value);
+    if (viaUpdate) {
+      update(s, { sessionUpdate: "config_option_update", configOptions: next });
+      return { configOptions: [] };
+    }
+    return { configOptions: next };
+  });
+  return agent;
+}
+
+test("Gemini（agy）の複数モデル一覧: 確かめの会話でモデルごとの深さを集め、Carbon・Claude 5.5 から xhigh を外し Orchestrator は深さなしにする", async () => {
+  for (const viaUpdate of [false, true]) {
+    const agent = multiModelAgent(viaUpdate);
+    const provider = geminiProvider({ spawn: agent.spawn });
+    const models = await provider.models!();
+    assert.deepEqual(
+      models.map((m) => [m.value, m.efforts, m.default_effort, m.is_default]),
+      [
+        ["gemini-4-hydrogen", ["low", "medium", "high", "xhigh"], "high", true],
+        ["gemini-4-neon", ["low", "medium", "high", "xhigh"], "high", undefined],
+        ["gemini-4-carbon", ["low", "medium", "high"], "medium", undefined],
+        ["claude-opus-5-5", ["low", "medium", "high"], "medium", undefined],
+        ["gemini-pro-orchestrator-neon", [], undefined, undefined],
+      ],
+    );
+    assert.equal(agent.spawned.length, 1);
+  }
+});
+
+test("Gemini（agy）の実行: モデルを切り替えたあとの設定の選択肢で考える深さを決める（既定の違う Carbon に high を送り、選べない xhigh や Orchestrator の深さは送らない）", async () => {
+  const carbonHigh = multiModelAgent();
+  await geminiProvider({ spawn: carbonHigh.spawn }).run(agyParams({ model: "gemini-4-carbon", effort: "high" }), recorder().cb, new AbortController().signal);
+  assert.deepEqual(
+    carbonHigh.requests.filter((r) => r.method === "session/set_config_option").map((r) => [r.params.configId, r.params.value]),
+    [["model", "gemini-4-carbon"], ["thought_level", "high"]],
+  );
+
+  const carbonXhigh = multiModelAgent();
+  await geminiProvider({ spawn: carbonXhigh.spawn }).run(agyParams({ model: "gemini-4-carbon", effort: "xhigh" }), recorder().cb, new AbortController().signal);
+  assert.deepEqual(
+    carbonXhigh.requests.filter((r) => r.method === "session/set_config_option").map((r) => [r.params.configId, r.params.value]),
+    [["model", "gemini-4-carbon"]],
+  );
+
+  const orch = multiModelAgent();
+  await geminiProvider({ spawn: orch.spawn }).run(agyParams({ model: "gemini-pro-orchestrator-neon", effort: "high" }), recorder().cb, new AbortController().signal);
+  assert.deepEqual(
+    orch.requests.filter((r) => r.method === "session/set_config_option").map((r) => [r.params.configId, r.params.value]),
+    [["model", "gemini-pro-orchestrator-neon"]],
+  );
+});

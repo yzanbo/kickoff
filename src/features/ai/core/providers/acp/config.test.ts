@@ -1,7 +1,7 @@
 // ACP の形に直す純粋関数
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { configChoices, acpEnv, modeFor } from "./config";
+import { configChoiceFor, acpEnv, modeFor } from "./config";
 import { optionFor } from "./permissions";
 import { callAsTools, commandOf, mcpToolOf, pathsOf } from "./updates";
 import { AGY_THOUGHT_LEVEL } from "@/features/ai/core/providers/testing/acp";
@@ -20,14 +20,14 @@ test("設定の項目: 選んだモデル・考える深さは、エージェン
     { id: "model", name: "Model", category: "model", type: "select", currentValue: "m1", options: [{ value: "m1", name: "M1" }, { group: "g", name: "G", options: [{ value: "m2", name: "M2" }] }] },
     { id: "think", name: "Thinking", category: "thought_level", type: "select", currentValue: "low", options: [{ value: "low", name: "Low" }, { value: "high", name: "High" }] },
   ];
-  assert.deepEqual(configChoices(options, { model: "m2", effort: "high" }), [
-    { configId: "model", value: "m2" },
-    { configId: "think", value: "high" },
-  ]);
-  assert.deepEqual(configChoices(options, { model: "m1", effort: "max" }), [], "いまの値・選べない値は送らない");
-  assert.deepEqual(configChoices(options, { model: null, effort: null }), []);
+  assert.deepEqual(configChoiceFor(options, "model", "m2"), { configId: "model", value: "m2" });
+  assert.deepEqual(configChoiceFor(options, "thought_level", "high"), { configId: "think", value: "high" });
+  assert.equal(configChoiceFor(options, "model", "m1"), null, "いまの値は送らない");
+  assert.equal(configChoiceFor(options, "thought_level", "max"), null, "選べない値は送らない");
+  assert.equal(configChoiceFor(options, "model", null), null);
+  assert.equal(configChoiceFor(options, "thought_level", null), null);
   // agy の考える深さは low〜xhigh: max は xhigh に直す（Codex と同じ）
-  assert.deepEqual(configChoices([AGY_THOUGHT_LEVEL], { model: null, effort: "max" }), [{ configId: "thought_level", value: "xhigh" }]);
+  assert.deepEqual(configChoiceFor([AGY_THOUGHT_LEVEL], "thought_level", "max"), { configId: "thought_level", value: "xhigh" });
 });
 
 test("起動の環境変数: 鍵の変数は外し、API キーのときだけ決めた変数に入れる。Kickoff の変数（GH_TOKEN など）は重ねる", () => {
