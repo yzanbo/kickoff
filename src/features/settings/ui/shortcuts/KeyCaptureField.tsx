@@ -2,17 +2,18 @@
 // 断るキーは理由を出して次のキーを待ち、同じ場所のほかの操作が使うキーは「付け替える」を押すまで待つ（Enter・Esc は何も変えずに閉じる）。
 // 「付け替える」は入力のすぐ右（Tab で次に移る所）、理由は行の下（行の幅いっぱい）に出す（キーの並びの幅に押し込むと、行が崩れるため）。
 // Enter・Esc・Tab・⇧Tab を単独で押したときはふつうの欄と同じ動きで、その 4 つを付けるときは「特別なキー」のメニューから選ぶ。
-// この欄で押したキーは、どこでも効くキー（⌘K など）・ダイアログの Esc・アプリのメニューのキーとしては走らせない（keyCaptureProps と consumeKey）
+// この欄で押したキーは、どこでも効くキー（⌘K など）・ダイアログの Esc・アプリのメニューのキーとしては走らせない（keyCaptureProps と useKeyCapture）
 import { ChevronDown, X } from "lucide-react";
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { hasDigits, isCommand, keyCaptureProps, keyChipsOf, keyLabel, modifiersLabel, type Command, type KeyClash, type KeyCombo, type KeyVerdict, type LocalKey } from "@/foundation/ui/commands";
+import { hasDigits, isCommand, keyCaptureProps, keyChipsText, keyLabel, type Command, type KeyClash, type KeyCombo, type KeyVerdict, type LocalKey } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
-import { consumeKey, isModifierKey } from "@/foundation/ui/lib/keys";
-import { cancelsCapture, captureStep, SPECIAL_KEYS } from "./keyCaptureModel";
+import { consumeKey } from "@/foundation/ui/lib/keys";
+import { cancelsCapture, SPECIAL_KEYS } from "./keyCaptureModel";
+import { useKeyCapture } from "./useKeyCapture";
 
 /** 覚えなかったときの知らせ */
 const NOTES = {
@@ -49,8 +50,6 @@ export function KeyCaptureField({
   /** ピントが欄の外へ出た（Tab・ほかを押した。ピントはそのまま） */
   onLeave: () => void;
 }) {
-  // 押している修飾キー（「⇧⌘」。続くキーを待つ間だけ欄に出す）
-  const [held, setHeld] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
   const pending = message?.kind === "pending" ? message : null;
   const messageId = useId();
@@ -64,26 +63,25 @@ export function KeyCaptureField({
   // 押したキー・選んだ特別なキーを守りにかける（付けられれば付けて閉じる）
   const offer = (keys: readonly KeyCombo[]) => {
     const verdict = judge(keys);
-    setHeld("");
     if (verdict.kind === "ok") {
       onSet(keys, [], verdict.notes);
       return;
     }
     setMessage(verdict.kind === "refuse" ? { kind: "note", text: verdict.reason } : { kind: "pending", keys, clashes: verdict.clashes, notes: verdict.notes });
   };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    const step = captureStep(e, entry);
-    // Tab・⇧Tab はふつうの欄と同じく、ピントを次・前へ（欄の外へ出たら閉じる）
-    if (step.kind === "pass") return;
-    consumeKey(e, { immediate: true });
-    if (step.kind === "close") onClose();
-    else if (step.kind === "set") offer(step.keys);
-    else if (step.kind === "hold") setHeld(step.held);
-    else {
+  const { held, setHeld, onKeyDown, onKeyUp } = useKeyCapture(entry, {
+    set: offer,
+    close: onClose,
+    // 覚えなかった理由を出す（押していた修飾キーの表示は消す）
+    refuse: (kind) => {
       setHeld("");
-      setMessage({ kind: "note", text: NOTES[step.kind] });
-    }
+      setMessage({ kind: "note", text: NOTES[kind] });
+    },
+  });
+  // 特別なキーを選んだ（メニューを開く前に押していた修飾キーの表示は消す）
+  const pickSpecial = (combo: KeyCombo) => {
+    setHeld("");
+    offer([combo]);
   };
 
   // 欄の中（付け替える・特別なキー・外すのボタン）と、開いた「特別なキー」のメニューへ移ったときは閉じない
@@ -118,14 +116,13 @@ export function KeyCaptureField({
         className="shortcut-capture-input"
         readOnly
         autoFocus
-        // 修飾キーを押している間はそれを、付け替えを待つ間はそのキーを出す
-        value={held ? `${held}…` : pending ? keyChipsOf(entry, pending.keys).map((chip) => chip.label).join(" ") : ""}
+        // 修飾キーを押している間はそれを、付け替えを待つ間はそのキー（押したキー 1 つか 1〜9 の 9 つなので、チップは 1 つ）を出す
+        value={held ? `${held}…` : pending ? keyChipsText(entry, pending.keys) : ""}
         placeholder={digits ? "修飾キーと数字を押す" : "キーを押す"}
         aria-label={`${entry.title}の新しいキー`}
         aria-describedby={lines.length > 0 ? messageId : undefined}
         onKeyDown={onKeyDown}
-        // 修飾キーを離したら、押したままのものだけを出す
-        onKeyUp={(e) => isModifierKey(e) && setHeld(modifiersLabel(e))}
+        onKeyUp={onKeyUp}
       />
       {pending && (
         <button type="button" className="btn" data-size="sm" onClick={() => onSet(pending.keys, pending.clashes, pending.notes)}>
@@ -152,7 +149,7 @@ export function KeyCaptureField({
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="特別なキー" ignore=".shortcut-capture-special" onClose={closeMenu}>
           {SPECIAL_KEYS.map((combo) => (
-            <MenuItem key={combo} onSelect={() => offer([combo])}>
+            <MenuItem key={combo} onSelect={() => pickSpecial(combo)}>
               {keyLabel(combo)}
             </MenuItem>
           ))}

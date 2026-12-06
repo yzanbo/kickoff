@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { menuKeys, pickerKeys, tabsKeys } from "@/foundation/ui/kit/keys";
 import { rovingStep, stepIndex, stepItem } from "./useRovingList";
-
-/** キーの知らせ（書いたものだけ押している） */
-const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
 test("stepIndex: ↑↓ で 1 つずつ動き、端では回り込む", () => {
   assert.equal(stepIndex(0, 1, 3), 1);
@@ -45,19 +42,19 @@ test("stepItem: 1 つ・空なら動かない。いまのものが並びにな�
 });
 
 test("rovingStep: 渡した次・前のキーだけで動く（既定はメニュー・候補が ↑↓、横の組が ←→）", () => {
-  assert.equal(rovingStep(key("ArrowDown"), menuKeys), 1);
-  assert.equal(rovingStep(key("ArrowUp"), menuKeys), -1);
-  assert.equal(rovingStep(key("ArrowRight"), menuKeys), null);
-  assert.equal(rovingStep(key("ArrowRight"), tabsKeys), 1);
-  assert.equal(rovingStep(key("ArrowLeft"), tabsKeys), -1);
-  assert.equal(rovingStep(key("ArrowDown"), tabsKeys), null);
-  assert.equal(rovingStep(key("ArrowDown"), pickerKeys), 1);
-  assert.equal(rovingStep(key("Enter"), pickerKeys), null);
+  assert.equal(rovingStep(keyInput("ArrowDown"), menuKeys), 1);
+  assert.equal(rovingStep(keyInput("ArrowUp"), menuKeys), -1);
+  assert.equal(rovingStep(keyInput("ArrowRight"), menuKeys), null);
+  assert.equal(rovingStep(keyInput("ArrowRight"), tabsKeys), 1);
+  assert.equal(rovingStep(keyInput("ArrowLeft"), tabsKeys), -1);
+  assert.equal(rovingStep(keyInput("ArrowDown"), tabsKeys), null);
+  assert.equal(rovingStep(keyInput("ArrowDown"), pickerKeys), 1);
+  assert.equal(rovingStep(keyInput("Enter"), pickerKeys), null);
 });
 
 test("rovingStep: 修飾キーを添えたキー・日本語入力の変換中のキー（候補を選ぶ ↑↓）では動かない", () => {
-  assert.equal(rovingStep(key("ArrowDown", { altKey: true }), menuKeys), null);
-  assert.equal(rovingStep(key("ArrowDown", { shiftKey: true }), pickerKeys), null);
-  assert.equal(rovingStep({ ...key("ArrowDown"), isComposing: true }, pickerKeys), null);
-  assert.equal(rovingStep({ ...key("ArrowUp"), keyCode: 229 }, pickerKeys), null);
+  assert.equal(rovingStep(keyInput("ArrowDown", { altKey: true }), menuKeys), null);
+  assert.equal(rovingStep(keyInput("ArrowDown", { shiftKey: true }), pickerKeys), null);
+  assert.equal(rovingStep(keyInput("ArrowDown", { isComposing: true }), pickerKeys), null);
+  assert.equal(rovingStep(keyInput("ArrowUp", { keyCode: 229 }), pickerKeys), null);
 });

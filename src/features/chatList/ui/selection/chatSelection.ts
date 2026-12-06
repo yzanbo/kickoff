@@ -28,9 +28,15 @@ export const useChatSelection = () => useContext(ChatSelectionContext);
 
 /** サイドバーの行の要素（画面の並び順をここから取る） */
 const CHAT_ROW_SELECTOR = ".workspaces a.chat-row[data-chat-id]";
-/** 画面に出ている行の、上からの並び（横スライドの裏のプロジェクト（inert）・閉じているまとまりの中は除く） */
-export const visibleRows = () =>
-  [...document.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => !el.closest("[inert]") && !el.closest(".collapse:not(.open)"));
+/**
+ * scope の中の行の、上からの並び（横スライドの裏のプロジェクト（inert）・閉じているまとまりの中は除く）。
+ * ignoreInertOf はその要素そのものの inert を見ない（サイドバーを閉じていても、中の並びを読むとき）
+ */
+const shownRows = (scope: ParentNode, ignoreInertOf: Element | null = null) =>
+  [...scope.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => [null, ignoreInertOf].includes(el.closest("[inert]")) && !el.closest(".collapse:not(.open)"));
+
+/** 画面に出ている行の、上からの並び */
+export const visibleRows = () => shownRows(document);
 
 /**
  * 行の上からの並びのチャット（同じチャットの 2 つ目からの行は除く。次・前のチャットを開く）。visibleRows と同じく横スライドの裏・閉じているまとまりは除くが、
@@ -38,7 +44,7 @@ export const visibleRows = () =>
  */
 export function rowChatOrder(root: Element): number[] {
   ensureAllRows();
-  const rows = [...root.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => [null, root].includes(el.closest("[inert]")) && !el.closest(".collapse:not(.open)"));
+  const rows = shownRows(root, root);
   return [...new Set(rows.map((el) => Number(el.dataset.chatId)))];
 }
 const rowIds = () => visibleRows().map((el) => Number(el.dataset.chatId));

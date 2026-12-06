@@ -1,7 +1,7 @@
 // 閉じたタブの履歴（⇧⌘T で開き直す）: ×・⌘W・タブの右クリックの「タブを閉じる」で閉じたタブを、閉じたときのペインと位置と一緒に覚える。
 // このウィンドウの中だけで覚えて保存しない（ブラウザと同じ）。アーカイブ・削除・別ウィンドウへ移す・中身が消えて閉じたタブは覚えない
 import { findPane, paneOfTab } from "@/features/panel/ui/layout/paneTree";
-import { overlayOpen, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
+import { tabKeysTarget } from "@/features/panel/ui/panelHost";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
 import { moveTab, openTab } from "./actions";
 import { kindOf, panelStateOf } from "./panelStore";
@@ -55,7 +55,7 @@ function restoreOf(tab: PanelTab): PanelTab | null {
  * ダイアログ・メニューが開いている・開き直せるタブがないときは何もしない（false）
  */
 export function reopenClosedTab(): boolean {
-  const panel = overlayOpen() ? undefined : tabKeysPanelKey();
+  const panel = tabKeysTarget();
   if (panel === undefined) return false;
   // もう開き直したタブ（同じチャットを開いたなど）は飛ばす
   const isOpen = (tab: PanelTab) => panelStateOf(panel).tabs.some((t) => t.key === tab.key);

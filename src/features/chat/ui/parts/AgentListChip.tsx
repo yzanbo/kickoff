@@ -2,10 +2,9 @@ import "./AgentListChip.css";
 import { Archive, ArchiveRestore, type LucideIcon, Trash2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { matchKeyOf } from "@/foundation/ui/commands";
 import { ArchivedFold } from "@/foundation/ui/kit/ArchivedFold";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { itemKeys } from "@/foundation/ui/kit/keys";
+import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import type { usePopover } from "@/foundation/ui/kit/Popover";
 import { StatusSlot } from "@/features/chat/ui/state/StatusSlot";
 import type { SummaryState } from "@/features/chat/ui/state/chatState";
@@ -174,7 +173,7 @@ export function AgentListRowView<P extends OpenPlace>({
       onClick={() => onOpen()}
       onKeyDown={(e) => {
         // 行そのものにピントがあるときだけ（中のボタンの Enter・Space はそのボタンのもの）。Space で下へ流れないようにする
-        if (e.target !== e.currentTarget || !(matchKeyOf(e, itemKeys.open) || matchKeyOf(e, itemKeys.rename))) return;
+        if (e.target !== e.currentTarget || !opensItem(e)) return;
         e.preventDefault();
         onOpen();
       }}

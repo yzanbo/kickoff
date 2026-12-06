@@ -72,8 +72,11 @@ export function isFocusRingKey(e: KeyInput): boolean {
   return !isModifierKey(e) && !e.metaKey && !e.ctrlKey && !e.altKey;
 }
 
+/** F キーの key（F1〜F24。キーボードが出すのはこの範囲） */
+export const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
+
 /** ショートカットになりうるキーか（⌘・⌃・⌥ か F のキー。ほかは文字の入力と欄の中の動きなので、一覧を引かない・入れ子の文書から渡し直さない） */
-export const mayBeShortcut = (e: KeyInput): boolean => e.metaKey || e.ctrlKey || e.altKey || /^F\d+$/.test(e.key);
+export const mayBeShortcut = (e: KeyInput): boolean => e.metaKey || e.ctrlKey || e.altKey || FUNCTION_KEY.test(e.key);
 
 /**
  * 中で押したキーを自分で redispatchKey で渡し直す iframe に付ける印（HtmlFrame）。印のない入れ子の文書のキーは、文書が使わなければ

@@ -26,22 +26,24 @@ let items: AppMenuItemSpec[] = [];
 /** 画面が渡した、入れ子の文書から戻すキー（届くまでは空） */
 let passKeys: AppMenuPassKey[] = [];
 
+/** ピントのあるウィンドウで fn を呼ぶ（メニューを選んだ・キーが届いたウィンドウ。なければ何もしない） */
+function withFocused(fn: (win: BrowserWindow) => void) {
+  const win = BrowserWindow.getFocusedWindow();
+  if (win) fn(win);
+}
+
 function build() {
   if (!base) return;
   const { helpItems, appItems, reload } = base;
-  const focused = (fn: (win: BrowserWindow) => void) => () => {
-    const win = BrowserWindow.getFocusedWindow();
-    if (win) fn(win);
-  };
   const template = appMenuTemplate({
     appName: app.name,
     appItems,
     helpItems,
     items,
     passKeys,
-    run: (id) => focused((win) => runItem(win, id))(),
-    pass: (combo) => focused((win) => sendEvent(win.webContents, "appMenu", "onPassedKey", combo))(),
-    reload: focused(reload),
+    run: (id) => withFocused((win) => runItem(win, id)),
+    pass: (combo) => withFocused((win) => sendEvent(win.webContents, "appMenu", "onPassedKey", combo)),
+    reload: () => withFocused(reload),
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

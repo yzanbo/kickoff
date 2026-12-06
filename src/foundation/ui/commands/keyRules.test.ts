@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { digitKeys, EVERYWHERE, fixedKey, localKey, whereOf, type Command, type KeyEntry } from "./index";
 import { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf, type KeyVerdict } from "./keyRules";
 
@@ -128,16 +129,15 @@ test("judgeKeys: シェルがほとんど使わない ⌃ のキー（⌃Tab・�
 });
 
 test("isShellSpareKey: ⌃Tab・⌃⇧Tab・⌃1〜⌃9（数字はキーの位置）だけ", () => {
-  const press = (key: string, code: string, mods: { metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }) => ({ key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
-  assert.equal(isShellSpareKey(press("Tab", "Tab", { ctrlKey: true }), true), true);
-  assert.equal(isShellSpareKey(press("Tab", "Tab", { ctrlKey: true, shiftKey: true }), true), true);
-  assert.equal(isShellSpareKey(press("1", "Digit1", { ctrlKey: true }), true), true);
-  assert.equal(isShellSpareKey(press("9", "Digit9", { ctrlKey: true }), true), true);
-  assert.equal(isShellSpareKey(press("0", "Digit0", { ctrlKey: true }), true), false);
-  assert.equal(isShellSpareKey(press("e", "KeyE", { ctrlKey: true }), true), false);
-  assert.equal(isShellSpareKey(press("Tab", "Tab", {}), true), false);
-  assert.equal(isShellSpareKey(press("Tab", "Tab", { metaKey: true }), true), false);
-  assert.equal(isShellSpareKey(press("¡", "Digit1", { ctrlKey: true, altKey: true }), true), false);
+  assert.equal(isShellSpareKey(keyInput("Tab", { code: "Tab", ctrlKey: true }), true), true);
+  assert.equal(isShellSpareKey(keyInput("Tab", { code: "Tab", ctrlKey: true, shiftKey: true }), true), true);
+  assert.equal(isShellSpareKey(keyInput("1", { code: "Digit1", ctrlKey: true }), true), true);
+  assert.equal(isShellSpareKey(keyInput("9", { code: "Digit9", ctrlKey: true }), true), true);
+  assert.equal(isShellSpareKey(keyInput("0", { code: "Digit0", ctrlKey: true }), true), false);
+  assert.equal(isShellSpareKey(keyInput("e", { code: "KeyE", ctrlKey: true }), true), false);
+  assert.equal(isShellSpareKey(keyInput("Tab", { code: "Tab" }), true), false);
+  assert.equal(isShellSpareKey(keyInput("Tab", { code: "Tab", metaKey: true }), true), false);
+  assert.equal(isShellSpareKey(keyInput("¡", { code: "Digit1", ctrlKey: true, altKey: true }), true), false);
 });
 
 test("judgeKeys: 2 か所で効くキーは、どちらの場所の項目ともぶつかり、ほかの場所とは分かれる", () => {

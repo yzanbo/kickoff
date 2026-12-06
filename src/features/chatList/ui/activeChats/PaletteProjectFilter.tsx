@@ -1,8 +1,7 @@
 import { Archive } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { useCommandKeys } from "@/foundation/ui/commands";
-import { paletteFilterKeys } from "@/foundation/ui/kit/keys";
+import { usePaletteFilterLabel } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
 import { cycleValue } from "@/foundation/ui/lib/cycleValue";
 import { ProjectMarkedName } from "@/features/projects/ui";
@@ -44,15 +43,13 @@ export function PaletteProjectFilter({
   toggles?: ReactNode;
 }) {
   // 読み上げの名前に、切り替えるキーを添える（キーのないものは省く）
-  const nextKey = useCommandKeys(paletteFilterKeys.next);
-  const previousKey = useCommandKeys(paletteFilterKeys.previous);
-  const cycleKeys = [nextKey, previousKey].filter(Boolean).join(" / ");
+  const label = usePaletteFilterLabel("プロジェクトで絞り込む");
   return (
     <div className="palette-filters bar">
       <PillGroup<ProjectFilterValue>
         className="palette-projects"
         pillClassName="palette-project pill"
-        label={cycleKeys ? `プロジェクトで絞り込む（${cycleKeys} で切り替え）` : "プロジェクトで絞り込む"}
+        label={label}
         mode="single"
         selected={[value]}
         pills={[

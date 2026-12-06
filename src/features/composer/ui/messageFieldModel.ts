@@ -68,7 +68,3 @@ export function heldSubmitHow(held: HeldModifiers | null, keys: FieldKeys, overr
   if (keys.now && holdsKeyOf(held, keys.now, overrides)) return "now";
   return undefined;
 }
-
-/** 欄の説明に添える「キー で〜」の並び（「Enter で保存・Esc でやめる」。キーのないものは省き、どれもなければ空の文字） */
-export const keyHints = (hints: readonly (readonly [key: string | null, action: string])[], separator = "・"): string =>
-  hints.flatMap(([key, action]) => (key ? [`${key} で${action}`] : [])).join(separator);

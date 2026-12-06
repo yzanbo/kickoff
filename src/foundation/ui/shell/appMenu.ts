@@ -20,7 +20,7 @@ import {
   type KeyEntry,
   type KeyOverrides,
 } from "@/foundation/ui/commands";
-import { forwardsKeys, redispatchKey } from "@/foundation/ui/lib/keys";
+import { forwardsKeys, FUNCTION_KEY, redispatchKey } from "@/foundation/ui/lib/keys";
 import { definePoint } from "@/foundation/ui/points";
 import { appMenuKeys } from "./appMenuKeys";
 
@@ -55,7 +55,8 @@ export function appMenuSpecs(items: readonly AppMenuItem[], entries: readonly Ke
  * （隠した項目も）があると、画面より先にメニューへ渡して画面には送らないので、戻すキーにすると本体の画面でも効かなくなる。
  * 入れ子の文書が使わなかったかを知る道もないので、文書の中ではこのキーは文書のまま
  */
-const MAC_FUNCTION_KEY = /^(F([1-9]|1[0-9]|2[0-4])|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Delete)$/;
+const MAC_FN_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Delete"]);
+const hasMacFnFlag = (key: string): boolean => FUNCTION_KEY.test(key) || MAC_FN_KEYS.has(key);
 
 /**
  * 閉じる頼みのキー（Esc）。入れ子の文書が使わなかった Esc は、その文書を囲む開いたダイアログ（全画面の図など）を閉じる（文書の外で押したのと同じ）。
@@ -75,7 +76,7 @@ export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: read
     if (!isChangeable(entry)) continue;
     for (const combo of currentKeysOf(entry, overrides)) {
       const accelerator = menuAcceleratorOf(combo);
-      if (accelerator === null || taken.has(accelerator) || MAC_FUNCTION_KEY.test(splitCombo(combo).key)) continue;
+      if (accelerator === null || taken.has(accelerator) || hasMacFnFlag(splitCombo(combo).key)) continue;
       taken.add(accelerator);
       keys.push({ combo, accelerator });
     }

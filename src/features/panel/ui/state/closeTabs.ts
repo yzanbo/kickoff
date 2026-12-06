@@ -50,11 +50,16 @@ export function closeTabAsButton(panel: string, tab: PanelTab, home: boolean): v
   if (returnsHome(panel, tab.key, home)) return returnToHome(panel, tab.key);
   const spec = kindOf(tab);
   if (spec.close) return spec.close(tab, { panel, close: (opts) => closeAndRemember(panel, tab, opts) });
+  confirmAndClose(panel, tab);
+}
+
+/** 閉じてよいか（書きかけ）を聞いてから閉じ、⇧⌘T で開き直せるよう覚える（×・⌘W と右クリックの「タブを閉じる」で同じに閉じる） */
+export function confirmAndClose(panel: string, tab: PanelTab): void {
   void confirmTabClose(panel, tab).then((ok) => ok && closeAndRemember(panel, tab));
 }
 
 /** 利用者が閉じたタブを閉じる（⇧⌘T で開き直せるよう覚える。dismiss: false = アーカイブ・削除のあとは覚えない） */
-export function closeAndRemember(panel: string, tab: PanelTab, opts: { dismiss?: boolean } = {}): void {
+function closeAndRemember(panel: string, tab: PanelTab, opts: { dismiss?: boolean } = {}): void {
   if (opts.dismiss !== false) rememberClosedTab(panel, tab);
   closeTab(panel, tab.key, opts);
 }

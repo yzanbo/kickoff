@@ -1,6 +1,6 @@
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import type { PanelPageOps, PanelTab } from "@/features/panel/ui/usePanel";
-import { overlayOpen, tabKeysPanelKey } from "@/features/panel/ui/panelHost";
+import { tabKeysTarget } from "@/features/panel/ui/panelHost";
 import { closeTab } from "@/features/panel/ui/state/actions";
 import { focusedTabOf } from "@/features/panel/ui/state/panelState";
 import { panelStateOf } from "@/features/panel/ui/state/panelStore";
@@ -27,7 +27,7 @@ export function popOutTab(panel: Pick<PanelPageOps, "key" | "closeTab">, tabKey:
 // タブを別ウィンドウで開くキー（panel.popOutTab。既定はない）: ピントのある欄（⌘W と同じ tabKeysPanelKey）の、ピントのあるペインで見ているタブを、
 // タブの右クリックの「別ウィンドウで開く」と同じに開く。開けないタブ・欄が閉じている・ダイアログやメニューが開いている間は何もしない（false）
 export function popOutFocusedTab(): boolean {
-  const panel = overlayOpen() ? undefined : tabKeysPanelKey();
+  const panel = tabKeysTarget();
   if (panel === undefined) return false;
   const state = panelStateOf(panel);
   const tab = state.open ? focusedTabOf(state) : undefined;

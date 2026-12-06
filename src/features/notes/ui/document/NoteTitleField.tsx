@@ -1,5 +1,5 @@
 import { noteExtensionOf } from "@shared/notes/kinds";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { keyHints, matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { documentKeys, fieldKeys } from "@/foundation/ui/kit/keys";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { parentOf } from "@/features/notes/ui/notePaths";
@@ -43,7 +43,7 @@ export function NoteTitleField({
         maxLength={TITLE_MAX}
         spellCheck={false}
         readOnly={readOnly}
-        aria-label={readOnly ? "ファイルの名前（隠しファイルは名前を変えられません）" : saveKey ? `ノートの名前（${saveKey} で保存）` : "ノートの名前"}
+        aria-label={readOnly ? "ファイルの名前（隠しファイルは名前を変えられません）" : withKey("ノートの名前", keyHints([[saveKey, "保存"]]))}
         title={readOnly || !saveKey ? path : `${path}（書き換えて ${saveKey} で名前を変える）`}
         onChange={(e) => onTitle(e.target.value)}
         onContextMenu={(e) => {

@@ -14,6 +14,13 @@ declare module "@/foundation/ui/navigation/windowBus" {
   }
 }
 
+/**
+ * 別ウィンドウで走らせられなかった項目の、本体への頼み（fromPopout: "main" の項目を別ウィンドウで押したときだけ。ほかは undefined）。
+ * 1〜9 をまとめて持つ項目は、文脈の digit（何番目か）も頼む
+ */
+export const mainRequestOf = (command: { id: string; fromPopout?: "main" }, ctx: { window: "main" | "popout"; digit?: number }): MainCommandRequest | undefined =>
+  ctx.window === "popout" && command.fromPopout === "main" ? { id: command.id, ...(ctx.digit === undefined ? {} : { digit: ctx.digit }) } : undefined;
+
 /** メインのウィンドウを前に出して、そこで走らせてもらう */
 export const runInMainWindow = (request: MainCommandRequest): void => postToMainWindow("runCommand", request);
 

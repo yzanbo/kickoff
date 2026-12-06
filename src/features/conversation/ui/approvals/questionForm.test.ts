@@ -4,6 +4,7 @@ import type { Question } from "@shared/chat/approvalTypes";
 import type { Attachment } from "@shared/chat/types";
 import { matchDigitOf } from "@/foundation/ui/commands";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { OTHER } from "./questionAnswers";
 import { currentOf, EMPTY_QUESTION_FORM, keyPick, NO_QUESTION_LIVE, questionDraftOf, questionFormOf, questionLiveOf, reduceQuestionForm, type QuestionForm, type QuestionFormAction, type QuestionFormContext } from "./questionForm";
@@ -18,7 +19,6 @@ const run = (ctx: QuestionFormContext, ...actions: QuestionFormAction[]): Questi
 const stepped: QuestionFormContext = { questions: [q("一"), q("二", true), q("三")], stepped: true };
 const all: QuestionFormContext = { ...stepped, stepped: false };
 const outside = { inField: false };
-const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
 test("questionForm: 1 問ずつなら、1 つ選ぶ質問で選択肢を選ぶと次へ。複数選ぶ質問・すべて並べるときは進まない", () => {
   const f = run(stepped, { type: "toggle", index: 0, label: "B" });
@@ -75,11 +75,11 @@ test("questionForm: 選択肢を選ぶキーの n 番目は 1 問ずつ・質問
 
 test("questionForm: 選択肢を選ぶキーは既定で 1〜9 の 9 つ（数字のキーの位置で何番目か。修飾キー付き・ほかのキーは合わない）", () => {
   const nth = (e: KeyInput) => matchDigitOf(e, conversationKeys.pickChoice, true);
-  const digit = (n: number, mods: Partial<KeyInput> = {}) => key(String(n), { code: `Digit${n}`, ...mods });
+  const digit = (n: number, mods: Partial<KeyInput> = {}) => keyInput(String(n), { code: `Digit${n}`, ...mods });
   assert.equal(nth(digit(1)), 0);
   assert.equal(nth(digit(9)), 8);
   assert.equal(nth(digit(0)), -1);
-  assert.equal(nth(key("a", { code: "KeyA" })), -1);
+  assert.equal(nth(keyInput("a", { code: "KeyA" })), -1);
   assert.equal(nth(digit(1, { metaKey: true })), -1);
   assert.equal(nth(digit(1, { altKey: true })), -1);
   assert.equal(nth(digit(1, { shiftKey: true })), -1);

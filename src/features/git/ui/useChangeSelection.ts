@@ -1,10 +1,10 @@
 import type { HTMLAttributes } from "react";
-import { matchKeyOf } from "@/foundation/ui/commands";
 import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import type { ChangeFold } from "./ChangeGroup";
 import type { ChangeGroups } from "./changes/changeGroups";
 import type { Selection, TreeMulti } from "@/features/files/ui";
 import { buildTree, folderPaths, visibleTreePaths } from "@/foundation/ui/kit/list/treeModel";
+import { clearPicksOnKey } from "@/foundation/ui/kit/list/itemKeyActions";
 import { gitKeys } from "./keys";
 
 /** 選ぶ印（同じファイルがステージ済みと未ステージの両方にあるので、まとまりも入れる） */
@@ -55,12 +55,7 @@ export function useChangeSelection({ groups, folds, tree, selected }: { groups: 
     onClick: (e) => {
       if (!(e.target instanceof Element && e.target.closest(".tree-row, .change-file, button, input"))) picks.clear();
     },
-    onKeyDown: (e) => {
-      // 選んでいなければ、ほかの受け手に渡す
-      if (picks.selected.length === 0 || !matchKeyOf(e, gitKeys.clearSelection)) return;
-      e.preventDefault();
-      picks.clear();
-    },
+    onKeyDown: (e) => clearPicksOnKey(e, gitKeys.clearSelection, picks),
   };
   return { multiFor, pickedIn, containerProps };
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { digitKeys, fixedKey, localKey, type Command, type KeyEntry } from "@/foundation/ui/commands";
-import { allShortcutGroups, filterShortcutGroups, rowOf, shortcutGroups, shortcutReportRows } from "./shortcutsModel";
+import { allShortcutGroups, filterShortcutGroups, rowOf, shortcutReportRows } from "./shortcutsModel";
 
 const command = (id: string, title: string, keys?: string | string[]): Command => ({ id, title, keys, run: () => {} });
 
@@ -19,8 +19,8 @@ const entries: KeyEntry[] = [
   command("x.unknown", "どこにもない"),
 ];
 
-test("shortcutGroups: まとまりの順に、layout の並びで出し、変えられないキーはまとまりの下に寄せる", () => {
-  const groups = shortcutGroups(entries, {}, "", true);
+test("allShortcutGroups: まとまりの順に、layout の並びで出し、変えられないキーはまとまりの下に寄せる", () => {
+  const groups = allShortcutGroups(entries, {}, true);
   assert.deepEqual(
     groups.map((g) => [g.label, g.rows.map((r) => r.entry.id)]),
     [
@@ -50,8 +50,8 @@ test("rowOf: 効く場所（どこでも効くキーは「どこでも」）・�
   assert.deepEqual(rowOf(entries.at(0) as KeyEntry, { "palette.open": [] }, true).chips, []);
 });
 
-test("shortcutGroups の絞り込み: 名前・効く場所・まとまりの名前を含む行と、そのキーを持つ行", () => {
-  const ids = (query: string) => shortcutGroups(entries, {}, query, true).flatMap((g) => g.rows.map((r) => r.entry.id));
+test("filterShortcutGroups の絞り込み: 名前・効く場所・まとまりの名前を含む行と、そのキーを持つ行", () => {
+  const ids = (query: string) => filterShortcutGroups(allShortcutGroups(entries, {}, true), query).flatMap((g) => g.rows.map((r) => r.entry.id));
   assert.deepEqual(ids("送る"), ["composer.send", "composer.sendLater"]);
   assert.deepEqual(ids("⌘K"), ["palette.open"]);
   assert.deepEqual(ids("cmd t"), ["chat.new"]);
@@ -88,9 +88,9 @@ test("shortcutReportRows: 設定の欄と同じ並びで、チップ・1 つず�
 
 test("filterShortcutGroups: 文がなければ同じまとまりのまま返し（行を作り直さない）、あれば合う行だけ", () => {
   const all = allShortcutGroups(entries, {}, true);
-  assert.equal(filterShortcutGroups(all, " ", true), all);
+  assert.equal(filterShortcutGroups(all, " "), all);
   assert.deepEqual(
-    filterShortcutGroups(all, "送る", true).flatMap((g) => g.rows.map((r) => r.entry.id)),
+    filterShortcutGroups(all, "送る").flatMap((g) => g.rows.map((r) => r.entry.id)),
     ["composer.send", "composer.sendLater"],
   );
 });

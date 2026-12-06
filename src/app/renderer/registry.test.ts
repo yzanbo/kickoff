@@ -119,6 +119,21 @@ test("保存のキー: 効く場所（ノート・ファイルのエディタ・
   }
 });
 
+test("土台が名前で書き写した効く場所: 保存（document.save）とエディタが決めたキー（editor.*）の場所は、どれもほかの項目の効く場所にもある（機能が場所の名前を変えると、ぶつかりの確かめが知らせなしに外れるため）", async () => {
+  useTestContributions(registryContributions());
+  const { commands, placesOf } = await import("@/foundation/ui/commands");
+  const copies = (id: string) => id === "document.save" || id.startsWith("editor.");
+  const entries = commands.items();
+  const copied = entries.filter((entry) => copies(entry.id));
+  // 名前が変わって何も選ばれないまま通らないよう、両方があることも見る
+  assert.ok(copied.some((entry) => entry.id === "document.save") && copied.some((entry) => entry.id.startsWith("editor.")));
+  const owned = new Set(entries.filter((entry) => !copies(entry.id)).flatMap((entry) => placesOf(entry)));
+  assert.deepEqual(
+    copied.flatMap((entry) => placesOf(entry).filter((place) => !owned.has(place)).map((place) => `${entry.id}: ${place}`)),
+    [],
+  );
+});
+
 test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・全 Docker・全変更・全 DB の順で、どれにも ⌘K の「〜を開く」がある（左のサイドバーで隠しても開ける。英字の名前のあとは空白。全変更・全 DB は既定で隠す）", async () => {
   useTestContributions(registryContributions());
   const { allViews } = await import("@/features/projects/ui");

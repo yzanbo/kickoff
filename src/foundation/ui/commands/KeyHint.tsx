@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { currentKeysOf, entryOf, keyLabelsOf, readKeyOverrides, subscribeKeyOverrides, type KeyEntry, type KeyOverrides } from "./commands";
-import { keyLabel, type KeyCombo } from "./keyCombo";
+import { keyLabel } from "./keyCombo";
 import { ariaKeysOf } from "./keyNotations";
 
 /** id か宣言から、キーの登録の一覧の項目を引く（id の項目がなければ undefined） */
@@ -65,11 +65,17 @@ export function useCommandKeyProps(
 export const withKey = (text: string, key: string | null): string => (key ? `${text}（${key}）` : text);
 
 /**
- * キーの表示の小さなバッジ（キーの登録の一覧の項目の id か宣言、またはキーの書き方を渡す）。読み上げは、押す要素の aria-keyshortcuts に任せる
+ * 説明・薄い文に添える「キー で〜」の並び（「Enter で保存・Esc でやめる」）。キーのないものは省き、どれもなければ空の文字
+ * （withKey に渡すと文だけになるので、外したキーの案内が残らない）
+ */
+export const keyHints = (hints: readonly (readonly [key: string | null, action: string])[], separator = "・"): string =>
+  hints.flatMap(([key, action]) => (key ? [`${key} で${action}`] : [])).join(separator);
+
+/**
+ * キーの表示の小さなバッジ（キーの登録の一覧の項目の id か宣言を渡す）。読み上げは、押す要素の aria-keyshortcuts に任せる
  * （バッジの文字を名前に混ぜない）
  */
-export function KeyHint(props: { command: string | KeyEntry } | { keys: KeyCombo }) {
-  const fromCommand = useCommandKeys("command" in props ? props.command : "");
-  const label = "keys" in props ? keyLabel(props.keys) : fromCommand;
+export function KeyHint({ command }: { command: string | KeyEntry }) {
+  const label = useCommandKeys(command);
   return label === null ? null : <kbd aria-hidden>{label}</kbd>;
 }

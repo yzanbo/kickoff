@@ -1,5 +1,6 @@
 // ショートカットの一覧を名前・キーで絞る読み方（設定の「ショートカット」の欄の探す欄と、AI の list_shortcuts が同じに絞る）。
 // キーは表示の文（「⇧⌘U」「Enter」）どうしを、修飾キーの組とキーの名前に読んで比べる
+import type { ShortcutReportRow } from "./shortcuts";
 
 type Modifier = "ctrl" | "alt" | "shift" | "mod";
 /** 絞り込みで修飾キーとして読む記号と言葉（Mac の記号のほか、打ちやすい英語の名前） */
@@ -57,4 +58,10 @@ export function shortcutQueryMatcher(query: string): (names: readonly string[], 
     return sameMods && (wanted.key === "" ? wanted.mods.size > 0 : has.key === wanted.key);
   };
   return (names, keyLabels) => names.some((name) => name.toLowerCase().includes(text)) || keyLabels.some(keyMatch);
+}
+
+/** 一覧の行が絞り込みの文に合うかを見る関数（名前・効く場所・まとまりの名前と、1 つずつのキーで見る。探す欄と list_shortcuts が同じ項目で絞るように） */
+export function shortcutRowMatcher(query: string): (row: Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">) => boolean {
+  const match = shortcutQueryMatcher(query);
+  return (row) => match([row.title, row.where, row.group], row.each_keys);
 }

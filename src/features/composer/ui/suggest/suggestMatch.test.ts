@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { composerKeys } from "@/features/composer/ui/keys";
 import { findTrigger, matchCommands, matchFiles } from "./suggestMatch";
 
@@ -29,13 +30,12 @@ test("ファイルはファイル名の始まり → ファイル名に含む �
 });
 
 test("候補を入れるキー（既定）: 修飾キーのない Enter・Tab だけ（⇧Tab の権限モード・⌘Enter・⌘⇧Enter の送る・⇧Enter の改行・変換中の Enter は渡す）", () => {
-  const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
   const accepts = (e: KeyInput) => matchKeyOf(e, composerKeys.acceptSuggestion);
-  assert.equal(accepts(key("Enter")), true);
-  assert.equal(accepts(key("Tab")), true);
-  assert.equal(accepts(key("Tab", { shiftKey: true })), false);
-  assert.equal(accepts(key("Enter", { metaKey: true })), false);
-  assert.equal(accepts(key("Enter", { metaKey: true, shiftKey: true })), false);
-  assert.equal(accepts(key("Enter", { shiftKey: true })), false);
-  assert.equal(accepts(key("Enter", { keyCode: 229 })), false);
+  assert.equal(accepts(keyInput("Enter")), true);
+  assert.equal(accepts(keyInput("Tab")), true);
+  assert.equal(accepts(keyInput("Tab", { shiftKey: true })), false);
+  assert.equal(accepts(keyInput("Enter", { metaKey: true })), false);
+  assert.equal(accepts(keyInput("Enter", { metaKey: true, shiftKey: true })), false);
+  assert.equal(accepts(keyInput("Enter", { shiftKey: true })), false);
+  assert.equal(accepts(keyInput("Enter", { keyCode: 229 })), false);
 });

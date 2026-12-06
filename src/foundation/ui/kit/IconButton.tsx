@@ -45,7 +45,7 @@ type IconButtonProps = ButtonProps & IconProps & { icon: LucideIcon; label: stri
 
 /** 操作の id のあるボタン（いまのキーを説明と読み上げに添える） */
 function CommandIconButton({ command, keys, ...rest }: Omit<IconButtonProps, "command"> & { command: CommandTarget | null }) {
-  const shortcut = useCommandShortcut(command ?? "");
+  const shortcut = useCommandShortcut(command ?? []);
   return <PlainIconButton {...rest} keys={keys ?? shortcut?.label} aria-keyshortcuts={(!rest.disabled && shortcut?.aria) || undefined} />;
 }
 

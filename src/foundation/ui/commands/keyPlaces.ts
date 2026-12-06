@@ -3,7 +3,7 @@
 // ただし、その場所の項目（Kickoff がエディタに足したキー・変えられないエディタのキー）のキーは部品に任せ、使わなかったときだけ、どこでも効くキーを走らせる。
 // shadowsEverywhere の項目（⌘[ ⌘] の字下げ・⌥⌘↑↓ のカーソルを足す・⌘/ のコメント）のキーは、部品が使わなかったときも、どこでも効くキーを走らせない
 import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
-import { isCommand, matchedKeyOf, placesOf, type KeyEntry, type KeyOverrides } from "./commands";
+import { isCommand, matchedKeyOf, placesOf, shadowsEverywhereOf, type KeyEntry, type KeyOverrides } from "./commands";
 
 interface Registration {
   places: readonly string[];
@@ -42,7 +42,7 @@ export function partKeyTurn(e: KeyInput, places: readonly string[], list: readon
   let turn: "place" | null = null;
   for (const entry of list) {
     if (isCommand(entry) || !placesOf(entry).some((place) => places.includes(place)) || matchedKeyOf(e, entry, mac, overrides) === undefined) continue;
-    if (entry.kind === "fixed" && entry.shadowsEverywhere) return "part";
+    if (shadowsEverywhereOf(entry)) return "part";
     turn = "place";
   }
   return turn;

@@ -1,7 +1,6 @@
 // 流れの中のサブエージェントのカードの、見出しを押したときの開き方
 import type { KeyboardEvent, MouseEvent } from "react";
-import { matchKeyOf } from "@/foundation/ui/commands";
-import { itemKeys } from "@/foundation/ui/kit/keys";
+import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import type { OpenPlace } from "@/features/chat/ui";
 
 /** 字下げをやめる深さ（これより深い入れ子は字下げせず、見出しに外側からの道筋を添える） */
@@ -34,7 +33,7 @@ export function subagentOpenHandlers(open: () => void) {
       if (!leftToInside(e)) open();
     },
     onKeyDown: (e: KeyboardEvent) => {
-      if (e.target !== e.currentTarget || !(matchKeyOf(e, itemKeys.open) || matchKeyOf(e, itemKeys.rename))) return;
+      if (e.target !== e.currentTarget || !opensItem(e)) return;
       e.preventDefault();
       open();
     },

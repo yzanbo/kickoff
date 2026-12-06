@@ -1,6 +1,5 @@
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { keyHints, useCommandKeys } from "@/foundation/ui/commands";
 import { composerKeys } from "./keys";
-import { keyHints } from "./messageFieldModel";
 
 /**
  * チャット欄と同じ送るキー・改行のキーの案内（「Enter で送信、⇧Enter で改行」）。新しいチャット・新しい子チャット・ノートのチャットの入力欄の薄い文に添える。

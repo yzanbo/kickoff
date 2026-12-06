@@ -1,7 +1,7 @@
 import { CodeXml, Eye, Save, Table, Workflow, type LucideIcon } from "lucide-react";
 import type { NoteKind } from "@shared/notes/kinds";
 import type { DocumentStatus } from "@/foundation/ui/document/documentState";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { keyHints, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { documentKeys } from "@/foundation/ui/kit/keys";
 import { Tag } from "@/foundation/ui/kit/Tag";
@@ -53,7 +53,7 @@ export function NoteSaveState({ status, titleChanged, shown, savable, onSave }: 
   return (
     <>
       <span className={cx("note-save-state", unsaved && "warn")} role="status">
-        {shown && (shownStatus === "dirty" && saveKey ? `${SAVE_LABELS.dirty}（${saveKey} で保存）` : SAVE_LABELS[shownStatus])}
+        {shown && (shownStatus === "dirty" ? withKey(SAVE_LABELS.dirty, keyHints([[saveKey, "保存"]])) : SAVE_LABELS[shownStatus])}
       </span>
       {savable && <IconButton icon={Save} label="保存" command={documentKeys.save} disabled={(status === "saved" && !titleChanged) || status === "saving"} onClick={onSave} />}
     </>

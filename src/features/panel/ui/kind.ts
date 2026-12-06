@@ -62,7 +62,7 @@ export interface TabFace {
   pinHue?: number | null;
   /** 名前を太字にする（未読・失敗） */
   unread?: boolean;
-  /** タブに足す属性（先読み・ページ内検索が読む印） */
+  /** タブに足す属性（先読みの印） */
   attrs?: HTMLAttributes<HTMLDivElement>;
   /** 保存していない変更がある（× の代わりに ●）と、そのときの閉じるボタンの名前 */
   dirty?: boolean;

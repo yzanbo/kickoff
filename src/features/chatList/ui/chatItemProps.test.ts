@@ -3,6 +3,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { onTestFinished, test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { setKeysOf } from "@/foundation/ui/commands";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import { chatCommands } from "@/features/chat/ui";
 import { chatItemProps, type ChatItemOptions } from "./chatItemProps";
@@ -28,7 +29,7 @@ const click = (button = false) => {
 };
 const key = (k: string, self = true, mods: { ctrlKey?: boolean } = {}) => {
   const target = {};
-  const e = { key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods, target, currentTarget: self ? target : {}, defaultPrevented: false, preventDefault() { e.defaultPrevented = true; } };
+  const e = { ...keyInput(k, mods), target, currentTarget: self ? target : {}, preventDefault() { e.defaultPrevented = true; } };
   return e as unknown as KeyboardEvent<HTMLElement> & { defaultPrevented: boolean };
 };
 

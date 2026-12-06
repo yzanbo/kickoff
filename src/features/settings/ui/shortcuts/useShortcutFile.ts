@@ -3,7 +3,7 @@
 // 置き換えた結果と「元に戻す」は、次にキーが変わるまで欄に出す（そのあとに戻すと、あとで変えたキーまで戻してしまうため）
 import { useRef, useState } from "react";
 import { commands, readKeyOverrides, setKeysOf, type KeyChange, type KeyOverrides } from "@/foundation/ui/commands";
-import { confirm } from "@/foundation/ui/kit/ask";
+import { alert } from "@/foundation/ui/kit/ask";
 import { downloadText } from "@/foundation/ui/lib/download";
 import { askShortcutImport } from "./ShortcutImportDialog";
 import { importPlanOf, readShortcutsFile, SHORTCUTS_FILE_MAX_BYTES, SHORTCUTS_FILE_NAME, shortcutsFileText } from "./shortcutFileModel";
@@ -28,7 +28,7 @@ export function useShortcutFile(overrides: KeyOverrides, onReplaced: () => void)
     if (!file) return;
     const read = file.size > SHORTCUTS_FILE_MAX_BYTES ? ({ ok: false, error: `${SHORTCUTS_FILE_MAX_BYTES / 1024 / 1024} MB より大きいファイルは読み込めません（書き出したファイルは数 KB です）。` } as const) : readShortcutsFile(await file.text());
     if (!read.ok) {
-      await confirm({ title: `「${file.name}」は読み込めません`, message: read.error, hideCancel: true });
+      await alert(`「${file.name}」は読み込めません`, read.error);
       return;
     }
     const plan = importPlanOf(read.rows, commands.items(), readKeyOverrides());

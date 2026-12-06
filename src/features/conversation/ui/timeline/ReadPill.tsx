@@ -1,7 +1,7 @@
 import "./ScrollBottomPill.css";
 import { CheckCheck, MailOpen } from "lucide-react";
 import { READ_DONE_LABEL, READ_TOGGLE_LABELS, type ReadPillKind } from "@shared/chat/readTiming";
-import { KeyHint, useCommandKeys, useCommandShortcut } from "@/foundation/ui/commands";
+import { KeyHint, keyHints, useCommandShortcut, withKey } from "@/foundation/ui/commands";
 import { chatKeys } from "@/features/chat/ui";
 import { usePillDock } from "./usePillDock";
 
@@ -18,11 +18,12 @@ export function ReadPill({ kind, dock, onClick }: {
 }) {
   const { ref, place } = usePillDock(dock);
   // 既読の表示の説明（文の中）に添えるキーと、ボタンの読み上げに添えるキー（キーはボタンの中のバッジで見せる）
-  const keys = useCommandKeys(chatKeys.readToggle);
-  const ariaKeys = useCommandShortcut(chatKeys.readToggle)?.aria ?? undefined;
+  const shortcut = useCommandShortcut(chatKeys.readToggle);
+  const keys = shortcut?.label ?? null;
+  const ariaKeys = shortcut?.aria ?? undefined;
   if (kind === "read") {
     return place(
-      <span ref={ref} role="status" className="scroll-bottom guide idle read-done" title={keys ? `${READ_DONE_LABEL}（${keys} で未読に戻せます）` : READ_DONE_LABEL}>
+      <span ref={ref} role="status" className="scroll-bottom guide idle read-done" title={withKey(READ_DONE_LABEL, keyHints([[keys, "未読に戻せます"]]))}>
         <CheckCheck size={14} aria-hidden />
         <span className="scroll-bottom-label">{READ_DONE_LABEL}</span>
       </span>,

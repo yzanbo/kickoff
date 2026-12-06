@@ -1,42 +1,40 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { comboOf, isKeyCombo, keyLabel, matchKey, modifiersLabel, normalizeCombo, sameCombo } from "./keyCombo";
-
-/** キーの知らせ（書いたものだけ押している） */
-const key = (k: string, code: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+import { keyInput } from "@/foundation/ui/testing/keyInput";
+import { comboOf, isKeyCombo, keyLabel, matchKey, modifiersLabel, normalizeCombo, parseCombo, sameCombo } from "./keyCombo";
 
 test("comboOf: 押したキーを書き方にし、Mac の表示はメニューと同じ ⌃⌥⇧⌘ の順", () => {
   const rows: [KeyInput, string, string][] = [
-    [key("k", "KeyK", { metaKey: true }), "mod+k", "⌘K"],
+    [keyInput("k", { code: "KeyK", metaKey: true }), "mod+k", "⌘K"],
     // ⇧ つきの英字は ⇧ を書き、小文字にそろえる
-    [key("U", "KeyU", { metaKey: true, shiftKey: true }), "shift+mod+u", "⇧⌘U"],
+    [keyInput("U", { code: "KeyU", metaKey: true, shiftKey: true }), "shift+mod+u", "⇧⌘U"],
     // ⌥ つきは文字が変わるので、キーの位置で書く（⌥⌘T は "†"、⌥E は文字を待つ "Dead"）
-    [key("†", "KeyT", { metaKey: true, altKey: true }), "alt+mod+code:KeyT", "⌥⌘T"],
-    [key("Dead", "KeyE", { altKey: true, ctrlKey: true }), "ctrl+alt+code:KeyE", "⌃⌥E"],
-    [key("/", "Slash", { metaKey: true }), "mod+/", "⌘/"],
+    [keyInput("†", { code: "KeyT", metaKey: true, altKey: true }), "alt+mod+code:KeyT", "⌥⌘T"],
+    [keyInput("Dead", { code: "KeyE", altKey: true, ctrlKey: true }), "ctrl+alt+code:KeyE", "⌃⌥E"],
+    [keyInput("/", { code: "Slash", metaKey: true }), "mod+/", "⌘/"],
     // ⇧ つきの記号は出た文字で書き、⇧ を書かない（判定が記号の ⇧ を問わない。US の ⌘⇧= は "+"）
-    [key("?", "Slash", { metaKey: true, shiftKey: true }), "mod+?", "⌘?"],
-    [key("+", "Equal", { metaKey: true, shiftKey: true }), "mod++", "⌘+"],
-    [key("~", "Backquote", { ctrlKey: true, shiftKey: true }), "ctrl+~", "⌃~"],
-    [key("÷", "Slash", { metaKey: true, altKey: true }), "alt+mod+code:Slash", "⌥⌘/"],
+    [keyInput("?", { code: "Slash", metaKey: true, shiftKey: true }), "mod+?", "⌘?"],
+    [keyInput("+", { code: "Equal", metaKey: true, shiftKey: true }), "mod++", "⌘+"],
+    [keyInput("~", { code: "Backquote", ctrlKey: true, shiftKey: true }), "ctrl+~", "⌃~"],
+    [keyInput("÷", { code: "Slash", metaKey: true, altKey: true }), "alt+mod+code:Slash", "⌥⌘/"],
     // ⌥ つきの記号の表示は US 配列で出る文字（JIS にだけあるキーは刻んである文字。JIS の ⌥¥ は "\"）
-    [key("æ", "Quote", { altKey: true }), "alt+code:Quote", "⌥'"],
-    [key("…", "Semicolon", { altKey: true, metaKey: true }), "alt+mod+code:Semicolon", "⌥⌘;"],
-    [key("\\", "IntlYen", { altKey: true }), "alt+code:IntlYen", "⌥¥"],
+    [keyInput("æ", { code: "Quote", altKey: true }), "alt+code:Quote", "⌥'"],
+    [keyInput("…", { code: "Semicolon", altKey: true, metaKey: true }), "alt+mod+code:Semicolon", "⌥⌘;"],
+    [keyInput("\\", { code: "IntlYen", altKey: true }), "alt+code:IntlYen", "⌥¥"],
     // 数字: ⇧・⌥ つきは位置で書く
-    [key("1", "Digit1", { ctrlKey: true }), "ctrl+1", "⌃1"],
-    [key("!", "Digit1", { metaKey: true, shiftKey: true }), "shift+mod+code:Digit1", "⇧⌘1"],
-    [key("Enter", "Enter"), "Enter", "Enter"],
-    [key("Enter", "Enter", { metaKey: true, shiftKey: true }), "shift+mod+Enter", "⇧⌘Enter"],
-    [key("Tab", "Tab", { shiftKey: true }), "shift+Tab", "⇧Tab"],
-    [key("ArrowUp", "ArrowUp", { metaKey: true, altKey: true }), "alt+mod+ArrowUp", "⌥⌘↑"],
-    [key(" ", "Space"), " ", "Space"],
-    [key(" ", "Space", { metaKey: true, shiftKey: true }), "shift+mod+ ", "⇧⌘Space"],
+    [keyInput("1", { code: "Digit1", ctrlKey: true }), "ctrl+1", "⌃1"],
+    [keyInput("!", { code: "Digit1", metaKey: true, shiftKey: true }), "shift+mod+code:Digit1", "⇧⌘1"],
+    [keyInput("Enter", { code: "Enter" }), "Enter", "Enter"],
+    [keyInput("Enter", { code: "Enter", metaKey: true, shiftKey: true }), "shift+mod+Enter", "⇧⌘Enter"],
+    [keyInput("Tab", { code: "Tab", shiftKey: true }), "shift+Tab", "⇧Tab"],
+    [keyInput("ArrowUp", { code: "ArrowUp", metaKey: true, altKey: true }), "alt+mod+ArrowUp", "⌥⌘↑"],
+    [keyInput(" ", { code: "Space" }), " ", "Space"],
+    [keyInput(" ", { code: "Space", metaKey: true, shiftKey: true }), "shift+mod+ ", "⇧⌘Space"],
     // ⌥Space はノーブレークスペースが出る
-    [key(" ", "Space", { altKey: true, metaKey: true }), "alt+mod+code:Space", "⌥⌘Space"],
-    [key("F5", "F5", { metaKey: true }), "mod+F5", "⌘F5"],
-    [key("j", "KeyJ"), "j", "J"],
+    [keyInput(" ", { code: "Space", altKey: true, metaKey: true }), "alt+mod+code:Space", "⌥⌘Space"],
+    [keyInput("F5", { code: "F5", metaKey: true }), "mod+F5", "⌘F5"],
+    [keyInput("j", { code: "KeyJ" }), "j", "J"],
   ];
   for (const [e, combo, label] of rows) {
     assert.equal(comboOf(e, true), combo, JSON.stringify(e));
@@ -54,13 +52,13 @@ test("keyLabel: 記号のキーの位置は、どれも位置の名前のまま�
 });
 
 test("comboOf: 修飾キーだけ・変換中・英数 / かなのような書けないキーは null。Mac 以外は Ctrl を mod に", () => {
-  assert.equal(comboOf(key("Meta", "MetaLeft", { metaKey: true }), true), null);
-  assert.equal(comboOf(key("Shift", "ShiftLeft", { shiftKey: true, metaKey: true }), true), null);
-  assert.equal(comboOf({ ...key("Enter", "Enter"), keyCode: 229 }, true), null);
-  assert.equal(comboOf({ ...key("Enter", "Enter"), isComposing: true }, true), null);
-  assert.equal(comboOf(key("Lang2", "Lang2"), true), null);
-  assert.equal(comboOf(key("Unidentified", ""), true), null);
-  assert.equal(comboOf(key("k", "KeyK", { ctrlKey: true }), false), "mod+k");
+  assert.equal(comboOf(keyInput("Meta", { code: "MetaLeft", metaKey: true }), true), null);
+  assert.equal(comboOf(keyInput("Shift", { code: "ShiftLeft", shiftKey: true, metaKey: true }), true), null);
+  assert.equal(comboOf(keyInput("Enter", { code: "Enter", keyCode: 229 }), true), null);
+  assert.equal(comboOf(keyInput("Enter", { code: "Enter", isComposing: true }), true), null);
+  assert.equal(comboOf(keyInput("Lang2", { code: "Lang2" }), true), null);
+  assert.equal(comboOf(keyInput("Unidentified"), true), null);
+  assert.equal(comboOf(keyInput("k", { code: "KeyK", ctrlKey: true }), false), "mod+k");
 });
 
 test("normalizeCombo・sameCombo: 書いた順と大文字・小文字だけが違う書き方は同じキー", () => {
@@ -71,6 +69,13 @@ test("normalizeCombo・sameCombo: 書いた順と大文字・小文字だけが�
   assert.equal(sameCombo("mod+shift+U", "shift+mod+u"), true);
   assert.equal(sameCombo("mod+=", "mod++"), false);
   assert.equal(sameCombo("mod+k", "ctrl+k"), false);
+});
+
+test("parseCombo: 書いた順の修飾キー（知らない名前は省く）とキーに分け、同じ書き方には覚えた同じ値を返す", () => {
+  assert.deepEqual(parseCombo("mod+shift+K"), { mods: ["mod", "shift"], key: "K", byCode: false });
+  assert.deepEqual(parseCombo("alt+mod+code:KeyT"), { mods: ["alt", "mod"], key: "KeyT", byCode: true });
+  assert.deepEqual(parseCombo("cmd+mod++"), { mods: ["mod"], key: "+", byCode: false });
+  assert.equal(parseCombo("mod+k"), parseCombo("mod+k"));
 });
 
 test("modifiersLabel: 押している修飾キーだけを ⌃⌥⇧⌘ の順に", () => {

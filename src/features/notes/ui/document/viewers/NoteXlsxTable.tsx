@@ -1,6 +1,6 @@
 import "./NoteSheet.css";
 import { Plus } from "lucide-react";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { keyHints, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { useProgressivePage } from "@/foundation/ui/hooks/useProgressiveRows";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -58,7 +58,7 @@ export default function NoteXlsxTable({
   const right = useCommandKeys(notesKeys.sheetRight);
   const editKey = useCommandKeys(notesKeys.sheetEdit);
   const moveKeys = [up, down, left, right].filter(Boolean).join("");
-  const keyHint = [moveKeys && `${moveKeys} で動き`, editKey && `${editKey} で書き換え`].filter(Boolean).join("、");
+  const keyHint = keyHints([[moveKeys, "動き"], [editKey, "書き換え"]], "、");
   return (
     <div className="note-sheet-book">
       <div

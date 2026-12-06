@@ -4,8 +4,8 @@ import { Pencil } from "lucide-react";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { ApiError } from "@/foundation/ui/api/http";
 import { alert } from "@/foundation/ui/kit/ask";
-import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
-import { appendToDraft, Composer, composerKeys, focusDraft, keyHints, useEditHold } from "@/features/composer/ui";
+import { keyHints, matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { appendToDraft, Composer, composerKeys, focusDraft, useEditHold } from "@/features/composer/ui";
 import { chatQueueApi } from "@/features/chat/ui";
 import { endHeldEdit, heldEditDraft, takeFreshHeldEdit, type HeldEdit } from "./heldEdit";
 

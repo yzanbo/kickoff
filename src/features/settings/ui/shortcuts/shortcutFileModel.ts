@@ -5,7 +5,7 @@ import {
   canLeaveKeys,
   currentKeysOf,
   defaultKeysOf,
-  digitModifiersOf,
+  digitGroupsOf,
   hasDigits,
   isChangeable,
   isKeyCombo,
@@ -23,7 +23,7 @@ import {
 } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { asRecord, isRecord } from "@shared/foundation/record";
-import { shortcutGroups } from "./shortcutsModel";
+import { allShortcutGroups } from "./shortcutsModel";
 
 /** ファイルの種類の印 */
 const FILE_FORMAT = "kickoff-shortcuts";
@@ -53,7 +53,7 @@ interface ShortcutsFile {
 
 /** 書き出すファイルの中身（既定から変えた行だけ。付け替えで外れたキーも、その行のいまのキーとして入る。並びは設定の欄と同じ） */
 export function shortcutsFileText(entries: readonly KeyEntry[], overrides: KeyOverrides, exportedAt: string): string {
-  const shortcuts = shortcutGroups(entries, overrides, "")
+  const shortcuts = allShortcutGroups(entries, overrides)
     .flatMap((group) => group.rows)
     .filter((row) => row.changed)
     .map((row) => ({ id: row.entry.id, title: row.entry.title, keys: [...currentKeysOf(row.entry, overrides)] }));
@@ -114,14 +114,14 @@ export interface ImportPlan {
 }
 
 /** キーの並びの表示（1〜9 の項目は「⌃1〜⌃9」。なければ「なし」） */
-export const keysTextOf = (entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): string => keyChipsText(entry, keys, mac) || "なし";
+const keysTextOf = (entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): string => keyChipsText(entry, keys, mac) || "なし";
 
 /** 操作の行ごとの確かめ（ほかの行によらないもの）。読み込めなければ理由 */
 function rowProblemOf(entry: KeyEntry | undefined, keys: readonly string[]): string | null {
   if (!entry) return "この Kickoff にはない操作です";
   if (!isChangeable(entry)) return "変えられないキーです";
   if (!keys.every(isKeyCombo)) return "読めないキーの書き方があります";
-  if (hasDigits(entry) && digitModifiersOf(keys) === null) return "1〜9 のキーがそろっていません";
+  if (hasDigits(entry) && digitGroupsOf(keys) === null) return "1〜9 のキーがそろっていません";
   if (!canLeaveKeys(entry, keys)) return "閉じる・やめる・決めるのキーは、全部は外せません";
   return null;
 }
@@ -180,7 +180,7 @@ export function importPlanOf(rows: readonly ReadRow[], entries: readonly KeyEntr
   }
 
   const next = overridesOf(accepted);
-  const changes = shortcutGroups(entries, overrides, "", mac)
+  const changes = allShortcutGroups(entries, overrides, mac)
     .flatMap((group) => group.rows)
     .filter((row) => row.changeable)
     .map((row) => ({ entry: row.entry, before: currentKeysOf(row.entry, overrides), after: currentKeysOf(row.entry, next) }))

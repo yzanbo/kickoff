@@ -1,7 +1,8 @@
 // キーの書き方（KeyCombo）の読み方・押したかの判定・表示・押したキーからの書き方。キーの登録の一覧（commands.ts）と、部品が自分で判定するキー（matchKeyOf）が同じ決まりで読む。
 // 判定の決まり: 修飾キーはちょうど書いたものだけ（mod は Mac で ⌘・ほかで Ctrl、ctrl はどこでも Control）・記号のキーは ⇧ を問わない・
 // ⌥ つきは文字が変わるので code: のキーの位置で書く
-import { IS_MAC, isComposing, isModifierKey, type KeyInput } from "@/foundation/ui/lib/keys";
+import { FUNCTION_KEY, IS_MAC, isComposing, isModifierKey, type KeyInput } from "@/foundation/ui/lib/keys";
+import { createLruMap } from "@/foundation/ui/lib/lruMap";
 
 /** キーの書き方: "mod+k"・"mod+shift+s"・"mod+["・"mod+alt+code:KeyT"・"ctrl+`"・"Enter"。mod は Mac で ⌘、ほかで Ctrl。ctrl はどこでも Control。code: はキーの位置で見る */
 export type KeyCombo = string;
@@ -22,11 +23,27 @@ export function splitCombo(combo: KeyCombo): { mods: string[]; key: string } {
   return { mods: combo.slice(0, Math.max(0, at - 1)).toLowerCase().split("+").filter(Boolean), key: combo.slice(at) };
 }
 
+/** 分けたキーの書き方（同じ書き方には覚えた同じ値を返すので、読む側は書き換えない） */
+export interface ParsedCombo {
+  readonly mods: readonly Modifier[];
+  readonly key: string;
+  readonly byCode: boolean;
+}
+
+/** 覚える書き方の数の上限（宣言と変えたキーは数百。読み込んだファイルの書き方で増え続けないように） */
+const PARSED_LIMIT = 4096;
+/** 判定は keydown のたびに全部の項目のキーを読むので、同じ書き方は 1 回だけ分ける */
+const parsedCombos = createLruMap<KeyCombo, ParsedCombo>(PARSED_LIMIT);
+
 /** キーの書き方を、書いた順の修飾キー（知らない名前は省く）とキーに分ける（code: のキーは byCode） */
-export function parseCombo(combo: KeyCombo): { mods: Modifier[]; key: string; byCode: boolean } {
+export function parseCombo(combo: KeyCombo): ParsedCombo {
+  const known = parsedCombos.get(combo);
+  if (known) return known;
   const { mods: names, key } = splitCombo(combo);
   const mods = names.filter((m): m is Modifier => MODIFIERS.includes(m as Modifier));
-  return key.startsWith("code:") ? { mods, key: key.slice(5), byCode: true } : { mods, key, byCode: false };
+  const parsed = key.startsWith("code:") ? { mods, key: key.slice(5), byCode: true } : { mods, key, byCode: false };
+  parsedCombos.set(combo, parsed);
+  return parsed;
 }
 
 /**
@@ -96,17 +113,17 @@ export function digitOf(combo: KeyCombo): number {
 }
 
 /**
- * 1〜9 をまとめて持つ項目のキーの、修飾キーの組（9 つずつの組ごとに 1 つ。"ctrl"・"mod+alt"、修飾キーなしは ""。キーがなければ空）。
+ * 1〜9 をまとめて持つ項目のキーを、修飾キーの組ごとの 9 つに分ける（書いた順。キーがなければ空）。
  * 組ごとに同じ修飾キーで数字のキー 1〜9 が順にそろっていなければ null
  */
-export function digitModifiersOf(keys: readonly KeyCombo[]): string[] | null {
+export function digitGroupsOf(keys: readonly KeyCombo[]): KeyCombo[][] | null {
   if (keys.length % DIGIT_COUNT !== 0) return null;
-  const groups: string[] = [];
+  const groups: KeyCombo[][] = [];
   for (let start = 0; start < keys.length; start += DIGIT_COUNT) {
     const group = keys.slice(start, start + DIGIT_COUNT);
     const mods = splitCombo(group.at(0) ?? "").mods.join("+");
     if (group.some((combo, n) => splitCombo(combo).mods.join("+") !== mods || digitOf(combo) !== n)) return null;
-    groups.push(mods);
+    groups.push(group);
   }
   return groups;
 }
@@ -174,10 +191,10 @@ export function modifiersLabel(held: HeldModifiers, mac = IS_MAC): string {
   return labelOf(heldModifiers(held, mac), "", mac);
 }
 
-/** 押している修飾キーを、書き方の名前に（Mac は ⌘ が mod・⌃ が ctrl、ほかは Ctrl が mod） */
+/** 押している修飾キーを、書き方の名前に（⌃⌥⇧⌘ の順。Mac は ⌘ が mod・⌃ が ctrl、ほかは Ctrl が mod） */
 function heldModifiers(held: HeldModifiers, mac: boolean): Modifier[] {
-  const command = mac ? held.metaKey : held.ctrlKey;
-  return [...(mac && held.ctrlKey ? (["ctrl"] as const) : []), ...(held.altKey ? (["alt"] as const) : []), ...(held.shiftKey ? (["shift"] as const) : []), ...(command ? (["mod"] as const) : [])];
+  const on: Record<Modifier, boolean> = { ctrl: mac && held.ctrlKey, alt: held.altKey, shift: held.shiftKey, mod: mac ? held.metaKey : held.ctrlKey };
+  return MAC_ORDER.filter((m) => on[m]);
 }
 
 /** 比べるための書き方（修飾キーを ⌃⌥⇧⌘ の順に並べ、1 文字のキーは小文字に。知らない修飾キーの名前は省く）。書いた順だけが違う 2 つは同じキー */
@@ -203,7 +220,6 @@ export const isKeyList = (value: unknown): value is readonly string[] =>
 
 /** 名前で書くキー（修飾キーで変わらない） */
 export const NAMED_KEYS = new Set(["Enter", "Escape", "Tab", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Insert", "Help"]);
-export const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
 
 /**
  * キーの書き方として読めるか（読み込んだファイルの値を確かめる）: 知っている修飾キーを重ねずに書き、キーは名前で書くキー・F キー・1 文字・キーの位置（code:）。
@@ -227,8 +243,7 @@ export function comboOf(e: KeyInput, mac = IS_MAC): KeyCombo | null {
   const key = keyPartOf(e, code);
   if (key === null) return null;
   const symbol = !key.startsWith("code:") && isShiftedSymbol(key);
-  const mods = heldModifiers({ ...e, shiftKey: e.shiftKey && !symbol }, mac);
-  return [...ordered(mods, MAC_ORDER), key].join("+");
+  return [...heldModifiers({ ...e, shiftKey: e.shiftKey && !symbol }, mac), key].join("+");
 }
 
 /** 押したキーの、書き方のキーの所（書けなければ null） */

@@ -111,7 +111,7 @@ export function MenuItem({
   children: ReactNode;
 }) {
   const close = useContext(MenuCloseContext);
-  const shortcut = useCommandShortcut(command ?? "");
+  const shortcut = useCommandShortcut(command ?? []);
   const mark = role === undefined && checked !== undefined;
   return (
     <button

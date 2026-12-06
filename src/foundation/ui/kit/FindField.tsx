@@ -25,6 +25,8 @@ export function findCountText({ invalid, query, total, current, capped = false }
 /** 開いたとき・もう一度 ⌘F を押したとき（signal が変わるたび）に、次のフレームで欄にピントを置いて前に打った文を選ぶ */
 export function useFindFieldFocus(inputRef: RefObject<HTMLInputElement | null>, signal: number): void {
   useEffect(() => {
+    // 0 はまだ開いていない（いつも置いてある欄が、開く前にピントを取らない）
+    if (signal === 0) return;
     const id = requestAnimationFrame(() => {
       inputRef.current?.focus();
       inputRef.current?.select();

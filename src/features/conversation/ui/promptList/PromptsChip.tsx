@@ -1,12 +1,12 @@
 import "./PromptsChip.css";
 import { CornerDownLeft, Eraser, History, MessageCircleQuestion } from "lucide-react";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { keyHints, matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { pickerKeys } from "@/foundation/ui/kit/keys";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { useChatScreen, useTimelineNav, ChipWord, ComposerChip } from "@/features/chat/ui";
-import { chatComposerDraft, focusComposer, keyHints } from "@/features/composer/ui";
+import { chatComposerDraft, focusComposer } from "@/features/composer/ui";
 import { useChatHotkey } from "@/features/conversation/ui/chatHotkeys";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { formatMessageTime } from "@/foundation/ui/lib/time";

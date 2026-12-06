@@ -1,11 +1,10 @@
 import type { CSSProperties } from "react";
-import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { AddToChat } from "@/foundation/ui/kit/icons";
 import { Chevron } from "@/foundation/ui/kit/Chevron";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
-import { itemKeys } from "@/foundation/ui/kit/keys";
+import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { OpenPlaceButtons, type OpenPlace } from "@/features/chat/ui";
@@ -85,7 +84,7 @@ export function NoteChipTree(props: Props) {
               onClick={() => onOpen(node.path)}
               // 行の中のボタン（このチャットに追加・開く場所）で押したキーは、そのボタンのもの（行のノートは開かない）。Space で下へ流れないようにする
               onKeyDown={(k) => {
-                if (k.target !== k.currentTarget || !(matchKeyOf(k, itemKeys.open) || matchKeyOf(k, itemKeys.rename))) return;
+                if (k.target !== k.currentTarget || !opensItem(k)) return;
                 k.preventDefault();
                 onOpen(node.path);
               }}

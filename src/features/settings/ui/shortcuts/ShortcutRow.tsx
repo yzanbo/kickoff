@@ -2,25 +2,11 @@
 // 変えたあとの知らせ（付け替えて外したキー・その場所で先に動くキーなど）といつもの知らせ（エディタの中ではエディタの操作になるキー）。変えられないキーは見るだけで、「変えられない」と添える
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  canLeaveKeys,
-  commands,
-  defaultKeysOf,
-  isChangeable,
-  judgeKeys,
-  keyChipsOf,
-  sameCombo,
-  setEntryKeys,
-  setKeysOf,
-  type Command,
-  type KeyClash,
-  type KeyCombo,
-  type KeyOverrides,
-  type LocalKey,
-} from "@/foundation/ui/commands";
+import { canLeaveKeys, commands, defaultKeysOf, judgeKeys, keyChipsOf, sameCombo, setEntryKeys, setKeysOf, type KeyClash, type KeyCombo, type KeyOverrides } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { TagButton } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
 import { KeyCaptureField } from "./KeyCaptureField";
 import { reassignChanges, reassignNotices, withChip, withoutChip } from "./keyCaptureModel";
@@ -54,8 +40,8 @@ export function ShortcutRow({
         <span className="shortcut-row-title">{entry.title}</span>
         <WhereBadge where={row.where} />
       </span>
-      {isChangeable(entry) ? (
-        <EditableKeys row={row} entry={entry} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
+      {row.changeable ? (
+        <EditableKeys row={row} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
       ) : (
         <span className="shortcut-row-keys">
           <KeyTags chips={chips} />
@@ -77,18 +63,16 @@ export function ShortcutRow({
 /** 変えられる行のキー（チップを押すと変える・＋で足す・欄の「外す」で外す・既定に戻す。付ける前に守り judgeKeys にかける） */
 function EditableKeys({
   row,
-  entry,
   overrides,
   messageSlot,
   onNotice,
 }: {
-  row: Row;
-  entry: Command | LocalKey;
+  row: Extract<Row, { changeable: true }>;
   overrides: KeyOverrides;
   messageSlot: HTMLElement | null;
   onNotice: (lines: readonly string[]) => void;
 }) {
-  const { chips } = row;
+  const { entry, chips } = row;
   const [editing, setEditing] = useState<Spot | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
   const focusAfter = useRef<Spot | null>(null);
@@ -162,34 +146,32 @@ function EditableKeys({
         editing === i ? (
           capture(i)
         ) : (
-          <button
+          <TagButton
             key={i}
-            type="button"
-            className="tag shortcut-key"
-            data-look="outline"
+            look="outline"
+            className="shortcut-key"
             data-key-chip={i}
             aria-label={`${entry.title}のキー ${chip.label} を変える`}
             {...tipProps("押して、新しいキーを押す")}
             onClick={() => setEditing(i)}
           >
             {chip.label}
-          </button>
+          </TagButton>
         ),
       )}
       {editing === "add" ? (
         capture(null)
       ) : chips.length === 0 ? (
-        <button
-          type="button"
-          className="tag shortcut-key none"
-          data-look="outline"
+        <TagButton
+          look="outline"
+          className="shortcut-key none"
           data-key-add=""
           aria-label={`${entry.title}にキーを付ける`}
           {...tipProps("押して、付けるキーを押す")}
           onClick={() => setEditing("add")}
         >
           なし
-        </button>
+        </TagButton>
       ) : (
         <IconButton icon={Plus} size="xs" iconSize={12} label={`${entry.title}にキーを足す`} title="キーを足す" data-key-add="" onClick={() => setEditing("add")} />
       )}

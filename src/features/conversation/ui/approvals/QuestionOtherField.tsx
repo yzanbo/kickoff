@@ -1,8 +1,8 @@
 import "./QuestionOtherField.css";
 import { useEffect, useEffectEvent } from "react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { keyHints, useCommandKeys } from "@/foundation/ui/commands";
 import type { OtherFiles } from "./questionAnswers";
-import { composerKeys, keyHints, useDraftFiles, useMessageField, type ComposerDraft } from "@/features/composer/ui";
+import { composerKeys, useDraftFiles, useMessageField, type ComposerDraft } from "@/features/composer/ui";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { ReplyField } from "./ReplyField";
 

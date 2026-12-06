@@ -1,11 +1,12 @@
+/** 要素をいちばん内側で含む欄の覚える名前（パネルの根の data-panel-key）。どの欄にもなければ undefined */
+const panelKeyOf = (target: EventTarget | null): string | undefined =>
+  target instanceof Element ? target.closest<HTMLElement>("[data-panel-key]")?.dataset.panelKey : undefined;
+
 /**
- * ピントのある要素を、いちばん内側で含んでいる欄の覚える名前（パネルの根の data-panel-key）。どの欄にもなければ undefined。
+ * ピントのある要素を、いちばん内側で含んでいる欄の覚える名前。どの欄にもなければ undefined。
  * 入れ子の欄（チャットの中の右の欄）でキーを押したとき、外側の欄（チャットタブのパネル）が同じキーで動かないようにするため
  */
-export function focusedPanelKey(): string | undefined {
-  const el = document.activeElement instanceof Element ? document.activeElement.closest<HTMLElement>("[data-panel-key]") : null;
-  return el?.dataset.panelKey;
-}
+export const focusedPanelKey = (): string | undefined => panelKeyOf(document.activeElement);
 
 /** ピントが、この欄の中にある入れ子の別の欄にあるか（そのときは、この欄はキーを受け取らない） */
 export function focusInNestedPanel(key: string): boolean {
@@ -13,10 +14,6 @@ export function focusInNestedPanel(key: string): boolean {
   if (!inner || inner.dataset.panelKey === key) return false;
   return inner.parentElement?.closest(`[data-panel-key="${CSS.escape(key)}"]`) != null;
 }
-
-/** 要素をいちばん内側で含む欄の覚える名前 */
-const panelKeyOf = (target: EventTarget | null): string | undefined =>
-  target instanceof Element ? target.closest<HTMLElement>("[data-panel-key]")?.dataset.panelKey : undefined;
 
 /** 最後に押した・ピントが入った要素の欄（欄の外を押したら undefined） */
 let lastPanelKey: string | undefined;
@@ -40,3 +37,6 @@ export function tabKeysPanelKey(): string | undefined {
   const active = document.activeElement;
   return active === null || active === document.body ? lastPanelKey : focusedPanelKey();
 }
+
+/** タブのキー（⇧⌘T・⌘}・⌘{・別ウィンドウで開く）が相手にする欄（ダイアログ・メニューが開いている間は undefined。そちらが先に受ける） */
+export const tabKeysTarget = (): string | undefined => (overlayOpen() ? undefined : tabKeysPanelKey());

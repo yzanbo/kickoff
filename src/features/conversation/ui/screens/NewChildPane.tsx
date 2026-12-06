@@ -6,6 +6,7 @@ import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
 import { useActionButton, useKnownChat, addChat, chatTitle, quoteComment } from "@/features/chat/ui";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
+import { withKey } from "@/foundation/ui/commands";
 import { DraftChatPage } from "@/features/conversation/ui/screen/DraftChatPage";
 import { useChatHeaderItems } from "@/features/conversation/ui/display/ChatDisplayMenu";
 import { appendDraft, Composer, composerPills, focusDraft, useSendKeyHints } from "@/features/composer/ui";
@@ -154,7 +155,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
             providerChip={<ProviderPicker value={provider} onChange={setProvider} tipPrefix="この AI で子チャットを始めます" />}
             autoFocus
             draft={draft}
-            placeholder={hints ? `${ask}（${hints}）` : ask}
+            placeholder={withKey(ask, hints)}
             // 定型文の帯・右クリックの帯の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
             send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: (text) => start(text, []) }}
           />

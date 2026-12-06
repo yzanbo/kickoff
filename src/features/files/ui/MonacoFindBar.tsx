@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useKeyOverrides } from "@/foundation/ui/commands";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
 import { findPattern } from "@/foundation/ui/lib/textFind";
-import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
+import { FindField, findCountText, useFindFieldFocus } from "@/foundation/ui/kit/FindField";
 import { registerEditorFind } from "@/foundation/ui/code/editorFind";
 import { editorKeybindings } from "./codeEditorParts";
 import { filesKeys } from "./keys";
@@ -69,11 +69,7 @@ export function MonacoFindBar({ editor, host }: { editor: monaco.editor.IStandal
     };
   }, [controller, editor, host, overrides]);
 
-  useEffect(() => {
-    if (!focusSignal) return;
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, [focusSignal]);
+  useFindFieldFocus(inputRef, focusSignal);
 
   if (!controller || !state?.isRevealed || !host.isConnected) return null;
   const query = state.searchString;

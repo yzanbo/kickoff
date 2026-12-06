@@ -6,7 +6,7 @@ import { hasFreshReply, type ChildCard } from "@shared/childChats/cards";
 import { CARD_LINE_LABELS } from "@shared/childChats/cardModel";
 import { cx } from "@/foundation/ui/lib/cx";
 import { matchKeyOf } from "@/foundation/ui/commands";
-import { itemKeys } from "@/foundation/ui/kit/keys";
+import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import { RunSpecBadge } from "@/features/ai/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { ChatStateMark, childCardAttach, useOptionalTimelineNav } from "@/features/chat/ui";
@@ -58,7 +58,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
           // 別ウィンドウで開くキーは ⌘ を押しながら押すのと同じ
           if (e.target !== e.currentTarget) return;
           const inWindow = matchKeyOf(e, childChatsKeys.openCardInWindow);
-          if (!inWindow && !matchKeyOf(e, itemKeys.open) && !matchKeyOf(e, itemKeys.rename)) return;
+          if (!inWindow && !opensItem(e)) return;
           e.preventDefault();
           open({ metaKey: inWindow });
         }}

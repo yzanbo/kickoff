@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
 import { documentKeys } from "@/foundation/ui/kit/keys";
-import { consumeKey, type KeyInput } from "@/foundation/ui/lib/keys";
+import { consumeKey } from "@/foundation/ui/lib/keys";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { xlsxMaster, xlsxMove, type XlsxPos } from "./xlsxGridModel";
 import type { XlsxSheetView } from "./xlsxSheetModel";
@@ -11,26 +11,23 @@ interface Editing extends XlsxPos {
   text: string;
 }
 
-/** 動くキーと向き（行・列） */
-type MoveKey = readonly [entry: KeyEntry, dr: number, dc: number];
+/** 動くキーと向き（行・列。DB の DataGrid と同じ形） */
+type MoveKey = { readonly entry: KeyEntry; readonly row: number; readonly col: number };
 
 /** 表にピントがあるときにカーソルを動かすキー */
 const GRID_MOVES: readonly MoveKey[] = [
-  [notesKeys.sheetUp, -1, 0],
-  [notesKeys.sheetDown, 1, 0],
-  [notesKeys.sheetLeft, 0, -1],
-  [notesKeys.sheetRight, 0, 1],
+  { entry: notesKeys.sheetUp, row: -1, col: 0 },
+  { entry: notesKeys.sheetDown, row: 1, col: 0 },
+  { entry: notesKeys.sheetLeft, row: 0, col: -1 },
+  { entry: notesKeys.sheetRight, row: 0, col: 1 },
 ];
 
 /** 書いている欄で、書き戻してから動くキー */
 const COMMIT_MOVES: readonly MoveKey[] = [
-  [notesKeys.sheetCommitDown, 1, 0],
-  [notesKeys.sheetCommitLeft, 0, -1],
-  [notesKeys.sheetCommitRight, 0, 1],
+  { entry: notesKeys.sheetCommitDown, row: 1, col: 0 },
+  { entry: notesKeys.sheetCommitLeft, row: 0, col: -1 },
+  { entry: notesKeys.sheetCommitRight, row: 0, col: 1 },
 ];
-
-/** 押したキーで動く向き（動くキーでなければ undefined） */
-const moveOf = (e: KeyInput, moves: readonly MoveKey[]) => moves.find(([entry]) => matchKeyOf(e, entry));
 
 /**
  * Excel の表のカーソルとセルの書き換えの様子と、キーを受ける関数（キーは notesKeys の sheet… と保存の documentKeys.save。変換中のキーは使わない）。
@@ -82,9 +79,9 @@ export function useXlsxGrid({
   const onGridKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // 書いている欄の中のキーは欄のキーの処理が受ける
     if (e.target !== e.currentTarget) return;
-    const step = moveOf(e, GRID_MOVES);
+    const step = GRID_MOVES.find((m) => matchKeyOf(e, m.entry));
     if (matchKeyOf(e, documentKeys.save)) onSave();
-    else if (step) move(step[1], step[2]);
+    else if (step) move(step.row, step.col);
     else if (matchKeyOf(e, notesKeys.sheetEdit)) {
       if (editable && cellAt(cursor)?.editable) startEdit(cursor);
       else move(1, 0);
@@ -94,13 +91,13 @@ export function useXlsxGrid({
   };
 
   const onEditorKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    const step = moveOf(e, COMMIT_MOVES);
+    const step = COMMIT_MOVES.find((m) => matchKeyOf(e, m.entry));
     if (matchKeyOf(e, documentKeys.save)) {
       close(true);
       onSave();
     } else if (step) {
       close(true);
-      move(step[1], step[2]);
+      move(step.row, step.col);
     } else if (matchKeyOf(e, notesKeys.sheetCancelEdit)) close(false);
     else return;
     consumeKey(e, { immediate: true });

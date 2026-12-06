@@ -1,7 +1,7 @@
 // キーの書き方（KeyCombo）を、ほかの書き方に直す: アプリのメニューの項目のキー（Electron の書き方）・押したキーの知らせ（メニューから戻ってきたキーを渡し直す）・
 // 読み上げの aria-keyshortcuts
-import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
-import { charOfCode, codeOfChar, FUNCTION_KEY, MAC_ORDER, NAMED_KEYS, ordered, parseCombo, sameCombo, type KeyCombo, type Modifier } from "./keyCombo";
+import { FUNCTION_KEY, IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
+import { charOfCode, codeOfChar, MAC_ORDER, NAMED_KEYS, ordered, parseCombo, sameCombo, type KeyCombo, type Modifier } from "./keyCombo";
 
 /** Electron のメニューのキーの修飾キーの名前（Mac） */
 const ACCELERATOR_MODS: Record<Modifier, string> = { ctrl: "Control", alt: "Alt", shift: "Shift", mod: "Command" };

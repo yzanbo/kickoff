@@ -1,6 +1,6 @@
 // いまのショートカットの一覧（画面のメインのウィンドウが知らせる。メモリに覚えるだけで保存しない）と、AI の list_shortcuts に返す文。
 // 一覧を持つのは画面（キーの登録の一覧と、利用者が変えたキーは画面の保存）なので、コアは知らされた最後の一覧を読むだけ
-import { shortcutQueryMatcher } from "@shared/settings/shortcutQuery";
+import { shortcutRowMatcher } from "@shared/settings/shortcutQuery";
 import type { ShortcutReportRow } from "@shared/settings/shortcuts";
 
 export class ShortcutsRegistry {
@@ -35,8 +35,8 @@ function rowLine(row: ShortcutReportRow): string {
 /** AI に返す文: 合う行の数と読み方の説明、まとまりごとの行（知らされていなければ、そう返す） */
 export function shortcutsText(rows: readonly ShortcutReportRow[] | null, { query = "", changedOnly = false }: ShortcutsQuery = {}): string {
   if (rows === null) return "Kickoff の画面がまだショートカットを知らせていません。Kickoff のウィンドウが開いていれば、少し待ってからもう一度読んでください。";
-  const match = shortcutQueryMatcher(query);
-  const shown = rows.filter((row) => (!changedOnly || row.changed) && match([row.title, row.where, row.group], row.each_keys));
+  const match = shortcutRowMatcher(query);
+  const shown = rows.filter((row) => (!changedOnly || row.changed) && match(row));
   const filters = [query.trim() && `「${query.trim()}」に合うもの`, changedOnly && "既定から変えたもの"].filter(Boolean).join("のうち");
   if (shown.length === 0) return filters ? `${filters}はありません。` : "ショートカットはありません。";
   const changed = shown.filter((row) => row.changed).length;

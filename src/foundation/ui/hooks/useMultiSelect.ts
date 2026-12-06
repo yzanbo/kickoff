@@ -25,7 +25,7 @@ export function addKeys<K>(picked: readonly K[], keys: readonly K[]): K[] {
  * ⌘ / Ctrl ＋クリックで 1 つずつ足す・外す（起点にする）、Shift ＋クリックで起点から押したものまでの範囲を、いま選んでいるものに足す
  * （選んだものは減らさない。起点がなければ押したものから）。ふつうのクリックは選ぶのをやめる（呼ぶ側はふだんの動きをする）。
  * order は範囲を決める並び（サイドバーは画面の並び、送信待ちは列の順）。existing はいまある項目で、消えたものは選択から外す。
- * selected は existing の並びで返す
+ * selected は existing の並びで返す。選ぶのをやめるキーで外すのは kit/list/itemKeyActions の clearPicksOnKey
  */
 export function useMultiSelect<K>(existing: readonly K[], order: () => readonly K[]) {
   const [picked, setPicked] = useState<readonly K[]>([]);

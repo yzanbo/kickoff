@@ -1,8 +1,9 @@
 import "./BrowserFind.css";
 import type { WebviewTag } from "electron";
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
+import { FindField, findCountText, useFindFieldFocus } from "@/foundation/ui/kit/FindField";
 import { registerPageFind } from "@/foundation/ui/kit/pageFind";
+import { activeTabKeyOf } from "@/features/panel/ui";
 
 /**
  * ページの中を探す（page.find。既定 ⌘F）でこのタブの検索の欄を開く。ページの中で押したキーは、ページが使わなければメニューから戻って
@@ -15,7 +16,7 @@ export function useBrowserFind({ paneRef, view, visible, tabKey }: {
   tabKey: string | null;
 }) {
   const [focusSignal, setFocusSignal] = useState(0);
-  const open = useCallback(() => setFocusSignal((n) => n + 1), []);
+  const open = () => setFocusSignal((n) => n + 1);
 
   useEffect(() => {
     if (!visible) {
@@ -26,7 +27,7 @@ export function useBrowserFind({ paneRef, view, visible, tabKey }: {
     if (!pane || !view) return;
     // タブの名前のボタンにピントがあるときも、そのタブのブラウザで開く
     return registerPageFind(pane, open, {
-      related: (target) => tabKey !== null && target.closest<HTMLElement>(".panel-tab.active[data-browser-tab-key]")?.dataset.browserTabKey === tabKey,
+      related: (target) => tabKey !== null && activeTabKeyOf(target) === tabKey,
     });
   }, [paneRef, view, visible, tabKey, open]);
 
@@ -51,11 +52,11 @@ function BrowserFindField({ view, focusSignal, onClose }: { view: WebviewTag; fo
   const [result, setResult] = useState<Electron.FoundInPageResult | null>(null);
 
   // 検索を閉じたあとに遅れて届いた知らせも無視する
-  const clear = useCallback(() => {
+  const clear = () => {
     const searching = requestId.current !== null;
     requestId.current = null;
     if (searching && view.isConnected) view.stopFindInPage("clearSelection");
-  }, [view]);
+  };
   const search = (text: string, newSession: boolean, forward = true) => {
     try {
       // Electron の findNext は、名前に反して「新しい検索を始める」の指定
@@ -69,10 +70,7 @@ function BrowserFindField({ view, focusSignal, onClose }: { view: WebviewTag; fo
     if (query) search(query, true);
   });
 
-  useEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, [focusSignal]);
+  useFindFieldFocus(inputRef, focusSignal);
 
   useEffect(() => {
     const found = ({ result }: Electron.FoundInPageEvent) => {

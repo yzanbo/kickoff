@@ -1,7 +1,7 @@
 import "./SearchView.css";
 import { CaseUpper, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, EyeOff, ListX, ReplaceAll } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { keyHints, matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { FindOptionButtons, handleFindOptionKey } from "@/foundation/ui/kit/FindOptionButtons";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
@@ -104,7 +104,7 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
               type="text"
               className="code-search-input"
               placeholder="検索"
-              aria-label={historyKeys ? `ファイルの中を検索（${historyKeys} で履歴）` : "ファイルの中を検索"}
+              aria-label={withKey("ファイルの中を検索", keyHints([[historyKeys, "履歴"]]))}
               autoFocus
               value={search.query}
               onChange={(e) => search.setQuery(e.target.value)}
@@ -118,7 +118,7 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
                 type="text"
                 className="code-search-input"
                 placeholder="置換"
-                aria-label={replaceAllKey ? `置換する文字（${replaceAllKey} ですべて置換）` : "置換する文字"}
+                aria-label={withKey("置換する文字", keyHints([[replaceAllKey, "すべて置換"]]))}
                 value={search.replace}
                 onChange={(e) => search.setReplace(e.target.value)}
                 onKeyDown={(e) => {

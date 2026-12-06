@@ -4,6 +4,9 @@
 /** タブの要素に付ける属性（見た目の並びを読むため） */
 export const tabKeyAttrs = (key: string) => ({ "data-tab-key": key });
 
+/** 要素が入っている、ペインで選んでいるタブ（タブの列のタブ）のキー。選んでいないタブ・タブの列の外なら null（ほかの機能がタブの列のクラス名を直に書かないよう、ここで引く） */
+export const activeTabKeyOf = (target: Element): string | null => target.closest<HTMLElement>(".panel-tab.active[data-tab-key]")?.dataset.tabKey ?? null;
+
 /** 欄 panel のペイン paneId のタブの列（入れ子の欄のペインも同じ ID を持つので、いちばん内側の欄がこの欄のものだけ） */
 function tabBarOf(panel: string, paneId: string): HTMLElement | undefined {
   const root = document.querySelector<HTMLElement>(`[data-panel-key="${CSS.escape(panel)}"]`);

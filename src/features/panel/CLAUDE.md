@@ -1,13 +1,13 @@
 # タブの入れ物（`features/panel`）
 
-タブを並べる欄。どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と欄の殻が渡す `frame` だけ（欄の項目・殻・タブの種類は持ち主の機能が出す）。受け入れ: `docs/features.md` の `BASE-`。
+タブを並べる欄。どの欄も同じ `Panel` / `usePanel` で、違いは欄の項目と殻が渡す `frame` だけ（欄の項目・殻・タブの種類は持ち主の機能が出す）。受け入れ: `docs/features.md` の `BASE-`。
 
 ## 地図
 - `ui/surface.ts`: 欄の API（`defineSurface`・`panelSurfaces`・`panelKey(欄, scope)`・`parsePanelKey`）。欄の一覧は `PANEL_SURFACE_IDS` が正
 - `ui/kind.ts`: タブの種類の API（`defineTabKind`・`panelTabs`・`kindOf(tab)`）。作る関数 `ui/tabData.ts`・型 `ui/panelTypes.ts`。`ui/tabs/`: `TabPageFrame`・ドラッグ `useTabDrag`・`tabTransfer.ts`
-- `ui/state/`: `panelReducer`（純粋）・店 `panelStore.ts`・操作 `actions.ts`（`openTab`・`openInFocusedPane`・`mapTabs`）・閉じたタブの履歴 `closedTabs.ts`
+- `ui/state/`: `panelReducer`・店 `panelStore.ts`・操作 `actions.ts`（`openTab`・`openInFocusedPane`・`mapTabs`）・閉じたタブの履歴 `closedTabs.ts`
 - `ui/layout/`: ペインの木 `paneTree.ts`・`paneLayout.ts`・`paneGeometry.ts`・`tabDragOut.ts`
-- `ui/TabBar`（並べ方は欄の `Strip`、既定 `PlainStrip`。見た目の並び `shownTabOrder`）・`ui/popout/`・`ui/openWith/`（開く場所 `terminalTargetOf`）
+- `ui/TabBar`（並べ方は欄の `Strip`、既定 `PlainStrip`。見た目の並び `shownTabOrder`・`activeTabKeyOf`）・`ui/popout/`・`ui/openWith/`（開く場所 `terminalTargetOf`）
 - 欄の殻: チャットのパネルと右の欄は `@/features/chatPanel/ui/`、ツールパネルは `@/features/projects/ui/toolPanel/`、下のパネルは `@/features/terminal/ui/bottom/`
 
 ## 決まり

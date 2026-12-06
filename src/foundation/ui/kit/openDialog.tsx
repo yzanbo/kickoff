@@ -12,9 +12,22 @@ export function openDialog(render: (close: () => void) => ReactNode): void {
   current.set({ key: ++seq, render });
 }
 
-/** 答えを返すダイアログを開き、答えを待つ（render は答えを渡す done を受けて描く。done を呼ぶと閉じる） */
+/**
+ * 答えを返すダイアログを開き、答えを待つ（render は答えを渡す done を受けて描く。done を呼ぶと閉じる）。
+ * 答えるのは最初の done だけ（決めたあとに閉じる知らせ（Esc・背景と同じ）から done がもう一度来ても答え直さず、そのあとに開いたほかのダイアログも閉じない）
+ */
 export const askDialog = <T,>(render: (done: (answer: T) => void) => ReactNode): Promise<T> =>
-  new Promise<T>((resolve) => openDialog((close) => render((answer) => (resolve(answer), close()))));
+  new Promise<T>((resolve) => {
+    let answered = false;
+    openDialog((close) =>
+      render((answer) => {
+        if (answered) return;
+        answered = true;
+        resolve(answer);
+        close();
+      }),
+    );
+  });
 
 /** openDialog で開いたダイアログを描く所 */
 export function DialogHost() {

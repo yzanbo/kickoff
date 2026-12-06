@@ -5,13 +5,11 @@ import type { SearchHit } from "@shared/chat/types";
 import { chatTitle, chatsApi } from "@/features/chat/ui";
 import { sidebarOrder } from "@shared/projects/order";
 import { ProjectMarkedName, useProjects } from "@/features/projects/ui";
-import { useCommandKeys } from "@/foundation/ui/commands";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
-import { PaletteDialog, usePaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
+import { PaletteDialog, paletteFilterKey, usePaletteDialog, usePaletteFilterLabel } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
-import { paletteFilterKeys } from "@/foundation/ui/kit/keys";
-import { rovingStep, useRovingList } from "@/foundation/ui/kit/list/useRovingList";
+import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { cycleValue } from "@/foundation/ui/lib/cycleValue";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { relativeTime } from "@/foundation/ui/lib/time";
@@ -34,16 +32,8 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
   const scopes: SearchScope[] = [...(chatId ? ["chat" as const] : []), ...(projectId ? [projectId] : []), "all", ...others.map((p) => p.id)];
   const [scope, setScope] = useState<SearchScope>(scopes[0]);
   /** 入力欄の絞り込みのキー（paletteFilterKeys。既定は Tab / ⇧Tab）で範囲を順に切り替える（端では反対の端へ。⌘⇧A のプロジェクトの絞り込みと同じ） */
-  const cycleScope = (e: KeyboardEvent) => {
-    const step = rovingStep(e, paletteFilterKeys);
-    if (step === null) return false;
-    e.preventDefault();
-    setScope(cycleValue(scopes, scope, step));
-    return true;
-  };
-  const nextKey = useCommandKeys(paletteFilterKeys.next);
-  const previousKey = useCommandKeys(paletteFilterKeys.previous);
-  const cycleKeys = [nextKey, previousKey].filter(Boolean).join(" / ");
+  const cycleScope = (e: KeyboardEvent) => paletteFilterKey(e, (step) => setScope(cycleValue(scopes, scope, step)));
+  const scopeLabel = usePaletteFilterLabel("探す範囲");
   const [query, setQuery] = useState("");
   const modal = usePaletteDialog();
   // 入力が止まったら検索する（範囲を変えても探し直す）
@@ -71,7 +61,7 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
           <PillGroup
             className="palette-projects"
             pillClassName="palette-project pill"
-            label={cycleKeys ? `探す範囲（${cycleKeys} で切り替え）` : "探す範囲"}
+            label={scopeLabel}
             mode="single"
             selected={[scope]}
             pills={scopes.map((value) => {

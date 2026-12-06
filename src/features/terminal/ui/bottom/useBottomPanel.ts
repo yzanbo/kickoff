@@ -42,15 +42,19 @@ export function useBottomPanel(scope: PanelScope, targets: TerminalTarget[]) {
     if (!open) setMaximized(false);
   }, [open]);
 
-  /** 開閉。開くときにタブがなく、開く場所が 1 つ（プロジェクトの画面）なら、そこでターミナルを始める */
-  const toggle = () => togglePanel(key, { emptyTab: targets.length === 1 && nativeTerminal() ? terminalTab(targets[0]) : undefined });
+  /** 開く場所が 1 つ（プロジェクトの画面）なら、そこで始めるターミナルのタブ（全の画面は場所が決まらないので undefined） */
+  const soleTerminalTab = () => (targets.length === 1 && nativeTerminal() ? terminalTab(targets[0]) : undefined);
 
-  // ⌃`（VS Code と同じ）か ⌘J で開閉（コマンドの表は ../contributes.ts。ターミナルの中で押しても効くよう、ほかより先に受け取る）
+  /** 開閉。開くときにタブがなく、開く場所が 1 つ（プロジェクトの画面）なら、そこでターミナルを始める */
+  const toggle = () => togglePanel(key, { emptyTab: soleTerminalTab() });
+
+  // ⌃`（VS Code と同じ）か ⌘J で開閉（操作の宣言は ../contributes.ts。ターミナルの中で押しても効くよう、ほかより先に受け取る）
   useCommandHandler(bottomToggles, toggle, available);
 
   /** 新しいターミナルのタブ（開く場所が 1 つ（プロジェクトの画面）なら、そこで始める。全の画面は場所が決まらないので、欄を開くだけで ＋ から選ぶ） */
   const newTerminal = () => {
-    if (targets.length === 1 && nativeTerminal()) openTab(key, terminalTab(targets[0]));
+    const tab = soleTerminalTab();
+    if (tab) openTab(key, tab);
     else setPanelOpen(key, true);
   };
   useCommandHandler(bottomNewTerminals, newTerminal, available);

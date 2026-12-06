@@ -189,8 +189,11 @@
     text-align: right;
   }
 
+  /* 読み上げだけのもの（空の理由の欄・知らせの読み上げ・読み込む前の確かめで矢印を「から」と読む言葉） */
+
   .shortcut-capture-note.empty,
-  .shortcut-announce {
+  .shortcut-announce,
+  .shortcut-import-sr {
     position: absolute;
     width: 1px;
     height: 1px;

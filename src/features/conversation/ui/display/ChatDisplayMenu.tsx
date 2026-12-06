@@ -1,5 +1,5 @@
 import { Check, ChevronRight, GripVertical } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { storage } from "@/features/conversation/ui/storage";
 import { snippetsSettings } from "@/features/snippets/ui";
@@ -84,7 +84,6 @@ export function ChatDisplayItems() {
   const [tabRowHidden, setTabRowHidden] = useSetting(panelSettings.chatTabRowHidden);
   const [rowHidden, setRowHidden] = useSetting(storage.settings.headerRowHidden);
   const rowKeys = useCommandKeys("conversation.toggleHeaderRow");
-  const rowKeyNote = rowKeys ? `（${rowKeys}）` : "";
   // 見出しを隠しても、チャットの中を検索するキーで右上に検索欄が出る（キーを外していれば言わない）
   const findKey = useCommandKeys(conversationKeys.find);
   const hiddenRowNote = `隠しても、動きを見ている間とアーカイブ済みのチャットでは出し${findKey ? `、${findKey} でチャットの右上に検索欄が出ます` : "ます"}`;
@@ -123,7 +122,7 @@ export function ChatDisplayItems() {
       </CheckItem>
       <CheckItem
         on={!rowHidden}
-        title={rowHidden ? `見出しの行を表示する${rowKeyNote}` : `見出しの行を隠す${rowKeyNote}。${hiddenRowNote}`}
+        title={rowHidden ? withKey("見出しの行を表示する", rowKeys) : `${withKey("見出しの行を隠す", rowKeys)}。${hiddenRowNote}`}
         onToggle={() => setRowHidden(!rowHidden)}
       >
         見出しの行

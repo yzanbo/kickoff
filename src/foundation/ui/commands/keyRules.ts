@@ -3,9 +3,26 @@
 // ぶつかり方は効く場所で分ける: 同じ場所（どちらも「どこでも」も。使えるとき when の違いは見ない）は、付け替える（相手から外す）かを聞く。
 // 「どこでも」とその場所だけなら、その場所ではその場所のキーが先に動くと知らせる（ほかより先に受けるどこでも効くキーとは一緒に使えないので聞く）。
 // 場所が分かれるなら、そのまま付ける。項目の既定のキーは断る決まりと知らせに当てない（Kickoff が選んだキー。ぶつかりは見る）
-import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
-import { currentKeysOf, defaultKeysOf, EVERYWHERE, hasDigits, isChangeable, isCommand, keyChipsText, placeNamesOf, placesOf, whereOf, type Command, type KeyEntry, type KeyOverrides, type LocalKey } from "./commands";
-import { digitKeys, FUNCTION_KEY, keyLabel, matchKey, splitCombo, typesText, type KeyCombo } from "./keyCombo";
+import { FUNCTION_KEY, IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
+import {
+  currentKeysOf,
+  defaultKeysOf,
+  EVERYWHERE,
+  hasDigits,
+  isChangeable,
+  isCommand,
+  keyChipsText,
+  placeNamesOf,
+  placesOf,
+  shadowsEverywhereOf,
+  typesNothing,
+  whereOf,
+  type Command,
+  type KeyEntry,
+  type KeyOverrides,
+  type LocalKey,
+} from "./commands";
+import { digitKeys, keyLabel, matchKey, splitCombo, typesText, type KeyCombo } from "./keyCombo";
 import { samePress } from "./keyNotations";
 
 /** 付け替えるときに外す、ほかの項目のキー（1〜9 の項目は修飾キーの組ごとの 9 つ） */
@@ -49,8 +66,6 @@ const PLACES_SHOWN = 3;
 /** 同じ押し方のキーが list にあるか（押したキーの書き方と宣言の書き方が違っても同じキーとして見る） */
 const inList = (list: readonly KeyCombo[], combo: KeyCombo, mac: boolean): boolean => list.some((other) => samePress(other, combo, mac));
 const modsOf = (combo: KeyCombo): string[] => splitCombo(combo).mods;
-/** 文字を打つ欄のある所で効く項目か（どこでも効く項目と、typing: false でないその場所だけのキー） */
-const typingAt = (entry: Command | LocalKey): boolean => isCommand(entry) || entry.typing !== false;
 /** その場所のキーに譲らないどこでも効く項目（capture は先に受けて止める・evenIfHandled は使われても走る）: その場所のキーと同じキーにすると、片方しか動かないか両方動く */
 const firstEverywhere = (entry: KeyEntry): boolean => isCommand(entry) && Boolean(entry.capture || entry.evenIfHandled);
 /** 効くウィンドウ（別ウィンドウから本体に頼む項目は、別ウィンドウで押しても動く） */
@@ -77,7 +92,8 @@ function ruleOf(entry: Command | LocalKey, combo: KeyCombo, mac: boolean): strin
   const { key } = splitCombo(combo);
   const plain = modsOf(combo).every((m) => m === "shift");
   if (isCommand(entry) && plain && !FUNCTION_KEY.test(key)) return `${label} のように ⌘・⌃・⌥ のないキーは、どこでも効く操作には付けられません（欄や一覧で使うキーのため）`;
-  if (!typingAt(entry)) return null;
+  // 文字を打つ欄のない場所（typing: false）には、文字・入力欄の編集・日本語入力のキーも付けられる
+  if (typesNothing(entry)) return null;
   if (typesText(combo)) return `${label} は文字の入力になるので、文字を打つ所で効く操作には付けられません（⌘ か ⌃ と一緒に押してください）`;
   if (inList(TEXT_EDITING_KEYS, combo, mac)) return `${label} は入力欄の文字の編集に使うので、文字を打つ所で効く操作には付けられません`;
   if (inList(IME_KEYS, combo, mac)) return `${label} は日本語入力に使うので、文字を打つ所で効く操作には付けられません`;
@@ -172,7 +188,7 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
       const first = everywhere(entry) !== everywhere(other) ? "（どこでも、その場所のキーより先に受ける操作）" : "";
       const whole = removed.length > hit.length ? `。付け替えると ${keyChipsText(other, removed, mac)} をまとめて外します` : "";
       clashes.push({ entry: other, keys: removed, message: `${hitText} は「${other.title}」${first}で使っています${whole}` });
-    } else if (!shadows(other) && hit.some((k) => !(inList(own, k, mac) && inList(defaultKeysOf(other), k, mac)))) {
+    } else if (!shadowsEverywhereOf(other) && hit.some((k) => !(inList(own, k, mac) && inList(defaultKeysOf(other), k, mac)))) {
       // 両方とも既定のキーどうし（Kickoff が決めた重なり）は知らせない。エディタだけが受けるキーは、一覧の行にいつも出す（shadowNotesOf）
       (everywhere(entry) ? localsFirst : replaced).push(other);
     }
@@ -189,15 +205,12 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
   return clashes.length > 0 ? { kind: "clash", clashes, notes } : { kind: "ok", notes };
 }
 
-/** その場所では、どこでも効くキーを動かさない項目か（エディタの ⌘[ など） */
-const shadows = (entry: KeyEntry): boolean => "shadowsEverywhere" in entry && entry.shadowsEverywhere === true;
-
 /** どこでも効く項目のいまのキーのうち、ある場所ではその場所の項目だけが動くキーの知らせ（エディタの中の ⌘[ は字下げ。一覧の行にいつも出す） */
 export function shadowNotesOf(entry: KeyEntry, entries: readonly KeyEntry[], overrides: KeyOverrides, mac = IS_MAC): string[] {
   if (!isCommand(entry)) return [];
   const keys = currentKeysOf(entry, overrides);
   return entries.flatMap((other) => {
-    const hit = shadows(other) ? currentKeysOf(other, overrides).filter((k) => inList(keys, k, mac)) : [];
+    const hit = shadowsEverywhereOf(other) ? currentKeysOf(other, overrides).filter((k) => inList(keys, k, mac)) : [];
     return hit.length > 0 ? [`${keyChipsText(entry, hit, mac)} は、${placesText(placeNamesOf(other))}では「${other.title}」になります`] : [];
   });
 }

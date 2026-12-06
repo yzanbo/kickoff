@@ -1,7 +1,7 @@
 import "./ApprovalDenyForm.css";
 import type { Attachment } from "@shared/chat/types";
-import { useCommandKeys } from "@/foundation/ui/commands";
-import { composerKeys, keyHints, useDraftFiles, useDraftText, useMessageField, type ComposerDraft } from "@/features/composer/ui";
+import { keyHints, useCommandKeys } from "@/foundation/ui/commands";
+import { composerKeys, useDraftFiles, useDraftText, useMessageField, type ComposerDraft } from "@/features/composer/ui";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { ReplyField } from "./ReplyField";
 import { denyFormModel } from "./denyFormModel";

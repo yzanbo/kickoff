@@ -37,11 +37,13 @@ export function useBrowserKeys(paneRef: RefObject<HTMLElement | null>, view: Ref
     fn();
     return true;
   };
+  /** キャッシュを使わずに読み込み直す（アプリのメニューから届いたときと、タブの中で押したときで同じ動きにする） */
+  const hardReload = () => view.current?.reloadIgnoringCache();
   useCommandHandler(refreshFocused, act(() => view.current?.reload()), visible);
-  useCommandHandler(hardReloadOfFocused, act(() => view.current?.reloadIgnoringCache()), visible);
+  useCommandHandler(hardReloadOfFocused, act(hardReload), visible);
   useCommandHandler(devtoolsOfFocused, act(actions.toggleDevtools), visible);
   const keyActions: { key: LocalKey; run: () => void }[] = [
-    { key: browserKeys.hardReload, run: () => view.current?.reloadIgnoringCache() },
+    { key: browserKeys.hardReload, run: hardReload },
     { key: browserKeys.focusAddress, run: actions.focusAddress },
     { key: browserKeys.back, run: actions.back },
     { key: browserKeys.forward, run: actions.forward },

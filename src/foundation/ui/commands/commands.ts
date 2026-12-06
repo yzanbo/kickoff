@@ -8,8 +8,8 @@ import { IS_MAC, isComposing, isTextField, type KeyInput } from "@/foundation/ui
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
-import { DIGIT_COUNT, digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameKeyList, typesText, type HeldModifiers, type KeyCombo } from "./keyCombo";
-import { runInMainWindow, type MainCommandRequest } from "./mainWindowRequests";
+import { digitGroupsOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameKeyList, typesText, type HeldModifiers, type KeyCombo } from "./keyCombo";
+import { mainRequestOf, runInMainWindow, type MainCommandRequest } from "./mainWindowRequests";
 import { storage } from "./storage";
 
 export interface CommandContext {
@@ -119,6 +119,12 @@ export const isChangeable = (entry: KeyEntry): entry is Command | LocalKey => is
 /** 1〜9 の 9 つのキーをまとめて持つ項目か */
 export const hasDigits = (entry: KeyEntry): boolean => "digits" in entry && entry.digits === true;
 
+/** 文字を打たない場所（typing: false）の、その場所だけで効くキーか */
+export const typesNothing = (entry: KeyEntry): boolean => "kind" in entry && entry.kind === "local" && entry.typing === false;
+
+/** その場所では、どこでも効くキーを動かさない変えられないキーか（エディタの ⌘[ など。shadowsEverywhere） */
+export const shadowsEverywhereOf = (entry: KeyEntry): boolean => "kind" in entry && entry.kind === "fixed" && entry.shadowsEverywhere === true;
+
 /** どこでも効くキーの効く場所の名前（アプリのメニューのキーのように、変えられないキーでもどこでも効くものは where に書く） */
 export const EVERYWHERE = "どこでも";
 
@@ -149,12 +155,12 @@ export const subscribeKeyOverrides = (listener: () => void): (() => void) => sub
  */
 export function currentKeysOf(entry: KeyEntry, overrides: KeyOverrides = readKeyOverrides()): readonly KeyCombo[] {
   const changed = isChangeable(entry) && Object.hasOwn(overrides, entry.id) ? overrides[entry.id] : undefined;
-  if (changed === undefined || (hasDigits(entry) && digitModifiersOf(changed) === null)) return defaultKeysOf(entry);
+  if (changed === undefined || (hasDigits(entry) && digitGroupsOf(changed) === null)) return defaultKeysOf(entry);
   return changed;
 }
 
 /** 文字を打たない場所（typing: false）の、文字を打つキー（その場所の中でも、名前の欄などで打った文字には合わせない） */
-const typesTextAt = (entry: KeyEntry, combo: KeyCombo): boolean => "kind" in entry && entry.kind === "local" && entry.typing === false && typesText(combo);
+const typesTextAt = (entry: KeyEntry, combo: KeyCombo): boolean => typesNothing(entry) && typesText(combo);
 
 /** いまのキーのうち、押したもの（合わなければ undefined） */
 export const matchedKeyOf = (e: KeyInput, entry: KeyEntry, mac: boolean, overrides?: KeyOverrides): KeyCombo | undefined =>
@@ -221,13 +227,9 @@ export const keyChipsText = (entry: KeyEntry, keys: readonly KeyCombo[], mac = I
  * （9 つがそろわない並び（付け替えで当たった 1 つなど）は 1 つずつ）
  */
 export function keyChipsOf(entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): KeyChip[] {
-  if (!hasDigits(entry) || keys.length === 0 || digitModifiersOf(keys) === null) return keys.map((combo) => ({ label: keyLabel(combo, mac), keys: [combo] }));
-  const chips: KeyChip[] = [];
-  for (let start = 0; start < keys.length; start += DIGIT_COUNT) {
-    const group = keys.slice(start, start + DIGIT_COUNT);
-    chips.push({ label: `${keyLabel(group.at(0) ?? "", mac)}〜${keyLabel(group.at(-1) ?? "", mac)}`, keys: group });
-  }
-  return chips;
+  const groups = hasDigits(entry) ? digitGroupsOf(keys) : null;
+  if (!groups) return keys.map((combo) => ({ label: keyLabel(combo, mac), keys: [combo] }));
+  return groups.map((group) => ({ label: `${keyLabel(group.at(0) ?? "", mac)}〜${keyLabel(group.at(-1) ?? "", mac)}`, keys: group }));
 }
 
 /** 変えたキーを全部消して、どの項目も既定のキーに戻す */
@@ -269,9 +271,9 @@ export function runCommandKey(
     if (e.defaultPrevented && !command.evenIfHandled) continue;
     const combo = matchedKeyOf(e, command, mac, overrides);
     if (combo === undefined) continue;
-    const digit = command.digits ? digitOf(combo) : undefined;
-    if (allowed(command, ctx) && command.run(digit === undefined ? ctx : { ...ctx, digit }) !== false) return true;
-    if (forward === undefined && ctx.window === "popout" && command.fromPopout === "main") forward = digit === undefined ? { id: command.id } : { id: command.id, digit };
+    const runCtx = command.digits ? { ...ctx, digit: digitOf(combo) } : ctx;
+    if (allowed(command, ctx) && command.run(runCtx) !== false) return true;
+    forward ??= mainRequestOf(command, runCtx);
   }
   if (forward === undefined) return false;
   toMain(forward);
@@ -292,7 +294,7 @@ export function runCommand(id: string, ctx: Partial<CommandContext> = {}, toMain
   const full = window !== undefined && route !== undefined && projectId !== undefined ? { ...ctx, window, route, projectId } : { ...commandContext(window), ...ctx };
   if (!command || !isCommand(command)) return false;
   if (allowed(command, full) && command.run(full) !== false) return true;
-  if (full.window !== "popout" || command.fromPopout !== "main") return false;
-  toMain(full.digit === undefined ? { id } : { id, digit: full.digit });
-  return true;
+  const request = mainRequestOf(command, full);
+  if (request) toMain(request);
+  return request !== undefined;
 }

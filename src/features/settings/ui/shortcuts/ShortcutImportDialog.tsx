@@ -15,26 +15,19 @@ export const askShortcutImport = (fileName: string, plan: ImportPlan) =>
 
 function ShortcutImportDialog({ fileName, plan, onDone }: { fileName: string; plan: ImportPlan; onDone: (ok: boolean) => void }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // 決めたあとの閉じる知らせ（Esc と同じ）では、もう答えない
-  const done = useRef(false);
-  const finish = (ok: boolean) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(ok);
-  };
   useEffect(() => cancelRef.current?.focus(), []);
   const count = plan.changes.length;
 
   const actions = (
-    <DialogActions cancelRef={cancelRef} cancelLabel={count > 0 ? "キャンセル" : "閉じる"} onCancel={() => finish(false)}>
-      <button type="button" className="btn btn-primary" disabled={count === 0} onClick={() => finish(true)}>
+    <DialogActions cancelRef={cancelRef} cancelLabel={count > 0 ? "キャンセル" : "閉じる"} onCancel={() => onDone(false)}>
+      <button type="button" className="btn btn-primary" disabled={count === 0} onClick={() => onDone(true)}>
         {count > 0 ? `${count} 件のキーを置き換える` : "置き換える"}
       </button>
     </DialogActions>
   );
 
   return (
-    <Dialog title="ショートカットを読み込む" size={560} closeOnBackdrop={false} onClose={() => finish(false)} actions={actions}>
+    <Dialog title="ショートカットを読み込む" size={560} closeOnBackdrop={false} onClose={() => onDone(false)} actions={actions}>
       <p className="app-dialog-message">「{fileName}」のキーで、いま変えているキーを置き換えます。ファイルにない操作は既定のキーに戻ります。</p>
       <section className="shortcut-import-group">
         <h3 className="shortcut-import-title">変わるキー（{count} 件）</h3>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { flattenTree, guideLevels, subtreeEnds, treeKeyAction, treeKeyMove, type TreeNode } from "./tree";
 
 const roots: TreeNode<string>[] = [
@@ -32,24 +32,21 @@ test("flattenTree: 開いたフォルダの中だけを段と親つきで並べ�
   );
 });
 
-/** キーの知らせ（書いたものだけ押している） */
-const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
-
 test("treeKeyAction: 既定のキー（↑↓・Home / End・→ / ←・Space・Enter）を木の動作に読み、ほかのキーは読まない", () => {
   const keys = ["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft", " ", "Enter"];
   assert.deepEqual(
-    keys.map((k) => treeKeyAction(key(k))),
+    keys.map((k) => treeKeyAction(keyInput(k))),
     ["next", "previous", "first", "last", "expand", "collapse", "open", "rename"],
   );
-  assert.equal(treeKeyAction(key("x")), null);
+  assert.equal(treeKeyAction(keyInput("x")), null);
 });
 
 test("treeKeyAction: 修飾キーを添えたキー・日本語入力の変換中のキー（変換を確定する Enter）は読まない", () => {
-  assert.equal(treeKeyAction(key("ArrowDown", { metaKey: true })), null);
-  assert.equal(treeKeyAction(key("ArrowDown", { altKey: true })), null);
-  assert.equal(treeKeyAction(key("ArrowDown", { shiftKey: true })), null);
-  assert.equal(treeKeyAction({ ...key("Enter"), isComposing: true }), null);
-  assert.equal(treeKeyAction({ ...key("Enter"), keyCode: 229 }), null);
+  assert.equal(treeKeyAction(keyInput("ArrowDown", { metaKey: true })), null);
+  assert.equal(treeKeyAction(keyInput("ArrowDown", { altKey: true })), null);
+  assert.equal(treeKeyAction(keyInput("ArrowDown", { shiftKey: true })), null);
+  assert.equal(treeKeyAction(keyInput("Enter", { isComposing: true })), null);
+  assert.equal(treeKeyAction(keyInput("Enter", { keyCode: 229 })), null);
 });
 
 test("treeKeyMove: 次・前は端で回り込み、先頭・最後へ移れる", () => {

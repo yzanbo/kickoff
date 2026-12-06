@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
-import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
+import { clearPicksOnKey } from "@/foundation/ui/kit/list/itemKeyActions";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { canOpenExternal } from "@/foundation/ui/external/native";
 import { NoteFoundList } from "./NoteFoundList";
@@ -47,11 +47,7 @@ export function NoteSection(props: NoteSectionProps) {
         s.clearPicks();
       }}
       // 選ぶのをやめるキー（既定 Esc）で、⌘ / Shift ＋クリックで選んだものを外す
-      onKeyDown={(e) => {
-        if (multi.selected.length === 0 || !matchKeyOf(e, notesKeys.clearSelection)) return;
-        e.preventDefault();
-        multi.clear();
-      }}
+      onKeyDown={(e) => clearPicksOnKey(e, notesKeys.clearSelection, multi)}
       {...noteListDropProps({ section: s.section, onDropInto: s.dropInto, onDropTarget: s.setDropTarget, onImport: s.importFiles })}
     >
       <FoldHead

@@ -1,12 +1,11 @@
 import "./QueueModeToggle.css";
 import { ListPlus, MessageSquarePlus } from "lucide-react";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { keyHints, useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "./storage";
 import { Segmented, type SegmentOption } from "@/foundation/ui/kit/Segmented";
 import type { SendWhen } from "./composerKeys";
 import { composerKeys } from "./keys";
-import { keyHints } from "./messageFieldModel";
 
 /** チャット欄の案内に添えるキーの表示（キーの登録の一覧のいまのキー。キーのないものは null で、案内からその分を省く） */
 export interface SendKeyLabels {

@@ -65,7 +65,7 @@ export const treeKeys = {
 
 /** 一覧の物（木の行・チャットの行・カード・タブ・タグ）にピントがあるとき。Finder と同じく、Enter は名前の変更で、開くのは押す・Space */
 export const itemKeys = {
-  /** 名前を変えられない物（DB の木など）では開く */
+  /** 名前を変えられない物（DB の木など）では開く（開くキーと合わせた判定は kit/list/itemKeyActions の opensItem） */
   rename: localKey({ id: "item.rename", title: "名前を変える", keys: "Enter", where: "一覧の行", typing: false }),
   open: localKey({ id: "item.open", title: "開く", keys: " ", where: "一覧の行", typing: false }),
 };

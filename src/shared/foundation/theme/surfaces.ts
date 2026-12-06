@@ -1,7 +1,7 @@
 // テーマごとの地の色（面の 4 段）と、重ね（文字の色を半透明で重ねる地）の割合。
 // 画面の CSS（foundation/ui/styles/tokens.css の --bg-sunken・--bg・--bg-elev・--bg-strong・--fill-*）と同じ値で、
 // CSS を使えないところ（Mermaid・図の画像・スマホ）がここから読む（tokens.css と同じかは app/renderer/bootScript.test.ts で確かめる）
-import { blendRgb, parseColor } from "./color";
+import { mixColor, parseColor } from "./color";
 
 /** 面の 4 段と、重ねに使う文字の色 */
 export type ThemeSurfaces = {
@@ -36,10 +36,6 @@ export const THEME_FILLS = {
 
 /** 面 base の上に重ねを重ねた、不透明な色（#rrggbb。読めない色なら base のまま） */
 export function fillOver(theme: "dark" | "light", level: FillLevel, base: string): string {
-  const top = parseColor(THEME_SURFACES[theme].text)?.rgb;
-  const bottom = parseColor(base)?.rgb;
-  if (!top || !bottom) return base;
-  return `#${blendRgb(top, THEME_FILLS[theme][level], bottom)
-    .map((v) => v.toString(16).padStart(2, "0"))
-    .join("")}`;
+  // 文字の色はいつも読めるので、読めないことがあるのは base だけ（mixColor は読めない色なら 1 つ目の文字の色を返すので、先に見る）
+  return parseColor(base) ? mixColor(THEME_SURFACES[theme].text, base, THEME_FILLS[theme][level]) : base;
 }

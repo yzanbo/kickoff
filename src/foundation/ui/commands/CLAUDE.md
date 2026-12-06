@@ -5,16 +5,16 @@
 ## 地図
 - `commands.ts`: 一覧 `commands`・宣言 `localKey`・`fixedKey`・`keyItems`・場所 `placesOf`・`whereOf`・既定 `defaultKeysOf`・いまのキー `currentKeysOf`・チップ `keyChipsOf`・判定 `matchKeyOf`・`matchDigitOf`・殻 `runCommandKey`・変える `setKeysOf`・`setEntryKeys`・`resetAllKeys`
 - `keyRules.ts`: 付ける前の守り `judgeKeys`（押し方で見る）・行の知らせ `shadowNotesOf`・外せるか `canLeaveKeys`・`isShellSpareKey`
-- `keyCombo.ts`: 読む `splitCombo`・`isKeyCombo`・判定 `matchKey`・表示 `keyLabel`・`modifiersLabel`・押したキーから `comboOf`・比べる `sameCombo`・1〜9 の `digitKeys`・`digitModifiersOf`
+- `keyCombo.ts`: 読む `splitCombo`・`isKeyCombo`・判定 `matchKey`・表示 `keyLabel`・`modifiersLabel`・押したキーから `comboOf`・比べる `sameCombo`・1〜9 の `digitKeys`・`digitGroupsOf`
 - `keyNotations.ts`: ほかの書き方へ（メニュー `menuAcceleratorOf`・押したキー `keyInputOf`・読み上げ `ariaKeysOf`）
-- `KeyHint.tsx`: 表示 `useCommandShortcut`・`useCommandKeys`・`useCommandKeyList`・`KeyHint`・`withKey`・ボタン `useCommandKeyProps`・変えたキー `useKeyOverrides`
+- `KeyHint.tsx`: 表示 `useCommandShortcut`・`useCommandKeys`・`useCommandKeyList`・`KeyHint`・`withKey`・`keyHints`・ボタン `useCommandKeyProps`・変えたキー `useKeyOverrides`
 - `storage.ts`: 変えたキー（id → キーの全部）
 - 殻の keydown `useCommandShortcuts.ts`（`keyCaptureProps` の中は走らせない）・エディタ・ターミナルの中 `keyPlaces.ts`・部品へ `commandHandler.ts`・ピントの所へ `focusedActions.ts`・別ウィンドウから本体へ `mainWindowRequests.ts`
 
 ## 決まり
 - 宣言は機能の `ui/keys.ts`、一覧に入れるのは `ui/contributes.ts`。id は変えたキーの鍵なので変えない。`localKey`・`fixedKey` の場所 `where` は名前で並べる（ぶつかりを名前で見る。バッジの呼び名は `whereLabel`）。足したら settings の `SHORTCUT_LAYOUT` にも足す。
 - `localKey` の `typing: false` は文字を打たない場所（木・一覧など）で、同じ `where` の項目はそろえる。閉じる・やめる・決めるは `required`（全部は外せない）。`reserved`（Mac・アプリのメニューが取るキー）はどの項目にも付けない。
-- 既定のキーは、どこでも効くキーどうし（`when` が違っても）・同じ場所どうしでぶつけない（`registry.test.ts` が見る）。変える所は付ける前に `judgeKeys` を通す。
+- 既定のキーは、どこでも効くキーどうし（`when` が違っても）・同じ場所どうしでぶつけない（`registry.test.ts`）。変える所は付ける前に `judgeKeys` を通す。
 - 判定と表示は、いまのキー（変えたキー → 既定）を読む。描く中は `useKeyOverrides` の値を `keyLabelsOf`・`holdsKeyOf` に渡す。部品の判定は変換中のキーに合わない。
 - キーのある操作のメニューの項目・ボタンは `command` に渡す（`MenuItem`・`IconButton`。ほかは `useCommandKeyProps`）。右端・説明・aria-keyshortcuts に出る。押す操作がキーと違えば渡さない。
 - 作ったときのキーで受ける Monaco は `subscribeKeyOverrides` で付け直す。比べるのは `sameCombo`。

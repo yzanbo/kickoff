@@ -1,4 +1,4 @@
-/* ==== ショートカットを読み込む前の確かめ（ShortcutImportDialog）。キーのチップと効く場所のバッジは ShortcutSettings.css と同じクラス ==== */
+/* ==== ショートカットを読み込む前の確かめ（ShortcutImportDialog）。キーのチップ・効く場所のバッジ・読み上げだけの言葉は ShortcutSettings.css のクラス ==== */
 @layer feature {
   /* 組（変わるキー・読み込めない行） */
 
@@ -84,15 +84,5 @@
     margin-left: auto;
     line-height: 1.5;
     text-align: right;
-  }
-
-  /* 読み上げだけの言葉（矢印を「から」と読む） */
-
-  .shortcut-import-sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
