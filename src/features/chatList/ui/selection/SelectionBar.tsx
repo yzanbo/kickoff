@@ -4,16 +4,18 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
-import { chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen, moveChatsToGroup } from "@/features/chat/ui";
+import { chatCommands, confirmArchiveChats, confirmDeleteChats, knownChat, markChatsSeen, moveChatsToGroup } from "@/features/chat/ui";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import type { ChatSelection } from "./chatSelection";
+import { canMoveToGroup, topmostChats } from "./selectionModel";
 import { GroupPickMenu } from "@/features/groups/ui";
 
 /**
  * サイドバーで複数選んだチャットを、まとめて操作する欄（選んでいるときだけ、一覧の下に出す）と、選んだ行の右クリックのメニュー。
- * アーカイブ（どれもアーカイブ済みなら戻す）・グループへ移す（同じプロジェクトのものだけのとき）・既読にする・削除。Esc で選ぶのをやめる
+ * アーカイブ（どれもアーカイブ済みなら戻す）・グループへ移す（同じプロジェクトの親のないチャットだけのとき）・既読にする・削除。Esc で選ぶのをやめる。
+ * chats は選べるチャット（サイドバーは子チャットも入れる）。アーカイブ・削除は子孫も一緒に扱うので、先祖と一緒に選んだ子チャットは送らない（topmostChats）
  */
 export function SelectionBar({ selection, chats, groups }: { selection: ChatSelection; chats: Record<number, Chat[]>; groups: Record<number, ChatGroup[]> }) {
   // 移動先のグループを選ぶメニュー（欄の「移動」はボタンの上に、右クリックのメニューの「グループへ移す」はそのメニューと同じ場所に開く）
@@ -21,9 +23,8 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
   const picked = Object.values(chats)
     .flat()
     .filter((r) => selection.has(r.id));
-  const projectIds = new Set(picked.map((r) => r.project_id));
-  // グループへ移せるのは、同じプロジェクトのチャットだけを選んでいるとき
-  const moveGroups = projectIds.size === 1 ? (groups[[...projectIds][0]] ?? []) : null;
+  // グループへ移せるのは、同じプロジェクトの親のないチャットだけを選んでいるとき
+  const moveGroups = canMoveToGroup(picked) ? (groups[picked[0].project_id] ?? []) : null;
   const allArchived = picked.length > 0 && picked.every((r) => r.archived_at);
   const unread = picked.some((r) => r.unread);
 
@@ -35,10 +36,12 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
 
   if (picked.length === 0) return null;
   const done = () => selection.clear();
+  const topmost = () => topmostChats(picked, (id) => knownChat(id)?.parent_chat_id ?? null);
   const actions = {
-    archive: () => void confirmArchiveChats(picked).then((ok) => ok && done()),
+    // 戻すときは選んだものをすべて送る（子チャットだけを先にしまっていたものは、親を戻しても戻らないため）
+    archive: () => void confirmArchiveChats(allArchived ? picked : topmost()).then((ok) => ok && done()),
     seen: () => void markChatsSeen(picked).then(done),
-    remove: () => void confirmDeleteChats(picked).then((ok) => ok && done()),
+    remove: () => void confirmDeleteChats(topmost()).then((ok) => ok && done()),
   };
   return (
     <>
