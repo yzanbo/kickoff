@@ -50,6 +50,15 @@ export const FAST_MODE_REASONS: Record<string, string> = {
   network_error: "状態を確認できませんでした",
 };
 
+/**
+ * Auto mode が安全確認なしでツールの呼び出しを断ったときの文（SDK の permission_denials の auto_mode_unchecked）。
+ * 断ったのは危ないと判断したからではないので、何をすれば進むかを書く
+ */
+export const AUTO_MODE_UNCHECKED_REASONS: Record<string, string> = {
+  no_check_in_session: "Auto mode の安全確認がこのセッションでは動かないため、Claude Code がツールの呼び出しを断りました。権限モードを替えて送り直してください",
+  no_verdict: "Auto mode の安全確認が答えを返さなかったため（障害など）、Claude Code がツールの呼び出しを断りました。少し待って送り直してください",
+};
+
 /** 結果の subtype（失敗の種類）の文 */
 export const ERROR_LABELS: Record<string, string> = {
   error_max_turns: "最大ターン数に達しました",

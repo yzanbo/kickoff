@@ -121,3 +121,25 @@ test("createTurnTracker: ファストモードを指定したのに使われな�
   on.note(result({ fast_mode_state: "on", fast_mode_disabled_reason: "x" }));
   assert.equal(on.fastModeNotice(true), null);
 });
+
+test("createTurnTracker: Auto mode が安全確認なしで断ったら、最後の応答の文でなく断った訳を失敗の理由にする（自動の再開はしない）", () => {
+  const denial = (tool_use_id: string, auto_mode_unchecked?: string) => ({ tool_name: "Bash", tool_use_id, tool_input: {}, ...(auto_mode_unchecked ? { auto_mode_unchecked } : {}) });
+  const outage = createTurnTracker(null);
+  outage.note(result({ is_error: true, result: "コマンドを流せませんでした", permission_denials: [denial("t-1"), denial("t-2", "no_verdict")] }));
+  const end = outage.result({ aborted: false });
+  assert.equal(end.status, "failed");
+  assert.match(end.error ?? "", /^Auto mode の安全確認が答えを返さなかった/);
+  assert.equal(end.network, undefined);
+
+  const noCheck = createTurnTracker(null);
+  noCheck.note(result({ is_error: true, result: "x", permission_denials: [denial("t-1", "no_verdict"), denial("t-2", "no_check_in_session")] }));
+  assert.match(noCheck.result({ aborted: false }).error ?? "", /このセッションでは動かない/, "送り直しても変わらない訳を先に伝える");
+
+  const unknown = createTurnTracker(null);
+  unknown.note(result({ is_error: true, result: "x", permission_denials: [denial("t-1", "new_kind")] }));
+  assert.match(unknown.result({ aborted: false }).error ?? "", /（new_kind）$/);
+
+  const plain = createTurnTracker(null);
+  plain.note(result({ is_error: true, result: "API Error", permission_denials: [denial("t-1")] }));
+  assert.equal(plain.result({ aborted: false }).error, "API Error", "ほかの拒否だけなら今までどおり結果の文");
+});

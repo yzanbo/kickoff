@@ -75,6 +75,10 @@ export function emitSdkMessage(msg: SDKMessage, cb: ProviderCallbacks, state: Me
         return undefined;
       }
       if ("task_id" in msg && typeof msg.task_id === "string" && state.otherTasks.has(msg.task_id)) return undefined;
+      // 再開したプロセスが、前の実行で終わりの記録がないまま残った作業を閉じた知らせ（unfinished_at_resume）は記録しない。
+      // 前の実行の作業は Kickoff が作業の終わり（result）で閉じている（collectSubagents。報告を渡していれば完了・通信で止まったかの印も付く）ので、
+      // 受けると閉じ方を上書きし、始まりを知らないこのプロセスでは裏のコマンドも種類なしで届いて中身のないサブエージェントになる
+      if (msg.subtype === "task_notification" && msg.reason === "unfinished_at_resume") return undefined;
       if (msg.subtype === "task_started") {
         cb.emit({
           type: "subagent",

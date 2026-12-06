@@ -4,7 +4,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import { isNetworkError } from "@shared/ai/networkErrors";
 import { isUsageLimitError, resetTimeOf } from "@/features/ai/core/providers/shared/usageLimit";
 import type { ProviderCallbacks, ProviderTurnResult } from "@/features/ai/core/providers/types";
-import { ERROR_LABELS, FAST_MODE_REASONS } from "./labels";
+import { AUTO_MODE_UNCHECKED_REASONS, ERROR_LABELS, FAST_MODE_REASONS } from "./labels";
 import { confirmedClaudeMissingResume } from "./missingResume";
 import { replyText } from "./preCompact";
 
@@ -23,6 +23,17 @@ export interface TrackerNotes {
   compacted?: number | null;
   /** 画面に知らせるコンテキストの大きさ */
   context?: number;
+}
+
+/**
+ * Auto mode が安全確認なしで断った呼び出しがあれば、その訳の文（なければ null）。
+ * このセッションでは確認が動かない（no_check_in_session）は送り直しても変わらないので、障害（no_verdict）より先に伝える
+ */
+function autoModeUnchecked(final: SDKResultMessage): string | null {
+  const kinds = new Set((final.permission_denials ?? []).flatMap((d) => (d.auto_mode_unchecked ? [d.auto_mode_unchecked] : [])));
+  if (kinds.size === 0) return null;
+  const kind = kinds.has("no_check_in_session") ? "no_check_in_session" : [...kinds][0];
+  return AUTO_MODE_UNCHECKED_REASONS[kind] ?? `Auto mode の安全確認が動かず、Claude Code がツールの呼び出しを断りました（${kind}）`;
 }
 
 /** 実行の終わり方（thrown = 繰り返しが例外で終わった） */
@@ -119,6 +130,10 @@ export function createTurnTracker(resumeSessionId: string | null, now: () => Dat
       const context = contextTokens === undefined ? undefined : { tokens: contextTokens, window: windows.length ? Math.max(...windows) : null };
       const common = { sessionId: final.session_id ?? sessionId, costUsd: final.total_cost_usd, turns: final.num_turns, context, lastMessageId };
       if (final.subtype === "success" && !final.is_error) return { ...common, status: "completed", result: final.result };
+      // Auto mode が安全確認なしで断ったとき、Claude Code は is_error の success に最後の応答の文を入れる。
+      // その文は応答としてもう出ているので、失敗の理由には断った訳を書く（通信の切断ではないので自動の再開はしない）
+      const unchecked = autoModeUnchecked(final);
+      if (unchecked) return { ...common, status: "failed", error: unchecked };
       const error = final.subtype === "success" ? final.result : final.errors?.join("\n") || ERROR_LABELS[final.subtype] || final.subtype;
       return { ...common, status: "failed", error, network: network(error), ...usageLimit(error) };
     },

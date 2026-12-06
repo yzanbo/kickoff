@@ -105,6 +105,19 @@ test("タスク: サブエージェント（local_agent・種類のない古い 
   assert.deepEqual(progress, []);
 });
 
+test("タスク: 再開したプロセスが前の実行の残りを閉じた知らせ（unfinished_at_resume）は、サブエージェントも裏のコマンドも記録しない", () => {
+  const { events, cb } = recorder();
+  const state = createMessageState();
+  const system = (m: object) => ({ type: "system", ...m }) as unknown as SDKMessage;
+  emitSdkMessage(system({ subtype: "task_notification", task_id: "a0", tool_use_id: "agent0", status: "stopped", reason: "unfinished_at_resume", task_type: "local_agent", summary: "" }), cb, state);
+  emitSdkMessage(system({ subtype: "task_notification", task_id: "b0", status: "stopped", reason: "unfinished_at_resume", summary: "" }), cb, state);
+  emitSdkMessage(system({ subtype: "task_notification", task_id: "a1", tool_use_id: "agent1", status: "completed", summary: "済み" }), cb, state);
+  assert.deepEqual(
+    events.map((e) => (e.type === "subagent" ? [e.task_id, e.status] : e.type)),
+    [["a1", "completed"]],
+  );
+});
+
 test("圧縮: status の知らせで圧縮の始まりと終わりを 1 回ずつ知らせ（途中の requesting では終わらない）、失敗したら理由を渡す（記録にはしない。残すかはコアが決める）。区切りはかかった時間も記録する", () => {
   const { events, cb } = recorder();
   const changes: boolean[] = [];
