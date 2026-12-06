@@ -2,7 +2,8 @@
 // 断るキー: Mac・アプリのメニューが取るキー（reserved）・どこでも効く操作の修飾キーのないキー・文字を打つ所の文字と入力欄の編集・日本語入力のキー。
 // ぶつかり方は効く場所で分ける: 同じ場所（どちらも「どこでも」も。使えるとき when の違いは見ない）は、付け替える（相手から外す）かを聞く。
 // 「どこでも」とその場所だけなら、その場所ではその場所のキーが先に動くと知らせる（ほかより先に受けるどこでも効くキーとは一緒に使えないので聞く）。
-// 場所が分かれるなら、そのまま付ける。項目の既定のキーは断る決まりと知らせに当てない（Kickoff が選んだキー。ぶつかりは見る）
+// 場所が分かれるなら、そのまま付ける。項目の既定のキーは断る決まりと知らせに当てない（Kickoff が選んだキー。ぶつかりは見る）。
+// 2 回押すキーの決まりは sequenceRules.ts（2 つ続けるキーの 1 つ目は、どこでも効く 1 回押しのキーと同じ決まりでも見る）
 import { FUNCTION_KEY, IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
 import {
   currentKeysOf,
@@ -24,6 +25,8 @@ import {
 } from "./commands";
 import { digitKeys, keyLabel, matchKey, splitCombo, typesText, type KeyCombo } from "./keyCombo";
 import { samePress } from "./keyNotations";
+import { isSequence, splitSteps } from "./keySteps";
+import { doubleTapCautionsOf, prefixClash, prefixClashNote, sequenceRuleOf, stepsToCheck } from "./sequenceRules";
 
 /** 付け替えるときに外す、ほかの項目のキー（1〜9 の項目は修飾キーの組ごとの 9 つ） */
 export interface KeyClash {
@@ -88,6 +91,10 @@ const spaced = (text: string): string => (/^[A-Za-z0-9]/.test(text) ? ` ${text}`
 
 /** そのキーを付けられない理由（付けられれば null）。reserved のほかは、項目の既定のキーには当てない */
 function ruleOf(entry: Command | LocalKey, combo: KeyCombo, mac: boolean): string | null {
+  if (isSequence(combo)) {
+    const first = stepsToCheck(combo).at(0);
+    return sequenceRuleOf(entry, combo, mac) ?? (first === undefined ? null : ruleOf(entry, first, mac));
+  }
   const label = keyLabel(combo, mac);
   const { key } = splitCombo(combo);
   const plain = modsOf(combo).every((m) => m === "shift");
@@ -107,15 +114,18 @@ const isDesktopKey = (combo: KeyCombo): boolean => {
 };
 
 /** 付けたあとに出す、届かないことがあるキーの知らせ（項目の既定のキーには出さない） */
-function cautionsOf(entry: Command | LocalKey, fresh: readonly KeyCombo[], mac: boolean): string[] {
-  const notes: string[] = [];
+function cautionsOf(entry: Command | LocalKey, freshKeys: readonly KeyCombo[], mac: boolean): string[] {
+  const notes: string[] = doubleTapCautionsOf(freshKeys, mac);
+  // 2 つ続けるキーは 1 つ目と 2 つ目を 1 回押しのキーとして見る（ターミナルに送るかは 1 つ目だけで決まる）
+  const fresh = freshKeys.flatMap(stepsToCheck);
+  const firsts = freshKeys.flatMap((combo) => stepsToCheck(combo).slice(0, 1));
   const desktop = fresh.filter(isDesktopKey);
   if (desktop.length > 0) {
     const n = desktop.length > 1 ? "1〜9" : (/[1-9]$/.exec(desktop.at(0) ?? "")?.at(0) ?? "");
     notes.push(`${keyChipsText(entry, desktop, mac)} は、Mac の設定で「デスクトップ ${n} へ切り替え」をオンにしていると届きません`);
   }
   for (const combo of fresh.filter((c) => inList(SERVICE_KEYS, c, mac))) notes.push(`${keyLabel(combo, mac)} は Mac のサービスにも使われていて、この操作が動かない所で文を選んで押すと、サービスが動きます`);
-  if (isCommand(entry) && !entry.capture && fresh.some((combo) => !modsOf(combo).includes("mod") && !inList(SHELL_SPARE_KEYS, combo, mac))) {
+  if (isCommand(entry) && !entry.capture && firsts.some((combo) => !modsOf(combo).includes("mod") && !inList(SHELL_SPARE_KEYS, combo, mac))) {
     notes.push("⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません");
   }
   // 数字・Space の位置はどの配列でも同じなので、英字・記号のキーの位置だけ
@@ -160,7 +170,7 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
   const own = defaultKeysOf(entry);
   const fresh = keys.filter((combo) => !inList(own, combo, mac));
   const others = entries.filter((other) => other.id !== entry.id);
-  for (const combo of keys) {
+  for (const combo of keys.flatMap((k) => [k, ...(isSequence(k) ? splitSteps(k) : [])])) {
     const holder = others.find((other) => "reserved" in other && other.reserved && currentKeysOf(other, overrides).some((k) => samePress(k, combo, mac)));
     if (holder) return { kind: "refuse", reason: `${keyLabel(combo, mac)} は${spaced(whoOf(holder))}で使うので、付けられません` };
   }
@@ -175,9 +185,11 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
   const replaced: KeyEntry[] = [];
   for (const other of others) {
     const otherKeys = currentKeysOf(other, overrides);
-    const hit = otherKeys.filter((k) => inList(keys, k, mac));
+    // 2 つ続けるキーの 1 つ目と同じ 1 回押しのキーは、場所に関わらずぶつかる（1 つ目は殻がほかより先に受けるため）
+    const prefixHit = otherKeys.filter((k) => !inList(keys, k, mac) && keys.some((combo) => prefixClash(combo, k, mac)));
+    const hit = [...otherKeys.filter((k) => inList(keys, k, mac)), ...prefixHit];
     if (hit.length === 0) continue;
-    const relation = relationOf(entry, other);
+    const relation = prefixHit.length > 0 ? "clash" : relationOf(entry, other);
     if (relation === "apart") continue;
     const hitText = keyChipsText(other, hit, mac);
     if (relation === "clash") {
@@ -185,9 +197,12 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
       const removed = removedKeysOf(other, hit, overrides);
       if (isRequired(other) && otherKeys.every((k) => inList(removed, k, mac)))
         return { kind: "refuse", reason: `${hitText} は「${other.title}」の最後のキーなので、外せません（閉じる・やめる・決めるのキーは 1 つ残します）` };
-      const first = everywhere(entry) !== everywhere(other) ? "（どこでも、その場所のキーより先に受ける操作）" : "";
+      const prefix = prefixHit.at(0);
+      const prefixOf = prefix === undefined ? undefined : keys.find((combo) => prefixClash(combo, prefix, mac));
+      const first = prefix === undefined && everywhere(entry) !== everywhere(other) ? "（どこでも、その場所のキーより先に受ける操作）" : "";
+      const why = prefix !== undefined && prefixOf !== undefined ? prefixClashNote(prefix, prefixOf, mac) : "";
       const whole = removed.length > hit.length ? `。付け替えると ${keyChipsText(other, removed, mac)} をまとめて外します` : "";
-      clashes.push({ entry: other, keys: removed, message: `${hitText} は「${other.title}」${first}で使っています${whole}` });
+      clashes.push({ entry: other, keys: removed, message: `${hitText} は「${other.title}」${first}で使っています${why}${whole}` });
     } else if (!shadowsEverywhereOf(other) && hit.some((k) => !(inList(own, k, mac) && inList(defaultKeysOf(other), k, mac)))) {
       // 両方とも既定のキーどうし（Kickoff が決めた重なり）は知らせない。エディタだけが受けるキーは、一覧の行にいつも出す（shadowNotesOf）
       (everywhere(entry) ? localsFirst : replaced).push(other);

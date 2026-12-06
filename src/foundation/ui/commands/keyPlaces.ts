@@ -25,13 +25,25 @@ export function registerKeyPlaces(element: Element, places: readonly string[], o
   };
 }
 
-/** キーを押した所を囲む部品の場所（入れ子の部品は内側。部品の外か、その部品が振り分けないキーなら null） */
-export function keyPlacesAt(e: KeyInput): readonly string[] | null {
+/** キーを押した所を囲む部品の登録（入れ子の部品は内側。部品の外なら null） */
+function registrationAt(e: KeyInput): Registration | null {
   for (let element = e.target instanceof Element ? e.target : null; element; element = element.parentElement) {
     const registration = registrations.get(element);
-    if (registration) return !registration.only || registration.only(e) ? registration.places : null;
+    if (registration) return registration;
   }
   return null;
+}
+
+/** キーを押した所を囲む部品の場所（入れ子の部品は内側。部品の外か、その部品が振り分けないキーなら null） */
+export function keyPlacesAt(e: KeyInput): readonly string[] | null {
+  const registration = registrationAt(e);
+  return registration && (!registration.only || registration.only(e)) ? registration.places : null;
+}
+
+/** 部品が振り分けずに先に受けるキーか（ターミナルの、シェルに送るキー。どこでも効くキーと同じく、部品が使わなかったときだけ殻が見る） */
+export function partTakesFirst(e: KeyInput): boolean {
+  const registration = registrationAt(e);
+  return registration?.only !== undefined && !registration.only(e);
 }
 
 /**
