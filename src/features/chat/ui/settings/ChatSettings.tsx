@@ -75,7 +75,12 @@ export function ChatSettings() {
         <ConfirmField
           setting={storage.settings.confirmArchive}
           label="チャットをアーカイブする前に確かめる"
-          help="切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。アーカイブから戻すときはいつも確かめます。"
+          help="切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。"
+        />
+        <ConfirmField
+          setting={storage.settings.confirmRestore}
+          label="チャットをアーカイブから戻す前に確かめる"
+          help="切ると、右クリックのメニュー・まとめての操作・ドラッグなどからすぐ戻します。確かめのダイアログの「次からは確かめずに戻す」でも切れます。"
         />
         <ConfirmField
           setting={storage.settings.confirmDelete}

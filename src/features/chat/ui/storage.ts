@@ -4,8 +4,10 @@ import { choice, defineSettings, flag } from "@/foundation/ui/storage";
 export const storage = defineSettings("chat", {
   /** チャットの ✕ を押したときの扱い（ask = 毎回聞く / close = 表示だけ消す / archive = アーカイブ / delete = 削除） */
   closeAction: choice(["ask", "close", "archive", "delete"], "ask"),
-  /** チャットをアーカイブする前に確かめるか（確かめのダイアログの「次からは確かめない」で切る。戻すときはいつも確かめる） */
+  /** チャットをアーカイブする前に確かめるか（確かめのダイアログの「次からは確かめない」で切る） */
   confirmArchive: flag(true),
+  /** チャットをアーカイブから戻す前に確かめるか（確かめのダイアログの「次からは確かめない」で切る。アーカイブの確かめとは別に切れる） */
+  confirmRestore: flag(true),
   /** チャットを削除する前に確かめるか（確かめのダイアログの「次からは確かめない」で切る。確かめなくても「元に戻す」の知らせは出す） */
   confirmDelete: flag(true),
   /** ほかのチャットが作業中の作業場所へ新しいチャットを送るとき（ask = 毎回聞く / here = このまま送る / worktree = 新しいワークツリーで始める。features/worktree/busyWorkplace.ts） */

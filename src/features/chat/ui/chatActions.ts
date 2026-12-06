@@ -66,7 +66,7 @@ const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(tar
 
 /**
  * 確かめてから、チャットをアーカイブする（どれもアーカイブ済みなら戻す。どちらも確かめる。やめたら false）。1 件なら確かめの文に名前と子チャットの数を出す。
- * アーカイブ・戻すはどこから押してもここを通して確かめる。アーカイブはダイアログの「次からは確かめない」で切れる（chat:confirm-archive）が、戻すはいつも確かめる
+ * アーカイブ・戻すはどこから押してもここを通して確かめる。どちらもダイアログの「次からは確かめない」で切れる（アーカイブは chat:confirm-archive・戻すは chat:confirm-restore）
  */
 export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarget[]): Promise<boolean> {
   const chats = listOf(target);
@@ -92,7 +92,9 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
           message: "一覧から隠れます。会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。",
           confirmLabel: "アーカイブ",
         };
-  const ok = restore ? (await confirm(options)) !== null : await confirmUnlessSkipped(storage.settings.confirmArchive, options, "次からは確かめずにアーカイブする");
+  const ok = restore
+    ? await confirmUnlessSkipped(storage.settings.confirmRestore, options, "次からは確かめずに戻す")
+    : await confirmUnlessSkipped(storage.settings.confirmArchive, options, "次からは確かめずにアーカイブする");
   if (ok) await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
   return ok;
 }
