@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Chat } from "@shared/chat/types";
 import { makeChat } from "@shared/chat/testing";
-import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, type DropLookup } from "./dropPlan";
+import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, skipBusy, type DropLookup } from "./dropPlan";
 
 // プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
 // プロジェクト 2: 20・21
@@ -109,4 +109,12 @@ test("acceptsDraftDrop: 下書きは同じプロジェクトのものだけ（�
   assert.equal(acceptsDraftDrop(1, 1), true);
   assert.equal(acceptsDraftDrop(2, 1), false);
   assert.equal(acceptsDraftDrop(undefined, 1), true);
+});
+
+test("skipBusy: 作業中のものを除いて知らせ、全部がそうなら落とせない（1 件ならその理由）", () => {
+  const reason = (c: Chat) => lookup.detachReason(c);
+  assert.deepEqual(skipBusy(pick(3, 7), reason), { kind: "ok", plan: pick(3), note: "作業中の 1 件は移しません" });
+  assert.deepEqual(skipBusy(pick(7), reason), { kind: "blocked", reason: "作業中の子チャットは親から外せません" });
+  assert.deepEqual(skipBusy(pick(7, 9), reason), { kind: "blocked", reason: "作業中の 2 件は移せません" });
+  assert.deepEqual(skipBusy(pick(2, 3), reason), { kind: "ok", plan: pick(2, 3), note: null });
 });

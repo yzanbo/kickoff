@@ -1,6 +1,6 @@
 import type { Chat } from "@shared/chat/types";
 import { ancestorsOf, rootChatOf } from "@/features/chat/ui";
-import { topmostChats } from "@/features/chatList/ui";
+import { skipBusy, topmostChats } from "@/features/chatList/ui";
 
 /**
  * 子チャットの行をサイドバーの行に重ねたときの扱い（子チャットを親から外す）:
@@ -50,12 +50,10 @@ export function childRowsDrop<T extends DropChat>(
   if (!top.some((c) => c.parent_chat_id !== null) || top.some((c) => c.project_id !== target.project_id)) return null;
   if (top.every((c) => ancestorsOf(c, lookup).some((a) => a.id === target.id))) {
     const movers = top.filter((c) => c.parent_chat_id !== target.id);
-    const chats = movers.filter((c) => detachReason(c) === null);
-    const busy = movers.filter((c) => detachReason(c) !== null);
-    if (chats.length > 0) return { kind: "into", chats, note: busy.length > 0 ? `作業中の ${busy.length} 件は移しません` : null };
     // 全部がもう直接の子なら黙って落とせない（1 件のときのいまの親と同じ）
-    if (busy.length === 0) return { kind: "block", reason: null };
-    return { kind: "block", reason: busy.length === 1 ? detachReason(busy[0]) : `作業中の ${busy.length} 件は移せません` };
+    if (movers.length === 0) return { kind: "block", reason: null };
+    const v = skipBusy(movers, detachReason);
+    return v.kind === "ok" ? { kind: "into", chats: v.plan, note: v.note } : { kind: "block", reason: v.kind === "blocked" ? v.reason : null };
   }
   const family = rootChatOf(target, lookup).id;
   return top.some((c) => rootChatOf(c, lookup).id === family) ? { kind: "block", reason: MIXED_FAMILY_REASON } : null;

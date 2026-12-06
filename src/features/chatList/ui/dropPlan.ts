@@ -66,6 +66,17 @@ function skippedBusy(reason: string | null, label: string, skips: Skip[]): boole
 }
 
 /**
+ * 作業中で扱えないもの（reasonOf が理由を返すもの）を除いた残り（ほかの判断と同じ言い方で知らせる。サイドバーの行へまとめて重ねて子にするときも）。
+ * 全部を除けば落とせない（1 件ならその理由）
+ */
+export function skipBusy<T>(list: readonly T[], reasonOf: (chat: T) => string | null): DropVerdict<T[]> {
+  const chats: T[] = [];
+  const skips: Skip[] = [];
+  for (const c of list) if (!skippedBusy(reasonOf(c), "作業中の", skips)) chats.push(c);
+  return verdictOf(chats, chats.length === 0, skips, MOVE_WORDS);
+}
+
+/**
  * ほかのプロジェクトへ落としたとき（プロジェクトのまとまり・丸・共通の枠・そのプロジェクトのグループ）: 移すもの。
  * 先祖と一緒に運んだ子チャットは先祖についていくので除き、子チャットだけ・作業中（子孫も）のものは除いて知らせる。
  * 同じプロジェクトのチャットは ignore（中の落とし先に任せる）

@@ -28,7 +28,7 @@ export { confirmRemoveView, NamedViewTabs } from "./NamedViewTabs";
 export { draggedChats, draggingChats, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, useChatDropTarget, useChatDropTargets, type DraftRef } from "./drag";
 export { useGroupDrop } from "./groupDrop";
 export { archiveDroppedChats, chatDropLookup, dropChatsToGroup, restoreDroppedChats } from "./dropActions";
-export { planArchiveDrop, planProjectMove, planRestoreDrop } from "./dropPlan";
+export { planArchiveDrop, planProjectMove, planRestoreDrop, skipBusy } from "./dropPlan";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatListSettings = {
