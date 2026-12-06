@@ -67,14 +67,25 @@ test("editorKeyRowsOf: 行のチップと、キーが全部 Kickoff に取られ
   );
 });
 
-test("editorKeyNotesOf: キーを付けたとき、エディタの中でエディタのキーの代わりに動くことを知らせる（付けたあとに先に動くのがその操作のときだけ）", () => {
+test("editorKeyNotesOf: キーを付けたとき、エディタの中で動かなくなるエディタのキーを知らせる（付けたあとに先に動くのがその操作のときだけ。1 つ目が同じキーも）", () => {
   const notes = (entry: (typeof entries)[number], keys: string[], lists = [loaded]) => editorKeyNotesOf(entry, keys, lists, entries, {}, undefined, true);
-  assert.deepEqual(notes(palette, ["mod+z"]), ["⌘Z は、テストのエディタでは「元に戻す」（エディタのキー）の代わりにこちらが動きます"]);
-  assert.deepEqual(notes(find, ["mod+k mod+c"]), ["⌘K ⌘C は、テストのエディタでは「コメントにする」（エディタのキー）の代わりにこちらが動きます"]);
+  const note = (title: string, key: string) => `テストのエディタの「${title}」（${key}。エディタのキー）は、エディタの中ではこちらが先に動くので動かなくなります`;
+  assert.deepEqual(notes(palette, ["mod+z"]), [note("元に戻す", "⌘Z")]);
+  assert.deepEqual(notes(palette, ["mod+k mod+c"]), [note("コメントにする", "⌘K ⌘C")]);
+  // 2 つ続けるキーの 1 つ目が、エディタの 1 回押しのキーと同じ（⌘Z のあとを待ち始めるので、エディタの ⌘Z は動かない）
+  assert.deepEqual(notes(palette, ["mod+z mod+x"]), [note("元に戻す", "⌘Z")]);
   // ほかの場所の操作・エディタにないキー・エディタ自身のキーが先に動くキー（⌘/）は知らせない
   assert.deepEqual(notes(otherPlace, ["mod+z"]), []);
   assert.deepEqual(notes(palette, ["mod+j"]), []);
   assert.deepEqual(notes(palette, ["mod+/"]), []);
   // まだ読み込んでいない・読めなかったエディタは見ない
   assert.deepEqual(notes(palette, ["mod+z"], [{ list, rows: null }]), []);
+});
+
+test("kickoffFirstOf: どこでも効く 2 つ続けるキーの 1 つ目と同じなら、エディタのキー（1 回押しも 2 つ続けるキーも）より先に Kickoff が待ち始める", () => {
+  const starts: Command = { id: "x.starts", title: "続けるキー", keys: "mod+e mod+s", run: () => {} };
+  assert.equal(kickoffFirstOf("mod+e", "テストのエディタ", [starts], {}), starts);
+  assert.equal(kickoffFirstOf("mod+e mod+u", "テストのエディタ", [starts], {}), starts);
+  // 1 回押しの ⌘K（検索・移動）が、エディタの ⌘K で始まるキーより先に動く
+  assert.equal(kickoffFirstOf("mod+k mod+u", "テストのエディタ", [palette], {}), palette);
 });

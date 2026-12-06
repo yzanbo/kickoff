@@ -1,6 +1,6 @@
 // ショートカットの一覧の下に畳んで載せる、エディタの専用のキーの計算: 行（名前・キーのチップ・Kickoff のキーが先に動くときの添え書き）と絞り込み、
 // キーを付けるときにエディタのキーと同じなら出す知らせ。部品は EditorKeyGroups・ShortcutRow
-import { currentKeysOf, isChangeable, isCommand, keyLabel, placesOf, sameCombo, type Command, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { currentKeysOf, firstStepOf, isChangeable, isCommand, isSequence, keyLabel, placesOf, sameCombo, type Command, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { shortcutRowHits, type ShortcutRowHit, type ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import type { EditorKeyList, EditorKeyRow } from "../points";
@@ -27,9 +27,9 @@ export type RunsInEditor = (command: Command) => boolean;
 const alwaysRuns: RunsInEditor = () => true;
 
 /**
- * エディタの場所 place の中で、そのキーで Kickoff のどの操作が先に動くか（なければ null。殻の振り分け partKeyTurn と同じ前提）: その場所の項目がそのキーを持てば
- * エディタに任せる（Kickoff がエディタに足したキーならその操作、変えられないキー（エディタ自身のキー・shadowsEverywhere）ならエディタが動くので null）。
- * その場所の項目になければ、どこでも効く操作が先に動く
+ * エディタの場所 place の中で、そのキー（2 つ続けるキーなら 1 つ目）で Kickoff のどの操作が先に動くか（なければ null。殻の useCommandShortcuts・partKeyTurn と同じ前提）:
+ * どこでも効く 2 つ続けるキーの 1 つ目なら、Kickoff が先に 2 つ目を待ち始める。その場所の項目がそのキーを持てばエディタに任せる（Kickoff がエディタに足したキーなら
+ * その操作、変えられないキー（エディタ自身のキー・shadowsEverywhere）ならエディタが動くので null）。その場所の項目になければ、どこでも効く操作が先に動く
  */
 export function kickoffFirstOf(
   combo: KeyCombo,
@@ -38,7 +38,10 @@ export function kickoffFirstOf(
   overrides: KeyOverrides,
   runsInEditor: RunsInEditor = alwaysRuns,
 ): KeyEntry | null {
-  const holders = entries.filter((entry) => holds(currentKeysOf(entry, overrides), combo));
+  const step = firstStepOf(combo);
+  const starter = entries.find((entry) => isCommand(entry) && currentKeysOf(entry, overrides).some((k) => isSequence(k) && sameCombo(firstStepOf(k), step)));
+  if (starter) return starter;
+  const holders = entries.filter((entry) => holds(currentKeysOf(entry, overrides), step));
   const inPlace = holders.filter((entry) => !isCommand(entry) && placesOf(entry).includes(place));
   if (inPlace.length > 0) return inPlace.find(isChangeable) ?? null;
   return holders.find((entry) => isCommand(entry) && runsInEditor(entry)) ?? null;
@@ -81,8 +84,8 @@ export function editorKeyRowsOf(
 }
 
 /**
- * entry にキー keys を付けたときに、エディタの中でエディタのキーの代わりにこちらが動くことの知らせ（付けたあとの一覧で kickoffFirstOf が entry になるキーだけ）。
- * まだ読み込んでいないエディタのキーは見ない
+ * entry にキー keys を付けたときに、エディタの中で動かなくなるエディタのキーの知らせ（付けたあとの一覧で kickoffFirstOf が entry になるキー。
+ * 2 つ続けるキーの 1 つ目が同じエディタのキーも）。まだ読み込んでいないエディタのキーは見ない
  */
 export function editorKeyNotesOf(
   entry: KeyEntry,
@@ -94,11 +97,14 @@ export function editorKeyNotesOf(
   mac = IS_MAC,
 ): string[] {
   const after = { ...overrides, [entry.id]: [...keys] };
+  const steps = keys.map(firstStepOf);
   return loaded.flatMap(({ list, rows }) =>
-    keys.flatMap((combo) => {
-      const row = rows?.find((r) => holds(r.keys, combo));
-      const first = list.places.some((place) => kickoffFirstOf(combo, place, entries, after, runsInEditor)?.id === entry.id);
-      return row && first ? [`${keyLabel(combo, mac)} は、${list.label}では「${row.title}」（エディタのキー）の代わりにこちらが動きます`] : [];
-    }),
+    (rows ?? []).flatMap((row) =>
+      row.keys
+        // 先に絞る（一覧の全部の行で振り分けを見ると重い）: 付けるキーと、1 つ目までが同じキーだけ
+        .filter((combo) => steps.some((step) => sameCombo(firstStepOf(combo), step)))
+        .filter((combo) => list.places.some((place) => kickoffFirstOf(combo, place, entries, after, runsInEditor)?.id === entry.id))
+        .map((combo) => `${list.label}の「${row.title}」（${keyLabel(combo, mac)}。エディタのキー）は、エディタの中ではこちらが先に動くので動かなくなります`),
+    ),
   );
 }

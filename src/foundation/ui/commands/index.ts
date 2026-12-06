@@ -31,7 +31,7 @@ export { ownPrefixClashOf } from "./sequenceRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";
 export { comboOf, digitGroupsOf, digitKeys, isKeyCombo, isKeyList, keyLabel, matchKey, modifiersLabel, sameCombo, sameKeyList, splitCombo } from "./keyCombo";
 export { codeOfKey, keyInputOf, menuAcceleratorOf } from "./keyNotations";
-export { doubleTap, isSequence, keySequence } from "./keySteps";
+export { doubleTap, firstStepOf, isSequence, keySequence } from "./keySteps";
 export { pendingStep, runDoubleTap, runSequenceKey, sequenceKeysOf, stopWaiting } from "./keySequences";
 export type { HeldModifiers, KeyCombo } from "./keyCombo";
 export { KeyHint, keyHints, useCommandKeyList, useCommandKeyProps, useCommandKeys, useCommandShortcut, useKeyOverrides, withKey } from "./KeyHint";
