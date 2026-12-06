@@ -47,13 +47,17 @@ test("appMenuPassKeys: どこでも効くキーとその場所のキーの、い
     { combo: "shift+mod+p", accelerator: "Shift+Command+P" },
     { combo: "ctrl+code:Digit1", accelerator: "Control+1" },
     { combo: "mod+l", accelerator: "Command+L" },
+    { combo: "Escape", accelerator: "Escape" },
   ]);
 });
 
 test("appMenuPassKeys: Fn の印のキー（F キー・矢印・Home・End・PageUp・PageDown・前方削除）は戻さない（メニューが画面より先に受けてしまうため）", () => {
   const moves: Command = { id: "t.moves", title: "前のプロジェクト", keys: ["mod+alt+ArrowUp", "mod+ArrowDown", "ctrl+Home", "mod+PageDown", "alt+mod+Delete", "mod+k"], run: () => {} };
   const editCell = localKey({ id: "t.cell", title: "セルを書き直す", keys: ["Enter", "F2", "ctrl+F12"], where: "結果の表" });
-  assert.deepEqual(appMenuPassKeys([], [moves, editCell], {}), [{ combo: "mod+k", accelerator: "Command+K" }]);
+  assert.deepEqual(appMenuPassKeys([], [moves, editCell], {}), [
+    { combo: "mod+k", accelerator: "Command+K" },
+    { combo: "Escape", accelerator: "Escape" },
+  ]);
 });
 
 /** 偽の文書（ピントのある要素と、iframe の中の文書だけ） */
@@ -103,4 +107,16 @@ test("receivePassedKey: 戻ってきたキーを、ピントのある入れ子�
     { key: got[0].key, code: got[0].code, meta: got[0].metaKey, alt: got[0].altKey, ctrl: got[0].ctrlKey, shift: got[0].shiftKey, bubbles: got[0].bubbles, cancelable: got[0].cancelable },
     { key: "i", code: "KeyI", meta: true, alt: true, ctrl: false, shift: false, bubbles: true, cancelable: true },
   );
+});
+
+test("receivePassedKey: 入れ子の文書が使わなかった Esc は、その文書を囲む開いたダイアログに閉じる頼みを出す（キーの知らせは渡さない）", () => {
+  const closed: string[] = [];
+  const dialog = { requestClose: () => closed.push("dialog") };
+  const inDialog = el("IFRAME", { contentDocument: null, dispatchEvent: () => assert.fail("Esc はキーとして渡さない") });
+  receivePassedKey("Escape", docOf(Object.assign(inDialog, { closest: (selector: string) => (selector === "dialog[open]" ? dialog : null) })));
+  assert.deepEqual(closed, ["dialog"]);
+  // ダイアログの外の文書・外の文書にピントがあるときは何もしない
+  receivePassedKey("Escape", docOf(Object.assign(el("WEBVIEW", { dispatchEvent: () => assert.fail("渡さない") }), { closest: () => null })));
+  receivePassedKey("Escape", docOf(el("BODY")));
+  assert.deepEqual(closed, ["dialog"]);
 });

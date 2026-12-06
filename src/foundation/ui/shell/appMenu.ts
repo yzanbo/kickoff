@@ -58,8 +58,14 @@ export function appMenuSpecs(items: readonly AppMenuItem[], entries: readonly Ke
 const MAC_FUNCTION_KEY = /^(F([1-9]|1[0-9]|2[0-4])|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|Delete)$/;
 
 /**
+ * 閉じる頼みのキー（Esc）。入れ子の文書が使わなかった Esc は、その文書を囲む開いたダイアログ（全画面の図など）を閉じる（文書の外で押したのと同じ）。
+ * ⌘ も Fn の印もないキーなので、メニューに届くのは画面・文書が使わなかったときだけ。ほかの Esc の操作（選ぶのをやめるなど）には渡さない
+ */
+const CLOSE_REQUEST: AppMenuPassKey = { combo: "Escape", accelerator: "Escape" };
+
+/**
  * 入れ子の文書が使わなかったときに画面へ戻すキー: どこでも効くキーとその場所だけで効くキーの、いまのキーのうちメニューで受けられるもの
- * （Fn の印のキーは除く）。画面の操作の項目とアプリのメニューの決まった項目のキーは除く（その項目が受ける）。同じメニューのキーは 1 つだけ
+ * （Fn の印のキーは除く）と、閉じる頼みの Esc。画面の操作の項目とアプリのメニューの決まった項目のキーは除く（その項目が受ける）。同じメニューのキーは 1 つだけ
  */
 export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: readonly KeyEntry[], overrides: KeyOverrides): AppMenuPassKey[] {
   const menuKeys = Object.values(appMenuKeys).flatMap((entry) => defaultKeysOf(entry).flatMap((combo) => menuAcceleratorOf(combo) ?? []));
@@ -74,7 +80,7 @@ export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: read
       keys.push({ combo, accelerator });
     }
   }
-  return keys;
+  return [...keys, CLOSE_REQUEST];
 }
 
 /** メインから届いた項目を走らせる（項目の run か、キーの登録の一覧のコマンドの run） */
@@ -101,11 +107,14 @@ export function focusedForeignFrame(doc: Document = document): Element | null {
 
 /**
  * メニューの隠した項目から戻ってきたキー（入れ子の文書が使わなかったキー）を、その文書の要素で押したキーとして画面に渡す
- * （どこでも効くキー・その場所のキーが効く）。ピントが入れ子の文書になければ、画面が使わなかったキーなので何もしない
+ * （どこでも効くキー・その場所のキーが効く）。閉じる頼みの Esc は、その文書を囲む開いたダイアログに閉じる頼みを出す（作ったキーの知らせでは
+ * ダイアログが閉じないため。閉じる前の確かめ（cancel）は効く）。ピントが入れ子の文書になければ、画面が使わなかったキーなので何もしない
  */
 export function receivePassedKey(combo: string, doc: Document = document): void {
   const frame = focusedForeignFrame(doc);
-  if (frame) redispatchKey(frame, keyInputOf(combo));
+  if (!frame) return;
+  if (combo === CLOSE_REQUEST.combo) frame.closest<HTMLDialogElement>("dialog[open]")?.requestClose();
+  else redispatchKey(frame, keyInputOf(combo));
 }
 
 /**
