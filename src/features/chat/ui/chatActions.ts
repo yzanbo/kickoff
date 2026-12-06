@@ -92,9 +92,7 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
           message: "一覧から隠れます。会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。",
           confirmLabel: "アーカイブ",
         };
-  const ok = restore
-    ? await confirmUnlessSkipped(storage.settings.confirmRestore, options, "次からは確かめずに戻す")
-    : await confirmUnlessSkipped(storage.settings.confirmArchive, options, "次からは確かめずにアーカイブする");
+  const ok = await confirmUnlessSkipped(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, `次からは確かめずに${restore ? "戻す" : "アーカイブする"}`);
   if (ok) await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
   return ok;
 }

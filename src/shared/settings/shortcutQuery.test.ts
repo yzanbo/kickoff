@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parseKeyText, shortcutQueryHits, shortcutQueryMatcher, shortcutRowMatcher } from "./shortcutQuery";
+import { parseKeyText, shortcutRowHits, shortcutRowMatcher } from "./shortcutQuery";
 import { makeShortcutRow } from "./testing";
 
 test("parseKeyText: 記号・英語の名前・+ でのつなぎを、修飾キーの組とキーに読む", () => {
@@ -18,33 +18,41 @@ test("parseKeyText: 記号・英語の名前・+ でのつなぎを、修飾キ�
   assert.equal(read("新しい チャット"), null);
 });
 
-test("shortcutQueryMatcher: 空の文はどれにも合い、名前は大文字・小文字によらず一部で合う", () => {
-  assert.equal(shortcutQueryMatcher("  ")(["何でも"], []), true);
-  const match = shortcutQueryMatcher("git");
-  assert.equal(match(["Git の変更", "どこでも"], []), true);
-  assert.equal(match(["新しいチャット"], ["⌘N"]), false);
+/** 名前とキーだけを決めた行（効く場所・まとまりの名前は合わない文にする） */
+const rowOf = (title: string, each_keys: string[] = []) => makeShortcutRow({ title, where: "-", group: "-", each_keys });
+const matches = (query: string, title: string, each_keys: string[] = []) => shortcutRowMatcher(query)(rowOf(title, each_keys));
+
+test("shortcutRowMatcher: 空の文はどれにも合い、名前は大文字・小文字によらず一部で合う", () => {
+  assert.equal(matches("  ", "何でも"), true);
+  assert.equal(matches("git", "Git の変更"), true);
+  assert.equal(matches("git", "新しいチャット", ["⌘N"]), false);
 });
 
-test("shortcutQueryHits: 名前の見つかった所をすべてと、合ったキーを返す（合わなければ null）", () => {
-  const hits = shortcutQueryHits("docker");
-  assert.deepEqual(hits(["全 Docker を開く", "Docker と docker"], []), { names: [[[2, 8]], [[0, 6], [9, 15]]], keys: [] });
-  assert.equal(hits(["新しいチャット"], ["⌘N"]), null);
-  assert.deepEqual(shortcutQueryHits("⌘K")(["検索・移動"], ["⌘K", "⌘L"]), { names: [[]], keys: [true, false] });
+test("shortcutRowHits: 名前・効く場所・まとまりの名前の見つかった所をすべてと、合ったキーを返す（合わなければ null）", () => {
+  const hits = shortcutRowHits("docker");
+  assert.deepEqual(hits(makeShortcutRow({ title: "全 Docker を開く", where: "Docker と docker", group: "-", each_keys: [] })), {
+    title: [[2, 8]],
+    where: [[0, 6], [9, 15]],
+    group: [],
+    keys: [],
+  });
+  assert.equal(hits(rowOf("新しいチャット", ["⌘N"])), null);
+  assert.deepEqual(shortcutRowHits("⌘K")(rowOf("検索・移動", ["⌘K", "⌘L"])), { title: [], where: [], group: [], keys: [true, false] });
   // 空の文は、どれも印なしで合う
-  assert.deepEqual(shortcutQueryHits(" ")(["何でも"], ["⌘K"]), { names: [[]], keys: [false] });
+  assert.deepEqual(shortcutRowHits(" ")(rowOf("何でも", ["⌘K"])), { title: [], where: [], group: [], keys: [false] });
 });
 
-test("shortcutQueryMatcher: 1 文字でも名前とキーの両方で探す", () => {
-  assert.equal(shortcutQueryMatcher("k")(["全 Docker を開く"], []), true);
-  assert.equal(shortcutQueryMatcher("k")(["検索・移動"], ["⌘K"]), true);
-  assert.equal(shortcutQueryMatcher("k")(["新しいチャット"], ["⌘N"]), false);
+test("shortcutRowHits: 1 文字でも名前とキーの両方で探す", () => {
+  assert.equal(matches("k", "全 Docker を開く"), true);
+  assert.equal(matches("k", "検索・移動", ["⌘K"]), true);
+  assert.equal(matches("k", "新しいチャット", ["⌘N"]), false);
   // 大文字・小文字によらず、見つかった所をすべて（Kickoff の K と k）
-  assert.deepEqual(shortcutQueryHits("K")(["Kickoff を隠す"], ["⌘H"]), { names: [[[0, 1], [3, 4]]], keys: [false] });
-  assert.deepEqual(shortcutQueryHits("k")(["Kickoff を隠す"], ["⌘H"]), { names: [[[0, 1], [3, 4]]], keys: [false] });
+  assert.deepEqual(shortcutRowHits("K")(rowOf("Kickoff を隠す", ["⌘H"]))?.title, [[0, 1], [3, 4]]);
+  assert.deepEqual(shortcutRowHits("k")(rowOf("Kickoff を隠す", ["⌘H"]))?.title, [[0, 1], [3, 4]]);
 });
 
-test("shortcutQueryMatcher: キーは修飾キーの組とキーで比べる（修飾キーだけなら、それを含むキー）", () => {
-  const keys = (query: string, labels: string[]) => shortcutQueryMatcher(query)([], labels);
+test("shortcutRowMatcher: キーは修飾キーの組とキーで比べる（修飾キーだけなら、それを含むキー）", () => {
+  const keys = (query: string, labels: string[]) => matches(query, "-", labels);
   assert.equal(keys("cmd shift u", ["⇧⌘U"]), true);
   assert.equal(keys("⌘⇧U", ["⇧⌘U"]), true);
   // キーまで書いたら修飾キーの組はちょうど同じ（⇧⌘Enter で ⌘Enter は合わない）
@@ -65,8 +73,8 @@ test("shortcutQueryMatcher: キーは修飾キーの組とキーで比べる（�
 
 test("shortcutRowMatcher: 行の名前・効く場所・まとまりの名前と、1 つずつのキーで見る", () => {
   const row = makeShortcutRow({ group: "プロジェクト・サイドバー", title: "n 番目のプロジェクト", where: "どこでも", keys: ["⌃1〜⌃9"], each_keys: ["⌃1", "⌃2", "⌃3"] });
-  const matches = (query: string) => shortcutRowMatcher(query)(row);
-  assert.deepEqual(["番目", "どこでも", "サイドバー", "⌃2", "ctrl 3"].map(matches), [true, true, true, true, true]);
+  const matchesRow = (query: string) => shortcutRowMatcher(query)(row);
+  assert.deepEqual(["番目", "どこでも", "サイドバー", "⌃2", "ctrl 3"].map(matchesRow), [true, true, true, true, true]);
   // チップの表示（⌃1〜⌃9）では比べない
-  assert.deepEqual(["⌘2", "⌃1〜⌃9", "設定"].map(matches), [false, false, false]);
+  assert.deepEqual(["⌘2", "⌃1〜⌃9", "設定"].map(matchesRow), [false, false, false]);
 });

@@ -15,7 +15,7 @@ import {
   type KeyOverrides,
   type LocalKey,
 } from "@/foundation/ui/commands";
-import { shortcutQueryHits, type TextMarks } from "@shared/settings/shortcutQuery";
+import { shortcutRowHits, type TextMarks } from "@shared/settings/shortcutQuery";
 import type { ShortcutReportRow } from "@shared/settings/shortcuts";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { SHORTCUT_CATEGORIES, SHORTCUT_CATEGORY_LABELS, SHORTCUT_LAYOUT, type ShortcutCategory } from "./layout";
@@ -80,25 +80,27 @@ export interface FoundGroup {
 }
 
 /**
- * 絞り込む文に合う行だけのまとまりと、合った所（名前・効く場所・まとまりの名前にその文を含む行と、そのキーを持つ行。読み方は AI の list_shortcuts と同じ shortcutQueryHits。
- * 行のないまとまりは出さない。文がなければ全部の行を印なしで）
+ * 絞り込む文に合う行だけのまとまりと、合った所（名前・効く場所・まとまりの名前にその文を含む行と、そのキーを持つ行。読み方は AI の list_shortcuts と同じ shortcutRowHits。
+ * 行のないまとまりは出さない。文がなければ全部の行を印なしで（行は作り直さない）
  */
 export function filterShortcutGroups(groups: ShortcutGroup[], query: string, mac = IS_MAC): FoundGroup[] {
   if (query.trim() === "") return groups.map((group) => ({ ...group, labelMarks: [], rows: group.rows.map((row) => ({ row, found: null })) }));
-  const hits = shortcutQueryHits(query);
+  const hits = shortcutRowHits(query);
   return groups.flatMap((group) => {
-    let labelMarks: TextMarks = [];
-    const rows = group.rows.flatMap((row) => {
-      const hit = hits([row.entry.title, row.where, group.label], row.labels);
-      if (hit === null) return [];
-      const [title = [], where = [], label = []] = hit.names;
-      labelMarks = label;
+    const matched = group.rows.flatMap((row) => {
+      const hit = hits({ title: row.entry.title, where: row.where, group: group.label, each_keys: row.labels });
+      return hit ? [{ row, hit }] : [];
+    });
+    const first = matched.at(0);
+    if (!first) return [];
+    const rows = matched.map(({ row, hit }) => {
       // チップは 1〜9 をまとめたものもあるので、チップのキーのどれかが合えば印を付ける
       const hitLabels = new Set(row.labels.filter((_, i) => hit.keys.at(i)));
       const chips = new Set(row.chips.flatMap((chip, i) => (chip.keys.some((combo) => hitLabels.has(keyLabel(combo, mac))) ? [i] : [])));
-      return [{ row, found: { title, where, chips } }];
+      return { row, found: { title: hit.title, where: hit.where, chips } };
     });
-    return rows.length > 0 ? [{ category: group.category, label: group.label, labelMarks, rows }] : [];
+    // まとまりの名前の見つかった所は、どの行でも同じ
+    return [{ category: group.category, label: group.label, labelMarks: first.hit.group, rows }];
   });
 }
 

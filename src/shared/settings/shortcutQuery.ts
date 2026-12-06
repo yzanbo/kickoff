@@ -44,9 +44,11 @@ export function parseKeyText(text: string): { mods: ReadonlySet<Modifier>; key: 
 /** 文の中の見つかった所（[start, end) の並び。重ならず前から順） */
 export type TextMarks = readonly (readonly [number, number])[];
 
-/** 絞り込みの文に合った所（names・keyLabels と同じ並び。names は見つかった所、keyLabels は合ったか） */
-export interface ShortcutQueryHit {
-  names: TextMarks[];
+/** 一覧の行の絞り込みで合った所（名前・効く場所・まとまりの名前の見つかった所と、each_keys と同じ並びで合ったか） */
+export interface ShortcutRowHit {
+  title: TextMarks;
+  where: TextMarks;
+  group: TextMarks;
   keys: boolean[];
 }
 
@@ -58,39 +60,41 @@ function marksOf(text: string, needle: string): TextMarks {
   return marks.length > 0 && lower.length !== text.length ? [[0, text.length]] : marks;
 }
 
-/**
- * 絞り込みの文に合った所を返す関数（合わなければ null。文が空なら、どれも印なしで合う）。
- * names: 名前・効く場所・まとまりの名前など。どれかがその文を含めば合う（1 文字でも。「K」で「Docker」も出るので、見つかった所に印を付けて合った訳を見せる）。
- * keyLabels: キーの表示を 1 つずつ。修飾キーを書いたか、キーの名前だけ（「K」「Esc」「F2」）の文なら、そのキーを持てば合う
- */
-export function shortcutQueryHits(query: string): (names: readonly string[], keyLabels: readonly string[]) => ShortcutQueryHit | null {
-  const text = query.trim().toLowerCase();
-  if (text === "") return (names, keyLabels) => ({ names: names.map(() => []), keys: keyLabels.map(() => false) });
+/** has が wanted の修飾キーを全部持つか */
+const hasAllMods = (has: ReadonlySet<Modifier>, wanted: ReadonlySet<Modifier>): boolean => [...wanted].every((m) => has.has(m));
+
+/** キーの表示が絞り込みのキーの文に合うかを見る関数（キーの文として読めなければ、どれにも合わない） */
+function keyMatcher(text: string): (label: string) => boolean {
   const wanted = parseKeyText(text);
-  const keyMatch = (label: string): boolean => {
-    if (wanted === null) return false;
+  if (wanted === null) return () => false;
+  return (label) => {
     const has = parseKeyText(label);
     if (has === null) return false;
     // 修飾キーだけの文は、その修飾キーを含むキー。キーの名前だけの文（「K」「Esc」）は、修飾キーによらずそのキー。
     // 修飾キーとキーを書いた文は、修飾キーの組がちょうど同じキー（⇧⌘Enter で ⌘Enter は出さない）
-    if (wanted.key === "") return wanted.mods.size > 0 && [...wanted.mods].every((m) => has.mods.has(m));
+    if (wanted.key === "") return wanted.mods.size > 0 && hasAllMods(has.mods, wanted.mods);
     if (has.key !== wanted.key) return false;
-    return wanted.mods.size === 0 || (has.mods.size === wanted.mods.size && [...wanted.mods].every((m) => has.mods.has(m)));
-  };
-  return (names, keyLabels) => {
-    const hit = { names: names.map((name) => marksOf(name, text)), keys: keyLabels.map(keyMatch) };
-    return hit.names.some((marks) => marks.length > 0) || hit.keys.some(Boolean) ? hit : null;
+    return wanted.mods.size === 0 || (has.mods.size === wanted.mods.size && hasAllMods(has.mods, wanted.mods));
   };
 }
 
-/** 絞り込みの文に合うかを見る関数（読み方は shortcutQueryHits） */
-export function shortcutQueryMatcher(query: string): (names: readonly string[], keyLabels: readonly string[]) => boolean {
-  const hits = shortcutQueryHits(query);
-  return (names, keyLabels) => hits(names, keyLabels) !== null;
+/**
+ * 一覧の行が絞り込みの文に合った所を返す関数（合わなければ null。文が空なら、どれも印なしで合う）。探す欄と list_shortcuts が同じ項目で絞るように、ここだけで読む。
+ * 名前・効く場所・まとまりの名前: どれかがその文を含めば合う（1 文字でも。「K」で「Docker」も出るので、見つかった所に印を付けて合った訳を見せる）。
+ * each_keys: キーの表示を 1 つずつ。修飾キーを書いたか、キーの名前だけ（「K」「Esc」「F2」）の文なら、そのキーを持てば合う（チップの表示 ⌃1〜⌃9 では比べない）
+ */
+export function shortcutRowHits(query: string): (row: Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">) => ShortcutRowHit | null {
+  const text = query.trim().toLowerCase();
+  const keyMatch = keyMatcher(text);
+  return (row) => {
+    if (text === "") return { title: [], where: [], group: [], keys: row.each_keys.map(() => false) };
+    const hit = { title: marksOf(row.title, text), where: marksOf(row.where, text), group: marksOf(row.group, text), keys: row.each_keys.map(keyMatch) };
+    return hit.title.length > 0 || hit.where.length > 0 || hit.group.length > 0 || hit.keys.some(Boolean) ? hit : null;
+  };
 }
 
-/** 一覧の行が絞り込みの文に合うかを見る関数（名前・効く場所・まとまりの名前と、1 つずつのキーで見る。探す欄と list_shortcuts が同じ項目で絞るように） */
+/** 一覧の行が絞り込みの文に合うかを見る関数（読み方は shortcutRowHits） */
 export function shortcutRowMatcher(query: string): (row: Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">) => boolean {
-  const match = shortcutQueryMatcher(query);
-  return (row) => match([row.title, row.where, row.group], row.each_keys);
+  const hits = shortcutRowHits(query);
+  return (row) => hits(row) !== null;
 }

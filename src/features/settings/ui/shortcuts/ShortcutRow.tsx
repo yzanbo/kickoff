@@ -47,7 +47,7 @@ export function ShortcutRow({
         <WhereBadge where={row.where} marks={found?.where} />
       </span>
       {row.changeable ? (
-        <EditableKeys row={row} foundChips={found?.chips ?? null} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
+        <EditableKeys row={row} foundChips={found?.chips} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
       ) : (
         <span className="shortcut-row-keys">
           <KeyTags chips={chips} found={found?.chips} />
@@ -75,8 +75,8 @@ function EditableKeys({
   onNotice,
 }: {
   row: Extract<Row, { changeable: true }>;
-  /** 絞り込みでキーが合ったチップの番号（探していなければ null） */
-  foundChips: ReadonlySet<number> | null;
+  /** 絞り込みでキーが合ったチップの番号（探していなければ undefined） */
+  foundChips: ReadonlySet<number> | undefined;
   overrides: KeyOverrides;
   messageSlot: HTMLElement | null;
   onNotice: (lines: readonly string[]) => void;
