@@ -4,6 +4,7 @@ import type { ChatGroup } from "@shared/groups/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
+import { useDragEnd } from "@/foundation/ui/kit/drag/dragKind";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { confirmArchiveChats, knownChat, chatsApi } from "@/features/chat/ui";
@@ -68,6 +69,11 @@ export function useGroupDrop({
   const [over, setOver] = useState<number | "none">();
   /** 重ねているチャットを、いまは落とせない理由（なければ null） */
   const [blocked, setBlocked] = useState<string | null>(null);
+  // 中の行（並べ替え・子にする行）が stopPropagation すると、このグループは dragleave も drop も受けないので、ドラッグが終わったら必ず消す
+  useDragEnd(() => {
+    setOver(undefined);
+    setBlocked(null);
+  }, over !== undefined);
   const handles = (kind: DropKind) => kind === "chat" || on[kind] !== undefined;
   /** ドラッグ中・落とした物の種類（チャットでも下書きでもなければ null。ほかのプロジェクトの下書きも null） */
   const hit = (e: DragEvent, chatId: number | undefined, draft: DraggedDraft | undefined): { kind: DropKind; chat?: Chat } | null => {

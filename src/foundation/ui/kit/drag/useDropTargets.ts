@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from "react";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
-import type { DragKind } from "./dragKind";
+import { useDragEnd, type DragKind } from "./dragKind";
 
 /** 落とし先の決まり（useDropTarget / useDropTargets。key は落とし先を見分けるもの） */
 export interface DropRules<V, K> {
@@ -19,6 +19,8 @@ export interface DropRules<V, K> {
  */
 export function useDropTargets<V, K>(kind: DragKind<V>, onDrop: (value: V, key: K) => void, { accepts, passThrough, blockedBy }: DropRules<V, K> = {}) {
   const [over, setOver] = useState<{ key: K; blocked: string | null }>();
+  // 中の落とし先が stopPropagation した・重ねたままやめたときも、ドラッグが終われば枠を消す
+  useDragEnd(() => setOver(undefined), over !== undefined);
   const ok = (value: V, key: K) => accepts === undefined || accepts(value, key);
   return {
     over: over?.key,
