@@ -1,7 +1,7 @@
 // キーの書き方（KeyCombo）を、ほかの書き方に直す: アプリのメニューの項目のキー（Electron の書き方）・押したキーの知らせ（メニューから戻ってきたキーを渡し直す）・
 // 読み上げの aria-keyshortcuts
 import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
-import { charOfCode, codeOfChar, FUNCTION_KEY, MAC_ORDER, NAMED_KEYS, ordered, parseCombo, type KeyCombo, type Modifier } from "./keyCombo";
+import { charOfCode, codeOfChar, FUNCTION_KEY, MAC_ORDER, NAMED_KEYS, ordered, parseCombo, sameCombo, type KeyCombo, type Modifier } from "./keyCombo";
 
 /** Electron のメニューのキーの修飾キーの名前（Mac） */
 const ACCELERATOR_MODS: Record<Modifier, string> = { ctrl: "Control", alt: "Alt", shift: "Shift", mod: "Command" };
@@ -113,6 +113,16 @@ export function ariaKeyOf(combo: KeyCombo, mac = IS_MAC): string | null {
   // Mac 以外は mod も ctrl も Control（2 つ書いても 1 つ）
   const names = ordered(all, MAC_ORDER).map((m) => (mac || m !== "mod" ? ARIA_MODS[m] : ARIA_MODS.ctrl));
   return [...new Set(names), name].join("+");
+}
+
+/**
+ * 2 つの書き方が同じ押し方か。押したキーの書き方（comboOf）と宣言の書き方が違っても同じキー（"ctrl+3" と "ctrl+code:Digit3"・
+ * "alt+mod+t" と "alt+mod+code:KeyT"・"mod+#" と "shift+mod+code:Digit3"）。押すキー（US 配列）で比べ、押すキーで書けない書き方は書き方で比べる
+ */
+export function samePress(a: KeyCombo, b: KeyCombo, mac = IS_MAC): boolean {
+  if (sameCombo(a, b)) return true;
+  const press = ariaKeyOf(a, mac);
+  return press !== null && press === ariaKeyOf(b, mac);
 }
 
 /** 項目のキー全部の aria-keyshortcuts（空白でつなぐ。書けるキーがなければ null） */

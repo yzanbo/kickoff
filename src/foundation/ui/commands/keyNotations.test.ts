@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { matchKey } from "./keyCombo";
-import { ariaKeyOf, ariaKeysOf, keyInputOf, menuAcceleratorOf } from "./keyNotations";
+import { ariaKeyOf, ariaKeysOf, keyInputOf, menuAcceleratorOf, samePress } from "./keyNotations";
 
 test("menuAcceleratorOf: アプリのメニューのキーの書き方（修飾キーは ⌃⌥⇧⌘ の順）", () => {
   assert.equal(menuAcceleratorOf("mod+w"), "Command+W");
@@ -79,4 +79,19 @@ test("ariaKeysOf: 項目のキー全部を空白でつなぎ、書けるキー�
   assert.equal(ariaKeysOf(["mod++", "mod+=", "mod+;"], true), "Meta+Plus Meta+= Meta+;");
   assert.equal(ariaKeysOf(["mod+click"], true), null);
   assert.equal(ariaKeysOf([], true), null);
+});
+
+test("samePress: 書き方だけが違う同じ押し方は同じキー（押したキーの書き方と宣言の書き方）。押し方が違えば別のキー", () => {
+  assert.equal(samePress("ctrl+3", "ctrl+code:Digit3", true), true);
+  assert.equal(samePress("alt+mod+t", "mod+alt+code:KeyT", true), true);
+  assert.equal(samePress("ctrl+`", "ctrl+code:Backquote", true), true);
+  // ⇧ で出る記号は、⇧ と元のキー（US 配列）
+  assert.equal(samePress("mod+>", "shift+mod+code:Period", true), true);
+  assert.equal(samePress("mod+#", "shift+mod+code:Digit3", true), true);
+  assert.equal(samePress("mod+.", "shift+mod+code:Period", true), false);
+  assert.equal(samePress("mod+=", "mod++", true), false);
+  assert.equal(samePress("mod+k", "ctrl+k", true), false);
+  // 押すキーで書けない書き方は、書き方で比べる
+  assert.equal(samePress("mod+click", "shift+click", true), false);
+  assert.equal(samePress("mod+click", "mod+click", true), true);
 });

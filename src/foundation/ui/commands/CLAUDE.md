@@ -4,8 +4,8 @@
 
 ## 地図
 - `commands.ts`: 一覧 `commands`・宣言 `localKey`・`fixedKey`・`keyItems`・場所 `placesOf`・`whereOf`・既定 `defaultKeysOf`・いまのキー `currentKeysOf`・チップ `keyChipsOf`・判定 `matchKeyOf`・`matchDigitOf`・殻 `runCommandKey`・変える `setKeysOf`・`setEntryKeys`・`resetAllKeys`
-- `keyRules.ts`: 付ける前の守り `judgeKeys`・行の知らせ `shadowNotesOf`・外せるか `canLeaveKeys`・`isShellSpareKey`
-- `keyCombo.ts`: 読む `splitCombo`・`isKeyCombo`・判定 `matchKey`・表示 `keyLabel`・`modifiersLabel`・押したキーから `comboOf`・比べる `normalizeCombo`・`sameCombo`・1〜9 の `digitKeys`・`digitModifiersOf`
+- `keyRules.ts`: 付ける前の守り `judgeKeys`（押し方で見る）・行の知らせ `shadowNotesOf`・外せるか `canLeaveKeys`・`isShellSpareKey`
+- `keyCombo.ts`: 読む `splitCombo`・`isKeyCombo`・判定 `matchKey`・表示 `keyLabel`・`modifiersLabel`・押したキーから `comboOf`・比べる `sameCombo`・1〜9 の `digitKeys`・`digitModifiersOf`
 - `keyNotations.ts`: ほかの書き方へ（メニュー `menuAcceleratorOf`・押したキー `keyInputOf`・読み上げ `ariaKeysOf`）
 - `KeyHint.tsx`: 表示 `useCommandShortcut`・`useCommandKeys`・`useCommandKeyList`・`KeyHint`・`withKey`・ボタン `useCommandKeyProps`・変えたキー `useKeyOverrides`
 - `storage.ts`: 変えたキー（id → キーの全部）

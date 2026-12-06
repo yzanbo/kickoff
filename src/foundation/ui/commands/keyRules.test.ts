@@ -105,6 +105,21 @@ test("judgeKeys: 1〜9 の項目は修飾キーの組の 9 つをまとめて外
   assert.deepEqual(notesOf(judge(terminal, ["ctrl+alt+code:KeyT"])), ["⌃⌥T はキーの位置で覚えます（キー配列を変えると、同じ位置にある別のキーで動きます）"]);
 });
 
+test("judgeKeys: 押したキーの書き方（⌃3 は \"ctrl+3\"・⌃` は \"ctrl+`\"）が宣言の書き方と違っても、同じ押し方ならぶつかり・決まりを見る", () => {
+  const clashOf = (verdict: KeyVerdict) => (verdict.kind === "clash" ? verdict.clashes.map((c) => c.entry.id) : verdict.kind);
+  assert.deepEqual(clashOf(judge(sidebar, ["ctrl+3"])), ["sidebar.projectN"]);
+  assert.deepEqual(clashOf(judge(sidebar, ["ctrl+`"])), ["terminal.toggle"]);
+  // ⌃3 はターミナルの中でも Kickoff が先に受けるので、ターミナルの知らせは出さない
+  assert.deepEqual(notesOf(judge(sidebar, ["ctrl+3"])), ["⌃3 は、Mac の設定で「デスクトップ 3 へ切り替え」をオンにしていると届きません"]);
+  // ⇧ で出る記号（読み込んだファイルの書き方）は、⇧ と元のキーと同じ
+  assert.match(String(reasonOf(judge(sidebar, ["mod+#"]))), /Mac の「画面を撮る」で使うので、付けられません$/);
+  assert.deepEqual(clashOf(judge(palette, ["mod+>"], { "sidebar.toggle": ["shift+mod+code:Period"] })), ["sidebar.toggle"]);
+  assert.deepEqual(clashOf(judge(palette, ["alt+mod+t"], { "sidebar.toggle": ["alt+mod+code:KeyT"] })), ["sidebar.toggle"]);
+  assert.match(String(reasonOf(judge(send, ["ctrl+code:KeyA"]))), /入力欄の文字の編集/);
+  // 押し方が違えばぶつからない
+  assert.equal(judge(palette, ["mod+."], { "sidebar.toggle": ["shift+mod+code:Period"] }).kind, "ok");
+});
+
 test("judgeKeys: シェルがほとんど使わない ⌃ のキー（⌃Tab・⌃⇧Tab・⌃1〜⌃9）は、ターミナルの中でも効くので知らせない", () => {
   assert.deepEqual(notesOf(judge(palette, ["ctrl+Tab"])), []);
   assert.deepEqual(notesOf(judge(palette, ["ctrl+shift+Tab"])), []);
