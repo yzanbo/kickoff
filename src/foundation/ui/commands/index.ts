@@ -27,7 +27,8 @@ export {
 export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";
 export { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf } from "./keyRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";
-export { comboOf, digitKeys, keyInputOf, keyLabel, matchKey, menuAcceleratorOf, modifiersLabel, normalizeCombo, sameCombo, splitCombo } from "./keyCombo";
+export { comboOf, digitKeys, keyLabel, matchKey, modifiersLabel, normalizeCombo, sameCombo, splitCombo } from "./keyCombo";
+export { keyInputOf, menuAcceleratorOf } from "./keyNotations";
 export type { HeldModifiers, KeyCombo } from "./keyCombo";
 export { KeyHint, useCommandKeyList, useCommandKeys, useKeyOverrides, withKey } from "./KeyHint";
 export { keyCaptureProps, useCommandShortcuts } from "./useCommandShortcuts";
