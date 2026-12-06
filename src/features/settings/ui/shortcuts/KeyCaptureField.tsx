@@ -2,6 +2,7 @@
 // 断るキーは理由を出して次のキーを待ち、同じ場所のほかの操作が使うキーは「付け替える」を押すまで待つ（Enter・Esc は何も変えずに閉じる）。
 // 「付け替える」は入力のすぐ右（Tab で次に移る所）、理由は行の下（行の幅いっぱい）に出す（キーの並びの幅に押し込むと、行が崩れるため）。
 // Enter・Esc・Tab・⇧Tab を単独で押したときはふつうの欄と同じ動きで、その 4 つを付けるときは「特別なキー」のメニューから選ぶ。
+// 付け替えるかを待つ間は、付け替え元の「まとまり › 名前」・効く場所・いまのキー・付け替えたあとを出し、「その行を見る」で付け替え元の行へ送る（ReassignSource）。
 // 2 回押すキーを付けられる操作では、⌘・⌥・⌃ と一緒のキーのあと 1 秒だけ続きを待つ（行の下に案内と減っていく線。useKeyCapture）。
 // この欄で押したキーは、どこでも効くキー（⌘K など）・ダイアログの Esc・アプリのメニューのキーとしては走らせない（keyCaptureProps と useKeyCapture）
 import { ChevronDown, X } from "lucide-react";
@@ -15,6 +16,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { cancelsCapture, SPECIAL_KEYS } from "./keyCaptureModel";
 import { KeyWaitHint } from "./KeyWaitHint";
+import { ReassignSource } from "./ReassignSource";
 import { useKeyCapture } from "./useKeyCapture";
 
 /** 覚えなかったときの知らせ */
@@ -35,6 +37,7 @@ export function KeyCaptureField({
   messageSlot,
   onClose,
   onLeave,
+  onShowRow,
 }: {
   entry: Command | LocalKey;
   /** 付ける前の守り（断る・付け替えるか聞く・付けてよい） */
@@ -51,6 +54,8 @@ export function KeyCaptureField({
   onClose: () => void;
   /** ピントが欄の外へ出た（Tab・ほかを押した。ピントはそのまま） */
   onLeave: () => void;
+  /** 付け替え元の行へ送って光らせる（欄は開いたまま） */
+  onShowRow: (id: string) => void;
 }) {
   const [message, setMessage] = useState<Message | null>(null);
   const pending = message?.kind === "pending" ? message : null;
@@ -143,9 +148,7 @@ export function KeyCaptureField({
       {messageSlot &&
         createPortal(
           <span id={messageId} role="status" className={cx("shortcut-capture-note", lines.length === 0 && "empty")}>
-            {lines.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
+            {pending ? pending.clashes.map((clash) => <ReassignSource key={clash.entry.id} clash={clash} onShowRow={onShowRow} />) : lines.map((line) => <span key={line}>{line}</span>)}
           </span>,
           messageSlot,
         )}

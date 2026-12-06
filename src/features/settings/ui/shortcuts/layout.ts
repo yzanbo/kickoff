@@ -148,3 +148,9 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "image.zoomByWheel",
   ],
 };
+
+/** その項目の入るまとまりの名前（どこにもなければ null） */
+export function categoryLabelOf(id: string): string | null {
+  const category = SHORTCUT_CATEGORIES.find((c) => SHORTCUT_LAYOUT[c].includes(id));
+  return category === undefined ? null : SHORTCUT_CATEGORY_LABELS[category];
+}
