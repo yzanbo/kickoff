@@ -1,0 +1,31 @@
+/* ==== ショートカットの一覧の下の、エディタの専用のキーのまとまり（EditorKeyGroups。行の見た目は ShortcutSettings.css の .shortcut-row） ==== */
+@layer feature {
+  /* 見出しは押すと開閉する（ほかのまとまりの見出しと同じ大きさ。説明は薄く添える） */
+
+  .shortcut-editor-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    cursor: pointer;
+  }
+
+  .shortcut-editor-toggle:disabled {
+    cursor: default;
+  }
+
+  .shortcut-editor-toggle .muted {
+    margin-left: 6px;
+    font-weight: normal;
+  }
+
+  .shortcut-terminal-note {
+    margin: 0;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+  }
+}

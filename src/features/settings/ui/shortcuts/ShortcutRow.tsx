@@ -27,6 +27,8 @@ import { IS_MAC } from "@/foundation/ui/lib/keys";
 import type { TextMarks } from "@shared/settings/shortcutQuery";
 import { KeyCaptureField } from "./KeyCaptureField";
 import { reassignChanges, reassignNotices, withChip, withoutChip } from "./keyCaptureModel";
+import { editorKeyNotesOf, type LoadedEditorKeys } from "./editorKeysModel";
+import { runsInEditor } from "./EditorKeyGroups";
 import { sourceNoticesOf } from "./reassignModel";
 import type { RowFound, ShortcutRow as Row } from "./shortcutsModel";
 import { KeyTags, KeyText, WhereBadge } from "./ShortcutTags";
@@ -44,6 +46,7 @@ export function ShortcutRow({
   notice,
   onNotice,
   onShowRow,
+  editorKeys,
 }: {
   row: Row;
   /** 絞り込みで合った所（探していなければ null） */
@@ -54,6 +57,8 @@ export function ShortcutRow({
   onNotice: (notices: Readonly<Record<string, readonly string[]>>) => void;
   /** 付け替え元の行へ送って光らせる */
   onShowRow: (id: string) => void;
+  /** 読み込んだエディタの専用のキー（付けるキーと同じなら知らせる。読み込む前は null） */
+  editorKeys: readonly LoadedEditorKeys[] | null;
 }) {
   const { entry, chips } = row;
   // キーを覚える欄の理由と「付け替える」を出す所（行の下。中身がなければ場所を取らない）
@@ -67,7 +72,7 @@ export function ShortcutRow({
         <WhereBadge where={row.where} marks={found?.where} />
       </span>
       {row.changeable ? (
-        <EditableKeys row={row} foundChips={found?.chips} overrides={overrides} messageSlot={slot} onNotice={onNotice} onShowRow={onShowRow} />
+        <EditableKeys row={row} foundChips={found?.chips} overrides={overrides} messageSlot={slot} onNotice={onNotice} onShowRow={onShowRow} editorKeys={editorKeys} />
       ) : (
         <span className="shortcut-row-keys">
           <KeyTags chips={chips} found={found?.chips} />
@@ -94,6 +99,7 @@ function EditableKeys({
   messageSlot,
   onNotice,
   onShowRow,
+  editorKeys,
 }: {
   row: Extract<Row, { changeable: true }>;
   /** 絞り込みでキーが合ったチップの番号 → 合った部分（探していなければ undefined） */
@@ -102,6 +108,7 @@ function EditableKeys({
   messageSlot: HTMLElement | null;
   onNotice: (notices: Readonly<Record<string, readonly string[]>>) => void;
   onShowRow: (id: string) => void;
+  editorKeys: readonly LoadedEditorKeys[] | null;
 }) {
   const { entry, chips } = row;
   // この行の知らせと、付け替えたら付け替え元の行の知らせ（keys は付けたキー）
@@ -126,7 +133,9 @@ function EditableKeys({
   // 付けたあとのキーの中で 1 つ目と 1 回押しが同じなら断る（judgeKeys は新しいキーだけを見るので、残るチップと合わせてここで見る）
   const judge = (index: number | null) => (keys: readonly KeyCombo[]): KeyVerdict => {
     const ownClash = ownPrefixClashOf(withChip(chips, index, keys), IS_MAC);
-    return ownClash ? { kind: "refuse", reason: ownClash } : judgeKeys(entry, keys, commands.items(), overrides);
+    if (ownClash) return { kind: "refuse", reason: ownClash };
+    const verdict = judgeKeys(entry, keys, commands.items(), overrides);
+    return verdict.kind === "refuse" ? verdict : { ...verdict, notes: [...verdict.notes, ...editorKeyNotesOf(entry, keys, editorKeys ?? [], commands.items(), overrides, runsInEditor)] };
   };
   // 覚えたキーに変えて（ぶつかったほかの操作からは外して）、そのキーのチップにピントを置く（同じキーが先のチップにあれば、そのチップ）。
   // 外す相手のキーは、付け替えるかを待つ間・聞いて待つ間に変わっても合うよう、いま保存している値から読む（reassignChanges の overrides を省く）

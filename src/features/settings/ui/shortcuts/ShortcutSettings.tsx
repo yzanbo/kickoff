@@ -1,5 +1,5 @@
 // 設定の「ショートカット」の節: キーの登録の一覧を 13 のまとまりで並べ、名前・キーで絞り込み、行ごとにキーを変える・足す・外す・既定に戻す（変えたあとの知らせは行の下）。
-// 変えたキーの書き出し・読み込み（ほかの Mac・もう一方の Kickoff へ写す）は useShortcutFile
+// 変えたキーの書き出し・読み込み（ほかの Mac・もう一方の Kickoff へ写す）は useShortcutFile。いちばん下に、エディタの専用のキーを畳んで載せる（EditorKeyGroups）
 import "./ShortcutSettings.css";
 import { useEffect, useRef, useState } from "react";
 import { commands, resetAllKeys, useKeyOverrides } from "@/foundation/ui/commands";
@@ -7,6 +7,8 @@ import { confirm } from "@/foundation/ui/kit/ask";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
+import { EditorKeyGroups, useEditorKeyLists } from "./EditorKeyGroups";
+import { editorKeyRowsOf } from "./editorKeysModel";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
 import { allShortcutGroups, filterShortcutGroups } from "./shortcutsModel";
@@ -35,7 +37,9 @@ export function ShortcutSettings() {
   // 送って光らせる行（n は押した回数。同じ行を続けて送っても光らせ直す）
   const [flash, setFlash] = useState<{ id: string; n: number } | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  const all = allShortcutGroups(commands.items(), overrides);
+  const entries = commands.items();
+  const all = allShortcutGroups(entries, overrides);
+  const editorKeys = useEditorKeyLists();
   const groups = filterShortcutGroups(all, query, target);
   // 既定から変えている操作の数（どの項目も、どれか 1 つのまとまりにちょうど 1 回並ぶ）
   const changed = all.reduce((count, group) => count + group.rows.filter((row) => row.changed).length, 0);
@@ -101,7 +105,7 @@ export function ShortcutSettings() {
       <p className="shortcut-announce" role="status">
         {Object.values(notices).flat().join("。") || result}
       </p>
-      {groups.length === 0 && <p className="empty-note">「{query}」に合うショートカットはありません。{EMPTY_HINTS[target]}</p>}
+      {groups.length === 0 && !(editorKeys ?? []).some((item) => editorKeyRowsOf(item, entries, overrides, query, target).length > 0) && <p className="empty-note">「{query}」に合うショートカットはありません。{EMPTY_HINTS[target]}</p>}
       {groups.map((group) => (
         <section key={group.category} className="shortcut-group" aria-label={group.label}>
           <h3 className="shortcut-group-title">
@@ -117,11 +121,13 @@ export function ShortcutSettings() {
                 notice={notices[row.entry.id] ?? null}
                 onNotice={showNotices}
                 onShowRow={showRow}
+                editorKeys={editorKeys}
               />
             ))}
           </ul>
         </section>
       ))}
+      <EditorKeyGroups loaded={editorKeys} entries={entries} overrides={overrides} query={query} target={target} />
     </section>
   );
 }

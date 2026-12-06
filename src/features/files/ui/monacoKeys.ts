@@ -1,7 +1,7 @@
 // キーの登録の一覧の項目のキー（KeyCombo）を、Monaco のキー（KeyMod と KeyCode を足した数）に直す。
 // ファイルのエディタ（Monaco）は自分のキー（⌘F の Monaco の検索の欄など）に当たると止める（preventDefault と stopPropagation）ので、
 // Kickoff が足すキー（保存・折り返し・検索）は部品の keydown でなく Monaco に登録し、Monaco のキーより先に効かせる。登録するキーは、その項目のいまのキーから作る
-import { codeOfKey, currentKeysOf, isSequence, splitCombo, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { codeOfKey, currentKeysOf, isSequence, keySequence, splitCombo, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import type { KeyCode } from "./monacoEditor";
 
 /** Monaco のキーの名前（KeyCode の名前） */
@@ -58,4 +58,40 @@ export function monacoKeybindings(entry: KeyEntry, table: MonacoKeyTable, overri
   return currentKeysOf(entry, overrides)
     .map((combo) => monacoKeybinding(combo, table))
     .filter((binding) => binding !== null);
+}
+
+/** Monaco のキーの 1 回分（修飾キーと、KeyCodeUtils.toString で読んだキーの名前） */
+export interface MonacoChord {
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  name: string;
+}
+
+/** Monaco のキーの名前（KeyCodeUtils.toString）→ キーの書き方のキー（英字は小文字・矢印・Space・名前のキー・F キー・記号。テンキーなど直せないものは null） */
+function keyOfMonacoName(name: string): string | null {
+  if (/^[A-Z]$/.test(name)) return name.toLowerCase();
+  if (/^[0-9]$/.test(name) || /^F([1-9]|1\d|2[0-4])$/.test(name)) return name;
+  const arrow = Object.entries(RENAMED).find(([, monaco]) => monaco === name)?.at(0);
+  if (arrow) return arrow;
+  if (name === "Space") return " ";
+  if (["Enter", "Escape", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown"].includes(name)) return name;
+  return [...name].length === 1 && !/[\p{L}\p{N}\s]/u.test(name) ? name : null;
+}
+
+/**
+ * Monaco の既定のキー（1 回か 2 回続ける）を、キーの書き方にする（Mac の決まり: ⌘ は mod・Control は ctrl。直せないキーがあれば null）。
+ * エディタの専用のキーを一覧に載せる（monacoKeyList.ts）・付けるキーと比べるため
+ */
+export function comboOfMonacoChords(chords: readonly MonacoChord[]): KeyCombo | null {
+  const steps = chords.map((chord) => {
+    const key = keyOfMonacoName(chord.name);
+    if (key === null) return null;
+    const mods = [chord.ctrlKey && "ctrl", chord.altKey && "alt", chord.shiftKey && "shift", chord.metaKey && "mod"].filter((m) => m !== false);
+    return [...mods, key].join("+");
+  });
+  const [first, second] = steps;
+  if (first == null || steps.length > 2 || steps.some((step) => step === null)) return null;
+  return second == null ? first : keySequence(first, second);
 }
