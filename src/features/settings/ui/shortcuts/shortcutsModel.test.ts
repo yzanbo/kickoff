@@ -57,7 +57,8 @@ test("filterShortcutGroups の絞り込み: 名前・効く場所・まとまり
   assert.deepEqual(ids("cmd t"), ["chat.new"]);
   // 修飾キーの順によらない。⇧⌘Enter を探しても ⌘Enter は出さない
   assert.deepEqual(ids("⌘⇧Enter"), ["composer.sendLater"]);
-  assert.deepEqual(ids("enter"), ["composer.send"]);
+  // キーの名前だけなら、修飾キーによらずそのキーを持つ行
+  assert.deepEqual(ids("enter"), ["composer.send", "composer.sendLater", "composer.newline"]);
   // 修飾キーだけなら、その修飾キーを含むキーの行
   assert.deepEqual(ids("⌃"), ["sidebar.projectN"]);
   assert.deepEqual(ids("⌃3"), ["sidebar.projectN"]);

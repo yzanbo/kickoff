@@ -33,6 +33,11 @@ test("shortcutQueryMatcher: キーは修飾キーの組とキーで比べる（�
   assert.equal(keys("⇧⌘Enter", ["⌘Enter"]), false);
   assert.equal(keys("⌘Enter", ["⇧⌘Enter"]), false);
   assert.equal(keys("return", ["Enter"]), true);
+  // キーの名前だけの文は、修飾キーによらずそのキーに合う（K で ⌘K・⇧⌘K も出す）
+  assert.equal(keys("K", ["⌘K"]), true);
+  assert.equal(keys("k", ["⇧⌘K"]), true);
+  assert.equal(keys("esc", ["⌘Esc"]), true);
+  assert.equal(keys("K", ["⌘L"]), false);
   // 修飾キーだけの文は、それを含むキーに合う
   assert.equal(keys("⌥", ["⌥⌘↑"]), true);
   assert.equal(keys("⌥", ["⌘↑"]), false);

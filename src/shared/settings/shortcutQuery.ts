@@ -53,9 +53,11 @@ export function shortcutQueryMatcher(query: string): (names: readonly string[], 
     if (wanted === null) return false;
     const has = parseKeyText(label);
     if (has === null) return false;
-    // 修飾キーだけの文は、その修飾キーを含むキー。キーまで書いた文は、修飾キーの組がちょうど同じキー（⇧⌘Enter で ⌘Enter は出さない）
-    const sameMods = [...wanted.mods].every((m) => has.mods.has(m)) && (wanted.key === "" || has.mods.size === wanted.mods.size);
-    return sameMods && (wanted.key === "" ? wanted.mods.size > 0 : has.key === wanted.key);
+    // 修飾キーだけの文は、その修飾キーを含むキー。キーの名前だけの文（「K」「Esc」）は、修飾キーによらずそのキー。
+    // 修飾キーとキーを書いた文は、修飾キーの組がちょうど同じキー（⇧⌘Enter で ⌘Enter は出さない）
+    if (wanted.key === "") return wanted.mods.size > 0 && [...wanted.mods].every((m) => has.mods.has(m));
+    if (has.key !== wanted.key) return false;
+    return wanted.mods.size === 0 || (has.mods.size === wanted.mods.size && [...wanted.mods].every((m) => has.mods.has(m)));
   };
   return (names, keyLabels) => names.some((name) => name.toLowerCase().includes(text)) || keyLabels.some(keyMatch);
 }
