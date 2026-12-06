@@ -2,7 +2,6 @@ import { Mail, MailOpen } from "lucide-react";
 import { READ_TOGGLE_BUSY_NOTE, READ_TOGGLE_LABELS, readToggleOf } from "@shared/chat/readTiming";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
-import { useCommandKeys } from "@/foundation/ui/commands";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { useChatStates } from "@/features/chat/ui/state/chatStates";
 import { reportReadFailure, setChatRead } from "@/features/chat/ui/state/readToggle";
@@ -16,13 +15,11 @@ import { useChatOf } from "@/features/chat/ui/store/useChatStore";
 export function ReadToggleItem({ chat, onError }: { chat: Chat; /** 失敗を出す（省けばダイアログ） */ onError?: (message: string) => void }) {
   const toggle = readToggleOf(useChatStates().stateOf(chat));
   const fail = onError ? (e: unknown) => onError(errorMessage(e)) : reportReadFailure;
-  const keys = useCommandKeys(chatKeys.readToggle);
   // 押せないとき（作業中・回答待ち）も、印の有無に合わせた名前とアイコンを出す（作業中に返答が届いて印が付いていれば「既読にする」）
   const shown = toggle ?? (chat.unread ? "seen" : "unseen");
   return (
-    <MenuItem disabled={!toggle} title={toggle ? undefined : READ_TOGGLE_BUSY_NOTE} onSelect={() => toggle && void setChatRead(chat, toggle).catch(fail)}>
+    <MenuItem disabled={!toggle} title={toggle ? undefined : READ_TOGGLE_BUSY_NOTE} command={chatKeys.readToggle} onSelect={() => toggle && void setChatRead(chat, toggle).catch(fail)}>
       {shown === "seen" ? <MailOpen size={14} /> : <Mail size={14} />} {READ_TOGGLE_LABELS[shown]}
-      {keys && <kbd className="menu-key">{keys}</kbd>}
     </MenuItem>
   );
 }

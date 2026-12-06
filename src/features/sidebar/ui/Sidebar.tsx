@@ -1,7 +1,7 @@
 import "./Sidebar.css";
 import "./SidebarBody.css";
 import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { KeyHint, matchKeyOf, useCommandHandler, useCommandKeys } from "@/foundation/ui/commands";
+import { KeyHint, matchKeyOf, useCommandHandler, useCommandShortcut } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
@@ -110,6 +110,8 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     sidebar !== undefined,
   );
   const hidden = sidebar ? !sidebar.open : undefined;
+  // 検索の行のキーは行の中のバッジで見せているので、読み上げにだけ添える
+  const searchKeys = useCommandShortcut("palette.open")?.aria ?? undefined;
   return (
     <aside ref={sidebar?.paneRef} className={cx("sidebar", !sidebar && "sidebar-window")} aria-hidden={hidden} inert={hidden}>
       {sidebar && <div className="sidebar-resizer" aria-label="サイドバーの幅を変える" {...sidebar.resizeHandle} />}
@@ -124,7 +126,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       <NavRows>
         <NewChatButton projectId={newChatProject} onClick={onNewChat} />
         <AllViewRows />
-        <button className="nav-row" onClick={onSearch}>
+        <button className="nav-row" aria-keyshortcuts={searchKeys} onClick={onSearch}>
           <Search size={15} /> 検索 <KeyHint command="palette.open" />
         </button>
       </NavRows>
@@ -144,7 +146,6 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
  * 閉じているときも左上に同じ形で置く（タイトルはその右から。layout.css の --app-titlebar-left-end）
  */
 function SidebarButton({ sidebar, className }: { sidebar: SidebarController; className: string }) {
-  const keys = useCommandKeys("sidebar.toggle");
   const [action, setAction] = useSetting(storage.settings.buttonAction);
   const openWindow = () => {
     void openPopout({ kind: "sidebar" }, "サイドバー");
@@ -154,7 +155,7 @@ function SidebarButton({ sidebar, className }: { sidebar: SidebarController; cla
     <PaneButton
       name="サイドバー"
       open={sidebar.open}
-      keys={keys}
+      command="sidebar.toggle"
       action={action}
       onActionChange={setAction}
       onToggle={sidebar.toggle}

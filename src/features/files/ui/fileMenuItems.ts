@@ -1,4 +1,6 @@
 import { ExternalLink, FilePlus, FolderPlus, FolderSearch, Minus, Pencil, Plus, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import type { CommandTarget } from "@/foundation/ui/commands";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { baseName } from "@/foundation/ui/lib/format";
 import { parentPath } from "@/foundation/ui/kit/list/treeModel";
 import type { PickedEntry } from "./FileTree";
@@ -12,6 +14,8 @@ export interface FileMenuAction {
   label: string;
   icon: LucideIcon;
   title?: string;
+  // 項目の右端に出すキー（キーの登録の一覧の項目。メニューの MenuItem の command）
+  command?: CommandTarget;
   danger?: boolean;
   only?: "explorer" | "changes";
   run: () => void;
@@ -33,8 +37,6 @@ export interface FileMenuContext {
   /** 変更の一覧から、プロジェクトのファイルの画面に移って実際のファイルを開く */
   openInToolPanelFiles: (path: string) => void;
   onFindInFolder?: (folder: string) => void;
-  /** 行にピントがあるときに名前を変えるキーの表示（一覧の物の名前を変えるキー。「名前を変更」の説明に添える。なければ null = 説明を出さない） */
-  renameKey: string | null;
 }
 
 /** メニューの見出し（読み上げの名前） */
@@ -81,7 +83,8 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
     group(
       value
         ? [
-            { label: "名前を変更", icon: Pencil, title: ctx.renameKey ? `${ctx.renameKey} でも変えられます` : undefined, run: () => ctx.startRename(value.path) },
+            // 右端のキーは、行にピントがあるときの名前を変えるキー（一覧の物と同じ）
+            { label: "名前を変更", icon: Pencil, command: itemKeys.rename, run: () => ctx.startRename(value.path) },
             { label: "ゴミ箱に入れる…", icon: Trash2, danger: true, only: "explorer", run: () => ctx.trash([{ path: value.path, dir: value.dir }]) },
           ]
         : [],

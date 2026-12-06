@@ -173,7 +173,7 @@ export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
       )}
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label={`ビュー「${menu.menu.value.name}」`} onClose={menu.close}>
-          <MenuItem onSelect={() => setRenaming(menu.menu?.value.id)}>
+          <MenuItem command={itemKeys.rename} onSelect={() => setRenaming(menu.menu?.value.id)}>
             <Pencil size={14} aria-hidden /> 名前を変更
           </MenuItem>
           <MenuItem

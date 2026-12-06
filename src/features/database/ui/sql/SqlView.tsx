@@ -6,7 +6,7 @@ import { isReadOnlyStatement, splitStatements, statementAt, type SqlStatement } 
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { useQuery } from "@/foundation/ui/query";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeyProps } from "@/foundation/ui/commands";
 import { useDragSize } from "@/foundation/ui/kit/drag/useDragSize";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
@@ -73,9 +73,9 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
   };
 
   const run = (all: boolean) => void execute(pickStatements(all));
-  // 「流す」「すべて流す」の説明に添えるキー（入力欄の中で効く。なければ添えない）
-  const runKey = useCommandKeys(databaseKeys.run);
-  const runAllKey = useCommandKeys(databaseKeys.runAll);
+  // 「流す」「すべて流す」の説明と読み上げに添えるキー（入力欄の中で効く。なければ添えない）
+  const runKeyProps = useCommandKeyProps(databaseKeys.run, { tip: "カーソルの文か、選んだ範囲を流す", disabled: running });
+  const runAllKeyProps = useCommandKeyProps(databaseKeys.runAll, { tip: "すべての文を順に流す（失敗した文で止める）", disabled: running });
 
   const current = runs[shown];
   // 結果のタブ（文ごと ＋ メッセージ）。←→ で移る
@@ -99,10 +99,10 @@ export function SqlView({ tab, connection, active }: { tab: DbSqlTab; connection
       <div ref={heightPaneRef} className="db-sql-top" style={{ height: `${height.size}%` }}>
         <div className="db-sql-toolbar bar">
           <SqlConnectionPill connection={connection} tabKey={tab.key} disabled={running || write.on} />
-          <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(false)} data-tip="カーソルの文か、選んだ範囲を流す" data-tip-keys={runKey ?? undefined}>
+          <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(false)} {...runKeyProps}>
             <Play size={13} aria-hidden /> 流す
           </button>
-          <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(true)} data-tip="すべての文を順に流す（失敗した文で止める）" data-tip-keys={runAllKey ?? undefined}>
+          <button type="button" className="btn" data-size="sm" disabled={running} onClick={() => run(true)} {...runAllKeyProps}>
             <PlayCircle size={13} aria-hidden /> すべて流す
           </button>
           {running && (

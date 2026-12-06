@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatLive } from "@shared/chat/chatLive";
 import type { Chat } from "@shared/chat/types";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { KeyHint, useCommandKeyProps } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { conversationKeys } from "@/features/conversation/ui/keys";
 import { lastResultIdOf } from "@/features/conversation/ui/working/workingLabel";
@@ -71,14 +71,14 @@ export function ScrollBottomPill({
   onClick: () => void;
 }) {
   const { ref, place } = usePillDock(dock);
-  // 一番下までスクロールするキー（キーがなければ添えない）
-  const key = useCommandKeys(conversationKeys.scrollToBottom);
+  // 中の文はいまの状態なので、乗せたときの説明で何をするボタンかを言い、一番下までスクロールするキーは中のバッジ・説明・読み上げに添える（キーがなければ添えない）
+  const keyProps = useCommandKeyProps(conversationKeys.scrollToBottom, { tip: "一番下までスクロール" });
   return place(
     <button
       ref={ref}
       type="button"
       className={cx("scroll-bottom guide", tone, (tone === "waiting" || tone === "arrived") && "attention")}
-      title={withKey("一番下までスクロール", key)}
+      {...keyProps}
       aria-label="一番下までスクロール"
       onClick={onClick}
     >
@@ -92,7 +92,7 @@ export function ScrollBottomPill({
         <ArrowDown size={14} aria-hidden />
       )}
       <span className="scroll-bottom-label">{label}</span>
-      {key && <kbd>{key}</kbd>}
+      <KeyHint command={conversationKeys.scrollToBottom} />
     </button>,
   );
 }

@@ -1,7 +1,7 @@
 import "./FindField.css";
 import { ChevronDown, ChevronRight, ChevronUp, Replace, ReplaceAll, Search } from "lucide-react";
 import type { KeyboardEvent, PointerEvent, ReactNode, Ref } from "react";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { consumeKey, isComposing } from "@/foundation/ui/lib/keys";
 import type { FindOptionName, FindOptions } from "@/foundation/ui/lib/textFind";
@@ -86,12 +86,6 @@ export function FindField({
   /** 枠を押したとき（チャットの見出しの欄: どこを押しても入力欄にピント） */
   onPointerDown?: (e: PointerEvent<HTMLDivElement>) => void;
 }) {
-  // ボタンの説明に添えるキー（キーの登録の一覧の宣言から。キーがなければ添えない）
-  const previousKey = useCommandKeys(findKeys.previous) ?? undefined;
-  const nextKey = useCommandKeys(findKeys.next) ?? undefined;
-  const closeKey = useCommandKeys(findKeys.close) ?? undefined;
-  const replaceKey = useCommandKeys(findKeys.replace) ?? undefined;
-  const replaceAllKey = useCommandKeys(findKeys.replaceAll) ?? undefined;
   const escape = (e: KeyboardEvent<HTMLInputElement>) => {
     if (onEscape) return onEscape(e);
     // パネル・右の欄を閉じる Esc に渡さない
@@ -158,9 +152,9 @@ export function FindField({
             <span className={cx("find-box-count", invalid && "invalid")} aria-live="polite">
               {count}
             </span>
-            <IconButton type="button" icon={ChevronUp} iconSize={13} label="前へ" keys={previousKey} disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(-1)} />
-            <IconButton type="button" icon={ChevronDown} iconSize={13} label="次へ" keys={nextKey} disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(1)} />
-            <CloseButton type="button" iconSize={13} label={closeLabel} keys={closeKey} onClick={onClose} />
+            <IconButton type="button" icon={ChevronUp} iconSize={13} label="前へ" command={findKeys.previous} disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(-1)} />
+            <IconButton type="button" icon={ChevronDown} iconSize={13} label="次へ" command={findKeys.next} disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(1)} />
+            <CloseButton type="button" iconSize={13} label={closeLabel} command={findKeys.close} onClick={onClose} />
           </span>,
         )}
         {replace?.open &&
@@ -168,13 +162,13 @@ export function FindField({
             <Replace size={13} className="find-box-icon" aria-hidden />,
             <input type="text" value={replace.value} placeholder="置き換え" aria-label="置き換える文" onChange={(e) => replace.onChange(e.target.value)} onKeyDown={(e) => keyDown(e, "replace")} />,
             <span className="find-box-controls">
-              <IconButton type="button" icon={Replace} iconSize={13} label="置き換える" keys={replaceKey} disabled={!replace.canReplace} onMouseDown={(e) => e.preventDefault()} onClick={replace.onReplace} />
+              <IconButton type="button" icon={Replace} iconSize={13} label="置き換える" command={findKeys.replace} disabled={!replace.canReplace} onMouseDown={(e) => e.preventDefault()} onClick={replace.onReplace} />
               <IconButton
                 type="button"
                 icon={ReplaceAll}
                 iconSize={13}
                 label="すべて置き換える"
-                keys={replaceAllKey}
+                command={findKeys.replaceAll}
                 disabled={!replace.canReplace}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={replace.onReplaceAll}

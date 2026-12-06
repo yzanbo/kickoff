@@ -1,10 +1,12 @@
 import { EyeOff, FileCode2, FilePlus, FolderOpen, Globe, StickyNote } from "lucide-react";
 import type { NoteArea } from "@shared/notes/areas";
+import { useCommandKeyProps } from "@/foundation/ui/commands";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { canOpenExternal } from "@/foundation/ui/external/native";
 import { Panel, type PanelFrame } from "@/features/panel/ui";
 import { useProjects } from "@/features/projects/ui";
 import { COMMON_NOTES_EMPTY_HINT, COMMON_NOTES_LABEL, noteOwnerName } from "@/features/notes/ui/commonNotes";
+import { newNoteCommand, useNewNoteKeyReaches } from "@/features/notes/ui/newNote";
 import { NoteSplit } from "./NoteSplit";
 import { NoteSection, NoteSectionNotice } from "./NoteSection";
 import type { NoteMoveTarget } from "./NoteListMenu";
@@ -47,6 +49,10 @@ export function NoteTab(props: NoteTabProps) {
     newNoteRequest: t.newNoteSection === sectionKey(id, area),
     onNewNoteRequestTaken: () => t.setNewNoteRequest(false),
   });
+  // キーの「新しいノート」は、届いた画面の選んでいる欄の、選んでいる行のフォルダに作るので、空の画面の「新しいノート」（このプロジェクトの欄の根に作る）と
+  // 同じに動くときだけキーを添える（メインのウィンドウで scope があるのはツールパネルだけ。ノートがまだなければ、選んでいる行もない）
+  const newNoteKeyReaches = useNewNoteKeyReaches(props.scope !== undefined);
+  const newNoteKeyProps = useCommandKeyProps(newNoteKeyReaches && !t.hasTree && t.activeSection === sectionKey(projectId, "notes") ? newNoteCommand.value : []);
   // このプロジェクトの AI に見せないノートの欄（共通の画面なら共通の分。使えなければ理由の文だけ、分かるまでは出さない）。同じプロジェクトのふつうのノートとの間で動かせる
   const hiddenFold: NoteSectionFold = { place: "notes", key: `h${projectId}`, defaultOpen: false };
   const toHidden: NoteMoveTarget[] = hidden.state === "ready" ? [{ projectId, area: "ai_hidden", name: AI_HIDDEN_NOTES_LABEL, label: `${AI_HIDDEN_NOTES_LABEL}へ移す` }] : [];
@@ -69,7 +75,7 @@ export function NoteTab(props: NoteTabProps) {
           title={t.hasTree ? "ノートを選んでください" : "ノートはまだありません"}
           actions={
             <>
-              <button className="btn btn-primary" onClick={() => void t.emptyActions.createNote("")}>
+              <button className="btn btn-primary" {...newNoteKeyProps} onClick={() => void t.emptyActions.createNote("")}>
                 <FilePlus size={14} aria-hidden /> 新しいノート
               </button>
               <button className="btn" onClick={() => void t.emptyActions.createNote("", "html")}>

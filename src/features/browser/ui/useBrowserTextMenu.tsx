@@ -32,7 +32,7 @@ export function useBrowserTextMenu(visible: boolean) {
     element: visible && shown && (
       <PopupMenu at={shown.at} label="ブラウザの入力欄の操作" onClose={menu.close}>
         <ClipboardItems path={null} text={shown.value.text} onCut={() => replace("")} onPaste={replace} />
-        <MenuItem onSelect={() => {
+        <MenuItem command="app.selectAll" onSelect={() => {
           shown.value.input.focus();
           shown.value.input.select();
         }}>すべて選択</MenuItem>

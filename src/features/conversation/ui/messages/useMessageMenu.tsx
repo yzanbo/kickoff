@@ -69,6 +69,7 @@ export function useQuoteMenu(extra?: ReactNode) {
         <MenuItem
           disabled={!selected}
           title={selected ? undefined : "文を選ぶと、選んだ部分だけをコピーできます"}
+          command="app.copy"
           onSelect={() => selected && (selected.rich ? copyFormatted(selected.markdown) : copy(selected.text))}
         >
           コピー

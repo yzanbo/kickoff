@@ -1,5 +1,4 @@
 import "./SnippetDialog.css";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { dialogKeys } from "@/foundation/ui/kit/keys";
@@ -13,13 +12,12 @@ import { SnippetManager, type SnippetEditing } from "./SnippetManager";
 export function SnippetDialog({ projectId, initialEditing, onClose }: { projectId: number; initialEditing?: SnippetEditing; onClose: () => void }) {
   // 書きかけのフォームを、背景を押して消さない
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false });
-  const closeKey = useCommandKeys(dialogKeys.close);
   return (
     <dialog ref={dialogRef} className="dialog floating app-dialog snippet-dialog" aria-label="定型文" onClose={onClose}>
       <div className="app-dialog-body">
         <div className="snippet-dialog-head">
           <h2 className="app-dialog-title">定型文</h2>
-          <CloseButton title={withKey("閉じる", closeKey)} iconSize={16} onClick={dialog.close} />
+          <CloseButton command={dialogKeys.close} iconSize={16} onClick={dialog.close} />
         </div>
         <SnippetManager projectId={projectId} initialEditing={initialEditing} />
         <div className="snippet-dialog-foot">

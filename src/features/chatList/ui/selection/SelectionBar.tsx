@@ -2,9 +2,9 @@ import "./SelectionBar.css";
 import { Archive, ArchiveRestore, FolderInput, MailOpen, Trash2, X } from "lucide-react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
-import { useCommandHandler, useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
-import { confirmArchiveChats, confirmDeleteChats, markChatsSeen, moveChatsToGroup } from "@/features/chat/ui";
+import { chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen, moveChatsToGroup } from "@/features/chat/ui";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -29,7 +29,9 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
 
   // Esc で選ぶのをやめる（選んでいるときだけ）
   useCommandHandler(selectionClears, () => selection.clear(), selection.ids.size > 0);
-  const clearKeys = useCommandKeys("chatList.clearSelection");
+  const clearKeyProps = useCommandKeyProps("chatList.clearSelection", { tip: "選ぶのをやめる" });
+  // まとめてアーカイブは、利用者が付けたアーカイブのキー（選んでいるチャット全部に効く）と同じ。戻すときはキーを添えない
+  const archiveKeyProps = useCommandKeyProps(allArchived ? [] : chatCommands.archive);
 
   if (picked.length === 0) return null;
   const done = () => selection.clear();
@@ -43,12 +45,12 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
       <div className="selection-bar" role="toolbar" aria-label="選んだチャットの操作">
         <div className="selection-bar-head">
           <span className="selection-bar-count">{picked.length} 件を選択中</span>
-          <button className="link-button selection-bar-clear" onClick={done} title={withKey("選ぶのをやめる", clearKeys)}>
+          <button className="link-button selection-bar-clear" onClick={done} {...clearKeyProps}>
             <X size={12} aria-hidden /> 解除
           </button>
         </div>
         <div className="selection-bar-actions">
-          <button className="btn" data-size="sm" onClick={actions.archive}>
+          <button className="btn" data-size="sm" onClick={actions.archive} {...archiveKeyProps}>
             {allArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />} {allArchived ? "戻す" : "アーカイブ"}
           </button>
           {moveGroups && (
@@ -122,7 +124,7 @@ function SelectionMenu({
   return (
     <PopupMenu at={at} label={`${count} 件のチャットの操作`} onClose={onClose}>
       <div className="menu-label">{count} 件を選択中</div>
-      <MenuItem onSelect={onArchive}>
+      <MenuItem command={allArchived ? undefined : chatCommands.archive} onSelect={onArchive}>
         {allArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />} {allArchived ? "まとめてアーカイブから戻す" : "まとめてアーカイブ"}
       </MenuItem>
       {canMove && (
@@ -139,7 +141,7 @@ function SelectionMenu({
         <Trash2 size={14} /> まとめて削除…
       </MenuItem>
       <div className="menu-separator" role="separator" />
-      <MenuItem onSelect={onClear}>
+      <MenuItem command="chatList.clearSelection" onSelect={onClear}>
         <X size={14} /> 選ぶのをやめる
       </MenuItem>
     </PopupMenu>

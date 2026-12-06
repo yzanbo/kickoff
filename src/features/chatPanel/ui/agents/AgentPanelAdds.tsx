@@ -1,12 +1,13 @@
 import { Bot, ChevronDown, MessageSquarePlus, MessagesSquare, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
-import { openChat, chatTitle, useChildChats, useKnownChat } from "@/features/chat/ui";
+import { chatCommands, openChat, chatTitle, useChildChats, useKnownChat } from "@/features/chat/ui";
 import { chatSubagents, flattenTree } from "@/features/subagents/ui";
 import { useOptionalSubagentNav } from "@/features/chat/ui";
 import { openTab, parsePanelKey } from "@/features/panel/ui";
 import { canShowProjectView, projectViews, projectViewTab, useIsCommonProject, type ProjectViewDef } from "@/features/projects/ui";
 import type { PaneLeaf, PanelController } from "@/features/panel/ui";
+import { useCommandKeyProps } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { subagentsSettings } from "@/features/subagents/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -38,7 +39,7 @@ export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: 
   return (
     <span className="panel-bar-buttons panel-tab-adds">
       <span className="panel-split-button">
-        <IconButton icon={MessageSquarePlus} label="新しい子チャット" iconSize={14} onClick={onNewChild} />
+        <IconButton icon={MessageSquarePlus} label="新しい子チャット" iconSize={14} command={chatCommands.newChild} onClick={onNewChild} />
         <IconButton
           icon={ChevronDown}
           label="右の欄に開く"
@@ -62,12 +63,14 @@ export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: 
 /** 右の欄にタブがないときの案内（新しい子チャットを開けるときだけ、その文とボタンを足す） */
 export function AgentPanelEmpty({ panel, pane, hint }: { panel: PanelController; pane: PaneLeaf; hint: string | undefined }) {
   const newChild = useNewChild(panel);
+  const keyProps = useCommandKeyProps(chatCommands.newChild);
   return (
     <>
       {hint && <p className="muted small">{newChild ? `${hint}「＋」で新しい子チャットを始められます。` : hint}</p>}
       {newChild && (
         <button
           className="btn"
+          {...keyProps}
           onClick={() => {
             panel.focusPane(pane.id);
             newChild();
@@ -100,7 +103,7 @@ function AgentPanelAddItems({ panel, popout, onNewChild }: { panel: PanelControl
   const views = projectViews.items().filter((v) => inChatSideMenu(v, adds.get(v.id), popout) && canShowProjectView(v, common));
   return (
     <>
-      <MenuItem title="入力欄だけの新しい子チャットのタブを開く（最初の文を送ると子チャットができます）" onSelect={onNewChild}>
+      <MenuItem title="入力欄だけの新しい子チャットのタブを開く（最初の文を送ると子チャットができます）" command={chatCommands.newChild} onSelect={onNewChild}>
         <MessageSquarePlus size={14} /> 新しい子チャット
       </MenuItem>
       <div className="menu-separator" role="separator" />

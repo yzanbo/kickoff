@@ -1,7 +1,7 @@
 import "./CommitBox.css";
 import { ArrowDown, ArrowUp, Check, ChevronDown, UploadCloud } from "lucide-react";
 import type { GitStatus } from "@shared/git/types";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeyProps, useCommandKeys } from "@/foundation/ui/commands";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import type { CommitActions } from "./useCommitActions";
@@ -20,8 +20,9 @@ export function CommitBox({ status, actions }: { status: Extract<GitStatus, { re
   const messageRef = useRef<HTMLTextAreaElement>(null);
   useFieldMemory(memoryKey, messageRef);
   const menu = useContextMenu({ align: "end" });
-  // 薄い文に添えるコミットするキー（なければ添えない）
+  // 薄い文に添えるコミットするキー（なければ添えない）。「コミット」のボタンにも、乗せたときの説明と読み上げに添える
   const commitKey = useCommandKeys(gitKeys.commit);
+  const commitKeyProps = useCommandKeyProps(gitKeys.commit, { disabled: Boolean(busy) || !canCommit });
   return (
     <div className="commit-box">
       <textarea
@@ -40,7 +41,7 @@ export function CommitBox({ status, actions }: { status: Extract<GitStatus, { re
         }}
       />
       <div className="commit-split split-button">
-        <button className="btn btn-primary commit-button" disabled={Boolean(busy) || !canCommit} onClick={() => void commit()}>
+        <button className="btn btn-primary commit-button" disabled={Boolean(busy) || !canCommit} {...commitKeyProps} onClick={() => void commit()}>
           <Check size={16} aria-hidden /> {busy === "commit" ? "コミット中…" : "コミット"}
         </button>
         <button
@@ -56,7 +57,7 @@ export function CommitBox({ status, actions }: { status: Extract<GitStatus, { re
       </div>
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="コミットの仕方" ignore=".commit-more" onClose={menu.close}>
-          <MenuItem disabled={!canCommit} onSelect={() => void commit("commit")}>
+          <MenuItem disabled={!canCommit} command={gitKeys.commit} onSelect={() => void commit("commit")}>
             コミット
           </MenuItem>
           <MenuItem title="ステージした変更（なければメッセージだけ）を直前のコミットに足して書き直します。メッセージが空なら前のメッセージのままです" onSelect={() => void commit("amend")}>

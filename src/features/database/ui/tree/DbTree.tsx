@@ -11,6 +11,7 @@ import { TreeView } from "@/foundation/ui/kit/list/TreeView";
 import { useTree } from "@/foundation/ui/kit/list/useTree";
 import { useDbConnectedIds } from "@/features/database/ui/state/connectionsStore";
 import { storage } from "@/features/database/ui/storage";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
@@ -82,7 +83,7 @@ export function DbTree(props: { connections: DbConnection[]; onConnectionMenu: (
       {menu.menu && target && (
         <PopupMenu at={menu.menu.at} label={target.table ? "テーブルのメニュー" : "DB のメニュー"} onClose={menu.close}>
           {target.table && (
-            <MenuItem onSelect={() => client.openTable(target.connection, target.path, target.table!.name, target.table!.kind)}>
+            <MenuItem command={itemKeys.open} onSelect={() => client.openTable(target.connection, target.path, target.table!.name, target.table!.kind)}>
               <Table2 size={14} /> 開く
             </MenuItem>
           )}

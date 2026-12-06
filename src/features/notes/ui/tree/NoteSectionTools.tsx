@@ -1,9 +1,9 @@
 import { ChevronsDownUp, ChevronsUpDown, CircleHelp, Ellipsis, Eye, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2 } from "lucide-react";
 import type { NoteKind } from "@shared/notes/kinds";
-import { useCommandKeys } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { newNoteCommand } from "@/features/notes/ui/newNote";
 import { hiddenFilesCommand } from "./hiddenFiles";
 
 /**
@@ -45,7 +45,6 @@ export function NoteSectionTools({
   const newMenu = useContextMenu({ align: "end" });
   const moreMenu = useContextMenu({ align: "end" });
   const foldLabel = folds.anyOpen ? "フォルダをすべて閉じる" : "フォルダをすべて開く";
-  const hiddenFilesKey = useCommandKeys(hiddenFilesCommand.value);
   return (
     <span className="note-section-tools">
       <IconButton
@@ -62,7 +61,7 @@ export function NoteSectionTools({
       <IconButton icon={Ellipsis} iconSize={14} label={`ほかの操作（${title}）`} className="note-more-button" aria-haspopup="menu" aria-expanded={moreMenu.isOpen} onClick={(e) => moreMenu.toggle(e)} />
       {newMenu.menu && (
         <PopupMenu at={newMenu.menu.at} label="新しいノート" onClose={newMenu.close} ignore=".note-new-button">
-          <MenuItem onSelect={() => onCreate("markdown")}>
+          <MenuItem command={newNoteCommand.value} onSelect={() => onCreate("markdown")}>
             <FilePlus size={14} /> 新しいノート（Markdown）
           </MenuItem>
           <MenuItem onSelect={() => onCreate("html")}>
@@ -80,9 +79,8 @@ export function NoteSectionTools({
           <MenuItem disabled={!folds.hasFolders} onSelect={folds.toggle}>
             {folds.anyOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />} {foldLabel}
           </MenuItem>
-          <MenuItem checked={hiddenFiles.shown} onSelect={hiddenFiles.toggle}>
+          <MenuItem checked={hiddenFiles.shown} command={hiddenFilesCommand.value} onSelect={hiddenFiles.toggle}>
             <Eye size={14} /> 隠しファイルを表示
-            {hiddenFilesKey && <kbd className="menu-key">{hiddenFilesKey}</kbd>}
           </MenuItem>
           {onReveal && (
             <MenuItem onSelect={onReveal}>

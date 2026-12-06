@@ -3,7 +3,7 @@ import { Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { MAX_TAG_LENGTH, UNTAGGED } from "@shared/projects/tags";
 import { cx } from "@/foundation/ui/lib/cx";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { itemKeys } from "@/foundation/ui/kit/keys";
@@ -28,7 +28,6 @@ export function TagFilterRow() {
   const [renaming, setRenaming] = useState<string>();
   const menu = useContextMenu<string>();
   const drag = useReorder({ keys: filter.tags, type: TAG_DRAG_TYPE, onMove: filter.move });
-  const renameKey = useCommandKeys(itemKeys.rename);
   if (filter.tags.length === 0) return null;
 
   const pill = (tag: string) => {
@@ -89,7 +88,7 @@ export function TagFilterRow() {
       </div>
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label={`タグ「${menu.menu.value}」`} onClose={menu.close}>
-          <MenuItem title={renameKey ? `${renameKey} でも変えられます` : undefined} onSelect={() => setRenaming(menu.menu?.value)}>
+          <MenuItem command={itemKeys.rename} onSelect={() => setRenaming(menu.menu?.value)}>
             <Pencil size={14} aria-hidden /> 名前を変更
           </MenuItem>
           <MenuItem danger onSelect={() => menu.menu && void deleteTag(projects, menu.menu.value)}>

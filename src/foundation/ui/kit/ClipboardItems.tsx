@@ -7,7 +7,8 @@ export const copyClipboardText = (text: string) => navigator.clipboard.writeText
 /**
  * 右クリックのメニューの、見出し「クリップボード」の組: 切り取り（onCut を渡したとき）・コピー・パスを含めてコピー・パスをコピー・貼り付け（onPaste を渡したとき）。
  * text = コピーする文（空なら押せない）、selection = パスを含めてコピーする選択部分（既定は text。題名の欄の全体のように、選んでいない文は含めない）、
- * path = ファイルのフルパス（null ならパスの 2 つを出さない）、lines = 選択部分の行（分かれば `パス:12-14` にする）
+ * path = ファイルのフルパス（null ならパスの 2 つを出さない）、lines = 選択部分の行（分かれば `パス:12-14` にする）。
+ * 切り取り・コピー・貼り付けは選んだ文に効く（何も選んでいなければ呼ぶ側が行を渡す）ので、アプリのメニューの ⌘X・⌘C・⌘V と同じ操作としてキーを添える
  */
 export function ClipboardItems({
   text,
@@ -28,11 +29,11 @@ export function ClipboardItems({
     <>
       <div className="menu-label">クリップボード</div>
       {onCut && (
-        <MenuItem disabled={!text} onSelect={() => void navigator.clipboard.writeText(text).then(onCut, reportFailure("切り取れませんでした"))}>
+        <MenuItem disabled={!text} command="app.cut" onSelect={() => void navigator.clipboard.writeText(text).then(onCut, reportFailure("切り取れませんでした"))}>
           切り取り
         </MenuItem>
       )}
-      <MenuItem disabled={!text} onSelect={() => void copyClipboardText(text)}>
+      <MenuItem disabled={!text} command="app.copy" onSelect={() => void copyClipboardText(text)}>
         コピー
       </MenuItem>
       {path && (
@@ -50,7 +51,7 @@ export function ClipboardItems({
         </>
       )}
       {onPaste && (
-        <MenuItem onSelect={() => void navigator.clipboard.readText().then(onPaste, reportFailure("貼り付けられませんでした"))}>
+        <MenuItem command="app.paste" onSelect={() => void navigator.clipboard.readText().then(onPaste, reportFailure("貼り付けられませんでした"))}>
           貼り付け
         </MenuItem>
       )}

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ExternalLink, Save } from "lucide-react";
 import type { RefObject } from "react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeyProps } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { documentKeys } from "@/foundation/ui/kit/keys";
@@ -29,8 +29,8 @@ interface Props {
 
 /** ファイルの中身（FileView）の見出し: パス・様子・VS Code で開く・折り返し・プレビューの切り替え・差分の前後・保存 */
 export function FileHeader({ path, absolutePath, line, state, wrap, preview, onTogglePreview, goToDiff, save }: Props) {
-  // 保存のボタンの説明に添える保存のキー（なければ説明を出さない）
-  const saveKey = useCommandKeys(documentKeys.save);
+  // 保存のボタンの説明と読み上げに添える保存のキー（なければ添えない）
+  const saveKeyProps = useCommandKeyProps(documentKeys.save, { disabled: !save || !save.dirty || save.busy });
   return (
     <header className="diff-head bar">
       <span className="diff-path" title={path}>
@@ -55,7 +55,7 @@ export function FileHeader({ path, absolutePath, line, state, wrap, preview, onT
         </>
       )}
       {save && (
-        <button className="btn btn-primary" data-size="sm" disabled={!save.dirty || save.busy} title={saveKey ? `保存（${saveKey}）` : undefined} onClick={save.run}>
+        <button className="btn btn-primary" data-size="sm" disabled={!save.dirty || save.busy} {...saveKeyProps} onClick={save.run}>
           <Save size={13} aria-hidden /> {save.busy ? "保存中…" : "保存"}
         </button>
       )}

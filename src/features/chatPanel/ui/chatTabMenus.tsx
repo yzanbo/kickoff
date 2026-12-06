@@ -6,7 +6,7 @@ import { GitBranch, MessageSquare, Pencil, SquarePen } from "lucide-react";
 import type { Chat } from "@shared/chat/types";
 import { alert } from "@/foundation/ui/kit/ask";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
-import { chatPaneSlot, screenAt, useKnownChat, type NewChatPlace } from "@/features/chat/ui";
+import { chatCommands, chatPaneSlot, screenAt, useKnownChat, type NewChatPlace } from "@/features/chat/ui";
 import { ChatMenuItems } from "@/features/chatList/ui";
 import type { PanelTab, TabMenuProps } from "@/features/panel/ui";
 import { DraftMenuItems } from "./drafts/DraftMenuItems";
@@ -31,6 +31,7 @@ function NewChatItem({ panel, paneId }: TabMenuProps<PanelTab>) {
     <>
       <MenuItem
         title="このペインで新しいチャットを始める"
+        command="chat.new"
         onSelect={() => {
           panel.focusPane(paneId);
           startNewChat(panel);
@@ -98,7 +99,7 @@ export function ChildTabMenu(props: MenuOf<"child">) {
   return (
     <>
       <NewChatItem {...props} />
-      <MenuItem onSelect={props.onRename}>
+      <MenuItem command={chatCommands.rename} onSelect={props.onRename}>
         <Pencil size={14} /> 名前を変更
       </MenuItem>
       {props.before}

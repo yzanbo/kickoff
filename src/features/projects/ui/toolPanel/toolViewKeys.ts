@@ -6,10 +6,13 @@ import { projectViews, type ProjectViewDef } from "@/features/projects/ui/projec
 /** toolViews.<画面> の項目が呼ぶ（ツールバーが出ている間だけ置く。いまのプロジェクトで出せない画面は受けない） */
 export const toolViewKeys = commandHandler<[view: string]>();
 
+/** ツールパネルで「〜」を開く・閉じる項目の id（キーを覚える鍵なので、画面の名前から作る。ツールバーのアイコンも、この項目のキーを添える） */
+export const toolViewCommandId = (view: string): string => `toolViews.${view}`;
+
 /** 画面を表に入れ、ツールパネルに置ける画面なら「ツールパネルで「〜」を開く・閉じる」の項目も足す（id はキーを覚える鍵なので、画面の名前から作る） */
 export const toolViewContributions = (def: ProjectViewDef) => [
   projectViews.item(def),
   ...(def.places.includes("toolPanel")
-    ? [commands.item({ id: `toolViews.${def.id}`, title: `ツールパネルで「${def.label}」を開く・閉じる`, windows: "both", run: () => toolViewKeys.run(def.id) })]
+    ? [commands.item({ id: toolViewCommandId(def.id), title: `ツールパネルで「${def.label}」を開く・閉じる`, windows: "both", run: () => toolViewKeys.run(def.id) })]
     : []),
 ];

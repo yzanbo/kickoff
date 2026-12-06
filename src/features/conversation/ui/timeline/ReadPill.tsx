@@ -1,7 +1,7 @@
 import "./ScrollBottomPill.css";
 import { CheckCheck, MailOpen } from "lucide-react";
 import { READ_DONE_LABEL, READ_TOGGLE_LABELS, type ReadPillKind } from "@shared/chat/readTiming";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { KeyHint, useCommandKeys, useCommandShortcut } from "@/foundation/ui/commands";
 import { chatKeys } from "@/features/chat/ui";
 import { usePillDock } from "./usePillDock";
 
@@ -17,7 +17,9 @@ export function ReadPill({ kind, dock, onClick }: {
   onClick: () => void;
 }) {
   const { ref, place } = usePillDock(dock);
+  // 既読の表示の説明（文の中）に添えるキーと、ボタンの読み上げに添えるキー（キーはボタンの中のバッジで見せる）
   const keys = useCommandKeys(chatKeys.readToggle);
+  const ariaKeys = useCommandShortcut(chatKeys.readToggle)?.aria ?? undefined;
   if (kind === "read") {
     return place(
       <span ref={ref} role="status" className="scroll-bottom guide idle read-done" title={keys ? `${READ_DONE_LABEL}（${keys} で未読に戻せます）` : READ_DONE_LABEL}>
@@ -27,10 +29,10 @@ export function ReadPill({ kind, dock, onClick }: {
     );
   }
   return place(
-    <button ref={ref} type="button" className="scroll-bottom guide arrived" title={withKey(READ_TOGGLE_LABELS.seen, keys)} aria-label={READ_TOGGLE_LABELS.seen} onClick={onClick}>
+    <button ref={ref} type="button" className="scroll-bottom guide arrived" aria-label={READ_TOGGLE_LABELS.seen} aria-keyshortcuts={ariaKeys} onClick={onClick}>
       <MailOpen size={14} aria-hidden />
       <span className="scroll-bottom-label">{READ_TOGGLE_LABELS.seen}</span>
-      {keys && <kbd>{keys}</kbd>}
+      <KeyHint command={chatKeys.readToggle} />
     </button>,
   );
 }

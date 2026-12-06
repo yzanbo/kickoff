@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { matchKey } from "./keyCombo";
-import { keyInputOf, menuAcceleratorOf } from "./keyNotations";
+import { ariaKeyOf, ariaKeysOf, keyInputOf, menuAcceleratorOf } from "./keyNotations";
 
 test("menuAcceleratorOf: アプリのメニューのキーの書き方（修飾キーは ⌃⌥⇧⌘ の順）", () => {
   assert.equal(menuAcceleratorOf("mod+w"), "Command+W");
@@ -35,4 +35,48 @@ test("keyInputOf: キーの書き方を押したキーの知らせにし、match
   // Mac 以外は mod が Ctrl
   assert.deepEqual(keyInputOf("mod+k", false), { metaKey: false, ctrlKey: true, altKey: false, shiftKey: false, key: "k", code: "KeyK" });
   assert.ok(matchKey(keyInputOf("mod+k", false), "mod+k", false));
+});
+
+test("ariaKeyOf: 読み上げの書き方は修飾キーが先（⌃⌥⇧⌘ の順）で、押すキーで書く", () => {
+  const rows: [string, string][] = [
+    ["mod+w", "Meta+W"],
+    ["shift+mod+t", "Shift+Meta+T"],
+    ["mod+shift+a", "Shift+Meta+A"],
+    ["alt+mod+code:KeyB", "Alt+Meta+B"],
+    ["ctrl+code:Backquote", "Control+`"],
+    ["ctrl+shift+code:Backquote", "Control+Shift+`"],
+    ["mod+code:Backslash", "Meta+\\"],
+    ["mod+shift+code:Period", "Shift+Meta+."],
+    ["ctrl+code:Digit3", "Control+3"],
+    ["code:Digit1", "1"],
+    ["mod+[", "Meta+["],
+    // ⇧ で出る記号は ⇧ と元のキー（US 配列）
+    ["mod+}", "Shift+Meta+]"],
+    ["mod+?", "Shift+Meta+/"],
+    // Space と + は名前
+    [" ", "Space"],
+    ["mod+shift+code:Space", "Shift+Meta+Space"],
+    ["mod++", "Meta+Plus"],
+    ["Enter", "Enter"],
+    ["mod+Enter", "Meta+Enter"],
+    ["shift+Tab", "Shift+Tab"],
+    ["mod+alt+ArrowUp", "Alt+Meta+ArrowUp"],
+    ["Escape", "Escape"],
+    ["F2", "F2"],
+    ["ctrl+r", "Control+R"],
+  ];
+  for (const [combo, aria] of rows) assert.equal(ariaKeyOf(combo, true), aria, combo);
+});
+
+test("ariaKeyOf: クリックなど押すキーでない操作・書けないキーは null。Mac 以外は mod も Control", () => {
+  for (const combo of ["mod+click", "shift+click", "ctrl+wheel", "alt+drag", "mod+code:IntlYen"]) assert.equal(ariaKeyOf(combo, true), null, combo);
+  assert.equal(ariaKeyOf("mod+k", false), "Control+K");
+  assert.equal(ariaKeyOf("mod+ctrl+k", false), "Control+K");
+});
+
+test("ariaKeysOf: 項目のキー全部を空白でつなぎ、書けるキーがなければ null", () => {
+  assert.equal(ariaKeysOf(["mod+n", "mod+t"], true), "Meta+N Meta+T");
+  assert.equal(ariaKeysOf(["mod++", "mod+=", "mod+;"], true), "Meta+Plus Meta+= Meta+;");
+  assert.equal(ariaKeysOf(["mod+click"], true), null);
+  assert.equal(ariaKeysOf([], true), null);
 });

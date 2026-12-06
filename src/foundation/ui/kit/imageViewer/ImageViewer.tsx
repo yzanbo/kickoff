@@ -1,7 +1,7 @@
 import "./ImageViewer.css";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
-import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
@@ -47,8 +47,6 @@ export function ImageViewer({
   const image = list[current];
   const many = list.length > 1;
   const go = (step: number) => setCurrent((i) => Math.min(list.length - 1, Math.max(0, i + step)));
-  const previousKey = useCommandKeys(imageKeys.previous);
-  const nextKey = useCommandKeys(imageKeys.next);
 
   useWindowEvent(
     "keydown",
@@ -87,7 +85,7 @@ export function ImageViewer({
                 <IconButton
                   icon={ChevronLeft}
                   label="前の画像"
-                  title={withKey("前の画像", previousKey)}
+                  command={imageKeys.previous}
                   iconSize={16}
                   disabled={current === 0}
                   onClick={() => go(-1)}
@@ -98,7 +96,7 @@ export function ImageViewer({
                 <IconButton
                   icon={ChevronRight}
                   label="次の画像"
-                  title={withKey("次の画像", nextKey)}
+                  command={imageKeys.next}
                   iconSize={16}
                   disabled={current === list.length - 1}
                   onClick={() => go(1)}

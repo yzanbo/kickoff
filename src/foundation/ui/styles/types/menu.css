@@ -75,10 +75,20 @@
   color: var(--ng);
 }
 
-/* 項目の右端に添えるキー（「既読にする ⌘⇧U」など。名前の長さによらず右にそろえる） */
+/* 項目の右端に添えるキー（「既読にする ⇧⌘U」など。名前の長さによらず右にそろえる） */
 
 .menu .menu-key {
   margin-left: auto;
+}
+
+/* キーは Mac のメニューと同じく、枠のない薄い文字で出す（kbd の基底の枠・等幅を外す）。名前とのあいだを空ける */
+
+.menu kbd.menu-key {
+  padding: 0 0 0 16px;
+  border: none;
+  font-family: inherit;
+  font-size: var(--fs-12);
+  color: var(--muted);
 }
 
 /* メニューの項目をまとめて出す部品の入れ物（チャットの項目・チャットの画面の表示。並びはメニューの grid のまま） */

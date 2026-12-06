@@ -45,7 +45,8 @@ export function NewChatPlaceBadges({ place }: { place: ReturnType<typeof useNewC
  * 右クリックのメニューの「新しいチャット」（チャット・下書き・パネルのタブの右クリック、グループ・No Group・作業場所の見出しとタブのまとまりのチップの右クリックで共通。いちばん上に置く）。
  * どのグループ・作業場所で始めるかが分かるよう、項目の右にグループのバッジと作業場所のバッジを添える。
  * branch: 乗せたときの説明に出すブランチ（チャットが最後にいたブランチ。分からなければ作業場所から）。
- * sameAs: 乗せたときの説明の頭（チャットの右クリックは「このチャットと同じ」。見出しの右クリックは空にして、そのグループ・作業場所とだけ言う）
+ * sameAs: 乗せたときの説明の頭（チャットの右クリックは「このチャットと同じ」。見出しの右クリックは空にして、そのグループ・作業場所とだけ言う）。
+ * キーは新しいチャットの項目（chatPanel が一覧に入れる。chat はそれを読まないので id で書く）
  */
 export function NewChatItem({
   place,
@@ -60,7 +61,7 @@ export function NewChatItem({
 }) {
   const info = useNewChatPlace(place, branch);
   return (
-    <MenuItem title={`${sameAs}グループ「${info.groupName}」・作業場所「${info.whereText}」で、新しいチャットを始める`} onSelect={onSelect}>
+    <MenuItem title={`${sameAs}グループ「${info.groupName}」・作業場所「${info.whereText}」で、新しいチャットを始める`} command="chat.new" onSelect={onSelect}>
       <SquarePen size={14} /> 新しいチャット
       <NewChatPlaceBadges place={info} />
     </MenuItem>

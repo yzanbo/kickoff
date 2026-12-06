@@ -1,10 +1,12 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useCommandKeyProps } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { CheckItem } from "@/foundation/ui/kit/menuParts";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { href, useRoute } from "@/foundation/ui/navigation/router";
-import { resolveAllView } from "@/features/projects/ui";
+import { href, useRoute, type AllViewId } from "@/foundation/ui/navigation/router";
+import { allViewCommandId, resolveAllView } from "@/features/projects/ui";
 import { useAllViewsShown } from "./useAllViewsShown";
 
 /** 上の段の右クリックのメニューと設定の「表示」の欄の名前（同じチェックを置く） */
@@ -41,9 +43,15 @@ export function AllViewRows() {
   const { rows } = useAllViewsShown();
   // 知らない・このウィンドウで使えない画面の URL は全プロジェクトを出すので、出している画面の行を選んでいる地にする
   const current = route.name === "allView" ? resolveAllView(route.id)?.id : undefined;
-  return rows.map(({ id, label, icon: Icon }) => (
-    <a key={id} className={cx("nav-row", id === current && "active")} href={href({ name: "allView", id })}>
+  return rows.map(({ id, label, icon }) => <AllViewRow key={id} id={id} label={label} icon={icon} active={id === current} />);
+}
+
+/** 「全」の行 1 つ（⌘K の「〜を開く」と同じ。その項目にキーを付けていれば、乗せたときの説明と読み上げに添える） */
+function AllViewRow({ id, label, icon: Icon, active }: { id: AllViewId; label: string; icon: LucideIcon; active: boolean }) {
+  const keyProps = useCommandKeyProps(allViewCommandId(id));
+  return (
+    <a className={cx("nav-row", active && "active")} href={href({ name: "allView", id })} {...keyProps}>
       <Icon size={15} /> {label}
     </a>
-  ));
+  );
 }

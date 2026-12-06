@@ -1,8 +1,9 @@
 import "./ComposerActions.css";
 import { ChevronDown, SendHorizontal, Square, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { useCommandKeys, useCommandShortcut, type KeyEntry } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
+import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -48,7 +49,7 @@ export function ComposerActions({
   recording,
   hasContent,
   sendLabel,
-  sendKey,
+  sendCommand,
   onSubmit,
   sendTargets,
   plain,
@@ -70,8 +71,8 @@ export function ComposerActions({
   recording: boolean;
   hasContent: boolean;
   sendLabel?: string;
-  /** この欄の送るキーの表示（送信ボタンの説明に添える。なければ添えない） */
-  sendKey: string | null;
+  /** この欄の送るキー（送信ボタンの説明の見出しと読み上げに、いまのキーを添える。なければ添えない） */
+  sendCommand: KeyEntry;
   onSubmit: () => void;
   sendTargets?: SendTargetItem[];
   /** 作業中でも、ふだんの見た目にする（会話の圧縮中） */
@@ -81,8 +82,11 @@ export function ComposerActions({
   const menu = useContextMenu({ side: "above", align: "end" });
   const hasTargets = Boolean(sendTargets?.length);
   const stopKey = useCommandKeys(composerKeys.stop);
-  /** 送信ボタンの説明の名前に、送るキーを添える（キーがなければ名前だけ） */
-  const withSendKey = (name: string) => withKey(name, sendKey);
+  const sendShortcut = useCommandShortcut(sendCommand);
+  // 送信ボタンの説明（「名前（説明）」。名前の右に送るキーを添える）
+  const sendName = recording ? "録音を止めて、文字起こしした文を入れてそのまま送る" : (sendLabel ?? (queueing ? "待ちの列に入れる" : "送信"));
+  const sendNotes = recording ? [] : [!sendLabel && queueing && "いまの作業が終わったら送ります", hasTargets && "右クリック・右の ▾ で送り方を選ぶ（質問として送るなど）"].filter(Boolean);
+  const sendTip = sendNotes.length > 0 ? `${sendName}（${sendNotes.join("。")}）` : sendName;
   return (
     <div className="composer-actions">
       {trailing}
@@ -108,17 +112,8 @@ export function ComposerActions({
         {(plain || !busy || !onStop || (queueing && (hasContent || recording))) && (
           <button
             className="send-button"
-            title={
-              recording
-                ? withSendKey("録音を止めて、文字起こしした文を入れてそのまま送る")
-                : `${
-                    sendLabel
-                      ? withSendKey(sendLabel)
-                      : queueing
-                        ? `${withSendKey("待ちの列に入れる")}。いまの作業が終わったら送ります`
-                        : withSendKey("送信")
-                  }${hasTargets ? "。右クリック・右の ▾ で送り方を選ぶ（質問として送るなど）" : ""}`
-            }
+            {...tipProps(sendTip, sendShortcut?.label)}
+            aria-keyshortcuts={(canSend && sendShortcut?.aria) || undefined}
             aria-label={recording ? "文字起こしして送信" : (sendLabel ?? (queueing ? "待ちの列に入れる" : "送信"))}
             disabled={!canSend}
             onClick={onSubmit}

@@ -2,7 +2,6 @@ import "./StickyPrompt.css";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, MessageCircleQuestion } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Attachment } from "@shared/chat/types";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/conversation/ui/storage";
@@ -41,9 +40,6 @@ export function StickyPrompt({
   const { answers, compactKind } = prompt;
   const text = answers ? prompt.label : prompt.text;
   const [expanded, setExpanded] = useSetting(storage.settings.stickyPromptExpanded);
-  // 前後の指示へのボタンの説明に添えるキー（同じ動きのキー。なければ添えない）
-  const previousKey = useCommandKeys(conversationKeys.previousPrompt);
-  const nextKey = useCommandKeys(conversationKeys.nextPrompt);
   const menu = useContextMenu();
   const textRef = useRef<HTMLSpanElement>(null);
   // 1 行に収まらないか（収まるなら開閉の矢印を押せなくする）。欄の幅が変わったら測り直す
@@ -77,8 +73,8 @@ export function StickyPrompt({
         開閉は 1 行に収まるときも場所を取ったまま押せなくし、出し入れで文の位置を動かさない
       */}
       <span className="sticky-prompt-nav">
-        <IconButton icon={ArrowUp} label="前の指示へ" title={withKey("前の指示へ", previousKey)} iconSize={14} disabled={!onPrev} onClick={onPrev} />
-        <IconButton icon={ArrowDown} label="次の指示へ" title={withKey("次の指示へ", nextKey)} iconSize={14} disabled={!onNext} onClick={onNext} />
+        <IconButton icon={ArrowUp} label="前の指示へ" command={conversationKeys.previousPrompt} iconSize={14} disabled={!onPrev} onClick={onPrev} />
+        <IconButton icon={ArrowDown} label="次の指示へ" command={conversationKeys.nextPrompt} iconSize={14} disabled={!onNext} onClick={onNext} />
         <IconButton
           icon={expanded ? ChevronUp : ChevronDown}
           label={expanded ? "1 行にたたむ" : "指示の全文を表示"}

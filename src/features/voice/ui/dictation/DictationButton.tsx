@@ -35,22 +35,19 @@ function useMicLevel(dictation: Dictation) {
   return ref;
 }
 
-/** 「（キー）」（キーがなければ省く） */
-const keyNote = (key: string | null) => (key ? `（${key}）` : "");
-
-/** 録音中の部分（音量で広がる輪の付いたマイク・音量の棒・経過時間・やめる）。説明のキーは、いまのキーから作る */
+/** 録音中の部分（音量で広がる輪の付いたマイク・音量の棒・経過時間・やめる）。止める・やめるのキーは、ボタンの説明と読み上げに添える */
 function RecordingControls({ dictation, startedAt, submitKey }: { dictation: Dictation; startedAt: number; submitKey: KeyEntry }) {
   const ref = useMicLevel(dictation);
-  const toggleKey = useCommandKeys(voiceKeys.toggleDictation);
+  // 送るキーは、送信ボタンと同じ別の操作なので、説明の文に添える
   const sendKey = useCommandKeys(submitKey);
-  const cancelKey = useCommandKeys(voiceKeys.cancel);
   return (
     <span ref={ref} className="dictation-recording">
       <IconButton
         size="lg"
         icon={Mic}
         label="録音を止めて文字起こし"
-        title={`録音を止めて、文字起こしした文を入れる${keyNote(toggleKey)}。送信ボタン${sendKey ? `・${sendKey}` : ""}なら入れてそのまま送る`}
+        title={`録音を止めて文字起こし（文字起こしした文を入れる。送信ボタン${sendKey ? `・${sendKey}` : ""}なら入れてそのまま送る）`}
+        command={voiceKeys.toggleDictation}
         iconSize={16}
         className="attach-button dictation-button recording"
         type="button"
@@ -64,7 +61,7 @@ function RecordingControls({ dictation, startedAt, submitKey }: { dictation: Dic
         <i />
       </span>
       <RecordingTime startedAt={startedAt} />
-      <CloseButton size="sm" label={`録音をやめる${keyNote(cancelKey)}`} iconSize={13} className="dictation-cancel" type="button" onClick={dictation.cancel} />
+      <CloseButton size="sm" label="録音をやめる" command={voiceKeys.cancel} iconSize={13} className="dictation-cancel" type="button" onClick={dictation.cancel} />
     </span>
   );
 }
@@ -115,14 +112,13 @@ export function DictationButton({ dictation, submitKey }: { dictation: Dictation
 /** マイクのボタン（いまの状態ごと） */
 function DictationState({ dictation, submitKey }: { dictation: Dictation; submitKey: KeyEntry }) {
   const { state, ready } = dictation;
-  const toggleKey = useCommandKeys(voiceKeys.toggleDictation);
   if (state.kind === "recording") return <RecordingControls dictation={dictation} startedAt={state.startedAt} submitKey={submitKey} />;
   if (state.kind === "transcribing") {
     return (
       <span className="dictation-status" role="status">
         <span className="spinner" aria-hidden />
         文字起こし中…
-        <CloseButton size="sm" label="文字起こしをやめる" iconSize={13} className="dictation-cancel" type="button" onClick={dictation.cancel} />
+        <CloseButton size="sm" label="文字起こしをやめる" command={voiceKeys.cancel} iconSize={13} className="dictation-cancel" type="button" onClick={dictation.cancel} />
       </span>
     );
   }
@@ -133,9 +129,11 @@ function DictationState({ dictation, submitKey }: { dictation: Dictation; submit
       label={ready ? "音声入力" : "音声入力の設定を開く"}
       title={
         ready
-          ? `音声入力${keyNote(toggleKey)}。1 回押して話し始め、話し終わったらもう一度押してください。押したまま話して、離しても入ります。右クリックでマイクと言語を選べます`
+          ? "音声入力（1 回押して話し始め、話し終わったらもう一度押してください。押したまま話して、離しても入ります。右クリックでマイクと言語を選べます）"
           : "音声入力の準備ができていません。押すと設定の「音声入力」を開きます"
       }
+      // 準備ができていないときは押すと設定を開くので、始める・止めるキーは添えない
+      command={ready ? voiceKeys.toggleDictation : null}
       iconSize={16}
       className={cx("attach-button dictation-button", !ready && "unready")}
       type="button"

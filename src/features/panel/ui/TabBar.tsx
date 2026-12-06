@@ -3,7 +3,6 @@ import { Columns2, Rows2, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { isHomePane, leavesOf, topRightPane, type PaneLeaf } from "@/features/panel/ui/layout/paneTree";
@@ -52,7 +51,6 @@ export function TabBar({
   onTabMenu: (tabKey: string, e: React.MouseEvent) => void;
 }) {
   const rules = surfaceOf(panel.surface)!;
-  const splitKeys = useCommandKeys("panel.splitRight");
   const leaves = leavesOf(panel.layout.root);
   const split = leaves.length > 1;
   const home = isHomePane(panel.layout, pane.id);
@@ -132,7 +130,7 @@ export function TabBar({
       <span className="panel-bar-buttons panel-pane-tools">
         {rules.splitButtons !== false && (
           <>
-            <IconButton icon={Columns2} label="右に分ける" title={withKey("右に分ける", splitKeys)} iconSize={14} onClick={() => splitShownTab(panel.key, "row", pane.id)} />
+            <IconButton icon={Columns2} label="右に分ける" command="panel.splitRight" iconSize={14} onClick={() => splitShownTab(panel.key, "row", pane.id)} />
             <IconButton icon={Rows2} label="下に分ける" iconSize={14} onClick={() => splitShownTab(panel.key, "column", pane.id)} />
           </>
         )}

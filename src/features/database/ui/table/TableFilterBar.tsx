@@ -3,7 +3,7 @@ import { Filter, Plus, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { DB_FILTER_OP_LABELS, DB_FILTER_OPS, type DbFilter, type DbFilterOp, type DbRowFilter } from "@shared/database/types";
 import { activeFilters, filterNeedsValue } from "@shared/database/dbFilter";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { databaseKeys } from "@/features/database/ui/keys";
@@ -52,8 +52,8 @@ export function TableFilterBar({ columns, applied, onApply }: { columns: string[
     }
   };
   const active = Boolean(applied);
-  // 「絞る」の説明に添えるキー（なければ添えない）
-  const applyKey = useCommandKeys(databaseKeys.applyFilter);
+  // 「絞る」の説明と読み上げに添える、当てるキー（なければ添えない）
+  const applyKeyProps = useCommandKeyProps(databaseKeys.applyFilter, { tip: "この絞り込みで取り直す" });
 
   return (
     <div className="db-filter-bar bar">
@@ -91,7 +91,7 @@ export function TableFilterBar({ columns, applied, onApply }: { columns: string[
         </div>
       )}
       <span className="db-filter-actions">
-        <button type="button" className="btn btn-primary" data-size="sm" onClick={apply} data-tip="この絞り込みで取り直す" data-tip-keys={applyKey ?? undefined}>
+        <button type="button" className="btn btn-primary" data-size="sm" onClick={apply} {...applyKeyProps}>
           <Filter size={12} aria-hidden /> 絞る
         </button>
         {active && (

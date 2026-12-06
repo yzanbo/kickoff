@@ -2,7 +2,7 @@ import "./SnippetForm.css";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { SNIPPET_LABEL_MAX, SNIPPET_TEXT_MAX, type NewSnippetBody, type SnippetScope } from "@shared/snippets/types";
 import { isScopeEmpty, normalizeScope } from "@shared/snippets/snippets";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -88,7 +88,8 @@ export function SnippetForm({
       cancel();
     }
   };
-  const saveKey = useCommandKeys(snippetsKeys.save);
+  // 「保存」の説明と読み上げに添える保存のキー（なければ添えない。選び足りないときは、その理由を説明にする）
+  const saveKeyProps = useCommandKeyProps(snippetsKeys.save, { tip: scopeMissing ? "プロジェクトかタグを 1 つ以上選んでください" : undefined, disabled: !canSave });
   return (
     <div className="snippet-form card" onKeyDown={onKeyDown}>
       {restored && stored !== null && <UnsavedDraftNote onDiscard={discard} />}
@@ -113,7 +114,7 @@ export function SnippetForm({
         <button type="button" className="btn" onClick={cancel}>
           キャンセル
         </button>
-        <button type="button" className="btn btn-primary" disabled={!canSave} title={scopeMissing ? "プロジェクトかタグを 1 つ以上選んでください" : saveKey ? `${saveKey} でも保存します` : undefined} onClick={() => void save()}>
+        <button type="button" className="btn btn-primary" disabled={!canSave} {...saveKeyProps} onClick={() => void save()}>
           {busy ? "保存中…" : saveLabel}
         </button>
       </div>

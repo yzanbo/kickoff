@@ -5,7 +5,7 @@ import { stepItem } from "@/foundation/ui/kit/list/useRovingList";
 import { navigate, type ProjectViewId } from "@/foundation/ui/navigation/router";
 import { availableProjectViews } from "@/features/projects/ui/projectViews";
 import { useIsCommonProject } from "@/features/projects/ui/currentProject";
-import { viewSwitches } from "./viewSwitchKeys";
+import { switchViewCommand, viewSwitches } from "./viewSwitchKeys";
 
 /**
  * 見出しの歯車の右の、真ん中の画面（ボード・チャット）の切り替え。画面の表の真ん中に置ける画面を並べる
@@ -15,8 +15,8 @@ export function ProjectViewSwitch({ projectId, tab }: { projectId: number; tab: 
   const common = useIsCommonProject(projectId);
   const views = useMemo(() => availableProjectViews("center", common), [common]);
   // ボードとチャットの切り替えのキー（既定はない）: 並びの次の画面へ（端では先頭へ戻るので、2 つなら行き来する）
+  const next = stepItem(views.map((v) => v.id), tab, 1);
   useCommandHandler(viewSwitches, () => {
-    const next = stepItem(views.map((v) => v.id), tab, 1);
     if (next === null) return false;
     navigate({ name: "project", id: projectId, tab: next });
   });
@@ -31,6 +31,8 @@ export function ProjectViewSwitch({ projectId, tab }: { projectId: number; tab: 
           role="tab"
           aria-selected={tab === v.id}
           active={tab === v.id}
+          // 切り替えのキーで移る先（次の画面）のボタンにだけ、そのキーを添える
+          command={v.id === next ? switchViewCommand.value : null}
           onClick={() => navigate({ name: "project", id: projectId, tab: v.id })}
         />
       ))}

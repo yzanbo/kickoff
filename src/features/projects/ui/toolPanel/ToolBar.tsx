@@ -2,7 +2,7 @@ import "./ToolBar.css";
 import "./ToolBarPlacement.css";
 import { AppWindow, GripHorizontal, GripVertical, type LucideIcon } from "lucide-react";
 import { useMemo, type ComponentProps, type MouseEvent } from "react";
-import { useCommandHandler } from "@/foundation/ui/commands";
+import { useCommandHandler, type CommandTarget } from "@/foundation/ui/commands";
 import { canPopout } from "@/foundation/ui/navigation/popout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -23,7 +23,7 @@ import { useToolPanelWorktree } from "./useToolPanelWorktree";
 import { ToolPanelPositionMenu } from "./ToolPanelPositionMenu";
 import type { ToolPanelPosition } from "@/features/projects/ui/toolPanelPositions";
 import { toolBarFlow } from "./toolPanelLayoutModel";
-import { toolViewKeys } from "./toolViewKeys";
+import { toolViewCommandId, toolViewKeys } from "./toolViewKeys";
 
 /**
  * ツールバーの並べ替えの全体のまとまり（ツールパネルに置ける画面。共通でも絞らない）と、ツールバーのまとまり（そこからこのプロジェクトで出せる画面だけ）、
@@ -41,7 +41,17 @@ function useToolBarGroups(common: boolean) {
 /** 新しいウィンドウで開けるか（view = その画面だけのウィンドウ / tab = いま見ているブラウザのタブをブラウザの別ウィンドウへ / null = 開けない） */
 type Windowable = "view" | "tab" | null;
 
-type ToolBarTabProps = { label: string; icon: LucideIcon; active: boolean; closes: boolean; windowable: Windowable; tipSide: TipSide; badge?: ProjectViewBadge } & Omit<ComponentProps<"button">, "title">;
+type ToolBarTabProps = {
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  closes: boolean;
+  windowable: Windowable;
+  tipSide: TipSide;
+  /** 押したのと同じに動く操作（説明と読み上げに、いまのキーを添える） */
+  command: CommandTarget;
+  badge?: ProjectViewBadge;
+} & Omit<ComponentProps<"button">, "title">;
 
 /** 乗せたときの説明を出す側（左右に置けばチャットパネルの側。上下は HoverTip の既定 = 上、入らなければ下） */
 type TipSide = "left" | "right" | undefined;
@@ -54,7 +64,7 @@ const WINDOW_NOTES: Record<NonNullable<Windowable>, string> = {
 };
 
 /** ツールバーのアイコン 1 つ（押すとその中身で開く。数があれば名前に添え、アイコンの角（ToolBar.css。置く辺で変える）に重ねる。取り直している最中は数の代わりに回る印） */
-function ToolBarTab({ label, icon, active, closes, windowable, tipSide, badge, className, ...rest }: ToolBarTabProps) {
+function ToolBarTab({ label, icon, active, closes, windowable, tipSide, command, badge, className, ...rest }: ToolBarTabProps) {
   const named = badge?.label ? `${label}（${badge.label}）` : label;
   const notes = [closes && "押すとツールパネルを閉じる", windowable && WINDOW_NOTES[windowable]].filter(Boolean);
   return (
@@ -67,6 +77,7 @@ function ToolBarTab({ label, icon, active, closes, windowable, tipSide, badge, c
       label={named}
       title={notes.length > 0 ? `${named}（${notes.join("・")}）` : named}
       data-tip-side={tipSide}
+      command={command}
       badge={
         badge?.refreshing ? (
           <span className="tool-bar-refreshing" role="status" aria-label="更新中">
@@ -172,12 +183,16 @@ export function ToolBar({ projectId, position, open, held = false, inWindow = fa
   };
   const tabState = (v: ToolView) => {
     const active = shown && view === v;
+    const closes = active && closesOnRepeat;
     const windowable = windowableOf(v);
+    const openCommand = projectViewOf(v)?.openCommand;
     return {
       active,
-      closes: active && closesOnRepeat,
+      closes,
       windowable,
       tipSide,
+      // 開く・閉じるのキー（toolViewKeys.ts）。開くときは、そのキーがなければ、この画面を開くほかの操作のキー（検索の ⌘⇧F）
+      command: closes || !openCommand ? toolViewCommandId(v) : [toolViewCommandId(v), openCommand],
       onClick: (e: MouseEvent) => (e.metaKey && windowable ? openWindow(v) : pick(v)),
       // 開けない画面の上は、ツールバーの空きと同じメニュー（nav が受ける）
       onContextMenu: windowable

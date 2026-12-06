@@ -1,7 +1,7 @@
 import "./FindField.css";
 import { CaseSensitive, Regex, WholeWord } from "lucide-react";
 import type { KeyboardEvent } from "react";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
 import { FIND_OPTION_LABELS, FIND_OPTION_NAMES, type FindOptionName, type FindOptions } from "@/foundation/ui/lib/textFind";
@@ -26,13 +26,12 @@ export function FindOptionButtons({ options, onToggle, size = 15 }: { options: F
 
 /** 探し方 1 つの切り替え（説明に、その探し方の切り替えのキー findKeys の宣言を添える） */
 function FindOptionButton({ name, on, size, onToggle }: { name: FindOptionName; on: boolean; size: number; onToggle: (name: FindOptionName) => void }) {
-  const keys = useCommandKeys(findKeys[name]) ?? undefined;
   return (
     <IconButton
       type="button"
       icon={ICONS[name]}
       label={FIND_OPTION_LABELS[name]}
-      keys={keys}
+      command={findKeys[name]}
       iconSize={size}
       className={cx("find-option", on && "on")}
       aria-pressed={on}

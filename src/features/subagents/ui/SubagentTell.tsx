@@ -115,7 +115,6 @@ export function SubagentTellComposer({ entry, view, autoFocus, onSent }: { entry
  * 送るキーで送って閉じ、閉じるキー（subagentsKeys.closeTell）・× でやめる（書きかけの文は残り、もう一度「伝える」で戻る）
  */
 export function SubagentTellBox({ entry, view, onClose }: { entry: SubagentEntry; view: SubagentsView; onClose: () => void }) {
-  const closeKey = useCommandKeys(subagentsKeys.closeTell);
   const onKeyDown = (e: KeyboardEvent) => {
     // 入力欄の中で先に使ったキー（候補の一覧を閉じるなど）・日本語の変換をやめるキー（matchKeyOf が合わせない）は見ない。パネルを閉じるキーにも渡さない
     if (!matchKeyOf(e, subagentsKeys.closeTell) || e.defaultPrevented) return;
@@ -129,7 +128,7 @@ export function SubagentTellBox({ entry, view, onClose }: { entry: SubagentEntry
         <span className="subagent-tell-title">
           「<strong>{entry.description}</strong>」に伝える・聞く
         </span>
-        <CloseButton label={`やめる（${closeKey ? `${closeKey}。` : ""}書きかけの文は残ります）`} iconSize={13} type="button" onClick={onClose} />
+        <CloseButton label="やめる（書きかけの文は残ります）" command={subagentsKeys.closeTell} iconSize={13} type="button" onClick={onClose} />
       </div>
       <SubagentTellComposer entry={entry} view={view} autoFocus onSent={onClose} />
     </div>

@@ -83,7 +83,7 @@ export function useTerminalSelectionMenu({ projectId, cwd, term, screen }: { pro
         {shown && (
           <PopupMenu at={shown.at} label="ターミナルの操作" onClose={menu.close}>
             {!shown.value.fromButton && (
-              <MenuItem onSelect={() => void navigator.clipboard.writeText(shown.value.raw)}>
+              <MenuItem command="app.copy" onSelect={() => void navigator.clipboard.writeText(shown.value.raw)}>
                 <Copy size={14} /> コピー
               </MenuItem>
             )}

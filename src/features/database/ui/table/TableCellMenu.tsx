@@ -4,6 +4,7 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import type { RowLink } from "./TableData";
 import { cellCopyText } from "@/features/database/ui/dbFormat";
+import { databaseKeys } from "@/features/database/ui/keys";
 import { foreignKeysByColumn, linkFilters, valueFilter } from "./dbRowTools";
 import { removeInsert, revertCell, setCell, setInsertCell, toggleDelete, type TableDisplay } from "./tableEdits";
 import type { TableEditsState } from "./useTableEdits";
@@ -73,7 +74,7 @@ export function TableCellMenu({
           </MenuItem>
         );
       })}
-      <MenuItem disabled={value === null || copyText === null} onSelect={() => void navigator.clipboard.writeText(copyText ?? "")}>
+      <MenuItem disabled={value === null || copyText === null} command={databaseKeys.copyCell} onSelect={() => void navigator.clipboard.writeText(copyText ?? "")}>
         <Copy size={14} /> 値をコピー
       </MenuItem>
       {edit.writable && (insertId !== null || key !== null) && (

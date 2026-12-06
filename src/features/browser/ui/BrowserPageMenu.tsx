@@ -4,11 +4,13 @@ import { webUrlOf } from "@shared/foundation/linkTarget";
 import { googleSearch } from "@/foundation/ui/lib/url";
 import { HandOffItems } from "@/features/attachments/ui";
 import { ClipboardItems, copyClipboardText } from "@/foundation/ui/kit/ClipboardItems";
+import { REFRESH_COMMAND_ID } from "@/foundation/ui/commands";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { browserSelectionItem } from "./browserHandOff";
 import { browserMenuContext } from "./browserMenuContext";
+import { browserKeys } from "./keys";
 import { nativeBrowserTab } from "./native";
 
 const separator = <div className="menu-separator" role="separator" />;
@@ -111,11 +113,11 @@ export function BrowserPageMenu({ shown, close, view, currentUrl, projectId, nav
       )}
       {pageActions && (
         <>
-          <MenuItem disabled={!nav.back} onSelect={() => view.goBack()}>戻る</MenuItem>
-          <MenuItem disabled={!nav.forward} onSelect={() => view.goForward()}>進む</MenuItem>
-          <MenuItem onSelect={() => view.reload()}>再読み込み</MenuItem>
+          <MenuItem disabled={!nav.back} command={browserKeys.back} onSelect={() => view.goBack()}>戻る</MenuItem>
+          <MenuItem disabled={!nav.forward} command={browserKeys.forward} onSelect={() => view.goForward()}>進む</MenuItem>
+          <MenuItem command={REFRESH_COMMAND_ID} onSelect={() => view.reload()}>再読み込み</MenuItem>
           {separator}
-          <MenuItem onSelect={openFind}>このページを検索</MenuItem>
+          <MenuItem command="page.find" onSelect={openFind}>このページを検索</MenuItem>
           {pageUrl && <MenuItem onSelect={() => void copyClipboardText(pageUrl)}>ページのアドレスをコピー</MenuItem>}
           {separator}
         </>
@@ -135,8 +137,9 @@ function BrowserEditItems({ view, flags, password }: { view: WebviewTag; flags: 
     ...(flags.canEditRichly ? [["pasteAndMatchStyle", "書式なしで貼り付け", flags.canPaste] as const] : []),
     ["selectAll", "すべて選択", flags.canSelectAll],
   ] as const;
+  // どれもアプリのメニューの「編集」と同じ操作（キーはその項目のもの）
   return items.map(([command, label, enabled]) => (
-    <MenuItem key={command} disabled={!enabled} onSelect={() => {
+    <MenuItem key={command} disabled={!enabled} command={`app.${command}`} onSelect={() => {
       // 共通メニューにいったんピントが移るため、編集命令の前に右クリックしたページへ戻す
       view.focus();
       view[command]();

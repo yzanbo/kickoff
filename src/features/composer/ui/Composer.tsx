@@ -1,6 +1,5 @@
 import "./Composer.css";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useCommandKeys } from "@/foundation/ui/commands";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -153,8 +152,6 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   const heldMode: SendWhen | undefined = field.heldHow;
   // 停止中の中断のキーは何もしない（パネルを閉じるキーにも渡さない）
   const keys = useComposerKeys({ busy: send.busy, onStop: send.stopping ? ignoreStop : send.stop, options });
-  // 送信ボタンの説明に添える、この欄の送るキー
-  const sendKey = useCommandKeys(fieldKeys.submit);
   // 下の行を 1 行に収める段階（入らなくなったらアイコンだけにする。中身の幅が変わるものが変わったら測り直す）
   const { ref: barRef, className: barClass } = useComposerBarFit(
     [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.label, options?.model, options?.effort, options?.permission, options?.fastMode].join("|"),
@@ -229,7 +226,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
           recording={field.voice.recording}
           hasContent={sender.hasContent}
           sendLabel={send.label}
-          sendKey={sendKey}
+          sendCommand={fieldKeys.submit}
           onSubmit={() => field.submit("plain")}
           plain={send.compacting}
           // 録音中は、文字起こしが済むまでほかの送り先には送らない（viaReady）

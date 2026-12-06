@@ -1,5 +1,4 @@
 import { ArrowDownToLine, ArrowUpToLine, Merge, Pencil, SendHorizontal, Trash2, X } from "lucide-react";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { queueKeys } from "./keys";
 import { useQueueActions } from "./queueContext";
@@ -17,7 +16,6 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
   const n = selected.length;
   // 作業中は止めずに、いまのやり取りに伝える（Runner の tell。メインエージェントがいまの手順の切れ目で読む）
   const stopping = busy ? "（作業は止めずに、いまのやり取りに足す）" : "";
-  const clearKey = useCommandKeys(queueKeys.clearSelection);
   return (
     <div className="queued-head-tools">
       <span className="queued-head-group queued-head-moves" role="group" aria-label={`選んだ ${n} 件の並べ替え`}>
@@ -59,7 +57,7 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
           title={`選んだ ${n} 件を消す（確かめてから）`}
           onClick={group.remove}
         />
-        <IconButton icon={X} iconSize={13} label="選ぶのをやめる" title={withKey("選ぶのをやめる", clearKey)} onClick={clearSelection} />
+        <IconButton icon={X} iconSize={13} label="選ぶのをやめる" command={queueKeys.clearSelection} onClick={clearSelection} />
       </span>
     </div>
   );

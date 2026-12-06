@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { fileMenuItems, fileMenuLabel, type FileMenuContext, type FileMenuGroup, type FileMenuTarget } from "./fileMenuItems";
 
 /** 押したものを控える操作 */
@@ -14,7 +15,6 @@ function context(explorer: boolean) {
     openTab: (path, staged) => calls.push(`tab ${path} ${staged}`),
     openInToolPanelFiles: (path) => calls.push(`files ${path}`),
     onFindInFolder: (folder) => calls.push(`find ${folder}`),
-    renameKey: "Enter",
   };
   return { ctx, calls };
 }
@@ -37,10 +37,9 @@ test("fileMenuItems: ツールパネルのファイルの木のファイル・�
   assert.deepEqual(labels(fileMenuItems(file("dist", { dir: true, ignored: true }), ctx))[0], ["フォルダー内を検索"]);
   assert.deepEqual(labels(fileMenuItems(null, ctx)), [["新しいファイル…", "新しいフォルダー…"], ["paths:/"]]);
   assert.equal(fileMenuLabel(null), "ファイルの操作");
-  // 「名前を変更」の説明に、名前を変えるキーを添える（キーを外していれば説明を出さない）
-  const titleOf = (groups: FileMenuGroup[]) => groups.flatMap((g) => (g.kind === "actions" ? g.items : [])).find((i) => i.label === "名前を変更")?.title;
-  assert.equal(titleOf(one), "Enter でも変えられます");
-  assert.equal(titleOf(fileMenuItems(file("src/a.ts"), { ...ctx, renameKey: null })), undefined);
+  // 「名前を変更」の右端には、行にピントがあるときの名前を変えるキーを出す（キーを外していればメニューが何も出さない）
+  const commandOf = (groups: FileMenuGroup[]) => groups.flatMap((g) => (g.kind === "actions" ? g.items : [])).find((i) => i.label === "名前を変更")?.command;
+  assert.equal(commandOf(one), itemKeys.rename);
 });
 
 test("fileMenuItems: 変更の一覧のファイルはツールパネルのファイルで開け、作る・ゴミ箱は出さない", () => {

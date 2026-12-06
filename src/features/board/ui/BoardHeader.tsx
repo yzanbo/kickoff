@@ -82,7 +82,7 @@ function BoardSearch({ query, onChange }: { query: string; onChange: (query: str
   return (
     <SearchField className="board-search" value={query} onChange={onChange} placeholder={withKey("チャット名で検索", findKeys)} label="このボードのチャットを名前で検索">
       {/* チャットの中の文言を探すときは、全文検索のパネルへ */}
-      <IconButton icon={TextSearch} iconSize={13} size="xs" className="chat-search-content" label="チャットの中の文言を検索" onClick={openContentSearch} />
+      <IconButton icon={TextSearch} iconSize={13} size="xs" className="chat-search-content" label="チャットの中の文言を検索" command="palette.contentSearch" onClick={openContentSearch} />
     </SearchField>
   );
 }

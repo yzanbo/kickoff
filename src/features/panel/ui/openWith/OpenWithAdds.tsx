@@ -18,7 +18,8 @@ function SplitAdd({
 }: {
   kind: OpenWithKind;
   pane: PaneLeaf;
-  icon: { icon: LucideIcon; label: string; title: string } & ButtonHTMLAttributes<HTMLButtonElement>;
+  /** command はキーのある操作の id（ブラウザ・ターミナルの機能が一覧に入れる。panel はその機能を読まないので id で書く） */
+  icon: { icon: LucideIcon; label: string; title: string; command?: string } & ButtonHTMLAttributes<HTMLButtonElement>;
   caret: { label: string; title: string };
 }) {
   const openWith = useContext(OpenWithContext);
@@ -48,7 +49,7 @@ export function BrowserAdds({ panel, pane }: { panel: PanelController; pane: Pan
       <SplitAdd
         kind="browser"
         pane={pane}
-        icon={{ icon: Globe, label: "ブラウザを開く", title: "ブラウザを新しいタブで開く", onClick: () => panel.openBrowser() }}
+        icon={{ icon: Globe, label: "ブラウザを開く", title: "ブラウザを新しいタブで開く", command: "browser.newTab", onClick: () => panel.openBrowser() }}
         caret={{ label: "ブラウザの開き方", title: "新しいタブで開く・外のブラウザで開く・外のブラウザを選ぶ" }}
       />
     </span>
@@ -70,6 +71,7 @@ export function TerminalAdds({ pane }: { panel: PanelController; pane: PaneLeaf 
             label: "ターミナルを開く",
             title: "ターミナルを新しいタブで開く（チャットを表示しているときは、その作業場所で開く）",
             className: "panel-tab-terminal",
+            command: "terminal.new",
             "aria-haspopup": terminals > 1 ? "menu" : undefined,
             "aria-expanded": terminals > 1 ? openWith.picking : undefined,
             onClick: (e) => openWith.openTerminal(e, pane),

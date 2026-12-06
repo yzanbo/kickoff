@@ -1,7 +1,6 @@
 import "./TabbedDialog.css";
 import type { LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { useTabs } from "@/foundation/ui/kit/tabs/useTabs";
@@ -45,12 +44,11 @@ export function TabbedDialog<K extends string>({
   const { ref: dialogRef, ...dialog } = useModalDialog({ focusSelf: true });
   const [section, setSection] = useState<K>(initial ?? sections[0].key);
   const tabs = useTabs<K>({ keys: sections.map((s) => s.key), value: section, onChange: setSection, orientation: "vertical", label });
-  const closeKey = useCommandKeys(dialogKeys.close);
   return (
     <dialog ref={dialogRef} className="dialog floating tabbed-dialog" tabIndex={-1} onClose={onClose} {...dialog.backdropProps}>
       <header className="tabbed-dialog-head">
         <h2>{title}</h2>
-        <CloseButton title={withKey("閉じる", closeKey)} iconSize={16} onClick={dialog.close} />
+        <CloseButton command={dialogKeys.close} iconSize={16} onClick={dialog.close} />
       </header>
       {banner}
       <div className="tabbed-dialog-body">

@@ -48,14 +48,14 @@ const SAVE_LABELS: Record<DocumentStatus, string> = {
 export function NoteSaveState({ status, titleChanged, shown, savable, onSave }: { status: DocumentStatus; titleChanged: boolean; shown: boolean; savable: boolean; onSave: () => void }) {
   const unsaved = status === "dirty" || status === "conflict" || status === "error" || titleChanged;
   const shownStatus = titleChanged && status === "saved" ? "dirty" : status;
-  // 未保存の文とボタンの説明に添える保存のキー（なければ添えない）
+  // 未保存の文に添える保存のキー（なければ添えない。ボタンは command で説明と読み上げに添える）
   const saveKey = useCommandKeys(documentKeys.save);
   return (
     <>
       <span className={cx("note-save-state", unsaved && "warn")} role="status">
         {shown && (shownStatus === "dirty" && saveKey ? `${SAVE_LABELS.dirty}（${saveKey} で保存）` : SAVE_LABELS[shownStatus])}
       </span>
-      {savable && <IconButton icon={Save} label="保存" keys={saveKey ?? undefined} disabled={(status === "saved" && !titleChanged) || status === "saving"} onClick={onSave} />}
+      {savable && <IconButton icon={Save} label="保存" command={documentKeys.save} disabled={(status === "saved" && !titleChanged) || status === "saving"} onClick={onSave} />}
     </>
   );
 }

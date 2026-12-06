@@ -24,7 +24,7 @@ const TOGGLE_ICONS: Record<ToolPanelPosition, { open: LucideIcon; close: LucideI
  * 右に置いたときは、▾ がアイコンの左なので、アイコンはツールバーと同じ縦の線に乗る（LayoutToggles.css）。別ウィンドウを開けない画面（ブラウザで開いたもの）は開閉と位置だけ。
  * inWindow: ツールパネルを別ウィンドウへ移している間
  */
-export function ToolPanelButton({ open, inWindow, shown, keys, onToggle }: { open: boolean; inWindow: boolean; shown: ToolPanelPosition; keys: string | null; onToggle: () => void }) {
+export function ToolPanelButton({ open, inWindow, shown, onToggle }: { open: boolean; inWindow: boolean; shown: ToolPanelPosition; onToggle: () => void }) {
   const [action, setAction] = useSetting(storage.settings.sideButtonAction);
   const icons = TOGGLE_ICONS[shown];
   return (
@@ -32,7 +32,7 @@ export function ToolPanelButton({ open, inWindow, shown, keys, onToggle }: { ope
       name="ツールパネル"
       open={open}
       inWindow={inWindow}
-      keys={keys}
+      command="projects.toggleToolPanel"
       action={action}
       onActionChange={setAction}
       onToggle={onToggle}

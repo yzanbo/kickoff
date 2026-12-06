@@ -57,7 +57,7 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
     return codeSearchFocus.subscribe(focusQuery);
   }, []);
 
-  // 読み上げの名前とボタンの説明に添えるキー（キーのないものは省く）
+  // 入力欄の読み上げの名前に添えるキー（キーのないものは省く。ボタンは command で説明と読み上げに添える）
   const olderKey = useCommandKeys(filesKeys.searchOlder);
   const newerKey = useCommandKeys(filesKeys.searchNewer);
   const historyKeys = [olderKey, newerKey].filter(Boolean).join(" / ");
@@ -126,7 +126,7 @@ export function SearchView({ search, root, replacer, selected, onSelect, onHideL
                 }}
               />
               <Toggle icon={CaseUpper} label="大文字と小文字を保持する（FOO → BAR・Foo → Bar）" on={search.preserveCase} onClick={() => search.setPreserveCase(!search.preserveCase)} />
-              <IconButton icon={ReplaceAll} iconSize={15} label="すべて置換" keys={replaceAllKey ?? undefined} className="code-search-toggle" disabled={!canReplace} onClick={replacer.replaceAll} />
+              <IconButton icon={ReplaceAll} iconSize={15} label="すべて置換" command={filesKeys.searchReplaceAll} className="code-search-toggle" disabled={!canReplace} onClick={replacer.replaceAll} />
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 import { Download, Expand, Shrink, ZoomIn, ZoomOut } from "lucide-react";
 import type { ReactNode } from "react";
-import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { CopyButton } from "@/foundation/ui/kit/CopyButton";
@@ -37,9 +37,6 @@ export function ImageView({
 }) {
   const { stageRef: zoomStageRef, ...zoom } = useImageZoom();
   const menu = useImageMenu();
-  const zoomInKey = useCommandKeys(imageKeys.zoomIn);
-  const zoomOutKey = useCommandKeys(imageKeys.zoomOut);
-  const fitKey = useCommandKeys(imageKeys.fit);
 
   useWindowEvent(
     "keydown",
@@ -61,15 +58,17 @@ export function ImageView({
       <ViewerHead name={image.name} onClose={onClose}>
         {nav}
         <span className="image-viewer-tools">
-          <IconButton icon={ZoomOut} label="縮小" title={withKey("縮小", zoomOutKey)} iconSize={16} onClick={zoom.zoomOut} />
+          <IconButton icon={ZoomOut} label="縮小" command={imageKeys.zoomOut} iconSize={16} onClick={zoom.zoomOut} />
           <span className="image-viewer-zoom" aria-live="polite" aria-label={`倍率 ${zoom.percent}%`}>
             {zoom.percent}%
           </span>
-          <IconButton icon={ZoomIn} label="拡大" title={withKey("拡大", zoomInKey)} iconSize={16} onClick={zoom.zoomIn} />
+          <IconButton icon={ZoomIn} label="拡大" command={imageKeys.zoomIn} iconSize={16} onClick={zoom.zoomIn} />
           <IconButton
             icon={zoom.fitted ? Expand : Shrink}
             label={zoom.fitted ? "100%（実寸）で表示" : "画面に合わせる"}
-            title={zoom.fitted ? "100%（実寸）で表示（ダブルクリックでも）" : `画面に合わせる（${fitKey ? `${fitKey}・` : ""}ダブルクリックでも）`}
+            title={zoom.fitted ? "100%（実寸）で表示（ダブルクリックでも）" : "画面に合わせる（ダブルクリックでも）"}
+            // 画面に合わせるキーは合わせるだけ（実寸には戻さない）なので、画面に合わせる向きのときだけ添える
+            command={zoom.fitted ? null : imageKeys.fit}
             iconSize={16}
             onClick={zoom.toggleActual}
           />

@@ -1,7 +1,6 @@
 import "./QueuedRow.css";
 import { Check, SendHorizontal, X } from "lucide-react";
 import type { Attachment } from "@shared/chat/types";
-import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { AttachmentChips } from "@/features/attachments/ui";
@@ -74,10 +73,8 @@ export function QueuedEditor({
   // 開いたら文の終わりから書き始める（離れる前に書いていたら、戻ったときにピントとキャレットを戻す）
   const field = useMessageField({ value: text, onChange, onSubmit: (how) => save(how === "now"), onCancel, keys: EDITOR_KEYS, focusEnd: focusOnOpen, memoryKey: filesDraft.id });
   const sendLabel = busy ? "保存していま送る（止めずに、いまのやり取りに足す）" : "保存していま送る";
-  // ボタンの説明に添えるキー（キーがなければ添えない）
-  const saveKey = useCommandKeys(composerKeys.saveEdit);
-  const nowKey = useCommandKeys(queueKeys.saveEditAndSendNow);
-  const cancelKey = useCommandKeys(composerKeys.cancelEdit);
+  // アップロードの途中は押せず、説明を待つ理由にするので、保存と送るのボタンにキーを添えない
+  const uploading = files.uploading;
   const hasAttachments = attachments.length > 0 || files.files.length > 0;
   return (
     <div className={cx("queued-row editing", files.dragging && "file-over")} data-id={id} {...files.dropProps}>
@@ -108,26 +105,29 @@ export function QueuedEditor({
             <IconButton
               icon={Check}
               label="保存"
-              title={files.uploading ? "アップロードが終わるまでお待ちください" : withKey(ready ? "保存して送る" : "保存", saveKey)}
+              title={uploading ? "アップロードが終わるまでお待ちください" : ready ? "保存して送る" : undefined}
+              command={uploading ? null : composerKeys.saveEdit}
               iconSize={13}
               className="queued-editor-ok"
-              disabled={files.uploading}
+              disabled={uploading}
               // 録音中なら、止めて起こした文を入れてから保存する
               onClick={() => field.submit("plain")}
             />
             <IconButton
               icon={SendHorizontal}
               label={sendLabel}
-              title={files.uploading ? "アップロードが終わるまでお待ちください" : withKey(sendLabel, nowKey)}
+              title={uploading ? "アップロードが終わるまでお待ちください" : undefined}
+              command={uploading ? null : queueKeys.saveEditAndSendNow}
               iconSize={13}
               className={cx("queued-editor-send", field.heldHow === "now" && "held")}
-              disabled={files.uploading}
+              disabled={uploading}
               onClick={() => field.submit("now")}
             />
             <IconButton
               icon={X}
               label="やめる"
-              title={ready ? `やめる（${cancelKey ? `${cancelKey}。` : ""}元の文のまま送ります）` : withKey("やめる", cancelKey)}
+              title={ready ? "やめる（元の文のまま送ります）" : undefined}
+              command={composerKeys.cancelEdit}
               iconSize={13}
               onClick={onCancel}
             />

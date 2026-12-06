@@ -1,7 +1,7 @@
 import "./SearchField.css";
 import { Search, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { IconButton } from "./IconButton";
@@ -29,7 +29,6 @@ export function SearchField({
   /** 欄の右端に置くもの（全文検索を開くボタンなど） */
   children?: ReactNode;
 }) {
-  const clearKey = useCommandKeys(fieldKeys.clearSearch);
   return (
     <div className={cx("search-field", className)}>
       <Search size={13} className="muted" aria-hidden />
@@ -49,7 +48,7 @@ export function SearchField({
         }}
       />
       {value && (
-        <IconButton icon={X} iconSize={12} className="search-field-clear" label="検索を解除" keys={clearKey ?? undefined} onClick={() => onChange("")} />
+        <IconButton icon={X} iconSize={12} className="search-field-clear" label="検索を解除" command={fieldKeys.clearSearch} onClick={() => onChange("")} />
       )}
       {children}
     </div>

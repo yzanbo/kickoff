@@ -146,7 +146,7 @@ test("runCommand・useCommandKeys・KeyHint: 表のコマンドを id で走ら�
   renderToString(createElement(Probe));
   assert.equal(shown[0] === "⌘," || shown[0] === "Ctrl+,", true);
   assert.deepEqual(shown.slice(1), [null, null]);
-  assert.match(renderToString(createElement(KeyHint, { keys: "mod+k" })), /<kbd>(⌘K|Ctrl\+K)<\/kbd>/);
+  assert.match(renderToString(createElement(KeyHint, { keys: "mod+k" })), /<kbd aria-hidden="true">(⌘K|Ctrl\+K)<\/kbd>/);
   assert.equal(renderToString(createElement(KeyHint, { command: "none" })), "");
 });
 
@@ -334,7 +334,7 @@ test("useCommandKeys・KeyHint: その場所だけで効くキーは宣言を渡
   };
   renderToString(createElement(Probe));
   assert.deepEqual(shown, ["Esc"]);
-  assert.equal(renderToString(createElement(KeyHint, { command: stop })), "<kbd>Esc</kbd>");
+  assert.equal(renderToString(createElement(KeyHint, { command: stop })), '<kbd aria-hidden="true">Esc</kbd>');
 });
 
 test("withKey: キーがあれば文に「（キー）」を添え、なければ文だけ（外したキーを「（null）」と出さない）", () => {

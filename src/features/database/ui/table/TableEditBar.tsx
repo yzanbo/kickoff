@@ -1,7 +1,7 @@
 import "./TableEditBar.css";
 import { FileUp, Plus, Save, Undo2 } from "lucide-react";
 import type { DbConnection } from "@shared/database/types";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeyProps } from "@/foundation/ui/commands";
 import { documentKeys } from "@/foundation/ui/kit/keys";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import type { TableEditsState } from "./useTableEdits";
@@ -12,8 +12,8 @@ import type { TableEditsState } from "./useTableEdits";
  */
 export function TableEditBar({ state, connection, onAddRow, onImportCsv }: { state: TableEditsState; connection: DbConnection; onAddRow: () => void; onImportCsv: () => void }) {
   const { counts, writable, isTable, keyColumns, write, saving } = state;
-  // 「保存」の説明に添えるキー（なければ添えない）
-  const saveKey = useCommandKeys(documentKeys.save);
+  // 「保存」の説明と読み上げに添える保存のキー（なければ添えない）
+  const saveKeyProps = useCommandKeyProps(documentKeys.save, { tip: "流す SQL を見せて確かめてから、まとめて保存する", disabled: saving });
   const parts = [
     counts.updates > 0 && `書き換え ${counts.updates.toLocaleString()} 行`,
     counts.inserts > 0 && `追加 ${counts.inserts.toLocaleString()} 行`,
@@ -58,7 +58,7 @@ export function TableEditBar({ state, connection, onAddRow, onImportCsv }: { sta
             <button type="button" className="btn" data-size="sm" disabled={saving} onClick={() => void state.discard()} data-tip="保存していない変更をすべて捨てる">
               <Undo2 size={12} aria-hidden /> 取り消す
             </button>
-            <button type="button" className="btn btn-primary" data-size="sm" disabled={saving} onClick={() => void state.save()} data-tip="流す SQL を見せて確かめてから、まとめて保存する" data-tip-keys={saveKey ?? undefined}>
+            <button type="button" className="btn btn-primary" data-size="sm" disabled={saving} onClick={() => void state.save()} {...saveKeyProps}>
               <Save size={12} aria-hidden /> {saving ? "保存中…" : "保存"}
             </button>
           </>
