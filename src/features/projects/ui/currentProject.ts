@@ -10,14 +10,18 @@ export function loadCurrentProject(): number | undefined {
   return readSetting(storage.settings.currentProject) || undefined;
 }
 
+/** サイドバーで最後に選んでいたプロジェクト（loadCurrentProject と同じ値。ほかのウィンドウで選び直しても描き直す） */
+export function useSavedCurrentProject(): number | undefined {
+  return useSetting(storage.settings.currentProject)[0] || undefined;
+}
+
 /**
  * URL にプロジェクトがない画面（全プロジェクト）で使うプロジェクト: サイドバーで最後に選んでいたもの（共通も。もうなければ利用者のプロジェクトの先頭、
  * 1 つもなければ共通。共通も使えなければ undefined。決め方は fallbackTargetOf）。
  * ⌘N・全プロジェクトのボードの「新規」の作成先と、全プロジェクトの画面のツールパネルの持ち主（サイドバーで選び直すと描き直す）
  */
 export function useFallbackProject(): number | undefined {
-  const current = useSetting(storage.settings.currentProject)[0] || undefined;
-  return fallbackTargetOf(current, useProjects());
+  return fallbackTargetOf(useSavedCurrentProject(), useProjects());
 }
 
 /**

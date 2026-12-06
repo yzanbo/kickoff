@@ -7,7 +7,7 @@ import { useCommandHandler } from "@/foundation/ui/commands";
 import { href, navigate, routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
-import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, loadCurrentProject, saveCurrentProject, useProjectMenu, firstTargetOf } from "@/features/projects/ui";
+import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, loadCurrentProject, saveCurrentProject, useProjectMenu, firstTargetOf, useSavedCurrentProject } from "@/features/projects/ui";
 import { chatListSettings, projectKey } from "@/features/chatList/ui";
 import { waitingChats, useChatStates, useChatSearch, useChatsWithChildrenByProject } from "@/features/chat/ui";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
@@ -75,6 +75,11 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     },
   });
   const [currentId, setCurrentId] = useState(loadCurrentProject);
+  // ほかのウィンドウ（別ウィンドウのサイドバー）で選び直したら、このウィンドウの選んでいるものも合わせる（古いまま保存し直さないように）
+  const savedId = useSavedCurrentProject();
+  useEffect(() => {
+    if (savedId !== undefined) setCurrentId(savedId);
+  }, [savedId]);
   // 下の丸の右クリックメニュー（プロジェクトに対する操作）
   const projectMenu = useProjectMenu(projects);
   // チャット一覧の開閉（プロジェクトのまとまりのキーで覚える。見出しの行の「すべて閉じる / 開く」でそろえる）。set は参照が変わらない（memo したページに渡す）
@@ -114,9 +119,12 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     else navigate({ name: "project", id, tab: "board" });
   };
 
+  // 保存するのは選んでいるものが替わったときだけ（同じプロジェクトの中身が変わって描き直したときに保存し直すと、
+  // ほかのウィンドウで選び直した値を、このウィンドウの古い値で上書きする）
+  const currentKey = current?.id;
   useEffect(() => {
-    if (current) saveCurrentProject(current.id);
-  }, [current]);
+    if (currentKey !== undefined) saveCurrentProject(currentKey);
+  }, [currentKey]);
 
   // 縦並びでは、選んだプロジェクト（ショートカット・開いた画面）が見えるところまでスクロールする
   useEffect(() => {
