@@ -1,7 +1,7 @@
 // キーの登録の一覧の項目のキー（KeyCombo）を、Monaco のキー（KeyMod と KeyCode を足した数）に直す。
 // ファイルのエディタ（Monaco）は自分のキー（⌘F の Monaco の検索の欄など）に当たると止める（preventDefault と stopPropagation）ので、
 // Kickoff が足すキー（保存・折り返し・検索）は部品の keydown でなく Monaco に登録し、Monaco のキーより先に効かせる。登録するキーは、その項目のいまのキーから作る
-import { codeOfKey, currentKeysOf, splitCombo, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { codeOfKey, currentKeysOf, isSequence, splitCombo, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import type { KeyCode } from "./monacoEditor";
 
 /** Monaco のキーの名前（KeyCode の名前） */
@@ -37,9 +37,10 @@ function monacoKeyName(key: string): MonacoKeyName | null {
 
 /**
  * キーの書き方 1 つを Monaco のキーにする。直せなければ null（Monaco にないキー・渡した KeyCode にないキー・書き方にない修飾キー・
- * ⇧ で出る記号（+ ? など。配列でキーの位置が違う））。記号は、⇧ を問わない Kickoff の判定（keyCombo）と違い、Monaco では ⇧ もちょうど比べる
+ * ⇧ で出る記号（+ ? など。配列でキーの位置が違う）・2 回押すキー（Kickoff が先に受ける））。記号は、⇧ を問わない Kickoff の判定（keyCombo）と違い、Monaco では ⇧ もちょうど比べる
  */
 export function monacoKeybinding(combo: KeyCombo, table: MonacoKeyTable): number | null {
+  if (isSequence(combo)) return null;
   const { mods, key } = splitCombo(combo);
   const name = monacoKeyName(key);
   let binding = name === null ? undefined : table.KeyCode[name];

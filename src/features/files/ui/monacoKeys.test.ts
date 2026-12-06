@@ -14,6 +14,8 @@ test("monacoKeybinding: 修飾キーは mod → CtrlCmd・ctrl → WinCtrl・shi
   // 1 文字の英字は大文字・小文字を区別しない（keyCombo の判定と同じ）
   assert.equal(monacoKeybinding("mod+S", table), 2048 | 49);
   assert.equal(monacoKeybinding("alt+code:KeyZ", table), 512 | 56);
+  // 2 回押すキーは Monaco に渡さない（Kickoff が先に受ける）
+  assert.equal(monacoKeybinding("mod+k mod+s", table), null);
   assert.equal(monacoKeybinding("alt+mod+code:KeyF", table), 512 | 2048 | 36);
   assert.equal(monacoKeybinding("ctrl+shift+Enter", table), 256 | 1024 | 3);
   assert.equal(monacoKeybinding("Escape", table), 9);
