@@ -37,7 +37,7 @@ interface Props {
 
 /**
  * 入力欄の上の「ノート」の一覧の木（ノートのタブと同じフォルダの並び。開いているフォルダの中だけ描き、開閉は高さをなめらかに変える `Collapse`）。
- * フォルダの行は押すと開閉し、ノートの行は押す・名前を変えるキー（ここでは名前を変えないので、名前を変えられない一覧の物と同じく開く。itemKeys.rename）で開く。
+ * フォルダの行は押すと開閉し、ノートの行は押す・開くキー・名前を変えるキー（ここでは名前を変えないので、名前を変えられない一覧の物と同じく開く。itemKeys.open・itemKeys.rename）で開く。
  * ノートの行の右に「このチャットに追加」と開く場所のボタン。
  * 行をドラッグしてフォルダへ落とすと動かす（ノートのタブの木と同じ `useNoteRowDrag`。落とす先のフォルダは行と中身をまとめて囲む）
  */
@@ -83,8 +83,12 @@ export function NoteChipTree(props: Props) {
               style={style}
               title={node.path}
               onClick={() => onOpen(node.path)}
-              // 行の中のボタン（このチャットに追加・開く場所）で押したキーは、そのボタンのもの（行のノートは開かない）
-              onKeyDown={(k) => k.target === k.currentTarget && matchKeyOf(k, itemKeys.rename) && onOpen(node.path)}
+              // 行の中のボタン（このチャットに追加・開く場所）で押したキーは、そのボタンのもの（行のノートは開かない）。Space で下へ流れないようにする
+              onKeyDown={(k) => {
+                if (k.target !== k.currentTarget || !(matchKeyOf(k, itemKeys.open) || matchKeyOf(k, itemKeys.rename))) return;
+                k.preventDefault();
+                onOpen(node.path);
+              }}
               {...rowProps(node)}
             >
               {/* フォルダの行の開閉の矢印の分だけ空けて、名前の頭をそろえる */}

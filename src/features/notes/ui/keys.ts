@@ -1,6 +1,6 @@
 // notes のその場所だけで効くキー（キーの登録の一覧に contributes.ts が入れる。部品は matchKeyOf・useCommandKeys で、表のセル・本文の CodeMirror は entryBinding で読む）。
 // 保存は文書の保存のキー（documentKeys.save。本文・表のセル・題名の欄・CSV と Excel の表）、題名の欄で元の題名に戻すのは名前を変えている欄のやめるキー（fieldKeys.cancel）、
-// 入力欄の上の「ノート」の行を開くのは、名前を変えられない一覧の物と同じ名前を変えるキー（itemKeys.rename）を読む。
+// 入力欄の上の「ノート」の行を開くのは、名前を変えられない一覧の物と同じ開くキー・名前を変えるキー（itemKeys.open・itemKeys.rename）を読む。
 // 隠しファイルの切り替え（⌘⇧.）はどこでも効くキー（tree/hiddenFiles.ts）
 import { fixedKey, localKey } from "@/foundation/ui/commands";
 
