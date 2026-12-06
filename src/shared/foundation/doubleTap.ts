@@ -23,6 +23,9 @@ export interface TapKey {
   repeat?: boolean;
 }
 
+/** マウス・トラックパッドで押したことの知らせ（ほかのキーと同じく数え直す。⇧クリック・⌘クリックを続けて 2 回しても ⇧⇧・⌘⌘ にしない） */
+export const pointerTapKey = (time: number): TapKey => ({ type: "down", key: "Unidentified", time });
+
 /** KeyboardEvent の key → 修飾キー（Mac は ⌘ が mod・⌃ が ctrl。ほかは Ctrl が mod） */
 function modifierOf(key: string, mac: boolean): TapModifier | null {
   if (key === "Shift") return "shift";

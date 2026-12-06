@@ -4,7 +4,7 @@ import { isComposing, mayBeShortcut } from "@/foundation/ui/lib/keys";
 import { commands, entryOf, isCommand, readKeyOverrides, type CommandContext } from "./commands";
 import { commandContext, runCommand, runCommandKey } from "./runCommands";
 import { keyPlacesAt, partKeyTurn, partTakesFirst } from "./keyPlaces";
-import { feedDoubleTap, pendingStep, runSequenceKey } from "./keySequences";
+import { feedDoubleTap, interruptDoubleTap, pendingStep, runSequenceKey } from "./keySequences";
 import { onMainCommandRequest } from "./mainWindowRequests";
 
 /** キーを覚える欄（ショートカットの一覧で、新しいキーを押して覚えさせる欄）に付ける印。この中で押したキーは、どこでも効くキーとして走らせない */
@@ -59,6 +59,7 @@ export function useCommandShortcuts(window: "main" | "popout"): void {
     true,
     true,
   );
+  useWindowEvent("pointerdown", interruptDoubleTap, true, true);
 }
 
 /** 部品の中のキーを、部品より先に、どこでも効くキーとして走らせる（走らせたら true。その場所のキー・部品だけのキー・変換中は部品に任せる） */

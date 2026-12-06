@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { createDoubleTap, type TapKey } from "./doubleTap";
+import { createDoubleTap, pointerTapKey, type TapKey } from "./doubleTap";
 
 /** 知らせを順に渡し、知らせが返った位置と修飾キー */
 function feed(keys: readonly TapKey[], mac = true): string[] {
@@ -43,4 +43,8 @@ test("createDoubleTap: 変換中・押し続けの繰り返しは数えない。
   assert.deepEqual(feed([down("Shift", 0), down("Shift", 30, { repeat: true }), up("Shift", 60), down("Shift", 100), up("Shift", 150)]), ["4:shift"]);
   assert.deepEqual(feed([down("Control", 0), up("Control", 50), down("Control", 100), up("Control", 150)], false), ["3:mod"]);
   assert.deepEqual(feed([down("Meta", 0), up("Meta", 50), down("Meta", 100), up("Meta", 150)], false), []);
+});
+
+test("pointerTapKey: 間にクリックがあれば数え直す（⇧クリックを続けて 2 回）", () => {
+  assert.deepEqual(feed([down("Shift", 0), up("Shift", 100), pointerTapKey(150), down("Shift", 200), up("Shift", 250)]), []);
 });

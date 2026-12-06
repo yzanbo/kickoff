@@ -14,6 +14,8 @@ interface Toast {
   busy?: boolean;
   /** 閉じるボタンで閉じたときに呼ぶ（時間では消さない知らせを、利用者がやめたとき） */
   onClose?: () => void;
+  /** 閉じるまで出す（ほかの知らせが増えても押し出さない。showStickyToast） */
+  sticky?: boolean;
 }
 
 /** 出しておく時間 */
@@ -24,10 +26,23 @@ let nextId = 1;
 
 const dismiss = (id: number) => toasts.set((list) => list.filter((t) => t.id !== id));
 
-/** 知らせを出す（同時に 3 つまで。古いものから消す） */
+/** 同時に出す知らせの数 */
+const MAX_TOASTS = 3;
+
+/** 知らせを足した並び（MAX_TOASTS を超えたら古いものから消す。閉じるまで出す知らせは消さない: 2 つ目を待っているのに知らせだけ消えると、押したキーが黙って捨てられる） */
+export function withToast<T extends { sticky?: boolean }>(list: readonly T[], toast: T): T[] {
+  const next = [...list, toast];
+  for (let i = 0; next.length > MAX_TOASTS && i < next.length - 1; ) {
+    if (next.at(i)?.sticky) i++;
+    else next.splice(i, 1);
+  }
+  return next;
+}
+
+/** 知らせを出す（同時に 3 つまで。古いものから消す: withToast） */
 export function showToast(message: string, action?: Toast["action"]) {
   const id = nextId++;
-  toasts.set((list) => [...list.slice(-2), { id, message, action }]);
+  toasts.set((list) => withToast(list, { id, message, action }));
   setTimeout(() => dismiss(id), TOAST_MS);
 }
 
@@ -45,7 +60,7 @@ export interface ProgressToast {
 /** 進行中の知らせを出す（回る印つき。閉じるまで、または done / fail まで出したまま。timers は消す時の予約） */
 export function showProgressToast(message: string, timers: Pick<Timers, "timer"> = realTimers): ProgressToast {
   const id = nextId++;
-  toasts.set((list) => [...list.slice(-2), { id, message, busy: true }]);
+  toasts.set((list) => withToast(list, { id, message, busy: true }));
   const replace = (next: Omit<Toast, "id">) => toasts.set((list) => (list.some((t) => t.id === id) ? list.map((t) => (t.id === id ? { id, ...next } : t)) : list));
   const finish = (next: Omit<Toast, "id">) => {
     replace(next);
@@ -65,7 +80,7 @@ export function showProgressToast(message: string, timers: Pick<Timers, "timer">
  */
 export function showStickyToast(message: string, onClose?: () => void): () => void {
   const id = nextId++;
-  toasts.set((list) => [...list.slice(-2), { id, message, onClose }]);
+  toasts.set((list) => withToast(list, { id, message, onClose, sticky: true }));
   return () => dismiss(id);
 }
 

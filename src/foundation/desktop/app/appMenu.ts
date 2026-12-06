@@ -1,9 +1,10 @@
 import { app, BrowserWindow, Menu, webContents, type Input, type MenuItemConstructorOptions, type WebContents } from "electron";
-import { createDoubleTap, type TapModifier } from "@shared/foundation/doubleTap";
+import { createDoubleTap, pointerTapKey, type TapModifier } from "@shared/foundation/doubleTap";
 import { DEVTOOLS_MENU_ID, type AppMenuItemSpec, type AppMenuPassKey } from "@shared/foundation/ipc";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { appMenuTemplate, sameMenuItems } from "./appMenuTemplate";
 import { firstKeyOf, type FirstKey } from "./firstKeys";
+import { createRendererLifetimeWatcher } from "./rendererLifetime";
 import { tapKeyOfInput, waitedKeyOf } from "./sequenceKeys";
 
 /**
@@ -29,8 +30,10 @@ let items: AppMenuItemSpec[] = [];
 let passKeys: AppMenuPassKey[] = [];
 /** 画面が渡した、修飾キー 2 回のキーがある修飾キー（届くまでは空） */
 let taps: TapModifier[] = [];
-/** 2 つ続けるキーの 2 つ目を待っている画面（ウィンドウの画面。待っていなければ null） */
-let waitingHost: WebContents | null = null;
+/** 2 つ続けるキーの 2 つ目を待っている画面（ウィンドウの画面。本体と別ウィンドウが同時に待てるので画面ごと） */
+const waitingHosts = new WeakSet<WebContents>();
+/** 待っている間に読み込み直す・落ちる・閉じた画面は、待つのをやめたと知らせないので外す（新しい画面は待っていない状態から始まる） */
+const watchWaitingHost = createRendererLifetimeWatcher((contents) => waitingHosts.delete(contents));
 /** 入れ子の文書の中で押した修飾キーを数える（画面の文書で押したキーは画面が数える。ピントは 1 つなので全体で 1 つ） */
 const countTap = createDoubleTap(process.platform === "darwin");
 
@@ -103,16 +106,21 @@ function countNestedTap(contents: WebContents, input: Input) {
  */
 function watchFirstKeys() {
   app.on("web-contents-created", (_e, contents) => {
+    // 入れ子の文書の中のクリックでも数え直す（ページの ⇧クリックを続けても ⇧⇧ にしない）
+    contents.on("input-event", (_event, input) => {
+      if (input.type === "mouseDown") countTap(pointerTapKey(Date.now()));
+    });
     contents.on("before-input-event", (event, input) => {
       if (input.type !== "keyDown" && input.type !== "keyUp") return;
       if (!nestedFocus(contents)) return;
       countNestedTap(contents, input);
       if (input.type !== "keyDown" || input.isComposing) return;
       const host = hostOf(contents);
-      const waited = host && waitingHost === host ? waitedKeyOf(input) : null;
+      const waited = host && waitingHosts.has(host) ? waitedKeyOf(input) : null;
       if (host && waited) {
         event.preventDefault();
-        sendEvent(host, "appMenu", "onSequenceKey", waited);
+        // 1 つ目を押し続けた繰り返しは止めるだけ（2 つ目にしない。待ち続ける）
+        if (!input.isAutoRepeat) sendEvent(host, "appMenu", "onSequenceKey", waited);
         return;
       }
       const first = firstKeyOf(input, items);
@@ -142,7 +150,11 @@ export const appMenuHandlers: IpcHandlers["appMenu"] = {
     build();
   },
   setKeyWait: (e, waiting) => {
-    if (waiting) waitingHost = e.sender;
-    else if (waitingHost === e.sender) waitingHost = null;
+    if (!waiting) {
+      waitingHosts.delete(e.sender);
+      return;
+    }
+    waitingHosts.add(e.sender);
+    watchWaitingHost(e.sender);
   },
 };

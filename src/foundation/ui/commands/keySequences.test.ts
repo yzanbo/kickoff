@@ -43,6 +43,9 @@ test("runSequenceKey: 待っている間、修飾キーだけは待ち続け、E
   runSequenceKey(keyInput("k", { metaKey: true }), main, list, true);
   assert.equal(runSequenceKey(keyInput("Meta", { metaKey: true }), main, list, true), false);
   assert.equal(pendingStep.get(), "mod+k");
+  // 1 つ目を押し続けた繰り返しは止めるだけで待ち続ける
+  assert.equal(runSequenceKey({ ...keyInput("k", { metaKey: true }), repeat: true }, main, list, true), true);
+  assert.equal(pendingStep.get(), "mod+k");
   assert.equal(runSequenceKey(keyInput("Escape"), main, list, true), true);
   assert.equal(pendingStep.get(), null);
   runSequenceKey(keyInput("k", { metaKey: true }), main, list, true);

@@ -3,7 +3,7 @@
 // Esc でやめ、合わないキーを押したらやめてそのキーは捨てる（欄に入れない・ほかの操作も動かさない）。修飾キーだけを押しても待ち続ける。
 // 修飾キー 2 回（⇧⇧）: @shared/foundation/doubleTap の決まりで数え、2 回目に離したときに走らせる（作ったキーの知らせ = 入れ子の文書から渡し直したキーは数えない。
 // 入れ子の文書の中で押したキーはメインが数えて知らせる: shell/appMenu.ts）
-import { createDoubleTap, type TapKey, type TapModifier } from "@shared/foundation/doubleTap";
+import { createDoubleTap, pointerTapKey, type TapKey, type TapModifier } from "@shared/foundation/doubleTap";
 import { IS_MAC, isComposing, isModifierKey, type KeyInput } from "@/foundation/ui/lib/keys";
 import { createCell } from "@/foundation/ui/store";
 import { commands, currentKeysOf, isCommand, readKeyOverrides, type Command, type CommandContext, type KeyEntry, type KeyOverrides } from "./commands";
@@ -61,7 +61,7 @@ export const stopWaiting = (): void => pendingStep.set(null);
 
 /**
  * 押したキーを 2 つ続けるキーとして扱う（扱ったら true。呼んだ側はキーを止める）: 待っていれば 2 つ目として合う操作を走らせる（合わなければ捨てる。Esc はやめるだけ）。
- * 待っていなければ、1 つ目に合えば待ち始める。押し続けの繰り返し・変換中のキーでは待ち始めない
+ * 待っていなければ、1 つ目に合えば待ち始める。押し続けの繰り返し・変換中のキーでは待ち始めない（待っている間の繰り返しは止めて待ち続ける）
  */
 export function runSequenceKey(
   e: KeyInput & { repeat?: boolean },
@@ -73,6 +73,8 @@ export function runSequenceKey(
   const first = pendingStep.get();
   if (first !== null) {
     if (isModifierKey(e)) return false;
+    // 1 つ目を押し続けた繰り返しは止めるだけで待ち続ける（2 つ目にすると、少し長く押しただけでやめになる）
+    if (e.repeat) return true;
     stopWaiting();
     if (e.key !== "Escape") runFirstMatch(list, ctx, secondStepMatch(first, e, readKeyOverrides(), mac), toMain);
     return true;
@@ -95,6 +97,11 @@ const countTap = createDoubleTap(IS_MAC);
 export function tapKeyOf(e: KeyboardEvent): TapKey | null {
   if (!e.isTrusted) return null;
   return { type: e.type === "keyup" ? "up" : "down", key: e.key, time: e.timeStamp, composing: e.isComposing, repeat: e.repeat };
+}
+
+/** マウス・トラックパッドで押したら数え直す（⇧クリック・⌘クリックの選び方を続けても ⇧⇧・⌘⌘ を走らせない） */
+export function interruptDoubleTap(e: PointerEvent): void {
+  if (e.isTrusted) countTap(pointerTapKey(e.timeStamp));
 }
 
 /** キーの知らせを数え、修飾キー 2 回になったら、その操作を走らせる（走らせたら true） */
