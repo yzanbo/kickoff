@@ -15,6 +15,11 @@ export function rangeOf<K>(order: readonly K[], from: K | null, to: K): K[] {
   return order.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 
+/** 選んでいるもの（picked）から、いまない項目を外す（外すものがなければ同じ配列を返す。描くたびに呼んでも state を替えないように） */
+export function keepAlive<K>(picked: readonly K[], alive: ReadonlySet<K>): readonly K[] {
+  return picked.every((k) => alive.has(k)) ? picked : picked.filter((k) => alive.has(k));
+}
+
 /** 選んでいるもの（picked）に keys を足す（並びは選んだ順。重ねない） */
 export function addKeys<K>(picked: readonly K[], keys: readonly K[]): K[] {
   return [...new Set([...picked, ...keys])];
@@ -24,18 +29,23 @@ export function addKeys<K>(picked: readonly K[], keys: readonly K[]): K[] {
  * 一覧の複数選択。決まりは 1 つ:
  * ⌘ / Ctrl ＋クリックで 1 つずつ足す・外す（起点にする）、Shift ＋クリックで起点から押したものまでの範囲を、いま選んでいるものに足す
  * （選んだものは減らさない。起点がなければ押したものから）。ふつうのクリックは選ぶのをやめる（呼ぶ側はふだんの動きをする）。
- * order は範囲を決める並び（サイドバーは画面の並び、送信待ちは列の順）。existing はいまある項目で、消えたものは選択から外す。
+ * order は範囲を決める並び（サイドバーは画面の並び、送信待ちは列の順）。existing はいまある項目で、消えたものは消えたときに選択から外す
+ * （アーカイブ済みを出し直すなどで戻っても、選んだ状態で出さない）。起点が消えたら起点もなくす。
  * selected は existing の並びで返す。選ぶのをやめるキーで外すのは kit/list/itemKeyActions の clearPicksOnKey
  */
 export function useMultiSelect<K>(existing: readonly K[], order: () => readonly K[]) {
   const [picked, setPicked] = useState<readonly K[]>([]);
   const [anchor, setAnchor] = useState<K | null>(null);
   const alive = new Set(existing);
-  const pickedSet = new Set(picked);
+  // 消えた項目は、消えた回の描画で state からも外す（描いている間に state を合わせ直す React の決まった書き方。外すものがなければ何もしない）
+  const live = keepAlive(picked, alive);
+  if (live !== picked) setPicked(live);
+  if (anchor !== null && !alive.has(anchor)) setAnchor(null);
+  const pickedSet = new Set(live);
   const selected = existing.filter((k) => pickedSet.has(k));
   const ids = new Set(selected);
-  // 続けて呼んでも取りこぼさないよう、いまの値から足す・外す（消えた項目はそのときに外す）
-  const update = (change: (now: readonly K[]) => readonly K[]) => setPicked((prev) => change(prev.filter((k) => alive.has(k))));
+  // 続けて呼んでも取りこぼさないよう、いまの値から足す・外す（この回に消えた項目も外す）
+  const update = (change: (now: readonly K[]) => readonly K[]) => setPicked((prev) => change(keepAlive(prev, alive)));
 
   const toggle = (key: K) => {
     update((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]));
@@ -50,7 +60,7 @@ export function useMultiSelect<K>(existing: readonly K[], order: () => readonly 
     if (anchor === null) setAnchor(key);
   };
   const clear = () => {
-    if (picked.length > 0) setPicked([]);
+    if (selected.length > 0) setPicked([]);
     setAnchor(null);
   };
   return {
@@ -75,7 +85,7 @@ export function useMultiSelect<K>(existing: readonly K[], order: () => readonly 
         clear();
         return false;
       }
-      const start = picked.length === 0 && current != null && alive.has(current) ? current : null;
+      const start = selected.length === 0 && current != null && alive.has(current) ? current : null;
       if (e.shiftKey) {
         const from = anchor ?? start;
         update((now) => addKeys(now, rangeOf(order(), from, key)));

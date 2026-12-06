@@ -29,11 +29,11 @@
 - 手動の並びはプロジェクトの中の 1 本（`Chat.position`）。どの並び順でも落とすと見えている並びのまま保存し、手動に切り替える。
 - 行の一覧は `ChatRowList` で描く（`ul.chat-rows` に手で `.map` を書かない）。
 - 右クリックと「…」はパネルのタブと同じ `ChatMenuItems` / `DraftMenuItems`（「移す」は `ui/menu/MoveItems.tsx`）。固定・アーカイブ・削除のボタンを行に並べない。
-- 複数選択はサイドバー全体で 1 つ（範囲は画面の並び `visibleRows`）。ボードも同じ部品を使う。
+- 複数選択はサイドバー全体で 1 つ（範囲は画面の並び `visibleRows`。ボードも同じ）。消えたものは外す。
 
 ## 落とし穴
 
-- パネルの一覧のペインのタブも `useChatOrder` で同じ並びにする（変えたら `src/features/chatPanel/CLAUDE.md`も見る）。
+- パネルの一覧のペインのタブも `useChatOrder` で同じ並びにする（変えたら chatPanel の `CLAUDE.md` も見る）。
 - 範囲の選択・↑↓・ドラッグは先に `ensureAllRows` で残りを描く。
 - 色は画面に出ているまとまりでなく、なりうるものすべてから決める（`projectBucketHues`）。
 - `useFolds` の開閉は購読した snapshot から読む（保存先を直接読むと React Compiler が描画を使い回す）。
