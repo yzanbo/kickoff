@@ -5,7 +5,7 @@
 ## 地図
 - `commands.ts`: 一覧 `commands`・宣言 `localKey`・`fixedKey`・`keyItems`・場所 `placesOf`・`whereOf`・既定 `defaultKeysOf`・いまのキー `currentKeysOf`・チップ `keyChipsOf`・判定 `matchKeyOf`・`matchDigitOf`・殻 `runCommandKey`・変える `setKeysOf`・`setEntryKeys`・`resetAllKeys`
 - `keyRules.ts`: 付ける前の守り `judgeKeys`・行の知らせ `shadowNotesOf`・外せるか `canLeaveKeys`・`isShellSpareKey`
-- `keyCombo.ts`: 読む `splitCombo`・判定 `matchKey`・表示 `keyLabel`・修飾キー `modifiersLabel`・押したキーから `comboOf`・比べる `normalizeCombo`・`sameCombo`・1〜9 の `digitKeys`
+- `keyCombo.ts`: 読む `splitCombo`・`isKeyCombo`・判定 `matchKey`・表示 `keyLabel`・`modifiersLabel`・押したキーから `comboOf`・比べる `normalizeCombo`・`sameCombo`・1〜9 の `digitKeys`・`digitModifiersOf`
 - `keyNotations.ts`: ほかの書き方へ（メニュー `menuAcceleratorOf`・押したキー `keyInputOf`・読み上げ `ariaKeysOf`）
 - `KeyHint.tsx`: 表示 `useCommandShortcut`・`useCommandKeys`・`useCommandKeyList`・`KeyHint`・`withKey`・ボタン `useCommandKeyProps`・変えたキー `useKeyOverrides`
 - `storage.ts`: 変えたキー（id → キーの全部）
@@ -17,7 +17,7 @@
 - 既定のキーは、どこでも効くキーどうし（`when` が違っても）・同じ場所どうしでぶつけない（`registry.test.ts` が見る）。変える所は付ける前に `judgeKeys` を通す。
 - 判定と表示は、いまのキー（変えたキー → 既定）を読む。描く中は `useKeyOverrides` の値を `keyLabelsOf`・`holdsKeyOf` に渡す。部品の判定は変換中のキーに合わない。
 - キーのある操作のメニューの項目・ボタンは `command` に渡す（`MenuItem`・`IconButton`。ほかは `useCommandKeyProps`）。右端・説明・aria-keyshortcuts に出る。押す操作がキーと違えば渡さない。
-- 作ったときのキーで受ける Monaco は `subscribeKeyOverrides` で付け直す。比べるのは `sameCombo`（`===` でなく）。
+- 作ったときのキーで受ける Monaco は `subscribeKeyOverrides` で付け直す。比べるのは `sameCombo`。
 - エディタ・ターミナルは `registerKeyPlaces` で要素と場所を登録し（Monaco は files の `attachKeyPlaces`、CodeMirror は `places`、ターミナルは `isShellSpareKey`）、中はその場所のキーのほかは、どこでも効くキーが先。`shadowsEverywhere` の `fixedKey`（⌘[ など）は部品が使わなくても止める。
 - アプリのメニューの操作は `shell/appMenu.ts` の `appMenuItems`。入れ子の文書（ページ・図など）が使わないキー（F キー・矢印などは除く）はメニューから戻り、その要素で押したキーになる（Esc は囲むダイアログを閉じる。渡し直す枠は `keyForwardingFrameProps`）。
 - 1〜9 をまとめる項目は `digits` と `digitKeys`（何番目かは `ctx.digit`・`matchDigitOf`。1〜9 がそろわない値は読まない）。
