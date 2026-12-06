@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
 import { bucketChats } from "./buckets";
-import { bucketScopes, byManual, draftAnchor, insertNear } from "./manualOrder";
+import { bucketScopes, byManual, canMoveTogether, draftAnchor, insertNear } from "./manualOrder";
 import { approvalIndex } from "@shared/chat/stateCounts";
 
 test("byManual: まだ並べていない新しいチャットがいちばん上（新しい順）、そのあと position の順", () => {
@@ -59,4 +59,22 @@ test("insertNear: 前後へ入れ、もとの位置にあれば動かす。targe
   assert.deepEqual(insertNear([1, 6, 7], 3, 7, "after"), [1, 6, 7, 3]);
   assert.deepEqual(insertNear([3, 1, 6], 3, 6, "after"), [1, 6, 3]);
   assert.equal(insertNear([1, 6], 3, 9, "after"), null);
+});
+
+test("canMoveTogether: 選んだものが全部、落とす先の行と同じ範囲のときだけ並べ替える（落とす先が動かすものの中・ほかの範囲が混ざれば false）", () => {
+  const scope = new Map([
+    [1, "p1/g4"],
+    [2, "p1/g4"],
+    [3, "p1/g4"],
+    [4, "p1/ungrouped"],
+    [5, "p1/g4/archived"],
+  ]);
+  assert.equal(canMoveTogether(scope, [1, 2], 3), true);
+  assert.equal(canMoveTogether(scope, [1, 2], 2), false);
+  assert.equal(canMoveTogether(scope, [1, 4], 3), false);
+  assert.equal(canMoveTogether(scope, [1, 5], 3), false);
+  // 範囲にないもの（子チャット）が混ざる・落とす先が範囲にない
+  assert.equal(canMoveTogether(scope, [1, 9], 3), false);
+  assert.equal(canMoveTogether(scope, [1], 9), false);
+  assert.equal(canMoveTogether(scope, [], 3), false);
 });

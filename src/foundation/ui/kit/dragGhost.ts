@@ -34,7 +34,7 @@ const TRANSIENT_ATTRS = [SOURCE_ATTR, "data-drop", "data-drop-axis", "data-drop-
 interface DragGhostOptions {
   /** 写して薄くする物（初めは e.currentTarget。つまみだけをドラッグできる行は、行を渡す） */
   source?: Element | null;
-  /** まとめて動かすときの件数（写しの右上に「n 件」と添える） */
+  /** まとめて動かすときの件数（2 以上なら写しの後ろに重なりを付け、右上に「n 件」と添える） */
   count?: number;
   /**
    * ドラッグ中の見た目を変える state（動かしているものの印・覆い）は、ここで変える。dragstart の中で描き直すと、
@@ -66,6 +66,7 @@ export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after
   frame.appendChild(root);
   ghost.appendChild(frame);
   if (count > 1) {
+    ghost.classList.add("stacked");
     const badge = document.createElement("span");
     badge.className = "drag-ghost-count";
     badge.textContent = `${count} 件`;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
-import { canMoveToGroup, topmostChats, withChildChats } from "./selectionModel";
+import { canMoveToGroup, draggedIds, topmostChats, withChildChats } from "./selectionModel";
 
 // 1 ─ 2 ─ 3（孫）、1 ─ 4、5 は別の家系
 const parents = new Map<number, number | null>([
@@ -24,11 +24,18 @@ test("topmostChats: 先祖を選んでいなければ子チャットも残す", 
   assert.deepEqual(topmostChats([], parentOf), []);
 });
 
-test("canMoveToGroup: 同じプロジェクトの親のないチャットだけのとき", () => {
+test("canMoveToGroup: 同じプロジェクトのチャットだけのとき（子チャットが混ざっても移せる。親から外して入れる）", () => {
   assert.equal(canMoveToGroup([makeChat(1), makeChat(5)]), true);
-  assert.equal(canMoveToGroup([makeChat(1), makeChat(2, { parent_chat_id: 1 })]), false);
+  assert.equal(canMoveToGroup([makeChat(1), makeChat(2, { parent_chat_id: 1 })]), true);
   assert.equal(canMoveToGroup([makeChat(1), makeChat(5, { project_id: 2 })]), false);
   assert.equal(canMoveToGroup([]), false);
+});
+
+test("draggedIds: 選んでいるもの（2 つ以上）をつかめば選んだものすべて（つかんだものが先頭）、ほかはつかんだものだけ", () => {
+  assert.deepEqual(draggedIds(3, new Set([1, 3, 5])), [3, 1, 5]);
+  assert.deepEqual(draggedIds(4, new Set([1, 3, 5])), [4]);
+  assert.deepEqual(draggedIds(3, new Set([3])), [3]);
+  assert.deepEqual(draggedIds(3, undefined), [3]);
 });
 
 test("withChildChats: 子チャットをそのプロジェクトの後ろに足す（元の一覧は変えない）", () => {

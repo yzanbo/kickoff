@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
 import type { Chat, FeedItem } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { startChatDrag } from "@/features/chatList/ui";
+import { draggedIds, startChatDrag } from "@/features/chatList/ui";
 import { ChatCardContent } from "./ChatCard";
 import { useCardFields } from "./CardFieldsMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -45,8 +45,8 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
   const { pendingCount, stateOf } = useChatStates();
   // 出す項目（ボードの操作の行の「表示項目」。すべてのボードで共通）
   const show = useCardFields();
-  // ドラッグしている途中のチャット（薄く出す）
-  const [dragChat, setDragChat] = useState<number>();
+  // ドラッグしている途中のチャット（薄く出す。選んでいたカードをつかめば選んだものすべて）
+  const [dragChats, setDragChats] = useState<readonly number[]>([]);
   const cardProps = (chat: Chat) => ({
     ...chatItemProps(chat, {
       as: { button: true, dragHint: drag?.hint },
@@ -61,15 +61,18 @@ export function useBoardCards({ rename, menu, onOpen, openTitle, drag, classFor,
         menu.openAt(at, chat);
       },
       drag: drag && {
-        // 薄く出す（data-drag-source）のは、ドラッグの絵を写したあと
-        start: (e: DragEvent) => startChatDrag(e, chat.id, () => setDragChat(chat.id)),
-        end: () => setDragChat(undefined),
+        // 選んでいるカードをつかめば、選んだものすべてを運ぶ。薄く出す（data-drag-source）のは、ドラッグの絵を写したあと
+        start: (e: DragEvent) => {
+          const ids = draggedIds(chat.id, selection?.ids);
+          startChatDrag(e, ids, () => setDragChats(ids));
+        },
+        end: () => setDragChats([]),
       },
       editing: Boolean(rename.editorFor(chat)),
     }),
     title: openTitle?.(chat),
     style: style?.(chat),
-    "data-drag-source": dragChat === chat.id ? "" : undefined,
+    "data-drag-source": dragChats.includes(chat.id) ? "" : undefined,
   });
   const cardClass = (chat: Chat) => cx(chat.archived_at && "archived", classFor?.(chat), selection?.has(chat.id) && "multi-selected");
   return {

@@ -7,7 +7,7 @@ import type { AgentState, Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { chatRowClass, showsPinned } from "./chatRowClass";
 import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
-import { startChatDrag } from "@/features/chatList/ui";
+import { draggedIds, startChatDrag } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
 import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection } from "@/features/chatList/ui";
@@ -104,7 +104,8 @@ export function ChatRow({
           menu: openMenuAt,
           pick: selection ? (e) => selection.click(e, chat.id) : undefined,
           selected: selection?.ids,
-          drag: { start: (e) => startChatDrag(e, chat.id) },
+          // 選んでいる行をつかめば、選んだものすべてを運ぶ（ほかの行なら、その 1 つ）
+          drag: { start: (e) => startChatDrag(e, draggedIds(chat.id, selection?.ids)) },
           as: { link: true },
         })}
       >

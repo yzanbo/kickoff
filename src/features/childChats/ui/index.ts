@@ -15,7 +15,7 @@ export { ChildCallNotice } from "./ChildCallNotice";
 export { ChildCreatedNotice } from "./ChildCreatedNotice";
 export { ChildDepthMark } from "./ChildDepthMark";
 export { MAX_ASK_CHILD_QUOTE } from "./childChats";
-export { detachBlockReason, detachChild } from "./detachChild";
+export { detachBlockReason, detachChild, detachChildNow, raiseChildren } from "./detachChild";
 export { ChildCardSlots } from "./cards/ChildCardSlots";
 export { useTrashedChildren } from "./cards/childCards";
 export { anchoredSlotsOf, type AnchoredSlot, type ChildCardSlot } from "./cards/slots";

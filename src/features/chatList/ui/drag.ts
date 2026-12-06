@@ -2,7 +2,10 @@ import type { DragEvent } from "react";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { dragKind, useDragging } from "@/foundation/ui/kit/drag/dragKind";
-import { useDropTarget, useDropTargets, type DropRules } from "@/foundation/ui/kit/drag/useDropTargets";
+import { useDropTargets, type DropRules } from "@/foundation/ui/kit/drag/useDropTargets";
+import type { Chat } from "@shared/chat/types";
+import { knownChat } from "@/features/chat/ui";
+import type { DropVerdict } from "./dropPlan";
 
 // チャットの一覧のドラッグの種類と中身（サイドバー・ボード・タブのまとまりで共通。仕組みは kit/drag）
 
@@ -12,12 +15,12 @@ export interface DraftRef {
   key: string;
 }
 
-/** チャット（中身はチャットの ID） */
-export const CHAT_DRAG = dragKind<number>("application/x-kickoff-run", {
-  write: String,
+/** チャット（中身はチャットの ID の並び。選んでいる行をつかめば選んだものすべて・ほかは 1 つ。先頭がつかんだもの） */
+export const CHAT_DRAG = dragKind<readonly number[]>("application/x-kickoff-run", {
+  write: (ids) => ids.join(","),
   read: (raw) => {
-    const id = Number(raw);
-    return Number.isInteger(id) && id > 0 ? id : undefined;
+    const ids = raw.split(",").map(Number);
+    return ids.length > 0 && ids.every((id) => Number.isInteger(id) && id > 0) ? ids : undefined;
   },
 });
 
@@ -43,16 +46,19 @@ export const DRAFT_DRAG = dragKind<DraggedDraft>("application/x-kickoff-draft", 
 export const GROUP_DRAG_TYPE = "application/x-kickoff-group";
 export const PROJECT_DRAG_TYPE = "application/x-kickoff-project";
 
-/** いまドラッグしているチャットの ID（ドラッグの間だけ。dragover で受けるかを決める。チャットの手動の並べ替えなど） */
-export const draggingChat = (): number | undefined => CHAT_DRAG.current();
+/** いまドラッグしているチャットの ID の並び（ドラッグの間だけ。dragover で受けるかを決める。ほかのウィンドウから運んでいる間は undefined） */
+export const draggingChats = (): readonly number[] | undefined => CHAT_DRAG.current();
 
-/** 一覧の行のドラッグの絵を出し、次の回にまだ描いていない一覧の行もすべて描く（落とす先は並んだ行・カードの位置で決める） */
-export const startRowDrag = (e: DragEvent, after?: () => void) => startDragGhost(e, { after: () => (ensureAllRows(), after?.()) });
+/** 一覧の行のドラッグの絵を出し、次の回にまだ描いていない一覧の行もすべて描く（落とす先は並んだ行・カードの位置で決める）。count はまとめて運ぶ数 */
+const startRowDrag = (e: DragEvent, after?: () => void, count = 1) => startDragGhost(e, { count, after: () => (ensureAllRows(), after?.()) });
 
-/** チャットのドラッグを始める（落とし先でチャットの ID を受け取れるようにする）。ドラッグ中の見た目の state は次の回（after） */
-export function startChatDrag(e: DragEvent, chatId: number, after?: () => void) {
-  CHAT_DRAG.start(e, chatId);
-  startRowDrag(e, after);
+/**
+ * チャットのドラッグを始める（ids は運ぶチャット。draggedIds で選んだものから決める）。落とし先で ID を受け取れるようにし、2 つ以上なら絵に重なりと件数を付ける。
+ * ドラッグ中の見た目の state は次の回（after）
+ */
+export function startChatDrag(e: DragEvent, ids: readonly number[], after?: () => void) {
+  CHAT_DRAG.start(e, ids);
+  startRowDrag(e, after, ids.length);
 }
 
 /** 下書きのドラッグを始める */
@@ -64,8 +70,43 @@ export function startDraftDrag(e: DragEvent, draft: DraggedDraft) {
 /** いまチャットをドラッグしているか（ドラッグの間だけ出す落とし先。アーカイブ済みのまとまりがないときの「アーカイブ済み」など） */
 export const useChatDragging = (): boolean => useDragging(CHAT_DRAG);
 
-/** チャットを落とせる所がいくつもあるとき（key で見分ける。サイドバーの丸の列の、プロジェクトごとの丸など） */
-export const useChatDropTargets = <K>(onDrop: (chatId: number, key: K) => void, rules?: DropRules<number, K>) => useDropTargets(CHAT_DRAG, onDrop, rules);
+/** 運んでいる ID のうち、読み込んだ一覧で分かるチャット */
+export const draggedChats = (ids: readonly number[]): Chat[] => ids.map(knownChat).filter((c) => c !== undefined);
 
-/** チャットを落とせる所（サイドバーの「アーカイブ済み」など、グループ以外の落とし先。下書き・グループ・プロジェクトのドラッグは受けない） */
-export const useChatDropTarget = (onDrop: (chatId: number) => void, rules?: DropRules<number, true>) => useDropTarget(CHAT_DRAG, onDrop, rules);
+/** 落とし先の判断を、kit/drag の落とし先の決まりにする（pass は外へ渡す・blocked は赤い枠と理由・ok の note はカーソルの横に添える） */
+function planRules<K, P>(plan: (chats: Chat[], key: K) => DropVerdict<P>): DropRules<readonly number[], K> {
+  const verdict = (ids: readonly number[], key: K) => plan(draggedChats(ids), key);
+  return {
+    accepts: (ids, key) => ["ok", "blocked"].includes(verdict(ids, key).kind),
+    passThrough: (ids, key) => verdict(ids, key).kind === "pass",
+    blockedBy: (ids, key) => {
+      const v = verdict(ids, key);
+      return v.kind === "blocked" ? v.reason : null;
+    },
+    noteBy: (ids, key) => {
+      const v = verdict(ids, key);
+      return v.kind === "ok" ? v.note : null;
+    },
+  };
+}
+
+/**
+ * 運んだチャットを落とせる所がいくつもあるとき（key で見分ける。サイドバーの丸の列の、プロジェクトごとの丸など）。plan で落とし先ごとに扱いを決め（dropPlan.ts）、
+ * 落としたら、落とした時点の判断が ok のときだけ onDrop に扱うものを渡す（下書き・グループ・プロジェクトのドラッグは受けない）
+ */
+export function useChatDropTargets<K, P>(plan: (chats: Chat[], key: K) => DropVerdict<P>, onDrop: (plan: P, key: K) => void) {
+  return useDropTargets(
+    CHAT_DRAG,
+    (ids, key: K) => {
+      const v = plan(draggedChats(ids), key);
+      if (v.kind === "ok") onDrop(v.plan, key);
+    },
+    planRules(plan),
+  );
+}
+
+/** useChatDropTargets の、落とし先が 1 つの形（サイドバーの「アーカイブ済み」など、グループ以外の落とし先） */
+export function useChatDropTarget<P>(plan: (chats: Chat[]) => DropVerdict<P>, onDrop: (plan: P) => void) {
+  const targets = useChatDropTargets<true, P>((chats) => plan(chats), (p) => onDrop(p));
+  return { over: targets.over === true, blocked: targets.blockedAt(true), props: targets.propsFor(true) };
+}

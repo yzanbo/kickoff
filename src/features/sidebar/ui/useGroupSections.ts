@@ -2,15 +2,13 @@ import { createElement, useState, type DragEvent, type MouseEvent, type ReactNod
 import type { ChatGroup } from "@shared/groups/types";
 import type { Project } from "@shared/projects/types";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { errorMessage } from "@shared/foundation/errors";
-import { alert } from "@/foundation/ui/kit/ask";
-import { NewChatItem, chatsApi, moveDroppedChatToProject, busyBlockReason } from "@/features/chat/ui";
+import { reportFailure } from "@/foundation/ui/kit/ask";
+import { NewChatItem } from "@/features/chat/ui";
 import { open } from "@/foundation/ui/navigation/open";
 import { cx } from "@/foundation/ui/lib/cx";
 import { confirmDeleteGroup, groupsSettings, UNGROUPED_SORT_ID, ungroupedPosition, groupsApi, useGroupMenu } from "@/features/groups/ui";
-import { restoreDroppedChat, useGroupDrop } from "@/features/chatList/ui";
+import { dropChatsToGroup, useGroupDrop } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { detachBlockReason, detachChild } from "@/features/childChats/ui";
 import { setDraftGroup } from "@/features/chatPanel/ui";
 
 /** サイドバーのグループ 1 つに渡す、見出しの操作の束（メニュー・名前の変更・ドロップ先・並べ替え） */
@@ -58,24 +56,14 @@ export function useGroupSections({ project, groups, menuExtra }: { project: Proj
       if (ids.some((id, i) => id !== groups[i]?.id)) void groupsApi.reorderGroups(projectId, ids);
     },
     on: {
-      chat: (chat, groupId) => void chatsApi.setChatGroup(chat.id, groupId),
-      // アーカイブ済みのチャット（まとまりのいちばん下の「アーカイブ済み」の行）を落としたら、確かめて戻し、そのグループへ移す
-      archived: (chat, groupId) => void restoreDroppedChat(chat, groupId),
+      // 運んだチャット（選んでいた複数も）: グループを移す・アーカイブ済みは確かめて戻して入れる・子チャットだけのものは確かめて親から外して入れる・
+      // ほかのプロジェクトのものは確かめてからこのプロジェクトへ移して入れる（No Group ならグループなし。確かめは 1 回）
+      chats: (plan, groupId, note) =>
+        void dropChatsToGroup(plan, { project, groupId, groupName: groups.find((g) => g.id === groupId)?.name ?? NO_GROUP_LABEL, note }).catch(reportFailure("グループを移せませんでした")),
       // 送る前の新しいチャット（下書き）は、作成先のグループを変える（送ったときにそのグループに入る）
       draft: (draft, groupId) => setDraftGroup(draft, groupId ?? undefined, groups.find((g) => g.id === groupId)?.name),
-      // ほかのプロジェクトのチャットは、確かめてからこのプロジェクトへ移し、落としたグループへ入れる（No Group ならグループなし）
-      foreign: (chat, groupId) => {
-        const group = groups.find((g) => g.id === groupId);
-        moveDroppedChatToProject(chat, project, group && { id: group.id, name: group.name });
-      },
-      // 同じプロジェクトの子チャットは、確かめてから親から外し、落としたグループへ入れる（No Group ならグループなし）
-      child: (chat, groupId) =>
-        void detachChild(chat, { parentId: null, groupId, groupName: groups.find((g) => g.id === groupId)?.name ?? NO_GROUP_LABEL }).catch((e: unknown) =>
-          alert("親から外せませんでした", errorMessage(e)),
-        ),
     },
-    // 作業中のチャット（子孫も）は別のプロジェクトへ移せない・作業中の子チャットは親から外せないので、落とせないことを見せる
-    blockedBy: { foreign: (chat) => busyBlockReason(chat.id, "移動"), child: detachBlockReason },
+    handles: { archived: true, foreign: true, child: true },
   });
   return {
     sectionProps: (group: ChatGroup): GroupSectionProps => ({

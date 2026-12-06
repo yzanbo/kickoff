@@ -1,36 +1,30 @@
 import { useState, type DragEvent } from "react";
 import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
-import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showDropHint } from "@/foundation/ui/kit/DropHint";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { useDragEnd } from "@/foundation/ui/kit/drag/dragKind";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 import { moveInList } from "@/foundation/ui/lib/moveInList";
-import { confirmArchiveChats, knownChat, chatsApi } from "@/features/chat/ui";
 import { UNGROUPED_SORT_ID } from "@/features/groups/ui";
-import { classifyDrop, type DropKind } from "./classifyDrop";
-import { CHAT_DRAG, DRAFT_DRAG, GROUP_DRAG_TYPE, type DraftRef, type DraggedDraft } from "./drag";
+import { acceptsDraftDrop, planGroupDrop, type DropVerdict, type GroupDropHandles, type GroupDropPlan } from "./dropPlan";
+import { chatDropLookup } from "./dropActions";
+import { CHAT_DRAG, DRAFT_DRAG, draggedChats, GROUP_DRAG_TYPE, type DraftRef } from "./drag";
 
-/** 落とした物ごとの扱い（groupId は落とした先のグループ。null はグループなし）。chat 以外は、ないと受けない */
+/** 落とした物の扱い（groupId は落とした先のグループ。null はグループなし） */
 export interface GroupDropHandlers {
-  /** 同じプロジェクトのチャットを、ほかのグループから落とした */
-  chat(chat: Chat, groupId: number | null): void;
-  /** 同じプロジェクトのアーカイブ済みのチャット（なければふつうのチャットとして chat） */
-  archived?(chat: Chat, groupId: number | null): void;
-  /** 送る前の新しいチャット（下書き。同じプロジェクトのものだけ） */
+  /** 運んだチャット（扱うものは planGroupDrop が決める。note は除いたものの知らせ） */
+  chats(plan: GroupDropPlan<Chat>, groupId: number | null, note: string | null): void;
+  /** 送る前の新しいチャット（下書き。同じプロジェクトのものだけ。なければ受けない） */
   draft?(draft: DraftRef, groupId: number | null): void;
-  /** ほかのプロジェクトのチャット（なければ受けず、外側の落とし先へ渡す） */
-  foreign?(chat: Chat, groupId: number | null): void;
-  /** 同じプロジェクトの子チャット */
-  child?(chat: Chat, groupId: number | null): void;
 }
 
 /**
  * グループ（とグループなし）を落とし先にする（サイドバー・全プロジェクトのボードのグループの列・プロジェクトのボードの段で共通）。
- * 落とした物の種類は classifyDrop で決め、on の表の扱いを引く。グループの見出しはその位置へ並べ替える（上から下へは相手の後ろ・下から上へは前）。
+ * 運んだチャット（選んでいた複数も）の扱いは planGroupDrop で決め（handles はこの落とし先が受けるもの）、on.chats に渡す。落とせないときは赤い枠と
+ * カーソルの横の理由、一部を扱わないときはその知らせをドラッグ中から出す。グループの見出しはその位置へ並べ替える（上から下へは相手の後ろ・下から上へは前）。
  * ungroupedAt（グループの並びの中の「No Group」の位置）を渡すと、「No Group」も並べ替えの並びに入れ（ID は UNGROUPED_SORT_ID）、
- * onReorder にグループの並びと動かしたあとの「No Group」の位置を渡す。blockedBy は種類ごとの、いまは落とせない理由（作業中など。赤い枠とカーソルの横の理由で見せる）
+ * onReorder にグループの並びと動かしたあとの「No Group」の位置を渡す
  */
 export function useGroupDrop({
   projectId,
@@ -38,14 +32,14 @@ export function useGroupDrop({
   ungroupedAt,
   onReorder,
   on,
-  blockedBy = {},
+  handles,
 }: {
   projectId: number;
   groups: readonly ChatGroup[];
   ungroupedAt?: number;
   onReorder: (ids: number[], ungroupedAt?: number) => void;
   on: GroupDropHandlers;
-  blockedBy?: Partial<Record<DropKind, (chat: Chat) => string | null>>;
+  handles: GroupDropHandles;
 }) {
   const sortable = ungroupedAt !== undefined;
   const ids = groups.map((g) => g.id);
@@ -74,30 +68,32 @@ export function useGroupDrop({
     setOver(undefined);
     setBlocked(null);
   }, over !== undefined);
-  const handles = (kind: DropKind) => kind === "chat" || on[kind] !== undefined;
-  /** ドラッグ中・落とした物の種類（チャットでも下書きでもなければ null。ほかのプロジェクトの下書きも null） */
-  const hit = (e: DragEvent, chatId: number | undefined, draft: DraggedDraft | undefined): { kind: DropKind; chat?: Chat } | null => {
-    const isChat = CHAT_DRAG.isIn(e);
-    if (!isChat && !DRAFT_DRAG.isIn(e)) return null;
-    const chat = isChat && chatId !== undefined ? knownChat(chatId) : undefined;
-    const kind = classifyDrop({ chat, draft: !isChat, draftProjectId: draft?.projectId, projectId, handles });
-    return kind && { kind, chat };
+  const planOf = (chats: Chat[], groupId: number | null) => planGroupDrop(chats, { projectId, groupId, handles }, chatDropLookup);
+  /**
+   * ドラッグ中の物の扱い（チャットでも下書きでもなければ null。下書きは ok か pass）。ほかのウィンドウから運んでいる間は中身を読めないので、
+   * チャットは落とせることにして、落としたときに読んで決める
+   */
+  const verdictOver = (e: DragEvent, groupId: number | null): DropVerdict<GroupDropPlan<Chat> | null> | null => {
+    if (CHAT_DRAG.isIn(e)) return planOf(draggedChats(CHAT_DRAG.current() ?? []), groupId);
+    if (!DRAFT_DRAG.isIn(e)) return null;
+    return on.draft && acceptsDraftDrop(DRAFT_DRAG.current()?.projectId, projectId) ? { kind: "ok", plan: null, note: null } : { kind: "pass" };
   };
-  const reasonOf = (kind: DropKind, chat: Chat | undefined) => (chat ? (blockedBy[kind]?.(chat) ?? null) : null);
+  /** ほかのプロジェクトのチャット・落とせないものは、ここで受けて外側（プロジェクトのまとまり）へ渡さない */
+  const keeps = (v: DropVerdict<GroupDropPlan<Chat> | null>) => v.kind === "blocked" || (v.kind === "ok" && (v.plan?.foreign.length ?? 0) > 0);
 
   const dropProps = (groupId: number | null) => ({
     onDragOver: (e: DragEvent) => {
       if (reorder.over(e, sortId(groupId))) return;
-      const h = hit(e, CHAT_DRAG.current(), DRAFT_DRAG.current());
-      if (!h) return;
-      // ほかのプロジェクトのチャットは、ここで受けて外側（プロジェクトのまとまり）へ渡さない
-      if (h.kind === "foreign") e.stopPropagation();
-      const reason = reasonOf(h.kind, h.chat);
+      const v = verdictOver(e, groupId);
+      if (!v || v.kind === "pass" || v.kind === "ignore") return;
+      if (keeps(v)) e.stopPropagation();
+      const reason = v.kind === "blocked" ? v.reason : null;
       if (reason !== blocked) setBlocked(reason);
       setOver(groupId ?? "none");
       if (reason) return showDropHint(reason, e.clientX, e.clientY);
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
+      if (v.kind === "ok" && v.note) showDropHint(v.note, e.clientX, e.clientY, "note");
     },
     onDragLeave: (e: DragEvent) => {
       if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
@@ -110,31 +106,16 @@ export function useGroupDrop({
       setBlocked(null);
       if (reorder.drop(e, sortId(groupId))) return;
       e.preventDefault();
-      const draft = DRAFT_DRAG.read(e);
-      const h = hit(e, CHAT_DRAG.read(e), draft);
-      if (!h) return;
-      if (h.kind === "draft") {
-        if (draft) on.draft?.(draft, groupId);
+      if (!CHAT_DRAG.isIn(e)) {
+        const draft = DRAFT_DRAG.read(e);
+        if (draft && acceptsDraftDrop(draft.projectId, projectId)) on.draft?.(draft, groupId);
         return;
       }
-      if (h.kind === "foreign") e.stopPropagation();
-      const chat = h.chat;
-      if (!chat || reasonOf(h.kind, chat)) return;
-      if (h.kind === "chat") {
-        if (chat.group_id !== groupId) on.chat(chat, groupId);
-      } else on[h.kind]?.(chat, groupId);
+      const v = planOf(draggedChats(CHAT_DRAG.read(e) ?? []), groupId);
+      if (keeps(v)) e.stopPropagation();
+      if (v.kind === "ok") on.chats(v.plan, groupId, v.note);
     },
   });
 
   return { reorder, over, blocked: over === undefined ? null : blocked, dropProps };
-}
-
-/** ドラッグで落としたアーカイブ済みのチャットを戻す（確かめてから。confirmArchiveChats）。groupId を渡すと、そのグループへも移す */
-export async function restoreDroppedChat(chat: Chat, groupId?: number | null) {
-  try {
-    if (!chat.archived_at || !(await confirmArchiveChats(chat))) return;
-    if (groupId !== undefined && chat.group_id !== groupId) await chatsApi.setChatGroup(chat.id, groupId);
-  } catch (e) {
-    reportFailure("アーカイブから戻せませんでした")(e);
-  }
 }

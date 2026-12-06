@@ -3,7 +3,7 @@
 import type { Chat } from "@shared/chat/types";
 import { childChatsApi } from "./api";
 import { open } from "@/foundation/ui/navigation/open";
-import { knownChat, chatTitle, ancestorsOf } from "@/features/chat/ui";
+import { knownChat, chatTitle, ancestorsOf, eachChat } from "@/features/chat/ui";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { closeTabsWhere } from "@/features/panel/ui";
 
@@ -47,10 +47,34 @@ export async function detachChild(chat: Chat, to: DetachTo): Promise<Chat | null
     confirmLabel: to.parentId === null ? "親から外す" : "子にする",
   });
   if (!ok) return null;
+  return detachChildNow(chat, to);
+}
+
+/**
+ * 確かめずに子チャットを親から外す（呼ぶ側がまとめて 1 回確かめたとき。サイドバーのドラッグで選んだものを運んだ・下の欄の「移動」）。後始末は detachChild と同じ。
+ * 失敗（作業中など）は投げる
+ */
+export async function detachChildNow(chat: Pick<Chat, "id">, to: DetachTo): Promise<Chat> {
   const body = { parent_chat_id: to.parentId, ...(to.parentId === null ? { group_id: to.groupId ?? null } : {}) };
   const detached = await childChatsApi("POST /api/chats/:chatId/detach", { params: { chatId: chat.id }, body });
   if (detached.parent_chat_id === null) reopenDetached(detached);
   return detached;
+}
+
+/**
+ * 確かめてから、選んだ複数の子チャットをまとめて先祖 parentId の子に上げる（サイドバーで選んだものを先祖の行へドラッグしたとき。確かめは 1 回。
+ * note は扱わないものの知らせ）。断られたもの（作業中になったなど）は最後にまとめて知らせる。やめたら false
+ */
+export async function raiseChildren(chats: readonly Chat[], parentId: number, note?: string | null): Promise<boolean> {
+  const to = knownChat(parentId);
+  const ok = await confirm({
+    title: `${chats.length} 件の子チャットを「${chatTitle(to?.title ?? "")}」の子チャットにしますか？`,
+    message: `いまの親の発言の下のチップは消え、いまの親の下へは戻せません。会話はそのまま続けられ、それぞれの下の子チャット（孫など）も一緒についていきます。${note ? `${note}。` : ""}`,
+    confirmLabel: "子にする",
+  });
+  if (!ok) return false;
+  await eachChat(chats, "移動", (c) => detachChildNow(c, { parentId }));
+  return true;
 }
 
 /** 親のないチャットにしたチャットのタブを、右の欄（どのチャットの右の欄でも）から閉じ、見ていたならチャットのパネルで開き直す */

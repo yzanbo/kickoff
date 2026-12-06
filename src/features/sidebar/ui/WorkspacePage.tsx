@@ -78,7 +78,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   // 最初の描画のあとに残りを描く（見えていない裏のページは初めは描かない）
   const rowBudget = useProgressivePage(`${grouping}/${order}/${collapsed ? 1 : 0}/${showArchivedChats ? 1 : 0}/${chats.length > 0 ? 1 : 0}`, hidden);
   // 「アーカイブ済み」へ落とすとアーカイブ・見出しの下の一覧へ落とすと戻す・ほかのプロジェクトのチャットを落とすと移す（どれも確かめてから）
-  const drops = useWorkspaceDrops(project, chats);
+  const drops = useWorkspaceDrops(project);
   const chatDragging = useChatDragging();
   const rows = useChatRowRenderer();
   // 同じまとまりの中のチャットの行をドラッグで並べ替える（手動の並び。最近順・状態順なら手動に切り替わる）
@@ -117,7 +117,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   const commonEmpty = isCommonProject(project) && list.counts.chats === 0;
   const mainEmpty = commonEmpty ? () => null : list.layout.mainEmpty;
   const tone = projectTone(project);
-  const heads = workspaceHeads({ projectId: project.id, chats, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending) });
+  const heads = workspaceHeads({ projectId: project.id, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending) });
 
   return (
     <section

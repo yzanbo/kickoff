@@ -4,7 +4,11 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
-import { chatCommands, confirmArchiveChats, confirmDeleteChats, knownChat, markChatsSeen, moveChatsToGroup } from "@/features/chat/ui";
+import { NO_GROUP_LABEL } from "@shared/groups/labels";
+import { chatCommands, confirmArchiveChats, confirmDeleteChats, knownChat, markChatsSeen } from "@/features/chat/ui";
+import { alert, reportFailure } from "@/foundation/ui/kit/ask";
+import { planGroupDrop } from "../dropPlan";
+import { chatDropLookup, dropChatsToGroup } from "../dropActions";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -14,7 +18,8 @@ import { GroupPickMenu } from "@/features/groups/ui";
 
 /**
  * サイドバーで複数選んだチャットを、まとめて操作する欄（選んでいるときだけ、一覧の下に出す）と、選んだ行の右クリックのメニュー。
- * アーカイブ（どれもアーカイブ済みなら戻す）・グループへ移す（同じプロジェクトの親のないチャットだけのとき）・既読にする・削除。Esc で選ぶのをやめる。
+ * アーカイブ（どれもアーカイブ済みなら戻す）・グループへ移す（同じプロジェクトのチャットだけのとき。親を選んでいない子チャットは親から外して入れる。
+ * ドラッグでグループへ落としたときと同じ planGroupDrop。アーカイブ済みは戻さずグループだけ移す）・既読にする・削除。Esc で選ぶのをやめる。
  * chats は選べるチャット（サイドバーは子チャットも入れる）。アーカイブ・削除は子孫も一緒に扱うので、先祖と一緒に選んだ子チャットは送らない（topmostChats）
  */
 export function SelectionBar({ selection, chats, groups }: { selection: ChatSelection; chats: Record<number, Chat[]>; groups: Record<number, ChatGroup[]> }) {
@@ -23,7 +28,7 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
   const picked = Object.values(chats)
     .flat()
     .filter((r) => selection.has(r.id));
-  // グループへ移せるのは、同じプロジェクトの親のないチャットだけを選んでいるとき
+  // グループへ移せるのは、同じプロジェクトのチャットだけを選んでいるとき
   const moveGroups = canMoveToGroup(picked) ? (groups[picked[0].project_id] ?? []) : null;
   const allArchived = picked.length > 0 && picked.every((r) => r.archived_at);
   const unread = picked.some((r) => r.unread);
@@ -42,6 +47,15 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
     archive: () => void confirmArchiveChats(allArchived ? picked : topmost()).then((ok) => ok && done()),
     seen: () => void markChatsSeen(picked).then(done),
     remove: () => void confirmDeleteChats(topmost()).then((ok) => ok && done()),
+    // 作業中の子チャットは親から外せないので除く（全部がそうなら知らせて移さない）。確かめは、親から外すものがあるときだけ 1 回
+    move: async (groupId: number | null) => {
+      const group = moveGroups?.find((g) => g.id === groupId);
+      const v = planGroupDrop(picked, { projectId: picked[0].project_id, groupId, handles: { archived: false, foreign: false, child: true } }, chatDropLookup);
+      if (v.kind === "blocked") return void alert("グループへ移せません", v.reason);
+      if (v.kind !== "ok") return;
+      await dropChatsToGroup(v.plan, { groupId, groupName: group?.name ?? NO_GROUP_LABEL, note: v.note }).catch(reportFailure("グループを移せませんでした"));
+      done();
+    },
   };
   return (
     <>
@@ -75,7 +89,7 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
           groups={moveGroups}
           title="移動先のグループ"
           ignore=".selection-bar-move"
-          onPick={(group) => void moveChatsToGroup(picked, group ?? null).then(done)}
+          onPick={(groupId) => void actions.move(groupId ?? null)}
           onClose={moveMenu.close}
         />
       )}

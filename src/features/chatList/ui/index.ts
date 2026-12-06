@@ -7,7 +7,7 @@ export { ChatMenu } from "./menu/ChatMenu";
 export { BucketColorItem } from "./BucketColorItem";
 export type { DraftTabSpot } from "./manualOrder";
 export { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelection, useChatSelectionState, visibleRows, type ChatSelection } from "./selection/chatSelection";
-export { withChildChats } from "./selection/selectionModel";
+export { draggedIds, topmostChats, withChildChats } from "./selection/selectionModel";
 export { SelectionBar } from "./selection/SelectionBar";
 export { ActiveChatsPalette } from "./activeChats/ActiveChatsPalette";
 export type { ActiveChatsRequest } from "./activeChats/openActiveChats";
@@ -25,8 +25,10 @@ export { useChatBuckets } from "./useChatBuckets";
 export { CHAT_ORDERS, GROUPING_META, ORDER_META, useChatLayout } from "./chatLayout";
 export { CHAT_GROUPINGS } from "./chatGrouping";
 export { confirmRemoveView, NamedViewTabs } from "./NamedViewTabs";
-export { draggingChat, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, useChatDropTarget, useChatDropTargets, type DraftRef } from "./drag";
-export { restoreDroppedChat, useGroupDrop } from "./groupDrop";
+export { draggedChats, draggingChats, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, useChatDropTarget, useChatDropTargets, type DraftRef } from "./drag";
+export { useGroupDrop } from "./groupDrop";
+export { chatDropLookup, dropChatsToGroup, restoreDroppedChats } from "./dropActions";
+export { planArchiveDrop, planProjectMove, planRestoreDrop, type ArchivePlan } from "./dropPlan";
 
 /** ほかの機能も読む保存の設定（宣言は ./storage.ts） */
 export const chatListSettings = {

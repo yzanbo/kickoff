@@ -13,9 +13,21 @@ export function topmostChats<T extends Pick<Chat, "id">>(chats: readonly T[], pa
   return chats.filter((c) => !ancestors(c.id, (id) => parentOf(id) ?? undefined).some((id) => picked.has(id)));
 }
 
-/** 選んだものすべてをまとめてグループへ移せるか（同じプロジェクトの親のないチャットだけ。子チャットはグループに入らない） */
-export function canMoveToGroup(chats: readonly Pick<Chat, "project_id" | "parent_chat_id">[]): boolean {
-  return chats.length > 0 && new Set(chats.map((c) => c.project_id)).size === 1 && chats.every((c) => c.parent_chat_id === null);
+/**
+ * 選んだものすべてをまとめてグループへ移せるか（同じプロジェクトのチャットだけ。子チャットはグループに入らないので、親を選んでいなければ
+ * 親から外して入れ、親も選んでいれば親と一緒に動く。planGroupDrop）
+ */
+export function canMoveToGroup(chats: readonly Pick<Chat, "project_id">[]): boolean {
+  return chats.length > 0 && new Set(chats.map((c) => c.project_id)).size === 1;
+}
+
+/**
+ * 行・カードをつかんでドラッグしたときに運ぶチャット: 選んでいるもの（2 つ以上）をつかんだら選んだものすべて（つかんだものを先頭に）、
+ * 選んでいないものをつかんだらそれだけ（Finder と同じ）
+ */
+export function draggedIds(grabbed: number, selected: ReadonlySet<number> | undefined): number[] {
+  if (!selected?.has(grabbed) || selected.size < 2) return [grabbed];
+  return [grabbed, ...[...selected].filter((id) => id !== grabbed)];
 }
 
 /** プロジェクトごとのチャット（親のないもの）に、子チャット（孫も）を足す（サイドバーで ⌘ / Shift で選べるもの・まとめて操作する相手） */

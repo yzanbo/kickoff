@@ -33,7 +33,7 @@ type ChatTarget = Pick<Chat, "id" | "title" | "archived_at">;
 /**
  * 1 件ずつ送り、断られたもの（作業中など）は最後にまとめて知らせる。1 件を直に渡したときは失敗をそのまま投げる（呼ぶ側が知らせる）
  */
-async function eachChat<T extends Pick<Chat, "title">>(target: T | readonly T[], action: string, fn: (chat: T) => Promise<unknown>) {
+export async function eachChat<T extends Pick<Chat, "title">>(target: T | readonly T[], action: string, fn: (chat: T) => Promise<unknown>) {
   if (!Array.isArray(target)) {
     await fn(target as T);
     return;
@@ -147,24 +147,24 @@ export const markChatsSeen = (chats: Chat[]) =>
     return chatsApi.markSeen(r.id);
   });
 
-/** まとめてグループへ移す（null はグループなし。同じプロジェクトのチャットだけ） */
-export const moveChatsToGroup = (chats: Chat[], groupId: number | null) => eachChat(chats, "移動", (r) => chatsApi.setChatGroup(r.id, groupId));
-
 /**
  * 確かめてから、チャットを別のプロジェクトへ移す（右クリックの「プロジェクトを変更」・サイドバーのプロジェクトへのドラッグで共通。やめたら false）。
  * 作業フォルダが変わり（共通へなら共通の作業フォルダ）、グループ・作業場所（ワークツリー）は外れる（子チャットも一緒に移る）。作業のファイルは元の場所に残る。group を渡すと、移したあとそのグループへ入れる
- * （ほかのプロジェクトのグループへ落としたとき）。いま開いているチャットなら、移した先のプロジェクトで開き直す（元のボードからは消えるため）
+ * （ほかのプロジェクトのグループへ落としたとき）。いま開いているチャットなら、移した先のプロジェクトで開き直す（元のボードからは消えるため）。
+ * 配列で渡すとまとめて移し（ドラッグで選んだものを運んだとき。確かめは 1 回）、断られたものは最後にまとめて知らせる
  */
 export async function confirmMoveChatToProject(
-  chat: Chat,
+  target: Chat | readonly Chat[],
   project: { id: number; name: string; kind?: ProjectKind | null },
   { group }: { group?: { id: number; name: string } } = {},
 ): Promise<boolean> {
+  const chats = listOf(target);
+  const one = chats.length === 1 ? chats[0] : null;
   const common = isCommonProject({ kind: project.kind ?? null });
-  const lost = [chat.group_id !== null && "グループ", chat.worktree_path && "作業場所（ワークツリー）"].filter(Boolean).join("・");
-  const children = knownDescendantCount(chat.id);
+  const lost = [chats.some((c) => c.group_id !== null) && "グループ", chats.some((c) => c.worktree_path) && "作業場所（ワークツリー）"].filter(Boolean).join("・");
+  const children = chats.reduce((n, c) => n + knownDescendantCount(c.id), 0);
   const ok = await confirm({
-    title: `チャット「${chatTitle(chat.title)}」を「${project.name}」へ移しますか？`,
+    title: one ? `チャット「${chatTitle(one.title)}」を「${project.name}」へ移しますか？` : `${chats.length} 件のチャットを「${project.name}」へ移しますか？`,
     message: [
       common ? `これからの作業は、${COMMON_WORKDIR_LABEL}で行います。` : "これからの作業は、移した先のプロジェクトフォルダ（本体）で行います。",
       "作業したファイルは元のフォルダに残ります。会話はそのまま続けられます。",
@@ -178,13 +178,35 @@ export async function confirmMoveChatToProject(
   if (!ok) return false;
   // 開いているかは移す前に見る（移した知らせが応答より先に届くと、元のパネルがタブを閉じて隣のチャットに移り、開いていたことが分からなくなる）
   const route = parse(window.location.hash);
-  const shown = route.name === "chat" && route.chatId === chat.id;
-  await chatsApi.moveChat(chat.id, project.id);
-  if (group) await chatsApi.setChatGroup(chat.id, group.id);
-  if (shown) open({ kind: "chat", projectId: project.id, chatId: chat.id });
+  const shown = route.name === "chat" ? chats.find((c) => c.id === route.chatId) : undefined;
+  await eachChat(one ?? chats, "移動", async (chat) => {
+    await chatsApi.moveChat(chat.id, project.id);
+    if (group) await chatsApi.setChatGroup(chat.id, group.id);
+  });
+  if (shown) open({ kind: "chat", projectId: project.id, chatId: shown.id });
   return true;
 }
 
+/**
+ * 選んだ複数のチャットをグループへ移す前の確かめ（ドラッグでグループへ落としたとき・下の欄の「移動」。確かめは 1 回。やめたら false）。
+ * アーカイブから戻すもの・親から外すものがあるときだけ聞く（グループを移すだけなら聞かない。1 件ずつと同じ）。戻すだけのときは
+ * アーカイブから戻すときの確かめ（chat:confirm-restore）を切っていれば聞かない。skipped は扱わないものの知らせ（「作業中の子チャットの 1 件は移しません」）
+ */
+export async function confirmChatsToGroup({ count, restore, detach, groupName, skipped }: { count: number; restore: number; detach: number; groupName: string; skipped?: string | null }): Promise<boolean> {
+  if (restore === 0 && detach === 0) return true;
+  const options: ConfirmOptions = {
+    title: `${count} 件のチャットを「${groupName}」へ移しますか？`,
+    message: [
+      restore > 0 ? `アーカイブ済みの ${restore} 件はアーカイブから戻します。` : "",
+      detach > 0 ? `子チャットの ${detach} 件は親から外して親のないチャットにします（親の下へは戻せません）。` : "",
+      skipped ? `${skipped}。` : "",
+    ].join(""),
+    confirmLabel: "移動する",
+  };
+  if (detach === 0) return confirmUnlessSkipped(storage.settings.confirmRestore, options, "次からは確かめずに戻す");
+  return Boolean(await confirm(options));
+}
+
 /** confirmMoveChatToProject の、失敗をお知らせで出す形（ドラッグで落としたときなど、待つ人がいないとき） */
-export const moveDroppedChatToProject = (chat: Chat, project: Parameters<typeof confirmMoveChatToProject>[1], group?: { id: number; name: string }) =>
+export const moveDroppedChatToProject = (chat: Chat | readonly Chat[], project: Parameters<typeof confirmMoveChatToProject>[1], group?: { id: number; name: string }) =>
   void confirmMoveChatToProject(chat, project, { group }).catch((e: unknown) => alert("チャットを移せませんでした", errorMessage(e)));

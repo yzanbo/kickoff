@@ -1,0 +1,180 @@
+import type { Chat } from "@shared/chat/types";
+import { topmostChats } from "./selection/selectionModel";
+
+// ドラッグで運んだチャット（1 件か、選んでいた複数）を落とし先がどう扱うかの判断（純粋。サイドバー・ボードの落とし先と下の欄の「移動」で共通）
+
+/** 判断に使うチャットの項目 */
+export type DropChat = Pick<Chat, "id" | "project_id" | "parent_chat_id" | "archived_at" | "group_id" | "status">;
+
+/** 2 つ以上のプロジェクトのチャットを運んでいるとき（ドラッグではどこにも落とせない。下の欄のまとめての操作はできる） */
+export const MIXED_PROJECTS_REASON = "違うプロジェクトのチャットが混ざっています";
+
+/** 親を選ばずに子チャットだけを、ほかのプロジェクトへ運んだとき（親を置いたまま移さない。親を選べば一緒に移る） */
+export const CHILD_TO_PROJECT_REASON = "子チャットだけをほかのプロジェクトへは移せません（親を選べば一緒に移ります）";
+
+/** 子チャットを受けない落とし先（ボードのグループの列・段）へ運んだとき */
+const CHILD_NOT_HERE_REASON = "子チャットはここへは移せません";
+
+/**
+ * 落とし先の判断: pass = 受けず外側の落とし先へ渡す / ignore = 受けない（外側へも渡さない）/ blocked = 落とせない（赤い枠とカーソルの横の理由）/
+ * ok = 落とせる（plan が扱うもの。note は除いたものの知らせで、ドラッグ中からカーソルの横に出す。除いたものがなければ null）
+ */
+export type DropVerdict<P> = { kind: "pass" } | { kind: "ignore" } | { kind: "blocked"; reason: string } | { kind: "ok"; plan: P; note: string | null };
+
+/** 判断に要る外の値（画面では読み込んだ一覧から引く） */
+export interface DropLookup<T> {
+  /** 親の ID（親のないチャット・分からなければ null。選んでいない途中の先祖もたどる） */
+  parentOf: (id: number) => number | null;
+  /** 作業中のため、ほかのプロジェクトへ移せない・アーカイブできない理由（子孫も見る。できるなら null） */
+  busyReason: (chat: T, action: "移動" | "アーカイブ") => string | null;
+  /** 作業中のため、親から外せない理由（外せるなら null） */
+  detachReason: (chat: T) => string | null;
+}
+
+/** 除いたもの（label は件数の前に付ける言葉、reason はそれだけを運んだときに出す理由） */
+interface Skip {
+  label: string;
+  reason: string;
+}
+
+/** 除いたものの言い方（not = 落とせて残りを扱うときの知らせ / cannot = 全部を除いて落とせないとき） */
+const MOVE_WORDS = { not: "移しません", cannot: "移せません" };
+const ARCHIVE_WORDS = { not: "アーカイブしません", cannot: "アーカイブできません" };
+
+/** 除いたものを言葉ごとに数える（「作業中の 2 件・子チャットの 1 件」。最初に出た順） */
+function skipCounts(skips: readonly Skip[]): string {
+  const counts = new Map<string, number>();
+  for (const s of skips) counts.set(s.label, (counts.get(s.label) ?? 0) + 1);
+  return [...counts].map(([label, n]) => `${label} ${n} 件`).join("・");
+}
+
+/** 扱うものがなければ、除いたものがあるときは落とせない（1 件ならその理由）。あれば落とせて、除いたものを知らせる */
+function verdictOf<P>(plan: P, nothing: boolean, skips: readonly Skip[], words: typeof MOVE_WORDS, whenNothing: DropVerdict<P> = { kind: "ok", plan, note: null }): DropVerdict<P> {
+  if (nothing && skips.length > 0) return { kind: "blocked", reason: skips.length === 1 ? skips[0].reason : `${skipCounts(skips)}は${words.cannot}` };
+  if (nothing) return whenNothing;
+  return { kind: "ok", plan, note: skips.length > 0 ? `${skipCounts(skips)}は${words.not}` : null };
+}
+
+/** 運んだものが 2 つ以上のプロジェクトにまたがるか */
+const mixedProjects = (chats: readonly DropChat[]) => new Set(chats.map((c) => c.project_id)).size > 1;
+
+/** 作業中のものを除く（除いたら skips に足して true） */
+function skippedBusy(reason: string | null, label: string, skips: Skip[]): boolean {
+  if (reason === null) return false;
+  skips.push({ label, reason });
+  return true;
+}
+
+/**
+ * ほかのプロジェクトへ落としたとき（プロジェクトのまとまり・丸・共通の枠・そのプロジェクトのグループ）: 移すもの。
+ * 先祖と一緒に運んだ子チャットは先祖についていくので除き、子チャットだけ・作業中（子孫も）のものは除いて知らせる。
+ * 同じプロジェクトのチャットは ignore（中の落とし先に任せる）
+ */
+export function planProjectMove<T extends DropChat>(dragged: readonly T[], projectId: number, lookup: DropLookup<T>): DropVerdict<T[]> {
+  if (dragged.length === 0) return { kind: "ignore" };
+  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
+  if (dragged[0].project_id === projectId) return { kind: "ignore" };
+  const chats: T[] = [];
+  const skips: Skip[] = [];
+  for (const c of topmostChats(dragged, lookup.parentOf)) {
+    if (c.parent_chat_id !== null) skips.push({ label: "子チャットの", reason: CHILD_TO_PROJECT_REASON });
+    else if (!skippedBusy(lookup.busyReason(c, "移動"), "作業中の", skips)) chats.push(c);
+  }
+  return verdictOf(chats, chats.length === 0, skips, MOVE_WORDS);
+}
+
+/** 「アーカイブ済み」へ落としたときに扱うもの（archive = アーカイブする / regroup = グループだけ移す） */
+export interface ArchivePlan<T> {
+  archive: T[];
+  regroup: T[];
+}
+
+/**
+ * 「アーカイブ済み」へ落としたとき: アーカイブしていないものはアーカイブし（作業中（子孫も）のものは除いて知らせる）、もうアーカイブ済みのものはそのまま。
+ * groupId（まとまりの中の「アーカイブ済み」のグループ。null = グループなし / undefined = 変えない）が違う親のないチャットはグループも移す。
+ * 先祖と一緒に運んだ子チャットは先祖と一緒にしまうので除く。ほかのプロジェクトのチャットは pass（外側のプロジェクトのまとまりへ）
+ */
+export function planArchiveDrop<T extends DropChat>(dragged: readonly T[], { projectId, groupId }: { projectId: number; groupId?: number | null }, lookup: DropLookup<T>): DropVerdict<ArchivePlan<T>> {
+  if (dragged.length === 0) return { kind: "ignore" };
+  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
+  if (dragged[0].project_id !== projectId) return { kind: "pass" };
+  const plan: ArchivePlan<T> = { archive: [], regroup: [] };
+  const skips: Skip[] = [];
+  for (const c of topmostChats(dragged, lookup.parentOf)) {
+    if (!c.archived_at) {
+      if (skippedBusy(lookup.busyReason(c, "アーカイブ"), "作業中の", skips)) continue;
+      plan.archive.push(c);
+    }
+    if (groupId !== undefined && c.parent_chat_id === null && c.group_id !== groupId) plan.regroup.push(c);
+  }
+  return verdictOf(plan, plan.archive.length + plan.regroup.length === 0, skips, ARCHIVE_WORDS, { kind: "ignore" });
+}
+
+/**
+ * アーカイブ済みを戻す所（グループの見出しを出していないときの一覧）へ落としたとき: 戻すもの（アーカイブ済みのものすべて。子チャットだけを先にしまっていた
+ * ものは親を戻しても戻らないので、先祖と一緒に選んだものも送る。作業中でも戻せる）。ほかのプロジェクトのチャットは pass
+ */
+export function planRestoreDrop<T extends DropChat>(dragged: readonly T[], projectId: number): DropVerdict<T[]> {
+  if (dragged.length === 0) return { kind: "ignore" };
+  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
+  if (dragged[0].project_id !== projectId) return { kind: "pass" };
+  const chats = dragged.filter((c) => c.archived_at);
+  return chats.length === 0 ? { kind: "ignore" } : { kind: "ok", plan: chats, note: null };
+}
+
+/** グループ（とグループなし）へ落としたときに扱うもの（move = グループを移す / restore = アーカイブから戻して入れる / detach = 親から外して入れる / foreign = ほかのプロジェクトから移して入れる） */
+export interface GroupDropPlan<T> {
+  move: T[];
+  restore: T[];
+  detach: T[];
+  foreign: T[];
+}
+
+/** グループへの落とし先が受けるもの（ないものは、全部がそれなら外側へ渡し、混ざっていれば除いて知らせる） */
+export interface GroupDropHandles {
+  archived: boolean;
+  foreign: boolean;
+  child: boolean;
+}
+
+/** 扱うものの数 */
+export const groupPlanSize = (plan: GroupDropPlan<unknown>): number => plan.move.length + plan.restore.length + plan.detach.length + plan.foreign.length;
+
+/**
+ * グループ（とグループなし。groupId は null）へ落としたとき（サイドバーのグループ・ボードのグループの列と段・下の欄の「移動」）。
+ * グループへ移す・アーカイブから戻すのは作業中でもできるので、すべて扱う。先祖と一緒に運んだ子チャットは先祖についていくので除き、
+ * 子チャットだけのものは親から外して入れる（作業中のものは外せないので除いて知らせる）。アーカイブ済みは戻して入れる（handles.archived がなければグループだけ移す）。
+ * ほかのプロジェクトのチャットはそのプロジェクトへ移して入れる（planProjectMove と同じく除く）。もうそのグループにあるものは何もしない。
+ * 知らないチャットしかない（ほかのウィンドウから運んだ）ときは、落とせるが何もしない
+ */
+export function planGroupDrop<T extends DropChat>(
+  dragged: readonly T[],
+  { projectId, groupId, handles }: { projectId: number; groupId: number | null; handles: GroupDropHandles },
+  lookup: DropLookup<T>,
+): DropVerdict<GroupDropPlan<T>> {
+  const plan: GroupDropPlan<T> = { move: [], restore: [], detach: [], foreign: [] };
+  if (dragged.length === 0) return { kind: "ok", plan, note: null };
+  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
+  if (dragged[0].project_id !== projectId) {
+    if (!handles.foreign) return { kind: "pass" };
+    const moved = planProjectMove(dragged, projectId, lookup);
+    return moved.kind === "ok" ? { ...moved, plan: { ...plan, foreign: moved.plan } } : moved;
+  }
+  const top = topmostChats(dragged, lookup.parentOf);
+  if (!handles.child && top.every((c) => c.parent_chat_id !== null)) return { kind: "pass" };
+  const skips: Skip[] = [];
+  for (const c of top) {
+    if (c.parent_chat_id !== null) {
+      if (!handles.child) skips.push({ label: "子チャットの", reason: CHILD_NOT_HERE_REASON });
+      else if (!skippedBusy(lookup.detachReason(c), "作業中の子チャットの", skips)) plan.detach.push(c);
+    } else if (c.archived_at && handles.archived) plan.restore.push(c);
+    else if (c.group_id !== groupId) plan.move.push(c);
+  }
+  return verdictOf(plan, groupPlanSize(plan) === 0, skips, MOVE_WORDS);
+}
+
+/**
+ * 下書きをグループへ落とせるか: 同じプロジェクトのものだけ（ほかのプロジェクトのグループに入れたまま送ると、作るときに断られるため）。
+ * draftProjectId は下書きのプロジェクト（分からなければ undefined。ほかのウィンドウから運んでいる間は読めないので受けておき、落としたときに読んで確かめる）
+ */
+export const acceptsDraftDrop = (draftProjectId: number | undefined, projectId: number): boolean => draftProjectId === undefined || draftProjectId === projectId;
