@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
-import { consumeKey, hasAppModifier, isComposing, isFocusRingKey, type KeyInput } from "./keys";
+import { test, vi } from "vitest";
+import { consumeKey, hasAppModifier, isComposing, isFocusRingKey, isTextField, type KeyInput } from "./keys";
 
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 
@@ -43,4 +43,20 @@ test("consumeKey: 既定の動き（<dialog> の Esc など）とほかの受け
   calls.length = 0;
   consumeKey(event(), { immediate: true });
   assert.deepEqual(calls, ["default", "propagation", "immediate"]);
+});
+
+test("isTextField: input・textarea・書ける要素と、EditContext で文字を受ける要素（Monaco）は文字を打つ欄", () => {
+  class FakeElement {
+    isContentEditable = false;
+    editContext: object | null = null;
+  }
+  vi.stubGlobal("HTMLElement", FakeElement);
+  vi.stubGlobal("HTMLInputElement", class extends FakeElement {});
+  vi.stubGlobal("HTMLTextAreaElement", class extends FakeElement {});
+  const at = (target: object) => target as EventTarget;
+  assert.equal(isTextField(at(new FakeElement())), false);
+  assert.equal(isTextField(at(new (globalThis.HTMLTextAreaElement as unknown as typeof FakeElement)())), true);
+  assert.equal(isTextField(at(Object.assign(new FakeElement(), { isContentEditable: true }))), true);
+  assert.equal(isTextField(at(Object.assign(new FakeElement(), { editContext: {} }))), true);
+  assert.equal(isTextField(null), false);
 });

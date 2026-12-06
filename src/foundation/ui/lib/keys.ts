@@ -18,9 +18,13 @@ export interface KeyInput {
   target?: EventTarget | null;
 }
 
-/** 文字を打つ欄か（input・textarea・書ける要素。エディタの中も。DOM のない所（テスト）ではいつも false） */
+/** EditContext で文字を受ける要素か（ファイルのエディタの Monaco。書ける要素（contenteditable）にしないので、isContentEditable は false のまま） */
+const hasEditContext = (el: HTMLElement): boolean => (el as HTMLElement & { editContext?: unknown }).editContext != null;
+
+/** 文字を打つ欄か（input・textarea・書ける要素・EditContext で受ける要素。エディタの中も。DOM のない所（テスト）ではいつも false） */
 export const isTextField = (el: EventTarget | null | undefined): boolean =>
-  typeof HTMLElement !== "undefined" && (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || (el instanceof HTMLElement && el.isContentEditable));
+  typeof HTMLElement !== "undefined" &&
+  (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || (el instanceof HTMLElement && (el.isContentEditable || hasEditContext(el))));
 
 /**
  * 日本語入力の変換中のキーか（変換を確定する Enter・変換をやめる Esc・候補を選ぶ ↑↓ は、アプリの操作に使わない）。
