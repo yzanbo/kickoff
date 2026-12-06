@@ -96,15 +96,17 @@ export const WorkspacePage = memo(function WorkspacePage({
   // まとまり（グループ別のグループ・No Group、作業場所別の作業場所）の中の行で隠すチップ（見出しと同じことを言うため）
   const bucketChip = list.layout.showGroups ? "group" : list.layout.grouping === "worktree" ? "worktree" : undefined;
   // 要対応・固定（まとまりの外）の行は、どのグループ・作業場所かがわかるようチップを残す。要対応の行の後ろには下書きを並べない
-  const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => renderChat(chat, bucket, bucket?.kind === "waiting");
-  // inWaiting: 要対応のまとまりの中の行（親の下の子も）。並べ替えない（落とすと見えていないグループの中の並びが変わり、手動の並びに切り替わるため）
-  const renderChat = (chat: Chat, bucket: ChatBucket<PlacedDraft> | undefined, inWaiting: boolean) => {
+  const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => renderChat(chat, bucket, bucket?.kind === "waiting", false);
+  // inWaiting: 要対応のまとまりの中の行（親の下の子も）。並べ替えない（落とすと見えていないグループの中の並びが変わり、手動の並びに切り替わるため）。
+  // nested: 親の行の中の子の行。どちらも同じチャットがほかにも出うる置き場なので、行の置き場（place）を分ける
+  const renderChat = (chat: Chat, bucket: ChatBucket<PlacedDraft> | undefined, inWaiting: boolean, nested: boolean) => {
     const outside = inWaiting || bucket?.key === pinnedKey(project.id);
     return (
       <Fragment key={chat.id}>
         {rows.renderRow(chat, {
+          place: `${inWaiting ? "waiting" : "list"}${nested ? "/child" : ""}`,
           // 子チャットは親の行の中にだけ置く（開閉と数。孫・ひ孫も同じ形で）
-          after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={(child) => renderChat(child, undefined, inWaiting)} />,
+          after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={(child) => renderChat(child, undefined, inWaiting, true)} />,
           reorder: inWaiting ? undefined : rowReorder(chat),
           hideChip: outside ? undefined : bucketChip,
           // 状態・要対応で絞ると子チャットも親の外に 1 行で並ぶので、子チャットだと分かるバッジを付ける
