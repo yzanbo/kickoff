@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { isComposing, mayBeShortcut } from "@/foundation/ui/lib/keys";
-import { commandContext, commands, entryOf, isCommand, readKeyOverrides, runCommand, runCommandKey, type CommandContext } from "./commands";
+import { commands, entryOf, isCommand, readKeyOverrides, type CommandContext } from "./commands";
+import { commandContext, runCommand, runCommandKey } from "./runCommands";
 import { keyPlacesAt, partKeyTurn } from "./keyPlaces";
 import { onMainCommandRequest } from "./mainWindowRequests";
 

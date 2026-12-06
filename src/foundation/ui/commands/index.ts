@@ -16,16 +16,15 @@ export {
   localKey,
   matchDigitOf,
   matchKeyOf,
-  paletteCommands,
   readKeyOverrides,
   resetAllKeys,
-  runCommand,
   setEntryKeys,
   setKeysOf,
   subscribeKeyOverrides,
   placesOf,
   whereOf,
 } from "./commands";
+export { paletteCommands, runCommand } from "./runCommands";
 export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";
 export { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf } from "./keyRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";

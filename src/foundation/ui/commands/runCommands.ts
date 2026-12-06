@@ -1,0 +1,69 @@
+// どこでも効くキーと ⌘K の操作を走らせる: いまのウィンドウの文脈・殻の keydown の判定（runCommandKey）・⌘K とボタンからの実行。
+// 項目の宣言といまのキーは commands.ts、別ウィンドウから本体へ頼むのは mainWindowRequests.ts
+import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
+import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
+import { parse, routeProjectId } from "@/foundation/ui/navigation/router";
+import { commands, entryOf, isCommand, matchedKeyOf, readKeyOverrides, type Command, type CommandContext, type KeyEntry } from "./commands";
+import { digitOf } from "./keyCombo";
+import { mainRequestOf, runInMainWindow, type MainCommandRequest } from "./mainWindowRequests";
+
+/** そのウィンドウで、いま走らせてよいか */
+export function allowed(command: Command, ctx: CommandContext): boolean {
+  const windows = command.windows ?? "main";
+  return (windows === "both" || windows === ctx.window) && (command.when?.(ctx) ?? true);
+}
+
+/** いまのウィンドウの文脈（メインのウィンドウはいまの画面とそのプロジェクト） */
+export function commandContext(window: "main" | "popout" = isPopoutWindow() ? "popout" : "main", event?: KeyboardEvent): CommandContext {
+  const route = window === "main" ? parse(location.hash) : null;
+  return { window, route, projectId: route ? routeProjectId(route) : null, ...(event ? { event } : {}) };
+}
+
+/**
+ * キーの知らせに合うどこでも効くキーを、一覧の順に 1 つ走らせる（capture の段階では capture の項目だけ、ふだんの段階ではそれ以外）。
+ * 走らせて run が false を返さなければ true（呼んだ側がキーを奪う）。別ウィンドウでどれも走らなければ、合った fromPopout の項目を本体に頼んで true
+ * （同じキーのほかの項目がこのウィンドウで走れば、そちらが先）
+ */
+export function runCommandKey(
+  e: KeyInput & { defaultPrevented: boolean },
+  ctx: CommandContext,
+  phase: "capture" | "bubble",
+  list: readonly KeyEntry[] = commands.items(),
+  mac = IS_MAC,
+  toMain: (request: MainCommandRequest) => void = runInMainWindow,
+): boolean {
+  // 変えたキーは知らせ 1 つにつき 1 回だけ読む
+  const overrides = readKeyOverrides();
+  let forward: MainCommandRequest | undefined;
+  for (const command of list) {
+    if (!isCommand(command) || Boolean(command.capture) !== (phase === "capture")) continue;
+    if (e.defaultPrevented && !command.evenIfHandled) continue;
+    const combo = matchedKeyOf(e, command, mac, overrides);
+    if (combo === undefined) continue;
+    const runCtx = command.digits ? { ...ctx, digit: digitOf(combo) } : ctx;
+    if (allowed(command, ctx) && command.run(runCtx) !== false) return true;
+    forward ??= mainRequestOf(command, runCtx);
+  }
+  if (forward === undefined) return false;
+  toMain(forward);
+  return true;
+}
+
+/** ⌘K に出すコマンド（group があり、いまのウィンドウで走らせてよいもの。一覧の順） */
+export const paletteCommands = (): Command[] => {
+  const ctx = commandContext();
+  return commands.items().filter((c): c is Command => isCommand(c) && c.group !== undefined && allowed(c, ctx));
+};
+
+/** そのコマンドを走らせる（⌘K・ボタンから。走らせたら true。別ウィンドウで走らせられない fromPopout の項目は、本体に頼んで true） */
+export function runCommand(id: string, ctx: Partial<CommandContext> = {}, toMain: (request: MainCommandRequest) => void = runInMainWindow): boolean {
+  const command = entryOf(id);
+  // 渡されていない所は、いまのウィンドウの文脈で埋める
+  const { window, route, projectId } = ctx;
+  const full = window !== undefined && route !== undefined && projectId !== undefined ? { ...ctx, window, route, projectId } : { ...commandContext(window), ...ctx };
+  if (!command || !isCommand(command)) return false;
+  if (allowed(command, full) && command.run(full) !== false) return true;
+  const request = mainRequestOf(command, full);
+  if (request) toMain(request);
+  return request !== undefined;
+}
