@@ -4,6 +4,7 @@ import "./ShortcutSettings.css";
 import { useState } from "react";
 import { commands, resetAllKeys, useKeyOverrides } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
@@ -75,12 +76,15 @@ export function ShortcutSettings() {
       {groups.length === 0 && <p className="empty-note">「{query}」に合うショートカットはありません。名前（「送る」など）か、キー（「⌘K」「cmd+shift+u」など）で探せます。</p>}
       {groups.map((group) => (
         <section key={group.category} className="shortcut-group" aria-label={group.label}>
-          <h3 className="shortcut-group-title">{group.label}</h3>
+          <h3 className="shortcut-group-title">
+            <Highlight text={group.label} marks={group.labelMarks} />
+          </h3>
           <ul className="shortcut-rows">
-            {group.rows.map((row) => (
+            {group.rows.map(({ row, found }) => (
               <ShortcutRow
                 key={row.entry.id}
                 row={row}
+                found={found}
                 overrides={overrides}
                 notice={notice?.id === row.entry.id ? notice.lines : null}
                 onNotice={showNotice}

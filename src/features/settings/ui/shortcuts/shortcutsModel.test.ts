@@ -51,7 +51,7 @@ test("rowOf: 効く場所（どこでも効くキーは「どこでも」）・�
 });
 
 test("filterShortcutGroups の絞り込み: 名前・効く場所・まとまりの名前を含む行と、そのキーを持つ行", () => {
-  const ids = (query: string) => filterShortcutGroups(allShortcutGroups(entries, {}, true), query).flatMap((g) => g.rows.map((r) => r.entry.id));
+  const ids = (query: string) => filterShortcutGroups(allShortcutGroups(entries, {}, true), query).flatMap((g) => g.rows.map((r) => r.row.entry.id));
   assert.deepEqual(ids("送る"), ["composer.send", "composer.sendLater"]);
   assert.deepEqual(ids("⌘K"), ["palette.open"]);
   assert.deepEqual(ids("cmd t"), ["chat.new"]);
@@ -87,11 +87,38 @@ test("shortcutReportRows: 設定の欄と同じ並びで、チップ・1 つず�
   assert.deepEqual(rows.at(-1)?.each_keys, ["⌃1", "⌃2", "⌃3", "⌃4", "⌃5", "⌃6", "⌃7", "⌃8", "⌃9"]);
 });
 
-test("filterShortcutGroups: 文がなければ同じまとまりのまま返し（行を作り直さない）、あれば合う行だけ", () => {
+test("filterShortcutGroups: 文がなければ同じ行を印なしで返し（行を作り直さない）、あれば合う行だけ", () => {
   const all = allShortcutGroups(entries, {}, true);
-  assert.equal(filterShortcutGroups(all, " "), all);
+  const blank = filterShortcutGroups(all, " ", true);
+  assert.deepEqual(blank.flatMap((g) => g.rows.map((r) => r.found)), all.flatMap((g) => g.rows.map(() => null)));
+  assert.ok(blank.every((g, i) => g.rows.every((r, j) => r.row === all.at(i)?.rows.at(j))));
   assert.deepEqual(
-    filterShortcutGroups(all, "送る").flatMap((g) => g.rows.map((r) => r.entry.id)),
+    filterShortcutGroups(all, "送る", true).flatMap((g) => g.rows.map((r) => r.row.entry.id)),
     ["composer.send", "composer.sendLater"],
   );
+});
+
+test("filterShortcutGroups の印: 名前・効く場所・まとまりの名前の見つかった所と、合ったキーのチップ", () => {
+  const all = allShortcutGroups(entries, {}, true);
+  const found = (query: string) => filterShortcutGroups(all, query, true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, g.labelMarks, r.found?.title, r.found?.where, [...(r.found?.chips ?? [])]]));
+  assert.deepEqual(found("送る"), [
+    ["composer.send", [], [[0, 2]], [], []],
+    ["composer.sendLater", [], [[6, 8]], [], []],
+  ]);
+  // まとまりの名前と効く場所（チャット欄）にも印を付ける
+  assert.deepEqual(found("チャット欄").at(0), ["composer.send", [[0, 5]], [], [[0, 5]], []]);
+  // キーで合ったら、そのキーのチップだけ（⌘N・⌘T の 2 つ目）
+  assert.deepEqual(found("cmd t"), [["chat.new", [], [], [], [1]]]);
+  // 1〜9 をまとめたチップは、まとめたキーのどれかが合えば
+  assert.deepEqual(found("⌃3"), [["sidebar.projectN", [], [], [], [0]]]);
+});
+
+test("filterShortcutGroups: 1 文字でも名前とキーの両方で探し、合った所に印を付ける", () => {
+  const all = allShortcutGroups(entries, {}, true);
+  const found = (query: string) => filterShortcutGroups(all, query, true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, r.found?.title, [...(r.found?.chips ?? [])]]));
+  // 「n 番目のプロジェクト」は名前の n、「新しいチャット」は ⌘N のキーで合う
+  assert.deepEqual(found("n"), [
+    ["chat.new", [], [0]],
+    ["sidebar.projectN", [[0, 1]], []],
+  ]);
 });

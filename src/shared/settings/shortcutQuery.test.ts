@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parseKeyText, shortcutQueryMatcher, shortcutRowMatcher } from "./shortcutQuery";
+import { parseKeyText, shortcutQueryHits, shortcutQueryMatcher, shortcutRowMatcher } from "./shortcutQuery";
 import { makeShortcutRow } from "./testing";
 
 test("parseKeyText: 記号・英語の名前・+ でのつなぎを、修飾キーの組とキーに読む", () => {
@@ -23,6 +23,24 @@ test("shortcutQueryMatcher: 空の文はどれにも合い、名前は大文字�
   const match = shortcutQueryMatcher("git");
   assert.equal(match(["Git の変更", "どこでも"], []), true);
   assert.equal(match(["新しいチャット"], ["⌘N"]), false);
+});
+
+test("shortcutQueryHits: 名前の見つかった所をすべてと、合ったキーを返す（合わなければ null）", () => {
+  const hits = shortcutQueryHits("docker");
+  assert.deepEqual(hits(["全 Docker を開く", "Docker と docker"], []), { names: [[[2, 8]], [[0, 6], [9, 15]]], keys: [] });
+  assert.equal(hits(["新しいチャット"], ["⌘N"]), null);
+  assert.deepEqual(shortcutQueryHits("⌘K")(["検索・移動"], ["⌘K", "⌘L"]), { names: [[]], keys: [true, false] });
+  // 空の文は、どれも印なしで合う
+  assert.deepEqual(shortcutQueryHits(" ")(["何でも"], ["⌘K"]), { names: [[]], keys: [false] });
+});
+
+test("shortcutQueryMatcher: 1 文字でも名前とキーの両方で探す", () => {
+  assert.equal(shortcutQueryMatcher("k")(["全 Docker を開く"], []), true);
+  assert.equal(shortcutQueryMatcher("k")(["検索・移動"], ["⌘K"]), true);
+  assert.equal(shortcutQueryMatcher("k")(["新しいチャット"], ["⌘N"]), false);
+  // 大文字・小文字によらず、見つかった所をすべて（Kickoff の K と k）
+  assert.deepEqual(shortcutQueryHits("K")(["Kickoff を隠す"], ["⌘H"]), { names: [[[0, 1], [3, 4]]], keys: [false] });
+  assert.deepEqual(shortcutQueryHits("k")(["Kickoff を隠す"], ["⌘H"]), { names: [[[0, 1], [3, 4]]], keys: [false] });
 });
 
 test("shortcutQueryMatcher: キーは修飾キーの組とキーで比べる（修飾キーだけなら、それを含むキー）", () => {

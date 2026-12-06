@@ -6,7 +6,7 @@ import { shortcutsText, type ShortcutsRegistry } from "./shortcuts";
 
 /** ショートカットを読むツールの使い方（MCP の instructions として AI に渡す） */
 const SHORTCUTS_INSTRUCTIONS = [
-  "list_shortcuts は、Kickoff のいまのショートカット（どこでも効くキー・その場所だけで効くキー・変えられないキー。利用者が設定で変えたキーも）を、設定の「ショートカット」の欄と同じまとまりで返す。query で操作の名前・効く場所・まとまりの名前の一部か、キー（「⇧⌘U」「cmd shift u」）で絞り、changed_only で既定から変えたものだけにする。",
+  "list_shortcuts は、Kickoff のいまのショートカット（どこでも効くキー・その場所だけで効くキー・変えられないキー。利用者が設定で変えたキーも）を、設定の「ショートカット」の欄と同じまとまりで返す。query で操作の名前・効く場所・まとまりの名前の一部か、キー（「⇧⌘U」「cmd shift u」。キーの名前だけの「K」なら ⌘K・⇧⌘K なども）で絞り、changed_only で既定から変えたものだけにする。",
   "利用者に Kickoff のキーを聞かれたとき・Kickoff の操作を案内するときに使う（覚えている既定のキーで答えない。利用者が変えていることがある）。読むだけなので聞かずに使う。キーを変えるのは利用者（設定の「ショートカット」の欄）。",
 ];
 

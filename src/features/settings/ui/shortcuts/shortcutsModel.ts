@@ -15,7 +15,7 @@ import {
   type KeyOverrides,
   type LocalKey,
 } from "@/foundation/ui/commands";
-import { shortcutRowMatcher } from "@shared/settings/shortcutQuery";
+import { shortcutQueryHits, type TextMarks } from "@shared/settings/shortcutQuery";
 import type { ShortcutReportRow } from "@shared/settings/shortcuts";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { SHORTCUT_CATEGORIES, SHORTCUT_CATEGORY_LABELS, SHORTCUT_LAYOUT, type ShortcutCategory } from "./layout";
@@ -64,16 +64,41 @@ export function allShortcutGroups(entries: readonly KeyEntry[], overrides: KeyOv
   });
 }
 
+/** 絞り込みで合った所（名前・効く場所の見つかった所と、合ったキーのチップの番号） */
+export interface RowFound {
+  title: TextMarks;
+  where: TextMarks;
+  chips: ReadonlySet<number>;
+}
+
+/** 絞り込んだまとまり（labelMarks はまとまりの名前の見つかった所。found は文がなければ null） */
+export interface FoundGroup {
+  category: ShortcutCategory;
+  label: string;
+  labelMarks: TextMarks;
+  rows: { row: ShortcutRow; found: RowFound | null }[];
+}
+
 /**
- * 絞り込む文に合う行だけのまとまり（名前・効く場所・まとまりの名前にその文を含む行と、そのキーを持つ行。読み方は AI の list_shortcuts と同じ shortcutRowMatcher。
- * 行のないまとまりは出さない。文がなければ groups のまま）
+ * 絞り込む文に合う行だけのまとまりと、合った所（名前・効く場所・まとまりの名前にその文を含む行と、そのキーを持つ行。読み方は AI の list_shortcuts と同じ shortcutQueryHits。
+ * 行のないまとまりは出さない。文がなければ全部の行を印なしで）
  */
-export function filterShortcutGroups(groups: ShortcutGroup[], query: string): ShortcutGroup[] {
-  if (query.trim() === "") return groups;
-  const match = shortcutRowMatcher(query);
+export function filterShortcutGroups(groups: ShortcutGroup[], query: string, mac = IS_MAC): FoundGroup[] {
+  if (query.trim() === "") return groups.map((group) => ({ ...group, labelMarks: [], rows: group.rows.map((row) => ({ row, found: null })) }));
+  const hits = shortcutQueryHits(query);
   return groups.flatMap((group) => {
-    const rows = group.rows.filter((row) => match({ title: row.entry.title, where: row.where, group: group.label, each_keys: row.labels }));
-    return rows.length > 0 ? [{ ...group, rows }] : [];
+    let labelMarks: TextMarks = [];
+    const rows = group.rows.flatMap((row) => {
+      const hit = hits([row.entry.title, row.where, group.label], row.labels);
+      if (hit === null) return [];
+      const [title = [], where = [], label = []] = hit.names;
+      labelMarks = label;
+      // チップは 1〜9 をまとめたものもあるので、チップのキーのどれかが合えば印を付ける
+      const hitLabels = new Set(row.labels.filter((_, i) => hit.keys.at(i)));
+      const chips = new Set(row.chips.flatMap((chip, i) => (chip.keys.some((combo) => hitLabels.has(keyLabel(combo, mac))) ? [i] : [])));
+      return [{ row, found: { title, where, chips } }];
+    });
+    return rows.length > 0 ? [{ category: group.category, label: group.label, labelMarks, rows }] : [];
   });
 }
 

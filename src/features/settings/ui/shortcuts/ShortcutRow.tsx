@@ -5,13 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { canLeaveKeys, commands, defaultKeysOf, judgeKeys, keyChipsOf, sameCombo, setEntryKeys, setKeysOf, type KeyClash, type KeyCombo, type KeyOverrides } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
+import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { TagButton } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
 import { KeyCaptureField } from "./KeyCaptureField";
 import { reassignChanges, reassignNotices, withChip, withoutChip } from "./keyCaptureModel";
-import type { ShortcutRow as Row } from "./shortcutsModel";
-import { KeyTags, WhereBadge } from "./ShortcutTags";
+import type { RowFound, ShortcutRow as Row } from "./shortcutsModel";
+import { KeyLabel, KeyTags, WhereBadge } from "./ShortcutTags";
 
 /** キーを覚える欄を開く所・閉じたあとにピントを置く所（チップの番号。"add" は足すボタンか「なし」のチップ） */
 type Spot = number | "add";
@@ -21,11 +22,14 @@ const KEEP_ONE = "閉じる・やめる・決めるのキーは 1 つ残しま�
 
 export function ShortcutRow({
   row,
+  found,
   overrides,
   notice,
   onNotice,
 }: {
   row: Row;
+  /** 絞り込みで合った所（探していなければ null） */
+  found: RowFound | null;
   overrides: KeyOverrides;
   notice: readonly string[] | null;
   /** 変えたあとの知らせ（id は行の操作。空なら消す） */
@@ -37,14 +41,16 @@ export function ShortcutRow({
   return (
     <li className="shortcut-row">
       <span className="shortcut-row-name">
-        <span className="shortcut-row-title">{entry.title}</span>
-        <WhereBadge where={row.where} />
+        <span className="shortcut-row-title">
+          <Highlight text={entry.title} marks={found?.title ?? []} />
+        </span>
+        <WhereBadge where={row.where} marks={found?.where} />
       </span>
       {row.changeable ? (
-        <EditableKeys row={row} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
+        <EditableKeys row={row} foundChips={found?.chips ?? null} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
       ) : (
         <span className="shortcut-row-keys">
-          <KeyTags chips={chips} />
+          <KeyTags chips={chips} found={found?.chips} />
           <span className="muted small">変えられない</span>
         </span>
       )}
@@ -63,11 +69,14 @@ export function ShortcutRow({
 /** 変えられる行のキー（チップを押すと変える・＋で足す・欄の「外す」で外す・既定に戻す。付ける前に守り judgeKeys にかける） */
 function EditableKeys({
   row,
+  foundChips,
   overrides,
   messageSlot,
   onNotice,
 }: {
   row: Extract<Row, { changeable: true }>;
+  /** 絞り込みでキーが合ったチップの番号（探していなければ null） */
+  foundChips: ReadonlySet<number> | null;
   overrides: KeyOverrides;
   messageSlot: HTMLElement | null;
   onNotice: (lines: readonly string[]) => void;
@@ -155,7 +164,7 @@ function EditableKeys({
             {...tipProps("押して、新しいキーを押す")}
             onClick={() => setEditing(i)}
           >
-            {chip.label}
+            <KeyLabel label={chip.label} found={foundChips?.has(i) ?? false} />
           </TagButton>
         ),
       )}

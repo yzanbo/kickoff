@@ -41,13 +41,31 @@ export function parseKeyText(text: string): { mods: ReadonlySet<Modifier>; key: 
   return { mods, key: keys.at(0) ?? "" };
 }
 
+/** 文の中の見つかった所（[start, end) の並び。重ならず前から順） */
+export type TextMarks = readonly (readonly [number, number])[];
+
+/** 絞り込みの文に合った所（names・keyLabels と同じ並び。names は見つかった所、keyLabels は合ったか） */
+export interface ShortcutQueryHit {
+  names: TextMarks[];
+  keys: boolean[];
+}
+
+/** text の中の needle（小文字）をすべて。小文字にして長さが変わる文（İ など）は位置がずれるので、合えば文の全部に印を付ける */
+function marksOf(text: string, needle: string): TextMarks {
+  const lower = text.toLowerCase();
+  const marks: (readonly [number, number])[] = [];
+  for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, at + needle.length)) marks.push([at, at + needle.length]);
+  return marks.length > 0 && lower.length !== text.length ? [[0, text.length]] : marks;
+}
+
 /**
- * 絞り込みの文に合うかを見る関数（names: 名前・効く場所・まとまりの名前など。どれかがその文を含めば合う。
- * keyLabels: キーの表示を 1 つずつ。修飾キーを書いたか、キーの名前だけ（「Esc」「F2」）の文なら、そのキーを持てば合う）
+ * 絞り込みの文に合った所を返す関数（合わなければ null。文が空なら、どれも印なしで合う）。
+ * names: 名前・効く場所・まとまりの名前など。どれかがその文を含めば合う（1 文字でも。「K」で「Docker」も出るので、見つかった所に印を付けて合った訳を見せる）。
+ * keyLabels: キーの表示を 1 つずつ。修飾キーを書いたか、キーの名前だけ（「K」「Esc」「F2」）の文なら、そのキーを持てば合う
  */
-export function shortcutQueryMatcher(query: string): (names: readonly string[], keyLabels: readonly string[]) => boolean {
+export function shortcutQueryHits(query: string): (names: readonly string[], keyLabels: readonly string[]) => ShortcutQueryHit | null {
   const text = query.trim().toLowerCase();
-  if (text === "") return () => true;
+  if (text === "") return (names, keyLabels) => ({ names: names.map(() => []), keys: keyLabels.map(() => false) });
   const wanted = parseKeyText(text);
   const keyMatch = (label: string): boolean => {
     if (wanted === null) return false;
@@ -59,7 +77,16 @@ export function shortcutQueryMatcher(query: string): (names: readonly string[], 
     if (has.key !== wanted.key) return false;
     return wanted.mods.size === 0 || (has.mods.size === wanted.mods.size && [...wanted.mods].every((m) => has.mods.has(m)));
   };
-  return (names, keyLabels) => names.some((name) => name.toLowerCase().includes(text)) || keyLabels.some(keyMatch);
+  return (names, keyLabels) => {
+    const hit = { names: names.map((name) => marksOf(name, text)), keys: keyLabels.map(keyMatch) };
+    return hit.names.some((marks) => marks.length > 0) || hit.keys.some(Boolean) ? hit : null;
+  };
+}
+
+/** 絞り込みの文に合うかを見る関数（読み方は shortcutQueryHits） */
+export function shortcutQueryMatcher(query: string): (names: readonly string[], keyLabels: readonly string[]) => boolean {
+  const hits = shortcutQueryHits(query);
+  return (names, keyLabels) => hits(names, keyLabels) !== null;
 }
 
 /** 一覧の行が絞り込みの文に合うかを見る関数（名前・効く場所・まとまりの名前と、1 つずつのキーで見る。探す欄と list_shortcuts が同じ項目で絞るように） */
