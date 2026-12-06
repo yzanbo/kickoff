@@ -4,18 +4,19 @@
 import { Keyboard } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { keyCaptureProps, keyLabel } from "@/foundation/ui/commands";
-import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
+import { cx } from "@/foundation/ui/lib/cx";
 import { SHORTCUT_SEARCH_TARGET_LABELS, SHORTCUT_SEARCH_TARGETS, type ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import { useKeyCapture } from "./useKeyCapture";
 
 const TARGET_OPTIONS = SHORTCUT_SEARCH_TARGETS.map((value) => ({ value, label: SHORTCUT_SEARCH_TARGET_LABELS[value] }));
-/** 探す対象ごとの欄の薄い文 */
+/** 探す対象ごとの欄の薄い文（右に「押したキーで探す」と切り替えが並び欄が狭いので短く。書き方の例は合うものがないときの案内に出す） */
 const PLACEHOLDERS: Record<ShortcutSearchTarget, string> = {
-  all: "名前・キーで探す（⌘K・cmd+k など）",
-  name: "名前・効く場所で探す（「送る」など）",
-  key: "キーで探す（⌘K・cmd+k など）",
+  all: "名前・キーで探す",
+  name: "名前・効く場所で探す",
+  key: "キー（cmd+k など）で探す",
 };
 
 export function ShortcutSearch({
@@ -62,7 +63,7 @@ export function ShortcutSearch({
     <>
       <div
         ref={ref}
-        className="shortcut-search"
+        className={cx("shortcut-search", byKey && "by-key")}
         {...(byKey ? keyCaptureProps : {})}
         onKeyDownCapture={onKeyDownCapture}
         onKeyUp={(e) => byKey && onKeyUp(e)}
@@ -74,16 +75,17 @@ export function ShortcutSearch({
           label="ショートカットを探す"
           placeholder={byKey ? (held ? `${held}…` : "探すキーを押す") : PLACEHOLDERS[target]}
         >
-          <IconButton
-            icon={Keyboard}
-            size="xs"
-            iconSize={13}
-            label="押したキーで探す"
-            title={byKey ? "押したキーで探す（Enter・Esc でやめる）" : "押したキーで探す"}
-            active={byKey}
+          {/* アイコンだけでは何のボタンか・いまオンかが分かりにくいので、文字を添え、オンの間はアクセントの色にする（欄の枠も） */}
+          <button
+            type="button"
+            className={cx("shortcut-search-by-key", byKey && "on")}
             aria-pressed={byKey}
+            {...tipProps(byKey ? "押したキーで探しています（Enter・Esc でやめる）" : "押したキーで探す（⌘K なども、押したキーがそのまま入る）")}
             onClick={toggle}
-          />
+          >
+            <Keyboard size={13} aria-hidden />
+            押したキーで探す
+          </button>
         </SearchField>
       </div>
       <Segmented className="shortcut-search-target" label="探す対象" value={target} options={TARGET_OPTIONS} onChange={pickTarget} />

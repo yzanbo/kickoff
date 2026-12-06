@@ -54,12 +54,9 @@ export function ShortcutSettings() {
 
   return (
     <section className="section">
-      <h2>ショートカット</h2>
-      <p className="muted small">
-        行の右のキーを押してから新しいキーを押すと、そのキーに変わります。＋ で同じ操作にキーを足せます。「どこでも」のキーは Kickoff のどこでも、ほかはバッジの場所の中だけで効きます。
-      </p>
-      <div className="shortcut-settings-bar">
-        <ShortcutSearch value={query} onChange={setQuery} target={target} onTargetChange={setTarget} />
+      {/* 書き出し・読み込みはめったに使わないので見出しの行に置き、下へ送っても残る帯は検索欄に幅を回す */}
+      <div className="shortcut-settings-head">
+        <h2>ショートカット</h2>
         <button type="button" className="btn" {...tipProps("既定から変えたキーを JSON のファイルに書き出す（ほかの Mac・もう一方の Kickoff で読み込めます）")} onClick={exportFile}>
           書き出す…
         </button>
@@ -67,6 +64,12 @@ export function ShortcutSettings() {
           読み込む…
         </button>
         <input ref={input} type="file" accept=".json,application/json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
+      </div>
+      <p className="muted small">
+        行の右のキーを押してから新しいキーを押すと、そのキーに変わります。＋ で同じ操作にキーを足せます。「どこでも」のキーは Kickoff のどこでも、ほかはバッジの場所の中だけで効きます。
+      </p>
+      <div className="shortcut-settings-bar">
+        <ShortcutSearch value={query} onChange={setQuery} target={target} onTargetChange={setTarget} />
         <button type="button" className="btn" disabled={changed === 0} onClick={() => void resetAll()}>
           すべて既定に戻す
         </button>
