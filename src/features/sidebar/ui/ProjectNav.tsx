@@ -64,9 +64,12 @@ export function ProjectNav({ chats, selectable, groups, onNewProject }: Props) {
     );
   }
 
-  /** 縦並びの、しまったプロジェクトのまとまりの見出し（サイドバーのアーカイブ済みのチャットと同じ形） */
+  /**
+   * 縦並びの、しまったプロジェクトのまとまりの見出し（サイドバーのアーカイブ済みのチャットと同じ形）。要対応でプロジェクトを絞っているとき
+   * （要対応だけ × プロジェクト別。しまったものは並べない）だけ隠す（一覧の上に・プロジェクト内は、要対応がオンでもすべてのプロジェクトを並べる）
+   */
   const toggleArchived = () => setShowArchived(!showArchived);
-  const archivedHead = archived.length > 0 && !waitingOnly && (
+  const archivedHead = archived.length > 0 && !filterByWaiting && (
     <FoldHead look={FOLD_ROW} className="archived-projects-head" icon={Archive} open={showArchived} onToggle={toggleArchived} label="アーカイブしたプロジェクト" count={archived.length} />
   );
 
