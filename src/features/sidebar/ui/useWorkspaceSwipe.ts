@@ -69,10 +69,19 @@ export function useWorkspaceSwipe({
     [index, vertical],
   );
 
-  // 縦並びから横スライドに切り替えたとき（スライドの要素が新しくできたとき）も、いまのプロジェクトの位置に合わせる
+  // 位置が変わったときと、スライドの要素が新しくできたとき（縦並びから切り替えた・要対応の「要対応だけ × 状態順」から戻した。どちらも index は同じまま）に、
+  // いまのプロジェクトの位置に合わせる。要素が替わったかは描くたびに見る（替わったことを知らせる依存の値がないため）。合わせ済みの組なら何もしない（指で動かしている間を戻さない）
+  const placed = useRef<{ track: HTMLDivElement; place: typeof place } | null>(null);
   useLayoutEffect(() => {
-    if (active) place(0);
-  }, [place, active]);
+    const track = trackRef.current;
+    if (!active || !track) {
+      placed.current = null;
+      return;
+    }
+    if (placed.current?.track === track && placed.current.place === place) return;
+    placed.current = { track, place };
+    place(0);
+  });
 
   /** スワイプの向きのページの大きさ（横は幅、縦は高さ） */
   const width = () => (vertical ? viewportRef.current?.clientHeight : viewportRef.current?.clientWidth) ?? 260;
