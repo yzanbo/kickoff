@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { digitOf, holdsModifiersOf, isKeyCombo, keyLabel, matchKey, normalizeCombo, sameCombo, typesText } from "./keyCombo";
-import { ariaKeyOf, menuAcceleratorOf, samePress } from "./keyNotations";
+import { ariaKeyOf, ariaKeysOf, menuAcceleratorOf, samePress } from "./keyNotations";
+import { keyChipsOf, keyLabelsOf, type Command } from "./commands";
 import { doubleTap, doubleTapOf, firstStepOf, isSequence, keySequence, splitSteps } from "./keySteps";
 
 test("splitSteps: 1 回目と 2 回目を空白で分ける。Space のキー（\"+\" の後ろ・単独）は区切りにしない", () => {
@@ -70,4 +71,14 @@ test("メニュー・読み上げの書き方: 2 回押すキーは表せない�
   assert.equal(menuAcceleratorOf("mod+k mod+s"), null);
   assert.equal(menuAcceleratorOf("shift shift"), null);
   assert.equal(ariaKeyOf("mod+k mod+s", true), null);
+});
+
+test("チップ・キーの表示の並び・読み上げ: 2 回押すキーも記号で 1 つのチップにし、読み上げには 1 回押しだけを渡す", () => {
+  const save: Command = { id: "t.save", title: "保存", keys: ["mod+k mod+s", "shift shift", "mod+s"], run: () => {} };
+  assert.deepEqual(
+    keyChipsOf(save, ["mod+k mod+s", "shift shift"], true).map((chip) => chip.label),
+    ["⌘K ⌘S", "⇧⇧"],
+  );
+  assert.deepEqual(keyLabelsOf(save, {}, true), ["⌘K ⌘S", "⇧⇧", "⌘S"]);
+  assert.equal(ariaKeysOf(["mod+k mod+s", "shift shift", "mod+s"], true), "Meta+S");
 });
