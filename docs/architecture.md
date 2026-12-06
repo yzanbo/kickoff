@@ -53,7 +53,6 @@ scripts/  docs/    道具と文書
 
 - コアと画面は互いに読まない。土台は機能を、機能は `app` を読まない。機能のテストが `src/app/core/testing` を読むのは例外。
 - 下が上の力を要るときは、下が登録先（画面は拡張点、コアは `api`、土台は `Kernel.workplace` など）を宣言し、上が登録して `app` が渡す。import したときの副作用で登録しない。
-- ほかの機能を読むのは入口（`core/index.ts`・`ui/index.ts`。テストは `core/testing.ts`・`ui/testing.ts` も）だけ。`shared/<機能>` は直に読んでよい。
 - 外の AI の SDK を読むのは `ai` の実装の決めたファイルだけ。
 - これらは `scripts/check-structure.mjs` がコミット時に確かめる（決まりの表は `scripts/structure.config.mjs`）。
 
@@ -63,7 +62,7 @@ scripts/  docs/    道具と文書
 
 | # | 機能 | 中身 |
 |---|---|---|
-| 1 | `settings` | 設定の画面（入れ物。節と項目は各機能が登録）・設定のルート |
+| 1 | `settings` | 設定の画面（入れ物。節と項目は各機能が登録）・ショートカット・設定のルート |
 | 2 | `panel` | タブの入れ物（欄・ペインの分割・タブの列・種類の登録） |
 | 3 | `palette` | コマンドパレット（⌘K・全文検索。対象は各機能が登録） |
 | 4 | `trash` | ゴミ箱（一覧・戻す・消す。種類は各機能が登録） |
@@ -117,7 +116,7 @@ scripts/  docs/    道具と文書
 
 ### 取り決め
 - 表を 1 回書き、両側を作る（HTTP・SSE・コアとメインの RPC・IPC・AI のツール・設定）。部品は `@shared/foundation/contract`（`route`・`Contract`・`Same` = 2 つの型が両向きに同じか）。
-- HTTP は `src/shared/<機能>/contract.ts` の `"POST /api/snippets"` の形のキーの表。コアは `implement(contract, { キー: { body: zod, handler } })`、画面とスマホは `client(contract)`。呼び出しは `呼び出し(キー, { params, query, body }, 選択肢)` の 1 つの形。
+- HTTP は `src/shared/<機能>/contract.ts` の `"POST /api/snippets"` の形のキーの表。コアは `implement(contract, { キー: { body: zod, run } })`、画面とスマホは `client(contract)`。呼び出しは `呼び出し(キー, { params, query, body }, 選択肢)` の 1 つの形。
 - SSE は `src/shared/<機能>/events.ts` が土台の空の `ServerEventMap` に `declare module` で足す。値の表は `src/app/shared/contracts.ts` が並べる。端末に開く API は取り決めの `access`。
 - 設定は `src/shared/<機能>/settings.ts` の `setting({ default })`（束ねは `src/app/shared/settings.ts`、PUT の zod は機能の `core/settings.ts`）。
 
@@ -166,7 +165,6 @@ scripts/  docs/    道具と文書
 
 ### 画面の土台
 - 店は `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry` だけ。1 つの部品だけが読む値は `useQuery`。SSE は `onServerEvent` / `useServerEvent`。
-- 保存は機能の `ui/storage.ts` の `defineSettings`（キー `kickoff:<機能>:<名前>`）。
 - 部品の計算は `*Model.ts` の関数に出してテストする（DOM の道具は入れない）。
 
 ### CSS
@@ -203,7 +201,7 @@ scripts/  docs/    道具と文書
 | 書きかけの返答 | `StreamingTexts`・`chat_delta` | 確定する前の AI の文 |
 | 未読 / 既読 | `unread` / `read` | 作業が終わったら未読。既読にするのは利用者 |
 | 既読にするタイミング | `read_timing`・`READ_TIMINGS` | 一番下まで見たら / 一番下まで見て、ボタンで |
-| 既読にする / 未読にする | `readToggleOf`・`setChatRead` | 手で切り替える（⌘⇧U・右クリック・既読ボタン）。作業中・回答待ちは不可 |
+| 既読にする / 未読にする | `readToggleOf`・`setChatRead` | 手で切り替える（⇧⌘U・右クリック・既読ボタン）。作業中・回答待ちは不可 |
 | 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（既読なら表示だけ） |
 | チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト |
 | 権限モード | `PermissionMode` | |
@@ -237,8 +235,9 @@ scripts/  docs/    道具と文書
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 登録先 / 拡張点 | `addTurnContributor` / `definePoint` | 上が登録する所 / その画面の仕組み |
-| 画面の保存 | `defineSettings`・`useSetting` | 宣言しないキーは起動で消える |
+| 画面の保存 | `defineSettings`・`useSetting` | 機能の `ui/storage.ts`。キーは `kickoff:<機能>:<名前>`、宣言しないキーは起動で消える |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
+| どこでも効くキー / その場所だけで効くキー / 変えられないキー | `Command` / `localKey` / `fixedKey` | キーの登録の一覧（設定の「ショートカット」）の項目 |
 | 土台の束 / 機能 | `Kernel`・`CoreFeature` | |
 | 取り決め | `Contract`・`implement`・`client` | |
 | 呼び主 / 呼び手 | `Caller`・`ApiClient` | コアから見た相手 / 画面の呼び出し |

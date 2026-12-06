@@ -5,7 +5,7 @@
 ## 地図
 - `ui/CommandPalette`・`ui/sources.ts`: 探す対象 `paletteSources`（持ち主が登録: プロジェクト・チャット・ノート・中の文。操作の行は `group` を持つコマンド）
 - チャットの中の文言の全文検索は `@/features/conversation/ui/search/SearchPanel`（開く関数 `openContentSearch`）
-- ⌘⇧A（作業中・回答待ち・未読・下書き）は `@/features/chatList/ui/activeChats/`
+- ⇧⌘A（作業中・回答待ち・未読・下書き）は `@/features/chatList/ui/activeChats/`
 
 ## 決まり
 - 探す対象は `paletteSources` で受ける（palette は機能を読まない）。ノートの一覧は探す対象に入れたときだけ読む。

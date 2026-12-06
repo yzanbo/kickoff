@@ -12,7 +12,7 @@
 
 ## 決まり
 - 送り方は `useChatSend` 1 本。出どころ `handoff_from` は入力欄から送るもの（`submit`・`ask`）だけで、定型文の「すぐ送る」は `sendOther`。
-- 作業中の扱いは `composer:queue-mode`（`now` = いま / `later` = あとで）と ⌘Enter / ⌘⇧Enter。作業していなくて送信待ちが残るときは「すぐ送る / ためておく」。
+- 作業中の扱いは `composer:queue-mode`（`now` = いま / `later` = あとで）と ⌘Enter / ⇧⌘Enter。作業していなくて送信待ちが残るときは「すぐ送る / ためておく」。
 - 「質問として送る」は同じ送り方で `pause_after` を付ける。送る前の確かめでやめたら `SendCancelled`（失敗を出さない）。
 - ピルの一覧は開いているときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭い所でアイコンと数だけ）。
 - 選択は `useChatOptions`。モデルに合わない選択は描くときに `fitChatOptions` で外す。Fast は対応が分からない間、希望を消さず実行にも渡さない。

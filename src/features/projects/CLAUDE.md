@@ -20,7 +20,7 @@
 - 上の機能の力は `ProjectsApi` に登録する（作業中か・ゴミ箱は chat、確かめの選択は notes（`addTrashChoice`・`projectTrashChoices`。値は行に持ち chat の `addProjectPurgeStep` へ）、フォルダ・設定の変更後は workplaceMove・github）。画面の拡張点: `projectGit`・`projectChats`・`projectGroups`・`newProjectAfters`。
 
 ## 落とし穴
-- タグの絞り込み（`useProjectTagFilter`）は一覧・ショートカット・要対応の数・⌘⇧A に効く。
+- タグの絞り込み（`useProjectTagFilter`）は一覧・ショートカット・要対応の数・⇧⌘A に効く。
 - もうないプロジェクト（`missing`）は中身を出さない。
 - プロジェクトの画面は `projectViews` に登録し、どこも `ProjectViewHost` で描く（違いは `place`。右の欄は `chatSideView.ts`）。出すかは `canShowProjectView`。書きかけは `viewLeave.ts`。
 - 中央はボード・チャットだけ（`ProjectViewSwitch`・キー `viewSwitchKeys.ts`）。ほかは `toolViewContributions` で登録し（開閉の項目も）、`openToolView` でツールパネルへ（別ウィンドウか `sideButtonAction` が window ならそこ）。並び `useToolBarOrder.ts`・置く辺 `toolPanelPosition`（全体で 1 つ）・出す辺 `toolPanelLayoutModel.ts`。
