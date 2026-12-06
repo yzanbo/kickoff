@@ -109,16 +109,18 @@ export function ChatMenuItems({
       )}
       {/* 乗せる・押す・→ で横に移す先の作業場所の一覧を開く（「プロジェクトを変更」の隣。子チャットは移らない） */}
       <WorkplaceMoveItem chat={chat} onDone={onClose} />
-      {/* 乗せる・押す・→ で横にプロジェクトの一覧を開く（メニューは閉じない） */}
-      <MoveToProjectItem
-        current={chat.project_id}
-        onPick={(project) => act(() => confirmMoveChatToProject(chat, project))}
-        onCreate={(name) => {
-          onClose();
-          // 作ったら、そのプロジェクトへこのチャットを移す（確かめてから）
-          openNewProject({ name, after: { kind: "moveChat", chatId: chat.id } });
-        }}
-      />
+      {/* 乗せる・押す・→ で横にプロジェクトの一覧を開く（メニューは閉じない。子チャットは出さない: 親を置いたまま移らないよう、いちばん上の親チャットを移すと一緒に移る） */}
+      {chat.parent_chat_id === null && (
+        <MoveToProjectItem
+          current={chat.project_id}
+          onPick={(project) => act(() => confirmMoveChatToProject(chat, project))}
+          onCreate={(name) => {
+            onClose();
+            // 作ったら、そのプロジェクトへこのチャットを移す（確かめてから）
+            openNewProject({ name, after: { kind: "moveChat", chatId: chat.id } });
+          }}
+        />
+      )}
       {/* その他の組（あまり使わないので、しまう組のすぐ上に寄せる） */}
       <div className="menu-separator" role="separator" />
       {/* Claude Code で同じ会話を続けるとき（claude --resume <ID>）などに使う */}
