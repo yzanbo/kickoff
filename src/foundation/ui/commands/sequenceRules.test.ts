@@ -63,3 +63,8 @@ test("judgeKeys: 修飾キー 2 回は、付けたあとに日本語入力・Mac
   // ⌘ のない 1 つ目はターミナルに送る
   assert.deepEqual(notesOf(judge(sidebar, ["ctrl+g mod+s"])), ["⌘ のないキーは、ターミナルの中ではターミナルに送るので効きません"]);
 });
+
+test("judgeKeys: 同じ操作の中で、2 つ続けるキーの 1 つ目と 1 回押しのキーを一緒に付けない（1 回押しが動かなくなる）", () => {
+  assert.equal(reasonOf(judge(sidebar, ["mod+e", "mod+e s"])), "⌘E と ⌘E S は、1 つ目が同じなので一緒に付けられません（⌘E が動かなくなるため）");
+  assert.equal(judge(sidebar, ["mod+e d", "mod+e s"]).kind, "ok");
+});

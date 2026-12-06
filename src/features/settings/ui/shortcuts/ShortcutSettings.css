@@ -29,7 +29,10 @@
     background: var(--bg-elev);
   }
 
+  /* 位置は、押したキーで探す欄の下に重ねる案内（KeyWaitHint.css）の基準 */
+
   .shortcut-search {
+    position: relative;
     display: flex;
     flex: 1;
     min-width: 0;

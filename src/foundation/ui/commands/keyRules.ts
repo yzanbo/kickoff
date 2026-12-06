@@ -26,7 +26,7 @@ import {
 import { digitKeys, keyLabel, matchKey, splitCombo, typesText, type KeyCombo } from "./keyCombo";
 import { samePress } from "./keyNotations";
 import { isSequence, splitSteps } from "./keySteps";
-import { doubleTapCautionsOf, prefixClash, prefixClashNote, sequenceRuleOf, stepsToCheck } from "./sequenceRules";
+import { doubleTapCautionsOf, ownPrefixClashOf, prefixClash, prefixClashNote, sequenceRuleOf, stepsToCheck } from "./sequenceRules";
 
 /** 付け替えるときに外す、ほかの項目のキー（1〜9 の項目は修飾キーの組ごとの 9 つ） */
 export interface KeyClash {
@@ -178,6 +178,8 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
     const reason = ruleOf(entry, combo, mac);
     if (reason) return { kind: "refuse", reason };
   }
+  const ownClash = ownPrefixClashOf(keys, mac);
+  if (ownClash) return { kind: "refuse", reason: ownClash };
 
   const clashes: KeyClash[] = [];
   // その場所のキーが先に動く所（entry が「どこでも」のとき）と、entry が代わりに動く「どこでも」の操作（entry がその場所だけのとき）

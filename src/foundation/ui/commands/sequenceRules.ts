@@ -37,6 +37,15 @@ export function prefixClash(a: KeyCombo, b: KeyCombo, mac: boolean): boolean {
   return false;
 }
 
+/** 同じ操作のキーの中で、2 つ続けるキーの 1 つ目と 1 回押しのキーが同じなら、断る理由（1 回押しのほうが動かなくなる。なければ null） */
+export function ownPrefixClashOf(keys: readonly KeyCombo[], mac: boolean): string | null {
+  for (const combo of keys) {
+    const single = keys.find((other) => !isSequence(other) && prefixClash(combo, other, mac) && isKeyPair(combo));
+    if (single !== undefined) return `${keyLabel(single, mac)} と ${keyLabel(combo, mac)} は、1 つ目が同じなので一緒に付けられません（${keyLabel(single, mac)} が動かなくなるため）`;
+  }
+  return null;
+}
+
 /** 1 つ目と同じでぶつかったときの添え書き（ぶつかった相手のキー hit と、付けようとしたキー combo） */
 export const prefixClashNote = (hit: KeyCombo, combo: KeyCombo, mac: boolean): string =>
   isSequence(hit)

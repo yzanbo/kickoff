@@ -2,6 +2,7 @@
 // 断るキーは理由を出して次のキーを待ち、同じ場所のほかの操作が使うキーは「付け替える」を押すまで待つ（Enter・Esc は何も変えずに閉じる）。
 // 「付け替える」は入力のすぐ右（Tab で次に移る所）、理由は行の下（行の幅いっぱい）に出す（キーの並びの幅に押し込むと、行が崩れるため）。
 // Enter・Esc・Tab・⇧Tab を単独で押したときはふつうの欄と同じ動きで、その 4 つを付けるときは「特別なキー」のメニューから選ぶ。
+// 2 回押すキーを付けられる操作では、⌘・⌥・⌃ と一緒のキーのあと 1 秒だけ続きを待つ（行の下に案内と減っていく線。useKeyCapture）。
 // この欄で押したキーは、どこでも効くキー（⌘K など）・ダイアログの Esc・アプリのメニューのキーとしては走らせない（keyCaptureProps と useKeyCapture）
 import { ChevronDown, X } from "lucide-react";
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
@@ -13,6 +14,7 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
 import { consumeKey } from "@/foundation/ui/lib/keys";
 import { cancelsCapture, SPECIAL_KEYS } from "./keyCaptureModel";
+import { KeyWaitHint } from "./KeyWaitHint";
 import { useKeyCapture } from "./useKeyCapture";
 
 /** 覚えなかったときの知らせ */
@@ -69,7 +71,7 @@ export function KeyCaptureField({
     }
     setMessage(verdict.kind === "refuse" ? { kind: "note", text: verdict.reason } : { kind: "pending", keys, clashes: verdict.clashes, notes: verdict.notes });
   };
-  const { held, setHeld, onKeyDown, onKeyUp } = useKeyCapture(entry, {
+  const { held, setHeld, waiting, onKeyDown, onKeyUp } = useKeyCapture(entry, {
     set: offer,
     close: onClose,
     // 覚えなかった理由を出す（押していた修飾キーの表示は消す）
@@ -116,8 +118,8 @@ export function KeyCaptureField({
         className="shortcut-capture-input"
         readOnly
         autoFocus
-        // 修飾キーを押している間はそれを、付け替えを待つ間はそのキー（押したキー 1 つか 1〜9 の 9 つなので、チップは 1 つ）を出す
-        value={held ? `${held}…` : pending ? keyChipsText(entry, pending.keys) : ""}
+        // 修飾キーを押している間はそれを、続きを待つ間は 1 つ目を、付け替えを待つ間はそのキー（押したキー 1 つか 1〜9 の 9 つなので、チップは 1 つ）を出す
+        value={held ? `${held}…` : waiting ? `${keyLabel(waiting)} …` : pending ? keyChipsText(entry, pending.keys) : ""}
         placeholder={digits ? "修飾キーと数字を押す" : "キーを押す"}
         aria-label={`${entry.title}の新しいキー`}
         aria-describedby={lines.length > 0 ? messageId : undefined}
@@ -137,6 +139,7 @@ export function KeyCaptureField({
       )}
       {onRemove && <IconButton icon={X} size="xs" iconSize={12} label="このキーを外す" title={removeBlocked ?? undefined} disabled={removeBlocked !== null} onClick={onRemove} />}
       {/* 断る理由・ぶつかる操作（行の下）。読み上げが拾えるよう、欄を開いている間はいつも置き、空なら場所を取らない */}
+      {messageSlot && waiting && createPortal(<KeyWaitHint first={waiting} />, messageSlot)}
       {messageSlot &&
         createPortal(
           <span id={messageId} role="status" className={cx("shortcut-capture-note", lines.length === 0 && "empty")}>

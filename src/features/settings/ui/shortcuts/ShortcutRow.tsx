@@ -2,13 +2,28 @@
 // 変えたあとの知らせ（付け替えて外したキー・その場所で先に動くキーなど）といつもの知らせ（エディタの中ではエディタの操作になるキー）。変えられないキーは見るだけで、「変えられない」と添える
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { canLeaveKeys, commands, defaultKeysOf, judgeKeys, keyChipsOf, sameCombo, setEntryKeys, setKeysOf, type KeyClash, type KeyCombo, type KeyOverrides } from "@/foundation/ui/commands";
+import {
+  canLeaveKeys,
+  commands,
+  defaultKeysOf,
+  judgeKeys,
+  keyChipsOf,
+  ownPrefixClashOf,
+  sameCombo,
+  setEntryKeys,
+  setKeysOf,
+  type KeyClash,
+  type KeyCombo,
+  type KeyOverrides,
+  type KeyVerdict,
+} from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { TagButton } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
+import { IS_MAC } from "@/foundation/ui/lib/keys";
 import type { TextMarks } from "@shared/settings/shortcutQuery";
 import { KeyCaptureField } from "./KeyCaptureField";
 import { reassignChanges, reassignNotices, withChip, withoutChip } from "./keyCaptureModel";
@@ -99,7 +114,11 @@ function EditableKeys({
     focusAfter.current = focus;
     setEditing(null);
   };
-  const judge = (keys: readonly KeyCombo[]) => judgeKeys(entry, keys, commands.items(), overrides);
+  // 付けたあとのキーの中で 1 つ目と 1 回押しが同じなら断る（judgeKeys は新しいキーだけを見るので、残るチップと合わせてここで見る）
+  const judge = (index: number | null) => (keys: readonly KeyCombo[]): KeyVerdict => {
+    const ownClash = ownPrefixClashOf(withChip(chips, index, keys), IS_MAC);
+    return ownClash ? { kind: "refuse", reason: ownClash } : judgeKeys(entry, keys, commands.items(), overrides);
+  };
   // 覚えたキーに変えて（ぶつかったほかの操作からは外して）、そのキーのチップにピントを置く（同じキーが先のチップにあれば、そのチップ）。
   // 外す相手のキーは、付け替えるかを待つ間・聞いて待つ間に変わっても合うよう、いま保存している値から読む（reassignChanges の overrides を省く）
   const set = (index: number | null, keys: readonly KeyCombo[], clashes: readonly KeyClash[], notes: readonly string[]) => {
@@ -117,7 +136,7 @@ function EditableKeys({
   };
   // 既定に戻す: 既定のキーを同じ場所のほかの操作が使っていれば、付け替えるかを聞く（外すと閉じる・やめる・決めるのキーがなくなるなら戻さない）
   const reset = async () => {
-    const verdict = judge(defaultKeysOf(entry));
+    const verdict = judgeKeys(entry, defaultKeysOf(entry), commands.items(), overrides);
     if (verdict.kind === "refuse") {
       onNotice([`既定のキーに戻せません。${verdict.reason}`]);
       return;
@@ -140,7 +159,7 @@ function EditableKeys({
     <KeyCaptureField
       key={index ?? "add"}
       entry={entry}
-      judge={judge}
+      judge={judge(index)}
       onSet={(keys, clashes, notes) => set(index, keys, clashes, notes)}
       onRemove={index === null ? null : () => remove(index)}
       removeBlocked={index !== null && !canLeaveKeys(entry, withoutChip(chips, index)) ? KEEP_ONE : null}
