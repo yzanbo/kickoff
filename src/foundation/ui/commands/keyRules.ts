@@ -50,7 +50,7 @@ const inList = (list: readonly KeyCombo[], combo: KeyCombo): boolean => list.som
 const modsOf = (combo: KeyCombo): string[] => splitCombo(combo).mods;
 /** 文字を打つ欄のある所で効く項目か（どこでも効く項目と、typing: false でないその場所だけのキー） */
 const typingAt = (entry: Command | LocalKey): boolean => isCommand(entry) || entry.typing !== false;
-/** ほかより先に受けるどこでも効く項目（capture・エディタが先に受けても走る）: その場所のキーと同じキーにすると、片方しか動かない */
+/** その場所のキーに譲らないどこでも効く項目（capture は先に受けて止める・evenIfHandled は使われても走る）: その場所のキーと同じキーにすると、片方しか動かないか両方動く */
 const firstEverywhere = (entry: KeyEntry): boolean => isCommand(entry) && Boolean(entry.capture || entry.evenIfHandled);
 /** 効くウィンドウ（別ウィンドウから本体に頼む項目は、別ウィンドウで押しても動く） */
 const windowsOf = (command: Command) => (command.fromPopout === "main" ? "both" : (command.windows ?? "main"));

@@ -15,7 +15,7 @@ export const contributes = [
   commands.item({
     id: "conversation.toggleHeaderRow",
     title: "チャットの見出しの行の表示・非表示",
-    // ⌥ を押すと文字が変わるので、キーの位置で見る（Finder・Safari の「ツールバーを隠す」と同じキー）。エディタが先に受けても効く
+    // ⌥ を押すと文字が変わるので、キーの位置で見る（Finder・Safari の「ツールバーを隠す」と同じキー）
     keys: "alt+mod+code:KeyT",
     evenIfHandled: true,
     // 全部のウィンドウのチャットにかかる切り替えなので、別ウィンドウでも効く

@@ -33,11 +33,11 @@ export const contributes = [
   popoutKinds.item(toolPanelPopout),
   popoutKinds.item(viewPopout),
   paletteSources.item(projectPaletteSource),
-  // ⌥ を押すと文字が変わるので、キーの位置で見る。エディタが先に受けても効く
   switchViewCommand,
   commands.item({
     id: "projects.toggleToolPanel",
     title: "ツールパネルの開閉",
+    // ⌥ を押すと文字が変わるので、キーの位置で見る
     keys: "alt+mod+code:KeyB",
     evenIfHandled: true,
     run: () => toolPanelToggles.run(),

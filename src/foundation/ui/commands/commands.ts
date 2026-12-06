@@ -40,7 +40,10 @@ export interface Command {
    * 本体で走らせる（探す・作る・設定など。省けば何もしない: 本体の部分の開閉・前の画面のように、見ていない本体を知らないうちに変えないもの）
    */
   fromPopout?: "main";
-  /** エディタ・入力欄が先に受けた（defaultPrevented）キーでも走らせるか（既定 false） */
+  /**
+   * 部品が先に使った（defaultPrevented）キーでも走らせるか（既定 false）。エディタ・ターミナルの中のキーは部品より先に振り分ける（keyPlaces.ts）
+   * ので、この印によらない（Monaco は使ったキーをほかへ渡さないので、この印があっても届かない）
+   */
   evenIfHandled?: boolean;
   /** keydown を capture の段階で受ける（ターミナルの中でも効く ⌃` ⌘J） */
   capture?: boolean;
