@@ -4,7 +4,7 @@ import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId } from "@/foundation/ui/navigation/router";
 import { commands, entryOf, isCommand, matchedKeyOf, readKeyOverrides, type Command, type CommandContext, type KeyEntry } from "./commands";
-import { digitOf } from "./keyCombo";
+import { digitOf, type KeyCombo } from "./keyCombo";
 import { mainRequestOf, runInMainWindow, type MainCommandRequest } from "./mainWindowRequests";
 
 /** そのウィンドウで、いま走らせてよいか */
@@ -34,11 +34,31 @@ export function runCommandKey(
 ): boolean {
   // 変えたキーは知らせ 1 つにつき 1 回だけ読む
   const overrides = readKeyOverrides();
+  return runFirstMatch(
+    list,
+    ctx,
+    (command) => {
+      if (Boolean(command.capture) !== (phase === "capture") || (e.defaultPrevented && !command.evenIfHandled)) return undefined;
+      return matchedKeyOf(e, command, mac, overrides);
+    },
+    toMain,
+  );
+}
+
+/**
+ * 押したキーに合うどこでも効く操作を、一覧の順に 1 つ走らせる（match は合ったいまのキーを返す。runCommandKey と 2 回押すキー（keySequences.ts）が同じ決まりで走らせる）。
+ * 走らせて run が false を返さなければ true。別ウィンドウでどれも走らなければ、合った fromPopout の項目を本体に頼んで true
+ */
+export function runFirstMatch(
+  list: readonly KeyEntry[],
+  ctx: CommandContext,
+  match: (command: Command) => KeyCombo | undefined,
+  toMain: (request: MainCommandRequest) => void = runInMainWindow,
+): boolean {
   let forward: MainCommandRequest | undefined;
   for (const command of list) {
-    if (!isCommand(command) || Boolean(command.capture) !== (phase === "capture")) continue;
-    if (e.defaultPrevented && !command.evenIfHandled) continue;
-    const combo = matchedKeyOf(e, command, mac, overrides);
+    if (!isCommand(command)) continue;
+    const combo = match(command);
     if (combo === undefined) continue;
     const runCtx = command.digits ? { ...ctx, digit: digitOf(combo) } : ctx;
     if (allowed(command, ctx) && command.run(runCtx) !== false) return true;

@@ -1,8 +1,10 @@
-import { app, BrowserWindow, Menu, webContents, type MenuItemConstructorOptions, type WebContents } from "electron";
-import { DEVTOOLS_MENU_ID, type AppMenuItemSpec, type AppMenuPassKey } from "@shared/foundation/ipc";
+import { app, BrowserWindow, Menu, webContents, type Input, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { createDoubleTap } from "@shared/foundation/doubleTap";
+import { DEVTOOLS_MENU_ID, type AppMenuItemSpec, type AppMenuPassKey, type AppMenuSequenceKeys } from "@shared/foundation/ipc";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { appMenuTemplate, sameMenuItems } from "./appMenuTemplate";
 import { firstKeyOf, type FirstKey } from "./firstKeys";
+import { nestedSequenceKey, tapKeyOfInput } from "./sequenceKeys";
 
 /**
  * アプリのメニュー（並びは appMenuTemplate.ts）。画面の操作の項目（タブを閉じるなど）は画面が setItems で名前といまのキーを渡し、
@@ -10,7 +12,7 @@ import { firstKeyOf, type FirstKey } from "./firstKeys";
  * （Kickoff のブラウザのページの中で押した ⌘R・⌘W など。ページにピントがあると、画面の keydown には届かない）。F キー・矢印などの Fn の印のキーは、
  * 合う項目（隠した項目も）があれば Chromium が画面より先にメニューへ渡す。
  * 入れ子の文書（ブラウザのページ・図など）が使わなかったキーは、画面が渡した戻すキーの隠した項目で受けて onPassedKey で返す。
- * タブ・ウィンドウを閉じる・終了のキーは、入れ子の文書にピントがあるときは文書より先に受ける（watchFirstKeys）
+ * タブ・ウィンドウを閉じる・終了のキーと 2 回押すキーは、入れ子の文書にピントがあるときは文書より先に受ける（watchFirstKeys）
  */
 
 interface MenuBase {
@@ -25,6 +27,12 @@ let base: MenuBase | null = null;
 let items: AppMenuItemSpec[] = [];
 /** 画面が渡した、入れ子の文書から戻すキー（届くまでは空） */
 let passKeys: AppMenuPassKey[] = [];
+/** 画面が渡した、入れ子の文書の中でも先に受ける 2 回押すキー（届くまでは空） */
+let sequences: AppMenuSequenceKeys = { firstSteps: [], taps: [] };
+/** 2 つ続けるキーの 2 つ目を待っている画面（ウィンドウの画面。待っていなければ null） */
+let waitingHost: WebContents | null = null;
+/** 入れ子の文書の中で押した修飾キーを数える（画面の文書で押したキーは画面が数える。ピントは 1 つなので全体で 1 つ） */
+const countTap = createDoubleTap(process.platform === "darwin");
 
 /** ピントのあるウィンドウで fn を呼ぶ（メニューを選んだ・キーが届いたウィンドウ。なければ何もしない） */
 function withFocused(fn: (win: BrowserWindow) => void) {
@@ -73,18 +81,43 @@ function runFirst(win: BrowserWindow, first: FirstKey) {
   else runItem(win, first.item);
 }
 
+/** 入れ子の文書のあるウィンドウの画面（webview は埋め込んだ画面） */
+const hostOf = (contents: WebContents): WebContents | null => (contents.getType() === "webview" ? contents.hostWebContents : contents);
+
 /**
- * タブ・ウィンドウを閉じる・終了のキーを、入れ子の文書にピントがあるときは文書より先に受ける（ページに取られると閉じられなくなるため。
- * ページが使わなかったキーは、ふだんどおりメニューに届く）。押し続けの繰り返しは止めるだけ（終了を呼び直さない・タブを続けて閉じない）
+ * 修飾キー 2 回を数え、画面に修飾キー 2 回のキーがある修飾キーなら、その画面に知らせる（入れ子の文書の中で押したキーだけ。
+ * 文書に渡すキーは止めない: 修飾キーだけでは文書の動きを変えないため）
+ */
+function countNestedTap(contents: WebContents, input: Input) {
+  if (sequences.taps.length === 0) return;
+  const key = tapKeyOfInput(input, Date.now());
+  const mod = key ? countTap(key) : null;
+  const host = hostOf(contents);
+  if (mod !== null && host && sequences.taps.includes(mod)) sendEvent(host, "appMenu", "onDoubleTap", mod);
+}
+
+/**
+ * 入れ子の文書にピントがあるときに、文書より先に受けるキー: タブ・ウィンドウを閉じる・終了のキー（ページに取られると閉じられなくなるため。
+ * ページが使わなかったキーは、ふだんどおりメニューに届く）と、2 回押すキー（画面の文書と同じく Kickoff が先。1 つ目・待っている間のキーを画面に渡す）。
+ * 押し続けの繰り返しは止めるだけ（終了を呼び直さない・タブを続けて閉じない）
  */
 function watchFirstKeys() {
   app.on("web-contents-created", (_e, contents) => {
     contents.on("before-input-event", (event, input) => {
+      if (input.type !== "keyDown" && input.type !== "keyUp") return;
+      if (!nestedFocus(contents)) return;
+      countNestedTap(contents, input);
       if (input.type !== "keyDown" || input.isComposing) return;
+      const host = hostOf(contents);
+      const sequenceKey = host ? nestedSequenceKey(input, sequences, waitingHost === host) : null;
+      if (host && sequenceKey) {
+        event.preventDefault();
+        if (!input.isAutoRepeat || waitingHost === host) sendEvent(host, "appMenu", "onSequenceKey", sequenceKey);
+        return;
+      }
       const first = firstKeyOf(input, items);
-      if (!first || !nestedFocus(contents)) return;
+      if (!first) return;
       event.preventDefault();
-      const host = contents.getType() === "webview" ? contents.hostWebContents : contents;
       const win = host ? BrowserWindow.fromWebContents(host) : null;
       if (win && !input.isAutoRepeat) runFirst(win, first);
     });
@@ -100,10 +133,16 @@ export function setAppMenu(menu: MenuBase) {
 
 /** IPC の appMenu（画面の操作の項目と戻すキーを受ける） */
 export const appMenuHandlers: IpcHandlers["appMenu"] = {
-  setItems: (_e, nextItems, nextPassKeys) => {
+  setItems: (_e, nextItems, nextPassKeys, nextSequences) => {
+    // 2 回押すキーはメニューを作り直さずに受ける（before-input-event が毎回読む）
+    sequences = nextSequences;
     if (sameMenuItems(items, nextItems) && sameMenuItems(passKeys, nextPassKeys)) return;
     items = nextItems;
     passKeys = nextPassKeys;
     build();
+  },
+  setKeyWait: (e, waiting) => {
+    if (waiting) waitingHost = e.sender;
+    else if (waitingHost === e.sender) waitingHost = null;
   },
 };

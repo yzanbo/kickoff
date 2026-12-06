@@ -12,6 +12,8 @@ interface Toast {
   action?: { label: string; run: () => void };
   /** 進行中（回る印を出す。時間では消さない） */
   busy?: boolean;
+  /** 閉じるボタンで閉じたときに呼ぶ（時間では消さない知らせを、利用者がやめたとき） */
+  onClose?: () => void;
 }
 
 /** 出しておく時間 */
@@ -57,6 +59,16 @@ export function showProgressToast(message: string, timers: Pick<Timers, "timer">
   };
 }
 
+/**
+ * 閉じるまで出したままの知らせ（2 つ続けるキーの 2 つ目を待っている間など）。返り値の関数で閉じる（閉じたあとは何もしない）。
+ * onClose は利用者が閉じるボタンで閉じたときだけ呼ぶ
+ */
+export function showStickyToast(message: string, onClose?: () => void): () => void {
+  const id = nextId++;
+  toasts.set((list) => [...list.slice(-2), { id, message, onClose }]);
+  return () => dismiss(id);
+}
+
 /** 知らせの置き場所（App と別ウィンドウに 1 つずつ） */
 export function ToastHost() {
   const list = useCell(toasts);
@@ -82,7 +94,14 @@ export function ToastHost() {
             </button>
           )}
           {/* 時間を待たずにすぐ消す */}
-          <CloseButton label="知らせを閉じる" className="toast-close" onClick={() => dismiss(t.id)} />
+          <CloseButton
+            label="知らせを閉じる"
+            className="toast-close"
+            onClick={() => {
+              dismiss(t.id);
+              t.onClose?.();
+            }}
+          />
         </div>
       ))}
     </div>

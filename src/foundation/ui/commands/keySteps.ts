@@ -1,10 +1,8 @@
 // 2 回押すキーの書き方: 修飾キーを 2 回（"shift shift"）と、2 つのキーを続ける（"mod+k mod+s"・2 つ目は修飾キーなしも "mod+k s"）。
 // 1 回目と 2 回目を空白 1 つで区切る。Space のキーは "+" のすぐ後ろ（"mod+ "）か単独（" "）で書くので、区切りの空白とは前の文字で分けられる。
 // 判定（keySequences.ts）・表示（keyLabel）・比べる（normalizeCombo）・守り（keyRules）が、この分け方で読む
+import { TAP_MODIFIERS } from "@shared/foundation/doubleTap";
 import type { KeyCombo, Modifier } from "./keyCombo";
-
-/** 2 回押せる修飾キー（左右は分けない） */
-export const TAP_MODIFIERS: readonly Modifier[] = ["ctrl", "alt", "shift", "mod"];
 
 /** 1 回目と 2 回目の書き方（2 回押すキーでなければ、その書き方 1 つ）。区切りは、"+" の後ろでない空白のうち初めのもの */
 export function splitSteps(combo: KeyCombo): readonly KeyCombo[] {
@@ -20,7 +18,7 @@ export const isSequence = (combo: KeyCombo): boolean => splitSteps(combo).length
 /** 修飾キーを 2 回押すキーなら、その修飾キー（"shift shift" は "shift"。ほかは null） */
 export function doubleTapOf(combo: KeyCombo): Modifier | null {
   const [first, second] = splitSteps(combo);
-  return second !== undefined && first === second && TAP_MODIFIERS.includes(first as Modifier) ? (first as Modifier) : null;
+  return second !== undefined && first === second && (TAP_MODIFIERS as readonly string[]).includes(first) ? (first as Modifier) : null;
 }
 
 /** 修飾キーを 2 回押すキーの書き方 */

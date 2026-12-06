@@ -4,17 +4,24 @@
 // F キー・矢印などの Fn の印のキーは、合う項目があればメニューが先）。
 // 開発者ツール（DEVTOOLS_MENU_ID）はメインが自分で開き、ブラウザのページにピントがあるときだけここに届く（foundation/desktop/app/appMenu.ts）。
 // 入れ子の文書（ブラウザのページ・図・Word などの表示・PDF）で押したキーは画面の keydown に届かないので、文書が使わなかったキーを
-// メニューの隠した項目で受けて戻してもらい（appMenuPassKeys）、その文書の要素で押したキーとして渡し直す（receivePassedKey）
-import type { AppMenuItemSpec, AppMenuPassKey, AppMenuPlace } from "@shared/foundation/ipc";
+// メニューの隠した項目で受けて戻してもらい（appMenuPassKeys）、その文書の要素で押したキーとして渡し直す（receivePassedKey）。
+// 2 回押すキーは、入れ子の文書の中でもメインが文書より先に受けて渡す（appMenuSequenceKeys。待っている間も知らせる）
+import type { AppMenuItemSpec, AppMenuPassKey, AppMenuPlace, AppMenuSequenceKeys } from "@shared/foundation/ipc";
 import {
+  acceleratorOf,
+  commandContext,
   commands,
   currentKeysOf,
   defaultKeysOf,
   isChangeable,
   keyInputOf,
   menuAcceleratorOf,
+  pendingStep,
   readKeyOverrides,
   runCommand,
+  runDoubleTap,
+  runSequenceKey,
+  sequenceKeysOf,
   splitCombo,
   subscribeKeyOverrides,
   type KeyEntry,
@@ -84,6 +91,12 @@ export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: read
   return [...keys, CLOSE_REQUEST];
 }
 
+/** 入れ子の文書の中でも先に受ける 2 回押すキー（2 つ続けるキーの 1 つ目は Electron のキーの書き方。⌥ だけの 1 つ目もメインが比べられる） */
+export function appMenuSequenceKeys(entries: readonly KeyEntry[], overrides: KeyOverrides): AppMenuSequenceKeys {
+  const { firstSteps, taps } = sequenceKeysOf(entries, overrides);
+  return { firstSteps: [...new Set(firstSteps.flatMap((step) => acceleratorOf(step) ?? []))], taps };
+}
+
 /** メインから届いた項目を走らせる（項目の run か、キーの登録の一覧のコマンドの run） */
 export function runAppMenuItem(id: string): void {
   const item = appMenuItems.items().find((i) => i.id === id);
@@ -129,10 +142,18 @@ export function startAppMenu(): () => void {
     const entries = commands.items();
     const overrides = readKeyOverrides();
     const specs = appMenuSpecs(appMenuItems.items(), entries, overrides);
-    api.setItems(specs, appMenuPassKeys(specs, entries, overrides));
+    api.setItems(specs, appMenuPassKeys(specs, entries, overrides), appMenuSequenceKeys(entries, overrides));
   };
   send();
-  const offs = [subscribeKeyOverrides(send), api.onRun(runAppMenuItem), api.onPassedKey((combo) => receivePassedKey(combo))];
+  const offs = [
+    subscribeKeyOverrides(send),
+    api.onRun(runAppMenuItem),
+    api.onPassedKey((combo) => receivePassedKey(combo)),
+    // 2 つ目を待っている間は、入れ子の文書の中のキーもメインに先に受けてもらう
+    pendingStep.subscribe(() => api.setKeyWait(pendingStep.get() !== null)),
+    api.onSequenceKey((key) => runSequenceKey(key, commandContext())),
+    api.onDoubleTap((mod) => runDoubleTap(mod, commandContext())),
+  ];
   return () => {
     for (const off of offs) off();
   };

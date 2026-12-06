@@ -47,11 +47,21 @@ function acceleratorKeyOf(key: string, byCode: boolean): string | null {
  * 2 回押すキーもメニューは表せないので null（項目は残してキーの欄を空ける）
  */
 export function menuAcceleratorOf(combo: KeyCombo): string | null {
+  const accelerator = acceleratorOf(combo);
+  if (accelerator === null) return null;
+  const { mods } = parseCombo(combo);
+  return mods.includes("mod") || mods.includes("ctrl") || FUNCTION_KEY.test(accelerator.split("+").at(-1) ?? "") ? accelerator : null;
+}
+
+/**
+ * キーの書き方を、Electron の書き方に（メニューに付けられないキーも。メインが押したキーと比べるため: 入れ子の文書の中の 2 つ続けるキーの 1 つ目。
+ * 書けないキー・2 回押すキーは null）
+ */
+export function acceleratorOf(combo: KeyCombo): string | null {
   if (isSequence(combo)) return null;
   const { mods, key, byCode } = parseCombo(combo);
   const name = acceleratorKeyOf(key, byCode);
-  if (name === null || !(mods.includes("mod") || mods.includes("ctrl") || FUNCTION_KEY.test(name))) return null;
-  return [...ordered(mods, MAC_ORDER).map((m) => ACCELERATOR_MODS[m]), name].join("+");
+  return name === null ? null : [...ordered(mods, MAC_ORDER).map((m) => ACCELERATOR_MODS[m]), name].join("+");
 }
 
 /** 1 文字のキー・名前で書くキー → キーの位置（US 配列。分からなければ空。Monaco のキーの名前もこれで引く） */

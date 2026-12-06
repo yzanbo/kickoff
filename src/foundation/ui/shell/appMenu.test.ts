@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { fixedKey, localKey, type Command } from "@/foundation/ui/commands";
-import { appMenuPassKeys, appMenuSpecs, focusedForeignFrame, receivePassedKey, type AppMenuItem } from "./appMenu";
+import { appMenuPassKeys, appMenuSequenceKeys, appMenuSpecs, focusedForeignFrame, receivePassedKey, type AppMenuItem } from "./appMenu";
 
 const close: Command = { id: "t.close", title: "タブを閉じる", keys: "mod+w", run: () => {} };
 const hardReload = localKey({ id: "t.hard", title: "キャッシュを使わずに読み込み直す", keys: "shift+mod+r", where: "ブラウザのタブ" });
@@ -119,4 +119,11 @@ test("receivePassedKey: 入れ子の文書が使わなかった Esc は、その
   receivePassedKey("Escape", docOf(Object.assign(el("WEBVIEW", { dispatchEvent: () => assert.fail("渡さない") }), { closest: () => null })));
   receivePassedKey("Escape", docOf(el("BODY")));
   assert.deepEqual(closed, ["dialog"]);
+});
+
+test("appMenuSequenceKeys: 2 つ続けるキーの 1 つ目をメニューの書き方で、修飾キー 2 回は修飾キーで渡す（同じ 1 つ目は 1 つ）", () => {
+  const save: Command = { id: "t.save", title: "保存", keys: ["mod+k mod+s", "mod+k s", "alt+j s"], run: () => {} };
+  const search: Command = { id: "t.search", title: "探す", keys: "shift shift", run: () => {} };
+  assert.deepEqual(appMenuSequenceKeys([save, search, close], {}), { firstSteps: ["Command+K", "Alt+J"], taps: ["shift"] });
+  assert.deepEqual(appMenuSequenceKeys([save, search], { "t.save": [], "t.search": [] }), { firstSteps: [], taps: [] });
 });

@@ -24,13 +24,14 @@ export {
   placesOf,
   whereOf,
 } from "./commands";
-export { paletteCommands, runCommand } from "./runCommands";
+export { commandContext, paletteCommands, runCommand } from "./runCommands";
 export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";
 export { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf } from "./keyRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";
 export { comboOf, digitGroupsOf, digitKeys, isKeyCombo, isKeyList, keyLabel, matchKey, modifiersLabel, sameCombo, sameKeyList, splitCombo } from "./keyCombo";
-export { codeOfKey, keyInputOf, menuAcceleratorOf } from "./keyNotations";
+export { acceleratorOf, codeOfKey, keyInputOf, menuAcceleratorOf } from "./keyNotations";
 export { isSequence } from "./keySteps";
+export { pendingStep, runDoubleTap, runSequenceKey, sequenceKeysOf, stopWaiting } from "./keySequences";
 export type { HeldModifiers, KeyCombo } from "./keyCombo";
 export { KeyHint, keyHints, useCommandKeyList, useCommandKeyProps, useCommandKeys, useCommandShortcut, useKeyOverrides, withKey } from "./KeyHint";
 export type { CommandTarget } from "./KeyHint";

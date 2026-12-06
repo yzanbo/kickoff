@@ -4,6 +4,7 @@ import type { Same } from "@shared/foundation/contract";
 import { HOME_FOLDER } from "@shared/foundation/path";
 import { webLinkOf } from "@shared/foundation/linkTarget";
 import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
+import { TAP_MODIFIERS } from "@shared/foundation/doubleTap";
 import { THEME_CHOICES } from "@shared/foundation/theme/backgrounds";
 import type { ArgSchemasFor, ArgsOfTable, ZodArgsOf } from "./register";
 
@@ -102,7 +103,12 @@ export const foundationArgs = {
         )
         .max(200),
       z.array(z.object({ combo: z.string().min(1).max(100), accelerator: acceleratorText })).max(2000),
+      z.object({
+        firstSteps: z.array(acceleratorText).max(2000),
+        taps: z.array(z.enum(TAP_MODIFIERS)).max(TAP_MODIFIERS.length),
+      }),
     ]),
+    setKeyWait: z.tuple([z.boolean()]),
   },
   appearance: {
     setTheme: z.tuple([z.enum(THEME_CHOICES)]),
