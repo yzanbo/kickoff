@@ -1,5 +1,4 @@
 import type { ChatGroup } from "@shared/groups/types";
-import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { groupsApi } from "@/features/groups/ui";
 import { dropChatsToGroup, useGroupDrop } from "@/features/chatList/ui";
 import { useProjects } from "@/features/projects/ui";
@@ -30,10 +29,7 @@ export function useGroupDropTargets(
     },
     on: {
       chats: (plan, groupId, note) =>
-        run(
-          () => dropChatsToGroup(plan, { project: { id: projectId, name: projectName(projectId) }, groupId, groupName: groups.find((g) => g.id === groupId)?.name ?? NO_GROUP_LABEL, note }),
-          "グループを移せませんでした",
-        ),
+        run(() => dropChatsToGroup(plan, { project: { id: projectId, name: projectName(projectId) }, groupId, groups, note }), "グループを移せませんでした"),
     },
     // アーカイブ済みのカードは確かめて戻してから入れる。ほかのプロジェクトのチャットは列だけ
     handles: { archived: true, foreign: columns, child: false },

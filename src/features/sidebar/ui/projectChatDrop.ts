@@ -15,7 +15,7 @@ export function useProjectChatDrops(projectOf: (id: number) => Project | undefin
     (chats, projectId) => planProjectMove(chats, projectId, chatDropLookup),
     (chats, projectId) => {
       const project = projectOf(projectId);
-      if (project) moveDroppedChatToProject(chats.length === 1 ? chats[0] : chats, project);
+      if (project) moveDroppedChatToProject(chats, project);
     },
   );
 }

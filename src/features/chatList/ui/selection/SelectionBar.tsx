@@ -4,8 +4,7 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
-import { NO_GROUP_LABEL } from "@shared/groups/labels";
-import { chatCommands, confirmArchiveChats, confirmDeleteChats, knownChat, markChatsSeen } from "@/features/chat/ui";
+import { chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "@/features/chat/ui";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { planGroupDrop } from "../dropPlan";
 import { chatDropLookup, dropChatsToGroup } from "../dropActions";
@@ -41,7 +40,7 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
 
   if (picked.length === 0) return null;
   const done = () => selection.clear();
-  const topmost = () => topmostChats(picked, (id) => knownChat(id)?.parent_chat_id ?? null);
+  const topmost = () => topmostChats(picked, chatDropLookup.parentOf);
   const actions = {
     // 戻すときは選んだものをすべて送る（子チャットだけを先にしまっていたものは、親を戻しても戻らないため）
     archive: () => void confirmArchiveChats(allArchived ? picked : topmost()).then((ok) => ok && done()),
@@ -49,11 +48,10 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
     remove: () => void confirmDeleteChats(topmost()).then((ok) => ok && done()),
     // 作業中の子チャットは親から外せないので除く（全部がそうなら知らせて移さない）。確かめは、親から外すものがあるときだけ 1 回
     move: async (groupId: number | null) => {
-      const group = moveGroups?.find((g) => g.id === groupId);
       const v = planGroupDrop(picked, { projectId: picked[0].project_id, groupId, handles: { archived: false, foreign: false, child: true } }, chatDropLookup);
       if (v.kind === "blocked") return void alert("グループへ移せません", v.reason);
       if (v.kind !== "ok") return;
-      await dropChatsToGroup(v.plan, { groupId, groupName: group?.name ?? NO_GROUP_LABEL, note: v.note }).catch(reportFailure("グループを移せませんでした"));
+      await dropChatsToGroup(v.plan, { groupId, groups: moveGroups ?? [], note: v.note }).catch(reportFailure("グループを移せませんでした"));
       done();
     },
   };
