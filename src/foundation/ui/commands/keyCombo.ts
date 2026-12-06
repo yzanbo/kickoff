@@ -111,11 +111,33 @@ export function digitModifiersOf(keys: readonly KeyCombo[]): string[] | null {
   return groups;
 }
 
+/** キーの位置（code:）の記号と Space → 出る文字（US 配列。⇧ なし） */
+const CODE_CHARS: Record<string, string> = {
+  Backquote: "`",
+  Backslash: "\\",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Comma: ",",
+  Equal: "=",
+  Minus: "-",
+  Period: ".",
+  Quote: "'",
+  Semicolon: ";",
+  Slash: "/",
+  Space: " ",
+};
+
+/** キーの位置（code: の後ろ）→ ⇧ なしで出る文字（US 配列。英字は大文字。US 配列にない位置は undefined） */
+export const charOfCode = (code: string): string | undefined => (/^(Key[A-Z]|Digit[0-9])$/.test(code) ? code.slice(-1) : CODE_CHARS[code]);
+
+/** 出る文字 → キーの位置（記号と Space だけ。US 配列。なければ undefined） */
+export const codeOfChar = (char: string): string | undefined => Object.keys(CODE_CHARS).find((code) => CODE_CHARS[code] === char);
+
 const MAC_NAMES: Record<Modifier, string> = { mod: "⌘", ctrl: "⌃", shift: "⇧", alt: "⌥" };
 const OTHER_NAMES: Record<Modifier, string> = { mod: "Ctrl", ctrl: "Ctrl", shift: "Shift", alt: "Alt" };
 /**
  * キーの名前の表示。矢印・⌫ は記号、Enter・Esc・Tab・Space は文の中でも読めるよう言葉（「Enter で送る」）。
- * 押すキーでない「クリック」などは、一覧の「クリックと一緒」の行だけが書く
+ * US 配列にないキーの位置（JIS の ¥・_）は刻んである文字。押すキーでない「クリック」などは、一覧の「クリックと一緒」の行だけが書く
  */
 const KEY_NAMES: Record<string, string> = {
   ArrowUp: "↑",
@@ -127,16 +149,8 @@ const KEY_NAMES: Record<string, string> = {
   Delete: "⌦",
   Tab: "Tab",
   " ": "Space",
-  Space: "Space",
-  Backslash: "\\",
-  Backquote: "`",
-  Period: ".",
-  Slash: "/",
-  Comma: ",",
-  BracketLeft: "[",
-  BracketRight: "]",
-  Equal: "=",
-  Minus: "-",
+  IntlYen: "¥",
+  IntlRo: "_",
   click: "クリック",
   wheel: "ホイール",
   drag: "ドラッグ",
@@ -147,10 +161,10 @@ function labelOf(mods: readonly Modifier[], name: string, mac: boolean): string 
   return mac ? ordered(mods, MAC_ORDER).map((m) => MAC_NAMES[m]).join("") + name : [...ordered(mods, OTHER_ORDER).map((m) => OTHER_NAMES[m]), name].filter(Boolean).join("+");
 }
 
-/** キーの表示（Mac は "⇧⌘S"、ほかは "Ctrl+Shift+S"） */
+/** キーの表示（Mac は "⇧⌘S"、ほかは "Ctrl+Shift+S"。キーの位置は出る文字で、"alt+code:Quote" は "⌥'"） */
 export function keyLabel(combo: KeyCombo, mac = IS_MAC): string {
   const { mods, key, byCode } = parseCombo(combo);
-  const plain = byCode ? key.replace(/^(Key|Digit)/, "") : key;
+  const plain = byCode ? (charOfCode(key) ?? key) : key;
   const name = KEY_NAMES[plain] ?? (plain.length === 1 ? plain.toUpperCase() : plain);
   return labelOf(mods, name, mac);
 }

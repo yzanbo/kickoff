@@ -20,6 +20,10 @@ test("comboOf: 押したキーを書き方にし、Mac の表示はメニュー�
     [key("+", "Equal", { metaKey: true, shiftKey: true }), "mod++", "⌘+"],
     [key("~", "Backquote", { ctrlKey: true, shiftKey: true }), "ctrl+~", "⌃~"],
     [key("÷", "Slash", { metaKey: true, altKey: true }), "alt+mod+code:Slash", "⌥⌘/"],
+    // ⌥ つきの記号の表示は US 配列で出る文字（JIS にだけあるキーは刻んである文字。JIS の ⌥¥ は "\"）
+    [key("æ", "Quote", { altKey: true }), "alt+code:Quote", "⌥'"],
+    [key("…", "Semicolon", { altKey: true, metaKey: true }), "alt+mod+code:Semicolon", "⌥⌘;"],
+    [key("\\", "IntlYen", { altKey: true }), "alt+code:IntlYen", "⌥¥"],
     // 数字: ⇧・⌥ つきは位置で書く
     [key("1", "Digit1", { ctrlKey: true }), "ctrl+1", "⌃1"],
     [key("!", "Digit1", { metaKey: true, shiftKey: true }), "shift+mod+code:Digit1", "⇧⌘1"],
@@ -39,6 +43,13 @@ test("comboOf: 押したキーを書き方にし、Mac の表示はメニュー�
     assert.equal(keyLabel(combo, true), label, combo);
     // 書いたキーは、その知らせに合う
     assert.equal(matchKey(e, combo, true), true, combo);
+  }
+});
+
+test("keyLabel: 記号のキーの位置は、どれも位置の名前のままでなく文字で出す", () => {
+  for (const code of ["Backquote", "Backslash", "BracketLeft", "BracketRight", "Comma", "Equal", "Minus", "Period", "Quote", "Semicolon", "Slash", "IntlYen", "IntlRo"]) {
+    const label = keyLabel(`alt+code:${code}`, true);
+    assert.equal(label.length, 2, `${code}: ${label}`);
   }
 });
 

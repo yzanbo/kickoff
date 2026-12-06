@@ -1,7 +1,7 @@
 // キーの書き方（KeyCombo）を、ほかの書き方に直す: アプリのメニューの項目のキー（Electron の書き方）・押したキーの知らせ（メニューから戻ってきたキーを渡し直す）・
 // 読み上げの aria-keyshortcuts
 import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
-import { FUNCTION_KEY, MAC_ORDER, NAMED_KEYS, ordered, parseCombo, type KeyCombo, type Modifier } from "./keyCombo";
+import { charOfCode, codeOfChar, FUNCTION_KEY, MAC_ORDER, NAMED_KEYS, ordered, parseCombo, type KeyCombo, type Modifier } from "./keyCombo";
 
 /** Electron のメニューのキーの修飾キーの名前（Mac） */
 const ACCELERATOR_MODS: Record<Modifier, string> = { ctrl: "Control", alt: "Alt", shift: "Shift", mod: "Command" };
@@ -25,27 +25,15 @@ const ACCELERATOR_KEYS: Record<string, string> = {
   Space: "Space",
   "+": "Plus",
 };
-/** キーの位置（code:）の記号と Space → 出る文字（US 配列。⇧ なし） */
-const CODE_CHARS: Record<string, string> = {
-  Backquote: "`",
-  Backslash: "\\",
-  BracketLeft: "[",
-  BracketRight: "]",
-  Comma: ",",
-  Equal: "=",
-  Minus: "-",
-  Period: ".",
-  Quote: "'",
-  Semicolon: ";",
-  Slash: "/",
-  Space: " ",
-};
 /** Electron のメニューのキーに書ける記号（1 文字のキー） */
 const ACCELERATOR_SYMBOLS = new Set([..."`~!@#$%^&*()-_=[]{}\\|;:'\",.<>/?"]);
 
 /** キーの所を Electron のメニューのキーの名前に（書けなければ null） */
 function acceleratorKeyOf(key: string, byCode: boolean): string | null {
-  if (byCode) return /^(Key[A-Z]|Digit[0-9])$/.test(key) ? key.slice(-1) : key in CODE_CHARS ? (ACCELERATOR_KEYS[CODE_CHARS[key]] ?? CODE_CHARS[key]) : null;
+  if (byCode) {
+    const char = charOfCode(key);
+    return char === undefined ? null : (ACCELERATOR_KEYS[char] ?? char);
+  }
   if (ACCELERATOR_KEYS[key]) return ACCELERATOR_KEYS[key];
   if (FUNCTION_KEY.test(key)) return key;
   if (/^[a-z0-9]$/i.test(key)) return key.toUpperCase();
@@ -68,7 +56,7 @@ function codeOfKey(key: string): string {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
   if (/^[0-9]$/.test(key)) return `Digit${key}`;
   if (NAMED_KEYS.has(key) || FUNCTION_KEY.test(key)) return key;
-  return Object.keys(CODE_CHARS).find((code) => CODE_CHARS[code] === key) ?? "";
+  return codeOfChar(key) ?? "";
 }
 
 /**
@@ -79,7 +67,7 @@ export function keyInputOf(combo: KeyCombo, mac = IS_MAC): KeyInput {
   const { mods, key, byCode } = parseCombo(combo);
   const modifiers = { metaKey: mac && mods.includes("mod"), ctrlKey: mods.includes("ctrl") || (!mac && mods.includes("mod")), altKey: mods.includes("alt"), shiftKey: mods.includes("shift") };
   if (!byCode) return { ...modifiers, key, code: codeOfKey(key) };
-  return { ...modifiers, code: key, key: /^(Key[A-Z]|Digit[0-9])$/.test(key) ? key.slice(-1).toLowerCase() : (CODE_CHARS[key] ?? "") };
+  return { ...modifiers, code: key, key: charOfCode(key)?.toLowerCase() ?? "" };
 }
 
 /** 読み上げ（aria-keyshortcuts）の修飾キーの名前（Mac の ⌘ は Meta・⌥ は Alt） */
@@ -117,7 +105,7 @@ const POINTER_KEYS = new Set(["click", "wheel", "drag"]);
 export function ariaKeyOf(combo: KeyCombo, mac = IS_MAC): string | null {
   const { mods, key, byCode } = parseCombo(combo);
   if (POINTER_KEYS.has(key)) return null;
-  const char = byCode ? (/^(Key[A-Z]|Digit[0-9])$/.test(key) ? key.slice(-1) : CODE_CHARS[key]) : key;
+  const char = byCode ? charOfCode(key) : key;
   if (char === undefined || char === "") return null;
   const unshifted = US_SHIFTED[char];
   const name = char === " " || char === "Space" ? "Space" : char === "+" ? "Plus" : (unshifted ?? (char.length === 1 ? char.toUpperCase() : char));
