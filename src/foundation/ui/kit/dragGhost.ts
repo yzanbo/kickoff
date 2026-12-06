@@ -103,11 +103,27 @@ export function startDragGhost(e: DragEvent<Element>, { source, count = 1, after
   document.addEventListener("dragover", move, true);
   document.addEventListener("drop", end, true);
   document.addEventListener("dragend", end, true);
+  forwardDetachedDragEnd(e.target);
   setTimeout(() => {
     // すぐに落とした（end が先に済んだ）ときは印を付けない
     if (ghost.isConnected) el.setAttribute(SOURCE_ATTR, "");
     after?.();
   }, 0);
+}
+
+/**
+ * つかんだ物がドラッグの間に画面から外れたら（描き直しで行が別のまとまりへ移った・消えた）、dragend はその外れた物にだけ届き、document・window へ
+ * 伝わらない。そのままだと、ドラッグの終わりで消すもの（この写し・覚えた物 dragKind・ドラッグの間だけの落とし先 useDragEnd）が残るので、document へ知らせ直す
+ */
+function forwardDetachedDragEnd(target: EventTarget | null): void {
+  if (!(target instanceof Node)) return;
+  target.addEventListener(
+    "dragend",
+    () => {
+      if (!target.isConnected) document.dispatchEvent(new DragEvent("dragend", { bubbles: true }));
+    },
+    { once: true },
+  );
 }
 
 /**
