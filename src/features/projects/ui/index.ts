@@ -1,7 +1,7 @@
 // projects の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
-export { openToolView } from "./toolPanel/toolViewOpenRequests";
+export { inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
 export { shownToolView } from "./toolPanel/toolView";
 export { toolViewContributions } from "./toolPanel/toolViewKeys";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";

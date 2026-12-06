@@ -14,8 +14,9 @@ export const contributes = [
   handOffTargets.item(innerChatHandOff),
   handOffTargets.item(innerChatPathHandOff),
   handOffTargets.item(otherChatHandOff),
-  // チャット欄が見つからなければキーを奪わない。ほかの OS（ブラウザから開いたとき）の Ctrl+L はアドレス欄に残す
-  commands.item({ id: "composer.focus", title: "チャット欄にピントを移す", keys: "mod+l", when: () => IS_MAC, run: focusChatComposer }),
+  // チャット欄が見つからなければキーを奪わない（別ウィンドウでは、そのウィンドウのチャット欄。なければ本体のウィンドウのチャット欄へ）。
+  // ほかの OS（ブラウザから開いたとき）の Ctrl+L はアドレス欄に残す
+  commands.item({ id: "composer.focus", title: "チャット欄にピントを移す", keys: "mod+l", windows: "both", fromPopout: "main", when: () => IS_MAC, run: focusChatComposer }),
   // 設定の「表示」の欄
   settingsItems.item(composerCompactItem),
   ...keyItems(composerKeys),

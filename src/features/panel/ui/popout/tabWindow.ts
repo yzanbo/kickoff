@@ -28,7 +28,7 @@ export interface TabWindowSpec {
 let started: string | null = null;
 
 /** 移したタブ（行き先）から、このウィンドウの欄の名前 */
-const tabWindowPanel = (route: TabWindowRoute, surface: TabWindowSpec["surface"]): string => panelKey(surface, windowScope(route.projectId, route.key));
+export const tabWindowPanel = (route: TabWindowRoute, surface: TabWindowSpec["surface"]): string => panelKey(surface, windowScope(route.projectId, route.key));
 
 /** 欄のいまのタブを、覚える形で（移せる種類の transfer。ブラウザは表示しているページ） */
 const currentTabs = (panel: string): TransferredTab[] =>

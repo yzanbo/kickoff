@@ -57,9 +57,9 @@ export function useAllView(): AllViewDef {
   return view;
 }
 
-/** 画面を表に入れ、⌘K の「〜を開く」も足す（左のサイドバーで隠した画面も開けるように）。書きかけを持つ画面は、離れる前の確かめも */
+/** 画面を表に入れ、⌘K の「〜を開く」も足す（左のサイドバーで隠した画面も開けるように。別ウィンドウで付けたキーを押したら本体で開く）。書きかけを持つ画面は、離れる前の確かめも */
 export const allViewContributions = (def: AllViewDef) => [
   allViews.item(def),
-  commands.item({ id: `allViews.${def.id}`, title: afterName(def.label, "を開く"), group: "操作", icon: def.icon, when: () => canShowAllView(def), run: () => navigate({ name: "allView", id: def.id }) }),
+  commands.item({ id: `allViews.${def.id}`, title: afterName(def.label, "を開く"), group: "操作", icon: def.icon, fromPopout: "main", when: () => canShowAllView(def), run: () => navigate({ name: "allView", id: def.id }) }),
   ...(def.unsavedSurface ? [routeLeaveGuards.item(leaveAllView(def.id, def.unsavedSurface))] : []),
 ];

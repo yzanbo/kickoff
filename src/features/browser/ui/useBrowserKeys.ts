@@ -5,6 +5,8 @@
 import type { WebviewTag } from "electron";
 import type { KeyboardEvent, RefObject } from "react";
 import { commandHandler, devtoolsOfFocused, matchKeyOf, refreshFocused, useCommandHandler, type LocalKey } from "@/foundation/ui/commands";
+import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
+import { redispatchKey } from "@/foundation/ui/lib/keys";
 import { browserKeys } from "./keys";
 
 /** キャッシュを使わずに読み込み直す（アプリのメニューの項目が呼ぶ。ピントのあるブラウザのタブだけが受ける） */
@@ -51,4 +53,29 @@ export function useBrowserKeys(paneRef: RefObject<HTMLElement | null>, view: Ref
     e.preventDefault();
     hit.run();
   };
+}
+
+/** ピントのあるペインで見ているブラウザのタブ（分けていなければ、見えているタブ） */
+const shownBrowserPane = (): Element | null =>
+  document.querySelector(".panel-tab-page.pane-focused:not([hidden]) .browser-pane") ?? document.querySelector(".panel-tab-page:not([hidden]) .browser-pane");
+
+/**
+ * ブラウザの別ウィンドウ: ピントがタブの中身の外（タブの列・どこにもない）でも、ブラウザのタブのキー（keys.ts）を、ピントのあるペインで見ているタブで受ける
+ * （ウィンドウ全体がブラウザなので。⌘W のあとの ⌘T で新しいタブ・タブを押したあとの ⌘L で URL の欄へ）。そのタブで押したキーとして渡し直し、
+ * どこでも効くキーより先に受ける（捕捉の段階）。タブの中身の中はそのタブが受け、ダイアログ・メニューの中では受けない
+ */
+export function useBrowserWindowKeys(): void {
+  useWindowEvent(
+    "keydown",
+    (e) => {
+      if (e.defaultPrevented || !Object.values(browserKeys).some((key) => matchKeyOf(e, key))) return;
+      if (e.target instanceof Element && e.target.closest(".browser-pane, dialog, [role=dialog], [role=menu]")) return;
+      const pane = shownBrowserPane();
+      if (!pane || !redispatchKey(pane, e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+    true,
+  );
 }

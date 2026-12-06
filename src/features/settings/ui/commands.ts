@@ -11,5 +11,6 @@ export const shortcutsCommand = commands.item({
   icon: Keyboard,
   keywords: "キー キーボード 割り当て 変える shortcut keyboard keybinding",
   keys: "mod+/",
+  fromPopout: "main",
   run: () => openSettings(shortcutsSection.id),
 });

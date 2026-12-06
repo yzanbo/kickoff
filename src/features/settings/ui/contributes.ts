@@ -9,7 +9,8 @@ import { settingsFooterItem } from "./footerItems";
 import { settingsHost } from "./appHosts";
 
 export const contributes = [
-  commands.item({ id: "settings.open", title: "設定", keys: "mod+,", run: () => openSettings(DEFAULT_SETTINGS_SECTION) }),
+  // 別ウィンドウで押したら、本体のウィンドウを前に出して開く（ショートカットの一覧の ⌘/ も）
+  commands.item({ id: "settings.open", title: "設定", keys: "mod+,", fromPopout: "main", run: () => openSettings(DEFAULT_SETTINGS_SECTION) }),
   shortcutsCommand,
   settingsSections.item(displaySection),
   settingsSections.item(shortcutsSection),

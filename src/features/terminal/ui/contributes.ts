@@ -34,6 +34,8 @@ export const contributes = [
     title: "新しいターミナル",
     keys: "ctrl+shift+code:Backquote",
     capture: true,
+    // 別ウィンドウで押したら、本体のウィンドウを前に出して、下のパネルに開く
+    fromPopout: "main",
     run: () => bottomNewTerminals.run(),
   }),
   ...keyItems(terminalKeys),

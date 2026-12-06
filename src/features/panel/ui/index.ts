@@ -74,7 +74,7 @@ export const panelSettings = {
   viewButtonHidden: storage.settings.viewButtonHidden
 } as const;
 export { PopoutTabWindow } from "./popout/PopoutTabWindow";
-export { returnTabWindow } from "./popout/tabWindow";
+export { returnTabWindow, tabWindowPanel } from "./popout/tabWindow";
 export { EXTERNAL_TAB_MIME, beginExternalTabDrag, endExternalTabDrag } from "./layout/externalTabDrag";
 export { TabVisibleContext } from "./tabs/tabPageContext";
 export { useCoverableWidth } from "./useCoverableWidth";

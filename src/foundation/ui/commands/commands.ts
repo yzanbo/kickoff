@@ -9,6 +9,7 @@ import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
 import { DIGIT_COUNT, digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameCombo, typesText, type HeldModifiers, type KeyCombo } from "./keyCombo";
+import { runInMainWindow, type MainCommandRequest } from "./mainWindowRequests";
 import { storage } from "./storage";
 
 export interface CommandContext {
@@ -34,6 +35,11 @@ export interface Command {
   digits?: boolean;
   /** どのウィンドウで効くか（既定 "main"） */
   windows?: "main" | "popout" | "both";
+  /**
+   * 別ウィンドウで押して、そのウィンドウで走らせられないとき（本体だけの項目・when が合わない・run が false）に、本体のウィンドウを前に出して
+   * 本体で走らせる（探す・作る・設定など。省けば何もしない: 本体の部分の開閉・前の画面のように、見ていない本体を知らないうちに変えないもの）
+   */
+  fromPopout?: "main";
   /** エディタ・入力欄が先に受けた（defaultPrevented）キーでも走らせるか（既定 false） */
   evenIfHandled?: boolean;
   /** keydown を capture の段階で受ける（ターミナルの中でも効く ⌃` ⌘J） */
@@ -229,19 +235,32 @@ export function commandContext(window: "main" | "popout" = isPopoutWindow() ? "p
 
 /**
  * キーの知らせに合うどこでも効くキーを、一覧の順に 1 つ走らせる（capture の段階では capture の項目だけ、ふだんの段階ではそれ以外）。
- * 走らせて run が false を返さなければ true（呼んだ側がキーを奪う）
+ * 走らせて run が false を返さなければ true（呼んだ側がキーを奪う）。別ウィンドウでどれも走らなければ、合った fromPopout の項目を本体に頼んで true
+ * （同じキーのほかの項目がこのウィンドウで走れば、そちらが先）
  */
-export function runCommandKey(e: KeyInput & { defaultPrevented: boolean }, ctx: CommandContext, phase: "capture" | "bubble", list: readonly KeyEntry[] = commands.items(), mac = IS_MAC): boolean {
+export function runCommandKey(
+  e: KeyInput & { defaultPrevented: boolean },
+  ctx: CommandContext,
+  phase: "capture" | "bubble",
+  list: readonly KeyEntry[] = commands.items(),
+  mac = IS_MAC,
+  toMain: (request: MainCommandRequest) => void = runInMainWindow,
+): boolean {
   // 変えたキーは知らせ 1 つにつき 1 回だけ読む
   const overrides = readKeyOverrides();
+  let forward: MainCommandRequest | undefined;
   for (const command of list) {
     if (!isCommand(command) || Boolean(command.capture) !== (phase === "capture")) continue;
     if (e.defaultPrevented && !command.evenIfHandled) continue;
     const combo = matchedKeyOf(e, command, mac, overrides);
-    if (combo === undefined || !allowed(command, ctx)) continue;
-    if (command.run(command.digits ? { ...ctx, digit: digitOf(combo) } : ctx) !== false) return true;
+    if (combo === undefined) continue;
+    const digit = command.digits ? digitOf(combo) : undefined;
+    if (allowed(command, ctx) && command.run(digit === undefined ? ctx : { ...ctx, digit }) !== false) return true;
+    if (forward === undefined && ctx.window === "popout" && command.fromPopout === "main") forward = digit === undefined ? { id: command.id } : { id: command.id, digit };
   }
-  return false;
+  if (forward === undefined) return false;
+  toMain(forward);
+  return true;
 }
 
 /** ⌘K に出すコマンド（group があり、いまのウィンドウで走らせてよいもの。一覧の順） */
@@ -250,12 +269,15 @@ export const paletteCommands = (): Command[] => {
   return commands.items().filter((c): c is Command => isCommand(c) && c.group !== undefined && allowed(c, ctx));
 };
 
-/** そのコマンドを走らせる（⌘K・ボタンから。走らせたら true） */
-export function runCommand(id: string, ctx: Partial<CommandContext> = {}): boolean {
+/** そのコマンドを走らせる（⌘K・ボタンから。走らせたら true。別ウィンドウで走らせられない fromPopout の項目は、本体に頼んで true） */
+export function runCommand(id: string, ctx: Partial<CommandContext> = {}, toMain: (request: MainCommandRequest) => void = runInMainWindow): boolean {
   const command = entryOf(id);
   // 渡されていない所は、いまのウィンドウの文脈で埋める
   const { window, route, projectId } = ctx;
   const full = window !== undefined && route !== undefined && projectId !== undefined ? { ...ctx, window, route, projectId } : { ...commandContext(window), ...ctx };
-  if (!command || !isCommand(command) || !allowed(command, full)) return false;
-  return command.run(full) !== false;
+  if (!command || !isCommand(command)) return false;
+  if (allowed(command, full) && command.run(full) !== false) return true;
+  if (full.window !== "popout" || command.fromPopout !== "main") return false;
+  toMain(full.digit === undefined ? { id } : { id, digit: full.digit });
+  return true;
 }

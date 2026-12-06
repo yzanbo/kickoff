@@ -18,6 +18,8 @@ export const contributes = [
     // ⌥ を押すと文字が変わるので、キーの位置で見る（Finder・Safari の「ツールバーを隠す」と同じキー）。エディタが先に受けても効く
     keys: "alt+mod+code:KeyT",
     evenIfHandled: true,
+    // 全部のウィンドウのチャットにかかる切り替えなので、別ウィンドウでも効く
+    windows: "both",
     run: () => writeSetting(storage.settings.headerRowHidden, !readSetting(storage.settings.headerRowHidden)),
   }),
   // 設定の「表示」の欄

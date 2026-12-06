@@ -4,7 +4,7 @@
 import { commands } from "@/foundation/ui/commands";
 import { createRequest } from "@/foundation/ui/store";
 import { open } from "@/foundation/ui/navigation/open";
-import { openNoProjectsGuide, projectInView } from "@/features/projects/ui";
+import { inToolPanelWindow, openNoProjectsGuide, projectInView } from "@/features/projects/ui";
 
 /** 頼みを覚えておく時間（検索の画面が開かなかったとき、あとで開いた検索欄で急に文を選ばないように） */
 const TTL_MS = 3000;
@@ -18,12 +18,18 @@ export const codeSearchFocus = createRequest(TTL_MS);
  */
 export const folderSearch = createRequest<{ projectId: number; folder: string }>(TTL_MS);
 
-/** ⌘⇧F: 開いている（なければサイドバーで選んでいる）プロジェクトのツールパネルで検索を見せ、検索の欄にピントを置く（チャットの中の文言の全文検索は palette.contentSearch） */
+/**
+ * ⌘⇧F: 開いている（なければサイドバーで選んでいる）プロジェクトのツールパネルで検索を見せ、検索の欄にピントを置く（チャットの中の文言の全文検索は palette.contentSearch）。
+ * 別ウィンドウでは、ツールパネルの別ウィンドウならそのウィンドウで、ほかは本体のウィンドウを前に出して本体で
+ */
 export const codeSearchCommand = commands.item({
   id: "files.codeSearch",
   title: "プロジェクトのファイルの中を探す",
   keys: "mod+shift+f",
-  run: ({ projectId }) => {
+  windows: "both",
+  fromPopout: "main",
+  run: ({ window, projectId }) => {
+    if (window === "popout" && !inToolPanelWindow()) return false;
     const target = projectInView(projectId);
     if (target === undefined) return openNoProjectsGuide();
     open({ kind: "projectView", projectId: target, view: "search" });

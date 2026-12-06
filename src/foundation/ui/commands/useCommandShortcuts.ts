@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { isComposing, mayBeShortcut } from "@/foundation/ui/lib/keys";
-import { commandContext, commands, readKeyOverrides, runCommandKey, type CommandContext } from "./commands";
+import { commandContext, commands, entryOf, isCommand, readKeyOverrides, runCommand, runCommandKey, type CommandContext } from "./commands";
 import { keyPlacesAt, partKeyTurn } from "./keyPlaces";
+import { onMainCommandRequest } from "./mainWindowRequests";
 
 /** キーを覚える欄（ショートカットの一覧で、新しいキーを押して覚えさせる欄）に付ける印。この中で押したキーは、どこでも効くキーとして走らせない */
 export const keyCaptureProps = { "data-key-capture": "" } as const;
@@ -14,9 +16,17 @@ const settledInPart = new WeakSet<KeyboardEvent>();
 /**
  * 殻が 1 回: window の keydown でキーの登録の一覧を引いて、どこでも効くキーを走らせる（capture の項目はほかより先に受け、受けたらほかへ渡さない = ターミナルに入れない）。
  * キーを自分で受ける部品（エディタ・ターミナル）の中では、その場所のキーのほかは部品より先に走らせる（keyPlaces.ts）。キーを覚える欄の中のキーは、欄が覚えるので走らせない
- * （捕捉の段階はその欄より先に来るため、ここで見分ける）
+ * （捕捉の段階はその欄より先に来るため、ここで見分ける）。メインのウィンドウは、別ウィンドウで押した本体の項目（fromPopout）も受けて走らせる
  */
 export function useCommandShortcuts(window: "main" | "popout"): void {
+  useEffect(() => {
+    if (window !== "main") return;
+    return onMainCommandRequest(({ id, digit }) => {
+      // 頼めるのは fromPopout の項目だけ（本体の部分の開閉などを、ほかのウィンドウから動かさない）
+      const entry = entryOf(id);
+      if (entry && isCommand(entry) && entry.fromPopout === "main") runCommand(id, digit === undefined ? { window } : { window, digit });
+    });
+  }, [window]);
   useWindowEvent("keydown", (e) => {
     if (inKeyCapture(e) || settledInPart.has(e) || !runCommandKey(e, commandContext(window, e), "bubble")) return;
     e.preventDefault();

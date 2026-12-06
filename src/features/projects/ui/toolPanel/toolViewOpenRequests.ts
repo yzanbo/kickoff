@@ -60,6 +60,9 @@ export function useToolViewOpenRequest<K extends ToolViewOpenRequest["kind"]>(pr
   return request?.kind === kind ? (request as Extract<ToolViewOpenRequest, { kind: K }>) : undefined;
 }
 
+/** このウィンドウがツールパネルの別ウィンドウか（ツールパネルの画面は、このウィンドウの中で開く） */
+export const inToolPanelWindow = (): boolean => parsePopout(location.hash)?.kind === "side";
+
 /**
  * そのプロジェクトの画面をツールパネルで見せる（ボード・チャット以外の画面はどれもここで開く。ファイル・ノートなら request で開くよう頼む）。
  * ツールパネルは真ん中のプロジェクトのものなので、真ん中が別のプロジェクト・全プロジェクトの画面なら、先にそのプロジェクトのボードへ移る。
@@ -95,7 +98,7 @@ export const toolViewHosts: AppHost[] = [
       useEffect(
         () =>
           onWindowMessage("toolViewOpenRequest", (m) => {
-            if (parsePopout(location.hash)?.kind === "side") requestToolViewOpen(m.projectId, m.request);
+            if (inToolPanelWindow()) requestToolViewOpen(m.projectId, m.request);
           }),
         [],
       ),

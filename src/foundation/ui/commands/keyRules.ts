@@ -52,7 +52,8 @@ const modsOf = (combo: KeyCombo): string[] => splitCombo(combo).mods;
 const typingAt = (entry: Command | LocalKey): boolean => isCommand(entry) || entry.typing !== false;
 /** ほかより先に受けるどこでも効く項目（capture・エディタが先に受けても走る）: その場所のキーと同じキーにすると、片方しか動かない */
 const firstEverywhere = (entry: KeyEntry): boolean => isCommand(entry) && Boolean(entry.capture || entry.evenIfHandled);
-const windowsOf = (command: Command) => command.windows ?? "main";
+/** 効くウィンドウ（別ウィンドウから本体に頼む項目は、別ウィンドウで押しても動く） */
+const windowsOf = (command: Command) => (command.fromPopout === "main" ? "both" : (command.windows ?? "main"));
 
 /** 押したキーが、シェルがほとんど使わない ⌃ のキーか（ターミナルが registerKeyPlaces の only に渡す） */
 export const isShellSpareKey = (e: KeyInput, mac = IS_MAC): boolean => SHELL_SPARE_KEYS.some((combo) => matchKey(e, combo, mac));

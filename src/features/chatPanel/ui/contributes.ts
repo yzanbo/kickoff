@@ -18,6 +18,7 @@ import { chatPanelHosts } from "./appHosts";
 import { chatPanelDisplayItems } from "./settings/appSettings";
 import { chatPanelKeys } from "./keys";
 import { shownChatHost, toggleSideCommand } from "./shownChat";
+import { newChatInWindow } from "./popout/newChatInWindow";
 
 export const contributes = [
   ...CHAT_TAB_KINDS.map((k) => panelTabs.item(k)),
@@ -29,8 +30,16 @@ export const contributes = [
   popoutKinds.item(subagentPopout),
   popoutKinds.item(chatPopout),
   popoutKinds.item(chatsPopout),
-  // ⌘T はブラウザの「新しいタブ」と同じ手の動き。./appHosts.ts が、開いている（なければサイドバーで選んでいる）プロジェクトで始める（プロジェクトがなければ案内）
-  commands.item({ id: "chat.new", title: "新しいチャット", keys: ["mod+n", "mod+t"], run: () => openAppDialog("newChat") }),
+  // ⌘T はブラウザの「新しいタブ」と同じ手の動き。./appHosts.ts が、開いている（なければサイドバーで選んでいる）プロジェクトで始める（プロジェクトがなければ案内）。
+  // 別ウィンドウでは、チャットの別ウィンドウならそのウィンドウの新しいタブ、ほかは本体のウィンドウを前に出して本体で
+  commands.item({
+    id: "chat.new",
+    title: "新しいチャット",
+    keys: ["mod+n", "mod+t"],
+    windows: "both",
+    fromPopout: "main",
+    run: (ctx) => (ctx.window === "popout" ? newChatInWindow.run() : openAppDialog("newChat")),
+  }),
   ...keyItems(chatPanelKeys),
   // 右の欄の開閉と、chat のチャットに効く操作（子チャットを作成・名前を変更・アーカイブ）の相手 = いま見ているチャット（どれも既定のキーはない）
   toggleSideCommand,

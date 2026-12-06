@@ -18,6 +18,8 @@ export const hiddenFilesCommand = commands.item({
   title: "ノートの隠しファイルを表示 / 隠す",
   // Shift を押すと「.」が「>」になるので、キーの位置で見る
   keys: "mod+shift+code:Period",
+  // ノートの一覧のある別ウィンドウ（ツールパネル・ノートの画面）でも効く
+  windows: "both",
   when: noteListOnScreen,
   run: toggleHiddenFiles,
 });

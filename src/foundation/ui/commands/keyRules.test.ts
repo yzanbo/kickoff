@@ -64,8 +64,9 @@ test("judgeKeys: 文字を打つ所のキーは文字・入力欄の編集を断
 test("judgeKeys: 同じ場所（どちらも「どこでも」も）のほかの項目が使うキーは、付け替えるか聞く。効くウィンドウ・場所が分かれるならそのまま", () => {
   assert.deepEqual(judge(palette, ["mod+b"]), { kind: "clash", clashes: [{ entry: sidebar, keys: ["mod+b"], message: "⌘B は「サイドバーの開閉」で使っています" }], notes: [] });
   assert.deepEqual(judge(send, ["mod+Enter"]), { kind: "clash", clashes: [{ entry: sendNow, keys: ["mod+Enter"], message: "⌘Enter は「作業中なら「いま」で送る」で使っています" }], notes: [] });
-  // 本体だけの操作と別ウィンドウだけの操作は同時に動かない
+  // 本体だけの操作と別ウィンドウだけの操作は同時に動かない（別ウィンドウから本体に頼む操作は、別ウィンドウでも動くのでぶつかる）
   assert.deepEqual(judge(newChat, ["mod+t"]), { kind: "ok", notes: [] });
+  assert.equal(judge({ ...newChat, fromPopout: "main" }, ["mod+t"]).kind, "clash");
   // 変えたキーで見る（外したキーはぶつからない）
   assert.deepEqual(judge(palette, ["mod+b"], { "sidebar.toggle": [] }), { kind: "ok", notes: [] });
 });

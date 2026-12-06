@@ -4,14 +4,14 @@
 
 ## 地図
 - `ui/chatTabKinds.ts`: チャット・新しいチャット・サブエージェント・子チャット・新しい子チャット（中身 `chatTabPages.tsx`・見た目 `chatTabFaces.tsx`・右クリック `chatTabMenus.tsx`）
-- `ui/chatSurfaces.ts`: 欄の決まり（並べ方 `ChatTabStrip`・ボタン `ChatPanelAdds`・「表示」 `ChatViewMenu`）・`startNewChat`
+- `ui/chatSurfaces.ts`: 欄の決まり（並べ方 `ChatTabStrip`・ボタン `ChatPanelAdds`・「表示」 `ChatViewMenu`）・`startNewChat`・別ウィンドウの ⌘N `newChatInWindow`
 - `ui/state/linkedTabs.ts`: サイドバーとの連動（`useLinkedTabs`・`linkedChatsExt`）・`usePanelChats`
 - `ui/clusters/`: タブのまとまり（`useTabGrouping`・`useTabClusters`・`clusterTabs`）
 - `ui/drafts/panelDrafts.ts`: 送る前の新しいチャットのタブ（`openNewChat`・`restoreDraftTabs`）・`ui/panelFollow.ts`（サイドバーのウィンドウへ写す）
 - `ui/shownChat.ts`: キーでいま見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉・chat の `chatCommands`）
 
 ## 決まり
-- 右の欄の「＋ ▾」（`agents/AgentPanelAdds.tsx`）のプロジェクトの画面は、メインウィンドウではツールパネルと二重になるので `chatSideAdds` の `inMainWindow` のもの（ノートの最近）だけ（`agents/chatSideMenuModel.ts`）。ツールバーのない別ウィンドウのチャットでは全部出す。
+- 右の欄の「＋ ▾」（`agents/AgentPanelAdds.tsx`）のプロジェクトの画面は、メインウィンドウではツールパネルと重なるので `chatSideAdds` の `inMainWindow` のもの（ノートの最近）だけ（`agents/chatSideMenuModel.ts`）。ツールバーのない別ウィンドウのチャットでは全部出す。
 - タブはチャットを持たず ID で `useKnownChat` から引く。右クリックはサイドバーの行と同じ `ChatMenuItems` / `DraftMenuItems`。
 - サイドバーと連動したタブは一覧が届いてからそろえ、足すのは一覧のペイン（`home`）だけ。連動したタブは閉じずに一覧のペインへ戻す。並びはサイドバーと同じ（`orderLikeSidebar`）。
 - 送った新しいチャットのタブは同じ位置で置き換える（`replaceWithChat`）。右の欄の中身は `moveDraftSidePanel` で移す。
