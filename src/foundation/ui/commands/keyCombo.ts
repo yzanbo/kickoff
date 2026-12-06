@@ -3,6 +3,7 @@
 // ⌥ つきは文字が変わるので code: のキーの位置で書く
 import { FUNCTION_KEY, IS_MAC, isComposing, isModifierKey, type KeyInput } from "@/foundation/ui/lib/keys";
 import { createLruMap } from "@/foundation/ui/lib/lruMap";
+import { doubleTapOf, isSequence, splitSteps } from "./keySteps";
 
 /** キーの書き方: "mod+k"・"mod+shift+s"・"mod+["・"mod+alt+code:KeyT"・"ctrl+`"・"Enter"。mod は Mac で ⌘、ほかで Ctrl。ctrl はどこでも Control。code: はキーの位置で見る */
 export type KeyCombo = string;
@@ -57,6 +58,7 @@ const isShiftedSymbol = (key: string): boolean => key.length === 1 && !/[\p{L}\p
  * （⌥ は記号の入力。⌘・⌃ と一緒なら文字にならない）
  */
 export function typesText(combo: KeyCombo): boolean {
+  if (isSequence(combo)) return false;
   const { mods, key, byCode } = parseCombo(combo);
   return mods.every((m) => m === "shift" || m === "alt") && (byCode || key.length === 1);
 }
@@ -79,6 +81,8 @@ function holdsCommandKeys(e: HeldModifiers, mods: readonly Modifier[], mac: bool
  * 記号のキーは、⇧ を書いていなければ ⇧ を問わない（isShiftedSymbol）
  */
 export function matchKey(e: KeyInput, combo: KeyCombo, mac = IS_MAC): boolean {
+  // 2 回押すキーは 1 回の知らせでは合わない（keySequences.ts が続けて見る）
+  if (isSequence(combo)) return false;
   const { mods, key, byCode } = parseCombo(combo);
   const shift = mods.includes("shift");
   const shiftOk = e.shiftKey === shift || (!shift && !byCode && isShiftedSymbol(key));
@@ -93,7 +97,7 @@ export function matchKey(e: KeyInput, combo: KeyCombo, mac = IS_MAC): boolean {
  */
 export function holdsModifiersOf(held: HeldModifiers, combo: KeyCombo, mac = IS_MAC): boolean {
   const { mods } = parseCombo(combo);
-  return mods.length > 0 && holdsCommandKeys(held, mods, mac) && held.shiftKey === mods.includes("shift") && held.altKey === mods.includes("alt");
+  return !isSequence(combo) && mods.length > 0 && holdsCommandKeys(held, mods, mac) && held.shiftKey === mods.includes("shift") && held.altKey === mods.includes("alt");
 }
 
 /** 1〜9 をまとめて持つ項目の数字（9 つ） */
@@ -108,6 +112,7 @@ export const digitKeys = (mods: string): KeyCombo[] => Array.from({ length: DIGI
 
 /** そのキーの書き方が数字のキー（code:Digit1〜9）なら、何番目か（0 から。ほかは -1） */
 export function digitOf(combo: KeyCombo): number {
+  if (isSequence(combo)) return -1;
   const match = DIGIT_KEY.exec(splitCombo(combo).key);
   return match ? Number(match[1]) - 1 : -1;
 }
@@ -178,8 +183,12 @@ function labelOf(mods: readonly Modifier[], name: string, mac: boolean): string 
   return mac ? ordered(mods, MAC_ORDER).map((m) => MAC_NAMES[m]).join("") + name : [...ordered(mods, OTHER_ORDER).map((m) => OTHER_NAMES[m]), name].filter(Boolean).join("+");
 }
 
-/** キーの表示（Mac は "⇧⌘S"、ほかは "Ctrl+Shift+S"。キーの位置は出る文字で、"alt+code:Quote" は "⌥'"） */
+/** キーの表示（Mac は "⇧⌘S"、ほかは "Ctrl+Shift+S"。キーの位置は出る文字で、"alt+code:Quote" は "⌥'"。2 回押すキーは "⇧⇧"・"⌘K ⌘S"） */
 export function keyLabel(combo: KeyCombo, mac = IS_MAC): string {
+  const tap = doubleTapOf(combo);
+  if (tap) return mac ? MAC_NAMES[tap].repeat(2) : `${OTHER_NAMES[tap]} ${OTHER_NAMES[tap]}`;
+  const steps = splitSteps(combo);
+  if (steps.length > 1) return steps.map((step) => keyLabel(step, mac)).join(" ");
   const { mods, key, byCode } = parseCombo(combo);
   const plain = byCode ? (charOfCode(key) ?? key) : key;
   const name = KEY_NAMES[plain] ?? (plain.length === 1 ? plain.toUpperCase() : plain);
@@ -199,6 +208,8 @@ function heldModifiers(held: HeldModifiers, mac: boolean): Modifier[] {
 
 /** 比べるための書き方（修飾キーを ⌃⌥⇧⌘ の順に並べ、1 文字のキーは小文字に。知らない修飾キーの名前は省く）。書いた順だけが違う 2 つは同じキー */
 export function normalizeCombo(combo: KeyCombo): KeyCombo {
+  const steps = splitSteps(combo);
+  if (steps.length > 1) return doubleTapOf(combo) ? combo : steps.map(normalizeCombo).join(" ");
   const { mods, key, byCode } = parseCombo(combo);
   return [...ordered(mods, MAC_ORDER), byCode ? `code:${key}` : key.length === 1 ? key.toLowerCase() : key].join("+");
 }
@@ -223,9 +234,12 @@ export const NAMED_KEYS = new Set(["Enter", "Escape", "Tab", "Backspace", "Delet
 
 /**
  * キーの書き方として読めるか（読み込んだファイルの値を確かめる）: 知っている修飾キーを重ねずに書き、キーは名前で書くキー・F キー・1 文字・キーの位置（code:）。
+ * 2 回押すキーは、同じ修飾キーを 2 回か、読めるキーを 2 つ。
  * 読めない書き方を保存しても、どのキーにも合わないまま一覧に出てしまうため
  */
 export function isKeyCombo(combo: string): boolean {
+  const steps = splitSteps(combo);
+  if (steps.length > 1) return doubleTapOf(combo) !== null || steps.every(isKeyCombo);
   const { mods, key } = splitCombo(combo);
   if (mods.some((m) => !MODIFIERS.includes(m as Modifier)) || new Set(mods).size !== mods.length) return false;
   if (key.startsWith("code:")) return /^code:[A-Z][A-Za-z0-9]+$/.test(key);

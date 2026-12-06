@@ -1,6 +1,7 @@
 // ショートカットの一覧の検索欄: 名前・キーの文（⌘K・cmd+k）で探す。欄の右の「すべて｜名前｜キー」で探す対象を選ぶ（覚えない。開くたびに「すべて」）。
 // 右端の「押したキーで探す」をオンにすると、欄で押したキーの表示がそのまま入り、探す対象を「キー」にする（オフに戻しても「キー」のまま）
-// （そのあいだ、欄で押したキーはどこでも効くキー・アプリのメニューのキーとしては走らせない。Enter・Esc を単独で押すとオフに戻す）
+// （そのあいだ、欄で押したキーはどこでも効くキー・アプリのメニューのキーとしては走らせない。Enter・Esc を単独で押すとオフに戻す）。
+// 2 回押すキーも、キーを覚える欄と同じく受ける（⌘・⌥・⌃ と一緒のキーのあと 1 秒だけ続きを待つ）
 import { Keyboard } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { keyCaptureProps, keyLabel } from "@/foundation/ui/commands";
@@ -9,6 +10,7 @@ import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
 import { SHORTCUT_SEARCH_TARGET_LABELS, SHORTCUT_SEARCH_TARGETS, type ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
+import { KeyWaitHint } from "./KeyWaitHint";
 import { useKeyCapture } from "./useKeyCapture";
 
 const TARGET_OPTIONS = SHORTCUT_SEARCH_TARGETS.map((value) => ({ value, label: SHORTCUT_SEARCH_TARGET_LABELS[value] }));
@@ -32,7 +34,7 @@ export function ShortcutSearch({
 }) {
   const [byKey, setByKey] = useState(false);
   // 押している修飾キー（held）は、押したキーで探すときに、続くキーを待つ間だけ欄の薄い文に出す。Enter・Esc はオフに戻すだけ（検索語は残す）
-  const { held, setHeld, onKeyDown, onKeyUp } = useKeyCapture(null, { set: (keys) => onChange(keyLabel(keys.at(0) ?? "")), close: () => setByKey(false) });
+  const { held, setHeld, waiting, onKeyDown, onKeyUp } = useKeyCapture(null, { set: (keys) => onChange(keyLabel(keys.at(0) ?? "")), close: () => setByKey(false) });
   const ref = useRef<HTMLDivElement>(null);
 
   const stopByKey = () => {
@@ -70,7 +72,7 @@ export function ShortcutSearch({
       >
         <SearchField
           className="shortcut-search-field"
-          value={value}
+          value={waiting ? `${keyLabel(waiting)} …` : value}
           onChange={onChange}
           label="ショートカットを探す"
           placeholder={byKey ? (held ? `${held}…` : "探すキーを押す") : PLACEHOLDERS[target]}
@@ -87,6 +89,7 @@ export function ShortcutSearch({
             押したキーで探す
           </button>
         </SearchField>
+        {waiting && <KeyWaitHint first={waiting} className="floating" />}
       </div>
       <Segmented className="shortcut-search-target" label="探す対象" value={target} options={TARGET_OPTIONS} onChange={pickTarget} />
     </>

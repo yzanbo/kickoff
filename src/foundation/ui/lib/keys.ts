@@ -1,5 +1,6 @@
 // キー操作の土台（日本語入力の変換中か・キーをここで使い切る・押している修飾キー・Mac か・ピントの枠を出すキーか）。どの欄・どの部品でも同じ決まりにする（React に依存しない）。
 // どのキーを押したかは、キーの登録の一覧の宣言で判定する（matchKeyOf。キーの書き方ごとの比べ方は matchKey）
+import { isModifierKeyName } from "@shared/foundation/modifierKeys";
 
 /** キーの知らせ（DOM の KeyboardEvent と React の KeyboardEvent のどちらでも。テストでは中身だけの物を渡せる） */
 export interface KeyInput {
@@ -58,11 +59,8 @@ export function hasAppModifier(e: Pick<KeyInput, "metaKey" | "ctrlKey">, mac = I
   return mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
 }
 
-/** 修飾キーと、押しても文字にも操作にもならないキー（ロックのキーなど）の key */
-const MODIFIER_KEYS = new Set(["Shift", "Meta", "Control", "Alt", "AltGraph", "CapsLock", "Fn", "FnLock", "OS", "Hyper", "Super", "Symbol", "SymbolLock", "NumLock", "ScrollLock"]);
-
 /** 修飾キーだけを押したか（ピントの枠を出す操作とみなさない・キーを覚える欄では続くキーを待つ） */
-export const isModifierKey = (e: Pick<KeyInput, "key">): boolean => MODIFIER_KEYS.has(e.key);
+export const isModifierKey = (e: Pick<KeyInput, "key">): boolean => isModifierKeyName(e.key);
 
 /**
  * ピントの枠（キーボードで操作しているときの枠）を出すキー操作か。修飾キーだけ・⌘ / ⌃ / ⌥ を押しながらのキー（ショートカット）は除く。

@@ -120,3 +120,22 @@ test("receivePassedKey: 入れ子の文書が使わなかった Esc は、その
   receivePassedKey("Escape", docOf(el("BODY")));
   assert.deepEqual(closed, ["dialog"]);
 });
+
+test("appMenuPassKeys: 2 つ続けるキーは 1 つ目を戻す（ページが使わなければ画面が 2 つ目を待ち始める）。同じ 1 つ目は 1 つ・修飾キー 2 回は戻さない", () => {
+  const save: Command = { id: "t.save", title: "保存", keys: ["mod+k mod+s", "mod+k s"], run: () => {} };
+  const search: Command = { id: "t.search", title: "探す", keys: "shift shift", run: () => {} };
+  assert.deepEqual(appMenuPassKeys([], [save, search], {}), [
+    { combo: "mod+k", accelerator: "Command+K" },
+    { combo: "Escape", accelerator: "Escape" },
+  ]);
+});
+
+test("appMenuSpecs: 2 回押すキーはメニューに出せないので、項目は残してキーを空ける（1 回押しもあれば、それを出す）", () => {
+  const save: Command = { id: "t.save", title: "保存", keys: "mod+s", run: () => {} };
+  const saveItems: AppMenuItem[] = [{ id: "t.save", place: "file", order: 10 }];
+  assert.deepEqual(appMenuSpecs(saveItems, [save], { "t.save": ["mod+k mod+s"] }), [{ id: "t.save", place: "file", label: "保存", accelerators: [] }]);
+  assert.deepEqual(
+    appMenuSpecs(saveItems, [save], { "t.save": ["shift shift", "mod+s"] }).map((spec) => spec.accelerators),
+    [["Command+S"]],
+  );
+});

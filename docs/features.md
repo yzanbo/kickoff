@@ -132,7 +132,7 @@
 | LST-058 | ペインに分けて並べる | panel | E:pane-split |
 | LST-085 | ⌘} ⌘{ で隣のタブへ・⇧⌘T で閉じたタブを開き直す | panel | T:closedTabs,M |
 
-### 右の欄と別ウィンドウ
+### 右の欄と別ウィンドウ・探す・移る
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | LST-059 | チャットの右の欄にタブを開く | chatPanel | M |
@@ -143,10 +143,6 @@
 | LST-064 | チャットのパネルのチャットを別ウィンドウ（タブの列つき）で開く | panel | T:tabTransfer |
 | LST-065 | ブラウザ・ターミナルのタブを別ウィンドウで開く | panel | M |
 | LST-066 | 左のサイドバーを別ウィンドウで開く | 土台:ui | T:popoutNavigation |
-
-### 探す・移る
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | LST-067 | ⌘K でプロジェクト・チャット・ノートへ移る | palette | E:palette-open |
 | LST-068 | ⌘K でチャット・ノートの文言を探す | palette | M |
 | LST-069 | やり取りを全文検索する | palette | M |
@@ -760,12 +756,13 @@
 | SET-006 | 新しいチャットの制限（コマンドの砂場・編集先）の既定を選ぶ | ai | M |
 | SET-007 | ✕ と作業中の作業場所での扱いを選ぶ | chat | M |
 | SET-008 | 下の帯の出し方を選ぶ | 土台:ui | M |
-| SET-037 | 設定の「ショートカット」（⌘/）で全部のキー（キーのない操作も）を見る・探す・変える・既定に戻す | settings | T:shortcutsModel,shortcutQuery,keyCaptureModel |
+| SET-037 | 設定の「ショートカット」（⌘/）で全部のキー（キーのない操作・エディタの専用のキーも）を見る・探す・変える | settings | T:shortcutsModel,shortcutQuery,keyCaptureModel,editorKeysModel,reassignModel |
 | SET-038 | Mac・メニュー・文字の入力のキーは断り、同じ場所でぶつかれば付け替えるか聞く | 土台:ui | T:keyRules |
 | SET-039 | 変えたキーを JSON に書き出し、変わるキーを確かめて読み込む | settings | T:shortcutFileModel |
 | SET-040 | エディタ・ターミナル・ページ・別ウィンドウでもどこでも効くキーが効く | 土台:ui | T:keyPlaces,mainWindowRequests,M |
 | SET-041 | メニュー・ボタンの説明・読み上げにいまのキーを出す | 土台:ui | T:keyNotations |
 | SET-042 | アプリのメニューを日本語に（⌘W はタブを閉じ、⌘R は取り直す） | 土台:desktop | T:appMenuTemplate,refreshKeyModel,M |
+| SET-043 | 2 回押すキー（⇧⇧・⌘K ⌘S）を付け、エディタ・ページでも受ける | 土台:ui | T:keySequences,sequenceRules,doubleTap,sequenceCaptureModel,M |
 
 ### AI の接続・下の帯と使用枠
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -783,7 +780,7 @@
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し動き始めたらチャットに知らせる | ai | M |
 | SET-036 | プランの枠を 1 分ごとと作業の終わりに読む（見られない AI は読まず・失敗で間を延ばす） | ai | T:usage/monitor |
 
-### 通知
+### 通知・診断・版と更新
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-018 | Mac の通知で知らせる | notifications | T:notifications/routes |
@@ -793,10 +790,6 @@
 | SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
 | SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空に） | notifications | T:pinstageBadges,M |
 | SET-034 | メニューバーの点と数で作業中・未読・回答待ちを出し一覧から開く。ウィンドウがなければ Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
-
-### 診断・版と更新
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | SET-023 | 性能の記録を 10 秒取る | diagnostics | M |
 | SET-024 | 記録の様子と保存先を出す | diagnostics | M |
 | SET-025 | 詰まりと起動の時刻を見る | diagnostics | M |
@@ -808,7 +801,7 @@
 
 ## BASE 土台（保存・守り・OS）
 
-### 起動と終了
+### 起動と終了・保存・ゴミ箱
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | BASE-001 | 1 つだけ起動しウィンドウを閉じても残る | app | M |
@@ -818,10 +811,6 @@
 | BASE-005 | 起動直後に地の色と骨組みをすぐ描く | 道具 | M |
 | BASE-006 | 起動の記録を残す | 土台:desktop | M |
 | BASE-007 | 詰まりを見張り起動の時刻とメモリを記録する | 土台:desktop | M |
-
-### 保存・ゴミ箱
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | BASE-008 | 製品版と開発版を分けて同時に動かす | 土台:core | M |
 | BASE-009 | DB を版ごとに引き継ぐ | 土台:core | M |
 | BASE-010 | ⇧⌘S で書きかけをすべて保存する | app | M |
@@ -858,7 +847,7 @@
 | BASE-034 | 画面の権限を Kickoff の画面に限る | 土台:desktop | M |
 | BASE-035 | 画面とファイルを安全に配る | 土台:core | M |
 
-### 通信・OS・性能
+### 通信・OS・性能・開発と配布
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | BASE-036 | 変更をその場で画面とスマホに届ける | 土台:core | T:server |
@@ -869,10 +858,6 @@
 | BASE-041 | 裏のタブのチャットは描くのを止める | conversation | M |
 | BASE-042 | 長い一覧は画面に入る分から描く | 土台:ui | E:sidebar-keys,sidebar-range,sidebar-drag,board-find |
 | BASE-043 | 画面のビルドと配信を速くする | 道具 | M |
-
-### 開発と配布
-| ID | 機能 | 持ち主 | 確かめ方 |
-|---|---|---|---|
 | BASE-044 | 製品版を手元ビルドで入れ替える（金庫の印鑑・Hardened Runtime。終了後に金庫を開け指紋を確かめる） | 道具 | M |
 | BASE-055 | 金庫のない Mac は ADHOC=1 で印鑑なしの製品版を作る（ADHOC なしなら止めて案内） | 道具 | M |
 | BASE-056 | 配る（npm run publish。確かめ → 金庫で dmg と zip を署名 → タグ・Releases → 版の一覧を Pages へ） | 道具 | M |

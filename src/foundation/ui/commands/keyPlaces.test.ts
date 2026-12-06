@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { fixedKey, localKey, type Command, type KeyEntry } from "./index";
-import { keyPlacesAt, partKeyTurn, registerKeyPlaces } from "./keyPlaces";
+import { keyPlacesAt, partKeyTurn, partTakesFirst, registerKeyPlaces } from "./keyPlaces";
 
 const command = (id: string, keys: string): Command => ({ id, title: id, keys, run: () => {} });
 
@@ -66,6 +66,11 @@ test("only を付けた部品は、合うキーだけを振り分ける（ほか
   const off = registerKeyPlaces(asElement(terminal), ["ターミナル"], (e) => e.ctrlKey && e.key === "Tab");
   assert.deepEqual(keyPlacesAt(keyInput("Tab", { ctrlKey: true, target: asElement(target) })), ["ターミナル"]);
   assert.equal(keyPlacesAt(keyInput("k", { metaKey: true, target: asElement(target) })), null);
+  // 振り分けないキーは部品が先に受ける（2 回押すキーの 1 つ目も、部品が使わなかったときだけ見る）。only のない部品・部品の外は先に受けない
+  assert.equal(partTakesFirst(keyInput("k", { ctrlKey: true, target: asElement(target) })), true);
+  assert.equal(partTakesFirst(keyInput("Tab", { ctrlKey: true, target: asElement(target) })), false);
+  assert.equal(partTakesFirst(keyInput("k", { ctrlKey: true, target: asElement(new FakeElement(outer)) })), false);
+  assert.equal(partTakesFirst(keyInput("k", { ctrlKey: true })), false);
   off();
   offOuter();
 });

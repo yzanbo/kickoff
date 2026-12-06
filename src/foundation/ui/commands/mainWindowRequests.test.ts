@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
-import { runCommandKey } from "./commands";
+import { runCommandKey } from "./runCommands";
 import { commands, digitKeys, runCommand, type Command, type CommandContext } from "./index";
 import { mainRequestOf, type MainCommandRequest } from "./mainWindowRequests";
 

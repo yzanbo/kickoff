@@ -2,6 +2,7 @@
 // （app = アプリの設定 SettingsDialog、project = プロジェクトの編集 ProjectEditDialog）
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
+import type { KeyCombo } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 
 /** 節・欄に渡すもの（projectId はプロジェクトの編集で開いたとき。プロジェクトそのものは projects の useEditedProject。onClose はアプリの設定のダイアログを閉じる） */
@@ -55,3 +56,24 @@ export const projectSettingsSections = (common: boolean): SettingsSectionDef[] =
 
 /** その節の欄（order の順） */
 export const settingsItemsOf = (section: string): SettingsItemDef[] => settingsItems.items().filter((i) => i.section === section);
+
+/** エディタの専用のキーの 1 行（id は行の鍵。title は日本語の名前、keys はキーの書き方。2 つ続けるキーもある） */
+export interface EditorKeyRow {
+  id: string;
+  title: string;
+  keys: readonly KeyCombo[];
+}
+
+/**
+ * ショートカットの一覧のいちばん下に、畳んで載せるエディタの専用のキー（変えられない。上の機能がエディタごとに入れる）。
+ * places はそのエディタの中で効く、その場所だけのキーの場所（Kickoff のキーが先に動くかを見る）。load は節を開いたときに裏で 1 回呼ぶ
+ */
+export interface EditorKeyList {
+  id: string;
+  label: string;
+  places: readonly string[];
+  order: number;
+  load(): Promise<readonly EditorKeyRow[]>;
+}
+
+export const editorKeyLists = definePoint<EditorKeyList>("editorKeyLists", { key: (l) => l.id, order: (a, b) => a.order - b.order });

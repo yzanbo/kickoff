@@ -6,7 +6,8 @@ import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { FakeElement, FakeInput, keyInput, stubTextFields, targetOf } from "@/foundation/ui/testing/keyInput";
 import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { currentKeysOf, readKeyOverrides, resetAllKeys, runCommandKey, setEntryKeys, setKeysOf, subscribeKeyOverrides } from "./commands";
+import { currentKeysOf, readKeyOverrides, resetAllKeys, setEntryKeys, setKeysOf, subscribeKeyOverrides } from "./commands";
+import { runCommandKey } from "./runCommands";
 import { digitGroupsOf, digitOf } from "./keyCombo";
 import {
   commandHandler,

@@ -1,5 +1,6 @@
 // notes が拡張点に出すもの（app/renderer/registry.ts が入れる）
-import { keyItems } from "@/foundation/ui/commands";
+import { keyItems, placesOf } from "@/foundation/ui/commands";
+import { editorKeys } from "@/foundation/ui/kit/keys";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { lazyPart } from "@/foundation/ui/points";
 import { messageActions, type MessageMenuContext, type SelectionContext } from "@/features/conversation/ui";
@@ -12,7 +13,7 @@ import { allViewContributions, newProjectNoteField, projectTrashChoices, toolVie
 import { aiHiddenProjectTrashChoice } from "./projectTrashChoice";
 import { chatSideAdds } from "@/features/chatPanel/ui";
 import { notesChatSideAdd, notesView } from "./projectViews";
-import { settingsItems, settingsSections } from "@/features/settings/ui";
+import { editorKeyLists, settingsItems, settingsSections } from "@/features/settings/ui";
 import { newProjectNoteDir, noteDirItem } from "./settings/settingsItems";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { notePopout } from "./popoutKinds";
@@ -68,6 +69,14 @@ export const contributes = [
   newNoteCommand,
   // その場所だけで効くキー（表のセル・Excel の表・題名の欄・選んだ行・整理の頼みの欄）
   ...keyItems(notesKeys),
+  // ショートカットの一覧に載せる CodeMirror のエディタの専用のキー（ノートの本文と SQL の入力欄で同じ。ノートが先に使うのでノートが入れる。節を開いたときに読み込む）
+  editorKeyLists.item({
+    id: "codemirror",
+    label: "ノート・SQL の欄",
+    places: placesOf(editorKeys.find),
+    order: 1,
+    load: () => import("@/foundation/ui/kit/codemirror/codeMirrorKeyList").then((m) => m.codeMirrorKeyRows()),
+  }),
   // アプリの根に置く物
   ...notesHosts.map((h) => appHosts.item(h)),
 ];
