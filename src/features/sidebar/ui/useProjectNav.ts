@@ -131,7 +131,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     showProject(target.id);
   };
   // トラックパッドの 2 本指スワイプ・タッチのドラッグで隣のプロジェクトへ（縦スライドは縦方向で受け取る）
-  const swipe = useWorkspaceSwipe({ index, count: ordered.length, go, active: layout !== "stack", axis: layout === "rail" ? "y" : "x" });
+  const swipe = useWorkspaceSwipe({ index, count: ordered.length, current: current?.id, go, active: layout !== "stack", axis: layout === "rail" ? "y" : "x" });
 
   // ショートカット（コマンドの表は ./commands.ts）: ⌥⌘← / ⌥⌘→（縦スライドは ↑ / ↓ も）・⌃Tab / ⌃⇧Tab で前後、⌃1〜9 で n 番目
   useCommandHandler(projectMoves, (move) => {
