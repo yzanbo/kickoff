@@ -18,8 +18,10 @@ export function ShortcutSearch({ value, onChange }: { value: string; onChange: (
     setByKey(false);
     setHeld("");
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!byKey) return;
+  // 欄（SearchField）より先に捕捉の段階で受ける: 欄は検索語を消すキー（Esc）を先に使うので、探している間に Esc を押すと文を消すだけになり、
+  // 消すキーを変えた人はそのキーで探せなくなる
+  const onKeyDownCapture = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!byKey || !(e.target instanceof HTMLInputElement)) return;
     const step = captureStep(e, null);
     // Tab・⇧Tab はふつうの欄と同じく、ピントを次・前へ
     if (step.kind === "pass") {
@@ -45,6 +47,7 @@ export function ShortcutSearch({ value, onChange }: { value: string; onChange: (
       ref={ref}
       className="shortcut-search"
       {...(byKey ? keyCaptureProps : {})}
+      onKeyDownCapture={onKeyDownCapture}
       // 修飾キーを離したら、押したままのものだけを出す
       onKeyUp={(e) => byKey && isModifierKey(e) && setHeld(modifiersLabel(e))}
     >
@@ -54,7 +57,6 @@ export function ShortcutSearch({ value, onChange }: { value: string; onChange: (
         onChange={onChange}
         label="ショートカットを探す"
         placeholder={byKey ? (held ? `${held}…` : "探すキーを押す") : "名前・キーで探す（⌘K・cmd+k など）"}
-        onKeyDown={onKeyDown}
       >
         <IconButton
           icon={Keyboard}
