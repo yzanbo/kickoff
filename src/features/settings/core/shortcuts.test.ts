@@ -37,6 +37,9 @@ test("shortcutsText: 名前・効く場所・まとまり・キーで絞り、�
   const titles = (query: string, changedOnly = false) => [...shortcutsText(rows, { query, changedOnly }).matchAll(/^- (.+?):/gm)].map((m) => m.at(1));
   assert.deepEqual(titles("チャット欄"), ["送る", "改行"]);
   assert.deepEqual(titles("cmd k"), ["検索・移動"]);
+  // キーの名前だけなら修飾キーによらない（「Enter」で ⇧Enter も出る）
+  assert.deepEqual(titles("K"), ["検索・移動"]);
+  assert.deepEqual(titles("enter"), ["送る", "改行"]);
   // 1〜9 をまとめた行は 1 つずつのキーで探せる
   assert.deepEqual(titles("⌃2"), ["n 番目のプロジェクト"]);
   assert.deepEqual(titles("", true), ["新しいチャット"]);

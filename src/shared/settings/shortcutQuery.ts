@@ -49,6 +49,9 @@ export const SHORTCUT_SEARCH_TARGETS = ["all", "name", "key"] as const;
 export type ShortcutSearchTarget = (typeof SHORTCUT_SEARCH_TARGETS)[number];
 export const SHORTCUT_SEARCH_TARGET_LABELS: Record<ShortcutSearchTarget, string> = { all: "すべて", name: "名前", key: "キー" };
 
+/** 絞り込みで見る行の項目（名前・効く場所・まとまりの名前と、キーの表示を 1 つずつ） */
+type QueryRow = Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">;
+
 /** 一覧の行の絞り込みで合った所（名前・効く場所・まとまりの名前と、each_keys と同じ並びのキーの表示の、見つかった所。空なら合っていない） */
 export interface ShortcutRowHit {
   title: TextMarks;
@@ -126,7 +129,7 @@ function keyMatcher(text: string): (label: string) => TextMarks {
 export function shortcutRowHits(
   query: string,
   target: ShortcutSearchTarget = "all",
-): (row: Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">) => ShortcutRowHit | null {
+): (row: QueryRow) => ShortcutRowHit | null {
   const text = query.trim().toLowerCase();
   const keyMatch = target === "name" ? (): TextMarks => [] : keyMatcher(text);
   const nameMarks = (name: string): TextMarks => (target === "key" ? [] : marksOf(name, text));
@@ -138,7 +141,7 @@ export function shortcutRowHits(
 }
 
 /** 一覧の行が絞り込みの文に合うかを見る関数（読み方は shortcutRowHits） */
-export function shortcutRowMatcher(query: string): (row: Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">) => boolean {
+export function shortcutRowMatcher(query: string): (row: QueryRow) => boolean {
   const hits = shortcutRowHits(query);
   return (row) => hits(row) !== null;
 }

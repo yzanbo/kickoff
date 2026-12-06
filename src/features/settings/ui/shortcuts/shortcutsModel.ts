@@ -95,13 +95,12 @@ export function filterShortcutGroups(groups: ShortcutGroup[], query: string, tar
     if (!first) return [];
     const rows = matched.map(({ row, hit }) => {
       // キー 1 つのチップは、そのキーの表示の合った部分に印を付ける。1〜9 をまとめたチップ（⌃1〜⌃9）は表示が違うので、どれかが合えばチップの文字全部
-      const marksOf = new Map(row.labels.map((label, i) => [label, hit.keys.at(i) ?? []]));
+      const marksByLabel = new Map(row.labels.map((label, i) => [label, hit.keys.at(i) ?? []]));
       const chips = new Map(
         row.chips.flatMap((chip, i): [number, TextMarks][] => {
-          const marks = chip.keys.map((combo) => marksOf.get(keyLabel(combo, mac)) ?? []).filter((m) => m.length > 0);
-          const first = marks.at(0);
-          if (!first) return [];
-          return [[i, chip.keys.length === 1 ? first : [[0, chip.label.length]]]];
+          const marks = chip.keys.map((combo) => marksByLabel.get(keyLabel(combo, mac)) ?? []).find((m) => m.length > 0);
+          if (!marks) return [];
+          return [[i, chip.keys.length === 1 ? marks : [[0, chip.label.length]]]];
         }),
       );
       return { row, found: { title: hit.title, where: hit.where, chips } };
