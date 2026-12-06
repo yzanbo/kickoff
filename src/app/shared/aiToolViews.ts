@@ -1,5 +1,6 @@
 // Kickoff の AI のツールの表示の表の束ね（純粋。各機能の @shared/<機能>/tools.ts を機能の順に並べる。画面とスマホが読む）
 import type { AiToolView } from "@shared/foundation/aiToolView";
+import { SETTINGS_TOOL_VIEWS } from "@shared/settings/tools";
 import { CHAT_TOOL_VIEWS } from "@shared/chat/tools";
 import { GUARD_TOOL_VIEWS } from "@shared/guard/tools";
 import { SNIPPET_TOOL_VIEWS } from "@shared/snippets/tools";
@@ -17,6 +18,7 @@ import { BROWSER_TOOL_VIEWS } from "@shared/browser/tools";
 
 /** 全部の機能のツールの表示の表 */
 export const AI_TOOL_VIEWS: readonly AiToolView[] = [
+  ...SETTINGS_TOOL_VIEWS,
   ...CHAT_TOOL_VIEWS,
   ...GUARD_TOOL_VIEWS,
   ...SNIPPET_TOOL_VIEWS,

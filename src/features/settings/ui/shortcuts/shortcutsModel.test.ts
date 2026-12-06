@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { digitKeys, fixedKey, localKey, type Command, type KeyEntry } from "@/foundation/ui/commands";
-import { parseKeyText, rowOf, shortcutGroups } from "./shortcutsModel";
+import { rowOf, shortcutGroups, shortcutReportRows } from "./shortcutsModel";
 
 const command = (id: string, title: string, keys?: string | string[]): Command => ({ id, title, keys, run: () => {} });
 
@@ -50,21 +50,6 @@ test("rowOf: 効く場所（どこでも効くキーは「どこでも」）・�
   assert.deepEqual(rowOf(entries.at(0) as KeyEntry, { "palette.open": [] }, true).chips, []);
 });
 
-test("parseKeyText: 記号・英語の名前・+ でのつなぎを、修飾キーの組とキーに読む", () => {
-  const read = (text: string) => {
-    const parsed = parseKeyText(text);
-    return parsed && [[...parsed.mods].sort().join("+"), parsed.key];
-  };
-  assert.deepEqual(read("⇧⌘U"), ["mod+shift", "u"]);
-  assert.deepEqual(read("cmd shift u"), ["mod+shift", "u"]);
-  assert.deepEqual(read("cmd+shift+u"), ["mod+shift", "u"]);
-  assert.deepEqual(read("⌘+"), ["mod", "+"]);
-  assert.deepEqual(read("cmd++"), ["mod", "+"]);
-  assert.deepEqual(read("return"), ["", "enter"]);
-  assert.deepEqual(read("⌘"), ["mod", ""]);
-  assert.equal(read("新しい チャット"), null);
-});
-
 test("shortcutGroups の絞り込み: 名前・効く場所・まとまりの名前を含む行と、そのキーを持つ行", () => {
   const ids = (query: string) => shortcutGroups(entries, {}, query, true).flatMap((g) => g.rows.map((r) => r.entry.id));
   assert.deepEqual(ids("送る"), ["composer.send", "composer.sendLater"]);
@@ -79,4 +64,24 @@ test("shortcutGroups の絞り込み: 名前・効く場所・まとまりの名
   // まとまりの名前
   assert.deepEqual(ids("チャット欄"), ["composer.send", "composer.sendLater", "composer.newline"]);
   assert.deepEqual(ids("どこにもない"), []);
+});
+
+test("shortcutReportRows: 設定の欄と同じ並びで、チップ・1 つずつのキー・変えた行だけ既定のチップを知らせる", () => {
+  const rows = shortcutReportRows(entries, { "chat.new": ["mod+n"], "composer.newline": ["mod+Enter"] }, true);
+  assert.deepEqual(
+    rows.map((r) => [r.group, r.title, r.where, r.keys, r.default_keys, r.changed, r.changeable]),
+    [
+      ["探す・移動", "検索・移動", "どこでも", ["⌘K"], [], false, true],
+      ["探す・移動", "ページの中を探す", "どこでも", ["⌘F"], [], false, true],
+      ["探す・移動", "チャット内の文言の全文検索", "どこでも", [], [], false, true],
+      ["チャット", "新しいチャット", "どこでも", ["⌘N"], ["⌘N", "⌘T"], true, true],
+      ["チャット欄", "送る", "チャット欄", ["Enter"], [], false, true],
+      ["チャット欄", "「あとで」で送る", "チャット欄", ["⇧⌘Enter"], [], false, true],
+      // 変えられないキーは変えた値を見ない
+      ["チャット欄", "改行", "文を書く欄", ["⇧Enter"], [], false, false],
+      ["プロジェクト・サイドバー", "n 番目のプロジェクト", "どこでも", ["⌃1〜⌃9"], [], false, true],
+    ],
+  );
+  // 1〜9 をまとめた行は、キーで探せるよう 1 つずつも知らせる
+  assert.deepEqual(rows.at(-1)?.each_keys, ["⌃1", "⌃2", "⌃3", "⌃4", "⌃5", "⌃6", "⌃7", "⌃8", "⌃9"]);
 });

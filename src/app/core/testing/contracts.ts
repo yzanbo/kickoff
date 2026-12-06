@@ -1,5 +1,6 @@
 // テストの呼び手（testClient）に渡す、全部の機能の HTTP の取り決めを 1 つにした表（機能の並びの順）。テストからだけ使う
 import { serverContract } from "@shared/foundation/serverContract";
+import { shortcutsContract } from "@shared/settings/contract";
 import { trashContract, archiveCleanupContract, orphanSessionsContract } from "@shared/trash/contract";
 import { projectContract } from "@shared/projects/contract";
 import { groupContract } from "@shared/groups/contract";
@@ -28,6 +29,7 @@ import { devicesContract } from "@shared/devices/contract";
 
 export const ALL_CONTRACTS = {
   ...serverContract,
+  ...shortcutsContract,
   ...trashContract,
   ...archiveCleanupContract,
   ...orphanSessionsContract,

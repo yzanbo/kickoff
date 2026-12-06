@@ -1,5 +1,7 @@
 // ショートカットの一覧の計算: まとまりごとの行（効く場所・キーのチップ・既定から変えたか）と、名前・キーでの絞り込み。部品は ShortcutSettings
 import { currentKeysOf, defaultKeysOf, isChangeable, keyChipsOf, keyLabel, sameCombo, shadowNotesOf, whereOf, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { shortcutQueryMatcher } from "@shared/settings/shortcutQuery";
+import type { ShortcutReportRow } from "@shared/settings/shortcuts";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { SHORTCUT_CATEGORIES, SHORTCUT_CATEGORY_LABELS, SHORTCUT_LAYOUT, type ShortcutCategory } from "./layout";
 
@@ -56,58 +58,24 @@ export function shortcutGroups(entries: readonly KeyEntry[], overrides: KeyOverr
   });
 }
 
-type Modifier = "ctrl" | "alt" | "shift" | "mod";
-/** 絞り込みで修飾キーとして読む記号と言葉（Mac の記号のほか、打ちやすい英語の名前） */
-const MODIFIER_WORDS: Record<string, Modifier> = {
-  "⌃": "ctrl",
-  ctrl: "ctrl",
-  control: "ctrl",
-  "⌥": "alt",
-  opt: "alt",
-  option: "alt",
-  alt: "alt",
-  "⇧": "shift",
-  shift: "shift",
-  "⌘": "mod",
-  cmd: "mod",
-  command: "mod",
-};
-/** 絞り込みで同じキーとして読む名前（表示の名前へ） */
-const KEY_ALIASES: Record<string, string> = { return: "enter", "↵": "enter", escape: "esc", up: "↑", down: "↓", left: "←", right: "→", backspace: "⌫", delete: "⌦", del: "⌦" };
-
-/** キーの文（「⇧⌘U」「cmd shift u」「⌘+」）を、修飾キーの組とキーの名前（小文字。なければ空）に。キーが 2 つ以上なら null（名前の文） */
-export function parseKeyText(text: string): { mods: ReadonlySet<Modifier>; key: string } | null {
-  const spaced = text.toLowerCase().replace(/[⌘⌃⌥⇧]/g, (m) => ` ${m} `);
-  // cmd+shift+u のような + でのつなぎは分ける（最後の + はキーの「+」）
-  const tokens = spaced
-    .trim()
-    .split(/\s+/)
-    .flatMap((token) => (token.length > 1 ? token.split(/\+(?=.)/) : [token]))
-    .filter(Boolean);
-  const mods = new Set<Modifier>();
-  const keys: string[] = [];
-  for (const token of tokens) {
-    const mod = MODIFIER_WORDS[token];
-    if (mod) mods.add(mod);
-    else keys.push(KEY_ALIASES[token] ?? token);
-  }
-  if (keys.length > 1 || tokens.length === 0) return null;
-  return { mods, key: keys.at(0) ?? "" };
+/** 絞り込みの文に合う行か（名前・効く場所・まとまりの名前を含む、またはそのキーを持つ。読み方は AI の list_shortcuts と同じ shortcutQueryMatcher） */
+function queryMatcher(query: string, mac: boolean): (row: ShortcutRow, category: string) => boolean {
+  const match = shortcutQueryMatcher(query);
+  return (row, category) => match([row.entry.title, row.where, category], row.chips.flatMap((chip) => chip.keys.map((combo) => keyLabel(combo, mac))));
 }
 
-/** 絞り込みの文に合う行か（名前・効く場所・まとまりの名前を含む、またはそのキーを持つ） */
-function queryMatcher(query: string, mac: boolean): (row: ShortcutRow, category: string) => boolean {
-  const text = query.trim().toLowerCase();
-  if (text === "") return () => true;
-  const wanted = parseKeyText(text);
-  // 修飾キーを書いたか、キーの名前だけ（「Esc」「F2」）なら、キーでも探す
-  const keyMatch = (combo: KeyCombo): boolean => {
-    if (wanted === null) return false;
-    const has = parseKeyText(keyLabel(combo, mac));
-    if (has === null) return false;
-    const sameMods = [...wanted.mods].every((m) => has.mods.has(m)) && (wanted.key === "" || has.mods.size === wanted.mods.size);
-    return sameMods && (wanted.key === "" ? wanted.mods.size > 0 : has.key === wanted.key);
-  };
-  return (row, category) =>
-    [row.entry.title, row.where, category].some((name) => name.toLowerCase().includes(text)) || row.chips.some((chip) => chip.keys.some(keyMatch));
+/** コアに知らせる一覧（AI の list_shortcuts が読む。並びと絞り込みの読み方は設定の欄と同じ） */
+export function shortcutReportRows(entries: readonly KeyEntry[], overrides: KeyOverrides, mac = IS_MAC): ShortcutReportRow[] {
+  return shortcutGroups(entries, overrides, "", mac).flatMap((group) =>
+    group.rows.map((row) => ({
+      group: group.label,
+      title: row.entry.title,
+      where: row.where,
+      keys: row.chips.map((chip) => chip.label),
+      each_keys: row.chips.flatMap((chip) => chip.keys.map((combo) => keyLabel(combo, mac))),
+      default_keys: row.changed ? keyChipsOf(row.entry, defaultKeysOf(row.entry), mac).map((chip) => chip.label) : [],
+      changed: row.changed,
+      changeable: row.changeable,
+    })),
+  );
 }

@@ -1180,6 +1180,10 @@
     "device": "none"
   },
   {
+    "route": "PUT /api/shortcuts",
+    "device": "none"
+  },
+  {
     "route": "PUT /api/snippets/order",
     "device": "none"
   },
