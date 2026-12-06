@@ -13,6 +13,7 @@ import { ProjectListHead } from "./ProjectListHead";
 import type { ProjectNavController } from "./useProjectNav";
 import { WorkspaceDots } from "./WorkspaceDots";
 import { WorkspacePage } from "./WorkspacePage";
+import { archivedHeadAt } from "./projectListModel";
 
 /**
  * プロジェクトの一覧（layout で出し分ける）:
@@ -40,7 +41,7 @@ export function ProjectList({
   topInbox: ReactNode;
   selectionBar: ReactNode;
 }) {
-  const { ordered, visible, index, isArchived, reorder, collapsedMap, filterByWaiting, allSearch, showArchived, compact, compactProjects, projectMenu, pending } = nav;
+  const { ordered, index, isArchived, reorder, collapsedMap, filterByWaiting, allSearch, compact, compactProjects, projectMenu, pending } = nav;
   const stack = nav.layout === "stack";
   const rail = nav.layout === "rail";
   // 丸の角の状態ごとの数は、子チャットも数える（見出しの数・要対応と同じ）
@@ -50,6 +51,8 @@ export function ProjectList({
     const firstPinned = ordered.findIndex((p) => p.pinned && !isArchived(p.id) && isUserProject(p));
     const hasPinned = firstPinned >= 0;
     const firstUnpinned = ordered.findIndex((p) => !p.pinned && !isArchived(p.id) && isUserProject(p));
+    // しまったプロジェクトの見出しは、絞り込んだ並びの中の最初のしまったものの前（なければ最後）
+    const archivedAt = archivedHeadAt(ordered, isArchived);
     return (
       <div className={cx("workspaces", compact && "compact", compactProjects && "compact-projects")}>
         <ProjectListHead nav={nav} />
@@ -64,7 +67,7 @@ export function ProjectList({
               {hasPinned && i === firstPinned && <div className="project-section-label pinned">固定</div>}
               {hasPinned && i === firstUnpinned && <div className="project-section-label">プロジェクト</div>}
               {/* しまったプロジェクトのまとまりの見出し（押して開閉する。初めは閉じている） */}
-              {i === visible.length && archivedHead}
+              {i === archivedAt && archivedHead}
               <div className="stack-item" {...reorder.attrsFor(p.id)} {...reorder.dropProps(p.id)}>
                 <WorkspacePage
                   project={p}
@@ -79,7 +82,7 @@ export function ProjectList({
               </div>
             </Fragment>
           ))}
-          {!showArchived && archivedHead}
+          {archivedAt === ordered.length && archivedHead}
           {waitingEmpty}
           {allSearch.keyword && ordered.length === 0 && <p className="empty-note chat-search-empty search-all-empty">「{allSearch.keyword}」に一致するチャットはありません</p>}
         </div>
