@@ -107,10 +107,17 @@ test("filterShortcutGroups の印: 名前・効く場所・まとまりの名前
   ]);
   // まとまりの名前と効く場所（チャット欄）にも印を付ける
   assert.deepEqual(found("チャット欄").at(0), ["composer.send", [[0, 5]], [], [[0, 5]], []]);
-  // キーで合ったら、そのキーのチップだけ（⌘N・⌘T の 2 つ目）
-  assert.deepEqual(found("cmd t"), [["chat.new", [], [], [], [1]]]);
-  // 1〜9 をまとめたチップは、まとめたキーのどれかが合えば
-  assert.deepEqual(found("⌃3"), [["sidebar.projectN", [], [], [], [0]]]);
+  // キーで合ったら、そのキーのチップだけ（⌘N・⌘T の 2 つ目。修飾キーまで書いたのでチップの文字全部）
+  assert.deepEqual(found("cmd t"), [["chat.new", [], [], [], [[1, [[0, 2]]]]]]);
+  // キーの名前だけで探したら、チップの中のキーの名前だけ（⌘N の N）
+  assert.deepEqual(found("t"), [["chat.new", [], [], [], [[1, [[1, 2]]]]]]);
+  // 修飾キーだけで探したら、チップの中のその修飾キーだけ（⇧⌘Enter の ⇧）
+  assert.deepEqual(found("⇧").map(([id, , , , chips]) => [id, chips]), [
+    ["composer.sendLater", [[0, [[0, 1]]]]],
+    ["composer.newline", [[0, [[0, 1]]]]],
+  ]);
+  // 1〜9 をまとめたチップは、まとめたキーのどれかが合えばチップの文字全部
+  assert.deepEqual(found("⌃3"), [["sidebar.projectN", [], [], [], [[0, [[0, 5]]]]]]);
 });
 
 test("filterShortcutGroups: 1 文字でも名前とキーの両方で探し、合った所に印を付ける", () => {
@@ -118,7 +125,7 @@ test("filterShortcutGroups: 1 文字でも名前とキーの両方で探し、�
   const found = (query: string) => filterShortcutGroups(all, query, "all", true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, r.found?.title, [...(r.found?.chips ?? [])]]));
   // 「n 番目のプロジェクト」は名前の n、「新しいチャット」は ⌘N のキーで合う
   assert.deepEqual(found("n"), [
-    ["chat.new", [], [0]],
+    ["chat.new", [], [[0, [[1, 2]]]]],
     ["sidebar.projectN", [[0, 1]], []],
   ]);
 });
@@ -130,7 +137,7 @@ test("filterShortcutGroups の探す対象: 名前だけ・キーだけに絞り
   // 名前だけ: 「n 番目のプロジェクト」の n には合い、⌘N のキーには合わない
   assert.deepEqual(found("n", "name"), [["sidebar.projectN", [[0, 1]], []]]);
   // キーだけ: ⌘N には合い、名前の n には合わない（印も付けない）
-  assert.deepEqual(found("n", "key"), [["chat.new", [], [0]]]);
+  assert.deepEqual(found("n", "key"), [["chat.new", [], [[0, [[1, 2]]]]]]);
   // 名前だけでは効く場所・まとまりの名前でも探す
   assert.deepEqual(
     found("チャット欄", "name").map(([id]) => id),

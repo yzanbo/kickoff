@@ -37,9 +37,9 @@ test("shortcutRowHits: 名前・効く場所・まとまりの名前の見つか
     keys: [],
   });
   assert.equal(hits(rowOf("新しいチャット", ["⌘N"])), null);
-  assert.deepEqual(shortcutRowHits("⌘K")(rowOf("検索・移動", ["⌘K", "⌘L"])), { title: [], where: [], group: [], keys: [true, false] });
+  assert.deepEqual(shortcutRowHits("⌘K")(rowOf("検索・移動", ["⌘K", "⌘L"])), { title: [], where: [], group: [], keys: [[[0, 2]], []] });
   // 空の文は、どれも印なしで合う
-  assert.deepEqual(shortcutRowHits(" ")(rowOf("何でも", ["⌘K"])), { title: [], where: [], group: [], keys: [false] });
+  assert.deepEqual(shortcutRowHits(" ")(rowOf("何でも", ["⌘K"])), { title: [], where: [], group: [], keys: [[]] });
 });
 
 test("shortcutRowHits: 1 文字でも名前とキーの両方で探す", () => {
@@ -49,6 +49,18 @@ test("shortcutRowHits: 1 文字でも名前とキーの両方で探す", () => {
   // 大文字・小文字によらず、見つかった所をすべて（Kickoff の K と k）
   assert.deepEqual(shortcutRowHits("K")(rowOf("Kickoff を隠す", ["⌘H"]))?.title, [[0, 1], [3, 4]]);
   assert.deepEqual(shortcutRowHits("k")(rowOf("Kickoff を隠す", ["⌘H"]))?.title, [[0, 1], [3, 4]]);
+});
+
+test("shortcutRowHits: キーの表示には、探した部分だけに印を付ける", () => {
+  const keyMarks = (query: string, label: string) => shortcutRowHits(query)(rowOf("-", [label]))?.keys;
+  // キーの名前だけなら名前だけ、修飾キーだけならその修飾キーだけ、両方なら隣り合う印をつないで全部
+  assert.deepEqual(keyMarks("K", "⌘K"), [[[1, 2]]]);
+  assert.deepEqual(keyMarks("⌘", "⇧⌘K"), [[[1, 2]]]);
+  assert.deepEqual(keyMarks("⌘K", "⌘K"), [[[0, 2]]]);
+  assert.deepEqual(keyMarks("enter", "⇧⌘Enter"), [[[2, 7]]]);
+  // + でつなぐ表示（Mac のほか）も部分ごとに
+  assert.deepEqual(keyMarks("k", "Ctrl+Shift+K"), [[[11, 12]]]);
+  assert.deepEqual(keyMarks("shift", "Ctrl+Shift+K"), [[[5, 10]]]);
 });
 
 test("shortcutRowMatcher: キーは修飾キーの組とキーで比べる（修飾キーだけなら、それを含むキー）", () => {

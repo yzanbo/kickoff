@@ -9,10 +9,11 @@ import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { TagButton } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
+import type { TextMarks } from "@shared/settings/shortcutQuery";
 import { KeyCaptureField } from "./KeyCaptureField";
 import { reassignChanges, reassignNotices, withChip, withoutChip } from "./keyCaptureModel";
 import type { RowFound, ShortcutRow as Row } from "./shortcutsModel";
-import { KeyLabel, KeyTags, WhereBadge } from "./ShortcutTags";
+import { KeyTags, KeyText, WhereBadge } from "./ShortcutTags";
 
 /** キーを覚える欄を開く所・閉じたあとにピントを置く所（チップの番号。"add" は足すボタンか「なし」のチップ） */
 type Spot = number | "add";
@@ -75,8 +76,8 @@ function EditableKeys({
   onNotice,
 }: {
   row: Extract<Row, { changeable: true }>;
-  /** 絞り込みでキーが合ったチップの番号（探していなければ undefined） */
-  foundChips: ReadonlySet<number> | undefined;
+  /** 絞り込みでキーが合ったチップの番号 → 合った部分（探していなければ undefined） */
+  foundChips: ReadonlyMap<number, TextMarks> | undefined;
   overrides: KeyOverrides;
   messageSlot: HTMLElement | null;
   onNotice: (lines: readonly string[]) => void;
@@ -164,7 +165,7 @@ function EditableKeys({
             {...tipProps("押して、新しいキーを押す")}
             onClick={() => setEditing(i)}
           >
-            <KeyLabel label={chip.label} found={foundChips?.has(i) ?? false} />
+            <KeyText label={chip.label} marks={foundChips?.get(i) ?? []} />
           </TagButton>
         ),
       )}

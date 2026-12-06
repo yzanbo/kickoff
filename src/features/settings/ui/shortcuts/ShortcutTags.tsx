@@ -14,16 +14,20 @@ export function WhereBadge({ where, marks = [] }: { where: string; marks?: TextM
   );
 }
 
-/** キーのチップの文字（絞り込みでキーが合ったチップは、ほかの検索の見つかった文字と同じ印で包む） */
-export function KeyLabel({ label, found }: { label: string; found: boolean }) {
-  return found ? <mark>{label}</mark> : label;
+/** チップの中のキーの文字（チップは中身を grid で中央に置くので、印で分かれた文字が段に分かれないよう 1 つに包む） */
+export function KeyText({ label, marks }: { label: string; marks: TextMarks }) {
+  return (
+    <span>
+      <Highlight text={label} marks={marks} />
+    </span>
+  );
 }
 
-/** 押せないキーのチップ（変えられないキーの行・読み込む前の確かめ。found は絞り込みでキーが合ったチップの番号） */
-export function KeyTags({ chips, found }: { chips: readonly KeyChip[]; found?: ReadonlySet<number> }) {
+/** 押せないキーのチップ（変えられないキーの行・読み込む前の確かめ。found は絞り込みでキーが合ったチップの番号 → 合った部分） */
+export function KeyTags({ chips, found }: { chips: readonly KeyChip[]; found?: ReadonlyMap<number, TextMarks> }) {
   return chips.map((chip, i) => (
     <Tag key={chip.label} look="outline" className="shortcut-key">
-      <KeyLabel label={chip.label} found={found?.has(i) ?? false} />
+      <KeyText label={chip.label} marks={found?.get(i) ?? []} />
     </Tag>
   ));
 }

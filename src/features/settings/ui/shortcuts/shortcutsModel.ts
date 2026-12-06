@@ -64,11 +64,11 @@ export function allShortcutGroups(entries: readonly KeyEntry[], overrides: KeyOv
   });
 }
 
-/** 絞り込みで合った所（名前・効く場所の見つかった所と、合ったキーのチップの番号） */
+/** 絞り込みで合った所（名前・効く場所の見つかった所と、合ったキーのチップの番号 → チップの文字の見つかった所） */
 export interface RowFound {
   title: TextMarks;
   where: TextMarks;
-  chips: ReadonlySet<number>;
+  chips: ReadonlyMap<number, TextMarks>;
 }
 
 /** 絞り込んだまとまり（labelMarks はまとまりの名前の見つかった所。found は文がなければ null） */
@@ -94,9 +94,16 @@ export function filterShortcutGroups(groups: ShortcutGroup[], query: string, tar
     const first = matched.at(0);
     if (!first) return [];
     const rows = matched.map(({ row, hit }) => {
-      // チップは 1〜9 をまとめたものもあるので、チップのキーのどれかが合えば印を付ける
-      const hitLabels = new Set(row.labels.filter((_, i) => hit.keys.at(i)));
-      const chips = new Set(row.chips.flatMap((chip, i) => (chip.keys.some((combo) => hitLabels.has(keyLabel(combo, mac))) ? [i] : [])));
+      // キー 1 つのチップは、そのキーの表示の合った部分に印を付ける。1〜9 をまとめたチップ（⌃1〜⌃9）は表示が違うので、どれかが合えばチップの文字全部
+      const marksOf = new Map(row.labels.map((label, i) => [label, hit.keys.at(i) ?? []]));
+      const chips = new Map(
+        row.chips.flatMap((chip, i): [number, TextMarks][] => {
+          const marks = chip.keys.map((combo) => marksOf.get(keyLabel(combo, mac)) ?? []).filter((m) => m.length > 0);
+          const first = marks.at(0);
+          if (!first) return [];
+          return [[i, chip.keys.length === 1 ? first : [[0, chip.label.length]]]];
+        }),
+      );
       return { row, found: { title: hit.title, where: hit.where, chips } };
     });
     // まとまりの名前の見つかった所は、どの行でも同じ
