@@ -148,7 +148,7 @@ export function currentKeysOf(entry: KeyEntry, overrides: KeyOverrides = readKey
 const typesTextAt = (entry: KeyEntry, combo: KeyCombo): boolean => "kind" in entry && entry.kind === "local" && entry.typing === false && typesText(combo);
 
 /** いまのキーのうち、押したもの（合わなければ undefined） */
-export const matchedKeyOf =(e: KeyInput, entry: KeyEntry, mac: boolean, overrides?: KeyOverrides): KeyCombo | undefined =>
+export const matchedKeyOf = (e: KeyInput, entry: KeyEntry, mac: boolean, overrides?: KeyOverrides): KeyCombo | undefined =>
   currentKeysOf(entry, overrides).find((combo) => matchKey(e, combo, mac) && !(typesTextAt(entry, combo) && isTextField(e.target)));
 
 /** その項目のキーを押したか（部品が自分で判定する、その場所だけで効くキー。日本語入力の変換中のキーは合わない） */
