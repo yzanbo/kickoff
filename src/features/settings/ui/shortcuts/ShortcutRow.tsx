@@ -6,7 +6,6 @@ import {
   canLeaveKeys,
   commands,
   defaultKeysOf,
-  EVERYWHERE,
   isChangeable,
   judgeKeys,
   keyChipsOf,
@@ -22,11 +21,11 @@ import {
 import { confirm } from "@/foundation/ui/kit/ask";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { Tag } from "@/foundation/ui/kit/Tag";
 import { cx } from "@/foundation/ui/lib/cx";
 import { KeyCaptureField } from "./KeyCaptureField";
 import { reassignChanges, reassignNotices, withChip, withoutChip } from "./keyCaptureModel";
 import type { ShortcutRow as Row } from "./shortcutsModel";
+import { KeyTags, WhereBadge } from "./ShortcutTags";
 
 /** キーを覚える欄を開く所・閉じたあとにピントを置く所（チップの番号。"add" は足すボタンか「なし」のチップ） */
 type Spot = number | "add";
@@ -34,7 +33,18 @@ type Spot = number | "add";
 /** 閉じる・やめる・決めるの最後のキーを外させないときの説明 */
 const KEEP_ONE = "閉じる・やめる・決めるのキーは 1 つ残します";
 
-export function ShortcutRow({ row, overrides, notice, onNotice }: { row: Row; overrides: KeyOverrides; notice: readonly string[] | null; onNotice: (lines: readonly string[]) => void }) {
+export function ShortcutRow({
+  row,
+  overrides,
+  notice,
+  onNotice,
+}: {
+  row: Row;
+  overrides: KeyOverrides;
+  notice: readonly string[] | null;
+  /** 変えたあとの知らせ（id は行の操作。空なら消す） */
+  onNotice: (id: string, lines: readonly string[]) => void;
+}) {
   const { entry, chips } = row;
   // キーを覚える欄の理由と「付け替える」を出す所（行の下。中身がなければ場所を取らない）
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
@@ -42,19 +52,13 @@ export function ShortcutRow({ row, overrides, notice, onNotice }: { row: Row; ov
     <li className="shortcut-row">
       <span className="shortcut-row-name">
         <span className="shortcut-row-title">{entry.title}</span>
-        <Tag look="outline" className={cx("shortcut-where", row.where === EVERYWHERE && "everywhere")}>
-          {row.where}
-        </Tag>
+        <WhereBadge where={row.where} />
       </span>
       {isChangeable(entry) ? (
-        <EditableKeys row={row} entry={entry} overrides={overrides} messageSlot={slot} onNotice={onNotice} />
+        <EditableKeys row={row} entry={entry} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
       ) : (
         <span className="shortcut-row-keys">
-          {chips.map((chip) => (
-            <span key={chip.label} className="tag shortcut-key" data-look="outline">
-              {chip.label}
-            </span>
-          ))}
+          <KeyTags chips={chips} />
           <span className="muted small">変えられない</span>
         </span>
       )}

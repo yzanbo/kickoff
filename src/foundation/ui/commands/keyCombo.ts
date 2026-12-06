@@ -189,6 +189,18 @@ export function normalizeCombo(combo: KeyCombo): KeyCombo {
 /** 2 つの書き方が同じキーか（書いた順・大文字小文字だけの違いは同じ） */
 export const sameCombo = (a: KeyCombo, b: KeyCombo): boolean => normalizeCombo(a) === normalizeCombo(b);
 
+/** 2 つのキーの並びが同じか（並びの順も見る。書いた順・大文字小文字だけが違うキーは同じ） */
+export const sameKeyList = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => sameCombo(combo, b.at(i) ?? ""));
+
+/** 1 つの項目に覚えるキーの数の上限（1〜9 をまとめて持つ項目は、修飾キーの組ごとに 9 つ） */
+const MAX_KEYS = 64;
+/** 1 つのキーの書き方の長さの上限 */
+const MAX_COMBO_LENGTH = 64;
+
+/** 保存・読み込みのキーの並びの形か（キーの書き方の配列。空の並び = キーを全部外した。書き方として読めるかは見ない） */
+export const isKeyList = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.length <= MAX_KEYS && value.every((combo) => typeof combo === "string" && combo.length > 0 && combo.length <= MAX_COMBO_LENGTH);
+
 /** 名前で書くキー（修飾キーで変わらない） */
 export const NAMED_KEYS = new Set(["Enter", "Escape", "Tab", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Insert", "Help"]);
 export const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;

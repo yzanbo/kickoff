@@ -8,7 +8,7 @@ import { IS_MAC, isComposing, isTextField, type KeyInput } from "@/foundation/ui
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { parse, routeProjectId, type Route } from "@/foundation/ui/navigation/router";
 import { readSetting, subscribeSetting, writeSetting } from "@/foundation/ui/storage";
-import { DIGIT_COUNT, digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameCombo, typesText, type HeldModifiers, type KeyCombo } from "./keyCombo";
+import { DIGIT_COUNT, digitModifiersOf, digitOf, holdsModifiersOf, keyLabel, matchKey, sameKeyList, typesText, type HeldModifiers, type KeyCombo } from "./keyCombo";
 import { runInMainWindow, type MainCommandRequest } from "./mainWindowRequests";
 import { storage } from "./storage";
 
@@ -116,6 +116,9 @@ export const isCommand = (entry: KeyEntry): entry is Command => !("kind" in entr
 /** 利用者がキーを変えられる項目か（変えられないキーのほか） */
 export const isChangeable = (entry: KeyEntry): entry is Command | LocalKey => isCommand(entry) || entry.kind === "local";
 
+/** 1〜9 の 9 つのキーをまとめて持つ項目か */
+export const hasDigits = (entry: KeyEntry): boolean => "digits" in entry && entry.digits === true;
+
 /** どこでも効くキーの効く場所の名前（アプリのメニューのキーのように、変えられないキーでもどこでも効くものは where に書く） */
 export const EVERYWHERE = "どこでも";
 
@@ -146,7 +149,7 @@ export const subscribeKeyOverrides = (listener: () => void): (() => void) => sub
  */
 export function currentKeysOf(entry: KeyEntry, overrides: KeyOverrides = readKeyOverrides()): readonly KeyCombo[] {
   const changed = isChangeable(entry) && Object.hasOwn(overrides, entry.id) ? overrides[entry.id] : undefined;
-  if (changed === undefined || ("digits" in entry && entry.digits && digitModifiersOf(changed) === null)) return defaultKeysOf(entry);
+  if (changed === undefined || (hasDigits(entry) && digitModifiersOf(changed) === null)) return defaultKeysOf(entry);
   return changed;
 }
 
@@ -178,9 +181,6 @@ export const keyLabelsOf = (entry: KeyEntry, overrides?: KeyOverrides, mac = IS_
 export const holdsKeyOf = (held: HeldModifiers, entry: KeyEntry, overrides?: KeyOverrides, mac = IS_MAC): boolean =>
   currentKeysOf(entry, overrides).some((combo) => holdsModifiersOf(held, combo, mac));
 
-/** 2 つのキーの並びが同じか（並びの順も見る。書いた順・大文字小文字だけが違うキーは同じ） */
-const sameKeys = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => sameCombo(combo, b.at(i) ?? ""));
-
 /** 項目のキーの変え方（keys はいまのキーの全部。空の並び = 全部外す。null か既定と同じ並びなら、変えた値を消して既定に戻す） */
 export interface KeyChange {
   entry: KeyEntry;
@@ -196,7 +196,7 @@ export function setKeysOf(changes: readonly KeyChange[]): void {
   for (const { entry, keys } of changes) {
     if (!isChangeable(entry)) continue;
     delete next[entry.id];
-    if (keys !== null && !sameKeys(keys, defaultKeysOf(entry))) next[entry.id] = keys;
+    if (keys !== null && !sameKeyList(keys, defaultKeysOf(entry))) next[entry.id] = keys;
   }
   writeSetting(storage.settings.keys, next);
 }
@@ -210,12 +210,18 @@ export interface KeyChip {
   keys: readonly KeyCombo[];
 }
 
+/** キーの並びのチップを「・」でつないだ文（「⌘K・⌘P」。1〜9 の項目は「⌃1〜⌃9」。守り・付け替えの知らせの文） */
+export const keyChipsText = (entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): string =>
+  keyChipsOf(entry, keys, mac)
+    .map((chip) => chip.label)
+    .join("・");
+
 /**
  * キーの並びのチップ（書いた順。ショートカットの一覧と、キーを付けるときの文）。1〜9 をまとめて持つ項目は 9 つずつ「⌃1〜⌃9」にまとめる
  * （9 つがそろわない並び（付け替えで当たった 1 つなど）は 1 つずつ）
  */
 export function keyChipsOf(entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): KeyChip[] {
-  if (!("digits" in entry && entry.digits) || keys.length === 0 || digitModifiersOf(keys) === null) return keys.map((combo) => ({ label: keyLabel(combo, mac), keys: [combo] }));
+  if (!hasDigits(entry) || keys.length === 0 || digitModifiersOf(keys) === null) return keys.map((combo) => ({ label: keyLabel(combo, mac), keys: [combo] }));
   const chips: KeyChip[] = [];
   for (let start = 0; start < keys.length; start += DIGIT_COUNT) {
     const group = keys.slice(start, start + DIGIT_COUNT);

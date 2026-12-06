@@ -2,17 +2,16 @@
 // 最初はキャンセルにピントを置く（Enter で誤って置き換えない。確かめのダイアログ ask と同じ）
 import "./ShortcutImportDialog.css";
 import { useEffect, useRef } from "react";
-import { EVERYWHERE, keyChipsOf, whereOf, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
+import { keyChipsOf, whereOf, type KeyCombo, type KeyEntry } from "@/foundation/ui/commands";
 import { Dialog } from "@/foundation/ui/kit/Dialog";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
-import { openDialog } from "@/foundation/ui/kit/openDialog";
-import { Tag } from "@/foundation/ui/kit/Tag";
-import { cx } from "@/foundation/ui/lib/cx";
+import { askDialog } from "@/foundation/ui/kit/openDialog";
 import { isDefaultAfter, type ImportPlan } from "./shortcutFileModel";
+import { KeyTags, WhereBadge } from "./ShortcutTags";
 
 /** 読み込む前の確かめを開く（置き換えるなら true、やめたら false） */
 export const askShortcutImport = (fileName: string, plan: ImportPlan) =>
-  new Promise<boolean>((resolve) => openDialog((close) => <ShortcutImportDialog fileName={fileName} plan={plan} onDone={(ok) => (resolve(ok), close())} />));
+  askDialog<boolean>((done) => <ShortcutImportDialog fileName={fileName} plan={plan} onDone={done} />);
 
 function ShortcutImportDialog({ fileName, plan, onDone }: { fileName: string; plan: ImportPlan; onDone: (ok: boolean) => void }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -85,11 +84,7 @@ function EntryName({ title, where }: { title: string; where: string | null }) {
   return (
     <span className="shortcut-import-name">
       <span>{title}</span>
-      {where !== null && (
-        <Tag look="outline" className={cx("shortcut-where", where === EVERYWHERE && "everywhere")}>
-          {where}
-        </Tag>
-      )}
+      {where !== null && <WhereBadge where={where} />}
     </span>
   );
 }
@@ -97,9 +92,5 @@ function EntryName({ title, where }: { title: string; where: string | null }) {
 /** キーのチップ（設定の一覧と同じ見た目。なければ「なし」） */
 function KeyChips({ entry, keys }: { entry: KeyEntry; keys: readonly KeyCombo[] }) {
   if (keys.length === 0) return <span className="shortcut-import-none">なし</span>;
-  return keyChipsOf(entry, keys).map((chip) => (
-    <span key={chip.label} className="tag shortcut-key" data-look="outline">
-      {chip.label}
-    </span>
-  ));
+  return <KeyTags chips={keyChipsOf(entry, keys)} />;
 }

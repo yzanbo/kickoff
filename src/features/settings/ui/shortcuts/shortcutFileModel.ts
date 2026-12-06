@@ -6,11 +6,14 @@ import {
   currentKeysOf,
   defaultKeysOf,
   digitModifiersOf,
+  hasDigits,
   isChangeable,
   isKeyCombo,
+  isKeyList,
   judgeKeys,
-  keyChipsOf,
+  keyChipsText,
   keyLabel,
+  sameKeyList,
   whereOf,
   type Command,
   type KeyCombo,
@@ -19,7 +22,8 @@ import {
   type LocalKey,
 } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
-import { sameKeyList, shortcutGroups } from "./shortcutsModel";
+import { asRecord, isRecord } from "@shared/foundation/record";
+import { shortcutGroups } from "./shortcutsModel";
 
 /** ファイルの種類の印 */
 const FILE_FORMAT = "kickoff-shortcuts";
@@ -67,9 +71,6 @@ export interface ReadRow {
 /** ファイルを読んだ結果（ファイルとして読めなければ、その理由） */
 export type ReadShortcutsFile = { ok: true; rows: ReadRow[] } | { ok: false; error: string };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const isKeyList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 64 && value.every((combo) => typeof combo === "string" && combo.length > 0 && combo.length <= 64);
-
 /** 書き出したファイルの文を読む（行の中身はまだ確かめない。importPlanOf が確かめる） */
 export function readShortcutsFile(text: string): ReadShortcutsFile {
   let data: unknown;
@@ -82,7 +83,7 @@ export function readShortcutsFile(text: string): ReadShortcutsFile {
   if (typeof data.version !== "number" || data.version > FILE_VERSION) return { ok: false, error: "この Kickoff より新しい Kickoff で書き出したファイルなので読めません。Kickoff を新しくしてから読み込んでください。" };
   if (data.shortcuts.length > FILE_MAX_ROWS) return { ok: false, error: `行が多すぎます（${FILE_MAX_ROWS} 行まで）。` };
   const rows = data.shortcuts.map((item): ReadRow => {
-    const row = isRecord(item) ? item : {};
+    const row = asRecord(item);
     return {
       id: typeof row.id === "string" && row.id.length > 0 && row.id.length <= 200 ? row.id : null,
       title: typeof row.title === "string" ? row.title.slice(0, 200) : null,
@@ -113,19 +114,14 @@ export interface ImportPlan {
 }
 
 /** キーの並びの表示（1〜9 の項目は「⌃1〜⌃9」。なければ「なし」） */
-export const keysTextOf = (entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): string =>
-  keys.length > 0
-    ? keyChipsOf(entry, keys, mac)
-        .map((chip) => chip.label)
-        .join("・")
-    : "なし";
+export const keysTextOf = (entry: KeyEntry, keys: readonly KeyCombo[], mac = IS_MAC): string => keyChipsText(entry, keys, mac) || "なし";
 
 /** 操作の行ごとの確かめ（ほかの行によらないもの）。読み込めなければ理由 */
 function rowProblemOf(entry: KeyEntry | undefined, keys: readonly string[]): string | null {
   if (!entry) return "この Kickoff にはない操作です";
   if (!isChangeable(entry)) return "変えられないキーです";
   if (!keys.every(isKeyCombo)) return "読めないキーの書き方があります";
-  if ("digits" in entry && entry.digits && digitModifiersOf(keys) === null) return "1〜9 のキーがそろっていません";
+  if (hasDigits(entry) && digitModifiersOf(keys) === null) return "1〜9 のキーがそろっていません";
   if (!canLeaveKeys(entry, keys)) return "閉じる・やめる・決めるのキーは、全部は外せません";
   return null;
 }

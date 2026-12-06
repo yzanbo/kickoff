@@ -1,6 +1,6 @@
 import "./FindField.css";
 import { ChevronDown, ChevronRight, ChevronUp, Replace, ReplaceAll, Search } from "lucide-react";
-import type { KeyboardEvent, PointerEvent, ReactNode, Ref } from "react";
+import { useEffect, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { consumeKey, isComposing } from "@/foundation/ui/lib/keys";
@@ -8,6 +8,7 @@ import type { FindOptionName, FindOptions } from "@/foundation/ui/lib/textFind";
 import { FindOptionButtons, handleFindOptionKey } from "./FindOptionButtons";
 import { CloseButton, IconButton } from "./IconButton";
 import { findKeys } from "./keys";
+import { rovingStep } from "./list/useRovingList";
 
 /**
  * 件数の文（どの検索の欄でも同じ形）: 正規表現の誤り = 「誤り」・文がない = 空・見つからない = 「0 件」・何番目か分かる = 「2/5」・
@@ -19,6 +20,17 @@ export function findCountText({ invalid, query, total, current, capped = false }
   if (total === 0) return "0 件";
   const all = `${total}${capped ? "+" : ""}`;
   return current === null ? `${all} 件` : `${current + 1}/${all}`;
+}
+
+/** 開いたとき・もう一度 ⌘F を押したとき（signal が変わるたび）に、次のフレームで欄にピントを置いて前に打った文を選ぶ */
+export function useFindFieldFocus(inputRef: RefObject<HTMLInputElement | null>, signal: number): void {
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [inputRef, signal]);
 }
 
 /** 置き換えの行（エディタの検索の欄だけ。VS Code と同じく左の ▸ で開く） */
@@ -104,7 +116,7 @@ export function FindField({
       else replace?.onReplace();
       return;
     }
-    const step = matchKeyOf(e, findKeys.next) ? 1 : matchKeyOf(e, findKeys.previous) ? -1 : null;
+    const step = rovingStep(e, findKeys);
     if (step === null) return;
     e.preventDefault();
     onStep(step);

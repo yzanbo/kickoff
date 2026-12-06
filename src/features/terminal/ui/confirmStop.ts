@@ -1,5 +1,6 @@
 // ターミナルを閉じる前の確かめ: シェルのほかに動いているコマンド（開発サーバーなど）があれば、一緒に止まることを聞く
 // （タブの ×・⌘W・右クリックの「タブを閉じる」と、別ウィンドウの ✕・⌘W で同じに聞く）
+import { truncate } from "@shared/foundation/text/truncate";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { terminalsApi } from "./api/terminals";
 import { nativeTerminal } from "./native";
@@ -9,8 +10,7 @@ const SHOWN_CHARS = 60;
 
 /** 確かめに出すコマンド（最初の行だけ。長ければ省く） */
 export function shownCommand(command: string): string {
-  const line = command.trim().split("\n")[0];
-  return line.length > SHOWN_CHARS ? `${line.slice(0, SHOWN_CHARS)}…` : line;
+  return truncate(command.trim().split("\n")[0], SHOWN_CHARS);
 }
 
 /**

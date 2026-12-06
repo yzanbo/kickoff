@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { digitKeys, fixedKey, localKey, type Command, type KeyEntry } from "@/foundation/ui/commands";
-import { rowOf, shortcutGroups, shortcutReportRows } from "./shortcutsModel";
+import { allShortcutGroups, filterShortcutGroups, rowOf, shortcutGroups, shortcutReportRows } from "./shortcutsModel";
 
 const command = (id: string, title: string, keys?: string | string[]): Command => ({ id, title, keys, run: () => {} });
 
@@ -84,4 +84,13 @@ test("shortcutReportRows: 設定の欄と同じ並びで、チップ・1 つず�
   );
   // 1〜9 をまとめた行は、キーで探せるよう 1 つずつも知らせる
   assert.deepEqual(rows.at(-1)?.each_keys, ["⌃1", "⌃2", "⌃3", "⌃4", "⌃5", "⌃6", "⌃7", "⌃8", "⌃9"]);
+});
+
+test("filterShortcutGroups: 文がなければ同じまとまりのまま返し（行を作り直さない）、あれば合う行だけ", () => {
+  const all = allShortcutGroups(entries, {}, true);
+  assert.equal(filterShortcutGroups(all, " ", true), all);
+  assert.deepEqual(
+    filterShortcutGroups(all, "送る", true).flatMap((g) => g.rows.map((r) => r.entry.id)),
+    ["composer.send", "composer.sendLater"],
+  );
 });

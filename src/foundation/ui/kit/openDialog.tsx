@@ -12,6 +12,10 @@ export function openDialog(render: (close: () => void) => ReactNode): void {
   current.set({ key: ++seq, render });
 }
 
+/** 答えを返すダイアログを開き、答えを待つ（render は答えを渡す done を受けて描く。done を呼ぶと閉じる） */
+export const askDialog = <T,>(render: (done: (answer: T) => void) => ReactNode): Promise<T> =>
+  new Promise<T>((resolve) => openDialog((close) => render((answer) => (resolve(answer), close()))));
+
 /** openDialog で開いたダイアログを描く所 */
 export function DialogHost() {
   const open = useCell(current);

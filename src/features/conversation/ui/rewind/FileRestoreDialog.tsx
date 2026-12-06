@@ -3,13 +3,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { FILE_RESTORE_LABELS, NOT_SNAPSHOTTED_NOTE, SNAPSHOT_MAX_FILE_BYTES, type FileRestorePlan, type RestoreFile } from "@shared/chat/fileRestore";
 import { Dialog } from "@/foundation/ui/kit/Dialog";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
-import { openDialog } from "@/foundation/ui/kit/openDialog";
+import { askDialog } from "@/foundation/ui/kit/openDialog";
 import { FILE_RESTORE_TITLES, restoreHeading, restoreMessage, type FileRestoreChoice, type FileRestoreMode } from "./fileRestoreModel";
 import { useFileRestoreChoice } from "./useFileRestoreChoice";
 
 /** 戻す前の一覧を見せて、ファイルも戻すかを決めてもらう（やめたら null） */
 export const askFileRestore = (mode: FileRestoreMode, plan: FileRestorePlan) =>
-  new Promise<FileRestoreChoice | null>((resolve) => openDialog((close) => <FileRestoreDialog mode={mode} plan={plan} onDone={(choice) => (resolve(choice), close())} />));
+  askDialog<FileRestoreChoice | null>((done) => <FileRestoreDialog mode={mode} plan={plan} onDone={done} />);
 
 /**
  * 巻き戻しの確かめ（ファイルの一覧つき）: 戻すファイル（戻すと起きること）・ほかから変わったファイル（選んだものだけ戻す。初めは選ばない）・

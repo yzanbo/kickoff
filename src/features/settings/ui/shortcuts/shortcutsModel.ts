@@ -1,5 +1,5 @@
 // ショートカットの一覧の計算: まとまりごとの行（効く場所・キーのチップ・既定から変えたか）と、名前・キーでの絞り込み。部品は ShortcutSettings
-import { currentKeysOf, defaultKeysOf, isChangeable, keyChipsOf, keyLabel, sameCombo, shadowNotesOf, whereOf, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
+import { currentKeysOf, defaultKeysOf, isChangeable, keyChipsOf, keyLabel, sameKeyList, shadowNotesOf, whereOf, type KeyChip, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { shortcutQueryMatcher } from "@shared/settings/shortcutQuery";
 import type { ShortcutReportRow } from "@shared/settings/shortcuts";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
@@ -25,9 +25,6 @@ export interface ShortcutGroup {
   rows: ShortcutRow[];
 }
 
-/** 2 つのキーの並びが同じか（書いた順・大文字小文字だけの違いは同じ） */
-export const sameKeyList = (a: readonly KeyCombo[], b: readonly KeyCombo[]): boolean => a.length === b.length && a.every((combo, i) => sameCombo(combo, b.at(i) ?? ""));
-
 /** 一覧の 1 行（entries はキーの登録の一覧の全部。いつも出す知らせを、ほかの項目のキーから作る） */
 export function rowOf(entry: KeyEntry, overrides: KeyOverrides, mac = IS_MAC, entries: readonly KeyEntry[] = []): ShortcutRow {
   const keys = currentKeysOf(entry, overrides);
@@ -36,27 +33,35 @@ export function rowOf(entry: KeyEntry, overrides: KeyOverrides, mac = IS_MAC, en
   return { entry, where: whereOf(entry), changeable, changed, chips: keyChipsOf(entry, keys, mac), notes: shadowNotesOf(entry, entries, overrides, mac) };
 }
 
-/** 既定から変えている操作の数（変えられないキーは数えない） */
-export const changedCount = (entries: readonly KeyEntry[], overrides: KeyOverrides): number => entries.filter((entry) => rowOf(entry, overrides).changed).length;
-
 /**
- * まとまりごとの行（まとまりの順と、まとまりの中の並びは layout.ts。変えられないキーはまとまりの下に寄せる）。
- * 絞り込む文があれば、名前・効く場所・まとまりの名前にその文を含む行と、そのキーを持つ行だけ（行のないまとまりは出さない）
+ * まとまりごとの全部の行（まとまりの順と、まとまりの中の並びは layout.ts。変えられないキーはまとまりの下に寄せる。行のないまとまりは出さない）。
+ * 絞り込みと分けて作り、探す欄に打つたびに行を作り直さない（変えたキーが変わったときだけ）
  */
-export function shortcutGroups(entries: readonly KeyEntry[], overrides: KeyOverrides, query = "", mac = IS_MAC): ShortcutGroup[] {
+export function allShortcutGroups(entries: readonly KeyEntry[], overrides: KeyOverrides, mac = IS_MAC): ShortcutGroup[] {
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  const match = queryMatcher(query, mac);
   return SHORTCUT_CATEGORIES.flatMap((category) => {
-    const label = SHORTCUT_CATEGORY_LABELS[category];
     const rows = SHORTCUT_LAYOUT[category].flatMap((id) => {
       const entry = byId.get(id);
       return entry ? [rowOf(entry, overrides, mac, entries)] : [];
     });
     const ordered = [...rows.filter((row) => row.changeable), ...rows.filter((row) => !row.changeable)];
-    const shown = ordered.filter((row) => match(row, label));
-    return shown.length > 0 ? [{ category, label, rows: shown }] : [];
+    return ordered.length > 0 ? [{ category, label: SHORTCUT_CATEGORY_LABELS[category], rows: ordered }] : [];
   });
 }
+
+/** 絞り込む文に合う行だけのまとまり（名前・効く場所・まとまりの名前にその文を含む行と、そのキーを持つ行。行のないまとまりは出さない。文がなければ groups のまま） */
+export function filterShortcutGroups(groups: ShortcutGroup[], query: string, mac = IS_MAC): ShortcutGroup[] {
+  if (query.trim() === "") return groups;
+  const match = queryMatcher(query, mac);
+  return groups.flatMap((group) => {
+    const rows = group.rows.filter((row) => match(row, group.label));
+    return rows.length > 0 ? [{ ...group, rows }] : [];
+  });
+}
+
+/** まとまりごとの行を、絞り込む文で絞ったもの（書き出し・コアへの知らせ） */
+export const shortcutGroups = (entries: readonly KeyEntry[], overrides: KeyOverrides, query = "", mac = IS_MAC): ShortcutGroup[] =>
+  filterShortcutGroups(allShortcutGroups(entries, overrides, mac), query, mac);
 
 /** 絞り込みの文に合う行か（名前・効く場所・まとまりの名前を含む、またはそのキーを持つ。読み方は AI の list_shortcuts と同じ shortcutQueryMatcher） */
 function queryMatcher(query: string, mac: boolean): (row: ShortcutRow, category: string) => boolean {

@@ -51,8 +51,8 @@ export function menuAcceleratorOf(combo: KeyCombo): string | null {
   return [...ordered(mods, MAC_ORDER).map((m) => ACCELERATOR_MODS[m]), name].join("+");
 }
 
-/** 1 文字のキー・名前で書くキー → キーの位置（US 配列。分からなければ空） */
-function codeOfKey(key: string): string {
+/** 1 文字のキー・名前で書くキー → キーの位置（US 配列。分からなければ空。Monaco のキーの名前もこれで引く） */
+export function codeOfKey(key: string): string {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
   if (/^[0-9]$/.test(key)) return `Digit${key}`;
   if (NAMED_KEYS.has(key) || FUNCTION_KEY.test(key)) return key;

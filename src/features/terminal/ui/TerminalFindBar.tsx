@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
-import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
+import { FindField, findCountText, useFindFieldFocus } from "@/foundation/ui/kit/FindField";
 import { findPattern } from "@/foundation/ui/lib/textFind";
 import type { AppliedTheme } from "@/foundation/ui/theme/appliedTheme";
 import { TERMINAL_MATCHES_LIMIT, type TerminalSession } from "./terminalSession";
@@ -65,14 +65,7 @@ export function TerminalFindBar({ session, theme, focusSignal, onClose }: { sess
     research();
   }, [query, options.caseSensitive, options.wholeWord, options.regex, theme]);
 
-  // 開いたとき・もう一度 ⌘F を押したとき: 欄にピントを置いて、打った文を選ぶ
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [focusSignal]);
+  useFindFieldFocus(inputRef, focusSignal);
 
   const total = found?.count ?? 0;
   return (

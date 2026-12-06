@@ -7,7 +7,7 @@ import { confirm } from "@/foundation/ui/kit/ask";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
-import { changedCount, shortcutGroups } from "./shortcutsModel";
+import { allShortcutGroups, filterShortcutGroups } from "./shortcutsModel";
 import { useShortcutFile } from "./useShortcutFile";
 
 /** 変えたあとの知らせ（行ごとに 1 つ。次に変えるまで、その行の下に出す） */
@@ -20,10 +20,13 @@ export function ShortcutSettings() {
   const overrides = useKeyOverrides();
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
-  const entries = commands.items();
-  const groups = shortcutGroups(entries, overrides, query);
-  const changed = changedCount(entries, overrides);
+  const all = allShortcutGroups(commands.items(), overrides);
+  const groups = filterShortcutGroups(all, query);
+  // 既定から変えている操作の数（どの項目も、どれか 1 つのまとまりにちょうど 1 回並ぶ）
+  const changed = all.reduce((count, group) => count + group.rows.filter((row) => row.changed).length, 0);
   const file = useShortcutFile(overrides, () => setNotice(null));
+  // 行に渡す知らせの関数は 1 つにする（行が同じなら描き直しを省けるように）
+  const showNotice = (id: string, lines: readonly string[]) => setNotice(lines.length > 0 ? { id, lines } : null);
 
   const resetAll = async () => {
     const ok = await confirm({
@@ -79,7 +82,7 @@ export function ShortcutSettings() {
                 row={row}
                 overrides={overrides}
                 notice={notice?.id === row.entry.id ? notice.lines : null}
-                onNotice={(lines) => setNotice(lines.length > 0 ? { id: row.entry.id, lines } : null)}
+                onNotice={showNotice}
               />
             ))}
           </ul>

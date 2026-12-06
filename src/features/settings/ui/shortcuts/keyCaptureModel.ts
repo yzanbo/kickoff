@@ -4,10 +4,10 @@ import {
   currentKeysOf,
   defaultKeysOf,
   digitKeys,
-  keyChipsOf,
+  hasDigits,
+  keyChipsText,
   matchKey,
   modifiersLabel,
-  normalizeCombo,
   sameCombo,
   splitCombo,
   type KeyChange,
@@ -51,7 +51,7 @@ export function captureStep(e: KeyInput, entry: KeyEntry | null, mac = IS_MAC): 
   if (combo === "Enter" || combo === "Escape") return { kind: "close" };
   if (combo === "Tab" || combo === "shift+Tab") return { kind: "pass" };
   if (entry === null) return { kind: "set", keys: [combo] };
-  if ("digits" in entry && entry.digits) {
+  if (hasDigits(entry)) {
     // 修飾キーはそのまま、数字だけを 1〜9 に広げる（何番目かは数字のキーの位置で決める）
     return DIGIT_CODE.test(e.code ?? "") ? { kind: "set", keys: digitKeys(splitCombo(combo).mods.join("+")) } : { kind: "needDigit" };
   }
@@ -62,7 +62,7 @@ export function captureStep(e: KeyInput, entry: KeyEntry | null, mac = IS_MAC): 
 export const cancelsCapture = (e: KeyInput, mac = IS_MAC): boolean => comboOf(e, mac) === "Escape";
 
 /** 同じキーは先のものだけを残す */
-const unique = (keys: readonly KeyCombo[]): KeyCombo[] => keys.filter((combo, i) => keys.findIndex((other) => normalizeCombo(other) === normalizeCombo(combo)) === i);
+const unique = (keys: readonly KeyCombo[]): KeyCombo[] => keys.filter((combo, i) => keys.findIndex((other) => sameCombo(other, combo)) === i);
 
 /** index のチップを keys に差し替えた（index が null なら後ろに足した）あとの、いまのキーの全部（同じキーは先のものだけ） */
 export function withChip(chips: readonly KeyChip[], index: number | null, keys: readonly KeyCombo[]): KeyCombo[] {
@@ -84,4 +84,4 @@ export function reassignChanges(entry: KeyEntry, keys: readonly KeyCombo[] | nul
 
 /** 付け替えたあとの知らせ（「「サイドバーの開閉」から ⌘B を外しました」。1〜9 の項目は「⌃1〜⌃9」） */
 export const reassignNotices = (clashes: readonly KeyClash[], mac = IS_MAC): string[] =>
-  clashes.map(({ entry, keys }) => `「${entry.title}」から ${keyChipsOf(entry, keys, mac).map((chip) => chip.label).join("・")} を外しました`);
+  clashes.map(({ entry, keys }) => `「${entry.title}」から ${keyChipsText(entry, keys, mac)} を外しました`);

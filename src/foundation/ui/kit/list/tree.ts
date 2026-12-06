@@ -50,16 +50,7 @@ export interface TreeMove<K> {
 /**
  * 木のキーの動作と、そのキーの宣言（kit/keys.ts）。開く（Space）・名前を変える（Enter）は、一覧の物と同じ項目を読む（Finder と同じ決まり）
  */
-const TREE_KEYS = {
-  next: treeKeys.next,
-  previous: treeKeys.previous,
-  first: treeKeys.first,
-  last: treeKeys.last,
-  expand: treeKeys.expand,
-  collapse: treeKeys.collapse,
-  open: itemKeys.open,
-  rename: itemKeys.rename,
-};
+const TREE_KEYS = { ...treeKeys, open: itemKeys.open, rename: itemKeys.rename };
 export type TreeKeyAction = keyof typeof TREE_KEYS;
 const TREE_KEY_ACTIONS = Object.keys(TREE_KEYS) as TreeKeyAction[];
 

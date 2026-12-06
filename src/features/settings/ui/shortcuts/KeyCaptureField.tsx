@@ -6,7 +6,7 @@
 import { ChevronDown, X } from "lucide-react";
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { isCommand, keyCaptureProps, keyChipsOf, keyLabel, modifiersLabel, type Command, type KeyClash, type KeyCombo, type KeyVerdict, type LocalKey } from "@/foundation/ui/commands";
+import { hasDigits, isCommand, keyCaptureProps, keyChipsOf, keyLabel, modifiersLabel, type Command, type KeyClash, type KeyCombo, type KeyVerdict, type LocalKey } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -20,12 +20,8 @@ const NOTES = {
   unknown: "このキーは使えません。ほかのキーを押してください",
 } as const;
 
-/** 同じ場所のほかの操作が使っていて、付け替えるかを待っているキー */
-interface Pending {
-  keys: readonly KeyCombo[];
-  clashes: readonly KeyClash[];
-  notes: readonly string[];
-}
+/** 欄の下に出すもの: 断った・覚えなかった理由か、同じ場所のほかの操作が使っていて付け替えるかを待っているキー */
+type Message = { kind: "note"; text: string } | { kind: "pending"; keys: readonly KeyCombo[]; clashes: readonly KeyClash[]; notes: readonly string[] };
 
 export function KeyCaptureField({
   entry,
@@ -55,13 +51,13 @@ export function KeyCaptureField({
 }) {
   // 押している修飾キー（「⇧⌘」。続くキーを待つ間だけ欄に出す）
   const [held, setHeld] = useState("");
-  const [note, setNote] = useState<string | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+  const pending = message?.kind === "pending" ? message : null;
   const messageId = useId();
   const menu = useContextMenu();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const digits = "digits" in entry && entry.digits === true;
+  const digits = hasDigits(entry);
   // どこでも効く操作には Enter・Esc・Tab・⇧Tab を付けられない（欄や一覧で使うキー）ので、選ぶメニューを出さない。1〜9 の項目は数字と一緒に押す
   const special = !digits && !isCommand(entry);
 
@@ -73,8 +69,7 @@ export function KeyCaptureField({
       onSet(keys, [], verdict.notes);
       return;
     }
-    setNote(verdict.kind === "refuse" ? verdict.reason : null);
-    setPending(verdict.kind === "clash" ? { keys, clashes: verdict.clashes, notes: verdict.notes } : null);
+    setMessage(verdict.kind === "refuse" ? { kind: "note", text: verdict.reason } : { kind: "pending", keys, clashes: verdict.clashes, notes: verdict.notes });
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -87,8 +82,7 @@ export function KeyCaptureField({
     else if (step.kind === "hold") setHeld(step.held);
     else {
       setHeld("");
-      setPending(null);
-      setNote(NOTES[step.kind]);
+      setMessage({ kind: "note", text: NOTES[step.kind] });
     }
   };
 
@@ -115,7 +109,7 @@ export function KeyCaptureField({
     });
   };
 
-  const lines = pending ? pending.clashes.map((clash) => clash.message) : note ? [note] : [];
+  const lines = message === null ? [] : message.kind === "pending" ? message.clashes.map((clash) => clash.message) : [message.text];
   return (
     <span ref={wrapRef} className="shortcut-capture" {...keyCaptureProps} onBlur={onBlur} onKeyDown={onButtonKeyDown}>
       <input

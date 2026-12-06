@@ -197,7 +197,7 @@ export const isPopoutWindow = (): boolean => globalThis.location !== undefined &
 /** タブのない別ウィンドウの中か（種類の tabs がない。⌘W でウィンドウを閉じる） */
 export function isTablessPopout(): boolean {
   const route = globalThis.location === undefined ? undefined : parsePopout(location.hash);
-  return route !== undefined && !popoutKinds.items().find((k) => k.kind === route.kind)?.tabs;
+  return route !== undefined && !popoutKindOf(route.kind)?.tabs;
 }
 
 /** サイドバーの別ウィンドウの中か（下書き・パネルの状態はメインのウィンドウのものを写して読み、変えるのはメインに頼む） */
