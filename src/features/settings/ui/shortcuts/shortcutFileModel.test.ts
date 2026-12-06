@@ -130,3 +130,16 @@ test("importPlanOf: 断るキー・読み込んだあとのキーでぶつかる
   // 移した先と元の両方の行があれば、そのまま読み込める
   assert.deepEqual(applied({}, [row("chat.new", ["mod+k"]), row("palette.open", ["mod+j"])]), { "palette.open": ["mod+j"], "chat.new": ["mod+k"] });
 });
+
+test("2 回押すキー: 内部の書き方のまま書き出し・読み込み、付けられない 2 回押すキーの行は読み込まない", () => {
+  const overrides = { "palette.open": ["mod+k mod+p", "shift shift"] };
+  const text = shortcutsFileText(entries, overrides, "x");
+  assert.deepEqual(JSON.parse(text).shortcuts, [{ id: "palette.open", title: "検索・移動", keys: ["mod+k mod+p", "shift shift"] }]);
+  const read = readShortcutsFile(text);
+  assert.ok(read.ok);
+  assert.deepEqual(applied({}, read.rows), { "palette.open": ["mod+k mod+p", "shift shift"] });
+  // その場所だけで効く操作の 2 回押すキー・1 つ目に修飾キーのない 2 つ続けるキーは読み込めない
+  const plan = importPlanOf([row("composer.send", ["shift shift"]), row("settings.open", ["g g"])], entries, {}, true);
+  assert.deepEqual(plan.changes, []);
+  assert.equal(plan.skipped.length, 2);
+});
