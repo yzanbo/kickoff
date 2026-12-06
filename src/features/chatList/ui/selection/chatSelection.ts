@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Placement } from "@/foundation/ui/lib/floating";
-import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
+import { type Spot, useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 
@@ -12,10 +12,13 @@ import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
 export interface ChatSelection {
   ids: ReadonlySet<number>;
   has: (id: number) => boolean;
-  /** 行のクリック（⌘ / Shift なら選んで true。修飾キーがなければ選ぶのをやめて false） */
-  click: (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: number) => boolean;
-  /** 選んでいるものに足す（キーボードの Shift+↑↓） */
-  add: (id: number) => void;
+  /**
+   * 行のクリック（⌘ / Shift なら選んで true。修飾キーがなければ選ぶのをやめて false）。row は押したサイドバーの行
+   * （同じチャットが要対応と下の一覧の 2 か所に出るとき、Shift の範囲を押した行の位置で決める。ボードのカードは渡さない）
+   */
+  click: (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }, id: number, row?: HTMLElement) => boolean;
+  /** 選んでいるものに足す（キーボードの Shift+↑↓。row はその行。click と同じく起点の位置に使う） */
+  add: (id: number, row?: HTMLElement) => void;
   clear: () => void;
   /** 選んでいるチャットを右クリックしたとき: まとめて操作するメニューを開く */
   openMenu: (at: Placement) => void;
@@ -48,6 +51,8 @@ export function rowChatOrder(root: Element): number[] {
   return [...new Set(rows.map((el) => Number(el.dataset.chatId)))];
 }
 const rowIds = () => visibleRows().map((el) => Number(el.dataset.chatId));
+/** サイドバーの行の、画面の並び（rowIds）の中の位置（行が消えていれば -1。useMultiSelect は同じチャットの最初の位置を使う） */
+const rowSpot = (row: HTMLElement | undefined): Spot | undefined => (row ? () => visibleRows().indexOf(row) : undefined);
 
 /** 行が消えるのを見張る長さ（ミリ秒。操作の結果がサーバーの知らせで届き、描き直されるまで） */
 const ROW_WATCH_MS = 3000;
@@ -82,12 +87,12 @@ export function useChatSelectionState(existing: readonly number[], order: () => 
   return {
     ids: select.ids,
     has: select.has,
-    click: (e, id) => {
+    click: (e, id, row) => {
       // Shift の範囲は画面に並ぶ行から決めるので、開いた直後でまだ描いていない行があれば先にすべて描く
       if (e.shiftKey) ensureAllRows();
-      return select.click(e, id, current);
+      return select.click(e, id, current, rowSpot(row));
     },
-    add: select.add,
+    add: (id, row) => select.add(id, rowSpot(row)),
     clear: () => {
       select.clear();
       menu.close();

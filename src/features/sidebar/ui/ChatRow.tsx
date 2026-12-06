@@ -102,7 +102,7 @@ export function ChatRow({
           open,
           rename: onRename,
           menu: openMenuAt,
-          pick: selection ? (e) => selection.click(e, chat.id) : undefined,
+          pick: selection ? (e) => selection.click(e, chat.id, e.currentTarget as HTMLElement) : undefined,
           selected: selection?.ids,
           // 選んでいる行をつかめば、選んだものすべてを運ぶ（ほかの行なら、その 1 つ）
           drag: { start: (e) => startChatDrag(e, draggedIds(chat.id, selection?.ids)) },

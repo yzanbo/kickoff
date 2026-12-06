@@ -95,8 +95,8 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     next.focus();
     next.scrollIntoView({ block: "nearest" });
     if (selectStep !== null) {
-      if (current >= 0) selection.add(Number(rows[current].dataset.chatId));
-      selection.add(Number(next.dataset.chatId));
+      if (current >= 0) selection.add(Number(rows[current].dataset.chatId), rows[current]);
+      selection.add(Number(next.dataset.chatId), next);
     }
   });
   // 次・前のチャットを開く（既定はキーなし。commands.ts）: サイドバーに並ぶ順で、開いているチャットの隣を開く（端では回り込み、開いていなければ先頭・最後。
