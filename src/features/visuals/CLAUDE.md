@@ -13,6 +13,7 @@ AI が返答に描く図（SVG・HTML）と、図を入れる枠。受け入れ�
 - ノートに保存は `open({ kind: "noteFromVisual" })`（保存は notes の `saveVisualNote.ts`）。
 
 ## 落とし穴
+- AI は図を先にまとめて描き、図の前の説明を考えの中に書きがち（順番を指示しても・断っても直らなかった）。図の前の文は show_visual の必須の `lead` に書かせ、パソコンもスマホも図のすぐ上に返答の文として出す（決まりの文 `VISUAL_PLACEMENT_RULE` はいつもの指示・MCP の説明・visual_guide で共有。`lead` のない前の記録は図だけ）。
 - 書いている間の表示は chat が `DRAWING_TOOLS` で見分ける。
 - テーマを変えたら SVG は変数だけを送り、HTML は読み直す。テーマの値は `@/foundation/ui/styles/tokens.css` の末尾の一覧から読む（変数を足したら一覧も直す）。
 - Mermaid（dagre）は線でつながっていない subgraph を書いた順と逆に並べる（Mermaid の振る舞い。描く側では並べ替えない）。AI には visual_guide の diagram で「順番のある箱は --> か ~~~ でつなぐ」「段を積むなら TD ＋中に direction LR」と書いている。

@@ -21,6 +21,8 @@ export type VisualGuideTopic = (typeof VISUAL_GUIDE_TOPICS)[number];
 export const VISUAL_CODE_MAX = 200_000;
 /** 図の題名の長さの上限 */
 export const VISUAL_TITLE_MAX = 100;
+/** 図の前の文（lead）の長さの上限（文字） */
+export const VISUAL_LEAD_MAX = 2_000;
 
 /** HTML の図がライブラリを読んでよい所（ほかへの通信は CSP で止める） */
 export const VISUAL_CDN_ORIGINS = ["https://cdn.jsdelivr.net", "https://unpkg.com", "https://cdnjs.cloudflare.com", "https://esm.sh"] as const;
@@ -54,6 +56,8 @@ export interface ShowVisualInput {
   kind: VisualKind;
   code: string;
   title?: string;
+  /** 図のすぐ上に返答の文として出す、図の前の文（Markdown） */
+  lead: string;
 }
 
 /** update_visual の引数（visual_id は show_visual が返した ID。title を省くと前の題名のまま） */
@@ -81,6 +85,11 @@ export interface ChatVisual {
   kind: VisualKind;
   code: string;
   title: string | null;
+  /**
+   * 図のすぐ上に返答の文として出す、図の前の文（Markdown。null = なし（lead を足す前の記録））。
+   * AI は図を先にまとめて描き、図の前の説明を返答の文にせず考えの中に書きがちなので、呼び出しに入れさせて図の上に出す
+   */
+  lead: string | null;
   /** 描いたツールの呼び出しの ID（流れの中で図を出す位置） */
   shownBy: string;
   /** 描き直したツールの呼び出しの ID（古い順。描き直していなければ空） */
@@ -111,7 +120,7 @@ export function collectVisuals(events: readonly ChatEvent[]): Map<string, ChatVi
     if (!id || code === null) continue;
     if (use.name === AI_SHOW_VISUAL_TOOL) {
       if (!isKind(use.input.kind)) continue;
-      visuals.set(id, { id, kind: use.input.kind, code, title: textOf(use.input.title), shownBy: e.data.tool_use_id, updatedBy: [] });
+      visuals.set(id, { id, kind: use.input.kind, code, title: textOf(use.input.title), lead: textOf(use.input.lead)?.trim() || null, shownBy: e.data.tool_use_id, updatedBy: [] });
     } else {
       const shown = visuals.get(id);
       if (!shown) continue;

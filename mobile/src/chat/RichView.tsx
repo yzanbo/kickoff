@@ -9,7 +9,7 @@ import { VISUAL_KIND_LABELS, type ChatVisual } from "@shared/visuals/aiVisual";
 import { VISUAL_MESSAGES } from "@shared/visuals/visualDocument";
 import { webLinkOf } from "@shared/foundation/linkTarget";
 import { LINK_CONFIRM_TITLE, linkConfirmMessage, linkWarnings } from "@shared/foundation/linkWarnings";
-import { LINK_MESSAGE, mathPage, mermaidPage, visualPage } from "../lib/richPages";
+import { LINK_MESSAGE, hasMath, mathPage, mermaidPage, visualPage } from "../lib/richPages";
 import { colors, ui } from "../ui/theme";
 
 // WebView の型は、既定の型の引数だと props が never になる（react-native-webview 14 の型の都合）ので、空の追加の props で使う
@@ -75,8 +75,25 @@ export function MathText({ text }: { text: string }) {
   return <AutoHeightPage html={mathPage(text)} minHeight={22} />;
 }
 
-/** AI が描いた図（題名・種類と中身。Mermaid も WebView で描く） */
+/** AI が描いた図（図の前の文（lead）を返答の文と同じ見た目で上に出し、その下に題名・種類と中身。Mermaid も WebView で描く） */
 export function VisualView({ visual, onPrompt }: { visual: ChatVisual; onPrompt?: (text: string) => void }) {
+  const lead = visual.lead;
+  if (!lead) return <VisualCard visual={visual} onPrompt={onPrompt} />;
+  return (
+    <View style={{ gap: 8 }}>
+      {hasMath(lead) ? (
+        <MathText text={lead} />
+      ) : (
+        <Text style={ui.text} selectable>
+          {lead}
+        </Text>
+      )}
+      <VisualCard visual={visual} onPrompt={onPrompt} />
+    </View>
+  );
+}
+
+function VisualCard({ visual, onPrompt }: { visual: ChatVisual; onPrompt?: (text: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const maxHeight = Math.round(useWindowDimensions().height * MAX_HEIGHT_RATIO);
   const html = visual.kind === "mermaid" ? mermaidPage(visual.code) : visualPage(visual.kind, visual.code, maxHeight);

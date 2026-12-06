@@ -8,6 +8,7 @@ import { HighlightedCode } from "@/foundation/ui/kit/HighlightedCode";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { ImageViewer } from "@/foundation/ui/kit/imageViewer/ImageViewer";
 import { LazyDetails } from "@/foundation/ui/kit/LazyDetails";
+import { Markdown } from "@/foundation/ui/markdown/Markdown";
 import { MermaidDiagram } from "@/foundation/ui/markdown/mermaid/MermaidDiagram";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { useOptionalChatScreen, useOptionalTimelineNav, turnsApi } from "@/features/chat/ui";
@@ -37,7 +38,7 @@ const sourceOf = (input: unknown) => {
 };
 
 /**
- * 流れの中の図の項目（AI の show_visual / update_visual）。描いた呼び出しの位置に、いちばん新しい中身の図を出す。
+ * 流れの中の図の項目（AI の show_visual / update_visual）。描いた呼び出しの位置に、図の前の文（lead）といちばん新しい中身の図を出す。
  * 描き直しの呼び出しの位置には 1 行だけ（押すと元の図へ移る）。中身を書き終えるまでは「図を描いています…」、失敗は理由
  */
 function VisualItem({ call }: { call: ToolCall }) {
@@ -50,10 +51,24 @@ function VisualItem({ call }: { call: ToolCall }) {
   const visual = id !== undefined ? visuals.byId.get(id) : undefined;
   if (!visual) return null;
   if (update) return <UpdatedRow visual={visual} />;
-  return <VisualCard visual={visual} eventId={use.id} />;
+  return (
+    <>
+      {visual.lead && <VisualLead text={visual.lead} />}
+      <VisualCard visual={visual} eventId={use.id} />
+    </>
+  );
 }
 
 export const MemoVisualItem = memo(VisualItem, (a, b) => a.call.use === b.call.use && a.call.result === b.call.result);
+
+/** 図の前の文（返答の文と同じ見た目で、図のすぐ上に出す） */
+function VisualLead({ text }: { text: string }) {
+  return (
+    <div className="visual-lead">
+      <Markdown>{text}</Markdown>
+    </div>
+  );
+}
 
 /** 描き直している途中の 1 行（図は元の位置で描き直す） */
 function VisualNote({ text, busy = false }: { text: string; busy?: boolean }) {

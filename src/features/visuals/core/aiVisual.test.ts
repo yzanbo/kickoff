@@ -22,20 +22,23 @@ function record(ctx: ReturnType<typeof setup>, chatId: number, id: string, name:
 
 test("show_visual: 図の ID を返し、空・長すぎる中身・知らない種類は断る", () => {
   const ctx = setup();
-  const shown = ctx.tools.show({ kind: "svg", code: "<svg viewBox='0 0 10 10'></svg>", title: "構成" });
+  const shown = ctx.tools.show({ lead: "図です。", kind: "svg", code: "<svg viewBox='0 0 10 10'></svg>", title: "構成" });
   assert.match(shown, /「構成」を返答のこの位置に描きました/);
   // 本文に図の目印を書かせない
   assert.match(shown, /本文に visual_id や図の目印（<!-- … --> の HTML のコメント・\[図: …\] など）を書かないでください/);
   assert.match(visualIdOf(shown) ?? "", /^v-[a-z0-9]{8}$/);
-  assert.notEqual(visualIdOf(ctx.tools.show({ kind: "mermaid", code: "flowchart LR\nA-->B" })), visualIdOf(shown));
-  assert.throws(() => ctx.tools.show({ kind: "svg", code: "  " }), /code が空です/);
-  assert.throws(() => ctx.tools.show({ kind: "svg", code: "x".repeat(200_001) }), /長すぎます/);
-  assert.throws(() => ctx.tools.show({ kind: "png" as never, code: "x" }), /kind は svg \/ html \/ mermaid/);
+  assert.notEqual(visualIdOf(ctx.tools.show({ lead: "図です。", kind: "mermaid", code: "flowchart LR\nA-->B" })), visualIdOf(shown));
+  assert.throws(() => ctx.tools.show({ lead: "図です。", kind: "svg", code: "  " }), /code が空です/);
+  assert.throws(() => ctx.tools.show({ lead: "図です。", kind: "svg", code: "x".repeat(200_001) }), /長すぎます/);
+  assert.throws(() => ctx.tools.show({ lead: "図です。", kind: "png" as never, code: "x" }), /kind は svg \/ html \/ mermaid/);
+  // 図の前の文がない・長すぎる
+  assert.throws(() => ctx.tools.show({ lead: " ", kind: "svg", code: "<svg></svg>" }), /lead が空です/);
+  assert.throws(() => ctx.tools.show({ lead: "x".repeat(2_001), kind: "svg", code: "<svg></svg>" }), /lead は 2000 文字までです/);
 });
 
 test("update_visual: このチャットで描いた図だけを描き直す（ほかのチャットの図・知らない ID は断る）", () => {
   const ctx = setup();
-  const result = ctx.tools.show({ kind: "html", code: "<p>1</p>", title: "表" });
+  const result = ctx.tools.show({ lead: "図です。", kind: "html", code: "<p>1</p>", title: "表" });
   const id = visualIdOf(result)!;
   // 描いた結果が記録に残ってから描き直せる
   assert.throws(() => ctx.tools.update({ visual_id: id, code: "<p>2</p>" }), /このチャットにありません/);
@@ -48,14 +51,14 @@ test("update_visual: このチャットで描いた図だけを描き直す（�
 
 test("collectVisuals: 記録から図を組み立て、描き直しは元の図に重ねる（失敗したものは数えない）", () => {
   const ctx = setup();
-  const first = ctx.tools.show({ kind: "svg", code: "<svg>1</svg>", title: "A" });
-  record(ctx, ctx.chat.id, "t1", "show_visual", { kind: "svg", code: "<svg>1</svg>", title: "A" }, first);
+  const first = ctx.tools.show({ lead: "図です。", kind: "svg", code: "<svg>1</svg>", title: "A" });
+  record(ctx, ctx.chat.id, "t1", "show_visual", { lead: "図です。", kind: "svg", code: "<svg>1</svg>", title: "A" }, first);
   const id = visualIdOf(first)!;
   record(ctx, ctx.chat.id, "t2", "update_visual", { visual_id: id, code: "<svg>2</svg>" }, ctx.tools.update({ visual_id: id, code: "<svg>2</svg>" }));
   ctx.store.events.add(ctx.chat.id, { type: "tool_use", id: "t3", name: "mcp__kickoff_chat__update_visual", input: { visual_id: id, code: "<svg>3</svg>" } });
   ctx.store.events.add(ctx.chat.id, { type: "tool_result", tool_use_id: "t3", content: "失敗", is_error: true });
   const visuals = collectVisuals(ctx.store.events.list(ctx.chat.id));
-  assert.deepEqual(visuals.get(id), { id, kind: "svg", code: "<svg>2</svg>", title: "A", shownBy: "t1", updatedBy: ["t2"] });
+  assert.deepEqual(visuals.get(id), { id, kind: "svg", code: "<svg>2</svg>", title: "A", lead: "図です。", shownBy: "t1", updatedBy: ["t2"] });
 });
 
 test("visual_guide: 共通の決まりと、頼んだ種類の書き方を返す（省けば全部）", () => {

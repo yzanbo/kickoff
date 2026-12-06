@@ -3,6 +3,13 @@
  * カードの中の Mermaid の図は、ui/markdown の枠を外す（.visual-card .mermaid-diagram の詳細度で）
  */
 @layer feature {
+  /* 図の前の文（lead）。返答の文（会話の .assistant）と同じ行の高さ・折り返しにする */
+  .visual-lead {
+    padding: 8px 0 0;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+
   .visual-card {
     margin: 1em 0;
     overflow: hidden;

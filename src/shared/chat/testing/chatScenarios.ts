@@ -160,7 +160,7 @@ export function scenarioChat({ turns, seed, chatId = 1, running = false }: Scena
       else if (r < 0.56) {
         const vid = `v-${String(t).padStart(4, "0")}${String(i).padStart(4, "0")}`;
         const failed = chance(0.15);
-        tool(AI_SHOW_VISUAL_TOOL, { kind: "svg", code: `<svg>${t}</svg>`, title: `図 ${t}` }, { content: failed ? "断りました" : `描きました\n${visualIdLine(vid)}`, isError: failed });
+        tool(AI_SHOW_VISUAL_TOOL, { lead: `図 ${t} の説明`, kind: "svg", code: `<svg>${t}</svg>`, title: `図 ${t}` }, { content: failed ? "断りました" : `描きました\n${visualIdLine(vid)}`, isError: failed });
         if (!failed) visuals.push(vid);
       } else if (r < 0.58 && visuals.length) {
         const vid = pickOf(visuals);

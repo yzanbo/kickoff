@@ -2,7 +2,7 @@
 // 図の中身はツールの呼び出しの入力として記録に残り、画面とスマホが記録から描く（`@shared/chat/aiVisual` の collectVisuals）ので、
 // ここは確かめて図の ID を返すだけ。何も変えないので聞かずに使わせる
 import { randomBytes } from "node:crypto";
-import { VISUAL_CODE_MAX, VISUAL_KINDS, VISUAL_TITLE_MAX, isVisualId, visualIdLine, type ShowVisualInput, type UpdateVisualInput, type VisualGuideTopic } from "@shared/visuals/aiVisual";
+import { VISUAL_CODE_MAX, VISUAL_KINDS, VISUAL_LEAD_MAX, VISUAL_TITLE_MAX, isVisualId, visualIdLine, type ShowVisualInput, type UpdateVisualInput, type VisualGuideTopic } from "@shared/visuals/aiVisual";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 import { visualGuide } from "./visualGuide";
 
@@ -29,8 +29,11 @@ function checkCode(code: string, title: string | undefined) {
 export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events">, chatId: number): AiVisualTools {
   return {
     guide: (topics) => visualGuide(topics),
-    show({ kind, code, title }) {
+    show({ kind, code, title, lead }) {
       if (!(VISUAL_KINDS as readonly string[]).includes(kind)) throw new Error(`kind は ${VISUAL_KINDS.join(" / ")} のどれかです`);
+      // 図の前の文は図の上に返答の文として出す（なければ図が説明なしで並ぶ）
+      if (!lead?.trim()) throw new Error("lead が空です。図の前の文（何の図か・前提）を lead に書いてください");
+      if (lead.length > VISUAL_LEAD_MAX) throw new Error(`lead は ${VISUAL_LEAD_MAX} 文字までです。長い説明は図のあとの本文に書いてください`);
       checkCode(code, title);
       const id = newVisualId();
       const name = title?.trim() ? `「${title.trim()}」` : "図";
