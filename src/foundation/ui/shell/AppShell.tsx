@@ -16,6 +16,7 @@ import { receiveForwarded } from "@/foundation/ui/navigation/popoutNavigation";
 import { onWindowMessage, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { appHosts, onAppDialogRequested, type AppHost } from "./points";
 import { startAppMenu } from "./appMenu";
+import { startKeyWaitHint } from "./keyWaitHint";
 
 type ShellWindow = "main" | "popout";
 
@@ -82,6 +83,8 @@ export function AppShell({ window, projectId, children }: { window: ShellWindow;
   useEffect(() => (window === "main" ? receiveShellRequests() : undefined), [window]);
   // アプリのメニューの画面の操作（タブを閉じるなど）の名前といまのキーをメインに渡し、選ばれたらこのウィンドウで走らせる
   useEffect(startAppMenu, []);
+  // 2 つ続けるキーの 2 つ目を待っている間は、画面の下に出す
+  useEffect(startKeyWaitHint, []);
   const hosts = hostsOf(window);
   let body = <LinkOpenerProvider projectId={projectId}>{children}</LinkOpenerProvider>;
   for (const { id, Provider } of [...hosts].reverse()) if (Provider) body = <Provider key={id}>{body}</Provider>;

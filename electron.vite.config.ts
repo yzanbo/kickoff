@@ -20,11 +20,14 @@ const alias = { "@shared": resolve("src/shared"), "@": resolve("src") };
 // 画面だけのエイリアス: docx-preview は package の exports に UMD のビルドを出していないので、ノートの Word の閉じた枠へ文字で渡す
 // UMD（docx-preview/dist/docx-preview.min.js?raw）を読めるよう、dist への道を足す（src/features/notes/ui/document/viewers/useOfficeFrame.ts）。
 // exceljs の画面向けの束（package の browser の dist/exceljs.min.js）は古いブラウザ向けの補い（core-js）を中に持ち、window の組み込みを差し替えうるので、
-// 補いのない束（dist/exceljs.bare.min.js。Electron の画面は async などをそのまま動かせる）を読む（ノートの Excel の表。viewers/xlsxIo.ts）
+// 補いのない束（dist/exceljs.bare.min.js。Electron の画面は async などをそのまま動かせる）を読む（ノートの Excel の表。viewers/xlsxIo.ts）。
+// monaco-editor は中のモジュール（esm/vs/…）を exports に出していないので、ファイルのエディタの既定のキーの一覧（files の monacoKeyList.ts）が読めるよう、
+// ファイルへの道に直す（開発版の事前の束ねからも外す（下の optimizeDeps）。束ねると Monaco の登録簿が 2 つできて空の一覧を読む。型は monacoInternals.d.ts）
 const resolveFrom = createRequire(import.meta.url).resolve;
 const rendererAlias = [
   ...Object.entries(alias).map(([find, replacement]) => ({ find, replacement })),
   { find: /^docx-preview\/dist\//, replacement: `${dirname(resolveFrom("docx-preview"))}/` },
+  { find: /^monaco-editor\/esm\//, replacement: `${resolve("node_modules/monaco-editor/esm")}/` },
   { find: /^exceljs$/, replacement: `${dirname(resolveFrom("exceljs"))}/dist/exceljs.bare.min.js` },
 ];
 
@@ -92,8 +95,9 @@ export default defineConfig({
     // Worker（コードの色付け・Monaco）を ES モジュールで作る（色付けの言語の定義を使うときだけ読む別のファイルに分けるため。iife では 1 つに入り約 3MB になる）
     worker: { format: "es" },
     // 開発版の依存の事前の束ねは、上のエイリアスで node_modules を指す docx-preview の ?raw を見落とし、文字でなくモジュールとして返す
-    // （枠へ渡せず DataCloneError になる）。文字として読むだけの部品なので束ねない
-    optimizeDeps: { exclude: ["docx-preview"] },
+    // （枠へ渡せず DataCloneError になる）。文字として読むだけの部品なので束ねない。
+    // monaco-editor の中のモジュール（上のエイリアス）を束ねると、ファイルの道で読む Monaco（monacoEditor.ts）と別の登録簿になるので束ねない
+    optimizeDeps: { exclude: ["docx-preview", "monaco-editor"] },
     server: {
       proxy: {
         // ws: 内蔵ターミナルの WebSocket（/api/terminals/:key/ws）も転送する

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { localKey } from "@/foundation/ui/commands";
-import { monacoKeybinding, monacoKeybindings, type MonacoKeyTable } from "./monacoKeys";
+import { comboOfMonacoChords, monacoKeybinding, monacoKeybindings, type MonacoKeyTable } from "./monacoKeys";
 
 /** Monaco の KeyMod・KeyCode の中身だけ（数は Monaco と同じ。テストで使う名前だけを入れる） */
 const table: MonacoKeyTable = {
@@ -14,6 +14,8 @@ test("monacoKeybinding: 修飾キーは mod → CtrlCmd・ctrl → WinCtrl・shi
   // 1 文字の英字は大文字・小文字を区別しない（keyCombo の判定と同じ）
   assert.equal(monacoKeybinding("mod+S", table), 2048 | 49);
   assert.equal(monacoKeybinding("alt+code:KeyZ", table), 512 | 56);
+  // 2 回押すキーは Monaco に渡さない（Kickoff が先に受ける）
+  assert.equal(monacoKeybinding("mod+k mod+s", table), null);
   assert.equal(monacoKeybinding("alt+mod+code:KeyF", table), 512 | 2048 | 36);
   assert.equal(monacoKeybinding("ctrl+shift+Enter", table), 256 | 1024 | 3);
   assert.equal(monacoKeybinding("Escape", table), 9);
@@ -41,4 +43,28 @@ test("monacoKeybindings: 項目のいまのキーを書いた順に Monaco の�
   const entry = localKey({ id: "test.monacoKeys", title: "テスト", keys: ["mod+s", "mod++", "alt+code:KeyZ"], where: "欄" });
   assert.deepEqual(monacoKeybindings(entry, table), [2048 | 49, 512 | 56]);
   assert.deepEqual(monacoKeybindings(localKey({ id: "test.monacoKeysNone", title: "テスト", keys: [], where: "欄" }), table), []);
+});
+
+/** Monaco のキーの 1 回分（テストで書きやすく。修飾キーは並べた名前で） */
+const chord = (name: string, ...mods: ("ctrl" | "shift" | "alt" | "meta")[]) => ({
+  name,
+  ctrlKey: mods.includes("ctrl"),
+  shiftKey: mods.includes("shift"),
+  altKey: mods.includes("alt"),
+  metaKey: mods.includes("meta"),
+});
+
+test("comboOfMonacoChords: Monaco の既定のキーを、キーの書き方に直す（⌘ は mod・Control は ctrl。2 回続けるキーは 2 つ続けるキーに）", () => {
+  assert.equal(comboOfMonacoChords([chord("K", "meta")]), "mod+k");
+  assert.equal(comboOfMonacoChords([chord("UpArrow", "alt", "shift")]), "alt+shift+ArrowUp");
+  assert.equal(comboOfMonacoChords([chord("Space", "ctrl")]), "ctrl+ ");
+  assert.equal(comboOfMonacoChords([chord("Escape")]), "Escape");
+  assert.equal(comboOfMonacoChords([chord("F12", "shift")]), "shift+F12");
+  assert.equal(comboOfMonacoChords([chord("/", "meta")]), "mod+/");
+  assert.equal(comboOfMonacoChords([chord("K", "meta"), chord("C", "meta")]), "mod+k mod+c");
+  assert.equal(comboOfMonacoChords([chord("K", "meta"), chord("F12")]), "mod+k F12");
+  // 書き方に直せないキー（テンキー・メディアのキー）を含めば null
+  assert.equal(comboOfMonacoChords([chord("NumPad_Add", "meta")]), null);
+  assert.equal(comboOfMonacoChords([chord("K", "meta"), chord("NumPad_Add")]), null);
+  assert.equal(comboOfMonacoChords([]), null);
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { parseKeyText, shortcutRowHits, shortcutRowMatcher } from "./shortcutQuery";
+import { parseKeySteps, parseKeyText, shortcutRowHits, shortcutRowMatcher } from "./shortcutQuery";
 import { makeShortcutRow } from "./testing";
 
 test("parseKeyText: 記号・英語の名前・+ でのつなぎを、修飾キーの組とキーに読む", () => {
@@ -89,4 +89,30 @@ test("shortcutRowMatcher: 行の名前・効く場所・まとまりの名前と
   assert.deepEqual(["番目", "どこでも", "サイドバー", "⌃2", "ctrl 3"].map(matchesRow), [true, true, true, true, true]);
   // チップの表示（⌃1〜⌃9）では比べない
   assert.deepEqual(["⌘2", "⌃1〜⌃9", "設定"].map(matchesRow), [false, false, false]);
+});
+
+test("parseKeySteps: 2 回押すキーを 1 回目と 2 回目に読む。1 回目に ⌘・⌥・⌃ のない 2 つは名前の文", () => {
+  const read = (text: string) => parseKeySteps(text)?.map((step) => `${[...step.mods].sort().join("+")}:${step.key}`) ?? null;
+  assert.deepEqual(read("⌘K ⌘S"), ["mod:k", "mod:s"]);
+  assert.deepEqual(read("cmd+k s"), ["mod:k", ":s"]);
+  assert.deepEqual(read("⇧⇧"), ["shift:", "shift:"]);
+  assert.deepEqual(read("Shift Shift"), ["shift:", "shift:"]);
+  assert.deepEqual(read("cmd shift u"), ["mod+shift:u"]);
+  assert.equal(read("docker run"), null);
+  assert.equal(read("⇧K S"), null);
+  assert.equal(read("⌘K ⌘S ⌘D"), null);
+  assert.equal(parseKeyText("⌘K ⌘S"), null);
+});
+
+test("shortcutRowHits: 1 つのキーで探すと、それを含む 2 回押すキーも出し、合った回にだけ印を付ける。2 回押すキーで探すとちょうど同じものだけ", () => {
+  const keyMarks = (query: string, label: string) => shortcutRowHits(query, "key")(rowOf("-", [label]))?.keys ?? null;
+  assert.deepEqual(keyMarks("⌘K", "⌘K ⌘S"), [[[0, 2]]]);
+  assert.deepEqual(keyMarks("⌘K", "⌘J ⌘K"), [[[3, 5]]]);
+  assert.deepEqual(keyMarks("S", "⌘K S"), [[[3, 4]]]);
+  assert.deepEqual(keyMarks("⇧", "⇧⇧"), [[[0, 2]]]);
+  assert.deepEqual(keyMarks("⌘K ⌘S", "⌘K ⌘S"), [[[0, 5]]]);
+  assert.equal(keyMarks("⌘K ⌘S", "⌘K ⌘D"), null);
+  assert.equal(keyMarks("⌘K ⌘S", "⌘K"), null);
+  assert.equal(keyMarks("⇧⇧", "⇧⌘K"), null);
+  assert.deepEqual(keyMarks("shift shift", "⇧⇧"), [[[0, 2]]]);
 });

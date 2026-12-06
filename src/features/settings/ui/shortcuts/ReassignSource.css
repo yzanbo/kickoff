@@ -1,0 +1,18 @@
+/* ==== 付け替えるかを待つ間の付け替え元の説明（ReassignSource。キーを覚える欄の理由の欄 .shortcut-capture-note の中に、行の右へ寄せて並ぶ） ==== */
+@layer feature {
+  .shortcut-reassign {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  /* 付け替え元は、ぶつかる理由より一段薄く（「その行を見る」は文の後ろに続ける） */
+
+  .shortcut-reassign-source {
+    color: var(--muted);
+  }
+
+  .shortcut-reassign-source .link-button {
+    margin-left: 6px;
+  }
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import { commands, type CommandContext, type KeyEntry } from "@/foundation/ui/commands";
-import { runCommandKey } from "@/foundation/ui/commands/commands";
+import { runCommandKey } from "@/foundation/ui/commands/runCommands";
 import { keyInput } from "@/foundation/ui/testing/keyInput";
 import { appCommands, historySteps } from "./commands";
 

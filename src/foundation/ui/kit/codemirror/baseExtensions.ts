@@ -34,6 +34,9 @@ const selectionTheme = EditorView.theme({
   },
 });
 
+/** アプリの CodeMirror のエディタの既定のキー（CodeMirror が並びの順に見る。キーの一覧に載せる codeMirrorKeyList.ts も同じ並びを読む） */
+export const editorKeymap: readonly KeyBinding[] = [indentWithTab, ...searchKeymap, ...defaultKeymap, ...historyKeymap];
+
 /** エディタの要素を、キーの振り分けに登録する（中に置いた部品（表のセルの CodeMirror）も同じ場所） */
 const keyPlaces = (places: readonly string[]) => ViewPlugin.define((view) => ({ destroy: registerKeyPlaces(view.dom, places) }));
 
@@ -63,7 +66,7 @@ export function baseExtensions({ findPlaceholder, onSave, places }: { findPlaceh
     // 詳細度の高い既定の規則に CSS では勝てないので、テーマで上書きする（アクセントの薄い色。文字が読めるように）
     drawSelection(),
     selectionTheme,
-    keymap.of([...save, indentWithTab, ...searchKeymap, ...defaultKeymap, ...historyKeymap]),
+    keymap.of([...save, ...editorKeymap]),
     // ⌘F でエディタの中を探す（上に検索の欄。見えていない行も探せる）。欄はページ・チャットの検索と同じ見た目と探し方
     search({ top: true, createPanel: (view) => createCodeFindPanel(view, findPlaceholder), ...codeSearchConfig(readFindOptions()) }),
     EditorState.phrases.of(SEARCH_PHRASES),

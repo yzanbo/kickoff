@@ -10,6 +10,7 @@
     "src/**/testing/**/*.ts",
     "src/**/testing.ts",
     "src/app/renderer/global.d.ts",
+    "src/features/files/ui/monacoInternals.d.ts",
     "vitest.setup.ts",
     "src/shared/*/events.ts", "src/shared/*/ipc.ts",
     "src/features/*/ui/openTargets.ts",

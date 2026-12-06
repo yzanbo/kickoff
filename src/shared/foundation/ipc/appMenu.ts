@@ -38,3 +38,13 @@ export interface AppMenuPassKey {
  * Kickoff のブラウザのページにピントがあるときだけ画面に知らせて、そのページの開発者ツールにする
  */
 export const DEVTOOLS_MENU_ID = "app.devTools";
+
+/** 2 つ続けるキーの 2 つ目を待っている間に、入れ子の文書の中で押したキー（メインが文書より先に受ける。画面は、その画面で押したキーとして扱う） */
+export interface AppMenuSequenceKey {
+  key: string;
+  code: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}

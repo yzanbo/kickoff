@@ -2,6 +2,7 @@
 // 読み上げの aria-keyshortcuts
 import { FUNCTION_KEY, IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
 import { charOfCode, codeOfChar, MAC_ORDER, NAMED_KEYS, ordered, parseCombo, sameCombo, type KeyCombo, type Modifier } from "./keyCombo";
+import { isSequence, splitSteps } from "./keySteps";
 
 /** Electron のメニューのキーの修飾キーの名前（Mac） */
 const ACCELERATOR_MODS: Record<Modifier, string> = { ctrl: "Control", alt: "Alt", shift: "Shift", mod: "Command" };
@@ -42,9 +43,11 @@ function acceleratorKeyOf(key: string, byCode: boolean): string | null {
 
 /**
  * キーの書き方を、アプリのメニューの項目のキー（Electron の書き方 "Shift+Command+R"）に（Mac の決まり）。メニューで受けると文字の入力を奪うかもしれないキー
- * （⌘・⌃ のない文字・Enter・矢印など。F1〜F24 は受ける）と、書けないキーは null（メニューの項目にキーを付けない。画面が自分で受ける）
+ * （⌘・⌃ のない文字・Enter・矢印など。F1〜F24 は受ける）と、書けないキーは null（メニューの項目にキーを付けない。画面が自分で受ける）。
+ * 2 回押すキーもメニューは表せないので null（項目は残してキーの欄を空ける）
  */
 export function menuAcceleratorOf(combo: KeyCombo): string | null {
+  if (isSequence(combo)) return null;
   const { mods, key, byCode } = parseCombo(combo);
   const name = acceleratorKeyOf(key, byCode);
   if (name === null || !(mods.includes("mod") || mods.includes("ctrl") || FUNCTION_KEY.test(name))) return null;
@@ -100,9 +103,11 @@ const POINTER_KEYS = new Set(["click", "wheel", "drag"]);
 
 /**
  * キーの書き方を、読み上げの aria-keyshortcuts の書き方（"Shift+Meta+K"。修飾キーを先に ⌃⌥⇧⌘ の順）に。押すキーで書くので、⇧ で出る記号は
- * ⇧ と元のキー（US 配列。"mod+?" は "Shift+Meta+/"）、Space と + は名前（"Space"・"Plus"）。クリックなど押すキーでない操作・書けないキーは null
+ * ⇧ と元のキー（US 配列。"mod+?" は "Shift+Meta+/"）、Space と + は名前（"Space"・"Plus"）。クリックなど押すキーでない操作・書けないキーは null。
+ * 2 回押すキーは、aria-keyshortcuts が空白を「ほかのキー」の区切りに使うので書けない（null）
  */
 export function ariaKeyOf(combo: KeyCombo, mac = IS_MAC): string | null {
+  if (isSequence(combo)) return null;
   const { mods, key, byCode } = parseCombo(combo);
   if (POINTER_KEYS.has(key)) return null;
   const char = byCode ? charOfCode(key) : key;
@@ -117,10 +122,14 @@ export function ariaKeyOf(combo: KeyCombo, mac = IS_MAC): string | null {
 
 /**
  * 2 つの書き方が同じ押し方か。押したキーの書き方（comboOf）と宣言の書き方が違っても同じキー（"ctrl+3" と "ctrl+code:Digit3"・
- * "alt+mod+t" と "alt+mod+code:KeyT"・"mod+#" と "shift+mod+code:Digit3"）。押すキー（US 配列）で比べ、押すキーで書けない書き方は書き方で比べる
+ * "alt+mod+t" と "alt+mod+code:KeyT"・"mod+#" と "shift+mod+code:Digit3"）。押すキー（US 配列）で比べ、押すキーで書けない書き方は書き方で比べる。
+ * 2 回押すキーは、1 回目と 2 回目をそれぞれ比べる（ふつうのキーとは同じにならない）
  */
 export function samePress(a: KeyCombo, b: KeyCombo, mac = IS_MAC): boolean {
   if (sameCombo(a, b)) return true;
+  const as = splitSteps(a);
+  const bs = splitSteps(b);
+  if (as.length > 1 || bs.length > 1) return as.length === bs.length && as.every((step, i) => samePress(step, bs.at(i) ?? "", mac));
   const press = ariaKeyOf(a, mac);
   return press !== null && press === ariaKeyOf(b, mac);
 }
