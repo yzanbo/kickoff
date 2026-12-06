@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { KeyInput } from "@/foundation/ui/lib/keys";
-import { comboOf, keyLabel, matchKey, modifiersLabel, normalizeCombo, sameCombo } from "./keyCombo";
+import { comboOf, isKeyCombo, keyLabel, matchKey, modifiersLabel, normalizeCombo, sameCombo } from "./keyCombo";
 
 /** キーの知らせ（書いたものだけ押している） */
 const key = (k: string, code: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key: k, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -67,4 +67,9 @@ test("modifiersLabel: 押している修飾キーだけを ⌃⌥⇧⌘ の順�
   assert.equal(modifiersLabel({ metaKey: true, ctrlKey: true, altKey: true, shiftKey: false }, true), "⌃⌥⌘");
   assert.equal(modifiersLabel({ metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }, true), "");
   assert.equal(modifiersLabel({ metaKey: false, ctrlKey: true, altKey: false, shiftKey: true }, false), "Ctrl+Shift");
+});
+
+test("isKeyCombo: 知っている修飾キーを重ねずに書き、キーは名前・F キー・1 文字・キーの位置のものだけ読める", () => {
+  for (const combo of ["mod+k", "shift+mod+Enter", "ctrl+code:Digit1", "alt+mod+code:KeyH", "F2", "mod++", "mod+ ", "Escape", "?"]) assert.equal(isKeyCombo(combo), true, combo);
+  for (const combo of ["", "mod+", "cmd+k", "mod+mod+k", "mod+shift+shift+y", "mod+Enterr", "code:digit1", "mod+ab"]) assert.equal(isKeyCombo(combo), false, combo);
 });

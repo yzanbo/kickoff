@@ -28,6 +28,18 @@
     margin: 0;
   }
 
+  /* 読み込んだ結果と「元に戻す」（帯の下に、次にキーが変わるまで出す） */
+
+  .shortcut-import-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+
   .shortcut-group-title {
     margin: 18px 0 4px;
     font-size: var(--fs-13);

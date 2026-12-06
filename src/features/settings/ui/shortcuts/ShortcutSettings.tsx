@@ -1,11 +1,14 @@
-// 設定の「ショートカット」の節: キーの登録の一覧を 13 のまとまりで並べ、名前・キーで絞り込み、行ごとにキーを変える・足す・外す・既定に戻す（変えたあとの知らせは行の下）
+// 設定の「ショートカット」の節: キーの登録の一覧を 13 のまとまりで並べ、名前・キーで絞り込み、行ごとにキーを変える・足す・外す・既定に戻す（変えたあとの知らせは行の下）。
+// 変えたキーの書き出し・読み込み（ほかの Mac・もう一方の Kickoff へ写す）は useShortcutFile
 import "./ShortcutSettings.css";
 import { useState } from "react";
 import { commands, resetAllKeys, useKeyOverrides } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
+import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
 import { changedCount, shortcutGroups } from "./shortcutsModel";
+import { useShortcutFile } from "./useShortcutFile";
 
 /** 変えたあとの知らせ（行ごとに 1 つ。次に変えるまで、その行の下に出す） */
 interface Notice {
@@ -20,6 +23,7 @@ export function ShortcutSettings() {
   const entries = commands.items();
   const groups = shortcutGroups(entries, overrides, query);
   const changed = changedCount(entries, overrides);
+  const file = useShortcutFile(overrides, () => setNotice(null));
 
   const resetAll = async () => {
     const ok = await confirm({
@@ -41,13 +45,28 @@ export function ShortcutSettings() {
       </p>
       <div className="shortcut-settings-bar">
         <ShortcutSearch value={query} onChange={setQuery} />
+        <button type="button" className="btn" {...tipProps("既定から変えたキーを JSON のファイルに書き出す（ほかの Mac・もう一方の Kickoff で読み込めます）")} onClick={file.exportFile}>
+          書き出す…
+        </button>
+        <button type="button" className="btn" {...tipProps("書き出したファイルのキーで置き換える（変わるキーを確かめてから）")} onClick={file.openPicker}>
+          読み込む…
+        </button>
+        <input ref={file.input} type="file" accept=".json,application/json" hidden onChange={(e) => void file.importFile(e.target.files?.[0])} />
         <button type="button" className="btn" disabled={changed === 0} onClick={() => void resetAll()}>
           すべて既定に戻す
         </button>
       </div>
-      {/* 知らせの読み上げ（行の下の知らせは、出たときに読み上げられるとは限らないので、いつも置くこちらで読む） */}
+      {file.result && (
+        <p className="shortcut-import-result">
+          {file.result}
+          <button type="button" className="link-button" onClick={file.undo}>
+            元に戻す
+          </button>
+        </p>
+      )}
+      {/* 知らせの読み上げ（行の下の知らせ・読み込んだ結果は、出たときに読み上げられるとは限らないので、いつも置くこちらで読む） */}
       <p className="shortcut-announce" role="status">
-        {notice?.lines.join("。")}
+        {notice?.lines.join("。") ?? file.result}
       </p>
       {groups.length === 0 && <p className="empty-note">「{query}」に合うショートカットはありません。名前（「送る」など）か、キー（「⌘K」「cmd+shift+u」など）で探せます。</p>}
       {groups.map((group) => (

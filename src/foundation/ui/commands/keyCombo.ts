@@ -180,6 +180,17 @@ export const NAMED_KEYS = new Set(["Enter", "Escape", "Tab", "Backspace", "Delet
 export const FUNCTION_KEY = /^F([1-9]|1[0-9]|2[0-4])$/;
 
 /**
+ * キーの書き方として読めるか（読み込んだファイルの値を確かめる）: 知っている修飾キーを重ねずに書き、キーは名前で書くキー・F キー・1 文字・キーの位置（code:）。
+ * 読めない書き方を保存しても、どのキーにも合わないまま一覧に出てしまうため
+ */
+export function isKeyCombo(combo: string): boolean {
+  const { mods, key } = splitCombo(combo);
+  if (mods.some((m) => !MODIFIERS.includes(m as Modifier)) || new Set(mods).size !== mods.length) return false;
+  if (key.startsWith("code:")) return /^code:[A-Z][A-Za-z0-9]+$/.test(key);
+  return NAMED_KEYS.has(key) || FUNCTION_KEY.test(key) || [...key].length === 1;
+}
+
+/**
  * 押したキーの書き方（キーを覚える欄）。修飾キーだけ・日本語入力の変換中・書けないキー（英数・かな・送るだけで文字のないキーなど）は null。
  * ⌥ つきは文字が変わるので、英字・数字・記号・Space をキーの位置（code:）で書く。⇧ つきの数字も位置で書く。
  * ⇧ つきの記号は出た文字で書き、⇧ を書かない（判定が記号の ⇧ を問わないため。⌘⇧/ は "mod+?"）。どれも matchKey でその知らせに合う
