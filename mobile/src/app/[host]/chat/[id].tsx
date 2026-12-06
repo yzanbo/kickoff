@@ -11,7 +11,7 @@ import { Composer } from "../../../chat/Composer";
 import { QueueCard } from "../../../chat/QueueCard";
 import { ReadPill } from "../../../chat/ReadPill";
 import { WorkplaceMoveCard } from "../../../chat/WorkplaceMoveCard";
-import { MathText, VisualView } from "../../../chat/RichView";
+import { ReplyText, VisualView } from "../../../chat/RichView";
 import { useChat } from "../../../chat/useChat";
 import { useReadState } from "../../../chat/useReadState";
 import { PROVIDER_LABELS } from "@shared/settings/types";
@@ -177,7 +177,7 @@ function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { ki
       return (
         <View>
           {item.provider && <Text style={[ui.muted, { fontSize: 11 }]}>{PROVIDER_LABELS[item.provider]}</Text>}
-          {item.math ? <MathText text={item.text} /> : <Text style={ui.text} selectable>{item.text}</Text>}
+          <ReplyText text={item.text} math={item.math} />
         </View>
       );
     case "visual":

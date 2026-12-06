@@ -3,9 +3,9 @@
 import { defineAiTool, type AiToolDef, type AiToolGroup } from "@/foundation/core/aiTools/tool";
 import { z } from "zod";
 import { VISUAL_CODE_MAX, VISUAL_GUIDE_TOPICS, VISUAL_KINDS, VISUAL_LEAD_MAX, VISUAL_TITLE_MAX } from "@shared/visuals/aiVisual";
-import { VISUAL_PLACEMENT_RULE } from "./visualGuide";
 import type { PromptSection, TurnContributor, ChatStoreDeps } from "@/features/chat/core/index";
 import { createAiVisualTools, type AiVisualTools } from "./aiVisual";
+import { VISUAL_PLACEMENT_RULE } from "./visualGuide";
 
 /** 図のツールの使い方（MCP の instructions として AI に渡す） */
 const VISUAL_INSTRUCTIONS = [

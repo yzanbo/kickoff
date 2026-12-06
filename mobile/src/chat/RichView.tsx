@@ -70,29 +70,29 @@ function AutoHeightPage({ html, minHeight, onPrompt, onError }: { html: string; 
   );
 }
 
-/** 数式を含む返答（文はそのまま、数式だけを KaTeX で） */
-export function MathText({ text }: { text: string }) {
-  return <AutoHeightPage html={mathPage(text)} minHeight={22} />;
+/** 返答の文（math: 数式を含む。文はそのまま、数式だけを KaTeX で描く WebView に。含まなければ選べる文） */
+export function ReplyText({ text, math }: { text: string; math: boolean }) {
+  if (math) return <AutoHeightPage html={mathPage(text)} minHeight={22} />;
+  return (
+    <Text style={ui.text} selectable>
+      {text}
+    </Text>
+  );
 }
 
 /** AI が描いた図（図の前の文（lead）を返答の文と同じ見た目で上に出し、その下に題名・種類と中身。Mermaid も WebView で描く） */
 export function VisualView({ visual, onPrompt }: { visual: ChatVisual; onPrompt?: (text: string) => void }) {
-  const lead = visual.lead;
-  if (!lead) return <VisualCard visual={visual} onPrompt={onPrompt} />;
+  const card = <VisualCard visual={visual} onPrompt={onPrompt} />;
+  if (!visual.lead) return card;
   return (
     <View style={{ gap: 8 }}>
-      {hasMath(lead) ? (
-        <MathText text={lead} />
-      ) : (
-        <Text style={ui.text} selectable>
-          {lead}
-        </Text>
-      )}
-      <VisualCard visual={visual} onPrompt={onPrompt} />
+      <ReplyText text={visual.lead} math={hasMath(visual.lead)} />
+      {card}
     </View>
   );
 }
 
+/** 図の枠（上の帯に題名・種類・描き直しの回数、その下に中身） */
 function VisualCard({ visual, onPrompt }: { visual: ChatVisual; onPrompt?: (text: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const maxHeight = Math.round(useWindowDimensions().height * MAX_HEIGHT_RATIO);

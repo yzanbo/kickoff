@@ -19,6 +19,12 @@ function newVisualId(): string {
   return `v-${[...randomBytes(8)].map((b) => digits[b % digits.length]).join("")}`;
 }
 
+/** 図の前の文を確かめる（図の上に返答の文として出すので、なければ図が説明なしで並ぶ） */
+function checkLead(lead: string | undefined) {
+  if (!lead?.trim()) throw new Error("lead が空です。図の前の文（何の図か・前提）を lead に書いてください");
+  if (lead.length > VISUAL_LEAD_MAX) throw new Error(`lead は ${VISUAL_LEAD_MAX} 文字までです。長い説明は図のあとの本文に書いてください`);
+}
+
 /** 中身と題名を確かめる */
 function checkCode(code: string, title: string | undefined) {
   if (!code.trim()) throw new Error("code が空です。図の中身（SVG・HTML・Mermaid の文）を渡してください");
@@ -31,9 +37,7 @@ export function createAiVisualTools(store: Pick<ChatStoreDeps, "chats" | "events
     guide: (topics) => visualGuide(topics),
     show({ kind, code, title, lead }) {
       if (!(VISUAL_KINDS as readonly string[]).includes(kind)) throw new Error(`kind は ${VISUAL_KINDS.join(" / ")} のどれかです`);
-      // 図の前の文は図の上に返答の文として出す（なければ図が説明なしで並ぶ）
-      if (!lead?.trim()) throw new Error("lead が空です。図の前の文（何の図か・前提）を lead に書いてください");
-      if (lead.length > VISUAL_LEAD_MAX) throw new Error(`lead は ${VISUAL_LEAD_MAX} 文字までです。長い説明は図のあとの本文に書いてください`);
+      checkLead(lead);
       checkCode(code, title);
       const id = newVisualId();
       const name = title?.trim() ? `「${title.trim()}」` : "図";
