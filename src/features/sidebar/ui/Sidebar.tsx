@@ -89,8 +89,8 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     const rows = visibleRows();
     if (rows.length === 0) return;
     const current = rows.indexOf(target.closest<HTMLElement>("a.chat-row") as HTMLElement);
-    // 端では回り込む（最後の次は先頭。候補・メニューと同じ決まり）
-    const next = rows[stepIndex(current, step, rows.length)];
+    // 移るキーは端で回り込む（最後の次は先頭。候補・メニューと同じ決まり）。選ぶものに足すキーは端で止まる（回り込むと離れた 2 か所が選ばれる。Finder と同じ）
+    const next = rows[stepIndex(current, step, rows.length, selectStep === null)];
     e.preventDefault();
     next.focus();
     next.scrollIntoView({ block: "nearest" });

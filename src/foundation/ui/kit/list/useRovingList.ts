@@ -6,12 +6,13 @@ import { pickerKeys } from "@/foundation/ui/kit/keys";
 
 /**
  * 次・前のキーで位置を 1 つ動かす。候補・メニュー・選ぶ欄で同じ決まり: 端では回り込む（最後の次は先頭、先頭から戻ると最後。
- * macOS のメニューと同じ）。まだ選んでいなければ（index が範囲の外）、次で先頭・前で最後。候補がなければ -1
+ * macOS のメニューと同じ）。まだ選んでいなければ（index が範囲の外）、次で先頭・前で最後。候補がなければ -1。
+ * wrap: false は端で止まる（選ぶものに足すキー。回り込むと離れた 2 か所が選ばれるため。Finder と同じ）
  */
-export function stepIndex(index: number, step: 1 | -1, count: number): number {
+export function stepIndex(index: number, step: 1 | -1, count: number, wrap = true): number {
   if (count <= 0) return -1;
   if (index < 0 || index >= count) return step > 0 ? 0 : count - 1;
-  return (index + step + count) % count;
+  return wrap ? (index + step + count) % count : Math.min(Math.max(index + step, 0), count - 1);
 }
 
 /**
