@@ -1,7 +1,7 @@
 import type { MermaidConfig } from "mermaid";
 import type { AppliedTheme } from "@/foundation/ui/theme/appliedTheme";
 import { MERMAID_SAFE_CONFIG } from "@shared/foundation/mermaidResources";
-import { blendRgb, parseColor } from "@shared/foundation/theme/color";
+import { mixColor } from "@shared/foundation/theme/color";
 import { fillOver } from "@shared/foundation/theme/surfaces";
 
 /** 色分けに使う色（tokens.css の --chart-* の色から。円グラフ・マインドマップ・タイムラインなど） */
@@ -19,14 +19,6 @@ const PALETTE_VARS = [
   "--dot-needs-input",
   "--muted",
 ];
-
-/** 2 つの色（#rgb・#rrggbb・rgb()）を混ぜる。weight は a の割合（読めない色なら a のまま） */
-function mixColor(a: string, b: string, weight: number): string {
-  const pa = parseColor(a)?.rgb;
-  const pb = parseColor(b)?.rgb;
-  if (!pa || !pb) return a;
-  return `#${blendRgb(pa, weight, pb).map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-}
 
 /** 図の地の色（コードの欄と同じ色） */
 export function diagramBackground(): string {

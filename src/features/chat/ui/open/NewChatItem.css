@@ -30,4 +30,10 @@
   .menu-place-badge[style] {
     --group-color: hsl(var(--hue) var(--hue-fg-group));
   }
+
+  /* 項目の右端のキーは、バッジのすぐ右に置く（右へ寄せるのはバッジ。両方を右へ寄せると、空きを分け合ってバッジが真ん中に寄る） */
+
+  .menu-place-badges + .menu-key {
+    margin-left: 0;
+  }
 }

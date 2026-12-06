@@ -7,14 +7,15 @@ import { RecentNoteItems } from "@/features/notes/ui/links/NoteMenuItems";
 import { noteTabOf, sideNoteScope } from "./notePanel";
 import { readNoteArea } from "@shared/notes/areas";
 
-/** ツールパネルの右のタブの欄はツールパネルだけの範囲（画面だけの別ウィンドウは、さらに別）。頼まれたノートはツールパネルが渡す */
-export const NotesViewPage = ({ place, project, openNote, takeRequest, windowed }: ProjectViewContext) => (
+/** ツールパネルの右のタブの欄はツールパネルだけの範囲（画面だけの別ウィンドウは、さらに別）。頼まれたノート・新しいノートはツールパネルが渡す */
+export const NotesViewPage = ({ place, project, openNote, newNote, takeRequest, windowed }: ProjectViewContext) => (
   <NoteTab
     key={project.id}
     projectId={project.id}
     scope={place !== "toolPanel" ? undefined : windowed ? viewWindowScope(project.id, "notes") : sideNoteScope(project.id)}
     openNote={openNote && { ...openNote, area: readNoteArea(openNote.area) }}
-    onOpenedNote={takeRequest}
+    newNote={newNote}
+    takeRequest={takeRequest}
   />
 );
 

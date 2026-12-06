@@ -3,7 +3,7 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { homePane, leavesOf, paneOfTab } from "@/features/panel/ui/layout/paneTree";
 import type { PanelController } from "@/features/panel/ui/usePanel";
-import { confirmTabClose } from "@/features/panel/ui/state/closeTabs";
+import { confirmAndClose } from "@/features/panel/ui/state/closeTabs";
 import { kindOf } from "@/features/panel/ui/state/panelStore";
 import { canPopOut, popOutTab } from "./popOutTab";
 import { ViewSubmenu } from "./PanelViewMenu";
@@ -41,7 +41,7 @@ export function TabMenu({
   // 表示する場所の組（分ける・ほかのペインへ移す・別ウィンドウ・一覧のペインに戻す）。タブはもう開いているので「開く」は付けず、ペインの右上のボタンと同じ「右に分ける」「下に分ける」と呼ぶ
   const paneItems = (
     <>
-      <MenuItem onSelect={() => panel.splitPane(pane.id, "row", "after", tabKey)}>
+      <MenuItem command="panel.splitRight" onSelect={() => panel.splitPane(pane.id, "row", "after", tabKey)}>
         <Columns2 size={14} /> 右に分ける
       </MenuItem>
       <MenuItem onSelect={() => panel.splitPane(pane.id, "column", "after", tabKey)}>
@@ -57,7 +57,7 @@ export function TabMenu({
         )}
       {/* チャットのパネルのチャット・チャットの画面の右の欄のサブエージェント・変更・ファイルなどは、別ウィンドウへ移せる（2 枚目の画面に置くなど） */}
       {canPopOut(tab, panel.key) && (
-        <MenuItem onSelect={() => popOutTab(panel, tabKey)}>
+        <MenuItem command="panel.popOutTab" onSelect={() => popOutTab(panel, tabKey)}>
           <AppWindow size={14} /> 別ウィンドウで開く
         </MenuItem>
       )}
@@ -74,7 +74,7 @@ export function TabMenu({
       <div className="menu-separator" role="separator" />
       <ViewSubmenu panel={panel} />
       {/* メニューの「閉じる」は、チャットの閉じ方を聞かずに閉じる（× と違い、アーカイブ・削除はこのメニューの項目で選べる）。保存していない書きかけのあるファイル・ノートは × と同じく保存するかを聞く */}
-      <MenuItem onSelect={() => void (tab ? confirmTabClose(panel.key, tab) : Promise.resolve(true)).then((ok) => ok && panel.closeTab(tabKey))}>
+      <MenuItem command="panel.closeTab" onSelect={() => (tab ? confirmAndClose(panel.key, tab) : panel.closeTab(tabKey))}>
         <X size={14} /> タブを閉じる
       </MenuItem>
     </>

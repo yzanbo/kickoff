@@ -4,14 +4,15 @@
 
 ## 地図
 - `ui/ChatComposerArea`: 上から 流れ → 作業中の知らせ → ピル → 定型文の帯 → 送信待ち → 入力欄
-- `ui/Composer`（props 10。送る関数 `ComposerSend`・送れるか `composerModel`）・書く欄 `MessageField`（キーの順は `messageFieldModel`）
+- `ui/Composer`（props 11。送る関数 `ComposerSend`・送れるか `composerModel`）・書く欄 `MessageField`（キーの順は `messageFieldModel`、キーは呼ぶ側の `keys`）
+- キーの宣言 `ui/keys.ts`（書き直しの欄の queue・conversation・compact も読む）。案内の文のキーはいまのキーから作り、ないものは省く（土台の `keyHints`。送る・改行の案内は `useSendKeyHints`）
 - `ui/useChatSend`（`createChatSend` が `when`・`hold`・`pause_after` を決める）・`sendModeOf`・`useEditHold`
 - 下書きの店 `chatComposerDraft`（新しいチャットは `newChatDrafts.ts`）・`appendToDraft`・`focusComposer`
 - 差し込み `composerSlots`（帯・右クリック・メーター・ピル・音声。`load` で渡し `loadComposerSlots` が描く前に読む）
 
 ## 決まり
 - 送り方は `useChatSend` 1 本。出どころ `handoff_from` は入力欄から送るもの（`submit`・`ask`）だけで、定型文の「すぐ送る」は `sendOther`。
-- 作業中の扱いは `composer:queue-mode`（`now` = いま / `later` = あとで）と ⌘Enter / ⌘⇧Enter。作業していなくて送信待ちが残るときは「すぐ送る / ためておく」。
+- 作業中の扱いは `composer:queue-mode`（`now` = いま / `later` = あとで）と ⌘Enter / ⇧⌘Enter。作業していなくて送信待ちが残るときは「すぐ送る / ためておく」。
 - 「質問として送る」は同じ送り方で `pause_after` を付ける。送る前の確かめでやめたら `SendCancelled`（失敗を出さない）。
 - ピルの一覧は開いているときだけ呼ぶ関数で渡し、言葉は `ChipWord`・`.chip-detail`・`.chip-short-icon` の形（狭い所でアイコンと数だけ）。
 - 選択は `useChatOptions`。モデルに合わない選択は描くときに `fitChatOptions` で外す。Fast は対応が分からない間、希望を消さず実行にも渡さない。

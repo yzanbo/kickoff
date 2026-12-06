@@ -1,10 +1,12 @@
-// files が拡張点に出すもの（app/renderer/registry.ts が入れる）: ファイルのタブの種類 2 つ（と AI に返す説明）・ファイルの右の欄と、ファイルの行き先、プロジェクトの画面のファイル・検索、⌘⇧F、会話の中のファイルのリンク・作業場所のファイルの一覧を読む関数
+// files が拡張点に出すもの（app/renderer/registry.ts が入れる）: ファイルのタブの種類 2 つ（と AI に返す説明）・ファイルの右の欄と、ファイルの行き先、プロジェクトの画面のファイル・検索、⌘⇧F、
+// 会話の中のファイルのリンク・作業場所のファイルの一覧を読む関数・その場所だけで効くキー（keys.ts）
+import { keyItems } from "@/foundation/ui/commands";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { fileTarget } from "./openTargets";
 import { fileTabKind, projectFileTabKind } from "./fileTabKinds";
 import { fileSurface } from "./fileSurface";
-import { projectViews } from "@/features/projects/ui";
+import { toolViewContributions } from "@/features/projects/ui";
 import { filesView, searchView } from "./projectViews";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
 import { filePopout } from "./popoutKinds";
@@ -15,6 +17,7 @@ import { describeTab, editorView, userViewTabs } from "@/features/userView/ui";
 import { workplaceFilesSources } from "@/foundation/ui/workplace/workplaceFiles";
 import { workdirInput } from "@/foundation/ui/api/workdir";
 import { filesApi } from "./api";
+import { filesKeys } from "./keys";
 
 export const contributes = [
   panelTabs.item(fileTabKind),
@@ -23,10 +26,11 @@ export const contributes = [
   userViewTabs.item(describeTab("projectFile", (t) => editorView(t.projectId, t.path, null, t.line))),
   panelSurfaces.item(fileSurface),
   openTargets.item(fileTarget),
-  projectViews.item(filesView),
-  projectViews.item(searchView),
+  ...toolViewContributions(filesView),
+  ...toolViewContributions(searchView),
   popoutKinds.item(filePopout),
   codeSearchCommand,
   chatFileLinks.item(filesChatFileLinks),
   workplaceFilesSources.item({ files: (target) => filesApi("GET /api/projects/:projectId/files", workdirInput(target)) }),
+  ...keyItems(filesKeys),
 ];

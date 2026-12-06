@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CloseButton, RefreshButton } from "./IconButton";
+import { popoverKeys } from "./keys";
 
 /** ポップオーバーの見出し（題名・取り直し・閉じる） */
 export function PopoverHeader({
@@ -16,7 +17,7 @@ export function PopoverHeader({
     <div className="popover-head">
       <span className="popover-title">{title}</span>
       {refresh && <RefreshButton label={refresh.label} title={refresh.title} iconSize={13} busy={refresh.busy} onClick={refresh.onClick} />}
-      <CloseButton title="閉じる（Esc）" onClick={onClose} />
+      <CloseButton command={popoverKeys.close} onClick={onClose} />
     </div>
   );
 }

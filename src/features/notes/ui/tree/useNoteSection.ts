@@ -65,6 +65,9 @@ export interface NoteSectionProps {
   /** 欄の外（空の画面の「新しいノート」）で作ったノートの、名前を変え始める頼み。受け取ったら onRenameRequestTaken */
   renameRequest?: string | null;
   onRenameRequestTaken?: () => void;
+  /** キーの「新しいノート」（notes.newNote）で、見出しの「新しいノート」と同じ所に Markdown のノートを作る頼み。受け取ったら onNewNoteRequestTaken */
+  newNoteRequest?: boolean;
+  onNewNoteRequestTaken?: () => void;
 }
 
 /** ノートの欄の状態と操作（NoteSection が描く） */
@@ -222,5 +225,13 @@ export function useNoteSection(props: NoteSectionProps) {
   };
   const createNote = (node: TreeNode | null, kind: NoteKind) => void intro().then(() => actions.createNote(folderForNew(node), kind));
   const createFolder = (node: TreeNode | null) => void intro().then(() => actions.createFolder(folderForNew(node)));
+  // キーの「新しいノート」の頼み（先に片付けてから作る。作るのを待つ間に同じ頼みで 2 つ作らないように）
+  const takeNewNoteRequest = useEffectEvent(() => {
+    props.onNewNoteRequestTaken?.();
+    createNote(null, "markdown");
+  });
+  useEffect(() => {
+    if (props.newNoteRequest) takeNewNoteRequest();
+  }, [props.newNoteRequest]);
   return { actions, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

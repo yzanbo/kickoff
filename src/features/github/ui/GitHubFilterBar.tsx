@@ -6,7 +6,7 @@ import { GITHUB_KIND_LABELS, GITHUB_KINDS, type GitHubKind } from "@shared/chat/
 import { defaultGitHubFilter, githubSearchText, mineFiltersFor, parseGitHubSearchText } from "@shared/github/searchQuery";
 import { cx } from "@/foundation/ui/lib/cx";
 import { activeFilterCount } from "./githubFilters";
-import { isComposing } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { CheckItem, RadioItem } from "@/foundation/ui/kit/menuParts";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
@@ -14,6 +14,7 @@ import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { FILTER_CHIPS, type FilterMenu } from "./githubFilterChips";
+import { githubKeys } from "./keys";
 
 /** 検索の文を決めるまでの間（打っている間は聞かない） */
 const TEXT_DELAY_MS = 500;
@@ -109,7 +110,8 @@ export function GitHubFilterBar({
         onChange={setText}
         placeholder="検索（is:draft・author:… など GitHub の書き方も使える）"
         label={`${GITHUB_KIND_LABELS[filter.kind]}を検索`}
-        onKeyDown={(e) => e.key === "Enter" && !isComposing(e) && commitText(text)}
+        // 当てるキー（githubKeys.applySearch。既定 Enter）で、打つのが止まるのを待たずに当てる
+        onKeyDown={(e) => matchKeyOf(e, githubKeys.applySearch) && commitText(text)}
       />
       <div className="github-filter-chips">
         {FILTER_CHIPS.map((c) => (

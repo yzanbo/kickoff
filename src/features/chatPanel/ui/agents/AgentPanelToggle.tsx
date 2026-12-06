@@ -16,6 +16,8 @@ export function AgentPanelToggle({ chatId }: { chatId: number }) {
       icon={open ? PanelRightClose : PanelRightOpen}
       label={open ? "右の欄を閉じる" : "右の欄を開く"}
       title={open ? "右の欄を閉じる（タブは残る）" : "右の欄を開く（サブエージェント・変更・ファイル・ノート・子チャットのタブ）"}
+      // 右の欄の開閉のキー（shownChat.ts の toggleSideCommand）は、いま見ているチャットのこのボタンと同じ
+      command="chatPanel.toggleSide"
       aria-pressed={open}
       className="chat-agents-toggle"
       onClick={() => togglePanel(key)}

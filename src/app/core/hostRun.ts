@@ -113,6 +113,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
         return { summary, profile: profile ?? null };
       },
       "terminal.closeOwnedBy": async (owner) => requireCore().terminals.closeOwnedBy(owner),
+      "terminal.countOwnedBy": async (owner) => requireCore().terminals.countOwnedBy(owner),
       runningChats: async () => requireCore().runningChats(),
       lingeringWork: async () => requireCore().lingeringWork(),
       "updates.settings": async () => {

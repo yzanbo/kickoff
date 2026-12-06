@@ -1,9 +1,12 @@
 import { MessagesSquare } from "lucide-react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { useChatStates, useChildChats } from "@/features/chat/ui";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { popoverKeys } from "@/foundation/ui/kit/keys";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import { childActivityOf } from "./childChats";
 import { TabChildChatsPopover } from "./TabChildChatsPopover";
+import { childChatsKeys } from "./keys";
 
 /**
  * タブの名前の後ろに添える、子孫の子チャットの印（子チャットのマーク・作業中のリング（回答待ちなら琥珀色の「!」）・件数）。
@@ -53,19 +56,19 @@ export function ChildActivityMark({ chatId, moving, always }: { chatId: number; 
         onClick={toggle}
         // タブのドラッグ・タブを選ぶ動きを始めない
         onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && toggle(e)}
+        onKeyDown={(e) => matchKeyOf(e, childChatsKeys.toggleTabList) && toggle(e)}
       >
         {content}
       </span>
       {popover.open && (
         // 一覧は body に出すが、React の上ではタブの名前のボタンの中にあるので、中のクリック・キーがタブを選ぶ・名前を変えるに届かないよう止める
-        // （Esc は一覧を閉じる useDismiss が window で受けるので止めない）
+        // （閉じるキー popoverKeys.close は一覧を閉じる useDismiss が window で受けるので止めない）
         <span
           className="tab-child-chats-scope"
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}
+          onKeyDown={(e) => !matchKeyOf(e, popoverKeys.close) && e.stopPropagation()}
         >
           <TabChildChatsPopover chatId={chatId} anchor={popoverAnchor} onClose={popover.close} />
         </span>

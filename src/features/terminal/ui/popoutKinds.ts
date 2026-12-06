@@ -17,6 +17,8 @@ export const terminalPopout: PopoutKind<"terminal"> = {
   fields: { panel: "string", key: "string", projectId: { kind: "number", param: "project" }, cwd: "text", label: "text", command: "string?", title: "string?", env: "strings?" },
   label: "ターミナル",
   Page: PopoutTerminal,
+  // ⌘F はウィンドウの文字でなく、ターミナルの中を探す（TerminalPane がページとして置く。描いた文字は DOM にない）
+  find: false,
   dockLabel: (route) => terminalDockLabel(route.panel),
   // 元の欄に開き直す（シェルの持ち主をメインのウィンドウにしてから。別ウィンドウが閉じてもシェルを止めさせない）
   dock: async (route) => {

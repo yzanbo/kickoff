@@ -3,6 +3,8 @@ import type { DbFilter, DbQueryResult, DbTableDetail } from "@shared/database/ty
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import type { RowLink } from "./TableData";
+import { cellCopyText } from "@/features/database/ui/dbFormat";
+import { databaseKeys } from "@/features/database/ui/keys";
 import { foreignKeysByColumn, linkFilters, valueFilter } from "./dbRowTools";
 import { removeInsert, revertCell, setCell, setInsertCell, toggleDelete, type TableDisplay } from "./tableEdits";
 import type { TableEditsState } from "./useTableEdits";
@@ -46,6 +48,8 @@ export function TableCellMenu({
   const nullable = detail?.columns.find((c) => c.name === column.name)?.nullable ?? true;
   const binary = value !== null && typeof value === "object";
   const canEditCell = edit.writable && !binary && !deleted && (insertId !== null || key !== null);
+  // 足す行の既定値のセルはまだ値がない。NULL はメニューからは写さない（空の文を写しても使い道がない）
+  const copyText = state === "default" ? null : cellCopyText(value);
   const keep = read ? valueFilter(column.name, value, false) : null;
   const drop = read ? valueFilter(column.name, value, true) : null;
   const fks = read ? (foreignKeysByColumn(detail?.foreign_keys ?? []).get(column.name) ?? []) : [];
@@ -70,7 +74,7 @@ export function TableCellMenu({
           </MenuItem>
         );
       })}
-      <MenuItem disabled={value === null || binary || state === "default"} onSelect={() => void navigator.clipboard.writeText(value === null || binary ? "" : String(value))}>
+      <MenuItem disabled={value === null || copyText === null} command={databaseKeys.copyCell} onSelect={() => void navigator.clipboard.writeText(copyText ?? "")}>
         <Copy size={14} /> 値をコピー
       </MenuItem>
       {edit.writable && (insertId !== null || key !== null) && (

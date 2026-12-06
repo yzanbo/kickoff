@@ -1,5 +1,5 @@
 import "./AppFooter.css";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { ChoiceMenu } from "@/foundation/ui/kit/ChoiceMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -36,7 +36,7 @@ export function AppFooter({ projectId }: { projectId?: number }) {
           values={FOOTER_MODES}
           labels={FOOTER_MODE_LABELS}
           value={mode}
-          titles={{ hide: `戻すときは、設定（${settingsKeys}）の「表示」→「下の帯」から` }}
+          titles={{ hide: `戻すときは、${withKey("設定", settingsKeys)}の「表示」→「下の帯」から` }}
           onPick={setMode}
           onClose={menu.close}
         />

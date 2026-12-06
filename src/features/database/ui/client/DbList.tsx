@@ -10,6 +10,7 @@ import { DbTree } from "@/features/database/ui/tree/DbTree";
 import { ConnectionsSummary } from "@/features/database/ui/connection/ConnectionsSummary";
 import { CONNECTION_ADD_LABELS } from "@/features/database/ui/dbFormat";
 import { useIsCommonProject } from "@/features/projects/ui";
+import { databaseKeys } from "@/features/database/ui/keys";
 
 type DbListWidth = ReturnType<typeof useDragSize<HTMLElement>>;
 
@@ -127,7 +128,7 @@ function DbListFrame({
     <aside ref={widthPaneRef} className={cx("db-list", narrow && "overlay")} style={narrow ? undefined : { width: width.size }}>
       <div className="db-list-head bar">
         <span className="db-list-title">{title}</span>
-        <IconButton icon={Search} label="テーブル・列を探す（⌘⇧O）" onClick={onFind} disabled={!findable} />
+        <IconButton icon={Search} label="テーブル・列を探す" command={databaseKeys.find} onClick={onFind} disabled={!findable} />
         {tools}
         <IconButton icon={PanelLeftClose} label="一覧を隠す" onClick={onHide} />
       </div>

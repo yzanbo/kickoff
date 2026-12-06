@@ -1,7 +1,7 @@
 // 内蔵ターミナルの取り決め（ルートは src/features/terminal/core/routes/terminals.ts）。この Mac の画面のタブもスマホも、シェルを用意してから WebSocket でつなぐ。
 // 端末に開くのは一覧・始める・止める・つなぐ（見るだけの端末は一覧と WebSocket で見るだけ）
 import { empty, raw, route, ws, type Contract } from "@shared/foundation/contract";
-import type { TerminalClientMessage, TerminalCreateBody, TerminalCreated, TerminalOwnerBody, TerminalServerMessage, TerminalTab } from "./types";
+import type { TerminalClientMessage, TerminalCreateBody, TerminalCreated, TerminalOwnerBody, TerminalRunning, TerminalServerMessage, TerminalTab } from "./types";
 
 export const terminalContract = {
   /** 動いているシェルのタブ（project_id でそのプロジェクトのものだけ。番号でなければ 400） */
@@ -15,6 +15,8 @@ export const terminalContract = {
   "POST /api/terminals": raw(),
   /** この Mac の画面のタブのシェルの持ち主だけを替える（なければ 404 で、始めない） */
   "PUT /api/terminals/:key/owner": empty<TerminalOwnerBody>(),
+  /** シェルのほかに動いているコマンド（この Mac の画面がタブを閉じる前に聞くため。シェルがなければ 404） */
+  "GET /api/terminals/:key/running": route<never, TerminalRunning>(),
   /** シェルを止める（端末は自分が作ったものだけ） */
   "DELETE /api/terminals/:key": empty({ access: "device" }),
   /** つなぐ（最初にいまの画面の内容 snapshot、そのあと出力 data・終わり exit） */

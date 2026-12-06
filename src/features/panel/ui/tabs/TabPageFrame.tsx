@@ -1,6 +1,7 @@
 import { memo, useContext, useMemo, useSyncExternalStore, type CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { fieldScopeProps } from "@/foundation/ui/lib/fieldMemory";
+import { refreshScopeProps } from "@/foundation/ui/kit/refreshKey";
 import { canPopOut, popOutTab } from "./popOutTab";
 import { TabPageContext, TabVisibleContext } from "./tabPageContext";
 import { kindOf } from "@/features/panel/ui/state/panelStore";
@@ -99,6 +100,8 @@ function TabPageFrameBody({
       onFocusCapture={focus}
       // 書く欄の画面の境目（この外のタブの列などを押して離れたら、戻ったときに欄のピントとキャレットを戻す。useFieldMemory）
       {...fieldScopeProps}
+      // ⌘R で取り直すボタンを探す範囲（kit/refreshKey）
+      {...refreshScopeProps}
     >
       <TabPageContext.Provider value={actions}>
         <TabVisibleContext.Provider value={visible}>

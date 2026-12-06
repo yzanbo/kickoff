@@ -2,6 +2,7 @@
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useCommandKeys } from "@/foundation/ui/commands";
 import { ChoiceField, SwitchField } from "@/foundation/ui/kit/ChoiceField";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { storage } from "@/features/conversation/ui/storage";
 import { CHAT_FONT_SIZE_LABELS, CHAT_FONT_SIZES, useChatFontSize, type ChatFontSize } from "@/features/conversation/ui/display/chatFontSize";
 
@@ -39,12 +40,13 @@ export function ChatWideField() {
 /** チャットの見出しの行を出すか */
 export function ChatHeaderRowField() {
   const [headerHidden, setHeaderHidden] = useSetting(storage.settings.headerRowHidden);
-  const findKey = useCommandKeys("page.find");
+  // 見出しを隠したときの検索は、ページの検索でなくチャットの中の検索（ChatFind）が受ける
+  const findKey = useCommandKeys(conversationKeys.find);
   const toggleKey = useCommandKeys("conversation.toggleHeaderRow");
   return (
     <SwitchField
       label="チャットの見出し"
-      help={`チャットの上の、プロジェクト・ブランチのバッジ、会話 / 動きの切り替え、検索欄、ターン数などが並ぶ行です。隠すと、その分チャットの縦の幅が広がります（動きを見ている間とアーカイブ済みのチャットでは出し、検索は ${findKey} でチャットの右上に出ます）。${toggleKey} でも切り替えられ、出す項目はチャットの見出しの右クリックの「チャット画面表示」→「見出しに出す項目」で 1 つずつ選べます。`}
+      help={`チャットの上の、プロジェクト・ブランチのバッジ、会話 / 動きの切り替え、検索欄、ターン数などが並ぶ行です。隠すと、その分チャットの縦の幅が広がります（動きを見ている間とアーカイブ済みのチャットでは出し${findKey ? `、検索は ${findKey} でチャットの右上に出ます` : "ます"}）。${toggleKey ? `${toggleKey} でも切り替えられ、` : ""}出す項目はチャットの見出しの右クリックの「チャット画面表示」→「見出しに出す項目」で 1 つずつ選べます。`}
       checked={!headerHidden}
       onChange={(on) => setHeaderHidden(!on)}
       onLabel="表示する"

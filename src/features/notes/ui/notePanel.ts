@@ -1,6 +1,6 @@
 // プロジェクトの「ノート」の画面の右の欄（パネルの notes。開いたノートをタブで並べ、ドラッグで上下・左右に分けられる）の操作
 import { isUnder, remapPrefix } from "@shared/foundation/path";
-import { focusedPane, noteTab, openInFocusedPane, panelKey, type PanelScope, type PanelTab, type ViewScope } from "@/features/panel/ui";
+import { focusedTabOf, noteTab, openInFocusedPane, panelKey, type PanelScope, type PanelState, type PanelTab, type ViewScope } from "@/features/panel/ui";
 import { areaField, areaOrNotes, type NoteArea } from "@shared/notes/areas";
 import { confirmLeaveNote } from "./noteLeave";
 
@@ -26,9 +26,8 @@ declare module "@/features/panel/ui/panelTypes" {
 export const noteTabOf = ({ chatId, projectId, area, path }: { chatId: number | null; projectId: number; area: NoteArea; path: string }): NoteTab => noteTab({ chatId, projectId, ...areaField(area), path });
 
 /** ピントのあるペインで表示中のノート（一覧で選んでいる行。ノートでなければ null） */
-export function focusedNote(panel: { tabs: readonly PanelTab[]; layout: Parameters<typeof focusedPane>[0] }): { projectId: number; area: NoteArea; path: string } | null {
-  const active = focusedPane(panel.layout).active;
-  const tab = panel.tabs.find((t) => t.key === active);
+export function focusedNote(panel: Pick<PanelState, "tabs" | "layout">): { projectId: number; area: NoteArea; path: string } | null {
+  const tab = focusedTabOf(panel);
   return tab?.kind === "note" ? { projectId: tab.projectId, area: areaOrNotes(tab.area), path: tab.path } : null;
 }
 

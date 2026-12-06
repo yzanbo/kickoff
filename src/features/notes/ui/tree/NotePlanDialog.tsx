@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { NotePlan } from "@shared/notes/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { notesApi } from "@/features/notes/ui/api";
-import { useEditKeys } from "./useEditKeys";
+import { notesKeys } from "@/features/notes/ui/keys";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { alert } from "@/foundation/ui/kit/ask";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
@@ -78,7 +79,8 @@ export function NotePlanDialog({
     else next.add(i);
     setChosen(next);
   };
-  const keys = useEditKeys({ onSubmit: () => void makePlan() });
+  // 頼みの欄の薄い文に添える、案を作るキー（なければ添えない）
+  const planKey = useCommandKeys(notesKeys.planCreate);
   const moves = plan?.moves ?? [];
   const hasMoves = moves.length > 0;
 
@@ -105,9 +107,13 @@ export function NotePlanDialog({
               disabled={busy}
               rows={2}
               value={instruction}
-              placeholder="頼み（空ならおまかせ。例: 日付ごとのフォルダに分けて）。Enter で案を作る"
+              placeholder={`頼み（空ならおまかせ。例: 日付ごとのフォルダに分けて）${planKey ? `。${planKey} で案を作る` : ""}`}
               onChange={(e) => setInstruction(e.target.value)}
-              {...keys.keyProps}
+              onKeyDown={(e) => {
+                if (!matchKeyOf(e, notesKeys.planCreate)) return;
+                e.preventDefault();
+                void makePlan();
+              }}
             />
           </>
         ) : (

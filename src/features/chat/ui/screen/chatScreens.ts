@@ -35,6 +35,11 @@ export function createChatScreens() {
     const list = [...screens].filter((s) => s.chatId === chatId);
     return list.find(isShown) ?? list[0];
   };
+  /** node を含む画面のうち、いちばん内側のもの（入れ子の画面は外側の画面の要素の中にある） */
+  const innermostAround = (node: Node): ShownScreen | undefined => {
+    const hits = [...screens].filter((s) => s.root.current?.contains(node));
+    return hits.find((s) => !hits.some((o) => o !== s && s.root.current!.contains(o.root.current)));
+  };
   return {
     register(screen: ShownScreen): () => void {
       screens.add(screen);
@@ -53,10 +58,14 @@ export function createChatScreens() {
     /** 押した（入れ子なら、いちばん内側のチャットの画面を最後に押した画面にする） */
     pressed(target: Node | null) {
       lastTarget = target?.nodeType === 1 ? (target as Element) : null;
-      const hits = target ? [...screens].filter((s) => s.root.current?.contains(target)) : [];
-      lastPressed = hits.find((s) => !hits.some((o) => o !== s && s.root.current!.contains(o.root.current))) ?? undefined;
+      lastPressed = target ? innermostAround(target) : undefined;
     },
     lastPressedScreen: (): ShownScreen | undefined => lastPressed,
+    /** ピントのある要素（focused）を含む画面（入れ子なら、いちばん内側）。ピントがどこにもない（null）ときは、最後に押した画面（見えているときだけ） */
+    screenAround(focused: Node | null): ShownScreen | undefined {
+      if (focused === null) return lastPressed && isShown(lastPressed) ? lastPressed : undefined;
+      return innermostAround(focused);
+    },
     lastPressedElement: (): Element | null => lastTarget,
     /** 移る・動きを開く先の画面（隠れていれば、先にそのタブを表に出す。隠れた画面の中で移っても、利用者には見えない） */
     front(chatId: number): ShownScreen | undefined {
@@ -82,6 +91,14 @@ export const shownChatIds = registry.shownChatIds;
 export const lastPressedScreen = registry.lastPressedScreen;
 /** 最後に押した要素（右の欄の検索が、ピントがないときにどの欄で受け取るかを決める） */
 export const lastPressedElement = registry.lastPressedElement;
+/**
+ * ピントのあるチャットの画面（入れ子なら、いちばん内側。ピントがどこにもなければ、最後に押した画面）。
+ * キーで「いま見ているチャット」に効く操作（子チャットを作成・名前を変更・アーカイブ）の相手
+ */
+export function activeChatScreen(): ShownScreen | undefined {
+  const active = document.activeElement;
+  return registry.screenAround(active === null || active === document.body ? null : active);
+}
 
 /** 押した画面の見張りと、別ウィンドウ（変更・サブエージェント）からの知らせを受け始める（最初の画面で 1 回だけ） */
 function start() {

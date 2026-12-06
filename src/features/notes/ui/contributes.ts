@@ -1,4 +1,5 @@
 // notes が拡張点に出すもの（app/renderer/registry.ts が入れる）
+import { keyItems } from "@/foundation/ui/commands";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { lazyPart } from "@/foundation/ui/points";
 import { messageActions, type MessageMenuContext, type SelectionContext } from "@/features/conversation/ui";
@@ -7,7 +8,7 @@ import { panelSurfaces, panelTabs } from "@/features/panel/ui";
 import { noteFromVisualTarget, noteTarget } from "./openTargets";
 import { noteTabKind } from "./noteTabKind";
 import { noteSurface } from "./noteSurface";
-import { allViewContributions, newProjectNoteField, projectTrashChoices, projectViews } from "@/features/projects/ui";
+import { allViewContributions, newProjectNoteField, projectTrashChoices, toolViewContributions } from "@/features/projects/ui";
 import { aiHiddenProjectTrashChoice } from "./projectTrashChoice";
 import { chatSideAdds } from "@/features/chatPanel/ui";
 import { notesChatSideAdd, notesView } from "./projectViews";
@@ -26,6 +27,8 @@ import { allNotesView } from "./allNotes/allNotesView";
 import { trashKinds } from "@/features/trash/ui";
 import { aiHiddenNoteTrashKind } from "./trashKind";
 import { hiddenFilesCommand } from "./tree/hiddenFiles";
+import { newNoteCommand } from "./newNote";
+import { notesKeys } from "./keys";
 
 export const contributes = [
   panelTabs.item(noteTabKind),
@@ -35,7 +38,7 @@ export const contributes = [
   panelSurfaces.item(noteSurface),
   openTargets.item(noteTarget),
   openTargets.item(noteFromVisualTarget),
-  projectViews.item(notesView),
+  ...toolViewContributions(notesView),
   chatSideAdds.item(notesChatSideAdd),
   // 発言の右クリックの「ノート」の項目と、会話の文を選んだときの「ノート ▾」
   messageActions.item({ kind: "menu", id: "notes.menu", order: 10, Items: lazyPart<MessageMenuContext>(() => import("@/features/notes/ui/links/NoteMenuItems").then((m) => ({ default: m.NoteMenuItems }))) }),
@@ -61,6 +64,10 @@ export const contributes = [
   ...allViewContributions(allNotesView),
   // ⌘⇧. で一覧の隠しファイルを表示 / 隠す
   hiddenFilesCommand,
+  // 新しいノート（既定のキーはなし）
+  newNoteCommand,
+  // その場所だけで効くキー（表のセル・Excel の表・題名の欄・選んだ行・整理の頼みの欄）
+  ...keyItems(notesKeys),
   // アプリの根に置く物
   ...notesHosts.map((h) => appHosts.item(h)),
 ];

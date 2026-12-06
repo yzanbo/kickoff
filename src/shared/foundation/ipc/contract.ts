@@ -2,6 +2,7 @@
 // 機能のまとまりは src/shared/<機能>/ipc.ts の表（IpcTableMap に declare module で型を足す）、全部を並べた NATIVE_API は src/app/shared/ipc.ts。
 // preload はその表から window.kickoff を作り（foundation/desktop/preload/nativeApi.ts）、メインは表の型どおりに登録する（foundation/desktop/ipc/register.ts）。
 // 名前や形が食い違えば typecheck で分かる。値は種類だけ（zod・Electron・Node に依存しない。サンドボックスの preload にも束ねるため）
+import type { AppMenuItemSpec, AppMenuPassKey } from "./appMenu";
 import type { CoreStatus } from "./core";
 import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "./externalApps";
 import type { LoginItemState } from "./loginItem";
@@ -69,6 +70,8 @@ export const FOUNDATION_IPC = {
     focusMain: invoke<[]>(),
     /** 呼んだ別ウィンドウを、閉じ方を聞かずに閉じる（子チャットのウィンドウの最小化・閉じ方を選んだあと・右の欄に戻すとき） */
     closeSelf: invoke<[]>(),
+    /** 呼んだ別ウィンドウを、✕ を押したのと同じに閉じる（タブのない別ウィンドウの ⌘W。閉じ方を聞く種類は onCloseRequested で聞く。メインのウィンドウは閉じない） */
+    requestClose: invoke<[]>(),
     /** 呼んだ別ウィンドウを、ほかのアプリのウィンドウより前に固定する・外す（メインのウィンドウから呼んでも何もしない） */
     setAlwaysOnTop: invoke<[on: boolean]>(),
     /** ✕・⌘W で閉じようとした（子チャット・チャット欄のウィンドウ。メインプロセスが閉じるのを止めて知らせ、画面が閉じ方を聞く・状態を戻す） */
@@ -147,6 +150,18 @@ export const FOUNDATION_IPC = {
     get: invoke<[], LoginItemState>(),
     /** 切り替えて、切り替えたあとの様子を返す（切り替えられない版では変えない） */
     set: invoke<[openAtLogin: boolean], LoginItemState>(),
+  },
+  /** アプリのメニュー（Mac のメニューバー）の、画面の操作を呼ぶ項目（タブを閉じるなど。名前といまのキーは画面のキーの登録の一覧から） */
+  appMenu: {
+    /**
+     * 画面の操作の項目と、入れ子の文書が使わなかったときに画面へ戻すキーを置き直す（画面を読み込んだとき・キーを変えたとき。
+     * どのウィンドウも同じものを送る。同じ中身なら作り直さない）
+     */
+    setItems: send<[items: AppMenuItemSpec[], passKeys: AppMenuPassKey[]]>(),
+    /** 項目が選ばれた・ページの中で押したキーがメニューに届いた（ピントのあるウィンドウへ。id は項目の id） */
+    onRun: event<[id: string]>(),
+    /** 入れ子の文書が使わなかったキーが、隠した項目に届いた（ピントのあるウィンドウへ。キーの書き方） */
+    onPassedKey: event<[combo: string]>(),
   },
   /** 見た目（ウィンドウの地の色） */
   appearance: {

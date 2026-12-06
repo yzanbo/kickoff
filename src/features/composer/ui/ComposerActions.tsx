@@ -1,11 +1,14 @@
 import "./ComposerActions.css";
 import { ChevronDown, SendHorizontal, Square, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { useCommandKeys, useCommandShortcut, type KeyEntry } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
+import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import type { SendWhen } from "./composerKeys";
+import { composerKeys } from "./keys";
 
 /** 送信ボタンの右クリックで選べる、ほかの送り方・送り先（質問として送る・子チャットに送るなど） */
 export interface SendTargetItem {
@@ -23,13 +26,13 @@ export interface SendTargetItem {
 /**
  * チャット欄の右下の操作: 送信ボタンの左に置くもの（コンテキストのメーターなど）・送り方の切り替え（作業中・送信待ちがあるとき。
  * 送信ボタンのすぐ左に音声の道具（マイク・▾・音声モードの波形。話して送る流れが手元で済むよう送信の隣に置く）。
- * ⌘ / ⌘⇧ を押している間は、Enter で使われる方を光らせる）・中断（作業中。Esc を 1 回押したら「もう一度 Esc で中断」、
+ * ⌘ / ⌘⇧ を押している間は、送るキーで使われる方を光らせる）・中断（作業中。中断のキー composer.stop を 1 回押したら「もう一度（そのキー）で中断」、
  * 止めている間は「停止中…」で押せない）・送信（作業中も、書いていれば・録音中なら出す。録音中は文字起こしして送る）。
  * ほかの送り方・送り先を選べるとき（sendTargets。質問として送る・子チャットに送るなど）は、送信ボタンの右クリックでそれらを選ぶメニューを開く
  * （ふだんの送り方（「あとで送る」など）は送信ボタンそのものなので、メニューには並べない）。
  * 同じメニューは丸いボタンの右の ▾ でも開く（右クリックに気づかなくても選べるように。作業中で中断のボタンだけのときも出す）。
  * plain のとき（会話の圧縮中）は、作業中でもふだんの見た目（送信ボタンの左のもの・送信・▾）にし、中断のボタンを出さない
- * （圧縮の間は返答もツールも動かない。Esc を 2 回押す中断は効く）。送り方の切り替え（いま = 圧縮のあとのやり取りが終わってから送る /
+ * （圧縮の間は返答もツールも動かない。中断のキーを 2 回押す中断は効く）。送り方の切り替え（いま = 圧縮のあとのやり取りが終わってから送る /
  * あとで = 送信待ち）は出す
  */
 export function ComposerActions({
@@ -46,18 +49,19 @@ export function ComposerActions({
   recording,
   hasContent,
   sendLabel,
+  sendCommand,
   onSubmit,
   sendTargets,
   plain,
 }: {
   busy?: boolean;
   stopping?: boolean;
-  /** Esc を 1 回押して、もう一度で中断する待ち */
+  /** 中断のキーを 1 回押して、もう一度で中断する待ち */
   stopArmed: boolean;
   onStop?: () => void;
   /** 送ると待ちの列に入れる・送り方を選ぶ（作業中・送信待ちがあるとき） */
   queueing: boolean;
-  /** ⌘ / ⌘⇧ を押している間の、Enter で使われる送り方 */
+  /** ⌘ / ⌘⇧ を押している間の、送るキーで使われる送り方 */
   heldMode?: SendWhen;
   busyControls?: ReactNode;
   trailing?: ReactNode;
@@ -67,6 +71,8 @@ export function ComposerActions({
   recording: boolean;
   hasContent: boolean;
   sendLabel?: string;
+  /** この欄の送るキー（送信ボタンの説明の見出しと読み上げに、いまのキーを添える。なければ添えない） */
+  sendCommand: KeyEntry;
   onSubmit: () => void;
   sendTargets?: SendTargetItem[];
   /** 作業中でも、ふだんの見た目にする（会話の圧縮中） */
@@ -75,12 +81,18 @@ export function ComposerActions({
   // ▾ で開くときはボタンの上・右端そろえ（右クリックはその位置）
   const menu = useContextMenu({ side: "above", align: "end" });
   const hasTargets = Boolean(sendTargets?.length);
+  const stopKey = useCommandKeys(composerKeys.stop);
+  const sendShortcut = useCommandShortcut(sendCommand);
+  // 送信ボタンの説明（「名前（説明）」。名前の右に送るキーを添える）
+  const sendName = recording ? "録音を止めて、文字起こしした文を入れてそのまま送る" : (sendLabel ?? (queueing ? "待ちの列に入れる" : "送信"));
+  const sendNotes = recording ? [] : [!sendLabel && queueing && "いまの作業が終わったら送ります", hasTargets && "右クリック・右の ▾ で送り方を選ぶ（質問として送るなど）"].filter(Boolean);
+  const sendTip = sendNotes.length > 0 ? `${sendName}（${sendNotes.join("。")}）` : sendName;
   return (
     <div className="composer-actions">
       {trailing}
       {queueing && busyControls && <span className={cx("busy-controls", heldMode && `held-${heldMode}`)}>{busyControls}</span>}
       {/* 作業中は中断。書いていれば（録音中も）、その横に待ちの列に入れるボタン */}
-      {busy && onStop && !stopping && stopArmed && <span className="composer-stop-hint">もう一度 Esc で中断</span>}
+      {busy && onStop && !stopping && stopArmed && <span className="composer-stop-hint">{stopKey ? `もう一度 ${stopKey} で中断` : "もう一度押すと中断"}</span>}
       {busy && onStop && stopping && <span className="composer-stop-hint stopping">停止中…</span>}
       {voice && <span className="composer-voice">{voice}</span>}
       {/* 丸いボタン（中断・送信）と ▾ は詰めて 1 組に並べる */}
@@ -88,7 +100,7 @@ export function ComposerActions({
         {busy && onStop && !plain && (
           <button
             className={cx("send-button stop", stopping && "stopping")}
-            title={stopping ? "停止中…（サブエージェント・裏のコマンドが終わるのを待っています）" : "中断（チャット欄で Esc を 2 回）"}
+            title={stopping ? "停止中…（サブエージェント・裏のコマンドが終わるのを待っています）" : stopKey ? `中断（チャット欄で ${stopKey} を 2 回）` : "中断"}
             aria-label={stopping ? "停止中" : "中断"}
             aria-busy={stopping || undefined}
             disabled={stopping}
@@ -100,17 +112,8 @@ export function ComposerActions({
         {(plain || !busy || !onStop || (queueing && (hasContent || recording))) && (
           <button
             className="send-button"
-            title={
-              recording
-                ? "録音を止めて、文字起こしした文を入れてそのまま送る（Enter）"
-                : `${
-                    sendLabel
-                      ? `${sendLabel}（Enter）`
-                      : queueing
-                        ? "待ちの列に入れる（Enter）。いまの作業が終わったら送ります"
-                        : "送信（Enter）"
-                  }${hasTargets ? "。右クリック・右の ▾ で送り方を選ぶ（質問として送るなど）" : ""}`
-            }
+            {...tipProps(sendTip, sendShortcut?.label)}
+            aria-keyshortcuts={(canSend && sendShortcut?.aria) || undefined}
             aria-label={recording ? "文字起こしして送信" : (sendLabel ?? (queueing ? "待ちの列に入れる" : "送信"))}
             disabled={!canSend}
             onClick={onSubmit}

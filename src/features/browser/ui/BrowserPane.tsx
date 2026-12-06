@@ -2,6 +2,8 @@ import "./BrowserPane.css";
 import type { WebviewTag } from "electron";
 import { ArrowLeft, ArrowRight, ChevronDown, ExternalLink, Globe, RefreshCw, Wrench, X } from "lucide-react";
 import { useCallback, useEffectEvent, useRef, useState, type FormEvent } from "react";
+import { DEVTOOLS_MENU_ID } from "@shared/foundation/ipc/appMenu";
+import { REFRESH_COMMAND_ID } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useExternalBrowser } from "@/foundation/ui/external/externalApps";
 import { normalizeUrl } from "@/foundation/ui/lib/url";
@@ -9,6 +11,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { HandOffButton } from "@/features/attachments/ui";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { DockMenu } from "./DockMenu";
+import { browserKeys } from "./keys";
 import { DEVTOOLS_DOCK_LABELS, useDevtools } from "./useDevtools";
 import { useAgentRegistration } from "./agentBrowsing";
 import { browserHandOffItem } from "./browserHandOff";
@@ -17,6 +20,7 @@ import { BrowserPageMenu, useBrowserPageMenu } from "./BrowserPageMenu";
 import { useBrowserTextMenu } from "./useBrowserTextMenu";
 import { isDesktopApp } from "./native";
 import { useWebviewEvents } from "./useWebviewEvents";
+import { useBrowserKeys } from "./useBrowserKeys";
 import { ExternalAnchor } from "@/foundation/ui/external/ExternalAnchor";
 
 interface Props {
@@ -60,6 +64,23 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
   const pageMenu = useBrowserPageMenu(view, visible);
   const textMenu = useBrowserTextMenu(visible);
   const notifyChange = useEffectEvent((page: { url: string; title: string }) => onChange?.(page));
+  const addressRef = useRef<HTMLInputElement>(null);
+  // ⌘R・⇧⌘R・⌥⌘I・⌘L・⌘[ ⌘]・⌘T（ピントがこのタブの中にあるとき。ページの中で押したキーはアプリのメニューから届く）。戻る・進むはツールバーのボタンと同じ
+  const onKeyDown = useBrowserKeys(paneRef, ref, visible, {
+    toggleDevtools: devtools.toggle,
+    focusAddress: () => {
+      // ピントが欄にあれば onFocus が来ないので、ここでも選ぶ
+      addressRef.current?.focus();
+      addressRef.current?.select();
+    },
+    back: () => {
+      if (nav.back) ref.current?.goBack();
+    },
+    forward: () => {
+      if (nav.forward) ref.current?.goForward();
+    },
+    newTab: () => onOpenTab("", false),
+  });
 
   // ページの移動・題・読み込みの様子をアドレス欄・戻る進む・タブの表示に写す
   useWebviewEvents(ref, (view) => {
@@ -134,18 +155,20 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
   }
 
   return (
-    <div ref={paneRef} className="browser-pane" onContextMenu={textMenu.onContextMenu}>
+    <div ref={paneRef} className="browser-pane" onContextMenu={textMenu.onContextMenu} onKeyDown={onKeyDown}>
       <form className="browser-toolbar bar" onSubmit={go}>
-        <IconButton icon={ArrowLeft} label="戻る" iconSize={15} type="button" disabled={!nav.back} onClick={() => ref.current?.goBack()} />
-        <IconButton icon={ArrowRight} label="進む" iconSize={15} type="button" disabled={!nav.forward} onClick={() => ref.current?.goForward()} />
+        <IconButton icon={ArrowLeft} label="戻る" command={browserKeys.back} iconSize={15} type="button" disabled={!nav.back} onClick={() => ref.current?.goBack()} />
+        <IconButton icon={ArrowRight} label="進む" command={browserKeys.forward} iconSize={15} type="button" disabled={!nav.forward} onClick={() => ref.current?.goForward()} />
         <IconButton
           type="button"
           icon={loading ? X : RefreshCw}
           iconSize={loading ? 15 : 14}
           label={loading ? "読み込みを止める" : "再読み込み"}
+          command={loading ? null : REFRESH_COMMAND_ID}
           onClick={() => (loading ? ref.current?.stop() : ref.current?.reload())}
         />
         <input
+          ref={addressRef}
           className="browser-address"
           type="text"
           aria-label="URL"
@@ -163,6 +186,7 @@ export function BrowserPane({ url, onChange, agentTarget, visible, onOpenTab }: 
             icon={Wrench}
             label={devtoolsShown ? "開発者ツールを閉じる" : "開発者ツールを開く"}
             title={devtoolsShown ? "開発者ツールを閉じる" : `開発者ツールを開く（${DEVTOOLS_DOCK_LABELS[devtools.dock]}）`}
+            command={DEVTOOLS_MENU_ID}
             iconSize={14}
             type="button"
             aria-pressed={devtoolsShown}

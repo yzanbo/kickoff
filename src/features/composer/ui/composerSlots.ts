@@ -3,6 +3,7 @@
 // （描くときに待たない。帯・メーター・マイクが遅れて出て、下の行の幅の測り直しが漏れないように。音声の hooks は描く前に決まっていないといけない）
 import type { ComponentType, KeyboardEvent, ReactNode } from "react";
 import type { Attachment } from "@shared/chat/types";
+import type { KeyEntry } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 import type { VoiceReply } from "./selectors";
 
@@ -36,6 +37,8 @@ export interface FieldBridge {
   read(): { text: string; start: number; end: number };
   /** 文を入れ替えてキャレットを caret に置く。sendNow なら入れたあとそのまま送る（録音中に送ったとき） */
   write(text: string, caret: number, sendNow: boolean): void;
+  /** 欄の送る・決めるキー（録音中のマイク・音声モードの帯の説明に添える） */
+  submitKey: KeyEntry;
 }
 
 /** 欄 1 つの音声入力（マイク） */
@@ -44,8 +47,10 @@ export interface FieldVoice {
   recording: boolean;
   /** 録音を止めて文字にし、入れてから送る（write の sendNow） */
   finishAndSend(): void;
-  /** ⌘⇧Space で録音の開始・停止・録音中と文字起こし中の Esc でやめる（扱ったら true） */
+  /** 録音の開始・停止のキーと、録音中・文字起こし中のやめるキー（音声の機能が宣言する。扱ったら true） */
   onKeyDown(e: KeyboardEvent<HTMLElement>): boolean;
+  /** 録音の開始・停止のキーの表示（欄の説明に添える。キーがなければ null） */
+  toggleKey: string | null;
   /** マイクのボタン */
   button: ReactNode;
   /** 失敗の文と「もう一度」（欄の下に置く） */
@@ -73,6 +78,8 @@ export interface FieldVoiceMode {
   /** すぐ送る音声モード（文を書く欄を隠して帯を出す） */
   sends: boolean;
   stop(): void;
+  /** 音声モードの間の、やめるキー（音声の機能が宣言する。扱ったら true） */
+  onKeyDown(e: KeyboardEvent<HTMLElement>): boolean;
   /** チャット欄から送る前（新しいチャットなら引き継ぐ印を付ける） */
   beforeSend(): void;
   /** チャット欄から送った（止めていた読み上げを戻す） */
@@ -103,8 +110,8 @@ const orderOf = (s: ComposerSlot) => ("order" in s ? s.order : 0);
 export const composerSlots = definePoint<ComposerSlot>("composerSlots", { key: (s) => `${s.kind}:${s.id}`, order: (a, b) => orderOf(a) - orderOf(b) });
 
 /** 音声の登録がないとき（音声なし） */
-export const NO_VOICE: FieldVoice = { recording: false, finishAndSend: () => {}, onKeyDown: () => false, button: null, error: null };
-const NO_VOICE_MODE: FieldVoiceMode = { active: false, sends: false, stop: () => {}, beforeSend: () => {}, noteSent: () => {}, panel: null, button: null };
+export const NO_VOICE: FieldVoice = { recording: false, finishAndSend: () => {}, onKeyDown: () => false, toggleKey: null, button: null, error: null };
+const NO_VOICE_MODE: FieldVoiceMode = { active: false, sends: false, stop: () => {}, onKeyDown: () => false, beforeSend: () => {}, noteSent: () => {}, panel: null, button: null };
 const NO_VOICE_HOOKS: ComposerVoiceHooks = { useField: () => NO_VOICE, useMode: () => NO_VOICE_MODE };
 
 interface ComposerParts {

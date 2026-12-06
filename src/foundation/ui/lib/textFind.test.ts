@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { findInTexts, findOptionOfKey, findPattern, spansIn, stepMatch } from "./textFind";
+import { findInTexts, findPattern, spansIn, stepMatch } from "./textFind";
 
 test("findInTexts: ノードごとに、大文字・小文字を区別せず前から順に合う位置を返す（重ならない）", () => {
   assert.deepEqual(findInTexts(["Abc abc", "x", "ABCabc"], "abc"), [
@@ -58,16 +58,6 @@ test("findPattern: 空なら null、正規表現として読めなければ誤�
   assert.deepEqual(spansIn("(((", bad), []);
   // 正規表現でなければ同じ文字も探せる
   assert.deepEqual(spansIn("a(b", findPattern("(")), [{ start: 1, end: 2 }]);
-});
-
-test("findOptionOfKey: ⌥⌘C / ⌥⌘W / ⌥⌘R を探し方の切り替えに読み、ほかの修飾キーが付けば読まない", () => {
-  const key = (code: string, mods: Partial<{ metaKey: boolean; altKey: boolean; ctrlKey: boolean; shiftKey: boolean }> = {}) => ({ code, metaKey: true, altKey: true, ctrlKey: false, shiftKey: false, ...mods });
-  assert.equal(findOptionOfKey(key("KeyC")), "caseSensitive");
-  assert.equal(findOptionOfKey(key("KeyW")), "wholeWord");
-  assert.equal(findOptionOfKey(key("KeyR")), "regex");
-  assert.equal(findOptionOfKey(key("KeyX")), null);
-  assert.equal(findOptionOfKey(key("KeyC", { altKey: false })), null);
-  assert.equal(findOptionOfKey(key("KeyC", { shiftKey: true })), null);
 });
 
 test("stepMatch: 端で回り込み、まだ選んでいなければ次は最初・前は最後", () => {

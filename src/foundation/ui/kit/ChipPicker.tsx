@@ -3,6 +3,7 @@ import { ChevronDown, type LucideIcon } from "lucide-react";
 import { useId, type CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChoiceMenu } from "./ChoiceMenu";
+import { TagButton } from "./Tag";
 import { useContextMenu } from "./useContextMenu";
 
 /**
@@ -54,10 +55,9 @@ export function ChipPicker<T extends string>({
   const id = useId();
   return (
     <>
-      <button
-        type="button"
-        className={cx("tag", className, "chip-picker", empty && "is-empty")}
-        data-look="outline"
+      <TagButton
+        look="outline"
+        className={cx(className, "chip-picker", empty && "is-empty")}
         style={hue === undefined ? undefined : ({ "--hue": hue } as CSSProperties)}
         data-chip-picker={id}
         data-tip={inactive ?? tip}
@@ -73,7 +73,7 @@ export function ChipPicker<T extends string>({
         {kind && <span className="chip-kind">{kind}</span>}
         <span className="chip-name">{name}</span>
         <ChevronDown size={11} aria-hidden className="chip-picker-caret" />
-      </button>
+      </TagButton>
       {menu.menu && (
         <ChoiceMenu
           at={menu.menu.at}

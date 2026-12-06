@@ -3,15 +3,15 @@ import { Columns2, Rows2, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { useCommandKeys } from "@/foundation/ui/commands";
 import { dragAttrs } from "@/foundation/ui/kit/drag/dragAttrs";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { homePane, leavesOf, topRightPane, type PaneLeaf } from "@/features/panel/ui/layout/paneTree";
+import { isHomePane, leavesOf, topRightPane, type PaneLeaf } from "@/features/panel/ui/layout/paneTree";
 import type { TabDrag } from "@/features/panel/ui/tabs/useTabDrag";
 import { confirmTabsClose } from "@/features/panel/ui/state/closeTabs";
 import { splitShownTab } from "@/features/panel/ui/state/actions";
 import { surfaceOf } from "@/features/panel/ui/state/panelStore";
 import { PaneTab } from "@/features/panel/ui/tabs/PaneTab";
+import { tabKeyAttrs } from "@/features/panel/ui/tabs/shownTabOrder";
 import type { PanelViewMenu } from "@/features/panel/ui/tabs/PanelViewMenu";
 import type { TabRename } from "@/features/panel/ui/tabs/useTabRename";
 import { PanelCloseButton, PanelTools, type PanelFrame } from "./PanelTools";
@@ -51,11 +51,9 @@ export function TabBar({
   onTabMenu: (tabKey: string, e: React.MouseEvent) => void;
 }) {
   const rules = surfaceOf(panel.surface)!;
-  const splitKeys = useCommandKeys("panel.splitRight");
   const leaves = leavesOf(panel.layout.root);
   const split = leaves.length > 1;
-  // 一覧のペイン（サイドバーと連動したチャットのタブが自動で入るペイン）。分けていなければ、そのペインが一覧
-  const home = !split || pane.id === homePane(panel.layout).id;
+  const home = isHomePane(panel.layout, pane.id);
   // タブを 2 行にする（「表示」のメニューの「2 行で表示」。名前の下にグループ・作業場所のバッジ）。チャットを出す欄だけ
   const [tabTwoLine] = useSetting(storage.settings.tabTwoLine);
   const twoLine = tabTwoLine && panel.kinds.has("chat");
@@ -95,7 +93,7 @@ export function TabBar({
           insertAt && !insertAt.after && insertAt.index === i && "split-insert-before",
           insertAt && (insertAt.after || insertAt.index === count) && i === insertAt.index - 1 && "split-insert-after",
         )}
-        extra={{ ...drag.tabProps(t.key), ...dragAttrs(null, { source: drag.dragging === t.key }), onContextMenu: (e) => onTabMenu(t.key, e) }}
+        extra={{ ...drag.tabProps(t.key), ...dragAttrs(null, { source: drag.dragging === t.key }), ...tabKeyAttrs(t.key), onContextMenu: (e) => onTabMenu(t.key, e) }}
         rename={rename}
       />
     );
@@ -105,6 +103,7 @@ export function TabBar({
     <div
       className={cx("panel-tabs", slideInner && "slide-pane-inner", insertAt !== null && pane.tabs.length === 0 && "split-insert-bar")}
       role="tablist"
+      data-pane-id={pane.id}
       inert={!panel.panelOpen}
       onPointerDown={() => panel.focusPane(pane.id)}
       onContextMenu={view.has ? view.open : undefined}
@@ -131,7 +130,7 @@ export function TabBar({
       <span className="panel-bar-buttons panel-pane-tools">
         {rules.splitButtons !== false && (
           <>
-            <IconButton icon={Columns2} label="右に分ける" title={`右に分ける（${splitKeys}）`} iconSize={14} onClick={() => splitShownTab(panel.key, "row", pane.id)} />
+            <IconButton icon={Columns2} label="右に分ける" command="panel.splitRight" iconSize={14} onClick={() => splitShownTab(panel.key, "row", pane.id)} />
             <IconButton icon={Rows2} label="下に分ける" iconSize={14} onClick={() => splitShownTab(panel.key, "column", pane.id)} />
           </>
         )}

@@ -5,7 +5,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
 import { findInTexts, findPattern, stepMatch } from "@/foundation/ui/lib/textFind";
 import { createFindMarks, findTextNodes, framesIn } from "./findMarks";
-import { FindField, findCountText } from "./FindField";
+import { FindField, findCountText, useFindFieldFocus } from "./FindField";
 
 /** 中身が変わってから探し直すまで（読み込み・色付けが続けて届いても 1 回にまとめる） */
 const RESEARCH_DELAY_MS = 150;
@@ -77,14 +77,7 @@ export function FindBar({
     if (scroll) range.startContainer.parentElement?.scrollIntoView({ block: "center", inline: "nearest" });
   };
 
-  // 開いたとき・もう一度 ⌘F を押したとき: 欄にピントを置いて、前に打った文を選ぶ
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [focusSignal]);
+  useFindFieldFocus(inputRef, focusSignal);
 
   // 文字を変えたら探し直して、最初の一致へ
   const researchFirst = useEffectEvent(() => {

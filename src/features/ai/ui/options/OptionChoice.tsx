@@ -1,13 +1,15 @@
 import "./OptionChoice.css";
 import { ChevronDown } from "lucide-react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { anchorPlacement } from "@/foundation/ui/lib/floating";
 import { ChoiceMenu, type ChoiceGroup } from "@/foundation/ui/kit/ChoiceMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { aiKeys } from "@/features/ai/ui/keys";
 
 /**
- * チャット欄の選択（アイコン・名前・▾ のボタン）。押す・↑↓ で上に選ぶメニュー（ChoiceMenu）を開き、
- * 選ぶ・Esc・外側のクリックで閉じてボタンにピントを戻す
+ * チャット欄の選択（アイコン・名前・▾ のボタン）。押す・開くキー（aiKeys.openOptionMenu。既定 ↑↓）で上に選ぶメニュー（ChoiceMenu）を開き、
+ * 選ぶ・メニューを閉じるキー・外側のクリックで閉じてボタンにピントを戻す
  */
 export function OptionChoice<T extends string>({
   value,
@@ -44,7 +46,7 @@ export function OptionChoice<T extends string>({
     button.current?.focus();
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (menu.isOpen || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    if (menu.isOpen || !matchKeyOf(e, aiKeys.openOptionMenu)) return;
     e.preventDefault();
     open();
   };

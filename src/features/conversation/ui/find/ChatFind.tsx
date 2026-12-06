@@ -1,7 +1,8 @@
 import "./ChatFind.css";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { consumeKey, isKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeys, withKey } from "@/foundation/ui/commands";
+import { consumeKey } from "@/foundation/ui/lib/keys";
 import { findPattern, spansIn, type FindPattern } from "@/foundation/ui/lib/textFind";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import { useChatScreen, useTimelineNav } from "@/features/chat/ui";
@@ -9,6 +10,7 @@ import { focusComposer } from "@/features/composer/ui";
 import { useCell } from "@/foundation/ui/store";
 import { chatTail } from "@/features/chat/ui";
 import { useChatHotkey } from "@/features/conversation/ui/chatHotkeys";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { useFindOptions } from "@/foundation/ui/hooks/useFindOptions";
 import { FindField, findCountText } from "@/foundation/ui/kit/FindField";
 import { createFindMarks, findTextNodes } from "@/foundation/ui/kit/findMarks";
@@ -124,10 +126,11 @@ export function ChatFind({
     });
   };
 
-  // ⌘F: 見出しの行の検索欄にピントを移し、前に打った文を選んで打ち直せるようにする（アプリ全体の ⌘F より先に、捕捉で受け取る）
+  // 検索のキー（⌘F）: 見出しの行の検索欄にピントを移し、前に打った文を選んで打ち直せるようにする（アプリ全体のページの中を探すキーより先に、捕捉で受け取る）
+  const findKey = useCommandKeys(conversationKeys.find);
   useChatHotkey(
     root,
-    (e) => isKey(e, "f", { meta: true }) || isKey(e, "f", { ctrl: true }),
+    conversationKeys.find,
     (e) => {
       const input = inputRef.current;
       if (!input) return;
@@ -146,7 +149,7 @@ export function ChatFind({
       value={query}
       onChange={setQuery}
       placeholder="このチャットを検索"
-      inputProps={{ title: "このチャットの中を検索（⌘F）" }}
+      inputProps={{ title: withKey("このチャットの中を検索", findKey) }}
       invalid={invalid}
       options={options}
       onToggleOption={toggle}
@@ -154,13 +157,16 @@ export function ChatFind({
       canStep={matches.length > 0}
       onStep={go}
       closeLabel="検索の文を消す"
-      // 閉じる・Esc: 文を消して印を外す（見出しの欄は残る）。Esc はチャット欄にピントを戻し、パネルを閉じる Esc より先に受け取る
+      // 閉じる: 文を消して印を外す（見出しの欄は残る）。文を消してチャット欄へ戻るキー（Esc）は、チャット欄にピントを戻し、
+      // 検索を閉じるキー（find.close）・パネルを閉じる Esc より先に受け取る
       onClose={() => (setQuery(""), inputRef.current?.focus())}
-      onEscape={(e) => {
+      onKeyDown={(e) => {
+        if (!matchKeyOf(e, conversationKeys.findClear)) return false;
         consumeKey(e);
         e.nativeEvent.stopImmediatePropagation();
         setQuery("");
         focusComposer(chatId);
+        return true;
       }}
       className={cx("chat-find", query && "active", floating && "detached")}
       onPointerDown={(e) => {

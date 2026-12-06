@@ -2,10 +2,11 @@ import "./DataGrid.css";
 import { ArrowDown, ArrowUp, ArrowUpRight, KeyRound } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { DbColumnInfo, DbSort, DbValue } from "@shared/database/types";
+import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isCancelKey, isComposing, isKey, isSubmitKey } from "@/foundation/ui/lib/keys";
-import { cellKind, cellText } from "@/features/database/ui/dbFormat";
+import { cellCopyText, cellKind, cellText } from "@/features/database/ui/dbFormat";
+import { databaseKeys } from "@/features/database/ui/keys";
 import type { ColumnKeys } from "./dbRowTools";
 import { editableText, type TableCellState, type TableRowState } from "./tableEdits";
 import { COLUMN_WIDTH, INDEX_WIDTH, ROW_HEIGHT, colLeft, scrollToReveal, visibleRange } from "./gridWindow";
@@ -13,7 +14,13 @@ import { COLUMN_WIDTH, INDEX_WIDTH, ROW_HEIGHT, colLeft, scrollToReveal, visible
 /** 行の番号の列はいつもグリッドの 1 列目 */
 const INDEX_PLACE: CSSProperties = { gridColumn: 1 };
 
-const MOVES: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+/** セルを動くキーと、動く向き（行・列） */
+const MOVES: readonly { entry: KeyEntry; row: number; col: number }[] = [
+  { entry: databaseKeys.cellUp, row: -1, col: 0 },
+  { entry: databaseKeys.cellDown, row: 1, col: 0 },
+  { entry: databaseKeys.cellLeft, row: 0, col: -1 },
+  { entry: databaseKeys.cellRight, row: 0, col: 1 },
+];
 
 /** セルの書き直し（テーブルのデータ。渡したときだけ） */
 export interface DataGridEdit {
@@ -25,8 +32,8 @@ export interface DataGridEdit {
 }
 
 /**
- * DB の結果の表（テーブルのデータ・SQL の結果で共通）。行も列も見えている所だけ描く。見出しで onSort（⇧ で足す）、セルを押して選び ⌘C・↑↓←→。
- * edit を渡すと、ダブルクリック・Enter・F2 でセルを書き直す（Enter で決める・Shift+Enter で改行・Esc でやめる・外を押すと決める）
+ * DB の結果の表（テーブルのデータ・SQL の結果で共通）。行も列も見えている所だけ描く。見出しで onSort（⇧ で足す）、セルを押して選び、値をコピー・セルを動くキー（databaseKeys の copyCell・cellUp など）。
+ * edit を渡すと、ダブルクリック・書き直すキー（databaseKeys.editCell。既定 Enter・F2）でセルを書き直す（決める・やめるは databaseKeys の commitCellEdit・cancelCellEdit。Shift+Enter で改行・外を押すと決める）
  */
 export function DataGrid({
   columns,
@@ -126,26 +133,28 @@ export function DataGrid({
     if (refocus) scroller.current?.focus();
   };
 
+  // 変換中のキーはどの項目にも合わない（matchKeyOf）
   const onKeyDown = (e: KeyboardEvent) => {
-    if (editing || !picked || isComposing(e)) return;
-    if ((e.metaKey || e.ctrlKey) && e.key === "c") {
+    if (editing || !picked) return;
+    if (matchKeyOf(e, databaseKeys.copyCell)) {
       const value = rows[picked.row]?.[picked.col];
-      if (value === undefined) return;
+      // 足す行の既定値のセルはまだ値がない（右クリックの「値をコピー」と同じく写さない）
+      const text = value === undefined || edit?.cellState(picked.row, picked.col) === "default" ? null : cellCopyText(value);
+      if (text === null) return;
       e.preventDefault();
-      // NULL・空文字は空で写す（セルに出した文を写さない）
-      void navigator.clipboard.writeText(value === null || value === "" ? "" : cellText(value));
+      void navigator.clipboard.writeText(text);
       return;
     }
-    if (edit && (isKey(e, "Enter") || isKey(e, "F2"))) {
+    if (edit && matchKeyOf(e, databaseKeys.editCell)) {
       e.preventDefault();
       startEdit(picked.row, picked.col);
       return;
     }
-    const move = MOVES[e.key];
-    if (move && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    const move = MOVES.find((m) => matchKeyOf(e, m.entry));
+    if (move) {
       e.preventDefault();
-      const row = Math.min(rows.length - 1, Math.max(0, picked.row + move[0]));
-      const col = Math.min(columns.length - 1, Math.max(0, picked.col + move[1]));
+      const row = Math.min(rows.length - 1, Math.max(0, picked.row + move.row));
+      const col = Math.min(columns.length - 1, Math.max(0, picked.col + move.col));
       setPicked({ row, col });
       reveal(row, col);
     }
@@ -254,10 +263,11 @@ export function DataGrid({
             }}
             onBlur={() => finishEdit(true, false)}
             onKeyDown={(e) => {
-              if (isSubmitKey(e) && !e.metaKey && !e.ctrlKey) {
+              // Shift+Enter（databaseKeys.cellNewline）は欄の既定の動きで改行する
+              if (matchKeyOf(e, databaseKeys.commitCellEdit)) {
                 e.preventDefault();
                 finishEdit(true, true);
-              } else if (isCancelKey(e)) {
+              } else if (matchKeyOf(e, databaseKeys.cancelCellEdit)) {
                 // パネルを閉じる Esc などに渡さない
                 e.preventDefault();
                 e.stopPropagation();

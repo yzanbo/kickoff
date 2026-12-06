@@ -3,9 +3,10 @@ import { Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { MAX_TAG_LENGTH, UNTAGGED } from "@shared/projects/tags";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isRenameKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
@@ -16,7 +17,7 @@ const TAG_DRAG_TYPE = "application/x-kickoff-project-tag";
 
 /**
  * 見出しの 3 行目「タグ」: 使っているタグを小さなボタンで並べ、押すたびにそのタグでの絞り込みを付け外しする（複数選べ、選んだタグのどれかが付いているプロジェクトを出す。「タグなし」も選べる）。
- * タグはドラッグで並べ替え（並びはプロジェクトの右クリックのタグにも効く）、右クリックで名前の変更・削除、ピントがあるときの Enter で名前の変更（ビューのタブ・チャットの行と同じ。
+ * タグはドラッグで並べ替え（並びはプロジェクトの右クリックのタグにも効く）、右クリックで名前の変更・削除、ピントがあるときの Enter で名前の変更（ビューのタブ・チャットの行と同じ itemKeys.rename。
  * 名前の変更・削除は付いているすべてのプロジェクトに効く。「タグなし」は動かせず、名前も変えられない）。
  * どのプロジェクトにもタグがなければ行ごと出さない（見出しの 1・2 行目のボタンを増やさず、狭いサイドバーでも文字を残すため）。
  * 値はサイドバー・全プロジェクトの画面・⌘⇧A・プロジェクトの切り替えで共通（useProjectTagFilter）
@@ -48,8 +49,8 @@ export function TagFilterRow() {
           ...drag.itemProps(tag),
           onContextMenu: (e) => menu.open(e, tag),
           onKeyDown: (e) => {
-            // Enter で名前を変える（押すのは Space）
-            if (!isRenameKey(e)) return;
+            // 名前を変えるキーで名前を変える（押すのは Space）
+            if (!matchKeyOf(e, itemKeys.rename)) return;
             e.preventDefault();
             setRenaming(tag);
           },
@@ -87,7 +88,7 @@ export function TagFilterRow() {
       </div>
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label={`タグ「${menu.menu.value}」`} onClose={menu.close}>
-          <MenuItem title="Enter でも変えられます" onSelect={() => setRenaming(menu.menu?.value)}>
+          <MenuItem command={itemKeys.rename} onSelect={() => setRenaming(menu.menu?.value)}>
             <Pencil size={14} aria-hidden /> 名前を変更
           </MenuItem>
           <MenuItem danger onSelect={() => menu.menu && void deleteTag(projects, menu.menu.value)}>

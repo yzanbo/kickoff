@@ -1,8 +1,9 @@
 // projects の画面の API（ほかの機能から読むもの）
 import { storage } from "./storage";
 
-export { openToolView } from "./toolPanel/toolViewOpenRequests";
+export { inToolPanelWindow, openToolView } from "./toolPanel/toolViewOpenRequests";
 export { shownToolView } from "./toolPanel/toolView";
+export { toolViewContributions } from "./toolPanel/toolViewKeys";
 export { addProject, currentProjectsIndex, useProjects } from "./stores/projects";
 export { reorderableIds } from "./projectOrder";
 export { ProjectPickFlyout } from "./ProjectPickFlyout";
@@ -16,7 +17,7 @@ export { viewWindowScope } from "./toolPanel/viewWindow";
 export { canShowProjectView, projectViewOf, projectViews } from "./projectViews";
 export { projectHeaderStats, type ProjectHeaderStat } from "./projectHeaderStats";
 export type { ProjectViewBadge, ProjectViewBadgeProps, ProjectViewContext, ProjectViewDef } from "./projectViews";
-export { ALL_PROJECTS_ROUTE, allViewContributions, allViews, availableAllViews, resolveAllView, type AllViewDef } from "./allViews/allViews";
+export { ALL_PROJECTS_ROUTE, allViewCommandId, allViewContributions, allViews, availableAllViews, resolveAllView, type AllViewDef } from "./allViews/allViews";
 export { AllViewHost } from "./allViews/AllViewHost";
 export { AllViewDetail, AllViewError, AllViewNote, AllViewOwner, AllViewPage, AllViewSection, AllViewSplit } from "./allViews/AllViewPage";
 export { projectFoldKey, projectSection, type AllViewSectionBase } from "./allViews/allViewModel";

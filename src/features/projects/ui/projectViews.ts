@@ -49,7 +49,9 @@ export interface ProjectViewContext {
   openNote?: { projectId: number; area: string; path: string; line?: number };
   /** ツールパネルの履歴で選ぶよう頼まれたコミット（1 回だけ） */
   openCommit?: CommitTarget;
-  /** 頼まれたファイル・ノートを開いたら呼ぶ（ツールパネルの頼みを片付ける） */
+  /** ツールパネルのノートの画面で、新しいノートを作るよう頼まれた（1 回だけ） */
+  newNote?: boolean;
+  /** 頼まれたファイル・ノートを開いた・新しいノートの頼みを受け取ったら呼ぶ（ツールパネルの頼みを片付ける） */
   takeRequest?(): void;
   /** チャットの右の欄のとき、どのチャットの右の欄か */
   chatId?: number;
@@ -115,6 +117,11 @@ export interface ProjectViewDef {
   Page: ComponentType<ProjectViewContext>;
   /** ツールバーのアイコンの数（hook。描くアイコンごとに 1 回呼ぶ） */
   useBadge?(props: ProjectViewBadgeProps): ProjectViewBadge;
+  /**
+   * この画面をツールパネルに開く、ほかの操作（キーの登録の一覧の id。検索の ⌘⇧F）。ツールバーのアイコンが開くときは、開く・閉じるの項目に
+   * キーがなければ、こちらのキーを説明と読み上げに添える（閉じるときは添えない。この操作は開くだけで閉じないため）
+   */
+  openCommand?: string;
 }
 
 export const projectViews = definePoint<ProjectViewDef>("projectViews", { key: (v) => v.id, order: (a, b) => a.order - b.order });

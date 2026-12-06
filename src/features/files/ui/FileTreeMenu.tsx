@@ -23,7 +23,7 @@ export function FileTreeMenu({ ops, root, ...ctx }: { ops: FileOps; root: string
           g.kind === "paths"
             ? [<PathMenuItems key="paths" root={root} paths={g.paths} dir={g.dir} />]
             : g.items.map((item) => (
-                <MenuItem key={item.label} title={item.title} danger={item.danger} onSelect={item.run}>
+                <MenuItem key={item.label} title={item.title} command={item.command} danger={item.danger} onSelect={item.run}>
                   {createElement(item.icon, { size: 14, "aria-hidden": true })} {item.label}
                 </MenuItem>
               )),

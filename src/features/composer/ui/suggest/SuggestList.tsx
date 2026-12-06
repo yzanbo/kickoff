@@ -4,7 +4,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { PathParts } from "@/foundation/ui/kit/PathParts";
 import type { SuggestController } from "./useSuggest";
 
-/** チャット欄の上に出す / と @ の候補（押すか Enter・Tab で入れる） */
+/** チャット欄の上に出す / と @ の候補（押すか、候補を入れるキー composer.acceptSuggestion で入れる） */
 export function SuggestList({ suggest }: { suggest: SuggestController }) {
   if (!suggest.open) return null;
   const { items, index, kind } = suggest;

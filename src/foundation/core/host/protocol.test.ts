@@ -5,6 +5,7 @@ import { RPC_TIMEOUTS, prefixedClient, prefixedHandlers, timeoutOf } from "./pro
 test("RPC の時間の上限: 名前 → まとまり（<group>.*）→ default の順に引き、null は上限なし", () => {
   assert.equal(timeoutOf(RPC_TIMEOUTS, "ping"), 5_000);
   assert.equal(timeoutOf(RPC_TIMEOUTS, "runningChats"), 1_000);
+  assert.equal(timeoutOf(RPC_TIMEOUTS, "terminal.countOwnedBy"), 1_000);
   assert.equal(timeoutOf(RPC_TIMEOUTS, "close"), 4_500);
   assert.equal(timeoutOf(RPC_TIMEOUTS, "browser.read"), 120_000);
   assert.equal(timeoutOf(RPC_TIMEOUTS, "dbWorker.spawn"), 10_000);

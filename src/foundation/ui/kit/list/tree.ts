@@ -1,4 +1,7 @@
 // 木の行の組み立てとキーの動き（純粋。描くのは TreeView・状態は useTree）
+import { matchKeyOf } from "@/foundation/ui/commands";
+import type { KeyInput } from "@/foundation/ui/lib/keys";
+import { itemKeys, treeKeys } from "@/foundation/ui/kit/keys";
 import { stepIndex } from "./useRovingList";
 
 /** 木の 1 つ。children があればフォルダのように開閉できる（"lazy" は開いたときに子を読み込む） */
@@ -45,36 +48,46 @@ export interface TreeMove<K> {
 }
 
 /**
- * 木のキー: ↑↓ で行を移る（端では回り込む）・Home / End で先頭・最後・→ で開く（開いていれば最初の子へ）・
- * ← で閉じる（閉じていれば親へ）・Space で開く・Enter で名前を変え始める（一覧の決まり。lib/keys の isOpenKey・isRenameKey）。
- * 動かないキーは null
+ * 木のキーの動作と、そのキーの宣言（kit/keys.ts）。開く（Space）・名前を変える（Enter）は、一覧の物と同じ項目を読む（Finder と同じ決まり）
  */
-export function treeKeyMove<K>(rows: readonly TreeRow<K, TreeNode<K>>[], focused: K | null, key: string): TreeMove<K> | null {
+const TREE_KEYS = { ...treeKeys, open: itemKeys.open, rename: itemKeys.rename };
+export type TreeKeyAction = keyof typeof TREE_KEYS;
+const TREE_KEY_ACTIONS = Object.keys(TREE_KEYS) as TreeKeyAction[];
+
+/** 押したキーの木の動作（どれでもないキー・日本語入力の変換中のキーは null。同じキーがいくつかの動作にあれば上に書いたもの） */
+export function treeKeyAction(e: KeyInput): TreeKeyAction | null {
+  return TREE_KEY_ACTIONS.find((action) => matchKeyOf(e, TREE_KEYS[action])) ?? null;
+}
+
+/**
+ * 木のキーの動作で起きること: next / previous で行を移る（端では回り込む）・first / last で先頭・最後・expand で開く（開いていれば最初の子へ）・
+ * collapse で閉じる（閉じていれば親へ）・open で開く・rename で名前を変え始める。動かないときは null
+ */
+export function treeKeyMove<K>(rows: readonly TreeRow<K, TreeNode<K>>[], focused: K | null, action: TreeKeyAction): TreeMove<K> | null {
   const index = rows.findIndex((r) => r.key === focused);
   const row = rows[index] as TreeRow<K> | undefined;
   const focus = (target: TreeRow<K> | undefined): TreeMove<K> | null => (target ? { type: "focus", key: target.key } : null);
-  switch (key) {
-    case "ArrowDown":
-    case "ArrowUp":
-      return focus(rows[stepIndex(index, key === "ArrowDown" ? 1 : -1, rows.length)]);
-    case "Home":
+  switch (action) {
+    case "next":
+    case "previous":
+      return focus(rows[stepIndex(index, action === "next" ? 1 : -1, rows.length)]);
+    case "first":
       return focus(rows[0]);
-    case "End":
+    case "last":
       return focus(rows[rows.length - 1]);
-    case "ArrowRight":
+    case "expand":
       if (!row?.hasChildren) return null;
       if (!row.open) return { type: "open", key: row.key };
       return rows[index + 1]?.parent === row.key ? focus(rows[index + 1]) : null;
-    case "ArrowLeft":
+    case "collapse":
       if (!row) return null;
       if (row.open) return { type: "close", key: row.key };
       return row.parent === null ? null : focus(rows.find((r) => r.key === row.parent));
-    case " ":
+    case "open":
       return row ? { type: "activate", key: row.key } : null;
-    case "Enter":
+    case "rename":
       return row ? { type: "rename", key: row.key } : null;
   }
-  return null;
 }
 
 /**

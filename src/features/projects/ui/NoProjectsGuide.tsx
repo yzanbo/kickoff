@@ -1,5 +1,6 @@
 import "./NoProjectsGuide.css";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
+import { dialogKeys } from "@/foundation/ui/kit/keys";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { useVisibleProjects } from "./useVisibleProjects";
 import { NoProjectsWelcome } from "./ProjectsEmpty";
@@ -15,7 +16,7 @@ export function NoProjectsGuide({ onClose }: { onClose: () => void }) {
   const { archived } = useVisibleProjects();
   return (
     <dialog ref={dialogRef} className="dialog floating no-projects-guide" tabIndex={-1} aria-label="チャットはプロジェクトの中で始めます" onClose={onClose} {...dialog.backdropProps}>
-      <CloseButton title="閉じる（Esc）" iconSize={16} className="no-projects-guide-close" onClick={dialog.close} />
+      <CloseButton command={dialogKeys.close} iconSize={16} className="no-projects-guide-close" onClick={dialog.close} />
       <NoProjectsWelcome archived={archived.length} forNewChat onPick={dialog.close} />
     </dialog>
   );

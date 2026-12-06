@@ -1,13 +1,57 @@
+import { useEffect } from "react";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
-import { commandContext, runCommandKey } from "./commands";
+import { isComposing, mayBeShortcut } from "@/foundation/ui/lib/keys";
+import { commandContext, commands, entryOf, isCommand, readKeyOverrides, runCommand, runCommandKey, type CommandContext } from "./commands";
+import { keyPlacesAt, partKeyTurn } from "./keyPlaces";
+import { onMainCommandRequest } from "./mainWindowRequests";
 
-/** 殻が 1 回: window の keydown でコマンドの表を引いて走らせる（capture の項目はほかより先に受け、受けたらほかへ渡さない = ターミナルに入れない） */
+/** キーを覚える欄（ショートカットの一覧で、新しいキーを押して覚えさせる欄）に付ける印。この中で押したキーは、どこでも効くキーとして走らせない */
+export const keyCaptureProps = { "data-key-capture": "" } as const;
+
+const inKeyCapture = (e: KeyboardEvent): boolean => e.target instanceof Element && e.target.closest("[data-key-capture]") !== null;
+
+/** キーを自分で受ける部品の中で、捕捉の段階で振り分けを決めたキー（ふだんの段階では、どこでも効くキーを走らせない） */
+const settledInPart = new WeakSet<KeyboardEvent>();
+
+/**
+ * 殻が 1 回: window の keydown でキーの登録の一覧を引いて、どこでも効くキーを走らせる（capture の項目はほかより先に受け、受けたらほかへ渡さない = ターミナルに入れない）。
+ * キーを自分で受ける部品（エディタ・ターミナル）の中では、その場所のキーのほかは部品より先に走らせる（keyPlaces.ts）。キーを覚える欄の中のキーは、欄が覚えるので走らせない
+ * （捕捉の段階はその欄より先に来るため、ここで見分ける）。メインのウィンドウは、別ウィンドウで押した本体の項目（fromPopout）も受けて走らせる
+ */
 export function useCommandShortcuts(window: "main" | "popout"): void {
-  const onKey = (phase: "capture" | "bubble") => (e: KeyboardEvent) => {
-    if (!runCommandKey(e, commandContext(window, e), phase)) return;
+  useEffect(() => {
+    if (window !== "main") return;
+    return onMainCommandRequest(({ id, digit }) => {
+      // 頼めるのは fromPopout の項目だけ（本体の部分の開閉などを、ほかのウィンドウから動かさない）
+      const entry = entryOf(id);
+      if (entry && isCommand(entry) && entry.fromPopout === "main") runCommand(id, digit === undefined ? { window } : { window, digit });
+    });
+  }, [window]);
+  useWindowEvent("keydown", (e) => {
+    if (inKeyCapture(e) || settledInPart.has(e) || !runCommandKey(e, commandContext(window, e), "bubble")) return;
     e.preventDefault();
-    if (phase === "capture") e.stopPropagation();
-  };
-  useWindowEvent("keydown", onKey("bubble"));
-  useWindowEvent("keydown", onKey("capture"), true, true);
+  });
+  useWindowEvent(
+    "keydown",
+    (e) => {
+      if (inKeyCapture(e)) return;
+      const ctx = commandContext(window, e);
+      if (!runCommandKey(e, ctx, "capture") && !runBeforePart(e, ctx)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+    true,
+  );
+}
+
+/** 部品の中のキーを、部品より先に、どこでも効くキーとして走らせる（走らせたら true。その場所のキー・部品だけのキー・変換中は部品に任せる） */
+function runBeforePart(e: KeyboardEvent, ctx: CommandContext): boolean {
+  const places = mayBeShortcut(e) ? keyPlacesAt(e) : null;
+  if (!places) return false;
+  const turn = partKeyTurn(e, places, commands.items(), readKeyOverrides());
+  // 変換中のキーは、いままでどおり部品のあと（ふだんの段階）で見る
+  if (turn === "place" || (turn === null && isComposing(e))) return false;
+  settledInPart.add(e);
+  return turn === null && runCommandKey(e, ctx, "bubble");
 }

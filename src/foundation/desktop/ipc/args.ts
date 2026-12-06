@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Same } from "@shared/foundation/contract";
 import { HOME_FOLDER } from "@shared/foundation/path";
 import { webLinkOf } from "@shared/foundation/linkTarget";
-import { EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
+import { APP_MENU_PLACES, EXTERNAL_BROWSER_SETTINGS, EXTERNAL_TERMINALS, FOUNDATION_IPC } from "@shared/foundation/ipc";
 import { THEME_CHOICES } from "@shared/foundation/theme/backgrounds";
 import type { ArgSchemasFor, ArgsOfTable, ZodArgsOf } from "./register";
 
@@ -22,6 +22,8 @@ const terminalId = z.enum(EXTERNAL_TERMINALS.map((t) => t.id));
 const browserId = z.enum(EXTERNAL_BROWSER_SETTINGS);
 const badgeCount = z.number().int().nonnegative();
 const badgeColor = z.string().nullable();
+/** Electron のメニューのキーの書き方（"Shift+Command+R"。修飾キーとキーの名前・記号を + でつなぐ） */
+const acceleratorText = z.string().min(1).max(60).regex(/^[\x21-\x7e]+$/, { message: "メニューのキーの書き方ではありません" });
 /** 外で開く URL の長さの上限（ブラウザが扱える長さより十分大きく、桁違いに長いものだけを断る） */
 const MAX_URL_LENGTH = 32_000;
 
@@ -40,6 +42,7 @@ export const foundationArgs = {
     ]),
     focusMain: none,
     closeSelf: none,
+    requestClose: none,
     setAlwaysOnTop: z.tuple([z.boolean()]),
     listPopouts: none,
   },
@@ -83,6 +86,23 @@ export const foundationArgs = {
   loginItem: {
     get: none,
     set: z.tuple([z.boolean()]),
+  },
+  appMenu: {
+    // 項目はキーの登録の一覧の操作の数ほど、キーは 1 つの操作に何個か、戻すキーは一覧のキーの数ほど。上限は桁違いに多いものを断るため
+    setItems: z.tuple([
+      z
+        .array(
+          z.object({
+            id: z.string().min(1).max(100),
+            place: z.enum(APP_MENU_PLACES),
+            label: z.string().min(1).max(200),
+            accelerators: z.array(acceleratorText).max(20),
+            first: z.literal(true).optional(),
+          }),
+        )
+        .max(200),
+      z.array(z.object({ combo: z.string().min(1).max(100), accelerator: acceleratorText })).max(2000),
+    ]),
   },
   appearance: {
     setTheme: z.tuple([z.enum(THEME_CHOICES)]),

@@ -1,0 +1,88 @@
+/* ==== ショートカットを読み込む前の確かめ（ShortcutImportDialog）。キーのチップ・効く場所のバッジ・読み上げだけの言葉は ShortcutSettings.css のクラス ==== */
+@layer feature {
+  /* 組（変わるキー・読み込めない行） */
+
+  .shortcut-import-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .shortcut-import-title {
+    margin: 0;
+    font-size: var(--fs-12);
+    font-weight: 600;
+  }
+
+  .shortcut-import-help {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    line-height: 1.6;
+  }
+
+  /* 行が多ければ一覧の中でスクロールする（ボタンの行をダイアログの外へ押し出さない） */
+
+  .shortcut-import-list {
+    max-height: 240px;
+    margin: 0;
+    padding: 2px 8px;
+    overflow: auto;
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+    list-style: none;
+  }
+
+  /* 1 行: 左に名前と効く場所のバッジ、右にキー（狭ければどちらも折り返す） */
+
+  .shortcut-import-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 12px;
+    min-height: 30px;
+    padding: 3px 0;
+    font-size: var(--fs-12);
+  }
+
+  .shortcut-import-row + .shortcut-import-row {
+    border-top: 1px solid var(--border);
+  }
+
+  .shortcut-import-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .shortcut-import-keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .shortcut-import-arrow,
+  .shortcut-import-none,
+  .shortcut-import-default,
+  .shortcut-import-reason {
+    color: var(--muted);
+  }
+
+  /* 読み込めない行: 右にファイルのキーと、その下に理由 */
+
+  .shortcut-import-skip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    margin-left: auto;
+    line-height: 1.5;
+    text-align: right;
+  }
+}

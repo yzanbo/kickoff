@@ -1,9 +1,11 @@
 import "./PromptAssist.css";
 import { useState, type RefObject } from "react";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ErrorText } from "./ErrorText";
 import { Field } from "./Field";
+import { dialogKeys } from "./keys";
 
 /** 入力のダイアログに添える、文から入力の案を作ってもらう欄（ワークツリーのブランチ名など。ask の prompt の assist） */
 export interface PromptAssistOptions {
@@ -17,7 +19,7 @@ export interface PromptAssistOptions {
 }
 
 /**
- * 文を書いて「AI で提案」を押すと案が並び、押した案を入力欄に入れる（⌘Enter でも案を作る）。
+ * 文を書いて「AI で提案」を押すと案が並び、押した案を入力欄に入れる（案を作るキー dialogKeys.suggest（⌘Enter）でも案を作る）。
  * 入力欄が空なら、いちばん目の案をそのまま入れる
  */
 export function PromptAssist({
@@ -34,9 +36,10 @@ export function PromptAssist({
 }) {
   const [text, setText] = useState("");
   const [options, setOptions] = useState<string[]>([]);
-  // 作っている間は押せない（ボタン・⌘Enter とも）
+  // 作っている間は押せない（ボタン・キーとも）
   const action = useAction<"suggest">();
   const busy = action.busy !== null;
+  const suggestKey = useCommandKeys(dialogKeys.suggest);
 
   const run = () => {
     if (!text.trim() || busy) return;
@@ -49,7 +52,7 @@ export function PromptAssist({
 
   return (
     <div className="prompt-assist">
-      <Field label={assist.label} help="⌘Enter でも案を作ります">
+      <Field label={assist.label} help={suggestKey && `${suggestKey} でも案を作ります`}>
         <textarea
           ref={textRef}
           rows={3}
@@ -58,10 +61,9 @@ export function PromptAssist({
           maxLength={4000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && e.metaKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              run();
-            }
+            if (!matchKeyOf(e, dialogKeys.suggest)) return;
+            e.preventDefault();
+            run();
           }}
         />
       </Field>

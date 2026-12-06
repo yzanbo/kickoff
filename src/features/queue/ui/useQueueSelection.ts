@@ -1,22 +1,23 @@
 import type { QueuedMessage } from "@shared/chat/types";
 import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
-import { isCancelKey } from "@/foundation/ui/lib/keys";
+import { queueKeys } from "./keys";
 
 /**
  * 送信待ちの行の複数選択（決まりは useMultiSelect: ⌘ / Ctrl ＋クリックで 1 件ずつ、Shift ＋クリックで範囲を足す。範囲は列の順）。
- * 選んだものだけ、まとめて送る・消す・移す。列から消えた指示は外す。Esc で選ぶのをやめる（パネルを閉じる Esc より先に受け取る）
+ * 選んだものだけ、まとめて送る・消す・移す。列から消えた指示は外す。選ぶのをやめるキー（queue.clearSelection。既定 Esc）でやめる（パネルを閉じるキーより先に受け取る）
  */
 export function useQueueSelection(queue: QueuedMessage[]) {
   const ids = queue.map((m) => m.id);
   const select = useMultiSelect(ids, () => ids);
   const { selected } = select;
-  // Esc で選ぶのをやめる（パネルを閉じる Esc より先に受け取る）
+  // 選ぶのをやめるキーでやめる（パネルを閉じるキーより先に受け取る）
   useWindowEvent(
     "keydown",
     (e) => {
-      // メニュー・ダイアログが開いているときは、そちらを閉じる Esc に任せる
-      if (!isCancelKey(e) || document.querySelector("[role=menu], dialog[open]")) return;
+      // メニュー・ダイアログが開いているときは、そちらを閉じるキーに任せる
+      if (!matchKeyOf(e, queueKeys.clearSelection) || document.querySelector("[role=menu], dialog[open]")) return;
       e.stopPropagation();
       select.clear();
     },

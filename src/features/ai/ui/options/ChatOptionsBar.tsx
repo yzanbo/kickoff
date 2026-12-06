@@ -8,6 +8,7 @@ import { OptionChoice } from "./OptionChoice";
 import type { ChatOptionsState } from "./useChatOptions";
 import { ProviderIcon } from "@/features/ai/ui/provider/ProviderIcon";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { useFeatureBlock } from "@/features/ai/ui/provider/chatProvider";
 
 /** 既定の深さが、どこで決まったか */
@@ -54,6 +55,8 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
   const fastSupported = fastSupport === "supported";
   // そのチャットの AI でモデルを選べなければ、押せない形にして理由を出す
   const modelBlock = useFeatureBlock("models");
+  // 入力欄で権限モードを順に切り替えるキー（composer の宣言。ai は composer を読めないので id で読む）
+  const cycleKey = useCommandKeys("composer.cyclePermission");
 
   return (
     <div className="chat-options">
@@ -94,7 +97,7 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
         value={permission}
         icon={<Shield size={15} />}
         label="権限モード"
-        title={`権限モード: ${PERMISSION_LABELS[permission]}（入力欄で Shift+Tab を押すと順に切り替わる）`}
+        title={`権限モード: ${PERMISSION_LABELS[permission]}${cycleKey ? `（入力欄で ${cycleKey} を押すと順に切り替わる）` : ""}`}
         disabled={disabled}
         groups={[
           {

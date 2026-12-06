@@ -5,7 +5,8 @@ import { DB_OBJECT_KIND_LABELS, type DbConnection, type DbForeignKey, type DbRow
 import { dbApi, dbAt } from "@/features/database/ui/api";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isSaveKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { documentKeys } from "@/foundation/ui/kit/keys";
 import { formatBytes } from "@shared/foundation/text/bytes";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
@@ -32,7 +33,7 @@ const VIEWS: SegmentOption<View>[] = [
 /** 狭い所ではアイコンだけ（名前は乗せたときの説明と読み上げ） */
 const ICON_VIEWS = VIEWS.map((v) => ({ ...v, iconOnly: true }));
 
-/** テーブル・ビューのタブ（データ / 構造 / リレーション / DDL / 情報）。保存していない変更は表示を切り替えても残るようここで持ち、⌘S で保存する */
+/** テーブル・ビューのタブ（データ / 構造 / リレーション / DDL / 情報）。保存していない変更は表示を切り替えても残るようここで持ち、文書の保存のキー（documentKeys.save。⌘S）で保存する */
 export function TableView({
   tab,
   connection,
@@ -64,7 +65,7 @@ export function TableView({
     <div
       className={cx("db-table-view", edit.write.on && "writing")}
       onKeyDown={(e) => {
-        if (!isSaveKey(e)) return;
+        if (!matchKeyOf(e, documentKeys.save)) return;
         e.preventDefault();
         void edit.save();
       }}

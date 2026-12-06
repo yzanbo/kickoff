@@ -56,3 +56,22 @@ test("押した画面は入れ子ならいちばん内側。外を押したら�
   offInner();
   assert.equal(r.lastPressedScreen(), undefined);
 });
+
+test("ピントのある画面は入れ子ならいちばん内側。ピントがどこにもなければ最後に押した画面（隠れていれば無し）", () => {
+  const r = createChatScreens();
+  const outerEl = el();
+  const innerEl = el(outerEl);
+  const outer = screen(1, outerEl);
+  const inner = screen(2, innerEl);
+  r.register(outer);
+  r.register(inner);
+  assert.equal(r.screenAround(el(innerEl) as unknown as Node), inner);
+  assert.equal(r.screenAround(el(outerEl) as unknown as Node), outer);
+  assert.equal(r.screenAround(el() as unknown as Node), undefined);
+  r.pressed(el(outerEl) as unknown as Node);
+  assert.equal(r.screenAround(null), outer);
+  const hiddenEl = el(null, false);
+  r.register(screen(3, hiddenEl));
+  r.pressed(el(hiddenEl) as unknown as Node);
+  assert.equal(r.screenAround(null), undefined);
+});

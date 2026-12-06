@@ -1,4 +1,6 @@
 import { ExternalLink, FilePlus, FolderPlus, FolderSearch, Minus, Pencil, Plus, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import type { CommandTarget } from "@/foundation/ui/commands";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { baseName } from "@/foundation/ui/lib/format";
 import { parentPath } from "@/foundation/ui/kit/list/treeModel";
 import type { PickedEntry } from "./FileTree";
@@ -12,6 +14,8 @@ export interface FileMenuAction {
   label: string;
   icon: LucideIcon;
   title?: string;
+  // 項目の右端に出すキー（キーの登録の一覧の項目。メニューの MenuItem の command）
+  command?: CommandTarget;
   danger?: boolean;
   only?: "explorer" | "changes";
   run: () => void;
@@ -79,7 +83,8 @@ function oneGroups(value: FileMenuTarget, ctx: FileMenuContext): FileMenuGroup[]
     group(
       value
         ? [
-            { label: "名前を変更", icon: Pencil, title: "Enter でも変えられます", run: () => ctx.startRename(value.path) },
+            // 右端のキーは、行にピントがあるときの名前を変えるキー（一覧の物と同じ）
+            { label: "名前を変更", icon: Pencil, command: itemKeys.rename, run: () => ctx.startRename(value.path) },
             { label: "ゴミ箱に入れる…", icon: Trash2, danger: true, only: "explorer", run: () => ctx.trash([{ path: value.path, dir: value.dir }]) },
           ]
         : [],

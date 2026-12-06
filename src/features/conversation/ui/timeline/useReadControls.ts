@@ -2,9 +2,8 @@ import type { RefObject } from "react";
 import { readPillOf, readToggleOf, type ReadToggle } from "@shared/chat/readTiming";
 import { chatSettings } from "@shared/chat/settings";
 import type { Chat } from "@shared/chat/types";
-import { matchKey } from "@/foundation/ui/commands";
 import { useAppSettings } from "@/foundation/ui/settings/appSettings";
-import { READ_TOGGLE_KEY, reportReadFailure, setChatRead, useChatStates } from "@/features/chat/ui";
+import { chatKeys, reportReadFailure, setChatRead, useChatStates } from "@/features/chat/ui";
 import { useChatHotkey } from "@/features/conversation/ui/chatHotkeys";
 
 /**
@@ -18,7 +17,7 @@ export function useReadControls(root: RefObject<HTMLElement | null>, chat: Chat,
   const setRead = (to: ReadToggle) => void setChatRead(chat, to).catch(reportReadFailure);
   useChatHotkey(
     root,
-    (e) => matchKey(e, READ_TOGGLE_KEY),
+    chatKeys.readToggle,
     (e) => {
       e.preventDefault();
       const toggle = readToggleOf(state);

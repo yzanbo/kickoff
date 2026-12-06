@@ -28,10 +28,48 @@ export const useChatSelection = () => useContext(ChatSelectionContext);
 
 /** サイドバーの行の要素（画面の並び順をここから取る） */
 const CHAT_ROW_SELECTOR = ".workspaces a.chat-row[data-chat-id]";
-/** 画面に出ている行の、上からの並び（横スライドの裏のプロジェクト（inert）・閉じているまとまりの中は除く） */
-export const visibleRows = () =>
-  [...document.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => !el.closest("[inert]") && !el.closest(".collapse:not(.open)"));
+/**
+ * scope の中の行の、上からの並び（横スライドの裏のプロジェクト（inert）・閉じているまとまりの中は除く）。
+ * ignoreInertOf はその要素そのものの inert を見ない（サイドバーを閉じていても、中の並びを読むとき）
+ */
+const shownRows = (scope: ParentNode, ignoreInertOf: Element | null = null) =>
+  [...scope.querySelectorAll<HTMLElement>(CHAT_ROW_SELECTOR)].filter((el) => [null, ignoreInertOf].includes(el.closest("[inert]")) && !el.closest(".collapse:not(.open)"));
+
+/** 画面に出ている行の、上からの並び */
+export const visibleRows = () => shownRows(document);
+
+/**
+ * 行の上からの並びのチャット（同じチャットの 2 つ目からの行は除く。次・前のチャットを開く）。visibleRows と同じく横スライドの裏・閉じているまとまりは除くが、
+ * root（サイドバー）そのものの inert は見ない（サイドバーを閉じていても、開いたときと同じ並びで開く）
+ */
+export function rowChatOrder(root: Element): number[] {
+  ensureAllRows();
+  const rows = shownRows(root, root);
+  return [...new Set(rows.map((el) => Number(el.dataset.chatId)))];
+}
 const rowIds = () => visibleRows().map((el) => Number(el.dataset.chatId));
+
+/** 行が消えるのを見張る長さ（ミリ秒。操作の結果がサーバーの知らせで届き、描き直されるまで） */
+const ROW_WATCH_MS = 3000;
+
+/**
+ * キーで操作した行が一覧から消えたら（要対応の行は既読にすると消える）、同じチャットのほかの行か、同じ位置の行へピントを移す
+ * （ピントが外れて、続けてキーで操作できなくならないように）。消える前にピントがほかへ移っていれば何もしない
+ */
+export function keepRowFocus(row: HTMLElement): void {
+  const index = visibleRows().indexOf(row);
+  const deadline = performance.now() + ROW_WATCH_MS;
+  const check = () => {
+    if (row.isConnected) {
+      if (performance.now() < deadline) requestAnimationFrame(check);
+      return;
+    }
+    if (document.activeElement !== document.body) return;
+    const rows = visibleRows();
+    (rows.find((el) => el.dataset.chatId === row.dataset.chatId) ?? rows.at(Math.min(index, rows.length - 1)))?.focus();
+  };
+  requestAnimationFrame(check);
+}
 
 /**
  * 選んでいる状態（existing: いまあるチャット。消えたものは選択から外す。order: 範囲を決める画面の並び。省けばサイドバーの行。ボードは board の boardCardIds。

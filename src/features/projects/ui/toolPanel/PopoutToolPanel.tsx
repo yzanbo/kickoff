@@ -1,6 +1,7 @@
 import "./PopoutToolPanel.css";
 import { useEffect, useEffectEvent, useState } from "react";
-import { closeWhenDocked, popoutKey } from "@/foundation/ui/navigation/popout";
+import { popoutKey } from "@/foundation/ui/navigation/popout";
+import { closeWhenDocked } from "@/foundation/ui/navigation/popoutDock";
 import { RouteContext, routeProjectId } from "@/foundation/ui/navigation/router";
 import { onWindowMessage, postToMainWindow, postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { useProjects } from "@/features/projects/ui/stores/projects";

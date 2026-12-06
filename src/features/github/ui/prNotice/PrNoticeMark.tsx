@@ -2,9 +2,11 @@ import "./PrNoticeMark.css";
 import { GitMerge, GitPullRequestClosed } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { WorktreePrNotice } from "@shared/git/types";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { openPrNotice, useWorktreePrLookup } from "@/features/worktrees/ui";
+import { githubKeys } from "@/features/github/ui/keys";
 import { prNoticeMarkLabel, prNoticeTitle } from "./prNoticePlan";
 
 /**
@@ -29,7 +31,8 @@ export function PrNoticeMark({ notice, iconOnly = false }: { notice: WorktreePrN
       {...tipProps(`${prNoticeTitle(notice)}（押すと、ワークツリーとチャットを片付ける確認を開きます）`)}
       onClick={open}
       onMouseDown={(e) => e.stopPropagation()}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open(e)}
+      // 押すのと同じキー（githubKeys.openPrNotice。既定 Enter・Space）
+      onKeyDown={(e) => matchKeyOf(e, githubKeys.openPrNotice) && open(e)}
     >
       <Icon size={11} aria-hidden />
       {!iconOnly && <span>{prNoticeMarkLabel(notice)}</span>}

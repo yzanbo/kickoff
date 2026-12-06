@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { fileMenuItems, fileMenuLabel, type FileMenuContext, type FileMenuGroup, type FileMenuTarget } from "./fileMenuItems";
 
 /** 押したものを控える操作 */
@@ -36,6 +37,9 @@ test("fileMenuItems: ツールパネルのファイルの木のファイル・�
   assert.deepEqual(labels(fileMenuItems(file("dist", { dir: true, ignored: true }), ctx))[0], ["フォルダー内を検索"]);
   assert.deepEqual(labels(fileMenuItems(null, ctx)), [["新しいファイル…", "新しいフォルダー…"], ["paths:/"]]);
   assert.equal(fileMenuLabel(null), "ファイルの操作");
+  // 「名前を変更」の右端には、行にピントがあるときの名前を変えるキーを出す（キーを外していればメニューが何も出さない）
+  const commandOf = (groups: FileMenuGroup[]) => groups.flatMap((g) => (g.kind === "actions" ? g.items : [])).find((i) => i.label === "名前を変更")?.command;
+  assert.equal(commandOf(one), itemKeys.rename);
 });
 
 test("fileMenuItems: 変更の一覧のファイルはツールパネルのファイルで開け、作る・ゴミ箱は出さない", () => {

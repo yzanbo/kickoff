@@ -1,11 +1,14 @@
 import "./FindField.css";
 import { ChevronDown, ChevronRight, ChevronUp, Replace, ReplaceAll, Search } from "lucide-react";
-import type { KeyboardEvent, PointerEvent, ReactNode, Ref } from "react";
+import { useEffect, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
-import { consumeKey, isCancelKey, isComposing } from "@/foundation/ui/lib/keys";
+import { consumeKey, isComposing } from "@/foundation/ui/lib/keys";
 import type { FindOptionName, FindOptions } from "@/foundation/ui/lib/textFind";
 import { FindOptionButtons, handleFindOptionKey } from "./FindOptionButtons";
 import { CloseButton, IconButton } from "./IconButton";
+import { findKeys } from "./keys";
+import { rovingStep } from "./list/useRovingList";
 
 /**
  * 件数の文（どの検索の欄でも同じ形）: 正規表現の誤り = 「誤り」・文がない = 空・見つからない = 「0 件」・何番目か分かる = 「2/5」・
@@ -19,15 +22,28 @@ export function findCountText({ invalid, query, total, current, capped = false }
   return current === null ? `${all} 件` : `${current + 1}/${all}`;
 }
 
+/** 開いたとき・もう一度 ⌘F を押したとき（signal が変わるたび）に、次のフレームで欄にピントを置いて前に打った文を選ぶ */
+export function useFindFieldFocus(inputRef: RefObject<HTMLInputElement | null>, signal: number): void {
+  useEffect(() => {
+    // 0 はまだ開いていない（いつも置いてある欄が、開く前にピントを取らない）
+    if (signal === 0) return;
+    const id = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [inputRef, signal]);
+}
+
 /** 置き換えの行（エディタの検索の欄だけ。VS Code と同じく左の ▸ で開く） */
 export interface FindReplace {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   value: string;
   onChange: (value: string) => void;
-  /** 1 つ置き換える（Enter） */
+  /** 1 つ置き換える（findKeys.replace。Enter） */
   onReplace: () => void;
-  /** すべて置き換える（⌘Enter） */
+  /** すべて置き換える（findKeys.replaceAll。⌘Enter） */
   onReplaceAll: () => void;
   /** 置き換えられるものがあるか */
   canReplace: boolean;
@@ -35,7 +51,7 @@ export interface FindReplace {
 
 /**
  * 検索の欄（⌘F）。どこの検索でも同じ見た目と操作にする: 枠の中に、虫眼鏡・入力・探し方（「Aa」「ab」「.*」。⌥⌘C / ⌥⌘W / ⌥⌘R）・
- * 件数・前へ・次へ・閉じる。Enter / ↓ で次、Shift+Enter / ↑ で前、Esc で onEscape（なければ閉じる）。
+ * 件数・前へ・次へ・閉じる。キーは kit/keys の findKeys（Enter / ↓ で次、Shift+Enter / ↑ で前、Esc で onEscape（なければ閉じる））。
  * replace があれば、左に置き換えの行の開閉（▸）、開いていれば下に置き換えの行（Enter で 1 つ、⌘Enter ですべて）。
  * 置き場所（浮かせる・見出しの行に置く）は使う側の className で決める（styles/ChatFind.css の .find-box が見た目）。
  */
@@ -73,7 +89,7 @@ export function FindField({
   onStep: (step: 1 | -1) => void;
   onClose: () => void;
   closeLabel?: string;
-  /** Esc（入力欄・置き換えの欄で）。なければ閉じる */
+  /** 閉じるキー（findKeys.close。Esc。入力欄・置き換えの欄で）。なければ閉じる */
   onEscape?: (e: KeyboardEvent<HTMLInputElement>) => void;
   /** 入力欄のキーを先に受け取る（受け取ったら true。ノートのエディタの検索の欄のキー） */
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => boolean;
@@ -90,20 +106,22 @@ export function FindField({
     consumeKey(e, { immediate: true });
     onClose();
   };
+  // 変換中のキーは、呼ぶ側のキー（onKeyDown）にも渡さない
   const keyDown = (e: KeyboardEvent<HTMLInputElement>, field: "search" | "replace") => {
     if (isComposing(e) || onKeyDown?.(e) || (onToggleOption && handleFindOptionKey(e, onToggleOption))) return;
-    if (isCancelKey(e)) return escape(e);
+    if (matchKeyOf(e, findKeys.close)) return escape(e);
     if (field === "replace") {
-      if (e.key !== "Enter") return;
+      const all = matchKeyOf(e, findKeys.replaceAll);
+      if (!all && !matchKeyOf(e, findKeys.replace)) return;
       e.preventDefault();
-      if (e.metaKey || e.ctrlKey) replace?.onReplaceAll();
+      if (all) replace?.onReplaceAll();
       else replace?.onReplace();
       return;
     }
-    if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      onStep(e.key === "ArrowUp" || (e.key === "Enter" && e.shiftKey) ? -1 : 1);
-    }
+    const step = rovingStep(e, findKeys);
+    if (step === null) return;
+    e.preventDefault();
+    onStep(step);
   };
 
   const row = (icon: ReactNode, input: ReactNode, actions: ReactNode) => (
@@ -148,9 +166,9 @@ export function FindField({
             <span className={cx("find-box-count", invalid && "invalid")} aria-live="polite">
               {count}
             </span>
-            <IconButton type="button" icon={ChevronUp} iconSize={13} label="前へ" keys="⇧Enter" disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(-1)} />
-            <IconButton type="button" icon={ChevronDown} iconSize={13} label="次へ" keys="Enter" disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(1)} />
-            <CloseButton type="button" iconSize={13} label={closeLabel} keys="Esc" onClick={onClose} />
+            <IconButton type="button" icon={ChevronUp} iconSize={13} label="前へ" command={findKeys.previous} disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(-1)} />
+            <IconButton type="button" icon={ChevronDown} iconSize={13} label="次へ" command={findKeys.next} disabled={!canStep} onMouseDown={(e) => e.preventDefault()} onClick={() => onStep(1)} />
+            <CloseButton type="button" iconSize={13} label={closeLabel} command={findKeys.close} onClick={onClose} />
           </span>,
         )}
         {replace?.open &&
@@ -158,8 +176,17 @@ export function FindField({
             <Replace size={13} className="find-box-icon" aria-hidden />,
             <input type="text" value={replace.value} placeholder="置き換え" aria-label="置き換える文" onChange={(e) => replace.onChange(e.target.value)} onKeyDown={(e) => keyDown(e, "replace")} />,
             <span className="find-box-controls">
-              <IconButton type="button" icon={Replace} iconSize={13} label="置き換える" keys="Enter" disabled={!replace.canReplace} onMouseDown={(e) => e.preventDefault()} onClick={replace.onReplace} />
-              <IconButton type="button" icon={ReplaceAll} iconSize={13} label="すべて置き換える" keys="⌘Enter" disabled={!replace.canReplace} onMouseDown={(e) => e.preventDefault()} onClick={replace.onReplaceAll} />
+              <IconButton type="button" icon={Replace} iconSize={13} label="置き換える" command={findKeys.replace} disabled={!replace.canReplace} onMouseDown={(e) => e.preventDefault()} onClick={replace.onReplace} />
+              <IconButton
+                type="button"
+                icon={ReplaceAll}
+                iconSize={13}
+                label="すべて置き換える"
+                command={findKeys.replaceAll}
+                disabled={!replace.canReplace}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={replace.onReplaceAll}
+              />
             </span>,
           )}
       </div>

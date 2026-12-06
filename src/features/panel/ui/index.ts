@@ -3,6 +3,7 @@ import { storage } from "./storage";
 
 export type { PanelTab, TerminalTarget } from "./panelTypes";
 export type { PanelState } from "./state/panelState";
+export { focusedTabOf } from "./state/panelState";
 export type { PaneLayout, PaneLeaf, PaneNode, SplitDir } from "./layout/paneTree";
 export { activeTabOf, focusedPane, homePane, isTabVisible, leavesOf, paneOfTab, singlePane } from "./layout/paneTree";
 export { reconcileLayout } from "./layout/paneLayout";
@@ -17,11 +18,14 @@ export type { TabGroupBadge, TabGroupLookup } from "./kind";
 export { useTabPage } from "./tabs/tabPageContext";
 export { closeTabsWhere } from "./state/closeTabs";
 export { canPopOut, popOutTab } from "./tabs/popOutTab";
+export { activeTabKeyOf } from "./tabs/shownTabOrder";
 export { adoptSidePanels, handSidePanelsOut, isSidePanel, ownScopedPanelsOnly, ownSidePanelsAgain, ownSidePanelsOnly, sidePanelsHandedOut, takeSidePanelsBack } from "./state/panelHandOff";
 export { isTabShown, panelOfTab } from "./state/tabPlace";
 export { defineSurface, draftScope, panelKey, panelSurfaces, parsePanelKey } from "./surface";
 export { defineTabKind, panelTabs, repointedAt, type TabFaceProps, type TabMenuProps, type TabPageProps, type WorkplaceMove } from "./kind";
 export { panelScreen, projectOfPanel } from "./surfaces";
+export { panelKeys } from "./keys";
+export { tabKeysPanelKey } from "./panelHost";
 export {
   allPanels,
   createPanelStore,
@@ -71,7 +75,7 @@ export const panelSettings = {
   viewButtonHidden: storage.settings.viewButtonHidden
 } as const;
 export { PopoutTabWindow } from "./popout/PopoutTabWindow";
-export { returnTabWindow } from "./popout/tabWindow";
+export { returnTabWindow, tabWindowPanel } from "./popout/tabWindow";
 export { EXTERNAL_TAB_MIME, beginExternalTabDrag, endExternalTabDrag } from "./layout/externalTabDrag";
 export { TabVisibleContext } from "./tabs/tabPageContext";
 export { useCoverableWidth } from "./useCoverableWidth";

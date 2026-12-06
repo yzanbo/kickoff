@@ -1,5 +1,6 @@
 import { PanelLeft, PanelRight } from "lucide-react";
-import { dockAndClose, parsePopout, popoutKindOf, type PopoutDockLabel, type PopoutKind, type PopoutRoute } from "./popout";
+import { parsePopout, popoutKindOf, type PopoutDockLabel, type PopoutKind, type PopoutRoute } from "./popout";
+import { dockAndClose } from "./popoutDock";
 
 /** 種類が決めていないときの名前と説明 */
 const RIGHT_PANE: PopoutDockLabel = { label: "右の欄に戻す", tip: "メインのウィンドウの、チャットの画面の右の欄で開き直して、このウィンドウを閉じる" };

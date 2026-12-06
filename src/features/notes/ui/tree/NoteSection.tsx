@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/foundation/ui/lib/cx";
-import { isCancelKey } from "@/foundation/ui/lib/keys";
 import { Collapse } from "@/foundation/ui/kit/Collapse";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { FOLD_ROW, FoldHead } from "@/foundation/ui/kit/FoldHead";
+import { clearPicksOnKey } from "@/foundation/ui/kit/list/itemKeyActions";
 import { useFold } from "@/foundation/ui/hooks/useFold";
 import { canOpenExternal } from "@/foundation/ui/external/native";
 import { NoteFoundList } from "./NoteFoundList";
@@ -14,6 +14,7 @@ import { NoteTrashDialog } from "./NoteTrashDialog";
 import { NoteTree } from "./NoteTree";
 import { toggleHiddenFiles } from "./hiddenFiles";
 import { showAiHiddenHelp } from "@/features/notes/ui/aiHiddenNotes";
+import { notesKeys } from "@/features/notes/ui/keys";
 import { noteListDropProps } from "./noteDrag";
 import { useNoteSection, type NoteSectionFold, type NoteSectionProps } from "./useNoteSection";
 
@@ -45,12 +46,8 @@ export function NoteSection(props: NoteSectionProps) {
         if (e.target instanceof Element && e.target.closest(".tree-row, button, input")) return;
         s.clearPicks();
       }}
-      // Esc で、⌘ / Shift ＋クリックで選んだものを外す
-      onKeyDown={(e) => {
-        if (!isCancelKey(e) || multi.selected.length === 0) return;
-        e.preventDefault();
-        multi.clear();
-      }}
+      // 選ぶのをやめるキー（既定 Esc）で、⌘ / Shift ＋クリックで選んだものを外す
+      onKeyDown={(e) => clearPicksOnKey(e, notesKeys.clearSelection, multi)}
       {...noteListDropProps({ section: s.section, onDropInto: s.dropInto, onDropTarget: s.setDropTarget, onImport: s.importFiles })}
     >
       <FoldHead

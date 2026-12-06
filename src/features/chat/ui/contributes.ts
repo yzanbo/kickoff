@@ -9,6 +9,8 @@ import { chatSection } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { aiOpenRequestsHost } from "./appHosts";
 import { archiveCleanupItem, chatTrashKind, orphanSessionsItem, sessionTrashKind } from "./trash/trashParts";
+import { keyItems } from "@/foundation/ui/commands";
+import { chatCommands, chatKeys } from "./keys";
 
 export const contributes = [
   openTargets.item(chatTarget),
@@ -20,4 +22,7 @@ export const contributes = [
   settingsItems.item(orphanSessionsItem),
   projectChats.item(chatsForProjects),
   newProjectAfters.item(moveChatAfterNewProject),
+  ...keyItems(chatKeys),
+  // 子チャットを作成・名前を変更・アーカイブ（既定のキーはない。相手はいま見ているチャットで、chatPanel が決める）
+  ...keyItems(chatCommands),
 ];

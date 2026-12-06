@@ -7,7 +7,7 @@ import { askNewWorktreeBranch, WorkplacePicker } from "@/foundation/ui/workplace
 import { isGoneWorktree, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 import { countBusyAt } from "@/foundation/ui/workplace/workplace";
 import { chooseBusyWorkplaceAction, currentChats, useChats, chatsApi, BusyNeighborsNotice, useBusyNeighbors } from "@/features/chat/ui";
-import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
+import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
 import { AgentSplit } from "@/features/chatPanel/ui/agents/AgentSplit";
@@ -16,6 +16,7 @@ import type { SidePanelHandle } from "@/features/chat/ui";
 import { useProjects, useIsCommonProject, ProjectPicker } from "@/features/projects/ui";
 import { groupNameIn, useGroups, GroupPicker } from "@/features/groups/ui";
 import { wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
+import { withKey } from "@/foundation/ui/commands";
 
 /** 送る前の新しいチャットには、読み上げる返答がまだない */
 const NO_REPLIES: VoiceReply[] = [];
@@ -87,6 +88,8 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   // 見出しに出す項目（チャットの見出しと同じ設定）
   const shows = useChatHeaderItems();
   const rowHidden = useChatHeaderRowHidden();
+  // 入力欄の案内のキーは、チャット欄と同じ送るキー・改行のキー（キーのないものは案内から省く）
+  const hints = useSendKeyHints();
 
   const ready = projectsLoaded && (chats.loaded || chats.error !== undefined);
   // 入力欄の下書きは下書きの店（書くたびにすぐ残す。送る前の添付も）
@@ -184,7 +187,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           providerChip={<ProviderPicker value={provider} onChange={setPickedProvider} />}
           autoFocus
           draft={draft}
-          placeholder="例: ログイン画面を作って（Enter で送信、Shift+Enter で改行）"
+          placeholder={withKey("例: ログイン画面を作って", hints)}
           // 定型文の帯・右クリックの帯の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
           send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: (text) => start(text, []) }}
           // 音声モード（話して最初の指示を送ると、チャットを作り、できたチャットで音声モードを続ける。送る前に確かめてやめたら何もしない）

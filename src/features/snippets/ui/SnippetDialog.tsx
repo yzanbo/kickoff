@@ -1,6 +1,7 @@
 import "./SnippetDialog.css";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
+import { dialogKeys } from "@/foundation/ui/kit/keys";
 import { openSettings } from "@/features/settings/ui";
 import { SnippetManager, type SnippetEditing } from "./SnippetManager";
 
@@ -16,7 +17,7 @@ export function SnippetDialog({ projectId, initialEditing, onClose }: { projectI
       <div className="app-dialog-body">
         <div className="snippet-dialog-head">
           <h2 className="app-dialog-title">定型文</h2>
-          <CloseButton title="閉じる（Esc）" iconSize={16} onClick={dialog.close} />
+          <CloseButton command={dialogKeys.close} iconSize={16} onClick={dialog.close} />
         </div>
         <SnippetManager projectId={projectId} initialEditing={initialEditing} />
         <div className="snippet-dialog-foot">

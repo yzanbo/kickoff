@@ -3,13 +3,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { FILE_RESTORE_LABELS, NOT_SNAPSHOTTED_NOTE, SNAPSHOT_MAX_FILE_BYTES, type FileRestorePlan, type RestoreFile } from "@shared/chat/fileRestore";
 import { Dialog } from "@/foundation/ui/kit/Dialog";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
-import { openDialog } from "@/foundation/ui/kit/openDialog";
+import { askDialog } from "@/foundation/ui/kit/openDialog";
 import { FILE_RESTORE_TITLES, restoreHeading, restoreMessage, type FileRestoreChoice, type FileRestoreMode } from "./fileRestoreModel";
 import { useFileRestoreChoice } from "./useFileRestoreChoice";
 
 /** 戻す前の一覧を見せて、ファイルも戻すかを決めてもらう（やめたら null） */
 export const askFileRestore = (mode: FileRestoreMode, plan: FileRestorePlan) =>
-  new Promise<FileRestoreChoice | null>((resolve) => openDialog((close) => <FileRestoreDialog mode={mode} plan={plan} onDone={(choice) => (resolve(choice), close())} />));
+  askDialog<FileRestoreChoice | null>((done) => <FileRestoreDialog mode={mode} plan={plan} onDone={done} />);
 
 /**
  * 巻き戻しの確かめ（ファイルの一覧つき）: 戻すファイル（戻すと起きること）・ほかから変わったファイル（選んだものだけ戻す。初めは選ばない）・
@@ -19,28 +19,21 @@ export const askFileRestore = (mode: FileRestoreMode, plan: FileRestorePlan) =>
 function FileRestoreDialog({ mode, plan, onDone }: { mode: FileRestoreMode; plan: FileRestorePlan; onDone: (choice: FileRestoreChoice | null) => void }) {
   const { selected, toggle, restorable, choice } = useFileRestoreChoice(plan);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // 決めたあとの閉じる知らせ（Esc・背景と同じ）では、もう答えない
-  const done = useRef(false);
-  const finish = (result: FileRestoreChoice | null) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(result);
-  };
   useEffect(() => cancelRef.current?.focus(), []);
 
   const actions = (
-    <DialogActions className="app-dialog-actions" cancelRef={cancelRef} onCancel={() => finish(null)}>
+    <DialogActions className="app-dialog-actions" cancelRef={cancelRef} onCancel={() => onDone(null)}>
       {mode === "send" ? (
         <>
-          <button type="button" className="btn btn-primary" onClick={() => finish(choice(false))}>
+          <button type="button" className="btn btn-primary" onClick={() => onDone(choice(false))}>
             会話だけ戻して送り直す
           </button>
-          <button type="button" className="btn" disabled={!restorable} onClick={() => finish(choice(true))}>
+          <button type="button" className="btn" disabled={!restorable} onClick={() => onDone(choice(true))}>
             ファイルも戻して送り直す
           </button>
         </>
       ) : (
-        <button type="button" className="btn btn-danger" disabled={!restorable} onClick={() => finish(choice(true))}>
+        <button type="button" className="btn btn-danger" disabled={!restorable} onClick={() => onDone(choice(true))}>
           ファイルを戻す
         </button>
       )}
@@ -48,7 +41,7 @@ function FileRestoreDialog({ mode, plan, onDone }: { mode: FileRestoreMode; plan
   );
 
   return (
-    <Dialog title={FILE_RESTORE_TITLES[mode]} size={560} closeOnBackdrop={false} onClose={() => finish(null)} actions={actions}>
+    <Dialog title={FILE_RESTORE_TITLES[mode]} size={560} closeOnBackdrop={false} onClose={() => onDone(null)} actions={actions}>
       <p className="app-dialog-message">{restoreMessage(mode, plan)}</p>
       <FileGroup title={restoreHeading(plan)}>
         {plan.files.map((f) => (

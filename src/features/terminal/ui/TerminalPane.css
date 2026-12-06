@@ -14,6 +14,16 @@
     min-height: 0;
   }
 
+  /* ターミナルの中を探す欄（TerminalFindBar）。右上に浮かせる */
+  .terminal-find {
+    position: absolute;
+    z-index: 6;
+    top: 6px;
+    right: 16px;
+    width: min(400px, calc(100% - 32px));
+    box-shadow: var(--shadow-1);
+  }
+
   /* 決まったコマンドのタブ（Docker のシェルなど）が終わったときの［もう一度流す］。右下に重ねる */
   .terminal-rerun {
     position: absolute;

@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { blurOutcome, causeOf, clampSelection, createFieldMemory, FIELD_SCOPE_ATTR, type FieldFocusState, type FieldSelection } from "@/foundation/ui/lib/fieldMemory";
+import { isTextField } from "@/foundation/ui/lib/keys";
 import { watchViewport } from "./useNearViewport";
 
 /** 画面で使う覚え（画面を開いている間だけ。ウィンドウごと） */
@@ -11,7 +12,6 @@ const SHOWN_MARGIN_PX = 100_000;
 type TextField = HTMLTextAreaElement | HTMLInputElement;
 
 const isShown = (el: Element) => el.isConnected && el.getClientRects().length > 0;
-const isTextField = (el: EventTarget | null) => el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || (el instanceof HTMLElement && el.isContentEditable);
 
 const selectionOf = (el: TextField): FieldSelection => ({
   start: el.selectionStart ?? el.value.length,

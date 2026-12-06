@@ -11,7 +11,7 @@ export function AllViewsField() {
     <Field
       as="div"
       label={ALL_VIEWS_SHOWN_LABEL}
-      help={`左のサイドバーの上に並べる、どのプロジェクトのものもまとめて見る画面です。隠した画面も ${paletteKeys} の「〜を開く」から開けます。サイドバーの上の行（新しいチャット・検索も）の右クリックでも切り替えられます。`}
+      help={`左のサイドバーの上に並べる、どのプロジェクトのものもまとめて見る画面です。隠した画面も${paletteKeys ? ` ${paletteKeys} の` : "「検索・移動」の"}「〜を開く」から開けます。サイドバーの上の行（新しいチャット・検索も）の右クリックでも切り替えられます。`}
     >
       {views.map((v) => (
         <CheckField key={v.id} label={v.label} checked={isShown(v)} onChange={(on) => setShown(v, on)} />

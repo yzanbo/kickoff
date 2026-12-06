@@ -1,6 +1,40 @@
-// コマンドとショートカットの土台の入口
-export { commands, keyLabel, matchKey, paletteCommands, runCommand } from "./commands";
-export type { Command, CommandContext } from "./commands";
-export { KeyHint, useCommandKeyList, useCommandKeys } from "./KeyHint";
-export { useCommandShortcuts } from "./useCommandShortcuts";
+// キーの登録の一覧とショートカットの土台の入口
+export {
+  commands,
+  currentKeysOf,
+  defaultKeysOf,
+  EVERYWHERE,
+  fixedKey,
+  hasDigits,
+  holdsKeyOf,
+  isChangeable,
+  isCommand,
+  keyChipsOf,
+  keyChipsText,
+  keyItems,
+  keyLabelsOf,
+  localKey,
+  matchDigitOf,
+  matchKeyOf,
+  paletteCommands,
+  readKeyOverrides,
+  resetAllKeys,
+  runCommand,
+  setEntryKeys,
+  setKeysOf,
+  subscribeKeyOverrides,
+  placesOf,
+  whereOf,
+} from "./commands";
+export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, KeyOverrides, LocalKey } from "./commands";
+export { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf } from "./keyRules";
+export type { KeyClash, KeyVerdict } from "./keyRules";
+export { comboOf, digitGroupsOf, digitKeys, isKeyCombo, isKeyList, keyLabel, matchKey, modifiersLabel, sameCombo, sameKeyList, splitCombo } from "./keyCombo";
+export { codeOfKey, keyInputOf, menuAcceleratorOf } from "./keyNotations";
+export type { HeldModifiers, KeyCombo } from "./keyCombo";
+export { KeyHint, keyHints, useCommandKeyList, useCommandKeyProps, useCommandKeys, useCommandShortcut, useKeyOverrides, withKey } from "./KeyHint";
+export type { CommandTarget } from "./KeyHint";
+export { keyCaptureProps, useCommandShortcuts } from "./useCommandShortcuts";
+export { registerKeyPlaces } from "./keyPlaces";
 export { commandHandler, useCommandHandler } from "./commandHandler";
+export { devtoolsOfFocused, REFRESH_COMMAND_ID, refreshFocused } from "./focusedActions";

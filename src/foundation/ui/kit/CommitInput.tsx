@@ -1,15 +1,16 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { isSubmitKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { readSetting, writeSetting, type Setting } from "@/foundation/ui/storage";
 import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
 import { nextDraft, showsUnsaved } from "@/foundation/ui/lib/savedDraft";
 import { commitValue, followValue } from "./commitText";
+import { fieldKeys } from "./keys";
 import { UnsavedDraftNote } from "./UnsavedDraftNote";
 
 interface Props {
   value: string;
   onCommit: (value: string) => void;
-  /** 複数行の欄（textarea。Enter は改行で、欄の外を押す・⌘Enter で保存） */
+  /** 複数行の欄（textarea。Enter は改行で、欄の外を押す・複数行の欄で決めるキー fieldKeys.commitMultiline（⌘Enter）で保存） */
   multiline?: boolean;
   /** 空では保存しない（空にして外へ出たら元の値に戻す） */
   required?: boolean;
@@ -27,7 +28,7 @@ interface Props {
 }
 
 /**
- * 打つたびには保存せず、欄の外を押した・Enter で、変わっていれば保存する入力欄（前後の空白は除く）。
+ * 打つたびには保存せず、欄の外を押した・決めるキー（fieldKeys.commit。Enter）で、変わっていれば保存する入力欄（前後の空白は除く）。
  * ピントのある間は、ほかで値が変わっても書きかけを書き換えない（commitText.ts）
  */
 export function CommitInput({ value, onCommit, multiline = false, required = false, draft, ...rest }: Props) {
@@ -72,7 +73,7 @@ export function CommitInput({ value, onCommit, multiline = false, required = fal
       commit();
     },
     onKeyDown: (e: KeyboardEvent) => {
-      if (!isSubmitKey(e) || (multiline && !e.metaKey)) return;
+      if (!matchKeyOf(e, multiline ? fieldKeys.commitMultiline : fieldKeys.commit)) return;
       e.preventDefault();
       commit();
     },

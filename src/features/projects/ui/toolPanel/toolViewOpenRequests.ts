@@ -1,4 +1,4 @@
-// ツールパネルで画面を見せる関数と、ほかの場所からツールパネルで開くよう頼まれたファイル・ノート・履歴のコミット。
+// ツールパネルで画面を見せる関数と、ほかの場所からツールパネルで開くよう頼まれたファイル・ノート・履歴のコミット（と新しいノートを作る頼み）。
 // 頼みは中身の部品が受け取って開いたら片付ける（同じ頼みで開き直さない）
 import { useEffect } from "react";
 import { createCell, useCell } from "@/foundation/ui/store";
@@ -20,9 +20,14 @@ export interface CommitTarget {
 
 /**
  * ツールパネルで開くよう頼まれたもの（ファイル・ノート・履歴のコミット）。ノートの projectId はノートのプロジェクト
- * （共通のノートは、ツールパネルのプロジェクトと違う見えないプロジェクトのもの）。area は notes の置き場の名前（projects は notes を読まないので文字で持ち、notes が読み直す）
+ * （共通のノートは、ツールパネルのプロジェクトと違う見えないプロジェクトのもの）。area は notes の置き場の名前（projects は notes を読まないので文字で持ち、notes が読み直す）。
+ * newNote はノートの画面で新しいノートを作る頼み（どの欄に作るかはノートの画面が決める）
  */
-export type ToolViewOpenRequest = { kind: "file"; file: FileTarget } | { kind: "note"; projectId: number; area: string; path: string; line?: number } | { kind: "commit"; commit: CommitTarget };
+export type ToolViewOpenRequest =
+  | { kind: "file"; file: FileTarget }
+  | { kind: "note"; projectId: number; area: string; path: string; line?: number }
+  | { kind: "newNote" }
+  | { kind: "commit"; commit: CommitTarget };
 
 declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {
@@ -54,6 +59,9 @@ export function useToolViewOpenRequest<K extends ToolViewOpenRequest["kind"]>(pr
   const request = useCell(requests, (m) => m.get(projectId));
   return request?.kind === kind ? (request as Extract<ToolViewOpenRequest, { kind: K }>) : undefined;
 }
+
+/** このウィンドウがツールパネルの別ウィンドウか（ツールパネルの画面は、このウィンドウの中で開く） */
+export const inToolPanelWindow = (): boolean => parsePopout(location.hash)?.kind === "side";
 
 /**
  * そのプロジェクトの画面をツールパネルで見せる（ボード・チャット以外の画面はどれもここで開く。ファイル・ノートなら request で開くよう頼む）。
@@ -90,7 +98,7 @@ export const toolViewHosts: AppHost[] = [
       useEffect(
         () =>
           onWindowMessage("toolViewOpenRequest", (m) => {
-            if (parsePopout(location.hash)?.kind === "side") requestToolViewOpen(m.projectId, m.request);
+            if (inToolPanelWindow()) requestToolViewOpen(m.projectId, m.request);
           }),
         [],
       ),

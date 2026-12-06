@@ -2,9 +2,10 @@ import { Archive, ArchiveRestore, Copy, Image as ImageIcon, MessageSquarePlus, P
 import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
-import { confirmArchiveChats, confirmDeleteChats, confirmMoveChatToProject, NewChatItem, openAskChild, ReadToggleItem, togglePinChat, type NewChatPlace, chatsApi } from "@/features/chat/ui";
+import { chatCommands, confirmArchiveChats, confirmDeleteChats, confirmMoveChatToProject, NewChatItem, openAskChild, ReadToggleItem, togglePinChat, type NewChatPlace, chatsApi } from "@/features/chat/ui";
 import { openNewProject } from "@/features/projects/ui";
 import { DetachSubmenu } from "@/features/childChats/ui";
 import { manageImageHosts } from "@/features/remoteImages/ui";
@@ -64,6 +65,7 @@ export function ChatMenuItems({
       {/* このチャットの子チャットを始める（発言の右クリックと同じく、右の欄の新しい子チャットのタブを開く。引用はなし。アーカイブしたチャットからは始めない） */}
       {canChild && (
         <MenuItem
+          command={chatCommands.newChild}
           onSelect={() => {
             onClose();
             openAskChild({ parentId: chat.id, eventId: null, quote: "" });
@@ -74,13 +76,14 @@ export function ChatMenuItems({
       )}
       {(canNew || canChild) && <div className="menu-separator" role="separator" />}
       {onOpen && (
-        <MenuItem onSelect={() => onOpen(chat)}>
+        <MenuItem command={itemKeys.open} onSelect={() => onOpen(chat)}>
           <PanelRight size={14} /> 開く
         </MenuItem>
       )}
       {before}
       {(onOpen || before) && <div className="menu-separator" role="separator" />}
-      <MenuItem onSelect={() => onRename(chat)}>
+      {/* キーは、利用者が付けたチャットの名前を変えるキー（どこでも効く）があればそれ、なければ行・カード・タブにピントがあるときの Enter */}
+      <MenuItem command={[chatCommands.rename, itemKeys.rename]} onSelect={() => onRename(chat)}>
         <Pencil size={14} /> 名前を変更
       </MenuItem>
       {/* 未読の印（サイドバーで太字になる。次に開くまで残る。作業中・回答待ちは押せない） */}
@@ -135,7 +138,8 @@ export function ChatMenuItems({
         </MenuItem>
       )}
       <div className="menu-separator" role="separator" />
-      <MenuItem onSelect={() => act(() => confirmArchiveChats(chat))}>
+      {/* キーのアーカイブは戻さない（アーカイブ済みは何もしない）ので、戻すときはキーを添えない */}
+      <MenuItem command={chat.archived_at ? undefined : chatCommands.archive} onSelect={() => act(() => confirmArchiveChats(chat))}>
         {chat.archived_at ? <ArchiveRestore size={14} /> : <Archive size={14} />} {chat.archived_at ? "アーカイブから戻す" : "アーカイブ"}
       </MenuItem>
       <MenuItem danger onSelect={() => act(() => confirmDeleteChats(chat))}>

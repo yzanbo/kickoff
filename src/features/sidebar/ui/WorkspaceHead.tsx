@@ -1,5 +1,4 @@
 import { ArchiveRestore, ChevronDown, ChevronRight, Pin, SquarePen } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
 import type { DragEvent } from "react";
 import type { ChatGroup } from "@shared/groups/types";
 import { isCommonProject } from "@shared/projects/kinds";
@@ -56,7 +55,6 @@ export function WorkspaceHead({
   /** 縦並びのとき: 見出しのカードをつかんでプロジェクトを並べ替える */
   headDrag?: { onDragStart: (e: DragEvent) => void; onDragEnd: () => void };
 }) {
-  const newChatKeys = useCommandKeys("chat.new");
   // ＋を押したときの、作成先のグループを選ぶメニュー
   const pickMenu = useContextMenu();
   const projectMenu = useProjectMenu([project]);
@@ -140,7 +138,9 @@ export function WorkspaceHead({
         <IconButton
           icon={SquarePen}
           label={`${project.name} の新しいチャット`}
-          title={groups.length > 0 ? "新しいチャット（作成先のグループを選ぶ）" : `新しいチャット（${newChatKeys}）`}
+          title={groups.length > 0 ? "新しいチャット（作成先のグループを選ぶ）" : "新しいチャット"}
+          // 新しいチャットのキーは見ているプロジェクトで、グループを選ばずに始めるので、見ているプロジェクトの＋で、グループを選ばないときだけ添える
+          command={groups.length > 0 || !active ? null : "chat.new"}
           iconSize={15}
           className="workspace-new-chat"
           aria-haspopup={groups.length > 0 ? "menu" : undefined}

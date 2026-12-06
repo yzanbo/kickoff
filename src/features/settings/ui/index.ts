@@ -3,3 +3,4 @@ export { settingsItems, settingsItemsOf, settingsSections, settingsSectionsOf, p
 export type { SettingsItemDef, SettingsSectionDef } from "./points";
 export { OpenPlaceField } from "./DisplaySettings";
 export { DEFAULT_SETTINGS_SECTION, openSettings } from "./openSettings";
+export { SHORTCUT_LAYOUT } from "./shortcuts/layout";

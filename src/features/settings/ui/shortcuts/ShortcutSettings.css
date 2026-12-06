@@ -1,0 +1,218 @@
+/* ==== 設定の「ショートカット」の節（ShortcutSettings・ShortcutSearch・ShortcutRow・KeyCaptureField） ==== */
+@layer feature {
+  /*
+   * 検索欄と「すべて既定に戻す」の帯: 一覧を下へ送っても上に残す（地は設定のダイアログの面）。
+   * 貼り付く位置は中身の欄の上の余白（.tabbed-dialog-content の 8px）の内側なので、その分だけ上げて、送った行が帯の上から透けないようにする
+   */
+
+  .shortcut-settings-bar {
+    position: sticky;
+    top: -8px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 8px 0;
+    background: var(--bg-elev);
+  }
+
+  .shortcut-search {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .shortcut-search-field {
+    flex: 1;
+    margin: 0;
+  }
+
+  /* 読み込んだ結果と「元に戻す」（帯の下に、次にキーが変わるまで出す） */
+
+  .shortcut-import-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+
+  .shortcut-group-title {
+    margin: 18px 0 4px;
+    font-size: var(--fs-13);
+  }
+
+  .shortcut-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* 1 行: 左に名前と効く場所のバッジ、右にキーのチップ（狭ければどちらも折り返す） */
+
+  .shortcut-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    min-height: 34px;
+    padding: 4px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .shortcut-row-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-width: 0;
+    font-size: var(--fs-13);
+  }
+
+  .shortcut-where {
+    --tag-border: var(--border);
+    font-size: var(--fs-11);
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  /* どこでも効くキーは色を付けて、その場所だけで効くキーと見分ける */
+
+  .shortcut-where.everywhere {
+    --tag-color: var(--info);
+    --tag-border: color-mix(in srgb, var(--info) 45%, transparent);
+  }
+
+  .shortcut-row-keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  /* キーのチップ（押せるもの・見るだけのもの・キーのない「なし」） */
+
+  .shortcut-key {
+    --tag-radius: var(--radius-sm);
+    --tag-pad: 0 7px;
+    --tag-color: var(--text);
+    --tag-border: var(--border-strong);
+    --tag-bg: var(--fill-chip);
+    display: inline-grid;
+    place-items: center;
+    min-width: 26px;
+    height: 22px;
+    font: inherit;
+    font-size: var(--fs-12);
+    white-space: nowrap;
+  }
+
+  span.shortcut-key {
+    --tag-color: var(--muted);
+    --tag-bg: none;
+  }
+
+  button.shortcut-key {
+    cursor: pointer;
+  }
+
+  button.shortcut-key:hover {
+    --tag-bg: var(--fill-selected);
+  }
+
+  /* キーのない行の「なし」は、ほかの行の ＋（20px と間 4px）の分だけ右を空けて、チップの右端をそろえる */
+
+  .shortcut-key.none {
+    --tag-color: var(--muted);
+    --tag-bg: none;
+    margin-right: 24px;
+    border-style: dashed;
+  }
+
+  /* 既定から変えた行のチップは、アクセントの色の枠と文字にする（変えた印） */
+
+  .shortcut-row-keys.changed .shortcut-key {
+    --tag-color: var(--accent-fg);
+    --tag-border: color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+
+  .shortcut-reset {
+    margin-left: 4px;
+    font-size: var(--fs-12);
+    white-space: nowrap;
+  }
+
+  /* キーを覚える欄（チップの場所に開く） */
+
+  .shortcut-capture {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .shortcut-capture-input {
+    width: 150px;
+    height: 24px;
+    padding: 0 8px;
+    font-size: var(--fs-12);
+    text-align: center;
+    caret-color: transparent;
+  }
+
+  .shortcut-capture-special {
+    height: 24px;
+    gap: 2px;
+  }
+
+  /* キーを覚える欄の断る理由・ぶつかる操作（行の下に行の幅いっぱい、欄の側の右に寄せる。空なら読み上げのためだけに残し、場所を取らない） */
+
+  .shortcut-row-slot {
+    display: contents;
+  }
+
+  .shortcut-capture-note {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    padding-bottom: 2px;
+    font-size: var(--fs-12);
+    line-height: 1.5;
+    text-align: right;
+  }
+
+  /* 読み上げだけのもの（空の理由の欄・知らせの読み上げ・読み込む前の確かめで矢印を「から」と読む言葉） */
+
+  .shortcut-capture-note.empty,
+  .shortcut-announce,
+  .shortcut-import-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* 変えたあとの知らせ（付け替えて外したキー・その場所で先に動くキーなど。行の下に、次に変えるまで出す） */
+
+  .shortcut-row-note {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 2px;
+    padding-bottom: 2px;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    line-height: 1.5;
+  }
+}

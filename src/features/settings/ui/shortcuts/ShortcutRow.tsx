@@ -1,0 +1,185 @@
+// ショートカットの一覧の 1 行: 名前・効く場所のバッジ・キーのチップ（押すと、その場所にキーを覚える欄を開く）・＋（キーを足す）・既定に戻す・
+// 変えたあとの知らせ（付け替えて外したキー・その場所で先に動くキーなど）といつもの知らせ（エディタの中ではエディタの操作になるキー）。変えられないキーは見るだけで、「変えられない」と添える
+import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { canLeaveKeys, commands, defaultKeysOf, judgeKeys, keyChipsOf, sameCombo, setEntryKeys, setKeysOf, type KeyClash, type KeyCombo, type KeyOverrides } from "@/foundation/ui/commands";
+import { confirm } from "@/foundation/ui/kit/ask";
+import { tipProps } from "@/foundation/ui/kit/HoverTip";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { TagButton } from "@/foundation/ui/kit/Tag";
+import { cx } from "@/foundation/ui/lib/cx";
+import { KeyCaptureField } from "./KeyCaptureField";
+import { reassignChanges, reassignNotices, withChip, withoutChip } from "./keyCaptureModel";
+import type { ShortcutRow as Row } from "./shortcutsModel";
+import { KeyTags, WhereBadge } from "./ShortcutTags";
+
+/** キーを覚える欄を開く所・閉じたあとにピントを置く所（チップの番号。"add" は足すボタンか「なし」のチップ） */
+type Spot = number | "add";
+
+/** 閉じる・やめる・決めるの最後のキーを外させないときの説明 */
+const KEEP_ONE = "閉じる・やめる・決めるのキーは 1 つ残します";
+
+export function ShortcutRow({
+  row,
+  overrides,
+  notice,
+  onNotice,
+}: {
+  row: Row;
+  overrides: KeyOverrides;
+  notice: readonly string[] | null;
+  /** 変えたあとの知らせ（id は行の操作。空なら消す） */
+  onNotice: (id: string, lines: readonly string[]) => void;
+}) {
+  const { entry, chips } = row;
+  // キーを覚える欄の理由と「付け替える」を出す所（行の下。中身がなければ場所を取らない）
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
+  return (
+    <li className="shortcut-row">
+      <span className="shortcut-row-name">
+        <span className="shortcut-row-title">{entry.title}</span>
+        <WhereBadge where={row.where} />
+      </span>
+      {row.changeable ? (
+        <EditableKeys row={row} overrides={overrides} messageSlot={slot} onNotice={(lines) => onNotice(entry.id, lines)} />
+      ) : (
+        <span className="shortcut-row-keys">
+          <KeyTags chips={chips} />
+          <span className="muted small">変えられない</span>
+        </span>
+      )}
+      <span ref={setSlot} className="shortcut-row-slot" />
+      {(notice || row.notes.length > 0) && (
+        <span className="shortcut-row-note">
+          {[...new Set([...row.notes, ...(notice ?? [])])].map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </span>
+      )}
+    </li>
+  );
+}
+
+/** 変えられる行のキー（チップを押すと変える・＋で足す・欄の「外す」で外す・既定に戻す。付ける前に守り judgeKeys にかける） */
+function EditableKeys({
+  row,
+  overrides,
+  messageSlot,
+  onNotice,
+}: {
+  row: Extract<Row, { changeable: true }>;
+  overrides: KeyOverrides;
+  messageSlot: HTMLElement | null;
+  onNotice: (lines: readonly string[]) => void;
+}) {
+  const { entry, chips } = row;
+  const [editing, setEditing] = useState<Spot | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const focusAfter = useRef<Spot | null>(null);
+  // 欄を閉じて描き直したあとに、ピントを戻す（欄が消えるとピントがどこにもなくなり、続けてキーで操作できないため）
+  useEffect(() => {
+    const spot = focusAfter.current;
+    if (spot === null || editing !== null) return;
+    focusAfter.current = null;
+    const target = ref.current?.querySelector<HTMLElement>(spot === "add" ? "[data-key-add]" : `[data-key-chip="${spot}"]`);
+    (target ?? ref.current?.querySelector<HTMLElement>("[data-key-add]"))?.focus();
+  });
+
+  const close = (focus: Spot | null) => {
+    focusAfter.current = focus;
+    setEditing(null);
+  };
+  const judge = (keys: readonly KeyCombo[]) => judgeKeys(entry, keys, commands.items(), overrides);
+  // 覚えたキーに変えて（ぶつかったほかの操作からは外して）、そのキーのチップにピントを置く（同じキーが先のチップにあれば、そのチップ）。
+  // 外す相手のキーは、付け替えるかを待つ間・聞いて待つ間に変わっても合うよう、いま保存している値から読む（reassignChanges の overrides を省く）
+  const set = (index: number | null, keys: readonly KeyCombo[], clashes: readonly KeyClash[], notes: readonly string[]) => {
+    const next = withChip(chips, index, keys);
+    setKeysOf(reassignChanges(entry, next, clashes));
+    onNotice([...reassignNotices(clashes), ...notes]);
+    const at = keyChipsOf(entry, next).findIndex((chip) => chip.keys.some((combo) => keys.some((key) => sameCombo(key, combo))));
+    close(at === -1 ? "add" : at);
+  };
+  const remove = (index: number) => {
+    const next = withoutChip(chips, index);
+    setEntryKeys(entry, next);
+    onNotice([]);
+    close(next.length === 0 ? "add" : Math.min(index, keyChipsOf(entry, next).length - 1));
+  };
+  // 既定に戻す: 既定のキーを同じ場所のほかの操作が使っていれば、付け替えるかを聞く（外すと閉じる・やめる・決めるのキーがなくなるなら戻さない）
+  const reset = async () => {
+    const verdict = judge(defaultKeysOf(entry));
+    if (verdict.kind === "refuse") {
+      onNotice([`既定のキーに戻せません。${verdict.reason}`]);
+      return;
+    }
+    const clashes = verdict.kind === "clash" ? verdict.clashes : [];
+    if (clashes.length > 0) {
+      const ok = await confirm({
+        title: "既定のキーに戻しますか？",
+        message: `${clashes.map((clash) => clash.message).join("\n")}\n戻すと、そのキーをほかの操作から外します。`,
+        confirmLabel: "付け替えて戻す",
+      });
+      if (!ok) return;
+    }
+    setKeysOf(reassignChanges(entry, null, clashes));
+    onNotice([...reassignNotices(clashes), ...verdict.notes]);
+    close(defaultKeysOf(entry).length > 0 ? 0 : "add");
+  };
+  const defaults = keyChipsOf(entry, defaultKeysOf(entry)).map((chip) => chip.label);
+  const capture = (index: number | null) => (
+    <KeyCaptureField
+      key={index ?? "add"}
+      entry={entry}
+      judge={judge}
+      onSet={(keys, clashes, notes) => set(index, keys, clashes, notes)}
+      onRemove={index === null ? null : () => remove(index)}
+      removeBlocked={index !== null && !canLeaveKeys(entry, withoutChip(chips, index)) ? KEEP_ONE : null}
+      messageSlot={messageSlot}
+      onClose={() => close(index ?? "add")}
+      onLeave={() => close(null)}
+    />
+  );
+
+  return (
+    <span ref={ref} className={cx("shortcut-row-keys", row.changed && "changed")}>
+      {chips.map((chip, i) =>
+        editing === i ? (
+          capture(i)
+        ) : (
+          <TagButton
+            key={i}
+            look="outline"
+            className="shortcut-key"
+            data-key-chip={i}
+            aria-label={`${entry.title}のキー ${chip.label} を変える`}
+            {...tipProps("押して、新しいキーを押す")}
+            onClick={() => setEditing(i)}
+          >
+            {chip.label}
+          </TagButton>
+        ),
+      )}
+      {editing === "add" ? (
+        capture(null)
+      ) : chips.length === 0 ? (
+        <TagButton
+          look="outline"
+          className="shortcut-key none"
+          data-key-add=""
+          aria-label={`${entry.title}にキーを付ける`}
+          {...tipProps("押して、付けるキーを押す")}
+          onClick={() => setEditing("add")}
+        >
+          なし
+        </TagButton>
+      ) : (
+        <IconButton icon={Plus} size="xs" iconSize={12} label={`${entry.title}にキーを足す`} title="キーを足す" data-key-add="" onClick={() => setEditing("add")} />
+      )}
+      {row.changed && (
+        <button type="button" className="link-button shortcut-reset" {...tipProps(defaults.length > 0 ? "既定のキーに戻す" : "既定に戻す（既定はキーなし）", defaults.join(" / ") || undefined)} onClick={() => void reset()}>
+          既定に戻す
+        </button>
+      )}
+    </span>
+  );
+}

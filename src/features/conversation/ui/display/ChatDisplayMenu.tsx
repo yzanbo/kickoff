@@ -1,5 +1,5 @@
 import { Check, ChevronRight, GripVertical } from "lucide-react";
-import { useCommandKeys } from "@/foundation/ui/commands";
+import { useCommandKeys, withKey } from "@/foundation/ui/commands";
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { storage } from "@/features/conversation/ui/storage";
 import { snippetsSettings } from "@/features/snippets/ui";
@@ -8,9 +8,10 @@ import { composerSettings } from "@/features/composer/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import {
   CHAT_HEADER_ITEM_LABELS,
-  CHAT_HEADER_ITEM_NOTES,
+  chatHeaderItemNotes,
   hiddenHeaderItems,
   isDefaultHeaderOrder,
   sameHiddenItems,
@@ -83,6 +84,10 @@ export function ChatDisplayItems() {
   const [tabRowHidden, setTabRowHidden] = useSetting(panelSettings.chatTabRowHidden);
   const [rowHidden, setRowHidden] = useSetting(storage.settings.headerRowHidden);
   const rowKeys = useCommandKeys("conversation.toggleHeaderRow");
+  // 見出しを隠しても、チャットの中を検索するキーで右上に検索欄が出る（キーを外していれば言わない）
+  const findKey = useCommandKeys(conversationKeys.find);
+  const hiddenRowNote = `隠しても、動きを見ている間とアーカイブ済みのチャットでは出し${findKey ? `、${findKey} でチャットの右上に検索欄が出ます` : "ます"}`;
+  const notes = chatHeaderItemNotes(findKey);
   const [saved, setSaved] = useSetting(storage.settings.headerHidden);
   const [badgeColors, setBadgeColors] = useSetting(storage.settings.headerBadgeColors);
   const [stickyHidden, setStickyHidden] = useSetting(storage.settings.stickyPromptHidden);
@@ -117,7 +122,7 @@ export function ChatDisplayItems() {
       </CheckItem>
       <CheckItem
         on={!rowHidden}
-        title={rowHidden ? `見出しの行を表示する（${rowKeys}）` : `見出しの行を隠す（${rowKeys}）。隠しても、動きを見ている間とアーカイブ済みのチャットでは出し、⌘F でチャットの右上に検索欄が出ます`}
+        title={rowHidden ? withKey("見出しの行を表示する", rowKeys) : `${withKey("見出しの行を隠す", rowKeys)}。${hiddenRowNote}`}
         onToggle={() => setRowHidden(!rowHidden)}
       >
         見出しの行
@@ -152,7 +157,7 @@ export function ChatDisplayItems() {
               <div className="menu-label">{title}</div>
               {section.map((item) => {
                 const on = !hidden.has(item);
-                const note = CHAT_HEADER_ITEM_NOTES[item];
+                const note = notes[item];
                 const dragNote = section.length > 1 ? "ドラッグで、この中の並び（見出しの行の並び）を変えられます" : undefined;
                 return (
                   <CheckItem

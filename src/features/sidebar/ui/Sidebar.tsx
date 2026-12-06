@@ -1,27 +1,34 @@
 import "./Sidebar.css";
 import "./SidebarBody.css";
 import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { KeyHint, useCommandKeys } from "@/foundation/ui/commands";
+import { KeyHint, matchKeyOf, useCommandHandler, useCommandShortcut } from "@/foundation/ui/commands";
 import { useLayoutEffect } from "react";
 import { markInteractive } from "@/foundation/ui/lib/bootMarks";
 import { canPopout, openPopout } from "@/foundation/ui/navigation/popout";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useRoute } from "@/foundation/ui/navigation/router";
+import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { ProjectNav } from "./ProjectNav";
 import { chatListSettings } from "@/features/chatList/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SidebarController } from "./useSidebar";
-import { ChatSelectionContext, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
+import { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelectionState, visibleRows } from "@/features/chatList/ui";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { PaneButton } from "@/features/panel/ui";
 import { storage } from "./storage";
 import { NewChatButton } from "./NewChatButton";
 import { AllViewRows, NavRows } from "./AllViewRows";
 import { ensureAllRows } from "@/foundation/ui/hooks/useProgressiveRows";
-import { stepIndex } from "@/foundation/ui/kit/list/useRovingList";
+import { rovingStep, stepIndex, stepItem } from "@/foundation/ui/kit/list/useRovingList";
 import { useProjects } from "@/features/projects/ui";
-import { useChatsByProject, useChatsLoaded } from "@/features/chat/ui";
+import { chatKeys, knownChat, toggleChatsRead, useChatsByProject, useChatsLoaded } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";
+import { sidebarKeys } from "./keys";
+import { chatSteps } from "./commands";
+
+/** チャットの行を移るキーと、移って選ぶものに足すキー（sidebarKeys） */
+const MOVE_KEYS = { next: sidebarKeys.nextChat, previous: sidebarKeys.previousChat };
+const SELECT_KEYS = { next: sidebarKeys.selectNextChat, previous: sidebarKeys.selectPreviousChat };
 
 interface Props {
   /** 開閉と幅（メインのウィンドウ）。なければ別ウィンドウのサイドバー（ウィンドウいっぱいに出し、開閉・幅のつまみ・信号機ボタンの行を置かない） */
@@ -56,27 +63,55 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
     undefined,
     route.name === "chat" ? route.chatId : null,
   );
-  // ↑↓ でチャットを移る（サイドバーにピントがあるとき。Space で開き、Enter で名前を変える（ChatRow）。Shift を押しながらで選ぶものに足す）
+  // チャットの行を移るキー（既定 ↑↓）で、チャットの行を移る（サイドバーにピントがあるとき。開く Space・名前を変える Enter は行のキー（ChatRow）。
+  // 選ぶものに足すキー（既定 ⇧↑ / ⇧↓）は、移る前と移った先の行を選ぶものに足す）。既読と未読を切り替えるキー（既定 ⌘⇧U。チャットの画面と同じ）は、
+  // 選んだチャット（選んでいなければピントのある行のチャット）を切り替える
   useWindowEvent("keydown", (e) => {
-    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.metaKey || e.altKey || e.ctrlKey) return;
     const target = e.target as HTMLElement | null;
     if (!target?.closest(".sidebar-section") || target.closest("input, textarea, select, [role=menu]")) return;
+    if (matchKeyOf(e, chatKeys.readToggle)) {
+      const row = target.closest<HTMLElement>("a.chat-row");
+      const ids = selection.ids.size > 0 ? [...selection.ids] : [Number(row?.dataset.chatId)];
+      const picked = ids.flatMap((id) => knownChat(id) ?? []);
+      if (picked.length === 0) return;
+      e.preventDefault();
+      if (row) keepRowFocus(row);
+      return void toggleChatsRead(picked);
+    }
+    const selectStep = rovingStep(e, SELECT_KEYS);
+    const step = selectStep ?? rovingStep(e, MOVE_KEYS);
+    if (step === null) return;
     // 開いた直後でまだ描いていない行があれば、先にすべて描く（最後の行まで移れるように）
     ensureAllRows();
     const rows = visibleRows();
     if (rows.length === 0) return;
     const current = rows.indexOf(target.closest<HTMLElement>("a.chat-row") as HTMLElement);
     // 端では回り込む（最後の次は先頭。候補・メニューと同じ決まり）
-    const next = rows[stepIndex(current, e.key === "ArrowDown" ? 1 : -1, rows.length)];
+    const next = rows[stepIndex(current, step, rows.length)];
     e.preventDefault();
     next.focus();
     next.scrollIntoView({ block: "nearest" });
-    if (e.shiftKey) {
+    if (selectStep !== null) {
       if (current >= 0) selection.add(Number(rows[current].dataset.chatId));
       selection.add(Number(next.dataset.chatId));
     }
   });
+  // 次・前のチャットを開く（既定はキーなし。commands.ts）: サイドバーに並ぶ順で、開いているチャットの隣を開く（端では回り込み、開いていなければ先頭・最後。
+  // 閉じていても開いたときと同じ並び）。メインのウィンドウのサイドバーだけが受ける
+  useCommandHandler(
+    chatSteps,
+    (step) => {
+      const root = document.querySelector("aside.sidebar");
+      const next = root ? stepItem(rowChatOrder(root), route.name === "chat" ? route.chatId : null, step) : null;
+      const chat = next === null ? undefined : knownChat(next);
+      if (!chat) return false;
+      openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id });
+    },
+    sidebar !== undefined,
+  );
   const hidden = sidebar ? !sidebar.open : undefined;
+  // 検索の行のキーは行の中のバッジで見せているので、読み上げにだけ添える
+  const searchKeys = useCommandShortcut("palette.open")?.aria ?? undefined;
   return (
     <aside ref={sidebar?.paneRef} className={cx("sidebar", !sidebar && "sidebar-window")} aria-hidden={hidden} inert={hidden}>
       {sidebar && <div className="sidebar-resizer" aria-label="サイドバーの幅を変える" {...sidebar.resizeHandle} />}
@@ -91,7 +126,7 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
       <NavRows>
         <NewChatButton projectId={newChatProject} onClick={onNewChat} />
         <AllViewRows />
-        <button className="nav-row" onClick={onSearch}>
+        <button className="nav-row" aria-keyshortcuts={searchKeys} onClick={onSearch}>
           <Search size={15} /> 検索 <KeyHint command="palette.open" />
         </button>
       </NavRows>
@@ -111,7 +146,6 @@ export function Sidebar({ sidebar, onNewChat, newChatProject, onSearch, onNewPro
  * 閉じているときも左上に同じ形で置く（タイトルはその右から。layout.css の --app-titlebar-left-end）
  */
 function SidebarButton({ sidebar, className }: { sidebar: SidebarController; className: string }) {
-  const keys = useCommandKeys("sidebar.toggle");
   const [action, setAction] = useSetting(storage.settings.buttonAction);
   const openWindow = () => {
     void openPopout({ kind: "sidebar" }, "サイドバー");
@@ -121,7 +155,7 @@ function SidebarButton({ sidebar, className }: { sidebar: SidebarController; cla
     <PaneButton
       name="サイドバー"
       open={sidebar.open}
-      keys={keys}
+      command="sidebar.toggle"
       action={action}
       onActionChange={setAction}
       onToggle={sidebar.toggle}

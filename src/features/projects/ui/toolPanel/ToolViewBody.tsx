@@ -1,6 +1,7 @@
 import "@/features/projects/ui/projectContent.css";
 import "./ToolViewBody.css";
 import { useEffect, useEffectEvent } from "react";
+import { refreshScopeProps } from "@/foundation/ui/kit/refreshKey";
 import { MaximizeButton, type PanelFrame } from "@/features/panel/ui";
 import type { Project } from "@shared/projects/types";
 import type { ProjectViewDef } from "@/features/projects/ui/projectViews";
@@ -13,7 +14,7 @@ import { projectViewSurface, useLeaveGuard } from "@/features/projects/ui/viewLe
  * ツールパネルの中身 1 つ（画面の表の画面をそのまま描く。ProjectViewHost）。
  * 作業場所に付く画面（ファイル・検索・変更・履歴・DB）は、真ん中に開いているチャットの作業場所に付いていく（useToolPanelWorktree）。開いたファイルのタブは作業場所ごとに覚える。
  * ノート・ファイルのタブの欄は、ツールパネルだけの範囲（画面の部品が place から決める）。
- * ほかから開くよう頼まれたファイル・ノート・履歴のコミット（toolViewOpenRequests）は 1 回だけ渡す
+ * ほかから開くよう頼まれたファイル・ノート・履歴のコミットと、新しいノートを作る頼み（toolViewOpenRequests）は 1 回だけ渡す
  */
 export function ToolViewContent({ project, def, frame, windowed }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean }) {
   const projectId = project.id;
@@ -21,6 +22,7 @@ export function ToolViewContent({ project, def, frame, windowed }: { project: Pr
   // 作業場所を替える前に（中の切り替え・真ん中のチャットに付いていくとき）、中の書きかけ（DB の表の変更など）を聞く（やめたら元の作業場所のまま）
   const worktree = useLeaveGuard(following, () => projectViewSurface({ place: "toolPanel", projectId, view: def.id }), setWorktree, "作業場所を切り替えます。");
   const note = useToolViewOpenRequest(projectId, "note");
+  const newNote = useToolViewOpenRequest(projectId, "newNote") !== undefined;
   // ほかから開くよう頼まれたファイル・履歴のコミット（別の作業場所のものなら、先にその作業場所へ切り替える）
   const openFile = useToolViewOpenRequest(projectId, "file")?.file;
   const openCommit = useToolViewOpenRequest(projectId, "commit")?.commit;
@@ -46,6 +48,7 @@ export function ToolViewContent({ project, def, frame, windowed }: { project: Pr
         openFile,
         openCommit,
         openNote: note && { projectId: note.projectId, area: note.area, path: note.path, ...(note.line ? { line: note.line } : {}) },
+        ...(newNote ? { newNote } : {}),
         takeRequest: () => takeToolViewOpenRequest(projectId),
         frame,
         ...(windowed ? { windowed } : {}),
@@ -58,7 +61,8 @@ export function ToolViewContent({ project, def, frame, windowed }: { project: Pr
 export function ToolViewBody({ project, def, frame, windowed }: { project: Project; def: ProjectViewDef; frame?: PanelFrame; windowed?: boolean }) {
   const maximize = frame?.maximize;
   return (
-    <div className="tool-view">
+    // ⌘R で取り直すボタンを探す範囲（kit/refreshKey）
+    <div className="tool-view" {...refreshScopeProps}>
       <div className="tool-view-head bar">
         {maximize && <MaximizeButton state={maximize} />}
         <strong className="tool-view-title">{def.tip ?? def.label}</strong>

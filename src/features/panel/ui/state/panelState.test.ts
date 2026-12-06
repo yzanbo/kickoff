@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { FIRST_PANE, leavesOf, type PaneNode } from "@/features/panel/ui/layout/paneTree";
+import { FIRST_PANE, leavesOf, singlePane, type PaneNode } from "@/features/panel/ui/layout/paneTree";
 import { splitPane } from "@/features/panel/ui/layout/paneLayout";
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
 import { defineSurface, type SurfaceExt } from "@/features/panel/ui/surface";
-import { emptyPanel as empty, isLinkedTab, panelReducer, type PanelAction, type PanelState } from "./panelState";
+import { emptyPanel as empty, focusedTabOf, isLinkedTab, panelReducer, type PanelAction, type PanelState } from "./panelState";
 
 const chatTab = (id: number): Extract<PanelTab, { kind: "chat" }> => ({ key: `chat:${id}`, kind: "chat", id, projectId: 1, title: `チャット${id}` });
 const newTab = (key: string): PanelTab => ({ key, kind: "new" });
@@ -136,4 +136,13 @@ test("setOpen: 開く・閉じる（変わらなければ同じ状態）", () =>
   const opened = run(s, { type: "setOpen", open: true });
   assert.equal(opened.open, true);
   assert.equal(run(opened, { type: "setOpen", open: true }), opened);
+});
+
+test("focusedTabOf: ピントのあるペインで表示中のタブ（分けた先のペインにピントがあればそのペインのタブ。タブがなければ undefined）", () => {
+  const tabs = [chatTab(1), chatTab(2)];
+  const one: PanelState = { ...empty(undefined, tabs), layout: singlePane(tabs.map((t) => t.key), "chat:1") };
+  assert.equal(focusedTabOf(one)?.key, "chat:1");
+  const split = { ...one, layout: splitPane(one.layout, FIRST_PANE, "row", "after", "p1", "chat:2") };
+  assert.equal(focusedTabOf(split)?.key, "chat:2");
+  assert.equal(focusedTabOf(empty(undefined)), undefined);
 });

@@ -4,6 +4,8 @@
 import { defaultKeymap } from "@codemirror/commands";
 import { Annotation, EditorState, Transaction, type ChangeSpec } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, runScopeHandlers, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { documentKeys } from "@/foundation/ui/kit/keys";
 import { syncEditorFocus } from "./editorFocus";
 import { openCellRangeOf, openCellTable, takeFocusRequest } from "./tableField";
 import { cellKeymap } from "./cellKeys";
@@ -20,8 +22,11 @@ const editorsByMain = new WeakMap<EditorView, EditorView>();
 /** 開いているセルの書く部品（なければ null） */
 export const cellEditorOf = (main: EditorView): EditorView | null => editorsByMain.get(main) ?? null;
 
-/** 本体のキーのうち、セルの中でも本体で動かすもの（保存・検索・元に戻す） */
-const FORWARDED_KEYS = new Set(["s", "f", "g", "z", "y"]);
+/** 本体のキーのうち、セルの中でも本体で動かす CodeMirror の既定のキー（検索・元に戻す。⌘ / Ctrl と一緒の文字）。保存は文書の保存のキー（forwardedToMain） */
+const FORWARDED_KEYS = new Set(["f", "g", "z", "y"]);
+
+/** セルの中で押したキーを、本体のキーとして動かすか（保存はいまの保存のキー。本体の baseExtensions が同じ宣言で保存する） */
+const forwardedToMain = (e: KeyboardEvent) => matchKeyOf(e, documentKeys.save) || ((e.metaKey || e.ctrlKey) && !e.altKey && FORWARDED_KEYS.has(e.key.toLowerCase()));
 
 /** セルの部品の変更を、本体の文の書き換えにして送る（そろえた表は、そろえたまま書き戻す） */
 function pushToMain(main: EditorView, update: ViewUpdate) {
@@ -79,7 +84,7 @@ export function createCellEditor(main: EditorView, parent: HTMLElement): EditorV
         keymap.of([
           ...cellKeymap(main),
           // 保存・検索・元に戻すは本体のキーで動かす
-          { any: (_v, e) => (e.metaKey || e.ctrlKey) && !e.altKey && FORWARDED_KEYS.has(e.key.toLowerCase()) && runScopeHandlers(main, e, "editor") },
+          { any: (_v, e) => forwardedToMain(e) && runScopeHandlers(main, e, "editor") },
           ...defaultKeymap,
         ]),
         // 打った | と貼った改行は、表の形を壊さない書き方に

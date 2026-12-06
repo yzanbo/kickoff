@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import type { KeyboardEvent, MouseEvent } from "react";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
+import { setKeysOf } from "@/foundation/ui/commands";
+import { keyInput } from "@/foundation/ui/testing/keyInput";
+import { installMemoryStorage } from "@/foundation/ui/testing/memoryStorage";
+import { chatCommands } from "@/features/chat/ui";
 import { chatItemProps, type ChatItemOptions } from "./chatItemProps";
+
+installMemoryStorage();
 
 /** 呼ばれた操作を順に記録する */
 function setup(extra: Partial<ChatItemOptions> = {}) {
@@ -21,9 +27,10 @@ const click = (button = false) => {
   const e = { target: el(button), defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
   return e as unknown as MouseEvent & { defaultPrevented: boolean };
 };
-const key = (k: string, self = true) => {
+const key = (k: string, self = true, mods: { ctrlKey?: boolean } = {}) => {
   const target = {};
-  return { key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, target, currentTarget: self ? target : {}, preventDefault() {} } as unknown as KeyboardEvent<HTMLElement>;
+  const e = { ...keyInput(k, mods), target, currentTarget: self ? target : {}, preventDefault() { e.defaultPrevented = true; } };
+  return e as unknown as KeyboardEvent<HTMLElement> & { defaultPrevented: boolean };
 };
 
 test("chatItemProps: クリックで開き、⌘ / Shift で選んだときと中のボタンを押したときは開かない", () => {
@@ -65,4 +72,18 @@ test("chatItemProps: リンクの行は押したときの移動を止め、ダ�
   const card = setup({ as: { button: true, dragHint: "ドラッグでグループへ" } });
   assert.equal(card.props.role, "button");
   assert.equal(card.props["aria-label"], "チャット「調べもの」を開く（ドラッグでグループへ）");
+});
+
+test("chatItemProps: 利用者がキーを付けたチャットの操作（名前を変更）は、いま見ているチャットでなく、この行に効かせる（どこでも効くキーとしては走らせない）", () => {
+  setKeysOf([{ entry: chatCommands.rename, keys: ["ctrl+F7"] }]);
+  onTestFinished(() => setKeysOf([{ entry: chatCommands.rename, keys: null }]));
+  const { calls, props } = setup();
+  const e = key("F7", true, { ctrlKey: true });
+  props.onKeyDown(e);
+  assert.deepEqual(calls, ["rename"]);
+  assert.equal(e.defaultPrevented, true);
+  // 付けていないキーは見ない
+  const other = key("F8", true, { ctrlKey: true });
+  props.onKeyDown(other);
+  assert.equal(other.defaultPrevented, false);
 });

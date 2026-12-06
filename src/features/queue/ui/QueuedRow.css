@@ -221,7 +221,7 @@
 
   /*
    * 保存・保存していま送るは、名前の変更（.inline-name-ok）・チャット欄の送るボタンと同じ緑。乗せたときは外して灰の地（.icon-button:hover）に任せる。
-   * ⌘ を押している間の青（下の .queued-editor-send.held）は 2 つのクラスで上書きする
+   * 「いま」のキーの修飾キーを押している間の青（下の .queued-editor-send.held）は 2 つのクラスで上書きする
    */
 
   .queued-editor-ok:where(:not(:hover)),
@@ -229,7 +229,7 @@
     color: var(--accent-fg);
   }
 
-  /* ⌘ を押している間は、⌘Enter で使われる「保存していま送る」を青で光らせる（チャット欄の送り方のボタン QueueModeToggle.css と同じ青） */
+  /* 「いま」のキー（既定 ⌘Enter）の修飾キーを押している間は、そのキーで使われる「保存していま送る」を青で光らせる（チャット欄の送り方のボタン QueueModeToggle.css と同じ青） */
 
   .queued-editor-send.held {
     color: var(--info);

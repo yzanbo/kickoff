@@ -1,25 +1,26 @@
 import { useState } from "react";
-import { isKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { FindBar } from "@/foundation/ui/kit/FindBar";
 import { lastPressedElement } from "@/features/chat/ui";
 import { openEditorFind } from "@/foundation/ui/code/editorFind";
+import { chatPanelKeys } from "@/features/chatPanel/ui/keys";
 
 /**
- * チャットの画面の右の欄の ⌘F（タブの中の文字を探す）。ピントが右の欄の中にある（どこにもピントがなければ、最後に右の欄を押した）とき、
+ * チャットの画面の右の欄の検索のキー（chatPanelKeys.findInSide。既定は ⌘F。タブの中の文字を探す）。ピントが右の欄の中にある（どこにもピントがなければ、最後に右の欄を押した）とき、
  * 表示しているタブで探す: ノート（CodeMirror）・ファイルの編集（Monaco）はエディタの検索の欄（見えていない行も探せる。editorFind.ts）、
  * 子チャットはその画面のチャットの検索に任せ、ほか（サブエージェント・変更・読むだけのファイル）は欄の右上に検索の欄（FindBar）を出して、画面の文字に印を付ける。
  * エディタの中にピントがあれば、そのエディタが自分で受け取る
  */
 export function AgentPanelFind({ panelKey }: { panelKey: string }) {
-  // 検索の欄を出している欄と、探しているタブの中身（閉じていれば null）・⌘F を押した回
+  // 検索の欄を出している欄と、探しているタブの中身（閉じていれば null）・検索のキーを押した回
   const [found, setFound] = useState<{ panel: HTMLElement; target: HTMLElement } | null>(null);
   const [signal, setSignal] = useState(0);
 
   useWindowEvent(
     "keydown",
     (e) => {
-      if (!(isKey(e, "f", { meta: true }) || isKey(e, "f", { ctrl: true }))) return;
+      if (!matchKeyOf(e, chatPanelKeys.findInSide)) return;
       const active = document.activeElement;
       const idle = !active || active === document.body;
       const panel = [...document.querySelectorAll<HTMLElement>(`[data-panel-key="${CSS.escape(panelKey)}"]`)].find(

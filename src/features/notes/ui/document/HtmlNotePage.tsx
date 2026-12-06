@@ -1,7 +1,8 @@
 import "./HtmlNotePage.css";
-import { useImperativeHandle, useRef, type MutableRefObject } from "react";
+import { useImperativeHandle, useRef, type KeyboardEvent, type MutableRefObject } from "react";
 import { useServerEvent } from "@/foundation/ui/api/events";
-import { runPageFind } from "@/foundation/ui/kit/pageFind";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { documentKeys } from "@/foundation/ui/kit/keys";
 import { HtmlFrame } from "@/foundation/ui/document/HtmlFrame";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { noteAssetBase, noteLinkPath, pageMayRead } from "./htmlPage";
@@ -16,7 +17,7 @@ export interface HtmlNotePageHandle {
 
 /**
  * HTML のノートをページとして描く（土台の HtmlFrame。ここでは書けない。書くのはソースの表示）。相対パスの CSS・画像はノートのフォルダから読む（<base> をコアのファイルのルートへ向ける）。
- * リンクは中で開かない（ページ内の # は飛ぶ、ノートのフォルダの中は onOpenLink（開く側がノートを開く）、外のサイトは確認してから設定の開き先で開く）。外のサイトへのリンクの右クリックはリンクのメニュー、ほかの右クリックは選んだ文を添えてノートのメニューを開き、⌘S は保存、⌘F はこのノートを探す欄（ページの ⌘F。欄はページの中の文字も探す）。
+ * リンクは中で開かない（ページ内の # は飛ぶ、ノートのフォルダの中は onOpenLink（開く側がノートを開く）、外のサイトは確認してから設定の開き先で開く）。外のサイトへのリンクの右クリックはリンクのメニュー、ほかの右クリックは選んだ文を添えてノートのメニューを開き、保存のキー（documentKeys.save）は保存。⌘F（ページの中を探す）などのどこでも効くキーは殻が受ける（中で押したキーは HtmlFrame が渡し直す）。
  * 選んだ文とその位置は handleRef の selected で読む。ページが読む CSS・画像などのファイルがノートのフォルダで変わったときも描き直す（いつも最新の見た目）。画面の CSP をそのまま受け継ぐので、インターネット上の画像・フォントは読まない
  */
 export function HtmlNotePage({
@@ -55,10 +56,10 @@ export function HtmlNotePage({
     // 外のサイト（http・https）は、本文のリンクと同じ確認を通して設定の開き先で開く。この画面のほかの URL・mailto: などは開かない
     else link.openPage(url, e);
   };
-  const onKey = (key: string) => {
-    if (key === "s") onSave();
-    else if (key === "f") runPageFind();
-    return key === "s" || key === "f";
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!matchKeyOf(e, documentKeys.save)) return;
+    e.preventDefault();
+    onSave();
   };
 
   // 外から読む API（描く中で ref に書かない）
@@ -84,7 +85,8 @@ export function HtmlNotePage({
       base={noteAssetBase(location.origin, projectId, area, parentOf(path))}
       onLink={openLink}
       onLinkMenu={link.pageMenu}
-      interactive={{ onContextMenu, onKey }}
+      interactive={{ onContextMenu }}
+      onKeyDown={onKeyDown}
     />
   );
 }

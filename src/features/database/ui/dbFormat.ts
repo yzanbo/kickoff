@@ -13,6 +13,16 @@ export function cellText(value: DbValue): string {
   return String(value);
 }
 
+/**
+ * セルの値をコピーする文。null はコピーできない（バイナリ・長い文字は頭しか届いていないので、セルに出した文を値として写さない）。
+ * NULL・空文字は空の文（セルに出した「NULL」「（空文字）」を写さない）
+ */
+export function cellCopyText(value: DbValue): string | null {
+  if (value === null || value === "") return "";
+  if (isDbBinary(value) || isDbLongText(value)) return null;
+  return String(value);
+}
+
 /** 空文字のセルに出す文（NULL と見分ける。行の詳細と同じ言葉） */
 export const EMPTY_TEXT_LABEL = "（空文字）";
 

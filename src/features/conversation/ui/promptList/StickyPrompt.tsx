@@ -10,6 +10,7 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { AttachmentPeek } from "@/features/attachments/ui";
 import { ChatDisplayItems } from "@/features/conversation/ui/display/ChatDisplayMenu";
+import { conversationKeys } from "@/features/conversation/ui/keys";
 import { COMPACT_PROMPT_KINDS, CompactPromptMark } from "@/features/compact/ui";
 import type { PromptEntry } from "./promptHistory";
 
@@ -72,8 +73,8 @@ export function StickyPrompt({
         開閉は 1 行に収まるときも場所を取ったまま押せなくし、出し入れで文の位置を動かさない
       */}
       <span className="sticky-prompt-nav">
-        <IconButton icon={ArrowUp} label="前の指示へ" title="前の指示へ（⌘⌥↑）" iconSize={14} disabled={!onPrev} onClick={onPrev} />
-        <IconButton icon={ArrowDown} label="次の指示へ" title="次の指示へ（⌘⌥↓）" iconSize={14} disabled={!onNext} onClick={onNext} />
+        <IconButton icon={ArrowUp} label="前の指示へ" command={conversationKeys.previousPrompt} iconSize={14} disabled={!onPrev} onClick={onPrev} />
+        <IconButton icon={ArrowDown} label="次の指示へ" command={conversationKeys.nextPrompt} iconSize={14} disabled={!onNext} onClick={onNext} />
         <IconButton
           icon={expanded ? ChevronUp : ChevronDown}
           label={expanded ? "1 行にたたむ" : "指示の全文を表示"}

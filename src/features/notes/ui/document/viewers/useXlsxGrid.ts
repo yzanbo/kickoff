@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { consumeKey, isComposing, isKey, isSaveKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
+import { documentKeys } from "@/foundation/ui/kit/keys";
+import { consumeKey } from "@/foundation/ui/lib/keys";
+import { notesKeys } from "@/features/notes/ui/keys";
 import { xlsxMaster, xlsxMove, type XlsxPos } from "./xlsxGridModel";
 import type { XlsxSheetView } from "./xlsxSheetModel";
 
@@ -8,13 +11,28 @@ interface Editing extends XlsxPos {
   text: string;
 }
 
-/** 矢印のキーで動く向き（行・列） */
-const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+/** 動くキーと向き（行・列。DB の DataGrid と同じ形） */
+type MoveKey = { readonly entry: KeyEntry; readonly row: number; readonly col: number };
+
+/** 表にピントがあるときにカーソルを動かすキー */
+const GRID_MOVES: readonly MoveKey[] = [
+  { entry: notesKeys.sheetUp, row: -1, col: 0 },
+  { entry: notesKeys.sheetDown, row: 1, col: 0 },
+  { entry: notesKeys.sheetLeft, row: 0, col: -1 },
+  { entry: notesKeys.sheetRight, row: 0, col: 1 },
+];
+
+/** 書いている欄で、書き戻してから動くキー */
+const COMMIT_MOVES: readonly MoveKey[] = [
+  { entry: notesKeys.sheetCommitDown, row: 1, col: 0 },
+  { entry: notesKeys.sheetCommitLeft, row: 0, col: -1 },
+  { entry: notesKeys.sheetCommitRight, row: 0, col: 1 },
+];
 
 /**
- * Excel の表のカーソルとセルの書き換えの様子と、キーを受ける関数。カーソルは表（grid）にピントを置いたまま動かし（矢印・Tab）、
- * Enter・F2・ダブルクリックで書き始める（式のセルと、書けない表では書かない）。書いている欄は Enter・Tab・外へ出ると書き戻し、Esc でやめる
- * （変換中の Enter・Esc は使わない。⌥Enter・⇧Enter はセルの中の改行）。Delete・Backspace はセルを空にする。⌘S は書き戻してから保存
+ * Excel の表のカーソルとセルの書き換えの様子と、キーを受ける関数（キーは notesKeys の sheet… と保存の documentKeys.save。変換中のキーは使わない）。
+ * カーソルは表（grid）にピントを置いたまま動かし（既定は矢印・Tab）、Enter・F2・ダブルクリックで書き始める（式のセルと、書けない表では書かない）。
+ * 書いている欄は Enter・Tab・外へ出ると書き戻し、Esc でやめる（⌥Enter・⇧Enter はセルの中の改行）。Delete・Backspace はセルを空にする。⌘S は書き戻してから保存
  */
 export function useXlsxGrid({
   view,
@@ -60,31 +78,27 @@ export function useXlsxGrid({
 
   const onGridKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // 書いている欄の中のキーは欄のキーの処理が受ける
-    if (e.target !== e.currentTarget || isComposing(e)) return;
-    const arrow = ARROWS[e.key];
-    if (isSaveKey(e)) onSave();
-    else if (arrow && !e.metaKey && !e.ctrlKey && !e.altKey) move(arrow[0], arrow[1]);
-    else if (isKey(e, "Tab") || isKey(e, "Tab", { shift: true })) move(0, e.shiftKey ? -1 : 1);
-    else if (isKey(e, "Enter") || isKey(e, "F2")) {
+    if (e.target !== e.currentTarget) return;
+    const step = GRID_MOVES.find((m) => matchKeyOf(e, m.entry));
+    if (matchKeyOf(e, documentKeys.save)) onSave();
+    else if (step) move(step.row, step.col);
+    else if (matchKeyOf(e, notesKeys.sheetEdit)) {
       if (editable && cellAt(cursor)?.editable) startEdit(cursor);
       else move(1, 0);
-    } else if ((isKey(e, "Delete") || isKey(e, "Backspace")) && editable && cellAt(cursor)?.editable) onCommit(cursor.r, cursor.c, "");
+    } else if (matchKeyOf(e, notesKeys.sheetClear) && editable && cellAt(cursor)?.editable) onCommit(cursor.r, cursor.c, "");
     else return;
     consumeKey(e);
   };
 
   const onEditorKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (isComposing(e)) return;
-    if (isSaveKey(e)) {
+    const step = COMMIT_MOVES.find((m) => matchKeyOf(e, m.entry));
+    if (matchKeyOf(e, documentKeys.save)) {
       close(true);
       onSave();
-    } else if (isKey(e, "Enter")) {
+    } else if (step) {
       close(true);
-      move(1, 0);
-    } else if (isKey(e, "Tab") || isKey(e, "Tab", { shift: true })) {
-      close(true);
-      move(0, e.shiftKey ? -1 : 1);
-    } else if (isKey(e, "Escape")) close(false);
+      move(step.row, step.col);
+    } else if (matchKeyOf(e, notesKeys.sheetCancelEdit)) close(false);
     else return;
     consumeKey(e, { immediate: true });
   };

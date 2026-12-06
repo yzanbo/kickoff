@@ -103,6 +103,7 @@ export function ChatRow({
           rename: onRename,
           menu: openMenuAt,
           pick: selection ? (e) => selection.click(e, chat.id) : undefined,
+          selected: selection?.ids,
           drag: { start: (e) => startChatDrag(e, chat.id) },
           as: { link: true },
         })}

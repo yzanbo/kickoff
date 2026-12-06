@@ -25,6 +25,14 @@ export function blendRgb(top: Rgb, alpha: number, bottom: Rgb): Rgb {
   return [channel(0), channel(1), channel(2)];
 }
 
+/** 2 つの色（#rgb・#rrggbb・rgb()）を混ぜた #rrggbb。weight は a の割合（読めない色なら a のまま） */
+export function mixColor(a: string, b: string, weight: number): string {
+  const pa = parseColor(a)?.rgb;
+  const pb = parseColor(b)?.rgb;
+  if (!pa || !pb) return a;
+  return `#${blendRgb(pa, weight, pb).map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** 相対輝度（WCAG 2） */
 function luminance([r, g, b]: Rgb): number {
   const lin = (v: number) => {

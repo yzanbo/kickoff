@@ -47,11 +47,13 @@ export function HoverTip() {
       timer.current = window.setTimeout(() => {
         const text = el.getAttribute("data-tip") ?? "";
         const title = el.getAttribute("data-tip-title") ?? undefined;
-        if ((!text && !title) || !el.isConnected) return;
+        const keys = el.getAttribute("data-tip-keys") ?? undefined;
+        // 説明のない文字のボタンも、キーがあればキーだけを出す
+        if ((!text && !title && !keys) || !el.isConnected) return;
         setTip({
           title,
           text,
-          keys: el.getAttribute("data-tip-keys") ?? undefined,
+          keys,
           side: tipSideOf(el.getAttribute("data-tip-side")),
           anchor: el.getBoundingClientRect(),
         });

@@ -2,6 +2,7 @@
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { ChatLive, QueueState } from "@shared/chat/chatLive";
 import type { QueuedMessage } from "@shared/chat/types";
+import type { SendKeyLabels } from "@/features/composer/ui";
 
 /**
  * 「いま」をコアが預かる間（awaiting = 圧縮前指示を送ってから圧縮が始まるまで。圧縮前指示の作業中 / compacting = 会話の圧縮中 /
@@ -18,18 +19,26 @@ export function compactHoldOf(live: Pick<ChatLive, "phase" | "compaction">): Com
   return live.phase === "awaiting_compact" ? "awaiting" : null;
 }
 
-/** 「いま」を預かる間に「いま」を選んでいるときのチャット欄の案内と送信ボタンの名前（送ると、コアが預かって圧縮のあとのやり取りが終わってから送る） */
-export const HOLD_TEXTS: Record<NonNullable<CompactHold>, { placeholder: string; sendLabel: string }> = {
+/** 「Enter で送ると」（送るキーがなければ「送ると」） */
+const sendBy = (keys: SendKeyLabels) => (keys.send ? `${keys.send} で送ると` : "送ると");
+/** 「（⌘⇧Enter であとで送る）」（あとでのキーがなければ省く） */
+const laterBy = (keys: SendKeyLabels) => (keys.later ? `（${keys.later} であとで送る）` : "");
+
+/**
+ * 「いま」を預かる間に「いま」を選んでいるときのチャット欄の案内と送信ボタンの名前（送ると、コアが預かって圧縮のあとのやり取りが終わってから送る）。
+ * 案内のキーの部分は、チャット欄のいまのキー（キーの登録の一覧）から作る
+ */
+export const HOLD_TEXTS: Record<NonNullable<CompactHold>, { placeholder: (keys: SendKeyLabels) => string; sendLabel: string }> = {
   awaiting: {
-    placeholder: "圧縮前指示の作業中です。Enter で送ると、このあとの圧縮後指示（なければ圧縮のあとの続き）のやり取りが終わってから送ります（⌘⇧Enter であとで送る）",
+    placeholder: (k) => `圧縮前指示の作業中です。${sendBy(k)}、このあとの圧縮後指示（なければ圧縮のあとの続き）のやり取りが終わってから送ります${laterBy(k)}`,
     sendLabel: "圧縮のあとのやり取りが終わったら送る",
   },
   compacting: {
-    placeholder: "会話を圧縮しています。Enter で送ると、圧縮後指示（なければ圧縮のあとの続き）のやり取りが終わってから送ります（⌘⇧Enter であとで送る）",
+    placeholder: (k) => `会話を圧縮しています。${sendBy(k)}、圧縮後指示（なければ圧縮のあとの続き）のやり取りが終わってから送ります${laterBy(k)}`,
     sendLabel: "圧縮のあとのやり取りが終わったら送る",
   },
   post: {
-    placeholder: "圧縮のあとのやり取りの途中です。Enter で送ると、このやり取りが終わってから送ります（⌘⇧Enter であとで送る）",
+    placeholder: (k) => `圧縮のあとのやり取りの途中です。${sendBy(k)}、このやり取りが終わってから送ります${laterBy(k)}`,
     sendLabel: "このやり取りが終わったら送る",
   },
 };

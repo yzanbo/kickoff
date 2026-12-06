@@ -145,7 +145,8 @@ export interface HostEvents {
 }
 
 /**
- * 呼び出しの時間の上限。ping は見張り・runningChats と lingeringWork はコアが詰まっていても終えられるように・close は終了の 5 秒に収める・browser は中の待ちの外側の安全網・
+ * 呼び出しの時間の上限。ping は見張り・runningChats と lingeringWork はコアが詰まっていても終えられるように・terminal.countOwnedBy は固まった画面をすぐ読み込み直せるように・
+ * close は終了の 5 秒に収める・browser は中の待ちの外側の安全網・
  * secret と diagnostics はキーチェーンの許可の画面と記録の 10 秒を待つ
  */
 export const RPC_TIMEOUTS = {
@@ -153,6 +154,7 @@ export const RPC_TIMEOUTS = {
   ping: 5_000,
   runningChats: 1_000,
   lingeringWork: 1_000,
+  "terminal.countOwnedBy": 1_000,
   close: 4_500,
   "browser.*": 120_000,
   "dbWorker.*": 10_000,

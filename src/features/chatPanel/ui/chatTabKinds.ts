@@ -19,6 +19,12 @@ type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;
 /** チャット・子チャットの名前を変える（名前を変える API） */
 const renameChat = (chatId: number, title: string) => void chatsApi.renameChat(chatId, title).catch(reportFailure("名前を変更できませんでした"));
 
+/** 閉じたタブを開き直せるチャットか（消した・アーカイブしたチャットは開き直さない） */
+function reopenable(chatId: number): boolean {
+  const chat = knownChat(chatId);
+  return chat !== undefined && !chat.archived_at;
+}
+
 export const chatTabKind = defineTabKind<TabOf<"chat">>({
   id: "chat",
   icon: MessageSquare,
@@ -36,6 +42,7 @@ export const chatTabKind = defineTabKind<TabOf<"chat">>({
   prefetch: (tabs) => prefetchChats(tabs.map((t) => t.id)),
   // × は表示だけ消す・アーカイブ・削除を選んでから閉じる（見出しには名前を出さない）
   close: (t, { close }) => void closeChatWithChoice({ id: t.id, title: t.title ?? "", archived_at: knownChat(t.id)?.archived_at }, (action) => close({ dismiss: action === "close" })),
+  restore: (t) => (reopenable(t.id) ? t : null),
   rename: { initial: (t) => t.title ?? "", max: CHAT_TITLE_MAX, submit: (t, name) => renameChat(t.id, name) },
   Menu: ChatTabMenu,
   Face: ChatTabFace,
@@ -68,6 +75,8 @@ export const newChatTabKind = defineTabKind<TabOf<"new">>({
     discardNewChatDraft(t.key);
     discardDraftSidePanel(t.key);
   },
+  // 閉じたときに書きかけを捨てるので、開き直しても空になる（新しいチャットは ⌘N で作る）
+  restore: () => null,
   // 送ったらその名前のチャットになる
   rename: { initial: (t) => newChatDraft(t.key)?.title ?? "", max: CHAT_TITLE_MAX, submit: (t, name, panel) => setDraftTitle({ panel, key: t.key }, name) },
   Menu: NewChatTabMenu,
@@ -87,6 +96,7 @@ export const subagentTabKind = defineTabKind<TabOf<"subagent">>({
   icon: Bot,
   badge: "サブ",
   ...subagentTabRules,
+  restore: (t) => (knownChat(t.chatId) ? t : null),
   Face: SubagentTabFace,
   popout: (t) => ({ route: { kind: "subagent", chatId: t.chatId, agentKey: t.agentKey }, title: `${t.title} — サブエージェント` }),
   Page: SubagentPage,
@@ -106,6 +116,7 @@ export const childTabKind = defineTabKind<TabOf<"child">>({
   ownerChatId: (t) => t.childId,
   // チャットの ✕ と同じく閉じ方を聞く（表示だけ消す = タブを閉じる。子チャットは残る）
   close: (t, { close }) => void closeChatWithChoice({ id: t.childId, title: t.title, archived_at: knownChat(t.childId)?.archived_at }, () => close()),
+  restore: (t) => (reopenable(t.childId) ? t : null),
   // 初めの値はいまの子チャットの名前（タブに覚えた名前は開いたときのもの）
   rename: { initial: (t) => knownChat(t.childId)?.title ?? t.title, max: CHAT_TITLE_MAX, submit: (t, name) => renameChat(t.childId, name) },
   Menu: ChildTabMenu,
@@ -123,6 +134,7 @@ export const newChildTabKind = defineTabKind<TabOf<"newChild">>({
   projectOf: (t) => t.projectId,
   // 親のチャットを消したら閉じる（孫を作るタブは、その親）
   ownerChatId: (t) => t.parentId ?? t.chatId,
+  restore: () => null,
   Page: NewChildPage,
 });
 

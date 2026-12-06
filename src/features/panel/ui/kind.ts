@@ -62,7 +62,7 @@ export interface TabFace {
   pinHue?: number | null;
   /** 名前を太字にする（未読・失敗） */
   unread?: boolean;
-  /** タブに足す属性（先読み・ページ内検索が読む印） */
+  /** タブに足す属性（先読みの印） */
   attrs?: HTMLAttributes<HTMLDivElement>;
   /** 保存していない変更がある（× の代わりに ●）と、そのときの閉じるボタンの名前 */
   dirty?: boolean;
@@ -156,10 +156,15 @@ export interface TabKind<T extends TabBase> {
   reopen?(tab: T): TabPatch | undefined;
   /** 閉じたときの後始末（ターミナルはシェルも止める。別ウィンドウへ移すとき（keep）は呼ばない） */
   dispose?(tab: T): void;
+  /**
+   * 閉じたタブを開き直す（⇧⌘T）ときのタブ。null は開き直さない（消した・アーカイブしたチャット・送る前の新しいチャット・決まったコマンドのターミナル）。
+   * なければ閉じたときのタブのまま
+   */
+  restore?(tab: T): T | null;
   /** 閉じてよいか（保存していない書きかけを聞く）。×・右クリックの「タブを閉じる」・ペインを閉じる、のどれでも聞く */
   confirmClose?(tab: T, panel: string): Promise<boolean>;
-  /** × の動きの差し替え（チャットは閉じ方を聞く）。分けたペインの連動したチャットを一覧のペインへ戻すのは、これより先に土台がする */
-  close?(tab: T, ctx: { panel: PanelController; close(opts?: { dismiss?: boolean }): void }): void;
+  /** × と ⌘W の動きの差し替え（チャットは閉じ方を聞く。panel は欄の住所）。分けたペインの連動したチャットを一覧のペインへ戻すのは、これより先に土台がする */
+  close?(tab: T, ctx: { panel: string; close(opts?: { dismiss?: boolean }): void }): void;
   /** その場で名前を変えられる種類（ダブルクリック・Enter・右クリックの「名前を変更」） */
   rename?: { initial(tab: T): string; max: number; submit(tab: T, name: string, panel: string): void };
   /** 右クリックのメニュー（なければ土台の項目だけ） */

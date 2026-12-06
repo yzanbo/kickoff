@@ -29,14 +29,108 @@ test("作業場所を移したときの付け替え: 作業場所を持つ右の
   assert.deepEqual(repointing, ["changes", "file", "projectView"]);
 });
 
-test("設定の画面: アプリの節 18 がいまの並びで重ならず、「表示」の欄がいまの順", async () => {
+test("設定の画面: アプリの節 19 がいまの並びで重ならず、「表示」の欄がいまの順", async () => {
   useTestContributions(registryContributions());
   const { settingsItemsOf, settingsSectionsOf } = await import("@/features/settings/ui");
   const ids = settingsSectionsOf("app").map((s) => s.id);
-  assert.deepEqual(ids, ["usage", "display", "sidebar", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
+  assert.deepEqual(ids, ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
   assert.deepEqual(
     settingsItemsOf("display").map((i) => i.id),
     ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.stickyPrompt", "snippets.bar", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.allViews", "shell.footerMode"],
+  );
+});
+
+test("ショートカットの一覧: キーの登録の一覧の項目は、どれも一覧のまとまり（settings の SHORTCUT_LAYOUT）にちょうど 1 回入り、ない id を並べない", async () => {
+  useTestContributions(registryContributions());
+  const { SHORTCUT_LAYOUT } = await import("@/features/settings/ui");
+  const { commands } = await import("@/foundation/ui/commands");
+  const placed = Object.values(SHORTCUT_LAYOUT).flat();
+  const ids = commands.items().map((c) => c.id);
+  assert.deepEqual(
+    placed.filter((id, i) => placed.indexOf(id) !== i),
+    [],
+  );
+  assert.deepEqual(
+    ids.filter((id) => !placed.includes(id)),
+    [],
+  );
+  assert.deepEqual(
+    placed.filter((id) => !ids.includes(id)),
+    [],
+  );
+});
+
+test("既定のキー: どこでも効くキーどうし（使えるときが違っても）・同じ場所どうしでぶつからず、Mac・アプリのメニューが取るキーもない", async () => {
+  useTestContributions(registryContributions());
+  const { commands, defaultKeysOf, isChangeable, judgeKeys } = await import("@/foundation/ui/commands");
+  const entries = commands.items();
+  const problems = entries.flatMap((entry) => {
+    if (!isChangeable(entry)) return [];
+    const verdict = judgeKeys(entry, defaultKeysOf(entry), entries, {}, true);
+    if (verdict.kind === "refuse") return [`${entry.id}: ${verdict.reason}`];
+    return verdict.kind === "clash" ? verdict.clashes.map((clash) => `${entry.id}: ${clash.message}`) : [];
+  });
+  assert.deepEqual(problems, []);
+});
+
+test("⌥ の組の既定のキー: 英字・数字・記号・Space は ⌥ で文字が変わるので、押したキーと同じにキーの位置（code:）で書く（文字で書くと合わず、守りも効かない）", async () => {
+  useTestContributions(registryContributions());
+  const { commands, defaultKeysOf, splitCombo } = await import("@/foundation/ui/commands");
+  const byChar = commands.items().flatMap((entry) =>
+    defaultKeysOf(entry)
+      .filter((combo) => {
+        const { mods, key } = splitCombo(combo);
+        return mods.includes("alt") && key.length === 1;
+      })
+      .map((combo) => `${entry.id}: ${combo}`),
+  );
+  assert.deepEqual(byChar, []);
+});
+
+test("効く場所: 同じ場所の項目は、文字を打つか（typing）がそろう。2 か所で効く項目は、文字を打つ場所があれば typing のまま", async () => {
+  useTestContributions(registryContributions());
+  const { commands, placesOf } = await import("@/foundation/ui/commands");
+  const locals = commands.items().filter((entry) => "kind" in entry && entry.kind === "local");
+  const typing = new Map<string, Set<boolean>>();
+  for (const entry of locals) {
+    const places = placesOf(entry);
+    if (places.length === 1) typing.set(places[0], (typing.get(places[0]) ?? new Set()).add(!("typing" in entry) || entry.typing !== false));
+  }
+  assert.deepEqual(
+    [...typing].filter(([, values]) => values.size > 1).map(([where]) => where),
+    [],
+  );
+  const typesIn = (place: string) => typing.get(place)?.has(true) ?? true;
+  assert.deepEqual(
+    locals.filter((entry) => placesOf(entry).length > 1 && "typing" in entry && entry.typing === false && placesOf(entry).some(typesIn)).map((entry) => entry.id),
+    [],
+  );
+});
+
+test("保存のキー: 効く場所（ノート・ファイルのエディタ・Excel の表・DB の結果の表）のほかの操作に ⌘S を付けると、付け替えるか聞く", async () => {
+  useTestContributions(registryContributions());
+  const { commands, isChangeable, judgeKeys } = await import("@/foundation/ui/commands");
+  const entries = commands.items();
+  for (const id of ["notes.intoTableBelow", "notes.sheetEdit", "files.toggleWrap", "database.copyCell"]) {
+    const entry = entries.find((e) => e.id === id);
+    assert.ok(entry && isChangeable(entry), id);
+    const verdict = judgeKeys(entry, ["mod+s"], entries, {}, true);
+    assert.deepEqual(verdict.kind === "clash" ? verdict.clashes.map((c) => c.entry.id) : verdict, ["document.save"], id);
+  }
+});
+
+test("土台が名前で書き写した効く場所: 保存（document.save）とエディタが決めたキー（editor.*）の場所は、どれもほかの項目の効く場所にもある（機能が場所の名前を変えると、ぶつかりの確かめが知らせなしに外れるため）", async () => {
+  useTestContributions(registryContributions());
+  const { commands, placesOf } = await import("@/foundation/ui/commands");
+  const copies = (id: string) => id === "document.save" || id.startsWith("editor.");
+  const entries = commands.items();
+  const copied = entries.filter((entry) => copies(entry.id));
+  // 名前が変わって何も選ばれないまま通らないよう、両方があることも見る
+  assert.ok(copied.some((entry) => entry.id === "document.save") && copied.some((entry) => entry.id.startsWith("editor.")));
+  const owned = new Set(entries.filter((entry) => !copies(entry.id)).flatMap((entry) => placesOf(entry)));
+  assert.deepEqual(
+    copied.flatMap((entry) => placesOf(entry).filter((place) => !owned.has(place)).map((place) => `${entry.id}: ${place}`)),
+    [],
   );
 });
 
@@ -46,7 +140,7 @@ test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・�
   const { commands } = await import("@/foundation/ui/commands");
   assert.deepEqual(allViews.items().map((v) => [v.id, v.label, v.defaultShown, v.desktopOnly ?? false]), [["projects", "全プロジェクト", true, false], ["notes", "全ノート", true, false], ["github", "全 GitHub", true, true], ["docker", "全 Docker", true, true], ["changes", "全変更", false, false], ["db", "全 DB", false, true]]);
   const opens = commands.items().filter((c) => c.id.startsWith("allViews."));
-  assert.deepEqual(opens.map((c) => [c.title, c.group]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"]]);
+  assert.deepEqual(opens.map((c) => [c.title, "group" in c ? c.group : undefined]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"]]);
 });
 
 test("下の帯: 項目 8 が前の帯の並び（左 7・右 1）で重ならない", async () => {

@@ -1,6 +1,7 @@
 import { Archive } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { usePaletteFilterLabel } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
 import { cycleValue } from "@/foundation/ui/lib/cycleValue";
 import { ProjectMarkedName } from "@/features/projects/ui";
@@ -17,7 +18,8 @@ export interface ProjectFilterOption {
 
 /**
  * ⌘⇧A の一覧をプロジェクトで絞り込む行: 「すべて」と、チャットのあるプロジェクトの切り替え（数を添える。サイドバーの並び）。
- * 右端に、渡した切り替え（toggles。プロジェクトごとにまとめる）と、アーカイブ済みのプロジェクトを出すかの切り替え（アーカイブ済みのプロジェクトがあるときだけ）。入力欄の Tab / Shift+Tab でも順に切り替える
+ * 右端に、渡した切り替え（toggles。プロジェクトごとにまとめる）と、アーカイブ済みのプロジェクトを出すかの切り替え（アーカイブ済みのプロジェクトがあるときだけ）。
+ * 入力欄の絞り込みのキー（paletteFilterKeys。既定は Tab / ⇧Tab）でも順に切り替える
  */
 export function PaletteProjectFilter({
   value,
@@ -40,12 +42,14 @@ export function PaletteProjectFilter({
   /** アーカイブ済みの切り替えの前に置く切り替え */
   toggles?: ReactNode;
 }) {
+  // 読み上げの名前に、切り替えるキーを添える（キーのないものは省く）
+  const label = usePaletteFilterLabel("プロジェクトで絞り込む");
   return (
     <div className="palette-filters bar">
       <PillGroup<ProjectFilterValue>
         className="palette-projects"
         pillClassName="palette-project pill"
-        label="プロジェクトで絞り込む（Tab / Shift+Tab で切り替え）"
+        label={label}
         mode="single"
         selected={[value]}
         pills={[
@@ -89,7 +93,7 @@ export function PaletteProjectFilter({
   );
 }
 
-/** Tab / Shift+Tab で、いまの絞り込みの次・前へ（端では反対の端へ回る） */
-export function cycleProjectFilter(value: ProjectFilterValue, options: ProjectFilterOption[], back: boolean): ProjectFilterValue {
-  return cycleValue<ProjectFilterValue>(["all", ...options.map((p) => p.id)], value, back ? -1 : 1);
+/** 絞り込みのキー（paletteFilterKeys）で、いまの絞り込みの次（step 1）・前（step -1）へ（端では反対の端へ回る） */
+export function cycleProjectFilter(value: ProjectFilterValue, options: ProjectFilterOption[], step: 1 | -1): ProjectFilterValue {
+  return cycleValue<ProjectFilterValue>(["all", ...options.map((p) => p.id)], value, step);
 }

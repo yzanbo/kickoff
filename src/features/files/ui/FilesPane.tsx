@@ -1,16 +1,17 @@
 import "./FilesPane.css";
 import { ChevronsDownUp, ChevronsUpDown, FilePlus, FolderPlus } from "lucide-react";
-import { useMemo, type ComponentProps } from "react";
-import { isCancelKey } from "@/foundation/ui/lib/keys";
+import type { ComponentProps } from "react";
 import { useMultiSelect } from "@/foundation/ui/hooks/useMultiSelect";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { ListHideButton } from "@/foundation/ui/kit/ListRail";
 import { FileTree, type TreeMulti } from "./FileTree";
 import { folderPaths, parentPath, treePaths, visibleTreePaths } from "@/foundation/ui/kit/list/treeModel";
+import { clearPicksOnKey } from "@/foundation/ui/kit/list/itemKeyActions";
 import type { FileCreate, FileRename } from "./useFileOps";
 import type { ChangeMarks, FilesGitStatus } from "./filesGit";
 import type { useProjectFiles } from "./useProjectFiles";
+import { filesKeys } from "./keys";
 
 /**
  * ファイルの画面の左の「すべてのファイル」（エクスプローラー）: 見出しにフォルダ名と、VS Code と同じ並びで新しいファイル・新しいフォルダー・取り直し・すべて開く / すべて閉じる
@@ -18,7 +19,7 @@ import type { useProjectFiles } from "./useProjectFiles";
  * 下にフォルダの木（変更のあるファイルとフォルダだけ色を変える）。フォルダの開閉は親が持つ（表示を切り替えても残る）。
  * 木の下の空いている所の右クリックでも、新しいファイル・フォルダー（いちばん外側に作る）などのメニューを出す（行の右クリックは行のメニュー）。
  * 行は ⌘ / Ctrl ＋クリックで 1 つずつ、Shift ＋クリックで見えている並びの範囲を選べる（useMultiSelect。まだ何も選んでいなければ開いているファイルも入れる）。
- * 選んだ行の 1 つを右クリックすると、選んでいるものすべてのメニュー。ふつうのクリック・空いている所を押す・Esc で外す
+ * 選んだ行の 1 つを右クリックすると、選んでいるものすべてのメニュー。ふつうのクリック・空いている所を押す・選ぶのをやめるキー（filesKeys.clearSelection。既定 Esc）で外す
  */
 export function FilesPane({
   rootName,
@@ -55,8 +56,8 @@ export function FilesPane({
   const anyOpen = folders.open.size > 0;
   // ⌘ / Shift ＋クリックで選んだいくつかの行（範囲は、いま見えている行の上からの並び）
   const tree = files.tree;
-  const allPaths = useMemo(() => treePaths(tree ?? []), [tree]);
-  const dirs = useMemo(() => new Set(folderPaths(tree ?? [])), [tree]);
+  const allPaths = treePaths(tree ?? []);
+  const dirs = new Set(folderPaths(tree ?? []));
   const picks = useMultiSelect(allPaths, () => visibleTreePaths(tree ?? [], folders.open));
   const multi: TreeMulti = {
     any: picks.selected.length > 0,
@@ -99,12 +100,8 @@ export function FilesPane({
         onClick={(e) => {
           if (!(e.target instanceof Element && e.target.closest(".tree-row, button, input"))) picks.clear();
         }}
-        // Esc で、選んだものを外す
-        onKeyDown={(e) => {
-          if (!isCancelKey(e) || picks.selected.length === 0) return;
-          e.preventDefault();
-          picks.clear();
-        }}
+        // 選ぶのをやめるキーで、選んだものを外す（選んでいなければ、ほかの受け手に渡す）
+        onKeyDown={(e) => clearPicksOnKey(e, filesKeys.clearSelection, picks)}
       >
         <ErrorText message={files.error} />
         {files.tree ? (

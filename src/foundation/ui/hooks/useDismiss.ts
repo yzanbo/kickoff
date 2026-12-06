@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, type RefObject } from "react";
-import { isComposing } from "@/foundation/ui/lib/keys";
 
 interface DismissOptions {
   /** false の間は何もしない（開いているときだけ有効にする） */
@@ -9,12 +8,17 @@ interface DismissOptions {
   /** このセレクタに当たる要素の mousedown では閉じない（開閉ボタン自体など。そちらで開閉する） */
   ignore?: string;
   /**
-   * Esc の扱い
+   * 閉じるキー（isCloseKey）の扱い
    * - "stop": 先に受け取って閉じ、ほかの Esc（パネルを閉じる・下の <dialog> を閉じるなど）には伝えない（重なったいちばん上だけ閉じる）
    * - "pass": 閉じたうえで、ほかの Esc にも伝える
-   * - "none": Esc では閉じない
+   * - "none": キーでは閉じない
    */
   escape?: "stop" | "pass" | "none";
+  /**
+   * 閉じるキーか（キーの登録の一覧の宣言を読む部品が matchKeyOf を渡す。commands が hooks を読むので、hooks からは一覧を読めない。
+   * matchKeyOf は日本語入力の変換をやめる Esc に合わないので、検索欄で変換をやめただけでは閉じない）
+   */
+  isCloseKey: (e: KeyboardEvent) => boolean;
 }
 
 /** 外側のクリックで閉じるものが開いている数（開いている間は、ウィンドウのドラッグ領域を止める） */
@@ -47,16 +51,27 @@ function insideLaterLayer(layer: Layer, target: Node): boolean {
 }
 
 /**
- * ポップオーバー・メニューなどを、外側のクリックと Esc で閉じる。
+ * target を含む、いま開いている層の要素（ポップオーバー・メニューと、それを開いたボタンなど）。後から開いた層から順に。
+ * 開いたボタンにピントを置いたまま、開いた中身を相手にするキー（⌘R で取り直す。kit/refreshKey.ts）が読む
+ */
+export const layersHolding = (target: Node): HTMLElement[][] =>
+  layers
+    .map((layer) => layer().filter((el): el is HTMLElement => el !== null))
+    .filter((els) => els.some((el) => el.contains(target)))
+    .reverse();
+
+/**
+ * ポップオーバー・メニューなどを、外側のクリックと閉じるキー（isCloseKey）で閉じる。
  * ref の要素（いくつか渡せば、そのどれか。ポップオーバーと開いたボタンなど）の中のクリックでは閉じない
  * （ウィンドウのドラッグ領域のクリックでも閉じるよう、開いている間はドラッグ領域を止める）。
  * 後から開いた層（ポップオーバーの中から開いたメニュー。body に出すので要素の上では外にある）の中のクリックも、外側とみなさない
  * （外側とみなすと、⚙ のポップオーバーの中のメニューの項目を押した時点でポップオーバーが閉じてメニューごと消え、選んだものが届かない）。
  * 埋め込みのページ（webview・iframe）の中を押したときも、外側のクリックとして閉じる（mousedown が届かないので、ピントがそこへ移ったことで見る）
  */
-export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObject<HTMLElement | null>[], onDismiss: () => void, options: DismissOptions = {}) {
-  const { enabled = true, outside = true, ignore, escape = "stop" } = options;
+export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObject<HTMLElement | null>[], onDismiss: () => void, options: DismissOptions) {
+  const { enabled = true, outside = true, ignore, escape = "stop", isCloseKey } = options;
   const dismiss = useEffectEvent(onDismiss);
+  const closeKey = useEffectEvent(isCloseKey);
   // いま渡されている要素（ほかの層の知らせの中からも読む。描く中では呼ばない）
   const currentElements = useEffectEvent(() => (Array.isArray(ref) ? ref : [ref as RefObject<HTMLElement | null>]).map((r) => r.current));
 
@@ -82,8 +97,7 @@ export function useDismiss(ref: RefObject<HTMLElement | null> | readonly RefObje
       if (isEmbeddedPage(active) && outsideOf(active)) dismiss();
     };
     const onKey = (e: KeyboardEvent) => {
-      // 日本語入力の変換をやめる Esc では閉じない（検索欄で変換をやめただけで、一覧が閉じないように）
-      if (e.key !== "Escape" || isComposing(e)) return;
+      if (!closeKey(e)) return;
       if (escape === "stop") {
         e.stopImmediatePropagation();
         // 開いている <dialog> の Esc（cancel）は伝えるのを止めても起きるので、既定の動きも止める

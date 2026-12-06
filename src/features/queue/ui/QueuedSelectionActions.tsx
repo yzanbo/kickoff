@@ -1,5 +1,6 @@
 import { ArrowDownToLine, ArrowUpToLine, Merge, Pencil, SendHorizontal, Trash2, X } from "lucide-react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { queueKeys } from "./keys";
 import { useQueueActions } from "./queueContext";
 import { QueueHeadButton } from "./QueueHeadButton";
 import { groupActionsOf } from "./queueOps";
@@ -56,7 +57,7 @@ export function QueuedSelectionActions({ busy }: { busy: boolean }) {
           title={`選んだ ${n} 件を消す（確かめてから）`}
           onClick={group.remove}
         />
-        <IconButton icon={X} iconSize={13} label="選ぶのをやめる" title="選ぶのをやめる（Esc）" onClick={clearSelection} />
+        <IconButton icon={X} iconSize={13} label="選ぶのをやめる" command={queueKeys.clearSelection} onClick={clearSelection} />
       </span>
     </div>
   );

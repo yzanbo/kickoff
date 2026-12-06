@@ -2,6 +2,7 @@
 import { projectHeaderStats } from "@/features/projects/ui";
 import { allStateChatsItem, stateStatsItem } from "./projectHeaderStats";
 import { commands } from "@/foundation/ui/commands";
+import { isTextField } from "@/foundation/ui/lib/keys";
 import { openActiveChats } from "./activeChats/openActiveChats";
 import { selectionClears } from "./selection/selectionClears";
 import { paletteSources } from "@/features/palette/ui";
@@ -14,14 +15,15 @@ export const contributes = [
   projectHeaderStats.item(allStateChatsItem),
   paletteSources.item(chatPaletteSource),
   settingsItems.item(stateChatsGroupingItem),
-  commands.item({ id: "chatList.activeChats", title: "作業中・回答待ち・未読の一覧", keys: "mod+shift+a", run: () => openActiveChats({}) }),
-  // 選んでいるときだけ（入力欄・ダイアログ・メニューの中の Esc は、そちらに任せる）
+  // 別ウィンドウで押したら、本体のウィンドウを前に出して開く（文を選んでいても、Mac のサービスに渡さない）
+  commands.item({ id: "chatList.activeChats", title: "作業中・回答待ち・未読の一覧", keys: "mod+shift+a", fromPopout: "main", run: () => openActiveChats({}) }),
+  // 選んでいるときだけ（文字を打つ欄（入力欄・エディタ・ノートの本文・ターミナル）・ダイアログ・メニューの中の Esc は、そちらに任せる）
   commands.item({
     id: "chatList.clearSelection",
     title: "選ぶのをやめる",
     keys: "Escape",
     windows: "both",
-    when: ({ event }) => !(event?.target as HTMLElement | null)?.closest?.("input, textarea, [role=dialog], [role=menu]"),
+    when: ({ event }) => !isTextField(event?.target) && !(event?.target as HTMLElement | null)?.closest?.("[role=dialog], [role=menu]"),
     run: () => selectionClears.run(),
   }),
 ];

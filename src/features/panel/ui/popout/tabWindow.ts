@@ -3,7 +3,8 @@
 // タブはこのウィンドウの欄（ブラウザ = window:<…>・チャット = cwin:<…>。欄 win / cwin）に持ち、ウィンドウの外へドラッグしたタブはさらに別のウィンドウへ、
 // 元の欄・ほかのウィンドウのタブの列に落とせばそこへ移る（features/panel/layout/tabTransfer.ts）。
 // 最後のタブを閉じた・移したら、ウィンドウごと閉じる。読み込み直しても同じタブを開き直す（sessionStorage はウィンドウごと）
-import { closeSelf, closeWhenDocked, popoutKey, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { popoutKey, type PopoutRoute } from "@/foundation/ui/navigation/popout";
+import { closeSelf, closeWhenDocked } from "@/foundation/ui/navigation/popoutDock";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/panel/ui/storage";
@@ -27,7 +28,7 @@ export interface TabWindowSpec {
 let started: string | null = null;
 
 /** 移したタブ（行き先）から、このウィンドウの欄の名前 */
-const tabWindowPanel = (route: TabWindowRoute, surface: TabWindowSpec["surface"]): string => panelKey(surface, windowScope(route.projectId, route.key));
+export const tabWindowPanel = (route: TabWindowRoute, surface: TabWindowSpec["surface"]): string => panelKey(surface, windowScope(route.projectId, route.key));
 
 /** 欄のいまのタブを、覚える形で（移せる種類の transfer。ブラウザは表示しているページ） */
 const currentTabs = (panel: string): TransferredTab[] =>

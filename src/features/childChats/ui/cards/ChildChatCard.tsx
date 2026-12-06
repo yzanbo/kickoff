@@ -5,6 +5,8 @@ import type { Chat } from "@shared/chat/types";
 import { hasFreshReply, type ChildCard } from "@shared/childChats/cards";
 import { CARD_LINE_LABELS } from "@shared/childChats/cardModel";
 import { cx } from "@/foundation/ui/lib/cx";
+import { matchKeyOf } from "@/foundation/ui/commands";
+import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import { RunSpecBadge } from "@/features/ai/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { ChatStateMark, childCardAttach, useOptionalTimelineNav } from "@/features/chat/ui";
@@ -13,6 +15,7 @@ import { ChildInlineView } from "./ChildInlineView";
 import { ChildCardActions } from "./ChildCardActions";
 import { GrandchildRows } from "./GrandchildRows";
 import { useChildChatCard } from "./useChildChatCard";
+import { childChatsKeys } from "@/features/childChats/ui/keys";
 
 /**
  * カードに乗せている間、聞いた記録の行を薄く光らせる（どの発言から聞いたかを示す。見た目だけの印なので、行の ID で要素に属性を付け外しする）
@@ -51,9 +54,13 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
         data-tip={folded ? `子チャット「${title}」を広げる` : inWindow ? `子チャット「${title}」の別ウィンドウを前に出す` : `子チャット「${title}」を開く（⌘ を押しながらで別ウィンドウ）`}
         onClick={(e) => open(e)}
         onKeyDown={(e) => {
-          if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          // 上の 2 行そのものにピントがあるときだけ。開くのは一覧の物と同じキー（名前を変えられないので、名前を変えるキーでも開く）、
+          // 別ウィンドウで開くキーは ⌘ を押しながら押すのと同じ
+          if (e.target !== e.currentTarget) return;
+          const inWindow = matchKeyOf(e, childChatsKeys.openCardInWindow);
+          if (!inWindow && !opensItem(e)) return;
           e.preventDefault();
-          open(e);
+          open({ metaKey: inWindow });
         }}
       >
         <div className="child-card-head">

@@ -2,12 +2,13 @@ import { ChevronDown, Pencil, Save, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { anchorPlacement } from "@/foundation/ui/lib/floating";
-import { isRenameKey } from "@/foundation/ui/lib/keys";
 import { viewNameTaken, type NamedView } from "@/foundation/ui/lib/namedViews";
+import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { confirm } from "@/foundation/ui/kit/ask";
 import { useReorder } from "@/foundation/ui/kit/drag/useReorder";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 
@@ -28,7 +29,8 @@ interface Props<V extends NamedView> {
   label: string;
   /** ドラッグで運ぶビューの種類（ほかのドラッグと見分ける） */
   dragType: string;
-  tabTitle(modified: boolean): string;
+  /** タブの説明（renameKey: タブの名前を変えるキーの表示。キーがなければ null） */
+  tabTitle(modified: boolean, renameKey: string | null): string;
   /** 右クリックの「上書き」の名前と、いまの見え方と同じで押せないときの説明・削除の確かめの説明 */
   texts: { overwrite: string; same: string; removeNote: string };
   /** いまの見え方と同じか */
@@ -46,7 +48,7 @@ interface Props<V extends NamedView> {
 
 /**
  * 名前を付けた見え方（ビュー）のタブ（サイドバーのビュー・ボードの保存したビュー）。押すとその見え方を当て、いまの見え方に合うタブを選択中に見せる。
- * ダブルクリック・Enter で名前の変更、ドラッグで並べ替え（▾ のメニューの中・タブの行との間も）、右クリックで名前の変更・上書き・削除
+ * ダブルクリック・Enter で名前の変更（キーは一覧の物と同じ itemKeys.rename）、ドラッグで並べ替え（▾ のメニューの中・タブの行との間も）、右クリックで名前の変更・上書き・削除
  */
 export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
   const { views, look } = p;
@@ -56,6 +58,7 @@ export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
   const menu = useContextMenu<V>();
   const more = useContextMenu({ align: "end" });
   const drag = useReorder({ keys: views.map((v) => v.id), type: p.dragType, onMove: p.onMove });
+  const renameKey = useCommandKeys(itemKeys.rename);
 
   // 折り返して 2 行目より下に行ったタブ（隠れる）を数える。幅・タブが変わるたびに測り直す
   useLayoutEffect(() => {
@@ -114,13 +117,13 @@ export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
               tabIndex={hidden.includes(view.id) ? -1 : undefined}
               {...drag.itemProps(view.id)}
               className={cx(`${look}-tab view-tab`, p.activeId === view.id && "active", modified && "modified", hidden.includes(view.id) && "overflowed")}
-              title={p.tabTitle(modified)}
+              title={p.tabTitle(modified, renameKey)}
               onClick={() => p.onApply(view)}
               onContextMenu={(e) => menu.open(e, view)}
               onDoubleClick={() => setRenaming(view.id)}
-              // ピントがあるときの Enter で名前を変える（チャットの行・タグと同じ。押すのは Space）
+              // ピントがあるときの名前を変えるキーで名前を変える（チャットの行・タグと同じ。押すのは Space）
               onKeyDown={(e) => {
-                if (!isRenameKey(e)) return;
+                if (!matchKeyOf(e, itemKeys.rename)) return;
                 e.preventDefault();
                 setRenaming(view.id);
               }}
@@ -170,7 +173,7 @@ export function NamedViewTabs<V extends NamedView>(p: Props<V>) {
       )}
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label={`ビュー「${menu.menu.value.name}」`} onClose={menu.close}>
-          <MenuItem onSelect={() => setRenaming(menu.menu?.value.id)}>
+          <MenuItem command={itemKeys.rename} onSelect={() => setRenaming(menu.menu?.value.id)}>
             <Pencil size={14} aria-hidden /> 名前を変更
           </MenuItem>
           <MenuItem

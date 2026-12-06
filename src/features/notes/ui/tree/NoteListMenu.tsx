@@ -1,8 +1,10 @@
 import type { Placement } from "@/foundation/ui/lib/floating";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import type { NoteArea } from "@shared/notes/areas";
+import { newNoteCommand } from "@/features/notes/ui/newNote";
 import { noteMenuPlan, type NoteMenuTarget } from "./noteRowModel";
 
 /** 右クリックの「〜へ移す」の行き先の欄（ドラッグできない場面のため。動かす先は欄の根） */
@@ -85,12 +87,18 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
       {plan.open.length > 0 && <MenuItem onSelect={() => onOpenInNewTabs(plan.open)}>新しいタブで開く</MenuItem>}
       {plan.create && (
         <>
-          <MenuItem onSelect={() => onCreate(node, "markdown")}>新しいノート</MenuItem>
+          <MenuItem command={newNoteCommand.value} onSelect={() => onCreate(node, "markdown")}>
+            新しいノート
+          </MenuItem>
           <MenuItem onSelect={() => onCreate(node, "html")}>新しい HTML ノート</MenuItem>
           <MenuItem onSelect={() => onCreate(node, "folder")}>新しいフォルダ</MenuItem>
         </>
       )}
-      {node && plan.rename && <MenuItem onSelect={() => onRename(node.path)}>名前を変更</MenuItem>}
+      {node && plan.rename && (
+        <MenuItem command={itemKeys.rename} onSelect={() => onRename(node.path)}>
+          名前を変更
+        </MenuItem>
+      )}
       {onReveal && <MenuItem onSelect={() => onReveal(node?.path ?? "")}>Finder で表示</MenuItem>}
       {node && <MenuItem onSelect={() => void navigator.clipboard.writeText(fullPath(node.path))}>パスをコピー</MenuItem>}
       {plan.edit.length > 0 && moveItems(plan.edit)}

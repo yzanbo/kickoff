@@ -1,8 +1,6 @@
 import { app, session, shell, type Session, type WebContents } from "electron";
 import { webLinkOf } from "@shared/foundation/linkTarget";
 import { isEmbeddableUrl } from "@/foundation/desktop/urls";
-import { sendEvent } from "@/foundation/desktop/ipc/register";
-import { isBrowserFindKey } from "./keys";
 
 // 埋め込みブラウザ（<webview>）のセッションと安全設定。開発者ツールは devtools.ts、拡張機能は extensions.ts
 
@@ -28,14 +26,6 @@ export function hardenWebviews() {
       webPreferences.sandbox = true;
       params.partition = BROWSER_PARTITION;
       if (params.src && !isEmbeddableUrl(params.src)) event.preventDefault();
-    });
-    contents.on("did-attach-webview", (_event, guest) => {
-      // ページの中にピントがあると、外の画面の keydown には届かない。開発者ツールは自分の検索に任せる
-      guest.on("before-input-event", (event, input) => {
-        if (!isBrowserFindKey(input) || guest.getURL().startsWith("devtools:")) return;
-        event.preventDefault();
-        if (!input.isAutoRepeat) sendEvent(contents, "browser", "onFindRequested", guest.id);
-      });
     });
     if (contents.getType() === "webview") openPopupsExternally(contents);
   });

@@ -2,7 +2,8 @@ import "./SnippetForm.css";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { SNIPPET_LABEL_MAX, SNIPPET_TEXT_MAX, type NewSnippetBody, type SnippetScope } from "@shared/snippets/types";
 import { isScopeEmpty, normalizeScope } from "@shared/snippets/snippets";
-import { consumeKey, isCancelKey, isKey } from "@/foundation/ui/lib/keys";
+import { matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
+import { consumeKey } from "@/foundation/ui/lib/keys";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useAction } from "@/foundation/ui/hooks/useAction";
 import { Field } from "@/foundation/ui/kit/Field";
@@ -10,13 +11,14 @@ import { readSetting } from "@/foundation/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useFieldMemory } from "@/foundation/ui/hooks/useFieldMemory";
 import { UnsavedDraftNote } from "@/foundation/ui/kit/UnsavedDraftNote";
+import { snippetsKeys } from "./keys";
 import { storage } from "./storage";
 import { sameSnippetDraft, type SnippetDraft } from "./snippetDraft";
 import { SnippetScopeField } from "./SnippetScopeField";
 import type { ScopeProject } from "./snippetScopes";
 
 /**
- * 定型文の編集欄（名前（省略できる）・本文・使う範囲）。⌘Enter で保存、Esc でやめる。
+ * 定型文の編集欄（名前（省略できる）・本文・使う範囲）。保存するキー（snippets.save。既定 ⌘Enter）で保存、やめるキー（snippets.cancel。既定 Esc）でやめる。
  * 書きかけは draftKey ごとに残し（欄が外れても・開き直しても戻す。戻したときは「保存していない書きかけ」）、保存した・やめたら消す。
  * 範囲はどこで開いても同じ欄（SnippetScopeField）。プロジェクト・タグを 1 つも選んでいなければ保存できない
  */
@@ -59,7 +61,7 @@ export function SnippetForm({
     setStored(null);
     setRestored(false);
   };
-  /** やめる（キャンセル・Esc）: 書きかけを消して閉じる */
+  /** やめる（キャンセル・やめるキー）: 書きかけを消して閉じる */
   const cancel = () => {
     setStored(null);
     onCancel();
@@ -77,15 +79,17 @@ export function SnippetForm({
     if (await action.run("save", () => onSave(body), { keepBusy: true })) setStored(null);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (isKey(e, "Enter", { meta: true })) {
+    if (matchKeyOf(e, snippetsKeys.save)) {
       consumeKey(e);
       void save();
-    } else if (isCancelKey(e)) {
-      // パネル・ダイアログを閉じる Esc に渡さず、編集だけをやめる
+    } else if (matchKeyOf(e, snippetsKeys.cancel)) {
+      // パネル・ダイアログを閉じるキーに渡さず、編集だけをやめる
       consumeKey(e);
       cancel();
     }
   };
+  // 「保存」の説明と読み上げに添える保存のキー（なければ添えない。選び足りないときは、その理由を説明にする）
+  const saveKeyProps = useCommandKeyProps(snippetsKeys.save, { tip: scopeMissing ? "プロジェクトかタグを 1 つ以上選んでください" : undefined, disabled: !canSave });
   return (
     <div className="snippet-form card" onKeyDown={onKeyDown}>
       {restored && stored !== null && <UnsavedDraftNote onDiscard={discard} />}
@@ -110,7 +114,7 @@ export function SnippetForm({
         <button type="button" className="btn" onClick={cancel}>
           キャンセル
         </button>
-        <button type="button" className="btn btn-primary" disabled={!canSave} title={scopeMissing ? "プロジェクトかタグを 1 つ以上選んでください" : "⌘Enter でも保存します"} onClick={() => void save()}>
+        <button type="button" className="btn btn-primary" disabled={!canSave} {...saveKeyProps} onClick={() => void save()}>
           {busy ? "保存中…" : saveLabel}
         </button>
       </div>

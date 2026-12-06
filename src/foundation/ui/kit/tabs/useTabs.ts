@@ -1,20 +1,21 @@
 import { useId, type KeyboardEvent } from "react";
-import { useRovingList, type RovingOrientation } from "@/foundation/ui/kit/list/useRovingList";
+import { tabsKeys, verticalTabsKeys } from "@/foundation/ui/kit/keys";
+import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 
 export interface TabsOptions<K extends string> {
   keys: readonly K[];
   /** 選んでいるタブ（なければ null） */
   value: K | null;
   onChange(key: K): void;
-  /** 並ぶ向き（vertical は ↑↓・horizontal は ←→ で動く。既定 horizontal） */
-  orientation?: RovingOrientation;
+  /** 並ぶ向き（vertical は縦のタブの列のキー verticalTabsKeys（↑↓）・horizontal は tabsKeys（←→）で動く。既定 horizontal） */
+  orientation?: "vertical" | "horizontal";
   /** タブの列の読み上げの名前 */
   label: string;
 }
 
 export interface Tabs<K extends string> {
   /** タブの列の入れ物に渡す */
-  listProps: { role: "tablist"; "aria-label": string; "aria-orientation": RovingOrientation; onKeyDown(e: KeyboardEvent<HTMLElement>): void };
+  listProps: { role: "tablist"; "aria-label": string; "aria-orientation": "vertical" | "horizontal"; onKeyDown(e: KeyboardEvent<HTMLElement>): void };
   /** タブ（押せる要素）に渡す */
   tabProps(key: K): { id: string; role: "tab"; "aria-selected": boolean; "aria-controls": string; onClick(): void };
   /** タブの中身の入れ物に渡す */
@@ -31,7 +32,7 @@ export function useTabs<K extends string>({ keys, value, onChange, orientation =
   const panelId = (key: K) => `${baseId}-panel-${key}`;
   const nav = useRovingList({
     mode: "focus",
-    orientation,
+    moveKeys: orientation === "vertical" ? verticalTabsKeys : tabsKeys,
     // この列のタブだけ（中身の中に別のタブの列があっても数えない）
     items: (root) => keys.flatMap((key) => root.ownerDocument.getElementById(tabId(key)) ?? []),
     onMove: (item) => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { activeTabOf, FIRST_PANE, focusedPane, homePane, isTabVisible, leavesOf, nextActiveTab, normalize, paneOfTab, singlePane, topRightPane, type PaneLayout, type PaneNode } from "./paneTree";
+import { activeTabOf, FIRST_PANE, focusedPane, homePane, isHomePane, isTabVisible, leavesOf, nextActiveTab, normalize, paneOfTab, singlePane, topRightPane, type PaneLayout, type PaneNode } from "./paneTree";
 import { addTabBehind, closeLayoutTabs, closePane, focusPane, moveTab, placeTab, reconcileLayout, renameTab, returnToHome, splitPane } from "./paneLayout";
 import { equalizeSplit, setSplitSizes } from "./paneSizes";
 
@@ -211,6 +211,13 @@ test("homePane: 分けた元のペインを覚える。左・上に分けても�
   assert.equal(moveTab(more, "a", "p2").home, FIRST_PANE);
   assert.equal(placeTab(more, "z").home, FIRST_PANE);
   assert.equal(closeLayoutTabs(more, ["b"]).home, FIRST_PANE);
+});
+
+test("isHomePane: 分けていなければそのペイン、分けたら一覧のペインだけ", () => {
+  assert.equal(isHomePane(base(), FIRST_PANE), true);
+  const split = splitPane(base(), FIRST_PANE, "row", "before", "p1", "a");
+  assert.equal(isHomePane(split, FIRST_PANE), true);
+  assert.equal(isHomePane(split, "p1"), false);
 });
 
 test("closePane: keep のタブ（サイドバーと連動したチャット）は閉じずに一覧のペインへ戻す", () => {

@@ -6,7 +6,7 @@ import { chatTitle, chatsApi } from "@/features/chat/ui";
 import { sidebarOrder } from "@shared/projects/order";
 import { ProjectMarkedName, useProjects } from "@/features/projects/ui";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
-import { PaletteDialog, usePaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
+import { PaletteDialog, paletteFilterKey, usePaletteDialog, usePaletteFilterLabel } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { PillGroup } from "@/foundation/ui/kit/PillGroup";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
@@ -31,13 +31,9 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
   const others = sidebarOrder(projects).filter((p) => p.id !== projectId);
   const scopes: SearchScope[] = [...(chatId ? ["chat" as const] : []), ...(projectId ? [projectId] : []), "all", ...others.map((p) => p.id)];
   const [scope, setScope] = useState<SearchScope>(scopes[0]);
-  /** 入力欄の Tab / Shift+Tab で範囲を順に切り替える（端では反対の端へ。⌘⇧A のプロジェクトの絞り込みと同じ） */
-  const cycleScope = (e: KeyboardEvent) => {
-    if (e.key !== "Tab" || e.metaKey || e.ctrlKey || e.altKey) return false;
-    e.preventDefault();
-    setScope(cycleValue(scopes, scope, e.shiftKey ? -1 : 1));
-    return true;
-  };
+  /** 入力欄の絞り込みのキー（paletteFilterKeys。既定は Tab / ⇧Tab）で範囲を順に切り替える（端では反対の端へ。⌘⇧A のプロジェクトの絞り込みと同じ） */
+  const cycleScope = (e: KeyboardEvent) => paletteFilterKey(e, (step) => setScope(cycleValue(scopes, scope, step)));
+  const scopeLabel = usePaletteFilterLabel("探す範囲");
   const [query, setQuery] = useState("");
   const modal = usePaletteDialog();
   // 入力が止まったら検索する（範囲を変えても探し直す）
@@ -65,7 +61,7 @@ export function SearchPanel({ chatId, projectId, onClose }: Props) {
           <PillGroup
             className="palette-projects"
             pillClassName="palette-project pill"
-            label="探す範囲（Tab / Shift+Tab で切り替え）"
+            label={scopeLabel}
             mode="single"
             selected={[scope]}
             pills={scopes.map((value) => {

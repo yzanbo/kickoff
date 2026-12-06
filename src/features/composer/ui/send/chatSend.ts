@@ -1,14 +1,17 @@
 import type { Attachment } from "@shared/chat/types";
+import { useCommandKeys } from "@/foundation/ui/commands";
 import { turnsApi } from "@/features/chat/ui";
-import { queueModeTexts, useQueueMode } from "@/features/composer/ui/QueueModeToggle";
+import { queueModeTexts, useQueueMode, type SendKeyLabels } from "@/features/composer/ui/QueueModeToggle";
 import type { SendWhen } from "@/features/composer/ui/composerKeys";
+import { composerKeys } from "@/features/composer/ui/keys";
 import type { ChatOptionsState } from "@/features/ai/ui";
 import type { OutgoingMessage } from "../composerModel";
 import { createChatSend, type HandBackFrom } from "./createChatSend";
 
 /**
  * このチャットの送る関数（入力欄・定型文の「すぐ送る」・質問として送る・中断）と、案内・送信ボタンの説明。
- * holdTexts は、コアが「いま」を預かる間（圧縮前指示から圧縮のあとのやり取りが終わるまで）の案内（「いま」を選んでいる作業中だけ出す）
+ * holdTexts は、コアが「いま」を預かる間（圧縮前指示から圧縮のあとのやり取りが終わるまで）の案内（「いま」を選んでいる作業中だけ出す。
+ * 案内の文は、チャット欄のいまのキーから作る）
  */
 export function useChatSend({
   chatId,
@@ -25,7 +28,7 @@ export function useChatSend({
   chatId: number;
   busy: boolean;
   queued: boolean;
-  holdTexts: { placeholder: string; sendLabel?: string } | null;
+  holdTexts: { placeholder: (keys: SendKeyLabels) => string; sendLabel?: string } | null;
   options: ChatOptionsState;
   confirmStop: () => Promise<boolean>;
   onStopping: (stopping: boolean) => void;
@@ -34,7 +37,14 @@ export function useChatSend({
   from?: HandBackFrom;
 }) {
   const [queueMode] = useQueueMode();
-  const texts = busy && queueMode === "now" && holdTexts ? holdTexts : queueModeTexts(busy, queued, queueMode);
+  const keys: SendKeyLabels = {
+    send: useCommandKeys(composerKeys.send),
+    now: useCommandKeys(composerKeys.sendNow),
+    later: useCommandKeys(composerKeys.sendLater),
+    newline: useCommandKeys(composerKeys.newline),
+  };
+  const texts =
+    busy && queueMode === "now" && holdTexts ? { placeholder: holdTexts.placeholder(keys), sendLabel: holdTexts.sendLabel } : queueModeTexts(busy, queued, queueMode, keys);
   const chatSend = createChatSend({
     busy,
     queued,

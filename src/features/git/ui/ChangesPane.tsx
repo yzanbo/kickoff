@@ -18,6 +18,7 @@ import { buildTree, folderPaths } from "@/foundation/ui/kit/list/treeModel";
 import type { ChangeGroups } from "./changes/changeGroups";
 import type { FileRename, Selection } from "@/features/files/ui";
 import type { GitStatusController } from "./useGitStatus";
+import { gitKeys } from "./keys";
 
 /**
  * ファイルの画面の左の「変更」（ソース管理）: 見出しの左にブランチと進み・遅れ、右に VS Code のソース管理の見出しと同じボタン
@@ -91,7 +92,7 @@ export function ChangesPane({
           </span>
         )}
         <span className="spacer" />
-        <IconButton icon={Check} iconSize={16} label="コミット" keys="⌘Enter" disabled={Boolean(commitActions.busy) || !commitActions.canCommit} onClick={() => void commitActions.commit()} />
+        <IconButton icon={Check} iconSize={16} label="コミット" command={gitKeys.commit} disabled={Boolean(commitActions.busy) || !commitActions.canCommit} onClick={() => void commitActions.commit()} />
         <RefreshButton iconSize={16} label="変更を取り直す（リモートの情報も取ってくる）" busy={git.loading} onClick={() => void git.fetchRemote()} />
         <IconButton icon={changesTree ? List : ListTree} iconSize={16} label={changesTree ? "一覧で表示" : "ツリーで表示"} onClick={() => setChangesTree(!changesTree)} />
         <IconButton

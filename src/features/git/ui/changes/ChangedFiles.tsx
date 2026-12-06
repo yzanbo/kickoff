@@ -2,10 +2,11 @@ import "./ChangedFiles.css";
 import type { MouseEvent, ReactNode } from "react";
 import type { GitFileChange } from "@shared/git/types";
 import { GIT_CHANGE_LABELS } from "@shared/git/labels";
+import { matchKeyOf } from "@/foundation/ui/commands";
 import { cx } from "@/foundation/ui/lib/cx";
 import { baseName } from "@/foundation/ui/lib/format";
-import { isRenameKey } from "@/foundation/ui/lib/keys";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
+import { itemKeys } from "@/foundation/ui/kit/keys";
 import { PathParts } from "@/foundation/ui/kit/PathParts";
 import { FileIcon } from "@/foundation/ui/code/FileIcon";
 import { buildTree, folderPaths, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
@@ -21,7 +22,7 @@ export function toggleFolder(closed: ReadonlySet<string>, path: string): Set<str
 
 /**
  * 変わったファイルの一覧（変更の一覧のまとまり・コミットの詳細）。tree ならフォルダの木（FileTree）、でなければパスの平らな一覧。
- * actions は行の右の操作（木ではフォルダの行にも）、rename があれば Enter・右クリックで名前を変える（消したファイルは変えない）
+ * actions は行の右の操作（木ではフォルダの行にも）、rename があれば名前を変えるキー（itemKeys.rename。既定 Enter）・右クリックで名前を変える（消したファイルは変えない）
  */
 export function ChangedFiles({
   files,
@@ -102,9 +103,9 @@ export function ChangedFiles({
               onClick={(e) => {
                 if (!multi?.click(e, file.path)) onSelect(file.path);
               }}
-              // 行にピントがあるときの Enter で名前を変える（ファイルの画面の木と同じ）
+              // 行にピントがあるときの名前を変えるキーで名前を変える（ファイルの画面の木と同じ一覧の物のキー）
               onKeyDown={(e) => {
-                if (!renamable || !isRenameKey(e)) return;
+                if (!renamable || !matchKeyOf(e, itemKeys.rename)) return;
                 e.preventDefault();
                 rename.start(file.path);
               }}

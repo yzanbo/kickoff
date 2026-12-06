@@ -1,5 +1,5 @@
 import type { PanelTab } from "@/features/panel/ui/panelTypes";
-import { singlePane, type PaneLayout } from "@/features/panel/ui/layout/paneTree";
+import { focusedPane, singlePane, type PaneLayout } from "@/features/panel/ui/layout/paneTree";
 import { addTabBehind, closeLayoutTabs, closePane, placeTab, reconcileLayout, renameTab } from "@/features/panel/ui/layout/paneLayout";
 import type { AnySurface } from "@/features/panel/ui/surface";
 
@@ -48,6 +48,12 @@ export type PanelAction =
 /** タブのない（tabs だけある）初めの状態 */
 export function emptyPanel(surface: AnySurface | undefined, tabs: readonly PanelTab[] = [], open = false): PanelState {
   return { tabs, layout: singlePane(tabs.map((t) => t.key), null), open, ext: surface?.ext?.initial };
+}
+
+/** ピントのあるペインで表示中のタブ（そのペインにタブがなければ undefined。欄が開いているかは見ない） */
+export function focusedTabOf(state: Pick<PanelState, "tabs" | "layout">): PanelTab | undefined {
+  const active = focusedPane(state.layout).active;
+  return state.tabs.find((t) => t.key === active);
 }
 
 /** 欄の持ち主が連動させているタブか（サイドバーに出ているチャット。ペインを閉じても閉じず、分けたペインの × では一覧のペインへ戻すもの） */

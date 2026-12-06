@@ -1,6 +1,6 @@
-/* ==== チャット欄の送り方の切り替え（QueueModeToggle。あとで / いま）と、⌘ / ⌘⇧ を押している間の示し方 ==== */
+/* ==== チャット欄の送り方の切り替え（QueueModeToggle。あとで / いま）と、「いま」「あとで」のキーの修飾キーを押している間の示し方 ==== */
 @layer feature {
-  /* 作業中の送り方の切り替え（あとで / いま）。⌘ / ⌘⇧ を押している間だけ、Enter で使われる方を光らせる
+  /* 作業中の送り方の切り替え（あとで / いま）。「いま」「あとで」のキーの修飾キー（既定 ⌘ / ⌘⇧）を押している間だけ、そのキーで使われる方を光らせる
      （Composer の heldMode。包みは添えるバッジの置き場所） */
 
   .busy-controls {
@@ -44,12 +44,12 @@
   }
 
   /*
-   * ⌘ / ⌘⇧ を押している間（Composer の heldMode）: Enter で使われる方を、選んでいる方（灰の地）とは別の青で示す
+   * 「いま」「あとで」のキーの修飾キーを押している間（Composer の heldMode）: そのキーで使われる方を、選んでいる方（灰の地）とは別の青で示す
    * （バッジは添えず、ボタンが光るだけにする）
    */
 
-  .busy-controls.held-tell .queue-mode button[data-value="tell"],
-  .busy-controls.held-queue .queue-mode button[data-value="queue"] {
+  .busy-controls.held-now .queue-mode button[data-value="now"],
+  .busy-controls.held-later .queue-mode button[data-value="later"] {
     color: var(--info);
     background: color-mix(in srgb, var(--info) 22%, transparent);
     box-shadow: inset 0 0 0 1px var(--info);

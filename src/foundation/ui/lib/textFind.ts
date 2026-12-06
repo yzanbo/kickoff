@@ -15,11 +15,11 @@ export interface FindOptions {
 export const FIND_OPTION_NAMES = ["caseSensitive", "wholeWord", "regex"] as const satisfies readonly (keyof FindOptions)[];
 export type FindOptionName = (typeof FIND_OPTION_NAMES)[number];
 
-/** 探し方の名前と、切り替えのキー（⌥⌘C / ⌥⌘W / ⌥⌘R。VS Code と同じ。⌥ を押すと文字が変わるので、キーの位置で見る） */
-export const FIND_OPTION_LABELS: Record<FindOptionName, { label: string; keys: string; code: string }> = {
-  caseSensitive: { label: "大文字と小文字を区別する", keys: "⌥⌘C", code: "KeyC" },
-  wholeWord: { label: "単語単位で探す", keys: "⌥⌘W", code: "KeyW" },
-  regex: { label: "正規表現を使う", keys: "⌥⌘R", code: "KeyR" },
+/** 探し方の名前（切り替えのキーは、キーの登録の一覧の宣言 kit/keys の findKeys） */
+export const FIND_OPTION_LABELS: Record<FindOptionName, string> = {
+  caseSensitive: "大文字と小文字を区別する",
+  wholeWord: "単語単位で探す",
+  regex: "正規表現を使う",
 };
 
 export const DEFAULT_FIND_OPTIONS: FindOptions = { caseSensitive: false, wholeWord: false, regex: false };
@@ -78,12 +78,6 @@ export function findInTexts(texts: readonly string[], query: string, options: Fi
     for (const span of spansIn(text, pattern)) out.push({ node, ...span });
   });
   return out;
-}
-
-/** 検索の欄で押したキーが、探し方の切り替え（⌥⌘C / ⌥⌘W / ⌥⌘R）なら、その名前 */
-export function findOptionOfKey(e: { code: string; metaKey: boolean; altKey: boolean; ctrlKey: boolean; shiftKey: boolean }): FindOptionName | null {
-  if (!e.metaKey || !e.altKey || e.ctrlKey || e.shiftKey) return null;
-  return FIND_OPTION_NAMES.find((name) => FIND_OPTION_LABELS[name].code === e.code) ?? null;
 }
 
 /** 次・前へ移った位置（端で回り込む。まだ選んでいなければ、次は最初・前は最後） */

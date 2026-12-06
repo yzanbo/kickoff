@@ -59,7 +59,7 @@ export function DockerLogView({ target, request, onClose }: { target: DockerLogT
     menu.handlers.onScroll();
   };
 
-  // ⌘F: ログの画面にピントがある・最後に押したのがログの画面なら、ログの中を探す
+  // ページの中を探すキー（page.find。既定 ⌘F）: ログの画面にピントがある・最後に押したのがログの画面なら、ログの中を探す
   const findInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const el = rootRef.current;
@@ -123,7 +123,15 @@ export function DockerLogView({ target, request, onClose }: { target: DockerLogT
           <IconButton icon={TriangleAlert} label="エラー・警告だけ出す" aria-pressed={problemsOnly} active={problemsOnly} onClick={() => filters.setProblemsOnly((v) => !v)} />
           <IconButton icon={Clock} label="行の頭に時刻を出す" aria-pressed={showTime} active={showTime} onClick={() => setShowTime(!showTime)} />
           <IconButton icon={WrapText} label="長い行を折り返す" aria-pressed={wrap} active={wrap} onClick={() => setWrap(!wrap)} />
-          <IconButton icon={Search} label="ログの中を探す" keys="⌘F" aria-pressed={find.open} active={find.open} onClick={() => (find.open ? find.close() : find.show())} />
+          <IconButton
+            icon={Search}
+            label="ログの中を探す"
+            // 開いている間は押すと閉じる（ページの中を探すキーは閉じないので、キーを添えない）
+            command={find.open ? null : "page.find"}
+            aria-pressed={find.open}
+            active={find.open}
+            onClick={() => (find.open ? find.close() : find.show())}
+          />
           <CloseButton label="ログを閉じる" iconSize={15} onClick={onClose} />
         </span>
       </div>

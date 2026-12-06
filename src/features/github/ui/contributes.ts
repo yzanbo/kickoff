@@ -1,11 +1,12 @@
 // github が拡張点に出すもの（app/renderer/registry.ts が入れる）
+import { keyItems } from "@/foundation/ui/commands";
 import { projectDraftCleanup } from "@/foundation/ui/shell/draftCleanup";
 import { storage } from "./storage";
 import { messageActions, type MessageMenuContext } from "@/features/conversation/ui";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { lazyPart } from "@/foundation/ui/points";
 import { ciRunTarget, githubItemTarget } from "./openTargets";
-import { allViewContributions, projectViews } from "@/features/projects/ui";
+import { allViewContributions, toolViewContributions } from "@/features/projects/ui";
 import { ciView, githubView } from "./projectViews";
 import { allGitHubView } from "./allGitHub/allGitHubView";
 import { settingsSections } from "@/features/settings/ui";
@@ -21,14 +22,15 @@ import { viewDescribers } from "@/foundation/ui/shell/viewDescribers";
 import { githubDescriber } from "./viewDescriber";
 import { allGitHubUserView } from "./allGitHub/allGitHubUserView";
 import { userViewAllViews } from "@/features/userView/ui";
+import { githubKeys } from "./keys";
 
 export const contributes = [
   // 消したプロジェクトのコメント・issue の書きかけを片付ける
   appHosts.item(projectDraftCleanup("github.draftCleanup", [storage.settings.commentDraft, storage.settings.newIssueTitle, storage.settings.newIssueBody])),
   openTargets.item(githubItemTarget),
   openTargets.item(ciRunTarget),
-  projectViews.item(githubView),
-  projectViews.item(ciView),
+  ...toolViewContributions(githubView),
+  ...toolViewContributions(ciView),
   // 左のサイドバーの「全 GitHub」（真ん中の画面・URL #/github・⌘K の「全 GitHub を開く」）
   ...allViewContributions(allGitHubView),
   // プロジェクトの設定の「GitHub」の節
@@ -47,4 +49,6 @@ export const contributes = [
   viewDescribers.item(githubDescriber),
   // AI の get_user_view に返す、全 GitHub で見ている種類と右に開いているもの
   userViewAllViews.item(allGitHubUserView),
+  // その場所だけで効くキー（Markdown の欄で送る・検索の欄・ワークツリーの PR の印）
+  ...keyItems(githubKeys),
 ];

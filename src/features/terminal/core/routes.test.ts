@@ -197,6 +197,26 @@ test("ターミナル: 画面が消えた・読み込み直したときの close
   );
 });
 
+test("ターミナル: GET /api/terminals/:key/running はシェルのほかに前で動いているコマンド（決まったコマンドのタブはそのコマンド）を返し、シェルが待っていれば null。ないシェルは 404、端末からは使えない", async () => {
+  const { app, project, terminalFake } = withDevices();
+  assert.equal((await hostOpen(app, { key: "t", cwd: project.repo_path, owner: "wc:1" })).status, 201);
+  const running = (key: string, headers: Record<string, string> = AUTH) => app.request(`/api/terminals/${key}/running`, { headers });
+  assert.deepEqual(await (await running("t")).json(), { command: null });
+  terminalFake.spawned[0].process = "node";
+  assert.deepEqual(await (await running("t")).json(), { command: "node" });
+  const body = { key: "c", cwd: project.repo_path, cols: 80, rows: 24, owner: "wc:1", start: { command: "docker compose up", env: null }, meta: null };
+  assert.equal((await app.request("/api/terminals", { method: "POST", headers: json(AUTH), body: JSON.stringify(body) })).status, 201);
+  assert.deepEqual(await (await running("c")).json(), { command: "docker compose up" });
+  assert.equal((await running("gone")).status, 404);
+  assert.equal((await running("t", bearer(FULL_TOKEN))).status, 403);
+});
+
+test("ターミナル: countOwnedBy はその持ち主のシェルの数（画面を読み込み直す前に聞くか決める）", async () => {
+  const { app, project, terminals } = withDevices();
+  for (const [key, owner] of [["a", "wc:1"], ["b", "wc:1"], ["c", "wc:2"]]) assert.equal((await hostOpen(app, { key, cwd: project.repo_path, owner })).status, 201);
+  assert.deepEqual([terminals.countOwnedBy("wc:1"), terminals.countOwnedBy("wc:2"), terminals.countOwnedBy("wc:3")], [2, 1, 0]);
+});
+
 test("ターミナル: PUT /api/terminals/:key/owner は持ち主だけを替え（つなぎ直さない・流し直さない）、ないシェルは始めずに 404。端末からは使えない", async () => {
   const { app, project, terminals, terminalFake } = withDevices();
   const res = await app.request("/api/terminals", { method: "POST", headers: json(AUTH), body: JSON.stringify({ key: "t", cwd: project.repo_path, cols: 80, rows: 24, owner: "wc:1", start: null, meta: null }) });

@@ -10,6 +10,9 @@ interface Toggle {
   onToggle: () => void;
 }
 
+/** ターミナルの開閉の項目（キーが 2 つある。⌃` / ⌘J） */
+const BOTTOM_COMMAND = "terminal.toggleBottom";
+
 /**
  * 画面の右上の、レイアウトの開閉（VS Code の右上と同じ）: 左のサイドバー（⌘B）・下のパネル（ターミナル。⌃` / ⌘J）・
  * ツールパネル（ブラウザと、ツールバーで切り替えるプロジェクトの画面。⌥⌘B。全プロジェクトの画面では、サイドバーで選んでいるプロジェクトのもの。プロジェクトが 1 つもなければ出さない）。出せないものは渡さない。
@@ -17,14 +20,15 @@ interface Toggle {
  * ツールパネルは ▾ で別ウィンドウ・押したときの既定の動きも選べるボタン（ToolPanelButton）。
  */
 export function LayoutToggles({ sidebar, bottom, toolPanel }: { sidebar: Toggle; bottom?: Toggle; toolPanel?: Toggle & { inWindow: boolean; shown: ToolPanelPosition } }) {
-  const keys = { sidebar: useCommandKeys("sidebar.toggle"), bottom: useCommandKeys("terminal.toggleBottom", { all: true }), toolPanel: useCommandKeys("projects.toggleToolPanel") };
+  // ターミナルの開閉は、どちらのキーでも開け閉めできるので、説明にはキーを全部出す
+  const bottomKeys = useCommandKeys(BOTTOM_COMMAND, { all: true }) ?? undefined;
   return (
     <div className="layout-toggles" role="group" aria-label="レイアウト">
       <IconButton
         icon={sidebar.open ? PanelLeftClose : PanelLeftOpen}
         iconSize={15}
         label={sidebar.open ? "サイドバーを閉じる" : "サイドバーを開く"}
-        title={`${sidebar.open ? "サイドバーを閉じる" : "サイドバーを開く"}（${keys.sidebar}）`}
+        command="sidebar.toggle"
         aria-pressed={sidebar.open}
         active={sidebar.open}
         onClick={sidebar.onToggle}
@@ -34,13 +38,14 @@ export function LayoutToggles({ sidebar, bottom, toolPanel }: { sidebar: Toggle;
           icon={bottom.open ? PanelBottomClose : PanelBottomOpen}
           iconSize={15}
           label={bottom.open ? "ターミナルを閉じる" : "ターミナルを開く"}
-          title={`${bottom.open ? "ターミナルを閉じる" : "ターミナルを開く"}（${keys.bottom}）`}
+          command={BOTTOM_COMMAND}
+          keys={bottomKeys}
           aria-pressed={bottom.open}
           active={bottom.open}
           onClick={bottom.onToggle}
         />
       )}
-      {toolPanel && <ToolPanelButton open={toolPanel.open} inWindow={toolPanel.inWindow} shown={toolPanel.shown} keys={keys.toolPanel} onToggle={toolPanel.onToggle} />}
+      {toolPanel && <ToolPanelButton open={toolPanel.open} inWindow={toolPanel.inWindow} shown={toolPanel.shown} onToggle={toolPanel.onToggle} />}
     </div>
   );
 }

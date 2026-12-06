@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { cellKind, cellText, connectionScope, durationLabel, estimatedRowsLabel, nextSort, objectPathLabel } from "./dbFormat";
+import { cellCopyText, cellKind, cellText, connectionScope, durationLabel, estimatedRowsLabel, nextSort, objectPathLabel } from "./dbFormat";
 
 test("cellText / cellKind: NULL・バイナリの表示・数・文字", () => {
   assert.equal(cellText(null), "NULL");
@@ -16,6 +16,16 @@ test("cellText / cellKind: NULL・バイナリの表示・数・文字", () => {
   // 空文字は NULL と見分ける表示
   assert.equal(cellText(""), "（空文字）");
   assert.equal(cellKind(""), "empty");
+});
+
+test("cellCopyText: 値の文を写す（NULL・空文字は空。バイナリ・長い文字は頭しかないので写さない）", () => {
+  assert.equal(cellCopyText("a"), "a");
+  assert.equal(cellCopyText(3), "3");
+  assert.equal(cellCopyText(true), "true");
+  assert.equal(cellCopyText(null), "");
+  assert.equal(cellCopyText(""), "");
+  assert.equal(cellCopyText({ binary: true, bytes: 2, head: "0102" }), null);
+  assert.equal(cellCopyText({ long: true, head: "ab", chars: 20_000 }), null);
 });
 
 test("connectionScope: SQLite はファイル、ほかはユーザー@ホスト:ポート/DB（ないものは省く）", () => {

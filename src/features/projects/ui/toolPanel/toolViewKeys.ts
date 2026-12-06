@@ -1,0 +1,18 @@
+// ツールパネルの画面を開く・閉じる操作（キーの登録の一覧の項目。⌘K には出さず、利用者がキーを付けられる）。
+// 画面の持ち主が ui/contributes.ts で toolViewContributions を出し（画面の表に入れるのと一緒に）、ツールバー（ToolBar）が受けて、ボタンを押したのと同じに動く
+import { commandHandler, commands } from "@/foundation/ui/commands";
+import { projectViews, type ProjectViewDef } from "@/features/projects/ui/projectViews";
+
+/** toolViews.<画面> の項目が呼ぶ（ツールバーが出ている間だけ置く。いまのプロジェクトで出せない画面は受けない） */
+export const toolViewKeys = commandHandler<[view: string]>();
+
+/** ツールパネルで「〜」を開く・閉じる項目の id（キーを覚える鍵なので、画面の名前から作る。ツールバーのアイコンも、この項目のキーを添える） */
+export const toolViewCommandId = (view: string): string => `toolViews.${view}`;
+
+/** 画面を表に入れ、ツールパネルに置ける画面なら「ツールパネルで「〜」を開く・閉じる」の項目も足す（id はキーを覚える鍵なので、画面の名前から作る） */
+export const toolViewContributions = (def: ProjectViewDef) => [
+  projectViews.item(def),
+  ...(def.places.includes("toolPanel")
+    ? [commands.item({ id: toolViewCommandId(def.id), title: `ツールパネルで「${def.label}」を開く・閉じる`, windows: "both", run: () => toolViewKeys.run(def.id) })]
+    : []),
+];
