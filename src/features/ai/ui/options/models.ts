@@ -1,42 +1,74 @@
 import type { ModelOption } from "@shared/ai/types";
 import { EFFORT_LEVELS, PERMISSION_MODES, type EffortLevel, type PermissionMode } from "@shared/settings/types";
 
-/** 一覧での並び順（性能の高い順） */
-const FAMILY_ORDER = ["fable", "opus", "sonnet", "haiku", "astra", "sol", "terra", "luna"];
+/** 各 AI の系統（性能の高い順。Gemini の一覧に混ざる Claude は後ろに置く） */
+const CLAUDE_FAMILIES = ["fable", "opus", "sonnet", "haiku"] as const;
+const CODEX_FAMILIES = ["astra", "sol", "terra", "luna"] as const;
+const GEMINI_FAMILIES = ["neon", "carbon", "hydrogen", "argon", "ultra", "pro", "flash"] as const;
+const FAMILY_ORDER = [...CLAUDE_FAMILIES, ...CODEX_FAMILIES, ...GEMINI_FAMILIES, "orchestrator", ...CLAUDE_FAMILIES.map((f) => `claude ${f}`)];
+const FAMILY_RANK = new Map(FAMILY_ORDER.map((name, i) => [name, i]));
+
+const titleCase = (s: string) => s.replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+const familyRank = (name: string) => FAMILY_RANK.get(name.toLowerCase()) ?? FAMILY_ORDER.length;
+const formatVersion = (raw: string) => (raw.includes(".") ? raw : `${raw}.0`);
+const joinModelLabel = (family: string, version: string) => (version ? `${family} ${version}` : family);
+const stripParens = (v: string) => v.replace(/^\((.*)\)$/, "$1");
+
+const prefixedPattern = (prefix: string, families: readonly string[]) =>
+  new RegExp(`^${prefix}[-\\s]+(\\d+(?:\\.\\d+)*)[-\\s]+(${families.join("|")})$`, "i");
+
+const PREFIXED_PATTERNS = [prefixedPattern("GPT", CODEX_FAMILIES), prefixedPattern("Gemini", GEMINI_FAMILIES)];
+const ORCHESTRATOR_PATTERN = /^Orchestrator\s+\(\s*(\S[^()]*?)\s*\)$/i;
+const TRAILING_VERSION_PATTERN = /^(.*?)\s+(\d+(?:\.\d+)*)$/;
+
+/** 同じ系統内の並び順（Orchestrator 内の系統ランクを優先し、世代は新しい順、未知同士は元の順を保つ） */
+function compareVersions(a: string, b: string): number {
+  const rankDiff = familyRank(stripParens(a)) - familyRank(stripParens(b));
+  if (rankDiff !== 0) return rankDiff;
+  if (/^\d/.test(a) && /^\d/.test(b)) return b.localeCompare(a, "en", { numeric: true });
+  return 0;
+}
 
 export interface ModelGroup {
   family: string;
-  items: { value: string; version: string; description: string }[];
+  items: { value: string; version: string; label: string; description: string }[];
 }
 
-/** "Opus 5.5"・"GPT-6.1-Sol" を系統と世代に分ける。整数の世代は "5.0" のように表記する */
+/** "Opus 5.5"・"GPT-6.1-Sol"・"Gemini 4 Neon"・"Orchestrator (Neon)" を系統と世代に分ける。整数の世代は "5.0" のように表記する */
 export function splitModelLabel(label: string): { family: string; version: string } {
-  const gpt = label.match(/^GPT[-\s]+(\d+(?:\.\d+)*)[-\s]+(Astra|Terra|Sol|Luna)$/i);
-  const m = label.match(/^(.*?)\s+(\d+(?:\.\d+)*)$/);
-  const family = gpt ? gpt[2][0].toUpperCase() + gpt[2].slice(1).toLowerCase() : m?.[1];
-  const rawVersion = gpt?.[1] ?? m?.[2];
-  if (!family || !rawVersion) return { family: label, version: "" };
-  const version = rawVersion.includes(".") ? rawVersion : `${rawVersion}.0`;
-  return { family, version };
+  for (const pattern of PREFIXED_PATTERNS) {
+    const m = label.match(pattern);
+    if (m) return { family: titleCase(m[2]), version: formatVersion(m[1]) };
+  }
+
+  const orchestrator = label.match(ORCHESTRATOR_PATTERN);
+  if (orchestrator) {
+    const inner = orchestrator[1].trim();
+    // 既知の系統は表記を揃えてランク比較できるようにし、未知の系統は元の表記を残す
+    const normalized = FAMILY_RANK.has(inner.toLowerCase()) ? titleCase(inner) : inner;
+    return { family: "Orchestrator", version: `(${normalized})` };
+  }
+
+  const m = label.match(TRAILING_VERSION_PATTERN);
+  if (!m?.[1] || !m[2]) return { family: label, version: "" };
+  return { family: m[1], version: formatVersion(m[2]) };
 }
 
-/** モデルをファミリーごとにまとめ、新しいバージョンから並べる */
+/** モデルをファミリーごとにまとめ、新しいバージョン・性能順から並べる */
 export function groupModels(models: ModelOption[]): ModelGroup[] {
   const groups = new Map<string, ModelGroup>();
   for (const m of models) {
     const { family, version } = splitModelLabel(m.label);
     const group = groups.get(family) ?? { family, items: [] };
     // 同じバージョンが別名（opus と claude-opus-5-5 など）で重複したら最初のものを使う
-    if (!group.items.some((i) => i.version === version)) group.items.push({ value: m.value, version, description: m.description });
+    if (!group.items.some((i) => i.version === version)) {
+      group.items.push({ value: m.value, version, label: joinModelLabel(family, version), description: m.description });
+    }
     groups.set(family, group);
   }
-  const rank = (family: string) => {
-    const i = FAMILY_ORDER.indexOf(family.toLowerCase());
-    return i < 0 ? FAMILY_ORDER.length : i;
-  };
-  return [...groups.values()]
-    .map((g) => ({ ...g, items: g.items.sort((a, b) => b.version.localeCompare(a.version, "en", { numeric: true })) }))
-    .sort((a, b) => rank(a.family) - rank(b.family));
+  const sorted = [...groups.values()];
+  for (const g of sorted) g.items.sort((a, b) => compareVersions(a.version, b.version));
+  return sorted.sort((a, b) => familyRank(a.family) - familyRank(b.family));
 }
 
 /** 閉じた状態で見せる名前（"Opus 5.5"） */
@@ -44,7 +76,13 @@ export function modelDisplayName(models: ModelOption[], value: string | null): s
   const m = models.find((x) => x.value === value);
   if (!m) return value ?? (models.length > 0 ? "既定" : "読み込み中…");
   const { family, version } = splitModelLabel(m.label);
-  return version ? `${family} ${version}` : family;
+  return joinModelLabel(family, version);
+}
+
+/** 設定欄などの `<option>` 文字列（説明がない Gemini 等では "4.0 — " や "4.0" だけにせず完全な名前を出す） */
+export function modelOptionLabel(item: Pick<ModelGroup["items"][number], "version" | "label" | "description">): string {
+  if (!item.description) return item.label;
+  return `${item.version || item.label} — ${item.description}`;
 }
 
 /** そのモデルで選べる推論の深さ（モデルが分からなければすべて） */

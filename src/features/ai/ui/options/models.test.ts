@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ModelOption } from "@shared/ai/types";
-import { fastSupportOf, groupModels, modelDisplayName, splitModelLabel } from "./models";
+import { fastSupportOf, groupModels, modelDisplayName, modelOptionLabel, splitModelLabel } from "./models";
 
 const m = (value: string, label: string): ModelOption => ({ value, label, description: "", efforts: [], supports_auto_mode: true, supports_fast_mode: false });
 
@@ -86,4 +86,72 @@ test("閉じた状態の表示名と、名前の分解", () => {
 test("モデルの名前は、一覧が届いていれば「既定」、届くまでは「読み込み中…」", () => {
   assert.equal(modelDisplayName([{ ...m("gpt-6-luna", "GPT-6 Luna"), is_default: true }], null), "既定");
   assert.equal(modelDisplayName([], null), "読み込み中…");
+});
+
+test("Gemini は系統ごとにまとめて性能順に並べ、混ざる Claude は後ろに並べる", () => {
+  const groups = groupModels([
+    m("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
+    m("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+    m("gemini-pro-orchestrator-argon", "Orchestrator (Argon)"),
+    m("gemini-4-neon", "Gemini 4 Neon"),
+    m("gemini-pro-orchestrator", "Orchestrator (Carbon)"),
+    m("claude-opus-5-5", "Claude Opus 5.5"),
+    m("gemini-4-carbon", "Gemini 4 Carbon"),
+    m("gemini-pro-orchestrator-neon", "Orchestrator (Neon)"),
+    m("gemini-4-1-neon", "Gemini 4.1 Neon"),
+    m("gemini-4-flash", "Gemini 4 Flash"),
+  ]);
+  assert.deepEqual(
+    groups.map((g) => [g.family, g.items.map((i) => [i.version, i.label])]),
+    [
+      ["Neon", [["4.1", "Neon 4.1"], ["4.0", "Neon 4.0"]]],
+      ["Carbon", [["4.0", "Carbon 4.0"]]],
+      ["Hydrogen", [["4.0", "Hydrogen 4.0"]]],
+      ["Flash", [["4.0", "Flash 4.0"]]],
+      ["Orchestrator", [["(Neon)", "Orchestrator (Neon)"], ["(Carbon)", "Orchestrator (Carbon)"], ["(Argon)", "Orchestrator (Argon)"]]],
+      ["Claude Opus", [["5.5", "Claude Opus 5.5"]]],
+      ["Claude Sonnet", [["5.5", "Claude Sonnet 5.5"]]],
+    ],
+  );
+});
+
+test("Orchestrator 内の系統は既知の性能順で並び、未知の系統は元の順を保つ", () => {
+  const groups = groupModels([
+    m("orch-beta", "Orchestrator (Beta)"),
+    m("orch-argon", "Orchestrator (Argon)"),
+    m("orch-alpha", "Orchestrator (Alpha)"),
+    m("orch-hydrogen", "Orchestrator (Hydrogen)"),
+    m("orch-neon", "Orchestrator (Neon)"),
+    m("orch-carbon", "Orchestrator (Carbon)"),
+  ]);
+  assert.deepEqual(
+    groups.map((g) => [g.family, g.items.map((i) => i.version)]),
+    [["Orchestrator", ["(Neon)", "(Carbon)", "(Hydrogen)", "(Argon)", "(Beta)", "(Alpha)"]]],
+  );
+});
+
+test("Gemini・Orchestrator の名前の分解と、未知表記のフォールバックおよび表示名", () => {
+  assert.deepEqual(splitModelLabel("gemini-4-neon"), { family: "Neon", version: "4.0" });
+  assert.deepEqual(splitModelLabel("Gemini 4.1 Carbon"), { family: "Carbon", version: "4.1" });
+  assert.deepEqual(splitModelLabel("Gemini 2.5 Pro"), { family: "Pro", version: "2.5" });
+  assert.deepEqual(splitModelLabel("orchestrator (neon)"), { family: "Orchestrator", version: "(Neon)" });
+  assert.deepEqual(splitModelLabel("Orchestrator (Flash-Lite)"), { family: "Orchestrator", version: "(Flash-Lite)" });
+  for (const label of ["Gemini 4 Neon Preview", "Gemini 4 NewFamily", "Orchestrator ()", "Orchestrator"]) {
+    assert.deepEqual(splitModelLabel(label), { family: label, version: "" });
+  }
+  const models = [
+    m("gemini-4-neon", "Gemini 4 Neon"),
+    m("gemini-pro-orchestrator-neon", "Orchestrator (Neon)"),
+    m("claude-opus-5-5", "Claude Opus 5.5"),
+  ];
+  assert.equal(modelDisplayName(models, "gemini-4-neon"), "Neon 4.0");
+  assert.equal(modelDisplayName(models, "gemini-pro-orchestrator-neon"), "Orchestrator (Neon)");
+  assert.equal(modelDisplayName(models, "claude-opus-5-5"), "Claude Opus 5.5");
+});
+
+test("設定欄の選択肢表記は説明の有無と世代の有無で崩れない", () => {
+  assert.equal(modelOptionLabel({ version: "5.5", label: "Opus 5.5", description: "最も高い性能" }), "5.5 — 最も高い性能");
+  assert.equal(modelOptionLabel({ version: "", label: "Custom model", description: "カスタム説明" }), "Custom model — カスタム説明");
+  assert.equal(modelOptionLabel({ version: "4.0", label: "Neon 4.0", description: "" }), "Neon 4.0");
+  assert.equal(modelOptionLabel({ version: "", label: "Custom model", description: "" }), "Custom model");
 });

@@ -19,7 +19,7 @@ export function useRetryChoices(chatId: number, busy: boolean, options: ChatOpti
   const provider = options.provider;
   if (!failed) return null;
   const models = groupModels(allModels).flatMap((g) =>
-    g.items.filter((i) => i.value !== current).map((i) => ({ value: i.value, label: `${g.family} ${i.version}` })),
+    g.items.filter((i) => i.value !== current).map((i) => ({ value: i.value, label: i.label })),
   );
   return { failed, lower, models, provider };
 }

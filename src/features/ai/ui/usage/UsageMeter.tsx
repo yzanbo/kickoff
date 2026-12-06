@@ -59,36 +59,39 @@ interface Props {
   window: UsageWindow;
   compact?: boolean;
   /**
-   * フッター用の 1 行表示（ラベル・バー・値を横に並べる。モデル別の週枠はモデル名だけ）。「残りわずか」「上限間近」の文とリセットまでの残り時間は並べない
-   * （バーの色と % で分かり、帯の幅を取るため。Claude と Codex を並べるので、残り時間も出さない）。マウスを乗せたときの説明と読み上げには残す
+   * フッター用の 1 行表示（短い名前・バー・値を横に並べる）。「残りわずか」「上限間近」の文とリセットまでの残り時間は並べない
+   * （バーの色や注意・上限間近の値色と % で分かり、帯の幅を取るため）。マウスを乗せたときの説明と読み上げには完全な名前を残す
    */
   inline?: boolean;
   /** 枠が始まっていないときの説明 */
   idleText?: string;
+  /** 1 行表示で前後の枠と合わせて省略した短い名前（省略時は usageWindowLabel(w, true)） */
+  shortLabel?: string;
 }
 
 /** 使用枠のメーター（使用率に応じて 通常 → 注意 → 上限間近 と色とラベルが変わる。名前の付け方は usageWindowLabel） */
-export function UsageMeter({ window: w, compact, inline, idleText }: Props) {
+export function UsageMeter({ window: w, compact, inline, idleText, shortLabel }: Props) {
   // リセットまでの残り時間の表示を進める（時計で描き直すのは、この値を出すメーターだけ）
   useTicker(60_000);
   const severity = severityOf(w.utilization);
-  const label = usageWindowLabel(w, inline);
+  const fullLabel = usageWindowLabel(w, false);
+  const displayLabel = inline ? (shortLabel ?? usageWindowLabel(w, true)) : fullLabel;
   const reset = formatReset(w.resets_at);
   const status = w.utilization !== null && w.utilization >= 100 ? "⛔ 上限に到達" : SEVERITY_LABELS[severity];
   const valueText = w.utilization === null ? "情報なし" : `${Math.round(w.utilization)}%`;
   // 使った量（"120 / 300 回" など）とリセットの時刻
   const detail = w.utilization === null ? idleText : [w.detail, reset].filter(Boolean).join(" ・ ") || undefined;
   const resetShort = resetInShort(w.resets_at);
-  const bar = <UsageBar percent={w.utilization} label={`${label}の使用率`} valueText={`${valueText}${status ? `、${status}` : ""}`} />;
+  const bar = <UsageBar percent={w.utilization} label={`${fullLabel}の使用率`} valueText={`${valueText}${status ? `、${status}` : ""}`} />;
 
   if (inline) {
     return (
       <span
         className={`meter meter-inline meter-${severity}`}
-        // 枠の名前も先頭に入れる（狭いウィンドウでは帯で名前を隠すため。FooterUsage.css）
-        title={[label, status, detail, w.utilization !== null && resetShort && `${resetShort}にリセット`].filter(Boolean).join("\n")}
+        // 枠の完全な名前も先頭に入れる（狭いウィンドウでは帯で名前を隠し、1 行表示では短い名前にするため。FooterUsage.css）
+        title={[fullLabel, status, detail, w.utilization !== null && resetShort && `${resetShort}にリセット`].filter(Boolean).join("\n")}
       >
-        <span className="meter-label">{label}</span>
+        <span className="meter-label">{displayLabel}</span>
         {bar}
         <span className="meter-value">{valueText}</span>
       </span>
@@ -98,7 +101,7 @@ export function UsageMeter({ window: w, compact, inline, idleText }: Props) {
   return (
     <div className={`meter meter-${severity} ${compact ? "meter-compact" : ""}`} title={detail ?? undefined}>
       <div className="meter-head">
-        <span className="meter-label">{label}</span>
+        <span className="meter-label">{fullLabel}</span>
         <span className="meter-value">{valueText}</span>
       </div>
       {bar}

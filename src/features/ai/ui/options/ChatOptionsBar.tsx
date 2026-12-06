@@ -71,7 +71,7 @@ export function ChatOptionsBar({ state, disabled }: { state: ChatOptionsState; d
         menuClassName="model-menu-choices"
         groups={groupModels(models).map((g) => ({
           label: g.family,
-          choices: g.items.map((i) => ({ value: i.value, label: `${g.family} ${i.version}`, description: i.description })),
+          choices: g.items.map((i) => ({ value: i.value, label: i.label, description: i.description || undefined })),
         }))}
         onChange={(v) => setModel(v || null)}
       />

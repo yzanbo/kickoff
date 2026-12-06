@@ -107,7 +107,7 @@ export const PROVIDERS = {
   },
   gemini: {
     label: PROVIDER_LABELS.gemini,
-    short: null,
+    short: "Gemini",
     cli: "agy",
     hue: 45,
     mark: "letter",

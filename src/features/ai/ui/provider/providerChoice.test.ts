@@ -42,4 +42,6 @@ test("paysPerUse / providerChipName: API キーで動かす AI には印を添�
   assert.equal(paysPerUse(status({ auth_mode: "api_key" })), true);
   assert.equal(providerChipName("claude", status({ auth_mode: "api_key" })), "Claude · API キー");
   assert.equal(providerChipName("codex", undefined), "Codex");
+  assert.equal(providerChipName("gemini", undefined), "Gemini");
+  assert.equal(providerChipName("gemini", status({ id: "gemini", auth_mode: "api_key" })), "Gemini · API キー");
 });

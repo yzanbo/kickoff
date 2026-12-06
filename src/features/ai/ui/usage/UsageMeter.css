@@ -45,6 +45,14 @@
     color: var(--muted);
   }
 
+  .meter-warning .meter-value {
+    color: var(--state-needs-input);
+  }
+
+  .meter-critical .meter-value {
+    color: var(--state-failed);
+  }
+
   .meter-track {
     position: relative;
     display: block;

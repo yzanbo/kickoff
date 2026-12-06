@@ -13,7 +13,7 @@ test("AI ごとの表は、前の別々の表と同じ値（名前・CLI・チ�
   assert.deepEqual(pick("cli"), { claude: "claude", codex: "codex", copilot: "copilot", cursor: "agent", gemini: "agy" });
   // 前のチャットの AI のチップ（PROVIDER_HUES・CHIP_SHORT_NAMES）とアイコン（Claude だけ印）
   assert.deepEqual(pick("hue"), { claude: 20, codex: 160, copilot: 280, cursor: 210, gemini: 45 });
-  assert.deepEqual(pick("short"), { claude: "Claude", codex: null, copilot: null, cursor: null, gemini: null });
+  assert.deepEqual(pick("short"), { claude: "Claude", codex: null, copilot: null, cursor: null, gemini: "Gemini" });
   assert.deepEqual(pick("mark"), { claude: "claude", codex: "letter", copilot: "letter", cursor: "letter", gemini: "letter" });
   assert.equal(PROVIDERS.codex.installHint, "codex CLI が見つかりません（brew install codex）");
 });
