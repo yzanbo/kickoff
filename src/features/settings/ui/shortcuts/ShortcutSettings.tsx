@@ -6,10 +6,18 @@ import { commands, resetAllKeys, useKeyOverrides } from "@/foundation/ui/command
 import { confirm } from "@/foundation/ui/kit/ask";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
+import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
 import { ShortcutRow } from "./ShortcutRow";
 import { ShortcutSearch } from "./ShortcutSearch";
 import { allShortcutGroups, filterShortcutGroups } from "./shortcutsModel";
 import { useShortcutFile } from "./useShortcutFile";
+
+/** 合うものがないときの探し方の例（探す対象ごと） */
+const EMPTY_HINTS: Record<ShortcutSearchTarget, string> = {
+  all: "名前（「送る」など）か、キー（「⌘K」「cmd+shift+u」など）で探せます。",
+  name: "名前・効く場所（「送る」「チャット欄」など）で探しています。キーで探すときは「すべて」か「キー」を選んでください。",
+  key: "キー（「⌘K」「cmd+shift+u」など）で探しています。名前で探すときは「すべて」か「名前」を選んでください。",
+};
 
 /** 変えたあとの知らせ（行ごとに 1 つ。次に変えるまで、その行の下に出す） */
 interface Notice {
@@ -20,9 +28,11 @@ interface Notice {
 export function ShortcutSettings() {
   const overrides = useKeyOverrides();
   const [query, setQuery] = useState("");
+  // 探す対象は覚えない（検索語と同じく開くたびに「すべて」。前に絞ったのを忘れて「出ない」と迷わないように）
+  const [target, setTarget] = useState<ShortcutSearchTarget>("all");
   const [notice, setNotice] = useState<Notice | null>(null);
   const all = allShortcutGroups(commands.items(), overrides);
-  const groups = filterShortcutGroups(all, query);
+  const groups = filterShortcutGroups(all, query, target);
   // 既定から変えている操作の数（どの項目も、どれか 1 つのまとまりにちょうど 1 回並ぶ）
   const changed = all.reduce((count, group) => count + group.rows.filter((row) => row.changed).length, 0);
   // hook が返す ref（input）は分けて受ける（まとめた値を描く中で読むと、React Compiler が ref を読むとみなして最適化をやめる）
@@ -49,7 +59,7 @@ export function ShortcutSettings() {
         行の右のキーを押してから新しいキーを押すと、そのキーに変わります。＋ で同じ操作にキーを足せます。「どこでも」のキーは Kickoff のどこでも、ほかはバッジの場所の中だけで効きます。
       </p>
       <div className="shortcut-settings-bar">
-        <ShortcutSearch value={query} onChange={setQuery} />
+        <ShortcutSearch value={query} onChange={setQuery} target={target} onTargetChange={setTarget} />
         <button type="button" className="btn" {...tipProps("既定から変えたキーを JSON のファイルに書き出す（ほかの Mac・もう一方の Kickoff で読み込めます）")} onClick={exportFile}>
           書き出す…
         </button>
@@ -73,7 +83,7 @@ export function ShortcutSettings() {
       <p className="shortcut-announce" role="status">
         {notice?.lines.join("。") ?? result}
       </p>
-      {groups.length === 0 && <p className="empty-note">「{query}」に合うショートカットはありません。名前（「送る」など）か、キー（「⌘K」「cmd+shift+u」など）で探せます。</p>}
+      {groups.length === 0 && <p className="empty-note">「{query}」に合うショートカットはありません。{EMPTY_HINTS[target]}</p>}
       {groups.map((group) => (
         <section key={group.category} className="shortcut-group" aria-label={group.label}>
           <h3 className="shortcut-group-title">

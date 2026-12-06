@@ -15,7 +15,7 @@ import {
   type KeyOverrides,
   type LocalKey,
 } from "@/foundation/ui/commands";
-import { shortcutRowHits, type TextMarks } from "@shared/settings/shortcutQuery";
+import { shortcutRowHits, type ShortcutSearchTarget, type TextMarks } from "@shared/settings/shortcutQuery";
 import type { ShortcutReportRow } from "@shared/settings/shortcuts";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
 import { SHORTCUT_CATEGORIES, SHORTCUT_CATEGORY_LABELS, SHORTCUT_LAYOUT, type ShortcutCategory } from "./layout";
@@ -81,11 +81,11 @@ export interface FoundGroup {
 
 /**
  * 絞り込む文に合う行だけのまとまりと、合った所（名前・効く場所・まとまりの名前にその文を含む行と、そのキーを持つ行。読み方は AI の list_shortcuts と同じ shortcutRowHits。
- * 行のないまとまりは出さない。文がなければ全部の行を印なしで（行は作り直さない）
+ * target で名前だけ・キーだけに絞る。行のないまとまりは出さない。文がなければ全部の行を印なしで（行は作り直さない）
  */
-export function filterShortcutGroups(groups: ShortcutGroup[], query: string, mac = IS_MAC): FoundGroup[] {
+export function filterShortcutGroups(groups: ShortcutGroup[], query: string, target: ShortcutSearchTarget = "all", mac = IS_MAC): FoundGroup[] {
   if (query.trim() === "") return groups.map((group) => ({ ...group, labelMarks: [], rows: group.rows.map((row) => ({ row, found: null })) }));
-  const hits = shortcutRowHits(query);
+  const hits = shortcutRowHits(query, target);
   return groups.flatMap((group) => {
     const matched = group.rows.flatMap((row) => {
       const hit = hits({ title: row.entry.title, where: row.where, group: group.label, each_keys: row.labels });

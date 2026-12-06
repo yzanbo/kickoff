@@ -28,6 +28,12 @@
     margin: 0;
   }
 
+  /* 探す対象（すべて｜名前｜キー）は縮めず、欄のほうを縮める */
+
+  .shortcut-search-target {
+    flex: none;
+  }
+
   /* 読み込んだ結果と「元に戻す」（帯の下に、次にキーが変わるまで出す） */
 
   .shortcut-import-result {

@@ -89,18 +89,18 @@ test("shortcutReportRows: 設定の欄と同じ並びで、チップ・1 つず�
 
 test("filterShortcutGroups: 文がなければ同じ行を印なしで返し（行を作り直さない）、あれば合う行だけ", () => {
   const all = allShortcutGroups(entries, {}, true);
-  const blank = filterShortcutGroups(all, " ", true);
+  const blank = filterShortcutGroups(all, " ", "all", true);
   assert.deepEqual(blank.flatMap((g) => g.rows.map((r) => r.found)), all.flatMap((g) => g.rows.map(() => null)));
   assert.ok(blank.every((g, i) => g.rows.every((r, j) => r.row === all.at(i)?.rows.at(j))));
   assert.deepEqual(
-    filterShortcutGroups(all, "送る", true).flatMap((g) => g.rows.map((r) => r.row.entry.id)),
+    filterShortcutGroups(all, "送る", "all", true).flatMap((g) => g.rows.map((r) => r.row.entry.id)),
     ["composer.send", "composer.sendLater"],
   );
 });
 
 test("filterShortcutGroups の印: 名前・効く場所・まとまりの名前の見つかった所と、合ったキーのチップ", () => {
   const all = allShortcutGroups(entries, {}, true);
-  const found = (query: string) => filterShortcutGroups(all, query, true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, g.labelMarks, r.found?.title, r.found?.where, [...(r.found?.chips ?? [])]]));
+  const found = (query: string) => filterShortcutGroups(all, query, "all", true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, g.labelMarks, r.found?.title, r.found?.where, [...(r.found?.chips ?? [])]]));
   assert.deepEqual(found("送る"), [
     ["composer.send", [], [[0, 2]], [], []],
     ["composer.sendLater", [], [[6, 8]], [], []],
@@ -115,10 +115,26 @@ test("filterShortcutGroups の印: 名前・効く場所・まとまりの名前
 
 test("filterShortcutGroups: 1 文字でも名前とキーの両方で探し、合った所に印を付ける", () => {
   const all = allShortcutGroups(entries, {}, true);
-  const found = (query: string) => filterShortcutGroups(all, query, true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, r.found?.title, [...(r.found?.chips ?? [])]]));
+  const found = (query: string) => filterShortcutGroups(all, query, "all", true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, r.found?.title, [...(r.found?.chips ?? [])]]));
   // 「n 番目のプロジェクト」は名前の n、「新しいチャット」は ⌘N のキーで合う
   assert.deepEqual(found("n"), [
     ["chat.new", [], [0]],
     ["sidebar.projectN", [[0, 1]], []],
   ]);
+});
+
+test("filterShortcutGroups の探す対象: 名前だけ・キーだけに絞り、見ないほうには印を付けない", () => {
+  const all = allShortcutGroups(entries, {}, true);
+  const found = (query: string, target: "all" | "name" | "key") =>
+    filterShortcutGroups(all, query, target, true).flatMap((g) => g.rows.map((r) => [r.row.entry.id, r.found?.title, [...(r.found?.chips ?? [])]]));
+  // 名前だけ: 「n 番目のプロジェクト」の n には合い、⌘N のキーには合わない
+  assert.deepEqual(found("n", "name"), [["sidebar.projectN", [[0, 1]], []]]);
+  // キーだけ: ⌘N には合い、名前の n には合わない（印も付けない）
+  assert.deepEqual(found("n", "key"), [["chat.new", [], [0]]]);
+  // 名前だけでは効く場所・まとまりの名前でも探す
+  assert.deepEqual(
+    found("チャット欄", "name").map(([id]) => id),
+    ["composer.send", "composer.sendLater", "composer.newline"],
+  );
+  assert.deepEqual(found("チャット欄", "key"), []);
 });

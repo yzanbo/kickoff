@@ -44,6 +44,11 @@ export function parseKeyText(text: string): { mods: ReadonlySet<Modifier>; key: 
 /** 文の中の見つかった所（[start, end) の並び。重ならず前から順） */
 export type TextMarks = readonly (readonly [number, number])[];
 
+/** 探す対象（all = 名前とキー / name = 名前・効く場所・まとまりの名前だけ / key = キーだけ） */
+export const SHORTCUT_SEARCH_TARGETS = ["all", "name", "key"] as const;
+export type ShortcutSearchTarget = (typeof SHORTCUT_SEARCH_TARGETS)[number];
+export const SHORTCUT_SEARCH_TARGET_LABELS: Record<ShortcutSearchTarget, string> = { all: "すべて", name: "名前", key: "キー" };
+
 /** 一覧の行の絞り込みで合った所（名前・効く場所・まとまりの名前の見つかった所と、each_keys と同じ並びで合ったか） */
 export interface ShortcutRowHit {
   title: TextMarks;
@@ -81,14 +86,19 @@ function keyMatcher(text: string): (label: string) => boolean {
 /**
  * 一覧の行が絞り込みの文に合った所を返す関数（合わなければ null。文が空なら、どれも印なしで合う）。探す欄と list_shortcuts が同じ項目で絞るように、ここだけで読む。
  * 名前・効く場所・まとまりの名前: どれかがその文を含めば合う（1 文字でも。「K」で「Docker」も出るので、見つかった所に印を付けて合った訳を見せる）。
- * each_keys: キーの表示を 1 つずつ。修飾キーを書いたか、キーの名前だけ（「K」「Esc」「F2」）の文なら、そのキーを持てば合う（チップの表示 ⌃1〜⌃9 では比べない）
+ * each_keys: キーの表示を 1 つずつ。修飾キーを書いたか、キーの名前だけ（「K」「Esc」「F2」）の文なら、そのキーを持てば合う（チップの表示 ⌃1〜⌃9 では比べない）。
+ * target で、名前だけ・キーだけに絞る（見ないほうは印も付けない）
  */
-export function shortcutRowHits(query: string): (row: Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">) => ShortcutRowHit | null {
+export function shortcutRowHits(
+  query: string,
+  target: ShortcutSearchTarget = "all",
+): (row: Pick<ShortcutReportRow, "title" | "where" | "group" | "each_keys">) => ShortcutRowHit | null {
   const text = query.trim().toLowerCase();
-  const keyMatch = keyMatcher(text);
+  const keyMatch = target === "name" ? () => false : keyMatcher(text);
+  const nameMarks = (name: string): TextMarks => (target === "key" ? [] : marksOf(name, text));
   return (row) => {
     if (text === "") return { title: [], where: [], group: [], keys: row.each_keys.map(() => false) };
-    const hit = { title: marksOf(row.title, text), where: marksOf(row.where, text), group: marksOf(row.group, text), keys: row.each_keys.map(keyMatch) };
+    const hit = { title: nameMarks(row.title), where: nameMarks(row.where), group: nameMarks(row.group), keys: row.each_keys.map(keyMatch) };
     return hit.title.length > 0 || hit.where.length > 0 || hit.group.length > 0 || hit.keys.some(Boolean) ? hit : null;
   };
 }
