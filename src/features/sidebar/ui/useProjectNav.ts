@@ -4,7 +4,7 @@ import type { Project } from "@shared/projects/types";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { foldAll, useFolds } from "@/foundation/ui/hooks/useFold";
 import { useCommandHandler } from "@/foundation/ui/commands";
-import { href, navigate, routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
+import { href, routeProjectId, useRoute } from "@/foundation/ui/navigation/router";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 import { projectsSettings, projectsApi, reorderableIds, useProjects, useVisibleProjects, loadCurrentProject, saveCurrentProject, useProjectMenu, firstTargetOf, useSavedCurrentProject } from "@/features/projects/ui";
@@ -18,6 +18,7 @@ import { useWorkspaceSwipe } from "./useWorkspaceSwipe";
 import { projectMoves } from "./commands";
 import { useAllDrafts } from "@/features/chatPanel/ui";
 import { samePinBand } from "./projectListModel";
+import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
 
 /**
  * サイドバーのプロジェクトの並びの状態と操作（並べ方・並び順・しまったものを出すか・要対応だけ・検索・
@@ -111,13 +112,12 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     writeSetting(storage.settings.lastHashByProject, { ...readSetting(storage.settings.lastHashByProject), [routeProject]: href(route) });
   }, [route, routeProject]);
 
-  /** 横スライドで切り替えたプロジェクトを、右側にも表示する */
+  /** 横スライドで切り替えたプロジェクトを、右側にも表示する（最後に見ていた画面。サイドバーの別ウィンドウからはメインのウィンドウの覚えで） */
   const showProject = (id: number) => {
     if (layout === "stack" || routeProject === id) return;
-    const hash = readSetting(storage.settings.lastHashByProject)[id];
-    if (hash) location.hash = hash;
-    else navigate({ name: "project", id, tab: "board" });
+    showProjectScreen(id);
   };
+  useProjectScreenReceiver();
 
   // 保存するのは選んでいるものが替わったときだけ（同じプロジェクトの中身が変わって描き直したときに保存し直すと、
   // ほかのウィンドウで選び直した値を、このウィンドウの古い値で上書きする）
