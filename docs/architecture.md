@@ -235,9 +235,9 @@ scripts/  docs/    道具と文書
 | メインウィンドウ / 別ウィンドウ | `popoutKinds`・`PopoutApp` | |
 | 開く | `open`・`OpenTarget`・`openTargets` | 行き先の表 |
 | 登録先 / 拡張点 | `addTurnContributor` / `definePoint` | 上が登録する所 / その画面の仕組み |
-| 画面の保存 | `defineSettings`・`useSetting` | 機能の `ui/storage.ts`。キーは `kickoff:<機能>:<名前>`、宣言しないキーは起動で消える |
+| 画面の保存 | `defineSettings`・`useSetting` | 機能の `ui/storage.ts`。キーは `kickoff:<機能>:<名前>` |
 | アプリの設定 | `setting`・`AppSettings` | 機能ごとに宣言する |
-| どこでも効くキー / その場所だけで効くキー / 変えられないキー | `Command` / `localKey` / `fixedKey` | キーの登録の一覧（設定の「ショートカット」）の項目 |
+| どこでも効くキー / その場所だけで効くキー / 変えられないキー / 2 回押すキー | `Command` / `localKey` / `fixedKey` / `keySequence` | キーの登録の一覧の項目。2 回押すキーは ⇧⇧・⌘K ⌘S |
 | 土台の束 / 機能 | `Kernel`・`CoreFeature` | |
 | 取り決め | `Contract`・`implement`・`client` | |
 | 呼び主 / 呼び手 | `Caller`・`ApiClient` | コアから見た相手 / 画面の呼び出し |
