@@ -138,10 +138,16 @@ export const linkKeys = {
   swapTarget: fixedKey({ id: "link.swapTargetByClick", title: "開き先を入れ替えて開く", keys: "mod+click", where: "外のリンク" }),
 };
 
+/**
+ * 保存のキーが効く場所: ノート（本文・表のセル・題名・Excel の表）・ファイルのエディタ・DB のテーブルのデータ（結果の表・絞り込みの帯・セルの書き直し）。
+ * そこで効くほかの項目と同じ名前で並べる（同じ名前の場所どうしでぶつかりを見るため。CSV の表・HTML のページはほかのキーがないので並べない）
+ */
+const SAVE_PLACES = ["ノートの本文", "ノートの表のセル", "ノートの題名", "Excel の表", "Excel のセルの書き換え", "ファイルのエディタ", "結果の表", "絞り込みの帯", "セルの書き直し"];
+
 /** 文書（ノート・ファイル） */
 export const documentKeys = {
   /** 開いている文書のエディタ・DB のテーブルのデータで（CodeMirror は baseExtensions の onSave。すべて保存は殻の document.saveAll） */
-  save: localKey({ id: "document.save", title: "保存", keys: "mod+s", where: "ノート・ファイル・表" }),
+  save: localKey({ id: "document.save", title: "保存", keys: "mod+s", where: SAVE_PLACES, whereLabel: "ノート・ファイル・表" }),
 };
 
 /** エディタ（ファイルの Monaco・ノートと SQL の CodeMirror）が決めていて、どこでも効くキーと重なるキー。ほかのエディタの既定のキーには、どこでも効くキーが先に動く（commands の keyPlaces.ts） */

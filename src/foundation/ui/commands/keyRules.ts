@@ -4,7 +4,7 @@
 // 「どこでも」とその場所だけなら、その場所ではその場所のキーが先に動くと知らせる（ほかより先に受けるどこでも効くキーとは一緒に使えないので聞く）。
 // 場所が分かれるなら、そのまま付ける。項目の既定のキーは断る決まりと知らせに当てない（Kickoff が選んだキー。ぶつかりは見る）
 import { IS_MAC, type KeyInput } from "@/foundation/ui/lib/keys";
-import { currentKeysOf, defaultKeysOf, EVERYWHERE, isChangeable, isCommand, keyChipsOf, placesOf, whereOf, type Command, type KeyEntry, type KeyOverrides, type LocalKey } from "./commands";
+import { currentKeysOf, defaultKeysOf, EVERYWHERE, isChangeable, isCommand, keyChipsOf, placeNamesOf, placesOf, whereOf, type Command, type KeyEntry, type KeyOverrides, type LocalKey } from "./commands";
 import { digitKeys, keyLabel, matchKey, sameCombo, splitCombo, typesText, type KeyCombo } from "./keyCombo";
 
 /** 付け替えるときに外す、ほかの項目のキー（1〜9 の項目は修飾キーの組ごとの 9 つ） */
@@ -183,7 +183,7 @@ export function judgeKeys(entry: Command | LocalKey, keys: readonly KeyCombo[], 
   const notes: string[] = [];
   const first = localsFirst.at(0);
   if (first) {
-    const places = [...new Set(localsFirst.flatMap(placesOf))];
+    const places = [...new Set(localsFirst.flatMap(placeNamesOf))];
     notes.push(`${keysText(entry, keys, mac)} は、${placesText(places)}では、その場所の「${first.title}」${localsFirst.length > 1 ? "など" : ""}が先に動きます`);
   }
   if (replaced.length > 0) notes.push(`${whereOf(entry)}では、${replaced.map(whoOf).join("・")}の代わりにこちらが動きます`);
@@ -200,7 +200,7 @@ export function shadowNotesOf(entry: KeyEntry, entries: readonly KeyEntry[], ove
   const keys = currentKeysOf(entry, overrides);
   return entries.flatMap((other) => {
     const hit = shadows(other) ? currentKeysOf(other, overrides).filter((k) => inList(keys, k)) : [];
-    return hit.length > 0 ? [`${keysText(entry, hit, mac)} は、${placesText(placesOf(other))}では「${other.title}」になります`] : [];
+    return hit.length > 0 ? [`${keysText(entry, hit, mac)} は、${placesText(placeNamesOf(other))}では「${other.title}」になります`] : [];
   });
 }
 

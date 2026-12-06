@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { digitKeys, EVERYWHERE, fixedKey, localKey, type Command, type KeyEntry } from "./index";
+import { digitKeys, EVERYWHERE, fixedKey, localKey, whereOf, type Command, type KeyEntry } from "./index";
 import { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf, type KeyVerdict } from "./keyRules";
 
 const command = (id: string, title: string, keys?: string | string[], extra: Partial<Command> = {}): Command => ({ id, title, keys, run: () => {}, ...extra });
@@ -132,6 +132,16 @@ test("judgeKeys: 2 か所で効くキーは、どちらの場所の項目とも�
   assert.deepEqual(clashOf(judgeKeys(toggle, ["Enter"], withToggle, {}, true)), ["composer.send"]);
   assert.deepEqual(clashOf(judgeKeys(treeNext, ["mod+shift+u"], withToggle, {}, true)), ["chat.readToggle"]);
   assert.equal(judgeKeys(menuNext, ["mod+shift+u"], withToggle, {}, true).kind, "ok");
+});
+
+test("judgeKeys・whereOf: 呼び名（whereLabel）のある項目も、ぶつかりは効く場所の並びで見て、バッジと知らせは呼び名で出す", () => {
+  const save = localKey({ id: "document.save", title: "保存", keys: "mod+s", where: ["ノートの本文", "結果の表"], whereLabel: "ノート・表" });
+  const withSave: KeyEntry[] = [...entries, save];
+  const clashOf = (verdict: KeyVerdict) => (verdict.kind === "clash" ? verdict.clashes.map((c) => c.entry.id) : verdict.kind);
+  assert.equal(whereOf(save), "ノート・表");
+  assert.deepEqual(clashOf(judgeKeys(copyCell, ["mod+s"], withSave, {}, true)), ["document.save"]);
+  assert.equal(judgeKeys(run, ["mod+s"], withSave, {}, true).kind, "ok");
+  assert.deepEqual(notesOf(judgeKeys(sidebar, ["mod+s"], withSave, {}, true)), ["⌘S は、ノート・表では、その場所の「保存」が先に動きます"]);
 });
 
 test("shadowNotesOf: どこでも効く操作のキーが、エディタだけが受けるキーと同じなら、行にいつも出す知らせ（付けたときの知らせには出さない）", () => {

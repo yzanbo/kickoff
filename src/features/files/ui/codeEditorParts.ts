@@ -144,7 +144,7 @@ export const attachSaveKeys: EditorAttachment = (editor, _model, ctx) => {
 };
 
 /** Kickoff がファイルのエディタに足したキー（保存・検索・置換・折り返し）の場所。ほかの Monaco の既定のキーより、どこでも効くキーを先にする（commands の keyPlaces.ts） */
-const EDITOR_KEY_PLACES = [...new Set([documentKeys.save, filesKeys.find, filesKeys.findReplace, filesKeys.toggleWrap].flatMap(placesOf))];
+const EDITOR_KEY_PLACES = [...new Set([filesKeys.find, filesKeys.findReplace, filesKeys.toggleWrap].flatMap(placesOf))];
 
 /** 入れ物を、エディタの中のキーの振り分けに登録する（差分の両側も入れ物の中） */
 export const attachKeyPlaces: EditorAttachment = (_editor, _model, ctx) => disposable(registerKeyPlaces(ctx.host, EDITOR_KEY_PLACES));

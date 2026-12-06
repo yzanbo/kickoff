@@ -107,6 +107,18 @@ test("効く場所: 同じ場所の項目は、文字を打つか（typing）が
   );
 });
 
+test("保存のキー: 効く場所（ノート・ファイルのエディタ・Excel の表・DB の結果の表）のほかの操作に ⌘S を付けると、付け替えるか聞く", async () => {
+  useTestContributions(registryContributions());
+  const { commands, isChangeable, judgeKeys } = await import("@/foundation/ui/commands");
+  const entries = commands.items();
+  for (const id of ["notes.intoTableBelow", "notes.sheetEdit", "files.toggleWrap", "database.copyCell"]) {
+    const entry = entries.find((e) => e.id === id);
+    assert.ok(entry && isChangeable(entry), id);
+    const verdict = judgeKeys(entry, ["mod+s"], entries, {}, true);
+    assert.deepEqual(verdict.kind === "clash" ? verdict.clashes.map((c) => c.entry.id) : verdict, ["document.save"], id);
+  }
+});
+
 test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・全 Docker・全変更・全 DB の順で、どれにも ⌘K の「〜を開く」がある（左のサイドバーで隠しても開ける。英字の名前のあとは空白。全変更・全 DB は既定で隠す）", async () => {
   useTestContributions(registryContributions());
   const { allViews } = await import("@/features/projects/ui");

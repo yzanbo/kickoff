@@ -65,6 +65,8 @@ export interface LocalKey {
   readonly digits?: boolean;
   /** 効く場所（ショートカットの一覧のバッジ。同じ名前の場所を持つ項目どうしは、同時に効くとみなす。2 か所以上で効くキーは並べる） */
   readonly where: string | readonly string[];
+  /** 効く場所の呼び名（多くの場所で効くキーを、バッジ・守りの文でまとめて呼ぶ。省けば where を並べる） */
+  readonly whereLabel?: string;
   /**
    * 効く場所で文字を打たない（木・一覧・表など。同じ場所の項目はそろえる）。修飾キーのない文字・入力欄の編集のキーも付けられ、
    * そのキーはその場所の中の文字を打つ欄（名前の欄など）では合わない。省けば文字を打つ欄のある場所で、それらのキーは付けられない
@@ -82,8 +84,9 @@ export interface FixedKey {
   readonly id: string;
   readonly title: string;
   readonly keys: KeyCombo | readonly KeyCombo[];
-  /** 効く場所（LocalKey と同じ） */
+  /** 効く場所と、その呼び名（LocalKey と同じ） */
   readonly where: string | readonly string[];
+  readonly whereLabel?: string;
   /** そのキーを決めているもの（「アプリのメニュー」「Mac」。キーを付けるときの断る・知らせる文に出す） */
   readonly owner?: string;
   /** どの項目にも付けられないキー（Mac が先に受けて Kickoff に届かない・取られるとアプリを終える・隠すなどができなくなる） */
@@ -119,8 +122,11 @@ export const EVERYWHERE = "どこでも";
 /** 効く場所の並び（どこでも効くキー・⌘K の操作は EVERYWHERE だけ） */
 export const placesOf = (entry: KeyEntry): readonly string[] => (isCommand(entry) ? [EVERYWHERE] : typeof entry.where === "string" ? [entry.where] : entry.where);
 
+/** 効く場所の呼び名の並び（whereLabel があればそれだけ。ぶつかりは呼び名でなく placesOf で見る） */
+export const placeNamesOf = (entry: KeyEntry): readonly string[] => ("whereLabel" in entry && entry.whereLabel ? [entry.whereLabel] : placesOf(entry));
+
 /** 効く場所の呼び名（2 か所以上は「・」でつなぐ。設定の一覧のバッジ・守りの文） */
-export const whereOf = (entry: KeyEntry): string => placesOf(entry).join("・");
+export const whereOf = (entry: KeyEntry): string => placeNamesOf(entry).join("・");
 
 /** その項目の既定のキー（書いた順。なければ空） */
 export const defaultKeysOf = (entry: KeyEntry): readonly KeyCombo[] => (entry.keys === undefined ? [] : typeof entry.keys === "string" ? [entry.keys] : entry.keys);

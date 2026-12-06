@@ -12,7 +12,6 @@ import type { NoteKind } from "@shared/notes/kinds";
 import { useCodeMirror } from "@/foundation/ui/code/useCodeMirror";
 import { baseExtensions } from "@/foundation/ui/kit/codemirror/baseExtensions";
 import { placesOf } from "@/foundation/ui/commands";
-import { documentKeys } from "@/foundation/ui/kit/keys";
 import { notesKeys } from "@/features/notes/ui/keys";
 import { useLatest } from "@/foundation/ui/hooks/useLatest";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -105,8 +104,8 @@ const htmlHighlight = HighlightStyle.define([
   { tag: tags.documentMeta, color: "var(--muted)" },
 ]);
 
-/** 本文の中で効く、その場所だけのキーの場所（本文・中の表のセル・保存）。ほかの CodeMirror の既定のキーより、どこでも効くキーを先にする */
-const NOTE_KEY_PLACES = [...new Set([notesKeys.intoTableBelow, notesKeys.tableNextCell, documentKeys.save].flatMap(placesOf))];
+/** 本文の中で効く、その場所だけのキーの場所（本文・中の表のセル。保存のキーもこの場所で効く）。ほかの CodeMirror の既定のキーより、どこでも効くキーを先にする */
+const NOTE_KEY_PLACES = [...new Set([notesKeys.intoTableBelow, notesKeys.tableNextCell].flatMap(placesOf))];
 
 /**
  * ノートの編集（CodeMirror 6）。文字のファイル（text。CSV の元の文字も）は飾り・言語なしでそのまま書く。HTML のノートは HTML のソースをそのまま書く（色分けと、タグを閉じる補助。ページの見た目は NoteView が別に描く）。
