@@ -21,13 +21,18 @@ export const CHAT_DRAG = dragKind<number>("application/x-kickoff-run", {
   },
 });
 
-/** 下書き（中身は DraftRef） */
-export const DRAFT_DRAG = dragKind<DraftRef>("application/x-kickoff-draft", {
-  write: (draft) => JSON.stringify({ panel: draft.panel, key: draft.key }),
+/** ドラッグで運ぶ下書き（落とし先が、同じプロジェクトのグループかを確かめられるようにプロジェクトも運ぶ） */
+export interface DraggedDraft extends DraftRef {
+  projectId: number;
+}
+
+/** 下書き（中身は DraggedDraft） */
+export const DRAFT_DRAG = dragKind<DraggedDraft>("application/x-kickoff-draft", {
+  write: (draft) => JSON.stringify({ panel: draft.panel, key: draft.key, projectId: draft.projectId }),
   read: (raw) => {
     try {
-      const d = JSON.parse(raw) as Partial<DraftRef>;
-      return typeof d.panel === "string" && typeof d.key === "string" ? { panel: d.panel, key: d.key } : undefined;
+      const d = JSON.parse(raw) as Partial<DraggedDraft>;
+      return typeof d.panel === "string" && typeof d.key === "string" && typeof d.projectId === "number" ? { panel: d.panel, key: d.key, projectId: d.projectId } : undefined;
     } catch {
       return undefined;
     }
@@ -51,8 +56,8 @@ export function startChatDrag(e: DragEvent, chatId: number, after?: () => void) 
 }
 
 /** 下書きのドラッグを始める */
-export function startDraftDrag(e: DragEvent, draft: DraftRef) {
-  DRAFT_DRAG.start(e, draft);
+export function startDraftDrag(e: DragEvent, draft: DraggedDraft) {
+  DRAFT_DRAG.start(e, { panel: draft.panel, key: draft.key, projectId: draft.projectId });
   startRowDrag(e);
 }
 

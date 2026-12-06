@@ -9,7 +9,7 @@ import { moveInList } from "@/foundation/ui/lib/moveInList";
 import { confirmArchiveChats, knownChat, chatsApi } from "@/features/chat/ui";
 import { UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { classifyDrop, type DropKind } from "./classifyDrop";
-import { CHAT_DRAG, DRAFT_DRAG, GROUP_DRAG_TYPE, type DraftRef } from "./drag";
+import { CHAT_DRAG, DRAFT_DRAG, GROUP_DRAG_TYPE, type DraftRef, type DraggedDraft } from "./drag";
 
 /** 落とした物ごとの扱い（groupId は落とした先のグループ。null はグループなし）。chat 以外は、ないと受けない */
 export interface GroupDropHandlers {
@@ -17,7 +17,7 @@ export interface GroupDropHandlers {
   chat(chat: Chat, groupId: number | null): void;
   /** 同じプロジェクトのアーカイブ済みのチャット（なければふつうのチャットとして chat） */
   archived?(chat: Chat, groupId: number | null): void;
-  /** 送る前の新しいチャット（下書き） */
+  /** 送る前の新しいチャット（下書き。同じプロジェクトのものだけ） */
   draft?(draft: DraftRef, groupId: number | null): void;
   /** ほかのプロジェクトのチャット（なければ受けず、外側の落とし先へ渡す） */
   foreign?(chat: Chat, groupId: number | null): void;
@@ -69,12 +69,12 @@ export function useGroupDrop({
   /** 重ねているチャットを、いまは落とせない理由（なければ null） */
   const [blocked, setBlocked] = useState<string | null>(null);
   const handles = (kind: DropKind) => kind === "chat" || on[kind] !== undefined;
-  /** ドラッグ中・落とした物の種類（チャットでも下書きでもなければ null） */
-  const hit = (e: DragEvent, chatId: number | undefined): { kind: DropKind; chat?: Chat } | null => {
+  /** ドラッグ中・落とした物の種類（チャットでも下書きでもなければ null。ほかのプロジェクトの下書きも null） */
+  const hit = (e: DragEvent, chatId: number | undefined, draft: DraggedDraft | undefined): { kind: DropKind; chat?: Chat } | null => {
     const isChat = CHAT_DRAG.isIn(e);
     if (!isChat && !DRAFT_DRAG.isIn(e)) return null;
     const chat = isChat && chatId !== undefined ? knownChat(chatId) : undefined;
-    const kind = classifyDrop({ chat, draft: !isChat, projectId, handles });
+    const kind = classifyDrop({ chat, draft: !isChat, draftProjectId: draft?.projectId, projectId, handles });
     return kind && { kind, chat };
   };
   const reasonOf = (kind: DropKind, chat: Chat | undefined) => (chat ? (blockedBy[kind]?.(chat) ?? null) : null);
@@ -82,7 +82,7 @@ export function useGroupDrop({
   const dropProps = (groupId: number | null) => ({
     onDragOver: (e: DragEvent) => {
       if (reorder.over(e, sortId(groupId))) return;
-      const h = hit(e, CHAT_DRAG.current());
+      const h = hit(e, CHAT_DRAG.current(), DRAFT_DRAG.current());
       if (!h) return;
       // ほかのプロジェクトのチャットは、ここで受けて外側（プロジェクトのまとまり）へ渡さない
       if (h.kind === "foreign") e.stopPropagation();
@@ -104,10 +104,10 @@ export function useGroupDrop({
       setBlocked(null);
       if (reorder.drop(e, sortId(groupId))) return;
       e.preventDefault();
-      const h = hit(e, CHAT_DRAG.read(e));
+      const draft = DRAFT_DRAG.read(e);
+      const h = hit(e, CHAT_DRAG.read(e), draft);
       if (!h) return;
       if (h.kind === "draft") {
-        const draft = DRAFT_DRAG.read(e);
         if (draft) on.draft?.(draft, groupId);
         return;
       }

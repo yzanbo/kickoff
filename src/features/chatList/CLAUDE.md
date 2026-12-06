@@ -23,7 +23,7 @@
 
 - まとまりのキーはプロジェクトを根にした道のりの形（`p3/g5/status:read`）。開閉の記憶・React の key・タブのまとまりにそのまま使う。
 - 状態ごとの数は `@shared/chat/stateCounts.ts` の `stateCounts` だけで数える（`bucketChats` の `counts`・`chatsByState` も）。
-- 状態のバッジの印はサイドバーの行と同じ `StatusSlot`（`bucketMark`）。
+- 状態のバッジの印は行と同じ `StatusSlot`（`bucketMark`）。
 - 開閉は `ui:fold` 1 つに `<場所>:<キー>` で覚え、`@/foundation/ui/hooks/useFold.ts` を通す。
 - まとめ方の選択肢と文言はサイドバーとタブの列で共通（`CHAT_GROUPINGS`）、覚えるのは別々。まとめ方・並び順はすべてのプロジェクトに効く 1 つの設定。
 - 手動の並びはプロジェクトの中の 1 本（`Chat.position`）。どの並び順でも落とすと見えている並びのまま保存し、手動に切り替える。
@@ -33,11 +33,11 @@
 
 ## 落とし穴
 
-- パネルの一覧のペインのタブも `useChatOrder` で同じ並びにする（変えたら chatPanel の `CLAUDE.md` も見る）。
+- パネルの一覧のペインのタブも `useChatOrder` で同じ並びにする（変えたら chatPanel も見る）。
 - 範囲の選択・↑↓・ドラッグは先に `ensureAllRows` で残りを描く。
 - 色は画面に出ているまとまりでなく、なりうるものすべてから決める（`projectBucketHues`）。
 - `useFolds` の開閉は購読した snapshot から読む（保存先を直接読むと React Compiler が描画を使い回す）。
 - アーカイブ済みを出すかは、サイドバー・タブの列・ボードで別の設定。
 - 作業中のチャット（子孫も）は、ほかのプロジェクトへの移動・アーカイブの落とし先に落とせない（`busyBlockReason`）。
-- ドラッグの種類は `drag.ts`。グループへ落とすのは `useGroupDrop`（`classifyDrop` の種類で表を引く）。受けないものは外へ渡す。
+- ドラッグの種類は `drag.ts`。グループへ落とすのは `useGroupDrop`（`classifyDrop` の種類で引く。下書きは同じプロジェクトだけ）。受けないものは外へ渡す。
 - テスト: `ui/**/*.test.ts`。

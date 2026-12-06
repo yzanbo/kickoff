@@ -28,3 +28,10 @@ test("classifyDrop: ほかのプロジェクトの子チャットは foreign（�
   assert.equal(classifyDrop({ chat: makeChat(5, { project_id: 2, parent_chat_id: 9 }), draft: false, projectId: 1, handles: all }), "foreign");
   assert.deepEqual([...DROP_KINDS], ["chat", "archived", "draft", "foreign", "child"]);
 });
+
+test("classifyDrop: 下書きは同じプロジェクトのものだけ（プロジェクトが分からない間は受け、落としたときに確かめる）", () => {
+  const at = (draftProjectId: number | undefined) => classifyDrop({ chat: undefined, draft: true, draftProjectId, projectId: 1, handles: all });
+  assert.equal(at(1), "draft");
+  assert.equal(at(2), null);
+  assert.equal(at(undefined), "draft");
+});

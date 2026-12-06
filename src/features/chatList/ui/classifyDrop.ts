@@ -8,10 +8,24 @@ export type DropKind = (typeof DROP_KINDS)[number];
 
 /**
  * 落とした物の種類を決める。handles はその落とし先が受ける種類か（chat はいつも受ける）。受けなければ null（外側の落とし先へ任せる）。
- * archived を受けない落とし先では、アーカイブ済みもふつうのチャットとして扱う。知らないチャット（chat が undefined）は chat
+ * archived を受けない落とし先では、アーカイブ済みもふつうのチャットとして扱う。知らないチャット（chat が undefined）は chat。
+ * 下書きは同じプロジェクトのものだけ受ける（ほかのプロジェクトのグループに入れたまま送ると、作るときに断られるため）。
+ * draftProjectId は下書きのプロジェクト（分からなければ undefined。ほかのウィンドウから運んでいる間は読めないので受けておき、落としたときに読んで確かめる）
  */
-export function classifyDrop({ chat, draft, projectId, handles }: { chat: Chat | undefined; draft: boolean; projectId: number; handles: (kind: DropKind) => boolean }): DropKind | null {
-  if (draft) return handles("draft") ? "draft" : null;
+export function classifyDrop({
+  chat,
+  draft,
+  draftProjectId,
+  projectId,
+  handles,
+}: {
+  chat: Chat | undefined;
+  draft: boolean;
+  draftProjectId?: number;
+  projectId: number;
+  handles: (kind: DropKind) => boolean;
+}): DropKind | null {
+  if (draft) return handles("draft") && (draftProjectId === undefined || draftProjectId === projectId) ? "draft" : null;
   if (chat !== undefined && chat.project_id !== projectId) return handles("foreign") ? "foreign" : null;
   if (chat !== undefined && chat.parent_chat_id !== null) return handles("child") ? "child" : null;
   if (chat?.archived_at && handles("archived")) return "archived";
