@@ -3,7 +3,7 @@
 // preload はその表から window.kickoff を作り（foundation/desktop/preload/nativeApi.ts）、メインは表の型どおりに登録する（foundation/desktop/ipc/register.ts）。
 // 名前や形が食い違えば typecheck で分かる。値は種類だけ（zod・Electron・Node に依存しない。サンドボックスの preload にも束ねるため）
 import type { TapModifier } from "@shared/foundation/doubleTap";
-import type { AppMenuItemSpec, AppMenuPassKey, AppMenuSequenceKey, AppMenuSequenceKeys } from "./appMenu";
+import type { AppMenuItemSpec, AppMenuPassKey, AppMenuSequenceKey } from "./appMenu";
 import type { CoreStatus } from "./core";
 import type { ExternalBrowserId, ExternalBrowserSetting, ExternalTerminalId } from "./externalApps";
 import type { LoginItemState } from "./loginItem";
@@ -158,14 +158,15 @@ export const FOUNDATION_IPC = {
      * 画面の操作の項目と、入れ子の文書が使わなかったときに画面へ戻すキーを置き直す（画面を読み込んだとき・キーを変えたとき。
      * どのウィンドウも同じものを送る。同じ中身なら作り直さない）
      */
-    setItems: send<[items: AppMenuItemSpec[], passKeys: AppMenuPassKey[], sequences: AppMenuSequenceKeys]>(),
+    /** taps は、修飾キー 2 回のキーがある修飾キー（入れ子の文書の中で押したのをメインが数えて onDoubleTap で返す） */
+    setItems: send<[items: AppMenuItemSpec[], passKeys: AppMenuPassKey[], taps: TapModifier[]]>(),
     /** 2 つ続けるキーの 2 つ目を待ち始めた・やめた（待っている間は、このウィンドウの入れ子の文書の中で押したキーをメインが文書より先に受けて onSequenceKey で返す） */
     setKeyWait: send<[waiting: boolean]>(),
     /** 項目が選ばれた・ページの中で押したキーがメニューに届いた（ピントのあるウィンドウへ。id は項目の id） */
     onRun: event<[id: string]>(),
     /** 入れ子の文書が使わなかったキーが、隠した項目に届いた（ピントのあるウィンドウへ。キーの書き方） */
     onPassedKey: event<[combo: string]>(),
-    /** 入れ子の文書の中で押した、2 つ続けるキーの 1 つ目・2 つ目を待っている間のキー（その文書のあるウィンドウへ） */
+    /** 2 つ続けるキーの 2 つ目を待っている間に、入れ子の文書の中で押したキー（その文書のあるウィンドウへ。1 つ目は戻すキーで届く） */
     onSequenceKey: event<[key: AppMenuSequenceKey]>(),
     /** 入れ子の文書の中で、修飾キー 2 回のキーがある修飾キーを 2 回押した（その文書のあるウィンドウへ） */
     onDoubleTap: event<[mod: TapModifier]>(),

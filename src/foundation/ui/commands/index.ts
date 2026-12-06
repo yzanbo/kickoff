@@ -29,7 +29,7 @@ export type { Command, CommandContext, FixedKey, KeyChange, KeyChip, KeyEntry, K
 export { canLeaveKeys, isShellSpareKey, judgeKeys, shadowNotesOf } from "./keyRules";
 export type { KeyClash, KeyVerdict } from "./keyRules";
 export { comboOf, digitGroupsOf, digitKeys, isKeyCombo, isKeyList, keyLabel, matchKey, modifiersLabel, sameCombo, sameKeyList, splitCombo } from "./keyCombo";
-export { acceleratorOf, codeOfKey, keyInputOf, menuAcceleratorOf } from "./keyNotations";
+export { codeOfKey, keyInputOf, menuAcceleratorOf } from "./keyNotations";
 export { isSequence } from "./keySteps";
 export { pendingStep, runDoubleTap, runSequenceKey, sequenceKeysOf, stopWaiting } from "./keySequences";
 export type { HeldModifiers, KeyCombo } from "./keyCombo";

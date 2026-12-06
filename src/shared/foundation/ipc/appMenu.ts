@@ -1,6 +1,5 @@
 // アプリのメニュー（Mac のメニューバー）に画面が置く項目の形（画面 → メイン）。画面の foundation/ui/shell/appMenu.ts が作り、
 // メインの foundation/desktop/app/appMenu.ts が日本語の決まった項目と並べる
-import type { TapModifier } from "@shared/foundation/doubleTap";
 
 /** 画面の操作を置くメニュー（アプリの名前・ファイル・表示）。決まった項目より上に、渡した順に並べる */
 export const APP_MENU_PLACES = ["app", "file", "view"] as const;
@@ -40,16 +39,7 @@ export interface AppMenuPassKey {
  */
 export const DEVTOOLS_MENU_ID = "app.devTools";
 
-/**
- * 入れ子の文書（ページ・図など）の中でも Kickoff が文書より先に受ける 2 回押すキー（画面が setItems で渡す）。
- * firstSteps は 2 つ続けるキーの 1 つ目（メニューのキーの書き方）、taps は修飾キー 2 回のキーがある修飾キー（メインが数える）
- */
-export interface AppMenuSequenceKeys {
-  firstSteps: string[];
-  taps: TapModifier[];
-}
-
-/** 入れ子の文書の中で押した、2 回押すキーの 1 つ目・2 つ目を待っている間のキー（画面は、その画面で押したキーとして扱う） */
+/** 2 つ続けるキーの 2 つ目を待っている間に、入れ子の文書の中で押したキー（メインが文書より先に受ける。画面は、その画面で押したキーとして扱う） */
 export interface AppMenuSequenceKey {
   key: string;
   code: string;

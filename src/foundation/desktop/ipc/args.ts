@@ -103,10 +103,7 @@ export const foundationArgs = {
         )
         .max(200),
       z.array(z.object({ combo: z.string().min(1).max(100), accelerator: acceleratorText })).max(2000),
-      z.object({
-        firstSteps: z.array(acceleratorText).max(2000),
-        taps: z.array(z.enum(TAP_MODIFIERS)).max(TAP_MODIFIERS.length),
-      }),
+      z.array(z.enum(TAP_MODIFIERS)).max(TAP_MODIFIERS.length),
     ]),
     setKeyWait: z.tuple([z.boolean()]),
   },

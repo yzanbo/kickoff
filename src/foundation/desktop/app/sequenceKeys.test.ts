@@ -1,29 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { KeyPress } from "./firstKeys";
-import { nestedSequenceKey, tapKeyOfInput } from "./sequenceKeys";
+import { tapKeyOfInput, waitedKeyOf } from "./sequenceKeys";
 
 const press = (key: string, code: string, mods: Partial<KeyPress> = {}): KeyPress => ({ key, code, meta: false, control: false, alt: false, shift: false, ...mods });
-const sequences = { firstSteps: ["Command+K"], taps: [] };
 
-test("nestedSequenceKey: 待っていなければ 1 つ目に合うキーだけを、画面の形にして渡す", () => {
-  assert.deepEqual(nestedSequenceKey(press("k", "KeyK", { meta: true }), sequences, false), {
-    key: "k",
-    code: "KeyK",
-    metaKey: true,
-    ctrlKey: false,
-    altKey: false,
-    shiftKey: false,
-  });
-  assert.equal(nestedSequenceKey(press("s", "KeyS", { meta: true }), sequences, false), null);
-  assert.equal(nestedSequenceKey(press("k", "KeyK"), sequences, false), null);
-});
-
-test("nestedSequenceKey: 待っている間は、修飾キーだけのキーのほかすべて（合わないキー・Esc も画面が受ける）", () => {
-  assert.equal(nestedSequenceKey(press("s", "KeyS"), sequences, true)?.key, "s");
-  assert.equal(nestedSequenceKey(press("Escape", "Escape"), sequences, true)?.key, "Escape");
-  assert.equal(nestedSequenceKey(press("Meta", "MetaLeft", { meta: true }), sequences, true), null);
-  assert.equal(nestedSequenceKey(press("Shift", "ShiftRight", { shift: true }), sequences, true), null);
+test("waitedKeyOf: 修飾キーだけのキーのほかすべてを、画面の形にして渡す（合わないキー・Esc も画面が受ける）", () => {
+  assert.deepEqual(waitedKeyOf(press("s", "KeyS", { meta: true })), { key: "s", code: "KeyS", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false });
+  assert.equal(waitedKeyOf(press("Escape", "Escape"))?.key, "Escape");
+  assert.equal(waitedKeyOf(press("Meta", "MetaLeft", { meta: true })), null);
+  assert.equal(waitedKeyOf(press("Shift", "ShiftRight", { shift: true })), null);
 });
 
 test("tapKeyOfInput: 押す・離すだけを、変換中・押し続けの印と一緒に渡す", () => {

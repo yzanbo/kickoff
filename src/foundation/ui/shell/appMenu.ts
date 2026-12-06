@@ -5,10 +5,10 @@
 // 開発者ツール（DEVTOOLS_MENU_ID）はメインが自分で開き、ブラウザのページにピントがあるときだけここに届く（foundation/desktop/app/appMenu.ts）。
 // 入れ子の文書（ブラウザのページ・図・Word などの表示・PDF）で押したキーは画面の keydown に届かないので、文書が使わなかったキーを
 // メニューの隠した項目で受けて戻してもらい（appMenuPassKeys）、その文書の要素で押したキーとして渡し直す（receivePassedKey）。
-// 2 回押すキーは、入れ子の文書の中でもメインが文書より先に受けて渡す（appMenuSequenceKeys。待っている間も知らせる）
-import type { AppMenuItemSpec, AppMenuPassKey, AppMenuPlace, AppMenuSequenceKeys } from "@shared/foundation/ipc";
+// 2 つ続けるキーの 1 つ目も戻すキーで戻してもらい、2 つ目を待っている間だけ、入れ子の文書の中のキーをメインに文書より先に受けてもらう（setKeyWait）。
+// 修飾キー 2 回は、入れ子の文書の中で押したのをメインが数えて知らせる
+import type { AppMenuItemSpec, AppMenuPassKey, AppMenuPlace } from "@shared/foundation/ipc";
 import {
-  acceleratorOf,
   commandContext,
   commands,
   currentKeysOf,
@@ -72,29 +72,22 @@ const hasMacFnFlag = (key: string): boolean => FUNCTION_KEY.test(key) || MAC_FN_
 const CLOSE_REQUEST: AppMenuPassKey = { combo: "Escape", accelerator: "Escape" };
 
 /**
- * 入れ子の文書が使わなかったときに画面へ戻すキー: どこでも効くキーとその場所だけで効くキーの、いまのキーのうちメニューで受けられるもの
+ * 入れ子の文書が使わなかったときに画面へ戻すキー: どこでも効くキーとその場所だけで効くキーの、いまのキーと 2 つ続けるキーの 1 つ目のうちメニューで受けられるもの
  * （Fn の印のキーは除く）と、閉じる頼みの Esc。画面の操作の項目とアプリのメニューの決まった項目のキーは除く（その項目が受ける）。同じメニューのキーは 1 つだけ
  */
 export function appMenuPassKeys(specs: readonly AppMenuItemSpec[], entries: readonly KeyEntry[], overrides: KeyOverrides): AppMenuPassKey[] {
   const menuKeys = Object.values(appMenuKeys).flatMap((entry) => defaultKeysOf(entry).flatMap((combo) => menuAcceleratorOf(combo) ?? []));
   const taken = new Set([...specs.flatMap((spec) => spec.accelerators), ...menuKeys]);
   const keys: AppMenuPassKey[] = [];
-  for (const entry of entries) {
-    if (!isChangeable(entry)) continue;
-    for (const combo of currentKeysOf(entry, overrides)) {
-      const accelerator = menuAcceleratorOf(combo);
-      if (accelerator === null || taken.has(accelerator) || hasMacFnFlag(splitCombo(combo).key)) continue;
-      taken.add(accelerator);
-      keys.push({ combo, accelerator });
-    }
+  const combos = [...entries.flatMap((entry) => (isChangeable(entry) ? currentKeysOf(entry, overrides) : [])), ...sequenceKeysOf(entries, overrides).firstSteps];
+  for (const combo of combos) {
+    // 2 回押すキーは menuAcceleratorOf が null（1 つ目は firstSteps で足す）
+    const accelerator = menuAcceleratorOf(combo);
+    if (accelerator === null || taken.has(accelerator) || hasMacFnFlag(splitCombo(combo).key)) continue;
+    taken.add(accelerator);
+    keys.push({ combo, accelerator });
   }
   return [...keys, CLOSE_REQUEST];
-}
-
-/** 入れ子の文書の中でも先に受ける 2 回押すキー（2 つ続けるキーの 1 つ目は Electron のキーの書き方。⌥ だけの 1 つ目もメインが比べられる） */
-export function appMenuSequenceKeys(entries: readonly KeyEntry[], overrides: KeyOverrides): AppMenuSequenceKeys {
-  const { firstSteps, taps } = sequenceKeysOf(entries, overrides);
-  return { firstSteps: [...new Set(firstSteps.flatMap((step) => acceleratorOf(step) ?? []))], taps };
 }
 
 /** メインから届いた項目を走らせる（項目の run か、キーの登録の一覧のコマンドの run） */
@@ -142,14 +135,14 @@ export function startAppMenu(): () => void {
     const entries = commands.items();
     const overrides = readKeyOverrides();
     const specs = appMenuSpecs(appMenuItems.items(), entries, overrides);
-    api.setItems(specs, appMenuPassKeys(specs, entries, overrides), appMenuSequenceKeys(entries, overrides));
+    api.setItems(specs, appMenuPassKeys(specs, entries, overrides), sequenceKeysOf(entries, overrides).taps);
   };
   send();
   const offs = [
     subscribeKeyOverrides(send),
     api.onRun(runAppMenuItem),
     api.onPassedKey((combo) => receivePassedKey(combo)),
-    // 2 つ目を待っている間は、入れ子の文書の中のキーもメインに先に受けてもらう
+    // 2 つ目を待っている間は、入れ子の文書の中のキーもメインに文書より先に受けてもらう
     pendingStep.subscribe(() => api.setKeyWait(pendingStep.get() !== null)),
     api.onSequenceKey((key) => runSequenceKey(key, commandContext())),
     api.onDoubleTap((mod) => runDoubleTap(mod, commandContext())),
