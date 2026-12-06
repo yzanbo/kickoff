@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { fixedKey, localKey, type Command } from "@/foundation/ui/commands";
-import type { EditorKeyList } from "../points";
+import type { EditorKeyList } from "@/features/settings/ui/points";
 import { editorKeyNotesOf, editorKeyRowsOf, kickoffFirstOf, type LoadedEditorKeys } from "./editorKeysModel";
 
 const list: EditorKeyList = { id: "test", label: "テストのエディタ", places: ["テストのエディタ"], order: 0, load: async () => [] };
@@ -53,10 +53,13 @@ test("editorKeyRowsOf: 行のチップと、キーが全部 Kickoff に取られ
     editorKeyRowsOf(loaded, entries, {}, "元に", "all", undefined, true).map((r) => r.row.id),
     ["undo"],
   );
+  const byKey = editorKeyRowsOf(loaded, entries, {}, "⌘K", "key", undefined, true);
   assert.deepEqual(
-    editorKeyRowsOf(loaded, entries, {}, "⌘K", "key", undefined, true).map((r) => r.row.id),
+    byKey.map((r) => r.row.id),
     ["comment"],
   );
+  // 合ったチップ（2 つ目の ⌘K ⌘C）の、合った 1 つ目にだけ印
+  assert.deepEqual([...(byKey.at(0)?.found?.chips ?? [])], [[1, [[0, 2]]]]);
   // 読めなかったエディタは行なし
   assert.deepEqual(editorKeyRowsOf({ list, rows: null }, entries, {}, "", "all", undefined, true), []);
   // 場所が 2 つで、片方の場所だけで Kickoff のキーが先に動くなら、その場所の名前を添える

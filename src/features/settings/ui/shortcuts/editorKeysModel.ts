@@ -2,8 +2,8 @@
 // キーを付けるときにエディタのキーと同じなら出す知らせ。部品は EditorKeyGroups・ShortcutRow
 import { currentKeysOf, firstStepOf, isChangeable, isCommand, isSequence, keyLabel, placesOf, sameCombo, type Command, type KeyChip, type KeyCombo, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { IS_MAC } from "@/foundation/ui/lib/keys";
-import { shortcutRowHits, type ShortcutRowHit, type ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
-import type { EditorKeyList, EditorKeyRow } from "../points";
+import { shortcutRowHits, type ShortcutSearchTarget, type TextMarks } from "@shared/settings/shortcutQuery";
+import type { EditorKeyList, EditorKeyRow } from "@/features/settings/ui/points";
 
 /** 読み込んだエディタのキー（読めなければ rows が null） */
 export interface LoadedEditorKeys {
@@ -16,7 +16,8 @@ export interface EditorKeyShownRow {
   row: EditorKeyRow;
   chips: KeyChip[];
   note: string | null;
-  found: ShortcutRowHit | null;
+  /** 絞り込みで合った所（名前と、キーのチップの番号 → 合った部分。探していなければ null） */
+  found: { title: TextMarks; chips: ReadonlyMap<number, TextMarks> } | null;
 }
 
 /** 同じキーか（2 つ続けるキーも。書き方の違いは同じキーとして見る） */
@@ -76,8 +77,9 @@ export function editorKeyRowsOf(
   const hits = shortcutRowHits(query, target);
   return (loaded.rows ?? []).flatMap((row) => {
     const labels = row.keys.map((combo) => keyLabel(combo, mac));
-    const found = hits({ title: row.title, where: loaded.list.label, group: loaded.list.label, each_keys: labels });
-    if (found === null) return [];
+    const hit = hits({ title: row.title, where: loaded.list.label, group: loaded.list.label, each_keys: labels });
+    if (hit === null) return [];
+    const found = { title: hit.title, chips: new Map(hit.keys.flatMap((marks, i) => (marks.length > 0 ? [[i, marks] as const] : []))) };
     const chips = row.keys.map((combo, i) => ({ label: labels.at(i) ?? "", keys: [combo] }));
     return [{ row, chips, note: noteOf(row, loaded.list, entries, overrides, runsInEditor), found: query.trim() ? found : null }];
   });

@@ -5,8 +5,8 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Command, KeyEntry, KeyOverrides } from "@/foundation/ui/commands";
 import { Highlight } from "@/foundation/ui/kit/Highlight";
-import type { ShortcutSearchTarget, TextMarks } from "@shared/settings/shortcutQuery";
-import { editorKeyLists } from "../points";
+import type { ShortcutSearchTarget } from "@shared/settings/shortcutQuery";
+import { editorKeyLists } from "@/features/settings/ui/points";
 import { editorKeyRowsOf, type LoadedEditorKeys } from "./editorKeysModel";
 import { KeyTags } from "./ShortcutTags";
 
@@ -42,9 +42,6 @@ export function runsInEditor(command: Command): boolean {
   Object.defineProperty(event, "target", { value: document.createElement("textarea") });
   return command.when({ window: "main", route: null, projectId: null, event });
 }
-
-/** 絞り込みで合ったキーのチップの番号 → 合った部分 */
-const foundChipsOf = (keys: readonly TextMarks[]): ReadonlyMap<number, TextMarks> => new Map(keys.flatMap((marks, i) => (marks.length > 0 ? [[i, marks] as const] : [])));
 
 export function EditorKeyGroups({
   loaded,
@@ -91,7 +88,7 @@ export function EditorKeyGroups({
                       </span>
                     </span>
                     <span className="shortcut-row-keys">
-                      <KeyTags chips={chips} found={found ? foundChipsOf(found.keys) : undefined} />
+                      <KeyTags chips={chips} found={found?.chips} />
                     </span>
                     {note && <span className="shortcut-row-note">{note}</span>}
                   </li>
