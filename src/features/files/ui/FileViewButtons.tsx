@@ -1,4 +1,4 @@
-import { CodeXml, Eye, Image, Workflow, WrapText } from "lucide-react";
+import { CodeXml, Eye, Image, Workflow, WrapText, type LucideIcon } from "lucide-react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import type { PagePreviewKind } from "./filePreview";
 import { filesKeys } from "./keys";
@@ -29,12 +29,18 @@ const PREVIEW_TITLES = {
 /** コードの呼び名（「〜のコードを表示・編集します」） */
 const CODE_NAMES = { svg: "SVG", drawio: "draw.io の図の XML", markdown: "Markdown", html: "HTML" } as const;
 
-/** ファイルの見出しの「プレビュー / コードを表示」（SVG は画像、draw.io は図、Markdown・HTML は書式を付けた表示） */
+/** 「プレビュー / コードを表示」の名前・アイコン・説明（見出しのボタンと、狭いときの「…」のメニューで同じ。showCode = いまコードを出している） */
+export function previewToggleParts(kind: PagePreviewKind | "svg" | "drawio", showCode: boolean): { label: string; icon: LucideIcon; title: string } {
+  if (!showCode) return { label: "コードを表示", icon: CodeXml, title: `${CODE_NAMES[kind]} のコードを表示・編集します` };
+  return { label: "プレビュー", icon: kind === "svg" ? Image : kind === "drawio" ? Workflow : Eye, title: PREVIEW_TITLES[kind] };
+}
+
+/** ファイルの見出しの「プレビュー / コードを表示」（SVG は画像、draw.io は図、Markdown・HTML は書式を付けた表示。狭いときは見出しがアイコンだけにする） */
 export function PreviewToggle({ kind, showCode, onClick }: { kind: PagePreviewKind | "svg" | "drawio"; showCode: boolean; onClick: () => void }) {
-  const icon = !showCode ? <CodeXml size={13} aria-hidden /> : kind === "svg" ? <Image size={13} aria-hidden /> : kind === "drawio" ? <Workflow size={13} aria-hidden /> : <Eye size={13} aria-hidden />;
+  const { label, icon: Icon, title } = previewToggleParts(kind, showCode);
   return (
-    <button className="btn" data-size="sm" aria-pressed={showCode} title={showCode ? PREVIEW_TITLES[kind] : `${CODE_NAMES[kind]} のコードを表示・編集します`} onClick={onClick}>
-      {icon} {showCode ? "プレビュー" : "コードを表示"}
+    <button className="btn" data-size="sm" aria-pressed={showCode} aria-label={label} title={title} onClick={onClick}>
+      <Icon size={13} aria-hidden /> <span className="btn-label">{label}</span>
     </button>
   );
 }

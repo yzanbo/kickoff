@@ -32,6 +32,11 @@ import { useNoteTitle } from "./useNoteTitle";
 import { isTextViewer, noteSharesWithAi, noteViewerOf, type NoteTextViewer } from "./viewers/noteViewerModel";
 import { NoteFileView } from "./viewers/NoteFileView";
 import { NoteOutsideButtons } from "./viewers/NoteOutsideButtons";
+import { NoteHeadMore, useNoteHeadFit } from "./NoteHeadMore";
+import { cx } from "@/foundation/ui/lib/cx";
+
+/** 見出しの「〜に追加」の説明（見出しのボタンと「…」のメニューで同じ） */
+const ADD_TO_CHAT_TITLE = "このノートの押した時点の中身を、開いたチャットの入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）";
 
 // 編集の部品（CodeMirror）は大きいので、ノートを開いたときに初めて読み込む。CSV の表も表で見るときだけ、Excel の表も Excel を開いたときだけ、
 // draw.io の編集画面も図で見るときだけ
@@ -144,6 +149,12 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   useEffect(() => (aiHidden ? undefined : registerNoteSelection(projectId, path, () => editor.current?.selectedText() ?? "")), [projectId, path, aiHidden]);
   // 見るだけのファイルは何も保存しない（⌘S も効かせない）
   const save = readOnly ? () => {} : saveNow;
+  // 見出しが狭くて入らないときは、操作を段ごとに「…」へ移す（出すボタン・保存の様子が変わったら測り直す）
+  const viewKind = viewer === "text" ? null : viewer === "document" ? noteKind : viewer;
+  const drawioEdit = diagram && !readOnly && doc.initial !== null ? { editing, set: (on: boolean) => setEditingPath(on ? path : null) } : null;
+  const mainTarget = doc.initial !== null ? targets.main : null;
+  const addToChat = mainTarget && { label: `${mainTarget.name}に追加`, title: ADD_TO_CHAT_TITLE, run: () => mainTarget.add("", null) };
+  const { ref: headRef, ...headFit } = useNoteHeadFit([doc.status, titleChanged, viewKind, drawioEdit !== null, editing, addToChat !== null, chat.shown, readOnly].join("|"));
   // 文字として読めない種類（zip など）・大きすぎる文字のファイルは、画像などと同じ枠の中の案内にする（編集の見出しを出さない）
   if (doc.file && unreadable) {
     return <NoteFileView viewer={doc.file.binary ? "binary" : "tooLarge"} projectId={projectId} area={area} path={path} dir={dir} onRenamed={onRenamed} onOpenInToolPanel={onOpenInToolPanel} />;
@@ -156,17 +167,25 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
       style={chat.shown ? chat.layout.findStyle : undefined}
     >
       {find}
-      <header className="note-head bar">
+      <header ref={headRef} className={cx("note-head bar", headFit.className)}>
         <NoteTitleField path={path} title={title} savedTitle={savedTitle} onTitle={setTitle} onSave={save} editMenu={editMenu} readOnly={readOnly} />
         {readOnly ? <NoteReadOnlyTag /> : <NoteSaveState status={doc.status} titleChanged={titleChanged} shown={doc.initial !== null} savable={doc.initial !== null} onSave={saveNow} />}
-        {viewer !== "text" && <NoteViewToggle kind={viewer === "document" ? noteKind : viewer} value={view} onChange={setView} />}
-        {diagram && !readOnly && doc.initial !== null && <DrawioEditToggle editing={editing} onChange={(on) => setEditingPath(on ? path : null)} />}
-        {targets.main && doc.initial !== null && (
-          <IconButton icon={AddToChat} label={`${targets.main.name}に追加`} title="このノートの押した時点の中身を、開いたチャットの入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）" onClick={() => targets.main?.add("", null)} />
-        )}
+        {!headFit.moveAll && viewKind && <NoteViewToggle kind={viewKind} value={view} onChange={setView} />}
+        {!headFit.moveAll && drawioEdit && <DrawioEditToggle editing={drawioEdit.editing} onChange={drawioEdit.set} />}
+        {!headFit.moveAll && addToChat && <IconButton icon={AddToChat} label={addToChat.label} title={addToChat.title} onClick={addToChat.run} />}
         <NoteChatHeadToggle chat={chat} />
-        {viewer !== "document" && <NoteOutsideButtons file={file} />}
-        {onOpenInToolPanel && <IconButton icon={StickyNote} label="ツールパネルのノートで開く" title="このノートをツールパネルのノートで開きます" onClick={onOpenInToolPanel} />}
+        {!headFit.moveOutside && viewer !== "document" && <NoteOutsideButtons file={file} />}
+        {!headFit.moveOutside && onOpenInToolPanel && <IconButton icon={StickyNote} label="ツールパネルのノートで開く" title="このノートをツールパネルのノートで開きます" onClick={onOpenInToolPanel} />}
+        {headFit.moveOutside && (
+          <NoteHeadMore
+            outside={viewer !== "document" ? { file, quickLook: false } : null}
+            onOpenInToolPanel={onOpenInToolPanel}
+            view={viewKind && { kind: viewKind, value: view, onChange: setView }}
+            drawioEdit={drawioEdit}
+            addToChat={addToChat}
+            moveAll={headFit.moveAll}
+          />
+        )}
         {/* 右の欄のタブのときだけ、右端に「別ウィンドウで開く」 */}
         <PopOutTabButton />
       </header>

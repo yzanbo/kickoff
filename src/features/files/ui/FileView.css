@@ -55,6 +55,40 @@
     white-space: nowrap;
   }
 
+  /* 入らないときに縮むのはパスだけにする（ボタンまで縮むと、アイコンが潰れて押しにくい） */
+
+  .diff-head > button {
+    flex-shrink: 0;
+  }
+
+  /*
+   * ファイルの見出しが 1 行に入らないとき（FileHeader が実際の幅を測って段ごとに付ける。決め打ちの幅では切り替えない）。
+   * fit-icons: ボタンの文字を隠してアイコンだけにする（名前は aria-label と説明に残る）。
+   * fit-more: 一部の操作を「…」へ移し（中身の出し分けは FileHeader）、アイコンの間も詰めて、残した操作をなるべく見出しに置く
+   */
+
+  .diff-head.fit-icons .btn-label {
+    display: none;
+  }
+
+  .diff-head.fit-icons .btn[data-size="sm"] {
+    padding: 3px 7px;
+  }
+
+  .diff-head.fit-more {
+    gap: 4px;
+  }
+
+  /* fit-all: 操作をすべて「…」にまとめても入らなければ、様子の文も省略して縮める */
+
+  .diff-head.fit-all > .diff-state {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .diff-body {
     flex: 1;
     min-height: 0;

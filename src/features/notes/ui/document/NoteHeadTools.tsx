@@ -9,7 +9,7 @@ import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { cx } from "@/foundation/ui/lib/cx";
 
 /** 表示を切り替えられる種類（ノートの Markdown・HTML と CSV・TSV・draw.io の図） */
-type NoteViewKind = NoteKind | "csv" | "drawio";
+export type NoteViewKind = NoteKind | "csv" | "drawio";
 
 /** 整えて見せる側のアイコン（ふつうは目。CSV の表は表の印、draw.io の図は図の印） */
 const PREVIEW_ICONS: Partial<Record<NoteViewKind, LucideIcon>> = { csv: Table, drawio: Workflow };
@@ -60,7 +60,16 @@ export function NoteSaveState({ status, titleChanged, shown, savable, onSave }: 
   );
 }
 
-/** 見出しの表示の切り替え（アイコンだけ。名前と説明は乗せたときに出す。整えて見せる = PREVIEW_ICONS、記号のまま = ソースの </>） */
+/**
+ * 表示の切り替えの 2 つの選択肢（見出しの切り替えと、狭いときの「…」のメニューで同じ）。label は説明まで含めた名前、
+ * name は「（」の前の短い名前（メニューの項目の文）、整えて見せる側のアイコンは PREVIEW_ICONS、記号のままはソースの </>
+ */
+export function noteViewOptions(kind: NoteViewKind): { value: "preview" | "edit"; label: string; name: string; icon: LucideIcon }[] {
+  const option = (value: "preview" | "edit", icon: LucideIcon) => ({ value, label: VIEW_LABELS[kind][value], name: VIEW_LABELS[kind][value].split("（")[0], icon });
+  return [option("preview", PREVIEW_ICONS[kind] ?? Eye), option("edit", CodeXml)];
+}
+
+/** 見出しの表示の切り替え（アイコンだけ。名前と説明は乗せたときに出す） */
 export function NoteViewToggle({ kind, value, onChange }: { kind: NoteViewKind; value: "preview" | "edit"; onChange: (next: "preview" | "edit") => void }) {
   return (
     <Segmented
@@ -68,10 +77,7 @@ export function NoteViewToggle({ kind, value, onChange }: { kind: NoteViewKind; 
       label="ノートの表示"
       value={value}
       onChange={onChange}
-      options={[
-        { value: "preview", label: VIEW_LABELS[kind].preview, icon: PREVIEW_ICONS[kind] ?? Eye, iconOnly: true },
-        { value: "edit", label: VIEW_LABELS[kind].edit, icon: CodeXml, iconOnly: true },
-      ]}
+      options={noteViewOptions(kind).map(({ value, label, icon }) => ({ value, label, icon, iconOnly: true }))}
     />
   );
 }

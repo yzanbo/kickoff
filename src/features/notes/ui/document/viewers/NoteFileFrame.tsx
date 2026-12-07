@@ -12,6 +12,8 @@ import { NO_TARGETS } from "@/features/notes/ui/document/noteChatTargets";
 import { NoteChatBody, NoteChatHeadToggle, useNoteChat } from "@/features/notes/ui/chat/NoteChatBody";
 import { noteSharesWithAi } from "./noteViewerModel";
 import { NoteOutsideButtons } from "./NoteOutsideButtons";
+import { NoteHeadMore, useNoteHeadFit } from "@/features/notes/ui/document/NoteHeadMore";
+import { cx } from "@/foundation/ui/lib/cx";
 import type { useNoteFile } from "./useNoteFile";
 
 type NoteFileState = ReturnType<typeof useNoteFile>;
@@ -57,14 +59,17 @@ export function NoteFileFrame({
   children: ReactNode;
 }) {
   const { absolute, editMenu, chat } = frame;
+  // 狭くて見出しに入らないときは、外へ開く操作を「…」へ移す（ノートの見出しと同じ。保存の様子・チャットの有無が変わったら測り直す）
+  const { ref: headRef, ...headFit } = useNoteHeadFit([file.titleChanged, file.readOnly, chat.shown, Boolean(onOpenInToolPanel)].join("|"));
   return (
     <div className="note-view">
-      <header className="note-head bar">
+      <header ref={headRef} className={cx("note-head bar", headFit.className)}>
         <NoteTitleField path={path} title={file.title} savedTitle={file.savedTitle} onTitle={file.setTitle} onSave={file.saveNow} editMenu={editMenu} readOnly={file.readOnly} />
         {saveState}
         <NoteChatHeadToggle chat={chat} />
-        <NoteOutsideButtons file={absolute} quickLook={quickLook} />
-        {onOpenInToolPanel && <IconButton icon={StickyNote} label="ツールパネルのノートで開く" title="このファイルをツールパネルのノートで開きます" onClick={onOpenInToolPanel} />}
+        {!headFit.moveOutside && <NoteOutsideButtons file={absolute} quickLook={quickLook} />}
+        {!headFit.moveOutside && onOpenInToolPanel && <IconButton icon={StickyNote} label="ツールパネルのノートで開く" title="このファイルをツールパネルのノートで開きます" onClick={onOpenInToolPanel} />}
+        {headFit.moveOutside && <NoteHeadMore outside={{ file: absolute, quickLook }} onOpenInToolPanel={onOpenInToolPanel} moveAll={headFit.moveAll} />}
         <PopOutTabButton />
       </header>
       {bands}

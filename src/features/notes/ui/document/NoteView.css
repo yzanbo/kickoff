@@ -81,6 +81,30 @@
     color: var(--warn);
   }
 
+  /* 入らないときに縮むのは題名だけにする（ボタン・切り替えまで縮むと、アイコンが潰れて押しにくい） */
+
+  .note-head > button,
+  .note-head > .view-toggle,
+  .note-head > .note-chat-split {
+    flex-shrink: 0;
+  }
+
+  /*
+   * 見出しが 1 行に入らないとき（useNoteHeadFit が実際の幅を測って段ごとに付ける。決め打ちの幅では切り替えない）。
+   * 操作を「…」へ移すのは NoteHeadMore。fit-more は間を詰め、fit-all は保存の様子の文も省略して縮める
+   */
+
+  .note-head.fit-more {
+    gap: 6px;
+  }
+
+  .note-head.fit-all > .note-save-state {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .note-read-only {
     flex: none;
     white-space: nowrap;
