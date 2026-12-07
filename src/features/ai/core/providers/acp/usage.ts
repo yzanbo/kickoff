@@ -73,5 +73,7 @@ export async function readAcpUsage(d: AcpUsageDeps): Promise<ProviderUsage> {
   }
   const usage = d.spec.read(stdout);
   d.noteLogin(usage !== null);
-  return usage ?? result.unavailable(d.notLoggedIn);
+  if (!usage) return result.unavailable(d.notLoggedIn);
+  const plan = usage.status === "ok" ? (usage.plan ?? known?.plan ?? null) : usage.plan;
+  return plan === usage.plan ? usage : { ...usage, plan };
 }

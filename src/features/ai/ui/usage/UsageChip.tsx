@@ -1,25 +1,18 @@
 import "./UsageChip.css";
-import type { ProviderStatus } from "@shared/ai/types";
+import { providerShortName } from "@shared/ai/providers";
 import type { ProviderUsage } from "@shared/ai/usage";
 import type { ProviderId } from "@shared/settings/types";
 import { ProviderIcon } from "@/features/ai/ui/provider/ProviderIcon";
-import { PAY_PER_USE_LABEL, providerChipName, providerLabel } from "@/features/ai/ui/provider/providerChoice";
+import { PAY_PER_USE_LABEL } from "@/features/ai/ui/provider/providerChoice";
 import { planLabel } from "./usage";
-import type { UsageGroup } from "./usageGroups";
+import { groupPlanOf, type UsageGroup } from "./usageGroups";
 
-/** AI のチップに出す文（契約プランが分かればプラン名、分からなければ AI の短い名前。AI はアイコンと色でも分かる） */
-export function groupChipText(group: UsageGroup, usage: ProviderUsage | undefined, status: ProviderStatus | undefined): string {
-  const name = providerChipName(group.provider, undefined);
-  switch (group.kind) {
-    case "plan":
-      return usage?.plan ? planLabel(usage.plan) : name;
-    case "service":
-      return group.service.plan ? planLabel(group.service.plan) : name;
-    case "pay":
-      return `${providerLabel(group.provider, status)} · ${PAY_PER_USE_LABEL}`;
-    case "missing":
-      return name;
-  }
+/** AI のチップに出す文（短い AI 名を基準にし、契約プランが分かれば半角スペースで添える。API キーは短い AI 名に支払いの印を添える） */
+export function groupChipText(group: UsageGroup, usage: ProviderUsage | undefined): string {
+  const name = providerShortName(group.provider);
+  if (group.kind === "pay") return `${name} · ${PAY_PER_USE_LABEL}`;
+  const plan = groupPlanOf(group, usage);
+  return plan ? `${name} ${planLabel(plan)}` : name;
 }
 
 /** AI のチップ（アイコン ＋ 文。Claude と Codex は色でも分ける） */

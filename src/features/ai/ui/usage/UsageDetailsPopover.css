@@ -14,12 +14,38 @@
     gap: 14px;
   }
 
-  /* 詳細の見出し（AI のチップ ＋ 名前） */
+  /* 詳細の見出し（アイコン ＋ 正式名 ＋ プランまたは支払いのバッジ） */
 
   .usage-popover-title {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px 6px;
+    min-width: 0;
+  }
+
+  .usage-popover-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    color: var(--accent-bright);
+  }
+
+  :root[data-theme="light"] .usage-popover-icon {
+    color: var(--accent);
+  }
+
+  .usage-popover-icon[data-provider="claude"] {
+    color: var(--warn);
+  }
+
+  .usage-popover-icon[data-provider="codex"] {
+    color: var(--info);
+  }
+
+  .usage-popover-pay {
+    color: var(--warn);
+    white-space: nowrap;
   }
 
   .usage-popover-foot {

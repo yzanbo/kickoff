@@ -122,7 +122,7 @@ export const PROVIDERS = {
     // agy は MCP のツールを 3 分で切る（"timed out after 3m0s"。agy 1.5.24 で確かめた）
     mcpToolTimeoutMs: 180_000,
   },
-  copilot: { label: PROVIDER_LABELS.copilot, short: null, cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null },
+  copilot: { label: PROVIDER_LABELS.copilot, short: "Copilot", cli: "copilot", hue: 280, mark: "letter", installHint: null, capabilities: ["fork", "models", "ask"], reachability: ANTHROPIC_API, loginNotice: null, mcpToolTimeoutMs: null },
   cursor: {
     label: PROVIDER_LABELS.cursor,
     short: null,

@@ -83,7 +83,7 @@ function UsageGroupButton({ group, status, loading, loadError }: {
         aria-expanded={detail.open}
         onClick={detail.toggle}
       >
-        <UsageGroupInline group={group} usage={planUsage.usage} status={status} loading={loading} />
+        <UsageGroupInline group={group} usage={planUsage.usage} loading={loading} />
       </button>
       {detail.open && (
         <UsageDetailsPopover
@@ -102,13 +102,12 @@ function UsageGroupButton({ group, status, loading, loadError }: {
 }
 
 /** ボタンの中身（チップと、枠ごとの短いメーター。リセットまでの時間は乗せたときの説明に） */
-function UsageGroupInline({ group, usage, status, loading }: {
+function UsageGroupInline({ group, usage, loading }: {
   group: UsageGroup;
   usage: ProviderUsage | undefined;
-  status: ProviderStatus | undefined;
   loading: boolean;
 }) {
-  const chip = <UsageChip provider={group.provider} text={groupChipText(group, usage, status)} />;
+  const chip = <UsageChip provider={group.provider} text={groupChipText(group, usage)} />;
   const meters = (() => {
     switch (group.kind) {
       case "plan":

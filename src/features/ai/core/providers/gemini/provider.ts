@@ -42,10 +42,17 @@ export function agySessionMissing(error: unknown): boolean {
   return false;
 }
 
-/** session/new の答えのプランの名前（agy 1.5.24 で確かめた形: _meta.antigravity.tier.name。"Antigravity Starter Quota" など。なければ null） */
+/** agy のプラン表示名（"Google AI Pro"・"Antigravity Starter Quota" など）を小文字のプラン段（"pro"・"starter"）に整える。未知の表記はそのまま */
+function normalizeAgyPlan(raw: string): string {
+  const match = /^(?:Google\s+AI|Antigravity)\s+([A-Za-z]+)(?:\s+(?:Quota|Plan|Tier))?$/i.exec(raw);
+  return match ? match[1].toLowerCase() : raw;
+}
+
+/** session/new の答えのプランの名前（agy 1.5.24 で確かめた形: _meta.antigravity.tier.name。なければ null） */
 export function agyPlanOf(session: SessionResponse): string | null {
   const name = asRecord(asRecord(session._meta?.antigravity).tier).name;
-  return typeof name === "string" && name.trim() ? name.trim() : null;
+  const trimmed = typeof name === "string" ? name.trim() : "";
+  return trimmed ? normalizeAgyPlan(trimmed) : null;
 }
 
 /** システムプロンプトに足す文の agy 独自の渡し方（_meta.antigravity.systemPrompt.append。append の欄がないと agy は黙って捨てる） */
