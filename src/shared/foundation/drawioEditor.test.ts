@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, DRAWIO_SAVED_MESSAGE, drawioEditorCsp, drawioEditorEvent, drawioEditorUrl, drawioLoadMessage } from "./drawioEditor";
+
+test("drawioEditorEvent: 編集画面の JSON の知らせを決まった形のときだけ読み、autosave は change にする（xml が文字でない・知らない知らせ・壊れた JSON は null）", () => {
+  assert.deepEqual(drawioEditorEvent('{"event":"init"}'), { type: "init" });
+  assert.deepEqual(drawioEditorEvent('{"event":"load","xml":"<mxfile/>"}'), { type: "load" });
+  assert.deepEqual(drawioEditorEvent('{"event":"autosave","xml":"<mxfile/>"}'), { type: "change", xml: "<mxfile/>" });
+  assert.deepEqual(drawioEditorEvent('{"event":"save","xml":"<mxfile/>","exit":false}'), { type: "save", xml: "<mxfile/>" });
+  for (const bad of ['{"event":"save"}', '{"event":"autosave","xml":1}', '{"event":"exit"}', "null", "{", "", '"init"']) assert.equal(drawioEditorEvent(bad), null, bad);
+  // proto=json の知らせは文字だけ（オブジェクトのまま届いたものは別の送り主）
+  assert.equal(drawioEditorEvent({ event: "init" }), null);
+});
+
+test("drawioLoadMessage: 図を読み込ませる頼みは、直すときだけ autosave を受け、保存・終わるのボタンを出さない", () => {
+  assert.deepEqual(JSON.parse(drawioLoadMessage({ xml: "<mxfile/>", dark: true, readOnly: false, title: "a.drawio" })), {
+    action: "load",
+    xml: "<mxfile/>",
+    title: "a.drawio",
+    dark: true,
+    readOnly: false,
+    autosave: 1,
+    saveAndExit: "0",
+    noSaveBtn: "1",
+    noExitBtn: "1",
+  });
+  const readOnly = JSON.parse(drawioLoadMessage({ xml: "", dark: false, readOnly: true, title: "b.drawio" }));
+  assert.equal(readOnly.readOnly, true);
+  assert.equal(readOnly.autosave, 0);
+  assert.deepEqual(JSON.parse(DRAWIO_SAVED_MESSAGE), { action: "status", modified: false });
+});
+
+test("drawioEditorCsp: 読み込みと通信は本体の出どころの編集画面の部品の下と data:・blob: だけで、'self' も外も許さない", () => {
+  const csp = drawioEditorCsp("abc", "http://127.0.0.1:4318");
+  const base = `http://127.0.0.1:4318${DRAWIO_EDITOR_BASE}`;
+  assert.match(csp, /^default-src 'none'; /);
+  assert.ok(csp.includes(`script-src 'sha256-abc' ${base};`));
+  assert.ok(csp.includes(`connect-src ${base} data: blob:;`));
+  assert.ok(csp.includes("frame-src 'none'") && csp.includes("form-action 'none'") && csp.includes("base-uri 'none'"));
+  assert.ok(!csp.includes("'self'") && !csp.includes("https:") && !csp.includes("*"));
+});
+
+test("編集画面のページ: 起動のスクリプトをページに埋め、通信なし・日本語・プラグインなしの起動の値と、暗い見た目を URL で選べる", () => {
+  assert.ok(DRAWIO_EDITOR_HTML.includes(`<script>${DRAWIO_EDITOR_SCRIPT}</script>`));
+  for (const p of ['"embed":"1"', '"proto":"json"', '"lang":"ja"', '"offline":"1"', '"stealth":"1"', '"plugins":"0"', '"math":"0"']) assert.ok(DRAWIO_EDITOR_SCRIPT.includes(p), p);
+  assert.ok(DRAWIO_EDITOR_SCRIPT.includes('"compressXml":false'));
+  assert.equal(drawioEditorUrl(true), `${DRAWIO_EDITOR_BASE}?dark=1`);
+  assert.equal(drawioEditorUrl(false), `${DRAWIO_EDITOR_BASE}?dark=0`);
+});

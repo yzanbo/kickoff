@@ -110,6 +110,8 @@ export default defineConfig({
         "/office-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
         // ノートとファイルのタブの draw.io の図を描く閉じた枠のページ（同じ CSP）
         "/drawio-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
+        // draw.io の編集画面の閉じた枠のページと同梱した部品（コアが、部品の場所だけを読める CSP で返す）
+        "/drawio-editor": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
       },
     },
   },

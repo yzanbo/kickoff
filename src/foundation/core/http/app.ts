@@ -14,6 +14,7 @@ import { noteSyncSince, syncStart } from "@/foundation/core/system/stallWatch";
 import { authMiddleware, loginRoute, type BrowserLogin } from "./auth";
 import { errorResponse } from "./errorResponse";
 import { drawioFramePage, mermaidFramePage } from "./framePage";
+import { mountDrawioEditor } from "./drawioEditorPage";
 import { deviceAccess } from "./deviceAccess";
 import { provideProjectScopes } from "./lookups";
 import { mount, type Mountable } from "./mount";
@@ -101,6 +102,8 @@ export function createHttpApp(k: Pick<Kernel, "bus" | "clock" | "paths" | "workp
   app.get(MERMAID_FRAME_PATH, mermaidFramePage);
   // 土台のページ: draw.io の図を描く閉じた枠（ノートとファイルのタブ。@shared/foundation/drawioFrame.ts）
   app.get(DRAWIO_FRAME_PATH, drawioFramePage);
+  // 土台のページ: draw.io の編集画面の閉じた枠と、同梱したその部品（ノートとファイルのタブ。@shared/foundation/drawioEditor.ts）
+  mountDrawioEditor(app, k.paths.drawioEditorDir);
 
   // ブラウザからこの Mac の画面として入る（npm run daemon が出す一度だけの番号。本体のトークンの Cookie を置いて画面へ）
   loginRoute(app, opts.token, opts.browserLogin);

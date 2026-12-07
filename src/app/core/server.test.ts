@@ -13,6 +13,7 @@ import { openSse, sseType } from "@/foundation/core/testing/sse";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import type { ServerHello } from "@shared/foundation/server";
 import { DRAWIO_FRAME_HTML, DRAWIO_FRAME_PATH, DRAWIO_FRAME_SCRIPT } from "@shared/foundation/drawioFrame";
+import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, drawioEditorCsp, drawioEditorUrl } from "@shared/foundation/drawioEditor";
 import { MERMAID_FRAME_HTML, MERMAID_FRAME_PATH, MERMAID_FRAME_SCRIPT, mermaidFrameCsp } from "@shared/foundation/mermaidFrame";
 import { renderFrameCsp } from "@shared/foundation/renderFrame";
 import { makeEvent } from "@shared/chat/testing";
@@ -55,6 +56,29 @@ test("draw.io の図を描く枠のページ（/drawio-frame）は認証の外�
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal(await res.text(), DRAWIO_FRAME_HTML);
+});
+
+test("draw.io の編集画面のページは認証の外で、頼みの出どころの部品の下だけを読める CSP と no-store で返し、部品は置き場の中の決まった種類だけを返す", async () => {
+  const dir = tempDir();
+  fs.mkdirSync(path.join(dir, "js"));
+  fs.writeFileSync(path.join(dir, "js", "app.min.js"), "/* app */");
+  fs.writeFileSync(path.join(dir, "index.html"), "<p>");
+  const { app } = setup({ drawioEditorDir: dir });
+  const page = await app.request(`http://127.0.0.1:4318${drawioEditorUrl(true)}`);
+  assert.equal(page.status, 200);
+  const hash = createHash("sha256").update(DRAWIO_EDITOR_SCRIPT, "utf8").digest("base64");
+  assert.equal(page.headers.get("content-security-policy"), drawioEditorCsp(hash, "http://127.0.0.1:4318"));
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.equal(await page.text(), DRAWIO_EDITOR_HTML);
+  const asset = await app.request(`${DRAWIO_EDITOR_BASE}js/app.min.js`);
+  assert.equal(asset.status, 200);
+  assert.equal(asset.headers.get("content-type"), "text/javascript; charset=utf-8");
+  assert.equal(asset.headers.get("access-control-allow-origin"), "*");
+  assert.equal(asset.headers.get("content-security-policy"), "sandbox");
+  assert.equal(await asset.text(), "/* app */");
+  for (const missing of ["js/none.js", "index.html", "..%2Fserver.test.ts"]) assert.equal((await app.request(`${DRAWIO_EDITOR_BASE}${missing}`)).status, 404, missing);
+  // 置き場を渡さなければ、部品はどれも 404
+  assert.equal((await setup().app.request(`${DRAWIO_EDITOR_BASE}js/app.min.js`)).status, 404);
 });
 
 test("本文が JSON として読めない・必須の本文が空なら 400（読み取りの失敗を 500 にしない）。省ける項目だけなら本文なしで呼べる", async () => {

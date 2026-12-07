@@ -19,6 +19,7 @@ const init: CoreInit = {
   dataDir: "/tmp/kickoff-core-test",
   port: 4999,
   staticDir: null,
+  drawioEditorDir: "/x/drawio",
   terminalEnv: { KICKOFF_TERMINAL_OF: "development" },
   speechHelper: "/x/kickoff-speech",
   hostPid: 4100,
@@ -104,6 +105,7 @@ test("runCoreHost: init を受けて startCore に渡し、ready で token・URL
   assert.equal(opts.hostPid, 4100);
   assert.equal(opts.recoveredReason, "crash");
   assert.equal(opts.staticDir, undefined);
+  assert.equal(opts.drawioEditorDir, "/x/drawio");
   assert.equal(run.platformInit()?.speechHelper, "/x/kickoff-speech");
   // メインにしかない API は RPC を通る（キーチェーンの鍵）
   assert.equal(await opts.secretCipher!.decrypt("abc"), "plain:abc");

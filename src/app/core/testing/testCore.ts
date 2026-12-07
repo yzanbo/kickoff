@@ -51,8 +51,8 @@ export const AUTH = { authorization: `Bearer ${TOKEN}` };
 export type BeforeStart = (store: TestStores, project: Project) => unknown;
 
 /** メモリの DB（dbFile を渡せばそのファイル）の土台と、一時フォルダの中のプロジェクト（隣に作るワークツリーの <repo>-worktrees/ も、テストのあとに一緒に消える） */
-function testKernel(dataDir: string, platform: HostPlatform, staticDir?: string, dbFile = MEMORY_DB, clock?: Clock): { k: Kernel; store: TestStores; project: Project } {
-  const k = createKernel({ dataDir, port: 0, platform, staticDir, dbFile, migrations: MIGRATIONS, settings: ALL_SETTINGS, clock });
+function testKernel(dataDir: string, platform: HostPlatform, dirs: { staticDir?: string; drawioEditorDir?: string }, dbFile = MEMORY_DB, clock?: Clock): { k: Kernel; store: TestStores; project: Project } {
+  const k = createKernel({ dataDir, port: 0, platform, ...dirs, dbFile, migrations: MIGRATIONS, settings: ALL_SETTINGS, clock });
   // 組み立てる前（前回のデータを入れる・実行だけのテスト）の店。土台の設定・秘密の値は Kernel のもの
   const store = openTestStores(k.db, (e) => k.bus.publish(e), { databaseId: k.paths.databaseId, settings: k.settings, secrets: k.secrets });
   const repo = path.join(tempDir(), "repo");
@@ -82,10 +82,10 @@ function featureParts<T extends Record<string, unknown>>(built: (name: FeatureNa
  * features を渡すと、その機能と作るのに要る下の機能だけを組み立てる（省けば全部。機能をまたぐ筋書きと網だけ）。
  * 起動し直しを試すときは、同じ dbFile と fakes を渡してもう一度組み立てる（プロジェクトは組み立てるたびに 1 つ足す）
  */
-export function createTestCore(opts: { features?: readonly FeatureName[]; staticDir?: string; beforeStart?: BeforeStart; dbFile?: string; fakes?: TestFakes; clock?: Clock } & Omit<TestEnvOptions, "secretCipher"> & { secretCipher?: SecretCipher } = {}) {
+export function createTestCore(opts: { features?: readonly FeatureName[]; staticDir?: string; drawioEditorDir?: string; beforeStart?: BeforeStart; dbFile?: string; fakes?: TestFakes; clock?: Clock } & Omit<TestEnvOptions, "secretCipher"> & { secretCipher?: SecretCipher } = {}) {
   const dataDir = tempDir();
   const fakes = opts.fakes ?? testFakes(dataDir);
-  const { k, store, project } = testKernel(dataDir, testPlatform(fakes), opts.staticDir, opts.dbFile, opts.clock);
+  const { k, store, project } = testKernel(dataDir, testPlatform(fakes), { staticDir: opts.staticDir, drawioEditorDir: opts.drawioEditorDir }, opts.dbFile, opts.clock);
   opts.beforeStart?.(store, project);
   const assembled = assembleCore(k, testEnv(fakes, { secretCipher: opts.secretCipher, claudeSdk: opts.claudeSdk, provider: opts.provider, chat: opts.chat }), undefined, opts.features);
   const browserLogin = new BrowserLogin();
@@ -150,7 +150,7 @@ export const testUploads = (dir = tempDir()) => new UploadStore(dir);
 
 /** 偽のプロバイダー（どのプロバイダーとして呼ばれても同じもの）で、実行の受付だけを組み立てる */
 export function setupCore<P extends AgentProvider>(provider: P, runnerOptions: RunnerOptions = {}, beforeStart?: (store: TestStores, project: Project) => number[]) {
-  const { k, store, project } = testKernel(tempDir(), { appDataRoot: tempDir() } as HostPlatform);
+  const { k, store, project } = testKernel(tempDir(), { appDataRoot: tempDir() } as HostPlatform, {});
   const { bus } = k;
   const deltas = chatDeltaStage(systemClock);
   bus.use(deltas);

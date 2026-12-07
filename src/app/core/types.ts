@@ -33,6 +33,8 @@ export interface CoreOptions {
   /** 127.0.0.1 なら Mac 内からのみ、0.0.0.0 なら LAN にも公開 */
   host?: string;
   staticDir?: string;
+  /** 同梱した draw.io の編集画面のファイルの置き場（メインプロセス・daemon が渡す。省けば編集画面を出さない） */
+  drawioEditorDir?: string;
   /** 埋め込みブラウザの操作（デスクトップアプリのメインプロセスが渡す。AI がブラウザのタブを見る・操作するツールに使う） */
   browser?: BrowserControl;
   /** 内蔵ターミナルのシェルに足す環境変数（どちらの Kickoff のターミナルか = KICKOFF_TERMINAL_OF。メインプロセス・daemon が渡す） */

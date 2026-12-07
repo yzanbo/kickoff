@@ -1,5 +1,6 @@
 // Electron なしでコアだけを起動する（開発・動作確認用。保存先とポートは開発用: appEnv.ts）
 import path from "node:path";
+import { DRAWIO_EDITOR_FILES } from "@shared/foundation/drawioEditor";
 import { macosPlatform } from "@/foundation/core/platform/macos/index";
 import { APP_ENVS, appDataDir } from "@/foundation/core/system/appEnv";
 import { seedDevData } from "@/foundation/core/db/devData";
@@ -18,7 +19,7 @@ if (!process.env.KICKOFF_DATA_DIR) seedDevData(appDataDir(platform.appDataRoot, 
 // PATH: 前回の値を先に入れ、ログインシェルの読み直しは裏で始める（待つのは外部コマンドを起こす所だけ。コアのプロセスと同じ）
 waitForShellPath(platform.startShellPath(dataDir).ready);
 
-const core = await startCore({ dataDir, port, host: process.env.KICKOFF_HOST, platform, platformParts, terminalEnv: { KICKOFF_TERMINAL_OF: "development" } });
+const core = await startCore({ dataDir, port, host: process.env.KICKOFF_HOST, drawioEditorDir: path.resolve(DRAWIO_EDITOR_FILES), platform, platformParts, terminalEnv: { KICKOFF_TERMINAL_OF: "development" } });
 // ブラウザで開くときは、一度だけ使えるログインの URL（5 分）から入る（本体のトークンを URL に入れない）
 console.log(`Kickoff core: ${core.localUrl}\nブラウザで開く（一度だけ・5 分）: ${core.browserLoginUrl()}`);
 

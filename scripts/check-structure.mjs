@@ -55,7 +55,7 @@ function collect({ sources, files, config }) {
   return { violations, singleUse: findSingleUse(graph, config) };
 }
 
-/** 検査が読むファイル（設定の各 files に合う、Git が知っているファイル） */
+/** 検査が読むファイル（設定の各 files に合う、Git が知っているファイル。同梱した外の部品 vendored は読まない） */
 function wantedGlobs(config) {
   return [
     ...(config.files ?? []),
@@ -76,7 +76,7 @@ function readRepo(root, config) {
   const sources = new Map();
   for (const file of tracked) {
     const abs = path.join(root, file);
-    if (matchesAny(file, globs) && existsSync(abs)) sources.set(file, readFileSync(abs, "utf8"));
+    if (matchesAny(file, globs) && !matchesAny(file, config.vendored ?? []) && existsSync(abs)) sources.set(file, readFileSync(abs, "utf8"));
   }
   return { sources, files };
 }

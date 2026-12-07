@@ -25,6 +25,8 @@ electronFuses:
 files:
   - out/**
   - package.json
+  # draw.io の編集画面の同梱したファイル（コアが配る。場所は @shared/foundation/drawioEditor.ts の DRAWIO_EDITOR_FILES）
+  - src/foundation/ui/kit/drawio/vendor/webapp/**
 asarUnpack:
   # Agent SDK が起動する Claude Code のネイティブバイナリは asar の外に置く必要がある
   - node_modules/@anthropic-ai/claude-agent-sdk-*/**
