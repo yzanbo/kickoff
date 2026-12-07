@@ -1,5 +1,5 @@
-import { ChevronsDownUp, ChevronsUpDown, CircleHelp, Ellipsis, Eye, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2 } from "lucide-react";
-import type { NoteKind } from "@shared/notes/kinds";
+import { ChevronsDownUp, ChevronsUpDown, CircleHelp, Ellipsis, Eye, FileCode2, FilePlus, FolderOpen, FolderPlus, Sparkles, Trash2, Workflow } from "lucide-react";
+import type { NewNoteKind } from "@shared/notes/kinds";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -7,7 +7,7 @@ import { newNoteCommand } from "@/features/notes/ui/newNote";
 import { hiddenFilesCommand } from "./hiddenFiles";
 
 /**
- * ノートの欄の見出しの右の操作: 新しいノート（Markdown / HTML を選ぶメニュー）・新しいフォルダ・説明の「？」（AI に見せないノートだけ）と、あまり使わないものをまとめた「…」
+ * ノートの欄の見出しの右の操作: 新しいノート（Markdown / HTML / draw.io の図を選ぶメニュー）・新しいフォルダ・説明の「？」（AI に見せないノートだけ）と、あまり使わないものをまとめた「…」
  * （AI でフォルダを整理・フォルダをすべて閉じる / 開く・隠しファイルを表示・Finder で開く・欄のゴミ箱。取り直しは一覧のいちばん上の見出しで、すべての欄をまとめて）。欄がいくつも並ぶので、見出しには押すことの多い 2 つだけを出す。
  * 隠しファイルを表示はどの欄でも同じ 1 つの設定（チェックの印はどの欄の「…」にも同じく出る。添えるキーは、どこでも効くキー notes.toggleHiddenFiles のいまのキー）。
  * すべて閉じる / 開くは 1 つの項目で、開いているフォルダがあれば閉じる、すべて閉じていれば開く（サイドバーの「すべてのプロジェクトを閉じる / 開く」と同じ）
@@ -31,7 +31,7 @@ export function NoteSectionTools({
   folds: { hasFolders: boolean; anyOpen: boolean; toggle: () => void };
   /** 隠しファイルを出しているか・出す / 出さないを切り替える */
   hiddenFiles: { shown: boolean; toggle: () => void };
-  onCreate: (kind: NoteKind) => void;
+  onCreate: (kind: NewNoteKind) => void;
   onCreateFolder: () => void;
   /** AI でフォルダを整理（AI に見せないノートは AI に名前を渡さないので null） */
   onPlan: (() => void) | null;
@@ -66,6 +66,9 @@ export function NoteSectionTools({
           </MenuItem>
           <MenuItem onSelect={() => onCreate("html")}>
             <FileCode2 size={14} /> 新しい HTML ノート（HTML と CSS で書くページ）
+          </MenuItem>
+          <MenuItem onSelect={() => onCreate("drawio")}>
+            <Workflow size={14} /> 新しい draw.io の図（図の編集画面で描く）
           </MenuItem>
         </PopupMenu>
       )}

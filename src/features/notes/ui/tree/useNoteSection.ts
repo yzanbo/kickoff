@@ -22,7 +22,7 @@ import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { dropNotes, transferNotes } from "./noteTransfer";
 import { importDroppedFiles } from "./noteImport";
 import { firstImportedFile, foldersShowingImported } from "./noteImportModel";
-import type { NoteKind } from "@shared/notes/kinds";
+import type { NewNoteKind } from "@shared/notes/kinds";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
 import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
@@ -223,7 +223,7 @@ export function useNoteSection(props: NoteSectionProps) {
     if (fold.open) return fold.toggle();
     void intro().then(fold.toggle);
   };
-  const createNote = (node: TreeNode | null, kind: NoteKind) => void intro().then(() => actions.createNote(folderForNew(node), kind));
+  const createNote = (node: TreeNode | null, kind: NewNoteKind) => void intro().then(() => actions.createNote(folderForNew(node), kind));
   const createFolder = (node: TreeNode | null) => void intro().then(() => actions.createFolder(folderForNew(node)));
   // キーの「新しいノート」の頼み（先に片付けてから作る。作るのを待つ間に同じ頼みで 2 つ作らないように）
   const takeNewNoteRequest = useEffectEvent(() => {

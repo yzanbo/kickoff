@@ -415,7 +415,7 @@
 ### ノートの画面・書く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-001 | ノート・フォルダを作る | notes | M |
+| NOTE-001 | ノート・draw.io の図・フォルダを作る | notes | M |
 | NOTE-002 | 名前を変える | notes | M |
 | NOTE-003 | ドラッグで動かす・Finder から入れる | notes | T:routes.import,noteImportModel,M |
 | NOTE-004 | いくつも選んでまとめて扱う | notes | M |
@@ -424,7 +424,7 @@
 | NOTE-007 | タブで開く・分けて並べる | notes | M |
 | NOTE-008 | 一覧を隠す・フォルダをすべて開閉・隠しファイルを見る | notes | T:noteRowModel,M |
 | NOTE-009 | 保存先のフォルダを決める | notes | M |
-| NOTE-044 | 画像・PDF・動画・音声・Office・draw.io を見る・Excel を直す | notes | T:noteViewerModel,officeFrame,drawioFrame,xlsxSheetModel,M |
+| NOTE-044 | 画像・PDF・動画・音声・Office を見る・Excel・draw.io を直す | notes | T:noteViewerModel,officeFrame,drawioEditor,xlsxSheetModel,M |
 | NOTE-010 | Markdown 表示で書く（返答と同じ所を飾る） | notes | T:previewMarks,markdownParity |
 | NOTE-011 | ⌘S で保存・書きかけを残す | notes | E:note-edit |
 | NOTE-012 | ほかで変わったノートを読み直す | notes | T:noteWatcher,notes/routes |
@@ -486,7 +486,7 @@
 | CODE-010 | 行をいつ誰が変えたかを見る | git | T:blame |
 | CODE-011 | 差分を見ながら直す | files | M |
 | CODE-012 | ファイルの中を探す・置き換える | files | M |
-| CODE-013 | 画像・Markdown・HTML・draw.io をプレビュー | files | M |
+| CODE-013 | 画像・Markdown・HTML をプレビュー・draw.io を直す | files | M |
 | CODE-014 | プロジェクトのファイルの中を探す | files | M |
 | CODE-015 | 含める・除くファイルを指定する | files | M |
 | CODE-016 | 検索結果を置き換える | files | M |

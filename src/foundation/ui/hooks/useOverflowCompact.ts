@@ -33,6 +33,20 @@ function maxContentWidth(el: HTMLElement): number {
 }
 
 /**
+ * 横 1 行に並ぶ子（el の子。見えていない子は数えない）が入る幅（px）: 余白・子の間・子の幅を足し、ゆとりを足す（OverflowOptions の measure に渡す見出し向け）。
+ * 子の幅はふつう中身の幅と見た幅の大きい方。省略して縮む子・余った幅まで伸びる子は、まるごとの幅で数えると広い欄でも詰めてしまうので、
+ * widthOf でその子に数える幅を返す（undefined ならふつうの数え方）
+ */
+export function rowNeededWidth(el: HTMLElement, widthOf: (kid: Element) => number | undefined, slack = DEFAULT_SLACK): number {
+  const style = getComputedStyle(el);
+  const gap = parseFloat(style.columnGap) || 0;
+  const kids = [...el.children].filter((kid) => kid.getClientRects().length > 0);
+  let width = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + gap * Math.max(0, kids.length - 1);
+  for (const kid of kids) width += widthOf(kid) ?? Math.max(kid.scrollWidth, kid.getBoundingClientRect().width);
+  return width + slack;
+}
+
+/**
  * 中身が横に入らないときだけ詰めた表示（compact）にする。決め打ちの幅で切り替えると、文言やボタンの数が変わったときに、
  * 切り替わる前にはみ出したり、まだ入るのに詰めたりしたため、実際の中身の幅で決める。段が 1 つの useOverflowLevel。
  * resetKey が変わったら（行が増えた・減ったなど、ふつうの表示の幅が変わるとき）、いったん戻して測り直す（描く前に済むので、ちらつかない）。

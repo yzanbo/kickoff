@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isDrawioFile } from "@shared/foundation/drawioFrame";
+import { isDrawioFile } from "@shared/foundation/drawioEditor";
 import { imageFileType, isSvgFile } from "@shared/files/imageFiles";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { pagePreviewKind } from "./filePreview";

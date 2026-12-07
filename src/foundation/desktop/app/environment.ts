@@ -1,5 +1,6 @@
 import path from "node:path";
 import { app } from "electron";
+import { DRAWIO_EDITOR_FILES } from "@shared/foundation/drawioEditor";
 import { APP_ENVS } from "@/foundation/core/system/appEnv";
 import { seedDevData } from "@/foundation/core/db/devData";
 
@@ -24,6 +25,8 @@ export const DB_WORKER_FILE = path.join(outDir, "main", "dbWorker.js");
 export const CORE_FILE = path.join(outDir, "main", "core.js");
 /** 本番の画面のファイル（コアが配る） */
 export const RENDERER_DIR = path.join(outDir, "renderer");
+/** 同梱した draw.io の編集画面のファイル（コアが配る。out の隣 = アプリの根からの決まった場所。開発版も製品版も同じ形） */
+export const DRAWIO_EDITOR_DIR = path.join(outDir, "..", DRAWIO_EDITOR_FILES);
 
 /**
  * 名前と保存先を決める（ヘッドレス起動の daemon とそろえる）。開発時は、動作確認用に KICKOFF_REMOTE_DEBUG=<port> のときだけ

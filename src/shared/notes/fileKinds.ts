@@ -1,6 +1,6 @@
 // ノートのフォルダのファイルの種類（どの部品で表示するか）。拡張子で決める（中身は見ない）。コアと画面で同じ結果にする。
 // 編集の部品の種類（Markdown / HTML）は kinds.ts の noteKindOf
-import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioFrame";
+import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioEditor";
 import { extensionOf } from "@shared/foundation/path";
 
 /**

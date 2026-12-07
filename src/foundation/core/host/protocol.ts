@@ -13,6 +13,8 @@ export interface CoreInit {
   port: number;
   /** 製品版はコアが画面を配る。開発は null（electron-vite の dev サーバーが配る） */
   staticDir: string | null;
+  /** 同梱した draw.io の編集画面のファイルの置き場（開発版はリポジトリの、製品版は asar の中の src/foundation/ui/kit/drawio/vendor/webapp） */
+  drawioEditorDir: string;
   terminalEnv: Record<string, string>;
   /** macOS の音声認識の補助コマンドの場所 */
   speechHelper: string;

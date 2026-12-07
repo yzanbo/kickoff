@@ -1,2 +1,2 @@
-# 同梱した外の部品（draw.io の表示の部品と図形の束。scripts/vendor-drawio.mjs が決めた版から置く）は、差分を文字で出さない（数 MB の 1 行で読めないため）
+# 同梱した外の部品（draw.io の編集画面の部品。scripts/vendor-drawio.mjs が決めた版から置く）は、差分を文字で出さない（数 MB の 1 行で読めないため）
 src/foundation/ui/kit/drawio/vendor/** -diff linguist-vendored

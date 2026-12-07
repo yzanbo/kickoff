@@ -52,7 +52,7 @@ function hashedAssetsOnly() {
 const compilerReport = reactCompilerReport({ allowList: "src/app/renderer/react-compiler-skips.json" });
 // React Compiler の設定（logger のほか）。開発の変換の保存の指紋にも入れ、変えたら保存を使わずに変換し直す
 const compilerOptions = {};
-// Babel に通さないもの: node_modules（既定）と、文字として読む ?raw（同梱した draw.io の部品など数 MB のスクリプトを、変換せずにそのまま文字にする）
+// Babel に通さないもの: node_modules（既定）と、文字として読む ?raw（Mermaid・Office の表示の部品など数 MB のスクリプトを、変換せずにそのまま文字にする）
 const babelExclude = [/[\\/]node_modules[\\/]/, /\?raw$/];
 // 開発（npm run dev）のときだけ、React Compiler の変換の結果を node_modules/.vite/dev-transform に保存し、次の起動で入力が同じなら使う
 // （Vite は変換の結果をメモリにしか持たず、起動のたびに約 2,000 ファイルを変換し直すため。scripts/dev-transform-cache.mjs）。
@@ -108,8 +108,8 @@ export default defineConfig({
         "/mermaid-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
         // ノートの Word・PowerPoint を描く閉じた枠のページ（同じく外へ読み込み・通信ができない CSP）
         "/office-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
-        // ノートとファイルのタブの draw.io の図を描く閉じた枠のページ（同じ CSP）
-        "/drawio-frame": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
+        // draw.io の編集画面の閉じた枠のページと同梱した部品（コアが、部品の場所だけを読める CSP で返す）
+        "/drawio-editor": { target: `http://127.0.0.1:${corePort}`, changeOrigin: false },
       },
     },
   },

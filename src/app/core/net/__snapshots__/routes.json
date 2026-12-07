@@ -584,7 +584,11 @@
     "device": "none"
   },
   {
-    "route": "GET /drawio-frame",
+    "route": "GET /drawio-editor/32.8.0/",
+    "device": "none"
+  },
+  {
+    "route": "GET /drawio-editor/32.8.0/*",
     "device": "none"
   },
   {

@@ -9,3 +9,8 @@ test("isolatedFrameCsp: default-src 'none' に足した読み込み先だけを�
   );
   assert.equal(isolatedFrameCsp({}), "default-src 'none'; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'");
 });
+
+test("isolatedFrameCsp: 通信先を渡したときだけ connect-src に書く（空の並びは 'none' のまま）", () => {
+  assert.equal(isolatedFrameCsp({ connect: ["http://x/a/", "data:"] }), "default-src 'none'; connect-src http://x/a/ data:; frame-src 'none'; form-action 'none'; base-uri 'none'");
+  assert.match(isolatedFrameCsp({ connect: [] }), /connect-src 'none'/);
+});

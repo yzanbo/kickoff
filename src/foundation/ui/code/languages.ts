@@ -28,7 +28,7 @@ const EXTENSIONS: Record<string, string> = {
   toml: "toml",
   xml: "xml",
   svg: "xml",
-  // draw.io の図（@shared/foundation/drawioFrame の DRAWIO_EXTENSIONS）の中身は XML
+  // draw.io の図（@shared/foundation/drawioEditor の DRAWIO_EXTENSIONS）の中身は XML
   drawio: "xml",
   dio: "xml",
   sh: "shellscript",

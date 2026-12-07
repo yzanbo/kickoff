@@ -4,6 +4,7 @@
 /**
  * @typedef {Object} StructureConfig
  * @property {string[]} files            見るファイル（git ls-files に当てる glob）
+ * @property {string[]} [vendored]       同梱した外の部品（どの決まりでも読まない。書いたのは外の人で、版ごと入れ替えるため）
  * @property {string[]} tests            テストとして扱うファイルの glob（決まりごとに含めるか選ぶ）
  * @property {Record<string, string>} aliases  import の別名の頭 → リポジトリの中のパスの頭
  * @property {Record<string, string[]>} layers 層の名前 → glob の並び（決まりの from・allow・deny に名前で書く。glob を直に書いてもよい）
@@ -181,6 +182,8 @@ export default {
   publicApi: [{ name: "feature-entry", dirs: "src/features/*", entry: ["core/index.ts", "ui/index.ts"], testEntry: ["core/testing.ts", "ui/testing.ts"], except: ["src/app/**"] }],
   // どの階層でも、兄弟のフォルダどうしは循環させない（テストとテストの補助は除く: 補助は偽物を作る相手を読み、テストは補助を読むので、testing/ と隣のフォルダは互いに読む）
   siblingCycles: [{ name: "siblings", parents: ["src", "src/**"], tests: "exclude" }],
+  // draw.io の部品（scripts/vendor-drawio.mjs が決めた版をそのまま置く。大きさ・言葉の決まりは当てない）
+  vendored: ["src/foundation/ui/kit/drawio/vendor/**"],
   fileSize: {
     limit: 300,
     rules: [

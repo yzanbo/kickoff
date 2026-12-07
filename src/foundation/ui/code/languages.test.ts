@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioFrame";
+import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioEditor";
 import { fenceLanguage, languageOf } from "./languages";
 
 test("languageOf: 拡張子（大文字・小文字を問わない）と Dockerfile から言語を決め、知らない種類・拡張子だけの名前は undefined", () => {

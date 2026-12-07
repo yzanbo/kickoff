@@ -133,6 +133,7 @@ export async function runCoreHost(parent: RpcPort, deps: CoreHostDeps): Promise<
       dataDir: init.dataDir,
       port: init.port,
       staticDir: init.staticDir ?? undefined,
+      drawioEditorDir: init.drawioEditorDir,
       terminalEnv: init.terminalEnv,
       platform,
       platformParts: deps.platformParts(init, platform),

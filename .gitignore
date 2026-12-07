@@ -1,6 +1,8 @@
 node_modules/
 dist/
 data/
+# draw.io の同梱の部品の図形の画像（IBM の data の組）は置く（上の data/ に当たるが、ないと指紋が合わず図形が欠ける）
+!src/foundation/ui/kit/drawio/vendor/webapp/img/lib/ibm/data/
 .env
 .DS_Store
 *.log

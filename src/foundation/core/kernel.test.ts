@@ -21,7 +21,7 @@ test("Kernel: 保存先を作って DB を開き、閉じると DB と子プロ�
   const clock = manualClock();
   const k = createKernel({ dataDir, port: 4999, platform, clock, onChildProcess: (n) => notes.push(n), migrations, settings: {} });
   assert.ok(fs.existsSync(path.join(dataDir, "kickoff.db")));
-  assert.deepEqual(k.paths, { dataDir, port: 4999, host: "127.0.0.1", staticDir: null, appDataRoot: "/apps", databaseId: readDatabaseId(k.db) });
+  assert.deepEqual(k.paths, { dataDir, port: 4999, host: "127.0.0.1", staticDir: null, drawioEditorDir: null, appDataRoot: "/apps", databaseId: readDatabaseId(k.db) });
   assert.equal(k.clock, clock);
   assert.equal(k.secrets.get("openai_transcribe_key"), null);
   reportChildProcess(note);

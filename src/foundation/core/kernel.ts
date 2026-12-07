@@ -30,6 +30,8 @@ export interface CorePaths {
   readonly host: string;
   /** 製品版の画面（開発は null） */
   readonly staticDir: string | null;
+  /** 同梱した draw.io の編集画面のファイルの置き場（webapp。渡されなければ null で、編集画面の部品はどれも 404） */
+  readonly drawioEditorDir: string | null;
   /** platform.appDataRoot と同じ */
   readonly appDataRoot: string;
   /** meta の database_id */
@@ -65,6 +67,7 @@ export interface KernelOptions {
   port: number;
   host?: string;
   staticDir?: string;
+  drawioEditorDir?: string;
   platform: HostPlatform;
   /** 既定 systemClock（テストは manualClock を渡せる） */
   clock?: Clock;
@@ -100,7 +103,7 @@ export function createKernel(opts: KernelOptions): Kernel {
     db,
     exec: { run: runCommand, stream: streamCommand, stopAllStreams },
     platform: opts.platform,
-    paths: { dataDir: opts.dataDir, port: opts.port, host: opts.host ?? "127.0.0.1", staticDir: opts.staticDir ?? null, appDataRoot: opts.platform.appDataRoot, databaseId },
+    paths: { dataDir: opts.dataDir, port: opts.port, host: opts.host ?? "127.0.0.1", staticDir: opts.staticDir ?? null, drawioEditorDir: opts.drawioEditorDir ?? null, appDataRoot: opts.platform.appDataRoot, databaseId },
     settings: openAppSettings(db, opts.settings, (settings) => bus.publish({ type: "settings", settings })),
     secrets: createSecretStore(db),
     log: consoleLog,
