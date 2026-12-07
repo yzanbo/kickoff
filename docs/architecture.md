@@ -251,7 +251,7 @@ scripts/  docs/    道具と文書
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
-| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は見るだけ） |
+| Markdown で表示 / そのまま表示 | 設定 `view`・`csvView`・`drawioView`（`preview` / `edit`） | 整えて見せたまま書ける（HTML はページ、CSV は表 / 元の文字。draw.io は図 / 元の文字） |
 | リンクのポップオーバー | `LinkPopover` | ノートのリンクにカーソルを置くと出る（行き先・開く・コピー） |
 | リンクを開く場所 | `link_open_in` | Kickoff のブラウザ / 外部のブラウザ |
 | 外部のブラウザ | `external_browser` | 既定のブラウザ（`DEFAULT_BROWSER`）か入っているもの |

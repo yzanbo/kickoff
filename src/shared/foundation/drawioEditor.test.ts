@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, DRAWIO_SAVED_MESSAGE, drawioEditorCsp, drawioEditorEvent, drawioEditorUrl, drawioLoadMessage } from "./drawioEditor";
+import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, DRAWIO_SAVED_MESSAGE, drawioEditorCsp, drawioEditorEvent, drawioEditorUrl, drawioLoadMessage, isDrawioFile, isDrawioXml } from "./drawioEditor";
+
+test("isDrawioFile: .drawio・.dio（大文字も）だけ。書き出した .drawio.svg・.drawio.png や拡張子だけの名前は違う", () => {
+  for (const path of ["図.drawio", "a/b/構成.DIO", "x.Drawio"]) assert.equal(isDrawioFile(path), true, path);
+  for (const path of ["図.drawio.svg", "図.drawio.png", ".drawio", "drawio", "a.drawio/b.txt", "a.xml"]) assert.equal(isDrawioFile(path), false, path);
+});
+
+test("isDrawioXml: 根が mxfile か mxGraphModel の XML（宣言・コメント・BOM の後ろでも）と空だけを編集画面で開ける", () => {
+  for (const ok of ["", "  \n", "<mxfile host=\"x\"><diagram/></mxfile>", "<mxGraphModel><root/></mxGraphModel>", "\uFEFF<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- c -->\n<mxfile/>", "<!DOCTYPE mxfile>\n<mxfile>"]) {
+    assert.equal(isDrawioXml(ok), true, ok);
+  }
+  for (const bad of ["<svg/>", "<mxfiles/>", "図です", "{\"a\":1}", "<html><mxfile/></html>"]) assert.equal(isDrawioXml(bad), false, bad);
+});
 
 test("drawioEditorEvent: 編集画面の JSON の知らせを決まった形のときだけ読み、autosave は change にする（xml が文字でない・知らない知らせ・壊れた JSON は null）", () => {
   assert.deepEqual(drawioEditorEvent('{"event":"init"}'), { type: "init" });
@@ -13,10 +25,9 @@ test("drawioEditorEvent: 編集画面の JSON の知らせを決まった形の�
 });
 
 test("drawioLoadMessage: 図を読み込ませる頼みは、直すときだけ autosave を受け、保存・終わるのボタンを出さない", () => {
-  assert.deepEqual(JSON.parse(drawioLoadMessage({ xml: "<mxfile/>", dark: true, readOnly: false, title: "a.drawio" })), {
+  assert.deepEqual(JSON.parse(drawioLoadMessage({ xml: "<mxfile/>", dark: true, readOnly: false })), {
     action: "load",
     xml: "<mxfile/>",
-    title: "a.drawio",
     dark: true,
     readOnly: false,
     autosave: 1,
@@ -24,7 +35,7 @@ test("drawioLoadMessage: 図を読み込ませる頼みは、直すときだけ 
     noSaveBtn: "1",
     noExitBtn: "1",
   });
-  const readOnly = JSON.parse(drawioLoadMessage({ xml: "", dark: false, readOnly: true, title: "b.drawio" }));
+  const readOnly = JSON.parse(drawioLoadMessage({ xml: "", dark: false, readOnly: true }));
   assert.equal(readOnly.readOnly, true);
   assert.equal(readOnly.autosave, 0);
   assert.deepEqual(JSON.parse(DRAWIO_SAVED_MESSAGE), { action: "status", modified: false });

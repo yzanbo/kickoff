@@ -160,7 +160,7 @@ import "../../../../node_modules/monaco-editor/esm/vs/editor/contrib/suggest/bro
 import "../../../../node_modules/monaco-editor/esm/vs/editor/common/standaloneStrings.js";
 import "../../../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon-modifiers.css";
 
-import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioFrame";
+import { DRAWIO_EXTENSIONS } from "@shared/foundation/drawioEditor";
 // 上の読み込みと同じ道筋で読む（パッケージ名で読むと、開発中は Vite が別にまとめ直し、言語の登録先が分かれる）
 import { languages } from "../../../../node_modules/monaco-editor/esm/vs/editor/editor.api.js";
 export { KeyCode, KeyMod, Uri, editor } from "../../../../node_modules/monaco-editor/esm/vs/editor/editor.api.js";

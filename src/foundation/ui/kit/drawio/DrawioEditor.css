@@ -1,0 +1,11 @@
+/* ==== draw.io の図の編集画面を欄いっぱいの閉じた枠に置く（DrawioEditor。開いたノート・ファイルのタブ。枠の置き方は RenderFrameView） ==== */
+@layer ui {
+  .drawio-editor {
+    height: 100%;
+  }
+
+  .drawio-message {
+    margin: 0;
+    padding: 12px var(--gutter);
+  }
+}

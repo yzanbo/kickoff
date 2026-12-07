@@ -592,10 +592,6 @@
     "device": "none"
   },
   {
-    "route": "GET /drawio-frame",
-    "device": "none"
-  },
-  {
     "route": "GET /login",
     "device": "none"
   },

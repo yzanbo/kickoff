@@ -21,7 +21,7 @@ export function WrapToggle({ wrap, onChange }: { wrap: boolean; onChange: (wrap:
 /** プレビューへ切り替えるときの説明（種類ごと） */
 const PREVIEW_TITLES = {
   svg: "画像として表示します",
-  drawio: "図として表示します（draw.io の図を描いた見た目。ここでは書けません）",
+  drawio: "図として表示します（draw.io の編集画面で直せます。⌘S で保存）",
   markdown: "書式を付けて表示します（スクリプトは動かさず、リンクは中で開きません）",
   html: "書式を付けて表示します（スクリプトは動かさず、リンクは中で開きません）",
 } as const;

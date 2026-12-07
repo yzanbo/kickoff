@@ -10,6 +10,30 @@
 // - リンクはどこへも移らせない（図の中のリンク・新しいウィンドウ・フォームの送信）。枠の移動はメインの守り（frameNavigationAllowed）でも止まる。
 
 import { isolatedFrameCsp } from "./isolatedFrame";
+import { extensionOf } from "./path";
+
+/** draw.io の図のファイルの拡張子（小文字・「.」なし）。図を書き出した .drawio.svg・.drawio.png はふつうの画像として見せる */
+export const DRAWIO_EXTENSIONS = ["drawio", "dio"] as const;
+
+/** draw.io の図のファイルか（拡張子の大文字・小文字は問わない） */
+export function isDrawioFile(path: string): boolean {
+  const ext = extensionOf(path);
+  return ext !== null && (DRAWIO_EXTENSIONS as readonly string[]).includes(ext);
+}
+
+/**
+ * 編集画面で開ける中身か（根が mxfile か mxGraphModel の XML。空は作ったばかりの図として開く）。違う中身を編集画面に渡すと、
+ * 開けずに空の図になり、そのまま保存すると元の中身を消すので、渡す前に断る（XML として正しいかまでは見ない。それは編集画面が知らせる）
+ */
+export function isDrawioXml(text: string): boolean {
+  const body = text
+    .replace(/^\uFEFF/, "")
+    .replace(/^\s*<\?xml[^>]*\?>/, "")
+    .replace(/^(\s*<!--[\s\S]*?-->)*/, "")
+    .replace(/^\s*<!DOCTYPE[^>]*>/i, "")
+    .trimStart();
+  return body === "" || /^<(mxfile|mxGraphModel)[\s>/]/.test(body);
+}
 
 /** 同梱した draw.io の版（scripts/vendor-drawio.mjs の PINNED.tag と同じ。配る場所に入れ、版を上げたら場所ごと変わるようにする） */
 export const DRAWIO_VERSION = "32.8.0";
@@ -163,10 +187,10 @@ export function drawioEditorEvent(data: unknown): DrawioEditorEvent | null {
 
 /**
  * 図を読み込ませる頼み（JSON の文字）。readOnly は見るだけ（draw.io の「表示 > 読み取り専用」。直した知らせ autosave も受けない）。
- * 空の中身は空の図として開く（作ったばかりの .drawio）
+ * 空の中身は空の図として開く（作ったばかりの .drawio）。図の名前は渡さない（Kickoff の見出しに出ていて、draw.io の帯に出すとメニューに重なるため）
  */
-export function drawioLoadMessage({ xml, dark, readOnly, title }: { xml: string; dark: boolean; readOnly: boolean; title: string }): string {
-  return JSON.stringify({ action: "load", xml, title, dark, readOnly, autosave: readOnly ? 0 : 1, saveAndExit: "0", noSaveBtn: "1", noExitBtn: "1" });
+export function drawioLoadMessage({ xml, dark, readOnly }: { xml: string; dark: boolean; readOnly: boolean }): string {
+  return JSON.stringify({ action: "load", xml, dark, readOnly, autosave: readOnly ? 0 : 1, saveAndExit: "0", noSaveBtn: "1", noExitBtn: "1" });
 }
 
 /** 保存できた（または書きかけを捨てた）ことを編集画面に伝える頼み（draw.io の「変更あり」の印を下ろす） */

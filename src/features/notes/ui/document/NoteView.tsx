@@ -33,11 +33,11 @@ import { NoteFileView } from "./viewers/NoteFileView";
 import { NoteOutsideButtons } from "./viewers/NoteOutsideButtons";
 
 // 編集の部品（CodeMirror）は大きいので、ノートを開いたときに初めて読み込む。CSV の表も表で見るときだけ、Excel の表も Excel を開いたときだけ、
-// draw.io の図も図で見るときだけ
+// draw.io の編集画面も図で見るときだけ
 const NoteEditor = lazy(() => import("./NoteEditor"));
 const NoteCsvTable = lazy(() => import("./viewers/NoteCsvTable"));
 const NoteXlsxView = lazy(() => import("./viewers/NoteXlsxView"));
-const DrawioDiagram = lazy(() => import("@/foundation/ui/kit/drawio/DrawioDiagram"));
+const DrawioEditor = lazy(() => import("@/foundation/ui/kit/drawio/DrawioEditor"));
 
 interface NoteViewProps {
   projectId: number;
@@ -87,7 +87,8 @@ export function NoteView(props: NoteViewProps) {
  * AI に見せないノート（area が ai_hidden）は、AI に渡す操作（ノートのチャット・下の入力欄・チャットに足す・引用・利用者が見ているものの選んだ文・issue にする）を出さない。
  * 隠しファイルも、ノートのチャット・下の入力欄・チャットに足す・引用を出さない（noteSharesWithAi）。
  * 文字のファイル（viewer が text）は表示の切り替えを出さず、いつも元の文字のまま書く。CSV・TSV（csv）は表 / 元の文字を切り替え（表は書けず、元の文字で書いて ⌘S）、
- * 表に戻すと書きかけから表を作り直す。draw.io の図（drawio）も同じく図 / 元の文字（図は閉じた枠の DrawioDiagram）。
+ * 表に戻すと書きかけから表を作り直す。draw.io の図（drawio）も図 / 元の文字で、図は閉じた枠の編集画面（DrawioEditor）で直す（直すと未保存、⌘S で保存）。
+ * 図で見ている間は元の文字の部品を外し、元の文字に戻したら書きかけから作り直す（直した図を元の文字に写すため）。
  * ノートでないファイルの見出しには「Finder で表示」「既定のアプリで開く」も置く。
  * 隠しファイルは見るだけ（書けない部品・題名・「見るだけ」の印。⌘S・書きかけを残す・離れる前の確かめもない）。文字として読めないファイルは枠（NoteFileView）の中の案内にする
  */
@@ -184,19 +185,27 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
             )}
             {diagram && (
               <Suspense fallback={<p className="muted small note-message">図の準備中…</p>}>
-                <DrawioDiagram xml={doc.text() ?? doc.initial} title={baseName(path)} />
+                <DrawioEditor
+                  key={`${path}:${doc.revision}`}
+                  source={() => doc.text() ?? doc.initial ?? ""}
+                  readOnly={readOnly}
+                  title={baseName(path)}
+                  dirty={doc.dirty}
+                  onChange={doc.setText}
+                  onSave={save}
+                />
               </Suspense>
             )}
             {/* 画像の描き方（ノートのフォルダの中はそのまま・外の画像は押して許可したホストだけ。許可はノートごと） */}
             {/* 外の画像の許可はふつうのノートのパスで覚えるので、AI に見せないノートでは外の画像を読まない（同じパスのふつうのノートの許可を使わない） */}
             <NoteImagesProvider projectId={projectId} path={path} localUrl={links.imageUrl} remote={!aiHidden}>
               <Suspense fallback={<p className="muted small note-message">編集の準備中…</p>}>
-                <NoteEditor
+                {!diagram && <NoteEditor
                   key={`${path}:${doc.revision}`}
-                  initialValue={doc.initial}
+                  initialValue={viewer === "drawio" ? (doc.text() ?? doc.initial) : doc.initial}
                   kind={kind}
                   preview={view === "preview"}
-                  hidden={page || table || diagram}
+                  hidden={page || table}
                   readOnly={readOnly}
                   onChange={doc.setText}
                   onSave={save}
@@ -204,7 +213,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
                   onContextMenu={editMenu.open}
                   onReady={revealSoon}
                   linkOpener={links.opener}
-                />
+                />}
               </Suspense>
             </NoteImagesProvider>
             {editMenu.element}

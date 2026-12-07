@@ -45,7 +45,7 @@ const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/"
 /**
  * アプリのウィンドウの中の枠（iframe）の移動を通してよいか。
  * - srcdoc・空のページは、まだ何も読んでいない枠か、srcdoc・空のページの枠だけ（HTML のノート・ファイルのプレビューの srcdoc の入れ替え）
- * - アプリの出どころのページ（閉じた枠のページ /visual-frame・/mermaid-frame・/office-frame・/drawio-frame）は、アプリの画面の文書が自分で作った枠の最初の読み込みだけ
+ * - アプリの出どころのページ（閉じた枠のページ /visual-frame・/mermaid-frame・/office-frame・draw.io の編集画面 /drawio-editor/<版>/）は、アプリの画面の文書が自分で作った枠の最初の読み込みだけ
  * 一度アプリの出どころのページを読んだ枠は、どこへも移れず読み込み直せない（乗っ取られた閉じた枠が /api など Cookie の付く GET へ移らないように）。
  * 枠の中の枠は、通信しない文書のほかへは移れない。外のページ・data: などはいつも止める
  */

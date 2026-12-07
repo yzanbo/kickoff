@@ -29,7 +29,7 @@ const VIEW_LABELS: Record<NoteViewKind, { preview: string; edit: string }> = {
     edit: "元の文字を表示（区切りの文字のまま書く）",
   },
   drawio: {
-    preview: "図で表示（draw.io の図を描いた見た目。ここでは書けない）",
+    preview: "図で表示（draw.io の編集画面で直せる。⌘S で保存）",
     edit: "元の文字を表示（XML のまま書く）",
   },
 };

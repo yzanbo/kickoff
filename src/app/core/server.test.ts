@@ -12,10 +12,8 @@ import { AUTH, TOKEN, setup } from "@/app/core/testing/testServer";
 import { openSse, sseType } from "@/foundation/core/testing/sse";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import type { ServerHello } from "@shared/foundation/server";
-import { DRAWIO_FRAME_HTML, DRAWIO_FRAME_PATH, DRAWIO_FRAME_SCRIPT } from "@shared/foundation/drawioFrame";
 import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, drawioEditorCsp, drawioEditorUrl } from "@shared/foundation/drawioEditor";
 import { MERMAID_FRAME_HTML, MERMAID_FRAME_PATH, MERMAID_FRAME_SCRIPT, mermaidFrameCsp } from "@shared/foundation/mermaidFrame";
-import { renderFrameCsp } from "@shared/foundation/renderFrame";
 import { makeEvent } from "@shared/chat/testing";
 import { API_MISMATCH_LABELS, API_VERSION, API_VERSION_HEADER, MIN_CLIENT_API_VERSION } from "@shared/foundation/api/version";
 
@@ -44,18 +42,6 @@ test("Mermaid の図を描く枠のページ（/mermaid-frame）は認証の外�
   assert.equal(res.headers.get("content-security-policy"), mermaidFrameCsp(hash));
   assert.equal(res.headers.get("cache-control"), "no-store");
   assert.equal(await res.text(), MERMAID_FRAME_HTML);
-});
-
-test("draw.io の図を描く枠のページ（/drawio-frame）は認証の外で、中のスクリプトのハッシュだけを許し外へ通信しない CSP と no-store で返す", async () => {
-  const { app } = setup();
-  const res = await app.request(DRAWIO_FRAME_PATH);
-  assert.equal(res.status, 200);
-  const hash = createHash("sha256").update(DRAWIO_FRAME_SCRIPT, "utf8").digest("base64");
-  assert.equal(res.headers.get("content-security-policy"), renderFrameCsp(hash));
-  assert.match(res.headers.get("content-security-policy") ?? "", /connect-src 'none'/);
-  assert.equal(res.headers.get("cache-control"), "no-store");
-  assert.equal(res.headers.get("x-content-type-options"), "nosniff");
-  assert.equal(await res.text(), DRAWIO_FRAME_HTML);
 });
 
 test("draw.io の編集画面のページは認証の外で、頼みの出どころの部品の下だけを読める CSP と no-store で返し、部品は置き場の中の決まった種類だけを返す", async () => {
