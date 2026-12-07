@@ -1,7 +1,8 @@
-import { Ellipsis, ExternalLink, Eye, FolderOpen, Pencil, StickyNote } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, FolderOpen, StickyNote } from "lucide-react";
 import { canOpenExternal, canQuickLook } from "@/foundation/ui/external/native";
-import { useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
+import { rowNeededWidth, useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { DrawioEditMenuItem } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
 import { AddToChat } from "@/foundation/ui/kit/icons";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -15,17 +16,9 @@ const FIT_STEPS = ["fit-more", "fit-all"] as const;
 /** 詰めても残す題名の幅（px。題名は省略して縮むので、まるごとの幅でなくこの幅で数える） */
 const TITLE_MIN = 80;
 
-/** 中身の幅に足すゆとり（px。useOverflowCompact の既定と同じ） */
-const SLACK = 16;
-
-/** 見出しが 1 行に入る幅（px）: 題名は TITLE_MIN で数え、ほかの中身の幅・間・余白と足す（題名は余った幅まで伸びているので、伸びた幅は数えない） */
+/** 見出しが 1 行に入る幅（px）: 題名は TITLE_MIN で数える（題名は余った幅まで伸びているので、伸びた幅は数えない） */
 function neededWidth(el: HTMLElement): number {
-  const style = getComputedStyle(el);
-  const gap = parseFloat(style.columnGap) || 0;
-  const kids = [...el.children].filter((kid) => kid.getClientRects().length > 0);
-  let width = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + gap * Math.max(0, kids.length - 1);
-  for (const kid of kids) width += kid.classList.contains("note-head-title") ? TITLE_MIN : Math.max(kid.scrollWidth, kid.getBoundingClientRect().width);
-  return width + SLACK;
+  return rowNeededWidth(el, (kid) => (kid.classList.contains("note-head-title") ? TITLE_MIN : undefined));
 }
 
 /**
@@ -73,9 +66,7 @@ export function NoteHeadMore({ outside, onOpenInToolPanel, view, drawioEdit, add
               </MenuItem>
             ))}
           {moveAll && drawioEdit && (
-            <MenuItem checked={drawioEdit.editing} onSelect={() => drawioEdit.set(!drawioEdit.editing)}>
-              <Pencil size={14} aria-hidden /> 図を編集
-            </MenuItem>
+            <DrawioEditMenuItem editing={drawioEdit.editing} onChange={drawioEdit.set} />
           )}
           {moveAll && addToChat && (
             <MenuItem title={addToChat.title} onSelect={addToChat.run}>

@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowUp, Ellipsis, ExternalLink, Pencil, Save, WrapText } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, ExternalLink, Save, WrapText } from "lucide-react";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { DrawioEditMenuItem } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { documentKeys } from "@/foundation/ui/kit/keys";
@@ -32,9 +33,7 @@ export function FileHeaderMore({ absolutePath, line, wrap, preview, drawioEdit, 
             </MenuItem>
           )}
           {all && drawioEdit && (
-            <MenuItem checked={drawioEdit.editing} onSelect={() => drawioEdit.set(!drawioEdit.editing)}>
-              <Pencil size={14} aria-hidden /> 図を編集
-            </MenuItem>
+            <DrawioEditMenuItem editing={drawioEdit.editing} onChange={drawioEdit.set} />
           )}
           {all && save && (
             <MenuItem command={documentKeys.save} disabled={!save.dirty || save.busy} onSelect={save.run}>

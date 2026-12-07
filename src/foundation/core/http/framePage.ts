@@ -4,10 +4,10 @@ import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { MERMAID_FRAME_HTML, MERMAID_FRAME_SCRIPT, mermaidFrameCsp } from "@shared/foundation/mermaidFrame";
 
-/** 枠のページを返すルート（CSP の見出し・覚えない・中身の種類を推測させない） */
-export function framePage(csp: string, html: string): (c: Context) => Response {
+/** 枠のページを返すルート（CSP の見出し・覚えない・中身の種類を推測させない。頼みで変わる CSP は関数で渡す） */
+export function framePage(csp: string | ((c: Context) => string), html: string): (c: Context) => Response {
   return (c) => {
-    c.header("Content-Security-Policy", csp);
+    c.header("Content-Security-Policy", typeof csp === "string" ? csp : csp(c));
     c.header("Cache-Control", "no-store");
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");

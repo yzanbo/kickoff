@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Context, Hono } from "hono";
 import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, drawioEditorCsp } from "@shared/foundation/drawioEditor";
-import { inlineScriptHash } from "./framePage";
+import { framePage, inlineScriptHash } from "./framePage";
 import { IMMUTABLE_CACHE } from "./rendererCache";
 
 /** 配るファイルの種類（拡張子 → Content-Type）。ここにない種類（HTML など）は配らない */
@@ -46,14 +46,8 @@ export function drawioAssetPath(dir: string, rest: string): string | null {
   return file.startsWith(`${path.resolve(dir)}${path.sep}`) ? file : null;
 }
 
-/** 枠のページ（CSP は頼みの出どころで作る: 開発版は Vite が Host を変えずに回すので、画面と同じ Vite の出どころになる。覚えない） */
-function editorPage(c: Context): Response {
-  c.header("Content-Security-Policy", drawioEditorCsp(SCRIPT_HASH, new URL(c.req.url).origin));
-  c.header("Cache-Control", "no-store");
-  c.header("X-Content-Type-Options", "nosniff");
-  c.header("Referrer-Policy", "no-referrer");
-  return c.html(DRAWIO_EDITOR_HTML);
-}
+/** 枠のページ（CSP は頼みの出どころで作る: 開発版は Vite が Host を変えずに回すので、画面と同じ Vite の出どころになる） */
+const editorPage = framePage((c) => drawioEditorCsp(SCRIPT_HASH, new URL(c.req.url).origin), DRAWIO_EDITOR_HTML);
 
 /**
  * 同梱したファイル。場所に版が入るので、1 年・変わらないとしてキャッシュさせる。枠の出どころは不透明（"null"）なので、言葉の束の XHR が読めるよう

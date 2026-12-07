@@ -226,20 +226,22 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
             {/* 外の画像の許可はふつうのノートのパスで覚えるので、AI に見せないノートでは外の画像を読まない（同じパスのふつうのノートの許可を使わない） */}
             <NoteImagesProvider projectId={projectId} path={path} localUrl={links.imageUrl} remote={!aiHidden}>
               <Suspense fallback={<p className="muted small note-message">編集の準備中…</p>}>
-                {!diagram && <NoteEditor
-                  key={`${path}:${doc.revision}`}
-                  initialValue={viewer === "drawio" ? (doc.text() ?? doc.initial) : doc.initial}
-                  kind={kind}
-                  preview={view === "preview"}
-                  hidden={page || table}
-                  readOnly={readOnly}
-                  onChange={doc.setText}
-                  onSave={save}
-                  handleRef={editor}
-                  onContextMenu={editMenu.open}
-                  onReady={revealSoon}
-                  linkOpener={links.opener}
-                />}
+                {!diagram && (
+                  <NoteEditor
+                    key={`${path}:${doc.revision}`}
+                    initialValue={viewer === "drawio" ? (doc.text() ?? doc.initial) : doc.initial}
+                    kind={kind}
+                    preview={view === "preview"}
+                    hidden={page || table}
+                    readOnly={readOnly}
+                    onChange={doc.setText}
+                    onSave={save}
+                    handleRef={editor}
+                    onContextMenu={editMenu.open}
+                    onReady={revealSoon}
+                    linkOpener={links.opener}
+                  />
+                )}
               </Suspense>
             </NoteImagesProvider>
             {editMenu.element}

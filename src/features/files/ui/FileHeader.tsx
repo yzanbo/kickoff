@@ -7,7 +7,7 @@ import { documentKeys } from "@/foundation/ui/kit/keys";
 import { DiffLayoutToggle } from "@/foundation/ui/diff/DiffLayoutToggle";
 import { canOpenExternal, openExternal } from "@/foundation/ui/external/native";
 import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
-import { useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
+import { rowNeededWidth, useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
 import { FileHeaderMore } from "./FileHeaderMore";
 import { PreviewToggle, WrapToggle } from "./FileViewButtons";
 import type { PreviewMode } from "./usePreviewMode";
@@ -38,23 +38,12 @@ const FIT_STEPS = ["fit-icons", "fit-more", "fit-all"] as const;
 /** 詰めても残すパスの幅（px。これより短いパスはそのままの幅） */
 const PATH_MIN = 64;
 
-/** 中身の幅に足すゆとり（px。useOverflowCompact の既定と同じ） */
-const SLACK = 16;
-
 /**
- * 見出しが 1 行に入る幅（px）。パスは省略して縮むので、まるごとの幅でなく PATH_MIN までで数え、ほかの中身の幅・間・余白と足す
+ * 見出しが 1 行に入る幅（px）。パスは省略して縮むので、まるごとの幅でなく PATH_MIN までで数える
  * （パスのまるごとの幅で見ると、長いパスのファイルは広い欄でも詰めてしまうため）。間を空ける .spacer は余った幅まで伸びているので数えない
  */
 function neededWidth(el: HTMLElement): number {
-  const style = getComputedStyle(el);
-  const gap = parseFloat(style.columnGap) || 0;
-  const kids = [...el.children].filter((kid) => kid.getClientRects().length > 0);
-  let width = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + gap * Math.max(0, kids.length - 1);
-  for (const kid of kids) {
-    if (kid.classList.contains("spacer")) continue;
-    width += kid.classList.contains("diff-path") ? Math.min(kid.scrollWidth, PATH_MIN) : Math.max(kid.scrollWidth, kid.getBoundingClientRect().width);
-  }
-  return width + SLACK;
+  return rowNeededWidth(el, (kid) => (kid.classList.contains("spacer") ? 0 : kid.classList.contains("diff-path") ? Math.min(kid.scrollWidth, PATH_MIN) : undefined));
 }
 
 /**
