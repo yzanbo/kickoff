@@ -17,6 +17,13 @@ export type UsageGroup =
   | { provider: ProviderId; kind: "pay"; guide?: string }
   | { provider: ProviderId; kind: "missing"; service?: ProviderUsage };
 
+/** まとまり（UsageGroup）から表示する契約プラン名（plan は使用枠、service はサービス情報から。pay・missing はなし） */
+export function groupPlanOf(group: UsageGroup, usage: ProviderUsage | undefined): string | null {
+  if (group.kind === "plan") return usage?.plan ?? null;
+  if (group.kind === "service") return group.service.plan ?? null;
+  return null;
+}
+
 /** 枠を読めなくてもいつも出す AI（Kickoff の既定の AI。ほかのプランの枠の AI は、読めたときと前に出しているときだけ） */
 const ALWAYS: readonly ProviderId[] = ["claude"];
 

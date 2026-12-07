@@ -84,18 +84,25 @@ test("Gemini（agy）のブラウザでのログイン: やめたら agy を止�
   assert.equal(noMethod.killed, 1);
 });
 
-test("Gemini（agy）の状態: 一時フォルダで会話を開けたらログイン済み（プランの名前を添えて会話は閉じる）。ログイン済みと分かったら聞き直さない", async () => {
+test("Gemini（agy）の状態: 一時フォルダで会話を開けたらログイン済み（正規化したプランと詳細を返し、会話は閉じる）。ログイン済みと分かったら聞き直さない", async () => {
   const agent = agy();
   withTier(agent, "Antigravity Starter Quota");
   const provider = geminiProvider({ spawn: agent.spawn });
   const status = await provider.status();
   assert.equal(status.logged_in, true);
-  assert.equal(status.detail, "Google のアカウントでログイン済み（Antigravity Starter Quota）");
+  assert.equal(status.plan, "starter");
+  assert.equal(status.detail, "Google のアカウントでログイン済み（starter プラン）");
   assert.deepEqual(agent.spawned[0].args, ["acp"]);
   assert.deepEqual(await agent.waitFor("session/close"), { sessionId: "ses-1" });
   assert.equal(promptsOf(agent).length, 0, "指示は送らない");
   await provider.status();
   assert.equal(agent.spawned.length, 1);
+
+  const noTier = agy();
+  const noPlan = await geminiProvider({ spawn: noTier.spawn }).status();
+  assert.equal(noPlan.logged_in, true);
+  assert.equal(noPlan.plan, undefined);
+  assert.equal(noPlan.detail, "Google のアカウントでログイン済み");
 });
 
 test("Gemini（agy）の状態: auth_required で断られたらログインしていない（案内の文）。実行が断られたら、聞き直さずにログインしていないと出す", async () => {
@@ -128,8 +135,12 @@ test("Gemini（agy）の状態: 確かめられなければ理由を出す（ロ
   assert.match(status.detail, /ログイン状態を取得できませんでした: network down/);
 });
 
-test("agy のプランの名前: _meta.antigravity.tier.name だけを読み、ない・形が違うなら null", () => {
-  assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: " Google AI Pro ", id: "pro" } } } }), "Google AI Pro");
+test("agy のプランの名前: _meta.antigravity.tier.name を読み、小文字のプラン段に整える（未知はそのまま、ない・形が違うなら null）", () => {
+  assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: " Google AI Pro ", id: "pro" } } } }), "pro");
+  assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: "Google AI Ultra", id: "ultra" } } } }), "ultra");
+  assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: "Antigravity Starter Quota", id: "starter" } } } }), "starter");
+  assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: "Antigravity Free Quota", id: "free" } } } }), "free");
+  assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: "Custom Tier", id: "custom" } } } }), "Custom Tier");
   assert.equal(agyPlanOf({}), null);
   assert.equal(agyPlanOf({ _meta: { antigravity: { tier: true } } }), null);
   assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: "" } } } }), null);

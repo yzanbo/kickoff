@@ -96,3 +96,18 @@ test("Gemini の使用枠: agy がログインしていないと断ったら覚�
   assert.equal((await readAcpUsage({ ...base, spec, executable: null })).message, "入れてください");
   await assert.rejects(readAcpUsage({ ...base, spec, login: async () => ({ error: "落ちました" }) }), /ログインの様子を確かめられませんでした: 落ちました/);
 });
+
+test("Gemini の使用枠: ログイン状態で分かったプラン名を ProviderUsage.plan へ引き継ぐ（すでに枠側のプランがあれば保つ）", async () => {
+  const agent = agySubscriptionAgent();
+  agent.handle("session/new", () => ({ sessionId: "ses-1", _meta: { antigravity: { tier: { name: "Google AI Pro" } } } }));
+  const provider = geminiProvider({ spawn: agent.spawn, runCommand: async () => WEEKLY_ONLY });
+  const usage = await provider.usage!();
+  assert.equal(usage.status, "ok");
+  assert.equal(usage.plan, "pro");
+
+  const base = { id: "gemini" as const, label: "Gemini", executable: "agy", installHint: "入れてください", notLoggedIn: "ログインしていません", env: {}, noteLogin: () => {}, run: async () => WEEKLY_ONLY };
+  const spec = { args: ["usage", "--json"], timeoutMs: 20_000, read: agyUsageOf, notLoggedIn: agyNotLoggedIn, apiKeyMessage: "API キー" };
+  assert.equal((await readAcpUsage({ ...base, spec, login: async () => ({ loggedIn: true, plan: "pro" }) })).plan, "pro");
+  assert.equal((await readAcpUsage({ ...base, spec: { ...spec, read: (out) => ({ ...agyUsageOf(out)!, plan: "ultra" }) }, login: async () => ({ loggedIn: true, plan: "pro" }) })).plan, "ultra");
+  assert.equal((await readAcpUsage({ ...base, spec, login: async () => ({ loggedIn: true, plan: null }) })).plan, null);
+});

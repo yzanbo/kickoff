@@ -15,3 +15,4 @@ Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy ac
 - サブエージェント（`subagentOf`）は Agent の 1 行にし、結果は作業の終わりに出す。ほかの会話から届いたツールだけをその下に出す（発言・使用量は出さない）。計画モードで書いた計画の文書（`planFileOf`）は、作業の終わりに ExitPlanMode の形で出す（承認は聞かない）。
 - 会話を写すのは `session/fork`（初期化の答えが `sessionCapabilities.fork` を名乗るときだけ）。agy は丸ごと写す（時点は指せない）ので `spec.sessionFork: "whole"` で `copySession` にし、chat は会話の最後の時点からだけ使う。ACP が時点を指す分岐を出したら、印を足して `fork` を持たせる。
 - 使用枠は ACP の外の CLI のコマンド（`spec.usage`）で読む（`usage_update` は文脈の量で枠ではない）。入っていない・API キー・ログインしていない（覚えか、ログインの確かめの答え）ときは起動せずに理由を返し、CLI がログインしていないと答えたら覚えを直す。失敗は CLI のログを出さずに短い理由で投げる。
+- プランは `spec.login.planOf` で整えた値を `AcpLoginState` に覚え、`status()` の `plan`・`detail` と `readAcpUsage` の `ProviderUsage.plan` へ反映する。

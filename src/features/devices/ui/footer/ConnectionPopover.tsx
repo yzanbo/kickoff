@@ -1,5 +1,6 @@
 import "./ConnectionPopover.css";
 import { useEffect, useRef, type RefObject } from "react";
+import type { ProviderStatus } from "@shared/ai/types";
 import { serverApi } from "@/foundation/ui/api/server";
 import { errorText, useQuery } from "@/foundation/ui/query";
 import { accountLine, githubStore, providersStore, useGitHubStatus, useProviders } from "@/features/ai/ui";
@@ -90,7 +91,7 @@ export function ConnectionPopover({ anchor, state, since, onClose, onOpenSetting
         <ToolRow
           name="Claude Code"
           ok={claude ? claude.installed && claude.logged_in : undefined}
-          detail={claude ? accountLine(claude) || claude.detail : "確認中…"}
+          detail={claude ? providerDetail(claude) : "確認中…"}
         />
         {[codex, gemini].map(
           (p) =>
@@ -99,7 +100,7 @@ export function ConnectionPopover({ anchor, state, since, onClose, onOpenSetting
                 key={p.id}
                 name={p.label}
                 ok={p.implemented ? p.logged_in : null}
-                detail={p.implemented ? p.detail : p.installed ? "CLI はインストール済み・対応予定" : "対応予定"}
+                detail={providerDetail(p)}
               />
             ),
         )}
@@ -123,6 +124,12 @@ export function ConnectionPopover({ anchor, state, since, onClose, onOpenSetting
       </button>
     </Popover>
   );
+}
+
+/** 接続の詳細の 1 行（対応予定は CLI の有無、対応済みでログイン中ならアカウントとプラン、ほかは詳細の文） */
+function providerDetail(p: ProviderStatus): string {
+  if (!p.implemented) return p.installed ? "CLI はインストール済み・対応予定" : "対応予定";
+  return p.logged_in ? accountLine(p) || p.detail : p.detail;
 }
 
 /** ok: true = 使える / false = 使えない / null = 対応予定 / undefined = 確認中 */
