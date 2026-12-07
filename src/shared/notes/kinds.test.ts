@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { noteExtensionOf, noteKindOf, newHtmlNote } from "./kinds";
+import { isDrawioXml } from "@shared/foundation/drawioEditor";
+import { NEW_NOTE_EXTENSIONS, noteExtensionOf, noteKindOf, newHtmlNote, newNoteContent } from "./kinds";
 
 test("noteKindOf: .html・.htm は HTML、ほかは Markdown（大文字も）", () => {
   assert.equal(noteKindOf("資料/計画.html"), "html");
@@ -22,4 +23,12 @@ test("newHtmlNote: 題名を HTML の文字にして見出しと title に入れ
   assert.match(html, /<title>A &amp; &lt;B&gt;<\/title>/);
   assert.match(html, /<h1>A &amp; &lt;B&gt;<\/h1>/);
   assert.match(html, /<style>/);
+});
+
+test("newNoteContent: 新しく作るときの中身は、Markdown は空（null）・HTML はひな形・draw.io の図は編集画面で開ける空の図（拡張子は .drawio）", () => {
+  assert.equal(newNoteContent("markdown", "a"), null);
+  assert.equal(newNoteContent("html", "計画"), newHtmlNote("計画"));
+  const diagram = newNoteContent("drawio", "図");
+  assert.ok(diagram !== null && isDrawioXml(diagram) && diagram.includes("<mxGraphModel"));
+  assert.equal(NEW_NOTE_EXTENSIONS.drawio, ".drawio");
 });

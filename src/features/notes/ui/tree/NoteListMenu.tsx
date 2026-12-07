@@ -4,6 +4,7 @@ import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import type { NoteArea } from "@shared/notes/areas";
+import type { NewNoteKind } from "@shared/notes/kinds";
 import { newNoteCommand } from "@/features/notes/ui/newNote";
 import { noteMenuPlan, type NoteMenuTarget } from "./noteRowModel";
 
@@ -26,8 +27,8 @@ interface Props {
   /** ノートのフォルダ（パスをコピーの頭） */
   dir: string;
   onClose: () => void;
-  /** 新しいノート・HTML ノート・フォルダ（右クリックした所に作る） */
-  onCreate: (node: TreeNode | null, kind: "markdown" | "html" | "folder") => void;
+  /** 新しいノート・HTML ノート・draw.io の図・フォルダ（右クリックした所に作る） */
+  onCreate: (node: TreeNode | null, kind: NewNoteKind | "folder") => void;
   onRename: (path: string) => void;
   /** Finder で表示（"" はノートのフォルダ）。Mac のアプリでなければ出さない */
   onReveal: ((path: string) => void) | null;
@@ -91,6 +92,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
             新しいノート
           </MenuItem>
           <MenuItem onSelect={() => onCreate(node, "html")}>新しい HTML ノート</MenuItem>
+          <MenuItem onSelect={() => onCreate(node, "drawio")}>新しい draw.io の図</MenuItem>
           <MenuItem onSelect={() => onCreate(node, "folder")}>新しいフォルダ</MenuItem>
         </>
       )}

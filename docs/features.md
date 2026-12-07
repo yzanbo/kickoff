@@ -415,7 +415,7 @@
 ### ノートの画面・書く
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| NOTE-001 | ノート・フォルダを作る | notes | M |
+| NOTE-001 | ノート・draw.io の図・フォルダを作る | notes | M |
 | NOTE-002 | 名前を変える | notes | M |
 | NOTE-003 | ドラッグで動かす・Finder から入れる | notes | T:routes.import,noteImportModel,M |
 | NOTE-004 | いくつも選んでまとめて扱う | notes | M |

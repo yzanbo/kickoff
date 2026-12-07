@@ -1,5 +1,5 @@
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { NOTE_KIND_EXTENSIONS, noteExtensionOf, newHtmlNote, type NoteKind } from "@shared/notes/kinds";
+import { NEW_NOTE_EXTENSIONS, NOTE_KIND_EXTENSIONS, noteExtensionOf, newHtmlNote, newNoteContent, type NewNoteKind } from "@shared/notes/kinds";
 import { datedNoteName, safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
@@ -23,6 +23,7 @@ import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
 /** 新しく作るノート・フォルダの仮の名前（作ったらすぐ一覧で名前を変えてもらう。Finder の「名称未設定フォルダ」と同じ）。ノートは頭に作った日の日付を付ける（datedNoteName） */
 const UNTITLED_NOTE = "無題のノート";
+const UNTITLED_DIAGRAM = "無題の図";
 const UNTITLED_FOLDER = "名称未設定フォルダ";
 
 /** 一覧で名前を変えた結果（taken: 同じ名前があったので、書いた名前のまま書き直してもらう） */
@@ -67,11 +68,14 @@ export function useNoteActions(
   const entries = () => store.get(projectId).data?.entries ?? [];
   const areaBody = areaField(area);
 
-  /** 新しいノート（HTML なら、題名の見出しと <style> の入ったひな形から始める）。仮の名前「2026-11-09 無題のノート」（作った日の日付を頭に）ですぐ作る */
-  const createNote = async (folder: string, kind: NoteKind = "markdown") => {
-    const html = kind === "html";
-    const path = untitledPath(entries(), folder, datedNoteName(UNTITLED_NOTE, new Date()), NOTE_KIND_EXTENSIONS[kind]);
-    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, ...areaBody, ...(html ? { content: newHtmlNote(noteTitle(path)) } : {}) } }).then(() => {
+  /**
+   * 新しいノート（HTML なら、題名の見出しと <style> の入ったひな形から始める）。仮の名前「2026-11-09 無題のノート」（作った日の日付を頭に）ですぐ作る。
+   * draw.io の図は空の図の .drawio（仮の名前は「無題の図」）
+   */
+  const createNote = async (folder: string, kind: NewNoteKind = "markdown") => {
+    const path = untitledPath(entries(), folder, datedNoteName(kind === "drawio" ? UNTITLED_DIAGRAM : UNTITLED_NOTE, new Date()), NEW_NOTE_EXTENSIONS[kind]);
+    const content = newNoteContent(kind, noteTitle(path));
+    await notesApi("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path, ...areaBody, ...(content === null ? {} : { content }) } }).then(() => {
       refresh();
       onCreated?.(path, false);
     }, reportFailure("ノートを作れませんでした"));
