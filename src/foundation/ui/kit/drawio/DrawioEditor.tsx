@@ -1,8 +1,9 @@
 import "./DrawioEditor.css";
+import { useRef, type RefObject } from "react";
 import { drawioEditorUrl, isDrawioXml } from "@shared/foundation/drawioEditor";
 import { RenderFrameView } from "@/foundation/ui/kit/RenderFrameView";
 import { useAppliedTheme } from "@/foundation/ui/theme/useAppliedTheme";
-import { useDrawioEditor, type DrawioEditorOptions } from "./useDrawioEditor";
+import { useDrawioEditor, type DrawioBase, type DrawioEditorOptions } from "./useDrawioEditor";
 
 /**
  * draw.io の図（.drawio・.dio）を欄いっぱいに開く（開いたノート・ファイルのタブの「図で表示」「プレビュー」）。ふだんは帯のない見るだけの図
@@ -14,15 +15,17 @@ import { useDrawioEditor, type DrawioEditorOptions } from "./useDrawioEditor";
  */
 export default function DrawioEditor(props: Omit<DrawioEditorOptions, "dark">) {
   const theme = useAppliedTheme();
+  // 書きかけかを比べる基準は、作り直す枠でなくここで持つ（作り直しても崩さない）
+  const baseRef = useRef<DrawioBase | null>(null);
   if (!isDrawioXml(props.source())) {
     return <p className="muted small drawio-message">draw.io の図として開けません（中身が draw.io の XML ではありません）。元の XML は表示の切り替えで見られます。</p>;
   }
-  return <DrawioFrame key={`${theme}:${props.editing}`} {...props} dark={theme === "dark"} />;
+  return <DrawioFrame key={`${theme}:${props.editing}`} {...props} dark={theme === "dark"} baseRef={baseRef} />;
 }
 
 /** 読み込めるまでは枠を隠して「図の準備中…」 */
-function DrawioFrame(props: DrawioEditorOptions) {
-  const { frameRef, loading } = useDrawioEditor(props);
+function DrawioFrame({ baseRef, ...props }: DrawioEditorOptions & { baseRef: RefObject<DrawioBase | null> }) {
+  const { frameRef, loading } = useDrawioEditor(props, baseRef);
   return (
     <RenderFrameView
       frameRef={frameRef}
