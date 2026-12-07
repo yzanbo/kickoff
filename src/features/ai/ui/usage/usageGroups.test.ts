@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ProviderUsage } from "@shared/ai/usage";
 import { makeProviderStatus, makeProviderUsage } from "@shared/ai/testing";
-import { usageGroups } from "./usageGroups";
+import { groupPlanOf, usageGroups } from "./usageGroups";
 
 const service = (provider: ProviderUsage["provider"], patch: Partial<ProviderUsage> = {}): ProviderUsage =>
   makeProviderUsage(provider, { plan: "plus", windows: [{ key: "primary", label: "5時間", utilization: 10, resets_at: null }], ...patch });
@@ -40,4 +40,14 @@ test("API キーで動かす AI は「使った分の支払い」（枠を出さ
   });
   assert.deepEqual(kinds(groups), ["claude:plan", "gemini:pay"]);
   assert.deepEqual(groups.at(-1), { provider: "gemini", kind: "pay", guide });
+});
+
+test("groupPlanOf: plan は使用枠、service はサービス情報からプラン名を取り、pay・missing は null を返す", () => {
+  assert.equal(groupPlanOf({ provider: "claude", kind: "plan" }, service("claude", { plan: "ultra" })), "ultra");
+  assert.equal(groupPlanOf({ provider: "gemini", kind: "plan" }, service("gemini", { plan: null })), null);
+  assert.equal(groupPlanOf({ provider: "codex", kind: "plan" }, undefined), null);
+  assert.equal(groupPlanOf({ provider: "copilot", kind: "service", service: service("copilot", { plan: "pro" }) }, undefined), "pro");
+  assert.equal(groupPlanOf({ provider: "copilot", kind: "service", service: service("copilot", { plan: null }) }, undefined), null);
+  assert.equal(groupPlanOf({ provider: "claude", kind: "pay" }, service("claude", { plan: "ultra" })), null);
+  assert.equal(groupPlanOf({ provider: "cursor", kind: "missing", service: service("cursor", { plan: "pro" }) }, undefined), null);
 });

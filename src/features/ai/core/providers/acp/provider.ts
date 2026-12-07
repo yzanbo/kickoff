@@ -172,7 +172,12 @@ export class AcpProvider implements AgentProvider {
     if (!known || !this.spec.login) return { ...installed, logged_in: true, detail: this.spec.statusDetail };
     if ("error" in known) return { ...installed, logged_in: false, detail: `ログイン状態を取得できませんでした: ${known.error}` };
     if (!known.loggedIn) return { ...installed, logged_in: false, detail: this.spec.login.notLoggedIn };
-    return { ...installed, logged_in: true, detail: `${this.spec.statusDetail}${known.plan ? `（${known.plan}）` : ""}` };
+    return {
+      ...installed,
+      logged_in: true,
+      ...(known.plan ? { plan: known.plan } : {}),
+      detail: `${this.spec.statusDetail}${known.plan ? `（${known.plan} プラン）` : ""}`,
+    };
   }
 
   run(params: ProviderTurnParams, callbacks: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {

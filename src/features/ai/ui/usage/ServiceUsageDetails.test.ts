@@ -73,6 +73,8 @@ test("設定の Codex・Gemini（プランの枠の AI）: アカウント・補
   assert.ok(loggedOut.includes("Gemini にログインしていません") && !loggedOut.includes("API キーで使っている場合"));
   const weekly = panel(service({ provider: "gemini", plan: null, account: null, notes: [], windows: [{ key: "gemini-weekly", label: "週", utilization: 34, resets_at: null }] }));
   assert.equal((weekly.match(/role="meter"/g) ?? []).length, 1);
+  const geminiPro = panel(service({ provider: "gemini", plan: "pro", account: null, notes: [], windows: [{ key: "gemini-weekly", label: "週", utilization: 34, resets_at: null }] }));
+  assert.ok(geminiPro.includes("<h3>Gemini（Antigravity）</h3>") && geminiPro.includes("plan-chip") && geminiPro.includes(">Pro<"));
 });
 
 test("取得しないサービスも設定に案内を出し、枠のメーターは出さない", () => {
