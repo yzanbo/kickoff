@@ -104,11 +104,11 @@ test("Gemini は系統ごとにまとめて性能順に並べ、混ざる Claude
   assert.deepEqual(
     groups.map((g) => [g.family, g.items.map((i) => [i.version, i.label])]),
     [
-      ["Neon", [["4.1", "Neon 4.1"], ["4.0", "Neon 4.0"]]],
       ["Carbon", [["4.0", "Carbon 4.0"]]],
+      ["Neon", [["4.1", "Neon 4.1"], ["4.0", "Neon 4.0"]]],
       ["Hydrogen", [["4.0", "Hydrogen 4.0"]]],
       ["Flash", [["4.0", "Flash 4.0"]]],
-      ["Orchestrator", [["(Neon)", "Orchestrator (Neon)"], ["(Carbon)", "Orchestrator (Carbon)"], ["(Argon)", "Orchestrator (Argon)"]]],
+      ["Orchestrator", [["(Carbon)", "Orchestrator (Carbon)"], ["(Neon)", "Orchestrator (Neon)"], ["(Argon)", "Orchestrator (Argon)"]]],
       ["Claude Opus", [["5.5", "Claude Opus 5.5"]]],
       ["Claude Sonnet", [["5.5", "Claude Sonnet 5.5"]]],
     ],
@@ -126,7 +126,7 @@ test("Orchestrator 内の系統は既知の性能順で並び、未知の系統�
   ]);
   assert.deepEqual(
     groups.map((g) => [g.family, g.items.map((i) => i.version)]),
-    [["Orchestrator", ["(Neon)", "(Carbon)", "(Hydrogen)", "(Argon)", "(Beta)", "(Alpha)"]]],
+    [["Orchestrator", ["(Carbon)", "(Neon)", "(Hydrogen)", "(Argon)", "(Beta)", "(Alpha)"]]],
   );
 });
 

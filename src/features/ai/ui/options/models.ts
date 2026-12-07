@@ -4,7 +4,7 @@ import { EFFORT_LEVELS, PERMISSION_MODES, type EffortLevel, type PermissionMode 
 /** 各 AI の系統（性能の高い順。Gemini の一覧に混ざる Claude は後ろに置く） */
 const CLAUDE_FAMILIES = ["fable", "opus", "sonnet", "haiku"] as const;
 const CODEX_FAMILIES = ["astra", "sol", "terra", "luna"] as const;
-const GEMINI_FAMILIES = ["neon", "carbon", "hydrogen", "argon", "ultra", "pro", "flash"] as const;
+const GEMINI_FAMILIES = ["carbon", "neon", "hydrogen", "argon", "ultra", "pro", "flash"] as const;
 const FAMILY_ORDER = [...CLAUDE_FAMILIES, ...CODEX_FAMILIES, ...GEMINI_FAMILIES, "orchestrator", ...CLAUDE_FAMILIES.map((f) => `claude ${f}`)];
 const FAMILY_RANK = new Map(FAMILY_ORDER.map((name, i) => [name, i]));
 
