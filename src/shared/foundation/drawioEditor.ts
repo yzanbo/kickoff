@@ -47,8 +47,11 @@ export const DRAWIO_EDITOR_FILES = "src/foundation/ui/kit/drawio/vendor/webapp";
 /** 編集画面のファイルを配る場所（末尾の「/」まで。ページはこの場所そのもの、部品はこの下。コアの認証の外。開発版は Vite がコアへ回す） */
 export const DRAWIO_EDITOR_BASE = `/drawio-editor/${DRAWIO_VERSION}/`;
 
-/** 枠に読み込ませる URL（暗い見た目は起動の前に決めるので、クエリで渡す。中のスクリプトは dark=1 かだけを見る） */
-export const drawioEditorUrl = (dark: boolean): string => `${DRAWIO_EDITOR_BASE}?dark=${dark ? 1 : 0}`;
+/**
+ * 枠に読み込ませる URL（暗い見た目と、見るだけか直すかは起動の前に決めるので、クエリで渡す。中のスクリプトは dark=1・view=1 かだけを見る）。
+ * editing でなければ帯のない見るだけの図（VIEW_PARAMS）
+ */
+export const drawioEditorUrl = (dark: boolean, editing: boolean): string => `${DRAWIO_EDITOR_BASE}?dark=${dark ? 1 : 0}${editing ? "" : "&view=1"}`;
 
 /**
  * 起動の前に決める draw.io の URL のパラメーター（編集画面は location.search でなく、ここで作った urlParams を読む）。
@@ -80,6 +83,16 @@ const URL_PARAMS: Readonly<Record<string, string>> = {
 const DRAWIO_CONFIG = { compressXml: false, enabledTemplateSections: [], customTemplates: [], showStartScreen: false };
 
 /**
+ * 見るだけの図のときに足す値。chrome=0: draw.io の帯・図形の一覧・書式の欄のない、書けない表示（埋め込みのやり取りはそのまま）。
+ * ページの切り替えと拡大縮小は、マウスを動かすと図の下に出る小さな帯（draw.io の見るだけの表示の帯。狭い欄に入るよう小さくする: VIEWER_BAR_CLASS）で行う。
+ * noExport・noPrint: 帯の「画像で書き出す」「印刷」を出さない（枠の中からは保存も印刷もできない）
+ */
+const VIEW_PARAMS: Readonly<Record<string, string>> = { chrome: "0", noExport: "1", noPrint: "1" };
+
+/** 見るだけの表示の帯に付けるクラス（draw.io はクラスを付けず、アイコンを 36px で描くので、狭い欄では切れる） */
+const VIEWER_BAR_CLASS = "kickoff-viewer-bar";
+
+/**
  * 枠のページの中のスクリプト（ページに 1 つだけの書いたままのスクリプト。CSP はこの文字のハッシュだけを許す）。
  * 編集画面のスクリプトより先に流れ、起動の値を決め、外へ出る道（新しいウィンドウ・リンク・フォーム）を閉じる。
  * draw.io の起動の補助（bootstrap.js の mxscript・mxinclude・mxmeta）はここで作る（bootstrap.js は置き場所の振り分け・計測を含むので読まない）。
@@ -87,7 +100,9 @@ const DRAWIO_CONFIG = { compressXml: false, enabledTemplateSections: [], customT
  */
 export const DRAWIO_EDITOR_SCRIPT = `(() => {
   const params = ${JSON.stringify(URL_PARAMS)};
-  params.dark = new URLSearchParams(location.search).get("dark") === "1" ? "1" : "0";
+  const query = new URLSearchParams(location.search);
+  params.dark = query.get("dark") === "1" ? "1" : "0";
+  if (query.get("view") === "1") Object.assign(params, ${JSON.stringify(VIEW_PARAMS)});
   window.urlParams = params;
   window.mxIsElectron = false;
   window.DRAWIO_PUBLIC_BUILD = true;
@@ -115,12 +130,49 @@ export const DRAWIO_EDITOR_SCRIPT = `(() => {
     if (a && !(a.getAttribute("href") || "").startsWith("#")) e.preventDefault();
   }, true);
   addEventListener("submit", (e) => e.preventDefault(), true);
+  // 中身の差し替え（drawioReplaceMessage）。いまのページと差し替える中身の違いだけを当てる（draw.io が共同編集で使う patch と同じ道）ので、
+  // 見ているページ・拡大・スクロールの位置・選択は変わらない。draw.io の知らせの受け手より先に受けて止める（知らない頼みの答えを返させない）
+  let ui = null;
+  // 見るだけの表示の帯のページの数（「2 / 3」）と前後の矢印は、draw.io がページを選んだときにしか描き直さないので、差し替えでページが増減したら合わせる
+  // （帯の頭の 3 つが 前・ページの数・次。1 ページなら隠す）
+  const refreshViewerBar = () => {
+    const bar = ui.chromelessToolbar;
+    if (!ui.editor.chromeless || !bar) return;
+    const several = ui.pages.length > 1;
+    [...bar.children].slice(0, 3).forEach((e, i) => (e.style.display = several ? (i === 1 ? "inline-block" : "") : "none"));
+    if (several) ui.editor.fireEvent(new mxEventObject("pageSelected"));
+  };
+  const replace = (xml) => {
+    try {
+      const file = ui && ui.getCurrentFile();
+      const next = file && ui.pages ? ui.getPagesForXml(xml) : [];
+      if (next.length === 0) return false;
+      const count = ui.pages.length;
+      file.patch([ui.diffPages(ui.pages, next)]);
+      if (ui.pages.length !== count) refreshViewerBar();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  addEventListener("message", (e) => {
+    if (e.source !== parent || typeof e.data !== "string" || !e.data.startsWith('{"kickoff":')) return;
+    e.stopImmediatePropagation();
+    let m = null;
+    try {
+      m = JSON.parse(e.data);
+    } catch {}
+    if (m && m.kickoff === "replace" && typeof m.xml === "string") parent.postMessage(JSON.stringify({ event: "kickoff-replace", ok: replace(m.xml) }), "*");
+  });
   addEventListener("load", () => {
     window.ICONSEARCH_PATH = null;
     window.ICON_SERVICE_PATH = null;
     if (window.Graph) Graph.prototype.openLink = () => null;
     if (window.mxStencilRegistry) mxStencilRegistry.allowEval = false;
-    App.main();
+    App.main((app) => {
+      ui = app;
+      if (app.chromelessToolbar) app.chromelessToolbar.classList.add(${JSON.stringify(VIEWER_BAR_CLASS)});
+    });
   });
 })();`;
 
@@ -132,7 +184,8 @@ export const DRAWIO_EDITOR_HTML = [
   '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="x-dns-prefetch-control" content="off">',
   '<link rel="stylesheet" href="styles/grapheditor.css">',
   // ページの帯の右端の draw.io のリポジトリへのリンク（外のページ。押しても開かないので出さない）
-  '<style>a[href^="https://github.com/jgraph/"]{display:none!important}</style>',
+  '<style>a[href^="https://github.com/jgraph/"]{display:none!important}',
+  `.${VIEWER_BAR_CLASS}{padding:6px 6px 4px!important;max-width:calc(100% - 16px)}.${VIEWER_BAR_CLASS}>span{padding:0 4px!important}.${VIEWER_BAR_CLASS} img{width:22px!important}.${VIEWER_BAR_CLASS}>div{margin-top:3px!important;font-size:12px!important}</style>`,
   `<script>${DRAWIO_EDITOR_SCRIPT}</script>`,
   // 編集画面の本体（図形の束 shapes・全図形の束 stencils・拡張 extensions は、起動の途中で本体が自分で読む）
   '<script src="js/app.min.js"></script>',
@@ -154,8 +207,16 @@ export function drawioEditorCsp(scriptHash: string, origin: string): string {
   });
 }
 
-/** 編集画面から届く知らせ（形を確かめたもの。init = 起動した / load = 図を読み込んだ / change = 直した（autosave） / save = 保存の頼み（⌘S）） */
-export type DrawioEditorEvent = { type: "init" } | { type: "load" } | { type: "change"; xml: string } | { type: "save"; xml: string };
+/**
+ * 編集画面から届く知らせ（形を確かめたもの。init = 起動した / load = 図を読み込んだ / change = 直した（autosave） / save = 保存の頼み（⌘S） /
+ * replaced = 中身の差し替え（drawioReplaceMessage）を終えた（ok でなければ当てられなかったので、読み込み直す））
+ */
+export type DrawioEditorEvent =
+  | { type: "init" }
+  | { type: "load" }
+  | { type: "change"; xml: string }
+  | { type: "save"; xml: string }
+  | { type: "replaced"; ok: boolean };
 
 /**
  * 編集画面から届いた postMessage の中身（proto=json の JSON の文字）を、決まった形のときだけ読む（送り主のウィンドウの確かめは受ける側。
@@ -180,6 +241,8 @@ export function drawioEditorEvent(data: unknown): DrawioEditorEvent | null {
       return typeof m.xml === "string" ? { type: "change", xml: m.xml } : null;
     case "save":
       return typeof m.xml === "string" ? { type: "save", xml: m.xml } : null;
+    case "kickoff-replace":
+      return { type: "replaced", ok: m.ok === true };
     default:
       return null;
   }
@@ -193,7 +256,13 @@ export function drawioLoadMessage({ xml, dark, readOnly }: { xml: string; dark: 
   return JSON.stringify({ action: "load", xml, dark, readOnly, autosave: readOnly ? 0 : 1, saveAndExit: "0", noSaveBtn: "1", noExitBtn: "1" });
 }
 
-/** 保存できた（または書きかけを捨てた）ことを編集画面に伝える頼み（draw.io の「変更あり」の印を下ろす） */
+/**
+ * 開いている図の中身を、枠を作り直さずに差し替える頼み（ほかで変わって読み直したとき。枠の中のスクリプト DRAWIO_EDITOR_SCRIPT が受ける）。
+ * 見ているページ・拡大・位置は保つ。終わると replaced の知らせが届く
+ */
+export const drawioReplaceMessage = (xml: string): string => JSON.stringify({ kickoff: "replace", xml });
+
+/** 保存できたことを編集画面に伝える頼み（draw.io の「変更あり」の印を下ろす） */
 export const DRAWIO_SAVED_MESSAGE = JSON.stringify({ action: "status", modified: false });
 
 /** 新しい空の図（ノートの「新しく作る」の draw.io の図。draw.io が空の図を保存したときと同じ形の、縮めない XML） */

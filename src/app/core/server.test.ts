@@ -50,7 +50,7 @@ test("draw.io の編集画面のページは認証の外で、頼みの出どこ
   fs.writeFileSync(path.join(dir, "js", "app.min.js"), "/* app */");
   fs.writeFileSync(path.join(dir, "index.html"), "<p>");
   const { app } = setup({ drawioEditorDir: dir });
-  const page = await app.request(`http://127.0.0.1:4318${drawioEditorUrl(true)}`);
+  const page = await app.request(`http://127.0.0.1:4318${drawioEditorUrl(true, false)}`);
   assert.equal(page.status, 200);
   const hash = createHash("sha256").update(DRAWIO_EDITOR_SCRIPT, "utf8").digest("base64");
   assert.equal(page.headers.get("content-security-policy"), drawioEditorCsp(hash, "http://127.0.0.1:4318"));

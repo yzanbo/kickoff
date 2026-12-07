@@ -48,7 +48,8 @@ const message = (text: string) => <p className="muted small diff-message">{text}
  * ファイルの中身。開く・保存・ほかで変わったときの読み直し・未保存の登録は文書の土台（useFileDocument → useDocument）で、ここはどれを描くかだけ。
  * 開いたらすぐ書ける編集の部品（CodeEditor。⌘S・保存ボタン）、行番号の横に Git との違いの帯。ほかで変わったのに書きかけがあれば conflict の帯で選ばせる。
  * 途中までのファイルは読むだけの表、画像はプレビュー、SVG・draw.io の図・Markdown・HTML はプレビューとコードを切り替える（usePreviewMode）。
- * draw.io の図のプレビューは編集画面（DrawioEditor。直すと未保存、⌘S で保存）。直した図をコードに写すため、プレビューの間はコードの部品を外し、戻したら書きかけから作り直す。
+ * draw.io の図のプレビューはふだん見るだけで、見出しの「図を編集」を押したときだけ編集画面（DrawioEditor。直すと未保存、⌘S で保存。編集をやめても書きかけは残る）。
+ * ほかで変わって読み直したら、図は作り直さずに中身を差し替える。直した図をコードに写すため、プレビューの間はコードの部品を外し、戻したら書きかけから作り直す。
  * 差分から編集するとき（diffBase）は、VS Code と同じく差分を見ながら編集する（左に元の中身、右に編集する中身）。
  * 中身の右クリックは、編集の部品でも Kickoff のメニュー（useCodeMenu）
  */
@@ -69,6 +70,9 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
   const diffing = typeof original === "string";
   const preview = usePreviewMode(path, line !== undefined || Boolean(diffBase) || autoFocus);
   const { previewing, kind } = preview;
+  // draw.io の図を編集画面で開いているファイル（書けるときだけ。ほかのファイルへ移ったら見るだけに戻る）
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const drawioEdit = previewing && kind === "drawio" && base ? { editing: editingKey === key, set: (on: boolean) => setEditingKey(on ? key : null) } : null;
   const [wrap, setWrap] = useSetting(storage.settings.wordWrap);
   const quickDiffBase = useQuickDiffBase(target, path, git, base ? (file?.content ?? null) : null);
   const blame = useBlame(target, path, git, base?.hash ?? null);
@@ -86,6 +90,7 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
         state={{ ...state, title: base && diffing ? diffTitle : undefined }}
         wrap={{ shown: kind !== "raster" && !previewing && Boolean(base || readOnly), on: wrap, set: setWrap }}
         preview={preview}
+        drawioEdit={drawioEdit}
         onTogglePreview={() => preview.toggle(getValue.current?.() ?? null)}
         goToDiff={base && diffing ? goToDiff : null}
         save={base && { dirty: doc.dirty, busy: doc.status === "saving", run: () => void doc.save() }}
@@ -104,9 +109,10 @@ export function FileView({ projectId, repoPath, path, line, git, diffBase, onSav
             kind === "drawio" ? (
               <Suspense fallback={message("図の準備中…")}>
                 <DrawioEditor
-                  key={`${key}:${doc.revision}:${revision}`}
+                  key={key}
                   source={() => (base ? (doc.text() ?? base.content) : previewSource)}
-                  readOnly={!base}
+                  revision={doc.revision}
+                  editing={drawioEdit?.editing ?? false}
                   title={baseName(path)}
                   dirty={doc.dirty}
                   onChange={change}

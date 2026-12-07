@@ -4,7 +4,7 @@ import { baseName } from "@shared/foundation/path";
 import { noteKindOf } from "@shared/notes/kinds";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteArea } from "@shared/notes/areas";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { registerNoteSelection } from "@/features/userView/ui";
 import { storage } from "@/features/notes/ui/storage";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -26,6 +26,7 @@ import { NoteImagesProvider } from "@/features/remoteImages/ui";
 import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
 import { useNoteEditMenu } from "./useNoteEditMenu";
 import { NoteReadOnlyTag, NoteSaveState, NoteViewToggle } from "./NoteHeadTools";
+import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
 import { NoteTitleField } from "./NoteTitleField";
 import { useNoteTitle } from "./useNoteTitle";
 import { isTextViewer, noteSharesWithAi, noteViewerOf, type NoteTextViewer } from "./viewers/noteViewerModel";
@@ -87,8 +88,9 @@ export function NoteView(props: NoteViewProps) {
  * AI に見せないノート（area が ai_hidden）は、AI に渡す操作（ノートのチャット・下の入力欄・チャットに足す・引用・利用者が見ているものの選んだ文・issue にする）を出さない。
  * 隠しファイルも、ノートのチャット・下の入力欄・チャットに足す・引用を出さない（noteSharesWithAi）。
  * 文字のファイル（viewer が text）は表示の切り替えを出さず、いつも元の文字のまま書く。CSV・TSV（csv）は表 / 元の文字を切り替え（表は書けず、元の文字で書いて ⌘S）、
- * 表に戻すと書きかけから表を作り直す。draw.io の図（drawio）も図 / 元の文字で、図は閉じた枠の編集画面（DrawioEditor）で直す（直すと未保存、⌘S で保存）。
- * 図で見ている間は元の文字の部品を外し、元の文字に戻したら書きかけから作り直す（直した図を元の文字に写すため）。
+ * 表に戻すと書きかけから表を作り直す。draw.io の図（drawio）も図 / 元の文字で、図はふだん見るだけ（DrawioEditor）。見出しの「図を編集」を押したときだけ
+ * 編集画面で直す（直すと未保存、⌘S で保存。編集をやめても書きかけは残る。編集画面かはノートごとに覚えず、開き直すと見るだけ）。
+ * ほかで変わって読み直したら、図は作り直さずに中身を差し替える。図で見ている間は元の文字の部品を外し、元の文字に戻したら書きかけから作り直す（直した図を元の文字に写すため）。
  * ノートでないファイルの見出しには「Finder で表示」「既定のアプリで開く」も置く。
  * 隠しファイルは見るだけ（書けない部品・題名・「見るだけ」の印。⌘S・書きかけを残す・離れる前の確かめもない）。文字として読めないファイルは枠（NoteFileView）の中の案内にする
  */
@@ -134,6 +136,9 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   const page = kind === "html" && view === "preview";
   const table = viewer === "csv" && view === "preview";
   const diagram = viewer === "drawio" && view === "preview";
+  // draw.io の図を編集画面で開いているノート（ほかのノートへ移ったら見るだけに戻る）
+  const [editingPath, setEditingPath] = useState<string | null>(null);
+  const editing = diagram && !readOnly && editingPath === path;
   const unreadable = doc.file && (doc.file.binary || doc.file.truncated);
   // 選んでいる文（利用者が見ているものの知らせが読む。AI の get_user_view。AI に見せないノートは渡さない）
   useEffect(() => (aiHidden ? undefined : registerNoteSelection(projectId, path, () => editor.current?.selectedText() ?? "")), [projectId, path, aiHidden]);
@@ -155,6 +160,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
         <NoteTitleField path={path} title={title} savedTitle={savedTitle} onTitle={setTitle} onSave={save} editMenu={editMenu} readOnly={readOnly} />
         {readOnly ? <NoteReadOnlyTag /> : <NoteSaveState status={doc.status} titleChanged={titleChanged} shown={doc.initial !== null} savable={doc.initial !== null} onSave={saveNow} />}
         {viewer !== "text" && <NoteViewToggle kind={viewer === "document" ? noteKind : viewer} value={view} onChange={setView} />}
+        {diagram && !readOnly && doc.initial !== null && <DrawioEditToggle editing={editing} onChange={(on) => setEditingPath(on ? path : null)} />}
         {targets.main && doc.initial !== null && (
           <IconButton icon={AddToChat} label={`${targets.main.name}に追加`} title="このノートの押した時点の中身を、開いたチャットの入力欄にチップで足します（送ると AI が写しを読みます。元のノートを直してほしいときはそう頼んでください）" onClick={() => targets.main?.add("", null)} />
         )}
@@ -186,9 +192,10 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
             {diagram && (
               <Suspense fallback={<p className="muted small note-message">図の準備中…</p>}>
                 <DrawioEditor
-                  key={`${path}:${doc.revision}`}
+                  key={path}
                   source={() => doc.text() ?? doc.initial ?? ""}
-                  readOnly={readOnly}
+                  revision={doc.revision}
+                  editing={editing}
                   title={baseName(path)}
                   dirty={doc.dirty}
                   onChange={doc.setText}
