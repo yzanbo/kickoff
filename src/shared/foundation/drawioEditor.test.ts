@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, DRAWIO_SAVED_MESSAGE, drawioEditorCsp, drawioEditorEvent, drawioEditorUrl, drawioLoadMessage, drawioReplaceMessage, isDrawioFile, isDrawioXml } from "./drawioEditor";
+import { DRAWIO_EDITOR_BASE, DRAWIO_EDITOR_HTML, DRAWIO_EDITOR_SCRIPT, DRAWIO_EXPORT_MESSAGE, DRAWIO_SAVED_MESSAGE, drawioEditorCsp, drawioEditorEvent, drawioEditorUrl, drawioLoadMessage, drawioReplaceMessage, isDrawioFile, isDrawioXml } from "./drawioEditor";
 
 test("isDrawioFile: .drawio・.dio（大文字も）だけ。書き出した .drawio.svg・.drawio.png や拡張子だけの名前は違う", () => {
   for (const path of ["図.drawio", "a/b/構成.DIO", "x.Drawio"]) assert.equal(isDrawioFile(path), true, path);
@@ -19,8 +19,11 @@ test("drawioEditorEvent: 編集画面の JSON の知らせを決まった形の�
   assert.deepEqual(drawioEditorEvent('{"event":"load","xml":"<mxfile/>"}'), { type: "load" });
   assert.deepEqual(drawioEditorEvent('{"event":"autosave","xml":"<mxfile/>"}'), { type: "change", xml: "<mxfile/>" });
   assert.deepEqual(drawioEditorEvent('{"event":"save","xml":"<mxfile/>","exit":false}'), { type: "save", xml: "<mxfile/>" });
-  assert.deepEqual(drawioEditorEvent('{"event":"kickoff-replace","ok":true}'), { type: "replaced", ok: true });
-  assert.deepEqual(drawioEditorEvent('{"event":"kickoff-replace","ok":"yes"}'), { type: "replaced", ok: false });
+  assert.deepEqual(drawioEditorEvent('{"event":"kickoff-replace","ok":true}'), { type: "replaced", ok: true, xml: null });
+  assert.deepEqual(drawioEditorEvent('{"event":"kickoff-replace","ok":true,"xml":"<mxfile/>"}'), { type: "replaced", ok: true, xml: "<mxfile/>" });
+  assert.deepEqual(drawioEditorEvent('{"event":"kickoff-replace","ok":"yes","xml":"<mxfile/>"}'), { type: "replaced", ok: false, xml: null });
+  assert.deepEqual(drawioEditorEvent('{"event":"kickoff-export","xml":"<mxfile/>"}'), { type: "exported", xml: "<mxfile/>" });
+  assert.deepEqual(drawioEditorEvent('{"event":"kickoff-export","xml":null}'), { type: "exported", xml: null });
   for (const bad of ['{"event":"save"}', '{"event":"autosave","xml":1}', '{"event":"exit"}', '{"event":"merge"}', "null", "{", "", '"init"']) assert.equal(drawioEditorEvent(bad), null, bad);
   // proto=json の知らせは文字だけ（オブジェクトのまま届いたものは別の送り主）
   assert.equal(drawioEditorEvent({ event: "init" }), null);
@@ -48,6 +51,10 @@ test("drawioReplaceMessage: 差し替えの頼みは枠の中のスクリプト�
   assert.ok(message.startsWith('{"kickoff":'));
   assert.deepEqual(JSON.parse(message), { kickoff: "replace", xml: '<mxfile><diagram id="a"/></mxfile>' });
   assert.ok(DRAWIO_EDITOR_SCRIPT.includes(`startsWith('{"kickoff":')`) && DRAWIO_EDITOR_SCRIPT.includes('"kickoff-replace"'));
+  // 書き出しの頼みも同じ頭で、枠の中のスクリプトが答える
+  assert.ok(DRAWIO_EXPORT_MESSAGE.startsWith('{"kickoff":'));
+  assert.deepEqual(JSON.parse(DRAWIO_EXPORT_MESSAGE), { kickoff: "export" });
+  assert.ok(DRAWIO_EDITOR_SCRIPT.includes('"kickoff-export"'));
 });
 
 test("drawioEditorCsp: 読み込みと通信は本体の出どころの編集画面の部品の下と data:・blob: だけで、'self' も外も許さない", () => {

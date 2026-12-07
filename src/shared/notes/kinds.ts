@@ -1,6 +1,6 @@
 // ノートの種類（Markdown / HTML）。拡張子で決める（中身は見ない）。コアと画面で同じ結果にする
 
-import { NEW_DRAWIO_DIAGRAM } from "@shared/foundation/drawioEditor";
+import { NEW_DRAWIO_DIAGRAM } from "@shared/foundation/drawioContent";
 
 /** ノートの種類（markdown = Markdown のノート。HTML 以外の文字のファイルもこれで開く / html = HTML と CSS で書いたページのノート） */
 const NOTE_KINDS = ["markdown", "html"] as const;

@@ -57,7 +57,8 @@ export const drawioEditorUrl = (dark: boolean, editing: boolean): string => `${D
  * 起動の前に決める draw.io の URL のパラメーター（編集画面は location.search でなく、ここで作った urlParams を読む）。
  * embed・proto=json: 親の画面と JSON の postMessage でやり取りする。offline・stealth: クラウドの保存先・外のサービスを出さない。
  * plugins・math: プラグインと数式（外から読む）を出さない。saveAndExit・noSaveBtn・noExitBtn: 保存と閉じるのボタンを出さない（保存は Kickoff の見出しと ⌘S）。
- * modified=0: 未保存の文を draw.io の帯に出さない（Kickoff の見出しに出す）。lang: 日本語。splash: 最初の案内を出さない
+ * modified=0: 未保存の文を draw.io の帯に出さない（Kickoff の見出しに出す）。lang: 日本語。splash: 最初の案内を出さない。
+ * ページの表示（pv）は決めない（図の page の値に従わせる。決めると、直したページを離れたときに draw.io がその値を図に書き込む）
  */
 const URL_PARAMS: Readonly<Record<string, string>> = {
   embed: "1",
@@ -72,7 +73,6 @@ const URL_PARAMS: Readonly<Record<string, string>> = {
   noExitBtn: "1",
   modified: "0",
   splash: "0",
-  pv: "0",
   spin: "1",
 };
 
@@ -155,6 +155,21 @@ export const DRAWIO_EDITOR_SCRIPT = `(() => {
       return false;
     }
   };
+  // いまの中身を、直した知らせ（autosave）と同じ形で書き出す（書きかけかを比べる基準。DRAWIO_EXPORT_MESSAGE・差し替えの答え）。
+  // 開いていないページも draw.io の形に書き直させる（draw.io は開いていないページを読み込んだ文字のまま書き出し、開くと書き直すので、
+  // AI などが書いた図は、ページを開いただけで中身が変わったように見える。直したページを離れたときと同じ道で、以後の知らせもこの形になる）
+  const exported = () => {
+    try {
+      for (const page of ui.pages || []) {
+        if (page === ui.currentPage) continue;
+        if (page.root == null) ui.updatePageRoot(page);
+        page.invalidateNode();
+      }
+      return ui.getFileData(true);
+    } catch {
+      return null;
+    }
+  };
   addEventListener("message", (e) => {
     if (e.source !== parent || typeof e.data !== "string" || !e.data.startsWith('{"kickoff":')) return;
     e.stopImmediatePropagation();
@@ -162,7 +177,12 @@ export const DRAWIO_EDITOR_SCRIPT = `(() => {
     try {
       m = JSON.parse(e.data);
     } catch {}
-    if (m && m.kickoff === "replace" && typeof m.xml === "string") parent.postMessage(JSON.stringify({ event: "kickoff-replace", ok: replace(m.xml) }), "*");
+    const reply = (message) => parent.postMessage(JSON.stringify(message), "*");
+    if (m && m.kickoff === "replace" && typeof m.xml === "string") {
+      const ok = replace(m.xml);
+      reply({ event: "kickoff-replace", ok, xml: ok ? exported() : null });
+    }
+    if (m && m.kickoff === "export") reply({ event: "kickoff-export", xml: exported() });
   });
   addEventListener("load", () => {
     window.ICONSEARCH_PATH = null;
@@ -209,14 +229,16 @@ export function drawioEditorCsp(scriptHash: string, origin: string): string {
 
 /**
  * 編集画面から届く知らせ（形を確かめたもの。init = 起動した / load = 図を読み込んだ / change = 直した（autosave） / save = 保存の頼み（⌘S） /
- * replaced = 中身の差し替え（drawioReplaceMessage）を終えた（ok でなければ当てられなかったので、読み込み直す））
+ * replaced = 中身の差し替え（drawioReplaceMessage）を終えた（ok でなければ当てられなかったので、読み込み直す） / exported = DRAWIO_EXPORT_MESSAGE の答え）。
+ * replaced・exported の xml は、そのときの中身を autosave と同じ形で書き出したもの（書き出せなければ null）
  */
 export type DrawioEditorEvent =
   | { type: "init" }
   | { type: "load" }
   | { type: "change"; xml: string }
   | { type: "save"; xml: string }
-  | { type: "replaced"; ok: boolean };
+  | { type: "replaced"; ok: boolean; xml: string | null }
+  | { type: "exported"; xml: string | null };
 
 /**
  * 編集画面から届いた postMessage の中身（proto=json の JSON の文字）を、決まった形のときだけ読む（送り主のウィンドウの確かめは受ける側。
@@ -242,7 +264,9 @@ export function drawioEditorEvent(data: unknown): DrawioEditorEvent | null {
     case "save":
       return typeof m.xml === "string" ? { type: "save", xml: m.xml } : null;
     case "kickoff-replace":
-      return { type: "replaced", ok: m.ok === true };
+      return { type: "replaced", ok: m.ok === true, xml: m.ok === true && typeof m.xml === "string" ? m.xml : null };
+    case "kickoff-export":
+      return { type: "exported", xml: typeof m.xml === "string" ? m.xml : null };
     default:
       return null;
   }
@@ -262,18 +286,8 @@ export function drawioLoadMessage({ xml, dark, readOnly }: { xml: string; dark: 
  */
 export const drawioReplaceMessage = (xml: string): string => JSON.stringify({ kickoff: "replace", xml });
 
+/** いまの中身を書き出させる頼み（読み込んだ直後の基準にする。exported の知らせが届く） */
+export const DRAWIO_EXPORT_MESSAGE = JSON.stringify({ kickoff: "export" });
+
 /** 保存できたことを編集画面に伝える頼み（draw.io の「変更あり」の印を下ろす） */
 export const DRAWIO_SAVED_MESSAGE = JSON.stringify({ action: "status", modified: false });
-
-/** 新しい空の図（ノートの「新しく作る」の draw.io の図。draw.io が空の図を保存したときと同じ形の、縮めない XML） */
-export const NEW_DRAWIO_DIAGRAM = `<mxfile>
-  <diagram name="ページ1" id="page-1">
-    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-      </root>
-    </mxGraphModel>
-  </diagram>
-</mxfile>
-`;
