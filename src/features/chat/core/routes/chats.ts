@@ -144,11 +144,12 @@ export function chatRoutes({ store, streamingText, runner, approvals, workplace,
       },
     },
     // 確認した（未読を消す）。event_id = 画面で一番下まで見た記録。それより新しい返答が届いていれば、まだ見ていないので消さない。
-    // event_id がなければ、手で選んだ「既読にする」（メニュー・既読ボタン）で、そのまま消し、残っている失敗も確認したにする（一番下まで見ただけでは失敗は消さない）
+    // event_id がなければ、手で選んだ「既読にする」（メニュー・既読ボタン）で、そのまま消し、残っている失敗も確認したにする（一番下まで見ただけでは失敗は消さない）。
+    // keep_failure は見出しの右クリックでまとめて既読にしたとき: 中を見ずに押すので、未読の印だけを消して失敗は手当てまで残す
     "POST /api/chats/:chatId/seen": {
-      body: z.object({ event_id: z.number().int().optional() }),
-      run: ({ chatId: chat, body: { event_id } }) => {
-        if (event_id === undefined) return store.chats.markSeen(chat.id, true);
+      body: z.object({ event_id: z.number().int().optional(), keep_failure: z.boolean().optional() }),
+      run: ({ chatId: chat, body: { event_id, keep_failure } }) => {
+        if (event_id === undefined) return store.chats.markSeen(chat.id, !keep_failure);
         return !chat.unread || store.events.latestUnreadId(chat.id) > event_id ? chat : store.chats.markSeen(chat.id, false);
       },
     },

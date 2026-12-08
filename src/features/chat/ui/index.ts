@@ -72,6 +72,7 @@ export { useChatsLinkedTo } from "./store/linkedChats";
 export { chooseBusyWorkplaceAction } from "./workplace/busyWorkplace";
 export { LineageTrail } from "./parts/LineageTrail";
 export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";
+export { BulkSeenItem, ProjectBulkSeenItem } from "./parts/BulkSeenItem";
 export { readHolds } from "./state/readHolds";
 export { reportReadFailure, setChatRead, toggleChatsRead } from "./state/readToggle";
 export { chatCommands, chatKeys, shownChatCommands } from "./keys";

@@ -14,6 +14,7 @@ import { storage } from "./storage";
 import { pressedLeftOfName } from "@/foundation/ui/kit/layout/FoldToggle";
 import { changeProject, confirmRestoreProject, ProjectMark, ProjectTags, useProjectMenu } from "@/features/projects/ui";
 import { GroupPickMenu } from "@/features/groups/ui";
+import { ProjectBulkSeenItem } from "@/features/chat/ui";
 import type { CountedColumn, StateCounts } from "@shared/chat/stateCounts";
 
 /**
@@ -78,7 +79,14 @@ export function WorkspaceHead({
         className={cx("workspace-head", active && "active", project.archived_at && "archived")}
         draggable={Boolean(headDrag)}
         title={headDrag ? `ドラッグでプロジェクトを並べ替える（${menuHint}）` : menuHint}
-        onContextMenu={(e) => projectMenu.open(e, project, { onCreateGroup, collapse: { collapsed, toggle: onToggleCollapsed }, icon: { shown: headIcon, toggle: () => setHeadIcon(!headIcon) } })}
+        onContextMenu={(e) =>
+          projectMenu.open(e, project, {
+            onCreateGroup,
+            collapse: { collapsed, toggle: onToggleCollapsed },
+            icon: { shown: headIcon, toggle: () => setHeadIcon(!headIcon) },
+            read: <ProjectBulkSeenItem projectId={project.id} />,
+          })
+        }
         onClick={(e) => {
           // カードの矢印以外のところを押すと、選んで開く / 開閉する。中のボタン（矢印・ピン・状態の数・＋）はそちらの動き
           if ((e.target as HTMLElement).closest("button, a, input, select")) return;

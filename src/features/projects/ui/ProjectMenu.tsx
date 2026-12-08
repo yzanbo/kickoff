@@ -42,6 +42,8 @@ export interface ProjectMenuExtras {
   collapse?: { collapsed: boolean; toggle: () => void };
   /** 名前の前のアイコンを出すか（開いた場所の見出しすべてに効く。✓ のとおりに出し、名前が切れても隠さない） */
   icon?: IconToggle;
+  /** プロジェクトのチャットをまとめて既読にする項目（上の機能が渡す「◯ 件を既読にする」。このプロジェクトのまとまりの「作業中・待ちのチャットを一覧」の下に置く） */
+  read?: ReactNode;
 }
 
 /** 名前の前のアイコンの表示の切り替え（サイドバーの見出し・画面の見出しの切り替えで、場所ごとに 1 つ） */
@@ -139,6 +141,7 @@ function ProjectMenu({
       {item("new", <SquarePen size={14} />, "新しいチャット", () => openTarget({ kind: "newChat", projectId: project.id }))}
       {extras?.onCreateGroup && item("group", <FolderPlus size={14} />, "グループを作成", extras.onCreateGroup)}
       {item("active", <Activity size={14} />, ACTIVE_CHATS_LABEL, () => openAppDialog("activeChats", { projectId: project.id }))}
+      {extras?.read}
       {canOpenExternal() && item("finder", <FolderOpen size={14} />, "Finder で開く", () => void openExternal({ kind: "path", path: project.repo_path }))}
 
       <div className="menu-separator" role="separator" />
@@ -186,7 +189,7 @@ function ProjectMenu({
   );
 }
 
-/** 共通の右クリックメニュー: 新しいチャット・グループを作成・作業中・待ちのチャットを一覧・作業フォルダを Finder で表示・チャット一覧の開閉だけ */
+/** 共通の右クリックメニュー: 新しいチャット・グループを作成・作業中・待ちのチャットを一覧・まとめて既読にする・作業フォルダを Finder で表示・チャット一覧の開閉だけ */
 function CommonMenu({
   at,
   project,
@@ -205,6 +208,7 @@ function CommonMenu({
       {item("new", <SquarePen size={14} />, "新しいチャット", () => openTarget({ kind: "newChat", projectId: project.id }))}
       {extras?.onCreateGroup && item("group", <FolderPlus size={14} />, "グループを作成", extras.onCreateGroup)}
       {item("active", <Activity size={14} />, ACTIVE_CHATS_LABEL, () => openAppDialog("activeChats", { projectId: project.id }))}
+      {extras?.read}
       {/* 作業フォルダ（AI が動く .common-work）は共通の画面に出さないので、ここからだけ開ける */}
       {canOpenExternal() && item("finder", <FolderOpen size={14} />, "作業フォルダを Finder で表示", () => void openExternal({ kind: "path", path: project.repo_path }))}
       {extras?.collapse &&

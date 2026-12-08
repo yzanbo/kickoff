@@ -35,6 +35,8 @@ export const chatsApi = {
   setChatGroup: (chatId: number, groupId: number | null) => patchChat(chatId, { group_id: groupId }),
   /** eventId: 一番下まで見た記録（それより新しい返答があれば、未読のまま） */
   markSeen: (chatId: number, eventId?: number) => request<Chat>("POST", `/api/chats/${chatId}/seen`, eventId === undefined ? undefined : { event_id: eventId }),
+  /** 未読の印だけを消す（残っている失敗は確認したにしない。見出しの右クリックでまとめて既読にするとき） */
+  clearUnread: (chatId: number) => request<Chat>("POST", `/api/chats/${chatId}/seen`, { keep_failure: true }),
   markUnseen: (chatId: number) => request<Chat>("POST", `/api/chats/${chatId}/unseen`),
   /** 手動の並び（サイドバーの並び順「手動順」）を ids の順にする（並べたチャットが並びの順に返る） */
   reorderChats: (projectId: number, ids: number[]) => request<Chat[]>("PUT", `/api/projects/${projectId}/chats/order`, { ids }),
