@@ -314,7 +314,7 @@
 {"role":"button","name":"","depth":3,"visible":true,"state":["pressed=false"]},
 {"role":"img","name":"lucide-circle-dot","depth":4,"visible":true},
 {"role":"text","name":"状態","depth":4,"visible":true},
-{"role":"radiogroup","name":"段（スイムレーン）の分け方","depth":2,"visible":true},
+{"role":"radiogroup","name":"レーンの分け方","depth":2,"visible":true},
 {"role":"radio","name":"","depth":3,"visible":true,"state":["checked=true"]},
 {"role":"img","name":"lucide-square","depth":4,"visible":true},
 {"role":"text","name":"分けない","depth":4,"visible":true},
