@@ -4,7 +4,8 @@ import type { AgentState, BoardColumn, Chat } from "@shared/chat/types";
 
 /**
  * 失敗が残っているか: 最後の作業が失敗で終わり（status = failed）、自動の再開を待っておらず、まだ確認していない（failure_handling が null）。
- * 読んだ（unread を消した）だけでは消えず、次の作業が始まる・「既読にする」・アーカイブで手当てする
+ * 読んだ（unread を消した）だけでは消えず、次の作業が始まる・「既読にする」・アーカイブで手当てする。
+ * コアの店（chatFailure.ts の FAILURE_REMAINS_SQL）が SQL で同じ条件を持つ（変えたら両方）
  */
 export const failureRemains = (chat: Pick<Chat, "status" | "failure_handling">): boolean => chat.status === "failed" && chat.failure_handling === null;
 
