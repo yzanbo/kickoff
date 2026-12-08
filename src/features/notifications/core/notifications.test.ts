@@ -51,12 +51,12 @@ test("親・先祖のチャットを見ているとき: 子孫の完了・失敗
 });
 
 test("aiNotice: Mac の通知には本文とプロジェクト名、プッシュにはチャットの名前と「AI からの知らせ」だけ", () => {
-  const notice = aiNotice(makeChat(4, { project_id: 2, title: "移行", parent_chat_id: 1 }), "1 段目が済みました", "app");
+  const notice = aiNotice(makeChat(4, { project_id: 2, title: "移行", parent_chat_id: 1 }), "1 つ目のステップが済みました", "app");
   assert.deepEqual(notice, {
     kind: "ai_notice",
     target: { kind: "chat", project_id: 2, chat_id: 4 },
     title: "AI からの知らせ: 子チャット: 移行",
-    body: "app ・ 1 段目が済みました",
+    body: "app ・ 1 つ目のステップが済みました",
     push: { title: "子チャット: 移行", body: "AI からの知らせ" },
   });
 });

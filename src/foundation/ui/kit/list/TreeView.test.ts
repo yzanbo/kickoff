@@ -10,7 +10,7 @@ const roots: TreeNode<string>[] = [{ key: "docs", children: [{ key: "docs/a.md" 
 
 type ViewProps = Omit<ComponentProps<typeof TreeView<string, TreeNode<string>>>, "tree" | "renderRow">;
 
-/** 最初の描画（effect は流れない）: 開いたフォルダの中だけを treeitem で描き、段と開閉を aria で出す */
+/** 最初の描画（effect は流れない）: 開いたフォルダの中だけを treeitem で描き、深さと開閉を aria で出す */
 function render(open: string[], props: ViewProps = {}, selected?: string): string {
   const Probe = () => {
     const tree = useTree<string, TreeNode<string>>({
@@ -50,6 +50,6 @@ test("TreeView: 木のドラッグは行をつかめるようにし、sticky は
   const html = render(["docs"], { sticky: true }, "docs/a.md");
   assert.match(html, /class="tree-view" data-sticky="true"/);
   assert.match(html, /data-sticky="true" style="--depth:0;--row-index:0;--row-last:1"/);
-  // 選んだ行の段の線を濃くする印
+  // 選んだ行の階層の線を濃くする印
   assert.match(html, /data-guide="true" style="--depth:1;--guide-sel:0"/);
 });

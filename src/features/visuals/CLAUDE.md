@@ -16,7 +16,7 @@ AI が返答に描く図（SVG・HTML）と、図を入れる枠。受け入れ�
 - AI は図を先にまとめて描き、図の前の説明を考えの中に書きがち（順番を指示しても・断っても直らなかった）。図の前の文は show_visual の必須の `lead` に書かせ、パソコンもスマホも図のすぐ上に返答の文として出す（決まりの文 `VISUAL_PLACEMENT_RULE` はいつもの指示・MCP の説明・visual_guide で共有。`lead` のない前の記録は図だけ）。
 - 書いている間の表示は chat が `DRAWING_TOOLS` で見分ける。
 - テーマを変えたら SVG は変数だけを送り、HTML は読み直す。テーマの値は `@/foundation/ui/styles/tokens.css` の末尾の一覧から読む（変数を足したら一覧も直す）。
-- Mermaid（dagre）は線でつながっていない subgraph を書いた順と逆に並べる（Mermaid の振る舞い。描く側では並べ替えない）。AI には visual_guide の diagram で「順番のある箱は --> か ~~~ でつなぐ」「段を積むなら TD ＋中に direction LR」と書いている。
+- Mermaid（dagre）は線でつながっていない subgraph を書いた順と逆に並べる（Mermaid の振る舞い。描く側では並べ替えない）。AI には visual_guide の diagram で「順番のある箱は --> か ~~~ でつなぐ」「横の流れを上から積むなら TD ＋中に direction LR」と書いている。
 - 引用符なしのかっこ（とくに subgraph の題名）は図全体を描けなくする。visual_guide で "…" で囲ませ、描けなかったときは描く側が囲んで描き直す（`@shared/foundation/mermaidRepair.ts`）。
 - 中のページは上限より低い中身で縦のスクロールバーを出さない（幅が縮んで高さが行き来する）。
 - テスト: `core/*.test.ts`・`ui/*.test.ts`。

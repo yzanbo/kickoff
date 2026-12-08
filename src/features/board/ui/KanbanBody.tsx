@@ -13,28 +13,28 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 interface Props {
   buckets: ChatBucket<PlacedDraft>[];
   drafts: readonly PlacedDraft[];
-  /** 作業場所の段にプロジェクト名を添える（いくつかのプロジェクトが並ぶ全プロジェクトのボード） */
+  /** 作業場所のレーンにプロジェクト名を添える（いくつかのプロジェクトが並ぶ全プロジェクトのボード） */
   showLaneProject: boolean;
   foldPlace: string;
   cards: ReturnType<typeof useBoardCards>;
   laneReorder: ReturnType<typeof useProjectLaneReorder>;
-  /** 段をグループの落とし先にする（プロジェクトのボードの段: グループ。useGroupLaneDrop の laneProps） */
+  /** レーンをグループの落とし先にする（プロジェクトのボードのレーン: グループ。useGroupLaneDrop の laneProps） */
   laneDrop?: (lane: ChatBucket<PlacedDraft>) => Record<string, unknown>;
 }
 
-/** 1 つのまとまり（段の中か、段に分けない全体）の中身 */
+/** 1 つのまとまり（レーンの中か、レーンに分けない全体）の中身 */
 interface Part {
   chats: ChatBucket<PlacedDraft>["chats"];
-  /** 状態の列（段の中なら段の子） */
+  /** 状態の列（レーンの中ならレーンの子） */
   columns: ChatBucket<PlacedDraft>[];
   drafts: readonly PlacedDraft[];
   archivedKey: string;
-  /** グループの列のプロジェクト（全プロジェクトのボードでは段のプロジェクト） */
+  /** グループの列のプロジェクト（全プロジェクトのボードではレーンのプロジェクト） */
   projectId: number | undefined;
 }
 
 /**
- * カンバン（プロジェクト・全プロジェクトで共通）の中身。外は段に分けるか、中は列の分け方（グループの列 / 分けない / 状態の列）で描き分ける。
+ * カンバン（プロジェクト・全プロジェクトで共通）の中身。外はレーンに分けるか、中は列の分け方（グループの列 / 分けない / 状態の列）で描き分ける。
  * 表示（ボード / リスト）は中の部品が受ける。分け方は BoardContext の layout（layout.ts の boardLayout）
  */
 export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards, laneReorder, laneDrop }: Props) {
@@ -60,7 +60,7 @@ export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards,
     );
   };
 
-  // 段に分ける（全プロジェクトのボードのグループの列は、いつもプロジェクトの段の中で、そのプロジェクトのグループに分ける）
+  // レーンに分ける（全プロジェクトのボードのグループの列は、いつもプロジェクトのレーンの中で、そのプロジェクトのグループに分ける）
   if (layout.laneSplit || (layout.byGroup && allProjects)) {
     return (
       <BoardLanes
@@ -70,7 +70,7 @@ export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards,
         showProject={showLaneProject}
         {...laneReorder}
         {...(laneDrop ? { laneProps: laneDrop } : {})}
-        // 「グループを作成」は段の見出しのプロジェクト名の右に置く（全プロジェクトのボードのグループの列）
+        // 「グループを作成」はレーンの見出しのプロジェクト名の右に置く（全プロジェクトのボードのグループの列）
         actions={layout.byGroup && allProjects ? (lane) => lane.projectId !== undefined && <LaneGroupCreate projectId={lane.projectId} /> : undefined}
       >
         {(lane) =>

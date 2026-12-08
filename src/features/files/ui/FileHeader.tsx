@@ -32,8 +32,8 @@ export interface FileHeaderProps {
   save: { dirty: boolean; busy: boolean; run: () => void } | null;
 }
 
-/** 見出しが 1 行に入らないときの詰め方（段の順。段は重ねて付ける。CSS の .diff-head の fit-… と同じ順） */
-const FIT_STEPS = ["fit-icons", "fit-more", "fit-all"] as const;
+/** 見出しが 1 行に入らないときの詰め方（段階の順。段階は重ねて付ける。CSS の .diff-head の fit-… と同じ順） */
+const FIT_LEVELS = ["fit-icons", "fit-more", "fit-all"] as const;
 
 /** 詰めても残すパスの幅（px。これより短いパスはそのままの幅） */
 const PATH_MIN = 64;
@@ -48,9 +48,9 @@ function neededWidth(el: HTMLElement): number {
 
 /**
  * ファイルの中身（FileView）の見出し: パス・様子・VS Code で開く・折り返し・プレビューの切り替え・draw.io の図の編集・差分の前後・保存。
- * 狭い欄で 1 行に入らないときは、段ごとに詰める（useOverflowLevel。実際に入るかを測り、決め打ちの幅では切り替えない）:
+ * 狭い欄で 1 行に入らないときは、段階ごとに詰める（useOverflowLevel。実際に入るかを測り、決め打ちの幅では切り替えない）:
  * ボタンをアイコンだけに → VS Code・折り返し・差分の前後と表示のしかたを「…」のメニューへ → 残りの操作もすべて「…」へ。
- * どの段でも、隠した操作は「…」から押せる
+ * どの段階でも、隠した操作は「…」から押せる
  */
 export function FileHeader(props: FileHeaderProps) {
   const { path, absolutePath, line, state, wrap, preview, drawioEdit, onTogglePreview, goToDiff, save } = props;
@@ -58,13 +58,13 @@ export function FileHeader(props: FileHeaderProps) {
   const saveKeyProps = useCommandKeyProps(documentKeys.save, { disabled: !save || !save.dirty || save.busy });
   // 出すボタンや文言が変わったら（ふつうの表示の幅が変わる）測り直す
   const contentKey = [path, state.text, wrap.shown, preview.kind, preview.showCode, drawioEdit !== null, goToDiff !== null, save !== null, save?.busy].join("|");
-  const fit = useOverflowLevel<HTMLElement>(FIT_STEPS.length, contentKey, { measure: neededWidth });
+  const fit = useOverflowLevel<HTMLElement>(FIT_LEVELS.length, contentKey, { measure: neededWidth });
   const { ref } = fit;
-  // 2 段目から「…」に移す操作（VS Code・折り返し・差分）、3 段目からは残りの操作（プレビュー・図の編集・保存）も
+  // 2 段階目から「…」に移す操作（VS Code・折り返し・差分）、3 段階目からは残りの操作（プレビュー・図の編集・保存）も
   const moreSecondary = fit.level >= 2;
   const moreAll = fit.level >= 3;
   return (
-    <header ref={ref} className={cx("diff-head bar", ...FIT_STEPS.map((step, i) => fit.level > i && step))}>
+    <header ref={ref} className={cx("diff-head bar", ...FIT_LEVELS.map((name, i) => fit.level > i && name))}>
       <span className="diff-path" title={path}>
         {path}
       </span>

@@ -19,20 +19,20 @@ export interface LegacyRoutes {
 
 export type Mountable = LegacyRoutes | ImplementedRoutes;
 
-/** 登録の段: public = 認証の外のルート・auth = 認証のあとのルート */
+/** 登録のフェーズ: public = 認証の外のルート・auth = 認証のあとのルート */
 type Phase = "public" | "auth";
 
 const isLegacy = (r: Mountable): r is LegacyRoutes => "legacy" in r;
 const inPhase = (access: string | undefined, phase: Phase) => (access === "public") === (phase === "public");
 
 /**
- * その段のルートを登録する。まだ取り決めに乗せていないルートを先に、取り決めの分をあとに登録する
- * （同じメソッドとパスが両方にあれば起動で投げる）。取り決めの分は、同じメソッドの中で決まった文字の段を引数の段より先に登録する
+ * そのフェーズのルートを登録する。まだ取り決めに乗せていないルートを先に、取り決めの分をあとに登録する
+ * （同じメソッドとパスが両方にあれば起動で投げる）。取り決めの分は、同じメソッドの中で決まった文字の階層を引数の階層より先に登録する
  */
 export function mount(app: Hono, routes: readonly Mountable[], phase: Phase): void {
   for (const r of routes) if (isLegacy(r) && inPhase(r.access, phase)) r.legacy(app);
   const entries = routes.flatMap((r) => (isLegacy(r) ? [] : r.entries.filter((e) => inPhase(e.spec.access, phase)).map((entry) => ({ entry, context: r.context }))));
-  for (const { entry, context } of sortBySegments(entries)) register(app, entry, context);
+  for (const { entry, context } of sortByLevels(entries)) register(app, entry, context);
 }
 
 /** 取り決めに乗せたルートの一覧（端末の判定と、全ルートの記録が読む） */
@@ -40,11 +40,11 @@ export function routeTable(routes: readonly Mountable[]): { method: Method; path
   return routes.flatMap((r) => (isLegacy(r) ? [] : r.entries.map((e) => ({ ...splitKey(e.key), kind: e.spec.kind, access: e.spec.access ?? null }))));
 }
 
-/** 段の種類の順（決まった文字 → :引数 → *） */
-const segmentRanks = (key: string) => splitKey(key).path.split("/").map((s) => (s === "*" ? 2 : s.startsWith(":") ? 1 : 0));
+/** パスの階層の種類の順（決まった文字 → :引数 → *） */
+const levelRanks = (key: string) => splitKey(key).path.split("/").map((s) => (s === "*" ? 2 : s.startsWith(":") ? 1 : 0));
 
-function sortBySegments<T extends { entry: MountEntry }>(entries: T[]): T[] {
-  const ranks = new Map(entries.map((e) => [e, segmentRanks(e.entry.key)]));
+function sortByLevels<T extends { entry: MountEntry }>(entries: T[]): T[] {
+  const ranks = new Map(entries.map((e) => [e, levelRanks(e.entry.key)]));
   return entries.toSorted((a, b) => {
     const [ra, rb] = [ranks.get(a)!, ranks.get(b)!];
     for (let i = 0; i < Math.min(ra.length, rb.length); i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
@@ -58,8 +58,8 @@ const shapeOf = (path: string) => path.replace(/:[^/]+/g, ":");
 function register(app: Hono, entry: MountEntry, context: Readonly<Record<string, Param<unknown>>>): void {
   const { method, path } = splitKey(entry.key);
   if (app.routes.some((r) => r.method === method && shapeOf(r.path) === shapeOf(path))) throw new Error(`同じルートが 2 つあります: ${entry.key}`);
-  const segments = path.split("/");
-  const names = segments.flatMap((s) => (s === "*" ? ["*"] : s.startsWith(":") ? [s.slice(1)] : []));
+  const levels = path.split("/");
+  const names = levels.flatMap((s) => (s === "*" ? ["*"] : s.startsWith(":") ? [s.slice(1)] : []));
   for (const name of names) if (!context[name]) throw new Error(`パスの引数の文脈がありません: ${name}（${entry.key}）`);
   if (entry.spec.workdir && !names.includes("projectId")) throw new Error(`workdir はパスに :projectId があるルートだけです: ${entry.key}`);
 
@@ -70,7 +70,7 @@ function register(app: Hono, entry: MountEntry, context: Readonly<Record<string,
     for (const name of names) {
       const param = context[name];
       // * は URL の生のパスの残り（符号化したまま。解くのはルートの処理。Hono が解いたあとの形だと %2F を取り違える）
-      const raw = name === "*" ? new URL(c.req.url).pathname.split("/").slice(segments.indexOf("*")).join("/") : c.req.param(name)!;
+      const raw = name === "*" ? new URL(c.req.url).pathname.split("/").slice(levels.indexOf("*")).join("/") : c.req.param(name)!;
       const value = await param.parse(raw);
       ctx[name] = value;
       const { around } = param;

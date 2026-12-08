@@ -138,7 +138,7 @@ test("外付けのディスクの隠しフォルダにまだある件（覚え�
   fs.writeFileSync(path.join(wt.root, "b.txt"), "b\n");
   assert.equal((await remove(ctx, wt.path, { force: true })).status, 200);
   const [listed] = await trashList(ctx);
-  // すぐの段で隣の隠しフォルダへ移したのと同じ形にする（違うディスクはテストで作れないので、置き場ごと移して覚え書きを書き換える）
+  // すぐ済ませる手順で隣の隠しフォルダへ移したのと同じ形にする（違うディスクはテストで作れないので、置き場ごと移して覚え書きを書き換える）
   const item = ctx.trashBin.items.get(listed.id)!;
   const hidden = path.join(path.dirname(wt.root), ".kickoff-trash");
   fs.mkdirSync(hidden, { recursive: true });

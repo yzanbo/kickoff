@@ -14,7 +14,7 @@ import type { AiHiddenNotesUnavailable } from "@shared/notes/types";
 import type { UploadStore } from "@/features/attachments/core/index";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
-import { assetResponse, decodeSegments } from "@/foundation/core/http/assets";
+import { assetResponse, decodeLevels } from "@/foundation/core/http/assets";
 import { streamFileResponse } from "@/foundation/core/http/fileStream";
 import { CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "@/features/chat/core/index";
 import { flag, folderPath, formFields, optionalId, repoPath } from "@/foundation/core/http/zodParts";
@@ -109,7 +109,7 @@ export interface NoteRouteDeps {
 
 export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat, uploads }: NoteRouteDeps) {
   /** ルートの前置きの後ろの、置き場のフォルダからの相対パス */
-  const fileOf = (c: RawContext, prefix: RegExp) => repoPath.parse(decodeSegments(new URL(c.req.url).pathname.replace(prefix, "")));
+  const fileOf = (c: RawContext, prefix: RegExp) => repoPath.parse(decodeLevels(new URL(c.req.url).pathname.replace(prefix, "")));
   // HTML のノートが読むファイル（中身はそのまま返し、ページとして開かれても何も動かないよう sandbox の CSP を付ける）
   const asset = (area: NoteArea) => ({
     run: async ({ projectId: project, raw: c }: { projectId: Project; raw: RawContext }) => {

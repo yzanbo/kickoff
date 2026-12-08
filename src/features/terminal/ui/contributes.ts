@@ -20,7 +20,7 @@ export const contributes = [
   popoutKinds.item(terminalPopout),
   // ワークツリーを消して止めたシェルのタブを閉じる（どのウィンドウでも）
   appHosts.item(stoppedTabsHost),
-  // ⌃` はキーの位置で見る。ターミナルの中でも効くよう capture の段で受ける
+  // ⌃` はキーの位置で見る。ターミナルの中でも効くよう capture フェーズで受ける
   commands.item({
     id: "terminal.toggleBottom",
     title: "ターミナルの開閉",

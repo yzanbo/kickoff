@@ -28,7 +28,7 @@ const BOARD_LANE_SHORT_LABELS: Record<BoardLane, string> = {
   project: "プロジェクト",
 };
 
-/** 段の分け方のボタンのアイコン（グループ = フォルダ・作業場所 = ブランチ・プロジェクト = プロジェクトの印。分けない = 1 つのまとまり） */
+/** レーンの分け方のボタンのアイコン（グループ = フォルダ・作業場所 = ブランチ・プロジェクト = プロジェクトの印。分けない = 1 つのまとまり） */
 const LANE_ICONS: Record<BoardLane | "none", LucideIcon> = {
   none: Square,
   group: Folder,
@@ -36,31 +36,31 @@ const LANE_ICONS: Record<BoardLane | "none", LucideIcon> = {
   project: FolderGit2,
 };
 
-/** 段の見出しの見た目（FoldHead の look。件数は名前のボタンの中） */
+/** レーンの見出しの見た目（FoldHead の look。件数は名前のボタンの中） */
 const FOLD_LANE: FoldLook = { wrap: "board-lane", head: "board-lane-head", name: "board-lane-name", count: "board-lane-count", countInName: true };
 
 /**
- * ボードの操作の行の段の分け方の切り替え（「分けない / グループ / 作業場所 / プロジェクト」のボタンの組。ボード・リストで共通）。
- * value は段に分けていなければ "none"。列の分け方と同じボタンの組
+ * ボードの操作の行のレーンの分け方の切り替え（「分けない / グループ / 作業場所 / プロジェクト」のボタンの組。ボード・リストで共通）。
+ * value はレーンに分けていなければ "none"。列の分け方と同じボタンの組
  */
 export function LaneSelect({ value, options, onChange }: { value: BoardLane | "none"; options: readonly BoardLane[]; onChange: (value: BoardLane | "none") => void }) {
   return (
     <Segmented<BoardLane | "none">
       look="toggle"
-      label="段（スイムレーン）の分け方"
+      label="レーンの分け方"
       value={value}
       onChange={onChange}
       options={(["none", ...options] as const).map((l) => ({
         value: l,
         label: l === "none" ? "分けない" : BOARD_LANE_SHORT_LABELS[l],
         icon: LANE_ICONS[l],
-        tip: l === "none" ? "段（スイムレーン）に分けない" : `${BOARD_LANE_LABELS[l]}ごとの段（スイムレーン）に分ける`,
+        tip: l === "none" ? "レーンに分けない" : `${BOARD_LANE_LABELS[l]}ごとのレーンに分ける`,
       }))}
     />
   );
 }
 
-/** 段の見出しの印と名前（グループ・プロジェクト・作業場所。作業場所は見出しをサイドバーと同じ workplaceOf で出し、種類を添える） */
+/** レーンの見出しの印と名前（グループ・プロジェクト・作業場所。作業場所は見出しをサイドバーと同じ workplaceOf で出し、種類を添える） */
 function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>; showProject: boolean }) {
   const { projectName } = useProjects();
   const { place } = lane;
@@ -87,15 +87,15 @@ function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>; showP
   );
 }
 
-/** 段のまとめ方（色を決めるため。グループ・グループなしの段があればグループ別、作業場所の段があれば作業場所別、プロジェクトの段だけなら色はプロジェクトから） */
+/** レーンのまとめ方（色を決めるため。グループ・グループなしのレーンがあればグループ別、作業場所のレーンがあれば作業場所別、プロジェクトのレーンだけなら色はプロジェクトから） */
 function laneGrouping(lanes: readonly ChatBucket<PlacedDraft>[]): ChatGrouping {
   if (lanes.some((l) => l.kind === "group" || l.kind === "ungrouped")) return "group";
   return lanes.some((l) => l.place) ? "worktree" : "none";
 }
 
 /**
- * 段の見出しの地の色（サイドバーのプロジェクトのカードと同じく、薄い色の地を横幅いっぱいに敷く）。プロジェクトの段はプロジェクトの色（--hue。
- * 地は ProjectMark.css のチップと共通）、グループ・作業場所の段はサイドバー・タブの列のまとまりと同じ色（--hue。bucketHues.ts）。色のない段は灰色の地
+ * レーンの見出しの地の色（サイドバーのプロジェクトのカードと同じく、薄い色の地を横幅いっぱいに敷く）。プロジェクトのレーンはプロジェクトの色（--hue。
+ * 地は ProjectMark.css のチップと共通）、グループ・作業場所のレーンはサイドバー・タブの列のまとまりと同じ色（--hue。bucketHues.ts）。色のないレーンは灰色の地
  */
 function useLaneTint(lanes: readonly ChatBucket<PlacedDraft>[]): (lane: ChatBucket<PlacedDraft>) => { className: string; style?: CSSProperties } {
   const projectIds = [...new Set(lanes.flatMap((l) => (l.projectId === undefined ? [] : [l.projectId])))];
@@ -105,7 +105,7 @@ function useLaneTint(lanes: readonly ChatBucket<PlacedDraft>[]): (lane: ChatBuck
   return (lane) => {
     if (lane.kind === "project" && lane.projectId !== undefined) {
       const project = projectsById.get(lane.projectId);
-      // 共通の段は灰色の地（どのプロジェクトの色でもない）。一覧にまだなければ色は ID から仮に決める
+      // 共通のレーンは灰色の地（どのプロジェクトの色でもない）。一覧にまだなければ色は ID から仮に決める
       const tone = projectTone(project ?? { kind: null, hue: projectHue(lane.projectId) });
       return { className: cx("lane-project", tone.className), style: tone.style };
     }
@@ -114,18 +114,18 @@ function useLaneTint(lanes: readonly ChatBucket<PlacedDraft>[]): (lane: ChatBuck
   };
 }
 
-/** 段が縦に取る行の数（リストは段のすべて、ボードの状態の列は横に並ぶのでいちばん長い列） */
+/** レーンが縦に取る行の数（リストはレーンのすべて、ボードの状態の列は横に並ぶのでいちばん長い列） */
 function laneRows(lane: ChatBucket<PlacedDraft>, list: boolean): number {
   if (list || !lane.children?.length) return lane.chats.length;
   return Math.max(...lane.children.map((c) => c.chats.length));
 }
 
 /**
- * ボードを段（スイムレーン）に分けて出す。段は bucketChats のまとまり（グループ・作業場所・プロジェクト。中の段が状態の列）で、
- * 段の中身（children: 下書きと状態の列・リストのまとまり）は呼ぶ側が描く。
- * 段は見出しで開閉でき（名前だけでなく、見出しの空いているところを押しても）、ボード（foldPlace）と段のまとまりのキーで覚える。
- * グループ・No Group・作業場所の段の見出しの右クリックは、その段で始める「新しいチャット」（どこで始めるかのバッジを添える。チャットの右クリックと同じ NewChatItem。
- * プロジェクトの段・フォルダのない作業場所の段では出さない）
+ * ボードをレーンに分けて出す。レーンは bucketChats のまとまり（グループ・作業場所・プロジェクト。中の階層が状態の列）で、
+ * レーンの中身（children: 下書きと状態の列・リストのまとまり）は呼ぶ側が描く。
+ * レーンは見出しで開閉でき（名前だけでなく、見出しの空いているところを押しても）、ボード（foldPlace）とレーンのまとまりのキーで覚える。
+ * グループ・No Group・作業場所のレーンの見出しの右クリックは、そのレーンで始める「新しいチャット」（どこで始めるかのバッジを添える。チャットの右クリックと同じ NewChatItem。
+ * プロジェクトのレーン・フォルダのない作業場所のレーンでは出さない）
  */
 export function BoardLanes({
   lanes,
@@ -138,29 +138,29 @@ export function BoardLanes({
   children,
 }: {
   lanes: readonly ChatBucket<PlacedDraft>[];
-  /** 段の開閉を覚える場所（ボードごと） */
+  /** レーンの開閉を覚える場所（ボードごと） */
   foldPlace: string;
-  /** 段の中をリストで並べる（リスト表示。段の中の状態のまとまりを縦に並べる） */
+  /** レーンの中をリストで並べる（リスト表示。レーンの中の状態のまとまりを縦に並べる） */
   list?: boolean;
-  /** 作業場所の段に、どのプロジェクトのものかを添える（いくつかのプロジェクトが並ぶボード） */
+  /** 作業場所のレーンに、どのプロジェクトのものかを添える（いくつかのプロジェクトが並ぶボード） */
   showProject?: boolean;
-  /** 段の要素に付けるもの（ドロップ先にするなど） */
+  /** レーンの要素に付けるもの（ドロップ先にするなど） */
   laneProps?: (lane: ChatBucket<PlacedDraft>) => { className?: string } & Record<string, unknown>;
-  /** 段の見出しに付けるもの（ドラッグで段を並べ替えるつかむところなど） */
+  /** レーンの見出しに付けるもの（ドラッグでレーンを並べ替えるつかむところなど） */
   headProps?: (lane: ChatBucket<PlacedDraft>) => Record<string, unknown>;
-  /** 段の見出しの名前の右に置く操作（全プロジェクトのリストの「グループを作成」） */
+  /** レーンの見出しの名前の右に置く操作（全プロジェクトのリストの「グループを作成」） */
   actions?: (lane: ChatBucket<PlacedDraft>) => ReactNode;
-  /** 段の中身 */
+  /** レーンの中身 */
   children: (lane: ChatBucket<PlacedDraft>) => ReactNode;
 }) {
   const tint = useLaneTint(lanes);
-  // 段の見出しの右クリックのメニュー（その段で始める新しいチャット）
+  // レーンの見出しの右クリックのメニュー（そのレーンで始める新しいチャット）
   const laneMenu = useContextMenu<{ place: DraftTarget; branch: string | null }>();
   const folds = useFolds(
     foldPlace,
     lanes.map((l) => l.key),
   );
-  // 最初に描く行の上限（hooks/useProgressiveRows.ts）を、上の段から順に配る。段の中で列が横に並ぶボードは、いちばん長い列の分だけ縦に場所を取る
+  // 最初に描く行の上限（hooks/useProgressiveRows.ts）を、上のレーンから順に配る。レーンの中で列が横に並ぶボードは、いちばん長い列の分だけ縦に場所を取る
   const budgets = useRowBudgets(lanes.map((lane) => (folds.isOpen(lane.key) ? laneRows(lane, list) : 0)));
   return (
     <div className="board-lanes">
@@ -206,7 +206,7 @@ export function BoardLanes({
         );
       })}
       {laneMenu.menu && (
-        <PopupMenu at={laneMenu.menu.at} label="段の操作" onClose={laneMenu.close}>
+        <PopupMenu at={laneMenu.menu.at} label="レーンの操作" onClose={laneMenu.close}>
           <NewChatItem
             place={laneMenu.menu.value.place}
             branch={laneMenu.menu.value.branch}

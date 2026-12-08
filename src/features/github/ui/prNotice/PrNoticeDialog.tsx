@@ -86,7 +86,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
       // 消せなければチャットもそのまま（知らせは残るので、印から開き直して選び直せる）
       if (!removed) return;
     }
-    // チャットのアーカイブ・削除はローカルの操作で速いので、すぐの段と続けて済ませる。全部を試してから、失敗をまとめて知らせる（途中の失敗で残りを止めない）
+    // チャットのアーカイブ・削除はローカルの操作で速いので、ワークツリーを消すときのすぐ済ませる手順に続けて行う。全部を試してから、失敗をまとめて知らせる（途中の失敗で残りを止めない）
     const failures = await tryEach(ids, (id) => (effectiveChatAction === "delete" ? chatsApi.deleteChat(id) : chatsApi.archiveChat(id)));
     if (failures.length > 0) void alert(`チャットを${PR_CHAT_ACTION_LABELS[effectiveChatAction]}できませんでした`, `${failures.length} 件: ${failures.join(" / ")}`);
   };

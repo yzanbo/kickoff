@@ -56,7 +56,7 @@ const compilerOptions = {};
 const babelExclude = [/[\\/]node_modules[\\/]/, /\?raw$/];
 // 開発（npm run dev）のときだけ、React Compiler の変換の結果を node_modules/.vite/dev-transform に保存し、次の起動で入力が同じなら使う
 // （Vite は変換の結果をメモリにしか持たず、起動のたびに約 2,000 ファイルを変換し直すため。scripts/dev-transform-cache.mjs）。
-// 指紋に入れる版は、変換の結果を左右するパッケージ（React Compiler・Babel・babel の段・プリセットの持ち主）
+// 指紋に入れる版は、変換の結果を左右するパッケージ（React Compiler・Babel・babel の工程・プリセットの持ち主）
 const reactCompiler = devTransformCache(babel({ exclude: babelExclude, presets: [reactCompilerPreset({ ...compilerOptions, logger: compilerReport.logger })] }), {
   packages: ["babel-plugin-react-compiler", "@babel/core", "@rolldown/plugin-babel", "@vitejs/plugin-react"],
   config: { reactCompilerPreset: compilerOptions, exclude: babelExclude.map(String) },

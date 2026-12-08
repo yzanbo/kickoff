@@ -11,7 +11,7 @@ test("会話記録のフォルダは CLAUDE_CONFIG_DIR があればその中の 
   assert.equal(claudeProjectsDir({ CLAUDE_CONFIG_DIR: "/c" }), "/c/projects");
 });
 
-test("authStatusPlan: 名前を変える前の Max 20x（max と段 max_20x）は ultra、ほかは種別のまま", () => {
+test("authStatusPlan: 名前を変える前の Max 20x（max と種類 max_20x）は ultra、ほかは種別のまま", () => {
   assert.equal(authStatusPlan({ subscriptionType: "max", planTier: "max_20x" }), "ultra");
   assert.equal(authStatusPlan({ subscriptionType: "max", planTier: "max_5x" }), "max");
   assert.equal(authStatusPlan({ subscriptionType: "max" }), "max");

@@ -40,7 +40,7 @@
     cursor: pointer;
   }
 
-  /* タブの子チャットの一覧（TabChildChatsPopover）は段で字下げする */
+  /* タブの子チャットの一覧（TabChildChatsPopover）は深さで字下げする */
 
   .tab-child-chats-row {
     padding-left: var(--tree-left);

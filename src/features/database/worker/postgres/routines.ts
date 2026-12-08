@@ -1,4 +1,4 @@
-// PostgreSQL の関数・列挙型（木の段と、開いたタブの定義）
+// PostgreSQL の関数・列挙型（木の階層と、開いたタブの定義）
 import type { DbDefinition, DbObject } from "@shared/database/types";
 import { DB_DIALECTS } from "@shared/database/dialect";
 import type { DbConn } from "@/features/database/worker/conn";

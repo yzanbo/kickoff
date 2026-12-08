@@ -59,7 +59,7 @@
     color: var(--muted);
   }
 
-  /* 木の段ごとに字下げする（--depth は NoteChipTree の段） */
+  /* 木の階層ごとに字下げする（--depth は NoteChipTree の深さ） */
 
   .note-chip-tree {
     display: grid;

@@ -7,8 +7,8 @@ const PROCESS_LIMIT = 256;
 const ENTRY_LIMIT = 100;
 const LIMITATION = "診断開始後、この実行の子プロセスと確認できた期間だけが対象です。短命なプロセス・開始前・OS が保存しない記録は取れません。該当なしでも拒否がなかったとは断定できません。パスと未知のサービス名は非表示です。";
 type Interval = { pid: number; first: number; last: number };
-/** 診断の段（idle: 集めていない / starting: 始めている / capturing: 集めている（期限で止まっても読むまで） / reading: 読んでいる / closed: 実行が終わった） */
-type Phase = "idle" | "starting" | "capturing" | "reading" | "closed";
+/** 診断の状態（idle: 集めていない / starting: 始めている / capturing: 集めている（期限で止まっても読むまで） / reading: 読んでいる / closed: 実行が終わった） */
+type DiagnosticsState = "idle" | "starting" | "capturing" | "reading" | "closed";
 type Capture = {
   start: number;
   end: number | null;
@@ -34,7 +34,7 @@ export interface AiSandboxDiagnostics {
 export class TurnSandboxDiagnostics implements AiSandboxDiagnostics {
   private readonly roots = new Map<number, number>();
   private capture: Capture | null = null;
-  private phase: Phase = "idle";
+  private state: DiagnosticsState = "idle";
 
   constructor(
     private readonly platform: SandboxDiagnosticsPlatform,
@@ -47,12 +47,12 @@ export class TurnSandboxDiagnostics implements AiSandboxDiagnostics {
 
   /** プロバイダーが自分で起動した CLI の PID だけ。AI の引数から登録しない */
   readonly onSpawn = (pid: number): void => {
-    if (this.phase !== "closed" && Number.isSafeInteger(pid) && pid > 0) this.roots.set(pid, this.now());
+    if (this.state !== "closed" && Number.isSafeInteger(pid) && pid > 0) this.roots.set(pid, this.now());
   };
 
   async start(): Promise<string> {
-    if (this.phase === "closed" || this.phase === "reading" || this.phase === "starting") return this.result("unavailable", "診断を開始できません");
-    this.phase = "starting";
+    if (this.state === "closed" || this.state === "reading" || this.state === "starting") return this.result("unavailable", "診断を開始できません");
+    this.state = "starting";
     try { return await this.startCapture(); } finally { this.settle("starting"); }
   }
 
@@ -85,8 +85,8 @@ export class TurnSandboxDiagnostics implements AiSandboxDiagnostics {
 
   async read(): Promise<string> {
     const c = this.capture;
-    if (this.phase !== "capturing" || !c) return this.result("unavailable", "先に start_sandbox_diagnostics で診断を開始してください");
-    this.phase = "reading";
+    if (this.state !== "capturing" || !c) return this.result("unavailable", "先に start_sandbox_diagnostics で診断を開始してください");
+    this.state = "reading";
     try {
       const expired = c.end !== null;
       this.stop(c);
@@ -113,19 +113,19 @@ export class TurnSandboxDiagnostics implements AiSandboxDiagnostics {
   }
 
   close(): void {
-    this.phase = "closed";
+    this.state = "closed";
     this.disposeCapture();
     this.roots.clear();
   }
 
-  /** 実行が終わったか（待っている間に close されたら、それより前の段に戻さない） */
+  /** 実行が終わったか（待っている間に close されたら、それより前の状態に戻さない） */
   private isClosed(): boolean {
-    return this.phase === "closed";
+    return this.state === "closed";
   }
 
   /** 始める・読むが終わったら、集めているか（capturing）・集めていないか（idle）に戻す（その間に close されていれば closed のまま） */
   private settle(from: "starting" | "reading"): void {
-    if (this.phase === from) this.phase = this.capture ? "capturing" : "idle";
+    if (this.state === from) this.state = this.capture ? "capturing" : "idle";
   }
 
   private result(status: string, reason: string): string {

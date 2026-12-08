@@ -6,7 +6,7 @@
 // 1 本の形は { name, title, setup(ctx), act(ctx), expect(ctx), cleanup?(ctx) }。expect が投げたら落ちた本として名前と期待・実際を出す。
 // 1 本ごとに localStorage を保存して流し、終わったら戻す（cleanup は落ちても流す。API で変えたものを戻す）。
 // 画面の時計は決まった起点（FIXTURE.now）から進める。1 本でも落ちれば終了コード 1。AI に送る操作は入れない（開発版に選べる偽の AI がないため）。
-// コミットのフックには入れない（遅く、画面の動きで揺れうるため）。段ごとに手で流す
+// コミットのフックには入れない（遅く、画面の動きで揺れうるため）。ステップごとに手で流す
 import fs from "node:fs";
 import path from "node:path";
 import { api, cdpPort, connectPage, press, rendererModule, resetPage, withSavedStorage } from "../devtools/cdp.mjs";

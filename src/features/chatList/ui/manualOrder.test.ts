@@ -11,7 +11,7 @@ test("byManual: まだ並べていない新しいチャットがいちばん上�
   assert.deepEqual([...chats].sort(byManual).map((c) => c.id), [4, 3, 2, 1, 5]);
 });
 
-test("bucketScopes: いちばん外のまとまりのキー（中の段も同じ）。まとまりのアーカイブ済みはそのキー", () => {
+test("bucketScopes: いちばん外のまとまりのキー（中の階層も同じ）。まとまりのアーカイブ済みはそのキー", () => {
   const groups = [makeGroup(4, { position: 1 })];
   const chats = [makeChat(1, { group_id: 4, status: "running" }), makeChat(2, { group_id: 4 }), makeChat(3, { group_id: 4, archived_at: "x" }), makeChat(5, { pinned: true }), makeChat(6)];
   const buckets = bucketChats(chats, { pending: approvalIndex([]), groupsOf: () => groups, by: ["group", "status"], project: 1, pinned: true, archived: "perBucket" });

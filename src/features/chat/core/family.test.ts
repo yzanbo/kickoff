@@ -37,7 +37,7 @@ test("家系: 親のすぐ下に子が続く並びと、自分から見た関係
   assert.deepEqual(members.map(relationOf), ["祖父母", "親", "自分", "親の兄弟"]);
 });
 
-test("家系: 親子が輪になっていても止まり、上へは 20 段まで", () => {
+test("家系: 親子が輪になっていても止まり、上へは深さ 20 まで", () => {
   const loop = lookupOf([makeChat(1, { parent_chat_id: 2 }), makeChat(2, { parent_chat_id: 1 })]);
   assert.deepEqual(ids(lineageOf(loop, loop.get(1)!)), [2, 1]);
   const deep = Array.from({ length: 30 }, (_, i) => makeChat(i + 1, { parent_chat_id: i === 0 ? null : i }));

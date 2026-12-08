@@ -2,7 +2,7 @@ import type { BucketBy, BucketHead } from "@/features/chatList/ui";
 import { hiddenCardFields, type CardField } from "./cardFields";
 import { DEFAULT_CHAT_SORT, parseChatSort, type ChatSort } from "./chatSort";
 
-// ボードの見え方（全プロジェクトのボード・プロジェクトのボードで 1 つずつ覚える組）と、そこから列・段の分け方を決める純粋な関数。
+// ボードの見え方（全プロジェクトのボード・プロジェクトのボードで 1 つずつ覚える組）と、そこから列・レーンの分け方を決める純粋な関数。
 // 保存は storage.ts の layoutAll・layoutProject、読み書きは BoardContext.tsx の useBoardViewSetting
 
 /** all = 全プロジェクトのボード / project = プロジェクトのボード（すべてのプロジェクトで共通） */
@@ -10,7 +10,7 @@ export type BoardKind = "all" | "project";
 
 /** 表示（feed は全プロジェクトのボードだけ） */
 const VIEW_KINDS = ["board", "list", "feed"] as const;
-/** 段の分け方（none = 分けない） */
+/** レーンの分け方（none = 分けない） */
 const VIEW_LANES = ["none", "group", "worktree", "project"] as const;
 /** 列の分け方（groupsState = グループ×状態。グループの列の中を状態で小分け） */
 const VIEW_COLUMNS = ["state", "groups", "groupsState", "none"] as const;
@@ -41,7 +41,7 @@ export const DEFAULT_BOARD_VIEW: Record<BoardKind, BoardLayoutState> = {
   project: { view: "board", lanes: "none", columns: "groups", sort: DEFAULT_CHAT_SORT, archive: "active", cardHidden: [...DEFAULT_CARD_HIDDEN] },
 };
 
-/** ボードで選べる段の分け方（ボタンの並び。グループはプロジェクトのボード、プロジェクトは全プロジェクトのボードだけ） */
+/** ボードで選べるレーンの分け方（ボタンの並び。グループはプロジェクトのボード、プロジェクトは全プロジェクトのボードだけ） */
 export const LANES_OF: Record<BoardKind, readonly BoardLane[]> = { all: ["project", "worktree"], project: ["group", "worktree"] };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
@@ -71,7 +71,7 @@ export function parseLayout(value: unknown, kind: BoardKind): BoardLayoutState {
 }
 
 /**
- * ビューを当てたときのいまの見え方。そのボードで選べない段の分け方は段だけそのまま、表示項目を持たないビューは表示項目をそのまま、
+ * ビューを当てたときのいまの見え方。そのボードで選べないレーンの分け方はレーンだけそのまま、表示項目を持たないビューは表示項目をそのまま、
  * プロジェクトのボードではフィードを当てない（表示だけそのまま）
  */
 export function applyView(current: BoardLayoutState, view: BoardViewState, kind: BoardKind): BoardLayoutState {
@@ -79,38 +79,38 @@ export function applyView(current: BoardLayoutState, view: BoardViewState, kind:
   return { ...view, view: view.view === "feed" && kind !== "all" ? current.view : view.view, lanes, cardHidden: view.cardHidden ?? current.cardHidden };
 }
 
-/** 状態の列は、チャットがなくてもすべて出す（段・グループはチャットか下書きのあるものだけ） */
+/** 状態の列は、チャットがなくてもすべて出す（レーン・グループはチャットか下書きのあるものだけ） */
 const keepColumns = (head: BucketHead) => head.kind === "status";
-/** 段: グループ（プロジェクトのボード）では、チャットのないグループの段も出す（カードを落としてそのグループへ移せるように） */
+/** レーン: グループ（プロジェクトのボード）では、チャットのないグループのレーンも出す（カードを落としてそのグループへ移せるように） */
 const keepColumnsAndGroups = (head: BucketHead) => head.kind === "status" || head.kind === "group";
 
-/** 列・段の決まり（見え方とボードの種類から、描き分けに要るものを決める） */
+/** 列・レーンの決まり（見え方とボードの種類から、描き分けに要るものを決める） */
 export function boardLayout(state: BoardViewState, kind: BoardKind) {
   const all = kind === "all";
   const feed = all && state.view === "feed";
   /** ボード / リスト（フィードのときはボード。描かない） */
   const view: "board" | "list" = state.view === "list" ? "list" : "board";
-  // そのボードで選べない段の分け方を覚えていたら、そのボードの初めの段
+  // そのボードで選べないレーンの分け方を覚えていたら、そのボードの初めのレーン
   const split = state.lanes !== "none";
   const lanes: BoardLane = state.lanes !== "none" && LANES_OF[kind].includes(state.lanes) ? state.lanes : all ? "project" : "worktree";
   const groupColumns = state.columns === "groups" || state.columns === "groupsState";
-  // グループの列は、全プロジェクトのボードでは段がプロジェクトのときだけ（グループはプロジェクトごとのもの）、プロジェクトのボードではボードのときだけ
-  // （リストでは段の「グループ」と同じ見た目になる）。選べないときに覚えた「グループ」は状態の列で出し、選べる形に戻すとグループに戻る
+  // グループの列は、全プロジェクトのボードではレーンがプロジェクトのときだけ（グループはプロジェクトごとのもの）、プロジェクトのボードではボードのときだけ
+  // （リストではレーンの「グループ」と同じ見た目になる）。選べないときに覚えた「グループ」は状態の列で出し、選べる形に戻すとグループに戻る
   const groupsAvailable = all ? split && lanes === "project" : view !== "list";
   const byGroup = groupsAvailable && groupColumns;
   const flat = state.columns === "none";
-  // プロジェクトのボードでグループの列にしているときは、段の「グループ」は選べない（列と同じ分け方になる）。覚えた段はそのままで、分けない形で出す
+  // プロジェクトのボードでグループの列にしているときは、レーンの「グループ」は選べない（列と同じ分け方になる）。覚えたレーンはそのままで、分けない形で出す
   const laneSplit = split && !(byGroup && !all && lanes === "group");
-  // プロジェクトのボードの段: グループでは、カードを別のグループの段へドラッグしてグループを移す
+  // プロジェクトのボードのレーン: グループでは、カードを別のグループのレーンへドラッグしてグループを移す
   const groupLanes = !all && laneSplit && lanes === "group";
-  // グループの列は、全プロジェクトのボードではプロジェクトの段の中でそのプロジェクトのグループに分ける。プロジェクトのボードでは段ごとか、まとめて 1 つにして中をグループの列に
+  // グループの列は、全プロジェクトのボードではプロジェクトのレーンの中でそのプロジェクトのグループに分ける。プロジェクトのボードではレーンごとか、まとめて 1 つにして中をグループの列に
   const bucketBy: BucketBy | BucketBy[] = byGroup ? (all ? "project" : laneSplit ? [lanes] : []) : flat ? (laneSplit ? [lanes] : []) : laneSplit ? [lanes, "status"] : "status";
   return {
     feed,
     view,
     lanes,
     laneSplit,
-    /** 段の切り替えに出す値（分けていなければ none）と選択肢 */
+    /** レーンの切り替えに出す値（分けていなければ none）と選択肢 */
     laneValue: laneSplit ? lanes : ("none" as const),
     laneChoices: byGroup && !all ? LANES_OF[kind].filter((o) => o !== "group") : LANES_OF[kind],
     groupsAvailable,
@@ -120,7 +120,7 @@ export function boardLayout(state: BoardViewState, kind: BoardKind) {
     flat,
     groupLanes,
     bucketBy,
-    // グループの列では、チャットのないプロジェクトの段も出す（ほかのプロジェクトのチャットを落としてそのグループへ移せるように）
+    // グループの列では、チャットのないプロジェクトのレーンも出す（ほかのプロジェクトのチャットを落としてそのグループへ移せるように）
     keepEmpty: byGroup ? true : groupLanes ? keepColumnsAndGroups : keepColumns,
   };
 }

@@ -194,7 +194,7 @@ export class AcpProvider implements AgentProvider {
 
   /**
    * ツールを使わずに 1 回だけ聞く: 一時フォルダの新しい会話で、返答の文を返す。
-   * ACP にはモデルの段（light / standard）を選ぶメソッドがないので、エージェントの既定のモデルで聞く
+   * ACP にはモデルの区分（light / standard）を選ぶメソッドがないので、エージェントの既定のモデルで聞く
    */
   async ask(prompt: string): Promise<string> {
     let text = "";

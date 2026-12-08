@@ -58,7 +58,7 @@ test("splitPane: 知らないペイン・すでにある ID では何もしな�
   assert.equal(splitPane(l, FIRST_PANE, "row", "after", FIRST_PANE, "a"), l);
 });
 
-test("moveTab: 別のペインの位置へ移す。空になったペインは消し、同じ向きの入れ子は 1 段にまとめる", () => {
+test("moveTab: 別のペインの位置へ移す。空になったペインは消し、同じ向きの入れ子は 1 つにまとめる", () => {
   const l1 = splitPane(base(), FIRST_PANE, "row", "after", "p1", "c");
   const l2 = moveTab(l1, "a", "p1", 0);
   assert.equal(shape(l2.root), `row(0.50:${FIRST_PANE}[*b] 0.50:p1[*a,c])`);
@@ -66,7 +66,7 @@ test("moveTab: 別のペインの位置へ移す。空になったペインは�
   const l3 = moveTab(l2, "b", "p1");
   assert.equal(shape(l3.root), `p1[a,c,*b]`);
   assert.equal(l3.focused, "p1");
-  // row の中の column の中の row がなくなって row(...) が 1 段になる
+  // row の中の column の中の row がなくなって 入れ子のない row(...) 1 つになる
   const nest = splitPane(splitPane(l1, "p1", "column", "after", "p2", "c"), "p2", "row", "after", "p3", "c");
   assert.equal(shape(nest.root), `row(0.50:${FIRST_PANE}[a,*b] 0.50:column(0.50:p1[] 0.50:row(0.50:p2[] 0.50:p3[*c])))`);
   const flat = moveTab(nest, "c", FIRST_PANE);
@@ -90,7 +90,7 @@ test("moveTab: 知らないタブ・ペインでは何もしない", () => {
   assert.equal(moveTab(l, "a", "zzz"), l);
 });
 
-test("normalize: 子が 1 つの分割は子に、同じ向きの入れ子は割合を掛けて 1 段に", () => {
+test("normalize: 子が 1 つの分割は子に、同じ向きの入れ子は割合を掛けて 1 つに", () => {
   const tree: PaneNode = {
     type: "split",
     dir: "row",

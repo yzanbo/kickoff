@@ -256,7 +256,7 @@ test("攻撃の例: 閉じないタグは後ろを巻き込まず、節の数は
   }
 });
 
-test("攻撃の例: 上限（タグ 2,000 個・入れ子 32 段・字下げ 10 段）を超えたブロックは書いたままの文字", () => {
+test("攻撃の例: 上限（タグ 2,000 個・入れ子の深さ 32・字下げの深さ 10）を超えたブロックは書いたままの文字", () => {
   assert.ok(markdownToHast(pipeline, "<b>x</b>".repeat(1000)));
   assert.equal(markdownToHast(pipeline, "<b>x</b>".repeat(1001)), null);
   assert.ok(markdownToHast(pipeline, `${"<div>".repeat(32)}x${"</div>".repeat(32)}`));
@@ -270,7 +270,7 @@ test("攻撃の例: 上限（タグ 2,000 個・入れ子 32 段・字下げ 10 
   assert.match(htmlOf(`${"<div>".repeat(33)}x${"</div>".repeat(33)}`), /<p class="markdown-plain">&lt;div&gt;/);
 });
 
-/** HTML の読み取りの段（Markdown の読み取りのあとの raw を要素にする所）だけの時間（ms） */
+/** HTML の読み取りの工程（Markdown の読み取りのあとの raw を要素にする所）だけの時間（ms） */
 function htmlStepTime(text: string): number {
   const file = new VFile(text);
   const hast = pipeline.toHast.runSync(pipeline.toHast.parse(file), file);
@@ -291,7 +291,7 @@ test("攻撃の例: 悪い形の 100KB・300KB でも、HTML の読み取りは�
       const tokenize = performance.now() - start;
       assert.ok(tokenize < 300, `${JSON.stringify(unit)} ${size} 字の読み取り: ${tokenize.toFixed(0)}ms`);
       const step = htmlStepTime(text);
-      assert.ok(step < 300, `${JSON.stringify(unit)} ${size} 字の要素にする段: ${step.toFixed(0)}ms`);
+      assert.ok(step < 300, `${JSON.stringify(unit)} ${size} 字の要素にする工程: ${step.toFixed(0)}ms`);
     }
   }
 });

@@ -38,7 +38,7 @@ test("parentFolders: ファイルの上にあるフォルダを近い順に返�
   assert.deepEqual(parentFolders("README.md"), []);
 });
 
-test("新しいファイル・フォルダの名前: 同じ名前・空の段・「..」は断り、「/」で途中のフォルダを書ける", () => {
+test("新しいファイル・フォルダの名前: 同じ名前・空の階層・「..」は断り、「/」で途中のフォルダを書ける", () => {
   const siblings = [
     { name: "src", dir: true },
     { name: "a.ts", dir: false },

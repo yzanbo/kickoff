@@ -1,6 +1,6 @@
 /* ==== 全変更の画面の欄の中身（枠と欄は projects の AllViewPage。右はツールパネルの変更と同じ部品） ==== */
 @layer feature {
-  /* 何もないプロジェクトのまとまりの中の欄・何もない作業場所のまとまりは、1 段下げる */
+  /* 何もないプロジェクトのまとまりの中の欄・何もない作業場所のまとまりは、1 階層字下げする */
 
   .all-changes-quiet .all-changes-project,
   .all-changes-clean {

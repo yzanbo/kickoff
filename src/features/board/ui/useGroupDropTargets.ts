@@ -3,11 +3,11 @@ import { groupsApi } from "@/features/groups/ui";
 import { dropChatsToGroup, useGroupDrop } from "@/features/chatList/ui";
 import { useProjects } from "@/features/projects/ui";
 
-/** 落としたあとの操作を流す（失敗の出し方は呼ぶ側。列は列の上の文、段はお知らせ） */
+/** 落としたあとの操作を流す（失敗の出し方は呼ぶ側。列は列の上の文、レーンはお知らせ） */
 type Run = (task: () => Promise<unknown>, failed: string) => void;
 
 /**
- * ボードのグループの落とし先（全プロジェクトのボードのグループの列 columns・プロジェクトのボードの段 lanes で同じ）。
+ * ボードのグループの落とし先（全プロジェクトのボードのグループの列 columns・プロジェクトのボードのレーン lanes で同じ）。
  * チャット（選んでいた複数も。サイドバーと同じ planGroupDrop の決まり）はそのグループへ移し（アーカイブ済みは確かめて戻してから）、グループの見出しはその位置へ並べ替える（グループの並びは DB）。
  * 列だけ: 「No Group」も並べ替え（位置 ungroupedAt は画面に覚える。変わった方だけ書く）、ほかのプロジェクトのチャット（サイドバーから）は確かめてからこのプロジェクトへ移して落とした列のグループへ入れる（作業中なら落とせない）。
  * ボードのカードは親のないチャットなので、子チャットは受けない
@@ -36,7 +36,7 @@ export function useGroupDropTargets(
   });
   return {
     ...drop,
-    /** 列・段の落とし先の見た目（重ねている間。落とせないときは赤） */
+    /** 列・レーンの落とし先の見た目（重ねている間。落とせないときは赤） */
     dropClass: (groupId: number | null) => (drop.over === (groupId ?? "none") ? (drop.blocked ? "drop-blocked" : "drop-target") : undefined),
   };
 }

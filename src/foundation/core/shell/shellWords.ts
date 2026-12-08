@@ -144,7 +144,7 @@ export function shellScriptOf(words: Word[]): string | null {
 
 /**
  * 文の各コマンド（splitCommands の 1 つずつ）に visit を当て、最初に返った値（null・undefined でないもの）を返す。
- * sh -c '…' / bash -c "…" の中の文にも depth 段まで下りる（見つからなければ null）
+ * sh -c '…' / bash -c "…" の中の文にも入れ子 depth 重まで下りる（見つからなければ null）
  */
 export function scanCommands<T>(command: string, visit: (segment: Word[]) => T | null | undefined, depth = 3): T | null {
   for (const segment of splitCommands(command)) {

@@ -113,7 +113,7 @@ export function createKernel(opts: KernelOptions): Kernel {
   return k;
 }
 
-/** 土台を閉じる（Bus の段にためたものを流す → DB を閉じる → 子プロセスの知らせを外す）。HTTP はその前に止める */
+/** 土台を閉じる（Bus の工程にためたものを流す → DB を閉じる → 子プロセスの知らせを外す）。HTTP はその前に止める */
 export function closeKernel(k: Kernel): void {
   k.bus.flush();
   k.db.close();

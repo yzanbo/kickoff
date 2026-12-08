@@ -154,7 +154,7 @@ export function serviceMark(containers: { state: DockerContainerState; exitCode:
   return "stopped";
 }
 
-/** 決まった名前の compose のファイル（override を重ねる・2 段下まで探すのはこの 4 つだけ） */
+/** 決まった名前の compose のファイル（override を重ねる・2 階層下まで探すのはこの 4 つだけ） */
 export const STANDARD_COMPOSE_NAMES = ["compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"] as const;
 
 /** 直下の別名（compose.e2e.yaml など）か。override は別の compose として出さない */

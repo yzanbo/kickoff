@@ -48,7 +48,7 @@ export function showToast(message: string, action?: Toast["action"]) {
 
 /**
  * 進行中の知らせ（終わったら done で結果の文とボタンに、失敗したら fail で失敗の文に替える。替えたあとは少しの間だけ出す）。
- * update は回る印のまま文だけを替える（段が進んだ・割合が進んだ）。close は待たずに閉じる（失敗をダイアログで出すとき）。閉じたあとの呼び出しは何もしない
+ * update は回る印のまま文だけを替える（手順が進んだ・割合が進んだ）。close は待たずに閉じる（失敗をダイアログで出すとき）。閉じたあとの呼び出しは何もしない
  */
 export interface ProgressToast {
   done(message: string, action?: Toast["action"]): void;

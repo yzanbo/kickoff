@@ -10,7 +10,7 @@ const roots: TreeNode<string>[] = [
 ];
 const openOf = (...keys: string[]) => ({ isOpen: (k: string) => keys.includes(k) });
 
-test("flattenTree: 開いたフォルダの中だけを段と親つきで並べ、children のある行は開閉できる", () => {
+test("flattenTree: 開いたフォルダの中だけを深さと親つきで並べ、children のある行は開閉できる", () => {
   assert.deepEqual(
     flattenTree(roots, openOf()).map((r) => [r.key, r.depth, r.parent, r.hasChildren, r.open]),
     [
@@ -80,14 +80,14 @@ test("treeKeyMove: open で開く・rename で名前の変更（行を選んで�
 
 const deep: TreeNode<string>[] = [{ key: "a", children: [{ key: "a/b", children: [{ key: "a/b/c" }] }, { key: "a/d" }] }, { key: "e" }];
 
-test("guideLevels: 選んだ行の親の段（中身の見える開いたフォルダなら中身の段）を、その段の中の行に付ける", () => {
+test("guideLevels: 選んだ行の親の階層（中身の見える開いたフォルダなら中身の階層）を、その階層の中の行に付ける", () => {
   const rows = flattenTree(deep, openOf("a", "a/b"));
   // a, a/b, a/b/c, a/d, e
   assert.deepEqual(guideLevels(rows, (k) => k === "a/b/c"), [null, null, 1, null, null]);
   assert.deepEqual(guideLevels(rows, (k) => k === "a/d"), [null, 0, 0, 0, null]);
-  // 開いたフォルダを選べば、その中身の段
+  // 開いたフォルダを選べば、その中身の階層
   assert.deepEqual(guideLevels(rows, (k) => k === "a/b"), [null, null, 1, null, null]);
-  // いちばん上の段の行・閉じたフォルダは親の段がない
+  // いちばん上の階層の行・閉じたフォルダは親の階層がない
   assert.deepEqual(guideLevels(flattenTree(deep, openOf()), (k) => k === "a"), [null, null]);
 });
 

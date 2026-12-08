@@ -66,7 +66,7 @@
     font-size: var(--fs-11);
   }
 
-  /* 推論の深さ・権限モードをアイコンだけにしても下の行が 1 行に入らないとき（useComposerBarFit の 2 段目）は文字を隠し、アイコンだけにする（説明はマウスを乗せたときに出る） */
+  /* 推論の深さ・権限モードをアイコンだけにしても下の行が 1 行に入らないとき（useComposerBarFit の 2 段階目）は文字を隠し、アイコンだけにする（説明はマウスを乗せたときに出る） */
 
   .composer-bar.fit-tight .view-toggle.queue-mode .btn-label {
     display: none;

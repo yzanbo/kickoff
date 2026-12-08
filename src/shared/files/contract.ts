@@ -19,7 +19,7 @@ export const filesContract = {
   "GET /api/projects/:projectId/file/image": blob<PathQuery>({ workdir: true }),
   /**
    * HTML のファイルのプレビューが読むファイル（ページ自身と、相対パスの CSS・画像）。画面は <base> をそのファイルのフォルダに向ける。
-   * 相対パスで解くと ?worktree= が落ちるので、作業場所はパスの 1 段目（"-" = 本体 / ワークツリーのフォルダを 1 段に符号化したもの）
+   * 相対パスで解くと ?worktree= が落ちるので、作業場所はパスの 1 つ目の階層（"-" = 本体 / ワークツリーのフォルダを 1 つの階層に符号化したもの）
    */
   "GET /api/projects/:projectId/file/asset/:place/*": raw(),
   /** ファイルの中を探す（正規表現・含める / 除外するファイルの書き方が正しくなければ 400） */

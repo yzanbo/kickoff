@@ -64,7 +64,7 @@ export function createHttpApp(k: Pick<Kernel, "bus" | "clock" | "paths" | "workp
   const app = new Hono();
   const routes = [...features.flatMap((f) => f.routes ?? []), serverRoutes(k, hooks, { version: VERSION, startedAt: STARTED_AT, listen: opts.listen })];
 
-  // 詰まりの見張り（system/stallWatch.ts）: 頼みの最初の await までの同期の分に「http:<メソッド> <パス>」の名前を付ける（数字の段は :id。中の SQL は別に名前が付く）
+  // 詰まりの見張り（system/stallWatch.ts）: 頼みの最初の await までの同期の分に「http:<メソッド> <パス>」の名前を付ける（数字の階層は :id。中の SQL は別に名前が付く）
   app.use("*", async (c, next) => {
     const start = syncStart();
     const done = next();

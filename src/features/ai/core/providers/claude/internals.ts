@@ -66,13 +66,13 @@ export interface ClaudeAuthStatus {
   authMethod?: string;
   email?: string;
   subscriptionType?: string;
-  /** プランの段（"max_5x"・"max_20x" など） */
+  /** プランの種類（"max_5x"・"max_20x" など） */
   planTier?: string;
 }
 
 /**
  * `claude auth status` のプランの種別。Max 20x は Ultra に名前が変わったが、CLI は名前を変える前の
- * 種別 max と段 max_20x で答えるので、その組み合わせを ultra と読む（/usage の側は planOfDisplayName）
+ * 種別 max と種類 max_20x で答えるので、その組み合わせを ultra と読む（/usage の側は planOfDisplayName）
  */
 export function authStatusPlan(info: ClaudeAuthStatus): string | undefined {
   if (info.subscriptionType === "max" && info.planTier === "max_20x") return "ultra";

@@ -11,7 +11,7 @@ export function splitArchived<T extends { archived_at: string | null }>(list: re
 /**
  * 一覧のいちばん下に置く、閉じたまとまり「アーカイブ済み n」（サイドバーのプロジェクトのアーカイブ済みと同じ見出し。初めは閉じていて、押すと開く）。
  * 開いているかは、場所（place）とまとまりのキー（foldKey）で覚える。中の行・カードは使う側で薄く出す（.archived）。件数が 0 なら出さない。
- * indent: 中身を段下げして縦の線でつなぐ（サイドバー）、bodyClassName: 中身を包む要素のクラス（ボードのカードの間隔 archived-fold）
+ * indent: 中身を字下げして縦の線でつなぐ（サイドバー）、bodyClassName: 中身を包む要素のクラス（ボードのカードの間隔 archived-fold）
  */
 export function ArchivedFold({
   place,

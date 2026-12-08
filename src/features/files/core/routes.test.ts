@@ -102,7 +102,7 @@ test("ファイルの API（エクスプローラー・中身と保存・画像�
   assert.equal((await image("outside.png")).status, 400);
   assert.equal((await image("../x.png")).status, 400);
 
-  // HTML のファイルのプレビューが読むルート: 1 段目が作業場所（"-" = 本体）、後ろが作業場所からの相対パス。種類ごとの Content-Type と sandbox
+  // HTML のファイルのプレビューが読むルート: 1 つ目の階層が作業場所（"-" = 本体）、後ろが作業場所からの相対パス。種類ごとの Content-Type と sandbox
   fs.mkdirSync(path.join(repo, "site", "css"), { recursive: true });
   fs.writeFileSync(path.join(repo, "site", "index.html"), "<h1>hi</h1>");
   fs.writeFileSync(path.join(repo, "site", "css", "a b.css"), "h1{color:red}");

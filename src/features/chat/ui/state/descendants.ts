@@ -14,7 +14,7 @@ export function rootChatOf<T extends Pick<Chat, "id" | "parent_chat_id">>(chat: 
 
 /**
  * 子孫の状態（木の順）。アーカイブ済みとその下は入れない（withArchived なら入れる。親ごとアーカイブしたとき）。
- * depth: 何段下まで数えるか（1 = 直接の子だけ。省けば全部）。輪になっていても止まる
+ * depth: どの深さまで数えるか（1 = 直接の子だけ。省けば全部）。輪になっていても止まる
  */
 export function descendantStates(
   chatId: number,

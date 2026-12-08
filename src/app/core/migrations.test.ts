@@ -119,7 +119,7 @@ test("移行 v5: v4 の DB を開くと定型文の範囲が別の表に移り�
   }
 });
 
-test("移行 v6: v5 の DB を開くと、できなかった後片付けの表が足される（済ませられなかった段は JSON の配列・プロジェクトを消せば消える）", () => {
+test("移行 v6: v5 の DB を開くと、できなかった後片付けの表が足される（済ませられなかった手順は JSON の配列・プロジェクトを消せば消える）", () => {
   const file = path.join(tempDir(), DB_FILE);
   const v5 = openDb(file, MIGRATIONS.slice(0, 5));
   const project = Number(v5.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
@@ -129,7 +129,7 @@ test("移行 v6: v5 の DB を開くと、できなかった後片付けの表�
     assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 6);
     const insert = db.prepare("INSERT INTO worktree_cleanup_leftovers (id, project_id, path, branch, steps) VALUES (?, ?, ?, ?, ?)");
     insert.run("c1", project, "/tmp/p-worktrees/a", "a", JSON.stringify(["pull"]));
-    // 段は配列だけ・空文字は「ない」と紛れるので断る
+    // 手順は配列だけ・空文字は「ない」と紛れるので断る
     assert.throws(() => insert.run("c2", project, "/tmp/p-worktrees/b", null, "{}"), /CHECK constraint failed/);
     assert.throws(() => insert.run("c3", project, "/tmp/p-worktrees/b", "", "[]"), /CHECK constraint failed/);
     db.prepare("DELETE FROM projects WHERE id = ?").run(project);

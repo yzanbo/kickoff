@@ -1,5 +1,5 @@
-// 消したワークツリーの後片付けの段を作る（Docker の組を下ろす・取り込み済みのリモートのブランチを消す・本体を最新にする・外付けから Mac 内のゴミ箱へ写す）。
-// 段を進めて知らせるのは cleanup.ts、どの段が要るかを決めるのは remove.ts
+// 消したワークツリーの後片付けの手順を作る（Docker の組を下ろす・取り込み済みのリモートのブランチを消す・本体を最新にする・外付けから Mac 内のゴミ箱へ写す）。
+// 手順を進めて知らせるのは cleanup.ts、どの手順が要るかを決めるのは remove.ts
 import type { WorktreeTrashDetails } from "@shared/trash/types";
 import type { TrashApi } from "@/features/trash/core/index";
 import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
@@ -46,10 +46,10 @@ export interface CleanupNeeds {
   copyTrashId: string | null;
 }
 
-/** 外付けの隠しフォルダにあるゴミ箱の件を Mac 内のゴミ箱へ写す段 */
+/** 外付けの隠しフォルダにあるゴミ箱の件を Mac 内のゴミ箱へ写す手順 */
 const trashCopyStep = (trashBin: TrashApi, id: string): CleanupStepRun => ({ step: "trash_copy", run: (progress) => copyIntoTrash(trashBin, id, progress) });
 
-/** 後片付けの段（WORKTREE_CLEANUP_STEPS の順。時間のかかる写しは最後） */
+/** 後片付けの手順（WORKTREE_CLEANUP_STEPS の順。時間のかかる写しは最後） */
 export function cleanupSteps(deps: CleanupStepDeps, needs: CleanupNeeds): CleanupStepRun[] {
   const steps: CleanupStepRun[] = [];
   if (needs.composeNames.length > 0) {

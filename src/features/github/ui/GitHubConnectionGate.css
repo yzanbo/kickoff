@@ -13,7 +13,7 @@
     padding: 16px var(--gutter);
   }
 
-  /* 全 GitHub の画面の欄の中（見出しの名前と同じ段から、文を縦に並べる） */
+  /* 全 GitHub の画面の欄の中（見出しの名前と同じ左端から、文を縦に並べる） */
 
   .github-gate-compact {
     display: flex;

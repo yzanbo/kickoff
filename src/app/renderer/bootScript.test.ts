@@ -105,7 +105,7 @@ test("ウィンドウの地の色（THEME_BACKGROUNDS）は tokens.css の --bg 
   assert.equal(THEME_BACKGROUNDS.light, cssVar(tokensCss, ':root[data-theme="light"]', "--bg"));
 });
 
-test("面の 4 段と重ねの割合（THEME_SURFACES・THEME_FILLS）は tokens.css と同じ（ダーク・ライト）", () => {
+test("面の 4 段階と重ねの割合（THEME_SURFACES・THEME_FILLS）は tokens.css と同じ（ダーク・ライト）", () => {
   const blocks = { dark: ":root", light: ':root[data-theme="light"]' } as const;
   for (const theme of ["dark", "light"] as const) {
     const selector = blocks[theme];

@@ -74,8 +74,8 @@
   }
 
   /*
-   * 下の行が 1 行に入らないとき（useComposerBarFit の 1 段目。欄の幅ではなく、実際に入るかで決める）: 折り返さずに詰め、▾ を消し、
-   * 推論の深さ・権限モードはアイコンだけにする（いまの値は、乗せると説明に出る）。2 段目 .fit-tight は QueueModeToggle.css
+   * 下の行が 1 行に入らないとき（useComposerBarFit の 1 段階目。欄の幅ではなく、実際に入るかで決める）: 折り返さずに詰め、▾ を消し、
+   * 推論の深さ・権限モードはアイコンだけにする（いまの値は、乗せると説明に出る）。2 段階目 .fit-tight は QueueModeToggle.css
    */
 
   .composer-bar.fit-narrow .composer-tools,

@@ -2,7 +2,7 @@
 import type { StateTone } from "@shared/chat/stateLooks";
 import { fillOver, THEME_SURFACES } from "@shared/foundation/theme/surfaces";
 
-/** 地の色はパソコンの面の段と同じ値（@shared/foundation/theme/surfaces） */
+/** 地の色はパソコンの面の段階と同じ値（@shared/foundation/theme/surfaces） */
 const surfaces = THEME_SURFACES.dark;
 
 export const colors = {

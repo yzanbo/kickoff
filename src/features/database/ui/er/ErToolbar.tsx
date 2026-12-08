@@ -25,14 +25,14 @@ const DETAILS: { value: ErDetail; label: string }[] = [
   { value: "names", label: "名前だけ" },
 ];
 const DEPTHS = [
-  { value: "1", label: "1 段" },
-  { value: "2", label: "2 段" },
-  { value: "3", label: "3 段" },
+  { value: "1", label: "1 つ先" },
+  { value: "2", label: "2 つ先" },
+  { value: "3", label: "3 つ先" },
   { value: String(ER_ALL_DEPTH), label: "すべて" },
 ];
 
 /**
- * ER 図の道具の行: 名前の絞り込み・まわりの段（中心のテーブルがあるとき）・表示の細かさ・推測の関係・テーブルを選ぶ・
+ * ER 図の道具の行: 名前の絞り込み・つながりの深さ（中心のテーブルがあるとき）・表示の細かさ・推測の関係・テーブルを選ぶ・
  * 自動で並べ直す・Mermaid でコピー・ノートに書き出す・画像で保存（SVG / PNG）・見えているテーブルについてチャットで聞く・読み直す
  */
 export function ErToolbar({ tab, connection, er, onChange }: { tab: DbErTab; connection: DbConnection; er: ErDiagramState; onChange: (patch: ErTabPatch) => void }) {
@@ -70,7 +70,7 @@ export function ErToolbar({ tab, connection, er, onChange }: { tab: DbErTab; con
           <span className="db-er-focus-name" title={`${tab.focus} のまわりだけ見ています`}>
             まわり: {tab.focus}
           </span>
-          <Segmented value={String(tab.depth)} options={DEPTHS} onChange={(v) => onChange({ depth: Number(v) })} label="まわりの段の数" className="db-er-segmented" />
+          <Segmented value={String(tab.depth)} options={DEPTHS} onChange={(v) => onChange({ depth: Number(v) })} label="つながりの深さ" className="db-er-segmented" />
           <button type="button" className="btn" data-size="sm" onClick={() => onChange({ focus: null })} data-tip="まわりの絞り込みをやめて全体を見る">
             <X size={12} aria-hidden /> 全体
           </button>

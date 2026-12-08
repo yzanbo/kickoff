@@ -23,7 +23,7 @@ Electron のメインプロセスと preload の土台。ウィンドウ・OS �
 
 ## 落とし穴
 - メインはコアのプロセスを直接止めない（RPC の `close` を頼んで待つ）。片付けは `registerShutdown` 1 か所（子の Electron → コアの `close` → 終了。上限 5 秒、コアに裏の仕事があれば 30 秒 `shutdownLimit.ts`）。`reallyExit` は後片付けを飛ばすのでコアを必ず先に終わらせる。`app.quit()` を呼び直さない。
-- 終了が決まったらウィンドウを閉じずに隠し（画面は localStorage を書き出す）、アプリも隠す（Dock は残す）。片付け中は出さない（`isQuitting`）。段ごとの時間は `shutdownTimeline.ts` が起動の記録へ書く。
+- 終了が決まったらウィンドウを閉じずに隠し（画面は localStorage を書き出す）、アプリも隠す（Dock は残す）。片付け中は出さない（`isQuitting`）。手順ごとの時間は `shutdownTimeline.ts` が起動の記録へ書く。
 - 終了時のファイル片付け（機能が渡す）は終了が確定してから始め、同じ上限に収める。
 - 子の Electron のアプリはメインプロセスにだけ SIGTERM（シェルを先に止めると開発版の localStorage が消える）。
 - コアが落ちたら残った子を止めてから作り直す（古い子が書いている間に再開すると食い違う。`leftovers.ts`）。

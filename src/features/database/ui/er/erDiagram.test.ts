@@ -68,7 +68,7 @@ test("erRelations: 推測は「単数_id」→ 主キーが id 1 つのテーブ
   assert.equal(erRelations([users, owned], { inferred: true }).length, 1);
 });
 
-test("erNeighborhood: 向きを問わず depth 段まで（0 段は自分だけ）", () => {
+test("erNeighborhood: 向きを問わず depth 個先まで（0 は自分だけ）", () => {
   const rels = erRelations(
     [
       table("a", [col("id", { pk: true })]),

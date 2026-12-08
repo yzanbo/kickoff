@@ -28,7 +28,7 @@ export interface DbClientActions {
   openNote(connection: DbConnection): void;
   /** つながらないときの案内を出す */
   showFailure(failure: DbFailure): void;
-  /** つなぐ前の準備のダイアログを出す（retry: 済んだら開いていた段を読み直す） */
+  /** つなぐ前の準備のダイアログを出す（retry: 済んだら開いていた階層を読み直す） */
   showPrep(target: DbPrepTarget): void;
 }
 
@@ -37,7 +37,7 @@ export interface DbPrepTarget {
   retry?: () => void;
 }
 
-/** つながらなかった接続と失敗の文（retry: 開いていた段を読み直す。案内の「つなぎ直す」） */
+/** つながらなかった接続と失敗の文（retry: 開いていた階層を読み直す。案内の「つなぎ直す」） */
 export interface DbFailure {
   connection: DbConnection;
   error: string;

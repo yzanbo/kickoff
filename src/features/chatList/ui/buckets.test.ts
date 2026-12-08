@@ -202,7 +202,7 @@ test("bucketChats: 固定はプロジェクトごとにいちばん前、アー�
   ]);
 });
 
-test("bucketChats: 中の段のキーは親につなぐ。固定は中を分けず、アーカイブ済みの中はグループを除いた段で分ける", () => {
+test("bucketChats: 中の階層のキーは親につなぐ。固定は中を分けず、アーカイブ済みの中はグループを除いた階層で分ける", () => {
   const chats = [chat(1, { group_id: 4, status: "running" }), chat(2, { group_id: 4 }), chat(3, { pinned: true }), chat(4, { archived_at: "x", group_id: 4 })];
   const list = bucketChats(chats, { ...ctx, by: ["group", "status"], project: 1, pinned: true, archived: "tail" });
   assert.deepEqual(
@@ -218,7 +218,7 @@ test("bucketChats: 中の段のキーは親につなぐ。固定は中を分け�
   assert.deepEqual(shape(bucketChats([chat(1), chat(2, { project_id: 2 })], { pending, by: "status", project: 1 })), [["p1/status:read", [1]]]);
 });
 
-test("bucketChats: archived が nested なら、いちばん外の段のまとまりごとにアーカイブ済みを入れる（アーカイブ済みだけのまとまりも作る）", () => {
+test("bucketChats: archived が nested なら、いちばん外の階層のまとまりごとにアーカイブ済みを入れる（アーカイブ済みだけのまとまりも作る）", () => {
   const chats = [
     chat(1, { group_id: 4, status: "running" }),
     chat(2, { group_id: 4, archived_at: "x" }),
@@ -238,7 +238,7 @@ test("bucketChats: archived が nested なら、いちばん外の段のまと�
       ["p1/ungrouped", [], "p1/ungrouped/archived", [3]],
     ],
   );
-  // 中の段（状態）は、アーカイブしていないものだけで分ける
+  // 中の階層（状態）は、アーカイブしていないものだけで分ける
   assert.deepEqual(list[1].children?.map((c) => c.key), ["p1/g4/status:running"]);
   assert.equal(list[1].archived?.kind, "archived");
   // まとめないときは、「アーカイブ済み」に抜き出す
@@ -255,7 +255,7 @@ test("bucketChats: まとめない（by が空）なら見出しのないまと�
   ]);
 });
 
-test("bucketChats: プロジェクトは渡した並びの順で、並びにないプロジェクトの段は作らない（並びがなければ出てきた順）", () => {
+test("bucketChats: プロジェクトは渡した並びの順で、並びにないプロジェクトのまとまりは作らない（並びがなければ出てきた順）", () => {
   const chats = [chat(1, { project_id: 3 }), chat(2, { project_id: 1 }), chat(3, { project_id: 2 })];
   const byProject = bucketChats(chats, { pending, by: "project", projects: [project(2), project(1)] });
   assert.deepEqual(shape(byProject), [
@@ -299,7 +299,7 @@ test("sortBuckets: アーカイブ済み・その他はいちばん後ろ。プ�
   );
 });
 
-test("flattenBucketChats: 画面に並ぶ順の 1 列にする（固定 → まとまりの中の段の順 → まとまりのアーカイブ済み）", () => {
+test("flattenBucketChats: 画面に並ぶ順の 1 列にする（固定 → まとまりの中の階層の順 → まとまりのアーカイブ済み）", () => {
   const chats = [
     chat(1, { group_id: 4, status: "running" }),
     chat(2, { group_id: 4 }),

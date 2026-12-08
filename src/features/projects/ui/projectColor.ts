@@ -14,7 +14,7 @@ export function useProjectHue(id: number): number {
 }
 
 /**
- * 共通の色を灰色にするクラス（ProjectMark.css。--hue を使う色の彩度を 0 にする）。共通の印・丸・見出しのカード・バッジ・段の見出しに付ける。
+ * 共通の色を灰色にするクラス（ProjectMark.css。--hue を使う色の彩度を 0 にする）。共通の印・丸・見出しのカード・バッジ・レーンの見出しに付ける。
  * 共通は DB の色相を使わない（どのプロジェクトの色でもないと分かるように）
  */
 export const COMMON_TONE = "project-common";
@@ -32,7 +32,7 @@ export interface ProjectTone {
 
 const toneOf = (common: boolean, hue: number): ProjectTone => ({ className: common ? COMMON_TONE : undefined, style: hueStyle(hue) });
 
-/** プロジェクトの色の className と style（バッジ・横スライドの丸・見出しのカード・段の見出しで同じ出し方） */
+/** プロジェクトの色の className と style（バッジ・横スライドの丸・見出しのカード・レーンの見出しで同じ出し方） */
 export const projectTone = (project: { kind: ProjectKind | null; hue: number }): ProjectTone => toneOf(isCommonProject(project), project.hue);
 
 /** projectTone を ID から部品で（一覧がまだ届いていなければ色は ID から仮に決める。色を変えたら描き直す） */

@@ -6,7 +6,7 @@ import { commandMessage } from "@/foundation/core/system/exec";
 import type { DockerCli } from "./cli";
 import { STANDARD_COMPOSE_NAMES, composeFilesFromEnv, isAltComposeName, overrideNamesFor, parseComposeConfig, parseConfigHashes, type ComposeConfig } from "./parse";
 
-/** 2 段下まで探すときに見ないフォルダ */
+/** 2 階層下まで探すときに見ないフォルダ */
 const SKIP_DIRS = new Set(["node_modules", "vendor", "dist", "build"]);
 
 const isFile = (p: string) => {
@@ -27,7 +27,7 @@ const listDir = (dir: string): fs.Dirent[] => {
 
 /**
  * 作業場所の compose のファイル（絶対パス）: 直下の決まった名前と別名（compose.e2e.yaml など。override は除く）、
- * 2 段下までのフォルダの決まった名前（node_modules・.git・vendor・dist・build・「.」で始まるフォルダは見ない）
+ * 2 階層下までのフォルダの決まった名前（node_modules・.git・vendor・dist・build・「.」で始まるフォルダは見ない）
  */
 export function findComposeFiles(root: string): string[] {
   const found: string[] = [];
@@ -70,7 +70,7 @@ export interface ComposeReader {
   down(project: string, opts: { volumes: boolean; cwd: string }): Promise<void>;
   findFiles(dir: string): string[];
   upFilesFor(file: string): string[];
-  /** 決まった名前の compose か（override を重ねる・2 段下まで探す名前） */
+  /** 決まった名前の compose か（override を重ねる・2 階層下まで探す名前） */
   isStandardName(file: string): boolean;
 }
 

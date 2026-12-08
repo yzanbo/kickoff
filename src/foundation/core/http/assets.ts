@@ -51,8 +51,8 @@ export function contentTypeOf(file: string): string {
   return ASSET_TYPES[path.posix.extname(file).toLowerCase()] ?? "application/octet-stream";
 }
 
-/** URL のパスを 1 段ずつ解く（解けなければ 400。段の中の / は許さない） */
-export function decodeSegments(raw: string): string {
+/** URL のパスを 1 階層ずつ解く（解けなければ 400。階層の中の / は許さない） */
+export function decodeLevels(raw: string): string {
   try {
     const parts = raw.split("/").map(decodeURIComponent);
     if (parts.some((p) => p.includes("/"))) throw new Error();

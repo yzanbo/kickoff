@@ -20,7 +20,7 @@ const blockCache = createBlockCache();
 
 type MarkdownProps = { children: string; streaming?: boolean; tail?: readonly number[] };
 
-/** 出たばかりの文字の段が同じか（段の配列は描くたびに作られるので中身で比べる） */
+/** 出たばかりの文字の段階が同じか（段階の配列は描くたびに作られるので中身で比べる） */
 const sameTail = (a: readonly number[] | undefined, b: readonly number[] | undefined): boolean =>
   a === b || (a !== undefined && b !== undefined && a.length === b.length && a.every((n, i) => n === b[i]));
 
@@ -29,7 +29,7 @@ const sameTail = (a: readonly number[] | undefined, b: readonly number[] | undef
  * （親が描き直るたびに全文を解析し直さないため。ファイルのリンクなど context の値が変わったときは描き直る）。```mermaid は図にする。
  * 数式（$$…$$・\(…\)・\[…\]・数式らしい $…$。`@shared/markdown/mathGuard`）は KaTeX で描く（数式の書き方を含むときだけ部品を読み込む）。
  * チャットのパネルの中（MarkdownFileLinksContext があるとき）は、作業場所のファイルのパスを押して開けるチップにする。
- * streaming: 生成中の返答。tail: 生成中に出たばかりの文字の数（出てからの時間で分けた段。新しい順。終わりの文字を段ごとに薄く出す。`useStreamReveal`）。
+ * streaming: 生成中の返答。tail: 生成中に出たばかりの文字の数（出てからの時間で分けた段階。新しい順。終わりの文字を段階ごとに薄く出す。`useStreamReveal`）。
  * 文は空行で区切ったブロック（`streaming/markdownBlocks.ts`）に分け、ブロックごとに memo する。書いている途中は伸びる最後のブロックだけを解析し直し、
  * 書き終えたブロックは描いた要素を覚えから使い回す（作り置きの処理 `markdownProcessor.ts`）
  */
@@ -64,7 +64,7 @@ function MarkdownBody({ children, streaming = false, tail }: MarkdownProps) {
     tail,
   );
   const last = blocks.length - 1;
-  // 書き終えたブロックは覚えから引く（同じ要素なので React も描き直さない）。薄く出す段のあるブロックは毎回描く
+  // 書き終えたブロックは覚えから引く（同じ要素なので React も描き直さない）。薄く出す段階のあるブロックは毎回描く
   const rendered = blocks.map((b, i) => (tails[i] ? renderBlock(pipeline, b, COMPONENTS, tails[i]) : blockCache.render(pipeline, b, COMPONENTS)));
   // 画像の描き方を差し込まれているときだけ、描く木の画像の src を配る（「host から画像を n 件表示」の数。HTML の img も入る）
   const sources = images ? rendered.flatMap((r) => r.images) : NO_SOURCES;

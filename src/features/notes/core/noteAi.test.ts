@@ -59,7 +59,7 @@ test("parseMergedNote: 全体を囲む ``` を外し、最後に改行を 1 つ�
   assert.equal(parseMergedNote("  \n"), null);
 });
 
-test("parseNotePlan: 行き先の名前の空白はそのまま使い、各段の前後の空白だけ外す", () => {
+test("parseNotePlan: 行き先の名前の空白はそのまま使い、各階層の前後の空白だけ外す", () => {
   const plan = parseNotePlan('{"moves":[{"from":"a b.md","to":" 設計 資料 / 画面 一覧.md","reason":""}]}', [{ path: "a b.md", dir: false }]);
   assert.deepEqual(plan.moves, [{ from: "a b.md", to: "設計 資料/画面 一覧.md", reason: "" }]);
 });

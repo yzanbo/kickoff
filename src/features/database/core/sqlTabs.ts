@@ -1,5 +1,5 @@
 // SQL のタブ（タブごとの接続）と行の保存: 文を流す・止める・コミット・取り消し・閉じる・切る・SQL の履歴。
-// 読み取り専用の接続は、文の判定（1 段目）と DB 側の読み取り専用（2 段目）で守る。「書き込む」の間（write）だけ外す
+// 読み取り専用の接続は、文の判定（1 つ目の守り）と DB 側の読み取り専用（2 つ目の守り）で守る。「書き込む」の間（write）だけ外す
 import { randomUUID } from "node:crypto";
 import { editStatements } from "@shared/database/dbEdit";
 import { isReadOnlyStatement } from "@shared/database/sqlStatements";

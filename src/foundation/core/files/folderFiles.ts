@@ -76,7 +76,7 @@ export async function movePath(from: string, to: string, opts: { onProgress?: Co
   }
 }
 
-/** 区切り・「.」「..」・空の段は名前に使えない */
+/** 区切り・「.」「..」・空の階層は名前に使えない */
 const badSegment = (part: string) => !part.trim() || part === "." || part === ".." || /[\\\0]/.test(part);
 
 export function folderFiles(root: string, opts: FolderFilesOptions): FolderFiles {

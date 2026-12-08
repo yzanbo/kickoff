@@ -48,7 +48,7 @@ export function rowNeededWidth(el: HTMLElement, widthOf: (kid: Element) => numbe
 
 /**
  * 中身が横に入らないときだけ詰めた表示（compact）にする。決め打ちの幅で切り替えると、文言やボタンの数が変わったときに、
- * 切り替わる前にはみ出したり、まだ入るのに詰めたりしたため、実際の中身の幅で決める。段が 1 つの useOverflowLevel。
+ * 切り替わる前にはみ出したり、まだ入るのに詰めたりしたため、実際の中身の幅で決める。段階が 1 つの useOverflowLevel。
  * resetKey が変わったら（行が増えた・減ったなど、ふつうの表示の幅が変わるとき）、いったん戻して測り直す（描く前に済むので、ちらつかない）。
  * ref は横幅を測る要素（中身に合わせて伸び縮みする要素。grid の列が 1fr でも max-content で測れる）に渡す
  */
@@ -58,8 +58,8 @@ export function useOverflowCompact<T extends HTMLElement>(resetKey: unknown, opt
 }
 
 /**
- * useOverflowCompact の段が何段もあるもの。中身が横に入らなければ 1 段ずつ詰め（level を 1 つ上げて、詰めた中身でまた測る）、
- * 要素が「その段で入らなかった幅」まで広がったら 1 段戻す（詰めた表示のままでは、戻して入るかを測れないため。行ったり来たりしない）。
+ * useOverflowCompact の段階がいくつもあるもの。中身が横に入らなければ 1 段階ずつ詰め（level を 1 つ上げて、詰めた中身でまた測る）、
+ * 要素が「その段階で入らなかった幅」まで広がったら 1 段階戻す（詰めた表示のままでは、戻して入るかを測れないため。行ったり来たりしない）。
  * 0 がふつうの表示、maxLevel がいちばん詰めた表示（それでも入らなければそのまま）。
  * resetKey が変わったら（中身が増えた・減ったなど）、ふつうの表示に戻して測り直す（描く前に済むので、ちらつかない）。
  * 入るかは、ふつうの表示に要る幅（既定は中身の幅 max-content ＋ slack。measure で替えられる）が要素の幅を超えるかで見る
@@ -67,7 +67,7 @@ export function useOverflowCompact<T extends HTMLElement>(resetKey: unknown, opt
 export function useOverflowLevel<T extends HTMLElement>(maxLevel: number, resetKey: unknown, { slack = DEFAULT_SLACK, measure }: OverflowOptions = {}) {
   const ref = useRef<T>(null);
   const [level, setLevel] = useState(0);
-  // needed[n] = 段 n で入らなかったときの、その段の中身の幅 ＋ ゆとり（ここまで広がれば段 n に戻せる）
+  // needed[n] = 段階 n で入らなかったときの、その段階の中身の幅 ＋ ゆとり（ここまで広がれば段階 n に戻せる）
   const needed = useRef<number[]>([]);
   const measuredKey = useRef(resetKey);
   const needWidth = useEffectEvent((el: HTMLElement) => (measure ? measure(el) : maxContentWidth(el) + slack));
@@ -75,7 +75,7 @@ export function useOverflowLevel<T extends HTMLElement>(maxLevel: number, resetK
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // 中身が変わったら、覚えた幅を捨ててふつうの表示から測り直す（同じ描き直しの中で、古い段のまま測って段を上げないように、ここで先に戻す）
+    // 中身が変わったら、覚えた幅を捨ててふつうの表示から測り直す（同じ描き直しの中で、古い段階のまま測って段階を上げないように、ここで先に戻す）
     if (measuredKey.current !== resetKey) {
       measuredKey.current = resetKey;
       needed.current = [];
@@ -85,7 +85,7 @@ export function useOverflowLevel<T extends HTMLElement>(maxLevel: number, resetK
       }
     }
     const check = () => {
-      // 隠れている間（display: none で幅 0）は測らない（すべて入らないと見て、いちばん詰めた段まで進んでしまう）
+      // 隠れている間（display: none で幅 0）は測らない（すべて入らないと見て、いちばん詰めた段階まで進んでしまう）
       if (el.clientWidth === 0) return;
       if (level > 0 && el.clientWidth >= needed.current[level - 1]) {
         setLevel(level - 1);
@@ -107,8 +107,8 @@ export function useOverflowLevel<T extends HTMLElement>(maxLevel: number, resetK
 }
 
 /**
- * 折り返して並ぶ中身（el の子）の段の数（見えていない子は数えない）。上下の真ん中にそろえると高さの違う子は上端がずれるので、
- * 前の段の下端より下から始まる子だけを新しい段に数える
+ * 折り返して並ぶ中身（el の子）の行の数（見えていない子は数えない）。上下の真ん中にそろえると高さの違う子は上端がずれるので、
+ * 前の行の下端より下から始まる子だけを新しい行に数える
  */
 function wrappedRows(el: HTMLElement): number {
   const boxes = [...el.children]
@@ -129,8 +129,8 @@ function wrappedRows(el: HTMLElement): number {
 }
 
 /**
- * 折り返して並ぶ道具（flex-wrap の子）が maxRows 段に入らないときだけ詰めた表示（compact）にする（ボードの見出し: 2 段までは文字のまま、
- * 3 段目が要るときだけアイコンにする）。決め打ちの幅では切り替えず、詰めた表示のときも compactClass をいったん外して、ふつうの表示での段の数を測る
+ * 折り返して並ぶ道具（flex-wrap の子）が maxRows 行に入らないときだけ詰めた表示（compact）にする（ボードの見出し: 2 行までは文字のまま、
+ * 3 行目が要るときだけアイコンにする）。決め打ちの幅では切り替えず、詰めた表示のときも compactClass をいったん外して、ふつうの表示での行の数を測る
  * （測ったらすぐ戻す。描く前なので画面は動かない）。要素と親の大きさが変わったとき・中身（ボタン・文言）が変わったときに測り直す。
  * 要素が隠れている・display: contents（幅 0）の間は測らない（狭いときの並べ方を CSS が持つとき）
  */
@@ -151,7 +151,7 @@ export function useWrapCompact<T extends HTMLElement>(maxRows: number, compactCl
     };
     check();
     const offSize = observeSize(el, check);
-    // 詰めた表示で 1 段に収まっていると、見出しが広がっても要素の幅は変わらないので、親の大きさも見る
+    // 詰めた表示で 1 行に収まっていると、見出しが広がっても要素の幅は変わらないので、親の大きさも見る
     const offParent = el.parentElement ? observeSize(el.parentElement, check) : undefined;
     const mutation = new MutationObserver(check);
     mutation.observe(el, { childList: true, subtree: true, characterData: true });

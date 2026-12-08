@@ -53,7 +53,7 @@
   /*
    * 中身は右のパネル・ツールパネルと同じタブ（.board-panel.as-sidebar.in-footer）。ツールパネルと違い、
    * タブの列はウィンドウのドラッグ領域にせず、右上のレイアウトの開閉のための空きも要らない（surface.css より詳細度を上げる）。
-   * 欄の根の自分のタブの列だけに当てる（surface.css と同じく子セレクタ。間の段は :where()）
+   * 欄の根の自分のタブの列だけに当てる（surface.css と同じく子セレクタ。間の階層は :where()）
    */
 
   .bottom-panel .board-panel.in-footer {

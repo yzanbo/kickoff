@@ -1,5 +1,5 @@
-// ワークツリーの後片付け（すぐの段で消えたことにしたあと、裏で進める段）を持つ: 段を順に進めて SSE worktree_cleanup で知らせる・
-// 消している途中と後片付けの途中のフォルダを覚えて重ねた頼みを 409 で断る・終わるときは上限まで待ち、打ち切ったら済ませられなかった段を表に残す（次の起動で画面が知らせる）
+// ワークツリーの後片付け（すぐ済ませる手順で消えたことにしたあと、裏で進める手順）を持つ: 手順を 1 つずつ進めて SSE worktree_cleanup で知らせる・
+// 消している途中と後片付けの途中のフォルダを覚えて重ねた頼みを 409 で断る・終わるときは上限まで待ち、打ち切ったら済ませられなかった手順を表に残す（次の起動で画面が知らせる）
 import { randomUUID } from "node:crypto";
 import { errorMessage } from "@shared/foundation/errors";
 import { WORKTREE_CLEANUP_STEP_LABELS, type WorktreeCleanupError, type WorktreeCleanupEvent, type WorktreeCleanupJob, type WorktreeCleanupStep } from "@shared/worktrees/cleanup";
@@ -44,7 +44,7 @@ export function reasonLine(message: string): string {
   return `${first.trimEnd()} ${shown}${details.length > REASON_DETAIL_LINES ? ` ほか ${details.length - REASON_DETAIL_LINES} 件` : ""}`;
 }
 
-/** 後片付けの段 1 つ（progress で写した割合 0〜1 を知らせる。できなければ投げる = 理由の 1 行（reasonLine）を知らせる） */
+/** 後片付けの手順 1 つ（progress で写した割合 0〜1 を知らせる。できなければ投げる = 理由の 1 行（reasonLine）を知らせる） */
 export interface CleanupStepRun {
   step: WorktreeCleanupStep;
   run(progress: (ratio: number) => void): Promise<void>;
@@ -67,7 +67,7 @@ interface Job {
   info: WorktreeCleanupJob;
   byChatId: number | null;
   trashId: string | null;
-  /** 試し終えた段（できなかった段も。できなかったことはもう知らせてある） */
+  /** 試し終えた手順（できなかった手順も。できなかったことはもう知らせてある） */
   done: Set<WorktreeCleanupStep>;
 }
 
@@ -75,15 +75,15 @@ export interface WorktreeCleanupDeps {
   publish(event: { type: "worktree_cleanup" } & WorktreeCleanupEvent): void;
   leftovers: WorktreeStores["cleanupLeftovers"];
   clock: Pick<Clock, "sleep">;
-  /** できなかった段を、頼んだチャットのお知らせに残す（AI の答えには後片付けの結果が入らないため） */
+  /** できなかった手順を、頼んだチャットのお知らせに残す（AI の答えには後片付けの結果が入らないため） */
   notice(chatId: number, message: string): void;
 }
 
 export class WorktreeCleanups {
   private readonly jobs = new Map<string, Job & { promise: Promise<void> }>();
-  /** すぐの段の途中のフォルダ */
+  /** すぐ済ませる手順の途中のフォルダ */
   private readonly removing = new Set<string>();
-  /** 打ち切って表に残した後片付け（そのあと済んだ段は表から外す） */
+  /** 打ち切って表に残した後片付け（そのあと済んだ手順は表から外す） */
   private readonly recorded = new Set<string>();
 
   constructor(private readonly deps: WorktreeCleanupDeps) {}
@@ -93,7 +93,7 @@ export class WorktreeCleanups {
     return this.removing.has(path) || [...this.jobs.values()].some((j) => j.info.path === path);
   }
 
-  /** すぐの段を始める（重ねて消す頼みは 409）。済んだら返した関数で外す（後片付けを始めたなら、そちらが途中のフォルダとして覚え続ける） */
+  /** すぐ済ませる手順を始める（重ねて消す頼みは 409）。済んだら返した関数で外す（後片付けを始めたなら、そちらが途中のフォルダとして覚え続ける） */
   claim(path: string): () => void {
     if (this.busy(path)) throw new Conflict("このワークツリーはいま消している途中です（後片付けが済んでから、もう一度試してください）");
     this.removing.add(path);
@@ -114,7 +114,7 @@ export class WorktreeCleanups {
     return this.jobs.size;
   }
 
-  /** 後片付けを裏で始め、ID を返す（段がなければ始めずに、すぐの段で済んだこと removed を知らせて null） */
+  /** 後片付けを裏で始め、ID を返す（手順がなければ始めずに、すぐ済ませる手順で済んだこと removed を知らせて null） */
   start(plan: CleanupPlan): string | null {
     const info: WorktreeCleanupJob = { id: randomUUID(), project_id: plan.projectId, path: plan.path, branch: plan.branch, window_id: plan.windowId, steps: plan.steps.map((s) => s.step) };
     if (plan.steps.length === 0) {
@@ -132,7 +132,7 @@ export class WorktreeCleanups {
     this.deps.publish({ type: "worktree_cleanup", ...event });
   }
 
-  /** 段を順に試し（1 つできなくても残りは進める）、全部を試してから済んだ・失敗を知らせる */
+  /** 手順を 1 つずつ試し（1 つできなくても残りは進める）、全部を試してから済んだ・失敗を知らせる */
   private async run(job: Job, steps: CleanupStepRun[]): Promise<void> {
     const errors: WorktreeCleanupError[] = [];
     for (const { step, run } of steps) {
@@ -154,7 +154,7 @@ export class WorktreeCleanups {
     }
   }
 
-  /** 済ませられなかった段を表に残す（外付けから写す段は次の起動で続きを写すので入れない。残りがなければ表から外す） */
+  /** 済ませられなかった手順を表に残す（外付けから写す手順は次の起動で続きを写すので入れない。残りがなければ表から外す） */
   private record(job: Job): void {
     const steps = job.info.steps.filter((s) => !job.done.has(s) && s !== "trash_copy");
     if (steps.length === 0) this.deps.leftovers.remove(job.info.id);
@@ -162,8 +162,8 @@ export class WorktreeCleanups {
   }
 
   /**
-   * 動いている後片付けが終わるのを limitMs まで待つ（コアが終わる前）。待ち切れなければ、済ませられなかった段を表に残して false
-   * （打ち切ったあとも段は止めずに進め、プロセスが終わるまでに済んだ段は表から外す）
+   * 動いている後片付けが終わるのを limitMs まで待つ（コアが終わる前）。待ち切れなければ、済ませられなかった手順を表に残して false
+   * （打ち切ったあとも手順は止めずに進め、プロセスが終わるまでに済んだ手順は表から外す）
    */
   async settle(limitMs = CLEANUP_SETTLE_MS): Promise<boolean> {
     const running = [...this.jobs.values()];

@@ -70,7 +70,7 @@ export const mysqlCatalog: DbCatalog = {
       const isView = String(r.type).includes("VIEW");
       return { kind: isView ? "view" : "table", name: String(r.name), estimated_rows: !isView && r.est !== null && r.est !== undefined ? Number(r.est) : null };
     });
-    // テーブル・ビューのあとに関数・プロシージャ（MySQL の列挙型は列の型なので段にしない）
+    // テーブル・ビューのあとに関数・プロシージャ（MySQL の列挙型は列の型なので木の階層にしない）
     return [...relations, ...(await mysqlRoutineObjects(conn, db))];
   },
 

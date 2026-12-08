@@ -103,7 +103,7 @@ test("AI の後始末（本体のチャットから）: ローカルで取り込
   // 指さないと、いまあるワークツリーを添えて断る
   await assert.rejects(worktreeFinisher.finishFromChat(main, undefined), /いまあるワークツリー: feat\/m/);
   const text = await worktreeFinisher.finishFromChat(main, "feat/m");
-  // 後片付けがなくても、すぐの段で済んだことを頼んだウィンドウなしで知らせる（画面はメインのウィンドウに「消しました」を出す）
+  // 後片付けがなくても、すぐ済ませる手順で済んだことを頼んだウィンドウなしで知らせる（画面はメインのウィンドウに「消しました」を出す）
   assert.deepEqual(cleanups, [["removed", null]]);
   assert.match(text, /取り込み済み（ローカル（main））のワークツリー（ブランチ feat\/m）を片付けました。/);
   assert.match(text, /チャット 1 件は、次から本体で動きます/);

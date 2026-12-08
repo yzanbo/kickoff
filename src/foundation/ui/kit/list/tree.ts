@@ -91,8 +91,8 @@ export function treeKeyMove<K>(rows: readonly TreeRow<K, TreeNode<K>>[], focused
 }
 
 /**
- * 縦の線を濃くする段（行ごと。なければ null）: active な行（選んだ・ピントのある行）の親の段、その行が中身の見える開いたフォルダなら中身の段。
- * 行が入っているそうした段のうち、いちばん深いもの（線は段の親のフォルダの開閉の矢印の下）
+ * 縦の線を濃くする階層（行ごと。なければ null）: active な行（選んだ・ピントのある行）の親の階層、その行が中身の見える開いたフォルダなら中身の階層。
+ * 行が入っているそうした階層のうち、いちばん深いもの（線は階層の親のフォルダの開閉の矢印の下）
  */
 export function guideLevels<K>(rows: readonly TreeRow<K, TreeNode<K>>[], active: (key: K) => boolean): (number | null)[] {
   const groups = new Set<K>();

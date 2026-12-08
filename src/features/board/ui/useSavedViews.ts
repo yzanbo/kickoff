@@ -18,7 +18,7 @@ export function useSavedViews() {
     views,
     current,
     active: activeView(views, current),
-    /** ビューの見え方を当てる（そのボードで選べない段の分け方は、段の分け方だけそのまま） */
+    /** ビューの見え方を当てる（そのボードで選べないレーンの分け方は、レーンの分け方だけそのまま） */
     apply: (state: BoardViewState) => patch(applyView(current, state, kind)),
     /** いまの見え方に名前を付けて保存する（いちばん後ろに足す） */
     save: (name: string) => setStored(addView(views, { id: crypto.randomUUID(), name, state: current })),

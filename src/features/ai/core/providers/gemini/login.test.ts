@@ -135,7 +135,7 @@ test("Gemini（agy）の状態: 確かめられなければ理由を出す（ロ
   assert.match(status.detail, /ログイン状態を取得できませんでした: network down/);
 });
 
-test("agy のプランの名前: _meta.antigravity.tier.name を読み、小文字のプラン段に整える（未知はそのまま、ない・形が違うなら null）", () => {
+test("agy のプランの名前: _meta.antigravity.tier.name を読み、小文字のプランの種類に整える（未知はそのまま、ない・形が違うなら null）", () => {
   assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: " Google AI Pro ", id: "pro" } } } }), "pro");
   assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: "Google AI Ultra", id: "ultra" } } } }), "ultra");
   assert.equal(agyPlanOf({ _meta: { antigravity: { tier: { name: "Antigravity Starter Quota", id: "starter" } } } }), "starter");

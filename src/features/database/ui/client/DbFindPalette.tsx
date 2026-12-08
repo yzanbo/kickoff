@@ -15,7 +15,7 @@ import { findDbItems, openTreePaths, type DbFindItem, type DbFindSource } from "
 import { objectPathLabel } from "@/features/database/ui/dbFormat";
 import { TabObjectIcon } from "@/features/database/ui/tree/DbTreeObjects";
 
-/** 一度に読む場所の数の上限（開いている木の段が多くても、読みに行くのはここまで） */
+/** 一度に読む場所の数の上限（開いている木の階層が多くても、読みに行くのはここまで） */
 const MAX_PLACES = 10;
 
 /**

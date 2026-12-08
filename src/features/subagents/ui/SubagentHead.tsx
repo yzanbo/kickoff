@@ -27,7 +27,7 @@ const MAX_CHILD_ROWS = 3;
 
 /**
  * 名前の前の「サブエージェント」のバッジ（そのサブエージェントの色）。サブエージェントの中で起動したもの（入れ子）は頭に「↳」を付け、
- * 乗せると、どのサブエージェントの中で起動したかを出す（何段目かの数ではなく、起動したサブエージェントの名前で。深さは右の欄の階層・乗せたときの道筋で見る）
+ * 乗せると、どのサブエージェントの中で起動したかを出す（深さの数ではなく、起動したサブエージェントの名前で。深さは右の欄の階層・乗せたときの道筋で見る）
  */
 export function SubagentKind({ entry, view }: { entry: SubagentEntry; view: SubagentsView }) {
   const parent = entry.parentKey === undefined ? undefined : view.tree.byKey.get(entry.parentKey);

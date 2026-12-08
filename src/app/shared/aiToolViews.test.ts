@@ -93,7 +93,7 @@ test("AI がチャットをアーカイブする・消すツール: 行はどの
 });
 
 test("AI が利用者に知らせるツール: 行は知らせた文", () => {
-  assert.equal(describeTool(aiToolId(NOTIFY_USER_VIEW), { message: "1 段目が済みました" }), "利用者に知らせる: 1 段目が済みました");
+  assert.equal(describeTool(aiToolId(NOTIFY_USER_VIEW), { message: "1 つ目のステップが済みました" }), "利用者に知らせる: 1 つ目のステップが済みました");
 });
 
 test("ブラウザと DB のツールは表示名と記録の行の 1 文で出す", () => {

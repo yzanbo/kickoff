@@ -25,7 +25,7 @@ interface Props {
   onView: (view: BoardView) => void;
   /** 表示の選択肢に「フィード」を出す（全プロジェクトのボード） */
   feed?: boolean;
-  /** 表示のまとまりで、列の分け方の後ろに置くもの（段の分け方 LaneSelect） */
+  /** 表示のまとまりで、列の分け方の後ろに置くもの（レーンの分け方 LaneSelect） */
   viewOptions?: ReactNode;
   /** 表示のまとまりで、ボード / リストのすぐ右に置く、列の分け方の切り替え（グループ | 状態） */
   columns?: ReactNode;
@@ -39,7 +39,7 @@ interface Props {
  */
 export function BoardHeader({ query, onQuery, filters, organize, view, onView, feed = false, viewOptions, columns, sortTools }: Props) {
   // 狭いときは、まずまとまりごと次の行へ折り返し（2 段までは文字のまま）、3 段目が要るときだけボタンの文字を隠してアイコンにする
-  // （入るかは見出しの幅の決め打ちでなく、実際の段の数で決める）
+  // （入るかは見出しの幅の決め打ちでなく、実際の行の数で決める）
   const { ref: fitRef, ...fit } = useWrapCompact<HTMLDivElement>(2, "icon-only");
   return (
     <div className="board-header">
@@ -50,7 +50,7 @@ export function BoardHeader({ query, onQuery, filters, organize, view, onView, f
             {organize}
           </div>
         )}
-        {/* 表示: 左に ボード / リスト、続けて列の分け方・段の分け方・並び順 */}
+        {/* 表示: 左に ボード / リスト、続けて列の分け方・レーンの分け方・並び順 */}
         <div className="board-tool-group" role="group" aria-label="表示" data-part="view">
           <Segmented
             look="toggle"

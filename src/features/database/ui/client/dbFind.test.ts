@@ -44,7 +44,7 @@ test("findDbItems: limit で切る・key は接続と場所ごとに別", () => 
   assert.equal(new Set(keys).size, keys.length);
 });
 
-test("openTreePaths: PostgreSQL はスキーマの段、ほかは DB の段。ほかの接続・テーブルの段は見ない", () => {
+test("openTreePaths: PostgreSQL はスキーマの階層、ほかは DB の階層。ほかの接続・テーブルの階層は見ない", () => {
   const keys = ["c:1", "d:1:app", "s:1:app:public", "s:1:app:audit", "t:1:app:public:users", "d:2:shop", "s:12:x:y", "s:1:a%3Ab:c"];
   assert.deepEqual(openTreePaths(keys, 1, "postgres"), [
     { database: "app", schema: "public" },

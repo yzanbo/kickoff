@@ -272,7 +272,7 @@ export interface DbQueryResult {
   in_transaction: boolean;
 }
 
-/** 木の段（接続 → DB → スキーマ → テーブル / ビュー / 関数 / 列挙型） */
+/** 木の階層（接続 → DB → スキーマ → テーブル / ビュー / 関数 / 列挙型） */
 export const DB_OBJECT_KINDS = ["table", "view", "function", "enum"] as const;
 export type DbObjectKind = (typeof DB_OBJECT_KINDS)[number];
 export const DB_OBJECT_KIND_LABELS: Record<DbObjectKind, string> = { table: "テーブル", view: "ビュー", function: "関数", enum: "列挙型" };
@@ -324,7 +324,7 @@ export interface DbObject {
 export interface DbDatabases {
   databases: string[];
   current: string | null;
-  /** スキーマの段があるか（PostgreSQL だけ。ほかは DB のすぐ下にテーブル） */
+  /** スキーマの階層があるか（PostgreSQL だけ。ほかは DB のすぐ下にテーブル） */
   has_schemas: boolean;
 }
 

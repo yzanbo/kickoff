@@ -195,7 +195,7 @@ export interface IpcTableMap extends FoundationIpc {}
 
 type Api = IpcTableMap;
 
-/** まとまり（window.kickoff の 1 段目） */
+/** まとまり（window.kickoff の直下） */
 export type IpcGroup = keyof Api;
 /** まとまりの中の名前 */
 export type IpcMethod<G extends IpcGroup> = keyof Api[G] & string;

@@ -267,7 +267,7 @@ scripts/  docs/    道具と文書
 | ゴミ箱 | `TrashItem`・`registerKind` | 種類は各機能が登録 |
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 外はどのプロジェクトにも入らないコンテナ |
-| ワークツリーの実行環境 / 後片付け | `WorktreeEnv`・`WorktreeCleanups` | ポート番号など / 消したあと裏で進む段 |
+| ワークツリーの実行環境 / 後片付け | `WorktreeEnv`・`WorktreeCleanups` | ポート番号など / 消したあと裏で進む手順 |
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
 | 外の画像 | `RemoteImage` | 押したら表示 |

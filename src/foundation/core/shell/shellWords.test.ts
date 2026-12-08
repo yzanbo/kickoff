@@ -40,12 +40,12 @@ test("shellScriptOf: sh -c・bash -lc の中の文（シェルでない・-c が
   assert.equal(shellScriptOf(splitCommands("python -c 'x'")[0]), null);
 });
 
-test("scanCommands: 最初に返った値を返し、sh -c の中へ 3 段まで下りる", () => {
+test("scanCommands: 最初に返った値を返し、sh -c の入れ子 3 重まで下りる", () => {
   const findRm = (segment: Word[]) => (commandWords(segment).words[0]?.text === "rm" ? "rm" : null);
   assert.equal(scanCommands("ls; rm x", findRm), "rm");
   assert.equal(scanCommands("ls && echo ok", findRm), null);
   assert.equal(scanCommands(`bash -c "sh -c 'rm x'"`, findRm), "rm");
-  // 4 段目は見ない（depth を渡せば変えられる）
+  // 4 重目は見ない（depth を渡せば変えられる）
   const nested = (n: number): string => (n === 0 ? "rm x" : `sh -c ${JSON.stringify(nested(n - 1))}`);
   assert.equal(scanCommands(nested(3), findRm), "rm");
   assert.equal(scanCommands(nested(4), findRm), null);

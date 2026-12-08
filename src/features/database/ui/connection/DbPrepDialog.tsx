@@ -31,7 +31,7 @@ export function DbPrepDialog({
 }: {
   projectId: number;
   connection: DbConnection;
-  /** 開いていた段を読み直す（済んだら「つなぎ直す」。なければ出さない） */
+  /** 開いていた階層を読み直す（済んだら「つなぎ直す」。なければ出さない） */
   onRetry?: () => void;
   onClose: () => void;
 }) {

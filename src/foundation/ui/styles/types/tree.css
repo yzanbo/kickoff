@@ -1,6 +1,6 @@
 /*
- * 木の段の字下げ（.tree-indent。ファイルの木の行のクラス .tree-row とは別）: 左の余白は --tree-pad（既定 6px）＋ 段 --depth × --tree-indent（既定 12px）。
- * 段は部品が style で --depth を入れ、ほかの 2 つは使う所のクラスで入れる。使う所が padding をまとめて書くときは、左に var(--tree-left) を書く
+ * 木の階層の字下げ（.tree-indent。ファイルの木の行のクラス .tree-row とは別）: 左の余白は --tree-pad（既定 6px）＋ 深さ --depth × --tree-indent（既定 12px）。
+ * 深さは部品が style で --depth を入れ、ほかの 2 つは使う所のクラスで入れる。使う所が padding をまとめて書くときは、左に var(--tree-left) を書く
  */
 @property --tree-pad { syntax: "*"; inherits: false; }
 
@@ -27,9 +27,9 @@
 }
 
 /*
- * 木の縦の線（インデントガイド。VS Code の既定 renderIndentGuides: onHover と同じ）: 行ごとに、段の数だけ親のフォルダの開閉の矢印の下に線を引く
- * （行の左の余白 6px ＋ 段ごとの 12px ＋ 開閉の矢印（幅 14px）の真ん中。字下げの違う木は --tree-guide-left・--tree-guide-step で合わせる）。一覧にマウスを乗せている間だけ全部を薄く出し、
- * 選んでいる行（--guide-sel）・ピントのある行（--guide-focus。木にピントがある間）の段の線は、乗せていなくても濃く出す（VS Code の tree.indentGuidesStroke と、その 40%）
+ * 木の縦の線（インデントガイド。VS Code の既定 renderIndentGuides: onHover と同じ）: 行ごとに、深さの数だけ親のフォルダの開閉の矢印の下に線を引く
+ * （行の左の余白 6px ＋ 階層ごとの 12px ＋ 開閉の矢印（幅 14px）の真ん中。字下げの違う木は --tree-guide-left・--tree-guide-step で合わせる）。一覧にマウスを乗せている間だけ全部を薄く出し、
+ * 選んでいる行（--guide-sel）・ピントのある行（--guide-focus。木にピントがある間）の階層の線は、乗せていなくても濃く出す（VS Code の tree.indentGuidesStroke と、その 40%）
  */
 
 .tree-view .tree-row {
@@ -43,7 +43,7 @@
   position: absolute;
   inset-block: 0;
   left: var(--tree-guide-left, 13px);
-  /* 中の段の行の地より上に重ねる */
+  /* 内側の階層の行の地より上に重ねる */
   z-index: 1;
   content: "";
   pointer-events: none;
@@ -83,8 +83,8 @@
 
 /*
  * 開いたフォルダの行を上に貼り付ける（TreeView の sticky。VS Code のエクスプローラーの Sticky Scroll と同じ）: 中身を流している間、
- * 入っているフォルダの行を段の順に上へ積み、そのフォルダの中身が流れ切ると次の行に押し出される（--tree-scroll は部品が入れる、行の箱の上端から見たスクロールの量）。
- * 浅い段ほど上に重ね（押し出される深い段がその下へ潜る）、縦の線より上に出す。地は流れる行を隠すため不透明に
+ * 入っているフォルダの行を階層の順に上へ積み、そのフォルダの中身が流れ切ると次の行に押し出される（--tree-scroll は部品が入れる、行の箱の上端から見たスクロールの量）。
+ * 浅い階層ほど上に重ね（押し出される深い階層がその下へ潜る）、縦の線より上に出す。地は流れる行を隠すため不透明に
  */
 
 .tree-view[data-sticky] {

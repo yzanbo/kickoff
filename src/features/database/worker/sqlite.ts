@@ -19,7 +19,7 @@ export function openSqlite(target: DbTarget): DbConn {
   if (!fs.existsSync(file)) throw new Error(`ファイルが見つかりません: ${file}`);
   const db = new DatabaseSync(file, { readOnly: target.read_only, open: true });
   // 読み取り専用（AI の SQL・読み取り専用の接続）では ATTACH / DETACH を DB の側でも断る（ほかの SQLite のファイルを開いて読ませない。
-  // 文の判定でも断るが、守りを 2 段にする。PRAGMA query_only は SQL から戻せるので頼らない）
+  // 文の判定でも断るが、守りを二重にする。PRAGMA query_only は SQL から戻せるので頼らない）
   if (target.read_only) db.setAuthorizer((code) => (code === sqliteCodes.SQLITE_ATTACH || code === sqliteCodes.SQLITE_DETACH ? sqliteCodes.SQLITE_DENY : sqliteCodes.SQLITE_OK));
   return new SqliteConn(db);
 }

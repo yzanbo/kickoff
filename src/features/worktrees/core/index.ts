@@ -60,7 +60,7 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChan
   aiFinish: AiWorktreeFinish;
   /** 表の店（実行環境と色。ポートの帯の持ち主を ports が読む） */
   stores: WorktreeStores;
-  /** 消したあと裏で続ける後片付け（テストが段を足して待つ・打ち切るのを試す） */
+  /** 消したあと裏で続ける後片付け（テストが手順を足して待つ・打ち切るのを試す） */
   cleanups: WorktreeCleanups;
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
@@ -153,7 +153,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       cleanupRoutes({ cleanups, leftovers: stores.cleanupLeftovers }),
       allChangesRoutes({ store: { projects }, counter }),
     ],
-    // 終わるときは動いている後片付けを待つ（上限まで。打ち切ったら、できなかった段を表に残す）
+    // 終わるときは動いている後片付けを待つ（上限まで。打ち切ったら、できなかった手順を表に残す）
     lingering: { count: () => cleanups.count(), settle: () => cleanups.settle().then(() => undefined) },
     // 前の終了で打ち切った・落ちた外付けからの写しの続き
     start: () => resumeTrashCopies(deps.trash, cleanups),

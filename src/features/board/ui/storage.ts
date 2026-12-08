@@ -10,7 +10,7 @@ function parseLooseObject(value: unknown): Readonly<Record<string, unknown>> | n
 
 export const storage = defineSettings("board", {
   /**
-   * いまの見え方（layout.ts の BoardLayoutState: 表示・段・列の分け方・並び順・アーカイブの絞り込み・表示項目）。
+   * いまの見え方（layout.ts の BoardLayoutState: 表示・レーン・列の分け方・並び順・アーカイブの絞り込み・表示項目）。
    * 全プロジェクトのボードとプロジェクトのボード（すべてのプロジェクトで共通）で別に覚え、覚えていなければ初めからあるビューの先頭
    */
   layoutAll: json(parseLooseObject, null, (v) => v === null),

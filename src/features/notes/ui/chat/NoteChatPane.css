@@ -162,7 +162,7 @@
       visibility 0s linear var(--panel-motion-duration);
   }
 
-  /* 畳むときに切り取る段（入力欄の余白・枠ごと 0 まで縮める） */
+  /* 畳むときに切り取る枠（入力欄の余白・枠ごと 0 まで縮める） */
 
   .note-quick-clip {
     min-height: 0;

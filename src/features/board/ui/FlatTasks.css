@@ -10,7 +10,7 @@
     --progressive-row: 31px;
   }
 
-  /* リストを段に分けたときの段の中（スクロールは段の並び .board-lanes に任せる） */
+  /* リストをレーンに分けたときのレーンの中（スクロールはレーンの並び .board-lanes に任せる） */
 
   .lane-list {
     flex: none;

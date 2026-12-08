@@ -6,7 +6,7 @@ import { DraftCards } from "./DraftCards";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
 /**
- * 状態で分けない並び（全プロジェクトのボードの「列: 分けない」。段に分けたときは段ごと）。
+ * 状態で分けない並び（全プロジェクトのボードの「列: 分けない」。レーンに分けたときはレーンごと）。
  * 下書き → チャット（最後に動いた順。chats は bucketChats のまとまりの並びのまま）を、作業中・回答待ち・未読・既読で分けずに 1 つに並べ、
  * アーカイブ済みはいちばん下の閉じたまとまりにする。list でなければカードを幅に合わせて何列にも折り返し、list なら 1 列の行
  */
@@ -24,7 +24,7 @@ export function FlatTasks({
   list: boolean;
   /** 下書きにプロジェクトのバッジを付ける（全プロジェクトのボード） */
   showDraftProject?: boolean;
-  /** アーカイブ済みのまとまりの開閉を覚える場所（ボード）とキー（段ごと） */
+  /** アーカイブ済みのまとまりの開閉を覚える場所（ボード）とキー（レーンごと） */
   foldPlace: string;
   archivedKey: string;
   /** カード（ボード）・行（リスト）の描き方 */

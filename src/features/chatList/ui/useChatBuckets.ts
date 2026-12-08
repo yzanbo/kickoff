@@ -10,7 +10,7 @@ import { useGroupsOf } from "@/features/groups/ui";
 const NO_IDS: readonly number[] = Object.freeze([]);
 
 /**
- * 分ける段に要るものだけを読む: グループで分けるならグループ（groupIds のプロジェクト）、作業場所で分けるならワークツリーの一覧
+ * 分け方に要るものだけを読む: グループで分けるならグループ（groupIds のプロジェクト）、作業場所で分けるならワークツリーの一覧
  * （worktreeIds のプロジェクト。省けば groupIds）。どちらもプロジェクトごとに 1 回。渡したプロジェクトの一覧が変わったときだけ新しい形を返す
  * （ほかのプロジェクトの一覧も、読んであれば引ける）
  */
@@ -37,7 +37,7 @@ export function useChatBuckets<D extends DraftTarget = DraftTarget>(
   const used = project !== undefined ? [project] : [...new Set([...chats.map((c) => c.project_id), ...(drafts ?? []).map((d) => d.projectId)])];
   const groupIds = project !== undefined ? used : [...new Set([...used, ...(projects ?? []).map((p) => p.id)])];
   const ctx = useBucketContext(by, idle ? NO_IDS : groupIds, idle ? NO_IDS : used);
-  // by は段の並びが変わったときだけ分け直す（配列を毎回作って渡しても、分け直さない）
+  // by は分け方の並びが変わったときだけ分け直す（配列を毎回作って渡しても、分け直さない）
   const levels = JSON.stringify(by);
   const stableBy = useMemo(() => JSON.parse(levels) as typeof by, [levels]);
   return useMemo(

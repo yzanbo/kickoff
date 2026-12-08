@@ -36,7 +36,7 @@ export function noteSnapshotLine(file: string, a: NoteAttachment, original: stri
   return `- ${file}（ノート「${a.note}」${taken}${original ? `。元のノート: ${original}` : "。元のノートはもうありません"}）`;
 }
 
-/** 見出しと行を 1 つの段にして、文のあとに足す（行がなければそのまま） */
+/** 見出しと行を 1 つのまとまりにして、文のあとに足す（行がなければそのまま） */
 export function appendNote(text: string, heading: string, lines: string[]): string {
   if (lines.length === 0) return text;
   const note = `${heading}:\n${lines.join("\n")}`;

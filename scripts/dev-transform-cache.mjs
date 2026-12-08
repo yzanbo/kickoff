@@ -1,4 +1,4 @@
-// 開発版の変換の保存（electron.vite.config.ts の画面の babel の段＝React Compiler を包む）。
+// 開発版の変換の保存（electron.vite.config.ts の画面の babel の工程＝React Compiler を包む）。
 // Vite の開発サーバーは変換の結果をメモリにしか持たないので、npm run dev のたびに画面の約 2,000 ファイルを React Compiler にかけ直し、
 // ウィンドウが出てから描くまで 10 秒あまり待つ。そこで、変換の入力と設定から作った指紋をラベルにして結果をディスクに置き、同じ入力ならそれを返す。
 // 働くのは開発サーバー（serve）のときだけ。npm run build は毎回変換する（製品版の中身と React Compiler の報告に保存を混ぜないため）。
@@ -39,7 +39,7 @@ export function environmentFingerprint({ versions, config }) {
 }
 
 /**
- * 1 つの変換の指紋（保存のラベル）。code は transform に来た入力そのもの（ディスクのファイルではない。前の段が書き換えた後の形）。
+ * 1 つの変換の指紋（保存のラベル）。code は transform に来た入力そのもの（ディスクのファイルではない。前の工程が書き換えた後の形）。
  * id は絶対パスなので、node_modules を共有する別の作業場所の同じファイルとは別の指紋になる
  */
 export function transformKey({ fingerprint, environment, id, moduleType, code }) {
@@ -53,7 +53,7 @@ export function entryPath(dir, key) {
   return join(dir, key.slice(0, 2), `${key.slice(2)}.json`);
 }
 
-/** 保存する文字列。code が null は「この段は何も変えなかった」（変換しない結果も覚え、次も babel を呼ばない） */
+/** 保存する文字列。code が null は「この工程は何も変えなかった」（変換しない結果も覚え、次も babel を呼ばない） */
 export function serializeEntry(result) {
   return JSON.stringify({ v: ENTRY_FORMAT, code: result?.code ?? null, map: result?.map ?? null });
 }

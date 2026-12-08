@@ -107,7 +107,7 @@ export function normalizeSizes(sizes: number[]): number[] {
   return total > 0 ? sizes.map((s) => s / total) : sizes.map(() => 1 / sizes.length);
 }
 
-/** 木を詰める: 子が 1 つの分割はその子に置き換え、同じ向きの入れ子は 1 段にまとめ、割合をそろえ直す */
+/** 木を詰める: 子が 1 つの分割はその子に置き換え、同じ向きの入れ子は 1 つにまとめ、割合をそろえ直す */
 export function normalize(node: PaneNode): PaneNode {
   if (node.type === "pane") return node;
   const children: PaneNode[] = [];

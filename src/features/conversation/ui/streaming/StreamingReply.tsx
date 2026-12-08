@@ -20,7 +20,7 @@ export function StreamingReply({ chatId, visible }: { chatId: number; visible: b
   // 出す文（reveal は少しずつ出すたびに新しい物になる）が同じなら作り直さない。届いた文・親の描き直しで同じ文を解析し直さない
   const body = useMemo(
     () => (
-      <Markdown streaming tail={reveal.bands}>
+      <Markdown streaming tail={reveal.levels}>
         {reveal.text}
       </Markdown>
     ),

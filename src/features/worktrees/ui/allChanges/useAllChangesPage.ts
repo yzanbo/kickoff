@@ -26,7 +26,7 @@ export function useAllChangesPage() {
 
   /**
    * ワークツリーを消す（ツールパネルの変更・履歴と同じ確かめ・ゴミ箱から戻せる流れ。消している間はトースト、消せなければダイアログ）。
-   * すぐの段が済んだら、開いていれば閉じ、そのプロジェクトをすぐ数え直す
+   * すぐ済ませる手順が済んだら、開いていれば閉じ、そのプロジェクトをすぐ数え直す
    */
   const removeWorktree = (projectId: number, w: WorkplaceChanges): Promise<void> => {
     const path = w.worktree;

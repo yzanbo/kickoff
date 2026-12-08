@@ -17,7 +17,7 @@ import type { Project } from "@shared/projects/types";
 export interface ChatRouteDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash" | "settings">;
   bus: Bus;
-  /** いまの書きかけの返答（chat の段 chatDeltaStage が持つ。チャットの詳細の streaming_text） */
+  /** いまの書きかけの返答（chat の工程 chatDeltaStage が持つ。チャットの詳細の streaming_text） */
   streamingText(chatId: number): string | null;
   providers: AiApi["providers"];
   runner: ChatRunner;

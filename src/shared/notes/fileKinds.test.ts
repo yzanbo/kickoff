@@ -59,7 +59,7 @@ test("textNoteMimeOf: 文字のまま読み書きする種類だけが写しの 
   );
 });
 
-test("isHiddenNotePath: どれかの段が「.」で始まれば隠しファイル", () => {
+test("isHiddenNotePath: どれかの階層が「.」で始まれば隠しファイル", () => {
   assert.equal(isHiddenNotePath(".DS_Store"), true);
   assert.equal(isHiddenNotePath("資料/.env"), true);
   assert.equal(isHiddenNotePath(".git/config"), true);

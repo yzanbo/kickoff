@@ -5,7 +5,7 @@ import { DeltaBatch } from "./deltaBatch";
 import { StreamingTexts } from "./streamingTexts";
 
 /**
- * 書いている途中の返答の段（コアの Bus に登録する）。chat_delta はチャットごとに 16ms ためて 1 通にまとめ、ほかの知らせより必ず先に流す（DeltaBatch）。
+ * 書いている途中の返答の工程（コアの Bus に登録する）。chat_delta はチャットごとに 16ms ためて 1 通にまとめ、ほかの知らせより必ず先に流す（DeltaBatch）。
  * 流した途中の返答はチャットごとにつないで持ち（チャットの詳細の streaming_text）、chat_delta に書きかけの文の中の位置 offset を付ける（StreamingTexts）
  */
 export function chatDeltaStage(clock: Pick<Clock, "setTimeout" | "clearTimeout">): BusStage & { streamingText(chatId: number): string | null } {

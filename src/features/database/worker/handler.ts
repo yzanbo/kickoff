@@ -111,7 +111,7 @@ export function createWorkerHandler(emit: EmitRun = () => {}, opts: { sessionIdl
   /** 接続ごとの頼みの列（前の頼みが終わってから次を流す） */
   const queues = new Map<string, Promise<unknown>>();
   /**
-   * 同じ名前の接続への頼みを 1 つずつ流す。木の段・テーブルのタブは同時に頼むので、並べると、まだない接続を
+   * 同じ名前の接続への頼みを 1 つずつ流す。木の階層・テーブルのタブは同時に頼むので、並べると、まだない接続を
    * それぞれ開いて 1 本が閉じられずに残り、1 本の接続（pg・mysql2）に文を重ねて送ることになる
    */
   const serial = <T>(name: string, fn: () => Promise<T>): Promise<T> => {

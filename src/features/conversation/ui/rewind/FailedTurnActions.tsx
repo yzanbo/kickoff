@@ -29,7 +29,7 @@ export function FailedTurnActions({ resultId }: { resultId: number }) {
         続きから再試行
       </button>
       {lower && (
-        <button type="button" className="btn" title="推論の深さを 1 段下げて、続きから再試行します（チャット欄の深さも変わります）" onClick={() => retry({ effort: lower })}>
+        <button type="button" className="btn" title="推論の深さを 1 段階下げて、続きから再試行します（チャット欄の深さも変わります）" onClick={() => retry({ effort: lower })}>
           <Brain size={12} aria-hidden />
           深さを下げて再試行（{EFFORT_LABELS[lower]}）
         </button>

@@ -47,7 +47,7 @@ export function expandBraces(word: string): string[] {
   return [...out, ...queue];
 }
 
-/** glob の 1 段を正規表現にする（* と ? は区切りをまたがない。[!…] は [^…]） */
+/** glob の 1 つの階層を正規表現にする（* と ? は区切りをまたがない。[!…] は [^…]） */
 function segmentRegex(segment: string): RegExp {
   let re = "";
   for (let i = 0; i < segment.length; i++) {
@@ -67,10 +67,10 @@ function segmentRegex(segment: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
-/** glob（絶対パス）が中を指しうるか（AI に読ませない場所の段まで全部が合う・途中に ** がある）。短くて上の一覧だけのものは通す */
+/** glob（絶対パス）が中を指しうるか（AI に読ませない場所の階層まで全部が合う・途中に ** がある）。短くて上の一覧だけのものは通す */
 function globReaches(roots: HiddenRoots, pattern: string): boolean {
   const parts = pattern.split("/").filter(Boolean);
-  // 決まった頭（glob の印より前の段）はリンクを解いて比べる
+  // 決まった頭（glob の印より前の階層）はリンクを解いて比べる
   const fixed = parts.findIndex((p) => GLOB_CHARS.test(p));
   const head = fixed < 0 ? parts : parts.slice(0, fixed);
   const heads = pathAndReal(`/${head.join("/")}`).map((h) => h.split("/").filter(Boolean));

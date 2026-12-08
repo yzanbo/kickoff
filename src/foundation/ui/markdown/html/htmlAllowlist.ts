@@ -80,7 +80,7 @@ export const IMPLIED_END: Readonly<Record<string, readonly string[]>> = {
 /** 文字の大きさを変えるタグ（同じタグを重ねたら内側を外す。下限は CSS） */
 export const SIZE_TAGS: ReadonlySet<string> = new Set(["small", "big", "sub", "sup", "tt", "kbd", "samp", "code", "rt"]);
 
-/** 字下げになる入れ子（10 段まで）。字下げは ul・ol・blockquote・dd・figure の余白で付く（li・dl には付かない） */
+/** 字下げになる入れ子（深さ 10 まで）。字下げは ul・ol・blockquote・dd・figure の余白で付く（li・dl には付かない） */
 export const INDENT_TAGS: ReadonlySet<string> = new Set(["ul", "ol", "blockquote", "dd", "figure"]);
 
 /**

@@ -30,7 +30,7 @@ const SCRIPT_HASH = inlineScriptHash(DRAWIO_EDITOR_SCRIPT);
 
 /**
  * 置き場（dir）の中のファイルのパス（頼みのパスの DRAWIO_EDITOR_BASE より後ろ）。外を指すもの・隠しファイル・配らない種類は null。
- * パスの区切りは「/」だけ（「\」・空の段・「.」で始まる段は断る）
+ * パスの区切りは「/」だけ（「\」・空の階層・「.」で始まる階層は断る）
  */
 export function drawioAssetPath(dir: string, rest: string): string | null {
   let rel: string;

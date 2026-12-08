@@ -26,7 +26,7 @@ import { useTreeLoads } from "./useTreeLoads";
 
 /**
  * 左の木（土台の TreeView の上）: 接続 → DB → スキーマ（PostgreSQL だけ）→ テーブル / ビュー / 関数 / 列挙型 → 列など（DbTreeObjects）。
- * 開いた段だけ読む（useTreeLoads）。名前を押すとタブを開く。接続の右クリックは onConnectionMenu。
+ * 開いた階層だけ読む（useTreeLoads）。名前を押すとタブを開く。接続の右クリックは onConnectionMenu。
  * inside を渡せば、その接続の中身（ピン留め・DB・テーブル）だけを根に並べる（全 DB の右。接続の行と右クリックは全 DB の左の欄にある）
  */
 export function DbTree(props: { connections: DbConnection[]; onConnectionMenu: (e: MouseEvent, connection: DbConnection) => void } | { inside: DbConnection }) {
@@ -43,7 +43,7 @@ export function DbTree(props: { connections: DbConnection[]; onConnectionMenu: (
     if ("inside" in props) return connectionChildren(b, props.inside, pins);
     return props.connections.map((c) => connectionNode(b, c, connected?.includes(c.id) ?? false, pins, (e) => props.onConnectionMenu(e, c)));
   });
-  // 押す・Space: 開閉する段は開閉、葉はタブを開く。テーブル・ビューは名前でタブを開き、矢印で開閉する
+  // 押す・Space: 開閉する階層は開閉、葉はタブを開く。テーブル・ビューは名前でタブを開き、矢印で開閉する
   const activate = (key: string, e: KeyboardEvent | MouseEvent) => {
     const node = findNode(roots, key);
     if (!node || !("label" in node.row)) return;
@@ -101,7 +101,7 @@ export function DbTree(props: { connections: DbConnection[]; onConnectionMenu: (
   );
 }
 
-/** 組んだ木から段を探す（開いている段の中だけ） */
+/** 組んだ木から階層を探す（開いている階層の中だけ） */
 function findNode(nodes: readonly DbTreeNode[], key: string): DbTreeNode | undefined {
   for (const node of nodes) {
     if (node.key === key) return node;
@@ -119,7 +119,7 @@ function connectionChildren(b: DbTreeBuild, c: DbConnection, pins: readonly DbPi
   return [
     ...pinNodes(b, c, pins),
     ...loadedNodes(key, dbs, c, (d) =>
-      // DB が 1 つだけ（SQLite の main など）なら段を飛ばしてテーブルを出す
+      // DB が 1 つだけ（SQLite の main など）なら階層を飛ばしてテーブルを出す
       d.databases.length === 1 && !d.has_schemas ? objectNodes(b, c, `${key}:objects`, { database: d.databases[0], schema: null }) : databaseNodes(b, c, d.databases, d.current, d.has_schemas),
     ),
   ];
@@ -144,7 +144,7 @@ function connectionNode(b: DbTreeBuild, c: DbConnection, connected: boolean, pin
 }
 
 /**
- * 接続の下の DB の並び。PostgreSQL（スキーマを持つ）は、つないでいる DB を上に出し、サーバーの中の別の DB は閉じた段「ほかの DB n」にまとめる
+ * 接続の下の DB の並び。PostgreSQL（スキーマを持つ）は、つないでいる DB を上に出し、サーバーの中の別の DB は閉じた階層「ほかの DB n」にまとめる
  * （開くと別に接続する）。MySQL / MariaDB は DB = スキーマなのでそのまま並べる
  */
 function databaseNodes(b: DbTreeBuild, c: DbConnection, databases: string[], current: string | null, hasSchemas: boolean): DbTreeNode[] {

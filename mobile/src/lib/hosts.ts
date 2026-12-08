@@ -26,7 +26,7 @@ const LIST_KEY = "kickoff.hosts";
 /** 保管庫のキーに使えるのは英数字と . - _ だけ */
 const tokenKey = (hostId: string) => `kickoff.token.${hostId.replace(/[^A-Za-z0-9._-]/g, "_")}`;
 
-/** 一覧に出す名前（URL のホスト名の最初の段。mac.tailnet.ts.net → mac） */
+/** 一覧に出す名前（URL のホスト名の最初の「.」より前。mac.tailnet.ts.net → mac） */
 export const hostNameOf = (url: string): string => {
   try {
     return new URL(url).hostname.split(".")[0] || url;

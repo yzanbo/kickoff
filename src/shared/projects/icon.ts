@@ -66,5 +66,5 @@ export function clampIconText(text: string): string {
   return out;
 }
 
-/** 印の字を 1 段小さくするか（半角 2 文字。全角 1 文字・半角 1 文字はいまの大きさのまま） */
+/** 印の字を 1 段階小さくするか（半角 2 文字。全角 1 文字・半角 1 文字はいまの大きさのまま） */
 export const isNarrowPair = (text: string): boolean => iconGraphemes(text).length >= 2;

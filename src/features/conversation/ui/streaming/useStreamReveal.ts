@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
-import { nextRevealLength, REVEAL_FADE_MS, revealBands, type RevealLimit, type RevealMark } from "@/foundation/ui/markdown/streaming/streamReveal";
+import { nextRevealLength, REVEAL_FADE_MS, revealLevels, type RevealLimit, type RevealMark } from "@/foundation/ui/markdown/streaming/streamReveal";
 
-const IDLE = { text: "", bands: [] as number[] };
+const IDLE = { text: "", levels: [] as number[] };
 type View = typeof IDLE;
 
 /** 出す文の描き直しを、急がない更新で当てる（hook の状態は増やさないので useTransition ではなく startTransition） */
@@ -11,14 +11,14 @@ function show(set: (view: View) => void, view: View) {
 
 /**
  * 伸びていく文（生成中の返答）を、届いた塊のまま一度に出さず、フレームごとに少しずつ出す（遅れが大きいほど速く追いつく）。
- * 返すのは、いま出す文と、出たばかりの文字を出てからの時間で分けた段の数（新しい順。`Markdown` の `tail` に渡して薄く出す）。
+ * 返すのは、いま出す文と、出たばかりの文字を出てからの時間で分けた段階の数（新しい順。`Markdown` の `tail` に渡して薄く出す）。
  * 前の文の続きでなければ（別の返答・空になった）初めから。動きを減らす設定のときは、そのまま出す。
  * visible が false の間（見えていないチャット）は rAF を回さず描き直さない。表に出たら、そのときの最新の文を一度に出す
  * （裏で溜まった分を少しずつ流し直さない）。
  * 出す文の描き直しは急がない更新（startTransition）で当てる。キー入力などの急ぐ更新が来たら、React は途中の文の描き直しを後回しにして入力を先に描く
  * （入力していなければ、ほかに待つものがないのですぐ描く）。
  * createLimit を渡すと、出す文はその決まりで切る（Markdown の書きかけの記号を補う・手前で止める `createMarkdownRevealLimit`）。
- * 裏で伸びる長さはいまの速さのまま進め、薄く出す段は実際に出した長さで数える（止めていた所は、書き終えたときにまとめて出て薄い字から濃くなる）。
+ * 裏で伸びる長さはいまの速さのまま進め、薄く出す段階は実際に出した長さで数える（止めていた所は、書き終えたときにまとめて出て薄い字から濃くなる）。
  * 決まりは最初に 1 回だけ作って持つ（中に書きかけの文の読み取りを持つため）。
  * 伸びていく文は React の state に入れず、read で読む（subscribe で知らせを受けたら読み直し、止まっていれば rAF を予約するだけ。
  * 描き直しを起こすのは出す文の setView の 1 つだけ）。read・subscribe が替わったら（別の文）読み直す
@@ -28,7 +28,7 @@ export function useStreamReveal(
   subscribe: (listener: () => void) => () => void,
   visible = true,
   createLimit?: () => RevealLimit,
-): { text: string; bands: number[] } {
+): { text: string; levels: number[] } {
   const [view, setView] = useState(IDLE);
   const state = useRef({ source: "", shown: 0, marks: [] as RevealMark[], frame: 0, last: 0, paused: false, limit: null as RevealLimit | null });
 
@@ -62,14 +62,14 @@ export function useStreamReveal(
         s.paused = false;
         s.shown = target.length;
         s.marks = [];
-        show(setView, target ? { text: cut(s.shown).render, bands: [] } : IDLE);
+        show(setView, target ? { text: cut(s.shown).render, levels: [] } : IDLE);
         return;
       }
       if (!target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         cancelAnimationFrame(s.frame);
         s.frame = 0;
         s.shown = target.length;
-        show(setView, target ? { text: cut(s.shown).render, bands: [] } : IDLE);
+        show(setView, target ? { text: cut(s.shown).render, levels: [] } : IDLE);
         return;
       }
       const tick = (now: number) => {
@@ -80,10 +80,10 @@ export function useStreamReveal(
         s.marks.push({ at: now, length });
         // 薄く出す時間より古い記録は、境にする 1 つだけ残す
         while (s.marks.length > 1 && s.marks[1].at <= now - REVEAL_FADE_MS) s.marks.shift();
-        const bands = revealBands(s.marks, now);
-        show(setView, { text: render, bands });
+        const levels = revealLevels(s.marks, now);
+        show(setView, { text: render, levels });
         // 出し切って、薄い文字もなくなったら止める（次に文が伸びたら、また動かす）
-        if (s.shown < s.source.length || bands.some((n) => n > 0)) s.frame = requestAnimationFrame(tick);
+        if (s.shown < s.source.length || levels.some((n) => n > 0)) s.frame = requestAnimationFrame(tick);
         else {
           s.frame = 0;
           s.last = 0;

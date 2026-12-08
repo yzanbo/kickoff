@@ -25,7 +25,7 @@
 4. 画面は `ui/index.ts`・`ui/storage.ts`・`ui/contributes.ts`（拡張点への登録。読むのは `src/app/renderer/registry.ts` だけ）。
 
 ## 名前と保存
-- 画面の言葉とコードの名前を 1 対 1 にする（新しい言葉は語彙の表に足す）。画面の文言で単独の「メイン」を使わない。呼び名: 押せる小さなラベルはチップ・見るだけはバッジ、関数の束は API、受ける所は HTTP ならルート・ほかは受け手、登録する所は登録先。
+- 画面の言葉とコードの名前を 1 対 1 にする（新しい言葉は語彙の表に足す）。画面の文言で単独の「メイン」を使わない。呼び名: 押せる小さなラベルはチップ・見るだけはバッジ、関数の束は API、受ける所は HTTP ならルート・ほかは受け手、登録する所は登録先、日本語としておかしい「段」は使わない。
 - HTTP・SSE・DB に出る形は snake_case、コードと IPC は camelCase。外のツールの形（`multiSelect` など）はそのまま。「ない」は `null`（空文字で「本体」「不明」を表さない）。値の一覧は `as const` の配列から型を作り、文言は同じ場所の `…_LABELS`。
 - コメントと画面の文言は日本語、変数名・関数名は英語。大文字・小文字だけが違う名前を付けない（macOS は区別しない）。
 - DB の表は STRICT、真偽値は `CHECK (x IN (0, 1))`、JSON は `json_valid`・`json_type` の CHECK。値の一覧は CHECK にしない（増やすと表を作り直すため）。版は `PRAGMA application_id`（'KICK'）と `user_version`（300 ＋ 版）で、変えるときは `src/app/core/migrations.ts` の末尾に足す。読み書きは表ごとの店（`store.chats.get` など）を通す。
@@ -39,8 +39,8 @@
 
 ## 確かめ方
 - `npm run typecheck`（使わない import・変数を残さない）・`npm test`・`npm run knip`・`npm run build`。`mobile/` を触ったら `npm run mobile:typecheck`。作業中は `npm run test:changed`。
-- これらと構造・文書・テストの書き方の検査を、コミットと push のたびに git のフック `.githooks/` が流す（コミットしない変更が混ざると止まる）。フックを飛ばす書き方（`--no-verify`・`git commit -n`・`core.hooksPath` の書き換え）は使わない。
-- 画面の変更は開発版（`npm run dev:cdp`。CDP は 9333。前に VAR=値・後ろにパイプ・リダイレクトを付けず単独で流す）で確かめる。見た目を変えないはずの変更は `node scripts/ui-snapshot.mjs` で前後を比べる。利用者の localStorage を書き換えたら元に戻す。
+- これらと構造・文書・テストの書き方の検査を、コミットと push のたびに `.githooks/` が流す（コミットしない変更が混ざると止まる）。フックを飛ばす書き方（`--no-verify`・`git commit -n`・`core.hooksPath` の書き換え）は使わない。
+- 画面の変更は開発版（`npm run dev:cdp`。CDP は 9333。VAR=値・パイプ・リダイレクトを付けず単独で流す）で確かめる。見た目を変えないはずの変更は `node scripts/ui-snapshot.mjs` で前後を比べる。利用者の localStorage を書き換えたら元に戻す。
 - コミットは区切りごとに日本語で「種類: 内容」（`feat`・`fix`・`refactor`・`test`・`docs`）。不具合の修正はリファクタと別のコミット。
 
 ## 製品版の Kickoff で Kickoff を作るとき
@@ -48,4 +48,4 @@
 - 製品版を止めない・入れ替えない（`pkill` / `killall` は禁止）。開発版を止めるときは `/api/status` で作業中のチャットがないことを見て、`pgrep -f "Electron.app/Contents/MacOS/Electron \."` のメインプロセスに `kill -TERM` だけを送る（まとめて止めると書きかけの localStorage が消える。コアは直接止めない）。
 - `npm run install-app` は製品版の中のチャット・ターミナルから流さない（利用者が macOS のターミナルで流す）。
 - 同じ作業場所を複数のチャットで同時に書き換えない（チャットごとにワークツリー）。終わらないコマンドを裏で動かしたまま返答を終えない。
-- 自分を壊すツールの呼び出しは権限モードに関係なく `PreToolUse` フック（guard の `selfProtection.ts`）が断るが、避ける書き方は見抜けないので上の決まりも守る。
+- 自分を壊すツールの呼び出しは権限モードに関係なく guard の `selfProtection.ts` が断るが、避ける書き方は見抜けないので上の決まりも守る。

@@ -15,7 +15,7 @@ export interface DbDialect {
   databasePerConnection: boolean;
   /** 同じ接続の中で DB を切り替える文（MySQL。なければ null） */
   useDatabase: ((name: string) => string) | null;
-  /** テーブルの場所にスキーマの段を使う（PostgreSQL。ほかは DB の名前で指す） */
+  /** テーブルの場所にスキーマの階層を使う（PostgreSQL。ほかは DB の名前で指す） */
   hasSchemas: boolean;
   /** 文を止める方法（別の接続から止める / ワーカーごと止める = SQLite は文を流している間ワーカーが受け取れない） */
   cancel: "side_connection" | "kill_worker";

@@ -14,7 +14,7 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 type RenderChat = (chat: Chat) => ReactNode;
 
 /**
- * 状態の列 1 本（作業中・回答待ち・未読・既読。bucketChats の状態のまとまり。カンバン・スイムレーンの段で共通）。
+ * 状態の列 1 本（作業中・回答待ち・未読・既読。bucketChats の状態のまとまり。カンバン・レーンで共通）。
  * アーカイブ済みは列のいちばん下の閉じたまとまりに分け（サイドバーと同じ）、見出しの件数はアーカイブしていないものだけ。
  * 既読の列には、すべてアーカイブするボタン。list のときはリストのまとまり（カードの囲いなし）
  */
@@ -61,7 +61,7 @@ function DraftColumn({ drafts, list = false, showProject = false }: { drafts: re
 }
 
 /**
- * ボードの列: いちばん左に下書き、続けて状態の列（columns は bucketChats の状態のまとまり。ボードと段の中で共通）。
+ * ボードの列: いちばん左に下書き、続けて状態の列（columns は bucketChats の状態のまとまり。ボードとレーンの中で共通）。
  * アーカイブ済みのまとまりの開閉は、foldPlace（ボード）と列のキーで覚える。showDraftProject: 下書きにプロジェクトのバッジを付ける（全プロジェクトのボード）
  */
 export function StateColumns({
@@ -88,8 +88,8 @@ export function StateColumns({
 }
 
 /**
- * リスト表示のまとまり: 下書き → 状態ごと → いちばん下にアーカイブ済み（中を状態ごとに分ける）。段に分けるときは段ごと。
- * archivedKey はいちばん下のアーカイブ済みの開閉を覚えるキー（ボードの中で、段ごと）
+ * リスト表示のまとまり: 下書き → 状態ごと → いちばん下にアーカイブ済み（中を状態ごとに分ける）。レーンに分けるときはレーンごと。
+ * archivedKey はいちばん下のアーカイブ済みの開閉を覚えるキー（ボードの中で、レーンごと）
  */
 export function ListSections({
   columns,

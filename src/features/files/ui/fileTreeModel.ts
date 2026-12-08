@@ -13,7 +13,7 @@ export interface FileRow extends RowNode<string> {
   children?: FileRow[];
 }
 
-/** 描く木と、パスから同じ段の並びを引く表（名前の確かめに使う） */
+/** 描く木と、パスから同じ階層の並びを引く表（名前の確かめに使う） */
 export function fileRows(nodes: TreeNode[], creating: FileCreate["creating"] | undefined) {
   const siblings = new Map<string, TreeNode[]>();
   const walk = (level: TreeNode[], parent: string): FileRow[] => {

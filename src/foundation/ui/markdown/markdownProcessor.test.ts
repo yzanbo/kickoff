@@ -33,7 +33,7 @@ const components: Components = {
 /** 数式の部品（返答と同じ組） */
 const math = mathPluginsOf(remarkMath, rehypeKatex);
 
-/** Markdown の中の HTML を一覧を通して要素にする（作り置きの処理がわざと react-markdown と変えた所。比べる前に同じ段を足す。数式より前） */
+/** Markdown の中の HTML を一覧を通して要素にする（作り置きの処理がわざと react-markdown と変えた所。比べる前に同じ工程を足す。数式より前） */
 const markdownHtml = () => (tree: HastRoot) => {
   applyMarkdownHtml(tree);
 };
@@ -131,7 +131,7 @@ test("renderMarkdown: tail があれば終わりの文字を薄く包む（コ�
   assert.match(html, /<code>code\n<\/code>/);
 });
 
-test("renderMarkdown: 1 回の改行を改行（br）にしても、薄く出す段は同じ文字を包む（改行の文字が br の後ろに残る）", () => {
+test("renderMarkdown: 1 回の改行を改行（br）にしても、薄く出す段階は同じ文字を包む（改行の文字が br の後ろに残る）", () => {
   const faded = (html: string) => [...html.matchAll(/<span class="stream-fade-\d">([^<]*)<\/span>/g)].map((m) => m[1]).join("");
   const plain = createPipeline([], []);
   const withBreaks = pipelineOf(undefined, null);

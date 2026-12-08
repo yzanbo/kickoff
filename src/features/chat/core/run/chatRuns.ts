@@ -36,7 +36,7 @@ export class ChatRuns implements ChatRunLookup {
     deps.bus?.use(this.statusStage());
   }
 
-  /** chats.status が変わった知らせ（chat）を先に配り、同じ流れのすぐあとに status の欄を直した作業中の様子（chat_live）を配る段 */
+  /** chats.status が変わった知らせ（chat）を先に配り、同じ流れのすぐあとに status の欄を直した作業中の様子（chat_live）を配る工程 */
   private statusStage(): BusStage {
     return {
       accept: (event, emit) => {

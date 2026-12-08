@@ -11,7 +11,7 @@ import { useOverflowCompact } from "@/foundation/ui/hooks/useOverflowCompact";
  */
 export function useComposerBarFit(contentKey: string) {
   const narrow = useOverflowCompact<HTMLDivElement>(contentKey);
-  // 2 段目は、1 段目で詰めた中身の幅で測る（1 段目が変わったら測り直す）
+  // 2 段階目は、1 段階目で詰めた中身の幅で測る（1 段階目が変わったら測り直す）
   const tight = useOverflowCompact<HTMLDivElement>(`${contentKey}|${narrow.compact}`);
   const { ref: narrowRef } = narrow;
   const { ref: tightRef } = tight;

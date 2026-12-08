@@ -11,7 +11,7 @@ export function noteAssetBase(origin: string, projectId: number, area: NoteArea,
 }
 
 /**
- * HTML のノートのリンク（iframe が <base> で解決した URL）が指す、ノートのフォルダの中のパス（ノートのフォルダからの相対。段ごとに戻す）。
+ * HTML のノートのリンク（iframe が <base> で解決した URL）が指す、ノートのフォルダの中のパス（ノートのフォルダからの相対。階層ごとに戻す）。
  * root はノートのフォルダを指す URL（noteAssetBase(origin, projectId, area, "")）。? と # は除く。ノートのフォルダの外・形が壊れたもの・フォルダそのものは null
  */
 export function noteLinkPath(url: string, root: string): string | null {

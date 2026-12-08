@@ -25,7 +25,7 @@ export interface WorktreeRemoveBody {
   window_id?: string | null;
 }
 
-/** 消した結果（すぐの段まで済んだあとの一覧と、裏で続ける後片付けの ID。後片付けがなければ null） */
+/** 消した結果（すぐ済ませる手順まで済んだあとの一覧と、裏で続ける後片付けの ID。後片付けがなければ null） */
 export interface WorktreeRemoveResult {
   worktrees: GitWorktree[];
   cleanup_id: string | null;
@@ -41,11 +41,11 @@ export const worktreesContract = {
   "POST /api/projects/:projectId/git/worktrees/env-setup": route<WorktreeEnvSetupBody, WorktreeEnvSetupResult>({ status: 201 }),
   /** 消す前の確かめ（コミットしていない変更・プッシュしていないコミット・このワークツリーの DB から作った接続・開いている内蔵ターミナル） */
   "GET /api/projects/:projectId/git/worktrees/info": route<never, WorktreeRemovalInfo, { path: string }>(),
-  /** 消す（すぐの段で返し、後片付けは裏で続けて worktree_cleanup で知らせる。消している途中・後片付けの途中のワークツリーは 409） */
+  /** 消す（すぐ済ませる手順で返し、後片付けは裏で続けて worktree_cleanup で知らせる。消している途中・後片付けの途中のワークツリーは 409） */
   "POST /api/projects/:projectId/git/worktrees/remove": route<WorktreeRemoveBody, WorktreeRemoveResult>(),
 } as const satisfies Contract;
 
-/** 後片付け（消したあと裏で続ける段）の取り決め。ルートは src/features/worktrees/core/routes/cleanups.ts */
+/** 後片付け（消したあと裏で続ける手順）の取り決め。ルートは src/features/worktrees/core/routes/cleanups.ts */
 export const worktreeCleanupsContract = {
   /** 動いている後片付けと、前の終了で打ち切ってできなかった後片付け（画面が起動したときに読んで知らせる） */
   "GET /api/worktree-cleanups": route<never, WorktreeCleanupStatus>(),

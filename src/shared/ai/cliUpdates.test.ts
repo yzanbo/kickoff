@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cliInstallOf, cliLatestOf, compareVersions, isNewer, parseCliVersion } from "./cliUpdates";
 
-test("版の比べ方: 数字の段ごとに比べる（文字の順ではない）", () => {
+test("版の比べ方: 数字ごとに比べる（文字の順ではない）", () => {
   assert.ok(compareVersions("0.170.0", "0.169.0") > 0);
   assert.ok(compareVersions("0.99.0", "0.169.0") < 0);
   assert.equal(compareVersions("2.1.326", "2.1.326"), 0);

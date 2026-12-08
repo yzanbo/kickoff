@@ -92,7 +92,7 @@ export function erRelations(tables: DbErTable[], opts: { inferred: boolean }): E
   return relations;
 }
 
-/** center から depth 段までつながったテーブル（向きは問わない。center 自身も含む） */
+/** center から depth 個先までつながったテーブル（向きは問わない。center 自身も含む） */
 export function erNeighborhood(relations: ErRelation[], center: string, depth: number): Set<string> {
   const seen = new Set([center]);
   let frontier = [center];

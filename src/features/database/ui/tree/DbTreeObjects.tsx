@@ -14,15 +14,15 @@ export function TabObjectIcon({ object }: { object: DbObjectKind }) {
 }
 
 /**
- * テーブル・ビュー・関数・列挙型の一覧（種類ごとの段に数を添えて分ける）。名前を押すとタブを開く。
- * テーブル・ビューは矢印（→ / ←）で中の段（列・インデックス・外部キー・トリガー）を開く
+ * テーブル・ビュー・関数・列挙型の一覧（種類ごとの階層に数を添えて分ける）。名前を押すとタブを開く。
+ * テーブル・ビューは矢印（→ / ←）で中の階層（列・インデックス・外部キー・トリガー）を開く
  */
 export function objectNodes(b: DbTreeBuild, c: DbConnection, parent: string, path: DbObjectPath): DbTreeNode[] {
   const worktree = b.client.worktreeOf(c.id);
   const objects = b.get(JSON.stringify(["objects", c.id, path.database, path.schema, worktree]), () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/objects", { ...dbAt(b.client.projectId, c.id, worktree), body: { path } }));
   return loadedNodes(parent, objects, c, (list) => {
     if (list.length === 0) return [hintNode(parent, "テーブルがありません")];
-    // 種類ごとの段（テーブル 12・ビュー 3 …）に分ける。中身のない種類は出さない。初めは開いておく（閉じた段だけ覚える）
+    // 種類ごとの階層（テーブル 12・ビュー 3 …）に分ける。中身のない種類は出さない。初めは開いておく（閉じた階層だけ覚える）
     return DB_OBJECT_KINDS.flatMap((kind) => {
       const items = list.filter((o) => o.kind === kind);
       if (items.length === 0) return [];
@@ -60,7 +60,7 @@ function objectNode(b: DbTreeBuild, c: DbConnection, path: DbObjectPath, o: DbOb
   };
 }
 
-/** テーブル・ビューの中の段: 列をそのまま並べ、インデックス・外部キー・トリガーは、あるときだけ開閉のまとまりに */
+/** テーブル・ビューの中の階層: 列をそのまま並べ、インデックス・外部キー・トリガーは、あるときだけ開閉のまとまりに */
 function tableNodes(b: DbTreeBuild, c: DbConnection, path: DbObjectPath, name: string, tableKey: string, onOpen: () => void): DbTreeNode[] {
   const worktree = b.client.worktreeOf(c.id);
   const detail = b.get(JSON.stringify(["table", c.id, path.database, path.schema, name, worktree]), () => dbApi("POST /api/projects/:projectId/db-connections/:connectionId/table", { ...dbAt(b.client.projectId, c.id, worktree), body: { path, name } }));

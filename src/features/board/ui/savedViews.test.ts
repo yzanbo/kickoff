@@ -22,7 +22,7 @@ test("parseViewState: 合う形だけ読み、合わない項目があれば捨�
   );
 });
 
-test("sameViewState: 表示・段・列の分け方・アーカイブ・並び順を比べる", () => {
+test("sameViewState: 表示・レーン・列の分け方・アーカイブ・並び順を比べる", () => {
   assert.equal(sameViewState(base, { ...base }), true);
   assert.equal(sameViewState(base, { ...base, view: "list" }), false);
   assert.equal(sameViewState(base, { ...base, sort: { key: "title", dir: "asc" } }), false);
