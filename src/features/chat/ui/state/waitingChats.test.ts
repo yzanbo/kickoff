@@ -24,7 +24,7 @@ const chats = [
 ];
 const pending = approvalIndex([{ chat_id: 3 }, { chat_id: 7 }, { chat_id: 8 }]);
 
-test("needsAttention: 自分が見る番は回答待ちと未読（失敗したものも未読）", () => {
+test("needsAttention: 自分が見る番は回答待ち・未読・失敗", () => {
   assert.equal(needsAttention("needs_input"), true);
   assert.equal(needsAttention("unread"), true);
   assert.equal(needsAttention("failed"), true);

@@ -41,18 +41,8 @@ export function busyWithUnread(chat: Chat, state: AgentState): boolean {
 /** いくつかの状態をまとめるときの強い順（回答待ちは手を止めているので最優先、次に作業中のリング。ボードの列の並びとは別） */
 export const STATE_STRENGTH = ["needs_input", "running", "failed", "unread", "read"] as const satisfies readonly AgentState[];
 
-/** カンバンの列（AI の状態だけで決まる。失敗は手当てするまで失敗の列で、未読の列には入れない） */
-export function boardColumnOf(state: AgentState): BoardColumn {
-  switch (state) {
-    case "running":
-    case "needs_input":
-    case "unread":
-    case "failed":
-      return state;
-    case "read":
-      return "read";
-  }
-}
+/** カンバンの列（AI の状態だけで決まり、状態と 1 対 1。失敗は手当てするまで失敗の列で、未読の列には入れない） */
+export const boardColumnOf = (state: AgentState): BoardColumn => state;
 
 /** 自分が見る番か（要対応。カンバンの回答待ち・未読・失敗の列と同じ。失敗は読んだあとも手当てするまで入る）。サイドバーの要対応・⌘⇧A のボタンの数で共通 */
 export const needsAttention = (state: AgentState): boolean => {

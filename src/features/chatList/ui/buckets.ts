@@ -102,7 +102,7 @@ export interface BucketOptions<D extends DraftTarget = DraftTarget> extends Buck
   by: BucketBy | readonly BucketBy[];
   /** 1 つのプロジェクトの中だけを分ける（サイドバー・プロジェクトのボード）: ほかのプロジェクトのものは入れず、キーをそのプロジェクトの下に置く */
   project?: number;
-  /** 状態で分けるときの列（既定はカンバンの 4 列。ここにない列のチャットは入れない） */
+  /** 状態で分けるときの列（既定はカンバンのすべての列 URGENCY_ORDER。ここにない列のチャットは入れない） */
   columns?: readonly BoardColumn[];
   /** true = プロジェクトごとの「固定」に抜き出す / nested = 所属するグループ・作業場所の先頭（状態で分けるときは、その手前の「固定」） */
   pinned?: boolean | "nested";

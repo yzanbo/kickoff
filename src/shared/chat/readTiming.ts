@@ -54,7 +54,7 @@ export const READ_DONE_LABEL = "既読";
 
 /**
  * ボタンで既読にする設定で、一番下まで来たときに既読ボタンの場所に出すもの（パソコンとスマホで同じ）。
- * 未読なら既読ボタン、既読なら消さずに既読の表示（押したのが効いたと分かるように）。作業中・回答待ち・ほかの設定は null
+ * 既読にできる（未読・失敗が残っている）なら既読ボタン、既読なら消さずに既読の表示（押したのが効いたと分かるように）。作業中・回答待ち・ほかの設定は null
  */
 export function readPillOf(timing: ReadTiming, state: AgentState, atBottom: boolean): ReadPillKind | null {
   const toggle = timing === "button" && atBottom ? readToggleOf(state) : null;

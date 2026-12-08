@@ -8,7 +8,7 @@ import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
 import { ProjectIcon, projectTone } from "@/features/projects/ui";
 import type { CornerCounts } from "@shared/chat/stateCounts";
-import { StateCornerCounts, stateCountsSummary } from "@/features/chatList/ui";
+import { StateCornerCounts, cornerCountsSummary } from "@/features/chatList/ui";
 
 /**
  * 横スライドの下の行の、プロジェクトの丸の列（押すとそのプロジェクトへ・ドラッグで並べ替え・ほかのプロジェクトのチャットを落とすと確かめて移す・右クリックでメニュー）。
@@ -75,7 +75,7 @@ export function WorkspaceDots({
         const common = isCommonProject(p);
         const tone = projectTone(p);
         const draggable = !isArchived(p.id) && !common;
-        const summary = stateCountsSummary(counts);
+        const summary = cornerCountsSummary(counts);
         // 固定したプロジェクトの丸と残りの丸の間に区切りを入れる（共通の後ろには入れない。先頭に固定なのは並べ替えから外して守る）
         const divider = i > 0 && !isCommonProject(projects[i - 1]) && projects[i - 1].pinned && !p.pinned;
         const hints = common ? "チャットを落とすと共通へ移す・右クリックでメニュー" : `${draggable ? "ドラッグで並べ替え・" : ""}チャットを落とすとこのプロジェクトへ移す・右クリックで固定・アーカイブ`;

@@ -14,7 +14,7 @@ import { storage } from "@/features/chatPanel/ui/storage";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { NewChatItem, type NewChatPlace, useChatStates } from "@/features/chat/ui";
 import { cornerCounts } from "@shared/chat/stateCounts";
-import { StateCornerCounts, stateCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf } from "@/features/chatList/ui";
+import { StateCornerCounts, cornerCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf } from "@/features/chatList/ui";
 
 /**
  * タブのまとまりの頭（まとまりの色の名前のチップと、中のタブの数）。チップの角に、そのまとまり（グループ・作業場所）のチャットの状態ごとの数を重ね、
@@ -105,7 +105,7 @@ export function TabClusterHead({
   };
   const counts = chats ? cornerCounts(chats, pending) : undefined;
   const countTitle = chats ? `チャット ${count} 件（サイドバーの見出しと同じ数）` : `タブ ${count} 個`;
-  const summary = counts ? stateCountsSummary(counts) : "";
+  const summary = counts ? cornerCountsSummary(counts) : "";
   const title = summary ? `${cluster.title ?? cluster.label}（${summary}）` : cluster.title;
   // 「まとまりの名前を省略」のときは頭の 1 文字だけ（名前は乗せたときの説明に出る。まとめないときの「チャット」のチップは省かない）
   const [shortSetting] = useSetting(storage.settings.clusterShort);

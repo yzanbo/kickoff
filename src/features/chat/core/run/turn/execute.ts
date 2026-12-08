@@ -155,7 +155,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
     // 失敗の後始末（引き継ぎの印を戻すなど）は、失敗を記録する前に
     await endTurn({ status: "failed", network: false, sessionId: null, error: message }).catch((err: unknown) => console.warn(`[turn] 作業の終わりにすることが失敗しました: ${errorMessage(err)}`));
     await rememberEndBranch();
-    store.chats.update(chatId, { error: message, unread: true }); // 失敗も、見るまでは未読にする（状態 failed は作業していないに戻ったときに殻が書く）
+    store.chats.update(chatId, { error: message, unread: true }); // 失敗も未読の印を付ける（見たら消える。失敗の印は失敗の扱いが決め、手当てまで残す。状態 failed は作業していないに戻ったときに殻が書く）
     recordEvent(store, runtime, { type: "error", message });
     return { status: "failed", network: false };
   }
