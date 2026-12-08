@@ -52,7 +52,7 @@ export function useWorkspaceRows({
   collapsed: boolean;
 }) {
   const { grouping, order } = useChatLayout();
-  // 要対応（回答待ち・未読）だけを出すか（表示が「プロジェクトで絞る」のときだけ絞る）・プロジェクト内の上にまとめるか
+  // 要対応（回答待ち・未読・失敗）だけを出すか（表示が「プロジェクトで絞る」のときだけ絞る）・プロジェクト内の上にまとめるか
   const [waitingOn] = useSetting(storage.settings.waitingOnly);
   const [waitingScope] = useSetting(storage.settings.waitingScope);
   const [waitingOrder] = useSetting(storage.settings.waitingOrder);
@@ -75,7 +75,7 @@ export function useWorkspaceRows({
   const nestedDrafts = grouping !== "none";
 
   // 出すチャット: アーカイブしていないものは検索・要対応・状態で絞り、アーカイブ済みは（出すときだけ）検索で絞る（要対応・状態で絞っているときは出さない。
-  // 作業中・回答待ち・未読はアーカイブしていないチャットだけを数えるので、出すと数と合わない）。要対応・状態で絞るときは、合う子チャットも行に並べる
+  // 作業中・回答待ち・未読・失敗はアーカイブしていないチャットだけを数えるので、出すと数と合わない）。要対応・状態で絞るときは、合う子チャットも行に並べる
   const shown = useMemo(() => {
     const fits = (chat: Chat) => {
       const state = stateOf(chat);

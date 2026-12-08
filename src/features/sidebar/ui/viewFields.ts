@@ -95,7 +95,7 @@ const WAITING_SCOPE_META = {
 /** 要対応の並べ方。「〜別」は見出しに分ける、「〜順」は並べる順（チャットの並び順と同じ言い方。状態順のアイコンも同じ） */
 const WAITING_ORDER_META = {
   project: { icon: FolderTree, short: "プロジェクト別", label: "プロジェクト別（プロジェクトの見出しに分ける）" },
-  status: { icon: ListTree, short: "状態順", label: "状態順（プロジェクトをまたいで、回答待ち → エラー → 未読の見出しに分ける）" },
+  status: { icon: ListTree, short: "状態順", label: "状態順（プロジェクトをまたいで、回答待ち → 未読 → 失敗の見出しに分ける）" },
 };
 const ROWS_META = { true: { short: "1 行", icon: Rows4 }, false: { short: "2 行", icon: Rows2 } };
 const ARCHIVE_META = { true: { short: "表示", icon: Archive }, false: { short: "隠す", icon: ArchiveX } };
@@ -176,7 +176,7 @@ export const VIEW_FIELDS: { [K in ViewKey]: ViewField<SidebarViewState[K]> } = {
   waitingOn: {
     row: "waiting",
     label: "要対応",
-    head: { id: "waiting-on", label: "切り替え", title: () => "要対応（回答待ち・エラー・未読のチャットに目を向ける）", pressed: true },
+    head: { id: "waiting-on", label: "切り替え", title: () => "要対応（回答待ち・未読・失敗のチャットに目を向ける）", pressed: true },
     choices: BOTH,
     meta: { true: { short: "オン", icon: ToggleRight }, false: { short: "オフ", icon: ToggleLeft } },
     brief: (on) => (on ? null : "オフ"),

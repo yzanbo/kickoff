@@ -21,7 +21,7 @@ export const storage = defineSettings("sidebar", {
   allViewsShown: record((v): v is boolean => typeof v === "boolean"),
   /** プロジェクトごとに最後に見ていた画面（URL のハッシュ。横スライドで戻ってきたときに開く。アプリを閉じるまで） */
   lastHashByProject: single(record((v): v is string => typeof v === "string"), { ids: true, session: true }),
-  /** 要対応（回答待ち・未読）のチャットに目を向けるか（初めはオン = 一覧の上に × プロジェクト別） */
+  /** 要対応（回答待ち・未読・失敗）のチャットに目を向けるか（初めはオン = 一覧の上に × プロジェクト別） */
   waitingOnly: flag(true),
   /** 要対応がオンのときの出し方（only = 要対応だけ / top = 一覧の上に / project = プロジェクト内の上に。初めは一覧の上に） */
   waitingScope: choice(["only", "top", "project"], "top"),

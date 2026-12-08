@@ -15,7 +15,7 @@ export function StateChatsGroupingField() {
   const [grouping, setGrouping] = useStateChatsGrouping();
   // ⌘⇧A の一覧は開くキー（chatList.activeChats）の表示で呼ぶ。キーがなければ一覧の名前で呼ぶ
   const activeKey = useCommandKeys("chatList.activeChats");
-  const activeList = activeKey ? `${activeKey} の一覧` : "作業中・回答待ち・未読の一覧";
+  const activeList = activeKey ? `${activeKey} の一覧` : "作業中・回答待ち・未読・失敗の一覧";
   return (
     <ChoiceField<StateChatsGrouping>
       label="状態ごとのチャットのまとめ方"

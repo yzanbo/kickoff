@@ -12,7 +12,7 @@ import { useChatRowRenderer } from "./useChatRowRenderer";
 import { useVisibleProjects } from "@/features/projects/ui";
 
 /**
- * 要対応のチャットのまとまり。並べ方（order）は、状態順 = プロジェクトをまたいで回答待ち → エラー → 未読の見出しに分ける（見出しの中は待っている時間の長い順。
+ * 要対応のチャットのまとまり。並べ方（order）は、状態順 = プロジェクトをまたいで回答待ち → 未読 → 失敗の見出しに分ける（見出しの中は待っている時間の長い順。
  * 行にどのプロジェクトかの印を添える）/ プロジェクト別 = サイドバーのプロジェクトの並びで見出しに分ける（見出しの中は状態順）。
  * variant: top = 一覧の上にまとめる（「要対応 n 件」の見出しで開閉し、その下にプロジェクトの一覧が続く）/ list = 要対応だけを並べる（これだけを並べる）。
  * 行はプロジェクトの一覧と同じ ChatRow（右クリック・名前の変更・複数選択）。出すのはサイドバーと同じく、しまっていない・タグの絞り込みに合うプロジェクトのチャット。
@@ -55,7 +55,7 @@ export function WaitingInbox({ variant, order }: { variant: "top" | "list"; orde
   return (
     <div className={`waiting-inbox ${variant}`}>
       {variant === "top" ? (
-        <FoldSection look={FOLD_ROW} icon={Inbox} title="要対応（回答待ち・エラー・未読）" open={topFold.open} onToggle={topFold.toggle} label="要対応" count={total}>
+        <FoldSection look={FOLD_ROW} icon={Inbox} title="要対応（回答待ち・未読・失敗）" open={topFold.open} onToggle={topFold.toggle} label="要対応" count={total}>
           {body}
         </FoldSection>
       ) : (
