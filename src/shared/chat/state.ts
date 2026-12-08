@@ -3,13 +3,20 @@ import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { AgentState, BoardColumn, Chat } from "@shared/chat/types";
 
 /**
+ * 失敗が残っているか: 最後の作業が失敗で終わり（status = failed）、自動の再開を待っておらず、まだ確認していない（failure_handling が null）。
+ * 読んだ（unread を消した）だけでは消えず、次の作業が始まる・「既読にする」・アーカイブで手当てする
+ */
+export const failureRemains = (chat: Pick<Chat, "status" | "failure_handling">): boolean => chat.status === "failed" && chat.failure_handling === null;
+
+/**
  * チャットのエージェントの状態。優先順位:
- * 回答待ち → エラー → 作業中 → 未読 → 既読。
- * 失敗したものも、見るまで（unread がある間）はエラーとして目立たせ、見たら既読にする
+ * 回答待ち → 失敗 → 作業中 → 未読 → 既読。
+ * 失敗は読んだあとも手当てするまで残す（failureRemains）。自動の再開を待つ失敗・確認した失敗は、ふつうの未読 → 既読。
+ * コア・画面・スマホ・メニューバーがこの関数で決める
  */
 export function agentStateOf(chat: Chat, hasPendingApproval: boolean): AgentState {
   if (hasPendingApproval) return "needs_input";
-  if (chat.status === "failed" && chat.unread) return "failed";
+  if (failureRemains(chat)) return "failed";
   if (chat.status === "running") return "running";
   if (chat.unread) return "unread";
   return "read";
@@ -34,7 +41,7 @@ export function busyWithUnread(chat: Chat, state: AgentState): boolean {
 /** いくつかの状態をまとめるときの強い順（回答待ちは手を止めているので最優先、次に作業中のリング。ボードの列の並びとは別） */
 export const STATE_STRENGTH = ["needs_input", "running", "failed", "unread", "read"] as const satisfies readonly AgentState[];
 
-/** カンバンの列（AI の状態だけで決まる。失敗したものも、見るまでは未読） */
+/** カンバンの列（AI の状態だけで決まる。失敗したものは未読の列） */
 export function boardColumnOf(state: AgentState): BoardColumn {
   if (state === "running") return "running";
   if (state === "needs_input") return "needs_input";
@@ -42,7 +49,7 @@ export function boardColumnOf(state: AgentState): BoardColumn {
   return "read";
 }
 
-/** 自分が見る番か（要対応。カンバンの回答待ち・未読の列と同じ。失敗したものも見るまでは未読なので入る）。サイドバーの要対応・⌘⇧A のボタンの数・Dock の数で共通 */
+/** 自分が見る番か（要対応。カンバンの回答待ち・未読の列と同じ。失敗したものは手当てするまで入る）。サイドバーの要対応・⌘⇧A のボタンの数・Dock の数で共通 */
 export const needsAttention = (state: AgentState): boolean => {
   const column = boardColumnOf(state);
   return column === "needs_input" || column === "unread";

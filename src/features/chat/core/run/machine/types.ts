@@ -223,6 +223,8 @@ export type Effect =
   | { do: "lookup_limit" }
   /** 起動したときの再開の確かめの印（chats.resume_pending）を変える */
   | { do: "resume_pending"; value: boolean }
+  /** 残っている失敗を確認したにする（chats.failure_handling。起動したときの再開の確かめで、途中で切れた作業を止めておくとき） */
+  | { do: "acknowledge_failure" }
   /** 作業の終わりにすることを行う（済んだら settled で続ける） */
   | { do: "run_turn_end_tasks" }
   /** 作業の終わりにすることの予約を消す（notice: 移さなかったお知らせを残す） */

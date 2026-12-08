@@ -160,3 +160,30 @@ test("移行 v7: v6 の DB を開くと、ファイルの控えの表が足さ�
     db.close();
   }
 });
+
+test("移行 v8: v7 の DB を開くとチャットに失敗の扱いの列が足され、もう読んだ失敗だけが確認したになる（未読の失敗・ほかの終わり方は、なし）", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v7 = openDb(file, MIGRATIONS.slice(0, 7));
+  const project = Number(v7.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  const insert = v7.prepare("INSERT INTO chats (project_id, provider, permission_mode, status, unread, title) VALUES (?, 'claude', 'default', ?, ?, ?)");
+  for (const [status, unread, title] of [["failed", 0, "読んだ失敗"], ["failed", 1, "未読の失敗"], ["completed", 0, "完了"], ["cancelled", 1, "中断"]] as const) insert.run(project, status, unread, title);
+  v7.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 8));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 8);
+    assert.deepEqual(
+      db.prepare("SELECT title, status, failure_handling FROM chats ORDER BY id").all().map((r) => ({ ...r })),
+      [
+        { title: "読んだ失敗", status: "failed", failure_handling: "acknowledged" },
+        { title: "未読の失敗", status: "failed", failure_handling: null },
+        { title: "完了", status: "completed", failure_handling: null },
+        { title: "中断", status: "cancelled", failure_handling: null },
+      ],
+    );
+    // 値の一覧は CHECK にしない（値を増やしても表を作り直さない）。空文字は「ない」と紛れるので断る
+    db.prepare("UPDATE chats SET failure_handling = 'awaiting_resume' WHERE title = '完了'").run();
+    assert.throws(() => db.prepare("UPDATE chats SET failure_handling = ''").run(), /CHECK constraint failed/);
+  } finally {
+    db.close();
+  }
+});

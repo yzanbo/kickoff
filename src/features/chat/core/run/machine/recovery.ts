@@ -1,6 +1,7 @@
 // 止まったあとの再開の決まり（純粋）: 通信の切断・使用枠の上限で止まったら送信待ちを門で止め、条件を待って再開する・聞く。起動したときの確かめに答える。
 // 理由ごとに違うのは、待つ条件と知らせる文・聞く文・再開の文だけ（RECOVERY_RULES）。流れ（門を立てる・待つ・聞く・再開する・終わったら門を外す・自分で送ったらやめる）は 1 つ
 import type { ReconnectState } from "@shared/chat/chatLive";
+import type { FailureHandling } from "@shared/chat/types";
 import { newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
 import { pumpLater, startItem } from "./outbox";
@@ -174,13 +175,15 @@ function forgetInterrupted(s: ChatRunState, effects: Effect[]): ChatRunState {
 
 /**
  * 起動したときの再開の確かめに答える（印を外し、次の起動でも聞かない）。送る: 送信待ちだけを送る / 続ける: 中断した作業を続けるよう頼み（止まったサブエージェントの
- * 再開も）、送信待ちはその作業が終わってから送る（中断していなければ、送ると同じ）/ 止めておく: 送信待ちは止めておく。自分で送って作業中なら、続けるは頼まない
+ * 再開も）、送信待ちはその作業が終わってから送る（中断していなければ、送ると同じ）/ 止めておく: 送信待ちは止めておく。自分で送って作業中なら、続けるは頼まない。
+ * 途中で切れた作業の失敗は、送る・続けるなら作業が始まって消え、止めておくなら確認したにする（答えたので、もう手当ての要る失敗として数えない）
  */
 function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_restart" }>, env: Env, effects: Effect[]): ChatRunState {
   const resume = s.gates.restart;
   if (!resume) return s;
   if (resume.interrupted) effects.push({ do: "resume_pending", value: false });
   s = { ...s, gates: { ...s.gates, restart: null } };
+  if (e.action === "pause" && resume.interrupted) effects.push({ do: "acknowledge_failure" });
   if (e.action === "pause") return resume.queued ? { ...s, outbox: setPaused(s.outbox, true) } : s;
   if (isBusy(s)) return s;
   if (e.action === "continue" && resume.interrupted) {
@@ -189,6 +192,18 @@ function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_res
   }
   return resume.queued ? pumpLater(s, env, effects) : s;
 }
+
+/**
+ * 自動で再開する見込みがあるか（つながるのを待つ・枠の戻る時刻を調べる・その時刻を待つ・再開の指示を送っている）。失敗の扱いの「再開を待っている」
+ * （失敗と見せない）。人の手が要る（回数の上限を超えて聞く・枠の戻る時刻が分からない・自動で再開しない設定・自分で止めていた）なら false で、失敗と見せる
+ */
+export function awaitsResume(gate: RecoveryGate | null): boolean {
+  const at = gate?.step.at;
+  return at === "wait" || at === "lookup" || at === "resuming";
+}
+
+/** 作業の終わりに書く失敗の扱い（失敗で終わり、自動で再開する見込みがあれば再開を待っている。ほかは、なし = 失敗なら失敗と見せる） */
+export const failureHandlingAtEnd = (status: TurnOutcome["status"], gate: RecoveryGate | null): FailureHandling | null => (status === "failed" && awaitsResume(gate) ? "awaiting_resume" : null);
 
 /** 画面に出す、つながったら自動で再開するのを待っているところ（作業中の様子の reconnect。待っていなければ null） */
 export function reconnectStateOf(gate: RecoveryGate | null): ReconnectState | null {

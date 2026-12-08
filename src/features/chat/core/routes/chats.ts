@@ -143,13 +143,16 @@ export function chatRoutes({ store, streamingText, runner, approvals, workplace,
         return applyChatUpdate(store.chats, plan).chat;
       },
     },
-    // 確認した（未読を消す）。event_id = 画面で一番下まで見た記録。それより新しい返答が届いていれば、まだ見ていないので消さない
-    // （event_id がなければ、メニューの「既読にする」などで、そのまま消す）
+    // 確認した（未読を消す）。event_id = 画面で一番下まで見た記録。それより新しい返答が届いていれば、まだ見ていないので消さない。
+    // event_id がなければ、手で選んだ「既読にする」（メニュー・既読ボタン）で、そのまま消し、残っている失敗も確認したにする（一番下まで見ただけでは失敗は消さない）
     "POST /api/chats/:chatId/seen": {
       body: z.object({ event_id: z.number().int().optional() }),
-      run: ({ chatId: chat, body: { event_id } }) => (!chat.unread || (event_id !== undefined && store.events.latestUnreadId(chat.id) > event_id) ? chat : store.chats.setUnread(chat.id, false)),
+      run: ({ chatId: chat, body: { event_id } }) => {
+        if (event_id === undefined) return store.chats.markSeen(chat.id, true);
+        return !chat.unread || store.events.latestUnreadId(chat.id) > event_id ? chat : store.chats.markSeen(chat.id, false);
+      },
     },
-    // 未読にする（未読に戻す。次に開くまで残る）。未読は作業が終わってからだけの状態なので、作業中・回答待ちは断る
+    // 未読にする（未読に戻す。次に開くまで残る。失敗の扱いは変えない = 確認した失敗を失敗に戻すのは次の失敗だけ）。未読は作業が終わってからだけの状態なので、作業中・回答待ちは断る
     // （作業中に付けると作業中の印に未読の点が重なり、作業中に届いた返答の知らせと見分けられない）
     "POST /api/chats/:chatId/unseen": {
       run: ({ chatId: chat }) => {

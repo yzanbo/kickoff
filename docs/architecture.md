@@ -1,11 +1,11 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `CLAUDE.md`、機能の地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
+書き方の決まりはルートの `CLAUDE.md`、機能の地図と決まりは各 `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
 - どの機能がどこにあり、どの向きに読んでよいかの地図。形の細部はコードの JSDoc とテストの名前に任せる。
-- 語彙は画面の言葉とコードの名前の対応。表のコードの名前の実在と、機能の表の並びが `FEATURES` と同じかは `scripts/check-docs.mjs` が確かめる。
+- 語彙は画面の言葉とコードの名前の対応。コードの名前の実在と、機能の表の並びが `FEATURES` と同じかは `scripts/check-docs.mjs` が確かめる。
 
 ## 1. 構成
 
@@ -34,7 +34,7 @@ scripts/  docs/    道具と文書
 ```
 
 - 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのは、スマホと preload が読む範囲をフォルダ 1 つで守るため。
-- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層（`src/features/`・`src/foundation/`・`src/shared/`）と `src/app` には `CLAUDE.md` を置かない（祖先の `CLAUDE.md` は毎回読み込まれる）。
+- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層（`src/features/`・`src/foundation/`・`src/shared/`）と `src/app` には `CLAUDE.md` を置かない（祖先の `CLAUDE.md` は毎回読まれる）。
 
 ## 2. 層と import
 
@@ -122,7 +122,7 @@ scripts/  docs/    道具と文書
 
 ### コアの土台
 - `Kernel`: `clock`・`bus`・`db`・`exec`・`platform`・`paths`・`settings`・`secrets`・`log`・`workplace`。
-- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の機能の `api` に登録する（`chat.api.addTurnContributor`・`trash.api.registerKind`）。器（DI コンテナ）は入れない。
+- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の `api` に登録する（`chat.api.addTurnContributor`・`trash.api.registerKind`）。DI コンテナは入れない。
 - `src/app/core/assemble.ts` が機能を並び順に作る。本物（`startCore`）もテスト（`createTestCore({ features })`）も同じ組み立てを通る。止める順は `src/foundation/core/serve.ts`。
 - 失敗は `Invalid` / `NotFound` / `Conflict`（`src/foundation/core/errors.ts`）を投げ、HTTP の土台が状態コードにする。
 
@@ -173,7 +173,7 @@ scripts/  docs/    道具と文書
 
 ## 5. 語彙
 
-チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウとだけ使う）。動詞は向きで分ける（頭の 3 行）。
+チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
@@ -202,6 +202,7 @@ scripts/  docs/    道具と文書
 | 未読 / 既読 | `unread` / `read` | 作業が終わったら未読。既読にするのは利用者 |
 | 既読にするタイミング | `read_timing`・`READ_TIMINGS` | 一番下まで見たら / 一番下まで見て、ボタンで |
 | 既読にする / 未読にする | `readToggleOf`・`setChatRead` | 手で切り替える（⇧⌘U・右クリック・既読ボタン）。作業中・回答待ちは不可 |
+| 失敗の扱い | `failure_handling` | 手当てまで失敗 |
 | 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（既読なら表示だけ） |
 | チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト |
 | 権限モード | `PermissionMode` | |
@@ -294,8 +295,8 @@ scripts/  docs/    道具と文書
 
 測った数:
 
-- 会話の流れの仮想スクロール（`useRowWindow`）は自前（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。上へ 50 画面読んでも要素は約 200 個（なければ数千ターンで 10 万個を超える）。
-- 読んでいた位置はブラウザのスクロールアンカーに任せ、いちばん上で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれが最大 0.7px 対 3,300px。
+- 会話の流れの仮想スクロール（`useRowWindow`）は自前（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。上へ 50 画面読んでも要素は約 200 個（なければ数千ターンで 10 万個超）。
+- 読んでいた位置はブラウザのスクロールアンカーに任せ、最上部で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれは最大 0.7px 対 3,300px。
 - サイドバー・ボードは仮想スクロールにせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全行を前提）。1,000 チャットで表示まで約 1/3〜1/7（`scripts/perf/lists.mjs`）。
 - 記録が届いたら記録全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms なので、届いた分だけ計算する形は作らない。
 - 裏のタブの会話の欄は `Activity` の hidden で止める。裏に 6 つ開いて表で返答を書かせながら打つと、1 文字の遅れが中央値 22ms → 15ms。

@@ -260,7 +260,8 @@ test("索引: チャットの一覧（プロジェクトごと）・作業場所
   assert.match(plansOf(() => store.chats.inWorktree(project.id, "/tmp/demo-worktrees/a"))[0], /^SEARCH chats USING INDEX idx_chats_worktree \(project_id=\? AND worktree_path=\?\)$/);
   const recover = plansOf(() => store.chats.recoverInterrupted("x"));
   assert.match(recover[0], /SEARCH chats USING (COVERING )?INDEX idx_chats_running \(status=\?\)/);
-  assert.match(recover[1], /SEARCH chats USING INDEX idx_chats_resume_pending \(resume_pending=\?\)/);
+  assert.match(recover[1], /SEARCH chats USING (COVERING )?INDEX idx_chats_awaiting_resume/);
+  assert.match(recover[2], /SEARCH chats USING INDEX idx_chats_resume_pending \(resume_pending=\?\)/);
 });
 
 test("スキーマの守り: 同じフォルダの重複登録・ほかのプロジェクトのグループ・JSON の形は DB が断る", () => {

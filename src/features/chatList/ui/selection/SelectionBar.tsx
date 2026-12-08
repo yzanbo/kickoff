@@ -4,7 +4,7 @@ import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { useCommandHandler, useCommandKeyProps } from "@/foundation/ui/commands";
 import { selectionClears } from "./selectionClears";
-import { chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "@/features/chat/ui";
+import { canMarkSeen, chatCommands, confirmArchiveChats, confirmDeleteChats, markChatsSeen } from "@/features/chat/ui";
 import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { planGroupDrop } from "../dropPlan";
 import { chatDropLookup, dropChatsToGroup } from "../dropActions";
@@ -30,7 +30,8 @@ export function SelectionBar({ selection, chats, groups }: { selection: ChatSele
   // グループへ移せるのは、同じプロジェクトのチャットだけを選んでいるとき
   const moveGroups = canMoveToGroup(picked) ? (groups[picked[0].project_id] ?? []) : null;
   const allArchived = picked.length > 0 && picked.every((r) => r.archived_at);
-  const unread = picked.some((r) => r.unread);
+  // 既読にできるもの（未読の印・残っている失敗）があるか
+  const unread = picked.some(canMarkSeen);
 
   // Esc で選ぶのをやめる（選んでいるときだけ）
   useCommandHandler(selectionClears, () => selection.clear(), selection.ids.size > 0);

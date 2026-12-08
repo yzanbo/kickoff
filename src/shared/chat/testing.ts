@@ -24,6 +24,7 @@ export function makeChat(id: number, patch: Partial<Chat> = {}): Chat {
     num_turns: 0,
     error: null,
     unread: false,
+    failure_handling: null,
     archived_at: null,
     pinned: false,
     position: null,

@@ -1,5 +1,6 @@
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import type { Chat } from "@shared/chat/types";
+import { failureRemains } from "@shared/chat/state";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
@@ -140,9 +141,12 @@ export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | re
   return true;
 }
 
-/** まとめて既読にする（未読の印を消す。印のないものはそのまま。手で未読にした覚えも外す） */
+/** まとめて既読にできるチャットか（未読の印がある・失敗が残っている） */
+export const canMarkSeen = (chat: Chat): boolean => chat.unread || failureRemains(chat);
+
+/** まとめて既読にする（未読の印と、残っている失敗を消す。どちらもないものはそのまま。手で未読にした覚えも外す） */
 export const markChatsSeen = (chats: Chat[]) =>
-  eachChat(chats.filter((r) => r.unread), "既読に", (r) => {
+  eachChat(chats.filter(canMarkSeen), "既読に", (r) => {
     readHolds.release(r.id);
     return chatsApi.markSeen(r.id);
   });

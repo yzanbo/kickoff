@@ -20,9 +20,10 @@ test("chatStateOf: 回答待ちの依頼があれば、作業中でも回答待�
 
 test("chatStateOf: 依頼がなければ、チャットの状態どおり（失敗・未読・既読）", () => {
   const none = approvalIndex([]);
-  // 失敗も、見るまでは目立たせ（未読）、見たら既読
+  // 失敗は読んだあとも手当てするまで失敗、確認したら既読
   assert.equal(chatStateOf(chat(1, "failed", true), none), "failed");
-  assert.equal(chatStateOf(chat(1, "failed"), none), "read");
+  assert.equal(chatStateOf(chat(1, "failed"), none), "failed");
+  assert.equal(chatStateOf(makeChat(1, { status: "failed", failure_handling: "acknowledged" }), none), "read");
   assert.equal(chatStateOf(chat(1, "completed", true), none), "unread");
   assert.equal(chatStateOf(chat(1, "completed"), none), "read");
 });
@@ -45,8 +46,8 @@ test("stateCounts: 作業中・回答待ち・未読の数（カンバンの列�
     chat(4, "completed", true),
     chat(5, "failed", true),
     chat(6, "completed"),
-    // 見た失敗は既読なので数えない
-    chat(9, "failed"),
+    // 確認した失敗は既読なので数えない
+    makeChat(9, { status: "failed", failure_handling: "acknowledged" }),
     // 回答待ちの依頼がある（approvals から引く）
     chat(7, "running"),
   ];

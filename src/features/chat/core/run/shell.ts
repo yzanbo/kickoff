@@ -11,6 +11,7 @@ import { isBusy, isTellPending } from "@/features/chat/core/run/machine/state";
 import type { ChatRunState, Effect, Env, RunEvent, TurnKind, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import { recordEvent } from "./record";
 import { preCompactSent } from "@/features/chat/core/run/machine/marks";
+import { awaitsResume, failureHandlingAtEnd } from "@/features/chat/core/run/machine/recovery";
 import type { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound, type AppError } from "@/foundation/core/errors";
@@ -97,10 +98,11 @@ export class RunShell {
         run.commit(state);
         // chats.status は段階の写し: 作業していないに戻ったら、最後に終わった実行の結果を書く（命令の前に。命令が出す出来事は書いたあとの状態で決める）
         if (prev.phase.kind !== "idle" && state.phase.kind === "idle") idled = true;
+        // 失敗の扱いも同じ更新で書く（自動で再開を待つ失敗を、一瞬でも失敗と見せない）。作業していない間に待つのをやめた・待ち始めたら書き直す
         if (prev.phase.kind !== "idle" && state.phase.kind === "idle" && run.endStatus !== null) {
-          this.deps.store.chats.update(chatId, { status: run.endStatus });
+          this.deps.store.chats.update(chatId, { status: run.endStatus, failure_handling: failureHandlingAtEnd(run.endStatus, state.gates.recovery) });
           run.endStatus = null;
-        }
+        } else if (state.phase.kind === "idle" && awaitsResume(prev.gates.recovery) !== awaitsResume(state.gates.recovery)) this.deps.store.chats.setAwaitingResume(chatId, awaitsResume(state.gates.recovery));
         this.trace(chatId, e, prev, state, effects);
         const started: Promise<void>[] = [];
         for (const effect of effects) this.runEffect(chatId, run, effect, started);
@@ -186,6 +188,7 @@ export class RunShell {
       else recordEvent(store, run, { type: "notice", message: effect.message });
     } else if (effect.do === "watch" || effect.do === "ask_recovery" || effect.do === "withdraw_ask" || effect.do === "resume_recovery" || effect.do === "lookup_limit") this.recovery.run(chatId, effect);
     else if (effect.do === "resume_pending") store.chats.setResumePending([chatId], effect.value);
+    else if (effect.do === "acknowledge_failure") store.chats.acknowledgeFailure(chatId);
     else if (effect.do === "refresh_usage") {
       // 作業を終えた AI の枠だけを読み直す（ほかの AI の枠はこの作業で変わらない）
       const provider = store.chats.get(chatId)?.provider;
