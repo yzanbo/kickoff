@@ -14,8 +14,8 @@
 | `ui/GitHubTab`・`useGitHubList`・`GitHubFilterBar` | 一覧と絞り込み（検索の文は `@shared/github/searchQuery`） |
 | `ui/useGitHubDetail`・`GitHubDetail`・`GitHubPullChanges`・`GitHubHtml` | 中身・PR の変更（git の `DiffStack`）・本文 |
 | `ui/githubHandoff.ts`・`githubPrompt.ts` | AI に渡す |
-| `ui/MergeDialog`・`githubCheckout.ts`・`GitHubReview.tsx` | 書く（マージ・チェックアウト・レビュー） |
-| `ui/ci/`・`ui/prNotice/` | CI の画面・PR の知らせ。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
+| `ui/MergeDialog`・`githubCheckout.ts`・`GitHubReview.tsx` | 書く操作 |
+| `ui/ci/`・`ui/prNotice/` | CI の画面・PR の知らせ（「次回から表示しない」は `pr_watch` を切る）。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
 | `ui/allGitHub/` | 全 GitHub の画面（並び `allGitHubModel.ts`） |
 
 ## 決まり
@@ -27,7 +27,7 @@
 - AI に渡すのは入力欄に入れるだけ。チップは外から来た中身（`uploadsApi.capture`）。選んだ文は引用にしてチップにしない。
 - 書くボタンは GitHub が許すときだけ出す（`viewer`・`can_*`）。マージはいつも確認し、見ていた `head_sha` で頼む。
 - ダイアログは `openNewIssue`・`openMergeDialog`（タブの外からも）。
-- 2 欄は土台の `ListDetail`（中身の最小幅 `DETAIL_MIN_WIDTH`）。CI の行は GitHub の画面のクラス。ログの色は土台の `AnsiText`。
+- 2 欄は土台の `ListDetail`（最小幅 `DETAIL_MIN_WIDTH`）。CI の行は GitHub の画面のクラス。ログの色は土台の `AnsiText`。
 
 ## 落とし穴
 
@@ -35,7 +35,7 @@
 - GitHub の項目・`ci_watch`・アーカイブを変えたら `prWatch.checkProject` で聞き直す。
 - 本文の HTML は `GitHubHtml` が DOMPurify で整える（input は押せない checkbox だけ）。画像は CSP の `img-src` のホストだけ（Enterprise はそのホストも足す）。非公開の画像はコアから読む。
 - 覚えた中身（`githubCachedDetail`）は、頼みの番号でなく、未表示の同じものかで受ける。
-- 実行中の CI があれば短い間隔で取り直す（`CI_PENDING_REFRESH_MS`）。`ci_failed` でも取り直す。失敗の知らせは `notifications/CLAUDE.md`。
+- 実行中の CI があれば `CI_PENDING_REFRESH_MS` ごと、`ci_failed` でも取り直す。失敗の知らせは `notifications/CLAUDE.md`。
 - PR の状態の名前は `PR_STATE_LABELS`（gh の大文字は `prStateOf`）、チェックの状態は `CiState` 1 つ（画面で文字列を分類しない）。
 - レビューの行は `reviewLines.ts` が差分の表の `DIFF_ROW_ATTRS` で読む。
 - テスト: `setup()` の `ghFake`（`routes.github`・`routes.githubMine`・`routes.ci`）・`ciView`・`allGitHubModel`。

@@ -5,7 +5,7 @@ import type { WorktreePrNotice } from "@shared/git/types";
 import { chatsApi, useChatsWithChildren } from "@/features/chat/ui";
 import { useQuery } from "@/foundation/ui/query";
 import { useModalDialog } from "@/foundation/ui/hooks/useModalDialog";
-import { alert } from "@/foundation/ui/kit/ask";
+import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { DialogActions } from "@/foundation/ui/kit/DialogActions";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
@@ -24,14 +24,15 @@ import {
   type PrWorktreeAction,
 } from "./prNoticePlan";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
-import { useProjects } from "@/features/projects/ui";
+import { projectsApi, useProjects } from "@/features/projects/ui";
 
 /**
  * 確認「PR #12 がマージされました」: ワークツリー（ブランチも消す / ワークツリーだけ消す / 残す）と、
  * そのワークツリーのチャット（子チャットも。アーカイブ / 削除 / そのまま）の扱いを 1 つで選ぶ。
  * 作業中のチャット・コミットしていない変更・プッシュしていないコミット・このブランチにしかないコミットは、確認の中で知らせる
  * （作業中のチャットがあれば、消す・アーカイブはできない）。マージされたときは、片付けたあと本体を最新にする（プル。コアの後片付けで）。
- * 決めたらすぐ閉じ、消している間・後片付けはトースト、消せなかった・後片付けの失敗はダイアログで出す（知らせは残るので、消せなければ印から開き直せる）
+ * 決めたらすぐ閉じ、消している間・後片付けはトースト、消せなかった・後片付けの失敗はダイアログで出す（知らせは残るので、消せなければ印から開き直せる）。
+ * 「次回から表示しない」は、このプロジェクトの PR の見張り（pr_watch）を切る（片付けを手で行う人向け。設定の「GitHub」で戻せる）
  */
 export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNotice; gone: boolean; onClose: () => void }) {
   const { ref: dialogRef, ...dialog } = useModalDialog({ closeOnBackdrop: false, focusSelf: true });
@@ -52,6 +53,8 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   // そのワークツリーの中で開いている内蔵ターミナルも閉じるか（初めは閉じる。残すとフォルダごとゴミ箱へ移ったあとも中のサーバーが動き続ける）
   const terminals = closeTerminalsCheck(info.data?.terminals ?? []);
   const [closeTerminals, setCloseTerminals] = useState(true);
+  // 閉じたら、このプロジェクトの PR の見張りを切るか（どのボタンで閉じても効かせる。片付けるときは、片付けを頼んだあとに切る）
+  const [stopWatching, setStopWatching] = useState(false);
   // ワークツリーを消すと決めて閉じた（閉じても「確認を閉じた」と覚えない。消せなかったときに、ほかのウィンドウ・次の起動でも知らせを出し直せるように。
   // 消せれば知らせは消える。「このままにする」・チャットだけの扱いは閉じたと覚える）
   const submitted = useRef(false);
@@ -97,8 +100,10 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
       className="dialog floating app-dialog pr-notice-dialog"
       aria-label={prNoticeTitle(notice)}
       onClose={() => {
+        // 見張りを切れば知らせごと消えるので、閉じた覚えは要らない
+        if (stopWatching) void projectsApi.updateProject(projectId, { pr_watch: false }).catch(reportFailure("PR の見張りを切れませんでした"));
         // 片付けずに閉じたら、同じ PR では確認を出し直さない（印から開き直せる。片付けて知らせが消えていれば何もしない）
-        if (!submitted.current && !notice.dismissed && !gone) void worktreesApi.dismissWorktreePr(projectId, notice.pr.number).catch(() => undefined);
+        else if (!submitted.current && !notice.dismissed && !gone) void worktreesApi.dismissWorktreePr(projectId, notice.pr.number).catch(() => undefined);
         onClose();
       }}
     >
@@ -164,6 +169,16 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
             ))}
           </ul>
         )}
+        <CheckField
+          label="次回から表示しない"
+          help={
+            stopWatching
+              ? `${projectName(projectId)} のワークツリーの PR を見張るのをやめます。マージ済みの印も出なくなり、ワークツリーの片付けと本体の更新は手で行います。プロジェクトの設定の「GitHub」で戻せます。`
+              : undefined
+          }
+          checked={stopWatching}
+          onChange={setStopWatching}
+        />
         <DialogActions className="app-dialog-actions">
           <button type="button" className="btn" onClick={() => dialog.close()} title="何もせずに閉じます。印から、また開けます">
             あとで
