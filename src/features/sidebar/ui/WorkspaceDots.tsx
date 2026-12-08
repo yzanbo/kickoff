@@ -7,12 +7,12 @@ import type { ProjectReorder } from "./useProjectNav";
 import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
 import { ProjectIcon, projectTone } from "@/features/projects/ui";
-import type { StateCounts } from "@shared/chat/stateCounts";
-import { StateCornerCounts, stateCountsSummary } from "@/features/chatList/ui";
+import type { CornerCounts } from "@shared/chat/stateCounts";
+import { StateCornerCounts, cornerCountsSummary } from "@/features/chatList/ui";
 
 /**
  * 横スライドの下の行の、プロジェクトの丸の列（押すとそのプロジェクトへ・ドラッグで並べ替え・ほかのプロジェクトのチャットを落とすと確かめて移す・右クリックでメニュー）。
- * 丸の角に状態ごとの件数を出す（左上 = 作業中（青）・右上 = 未読（緑）・左下 = 回答待ち（オレンジ））。選んでいるプロジェクトの丸は、スクロールして見えるところに出す。
+ * 丸の角に状態ごとの件数を出す（左上 = 作業中（青）・右上 = 回答待ち（オレンジ）・左下 = 未読（緑）。Dock の隅と同じ）。選んでいるプロジェクトの丸は、スクロールして見えるところに出す。
  * 先頭の共通の丸は灰色に吹き出しの印で、並べ替えはできず、いつも先頭（ほかの丸を前に落とせない。チャットを落とすと共通へ移す）
  */
 export function WorkspaceDots({
@@ -29,8 +29,8 @@ export function WorkspaceDots({
   projects: Project[];
   /** 選んでいるプロジェクトの位置 */
   index: number;
-  /** プロジェクトごとの、作業中・回答待ち・未読のチャット数 */
-  countsOf: (id: number) => StateCounts;
+  /** プロジェクトごとの、隅に出す作業中・回答待ち・未読のチャット数（cornerCounts） */
+  countsOf: (id: number) => CornerCounts;
   /** しまった（アーカイブした）プロジェクトか（薄く出す） */
   isArchived: (id: number) => boolean;
   /** ドラッグでの並べ替え（最近動いた順・しまったものは並べ替えない） */
@@ -75,7 +75,7 @@ export function WorkspaceDots({
         const common = isCommonProject(p);
         const tone = projectTone(p);
         const draggable = !isArchived(p.id) && !common;
-        const summary = stateCountsSummary(counts);
+        const summary = cornerCountsSummary(counts);
         // 固定したプロジェクトの丸と残りの丸の間に区切りを入れる（共通の後ろには入れない。先頭に固定なのは並べ替えから外して守る）
         const divider = i > 0 && !isCommonProject(projects[i - 1]) && projects[i - 1].pinned && !p.pinned;
         const hints = common ? "チャットを落とすと共通へ移す・右クリックでメニュー" : `${draggable ? "ドラッグで並べ替え・" : ""}チャットを落とすとこのプロジェクトへ移す・右クリックで固定・アーカイブ`;
@@ -96,7 +96,7 @@ export function WorkspaceDots({
             {...dropProps(p.id)}
           >
             {common ? <MessageCircle size={14} aria-hidden /> : <ProjectIcon project={p} />}
-            {/* 状態ごとの件数（色はカンバンの列と同じ）: 左上 = 作業中、右上 = 未読、左下 = 回答待ち */}
+            {/* 状態ごとの件数（色はカンバンの列と同じ）: 左上 = 作業中、右上 = 回答待ち、左下 = 未読 */}
             <StateCornerCounts counts={counts} />
           </button>
           </Fragment>

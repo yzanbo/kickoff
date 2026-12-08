@@ -22,14 +22,14 @@ export const CHAT_TITLE_MAX = 100;
 
 /**
  * カンバンの列。人は動かさず、AI の状態から決まる（boardColumnOf）:
- * 作業中（考えている・順番待ち）→ 回答待ち（承認・質問に答えてほしい）→ 未読（作業が終わった・失敗した。まだ見ていない）→ 既読（見た）。
+ * 作業中（考えている・順番待ち）→ 回答待ち（承認・質問に答えてほしい）→ 未読（作業が終わった。まだ見ていない）→ 既読（見た）→ 失敗（失敗して、まだ手当てしていない）。
  * 終わったかどうかより、終わった結果を見たかどうかを分ける（見ていないものを「完了」と呼ばない）。並びは @shared/chatList/urgency.ts の URGENCY_ORDER
  */
-export type BoardColumn = "running" | "needs_input" | "unread" | "read";
+export type BoardColumn = "running" | "needs_input" | "unread" | "read" | "failed";
 
 /**
  * エージェント自身の状態（状態の分け方に合わせる）。
- * needs_input: 承認・回答待ち / failed: 失敗してまだ見ていない / running: 作業中 / unread: 終わってまだ見ていない（未読）/ read: 見た（既読）
+ * needs_input: 承認・回答待ち / failed: 失敗して、まだ手当てしていない（読んだあとも残る） / running: 作業中 / unread: 終わってまだ見ていない（未読）/ read: 見た（既読）
  */
 const AGENT_STATES = ["needs_input", "failed", "unread", "running", "read"] as const;
 export type AgentState = (typeof AGENT_STATES)[number];
@@ -37,6 +37,13 @@ export type AgentState = (typeof AGENT_STATES)[number];
 /** チャットの状態（いまの作業、なければ最後の作業の終わり方）。承認・質問の回答待ちは状態に持たず、回答待ちの一覧から決める（shared/chat/state.ts の agentStateOf） */
 const CHAT_STATUSES = ["running", "completed", "failed", "cancelled"] as const;
 export type ChatStatus = (typeof CHAT_STATUSES)[number];
+/**
+ * 失敗の扱い（最後の作業が失敗したときに、その失敗をどう見せるか。chats.failure_handling）。null は本当の失敗（手当てするまで「失敗」）か、失敗でない。
+ * awaiting_resume: 通信が戻る・使用枠が戻るのを待って自動で再開する（失敗と見せず、ふつうの未読 → 既読）/ acknowledged: 人が「既読にする」などで確認した。
+ * 終わり方（status = failed）は書き換えず、この値だけで見せ方を変える（AI に見せる状態は本当の終わり方のまま）
+ */
+export const FAILURE_HANDLINGS = ["awaiting_resume", "acknowledged"] as const;
+export type FailureHandling = (typeof FAILURE_HANDLINGS)[number];
 export interface Chat {
   id: number;
   project_id: number;
@@ -60,6 +67,8 @@ export interface Chat {
   error: string | null;
   /** AI の作業が終わって、まだ開いて確認していない */
   unread: boolean;
+  /** 失敗の扱い（null = 本当の失敗か、失敗でない。作業が始まる・状態が変わると消える） */
+  failure_handling: FailureHandling | null;
   /** アーカイブした日時（null なら一覧に出す） */
   archived_at: string | null;
   /** サイドバーのプロジェクトの上に固定したか */

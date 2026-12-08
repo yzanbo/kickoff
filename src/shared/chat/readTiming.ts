@@ -29,7 +29,7 @@ export const READ_TOGGLE_BUSY_NOTE = "作業中・回答待ちの間は、未読
 
 /**
  * いまの状態から切り替える向き（作業中・回答待ちは null = 切り替えない）。
- * 失敗したものは見るまで未読と同じ扱い（agentStateOf が未読の印のある失敗だけを failed にする）なので、既読にする
+ * 失敗が残っていれば、読んだあとも既読にする（コアの既読にするルートが失敗を「確認した」にして消す。agentStateOf は手当てまで failed）
  */
 export function readToggleOf(state: AgentState): ReadToggle | null {
   if (state === "unread" || state === "failed") return "seen";
@@ -54,7 +54,7 @@ export const READ_DONE_LABEL = "既読";
 
 /**
  * ボタンで既読にする設定で、一番下まで来たときに既読ボタンの場所に出すもの（パソコンとスマホで同じ）。
- * 未読なら既読ボタン、既読なら消さずに既読の表示（押したのが効いたと分かるように）。作業中・回答待ち・ほかの設定は null
+ * 既読にできる（未読・失敗が残っている）なら既読ボタン、既読なら消さずに既読の表示（押したのが効いたと分かるように）。作業中・回答待ち・ほかの設定は null
  */
 export function readPillOf(timing: ReadTiming, state: AgentState, atBottom: boolean): ReadPillKind | null {
   const toggle = timing === "button" && atBottom ? readToggleOf(state) : null;

@@ -7,7 +7,7 @@ import { isUserProject } from "@shared/projects/kinds";
 import { cx } from "@/foundation/ui/lib/cx";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { NO_CHATS, useChatsWithChildrenByProject } from "@/features/chat/ui";
-import { stateCounts } from "@shared/chat/stateCounts";
+import { cornerCounts } from "@shared/chat/stateCounts";
 import { NO_GROUPS } from "@/features/groups/ui";
 import { ProjectListHead } from "./ProjectListHead";
 import type { ProjectNavController } from "./useProjectNav";
@@ -102,7 +102,7 @@ export function ProjectList({
         axis={rail ? "y" : "x"}
         projects={ordered}
         index={index}
-        countsOf={(id) => stateCounts(counted[id] ?? NO_CHATS, pending)}
+        countsOf={(id) => cornerCounts(counted[id] ?? NO_CHATS, pending)}
         isArchived={isArchived}
         reorder={reorder}
         onGo={nav.go}

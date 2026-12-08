@@ -14,7 +14,7 @@ function withMenubar() {
   return { ...ctx, clock, chat, menubar: ctx.notifications.menubar };
 }
 
-test("メニューバーの材料: 作業中・回答待ち・未読のチャットだけを、アーカイブしていないプロジェクトの分だけ渡す（共通が先頭）", () => {
+test("メニューバーの材料: 作業中・回答待ち・未読・失敗のチャットだけを、アーカイブしていないプロジェクトの分だけ渡す（共通が先頭）", () => {
   const { store, project, approvals, chat, menubar } = withMenubar();
   const common = store.projects.create({ name: "共通", repo_path: "/tmp/kickoff-common", provider: "claude", kind: "common" });
   const archivedProject = store.projects.create({ name: "しまった", repo_path: "/tmp/kickoff-archived", provider: "claude" });
@@ -26,6 +26,11 @@ test("メニューバーの材料: 作業中・回答待ち・未読のチャッ
   store.chats.setUnread(unread.id, true);
   const failed = chat("失敗", { status: "failed" });
   store.chats.setUnread(failed.id, true);
+  // 読んだあとに残った失敗: 一覧には失敗で載り、隅には出さない
+  chat("読んだ失敗", { status: "failed" });
+  // 確認した失敗は既読なので載せない
+  const acknowledged = chat("確認した失敗", { status: "failed" });
+  store.chats.update(acknowledged.id, { failure_handling: "acknowledged" });
   chat("既読");
   const archivedChat = chat("アーカイブ", { status: "running" });
   store.chats.archive(archivedChat.id, true);
@@ -37,16 +42,17 @@ test("メニューバーの材料: 作業中・回答待ち・未読のチャッ
     { id: project.id, name: project.name, common: false },
   ]);
   assert.deepEqual(
-    snapshot.chats.map((c) => [c.title, c.column]).sort(),
+    snapshot.chats.map((c) => [c.title, c.column, c.corner]).sort(),
     [
-      ["作業中", "running"],
-      ["共通の未読", "unread"],
-      ["回答待ち", "needs_input"],
-      ["失敗", "unread"],
+      ["作業中", "running", "running"],
+      ["共通の未読", "unread", "unread"],
+      ["回答待ち", "needs_input", "needs_input"],
+      ["失敗", "failed", "unread"],
+      ["読んだ失敗", "failed", null],
     ].sort(),
   );
   assert.equal(snapshot.chats.find((c) => c.id === running.id)?.projectId, project.id);
-  assert.deepEqual(snapshot.prefs, { counts: ["running", "unread", "needs_input"], order: "status" });
+  assert.deepEqual(snapshot.prefs, { counts: ["running", "needs_input", "unread"], order: "status" });
 });
 
 test("メニューバーの材料: 知らせをまとめてから作り直し、前と同じなら知らせない。設定の変更も届く", async () => {

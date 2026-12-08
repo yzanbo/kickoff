@@ -28,12 +28,22 @@ const base: ActiveChatsInput<ActiveDraft> = {
 };
 const keys = (r: ReturnType<typeof activeChatGroups>) => r.groups.map((g) => [g.key, g.items.map((i) => i.key)]);
 
-test("activeChatGroups: 下書き → 作業中・回答待ち・未読の順にまとめ、既読・アーカイブ済みは出さない", () => {
+test("activeChatGroups: 下書き → 作業中・回答待ち・未読・失敗の順にまとめ、既読・アーカイブ済みは出さない", () => {
   const r = activeChatGroups(base);
   assert.deepEqual(r.groups.map((g) => g.label), ["下書き", "作業中", "回答待ち", "未読"]);
   assert.deepEqual(r.items.map((i) => i.key), ["draft:kanban:1:new:1", "draft:kanban:2:new:2", "chat:1", "chat:3", "chat:2"]);
   assert.equal(r.total, 5);
-  assert.deepEqual(r.stateCounts, { draft: 2, running: 1, needs_input: 1, unread: 1 });
+  assert.deepEqual(r.stateCounts, { draft: 2, running: 1, needs_input: 1, unread: 1, failed: 0 });
+});
+
+test("activeChatGroups: 失敗は未読の後のまとまりに並べ、読んだあとも手当てするまで出す。状態の絞り込みの順は 下書き → 作業中 → 回答待ち → 未読 → 失敗", () => {
+  assert.deepEqual([...ACTIVE_STATES], ["draft", "running", "needs_input", "unread", "failed"]);
+  const failed = [makeChat(6, { project_id: 1, title: "失敗", status: "failed" }), makeChat(7, { project_id: 1, title: "確認した失敗", status: "failed", failure_handling: "acknowledged" })];
+  const r = activeChatGroups({ ...base, chats: [...chats, ...failed] });
+  assert.deepEqual(r.groups.map((g) => g.label), ["下書き", "作業中", "回答待ち", "未読", "失敗"]);
+  assert.deepEqual(r.groups.at(-1)?.items.map((i) => i.key), ["chat:6"]);
+  assert.equal(r.groups.at(-1)?.tone, "failed");
+  assert.equal(r.stateCounts.failed, 1);
 });
 
 test("activeChatGroups: 文字はチャット・下書きの名前とプロジェクト名で絞る", () => {
@@ -45,7 +55,7 @@ test("activeChatGroups: プロジェクトで絞ると状態の数もそのプ�
   const r = activeChatGroups({ ...base, project: 2 });
   assert.equal(r.selected, 2);
   assert.deepEqual(r.items.map((i) => i.key), ["draft:kanban:2:new:2", "chat:3"]);
-  assert.deepEqual(r.stateCounts, { draft: 1, running: 0, needs_input: 1, unread: 0 });
+  assert.deepEqual(r.stateCounts, { draft: 1, running: 0, needs_input: 1, unread: 0, failed: 0 });
   // 選択肢の数はプロジェクトで絞る前のもの
   assert.deepEqual(r.options.map((o) => [o.id, o.count]), [[1, 3], [2, 2]]);
 });

@@ -23,7 +23,7 @@
 {"role":"img","name":"lucide-chevrons-down-up","depth":3,"visible":true},
 {"role":"button","name":"見え方を調整","depth":2,"visible":true,"state":["expanded=false"]},
 {"role":"img","name":"lucide-sliders-horizontal","depth":3,"visible":true},
-{"role":"text","name":"要対応（回答待ち・エラー・未読）","depth":2,"visible":true},
+{"role":"text","name":"要対応（回答待ち・未読・失敗）","depth":2,"visible":true},
 {"role":"button","name":"閉じる","depth":3,"visible":true,"state":["expanded=true"]},
 {"role":"img","name":"lucide-chevron-down","depth":4,"visible":true},
 {"role":"img","name":"lucide-inbox","depth":3,"visible":true},

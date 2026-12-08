@@ -4,9 +4,11 @@ import { needsAttention } from "@shared/chat/state";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Project } from "@shared/projects/types";
 import type { AgentState, Chat } from "@shared/chat/types";
+import { EMPTY_STATE_COUNTS } from "@shared/chat/stateCounts";
+import { inStateOrder } from "@shared/chat/stateOrder";
 
-/** 見出しの順（状態順。急ぐものが先）: 回答待ち（承認・質問で AI が止まっている）→ エラー → 未読（どれも要対応 = needsAttention） */
-const INBOX_STATES = ["needs_input", "failed", "unread"] as const satisfies readonly AgentState[];
+/** 見出しの順（全体の並び STATE_ORDER）: 回答待ち（承認・質問で AI が止まっている）→ 未読 → 失敗（どれも要対応 = needsAttention。失敗は手当てするまで入る） */
+const INBOX_STATES = inStateOrder<AgentState>(["needs_input", "unread", "failed"]);
 type InboxState = (typeof INBOX_STATES)[number];
 
 export interface InboxSection {
@@ -56,7 +58,7 @@ export interface InboxProjectSection<P> {
 
 /**
  * 要対応のチャットを、プロジェクト別の見出しに分ける（要対応の表示の「上にまとめる × プロジェクト別」）。見出しはサイドバーのプロジェクトの並び（projects の順）、
- * 見出しの中は状態順（inboxSections と同じく回答待ち → エラー → 未読、その中は待っている時間の長い順）。待っているチャットのないプロジェクトは返さない
+ * 見出しの中は状態順（inboxSections と同じく回答待ち → 未読 → 失敗、その中は待っている時間の長い順）。待っているチャットのないプロジェクトは返さない
  */
 export function inboxByProject<P extends { id: number }>(
   projects: readonly P[],
@@ -70,7 +72,7 @@ export function inboxByProject<P extends { id: number }>(
   });
 }
 
-const ZERO = { running: 0, needs_input: 0, unread: 0 };
+const ZERO = EMPTY_STATE_COUNTS;
 
 /** 要対応の見出しを、まとまりの木（BucketTree）の形にする（開閉は状態ごと `waiting:<状態>`・プロジェクトごと `waiting:project:<ID>` に覚える） */
 export function inboxBuckets(sections: readonly InboxSection[], byProject: readonly InboxProjectSection<Project>[]) {

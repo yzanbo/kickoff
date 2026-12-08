@@ -29,7 +29,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 子孫の様子（行の先頭と同じ状態の印 StatusSlot と数。回答待ち → 失敗 → 未読 → 作業中の順） */
+  /* 子孫の様子（行の先頭と同じ状態の印 StatusSlot と数。作業中 → 回答待ち → 未読 → 失敗の順） */
 
   .chat-children-states {
     display: inline-flex;

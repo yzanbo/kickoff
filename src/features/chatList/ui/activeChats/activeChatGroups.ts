@@ -1,4 +1,4 @@
-// ⌘⇧A の一覧の中身の決め方（純粋）: 文字・プロジェクト・状態で絞り込み、状態ごとのまとまり（下書き → 作業中・回答待ち・未読。
+// ⌘⇧A の一覧の中身の決め方（純粋）: 文字・プロジェクト・状態で絞り込み、状態ごとのまとまり（下書き → 作業中・回答待ち・未読・失敗。
 // プロジェクトごとにまとめるなら、プロジェクトの下を状態ごとに）と、プロジェクトの絞り込みの選択肢・状態ごとの数を作る。描くのは ActiveChatsPalette
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -6,15 +6,16 @@ import { DRAFT_LOOK, type StateTone } from "@shared/chat/stateLooks";
 import { chatTitle } from "@/features/chat/ui";
 import { type ApprovalIndex } from "@shared/chat/stateCounts";
 import { ACTIVE_URGENCY } from "@shared/chatList/urgency";
+import { inStateOrder } from "@shared/chat/stateOrder";
 import { draftTitleOf, type NewChatDraft } from "@/features/composer/ui";
 import type { ChatBucket } from "@/features/chatList/ui/buckets";
 import { bucketTone, chatsByState } from "@/features/chatList/ui/StateChatsPopover";
 import { groupByProject, type StateChatsGrouping } from "@/features/chatList/ui/stateChatsGrouping";
 import type { ProjectFilterOption, ProjectFilterValue } from "./PaletteProjectFilter";
 
-/** ⌘⇧A で並べる状態（下書き → 急ぐ順の作業中・回答待ち・未読。この順に並べる） */
+/** ⌘⇧A で並べる状態（全体の並び: 下書き → 作業中 → 回答待ち → 未読 → 失敗） */
 export type ActiveState = "draft" | (typeof ACTIVE_URGENCY)[number];
-export const ACTIVE_STATES: readonly ActiveState[] = ["draft", ...ACTIVE_URGENCY];
+export const ACTIVE_STATES = inStateOrder<ActiveState>(["draft", ...ACTIVE_URGENCY]);
 
 /** 一覧に出す下書き（送る前の新しいチャット。panel はタブのある欄 = chatPanel の PlacedDraft） */
 export type ActiveDraft = NewChatDraft & { panel: string };
@@ -23,7 +24,7 @@ export type ActiveDraft = NewChatDraft & { panel: string };
 export type ActiveItem<D extends ActiveDraft = ActiveDraft> = { kind: "chat"; key: string; chat: Chat } | { kind: "draft"; key: string; draft: D };
 
 /**
- * 状態ごとのまとまり（section は作業中・回答待ち・未読のまとまり。見出しのバッジの印に使う。下書きはなし）。
+ * 状態ごとのまとまり（section は作業中・回答待ち・未読・失敗のまとまり。見出しのバッジの印に使う。下書きはなし）。
  * projectId はプロジェクトごとにまとめたときの、まとまりのプロジェクト（同じプロジェクトのまとまりは続けて並び、先頭の前にプロジェクトの見出しを出す。下書きと、状態ごとのときは null）
  */
 export interface ActiveGroup<D extends ActiveDraft = ActiveDraft> {
@@ -66,7 +67,7 @@ export interface ActiveChatGroups<D extends ActiveDraft> {
 }
 
 /**
- * 状態ごとのまとまり（下書き → 作業中・回答待ち・未読。アーカイブしたもの・既読は除く。最近動いた順）と、↑↓ で移る平らな並び。
+ * 状態ごとのまとまり（下書き → 作業中・回答待ち・未読・失敗。アーカイブしたもの・既読は除く。最近動いた順）と、↑↓ で移る平らな並び。
  * プロジェクトごとにまとめるなら、下書きはいちばん上のまま、チャットはプロジェクト（projects の並び = サイドバーの並び → アーカイブ済み）の下を状態ごとに分ける。
  * プロジェクトの絞り込みの選択肢には、ほかの絞り込み（文字・タグ・アーカイブ済みのプロジェクト・状態）を通ったものの数を、
  * 状態の絞り込みの選択肢には、文字・プロジェクトの絞り込みを通ったものの数を添える
@@ -76,13 +77,13 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
   const allowed = new Set(projects.map((p) => p.id));
   const inFilter = (projectId: number) => allowed.has(projectId);
   const matches = (title: string, projectId: number) => inFilter(projectId) && (!q || `${title} ${projectName(projectId)}`.toLowerCase().includes(q));
-  // 状態ごとのまとまり（作業中・回答待ち・未読。アーカイブしたもの・既読は入れない。中は最後に動いた順）
+  // 状態ごとのまとまり（作業中・回答待ち・未読・失敗。アーカイブしたもの・既読は入れない。中は最後に動いた順）
   const allSections = chatsByState(
     chats.filter((chat) => matches(chatTitle(chat.title), chat.project_id)),
     pending,
   );
   const allDrafts = drafts.filter((d) => matches(draftTitleOf(d), d.projectId));
-  // 選んだ状態だけ（column は作業中・回答待ち・未読のどれか）
+  // 選んだ状態だけ（column は作業中・回答待ち・未読・失敗のどれか）
   const sections = allSections.filter((s) => s.column && shownStates.has(s.column as ActiveState));
   const baseChats = sections.flatMap((s) => s.chats);
   const baseDrafts = shownStates.has("draft") ? allDrafts : [];

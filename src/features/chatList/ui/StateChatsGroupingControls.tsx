@@ -15,11 +15,11 @@ export function StateChatsGroupingField() {
   const [grouping, setGrouping] = useStateChatsGrouping();
   // ⌘⇧A の一覧は開くキー（chatList.activeChats）の表示で呼ぶ。キーがなければ一覧の名前で呼ぶ
   const activeKey = useCommandKeys("chatList.activeChats");
-  const activeList = activeKey ? `${activeKey} の一覧` : "作業中・回答待ち・未読の一覧";
+  const activeList = activeKey ? `${activeKey} の一覧` : "作業中・回答待ち・未読・失敗の一覧";
   return (
     <ChoiceField<StateChatsGrouping>
       label="状態ごとのチャットのまとめ方"
-      help={`プロジェクトの見出しの右端のボタンで開く「状態ごとのチャット」の「すべてのプロジェクト」と、${activeList}の並べ方です。「プロジェクトごと」は、プロジェクトの見出し（サイドバーと同じ並び）の下を、作業中・回答待ち・未読に分けます。一覧の中の切り替えでも替えられます。`}
+      help={`プロジェクトの見出しの右端のボタンで開く「状態ごとのチャット」の「すべてのプロジェクト」と、${activeList}の並べ方です。「プロジェクトごと」は、プロジェクトの見出し（サイドバーと同じ並び）の下を、作業中・回答待ち・未読・失敗に分けます。一覧の中の切り替えでも替えられます。`}
       value={grouping}
       onChange={setGrouping}
       options={STATE_CHATS_GROUPINGS.map((g) => ({ value: g, label: STATE_CHATS_GROUPING_LABELS[g] }))}

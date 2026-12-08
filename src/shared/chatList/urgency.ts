@@ -1,9 +1,10 @@
+import { inStateOrder } from "@shared/chat/stateOrder";
 import type { BoardColumn } from "@shared/chat/types";
 
 // チャットの急ぐ順（ボードの列・⌘⇧A のまとまり・スマホの一覧が同じ表を読む）
 
-/** 急ぐ順 = ボードの列の順（作業中 → 回答待ち → 未読 → 既読）。スマホもこれに合わせる（U5 の既定: ボードに合わせる。変えるときはこの順だけ） */
-export const URGENCY_ORDER = ["running", "needs_input", "unread", "read"] as const satisfies readonly BoardColumn[];
+/** 急ぐ順 = ボードの列の順（作業中 → 回答待ち → 未読 → 既読 → 失敗。全体の並び STATE_ORDER から引く）。スマホもこれに合わせる */
+export const URGENCY_ORDER = inStateOrder<BoardColumn>(["running", "needs_input", "unread", "read", "failed"]);
 
 /** 数を出す状態の急ぐ順（既読を除く。⌘⇧A のまとまり・状態の絞り込み） */
 export const ACTIVE_URGENCY = URGENCY_ORDER.filter((c): c is Exclude<BoardColumn, "read"> => c !== "read");

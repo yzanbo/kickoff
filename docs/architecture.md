@@ -1,11 +1,11 @@
 # Kickoff の設計
 
-書き方の決まりはルートの `CLAUDE.md`、機能の地図と決まりは各フォルダの `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
+書き方の決まりはルートの `CLAUDE.md`、機能の地図と決まりは各 `CLAUDE.md`、受け入れの一覧は `docs/features.md`、コマンドは `README.md`。
 
 ## 0. この文書の役目
 
 - どの機能がどこにあり、どの向きに読んでよいかの地図。形の細部はコードの JSDoc とテストの名前に任せる。
-- 語彙は画面の言葉とコードの名前の対応。表のコードの名前の実在と、機能の表の並びが `FEATURES` と同じかは `scripts/check-docs.mjs` が確かめる。
+- 語彙は画面の言葉とコードの名前の対応。コードの名前の実在と、機能の表の並びが `FEATURES` と同じかは `scripts/check-docs.mjs` が確かめる。
 
 ## 1. 構成
 
@@ -24,7 +24,7 @@ src/
     desktop/       メインの部分（browser・diagnostics・updates だけ）
     worker/        別プロセスの入口（database だけ）
     CLAUDE.md      地図・決まり・落とし穴（4KB まで）
-  app/             組み立て（ここだけが全部の機能を知る。並べるだけで仕組みは書かない）
+  app/             組み立て（ここだけが全機能を知る。並べるだけで仕組みは書かない）
     shared/        純粋な束ね（contracts.ts・settings.ts・ipc.ts・aiToolViews.ts）
     core/          startCore.ts・assemble.ts（機能の組み立て）・migrations.ts・daemon.ts・hostMain.ts・net/（網のテスト）・scenarios/・testing/
     desktop/       index.ts（メインの起動の順）・preload.ts
@@ -33,8 +33,8 @@ mobile/            スマホのアプリ（Android・Expo。別の npm のまと
 scripts/  docs/    道具と文書
 ```
 
-- 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのは、スマホと preload が読む範囲をフォルダ 1 つで守るため。
-- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層（`src/features/`・`src/foundation/`・`src/shared/`）と `src/app` には `CLAUDE.md` を置かない（祖先の `CLAUDE.md` は毎回読み込まれる）。
+- 1 つの機能は `src/shared/<機能>/`（純粋な取り決め）と `src/features/<機能>/`（コア・画面・説明）の 2 か所で完結する。純粋な部分を別の木にするのはスマホと preload が読む範囲をフォルダ 1 つで守るため。
+- 別名は 2 つ: `@shared/*` → `src/shared/*`、`@/*` → `src/*`。中間の層（`src/features/`・`src/foundation/`・`src/shared/`）と `src/app` には `CLAUDE.md` を置かない（祖先の `CLAUDE.md` は毎回読まれる）。
 
 ## 2. 層と import
 
@@ -122,7 +122,7 @@ scripts/  docs/    道具と文書
 
 ### コアの土台
 - `Kernel`: `clock`・`bus`・`db`・`exec`・`platform`・`paths`・`settings`・`secrets`・`log`・`workplace`。
-- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の機能の `api` に登録する（`chat.api.addTurnContributor`・`trash.api.registerKind`）。器（DI コンテナ）は入れない。
+- 機能は `createX(k, deps, env)` で作り、`CoreFeature`（`name`・`api`・`routes`・`pages`・`aiTools`・`start`・`stop`・`stopPhase`）を返す。上の機能は `createX` の中で下の `api` に登録する（`chat.api.addTurnContributor`・`trash.api.registerKind`）。DI コンテナは入れない。
 - `src/app/core/assemble.ts` が機能を並び順に作る。本物（`startCore`）もテスト（`createTestCore({ features })`）も同じ組み立てを通る。止める順は `src/foundation/core/serve.ts`。
 - 失敗は `Invalid` / `NotFound` / `Conflict`（`src/foundation/core/errors.ts`）を投げ、HTTP の土台が状態コードにする。
 
@@ -131,7 +131,7 @@ scripts/  docs/    道具と文書
 - 知らない系統・版の DB は開かずに止まる。秘密の値は `secrets` の表（`createSecretStore`）。
 
 ### 拡張点（画面）
-入れ物が `definePoint<T>(名前)` で拡張点を宣言し、機能が `ui/contributes.ts` で項目を出し、`src/app/renderer/registry.ts` が最初の描画より前に 1 回だけ入れる。重い部品は `lazyPart`。増やすのは、入れ物が 3 つ以上の機能を並べるときだけ。
+入れ物が `definePoint<T>(名前)` で拡張点を宣言し、機能が `ui/contributes.ts` で項目を出し、`src/app/renderer/registry.ts` が最初の描画より前に 1 回だけ入れる。重い部品は `lazyPart`。増やすのは入れ物が 3 つ以上の機能を並べるときだけ。
 
 | 拡張点 | 持ち主 | 登録するもの |
 |---|---|---|
@@ -173,7 +173,7 @@ scripts/  docs/    道具と文書
 
 ## 5. 語彙
 
-チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウとだけ使う）。動詞は向きで分ける（頭の 3 行）。
+チャットの軸（親・子）とエージェントの軸（メイン・サブ）は別なので、画面の言葉で混ぜない。単独の「メイン」は画面に出さない（メインエージェント・メインウィンドウだけ）。動詞は向きで分ける（頭の 3 行）。
 
 | 画面の言葉 | コードの名前 | ひとこと |
 |---|---|---|
@@ -202,6 +202,7 @@ scripts/  docs/    道具と文書
 | 未読 / 既読 | `unread` / `read` | 作業が終わったら未読。既読にするのは利用者 |
 | 既読にするタイミング | `read_timing`・`READ_TIMINGS` | 一番下まで見たら / 一番下まで見て、ボタンで |
 | 既読にする / 未読にする | `readToggleOf`・`setChatRead` | 手で切り替える（⇧⌘U・右クリック・既読ボタン）。作業中・回答待ちは不可 |
+| 失敗の扱い | `failure_handling` | 手当てまで失敗 |
 | 既読ボタン / 既読の表示 | `readPillOf`・`ReadPillKind`・`READ_DONE_LABEL` | ボタンで既読にする設定で、一番下で入力欄の上に出す（既読なら表示だけ） |
 | チャットの選択 | `ChatOptions`・`resolveChatOptions` | モデル・深さ・権限・ファスト |
 | 権限モード | `PermissionMode` | |
@@ -210,7 +211,7 @@ scripts/  docs/    道具と文書
 | グループ | `ChatGroup`・表 `chat_groups` | |
 | フィード | `FeedItem` | 全プロジェクトの画面のチャットごとの返答 |
 | チャットの状態 | `chatStateOf`・`STATE_STRENGTH` | 印・色・文の決まりは 1 つの表 |
-| 急ぎの順 | `URGENCY_ORDER` | ボードの列とスマホの一覧の並び |
+| 急ぎの順 | `URGENCY_ORDER`・`STATE_ORDER` | ボード・スマホの順。失敗は既読の後 |
 | メインエージェント / サブエージェント | `SubagentEntry`・`subagentTree` | サブの上は「起動したエージェント」 |
 | AI | `ProviderId`・`AgentProvider` | チャットを動かす CLI。チャットごとに決める |
 | AI によってできること | `ProviderCapability` | できないものは理由を出す |
@@ -294,10 +295,10 @@ scripts/  docs/    道具と文書
 
 測った数:
 
-- 会話の流れの仮想スクロール（`useRowWindow`）は自前（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。上へ 50 画面読んでも要素は約 200 個（なければ数千ターンで 10 万個を超える）。
-- 読んでいた位置はブラウザのスクロールアンカーに任せ、いちばん上で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれが最大 0.7px 対 3,300px。
+- 会話の流れの仮想スクロール（`useRowWindow`）は自前（選択・コピー・`scrollIntoView`・スクロールアンカーを保つ）。上へ 50 画面読んでも要素は約 200 個（なければ数千ターンで 10 万個超）。
+- 読んでいた位置はブラウザのスクロールアンカーに任せ、最上部で前に増えたときだけ JS で直す。JS だけで保つ形と比べ、上へ読んだときのずれは最大 0.7px 対 3,300px。
 - サイドバー・ボードは仮想スクロールにせず、開いた直後だけ段階に分けて描く（`useProgressivePage`。⌘F・キーの移動・ドラッグが全行を前提）。1,000 チャットで表示まで約 1/3〜1/7（`scripts/perf/lists.mjs`）。
-- 記録が届いたら記録全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms なので、届いた分だけ計算する形は作らない。
+- 記録が届いたら全体から作り直す（`defineChatSelector`）。約 1,600 件で 0.3ms なので、届いた分だけ計算する形は作らない。
 - 裏のタブの会話の欄は `Activity` の hidden で止める。裏に 6 つ開いて表で返答を書かせながら打つと、1 文字の遅れが中央値 22ms → 15ms。
 - 一番下への付いていきは、大きさの知らせの中でずれたときだけ寄せる（effect で毎回 `scrollTop` を書くと 1 文字に約 50ms）。
 - 開発版は React Compiler の結果を控える（`dev-transform-cache.mjs`）。起動 21→5.8 秒。

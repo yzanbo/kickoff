@@ -5,7 +5,7 @@ import { EMPTY_OUTBOX, newMessage } from "@shared/chat/outbox";
 import { RESTART_RESUME_PROMPT } from "@shared/chat/prompts";
 import { step } from "./step";
 import { initialRunState } from "./state";
-import { MAX_AUTO_RESUMES, reconnectStateOf } from "./recovery";
+import { awaitsResume, failureHandlingAtEnd, MAX_AUTO_RESUMES, reconnectStateOf } from "./recovery";
 import type { ChatRunState, Effect, Env, RunEvent, TurnOutcome } from "./types";
 
 const RESET = "2026-11-04T10:30:00.000Z";
@@ -78,6 +78,37 @@ test("起動したときの確かめに答える: 送る（送信待ちの次）
   const answer = (action: "send" | "continue" | "pause") => run(waiting, [{ type: "answer_restart", action, agents: [] }]);
   assert.deepEqual([kinds(answer("send").effects), answer("send").s.gates.restart], [["resume_pending", "start:次"], null]);
   assert.deepEqual(kinds(answer("continue").effects), ["resume_pending", "reply", `start:${RESTART_RESUME_PROMPT}`]);
-  assert.deepEqual([answer("pause").s.outbox.paused, answer("pause").effects.length], [true, 1]);
+  // 止めておく: 途中で切れた作業の失敗は確認したにする（送る・続けるは作業が始まって消える）。中断していなければ失敗に触らない
+  assert.deepEqual([answer("pause").s.outbox.paused, kinds(answer("pause").effects)], [true, ["resume_pending", "acknowledge_failure"]]);
+  const queuedOnly: ChatRunState = { ...waiting, gates: { recovery: null, restart: { interrupted: false, queued: true } } };
+  assert.deepEqual(kinds(run(queuedOnly, [{ type: "answer_restart", action: "pause", agents: [] }]).effects), []);
   assert.deepEqual(run(waiting, [{ type: "forget_interrupted" }]).s.gates.restart, { interrupted: false, queued: true });
+});
+
+test("失敗の扱い: 自動で再開する見込みがある間だけ「再開を待っている」（つながるのを待つ・枠の戻る時刻を調べる・待つ・再開の指示を送る）。人の手が要るなら失敗", () => {
+  const atEnd = (r: { s: ChatRunState }) => failureHandlingAtEnd("failed", r.s.gates.recovery);
+  // 通信の切断: つながるのを待つ → 再開を待っている。つながって再開の指示を送っている間も待っている
+  const cut = run(working(), [network]);
+  assert.equal(atEnd(cut), "awaiting_resume");
+  assert.equal(awaitsResume(run(cut.s, [{ type: "online" }]).s.gates.recovery), true);
+  // 自動で再開しない（つながるのを待つのをやめた）・回数の上限で聞く・自分で止めていた・設定がオフ → 失敗
+  assert.equal(awaitsResume(run(cut.s, [{ type: "stop_reconnect" }]).s.gates.recovery), false);
+  let s = working();
+  for (let n = 0; n < MAX_AUTO_RESUMES; n++) s = turnAgain(run(s, [network, { type: "online" }, { type: "recovery_resumed" }]).s);
+  assert.equal(atEnd(run(s, [network])), null);
+  assert.equal(atEnd(run(working({ outbox: { ...EMPTY_OUTBOX, later: [row("次")], paused: true } }), [network])), null);
+  assert.equal(atEnd(run(working(), [network], { autoResumeOnReconnect: false })), null);
+  // 使用枠: 戻る時刻が分かって待つ・調べている → 再開を待っている。調べても分からない → 失敗。枠が戻って聞いたら（回答待ち）待つのは終わり
+  assert.equal(atEnd(run(working(), [usage(RESET)])), "awaiting_resume");
+  const lookup = run(working(), [usage(null)]);
+  assert.equal(atEnd(lookup), "awaiting_resume");
+  assert.equal(awaitsResume(run(lookup.s, [{ type: "limit_found", at: null }]).s.gates.recovery), false);
+  assert.equal(awaitsResume(run(working(), [usage(RESET), { type: "clock", now: Date.parse(RESET) + 60_000 }]).s.gates.recovery), false);
+  // 再開を断った → 失敗
+  const asked = run(working(), [usage(RESET), { type: "clock", now: Date.parse(RESET) + 60_000 }]);
+  assert.equal(awaitsResume(run(asked.s, [{ type: "answer_recovery", allow: false }]).s.gates.recovery), false);
+  // 失敗でない終わり方・ほかの理由の失敗は、なし
+  assert.equal(failureHandlingAtEnd("completed", cut.s.gates.recovery), null);
+  assert.equal(failureHandlingAtEnd("cancelled", cut.s.gates.recovery), null);
+  assert.equal(atEnd(run(working(), [end({ status: "failed", network: false })])), null);
 });

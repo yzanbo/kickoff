@@ -1,5 +1,6 @@
 // 子チャットのカードの出し方の決まり（2 行目に出すもの・目立たせる操作・畳むか・並べる順）。パソコンの画面とスマホで同じ決まりを使う
 import type { ApprovalKind } from "@shared/ai/approvals";
+import { STATE_STRENGTH } from "@shared/chat/state";
 import type { AgentState } from "@shared/chat/types";
 import { excerptOf, hasFreshReply, type ChildCard } from "./cards";
 
@@ -79,8 +80,8 @@ export function isFoldedCard(state: AgentState, card: Pick<ChildCard, "reply" | 
 /** 同じ記録の下に出す子チャットの数の上限（超えた分は「ほか n 件」に畳む） */
 export const CARDS_PER_HOST = 3;
 
-/** 見てほしい順（回答待ち → 作業中 → 失敗 → 未読 → 既読）。同じ様子なら作った順 */
-const STATE_ORDER: Record<AgentState, number> = { needs_input: 0, running: 1, failed: 2, unread: 3, read: 4 };
+/** 見てほしい順（印をまとめる強さ STATE_STRENGTH と同じ: 回答待ち → 作業中 → 失敗 → 未読 → 既読。出す分を選ぶ順で、並びではない）。同じ様子なら作った順 */
+const pickRank = (state: AgentState): number => STATE_STRENGTH.indexOf(state);
 
 /**
  * 同じ記録の下の子チャットを、出す分（CARDS_PER_HOST まで。見てほしい順に選び、並びは作った順のまま）と「ほか n 件」に分ける。
@@ -88,6 +89,6 @@ const STATE_ORDER: Record<AgentState, number> = { needs_input: 0, running: 1, fa
  */
 export function splitCards<T extends { id: number }>(chats: readonly T[], stateOf: (chat: T) => AgentState, limit = CARDS_PER_HOST): { shown: T[]; more: T[] } {
   if (chats.length <= limit) return { shown: [...chats], more: [] };
-  const picked = new Set([...chats].sort((a, b) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)] || a.id - b.id).slice(0, limit));
+  const picked = new Set([...chats].sort((a, b) => pickRank(stateOf(a)) - pickRank(stateOf(b)) || a.id - b.id).slice(0, limit));
   return { shown: chats.filter((c) => picked.has(c)), more: chats.filter((c) => !picked.has(c)) };
 }

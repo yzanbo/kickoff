@@ -40,7 +40,7 @@ export function AllStateChats({ project }: { project: Pick<Project, "id" | "name
       <IconButton
         icon={Activity}
         label={label}
-        title={`${label}（作業中・回答待ち・未読。数はすべてのプロジェクトの回答待ち・未読）`}
+        title={`${label}（作業中・回答待ち・未読・失敗。数はすべてのプロジェクトの回答待ち・未読・失敗）`}
         aria-haspopup="dialog"
         aria-expanded={popover.open}
         onClick={() => {
@@ -57,7 +57,7 @@ export function AllStateChats({ project }: { project: Pick<Project, "id" | "name
           sections={sections}
           byProject={projectSections}
           showProject={scope === "all"}
-          emptyText={scope === "all" ? "どのプロジェクトにも、作業中・回答待ち・未読のチャットはありません" : undefined}
+          emptyText={scope === "all" ? "どのプロジェクトにも、作業中・回答待ち・未読・失敗のチャットはありません" : undefined}
           onOpen={(c) => openChat(c)}
           onClose={popover.close}
           header={

@@ -73,7 +73,7 @@ function KanbanView(props: ViewProps) {
   );
 }
 
-/** カンバンの中身。列（作業中・回答待ち・未読・既読）は AI の状態から自動で決まり、人は動かさない（boardColumnOf）。カードの点はより細かい状態（順番待ち・エラーなど） */
+/** カンバンの中身。列（作業中・回答待ち・未読・既読・失敗）は AI の状態から自動で決まり、人は動かさない（boardColumnOf）。カードの点はより細かい状態（順番待ち・エラーなど） */
 function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps) {
   const { kind, view: state, patch, layout } = useBoard();
   const allProjects = kind === "all";

@@ -1,6 +1,6 @@
 // メニューバーの補助コマンドへの指示を作る（純粋。Electron に依らない）: コアの材料（MenubarSnapshot）から、隅の点・右の文字・ツールチップ・メニューの並びを決める。
 // 補助コマンド（native/kickoff-menubar/main.swift）は描くだけなので、何を出すかの判断はすべてここに置く
-import { EMPTY_STATE_COUNTS, type CountedColumn } from "@shared/chat/stateCounts";
+import { EMPTY_CORNER_COUNTS, type CornerColumn } from "@shared/chat/stateCounts";
 import { MENUBAR_COUNT_ORDER, type MenubarSnapshot } from "@shared/notifications/menubar";
 import type { MenubarHelperCommand, MenubarHelperMenuItem } from "@shared/notifications/menubarHelper";
 import { menubarModel, type MenubarModel } from "@shared/notifications/menubarModel";
@@ -80,9 +80,9 @@ function menubarMenu(input: MenubarCommandInput, model: MenubarModel | null): Me
 /** 補助コマンドへの指示（届いた材料・更新の様子が変わるたびに作り直して送る） */
 export function menubarCommand(input: MenubarCommandInput): MenubarHelperCommand {
   const model = input.snapshot ? menubarModel(input.snapshot) : null;
-  const counts = model?.counts ?? EMPTY_STATE_COUNTS;
-  const shown: readonly CountedColumn[] = input.snapshot?.prefs.counts ?? [];
-  // 点は数を出す設定に関係なく出す（アイコンだけでも、作業中・未読・回答待ちがあると分かるように）
+  const counts = model?.counts ?? EMPTY_CORNER_COUNTS;
+  const shown: readonly CornerColumn[] = input.snapshot?.prefs.counts ?? [];
+  // 点は数を出す設定に関係なく出す（アイコンだけでも、作業中・回答待ち・未読があると分かるように）
   const dots = STATE_BADGE_COLUMNS.filter((column) => counts[column] > 0).map((column) => ({ corner: STATE_BADGE_LAYOUT[column].corner, color: MENUBAR_STATE_COLORS[column] }));
   const numbers = MENUBAR_COUNT_ORDER.filter((column) => shown.includes(column) && counts[column] > 0).map((column) => ({ text: String(counts[column]), color: MENUBAR_STATE_COLORS[column] }));
   return {

@@ -19,7 +19,7 @@ test("applyHostEvent: チャット・プロジェクト・回答待ちを足す�
   assert.deepEqual([s.chats.length, s.approvals.length], [0, 0]);
 });
 
-test("chatSections: プロジェクトごとに、ボードと同じ急ぐ順（作業中 → 回答待ち → 未読 → 既読）→ 最後に動いた順。アーカイブ・子チャット・ノートのチャット・しまったプロジェクトは出さない", () => {
+test("chatSections: プロジェクトごとに、ボードと同じ急ぐ順（作業中 → 回答待ち → 未読 → 既読 → 失敗）→ 最後に動いた順。アーカイブ・子チャット・ノートのチャット・しまったプロジェクトは出さない", () => {
   const state = {
     projects: [makeProject(1), makeProject(2, { archived_at: "2026-01-01T00:00:00Z" })],
     chats: [
@@ -31,6 +31,10 @@ test("chatSections: プロジェクトごとに、ボードと同じ急ぐ順（
       makeChat(6, { parent_chat_id: 1 }),
       makeChat(7, { note_path: "a.md" }),
       makeChat(8, { project_id: 2 }),
+      // 失敗は読んだあとも手当てするまで失敗で、既読の後（確認した失敗は既読）
+      makeChat(9, { status: "failed", unread: true, active_at: "2026-11-14T05:00:00Z" }),
+      makeChat(10, { status: "failed", active_at: "2026-11-14T04:00:00Z" }),
+      makeChat(11, { status: "failed", failure_handling: "acknowledged", active_at: "2026-11-14T00:30:00Z" }),
     ],
     approvals: [approval("q", 4)],
   };
@@ -41,6 +45,9 @@ test("chatSections: プロジェクトごとに、ボードと同じ急ぐ順（
     [4, "needs_input"],
     [3, "unread"],
     [1, "read"],
+    [11, "read"],
+    [9, "failed"],
+    [10, "failed"],
   ]);
 });
 

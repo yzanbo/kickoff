@@ -12,7 +12,7 @@ export { SelectionBar } from "./selection/SelectionBar";
 export { ActiveChatsPalette } from "./activeChats/ActiveChatsPalette";
 export type { ActiveChatsRequest } from "./activeChats/openActiveChats";
 export { chatListOptions, useChatOrder, useManualChatReorder } from "./chatOrder";
-export { StateCornerCounts, stateCountsSummary } from "./StateCornerCounts";
+export { StateCornerCounts, cornerCountsSummary } from "./StateCornerCounts";
 export { StateStats } from "./StateStats";
 export { StateChip } from "./StateChip";
 export { BucketTree, type HeadSpec, type HeadTable } from "./BucketTree";

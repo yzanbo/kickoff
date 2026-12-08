@@ -56,6 +56,7 @@ export const CHAT_COLUMNS = [
   "branch",
   "finished_worktree_branch",
   "unread",
+  "failure_handling",
 ] as const satisfies readonly (keyof Chat)[];
 
 /** チャットの変えられる項目 */

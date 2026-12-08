@@ -140,6 +140,17 @@ CREATE TABLE file_snapshots (
 CREATE INDEX idx_file_snapshots_chat ON file_snapshots(chat_id, id);
 `;
 
+/**
+ * 失敗の扱い（v8）。chats.failure_handling（値は FAILURE_HANDLINGS。一覧は CHECK にしない）。NULL は本当の失敗か、失敗でない。
+ * 前からあるチャットのうち、もう読んだ失敗（未読でない）は確認したにする（入れ替えたとたんに古い失敗がまとめて出てこないように）。
+ * idx_chats_awaiting_resume は起動時の復旧（recoverInterrupted）が、自動の再開を待っていた失敗を引くため
+ */
+export const CHAT_SCHEMA_V8 = `
+ALTER TABLE chats ADD COLUMN failure_handling TEXT CHECK (failure_handling <> '');
+UPDATE chats SET failure_handling = 'acknowledged' WHERE status = 'failed' AND unread = 0;
+CREATE INDEX idx_chats_awaiting_resume ON chats(failure_handling) WHERE failure_handling = 'awaiting_resume';
+`;
+
 /** file_snapshots の表の列（行の型は FileSnapshotRow） */
 export const fileSnapshotsTable = table(
   "file_snapshots",
@@ -204,6 +215,7 @@ export const chatsTable = table(
     trashed_with: col.text().nullable().hidden(),
     created_at: col.time(),
     active_at: col.time(),
+    failure_handling: col.text<NonNullable<Chat["failure_handling"]>>().nullable(),
   },
   { hide: { column: "trashed_at" } },
 );

@@ -159,10 +159,13 @@ test("AI からの知らせ（notify_user）: 組み立てが通知の組を集�
 test("メニューバーの設定: 初めは全部の数を出して状態ごと。決めた値だけを受ける", async () => {
   const { call } = setup({ features: ["notifications", "settings"] });
   const initial = (await call("GET", "/api/settings")).body;
-  assert.deepEqual([initial.menubar_counts, initial.menubar_order], [["running", "unread", "needs_input"], "status"]);
+  assert.deepEqual([initial.menubar_counts, initial.menubar_order], [["running", "needs_input", "unread"], "status"]);
+  // 前の既定の並び（作業中・未読・回答待ち）で保存した値も、そのまま受ける
+  assert.equal((await call("PUT", "/api/settings", { menubar_counts: ["running", "unread", "needs_input"] })).status, 200);
   const put = await call("PUT", "/api/settings", { menubar_counts: [], menubar_order: "project" });
   assert.deepEqual([put.body.menubar_counts, put.body.menubar_order], [[], "project"]);
-  for (const body of [{ menubar_counts: ["read"] }, { menubar_counts: ["unread", "unread"] }, { menubar_order: "name" }]) assert.equal((await call("PUT", "/api/settings", body)).status, 400);
+  // 失敗は隅に出さないので、数も選べない
+  for (const body of [{ menubar_counts: ["read"] }, { menubar_counts: ["failed"] }, { menubar_counts: ["unread", "unread"] }, { menubar_order: "name" }]) assert.equal((await call("PUT", "/api/settings", body)).status, 400);
   const after = (await call("GET", "/api/settings")).body;
   assert.deepEqual([after.menubar_counts, after.menubar_order], [[], "project"]);
 });

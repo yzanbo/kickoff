@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createReadHolds, readPillOf, readToggleOf, readToggleOfMany, seenToSend } from "./readTiming";
-import { makeEvent } from "./testing";
+import { agentStateOf } from "./state";
+import { makeChat, makeEvent } from "./testing";
 
 test("readToggleOf: 作業が終わったチャットだけを切り替え、作業中・回答待ちは切り替えない", () => {
   assert.equal(readToggleOf("unread"), "seen");
-  // 見るまで未読の失敗も、既読にする
+  // 失敗が残っていれば、読んだあとも既読にする（押すと確認したにして消す）
   assert.equal(readToggleOf("failed"), "seen");
   assert.equal(readToggleOf("read"), "unseen");
   assert.equal(readToggleOf("running"), null);
@@ -61,4 +62,16 @@ test("readToggleOfMany: どれかを既読にできれば既読、なければ�
   assert.equal(readToggleOfMany(["read", "needs_input"]), "unseen");
   assert.equal(readToggleOfMany(["running", "needs_input"]), null);
   assert.equal(readToggleOfMany([]), null);
+});
+
+test("読んだあとに残った失敗にも「既読にする」を出し、確認したあとは「未読にする」を出す", () => {
+  const toggleOf = (patch: Parameters<typeof makeChat>[1]) => readToggleOf(agentStateOf(makeChat(1, patch), false));
+  assert.equal(toggleOf({ status: "failed", unread: true }), "seen");
+  assert.equal(toggleOf({ status: "failed", unread: false }), "seen");
+  assert.equal(readPillOf("button", agentStateOf(makeChat(1, { status: "failed", unread: false }), false), true), "unread");
+  assert.equal(toggleOf({ status: "failed", unread: false, failure_handling: "acknowledged" }), "unseen");
+  // 確認したあと未読にした: ふつうの未読なので、また既読にできる
+  assert.equal(toggleOf({ status: "failed", unread: true, failure_handling: "acknowledged" }), "seen");
+  // 自動の再開を待つ失敗は、ふつうの未読 → 既読
+  assert.equal(toggleOf({ status: "failed", unread: false, failure_handling: "awaiting_resume" }), "unseen");
 });

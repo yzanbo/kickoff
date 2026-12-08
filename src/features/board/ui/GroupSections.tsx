@@ -39,7 +39,7 @@ export function GroupSections({
   /** アーカイブ済みのまとまりの開閉を覚える場所（ボード） */
   foldPlace: string;
   list?: boolean;
-  /** グループの中を状態（作業中・回答待ち・未読・既読）の小見出しで区切る（列の分け方の「グループ×状態」。buckets は by: ["group", "status"] で分けたもの） */
+  /** グループの中を状態（作業中・回答待ち・未読・既読・失敗）の小見出しで区切る（列の分け方の「グループ×状態」。buckets は by: ["group", "status"] で分けたもの） */
   byState?: boolean;
 }) {
   const { dropClass, reorder, dropProps } = board;

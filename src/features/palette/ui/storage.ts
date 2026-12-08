@@ -6,6 +6,6 @@ export const storage = defineSettings("palette", {
   targets: list(),
   /** ⌘⇧A（作業中・待ちのチャットの一覧）に、アーカイブ済みのプロジェクトのチャットも出すか */
   activeShowArchivedProjects: flag(),
-  /** ⌘⇧A の一覧で隠す状態（下書き・作業中・回答待ち・未読のうち、入力欄の下の行で外したもの。隠したものだけを覚える。palette/PaletteStateFilter） */
+  /** ⌘⇧A の一覧で隠す状態（下書き・作業中・回答待ち・未読・失敗のうち、入力欄の下の行で外したもの。隠したものだけを覚える。palette/PaletteStateFilter） */
   activeHiddenStates: list(),
 });

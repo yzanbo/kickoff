@@ -63,7 +63,7 @@ export function NotificationSettings() {
         <Field
           label="表示する数"
           as="div"
-          help="選んだ状態のチャットの数を、メニューバーの Kickoff のアイコンの右に、状態の色で並べます。全部外すとアイコンのみになります（作業中・未読・回答待ちがあることは、アイコンの隅の色の点でいつも分かります）。"
+          help="選んだ状態のチャットの数を、メニューバーの Kickoff のアイコンの右に、状態の色で並べます。全部外すとアイコンのみになります（作業中・回答待ち・未読があることは、アイコンの隅の色の点でいつも分かります）。"
         >
           <div className="notification-menubar-counts" role="group" aria-label="表示する数">
             {MENUBAR_COUNT_ORDER.map((column) => (
@@ -78,7 +78,7 @@ export function NotificationSettings() {
         </Field>
         <ChoiceField
           label="一覧の並べ方"
-          help="メニューバーのアイコンを押したときのチャットの一覧を、状態ごと（回答待ち → 未読 → 作業中）か、プロジェクトごと（サイドバーと同じ並び）にまとめます。"
+          help="メニューバーのアイコンを押したときのチャットの一覧を、状態ごと（作業中 → 回答待ち → 未読 → 失敗）か、プロジェクトごと（サイドバーと同じ並び）にまとめます。"
           value={settings.menubar_order}
           options={MENUBAR_ORDERS.map((order) => ({ value: order, label: MENUBAR_ORDER_LABELS[order] }))}
           onChange={(order) => applySettings({ menubar_order: order })}

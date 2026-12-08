@@ -46,7 +46,7 @@ export function WorkspaceHead({
   collapsed: boolean;
   onToggleCollapsed: () => void;
   chatCount: number;
-  /** 作業中・回答待ち・未読のチャット数 */
+  /** 作業中・回答待ち・未読・失敗のチャット数 */
   counts: StateCounts;
   /** 状態の数を押して絞っている状態 */
   stateFilter: CountedColumn | null;

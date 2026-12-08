@@ -36,7 +36,7 @@ test("bucketChats: nested の固定はグループから抜き出さず、その
   const list = bucketChats(chats, opts);
   assert.deepEqual(shape(list), [["p1/g4", [2, 1, 4, 3]], ["p1/g5", [5]], ["p1/ungrouped", [6, 7]]]);
   assert.deepEqual(shape(bucketChats(chats, { ...opts, sort: byManual })), [["p1/g4", [1, 2, 3, 4]], ["p1/g5", [5]], ["p1/ungrouped", [6, 7]]]);
-  assert.deepEqual(list[0].counts, { running: 0, needs_input: 0, unread: 0 });
+  assert.deepEqual(list[0].counts, { running: 0, needs_input: 0, unread: 0, failed: 0 });
   assert.equal(chats[0].id, 1); // 入力の並びは変えない
   assert.deepEqual(shape(bucketChats(chats.map((c) => ({ ...c, pinned: false })), opts)), [["p1/g4", [4, 3, 2, 1]], ["p1/g5", [5]], ["p1/ungrouped", [7, 6]]]);
 });
@@ -53,7 +53,7 @@ test("bucketChats: nested の固定はグループ内の状態見出しより前
   assert.deepEqual(list.map((b) => b.key), ["p1/g4", "p1/ungrouped"]);
   assert.deepEqual(shape(list[0].children!), [["p1/g4/pinned", [1]], ["p1/g4/status:running", [2]], ["p1/g4/status:read", [3]]]);
   assert.deepEqual(shape(list[1].children!), [["p1/ungrouped/pinned", [5]]]);
-  assert.deepEqual(list[0].counts, { running: 1, needs_input: 0, unread: 1 });
+  assert.deepEqual(list[0].counts, { running: 1, needs_input: 0, unread: 1, failed: 0 });
   assert.deepEqual(list[0].archived?.chats.map((c) => c.id), [4]);
   assert.deepEqual(flattenBucketChats(list).map((c) => c.id), [1, 2, 3, 4, 5]);
 });
@@ -151,20 +151,23 @@ test("bucketChats: 作業場所は本体 → ワークツリー（名前順）�
   assert.equal(list[4].drafts.length, 1);
 });
 
-test("bucketChats: 状態はカンバンの列の順。keepEmpty ならすべての列、columns にない列のチャットは入れない", () => {
+test("bucketChats: 状態はカンバンの列の順（作業中 → 回答待ち → 未読 → 既読 → 失敗）。keepEmpty ならすべての列、columns にない列のチャットは入れない", () => {
   const states = approvalIndex([{ chat_id: 2 }]);
-  const chats = [chat(1, { status: "running" }), chat(2, { status: "running" }), chat(3, { unread: true }), chat(4, { status: "failed", unread: true }), chat(5)];
+  // 失敗は未読の列に入れず、読んだあとも失敗の列（6 = 読んだ失敗）
+  const chats = [chat(1, { status: "running" }), chat(2, { status: "running" }), chat(3, { unread: true }), chat(4, { status: "failed", unread: true }), chat(5), chat(6, { status: "failed" })];
   const all = bucketChats(chats, { pending: states, by: "status", keepEmpty: true });
   assert.deepEqual(shape(all), [
     ["status:running", [1]],
     ["status:needs_input", [2]],
-    ["status:unread", [4, 3]],
+    ["status:unread", [3]],
     ["status:read", [5]],
+    ["status:failed", [6, 4]],
   ]);
   assert.deepEqual(
     all.map((b) => b.label),
-    ["作業中", "回答待ち", "未読", "既読"],
+    ["作業中", "回答待ち", "未読", "既読", "失敗"],
   );
+  assert.deepEqual(all.at(-1)?.counts, { running: 0, needs_input: 0, unread: 0, failed: 2 });
   // 数を出す列だけ（既読は入れない）。チャットのない列は出さない
   assert.deepEqual(shape(bucketChats([chat(1, { status: "running" }), chat(5)], { pending: states, by: "status", columns: COUNTED_COLUMNS })), [["status:running", [1]]]);
 });
@@ -213,7 +216,7 @@ test("bucketChats: 中の階層のキーは親につなぐ。固定は中を分�
       ["p1/archived", ["p1/archived/status:read"]],
     ],
   );
-  assert.deepEqual(list[1].counts, { running: 1, needs_input: 0, unread: 0 });
+  assert.deepEqual(list[1].counts, { running: 1, needs_input: 0, unread: 0, failed: 0 });
   // プロジェクトの中だけを分けるときは、状態のまとまりもプロジェクトの下に置く（ほかのプロジェクトのものは入れない）
   assert.deepEqual(shape(bucketChats([chat(1), chat(2, { project_id: 2 })], { pending, by: "status", project: 1 })), [["p1/status:read", [1]]]);
 });

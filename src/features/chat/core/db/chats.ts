@@ -7,6 +7,7 @@ import { chatsTable } from "@/features/chat/core/schema";
 import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
 import { createChatArchive } from "./chatArchive";
 import { createChatParents } from "./chatParents";
+import { createChatFailure } from "./chatFailure";
 import { rememberChatSession } from "./agentSessions";
 import type { LogRevisions } from "./logRevisions";
 
@@ -104,10 +105,12 @@ export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: L
     },
     /**
      * 項目を変えて知らせる。状態（status）を変える更新は「動いた」なので、最後に動いた時刻（一覧の並び順）も進める
-     * （送った・作業が終わった。名前・未読・アーカイブなどの変更では進めない）
+     * （送った・作業が終わった。名前・未読・アーカイブなどの変更では進めない）。失敗の扱いは最後の終わり方に付く印なので、状態を変えるのに渡さなければ消す
+     * （作業が始まれば手当てしたことになり、終わったら新しい終わり方で決め直す）
      */
     update(id: number, patch: ChatPatch): Chat {
-      updateRow(db, "chats", id, rows.toRow(patch), CHAT_COLUMNS, patch.status !== undefined);
+      const row = patch.status !== undefined && patch.failure_handling === undefined ? { ...patch, failure_handling: null } : patch;
+      updateRow(db, "chats", id, rows.toRow(row), CHAT_COLUMNS, patch.status !== undefined);
       // チャットに入れたセッションは Kickoff が使ったものとして覚える（使われなくなったら会話記録をゴミ箱へ）
       if (typeof patch.session_id === "string") rememberChatSession(db, id, patch.session_id);
       const chat = get(id)!;
@@ -208,6 +211,7 @@ export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: L
       return ids.map(get).filter((c): c is Chat => c?.project_id === projectId);
     },
     ...createChatParents(db, onChange, get),
+    ...createChatFailure(db, onChange, get),
     /** チャットをグループへ移す（null でグループから外す。同じプロジェクトのグループだけ: トリガーで守る） */
     setGroup: (id: number, groupId: number | null) => setColumn(id, "group_id", groupId),
     /**
@@ -264,12 +268,13 @@ export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: L
     /** その作業場所のチャットを、別の作業場所（null なら本体）に付け替える（プロジェクトのフォルダを変えたとき。並び順は変えない） */
     replaceWorktree,
     /**
-     * 起動時の復旧: 前回の終了で作業中のまま残ったチャット（落ちた・強制終了した）を未読の失敗にし（最後に動いた時刻は変えない）、
-     * 起動したときの再開の確かめの印を付ける。印のあるチャット（アプリを終えるときに Runner.shutdown が付けたもの・前回答えなかったものも。
-     * アーカイブ・ゴミ箱のものは除く）の ID を返す
+     * 起動時の復旧: 前回の終了で作業中のまま残ったチャット（落ちた・強制終了した）を未読の失敗にし（失敗の扱いはなし = 失敗と見せる。最後に動いた時刻は変えない）、
+     * 起動したときの再開の確かめの印を付ける。自動の再開を待っていた失敗も失敗と見せる（待つ段取りは保存しないので、もう自動では再開しない）。
+     * 印のあるチャット（アプリを終えるときに Runner.shutdown が付けたもの・前回答えなかったものも。アーカイブ・ゴミ箱のものは除く）の ID を返す
      */
     recoverInterrupted(error: string): number[] {
-      db.prepare("UPDATE chats SET status = 'failed', error = ?, unread = 1, resume_pending = 1 WHERE status = 'running'").run(error);
+      db.prepare("UPDATE chats SET status = 'failed', error = ?, unread = 1, resume_pending = 1, failure_handling = NULL WHERE status = 'running'").run(error);
+      db.prepare("UPDATE chats SET failure_handling = NULL WHERE failure_handling = 'awaiting_resume'").run();
       const rows = db.prepare("SELECT id FROM chats WHERE resume_pending = 1 AND archived_at IS NULL AND trashed_at IS NULL ORDER BY id").all() as { id: number }[];
       return rows.map((r) => r.id);
     },

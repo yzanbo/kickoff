@@ -19,5 +19,5 @@ test("summarizeStates: 状態ごとの数が合い、空なら印は null", () =
 });
 
 test("列の文と色は、同じ状態の文と色と同じ", () => {
-  for (const column of ["running", "needs_input", "unread", "read"] as const) assert.deepEqual(COLUMN_LOOKS[column], STATE_LOOKS[column]);
+  for (const column of ["running", "needs_input", "unread", "read", "failed"] as const) assert.deepEqual(COLUMN_LOOKS[column], STATE_LOOKS[column]);
 });

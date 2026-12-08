@@ -14,7 +14,7 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 type RenderChat = (chat: Chat) => ReactNode;
 
 /**
- * 状態の列 1 本（作業中・回答待ち・未読・既読。bucketChats の状態のまとまり。カンバン・レーンで共通）。
+ * 状態の列 1 本（作業中・回答待ち・未読・既読・失敗。bucketChats の状態のまとまり。カンバン・レーンで共通）。
  * アーカイブ済みは列のいちばん下の閉じたまとまりに分け（サイドバーと同じ）、見出しの件数はアーカイブしていないものだけ。
  * 既読の列には、すべてアーカイブするボタン。list のときはリストのまとまり（カードの囲いなし）
  */
@@ -124,7 +124,7 @@ export function ListSections({
 
 /**
  * リスト表示のいちばん下の「アーカイブ済み」（初めは閉じていて、押すと開く）。中は、アーカイブしていないものと同じく
- * 状態ごと（作業中・回答待ち・未読・既読）に分けて並べる。下書きはアーカイブできないので分けない
+ * 状態ごと（作業中・回答待ち・未読・既読・失敗）に分けて並べる。下書きはアーカイブできないので分けない
  */
 function ArchivedListSection({ columns, foldPlace, foldKey, render }: { columns: readonly ChatBucket<PlacedDraft>[]; foldPlace: string; foldKey: string; render: RenderChat }) {
   const count = columns.reduce((n, c) => n + archivedOf(c.chats).length, 0);
