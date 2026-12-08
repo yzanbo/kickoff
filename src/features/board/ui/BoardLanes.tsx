@@ -6,6 +6,7 @@ import type { BoardLane } from "./layout";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
+import type { Placement } from "@/foundation/ui/lib/floating";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { FoldHead, type FoldLook } from "@/foundation/ui/kit/FoldHead";
@@ -86,6 +87,28 @@ function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>; showP
       {lane.kind === "project" ? <ProjectMark /> : <Folder size={14} className="muted" />}
       <span className="board-lane-label">{lane.label}</span>
     </>
+  );
+}
+
+/** レーンの見出しの右クリックのメニュー: そのレーンで始める「新しいチャット」（場所が決まるレーンだけ）・レーンに並ぶチャットをまとめて既読にする */
+function LaneMenu({ at, place, branch, chats, onClose }: { at: Placement; place: DraftTarget | null; branch: string | null; chats: readonly Chat[]; onClose: () => void }) {
+  return (
+    <PopupMenu at={at} label="レーンの操作" onClose={onClose}>
+      {menuGroups([
+        [
+          place && (
+            <NewChatItem
+              key="new"
+              place={place}
+              branch={branch}
+              sameAs=""
+              onSelect={() => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree })}
+            />
+          ),
+        ],
+        [<BulkSeenItem key="seen" chats={chats} />],
+      ])}
+    </PopupMenu>
   );
 }
 
@@ -203,27 +226,7 @@ export function BoardLanes({
           </section>
         );
       })}
-      {laneMenu.menu && (
-        <PopupMenu at={laneMenu.menu.at} label="レーンの操作" onClose={laneMenu.close}>
-          {menuGroups([
-            [
-              laneMenu.menu.value.place && (
-                <NewChatItem
-                  key="new"
-                  place={laneMenu.menu.value.place}
-                  branch={laneMenu.menu.value.branch}
-                  sameAs=""
-                  onSelect={() => {
-                    const target = laneMenu.menu?.value.place;
-                    if (target) openTarget({ kind: "newChat", projectId: target.projectId, groupId: target.group, worktree: target.worktree });
-                  }}
-                />
-              ),
-            ],
-            [<BulkSeenItem key="seen" chats={laneMenu.menu.value.chats} />],
-          ])}
-        </PopupMenu>
-      )}
+      {laneMenu.menu && <LaneMenu at={laneMenu.menu.at} {...laneMenu.menu.value} onClose={laneMenu.close} />}
     </div>
   );
 }

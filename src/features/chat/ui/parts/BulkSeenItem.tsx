@@ -9,7 +9,7 @@ import { bulkSeenLabel, bulkSeenNote, planBulkSeen, type BulkSeenPlan } from "@/
 import { useChats, useChildChats } from "@/features/chat/ui/store/knownChats";
 
 /** 未読の印だけを消す（失敗は残す。手で未読にした覚えも外す）。消せなかったものは最後にまとめて知らせる */
-const clearUnread = (plan: BulkSeenPlan) =>
+const markTargetsSeen = (plan: BulkSeenPlan) =>
   eachChat(plan.targets, "既読に", (chat) => {
     readHolds.release(chat.id);
     return chatsApi.clearUnread(chat.id);
@@ -19,7 +19,7 @@ const clearUnread = (plan: BulkSeenPlan) =>
 function BulkSeenMenuItem({ plan, disabled = false }: { plan: BulkSeenPlan; disabled?: boolean }) {
   const note = bulkSeenNote(plan);
   return (
-    <MenuItem disabled={disabled || plan.targets.length === 0} onSelect={() => void clearUnread(plan)}>
+    <MenuItem disabled={disabled || plan.targets.length === 0} onSelect={() => void markTargetsSeen(plan)}>
       <MailOpen size={14} /> {bulkSeenLabel(plan)}
       {note && <span className="menu-item-note">{note}</span>}
     </MenuItem>
