@@ -8,7 +8,7 @@ import { guideLevels, subtreeEnds, type TreeNode, type TreeRow } from "./tree";
 import { useFixedWindow } from "./useFixedWindow";
 import type { Tree } from "./useTree";
 
-/** 木のドラッグ: dragType のドラッグの間だけ落とせる。フォルダの行に落とせばその中、ほかの行ならその親（null はいちばん上の段） */
+/** 木のドラッグ: dragType のドラッグの間だけ落とせる。フォルダの行に落とせばその中、ほかの行ならその親（null はいちばん上の階層） */
 export interface TreeDrag<K> {
   dragType: string;
   canDrag?(key: K): boolean;
@@ -37,7 +37,7 @@ export interface TreeRenaming<K> {
 /** 行に足す属性（右クリック・外へのドラッグ・title・data-* など。className は行のクラスに足す） */
 export type TreeRowAttrs = HTMLAttributes<HTMLElement> & { [data: `data-${string}`]: string | boolean | undefined };
 
-/** ドラッグを重ねている落とす先（undefined は重ねていない・null はいちばん上の段）と、閉じたフォルダを開く時計 */
+/** ドラッグを重ねている落とす先（undefined は重ねていない・null はいちばん上の階層）と、閉じたフォルダを開く時計 */
 function useTreeDrag<K, N extends TreeNode<K>>(tree: Tree<K, N>, drag: TreeDrag<K> | undefined) {
   const [target, setTarget] = useState<K | null | undefined>(undefined);
   const dragged = useRef<readonly K[]>([]);
@@ -112,9 +112,9 @@ function useStickyScroll(box: RefObject<HTMLElement | null>, on: boolean) {
 
 /**
  * 木を描く（状態と操作は useTree）。rowHeight を渡すと固定の高さの仮想スクロールで見えている行だけを描く（渡さなければすべて）。
- * 行は --depth（段）を持つ。renderRow が行の中身（名前を変えている行は state.nameField を名前の代わりに置く）、trailing が行の右の飾り、rowProps が行の属性。
- * 縦の線は行ごとに段の数だけ描き、選んだ行（--guide-sel）・ピントのある行（--guide-focus）の段の線を濃くする（styles/types/tree.css）。
- * sticky なら開いたフォルダの行を、中身を流している間だけ上に段の順に積む（rowHeight とは一緒に使わない。行の高さは CSS の --tree-row-height）
+ * 行は --depth（深さ）を持つ。renderRow が行の中身（名前を変えている行は state.nameField を名前の代わりに置く）、trailing が行の右の飾り、rowProps が行の属性。
+ * 縦の線は行ごとに深さの数だけ描き、選んだ行（--guide-sel）・ピントのある行（--guide-focus）の階層の線を濃くする（styles/types/tree.css）。
+ * sticky なら開いたフォルダの行を、中身を流している間だけ上に階層の順に積む（rowHeight とは一緒に使わない。行の高さは CSS の --tree-row-height）
  */
 export function TreeView<K, N extends TreeNode<K>>({
   tree,

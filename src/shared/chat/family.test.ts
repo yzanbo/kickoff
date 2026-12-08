@@ -8,7 +8,7 @@ import { familyOrder, familyRelation } from "./family";
 const path: Record<number, number[]> = { 1: [1], 2: [1, 2], 3: [1, 3], 4: [1, 2, 4], 5: [1, 2, 5], 6: [1, 3, 6] };
 const rel = (self: number, target: number) => familyRelation(path[self], path[target]);
 
-test("familyRelation: 自分から見た家系のチャットの関係（家系は最大 3 段）", () => {
+test("familyRelation: 自分から見た家系のチャットの関係（家系は孫チャットまで）", () => {
   assert.equal(rel(2, 2), "自分");
   assert.equal(rel(2, 1), "親");
   assert.equal(rel(4, 1), "祖父母");
@@ -21,9 +21,9 @@ test("familyRelation: 自分から見た家系のチャットの関係（家系�
   assert.equal(rel(4, 6), "いとこ");
 });
 
-test("familyRelation: 3 段より深いものも呼び名を返す", () => {
-  assert.equal(familyRelation([1], [1, 2, 3, 4]), "3 段下の子孫");
-  assert.equal(familyRelation([1, 2, 3, 4], [1]), "3 段上の祖先");
+test("familyRelation: 孫より遠い祖先・子孫も呼び名を返す", () => {
+  assert.equal(familyRelation([1], [1, 2, 3, 4]), "3 つ下の子孫");
+  assert.equal(familyRelation([1, 2, 3, 4], [1]), "3 つ上の祖先");
   assert.equal(familyRelation([1, 2, 3, 4], [1, 5, 6]), "同じ家系");
 });
 

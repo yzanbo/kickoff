@@ -26,7 +26,7 @@ async function isSqlite(file: string): Promise<boolean> {
   }
 }
 
-/** プロジェクトフォルダからの相対パスで返す（4 段まで・見るフォルダは 2000 まで・50 個まで。リンクはたどらない） */
+/** プロジェクトフォルダからの相対パスで返す（4 階層まで・見るフォルダは 2000 まで・50 個まで。リンクはたどらない） */
 export async function findSqliteFiles(root: string): Promise<string[]> {
   const found: string[] = [];
   const queue: { dir: string; depth: number }[] = [{ dir: root, depth: 0 }];

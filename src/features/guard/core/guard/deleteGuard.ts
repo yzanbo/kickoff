@@ -55,7 +55,7 @@ function deleteDeniedReason(found: Found): string {
   return `Kickoff では ${found.what} でファイルを消せません（消したものを戻せないため。どこのファイルでも同じです）。${how}`;
 }
 
-/** ツールの呼び出しがファイルを消すコマンド（Bash）なら断る（sh -c '…' / bash -c "…" の中の文も、入れ子 3 段まで見る） */
+/** ツールの呼び出しがファイルを消すコマンド（Bash）なら断る（sh -c '…' / bash -c "…" の中の文も、入れ子 3 重まで見る） */
 export function evaluateDeleteCommand(toolName: string, input: Record<string, unknown>): DenyVerdict {
   if (toolName !== "Bash" || typeof input.command !== "string") return { kind: "pass" };
   const found = scanCommands(input.command, findInWords);

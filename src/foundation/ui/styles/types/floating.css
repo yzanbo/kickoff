@@ -1,6 +1,6 @@
 /*
  * 浮く物（メニュー・ポップオーバー・ヒント・候補・ダイアログ・トースト・浮く知らせ。Popover・PopupMenu・Dialog ほかが .floating を付ける）:
- * 枠・角・地・影。枠の色は --floating-border、角は --floating-radius（既定は大）、影の段は --floating-shadow（既定は 2）で選ぶ。
+ * 枠・角・地・影。枠の色は --floating-border、角は --floating-radius（既定は大）、影の段階は --floating-shadow（既定は 2）で選ぶ。
  * 大きさ・余白・位置は使う所のクラスで決める。変数は受け継がない（中に浮く物を開いても、外の浮く物の指定が移らない）
  */
 @property --floating-border { syntax: "*"; inherits: false; }

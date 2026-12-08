@@ -14,7 +14,7 @@ import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/t
  * AI の操作ツールはコアの MCP サーバー（ProviderTurnParams.tools）で渡し、プロバイダーごとに作らない。
  */
 /**
- * 1 回だけ聞くときのモデルの段（ask。プロバイダーに依らない）: light = 軽い問い合わせ（名前・ブランチ名の案）/ standard = 文を書き直すなど質が要るもの。
+ * 1 回だけ聞くときのモデルの区分（ask。プロバイダーに依らない）: light = 軽い問い合わせ（名前・ブランチ名の案）/ standard = 文を書き直すなど質が要るもの。
  * どのモデルに当てるかはプロバイダーが決める（Claude は light = haiku・standard = sonnet）
  */
 export type AskModel = "light" | "standard";

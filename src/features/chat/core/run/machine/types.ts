@@ -76,7 +76,7 @@ export interface RecoveryGate {
   reason: "reconnect" | "usage_limit";
   /** Kickoff が送信待ちを止めている（利用者が止めていたものは含めない。送信待ちが空になったら外れる） */
   holds: boolean;
-  /** 段: 条件を待つ（満たしたら再開する・聞く）/ 枠の戻る時刻を調べている / 聞いている / 再開の指示を送っている / 何もしない（お知らせだけ） */
+  /** いまの手順: 条件を待つ（満たしたら再開する・聞く）/ 枠の戻る時刻を調べている / 聞いている / 再開の指示を送っている / 何もしない（お知らせだけ） */
   step: { at: "wait"; for: WaitFor; then: "resume" | "ask" } | { at: "lookup" } | { at: "asking" } | { at: "resuming" } | { at: "idle" };
   /** 続けて自動で再開した回数（通信の切断が続いている間だけ数える） */
   attempts: number;

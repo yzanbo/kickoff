@@ -9,7 +9,7 @@ import { creditBalanceOf } from "./usage";
 
 const isEffort = (value: string): value is EffortLevel => (EFFORT_LEVELS as readonly string[]).includes(value);
 
-/** チャット欄のモデルの一覧（隠すものは除く。ファストモードは Codex の速さの段の名前を確かめるまで出さない） */
+/** チャット欄のモデルの一覧（隠すものは除く。ファストモードは Codex の速さの区分の名前を確かめるまで出さない） */
 export function toModelOptions(models: CodexModel[]): ModelOption[] {
   return models
     .filter((m) => !m.hidden)

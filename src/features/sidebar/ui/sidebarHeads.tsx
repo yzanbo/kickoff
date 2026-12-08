@@ -108,7 +108,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
     content: content(false),
     pinnedApart: bucket.kind === "ungrouped" ? AFTER_PINNED : undefined,
   });
-  // 作業場所・状態のまとまり（いちばん外の段だけ色と右クリック。作業場所の見出しは、いちばん上にその作業場所で始める「新しいチャット」）
+  // 作業場所・状態のまとまり（いちばん外の階層だけ色と右クリック。作業場所の見出しは、いちばん上にその作業場所で始める「新しいチャット」）
   const section = (bucket: Bucket, fold: Fold, parent?: Bucket): HeadSpec => {
     const outer = !parent || parent.kind === "all";
     const onContextMenu = outer ? colors.onContextMenu : undefined;

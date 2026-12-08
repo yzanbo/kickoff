@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { noteAssetBase, noteLinkPath, pageMayRead } from "./htmlPage";
 
-test("noteAssetBase: ノートのフォルダを段ごとに URL の形にする（直下ならフォルダなし）", () => {
+test("noteAssetBase: ノートのフォルダを階層ごとに URL の形にする（直下ならフォルダなし）", () => {
   assert.equal(noteAssetBase("http://x", 3, "notes", ""), "http://x/api/projects/3/note/file/");
   assert.equal(noteAssetBase("http://x", 3, "notes", "資料/a #1"), "http://x/api/projects/3/note/file/%E8%B3%87%E6%96%99/a%20%231/");
   // AI に見せないノートは別のルート（相対パスは <base> のパスで解くので、置き場はパスに入れる）

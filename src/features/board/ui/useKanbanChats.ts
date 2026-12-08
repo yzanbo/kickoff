@@ -11,7 +11,7 @@ export interface KanbanFilterValues {
 }
 
 /**
- * カンバンに出すチャット（並びは渡したまま。列・段への分け方と並びは bucketChats）。アーカイブ（archiveMatches）・作業場所・名前の検索で絞る
+ * カンバンに出すチャット（並びは渡したまま。列・レーンへの分け方と並びは bucketChats）。アーカイブ（archiveMatches）・作業場所・名前の検索で絞る
  * （未アーカイブだけのときは、読み込みの時点でもアーカイブ済みを除いている）。projectIds を渡すと、それ以外のプロジェクトのチャットを除く（全プロジェクトのボード: しまったプロジェクトの分を出さない）
  */
 export function kanbanChats(chats: readonly Chat[], filters: KanbanFilterValues, projectIds?: ReadonlySet<number>): Chat[] {

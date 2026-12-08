@@ -10,8 +10,8 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { noteViewOptions, type NoteViewKind } from "./NoteHeadTools";
 import { openInApp, quickLook, reveal } from "./viewers/NoteOutsideButtons";
 
-/** 見出しが 1 行に入らないときの詰め方（段の順。段は重ねて付ける。CSS の .note-head の fit-… と同じ順） */
-const FIT_STEPS = ["fit-more", "fit-all"] as const;
+/** 見出しが 1 行に入らないときの詰め方（段階の順。段階は重ねて付ける。CSS の .note-head の fit-… と同じ順） */
+const FIT_LEVELS = ["fit-more", "fit-all"] as const;
 
 /** 詰めても残す題名の幅（px。題名は省略して縮むので、まるごとの幅でなくこの幅で数える） */
 const TITLE_MIN = 80;
@@ -22,13 +22,13 @@ function neededWidth(el: HTMLElement): number {
 }
 
 /**
- * 開いたノート・ファイルの見出しを、幅に合わせて段ごとに詰める（useOverflowLevel。実際に入るかを測り、決め打ちの幅では切り替えない）:
+ * 開いたノート・ファイルの見出しを、幅に合わせて段階ごとに詰める（useOverflowLevel。実際に入るかを測り、決め打ちの幅では切り替えない）:
  * Finder で表示などの外へ開く操作を「…」のメニューへ（moveOutside）→ 表示の切り替え・図の編集・チャットに追加も「…」へ（moveAll）。
  * contentKey は見出しの中身（出すボタン・保存の様子の文）が変わったら変わる値（ふつうの表示の幅が変わるので測り直す）
  */
 export function useNoteHeadFit(contentKey: string) {
-  const fit = useOverflowLevel<HTMLElement>(FIT_STEPS.length, contentKey, { measure: neededWidth });
-  return { ref: fit.ref, className: cx(...FIT_STEPS.map((step, i) => fit.level > i && step)), moveOutside: fit.level >= 1, moveAll: fit.level >= 2 };
+  const fit = useOverflowLevel<HTMLElement>(FIT_LEVELS.length, contentKey, { measure: neededWidth });
+  return { ref: fit.ref, className: cx(...FIT_LEVELS.map((name, i) => fit.level > i && name)), moveOutside: fit.level >= 1, moveAll: fit.level >= 2 };
 }
 
 interface Props {
@@ -44,7 +44,7 @@ interface Props {
 }
 
 /**
- * 狭くて見出しに入らない操作の「…」のメニュー（useNoteHeadFit が詰めた段で出す）。見出しのボタンと同じ名前・同じ操作にする。
+ * 狭くて見出しに入らない操作の「…」のメニュー（useNoteHeadFit が詰めた段階で出す）。見出しのボタンと同じ名前・同じ操作にする。
  * 入れる項目がなければ何も出さない
  */
 export function NoteHeadMore({ outside, onOpenInToolPanel, view, drawioEdit, addToChat, moveAll }: Props) {

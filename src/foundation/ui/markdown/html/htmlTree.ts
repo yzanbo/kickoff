@@ -224,7 +224,7 @@ function buildTree(parent: Root | Element, counter: { tags: number }) {
 }
 
 /**
- * 木全体の仕上げ: リンクの中のリンク・同じ大きさのタグの重なりは内側を外す。入れ子の段数を数え、上限を超えたら false。
+ * 木全体の仕上げ: リンクの中のリンク・同じ大きさのタグの重なりは内側を外す。入れ子の深さを数え、上限を超えたら false。
  * Markdown だけの深い入れ子も同じ上限で止める
  */
 function finishTree(parent: Root | Element, depth: number, indent: number, inside: ReadonlySet<string>): boolean {
@@ -237,7 +237,7 @@ function finishTree(parent: Root | Element, depth: number, indent: number, insid
     }
     const tag = child.tagName;
     if ((tag === "a" || SIZE_TAGS.has(tag)) && inside.has(tag)) {
-      // 外した要素の中身は、同じ段でもう一度確かめる
+      // 外した要素の中身は、同じ深さでもう一度確かめる
       const wrapper: Element = { type: "element", tagName: "div", properties: {}, children: child.children };
       if (!finishTree(wrapper, depth, indent, inside)) return false;
       next.push(...wrapper.children);
@@ -256,7 +256,7 @@ function finishTree(parent: Root | Element, depth: number, indent: number, insid
 
 /**
  * hast の raw（Markdown の中の HTML）を要素と文字にする（その場で書き換える）。
- * 1 ブロックのタグが 2,000 個・要素の入れ子が 32 段・字下げの入れ子が 10 段を超えたら false（呼ぶ側が書いたままの文字で出す）
+ * 1 ブロックのタグが 2,000 個・要素の入れ子の深さが 32・字下げの入れ子の深さが 10 を超えたら false（呼ぶ側が書いたままの文字で出す）
  */
 export function buildHtml(tree: Root): boolean {
   try {

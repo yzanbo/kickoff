@@ -125,14 +125,14 @@ test("AI からの知らせ（notify_user）: 見ていなければ Mac の通�
   store.devices.setPush(pixel.id, { kind: "expo", token: "ExponentPushToken[q]" });
   const group = notifyToolGroup({ store: () => store, publish: (e) => bus.publish(e) });
   const notify = notifyIn(group, chat.id);
-  assert.match(await notify("  移行の 1 段目が済みました  "), /あと 2 回/);
+  assert.match(await notify("  移行の 1 つ目のステップが済みました  "), /あと 2 回/);
   assert.deepEqual(
     notifyFake.notified.map((n) => [n.kind, n.title, n.body]),
-    [["ai_notice", "AI からの知らせ: 調査", "p ・ 移行の 1 段目が済みました"]],
+    [["ai_notice", "AI からの知らせ: 調査", "p ・ 移行の 1 つ目のステップが済みました"]],
   );
   await until(() => notifyFake.pushed.length === 1);
   assert.deepEqual([notifyFake.pushed[0].title, notifyFake.pushed[0].body], ["調査", "AI からの知らせ"]);
-  assert.deepEqual(await noticesOf(ctx, chat.id), ["AI からの知らせ: 移行の 1 段目が済みました"]);
+  assert.deepEqual(await noticesOf(ctx, chat.id), ["AI からの知らせ: 移行の 1 つ目のステップが済みました"]);
   // この Mac でそのチャットを見ていれば、Mac の通知は出さない
   assert.equal((await api("PUT /api/viewing", { body: { chat_id: chat.id, ci_project_id: null } })).status, 204);
   await notify("2 回目");

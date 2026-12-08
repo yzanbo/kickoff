@@ -77,7 +77,7 @@ const MenuCloseContext = createContext<() => void>(() => {});
 /**
  * メニューの 1 項目。押すと、メニューを閉じてから onSelect を行う（閉じるのは PopupMenu から受け取る）。
  * 選択肢は checked（1 つ選ぶ組なら radio も）を付けると、役割（menuitemcheckbox / menuitemradio）と選んでいる印（右端の ✓）を付ける。
- * role を書いた項目は印を描かない（印を自分で描く項目。持ち主の段で checked だけに移す）。danger は削除などの赤い項目。
+ * role を書いた項目は印を描かない（印を自分で描く項目。持ち主の側で checked だけに移す）。danger は削除などの赤い項目。
  * keepOpen はメニューを閉じない（子のメニューのチェックを続けて切り替えるとき）。disabled は押せない項目（理由は title に）。
  * command はキーのある操作（キーの登録の一覧の id か宣言。いくつか渡せば、いまキーのある初めのもの）で、右端にいまのキーを薄く出し（Mac のメニューと同じ。押せない項目も）、読み上げの
  * aria-keyshortcuts にも入れる（押せない項目には入れない）。キーがなければ何も出さず、利用者がキーを付けたら、そのときから出る

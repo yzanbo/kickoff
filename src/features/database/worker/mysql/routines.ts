@@ -1,11 +1,11 @@
-// MySQL / MariaDB のストアドルーチン（関数・プロシージャ。木の段と、開いたタブの定義）
+// MySQL / MariaDB のストアドルーチン（関数・プロシージャ。木の階層と、開いたタブの定義）
 import { DB_DIALECTS } from "@shared/database/dialect";
 import type { DbDefinition, DbObject } from "@shared/database/types";
 import type { DbConn } from "@/features/database/worker/conn";
 
 const quoteName = DB_DIALECTS.mysql.quoteIdent;
 
-/** DB の関数・プロシージャ（どちらも「関数」の段に並べる） */
+/** DB の関数・プロシージャ（どちらも「関数」の階層に並べる） */
 export async function mysqlRoutineObjects(conn: DbConn, db: string): Promise<DbObject[]> {
   const rows = await conn.all("SELECT ROUTINE_NAME AS name FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? GROUP BY ROUTINE_NAME ORDER BY ROUTINE_NAME", [db]);
   return rows.map((r) => ({ kind: "function" as const, name: String(r.name) }));

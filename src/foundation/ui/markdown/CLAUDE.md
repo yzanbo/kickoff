@@ -3,13 +3,13 @@
 返答・GitHub の本文・.md のプレビューの部品と読み方・書式付きコピー・選んだ部分の Markdown。
 
 ## 地図
-- `Markdown.tsx`（部品。差し替える要素は `markdownComponents.tsx`・`MarkdownCodeBlock.tsx`）・`markdownProcessor.ts`（作り置きの処理）・`syntax/`（読み方の組）・`streaming/`（ブロック分け・薄く出す段）・`html/`（中の HTML）・`math/`・`mermaid/`・`markdownHtml.ts`（書式付きコピー）・`selectionMarkdown.ts`
+- `Markdown.tsx`（部品。差し替える要素は `markdownComponents.tsx`・`MarkdownCodeBlock.tsx`）・`markdownProcessor.ts`（作り置きの処理）・`syntax/`（読み方の組）・`streaming/`（ブロック分け・薄く出す）・`html/`（中の HTML）・`math/`・`mermaid/`・`markdownHtml.ts`（書式付きコピー）・`selectionMarkdown.ts`
 
 ## 決まり
 - 読み方は `syntax/` の組 1 つ（1 回の改行も改行。強調の判定は `cjkFlanking`）。表示とコピーで同じ組。
 - 中の HTML は、Markdown が HTML と認めた所（raw）だけを `html/` の読み取りで読み、一覧（`html/htmlAllowlist.ts`）の小文字のタグと属性だけを描く（ほかは文字）。HTML の読み取りの部品（parse5・rehype-raw など）は足さない。
-- 開きと閉じが同じ親の中でそろったものだけ要素にする（補わない）。タグ 2,000 個・入れ子 32 段・字下げ 10 段を超えたブロックは文字のまま。
-- 木にしたあと一覧ともう一度照らす（`html/htmlVerify.ts`）。Kickoff の印（`md-html`・数式・薄く出す段）はそのあと。ファイルのチップの印は Markdown の節にだけ付ける。
+- 開きと閉じが同じ親でそろったものだけ要素にする（補わない）。タグ 2,000 個・入れ子の深さ 32・字下げの深さ 10 を超えたブロックは文字のまま。
+- 木にしたあと一覧ともう一度照らす（`html/htmlVerify.ts`）。Kickoff の印（`md-html`・数式・薄く出す段階）はそのあと。ファイルのチップの印は Markdown の節にだけ付ける。
 - HTML の a はリンクの判定（`linkTargetOf`）を通した行き先だけ、img は Markdown の画像と同じく http・https だけ。HTML の id と # の行き先は `user-html-` の頭（脚注の `user-content-` を横取りさせない）。一覧を広げる前に攻撃の例（`html/htmlAttacks.test.ts`）に足す。
 - 確認に渡すリンクの文字（`linkTextOf`。DOM の本文は `domLinkTextOf`）は見える文字（画像は alt も、数式は見た目の部分だけ。MathML・annotation・透明な文字は除く）。
 - 「host から画像を n 件表示」の src は描く木から数える（`imageSourcesOf`。正規表現で拾わない）。

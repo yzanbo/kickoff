@@ -27,7 +27,7 @@ export function lineageOf(chats: Pick<ChatLookup, "get">, chat: Chat): Chat[] {
   return path;
 }
 
-/** いちばん上の親チャットから何段目か（親のないチャット = 0） */
+/** いちばん上の親チャットからの深さ（親のないチャット = 0） */
 export function depthOf(chats: Pick<ChatLookup, "get">, chat: Chat): number {
   return lineageOf(chats, chat).length - 1;
 }

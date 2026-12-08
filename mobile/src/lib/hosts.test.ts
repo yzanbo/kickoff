@@ -36,7 +36,7 @@ test("HostRegistry: 本体ごとに足し、トークンは別のキーに置く
   assert.deepEqual((await hosts.list()).map((h) => h.host_id), ["win-2"]);
 });
 
-test("hostNameOf: URL のホスト名の最初の段", () => {
+test("hostNameOf: URL のホスト名の最初の「.」より前", () => {
   assert.equal(hostNameOf("https://mac.tailnet.ts.net:8443"), "mac");
   assert.equal(hostNameOf("bad"), "bad");
 });

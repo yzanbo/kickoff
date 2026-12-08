@@ -100,18 +100,18 @@ export function NoteQuickChat({
   );
 }
 
-/** 入力欄の上の 1 行に入らないときの詰め方（段の順。CSS の .note-quick-status の fit-… と同じ順） */
-const FIT_STEPS = ["fit-state", "short-chips", "fit-name", "fit-no-chips"] as const;
+/** 入力欄の上の 1 行に入らないときの詰め方（段階の順。CSS の .note-quick-status の fit-… と同じ順） */
+const FIT_LEVELS = ["fit-state", "short-chips", "fit-name", "fit-no-chips"] as const;
 
 /**
- * 入力欄の上の 1 行（名前・ピル・様子・ボタン）を、幅に合わせて段ごとに詰める（useOverflowLevel。実際に入るかを測り、決め打ちの幅では切り替えない）:
- * 様子の文を消す → ピルをアイコンと数だけに → 名前をアイコンだけに → ピルを隠す。段は重ねて付ける（2 段目なら 1 段目も）。
+ * 入力欄の上の 1 行（名前・ピル・様子・ボタン）を、幅に合わせて段階ごとに詰める（useOverflowLevel。実際に入るかを測り、決め打ちの幅では切り替えない）:
+ * 様子の文を消す → ピルをアイコンと数だけに → 名前をアイコンだけに → ピルを隠す。段階は重ねて付ける（2 段階目なら 1 段階目も）。
  * ピルはノートのチャットの画面が描くので、行の中身（ピルの増減・数・様子の文）が変わったら測り直す
  * （ピルを押して開いた一覧の中の変わり目は数えない。一覧は行の幅に関わらず、作業中は中身が何度も変わるため）
  */
 function useQuickStatusFit() {
   const [contentKey, setContentKey] = useState(0);
-  const fit = useOverflowLevel<HTMLDivElement>(FIT_STEPS.length, contentKey);
+  const fit = useOverflowLevel<HTMLDivElement>(FIT_LEVELS.length, contentKey);
   const { ref } = fit;
   useLayoutEffect(() => {
     const el = ref.current;
@@ -123,7 +123,7 @@ function useQuickStatusFit() {
     observer.observe(el, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
   }, [ref]);
-  return { ref, className: cx(...FIT_STEPS.map((step, i) => fit.level > i && step)) };
+  return { ref, className: cx(...FIT_LEVELS.map((name, i) => fit.level > i && name)) };
 }
 
 /**

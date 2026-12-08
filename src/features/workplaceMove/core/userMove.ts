@@ -50,7 +50,7 @@ export async function workplaceMoveCheck(deps: WorkplaceUserMoveDeps, chat: Chat
 }
 
 /**
- * 画面から移すときの、移す先と移す前後の段を決める（確かめは移す関数 move の前に済ませる）。
+ * 画面から移すときの、移す先と移す前後の手順を決める（確かめは移す関数 move の前に済ませる）。
  * 新しいワークツリーは、このチャットのいまの作業場所のいまのコミットから作る。持っていくのは新しいワークツリーのときだけ
  */
 export async function planUserWorkplaceMove(

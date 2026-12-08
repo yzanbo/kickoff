@@ -1,9 +1,9 @@
-// テーマごとの地の色（面の 4 段）と、重ね（文字の色を半透明で重ねる地）の割合。
+// テーマごとの地の色（面の 4 段階）と、重ね（文字の色を半透明で重ねる地）の割合。
 // 画面の CSS（foundation/ui/styles/tokens.css の --bg-sunken・--bg・--bg-elev・--bg-strong・--fill-*）と同じ値で、
 // CSS を使えないところ（Mermaid・図の画像・スマホ）がここから読む（tokens.css と同じかは app/renderer/bootScript.test.ts で確かめる）
 import { mixColor, parseColor } from "./color";
 
-/** 面の 4 段と、重ねに使う文字の色 */
+/** 面の 4 段階と、重ねに使う文字の色 */
 export type ThemeSurfaces = {
   /** 沈んだ地: サイドバーの囲い・タブの列・下の帯・コードのかたまり */
   sunken: string;

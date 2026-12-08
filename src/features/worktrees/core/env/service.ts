@@ -191,7 +191,7 @@ export class WorktreeEnvService {
     };
   }
 
-  /** 4 段の並び（.env を写す → 帯 → compose に聞く → 上書きファイル → 接続先の書き換え）。分けられなければ Blocked */
+  /** 4 つの手順の並び（.env を写す → 帯 → compose に聞く → 上書きファイル → 接続先の書き換え）。分けられなければ Blocked */
   private async build(project: Project, worktree: GitWorktree): Promise<StoredWorktreeEnv | Blocked> {
     const main = project.repo_path;
     const here = worktree.path;
@@ -247,7 +247,7 @@ export class WorktreeEnvService {
     });
   }
 
-  /** ワークツリーを消すとき（すぐの段）: 実行環境を消して帯を空ける（コンテナとデータを消すのは後片付けの downCompose） */
+  /** ワークツリーを消すとき（すぐ済ませる手順）: 実行環境を消して帯を空ける（コンテナとデータを消すのは後片付けの downCompose） */
   release(worktreePath: string): void {
     this.store.worktreeEnvs.remove(worktreePath);
   }

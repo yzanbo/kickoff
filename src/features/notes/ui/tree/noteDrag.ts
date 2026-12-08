@@ -52,7 +52,7 @@ interface DropHandlers {
   section: NoteSectionRef;
   /** ノート・フォルダ（まとめて運んだらいくつも。ほかの欄からのこともある）を、この欄のフォルダ（"" は根）へ落とした */
   onDropInto: (drag: NoteDragData, folder: string) => void;
-  /** ドラッグを重ねている落とす先のフォルダ（"" は直下。null は重ねていない）。木の段をまたいで 1 つなので、一覧の持ち主が持つ */
+  /** ドラッグを重ねている落とす先のフォルダ（"" は直下。null は重ねていない）。木の階層をまたいで 1 つなので、一覧の持ち主が持つ */
   onDropTarget: (folder: string | null) => void;
   /** Finder のファイル・フォルダを、この欄のフォルダ（"" は根）へ落とした（copy: ⌥ を押していた = 写す）。省けば受けない（入力欄の上の「ノート」は添付に任せる） */
   onImport?: (files: File[], folder: string, copy: boolean) => void;

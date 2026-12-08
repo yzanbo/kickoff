@@ -48,7 +48,7 @@ export function notePlanPrompt(files: readonly PlanFile[], dirs: readonly string
   ].join("\n");
 }
 
-/** 行き先のパスを整える（区切りをそろえ、頭の「./」「/」と各段の前後の空白を外す）。使えない形（空・「.」で始まる部分・「..」）なら null */
+/** 行き先のパスを整える（区切りをそろえ、頭の「./」「/」と各階層の前後の空白を外す）。使えない形（空・「.」で始まる部分・「..」）なら null */
 function cleanTarget(to: string): string | null {
   const parts = to.trim().replace(/\\/g, "/").replace(/^\.?\/+/, "").split("/").map((p) => p.trim());
   if (parts.some((p) => p === "" || p.startsWith("."))) return null;

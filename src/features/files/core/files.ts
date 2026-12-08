@@ -74,7 +74,7 @@ async function emptyDirs(repo: string, files: string[], ignored: string[]): Prom
 
 /**
  * 新しいファイル・フォルダを作る（ファイルの画面の右クリックの「新しいファイル」「新しいフォルダー」）。
- * 途中のフォルダもなければ作る（"a/b.ts" と書けば a の中に作る）。「.」「..」の段・リポジトリの外は 400、同じ名前のものがあれば 409
+ * 途中のフォルダもなければ作る（"a/b.ts" と書けば a の中に作る）。「.」「..」の階層・リポジトリの外は 400、同じ名前のものがあれば 409
  */
 export async function createProjectFile(repo: string, file: string, dir: boolean): Promise<RenamedFile> {
   await workplaceFiles(repo).create(file, { dir });

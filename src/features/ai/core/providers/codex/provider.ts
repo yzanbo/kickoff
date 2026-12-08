@@ -120,7 +120,7 @@ export class CodexProvider implements AgentProvider {
 
   /**
    * ツールを使わずに 1 回だけ聞く: 一時フォルダで（作業場所の AGENTS.md などを読ませない）、一時のスレッド（ephemeral。記録を残さない）・読むだけの砂場・聞かない（never）で動かし、
-   * 最後の返答の文を返す。モデルは一覧から段に当てる（catalog.ts の askModelOf）
+   * 最後の返答の文を返す。モデルは一覧から区分に当てる（catalog.ts の askModelOf）
    */
   async ask(prompt: string, options?: { model?: AskModel }): Promise<string> {
     const { model, effort } = askModelOf(await this.catalog().catch(() => []), options?.model ?? "light");

@@ -29,7 +29,7 @@ test("固定がなければ小見出しを出さず、固定だけなら残り�
   assert.equal(pinnedOnly.hasRegular, false);
 });
 
-test("状態順でも中の段の「固定」は重ねず、残りの段を描く", () => {
+test("状態順でも中の階層の「固定」は重ねず、残りの階層を描く", () => {
   const pin = makeChat(1, { pinned: true });
   const rest = makeChat(2);
   const split = splitPinned(bucket("p1/g1", "group", [pin, rest], { children: [bucket("p1/g1/pinned", "pinned", [pin]), bucket("p1/g1/status:read", "status", [rest])] }));

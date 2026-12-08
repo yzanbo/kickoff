@@ -23,7 +23,7 @@ export function failedTurnOf(events: ChatEvent[]): FailedTurn | undefined {
 }
 
 /**
- * 1 段下げた推論の深さ（そのモデルで選べるものの中で）。いまの深さが決まっていなければ既定の深さから、
+ * 1 段階下げた推論の深さ（そのモデルで選べるものの中で）。いまの深さが決まっていなければ既定の深さから、
  * 既定も分からなければ「中」にする。もう下げられなければ undefined
  */
 export function lowerEffort(current: EffortLevel | null, fallback: EffortLevel | null | undefined, choices: readonly EffortLevel[]): EffortLevel | undefined {

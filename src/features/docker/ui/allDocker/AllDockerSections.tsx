@@ -78,7 +78,7 @@ export function ProjectSectionBody({ projectId, refreshNonce, onLogs }: { projec
       ) : list.engine !== "ok" ? (
         <AllViewNote>Docker が動いていません（上の「Mac 全体」から起動できます）。</AllViewNote>
       ) : list.composes.length === 0 ? (
-        <AllViewNote>compose のファイルがありません（本体と各ワークツリーの直下と、2 段下までのフォルダを探しました）。</AllViewNote>
+        <AllViewNote>compose のファイルがありません（本体と各ワークツリーの直下と、2 階層下までのフォルダを探しました）。</AllViewNote>
       ) : (
         <div className="docker-composes all-docker-composes">
           {list.composes.map((c) => (

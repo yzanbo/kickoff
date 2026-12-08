@@ -9,7 +9,7 @@ export function expandHomeWith(p: string, home: string): string {
   return p.startsWith("~/") ? `${home.replace(/\/+$/, "")}${p.slice(1)}` : p;
 }
 
-/** 親フォルダ（いちばん上の段なら null） */
+/** 親フォルダ（いちばん上の階層なら null） */
 export function parentPath(rel: string): string | null {
   const i = rel.lastIndexOf("/");
   return i < 0 ? null : rel.slice(0, i);
@@ -27,7 +27,7 @@ export function extensionOf(rel: string): string | null {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : null;
 }
 
-/** フォルダとその中の名前をつなぐ（dir が null・"" ならいちばん上の段） */
+/** フォルダとその中の名前をつなぐ（dir が null・"" ならいちばん上の階層） */
 export function joinPath(dir: string | null, name: string): string {
   return dir ? `${dir}/${name}` : name;
 }
@@ -37,7 +37,7 @@ export function isUnder(rel: string, dir: string): boolean {
   return dir === "" || rel === dir || rel.startsWith(`${dir}/`);
 }
 
-/** rel を見せるために開くフォルダ（親をたどったもの。上から順。いちばん上の段なら空） */
+/** rel を見せるために開くフォルダ（親をたどったもの。上から順。いちばん上の階層なら空） */
 export function ancestorsOf(rel: string): string[] {
   const out: string[] = [];
   for (let p = parentPath(rel); p; p = parentPath(p)) out.unshift(p);
@@ -75,14 +75,14 @@ export interface PathTreeNode {
   children: PathTreeNode[];
 }
 
-/** フォルダを先に、名前の順（大文字・小文字を区別しない。数は数として比べる）。中の段も並べ、同じ配列を返す */
+/** フォルダを先に、名前の順（大文字・小文字を区別しない。数は数として比べる）。中の階層も並べ、同じ配列を返す */
 export function sortTreeNodes(nodes: PathTreeNode[]): PathTreeNode[] {
   nodes.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
   for (const node of nodes) sortTreeNodes(node.children);
   return nodes;
 }
 
-/** パスの一覧から木を作る（途中のフォルダも出す。並べたいちばん上の段を返す） */
+/** パスの一覧から木を作る（途中のフォルダも出す。並べたいちばん上の階層を返す） */
 export function buildPathTree(entries: readonly { path: string; dir: boolean }[]): PathTreeNode[] {
   const root: PathTreeNode = { path: "", name: "", dir: true, children: [] };
   const folders = new Map<string, PathTreeNode>([["", root]]);

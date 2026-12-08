@@ -1,4 +1,4 @@
-// ER 図のタブの状態と操作: 構造と覚えた位置を読み、絞り込み（名前・まわりの段・表示の細かさ・推測の関係）を当て、足りない位置を自動で並べる
+// ER 図のタブの状態と操作: 構造と覚えた位置を読み、絞り込み（名前・つながりの深さ・表示の細かさ・推測の関係）を当て、足りない位置を自動で並べる
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { DB_ER_AUTO_MAX, DB_ER_MAX, type DbConnection, type DbErPositions, type DbTableDetail } from "@shared/database/types";
 import { erNeighborhood, erScope, erRelations } from "./erDiagram";
@@ -11,7 +11,7 @@ import { erAutoLayout, erColumnsOf, erNodeSize, type ErDetail } from "./erLayout
 
 export type ErTabPatch = Partial<Pick<DbErTab, "focus" | "depth" | "names">>;
 
-/** まわりの段の数の「すべて」 */
+/** つながりの深さの「すべて」 */
 export const ER_ALL_DEPTH = 99;
 
 export function useErDiagram(tab: DbErTab, connection: DbConnection, onChange: (patch: ErTabPatch) => void) {
@@ -53,7 +53,7 @@ export function useErDiagram(tab: DbErTab, connection: DbConnection, onChange: (
   const tables = useMemo(() => schema?.tables ?? [], [schema]);
   const relations = useMemo(() => erRelations(tables, { inferred }), [tables, inferred]);
 
-  /** 見せるテーブル（名前の絞り込みと、まわりの段） */
+  /** 見せるテーブル（名前の絞り込みと、つながりの深さ） */
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const near = tab.focus && tables.some((t) => t.name === tab.focus) ? erNeighborhood(relations, tab.focus, tab.depth) : null;

@@ -227,7 +227,7 @@ test("HTML のノートが読むファイル: ノートのフォルダのファ�
   assert.equal(css.headers.get("content-type"), "text/css; charset=utf-8");
   assert.equal(css.headers.get("content-security-policy"), "sandbox");
   assert.equal(await css.text(), "body { color: red }");
-  // ないファイル・フォルダは 404、フォルダの外・段の中の / は 400
+  // ないファイル・フォルダは 404、フォルダの外・階層の中の / は 400
   assert.equal((await get("資料/ない.png")).status, 404);
   assert.equal((await get("資料")).status, 404);
   assert.equal((await get("..%2F..%2Fsecret")).status, 400);

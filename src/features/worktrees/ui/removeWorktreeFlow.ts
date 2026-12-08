@@ -12,7 +12,7 @@ import { worktreeEnvOf } from "./envStore";
 import { removalToasts } from "./removalToasts";
 import { removalChecks } from "./worktreeEnvText";
 
-/** すぐの段で消せなかったときのダイアログの見出し */
+/** すぐ済ませる手順で消せなかったときのダイアログの見出し */
 const REMOVE_FAILED = "ワークツリーを消せませんでした";
 
 /**
@@ -42,9 +42,9 @@ export interface RemoveWorktreeOptions {
 }
 
 /**
- * 決めたあとの消す流れ（ダイアログはもう閉じている）: トースト「消しています…」を出して消し、すぐの段が済んだら一覧を入れ直して、
+ * 決めたあとの消す流れ（ダイアログはもう閉じている）: トースト「消しています…」を出して消し、すぐ済ませる手順が済んだら一覧を入れ直して、
  * 後片付けがあれば同じトーストで続け（後片付けの知らせはこのウィンドウの ID つきで届く）、なければ「消しました」にする。
- * 消せたらすぐの段のあとの一覧を返す。消せなければトーストを閉じて理由をダイアログで出し、null（投げない）
+ * 消せたらすぐ済ませる手順のあとの一覧を返す。消せなければトーストを閉じて理由をダイアログで出し、null（投げない）
  */
 export async function removeWorktreeInBackground(projectId: number, path: string, name: string, opts: RemoveWorktreeOptions): Promise<GitWorktree[] | null> {
   const handle = removalToasts.begin(projectId, path, name);
@@ -66,7 +66,7 @@ export async function removeWorktreeInBackground(projectId: number, path: string
  * 「ワークツリーだけ消す（ブランチは残す）」か「ブランチも消す」かを選んでもらう。このブランチにしかないコミットがあるのにブランチも消すときは、もう一度確かめる。
  * Kickoff が組の名前を割り当てたワークツリー（ワークツリーの実行環境）なら「コンテナとデータも消す」、このワークツリーの DB から作った
  * DB クライアントの接続があれば「この接続も消す」、中で内蔵ターミナルを開いていれば「開いているターミナルも閉じる」を、選んだ状態で添える。
- * 決めたらすぐ確認を閉じて removeWorktreeInBackground に渡し、すぐの段が済んだら消した後の一覧を返す（やめた・消せなかったら null。理由はダイアログで出すので投げない）
+ * 決めたらすぐ確認を閉じて removeWorktreeInBackground に渡し、すぐ済ませる手順が済んだら消した後の一覧を返す（やめた・消せなかったら null。理由はダイアログで出すので投げない）
  */
 export async function confirmRemoveWorktree(projectId: number, worktree: Pick<GitWorktree, "path" | "branch">, label: string): Promise<GitWorktree[] | null> {
   const info = await worktreesApi.worktreeRemovalInfo(projectId, worktree.path).catch((e: unknown) => {

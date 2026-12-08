@@ -26,7 +26,7 @@ export interface DbSqlTab {
 }
 
 /**
- * ER 図のタブ（接続・場所ごとに 1 つ。focus: まわりだけ見るテーブル（null なら全体）・depth: その段の数・
+ * ER 図のタブ（接続・場所ごとに 1 つ。focus: まわりだけ見るテーブル（null なら全体）・depth: つながりの深さ・
  * names: 描くテーブル（null なら DB_ER_AUTO_MAX 以下のときだけすべて。多い DB では選ばせる））
  */
 export interface DbErTab {
@@ -171,7 +171,7 @@ export function openErTab(state: DbClientTabs, connectionId: number, path: DbObj
   return openTab(state, { key, kind: "er", connection_id: connectionId, path, focus, depth: 1, names: null });
 }
 
-/** ER 図のタブの絞り込み（focus・段の数・描くテーブル）を変える */
+/** ER 図のタブの絞り込み（focus・つながりの深さ・描くテーブル）を変える */
 export function updateErTab(state: DbClientTabs, key: string, patch: Partial<Pick<DbErTab, "focus" | "depth" | "names">>): DbClientTabs {
   return { ...state, tabs: state.tabs.map((t) => (t.key === key && t.kind === "er" ? { ...t, ...patch } : t)) };
 }

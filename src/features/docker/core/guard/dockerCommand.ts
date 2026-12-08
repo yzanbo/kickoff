@@ -1,4 +1,4 @@
-// AI の Docker の守りの 1 段目（純粋な関数）: Bash の文から、止める・消す・作り直す docker のコマンドを取り出す
+// AI の Docker の 1 つ目の守り（純粋な関数）: Bash の文から、止める・消す・作り直す docker のコマンドを取り出す
 import path from "node:path";
 import { expandHome } from "@/foundation/core/system/paths";
 import { ASSIGNMENT, commandWords, splitCommands, type Word } from "@/foundation/core/shell/shellWords";

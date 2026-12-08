@@ -1,4 +1,4 @@
-// ワークツリーを消している間の 1 つのトースト（ウィンドウごと）。画面から消し始めたら「消しています…」を出し、すぐの段の応答と後片付けの知らせ（SSE worktree_cleanup）で
+// ワークツリーを消している間の 1 つのトースト（ウィンドウごと）。画面から消し始めたら「消しています…」を出し、すぐ済ませる手順の応答と後片付けの知らせ（SSE worktree_cleanup）で
 // 同じトーストの文を替えていく。応答と知らせは別の道で届くので、どちらが先でもよいように、消しているワークツリー（プロジェクトとフォルダ）ごとに覚える
 // （重ねて消す頼みはコアが 409 で断るので、同じフォルダの消し方は同時に 1 つだけ）
 import type { WorktreeCleanupEvent, WorktreeCleanupJob } from "@shared/worktrees/cleanup";
@@ -13,7 +13,7 @@ export interface RemovalToastDeps {
   fail(title: string, message: string): void;
 }
 
-/** 消し始めた 1 件（removed: すぐの段が済んだ。cleanupId がなければ「消しました」/ failed: すぐの段で消せなかった） */
+/** 消し始めた 1 件（removed: すぐ済ませる手順が済んだ。cleanupId がなければ「消しました」/ failed: すぐ済ませる手順で消せなかった） */
 export interface RemovalHandle {
   removed(cleanupId: string | null): void;
   failed(title: string, message: string): void;
@@ -22,7 +22,7 @@ export interface RemovalHandle {
 interface Entry {
   toast: ProgressToast;
   name: string;
-  /** removing = すぐの段の応答を待っている / cleanup = 後片付けの文に替えた（応答が後から届いても文を戻さない） */
+  /** removing = すぐ済ませる手順の応答を待っている / cleanup = 後片付けの文に替えた（応答が後から届いても文を戻さない） */
   phase: "removing" | "cleanup";
 }
 

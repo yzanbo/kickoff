@@ -1,5 +1,5 @@
 // 構造の検査（scripts/check-structure.mjs）の決まり。層と依存の向き（ルートの CLAUDE.md）と機能の並び（下の FEATURES）を書く。
-// 違反は 1 つも残さない（基準線は持たない。決まりの例外は、その決まりに理由つきで書く）。禁じる書き方（patterns）・SQL・CSS の持ち主は、持ち主の段が足す
+// 違反は 1 つも残さない（基準線は持たない。決まりの例外は、その決まりに理由つきで書く）。禁じる書き方（patterns）・SQL・CSS の持ち主は、持ち主の側が足す
 
 /**
  * @typedef {Object} StructureConfig

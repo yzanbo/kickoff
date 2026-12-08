@@ -28,7 +28,7 @@ test("descendantStates: 子孫の状態を木の順に返す（アーカイブ�
   assert.deepEqual(descendantStates(2, childrenOf, stateOf), []);
 });
 
-test("descendantStates: depth で何段下まで数えるかを決める（1 = 直接の子だけ）", () => {
+test("descendantStates: depth でどの深さまで数えるかを決める（1 = 直接の子だけ）", () => {
   assert.deepEqual(descendantStates(1, childrenOf, stateOf, { depth: 1 }), ["running", "read"]);
   assert.deepEqual(descendantStates(1, childrenOf, stateOf, { depth: 1, withArchived: true }), ["running", "read", "needs_input"]);
 });

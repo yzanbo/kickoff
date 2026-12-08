@@ -76,7 +76,7 @@ export function pipelineOf(links: PluggableList[number] | undefined, math: MathP
 
 /**
  * 1 つのブロック（か全文）を、描く前の hast にする（Markdown の中の HTML は一覧を通したものだけを要素にし（`html/`）、URL は安全にしたもの。`sanitizeHast`）。
- * tail（出たばかりの文字の段）があれば、木の終わりの文字を薄く包んでから rehype に渡す
+ * tail（出たばかりの文字の段階）があれば、木の終わりの文字を薄く包んでから rehype に渡す
  * （数式の要素は KaTeX が丸ごと置き換えるので、その前に包む。どちらも HTML の確かめのあとに付ける）。
  * 読むと危ない形（`isRiskyMarkdownBlock`。固まる・スタックがあふれる）・HTML のタグと入れ子の上限を超えたもの・読む途中で投げたときは null（書いたままの文字で出す。呼ぶ側）
  */
@@ -150,7 +150,7 @@ export interface BlockCache {
 
 /**
  * ブロックの覚えを作る。書きかけの返答から確定した返答に替わったとき・流れの仮想スクロールで行を外して戻したときに、同じ文のブロックを解析し直さない
- * （薄く出す段のあるブロックは覚えない。呼ぶ側で renderBlock を直接呼ぶ）。
+ * （薄く出す段階のあるブロックは覚えない。呼ぶ側で renderBlock を直接呼ぶ）。
  * 鍵は文そのもの（ブロックの文字列は分ける側が同じものを返すので、描くたびに鍵の文字列を作り直さない）
  */
 export function createBlockCache(limits = BLOCK_CACHE_LIMITS): BlockCache {

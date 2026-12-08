@@ -98,7 +98,7 @@ function ChildBarFrame({
       return parent ? [...ancestorsOf(parent, knownChat), parent].map((c) => c.id).join(",") : "";
     }) ?? "";
   const ancestors = ancestorKey ? ancestorKey.split(",").map(Number) : [];
-  // 根から何段目か（親が読み込んだ一覧になければ子として出す）
+  // 根からの深さ（親が読み込んだ一覧になければ子として出す）
   const depth = Math.max(ancestors.length, 1);
   // チップごとに、押したときに見せる「聞いた位置」は、そのチップのすぐ下の子のもの（いちばん下の親は、この子チャット）
   const crumbs = ancestors.map((id, i) => ({ id, below: ancestors[i + 1] ?? null }));

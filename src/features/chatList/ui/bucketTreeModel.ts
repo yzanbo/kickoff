@@ -14,7 +14,7 @@ const pinnedChat = (c: Chat) => c.pinned && !c.archived_at;
 
 /**
  * 固定したチャットと下書きを「固定」の小見出しのまとまり（種類 pinned）に分け、残りを返す
- * （状態順でも、中の段の「固定」は重ねない）
+ * （状態順でも、中の階層の「固定」は重ねない）
  */
 export function splitPinned<D extends TreeDraft>(bucket: ChatBucket<D>) {
   const pinnedChats = bucket.chats.filter(pinnedChat);

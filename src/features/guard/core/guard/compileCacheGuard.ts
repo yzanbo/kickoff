@@ -54,7 +54,7 @@ function findInWords(segment: Word[], depth: number): string | null {
   const viaEnvOption = args.some((w, at) => (w.text === "--env" && setsName(args[at + 1]?.text ?? "")) || (w.text.startsWith("--env=") && setsName(w.text.slice("--env=".length))));
   if (viaEnvOption) return `${command || "open"} --env NODE_COMPILE_CACHE=…`;
 
-  // sh -c '…' / bash -c "…" / eval '…' の中の文も見る（入れ子は 3 段まで）
+  // sh -c '…' / bash -c "…" / eval '…' の中の文も見る（入れ子は 3 重まで）
   if (depth >= 3) return null;
   const script = command === "eval" ? args.map((w) => w.text).join(" ") : shellScriptOf(words);
   return script ? scan(script, depth + 1) : null;

@@ -48,7 +48,7 @@ test("dbNoteFixEntry: 日付・失敗の種類と文の頭（1 行・80 文字�
   assert.match(dbNoteFixEntry("2026-11-12", "x".repeat(200), "a"), /「x{80}…」/);
 });
 
-test("appendDbNoteFix: 直し方の段の最後の行の次に足す。段がなければ終わりに見出しごと", () => {
+test("appendDbNoteFix: 直し方の節の最後の行の次に足す。節がなければ終わりに見出しごと", () => {
   const note = dbNoteTemplate("本番", "2026-11-01");
   const out = appendDbNoteFix(note, "- 新しい行");
   const lines = out.split("\n");
@@ -61,6 +61,6 @@ test("appendDbNoteFix: 直し方の段の最後の行の次に足す。段がな
   assert.equal(twice[twice.indexOf("- 次の行") - 1], "- 新しい行");
   assert.equal(appendDbNoteFix("# ノート\n\n本文\n", "- 行"), "# ノート\n\n本文\n\n## つながらないときの直し方\n\n- 行\n");
   assert.equal(appendDbNoteFix("", "- 行"), "## つながらないときの直し方\n\n- 行\n");
-  // 空の段（次の見出しがすぐ来る）
+  // 空の節（次の見出しがすぐ来る）
   assert.equal(appendDbNoteFix("## つながらないときの直し方\n## 次\n", "- 行"), "## つながらないときの直し方\n\n- 行\n\n## 次\n");
 });

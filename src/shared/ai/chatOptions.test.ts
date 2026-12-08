@@ -21,7 +21,7 @@ test("チャットの選択: アプリの既定の上に、プロジェクトの
     permission_mode: "plan",
     fast_mode: false,
   });
-  // 書いていない項目（undefined）は、次の段に従う
+  // 書いていない項目（undefined）は、次に優先されるものに従う
   assert.deepEqual(resolveChatOptions(settings, "claude", { claude: { model: "haiku" } }, { effort: undefined, fast_mode: false }), {
     model: "haiku",
     effort: "high",

@@ -7,7 +7,7 @@ const CLOSE_FALLBACK_MS = 400;
 
 /**
  * 開閉で高さがなめらかに変わる入れ物（サイドバーのプロジェクト・グループ・まとまりの開閉）。
- * 閉じる動きのあいだは中身を残し、閉じきったら外す。indent: 中身を段下げして縦の線でつなぐ（どこに入っているかが分かるように）
+ * 閉じる動きのあいだは中身を残し、閉じきったら外す。indent: 中身を字下げして縦の線でつなぐ（どこに入っているかが分かるように）
  */
 export function Collapse({ open, indent = false, children }: { open: boolean; indent?: boolean; children: ReactNode }) {
   const [mounted, setMounted] = useState(open);

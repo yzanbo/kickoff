@@ -55,7 +55,7 @@ export function textNoteMimeOf(kind: NoteFileKind): string | null {
   return TEXT_KIND_MIMES[kind] ?? null;
 }
 
-/** 隠しファイルか（パスのどれかの段が「.」で始まる。一覧では切り替えたときだけ出し、見るだけにする） */
+/** 隠しファイルか（パスのどれかの階層が「.」で始まる。一覧では切り替えたときだけ出し、見るだけにする） */
 export function isHiddenNotePath(path: string): boolean {
   return path.split("/").some((part) => part.startsWith("."));
 }

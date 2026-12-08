@@ -14,7 +14,7 @@ export function WhereBadge({ where, marks = [] }: { where: string; marks?: TextM
   );
 }
 
-/** チップの中のキーの文字（チップは中身を grid で中央に置くので、印で分かれた文字が段に分かれないよう 1 つに包む） */
+/** チップの中のキーの文字（チップは中身を grid で中央に置くので、印で分かれた文字が別々の行に分かれないよう 1 つに包む） */
 export function KeyText({ label, marks }: { label: string; marks: TextMarks }) {
   return (
     <span>

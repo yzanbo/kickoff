@@ -20,7 +20,7 @@ export interface HeadSpec {
   frame?: (section: ReactNode) => ReactNode;
   /** 開閉の記憶によらず開くか閉じるか（見出しを出さないまとまり） */
   open?: boolean;
-  /** 中身を段下げするか（既定 true） */
+  /** 中身を字下げするか（既定 true） */
   indent?: boolean;
   /** 開閉で包まず、中身をそのまま並べる（固定の小見出し） */
   bare?: boolean;
@@ -28,7 +28,7 @@ export interface HeadSpec {
   content?: ReactNode;
   /** 固定したチャット・下書きを「固定」の小見出し（種類 pinned の見出し）の下に分け、残りをこのクラスの要素に入れる */
   pinnedApart?: string;
-  /** 中の段の並びを包むクラス */
+  /** 中の階層の並びを包むクラス */
   childrenClass?: string;
   /** 行の一覧のクラス */
   rowsClass?: string;
@@ -37,7 +37,7 @@ export interface HeadSpec {
 export interface HeadContext<D extends TreeDraft = TreeDraft> {
   open: boolean;
   toggle(): void;
-  /** 中の段・アーカイブ済み・固定の小見出しのとき、外のまとまり */
+  /** 中の階層・アーカイブ済み・固定の小見出しのとき、外のまとまり */
   parent?: ChatBucket<D>;
 }
 
@@ -54,7 +54,7 @@ export interface BucketTreeProps<D extends TreeDraft = TreeDraft> {
   place: string;
   /** すべて開いて見せる（絞り込み中） */
   forceOpen?: boolean;
-  /** 中の段のとき、外のまとまり（BucketTree が自分で渡す） */
+  /** 中の階層のとき、外のまとまり（BucketTree が自分で渡す） */
   parent?: ChatBucket<D>;
 }
 
@@ -62,7 +62,7 @@ const BARE: HeadSpec = { head: null, wrap: null, bare: true };
 
 /**
  * まとまりの木を描く（サイドバーのプロジェクトのチャット一覧・要対応）。見出しは種類ごとの表 heads で決め、開閉はまとまりのキーで覚える
- * （アーカイブ済みは初めは閉じる。見出しのないまとめないまとまり all は覚えない）。中の段（children）とまとまりのアーカイブ済み（archived）は同じ形で再帰する。
+ * （アーカイブ済みは初めは閉じる。見出しのないまとめないまとまり all は覚えない）。中の階層（children）とまとまりのアーカイブ済み（archived）は同じ形で再帰する。
  * 最初に描く行の上限は、上から並ぶ順に配る（閉じているまとまりは 0）
  */
 export function BucketTree<D extends TreeDraft>(props: BucketTreeProps<D>) {
@@ -111,7 +111,7 @@ function BucketSection<D extends TreeDraft>({ tree, bucket, spec, open, toggle }
   return spec.frame ? spec.frame(section) : section;
 }
 
-/** 中身: 下書き → 行（中の段があれば、その木）→ まとまりのアーカイブ済み。pinnedApart なら固定したものを小見出しの下に分ける */
+/** 中身: 下書き → 行（中の階層があれば、その木）→ まとまりのアーカイブ済み。pinnedApart なら固定したものを小見出しの下に分ける */
 function BucketBody<D extends TreeDraft>({ tree, bucket, spec }: { tree: BucketTreeProps<D>; bucket: ChatBucket<D>; spec: HeadSpec }) {
   const archived = bucket.archived && <BucketTree {...tree} buckets={[bucket.archived]} parent={bucket} />;
   if (spec.pinnedApart !== undefined)
@@ -130,7 +130,7 @@ function BucketBody<D extends TreeDraft>({ tree, bucket, spec }: { tree: BucketT
   );
 }
 
-/** 行の一覧か、中の段の木（行のないときは何も描かない） */
+/** 行の一覧か、中の階層の木（行のないときは何も描かない） */
 function Rows<D extends TreeDraft>({ tree, bucket, spec, chats, sections }: { tree: BucketTreeProps<D>; bucket: ChatBucket<D>; spec: HeadSpec; chats: readonly Chat[]; sections?: readonly ChatBucket<D>[] }) {
   if (sections) {
     const nested = <BucketTree {...tree} buckets={sections} parent={bucket} />;
@@ -142,7 +142,7 @@ function Rows<D extends TreeDraft>({ tree, bucket, spec, chats, sections }: { tr
 
 /**
  * 固定したチャットと下書きを「固定」の小見出し（heads.pinned に外のまとまりを添えて引く）の下にまとめ、残りをその後ろに並べる
- * （状態順でも、中の段の「固定」は重ねない）。最初に描く行の上限は、分けても元のまとまりで 1 つ
+ * （状態順でも、中の階層の「固定」は重ねない）。最初に描く行の上限は、分けても元のまとまりで 1 つ
  */
 function PinnedApart<D extends TreeDraft>({ tree, bucket, spec, afterClass }: { tree: BucketTreeProps<D>; bucket: ChatBucket<D>; spec: HeadSpec; afterClass: string }) {
   const { pinned, regularChats, regularDrafts, regularSections, hasPinned, hasRegular } = splitPinned(bucket);

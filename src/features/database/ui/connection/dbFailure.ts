@@ -106,8 +106,8 @@ export function dbNoteFixEntry(today: string, error: string, fix: string): strin
 }
 
 /**
- * 手順ノートの「つながらないときの直し方」の終わりに 1 行足す（その段の最後の行の次。段がなければノートの終わりに見出しごと足す）。
- * ほかの段・例の行はそのまま
+ * 手順ノートの「つながらないときの直し方」の終わりに 1 行足す（その節の最後の行の次。節がなければノートの終わりに見出しごと足す）。
+ * ほかの節・例の行はそのまま
  */
 export function appendDbNoteFix(content: string, entry: string): string {
   const lines = content.split("\n");

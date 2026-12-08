@@ -2,7 +2,7 @@ import { DB_DIALECTS } from "./dialect";
 import type { DbEngine, DbWriteCheck } from "./types";
 import { tokenize, upper, type Token } from "./sqlTokens";
 
-// SQL の文の分け方と、読むだけの文かの判定（SQL のタブの ⌘↵ / ⇧⌘↵ と、読み取り専用の接続の 1 段目の守り）。
+// SQL の文の分け方と、読むだけの文かの判定（SQL のタブの ⌘↵ / ⇧⌘↵ と、読み取り専用の接続の 1 つ目の守り）。
 // 文字列・識別子・コメントの中の ; や語は数えない。MySQL の DELIMITER（手続きを作るときの区切りの付け替え）は扱わない。
 // MySQL の /*! … * /（版つきの実行されるコメント。MariaDB の /*M! … * / も）は中身を文として読む（コメントとして捨てると、中の INTO OUTFILE・DROP などが守りを素通りする）
 
@@ -94,7 +94,7 @@ const ACTING_PRAGMAS = new Set(["OPTIMIZE", "SHRINK_MEMORY", "WAL_CHECKPOINT", "
 const WRITE_WORDS = new Set(["INSERT", "UPDATE", "DELETE", "MERGE", "REPLACE", "UPSERT", "CREATE", "DROP", "ALTER", "TRUNCATE", "GRANT", "REVOKE", "COPY", "CALL", "DO"]);
 
 /**
- * 読むだけの文か（読み取り専用の接続で、流す前に断る 1 段目。DB 側の読み取り専用と合わせて守る）。
+ * 読むだけの文か（読み取り専用の接続で、流す前に断る 1 つ目の守り。DB 側の読み取り専用と合わせて守る）。
  * SELECT（INTO・ロックを除く）・WITH（中に書く文がない）・EXPLAIN（ANALYZE は後ろも読むだけのとき）・SHOW・DESCRIBE・VALUES・TABLE・
  * トランザクションの始め / 終わり（READ WRITE を除く）・SQLite の読むだけの PRAGMA。分からないものは書く文とみなす
  */
@@ -153,7 +153,7 @@ const DANGER_WORDS: Record<string, string> = { DROP: "DROP（消す）", TRUNCAT
 export function dangerReason(text: string, engine: DbEngine): string | null {
   if (isReadOnlyStatement(text, engine)) return null;
   const tokens = tokenize(text, engine).filter((t) => t.kind !== "comment");
-  // 括弧の深さごとの語（WHERE は文の外側の段で探す）
+  // 括弧の深さごとの語（WHERE は文の外側の階層で探す）
   let depth = 0;
   const words: { word: string; depth: number }[] = [];
   for (const t of tokens) {

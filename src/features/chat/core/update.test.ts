@@ -47,7 +47,7 @@ test("planChatUpdate: 名前は前後の空白を除き、空・長すぎる・�
   assert.equal(refusalOf(() => planChatUpdate(d, parent, { groupId: otherGroup.id })), "group_other_project");
 });
 
-test("applyChatUpdate: 値が同じ項目は変えず、変えたことを返す。アーカイブは子孫ごとで、作業中の子孫がいれば確かめの段で断る", () => {
+test("applyChatUpdate: 値が同じ項目は変えず、変えたことを返す。アーカイブは子孫ごとで、作業中の子孫がいれば変える前の確かめで断る", () => {
   const { store, d, group, parent } = setup();
   const { chat, changes } = applyChatUpdate(store.chats, planChatUpdate(d, parent, { title: " 新しい名前 ", pinned: false, groupId: group.id }));
   assert.deepEqual([chat.title, chat.group_id], ["新しい名前", group.id]);

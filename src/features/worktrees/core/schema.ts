@@ -48,8 +48,8 @@ export const worktreesTable = table(
 );
 
 /**
- * できなかった後片付け（v6）。終了の上限で打ち切った後片付けの、済ませられなかった段（steps）を残し、次の起動で画面が知らせる（知らせ終えたら消す）。
- * id は後片付けの ID。外付けから Mac 内のゴミ箱へ写す段は入れない（次の起動で続きを写す）
+ * できなかった後片付け（v6）。終了の上限で打ち切った後片付けの、済ませられなかった手順（steps）を残し、次の起動で画面が知らせる（知らせ終えたら消す）。
+ * id は後片付けの ID。外付けから Mac 内のゴミ箱へ写す手順は入れない（次の起動で続きを写す）
  */
 export const WORKTREES_SCHEMA_V6 = `
 CREATE TABLE worktree_cleanup_leftovers (

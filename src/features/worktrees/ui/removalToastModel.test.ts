@@ -10,7 +10,7 @@ test("名前はブランチ、ブランチのないワークツリーはフォ�
   assert.equal(cleanupName(null, "/r-worktrees/detached"), "detached");
 });
 
-test("後片付けの間の文: 外付けのディスクから写す段だけ割合を出す（割合がまだなければ出さない）", () => {
+test("後片付けの間の文: 外付けのディスクから写す手順だけ割合を出す（割合がまだなければ出さない）", () => {
   assert.equal(cleanupBusyText("feat-x", "pull", null), "ワークツリー「feat-x」の後片付けをしています…");
   assert.equal(cleanupBusyText("feat-x", "trash_copy", 0.4), "ワークツリー「feat-x」をゴミ箱へ移しています…（40%）");
   assert.equal(cleanupBusyText("feat-x", "trash_copy", null), "ワークツリー「feat-x」をゴミ箱へ移しています…");
@@ -27,7 +27,7 @@ test("後片付けの知らせの見せ方: 始まり・進み具合は回る印
   assert.equal(failed.kind === "failed" && failed.title, "本体を最新にできませんでした");
 });
 
-test("後片付けの失敗のダイアログ: 1 つなら段ごとの見出し、いくつもならまとめた見出し。理由と、あとから済ませる方法を段の順に", () => {
+test("後片付けの失敗のダイアログ: 1 つなら手順ごとの見出し、いくつもならまとめた見出し。理由と、あとから済ませる方法を手順の順に", () => {
   assert.equal(cleanupFailure("feat-x", [{ step: "docker", message: "x" }]).title, "コンテナとデータを消せませんでした");
   assert.equal(cleanupFailure("feat-x", [{ step: "remote", message: "x" }]).title, "リモートのブランチを消せませんでした");
   assert.equal(cleanupFailure("feat-x", [{ step: "trash_copy", message: "x" }]).title, "ゴミ箱へ写せませんでした");
@@ -50,7 +50,7 @@ test("後片付けの失敗のダイアログ: 1 つなら段ごとの見出し�
   );
 });
 
-test("前の終了で打ち切った後片付け: ワークツリーごとにできなかった段、本体の pull ならやり直し方", () => {
+test("前の終了で打ち切った後片付け: ワークツリーごとにできなかった手順、本体の pull ならやり直し方", () => {
   const { title, message } = leftoversDialog([
     { id: "a", project_id: 1, path: "/r-worktrees/feat-x", branch: "feat-x", steps: ["pull"], created_at: "2026-12-04T00:00:00Z" },
     { id: "b", project_id: 1, path: "/r-worktrees/old", branch: null, steps: ["remote"], created_at: "2026-12-04T00:00:00Z" },

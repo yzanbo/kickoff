@@ -60,7 +60,7 @@ export function DockerTab({ projectId }: { projectId: number }) {
         <DockerEngineDown engine={list} onOpen={() => void docker.openEngine()} onRetry={() => void docker.reload({ watch: true })} />
       ) : list.composes.length === 0 ? (
         <EmptyState icon={Container} title="compose のファイルがありません">
-          <p>本体と各ワークツリーの直下（compose.yaml・docker-compose.yml・compose.*.yaml など）と、2 段下までのフォルダの compose のファイルを探しました。</p>
+          <p>本体と各ワークツリーの直下（compose.yaml・docker-compose.yml・compose.*.yaml など）と、2 階層下までのフォルダの compose のファイルを探しました。</p>
           <p className="muted small">ファイルを足したら ［↻］ で取り直してください。</p>
         </EmptyState>
       ) : (

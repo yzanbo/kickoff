@@ -16,7 +16,7 @@ function sortNodes(nodes: TreeNode[]) {
   for (const node of nodes) sortNodes(node.children);
 }
 
-/** ファイルのパスの一覧から、フォルダの木を作る（いちばん上の段を返す。空のフォルダ empty_dirs も中のないフォルダとして出す） */
+/** ファイルのパスの一覧から、フォルダの木を作る（いちばん上の階層を返す。空のフォルダ empty_dirs も中のないフォルダとして出す） */
 export function buildTree({ files, ignored, empty_dirs = [] }: Pick<ProjectFiles, "files" | "ignored"> & Partial<Pick<ProjectFiles, "empty_dirs">>): TreeNode[] {
   const root: TreeNode = { name: "", path: "", dir: true, ignored: false, children: [] };
   const folders = new Map<string, TreeNode>([["", root]]);
@@ -101,7 +101,7 @@ export const joinTreePath = (folder: string, name: string) => (folder ? `${folde
 
 /**
  * 新しいファイル・フォルダの名前を使えないときの理由（使えるなら null）。「a/b.ts」のように「/」で途中のフォルダも書ける（VS Code と同じ）。
- * 空の段・「.」「..」・「\」は使えず、同じフォルダ（siblings）に同じ名前（最初の段が同じファイル、または「/」のない名前が同じもの）があれば断る
+ * 空の階層・「.」「..」・「\」は使えず、同じフォルダ（siblings）に同じ名前（最初の階層が同じファイル、または「/」のない名前が同じもの）があれば断る
  */
 export function newEntryNameError(siblings: readonly { name: string; dir: boolean }[], name: string): string | null {
   const parts = name.split("/");

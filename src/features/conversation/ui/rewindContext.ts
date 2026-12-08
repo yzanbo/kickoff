@@ -20,7 +20,7 @@ export interface RetryChange {
 /** 失敗した作業の直し方の選択肢（いちばん新しい作業が失敗で終わったときだけ） */
 export interface RetryChoices {
   failed: FailedTurn;
-  /** 1 段下げた推論の深さ（下げられなければ undefined） */
+  /** 1 段階下げた推論の深さ（下げられなければ undefined） */
   lower?: EffortLevel;
   /** 切り替えられるモデル（いまのモデルを除く） */
   models: { value: string; label: string }[];

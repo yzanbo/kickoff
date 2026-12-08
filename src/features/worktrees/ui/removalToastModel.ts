@@ -5,16 +5,16 @@ import { baseName } from "@/foundation/ui/lib/format";
 /** トーストとダイアログで呼ぶワークツリーの名前（ブランチ。ブランチのないワークツリーはフォルダの名前） */
 export const cleanupName = (branch: string | null, path: string): string => branch ?? baseName(path);
 
-/** すぐの段（確かめ → ゴミ箱へ移す → チャットを本体へ）の間 */
+/** すぐ済ませる手順（確かめ → ゴミ箱へ移す → チャットを本体へ）の間 */
 export const removingText = (name: string) => `ワークツリー「${name}」を消しています…`;
 
-/** 後片付けがなく、すぐの段で済んだ */
+/** 後片付けがなく、すぐ済ませる手順で済んだ */
 export const removedText = (name: string) => `ワークツリー「${name}」を消しました`;
 
 /** 割合 0〜1 の表記（「（40%）」。切り捨てるので、写し終える前に 100% と出さない） */
 const percentText = (ratio: number) => `（${Math.floor(ratio * 100)}%）`;
 
-/** 後片付けの間（外付けのディスクから写す段だけ、写した割合を出す） */
+/** 後片付けの間（外付けのディスクから写す手順だけ、写した割合を出す） */
 export function cleanupBusyText(name: string, step: WorktreeCleanupStep | null, progress: number | null): string {
   if (step !== "trash_copy") return `ワークツリー「${name}」の後片付けをしています…`;
   return `ワークツリー「${name}」をゴミ箱へ移しています…${progress === null ? "" : percentText(progress)}`;
@@ -23,7 +23,7 @@ export function cleanupBusyText(name: string, step: WorktreeCleanupStep | null, 
 /** ゴミ箱から外付けのディスクへ写し直している間 */
 export const restoreText = (label: string, progress: number) => `「${label}」をゴミ箱から戻しています…${percentText(progress)}`;
 
-/** 失敗した段ごとのダイアログの見出し（1 つだけ失敗したとき） */
+/** 失敗した手順ごとのダイアログの見出し（1 つだけ失敗したとき） */
 const FAILED_TITLES: Record<WorktreeCleanupStep, string> = {
   docker: "コンテナとデータを消せませんでした",
   remote: "リモートのブランチを消せませんでした",
@@ -31,7 +31,7 @@ const FAILED_TITLES: Record<WorktreeCleanupStep, string> = {
   trash_copy: "ゴミ箱へ写せませんでした",
 };
 
-/** 段ごとの、あとから自分で済ませる方法（ダイアログの末尾） */
+/** 手順ごとの、あとから自分で済ませる方法（ダイアログの末尾） */
 const STEP_HINTS: Record<WorktreeCleanupStep, string> = {
   docker: "コンテナとデータは、Docker の画面から消せます。",
   remote: "リモートのブランチは、GitHub から消せます。",
@@ -39,14 +39,14 @@ const STEP_HINTS: Record<WorktreeCleanupStep, string> = {
   trash_copy: "フォルダは外付けのディスクに残したままです。ゴミ箱から戻せます。",
 };
 
-/** 前の終了で打ち切った段の、あとから済ませる方法（pull は失敗でなく時間切れなので、手元の変更を片付ける案内は出さない） */
+/** 前の終了で打ち切った手順の、あとから済ませる方法（pull は失敗でなく時間切れなので、手元の変更を片付ける案内は出さない） */
 const LEFTOVER_HINTS: Record<WorktreeCleanupStep, string> = { ...STEP_HINTS, pull: "本体を最新にするには、本体のフォルダで git pull を流してください。" };
 
-/** 段の並びの順の、その段のあとから済ませる方法 */
+/** 手順の並びの順の、その手順のあとから済ませる方法 */
 const hintsOf = (steps: readonly WorktreeCleanupStep[], hints = STEP_HINTS): string[] =>
   (Object.keys(hints) as WorktreeCleanupStep[]).filter((s) => steps.includes(s)).map((s) => hints[s]);
 
-/** 後片付けが失敗したときのダイアログ（ワークツリーは消えている。できなかった段と理由と、あとから済ませる方法） */
+/** 後片付けが失敗したときのダイアログ（ワークツリーは消えている。できなかった手順と理由と、あとから済ませる方法） */
 export function cleanupFailure(name: string, errors: readonly WorktreeCleanupError[]): { title: string; message: string } {
   const title = errors.length === 1 ? FAILED_TITLES[errors[0].step] : "ワークツリーの後片付けの一部ができませんでした";
   const message = [
@@ -80,7 +80,7 @@ export function cleanupView(e: WorktreeCleanupEvent, name: string): CleanupView 
   }
 }
 
-/** 前の終了で打ち切った後片付けのダイアログ（ワークツリーごとに、できなかった段。あとから済ませる方法は最後にまとめる） */
+/** 前の終了で打ち切った後片付けのダイアログ（ワークツリーごとに、できなかった手順。あとから済ませる方法は最後にまとめる） */
 export function leftoversDialog(leftovers: readonly WorktreeCleanupLeftover[]): { title: string; message: string } {
   const blocks = leftovers.map((l) => [`ワークツリー「${cleanupName(l.branch, l.path)}」`, ...l.steps.map((s) => `・${WORKTREE_CLEANUP_STEP_LABELS[s]}`)].join("\n"));
   return {

@@ -22,7 +22,7 @@ export function relationOf(input: Record<string, unknown>): AiChatRelation | nul
   return typeof value === "string" && (AI_CHAT_RELATIONS as readonly string[]).includes(value) ? (value as AiChatRelation) : null;
 }
 
-/** AI が作れる子チャットの深さ（根のチャットから何段目までか。2 = 孫チャットまで。孫チャットからは子チャットを作れない） */
+/** AI が作れる子チャットの深さ（根のチャットからの深さの上限。2 = 孫チャットまで。孫チャットからは子チャットを作れない） */
 export const AI_CHILD_CHAT_MAX_DEPTH = 2;
 
 /** AI が作ったチャットの世代の上限（利用者が作ったチャット = 0。2 世代目のチャットからは作れない） */

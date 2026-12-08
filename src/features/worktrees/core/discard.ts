@@ -12,7 +12,7 @@ import { git } from "@/foundation/core/workplace/git";
 import { forgetWorktrees } from "@/foundation/core/workplace/worktrees";
 import { dropTrashRefs, saveBranchRef } from "@/features/git/core/index";
 
-/** 外付けのディスクのワークツリーを、すぐの段で入れておく隠しフォルダの名前（ワークツリーの置き場 <名前>-worktrees/ の中） */
+/** 外付けのディスクのワークツリーを、すぐ済ませる手順で入れておく隠しフォルダの名前（ワークツリーの置き場 <名前>-worktrees/ の中） */
 export const EXTERNAL_TRASH_DIR = ".kickoff-trash";
 
 /** ワークツリーの git の管理フォルダ（一番上の .git のファイルの gitdir:。相対なら一番上から。読めなければ 400） */
@@ -27,7 +27,7 @@ export async function adminDirOf(root: string): Promise<string> {
 
 /**
  * フォルダを入れる置き場（null = Kickoff のゴミ箱）。ゴミ箱と違うディスク（外付け）なら、名前の変更で移せる同じディスクの隣の隠しフォルダ
- * （ふつうは <名前>-worktrees/.kickoff-trash）。そこからゴミ箱へ写すのは後片付けの段（写し終わるまでは、ゴミ箱の件の覚え書きの place がここを指す）
+ * （ふつうは <名前>-worktrees/.kickoff-trash）。そこからゴミ箱へ写すのは後片付けの手順（写し終わるまでは、ゴミ箱の件の覚え書きの place がここを指す）
  */
 export async function placeFor(root: string, trashDir: string): Promise<string | null> {
   await fs.mkdir(trashDir, { recursive: true });

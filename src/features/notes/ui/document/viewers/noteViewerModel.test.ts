@@ -48,7 +48,7 @@ test("noteFileVersion: 一覧のその行の時刻が版。読み終えた一覧
   assert.deepEqual(noteFileVersion(undefined, "図/a.png"), { version: null, missing: false });
 });
 
-test("noteRawUrl: そのまま流すルートへ段ごとに URL の形にし、版をクエリに付ける（AI に見せないノートは別のルート）", () => {
+test("noteRawUrl: そのまま流すルートへ階層ごとに URL の形にし、版をクエリに付ける（AI に見せないノートは別のルート）", () => {
   assert.equal(noteRawUrl("http://x", 3, "notes", "資料/a #1.png", null), "http://x/api/projects/3/note/raw/%E8%B3%87%E6%96%99/a%20%231.png");
   assert.equal(noteRawUrl("http://x", 3, "notes", "a.mp4", "2026-12-03T01:02:03.456Z"), "http://x/api/projects/3/note/raw/a.mp4?v=2026-12-03T01%3A02%3A03.456Z");
   assert.equal(noteRawUrl("http://x", 3, "ai_hidden", "b.pdf", "t"), "http://x/api/projects/3/note/ai-hidden/raw/b.pdf?v=t");

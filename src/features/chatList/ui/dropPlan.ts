@@ -12,7 +12,7 @@ export const MIXED_PROJECTS_REASON = "違うプロジェクトのチャットが
 /** 親を選ばずに子チャットだけを、ほかのプロジェクトへ運んだとき（親を置いたまま移さない。親を選べば一緒に移る） */
 export const CHILD_TO_PROJECT_REASON = "子チャットだけをほかのプロジェクトへは移せません（親を選べば一緒に移ります）";
 
-/** 子チャットを受けない落とし先（ボードのグループの列・段）へ運んだとき */
+/** 子チャットを受けない落とし先（ボードのグループの列・レーン）へ運んだとき */
 const CHILD_NOT_HERE_REASON = "子チャットはここへは移せません";
 
 /**
@@ -152,7 +152,7 @@ export interface GroupDropHandles {
 export const groupPlanSize = (plan: GroupDropPlan<unknown>): number => plan.move.length + plan.restore.length + plan.detach.length + plan.foreign.length;
 
 /**
- * グループ（とグループなし。groupId は null）へ落としたとき（サイドバーのグループ・ボードのグループの列と段・下の欄の「移動」）。
+ * グループ（とグループなし。groupId は null）へ落としたとき（サイドバーのグループ・ボードのグループの列とレーン・下の欄の「移動」）。
  * グループへ移す・アーカイブから戻すのは作業中でもできるので、すべて扱う。先祖と一緒に運んだ子チャットは先祖についていくので除き、
  * 子チャットだけのものは親から外して入れる（作業中のものは外せないので除いて知らせる）。アーカイブ済みは戻して入れる（handles.archived がなければグループだけ移す）。
  * ほかのプロジェクトのチャットはそのプロジェクトへ移して入れる（planProjectMove と同じく除く）。もうそのグループにあるものは何もしない。

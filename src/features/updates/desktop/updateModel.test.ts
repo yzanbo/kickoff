@@ -42,7 +42,7 @@ test("手で確かめる: 確認中 → 最新の版です / 確かめられな�
   const fromReady = run(ready, { type: "checkStarted", manual: true });
   assert.deepEqual(run(fromReady, { type: "checkFailed", manual: true }), ready);
   assert.deepEqual(run(fromReady, { type: "found", version: "0.1.0-beta.2", manual: true, skipped: null }), ready);
-  // 確認中に重ねて押しても、前の様子は 1 段だけ持つ
+  // 確認中に重ねて押しても、前の様子は 1 つだけ持つ
   assert.deepEqual(run(checking, { type: "checkStarted", manual: true }), checking);
 });
 

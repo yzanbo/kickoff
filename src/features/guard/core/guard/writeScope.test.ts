@@ -66,7 +66,7 @@ test("書き込み先の守り: それ以外の外（ホームの設定・ほか
   assert.equal(ask.kind, "ask");
   assert.match(ask.kind === "ask" ? ask.title : "", /作業場所の外のファイルに書き込もうとしています/);
   assert.equal((await judgeFileWrite(path.join(claude, "settings.json"), facts(main))).kind, "ask");
-  // メモリのフォルダの外（projects の直下・memory でない段）は例外にしない
+  // メモリのフォルダの外（projects の直下・memory でない階層）は例外にしない
   assert.equal((await judgeFileWrite(path.join(claude, "projects", "-Users-x-app", "abc.jsonl"), facts(main))).kind, "ask");
   assert.equal((await judgeFileWrite(path.join(claude, "projects", "memory"), facts(main))).kind, "ask");
 });

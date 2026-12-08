@@ -149,7 +149,7 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
   useEffect(() => (aiHidden ? undefined : registerNoteSelection(projectId, path, () => editor.current?.selectedText() ?? "")), [projectId, path, aiHidden]);
   // 見るだけのファイルは何も保存しない（⌘S も効かせない）
   const save = readOnly ? () => {} : saveNow;
-  // 見出しが狭くて入らないときは、操作を段ごとに「…」へ移す（出すボタン・保存の様子が変わったら測り直す）
+  // 見出しが狭くて入らないときは、操作を段階ごとに「…」へ移す（出すボタン・保存の様子が変わったら測り直す）
   const viewKind = viewer === "text" ? null : viewer === "document" ? noteKind : viewer;
   const drawioEdit = diagram && !readOnly && doc.initial !== null ? { editing, set: (on: boolean) => setEditingPath(on ? path : null) } : null;
   const mainTarget = doc.initial !== null ? targets.main : null;

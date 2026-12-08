@@ -15,7 +15,7 @@ export interface DbTarget {
   /** SQLite のファイル（絶対パス） */
   file: string | null;
   ssl: DbSsl | null;
-  /** DB 側でも読み取り専用にしてつなぐ（読み取り専用の守りの 2 段目） */
+  /** DB 側でも読み取り専用にしてつなぐ（読み取り専用の 2 つ目の守り） */
   read_only: boolean;
   /**
    * DB の側の時間の上限（ミリ秒。AI の SQL だけ。PostgreSQL は statement_timeout、MySQL は max_execution_time（SELECT だけ）、MariaDB は max_statement_time。

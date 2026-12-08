@@ -14,7 +14,7 @@ function sortNodes(nodes: TreeNode[]) {
 }
 
 /**
- * ノートの一覧から木を作る（中身のないフォルダも出す。いちばん上の段を返す）。隠しファイル・隠しフォルダは ignored にする
+ * ノートの一覧から木を作る（中身のないフォルダも出す。いちばん上の階層を返す）。隠しファイル・隠しフォルダは ignored にする
  * （薄く描き、フォルダは中を開かない。コアは隠しフォルダの中を読まない）
  */
 export function buildNoteTree(entries: readonly NoteEntry[]): TreeNode[] {
@@ -46,7 +46,7 @@ export function buildNoteFileTree(entries: readonly NoteEntry[]): TreeNode[] {
 
 /**
  * ノートのフォルダのファイルを返すコアのルートの URL（route: file = HTML のノートが読むルート / raw = 画面がそのまま表示するファイルを流すルート）。
- * AI に見せないノートは …/note/ai-hidden/<route>/…（相対パスは <base> のパスで解くので、置き場はクエリでなくパスに入れる）。段ごとに URL の形にする（"" はフォルダそのもの）
+ * AI に見せないノートは …/note/ai-hidden/<route>/…（相対パスは <base> のパスで解くので、置き場はクエリでなくパスに入れる）。階層ごとに URL の形にする（"" はフォルダそのもの）
  */
 export function noteFileUrl(origin: string, projectId: number, area: NoteArea, route: "file" | "raw", path: string): string {
   return `${origin}/api/projects/${projectId}/note/${area === "ai_hidden" ? "ai-hidden/" : ""}${route}/${path.split("/").map(encodeURIComponent).join("/")}`;

@@ -10,7 +10,7 @@ const StrikethroughDelim = { resolve: "Strikethrough", mark: "StrikethroughMark"
 const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
 const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
 
-/** pos の文字（文字の単位。この段の外は -1。char は段の前を NaN で返すので、ここでそろえる） */
+/** pos の文字（文字の単位。読んでいる範囲の外は -1。char は範囲の前を NaN で返すので、ここでそろえる） */
 const unitAt = (cx: InlineContext, pos: number): number => (pos < cx.offset ? -1 : cx.char(pos));
 
 /** pos の手前の文字（コードポイント。範囲の外は null） */

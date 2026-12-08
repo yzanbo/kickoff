@@ -7,7 +7,7 @@ export function createCleanupLeftoverStore(db: DatabaseSync) {
   const rows = worktreeCleanupLeftoversTable.on(db);
   return {
     list: (): WorktreeCleanupLeftover[] => rows.list(),
-    /** 覚える（同じ後片付けの前のものは置き換える = 打ち切ったあとに済んだ段を外す） */
+    /** 覚える（同じ後片付けの前のものは置き換える = 打ち切ったあとに済んだ手順を外す） */
     put(leftover: Omit<WorktreeCleanupLeftover, "created_at">): void {
       rows.remove(leftover.id);
       rows.insert(leftover);

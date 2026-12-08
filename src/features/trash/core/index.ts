@@ -7,7 +7,7 @@ import { trashRoutes } from "./routes/trash";
 import { TrashService } from "./service";
 import { createTrashStore } from "./db/trash";
 
-/** ゴミ箱の API（入れる・種類の登録・片付けの段・元の場所の引き当て・取り込みのあと） */
+/** ゴミ箱の API（入れる・種類の登録・片付けの手順・元の場所の引き当て・取り込みのあと） */
 export type TrashApi = TrashService;
 export type { StoredTrashItem, TrashStore } from "./db/trash";
 export type { TrashKindDef } from "./kinds";

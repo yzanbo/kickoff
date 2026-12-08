@@ -51,7 +51,7 @@ export function expoPushResult(json: unknown): PushResult {
   throw new Error(`Expo Push が断りました: ${first?.message ?? JSON.stringify(json).slice(0, 200)}`);
 }
 
-/** Expo Push の送り手（Web Push の宛先は、まだ送らない = iPhone の Web の段で足す） */
+/** Expo Push の送り手（Web Push の宛先は、まだ送らない = iPhone の Web に対応するときに足す） */
 export function expoPushSender(fetchFn: typeof fetch = fetch): PushSender {
   return {
     async send(push: DevicePush, message: PushMessage): Promise<PushResult> {

@@ -26,7 +26,7 @@ export function createClient<C extends Contract, O = undefined>(contract: C, sen
   };
 }
 
-/** キーと入力から URL のパスを作る（:name は値を符号化して埋め、* は段ごとに符号化する。クエリは値のない項目を付けない・真偽値は "1" / "0"・並びは同じ名前を重ねる） */
+/** キーと入力から URL のパスを作る（:name は値を符号化して埋め、* は階層ごとに符号化する。クエリは値のない項目を付けない・真偽値は "1" / "0"・並びは同じ名前を重ねる） */
 export function urlOf(key: string, input?: Input): string {
   const params = input?.params ?? {};
   const path = splitKey(key)

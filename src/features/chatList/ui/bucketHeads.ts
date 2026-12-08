@@ -25,7 +25,7 @@ export const archivedKey = (projectId: number) => keyAt("archived", projectId, u
 /** 本体（新しいチャット・下書きの作業場所） */
 const MAIN_PLACE = { worktree_path: null, branch: null };
 
-/** プロジェクトのまとまり（並び projects を渡したときは、そこにないプロジェクトの段は作らない = undefined） */
+/** プロジェクトのまとまり（並び projects を渡したときは、そこにないプロジェクトのまとまりは作らない = undefined） */
 function projectHead(projectId: number, ctx: BucketContext, parent?: string): BucketHead | undefined {
   const project = ctx.projects?.find((p) => p.id === projectId);
   if (ctx.projects && !project) return undefined;
@@ -72,7 +72,7 @@ const archivedHead = (scope: number | undefined): BucketHead => ({
   projectId: scope,
 });
 
-/** その段で、チャットが入るまとまり（状態で分けるとき、columns にない列なら undefined） */
+/** その階層で、チャットが入るまとまり（状態で分けるとき、columns にない列なら undefined） */
 function levelHead(chat: Chat, by: BucketBy | undefined, ctx: BucketContext, columns: readonly BoardColumn[], scope: number | undefined, parent?: string): BucketHead | undefined {
   switch (by) {
     case undefined:
@@ -91,7 +91,7 @@ function levelHead(chat: Chat, by: BucketBy | undefined, ctx: BucketContext, col
 }
 
 /**
- * チャットが入るまとまり（いちばん外の段。パネルのタブのまとまりにも使う）: アーカイブ済みを抜き出すならアーカイブ済み → 固定を抜き出すなら固定 →
+ * チャットが入るまとまり（いちばん外の階層。パネルのタブのまとまりにも使う）: アーカイブ済みを抜き出すならアーカイブ済み → 固定を抜き出すなら固定 →
  * 分け方のまとまり。固定・アーカイブ済みはプロジェクトごと（状態だけで分けるときは、プロジェクトにまたがって 1 つ）
  */
 export function chatHead(

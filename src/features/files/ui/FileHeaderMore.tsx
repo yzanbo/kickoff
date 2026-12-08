@@ -12,8 +12,8 @@ import { previewToggleParts } from "./FileViewButtons";
 import { filesKeys } from "./keys";
 
 /**
- * 狭くて見出しに入らない操作の「…」のメニュー（FileHeader が詰めた段で出す）。VS Code で開く・折り返し・差分の前後と表示のしかたを入れ、
- * all（いちばん詰めた段）ならプレビューの切り替え・図の編集・保存も入れる。見出しのボタンと同じ名前・同じキーにする
+ * 狭くて見出しに入らない操作の「…」のメニュー（FileHeader が詰めた段階で出す）。VS Code で開く・折り返し・差分の前後と表示のしかたを入れ、
+ * all（いちばん詰めた段階）ならプレビューの切り替え・図の編集・保存も入れる。見出しのボタンと同じ名前・同じキーにする
  */
 export function FileHeaderMore({ absolutePath, line, wrap, preview, drawioEdit, onTogglePreview, goToDiff, save, all }: FileHeaderProps & { all: boolean }) {
   const menu = useContextMenu({ align: "end" });

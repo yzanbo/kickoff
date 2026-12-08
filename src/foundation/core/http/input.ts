@@ -27,7 +27,7 @@ export function idParam(c: Context, name = "id"): number {
   return parseId(c.req.param(name) ?? "");
 }
 
-/** パスの段の番号を読む（正の整数でなければ 400） */
+/** パスの階層に書いた番号を読む（正の整数でなければ 400） */
 export function parseId(raw: string): number {
   const id = Number(raw);
   if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(id)) throw new Invalid("ID の指定が正しくありません");

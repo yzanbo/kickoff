@@ -86,7 +86,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const rename = useChatRename(setError);
   // 絞り込み（アーカイブ・作業場所・名前）とボード／リスト／スイムレーン（覚えておく）
   const filters = useKanbanFilters();
-  // 表示・段・列の分け方（見え方から layout.ts の boardLayout が決める）。全プロジェクトのボードだけ、フィード（チャットごとの最新の返答を新しい順に）で見られる
+  // 表示・レーン・列の分け方（見え方から layout.ts の boardLayout が決める）。全プロジェクトのボードだけ、フィード（チャットごとの最新の返答を新しい順に）で見られる
   const { feed, view, lanes, laneSplit, byGroup } = layout;
   const feedData = useFeed(feed);
   const groupLaneDrop = useGroupLaneDrop(projectId, layout.groupLanes);
@@ -99,7 +99,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
   const projectIds = useMemo(() => (allProjects ? new Set(projects.map((p) => p.id)) : undefined), [allProjects, projects]);
   const shown = useKanbanChats({ chats, filters: { ...filters, matches: filters.search.matches }, projectIds });
   const drafts = useMemo(() => (projectIds ? allDrafts.filter((d) => projectIds.has(d.projectId)) : allDrafts), [allDrafts, projectIds]);
-  // 全プロジェクトのボードのプロジェクトの段は、見出しのドラッグで並べ替える（サイドバーと同じ並び）
+  // 全プロジェクトのボードのプロジェクトのレーンは、見出しのドラッグで並べ替える（サイドバーと同じ並び）
   const laneReorder = useProjectLaneReorder(allProjects);
   // 並び順（ボードの操作の行の「並び順」。列・まとまりの中もこの順）
   const { sort, setSort, compare } = useChatSort(projectIds ? [...projectIds] : projectId !== undefined ? [projectId] : []);
@@ -131,15 +131,15 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
     selection,
     openTitle: allProjects ? (chat) => `プロジェクト「${projectName(chat.project_id)}」で開く（そのプロジェクトの画面へ移ります）` : undefined,
     projectName: (chat) => (allProjects ? projectName(chat.project_id) : undefined),
-    // グループの列・グループの段では、カードをドラッグしてグループを移す（全プロジェクトのボードで、ほかのプロジェクトのグループへ落とすと、確かめてからプロジェクトも移す）
+    // グループの列・グループのレーンでは、カードをドラッグしてグループを移す（全プロジェクトのボードで、ほかのプロジェクトのグループへ落とすと、確かめてからプロジェクトも移す）
     drag: byGroup
       ? { hint: allProjects ? "ドラッグでグループを移す（ほかのプロジェクトのグループへ落とすと、確かめてからそのプロジェクトへ移します）" : "ドラッグでグループを移す" }
       : groupLaneDrop.laneProps
-        ? { hint: "ドラッグでほかのグループの段へ移す" }
+        ? { hint: "ドラッグでほかのグループのレーンへ移す" }
         : undefined,
   });
-  // 状態の列（段に分けるときは、段（グループ・作業場所・プロジェクト）ごとに状態の列。段には、その段に入る作成先の下書きも入る）。
-  // 状態で分けないときは、段だけで分ける（段に分けなければ見出しのないまとまり 1 つ。中のチャットは最後に動いた順）
+  // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
+  // 状態で分けないときは、レーンだけで分ける（レーンに分けなければ見出しのないまとまり 1 つ。中のチャットは最後に動いた順）
   const buckets = useChatBuckets(shown, {
     by: layout.bucketBy,
     project: projectId,
@@ -149,7 +149,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
     sort: compare,
   });
   /**
-   * 段・アーカイブ済みのまとまりの開閉を覚える場所（ボードごと。列・段はまとまりのキーで分ける。覚えた開閉を消さないよう、
+   * レーン・アーカイブ済みのまとまりの開閉を覚える場所（ボードごと。列・レーンはまとまりのキーで分ける。覚えた開閉を消さないよう、
    * ボードがパネルを持っていたときと同じ名前のまま）
    */
   const foldPlace = `board:${panelKey("kanban", projectId ?? "all")}`;
@@ -175,7 +175,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
       view={feed ? "feed" : view}
       onView={(next) => patch({ view: next })}
       feed={allProjects}
-      // 列の分け方（「状態」「グループ」のオン・オフ。どちらのボードも同じ形）。フィードは返答の新しい順の 1 列なので、段・列の分け方・並び順を出さない
+      // 列の分け方（「状態」「グループ」のオン・オフ。どちらのボードも同じ形）。フィードは返答の新しい順の 1 列なので、レーン・列の分け方・並び順を出さない
       columns={feed ? undefined : <BoardColumnsToggle />}
       viewOptions={
         !feed && (

@@ -83,7 +83,7 @@ export interface ChatOptions {
   fast_mode: boolean;
 }
 
-/** 選択の一部（送るとき・送信待ち・プロジェクトの既定）。書いていない項目は、次の段（送るとき → プロジェクト → アプリ）に従う */
+/** 選択の一部（送るとき・送信待ち・プロジェクトの既定）。書いていない項目は、優先の順（送るとき → プロジェクト → アプリ）で次のものに従う */
 export type ChatOptionsPatch = Partial<ChatOptions>;
 
 export const PROVIDER_BASE_CHAT_OPTIONS: ChatOptions = { model: null, effort: null, permission_mode: "default", fast_mode: false };

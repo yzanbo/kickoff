@@ -10,7 +10,7 @@ import { useChatLayout, type ChatOrder } from "./chatLayout";
 import { useVisibleProjects } from "@/features/projects/ui";
 
 /**
- * サイドバー・パネルのタブ（一覧のペイン）で同じ分け方: 段はまとめ方（グループ・作業場所）の中を、状態順なら状態ごとに分ける
+ * サイドバー・パネルのタブ（一覧のペイン）で同じ分け方: 中の階層はまとめ方（グループ・作業場所）の中を、状態順なら状態ごとに分ける
  * （まとめない × 最近動いた順・手動は分けない）。まとまりの中は手動ならドラッグで並べた順（byManual。ほかは最後に動いた順 = bucketChats の既定）。
  * まとめないときは固定・アーカイブ済みを 1 つのまとまりに、まとめるときはまとまりごとの先頭・いちばん下に入れる
  */
@@ -51,7 +51,7 @@ export function useChatOrder(chats: readonly Chat[], project: number | undefined
   });
   return useMemo(() => {
     const ids = flattenBucketChats(buckets).map((c) => c.id);
-    // 全プロジェクトで分けたときは、プロジェクトの中のまとまりを範囲にする（中の段がなければプロジェクト）
+    // 全プロジェクトで分けたときは、プロジェクトの中のまとまりを範囲にする（中の階層がなければプロジェクト）
     const scope = bucketScopes(project === undefined ? buckets.flatMap((b) => b.children ?? [b]) : buckets);
     return { ids, index: new Map(ids.map((id, i) => [id, i])), scope };
   }, [buckets, project]);

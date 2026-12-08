@@ -3,11 +3,11 @@ import type { BusEvent, BusInput } from "@shared/foundation/contract";
 import { noteSyncSince, syncStart } from "@/foundation/core/system/stallWatch";
 
 /**
- * 配る前に通す段（機能が use で登録する。例: chat の書きかけの返答をまとめる段 `@/features/chat/core/deltaStage.ts`）。
- * 段は知らない種類をそのまま通す
+ * 配る前に通す工程（機能が use で登録する。例: chat の書きかけの返答をまとめる工程 `@/features/chat/core/deltaStage.ts`）。
+ * 工程は知らない種類をそのまま通す
  */
 export interface BusStage {
-  /** 受け取ったら true（その場では配らない。あとで emit で、次の段から通して配る） */
+  /** 受け取ったら true（その場では配らない。あとで emit で、次の工程から通して配る） */
   accept?(event: BusInput, emit: (event: BusInput) => void): boolean;
   /** 配る直前に知らせを足し直す（offset を付けるなど） */
   track?(event: BusInput): BusEvent;
@@ -16,7 +16,7 @@ export interface BusStage {
 }
 
 /**
- * コア内の変更をクライアント（SSE）へ配る運び手。機能の言葉は持たず、配る前の段（BusStage）を登録の順に通す。
+ * コア内の変更をクライアント（SSE）へ配る運び手。機能の言葉は持たず、配る前の工程（BusStage）を登録の順に通す。
  * 知らせはすべてここを通るので、どの購読者から見ても順は変わらない
  */
 export class Bus {
@@ -28,7 +28,7 @@ export class Bus {
     this.emitter.setMaxListeners(0);
   }
 
-  /** 配る前の段を足す（登録の順に通す） */
+  /** 配る前の工程を足す（登録の順に通す） */
   use(stage: BusStage): void {
     this.stages.push(stage);
   }
@@ -42,7 +42,7 @@ export class Bus {
     for (const stage of this.stages) stage.flush?.();
   }
 
-  /** from 番目の段から通す（受け取った段は、あとで次の段から通す） */
+  /** from 番目の工程から通す（受け取った工程は、あとで次の工程から通す） */
   private pass(event: BusInput, from: number): void {
     for (let i = from; i < this.stages.length; i++) {
       if (this.stages[i].accept?.(event, (later) => this.pass(later, i + 1))) return;

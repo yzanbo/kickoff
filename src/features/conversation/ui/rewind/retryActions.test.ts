@@ -16,7 +16,7 @@ test("失敗の直す操作: いちばん新しい作業が失敗で終わった
   assert.equal(failedTurnOf([...base, makeEvent(3, "result", { status: "failed" }), makeEvent(4, "notice", { message: "…" })])?.resultId, 3);
 });
 
-test("失敗の直す操作: 推論の深さを 1 段下げる（選べるものの中で。決まっていなければ既定から、既定も分からなければ中）", () => {
+test("失敗の直す操作: 推論の深さを 1 段階下げる（選べるものの中で。決まっていなければ既定から、既定も分からなければ中）", () => {
   const all = ["low", "medium", "high", "xhigh", "max"] as const;
   assert.equal(lowerEffort("high", null, all), "medium");
   assert.equal(lowerEffort("low", null, all), undefined);

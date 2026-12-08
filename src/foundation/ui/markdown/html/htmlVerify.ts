@@ -1,6 +1,6 @@
 // 木にしたあとの 2 回目の確かめ: HTML から作った要素（data.kickoffHtml）のタグ・属性・値を、もう一度一覧（htmlAllowlist.ts）と照らす。
 // 読み取り（htmlTokens.ts・htmlTree.ts）に誤りがあっても、一覧にないものは描かない。
-// Kickoff が付ける印（md-html のクラス・ファイルのチップ・数式・薄く出す段）は、この確かめのあとに付ける
+// Kickoff が付ける印（md-html のクラス・ファイルのチップ・数式・薄く出す段階）は、この確かめのあとに付ける
 import type { Element, ElementContent, Root } from "hast";
 import { ATTRIBUTE_BY_PROP, HTML_ATTRIBUTES, HTML_ID_PREFIX, HTML_TAGS } from "./htmlAllowlist";
 import { buildHtml } from "./htmlTree";

@@ -46,7 +46,7 @@ test("URL: 日本語の記号・句読点・全角の形・ひらがな・… �
     ["‘https://example.com’", `<p>‘${link("https://example.com")}’</p>`],
     // 半角の記号のあとに止まる文字
     ["https://example.com.」", `<p>${link("https://example.com")}.」</p>`],
-    // www. の形も同じ（文から探す段で拾うもの・読み取りの段で拾うもの）
+    // www. の形も同じ（文から探す工程で拾うもの・読み取りの工程で拾うもの）
     ["「www.example.com」です", `<p>「${link("http://www.example.com", "www.example.com")}」です</p>`],
     ["www.example.comです", `<p>${link("http://www.example.com", "www.example.com")}です</p>`],
   ];

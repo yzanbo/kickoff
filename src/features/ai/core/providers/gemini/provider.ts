@@ -42,7 +42,7 @@ export function agySessionMissing(error: unknown): boolean {
   return false;
 }
 
-/** agy のプラン表示名（"Google AI Pro"・"Antigravity Starter Quota" など）を小文字のプラン段（"pro"・"starter"）に整える。未知の表記はそのまま */
+/** agy のプラン表示名（"Google AI Pro"・"Antigravity Starter Quota" など）を小文字のプランの種類（"pro"・"starter"）に整える。未知の表記はそのまま */
 function normalizeAgyPlan(raw: string): string {
   const match = /^(?:Google\s+AI|Antigravity)\s+([A-Za-z]+)(?:\s+(?:Quota|Plan|Tier))?$/i.exec(raw);
   return match ? match[1].toLowerCase() : raw;

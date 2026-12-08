@@ -110,7 +110,7 @@ function ago(at: number, now: number): string {
   return sec < 60 ? `${sec} 秒前` : `${Math.round(sec / 60)} 分前`;
 }
 
-/** 送ったときの様子の段（このチャットのプロジェクトのものだけ。なければ空） */
+/** 送ったときの様子の行（このチャットのプロジェクトのものだけ。なければ空） */
 function sentLines(input: UserViewTextInput): string[] {
   const { sent } = input;
   if (!sent) return ["このチャットの最後の発言を送ったときの様子は、覚えていません（画面から送っていない・アプリを起動し直したなど）。"];

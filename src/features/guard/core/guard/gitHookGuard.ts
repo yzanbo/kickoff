@@ -78,7 +78,7 @@ function gitHookDeniedReason(what: string): string {
   return `Kickoff では ${what} で git のフック（コミット時・push 時の確かめ）を飛ばせません。フックが落ちたなら、出力を読んで原因を直してから、同じコマンドをフックを付けたまま流し直してください。利用者が飛ばすと決めたときは、利用者に自分のターミナルで流してもらってください`;
 }
 
-/** ツールの呼び出しが git のフックを飛ばすコマンド（Bash）なら断る（sh -c '…' / bash -c "…" の中の文も、入れ子 3 段まで見る） */
+/** ツールの呼び出しが git のフックを飛ばすコマンド（Bash）なら断る（sh -c '…' / bash -c "…" の中の文も、入れ子 3 重まで見る） */
 export function evaluateGitHookBypass(toolName: string, input: Record<string, unknown>): DenyVerdict {
   if (toolName !== "Bash" || typeof input.command !== "string") return { kind: "pass" };
   const found = scanCommands(input.command, findInWords);

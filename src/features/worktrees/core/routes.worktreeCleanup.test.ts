@@ -1,4 +1,4 @@
-// ワークツリーを消すと、すぐの段で返して後片付けを裏で続ける: 知らせ（始まり・進み具合・済んだ・失敗）・重ねた頼みは 409・
+// ワークツリーを消すと、すぐ済ませる手順で返して後片付けを裏で続ける: 知らせ（始まり・進み具合・済んだ・失敗）・重ねた頼みは 409・
 // 外付けから Mac 内のゴミ箱へ写す・終わるときに上限まで待ち、打ち切ったら次の起動で知らせが取れる
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -33,7 +33,7 @@ function cleanupEvents(ctx: Ctx): WorktreeCleanupEvent[] {
   return seen;
 }
 
-/** 待たせておける段（終わらせるまで続く） */
+/** 待たせておける手順（終わらせるまで続く） */
 function heldStep(step: "pull" | "trash_copy") {
   let finish = () => {};
   const done = new Promise<void>((resolve) => (finish = resolve));
@@ -41,7 +41,7 @@ function heldStep(step: "pull" | "trash_copy") {
   return { step, run: () => done, finish: () => finish() };
 }
 
-test("本体を最新にする片付けは、すぐの段で返し（後片付けの ID）、裏で pull して始まり・進み具合・済んだを頼んだウィンドウの ID つきで知らせる", async () => {
+test("本体を最新にする片付けは、すぐ済ませる手順で返し（後片付けの ID）、裏で pull して始まり・進み具合・済んだを頼んだウィンドウの ID つきで知らせる", async () => {
   const ctx = setup({ features: ["worktrees"] });
   const { dir: repo } = gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const remote = bareRemote(repo);
@@ -69,7 +69,7 @@ test("本体を最新にする片付けは、すぐの段で返し（後片付�
   assert.deepEqual((await ctx.api("GET /api/worktree-cleanups")).body, { running: [], leftovers: [] });
 });
 
-test("後片付けがなければ、応答の cleanup_id は null で、すぐの段で済んだこと（removed）だけを頼んだウィンドウの ID つきで知らせる", async () => {
+test("後片付けがなければ、応答の cleanup_id は null で、すぐ済ませる手順で済んだこと（removed）だけを頼んだウィンドウの ID つきで知らせる", async () => {
   const ctx = setup({ features: ["worktrees"] });
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const wt = await worktreeOf(ctx, "feat/plain");
@@ -81,7 +81,7 @@ test("後片付けがなければ、応答の cleanup_id は null で、すぐ�
   assert.equal(ctx.worktreeCleanups.count(), 0);
 });
 
-test("後片付けができなければ（本体を最新にできない）、消すのは済ませたまま、できなかった段と理由を知らせる", async () => {
+test("後片付けができなければ（本体を最新にできない）、消すのは済ませたまま、できなかった手順と理由を知らせる", async () => {
   const ctx = setup({ features: ["worktrees"] });
   gitRepo({ dir: ctx.project.repo_path, files: { "a.txt": "a\n" } });
   const wt = await worktreeOf(ctx, "feat/nopull");
@@ -119,7 +119,7 @@ test("外付けの隠しフォルダにある件は、後片付けで Mac 内の
   fs.writeFileSync(path.join(wt.root, "b.txt"), "b\n");
   assert.equal((await remove(ctx, wt.path, { force: true })).status, 200);
   const [listed] = (await ctx.api("GET /api/projects/:projectId/trash", { params: { projectId: ctx.project.id } })).body;
-  // すぐの段で隣の隠しフォルダへ移したのと同じ形にする（違うディスクはテストで作れないので、置き場ごと移して覚え書きを書き換える）
+  // すぐ済ませる手順で隣の隠しフォルダへ移したのと同じ形にする（違うディスクはテストで作れないので、置き場ごと移して覚え書きを書き換える）
   const item = ctx.trashBin.items.get(listed.id)!;
   const hidden = path.join(path.dirname(wt.root), ".kickoff-trash");
   const stored = path.join(ctx.trashBin.dirOf("worktree"), item.id);
@@ -151,7 +151,7 @@ test("外付けの隠しフォルダにある件は、後片付けで Mac 内の
   assert.deepEqual(restored, []);
 });
 
-test("終わるときは後片付けを上限まで待ち、打ち切ったら済ませられなかった段を残す。次の起動で取れ、知らせ終えたら消せる", async () => {
+test("終わるときは後片付けを上限まで待ち、打ち切ったら済ませられなかった手順を残す。次の起動で取れ、知らせ終えたら消せる", async () => {
   const dbFile = path.join(tempDir(), "kickoff.db");
   const clock = manualClock();
   const first = setup({ features: ["worktrees"], dbFile, clock });
@@ -161,7 +161,7 @@ test("終わるときは後片付けを上限まで待ち、打ち切ったら�
   const settled = first.worktreeCleanups.settle(25_000);
   quick.finish();
   assert.equal(await settled, true);
-  // 上限を過ぎても終わらないもの（写す段は次の起動で続きを写すので残さない）
+  // 上限を過ぎても終わらないもの（写す手順は次の起動で続きを写すので残さない）
   const slow = heldStep("pull");
   const id = first.worktreeCleanups.start({
     projectId: first.project.id,

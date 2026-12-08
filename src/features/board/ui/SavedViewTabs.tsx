@@ -11,7 +11,7 @@ import { useSavedViews } from "./useSavedViews";
 const VIEW_DRAG_TYPE = "application/x-kickoff-board-view";
 
 /**
- * ボードの操作の行の上の、保存したビューのタブ。押すとそのビューの見え方（表示・段・列の分け方・並び順・
+ * ボードの操作の行の上の、保存したビューのタブ。押すとそのビューの見え方（表示・レーン・列の分け方・並び順・
  * アーカイブ）を当て、いまの見え方に合うビューを選択中に見せる。「＋ 今のビューを新規保存」でいまの見え方に名前を付けて足し、
  * タブのドラッグで並べ替え、右クリックで名前の変更・いまの見え方で上書き・削除。いまの見え方と同じビューがもうあれば「今のビューを新規保存」は押せなくし、
  * どのビューと同じかを横に書く（同じ見え方のビューを 2 つ作らない）。全プロジェクトのボードとプロジェクトのボード（
@@ -57,7 +57,7 @@ export function SavedViewTabs() {
             className="board-view-add"
             disabled={Boolean(duplicate)}
             onClick={() => setAdding(true)}
-            title={duplicate ? sameViewExistsText(duplicate.name) : "いまの表示・段・列の分け方・並び順・絞り込みに名前を付けて保存する"}
+            title={duplicate ? sameViewExistsText(duplicate.name) : "いまの表示・レーン・列の分け方・並び順・絞り込みに名前を付けて保存する"}
           >
             <Plus size={12} aria-hidden /> 今のビューを新規保存
           </button>

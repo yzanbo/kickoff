@@ -17,7 +17,7 @@ interface ChatLineageEntry {
 
 /** このチャットの子孫（子・孫…）の 1 つ */
 interface ChatChildEntry extends ChatLineageEntry {
-  /** このチャットから何段下か（1 = 子・2 = 孫） */
+  /** このチャットからの深さ（1 = 子・2 = 孫） */
   depth: number;
   /** 親（子ならこのチャット、孫ならその親の子チャット）の ID */
   parentId: number;
@@ -104,7 +104,7 @@ function childrenTree(store: Pick<ChatStoreDeps, "chats" | "events" | "projects"
 export function chatContextNote(chat: ChatContext): string | null {
   const parent = chat.ancestors.at(-1);
   if (!parent && chat.children.length === 0) return null;
-  // 根のチャットから何段目か（0 = 根・1 = 子・2 = 孫）
+  // 根のチャットからの深さ（0 = 根・1 = 子・2 = 孫）
   const depth = chat.ancestors.length;
   const lines = [`Kickoff からの文脈（利用者の発言ではありません）:`];
   if (parent) {

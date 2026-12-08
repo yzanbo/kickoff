@@ -13,7 +13,7 @@ import { mount } from "./mount";
 type Item = { id: number; name: string };
 type Project = { id: number; repo_path: string };
 
-/** 偽の取り決め（並びはわざと引数の段を先にする） */
+/** 偽の取り決め（並びはわざと引数の階層を先にする） */
 const contract = {
   "GET /api/items/:itemId": route<never, Item>(),
   "GET /api/items/first": route<never, Item>(),
@@ -40,7 +40,7 @@ function appWith(projects: Project[] = []) {
       projectId: idParam((id) => projects.find((p) => p.id === id), "プロジェクトが見つかりません"),
     },
     "GET /api/items/:itemId": { run: ({ itemId }) => itemId },
-    "GET /api/items/first": { run: () => ({ id: 0, name: "決まった段" }) },
+    "GET /api/items/first": { run: () => ({ id: 0, name: "決まった階層" }) },
     "POST /api/items": { body: z.object({ name: z.string().min(1) }), run: ({ body }) => ({ id: 2, name: body.name }) },
     "POST /api/items/check": { body: z.object({ note: z.string().optional() }), run: ({ body }) => ({ note: body.note ?? null }) },
     "GET /api/items": { query: z.object({ tag: z.array(z.string()).optional(), open: z.enum(["0", "1"]).optional() }), run: ({ query }) => [...(query.tag ?? []), query.open ?? "-"] },
@@ -93,9 +93,9 @@ test("mount: 番号でない :itemId は 400、なければ 404、形の違う�
   assert.equal((await app.request("/api/items/1/codes/ABC")).status, 400);
 });
 
-test("mount: 決まった文字の段を引数の段より先に登録する（取り決めの並びによらない）", async () => {
+test("mount: 決まった文字の階層を引数の階層より先に登録する（取り決めの並びによらない）", async () => {
   const { app } = appWith();
-  assert.deepEqual(await (await app.request("/api/items/first")).json(), { id: 0, name: "決まった段" });
+  assert.deepEqual(await (await app.request("/api/items/first")).json(), { id: 0, name: "決まった階層" });
   assert.deepEqual(await (await app.request("/api/items/1")).json(), { id: 1, name: "あ" });
 });
 

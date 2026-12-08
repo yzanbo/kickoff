@@ -124,7 +124,7 @@ export function useWorkspaceRows({
   const groups = buckets.filter((b) => b.kind === "group").map(withUnplaced);
   const ungroupedBucket = main.find((b) => b.kind === "ungrouped");
   const ungrouped = ungroupedBucket && withUnplaced(ungroupedBucket);
-  // 見出しの下の一覧: グループ別ならグループなしのまとまり、まとめないなら all、作業場所別・状態順なら見出しのまとまりを中の段に持つ all
+  // 見出しの下の一覧: グループ別ならグループなしのまとまり、まとめないなら all、作業場所別・状態順なら見出しのまとまりを中の階層に持つ all
   const mainBucket: Bucket =
     ungrouped ?? (main[0]?.kind === "all" ? main[0] : { key: projectKey(projectId), kind: "all", label: "", chats: mainRows, drafts: [], counts: ZERO, children: main.map(withUnplaced) });
   const { before, after } = showGroups ? splitAtUngrouped(groups, (b) => b.group!.id, groupIds, ungroupedAt) : { before: groups, after: [] };

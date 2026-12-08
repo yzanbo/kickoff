@@ -11,7 +11,7 @@ import { disconnectConnection } from "@/features/database/ui/state/sqlSessions";
 
 /** 接続のメニューが開く先（DB クライアントの中からはその DB クライアント。全 DB の左の行からは、選んで右に開いてから頼む） */
 export interface ConnectionMenuActions extends Pick<DbClientActions, "projectId" | "worktreeOf" | "openEr" | "openNote" | "editConnection" | "showPrep"> {
-  /** 接続を木で開く（閉じていた段を読むとつながる） */
+  /** 接続を木で開く（閉じていた階層を読むとつながる） */
   focus(connection: DbConnection): void;
   /** 新しい SQL のタブを開く */
   openSql(connection: DbConnection): void;
@@ -30,7 +30,7 @@ export function ConnectionMenu({ at, connection: c, actions: client, onClose }: 
     if (dbs) client.openEr(c, { database: dbs.current ?? dbs.databases[0] ?? null, schema: dbs.has_schemas ? "public" : null }, null);
   };
 
-  /** 「接続する」: 左の木で開き（閉じていた段を読むとつながる）、開いたままの木でもつなぎ直す（失敗は木の行に出る） */
+  /** 「接続する」: 左の木で開き（閉じていた階層を読むとつながる）、開いたままの木でもつなぎ直す（失敗は木の行に出る） */
   const connect = () => {
     client.focus(c);
     dbApi("GET /api/projects/:projectId/db-connections/:connectionId/databases", dbAt(client.projectId, c.id, client.worktreeOf(c.id))).catch(() => undefined);

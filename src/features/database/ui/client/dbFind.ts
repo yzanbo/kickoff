@@ -67,7 +67,7 @@ export function findDbItems(sources: readonly DbFindSource[], query: string, lim
     .map((h) => h.item);
 }
 
-/** 左の木で開いている場所（接続ごとの段のキー。PostgreSQL はスキーマの段、ほかは DB の段） */
+/** 左の木で開いている場所（接続ごとの階層のキー。PostgreSQL はスキーマの階層、ほかは DB の階層） */
 export function openTreePaths(openKeys: readonly string[], connectionId: number, engine: DbEngine): DbObjectPath[] {
   const level = DB_DIALECTS[engine].hasSchemas ? "schema" : "database";
   return openKeys.flatMap((k) => {

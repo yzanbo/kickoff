@@ -5,7 +5,7 @@ import { Bus, type BusStage } from "./bus";
 
 const event = (id: number): BusInput => ({ type: "project_deleted", id });
 
-test("Bus: 段は登録の順に通り、受け取った段があとで流したものは次の段から通って配られる", () => {
+test("Bus: 工程は登録の順に通り、受け取った工程があとで流したものは次の工程から通って配られる", () => {
   const bus = new Bus();
   const seen: BusEvent[] = [];
   const order: string[] = [];
@@ -42,11 +42,11 @@ test("Bus: 段は登録の順に通り、受け取った段があとで流した
     { type: "project_deleted", id: 20 },
     { type: "project_deleted", id: 10 },
   ]);
-  // 受け取ったものを流すときは、受け取った段の次（counter）から通す
+  // 受け取ったものを流すときは、受け取った工程の次（counter）から通す
   assert.deepEqual(order, ["holder:project_deleted", "holder:project_deleted", "counter:project_deleted", "counter:project_deleted"]);
 });
 
-test("Bus: 段がなければそのまま配り、購読をやめたら届かない", () => {
+test("Bus: 工程がなければそのまま配り、購読をやめたら届かない", () => {
   const bus = new Bus();
   const seen: BusEvent[] = [];
   const off = bus.subscribe((e) => seen.push(e));

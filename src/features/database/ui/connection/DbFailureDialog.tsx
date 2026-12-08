@@ -75,7 +75,7 @@ export function DbFailureDialog({
   error: string;
   /** 手順ノートを DB クライアントのタブで開く（なければ作ってから） */
   onNote: () => void;
-  /** 開いていた段を読み直す（なければ出さない） */
+  /** 開いていた階層を読み直す（なければ出さない） */
   onRetry?: () => void;
   /** つなぐ前の準備のダイアログを出す（準備のコマンドがあるときだけ出す） */
   onPrep: () => void;

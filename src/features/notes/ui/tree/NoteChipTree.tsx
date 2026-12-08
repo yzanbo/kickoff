@@ -22,7 +22,7 @@ interface Props {
   onExpand: (path: string) => void;
   /** ノート・フォルダ（ほかの欄からのこともある）を、この木のフォルダ（"" は直下）へ落とした */
   onDropInto: (drag: NoteDragData, folder: string) => void;
-  /** ドラッグを重ねている落とす先のフォルダ（"" は直下。null は重ねていない）。木の段をまたいで 1 つなので、NoteChipSection が持つ */
+  /** ドラッグを重ねている落とす先のフォルダ（"" は直下。null は重ねていない）。木の階層をまたいで 1 つなので、NoteChipSection が持つ */
   dropTarget: string | null;
   onDropTarget: (folder: string | null) => void;
   /** ノートを開く（place を省けば設定の開き方） */

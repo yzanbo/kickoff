@@ -16,7 +16,7 @@ function place(root: string, files: Record<string, string>) {
   }
 }
 
-test("findComposeFiles: 直下の決まった名前と別名（override は除く）、2 段下までのフォルダの決まった名前。依存・「.」のフォルダと 3 段下は見ない", () => {
+test("findComposeFiles: 直下の決まった名前と別名（override は除く）、2 階層下までのフォルダの決まった名前。依存・「.」のフォルダと 3 階層下は見ない", () => {
   const root = tempDir();
   place(root, {
     "compose.yaml": "",

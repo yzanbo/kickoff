@@ -211,7 +211,7 @@ const model = (extra: Partial<CodexModel>): CodexModel => ({
   ...extra,
 });
 
-test("モデル: 隠すものを除き、深さは Kickoff の段だけ。1 回だけ聞くモデルは既定と mini から選ぶ", () => {
+test("モデル: 隠すものを除き、深さは Kickoff の段階だけ。1 回だけ聞くモデルは既定と mini から選ぶ", () => {
   const models = [
     model({ model: "gpt-big", isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: "minimal", description: "" }, { reasoningEffort: "high", description: "" }] }),
     model({ model: "gpt-big-mini" }),

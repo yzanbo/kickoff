@@ -17,7 +17,7 @@ import { claudeEffortDefault } from "./effortDefault";
 import { runClaudeTurn } from "./run";
 import { claudeWriteExceptions } from "./policy";
 
-/** 1 回だけ聞くときの段ごとのモデル（AskModel。軽い = haiku・ふつう = sonnet） */
+/** 1 回だけ聞くときの区分ごとのモデル（AskModel。軽い = haiku・ふつう = sonnet） */
 const ASK_MODELS: Record<AskModel, string> = { light: "haiku", standard: "sonnet" };
 
 export class ClaudeProvider implements AgentProvider {
@@ -151,7 +151,7 @@ export class ClaudeProvider implements AgentProvider {
   }
 
   /**
-   * ツールを使わずに 1 回だけ聞く（名前を付ける・要約する・ノートの整理。チャットの記録には残さない。既定は軽い段 = haiku）。
+   * ツールを使わずに 1 回だけ聞く（名前を付ける・要約する・ノートの整理。チャットの記録には残さない。既定は軽い区分 = haiku）。
    * 空の一時フォルダで動かす（Kickoff を起動したフォルダで動かすと、そこの CLAUDE.md・自動のメモリーを読み込み、答えに混ざる）。
    * 会話記録は残さない（persistSession: false。続けることはなく、残すとチャットを作るたびに ~/.claude/projects に使わない記録が 1 つずつ増えていた）
    */

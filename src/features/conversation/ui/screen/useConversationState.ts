@@ -32,7 +32,7 @@ export function useConversationState({ chat, project, focus, beforeSend }: Conve
   // 失敗した作業の直し方（変わる様子として配り、失敗した作業の終わりの行だけが描き直る）
   const retry = useRetryChoices(chat.id, busy, options);
   // API がいつも最新の値で動くよう、描くたびに入れ直す（API そのものは作り直さない）
-  // 描く中で外の値を書かない（React Compiler の決まり）。描いた結果を当てる段で、どの effect よりも先に入れる
+  // 描く中で外の値を書かない（React Compiler の決まり）。描いた結果を当てるコミットのフェーズで、どの effect よりも先に入れる
   useInsertionEffect(() => {
     shell.setWindow(windowPort);
     shell.setSend({ options, sendOther: send.sendOther });

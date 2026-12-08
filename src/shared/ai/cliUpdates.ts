@@ -1,7 +1,7 @@
 // AI の CLI の新しい版の見分け方（コアの設定の「接続」と、開発用のスクリプト scripts/check-agent-updates.mjs で共通）。
 // スクリプトが Node でそのまま読む（型を取り除いて動かす）ので、ほかのファイルを import しない・型の注釈で消せる書き方だけにする
 
-/** 版（2.1.322・0.169.0 など）を数字の段ごとに比べる。a が新しければ正、同じなら 0、古ければ負 */
+/** 版（2.1.322・0.169.0 など）を数字ごとに比べる。a が新しければ正、同じなら 0、古ければ負 */
 export function compareVersions(a: string, b: string): number {
   const pa = a.split(".").map((part) => Number.parseInt(part, 10) || 0);
   const pb = b.split(".").map((part) => Number.parseInt(part, 10) || 0);

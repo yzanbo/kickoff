@@ -6,7 +6,7 @@ import { createProjectFile, listProjectFiles, readProjectAsset, readProjectFile,
 import { replaceInProject, searchProject } from "../search";
 import type { TrashApi } from "@/features/trash/core/index";
 import { implement, type Param } from "@/foundation/core/http/implement";
-import { assetResponse, decodeSegments } from "@/foundation/core/http/assets";
+import { assetResponse, decodeLevels } from "@/foundation/core/http/assets";
 import { resolveWorkdir } from "@/foundation/core/workplace/worktrees";
 import { Invalid } from "@/foundation/core/errors";
 import { flagOn, repoPath, workdirQuery } from "@/foundation/core/http/zodParts";
@@ -33,7 +33,7 @@ const globs = z.string().max(2000).default("");
 /** 検索のクエリ（ignore=0 なら .gitignore で無視しているものも探す） */
 const searchQuery = workdirQuery.extend({ q: z.string().max(1000).default(""), case: flagOn("0"), word: flagOn("0"), regex: flagOn("0"), include: globs, exclude: globs, ignore: flagOn("1") });
 
-/** HTML のファイルのプレビューのルートの前置き（1 段目が作業場所、その後ろが作業場所からの相対パス。画面の <base> と同じ形） */
+/** HTML のファイルのプレビューのルートの前置き（1 つ目の階層が作業場所、その後ろが作業場所からの相対パス。画面の <base> と同じ形） */
 const ASSET_PREFIX = /^\/api\/projects\/[^/]+\/file\/asset\/([^/]+)\/(.+)$/;
 /** 作業場所とパスはルートが URL の生のパスから読む（Hono が解いたあとの形だと %2F を取り違える） */
 const rawSegment: Param<string> = { parse: (raw) => raw };
@@ -63,7 +63,7 @@ export function filesRoutes({ projectParam, trashBin }: { projectParam: Param<Pr
           throw new Invalid("作業場所の指定が正しくありません");
         }
         const workdir = place === "-" ? project.repo_path : await resolveWorkdir(project.repo_path, place);
-        const file = repoPath.parse(decodeSegments(match[2]));
+        const file = repoPath.parse(decodeLevels(match[2]));
         return assetResponse(c, file, await readProjectAsset(workdir, file));
       },
     },

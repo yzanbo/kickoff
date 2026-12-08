@@ -9,7 +9,7 @@ import type { TreeGet, TreeLoad } from "./useTreeLoads";
 
 /**
  * 木の 1 行の見た目と操作（開閉の矢印・アイコン・名前・添える文）。押すと開閉か、葉なら onOpen。
- * openOnClick（テーブル・ビュー）は、名前を押すと開き（onOpen）、矢印を押す・→ / ← で中の段を開閉する
+ * openOnClick（テーブル・ビュー）は、名前を押すと開き（onOpen）、矢印を押す・→ / ← で中の階層を開閉する
  */
 export interface DbRowLook {
   icon: ReactNode;
@@ -35,7 +35,7 @@ export interface DbTreeNode extends TreeNode<string> {
 /** 案内の行（読み込み中・空など） */
 export const hintNode = (parent: string, hint: string): DbTreeNode => ({ key: `${parent}:hint`, row: { hint } });
 
-/** 段の読み込みの行: 失敗なら失敗の行、届くまでは「読み込み中…」、届いたら build */
+/** 階層の読み込みの行: 失敗なら失敗の行、届くまでは「読み込み中…」、届いたら build */
 export function loadedNodes<T>(parent: string, load: TreeLoad<T>, connection: DbConnection, build: (data: T) => DbTreeNode[]): DbTreeNode[] {
   if (load.error !== undefined) return [{ key: `${parent}:error`, row: { error: load.error, connection, retry: load.reload } }];
   if (load.data === undefined) return [hintNode(parent, "読み込み中…")];
@@ -44,7 +44,7 @@ export function loadedNodes<T>(parent: string, load: TreeLoad<T>, connection: Db
 
 /**
  * 読み込みの失敗の行（ワークツリーにファイルがなければ、本体のものを開くボタン。ほかの失敗は「直し方を見る」でつながらないときの案内。
- * onRetry: 案内の「つなぎ直す」で、この段を読み直す）
+ * onRetry: 案内の「つなぎ直す」で、この階層を読み直す）
  */
 export function TreeError({ error, connection, onRetry }: { error: unknown; connection: DbConnection; onRetry: () => void }) {
   const client = useDbClient();
@@ -79,14 +79,14 @@ export function TreeError({ error, connection, onRetry }: { error: unknown; conn
   );
 }
 
-/** 右クリックした段（DB・スキーマ・テーブル。table があればテーブル・ビュー） */
+/** 右クリックした階層（DB・スキーマ・テーブル。table があればテーブル・ビュー） */
 export interface TreeMenuTarget {
   connection: DbConnection;
   path: DbObjectPath;
   table: { name: string; kind: DbObjectKind } | null;
 }
 
-/** 木を組むときに段の部品が使うもの（段の読み込み・開き具合・タブの開き方・右クリック） */
+/** 木を組むときに階層の部品が使うもの（階層の読み込み・開き具合・タブの開き方・右クリック） */
 export interface DbTreeBuild {
   get: TreeGet;
   client: DbClientActions;

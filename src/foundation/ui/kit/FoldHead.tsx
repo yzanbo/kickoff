@@ -4,7 +4,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { Collapse } from "./Collapse";
 import { FoldToggle } from "@/foundation/ui/kit/layout/FoldToggle";
 
-/** 見出しの見た目（クラスの組・件数の置き場所）。控えめなまとまりは FOLD_ROW、ほかの組は持ち主の機能が持つ（サイドバーのグループ・ボードの段） */
+/** 見出しの見た目（クラスの組・件数の置き場所）。控えめなまとまりは FOLD_ROW、ほかの組は持ち主の機能が持つ（サイドバーのグループ・ボードのレーン） */
 export interface FoldLook {
   /** FoldSection の入れ物 */
   wrap: string;
@@ -62,7 +62,7 @@ export function FoldHead({ look: l, open, onToggle, icon, iconSize: givenIconSiz
 
 /**
  * 見出しと、開閉で高さがなめらかに変わる中身（Collapse）の組（サイドバーの固定・アーカイブ済み・並べ方のまとまり、ボードの列のアーカイブ済み）。
- * indent: 中身を段下げして縦の線でつなぐ（ボードのカードには付けない）。wrapClassName はまとまりの種類の見た目（pinned: ピンを固定の色で塗る）
+ * indent: 中身を字下げして縦の線でつなぐ（ボードのカードには付けない）。wrapClassName はまとまりの種類の見た目（pinned: ピンを固定の色で塗る）
  */
 export function FoldSection({ indent = true, wrapClassName, children, ...head }: FoldHeadProps & { indent?: boolean; wrapClassName?: string; children: ReactNode }) {
   return (

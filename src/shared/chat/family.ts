@@ -4,17 +4,17 @@ import { walkDown } from "@shared/foundation/tree";
 /**
  * 自分から見た相手の関係（自分 / 親 / 祖父母 / 子 / 孫 / 兄弟 / 兄弟の子 / 親の兄弟 / いとこ）。
  * パスは家系のいちばん上の親チャットから、そのチャット自身までの ID（同じ家系なら先頭が同じ）。
- * チャットは孫チャットまでなので家系は最大 3 段だが、深いものは「n 段上の祖先」「n 段下の子孫」「同じ家系」で返す
+ * チャットは孫チャットまで（深さ 2 まで）だが、深いものは「n つ上の祖先」「n つ下の子孫」「同じ家系」で返す
  */
 export function familyRelation(selfPath: readonly number[], targetPath: readonly number[]): string {
   let common = 0;
   while (common < selfPath.length && common < targetPath.length && selfPath[common] === targetPath[common]) common++;
-  // 共通の祖先から、自分・相手まで何段か
+  // 共通の祖先から、自分・相手までいくつ下か
   const up = selfPath.length - common;
   const down = targetPath.length - common;
   if (up === 0 && down === 0) return "自分";
-  if (up === 0) return down === 1 ? "子" : down === 2 ? "孫" : `${down} 段下の子孫`;
-  if (down === 0) return up === 1 ? "親" : up === 2 ? "祖父母" : `${up} 段上の祖先`;
+  if (up === 0) return down === 1 ? "子" : down === 2 ? "孫" : `${down} つ下の子孫`;
+  if (down === 0) return up === 1 ? "親" : up === 2 ? "祖父母" : `${up} つ上の祖先`;
   if (up === 1 && down === 1) return "兄弟";
   if (up === 1 && down === 2) return "兄弟の子";
   if (up === 2 && down === 1) return "親の兄弟";

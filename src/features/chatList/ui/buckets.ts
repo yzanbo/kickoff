@@ -1,21 +1,21 @@
 /**
- * チャットをまとまりに分ける仕組み（サイドバーのまとまり・ボードの段と列・パネルのタブのまとまり・状態ごとの一覧・⌘⇧A で共通の 1 つ）。
+ * チャットをまとまりに分ける仕組み（サイドバーのまとまり・ボードのレーンと列・パネルのタブのまとまり・状態ごとの一覧・⌘⇧A で共通の 1 つ）。
  *
  * まとまりのキーは 1 つの形にそろえる: プロジェクトを根にした道のり。
  *   プロジェクト "p3" / グループ "p3/g5" / グループなし "p3/ungrouped" / 作業場所 "p3/w:main"・"p3/w:<フォルダ>"・"p3/w:branch:<ブランチ>" /
  *   固定 "p3/pinned" / アーカイブ済み "p3/archived" / 状態 "status:running"（プロジェクトの中なら "p3/status:running"）。
- * 中の段は親のキーに "/" でつなぐ（"p3/g5/status:read"・"p3/archived/w:main/status:read"）。
+ * 中の階層は親のキーに "/" でつなぐ（"p3/g5/status:read"・"p3/archived/w:main/status:read"）。
  * 開閉の記憶・React の key・タブのまとまりのキーに、そのまま使う（どこで分けても、同じまとまりは同じキー）。
  *
  * 決まり（どこで分けても同じ）:
  * - もうないグループ（消した・まだ読み込んでいない）のチャット・下書きは「No Group」に入れる
- * - プロジェクトで分けるときに並び projects を渡したら、そこにあるプロジェクトの段だけを作る（全プロジェクトのボード: しまったものは出さない）
+ * - プロジェクトで分けるときに並び projects を渡したら、そこにあるプロジェクトのまとまりだけを作る（全プロジェクトのボード: しまったものは出さない）
  * - 下書きの行き先: グループ = 作成先のグループ / プロジェクト = そのプロジェクト / 作業場所 = そのプロジェクトの本体
  *   （新しいチャットは本体で始まり、作業場所は送るときに選ぶため）/ 状態 = 入れない（下書きは別に並べる）
  * - 並び: プロジェクトの順（渡した並び → ほかは出てきた順）、その中は 固定 → グループ（サイドバーと同じ並び）・作業場所（本体 → ワークツリー
  *   （名前順）→ フォルダなし）・状態（作業中 → 回答待ち → 未読 → 既読）→ グループなし、いちばん後ろにアーカイブ済み → その他。
  *   まとまりの中のチャットは最後に動いた順
- * - アーカイブ済みを各まとまりの中に入れる（archived: "perBucket"）ときは、いちばん外の段のまとまりの archived に、そのまとまりのアーカイブ済み
+ * - アーカイブ済みを各まとまりの中に入れる（archived: "perBucket"）ときは、いちばん外の階層のまとまりの archived に、そのまとまりのアーカイブ済み
  *   （キーは "p3/g5/archived"）を入れる。アーカイブ済みだけのまとまり（消えたワークツリーなど）も、そのために作る
  */
 import type { AgentState, BoardColumn, Chat } from "@shared/chat/types";
@@ -28,7 +28,7 @@ import { chatHead, draftHead, seedHeads } from "./bucketHeads";
 import { byActive } from "@/features/chat/ui";
 import { EMPTY_STATE_COUNTS, stateCounts, type ApprovalIndex, type StateCounts } from "@shared/chat/stateCounts";
 
-/** まとまりの分け方（1 段） */
+/** まとまりの分け方（1 階層） */
 export type BucketBy = "project" | "group" | "worktree" | "status";
 
 /**
@@ -75,13 +75,13 @@ export interface BucketHead {
 export interface ChatBucket<D extends DraftTarget = DraftTarget> extends BucketHead {
   /** まとまりのチャット（最後に動いた順） */
   chats: Chat[];
-  /** まとまりに入る下書き（いちばん外の段だけ。渡した順） */
+  /** まとまりに入る下書き（いちばん外の階層だけ。渡した順） */
   drafts: D[];
   /** 状態ごとのチャット数（stateCounts。アーカイブ済みは数えない） */
   counts: StateCounts;
-  /** 中の段のまとまり（2 段以上で分けたとき） */
+  /** 中の階層のまとまり（2 階層以上で分けたとき） */
   children?: ChatBucket<D>[];
-  /** このまとまりのアーカイブ済み（archived: "perBucket" のとき、いちばん外の段だけ。なければ undefined。中は分けない） */
+  /** このまとまりのアーカイブ済み（archived: "perBucket" のとき、いちばん外の階層だけ。なければ undefined。中は分けない） */
   archived?: ChatBucket<D>;
 }
 
@@ -93,12 +93,12 @@ export interface BucketContext {
   groupsOf?: (projectId: number) => readonly ChatGroup[];
   /** そのプロジェクトのワークツリーの一覧（読み込み中は undefined）。作業場所で分けるとき */
   worktreesOf?: (projectId: number) => GitWorktree[] | undefined;
-  /** プロジェクトの並び（と名前）。まとまりをこの順に並べ、プロジェクトで分けるときは段の名前に使う */
+  /** プロジェクトの並び（と名前）。まとまりをこの順に並べ、プロジェクトで分けるときはまとまりの名前に使う */
   projects?: readonly Project[];
 }
 
 export interface BucketOptions<D extends DraftTarget = DraftTarget> extends BucketContext {
-  /** 分け方（外の段から順に。空ならまとめない = 見出しのないまとまり all 1 つ） */
+  /** 分け方（外の階層から順に。空ならまとめない = 見出しのないまとまり all 1 つ） */
   by: BucketBy | readonly BucketBy[];
   /** 1 つのプロジェクトの中だけを分ける（サイドバー・プロジェクトのボード）: ほかのプロジェクトのものは入れず、キーをそのプロジェクトの下に置く */
   project?: number;
@@ -107,12 +107,12 @@ export interface BucketOptions<D extends DraftTarget = DraftTarget> extends Buck
   /** true = プロジェクトごとの「固定」に抜き出す / nested = 所属するグループ・作業場所の先頭（状態で分けるときは、その手前の「固定」） */
   pinned?: boolean | "nested";
   /**
-   * アーカイブ済みのチャット: keep = ほかと同じく分ける（既定）/ tail = 「アーカイブ済み」に抜き出す（いちばん後ろ。中はグループを除いた段で分ける）/
-   * perBucket = いちばん外の段のまとまりごとに、その中の archived に入れる（サイドバーのグループ別・作業場所別。段がなければ tail と同じ）/
+   * アーカイブ済みのチャット: keep = ほかと同じく分ける（既定）/ tail = 「アーカイブ済み」に抜き出す（いちばん後ろ。中はグループを除いた階層で分ける）/
+   * perBucket = いちばん外の階層のまとまりごとに、その中の archived に入れる（サイドバーのグループ別・作業場所別。階層がなければ tail と同じ）/
    * drop = 入れない
    */
   archived?: "keep" | "tail" | "perBucket" | "drop";
-  /** 下書き。作成先のまとまりに入れる（いちばん外の段だけ） */
+  /** 下書き。作成先のまとまりに入れる（いちばん外の階層だけ） */
   drafts?: readonly D[];
   /** まとまりの中のチャットの並び（既定は最後に動いた順 byActive。ボードの並び順 chatComparator） */
   sort?: (a: Chat, b: Chat) => number;
@@ -159,7 +159,7 @@ const levelsOf = (by: BucketBy | readonly BucketBy[]): readonly BucketBy[] => (t
 export function bucketChats<D extends DraftTarget = DraftTarget>(chats: readonly Chat[], options: BucketOptions<D>): ChatBucket<D>[] {
   const own = (projectId: number) => options.project === undefined || projectId === options.project;
   const levels = levelsOf(options.by);
-  // 段がなければ（まとめない）、まとまりごとのアーカイブ済みは「アーカイブ済み」に抜き出す
+  // 階層がなければ（まとめない）、まとまりごとのアーカイブ済みは「アーカイブ済み」に抜き出す
   const opts = options.archived === "perBucket" && levels.length === 0 ? { ...options, archived: "tail" as const } : options;
   return bucketLevel(
     chats.filter((c) => own(c.project_id)),
@@ -187,8 +187,8 @@ function bucketLevel<D extends DraftTarget>(
     if (!bucket) buckets.set(head.key, (bucket = { ...head, chats: [], drafts: [], counts: EMPTY_STATE_COUNTS }));
     return bucket;
   };
-  // まとまりごとのアーカイブ済み（いちばん外の段だけ）: 固定も抜き出さずにこの段で分け、同じキーのまとまりの archived に入れる
-  // （アーカイブ済みだけのまとまりも作る。中身は空のまま、中の段も作らない）
+  // まとまりごとのアーカイブ済み（いちばん外の階層だけ）: 固定も抜き出さずにこの階層で分け、同じキーのまとまりの archived に入れる
+  // （アーカイブ済みだけのまとまりも作る。中身は空のまま、中の階層も作らない）
   const perBucket = options.archived === "perBucket";
   const archivedOf = new Map<ChatBucket<D>, Chat[]>();
   for (const head of seedHeads(by, options, columns, at.top, at.scope, at.parent)) if (keep(head)) add(head);
@@ -215,7 +215,7 @@ function bucketLevel<D extends DraftTarget>(
     if (archived && bucket.chats.length === 0 && bucket.drafts.length === 0 && !keep(bucket)) continue;
     bucket.chats.sort(options.pinned === "nested" ? (a, b) => Number(b.pinned && !b.archived_at) - Number(a.pinned && !a.archived_at) || sort(a, b) : sort);
     bucket.counts = stateCounts(bucket.chats, options.pending);
-    // 固定はまとめずに並べ、アーカイブ済みの中はグループを除いた段で分ける（グループに関係なく並べる）
+    // 固定はまとめずに並べ、アーカイブ済みの中はグループを除いた階層で分ける（グループに関係なく並べる）
     const next = bucket.kind === "pinned" ? [] : bucket.kind === "archived" ? levels.filter((l) => l !== "group") : inner;
     if (next.length > 0 && bucket.kind !== "all") {
       bucket.children = bucketLevel(bucket.chats, [], next, { ...options, pinned: options.pinned === "nested" ? "nested" : false, archived: "keep" }, { top: false, scope: bucket.projectId, parent: bucket.key });
@@ -225,7 +225,7 @@ function bucketLevel<D extends DraftTarget>(
 }
 
 /**
- * まとまりに分けたチャットを、画面に並ぶ順の 1 列にする（中の段があればその順、なければまとまりのチャット。まとまりのアーカイブ済みはその後ろ）。
+ * まとまりに分けたチャットを、画面に並ぶ順の 1 列にする（中の階層があればその順、なければまとまりのチャット。まとまりのアーカイブ済みはその後ろ）。
  * パネルのチャットのタブをサイドバーと同じ順に並べるのに使う
  */
 export function flattenBucketChats(buckets: readonly ChatBucket[]): Chat[] {

@@ -3,7 +3,7 @@ import type { ChatOptions, ChatOptionsPatch } from "@shared/settings/types";
 import type { ProviderId } from "@shared/settings/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
 
-/** 書いてある項目だけを取り出す（undefined の項目は次の段に従う。推論の深さ・モデルの null は「指定しない」なので残す） */
+/** 書いてある項目だけを取り出す（undefined の項目は次に優先されるものに従う。推論の深さ・モデルの null は「指定しない」なので残す） */
 function written(patch: ChatOptionsPatch | undefined): ChatOptionsPatch {
   return Object.fromEntries(Object.entries(patch ?? {}).filter(([, v]) => v !== undefined));
 }

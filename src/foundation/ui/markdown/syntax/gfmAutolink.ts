@@ -1,9 +1,9 @@
 /**
  * URL の自動リンク（GFM の autolink literal）を、日本語の文の記号・ひらがななど（`urlStop.ts`）の手前で終える版。
  * GFM の自動リンクは 2 か所で作られるので、両方で同じ文字の手前で止める:
- * - 読み取りの段（micromark-extension-gfm-autolink-literal 2.1.0）: ここで止めると、切れたあとの文がふつうの文として読み直される
+ * - 読み取りの工程（micromark-extension-gfm-autolink-literal 2.1.0）: ここで止めると、切れたあとの文がふつうの文として読み直される
  *   （**詳細（https://example.com）**です の ）** が太字の閉じになる。読み取ったリンクをあとで切るだけでは太字が直らない）
- * - mdast の段（mdast-util-gfm-autolink-literal 2.0.1 の findAndReplace。読み取りの段が拾わない「www.…」などを文から探す）
+ * - mdast の工程（mdast-util-gfm-autolink-literal 2.0.1 の findAndReplace。読み取りの工程が拾わない「www.…」などを文から探す）
  * どちらも元の部品をそのまま使い、止まる文字の所でだけ振る舞いを変える（中の決まりに頼るので、版は package.json で固定してある）
  */
 import type { Root, RootContent, Text } from "mdast";
@@ -19,7 +19,7 @@ const URL_CONSTRUCTS = new Set(["protocolAutolink", "wwwAutolink"]);
 
 /**
  * 止まる文字を、空白として読ませる読み取り。元の読み取りは、URL の中で空白を見ると、その文字を読み進めずに「ここで終わり」（ok / nok）を返す
- * （ドメイン・パス・末尾の記号のどの段でも。中で試す段（attempt・check）の ok / nok も同じ）。
+ * （ドメイン・パス・末尾の記号のどこでも。中で試す読み取り（attempt・check）の ok / nok も同じ）。
  * 差し替えた文字のまま ok / nok に渡すと micromark の確かめに当たるので、ok / nok には本当の文字を渡し直す。
  * micromark は読み進めなかった文字を次の読み取りに渡し直すので、読み取りの位置と後ろの文はずれない。
  * 自分の ok / nok が呼ばれたら、そこから先（後ろの文の読み取り）は差し替えない
@@ -50,7 +50,7 @@ function stopAtUrlStop(construct: Construct): Construct {
         } else next = state(code);
         return done || !next ? next : wrap(next);
       };
-    // 中で試す段（とその中の段）の ok / nok にも本当の文字を渡し直す
+    // 中で試す読み取り（とその中の読み取り）の ok / nok にも本当の文字を渡し直す
     const inner = (c: Construct | Construct[] | ConstructRecord): Construct | Construct[] | ConstructRecord => {
       if (Array.isArray(c)) return c.map((one) => inner(one) as Construct);
       if (typeof (c as Construct).tokenize !== "function") return c;
@@ -73,7 +73,7 @@ function stopAtUrlStop(construct: Construct): Construct {
   return { ...construct, tokenize };
 }
 
-/** 読み取りの段: 元の拡張の URL の読み取りだけを差し替えたもの */
+/** 読み取りの工程: 元の拡張の URL の読み取りだけを差し替えたもの */
 export function gfmAutolinkSyntax(): Extension {
   const original = gfmAutolinkLiteral();
   const wrapped = new Map<Construct, Construct>();
@@ -129,7 +129,7 @@ function splitAtStops(parent: Parent, pieces: Pieces) {
 }
 
 /**
- * 分けた節のうち、URL にならずに隣り合って残ったものを 1 つに戻す（ほかの段に、分ける前と同じ木を渡す）。
+ * 分けた節のうち、URL にならずに隣り合って残ったものを 1 つに戻す（ほかの工程に、分ける前と同じ木を渡す）。
  * 1 つの節の分けたものがすべて残っていれば、元の節（位置を持つ）に戻す
  */
 function joinPieces(parent: Parent, pieces: Pieces) {
@@ -151,7 +151,7 @@ function joinPieces(parent: Parent, pieces: Pieces) {
   parent.children = out;
 }
 
-/** mdast の段: 元の組み立て（読み取った URL を link の節にする）と、止まる文字を越えない文の中の URL 探し */
+/** mdast の工程: 元の組み立て（読み取った URL を link の節にする）と、止まる文字を越えない文の中の URL 探し */
 export function gfmAutolinkFromMarkdown(): ReturnType<typeof gfmAutolinkLiteralFromMarkdown> {
   const original = gfmAutolinkLiteralFromMarkdown();
   // 分けた節の印（木ごと。文の中の URL 探しの前に分け、あとで戻す）

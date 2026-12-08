@@ -55,7 +55,7 @@ export function createAiQuery({ store, client, targets }: DbServiceParts, export
     },
 
     /**
-     * チャットの AI が流す SQL（読み取りの 1 文だけ）。守りは 4 段: 文の判定・DB 側の読み取り専用・呼び出しごとの新しい接続（SET などの状態を残さない）・
+     * チャットの AI が流す SQL（読み取りの 1 文だけ）。守りは 4 重: 文の判定・DB 側の読み取り専用・呼び出しごとの新しい接続（SET などの状態を残さない）・
      * AI 用のユーザー（あれば）。DB_AI_TIMEOUT_MS（30 秒）を超えたら止める（timeoutMinutes があればその分。利用者が承認したときだけ渡る）。
      * チャットの作業を止めたら（signal）SQL も止める。DB_AI_MAX_ROWS 行を超える結果は、すべての行を CSV に書き出して場所を返す。結果は履歴に AI の印で残す
      */

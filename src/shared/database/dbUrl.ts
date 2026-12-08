@@ -26,7 +26,7 @@ const decode = (v: string) => {
   }
 };
 
-/** SSL の指定（PostgreSQL の sslmode・MySQL の ssl / ssl-mode）を言葉の 3 段に寄せる */
+/** SSL の指定（PostgreSQL の sslmode・MySQL の ssl / ssl-mode）を言葉の 3 段階に寄せる */
 function sslOf(params: URLSearchParams): DbSsl | null {
   const mode = (params.get("sslmode") ?? params.get("ssl-mode") ?? params.get("ssl_mode") ?? "").toLowerCase();
   const ssl = (params.get("ssl") ?? "").toLowerCase();

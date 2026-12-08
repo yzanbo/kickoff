@@ -5,7 +5,7 @@ import { applyView, boardLayout, columnsOn, DEFAULT_BOARD_VIEW, parseLayout, tog
 const project = (p: Partial<BoardLayoutState> = {}): BoardLayoutState => ({ ...DEFAULT_BOARD_VIEW.project, ...p });
 const all = (p: Partial<BoardLayoutState> = {}): BoardLayoutState => ({ ...DEFAULT_BOARD_VIEW.all, ...p });
 
-test("boardLayout: グループの列は、全プロジェクトのボードでは段がプロジェクトのときだけ、プロジェクトのボードではボードのときだけ", () => {
+test("boardLayout: グループの列は、全プロジェクトのボードではレーンがプロジェクトのときだけ、プロジェクトのボードではボードのときだけ", () => {
   assert.equal(boardLayout(all({ lanes: "project", columns: "groups" }), "all").byGroup, true);
   assert.equal(boardLayout(all({ lanes: "worktree", columns: "groups" }), "all").byGroup, false);
   assert.equal(boardLayout(all({ lanes: "none", columns: "groups" }), "all").byGroup, false);
@@ -15,7 +15,7 @@ test("boardLayout: グループの列は、全プロジェクトのボードで�
   assert.deepEqual(boardLayout(project({ view: "list", columns: "groups" }), "project").bucketBy, "status");
 });
 
-test("boardLayout: プロジェクトのボードでグループの列のときは、段の「グループ」を選べず分けない形で出す", () => {
+test("boardLayout: プロジェクトのボードでグループの列のときは、レーンの「グループ」を選べず分けない形で出す", () => {
   const layout = boardLayout(project({ columns: "groups", lanes: "group" }), "project");
   assert.equal(layout.laneSplit, false);
   assert.equal(layout.laneValue, "none");
@@ -36,7 +36,7 @@ test("boardLayout: まとめ方と、チャットのないまとまりを出す�
   const keep = boardLayout(project({ columns: "state" }), "project").keepEmpty;
   assert.ok(typeof keep === "function" && keep({ kind: "status" } as never) && !keep({ kind: "group" } as never));
   assert.equal(boardLayout(all({ columns: "groups" }), "all").keepEmpty, true);
-  // 選べない段の分け方を覚えていたら、そのボードの初めの段
+  // 選べないレーンの分け方を覚えていたら、そのボードの初めのレーン
   assert.equal(boardLayout(all({ lanes: "group", columns: "state" }), "all").lanes, "project");
   assert.equal(boardLayout(all({ view: "feed" }), "all").feed, true);
   assert.equal(boardLayout(project({ view: "feed" }), "project").feed, false);
@@ -54,7 +54,7 @@ test("toggleColumns: 「グループ」「状態」のオン・オフを 4 つ�
   assert.deepEqual(columnsOn("groups", false), { groups: false, state: true });
 });
 
-test("applyView: 選べない段は段だけそのまま・表示項目のないビューは表示項目をそのまま・プロジェクトのボードにフィードは当てない", () => {
+test("applyView: 選べないレーンはレーンだけそのまま・表示項目のないビューは表示項目をそのまま・プロジェクトのボードにフィードは当てない", () => {
   const current = project({ lanes: "worktree", cardHidden: ["model"] });
   const next = applyView(current, { view: "list", lanes: "project", columns: "state", sort: current.sort, archive: "all" }, "project");
   assert.deepEqual(next, { ...current, view: "list", columns: "state", archive: "all" });

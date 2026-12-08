@@ -6,7 +6,7 @@ import { THEME_SURFACES } from "./surfaces";
 export const THEME_CHOICES = ["dark", "light", "system"] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
-/** 画面の地の色（面の段の「地」。foundation/ui/styles/tokens.css の --bg と同じ値。テストで確かめる） */
+/** 画面の地の色（面の段階の「地」。foundation/ui/styles/tokens.css の --bg と同じ値。テストで確かめる） */
 export const THEME_BACKGROUNDS = { dark: THEME_SURFACES.dark.bg, light: THEME_SURFACES.light.bg } as const;
 
 /** 出ているテーマがダークか（画面の app/theme.ts・public/boot.js と同じ決め方） */
