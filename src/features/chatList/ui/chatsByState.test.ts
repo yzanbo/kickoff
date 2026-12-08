@@ -10,7 +10,7 @@ const chats = [chat(1, { status: "running" }), chat(2), chat(3, { archived_at: "
 // 4 は回答待ちの依頼がある
 const pending = approvalIndex([{ chat_id: 4 }]);
 
-test("chatsByState: 初めは作業中・回答待ち・未読だけ（既読・アーカイブ済みは入れない）", () => {
+test("chatsByState: 初めは作業中・回答待ち・未読・失敗だけ（既読・アーカイブ済みは入れない）", () => {
   assert.deepEqual(
     chatsByState(chats, pending).map((s) => [s.key, s.chats.map((r) => r.id)]),
     [

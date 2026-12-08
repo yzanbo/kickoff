@@ -9,10 +9,11 @@ export const ACTIVE_LOOKS: Record<ActiveState, { label: string; tone: StateTone 
   running: COLUMN_LOOKS.running,
   needs_input: COLUMN_LOOKS.needs_input,
   unread: COLUMN_LOOKS.unread,
+  failed: COLUMN_LOOKS.failed,
 };
 
 /**
- * ⌘⇧A の一覧を状態で絞り込む行: 下書き・作業中・回答待ち・未読を、押すたびに付け外しする（いくつでも選べ、1 つは残す。⌘K の探す対象と同じピル）。
+ * ⌘⇧A の一覧を状態で絞り込む行: 下書き・作業中・回答待ち・未読・失敗を、押すたびに付け外しする（いくつでも選べ、1 つは残す。⌘K の探す対象と同じピル）。
  * それぞれに、ほかの絞り込み（文字・プロジェクト）を通ったものの数を添える。選んだものは覚えておく（palette:active-hidden-states。隠したものだけを覚える）
  */
 export function PaletteStateFilter({ shown, counts, onToggle }: { shown: ReadonlySet<ActiveState>; counts: Record<ActiveState, number>; onToggle: (state: ActiveState) => void }) {

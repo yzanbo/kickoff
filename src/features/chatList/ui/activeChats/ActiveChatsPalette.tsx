@@ -23,13 +23,13 @@ import { stateCountsLabel } from "@/features/chatList/ui/stateChatsGrouping";
 
 
 /**
- * ⌘⇧A: 作業中・回答待ち・未読のチャットを、すべてのプロジェクトから状態ごとに並べる（⌘K と同じ形。子チャットも並べ、押すと設定の開き方で開く）。
+ * ⌘⇧A: 作業中・回答待ち・未読・失敗のチャットを、すべてのプロジェクトから状態ごとに並べる（⌘K と同じ形。子チャットも並べ、押すと設定の開き方で開く）。
  * 送る前の新しいチャット（下書き。サイドバー・ボードの「下書き」と同じもの）も、いちばん上に並べる。
  * 名前・プロジェクト名で絞り込め、↑↓・Enter で開く。開いている間もチャットの状態の変化に追いつく。
  * 入力欄の下の行で、プロジェクトでも絞り込める（すべて / プロジェクトごと。Tab / Shift+Tab でも切り替え。⌘⇧A で開くたびに「すべて」から。
  * プロジェクトのボタン・右クリックから開いたときは initialProject で絞り込んだところから）。
  * アーカイブ済みのプロジェクトのチャットは、行の右端の切り替えで出す（初めは隠す。覚えておく）。
- * その下の行で、並べる状態（下書き・作業中・回答待ち・未読）を選べる（いくつでも。1 つは残す。覚えておく。PaletteStateFilter）。
+ * その下の行で、並べる状態（下書き・作業中・回答待ち・未読・失敗）を選べる（いくつでも。1 つは残す。覚えておく。PaletteStateFilter）。
  * まとめ方（状態ごと / プロジェクトごと）は、すべてのプロジェクトの状態ごとのチャット（AllStateChats）・設定と同じ 1 つの値で、プロジェクトの行の右端でも替えられる。
  * 下書きとその開き方は、下書きのタブを持つ chatPanel が渡す（ActiveChatsDialog）
  */
@@ -179,7 +179,7 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
   );
 }
 
-/** まとまりの見出しのバッジ（作業中・回答待ち・未読はサイドバーの行と同じ状態の印 = bucketMark、下書きは点） */
+/** まとまりの見出しのバッジ（作業中・回答待ち・未読・失敗はサイドバーの行と同じ状態の印 = bucketMark、下書きは点） */
 function GroupChip({ group }: { group: ActiveGroup }) {
   const chats = group.items.flatMap((item) => (item.kind === "chat" ? [item.chat] : []));
   const mark = group.section ? bucketMark(group.section, chats) : undefined;

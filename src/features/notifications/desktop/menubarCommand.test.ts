@@ -8,7 +8,15 @@ import { menubarActionOf } from "./menubarActions";
 import { MENUBAR_STATE_COLORS } from "./menubarColors";
 import { menubarCommand, truncateTitle } from "./menubarCommand";
 
-const chat = (id: number, column: MenubarChat["column"], projectId = 1): MenubarChat => ({ id, title: `チャット${id}`, projectId, column, activeAt: `2026-12-01T10:${String(id).padStart(2, "0")}:00.000Z` });
+/** 隅は既定で列と同じ（失敗は読んだあとの失敗 = 隅に出さない） */
+const chat = (id: number, column: MenubarChat["column"], projectId = 1, corner: MenubarChat["corner"] = column === "failed" ? null : column): MenubarChat => ({
+  id,
+  title: `チャット${id}`,
+  projectId,
+  column,
+  corner,
+  activeAt: `2026-12-01T10:${String(id).padStart(2, "0")}:00.000Z`,
+});
 
 const snapshot = (chats: MenubarChat[], prefs: Partial<MenubarSnapshot["prefs"]> = {}): MenubarSnapshot => ({
   chats,
@@ -16,7 +24,7 @@ const snapshot = (chats: MenubarChat[], prefs: Partial<MenubarSnapshot["prefs"]>
     { id: 9, name: "共通のプロジェクト", common: true },
     { id: 1, name: "Kickoff", common: false },
   ],
-  prefs: { counts: ["running", "unread", "needs_input"], order: "status", ...prefs },
+  prefs: { counts: ["running", "needs_input", "unread"], order: "status", ...prefs },
 });
 
 /** メニューを読みやすい形に（行は 名前・右の文・選んだときの動き） */
@@ -28,22 +36,23 @@ const outline = (menu: MenubarHelperMenuItem[]) =>
     return [item.title, item.detail, action, item.shortcut];
   });
 
-test("menubarCommand: 0 でない状態だけ隅に点（左上 = 作業中・右上 = 未読・左下 = 回答待ち）。色は dark / light の組で渡す", () => {
-  const command = menubarCommand({ snapshot: snapshot([chat(1, "running"), chat(2, "needs_input")]), update: null, dev: false });
+test("menubarCommand: 0 でない状態だけ隅に点（左上 = 作業中・右上 = 回答待ち・左下 = 未読。右下は空ける）。色は dark / light の組で渡す", () => {
+  const command = menubarCommand({ snapshot: snapshot([chat(1, "running"), chat(2, "needs_input"), chat(3, "unread")]), update: null, dev: false });
   assert.deepEqual(command.dots, [
     { corner: "topLeft", color: MENUBAR_STATE_COLORS.running },
-    { corner: "bottomLeft", color: MENUBAR_STATE_COLORS.needs_input },
+    { corner: "topRight", color: MENUBAR_STATE_COLORS.needs_input },
+    { corner: "bottomLeft", color: MENUBAR_STATE_COLORS.unread },
   ]);
   assert.equal(command.update, false);
   assert.equal(command.tooltip, "Kickoff");
 });
 
-test("menubarCommand: 右の数は選んだ状態だけを 作業中・未読・回答待ち の順に、0 は出さない。開発版は末尾に DEV（ふつうの文字の色）", () => {
+test("menubarCommand: 右の数は選んだ状態だけを 作業中・回答待ち・未読 の順に、0 は出さない。開発版は末尾に DEV（ふつうの文字の色）", () => {
   const chats = [chat(1, "needs_input"), chat(2, "unread"), chat(3, "unread"), chat(4, "running")];
   assert.deepEqual(menubarCommand({ snapshot: snapshot(chats), update: null, dev: false }).title, [
     { text: "1", color: MENUBAR_STATE_COLORS.running },
-    { text: "2", color: MENUBAR_STATE_COLORS.unread },
     { text: "1", color: MENUBAR_STATE_COLORS.needs_input },
+    { text: "2", color: MENUBAR_STATE_COLORS.unread },
   ]);
   const onlyWaiting = menubarCommand({ snapshot: snapshot(chats, { counts: ["needs_input"] }), update: null, dev: true });
   assert.deepEqual(onlyWaiting.title, [
@@ -59,10 +68,10 @@ test("menubarCommand: 右の数は選んだ状態だけを 作業中・未読・
 test("menubarCommand: 状態ごとのメニューは 見出し・行（右にプロジェクトの名前）・開く・設定・終了。行を選ぶとそのチャットを開く", () => {
   const command = menubarCommand({ snapshot: snapshot([chat(1, "running"), chat(2, "needs_input", 9)]), update: null, dev: false });
   assert.deepEqual(outline(command.menu), [
-    "# 回答待ち",
-    ["チャット2", "共通", { kind: "openChat", projectId: 9, chatId: 2 }, null],
     "# 作業中",
     ["チャット1", "Kickoff", { kind: "openChat", projectId: 1, chatId: 1 }, null],
+    "# 回答待ち",
+    ["チャット2", "共通", { kind: "openChat", projectId: 9, chatId: 2 }, null],
     "---",
     ["Kickoff を開く", null, { kind: "open" }, null],
     ["新しいチャット（共通）", null, { kind: "newChat", projectId: 9 }, null],
@@ -72,8 +81,21 @@ test("menubarCommand: 状態ごとのメニューは 見出し・行（右にプ
     "---",
     ["Kickoff を終了", null, { kind: "quit" }, "q"],
   ]);
-  const row = command.menu[1];
+  const row = command.menu[3];
   assert.equal(row?.kind === "item" ? row.dot : null, MENUBAR_STATE_COLORS.needs_input);
+});
+
+test("menubarCommand: 失敗はメニューの「失敗」の見出しに失敗の色で並べ、隅と右の数は隅の数え方（読んだあとに残った失敗は出さない）", () => {
+  const command = menubarCommand({ snapshot: snapshot([chat(1, "failed"), chat(2, "failed", 1, "unread")]), update: null, dev: false });
+  assert.deepEqual(command.dots, [{ corner: "bottomLeft", color: MENUBAR_STATE_COLORS.unread }]);
+  assert.deepEqual(command.title, [{ text: "1", color: MENUBAR_STATE_COLORS.unread }]);
+  assert.deepEqual(outline(command.menu).slice(0, 3), [
+    "# 失敗",
+    ["チャット2", "Kickoff", { kind: "openChat", projectId: 1, chatId: 2 }, null],
+    ["チャット1", "Kickoff", { kind: "openChat", projectId: 1, chatId: 1 }, null],
+  ]);
+  const row = command.menu[1];
+  assert.equal(row?.kind === "item" ? row.dot : null, MENUBAR_STATE_COLORS.failed);
 });
 
 test("menubarCommand: 6 件目からは「ほか N 件…」（状態ごとなら全プロジェクトのボード、プロジェクトごとならそのプロジェクトのボード）", () => {

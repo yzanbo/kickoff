@@ -93,7 +93,7 @@
 ### 状態と未読・下書き
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
-| LST-028 | 作業中・回答待ち・未読・失敗の印 | chat | M |
+| LST-028 | 作業中・回答待ち・未読・失敗の印（失敗は手当てまで残す） | chat | T:state,stateOrder,M |
 | LST-029 | いまの作業を短い文で出す | chat | M |
 | LST-030 | 返答・完了・失敗で未読にする | chat | M |
 | LST-031 | 終わったチャットを自動でアーカイブ | chat | M |
@@ -261,7 +261,7 @@
 | RUN-009 | 権限モード・ファストモードを選ぶ | ai | M |
 | RUN-066 | 計画の承認がない AI（Gemini）は計画モードの終わりに計画の文書と「この計画で進める」 | conversation | T:planReady |
 | RUN-010 | チャットごとに AI を選ぶ | ai | T:providerChoice |
-| RUN-011 | チャットの途中で AI（Gemini も）を替えて会話を続ける（全部の会話を記録で渡す） | providerSwitch | T:core/providerSwitch |
+| RUN-011 | 途中で AI（Gemini も）を替えて会話を続ける（全会話を記録で渡す） | providerSwitch | T:core/providerSwitch |
 | RUN-012 | AI を替えた区切りと返答ごとの担当 AI | providerSwitch | T:ProviderSwitchRecord |
 | RUN-013 | AI ごとのセッションを持ち前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
@@ -274,7 +274,7 @@
 | RUN-016 | 作業中は いま / あとで を選んで送る | composer | M |
 | RUN-017 | 作業を中断する | chat | T:runner |
 | RUN-018 | 裏の作業の一覧から 1 つずつ止める | conversation | M |
-| RUN-065 | ツールの待ち時間に上限のある AI（Gemini）は 2 分で「まだ終わっていません」と答え、結果を次の指示で伝える | chat | T:lateTools,lateAnswer |
+| RUN-065 | ツールの待ち時間に上限のある AI（Gemini）は 2 分で「まだ終わっていません」と答え結果を次の指示で伝える | chat | T:lateTools,lateAnswer |
 | RUN-019 | ツールの実行を承認・拒否する | conversation | M |
 | RUN-020 | AI からの質問に答える | conversation | M |
 | RUN-021 | 「その他」・拒否の理由に文・添付・音声を添える | conversation | M |
@@ -549,7 +549,7 @@
 | TERM-007 | 画面とコンソールを AI に渡す | browser | M |
 | TERM-008 | 外のブラウザ・ターミナルで開く | panel | M |
 | TERM-009 | Finder・VS Code で開く | 土台:desktop | M |
-| TERM-010 | ターミナルの中を ⌘F で探す・閉じる前に動いているコマンドを聞く | terminal | T:confirmStop,M |
+| TERM-010 | ターミナルを ⌘F で探す・閉じる前に動いているコマンドを聞く | terminal | T:confirmStop,M |
 | TERM-011 | ブラウザのタブの ⌘L・⌘[ ⌘]・⌘T | browser | M |
 
 ## DB DB・Docker・ポート
@@ -756,7 +756,7 @@
 | SET-006 | 新しいチャットの制限（コマンドの砂場・編集先）の既定を選ぶ | ai | M |
 | SET-007 | ✕ と作業中の作業場所での扱いを選ぶ | chat | M |
 | SET-008 | 下の帯の出し方を選ぶ | 土台:ui | M |
-| SET-037 | 設定の「ショートカット」（⌘/）で全部のキー（キーのない操作・エディタの専用のキーも）を見る・探す・変える | settings | T:shortcutsModel,shortcutQuery,keyCaptureModel,editorKeysModel,reassignModel |
+| SET-037 | 設定の「ショートカット」（⌘/）で全キー（キーのない操作・エディタの専用のキーも）を見る・探す・変える | settings | T:shortcutsModel,shortcutQuery,keyCaptureModel,editorKeysModel,reassignModel |
 | SET-038 | Mac・メニュー・文字の入力のキーは断り、同じ場所でぶつかれば付け替えるか聞く | 土台:ui | T:keyRules |
 | SET-039 | 変えたキーを JSON に書き出し、変わるキーを確かめて読み込む | settings | T:shortcutFileModel |
 | SET-040 | エディタ・ターミナル・ページ・別ウィンドウでもどこでも効くキーが効く | 土台:ui | T:keyPlaces,mainWindowRequests,M |
@@ -786,10 +786,10 @@
 | SET-018 | Mac の通知で知らせる | notifications | T:notifications/routes |
 | SET-019 | 見ている人（親も）には通知しない | notifications | T:notifications/routes |
 | SET-020 | 通知を押してそのチャットを開く | 土台:desktop | M |
-| SET-021 | Dock の隅に作業中・未読・回答待ちの数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
+| SET-021 | Dock の隅に作業中・回答待ち・未読の数を状態の色で出す | notifications | T:dockBadge,dockIconModel,dockIconUpdater |
 | SET-022 | ntfy でスマホに知らせる（取りやめ: MOB-013） | notifications | M |
 | SET-028 | 製品版で状態の件数と色を Pinstage に渡す（設定オフ・全件 0・終了で空に） | notifications | T:pinstageBadges,M |
-| SET-034 | メニューバーの点と数で作業中・未読・回答待ちを出し一覧から開く。ウィンドウがなければ Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
+| SET-034 | メニューバーの点と数で作業中・回答待ち・未読を出し一覧から開く。ウィンドウがなければ Dock から消す | notifications | T:menubarModel,menubarCommand,statusTray,dockPresenceRules,M |
 | SET-023 | 性能の記録を 10 秒取る | diagnostics | M |
 | SET-024 | 記録の様子と保存先を出す | diagnostics | M |
 | SET-025 | 詰まりと起動の時刻を見る | diagnostics | M |

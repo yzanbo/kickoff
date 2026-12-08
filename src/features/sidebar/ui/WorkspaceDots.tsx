@@ -7,7 +7,7 @@ import type { ProjectReorder } from "./useProjectNav";
 import { useProjectChatDrops } from "./projectChatDrop";
 import { useCommandKeyList } from "@/foundation/ui/commands";
 import { ProjectIcon, projectTone } from "@/features/projects/ui";
-import type { StateCounts } from "@shared/chat/stateCounts";
+import type { CornerCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, stateCountsSummary } from "@/features/chatList/ui";
 
 /**
@@ -29,8 +29,8 @@ export function WorkspaceDots({
   projects: Project[];
   /** 選んでいるプロジェクトの位置 */
   index: number;
-  /** プロジェクトごとの、作業中・回答待ち・未読のチャット数 */
-  countsOf: (id: number) => StateCounts;
+  /** プロジェクトごとの、隅に出す作業中・回答待ち・未読のチャット数（cornerCounts） */
+  countsOf: (id: number) => CornerCounts;
   /** しまった（アーカイブした）プロジェクトか（薄く出す） */
   isArchived: (id: number) => boolean;
   /** ドラッグでの並べ替え（最近動いた順・しまったものは並べ替えない） */

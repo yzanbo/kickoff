@@ -41,19 +41,27 @@ export function busyWithUnread(chat: Chat, state: AgentState): boolean {
 /** いくつかの状態をまとめるときの強い順（回答待ちは手を止めているので最優先、次に作業中のリング。ボードの列の並びとは別） */
 export const STATE_STRENGTH = ["needs_input", "running", "failed", "unread", "read"] as const satisfies readonly AgentState[];
 
-/** カンバンの列（AI の状態だけで決まる。失敗したものは未読の列） */
+/** カンバンの列（AI の状態だけで決まる。失敗は手当てするまで失敗の列で、未読の列には入れない） */
 export function boardColumnOf(state: AgentState): BoardColumn {
-  if (state === "running") return "running";
-  if (state === "needs_input") return "needs_input";
-  if (state === "unread" || state === "failed") return "unread";
-  return "read";
+  switch (state) {
+    case "running":
+    case "needs_input":
+    case "unread":
+    case "failed":
+      return state;
+    case "read":
+      return "read";
+  }
 }
 
-/** 自分が見る番か（要対応。カンバンの回答待ち・未読の列と同じ。失敗したものは手当てするまで入る）。サイドバーの要対応・⌘⇧A のボタンの数・Dock の数で共通 */
+/** 自分が見る番か（要対応。カンバンの回答待ち・未読・失敗の列と同じ。失敗は読んだあとも手当てするまで入る）。サイドバーの要対応・⌘⇧A のボタンの数で共通 */
 export const needsAttention = (state: AgentState): boolean => {
   const column = boardColumnOf(state);
-  return column === "needs_input" || column === "unread";
+  return column === "needs_input" || column === "unread" || column === "failed";
 };
 
-/** 行の名前を太字にするか（回答待ち・未読と、作業中のまま読んでいない結果があるとき。失敗した行は太字にしない = 不具合の候補 12-5 は利用者に聞くまでいまのまま） */
-export const showsBold = (state: AgentState, busyUnread: boolean): boolean => state === "needs_input" || state === "unread" || busyUnread;
+/**
+ * 行の名前を太字にするか: 回答待ちと、まだ読んでいない結果があるとき（unread = chat.unread。未読・作業中のまま読んでいない返答・まだ読んでいない失敗）。
+ * 太字は「まだ見ていない」の意味だけに保つので、読んだあとに残った失敗は太字にせず、失敗の印だけを残す
+ */
+export const showsBold = (state: AgentState, unread: boolean): boolean => state === "needs_input" || unread;

@@ -7,7 +7,7 @@ import { usePopover } from "@/foundation/ui/kit/Popover";
 import { BucketChip } from "./StateChip";
 
 /**
- * 画面の見出しの、状態ごとのチャット数（作業中・回答待ち・未読。0 のものは出さない）。
+ * 画面の見出しの、状態ごとのチャット数（作業中・回答待ち・未読・失敗。0 のものは出さない）。
  * 数え方・並び・色はサイドバーのプロジェクトの数（HeadCounts）とカンバンの列にそろえ、見た目はボードの列の見出しのバッジと同じ形のチップ（ToneChip）にする。
  * 押すと、状態ごとにまとめたチャットの一覧（StateChatsPopover）を開き、行を押すとそのチャットを開く。showProject なら行にプロジェクト名も出す（全プロジェクトの画面）
  */

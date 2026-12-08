@@ -13,7 +13,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/chatPanel/ui/storage";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { NewChatItem, type NewChatPlace, useChatStates } from "@/features/chat/ui";
-import { stateCounts } from "@shared/chat/stateCounts";
+import { cornerCounts } from "@shared/chat/stateCounts";
 import { StateCornerCounts, stateCountsSummary, StateChatsPopover, chatsByState, newChatPlaceOf } from "@/features/chatList/ui";
 
 /**
@@ -103,7 +103,7 @@ export function TabClusterHead({
     if (!group) return;
     if (await confirmDeleteGroup({ name: group.name })) await groupsApi.deleteGroup(group.id).catch(reportFailure("グループを削除できませんでした"));
   };
-  const counts = chats ? stateCounts(chats, pending) : undefined;
+  const counts = chats ? cornerCounts(chats, pending) : undefined;
   const countTitle = chats ? `チャット ${count} 件（サイドバーの見出しと同じ数）` : `タブ ${count} 個`;
   const summary = counts ? stateCountsSummary(counts) : "";
   const title = summary ? `${cluster.title ?? cluster.label}（${summary}）` : cluster.title;

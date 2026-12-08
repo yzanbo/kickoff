@@ -22,12 +22,13 @@ export const STATE_LOOKS = {
   read: { label: "既読", tone: "read" },
 } as const satisfies Record<AgentState, StateLook>;
 
-/** カンバンの列の文と色（列は 4 つ。失敗の列はなく、失敗は見るまで未読の列） */
+/** カンバンの列の文と色（列は 5 つ。失敗は手当てするまで失敗の列） */
 export const COLUMN_LOOKS = {
   running: { label: "作業中", tone: "running" },
   needs_input: { label: "回答待ち", tone: "needs-input" },
   unread: { label: "未読", tone: "unread" },
   read: { label: "既読", tone: "read" },
+  failed: { label: "失敗", tone: "failed" },
 } as const satisfies Record<BoardColumn, StateLook>;
 
 /** 「下書き」（まだ送っていない。AI は何もしていない） */

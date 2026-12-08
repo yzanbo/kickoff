@@ -1,5 +1,5 @@
 // Dock のアイコンに状態の数を描いて当てる（canvas。メインプロセスには canvas がないので画面で描き、PNG で渡す）
-import type { StateCounts } from "@shared/chat/stateCounts";
+import type { CornerCounts } from "@shared/chat/stateCounts";
 import { badgeFontSize, digitColorFor, dockBadgeLayout } from "./dockIconModel";
 import { createDockIconUpdater } from "./dockIconUpdater";
 import { getDockIconBase, setDockIcon } from "./native";
@@ -17,7 +17,7 @@ async function loadBase(): Promise<HTMLImageElement | null> {
 }
 
 /** 元のアイコンに丸を描いた PNG の data URL */
-function draw(base: HTMLImageElement, counts: StateCounts): string | null {
+function draw(base: HTMLImageElement, counts: CornerCounts): string | null {
   const size = base.naturalWidth;
   const canvas = document.createElement("canvas");
   canvas.width = size;

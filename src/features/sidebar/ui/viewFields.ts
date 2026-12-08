@@ -153,7 +153,7 @@ export const VIEW_FIELDS: { [K in ViewKey]: ViewField<SidebarViewState[K]> } = {
       label: "並び順",
       menu: "チャットの並び順",
       title: (v) =>
-        `チャットの並び順（まとめ方の見出しの中で並べる。状態順 = 作業中・回答待ち・未読・既読の見出しに分ける / 手動 = ドラッグで並べた順。いまは「${ORDER_META[v].label}」）`,
+        `チャットの並び順（まとめ方の見出しの中で並べる。状態順 = 作業中・回答待ち・未読・既読・失敗の見出しに分ける / 手動 = ドラッグで並べた順。いまは「${ORDER_META[v].label}」）`,
     },
     choices: CHAT_ORDERS,
     meta: ORDER_META,

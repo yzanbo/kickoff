@@ -1,11 +1,11 @@
 // Dock のアイコンに描く状態の数の丸の計算（位置・幅・文字・数字の色。描くのは dockIcon.ts。純粋に保つ）
-import type { CountedColumn, StateCounts } from "@shared/chat/stateCounts";
+import type { CornerColumn, CornerCounts } from "@shared/chat/stateCounts";
 import { contrastRatio, parseColor, type Rgb } from "@shared/foundation/theme/color";
 import { STATE_BADGE_LAYOUT } from "@shared/notifications/stateBadges";
 import { formatBadgeCount } from "@/foundation/ui/lib/format";
 
 /** 描く順（重なったときに後のものが上。急ぐ回答待ちを最後にする） */
-const DRAW_ORDER = ["running", "unread", "needs_input"] as const satisfies readonly CountedColumn[];
+const DRAW_ORDER = ["running", "unread", "needs_input"] as const satisfies readonly CornerColumn[];
 
 /**
  * アイコンの絵の外側の余白（画像の 1 辺に対する割合）。macOS のアイコンは 1024px のうち 824px に絵を置く決まりで、
@@ -25,7 +25,7 @@ const TEXT_PADDING = 0.55;
 export const badgeFontSize = (size: number): number => Math.round(size * BADGE_SIZE * FONT_RATIO);
 
 export interface DockBadge {
-  column: CountedColumn;
+  column: CornerColumn;
   label: string;
   /** 丸の左上と大きさ（px。画像の左上が 0） */
   x: number;
@@ -36,9 +36,9 @@ export interface DockBadge {
 
 /**
  * 1 辺 size px の画像に描く丸（0 の状態は描かない）。measure は数字の大きさ badgeFontSize(size) での文字の幅（px）。
- * 1 桁は円、2 桁以上は横に伸びる。右上は右端をそろえて左へ、左の 2 つは左端をそろえて右へ伸ばす
+ * 1 桁は円、2 桁以上は横に伸びる。右上（回答待ち）は右端をそろえて左へ、左の 2 つ（作業中・未読）は左端をそろえて右へ伸ばす
  */
-export function dockBadgeLayout(counts: StateCounts, size: number, measure: (label: string) => number): DockBadge[] {
+export function dockBadgeLayout(counts: CornerCounts, size: number, measure: (label: string) => number): DockBadge[] {
   const height = size * BADGE_SIZE;
   const near = size * ART_MARGIN + height * BADGE_INSET - height / 2;
   const far = size * (1 - ART_MARGIN) - height * BADGE_INSET + height / 2;

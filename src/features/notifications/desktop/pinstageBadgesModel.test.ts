@@ -14,8 +14,8 @@ test("Pinstage の JSON は版・PID・秒での時刻と、決められた隅�
     updatedAt: 1795670000.125,
     badges: [
       { corner: "topLeft", count: 1_000_000, label: "作業中", color: "#65ACEE" },
-      { corner: "bottomLeft", count: 101, label: "回答待ち", color: "#E4962F" },
-      { corner: "topRight", count: 3, label: "未読" },
+      { corner: "topRight", count: 101, label: "回答待ち", color: "#E4962F" },
+      { corner: "bottomLeft", count: 3, label: "未読" },
     ],
   });
 });

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Chat } from "@shared/chat/types";
+import { EMPTY_STATE_COUNTS } from "@shared/chat/stateCounts";
 import { makeChat } from "@shared/chat/testing";
 import { allocateRows } from "@/foundation/ui/lib/progressive";
 import type { ChatBucket } from "./buckets";
 import { bucketOpen, splitPinned } from "./bucketTreeModel";
 
 type Draft = { projectId: number; key: string; pinned: boolean };
-const ZERO = { running: 0, needs_input: 0, unread: 0 };
+const ZERO = EMPTY_STATE_COUNTS;
 const bucket = (key: string, kind: ChatBucket["kind"], chats: Chat[], extra: Partial<ChatBucket<Draft>> = {}): ChatBucket<Draft> => ({ key, kind, label: key, chats, drafts: [], counts: ZERO, ...extra });
 const draft = (key: string, pinned: boolean): Draft => ({ projectId: 1, key, pinned });
 const ids = (chats: readonly Chat[]) => chats.map((c) => c.id);

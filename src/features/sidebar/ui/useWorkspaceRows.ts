@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { boardColumnOf, needsAttention } from "@shared/chat/state";
 import type { Chat } from "@shared/chat/types";
 import { useChatStates, useChatSearch } from "@/features/chat/ui";
-import { type CountedColumn } from "@shared/chat/stateCounts";
+import { EMPTY_STATE_COUNTS, type CountedColumn } from "@shared/chat/stateCounts";
 import { splitAtUngrouped } from "@/features/groups/ui";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
@@ -19,7 +19,7 @@ type Bucket = ChatBucket<PlacedDraft>;
 const KEEP_GROUPS = (head: BucketHead) => head.kind === "group" || head.kind === "ungrouped";
 const KEEP_UNGROUPED = (head: BucketHead) => head.kind === "ungrouped";
 const NO_DRAFTS: PlacedDraft[] = [];
-const ZERO = { running: 0, needs_input: 0, unread: 0 };
+const ZERO = EMPTY_STATE_COUNTS;
 /** 見出しの下に並べるまとまり（固定・アーカイブ済み・自分で作ったグループ以外） */
 const isMainBucket = (b: BucketHead) => b.kind !== "pinned" && b.kind !== "archived" && b.kind !== "group";
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { agentStateOf, boardColumnOf, failureRemains } from "./state";
+import { agentStateOf, boardColumnOf, failureRemains, needsAttention, showsBold } from "./state";
 import { makeChat } from "@shared/chat/testing";
 import type { Chat } from "./types";
 
@@ -37,12 +37,39 @@ test("失敗は読んだあとも手当てするまで残り、確認した・�
   assert.equal(failureRemains(w({ status: "cancelled" })), false);
 });
 
-test("カンバンの列は AI の状態だけで決まる（作業中 → 回答待ち → 未読（失敗も）→ 既読）", () => {
+test("カンバンの列は AI の状態だけで決まる（作業中 → 回答待ち → 未読 → 既読 → 失敗。失敗は未読の列に入れない）", () => {
   const { chat, with: w } = mk();
   assert.equal(boardColumnOf(agentStateOf(chat, false)), "running");
   assert.equal(boardColumnOf(agentStateOf(chat, true)), "needs_input");
   assert.equal(boardColumnOf(agentStateOf(w({ status: "completed", unread: true }), false)), "unread");
-  assert.equal(boardColumnOf(agentStateOf(w({ status: "failed", unread: true }), false)), "unread");
+  assert.equal(boardColumnOf(agentStateOf(w({ status: "failed", unread: true }), false)), "failed");
+  // 読んだあとも手当てするまで失敗の列
+  assert.equal(boardColumnOf(agentStateOf(w({ status: "failed", unread: false }), false)), "failed");
   assert.equal(boardColumnOf(agentStateOf(w({ status: "completed", unread: false }), false)), "read");
   assert.equal(boardColumnOf(agentStateOf(w({ status: "failed", unread: false, failure_handling: "acknowledged" }), false)), "read");
+});
+
+test("needsAttention: 回答待ち・未読・失敗（読んだあとに残った失敗も）が要対応。作業中・既読は入らない", () => {
+  const { with: w } = mk();
+  assert.equal(needsAttention("needs_input"), true);
+  assert.equal(needsAttention("unread"), true);
+  assert.equal(needsAttention(agentStateOf(w({ status: "failed", unread: false }), false)), true);
+  assert.equal(needsAttention("running"), false);
+  assert.equal(needsAttention("read"), false);
+});
+
+test("showsBold: 失敗した行は、まだ読んでいない間だけ太字。読んだあとは失敗の印だけ残す", () => {
+  const { with: w } = mk();
+  const bold = (patch: Partial<Chat>, approval = false) => {
+    const chat = w(patch);
+    return showsBold(agentStateOf(chat, approval), chat.unread);
+  };
+  assert.equal(bold({ status: "failed", unread: true }), true);
+  assert.equal(bold({ status: "failed", unread: false }), false);
+  assert.equal(bold({ status: "completed", unread: true }), true);
+  assert.equal(bold({ status: "completed", unread: false }), false);
+  // 作業中のまま読んでいない返答がある・回答待ち
+  assert.equal(bold({ status: "running", unread: true }), true);
+  assert.equal(bold({ status: "running", unread: false }), false);
+  assert.equal(bold({ status: "running", unread: false }, true), true);
 });

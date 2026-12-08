@@ -7,7 +7,7 @@ import { COUNTED_COLUMNS, type CountedColumn, type StateCounts } from "@shared/c
 type Press = { filter: CountedColumn | null; onFilter: (state: CountedColumn | null) => void } | { onOpen: () => void };
 
 /**
- * 状態ごとのチャット数（作業中・回答待ち・未読。色はカンバンの列と同じ。0 のものは出さない）。
+ * 状態ごとのチャット数（作業中・回答待ち・未読・失敗。色はカンバンの列と同じ。0 のものは出さない）。
  * プロジェクトの見出し: 1 つのプロジェクトで何本も動かすので、閉じていても「いくつ動いていて、いくつ自分を待っているか」が分かるようにする。
  * 押すと、そのプロジェクトのチャットをその状態だけに絞る（もう一度押すと戻す。絞っている状態は 0 件でも出しておく）。
  * 閉じたまとまりの見出し（sidebarHeads の closedCounts）: 中に確かめるものがあるかを見せ、押すとそのまとまりを開く

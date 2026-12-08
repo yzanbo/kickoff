@@ -4,7 +4,15 @@ import { UNTITLED_CHAT_TITLE } from "@shared/chat/types";
 import type { MenubarChat, MenubarOrder, MenubarSnapshot } from "./menubar";
 import { menubarModel } from "./menubarModel";
 
-const chat = (id: number, column: MenubarChat["column"], projectId = 1, minute = id): MenubarChat => ({ id, title: `チャット${id}`, projectId, column, activeAt: `2026-12-01T10:${String(minute).padStart(2, "0")}:00.000Z` });
+/** 隅は既定で列と同じ（失敗は読んだあとの失敗 = 隅に出さない） */
+const chat = (id: number, column: MenubarChat["column"], projectId = 1, minute = id, corner: MenubarChat["corner"] = column === "failed" ? null : column): MenubarChat => ({
+  id,
+  title: `チャット${id}`,
+  projectId,
+  column,
+  corner,
+  activeAt: `2026-12-01T10:${String(minute).padStart(2, "0")}:00.000Z`,
+});
 
 const snapshot = (chats: MenubarChat[], order: MenubarOrder = "status"): MenubarSnapshot => ({
   chats,
@@ -13,29 +21,42 @@ const snapshot = (chats: MenubarChat[], order: MenubarOrder = "status"): Menubar
     { id: 1, name: "Kickoff", common: false },
     { id: 2, name: "Pin", common: false },
   ],
-  prefs: { counts: ["running", "unread", "needs_input"], order },
+  prefs: { counts: ["running", "needs_input", "unread"], order },
 });
 
-test("menubarModel: 状態ごとは 回答待ち → 未読 → 作業中 の見出しで、中は新しく動いた順。行にプロジェクトの名前（共通は「共通」）", () => {
-  const model = menubarModel(snapshot([chat(1, "running"), chat(2, "unread", 9), chat(3, "needs_input", 2), chat(4, "unread")]));
+test("menubarModel: 状態ごとは 作業中 → 回答待ち → 未読 → 失敗 の見出しで、中は新しく動いた順。行にプロジェクトの名前（共通は「共通」）", () => {
+  const model = menubarModel(snapshot([chat(1, "running"), chat(2, "unread", 9), chat(3, "needs_input", 2), chat(4, "unread"), chat(5, "failed")]));
   assert.deepEqual(
     model.sections.map((s) => [s.label, s.column, s.rows.map((r) => [r.chatId, r.projectName])]),
     [
+      ["作業中", "running", [[1, "Kickoff"]]],
       ["回答待ち", "needs_input", [[3, "Pin"]]],
       ["未読", "unread", [[4, "Kickoff"], [2, "共通"]]],
-      ["作業中", "running", [[1, "Kickoff"]]],
+      ["失敗", "failed", [[5, "Kickoff"]]],
     ],
   );
   assert.deepEqual(model.counts, { running: 1, unread: 2, needs_input: 1 });
 });
 
+test("menubarModel: 数は隅の数え方（まだ読んでいない失敗は未読に数え、読んだあとに残った失敗は数えない）。一覧では失敗の見出しに並ぶ", () => {
+  const model = menubarModel(snapshot([chat(1, "failed", 1, 1, "unread"), chat(2, "failed"), chat(3, "unread")]));
+  assert.deepEqual(model.counts, { running: 0, needs_input: 0, unread: 2 });
+  assert.deepEqual(
+    model.sections.map((s) => [s.column, s.rows.map((r) => r.chatId)]),
+    [
+      ["unread", [3]],
+      ["failed", [2, 1]],
+    ],
+  );
+});
+
 test("menubarModel: プロジェクトごとはサイドバーの並びの見出しで、中は状態の順 → 新しく動いた順。空のプロジェクトは出さない", () => {
-  const model = menubarModel(snapshot([chat(1, "running"), chat(2, "unread", 9), chat(3, "needs_input"), chat(4, "running")], "project"));
+  const model = menubarModel(snapshot([chat(1, "running"), chat(2, "unread", 9), chat(3, "needs_input"), chat(4, "running"), chat(5, "failed")], "project"));
   assert.deepEqual(
     model.sections.map((s) => [s.label, s.projectId, s.rows.map((r) => r.chatId)]),
     [
       ["共通", 9, [2]],
-      ["Kickoff", 1, [3, 4, 1]],
+      ["Kickoff", 1, [4, 1, 3, 5]],
     ],
   );
 });

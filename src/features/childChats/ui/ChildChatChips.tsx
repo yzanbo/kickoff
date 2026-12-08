@@ -8,13 +8,14 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import { ModelName } from "@/features/ai/ui";
 import { AgentListChip, ChatStateMark, chatTitle, confirmArchiveChats, confirmDeleteChats, descendantStates, openChat, summaryState, useChatStates, useChildChats, usePlaceCaps, type AgentListRow, chatSettings } from "@/features/chat/ui";
+import { inStateOrder } from "@shared/chat/stateOrder";
 import { useNewChildFlash } from "./useNewChildFlash";
 
 /** まだ終わっていない様子（まとめてアーカイブしない。作業中はコアが断り、回答待ちは答える必要がある） */
 const UNFINISHED_STATES: ReadonlySet<AgentState> = new Set(["running", "needs_input"]);
 
-/** ピルに数を添える様子（見てほしい順。回答待ちは、となりの呼びかけの知らせ ChildCallNotice が孫の分まで数えて出す） */
-const NOTICE_STATES = ["failed", "unread"] as const;
+/** ピルに数を添える様子（全体の並び: 未読 → 失敗。回答待ちは、となりの呼びかけの知らせ ChildCallNotice が孫の分まで数えて出す） */
+const NOTICE_STATES = inStateOrder(["unread", "failed"]);
 
 /**
  * 入力欄の上の「子チャット 2 件 · 1 件未読」（指示の履歴・サブエージェントと同じピルの列）。押すと子チャットの一覧（サブエージェントの一覧と同じ形の行:
@@ -37,7 +38,7 @@ export function ChildChatsChip({ chatId }: { chatId: number }) {
   if (!children?.length) return null;
   const visible = children.filter((c) => !c.archived_at);
   const hidden = children.filter((c) => c.archived_at);
-  // 見てほしい子チャットの数を、様子ごとに分けて添える（回答待ち → 失敗 → 未読。3 つをまとめて「答えあり」と数えると、回答待ちも「答えあり」に見える）
+  // 見てほしい子チャットの数を、様子ごとに分けて添える（未読 → 失敗。回答待ちと一緒に「答えあり」とまとめて数えると、回答待ちも「答えあり」に見える）
   const states = descendantStates(chatId, (id) => childrenOf.get(id), stateOf, { depth: 1 });
   const { counts } = summarizeStates(states);
   const notices = NOTICE_STATES.filter((state) => counts[state] > 0);

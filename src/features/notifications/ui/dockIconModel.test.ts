@@ -5,7 +5,7 @@ import { digitColorFor, dockBadgeLayout } from "./dockIconModel";
 /** 1 文字 40px として測る */
 const measure = (label: string) => label.length * 40;
 
-test("dockBadgeLayout: 0 の状態は描かず、左上 = 作業中・右上 = 未読・左下 = 回答待ちに置く", () => {
+test("dockBadgeLayout: 0 の状態は描かず、左上 = 作業中・右上 = 回答待ち・左下 = 未読に置く", () => {
   assert.deepEqual(dockBadgeLayout({ running: 0, needs_input: 0, unread: 0 }, 512, measure), []);
   const badges = dockBadgeLayout({ running: 2, needs_input: 1, unread: 5 }, 512, measure);
   assert.deepEqual(
@@ -13,11 +13,11 @@ test("dockBadgeLayout: 0 の状態は描かず、左上 = 作業中・右上 = �
     ["running", "unread", "needs_input"],
   );
   const [running, unread, waiting] = badges;
-  // 左上と左下は左端がそろい、左上と右上は上端がそろう
-  assert.equal(running.x, waiting.x);
-  assert.equal(running.y, unread.y);
-  assert.ok(unread.x > running.x + running.width);
-  assert.ok(waiting.y > running.y + running.height);
+  // 左上（作業中）と左下（未読）は左端がそろい、左上と右上（回答待ち）は上端がそろう
+  assert.equal(running.x, unread.x);
+  assert.equal(running.y, waiting.y);
+  assert.ok(waiting.x > running.x + running.width);
+  assert.ok(unread.y > running.y + running.height);
   // 画像からはみ出さない
   for (const b of badges) {
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= 512 && b.y + b.height <= 512, `${b.column} がはみ出した`);
@@ -25,8 +25,8 @@ test("dockBadgeLayout: 0 の状態は描かず、左上 = 作業中・右上 = �
 });
 
 test("dockBadgeLayout: 1 桁は円、2 桁以上は横に伸び、右上は右端をそろえて左へ伸びる", () => {
-  const [one] = dockBadgeLayout({ running: 0, needs_input: 0, unread: 3 }, 512, measure);
-  const [many] = dockBadgeLayout({ running: 0, needs_input: 0, unread: 120 }, 512, measure);
+  const [one] = dockBadgeLayout({ running: 0, needs_input: 3, unread: 0 }, 512, measure);
+  const [many] = dockBadgeLayout({ running: 0, needs_input: 120, unread: 0 }, 512, measure);
   assert.equal(one.width, one.height);
   assert.equal(many.label, "99+");
   assert.ok(many.width > many.height);

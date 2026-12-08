@@ -69,7 +69,7 @@ export function ChatRow({
   // 複数選んでいる間は、選んだものだけを選択の地にする（開いているチャットを ⌘ で外したら、Finder と同じく地も消す。どちらも同じ選択の重ね）
   const picking = (selection?.ids.size ?? 0) > 0;
   const highlighted = active && (!picking || selected);
-  // 作業中のまま、まだ見ていない返答がある（印に未読の点を重ね、名前を太字に）
+  // 作業中のまま、まだ見ていない返答がある（印に未読の点を重ねる）
   const busyUnread = busyWithUnread(chat, state);
   const pinned = showsPinned(chat);
   const mark = <StatusSlot state={state} unread={busyUnread} />;
@@ -108,7 +108,7 @@ export function ChatRow({
     <li className="chat-row-item" {...reorder?.attrs} {...reorder?.handlers}>
       <a
         ref={link}
-        className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, busyUnread) })}
+        className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) })}
         aria-selected={picking ? selected : undefined}
         href={href({ name: "chat", projectId: chat.project_id, chatId: chat.id })}
         title={`${chatTitle(chat.title)}（${project ? `${project.name}・` : ""}${STATE_LOOKS[state].label}${busyUnread ? "・未読あり" : ""}）`}

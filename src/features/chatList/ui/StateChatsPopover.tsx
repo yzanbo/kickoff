@@ -20,14 +20,14 @@ export const bucketTone = (bucket: Pick<BucketHead, "column">): StateTone => (bu
 
 /**
  * チャットを状態ごとに分ける（bucketChats。チャットのないまとまりは出さない。中は最後に動いた順）。数え方はカンバンの列と同じで、状態ごとの数（stateCounts）とそろう。
- * 初めは作業中・回答待ち・未読だけ（アーカイブしたものと既読は入れない。画面の見出しの状態ごとの数・⌘⇧A）。
+ * 初めは作業中・回答待ち・未読・失敗だけ（アーカイブしたものと既読は入れない。画面の見出しの状態ごとの数・⌘⇧A）。
  * all なら既読と、いちばん下にアーカイブ済みも並べ、渡したチャットをすべて出す（右のパネルのタブのまとまりのチップ。そのまとまりのチャットの一覧）
  */
 export function chatsByState(chats: readonly Chat[], pending: ApprovalIndex, { all = false }: { all?: boolean } = {}): ChatBucket[] {
   return bucketChats(chats, { pending, by: "status", columns: all ? URGENCY_ORDER : ACTIVE_URGENCY, archived: all ? "tail" : "drop" });
 }
 
-/** チャットをプロジェクト（projects の並び = サイドバーの並び）ごとに分け、その中を状態ごとに分ける（作業中・回答待ち・未読のないプロジェクトは出さない） */
+/** チャットをプロジェクト（projects の並び = サイドバーの並び）ごとに分け、その中を状態ごとに分ける（作業中・回答待ち・未読・失敗のないプロジェクトは出さない） */
 export function chatsByProjectAndState(chats: readonly Chat[], pending: ApprovalIndex, projects: readonly Pick<Project, "id" | "name">[]): ProjectStateSections[] {
   return groupByProject(chats, (chat) => chat.project_id, projects)
     .map((g) => ({ project: g.project, sections: chatsByState(g.items, pending) }))
@@ -55,7 +55,7 @@ export function StateChatsPopover({
   sections,
   byProject,
   showProject = false,
-  emptyText = "作業中・回答待ち・未読のチャットはありません",
+  emptyText = "作業中・回答待ち・未読・失敗のチャットはありません",
   onOpen,
   onClose,
   className,

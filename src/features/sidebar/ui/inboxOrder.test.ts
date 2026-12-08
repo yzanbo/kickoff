@@ -6,7 +6,7 @@ import { inboxByProject, inboxSections, waitingSince } from "./inboxOrder";
 
 const at = (min: number) => new Date(Date.UTC(2026, 10, 5, 0, min)).toISOString();
 
-test("inboxSections: 回答待ち → エラー → 未読の見出しに分け、見出しの中は待ち始めた時刻の古い順。作業中・既読・アーカイブ済みは入れない", () => {
+test("inboxSections: 回答待ち → 未読 → 失敗の見出しに分け、見出しの中は待ち始めた時刻の古い順。作業中・既読・アーカイブ済みは入れない", () => {
   const chats = [
     makeChat(1, { active_at: at(30) }),
     makeChat(2, { active_at: at(10) }),
@@ -22,8 +22,8 @@ test("inboxSections: 回答待ち → エラー → 未読の見出しに分け�
     sections.map((s) => [s.state, s.chats.map((c) => c.id)]),
     [
       ["needs_input", [3]],
-      ["failed", [4]],
       ["unread", [2, 1]],
+      ["failed", [4]],
     ],
   );
 });

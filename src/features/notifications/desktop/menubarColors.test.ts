@@ -19,8 +19,13 @@ test("メニューバーの状態の色は、画面の状態の点（tokens.css 
   const css = cssDots();
   for (const theme of ["dark", "light"] as const) {
     assert.deepEqual(
-      { needs_input: MENUBAR_STATE_COLORS.needs_input[theme], running: MENUBAR_STATE_COLORS.running[theme], unread: MENUBAR_STATE_COLORS.unread[theme] },
-      { needs_input: css[theme]["needs-input"], running: css[theme].running, unread: css[theme].unread },
+      {
+        needs_input: MENUBAR_STATE_COLORS.needs_input[theme],
+        running: MENUBAR_STATE_COLORS.running[theme],
+        unread: MENUBAR_STATE_COLORS.unread[theme],
+        failed: MENUBAR_STATE_COLORS.failed[theme],
+      },
+      { needs_input: css[theme]["needs-input"], running: css[theme].running, unread: css[theme].unread, failed: css[theme].failed },
     );
   }
 });

@@ -44,7 +44,7 @@ export function applyHostEvent(state: HostState, e: BusEvent): HostState {
   }
 }
 
-/** 一覧の 1 行（アーカイブ・子チャット・ノートのチャットは出さない。ボードと同じ急ぐ順（作業中 → 回答待ち → 未読 → 既読）→ 最後に動いた順） */
+/** 一覧の 1 行（アーカイブ・子チャット・ノートのチャットは出さない。ボードと同じ急ぐ順（作業中 → 回答待ち → 未読 → 既読 → 失敗。失敗は手当てするまで点と文字で残す）→ 最後に動いた順） */
 export interface ChatRow {
   chat: Chat;
   state: AgentState;
