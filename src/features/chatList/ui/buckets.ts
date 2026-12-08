@@ -224,6 +224,9 @@ function bucketLevel<D extends DraftTarget>(
   return list;
 }
 
+/** まとまりに並ぶチャットのすべて（中の階層のものは chats に入っている。いちばん下のアーカイブ済みも）。見出しの右クリックの「◯ 件を既読にする」の対象 */
+export const bucketMembers = (bucket: ChatBucket): Chat[] => [...bucket.chats, ...(bucket.archived?.chats ?? [])];
+
 /**
  * まとまりに分けたチャットを、画面に並ぶ順の 1 列にする（中の階層があればその順、なければまとまりのチャット。まとまりのアーカイブ済みはその後ろ）。
  * パネルのチャットのタブをサイドバーと同じ順に並べるのに使う

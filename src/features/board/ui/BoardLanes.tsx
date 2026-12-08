@@ -6,13 +6,16 @@ import type { BoardLane } from "./layout";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
+import type { Placement } from "@/foundation/ui/lib/floating";
+import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { FoldHead, type FoldLook } from "@/foundation/ui/kit/FoldHead";
 import { Segmented } from "@/foundation/ui/kit/Segmented";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
 import { ProjectMark, ProjectMarkedName, projectHue, projectTone, useProjects } from "@/features/projects/ui";
-import { newChatPlaceOf, type ChatBucket, type DraftTarget, type ChatGrouping, useBucketHueOf } from "@/features/chatList/ui";
-import { NewChatItem } from "@/features/chat/ui";
+import { bucketMembers, newChatPlaceOf, type ChatBucket, type DraftTarget, type ChatGrouping, useBucketHueOf } from "@/features/chatList/ui";
+import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
+import type { Chat } from "@shared/chat/types";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
 const BOARD_LANE_LABELS: Record<BoardLane, string> = {
@@ -87,6 +90,28 @@ function LaneTitle({ lane, showProject }: { lane: ChatBucket<PlacedDraft>; showP
   );
 }
 
+/** レーンの見出しの右クリックのメニュー: そのレーンで始める「新しいチャット」（場所が決まるレーンだけ）・レーンに並ぶチャットをまとめて既読にする */
+function LaneMenu({ at, place, branch, chats, onClose }: { at: Placement; place: DraftTarget | null; branch: string | null; chats: readonly Chat[]; onClose: () => void }) {
+  return (
+    <PopupMenu at={at} label="レーンの操作" onClose={onClose}>
+      {menuGroups([
+        [
+          place && (
+            <NewChatItem
+              key="new"
+              place={place}
+              branch={branch}
+              sameAs=""
+              onSelect={() => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree })}
+            />
+          ),
+        ],
+        [<BulkSeenItem key="seen" chats={chats} />],
+      ])}
+    </PopupMenu>
+  );
+}
+
 /** レーンのまとめ方（色を決めるため。グループ・グループなしのレーンがあればグループ別、作業場所のレーンがあれば作業場所別、プロジェクトのレーンだけなら色はプロジェクトから） */
 function laneGrouping(lanes: readonly ChatBucket<PlacedDraft>[]): ChatGrouping {
   if (lanes.some((l) => l.kind === "group" || l.kind === "ungrouped")) return "group";
@@ -124,8 +149,8 @@ function laneRows(lane: ChatBucket<PlacedDraft>, list: boolean): number {
  * ボードをレーンに分けて出す。レーンは bucketChats のまとまり（グループ・作業場所・プロジェクト。中の階層が状態の列）で、
  * レーンの中身（children: 下書きと状態の列・リストのまとまり）は呼ぶ側が描く。
  * レーンは見出しで開閉でき（名前だけでなく、見出しの空いているところを押しても）、ボード（foldPlace）とレーンのまとまりのキーで覚える。
- * グループ・No Group・作業場所のレーンの見出しの右クリックは、そのレーンで始める「新しいチャット」（どこで始めるかのバッジを添える。チャットの右クリックと同じ NewChatItem。
- * プロジェクトのレーン・フォルダのない作業場所のレーンでは出さない）
+ * レーンの見出しの右クリックは、そのレーンで始める「新しいチャット」（どこで始めるかのバッジを添える。チャットの右クリックと同じ NewChatItem。
+ * プロジェクトのレーン・フォルダのない作業場所のレーンでは出さない）と、レーンに並ぶチャット（子・孫も）をまとめて既読にする「◯ 件を既読にする」
  */
 export function BoardLanes({
   lanes,
@@ -154,8 +179,8 @@ export function BoardLanes({
   children: (lane: ChatBucket<PlacedDraft>) => ReactNode;
 }) {
   const tint = useLaneTint(lanes);
-  // レーンの見出しの右クリックのメニュー（そのレーンで始める新しいチャット）
-  const laneMenu = useContextMenu<{ place: DraftTarget; branch: string | null }>();
+  // レーンの見出しの右クリックのメニュー（そのレーンで始める新しいチャット・まとめて既読にする）
+  const laneMenu = useContextMenu<{ place: DraftTarget | null; branch: string | null; chats: readonly Chat[] }>();
   const folds = useFolds(
     foldPlace,
     lanes.map((l) => l.key),
@@ -188,14 +213,10 @@ export function BoardLanes({
               actions={actions?.(lane)}
               className={cx(head.className, actions && "board-lane-head-actions")}
               style={head.style}
-              onContextMenu={
-                place
-                  ? (e: React.MouseEvent) => {
-                      e.stopPropagation();
-                      laneMenu.open(e, { place, branch: lane.place?.name ?? null });
-                    }
-                  : undefined
-              }
+              onContextMenu={(e: React.MouseEvent) => {
+                e.stopPropagation();
+                laneMenu.open(e, { place, branch: lane.place?.name ?? null, chats: bucketMembers(lane) });
+              }}
             />
             {open && (
               <div className={list ? "lane-list" : "board-columns lane-columns"}>
@@ -205,19 +226,7 @@ export function BoardLanes({
           </section>
         );
       })}
-      {laneMenu.menu && (
-        <PopupMenu at={laneMenu.menu.at} label="レーンの操作" onClose={laneMenu.close}>
-          <NewChatItem
-            place={laneMenu.menu.value.place}
-            branch={laneMenu.menu.value.branch}
-            sameAs=""
-            onSelect={() => {
-              const target = laneMenu.menu?.value.place;
-              if (target) openTarget({ kind: "newChat", projectId: target.projectId, groupId: target.group, worktree: target.worktree });
-            }}
-          />
-        </PopupMenu>
-      )}
+      {laneMenu.menu && <LaneMenu at={laneMenu.menu.at} {...laneMenu.menu.value} onClose={laneMenu.close} />}
     </div>
   );
 }

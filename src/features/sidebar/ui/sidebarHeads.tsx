@@ -12,9 +12,9 @@ import { FOLD_ROW } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
-import { NewChatItem } from "@/features/chat/ui";
+import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { newChatPlaceOf, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
+import { bucketMembers, newChatPlaceOf, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
 import { FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
 import { huedHeadProps } from "./bucketColor";
 import { HeadCounts } from "./HeadCounts";
@@ -72,7 +72,7 @@ export interface WorkspaceHeadsInput {
   ungroupedHead: boolean;
   /** 見出しの下の一覧の中身の代わり（hidden = 「No Group」を閉じているか。undefined = いつもどおり / null = 何も描かない / start = 最初のチャットを始める） */
   mainEmpty: (hidden: boolean) => "start" | null | undefined;
-  colors: { hueOf: (bucket: Pick<Bucket, "key" | "kind" | "group" | "hue">) => number | null; onContextMenu?: (e: MouseEvent, lead?: ReactNode) => void };
+  colors: { hueOf: (bucket: Pick<Bucket, "key" | "kind" | "group" | "hue">) => number | null; onContextMenu: (e: MouseEvent, items: readonly ReactNode[]) => void };
   sections: ReturnType<typeof useGroupSections>;
   drops: ReturnType<typeof useWorkspaceDrops>;
   /** まとまりのチャットと、その子チャット（孫も）の状態ごとの数（閉じた見出しに出す。familyCounts） */
@@ -88,6 +88,10 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
   const count = (bucket: Bucket) => bucket.chats.length + (draftCounts.get(bucket.key) ?? 0);
   // 閉じた見出しだけに、中（子チャットも）の状態ごとの数を出す（開いていれば行の印で分かるので重ねない）。押すとそのまとまりを開く
   const closedCounts = (bucket: Bucket, { open, toggle }: Fold) => !open && <HeadCounts counts={o.familyCountsOf(bucket.chats)} onOpen={toggle} className="head-counts-closed" />;
+  // そのまとまりに並ぶチャット（子・孫も）をまとめて既読にする項目（どの見出しの右クリックにも置く）
+  const seen = (bucket: Bucket) => <BulkSeenItem key="seen" chats={bucketMembers(bucket)} />;
+  // 見出しの右クリック: 上から「新しいチャット」（渡したときだけ）・「◯ 件を既読にする」・（まとめているとき）「まとまりを色付きで表示」
+  const headMenu = (bucket: Bucket, lead?: ReactNode) => (e: MouseEvent) => colors.onContextMenu(e, [lead, seen(bucket)]);
   const content = (hidden: boolean) => {
     const empty = o.mainEmpty(hidden);
     return empty === "start" ? (
@@ -108,10 +112,10 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
     content: content(false),
     pinnedApart: bucket.kind === "ungrouped" ? AFTER_PINNED : undefined,
   });
-  // 作業場所・状態のまとまり（いちばん外の階層だけ色と右クリック。作業場所の見出しは、いちばん上にその作業場所で始める「新しいチャット」）
+  // 作業場所・状態のまとまり（いちばん外の階層だけ色。作業場所のいちばん外の見出しの右クリックは、いちばん上にその作業場所で始める「新しいチャット」）
   const section = (bucket: Bucket, fold: Fold, parent?: Bucket): HeadSpec => {
     const outer = !parent || parent.kind === "all";
-    const onContextMenu = outer ? colors.onContextMenu : undefined;
+    const place = outer ? newChatPlaceOf(bucket) : null;
     return {
       head: {
         look: FOLD_SECTION,
@@ -126,22 +130,17 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
         count: count(bucket),
         actions: closedCounts(bucket, fold),
         ...huedHeadProps(outer ? colors.hueOf(bucket) : null),
-        onContextMenu:
-          onContextMenu &&
-          ((e) => {
-            const place = newChatPlaceOf(bucket);
-            onContextMenu(
-              e,
-              place && <NewChatItem place={place} branch={bucket.place?.name ?? null} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree })} />,
-            );
-          }),
+        onContextMenu: headMenu(
+          bucket,
+          place && <NewChatItem key="new" place={place} branch={bucket.place?.name ?? null} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId: place.projectId, groupId: place.group, worktree: place.worktree })} />,
+        ),
       },
       pinnedApart: AFTER_PINNED,
       childrenClass: "custom-group-grouped",
     };
   };
   return {
-    waiting: (bucket) => ({ head: { look: FOLD_ROW, icon: Inbox, label: "要対応", count: bucket.chats.length } }),
+    waiting: (bucket) => ({ head: { look: FOLD_ROW, icon: Inbox, label: "要対応", count: bucket.chats.length, onContextMenu: headMenu(bucket) } }),
     // まとめないときの一覧と、いちばん上の下書き
     all: (bucket) => (bucket.key === o.mainKey ? main(bucket) : { head: null, wrap: null, bare: true }),
     pinned: (bucket, ctx) =>
@@ -155,7 +154,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
               count: bucket.chats.length + bucket.drafts.length,
               actions: closedCounts(bucket, ctx),
               ...huedHeadProps(colors.hueOf(bucket)),
-              onContextMenu: colors.onContextMenu,
+              onContextMenu: headMenu(bucket),
             },
             wrap: cx(FOLD_ROW.wrap, "pinned"),
           },
@@ -171,7 +170,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           style: hued.style,
           draggable: !s.renaming,
           title: "ドラッグでグループを並べ替える（右クリックでメニュー・名前をダブルクリックで名前を変更）",
-          onContextMenu: (e) => s.menu.openFor(group, e),
+          onContextMenu: (e) => s.menu.openFor(group, e, seen(bucket)),
           onClick: (e) => {
             // 矢印以外のところを押しても開閉する（矢印・＋・…・名前の入力欄は除く）
             if ((e.target as HTMLElement).closest("button, input")) return;
@@ -216,7 +215,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
                 className="custom-group-add"
                 onClick={() => openTarget({ kind: "newChat", projectId, groupId: group.id })}
               />
-              {s.menu.button(group)}
+              {s.menu.button(group, seen(bucket))}
             </>
           ),
         },
@@ -229,7 +228,6 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
     ungrouped: (bucket, fold) => {
       if (!o.showGroups) return main(bucket);
       const hued = huedHeadProps(colors.hueOf(bucket));
-      const onContextMenu = colors.onContextMenu;
       return {
         // グループと同じく、見出しのドラッグでグループの間へ並べ替える（チャットを落とすとグループから外す落とし先は、包む要素）
         head: o.ungroupedHead
@@ -239,9 +237,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
               style: hued.style,
               draggable: true,
               title: "ドラッグでグループの間へ並べ替える",
-              onContextMenu:
-                onContextMenu &&
-                ((e) => onContextMenu(e, <NewChatItem place={{ projectId }} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId })} />)),
+              onContextMenu: headMenu(bucket, <NewChatItem key="new" place={{ projectId }} sameAs="" onSelect={() => openTarget({ kind: "newChat", projectId })} />),
               ...sections.ungrouped.dragProps,
               label: NO_GROUP_LABEL,
               count: count(bucket),
@@ -266,7 +262,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
     archived: (bucket, { parent }) =>
       parent
         ? {
-            head: { look: FOLD_ROW, icon: Archive, label: "アーカイブ済み", count: bucket.chats.length, title: "ここへチャットをドラッグすると、確かめてからアーカイブします" },
+            head: { look: FOLD_ROW, icon: Archive, label: "アーカイブ済み", count: bucket.chats.length, title: "ここへチャットをドラッグすると、確かめてからアーカイブします", onContextMenu: headMenu(bucket) },
             frame: (s) => (
               <ArchiveDropFrame projectId={projectId} groupId={parent.kind === "group" ? parent.group?.id : parent.kind === "ungrouped" ? null : undefined}>
                 {s}
@@ -276,7 +272,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
           }
         : {
             // チャットの行をここへドラッグすると、確かめてからアーカイブする（中も、ほかのチャットと同じまとめ方で出す。グループには分けない）
-            head: { look: FOLD_ROW, icon: Archive, label: "アーカイブ済み", count: bucket.chats.length, ...huedHeadProps(colors.hueOf(bucket)), onContextMenu: colors.onContextMenu },
+            head: { look: FOLD_ROW, icon: Archive, label: "アーカイブ済み", count: bucket.chats.length, ...huedHeadProps(colors.hueOf(bucket)), onContextMenu: headMenu(bucket) },
             frame: (s) => (
               <div className={cx("archive-drop", dropClass(drops.archiveDrop))} {...drops.archiveDrop.props}>
                 {s}

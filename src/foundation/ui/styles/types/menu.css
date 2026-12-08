@@ -108,9 +108,10 @@
   background: var(--fill-hover);
 }
 
-/* 子のメニューを開く項目の右に添える、いまの様子（「表示するグループ」の「2 件を隠し中」など） */
+/* 項目の右に添える、いまの様子（子のメニューを開く項目の「表示するグループ」の「2 件を隠し中」・「◯ 件を既読にする」の「失敗 1 件は残ります」など） */
 
-.menu .menu-submenu-note {
+.menu .menu-submenu-note,
+.menu .menu-item-note {
   margin-left: auto;
   font-size: var(--fs-11);
   color: var(--extra-muted);

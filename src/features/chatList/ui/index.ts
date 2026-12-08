@@ -19,7 +19,7 @@ export { BucketTree, type HeadSpec, type HeadTable } from "./BucketTree";
 export { ChatRowFace, ChatRowTime } from "./ChatRowFace";
 export { activeOf, ArchivableItems, archivedOf, ColumnBody } from "./ArchivableItems";
 export { chatItemProps } from "./chatItemProps";
-export { newChatPlaceOf, type BucketBy, type BucketHead, type ChatBucket } from "./buckets";
+export { bucketMembers, newChatPlaceOf, type BucketBy, type BucketHead, type ChatBucket } from "./buckets";
 export { pinnedKey, projectKey } from "./bucketHeads";
 export { useChatBuckets } from "./useChatBuckets";
 export { CHAT_ORDERS, GROUPING_META, ORDER_META, useChatLayout } from "./chatLayout";

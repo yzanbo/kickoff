@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { NewChatPlace } from "@/features/chat/ui";
-import { activeOf, ArchivableItems, ColumnBody, type ChatBucket, bucketTone, BucketChip } from "@/features/chatList/ui";
+import { activeOf, ArchivableItems, bucketMembers, ColumnBody, type ChatBucket, bucketTone, BucketChip } from "@/features/chatList/ui";
 import { orderGroupBuckets, UNGROUPED_SORT_ID } from "@/features/groups/ui";
 import { DraftCards } from "./DraftCards";
 import { GroupColumnHead } from "./GroupColumnHead";
@@ -67,7 +67,7 @@ export function GroupSections({
         {...dropProps(g?.id ?? null)}
       >
         {/* 数は送る前の新しいチャット（下書き。New Chat）も 1 つと数える（サイドバーのグループの見出しと同じ） */}
-        <GroupColumnHead group={g} count={members.length + bucket.drafts.length} board={board} onNewChat={() => onNewChat(g ? { projectId, group: g.id } : { projectId })} />
+        <GroupColumnHead group={g} count={members.length + bucket.drafts.length} chats={bucketMembers(bucket)} board={board} onNewChat={() => onNewChat(g ? { projectId, group: g.id } : { projectId })} />
         <ColumnBody list={list}>
           <ArchivableItems
             items={bucket.chats}

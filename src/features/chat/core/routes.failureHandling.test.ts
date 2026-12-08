@@ -21,6 +21,10 @@ test("本当の失敗: 一番下まで見て既読にしても残り、手で「
   const last = store.events.list(chatId).at(-1)!.id;
   const seen = (await api("POST /api/chats/:chatId/seen", { params: { chatId }, body: { event_id: last } })).body;
   assert.deepEqual([seen.unread, seen.failure_handling], [false, null]);
+  // 見出しからまとめて既読にした（keep_failure）: 未読の印だけを消し、失敗は残す
+  await api("POST /api/chats/:chatId/unseen", { params: { chatId } });
+  const kept = (await api("POST /api/chats/:chatId/seen", { params: { chatId }, body: { keep_failure: true } })).body;
+  assert.deepEqual([kept.status, kept.unread, kept.failure_handling], ["failed", false, null]);
   // 未読の印がなくても、手で「既読にする」と確認したにする。最後に動いた時刻は変えない
   const acknowledged = (await api("POST /api/chats/:chatId/seen", { params: { chatId } })).body;
   assert.deepEqual([acknowledged.status, acknowledged.unread, acknowledged.failure_handling], ["failed", false, "acknowledged"]);

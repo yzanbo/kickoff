@@ -12,7 +12,7 @@ import { setDraftGroup } from "@/features/chatPanel/ui";
 
 /** サイドバーのグループ 1 つに渡す、見出しの操作の束（メニュー・名前の変更・ドロップ先・並べ替え） */
 export interface GroupSectionProps {
-  menu: { openFor: (group: ChatGroup, e: MouseEvent) => void; button: (group: ChatGroup) => ReactNode };
+  menu: { openFor: (group: ChatGroup, e: MouseEvent, read?: ReactNode) => void; button: (group: ChatGroup, read?: ReactNode) => ReactNode };
   renaming: boolean;
   onRenameStart: () => void;
   onRenameEnd: () => void;
