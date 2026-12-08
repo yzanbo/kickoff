@@ -12,7 +12,7 @@ import { StateCornerCounts, stateCountsSummary } from "@/features/chatList/ui";
 
 /**
  * 横スライドの下の行の、プロジェクトの丸の列（押すとそのプロジェクトへ・ドラッグで並べ替え・ほかのプロジェクトのチャットを落とすと確かめて移す・右クリックでメニュー）。
- * 丸の角に状態ごとの件数を出す（左上 = 作業中（青）・右上 = 未読（緑）・左下 = 回答待ち（オレンジ））。選んでいるプロジェクトの丸は、スクロールして見えるところに出す。
+ * 丸の角に状態ごとの件数を出す（左上 = 作業中（青）・右上 = 回答待ち（オレンジ）・左下 = 未読（緑）。Dock の隅と同じ）。選んでいるプロジェクトの丸は、スクロールして見えるところに出す。
  * 先頭の共通の丸は灰色に吹き出しの印で、並べ替えはできず、いつも先頭（ほかの丸を前に落とせない。チャットを落とすと共通へ移す）
  */
 export function WorkspaceDots({
@@ -96,7 +96,7 @@ export function WorkspaceDots({
             {...dropProps(p.id)}
           >
             {common ? <MessageCircle size={14} aria-hidden /> : <ProjectIcon project={p} />}
-            {/* 状態ごとの件数（色はカンバンの列と同じ）: 左上 = 作業中、右上 = 未読、左下 = 回答待ち */}
+            {/* 状態ごとの件数（色はカンバンの列と同じ）: 左上 = 作業中、右上 = 回答待ち、左下 = 未読 */}
             <StateCornerCounts counts={counts} />
           </button>
           </Fragment>
