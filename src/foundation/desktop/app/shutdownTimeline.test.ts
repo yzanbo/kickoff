@@ -4,7 +4,7 @@ import { deferred } from "@shared/foundation/testing/async";
 import { manualClock } from "@/foundation/core/testing/manualClock";
 import { childAppsNote, coreCloseNote, createShutdownTimeline } from "./shutdownTimeline";
 
-test("段ごとの時間を決まった順に並べ、合計は作った時刻から数える", async () => {
+test("手順ごとの時間を決まった順に並べ、合計は作った時刻から数える", async () => {
   const clock = manualClock();
   const timeline = createShutdownTimeline(() => clock.now());
   await clock.advance(5);
@@ -19,7 +19,7 @@ test("段ごとの時間を決まった順に並べ、合計は作った時刻�
   assert.equal(timeline.summary(), "終了の片付け 合計 137ms: 作業中のチャットを聞く 12ms（2 件）・コア 120ms");
 });
 
-test("終わらなかった段は「終わらず」、打ち切りは合計に書き添える", async () => {
+test("終わらなかった手順は「終わらず」、打ち切りは合計に書き添える", async () => {
   const clock = manualClock();
   const timeline = createShutdownTimeline(() => clock.now());
   const never = deferred<void>();
@@ -29,7 +29,7 @@ test("終わらなかった段は「終わらず」、打ち切りは合計に�
   assert.equal(timeline.summary(), "終了の片付け 合計 5000ms（5 秒で打ち切り）: 子の Electron 5000ms で終わらず");
 });
 
-test("失敗した段は「失敗」と書いて投げ直す", async () => {
+test("失敗した手順は「失敗」と書いて投げ直す", async () => {
   const clock = manualClock();
   const timeline = createShutdownTimeline(() => clock.now());
   await assert.rejects(timeline.measure("local_files", async () => {
@@ -39,7 +39,7 @@ test("失敗した段は「失敗」と書いて投げ直す", async () => {
   assert.equal(timeline.summary(), "終了の片付け 合計 3ms: ファイルの片付け 3ms（失敗）");
 });
 
-test("段を測っていなければ合計だけ", () => {
+test("手順を測っていなければ合計だけ", () => {
   assert.equal(createShutdownTimeline(() => 0).summary(), "終了の片付け 合計 0ms");
 });
 
