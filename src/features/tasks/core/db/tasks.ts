@@ -1,0 +1,125 @@
+// タスクの管理の情報の店（tasks・task_numbers・task_steps・task_refs）。知らせ（SSE の tasks）と控えは service.ts が出す
+import type { DatabaseSync } from "node:sqlite";
+import type { TaskState } from "@shared/chat/chatTask";
+import type { Actor, TaskRef, TaskRefKind, TaskStep } from "@shared/tasks/types";
+import type { Clock } from "@/foundation/core/clock";
+import { tx } from "@/foundation/core/db/tx";
+import { taskRefsTable, taskStepsTable, tasksTable } from "@/features/tasks/core/schema";
+
+export type TaskRow = ReturnType<ReturnType<typeof tasksTable.on>["list"]>[number];
+type StepRow = ReturnType<ReturnType<typeof taskStepsTable.on>["list"]>[number];
+type RefRow = ReturnType<ReturnType<typeof taskRefsTable.on>["list"]>[number];
+
+
+/** 作るときに決める項目（取り込みは控え・印の状態で作る） */
+export interface NewTaskRow {
+  project_id: number;
+  number: number;
+  folder: string;
+  state: TaskState;
+  cancel_reason?: string | null;
+  steps_confirmed_at?: string | null;
+  state_changed_at?: string;
+}
+
+const toStep = ({ id, text, checked_at, checked_by }: StepRow): TaskStep => ({ id, text, checked_at, checked_by });
+const toRef = ({ id, kind, target, memo }: RefRow): TaskRef => ({ id, kind, target, memo });
+
+export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
+  const tasks = tasksTable.on(db);
+  const steps = taskStepsTable.on(db);
+  const refs = taskRefsTable.on(db);
+  const selectNext = db.prepare("SELECT next_number FROM task_numbers WHERE project_id = ?");
+  // 次の番号は進めるだけ（小さい番号で書いても戻さない。使った番号を使い直さないため）
+  const raiseNext = db.prepare("INSERT INTO task_numbers (project_id, next_number) VALUES (?, ?) ON CONFLICT (project_id) DO UPDATE SET next_number = MAX(next_number, excluded.next_number)");
+  const selectCounts = db.prepare(
+    "SELECT task_id, COUNT(*) AS total, COUNT(checked_at) AS checked FROM task_steps WHERE task_id IN (SELECT id FROM tasks WHERE project_id = ?) GROUP BY task_id",
+  );
+
+  return {
+    get: (projectId: number, number: number): TaskRow | undefined => tasks.one("project_id = ? AND number = ?", [projectId, number]),
+    byId: (id: number): TaskRow | undefined => tasks.get(id),
+    list: (projectId: number): TaskRow[] => tasks.list("project_id = ?", [projectId]),
+    /** 次に付ける番号（覚えた次の番号と、floor = フォルダ・控えのいちばん大きい番号の次の、大きいほう） */
+    nextNumber(projectId: number, floor: number): number {
+      const row = selectNext.get(projectId) as { next_number: number } | undefined;
+      return Math.max(row?.next_number ?? 1, floor);
+    },
+    /** 番号を使った（次の番号をその次へ進める） */
+    useNumber(projectId: number, number: number): void {
+      raiseNext.run(projectId, number + 1);
+    },
+    insert(row: NewTaskRow): TaskRow {
+      return tx(db, () => {
+        const inserted = tasks.insert({ ...row, state_changed_at: row.state_changed_at ?? clock.iso() });
+        raiseNext.run(row.project_id, row.number + 1);
+        return inserted;
+      });
+    },
+    update: (id: number, patch: Partial<Pick<TaskRow, "folder" | "state" | "cancel_reason" | "steps_confirmed_at" | "state_changed_at">>): TaskRow => tasks.update(id, patch),
+    remove: (id: number): boolean => tasks.remove(id),
+    /** タスクごとのステップの数とチェックした数 */
+    stepCounts(projectId: number): Map<number, { total: number; checked: number }> {
+      const rows = selectCounts.all(projectId) as { task_id: number; total: number; checked: number }[];
+      return new Map(rows.map((r) => [r.task_id, { total: r.total, checked: r.checked }]));
+    },
+    steps: {
+      list: (taskId: number): TaskStep[] => steps.list("task_id = ?", [taskId]).map(toStep),
+      /** そのタスクのステップか（ほかのタスクのものは undefined） */
+      get(taskId: number, id: number): TaskStep | undefined {
+        const row = steps.get(id);
+        return row && row.task_id === taskId ? toStep(row) : undefined;
+      },
+      /** 足す（after の後ろ。null なら先頭、undefined なら最後） */
+      add(taskId: number, text: string, after?: number | null): TaskStep {
+        return tx(db, () => {
+          const row = steps.insert({ task_id: taskId, text });
+          if (after !== undefined) {
+            const ids = steps.list("task_id = ?", [taskId]).map((s) => s.id).filter((id) => id !== row.id);
+            const at = after === null ? 0 : ids.indexOf(after) + 1;
+            ids.splice(at, 0, row.id);
+            steps.reorder(ids, taskId);
+          }
+          return toStep(steps.get(row.id)!);
+        });
+      },
+      setText: (id: number, text: string): TaskStep => toStep(steps.update(id, { text })),
+      /** チェックを入れる（by）・外す（null） */
+      check: (id: number, by: Actor | null): TaskStep => toStep(steps.update(id, { checked_at: by ? clock.iso() : null, checked_by: by })),
+      reorder: (taskId: number, ids: readonly number[]): void => void steps.reorder(ids, taskId),
+      remove: (id: number): boolean => steps.remove(id),
+      /** 控えから戻す（いまのステップを消して書き直す） */
+      restore(taskId: number, list: readonly { text: string; checked_at: string | null; checked_by: Actor | null }[]): void {
+        tx(db, () => {
+          db.prepare("DELETE FROM task_steps WHERE task_id = ?").run(taskId);
+          for (const s of list) steps.insert({ task_id: taskId, text: s.text, checked_at: s.checked_at, checked_by: s.checked_at ? s.checked_by : null });
+        });
+      },
+    },
+    refs: {
+      list: (taskId: number): TaskRef[] => refs.list("task_id = ?", [taskId]).map(toRef),
+      get(taskId: number, id: number): TaskRef | undefined {
+        const row = refs.get(id);
+        return row && row.task_id === taskId ? toRef(row) : undefined;
+      },
+      add: (taskId: number, kind: TaskRefKind, target: string, memo: string | null): TaskRef => toRef(refs.insert({ task_id: taskId, kind, target, memo })),
+      setMemo: (id: number, memo: string | null): TaskRef => toRef(refs.update(id, { memo })),
+      remove: (id: number): boolean => refs.remove(id),
+      /** 控えから戻す（いまの参考資料を消して書き直す） */
+      restore(taskId: number, list: readonly { kind: TaskRefKind; target: string; memo: string | null }[]): void {
+        tx(db, () => {
+          db.prepare("DELETE FROM task_refs WHERE task_id = ?").run(taskId);
+          for (const r of list) refs.insert({ task_id: taskId, kind: r.kind, target: r.target, memo: r.memo });
+        });
+      },
+      /** ノートを動かしたあと、そのノート（フォルダならその中）を指す参考資料を付け替える（付け替えたタスクの ID） */
+      moveNote(projectId: number, from: string, to: string): number[] {
+        const rows = db
+          .prepare("SELECT r.id, r.task_id, r.target FROM task_refs r JOIN tasks t ON t.id = r.task_id WHERE t.project_id = ? AND r.kind = 'note' AND (r.target = ? OR r.target LIKE ? ESCAPE '\\')")
+          .all(projectId, from, `${from.replace(/[\\%_]/g, "\\$&")}/%`) as { id: number; task_id: number; target: string }[];
+        for (const r of rows) refs.update(r.id, { target: r.target === from ? to : `${to}${r.target.slice(from.length)}` });
+        return [...new Set(rows.map((r) => r.task_id))];
+      },
+    },
+  };
+}

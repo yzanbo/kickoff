@@ -83,6 +83,11 @@ export class NoteService {
     this.trashed.push(fn);
   }
 
+  /** 外での変更も知らせの notes で知らせるよう、ノートのフォルダを見張る（一覧を読まずにフォルダの変化を知りたい上の機能。フォルダがまだなければ、読まれたときに始める） */
+  watch(project: Project): void {
+    this.watchers.notes.watch(project.id, this.peekDirOf(project, "notes"));
+  }
+
   /** フォルダとファイルの一覧（リンクは除く。隠しファイルは hidden のときだけ。フォルダがまだなければ空） */
   async list(project: Project, area: NoteArea = "notes", opts: { hidden?: boolean } = {}): Promise<NoteList> {
     return this.listIn(project.id, area, this.dirFor(project, area, false), opts.hidden ?? false);

@@ -1,0 +1,205 @@
+// タスクの中身を変える（状態・取消の理由・タスク化・ステップ・参考資料・受け箱の候補の状態）。誰が変えたか（人・AI）を残す。
+// AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態など）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
+import type { Project } from "@shared/projects/types";
+import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
+import { INBOX_STATE_LABELS, type Actor, type InboxItem, type InboxState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
+import type { Clock } from "@/foundation/core/clock";
+import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
+import type { TaskRow } from "./db/tasks";
+import type { TaskService } from "./service";
+
+export type TaskEdits = ReturnType<typeof createTaskEdits>;
+
+/** 押している最中の確かめ（自分の変更で「済んでいます」にしない） */
+interface Except {
+  except?: number;
+}
+
+const reasonOf = (reason?: string | null): string | null => reason?.trim() || null;
+
+/** フォルダの中を指す相対パスか（絶対パスと、「..」・「.」・空の名前を含むものを断る） */
+const isRelativePath = (p: string): boolean => p !== "" && !p.startsWith("/") && p.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
+
+/** 参考資料の先の形をそろえて確かめる（種類ごと） */
+function refTarget(body: NewRefBody, taskExists: (number: number) => boolean): string {
+  const target = body.target.trim();
+  switch (body.kind) {
+    case "note":
+    case "file":
+      if (!isRelativePath(target)) throw new Invalid("フォルダの中の相対パスを書いてください");
+      return target;
+    case "task": {
+      const n = Number(target);
+      if (!Number.isSafeInteger(n) || n < 1 || !taskExists(n)) throw new Invalid(`タスク ${target} が見つかりません`);
+      return String(n);
+    }
+    case "chat": {
+      const n = Number(target);
+      if (!Number.isSafeInteger(n) || n < 1) throw new Invalid("チャットの ID が正しくありません");
+      return String(n);
+    }
+    case "url": {
+      const url = URL.canParse(target) ? new URL(target) : null;
+      if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) throw new Invalid("http か https の URL を書いてください");
+      return url.href;
+    }
+  }
+}
+
+export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">) {
+  /** まだ押されていない確かめのうち、いまのタスクに合わなくなったものを「済んでいます」にする */
+  const staleProposals = (row: TaskRow, except?: number): void => {
+    for (const p of s.records.proposals.pendingOf(row.project_id)) {
+      if (p.id !== except && p.task_id === row.id && !proposalApplies(p.payload, { task: row, inbox: null })) s.records.proposals.resolve(p.id, "stale");
+    }
+  };
+  /** 受け箱の候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
+  const staleInboxProposals = (project: Project, rel: string, except?: number): void => {
+    const inbox = { state: s.inbox.get(project.id, rel)?.state ?? ("open" as const) };
+    for (const p of s.records.proposals.pendingOf(project.id)) {
+      if (p.id !== except && p.inbox_path === rel && !proposalApplies(p.payload, { task: null, inbox })) s.records.proposals.resolve(p.id, "stale");
+    }
+  };
+  const stepOf = (t: TaskRow, stepId: number): TaskStep => {
+    const step = s.tasks.steps.get(t.id, stepId);
+    if (!step) throw new NotFound("ステップが見つかりません");
+    return step;
+  };
+  const refOf = (t: TaskRow, refId: number): TaskRef => {
+    const ref = s.tasks.refs.get(t.id, refId);
+    if (!ref) throw new NotFound("参考資料が見つかりません");
+    return ref;
+  };
+  const textOf = (text: string): string => {
+    const t = text.trim();
+    if (!t) throw new Invalid("ステップの文を書いてください");
+    return t;
+  };
+
+  /** タスク化（検討中で、ステップが 1 つ以上あるとき。ステップを確定して実行待ちへ） */
+  async function confirm(project: Project, number: number, actor: Actor, opts: Except = {}): Promise<TaskRow> {
+    const t = s.require(project, number);
+    if (t.state !== "considering") throw new Conflict("検討中のタスクだけをタスク化できます");
+    if (s.tasks.steps.list(t.id).length === 0) throw new Invalid("ステップを 1 つ以上書いてからタスク化してください");
+    const now = clock.iso();
+    const row = s.tasks.update(t.id, { state: "ready", steps_confirmed_at: now, state_changed_at: now });
+    s.records.events.add(t.id, actor, { kind: "state", from: "considering", to: "ready", reason: null });
+    staleProposals(row, opts.except);
+    await s.afterTaskChange(project, row, { chats: true });
+    return row;
+  }
+
+  /** 状態を変える（人は流れの移り方、AI は実行待ち → 実行中だけ。検討中 → 実行待ちはタスク化。取消には理由が要る。取消から戻すと確定前に） */
+  async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: Except & { reason?: string | null } = {}): Promise<TaskRow> {
+    const t = s.require(project, number);
+    if (t.state === to) return t;
+    if (!(actor === "user" ? canMove(t.state, to) : aiCanMove(t.state, to))) throw new Invalid(`${TASK_STATE_LABELS[t.state]}から${TASK_STATE_LABELS[to]}には移せません`);
+    if (t.state === "considering" && to === "ready") return confirm(project, number, actor, opts);
+    const reason = to === "cancelled" ? reasonOf(opts.reason) : null;
+    if (to === "cancelled" && !reason) throw new Invalid("取消の理由を書いてください");
+    const row = s.tasks.update(t.id, {
+      state: to,
+      state_changed_at: clock.iso(),
+      ...(reason ? { cancel_reason: reason } : {}),
+      ...(t.state === "cancelled" ? { steps_confirmed_at: null } : {}),
+    });
+    s.records.events.add(t.id, actor, { kind: "state", from: t.state, to, reason });
+    staleProposals(row, opts.except);
+    await s.afterTaskChange(project, row, { chats: true });
+    return row;
+  }
+
+  return {
+    confirm,
+    setState,
+    /** 取消の理由を直す（取消でなくても、次に取消にするときの下書きになる） */
+    async setCancelReason(project: Project, number: number, reason: string, actor: Actor): Promise<TaskRow> {
+      const t = s.require(project, number);
+      const r = reasonOf(reason);
+      if (!r) throw new Invalid("理由を書いてください");
+      if (r === t.cancel_reason) return t;
+      const row = s.tasks.update(t.id, { cancel_reason: r });
+      s.records.events.add(t.id, actor, { kind: "cancel_reason", reason: r });
+      await s.afterTaskChange(project, row);
+      return row;
+    },
+    steps: {
+      /** 足す（after の後ろ。null なら先頭、undefined なら最後） */
+      async add(project: Project, number: number, text: string, after?: number | null): Promise<TaskStep> {
+        const t = s.require(project, number);
+        if (after != null) stepOf(t, after);
+        const step = s.tasks.steps.add(t.id, textOf(text), after);
+        await s.afterTaskChange(project, t);
+        return step;
+      },
+      async setText(project: Project, number: number, stepId: number, text: string): Promise<void> {
+        const t = s.require(project, number);
+        stepOf(t, stepId);
+        s.tasks.steps.setText(stepId, textOf(text));
+        await s.afterTaskChange(project, t);
+      },
+      /** チェックを入れる・外す（誰がいつを残す。外すと消える） */
+      async check(project: Project, number: number, stepId: number, checked: boolean, actor: Actor): Promise<void> {
+        const t = s.require(project, number);
+        if ((stepOf(t, stepId).checked_at !== null) === checked) return;
+        s.tasks.steps.check(stepId, checked ? actor : null);
+        await s.afterTaskChange(project, t);
+      },
+      async reorder(project: Project, number: number, ids: readonly number[]): Promise<void> {
+        const t = s.require(project, number);
+        s.tasks.steps.reorder(t.id, ids);
+        await s.afterTaskChange(project, t);
+      },
+      async remove(project: Project, number: number, stepId: number): Promise<void> {
+        const t = s.require(project, number);
+        stepOf(t, stepId);
+        s.tasks.steps.remove(stepId);
+        await s.afterTaskChange(project, t);
+      },
+      /** 確かめで押された、確定したステップの書き換え・削除（もうないステップは飛ばす） */
+      async applyEdit(project: Project, number: number, remove: readonly number[], replace: readonly { id: number; text: string }[]): Promise<void> {
+        const t = s.require(project, number);
+        for (const r of replace) if (s.tasks.steps.get(t.id, r.id) && r.text.trim()) s.tasks.steps.setText(r.id, r.text.trim());
+        for (const id of remove) if (s.tasks.steps.get(t.id, id)) s.tasks.steps.remove(id);
+        await s.afterTaskChange(project, t);
+      },
+    },
+    refs: {
+      async add(project: Project, number: number, body: NewRefBody): Promise<TaskRef> {
+        const t = s.require(project, number);
+        const target = refTarget(body, (n) => s.tasks.get(project.id, n) !== undefined);
+        const ref = s.tasks.refs.add(t.id, body.kind, target, body.memo?.trim() || null);
+        await s.afterTaskChange(project, t);
+        return ref;
+      },
+      async setMemo(project: Project, number: number, refId: number, memo: string | null): Promise<void> {
+        const t = s.require(project, number);
+        refOf(t, refId);
+        s.tasks.refs.setMemo(refId, memo?.trim() || null);
+        await s.afterTaskChange(project, t);
+      },
+      async remove(project: Project, number: number, refId: number): Promise<void> {
+        const t = s.require(project, number);
+        refOf(t, refId);
+        s.tasks.refs.remove(refId);
+        await s.afterTaskChange(project, t);
+      },
+    },
+    inbox: {
+      /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。取消には理由が要る。戻しても理由は残す） */
+      async setState(project: Project, rel: string, state: InboxState, opts: Except & { reason?: string | null } = {}): Promise<InboxItem> {
+        const item = await s.inboxItem(project, rel);
+        if (item.state === state) return item;
+        if (state !== "open" && item.state !== "open") throw new Conflict(`${INBOX_STATE_LABELS[item.state]}の候補は、戻してから変えてください`);
+        const reason = state === "cancelled" ? reasonOf(opts.reason) : null;
+        if (state === "cancelled" && !reason) throw new Invalid("取消の理由を書いてください");
+        s.inbox.set(project.id, rel, state, reason ?? undefined);
+        staleInboxProposals(project, rel, opts.except);
+        await s.backupInbox(project);
+        s.changed(project, null);
+        return s.inboxItem(project, rel);
+      },
+    },
+  };
+}

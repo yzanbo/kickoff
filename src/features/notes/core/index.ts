@@ -49,6 +49,11 @@ export interface NotesApi {
   onTrashed(fn: (e: NoteTrashed) => void): void;
   /** 共通のノートのプロジェクトを設定に合わせる（起動したとき start で流す。テストは機能を始めないので、要るテストが呼ぶ） */
   syncCommon(): Promise<void>;
+  /**
+   * ノートのフォルダの中のものを作る・動かす・ゴミ箱へ入れる・見張る（tasks がタスクのフォルダと受け箱を扱う）。画面の操作と同じ道なので、
+   * ノートのチャットの付け替え・一緒にゴミ箱へ入れる・知らせの notes も同じに起きる。置き場はノート（AI に見せないノートは扱わない）
+   */
+  files: Pick<NoteService, "create" | "move" | "trash" | "watch">;
 }
 
 export interface NotesDeps {
@@ -130,7 +135,18 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   const ai = createNoteAi({ notes, providers: deps.ai.providers });
   return {
     name: "notes",
-    api: { dirOf: dirs.dirOf, onMoved: (fn) => notes.onMoved(fn), onTrashed: (fn) => notes.onTrashed(fn), syncCommon: common.sync },
+    api: {
+      dirOf: dirs.dirOf,
+      onMoved: (fn) => notes.onMoved(fn),
+      onTrashed: (fn) => notes.onTrashed(fn),
+      syncCommon: common.sync,
+      files: {
+        create: (project, file, kind) => notes.create(project, file, kind),
+        move: (project, from, to) => notes.move(project, from, to),
+        trash: (project, file) => notes.trash(project, file),
+        watch: (project) => notes.watch(project),
+      },
+    },
     routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],
     pages: { [OFFICE_FRAME_PATH]: officeFramePage },

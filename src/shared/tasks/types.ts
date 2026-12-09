@@ -1,0 +1,211 @@
+// タスクの取り決めの型（ルートは src/features/tasks/core/routes.ts）。タスク = 番号付きのフォルダ（資料の置き場）と、DB に持つ管理の情報の組。
+// 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
+import type { Chat } from "@shared/chat/types";
+import type { TaskState } from "@shared/chat/chatTask";
+
+export type { TaskState } from "@shared/chat/chatTask";
+
+/** 変えたのは人か AI か（記録・チェック・確かめ） */
+export const ACTORS = ["user", "ai"] as const;
+export type Actor = (typeof ACTORS)[number];
+
+/** ステップ（やる順の区切り。最後の行が完了条件） */
+export interface TaskStep {
+  id: number;
+  text: string;
+  /** チェックした時刻（null = まだ） */
+  checked_at: string | null;
+  /** チェックしたのは人か AI か（まだなら null） */
+  checked_by: Actor | null;
+}
+
+/** 参考資料の種類 */
+export const TASK_REF_KINDS = ["note", "task", "file", "url", "chat"] as const;
+export type TaskRefKind = (typeof TASK_REF_KINDS)[number];
+
+/**
+ * 参考資料（フォルダの外のものへのつながり）。target は種類ごとに、note: ノートのフォルダからの相対・task: 番号・
+ * file: プロジェクトのフォルダからの相対・url: URL・chat: チャットの ID
+ */
+export interface TaskRef {
+  id: number;
+  kind: TaskRefKind;
+  target: string;
+  /** なぜ参考か（なければ null） */
+  memo: string | null;
+}
+
+/** 一覧の 1 行のタスク */
+export interface TaskSummary {
+  number: number;
+  /** フォルダの名前の番号より後ろ */
+  name: string;
+  /** タスクの置き場（ノートのフォルダの「タスク/」）の中のフォルダの名前（見つからなければ最後に分かった名前） */
+  folder: string;
+  /** フォルダが見つからない（名前を変えた・動かした・ゴミ箱へ入れたあと、控えでも見つけられない） */
+  folder_missing: boolean;
+  state: TaskState;
+  state_changed_at: string;
+  /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
+  cancel_reason: string | null;
+  /** ステップを確定した時刻（null = 確定前。タスク化で入り、取消から戻すと消える） */
+  steps_confirmed_at: string | null;
+  steps_total: number;
+  steps_checked: number;
+  /** まだ押されていない確かめの数 */
+  pending_proposals: number;
+}
+
+/** 受け箱の候補の状態（open = 受け箱にある。済・取消にしても .md は動かさない） */
+export const INBOX_STATES = ["open", "done", "cancelled"] as const;
+export type InboxState = (typeof INBOX_STATES)[number];
+export const INBOX_STATE_LABELS: Record<InboxState, string> = { open: "受け箱", done: "済", cancelled: "取消" };
+
+/** 受け箱の候補（受け箱の中の 1 つの .md） */
+export interface InboxItem {
+  /** 受け箱からの相対パス */
+  path: string;
+  /** ファイル名から .md を除いたもの */
+  name: string;
+  /** 見出し（入っている中のフォルダの受け箱からの相対。直下の未整理は null） */
+  heading: string | null;
+  state: InboxState;
+  /** 済・取消にした時刻（受け箱にあるなら null） */
+  state_changed_at: string | null;
+  cancel_reason: string | null;
+  pending_proposals: number;
+}
+
+/** 取り込み待ち（タスクの置き場にあるのに DB にない、番号付きのフォルダ） */
+export interface PendingFolder {
+  folder: string;
+  number: number;
+  /** 名前の頭の印を外した名前 */
+  name: string;
+  /** 名前の頭の印から読んだ状態（印がなければ null = 検討中で取り込む） */
+  mark: TaskState | null;
+  /** 控え（読めたときだけ。控えのとおりに戻せる） */
+  backup: { state: TaskState; steps_total: number; steps_checked: number } | null;
+  /** 同じ番号のタスクがもうある（取り込めない。DB に記録したフォルダが正） */
+  duplicate: boolean;
+}
+
+/** ツールパネルの一覧（GET /api/projects/:projectId/tasks） */
+export interface TaskBoard {
+  /** ノートのフォルダに「タスク/」があるか */
+  exists: boolean;
+  tasks: TaskSummary[];
+  inbox: InboxItem[];
+  /** 受け箱の見出し（中のフォルダ。候補のないものも） */
+  inbox_headings: string[];
+  pending: PendingFolder[];
+}
+
+/** 確かめの種類（AI が出し、人が押すと変わる） */
+export const PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "done", "cancel", "restore", "relink_chat", "inbox_done", "inbox_cancel"] as const;
+export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+
+/** 確かめの中身（種類ごと） */
+export type ProposalPayload =
+  | { kind: "confirm_steps" }
+  | { kind: "edit_steps"; remove: number[]; replace: { id: number; text: string }[] }
+  | { kind: "done" }
+  | { kind: "cancel"; reason: string }
+  | { kind: "restore" }
+  | { kind: "relink_chat"; chat_id: number }
+  | { kind: "inbox_done" }
+  | { kind: "inbox_cancel"; reason: string };
+
+/** 確かめの行方（replaced = 同じタスクの同じ種類の新しい確かめに置き換わった・stale = 状態が変わって合わなくなった） */
+export const PROPOSAL_STATUSES = ["pending", "accepted", "rejected", "replaced", "stale"] as const;
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
+
+export interface TaskProposal {
+  id: number;
+  project_id: number;
+  /** タスクの確かめならその番号、受け箱の候補の確かめなら null */
+  task_number: number | null;
+  /** 受け箱の候補の確かめなら、受け箱からの相対パス */
+  inbox_path: string | null;
+  payload: ProposalPayload;
+  /** AI が添えた一言（なければ null） */
+  note: string | null;
+  /** 出したチャット（消したら null） */
+  chat_id: number | null;
+  status: ProposalStatus;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+/** 記録の中身（種類ごと） */
+export type TaskEventDetail =
+  | { kind: "created"; from_inbox: string | null }
+  | { kind: "imported"; from_backup: boolean }
+  | { kind: "state"; from: TaskState; to: TaskState; reason: string | null }
+  | { kind: "renamed"; from: string; to: string }
+  | { kind: "cancel_reason"; reason: string }
+  | { kind: "chat_linked"; chat_id: number; title: string }
+  | { kind: "chat_unlinked"; chat_id: number; title: string; moved: boolean }
+  | { kind: "proposal"; proposal_id: number; proposal: ProposalKind; result: "accepted" | "rejected" };
+
+/** 記録（タスクごとの、変わったことの履歴） */
+export interface TaskEvent {
+  id: number;
+  actor: Actor;
+  created_at: string;
+  detail: TaskEventDetail;
+}
+
+/** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
+export interface TaskDetail {
+  task: TaskSummary;
+  steps: TaskStep[];
+  refs: TaskRef[];
+  /** タスクのチャット（直につないだもの・その子孫・フォルダの中のファイルのノートのチャット。アーカイブしたものも） */
+  chats: Chat[];
+  /** まだ押されていない確かめと、済んだ確かめ（新しい順） */
+  proposals: TaskProposal[];
+  /** 記録（古い順） */
+  events: TaskEvent[];
+}
+
+/** タスクを作る（name か、受け箱の候補 from_inbox のどちらか） */
+export type NewTaskBody = { name: string; from_inbox?: never } | { from_inbox: string; name?: never };
+
+/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason が要る） */
+export interface TaskPatch {
+  state?: TaskState;
+  cancel_reason?: string;
+  name?: string;
+}
+
+/** ステップを足す（after の後ろに。null なら先頭、省けば最後） */
+export interface NewStepBody {
+  text: string;
+  after?: number | null;
+}
+
+export interface StepPatch {
+  text?: string;
+  checked?: boolean;
+}
+
+export interface NewRefBody {
+  kind: TaskRefKind;
+  target: string;
+  memo?: string | null;
+}
+
+/** 受け箱に候補を入れる（受け箱/見出し/タイトル.md。content は本文） */
+export interface NewInboxBody {
+  title: string;
+  heading?: string | null;
+  content?: string;
+}
+
+/** 受け箱の候補の状態を変える（取消には cancel_reason が要る。open で戻す） */
+export interface InboxPatch {
+  path: string;
+  state: InboxState;
+  cancel_reason?: string;
+}

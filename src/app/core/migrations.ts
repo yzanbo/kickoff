@@ -10,6 +10,7 @@ import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4 } from "@/fe
 import { PROVIDER_SWITCH_SCHEMA_V1 } from "@/features/providerSwitch/core/schema";
 import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/remoteImages/core/schema";
 import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
+import { TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TRASH_SCHEMA_V1 } from "@/features/trash/core/schema";
 import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
 
@@ -43,4 +44,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 6, sql: WORKTREES_SCHEMA_V6 },
   { version: 7, sql: CHAT_SCHEMA_V7 },
   { version: 8, sql: CHAT_SCHEMA_V8 },
+  { version: 9, sql: TASKS_SCHEMA_V9 },
 ];

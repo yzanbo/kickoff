@@ -64,6 +64,18 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number",
+    "device": "none"
+  },
+  {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/refs/:refId",
+    "device": "none"
+  },
+  {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/providers/:id/login",
     "device": "none"
   },
@@ -492,6 +504,14 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/tasks",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/projects/:projectId/tasks/:number",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/trash",
     "device": "none"
   },
@@ -625,6 +645,22 @@
   },
   {
     "route": "PATCH /api/projects/:projectId/db-connections/:connectionId",
+    "device": "none"
+  },
+  {
+    "route": "PATCH /api/projects/:projectId/inbox",
+    "device": "none"
+  },
+  {
+    "route": "PATCH /api/projects/:projectId/tasks/:number",
+    "device": "none"
+  },
+  {
+    "route": "PATCH /api/projects/:projectId/tasks/:number/refs/:refId",
+    "device": "none"
+  },
+  {
+    "route": "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId",
     "device": "none"
   },
   {
@@ -1016,6 +1052,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/inbox",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/note/chat",
     "device": "full"
   },
@@ -1045,6 +1085,30 @@
   },
   {
     "route": "POST /api/projects/:projectId/search/replace",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/task-proposals/:proposalId/accept",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/task-proposals/:proposalId/reject",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/confirm",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/refs",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/steps",
     "device": "none"
   },
   {
@@ -1169,6 +1233,10 @@
   },
   {
     "route": "PUT /api/projects/:projectId/repo-path",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/tasks/:number/steps/order",
     "device": "none"
   },
   {

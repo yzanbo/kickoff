@@ -1,0 +1,77 @@
+// タスクの機能のコアの入口（ほかの機能はここだけを読む）
+import type { CoreFeature } from "@/foundation/core/feature";
+import type { Kernel } from "@/foundation/core/kernel";
+import type { TimerHandle } from "@/foundation/core/clock";
+import { Conflict } from "@/foundation/core/errors";
+import { isUnder } from "@shared/foundation/path";
+import { TASK_ROOT } from "@shared/tasks/names";
+import type { NotesApi } from "@/features/notes/core/index";
+import type { ProjectsApi } from "@/features/projects/core/index";
+import { createTaskService, type TaskNotes } from "./service";
+import { createTaskStructure } from "./structure";
+import { createTaskEdits } from "./edits";
+import { createTaskProposals } from "./proposals";
+import { taskRoutes } from "./routes";
+
+/** ほかの機能に出す API（いまはない。上の機能（sidebar・board）は画面の取り決めでタスクを読む） */
+export type TasksApi = Record<string, never>;
+
+export interface TasksDeps {
+  /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
+  projects: Pick<ProjectsApi, "param" | "store">;
+  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従 */
+  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onTrashed">;
+}
+
+/** 外での変更（Finder・AI のシェル）を続けて知らされたとき、置き場を読み直すまで待つ（ミリ秒） */
+const RESYNC_MS = 300;
+
+/** タスク（ツールパネルの「タスク」・受け箱・確かめ）。置き場はノートのフォルダの「タスク/」で、管理の情報は DB */
+export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
+  const notes: TaskNotes = { dirOf: deps.notes.dirOf, ...deps.notes.files };
+  const projectOf = (id: number) => deps.projects.store.get(id);
+  const service = createTaskService({
+    db: k.db,
+    clock: k.clock,
+    log: k.log,
+    publish: (e) => k.bus.publish(e),
+    notes,
+    chatsOf: () => [],
+    chatsChanged: () => undefined,
+  });
+  const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: () => [], republishChats: () => undefined });
+  const edits = createTaskEdits(service, k.clock);
+  const proposals = createTaskProposals(service, edits, {
+    relinkChat: () => Promise.reject(new Conflict("チャットのつなぎ替えはまだ扱えません")),
+    archiveChats: () => Promise.resolve(),
+  });
+  // ノートの操作で動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
+  deps.notes.onMoved((e) => structure.noteMoved(e));
+  deps.notes.onTrashed((e) => structure.noteTrashed(e));
+  // Kickoff の外（Finder・AI のシェル）でタスクの置き場が変わったら、読み直してフォルダの名前を覚え直す（続けて届く知らせはまとめる）
+  const timers = new Map<number, TimerHandle>();
+  const stopFollowing = k.bus.subscribe((event) => {
+    if (event.type !== "notes" || (event.area !== undefined && event.area !== "notes")) return;
+    if (event.path !== null && !isUnder(event.path, TASK_ROOT)) return;
+    const projectId = event.project_id;
+    k.clock.clearTimeout(timers.get(projectId));
+    timers.set(
+      projectId,
+      k.clock.setTimeout(() => {
+        timers.delete(projectId);
+        const project = projectOf(projectId);
+        if (project) void service.sync(project).catch((err) => k.log.warn("タスクの置き場を読み直せませんでした", err));
+      }, RESYNC_MS),
+    );
+  });
+  return {
+    name: "tasks",
+    api: {},
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals })],
+    stop: () => {
+      stopFollowing();
+      for (const t of timers.values()) k.clock.clearTimeout(t);
+      timers.clear();
+    },
+  };
+}

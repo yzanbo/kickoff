@@ -1,0 +1,108 @@
+// タスクのルート（取り決めは @shared/tasks/contract.ts）。変える操作は、変えたあとの 1 件の画面か候補を返す
+import { taskContract } from "@shared/tasks/contract";
+import type { Project } from "@shared/projects/types";
+import { implement, type Param } from "@/foundation/core/http/implement";
+import { parseId } from "@/foundation/core/http/input";
+import { idsBody } from "@/foundation/core/http/zodParts";
+import type { TaskEdits } from "./edits";
+import type { TaskProposals } from "./proposals";
+import type { TaskService } from "./service";
+import type { TaskStructure } from "./structure";
+import {
+  inboxPatchSchema,
+  newInboxSchema,
+  newRefSchema,
+  newStepSchema,
+  newTaskSchema,
+  proposalAnswerSchema,
+  refPatchSchema,
+  stepPatchSchema,
+  taskPatchSchema,
+} from "./schemas";
+
+/** 番号・ID（正の整数でなければ 400。あるかは処理が確かめる） */
+const numberParam: Param<number> = { parse: parseId };
+
+export function taskRoutes(d: { projectParam: Param<Project>; service: TaskService; structure: TaskStructure; edits: TaskEdits; proposals: TaskProposals }) {
+  const { service: s, structure, edits, proposals } = d;
+  return implement(taskContract, {
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam },
+    "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
+    "GET /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => s.detail(projectId, number) },
+    "POST /api/projects/:projectId/tasks": {
+      body: newTaskSchema,
+      run: async ({ projectId, body }) => {
+        const row = await structure.create(projectId, body, "user");
+        return s.detail(projectId, row.number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number": {
+      body: taskPatchSchema,
+      run: async ({ projectId, number, body }) => {
+        if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
+        if (body.state !== undefined) await edits.setState(projectId, number, body.state, "user", { reason: body.cancel_reason });
+        else if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => structure.remove(projectId, number) },
+    "POST /api/projects/:projectId/tasks/:number/confirm": {
+      run: async ({ projectId, number }) => {
+        await edits.confirm(projectId, number, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/steps": {
+      body: newStepSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.steps.add(projectId, number, body.text, body.after);
+        return s.detail(projectId, number);
+      },
+    },
+    "PUT /api/projects/:projectId/tasks/:number/steps/order": {
+      body: idsBody,
+      run: async ({ projectId, number, body }) => {
+        await edits.steps.reorder(projectId, number, body.ids);
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": {
+      body: stepPatchSchema,
+      run: async ({ projectId, number, stepId, body }) => {
+        if (body.text !== undefined) await edits.steps.setText(projectId, number, stepId, body.text);
+        if (body.checked !== undefined) await edits.steps.check(projectId, number, stepId, body.checked, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": {
+      run: async ({ projectId, number, stepId }) => {
+        await edits.steps.remove(projectId, number, stepId);
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/refs": {
+      body: newRefSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.refs.add(projectId, number, body);
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": {
+      body: refPatchSchema,
+      run: async ({ projectId, number, refId, body }) => {
+        await edits.refs.setMemo(projectId, number, refId, body.memo);
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": {
+      run: async ({ projectId, number, refId }) => {
+        await edits.refs.remove(projectId, number, refId);
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/inbox": { body: newInboxSchema, run: ({ projectId, body }) => structure.addInbox(projectId, body) },
+    "PATCH /api/projects/:projectId/inbox": { body: inboxPatchSchema, run: ({ projectId, body }) => edits.inbox.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
+    "POST /api/projects/:projectId/task-proposals/:proposalId/accept": { body: proposalAnswerSchema, run: ({ projectId, proposalId, body }) => proposals.accept(projectId, proposalId, body) },
+    "POST /api/projects/:projectId/task-proposals/:proposalId/reject": { run: ({ projectId, proposalId }) => proposals.reject(projectId, proposalId) },
+  });
+}

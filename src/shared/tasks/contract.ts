@@ -1,0 +1,41 @@
+// タスクの取り決め（ルートは src/features/tasks/core/routes.ts）。:number はプロジェクトの中のタスクの番号。
+// 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
+import { empty, route, type Contract } from "@shared/foundation/contract";
+import type { InboxItem, InboxPatch, NewInboxBody, NewRefBody, NewStepBody, NewTaskBody, StepPatch, TaskBoard, TaskDetail, TaskPatch, TaskProposal } from "./types";
+
+/** 確かめを押すときの中身（取消の確かめは理由が要る。archive_chats はつないだチャットもアーカイブする） */
+export interface ProposalAnswer {
+  cancel_reason?: string;
+  archive_chats?: boolean;
+}
+
+export const taskContract = {
+  /** 一覧（タスク・受け箱・取り込み待ち。フォルダの名前が変わっていれば、控えの番号で見つけ直して覚え直す） */
+  "GET /api/projects/:projectId/tasks": route<never, TaskBoard>(),
+  /** 1 件（ないタスクは 404） */
+  "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
+  /** タスクを作る（次の番号でフォルダを作り検討中に。受け箱の候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
+  "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
+  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る） */
+  "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
+  /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
+  "DELETE /api/projects/:projectId/tasks/:number": empty(),
+  /** タスク化（ステップを確定して実行待ちに。検討中で、ステップが 1 つ以上あるときだけ） */
+  "POST /api/projects/:projectId/tasks/:number/confirm": route<never, TaskDetail>(),
+  "POST /api/projects/:projectId/tasks/:number/steps": route<NewStepBody, TaskDetail>({ status: 201 }),
+  /** ids の順に並べ直す（書いていないものは後ろに続ける） */
+  "PUT /api/projects/:projectId/tasks/:number/steps/order": route<{ ids: number[] }, TaskDetail>(),
+  "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": route<StepPatch, TaskDetail>(),
+  "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": route<never, TaskDetail>(),
+  "POST /api/projects/:projectId/tasks/:number/refs": route<NewRefBody, TaskDetail>({ status: 201 }),
+  "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": route<{ memo: string | null }, TaskDetail>(),
+  "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": route<never, TaskDetail>(),
+  /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md を作る。同じ名前があれば 409） */
+  "POST /api/projects/:projectId/inbox": route<NewInboxBody, InboxItem>({ status: 201 }),
+  /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
+  "PATCH /api/projects/:projectId/inbox": route<InboxPatch, InboxItem>(),
+  /** 確かめを押す（もう押せない確かめは 409「済んでいます」） */
+  "POST /api/projects/:projectId/task-proposals/:proposalId/accept": route<ProposalAnswer, TaskProposal>(),
+  /** 確かめを［しない］で閉じる（記録に残す） */
+  "POST /api/projects/:projectId/task-proposals/:proposalId/reject": route<never, TaskProposal>(),
+} as const satisfies Contract;

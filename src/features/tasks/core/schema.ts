@@ -1,0 +1,138 @@
+import { NOW } from "@/foundation/core/db/db";
+import { col, table } from "@/foundation/core/db/table";
+import type { Actor, InboxState, TaskRefKind } from "@shared/tasks/types";
+import type { TaskState } from "@shared/chat/chatTask";
+
+/**
+ * タスク（v9）。フォルダ（ノートのフォルダの「タスク/番号_名前」）は資料の置き場で、ここは管理の情報だけを持つ（名前はフォルダの名前から読む）。
+ * - task_numbers: プロジェクトごとの次の番号（使った番号は使い直さないので、消しても戻さない）
+ * - tasks.folder: 最後に分かったフォルダの名前（タスクの置き場の直下。名前を変えられても控えの番号で見つけ直して書き直す）
+ * - task_chats: 1 つのチャットがつながるタスクは 1 つ（チャットが主キー）。task_id が NULL の行は「親からの引き継ぎを外した」子チャット
+ * - task_proposals: AI が出した確かめ（タスクか受け箱の候補のどちらか）。押されるまで AI を待たせず、終えても残す
+ * - inbox_items: 済・取消にした（戻した）受け箱の候補だけ。行のない候補は受け箱にある
+ * 状態・種類の値の一覧は CHECK にしない（増やすと表を作り直すため）
+ */
+export const TASKS_SCHEMA_V9 = `
+CREATE TABLE task_numbers (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  next_number INTEGER NOT NULL CHECK (next_number >= 1)
+) STRICT;
+CREATE TABLE tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  number INTEGER NOT NULL CHECK (number >= 1),
+  folder TEXT NOT NULL CHECK (folder <> ''),
+  state TEXT NOT NULL,
+  cancel_reason TEXT CHECK (cancel_reason <> ''),
+  steps_confirmed_at TEXT,
+  state_changed_at TEXT NOT NULL DEFAULT (${NOW}),
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  updated_at TEXT NOT NULL DEFAULT (${NOW}),
+  UNIQUE (project_id, number)
+) STRICT;
+CREATE TABLE task_steps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  text TEXT NOT NULL CHECK (text <> ''),
+  position INTEGER NOT NULL,
+  checked_at TEXT,
+  checked_by TEXT,
+  CHECK ((checked_at IS NULL) = (checked_by IS NULL))
+) STRICT;
+CREATE INDEX idx_task_steps_task ON task_steps(task_id, position);
+CREATE TABLE task_refs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  target TEXT NOT NULL CHECK (target <> ''),
+  memo TEXT CHECK (memo <> ''),
+  position INTEGER NOT NULL
+) STRICT;
+CREATE INDEX idx_task_refs_task ON task_refs(task_id, position);
+CREATE TABLE task_chats (
+  chat_id INTEGER PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+  task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+  linked_by TEXT NOT NULL,
+  linked_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_task_chats_task ON task_chats(task_id);
+CREATE TABLE task_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  detail TEXT NOT NULL CHECK (json_valid(detail) AND json_type(detail) = 'object'),
+  created_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_task_events_task ON task_events(task_id, id);
+CREATE TABLE task_proposals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
+  inbox_path TEXT CHECK (inbox_path <> ''),
+  kind TEXT NOT NULL,
+  payload TEXT NOT NULL CHECK (json_valid(payload) AND json_type(payload) = 'object'),
+  note TEXT CHECK (note <> ''),
+  chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (${NOW}),
+  resolved_at TEXT,
+  CHECK ((task_id IS NULL) <> (inbox_path IS NULL))
+) STRICT;
+CREATE INDEX idx_task_proposals_task ON task_proposals(task_id, status);
+CREATE INDEX idx_task_proposals_project ON task_proposals(project_id, status);
+CREATE TABLE inbox_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  path TEXT NOT NULL CHECK (path <> ''),
+  state TEXT NOT NULL,
+  cancel_reason TEXT CHECK (cancel_reason <> ''),
+  state_changed_at TEXT NOT NULL DEFAULT (${NOW}),
+  UNIQUE (project_id, path)
+) STRICT;
+CREATE TABLE task_prompts (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  text TEXT NOT NULL CHECK (text <> ''),
+  PRIMARY KEY (project_id, kind)
+) STRICT;
+`;
+
+/** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
+export const tasksTable = table(
+  "tasks",
+  {
+    id: col.int(),
+    project_id: col.int(),
+    number: col.int(),
+    folder: col.text(),
+    state: col.text<TaskState>(),
+    cancel_reason: col.text().nullable(),
+    steps_confirmed_at: col.time().nullable(),
+    state_changed_at: col.time(),
+    created_at: col.time(),
+    updated_at: col.time(),
+  },
+  { order: "number", touch: "updated_at" },
+);
+
+/** ステップ（並びはタスクごと・0 始まり） */
+export const taskStepsTable = table(
+  "task_steps",
+  { id: col.int(), task_id: col.int(), text: col.text(), position: col.int(), checked_at: col.time().nullable(), checked_by: col.text<Actor>().nullable() },
+  { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
+);
+
+/** 参考資料（並びはタスクごと・0 始まり） */
+export const taskRefsTable = table(
+  "task_refs",
+  { id: col.int(), task_id: col.int(), kind: col.text<TaskRefKind>(), target: col.text(), memo: col.text().nullable(), position: col.int() },
+  { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
+);
+
+/** 済・取消にした（戻した）受け箱の候補 */
+export const inboxItemsTable = table(
+  "inbox_items",
+  { id: col.int(), project_id: col.int(), path: col.text(), state: col.text<InboxState>(), cancel_reason: col.text().nullable(), state_changed_at: col.time() },
+  { order: "path" },
+);
