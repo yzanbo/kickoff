@@ -19,8 +19,8 @@ import type { TabGroupBadge } from "@/features/panel/ui/kind";
  * 作業場所のバッジ（tag）は、入る幅があるときだけ「本体 | main」「WT | ブランチ」、入らなければ「本体」・ブランチ名だけ（省く）にする（useOverflowCompact。
  * 2 行のタブはバッジの行、1 行のタブは名前ごと見るので、名前を省くことになるならブランチ名を隠す。名前のボタンは flex: 1 なので max-content の幅を測れず、
  * 省かれた幅で見る = neededWidth）。
- * 名前に添えた番号（prefix）と状態のバッジ（marks）は名前より先には縮めず、名前に NAME_KEEP_PX を残せないほど狭いタブでだけ、バッジ・番号の順に外す
- * （useOverflowLevel。名前のボタンで測る。ボタンの幅はタブの幅で決まり中身によらないので、外しても行ったり来たりしない）
+ * 名前に添えたもの（番号 prefix・状態のバッジ marks・1 行のときのグループと作業場所のバッジ）は名前より先には縮めず、名前に NAME_KEEP_PX を残せないタブでだけ、
+ * 状態のバッジ・グループと作業場所のバッジ・番号の順に外す（useOverflowLevel。名前のボタンで測る。ボタンの幅はタブの幅で決まり中身によらないので、外しても行ったり来たりしない）
  */
 export function PanelTab({
   active,
@@ -102,10 +102,11 @@ export function PanelTab({
   // 作業場所のバッジのブランチ名が入るか（2 行ならバッジの行、1 行なら名前のボタンの中で見る）
   const { ref: measureRef, compact: placeShort } = useOverflowCompact<HTMLElement>(`${prefix ?? ""}|${label}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}`, { measure: neededWidth });
   const measure = tag ? measureRef : undefined;
-  // 名前が細りすぎるなら、添えたものを外して名前に回す（1 で状態のバッジ、2 で番号も。ブランチ名を省くと名前の幅が変わるので、そのときも測り直す）
-  const decorated = Boolean(prefix || marks);
+  // 名前が細りすぎるなら、添えたものを外して名前に回す（1 で状態のバッジ、2 で 1 行のときのグループと作業場所のバッジ、3 で番号も。
+  // ブランチ名を省くと名前の幅が変わるので、そのときも測り直す）
+  const decorated = Boolean(prefix || marks || (!lines && (groupBadge || tag)));
   const roomKey = `${prefix ?? ""}|${label}|${marksKey ?? ""}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}|${placeShort}`;
-  const { ref: roomRef, level: roomLevel } = useOverflowLevel<HTMLElement>(2, roomKey, { measure: nameRoomNeeded });
+  const { ref: roomRef, level: roomLevel } = useOverflowLevel<HTMLElement>(3, roomKey, { measure: nameRoomNeeded });
   // 名前のボタンは、名前の幅のほかに、1 行のときは作業場所のバッジも測る
   const setLabelEl = (el: HTMLButtonElement | null) => {
     roomRef.current = decorated ? el : null;
@@ -121,7 +122,8 @@ export function PanelTab({
         twoLine && "two-line",
         placeShort && "place-short",
         decorated && roomLevel > 0 && "marks-short",
-        decorated && roomLevel > 1 && "prefix-short",
+        decorated && roomLevel > 1 && "tags-short",
+        decorated && roomLevel > 2 && "prefix-short",
         badge && `panel-tab-typed tab-kind-${badge.kind}`,
         className,
       )}
@@ -193,8 +195,8 @@ export function PanelTab({
 }
 
 /**
- * 名前に残したい幅（px。4 文字ほど）。名前がこれより細るなら、添えた状態のバッジ、それでも足りなければ番号を外す
- * （タブを見分けるのは名前。番号と状態は乗せたときの説明とチャットの見出しにある）
+ * 名前に残したい幅（px。4 文字ほど）。名前がこれより細るなら、添えた状態のバッジ、グループと作業場所のバッジ、番号の順に外す
+ * （タブを見分けるのは名前。外したものは乗せたときの説明とチャットの見出しにある）
  */
 const NAME_KEEP_PX = 48;
 
