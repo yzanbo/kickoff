@@ -4,10 +4,11 @@
 
 ## 地図
 
-- `@shared/tasks/`: 取り決め・知らせ・型・名前 `names.ts`・流れ `flow.ts`・探す `search.ts`（状態・チャットに添える形は `@shared/chat/chatTask.ts`）
+- `@shared/tasks/`: 取り決め・知らせ・型・名前 `names.ts`・流れ `flow.ts`・探す `search.ts`・頼み方 `prompts.ts`（状態・チャットに添える形は `@shared/chat/chatTask.ts`）
 - `core/service.ts`: 芯（店・読み直し `sync`・控え・知らせ・1 つずつ流す `serial`）
 - `core/structure.ts`: フォルダを作る・名前を変える・消す・受け箱・ノートの移動とゴミ箱への追従
 - `core/edits.ts`・`proposals.ts`・`chats.ts`: 状態・ステップ・参考資料・候補 / 確かめ / つながり（純粋な決め方 `chatLinks.ts`）
+- `core/start.ts`: 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
 - `core/folders.ts`・`backup.ts`: 置き場を DB と合わせる（純粋な `resolveFolders`）/ 控え
 - `core/db/`: 表ごとの店（表は `core/schema.ts`）
 
@@ -19,6 +20,7 @@
 - 控え（`.kickoff-task.json`・`.kickoff-inbox.json`）は別の名前に書いて置き換え、順に流す（「.」で始まるので一覧・AI のツールに出ない）。
 - 受け箱の候補の状態の行は済・取消だけ（理由は戻しても残し、次の下書きに）。
 - 移り方は `canMove`（人）・`aiCanMove`（AI は実行待ち → 実行中だけ）。タスク化はステップが 1 つ以上、取消は理由が要る（戻すと確定前へ）。人か AI かを記録に残す。
+- 頼み方は変えた種類だけ `task_prompts` に持つ（消すと既定。変えたら知らせ `task_prompts`）。新しいチャットで頼むときは chat の `beforeRun` で最初の作業の前に直につなぎ、実行待ちなら実行中へ。いまあるチャットに頼むのは画面（送ってから状態を変える）。
 - 確かめは AI を待たせず `task_proposals` に残す（同じ対象・種類で 1 つ。古いものは `replaced`、合わなくなれば `stale`）。
 - つながりは `task_chats`（1 チャット 1 行。task_id が null は引き継ぎを外した印）。決め方は自分の行 → ノートの場所 → 近い先祖（同じプロジェクトだけ）。chat の `provideTaskOf` に登録し、`task` は読むときに決まる。変えたら chat の `republish` で子孫ごと知らせ直す。ほかのプロジェクトへ移したら `onProjectMoved` で外す。
 

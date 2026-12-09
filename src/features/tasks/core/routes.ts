@@ -3,6 +3,8 @@ import { z } from "zod";
 import { taskContract } from "@shared/tasks/contract";
 import type { Project } from "@shared/projects/types";
 import { TASK_SEARCH_MAX } from "@shared/tasks/types";
+import { isTaskPromptKind, type TaskPromptKind } from "@shared/tasks/prompts";
+import { Invalid } from "@/foundation/core/errors";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
@@ -10,18 +12,21 @@ import type { TaskChats } from "./chats";
 import type { TaskEdits } from "./edits";
 import type { TaskProposals } from "./proposals";
 import type { TaskService } from "./service";
+import type { TaskStart } from "./start";
 import type { TaskStructure } from "./structure";
 import {
   inboxPatchSchema,
   linkChatSchema,
   newInboxSchema,
   newRefSchema,
+  newTaskChatSchema,
   newStepSchema,
   newTaskSchema,
   proposalAnswerSchema,
   refPatchSchema,
   stepPatchSchema,
   taskPatchSchema,
+  taskPromptSchema,
 } from "./schemas";
 
 /** 探す文（長すぎるものは断る） */
@@ -30,10 +35,18 @@ const searchQuery = z.object({ q: z.string().max(TASK_SEARCH_MAX).optional() });
 /** 番号・ID（正の整数でなければ 400。あるかは処理が確かめる） */
 const numberParam: Param<number> = { parse: parseId };
 
-export function taskRoutes(d: { projectParam: Param<Project>; service: TaskService; structure: TaskStructure; edits: TaskEdits; proposals: TaskProposals; chats: TaskChats }) {
-  const { service: s, structure, edits, proposals, chats } = d;
+/** 頼み方の種類（知らない種類は 400） */
+const kindParam: Param<TaskPromptKind> = {
+  parse: (raw) => {
+    if (!isTaskPromptKind(raw)) throw new Invalid("頼み方の種類が正しくありません");
+    return raw;
+  },
+};
+
+export function taskRoutes(d: { projectParam: Param<Project>; service: TaskService; structure: TaskStructure; edits: TaskEdits; proposals: TaskProposals; chats: TaskChats; start: TaskStart }) {
+  const { service: s, structure, edits, proposals, chats, start } = d;
   return implement(taskContract, {
-    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam },
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
     "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
     "GET /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => s.detail(projectId, number) },
@@ -123,6 +136,9 @@ export function taskRoutes(d: { projectParam: Param<Project>; service: TaskServi
         return s.detail(projectId, number);
       },
     },
+    "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
+    "GET /api/projects/:projectId/task-prompts": { run: ({ projectId }) => start.prompts(projectId) },
+    "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
     "POST /api/projects/:projectId/inbox": { body: newInboxSchema, run: ({ projectId, body }) => structure.addInbox(projectId, body) },
     "PATCH /api/projects/:projectId/inbox": { body: inboxPatchSchema, run: ({ projectId, body }) => edits.inbox.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
     "GET /api/projects/:projectId/task-proposals": { run: ({ projectId }) => proposals.pending(projectId) },

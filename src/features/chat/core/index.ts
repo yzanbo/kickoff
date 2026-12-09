@@ -61,7 +61,7 @@ export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ProviderHandoffPort, 
 export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
-export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "./routes/schemas";
+export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, messageText, notePathSchema } from "./routes/schemas";
 
 /** 前のコアの終わり方ごとの、中断したチャットに残す文 */
 const RECOVERED_MESSAGES: Record<RecoveredReason, string> = {

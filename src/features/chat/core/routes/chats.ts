@@ -14,7 +14,7 @@ import type { ChatEvent } from "@shared/chat/chatEvent";
 import { chatContract } from "@shared/chat/contract";
 import { CHAT_DETAIL_LIMIT_MAX, CHAT_TAIL_MAX_BYTES, type ChatDetail, type ChatDetailQuery, type ChatEventPage, type ChatEventsQuery } from "@shared/chat/detail";
 import type { Chat } from "@shared/chat/types";
-import { isCommonProject } from "@shared/projects/kinds";
+import { COMMON_WORKTREE_CHAT_REFUSAL, isCommonProject } from "@shared/projects/kinds";
 import { READ_TOGGLE_BUSY_NOTE } from "@shared/chat/readTiming";
 import { Conflict } from "@/foundation/core/errors";
 import { buildIndex, pageAfter, pageAround, pageBefore, pageSince, scopeEvents, tailStart } from "@/features/chat/core/chatLogQuery";
@@ -82,7 +82,7 @@ export function chatRoutes({ store, streamingText, runner, approvals, workplace,
       body: newChatSchema,
       run: async ({ projectId: project, body: input, caller }) => {
         // 共通は Git で管理しないフォルダ（作業フォルダ .common-work）なので、ワークツリーのチャットは作れない（ノートの親フォルダが Git の中でも作らせない）
-        if (isCommonProject(project) && (input.new_worktree_branch || input.worktree_path)) throw new Conflict("共通は Git で管理しないので、ワークツリーのチャットは作れません");
+        if (isCommonProject(project) && (input.new_worktree_branch || input.worktree_path)) throw new Conflict(COMMON_WORKTREE_CHAT_REFUSAL);
         if (input.group_id !== undefined) requireGroupOf(store.groups, input.group_id, project.id);
         // 新しいブランチ名があれば、本体のいまのコミットからワークツリーを作る（作る人が実行環境も整える。作れなければ 400）
         const worktreePath = input.new_worktree_branch

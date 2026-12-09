@@ -31,6 +31,7 @@ const SSE_TYPES = {
   voice_model: true,
   notes: true,
   tasks: true,
+  task_prompts: true,
   worktrees_changed: true,
   worktree_prs: true,
   worktree_cleanup: true,

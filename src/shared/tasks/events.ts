@@ -1,5 +1,6 @@
 // タスクの SSE の種類
 import { event, type EventsOf, type EventTable } from "@shared/foundation/contract";
+import type { TaskPrompt } from "./prompts";
 
 export const taskEvents = {
   /**
@@ -7,6 +8,8 @@ export const taskEvents = {
    * フォルダの中のファイルの変化はノートの notes で知らせる（画面は「タスク/」の中の notes でも取り直す）
    */
   tasks: event<{ project_id: number; number: number | null }>(),
+  /** プロジェクトのタスクの頼み方が変わった（変えたあとの 3 つ。⚙ の欄と 1 件の画面のボタンの頼む文を入れ替える） */
+  task_prompts: event<{ project_id: number; prompts: TaskPrompt[] }>(),
 } as const satisfies EventTable;
 
 declare module "@shared/foundation/contract" {

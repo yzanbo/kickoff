@@ -1,0 +1,127 @@
+// API のテスト: 1 件の画面のボタンで頼む（頼み方の既定・変える・既定に戻す・断る、新しいチャットで始める: 最初の作業の前に直につなぐ・
+// 最初の作業の文脈にタスク・実行待ちは実行中へ・済と取消は 409・新しいワークツリーで動かす・共通のワークツリーは 409）。共通の準備は testing/testServer.ts
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "vitest";
+import type { BusEvent } from "@shared/foundation/contract";
+import { DEFAULT_TASK_PROMPTS, TASK_PROMPT_KINDS, type TaskPrompt } from "@shared/tasks/prompts";
+import { TASK_TEXT_MAX, type TaskEventDetail } from "@shared/tasks/types";
+import type { FeatureName } from "@/foundation/core/feature";
+import { gitRepo } from "@/foundation/core/testing/gitRepo";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { untilIdle } from "@/features/chat/core/testing";
+import { setup } from "@/app/core/testing/testServer";
+
+/** 断った応答の理由（応答の型は成功したときの形なので、読み替える） */
+const errorOf = (res: { body: unknown }) => (res.body as { error: string }).error;
+
+function setupStart(features: readonly FeatureName[] = ["tasks"]) {
+  const t = setup({ features });
+  const projectId = t.project.id;
+  const events: BusEvent[] = [];
+  t.bus.subscribe((e) => events.push(e));
+  const create = async (name: string, project = projectId) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId: project }, body: { name } })).body.task.number as number;
+  /** ステップを 1 つ足してタスク化する（実行待ちに） */
+  const confirm = async (number: number) => {
+    await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "作る" } });
+    await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
+  };
+  const prompts = async () => (await t.api("GET /api/projects/:projectId/task-prompts", { params: { projectId } })).body;
+  const newChat = (number: number, body: { text: string; new_worktree_branch?: string }, project = projectId) =>
+    t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId: project, number }, body });
+  return { ...t, projectId, events, create, confirm, prompts, newChat };
+}
+
+/** 既定の 3 つ */
+const defaults = (): TaskPrompt[] => TASK_PROMPT_KINDS.map((kind) => ({ kind, text: DEFAULT_TASK_PROMPTS[kind], custom: false }));
+
+test("頼み方: 変えていなければ既定。変えると前後の空白を除いて覚え、知らせる。null・空で既定に戻す。知らない種類・長すぎる文は 400", async () => {
+  const { api, call, projectId, events, prompts } = setupStart();
+  assert.deepEqual(await prompts(), defaults());
+
+  const set = (kind: "research" | "execute" | "continue", text: string | null) => api("PUT /api/projects/:projectId/task-prompts/:kind", { params: { projectId, kind }, body: { text } });
+  const changed = await set("execute", "  {番号} を進めて  ");
+  assert.equal(changed.status, 200);
+  const expected = defaults().map((p) => (p.kind === "execute" ? { kind: p.kind, text: "{番号} を進めて", custom: true } : p));
+  assert.deepEqual(changed.body, expected);
+  assert.deepEqual(await prompts(), expected);
+  assert.deepEqual(events.filter((e) => e.type === "task_prompts").at(-1), { type: "task_prompts", project_id: projectId, prompts: expected });
+
+  assert.deepEqual((await set("execute", "   ")).body, defaults());
+  await set("research", "調べて");
+  assert.deepEqual((await set("research", null)).body, defaults());
+
+  assert.equal((await call("PUT", `/api/projects/${projectId}/task-prompts/plan`, { text: "x" })).status, 400);
+  assert.equal((await set("continue", "あ".repeat(TASK_TEXT_MAX + 1))).status, 400);
+  assert.deepEqual(await prompts(), defaults());
+});
+
+test("新しいチャットで頼む: 最初の作業の前に直につなぎ（最初の作業の文脈にタスクが入る）、実行待ちなら実行中へ移す。記録はどちらも人", async () => {
+  const { api, call, provider, projectId, create, confirm, newChat } = setupStart();
+  const n = await create("設計");
+  await confirm(n);
+
+  const res = await newChat(n, { text: "  実行して  " });
+  assert.equal(res.status, 201);
+  const { chat, detail } = res.body;
+  assert.deepEqual([chat.task?.number, chat.task?.link, chat.worktree_path], [n, "direct", null]);
+  assert.equal(detail.task.state, "running");
+  assert.deepEqual(
+    detail.chats.map((c) => c.id),
+    [chat.id],
+  );
+  const records = detail.events.filter((e) => e.detail.kind === "chat_linked" || e.detail.kind === "state").map((e): [string, TaskEventDetail] => [e.actor, e.detail]);
+  assert.deepEqual(records.slice(-2), [
+    ["user", { kind: "chat_linked", chat_id: chat.id, title: "実行して" }],
+    ["user", { kind: "state", from: "ready", to: "running", reason: null }],
+  ]);
+
+  await untilIdle({ call }, chat.id);
+  assert.equal(provider.prompts.at(-1), "実行して");
+  assert.match(provider.lastTurnContext ?? "", /Kickoff のタスク「0001 設計」/);
+  assert.match(provider.lastTurnContext ?? "", /- 状態: 実行中/);
+  assert.equal((await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).body.task.state, "running");
+});
+
+test("新しいチャットで頼む: 検討中・実行中は状態を変えない。済・取消は 409、空の文は 400、ないタスクは 404", async () => {
+  const { api, projectId, create, confirm, newChat } = setupStart();
+  const n = await create("設計");
+  const considering = await newChat(n, { text: "調べて" });
+  assert.equal(considering.status, 201);
+  assert.equal(considering.body.detail.task.state, "considering");
+
+  await confirm(n);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "running" } });
+  const running = await newChat(n, { text: "続けて" });
+  assert.equal(running.body.detail.task.state, "running");
+  assert.equal(running.body.detail.chats.length, 2);
+
+  assert.equal((await newChat(n, { text: "   " })).status, 400);
+  assert.equal((await newChat(99, { text: "x" })).status, 404);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done" } });
+  const done = await newChat(n, { text: "x" });
+  assert.equal(done.status, 409);
+  assert.match(errorOf(done), /済のタスクには頼めません/);
+  const m = await create("取りやめ");
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: m }, body: { state: "cancelled", cancel_reason: "要らない" } });
+  assert.match(errorOf(await newChat(m, { text: "x" })), /取消のタスクには頼めません/);
+});
+
+test("新しいチャットで頼む: ブランチを書けば本体のいまのコミットからワークツリーを作ってそこで動かす。共通のプロジェクトは 409", async () => {
+  const { call, store, provider, project, create, newChat } = setupStart(["tasks", "worktrees"]);
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const n = await create("設計");
+  const res = await newChat(n, { text: "作って", new_worktree_branch: "task/0001" });
+  assert.equal(res.status, 201);
+  const wt = res.body.chat.worktree_path;
+  assert.ok(wt && fs.existsSync(wt));
+  assert.equal(res.body.chat.task?.link, "direct");
+  await untilIdle({ call }, res.body.chat.id);
+  assert.equal(provider.lastCwd, wt);
+
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  const c = await create("共通の作業", common.id);
+  const refused = await newChat(c, { text: "x", new_worktree_branch: "task/c" }, common.id);
+  assert.equal(refused.status, 409);
+  assert.match(errorOf(refused), /共通は Git で管理しないので、ワークツリーのチャットは作れません/);
+});

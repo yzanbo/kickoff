@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import { knownModel, askTitle, canAsk, type TurnImage } from "@/features/ai/core/index";
 import type { RunnerDeps } from "@/features/chat/core/run/runner";
-import type { Attachment, ChatOptionsPatch, GitHubLink } from "@shared/chat/types";
+import type { Attachment, Chat, ChatOptionsPatch, GitHubLink } from "@shared/chat/types";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -49,6 +49,11 @@ export interface StartChatInput {
   aiGeneration?: number;
   /** 動かす AI（省けばプロジェクトの AI。チャットを作ったあとは変えない） */
   provider?: ProviderId;
+  /**
+   * 作ったあと・最初の作業を動かす前に呼ぶ（上の機能が、最初の作業の文脈に入るようチャットをつなぐなど。Runner.start）。
+   * 投げてもチャットは動かす（会話にお知らせを残す）
+   */
+  beforeRun?: (chat: Chat) => void;
 }
 
 /**

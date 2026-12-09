@@ -508,6 +508,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/task-prompts",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/task-proposals",
     "device": "none"
   },
@@ -1124,6 +1128,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/tasks/:number/new-chat",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/tasks/:number/refs",
     "device": "none"
   },
@@ -1253,6 +1261,10 @@
   },
   {
     "route": "PUT /api/projects/:projectId/repo-path",
+    "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/task-prompts/:kind",
     "device": "none"
   },
   {

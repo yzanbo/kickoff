@@ -13,6 +13,7 @@ import { createTaskStructure } from "./structure";
 import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
+import { createTaskStart } from "./start";
 import { taskRoutes } from "./routes";
 import { createTaskAiViews } from "./aiView";
 import { createTaskTurnParts } from "./turnParts";
@@ -70,6 +71,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
   const edits = createTaskEdits(service, k.clock);
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, archiveChats: chats.archiveChats });
+  // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
+  const start = createTaskStart({ db: k.db, log: k.log, publish: (e) => k.bus.publish(e), service, chats, edits, runner, creator: () => k.workplace.creator() });
   // AI に渡すタスクの中身（送るたびの文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats });
   const turnParts = createTaskTurnParts({ service, chats, views, log: k.log });
@@ -102,7 +105,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   return {
     name: "tasks",
     api: {},
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start })],
     aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views })],
     stop: () => {
       stopFollowing();

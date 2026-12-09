@@ -1,7 +1,24 @@
 // タスクの取り決め（ルートは src/features/tasks/core/routes.ts）。:number はプロジェクトの中のタスクの番号。
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
-import type { InboxItem, InboxPatch, LinkChatBody, NewInboxBody, NewRefBody, NewStepBody, NewTaskBody, StepPatch, TaskBoard, TaskDetail, TaskPatch, TaskProposal, TaskSearchResult } from "./types";
+import type { TaskPrompt, TaskPromptBody } from "./prompts";
+import type {
+  InboxItem,
+  InboxPatch,
+  LinkChatBody,
+  NewInboxBody,
+  NewRefBody,
+  NewStepBody,
+  NewTaskBody,
+  NewTaskChatBody,
+  NewTaskChatResult,
+  StepPatch,
+  TaskBoard,
+  TaskDetail,
+  TaskPatch,
+  TaskProposal,
+  TaskSearchResult,
+} from "./types";
 
 /** 確かめを押すときの中身（取消の確かめは理由が要る。archive_chats はつないだチャットもアーカイブする） */
 export interface ProposalAnswer {
@@ -39,6 +56,15 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks/:number/chats": route<LinkChatBody, TaskDetail>({ status: 201 }),
   /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
   "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
+  /**
+   * 新しいチャットで頼む（1 件の画面のボタン。済・取消は 409。チャットを作って最初の作業の前に直につなぎ、実行待ちなら実行中へ移す。
+   * new_worktree_branch があれば本体のいまのコミットからワークツリーを作ってそこで動かす（共通は 409）
+   */
+  "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
+  /** タスクの頼み方（調べる・実行する・続ける。変えていないものは既定の文） */
+  "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
+  /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの 3 つを返し、知らせ task_prompts を出す */
+  "PUT /api/projects/:projectId/task-prompts/:kind": route<TaskPromptBody, TaskPrompt[]>(),
   /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md を作る。同じ名前があれば 409） */
   "POST /api/projects/:projectId/inbox": route<NewInboxBody, InboxItem>({ status: 201 }),
   /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */

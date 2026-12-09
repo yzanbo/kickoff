@@ -233,6 +233,18 @@ export interface LinkChatBody {
   relink?: boolean;
 }
 
+/** 新しいチャットで頼む（1 件の画面のボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす） */
+export interface NewTaskChatBody {
+  text: string;
+  new_worktree_branch?: string;
+}
+
+/** 新しいチャットで頼んだ結果（作ったチャットと、つないだあとの 1 件） */
+export interface NewTaskChatResult {
+  chat: Chat;
+  detail: TaskDetail;
+}
+
 /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md。content は本文） */
 export interface NewInboxBody {
   title: string;

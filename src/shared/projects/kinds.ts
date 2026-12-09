@@ -17,6 +17,9 @@ export const COMMON_WORKDIR_LABEL = "共通の作業フォルダ";
  */
 export const isUserProject = (project: { kind: ProjectKind | null }): boolean => project.kind === null;
 
+/** 共通にワークツリーのチャットを作ろうとしたときの断り（共通は Git で管理しない作業フォルダで動く。チャットを作るルートとタスクから頼むルートで同じ） */
+export const COMMON_WORKTREE_CHAT_REFUSAL = "共通は Git で管理しないので、ワークツリーのチャットは作れません";
+
 /** 共通（共通のチャットと共通のノートの持ち主）か。一覧ではいつも先頭に置き、並べ替え・固定・アーカイブの外にする */
 export const isCommonProject = (project: { kind: ProjectKind | null }): boolean => project.kind === "common";
 
