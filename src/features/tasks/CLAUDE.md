@@ -4,7 +4,7 @@
 
 ## 地図
 
-- `@shared/tasks/`: 取り決め・知らせ・型・名前 `names.ts`・流れ `flow.ts`・探す `search.ts`・頼み方 `prompts.ts`（状態・チャットに添える形は `@shared/chat/chatTask.ts`）
+- `@shared/tasks/`: 取り決め・知らせ・型・名前 `names.ts`・流れ `flow.ts`・探す `search.ts`・頼み方 `prompts.ts`（状態・並び・チャットに添える形は `@shared/chat/chatTask.ts`）
 - `core/service.ts`: 芯（店・読み直し `sync`・控え・知らせ・1 つずつ流す `serial`）
 - `core/structure.ts`: フォルダを作る・名前を変える・消す・受け箱・ノートの移動とゴミ箱への追従
 - `core/edits.ts`・`proposals.ts`・`chats.ts`: 状態・ステップ・参考資料・候補 / 確かめ / つながり（純粋な決め方 `chatLinks.ts`）
@@ -22,7 +22,7 @@
 - 移り方は `canMove`（人）・`aiCanMove`（AI は実行待ち → 実行中だけ）。タスク化はステップが 1 つ以上、取消は理由が要る（戻すと確定前へ）。人か AI かを記録に残す。
 - 頼み方は変えた種類だけ `task_prompts` に持つ（消すと既定。変えたら知らせ `task_prompts`）。頼むときは最初の作業の前に実行待ちを実行中へ（文脈も実行中で書く）。新しいチャットは chat の `beforeRun` で直につなぐときに、いまあるチャットは画面が送る前に移す。
 - 確かめは AI を待たせず `task_proposals` に残す（同じ対象・種類で 1 つ。古いものは `replaced`、合わなくなれば `stale`）。
-- つながりは `task_chats`（1 チャット 1 行。task_id が null は引き継ぎを外した印）。決め方は自分の行 → ノートの場所 → 近い先祖（同じプロジェクトだけ）。chat の `provideTaskOf` に登録し、`task` は読むときに決まる。変えたら chat の `republish` で子孫ごと知らせ直す。ほかのプロジェクトへ移したら `onProjectMoved` で外す。
+- つながりは `task_chats`（1 チャット 1 行。task_id が null は引き継ぎを外した印）。決め方は自分の行 → ノートの場所 → 近い先祖（同じプロジェクトだけ）。chat の `provideTaskOf` に登録し、`task` は読むときに決まる。変えたら chat の `republish` で子孫ごと知らせ直す。ほかのプロジェクトへ移すと `onProjectMoved` で外す。
 
 ## 落とし穴
 

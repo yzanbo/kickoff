@@ -1,6 +1,6 @@
 // タスクとチャットのつながりの画面の計算: 1 件の画面の「チャット」の欄の分け方・チャットの知らせの当て方・「＋」と右クリックで選ぶもの
+import { compareTasks, isClosedState } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
-import { compareTasks, isClosedState } from "@shared/tasks/flow";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
 
@@ -85,9 +85,6 @@ export function taskChatSections(chats: readonly Chat[]): TaskChatSections {
 
 /** 外せるか（ファイルのチャットは、ファイルをフォルダの外へ動かすまで外せない） */
 export const canUnlink = (chat: Chat): boolean => chat.task !== null && chat.task.link !== "file";
-
-/** ファイルのチャットを外せない理由（押せない「タスクから外す」に添える） */
-export const FILE_CHAT_NOTE = "タスクのフォルダの中のファイルのチャットは外せません（ファイルをフォルダの外へ動かすと外れます）";
 
 /**
  * 「＋」で選べるチャット（このタスクにまだつながっていない、アーカイブしていないもの。chats は同じプロジェクトの最後に動いた順）。

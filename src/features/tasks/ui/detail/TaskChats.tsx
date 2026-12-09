@@ -1,6 +1,7 @@
 import "./TaskChats.css";
 import { useState, type MouseEvent } from "react";
 import { Archive, FileText, MessageSquare, MessagesSquare, PanelRight, X } from "lucide-react";
+import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
 import type { TaskDetail } from "@shared/tasks/types";
@@ -11,7 +12,7 @@ import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ChatLabel, ChatStateMark, openChat, useChatStates } from "@/features/chat/ui";
 import { unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
-import { canUnlink, FILE_CHAT_NOTE, taskChatSections, type ChatTop } from "@/features/tasks/ui/taskChatModel";
+import { canUnlink, taskChatSections, type ChatTop } from "@/features/tasks/ui/taskChatModel";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { ChatLinkButton } from "./ChatLinkButton";
 

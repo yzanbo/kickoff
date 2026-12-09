@@ -1,6 +1,5 @@
 // ツールパネルのタスクの一覧のまとめ方（受け箱 → 状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
-import type { TaskState } from "@shared/chat/chatTask";
-import { compareTasks, LIST_STATE_ORDER } from "@shared/tasks/flow";
+import { compareTasks, LIST_STATE_ORDER, type TaskState } from "@shared/chat/chatTask";
 import type { InboxItem, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
 /** 受け箱の見出し 1 つと、その中の受け箱にある候補 */

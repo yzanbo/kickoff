@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isClosedState, LIST_STATE_ORDER } from "@shared/tasks/flow";
+import { isClosedState, LIST_STATE_ORDER } from "@shared/chat/chatTask";
 import { inboxNotePath } from "@shared/tasks/names";
 import { TASK_SEARCH_MAX, type InboxItem, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";

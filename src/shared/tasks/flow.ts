@@ -1,4 +1,4 @@
-// タスクの流れの決まり（移り方・一覧の並び・確かめがいまも押せるか）。コア・画面・AI のツールで同じものを使う
+// タスクの流れの決まり（移り方・確かめがいまも押せるか）。コア・画面・AI のツールで同じものを使う（一覧の並びは @shared/chat/chatTask）
 import type { TaskState } from "@shared/chat/chatTask";
 import type { InboxState, ProposalPayload } from "./types";
 
@@ -25,27 +25,6 @@ export function restoreTarget(state: TaskState): TaskState | null {
 
 /** 取消にできる状態か（検討中・実行待ち・実行中） */
 export const canCancel = (state: TaskState): boolean => state === "considering" || state === "ready" || state === "running";
-
-/** 一覧のまとまりの並び（実行中 → 実行待ち → 検討中 → 済 → 取消。ボードの列は TASK_STATES の流れの順） */
-export const LIST_STATE_ORDER: readonly TaskState[] = ["running", "ready", "considering", "done", "cancelled"];
-
-/** はじめから畳む状態（済・取消） */
-export const isClosedState = (state: TaskState): boolean => state === "done" || state === "cancelled";
-
-/** 並べるのに要る項目（一覧の行・チャットに添えるタスクのどちらでも並べる） */
-interface Sortable {
-  number: number;
-  state: TaskState;
-  state_changed_at: string;
-}
-
-/** 一覧の並び（状態のまとまりの順。中は、実行中・実行待ち・検討中は番号の小さい順、済・取消は済・取消になった日の新しい順） */
-export function compareTasks(a: Sortable, b: Sortable): number {
-  const byState = LIST_STATE_ORDER.indexOf(a.state) - LIST_STATE_ORDER.indexOf(b.state);
-  if (byState !== 0) return byState;
-  if (isClosedState(a.state)) return b.state_changed_at.localeCompare(a.state_changed_at) || a.number - b.number;
-  return a.number - b.number;
-}
 
 /** 確かめがいまも押せるかを決める、タスクと候補のいまの様子（ないものは null） */
 export interface ProposalTarget {

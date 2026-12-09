@@ -6,6 +6,30 @@ export const TASK_STATES = ["considering", "ready", "running", "done", "cancelle
 export type TaskState = (typeof TASK_STATES)[number];
 export const TASK_STATE_LABELS: Record<TaskState, string> = { considering: "検討中", ready: "実行待ち", running: "実行中", done: "済", cancelled: "取消" };
 
+/** タスクの一覧の状態のまとまりの並び（実行中 → 実行待ち → 検討中 → 済 → 取消。ボードの列は TASK_STATES の流れの順） */
+export const LIST_STATE_ORDER: readonly TaskState[] = ["running", "ready", "considering", "done", "cancelled"];
+
+/** はじめから畳む状態（済・取消） */
+export const isClosedState = (state: TaskState): boolean => state === "done" || state === "cancelled";
+
+/** 並べるのに要る項目（タスクの一覧の行・チャットに添えるタスクのどちらでも並べる） */
+interface SortableTask {
+  number: number;
+  state: TaskState;
+  state_changed_at: string;
+}
+
+/**
+ * タスクの一覧の並び（状態のまとまりの順。中は、実行中・実行待ち・検討中は番号の小さい順、済・取消は済・取消になった日の新しい順）。
+ * タスクの一覧・ボードのタスクのレーン・サイドバーとタブのタスク別の見出しで同じ並びにする
+ */
+export function compareTasks(a: SortableTask, b: SortableTask): number {
+  const byState = LIST_STATE_ORDER.indexOf(a.state) - LIST_STATE_ORDER.indexOf(b.state);
+  if (byState !== 0) return byState;
+  if (isClosedState(a.state)) return b.state_changed_at.localeCompare(a.state_changed_at) || a.number - b.number;
+  return a.number - b.number;
+}
+
 /** タスクの番号の表示（4 桁にそろえ、超えたらそのまま。10000 は 9999 の次） */
 export const formatTaskNumber = (n: number): string => String(n).padStart(4, "0");
 
@@ -14,6 +38,9 @@ export const TASK_LINKS = ["direct", "inherited", "file"] as const;
 export type TaskLink = (typeof TASK_LINKS)[number];
 /** つながり方の呼び名（1 件の画面の「チャット」の欄の分け方と同じ言葉） */
 export const TASK_LINK_LABELS: Record<TaskLink, string> = { direct: "直につないだチャット", inherited: "子チャット", file: "ファイルのチャット" };
+
+/** タスクのフォルダの中のファイルのチャットを外せない理由（コアの断る理由と、押せない「タスクから外す」の説明で同じ文） */
+export const FILE_CHAT_NOTE = "タスクのフォルダの中のファイルのチャットは外せません（ファイルをフォルダの外へ動かすと外れます）";
 
 /** チャットに添えるタスク（つながっていなければチャットの task は null） */
 export interface ChatTask {

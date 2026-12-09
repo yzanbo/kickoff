@@ -1,10 +1,10 @@
 import { ChevronRight, ClipboardList, X } from "lucide-react";
+import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import type { TaskSummary } from "@shared/tasks/types";
 import { useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import type { ChatMenuActionProps } from "@/features/chatList/ui";
 import { linkChatToTask, unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
-import { FILE_CHAT_NOTE } from "@/features/tasks/ui/taskChatModel";
 import { TaskPickFlyout } from "./TaskPickFlyout";
 
 /**

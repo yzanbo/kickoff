@@ -1,8 +1,8 @@
 // タスクの AI のツールの読むもの（list_tasks・read_task）。読むだけなので聞かずに使わせる（共通のチャットはほかのプロジェクトのものも）。
 // 一覧は既定で済・取消を出さない（頼まれたら include_closed）。読むだけではチャットをつながず、つながりと次にすることを結果に添える
 import path from "node:path";
+import { isClosedState } from "@shared/chat/chatTask";
 import { chatName } from "@shared/chat/types";
-import { isClosedState } from "@shared/tasks/flow";
 import { INBOX_FOLDER } from "@shared/tasks/names";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { answeredProposals, taskDetailText, taskListText } from "./aiText";

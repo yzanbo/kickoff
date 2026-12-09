@@ -1,6 +1,6 @@
 // タスクとチャットのつながり: チャットに添えるタスクを決める・タスクのチャット・つなぐ・外す・つなぎ替える・アーカイブ・ほかのプロジェクトへ移ったとき。
 // チャットの表は chat の店の関数だけで読む（家系は chat の lineageOf）。知らせは SSE の tasks（タスクの記録・一覧）と chat（チャットと子孫に添えるタスク）
-import { formatTaskNumber, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
+import { FILE_CHAT_NOTE, formatTaskNumber, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskFolderPath } from "@shared/tasks/names";
@@ -109,7 +109,7 @@ export function createTaskChats(d: TaskChatDeps) {
       const chat = d.chats.get(chatId);
       const now = chat && chat.project_id === project.id ? resolve(chat) : null;
       if (!chat || now?.task_id !== task.id) throw new Conflict("このタスクにつながっていないチャットです");
-      if (fileTaskOf(chat) === task.id) throw new Conflict("タスクのフォルダの中のファイルのチャットは外せません（ファイルをフォルダの外へ動かすと外れます）");
+      if (fileTaskOf(chat) === task.id) throw new Conflict(FILE_CHAT_NOTE);
       if (now.link === "direct") s.links.remove(chat.id);
       if (resolve(chat)?.link === "inherited") s.links.set(chat.id, null, actor);
       s.records.events.add(task.id, actor, { kind: "chat_unlinked", chat_id: chat.id, title: chatName(chat, "ui"), moved: false, left_project: false });
