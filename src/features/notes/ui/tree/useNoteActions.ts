@@ -5,7 +5,8 @@ import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
 import { errorMessage } from "@shared/foundation/errors";
 import { invalidateNoteList, noteListStore } from "@/features/notes/ui/store";
-import { alert, confirm, reportFailure } from "@/foundation/ui/kit/ask";
+import { alert, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
 import { baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
@@ -41,6 +42,13 @@ function trashNotice(projectId: number, area: NoteArea): string {
   const hidden = area === "ai_hidden" ? "（AI に読ませない置き場）" : "";
   return `Kickoff のゴミ箱${hidden}に ${TRASH_KEEP_DAYS} 日入り、その間は${where}から戻せます。`;
 }
+
+/**
+ * ゴミ箱に入れる前の確かめ（やめたら false）。「次からは確かめずにゴミ箱に入れる」で切れる（notes:confirm-trash。ゴミ箱から戻せ、「元に戻す」の知らせも出るため）。
+ * 1 件とまとめての両方で同じ設定を使う
+ */
+const confirmTrash = (options: ConfirmOptions) =>
+  confirmUnlessSkipped(storage.settings.confirmTrash, { ...options, confirmLabel: "ゴミ箱に入れる", danger: true }, { label: "次からは確かめずにゴミ箱に入れる", backIn: "ノート" });
 
 export function useNoteActions(
   projectId: number,
@@ -134,11 +142,9 @@ export function useNoteActions(
   };
 
   const trash = async (path: string, dir: boolean) => {
-    const ok = await confirm({
+    const ok = await confirmTrash({
       title: dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
       message: `${dir ? "中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
-      confirmLabel: "ゴミ箱に入れる",
-      danger: true,
     });
     if (!ok || !(await beforeChange(path))) return;
     await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path, ...areaBody } }).then(({ trash_id }) => {
@@ -201,11 +207,9 @@ export function useNoteActions(
     }
     const names = targets.slice(0, 10).map((n) => `・${baseName(n.path)}${n.dir ? "（フォルダ）" : ""}`);
     if (targets.length > names.length) names.push(`ほか ${targets.length - names.length} 件`);
-    const ok = await confirm({
+    const ok = await confirmTrash({
       title: `${targets.length} 件をゴミ箱に入れますか？`,
       message: `${names.join("\n")}\n\n${targets.some((n) => n.dir) ? "フォルダの中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
-      confirmLabel: "ゴミ箱に入れる",
-      danger: true,
     });
     if (!ok) return;
     const trashed: { id: string; label: string }[] = [];

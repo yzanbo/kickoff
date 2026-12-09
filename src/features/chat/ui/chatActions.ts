@@ -5,6 +5,7 @@ import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
 import { alert, confirm, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import { confirmUnlessSkipped, type SkipCheck } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { errorMessage } from "@shared/foundation/errors";
 import { knownDescendantCount } from "@/features/chat/ui/store/knownChats";
 import { open } from "@/foundation/ui/navigation/open";
@@ -12,7 +13,6 @@ import { parse } from "@/foundation/ui/navigation/router";
 import { showToast } from "@/foundation/ui/kit/toast";
 import { showTrashedToast } from "@/features/trash/ui";
 import { readHolds } from "./state/readHolds";
-import { readSetting, writeSetting, type Setting } from "@/foundation/ui/storage";
 import { storage } from "./storage";
 
 /** 子チャットがあれば、アーカイブ・戻す・削除の確かめに添える文（子孫も一緒に扱う） */
@@ -50,17 +50,8 @@ export async function eachChat<T extends Pick<Chat, "title">>(target: T | readon
   if (failures.length > 0) await alert(`${failures.length} 件は${action}できませんでした`, failures.slice(0, 5).join("\n"));
 }
 
-/**
- * 確かめのダイアログに「次からは確かめない」を添えて聞く（やめたら false）。設定で切ってあれば聞かずに true。
- * チェックして実行したら設定を切る（設定の「チャット」で戻せる）
- */
-async function confirmUnlessSkipped(setting: Setting<boolean>, options: ConfirmOptions, skipLabel: string): Promise<boolean> {
-  if (!readSetting(setting)) return true;
-  const answer = await confirm({ ...options, checks: [{ label: `${skipLabel}（設定の「チャット」で戻せます）` }] });
-  if (!answer) return false;
-  if (answer.checked[0]) writeSetting(setting, false);
-  return true;
-}
+/** 「次からは確かめない」のチェック（どれも設定の「チャット」で戻す） */
+const skipCheck = (label: string): SkipCheck => ({ label, backIn: "チャット" });
 
 /** 1 件を直に渡したものも配列にする */
 const listOf = <T>(target: T | readonly T[]): readonly T[] => (Array.isArray(target) ? (target as readonly T[]) : [target as T]);
@@ -93,7 +84,7 @@ export async function confirmArchiveChats(target: ChatTarget | readonly ChatTarg
           message: "一覧から隠れます。会話の記録は残ります。子チャット（孫も）も一緒にアーカイブします。作業中のチャットはアーカイブできません。",
           confirmLabel: "アーカイブ",
         };
-  const ok = await confirmUnlessSkipped(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, `次からは確かめずに${restore ? "戻す" : "アーカイブする"}`);
+  const ok = await confirmUnlessSkipped(restore ? storage.settings.confirmRestore : storage.settings.confirmArchive, options, skipCheck(`次からは確かめずに${restore ? "戻す" : "アーカイブする"}`));
   if (ok) await eachChat(Array.isArray(target) ? targets : targets[0], restore ? "戻す" : "アーカイブ", (r) => chatsApi.archiveChat(r.id, !restore));
   return ok;
 }
@@ -128,7 +119,7 @@ export async function confirmDeleteChats(target: Pick<Chat, "id" | "title"> | re
       confirmLabel: "削除",
       danger: true,
     },
-    "次からは確かめずに削除する",
+    skipCheck("次からは確かめずに削除する"),
   );
   if (!ok) return false;
   if (!Array.isArray(target)) {
@@ -207,7 +198,7 @@ export async function confirmChatsToGroup({ count, restore, detach, groupName, s
     ].join(""),
     confirmLabel: "移動する",
   };
-  if (detach === 0) return confirmUnlessSkipped(storage.settings.confirmRestore, options, "次からは確かめずに戻す");
+  if (detach === 0) return confirmUnlessSkipped(storage.settings.confirmRestore, options, skipCheck("次からは確かめずに戻す"));
   return Boolean(await confirm(options));
 }
 
