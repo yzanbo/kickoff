@@ -36,7 +36,10 @@ export function menubarSnapshotOf(input: MenubarInput): MenubarSnapshot {
   const pending = approvalIndex(input.approvals);
   const chats = input.chats.flatMap((chat) => {
     const column = ids.has(chat.project_id) ? countedColumnOf(chat, pending) : null;
-    return column ? [{ id: chat.id, title: chat.title, projectId: chat.project_id, column, corner: cornerColumnOf(chat, pending), activeAt: chat.active_at }] : [];
+    if (!column) return [];
+    // タスクは一覧に出すチャットだけ引く（読むと家系とタスクの表を引くので、数えないチャットでは決めない）
+    const task = chat.task && { number: chat.task.number, state: chat.task.state };
+    return [{ id: chat.id, title: chat.title, task, projectId: chat.project_id, column, corner: cornerColumnOf(chat, pending), activeAt: chat.active_at }];
   });
   return { chats, projects, prefs: { counts: [...input.prefs.counts], order: input.prefs.order } };
 }

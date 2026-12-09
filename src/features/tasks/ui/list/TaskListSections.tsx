@@ -5,10 +5,9 @@ import { stepProgress } from "@shared/tasks/flow";
 import { INBOX_STATE_LABELS, type InboxItem, type TaskSummary } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
-import { StatusSlot, summaryState } from "@/features/chat/ui";
+import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
 import type { InboxView, StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
-import { TaskStateBadge } from "@/features/tasks/ui/TaskState";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { foldKey, type TaskListState } from "./useTaskList";
 

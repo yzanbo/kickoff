@@ -1,12 +1,13 @@
 import "./PanelTab.css";
+import "./PanelTabMarks.css";
 import { Pin, type LucideIcon } from "lucide-react";
-import type { CSSProperties, HTMLAttributes, ReactNode, RefObject } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { matchKeyOf, useCommandKeys } from "@/foundation/ui/commands";
 import { CloseButton } from "@/foundation/ui/kit/IconButton";
 import { itemKeys } from "@/foundation/ui/kit/keys";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
-import { useOverflowCompact } from "@/foundation/ui/hooks/useOverflowCompact";
+import { useOverflowCompact, useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
 import type { TabGroupBadge } from "@/features/panel/ui/kind";
 
 /**
@@ -17,7 +18,9 @@ import type { TabGroupBadge } from "@/features/panel/ui/kind";
  * after は名前のすぐ後ろ（子チャットの動きの印）。twoLine なら、グループ・作業場所のバッジを名前の下の行に置く（「表示」のメニューの「タブに出す項目」の「2 行で表示」）。
  * 作業場所のバッジ（tag）は、入る幅があるときだけ「本体 | main」「WT | ブランチ」、入らなければ「本体」・ブランチ名だけ（省く）にする（useOverflowCompact。
  * 2 行のタブはバッジの行、1 行のタブは名前ごと見るので、名前を省くことになるならブランチ名を隠す。名前のボタンは flex: 1 なので max-content の幅を測れず、
- * 省かれた幅で見る = neededWidth）
+ * 省かれた幅で見る = neededWidth）。
+ * 名前に添えた番号（prefix）と状態のバッジ（marks）は名前より先には縮めず、名前に NAME_KEEP_PX を残せないほど狭いタブでだけ、バッジ・番号の順に外す
+ * （useOverflowLevel。名前のボタンで測る。ボタンの幅はタブの幅で決まり中身によらないので、外しても行ったり来たりしない）
  */
 export function PanelTab({
   active,
@@ -25,6 +28,9 @@ export function PanelTab({
   iconClass,
   badge,
   label,
+  prefix,
+  marks,
+  marksKey,
   after,
   group,
   tag,
@@ -48,7 +54,13 @@ export function PanelTab({
   /** 名前の前に置く種類のバッジ（ノート・サブ・子）。タブの枠もその種類の色にする（kind で色を分ける。CSS の .tab-kind-<kind>） */
   badge?: { text: ReactNode; kind: string };
   label: string;
-  /** 名前のすぐ後ろに添えるもの（子チャットの動きの印 ChildActivityMark。2 行のタブでも名前の行に置く） */
+  /** 名前の前に薄く添える文（チャットのタスクの番号。名前を変えている間も欄の前に出す） */
+  prefix?: string;
+  /** 名前のすぐ後ろに添えるバッジ（チャットのタスクの状態。2 行のタブでも名前の行に置く） */
+  marks?: ReactNode;
+  /** marks の中身が変わったら測り直すためのキー（タスクの状態） */
+  marksKey?: string;
+  /** 名前のすぐ後ろに添えるもの（子チャットの動きの印 ChildActivityMark。marks の後ろ。2 行のタブでも名前の行に置く） */
   after?: ReactNode;
   /** チャットのグループ（名前の後ろに、グループの色のバッジで添える。グループなしなら出さない） */
   group?: TabGroupBadge;
@@ -84,13 +96,35 @@ export function PanelTab({
     </span>
   );
   const lines = twoLine && Boolean(groupBadge || tag);
+  // 番号とバッジは自分の入れ物で包む（太字・未読の文字の色を名前だけに当て、名前を省いても残すため。PanelTab.css）
+  const prefixText = prefix && <span className="panel-tab-prefix">{prefix}</span>;
+  const marksBox = marks && <span className="panel-tab-marks">{marks}</span>;
   // 作業場所のバッジのブランチ名が入るか（2 行ならバッジの行、1 行なら名前のボタンの中で見る）
-  const { ref: measureRef, compact: placeShort } = useOverflowCompact<HTMLElement>(`${label}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}`, { measure: neededWidth });
+  const { ref: measureRef, compact: placeShort } = useOverflowCompact<HTMLElement>(`${prefix ?? ""}|${label}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}`, { measure: neededWidth });
   const measure = tag ? measureRef : undefined;
+  // 名前が細りすぎるなら、添えたものを外して名前に回す（1 で状態のバッジ、2 で番号も。ブランチ名を省くと名前の幅が変わるので、そのときも測り直す）
+  const decorated = Boolean(prefix || marks);
+  const roomKey = `${prefix ?? ""}|${label}|${marksKey ?? ""}|${group?.name ?? ""}|${tagKey ?? ""}|${lines}|${placeShort}`;
+  const { ref: roomRef, level: roomLevel } = useOverflowLevel<HTMLElement>(2, roomKey, { measure: nameRoomNeeded });
+  // 名前のボタンは、名前の幅のほかに、1 行のときは作業場所のバッジも測る
+  const setLabelEl = (el: HTMLButtonElement | null) => {
+    roomRef.current = decorated ? el : null;
+    if (!lines && tag) measureRef.current = el;
+  };
   const renameKey = useCommandKeys(itemKeys.rename);
   return (
     <div
-      className={cx("panel-tab", active && "active", dirty && "dirty", twoLine && "two-line", placeShort && "place-short", badge && `panel-tab-typed tab-kind-${badge.kind}`, className)}
+      className={cx(
+        "panel-tab",
+        active && "active",
+        dirty && "dirty",
+        twoLine && "two-line",
+        placeShort && "place-short",
+        decorated && roomLevel > 0 && "marks-short",
+        decorated && roomLevel > 1 && "prefix-short",
+        badge && `panel-tab-typed tab-kind-${badge.kind}`,
+        className,
+      )}
       role="tab"
       aria-selected={active}
       {...extra}
@@ -99,11 +133,12 @@ export function PanelTab({
         <span className="panel-tab-label editing">
           {pin}
           {lead ?? <Icon size={12} className={iconClass} aria-hidden />}
+          {prefixText}
           <InlineName initial={editor.initial} maxLength={editor.maxLength} className="panel-tab-input" onSubmit={editor.onSubmit} onCancel={editor.onCancel} />
         </span>
       ) : (
         <button
-          ref={lines ? undefined : (measure as RefObject<HTMLButtonElement | null> | undefined)}
+          ref={setLabelEl}
           className="panel-tab-label"
           onClick={onSelect}
           onDoubleClick={onRename}
@@ -126,7 +161,9 @@ export function PanelTab({
             <span className="panel-tab-lines">
               <span className="panel-tab-line">
                 {badge && <span className="panel-tab-kind tag">{badge.text}</span>}
-                <span>{label}</span>
+                {prefixText}
+                <span className="panel-tab-name">{label}</span>
+                {marksBox}
                 {after}
               </span>
               <span ref={measure} className="panel-tab-line panel-tab-tags">
@@ -137,7 +174,9 @@ export function PanelTab({
           ) : (
             <>
               {badge && <span className="panel-tab-kind tag">{badge.text}</span>}
-              <span>{label}</span>
+              {prefixText}
+              <span className="panel-tab-name">{label}</span>
+              {marksBox}
               {after}
               {groupBadge}
               {tag}
@@ -151,6 +190,18 @@ export function PanelTab({
       )}
     </div>
   );
+}
+
+/**
+ * 名前に残したい幅（px。4 文字ほど）。名前がこれより細るなら、添えた状態のバッジ、それでも足りなければ番号を外す
+ * （タブを見分けるのは名前。番号と状態は乗せたときの説明とチャットの見出しにある）
+ */
+const NAME_KEEP_PX = 48;
+
+/** いま出している添えたものを残したまま、名前に NAME_KEEP_PX（名前がそれより短ければ名前の幅）を残すのに要るボタンの幅（足りていればいまの幅 = 入る） */
+function nameRoomNeeded(el: HTMLElement): number {
+  const name = el.querySelector<HTMLElement>(".panel-tab-name");
+  return name ? el.clientWidth + Math.max(0, Math.min(NAME_KEEP_PX, name.scrollWidth) - name.clientWidth) : el.clientWidth;
 }
 
 /** ふつうの表示に要る幅: いまの幅に、要素とその中の文字（span）のうちいちばん省かれている幅を足したもの（省かれていなければいまの幅 = 入る） */

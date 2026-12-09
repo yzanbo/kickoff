@@ -9,7 +9,7 @@ import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { ChatStateMark, chatTitle, openChat, useChatStates } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark, openChat, useChatStates } from "@/features/chat/ui";
 import { unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
 import { canUnlink, FILE_CHAT_NOTE, taskChatSections, type ChatTop } from "@/features/tasks/ui/taskChatModel";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
@@ -27,7 +27,9 @@ function ChatRow({ chat, onUnlink, onMenu }: RowActions & { chat: Chat }) {
     <li className="task-chat" onContextMenu={(e) => onMenu(e, chat)}>
       <button type="button" className="list-item task-chat-open" onClick={() => openChat(chat)}>
         <ChatStateMark chat={chat} />
-        <span className="task-chat-name">{chatTitle(chat.title)}</span>
+        <span className="task-chat-name">
+          <ChatLabel chat={chat} />
+        </span>
         <span className="task-chat-state muted">{STATE_LOOKS[stateOf(chat)].label}</span>
       </button>
       {canUnlink(chat) && <IconButton className="task-chat-unlink" icon={X} size="xs" iconSize={12} label="タスクから外す" onClick={() => onUnlink(chat)} />}

@@ -3,7 +3,7 @@ import { busyWithUnread } from "@shared/chat/state";
 import type { AgentState, Chat, FeedItem } from "@shared/chat/types";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { ProviderId } from "@shared/settings/types";
-import { LinkedItemChip, chatTitle, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
+import { LinkedItemChip, chatTitle, type ChatTitleEditor, ChatTitleInput, StatusSlot, TaskNumber, TaskStateBadge } from "@/features/chat/ui";
 import { ModelName } from "@/features/ai/ui";
 import { formatFullDateTime, relativeTime } from "@/foundation/ui/lib/time";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
@@ -96,7 +96,19 @@ export function CardTimes({ chat, show, active: givenActive }: Pick<Props, "chat
  */
 export function ChatCardContent({ layout, chat, state, projectName, pending = 0, rename, show, item }: Props & { layout: "card" | "row" | "feed"; item?: FeedItem }) {
   const mark = show("state") && <StatusSlot state={state} unread={busyWithUnread(chat, state)} />;
-  const title = (className: string) => (rename ? <ChatTitleInput chat={chat} editor={rename} /> : <span className={className}>{chatTitle(chat.title)}</span>);
+  // タスクのチャットは、番号を名前の文の頭に（2 行に折り返して省いても残る）、状態のバッジを名前の横に（省く名前と分けて切らない）
+  const title = (className: string) =>
+    rename ? (
+      <ChatTitleInput chat={chat} editor={rename} />
+    ) : (
+      <>
+        <span className={className}>
+          {chat.task && <TaskNumber task={chat.task} />}
+          {chatTitle(chat.title)}
+        </span>
+        {chat.task && <TaskStateBadge state={chat.task.state} />}
+      </>
+    );
   if (layout === "feed")
     return (
       <>

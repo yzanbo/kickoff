@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight, MessageSquarePlus, SquarePen } from "lucide-
 import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { addTargetsOf, chatTitle, useChats, useKnownChat, useMainChat, useOptionalChatScreen } from "@/features/chat/ui";
+import { addTargetsOf, ChatLabel, useChats, useKnownChat, useMainChat, useOptionalChatScreen } from "@/features/chat/ui";
 import { AddToChat } from "@/foundation/ui/kit/icons";
 import { MenuFlyout, useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -123,7 +123,7 @@ function OtherChatTargets({ target, item, mainChat, onPick }: { target: HandOffT
         <MenuFlyout anchor={chatMenu.anchor} label={label} onBack={chatMenu.back}>
           {choices.map((c) => (
             <MenuItem key={c.id} title={target.title(item, c)} onSelect={() => pick(c)}>
-              {chatTitle(c.title)}
+              <ChatLabel chat={c} />
             </MenuItem>
           ))}
         </MenuFlyout>

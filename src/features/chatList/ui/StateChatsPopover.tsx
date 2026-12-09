@@ -6,7 +6,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { relativeTime } from "@/foundation/ui/lib/time";
 import { COLUMN_LOOKS, type StateTone } from "@shared/chat/stateLooks";
 import { Popover } from "@/foundation/ui/kit/Popover";
-import { ChatStateMark, chatTitle } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark } from "@/features/chat/ui";
 import { type ApprovalIndex } from "@shared/chat/stateCounts";
 import { bucketChats, type BucketHead, type ChatBucket } from "./buckets";
 import { BucketChip } from "./StateChip";
@@ -117,7 +117,9 @@ function StateSection({ section, showProject, onOpen }: { section: ChatBucket; s
           <ChatStateMark chat={chat} />
           {/* 子チャット・孫チャットは、名前の前に深さのバッジ（サイドバーの絞り込みの行・⌘⇧A と同じ。乗せると親の名前） */}
           {chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
-          <span className="state-chats-title">{chatTitle(chat.title)}</span>
+          <span className="state-chats-title">
+            <ChatLabel chat={chat} />
+          </span>
           {showProject && <span className="state-chats-project muted">{projectName(chat.project_id)}</span>}
           <span className="state-chats-time muted">{relativeTime(chat.active_at, { style: "short" })}</span>
         </button>

@@ -1,9 +1,9 @@
 // ⌘⇧A の一覧の中身の決め方（純粋）: 文字・プロジェクト・状態で絞り込み、状態ごとのまとまり（下書き → 作業中・回答待ち・未読・失敗。
 // プロジェクトごとにまとめるなら、プロジェクトの下を状態ごとに）と、プロジェクトの絞り込みの選択肢・状態ごとの数を作る。描くのは ActiveChatsPalette
+import { chatSearchText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { DRAFT_LOOK, type StateTone } from "@shared/chat/stateLooks";
-import { chatTitle } from "@/features/chat/ui";
 import { type ApprovalIndex } from "@shared/chat/stateCounts";
 import { ACTIVE_URGENCY } from "@shared/chatList/urgency";
 import { inStateOrder } from "@shared/chat/stateOrder";
@@ -77,9 +77,9 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
   const allowed = new Set(projects.map((p) => p.id));
   const inFilter = (projectId: number) => allowed.has(projectId);
   const matches = (title: string, projectId: number) => inFilter(projectId) && (!q || `${title} ${projectName(projectId)}`.toLowerCase().includes(q));
-  // 状態ごとのまとまり（作業中・回答待ち・未読・失敗。アーカイブしたもの・既読は入れない。中は最後に動いた順）
+  // 状態ごとのまとまり（作業中・回答待ち・未読・失敗。アーカイブしたもの・既読は入れない。中は最後に動いた順）。タスクのチャットは番号でも当たる
   const allSections = chatsByState(
-    chats.filter((chat) => matches(chatTitle(chat.title), chat.project_id)),
+    chats.filter((chat) => matches(chatSearchText(chat), chat.project_id)),
     pending,
   );
   const allDrafts = drafts.filter((d) => matches(draftTitleOf(d), d.projectId));

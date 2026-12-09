@@ -1,0 +1,42 @@
+/*
+ * タスクの状態のバッジとチップ（features/chat/parts/ChatTaskState）: 色は状態ごとの --tag-color（チップやバッジの型 types/tag.css が塗る）。
+ * チャットの名前に添えるものとタスクの画面のものを同じ色にするため、ここ 1 か所で決める。太字の行（未読など）の中でも太くしない
+ */
+@layer feature {
+  .chat-task-state {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--fs-11);
+    font-weight: normal;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .chat-task-state-chip {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .chat-task-state[data-task-state="considering"] {
+    --tag-color: var(--chart-4);
+  }
+
+  .chat-task-state[data-task-state="ready"] {
+    --tag-color: var(--dot-needs-input);
+  }
+
+  .chat-task-state[data-task-state="running"] {
+    --tag-color: var(--dot-running);
+  }
+
+  .chat-task-state[data-task-state="done"] {
+    --tag-color: var(--dot-unread);
+  }
+
+  .chat-task-state[data-task-state="cancelled"] {
+    --tag-color: var(--extra-muted);
+  }
+}

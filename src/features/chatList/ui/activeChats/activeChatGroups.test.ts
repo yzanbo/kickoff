@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeChat } from "@shared/chat/testing";
+import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { makeProject } from "@shared/projects/testing";
 import { approvalIndex } from "@shared/chat/stateCounts";
 import { ACTIVE_STATES, activeChatGroups, type ActiveChatsInput, type ActiveDraft } from "./activeChatGroups";
@@ -49,6 +49,11 @@ test("activeChatGroups: 失敗は未読の後のまとまりに並べ、読ん�
 test("activeChatGroups: 文字はチャット・下書きの名前とプロジェクト名で絞る", () => {
   assert.deepEqual(keys(activeChatGroups({ ...base, query: "書きかけ" })), [["draft", ["draft:kanban:1:new:1"]]]);
   assert.deepEqual(activeChatGroups({ ...base, query: "BETA" }).items.map((i) => i.key), ["draft:kanban:2:new:2", "chat:3"]);
+});
+
+test("activeChatGroups: タスクのチャットは番号でも絞れる（「0063」でも「63」でも）", () => {
+  const task = makeChat(8, { project_id: 1, title: "移行", status: "running", task: makeChatTask(63) });
+  for (const query of ["0063", "63"]) assert.deepEqual(activeChatGroups({ ...base, chats: [...chats, task], query }).items.map((i) => i.key), ["chat:8"]);
 });
 
 test("activeChatGroups: プロジェクトで絞ると状態の数もそのプロジェクトの分。選択肢は数のあるプロジェクトと選んでいるもの", () => {

@@ -44,6 +44,8 @@ export interface PromptOptions {
   placeholder?: string;
   /** 1 行の欄に打てる長さ（既定 200。チャットの名前など、保存する所に上限があるもの） */
   maxLength?: number;
+  /** 1 行の欄のすぐ左に添える文（チャットのタスクの番号など。入力には含めず、直せない） */
+  prefix?: string;
   confirmLabel?: string;
   /** 入力欄の上に、文から入力の案を作ってもらう欄を添える（あればその文の欄にピントを置く） */
   assist?: PromptAssistOptions;

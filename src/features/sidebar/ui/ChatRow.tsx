@@ -2,6 +2,7 @@ import "./ChatRow.css";
 import { Ellipsis } from "lucide-react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { useEffect, useRef, type ReactNode } from "react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { busyWithUnread, showsBold } from "@shared/chat/state";
 import type { AgentState, Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -14,7 +15,7 @@ import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection } from "@/fea
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
-import { chatTitle, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
+import { ChatLabel, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
 import { GroupChip } from "@/features/groups/ui";
 import { ProjectMark } from "@/features/projects/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
@@ -111,7 +112,7 @@ export function ChatRow({
         className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) })}
         aria-selected={picking ? selected : undefined}
         href={href({ name: "chat", projectId: chat.project_id, chatId: chat.id })}
-        title={`${chatTitle(chat.title)}（${project ? `${project.name}・` : ""}${STATE_LOOKS[state].label}${busyUnread ? "・未読あり" : ""}）`}
+        title={`${chatLabelText(chat, "ui")}（${project ? `${project.name}・` : ""}${STATE_LOOKS[state].label}${busyUnread ? "・未読あり" : ""}）`}
         // 押すと開く・⌘ / Shift で選ぶ（開かない）・ダブルクリックか Enter で名前の変更・Space で開く・ドラッグでグループへ（chatList の chatItemProps）
         {...chatItemProps(chat, {
           open,
@@ -132,7 +133,7 @@ export function ChatRow({
               {childMark && chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
             </>
           }
-          title={chatTitle(chat.title)}
+          title={<ChatLabel chat={chat} />}
           pinned={pinned}
           time={<ChatRowTime chat={chat} state={state} />}
           // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hideChip で隠し、チップがなければ行ごと出さない）

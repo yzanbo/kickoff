@@ -1,6 +1,6 @@
 import { Activity } from "lucide-react";
 import { Fragment, useEffect, useState, type KeyboardEvent } from "react";
-import { openChat, useChatStates, chatTitle } from "@/features/chat/ui";
+import { openChat, useChatStates, ChatLabel } from "@/features/chat/ui";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { PaletteDialog, paletteFilterKey, usePaletteDialog } from "@/foundation/ui/kit/floating/PaletteDialog";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -158,7 +158,9 @@ export function ActiveChatsPalette<D extends ActiveDraft>({
                         <ChatStateMark chat={item.chat} />
                         {/* 子チャットも親の外に 1 行で並ぶので、深さのバッジ（「子」「孫」）を付ける */}
                         {item.chat.parent_chat_id !== null && <ChildDepthMark chat={item.chat} />}
-                        <span className="palette-label">{chatTitle(item.chat.title)}</span>
+                        <span className="palette-label">
+                          <ChatLabel chat={item.chat} />
+                        </span>
                         <PaletteChatChips chat={item.chat} />
                         {/* プロジェクトごとにまとめたときは、プロジェクトの見出しと重なるので時刻だけ */}
                         <span className="palette-hint">

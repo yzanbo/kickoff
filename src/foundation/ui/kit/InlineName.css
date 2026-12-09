@@ -27,7 +27,14 @@
     font-size: var(--fs-13);
   }
 
-  /* 入力欄のすぐ右に添える文（ノートの拡張子など。名前には含めない） */
+  /* 入力欄のすぐ左・右に添える文（チャットのタスクの番号・ノートの拡張子など。名前には含めない） */
+
+  .inline-name-prefix {
+    flex: none;
+    margin-right: 4px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
 
   .inline-name-suffix {
     flex: none;

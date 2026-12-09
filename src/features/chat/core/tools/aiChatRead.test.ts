@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { ScriptedProvider } from "@/features/ai/core/testing";
 import { setupCore, testUploads } from "@/app/core/testing/testCore";
+import { makeChatTask } from "@shared/chat/testing";
+import type { ChatTask } from "@shared/chat/chatTask";
+import type { Chat } from "@shared/chat/types";
+import { createChatStore } from "@/features/chat/core/db/chats";
 import { createAiChatReadTools } from "./read";
 
 function setup() {
@@ -36,6 +40,26 @@ test("list_project_chats: 同じプロジェクトのチャット（子チャッ
     ],
   );
   assert.equal(byId.has(ctx.outside.id), false);
+});
+
+/** 添えるタスクを決める関数を差し替えた店（本物では tasks が chat の provideTaskOf に登録する） */
+const storeWithTasks = (ctx: ReturnType<typeof setup>, taskOf: (chat: Chat) => ChatTask | null) => ({
+  ...ctx.store,
+  chats: createChatStore(ctx.store.db, () => {}, undefined, ctx.store.settings.get, () => taskOf),
+});
+
+test("list_project_chats: タスクのチャットには画面の名前（番号と状態を添えたもの）を display_title に添え、title は保存した名前のまま", () => {
+  const ctx = setup();
+  const store = storeWithTasks(ctx, (c) => (c.id === ctx.root.id ? makeChatTask(63, "direct", { state: "running" }) : null));
+  const listed = JSON.parse(createAiChatReadTools({ store, approvals: ctx.approvals }, ctx.child.id).listProjectChats());
+  type Listed = { id: number; title: string; display_title?: string };
+  const byId = new Map<number, Listed>(listed.chats.map((c: Listed) => [c.id, c]));
+  const named = (id: number) => [byId.get(id)?.title, byId.get(id)?.display_title ?? null];
+  assert.deepEqual(named(ctx.root.id), ["根", "0063 根 ［実行中］"]);
+  assert.deepEqual(named(ctx.other.id), ["よそ", null]);
+  assert.match(listed.note, /display_title は、タスクにつながるチャットの画面の名前/);
+  // タスクのチャットがなければ説明も足さない
+  assert.doesNotMatch(JSON.parse(createAiChatReadTools({ store: ctx.store, approvals: ctx.approvals }, ctx.child.id).listProjectChats()).note, /display_title/);
 });
 
 test("read_chat: 同じプロジェクトのチャットの会話を読み、ほかのプロジェクト・ない ID は断る", () => {

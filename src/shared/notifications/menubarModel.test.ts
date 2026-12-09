@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { UNTITLED_CHAT_TITLE } from "@shared/chat/types";
 import type { MenubarChat, MenubarOrder, MenubarSnapshot } from "./menubar";
-import { menubarModel } from "./menubarModel";
+import { MENUBAR_TITLE_MAX, menubarModel } from "./menubarModel";
 
 /** 隅は既定で列と同じ（失敗は読んだあとの失敗 = 隅に出さない） */
 const chat = (id: number, column: MenubarChat["column"], projectId = 1, minute = id, corner: MenubarChat["corner"] = column === "failed" ? null : column): MenubarChat => ({
   id,
   title: `チャット${id}`,
+  task: null,
   projectId,
   column,
   corner,
@@ -82,4 +83,10 @@ test("menubarModel: 名前のないチャットは「Untitled Chat」、同じ�
     [1, UNTITLED_CHAT_TITLE],
   ]);
   assert.deepEqual(menubarModel(snapshot([])), { sections: [], counts: { running: 0, unread: 0, needs_input: 0 } });
+});
+
+test("menubarModel: タスクのチャットは名前の前に番号、後ろに状態。長い名前は名前だけを切り、番号と状態は残す", () => {
+  const long = "あ".repeat(MENUBAR_TITLE_MAX + 5);
+  const model = menubarModel(snapshot([{ ...chat(1, "unread"), task: { number: 63, state: "ready" } }, { ...chat(2, "unread"), title: long, task: { number: 7, state: "running" } }]));
+  assert.deepEqual(model.sections[0].rows.map((r) => r.title), [`0007 ${"あ".repeat(MENUBAR_TITLE_MAX - 1)}… ［実行中］`, "0063 チャット1 ［実行待ち］"]);
 });

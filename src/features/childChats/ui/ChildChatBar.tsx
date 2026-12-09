@@ -2,8 +2,9 @@ import "./ChildChatBar.css";
 import { ArrowUpLeft, ChevronRight, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { childDepthLabel } from "@shared/childChats/childDepth";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
-import { chatTitle, ChatStateMark, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat, chatRenameRequests } from "@/features/chat/ui";
+import { chatTitle, ChatLabel, ChatStateMark, ChatTaskChips, ancestorsOf, LineageTrail, ChatTitleInput, useChatRename, type ChatTitleEditor, knownChat, useChatsValue, useKnownChat, chatRenameRequests } from "@/features/chat/ui";
 import { useCommandHandler } from "@/foundation/ui/commands";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -17,6 +18,9 @@ import { PopOutTabButton } from "@/features/panel/ui";
 
 /** 系譜を出す数（これより深ければ、根と親の間を「…」にまとめる） */
 const MAX_CRUMBS = 2;
+
+/** 送る前の新しい子チャット（まだタスクにつながっていない）の、番号と状態のチップを出さない印 */
+const NO_TASK = { project_id: 0, task: null };
 
 /** 親の会話で聞いた位置（押したときに見せる子。送る前の新しい子チャットは ID がないので、親の画面を見せるだけ） */
 type Below = Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">;
@@ -157,13 +161,16 @@ function ChildBarFrame({
           <ChatTitleInput chat={self} editor={selfEditor} className="child-chat-title-input" />
         </span>
       ) : (
-        <span
-          className="child-chat-bar-title"
-          data-tip={self ? `${title}（ダブルクリックで名前を変更）` : undefined}
-          onDoubleClick={self ? () => rename.start(self) : undefined}
-        >
-          {title}
-        </span>
+        // タスクにつながる子チャットは、名前の前後に番号と状態のチップ（押すとツールパネルのタスクでそのタスクを開く）
+        <ChatTaskChips chat={self ?? NO_TASK}>
+          <span
+            className="child-chat-bar-title"
+            data-tip={self ? `${title}（ダブルクリックで名前を変更）` : undefined}
+            onDoubleClick={self ? () => rename.start(self) : undefined}
+          >
+            {title}
+          </span>
+        </ChatTaskChips>
       )}
       <span className="spacer" />
       {handBack}
@@ -190,7 +197,6 @@ function ParentCrumb({ id, rename, onReveal }: { id: number; rename: ChatRename;
   // 1 回押しは少し待ってから移る（その間にもう一度押せば名前の変更。キーで押したらすぐ。待っている間に帯が消えたら移らない）
   const press = useClickOrDouble(onReveal, () => parent && rename.start(parent));
   if (!parent) return null;
-  const name = chatTitle(parent.title);
   const editor: ChatTitleEditor | undefined = rename.editorFor(parent);
   if (editor) {
     return (
@@ -204,11 +210,13 @@ function ParentCrumb({ id, rename, onReveal }: { id: number; rename: ChatRename;
     <button
       type="button"
       className="child-chat-crumb pill"
-      data-tip={`親のチャット「${name}」の、聞いた位置を見る（ダブルクリックで名前を変更）`}
+      data-tip={`親のチャット「${chatLabelText(parent, "ui")}」の、聞いた位置を見る（ダブルクリックで名前を変更）`}
       onClick={press}
     >
       <ChatStateMark chat={parent} />
-      <span className="child-chat-crumb-name">{name}</span>
+      <span className="child-chat-crumb-name">
+        <ChatLabel chat={parent} />
+      </span>
     </button>
   );
 }

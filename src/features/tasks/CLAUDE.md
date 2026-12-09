@@ -4,16 +4,14 @@
 
 ## 地図
 
-| ファイル | 中身 |
-|---|---|
-| `@shared/tasks/` | 取り決め・知らせ・型・名前 `names.ts`・流れ `flow.ts`・探す `search.ts`（状態・チャットに添える形は `@shared/chat/chatTask.ts`） |
-| `core/service.ts` | 芯: 店・読み直し `sync`・控え・知らせ・1 つずつ流す `serial` |
-| `core/structure.ts` | フォルダを作る・名前を変える・消す・受け箱・ノートの移動とゴミ箱への追従 |
-| `core/edits.ts`・`proposals.ts`・`chats.ts` | 状態・ステップ・参考資料・候補 / 確かめ / つながり（純粋な決め方 `chatLinks.ts`） |
-| `core/folders.ts`・`backup.ts` | 置き場を DB と合わせる（純粋な `resolveFolders`）/ 控え |
-| `core/db/` | 表ごとの店（表は `core/schema.ts`） |
-| `ui/TasksViewPage.tsx` | 画面（登録は `projectViews.ts`）。一覧 `list/` か 1 件 `detail/` |
-| `ui/stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/` | 店・確かめ付きの操作・画面の計算・チャットの右クリック（chatList の `chatMenuActions`） |
+- `@shared/tasks/`: 取り決め・知らせ・型・名前 `names.ts`・流れ `flow.ts`・探す `search.ts`（状態・チャットに添える形は `@shared/chat/chatTask.ts`）
+- `core/service.ts`: 芯（店・読み直し `sync`・控え・知らせ・1 つずつ流す `serial`）
+- `core/structure.ts`: フォルダを作る・名前を変える・消す・受け箱・ノートの移動とゴミ箱への追従
+- `core/edits.ts`・`proposals.ts`・`chats.ts`: 状態・ステップ・参考資料・候補 / 確かめ / つながり（純粋な決め方 `chatLinks.ts`）
+- `core/folders.ts`・`backup.ts`: 置き場を DB と合わせる（純粋な `resolveFolders`）/ 控え
+- `core/db/`: 表ごとの店（表は `core/schema.ts`）
+- `ui/TasksViewPage.tsx`: 画面（登録は `projectViews.ts`・開く先 `task` は `openTargets.ts`）。一覧 `list/` か 1 件 `detail/`
+- `ui/stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`: 店・確かめ付きの操作・画面の計算・チャットの右クリック（chatList の `chatMenuActions`）
 
 ## 決まり
 

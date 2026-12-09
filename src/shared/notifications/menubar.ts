@@ -1,4 +1,5 @@
 // メニューバーの取り決め（コアがメインへ渡す材料の形と、設定の値の一覧）。コア・メインで同じ形を読む
+import type { ChatTask } from "@shared/chat/chatTask";
 import { COUNTED_COLUMNS, CORNER_COLUMNS, type CornerColumn, type CountedColumn } from "@shared/chat/stateCounts";
 
 /** 一覧の並べ方（状態ごと = 作業中 → 回答待ち → 未読 → 失敗 / プロジェクトごと = サイドバーの並び） */
@@ -20,6 +21,8 @@ export interface MenubarChat {
   id: number;
   /** チャットの名前（まだ付いていなければ null） */
   title: string | null;
+  /** つながっているタスクの番号と状態（名前の前に番号、後ろに状態を添える。なければ null） */
+  task: Pick<ChatTask, "number" | "state"> | null;
   projectId: number;
   /** 一覧の見出しの状態（状態の数と同じ決め方 countedColumnOf。失敗は手当てするまで失敗） */
   column: CountedColumn;

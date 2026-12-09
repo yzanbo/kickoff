@@ -5,6 +5,8 @@ import { ScriptedProvider } from "@/features/ai/core/testing";
 import { setupCore, until, watchTools } from "@/app/core/testing/testCore";
 import { McpToolHost } from "@/foundation/core/aiTools/host";
 import type { Chat } from "@shared/chat/types";
+import { makeChatTask } from "@shared/chat/testing";
+import { createChatStore } from "@/features/chat/core/db/chats";
 import { createAiChatEditTools } from "./aiChatEdit";
 
 /** 聞かずに変えるはずの呼び出しに渡す ask（呼ばれたら落とす） */
@@ -54,6 +56,25 @@ test("list_family_chats: 兄弟・親の兄弟まで、同じ家系のチャッ�
   assert.deepEqual(listed.chats[0].group, { id: group.id, name: "調査" });
   assert.equal(listed.chats[3].pinned, true);
   assert.deepEqual(listed.groups, [{ id: group.id, name: "調査" }]);
+});
+
+test("list_family_chats: タスクのチャット（子孫は引き継ぐ）には画面の名前を display_title に添え、title は保存した名前のまま", () => {
+  const ctx = setup();
+  const { root, childA, grandchild } = family(ctx);
+  // 本物では tasks が chat の provideTaskOf に登録する関数。根につなぎ、子A の家系が引き継いだ形
+  const linked = new Set([root.id, childA.id, grandchild.id]);
+  const chats = createChatStore(ctx.store.db, () => {}, undefined, ctx.store.settings.get, () => (c) => (linked.has(c.id) ? makeChatTask(12, c.id === root.id ? "direct" : "inherited", { state: "done" }) : null));
+  const listed = JSON.parse(createAiChatEditTools({ store: { ...ctx.store, chats }, detach: ctx.detach }, grandchild.id).listFamily());
+  assert.deepEqual(
+    listed.chats.map((c: { title: string; display_title?: string }) => [c.title, c.display_title ?? null]),
+    [
+      ["根", "0012 根 ［済］"],
+      ["子A", "0012 子A ［済］"],
+      ["孫", "0012 孫 ［済］"],
+      ["子B", null],
+    ],
+  );
+  assert.match(listed.note, /番号と状態を含まない title をもとにする/);
 });
 
 test("update_chat: 兄弟の名前を変え、省いた項目（固定・グループ）は変えない", async () => {

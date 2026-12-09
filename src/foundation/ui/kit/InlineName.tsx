@@ -12,6 +12,8 @@ interface Props {
   className?: string;
   /** 文字数の上限（グループ名は 60、チャット名は 100） */
   maxLength?: number;
+  /** 入力欄のすぐ左に添える文（チャットのタスクの番号など。名前には含めず、直せない） */
+  prefix?: string;
   /** 入力欄のすぐ右に添える文（ノートの拡張子など。名前には含めない） */
   suffix?: string;
   /** 開いたときに選ぶ範囲の始まり（既定は 0 = 全体。頭の日付を残して後ろだけを書き換えてもらうときなど） */
@@ -29,7 +31,7 @@ interface Props {
  * 横の ✓ / ✕ でも決定・取り消しできる（押しても入力欄からフォーカスが外れないようにして、二重に動かない）。
  * validate があれば書くたびに確かめ、使えない名前なら理由を欄の下に出して決めさせない（同じ名前のビューなど）
  */
-export function InlineName({ initial = "", placeholder, className, maxLength = 60, suffix, selectFrom = 0, validate, buttons = true, onSubmit, onCancel }: Props) {
+export function InlineName({ initial = "", placeholder, className, maxLength = 60, prefix, suffix, selectFrom = 0, validate, buttons = true, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(initial);
   // 元の名前のまま・空は決めても何も変えない（取り消しと同じ）ので確かめない
   const trimmed = value.trim();
@@ -74,6 +76,7 @@ export function InlineName({ initial = "", placeholder, className, maxLength = 6
 
   return (
     <span className="inline-name-wrap" onClick={(e) => e.stopPropagation()}>
+    {prefix && <span className="inline-name-prefix">{prefix}</span>}
     <input
       ref={ref}
       type="text"

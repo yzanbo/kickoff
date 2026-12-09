@@ -1,9 +1,10 @@
 import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
 import type { Placement } from "@/foundation/ui/lib/floating";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { itemKeys } from "@/foundation/ui/kit/keys";
-import { chatCommandOf, chatTitle, knownChat, runChatCommand } from "@/features/chat/ui";
+import { chatCommandOf, knownChat, runChatCommand } from "@/features/chat/ui";
 
 export interface ChatItemOptions {
   open(): void;
@@ -37,7 +38,8 @@ export function chatItemProps(chat: Chat, { open, rename, menu, pick, selected, 
     ...("button" in as && {
       role: "button",
       tabIndex: 0,
-      "aria-label": `チャット「${chatTitle(chat.title)}」を開く${as.dragHint ? `（${as.dragHint}）` : ""}`,
+      // 読み上げの名前も、カードに見える名前と同じくタスクの番号と状態を添える
+      "aria-label": `チャット「${chatLabelText(chat, "ui")}」を開く${as.dragHint ? `（${as.dragHint}）` : ""}`,
     }),
     // 画面の並び（Shift ＋クリックの範囲）を読む印
     "data-chat-id": chat.id,

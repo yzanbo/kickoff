@@ -1,5 +1,6 @@
 import "./ChildChatChips.css";
 import { MessagesSquare } from "lucide-react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { STATE_LOOKS, summarizeStates } from "@shared/chat/stateLooks";
 import type { AgentState, Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -7,7 +8,7 @@ import { relativeTime } from "@/foundation/ui/lib/time";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { usePopover } from "@/foundation/ui/kit/Popover";
 import { ModelName } from "@/features/ai/ui";
-import { AgentListChip, ChatStateMark, chatTitle, confirmArchiveChats, confirmDeleteChats, descendantStates, openChat, summaryState, useChatStates, useChildChats, usePlaceCaps, type AgentListRow, chatSettings } from "@/features/chat/ui";
+import { AgentListChip, ChatLabel, ChatStateMark, confirmArchiveChats, confirmDeleteChats, descendantStates, openChat, summaryState, useChatStates, useChildChats, usePlaceCaps, type AgentListRow, chatSettings } from "@/features/chat/ui";
 import { inStateOrder } from "@shared/chat/stateOrder";
 import { useNewChildFlash } from "./useNewChildFlash";
 
@@ -49,12 +50,12 @@ export function ChildChatsChip({ chatId }: { chatId: number }) {
     const state = stateOf(c);
     return {
       key: String(c.id),
-      name: chatTitle(c.title),
+      name: chatLabelText(c, "ui"),
       icon: <MessagesSquare size={16} aria-hidden />,
       title: (
         <>
           <ChatStateMark chat={c} />
-          {chatTitle(c.title)}
+          <ChatLabel chat={c} />
         </>
       ),
       meta: (
@@ -69,7 +70,7 @@ export function ChildChatsChip({ chatId }: { chatId: number }) {
           {` · ${relativeTime(c.active_at)}`}
         </>
       ),
-      tip: `子チャット「${chatTitle(c.title)}」を開く`,
+      tip: `子チャット「${chatLabelText(c, "ui")}」を開く`,
       className: "child-chat-row",
       archived: Boolean(c.archived_at),
       // アーカイブ・戻す・削除はチャットと同じ（確かめてから。その子チャットの子も一緒に。作業中はできないので出さない）

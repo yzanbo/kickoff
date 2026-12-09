@@ -1,6 +1,7 @@
 import "./ChatContextButton.css";
 import { MessageSquare } from "lucide-react";
 import { useMemo, useState } from "react";
+import { chatSearchText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
@@ -9,7 +10,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
-import { chatTitle, useChats } from "@/features/chat/ui";
+import { ChatLabel, useChats } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 
 /** 一覧に出すチャットの数（名前で絞り込めば、それより前のものも出る） */
@@ -31,7 +32,7 @@ export function ChatContextButton({ projectId, exclude, onPick }: { projectId?: 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     return chats
-      .filter((r) => r.id !== exclude && (!q || chatTitle(r.title).toLowerCase().includes(q)))
+      .filter((r) => r.id !== exclude && (!q || chatSearchText(r).toLowerCase().includes(q)))
       .sort((a, b) => Number(b.project_id === projectId) - Number(a.project_id === projectId) || b.active_at.localeCompare(a.active_at))
       .slice(0, MAX_ROWS);
   }, [chats, query, exclude, projectId]);
@@ -66,7 +67,9 @@ export function ChatContextButton({ projectId, exclude, onPick }: { projectId?: 
               {items.map((r, i) => (
                 <li key={r.id}>
                   <button type="button" className={cx("chat-context-row", i === nav.index && "active")} onMouseEnter={() => nav.setIndex(i)} onClick={() => pick(r)}>
-                    <span className="chat-context-title">{chatTitle(r.title)}</span>
+                    <span className="chat-context-title">
+                      <ChatLabel chat={r} />
+                    </span>
                     <span className="muted small">
                       {projectName(r.project_id)} · {relativeTime(r.active_at)}
                       {r.archived_at && " · アーカイブ済み"}

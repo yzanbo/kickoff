@@ -10,7 +10,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
-import { ChatStateMark, chatTitle, useAllProjectChats } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark, useAllProjectChats } from "@/features/chat/ui";
 import { linkChatToTask } from "@/features/tasks/ui/chatLinkActions";
 import { chatsToPick } from "@/features/tasks/ui/taskChatModel";
 
@@ -50,7 +50,9 @@ function ChatPickList({ projectId, task, onPick }: { projectId: number; task: Ta
               <button type="button" className={cx("list-item task-chat-pick-row", i === nav.index && "selected")} onMouseEnter={() => nav.setIndex(i)} onClick={() => onPick(chat)}>
                 <ChatStateMark chat={chat} />
                 <span className="task-chat-pick-text">
-                  <span className="task-chat-pick-name">{chatTitle(chat.title)}</span>
+                  <span className="task-chat-pick-name">
+                    <ChatLabel chat={chat} />
+                  </span>
                   <span className="muted small">{pickNote(chat)}</span>
                 </span>
               </button>

@@ -1,7 +1,8 @@
 import { Bot, ChevronDown, MessageSquarePlus, MessagesSquare, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
-import { chatCommands, openChat, chatTitle, useChildChats, useKnownChat } from "@/features/chat/ui";
+import { chatCommands, openChat, ChatLabel, useChildChats, useKnownChat } from "@/features/chat/ui";
 import { chatSubagents, flattenTree } from "@/features/subagents/ui";
 import { useOptionalSubagentNav } from "@/features/chat/ui";
 import { openTab, parsePanelKey } from "@/features/panel/ui";
@@ -109,8 +110,8 @@ function AgentPanelAddItems({ panel, popout, onNewChild }: { panel: PanelControl
       <div className="menu-separator" role="separator" />
       <SubmenuItem icon={MessagesSquare} label="子チャット" empty={children.length === 0 ? "子チャットはありません" : null}>
         {children.map((c) => (
-          <MenuItem key={c.id} title={chatTitle(c.title)} onSelect={() => openChat(c, "side")}>
-            {chatTitle(c.title)}
+          <MenuItem key={c.id} title={chatLabelText(c, "ui")} onSelect={() => openChat(c, "side")}>
+            <ChatLabel chat={c} />
           </MenuItem>
         ))}
       </SubmenuItem>

@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { chatLabelParts, chatLabelText, chatSearchText } from "./chatLabel";
+import { makeChat, makeChatTask } from "./testing";
+import { UNTITLED_CHAT_TITLE } from "./types";
+
+const taskChat = makeChat(1, { title: "ツールパネルでタスクを管理する", task: makeChatTask(63, "direct", { state: "ready" }) });
+
+test("chatLabelText: タスクのチャットは番号を前に付けて状態を添え、ないチャットは名前だけ（chatName と同じ）", () => {
+  assert.equal(chatLabelText(taskChat, "ui"), "0063 ツールパネルでタスクを管理する ［実行待ち］");
+  assert.equal(chatLabelText(makeChat(2, { title: "調査" }), "ui"), "調査");
+  assert.equal(chatLabelText({ title: "大きな番号", task: { number: 10000, state: "done" } }, "ui"), "10000 大きな番号 ［済］");
+});
+
+test("chatLabelText: 空の名前は代わりの文（画面は Untitled Chat・AI は（名前なし））。番号と状態はそのまま付ける", () => {
+  assert.equal(chatLabelText({ title: null, task: null }, "ui"), UNTITLED_CHAT_TITLE);
+  assert.equal(chatLabelText(makeChat(3, { title: "  " }), "ai"), "（名前なし）");
+  assert.equal(chatLabelText({ title: "", task: { number: 5, state: "cancelled" } }, "ai"), "0005 （名前なし） ［取消］");
+});
+
+test("chatLabelText: maxName は名前だけを切り、番号と状態は切らない（絵文字を割らない）", () => {
+  assert.equal(chatLabelText(taskChat, "ui", 5), "0063 ツールパ… ［実行待ち］");
+  assert.equal(chatLabelText(makeChat(4, { title: "短い名前" }), "ui", 5), "短い名前");
+  assert.equal(chatLabelText(makeChat(5, { title: "😀😀😀😀😀😀" }), "ui", 3), "😀😀…");
+});
+
+test("chatLabelParts: 画面が分けて描く番号・名前・状態（タスクがなければ番号と状態は null）", () => {
+  assert.deepEqual(chatLabelParts(taskChat, "ui"), { number: "0063", name: "ツールパネルでタスクを管理する", state: "ready" });
+  assert.deepEqual(chatLabelParts(makeChat(6, { title: "" }), "ui"), { number: null, name: UNTITLED_CHAT_TITLE, state: null });
+});
+
+test("chatSearchText: 番号は 4 桁と数のどちらの書き方でも、名前と続けても当たる。状態の文は入れない", () => {
+  const text = chatSearchText(taskChat).toLowerCase();
+  for (const query of ["0063", "63", "63 ツール", "タスク"]) assert.ok(text.includes(query), query);
+  assert.ok(!text.includes("実行待ち"));
+  assert.equal(chatSearchText(makeChat(7, { title: "調査" })), "調査");
+});

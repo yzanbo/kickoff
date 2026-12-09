@@ -1,15 +1,15 @@
 import "./TaskHeader.css";
 import { useState } from "react";
-import { ArrowLeft, Ellipsis } from "lucide-react";
+import { ArrowLeft, ChevronDown, Ellipsis } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { TASK_NAME_MAX, type TaskSummary } from "@shared/tasks/types";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { TaskStateChip } from "@/features/chat/ui";
 import { deleteTask, moveTaskState, renameTask } from "@/features/tasks/ui/taskActions";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
-import { TaskStateChip } from "@/features/tasks/ui/TaskState";
 import { stateActionsOf } from "@/features/tasks/ui/taskStateModel";
 
 /**
@@ -40,10 +40,19 @@ export function TaskHeader({ nav, task }: { nav: TaskNav; task: TaskSummary }) {
           {task.name}
         </h2>
       )}
-      <TaskStateChip state={task.state} open={stateMenu.isOpen} data-tip="状態を移す" onClick={(e) => stateMenu.toggle(e)} />
+      <TaskStateChip
+        className="task-head-state"
+        state={task.state}
+        aria-haspopup="menu"
+        aria-expanded={stateMenu.isOpen}
+        data-tip="状態を移す"
+        onClick={(e) => stateMenu.toggle(e)}
+      >
+        <ChevronDown size={11} aria-hidden />
+      </TaskStateChip>
       <IconButton className="task-head-more" icon={Ellipsis} label="タスクの操作" aria-haspopup="menu" aria-expanded={moreMenu.isOpen} onClick={(e) => moreMenu.toggle(e)} />
       {stateMenu.menu && (
-        <PopupMenu at={stateMenu.menu.at} label="状態を移す" ignore=".task-state-chip" onClose={stateMenu.close}>
+        <PopupMenu at={stateMenu.menu.at} label="状態を移す" ignore=".task-head-state" onClose={stateMenu.close}>
           {stateActionsOf(task).map((action) => (
             <MenuItem key={action.kind} disabled={action.disabled !== null} title={action.disabled ?? undefined} onSelect={() => void moveTaskState(projectId, task, action)}>
               {action.label}

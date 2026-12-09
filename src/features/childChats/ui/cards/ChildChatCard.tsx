@@ -1,5 +1,6 @@
 import "./ChildChatCard.css";
 import { ChevronRight, GitBranch, MessageCircle } from "lucide-react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
 import { hasFreshReply, type ChildCard } from "@shared/childChats/cards";
@@ -9,7 +10,7 @@ import { matchKeyOf } from "@/foundation/ui/commands";
 import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import { RunSpecBadge } from "@/features/ai/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { ChatStateMark, childCardAttach, useOptionalTimelineNav } from "@/features/chat/ui";
+import { ChatStateMark, childCardAttach, TaskNumber, TaskStateBadge, useOptionalTimelineNav } from "@/features/chat/ui";
 import { revealInParent } from "@/features/childChats/ui/askChild";
 import { ChildInlineView } from "./ChildInlineView";
 import { ChildCardActions } from "./ChildCardActions";
@@ -39,6 +40,8 @@ const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number }) {
   const c = useChildChatCard(chat, parentId);
   const { state, card, folded, title, inline, inWindow, inSide, elsewhere, open } = c;
+  // 乗せたときの説明の名前は、タスクの番号と状態も添える
+  const label = chatLabelText(chat, "ui");
   return (
     <div
       className={cx("child-card", `child-${state}`, folded && "folded", state === "needs_input" && "calling")}
@@ -51,7 +54,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
         className="child-card-top"
         role="button"
         tabIndex={0}
-        data-tip={folded ? `子チャット「${title}」を広げる` : inWindow ? `子チャット「${title}」の別ウィンドウを前に出す` : `子チャット「${title}」を開く（⌘ を押しながらで別ウィンドウ）`}
+        data-tip={folded ? `子チャット「${label}」を広げる` : inWindow ? `子チャット「${label}」の別ウィンドウを前に出す` : `子チャット「${label}」を開く（⌘ を押しながらで別ウィンドウ）`}
         onClick={(e) => open(e)}
         onKeyDown={(e) => {
           // 上の 2 行そのものにピントがあるときだけ。開くのは一覧の物と同じキー（名前を変えられないので、名前を変えるキーでも開く）、
@@ -84,7 +87,12 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
             <MessageCircle size={11} />
           </span>
           <span className="child-card-kind">子チャット</span>
-          <span className="child-card-name">{title}</span>
+          {/* タスクの番号は名前の頭に（省いても残る）、状態のバッジは名前の横に */}
+          <span className="child-card-name">
+            {chat.task && <TaskNumber task={chat.task} />}
+            {title}
+          </span>
+          {chat.task && <TaskStateBadge state={chat.task.state} />}
           {!folded && <RunSpecBadge spec={c.spec} parent={c.parentSpec} />}
           <span className={cx("child-card-state", `child-${state}`)}>
             <ChatStateMark chat={chat} />

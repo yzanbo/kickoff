@@ -1,6 +1,7 @@
 import "./TaskRefs.css";
 import type { MouseEvent } from "react";
 import { Bookmark, ClipboardList, FileText, Link, MessageSquare, StickyNote, X, type LucideIcon } from "lucide-react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { TASK_REF_KIND_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskRef, type TaskRefKind } from "@shared/tasks/types";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -8,7 +9,7 @@ import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { open } from "@/foundation/ui/navigation/open";
-import { chatTitle, useKnownChat } from "@/features/chat/ui";
+import { ChatLabel, useKnownChat } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { refChatId, refLabelOf, refOpenOf, refTaskNumber, type RefOpen } from "@/features/tasks/ui/refModel";
 import { putTaskDetail, useTaskBoard } from "@/features/tasks/ui/stores";
@@ -26,7 +27,9 @@ function RefRow({ nav, number, item, taskName }: { nav: TaskNav; number: number;
   const chatId = refChatId(item);
   // チャットは一覧にまだなければ 1 件だけ取る（名前とプロジェクトを出すため）
   const chat = useKnownChat(chatId ?? 0, { fetch: chatId !== null });
-  const named = item.kind === "task" ? taskName : item.kind === "chat" && chat ? chatTitle(chat.title) : null;
+  // チャットの名前はタスクの番号と状態も（説明は文で、見せるのは ChatLabel）
+  const refChat = item.kind === "chat" ? chat : undefined;
+  const named = item.kind === "task" ? taskName : refChat ? chatLabelText(refChat, "ui") : null;
   const { label, tip, missing } = refLabelOf(item, named);
   const target = refOpenOf(item);
   const link = useLinkOpener();
@@ -51,7 +54,7 @@ function RefRow({ nav, number, item, taskName }: { nav: TaskNav; number: number;
     <li className="task-ref">
       <button type="button" className="list-item task-ref-open" data-tip={tip} disabled={target === null || missing} onClick={(e) => target && openRef(e, target)}>
         <Icon size={13} className="task-ref-icon muted" aria-label={TASK_REF_KIND_LABELS[item.kind]} />
-        <span className="task-ref-label">{label}</span>
+        <span className="task-ref-label">{refChat ? <ChatLabel chat={refChat} /> : label}</span>
       </button>
       <button type="button" className="link-button task-ref-memo small" data-tip="なぜ参考かを直す" onClick={() => void editMemo()}>
         {item.memo ? `なぜ: ${item.memo}` : "なぜ参考かを書く"}

@@ -59,6 +59,9 @@ export function PaneTab({
         iconClass={spec.iconClass}
         badge={spec.badge && surfaceOf(panel.surface)?.kindBadges !== false ? { text: spec.BadgeText ? <spec.BadgeText tab={t} /> : spec.badge, kind: t.kind } : undefined}
         label={name}
+        prefix={face.prefix}
+        marks={face.marks}
+        marksKey={face.marksKey}
         after={face.after}
         group={show("group") ? shownGroup : undefined}
         tag={face.tag}
