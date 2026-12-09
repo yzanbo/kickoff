@@ -1,13 +1,17 @@
 // tasks が拡張点に出すもの（app/renderer/registry.ts が入れる）
 import { aiToolId } from "@shared/foundation/aiToolView";
 import { proposalIdOf, TASK_TOOLS } from "@shared/tasks/tools";
+import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
 import { chatMenuActions, type ChatMenuActionProps } from "@/features/chatList/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { toolViewContributions } from "@/features/projects/ui";
+import { settingsSections } from "@/features/settings/ui";
+import { tasksKeys } from "./keys";
 import { taskTarget } from "./openTargets";
 import { tasksView } from "./projectViews";
+import { projectTaskPromptSection } from "./settingsSections";
 
 /** ツールの結果が届いて、失敗していない（確かめのカード・つないだ行は、それまで出さない） */
 const succeeded = ({ result }: ToolRowProps): boolean => result !== undefined && !result.is_error;
@@ -29,6 +33,10 @@ export const contributes = [
     Card: lazyPart<ToolRowProps>(() => import("./proposal/ToolCards").then((m) => ({ default: m.ProposalToolCard }))),
     hasCard: (props) => succeeded(props) && proposalIdOf(props.content) !== null,
   }),
+  // プロジェクト（共通も）の ⚙ の「タスクの頼み方」（1 件の画面のボタンで送る文のもと）
+  settingsSections.item(projectTaskPromptSection),
+  // 1 件の画面のボタンのポップオーバーの、頼む文の欄のキー
+  ...keyItems(tasksKeys),
   // AI の link_chat の行の下の「0063 につなぎました［外す］」「0063 から外しました」
   toolRowViews.item({
     match: aiToolId(TASK_TOOLS.link),

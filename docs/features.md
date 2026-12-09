@@ -498,6 +498,8 @@
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクの 1 件を開く | tasks | M |
 | TSK-023 | AI がタスク・受け箱を聞かずに読む・変える（確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびの指示にタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・受け箱） | tasks | T:proposalModel,routes.proposals,M |
+| TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」（どのチャットで・作業場所・頼む文を選んで始める。作業中なら送信待ちへ・実行待ちは実行中へ・始めたら開く） | tasks | T:tasks/routes.start,taskStartModel,M |
+| TSK-026 | ⚙ の「タスクの頼み方」（3 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,tasks/routes.start,M |
 
 ## CODE コードと Git
 

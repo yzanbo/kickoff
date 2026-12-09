@@ -50,6 +50,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
     "conversation.toggleHeaderRow",
     "childChats.openCardInWindow",
     "childChats.toggleTabList",
+    "tasks.start",
   ],
   composer: [
     "composer.focus",

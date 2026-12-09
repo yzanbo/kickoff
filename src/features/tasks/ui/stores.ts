@@ -1,5 +1,6 @@
-// タスクの一覧（プロジェクトごと）・1 件（プロジェクトと番号ごと）・確かめ（ID ごと・まだ押されていないものはプロジェクトごと）の店。知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。
-// 1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
+// タスクの一覧（プロジェクトごと）・1 件（プロジェクトと番号ごと）・確かめ（ID ごと・まだ押されていないものはプロジェクトごと）・頼み方（プロジェクトごと）の店。
+// 知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
+import type { TaskPrompt } from "@shared/tasks/prompts";
 import type { InboxItem, TaskBoard, TaskDetail, TaskProposal } from "@shared/tasks/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
@@ -110,3 +111,16 @@ export function putTaskProposal(p: TaskProposal): void {
   proposalStore.set(p.id, p);
   if (p.status !== "pending") pendingStore.update(p.project_id, (list) => (list.some((x) => x.id === p.id) ? list.filter((x) => x.id !== p.id) : list));
 }
+
+/** タスクの頼み方（プロジェクトごと。⚙ の欄と 1 件の画面のボタンが読む。ほかのウィンドウで変えたものは知らせ task_prompts の中身で入れ替える） */
+const promptStore = createKeyedStore<number, TaskPrompt[]>({
+  load: (projectId) => tasksApi("GET /api/projects/:projectId/task-prompts", { params: { projectId } }),
+  reduce: { task_prompts: (prompts, e, projectId) => (e.project_id === projectId ? e.prompts : prompts) },
+  dropOn: { project_deleted: (e) => e.id },
+});
+
+/** そのプロジェクトの頼み方（調べる・実行する・続けるの順） */
+export const useTaskPrompts = (projectId: number) => useKeyedStore(promptStore, projectId);
+
+/** 変えた応答の頼み方を入れる（知らせを待たずに） */
+export const putTaskPrompts = (projectId: number, prompts: TaskPrompt[]): void => promptStore.set(projectId, prompts);

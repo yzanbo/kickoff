@@ -7,6 +7,8 @@
 - `TasksViewPage.tsx`: 画面（登録は `projectViews.ts`・開く先 `task` は `openTargets.ts`）。一覧 `list/` か 1 件 `detail/`
 - `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`: 店・確かめ付きの操作・画面の計算・チャットの右クリック（chatList の `chatMenuActions`）
 - `proposal/`: 確かめのカード `ProposalCard`（状態と操作 `useProposalCard`・計算 `proposalModel.ts`）と、チャットのツールの行の下の部品 `ToolCards.tsx`（conversation の `toolRowViews` の `Card`。登録は `contributes.ts`）
+- `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（状態と操作 `useTaskStart`・計算 `taskStartModel.ts`・始める `startTask.ts`・キー `keys.ts`）
+- `settings/`: ⚙ の「タスクの頼み方」（節は `settingsSections.ts`）
 
 ## 決まり
 
@@ -17,8 +19,9 @@
 - 取消の理由の欄は AI の下書き入りで、空なら押せない。済の確かめにはチェックのないステップの数を添え、待っている間は 1 件の画面の「済にしますか？」を重ねない。
 - 済・取消の確かめには「つないだチャットもアーカイブする」（はじめは外れている。コアが作業中を除いてアーカイブ）と、タスクのチャットが使うワークツリーが残っていれば［ワークツリーを消す…］（worktrees の `confirmRemoveWorktree`）を添える。
 - 人の済・取消のダイアログも同じ 2 つを添える（ボタンを置けないので、チェック「続けてワークツリー「…」を消す」で変えたあとにいつものダイアログを出す。選びの計算は `taskStateModel.ts` の `closing*`）。
+- 頼む先は直につないだチャット（既定はいちばん最近）か新しいチャット（コアの new-chat がつなぐ）。いまあるチャットは、新しいワークツリーなら workplaceMove の `moveChatWorkplace` で先に移し（やめたら送らない）、送信待ちつきで送ってから実行待ちを実行中へ。作業場所を選べるのは「実行する」で Git があるときだけ（ブランチは `task/0063`。使っていれば `-2`…）。
 - link_chat の行の下は「0063 につなぎました［外す］」（いまもつながっていれば人が外せる。ほかへ移った・外れたらそう添える）。カードと行はスマホに出さない（行の文だけ）。
 
 ## 落とし穴
 
-- テスト: `**/*Model.test.ts`（確かめは `proposal/proposalModel.test.ts`）・ルートは `core/routes.proposals.test.ts`。
+- テスト: `**/*Model.test.ts`（確かめは `proposal/proposalModel.test.ts`）・ルートは `core/routes.proposals.test.ts`・`core/routes.start.test.ts`。

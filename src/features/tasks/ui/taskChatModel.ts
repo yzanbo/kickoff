@@ -44,8 +44,8 @@ export interface TaskChatSections {
   count: number;
 }
 
-/** 最後に動いた順（同じなら新しく作った順。チャットの一覧と同じ並び） */
-const byActive = (a: Chat, b: Chat) => b.active_at.localeCompare(a.active_at) || b.id - a.id;
+/** 最後に動いた順（同じなら新しく作った順。チャットの一覧と同じ並び。頼むボタンの頼む先も） */
+export const byActive = (a: Chat, b: Chat) => b.active_at.localeCompare(a.active_at) || b.id - a.id;
 
 const isTop = (chat: Chat) => chat.task?.link !== "inherited";
 

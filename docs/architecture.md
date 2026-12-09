@@ -272,6 +272,7 @@ scripts/  docs/    道具と文書
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせず DB に残す（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 状態・つなぎ・確かめの結果の履歴（人か AI か・いつ） |
 | タスクのつながり / ファイルのチャット | `ChatTask`・`TaskLink`・表 `task_chats` | チャットが入るタスク（1 つ）。直につなぐ・子チャットは親から引き継ぐ / タスクのフォルダの中のノートのチャット（外せない） |
+| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける）で送る文のもと（⚙ で直す）/ そこから作り、ポップオーバーで直して送る文 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |

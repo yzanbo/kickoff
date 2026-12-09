@@ -6,6 +6,8 @@ import { taskFolderPath } from "./names";
 /** 頼み方の種類（状態ごとのボタン。検討中は調べる・実行待ちは実行する・実行中は続ける） */
 export const TASK_PROMPT_KINDS = ["research", "execute", "continue"] as const;
 export type TaskPromptKind = (typeof TASK_PROMPT_KINDS)[number];
+/** ボタンの名前・⚙ の欄の名前 */
+export const TASK_PROMPT_KIND_LABELS: Record<TaskPromptKind, string> = { research: "調べる", execute: "実行する", continue: "続ける" };
 
 export const isTaskPromptKind = (value: string): value is TaskPromptKind => (TASK_PROMPT_KINDS as readonly string[]).includes(value);
 

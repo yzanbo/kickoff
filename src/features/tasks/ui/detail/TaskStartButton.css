@@ -1,0 +1,73 @@
+/* 1 件の画面のボタン（features/tasks/detail/TaskStartButton）: 見出しの下の行の右端（状態のチップの下）と、押すと開く確かめのポップオーバー */
+@layer feature {
+  .task-start {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .task-start-pop {
+    width: min(440px, calc(100vw - 32px));
+    max-height: min(80vh, 640px);
+    overflow-y: auto;
+    padding: 12px 14px;
+  }
+
+  .task-start-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* どのチャットで・作業場所の組（名前の下に選ぶ行を縦に） */
+  .task-start-field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .task-start-field legend {
+    margin-bottom: 2px;
+    padding: 0;
+  }
+
+  /* 選ぶ行の文（1 行目が名前、2 行目が補足。長い名前は省く） */
+  .task-start-choice {
+    min-width: 0;
+  }
+
+  .task-start-chat {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-start-chat-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* ブランチの名前の欄（「新しいワークツリー」の行の下に、ラジオの分だけ下げて） */
+  .task-start-branch {
+    width: auto;
+    margin-left: 22px;
+    font-family: var(--mono);
+    font-size: var(--fs-12);
+  }
+
+  .task-start-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .task-start-actions kbd {
+    margin-left: 6px;
+  }
+}

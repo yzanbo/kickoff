@@ -47,19 +47,20 @@ function checkLines(check: WorkplaceMoveCheck, chat: Pick<Chat, "provider">): st
 }
 
 /**
- * 作業場所を移す（やめた・移せなかったら何もしない。移せなかった理由はダイアログで出す）。label はいまあるワークツリーの呼び名（確かめの見出し）
+ * 作業場所を移す（やめた・移せなかったら何もしない。移せなかった理由はダイアログで出す）。label はいまあるワークツリーの呼び名（確かめの見出し）。
+ * 移せたかを返す（移してから続けて送る呼び手（tasks の頼むボタン）が、やめた・移せなかったときに送らないため）
  */
-export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, label?: string): Promise<void> {
+export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, label?: string): Promise<boolean> {
   let place = target;
   // 移す先で、ほかのチャットが作業中。新しいチャットと同じ設定に従う
   if (place.kind !== "new") {
     const busy = countBusyAt(currentChats({ projectId: chat.project_id }), place.kind === "main" ? null : place.path, chat.id);
     if (busy > 0) {
       const action = await chooseBusyWorkplaceAction();
-      if (!action) return;
+      if (!action) return false;
       if (action === "worktree") {
         const branch = await askNewWorktreeBranch(chat.project_id);
-        if (!branch) return;
+        if (!branch) return false;
         place = { kind: "new", branch };
       }
     }
@@ -68,11 +69,16 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
   try {
     check = await workplaceMoveApi("GET /api/chats/:chatId/workplace", { params: { chatId: chat.id } });
   } catch (e) {
-    return alert("作業場所を変えられませんでした", errorMessage(e));
+    await alert("作業場所を変えられませんでした", errorMessage(e));
+    return false;
   }
-  if (check.blocked) return alert("作業場所を変えられません", check.blocked);
+  if (check.blocked) {
+    await alert("作業場所を変えられません", check.blocked);
+    return false;
+  }
   if (place.kind === "existing" && check.reserved.includes(place.path)) {
-    return alert("このワークツリーには移せません", "片付けを予約しているワークツリーです。片付けが済むと、そこのチャットは本体に戻ります。");
+    await alert("このワークツリーには移せません", "片付けを予約しているワークツリーです。片付けが済むと、そこのチャットは本体に戻ります。");
+    return false;
   }
   const title = `作業場所を ${placeName(place, label)} に移しますか`;
   const lines = checkLines(check, chat);
@@ -90,11 +96,11 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
       confirmLabel: "移す",
       checks: [{ label: "コミットしていない変更も持っていく", initial: false }],
     }).then((r) => r && { checked: r.checked[0] });
-    if (!picked) return;
+    if (!picked) return false;
     carry = picked.checked;
   } else {
     const changes = check.changes.length > 0 ? [`元の作業場所に、コミットしていない変更が ${check.changes.length} ファイル残ります（持っていけるのは新しいワークツリーへ移すときだけ）。`] : [];
-    if (!(await confirm({ title, message: [...changes, ...lines].join("\n\n"), confirmLabel: "移す" }))) return;
+    if (!(await confirm({ title, message: [...changes, ...lines].join("\n\n"), confirmLabel: "移す" }))) return false;
   }
   try {
     const body = {
@@ -106,7 +112,9 @@ export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, lab
     // チャットはコアの知らせで画面に届く。新しいワークツリーを作ったら、一覧を取り直す（チップ・タブの作業場所の色）
     if (place.kind === "new") worktreesStore.invalidate(chat.project_id);
     showToast(`作業場所を ${placeName(place, label)} に移しました`);
+    return true;
   } catch (e) {
     await alert("作業場所を変えられませんでした", errorMessage(e));
+    return false;
   }
 }
