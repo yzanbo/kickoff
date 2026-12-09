@@ -4,12 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
+import { manualClock } from "@/foundation/core/testing/manualClock";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { until } from "@/foundation/core/testing/until";
 import { setup } from "@/app/core/testing/testServer";
 
 /** タスクの機能だけを組み立て、プロジェクトのノートのフォルダとタスクの置き場を返す */
-function setupTasks() {
-  const t = setup({ features: ["tasks"] });
+function setupTasks(opts: { clock?: ReturnType<typeof manualClock> } = {}) {
+  const t = setup({ features: ["tasks"], ...opts });
   const notesDir = path.join(t.noteFake.defaultDir, t.project.name);
   const root = path.join(notesDir, "タスク");
   const projectId = t.project.id;
@@ -223,4 +225,42 @@ test("参考資料: 足す・メモを直す・外す（先の形を確かめる
   assert.equal(memo.refs[1].memo, "見本");
   const removed = (await api("DELETE /api/projects/:projectId/tasks/:number/refs/:refId", { params: { projectId, number: 1, refId: refs[0].id } })).body;
   assert.equal(removed.refs.length, 2);
+});
+
+test("一覧を探す: 番号・名前・取消の理由・ステップの文・参考資料のメモ・受け箱の候補の名前で当たる", async () => {
+  const { api, projectId, create, patch } = setupTasks();
+  await create({ name: "サイドバーの幅" });
+  await create({ name: "通知の音" });
+  await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 2 }, body: { text: "音量を覚える" } });
+  await api("POST /api/projects/:projectId/tasks/:number/refs", { params: { projectId, number: 1 }, body: { kind: "url", target: "https://example.com/", memo: "ドラッグの見本" } });
+  await patch(2, { state: "cancelled", cancel_reason: "OS に任せる" });
+  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "幅の候補", heading: "見出し" } });
+  const search = async (q: string) => (await api("GET /api/projects/:projectId/task-search", { params: { projectId }, query: { q } })).body;
+  assert.deepEqual(await search("幅"), { tasks: [1], inbox: ["見出し/幅の候補.md"] });
+  assert.deepEqual(await search("0002"), { tasks: [2], inbox: [] });
+  assert.deepEqual(await search("音量"), { tasks: [2], inbox: [] });
+  assert.deepEqual(await search("ＯＳ"), { tasks: [2], inbox: [] });
+  assert.deepEqual(await search("見本"), { tasks: [1], inbox: [] });
+  assert.deepEqual(await search(""), { tasks: [1, 2], inbox: ["見出し/幅の候補.md"] });
+});
+
+test("Kickoff の外でタスクの置き場が変わったら、まとめて読み直して知らせ tasks を出す", async () => {
+  const clock = manualClock();
+  const { bus, projectId, root, board } = setupTasks({ clock });
+  await board();
+  const events: BusEvent[] = [];
+  bus.subscribe((e) => events.push(e));
+  fs.mkdirSync(path.join(root, "受け箱"), { recursive: true });
+  fs.writeFileSync(path.join(root, "受け箱", "外で足した.md"), "");
+  bus.publish({ type: "notes", project_id: projectId, path: "タスク/受け箱/外で足した.md" });
+  bus.publish({ type: "notes", project_id: projectId, path: "タスク/受け箱/外で足した.md" });
+  // タスクの置き場の外の変化は見ない
+  bus.publish({ type: "notes", project_id: projectId, path: "ほか.md" });
+  await clock.advance(300);
+  await until(() => events.some((e) => e.type === "tasks"));
+  assert.equal(events.filter((e) => e.type === "tasks").length, 1);
+  assert.deepEqual(
+    (await board()).inbox.map((i: { name: string }) => i.name),
+    ["外で足した"],
+  );
 });

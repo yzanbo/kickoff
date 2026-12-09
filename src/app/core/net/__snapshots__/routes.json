@@ -504,6 +504,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/task-search",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/tasks",
     "device": "none"
   },

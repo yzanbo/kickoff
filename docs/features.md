@@ -469,6 +469,25 @@
 | NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
 | NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付） | guard | T:aiHiddenGuard,notes/turnParts,bashSandbox,codex/config,policy,noteUserView,M |
 
+## TSK タスク
+
+### 一覧と受け箱・1 件の画面
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| TSK-001 | ツールパネル・右の欄の「タスク」（ノートのフォルダの「タスク/番号_名前」と管理の情報の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
+| TSK-002 | 受け箱 → 実行中 → 実行待ち → 検討中 → 済 → 取消に並べる（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,tasks/flow,M |
+| TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補の名前で探す | tasks | T:tasks/routes,tasks/search,M |
+| TSK-004 | 「＋」で受け箱に候補を入れる（中のフォルダが見出し）・済・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,M |
+| TSK-005 | 候補をタスクにする（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
+| TSK-006 | 1 件の画面を同じ欄で開く（開いたタスクはツールパネルと右の欄で別に覚える） | tasks | M |
+| TSK-007 | 状態を移す（タスク化・済の確かめ・取消の理由・戻す） | tasks | T:tasks/routes,taskStateModel,M |
+| TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済んだら済の知らせ） | tasks | T:tasks/routes,M |
+| TSK-009 | 参考資料（ノート・タスク・ファイル・URL・チャット。なぜ参考かのメモ・押して開く） | tasks | T:tasks/routes,refModel,M |
+| TSK-010 | タスクのフォルダの中身を木で見て開く | tasks | T:fileTreeModel,M |
+| TSK-011 | 記録（人か AI か・いつ・何が変わったか） | tasks | T:tasks/routes,taskEventModel |
+| TSK-012 | 名前を変える・消す（フォルダはゴミ箱へ。番号は使い直さない） | tasks | T:tasks/routes,M |
+| TSK-013 | 外でフォルダの名前を変えた・動かしたあとも見つけ直す・控えから取り込む | tasks | T:tasks/folders,tasks/routes |
+
 ## CODE コードと Git
 
 ### ファイル・エディタと検索

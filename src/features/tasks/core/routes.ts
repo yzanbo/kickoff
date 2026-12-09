@@ -1,6 +1,8 @@
 // タスクのルート（取り決めは @shared/tasks/contract.ts）。変える操作は、変えたあとの 1 件の画面か候補を返す
+import { z } from "zod";
 import { taskContract } from "@shared/tasks/contract";
 import type { Project } from "@shared/projects/types";
+import { TASK_SEARCH_MAX } from "@shared/tasks/types";
 import { implement, type Param } from "@/foundation/core/http/implement";
 import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
@@ -20,6 +22,9 @@ import {
   taskPatchSchema,
 } from "./schemas";
 
+/** 探す文（長すぎるものは断る） */
+const searchQuery = z.object({ q: z.string().max(TASK_SEARCH_MAX).optional() });
+
 /** 番号・ID（正の整数でなければ 400。あるかは処理が確かめる） */
 const numberParam: Param<number> = { parse: parseId };
 
@@ -28,6 +33,7 @@ export function taskRoutes(d: { projectParam: Param<Project>; service: TaskServi
   return implement(taskContract, {
     context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
+    "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
     "GET /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => s.detail(projectId, number) },
     "POST /api/projects/:projectId/tasks": {
       body: newTaskSchema,

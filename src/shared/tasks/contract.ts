@@ -1,7 +1,7 @@
 // タスクの取り決め（ルートは src/features/tasks/core/routes.ts）。:number はプロジェクトの中のタスクの番号。
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
-import type { InboxItem, InboxPatch, NewInboxBody, NewRefBody, NewStepBody, NewTaskBody, StepPatch, TaskBoard, TaskDetail, TaskPatch, TaskProposal } from "./types";
+import type { InboxItem, InboxPatch, NewInboxBody, NewRefBody, NewStepBody, NewTaskBody, StepPatch, TaskBoard, TaskDetail, TaskPatch, TaskProposal, TaskSearchResult } from "./types";
 
 /** 確かめを押すときの中身（取消の確かめは理由が要る。archive_chats はつないだチャットもアーカイブする） */
 export interface ProposalAnswer {
@@ -12,6 +12,8 @@ export interface ProposalAnswer {
 export const taskContract = {
   /** 一覧（タスク・受け箱・取り込み待ち。フォルダの名前が変わっていれば、控えの番号で見つけ直して覚え直す） */
   "GET /api/projects/:projectId/tasks": route<never, TaskBoard>(),
+  /** 一覧を探す（番号・名前・取消の理由・ステップの文・参考資料のメモ・受け箱の候補の名前。q がない・空なら全部） */
+  "GET /api/projects/:projectId/task-search": route<never, TaskSearchResult, { q?: string }>(),
   /** 1 件（ないタスクは 404） */
   "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
   /** タスクを作る（次の番号でフォルダを作り検討中に。受け箱の候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */

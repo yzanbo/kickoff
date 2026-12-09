@@ -1,0 +1,38 @@
+/* タスクの状態のバッジとチップ（features/tasks/TaskState）: 色は状態ごとの --tag-color（チップやバッジの型 types/tag.css が塗る） */
+@layer feature {
+  .task-state {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--fs-11);
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .task-state-chip {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .task-state[data-task-state="considering"] {
+    --tag-color: var(--chart-4);
+  }
+
+  .task-state[data-task-state="ready"] {
+    --tag-color: var(--dot-needs-input);
+  }
+
+  .task-state[data-task-state="running"] {
+    --tag-color: var(--dot-running);
+  }
+
+  .task-state[data-task-state="done"] {
+    --tag-color: var(--dot-unread);
+  }
+
+  .task-state[data-task-state="cancelled"] {
+    --tag-color: var(--extra-muted);
+  }
+}

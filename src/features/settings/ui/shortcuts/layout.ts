@@ -80,7 +80,7 @@ export const SHORTCUT_LAYOUT: Record<ShortcutCategory, readonly string[]> = {
   panel: [
     "projects.toggleToolPanel",
     "chatPanel.toggleSide",
-    ...dirs("toolViews", ["files", "search", "changes", "history", "notes", "db", "docker", "github", "ci", "trash", "browser"]),
+    ...dirs("toolViews", ["files", "search", "changes", "history", "notes", "tasks", "db", "docker", "github", "ci", "trash", "browser"]),
     ...dirs("panel", ["closeTab", "nextTab", "previousTab", "reopenClosedTab", "popOutTab"]),
     "view.refresh",
     "panel.splitRight",

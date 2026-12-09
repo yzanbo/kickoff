@@ -1,12 +1,10 @@
-import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { NEW_NOTE_EXTENSIONS, NOTE_KIND_EXTENSIONS, noteExtensionOf, newHtmlNote, newNoteContent, type NewNoteKind } from "@shared/notes/kinds";
 import { datedNoteName, safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
 import { errorMessage } from "@shared/foundation/errors";
 import { invalidateNoteList, noteListStore } from "@/features/notes/ui/store";
-import { alert, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
-import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
+import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
 import { baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
@@ -19,7 +17,7 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { createOncePerMove, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
-import { isCommonProjectId } from "@/features/projects/ui";
+import { confirmTrash, trashNotice } from "@/features/notes/ui/noteTrash";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
 /** 新しく作るノート・フォルダの仮の名前（作ったらすぐ一覧で名前を変えてもらう。Finder の「名称未設定フォルダ」と同じ）。ノートは頭に作った日の日付を付ける（datedNoteName） */
@@ -36,20 +34,6 @@ export type NoteRenameResult = "done" | "taken";
  * 書いた名前がそのままファイル名になる。同じフォルダに同じ名前があれば、番号を付けずに知らせて書き直してもらう。拡張子が違えば同じ題名でも作れる）。
  * 終わったら一覧を取り直し（知らせを待たない）、開いているノート・フォルダを付いていかせる（onMoved）。失敗はお知らせで出す
  */
-/** ゴミ箱に入れる前の確かめの、戻せる期間と場所（共通のノートはプロジェクトの「ゴミ箱」の画面がないので、欄の「…」から開く。AI に見せないノートは AI に渡さない別の置き場に入る） */
-function trashNotice(projectId: number, area: NoteArea): string {
-  const where = isCommonProjectId(projectId) ? "共通のノートの欄の「…」の「ゴミ箱を開く」" : "プロジェクトの「ゴミ箱」";
-  const hidden = area === "ai_hidden" ? "（AI に読ませない置き場）" : "";
-  return `Kickoff のゴミ箱${hidden}に ${TRASH_KEEP_DAYS} 日入り、その間は${where}から戻せます。`;
-}
-
-/**
- * ゴミ箱に入れる前の確かめ（やめたら false）。「次からは確かめずにゴミ箱に入れる」で切れる（notes:confirm-trash。ゴミ箱から戻せ、「元に戻す」の知らせも出るため）。
- * 1 件とまとめての両方で同じ設定を使う
- */
-const confirmTrash = (options: ConfirmOptions) =>
-  confirmUnlessSkipped(storage.settings.confirmTrash, { ...options, confirmLabel: "ゴミ箱に入れる", danger: true }, { label: "次からは確かめずにゴミ箱に入れる", backIn: "ノート" });
-
 export function useNoteActions(
   projectId: number,
   area: NoteArea,

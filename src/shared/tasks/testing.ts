@@ -1,0 +1,43 @@
+// タスクのテストのデータ（テストからだけ使う）
+import { formatTaskNumber } from "@shared/chat/chatTask";
+import type { InboxItem, TaskBoard, TaskSummary } from "./types";
+
+/** 一覧の 1 行のタスク（検討中・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */
+export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}): TaskSummary {
+  const name = patch.name ?? `タスク${number}`;
+  return {
+    number,
+    name,
+    folder: `${formatTaskNumber(number)}_${name}`,
+    folder_missing: false,
+    state: "considering",
+    state_changed_at: "2026-12-01T00:00:00Z",
+    cancel_reason: null,
+    steps_confirmed_at: null,
+    steps_total: 0,
+    steps_checked: 0,
+    pending_proposals: 0,
+    ...patch,
+  };
+}
+
+/** 受け箱の候補（受け箱にある。名前と見出しは path から読む） */
+export function makeInboxItem(path: string, patch: Partial<InboxItem> = {}): InboxItem {
+  const slash = path.lastIndexOf("/");
+  return {
+    path,
+    name: path.slice(slash + 1).replace(/\.md$/, ""),
+    heading: slash > 0 ? path.slice(0, slash) : null,
+    state: "open",
+    state_changed_at: null,
+    cancel_reason: null,
+    pending_proposals: 0,
+    ...patch,
+  };
+}
+
+/** ツールパネルの一覧（「タスク/」がある・空） */
+export function makeTaskBoard(patch: Partial<TaskBoard> = {}): TaskBoard {
+  return { exists: true, tasks: [], inbox: [], inbox_headings: [], pending: [], ...patch };
+}
+

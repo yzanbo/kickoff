@@ -60,7 +60,12 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       k.clock.setTimeout(() => {
         timers.delete(projectId);
         const project = projectOf(projectId);
-        if (project) void service.sync(project).catch((err) => k.log.warn("タスクの置き場を読み直せませんでした", err));
+        // 受け箱の候補が増えた・減ったなどは、フォルダの名前の覚え直しがなくても画面に取り直させる
+        if (project)
+          void service
+            .sync(project)
+            .then(() => service.changed(project, null))
+            .catch((err) => k.log.warn("タスクの置き場を読み直せませんでした", err));
       }, RESYNC_MS),
     );
   });

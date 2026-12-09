@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { isClosedState, LIST_STATE_ORDER } from "@shared/tasks/flow";
+import { inboxNotePath } from "@shared/tasks/names";
+import { TASK_SEARCH_MAX, type InboxItem, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
+import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
+import { useFolds } from "@/foundation/ui/hooks/useFold";
+import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { tasksApi } from "@/features/tasks/ui/api";
+import { boardView } from "@/features/tasks/ui/boardModel";
+import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
+import { addInboxItem, inboxToTask } from "@/features/tasks/ui/taskActions";
+import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
+
+/** 右クリックした行 */
+export type ListMenuTarget = { kind: "task"; task: TaskSummary } | { kind: "inbox"; item: InboxItem };
+
+/** 打つのが止まってから探すまで（ms） */
+const SEARCH_DELAY_MS = 250;
+
+/** まとまりの開閉の覚え（ui:fold の place "tasks" の中のキー。プロジェクトごとに覚える） */
+export const foldKey = {
+  inbox: (projectId: number) => `${projectId}:inbox`,
+  closed: (projectId: number) => `${projectId}:inbox-closed`,
+  heading: (projectId: number, heading: string) => `${projectId}:heading:${heading}`,
+  state: (projectId: number, state: TaskState) => `${projectId}:state:${state}`,
+};
+
+/**
+ * タスクの一覧の状態と操作: 一覧の店・検索（空でなければコアで探し、届くまで前の絞り込みのまま）・まとまりの開閉（検索の間は開いて見せる）・
+ * 右クリック・「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、受け箱の候補はそのノート）
+ */
+export function useTaskList(nav: TaskNav) {
+  const { projectId } = nav;
+  const board = useTaskBoard(projectId);
+  const [query, setQuery] = useState("");
+  const search = useDebouncedSearch(
+    query,
+    // 長すぎる文はコアが断る（断られると何も出せない）ので、上限までを送る
+    (q) => tasksApi("GET /api/projects/:projectId/task-search", { params: { projectId }, query: { q: q.slice(0, TASK_SEARCH_MAX) } }).then((r) => [r]),
+    SEARCH_DELAY_MS,
+    board.data,
+  );
+  const searching = query.trim() !== "";
+  const hits: TaskSearchResult | null = searching ? (search.results[0] ?? null) : null;
+  // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
+  const view = board.data && (!searching || hits) ? boardView(board.data, hits) : null;
+  const headings = board.data?.inbox_headings ?? [];
+  const keys = [foldKey.inbox(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...LIST_STATE_ORDER.map((s) => foldKey.state(projectId, s))];
+  const folds = useFolds("tasks", keys);
+  const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
+  const menu = useContextMenu<ListMenuTarget>();
+
+  const openInbox = (item: InboxItem) => openNoteFrom(nav, inboxNotePath(item.path));
+  return {
+    projectId,
+    board,
+    query,
+    setQuery,
+    searching,
+    /** 検索の結果を待っている（初めての検索で、まだ何も出していない） */
+    waiting: searching && hits === null && search.loading,
+    view,
+    /** 読めなかった一覧を読み直す */
+    retry: () => reloadTaskBoard(projectId),
+    menu,
+    /** まとまりが開いているか（検索の間はいつも開いて見せる） */
+    isOpen,
+    /** 見えている開閉を逆にして覚える（検索の間に押すと、検索をやめたときにその開閉になる） */
+    toggle: (key: string, defaultOpen = true) => folds.set(key, !isOpen(key, defaultOpen)),
+    /** 状態のまとまりがはじめに開いているか（済・取消は畳む） */
+    stateOpenByDefault: (state: TaskState) => !isClosedState(state),
+    openTask: nav.openTask,
+    openInbox,
+    /** 「＋」: 受け箱に候補を作って開く */
+    add: async () => {
+      const item = await addInboxItem(projectId);
+      if (item) openInbox(item);
+    },
+    /** 候補をタスクにして、その 1 件の画面を開く */
+    makeTask: async (item: InboxItem) => {
+      const detail = await inboxToTask(projectId, item);
+      if (detail) nav.openTask(detail.task.number);
+    },
+  };
+}
+
+export type TaskListState = ReturnType<typeof useTaskList>;

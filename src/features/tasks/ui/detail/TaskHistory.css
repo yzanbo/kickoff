@@ -1,0 +1,28 @@
+/* 1 件の画面の記録（features/tasks/detail/TaskHistory）: 誰が・いつ・何が変わったかを 1 行に（長い文は折り返す） */
+@layer feature {
+  .task-events {
+    margin: 0;
+    padding: 0 8px;
+    list-style: none;
+  }
+
+  .task-event {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 0;
+    font-size: var(--fs-12);
+  }
+
+  .task-event-who,
+  .task-event-when {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .task-event-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

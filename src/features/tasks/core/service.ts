@@ -7,7 +7,8 @@ import type { BusEvent } from "@shared/foundation/contract";
 import type { Chat } from "@shared/chat/types";
 import { compareTasks } from "@shared/tasks/flow";
 import { INBOX_FOLDER, TASK_ROOT, inboxItemName, parseTaskFolder, stripTaskMark } from "@shared/tasks/names";
-import type { InboxItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskSummary } from "@shared/tasks/types";
+import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
+import type { InboxItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
@@ -254,6 +255,17 @@ export function createTaskService(deps: TaskServiceDeps) {
         proposals: records.proposals.ofTask(row.id).map(publicProposal),
         events: records.events.list(row.id),
       };
+    },
+    /** 一覧を探す（受け箱の候補はファイルの名前だけ。資料の中身は見ない） */
+    async search(project: Project, query: string): Promise<TaskSearchResult> {
+      const words = queryWords(query);
+      const { inboxFiles } = await scanTaskRoot(rootOf(project));
+      const hits = tasks
+        .list(project.id)
+        .filter((t) =>
+          matchesWords(words, [...taskNumberTexts(t.number), taskNameOf(t.folder), t.cancel_reason, ...tasks.steps.list(t.id).map((st) => st.text), ...tasks.refs.list(t.id).map((r) => r.memo)]),
+        );
+      return { tasks: hits.map((t) => t.number), inbox: inboxFiles.filter((rel) => matchesWords(words, [inboxItemName(rel)])) };
     },
     /** 受け箱の 1 つの候補（なければ 404） */
     async inboxItem(project: Project, rel: string): Promise<InboxItem> {

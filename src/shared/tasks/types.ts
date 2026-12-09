@@ -8,6 +8,7 @@ export type { TaskState } from "@shared/chat/chatTask";
 /** 変えたのは人か AI か（記録・チェック・確かめ） */
 export const ACTORS = ["user", "ai"] as const;
 export type Actor = (typeof ACTORS)[number];
+export const ACTOR_LABELS: Record<Actor, string> = { user: "人", ai: "AI" };
 
 /** ステップ（やる順の区切り。最後の行が完了条件） */
 export interface TaskStep {
@@ -22,6 +23,7 @@ export interface TaskStep {
 /** 参考資料の種類 */
 export const TASK_REF_KINDS = ["note", "task", "file", "url", "chat"] as const;
 export type TaskRefKind = (typeof TASK_REF_KINDS)[number];
+export const TASK_REF_KIND_LABELS: Record<TaskRefKind, string> = { note: "ノート", task: "タスク", file: "ファイル", url: "URL", chat: "チャット" };
 
 /**
  * 参考資料（フォルダの外のものへのつながり）。target は種類ごとに、note: ノートのフォルダからの相対・task: 番号・
@@ -101,9 +103,26 @@ export interface TaskBoard {
   pending: PendingFolder[];
 }
 
+/** 一覧の検索の結果（当たったタスクの番号と、受け箱の候補の受け箱からの相対パス） */
+export interface TaskSearchResult {
+  tasks: number[];
+  inbox: string[];
+}
+
 /** 確かめの種類（AI が出し、人が押すと変わる） */
 export const PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "done", "cancel", "restore", "relink_chat", "inbox_done", "inbox_cancel"] as const;
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+/** 確かめの押すボタンの文（［〜にする］） */
+export const PROPOSAL_KIND_LABELS: Record<ProposalKind, string> = {
+  confirm_steps: "タスク化する",
+  edit_steps: "ステップを変える",
+  done: "済にする",
+  cancel: "取消にする",
+  restore: "戻す",
+  relink_chat: "つなぎ替える",
+  inbox_done: "候補を済にする",
+  inbox_cancel: "候補を取消にする",
+};
 
 /** 確かめの中身（種類ごと） */
 export type ProposalPayload =
@@ -168,6 +187,15 @@ export interface TaskDetail {
   /** 記録（古い順） */
   events: TaskEvent[];
 }
+
+/** 名前・タイトルの長さの上限（コアの本文の形と画面の欄で同じ） */
+export const TASK_NAME_MAX = 200;
+/** ステップの文・取消の理由・メモの長さの上限 */
+export const TASK_TEXT_MAX = 4000;
+/** 参考資料の先（パス・URL など）の長さの上限 */
+export const TASK_REF_TARGET_MAX = 2000;
+/** 一覧を探す文の長さの上限（画面は超えた分を送らない） */
+export const TASK_SEARCH_MAX = 200;
 
 /** タスクを作る（name か、受け箱の候補 from_inbox のどちらか） */
 export type NewTaskBody = { name: string; from_inbox?: never } | { from_inbox: string; name?: never };
