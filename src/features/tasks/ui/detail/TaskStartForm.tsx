@@ -66,7 +66,8 @@ function PlaceField({ s }: { s: TaskStartState }) {
 
 /**
  * ポップオーバーの中身: どのチャットで・作業場所・頼む文（テンプレートから作った文。直せる）・始めるボタン。
- * 頼む文の欄では tasksKeys.start（既定は Enter）で始め、⇧Enter で改行する。ブランチの欄は Enter で始める（フォームを送る）
+ * 頼む文の欄では tasksKeys.start（既定は Enter）で始め、⇧Enter で改行する。ブランチの欄は Enter で始める（フォームを送る）。
+ * 開いたら頼む文の欄にピントを置く（開いたボタンにピントが残ると、Enter でボタンが押されてポップオーバーが閉じる）。キャレットは頭のまま（長い文を頭から読めるように）
  */
 export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: () => void }) {
   const submit = () => s.start(onStarted);
@@ -87,7 +88,7 @@ export function TaskStartForm({ s, onStarted }: { s: TaskStartState; onStarted: 
       <TargetField s={s} />
       <PlaceField s={s} />
       <Field label="頼む文">
-        <textarea rows={7} value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={(e) => s.setText(e.target.value)} onKeyDown={onTextKeyDown} />
+        <textarea rows={7} autoFocus value={s.text} placeholder={s.loadingPrompt ? "頼み方を読んでいます…" : undefined} onChange={(e) => s.setText(e.target.value)} onKeyDown={onTextKeyDown} />
       </Field>
       <ErrorText message={s.error ?? s.promptsError} />
       <div className="task-start-actions">
