@@ -1,4 +1,7 @@
+import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { SettingCheckField } from "@/foundation/ui/kit/Field";
+import { storage } from "@/features/notes/ui/storage";
 import { saveSettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { useNoteDefaults } from "@/features/notes/ui/commonNotes";
 import { NoteFolderField } from "./NoteFolderField";
@@ -33,6 +36,11 @@ export function NoteSettings() {
         />
         {/* 使えない理由（ほかのプロジェクトのフォルダと重なったなど）は、ここで場所を選び直せば直せるので、この節にも出す */}
         <ErrorText message={defaults?.common_unavailable?.message} />
+        <SettingCheckField
+          setting={storage.settings.confirmTrash}
+          label="ノートをゴミ箱に入れる前に確かめる"
+          help={`切ると、確かめずに Kickoff のゴミ箱へ入れます（「元に戻す」の知らせを出し、${TRASH_KEEP_DAYS} 日はゴミ箱からも戻せます）。確かめのダイアログの「次からは確かめずにゴミ箱に入れる」でも切れます。`}
+        />
       </div>
     </section>
   );

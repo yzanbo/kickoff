@@ -2,14 +2,13 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/chat/ui/storage";
 import { CHAT_CLOSE_ACTION_LABELS, CHAT_CLOSE_ACTIONS, type ChatCloseAction } from "@/features/chat/ui/closeChat";
 import { BUSY_WORKPLACE_ACTION_LABELS, BUSY_WORKPLACE_ACTIONS, type BusyWorkplaceAction } from "@/features/chat/ui/workplace/busyWorkplace";
-import { CheckField, Field } from "@/foundation/ui/kit/Field";
+import { CheckField, Field, SettingCheckField } from "@/foundation/ui/kit/Field";
 import { ChoiceField } from "@/foundation/ui/kit/ChoiceField";
 import { applySettings, useAppSettings } from "@/foundation/ui/settings/appSettings";
 import { AiCreateChatField } from "./AiCreateChatField";
 import { AiWriteOtherProjectsField } from "./AiWriteOtherProjectsField";
 import { ReadTimingField } from "./ReadTimingField";
 import { settingsItemsOf } from "@/features/settings/ui";
-import type { Setting } from "@/foundation/ui/storage";
 
 /** 自動のアーカイブで選べる日数（null はしない） */
 const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
@@ -20,12 +19,6 @@ const ARCHIVE_CHOICES: { value: number | null; label: string }[] = [
   { value: 14, label: "14 日" },
   { value: 30, label: "30 日" },
 ];
-
-/** アーカイブ・削除の前に確かめるか（確かめのダイアログの「次からは確かめない」で切ったものをここで戻す。この Mac の画面の設定） */
-function ConfirmField({ setting, label, help }: { setting: Setting<boolean>; label: string; help: string }) {
-  const [on, setOn] = useSetting(setting);
-  return <CheckField label={label} help={help} checked={on} onChange={setOn} />;
-}
 
 /** 設定: チャットの扱い（既読にするタイミング・完了したチャットの自動のアーカイブ・上の機能の欄（自動圧縮を始める量）・通信が切れて止まったときの自動の再開・✕ を押したときの扱い・アーカイブ・削除の前に確かめるか・作業中の作業場所で始めるときの扱い・AI が子チャットを作るとき。変えたらすぐ保存する） */
 export function ChatSettings() {
@@ -72,17 +65,17 @@ export function ChatSettings() {
           onChange={setCloseAction}
           options={CHAT_CLOSE_ACTIONS.map((value) => ({ value, label: CHAT_CLOSE_ACTION_LABELS[value] }))}
         />
-        <ConfirmField
+        <SettingCheckField
           setting={storage.settings.confirmArchive}
           label="チャットをアーカイブする前に確かめる"
           help="切ると、右クリックのメニュー・まとめての操作・✕ などからすぐアーカイブします。確かめのダイアログの「次からは確かめずにアーカイブする」でも切れます。"
         />
-        <ConfirmField
+        <SettingCheckField
           setting={storage.settings.confirmRestore}
           label="チャットをアーカイブから戻す前に確かめる"
           help="切ると、右クリックのメニュー・まとめての操作・ドラッグなどからすぐ戻します。確かめのダイアログの「次からは確かめずに戻す」でも切れます。"
         />
-        <ConfirmField
+        <SettingCheckField
           setting={storage.settings.confirmDelete}
           label="チャットを削除する前に確かめる"
           help="切ると、確かめずに Kickoff のゴミ箱へ入れます（1 件なら「元に戻す」の知らせを出し、プロジェクトの「ゴミ箱」からも戻せます）。確かめのダイアログの「次からは確かめずに削除する」でも切れます。"

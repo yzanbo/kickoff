@@ -24,6 +24,8 @@ export const storage = defineSettings("notes", {
   chatStartAttachments: family(arrayOf(parseAttachments), { ids: true }),
   /** プロジェクトごとの、「AI でフォルダを整理」の頼みの書きかけ（案を作っても残し、動かした・やめた（閉じた）・プロジェクトを消したら消す。tree/NotePlanDialog.tsx） */
   planInstruction: family(text(), { ids: true }),
+  /** ノート・フォルダをゴミ箱に入れる前に確かめるか（確かめのダイアログの「次からは確かめずにゴミ箱に入れる」で切り、設定の「ノート」で戻す。全プロジェクト・共通のノート・AI に見せないノートで 1 つ。tree/useNoteActions.ts） */
+  confirmTrash: flag(true),
   /** ノートのタブの左の一覧（ノートのフォルダの木）を隠しているか（どのプロジェクトでも同じ） */
   listHidden: flag(false),
   /** ノートの一覧に隠しファイル（「.」で始まる名前）も出すか（全プロジェクト・共通のノート・AI に見せないノートで 1 つ。欄の「…」と ⌘⇧. で切り替える。tree/hiddenFiles.ts） */

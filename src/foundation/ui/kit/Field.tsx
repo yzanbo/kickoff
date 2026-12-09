@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import type { Setting } from "@/foundation/ui/storage";
 
 /**
  * 入力欄の 1 行（名前・入力・補足）。入力欄が 1 つなら label（名前を押すとその欄にピントが入る）、
@@ -54,4 +56,10 @@ export function CheckField({
       </span>
     </label>
   );
+}
+
+/** 画面の設定（真偽値）をそのまま切り替えるチェック（確かめのダイアログの「次からは確かめない」で切ったものを、設定の画面で戻すときなど） */
+export function SettingCheckField({ setting, label, help }: { setting: Setting<boolean>; label: ReactNode; help?: ReactNode }) {
+  const [on, setOn] = useSetting(setting);
+  return <CheckField label={label} help={help} checked={on} onChange={setOn} />;
 }
