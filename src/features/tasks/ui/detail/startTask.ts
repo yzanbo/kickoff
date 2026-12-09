@@ -1,5 +1,5 @@
 // 1 件の画面のボタン（調べる・実行する・続ける）で頼む: 新しいチャットで始める（コアが最初の作業の前につなぎ、実行待ちなら実行中へ）・
-// いまあるチャットに送る（新しいワークツリーへ移してから。作業中なら送信待ちへ。実行待ちなら送ってから実行中へ）。始めたらチャットを開く
+// いまあるチャットに送る（新しいワークツリーへ移してから。実行待ちなら実行中へ移してから。作業中なら送信待ちへ）。始めたらチャットを開く
 import type { Chat } from "@shared/chat/types";
 import type { TaskSummary } from "@shared/tasks/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
@@ -46,16 +46,17 @@ export async function startInNewChat(projectId: number, task: TaskSummary, text:
 
 /**
  * いまあるチャットに頼む。branch があれば先に新しいワークツリーへ移す（作業場所を移すいつもの確かめ。やめた・移せなかったら送らない）。
- * 作業中なら送信待ちに入れる。実行待ちのタスクは、送れてから実行中へ移す（移せなくても送ったものは戻さず、お知らせで出す）。始めたかを返す
+ * 実行待ちのタスクは、送る前に実行中へ移す（最初の作業の文脈も実行中で書く。新しいチャットで頼むときと同じ。移せなくても送り、お知らせで出す）。
+ * 作業中なら送信待ちに入れる。始めたかを返す
  */
 export async function startInChat(projectId: number, task: TaskSummary, chat: Chat, text: string, branch: string | null): Promise<boolean> {
   if (branch !== null && !(await moveChatWorkplace(chat, { kind: "new", branch }))) return false;
-  const sent = await turnsApi.sendMessage(chat.id, { text, options: {}, attachments: [], when: "later" });
   if (task.state === "ready") {
     await tasksApi("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: task.number }, body: { state: "running" } })
       .then((detail) => putTaskDetail(projectId, detail))
       .catch(reportFailure("タスクを実行中にできませんでした"));
   }
+  const sent = await turnsApi.sendMessage(chat.id, { text, options: {}, attachments: [], when: "later" });
   openChat(chat);
   if ("result" in sent && sent.result === "queued") showToast(`${chatTargetName(chat)}の送信待ちに入れました`);
   return true;

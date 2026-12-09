@@ -1,5 +1,5 @@
 // 1 件の画面のボタン（調べる・実行する・続ける）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、新しいチャットで始める。
-// いまあるチャットに頼むときは、画面がチャットの送る API で送ってから状態を変える（ここは通らない）
+// いまあるチャットに頼むときは、画面が状態を変えてからチャットの送る API で送る（ここは通らない）
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";

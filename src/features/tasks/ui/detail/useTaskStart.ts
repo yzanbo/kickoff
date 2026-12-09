@@ -15,7 +15,10 @@ import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, ta
  */
 export function useTaskStart(projectId: number, detail: TaskDetail) {
   const { task } = detail;
-  const kind = promptKindOf(task.state);
+  // 始めている間は、始めたときの種類と選びで描く（実行中へ移した・チャットをワークツリーへ移した知らせで「続ける」「いまのまま」に変わり、
+  // 閉じる前に中身が入れ替わらないように）
+  const [startingKind, setStartingKind] = useState<TaskPromptKind | null>(null);
+  const kind = startingKind ?? promptKindOf(task.state);
   const prompts = useTaskPrompts(projectId);
   const worktrees = useWorktrees(projectId);
   const [picked, setPicked] = useState<{ target: StartTarget | null; place: StartPlace | null }>({ target: null, place: null });
@@ -40,6 +43,8 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   /** 始める（始めたら選んだものを既定に戻して done を呼ぶ。確かめでやめたら何もしない。失敗は error に出し、開いたまま直せるようにする） */
   const start = (done: () => void) => {
     if (plan === null || action.busy !== null) return;
+    setStartingKind(kind);
+    setPicked({ target, place });
     void action.run("start", async () => {
       const started =
         plan.kind === "new_chat"
@@ -50,7 +55,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
       setBranchDraft(null);
       setEdited(null);
       done();
-    });
+    }).then(() => setStartingKind(null));
   };
 
   return {
