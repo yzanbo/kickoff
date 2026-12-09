@@ -14,6 +14,9 @@ import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
 import { taskRoutes } from "./routes";
+import { createTaskAiViews } from "./aiView";
+import { createTaskTurnParts } from "./turnParts";
+import { taskToolGroup } from "./tools";
 
 /** ほかの機能に出す API（いまはない。上の機能（sidebar・board）は画面の取り決めでタスクを読む） */
 export type TasksApi = Record<string, never>;
@@ -21,10 +24,10 @@ export type TasksApi = Record<string, never>;
 export interface TasksDeps {
   /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
   projects: Pick<ProjectsApi, "param" | "store">;
-  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従 */
-  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onTrashed">;
-  /** チャットを読む・知らせ直す・アーカイブする店と、チャットに添えるタスクの登録先 */
-  chat: Pick<ChatApi, "store" | "runner" | "provideTaskOf">;
+  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従・AI に読ませない場所 */
+  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onTrashed" | "hiddenDirs">;
+  /** チャットを読む・知らせ直す・アーカイブする店と、チャットに添えるタスク・送るたびの指示の登録先 */
+  chat: Pick<ChatApi, "store" | "runner" | "provideTaskOf" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved">;
 }
@@ -67,6 +70,11 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
   const edits = createTaskEdits(service, k.clock);
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, archiveChats: chats.archiveChats });
+  // AI に渡すタスクの中身（送るたびの指示の「タスク」の節と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
+  const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats });
+  const turnParts = createTaskTurnParts({ service, chats, views, log: k.log });
+  deps.chat.addTurnContributor(turnParts.contributor);
+  deps.chat.onForget((chatId) => turnParts.forget(chatId));
   // ノートの操作で動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
@@ -95,6 +103,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     name: "tasks",
     api: {},
     routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats })],
+    aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views })],
     stop: () => {
       stopFollowing();
       for (const t of timers.values()) k.clock.clearTimeout(t);

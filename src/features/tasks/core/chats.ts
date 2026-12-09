@@ -1,6 +1,6 @@
 // タスクとチャットのつながり: チャットに添えるタスクを決める・タスクのチャット・つなぐ・外す・つなぎ替える・アーカイブ・ほかのプロジェクトへ移ったとき。
 // チャットの表は chat の店の関数だけで読む（家系は chat の lineageOf）。知らせは SSE の tasks（タスクの記録・一覧）と chat（チャットと子孫に添えるタスク）
-import { formatTaskNumber, type ChatTask } from "@shared/chat/chatTask";
+import { formatTaskNumber, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskFolderPath } from "@shared/tasks/names";
@@ -71,13 +71,22 @@ export function createTaskChats(d: TaskChatDeps) {
     republishFamily(chat.id);
   };
 
+  /** チャットがつながるタスクの行とつながり方（つながっていなければ null） */
+  const linkOf = (chat: Chat): { task: TaskRow; link: TaskLink } | null => {
+    const found = resolve(chat);
+    const task = found ? s.tasks.byId(found.task_id) : undefined;
+    return found && task ? { task, link: found.link } : null;
+  };
+
   return {
     /** チャットに添えるタスク（chat の provideTaskOf に渡す） */
     taskOf(chat: Chat): ChatTask | null {
-      const found = resolve(chat);
-      const t = found ? s.tasks.byId(found.task_id) : undefined;
-      return found && t ? { number: t.number, name: taskNameOf(t.folder), state: t.state, state_changed_at: t.state_changed_at, link: found.link } : null;
+      const found = linkOf(chat);
+      if (!found) return null;
+      const { task: t, link } = found;
+      return { number: t.number, name: taskNameOf(t.folder), state: t.state, state_changed_at: t.state_changed_at, link };
     },
+    linkOf,
     chatsOf,
     chatIdsOf: (project: Project, task: TaskRow): number[] => chatsOf(project, task).map((c) => c.id),
     /** タスクの名前・状態・フォルダが変わったとき、タスクのチャット（と previous = 変える前のタスクのチャット）を知らせ直す */

@@ -55,6 +55,25 @@ export function createTaskStructure(d: TaskStructureDeps) {
       return s.inboxItem(project, rel);
     },
 
+    /** 受け箱の候補のタイトル・見出しを変える（heading: null は直下・省けば同じ）。ノートの移動の道なので、状態・確かめ・ノートのチャットは noteMoved で付いていく */
+    async moveInbox(project: Project, rel: string, to: { title?: string; heading?: string | null }): Promise<InboxItem> {
+      const item = await s.inboxItem(project, rel);
+      const title = to.title === undefined ? item.name : safeTaskName(to.title);
+      if (!title) throw new Invalid("タイトルを入れてください");
+      const heading = to.heading === undefined ? item.heading : to.heading === null ? null : normalizeHeading(to.heading);
+      const next = heading ? `${heading}/${title}.md` : `${title}.md`;
+      if (next === rel) return item;
+      await notes.move(project, inboxNotePath(rel), inboxNotePath(next));
+      s.changed(project, null);
+      return s.inboxItem(project, next);
+    },
+
+    /** 受け箱の候補を Kickoff のゴミ箱へ入れる（状態の行と確かめは noteTrashed が外す） */
+    async trashInbox(project: Project, rel: string): Promise<void> {
+      await s.inboxItem(project, rel);
+      await notes.trash(project, inboxNotePath(rel));
+    },
+
     /** タスクを作る（次の番号のフォルダを作って検討中に。受け箱の候補からなら .md をフォルダへ移し、候補のノートのチャットも付いてくる） */
     create(project: Project, body: NewTaskBody, actor: Actor): Promise<TaskRow> {
       return s.serial(project.id, async () => {

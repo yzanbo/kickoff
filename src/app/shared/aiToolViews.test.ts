@@ -14,6 +14,7 @@ import { AI_FINISH_WORKTREE_TOOL } from "@shared/worktrees/aiWorktree";
 import { AI_CANCEL_WORKPLACE_MOVE_TOOL, AI_MOVE_WORKPLACE_TOOL } from "@shared/workplaceMove/aiWorkplace";
 import { AI_ARCHIVE_CHAT_TOOL, AI_DELETE_CHAT_TOOL } from "@shared/chat/aiChatRemove";
 import { NOTIFY_USER_VIEW } from "@shared/notifications/tools";
+import { TASK_TOOLS } from "@shared/tasks/tools";
 import { aiToolId } from "@shared/foundation/aiToolView";
 
 const { describeApprovalInput, describeTool, toolLabel } = createToolText(AI_TOOL_VIEWS);
@@ -94,6 +95,21 @@ test("AI がチャットをアーカイブする・消すツール: 行はどの
 
 test("AI が利用者に知らせるツール: 行は知らせた文", () => {
   assert.equal(describeTool(aiToolId(NOTIFY_USER_VIEW), { message: "1 つ目のステップが済みました" }), "利用者に知らせる: 1 つ目のステップが済みました");
+});
+
+test("AI のタスクのツール: 行はどのタスク・候補に何をしたか（番号は 4 桁）", () => {
+  const describe = (tool: (typeof TASK_TOOLS)[keyof typeof TASK_TOOLS], input: Record<string, unknown>) => describeTool(aiToolId(tool), input);
+  assert.equal(describe(TASK_TOOLS.list, {}), "タスクの一覧を見る");
+  assert.equal(describe(TASK_TOOLS.list, { query: "設計", include_closed: true }), "タスクの一覧を見る: 「設計」・済・取消も");
+  assert.equal(describe(TASK_TOOLS.read, { number: 63 }), "タスクを読む: 0063");
+  assert.equal(describe(TASK_TOOLS.inbox, { kind: "add", title: "案", heading: "アイデア" }), "受け箱を変える: 候補を足す: アイデア/案");
+  assert.equal(describe(TASK_TOOLS.inbox, { kind: "trash", path: "案.md" }), "受け箱を変える: 候補をゴミ箱へ: 案.md");
+  assert.equal(describe(TASK_TOOLS.create, { from_inbox: "案.md" }), "タスクを作る: 受け箱の「案.md」から");
+  assert.equal(describe(TASK_TOOLS.edit, { kind: "add_step", number: 63, text: "調べる" }), "タスクを変える: 0063 ステップを足す");
+  assert.equal(describe(TASK_TOOLS.check, { number: 63, step_id: 4, checked: false }), "ステップにチェック: 0063 ステップ 4（外す）");
+  assert.equal(describe(TASK_TOOLS.link, { number: 63, action: "unlink" }), "チャットをタスクにつなぐ: 0063（外す）");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "done", number: 63 }), "タスクの確かめを出す: 0063 済にする");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "inbox_cancel", inbox_path: "案.md", reason: "重複" }), "タスクの確かめを出す: 受け箱の 案.md 候補を取消にする");
 });
 
 test("ブラウザと DB のツールは表示名と記録の行の 1 文で出す", () => {

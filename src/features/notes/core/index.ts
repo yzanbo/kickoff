@@ -54,6 +54,8 @@ export interface NotesApi {
    * ノートのチャットの付け替え・一緒にゴミ箱へ入れる・知らせの notes も同じに起きる。置き場はノート（AI に見せないノートは扱わない）
    */
   files: Pick<NoteService, "create" | "move" | "trash" | "watch">;
+  /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。tasks の AI のツールと指示が、その中を指す参考資料を扱わない） */
+  hiddenDirs(): string[];
 }
 
 export interface NotesDeps {
@@ -146,6 +148,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
         trash: (project, file) => notes.trash(project, file),
         watch: (project) => notes.watch(project),
       },
+      hiddenDirs,
     },
     routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],

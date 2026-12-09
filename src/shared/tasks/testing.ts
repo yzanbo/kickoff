@@ -1,6 +1,11 @@
 // タスクのテストのデータ（テストからだけ使う）
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import type { InboxItem, TaskBoard, TaskDetail, TaskSummary } from "./types";
+import type { InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSummary } from "./types";
+
+/** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「済にする」。要るものはテストが渡す） */
+export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}): TaskProposal {
+  return { id, project_id: 1, task_number: 1, inbox_path: null, payload: { kind: "done" }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
+}
 
 /** 一覧の 1 行のタスク（検討中・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */
 export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}): TaskSummary {

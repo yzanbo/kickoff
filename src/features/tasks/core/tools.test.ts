@@ -1,0 +1,176 @@
+// AI のツール: タスクの一覧・1 件を読む・チャットをつなぐ / 外す・タスクを変える・ステップのチェック（聞かずにしてよいこと・確定したステップは足すだけ・
+// 一覧は既定で済・取消を除く）と、AI に見せないノートの場所を指す参考資料を渡さない・足させないこと。確かめ・受け箱・作る・共通のチャットは tools.proposals.test.ts
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import type { TaskDetail, TaskEvent } from "@shared/tasks/types";
+import { sendAndWait } from "@/features/chat/core/testing";
+import { setup, watchTools } from "@/app/core/testing/testServer";
+
+/** タスクの機能を組み立て、チャットから AI のツールを呼ぶ形を返す */
+function setupTools() {
+  const t = setup({ features: ["tasks"] });
+  const projectId = t.project.id;
+  const notesDir = path.join(t.noteFake.defaultDir, t.project.name);
+  const tools = watchTools(t, t.mcpTools);
+  const create = async (name: string) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name } })).body.task.number as number;
+  const detail = async (number: number) => (await t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } })).body as TaskDetail;
+  const addStep = (number: number, text: string) => t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text } });
+  const confirm = (number: number) => t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
+  /** 新しいチャットで 1 回送り、その作業のツール（呼ぶのはそのチャットから） */
+  const chatWithTools = async () => {
+    const chatId = await sendAndWait(t, { projectId, text: "x" });
+    const servers = tools.lastTools();
+    return { chatId, names: tools.names(servers), call: (name: string, args: Record<string, unknown> = {}) => tools.call(name, args, servers) };
+  };
+  /** 記録の最後の 1 件（人か AI かと中身） */
+  const lastEvent = async (number: number): Promise<TaskEvent> => (await detail(number)).events.at(-1)!;
+  return { ...t, projectId, notesDir, root: path.join(notesDir, "タスク"), create, detail, addStep, confirm, chatWithTools, lastEvent };
+}
+
+test("8 つのツールをどのチャットにも出す。一覧は既定で済・取消を除き（頼まれたら理由付きで出す）、探せて、受け箱の候補も並ぶ", async () => {
+  const { api, projectId, create, chatWithTools } = setupTools();
+  await create("設計");
+  await create("実装");
+  const old = await create("古い案");
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: old }, body: { state: "cancelled", cancel_reason: "やめた" } });
+  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "思いつき", heading: "アイデア" } });
+  const { names, call } = await chatWithTools();
+  for (const name of ["list_tasks", "read_task", "edit_inbox", "create_task", "edit_task", "check_step", "link_chat", "propose_task"]) assert.ok(names.includes(name), name);
+
+  const list = await call("list_tasks");
+  assert.match(list, /- 0001 設計［検討中］\n- 0002 実装［検討中］/);
+  assert.ok(!list.includes("古い案"));
+  assert.match(list, /済・取消の 1 件は除いています/);
+  assert.match(list, /- アイデア\/思いつき\.md/);
+  assert.match(await call("list_tasks", { include_closed: true }), /- 0003 古い案［取消］ 取消の理由: やめた/);
+  const found = await call("list_tasks", { query: "実装" });
+  assert.ok(found.includes("0002 実装") && !found.includes("0001 設計"), found);
+});
+
+test("read_task: 状態・フォルダ・ステップと参考資料の ID・このチャットとのつながりと次にすることを返し、読むだけではつながない", async () => {
+  const { api, projectId, root, create, detail, addStep, chatWithTools } = setupTools();
+  const n = await create("設計");
+  const s1 = (await addStep(n, "調べる")).body.steps[0].id as number;
+  await api("POST /api/projects/:projectId/tasks/:number/refs", { params: { projectId, number: n }, body: { kind: "url", target: "https://example.com/", memo: "仕様" } });
+  const { call } = await chatWithTools();
+  const text = await call("read_task", { number: n });
+  assert.match(text, /^タスク「0001 設計」（プロジェクト「p」）\n- 状態: 検討中（ステップは確定前）/);
+  assert.ok(text.includes(`\`${path.join(root, "0001_設計")}\``), text);
+  assert.ok(text.includes(`[ ] ID ${s1}: 調べる`), text);
+  assert.match(text, /- ID \d+ URL https:\/\/example\.com\/ — 仕様/);
+  assert.match(text, /- このチャット: どのタスクにもつながっていません。.*link_chat でつないでください（読むだけではつながりません）/);
+  assert.match(text, /検討中のタスクです。.*confirm_steps/);
+  assert.deepEqual((await detail(n)).chats, []);
+  await assert.rejects(call("read_task", { number: 9 }), /タスク 9 が見つかりません/);
+});
+
+test("link_chat: 呼んだチャットだけをつなぎ（記録は AI）、ほかのタスクにつながっていればつなぎ替えの確かめを案内して断る。外すのも呼んだチャット", async () => {
+  const { create, detail, chatWithTools, lastEvent } = setupTools();
+  const a = await create("前");
+  const b = await create("後");
+  const { chatId, call } = await chatWithTools();
+  assert.equal(await call("link_chat", { number: a }), "このチャットをタスク 0001「前」につなぎました。");
+  assert.deepEqual(
+    (await detail(a)).chats.map((c) => [c.id, c.task?.link]),
+    [[chatId, "direct"]],
+  );
+  assert.deepEqual(await lastEvent(a).then((e) => [e.actor, e.detail.kind]), ["ai", "chat_linked"]);
+  assert.match(await call("link_chat", { number: a }), /もうタスク 0001「前」につながっています/);
+  await assert.rejects(call("link_chat", { number: b }), /タスク 0001「前」につながっています。つなぎ替えるなら、propose_task の relink_chat/);
+  assert.match(await call("read_task", { number: b }), /- このチャット: タスク 0001「前」につながっています。.*relink_chat/);
+  assert.match(await call("read_task", { number: a }), /- このチャット: このタスクにつながっています（直につないだ）/);
+
+  assert.equal(await call("link_chat", { number: a, action: "unlink" }), "このチャットをタスク 0001「前」から外しました。");
+  assert.deepEqual((await detail(a)).chats, []);
+  assert.deepEqual(await lastEvent(a).then((e) => [e.actor, e.detail.kind]), ["ai", "chat_unlinked"]);
+  await assert.rejects(call("link_chat", { number: a, action: "unlink" }), /つながっていないチャット/);
+});
+
+test("edit_task: 確定前はステップを書く・直す・消す、確定したあとは足すだけ（消す・書き換えるは確かめを案内）。聞かずに移せるのは実行待ち → 実行中だけ", async () => {
+  const { create, detail, confirm, chatWithTools, lastEvent } = setupTools();
+  const n = await create("設計");
+  const { call } = await chatWithTools();
+  const idOf = (text: string) => Number(/（ID (\d+)）/.exec(text)![1]);
+  const first = idOf(await call("edit_task", { kind: "add_step", number: n, text: "調べる" }));
+  const second = idOf(await call("edit_task", { kind: "add_step", number: n, text: "作る" }));
+  const head = idOf(await call("edit_task", { kind: "add_step", number: n, text: "準備", after: null }));
+  assert.match(await call("edit_task", { kind: "edit_step", number: n, step_id: first, text: "よく調べる" }), /「よく調べる」に直しました/);
+  assert.match(await call("edit_task", { kind: "remove_step", number: n, step_id: second }), /「作る」を消しました/);
+  assert.deepEqual(
+    (await detail(n)).steps.map((s) => [s.id, s.text]),
+    [
+      [head, "準備"],
+      [first, "よく調べる"],
+    ],
+  );
+  await assert.rejects(call("edit_task", { kind: "edit_step", number: n, step_id: 999, text: "x" }), /ステップ ID 999 はありません/);
+  await assert.rejects(call("edit_task", { kind: "add_step", number: n }), /kind: add_step には text が要ります/);
+  await assert.rejects(call("edit_task", { kind: "start", number: n }), /検討中です。先にステップを下書きして、タスク化の確かめ（propose_task の confirm_steps）/);
+
+  await confirm(n);
+  await assert.rejects(call("edit_task", { kind: "edit_step", number: n, step_id: first, text: "x" }), /確定済みなので、AI は書き換えません。propose_task の edit_steps（replace）/);
+  await assert.rejects(call("edit_task", { kind: "remove_step", number: n, step_id: first }), /確定済みなので、AI は消せません。propose_task の edit_steps（remove）/);
+  assert.match(await call("edit_task", { kind: "add_step", number: n, text: "仕上げる" }), /ステップ「仕上げる」/);
+  assert.equal((await detail(n)).steps.length, 3);
+
+  assert.equal(await call("edit_task", { kind: "start", number: n }), "タスク 0001「設計」を実行中にしました。");
+  assert.equal((await detail(n)).task.state, "running");
+  assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "state", from: "ready", to: "running", reason: null }]);
+  assert.match(await call("edit_task", { kind: "start", number: n }), /もう実行中です/);
+});
+
+test("edit_task の名前・取消の理由・参考資料（基の中の絶対パスは相対に直す）と、check_step（チェックした人は AI。実行中で全部入ったら済の確かめを案内）", async () => {
+  const { root, notesDir, create, detail, addStep, confirm, chatWithTools, api, projectId } = setupTools();
+  const n = await create("設計");
+  const { call } = await chatWithTools();
+  assert.match(await call("edit_task", { kind: "rename", number: n, name: "基本設計" }), /名前を「基本設計」に変えました/);
+  assert.equal(fs.existsSync(path.join(root, "0001_基本設計")), true);
+  await call("edit_task", { kind: "cancel_reason", number: n, reason: "下書きの理由" });
+  assert.equal((await detail(n)).task.cancel_reason, "下書きの理由");
+
+  fs.mkdirSync(path.join(notesDir, "仕様"), { recursive: true });
+  assert.match(await call("edit_task", { kind: "add_ref", number: n, ref_kind: "note", target: path.join(notesDir, "仕様", "画面.md"), memo: "画面の案" }), /ノート「仕様\/画面\.md」/);
+  await call("edit_task", { kind: "add_ref", number: n, ref_kind: "url", target: "https://example.com/" });
+  const refs = (await detail(n)).refs;
+  assert.deepEqual(
+    refs.map((r) => [r.kind, r.target, r.memo]),
+    [
+      ["note", "仕様/画面.md", "画面の案"],
+      ["url", "https://example.com/", null],
+    ],
+  );
+  assert.match(await call("edit_task", { kind: "remove_ref", number: n, ref_id: refs[1].id }), /外しました/);
+  assert.equal((await detail(n)).refs.length, 1);
+
+  const s1 = (await addStep(n, "調べる")).body.steps[0].id as number;
+  const s2 = (await addStep(n, "作る")).body.steps[1].id as number;
+  await confirm(n);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "running" } });
+  assert.match(await call("check_step", { number: n, step_id: s1 }), /「調べる」のチェックを入れました（1\/2）。$/);
+  assert.deepEqual(
+    (await detail(n)).steps.map((s) => s.checked_by),
+    ["ai", null],
+  );
+  assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。全部のステップにチェックが入りました。.*propose_task の done/);
+  assert.match(await call("check_step", { number: n, step_id: s2 }), /もうチェックが入っています/);
+  assert.match(await call("check_step", { number: n, step_id: s1, checked: false }), /チェックを外しました（1\/2）/);
+});
+
+test("AI に見せないノートの場所: 指す参考資料は read_task に出さず、AI からは足せない（リンクで中を指しても）", async () => {
+  const { api, projectId, notesDir, notes, create, chatWithTools } = setupTools();
+  const hidden = path.join(notes.hiddenDirs()[0], "p");
+  fs.mkdirSync(hidden, { recursive: true });
+  fs.writeFileSync(path.join(hidden, "秘密.md"), "# 秘密");
+  fs.mkdirSync(notesDir, { recursive: true });
+  fs.symlinkSync(hidden, path.join(notesDir, "リンク"));
+  const n = await create("設計");
+  // 人は画面から足せる（AI には渡さない）
+  assert.equal((await api("POST /api/projects/:projectId/tasks/:number/refs", { params: { projectId, number: n }, body: { kind: "note", target: "リンク/秘密.md", memo: "人のメモ" } })).status, 201);
+  const { call } = await chatWithTools();
+  const text = await call("read_task", { number: n });
+  assert.ok(!text.includes("秘密") && !text.includes("人のメモ"), text);
+  await assert.rejects(call("edit_task", { kind: "add_ref", number: n, ref_kind: "note", target: "リンク/秘密.md" }), /AI に見せないノート/);
+  await assert.rejects(call("edit_task", { kind: "add_ref", number: n, ref_kind: "file", target: path.join(hidden, "秘密.md") }), /AI に見せないノート/);
+});

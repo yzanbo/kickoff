@@ -59,6 +59,12 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     const row = db.prepare(`${SELECT_PROPOSAL} WHERE p.id = ?`).get(id) as ProposalRow | undefined;
     return row ? toProposal(row) : undefined;
   };
+  /** タスクか出したチャットの確かめ（まだ押されていないものを新しい順に全部と、済んだものを新しい limit 件） */
+  const proposalsBy = (column: "task_id" | "chat_id", id: number, limit: number): StoredProposal[] => {
+    const pending = db.prepare(`${SELECT_PROPOSAL} WHERE p.${column} = ? AND p.status = 'pending' ORDER BY p.id DESC`).all(id) as unknown as ProposalRow[];
+    const done = db.prepare(`${SELECT_PROPOSAL} WHERE p.${column} = ? AND p.status <> 'pending' ORDER BY p.id DESC LIMIT ?`).all(id, limit) as unknown as ProposalRow[];
+    return [...pending, ...done].map(toProposal);
+  };
 
   return {
     events: {
@@ -85,11 +91,9 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         });
       },
       /** タスクの確かめ（新しい順。済んだものは新しい limit 件まで） */
-      ofTask(taskId: number, limit = 20): StoredProposal[] {
-        const pending = db.prepare(`${SELECT_PROPOSAL} WHERE p.task_id = ? AND p.status = 'pending' ORDER BY p.id DESC`).all(taskId) as unknown as ProposalRow[];
-        const done = db.prepare(`${SELECT_PROPOSAL} WHERE p.task_id = ? AND p.status <> 'pending' ORDER BY p.id DESC LIMIT ?`).all(taskId, limit) as unknown as ProposalRow[];
-        return [...pending, ...done].map(toProposal);
-      },
+      ofTask: (taskId: number, limit = 20): StoredProposal[] => proposalsBy("task_id", taskId, limit),
+      /** チャットが出した確かめ（受け箱の候補・ほかのタスクの分も。新しい順。済んだものは新しい limit 件まで） */
+      ofChat: (chatId: number, limit = 20): StoredProposal[] => proposalsBy("chat_id", chatId, limit),
       /** プロジェクトのまだ押されていない確かめ */
       pendingOf(projectId: number): StoredProposal[] {
         return (db.prepare(`${SELECT_PROPOSAL} WHERE p.project_id = ? AND p.status = 'pending' ORDER BY p.id`).all(projectId) as unknown as ProposalRow[]).map(toProposal);

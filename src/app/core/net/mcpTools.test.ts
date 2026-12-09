@@ -16,6 +16,7 @@ import { writeProjectNoteToolGroup } from "@/features/notes/core/projectNoteWrit
 import { openFileToolGroup } from "@/features/files/core/tools";
 import { gitOpenToolGroup } from "@/features/git/core/tools";
 import { snippetToolGroup } from "@/features/snippets/core/tools";
+import { taskToolGroup } from "@/features/tasks/core/tools";
 import type { BusEvent } from "@shared/foundation/contract";
 import { usageToolGroup } from "@/features/ai/core/tools";
 import { createChatToolGroup } from "@/features/childChats/core/tools";
@@ -79,7 +80,7 @@ async function describeTools(host: McpToolHost, endpoints: NonNullable<ProviderT
 
 /**
  * 本物の起動（startCore）と同じく、どのチャットにも出すツールの中身（ターミナル・利用者が見ているもの・砂場の診断（guard の組）・ワークツリーの後始末・
- * チャットの削除・使用枠・チャットを作る・作業場所を移す・図・通知の組）を渡して組み立て、send で送った実行で AI に見せたものを返す（ブラウザ・DB は場合ごとに options と groups で足す）
+ * チャットの削除・使用枠・チャットを作る・作業場所を移す・図・通知・タスクの組）を渡して組み立て、send で送った実行で AI に見せたものを返す（ブラウザ・DB は場合ごとに options と groups で足す）
  */
 async function toolsSeenBy(send: (core: Core) => Promise<number>, options: RunnerOptions = {}, groups: (core: Core) => AiToolGroup[] = () => []): Promise<ListedServer[]> {
   const host = new McpToolHost(() => "http://127.0.0.1:1");
@@ -107,6 +108,7 @@ async function toolsSeenBy(send: (core: Core) => Promise<number>, options: Runne
       openFileToolGroup({ store, publish: (e) => core.bus.publish(e) }),
       gitOpenToolGroup({ store, publish: (e) => core.bus.publish(e) }),
       snippetToolGroup({ chatOf: (id) => store.chats.get(id), projects: () => store.projects.list(), publish: (e) => core.bus.publish(e) }),
+      taskToolGroup({ store, service: unused("service"), structure: unused("structure"), edits: unused("edits"), proposals: unused("proposals"), chats: unused("chats"), views: unused("views") }),
       openSqlToolGroup({ store, databases: createAiConnections((id) => store.dbConnections.list(id)), publish: (e) => core.bus.publish(e) }),
       terminalToolGroup({ store, terminals }),
       usageToolGroup(core.usage),
