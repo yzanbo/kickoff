@@ -18,7 +18,7 @@ export const taskContract = {
   "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
   /** タスクを作る（次の番号でフォルダを作り検討中に。受け箱の候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
-  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る） */
+  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る。済・取消なら archive_chats でつないだチャットもアーカイブする） */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
@@ -43,6 +43,10 @@ export const taskContract = {
   "POST /api/projects/:projectId/inbox": route<NewInboxBody, InboxItem>({ status: 201 }),
   /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
   "PATCH /api/projects/:projectId/inbox": route<InboxPatch, InboxItem>(),
+  /** まだ押されていない確かめ（タスクと受け箱の候補の分。古い順） */
+  "GET /api/projects/:projectId/task-proposals": route<never, TaskProposal[]>(),
+  /** 1 つの確かめ（チャットのカードが、ツールの結果の確かめ ID から読む。共通のチャットが出したほかのプロジェクトの分もあるのでプロジェクトを指さない。ないものは 404） */
+  "GET /api/task-proposals/:proposalId": route<never, TaskProposal>(),
   /** 確かめを押す（もう押せない確かめは 409「済んでいます」） */
   "POST /api/projects/:projectId/task-proposals/:proposalId/accept": route<ProposalAnswer, TaskProposal>(),
   /** 確かめを［しない］で閉じる（記録に残す） */

@@ -18,9 +18,12 @@ export function CancelReason({ projectId, task }: { projectId: number; task: Tas
   );
 }
 
-/** フォルダが見つからない・ステップが全部済んだ（実行中のとき「済にしますか？」。自動では済にしない）の知らせ */
-export function TaskNotices({ projectId, task }: { projectId: number; task: TaskSummary }) {
-  const done = allStepsChecked(task) ? stateActionsOf(task).find((a) => a.kind === "done") : undefined;
+/**
+ * フォルダが見つからない・ステップが全部済んだ（実行中のとき「済にしますか？」。自動では済にしない）の知らせ。
+ * doneProposed: AI の済にする確かめが押されるのを待っている（そのカードで聞くので、ここでは重ねて聞かない）
+ */
+export function TaskNotices({ projectId, task, doneProposed }: { projectId: number; task: TaskSummary; doneProposed: boolean }) {
+  const done = allStepsChecked(task) && !doneProposed ? stateActionsOf(task).find((a) => a.kind === "done") : undefined;
   return (
     <>
       {task.folder_missing && (

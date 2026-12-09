@@ -27,6 +27,10 @@ export interface ToolRowView {
   hasDetail?(props: ToolRowProps): boolean;
   /** 結果の文をどうするか（also: 中身があっても下に出す・never: 出さない（中身が結果も出す）。省けば中身がないか失敗したときだけ） */
   result?: "also" | "never";
+  /** まとまりを閉じていても、その下に出す部品（押す確かめ・つないだ知らせなど、開かずに見せたいもの。スマホには出さない） */
+  Card?: ComponentType<ToolRowProps>;
+  /** Card を出すか（省けばいつも。結果が届く前・失敗したときは出さない、など） */
+  hasCard?(props: ToolRowProps): boolean;
   /** 承認カードの中身（省けば toolText().describeApprovalInput の文） */
   ApprovalBody?: ComponentType<{ input: Record<string, unknown>; name: string }>;
 }
@@ -39,4 +43,9 @@ const matches = (view: ToolRowView, name: string, input: Record<string, unknown>
 /** ツールの見せ方（中で持つ表が先、登録したものが後。どれにも合わなければ undefined） */
 export function toolRowViewOf(name: string, input: Record<string, unknown>): ToolRowView | undefined {
   return BUILTIN_ROW_VIEWS.find((v) => matches(v, name, input)) ?? toolRowViews.items().find((v) => matches(v, name, input));
+}
+
+/** まとまりの下に出す部品（見せ方に Card があり、hasCard が出すと言うときだけ。なければ null） */
+export function toolCardOf(view: ToolRowView | undefined, props: ToolRowProps): ComponentType<ToolRowProps> | null {
+  return view?.Card && (view.hasCard?.(props) ?? true) ? view.Card : null;
 }

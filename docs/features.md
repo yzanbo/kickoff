@@ -1,7 +1,7 @@
 # Kickoff 機能の一覧
 
-作ってある機能の受け入れの一覧。最後に一覧を確かめたコミット: 98d53ceb
-列: ID・機能・持ち主（フォルダ名。土台 `土台:core|ui|desktop|shared`・組み立て `app`・スマホ `mobile`・道具 `道具`）・確かめ方（`T:<テスト名>`（同名はパスの後ろも: `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る））。（一部）は作りかけ。
+作ってある機能の受け入れの一覧。最後に確かめたコミット: 98d53ceb
+列: 持ち主はフォルダ名（`土台:core|ui|desktop|shared`・組み立て `app`・スマホ `mobile`・`道具`）、確かめ方は `T:<テスト名>`（同名はパスの後ろも: `codex/provider`）/ `E:<通しの確かめ>` / `M`（手で見る）。（一部）は作りかけ。
 
 ## 前提
 - Kickoff は Mac（Apple Silicon）の Electron アプリ。利用者はアプリの開発者で、作るアプリの種類・技術・デプロイ先は限らない。
@@ -266,7 +266,7 @@
 | RUN-013 | AI ごとのセッションを持ち前の AI に戻したら続きから | chat | T:chatProviderSessions |
 | RUN-014 | 引き継ぎに失敗したら元の指示を残して直す | providerSwitch | M |
 | RUN-015 | その AI にない機能を理由付きで押せない形にする | ai | T:routes.providerAuth |
-| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り | ai | T:acp/catalog,acp/compact |
+| RUN-064 | Gemini のモデル・深さ・/ のコマンドは agy の選択肢から。/compact の圧縮にも区切り | ai | T:acp/catalog,compact |
 
 ### 作業中・承認と質問
 | ID | 機能 | 持ち主 | 確かめ方 |
@@ -475,28 +475,29 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネル・右の欄の「タスク」（ノートの「タスク/番号_名前」と管理の情報の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | 受け箱 → 実行中 → 実行待ち → 検討中 → 済 → 取消に並べる（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,tasks/flow,M |
-| TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補の名前で探す | tasks | T:tasks/routes,tasks/search,M |
+| TSK-002 | 受け箱・実行中・実行待ち・検討中・済・取消の順に並べる（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,flow,M |
+| TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補の名前で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | 「＋」で受け箱に候補を入れる（中のフォルダが見出し）・済・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,M |
 | TSK-005 | 候補をタスクにする（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
-| TSK-006 | 1 件の画面を同じ欄で開く（開いた 1 件はツールパネルと右の欄で別に覚える） | tasks | M |
-| TSK-007 | 状態を移す（タスク化・済の確かめ・取消の理由・戻す） | tasks | T:tasks/routes,taskStateModel,M |
-| TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済んだら済の知らせ） | tasks | T:tasks/routes,M |
+| TSK-006 | 1 件の画面を同じ欄で開き、ツールパネルと右の欄で別に覚える | tasks | M |
+| TSK-007 | 状態を移す（タスク化・済の確かめ・取消の理由・戻す。アーカイブ・ワークツリーを消すも） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
+| TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済めば済の知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク・ファイル・URL・チャット。理由のメモ・押して開く） | tasks | T:tasks/routes,refModel,M |
-| TSK-010 | タスクのフォルダの中身を木で見て開く | tasks | T:fileTreeModel,M |
+| TSK-010 | フォルダの中身を木で見て開く | tasks | T:fileTreeModel,M |
 | TSK-011 | 記録（人か AI か・いつ・何が変わったか） | tasks | T:tasks/routes,taskEventModel |
 | TSK-012 | 名前を変える・消す（フォルダはゴミ箱へ） | tasks | T:tasks/routes,M |
-| TSK-013 | 外でフォルダの名前を変えた・動かしても見つけ直す・控えから取り込む | tasks | T:tasks/folders,tasks/routes |
-| TSK-014 | チャットをタスクにつなぐ・外す・つなぎ替える（1 件の画面の「＋」・チャットの右クリック。つなぎ替えは確かめ、両方の記録に残す） | tasks | T:tasks/routes.chats,taskChatModel,M |
-| TSK-015 | 子チャットはいちばん近い先祖のタスクを引き継ぐ（外すと子孫も外れる）。フォルダの中のノートのチャットはファイルのチャット（外せない） | tasks | T:tasks/chatLinks,tasks/routes.chats |
-| TSK-016 | 1 件の画面の「チャット」の欄（直につないだチャットの下に子・ファイルのチャット・アーカイブを畳む。押して開く・× と右クリックで外す） | tasks | T:taskChatModel,M |
-| TSK-017 | 一覧の行に、つながるチャットのいちばん強い状態の点（重ねると状態ごとの数） | tasks | T:chatDotModel,M |
+| TSK-013 | 外でフォルダの名前を変えた・動かしても見つけ直す・控えから取り込む | tasks | T:folders,tasks/routes |
+| TSK-014 | チャットをタスクにつなぐ・外す・つなぎ替える（1 件の画面の「＋」・チャットの右クリック・AI がつないだ行。つなぎ替えは確かめ、両方の記録に残す） | tasks | T:tasks/routes.chats,taskChatModel,M |
+| TSK-015 | 子チャットは近い先祖のタスクを引き継ぐ（外すと子孫も外れる）。フォルダの中のノートのチャットはファイルのチャット（外せない） | tasks | T:chatLinks,tasks/routes.chats |
+| TSK-016 | 1 件の画面の「チャット」（直につないだチャットの下に子・ファイルのチャット・アーカイブを畳む。押して開く・× と右クリックで外す） | tasks | T:taskChatModel,M |
+| TSK-017 | 一覧の行に、つながるチャットの最も強い状態の点（重ねると状態ごとの数） | tasks | T:chatDotModel,M |
 | TSK-018 | チャットをほかのプロジェクトへ移すと外して記録に残す・タスクを消すとつながりだけ外れる | tasks | T:tasks/routes.chats |
-| TSK-019 | タスクのチャットの名前に番号（薄め）と状態のバッジ（狭ければ名前を省き、タブは細りすぎるとバッジ・番号の順に外す。通知・メニューバー・ウィンドウの題・AI の一覧の display_title も） | chat | T:chatLabel,menubarModel,chatTabModel,M |
+| TSK-019 | タスクのチャットの名前に番号と状態のバッジ（狭いと名前を省き、細いタブはバッジ・番号の順に外す。通知・メニューバー・ウィンドウの題・AI の display_title も） | chat | T:chatLabel,menubarModel,chatTabModel,M |
 | TSK-020 | 名前を変える欄は番号を前に固定し、名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
-| TSK-022 | 見出しの番号・状態のチップを押すとツールパネルのタスクでその 1 件を開く | tasks | M |
+| TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクの 1 件を開く | tasks | M |
 | TSK-023 | AI がタスク・受け箱を読む・変える（聞かずに。確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびの指示にタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
+| TSK-024 | 確かめのカード（チャット・1 件の画面・受け箱） | tasks | T:proposalModel,routes.proposals,M |
 
 ## CODE コードと Git
 
@@ -558,7 +559,7 @@
 | CODE-045 | ワークツリーから PR を作る | worktrees | M |
 | CODE-046 | マージ後にワークツリーを片付ける | worktrees | M |
 | CODE-047 | ワークツリーを消す（裏で後片付け） | worktrees | T:routes.worktreeTrash,routes.worktreeCleanup,removalToasts,leftoverNotice,M |
-| CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー。続けられない AI は新しい会話に） | workplaceMove | T:workplaceMove/routes.workplace,M |
+| CODE-048 | チャットの作業場所を途中で変える（本体⇄ワークツリー。続けられない AI は新しい会話に） | workplaceMove | T:routes.workplace,M |
 | CODE-052 | 全変更に作業場所の残り（変更・未プッシュ・消すと失う）を並べる | worktrees | T:routes.allChanges,allChangesModel |
 | CODE-049 | ワークツリーごとにポートを分ける | worktrees | T:routes.worktreeEnv |
 | CODE-050 | AI で実行環境を整える | worktrees | T:routes.worktreeEnv |
@@ -733,7 +734,7 @@
 | AIT-016 | どの AI からもつなげる MCP サーバーで出す | 土台:core | M |
 | AIT-017 | ツールの呼び出しを文で見せる | chat | T:toolText |
 | AIT-018 | 返答に図を描く・描き直す | visuals | T:visuals/aiVisual,shared/visuals/aiVisual |
-| AIT-019 | いまのショートカットを読む | settings | T:settings/shortcuts,routes.shortcuts |
+| AIT-019 | いまのショートカットを読む | settings | T:shortcuts,routes.shortcuts |
 
 ## MOB スマホ連携
 
@@ -785,7 +786,7 @@
 | SET-006 | 新しいチャットの制限（コマンドの砂場・編集先）の既定を選ぶ | ai | M |
 | SET-007 | ✕ と作業中の作業場所での扱いを選ぶ | chat | M |
 | SET-008 | 下の帯の出し方を選ぶ | 土台:ui | M |
-| SET-037 | 設定の「ショートカット」（⌘/）で全キー（キーのない操作・エディタの専用のキーも）を見る・探す・変える | settings | T:shortcutsModel,shortcutQuery,keyCaptureModel,editorKeysModel,reassignModel |
+| SET-037 | 設定の「ショートカット」（⌘/）で全キー（キーのない操作・エディタ専用のキーも）を見る・探す・変える | settings | T:shortcutsModel,shortcutQuery,keyCaptureModel,editorKeysModel,reassignModel |
 | SET-038 | Mac・メニュー・文字の入力のキーは断り、同じ場所でぶつかれば付け替えるか聞く | 土台:ui | T:keyRules |
 | SET-039 | 変えたキーを JSON に書き出し、変わるキーを確かめて読み込む | settings | T:shortcutFileModel |
 | SET-040 | エディタ・ターミナル・ページ・別ウィンドウでもどこでも効くキーが効く | 土台:ui | T:keyPlaces,mainWindowRequests,M |
@@ -797,17 +798,17 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-009 | サーバー・AI・gh の様子と CLI の新しいバージョン・上げるコマンド | ai | T:cliUpdates,M |
-| SET-010 | AI のログイン状態とプラン・ブラウザでログイン（Gemini は初めに規約の注意） | ai | T:routes.providerAuth,gemini/login |
+| SET-010 | AI のログイン状態とプラン・ブラウザでログイン（Gemini は初めに規約の注意） | ai | T:routes.providerAuth,login |
 | SET-011 | AI ごとにログインの仕方を選び API キーを置く | ai | M |
 | SET-012 | 接続の切断・CLI の不調をチップで出す | ai | M |
 | SET-013 | 本体のブランチを出す | app | M |
 | SET-014 | 使用枠とプランを出す | ai | M |
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 表示中のチャットの AI の使用状況（取りやめ: SET-026） | ai | M |
-| SET-017 | 公式の CLI・SDK で使用枠を取り、取れない理由と「接続を開く」を出す | ai | T:ai/routes.usage,servicePanelModel |
+| SET-017 | 公式の CLI・SDK で使用枠を取り、取れない理由と「接続を開く」を出す | ai | T:routes.usage,servicePanelModel |
 | SET-026 | 下の帯に取れた使用枠を並べ押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し動き始めたらチャットに知らせる | ai | M |
-| SET-036 | プランの枠を 1 分ごとと作業の終わりに読む（見られない AI は読まず・失敗で間を延ばす） | ai | T:usage/monitor |
+| SET-036 | プランの枠を 1 分ごとと作業の終わりに読む（見られない AI は読まず・失敗で間を延ばす） | ai | T:monitor |
 
 ### 通知・診断・版と更新
 | ID | 機能 | 持ち主 | 確かめ方 |

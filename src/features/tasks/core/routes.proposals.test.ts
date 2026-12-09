@@ -1,4 +1,4 @@
-// API のテスト: タスクの確かめ（押す・しない・合わなくなったら「済んでいます」・受け箱の候補の確かめ）。確かめを出す AI のツールのテストは tools.test.ts
+// API のテスト: タスクの確かめ（読む・押す・しない・合わなくなったら「済んでいます」・受け箱の候補の確かめ）。確かめを出す AI のツールのテストは tools.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -93,4 +93,23 @@ test("受け箱の候補の確かめ: 押すと済・取消になる（取消は
   const vanishing = propose({ inbox: "消える.md" }, { kind: "inbox_done" });
   fs.rmSync(path.join(noteFake.defaultDir, project.name, "タスク", "受け箱", "消える.md"));
   assert.equal((await accept(vanishing)).status, 409);
+});
+
+test("確かめを読む: 1 つの確かめは ID で（済んだものも・プロジェクトを指さずに）、まだ押されていないものはプロジェクトごとに（受け箱の候補の分も）。ないものは 404", async () => {
+  const { api, projectId, propose, accept, runningTask } = setupProposals();
+  const n = await runningTask("読む");
+  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "候補" } });
+  const done = propose({ number: n }, { kind: "done" });
+  const inbox = propose({ inbox: "候補.md" }, { kind: "inbox_cancel", reason: "下書き" });
+  const one = await api("GET /api/task-proposals/:proposalId", { params: { proposalId: done } });
+  assert.equal(one.status, 200);
+  assert.deepEqual([one.body.project_id, one.body.task_number, one.body.payload.kind, one.body.status], [projectId, n, "done", "pending"]);
+  const listed = async () => (await api("GET /api/projects/:projectId/task-proposals", { params: { projectId } })).body.map((p: { id: number }) => p.id);
+  assert.deepEqual(await listed(), [done, inbox]);
+
+  // 押したあとも ID で読め（済んだことが分かる）、まだ押されていない一覧からは外れる
+  await accept(done);
+  assert.equal((await api("GET /api/task-proposals/:proposalId", { params: { proposalId: done } })).body.status, "accepted");
+  assert.deepEqual(await listed(), [inbox]);
+  assert.equal((await api("GET /api/task-proposals/:proposalId", { params: { proposalId: 999_999 } })).status, 404);
 });

@@ -206,6 +206,8 @@ export interface TaskPatch {
   state?: TaskState;
   cancel_reason?: string;
   name?: string;
+  /** 済・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
+  archive_chats?: boolean;
 }
 
 /** ステップを足す（after の後ろに。null なら先頭、省けば最後） */

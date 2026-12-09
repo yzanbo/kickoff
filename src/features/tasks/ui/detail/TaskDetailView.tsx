@@ -4,6 +4,7 @@ import { formatTaskNumber } from "@shared/chat/chatTask";
 import { EmptyState } from "@/foundation/ui/kit/EmptyState";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { proposesDone } from "@/features/tasks/ui/proposal/proposalModel";
 import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskChats } from "./TaskChats";
@@ -11,11 +12,12 @@ import { TaskFiles } from "./TaskFiles";
 import { TaskHeader } from "./TaskHeader";
 import { TaskHistory } from "./TaskHistory";
 import { CancelReason, TaskNotices } from "./TaskNotices";
+import { TaskProposals } from "./TaskProposals";
 import { TaskRefs } from "./TaskRefs";
 import { TaskSteps } from "./TaskSteps";
 
 /**
- * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・取消の理由・知らせ・ステップ・参考資料・ファイル・チャット・記録。
+ * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・取消の理由・知らせ・AI の確かめ・ステップ・参考資料・ファイル・チャット・記録。
  * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
 export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
@@ -55,7 +57,8 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
       <div className="task-detail-body">
         <ErrorText message={error} />
         <CancelReason projectId={nav.projectId} task={task} />
-        <TaskNotices projectId={nav.projectId} task={task} />
+        <TaskNotices projectId={nav.projectId} task={task} doneProposed={proposesDone(data)} />
+        <TaskProposals detail={data} />
         <TaskSteps projectId={nav.projectId} detail={data} />
         <TaskRefs nav={nav} detail={data} />
         <TaskFiles nav={nav} task={task} />

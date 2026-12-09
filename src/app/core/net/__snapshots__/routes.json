@@ -508,6 +508,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/task-proposals",
+    "device": "none"
+  },
+  {
     "route": "GET /api/projects/:projectId/task-search",
     "device": "none"
   },
@@ -553,6 +557,10 @@
   },
   {
     "route": "GET /api/tailscale",
+    "device": "none"
+  },
+  {
+    "route": "GET /api/task-proposals/:proposalId",
     "device": "none"
   },
   {

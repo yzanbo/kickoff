@@ -1,6 +1,6 @@
-// タスクの一覧（プロジェクトごと）と 1 件（プロジェクトと番号ごと）の店。知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。
+// タスクの一覧（プロジェクトごと）・1 件（プロジェクトと番号ごと）・確かめ（ID ごと・まだ押されていないものはプロジェクトごと）の店。知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。
 // 1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
-import type { InboxItem, TaskBoard, TaskDetail } from "@shared/tasks/types";
+import type { InboxItem, TaskBoard, TaskDetail, TaskProposal } from "@shared/tasks/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
@@ -77,3 +77,36 @@ export const putInboxItem = (projectId: number, item: InboxItem): void => boardS
 
 /** タスクにした・ゴミ箱に入れた候補を一覧から外す */
 export const forgetInboxItem = (projectId: number, path: string): void => boardStore.update(projectId, (board) => withoutInboxItem(board, path));
+
+/**
+ * 確かめ（ID ごと。チャットのカードが、ツールの結果の確かめ ID から読む）。まだ押されていないものは、その対象（タスク・受け箱）の知らせ tasks で
+ * 取り直す（押した・置き換わった・合わなくなったも tasks で届く）。済んだ確かめはもう変わらないので取り直さない
+ */
+const proposalStore: KeyedStore<number, TaskProposal> = createKeyedStore<number, TaskProposal>({
+  load: (proposalId) => tasksApi("GET /api/task-proposals/:proposalId", { params: { proposalId } }),
+  reloadOn: {
+    tasks: (e, id) => {
+      const p = proposalStore.get(id).data;
+      return p !== undefined && p.status === "pending" && e.project_id === p.project_id && (e.number === null || e.number === p.task_number);
+    },
+  },
+});
+
+/** 1 つの確かめ（null なら読まない） */
+export const useTaskProposal = (proposalId: number | null) => useKeyedStore(proposalStore, proposalId ?? undefined);
+
+/** プロジェクトのまだ押されていない確かめ（受け箱の候補の行の下に出す。1 件の画面のないもの） */
+const pendingStore = createKeyedStore<number, TaskProposal[]>({
+  load: (projectId) => tasksApi("GET /api/projects/:projectId/task-proposals", { params: { projectId } }),
+  reloadOn: { tasks: (e, projectId) => e.project_id === projectId },
+  dropOn: { project_deleted: (e) => e.id },
+});
+
+/** まだ押されていない確かめ（enabled でなければ読まない。確かめ待ちの候補があるときだけ読む） */
+export const usePendingProposals = (projectId: number, enabled: boolean) => useKeyedStore(pendingStore, enabled ? projectId : undefined);
+
+/** 押した・しないの応答の確かめを入れる（まだ押されていない一覧からは、知らせを待たずに外す） */
+export function putTaskProposal(p: TaskProposal): void {
+  proposalStore.set(p.id, p);
+  if (p.status !== "pending") pendingStore.update(p.project_id, (list) => (list.some((x) => x.id === p.id) ? list.filter((x) => x.id !== p.id) : list));
+}

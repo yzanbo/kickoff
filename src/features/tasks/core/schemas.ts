@@ -11,7 +11,7 @@ const text = z.string().max(TASK_TEXT_MAX);
 const reason = z.string().max(TASK_TEXT_MAX);
 
 export const newTaskSchema = z.union([z.object({ name }).strict(), z.object({ from_inbox: repoPath }).strict()]);
-export const taskPatchSchema = z.object({ state: z.enum(TASK_STATES).optional(), cancel_reason: reason.optional(), name: name.optional() });
+export const taskPatchSchema = z.object({ state: z.enum(TASK_STATES).optional(), cancel_reason: reason.optional(), name: name.optional(), archive_chats: z.boolean().optional() });
 export const newStepSchema = z.object({ text, after: z.number().int().positive().nullable().optional() });
 export const stepPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional() });
 export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });

@@ -50,6 +50,8 @@ export function taskRoutes(d: { projectParam: Param<Project>; service: TaskServi
         if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
         if (body.state !== undefined) await edits.setState(projectId, number, body.state, "user", { reason: body.cancel_reason });
         else if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
+        // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
+        if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));
         return s.detail(projectId, number);
       },
     },
@@ -123,6 +125,8 @@ export function taskRoutes(d: { projectParam: Param<Project>; service: TaskServi
     },
     "POST /api/projects/:projectId/inbox": { body: newInboxSchema, run: ({ projectId, body }) => structure.addInbox(projectId, body) },
     "PATCH /api/projects/:projectId/inbox": { body: inboxPatchSchema, run: ({ projectId, body }) => edits.inbox.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
+    "GET /api/projects/:projectId/task-proposals": { run: ({ projectId }) => proposals.pending(projectId) },
+    "GET /api/task-proposals/:proposalId": { run: ({ proposalId }) => proposals.get(proposalId) },
     "POST /api/projects/:projectId/task-proposals/:proposalId/accept": { body: proposalAnswerSchema, run: ({ projectId, proposalId, body }) => proposals.accept(projectId, proposalId, body) },
     "POST /api/projects/:projectId/task-proposals/:proposalId/reject": { run: ({ projectId, proposalId }) => proposals.reject(projectId, proposalId) },
   });

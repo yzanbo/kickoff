@@ -41,6 +41,16 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
   };
 
   return {
+    /** 1 つの確かめ（済んだものも。ないものは 404） */
+    get(id: number): TaskProposal {
+      const p = s.records.proposals.get(id);
+      if (!p) throw new NotFound("確かめが見つかりません");
+      return publicProposal(p);
+    },
+
+    /** プロジェクトのまだ押されていない確かめ（古い順） */
+    pending: (project: Project): TaskProposal[] => s.records.proposals.pendingOf(project.id).map(publicProposal),
+
     /** 出す（いまの状態で押せないものは断る。同じ種類のまだ押されていないものは置き換わる） */
     async propose(project: Project, input: ProposeInput): Promise<TaskProposal> {
       const row = input.number !== null ? s.require(project, input.number) : null;

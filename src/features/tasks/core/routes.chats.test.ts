@@ -1,5 +1,5 @@
 // API のテスト: タスクとチャットのつながり（つなぐ・外す・つなぎ替える・子孫の引き継ぎ・ファイルのチャット・チャットに添えるタスクと知らせ・
-// ほかのプロジェクトへ移す・親から外す・タスクを消す・確かめのつなぎ替えとアーカイブ）。共通の準備は testing/testServer.ts
+// ほかのプロジェクトへ移す・親から外す・タスクを消す・確かめのつなぎ替えとアーカイブ・人の済・取消のアーカイブ）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -208,4 +208,26 @@ test("確かめ「つなぎ替える」を押すとつなぎ替わり、済の�
   assert.equal((await accept(propose(b, "done"), { archive_chats: true })).status, 200);
   const chats = (await detail(b)).chats;
   assert.deepEqual(chats.map((x) => [x.id, x.archived_at !== null]).sort(), [[c.id, true], [child.id, true]].sort());
+});
+
+test("人が済・取消にするとき archive_chats を付けると、つないだチャットもしまう（付けなければしまわない。ほかの移り方では何もしない）", async () => {
+  const { api, projectId, create, chat, link, detail } = setupLinks();
+  const n = await create("しまう");
+  const c = chat({ title: "続き" });
+  const child = chat({ title: "子", parent_chat_id: c.id });
+  await link(n, c.id);
+  const patch = (body: { state: "running" | "done" | "cancelled"; cancel_reason?: string; archive_chats?: boolean }) =>
+    api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body });
+  const archived = async () => (await detail(n)).chats.map((x) => [x.id, x.archived_at !== null]).sort();
+
+  await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: n }, body: { text: "やる" } });
+  await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: n } });
+  assert.equal((await patch({ state: "running", archive_chats: true })).status, 200);
+  assert.equal((await patch({ state: "done" })).status, 200);
+  assert.deepEqual(await archived(), [[c.id, false], [child.id, false]].sort());
+
+  // 済から戻して取消にする（子チャットは親と一緒にしまう）
+  assert.equal((await patch({ state: "running" })).status, 200);
+  assert.equal((await patch({ state: "cancelled", cancel_reason: "やめた", archive_chats: true })).status, 200);
+  assert.deepEqual(await archived(), [[c.id, true], [child.id, true]].sort());
 });
