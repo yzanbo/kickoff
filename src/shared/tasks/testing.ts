@@ -1,6 +1,6 @@
 // タスクのテストのデータ（テストからだけ使う）
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import type { InboxItem, TaskBoard, TaskSummary } from "./types";
+import type { InboxItem, TaskBoard, TaskDetail, TaskSummary } from "./types";
 
 /** 一覧の 1 行のタスク（検討中・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */
 export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}): TaskSummary {
@@ -34,6 +34,11 @@ export function makeInboxItem(path: string, patch: Partial<InboxItem> = {}): Inb
     pending_proposals: 0,
     ...patch,
   };
+}
+
+/** 1 件の画面（ステップ・参考資料・確かめ・記録なし。要るものはテストが渡す） */
+export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}): TaskDetail {
+  return { task: makeTaskSummary(number), steps: [], refs: [], chats: [], proposals: [], events: [], ...patch };
 }
 
 /** ツールパネルの一覧（「タスク/」がある・空） */

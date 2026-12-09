@@ -5,8 +5,10 @@ import { TASK_SEARCH_MAX, type InboxItem, type TaskSearchResult, type TaskState,
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
+import { useAllProjectChats, useChatStates } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { boardView } from "@/features/tasks/ui/boardModel";
+import { taskChatStates } from "@/features/tasks/ui/chatDotModel";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { addInboxItem, inboxToTask } from "@/features/tasks/ui/taskActions";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
@@ -27,7 +29,7 @@ export const foldKey = {
 
 /**
  * タスクの一覧の状態と操作: 一覧の店・検索（空でなければコアで探し、届くまで前の絞り込みのまま）・まとまりの開閉（検索の間は開いて見せる）・
- * 右クリック・「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、受け箱の候補はそのノート）
+ * 右クリック・「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、受け箱の候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
  */
 export function useTaskList(nav: TaskNav) {
   const { projectId } = nav;
@@ -49,6 +51,8 @@ export function useTaskList(nav: TaskNav) {
   const folds = useFolds("tasks", keys);
   const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
   const menu = useContextMenu<ListMenuTarget>();
+  const chats = useAllProjectChats(projectId);
+  const { stateOf } = useChatStates();
 
   const openInbox = (item: InboxItem) => openNoteFrom(nav, inboxNotePath(item.path));
   return {
@@ -60,6 +64,8 @@ export function useTaskList(nav: TaskNav) {
     /** 検索の結果を待っている（初めての検索で、まだ何も出していない） */
     waiting: searching && hits === null && search.loading,
     view,
+    /** タスクの番号 → つながるチャット（アーカイブしていないもの）の状態（行の点） */
+    chatStates: taskChatStates(chats, stateOf),
     /** 読めなかった一覧を読み直す */
     retry: () => reloadTaskBoard(projectId),
     menu,

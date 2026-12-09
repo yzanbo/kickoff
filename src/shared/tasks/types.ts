@@ -164,7 +164,8 @@ export type TaskEventDetail =
   | { kind: "renamed"; from: string; to: string }
   | { kind: "cancel_reason"; reason: string }
   | { kind: "chat_linked"; chat_id: number; title: string }
-  | { kind: "chat_unlinked"; chat_id: number; title: string; moved: boolean }
+  /** moved = ほかのタスクへつなぎ替えた・left_project = チャットをほかのプロジェクトへ移したので外れた */
+  | { kind: "chat_unlinked"; chat_id: number; title: string; moved: boolean; left_project: boolean }
   | { kind: "proposal"; proposal_id: number; proposal: ProposalKind; result: "accepted" | "rejected" };
 
 /** 記録（タスクごとの、変わったことの履歴） */
@@ -222,6 +223,12 @@ export interface NewRefBody {
   kind: TaskRefKind;
   target: string;
   memo?: string | null;
+}
+
+/** チャットを直につなぐ（同じプロジェクトのチャットだけ。ほかのタスクにつながっていれば relink を付けたときだけつなぎ替える） */
+export interface LinkChatBody {
+  chat_id: number;
+  relink?: boolean;
 }
 
 /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md。content は本文） */

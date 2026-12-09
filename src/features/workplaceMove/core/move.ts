@@ -22,6 +22,15 @@ export interface WorkplaceMoveDeps {
   sessionTrash?: SessionTrash;
   /** 新しい会話に渡す会話の記録の長文を置く添付の保存先（作業場所を移しても会話を続けられない AI のとき） */
   uploads: Pick<UploadStore, "save" | "resolve">;
+  /** ほかのプロジェクトへ移し終えたとき（上の機能が登録したもの。元のプロジェクトのものとのつながりを外す） */
+  projectMoved?: (moved: ProjectMoved) => void;
+}
+
+/** ほかのプロジェクトへ移したチャット（移したあと）と、元のプロジェクト・AI が移したか */
+export interface ProjectMoved {
+  chat: Chat;
+  fromProjectId: number;
+  byAi: boolean;
 }
 
 export interface WorkplaceMoveInput {
@@ -44,6 +53,8 @@ export interface WorkplaceMoveInput {
   busy?: number;
   /** 先にこのチャットのワークツリーを片付けてから移した */
   afterFinish?: boolean;
+  /** AI の予約で移した（ほかのプロジェクトへ移したとき、上の機能が誰が移したかを残す） */
+  byAi?: boolean;
 }
 
 /**
@@ -91,8 +102,10 @@ export async function moveChatWorkplace(deps: WorkplaceMoveDeps, chatId: number,
   const point = resumePointBefore(store.events.list(chatId));
   if (handoff) store.chats.update(chatId, { session_id: null, context_tokens: null, context_window: null });
   if (target.id !== chat.project_id) {
-    // 別のプロジェクトへ: グループ・作業場所・ブランチは元のプロジェクトのものなので外す（作業場所は移った先の本体）
+    // 別のプロジェクトへ: グループ・作業場所・ブランチは元のプロジェクトのものなので外す（作業場所は移った先の本体）。
+    // 上の機能が持つ元のプロジェクトのもの（タスクとのつながり）も、プロジェクトが変わったところで外させる
     store.chats.move(chatId, target.id);
+    deps.projectMoved?.({ chat: store.chats.get(chatId)!, fromProjectId: chat.project_id, byAi: input.byAi === true });
     if (input.worktreePath !== null) store.chats.setWorkplace(chatId, input.worktreePath, toBranch);
   } else {
     // 利用者・AI が移したら、移した先のいまのブランチを書く。片付け・フォルダの付け替えは、最後に作業したブランチを残す。

@@ -26,6 +26,7 @@ export function eventText(detail: TaskEventDetail): string {
     case "chat_linked":
       return `チャット「${detail.title}」をつないだ`;
     case "chat_unlinked":
+      if (detail.left_project) return `チャット「${detail.title}」をほかのプロジェクトへ移したので外れた`;
       return detail.moved ? `チャット「${detail.title}」をほかのタスクへつなぎ替えた` : `チャット「${detail.title}」を外した`;
     case "proposal":
       return `確かめ「${PROPOSAL_KIND_LABELS[detail.proposal]}」を${detail.result === "accepted" ? "押した" : "しないにした"}`;

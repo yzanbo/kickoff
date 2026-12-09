@@ -1,7 +1,7 @@
 // タスクの取り決め（ルートは src/features/tasks/core/routes.ts）。:number はプロジェクトの中のタスクの番号。
 // 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
 import { empty, route, type Contract } from "@shared/foundation/contract";
-import type { InboxItem, InboxPatch, NewInboxBody, NewRefBody, NewStepBody, NewTaskBody, StepPatch, TaskBoard, TaskDetail, TaskPatch, TaskProposal, TaskSearchResult } from "./types";
+import type { InboxItem, InboxPatch, LinkChatBody, NewInboxBody, NewRefBody, NewStepBody, NewTaskBody, StepPatch, TaskBoard, TaskDetail, TaskPatch, TaskProposal, TaskSearchResult } from "./types";
 
 /** 確かめを押すときの中身（取消の確かめは理由が要る。archive_chats はつないだチャットもアーカイブする） */
 export interface ProposalAnswer {
@@ -32,6 +32,13 @@ export const taskContract = {
   "POST /api/projects/:projectId/tasks/:number/refs": route<NewRefBody, TaskDetail>({ status: 201 }),
   "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": route<{ memo: string | null }, TaskDetail>(),
   "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": route<never, TaskDetail>(),
+  /**
+   * チャットを直につなぐ（同じプロジェクトのチャットだけ。ほかのプロジェクトは 400。ほかのタスクにつながっていれば、relink を付けなければ 409。
+   * 子孫は引き継ぐ。記録に残し、知らせの tasks（前と後のタスク）と chat（チャットと子孫）を出す）
+   */
+  "POST /api/projects/:projectId/tasks/:number/chats": route<LinkChatBody, TaskDetail>({ status: 201 }),
+  /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
+  "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
   /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md を作る。同じ名前があれば 409） */
   "POST /api/projects/:projectId/inbox": route<NewInboxBody, InboxItem>({ status: 201 }),
   /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */

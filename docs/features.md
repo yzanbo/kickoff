@@ -487,6 +487,11 @@
 | TSK-011 | 記録（人か AI か・いつ・何が変わったか） | tasks | T:tasks/routes,taskEventModel |
 | TSK-012 | 名前を変える・消す（フォルダはゴミ箱へ。番号は使い直さない） | tasks | T:tasks/routes,M |
 | TSK-013 | 外でフォルダの名前を変えた・動かしたあとも見つけ直す・控えから取り込む | tasks | T:tasks/folders,tasks/routes |
+| TSK-014 | チャットをタスクにつなぐ・外す・つなぎ替える（1 件の画面の「＋」・チャットの右クリック。ほかのタスクからは確かめてつなぎ替え、両方の記録に残す） | tasks | T:tasks/routes.chats,taskChatModel,M |
+| TSK-015 | 子チャットはいちばん近い先祖のタスクを引き継ぐ（外すと子孫も外れる）。タスクのフォルダの中のノートのチャットはファイルのチャット（外せない） | tasks | T:tasks/chatLinks,tasks/routes.chats |
+| TSK-016 | 1 件の画面の「チャット」の欄（直につないだチャットの下に子チャット・ファイルのチャット・アーカイブを畳む。押して開く・× と右クリックで外す） | tasks | T:taskChatModel,M |
+| TSK-017 | 一覧の行に、つながるチャットのいちばん強い状態の点（重ねると状態ごとの数） | tasks | T:chatDotModel,M |
+| TSK-018 | チャットをほかのプロジェクトへ移すと外して記録に残す・タスクを消してもチャットは残り、つながりだけ外れる | tasks | T:tasks/routes.chats |
 
 ## CODE コードと Git
 

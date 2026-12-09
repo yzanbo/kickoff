@@ -24,11 +24,11 @@
 - まとまりのキーはプロジェクトを根にした道のりの形（`p3/g5/status:read`）。開閉の記憶・React の key・タブのまとまりにそのまま使う。
 - 状態ごとの数は `stateCounts`、角の丸は `cornerCounts` だけで数える（`bucketChats` の `counts`・`chatsByState` も）。
 - 状態のバッジの印は行と同じ `StatusSlot`（`bucketMark`）。
-- 開閉は `ui:fold` 1 つに `<場所>:<キー>` で覚え、`@/foundation/ui/hooks/useFold.ts` を通す。
+- 開閉は `ui:fold` 1 つに `<場所>:<キー>` で覚え、`useFold` を通す。
 - まとめ方の選択肢と文言はサイドバーとタブの列で共通（`CHAT_GROUPINGS`）、覚えるのは別々。まとめ方・並び順はすべてのプロジェクトに効く 1 つの設定。
 - 手動の並びはプロジェクトの中の 1 本（`Chat.position`）。どの並び順でも落とすと見えている並びのまま保存し、手動に切り替える。
 - 行の一覧は `ChatRowList` で描く（`ul.chat-rows` に手で `.map` を書かない）。
-- 右クリックと「…」はパネルのタブと同じ `ChatMenuItems` / `DraftMenuItems`（「移す」は `ui/menu/MoveItems.tsx`）。固定・アーカイブ・削除のボタンを行に並べない。
+- 右クリックと「…」はパネルのタブと同じ `ChatMenuItems` / `DraftMenuItems`（「移す」は `MoveItems.tsx`、上の機能は `chatMenuActions`）。固定・アーカイブ・削除のボタンを行に並べない。
 - 複数選択はサイドバー全体で 1 つ（範囲は画面の並び `visibleRows` の押した行から。ボードも同じ）。消えたものは外す。
 
 ## 落とし穴

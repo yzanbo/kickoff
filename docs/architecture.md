@@ -93,7 +93,7 @@ scripts/  docs/    道具と文書
 | 29 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
 | 30 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 31 | `notes` | ノート |
-| 32 | `tasks` | タスク（受け箱・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ） |
+| 32 | `tasks` | タスク（受け箱・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり） |
 | 33 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
 | 34 | `terminal` | ターミナルと下のパネル |
 | 35 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
@@ -271,6 +271,7 @@ scripts/  docs/    道具と文書
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせず DB に残す（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 状態・つなぎ・確かめの結果の履歴（人か AI か・いつ） |
+| タスクのつながり / ファイルのチャット | `ChatTask`・`TaskLink`・表 `task_chats` | チャットが入るタスク（1 つ）。直につなぐ・子チャットは親から引き継ぐ / タスクのフォルダの中のノートのチャット（外せない） |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |

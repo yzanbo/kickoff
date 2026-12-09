@@ -19,3 +19,4 @@ export const refPatchSchema = z.object({ memo: text.nullable() });
 export const newInboxSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional() });
 export const inboxPatchSchema = z.object({ path: repoPath, state: z.enum(INBOX_STATES), cancel_reason: reason.optional() });
 export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional(), archive_chats: z.boolean().optional() });
+export const linkChatSchema = z.object({ chat_id: z.number().int().positive(), relink: z.boolean().optional() });

@@ -23,7 +23,7 @@ import type { SessionTrash } from "./sessionSwitch";
 import { ChatRemover } from "./tools/aiChatRemove";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { TurnContributor } from "./run/turn/contributor";
-import type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+import type { ChatAttachments, ChatDetachPort, ChatTaskOf, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
@@ -57,7 +57,8 @@ export { resumePointBefore } from "./sessionPoints";
 export { continuationAt, copyAbilityOf, copyExactly, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
-export type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
 export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "./routes/schemas";
@@ -116,6 +117,8 @@ export interface ChatApi {
   sessionTrash: SessionTrash;
   /** 子チャットを親から外す関数を受ける（childChats が createChildChats の中で登録する。AI の update_chat の parent_id） */
   provideDetach(port: ChatDetachPort): void;
+  /** チャットに添えるタスク（Chat の task）を決める関数を受ける（tasks が createTasks の中で登録する。なければどのチャットも null） */
+  provideTaskOf(fn: ChatTaskOf): void;
   /** AI の切り替えの準備と確定を受ける（providerSwitch が createProviderSwitch の中で登録する） */
   provideProviderSwitch(port: ProviderSwitchPort): void;
   /** 実行に足すもの（環境変数・フォルダ・システムプロンプトの節・添える文脈・作業の終わりにすること）を登録する（上の機能が createX の中で呼ぶ。AI のツールは CoreFeature.aiTools） */
@@ -139,7 +142,17 @@ export interface ChatApi {
 /** チャットの実行（殻 ChatRunner・承認・起動したときの再開の確かめ・削除の予約・自動のアーカイブ・チャットとプロジェクトのゴミ箱の扱い）。エージェントは先に止める */
 export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature<ChatApi> {
   const { bus } = k;
-  const store: ChatStoreDeps = { ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions), db: k.db, settings: k.settings, projects: deps.projects.store, groups: deps.groups.store, trash: deps.trash.items, snippets: deps.snippets, aiDefaults: deps.ai.defaults };
+  let taskOf: ChatTaskOf | null = null;
+  const store: ChatStoreDeps = {
+    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf),
+    db: k.db,
+    settings: k.settings,
+    projects: deps.projects.store,
+    groups: deps.groups.store,
+    trash: deps.trash.items,
+    snippets: deps.snippets,
+    aiDefaults: deps.ai.defaults,
+  };
   // グループを消したら、中のチャットをグループなしに戻して知らせる
   deps.groups.useMembers({
     idsIn: (group) => store.chats.list({ projectId: group.project_id, includeArchived: true }).flatMap((c) => (c.group_id === group.id ? [c.id] : [])),
@@ -227,6 +240,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       sessionsElsewhere,
       sessionTrash,
       provideDetach: (port) => runner.provide({ detach: port }),
+      provideTaskOf: (fn) => void (taskOf = fn),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       addTurnContributor: (c) => void contributors.push(c),
       onForget: (fn) => runner.onForget(fn),

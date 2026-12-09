@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Copy, Image as ImageIcon, MessageSquarePlus, PanelRight, Pencil, Pin, Trash2, Unlink } from "lucide-react";
-import type { ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { itemKeys } from "@/foundation/ui/kit/keys";
@@ -10,6 +10,7 @@ import { openNewProject } from "@/features/projects/ui";
 import { DetachSubmenu } from "@/features/childChats/ui";
 import { manageImageHosts } from "@/features/remoteImages/ui";
 import { WorkplaceMoveItem } from "@/features/workplaceMove/ui";
+import { chatMenuActions, preloadChatMenuActions } from "./chatMenuActions";
 import { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./MoveItems";
 
 /** 新しいチャットの既定の開き方（そのプロジェクトのチャットのパネルで、同じグループ・作業場所） */
@@ -18,7 +19,8 @@ const openNewChatAt = (place: NewChatPlace) => openTarget({ kind: "newChat", pro
 /**
  * チャットの右クリックのメニューの項目（サイドバーの行・ボードのカード・パネルのチャットのタブで共通。どこで右クリックしても同じ並びにする）:
  * 新しいチャット（同じグループ・作業場所。NewChatItem）・子チャットを作成 ｜ 開く・その場所だけの項目（before。分けて開く・動きを見るなど）｜
- * 整理 = 名前を変更・既読 / 未読・固定 ｜ 移す = 親から外す（子チャット）/ グループを変更（親のないチャット）・作業場所を変更・プロジェクトを変更 ｜
+ * 整理 = 名前を変更・既読 / 未読・固定 ｜ 移す = 親から外す（子チャット）/ グループを変更（親のないチャット）・作業場所を変更・プロジェクトを変更・
+ * 上の機能の項目（タスクにつなぐ・外すなど。拡張点 chatMenuActions） ｜
  * その他 = セッション ID をコピー・画像の表示を許可したサイト・GitHub との結び付きを外す ｜ しまう = アーカイブ・削除 ｜ after（タブの表示・タブを閉じるなど）。
  * あまり使わないもの（その他・しまう）は下へ寄せる。
  * 「グループを変更」「プロジェクトを変更」に乗せる・押すと、横にグループ・プロジェクトの一覧（GroupPickFlyout / ProjectPickFlyout）を開く
@@ -45,6 +47,8 @@ export function ChatMenuItems({
   before?: ReactNode;
   after?: ReactNode;
 }) {
+  // 上の機能の項目の部品を先に読む（初めて開いたメニューで、項目が遅れて並ばないように）
+  useEffect(() => preloadChatMenuActions(), []);
   // 新しいグループの名前を聞いて作り、このチャットをそこへ移す
   const createGroupAndMove = async () => {
     const group = await askNewGroup(chat.project_id);
@@ -121,6 +125,12 @@ export function ChatMenuItems({
           }}
         />
       )}
+      {/* 上の機能の項目（タスクにつなぐ・つなぎ替える・外す。chatMenuActions） */}
+      {chatMenuActions.items().map(({ id, Items }) => (
+        <Suspense key={id} fallback={null}>
+          <Items chat={chat} onClose={onClose} onError={onError} />
+        </Suspense>
+      ))}
       {/* その他の組（あまり使わないので、しまう組のすぐ上に寄せる） */}
       <div className="menu-separator" role="separator" />
       {/* Claude Code で同じ会話を続けるとき（claude --resume <ID>）などに使う */}

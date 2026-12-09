@@ -68,6 +68,10 @@
     "device": "none"
   },
   {
+    "route": "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId",
+    "device": "none"
+  },
+  {
     "route": "DELETE /api/projects/:projectId/tasks/:number/refs/:refId",
     "device": "none"
   },
@@ -1101,6 +1105,10 @@
   },
   {
     "route": "POST /api/projects/:projectId/tasks",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/tasks/:number/chats",
     "device": "none"
   },
   {

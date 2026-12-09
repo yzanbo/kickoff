@@ -1,5 +1,6 @@
 import type { ChatOptionsPatch, EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
 import type { MessageMarks } from "./chatEvent";
+import type { ChatTask } from "./chatTask";
 
 // チャット（エージェントとの会話）: 実行ごとの選択肢・カンバンの列・エージェントの状態・記録されるイベント
 /** 実行ごとに選べるオプション（チャット欄の選択）と、その一部（定義は値の一覧の隣 @shared/settings/types。設定・AI の画面も読む） */
@@ -106,6 +107,8 @@ export interface Chat {
   created_at: string;
   /** 最後に動いた時刻（作った・送った・状態が変わったときに進む。一覧の並び順。印・固定・グループ・作業場所の変更では進めない） */
   active_at: string;
+  /** つながっているタスク（直につないだ・親から引き継いだ・タスクのフォルダの中のノートのチャット。どれでもなければ null。決めるのはタスクの機能） */
+  task: ChatTask | null;
 }
 
 /** チャットの変更（PATCH /api/chats/:chatId。書いた項目だけ変える。group_id が null ならグループなし。作業中はアーカイブできない） */

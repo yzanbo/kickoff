@@ -1,9 +1,12 @@
-// タスクの一覧（プロジェクトごと）と 1 件（プロジェクトと番号ごと）の店。知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる
+// タスクの一覧（プロジェクトごと）と 1 件（プロジェクトと番号ごと）の店。知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。
+// 1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
 import type { InboxItem, TaskBoard, TaskDetail } from "@shared/tasks/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
+import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
 import { withInboxItem, withoutInboxItem, withoutTask, withTask } from "./boardModel";
+import { chatMembershipChanged, withChatUpdate, withoutChat } from "./taskChatModel";
 
 /** 取り直すまでの間隔（Kickoff の外でフォルダを変え、見張りで拾えなかったとき。一覧を読むとコアが置き場を読み直す） */
 const MAX_AGE_MS = 30_000;
@@ -25,14 +28,22 @@ function keyParts(key: string): { projectId: number; number: number } {
   return { projectId: projectId ?? 0, number: number ?? 0 };
 }
 
-const detailStore = createKeyedStore<string, TaskDetail>({
+// 型を書くのは、取り直すかを決める関数が自分の値を読むため（書かないと型が自分に頼って決まらない）
+const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, TaskDetail>({
   load: (key) => tasksApi("GET /api/projects/:projectId/tasks/:number", { params: keyParts(key) }),
-  // number が null の知らせは、いくつものタスク・受け箱・分からないもの（そのプロジェクトの 1 件をすべて取り直す）
+  // 並んでいるチャットの様子（状態・名前）は知らせのまま直す。消したチャットは外す
+  reduce: {
+    chat: (detail, e, key) => withChatUpdate(detail, e.chat, keyParts(key).projectId),
+    chat_deleted: (detail, e) => withoutChat(detail, e.id),
+  },
+  // number が null の知らせは、いくつものタスク・受け箱・分からないもの（そのプロジェクトの 1 件をすべて取り直す）。
+  // チャットが入った・出た（つないだ・子チャットを作った・ノートを動かしたなど）も取り直す（並びのほかのチャットも変わりうる）
   reloadOn: {
     tasks: (e, key) => {
       const { projectId, number } = keyParts(key);
       return e.project_id === projectId && (e.number === null || e.number === number);
     },
+    chat: (e, key): boolean => chatMembershipChanged(detailStore.get(key).data, e.chat, keyParts(key).projectId),
   },
 });
 

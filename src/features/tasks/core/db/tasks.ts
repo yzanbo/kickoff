@@ -30,6 +30,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const steps = taskStepsTable.on(db);
   const refs = taskRefsTable.on(db);
   const selectNext = db.prepare("SELECT next_number FROM task_numbers WHERE project_id = ?");
+  const selectAny = db.prepare("SELECT 1 FROM tasks WHERE project_id = ? LIMIT 1");
   // 次の番号は進めるだけ（小さい番号で書いても戻さない。使った番号を使い直さないため）
   const raiseNext = db.prepare("INSERT INTO task_numbers (project_id, next_number) VALUES (?, ?) ON CONFLICT (project_id) DO UPDATE SET next_number = MAX(next_number, excluded.next_number)");
   const selectCounts = db.prepare(
@@ -39,6 +40,10 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   return {
     get: (projectId: number, number: number): TaskRow | undefined => tasks.one("project_id = ? AND number = ?", [projectId, number]),
     byId: (id: number): TaskRow | undefined => tasks.get(id),
+    /** 覚えたフォルダの名前のタスク（ノートのチャットのノートがどのタスクのフォルダの中か） */
+    byFolder: (projectId: number, folder: string): TaskRow | undefined => tasks.one("project_id = ? AND folder = ?", [projectId, folder]),
+    /** プロジェクトにタスクが 1 つでもあるか（なければチャットのタスクを決めるのに家系をたどらない） */
+    hasAny: (projectId: number): boolean => selectAny.get(projectId) !== undefined,
     list: (projectId: number): TaskRow[] => tasks.list("project_id = ?", [projectId]),
     /** 次に付ける番号（覚えた次の番号と、floor = フォルダ・控えのいちばん大きい番号の次の、大きいほう） */
     nextNumber(projectId: number, floor: number): number {

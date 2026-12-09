@@ -2,15 +2,17 @@
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { TimerHandle } from "@/foundation/core/clock";
-import { Conflict } from "@/foundation/core/errors";
 import { isUnder } from "@shared/foundation/path";
 import { TASK_ROOT } from "@shared/tasks/names";
+import { archiveChatFamily, lineageOf, type ChatApi } from "@/features/chat/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
+import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { createTaskService, type TaskNotes } from "./service";
 import { createTaskStructure } from "./structure";
 import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
+import { createTaskChats } from "./chats";
 import { taskRoutes } from "./routes";
 
 /** ほかの機能に出す API（いまはない。上の機能（sidebar・board）は画面の取り決めでタスクを読む） */
@@ -21,6 +23,10 @@ export interface TasksDeps {
   projects: Pick<ProjectsApi, "param" | "store">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従 */
   notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onTrashed">;
+  /** チャットを読む・知らせ直す・アーカイブする店と、チャットに添えるタスクの登録先 */
+  chat: Pick<ChatApi, "store" | "runner" | "provideTaskOf">;
+  /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
+  workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved">;
 }
 
 /** 外での変更（Finder・AI のシェル）を続けて知らされたとき、置き場を読み直すまで待つ（ミリ秒） */
@@ -30,21 +36,37 @@ const RESYNC_MS = 300;
 export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const notes: TaskNotes = { dirOf: deps.notes.dirOf, ...deps.notes.files };
   const projectOf = (id: number) => deps.projects.store.get(id);
+  const { store, runner } = deps.chat;
+  // 芯とチャットのつながりは互いを使う（芯は 1 件の画面と知らせ直しにタスクのチャットを、つながりは芯の店を）。どちらも呼ぶのは作り終えたあと
   const service = createTaskService({
     db: k.db,
     clock: k.clock,
     log: k.log,
     publish: (e) => k.bus.publish(e),
     notes,
-    chatsOf: () => [],
-    chatsChanged: () => undefined,
+    chatsOf: (project, task) => chats.chatsOf(project, task),
+    chatsChanged: (project, taskIds, previous) => chats.changed(project, taskIds, previous),
   });
-  const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: () => [], republishChats: () => undefined });
+  const chats = createTaskChats({
+    service,
+    chats: store.chats,
+    lineage: (chat) => lineageOf(store.chats, chat),
+    project: projectOf,
+    archiveFamily: (chat) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why) }, chat),
+  });
+  // chat は決められなかったときに null にして知らせを止めないので、なぜ決められなかったかはここで残す
+  deps.chat.provideTaskOf((chat) => {
+    try {
+      return chats.taskOf(chat);
+    } catch (err) {
+      k.log.warn("チャットのタスクを決められませんでした", err);
+      return null;
+    }
+  });
+  deps.workplaceMove.onProjectMoved((moved) => chats.projectMoved(moved));
+  const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
   const edits = createTaskEdits(service, k.clock);
-  const proposals = createTaskProposals(service, edits, {
-    relinkChat: () => Promise.reject(new Conflict("チャットのつなぎ替えはまだ扱えません")),
-    archiveChats: () => Promise.resolve(),
-  });
+  const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, archiveChats: chats.archiveChats });
   // ノートの操作で動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
@@ -72,7 +94,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   return {
     name: "tasks",
     api: {},
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats })],
     stop: () => {
       stopFollowing();
       for (const t of timers.values()) k.clock.clearTimeout(t);

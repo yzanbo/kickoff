@@ -13,6 +13,7 @@ import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import { createInboxStore, type InboxRow } from "./db/inbox";
+import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createTaskStore, type TaskRow } from "./db/tasks";
 import { createSerialWriter, readTaskBackup, writeInboxBackup, writeTaskBackup, type TaskBackup } from "./backup";
@@ -36,8 +37,8 @@ export interface TaskServiceDeps {
   notes: TaskNotes;
   /** タスクのチャット（直につないだもの・その子孫・フォルダの中のファイルのノートのチャット。アーカイブしたものも） */
   chatsOf(project: Project, task: TaskRow): Chat[];
-  /** タスクの名前・状態が変わったとき、タスクのチャットの表示を知らせ直す（前に添えていたチャットも） */
-  chatsChanged(project: Project, taskIds: readonly number[]): void;
+  /** タスクの名前・状態・フォルダが変わったとき、タスクのチャットの表示を知らせ直す（previous = 変える前のタスクのチャットの ID。外れたものも知らせる） */
+  chatsChanged(project: Project, taskIds: readonly number[], previous?: readonly number[]): void;
 }
 
 export type TaskService = ReturnType<typeof createTaskService>;
@@ -62,6 +63,7 @@ export function createTaskService(deps: TaskServiceDeps) {
   const tasks = createTaskStore(db, clock);
   const records = createTaskRecords(db, clock);
   const inbox = createInboxStore(db, clock);
+  const links = createLinkStore(db, clock);
   const writer = createSerialWriter((err) => log.warn("タスクの控えを書けませんでした", err));
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const locks = new Map<number, Promise<unknown>>();
@@ -140,15 +142,21 @@ export function createTaskService(deps: TaskServiceDeps) {
       if (backup) backupNumbers.set(f.name, backup.number);
     }
     const resolution = resolveFolders(known, scan.folders, backupNumbers);
-    const renamed: TaskRow[] = [];
-    for (const t of known) {
+    const moves = known.flatMap((t) => {
       const folder = resolution.found.get(t.id);
-      if (folder && folder !== t.folder) renamed.push(tasks.update(t.id, { folder }));
-    }
-    if (renamed.length > 0) {
+      return folder && folder !== t.folder ? [{ t, folder }] : [];
+    });
+    if (moves.length > 0) {
+      // 外で名前を変えたフォルダの中のノートのチャットは付いてこない（ノートの場所が古いまま）ので、覚え直す前のタスクのチャットも知らせ直す
+      const before = moves.flatMap(({ t }) => deps.chatsOf(project, t).map((c) => c.id));
+      const renamed = moves.map(({ t, folder }) => tasks.update(t.id, { folder }));
       for (const t of renamed) await backupTask(project, t.id);
       changed(project, null);
-      deps.chatsChanged(project, renamed.map((t) => t.id));
+      deps.chatsChanged(
+        project,
+        renamed.map((t) => t.id),
+        before,
+      );
     }
     return { scan, resolution, backupNumbers };
   };
@@ -197,6 +205,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     tasks,
     records,
     inbox,
+    links,
     rootOf,
     folderPathOf,
     serial,

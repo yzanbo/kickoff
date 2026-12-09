@@ -4,6 +4,7 @@ import { storage } from "./storage";
 export { askNewGroup, MoveToGroupItem, MoveToProjectItem } from "./menu/MoveItems";
 export { ChatMenuItems } from "./menu/ChatMenuItems";
 export { ChatMenu } from "./menu/ChatMenu";
+export { chatMenuActions, type ChatMenuActionProps } from "./menu/chatMenuActions";
 export { BucketColorItem } from "./BucketColorItem";
 export type { DraftTabSpot } from "./manualOrder";
 export { ChatSelectionContext, keepRowFocus, rowChatOrder, useChatSelection, useChatSelectionState, visibleRows, type ChatSelection } from "./selection/chatSelection";

@@ -130,6 +130,13 @@ export const taskRefsTable = table(
   { order: "position, id", position: { column: "position", base: 0, group: "task_id" } },
 );
 
+/** チャットとタスクのつながり（チャットごとに 1 行。task_id が null = 親からの引き継ぎを外した） */
+export const taskChatsTable = table(
+  "task_chats",
+  { chat_id: col.int(), task_id: col.int().nullable(), linked_by: col.text<Actor>(), linked_at: col.time() },
+  { key: "chat_id", order: "chat_id" },
+);
+
 /** 済・取消にした（戻した）受け箱の候補 */
 export const inboxItemsTable = table(
   "inbox_items",

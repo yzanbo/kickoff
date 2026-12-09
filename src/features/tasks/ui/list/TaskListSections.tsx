@@ -1,10 +1,13 @@
 import { Folder, FolderX, Mailbox } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
+import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { INBOX_STATE_LABELS, type InboxItem, type TaskSummary } from "@shared/tasks/types";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
+import { StatusSlot, summaryState } from "@/features/chat/ui";
 import type { InboxView, StateGroupView } from "@/features/tasks/ui/boardModel";
+import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
 import { TaskStateBadge } from "@/features/tasks/ui/TaskState";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { foldKey, type TaskListState } from "./useTaskList";
@@ -19,7 +22,20 @@ function PendingMark({ count }: { count: number }) {
   );
 }
 
-/** タスクの行（番号・名前・ステップの進み・印。取消は名前の下に理由の 1 行目） */
+/**
+ * つながるチャットの状態の点（いちばん強い状態。作業中でほかに未読があれば緑の点を重ねる）。乗せると状態ごとの数。
+ * 乗せた文は StatusSlot の title（data-tip と重ねない）。チャットがなければ出さない
+ */
+function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined }) {
+  if (!states?.length) return null;
+  return (
+    <span className="task-row-mark">
+      <StatusSlot {...summaryState(states)} label={chatStatesTip(states)} />
+    </span>
+  );
+}
+
+/** タスクの行（番号・名前・ステップの進み・チャットの状態の点・確かめ待ちの印。取消は名前の下に理由の 1 行目） */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
@@ -35,12 +51,13 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
           <FolderX size={13} aria-label="フォルダが見つかりません" />
         </span>
       )}
-      <PendingMark count={task.pending_proposals} />
       {progress && (
         <span className="task-row-progress muted" data-tip={`ステップ ${progress}（チェック済み / 全部）`}>
           {progress}
         </span>
       )}
+      <ChatStatesMark states={s.chatStates.get(task.number)} />
+      <PendingMark count={task.pending_proposals} />
     </button>
   );
 }
