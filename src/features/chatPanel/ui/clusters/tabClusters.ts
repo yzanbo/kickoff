@@ -3,8 +3,8 @@ import type { PanelTab } from "@/features/panel/ui";
 import type { NewChatDraft } from "@/features/composer/ui";
 import { sortBuckets, type BucketHead } from "@/features/chatList/ui";
 
-/** ブラウザなど、どのグループ・作業場所にも入らないタブのまとまり（いちばん後ろに置く） */
-export const OTHER_CLUSTER: BucketHead = { key: "other", kind: "other", label: "その他", title: "グループ・作業場所に入らないタブ（ブラウザなど）" };
+/** ブラウザなど、どのグループ・作業場所・タスクにも入らないタブのまとまり（いちばん後ろに置く） */
+export const OTHER_CLUSTER: BucketHead = { key: "other", kind: "other", label: "その他", title: "どのまとまりにも入らないタブ（ブラウザなど）" };
 
 /** タブのまとまりを決めるのに使うもの（useTabClusters が、いまのまとめ方・サイドバーのチャット・ワークツリーの一覧から作る） */
 export interface ClusterResolver {
@@ -21,7 +21,7 @@ export interface ClusterResolver {
 }
 
 /**
- * タブがどのまとまりに入るか（グループ別・作業場所別にまとめるとき）: チャットはそのチャットのまとまり（まだ届いていなければ作成先（グループなし・本体））、
+ * タブがどのまとまりに入るか（グループ別・作業場所別・タスク別にまとめるとき）: チャットはそのチャットのまとまり（まだ届いていなければ作成先（グループなし・本体・タスクなし））、
  * 新しいチャットは作成先、ターミナルは開いたフォルダ。ほか（ブラウザ・右の欄のタブ）は「その他」
  */
 export function tabClusterOf(tab: PanelTab, resolve: ClusterResolver): BucketHead {
@@ -39,11 +39,11 @@ export function tabClusterOf(tab: PanelTab, resolve: ClusterResolver): BucketHea
 
 /** タブのまとまり（見出しは bucketChats と同じ形・同じキー。サイドバーの見出し・ボードのレーンと同じまとまり） */
 /**
- * まとまりのチップの名前を省略するときの 1 文字（「まとまりの名前を省略」。グループはグループ名・本体は「本」・ワークツリーはブランチ名の頭。
+ * まとまりのチップの名前を省略するときの 1 文字（「まとまりの名前を省略」。グループはグループ名・本体は「本」・ワークツリーはブランチ名・タスクはタスクの名前（番号でなく）の頭。
  * いくつかのプロジェクトが並ぶときにチップの名前の前に添えるプロジェクト名は使わない）。サロゲートペア（絵文字など）は切らない
  */
 export function clusterInitial(head: BucketHead): string {
-  const name = head.group?.name ?? (head.place?.kind === "main" ? "本体" : head.place?.name) ?? head.label.split(" · ").pop() ?? head.label;
+  const name = head.task?.name ?? head.group?.name ?? (head.place?.kind === "main" ? "本体" : head.place?.name) ?? head.label.split(" · ").pop() ?? head.label;
   return Array.from(name.trim())[0] ?? "";
 }
 

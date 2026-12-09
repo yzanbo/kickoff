@@ -3,7 +3,8 @@
  *
  * まとまりのキーは 1 つの形にそろえる: プロジェクトを根にした道のり。
  *   プロジェクト "p3" / グループ "p3/g5" / グループなし "p3/ungrouped" / 作業場所 "p3/w:main"・"p3/w:<フォルダ>"・"p3/w:branch:<ブランチ>" /
- *   固定 "p3/pinned" / アーカイブ済み "p3/archived" / 状態 "status:running"（プロジェクトの中なら "p3/status:running"）。
+ *   固定 "p3/pinned" / アーカイブ済み "p3/archived" / 状態 "status:running"（プロジェクトの中なら "p3/status:running"）/
+ *   タスク "p3/t:63"・タスクなし "p3/t:none" / タスクの状態 "ts:running"・"ts:none"（プロジェクトの中なら "p3/ts:running"）。
  * 中の階層は親のキーに "/" でつなぐ（"p3/g5/status:read"・"p3/archived/w:main/status:read"）。
  * 開閉の記憶・React の key・タブのまとまりのキーに、そのまま使う（どこで分けても、同じまとまりは同じキー）。
  *
@@ -11,13 +12,16 @@
  * - もうないグループ（消した・まだ読み込んでいない）のチャット・下書きは「No Group」に入れる
  * - プロジェクトで分けるときに並び projects を渡したら、そこにあるプロジェクトのまとまりだけを作る（全プロジェクトのボード: しまったものは出さない）
  * - 下書きの行き先: グループ = 作成先のグループ / プロジェクト = そのプロジェクト / 作業場所 = そのプロジェクトの本体
- *   （新しいチャットは本体で始まり、作業場所は送るときに選ぶため）/ 状態 = 入れない（下書きは別に並べる）
+ *   （新しいチャットは本体で始まり、作業場所は送るときに選ぶため）/ タスク = タスクなし / 状態・タスクの状態 = 入れない（下書きは別に並べる）
+ * - タスク・タスクの状態はチャットに添えたタスク（Chat.task。同じプロジェクトのタスクだけ）で分ける
  * - 並び: プロジェクトの順（渡した並び → ほかは出てきた順）、その中は 固定 → グループ（サイドバーと同じ並び）・作業場所（本体 → ワークツリー
- *   （名前順）→ フォルダなし）・状態（作業中 → 回答待ち → 未読 → 既読）→ グループなし、いちばん後ろにアーカイブ済み → その他。
+ *   （名前順）→ フォルダなし）・状態（作業中 → 回答待ち → 未読 → 既読）・タスク（タスクの一覧と同じ compareTasks）・タスクの状態（流れの順）
+ *   → グループなし・タスクなし、いちばん後ろにアーカイブ済み → その他。
  *   まとまりの中のチャットは最後に動いた順
  * - アーカイブ済みを各まとまりの中に入れる（archived: "perBucket"）ときは、いちばん外の階層のまとまりの archived に、そのまとまりのアーカイブ済み
  *   （キーは "p3/g5/archived"）を入れる。アーカイブ済みだけのまとまり（消えたワークツリーなど）も、そのために作る
  */
+import { compareTasks, TASK_STATES, type ChatTask, type TaskState } from "@shared/chat/chatTask";
 import type { AgentState, BoardColumn, Chat } from "@shared/chat/types";
 import { byUrgency, URGENCY_ORDER } from "@shared/chatList/urgency";
 import type { GitWorktree } from "@shared/foundation/workplace";
@@ -28,15 +32,19 @@ import { chatHead, draftHead, seedHeads } from "./bucketHeads";
 import { byActive } from "@/features/chat/ui";
 import { EMPTY_STATE_COUNTS, stateCounts, type ApprovalIndex, type StateCounts } from "@shared/chat/stateCounts";
 
-/** まとまりの分け方（1 階層） */
-export type BucketBy = "project" | "group" | "worktree" | "status";
+/** まとまりの分け方（1 階層。task = つないだタスク / taskState = つないだタスクの状態） */
+export type BucketBy = "project" | "group" | "worktree" | "status" | "task" | "taskState";
 
 /**
  * まとまりの種類。group = 自分で作ったグループ / ungrouped = グループなし / worktree = 作業場所（ブランチ）/ status = 状態（カンバンの列）/
  * project = プロジェクト / pinned = 固定（抜き出したもの）/ archived = アーカイブ済み（抜き出したもの）/ all = まとめないときの見出しのないまとまり /
- * other = どのまとまりにも入らないもの（パネルのブラウザのタブなど。bucketChats は作らない）/ waiting = 要対応（サイドバーが作る。bucketChats は作らない）
+ * other = どのまとまりにも入らないもの（パネルのブラウザのタブなど。bucketChats は作らない）/ waiting = 要対応（サイドバーが作る。bucketChats は作らない）/
+ * task = タスク / untasked = タスクなし / taskState = タスクの状態（ボードの列。タスクなしの列も）
  */
-export type BucketKind = "project" | "group" | "ungrouped" | "worktree" | "status" | "pinned" | "archived" | "all" | "other" | "waiting";
+export type BucketKind = "project" | "group" | "ungrouped" | "worktree" | "status" | "pinned" | "archived" | "all" | "other" | "waiting" | "task" | "untasked" | "taskState";
+
+/** まとまりのタスク（チャットに添えたタスク・タスクの一覧の行のどちらからも作れる項目） */
+export type BucketTask = Pick<ChatTask, "number" | "name" | "state" | "state_changed_at">;
 
 /** 下書き（送る前の新しいチャット）の作成先 */
 export interface DraftTarget {
@@ -69,6 +77,10 @@ export interface BucketHead {
   column?: BoardColumn;
   /** 要対応の状態の見出し（サイドバーの要対応。列にない failed もある） */
   state?: AgentState;
+  /** task のときのタスク */
+  task?: BucketTask;
+  /** taskState のときの状態（null はタスクなしの列） */
+  taskState?: TaskState | null;
 }
 
 /** チャットを入れたまとまり */
@@ -93,6 +105,8 @@ export interface BucketContext {
   groupsOf?: (projectId: number) => readonly ChatGroup[];
   /** そのプロジェクトのワークツリーの一覧（読み込み中は undefined）。作業場所で分けるとき */
   worktreesOf?: (projectId: number) => GitWorktree[] | undefined;
+  /** そのプロジェクトのタスクの一覧（読み込み中・読めなければ undefined）。タスクで分けるとき（チャットのない検討中・実行待ち・実行中のタスクも出す） */
+  tasksOf?: (projectId: number) => readonly BucketTask[] | undefined;
   /** プロジェクトの並び（と名前）。まとまりをこの順に並べ、プロジェクトで分けるときはまとまりの名前に使う */
   projects?: readonly Project[];
 }
@@ -116,19 +130,30 @@ export interface BucketOptions<D extends DraftTarget = DraftTarget> extends Buck
   drafts?: readonly D[];
   /** まとまりの中のチャットの並び（既定は最後に動いた順 byActive。ボードの並び順 chatComparator） */
   sort?: (a: Chat, b: Chat) => number;
-  /** チャットも下書きもないまとまりも出すか（グループ = そのプロジェクトのグループすべてとグループなし、状態 = すべての列、プロジェクト = projects のすべて） */
+  /**
+   * チャットも下書きもないまとまりも出すか（グループ = そのプロジェクトのグループすべてとグループなし、状態・タスクの状態 = すべての列、プロジェクト = projects のすべて、
+   * タスク = 検討中・実行待ち・実行中のタスクとタスクなし。済・取消のタスクはチャットがあるときだけ）
+   */
   keepEmpty?: boolean | ((head: BucketHead) => boolean);
 }
 
 /** 後ろに置くまとまり（アーカイブ済み → その他）と、プロジェクトの中での並び */
 const TAIL_RANK: Partial<Record<BucketKind, number>> = { archived: 1, other: 2 };
-const KIND_RANK: Partial<Record<BucketKind, number>> = { pinned: 0, ungrouped: 2 };
+const KIND_RANK: Partial<Record<BucketKind, number>> = { pinned: 0, ungrouped: 2, untasked: 2 };
 
-/** 同じ種類のまとまりどうしの並び（グループはサイドバーの並び、作業場所は本体が先、状態はカンバンの列の順） */
+/** タスクの状態の列の順（流れの順。タスクなしはいちばん後ろ） */
+const taskStateRank = (state: TaskState | null): number => (state === null ? TASK_STATES.length : TASK_STATES.indexOf(state));
+
+/**
+ * 同じ種類のまとまりどうしの並び（グループはサイドバーの並び、作業場所は本体が先、状態はカンバンの列の順、タスクはタスクの一覧と同じ順、
+ * タスクの状態は流れの順）
+ */
 function compareWithin(a: BucketHead, b: BucketHead): number {
   if (a.group && b.group) return a.group.position - b.group.position || a.group.id - b.group.id;
   if (a.place && b.place) return compareWorkplaces(a.place, b.place);
   if (a.column && b.column) return byUrgency(a.column, b.column);
+  if (a.task && b.task) return compareTasks(a.task, b.task);
+  if (a.taskState !== undefined && b.taskState !== undefined) return taskStateRank(a.taskState) - taskStateRank(b.taskState);
   return 0;
 }
 
@@ -238,7 +263,7 @@ export function flattenBucketChats(buckets: readonly ChatBucket[]): Chat[] {
 /**
  * そのまとまりで始める新しいチャットの作成先（グループ・No Group・作業場所の見出しの右クリックの「新しいチャット」。サイドバー・タブのまとまりのチップ・ボードで共通）。
  * グループはそのグループ、No Group はグループなし、作業場所は本体・そのワークツリー。フォルダが見つからない作業場所、
- * 状態・固定・アーカイブ済みなど場所の決まらないまとまり、プロジェクトの分からないまとまりは null（そこでは始めない）
+ * 状態・固定・アーカイブ済み・タスクなど場所の決まらないまとまり、プロジェクトの分からないまとまりは null（そこでは始めない）
  */
 export function newChatPlaceOf(head: BucketHead, projectId: number | undefined = head.projectId): DraftTarget | null {
   if (projectId === undefined) return null;

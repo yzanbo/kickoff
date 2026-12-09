@@ -3,7 +3,7 @@ import { choice, defineSettings, family, flag, list, number, record, single } fr
 
 export const storage = defineSettings("chatPanel", {
   /** 欄（kanban = チャットタブのパネル / side = 右端のチャット欄 / bottom = フッター）ごとの、タブの列のまとめ方（選べる値はサイドバーのまとめ方と同じ） */
-  tabGrouping: family(choice(["none", "group", "worktree"], "none")),
+  tabGrouping: family(choice(["none", "group", "worktree", "task"], "none")),
   /** タブのまとまりのチップの名前を、頭の 1 文字だけにするか（すべての欄で共通。初めは省略しない） */
   clusterShort: flag(),
   /** タブの列（グループ別）で隠す、自分で作ったグループの ID（すべてのパネル・ペインで共通。グループなし・固定・アーカイブ済みは隠せない） */

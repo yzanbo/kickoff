@@ -4,7 +4,7 @@ import type { TaskPrompt } from "@shared/tasks/prompts";
 import type { InboxItem, TaskBoard, TaskDetail, TaskProposal } from "@shared/tasks/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
-import { useKeyedStore } from "@/foundation/ui/store/useStore";
+import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
 import { withInboxItem, withoutInboxItem, withoutTask, withTask } from "./boardModel";
 import { chatMembershipChanged, withChatUpdate, withoutChat } from "./taskChatModel";
@@ -50,6 +50,9 @@ const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, Tas
 
 /** そのプロジェクトのタスクの一覧 */
 export const useTaskBoard = (projectId: number) => useKeyedStore(boardStore, projectId);
+
+/** いくつかのプロジェクトのタスクの一覧を引く関数（渡したプロジェクトのどれかの一覧が変わったときだけ新しい関数になる） */
+export const useTaskBoardsOf = (projectIds: readonly number[]) => useKeyedStores(boardStore, projectIds);
 
 /** 一覧を読み直す（読めなかったときの「もう一度」。失敗は店の error に出る） */
 export const reloadTaskBoard = (projectId: number): void => void boardStore.reload(projectId).catch(() => undefined);

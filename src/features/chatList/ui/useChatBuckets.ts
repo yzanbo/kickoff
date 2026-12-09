@@ -2,24 +2,26 @@ import { useCallback, useMemo } from "react";
 import type { Chat } from "@shared/chat/types";
 import { useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
 import { bucketChats, type BucketContext, type BucketHead, type BucketOptions, type ChatBucket, type DraftTarget } from "./buckets";
-import { bucketHueOf, bucketHuesOf } from "./bucketHues";
+import { bucketHueOf, bucketHuesOf, isHuedGrouping } from "./bucketHues";
 import type { ChatGrouping } from "./chatGrouping";
 import { useChatStates } from "@/features/chat/ui";
 import { useGroupsOf } from "@/features/groups/ui";
+import { useTasksOf } from "./chatTasks";
 
 const NO_IDS: readonly number[] = Object.freeze([]);
 
 /**
  * 分け方に要るものだけを読む: グループで分けるならグループ（groupIds のプロジェクト）、作業場所で分けるならワークツリーの一覧
- * （worktreeIds のプロジェクト。省けば groupIds）。どちらもプロジェクトごとに 1 回。渡したプロジェクトの一覧が変わったときだけ新しい形を返す
- * （ほかのプロジェクトの一覧も、読んであれば引ける）
+ * （worktreeIds のプロジェクト。省けば groupIds）、タスクで分けるならタスクの一覧（groupIds のプロジェクト。チャットのないタスクも出すため）。
+ * どれもプロジェクトごとに 1 回。渡したプロジェクトの一覧が変わったときだけ新しい形を返す（ほかのプロジェクトの一覧も、読んであれば引ける）
  */
 export function useBucketContext(by: BucketOptions["by"], groupIds: readonly number[], worktreeIds: readonly number[] = groupIds): Omit<BucketContext, "projects"> {
   const levels: readonly string[] = typeof by === "string" ? [by] : by;
   const { pending } = useChatStates();
   const groupsOf = useGroupsOf(levels.includes("group") ? groupIds : NO_IDS);
   const worktreesOf = useWorktreesOf(levels.includes("worktree") ? worktreeIds : NO_IDS);
-  return useMemo(() => ({ pending, groupsOf, worktreesOf }), [pending, groupsOf, worktreesOf]);
+  const tasksOf = useTasksOf(levels.includes("task") ? groupIds : NO_IDS);
+  return useMemo(() => ({ pending, groupsOf, worktreesOf, tasksOf }), [pending, groupsOf, worktreesOf, tasksOf]);
 }
 
 /**
@@ -47,11 +49,11 @@ export function useChatBuckets<D extends DraftTarget = DraftTarget>(
 }
 
 /**
- * まとまりの色を引く関数（サイドバーのまとまりの見出し・パネルのタブのまとまりで同じ色。bucketHues.ts）。まとめない・色を付けない（on が false）なら
+ * まとまりの色を引く関数（サイドバーのまとまりの見出し・パネルのタブのまとまりで同じ色。bucketHues.ts）。まとめない・タスク別・色を付けない（on が false）なら
  * いつも null。グループ・ワークツリーの一覧は、渡したプロジェクトの分を読む
  */
 export function useBucketHueOf(grouping: ChatGrouping, projectIds: readonly number[], on: boolean): (head: Pick<BucketHead, "key" | "kind" | "group" | "hue">) => number | null {
-  const by = on && grouping !== "none" ? grouping : null;
+  const by = on && isHuedGrouping(grouping) ? grouping : null;
   const ctx = useBucketContext(by ?? [], by ? projectIds : NO_IDS);
   // projectIds は中身が変わったときだけ決め直す
   const ids = JSON.stringify(projectIds);

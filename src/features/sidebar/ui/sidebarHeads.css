@@ -16,7 +16,8 @@
   .drop-target.custom-group-head,
   .chat-rows.drop-target,
   .archive-drop.drop-target,
-  .restore-drop.drop-target {
+  .restore-drop.drop-target,
+  .sidebar-task-drop.drop-target {
     outline: 1px dashed var(--accent);
     outline-offset: -1px;
     background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -48,11 +49,13 @@
 
   /*
    * サイドバーの「アーカイブ済み」へチャットをドラッグしているとき（落とすと、確かめてからアーカイブする。色は上のドロップ先と同じ）と、
-   * アーカイブ済みのチャットを一覧へドラッグしているとき（落とすと、確かめてから戻す .restore-drop）
+   * アーカイブ済みのチャットを一覧へドラッグしているとき（落とすと、確かめてから戻す .restore-drop）、
+   * タスク別のタスク・タスクなしのまとまりへドラッグしているとき（落とすと、つなぐ・外す .sidebar-task-drop。sidebarTaskHeads.tsx）
    */
 
   .archive-drop.drop-target,
-  .restore-drop.drop-target {
+  .restore-drop.drop-target,
+  .sidebar-task-drop.drop-target {
     border-radius: var(--radius);
   }
 

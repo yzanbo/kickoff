@@ -4,10 +4,11 @@ import { proposalIdOf, TASK_TOOLS } from "@shared/tasks/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
-import { chatMenuActions, type ChatMenuActionProps } from "@/features/chatList/ui";
+import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { toolViewContributions } from "@/features/projects/ui";
 import { settingsSections } from "@/features/settings/ui";
+import { chatTaskSource } from "./chatTaskSource";
 import { tasksKeys } from "./keys";
 import { taskTarget } from "./openTargets";
 import { tasksView } from "./projectViews";
@@ -27,6 +28,8 @@ export const contributes = [
     order: 10,
     Items: lazyPart<ChatMenuActionProps>(() => import("./chatMenu/TaskChatMenuItems").then((m) => ({ default: m.TaskChatMenuItems }))),
   }),
+  // サイドバー・タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧と、そこへ落としたチャットをつなぐ・外す
+  chatTaskSources.item(chatTaskSource),
   // AI の propose_task の行の下の、押す確かめのカード（まとまりを閉じていても出す。押したあとは結果の 1 行）
   toolRowViews.item({
     match: aiToolId(TASK_TOOLS.propose),

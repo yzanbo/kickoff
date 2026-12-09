@@ -14,17 +14,17 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { WORKPLACE_KIND_LABELS } from "@/foundation/ui/workplace/workplace";
 import { BulkSeenItem, NewChatItem } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { bucketMembers, newChatPlaceOf, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
-import { FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
+import { bucketMembers, newChatPlaceOf, type ChatBucket, type ChatGrouping, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
+import { AFTER_PINNED, FOLD_GROUP, FOLD_SECTION } from "./foldLooks";
 import { huedHeadProps } from "./bucketColor";
 import { HeadCounts } from "./HeadCounts";
 import type { useGroupSections } from "./useGroupSections";
 import { useBucketArchiveDrop, type useWorkspaceDrops } from "./useWorkspaceDrops";
+import { taskHeads } from "./sidebarTaskHeads";
 
 type Bucket = ChatBucket<PlacedDraft>;
 type Drop = ReturnType<typeof useWorkspaceDrops>["archiveDrop"];
 const dropClass = (drop: Drop) => drop.over && (drop.blocked ? "drop-blocked" : "drop-target");
-const AFTER_PINNED = "sidebar-after-pinned";
 
 /** まとまりの見出しの印（状態 = 列の色の点 / 作業場所 = ブランチ。ワークツリーは色付き、フォルダなしは薄く） */
 function BucketMark({ bucket }: { bucket: Bucket }) {
@@ -65,7 +65,7 @@ export interface WorkspaceHeadsInput {
   /** 見出しの下の一覧（グループの見出しを出していないときの一覧・まとめないときの all） */
   mainKey: string;
   showGroups: boolean;
-  grouping: "none" | "group" | "worktree";
+  grouping: ChatGrouping;
   /** まとまりのキー → 下書きの数（見出しの数に足す） */
   draftCounts: ReadonlyMap<string, number>;
   /** 「No Group」の見出しを出すか */
@@ -77,6 +77,8 @@ export interface WorkspaceHeadsInput {
   drops: ReturnType<typeof useWorkspaceDrops>;
   /** まとまりのチャットと、その子チャット（孫も）の状態ごとの数（閉じた見出しに出す。familyCounts） */
   familyCountsOf: (chats: readonly Chat[]) => StateCounts;
+  /** チャットをドラッグしているか（ドラッグの間だけ出す落とし先） */
+  chatDragging: boolean;
 }
 
 /** 見出しの開閉（BucketTree が渡す HeadContext の一部） */
@@ -258,6 +260,7 @@ export function workspaceHeads(o: WorkspaceHeadsInput): HeadTable<PlacedDraft> {
       };
     },
     worktree: (bucket, ctx) => section(bucket, ctx, ctx.parent),
+    ...taskHeads({ projectId, count, closedCounts, headMenu, dragging: o.chatDragging }),
     status: (bucket, ctx) => section(bucket, ctx, ctx.parent),
     archived: (bucket, { parent }) =>
       parent

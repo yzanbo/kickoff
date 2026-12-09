@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
-import { BucketColorItem } from "@/features/chatList/ui";
+import { BucketColorItem, isHuedGrouping } from "@/features/chatList/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 import { chatTab, kindOf, openTab, panelSettings, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
 import { ClusterShortItem } from "./clusters/ClusterShortItem";
@@ -26,8 +26,8 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   const active = pane.active;
   const strip = useTabStrip(panel, pane, home, active);
   const { clusters, display } = strip;
-  // グループ別のとき、チャットのタブをほかのグループのまとまり（No Group も）に落とすと、そのグループへ移す
-  const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group");
+  // グループ別のとき、チャットのタブをほかのグループのまとまり（No Group も）に落とすと、そのグループへ移す。タスク別のときは、そのタスクにつなぐ（タスクなしなら外す）
+  const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group" || strip.grouping === "task");
   // タブに添えるグループ名（タブのプロジェクトごとに 1 回だけ読む）
   const groupsOf = useGroupsOf(panel.tabs.flatMap((t) => kindOf(t).projectOf(t) ?? []));
   const groupOf: TabGroupLookup = (projectId, groupId) => {
@@ -75,11 +75,12 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
                 tabCount={c.tabs.length}
                 hidden={strip.isHidden(c)}
                 onToggleHidden={strip.toggleHidden && c.group ? () => strip.toggleHidden?.(c) : undefined}
-                // 右クリックの下の項目: グループ別なら出すグループ（「表示」のメニューと同じ）、どちらのまとめ方でも「まとまりを色付きで表示」「まとまりの名前を省略」「アーカイブ済みのチャットを表示」
+                // 右クリックの下の項目: グループ別なら出すグループ（「表示」のメニューと同じ）、グループ別・作業場所別なら「まとまりを色付きで表示」、
+                // どのまとめ方でも「まとまりの名前を省略」「アーカイブ済みのチャットを表示」
                 menuExtra={
                   <>
                     {strip.grouping === "group" && <HiddenGroupItems panel={panel} />}
-                    <BucketColorItem setting={PANEL_TAB_GROUP_COLORS} />
+                    {isHuedGrouping(strip.grouping) && <BucketColorItem setting={PANEL_TAB_GROUP_COLORS} />}
                     <ClusterShortItem />
                     <ArchivedChatsItem />
                   </>

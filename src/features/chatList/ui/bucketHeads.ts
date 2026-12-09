@@ -1,12 +1,13 @@
 // どのまとまりに入るか（まとまりのキーと見出し。決まりと形は buckets.ts の先頭）。チャット・下書き・作業場所から見出しを作る。
 // bucketChats が使い、パネルのタブのまとまり（useTabClusters）もタブの中身からこれで決める
+import { formatTaskNumber, isClosedState, NO_TASK_LABEL, TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { boardColumnOf } from "@shared/chat/state";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { BoardColumn, Chat } from "@shared/chat/types";
 import { URGENCY_ORDER } from "@shared/chatList/urgency";
 import { workplaceOf } from "@/foundation/ui/workplace/workplace";
 import { workplaceHue } from "@/foundation/ui/workplace/workplaceHue";
-import type { BucketBy, BucketContext, BucketHead, BucketOptions, DraftTarget } from "./buckets";
+import type { BucketBy, BucketContext, BucketHead, BucketOptions, BucketTask, DraftTarget } from "./buckets";
 import { NO_GROUP_LABEL } from "@shared/groups/labels";
 import { chatStateOf } from "@shared/chat/stateCounts";
 
@@ -54,6 +55,29 @@ export function workplaceHead(projectId: number, chat: Pick<Chat, "worktree_path
   };
 }
 
+/** タスクのまとまり（見出しは番号と名前。チャットに添えたタスクのつながり方は、チャットごとに違うので持たない） */
+function taskHead(projectId: number, { number, name, state, state_changed_at }: BucketTask, parent?: string): BucketHead {
+  const label = `${formatTaskNumber(number)} ${name}`;
+  return { key: keyAt(`t:${number}`, projectId, parent), kind: "task", label, title: `タスク: ${label}（${TASK_STATE_LABELS[state]}）`, projectId, task: { number, name, state, state_changed_at } };
+}
+
+const untaskedHead = (projectId: number, parent?: string): BucketHead => ({
+  key: keyAt("t:none", projectId, parent),
+  kind: "untasked",
+  label: NO_TASK_LABEL,
+  title: "タスクにつながっていないチャット",
+  projectId,
+});
+
+/** タスクの状態の列（null はタスクなしの列） */
+const taskStateHead = (state: TaskState | null, scope: number | undefined, parent: string | undefined): BucketHead => ({
+  key: keyAt(`ts:${state ?? "none"}`, scope, parent),
+  kind: "taskState",
+  label: state === null ? NO_TASK_LABEL : TASK_STATE_LABELS[state],
+  projectId: scope,
+  taskState: state,
+});
+
 const statusHead = (column: BoardColumn, scope: number | undefined, parent: string | undefined): BucketHead => ({
   key: keyAt(`status:${column}`, scope, parent),
   kind: "status",
@@ -87,8 +111,15 @@ function levelHead(chat: Chat, by: BucketBy | undefined, ctx: BucketContext, col
       const column = boardColumnOf(chatStateOf(chat, ctx.pending));
       return columns.includes(column) ? statusHead(column, scope, parent) : undefined;
     }
+    case "task":
+      return chat.task ? taskHead(chat.project_id, chat.task, parent) : untaskedHead(chat.project_id, parent);
+    case "taskState":
+      return taskStateHead(chat.task?.state ?? null, scope, parent);
   }
 }
+
+/** プロジェクトにまたがって分けるもの（状態・タスクの状態。まとめないときも）: キーをチャットのプロジェクトの下に置かない */
+const crossProject = (by: BucketBy | undefined) => by === "status" || by === "taskState" || by === undefined;
 
 /**
  * チャットが入るまとまり（いちばん外の階層。パネルのタブのまとまりにも使う）: アーカイブ済みを抜き出すならアーカイブ済み → 固定を抜き出すなら固定 →
@@ -101,17 +132,17 @@ export function chatHead(
   { pinned = false, archived = "keep", columns = URGENCY_ORDER, project }: Pick<BucketOptions, "pinned" | "archived" | "columns" | "project"> = {},
   parent?: string,
 ): BucketHead | undefined {
-  const scope = by === "status" || by === undefined ? project : chat.project_id;
+  const scope = crossProject(by) ? project : chat.project_id;
   if (chat.archived_at) {
     if (archived === "drop") return undefined;
     if (archived === "tail") return archivedHead(scope);
-  } else if (pinned && chat.pinned && (pinned !== "nested" || by === "status" || by === undefined)) {
+  } else if (pinned && chat.pinned && (pinned !== "nested" || crossProject(by))) {
     return pinnedHead(scope, parent);
   }
   return levelHead(chat, by, ctx, columns, project, parent);
 }
 
-/** 下書きが入るまとまり（状態で分けるときは入れない = undefined） */
+/** 下書きが入るまとまり（状態・タスクの状態で分けるときは入れない = undefined。タスクで分けるときはタスクなし） */
 export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: BucketContext, project?: number): BucketHead | undefined {
   switch (by) {
     case undefined:
@@ -122,7 +153,10 @@ export function draftHead(target: DraftTarget, by: BucketBy | undefined, ctx: Bu
       return groupHead(target.projectId, target.group, ctx);
     case "worktree":
       return workplaceHead(target.projectId, target.worktree ? { worktree_path: target.worktree, branch: null } : MAIN_PLACE, ctx);
+    case "task":
+      return untaskedHead(target.projectId);
     case "status":
+    case "taskState":
       return undefined;
   }
 }
@@ -132,11 +166,20 @@ export function groupHeads(projectId: number, ctx: BucketContext): BucketHead[] 
   return [...(ctx.groupsOf?.(projectId) ?? []).map((g) => groupHead(projectId, g.id, ctx)), groupHead(projectId, null, ctx)];
 }
 
+/** そのプロジェクトの検討中・実行待ち・実行中のタスクのまとまりとタスクなし（チャットがなくても出す見出し。済・取消はチャットのあるときだけ出す） */
+function taskSeeds(projectId: number, ctx: BucketContext): BucketHead[] {
+  const open = (ctx.tasksOf?.(projectId) ?? []).filter((t) => !isClosedState(t.state));
+  return [...open.map((t) => taskHead(projectId, t)), untaskedHead(projectId)];
+}
+
 /** チャットがなくても出せる見出し（keepEmpty で残すかを決める） */
 export function seedHeads(by: BucketBy | undefined, options: BucketOptions, columns: readonly BoardColumn[], top: boolean, scope: number | undefined, parent?: string): BucketHead[] {
   if (by === "status") return columns.map((c) => statusHead(c, scope, parent));
+  if (by === "taskState") return [...TASK_STATES, null].map((state) => taskStateHead(state, scope, parent));
   if (!top) return [];
-  if (by === "group") return (options.project !== undefined ? [options.project] : (options.projects ?? []).map((p) => p.id)).flatMap((id) => groupHeads(id, options));
+  const projectIds = options.project !== undefined ? [options.project] : (options.projects ?? []).map((p) => p.id);
+  if (by === "group") return projectIds.flatMap((id) => groupHeads(id, options));
+  if (by === "task") return projectIds.flatMap((id) => taskSeeds(id, options));
   if (by === "project") return (options.projects ?? []).flatMap((p) => projectHead(p.id, options) ?? []);
   return [];
 }

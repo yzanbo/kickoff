@@ -3,7 +3,8 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
 import type { PanelTab } from "@/features/panel/ui";
-import { clusterGroupOf, clusterTabDrop } from "./clusterTabDrop";
+import type { ChatTask } from "@shared/chat/chatTask";
+import { clusterGroupOf, clusterTabDrop, clusterTaskOf } from "./clusterTabDrop";
 import { OTHER_CLUSTER } from "./tabClusters";
 import type { BucketHead } from "@/features/chatList/ui";
 
@@ -39,4 +40,30 @@ test("clusterTabDrop: 送る前の新しいチャットは作成先のグルー�
   // 下書きが見つからないタブは移さない
   assert.equal(clusterTabDrop(g5, tab, undefined), null);
   assert.equal(clusterTabDrop(none, { key: "browser:1", kind: "browser", url: "about:blank", title: "ブラウザ" }, undefined), null);
+});
+
+const task63 = { number: 63, name: "タスク", state: "running" as const, state_changed_at: "2026-12-01T00:00:00Z" };
+const t63: BucketHead = { key: "p1/t:63", kind: "task", label: "0063 タスク", projectId: 1, task: task63 };
+const untasked: BucketHead = { key: "p1/t:none", kind: "untasked", label: "タスクなし", projectId: 1 };
+const linked = (number: number, link: ChatTask["link"] = "direct") => ({ ...task63, number, link });
+
+test("clusterTaskOf: タスクはそのタスク、タスクなしは null、ほかのまとまりは undefined", () => {
+  assert.equal(clusterTaskOf(t63), task63);
+  assert.equal(clusterTaskOf(untasked), null);
+  assert.equal(clusterTaskOf(g5), undefined);
+  assert.equal(clusterTaskOf(OTHER_CLUSTER), undefined);
+});
+
+test("clusterTabDrop: チャットのタブをタスクに落とすとつなぎ（つなぎ替えも）、タスクなしなら外す。変わらない・ファイルのチャット・下書きは何もしない", () => {
+  const free = makeChat(3);
+  assert.deepEqual(clusterTabDrop(t63, chatTab(3), free), { kind: "task", target: { projectId: 1, task: task63 }, plan: { link: [free], relink: 0, unlink: [] } });
+  const other = makeChat(3, { task: linked(70) });
+  assert.deepEqual(clusterTabDrop(t63, chatTab(3), other), { kind: "task", target: { projectId: 1, task: task63 }, plan: { link: [other], relink: 1, unlink: [] } });
+  const inside = makeChat(3, { task: linked(63) });
+  assert.equal(clusterTabDrop(t63, chatTab(3), inside), null);
+  assert.deepEqual(clusterTabDrop(untasked, chatTab(3), inside), { kind: "task", target: { projectId: 1, task: null }, plan: { link: [], relink: 0, unlink: [inside] } });
+  assert.equal(clusterTabDrop(untasked, chatTab(3), free), null);
+  assert.equal(clusterTabDrop(untasked, chatTab(3), makeChat(3, { task: linked(63, "file") })), null);
+  assert.equal(clusterTabDrop(t63, chatTab(3), makeChat(3, { project_id: 2 })), null);
+  assert.equal(clusterTabDrop(t63, { key: "new:1", kind: "new" }, undefined, { projectId: 1 }), null);
 });

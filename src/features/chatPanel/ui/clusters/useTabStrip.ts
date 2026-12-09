@@ -1,6 +1,6 @@
 import type { Chat } from "@shared/chat/types";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
-import { useChatOrder, useManualChatReorder } from "@/features/chatList/ui";
+import { opensByDefault, useChatOrder, useManualChatReorder } from "@/features/chatList/ui";
 import { parsePanelKey, type PaneLeaf, type PanelController } from "@/features/panel/ui";
 import { OTHER_CLUSTER, clusterTabs, orderLikeSidebar, shownClusters, visibleClusterTabs, type TabCluster } from "./tabClusters";
 import { useHiddenTabGroups } from "./useHiddenTabGroups";
@@ -45,13 +45,12 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
       : { clusters: all, forced: new Set<string>() };
   const clusters = shown.clusters;
   // タブを畳んだまとまり（まとまりのキーで覚え、すべてのパネル・ペインで共通）。畳んだまとまりは表示中のタブだけを見せ、display（見た目の並び）にも入れない。
-  // アーカイブ済みのまとまりは、サイドバーと同じく初めは畳んでおく
+  // アーカイブ済み・済と取消のタスクのまとまりは、サイドバーと同じく初めは畳んでおく
   const folds = useFolds(
     "panel",
     (clusters ?? []).map((c) => c.key),
   );
-  const openByDefault = (c: TabCluster) => c.kind !== "archived";
-  const isCollapsed = (c: TabCluster) => shown.forced.has(c.key) || !folds.isOpen(c.key, openByDefault(c));
+  const isCollapsed = (c: TabCluster) => shown.forced.has(c.key) || !folds.isOpen(c.key, opensByDefault(c));
   /** タブの列から隠したグループか（表示中のタブがあるので、畳んだ形で残しているもの） */
   const isHidden = (c: TabCluster) => shown.forced.has(c.key);
   const shownTabs = (c: TabCluster) => visibleClusterTabs(c, isCollapsed(c), active);
@@ -97,7 +96,7 @@ export function useTabStrip(panel: PanelController, pane: PaneLeaf, home: boolea
     isCollapsed,
     isHidden,
     // 隠したグループ（表示中のタブだけを残している）を開くときは、隠すのをやめる
-    toggleCollapsed: (c: TabCluster) => (isHidden(c) && c.group ? hiddenGroups.toggle(c.group.id) : folds.toggle(c.key, openByDefault(c))),
+    toggleCollapsed: (c: TabCluster) => (isHidden(c) && c.group ? hiddenGroups.toggle(c.group.id) : folds.toggle(c.key, opensByDefault(c))),
     /** 自分で作ったグループを、タブの列から隠す・出す（グループ別のときだけ） */
     toggleHidden: grouping === "group" ? (c: TabCluster) => c.group && hiddenGroups.toggle(c.group.id) : undefined,
     shownTabs,

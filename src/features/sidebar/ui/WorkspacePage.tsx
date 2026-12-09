@@ -121,7 +121,7 @@ export const WorkspacePage = memo(function WorkspacePage({
   const commonEmpty = isCommonProject(project) && list.counts.chats === 0;
   const mainEmpty = commonEmpty ? () => null : list.layout.mainEmpty;
   const tone = projectTone(project);
-  const heads = workspaceHeads({ projectId: project.id, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending) });
+  const heads = workspaceHeads({ projectId: project.id, ...list.layout, mainEmpty, draftCounts: list.counts.drafts, colors, sections, drops, familyCountsOf: (list) => familyCounts(list, families, pending), chatDragging });
 
   return (
     <section

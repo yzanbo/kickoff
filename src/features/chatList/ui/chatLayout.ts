@@ -1,4 +1,4 @@
-import { Clock, Folder, GitBranch, GripVertical, List, ListTree, type LucideIcon } from "lucide-react";
+import { ClipboardList, Clock, Folder, GitBranch, GripVertical, List, ListTree, type LucideIcon } from "lucide-react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import type { SettingValue } from "@/foundation/ui/storage";
 import { CHAT_GROUPING_LABELS, type ChatGrouping } from "./chatGrouping";
@@ -6,7 +6,7 @@ import { storage } from "./storage";
 
 /**
  * サイドバーのチャット一覧は、2 つの設定の組み合わせで並べる（すべてのプロジェクトに効く）:
- * まとめ方（外側の見出し）= まとめない / 自分で作ったグループ / 作業場所（ブランチ）、
+ * まとめ方（外側の見出し）= まとめない / 自分で作ったグループ / 作業場所（ブランチ）/ つないだタスク、
  * 並び順（その中の並び）= 最近動いた順 / 状態順（作業中・回答待ち・未読・既読・失敗の見出しに分けて並べる）/ 手動（ドラッグで並べた順。Chat.position）。「〜順」は並べる順、「〜別」（まとめ方）は見出しに分ける
  */
 export type ChatOrder = SettingValue<typeof storage.settings.order>;
@@ -17,6 +17,7 @@ export const GROUPING_META: Record<ChatGrouping, { label: string; short: string;
   none: { label: CHAT_GROUPING_LABELS.none, short: CHAT_GROUPING_LABELS.none, icon: List },
   group: { label: CHAT_GROUPING_LABELS.group, short: CHAT_GROUPING_LABELS.group, icon: Folder },
   worktree: { label: CHAT_GROUPING_LABELS.worktree, short: CHAT_GROUPING_LABELS.worktree, icon: GitBranch },
+  task: { label: CHAT_GROUPING_LABELS.task, short: CHAT_GROUPING_LABELS.task, icon: ClipboardList },
 };
 /** 並び順の選択肢（メニューの順） */
 export const CHAT_ORDERS = storage.settings.order.choices;

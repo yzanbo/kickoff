@@ -30,6 +30,9 @@ export function compareTasks(a: SortableTask, b: SortableTask): number {
   return a.number - b.number;
 }
 
+/** タスクにつながっていないチャットのまとまりの名前（ボードの列・レーン、サイドバーとタブのタスク別の見出し） */
+export const NO_TASK_LABEL = "タスクなし";
+
 /** タスクの番号の表示（4 桁にそろえ、超えたらそのまま。10000 は 9999 の次） */
 export const formatTaskNumber = (n: number): string => String(n).padStart(4, "0");
 

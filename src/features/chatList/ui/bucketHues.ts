@@ -4,8 +4,14 @@ import { PROJECT_HUES } from "@shared/foundation/hues";
 import type { BucketContext, BucketHead } from "./buckets";
 import { archivedKey, groupKey, pinnedKey, workplaceHead } from "./bucketHeads";
 
-/** 色を付けるまとめ方（グループ別・作業場所別） */
+/** 色を付けるまとめ方（グループ別・作業場所別。タスク別はタスクの状態の色のバッジで見分けるので、まとまりに色を付けない） */
 export type HuedGrouping = "group" | "worktree";
+
+/** そのまとめ方でまとまりに色を付けるか */
+export const isHuedGrouping = (grouping: string): grouping is HuedGrouping => grouping === "group" || grouping === "worktree";
+
+/** 色を付けないまとまり（プロジェクト・状態・「その他」・まとめないとき・タスク） */
+const PLAIN_KINDS: ReadonlySet<BucketHead["kind"]> = new Set(["other", "all", "status", "project", "task", "untasked", "taskState"]);
 
 /** 文字列から決まる好みの色（プロジェクトの色と同じ 10 色から。同じ文字列ならいつも同じ色） */
 function hashHue(seed: string): number {
@@ -45,10 +51,10 @@ export function projectBucketHues(by: HuedGrouping, projectId: number, ctx: Pick
 
 /**
  * まとまりの色。hues（projectBucketHues）にあればその色、なければ（フォルダなし・アーカイブ済みの中の階層）グループの色 →
- * 作業場所の色 → キーから決まる色。プロジェクト・状態・「その他」（ブラウザなど）・まとめないときは色を付けない（null）
+ * 作業場所の色 → キーから決まる色。プロジェクト・状態・「その他」（ブラウザなど）・まとめないとき・タスクは色を付けない（null）
  */
 export function bucketHueOf(head: Pick<BucketHead, "key" | "kind" | "group" | "hue">, hues: ReadonlyMap<string, number>): number | null {
-  if (head.kind === "other" || head.kind === "all" || head.kind === "status" || head.kind === "project") return null;
+  if (PLAIN_KINDS.has(head.kind)) return null;
   return hues.get(head.key) ?? head.group?.hue ?? head.hue ?? hashHue(head.key);
 }
 
