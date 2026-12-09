@@ -3,7 +3,9 @@ import type { Chat } from "@shared/chat/types";
 import { DRAFT_LOOK } from "@shared/chat/stateLooks";
 import { ArchiveAllButton } from "./ArchiveAllButton";
 import { ArchivedFold } from "@/foundation/ui/kit/ArchivedFold";
-import { activeOf, ArchivableItems, archivedOf, ColumnBody, type ChatBucket, bucketTone, bucketMark } from "@/features/chatList/ui";
+import { ToneChip } from "@/foundation/ui/kit/ToneChip";
+import { TaskStateTone } from "@/features/chat/ui";
+import { activeOf, ArchivableItems, archivedOf, BucketChip, ColumnBody, type ChatBucket, bucketTone } from "@/features/chatList/ui";
 import { ColumnHead } from "./ColumnHead";
 import { DraftCards } from "./DraftCards";
 import { RowBudgetScope, useRowBudgets } from "@/foundation/ui/hooks/useProgressiveRows";
@@ -14,7 +16,16 @@ import type { PlacedDraft } from "@/features/chatPanel/ui";
 type RenderChat = (chat: Chat) => ReactNode;
 
 /**
- * 状態の列 1 本（作業中・回答待ち・未読・既読・失敗。bucketChats の状態のまとまり。カンバン・レーンで共通）。
+ * 列の見出しのバッジ: タスクの状態の列はタスクの状態の色（タスクなしは灰）、状態の列は列の色とサイドバーの行と同じ状態の印
+ * （chats は印に作業中のまま未読の点を重ねるかに使う、アーカイブしていないもの）
+ */
+function columnChip(column: ChatBucket<PlacedDraft>, count: number, chats: readonly Chat[] = []): ReactNode {
+  if (column.kind === "taskState") return <TaskStateTone state={column.taskState ?? null} count={count} />;
+  return <BucketChip bucket={column} tone={bucketTone(column)} count={count} chats={chats} />;
+}
+
+/**
+ * 状態の列 1 本（作業中・回答待ち・未読・既読・失敗。タスクの状態の列なら 検討中…取消・タスクなし。bucketChats の状態のまとまり。カンバン・レーンで共通）。
  * アーカイブ済みは列のいちばん下の閉じたまとまりに分け（サイドバーと同じ）、見出しの件数はアーカイブしていないものだけ。
  * 既読の列には、すべてアーカイブするボタン。list のときはリストのまとまり（カードの囲いなし）
  */
@@ -36,7 +47,7 @@ export function StateColumn({
   const active = activeOf(column.chats);
   return (
     <section className={list ? "list-group" : "board-column"}>
-      <ColumnHead label={column.label} tone={bucketTone(column)} mark={bucketMark(column, active)} count={active.length} action={column.column === "read" ? <ArchiveAllButton chats={active} /> : undefined} />
+      <ColumnHead chip={columnChip(column, active.length, active)} action={column.column === "read" ? <ArchiveAllButton chats={active} /> : undefined} />
       <ColumnBody list={list}>
         <ArchivableItems items={column.chats} render={render} empty={<p className="empty-note column-empty">なし</p>} fold={foldArchived} foldPlace={foldPlace} foldKey={`${column.key}/archived`} />
       </ColumnBody>
@@ -51,7 +62,7 @@ export function StateColumn({
 function DraftColumn({ drafts, list = false, showProject = false }: { drafts: readonly PlacedDraft[]; list?: boolean; showProject?: boolean }) {
   return (
     <section className={list ? "list-group" : "board-column"}>
-      <ColumnHead label={DRAFT_LOOK.label} tone={DRAFT_LOOK.tone} count={drafts.length} />
+      <ColumnHead chip={<ToneChip state={DRAFT_LOOK.tone} dot label={DRAFT_LOOK.label} count={drafts.length} />} />
       <ColumnBody list={list}>
         <DraftCards drafts={drafts} showProject={showProject} />
         {drafts.length === 0 && <p className="empty-note column-empty">なし</p>}
@@ -124,7 +135,7 @@ export function ListSections({
 
 /**
  * リスト表示のいちばん下の「アーカイブ済み」（初めは閉じていて、押すと開く）。中は、アーカイブしていないものと同じく
- * 状態ごと（作業中・回答待ち・未読・既読・失敗）に分けて並べる。下書きはアーカイブできないので分けない
+ * 状態ごと（作業中・回答待ち・未読・既読・失敗、タスクの状態の列ならタスクの状態ごと）に分けて並べる。下書きはアーカイブできないので分けない
  */
 function ArchivedListSection({ columns, foldPlace, foldKey, render }: { columns: readonly ChatBucket<PlacedDraft>[]; foldPlace: string; foldKey: string; render: RenderChat }) {
   const count = columns.reduce((n, c) => n + archivedOf(c.chats).length, 0);
@@ -136,7 +147,7 @@ function ArchivedListSection({ columns, foldPlace, foldKey, render }: { columns:
           const list = archivedOf(c.chats);
           return (
             <div key={c.key} className="archived-list-state">
-              <ColumnHead label={c.label} tone={bucketTone(c)} mark={bucketMark(c)} count={list.length} />
+              <ColumnHead chip={columnChip(c, list.length)} />
               {list.length === 0 ? <p className="empty-note column-empty">なし</p> : <ProgressiveItems items={list} render={render} />}
             </div>
           );

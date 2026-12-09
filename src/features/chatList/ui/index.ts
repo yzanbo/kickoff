@@ -43,7 +43,7 @@ export const chatListSettings = {
   bucketColors: storage.settings.bucketColors,
 } as const;
 export { StateChatsPopover, bucketTone, chatsByState } from "./StateChatsPopover";
-export { BucketChip, bucketMark } from "./StateChip";
+export { BucketChip } from "./StateChip";
 export { chatHead, draftHead, groupHeads, workplaceHead } from "./bucketHeads";
 export { sortBuckets, type DraftTarget } from "./buckets";
 export { CHAT_GROUPING_LABELS, type ChatGrouping } from "./chatGrouping";

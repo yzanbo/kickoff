@@ -501,7 +501,8 @@
 | TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」（どのチャットで・作業場所・頼む文を選んで始める。作業中なら送信待ちへ・実行待ちは実行中へ・始めたら開く） | tasks | T:tasks/routes.start,taskStartModel,M |
 | TSK-026 | ⚙ の「タスクの頼み方」（3 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,tasks/routes.start,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の並び・タスクなしは下・閉じた見出しに状態ごとの数・済・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
-| TSK-029 | タスクの見出し・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く）、タスクなしへ落とすと外す | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
+| TSK-028 | ボードの列「タスクの状態」（流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード。落とすとつなぐ・外す） | board | T:board/layout,M |
+| TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く）、タスクなしへ落とすと外す | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 
 ## CODE コードと Git
 

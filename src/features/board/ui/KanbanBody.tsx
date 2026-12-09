@@ -18,7 +18,7 @@ interface Props {
   foldPlace: string;
   cards: ReturnType<typeof useBoardCards>;
   laneReorder: ReturnType<typeof useProjectLaneReorder>;
-  /** レーンをグループの落とし先にする（プロジェクトのボードのレーン: グループ。useGroupLaneDrop の laneProps） */
+  /** レーンを落とし先にする（プロジェクトのボードのレーン: グループ・タスク。useGroupLaneDrop・useTaskLaneDrop の laneProps） */
   laneDrop?: (lane: ChatBucket<PlacedDraft>) => Record<string, unknown>;
 }
 

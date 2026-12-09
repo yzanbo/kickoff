@@ -6,6 +6,7 @@ import { panelKey } from "@/features/panel/ui";
 import { BoardColumnsToggle } from "./BoardColumnsToggle";
 import { BoardContext, useBoard, useBoardContextValue } from "./BoardContext";
 import { useGroupLaneDrop } from "./useGroupLaneDrop";
+import { useTaskLaneDrop } from "./useTaskLaneDrop";
 import { useProjectLaneReorder } from "./useProjectLaneReorder";
 import { BoardHeader } from "./BoardHeader";
 import { KanbanFilters } from "./KanbanFilters";
@@ -124,21 +125,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
    * カード・リストの行（クリックで開く・右クリックでメニュー・名前をその場で変える）。全プロジェクトのボードではプロジェクトのバッジ（印と名前）を付け、
    * 乗せるとどのプロジェクトへ移って開くかを出す
    */
-  const cards = useBoardCards({
-    rename,
-    menu,
-    onOpen,
-    selection,
-    openTitle: allProjects ? (chat) => `プロジェクト「${projectName(chat.project_id)}」で開く（そのプロジェクトの画面へ移ります）` : undefined,
-    projectName: (chat) => (allProjects ? projectName(chat.project_id) : undefined),
-    // グループの列・グループのレーンでは、カードをドラッグしてグループを移す（全プロジェクトのボードで、ほかのプロジェクトのグループへ落とすと、確かめてからプロジェクトも移す）
-    drag: byGroup
-      ? { hint: allProjects ? "ドラッグでグループを移す（ほかのプロジェクトのグループへ落とすと、確かめてからそのプロジェクトへ移します）" : "ドラッグでグループを移す" }
-      : groupLaneDrop.laneProps
-        ? { hint: "ドラッグでほかのグループのレーンへ移す" }
-        : undefined,
-  });
-  // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
+  // 状態の列（レーンに分けるときは、レーン（グループ・作業場所・プロジェクト・タスク）ごとに状態の列。レーンには、そのレーンに入る作成先の下書きも入る）。
   // 状態で分けないときは、レーンだけで分ける（レーンに分けなければ見出しのないまとまり 1 つ。中のチャットは最後に動いた順）
   const buckets = useChatBuckets(shown, {
     by: layout.bucketBy,
@@ -147,6 +134,26 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
     drafts,
     keepEmpty: layout.keepEmpty,
     sort: compare,
+  });
+  // タスクのレーン（プロジェクトのボード）: カードをタスクのレーンへ落とすとつなぎ、「タスクなし」へ落とすと外す
+  const taskLaneDrop = useTaskLaneDrop(projectId, buckets, layout.taskLanes);
+  const laneDrop = groupLaneDrop.laneProps ?? taskLaneDrop.laneProps;
+  const cards = useBoardCards({
+    rename,
+    menu,
+    onOpen,
+    selection,
+    openTitle: allProjects ? (chat) => `プロジェクト「${projectName(chat.project_id)}」で開く（そのプロジェクトの画面へ移ります）` : undefined,
+    projectName: (chat) => (allProjects ? projectName(chat.project_id) : undefined),
+    // グループの列・グループのレーンでは、カードをドラッグしてグループを移す（全プロジェクトのボードで、ほかのプロジェクトのグループへ落とすと、確かめてからプロジェクトも移す）。
+    // タスクのレーンでは、ほかのタスクのレーンへ落としてつなぐ
+    drag: byGroup
+      ? { hint: allProjects ? "ドラッグでグループを移す（ほかのプロジェクトのグループへ落とすと、確かめてからそのプロジェクトへ移します）" : "ドラッグでグループを移す" }
+      : groupLaneDrop.laneProps
+        ? { hint: "ドラッグでほかのグループのレーンへ移す" }
+        : taskLaneDrop.laneProps
+          ? { hint: "ドラッグでほかのタスクのレーンへ落とすとつなぐ（「タスクなし」へ落とすと外す）" }
+          : undefined,
   });
   /**
    * レーン・アーカイブ済みのまとまりの開閉を覚える場所（ボードごと。列・レーンはまとまりのキーで分ける。覚えた開閉を消さないよう、
@@ -207,7 +214,7 @@ function KanbanContent({ projectId, menu, onOpen, drafts: allDrafts }: ViewProps
           foldPlace={foldPlace}
           cards={cards}
           laneReorder={laneReorder}
-          laneDrop={groupLaneDrop.laneProps}
+          laneDrop={laneDrop}
         />
       )}
       </RowBudgetScope>
