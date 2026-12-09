@@ -78,7 +78,7 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
     assertVisible(project: Project): void {
       if (isHidden(s.rootOf(project), d.hiddenDirs())) throw new Error(hiddenRefused(`プロジェクト「${project.name}」のタスクの置き場`));
     },
-    /** タスクの置き場を AI に見せてよいか（送るたびの指示で、見せないなら節を出さない） */
+    /** タスクの置き場を AI に見せてよいか（見せないなら送るたびの文脈を添えない） */
     visible: (project: Project): boolean => !isHidden(s.rootOf(project), d.hiddenDirs()),
 
     /**

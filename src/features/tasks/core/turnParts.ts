@@ -1,8 +1,10 @@
-// タスクが 1 回の実行に足すもの（contributor "tasks"・order 65）: システムプロンプトの「タスク」の節（550）。チャットがつながるタスクの中身と使い方、
-// 確かめのまだ押されていないものと押した結果を、送るたびに書き直す（圧縮しても次の作業でまた入る）。タスクのない・確かめも出していないチャットには出さない
+// タスクが 1 回の実行に足すもの（contributor "tasks"・order 65）: 指示に添えるタスクの文脈（turnContext。家系・作業場所の移動などの後ろ）。
+// チャットがつながるタスクの中身と使い方、確かめのまだ押されていないものと押した結果を、送るたびに書き直す（圧縮しても次の作業でまた入る）。
+// システムプロンプトにしないのは、Claude Code が続きのセッションでは前のシステムプロンプトを使い回し、書き直した中身が届かないため。
+// タスクのない・確かめも出していないチャットと、手で圧縮する実行には添えない
 import type { TurnContributor } from "@/features/chat/core/index";
 import type { Log } from "@/foundation/core/kernel";
-import { answeredProposals, taskSection, type AiProposalResults, type AiTaskView } from "./aiText";
+import { answeredProposals, taskContext, type AiProposalResults, type AiTaskView } from "./aiText";
 import type { TaskAiViews } from "./aiView";
 import type { TaskChats } from "./chats";
 import type { TaskService } from "./service";
@@ -28,7 +30,8 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
     name: "tasks",
     order: 65,
     async contribute({ chat, project, kind }) {
-      if (!d.views.visible(project)) return null;
+      // 手で圧縮する実行は圧縮の指示だけを送る（チャットの一度だけの知らせと同じ。圧縮のあとの作業でまた添える）
+      if (kind === "compact" || !d.views.visible(project)) return null;
       const linked = d.chats.linkOf(chat);
       const taskId = linked?.task.id ?? null;
       const own = d.service.records.proposals.ofChat(chat.id);
@@ -36,20 +39,20 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       const before = told.get(chat.id);
       const known = before && before.taskId === taskId ? before.ids : null;
       const results: AiProposalResults = known ? { list: answered.filter((p) => !known.has(p.id)).slice(0, MAX_RESULTS), recent: false } : { list: answered.slice(0, RECENT_RESULTS), recent: true };
-      // 圧縮の作業（とその前の指示）では覚えない（要約に入らずに消えることがあるので、圧縮のあとの作業でもう一度伝える）
-      if (kind !== "pre_compact" && kind !== "compact") told.set(chat.id, { taskId, ids: new Set([...(known ?? []), ...answered.map((p) => p.id)]) });
+      // 圧縮の前の指示では覚えない（要約に入らずに消えることがあるので、圧縮のあとの作業でもう一度伝える）
+      if (kind !== "pre_compact") told.set(chat.id, { taskId, ids: new Set([...(known ?? []), ...answered.map((p) => p.id)]) });
       // タスクの外（受け箱の候補・ほかのタスクへのつなぎ替え）にこのチャットが出した、まだ押されていない確かめ
       const otherPending = own.filter((p) => p.status === "pending" && (taskId === null || p.task_id !== taskId));
       let view: AiTaskView | null = null;
       if (linked) {
         // 読めなくても（作っている間に消されたなど）送るのは止めない
         view = await d.views.taskView(project, linked.task).catch((err: unknown) => {
-          d.log.warn("タスクの節を作れませんでした", err);
+          d.log.warn("タスクの文脈を作れませんでした", err);
           return null;
         });
       }
-      const section = taskSection({ task: linked && view ? { view, link: linked.link } : null, otherPending, results });
-      return section ? { promptSections: [section] } : null;
+      const text = taskContext({ task: linked && view ? { view, link: linked.link } : null, otherPending, results });
+      return text ? { turnContext: text } : null;
     },
   };
   return { contributor, forget: (chatId: number): void => void told.delete(chatId) };

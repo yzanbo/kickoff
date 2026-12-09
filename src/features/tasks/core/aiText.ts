@@ -1,10 +1,9 @@
-// AI に渡すタスクの文（送るたびの指示の「タスク」の節と、AI のツールの結果）。純粋な関数で、場所の引き当てと
+// AI に渡すタスクの文（送るたびに指示に添えるタスクの文脈と、AI のツールの結果）。純粋な関数で、場所の引き当てと
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, formatTaskNumber, type TaskLink } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { proposalMark } from "@shared/tasks/tools";
 import { INBOX_STATE_LABELS, PROPOSAL_KIND_LABELS, type InboxItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
-import type { PromptSection } from "@/features/chat/core/index";
 
 /** AI に見せるタスクの中身（場所は引き当て済み。AI に見せないノートの場所を指す参考資料は除いてある） */
 export interface AiTaskView {
@@ -24,8 +23,8 @@ export interface AiProposalResults {
   recent: boolean;
 }
 
-/** 送るたびの指示のタスクの節の並び（ノートの節 500 とチャットの節 600 の間） */
-const TASK_SECTION_ORDER = 550;
+/** タスクの文脈の頭（家系などのほかの文脈と続けて渡るので、どこからが何かを書く） */
+const CONTEXT_HEAD = "Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:";
 
 /** 改行を空白にする（一覧の 1 行に収める） */
 const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, " ").trim();
@@ -33,7 +32,7 @@ const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, " ").trim();
 /** 「0063 名前」 */
 export const taskTitle = (t: { number: number; name: string }): string => `${formatTaskNumber(t.number)} ${t.name}`;
 
-/** チャットとのつながり方（節の頭の文。AI が自分の立場を分かるように、画面の呼び名より詳しく書く） */
+/** チャットとのつながり方（文脈の初めの文。AI が自分の立場を分かるように、画面の呼び名より詳しく書く） */
 const LINK_TEXTS: Record<TaskLink, string> = {
   direct: "チャット（このタスクに直につないだ）",
   inherited: "子チャット（親のチャットのつながりを引き継いだ）",
@@ -84,7 +83,7 @@ function stepLine(step: TaskStep): string {
   return `  - [${step.checked_at === null ? " " : "x"}] ID ${step.id}: ${oneLine(step.text)}${by}`;
 }
 
-/** タスクの中身の行（節と read_task で同じ。確かめは呼ぶ側が足す） */
+/** タスクの中身の行（文脈と read_task で同じ。確かめは呼ぶ側が足す） */
 export function taskBodyLines(v: AiTaskView): string[] {
   const t = v.summary;
   const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}（ステップは${t.steps_confirmed_at === null ? "確定前" : "確定済み"}）`];
@@ -163,34 +162,31 @@ function nextStepHint(v: AiTaskView): string | null {
   }
 }
 
-/** 節の使い方の行（タスクにつながったチャットだけ） */
+/** 使い方の行（タスクにつながったチャットだけ） */
 const USAGE_LINES = [
   "- ステップを 1 つ終えたら、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
   "- ステップは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。",
-  "- タスク化・済・取消・戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの節で伝わります）。",
+  "- タスク化・済・取消・戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。",
 ];
 
 /**
- * 送るたびの指示の「タスク」の節。タスクにつながったチャットはタスクの中身と使い方、つながっていなくても
- * このチャットが出した確かめがあればそれを伝える（どちらもなければ null で、節を出さない）
+ * 送るたびに指示に添えるタスクの文脈。タスクにつながったチャットはタスクの中身と使い方、つながっていなくても
+ * このチャットが出した確かめがあればそれを伝える（どちらもなければ null で、添えない）
  */
-export function taskSection(input: { task: { view: AiTaskView; link: TaskLink } | null; otherPending: readonly TaskProposal[]; results: AiProposalResults }): PromptSection | null {
+export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } | null; otherPending: readonly TaskProposal[]; results: AiProposalResults }): string | null {
   const { task, otherPending, results } = input;
   if (!task) {
     const lines = proposalLines(otherPending, results);
-    return lines.length === 0 ? null : { order: TASK_SECTION_ORDER, heading: "## タスク", lines: ["このチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:", ...lines] };
+    return lines.length === 0 ? null : [CONTEXT_HEAD, "このチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:", ...lines].join("\n");
   }
   const { view, link } = task;
   const hint = nextStepHint(view);
-  return {
-    order: TASK_SECTION_ORDER,
-    heading: "## タスク",
-    lines: [
-      `このチャットは、Kickoff のタスク「${taskTitle(view.summary)}」（ツールパネルの「タスク」の 1 件）の${LINK_TEXTS[link]}です。下はいまのタスクの中身で、送るたびに Kickoff が書き直します。`,
-      ...taskBodyLines(view),
-      ...proposalLines([...view.pending, ...otherPending], results),
-      ...(hint ? [hint] : []),
-      ...USAGE_LINES,
-    ],
-  };
+  return [
+    CONTEXT_HEAD,
+    `このチャットは、Kickoff のタスク「${taskTitle(view.summary)}」（ツールパネルの「タスク」の 1 件）の${LINK_TEXTS[link]}です。下はいまのタスクの中身です。`,
+    ...taskBodyLines(view),
+    ...proposalLines([...view.pending, ...otherPending], results),
+    ...(hint ? [hint] : []),
+    ...USAGE_LINES,
+  ].join("\n");
 }

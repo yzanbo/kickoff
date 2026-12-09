@@ -2,7 +2,7 @@
 
 /** システムプロンプトの 1 つの節 */
 export interface PromptSection {
-  /** 並び（chat 100・200・210、guard 220、browser 300、visuals 400、notes 500、tasks 550、chat 600）。同じ order は渡した順 */
+  /** 並び（chat 100・200・210、guard 220、browser 300、visuals 400、notes 500、chat 600）。同じ order は渡した順 */
   order: number;
   /** 見出し（"## ブラウザ" など）。null なら直前の節の続きの行（「作業の進め方」に足すゴミ箱・砂場の行） */
   heading: string | null;

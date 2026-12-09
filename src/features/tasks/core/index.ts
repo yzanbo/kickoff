@@ -70,7 +70,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
   const edits = createTaskEdits(service, k.clock);
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, archiveChats: chats.archiveChats });
-  // AI に渡すタスクの中身（送るたびの指示の「タスク」の節と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
+  // AI に渡すタスクの中身（送るたびの文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats });
   const turnParts = createTaskTurnParts({ service, chats, views, log: k.log });
   deps.chat.addTurnContributor(turnParts.contributor);
