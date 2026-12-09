@@ -475,28 +475,28 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネル・右の欄の「タスク」（ノートの「タスク/番号_名前」と管理の情報の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | 受け箱・実行中・実行待ち・検討中・済・取消の順に並べる（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,flow,M |
+| TSK-002 | 受け箱・実行中・実行待ち・検討中・済・取消の順（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補の名前で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | 「＋」で受け箱に候補を入れる（中のフォルダが見出し）・済・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,M |
 | TSK-005 | 候補をタスクにする（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | 1 件の画面を同じ欄で開き、ツールパネルと右の欄で別に覚える | tasks | M |
-| TSK-007 | 状態を移す（タスク化・済の確かめ・取消の理由・戻す。アーカイブ・ワークツリーを消すも） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
+| TSK-007 | 状態を移す（タスク化・済の確かめ・取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済めば済の知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク・ファイル・URL・チャット。理由のメモ・押して開く） | tasks | T:tasks/routes,refModel,M |
 | TSK-010 | フォルダの中身を木で見て開く | tasks | T:fileTreeModel,M |
 | TSK-011 | 記録（人か AI か・いつ・何が変わったか） | tasks | T:tasks/routes,taskEventModel |
 | TSK-012 | 名前を変える・消す（フォルダはゴミ箱へ） | tasks | T:tasks/routes,M |
 | TSK-013 | 外でフォルダの名前を変えた・動かしても見つけ直す・控えから取り込む | tasks | T:folders,tasks/routes |
-| TSK-014 | チャットをタスクにつなぐ・外す・つなぎ替える（1 件の画面の「＋」・チャットの右クリック・AI がつないだ行。つなぎ替えは確かめ、両方の記録に残す） | tasks | T:tasks/routes.chats,taskChatModel,M |
+| TSK-014 | チャットをつなぐ・外す・つなぎ替える（1 件の画面の「＋」・右クリック・AI がつないだ行。つなぎ替えは確かめ、両方の記録に） | tasks | T:tasks/routes.chats,taskChatModel,M |
 | TSK-015 | 子チャットは近い先祖のタスクを引き継ぐ（外すと子孫も外れる）。フォルダの中のノートのチャットはファイルのチャット（外せない） | tasks | T:chatLinks,tasks/routes.chats |
-| TSK-016 | 1 件の画面の「チャット」（直につないだチャットの下に子・ファイルのチャット・アーカイブを畳む。押して開く・× と右クリックで外す） | tasks | T:taskChatModel,M |
+| TSK-016 | 1 件の画面の「チャット」（直につないだものの下に子・ファイルのチャット・アーカイブを畳む。押して開く・×・右クリックで外す） | tasks | T:taskChatModel,M |
 | TSK-017 | 一覧の行に、つながるチャットの最も強い状態の点（重ねると状態ごとの数） | tasks | T:chatDotModel,M |
 | TSK-018 | チャットをほかのプロジェクトへ移すと外して記録に残す・タスクを消すとつながりだけ外れる | tasks | T:tasks/routes.chats |
 | TSK-019 | タスクのチャットの名前に番号と状態のバッジ（狭いと名前を省き、細いタブはバッジ・番号の順に外す。通知・メニューバー・ウィンドウの題・AI の display_title も） | chat | T:chatLabel,menubarModel,chatTabModel,M |
 | TSK-020 | 名前を変える欄は番号を前に固定し、名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクの 1 件を開く | tasks | M |
-| TSK-023 | AI がタスク・受け箱を読む・変える（聞かずに。確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびの指示にタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
+| TSK-023 | AI がタスク・受け箱を聞かずに読む・変える（確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびの指示にタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・受け箱） | tasks | T:proposalModel,routes.proposals,M |
 
 ## CODE コードと Git
