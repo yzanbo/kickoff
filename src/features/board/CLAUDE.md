@@ -3,15 +3,15 @@
 チャットのカンバン（プロジェクトのボード `KanbanBoard` と全プロジェクトのボード `AllProjectsKanban`。中身は共通の `KanbanView`）。まとまりは `bucketChats`（`src/features/chatList/CLAUDE.md`）、受け入れ: `docs/features.md` の `LST-`。
 
 ## 地図
-- `ui/BoardShell`・`BoardHeader`（ボードの操作の行。画面の文言では「見出し」と呼ばない）・`KanbanBoard`・`KanbanBody`・`KanbanView`
+- `ui/BoardShell`・`BoardHeader`（ボードの操作の行。文言で「見出し」と呼ばない）・`KanbanBoard`・`KanbanBody`・`KanbanView`
 - `ui/StateColumn`・`BoardLanes`・`FlatTasks`・`ProjectGroupColumns`・`useBoardCards`・`ChatCard`
 - `ui/layout.ts`（見え方 `BoardViewState`・`boardLayout`）・`BoardContext`（`useBoard`）・`savedViews.ts`・`initialViews.ts`
 - `ui/useFeed`・`feed.ts`・`FeedList`・`useKanbanFilters`・`archiveFilter.ts`・`chatSort.ts`・`cardFields.ts`
-- `ui/allViews.ts`（「全」の画面の全プロジェクト `AllProjectsPage`。初めに開く画面なので遅延読み込みにしない）
+- `ui/allViews.ts`（「全」の全プロジェクト `AllProjectsPage`。初めに開く画面なので遅延読み込みにしない）
 
 ## 決まり
 
-- 状態の列は AI の状態から `boardColumnOf` で決め、人は動かさない。並びは `URGENCY_ORDER`（失敗は既読の後）。タスクの状態の列（`taskState`）は流れの順で、落としても変わらない。
+- 状態の列は AI の状態（`boardColumnOf`）かつないだタスクの状態（`taskState`）で決め、落としても変わらない。並びは `URGENCY_ORDER`（失敗は既読の後）と流れの順（下書きはタスクなしの頭）。
 - グループの列・レーンへ落とすのは `useGroupDropTargets`（選んだカードはまとめて・サイドバーと同じ決まり・アーカイブ済みは確かめて戻してから）。タスクのレーンは `useTaskLaneDrop` でつなぐ・外す。
 - プロジェクトのボードはチャットを開かず、カードを押すと「チャット」タブへ移って開く（`useChatsTabLinks` の `BoardChats`）。全プロジェクトのボードはそのプロジェクトへ移って開く。ボードはパネルを持たない。
 - ボードごとの違いは `useBoardCards` の `classFor` などだけで渡す（カードを描く所を増やさない）。

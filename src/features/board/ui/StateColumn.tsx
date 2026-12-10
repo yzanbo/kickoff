@@ -26,7 +26,7 @@ function columnChip(column: ChatBucket<PlacedDraft>, count: number, chats: reado
 
 /**
  * 状態の列 1 本（作業中・回答待ち・未読・既読・失敗。タスクの状態の列なら 検討中…取消・タスクなし。bucketChats の状態のまとまり。カンバン・レーンで共通）。
- * アーカイブ済みは列のいちばん下の閉じたまとまりに分け（サイドバーと同じ）、見出しの件数はアーカイブしていないものだけ。
+ * アーカイブ済みは列のいちばん下の閉じたまとまりに分け（サイドバーと同じ）、見出しの件数はアーカイブしていないものと drafts（列の頭の下書き）。
  * 既読の列には、すべてアーカイブするボタン。list のときはリストのまとまり（カードの囲いなし）
  */
 export function StateColumn({
@@ -35,6 +35,8 @@ export function StateColumn({
   render,
   list = false,
   foldArchived = true,
+  drafts = NO_DRAFTS,
+  showDraftProject = false,
 }: {
   column: ChatBucket<PlacedDraft>;
   /** アーカイブ済みのまとまりの開閉を覚える場所（ボード。列は列のまとまりのキーで分ける） */
@@ -43,17 +45,36 @@ export function StateColumn({
   list?: boolean;
   /** アーカイブ済みを列のいちばん下に畳んで出す（リスト表示では、最後の ArchivedListSection にまとめるので出さない） */
   foldArchived?: boolean;
+  /** 列の頭に出す下書き（タスクの状態の列のタスクなしだけ: draftHomeOf）と、プロジェクトのバッジを付けるか（全プロジェクトのボード） */
+  drafts?: readonly PlacedDraft[];
+  showDraftProject?: boolean;
 }) {
   const active = activeOf(column.chats);
   return (
     <section className={list ? "list-group" : "board-column"}>
-      <ColumnHead chip={columnChip(column, active.length, active)} action={column.column === "read" ? <ArchiveAllButton chats={active} /> : undefined} />
+      <ColumnHead chip={columnChip(column, active.length + drafts.length, active)} action={column.column === "read" ? <ArchiveAllButton chats={active} /> : undefined} />
       <ColumnBody list={list}>
-        <ArchivableItems items={column.chats} render={render} empty={<p className="empty-note column-empty">なし</p>} fold={foldArchived} foldPlace={foldPlace} foldKey={`${column.key}/archived`} />
+        <ArchivableItems
+          items={column.chats}
+          render={render}
+          lead={<DraftCards drafts={drafts} showProject={showDraftProject} />}
+          empty={drafts.length === 0 && <p className="empty-note column-empty">なし</p>}
+          fold={foldArchived}
+          foldPlace={foldPlace}
+          foldKey={`${column.key}/archived`}
+        />
       </ColumnBody>
     </section>
   );
 }
+
+const NO_DRAFTS: readonly PlacedDraft[] = [];
+
+/**
+ * 下書きを入れる列のキー: タスクの状態の列ではタスクなしの列（下書きはタスクにつながらない。サイドバーのタスク別でもタスクなしに入る）。
+ * 状態の列では null（いちばん左に「下書き」の列を足す）
+ */
+const draftHomeOf = (columns: readonly ChatBucket<PlacedDraft>[]): string | null => columns.find((c) => c.kind === "taskState" && c.taskState === null)?.key ?? null;
 
 /**
  * いちばん左の「下書き」の列（まだ送っていない新しいチャット。AI はまだ何もしていない）。
@@ -72,7 +93,7 @@ function DraftColumn({ drafts, list = false, showProject = false }: { drafts: re
 }
 
 /**
- * ボードの列: いちばん左に下書き、続けて状態の列（columns は bucketChats の状態のまとまり。ボードとレーンの中で共通）。
+ * ボードの列: いちばん左に下書き、続けて状態の列（columns は bucketChats の状態のまとまり。ボードとレーンの中で共通）。タスクの状態の列では、下書きはタスクなしの列の頭（draftHomeOf）。
  * アーカイブ済みのまとまりの開閉は、foldPlace（ボード）と列のキーで覚える。showDraftProject: 下書きにプロジェクトのバッジを付ける（全プロジェクトのボード）
  */
 export function StateColumns({
@@ -88,18 +109,19 @@ export function StateColumns({
   foldPlace: string;
   render: RenderChat;
 }) {
+  const home = draftHomeOf(columns);
   return (
     <>
-      <DraftColumn drafts={drafts} showProject={showDraftProject} />
+      {home === null && <DraftColumn drafts={drafts} showProject={showDraftProject} />}
       {columns.map((c) => (
-        <StateColumn key={c.key} column={c} foldPlace={foldPlace} render={render} />
+        <StateColumn key={c.key} column={c} foldPlace={foldPlace} render={render} {...(c.key === home && { drafts, showDraftProject })} />
       ))}
     </>
   );
 }
 
 /**
- * リスト表示のまとまり: 下書き → 状態ごと → いちばん下にアーカイブ済み（中を状態ごとに分ける）。レーンに分けるときはレーンごと。
+ * リスト表示のまとまり: 下書き → 状態ごと → いちばん下にアーカイブ済み（中を状態ごとに分ける。タスクの状態では下書きはタスクなしの頭）。レーンに分けるときはレーンごと。
  * archivedKey はいちばん下のアーカイブ済みの開閉を覚えるキー（ボードの中で、レーンごと）
  */
 export function ListSections({
@@ -120,12 +142,13 @@ export function ListSections({
 }) {
   // 最初に描く行の上限（hooks/useProgressiveRows.ts）を、縦に並ぶまとまりの上から順に配る
   const budgets = useRowBudgets(columns.map((c) => activeOf(c.chats).length));
+  const home = draftHomeOf(columns);
   return (
     <>
-      <DraftColumn drafts={drafts} list showProject={showDraftProject} />
+      {home === null && <DraftColumn drafts={drafts} list showProject={showDraftProject} />}
       {columns.map((c, i) => (
         <RowBudgetScope key={c.key} value={budgets[i]}>
-          <StateColumn column={c} render={render} list foldArchived={false} />
+          <StateColumn column={c} render={render} list foldArchived={false} {...(c.key === home && { drafts, showDraftProject })} />
         </RowBudgetScope>
       ))}
       <ArchivedListSection columns={columns} foldPlace={foldPlace} foldKey={archivedKey} render={render} />
