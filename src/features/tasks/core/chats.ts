@@ -170,7 +170,7 @@ export function createTaskChats(d: TaskChatDeps) {
       }
     },
     /** ほかのプロジェクトへ移ったとき（つながりの行を消し、元のタスクにつないでいたなら記録に残す。引き継ぎを外した印も消す） */
-    projectMoved({ chat, fromProjectId, byAi }: ProjectMoved): void {
+    projectMoved({ chat, fromProjectId, by }: ProjectMoved): void {
       const from = d.project(fromProjectId);
       // 移ったチャットのつなぎ替えの確かめは、元のプロジェクトではもう押せない
       if (from) staleRelinks(from);
@@ -179,7 +179,7 @@ export function createTaskChats(d: TaskChatDeps) {
       s.links.remove(chat.id);
       const task = row.task_id === null ? undefined : s.tasks.byId(row.task_id);
       if (task && from && task.project_id === from.id) {
-        s.records.events.add(task.id, byAi ? "ai" : "user", { kind: "chat_unlinked", chat_id: chat.id, title: chatName(chat, "ui"), moved: false, left_project: true });
+        s.records.events.add(task.id, by, { kind: "chat_unlinked", chat_id: chat.id, title: chatName(chat, "ui"), moved: false, left_project: true });
         s.changed(from, task.number);
       }
       republishFamily(chat.id);

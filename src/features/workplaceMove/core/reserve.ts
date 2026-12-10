@@ -77,8 +77,8 @@ async function runReservedMove(deps: WorkplaceMoveRunDeps, chatId: number, plan:
       // ほかのプロジェクトへ: 画面の「プロジェクトを変更」（POST /api/chats/:chatId/move）と同じく子チャットも移す（どれかが作業中なら移さない）
       const family = descendantsOf(store.chats, chatId);
       if (family.some((c) => isBusy(c.id))) throw new Error("子チャットが作業中のため");
-      for (const c of family) await deps.move(c.id, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", byAi: true });
-      await deps.move(chatId, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", byAi: true });
+      for (const c of family) await deps.move(c.id, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", by: "ai" });
+      await deps.move(chatId, { worktreePath: null, projectId: plan.projectId, reason: "project_moved", by: "ai" });
       if (plan.continuation !== null) runner.continuation(chatId, plan.continuation, false);
       return;
     }
