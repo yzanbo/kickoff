@@ -31,4 +31,4 @@ export async function importPendingFolders(projectId: number, list: readonly Pen
 }
 
 /** 取り込み待ちのフォルダをゴミ箱に入れる（ノートと同じ確かめ。同じ番号のフォルダを片付けるときなど）。入れたら true */
-export const trashPendingFolder = (projectId: number, folder: PendingFolder): Promise<boolean> => trashNote(projectId, taskFolderPath(folder.folder));
+export const trashPendingFolder = (projectId: number, folder: PendingFolder): Promise<boolean> => trashNote(projectId, "notes", taskFolderPath(folder.folder), true);

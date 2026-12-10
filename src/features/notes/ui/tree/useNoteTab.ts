@@ -8,7 +8,6 @@ import { invalidateNoteList, noteListStore, useNoteList } from "@/features/notes
 import { noteKeyPath, noteOfKeyPath, type NoteArea } from "@shared/notes/areas";
 import { useAiHiddenNotes } from "@/features/notes/ui/aiHiddenNotes";
 import { usePanel, type PanelScope } from "@/features/panel/ui";
-import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { focusedNote, notePanelKey, openNoteInPanel, shownNotePath } from "@/features/notes/ui/notePanel";
 import { requestNoteReveal } from "@/features/notes/ui/noteReveal";
 import { useCommonNotes } from "@/features/notes/ui/commonNotes";
@@ -117,7 +116,6 @@ export function useNoteTab({ projectId, openNote, newNote, scope, takeRequest }:
       void open(projectId, "notes", path, true);
       setRenameRequest(path);
     },
-    beforeChange: (path) => confirmLeaveNotesUnder(projectId, "notes", path),
     onMoved: (from, to) => followMovedNote({ projectId, area: "notes", from, to }),
   });
   const reveal = () => openExternal({ kind: "reveal", path: list.data?.dir ?? "" });

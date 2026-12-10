@@ -83,7 +83,7 @@ export async function setInboxState(projectId: number, item: InboxItem, state: I
 
 /** 候補の .md をゴミ箱に入れる（ノートと同じ確かめ） */
 export async function trashInboxItem(projectId: number, item: InboxItem): Promise<void> {
-  if (await trashNote(projectId, inboxNotePath(item.path))) forgetInboxItem(projectId, item.path);
+  if (await trashNote(projectId, "notes", inboxNotePath(item.path), false)) forgetInboxItem(projectId, item.path);
 }
 
 /**

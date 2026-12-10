@@ -1,7 +1,7 @@
-// ノートをゴミ箱に入れる前の確かめ（ノートのタブの操作と、ほかの機能の一覧から入れるときで同じもの）
+// ノートをゴミ箱に入れる手順（ノートのタブの操作と、ほかの機能の一覧から入れるときで同じもの）
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { baseName } from "@shared/foundation/path";
-import type { NoteArea } from "@shared/notes/areas";
+import { areaField, type NoteArea } from "@shared/notes/areas";
 import { reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { mapTabs } from "@/features/panel/ui";
@@ -28,17 +28,31 @@ export const confirmTrash = (options: ConfirmOptions) =>
   confirmUnlessSkipped(storage.settings.confirmTrash, { ...options, confirmLabel: "ゴミ箱に入れる", danger: true }, { label: "次からは確かめずにゴミ箱に入れる", backIn: "ノート" });
 
 /**
- * ふつうのノートを 1 つ、ほかの機能の一覧からゴミ箱に入れる（ノートのタブと同じく、確かめ・書きかけの確かめのあとに入れ、開いているタブを閉じて「元に戻す」の知らせを出す）。
- * 入れたら true（やめた・失敗したら false。失敗はお知らせで出す）
+ * 確かめのあとの 1 つ分（1 件とまとめての両方で同じ）。開いているノートの書きかけを聞いてから入れ、開いているタブ（右の欄・別ウィンドウも）を閉じる。
+ * 戻せる ID を返す（書きかけの確かめでやめたら null。失敗は投げる）
  */
-export async function trashNote(projectId: number, path: string): Promise<boolean> {
-  const ok = await confirmTrash({ title: `「${baseName(path)}」をゴミ箱に入れますか？`, message: trashNotice(projectId, "notes") });
-  if (!ok || !(await confirmLeaveNotesUnder(projectId, "notes", path))) return false;
+export async function moveNoteToTrash(projectId: number, area: NoteArea, path: string): Promise<string | null> {
+  if (!(await confirmLeaveNotesUnder(projectId, area, path))) return null;
+  const { trash_id } = await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path, ...areaField(area) } });
+  mapTabs("note", trashedNoteTab(projectId, area, path));
+  return trash_id;
+}
+
+/**
+ * ノート・フォルダ（dir）を 1 つゴミ箱に入れる。確かめの文はどこから入れても同じ（フォルダなら中のノートも入ると添える）。
+ * 入れたら一覧を取り直して「元に戻す」の知らせを出し、true を返す（やめた・失敗したら false。失敗はお知らせで出す）
+ */
+export async function trashNote(projectId: number, area: NoteArea, path: string, dir: boolean): Promise<boolean> {
+  const ok = await confirmTrash({
+    title: dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
+    message: `${dir ? "中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
+  });
+  if (!ok) return false;
   try {
-    const { trash_id } = await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path } });
-    invalidateNoteList(projectId);
-    mapTabs("note", trashedNoteTab(projectId, "notes", path));
-    showTrashedToast(trash_id, baseName(path));
+    const trashId = await moveNoteToTrash(projectId, area, path);
+    if (trashId === null) return false;
+    invalidateNoteList(projectId, area);
+    showTrashedToast(trashId, baseName(path));
     return true;
   } catch (e) {
     void reportFailure("ゴミ箱に入れられませんでした")(e);

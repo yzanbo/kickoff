@@ -9,7 +9,6 @@ import { folderPaths } from "@/foundation/ui/kit/list/treeModel";
 import type { OpenPlace } from "@/features/chat/ui";
 import { useNoteList } from "@/features/notes/ui/store";
 import { buildNoteFileTree } from "@/features/notes/ui/notePaths";
-import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { noteListDropProps } from "@/features/notes/ui/tree/noteDrag";
 import { NoteChipTree } from "@/features/notes/ui/tree/NoteChipTree";
 import { dropNotes } from "@/features/notes/ui/tree/noteTransfer";
@@ -52,7 +51,6 @@ export function NoteChipSection({
   // AI に見せないノートは入力欄の上に出さない（AI に渡す操作の手前なので、ふつうのノートだけ）
   const section = { projectId, area: "notes" } as const;
   const actions = useNoteActions(projectId, "notes", {
-    beforeChange: (path) => confirmLeaveNotesUnder(projectId, "notes", path),
     onMoved: (from, to) => followMovedNote({ ...section, from, to }),
   });
   const dropInto = (drag: NoteDragData, folder: string) => dropNotes(section, actions.moveAllInto, drag, folder);
