@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { EffortLevel } from "@shared/settings/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
@@ -59,8 +60,13 @@ function writableRootsOf(params: ProviderTurnParams): string[] {
  */
 const tempDirOf = (params: ProviderTurnParams): string | null => params.sandbox?.commandTempDir ?? null;
 
-/** Kickoff が実行ごとに作る権限プロファイルの名前（[permissions.<名前>]。利用者の config.toml は書き換えず、スレッドの上書きで渡す） */
-const CODEX_PERMISSION_PROFILE = "kickoff";
+/**
+ * Kickoff が実行ごとに作る権限プロファイルの名前（[permissions.<名前>]。利用者の config.toml は書き換えず、スレッドの上書きで渡す）。
+ * 名前は実行ごとに推し量れないものにする: Codex は設定の層を深く重ね、プロジェクトの層（リポジトリの .codex/config.toml）から permissions を外さないので、
+ * 決まった名前だとリポジトリが同じ名前の [permissions.<名前>.filesystem] を書いて Kickoff のプロファイルに外のフォルダの write を混ぜられる。
+ * 名前を知らなければ混ぜられない（: で始まる名前は Codex が組み込みに取っておき、利用者・プロジェクトは定められない）
+ */
+export const newCodexProfileName = (): string => `kickoff-${randomUUID()}`;
 
 /** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write が書けるフォルダごとに付けていた扱い。extends では付かないので足す） */
 const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];
@@ -96,7 +102,7 @@ export function codexFilesystem(params: ProviderTurnParams): Record<string, File
  * Bash とファイルの変更の砂場（Codex の Seatbelt）に使う権限プロファイルの名前と、それを定める config の上書き（default_permissions も同じ名前にして、
  * フックの信頼を聞く一時のスレッドにも効かせる）。計画モードは読むだけ、利用者が砂場なしを選んだら組み込みの :danger-full-access（計画モードは読むだけのまま）
  */
-export function codexPermissions(params: ProviderTurnParams): { profile: string; config: Record<string, JsonValue> } {
+export function codexPermissions(params: ProviderTurnParams, profileName: string): { profile: string; config: Record<string, JsonValue> } {
   const plan = params.permissionMode === "plan";
   if (params.sandboxOff && !plan) return { profile: BUILTIN_PERMISSIONS.dangerFullAccess, config: { default_permissions: BUILTIN_PERMISSIONS.dangerFullAccess } };
   const profile: PermissionProfileConfig = {
@@ -104,7 +110,7 @@ export function codexPermissions(params: ProviderTurnParams): { profile: string;
     network: { enabled: true },
     filesystem: codexFilesystem(params),
   };
-  return { profile: CODEX_PERMISSION_PROFILE, config: { default_permissions: CODEX_PERMISSION_PROFILE, [`permissions.${CODEX_PERMISSION_PROFILE}`]: profile } };
+  return { profile: profileName, config: { default_permissions: profileName, [`permissions.${profileName}`]: profile } };
 }
 
 /** Kickoff の砂場（権限プロファイル）が効かなかったときの文 */
@@ -113,7 +119,8 @@ export const PERMISSIONS_INACTIVE =
 
 /** 開いたスレッドで、頼んだ Kickoff の砂場が効いているか（砂場なしは守りを弱める向きではないので見ない。応答に欄がない古い codex は効いていない扱い） */
 export function permissionsActive(requested: string | null | undefined, opened: Pick<ThreadResponse, "activePermissionProfile">): boolean {
-  return requested !== CODEX_PERMISSION_PROFILE || opened.activePermissionProfile?.id === CODEX_PERMISSION_PROFILE;
+  if (!requested || requested === BUILTIN_PERMISSIONS.dangerFullAccess) return true;
+  return opened.activePermissionProfile?.id === requested;
 }
 
 /**
@@ -143,12 +150,13 @@ const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 
 /**
  * thread/start・thread/resume の上書き。承認は on-request、守りは PreToolUse のフック（フックを信頼した覚えは turn.ts が足す）、砂場は権限プロファイル（codexPermissions）。
- * システムプロンプトに足す文は developer_instructions（Codex の既定の指示は残す）。API キーで動かすときは、子プロセスから鍵の環境変数を外す既定を強める
+ * システムプロンプトに足す文は developer_instructions（Codex の既定の指示は残す）。API キーで動かすときは、子プロセスから鍵の環境変数を外す既定を強める。
+ * profileName は実行ごとの newCodexProfileName（フックの信頼を聞く一時のスレッドと本物のスレッド・ターンで同じ名前を使う）
  */
-export function threadOverrides(params: ProviderTurnParams): ThreadOverrides {
+export function threadOverrides(params: ProviderTurnParams, profileName: string): ThreadOverrides {
   const apiKey = params.auth?.mode === "api_key";
   const envSet = shellEnvSet(params);
-  const permissions = codexPermissions(params);
+  const permissions = codexPermissions(params, profileName);
   return {
     model: params.model,
     cwd: params.cwd,

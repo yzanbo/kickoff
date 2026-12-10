@@ -3,13 +3,17 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { turnParams } from "@/features/ai/core/providers/testing/contract";
-import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions, mcpServerOverrides, permissionsActive, threadOverrides, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
+import { appServerLaunch, codexEffort, codexFilesystem, codexPermissions as permissionsNamed, mcpServerOverrides, newCodexProfileName, permissionsActive, threadOverrides as overridesNamed, turnInput, CODEX_MCP_TOOL_TIMEOUT_S } from "./config";
 import { changeAsTool, diffEdits } from "./items";
 import { askModelOf, creditsNoteOf, toModelOptions } from "./catalog";
 import { turnResult } from "./turn";
 import type { CodexModel } from "./protocol";
 
 const params = (extra: Partial<ProviderTurnParams> = {}) => turnParams({ systemPrompt: "文脈", tools: [], ...extra });
+/** 確かめで使う権限プロファイルの名前（本物は実行ごとに newCodexProfileName） */
+const NAME = "kickoff-test";
+const threadOverrides = (p: ProviderTurnParams) => overridesNamed(p, NAME);
+const codexPermissions = (p: ProviderTurnParams) => permissionsNamed(p, NAME);
 
 test("推論の深さ: max は xhigh、null は指定しない", () => {
   assert.equal(codexEffort(null), null);
@@ -30,19 +34,19 @@ test("AI の操作ツール: mcp_servers.<名前> に URL・鍵の見出し・�
   assert.equal((mcpServerOverrides(tools, "auto")["mcp_servers.kickoff_chat"] as { default_tools_approval_mode: string }).default_tools_approval_mode, "approve");
 });
 
-/** Kickoff の権限プロファイル（config の上書きの permissions.kickoff） */
-const profileOf = (config: Record<string, unknown> | null | undefined) => config?.["permissions.kickoff"] as { extends: string; network: { enabled: boolean }; filesystem: Record<string, string> };
+/** Kickoff の権限プロファイル（config の上書きの permissions.<名前>） */
+const profileOf = (config: Record<string, unknown> | null | undefined) => config?.[`permissions.${NAME}`] as { extends: string; network: { enabled: boolean }; filesystem: Record<string, string> };
 /** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write と同じ） */
 const protectedOf = (root: string) => Object.fromEntries([".git", ".agents", ".codex", ".aws"].map((d) => [`${root}/${d}`, "read"]));
 
-test("砂場と上書き: 権限プロファイル kickoff を選び、承認は on-request で守りは PreToolUse のフック、システムプロンプトは developer_instructions", () => {
+test("砂場と上書き: 渡した名前の権限プロファイルを選び、承認は on-request で守りは PreToolUse のフック、システムプロンプトは developer_instructions", () => {
   const sandbox = { writableDirs: ["/note"], readOnlyDirs: ["/ref"], unsandboxedCommands: [], proxyPort: null };
   const over = threadOverrides(params({ sandbox: sandbox, model: "gpt-x" }));
   assert.equal(over.approvalPolicy, "on-request");
   // 古い指定（sandbox・sandbox_workspace_write）は渡さない（権限プロファイルと一緒には使えない）
-  assert.equal(over.permissions, "kickoff");
+  assert.equal(over.permissions, NAME);
   assert.equal((over as Record<string, unknown>).sandbox, undefined);
-  assert.equal(over.config?.default_permissions, "kickoff");
+  assert.equal(over.config?.default_permissions, NAME);
   assert.ok(!Object.keys(over.config ?? {}).some((key) => key.startsWith("sandbox_workspace_write")));
   assert.deepEqual(profileOf(over.config), { extends: ":workspace", network: { enabled: true }, filesystem: { ...protectedOf("/w"), ...protectedOf("/note"), "/note": "write", "/ref": "read" } });
   // 守りのフック（Bash と apply_patch）と、フックの URL・鍵を AI のコマンドから外す
@@ -76,8 +80,8 @@ test("ファイルの扱い: 書けるフォルダの .git などは read・書�
   assert.equal(files["/kickoff/_ai-hidden"], "deny");
   // 計画モードは書く場所を足さず、読ませない場所だけ（:read-only をもとに）
   const plan = codexPermissions(params({ sandbox, permissionMode: "plan" }));
-  assert.equal(plan.profile, "kickoff");
-  assert.deepEqual(plan.config["permissions.kickoff"], { extends: ":read-only", network: { enabled: true }, filesystem: { "/notes/secret": "deny", "/kickoff/_ai-hidden": "deny" } });
+  assert.equal(plan.profile, NAME);
+  assert.deepEqual(plan.config[`permissions.${NAME}`], { extends: ":read-only", network: { enabled: true }, filesystem: { "/notes/secret": "deny", "/kickoff/_ai-hidden": "deny" } });
   // 砂場の一覧がなければ（砂場を起こせない OS）作業場所だけ
   assert.deepEqual(codexFilesystem(params()), protectedOf("/w"));
 });
@@ -150,19 +154,32 @@ test("利用者が選んだ砂場オフは組み込みの :danger-full-access。
   const off = threadOverrides(params({ sandboxOff: true, permissionMode: "auto", sandbox: { writableDirs: [], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/secret"] } }));
   assert.equal(off.permissions, ":danger-full-access");
   assert.equal(off.config?.default_permissions, ":danger-full-access");
-  assert.equal(off.config?.["permissions.kickoff"], undefined);
+  assert.equal(off.config?.[`permissions.${NAME}`], undefined);
   const plan = threadOverrides(params({ sandboxOff: true, permissionMode: "plan" }));
-  assert.equal(plan.permissions, "kickoff");
+  assert.equal(plan.permissions, NAME);
   assert.equal(profileOf(plan.config).extends, ":read-only");
-  assert.equal(threadOverrides(params()).permissions, "kickoff");
+  assert.equal(threadOverrides(params()).permissions, NAME);
 });
 
-test("権限プロファイルが効いたかの確かめ: Kickoff の砂場を頼んだときだけ、応答の activePermissionProfile が kickoff かを見る", () => {
-  assert.equal(permissionsActive("kickoff", { activePermissionProfile: { id: "kickoff", extends: ":workspace" } }), true);
+test("権限プロファイルの名前: 実行ごとに推し量れない名前にする（リポジトリの .codex/config.toml が同じ名前の [permissions.<名前>] で中身を混ぜられないように）", () => {
+  const a = newCodexProfileName();
+  const b = newCodexProfileName();
+  assert.notEqual(a, b);
+  assert.match(a, /^kickoff-[0-9a-f-]{36}$/);
+  // 決まった名前（前の kickoff）は使わない。: で始まる名前は Codex の組み込みに取っておかれている
+  assert.notEqual(a, "kickoff");
+  assert.equal(overridesNamed(params(), a).permissions, a);
+  assert.ok(overridesNamed(params(), a).config?.[`permissions.${a}`]);
+});
+
+test("権限プロファイルが効いたかの確かめ: Kickoff の砂場を頼んだときだけ、応答の activePermissionProfile が頼んだ名前かを見る", () => {
+  assert.equal(permissionsActive(NAME, { activePermissionProfile: { id: NAME, extends: ":workspace" } }), true);
   // 利用者・管理者の設定が勝った・応答に欄がない古い codex は効いていない扱い
-  assert.equal(permissionsActive("kickoff", { activePermissionProfile: { id: ":workspace", extends: null } }), false);
-  assert.equal(permissionsActive("kickoff", { activePermissionProfile: null }), false);
-  assert.equal(permissionsActive("kickoff", {}), false);
+  assert.equal(permissionsActive(NAME, { activePermissionProfile: { id: ":workspace", extends: null } }), false);
+  // 前の決まった名前・別の実行の名前も効いていない扱い
+  assert.equal(permissionsActive(NAME, { activePermissionProfile: { id: "kickoff", extends: ":workspace" } }), false);
+  assert.equal(permissionsActive(NAME, { activePermissionProfile: null }), false);
+  assert.equal(permissionsActive(NAME, {}), false);
   // 砂場なしは守りを弱める向きではないので見ない
   assert.equal(permissionsActive(":danger-full-access", { activePermissionProfile: null }), true);
 });
