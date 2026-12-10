@@ -51,6 +51,27 @@ export async function scanTaskRoot(root: string): Promise<TaskRootScan> {
   return { exists: true, folders, inboxFiles, inboxDirs };
 }
 
+/** フォルダを読めるか（scanTaskRoot が置き場を読めなければ何も出さないのと同じ見方。中は読まない） */
+const canOpenDir = (dir: string): Promise<boolean> => fs.opendir(dir).then((d) => d.close().then(() => true, () => true), () => false);
+
+/**
+ * 受け箱の候補 rel（受け箱からの相対）がいまあるか。scanTaskRoot の inboxFiles に入るのと同じ条件（置き場を読める・どの名前も「.」で始まらない・
+ * 途中はリンクでないフォルダ・最後はリンクでないファイルの .md）を、置き場全体でなくそのパスの途中のフォルダだけ読んで確かめる。
+ * 名前は読んだ一覧と文字のまま比べる（lstat は、大文字・小文字や Unicode の正規化だけが違う名前にも当たるので使わない）
+ */
+export async function inboxCandidateExists(root: string, rel: string): Promise<boolean> {
+  if (!isInboxCandidate(rel) || !(await canOpenDir(root))) return false;
+  const names = rel.split("/");
+  let dir = path.join(root, INBOX_FOLDER);
+  for (const [i, name] of names.entries()) {
+    if (name.startsWith(".")) return false;
+    const entry = (await readDir(dir))?.find((e) => e.name === name);
+    if (!entry || !(i === names.length - 1 ? entry.isFile() : entry.isDirectory())) return false;
+    dir = path.join(dir, name);
+  }
+  return true;
+}
+
 /** DB のタスク（合わせるのに要る項目） */
 interface KnownTask {
   id: number;

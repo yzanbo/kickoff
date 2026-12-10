@@ -16,7 +16,7 @@ const MAX_RESULTS = 5;
 export interface TaskTurnDeps {
   service: Pick<TaskService, "records">;
   chats: Pick<TaskChats, "linkOf">;
-  views: Pick<TaskAiViews, "taskView" | "visible">;
+  views: Pick<TaskAiViews, "taskView" | "visible" | "hiddenDirs">;
   /** プロジェクトの名前（共通のチャットがほかのプロジェクトに出した確かめの番号の前に付ける。ないプロジェクトは null） */
   projectName: (projectId: number) => string | null;
   log: Log;
@@ -32,11 +32,15 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
     order: 65,
     async contribute({ chat, project, kind }) {
       // 手で圧縮する実行は圧縮の指示だけを送る（チャットの一度だけの知らせと同じ。圧縮のあとの作業でまた添える）
-      if (kind === "compact" || !d.views.visible(project)) return null;
+      if (kind === "compact") return null;
+      // AI に見せないノートの場所とタスクの確かめは、この送信の中で 1 回だけ読んで中身を作るのにも使い回す
+      const dirs = d.views.hiddenDirs();
+      if (!d.views.visible(project, dirs)) return null;
       const linked = d.chats.linkOf(chat);
       const taskId = linked?.task.id ?? null;
       const own = d.service.records.proposals.ofChat(chat.id);
-      const answered = answeredProposals([...(linked ? d.service.records.proposals.ofTask(linked.task.id) : []), ...own]);
+      const taskProposals = linked ? d.service.records.proposals.ofTask(linked.task.id) : [];
+      const answered = answeredProposals([...taskProposals, ...own]);
       const before = told.get(chat.id);
       const known = before && before.taskId === taskId ? before.ids : null;
       const results: AiProposalResults = known ? { list: answered.filter((p) => !known.has(p.id)).slice(0, MAX_RESULTS), recent: false } : { list: answered.slice(0, RECENT_RESULTS), recent: true };
@@ -47,7 +51,7 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       let view: AiTaskView | null = null;
       if (linked) {
         // 読めなくても（作っている間に消されたなど）送るのは止めない
-        view = await d.views.taskView(project, linked.task, chat).catch((err: unknown) => {
+        view = await d.views.taskView(project, linked.task, chat, { dirs, proposals: taskProposals }).catch((err: unknown) => {
           d.log.warn("タスクの文脈を作れませんでした", err);
           return null;
         });

@@ -11,6 +11,7 @@ import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
 import { isInside, isInsideAnyLoose, relativeApiPath } from "@/foundation/core/system/paths";
 import { readableProjects, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { AiTaskView } from "./aiText";
+import type { StoredProposal } from "./db/records";
 import type { TaskRow } from "./db/tasks";
 import { refMissing, refPathOf } from "./refPresence";
 import type { TaskService } from "./service";
@@ -28,6 +29,14 @@ export interface TaskAiViewDeps {
 }
 
 export type TaskAiViews = ReturnType<typeof createTaskAiViews>;
+
+/** 1 回の送信の中でもう読んだもの（AI に見せないノートの場所は読むたびにフォルダを読むので、続けて使うときは使い回す） */
+export interface TaskViewReads {
+  /** AI に見せないノートの場所（hiddenDirs） */
+  dirs?: readonly string[];
+  /** そのタスクの確かめ（records.proposals.ofTask） */
+  proposals?: readonly StoredProposal[];
+}
 
 /** AI に見せないノートの場所を指したときの理由（notes の notePathIn と同じ言い方） */
 const hiddenRefused = (given: string) => `${given} は利用者の「AI に見せないノート」の場所なので、AI からは扱えません`;
@@ -76,9 +85,9 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
      * タスクの中身（フォルダが見つからなければ置き場を読んで見つけ直す。AI に見せないノートの場所は除く）。reader = 読むチャット
      * （共通のチャットがほかのプロジェクトのタスクを読むと、参考資料の同じプロジェクトのタスクにもプロジェクトの名前を付ける）
      */
-    async taskView(project: Project, row: TaskRow, reader: Chat): Promise<AiTaskView> {
+    async taskView(project: Project, row: TaskRow, reader: Chat, known: TaskViewReads = {}): Promise<AiTaskView> {
       const { row: current, summary } = await s.summaryOf(project, row.number);
-      const dirs = d.hiddenDirs();
+      const dirs = known.dirs ?? d.hiddenDirs();
       const folder = s.folderPathOf(project, summary.folder);
       const readable = new Set(readableProjects(d.projects, reader).map((p) => p.id));
       const canRead = (projectId: number) => readable.has(projectId);
@@ -93,7 +102,7 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
         folder: summary.folder_missing || isHidden(folder, dirs) ? null : folder,
         steps: s.tasks.steps.list(current.id),
         refs: refs.flat(),
-        pending: s.records.proposals.ofTask(current.id).filter((p) => p.status === "pending"),
+        pending: (known.proposals ?? s.records.proposals.ofTask(current.id)).filter((p) => p.status === "pending"),
       };
     },
     /** ノート・ファイルの参考資料の先が見つからないか（足したあとの結果の文に添える） */
@@ -103,8 +112,10 @@ export function createTaskAiViews(d: TaskAiViewDeps) {
     assertVisible(project: Project): void {
       if (isHidden(s.rootOf(project), d.hiddenDirs())) throw new Error(hiddenRefused(`プロジェクト「${project.name}」のタスクの置き場`));
     },
-    /** タスクの置き場を AI に見せてよいか（見せないなら送るたびの文脈を添えない） */
-    visible: (project: Project): boolean => !isHidden(s.rootOf(project), d.hiddenDirs()),
+    /** タスクの置き場を AI に見せてよいか（見せないなら送るたびの文脈を添えない。dirs = もう読んだ AI に見せないノートの場所） */
+    visible: (project: Project, dirs: readonly string[] = d.hiddenDirs()): boolean => !isHidden(s.rootOf(project), dirs),
+    /** AI に見せないノートの場所（読むたびにフォルダを読むので、1 回の送信の中では 1 回だけ読んで visible・taskView に渡す） */
+    hiddenDirs: (): readonly string[] => d.hiddenDirs(),
 
     /**
      * AI が足す参考資料の先を、ノート・ファイルなら基からの相対パスにする（基の中の絶対パスは相対に直す。ファイルは作業場所の中でもよい）。

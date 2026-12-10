@@ -42,6 +42,9 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const selectCounts = db.prepare(
     "SELECT task_id, COUNT(*) AS total, COUNT(checked_at) AS checked FROM task_steps WHERE task_id IN (SELECT id FROM tasks WHERE project_id = ?) GROUP BY task_id",
   );
+  const selectCountOf = db.prepare("SELECT COUNT(*) AS total, COUNT(checked_at) AS checked FROM task_steps WHERE task_id = ?");
+  const selectStepTexts = db.prepare("SELECT s.task_id, s.text FROM task_steps s JOIN tasks t ON t.id = s.task_id WHERE t.project_id = ?");
+  const selectRefMemos = db.prepare("SELECT r.task_id, r.memo AS text FROM task_refs r JOIN tasks t ON t.id = r.task_id WHERE t.project_id = ?");
   const deleteSteps = db.prepare("DELETE FROM task_steps WHERE task_id = ?");
   const deleteRefs = db.prepare("DELETE FROM task_refs WHERE task_id = ?");
 
@@ -69,6 +72,21 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     stepCounts(projectId: number): Map<number, { total: number; checked: number }> {
       const rows = selectCounts.all(projectId) as { task_id: number; total: number; checked: number }[];
       return new Map(rows.map((r) => [r.task_id, { total: r.total, checked: r.checked }]));
+    },
+    /** 1 つのタスクのステップの数とチェックした数（ステップがなければ undefined。stepCounts の 1 件と同じ） */
+    stepCountOf(taskId: number): { total: number; checked: number } | undefined {
+      const row = selectCountOf.get(taskId) as { total: number; checked: number };
+      return row.total > 0 ? { total: row.total, checked: row.checked } : undefined;
+    },
+    /** タスクごとの、探す文（ステップの文と参考資料のメモ。プロジェクトのぶんを 2 つの問い合わせで引く） */
+    searchTexts(projectId: number): Map<number, (string | null)[]> {
+      const out = new Map<number, (string | null)[]>();
+      for (const r of [...selectStepTexts.all(projectId), ...selectRefMemos.all(projectId)] as { task_id: number; text: string | null }[]) {
+        const texts = out.get(r.task_id);
+        if (texts) texts.push(r.text);
+        else out.set(r.task_id, [r.text]);
+      }
+      return out;
     },
     steps: {
       list: (taskId: number): TaskStep[] => steps.list("task_id = ?", [taskId]).map(toStep),

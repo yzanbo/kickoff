@@ -10,7 +10,7 @@ import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
 import type { PendingChat, TaskImportResult } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import type { Log } from "@/foundation/core/kernel";
-import { readTaskBackup } from "./backup";
+import { readTaskBackup, type TaskBackup } from "./backup";
 import type { TaskChats } from "./chats";
 import { moveTaskFolder } from "./folderRename";
 import type { ImportChats } from "./pending";
@@ -36,9 +36,12 @@ const CONFIRMED_ON_IMPORT: ReadonlySet<TaskState> = new Set(["ready", "running",
 export function createTaskImports(d: TaskImportDeps) {
   const s = d.service;
 
-  /** 1 つ取り込む（印を外してから DB に入れる。印を外せなければ取り込まず、印を残す = 状態が分かるまま）。取り込んだタスクの ID */
-  const importOne = async (project: Project, folder: string, number: number): Promise<number> => {
-    const backup = await readTaskBackup(s.folderPathOf(project, folder));
+  /**
+   * 1 つ取り込む（印を外してから DB に入れる。印を外せなければ取り込まず、印を残す = 状態が分かるまま）。取り込んだタスクの ID。
+   * known = 置き場を読み直したとき（sync）に読んだ控え（ないものは null。読んでいなければ undefined で、ここで読む）
+   */
+  const importOne = async (project: Project, folder: string, number: number, known: TaskBackup | null | undefined): Promise<number> => {
+    const backup = known === undefined ? await readTaskBackup(s.folderPathOf(project, folder)) : known;
     const name = taskNameOf(folder);
     const { name: unmarked, mark } = stripTaskMark(name);
     const state = importStateOf({ mark, backup });
@@ -85,41 +88,46 @@ export function createTaskImports(d: TaskImportDeps) {
   return {
     /**
      * 取り込む（書いた順に 1 つずつ。取り込めないもの（もうない・同じ番号のタスクがある・印を外せない）は理由を返して、ほかを続ける）。
-     * 番号を付ける操作と重ならないよう、まとめて 1 つずつ流す
+     * 番号を付ける操作と重ならないよう、まとめて 1 つずつ流す。印を外して動かすフォルダの noteMoved は行を覚え直すだけにし（selfMoves）、
+     * 一覧の知らせは終わりに 1 回だけ出す
      */
     run(project: Project, folders: readonly string[]): Promise<TaskImportResult> {
       return s.serial(project.id, async () => {
-        const { resolution } = await s.sync(project);
+        const { resolution, backups } = await s.sync(project);
         const pending = new Map(resolution.pending.map((p) => [p.folder, p]));
         const wanted = [...new Set(folders)];
         const chats = d.importChats(project, new Set(wanted.flatMap((f) => (pending.get(f)?.duplicate === false ? [pending.get(f)!.number] : []))));
         const result: TaskImportResult = { imported: [], failed: [] };
         const ids: number[] = [];
-        for (const folder of wanted) {
-          const p = pending.get(folder);
-          if (!p) {
-            result.failed.push({ folder, error: "取り込み待ちのフォルダが見つかりません" });
-            continue;
+        return s.selfMoves.run(project, async (move) => {
+          for (const folder of wanted) {
+            const p = pending.get(folder);
+            if (!p) {
+              result.failed.push({ folder, error: "取り込み待ちのフォルダが見つかりません" });
+              continue;
+            }
+            if (p.duplicate || s.tasks.get(project.id, p.number)) {
+              result.failed.push({ folder, error: `同じ番号（${formatTaskNumber(p.number)}）のタスクがあるので取り込めません` });
+              continue;
+            }
+            try {
+              move.own(folder);
+              const id = await importOne(project, folder, p.number, backups.get(folder));
+              ids.push(id);
+              result.imported.push(p.number);
+              for (const chat of chats.get(p.number) ?? []) linkChat(project, p.number, id, chat);
+            } catch (err) {
+              result.failed.push({ folder, error: errorMessage(err) });
+            }
           }
-          if (p.duplicate || s.tasks.get(project.id, p.number)) {
-            result.failed.push({ folder, error: `同じ番号（${formatTaskNumber(p.number)}）のタスクがあるので取り込めません` });
-            continue;
+          // 控えはタスクごとに別のファイルなので一緒に書く
+          await Promise.all(ids.map((id) => s.backupTask(project, id)));
+          if (ids.length > 0) {
+            move.owe();
+            d.chats.changed(project, ids);
           }
-          try {
-            const id = await importOne(project, folder, p.number);
-            ids.push(id);
-            result.imported.push(p.number);
-            for (const chat of chats.get(p.number) ?? []) linkChat(project, p.number, id, chat);
-          } catch (err) {
-            result.failed.push({ folder, error: errorMessage(err) });
-          }
-        }
-        for (const id of ids) await s.backupTask(project, id);
-        if (ids.length > 0) {
-          s.changed(project, null);
-          d.chats.changed(project, ids);
-        }
-        return result;
+          return result;
+        });
       });
     },
   };

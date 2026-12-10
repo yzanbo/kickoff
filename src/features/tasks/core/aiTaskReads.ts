@@ -13,9 +13,10 @@ export function createTaskReads(d: TaskToolDeps) {
     /** タスクと受け箱の候補の一覧（query で探す。済・取消は include_closed のときだけ） */
     async list(input: { project?: string | number; query?: string; include_closed?: boolean }, turn: Turn): Promise<string> {
       const { project } = toolTarget(d, turn, input.project);
-      const board = await d.service.board(project);
+      // 取り込み待ちは数だけ使うので中身（控え・つなぐチャット）は作らず、探すのは一覧で読んだ置き場の受け箱の候補で
+      const { board, sync } = await d.service.overview(project);
       const query = input.query?.trim() || null;
-      const hits = query ? await d.service.search(project, query) : null;
+      const hits = query ? await d.service.search(project, query, sync.scan.inboxFiles) : null;
       const found = board.tasks.filter((t) => !hits || hits.tasks.includes(t.number));
       const tasks = input.include_closed ? found : found.filter((t) => !isClosedState(t.state));
       const inbox = board.inbox.filter((i) => (input.include_closed || i.state === "open") && (!hits || hits.inbox.includes(i.path)));
@@ -27,7 +28,7 @@ export function createTaskReads(d: TaskToolDeps) {
         closedHidden: found.length - tasks.length,
         inbox,
         inboxDir: d.service.inboxDirOf(project),
-        pendingFolders: board.pending.length,
+        pendingFolders: sync.resolution.pending.length,
       });
     },
 

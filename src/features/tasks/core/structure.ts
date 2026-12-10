@@ -148,11 +148,19 @@ export function createTaskStructure(d: TaskStructureDeps) {
         const { summary } = await s.summaryOf(project, number);
         if (summary.folder_missing) throw new Conflict("フォルダが見つからないので、名前を変えられません");
         const current = s.require(project, number).folder;
-        await moveTaskFolder(notes, project, { dir: s.folderPathOf(project, current), from: current, to: folder, fromName: oldName, toName: name });
-        const row = s.tasks.update(t.id, { folder });
-        s.records.events.add(t.id, actor, { kind: "renamed", from: oldName, to: name });
-        await s.afterTaskChange(project, row, { chats: true });
-        return row;
+        try {
+          return await s.selfMoves.run(project, async (move) => {
+            move.own(current);
+            await moveTaskFolder(notes, project, { dir: s.folderPathOf(project, current), from: current, to: folder, fromName: oldName, toName: name });
+            const row = s.tasks.update(t.id, { folder });
+            s.records.events.add(t.id, actor, { kind: "renamed", from: oldName, to: name });
+            return row;
+          });
+        } finally {
+          // 動かしている間の noteMoved は行を覚え直すだけなので、フォルダが変わっていれば（途中で止まっても）控えとチャットの知らせはここで 1 回だけ出す
+          const now = s.tasks.byId(t.id);
+          if (now && now.folder !== current) await s.afterTaskChange(project, now, { chats: true });
+        }
       });
     },
 
@@ -175,10 +183,14 @@ export function createTaskStructure(d: TaskStructureDeps) {
       if (project && rel !== null) inbox.appeared(project, rel, e.by);
     },
 
-    /** ノートを動かしたあと（受け箱の候補・タスクのフォルダ・参考資料のノートを付け替える。ノートの操作の中から同期で呼ばれる） */
+    /**
+     * ノートを動かしたあと（受け箱の候補・タスクのフォルダ・参考資料のノートを付け替える。ノートの操作の中から同期で呼ばれる）。
+     * Kickoff が自分で動かしているフォルダ（selfMoves）なら行を覚え直すだけにし、控えと知らせは動かした操作に任せる（ノートの一覧で変えたときはここで出す）
+     */
     noteMoved(e: { project_id: number; from: string; to: string; by: Actor | null }): void {
       const project = d.project(e.project_id);
       if (!project) return;
+      const self = s.selfMoves.claim(project.id, e.from);
       const fromRel = inboxRelOf(e.from);
       const toRel = inboxRelOf(e.to);
       // 受け箱そのもの（""）も見出しのフォルダと同じに扱う（外へ出れば中の候補は受け箱から出て、外から来れば現れる）
@@ -186,21 +198,26 @@ export function createTaskStructure(d: TaskStructureDeps) {
       else if (fromRel !== null) inbox.left(project, fromRel);
       else if (toRel !== null) inbox.appeared(project, toRel, e.by);
       const fromFolder = taskFolderItself(e.from);
-      const task = fromFolder ? s.tasks.list(project.id).find((t) => t.folder === fromFolder) : undefined;
+      const task = fromFolder ? s.tasks.byFolder(project.id, fromFolder) : undefined;
       const toFolder = taskFolderItself(e.to);
       if (task && toFolder && toFolder !== task.folder) {
         const row = s.tasks.update(task.id, { folder: toFolder });
-        void s.afterTaskChange(project, row, { chats: true });
-        // ノートの一覧で名前を変えたときも、中のフォルダと同じ名前のファイルを合わせる（名前を変える操作と同じ）。ノートの操作の中なので、終わってから 1 つずつ流す。
-        // 名前を変える操作・取り込みから来たときは、中のファイルを先に変えているので流さない。同じ名前のファイルがもうあれば上書きせずに残す
-        const [fromName, toName] = [taskNameOf(task.folder), taskNameOf(toFolder)];
-        if (fromName !== toName && hasNamedFile(s.folderPathOf(project, toFolder), fromName))
-          void s
-            .serial(project.id, () => moveTaskFolder(notes, project, { dir: s.folderPathOf(project, toFolder), from: toFolder, to: toFolder, fromName, toName }))
-            .catch((err) => d.log.warn("タスクのフォルダの中の同じ名前のファイルを変えられませんでした", err));
+        // 名前を変える操作・取り込みは中のファイルを先に変え、控えと知らせも自分で出すので、ここでは行を覚え直すだけ
+        if (!self) {
+          void s.afterTaskChange(project, row, { chats: true });
+          // ノートの一覧で名前を変えたときも、中のフォルダと同じ名前のファイルを合わせる（名前を変える操作と同じ）。ノートの操作の中なので、終わってから 1 つずつ流す。
+          // 同じ名前のファイルがもうあれば上書きせずに残す
+          const [fromName, toName] = [taskNameOf(task.folder), taskNameOf(toFolder)];
+          if (fromName !== toName && hasNamedFile(s.folderPathOf(project, toFolder), fromName))
+            void s
+              .serial(project.id, () => moveTaskFolder(notes, project, { dir: s.folderPathOf(project, toFolder), from: toFolder, to: toFolder, fromName, toName }))
+              .catch((err) => d.log.warn("タスクのフォルダの中の同じ名前のファイルを変えられませんでした", err));
+        }
       }
       const pointing = s.tasks.refs.moveNote(project.id, e.from, e.to);
       for (const taskId of pointing) void s.backupTask(project, taskId);
+      // Kickoff が動かしている間の一覧の知らせは、claim で預かり、動かした操作が終わりに 1 回だけ出す
+      if (self) return;
       if (isUnder(e.from, TASK_ROOT) || isUnder(e.to, TASK_ROOT)) s.changed(project, null);
       else refsChanged(project, pointing);
     },

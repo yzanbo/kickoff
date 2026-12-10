@@ -4,7 +4,7 @@ import type { Project } from "@shared/projects/types";
 import { numberedChatTitle } from "@shared/tasks/importing";
 import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
 import type { PendingChat, PendingFolder } from "@shared/tasks/types";
-import { readTaskBackup } from "./backup";
+import { readTaskBackup, type TaskBackup } from "./backup";
 import type { FolderResolution } from "./folders";
 
 /** 番号ごとの、取り込むときにつなぐチャット（index.ts が chat の店とつながりで組む importChatsOf） */
@@ -25,19 +25,23 @@ export function importChatsOf(listChats: () => readonly Chat[], numbers: Readonl
   return out;
 }
 
-/** 取り込み待ちの一覧（並びは置き場を読んだ順。同じ番号のタスクがあって取り込めないものにはチャットを添えない） */
+/**
+ * 取り込み待ちの一覧（並びは置き場を読んだ順。同じ番号のタスクがあって取り込めないものにはチャットを添えない）。
+ * 控えは置き場を読み直したとき（sync）に読んだもの（backups。ないものは null）を使い、読んでいないものだけ一緒に読む
+ */
 export async function pendingFoldersOf(
   r: { folderPathOf(project: Project, folder: string): string; importChats: ImportChats },
   project: Project,
   pending: FolderResolution["pending"],
+  backups: ReadonlyMap<string, TaskBackup | null>,
 ): Promise<PendingFolder[]> {
   const chats = r.importChats(project, new Set(pending.filter((p) => !p.duplicate).map((p) => p.number)));
-  const out: PendingFolder[] = [];
-  for (const p of pending) {
-    const backup = await readTaskBackup(r.folderPathOf(project, p.folder));
+  const read = await Promise.all(pending.map((p) => backups.get(p.folder) ?? (backups.has(p.folder) ? null : readTaskBackup(r.folderPathOf(project, p.folder)))));
+  return pending.map((p, i) => {
+    const backup = read[i] ?? null;
     const { name, mark } = stripTaskMark(taskNameOf(p.folder));
     const steps = backup?.steps ?? [];
-    out.push({
+    return {
       folder: p.folder,
       number: p.number,
       name,
@@ -45,7 +49,6 @@ export async function pendingFoldersOf(
       backup: backup ? { state: backup.state, steps_total: steps.length, steps_checked: steps.filter((s) => s.checked_at).length } : null,
       duplicate: p.duplicate,
       chats: p.duplicate ? [] : (chats.get(p.number) ?? []),
-    });
-  }
-  return out;
+    };
+  });
 }
