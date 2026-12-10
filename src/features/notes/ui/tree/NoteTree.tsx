@@ -9,10 +9,12 @@ import type { TreeNode as RowNode } from "@/foundation/ui/kit/list/tree";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { TreeView, type TreeRenaming } from "@/foundation/ui/kit/list/TreeView";
 import { useTree } from "@/foundation/ui/kit/list/useTree";
+import { TaskStateBadge } from "@/features/chat/ui";
 import { isDraggingNote, useNoteRowDrag } from "./noteDrag";
 import { noteTitle } from "@/features/notes/ui/notePaths";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import { noteIconName } from "./noteRowModel";
+import type { NoteTaskBadge } from "./noteTaskBadges";
 
 /** 一覧の行で名前を変えているノート・フォルダ（initial: 書き直してもらうときの、前に書いた名前。round: 書き直すたびに増やして欄を作り直す） */
 export interface NoteRenaming {
@@ -51,6 +53,8 @@ interface Props {
   onDropTarget: (folder: string | null) => void;
   /** 名前を変えている行 */
   renaming: NoteRenaming | null;
+  /** 行の右に出すタスクの状態のバッジ（noteTaskBadges。出さなければ null） */
+  badgeOf: (path: string) => NoteTaskBadge | null;
   /** 行で名前を変え始める（ダブルクリック・Enter） */
   onStartRename: (node: TreeNode) => void;
   /** 書いた名前に変える（Enter・ピントを外す） */
@@ -81,9 +85,10 @@ const rowsOf = (nodes: readonly TreeNode[], byPath: Map<string, TreeNode>): Note
  * （ファイルの行に落とすと、そのファイルのあるフォルダへ。閉じたフォルダに重ねて待つと開く。落とす先のフォルダは行と中身を染める。Finder のファイルも同じ）。右クリックで行のメニュー。
  * 押す・Space で開く / 開閉、↑↓←→ で行を移る・開閉する。ダブルクリック・Enter（と右クリックの「名前を変更」・新しく作ったとき）で、
  * 行の名前の所がそのまま入力欄になる（ノートは拡張子を除いた部分を書く）。アイコンはファイルの種類ごと（noteIconName）。
- * 隠しファイル・隠しフォルダ（ignored）は薄く描き、名前を変えず・運べず（Enter は開く）、隠しフォルダは中を読まないので開かない
+ * 隠しファイル・隠しフォルダ（ignored）は薄く描き、名前を変えず・運べず（Enter は開く）、隠しフォルダは中を読まないので開かない。
+ * 行の右にはタスクの状態のバッジ（badgeOf。タスクのフォルダ・受け箱の済・取消の候補）を添える（名前を変えている間は外す）
  */
-export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected, onRowClick, onMenu, onDropInto, onImport, dragPaths, dropTarget, onDropTarget, renaming, onStartRename, onRename, onRenameEnd }: Props) {
+export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected, onRowClick, onMenu, onDropInto, onImport, dragPaths, dropTarget, onDropTarget, renaming, badgeOf, onStartRename, onRename, onRenameEnd }: Props) {
   const byPath = new Map<string, TreeNode>();
   const roots = rowsOf(nodes, byPath);
   // 行のドラッグ（落とす先の印・閉じたフォルダに重ねて待つと開く。入力欄の上の「ノート」の木と共通）
@@ -136,13 +141,21 @@ export function NoteTree({ section, nodes, open, onToggle, onExpand, isSelected,
           onMenu(e, note);
         },
       })}
-      renderRow={(row, { nameField }) => (
-        <>
-          <span className="tree-chevron">{row.hasChildren && <Chevron open={row.open} />}</span>
-          <FileIcon name={row.node.note.dir ? row.node.note.name : noteIconName(row.node.note.name)} dir={row.node.note.dir} open={row.open || row.key === dropTarget} />
-          {nameField ?? <span className="tree-name">{row.node.note.name}</span>}
-        </>
-      )}
+      renderRow={(row, { nameField }) => {
+        const badge = nameField ? null : badgeOf(row.key);
+        return (
+          <>
+            <span className="tree-chevron">{row.hasChildren && <Chevron open={row.open} />}</span>
+            <FileIcon name={row.node.note.dir ? row.node.note.name : noteIconName(row.node.note.name)} dir={row.node.note.dir} open={row.open || row.key === dropTarget} />
+            {nameField ?? <span className="tree-name">{row.node.note.name}</span>}
+            {badge && (
+              <span className="note-row-badge">
+                <TaskStateBadge state={badge.state} label={badge.label} />
+              </span>
+            )}
+          </>
+        );
+      }}
     />
   );
 }

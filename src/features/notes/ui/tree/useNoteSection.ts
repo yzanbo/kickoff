@@ -27,6 +27,10 @@ import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
 import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
 import type { NoteRenaming } from "./NoteTree";
+import { useNoteTaskBadges } from "./noteTaskBadges";
+
+/** バッジを出さない欄の木のいちばん上のフォルダ（AI に見せないノート） */
+const NO_ROOTS: readonly string[] = [];
 
 /** 欄の開閉の覚え方（hooks/useFold の場所とキー。defaultOpen: 覚えていないときに開いているか） */
 export interface NoteSectionFold {
@@ -103,6 +107,8 @@ export function useNoteSection(props: NoteSectionProps) {
   const tree = buildNoteTree(entries ?? []);
   // 「フォルダをすべて開く / 閉じる」で扱うフォルダ（隠しフォルダは中を読まないので開かない）
   const dirs = openableFolders(tree);
+  // 行の右のタスクの状態のバッジ（AI に見せないノートの欄には出さない）
+  const badgeOf = useNoteTaskBadges(projectId, hidden ? NO_ROOTS : tree.filter((n) => n.dir).map((n) => n.name));
   const found = query.trim() ? filterNotes(entries ?? [], query) : null;
   const dir = list.data?.dir ?? "";
   const hasNotes = Boolean(entries?.some((e) => !e.dir));
@@ -233,5 +239,5 @@ export function useNoteSection(props: NoteSectionProps) {
   useEffect(() => {
     if (props.newNoteRequest) takeNewNoteRequest();
   }, [props.newNoteRequest]);
-  return { actions, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  return { actions, badgeOf, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

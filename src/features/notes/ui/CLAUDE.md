@@ -7,14 +7,14 @@
 | ファイル | 中身 |
 |---|---|
 | `tree/NoteTab.tsx`・`useNoteTab.ts` | ノートの画面（ツールパネル）。右のタブの欄 `notes`・頼み `openNote`・最後に表示したノート |
-| `allNotes/` | 全ノートの画面（項目 `allNotesView.ts`・枠は projects の `AllViewPage`） |
+| `allNotes/` | 全ノートの画面（枠は projects の `AllViewPage`） |
 | `tree/NoteSplit.tsx` | 一覧と開いたノートの枠 |
 | `tree/NoteSection.tsx`・`useNoteSection.ts` | 欄 1 つ（木・見出し `NoteSectionTools`・メニュー） |
 | `tree/noteDrag.ts`・`noteMoveModel.ts`・`noteTransfer.ts` | ドラッグ・落とせる所・欄の間で動かす |
 | `links/NoteChipSection.tsx` | 入力欄の上の「ノート」 |
 | `commonNotes.ts`・`aiHiddenNotes.ts` | 共通のノート・AI に見せないノート |
 | `openNote.ts`・`paletteNoteModel.ts` | 開く受け手・⌘K の行 |
-| `tree/noteRowModel.ts`・`hiddenFiles.ts` | 行のアイコン・メニュー（隠しファイルは見るだけ）・切り替え（⇧⌘.） |
+| `tree/noteRowModel.ts`・`hiddenFiles.ts`・`noteTaskBadges.ts` | 行のアイコン・メニュー（隠しファイルは見るだけ）・切り替え（⇧⌘.）・右のタスクの状態の登録先 |
 
 ## 決まり
 
@@ -23,7 +23,7 @@
 - 全ノートの画面の開閉は place `"allNotes"`（プロジェクトの欄は初め閉じる）。閉じた欄は一覧を読まない。右のタブの欄は `ALL_NOTES_PANEL_KEY` 1 つ。
 - 共通のノートは見えないプロジェクトのノート（その id で動く）。画面を移る所は `screenProjectFor`。その文から始める新しいチャットは作成先を聞く（`noteChatStartModel.ts`）。
 - チャットからでなく開く先（⌘K も。`showNote`）は `noteShowPlace`: 全ノートの画面ならその中、ほかはツールパネル（共通のノートは見ているプロジェクトの。なければ全ノートの画面）。
-- 共通のノートの id は `useCommonNotes`（`settings`・`project` で読み直す）。使えなければ理由の文だけ、分かるまでは欄を出さない（AI に見せないノートも）。名前は `noteOwnerName`。
+- 共通のノートの id は `useCommonNotes`。使えなければ理由の文だけ、分かるまでは欄を出さない（AI に見せないノートも）。名前は `noteOwnerName`。
 - 選んでいる行は欄ごと（ほかの欄は外す）。
 - キーの「新しいノート」（`newNote.ts`）は、全ノートの画面・別ウィンドウのノートの画面ならそこ、ほかはツールパネルの、選んでいる欄に作る（＋ と同じ）。
 - 欄の間はドラッグと「〜へ移す」で 1 つずつ動かす（前に書きかけを聞く。付け替えは `followMovedNote`）。置き場をまたぐのは同じプロジェクトの中だけ（出す前に確かめ、入れるときはノートのチャットがあれば扱いを聞く）。

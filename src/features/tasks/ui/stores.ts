@@ -48,8 +48,8 @@ const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, Tas
   },
 });
 
-/** そのプロジェクトのタスクの一覧 */
-export const useTaskBoard = (projectId: number) => useKeyedStore(boardStore, projectId);
+/** そのプロジェクトのタスクの一覧（enabled でなければ読まない） */
+export const useTaskBoard = (projectId: number, enabled = true) => useKeyedStore(boardStore, enabled ? projectId : undefined);
 
 /** いくつかのプロジェクトのタスクの一覧を引く関数（渡したプロジェクトのどれかの一覧が変わったときだけ新しい関数になる） */
 export const useTaskBoardsOf = (projectIds: readonly number[]) => useKeyedStores(boardStore, projectIds);
