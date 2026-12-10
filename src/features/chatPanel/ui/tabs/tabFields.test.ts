@@ -1,6 +1,14 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { tabFieldShown, toggleTabField } from "./tabFields";
+import { groupedTabField, TASK_LABEL_FIELD, tabFieldShown, toggleTabField, type TabField } from "./tabFields";
+
+test("groupedTabField: グループ別はグループ・作業場所別は作業場所を隠し、まとめない・タスク別のときは隠さない", () => {
+  assert.equal(groupedTabField("group"), "group");
+  assert.equal(groupedTabField("worktree"), "worktree");
+  assert.equal(groupedTabField("none"), null);
+  // タスクの番号と状態は、タスクのまとまりの中のタブだけで隠す（固定などほかのまとまりのタブには出す）
+  assert.equal(groupedTabField("task"), null);
+});
 
 test("tabFieldShown: 選んだ項目を出し、まとめ方の項目は選んでいても出さない。別のまとめ方では選んだとおりに出す", () => {
   assert.equal(tabFieldShown("group", [], "none"), true);
@@ -9,6 +17,8 @@ test("tabFieldShown: 選んだ項目を出し、まとめ方の項目は選ん�
   assert.equal(tabFieldShown("worktree", [], "worktree"), false);
   assert.equal(tabFieldShown("worktree", [], "group"), true);
   assert.equal(tabFieldShown("group", [], "task"), true);
+  // タブの列は名前の番号と状態も同じ show で聞く（タスク別でも、まとまりで分けずには隠さない）
+  assert.equal(tabFieldShown(TASK_LABEL_FIELD as TabField, [], "task"), true);
   // 隠した項目は、どのまとめ方でも出さない
   assert.equal(tabFieldShown("state", ["state"], "none"), false);
   assert.equal(tabFieldShown("worktree", ["worktree"], "group"), false);

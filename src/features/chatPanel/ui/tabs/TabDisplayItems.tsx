@@ -6,9 +6,9 @@ import { HiddenGroupItems } from "@/features/chatPanel/ui/clusters/HiddenGroupIt
 import { panelSettings, type PanelController } from "@/features/panel/ui";
 import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { hiddenTabFields, TAB_FIELD_LABELS, TAB_FIELDS, toggleTabField } from "./tabFields";
+import { groupedTabField, hiddenTabFields, TAB_FIELD_LABELS, TAB_FIELDS, toggleTabField } from "./tabFields";
 import { ArchivedChatsItem } from "./ArchivedChatsItem";
-import { CHAT_GROUPING_LABELS, CHAT_GROUPINGS, BucketColorItem, CHAT_ORDERS, headShownField, isHuedGrouping, ORDER_META, useChatLayout } from "@/features/chatList/ui";
+import { CHAT_GROUPING_LABELS, CHAT_GROUPINGS, BucketColorItem, CHAT_ORDERS, isHuedGrouping, ORDER_META, useChatLayout } from "@/features/chatList/ui";
 
 const separator = <div className="menu-separator" role="separator" />;
 
@@ -83,7 +83,7 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
         "タブに出す項目",
         TAB_FIELDS.map((f) => {
           const on = !hiddenFields.has(f);
-          const grouped = headShownField(grouping) === f;
+          const grouped = groupedTabField(grouping) === f;
           return (
             <MenuItem
               key={f}

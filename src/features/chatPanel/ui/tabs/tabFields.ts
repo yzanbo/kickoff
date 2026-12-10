@@ -26,11 +26,18 @@ export const TASK_LABEL_FIELD = "task" satisfies HeadShownField;
 type TabGrouping = SettingValue<typeof chatListSettings.sections>;
 
 /**
- * タブにその項目を出すか（隠した項目と、まとめ方の見出しが見せる項目 headShownField は出さない。グループ別ならグループ・作業場所別なら作業場所は、
- * まとまりのチップに出るので、どのまとまりのタブにも重ねない）。隠すのは表示だけで、保存した選び方は変えない（別のまとめ方にすれば、選んだとおりに出る）
+ * まとめ方で、設定にかかわらずどのまとまりのタブにも出さない項目（まとまりのチップに出る項目 headShownField のうちタブの項目のもの:
+ * グループ別ならグループ・作業場所別なら作業場所）。タスクの番号と状態はここでは隠さない（固定などほかのまとまりのタブには出し、タスクのまとまりの中だけ出さない）。
+ * 隠すのは表示だけで、保存した選び方は変えない（別のまとめ方にすれば、選んだとおりに出る）
  */
+export function groupedTabField(grouping: TabGrouping): TabField | null {
+  const field = headShownField(grouping);
+  return field === "group" || field === "worktree" ? field : null;
+}
+
+/** タブにその項目を出すか（隠した項目と、まとめ方で隠す項目は出さない） */
 export function tabFieldShown(field: TabField, saved: readonly string[], grouping: TabGrouping): boolean {
-  return field !== headShownField(grouping) && !hiddenTabFields(saved).has(field);
+  return field !== groupedTabField(grouping) && !hiddenTabFields(saved).has(field);
 }
 
 export const hiddenTabFields = (saved: readonly string[]): ReadonlySet<TabField> => hiddenItemsOf(TAB_FIELDS, saved);
