@@ -953,9 +953,23 @@
               ]
             },
             "target": {
-              "description": "add_ref: 先（note はノートのフォルダからの相対パス・file は作業場所からの相対パス・task は番号・url は URL・chat はチャットの ID）",
+              "description": "add_ref: 先（note はノートのフォルダからの相対パス・file は作業場所からの相対パス・task は番号（ほかのプロジェクトのタスクは ref_project も）・url は URL・chat はチャットの ID）",
               "type": "string",
               "maxLength": 2000
+            },
+            "ref_project": {
+              "description": "add_ref で ref_kind: task のとき: 参考資料にするタスクのプロジェクトの名前か ID（省くと、変えるタスクと同じプロジェクト）。ほかのプロジェクトを指せるのは共通のチャットからだけ",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
             },
             "memo": {
               "description": "add_ref: なぜ参考か（短く）",

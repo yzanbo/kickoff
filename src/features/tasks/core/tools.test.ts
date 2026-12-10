@@ -136,7 +136,11 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
   assert.equal((await detail(n)).task.cancel_reason, "下書きの理由");
 
   fs.mkdirSync(path.join(notesDir, "仕様"), { recursive: true });
-  assert.match(await call("edit_task", { kind: "add_ref", number: n, ref_kind: "note", target: path.join(notesDir, "仕様", "画面.md"), memo: "画面の案" }), /ノート「仕様\/画面\.md」/);
+  // まだないノートも足せるが、見つからないと添える
+  assert.match(
+    await call("edit_task", { kind: "add_ref", number: n, ref_kind: "note", target: path.join(notesDir, "仕様", "画面.md"), memo: "画面の案" }),
+    /ノート「仕様\/画面\.md」（ID \d+）を足しました。ただし、いまは見つかりません/,
+  );
   await call("edit_task", { kind: "add_ref", number: n, ref_kind: "url", target: "https://example.com/" });
   const refs = (await detail(n)).refs;
   assert.deepEqual(
@@ -146,9 +150,10 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
       ["url", "https://example.com/", null],
     ],
   );
+  assert.match(await call("read_task", { number: n }), /- ID \d+ ノート `.*仕様\/画面\.md`（見つかりません。名前を変えた・動かした・消したなど） — 画面の案/);
   assert.match(await call("edit_task", { kind: "remove_ref", number: n, ref_id: refs[1].id }), /外しました/);
   assert.equal((await detail(n)).refs.length, 1);
-  assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "ref_removed", ref_kind: "url", target: "https://example.com/", title: null }]);
+  assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "ref_removed", ref_kind: "url", target: "https://example.com/", title: null, project: null }]);
 
   const s1 = (await addStep(n, "調べる")).body.steps[0].id as number;
   const s2 = (await addStep(n, "作る")).body.steps[1].id as number;

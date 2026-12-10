@@ -29,6 +29,11 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const tasks = tasksTable.on(db);
   const steps = taskStepsTable.on(db);
   const refs = taskRefsTable.on(db);
+  /** そのプロジェクトの、ノート rel（フォルダならその中）を指す参考資料 */
+  const noteRefsUnder = (projectId: number, rel: string) =>
+    db
+      .prepare("SELECT r.id, r.task_id, r.target FROM task_refs r JOIN tasks t ON t.id = r.task_id WHERE t.project_id = ? AND r.kind = 'note' AND (r.target = ? OR r.target LIKE ? ESCAPE '\\')")
+      .all(projectId, rel, `${rel.replace(/[\\%_]/g, "\\$&")}/%`) as { id: number; task_id: number; target: string }[];
   const selectNext = db.prepare("SELECT next_number FROM task_numbers WHERE project_id = ?");
   const selectAny = db.prepare("SELECT 1 FROM tasks WHERE project_id = ? LIMIT 1");
   // 次の番号は進めるだけ（小さい番号で書いても戻さない。使った番号を使い直さないため）
@@ -119,12 +124,12 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       },
       /** ノートを動かしたあと、そのノート（フォルダならその中）を指す参考資料を付け替える（付け替えたタスクの ID） */
       moveNote(projectId: number, from: string, to: string): number[] {
-        const rows = db
-          .prepare("SELECT r.id, r.task_id, r.target FROM task_refs r JOIN tasks t ON t.id = r.task_id WHERE t.project_id = ? AND r.kind = 'note' AND (r.target = ? OR r.target LIKE ? ESCAPE '\\')")
-          .all(projectId, from, `${from.replace(/[\\%_]/g, "\\$&")}/%`) as { id: number; task_id: number; target: string }[];
+        const rows = noteRefsUnder(projectId, from);
         for (const r of rows) refs.update(r.id, { target: r.target === from ? to : `${to}${r.target.slice(from.length)}` });
         return [...new Set(rows.map((r) => r.task_id))];
       },
+      /** そのノート（フォルダならその中）を指す参考資料のあるタスクの ID（ゴミ箱へ入れた・ほかのプロジェクトへ動かしたあと、1 件の画面に取り直させる） */
+      taskIdsPointingAt: (projectId: number, rel: string): number[] => [...new Set(noteRefsUnder(projectId, rel).map((r) => r.task_id))],
     },
   };
 }

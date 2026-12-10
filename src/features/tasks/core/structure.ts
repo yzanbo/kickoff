@@ -1,5 +1,6 @@
 // タスクの置き場のものを作る・名前を変える・消す（番号を付けてフォルダを作る・受け箱の候補をフォルダへ移す）と、ノートの移動・ゴミ箱への追従。
 // フォルダとファイルの操作はノートの操作の道を通す（ノートのチャットが付いていき、知らせの notes も出る）
+import { taskNumberLabel } from "@shared/chat/chatTask";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { Actor, InboxItem, NewInboxBody, NewTaskBody } from "@shared/tasks/types";
@@ -22,15 +23,18 @@ function normalizeHeading(heading: string): string | null {
 
 /**
  * ほかのプロジェクト（共通のノートを含む）へ動かせない理由。番号はプロジェクトごとなので、番号付きのタスクのフォルダ（取り込み待ちも）と、
- * それを入れたタスクの置き場は移さない。受け箱の候補と、タスクのフォルダの中のファイルは動かせる（動かせるなら null）
+ * それを入れたタスクの置き場は移さない。受け箱の候補と、タスクのフォルダの中のファイルは動かせる（動かせるなら null）。
+ * 移す先で作ったタスクの参考資料に、元のタスクを足せる（ほかのプロジェクトのタスクは番号の前に元のプロジェクトの名前）と案内する
  */
-export function transferRefusalOf(from: string, target: Pick<Project, "kind">): string | null {
+export function transferRefusalOf(from: string, source: Pick<Project, "name">, target: Pick<Project, "kind">): string | null {
   // 利用者には共通はプロジェクトに見えないので、行き先の呼び方を分ける
-  const where = isCommonProject(target) ? "共通のノート" : "ほかのプロジェクト";
+  const common = isCommonProject(target);
+  const where = common ? "共通のノート" : "ほかのプロジェクト";
   if (from === TASK_ROOT) return `タスクの置き場（「${TASK_ROOT}」のフォルダ）は、${where}へ移せません。受け箱の候補は 1 つずつ移せます`;
   const folder = taskFolderItself(from);
-  if (folder === null || parseTaskFolder(folder) === null) return null;
-  return `番号付きのタスクのフォルダ「${folder}」は、${where}へ移せません（番号はプロジェクトごとです）。要るときは移す先で新しくタスクを作り、参考資料でつないでください`;
+  const parsed = folder === null ? null : parseTaskFolder(folder);
+  if (folder === null || parsed === null) return null;
+  return `番号付きのタスクのフォルダ「${folder}」は、${where}へ移せません（番号はプロジェクトごとです）。要るときは${common ? "共通" : "移す先"}で新しくタスクを作り、参考資料にタスク「${taskNumberLabel(parsed.number, source.name)}」を足してください`;
 }
 
 export interface TaskStructureDeps {
@@ -50,6 +54,13 @@ export function createTaskStructure(d: TaskStructureDeps) {
   const s = d.service;
   const { notes } = d;
 
+  /** 参考資料のノートを付け替えた・ノートがなくなったタスクの 1 件の画面に取り直させる（パスと、見つからないかを読み直す） */
+  const refsChanged = (project: Project, taskIds: readonly number[]): void => {
+    for (const id of taskIds) {
+      const t = s.tasks.byId(id);
+      if (t) s.changed(project, t.number);
+    }
+  };
   /** 受け箱の候補（rel。フォルダならその中のもの）を受け箱から外したあと（状態の行を消し、まだ押されていない確かめを合わなくなった扱いにする） */
   const leftInbox = (project: Project, rel: string): void => {
     s.inbox.removeUnder(project.id, rel);
@@ -179,8 +190,10 @@ export function createTaskStructure(d: TaskStructureDeps) {
             .serial(project.id, () => moveTaskFolder(notes, project, { dir: s.folderPathOf(project, toFolder), from: toFolder, to: toFolder, fromName, toName }))
             .catch((err) => d.log.warn("タスクのフォルダの中の同じ名前のファイルを変えられませんでした", err));
       }
-      for (const taskId of s.tasks.refs.moveNote(project.id, e.from, e.to)) void s.backupTask(project, taskId);
+      const pointing = s.tasks.refs.moveNote(project.id, e.from, e.to);
+      for (const taskId of pointing) void s.backupTask(project, taskId);
       if (isUnder(e.from, TASK_ROOT) || isUnder(e.to, TASK_ROOT)) s.changed(project, null);
+      else refsChanged(project, pointing);
     },
 
     /** ノートをほかのプロジェクトへ動かしたあと（受け箱の候補は、行き先の受け箱へ入れたなら状態の行を運び、元の受け箱からは外す） */
@@ -197,6 +210,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
         leftInbox(source, fromRel);
       }
       if (source && isUnder(e.from, TASK_ROOT)) s.changed(source, null);
+      else if (source) refsChanged(source, s.tasks.refs.taskIdsPointingAt(source.id, e.from));
       if (target && isUnder(e.to, TASK_ROOT)) s.changed(target, null);
     },
 
@@ -207,6 +221,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const rel = inboxRelOf(e.path);
       if (rel) leftInbox(project, rel);
       if (isUnder(e.path, TASK_ROOT)) s.changed(project, null);
+      else refsChanged(project, s.tasks.refs.taskIdsPointingAt(project.id, e.path));
     },
   };
 }

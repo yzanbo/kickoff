@@ -1,9 +1,10 @@
 // タスクの中身を変える（状態・取消の理由・タスク化・ステップ・参考資料・受け箱の候補の状態）。誰が変えたか（人・AI）を残す。
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態など）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
 import type { Project } from "@shared/projects/types";
-import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
+import { parseTaskRefTarget, taskRefTarget } from "@shared/tasks/refs";
 import { INBOX_STATE_LABELS, type Actor, type InboxItem, type InboxState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -22,8 +23,15 @@ const reasonOf = (reason?: string | null): string | null => reason?.trim() || nu
 /** フォルダの中を指す相対パスか（絶対パスと、「..」・「.」・空の名前を含むものを断る） */
 const isRelativePath = (p: string): boolean => p !== "" && !p.startsWith("/") && p.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
 
-/** 参考資料の先の形をそろえて確かめる（種類ごと） */
-function refTarget(body: NewRefBody, taskExists: (number: number) => boolean): string {
+/** 参考資料のタスクを引く（ほかのプロジェクトのものも） */
+interface RefFinder {
+  task(projectId: number, number: number): TaskRow | undefined;
+  /** プロジェクトの名前（ないプロジェクトは null） */
+  projectName(projectId: number): string | null;
+}
+
+/** 参考資料の先の形をそろえて確かめる（種類ごと）。own = 参考資料を持つタスク。タスクは、ほかのプロジェクト（共通を含む）のものも指せるが、自分自身は断る */
+function refTarget(body: NewRefBody, own: TaskRow, find: RefFinder): string {
   const target = body.target.trim();
   switch (body.kind) {
     case "note":
@@ -31,9 +39,15 @@ function refTarget(body: NewRefBody, taskExists: (number: number) => boolean): s
       if (!isRelativePath(target)) throw new Invalid("フォルダの中の相対パスを書いてください");
       return target;
     case "task": {
-      const n = Number(target);
-      if (!Number.isSafeInteger(n) || n < 1 || !taskExists(n)) throw new Invalid(`タスク ${target} が見つかりません`);
-      return String(n);
+      const parsed = parseTaskRefTarget(target);
+      if (!parsed) throw new Invalid("タスクの番号を書いてください（ほかのプロジェクトのタスクは「プロジェクト ID:番号」）");
+      const projectId = parsed.projectId ?? own.project_id;
+      const other = projectId === own.project_id ? null : find.projectName(projectId);
+      if (projectId !== own.project_id && other === null) throw new Invalid(`プロジェクト ID ${projectId} が見つかりません`);
+      const task = find.task(projectId, parsed.number);
+      if (!task) throw new Invalid(`タスク ${taskNumberLabel(parsed.number, other)} が見つかりません`);
+      if (task.id === own.id) throw new Invalid("タスク自身は参考資料にできません");
+      return taskRefTarget(projectId, parsed.number, own.project_id);
     }
     case "chat": {
       const n = Number(target);
@@ -48,10 +62,12 @@ function refTarget(body: NewRefBody, taskExists: (number: number) => boolean): s
   }
 }
 
-/** 記録に残す名前を引く（チャットの機能から借りる） */
+/** 記録に残す名前を引く（チャット・プロジェクトの機能から借りる） */
 export interface EditNames {
   /** チャットの表示の名前（見つからなければ null） */
   chatTitle(chatId: number): string | null;
+  /** プロジェクトの名前（見つからなければ null） */
+  projectName(projectId: number): string | null;
 }
 
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
@@ -78,12 +94,22 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     if (!ref) throw new NotFound("参考資料が見つかりません");
     return ref;
   };
-  // 記録には、タスク・チャットの参考資料のそのときの名前も残す（あとで消えても・名前が変わっても、何を足した・外したかが読めるように）
+  const finder: RefFinder = { task: (projectId, number) => s.tasks.get(projectId, number), projectName: names.projectName };
+  // 記録には、タスク・チャットの参考資料のそのときの名前（ほかのプロジェクトのタスクはプロジェクトの名前も）を残す（あとで消えても・名前が変わっても、何を足した・外したかが読めるように）
   const refEvent = (project: Project, ref: Pick<TaskRef, "kind" | "target">) => {
-    const id = Number(ref.target);
-    const task = ref.kind === "task" ? s.tasks.get(project.id, id) : undefined;
-    const title = task ? taskNameOf(task.folder) : ref.kind === "chat" ? names.chatTitle(id) : null;
-    return { ref_kind: ref.kind, target: ref.target, title };
+    const pointed = ref.kind === "task" ? parseTaskRefTarget(ref.target) : null;
+    const projectId = pointed?.projectId ?? project.id;
+    const task = pointed ? s.tasks.get(projectId, pointed.number) : undefined;
+    const title = task ? taskNameOf(task.folder) : ref.kind === "chat" ? names.chatTitle(Number(ref.target)) : null;
+    return { ref_kind: ref.kind, target: ref.target, title, project: pointed && projectId !== project.id ? names.projectName(projectId) : null };
+  };
+  /** 参考資料を足す前に確かめ、先の形をそろえる（AI のツールが承認を聞く前にも呼ぶ。同じ先がもうあれば断る。ドラッグでまとめて足したときに重ねないように） */
+  const prepareRef = (project: Project, number: number, body: NewRefBody): string => {
+    const t = s.require(project, number);
+    const target = refTarget(body, t, finder);
+    const same = s.tasks.refs.list(t.id).find((r) => r.kind === body.kind && r.target === target);
+    if (same) throw new Conflict(`もう参考資料にあります（ID ${same.id}）`);
+    return target;
   };
   const textOf = (text: string): string => {
     const t = text.trim();
@@ -201,9 +227,10 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
       },
     },
     refs: {
+      prepare: prepareRef,
       async add(project: Project, number: number, body: NewRefBody, actor: Actor): Promise<TaskRef> {
         const t = s.require(project, number);
-        const target = refTarget(body, (n) => s.tasks.get(project.id, n) !== undefined);
+        const target = prepareRef(project, number, body);
         const ref = s.tasks.refs.add(t.id, body.kind, target, body.memo?.trim() || null);
         s.records.events.add(t.id, actor, { kind: "ref_added", ...refEvent(project, ref) });
         await s.afterTaskChange(project, t);

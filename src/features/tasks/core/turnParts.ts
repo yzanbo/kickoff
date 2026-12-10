@@ -49,7 +49,7 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       let view: AiTaskView | null = null;
       if (linked) {
         // 読めなくても（作っている間に消されたなど）送るのは止めない
-        view = await d.views.taskView(project, linked.task).catch((err: unknown) => {
+        view = await d.views.taskView(project, linked.task, chat).catch((err: unknown) => {
           d.log.warn("タスクの文脈を作れませんでした", err);
           return null;
         });

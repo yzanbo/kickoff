@@ -3,7 +3,7 @@
 // 共通のチャットからほかのプロジェクトへ書くときだけ設定に従って聞く（aiTaskBase.ts）。中身は aiTaskReads.ts・aiTaskWrites.ts・aiTaskProposals.ts
 import { z } from "zod";
 import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
-import { isCommonChatTurn, projectRefInput } from "@/features/chat/core/index";
+import { isCommonChatTurn, projectRefInput, projectRefSchema } from "@/features/chat/core/index";
 import { INBOX_EDIT_KINDS, LINK_CHAT_ACTIONS, TASK_EDIT_KINDS, TASK_TOOLS } from "@shared/tasks/tools";
 import { PROPOSAL_KINDS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_SEARCH_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
 import type { TaskToolDeps } from "./aiTaskBase";
@@ -102,7 +102,10 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
           step_id: z.number().int().positive().optional().describe("edit_step・remove_step: ステップの ID"),
           after: z.number().int().positive().nullable().optional().describe("add_step: この ID のステップの後ろに足す（null で先頭、省くと最後）"),
           ref_kind: z.enum(TASK_REF_KINDS).optional().describe("add_ref: 参考資料の種類（note = ノート・task = タスク・file = 作業場所のファイル・url・chat = チャット）"),
-          target: z.string().max(TASK_REF_TARGET_MAX).optional().describe("add_ref: 先（note はノートのフォルダからの相対パス・file は作業場所からの相対パス・task は番号・url は URL・chat はチャットの ID）"),
+          target: z.string().max(TASK_REF_TARGET_MAX).optional().describe("add_ref: 先（note はノートのフォルダからの相対パス・file は作業場所からの相対パス・task は番号（ほかのプロジェクトのタスクは ref_project も）・url は URL・chat はチャットの ID）"),
+          ref_project: projectRefSchema
+            .optional()
+            .describe("add_ref で ref_kind: task のとき: 参考資料にするタスクのプロジェクトの名前か ID（省くと、変えるタスクと同じプロジェクト）。ほかのプロジェクトを指せるのは共通のチャットからだけ"),
           memo: z.string().max(TASK_TEXT_MAX).optional().describe("add_ref: なぜ参考か（短く）"),
           ref_id: z.number().int().positive().optional().describe("remove_ref: 参考資料の ID"),
           name: z.string().max(TASK_NAME_MAX).optional().describe("rename: 新しい名前"),

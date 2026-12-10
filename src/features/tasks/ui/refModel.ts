@@ -1,24 +1,28 @@
 // 参考資料の 1 行の表示（名前と、乗せたときの全文）と、押したときに開く先
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { formatTaskNumber, taskNumberLabel } from "@shared/chat/chatTask";
 import { baseName } from "@shared/foundation/path";
+import { parseTaskRefTarget, type TaskRefTarget } from "@shared/tasks/refs";
 import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
 
-/** 押したときに開く先（読めない先は null = 押せない） */
+/** 押したときに開く先（読めない先は null = 押せない）。タスクの projectId はほかのプロジェクトのタスクならその ID（同じプロジェクトなら null） */
 export type RefOpen =
   | { kind: "note"; path: string }
   | { kind: "file"; path: string }
   | { kind: "url"; url: string }
-  | { kind: "task"; number: number }
+  | { kind: "task"; projectId: number | null; number: number }
   | { kind: "chat"; chatId: number };
 
-/** 1 以上の整数の文字なら数（タスクの番号・チャットの ID） */
+/** 1 以上の整数の文字なら数（チャットの ID） */
 function positiveId(text: string): number | null {
   const n = Number(text);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
-/** タスクの番号（タスクの参考資料でなければ・読めなければ null） */
-export const refTaskNumber = (ref: Pick<TaskRef, "kind" | "target">): number | null => (ref.kind === "task" ? positiveId(ref.target) : null);
+/** タスクの先（タスクの参考資料でなければ・読めなければ null。書き方は @shared/tasks/refs） */
+export const refTaskOf = (ref: Pick<TaskRef, "kind" | "target">): TaskRefTarget | null => (ref.kind === "task" ? parseTaskRefTarget(ref.target) : null);
+
+/** 「＋」の欄の番号を、選んだプロジェクトのタスクの先にする（同じプロジェクトなら書いたまま。形はコアが確かめる） */
+export const taskTargetInput = (projectId: number, own: number, text: string): string => (projectId === own ? text.trim() : `${projectId}:${text.trim()}`);
 
 /** チャットの ID（チャットの参考資料でなければ・読めなければ null） */
 export const refChatId = (ref: TaskRef): number | null => (ref.kind === "chat" ? positiveId(ref.target) : null);
@@ -38,8 +42,8 @@ export function refOpenOf(ref: TaskRef): RefOpen | null {
     case "url":
       return webUrl(ref.target) ? { kind: "url", url: ref.target } : null;
     case "task": {
-      const number = refTaskNumber(ref);
-      return number === null ? null : { kind: "task", number };
+      const pointed = refTaskOf(ref);
+      return pointed === null ? null : { kind: "task", projectId: pointed.projectId, number: pointed.number };
     }
     case "chat": {
       const chatId = refChatId(ref);
@@ -48,23 +52,38 @@ export function refOpenOf(ref: TaskRef): RefOpen | null {
   }
 }
 
+/** 行の名前に添えるもの（project: ほかのプロジェクトのタスクのプロジェクトの名前。見つからなければ null。missing: ノート・ファイルの先が見つからない） */
+export interface RefLabelExtra {
+  project?: string | null;
+  missing?: boolean;
+}
+
+/** タスクの番号の書き方（ほかのプロジェクトは名前を前に。名前が分からなければ「ほかのプロジェクトの」） */
+function taskHead(ref: Pick<TaskRef, "target">, pointed: TaskRefTarget | null, project: string | null | undefined): string {
+  if (pointed === null) return ref.target;
+  if (pointed.projectId === null) return formatTaskNumber(pointed.number);
+  return project ? taskNumberLabel(pointed.number, project) : `ほかのプロジェクトの ${formatTaskNumber(pointed.number)}`;
+}
+
 /**
  * 行の名前と乗せたときの全文。ノート・ファイルはファイル名（全文はパス）、URL はホストと道（全文は URL）、
- * タスクは番号と名前、チャットは名前。named は部品が引いたタスクの名前・チャットの名前（見つからなければ null、一覧がまだ届かず分からなければ undefined）
+ * タスクは番号と名前（ほかのプロジェクトは番号の前にその名前）、チャットは名前。named は部品が引いたタスクの名前・チャットの名前
+ * （見つからなければ null、一覧がまだ届かず分からなければ undefined）。見つからない先は名前に添え、押せなくする（missing）
  */
-export function refLabelOf(ref: Pick<TaskRef, "kind" | "target">, named: string | null | undefined): { label: string; tip: string; missing: boolean } {
+export function refLabelOf(ref: Pick<TaskRef, "kind" | "target">, named: string | null | undefined, extra: RefLabelExtra = {}): { label: string; tip: string; missing: boolean } {
   switch (ref.kind) {
     case "note":
-    case "file":
-      return { label: baseName(ref.target) || ref.target, tip: ref.target, missing: false };
+    case "file": {
+      const name = baseName(ref.target) || ref.target;
+      return extra.missing ? { label: `${name}（見つかりません）`, tip: `${ref.target}（見つかりません）`, missing: true } : { label: name, tip: ref.target, missing: false };
+    }
     case "url": {
       const url = webUrl(ref.target);
       const path = url ? `${url.host}${url.pathname === "/" ? "" : url.pathname}${url.search}` : ref.target;
       return { label: path, tip: ref.target, missing: false };
     }
     case "task": {
-      const number = refTaskNumber(ref);
-      const head = number === null ? ref.target : formatTaskNumber(number);
+      const head = taskHead(ref, refTaskOf(ref), extra.project);
       const label = named === undefined ? head : named === null ? `${head}（見つかりません）` : `${head} ${named}`;
       return { label, tip: label, missing: named === null };
     }

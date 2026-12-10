@@ -12,7 +12,7 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
   summary: makeTaskSummary(63, { name: "設計", state: "running", steps_confirmed_at: "2026-12-01T00:00:00Z", steps_total: 2, steps_checked: 1 }),
   folder: "/notes/タスク/0063_設計",
   steps: [step(1, "調べる", "ai"), step(2, "作る\n（完了条件）")],
-  refs: [{ id: 5, where: "URL https://example.com/", memo: "仕様" }],
+  refs: [{ id: 5, where: "URL https://example.com/", memo: "仕様", missing: false }],
   pending: [],
   ...patch,
 });
@@ -52,6 +52,8 @@ test("タスクの中身: 状態と確定・取消の理由・フォルダ・ス
     "- 参考資料:",
     "  - ID 5 URL https://example.com/ — 仕様",
   ]);
+  // ノート・ファイルの先がなければ見つからないと添える
+  assert.equal(taskBodyLines(running({ refs: [{ id: 6, where: "ノート `/notes/a.md`", memo: "下書き", missing: true }] })).at(-1), "  - ID 6 ノート `/notes/a.md`（見つかりません。名前を変えた・動かした・消したなど） — 下書き");
   // 戻したあとの検討中は前の理由を残す・フォルダが見つからない・ステップなし
   const restored = taskBodyLines({ ...running(), summary: makeTaskSummary(2, { cancel_reason: "保留" }), folder: null, steps: [], refs: [] });
   assert.deepEqual(restored, ["- 状態: 検討中（ステップは確定前）", "- 前に取消にしたときの理由: 保留", "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）", "- ステップ: まだありません"]);

@@ -32,9 +32,12 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: true }), "ステップ「作る」にチェックを入れた");
   assert.equal(eventText({ kind: "step_checked", text: "作る", checked: false }), "ステップ「作る」のチェックを外した");
   assert.equal(eventText({ kind: "steps_reordered" }), "ステップを並べ替えた");
-  assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null }), "参考資料に「画面.md」（ノート）を足した");
-  assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの" }), "参考資料に「0012 調べもの」（タスク）を足した");
-  assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談" }), "参考資料から「相談」（チャット）を外した");
-  assert.equal(eventText({ kind: "ref_memo", ref_kind: "url", target: "https://example.com/x", title: null, memo: "見本\n2 行目" }), "参考資料「example.com/x」（URL）のメモを直した（メモ: 見本）");
-  assert.equal(eventText({ kind: "ref_memo", ref_kind: "task", target: "12", title: null, memo: null }), "参考資料「0012」（タスク）のメモを消した");
+  assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null, project: null }), "参考資料に「画面.md」（ノート）を足した");
+  assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの", project: null }), "参考資料に「0012 調べもの」（タスク）を足した");
+  assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談", project: null }), "参考資料から「相談」（チャット）を外した");
+  assert.equal(eventText({ kind: "ref_memo", ref_kind: "url", target: "https://example.com/x", title: null, project: null, memo: "見本\n2 行目" }), "参考資料「example.com/x」（URL）のメモを直した（メモ: 見本）");
+  assert.equal(eventText({ kind: "ref_memo", ref_kind: "task", target: "12", title: null, project: null, memo: null }), "参考資料「0012」（タスク）のメモを消した");
+  // ほかのプロジェクトのタスクは、記録したときのプロジェクトの名前を番号の前に（名前がなければ「ほかのプロジェクトの」）
+  assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "5:12", title: "向こうの作業", project: "kickoff" }), "参考資料に「kickoff 0012 向こうの作業」（タスク）を足した");
+  assert.equal(eventText({ kind: "ref_removed", ref_kind: "task", target: "5:12", title: null, project: null }), "参考資料から「ほかのプロジェクトの 0012」（タスク）を外した");
 });

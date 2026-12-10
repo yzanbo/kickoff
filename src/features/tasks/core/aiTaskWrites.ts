@@ -2,9 +2,12 @@
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せるのは実行待ち → 実行中だけ・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
 // タスクを消す・ほかのチャットをつなぐ・受け箱の候補を済・取消にするのは入れない
 import path from "node:path";
-import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
+import type { Chat } from "@shared/chat/types";
+import type { Project } from "@shared/projects/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { INBOX_FOLDER, taskNameOf } from "@shared/tasks/names";
+import { taskRefTarget } from "@shared/tasks/refs";
 import { TASK_TOOLS, type InboxEditKind, type TaskEditKind } from "@shared/tasks/tools";
 import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -24,6 +27,7 @@ type EditTaskInput = {
   after?: number | null;
   ref_kind?: TaskRefKind;
   target?: string;
+  ref_project?: ProjectRef;
   memo?: string;
   ref_id?: number;
   name?: string;
@@ -37,6 +41,19 @@ function startRefused(row: TaskRow, label: string): string {
 }
 
 export function createTaskWrites(d: TaskToolDeps) {
+  /**
+   * 参考資料にするタスク（target = 番号。ref_project = そのプロジェクトで、省けば変えるタスクと同じ。指せるのは呼んだチャットが読めるプロジェクトだけ）。
+   * 先の書き方（ほかのプロジェクトなら「プロジェクト ID:番号」）と、結果の文の呼び名（呼んだチャットから見て、ほかのプロジェクトなら番号の前に名前）
+   */
+  const refTaskOf = (input: EditTaskInput, turn: Turn, self: Chat, project: Project, given: string): { target: string; what: string } => {
+    const text = given.trim();
+    if (!/^\d+$/.test(text) || Number(text) < 1) throw new Error("ref_kind: task の target はタスクの番号だけです（ほかのプロジェクトのタスクは ref_project でプロジェクトを指します）");
+    const owner = input.ref_project === undefined ? project : toolTarget(d, turn, input.ref_project).project;
+    const t = d.service.tasks.get(owner.id, Number(text));
+    if (!t) throw new Error(`タスク ${taskNumberLabel(Number(text), otherProjectName(self, owner))} は見つかりません（list_tasks で番号を確かめてください）`);
+    return { target: taskRefTarget(owner.id, t.number, project.id), what: taskRef(t, otherProjectName(self, owner)) };
+  };
+
   /** label は taskRef（共通のチャットからほかのプロジェクトを指せば、番号の前にプロジェクトの名前） */
   const stepOf = (row: TaskRow, label: string, stepId: number): TaskStep => {
     const step = d.service.tasks.steps.get(row.id, stepId);
@@ -121,10 +138,17 @@ export function createTaskWrites(d: TaskToolDeps) {
         }
         case "add_ref": {
           const kind = need(input.ref_kind, "ref_kind", input.kind);
-          const target = d.views.refTargetOf(project, kind, need(input.target, "target", input.kind), turn.workdir);
-          await approve(`参考資料に${TASK_REF_KIND_LABELS[kind]}「${target}」を足す`);
-          const ref = await d.edits.refs.add(project, row.number, { kind, target, memo: input.memo ?? null }, "ai");
-          return `${label}の参考資料に${TASK_REF_KIND_LABELS[kind]}「${ref.target}」（ID ${ref.id}）を足しました。`;
+          const given = need(input.target, "target", input.kind);
+          if (input.ref_project !== undefined && kind !== "task") throw new Error("ref_project は ref_kind: task のときだけ使えます");
+          const pointed = kind === "task" ? refTaskOf(input, turn, self, project, given) : null;
+          const body = { kind, target: pointed?.target ?? d.views.refTargetOf(project, kind, given, turn.workdir), memo: input.memo ?? null };
+          // 自分自身・もうある先などは、承認を聞く前に断る
+          const target = d.edits.refs.prepare(project, row.number, body);
+          const what = pointed?.what ?? `${TASK_REF_KIND_LABELS[kind]}「${target}」`;
+          await approve(`参考資料に${what}を足す`);
+          const ref = await d.edits.refs.add(project, row.number, body, "ai");
+          const missing = await d.views.refMissing(project, ref);
+          return `${label}の参考資料に${what}（ID ${ref.id}）を足しました。${missing ? "ただし、いまは見つかりません（パスを確かめてください）。" : ""}`;
         }
         case "remove_ref": {
           const refId = need(input.ref_id, "ref_id", input.kind);

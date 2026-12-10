@@ -224,11 +224,12 @@ test("受け箱の候補を済・取消にする・戻す（取消には理由�
 test("参考資料: 足す・メモを直す・外す（先の形を確かめる）。ノートを動かすと付いていく", async () => {
   const { api, projectId, create } = setupTasks();
   await create({ name: "資料" });
+  await create({ name: "相手" });
   const add = (kind: "note" | "task" | "file" | "url" | "chat", target: string, memo?: string) =>
     api("POST /api/projects/:projectId/tasks/:number/refs", { params: { projectId, number: 1 }, body: { kind, target, memo } });
   assert.equal((await add("note", "メモ/a.md", "置き場所")).status, 201);
   assert.equal((await add("url", "https://example.com/x")).status, 201);
-  assert.equal((await add("task", "1")).status, 201);
+  assert.equal((await add("task", "0002")).status, 201);
   assert.equal((await add("url", "javascript:alert(1)")).status, 400);
   assert.equal((await add("file", "../外")).status, 400);
   assert.equal((await add("task", "99")).status, 400);
@@ -240,7 +241,7 @@ test("参考資料: 足す・メモを直す・外す（先の形を確かめる
     [
       ["note", "資料のメモ/a.md", "置き場所"],
       ["url", "https://example.com/x", null],
-      ["task", "1", null],
+      ["task", "2", null],
     ],
   );
   const memo = (await api("PATCH /api/projects/:projectId/tasks/:number/refs/:refId", { params: { projectId, number: 1, refId: refs[1].id }, body: { memo: "見本" } })).body;
@@ -252,17 +253,18 @@ test("参考資料: 足す・メモを直す・外す（先の形を確かめる
 test("ステップと参考資料の変更は、人が変えたと記録に残す（変わらない直し・同じ並びは残さない。参考資料のタスクはそのときの名前も）", async () => {
   const { api, projectId, create, detail } = setupTasks();
   await create({ name: "記録" });
+  await create({ name: "相手" });
   const params = { projectId, number: 1 };
   const a = (await api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "a" } })).body.steps[0].id;
   await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: a }, body: { text: "a" } });
   await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: a }, body: { text: "a2", checked: true } });
   await api("PUT /api/projects/:projectId/tasks/:number/steps/order", { params, body: { ids: [a] } });
   await api("DELETE /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: a } });
-  const ref = (await api("POST /api/projects/:projectId/tasks/:number/refs", { params, body: { kind: "task", target: "1", memo: "自分" } })).body.refs[0].id;
-  await api("PATCH /api/projects/:projectId/tasks/:number/refs/:refId", { params: { ...params, refId: ref }, body: { memo: "自分" } });
+  const ref = (await api("POST /api/projects/:projectId/tasks/:number/refs", { params, body: { kind: "task", target: "2", memo: "相手" } })).body.refs[0].id;
+  await api("PATCH /api/projects/:projectId/tasks/:number/refs/:refId", { params: { ...params, refId: ref }, body: { memo: "相手" } });
   await api("PATCH /api/projects/:projectId/tasks/:number/refs/:refId", { params: { ...params, refId: ref }, body: { memo: null } });
   await api("DELETE /api/projects/:projectId/tasks/:number/refs/:refId", { params: { ...params, refId: ref } });
-  const own = { ref_kind: "task", target: "1", title: "記録" } as const;
+  const own = { ref_kind: "task", target: "2", title: "相手", project: null } as const;
   assert.deepEqual(
     (await detail(1)).body.events.slice(1).map((e) => [e.actor, e.detail]),
     [

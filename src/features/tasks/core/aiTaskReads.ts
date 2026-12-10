@@ -39,7 +39,7 @@ export function createTaskReads(d: TaskToolDeps) {
     /** 1 つのタスクの中身（ステップと参考資料の ID・確かめ・タスクのチャット・このチャットとのつながり） */
     async read(input: { number: number; project?: string | number }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
-      const view = await d.views.taskView(project, d.service.require(project, input.number));
+      const view = await d.views.taskView(project, d.service.require(project, input.number), self);
       // 中身を作るときにフォルダを見つけ直していることがあるので、行は読み直す
       const row = d.service.require(project, input.number);
       const chats = d.chats.chatsOf(project, row).map((c) => ({ id: c.id, title: chatName(c, "ai"), link: d.chats.linkOf(c)?.link ?? null, archived: c.archived_at !== null }));

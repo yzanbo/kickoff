@@ -26,8 +26,8 @@ export type TaskRefKind = (typeof TASK_REF_KINDS)[number];
 export const TASK_REF_KIND_LABELS: Record<TaskRefKind, string> = { note: "ノート", task: "タスク", file: "ファイル", url: "URL", chat: "チャット" };
 
 /**
- * 参考資料（フォルダの外のものへのつながり）。target は種類ごとに、note: ノートのフォルダからの相対・task: 番号・
- * file: プロジェクトのフォルダからの相対・url: URL・chat: チャットの ID
+ * 参考資料（フォルダの外のものへのつながり）。target は種類ごとに、note: ノートのフォルダからの相対・task: 番号（ほかのプロジェクトは
+ * 「プロジェクト ID:番号」。書き方は refs.ts）・file: プロジェクトの本体のフォルダからの相対・url: URL・chat: チャットの ID
  */
 export interface TaskRef {
   id: number;
@@ -35,6 +35,12 @@ export interface TaskRef {
   target: string;
   /** なぜ参考か（なければ null） */
   memo: string | null;
+}
+
+/** 1 件の画面の参考資料（先がもうないかを、読むたびにコアが添える。控えには書かない） */
+export interface TaskRefView extends TaskRef {
+  /** ノート・ファイルの先が見つからない（その場で調べる。ほかの種類はいつも false で、タスク・チャットは画面が一覧から引く） */
+  missing: boolean;
 }
 
 /** 一覧の 1 行のタスク */
@@ -194,10 +200,13 @@ export type TaskEventDetail =
   | { kind: "step_removed"; text: string }
   | { kind: "step_checked"; text: string; checked: boolean }
   | { kind: "steps_reordered" }
-  /** 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null） */
-  | { kind: "ref_added"; ref_kind: TaskRefKind; target: string; title: string | null }
-  | { kind: "ref_memo"; ref_kind: TaskRefKind; target: string; title: string | null; memo: string | null }
-  | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null };
+  /**
+   * 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null。
+   * project はほかのプロジェクトのタスクのときの、そのときのプロジェクトの名前で、ほかは null）
+   */
+  | { kind: "ref_added"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
+  | { kind: "ref_memo"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null; memo: string | null }
+  | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null };
 
 /** 記録（タスクごとの、変わったことの履歴） */
 export interface TaskEvent {
@@ -211,7 +220,7 @@ export interface TaskEvent {
 export interface TaskDetail {
   task: TaskSummary;
   steps: TaskStep[];
-  refs: TaskRef[];
+  refs: TaskRefView[];
   /** タスクのチャット（直につないだもの・その子孫・フォルダの中のファイルのノートのチャット。アーカイブしたものも） */
   chats: Chat[];
   /** まだ押されていない確かめと、済んだ確かめ（新しい順） */

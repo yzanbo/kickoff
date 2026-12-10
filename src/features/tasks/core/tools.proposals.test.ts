@@ -152,3 +152,38 @@ test("共通のチャット: ほかのプロジェクトのタスクは番号の
   await untilIdle(t, chatId);
   assert.match(provider.lastTurnContext ?? "", new RegExp(`  - タスク p 0001 の「タスク化する」（確かめ ID: ${proposalIdOf(proposed)}）`));
 });
+
+test("参考資料のタスク: 共通のチャットは ref_project でほかのプロジェクトのタスクも足せ（書く先がほかのプロジェクトなら聞く）、read_task は読み手から見た番号で出す。プロジェクトのチャットはほかを指せず、名前も見ない", async () => {
+  const { api, store, tools, projectId, create, chatWithTools } = setupTools();
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  const n = await create("設計");
+  const m = await create("下調べ");
+  const own = (await api("POST /api/projects/:projectId/tasks", { params: { projectId: common.id }, body: { name: "共通の作業" } })).body.task.number as number;
+  const { call } = await chatWithTools(common.id);
+  const asked = tools.asked.length;
+  // 共通のタスクへ足すのは共通の中なので聞かない
+  assert.match(await call("edit_task", { kind: "add_ref", number: own, ref_kind: "task", target: String(n), ref_project: "p" }), /^タスク 0001「共通の作業」の参考資料にタスク p 0001「設計」（ID \d+）を足しました。$/);
+  assert.equal(tools.asked.length, asked);
+  // p のタスクへ足すのはほかのプロジェクトへの書き込みなので、設定に従って聞く（ref_project を省けば同じプロジェクトのタスク）
+  assert.match(await call("edit_task", { kind: "add_ref", number: n, project: "p", ref_kind: "task", target: String(own), ref_project: "共通" }), /^タスク p 0001「設計」の参考資料にタスク 0001「共通の作業」/);
+  assert.equal(tools.asked.length, asked + 1);
+  assert.match(await call("edit_task", { kind: "add_ref", number: n, project: "p", ref_kind: "task", target: String(m) }), /参考資料にタスク p 0002「下調べ」/);
+  // 自分自身・同じ先・番号でない先・タスクでない種類の ref_project・ないタスクは、聞く前に断る
+  const before = tools.asked.length;
+  await assert.rejects(call("edit_task", { kind: "add_ref", number: n, project: "p", ref_kind: "task", target: String(n) }), /タスク自身は参考資料にできません/);
+  await assert.rejects(call("edit_task", { kind: "add_ref", number: n, project: "p", ref_kind: "task", target: String(m) }), /もう参考資料にあります/);
+  await assert.rejects(call("edit_task", { kind: "add_ref", number: own, ref_kind: "task", target: `${projectId}:${n}` }), /target はタスクの番号だけです/);
+  await assert.rejects(call("edit_task", { kind: "add_ref", number: own, ref_kind: "url", target: "https://example.com/", ref_project: "p" }), /ref_project は ref_kind: task のときだけ/);
+  await assert.rejects(call("edit_task", { kind: "add_ref", number: own, ref_kind: "task", target: "99", ref_project: "p" }), /タスク p 0099 は見つかりません/);
+  assert.equal(tools.asked.length, before);
+  // 共通のチャットから p のタスクを読むと、同じ p のタスクにも名前を付け、共通のタスクは番号だけ
+  const read = await call("read_task", { number: n, project: "p" });
+  assert.match(read, /\n {2}- ID \d+ タスク「0001 共通の作業」/);
+  assert.match(read, /\n {2}- ID \d+ タスク「p 0002 下調べ」/);
+
+  const projectChat = await chatWithTools();
+  await assert.rejects(projectChat.call("edit_task", { kind: "add_ref", number: m, ref_kind: "task", target: String(own), ref_project: "共通" }), /プロジェクトのチャットからは、ほかのプロジェクトを指せません/);
+  const fromProject = await projectChat.call("read_task", { number: n });
+  assert.match(fromProject, /\n {2}- ID \d+ ほかのプロジェクトのタスク（このチャットからは読めません）/);
+  assert.match(fromProject, /\n {2}- ID \d+ タスク「0002 下調べ」/);
+});

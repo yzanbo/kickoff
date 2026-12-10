@@ -32,6 +32,8 @@ test("ほかのプロジェクトへ: 番号付きのタスクのフォルダと
   const refused = await move(project.id, { from: "タスク/0001_資料", to: "タスク/0001_資料", to_project_id: other.id });
   assert.equal(refused.status, 409);
   assert.match(errorOf(refused), /番号付きのタスクのフォルダ「0001_資料」は、ほかのプロジェクトへ移せません/);
+  // 移す先で作ったタスクの参考資料に、元のタスクをプロジェクトの名前付きで足せると案内する
+  assert.match(errorOf(refused), new RegExp(`要るときは移す先で新しくタスクを作り、参考資料にタスク「${project.name} 0001」を足してください`));
   const root = await move(project.id, { from: "タスク", to: "タスク", to_project_id: other.id });
   assert.equal(root.status, 409);
   assert.match(errorOf(root), /タスクの置き場/);
@@ -49,7 +51,7 @@ test("共通のノートへ: 番号付きのタスクのフォルダは、行き
   await api("POST /api/projects/:projectId/tasks", { params: { projectId: project.id }, body: { name: "資料" } });
   const refused = await move(project.id, { from: "タスク/0001_資料", to: "タスク/0001_資料", to_project_id: common.id });
   assert.equal(refused.status, 409);
-  assert.match(errorOf(refused), /「0001_資料」は、共通のノートへ移せません/);
+  assert.match(errorOf(refused), /「0001_資料」は、共通のノートへ移せません（番号はプロジェクトごとです）。要るときは共通で新しくタスクを作り/);
 });
 
 test("ほかのプロジェクトへ: 受け箱の候補は移せて、行き先の受け箱なら済・取消と理由を運び、元の受け箱からは外す（受け箱の外へ動かせば運ばない）", async () => {

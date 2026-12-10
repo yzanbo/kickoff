@@ -14,9 +14,9 @@ const reasonPart = (reason: string | null): string => {
 /** ステップの文（1 行目だけ） */
 const stepPart = (text: string): string => `「${firstLine(text) ?? text}」`;
 
-/** 参考資料の名前と種類（参考資料の欄の行と同じ名前。タスク・チャットは記録したときの名前） */
-const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | null }): string =>
-  `「${refLabelOf({ kind: ref.ref_kind, target: ref.target }, ref.title ?? undefined).label}」（${TASK_REF_KIND_LABELS[ref.ref_kind]}）`;
+/** 参考資料の名前と種類（参考資料の欄の行と同じ名前。タスク・チャットは記録したときの名前、ほかのプロジェクトのタスクはそのときのプロジェクトの名前も） */
+const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }): string =>
+  `「${refLabelOf({ kind: ref.ref_kind, target: ref.target }, ref.title ?? undefined, { project: ref.project }).label}」（${TASK_REF_KIND_LABELS[ref.ref_kind]}）`;
 
 /** 何が変わったか */
 export function eventText(detail: TaskEventDetail): string {

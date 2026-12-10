@@ -33,6 +33,9 @@ function keyParts(key: string): { projectId: number; number: number } {
 // 型を書くのは、取り直すかを決める関数が自分の値を読むため（書かないと型が自分に頼って決まらない）
 const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, TaskDetail>({
   load: (key) => tasksApi("GET /api/projects/:projectId/tasks/:number", { params: keyParts(key) }),
+  // 参考資料のノート・ファイルが見つからないかは読むたびにコアが調べるので、Kickoff の外で消した・戻したものも、しばらくたって戻ってきたら読み直す
+  maxAge: MAX_AGE_MS,
+  refreshOnFocus: true,
   // 並んでいるチャットの様子（状態・名前）は知らせのまま直す。消したチャットは外す
   reduce: {
     chat: (detail, e, key) => withChatUpdate(detail, e.chat, keyParts(key).projectId),

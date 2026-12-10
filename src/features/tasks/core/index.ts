@@ -83,6 +83,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       const chat = store.chats.get(id);
       return chat ? chatName(chat, "ui") : null;
     },
+    projectName: (id) => projectOf(id)?.name ?? null,
   });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
@@ -99,7 +100,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     renameChat: (id, title) => void store.chats.update(id, { title }),
   });
   // AI に渡すタスクの中身（送るたびの文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
-  const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats });
+  const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats, projects: store.projects });
   const turnParts = createTaskTurnParts({ service, chats, views, projectName: (id) => projectOf(id)?.name ?? null, log: k.log });
   deps.chat.addTurnContributor(turnParts.contributor);
   deps.chat.onForget((chatId) => {
@@ -111,7 +112,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
   // 番号付きのタスクのフォルダとタスクの置き場は、ほかのプロジェクトへ移さない（受け箱の候補は移せる）
-  deps.notes.addTransferGuard((_source, from, target) => transferRefusalOf(from, target));
+  deps.notes.addTransferGuard((source, from, target) => transferRefusalOf(from, source, target));
   // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
   deps.notes.addRelocator(async (project, path) => {
     if (numberedFolderOf(path) === null) return [];

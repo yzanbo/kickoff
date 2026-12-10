@@ -11,8 +11,8 @@ export interface AiTaskView {
   /** フォルダの絶対パス（見つからなければ null） */
   folder: string | null;
   steps: TaskStep[];
-  /** 参考資料（where = 種類と場所の文） */
-  refs: { id: number; where: string; memo: string | null }[];
+  /** 参考資料（where = 種類と場所の文・missing = ノート・ファイルの先が見つからない） */
+  refs: { id: number; where: string; memo: string | null; missing: boolean }[];
   /** まだ押されていない確かめ（このタスクの分） */
   pending: TaskProposal[];
 }
@@ -25,6 +25,9 @@ export interface AiProposalResults {
 
 /** タスクの文脈の頭（家系などのほかの文脈と続けて渡るので、どこからが何かを書く） */
 const CONTEXT_HEAD = "Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:";
+
+/** ノート・ファイルの参考資料の先がないときに添える文（動かした・名前を変えたなら、AI が探して直せるように理由の例も書く） */
+const REF_MISSING = "見つかりません。名前を変えた・動かした・消したなど";
 
 /** 改行を空白にする（一覧の 1 行に収める） */
 const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, " ").trim();
@@ -102,7 +105,7 @@ export function taskBodyLines(v: AiTaskView): string[] {
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
   if (v.steps.length === 0) lines.push("- ステップ: まだありません");
   else lines.push("- ステップ（[x] はチェック済み。最後の行が完了条件）:", ...v.steps.map(stepLine));
-  if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
+  if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.missing ? `（${REF_MISSING}）` : ""}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
   return lines;
 }
 
