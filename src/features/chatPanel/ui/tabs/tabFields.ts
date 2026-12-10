@@ -16,7 +16,13 @@ export const TAB_FIELD_LABELS: Record<TabField, string> = {
   worktree: "作業場所（ブランチ）",
 };
 
-/** タブのまとめ方（なし / グループ別 / 作業場所別） */
+/**
+ * タスクの番号と状態（名前の一部なので、表示のメニューの項目にはせず、いつも出す）。タスクのまとまりの中のタブだけは、
+ * まとまりのチップと重なるので出さない（ChatTabStrip がそのまとまりのタブに渡す show が false を返す）
+ */
+export const TASK_LABEL_FIELD = "task";
+
+/** タブのまとめ方（なし / グループ別 / 作業場所別 / タスク別） */
 type TabGrouping = SettingValue<typeof chatListSettings.sections>;
 
 /**

@@ -38,6 +38,7 @@ export function ChatRow({
   onOpen,
   reorder,
   hideChip,
+  hideTask = false,
   childMark = false,
 }: {
   chat: Chat;
@@ -61,6 +62,8 @@ export function ChatRow({
   reorder?: RowReorderProps;
   /** 2 行目で隠すチップ（グループ別・作業場所別のまとまりの中では、見出しと同じことを言うチップを出さない） */
   hideChip?: "group" | "worktree";
+  /** 名前にタスクの番号と状態を添えない（タスク別の見出しの下で、見出しと同じタスクのとき） */
+  hideTask?: boolean;
   /** 子チャットなら名前の前に深さのバッジ（「子」「孫」）を付けるか（親の行の外に 1 行で並ぶとき。状態・要対応で絞った一覧・要対応のまとまり） */
   childMark?: boolean;
 }) {
@@ -133,7 +136,7 @@ export function ChatRow({
               {childMark && chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
             </>
           }
-          title={<ChatLabel chat={chat} />}
+          title={<ChatLabel chat={chat} withTask={!hideTask} />}
           pinned={pinned}
           time={<ChatRowTime chat={chat} state={state} />}
           // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hideChip で隠し、チップがなければ行ごと出さない）

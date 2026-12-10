@@ -17,19 +17,24 @@ import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { ChatLinkButton } from "./ChatLinkButton";
 
 interface RowActions {
+  /** 描いている 1 件のタスクの番号 */
+  taskNumber: number;
   onUnlink: (chat: Chat) => void;
   onMenu: (e: MouseEvent, chat: Chat) => void;
 }
 
-/** チャットの 1 行（状態の印・名前（押すと開く）・状態の名前・外す ×。ファイルのチャットには × を出さない）。右クリックで開く・外す */
-function ChatRow({ chat, onUnlink, onMenu }: RowActions & { chat: Chat }) {
+/**
+ * チャットの 1 行（状態の印・名前（押すと開く）・状態の名前・外す ×。ファイルのチャットには × を出さない）。右クリックで開く・外す。
+ * 名前にはタスクの番号と状態を添えない（このタスクのチャットなので、見出しと重なる。taskNumber と違えば添える）
+ */
+function ChatRow({ chat, taskNumber, onUnlink, onMenu }: RowActions & { chat: Chat }) {
   const { stateOf } = useChatStates();
   return (
     <li className="task-chat" onContextMenu={(e) => onMenu(e, chat)}>
       <button type="button" className="list-item task-chat-open" onClick={() => openChat(chat)}>
         <ChatStateMark chat={chat} />
         <span className="task-chat-name">
-          <ChatLabel chat={chat} />
+          <ChatLabel chat={chat} withTask={chat.task?.number !== taskNumber} />
         </span>
         <span className="task-chat-state muted">{STATE_LOOKS[stateOf(chat)].label}</span>
       </button>
@@ -72,7 +77,7 @@ export function TaskChats({ nav, detail }: { nav: TaskNav; detail: TaskDetail })
   const { projectId } = nav;
   const { task } = detail;
   const sections = taskChatSections(detail.chats);
-  const actions: RowActions = { onUnlink: (chat) => void unlinkChatFromTask(projectId, task.number, chat), onMenu: menu.open };
+  const actions: RowActions = { taskNumber: task.number, onUnlink: (chat) => void unlinkChatFromTask(projectId, task.number, chat), onMenu: menu.open };
   const toggle = (id: number) => setOpened((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const tops = (list: readonly ChatTop[]) =>
     list.map((top) => <TopRows key={top.chat.id} top={top} open={opened.includes(top.chat.id)} onToggle={() => toggle(top.chat.id)} {...actions} />);

@@ -14,11 +14,11 @@ export function TaskNumber({ task }: { task: Pick<ChatTask, "number"> }) {
 /**
  * チャットの名前（画面に出す名前はこれで描く。文だけの所は @shared/chat/chatLabel の chatLabelText）。
  * タスクにつながっていれば前に番号（薄め）・後ろに状態のバッジを添え、狭いときは名前だけを省略する（番号とバッジは切らない）。
- * タスクのないチャットは名前の文だけを返す（いままでと同じ見た目のまま）
+ * タスクのないチャットと withTask が false（どのタスクかが見出しなどにもう出ている所）は、名前の文だけを返す
  */
-export function ChatLabel({ chat }: { chat: ChatLabelSource }) {
+export function ChatLabel({ chat, withTask = true }: { chat: ChatLabelSource; withTask?: boolean }) {
   const parts = chatLabelParts(chat, "ui");
-  if (!chat.task || parts.state === null) return parts.name;
+  if (!withTask || !chat.task || parts.state === null) return parts.name;
   return (
     <span className="chat-label">
       <TaskNumber task={chat.task} />

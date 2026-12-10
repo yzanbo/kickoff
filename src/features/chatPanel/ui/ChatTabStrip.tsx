@@ -13,7 +13,7 @@ import { paneIndexOf } from "./clusters/tabClusters";
 import { joinDropHandlers, useClusterTabDrop } from "./clusters/useClusterTabDrop";
 import { useTabStrip } from "./clusters/useTabStrip";
 import { ArchivedChatsItem } from "./tabs/ArchivedChatsItem";
-import { tabFieldShown, type TabField } from "./tabs/tabFields";
+import { TASK_LABEL_FIELD, tabFieldShown, type TabField } from "./tabs/tabFields";
 import { openNewChat } from "./drafts/panelDrafts";
 
 /**
@@ -37,7 +37,9 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   // タブに出す項目（表示のメニューで選んだもの。まとめ方の項目はまとまりのチップに出るので出さない）
   const [hiddenTabFields] = useSetting(panelSettings.tabHidden);
   const look: TabLook = { show: (field) => tabFieldShown(field as TabField, hiddenTabFields, strip.grouping), groupOf };
-  const tab = (key: string, i: number) => renderTab(key, i, display.length, look);
+  // タスクのまとまりの中のタブは、名前に番号と状態を重ねない（まとまりのチップに出ている。タブは自分のタスクのまとまりに入るので、固定などほかのまとまりでだけ出す）
+  const taskLook: TabLook = { ...look, show: (field) => field !== TASK_LABEL_FIELD && look.show(field) };
+  const tab = (key: string, i: number, l: TabLook = look) => renderTab(key, i, display.length, l);
   // まとめないときは、タブの列の左端（横にスクロールしても動かない位置）に「チャット」のチップ
   const lead = !clusters && strip.showChat && home && strip.allChats.length > 0 && (
     <TabClusterHead
@@ -96,11 +98,11 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
                     : undefined
                 }
               />
-              {shown.map((key) => tab(key, display.indexOf(key)))}
+              {shown.map((key) => tab(key, display.indexOf(key), c.kind === "task" ? taskLook : look))}
             </div>
           );
         })
-      : display.map(tab),
+      : display.map((key, i) => tab(key, i)),
     {
       lead,
       grouped: clusters !== null,
