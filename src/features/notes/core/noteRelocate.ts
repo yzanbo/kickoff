@@ -3,6 +3,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isInside } from "@/foundation/core/system/paths";
+import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { Project } from "@shared/projects/types";
 
 /** 見つからないノートのパス（ノートのフォルダからの相対）から、ありそうな場所の候補を返す（先に当てる順。分からなければ空） */
@@ -20,7 +21,7 @@ export function createNoteRelocation(dirOf: (project: Project) => string) {
       for (const relocate of relocators) {
         for (const candidate of await relocate(project, rel)) {
           const abs = path.join(dir, candidate);
-          if (!isInside(dir, abs) || candidate.split("/").some((part) => part.startsWith("."))) continue;
+          if (!isInside(dir, abs) || isHiddenNotePath(candidate)) continue;
           if ((await fs.stat(abs).catch(() => null))?.isFile()) return candidate;
         }
       }

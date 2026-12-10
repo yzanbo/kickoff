@@ -1,5 +1,6 @@
 // タスクの中身を変える（状態・取消の理由・タスク化・ステップ・参考資料・受け箱の候補の状態）。誰が変えたか（人・AI）を残す。
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態など）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
+import { webUrlOf } from "@shared/foundation/linkTarget";
 import type { Project } from "@shared/projects/types";
 import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
@@ -55,8 +56,8 @@ function refTarget(body: NewRefBody, own: TaskRow, find: RefFinder): string {
       return String(id);
     }
     case "url": {
-      const url = URL.canParse(target) ? new URL(target) : null;
-      if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) throw new Invalid("http か https の URL を書いてください");
+      const url = webUrlOf(target);
+      if (!url) throw new Invalid("http か https の URL を書いてください");
       return url.href;
     }
   }

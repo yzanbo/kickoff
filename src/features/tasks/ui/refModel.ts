@@ -1,5 +1,6 @@
 // 参考資料の 1 行の表示（名前と、乗せたときの全文）と、押したときに開く先
 import { formatTaskNumber, taskNumberLabel } from "@shared/chat/chatTask";
+import { webUrlOf } from "@shared/foundation/linkTarget";
 import { baseName } from "@shared/foundation/path";
 import { parseTaskRefTarget, positiveIdOf, type TaskRefTarget } from "@shared/tasks/refs";
 import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
@@ -31,20 +32,14 @@ export const taskTargetInput = (projectId: number, own: number, text: string): s
 /** チャットの ID（チャットの参考資料でなければ・読めなければ null） */
 export const refChatId = (ref: TaskRef): number | null => (ref.kind === "chat" ? positiveIdOf(ref.target) : null);
 
-/** http・https の URL なら URL（ほかの書き方は開かない） */
-function webUrl(text: string): URL | null {
-  if (!URL.canParse(text)) return null;
-  const url = new URL(text);
-  return url.protocol === "https:" || url.protocol === "http:" ? url : null;
-}
-
 export function refOpenOf(ref: TaskRef): RefOpen | null {
   switch (ref.kind) {
     case "note":
     case "file":
       return { kind: ref.kind, path: ref.target };
     case "url":
-      return webUrl(ref.target) ? { kind: "url", url: ref.target } : null;
+      // http・https のほかの書き方は開かない
+      return webUrlOf(ref.target) ? { kind: "url", url: ref.target } : null;
     case "task": {
       const pointed = refTaskOf(ref);
       return pointed === null ? null : { kind: "task", projectId: pointed.projectId, number: pointed.number };
@@ -82,7 +77,7 @@ export function refLabelOf(ref: Pick<TaskRef, "kind" | "target">, named: string 
       return extra.missing ? { label: `${name}（見つかりません）`, tip: `${ref.target}（見つかりません）`, missing: true } : { label: name, tip: ref.target, missing: false };
     }
     case "url": {
-      const url = webUrl(ref.target);
+      const url = webUrlOf(ref.target);
       const path = url ? `${url.host}${url.pathname === "/" ? "" : url.pathname}${url.search}` : ref.target;
       return { label: path, tip: ref.target, missing: false };
     }

@@ -1,4 +1,5 @@
 // 見つからないノートの探し直しの計算（候補は tasks の noteTaskSources が出し、あるかはノートの一覧で確かめる）
+import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteEntry } from "@shared/notes/types";
 
 /** 見つからないノートの候補のうち、一覧にある最初のもの（file: ファイルだけ。一覧がまだ・なければ null） */
@@ -15,6 +16,6 @@ export function existingCandidate(candidates: readonly string[], entries: readon
  * 一覧を読み終えるまで・一覧にある・「.」で始まる名前（一覧に出ない）なら null
  */
 export function relocatedNotePath(path: string, entries: readonly NoteEntry[] | undefined, relocate: (path: string) => readonly string[]): string | null {
-  if (!entries || path.split("/").some((part) => part.startsWith(".")) || entries.some((e) => e.path === path)) return null;
+  if (!entries || isHiddenNotePath(path) || entries.some((e) => e.path === path)) return null;
   return existingCandidate(relocate(path), entries, true)?.path ?? null;
 }
