@@ -29,13 +29,16 @@
     color: var(--muted);
   }
 
-  /* 見出しの番号のチップ（押すとタスクを開く。状態のチップと同じ大きさ） */
+  /*
+   * タスクの番号のチップ（TaskNumberChip。押すとタスクを開く。見出しでは状態のチップと同じ大きさ）。
+   * 文字の大きさは置く所のクラスが --chat-task-number-fs で変える（会話の中のカードは会話の倍率つき）
+   */
 
   .chat-task-number-chip {
     flex: none;
     border: none;
     font-family: inherit;
-    font-size: var(--fs-11);
+    font-size: var(--chat-task-number-fs, var(--fs-11));
     font-weight: normal;
     font-variant-numeric: tabular-nums;
     line-height: 18px;

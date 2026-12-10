@@ -86,7 +86,7 @@ export { useChatRename } from "./useChatRename";
 export { workingFor } from "./currentWork";
 export { useChatActivity } from "./currentWorkStore";
 export { ChatTitleInput } from "./ChatTitleInput";
-export { ChatLabel, ChatTaskChips } from "./parts/ChatLabel";
+export { ChatLabel, ChatTaskChips, TaskNumberChip } from "./parts/ChatLabel";
 export { TaskStateBadge, TaskStateChip, TaskStateTone } from "./parts/ChatTaskState";
 export { useChatSearch } from "./chatSearch";
 export { useChipsPortal } from "./screen/chipsPortal";

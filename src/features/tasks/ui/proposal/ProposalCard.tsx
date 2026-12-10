@@ -2,10 +2,10 @@ import "./ProposalCard.css";
 import { PROPOSAL_KIND_LABELS, TASK_TEXT_MAX, type TaskProposal } from "@shared/tasks/types";
 import { Field } from "@/foundation/ui/kit/Field";
 import { Tag } from "@/foundation/ui/kit/Tag";
+import { TaskNumberChip } from "@/features/chat/ui";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
 import { ClosingOptions, ProposalBody } from "./ProposalBody";
 import { acceptBlock, asksReason, closesTask, inboxTargetName, proposalQuestion, proposalResultText } from "./proposalModel";
-import { TaskNumberChip } from "./TaskNumberChip";
 import { useProposalCard } from "./useProposalCard";
 
 /** 見出しの印（AI が出し、人が押すもの。見るだけなのでバッジ） */
@@ -17,7 +17,7 @@ function Badge() {
 function Target({ proposal: p, name, project }: { proposal: TaskProposal; name: string | null; project: string | null }) {
   return (
     <span className="task-proposal-target">
-      {p.task_number !== null && <TaskNumberChip projectId={p.project_id} number={p.task_number} project={project} />}
+      {p.task_number !== null && <TaskNumberChip className="task-number-chip" projectId={p.project_id} number={p.task_number} project={project} />}
       {name && <span className="task-proposal-target-name">{name}</span>}
     </span>
   );

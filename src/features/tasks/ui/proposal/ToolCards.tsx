@@ -2,14 +2,13 @@
 import "./ToolCards.css";
 import { ClipboardList } from "lucide-react";
 import { proposalIdOf } from "@shared/tasks/tools";
-import { useActionButton, useKnownChat } from "@/features/chat/ui";
+import { TaskNumberChip, useActionButton, useKnownChat } from "@/features/chat/ui";
 import type { ToolRowProps } from "@/features/conversation/ui";
 import { useProjects } from "@/features/projects/ui";
 import { unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
 import { useTaskProposal } from "@/features/tasks/ui/stores";
 import { ProposalCard } from "./ProposalCard";
 import { linkRowOf } from "./proposalModel";
-import { TaskNumberChip } from "./TaskNumberChip";
 
 /**
  * propose_task: 結果の文の確かめ ID から、いまの確かめを読んで出す（押せる・押したあと。もうない・読めなければ理由を 1 行）。
@@ -38,7 +37,7 @@ export function LinkToolCard({ call, input }: ToolRowProps) {
   return (
     <p className="task-tool-note">
       <ClipboardList size={13} className="muted" aria-hidden />
-      <TaskNumberChip projectId={projectId} number={row.number} />
+      <TaskNumberChip className="task-number-chip" projectId={projectId} number={row.number} />
       <span>{row.action === "unlink" ? "から外しました" : "につなぎました"}</span>
       {row.canUnlink && (
         <button
@@ -53,7 +52,7 @@ export function LinkToolCard({ call, input }: ToolRowProps) {
       )}
       {row.movedTo !== null && (
         <span className="muted">
-          （いまは <TaskNumberChip projectId={projectId} number={row.movedTo} /> につながっています）
+          （いまは <TaskNumberChip className="task-number-chip" projectId={projectId} number={row.movedTo} /> につながっています）
         </span>
       )}
       {row.gone && <span className="muted">（いまはつながっていません）</span>}

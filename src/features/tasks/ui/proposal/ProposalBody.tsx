@@ -5,10 +5,9 @@ import { Notice } from "@/foundation/ui/kit/Notice";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
-import { ChatLabel, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
+import { ChatLabel, TaskNumberChip, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
 import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
 import { editStepLines, restoreMove } from "./proposalModel";
-import { TaskNumberChip } from "./TaskNumberChip";
 import type { ProposalCardState } from "./useProposalCard";
 
 /** ステップの一覧（最後の行は完了条件。check: チェックの印と、AI がチェックしたものの印を添える） */
@@ -76,9 +75,9 @@ function RelinkBody({ projectId, chatId, to }: { projectId: number; chatId: numb
       <span className="task-proposal-chat">
         <ChatLabel chat={chat} />
       </span>
-      {from !== null && <TaskNumberChip projectId={projectId} number={from} />}
+      {from !== null && <TaskNumberChip className="task-number-chip" projectId={projectId} number={from} />}
       {from !== null && "から"}
-      {to !== null && <TaskNumberChip projectId={projectId} number={to} />}
+      {to !== null && <TaskNumberChip className="task-number-chip" projectId={projectId} number={to} />}
       {to !== null && "へ"}
     </p>
   );

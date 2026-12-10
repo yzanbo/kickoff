@@ -57,15 +57,10 @@
     text-overflow: ellipsis;
   }
 
+  /* 番号のチップ（chat の TaskNumberChip。確かめのカード・つないだ行）の文字は会話の倍率つき */
+
   .task-number-chip {
-    flex: none;
-    border: none;
-    font-family: inherit;
-    font-size: var(--chat-fs-11);
-    font-variant-numeric: tabular-nums;
-    line-height: 18px;
-    white-space: nowrap;
-    cursor: pointer;
+    --chat-task-number-fs: var(--chat-fs-11);
   }
 
   .task-proposal-text {
