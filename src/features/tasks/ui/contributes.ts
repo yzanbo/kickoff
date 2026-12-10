@@ -1,6 +1,6 @@
 // tasks が拡張点に出すもの（app/renderer/registry.ts が入れる）
 import { aiToolId } from "@shared/foundation/aiToolView";
-import { proposalIdOf, TASK_TOOLS } from "@shared/tasks/tools";
+import { proposalMade, TASK_TOOLS } from "@shared/tasks/tools";
 import { keyItems } from "@/foundation/ui/commands";
 import { lazyPart } from "@/foundation/ui/points";
 import { openTargets } from "@/foundation/ui/navigation/open";
@@ -38,7 +38,7 @@ export const contributes = [
   toolRowViews.item({
     match: aiToolId(TASK_TOOLS.propose),
     Card: lazyPart<ToolRowProps>(() => import("./proposal/ToolCards").then((m) => ({ default: m.ProposalToolCard }))),
-    hasCard: (props) => succeeded(props) && proposalIdOf(props.content) !== null,
+    hasCard: ({ result }) => proposalMade(result),
   }),
   // プロジェクト（共通も）の ⚙ の「タスクの頼み方」（1 件の画面のボタンで送る文のもと）
   settingsSections.item(projectTaskPromptSection),

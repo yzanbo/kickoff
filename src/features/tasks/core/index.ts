@@ -32,8 +32,8 @@ export interface TasksDeps {
   projects: Pick<ProjectsApi, "param" | "store">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
   notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
-  /** チャットを読む・知らせ直す・アーカイブする店と、チャットに添えるタスク・送るたびの指示の登録先 */
-  chat: Pick<ChatApi, "store" | "runner" | "provideTaskOf" | "addTurnContributor" | "onForget">;
+  /** チャットを読む・知らせ直す・アーカイブする店と、新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先 */
+  chat: Pick<ChatApi, "store" | "runner" | "startNewChat" | "provideTaskOf" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
   workplaceMove: Pick<WorkplaceMoveApi, "onProjectMoved">;
 }
@@ -87,7 +87,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
-  const start = createTaskStart({ db: k.db, log: k.log, publish: (e) => k.bus.publish(e), service, chats, edits, runner, creator: () => k.workplace.creator() });
+  const start = createTaskStart({ db: k.db, log: k.log, publish: (e) => k.bus.publish(e), service, chats, edits, startChat: deps.chat.startNewChat });
   // 取り込み待ちのフォルダを取り込む（人が押したときだけ）
   const imports = createTaskImports({
     service,

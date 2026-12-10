@@ -7,8 +7,8 @@ import type { ApprovalCenter } from "@/features/chat/core/approvals";
 import type { ChatRunner } from "@/features/chat/core/run/runner";
 import type { SessionsUsedElsewhere } from "@/features/chat/core/sessions/siblingSessions";
 import type { ChatAttachments, ProviderHandoffPort } from "@/features/chat/core/ports";
-import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
 import type { FileSnapshots } from "@/features/chat/core/snapshots/fileSnapshots";
+import type { StartNewChat } from "@/features/chat/core/newChat";
 import type { Caller } from "@/foundation/core/http/caller";
 import type { Param } from "@/foundation/core/http/implement";
 import type { Chat } from "@shared/chat/types";
@@ -34,8 +34,8 @@ export interface ChatRouteDeps {
   /** ほかの Kickoff（製品版と開発版）が使っているセッション（どのチャットも使っていない会話記録の一覧から除く。省けば調べない） */
   sessionsElsewhere?: SessionsUsedElsewhere;
   trashBin: TrashApi;
-  /** ワークツリーを作る人（新しいチャットの new_worktree_branch。作業場所の土台） */
-  workplace: Pick<WorkplaceKit, "creator">;
+  /** 新しいチャットを作って最初の依頼を送る（newChat.ts。new_worktree_branch ならワークツリーも作る） */
+  startNewChat: StartNewChat;
   /** ファイルの控え（開いたプロジェクト・チャットの作業場所を前もって控える・巻き戻しでファイルを戻す。取らない設定なら null） */
   fileSnapshots: FileSnapshots | null;
 }

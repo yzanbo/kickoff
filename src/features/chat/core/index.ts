@@ -38,9 +38,11 @@ import { FILE_SNAPSHOTS_FOLDER, FileSnapshots } from "./snapshots/fileSnapshots"
 import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { descendantsOf } from "./family";
 import { createNoteChatLink, type NoteChatLink } from "./notesLink";
+import { newChatStarter, type StartNewChat } from "./newChat";
 import type { GroupsApi } from "@/features/groups/core/index";
 
 export type { ChatRunner, ChatRunPort } from "./run/runner";
+export type { StartNewChat } from "./newChat";
 export type { TurnEndTask } from "./turnEnd";
 export { turnProjects, type TurnContributor } from "./run/turn/contributor";
 export type { PromptSection } from "./prompt/sections";
@@ -108,6 +110,8 @@ export interface ChatApi {
   mcpTools: McpToolHost;
   /** チャットのアーカイブ・削除（AI の archive_chat・delete_chat） */
   chatRemover: ChatRemover;
+  /** 新しいチャットを作って最初の依頼を送る（チャットのルートと同じ確かめ・ワークツリーの作り方。上の機能のボタンから） */
+  startNewChat: StartNewChat;
   /** ファイルの控え（作業の始めと終わりに取り、巻き戻しでファイルを戻す。取らない設定なら null） */
   fileSnapshots: FileSnapshots | null;
   /** ノートとノートのチャットの行き来（notes が呼ぶ。動かした・ゴミ箱へ入れたノートのチャットを付け替える・一緒に入れる） */
@@ -221,7 +225,8 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     for (const fn of sendHooks) fn(chatId, extras);
   };
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
-  const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, workplace: k.workplace, chatParam, projectParam: deps.projects.param, fileSnapshots };
+  const startNewChat = newChatStarter({ store, runner, workplace: k.workplace });
+  const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, startNewChat, chatParam, projectParam: deps.projects.param, fileSnapshots };
   // 完了したチャットの自動のアーカイブ（設定でオンにしたときだけ。始めるのは待ち受けのあと）
   let stopAutoArchive: (() => void) | null = null;
   return {
@@ -235,6 +240,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       streamingText: deltas.streamingText,
       mcpTools,
       chatRemover,
+      startNewChat,
       fileSnapshots,
       noteChats: createNoteChatLink({ store, runner, trashBin, publish: (e) => bus.publish(e) }),
       sessionsElsewhere,

@@ -4,13 +4,11 @@ import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Project } from "@shared/projects/types";
-import { COMMON_WORKTREE_CHAT_REFUSAL, isCommonProject } from "@shared/projects/kinds";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import type { NewTaskChatBody, NewTaskChatResult } from "@shared/tasks/types";
 import { Conflict } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
-import type { WorkplaceCreator } from "@/foundation/core/workplace/kit";
-import type { ChatRunner } from "@/features/chat/core/index";
+import type { StartNewChat } from "@/features/chat/core/index";
 import type { TaskChats } from "./chats";
 import { createTaskPromptStore } from "./db/prompts";
 import type { TaskEdits } from "./edits";
@@ -23,9 +21,8 @@ export interface TaskStartDeps {
   service: Pick<TaskService, "require" | "detail">;
   chats: Pick<TaskChats, "link">;
   edits: Pick<TaskEdits, "setState">;
-  runner: Pick<ChatRunner, "start">;
-  /** ワークツリーを作る人（worktrees が登録する。なければ Conflict） */
-  creator(): WorkplaceCreator;
+  /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
+  startChat: StartNewChat;
 }
 
 export type TaskStart = ReturnType<typeof createTaskStart>;
@@ -49,16 +46,10 @@ export function createTaskStart(d: TaskStartDeps) {
     async newChat(project: Project, number: number, body: NewTaskChatBody): Promise<NewTaskChatResult> {
       const task = d.service.require(project, number);
       if (promptKindOf(task.state) === null) throw new Conflict(`${TASK_STATE_LABELS[task.state]}のタスクには頼めません`);
-      if (body.new_worktree_branch && isCommonProject(project)) throw new Conflict(COMMON_WORKTREE_CHAT_REFUSAL);
-      // 本体のいまのコミットから作る（作る人が実行環境も整える。作れなければ 400）
-      const worktreePath = body.new_worktree_branch
-        ? (await d.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, body.new_worktree_branch, project.repo_path)).folder
-        : undefined;
       const moving: Promise<unknown>[] = [];
-      const chat = await d.runner.start({
-        projectId: project.id,
+      const chat = await d.startChat(project, {
         prompt: body.text,
-        worktreePath,
+        newWorktreeBranch: body.new_worktree_branch,
         beforeRun: (made) => {
           d.chats.link(project, number, made.id, "user", false);
           // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから
