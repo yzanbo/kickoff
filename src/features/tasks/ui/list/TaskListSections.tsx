@@ -1,8 +1,10 @@
+import type { DragEvent } from "react";
 import { Folder, FolderX, Mailbox } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { INBOX_STATE_LABELS, type InboxItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
+import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
@@ -11,6 +13,7 @@ import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
 import { inboxHasPending, proposalsByInbox } from "@/features/tasks/ui/proposal/proposalModel";
 import { usePendingProposals } from "@/features/tasks/ui/stores";
+import { TASK_DRAG } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { foldKey, type TaskListState } from "./useTaskList";
 
@@ -37,12 +40,23 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
   );
 }
 
-/** タスクの行（番号・名前・ステップの進み・チャットの状態の点・確かめ待ちの印。取消は名前の下に理由の 1 行目） */
+/** タスクの行（番号・名前・ステップの進み・チャットの状態の点・確かめ待ちの印。取消は名前の下に理由の 1 行目）。運んでほかのタスクの参考資料の欄へ落とせる */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
+  const startDrag = (e: DragEvent) => {
+    TASK_DRAG.start(e, { projectId: s.projectId, number: task.number });
+    startDragGhost(e);
+  };
   return (
-    <button type="button" className="list-item task-row" onClick={() => s.openTask(task.number)} onContextMenu={(e) => s.menu.open(e, { kind: "task", task })}>
+    <button
+      type="button"
+      className="list-item task-row"
+      draggable
+      onDragStart={startDrag}
+      onClick={() => s.openTask(task.number)}
+      onContextMenu={(e) => s.menu.open(e, { kind: "task", task })}
+    >
       <span className="task-row-number muted">{formatTaskNumber(task.number)}</span>
       <span className="task-row-main">
         <span className="task-row-name">{task.name}</span>

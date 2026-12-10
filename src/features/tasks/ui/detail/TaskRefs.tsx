@@ -8,6 +8,7 @@ import { useFold } from "@/foundation/ui/hooks/useFold";
 import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { cx } from "@/foundation/ui/lib/cx";
 import { open } from "@/foundation/ui/navigation/open";
 import { ChatLabel, useKnownChat } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
@@ -16,6 +17,7 @@ import { refChatId, refLabelOf, refOpenOf, refTaskOf, type RefOpen } from "@/fea
 import { putTaskDetail, useTaskBoardsOf } from "@/features/tasks/ui/stores";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
 import { RefAddButton } from "./RefAddButton";
+import { useRefDrop } from "./useRefDrop";
 
 /** 種類のアイコン（タスクはタスクの画面と同じ、チャット・ファイル・ノートはそれぞれの画面と同じ） */
 const REF_ICONS: Record<TaskRefKind, LucideIcon> = { note: StickyNote, task: ClipboardList, file: FileText, url: Link, chat: MessageSquare };
@@ -93,31 +95,34 @@ function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; ite
   );
 }
 
-/** 「参考資料」の欄（フォルダの外のもの: ノート・ほかのタスク・ファイル・URL・チャット） */
+/** 「参考資料」の欄（フォルダの外のもの: ノート・ほかのタスク・ファイル・URL・チャット。「＋」か、欄へ落として足す） */
 export function TaskRefs({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const fold = useFold("tasks", "detail:refs");
   // ほかのタスクの名前は一覧から引く（消したタスクは見つからないと出す。一覧が届くまでは undefined = 分からない）
   const taskNameOf = useRefTaskNames(nav.projectId, detail.refs);
   const { number } = detail.task;
+  const drop = useRefDrop(nav.projectId, number, detail.refs);
   return (
-    <FoldSection
-      look={FOLD_ROW}
-      icon={Bookmark}
-      label="参考資料"
-      count={detail.refs.length}
-      open={fold.open}
-      onToggle={fold.toggle}
-      actions={<RefAddButton projectId={nav.projectId} number={number} />}
-    >
-      {detail.refs.length === 0 ? (
-        <p className="task-detail-note muted small">フォルダの外のもの（ノート・ほかのタスク・ファイル・URL・チャット）を「＋」でつなぎ、なぜ参考かを書いておけます。</p>
-      ) : (
-        <ul className="task-refs">
-          {detail.refs.map((item) => (
-            <RefRow key={item.id} nav={nav} number={number} item={item} task={taskNameOf(item)} />
-          ))}
-        </ul>
-      )}
-    </FoldSection>
+    <div className={cx("task-refs-drop", drop.over && (drop.blocked ? "drop-blocked" : "drop-target"))} {...drop.props}>
+      <FoldSection
+        look={FOLD_ROW}
+        icon={Bookmark}
+        label="参考資料"
+        count={detail.refs.length}
+        open={fold.open}
+        onToggle={fold.toggle}
+        actions={<RefAddButton projectId={nav.projectId} number={number} />}
+      >
+        {detail.refs.length === 0 ? (
+          <p className="task-detail-note muted small">フォルダの外のもの（ノート・ほかのタスク・ファイル・URL・チャット）を「＋」か、ここへ落としてつなぎ、なぜ参考かを書いておけます。</p>
+        ) : (
+          <ul className="task-refs">
+            {detail.refs.map((item) => (
+              <RefRow key={item.id} nav={nav} number={number} item={item} task={taskNameOf(item)} />
+            ))}
+          </ul>
+        )}
+      </FoldSection>
+    </div>
   );
 }

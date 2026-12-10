@@ -77,6 +77,7 @@ export const panelSettings = {
 export { PopoutTabWindow } from "./popout/PopoutTabWindow";
 export { returnTabWindow, tabWindowPanel } from "./popout/tabWindow";
 export { EXTERNAL_TAB_MIME, beginExternalTabDrag, endExternalTabDrag } from "./layout/externalTabDrag";
+export { movingMimeOf, parseMovingTab } from "./tabs/tabTransfer";
 export { TabVisibleContext } from "./tabs/tabPageContext";
 export { useCoverableWidth } from "./useCoverableWidth";
 export { PaneButton } from "./PaneButton";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { canDropNotes, canTransferNotes, createOncePerMove, crossMoves, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
+import { canDropNotes, canTransferNotes, createOncePerMove, crossMoves, foldersAfterTransfer, foldersShowing, noteDragOf, noteMoveKey } from "./noteMoveModel";
 
 const notes = (projectId: number) => ({ projectId, area: "notes" }) as const;
 const hidden = (projectId: number) => ({ projectId, area: "ai_hidden" }) as const;
@@ -72,4 +72,12 @@ test("createOncePerMove: 同じ動かしを画面の操作の直後とコアの�
   // 2 回受けたあとに同じ動かしをもう一度したら、また先の 1 回を通す
   assert.equal(once(a), true);
   assert.equal(once(a), false);
+});
+
+test("noteDragOf: 運んでいるノートの形だけを読み、置き場が分からなければふつうのノート・文字でないパスは外す", () => {
+  assert.deepEqual(noteDragOf({ projectId: 3, area: "ai_hidden", paths: ["設計/画面.md"] }), { projectId: 3, area: "ai_hidden", paths: ["設計/画面.md"] });
+  assert.deepEqual(noteDragOf({ projectId: 3, area: "unknown", paths: ["a.md", 1] }), { projectId: 3, area: "notes", paths: ["a.md"] });
+  assert.equal(noteDragOf({ projectId: 3, paths: [] }), undefined);
+  assert.equal(noteDragOf({ projectId: "3", paths: ["a.md"] }), undefined);
+  assert.equal(noteDragOf(null), undefined);
 });

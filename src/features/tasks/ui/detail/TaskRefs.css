@@ -1,5 +1,16 @@
-/* 1 件の画面の参考資料（features/tasks/detail/TaskRefs）: 上の行に名前（押すと開く）と外す、下の行になぜ参考か（狭い欄でも外すが折り返さないよう 2 行に分ける） */
+/* 1 件の画面の参考資料（features/tasks/detail/TaskRefs）: 上の行に名前（押すと開く）と外す、下の行になぜ参考か（狭い欄でも外すが折り返さないよう 2 行に分ける）。欄へ落として足せる */
 @layer feature {
+  /* 落として足せる物を重ねている欄（落とせないときは kit の .drop-blocked。useRefDrop） */
+  .task-refs-drop {
+    border-radius: var(--radius);
+  }
+
+  .task-refs-drop.drop-target {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
   .task-refs {
     margin: 0;
     padding: 0;

@@ -28,7 +28,7 @@ export { useChatBuckets } from "./useChatBuckets";
 export { CHAT_ORDERS, GROUPING_META, ORDER_META, useChatLayout } from "./chatLayout";
 export { CHAT_GROUPINGS } from "./chatGrouping";
 export { confirmRemoveView, NamedViewTabs } from "./NamedViewTabs";
-export { draggedChats, draggingChats, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, useChatDropTarget, useChatDropTargets, type DraftRef } from "./drag";
+export { CHAT_DRAG, draggedChats, draggingChats, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, useChatDropTarget, useChatDropTargets, type DraftRef } from "./drag";
 export { useGroupDrop } from "./groupDrop";
 export { archiveDroppedChats, chatDropLookup, dropChatsToGroup, restoreDroppedChats } from "./dropActions";
 export { planArchiveDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type TaskDropPlan } from "./dropPlan";

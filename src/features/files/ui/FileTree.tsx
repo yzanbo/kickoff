@@ -51,8 +51,8 @@ interface Props {
   onFileMenu?: (e: MouseEvent<HTMLElement>, path: string) => void;
   /** 新しいファイル・フォルダの名前の欄（その中のいちばん上に出す。ファイルの画面だけ） */
   create?: FileCreate;
-  /** ファイルの行をドラッグできるようにする（右のファイルのタブの欄へ落として開く・分ける。ファイルの画面だけ） */
-  fileDrag?: (path: string) => { draggable: true; onDragStart: (e: DragEvent<HTMLElement>) => void; onDragEnd: () => void };
+  /** 行をドラッグできるようにする（ファイルは右のファイルのタブの欄へ落として開く・分ける。paths は運ぶもの = 選んだ行をつかめば選んだものすべて。ファイルの画面だけ） */
+  fileDrag?: (node: TreeNode, paths: () => readonly string[]) => { draggable: true; onDragStart: (e: DragEvent<HTMLElement>) => void; onDragEnd: () => void };
   /** 開いたフォルダの行を、中身を流している間だけ上に貼り付ける（ファイルの画面の木。VS Code の Sticky Scroll） */
   sticky?: boolean;
   /** 木の名前（読み上げ） */
@@ -116,7 +116,8 @@ export function FileTree({ nodes, open, onToggle, selected, onSelect, multi, mar
     if (!node) return {};
     return {
       ...fileRowLook(node, markOf(node)),
-      ...(!node.dir && fileDrag ? fileDrag(node.path) : {}),
+      // 選んだものを読むのはつかんだとき（manyFor はほかの行なら選んだものを外す）
+      ...(fileDrag ? fileDrag(node, () => multi?.manyFor(node.path)?.map((p) => p.path) ?? [node.path]) : {}),
       onContextMenu:
         rename && renamable(node)
           ? (e) => {

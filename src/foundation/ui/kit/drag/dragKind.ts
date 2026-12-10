@@ -44,6 +44,35 @@ export function dragKind<T>(type: string, codec: { write(value: T): string; read
   };
 }
 
+/** 中身を JSON で書き、読むときは shape で形を確かめる（JSON でない・形が合わなければ undefined。ほかのウィンドウ・アプリから来た中身もある） */
+export function jsonCodec<T>(shape: (value: unknown) => T | undefined): { write(value: T): string; read(raw: string): T | undefined } {
+  return {
+    write: (value) => JSON.stringify(value),
+    read: (raw) => {
+      try {
+        return shape(JSON.parse(raw));
+      } catch {
+        return undefined;
+      }
+    },
+  };
+}
+
+/** 運んでいるプロジェクトの中のパス（ノート・ファイルの行。選んだ行をつかめば選んだものすべて） */
+export interface ProjectPaths {
+  projectId: number;
+  paths: readonly string[];
+}
+
+/** ドラッグの中身（JSON を読んだもの）をプロジェクトの中のパスとして読む（文字でないパスは外し、1 つも残らない・形が合わなければ undefined） */
+export function projectPathsOf(value: unknown): ProjectPaths | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { projectId, paths } = value as Record<string, unknown>;
+  if (typeof projectId !== "number" || !Array.isArray(paths)) return undefined;
+  const strings = paths.filter((p): p is string => typeof p === "string");
+  return strings.length > 0 ? { projectId, paths: strings } : undefined;
+}
+
 /**
  * ドラッグが終わったら onEnd を呼ぶ（active の間だけ見る）: 落とした（drop）・やめた（dragend）・ウィンドウを離れた（blur。Esc でやめて dragend が来ないことがある）。
  * 落とし先の枠（重ねている印）は、その落とし先が dragleave・drop を受けたときしか消えないと、中の物（行の並べ替えなど）が stopPropagation した・

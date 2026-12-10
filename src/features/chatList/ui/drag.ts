@@ -6,6 +6,7 @@ import { useDropTargets, type DropRules } from "@/foundation/ui/kit/drag/useDrop
 import type { Chat } from "@shared/chat/types";
 import { knownChat } from "@/features/chat/ui";
 import type { DropVerdict } from "./dropPlan";
+import { parseDraggedIds } from "./selection/selectionModel";
 
 // チャットの一覧のドラッグの種類と中身（サイドバー・ボード・タブのまとまりで共通。仕組みは kit/drag）
 
@@ -16,13 +17,7 @@ export interface DraftRef {
 }
 
 /** チャット（中身はチャットの ID の並び。選んでいる行をつかめば選んだものすべて・ほかは 1 つ。先頭がつかんだもの） */
-export const CHAT_DRAG = dragKind<readonly number[]>("application/x-kickoff-run", {
-  write: (ids) => ids.join(","),
-  read: (raw) => {
-    const ids = raw.split(",").map(Number);
-    return ids.length > 0 && ids.every((id) => Number.isInteger(id) && id > 0) ? ids : undefined;
-  },
-});
+export const CHAT_DRAG = dragKind<readonly number[]>("application/x-kickoff-run", { write: (ids) => ids.join(","), read: parseDraggedIds });
 
 /** ドラッグで運ぶ下書き（落とし先が、同じプロジェクトのグループかを確かめられるようにプロジェクトも運ぶ） */
 export interface DraggedDraft extends DraftRef {

@@ -1,7 +1,8 @@
 // ノートを運ぶ・欄の間で動かすときの決まり（純粋）。ドラッグの落とせる所（noteDrag.ts）と、欄の間で動かす組・動かしたあとの開いているフォルダ（noteTransfer.ts・useNoteActions.ts）
 import { ancestorsOf, baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
+import { projectPathsOf } from "@/foundation/ui/kit/drag/dragKind";
 import { topLevelPaths } from "@/foundation/ui/kit/list/treeModel";
-import { noteKeyPath, noteOfKeyPath, type NoteArea } from "@shared/notes/areas";
+import { noteKeyPath, noteOfKeyPath, readNoteArea, type NoteArea } from "@shared/notes/areas";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { parentOf } from "@/features/notes/ui/notePaths";
 
@@ -10,6 +11,12 @@ export interface NoteDragData {
   projectId: number;
   area: NoteArea;
   paths: readonly string[];
+}
+
+/** ドラッグの中身（JSON を読んだもの）を運んでいるノートとして読む（パスのない・形が合わないものは undefined。置き場が分からなければふつうのノート） */
+export function noteDragOf(value: unknown): NoteDragData | undefined {
+  const picked = projectPathsOf(value);
+  return picked && { ...picked, area: readNoteArea((value as { area?: unknown }).area) };
 }
 
 /** ノートの欄（プロジェクトと置き場） */

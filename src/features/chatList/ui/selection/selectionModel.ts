@@ -30,6 +30,12 @@ export function draggedIds(grabbed: number, selected: ReadonlySet<number> | unde
   return [grabbed, ...[...selected].filter((id) => id !== grabbed)];
 }
 
+/** ドラッグの中身（チャットの ID を「,」でつないだもの）を ID の並びとして読む（どれか 1 つでも ID でなければ undefined） */
+export function parseDraggedIds(raw: string): number[] | undefined {
+  const ids = raw.split(",").map(Number);
+  return ids.length > 0 && ids.every((id) => Number.isInteger(id) && id > 0) ? ids : undefined;
+}
+
 /** プロジェクトごとのチャット（親のないもの）に、子チャット（孫も）を足す（サイドバーで ⌘ / Shift で選べるもの・まとめて操作する相手） */
 export function withChildChats(roots: Readonly<Record<number, readonly Chat[]>>, children: ReadonlyMap<number, readonly Chat[]>): Record<number, Chat[]> {
   const out: Record<number, Chat[]> = Object.fromEntries(Object.entries(roots).map(([id, list]) => [id, [...list]]));

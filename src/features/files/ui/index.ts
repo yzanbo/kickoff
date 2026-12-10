@@ -13,6 +13,7 @@ export { filesGit } from "./filesGit";
 export type { BlameLines, ChangeMark, ChangeMarks, FileChange, FilesChangesPaneProps, FilesDiffTabProps, FilesGit, FilesGitStatus } from "./filesGit";
 export type { Selection } from "./tabSelection";
 export { FileTree, siblingNameError, type TreeMulti } from "./FileTree";
+export { FILE_DRAG } from "./fileTabs";
 export type { FileRename } from "./useFileOps";
 export { useCodeMenu } from "./useCodeMenu";
 /** パスの右クリックの項目（外のアプリ・パスのコピー。git の履歴のコミットのファイルも使う） */

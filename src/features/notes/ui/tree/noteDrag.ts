@@ -2,40 +2,30 @@ import { useEffect, useRef, type DragEvent, type HTMLAttributes } from "react";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { parentOf } from "@/features/notes/ui/notePaths";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
-import { readNoteArea } from "@shared/notes/areas";
-import { canDropNotes, sameSection, type NoteDragData, type NoteSectionRef } from "./noteMoveModel";
+import { dragKind, jsonCodec } from "@/foundation/ui/kit/drag/dragKind";
+import { canDropNotes, noteDragOf, sameSection, type NoteDragData, type NoteSectionRef } from "./noteMoveModel";
 import { canImportInto, importDropEffect } from "./noteImportModel";
 
-/** ドラッグで運ぶノートの種類（ほかのドラッグと見分ける。中身は NoteDragData の JSON） */
-const NOTE_DRAG_TYPE = "application/x-kickoff-note";
+/** ドラッグで運ぶノート（ほかのドラッグと見分ける。中身は NoteDragData の JSON。tasks の参考資料の欄も受ける） */
+export const NOTE_DRAG = dragKind<NoteDragData>("application/x-kickoff-note", jsonCodec(noteDragOf));
 
 /** ドラッグで運んでいるノートか */
-const isNoteDrag = (e: DragEvent) => e.dataTransfer.types.includes(NOTE_DRAG_TYPE);
+const isNoteDrag = (e: DragEvent) => NOTE_DRAG.isIn(e);
 
 /** Finder などから運んできたファイル・フォルダか（ノートの行のドラッグと見分ける） */
 const isFileDrag = (e: DragEvent) => e.dataTransfer.types.includes("Files") && !isNoteDrag(e);
 
-/** いま運んでいるノート・フォルダ（dragover の間は運ぶ中身を読めないので、つかんだときに覚える。null = 運んでいない） */
+/**
+ * いま運んでいるノート・フォルダ（dragover の間は運ぶ中身を読めないので、つかんだときに覚える。null = 運んでいない）。
+ * NOTE_DRAG.current() と別に持つのは、落とした・やめたその場で消して、描き直しで行の薄い色を戻すため（kit の覚えは落とし先の処理のあとに消える）
+ */
 let dragging: NoteDragData | null = null;
 
 /** その欄のその行を運んでいるか（運んでいる行は薄くする） */
 export const isDraggingNote = (section: NoteSectionRef, path: string) => dragging !== null && sameSection(dragging, section) && dragging.paths.includes(path);
 
 /** 落としたものから、運んできた欄とパスを読む（読めなければ null） */
-function droppedNotes(e: DragEvent): NoteDragData | null {
-  const raw = e.dataTransfer.getData(NOTE_DRAG_TYPE);
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    const { projectId, area, paths } = parsed as Record<string, unknown>;
-    if (typeof projectId !== "number" || !Array.isArray(paths)) return null;
-    const strings = paths.filter((p): p is string => typeof p === "string");
-    return strings.length > 0 ? { projectId, area: readNoteArea(area), paths: strings } : null;
-  } catch {
-    return null;
-  }
-}
+const droppedNotes = (e: DragEvent): NoteDragData | null => NOTE_DRAG.read(e) ?? null;
 
 /** Finder のファイル・フォルダを落とした（ブラウザがファイルを開きに移らないよう既定の動きを止める。隠しフォルダへは入れない。⌥ なら写す） */
 function dropFiles(e: DragEvent, folder: string, onImport: (files: File[], folder: string, copy: boolean) => void): void {
@@ -93,8 +83,7 @@ export function useNoteRowDrag({ section, isOpen, onExpand, onDropInto, onDropTa
     onDragStart: (e) => {
       const paths = dragPaths?.(node) ?? [node.path];
       const data: NoteDragData = { projectId: section.projectId, area: section.area, paths };
-      e.dataTransfer.setData(NOTE_DRAG_TYPE, JSON.stringify(data));
-      e.dataTransfer.effectAllowed = "move";
+      NOTE_DRAG.start(e, data);
       dragging = data;
       // 半透明の写しがカーソルに付いて動く（下の落とし先のフォルダの枠が透ける。まとめて運ぶときは右上に「n 件」）
       startDragGhost(e, { count: paths.length });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
-import { canMoveToGroup, draggedIds, topmostChats, withChildChats } from "./selectionModel";
+import { canMoveToGroup, draggedIds, parseDraggedIds, topmostChats, withChildChats } from "./selectionModel";
 
 // 1 ─ 2 ─ 3（孫）、1 ─ 4、5 は別の家系
 const parents = new Map<number, number | null>([
@@ -49,4 +49,13 @@ test("withChildChats: 子チャットをそのプロジェクトの後ろに足�
   assert.deepEqual(ids(out[2]), [5]);
   assert.deepEqual(ids(out[3]), [7]);
   assert.deepEqual(ids(roots[1]), [1]);
+});
+
+test("parseDraggedIds: 「,」でつないだチャットの ID を読み、ID でないものが混ざれば undefined", () => {
+  assert.deepEqual(parseDraggedIds("7,3,12"), [7, 3, 12]);
+  assert.deepEqual(parseDraggedIds("5"), [5]);
+  assert.equal(parseDraggedIds(""), undefined);
+  assert.equal(parseDraggedIds("7,x"), undefined);
+  assert.equal(parseDraggedIds("0"), undefined);
+  assert.equal(parseDraggedIds("1.5"), undefined);
 });
