@@ -116,9 +116,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.notes.addTransferGuard((source, from, target) => transferRefusalOf(from, source, target));
   // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
   deps.notes.addRelocator(async (project, path) => {
-    if (numberedFolderOf(path) === null) return [];
+    if (numberedFolderOf(path) === null) return null;
     await service.sync(project);
-    return relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null);
+    return { reason: "同じ番号のタスクのフォルダ", paths: relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null) };
   });
   // Kickoff の外（Finder・AI のシェル）でタスクの置き場が変わったら、読み直してフォルダの名前を覚え直す（続けて届く知らせはまとめる）
   const timers = new Map<number, TimerHandle>();

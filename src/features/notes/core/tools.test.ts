@@ -100,15 +100,16 @@ test("open_note: ないノート・ノートでないファイル・外のファ
   assert.equal(published.length, 0);
 });
 
-test("open_note: 見つからなければ登録した探し方の候補で探し直し、あるファイルを開く（フォルダ・外・「.」で始まる候補は使わない）", async () => {
+test("open_note: 見つからなければ登録した探し方の候補で探し直し、あるファイルを開いて探し方の理由を添える（フォルダ・外・「.」で始まる候補は使わない）", async () => {
   const { child, published, open, relocation, ctx } = setup();
   const asked: string[] = [];
   relocation.add(async (project, rel) => {
     asked.push(`${project.id}:${rel}`);
-    return rel === "古い/案.md" ? ["../外.md", ".隠し/案.md", "済", "済/前の案.md"] : [];
+    return rel === "古い/案.md" ? { reason: "前の整理の場所", paths: ["../外.md", ".隠し/案.md", "済", "済/前の案.md"] } : null;
   });
   const result = await callIn(open, child.id, { path: "古い/案.md" });
-  assert.match(result, /「古い\/案\.md」は見つからなかったため、同じ番号のタスクのフォルダのノート「済\/前の案\.md」を/);
+  // 見つけた場所の説明は、登録した探し方が返した理由
+  assert.match(result, /「古い\/案\.md」は見つからなかったため、前の整理の場所のノート「済\/前の案\.md」を/);
   assert.ok(published[0]?.type === "open_view" && published[0].request.kind === "note" && published[0].request.path === "済/前の案.md");
   // あるノートは探し直さない。候補がなければ見つからないまま
   await callIn(open, child.id, { path: "案.md" });

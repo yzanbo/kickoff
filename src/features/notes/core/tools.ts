@@ -53,7 +53,7 @@ export interface NoteToolDeps {
   publish: (event: BusEvent) => void;
   /** AI に読ませない場所（AI に見せないノート。aiHiddenDirs） */
   hiddenDirs(): string[];
-  /** 見つからないノートを探し直す（tasks の番号付きのフォルダ） */
+  /** 見つからないノートを探し直す（上の機能が登録した探し方） */
   relocation: Pick<NoteRelocation, "findFile">;
 }
 
@@ -114,13 +114,13 @@ export function openNoteToolGroup(d: NoteToolDeps): AiToolGroup {
           const { project, dir, rel } = noteTarget(d, chatId, { scope: input.scope }, input.path, "開けません");
           if (!noteExtensionOf(rel)) throw new Error(`${rel} はノート（.md・.markdown・.html・.htm）ではありません`);
           const stat = await fs.stat(path.join(dir, rel)).catch(() => null);
-          // 見つからなければ、番号付きのフォルダを同じ番号のタスクのいまのフォルダで探し直す（名前を変える前・「タスク/」へ移す前の場所でも開ける）
+          // 見つからなければ、上の機能が登録した探し方で探し直す（tasks なら、名前を変える前・「タスク/」へ移す前のタスクのフォルダの場所でも開ける）
           const moved = stat?.isFile() ? null : await d.relocation.findFile(project, rel);
           if (!stat?.isFile() && moved === null) throw new Error(`ノート ${rel} が見つかりません（ノートのフォルダ: ${dir}）`);
-          const opened = moved ?? rel;
+          const opened = moved?.path ?? rel;
           d.publish({ type: "open_view", request: { kind: "note", project_id: project.id, path: opened, place: input.place ?? null, lineage: lineageOf(d.store.chats, self) } });
           const where = input.place ? OPEN_PLACE_LABELS[input.place] : "設定の「チャットからノートを開く場所」の場所";
-          const note = moved === null ? `ノート「${rel}」` : `「${rel}」は見つからなかったため、同じ番号のタスクのフォルダのノート「${moved}」`;
+          const note = moved === null ? `ノート「${rel}」` : `「${rel}」は見つからなかったため、${moved.reason}のノート「${moved.path}」`;
           return `${note}を${where}で開くよう、画面に頼みました（開けたかは返りません）。`;
         },
       }),
