@@ -2,6 +2,7 @@
 import { NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { NoteMoveTarget } from "@/features/notes/ui/tree/NoteListMenu";
 import { canTransferNotes, sectionKey, type NoteSectionRef } from "@/features/notes/ui/tree/noteMoveModel";
+import { hiddenMoveTarget } from "@/features/notes/ui/tree/noteHiddenRowModel";
 import { projectFoldKey } from "@/features/projects/ui";
 
 /** 全ノートの画面の欄の開閉を覚える場所（ノートのタブ・ツールパネルの "notes" とは別に覚える。欄の数も初めの開き方も違うため） */
@@ -11,7 +12,7 @@ export const ALL_NOTES_FOLD_PLACE = "allNotes";
 export interface AllNotesSection {
   projectId: number;
   area: NoteArea;
-  /** 見出しの名前（共通のノートは「共通のノート」、プロジェクトはその名前。AI に見せないノートは「持ち主の名前（AI に見せないノート）」） */
+  /** 見出しの名前（共通のノートは「共通のノート」、プロジェクトはその名前。AI に見せないノートは持ち主の見出しの中の行なので「AI に見せないノート」だけ） */
   title: string;
   common: boolean;
   /** 開閉の覚えのキー */
@@ -26,30 +27,44 @@ export const allNotesFoldKey = (projectId: number, common: boolean, area: NoteAr
 /**
  * 欄の並び: いちばん上に共通のノート（使えないとき・まだ分からないときは null で入れない）、その下にプロジェクトを渡した順で
  * （サイドバーと同じ並び。見えない・アーカイブしたプロジェクトは置く側が外して渡す）。hidden（AI に見せないノートを使える）なら、
- * それぞれのふつうのノートの欄のすぐ上に AI に見せないノートの欄を置く
+ * それぞれのふつうのノートの欄のすぐ前に AI に見せないノートの欄を置く（画面では持ち主の見出しの中の先頭の行。持ち主ごとの組は allNotesOwners）
  */
 export function allNotesSections(common: { projectId: number; title: string } | null, projects: readonly { id: number; name: string }[], hidden: boolean): AllNotesSection[] {
   const owners = [...(common ? [{ id: common.projectId, name: common.title, common: true }] : []), ...projects.map((p) => ({ ...p, common: false }))];
   return owners.flatMap((o) => {
     const notes: AllNotesSection = { projectId: o.id, area: "notes", title: o.name, common: o.common, foldKey: allNotesFoldKey(o.id, o.common, "notes"), defaultOpen: o.common };
     if (!hidden) return [notes];
-    // 欄の幅が狭く名前の後ろが切れるので、持ち主の名前を先に書く（どのプロジェクトの分か見分けられるように）
-    const title = `${o.name}（${NOTE_AREA_LABELS.ai_hidden}）`;
+    const title = NOTE_AREA_LABELS.ai_hidden;
     return [{ projectId: o.id, area: "ai_hidden", title, common: o.common, foldKey: allNotesFoldKey(o.id, o.common, "ai_hidden"), defaultOpen: false }, notes];
   });
 }
 
-/** 「〜へ移す」の文 */
-function moveLabel(s: AllNotesSection): string {
-  if (s.area === "ai_hidden") return `${NOTE_AREA_LABELS.ai_hidden}へ移す`;
-  return s.common ? "共通のノートへ移す" : `「${s.title}」のノートへ移す`;
+/** 持ち主 1 つ（見出しになるふつうのノートの欄と、その中の先頭の行になる AI に見せないノートの欄。使えなければ null） */
+export interface AllNotesOwner {
+  notes: AllNotesSection;
+  hidden: AllNotesSection | null;
 }
 
-/** その欄の右クリックの「〜へ移す」の行き先（動かせるほかの欄の根。多ければメニューが「ほかの欄へ移す」の横にまとめる） */
-export function allNotesMoveTargets(sections: readonly AllNotesSection[], from: AllNotesSection): NoteMoveTarget[] {
+/** 欄の並びを持ち主ごとにまとめる（並びは allNotesSections のまま） */
+export function allNotesOwners(sections: readonly AllNotesSection[]): AllNotesOwner[] {
   return sections
-    .filter((s) => (s.projectId !== from.projectId || s.area !== from.area) && canTransferNotes(from, s))
-    .map((s) => ({ projectId: s.projectId, area: s.area, name: s.title, label: moveLabel(s) }));
+    .filter((s) => s.area === "notes")
+    .map((notes) => ({ notes, hidden: sections.find((s) => s.projectId === notes.projectId && s.area === "ai_hidden") ?? null }));
+}
+
+/** 「〜へ移す」の文 */
+function moveTarget(s: AllNotesSection): NoteMoveTarget {
+  if (s.area === "ai_hidden") return hiddenMoveTarget(s.projectId);
+  return { projectId: s.projectId, area: s.area, name: s.title, label: s.common ? "共通のノートへ移す" : `「${s.title}」のノートへ移す` };
+}
+
+/**
+ * その欄の右クリックの「〜へ移す」の行き先（動かせるほかの欄の根。多ければメニューが「ほかの欄へ移す」の横にまとめる）。
+ * hiddenUnavailable（AI に見せないノートのフォルダが重なって使えない）なら、ふつうのノートの欄に、同じ持ち主の AI に見せないノートへ移すを押せない形で添える
+ */
+export function allNotesMoveTargets(sections: readonly AllNotesSection[], from: AllNotesSection, hiddenUnavailable = false): NoteMoveTarget[] {
+  const targets = sections.filter((s) => (s.projectId !== from.projectId || s.area !== from.area) && canTransferNotes(from, s)).map(moveTarget);
+  return hiddenUnavailable && from.area === "notes" ? [...targets, hiddenMoveTarget(from.projectId, true)] : targets;
 }
 
 /**

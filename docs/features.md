@@ -465,7 +465,7 @@
 | NOTE-031 | 「全ノート」・⌘K・open_note から全ノートの画面へ | notes | T:openNote |
 | NOTE-032 | 設定で共通のノートのフォルダを選ぶ | notes | T:routes.common |
 | NOTE-033 | 共通のノートのゴミ箱を見て元に戻す | notes | M |
-| NOTE-042 | AI に見せないノートの欄・読み書き・移動・ゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,M |
+| NOTE-042 | AI に見せないノートの行（持ち主の中・件数）・読み書き・移動・ゴミ箱・検索の印 | notes | T:routes.aiHidden,routes.aiHiddenMove,routes.aiHiddenProjectTrash,paletteNoteModel,noteHiddenRowModel,allNotesModel,M |
 | NOTE-043 | AI に見せないノートを AI に渡さない（ツール・砂場・権限・画面を読むツール・添付） | guard | T:aiHiddenGuard,notes/turnParts,bashSandbox,codex/config,policy,noteUserView,M |
 
 ## TSK タスク

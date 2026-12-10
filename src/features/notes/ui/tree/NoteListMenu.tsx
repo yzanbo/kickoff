@@ -16,6 +16,8 @@ export interface NoteMoveTarget {
   name: string;
   /** メニューにそのまま並べるときの文（「共通のノートへ移す」など） */
   label: string;
+  /** 押せない形で出す（AI に見せないノートが使えない間。いつもの項目が消えないように） */
+  disabled?: boolean;
 }
 
 /** 行き先がこれより多ければ、「ほかの欄へ移す」の横に開く子のメニューにまとめる（全ノートの画面ではプロジェクトの数だけ並ぶため） */
@@ -38,6 +40,8 @@ interface Props {
   /** ほかの欄へ移す行き先（ノートのチャットも一緒に移る） */
   moveTargets: readonly NoteMoveTarget[];
   onMoveTo: (target: NoteMoveTarget, nodes: readonly { path: string; dir: boolean }[]) => void;
+  /** 空いている所・見出しの右クリックに欄の説明を出す（AI に見せないノートの行。文は「〜とは」） */
+  help?: { label: string; onSelect: () => void } | null;
 }
 
 /**
@@ -45,7 +49,7 @@ interface Props {
  * ⌘ / Shift ＋クリックで選んだ行の 1 つを右クリックしたら、選んでいるものすべてに効く組（新しいタブで開く・パスをコピー・ほかの欄へ移す・ゴミ箱に入れる）。
  * 行には、ほかの欄（共通のノート・プロジェクト・AI に見せないノート）の根へ移す項目も出す。隠しファイルは見るだけ（出す項目は noteMenuPlan）
  */
-export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onReveal, onOpenInNewTabs, onTrash, moveTargets, onMoveTo }: Props) {
+export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onReveal, onOpenInNewTabs, onTrash, moveTargets, onMoveTo, help }: Props) {
   const { node, many } = target;
   const plan = noteMenuPlan(target);
   const fullPath = (path: string) => `${dir}/${path}`;
@@ -53,7 +57,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
     const count = nodes.length > 1 ? `（${nodes.length} 件）` : "";
     if (moveTargets.length <= FLAT_MOVE_TARGETS)
       return moveTargets.map((t) => (
-        <MenuItem key={`${t.projectId}:${t.area}`} onSelect={() => onMoveTo(t, nodes)}>
+        <MenuItem key={`${t.projectId}:${t.area}`} disabled={t.disabled} onSelect={() => onMoveTo(t, nodes)}>
           {t.label}
           {count}
         </MenuItem>
@@ -61,7 +65,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
     return (
       <MenuSub label={`ほかの欄へ移す${count}`} menuLabel="移す先の欄">
         {moveTargets.map((t) => (
-          <MenuItem key={`${t.projectId}:${t.area}`} onSelect={() => onMoveTo(t, nodes)}>
+          <MenuItem key={`${t.projectId}:${t.area}`} disabled={t.disabled} onSelect={() => onMoveTo(t, nodes)}>
             {t.name}
           </MenuItem>
         ))}
@@ -102,6 +106,7 @@ export function NoteListMenu({ at, target, dir, onClose, onCreate, onRename, onR
         </MenuItem>
       )}
       {onReveal && <MenuItem onSelect={() => onReveal(node?.path ?? "")}>Finder で表示</MenuItem>}
+      {!node && help && <MenuItem onSelect={help.onSelect}>{help.label}</MenuItem>}
       {node && <MenuItem onSelect={() => void navigator.clipboard.writeText(fullPath(node.path))}>パスをコピー</MenuItem>}
       {plan.edit.length > 0 && moveItems(plan.edit)}
       {plan.edit.length > 0 && (

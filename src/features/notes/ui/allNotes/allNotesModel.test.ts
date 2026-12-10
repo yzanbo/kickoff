@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { allNotesFoldKey, allNotesMoveTargets, allNotesSections, newNoteSectionKey, type AllNotesSection } from "./allNotesModel";
+import { allNotesFoldKey, allNotesMoveTargets, allNotesOwners, allNotesSections, newNoteSectionKey, type AllNotesSection } from "./allNotesModel";
 
 const projects = [
   { id: 3, name: "アプリ" },
@@ -21,14 +21,14 @@ test("allNotesSections: いちばん上に共通のノート（開く）、そ�
   );
 });
 
-test("allNotesSections: AI に見せないノートを使えるなら、それぞれのふつうのノートの欄のすぐ上に置く（初めは閉じる）", () => {
+test("allNotesSections: AI に見せないノートを使えるなら、それぞれのふつうのノートの欄のすぐ前に置く（持ち主の見出しの中の行なので名前は「AI に見せないノート」だけ。初めは閉じる）", () => {
   const sections = allNotesSections(common, projects.slice(0, 1), true);
   assert.deepEqual(
     sections.map((s) => [s.projectId, s.area, s.title, s.foldKey, s.defaultOpen]),
     [
-      [9, "ai_hidden", "共通のノート（AI に見せないノート）", "hcommon", false],
+      [9, "ai_hidden", "AI に見せないノート", "hcommon", false],
       [9, "notes", "共通のノート", "common", true],
-      [3, "ai_hidden", "アプリ（AI に見せないノート）", "hp3", false],
+      [3, "ai_hidden", "AI に見せないノート", "hp3", false],
       [3, "notes", "アプリ", "p3", false],
     ],
   );
@@ -49,7 +49,7 @@ test("allNotesMoveTargets: 自分の欄を除いた動かせる欄（ふつう�
   const sections = allNotesSections(common, projects, true);
   assert.deepEqual(allNotesMoveTargets(sections, find(sections, 3)), [
     { projectId: 9, area: "notes", name: "共通のノート", label: "共通のノートへ移す" },
-    { projectId: 3, area: "ai_hidden", name: "アプリ（AI に見せないノート）", label: "AI に見せないノートへ移す" },
+    { projectId: 3, area: "ai_hidden", name: "AI に見せないノート", label: "AI に見せないノートへ移す" },
     { projectId: 1, area: "notes", name: "メモ帳", label: "「メモ帳」のノートへ移す" },
   ]);
   assert.deepEqual(
@@ -60,7 +60,31 @@ test("allNotesMoveTargets: 自分の欄を除いた動かせる欄（ふつう�
   assert.deepEqual(allNotesMoveTargets(sections, find(sections, 3, "ai_hidden")), [{ projectId: 3, area: "notes", name: "アプリ", label: "「アプリ」のノートへ移す" }]);
   assert.deepEqual(
     allNotesMoveTargets(sections, find(sections, 1)).filter((t) => t.area === "ai_hidden"),
-    [{ projectId: 1, area: "ai_hidden", name: "メモ帳（AI に見せないノート）", label: "AI に見せないノートへ移す" }],
+    [{ projectId: 1, area: "ai_hidden", name: "AI に見せないノート", label: "AI に見せないノートへ移す" }],
+  );
+});
+
+test("allNotesMoveTargets: AI に見せないノートが使えない間は、ふつうのノートの欄にだけ同じ持ち主の「AI に見せないノートへ移す」を押せない形で添える", () => {
+  const sections = allNotesSections(common, projects, false);
+  assert.deepEqual(allNotesMoveTargets(sections, find(sections, 1), true).at(-1), { projectId: 1, area: "ai_hidden", name: "AI に見せないノート", label: "AI に見せないノートへ移す", disabled: true });
+  assert.equal(allNotesMoveTargets(sections, find(sections, 1)).some((t) => t.area === "ai_hidden"), false);
+});
+
+test("allNotesOwners: 持ち主ごとに、見出しのふつうのノートの欄と中の AI に見せないノートの欄（使えなければ null）を並びのまま組む", () => {
+  assert.deepEqual(
+    allNotesOwners(allNotesSections(common, projects.slice(0, 1), true)).map((o) => [o.notes.projectId, o.notes.area, o.hidden?.projectId, o.hidden?.area]),
+    [
+      [9, "notes", 9, "ai_hidden"],
+      [3, "notes", 3, "ai_hidden"],
+    ],
+  );
+  assert.deepEqual(
+    allNotesOwners(allNotesSections(common, projects, false)).map((o) => [o.notes.projectId, o.hidden]),
+    [
+      [9, null],
+      [3, null],
+      [1, null],
+    ],
   );
 });
 

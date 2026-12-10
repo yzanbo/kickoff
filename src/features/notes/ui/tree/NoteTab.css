@@ -69,12 +69,62 @@
     }
   }
 
-  /* AI に見せないノートの欄は名前が長く操作も 4 つ（説明の「？」）あるので、もう少し広い一覧（ノートのタブの初めの幅）でも乗せたときだけ出す（いつも出すと「AI に見せな…」と切れる） */
+  /*
+   * 持ち主の見出しの中の先頭の「AI に見せないノート」の行: ふつうのフォルダと見分けるため、うっすらの重ねの地を敷く（中身はノートのフォルダの外の別の場所にある）。
+   * 操作（＋・フォルダ・？・…）は乗せた・ピントのある・選んでいる行だけに出す（いつも出すと、すぐ上の持ち主の見出しの ＋ と並んで作る先が紛れる）。件数のバッジはいつも出す
+   */
 
-  @container note-sections (width < 300px) {
-    .note-section-head.note-section-hidden:not(:hover, :focus-within) .note-section-tools:not(:has([aria-expanded="true"])) {
-      display: none;
-    }
+  .note-hidden-row {
+    background: var(--fill-subtle);
+  }
+
+  .note-hidden-row:not(:hover, :focus-within, .picked) .note-section-tools:not(:has([aria-expanded="true"])) {
+    display: none;
+  }
+
+  /* 件数のバッジ（色と角はバッジの型 .tag） */
+
+  .note-hidden-count {
+    flex: none;
+    min-width: 18px;
+    font-size: var(--fs-11);
+    line-height: 16px;
+    text-align: center;
+  }
+
+  /* 使えないとき: 開けない行を薄く出し、⚠ を添える（押すと理由の文） */
+
+  .note-hidden-row.unavailable {
+    width: calc(100% - 8px);
+    border: none;
+    font: inherit;
+    text-align: left;
+    opacity: 0.6;
+    cursor: pointer;
+  }
+
+  .note-hidden-warn {
+    flex: none;
+    margin-left: auto;
+    color: var(--warn);
+  }
+
+  /* 行の中のノートは、持ち主のふつうのノートより 1 つ深く並べる（字下げと木の縦の線を 1 階層ぶん右へ） */
+
+  .note-section-row {
+    padding-bottom: 0;
+  }
+
+  .note-section-row .tree-indent {
+    --tree-pad: 18px;
+  }
+
+  .note-section-row .tree-view {
+    --tree-guide-left: 25px;
+  }
+
+  .note-section-row .changes-empty {
+    margin-left: 12px;
   }
 
   /* 欄の根へ落とすときは欄ごと（見出しと木の外側）を囲む */

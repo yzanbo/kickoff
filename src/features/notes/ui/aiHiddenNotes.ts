@@ -8,8 +8,8 @@ import { storage } from "./storage";
 /** 欄の見出し・説明の題名 */
 export const AI_HIDDEN_NOTES_LABEL = NOTE_AREA_LABELS.ai_hidden;
 
-/** 欄が空のときの案内 */
-export const AI_HIDDEN_NOTES_EMPTY_HINT = "まだありません。見出しの ＋ から作れます（Kickoff のチャットの AI からは読めません。見出しの ？ に説明があります）。";
+/** 行を開いて空だったときの案内（持ち主の見出しの中の行。＋ と ？ は行に乗せると出る） */
+export const AI_HIDDEN_NOTES_EMPTY_HINT = "まだありません。この行の ＋ から作るか、ノートをこの行へドラッグして移せます（Kickoff のチャットの AI からは読めません。行の ？ に説明があります）。";
 
 /**
  * 説明の文（欄の「？」と、初めて使うときに出す）。守りの中身（場所を渡さない・読もうとしたら断る・Claude は OS でも止める）と、
@@ -21,7 +21,7 @@ const HELP = [
   "同じプロジェクトのふつうのノートとの間は、ドラッグか右クリックの「〜へ移す」で動かせます（AI に見せたくなったら、ふつうのノートへ移してください）。",
 ].join("\n\n");
 
-/** AI に見せないノートの様子（loading: まだ分からない = 欄を出さない。unavailable: 理由の文だけを出す） */
+/** AI に見せないノートの様子（loading: まだ分からない = 行を出さない。unavailable: 薄い行に ⚠ を出し、押すと理由の文） */
 export type AiHiddenNotes = { state: "loading" } | { state: "ready" } | { state: "unavailable"; message: string };
 
 /** AI に見せないノートを使えるか（ノートの既定の場所と同じ知らせで読み直す） */
@@ -31,7 +31,10 @@ export function useAiHiddenNotes(): AiHiddenNotes {
   return defaults.ai_hidden_unavailable ? { state: "unavailable", message: defaults.ai_hidden_unavailable.message } : { state: "ready" };
 }
 
-/** 欄の「？」の説明 */
+/** 使えないとき（フォルダが重なった）の行を押したときの理由の文（どのフォルダと重なったか・直し方） */
+export const showAiHiddenUnavailable = (message: string): Promise<void> => alert(`${AI_HIDDEN_NOTES_LABEL}を使えません`, message);
+
+/** 行の「？」の説明 */
 export const showAiHiddenHelp = (): Promise<void> => alert(AI_HIDDEN_NOTES_LABEL, HELP);
 
 /** 初めて使うとき（初めて欄を開いた・作るとき）だけ説明を出す（出したかは storage に覚える。どのプロジェクトでも 1 回） */

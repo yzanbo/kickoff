@@ -23,6 +23,7 @@ import type { NewNoteKind } from "@shared/notes/kinds";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
 import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
+import { hiddenRowCount, hiddenRowForcedOpen } from "./noteHiddenRowModel";
 import type { NoteRenaming } from "./NoteTree";
 import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 
@@ -58,6 +59,11 @@ export interface NoteSectionProps {
   moveTargets: readonly NoteMoveTarget[];
   /** ノートがないときの案内 */
   emptyHint: string;
+  /**
+   * 持ち主の見出しの中の行として置く（AI に見せないノート）。行は持ち主の見出しが開いている間だけ描かれるので、閉じていても一覧を読み、件数のバッジを出す。
+   * 探している間は当てはまるノートがあるときだけ開く
+   */
+  asRow?: boolean;
   /** 見出しの「…」に欄のゴミ箱を出す（共通のノートと共通の AI に見せないノート。プロジェクトの欄はプロジェクトの「ゴミ箱」の画面があるので出さない） */
   showTrash?: boolean;
   /** 欄の外（空の画面の「新しいノート」）で作ったノートの、名前を変え始める頼み。受け取ったら onRenameRequestTaken */
@@ -72,12 +78,15 @@ export interface NoteSectionProps {
 export function useNoteSection(props: NoteSectionProps) {
   const { projectId, area, shownPath, query, active, onOpen } = props;
   const hidden = area === "ai_hidden";
-  // 探している間は、閉じた欄も開いて見つかったものを見せる
-  const fold = useFold(props.fold.place, props.fold.key, { defaultOpen: props.fold.defaultOpen, forceOpen: query.trim() !== "" });
+  const asRow = props.asRow === true;
+  const searching = query.trim() !== "";
+  // 覚えた開閉（見えている開閉は、探している間の開き方を足して下で決める）
+  const stored = useFold(props.fold.place, props.fold.key, { defaultOpen: props.fold.defaultOpen });
   // 隠しファイルを出すか（全プロジェクト・どの欄も同じ設定。tree/hiddenFiles.ts）
   const [showHidden] = useSetting(storage.settings.showHiddenFiles);
-  // 閉じている欄はノートの一覧を読みに行かない（全ノートの画面はプロジェクトの数だけ欄が並ぶため。開いたときに読む）
-  const shownList = useNoteList(projectId, fold.open, area, showHidden);
+  // 閉じている欄はノートの一覧を読みに行かない（全ノートの画面はプロジェクトの数だけ欄が並ぶため。開いたときに読む）。
+  // 探している間は欄を開くので読む。行は件数を出すので、閉じていても読む
+  const shownList = useNoteList(projectId, asRow || stored.open || searching, area, showHidden);
   // 隠しファイルを出し始めて初めて読む間は、隠しファイルのない一覧を出しておく（「読み込み中…」に変えて木を消さない）
   const plainList = useNoteList(projectId, false, area);
   const list = showHidden && !shownList.loaded && plainList.loaded ? plainList : shownList;
@@ -103,7 +112,12 @@ export function useNoteSection(props: NoteSectionProps) {
   const dirs = openableFolders(tree);
   // 行の右のタスクの状態のバッジ（AI に見せないノートの欄には出さない）
   const { badgeOf } = useNoteTasks(projectId, area, entries);
-  const found = query.trim() ? filterNotes(entries ?? [], query) : null;
+  const found = searching ? filterNotes(entries ?? [], query) : null;
+  // 行の件数のバッジ（探している間は当てはまる数）
+  const count = asRow ? hiddenRowCount(entries, query) : null;
+  // 探している間は閉じた欄も開いて見つかったものを見せる（行は当てはまるときだけ）。押すと見えている開閉を逆にする（探すのをやめると覚えた開閉に戻る）
+  const open = asRow ? stored.open || hiddenRowForcedOpen(query, count) : stored.open || searching;
+  const fold = { open, set: stored.set, toggle: () => stored.set(!open) };
   const dir = list.data?.dir ?? "";
   const hasNotes = Boolean(entries?.some((e) => !e.dir));
   const allPaths = (entries ?? []).map((e) => e.path);
@@ -228,5 +242,5 @@ export function useNoteSection(props: NoteSectionProps) {
   useEffect(() => {
     if (props.newNoteRequest) takeNewNoteRequest();
   }, [props.newNoteRequest]);
-  return { actions, badgeOf, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  return { actions, asRow, badgeOf, count, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

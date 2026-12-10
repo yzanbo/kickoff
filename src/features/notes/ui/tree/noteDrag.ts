@@ -162,3 +162,30 @@ export function noteListDropProps({ section, onDropInto, onDropTarget, onImport 
     },
   };
 }
+
+/**
+ * 閉じた欄の見出し（持ち主の見出しの中の「AI に見せないノート」の行）にドラッグを重ねて待つと開く（閉じたフォルダの行と同じ時間。奥のフォルダへも落とせるように）。
+ * 見出しの要素に広げる。落とす先の印と落としたときの動きは欄の入れ物（noteListDropProps）が受け持つので、ここでは伝えるのを止めない
+ */
+export function useSpringOpenHead(section: NoteSectionRef, open: boolean, onOpen: () => void): Pick<DragProps, "onDragOver" | "onDragLeave" | "onDrop"> {
+  const timer = useRef<number | null>(null);
+  const stop = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  return {
+    onDragOver: (e) => {
+      if (open || timer.current !== null) return;
+      if (!isFileDrag(e) && !(isNoteDrag(e) && canDropNotes(dragging, section, ""))) return;
+      timer.current = window.setTimeout(() => {
+        timer.current = null;
+        onOpen();
+      }, SPRING_OPEN_MS);
+    },
+    onDragLeave: (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) stop();
+    },
+    onDrop: stop,
+  };
+}
