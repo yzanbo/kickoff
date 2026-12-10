@@ -78,7 +78,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.workplaceMove.onProjectMoved((moved) => chats.projectMoved(moved));
   const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
   const edits = createTaskEdits(service, k.clock);
-  const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, archiveChats: chats.archiveChats });
+  const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
   const start = createTaskStart({ db: k.db, log: k.log, publish: (e) => k.bus.publish(e), service, chats, edits, runner, creator: () => k.workplace.creator() });
   // 取り込み待ちのフォルダを取り込む（人が押したときだけ）
@@ -96,7 +96,10 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats });
   const turnParts = createTaskTurnParts({ service, chats, views, log: k.log });
   deps.chat.addTurnContributor(turnParts.contributor);
-  deps.chat.onForget((chatId) => turnParts.forget(chatId));
+  deps.chat.onForget((chatId) => {
+    turnParts.forget(chatId);
+    chats.forgotten(chatId);
+  });
   // ノートの操作で動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));

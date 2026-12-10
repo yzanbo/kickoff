@@ -32,7 +32,14 @@ function setupLinks() {
   /** 1 件の画面のチャット（「ID:つながり方」を ID の順に） */
   const chatsOf = async (number: number) => (await detail(number)).chats.map((c) => `${c.id}:${c.task?.link}`).sort();
   const records = async (number: number) => (await detail(number)).events.map((e) => e.detail).filter((d): d is Extract<TaskEventDetail, { kind: "chat_linked" | "chat_unlinked" }> => d.kind.startsWith("chat_"));
-  return { ...t, projectId, events, create, chat, link, unlink, detail, taskOf, published, chatsOf, records };
+  const taskId = (number: number) => (t.k.db.prepare("SELECT id FROM tasks WHERE project_id = ? AND number = ?").get(projectId, number) as { id: number }).id;
+  /** 確かめを出す（AI のツールと同じ形の行を入れる） */
+  const propose = (number: number, kind: string, payload: object = {}) =>
+    (t.k.db.prepare("INSERT INTO task_proposals (project_id, task_id, kind, payload, status) VALUES (?, ?, ?, ?, 'pending') RETURNING id").get(projectId, taskId(number), kind, JSON.stringify(payload)) as { id: number }).id;
+  const accept = (id: number, body: { archive_chats?: boolean } = {}) => t.api("POST /api/projects/:projectId/task-proposals/:proposalId/accept", { params: { projectId, proposalId: id }, body });
+  /** 確かめのいまの状態 */
+  const statusOf = async (id: number) => (await t.api("GET /api/task-proposals/:proposalId", { params: { proposalId: id } })).body.status as string;
+  return { ...t, projectId, events, create, chat, link, unlink, detail, taskOf, published, chatsOf, records, propose, accept, statusOf };
 }
 
 test("つなぐと、1 件の画面のチャット・記録と、チャットの応答・一覧・知らせに添えるタスクに出る（子孫は引き継ぐ）", async () => {
@@ -184,16 +191,12 @@ test("タスクを消すと、つないだチャットは残りつながりだ�
 });
 
 test("確かめ「つなぎ替える」を押すとつなぎ替わり、済の確かめで「つないだチャットもアーカイブする」を選ぶとタスクのチャットをしまう", async () => {
-  const { api, k, projectId, create, chat, link, taskOf, detail } = setupLinks();
+  const { api, projectId, create, chat, link, taskOf, detail, propose, accept } = setupLinks();
   const a = await create("前");
   const b = await create("後");
   const c = chat({ title: "続き" });
   const child = chat({ title: "子", parent_chat_id: c.id });
   await link(a, c.id);
-  const taskId = (number: number) => (k.db.prepare("SELECT id FROM tasks WHERE project_id = ? AND number = ?").get(projectId, number) as { id: number }).id;
-  const propose = (number: number, kind: string, payload: object = {}) =>
-    (k.db.prepare("INSERT INTO task_proposals (project_id, task_id, kind, payload, status) VALUES (?, ?, ?, ?, 'pending') RETURNING id").get(projectId, taskId(number), kind, JSON.stringify(payload)) as { id: number }).id;
-  const accept = (id: number, body: { archive_chats?: boolean } = {}) => api("POST /api/projects/:projectId/task-proposals/:proposalId/accept", { params: { projectId, proposalId: id }, body });
 
   assert.equal((await accept(propose(b, "relink_chat", { chat_id: c.id }))).status, 200);
   assert.equal(await taskOf(c.id), `${b}:direct`);
@@ -205,6 +208,25 @@ test("確かめ「つなぎ替える」を押すとつなぎ替わり、済の�
   assert.equal((await accept(propose(b, "done"), { archive_chats: true })).status, 200);
   const chats = (await detail(b)).chats;
   assert.deepEqual(chats.map((x) => [x.id, x.archived_at !== null]).sort(), [[c.id, true], [child.id, true]].sort());
+});
+
+test("つなぎ替えの確かめは、人が先にそのタスクへつないだ・チャットをほかのプロジェクトへ移した・消したら「済んでいます」になり、押せない", async () => {
+  const { api, store, create, chat, link, propose, accept, statusOf } = setupLinks();
+  const a = await create("前");
+  const b = await create("後");
+  const [first, second, third] = [chat({ title: "一" }), chat({ title: "二" }), chat({ title: "三" })];
+  for (const c of [first, second, third]) await link(a, c.id);
+  const relinkTo = (chatId: number) => propose(b, "relink_chat", { chat_id: chatId });
+  const [p1, p2, p3] = [relinkTo(first.id), relinkTo(second.id), relinkTo(third.id)] as const;
+
+  await link(b, first.id, true);
+  assert.equal(await statusOf(p1), "stale");
+  assert.equal((await accept(p1)).status, 409);
+  const other = store.projects.create({ name: "q", repo_path: tempDir(), provider: "claude" });
+  assert.equal((await api("POST /api/chats/:chatId/move", { params: { chatId: second.id }, body: { project_id: other.id } })).status, 200);
+  assert.equal(await statusOf(p2), "stale");
+  assert.equal((await api("DELETE /api/chats/:chatId", { params: { chatId: third.id } })).status, 200);
+  assert.equal(await statusOf(p3), "stale");
 });
 
 test("人が済・取消にするとき archive_chats を付けると、つないだチャットもしまう（付けなければしまわない。ほかの移り方では何もしない）", async () => {

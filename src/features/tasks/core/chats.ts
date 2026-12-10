@@ -50,8 +50,27 @@ export function createTaskChats(d: TaskChatDeps) {
     return [...found.values()].filter((c) => c.project_id === project.id && resolve(c)?.task_id === task.id);
   };
 
-  /** つなぐ（直に。前のつながりがほかのタスクなら、relink のときだけつなぎ替え、前のタスクの記録にも残す） */
-  const link = (project: Project, number: number, chatId: number, actor: Actor, relink: boolean): void => {
+  /** つなぎ替えの確かめがまだ合うか（チャットが同じプロジェクトにあり、まだそのタスクにつながっていない） */
+  const relinkApplies = (project: Project, task: TaskRow, chatId: number): boolean => {
+    const chat = d.chats.get(chatId);
+    return chat !== undefined && chat.project_id === project.id && resolve(chat)?.task_id !== task.id;
+  };
+  /**
+   * つなぎ替えのまだ押されていない確かめのうち、つながりが変わって合わなくなったもの（人が先につないだ・チャットを移した・消した）を
+   * 「済んでいます」にする（except = いま押している確かめ。押した結果で合わなくなるので除く）
+   */
+  const staleRelinks = (project: Project, except?: number): void => {
+    for (const p of s.records.proposals.pendingOf(project.id)) {
+      if (p.id === except || p.payload.kind !== "relink_chat" || p.task_id === null) continue;
+      const task = s.tasks.byId(p.task_id);
+      if (task && relinkApplies(project, task, p.payload.chat_id)) continue;
+      s.records.proposals.resolve(p.id, "stale");
+      if (task) s.changed(project, task.number);
+    }
+  };
+
+  /** つなぐ（直に。前のつながりがほかのタスクなら、relink のときだけつなぎ替え、前のタスクの記録にも残す。except は staleRelinks の） */
+  const link = (project: Project, number: number, chatId: number, actor: Actor, relink: boolean, except?: number): void => {
     const task = s.require(project, number);
     const chat = d.chats.get(chatId);
     if (!chat) throw new NotFound("チャットが見つかりません");
@@ -69,6 +88,7 @@ export function createTaskChats(d: TaskChatDeps) {
     s.records.events.add(task.id, actor, { kind: "chat_linked", chat_id: chat.id, title });
     s.changed(project, task.number);
     republishFamily(chat.id);
+    staleRelinks(project, except);
   };
 
   /** チャットがつながるタスクの行とつながり方（つながっていなければ null） */
@@ -100,6 +120,7 @@ export function createTaskChats(d: TaskChatDeps) {
     },
     republish: (chatIds: readonly number[]): void => d.chats.republish(chatIds),
     link,
+    relinkApplies,
     /**
      * 外す。直のつながりは行を消し、親から引き継ぐことになるなら引き継ぎを外した印にする（タスクなしにする。外したのに親のタスクが付かないように）。
      * 引き継いだものは引き継ぎを外した印にする。フォルダの中のファイルのチャットは外せない
@@ -115,9 +136,10 @@ export function createTaskChats(d: TaskChatDeps) {
       s.records.events.add(task.id, actor, { kind: "chat_unlinked", chat_id: chat.id, title: chatName(chat, "ui"), moved: false, left_project: false });
       s.changed(project, task.number);
       republishFamily(chat.id);
+      staleRelinks(project);
     },
-    /** 確かめ「つなぎ替える」を押したとき（押したのは人） */
-    relinkChat: async (project: Project, task: TaskRow, chatId: number): Promise<void> => link(project, task.number, chatId, "user", true),
+    /** 確かめ「つなぎ替える」を押したとき（押したのは人。proposalId = 押した確かめ） */
+    relinkChat: async (project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void> => link(project, task.number, chatId, "user", true, proposalId),
     /** 確かめで「つないだチャットもアーカイブする」を選んだとき（作業中の家系はしまわずに残す。済・取消にしたことは戻さない） */
     async archiveChats(project: Project, task: TaskRow): Promise<void> {
       const open = chatsOf(project, task).filter((c) => c.archived_at === null);
@@ -134,16 +156,26 @@ export function createTaskChats(d: TaskChatDeps) {
     },
     /** ほかのプロジェクトへ移ったとき（つながりの行を消し、元のタスクにつないでいたなら記録に残す。引き継ぎを外した印も消す） */
     projectMoved({ chat, fromProjectId, byAi }: ProjectMoved): void {
+      const from = d.project(fromProjectId);
+      // 移ったチャットのつなぎ替えの確かめは、元のプロジェクトではもう押せない
+      if (from) staleRelinks(from);
       const row = s.links.get(chat.id);
       if (!row) return;
       s.links.remove(chat.id);
       const task = row.task_id === null ? undefined : s.tasks.byId(row.task_id);
-      const from = d.project(fromProjectId);
       if (task && from && task.project_id === from.id) {
         s.records.events.add(task.id, byAi ? "ai" : "user", { kind: "chat_unlinked", chat_id: chat.id, title: chatName(chat, "ui"), moved: false, left_project: true });
         s.changed(from, task.number);
       }
       republishFamily(chat.id);
+    },
+    /** チャットを消した・ゴミ箱に入れたとき（そのチャットのつなぎ替えの確かめを「済んでいます」にする） */
+    forgotten(chatId: number): void {
+      for (const p of s.records.proposals.pendingRelinksOf(chatId)) {
+        s.records.proposals.resolve(p.id, "stale");
+        const project = d.project(p.project_id);
+        if (project) s.changed(project, p.task_number);
+      }
     },
   };
 }

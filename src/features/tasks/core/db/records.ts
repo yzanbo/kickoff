@@ -104,6 +104,10 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       pendingOf(projectId: number): StoredProposal[] {
         return (db.prepare(`${SELECT_PROPOSAL} WHERE p.project_id = ? AND p.status = 'pending' ORDER BY p.id`).all(projectId) as unknown as ProposalRow[]).map(toProposal);
       },
+      /** そのチャットのつなぎ替えのまだ押されていない確かめ（どのプロジェクトのものも。チャットを消したとき「済んでいます」にする） */
+      pendingRelinksOf(chatId: number): StoredProposal[] {
+        return (db.prepare(`${SELECT_PROPOSAL} WHERE p.kind = 'relink_chat' AND p.status = 'pending' AND json_extract(p.payload, '$.chat_id') = ? ORDER BY p.id`).all(chatId) as unknown as ProposalRow[]).map(toProposal);
+      },
       /** 押した・しない・合わなくなった（まだ押されていないものだけ。変えたら true） */
       resolve(id: number, status: Exclude<ProposalStatus, "pending">): boolean {
         return resolveOne.run(status, clock.iso(), id).changes > 0;

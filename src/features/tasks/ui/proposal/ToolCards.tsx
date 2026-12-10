@@ -10,9 +10,10 @@ import { ProposalCard } from "./ProposalCard";
 import { linkRowOf } from "./proposalModel";
 import { TaskNumberChip } from "./TaskNumberChip";
 
-/** propose_task: 結果の文の確かめ ID から、いまの確かめを読んで出す（押せる・押したあと。読めなければ理由を 1 行） */
+/** propose_task: 結果の文の確かめ ID から、いまの確かめを読んで出す（押せる・押したあと。もうない・読めなければ理由を 1 行） */
 export function ProposalToolCard({ content }: ToolRowProps) {
   const { data, error } = useTaskProposal(proposalIdOf(content));
+  if (data === null) return <p className="task-tool-note muted">この確かめはもうありません（タスクを消したため）</p>;
   if (!data) return error ? <p className="task-tool-note muted">確かめを読めませんでした（{error}）</p> : null;
   return <ProposalCard proposal={data} showTarget />;
 }

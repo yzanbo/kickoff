@@ -12,7 +12,10 @@ import { publicProposal, type TaskService } from "./service";
 
 /** 確かめを押したときに要る、ほかの機能の力（チャットのつなぎ替え・つないだチャットのアーカイブ） */
 export interface ProposalHooks {
-  relinkChat(project: Project, task: TaskRow, chatId: number): Promise<void>;
+  /** つなぎ替える（proposalId = 押した確かめ） */
+  relinkChat(project: Project, task: TaskRow, chatId: number, proposalId: number): Promise<void>;
+  /** つなぎ替えがまだ合うか（チャットが同じプロジェクトにあり、まだそのタスクにつながっていない） */
+  relinkApplies(project: Project, task: TaskRow, chatId: number): boolean;
   archiveChats(project: Project, task: TaskRow): Promise<void>;
 }
 
@@ -67,7 +70,9 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
       const p = pendingOf(project, id);
       const { row, ...target } = targetOf(p);
       const gone = p.inbox_path !== null && (await s.inboxItem(project, p.inbox_path).then(() => false, () => true));
-      if (gone || !proposalApplies(p.payload, target)) {
+      // つなぎ替えは、人が先につないだ・チャットを移した・消したときも合わない
+      const relinked = p.payload.kind === "relink_chat" && row !== null && !hooks.relinkApplies(project, row, p.payload.chat_id);
+      if (gone || relinked || !proposalApplies(p.payload, target)) {
         s.records.proposals.resolve(id, "stale");
         s.changed(project, row?.number ?? null);
         throw new Conflict("済んでいます");
@@ -92,7 +97,7 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
             await edits.setState(project, row.number, restoreTarget(row.state)!, "user", opts);
             break;
           case "relink_chat":
-            await hooks.relinkChat(project, row, payload.chat_id);
+            await hooks.relinkChat(project, row, payload.chat_id, id);
             break;
         }
         if ((payload.kind === "done" || payload.kind === "cancel") && answer.archive_chats) await hooks.archiveChats(project, s.require(project, row.number));

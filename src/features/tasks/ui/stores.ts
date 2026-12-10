@@ -2,6 +2,7 @@
 // 知らせ tasks で取り直し、操作の応答は知らせを待たずに入れる。1 件のチャットは知らせ chat で直す（入った・出たは取り直す）
 import type { TaskPrompt } from "@shared/tasks/prompts";
 import type { InboxItem, TaskBoard, TaskDetail, TaskProposal } from "@shared/tasks/types";
+import { ApiError } from "@/foundation/ui/api/http";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
@@ -84,14 +85,15 @@ export const forgetInboxItem = (projectId: number, path: string): void => boardS
 
 /**
  * 確かめ（ID ごと。チャットのカードが、ツールの結果の確かめ ID から読む）。まだ押されていないものは、その対象（タスク・受け箱）の知らせ tasks で
- * 取り直す（押した・置き換わった・合わなくなったも tasks で届く）。済んだ確かめはもう変わらないので取り直さない
+ * 取り直す（押した・置き換わった・合わなくなったも tasks で届く）。済んだ確かめはもう変わらないので取り直さない。
+ * null = もうない（タスクを消すと確かめも一緒に消える。読み直しの失敗として前の値を押せるまま残さない）
  */
-const proposalStore: KeyedStore<number, TaskProposal> = createKeyedStore<number, TaskProposal>({
-  load: (proposalId) => tasksApi("GET /api/task-proposals/:proposalId", { params: { proposalId } }),
+const proposalStore: KeyedStore<number, TaskProposal | null> = createKeyedStore<number, TaskProposal | null>({
+  load: (proposalId) => tasksApi("GET /api/task-proposals/:proposalId", { params: { proposalId } }).catch((e: unknown) => (isGone(e) ? null : Promise.reject(e))),
   reloadOn: {
     tasks: (e, id) => {
       const p = proposalStore.get(id).data;
-      return p !== undefined && p.status === "pending" && e.project_id === p.project_id && (e.number === null || e.number === p.task_number);
+      return p != null && p.status === "pending" && e.project_id === p.project_id && (e.number === null || e.number === p.task_number);
     },
   },
 });
@@ -108,6 +110,12 @@ const pendingStore = createKeyedStore<number, TaskProposal[]>({
 
 /** まだ押されていない確かめ（enabled でなければ読まない。確かめ待ちの候補があるときだけ読む） */
 export const usePendingProposals = (projectId: number, enabled: boolean) => useKeyedStore(pendingStore, enabled ? projectId : undefined);
+
+/** もうない確かめか（タスクを消した。押した・しないの応答も同じ） */
+export const isGone = (e: unknown): boolean => e instanceof ApiError && e.status === 404;
+
+/** もうない確かめにする（押した・しないが 404 で返ったとき。チャットのカードを押せない形にする） */
+export const forgetTaskProposal = (proposalId: number): void => proposalStore.set(proposalId, null);
 
 /** 押した・しないの応答の確かめを入れる（まだ押されていない一覧からは、知らせを待たずに外す） */
 export function putTaskProposal(p: TaskProposal): void {
