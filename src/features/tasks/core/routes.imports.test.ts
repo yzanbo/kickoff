@@ -89,6 +89,30 @@ test("控えから戻す: 状態・理由・ステップとチェック・参考
   assert.deepEqual(records[1]?.slice(0, 2), [{ kind: "imported", from_backup: true }, "user"]);
 });
 
+test("消したタスク: フォルダはゴミ箱から戻せ、戻すと取り込み待ちに出て控えから戻せる。つないだチャットは消さず、戻しても戻らない", async () => {
+  const { api, projectId, root, board, detail, importFolders, chat, store } = setupImports();
+  await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "消す" } });
+  const params = { projectId, number: 1 };
+  await api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "調べる" } });
+  const linked = chat("相談");
+  await api("POST /api/projects/:projectId/tasks/:number/chats", { params, body: { chat_id: linked.id } });
+  assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number", { params })).status, 204);
+  assert.equal(fs.existsSync(path.join(root, "0001_消す")), false);
+  assert.equal(store.chats.get(linked.id)?.title, "相談");
+  assert.equal(store.chats.get(linked.id)?.task, null);
+
+  const trashed = (await api("GET /api/projects/:projectId/trash", { params: { projectId } })).body;
+  const item = trashed.find((i) => i.label === "0001_消す");
+  assert.ok(item, "フォルダがゴミ箱にある");
+  assert.equal((await api("POST /api/trash/:itemId/restore", { params: { itemId: item.id }, body: {} })).status, 200);
+  assert.deepEqual((await board()).pending.map((p) => [p.folder, p.backup]), [["0001_消す", { state: "considering", steps_total: 1, steps_checked: 0 }]]);
+
+  assert.deepEqual(await importFolders("0001_消す"), { imported: [1], failed: [] });
+  const back = await detail(1);
+  assert.deepEqual([back.task.folder, back.task.state, back.steps.map((s) => s.text), back.chats.length], ["0001_消す", "considering", ["調べる"], 0]);
+  assert.equal((await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "次" } })).body.task.number, 2);
+});
+
 test("同じ番号のフォルダは取り込めない（DB に記録したフォルダが正）。ないフォルダも理由を返し、ほかは取り込む", async () => {
   const { api, projectId, board, importFolders, folder } = setupImports();
   await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "設計" } });
