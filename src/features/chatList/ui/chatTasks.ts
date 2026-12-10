@@ -14,14 +14,17 @@ export interface TaskDropTarget {
 export interface ChatTaskSource {
   /** 渡したプロジェクトのタスクの一覧を引く関数（読み込み中・読めなければ undefined）。渡したプロジェクトの一覧が変わったときだけ新しい関数を返す */
   useTasksOf(projectIds: readonly number[]): (projectId: number) => readonly BucketTask[] | undefined;
-  /** タスクのまとまりへ落としたチャットをつなぐ・外す（planTaskDrop の結果。つなぎ替えは確かめてから、失敗はまとめて知らせる） */
-  drop(plan: TaskDropPlan<Chat>, target: TaskDropTarget): Promise<void>;
+  /**
+   * タスクのまとまりへ落としたチャットをつなぐ・外す（planTaskDrop の結果。つなぎ替えは確かめてから、失敗はまとめて知らせる）。
+   * false はつなぎ替えの確かめでやめた・1 件をつなげなかった（何も変えていない。ボードのセルではグループも移さない）
+   */
+  drop(plan: TaskDropPlan<Chat>, target: TaskDropTarget): Promise<boolean>;
 }
 
 export const chatTaskSources = definePoint<ChatTaskSource>("chatTaskSources", { key: () => "tasks" });
 
 const noTasks = (): undefined => undefined;
-const NO_SOURCE: ChatTaskSource = { useTasksOf: () => noTasks, drop: () => Promise.resolve() };
+const NO_SOURCE: ChatTaskSource = { useTasksOf: () => noTasks, drop: () => Promise.resolve(true) };
 
 /** 登録された実装（登録は描く前に済んでいて、あとで変わらない。hook の名前にしない理由は files の filesGit.ts の filesGitImpl） */
 const sourceImpl = (): ChatTaskSource => chatTaskSources.items()[0] ?? NO_SOURCE;
@@ -32,4 +35,4 @@ export function useTasksOf(projectIds: readonly number[]): (projectId: number) =
 }
 
 /** タスクのまとまり（タスクなしは外す）へ落としたチャットをつなぐ・外す（サイドバーの見出し・ボードのレーン・タブのまとまりで同じ） */
-export const dropChatsOnTask = (plan: TaskDropPlan<Chat>, target: TaskDropTarget): Promise<void> => sourceImpl().drop(plan, target);
+export const dropChatsOnTask = (plan: TaskDropPlan<Chat>, target: TaskDropTarget): Promise<boolean> => sourceImpl().drop(plan, target);

@@ -12,11 +12,11 @@
 ## 決まり
 
 - 状態の列は AI の状態（`boardColumnOf`）かつないだタスクの状態（`taskState`）で決め、落としても変わらない。並びは `URGENCY_ORDER`（失敗は既読の後）と流れの順（下書きはタスクなしの頭）。
-- グループの列・レーンへ落とすのは `useGroupDropTargets`（選んだカードはまとめて・サイドバーと同じ決まり・アーカイブ済みは確かめて戻してから）。タスクのレーンは `useTaskLaneDrop` でつなぐ・外す。
+- グループの列・レーンへ落とすのは `useGroupDropTargets`（選んだカードはまとめて・サイドバーと同じ決まり・アーカイブ済みは確かめて戻してから）。タスクのレーンは `useTaskLaneDrop` でつなぐ・外す（中のグループの列は、つないでから移す）。
 - プロジェクトのボードはチャットを開かず、カードを押すと「チャット」タブへ移って開く（`useChatsTabLinks` の `BoardChats`）。全プロジェクトのボードはそのプロジェクトへ移って開く。ボードはパネルを持たない。
 - ボードごとの違いは `useBoardCards` の `classFor` などだけで渡す（カードを描く所を増やさない）。
-- 見え方は 1 つの設定 `BoardViewState`。全プロジェクトとプロジェクトのボードで別のキー（`layoutAll`・`layoutProject`）。部品は `useBoard()` から読み、`allProjects` を props で渡さない。列・レーンの決まりは純粋な `boardLayout` に足す。
-- ビューは見え方の組を覚え、当てるときに各設定へ書く（`apply`）。名前の検索・作業場所の絞り込みは入れない。タブはサイドバーと共通の chatList の `NamedViewTabs`、一覧の操作は `@/foundation/ui/lib/namedViews.ts`。
+- 見え方は 1 つの設定 `BoardViewState`。全プロジェクトとプロジェクトのボードで別のキー。部品は `useBoard()` から読み、`allProjects` を props で渡さない。列・レーンの決まりは純粋な `boardLayout` に足す。
+- ビューは見え方の組を覚え、当てるときに各設定へ書く（`apply`）。名前の検索・作業場所の絞り込みは入れない。タブはサイドバーと共通の chatList の `NamedViewTabs`、一覧の操作は `namedViews.ts`。
 - 初めのビューは `ui/initialViews.ts` の `DEFAULT_PROJECT_VIEWS` など。すべて消したら `[]` を覚えて戻さない。
 - 狭いときは `@container` と `useWrapCompact` で詰める（決め打ちの幅で切り替えない）。
 

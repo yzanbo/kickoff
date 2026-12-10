@@ -32,11 +32,11 @@ async function sendEach(chats: readonly Chat[], failed: string, send: (chat: Cha
 
 /**
  * まとめてつなぐ（先祖から順。親をつないで引き継いだ子チャットは飛ばす）。ほかのタスクにつながっているものがあれば、確かめを 1 回だけ出す。
- * 1 件ならいつものつなぐ（つなぎ替えなら名前を出して確かめる）
+ * 1 件ならいつものつなぐ（つなぎ替えなら名前を出して確かめる）。false は確かめでやめた・1 件をつなげなかった
  */
-async function linkAll(chats: readonly Chat[], relink: number, projectId: number, task: { number: number; name: string }): Promise<void> {
-  if (chats.length === 1) return void (await linkChatToTask({ projectId, number: task.number, name: task.name }, chats[0]));
-  if (relink > 0 && !(await confirm(relinkConfirm(chats.length, relink, task)))) return;
+async function linkAll(chats: readonly Chat[], relink: number, projectId: number, task: { number: number; name: string }): Promise<boolean> {
+  if (chats.length === 1) return linkChatToTask({ projectId, number: task.number, name: task.name }, chats[0]);
+  if (relink > 0 && !(await confirm(relinkConfirm(chats.length, relink, task)))) return false;
   let latest: TaskDetail | undefined;
   await sendEach(chats, "タスクにつなげませんでした", async (chat) => {
     if (alreadyDone(latest, chat.id, "link")) return;
@@ -44,6 +44,7 @@ async function linkAll(chats: readonly Chat[], relink: number, projectId: number
     latest = await tasksApi("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number: task.number }, body: { chat_id: chat.id, relink: chat.task !== null } });
     putTaskDetail(projectId, latest);
   });
+  return true;
 }
 
 /** まとめて外す（先祖から順。確かめは出さない。親を外して一緒に外れた子チャットは飛ばす）。1 件ならいつもの外す */
@@ -60,10 +61,13 @@ async function unlinkAll(chats: readonly Chat[], projectId: number): Promise<voi
   });
 }
 
-/** 落としたチャットをつなぐ・外す（planTaskDrop の結果。タスクなしへ落としたら外す） */
-async function dropChats(plan: TaskDropPlan<Chat>, { projectId, task }: TaskDropTarget): Promise<void> {
-  if (task === null) return unlinkAll(plan.unlink, projectId);
-  if (plan.link.length > 0) await linkAll(plan.link, plan.relink, projectId, task);
+/** 落としたチャットをつなぐ・外す（planTaskDrop の結果。タスクなしへ落としたら外す）。false はつなぎ替えをやめた・1 件をつなげなかった */
+async function dropChats(plan: TaskDropPlan<Chat>, { projectId, task }: TaskDropTarget): Promise<boolean> {
+  if (task === null) {
+    await unlinkAll(plan.unlink, projectId);
+    return true;
+  }
+  return plan.link.length === 0 || linkAll(plan.link, plan.relink, projectId, task);
 }
 
 export const chatTaskSource: ChatTaskSource = { useTasksOf: useTaskListsOf, drop: dropChats };

@@ -1,4 +1,5 @@
 import { createElement, useState } from "react";
+import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { NewChatItem, useChats } from "@/features/chat/ui";
 import { open } from "@/foundation/ui/navigation/open";
@@ -14,8 +15,9 @@ export type GroupBoardState = ReturnType<typeof useGroupBoard>;
  * グループの列（全プロジェクトのボードの列: グループ。ProjectGroupColumns）の状態と操作: そのグループに新しいチャットを作る・グループの名前を変える・削除する（「…」メニュー）、
  * 列へのドロップ（チャットを移す・ほかのプロジェクトのチャットは確かめてから移す・列を並べ替える）、失敗の文。絞り込み・検索・表示は全プロジェクトのボードのもの。
  * 「No Group」もグループと同じく見出しのドラッグで並べ替え、位置（ungroupedAt）をプロジェクトごとに覚える（groupsSettings.ungroupedAt。ボードとリスト・サイドバーで共通）。
+ * beforeMove: グループを移す前に流すもの（タスクのレーンの中の列は、レーンのタスクにつなぐ。false ならグループも移さない）
  */
-export function useGroupBoard({ projectId, groups }: { projectId: number; groups: ChatGroup[] }) {
+export function useGroupBoard({ projectId, groups, beforeMove }: { projectId: number; groups: ChatGroup[]; beforeMove?: (chats: Chat[]) => Promise<boolean> }) {
   const [renaming, setRenaming] = useState<number>();
   const { error, guard } = useAction();
   // チャットの一覧を読み込めなかった理由（操作の失敗がなければ出す）
@@ -43,6 +45,7 @@ export function useGroupBoard({ projectId, groups }: { projectId: number; groups
     ungroupedAt,
     setUngroupedAt,
     run: (task) => void guard(task),
+    before: beforeMove,
   });
 
   return {
