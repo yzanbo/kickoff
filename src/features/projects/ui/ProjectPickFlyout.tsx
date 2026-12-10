@@ -1,8 +1,7 @@
 import { Check, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Project } from "@shared/projects/types";
-import { matchKeyOf } from "@/foundation/ui/commands";
-import { MenuFlyout } from "@/foundation/ui/kit/MenuFlyout";
+import { SearchPickFlyout } from "@/foundation/ui/kit/MenuFlyout";
 import { sidebarOrder } from "@shared/projects/order";
 import { useProjects } from "@/features/projects/ui/stores/projects";
 import { projectsKeys } from "./keys";
@@ -12,7 +11,7 @@ import { projectsKeys } from "./keys";
  * 上に「プロジェクトを検索または作成」の欄、その下に「新規プロジェクト」、区切り線、プロジェクトの一覧（サイドバーの並び。
  * 先頭に共通。いまのプロジェクトにチェック。しまったものは出さない）。検索欄で先頭を選ぶキー（projectsKeys.pickFirst。既定は Enter）で、絞り込んだ先頭を選び、
  * 合うものがなければ書いた名前で新しく作る。
- * 置き場所・↑↓・← で戻るは MenuFlyout
+ * 探す欄・置き場所・↑↓・← で戻るは SearchPickFlyout
  */
 export function ProjectPickFlyout({
   anchor,
@@ -39,35 +38,36 @@ export function ProjectPickFlyout({
   const pick = (project: Project) => (project.id === current ? onBack() : onPick(project));
 
   return (
-    <MenuFlyout anchor={anchor} label="移動先のプロジェクト" className="project-pick" onBack={onBack}>
-      <input
-        className="project-pick-search"
-        type="text"
-        value={query}
-        autoFocus
-        placeholder="プロジェクトを検索または作成"
-        aria-label="プロジェクトを検索または作成"
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (!matchKeyOf(e, projectsKeys.pickFirst)) return;
-          e.preventDefault();
-          if (shown[0]) pick(shown[0]);
-          else if (words) onCreate(query.trim());
-        }}
-      />
-      <button role="menuitem" onClick={() => onCreate(query.trim())}>
-        <Plus size={14} aria-hidden /> {words && shown.length === 0 ? `「${query.trim()}」を新規プロジェクトとして作成` : "新規プロジェクト"}
-      </button>
-      <div className="menu-separator" role="separator" />
-      <div className="project-pick-list">
-        {shown.length === 0 && <div className="menu-label">合うプロジェクトはありません</div>}
-        {shown.map((p) => (
-          <button key={p.id} role="menuitemradio" aria-checked={p.id === current} onClick={() => pick(p)}>
-            <span className="project-switch-item">{p.name}</span>
-            {p.id === current && <Check size={14} className="project-pick-check" aria-hidden />}
+    <SearchPickFlyout
+      anchor={anchor}
+      label="移動先のプロジェクト"
+      onBack={onBack}
+      query={query}
+      onQuery={setQuery}
+      placeholder="プロジェクトを検索または作成"
+      searchLabel="プロジェクトを検索または作成"
+      pickKey={projectsKeys.pickFirst}
+      onPickKey={() => {
+        if (shown[0]) pick(shown[0]);
+        else if (words) onCreate(query.trim());
+        return true;
+      }}
+      before={
+        <>
+          <button role="menuitem" onClick={() => onCreate(query.trim())}>
+            <Plus size={14} aria-hidden /> {words && shown.length === 0 ? `「${query.trim()}」を新規プロジェクトとして作成` : "新規プロジェクト"}
           </button>
-        ))}
-      </div>
-    </MenuFlyout>
+          <div className="menu-separator" role="separator" />
+        </>
+      }
+    >
+      {shown.length === 0 && <div className="menu-label">合うプロジェクトはありません</div>}
+      {shown.map((p) => (
+        <button key={p.id} role="menuitemradio" aria-checked={p.id === current} onClick={() => pick(p)}>
+          <span className="project-switch-item">{p.name}</span>
+          {p.id === current && <Check size={14} className="project-pick-check" aria-hidden />}
+        </button>
+      ))}
+    </SearchPickFlyout>
   );
 }

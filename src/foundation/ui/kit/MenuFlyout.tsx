@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { matchKeyOf } from "@/foundation/ui/commands";
+import { matchKeyOf, type KeyEntry } from "@/foundation/ui/commands";
 import { useFloating } from "@/foundation/ui/hooks/useFloating";
 import { cx } from "@/foundation/ui/lib/cx";
 import { menuKeys } from "./keys";
@@ -115,5 +115,58 @@ export function MenuSub({ label, icon, menuLabel, className, children }: { label
         </MenuFlyout>
       )}
     </>
+  );
+}
+
+/**
+ * 項目の横に開く、上に探す欄の付いた選ぶ一覧（MenuFlyout の中）。探す欄の文は呼ぶ側が持ち（query・onQuery。絞り込みも呼ぶ側）、
+ * 探す欄で決めるキー（pickKey。宣言は呼ぶ側の keys.ts）を押すと onPickKey を呼ぶ（扱ったら true を返し、キーの既定の動きを止める）。
+ * children は一覧の項目、before は探す欄と一覧の間（新しく作る項目など）、after は一覧の下（添え書き）
+ */
+export function SearchPickFlyout({
+  anchor,
+  label,
+  onBack,
+  query,
+  onQuery,
+  placeholder,
+  searchLabel,
+  pickKey,
+  onPickKey,
+  before,
+  after,
+  children,
+}: {
+  anchor: HTMLElement;
+  label: string;
+  onBack: () => void;
+  query: string;
+  onQuery: (query: string) => void;
+  placeholder: string;
+  searchLabel: string;
+  pickKey: KeyEntry;
+  onPickKey: () => boolean;
+  before?: ReactNode;
+  after?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <MenuFlyout anchor={anchor} label={label} className="project-pick" onBack={onBack}>
+      <input
+        className="project-pick-search"
+        type="text"
+        value={query}
+        autoFocus
+        placeholder={placeholder}
+        aria-label={searchLabel}
+        onChange={(e) => onQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (matchKeyOf(e, pickKey) && onPickKey()) e.preventDefault();
+        }}
+      />
+      {before}
+      <div className="project-pick-list">{children}</div>
+      {after}
+    </MenuFlyout>
   );
 }

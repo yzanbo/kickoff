@@ -121,7 +121,7 @@
   margin-left: 6px;
 }
 
-/* 「プロジェクトを変更」の横に開く一覧（ProjectPickFlyout: 検索欄・新規プロジェクト・一覧） */
+/* 項目の横に開く選ぶ一覧（MenuFlyout の className。探す欄の付いた一覧は SearchPickFlyout: 探す欄・一覧） */
 
 .project-pick {
   width: 280px;
