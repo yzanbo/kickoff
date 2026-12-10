@@ -24,7 +24,7 @@ import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
 import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
 import type { NoteRenaming } from "./NoteTree";
-import { NO_ROOTS, rootFoldersOf, useNoteTasks } from "@/features/notes/ui/noteTasks";
+import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 
 /** 欄の開閉の覚え方（hooks/useFold の場所とキー。defaultOpen: 覚えていないときに開いているか） */
 export interface NoteSectionFold {
@@ -102,7 +102,7 @@ export function useNoteSection(props: NoteSectionProps) {
   // 「フォルダをすべて開く / 閉じる」で扱うフォルダ（隠しフォルダは中を読まないので開かない）
   const dirs = openableFolders(tree);
   // 行の右のタスクの状態のバッジ（AI に見せないノートの欄には出さない）
-  const { badgeOf } = useNoteTasks(projectId, hidden ? NO_ROOTS : rootFoldersOf(entries));
+  const { badgeOf } = useNoteTasks(projectId, area, entries);
   const found = query.trim() ? filterNotes(entries ?? [], query) : null;
   const dir = list.data?.dir ?? "";
   const hasNotes = Boolean(entries?.some((e) => !e.dir));

@@ -5,14 +5,14 @@ import { useEffect, useEffectEvent } from "react";
 import type { NoteArea } from "@shared/notes/areas";
 import { useNoteList } from "@/features/notes/ui/store";
 import { isNoteMoving } from "@/features/notes/ui/noteMoving";
-import { NO_ROOTS, rootFoldersOf, useNoteTasks } from "@/features/notes/ui/noteTasks";
+import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 import { relocatedNotePath } from "@/features/notes/ui/noteRelocateModel";
 
 export function useRelocatedNote(projectId: number, area: NoteArea, path: string, onRenamed: (path: string) => void): void {
   // AI に見せないノートにはタスクの置き場がない
   const notes = area === "notes";
   const entries = useNoteList(projectId, notes, area).data?.entries;
-  const tasks = useNoteTasks(projectId, notes ? rootFoldersOf(entries) : NO_ROOTS);
+  const tasks = useNoteTasks(projectId, area, entries);
   const target = notes ? relocatedNotePath(path, entries, tasks.relocate) : null;
   const follow = useEffectEvent((to: string) => {
     if (!isNoteMoving(projectId, area, path)) onRenamed(to);

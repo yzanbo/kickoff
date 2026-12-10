@@ -10,7 +10,7 @@ import { noteLinkTarget } from "./noteLinkTarget";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import type { NoteArea } from "@shared/notes/areas";
 import type { NoteEntry } from "@shared/notes/types";
-import { NO_ROOTS, rootFoldersOf, useNoteTasks } from "@/features/notes/ui/noteTasks";
+import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 import { existingCandidate } from "@/features/notes/ui/noteRelocateModel";
 
 const MISSING = "リンク先が見つかりません";
@@ -19,8 +19,8 @@ export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { 
   // リンク先は同じ置き場の中（AI に見せないノートのリンクは AI に見せないノートのフォルダの中）
   const list = useNoteList(projectId, true, area);
   const entries = list.data?.entries;
-  // 見つからないリンク先は、番号付きのフォルダを同じ番号のタスクのいまのフォルダで探し直す（AI に見せないノートにはタスクの置き場がない）
-  const tasks = useNoteTasks(projectId, area === "notes" ? rootFoldersOf(entries) : NO_ROOTS);
+  // 見つからないリンク先は、番号付きのフォルダを同じ番号のタスクのいまのフォルダで探し直す（AI に見せないノートでは探さない）
+  const tasks = useNoteTasks(projectId, area, entries);
   const link = useLinkOpener();
   /** リンク先の一覧の行（なければ探し直した行。to は開く場所） */
   const resolve = (to: string): { to: string; entry: NoteEntry } | null => {
