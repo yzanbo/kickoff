@@ -5,12 +5,10 @@ import type { WorkplaceMoveCheck } from "@shared/workplaceMove/types";
 import { movedConversationNote } from "@shared/workplaceMove/workplaceMoves";
 import { errorMessage } from "@shared/foundation/errors";
 import { workplaceMoveApi } from "./api";
-import { chooseBusyWorkplaceAction, currentChats } from "@/features/chat/ui";
+import { checkBusyWorkplace } from "@/features/chat/ui";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { alert, confirm } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
-import { countBusyAt } from "@/foundation/ui/workplace/workplace";
-import { askNewWorktreeBranch } from "@/foundation/ui/workplace/WorkplacePicker";
 import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
 
 /** 確かめに並べるファイルの数（多ければ「ほか n 件」） */
@@ -52,18 +50,11 @@ function checkLines(check: WorkplaceMoveCheck, chat: Pick<Chat, "provider">): st
  */
 export async function moveChatWorkplace(chat: Chat, target: WorkplaceChoice, label?: string): Promise<boolean> {
   let place = target;
-  // 移す先で、ほかのチャットが作業中。新しいチャットと同じ設定に従う
+  // 移す先で、ほかのチャットが作業中なら新しいチャットと同じ設定に従う
   if (place.kind !== "new") {
-    const busy = countBusyAt(currentChats({ projectId: chat.project_id }), place.kind === "main" ? null : place.path, chat.id);
-    if (busy > 0) {
-      const action = await chooseBusyWorkplaceAction();
-      if (!action) return false;
-      if (action === "worktree") {
-        const branch = await askNewWorktreeBranch(chat.project_id);
-        if (!branch) return false;
-        place = { kind: "new", branch };
-      }
-    }
+    const choice = await checkBusyWorkplace(chat.project_id, place.kind === "main" ? null : place.path, { except: chat.id });
+    if (!choice) return false;
+    if (choice !== "here") place = { kind: "new", branch: choice.branch };
   }
   let check: WorkplaceMoveCheck;
   try {

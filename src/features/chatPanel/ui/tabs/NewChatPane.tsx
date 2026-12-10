@@ -3,10 +3,9 @@ import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } fr
 import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
-import { askNewWorktreeBranch, WorkplacePicker } from "@/foundation/ui/workplace/WorkplacePicker";
+import { WorkplacePicker } from "@/foundation/ui/workplace/WorkplacePicker";
 import { isGoneWorktree, workplacePath, type WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
-import { countBusyAt } from "@/foundation/ui/workplace/workplace";
-import { chooseBusyWorkplaceAction, currentChats, useChats, chatsApi, BusyNeighborsNotice, useBusyNeighbors } from "@/features/chat/ui";
+import { checkBusyWorkplace, useChats, chatsApi, BusyNeighborsNotice, useBusyNeighbors } from "@/features/chat/ui";
 import { appendDraft, claimVoiceHandoff, Composer, composerPills, focusDraft, newChatComposerDraft, patchNewChatDraft, useNewChatDraft, useSendKeyHints, type NewChatDraft, type VoiceReply, SendCancelled } from "@/features/composer/ui";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatHeaderItems, useChatHeaderRowHidden, DraftChatPage } from "@/features/conversation/ui";
@@ -108,18 +107,14 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
 
   // 最初の指示を送ってチャットを作る（チャット欄の送信と、定型文の帯の ⌘クリック・「すぐ送る」で共通）
   const start = async (prompt: string, attachments: Attachment[]) => {
-    // 作業中のチャットがある作業場所に送るときは、送る前に選んでもらう（質問だけなら、このままでよい。既定を決めていればそのとおりに）。
-    // チャットの一覧はサーバーの知らせで直っているので、送るときのいまの一覧で確かめる
+    // 作業中のチャットがある作業場所に送るときは、送る前に選んでもらう（質問だけなら、このままでよい。既定を決めていればそのとおりに）
     let target = place;
     const path = workplacePath(place);
-    if (!common && path !== undefined && countBusyAt(currentChats({ projectId }), path) > 0) {
-      // 既定（設定の「チャット」）を決めていれば聞かない
-      const choice = await chooseBusyWorkplaceAction();
+    if (!common && path !== undefined) {
+      const choice = await checkBusyWorkplace(projectId, path);
       if (!choice) throw new SendCancelled();
-      if (choice === "worktree") {
-        const branch = await askNewWorktreeBranch(projectId);
-        if (!branch) throw new SendCancelled();
-        target = { kind: "new", branch };
+      if (choice !== "here") {
+        target = { kind: "new", branch: choice.branch };
         setPlace(target);
       }
     }

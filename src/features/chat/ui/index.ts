@@ -70,7 +70,7 @@ export { currentChats, NO_CHATS, useChats, useChatsWithChildren, useChatsWithChi
 export type { ChipsPortal } from "./screen/chipsPortal";
 export { useChatsLinkedTo } from "./store/linkedChats";
 export { useAllProjectChats } from "./store/projectChats";
-export { chooseBusyWorkplaceAction } from "./workplace/busyWorkplace";
+export { checkBusyWorkplace } from "./workplace/busyWorkplace";
 export { LineageTrail } from "./parts/LineageTrail";
 export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";
 export { BulkSeenItem, ProjectBulkSeenItem } from "./parts/BulkSeenItem";

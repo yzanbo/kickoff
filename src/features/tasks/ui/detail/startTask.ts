@@ -4,33 +4,24 @@ import type { Chat } from "@shared/chat/types";
 import type { TaskSummary } from "@shared/tasks/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
 import { showToast } from "@/foundation/ui/kit/toast";
-import { countBusyAt } from "@/foundation/ui/workplace/workplace";
-import { askNewWorktreeBranch } from "@/foundation/ui/workplace/WorkplacePicker";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
-import { addChat, chatTargetName, chooseBusyWorkplaceAction, currentChats, openChat, turnsApi } from "@/features/chat/ui";
+import { addChat, chatTargetName, checkBusyWorkplace, openChat, turnsApi } from "@/features/chat/ui";
 import { moveChatWorkplace } from "@/features/workplaceMove/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
-
-/**
- * 本体で始める新しいチャットの作業場所（本体でほかのチャットが作業中なら、新しいチャットと同じ設定に従う。新しいワークツリーで始めるならブランチを聞く）。
- * ブランチ（null = 本体のまま）を返し、やめたら undefined
- */
-async function placeForNewChat(projectId: number, initialBranch: string): Promise<string | null | undefined> {
-  if (countBusyAt(currentChats({ projectId }), null) === 0) return null;
-  const action = await chooseBusyWorkplaceAction();
-  if (!action) return undefined;
-  if (action === "here") return null;
-  return (await askNewWorktreeBranch(projectId, initialBranch)) ?? undefined;
-}
 
 /**
  * 新しいチャットで始める（branch があれば、本体のいまのコミットからそのブランチのワークツリーを作ってそこで）。
  * hasGitWorkplace は本体で始めるときに作業中のチャットを確かめるか（Git の作業場所がなければワークツリーを作れない）。始めたかを返す（やめたら false）
  */
 export async function startInNewChat(projectId: number, task: TaskSummary, text: string, branch: string | null, place: { hasGitWorkplace: boolean; initialBranch: string }): Promise<boolean> {
-  const target = branch ?? (place.hasGitWorkplace ? await placeForNewChat(projectId, place.initialBranch) : null);
-  if (target === undefined) return false;
+  let target = branch;
+  // 本体で始めるときは、本体でほかのチャットが作業中なら新しいチャットと同じ設定に従う
+  if (target === null && place.hasGitWorkplace) {
+    const choice = await checkBusyWorkplace(projectId, null, { initialBranch: place.initialBranch });
+    if (!choice) return false;
+    if (choice !== "here") target = choice.branch;
+  }
   const { chat, detail } = await tasksApi("POST /api/projects/:projectId/tasks/:number/new-chat", {
     params: { projectId, number: task.number },
     body: target === null ? { text } : { text, new_worktree_branch: target },
