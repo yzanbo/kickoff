@@ -48,14 +48,18 @@ export function createInboxStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     events: (projectId: number): StoredInboxEvent[] => events.list("project_id = ?", [projectId]).map(toEvent),
     /** 1 つの候補の記録（古い順） */
     eventsOf: (projectId: number, path: string): StoredInboxEvent[] => events.list("project_id = ? AND path = ?", [projectId, path]).map(toEvent),
-    /** 候補（フォルダならその中のもの。"" は受け箱ごと）の状態と記録を消す（ゴミ箱へ入れた・受け箱の外へ動かした・タスクにした） */
-    removeUnder(projectId: number, path: string): void {
-      for (const r of rows.list("project_id = ?", [projectId])) if (isUnder(r.path, path)) rows.remove(r.id);
-      for (const e of eventsUnder(projectId, path)) events.remove(e.id);
+    /**
+     * 候補（フォルダならその中のもの。"" は受け箱ごと）の状態と記録を消す（受け箱から出た・同じパスに別の候補が来た）。
+     * keep の中のものは残す（受け箱の中で動かす候補自身のもの）
+     */
+    removeUnder(projectId: number, path: string, keep: string | null = null): void {
+      const drop = (p: string) => isUnder(p, path) && (keep === null || !isUnder(p, keep));
+      for (const r of rows.list("project_id = ?", [projectId])) if (drop(r.path)) rows.remove(r.id);
+      for (const e of events.list("project_id = ?", [projectId])) if (drop(e.path)) events.remove(e.id);
     },
     /**
      * 候補（フォルダならその中のもの。"" は受け箱ごと）をほかのプロジェクトの受け箱へ動かしたあと、状態と記録を行き先へ写す（状態は済・取消と理由・
-     * 変えた時刻。行き先に同じパスの行があれば上書き。記録は人と時刻のまま写し、行き先にあった記録は、外で消えた前の候補のものなので捨てる）。元の行は呼ぶ側が消す
+     * 変えた時刻、記録は人と時刻のまま）。行き先にあった前の候補の残りは呼ぶ側が先に消し、元の行も呼ぶ側が消す
      */
     transfer(fromProjectId: number, from: string, toProjectId: number, to: string): void {
       for (const r of rows.list("project_id = ?", [fromProjectId])) {
@@ -66,22 +70,14 @@ export function createInboxStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
         if (current) rows.update(current.id, values);
         else rows.insert({ project_id: toProjectId, path, ...values });
       }
-      for (const e of eventsUnder(toProjectId, to)) events.remove(e.id);
       for (const e of eventsUnder(fromProjectId, from))
         events.insert({ project_id: toProjectId, path: transferredPath(e.path, from, to), kind: e.kind, actor: e.actor, detail: e.detail, created_at: e.created_at });
     },
-    /**
-     * 候補を動かしたあと、状態と記録を付け替える（フォルダならその中のもの）。行き先に同じ名前の候補はない（ノートの移動が断る）ので、
-     * 行き先にあった記録は外で消えた前の候補のものとして捨てる（状態の行は、行き先に行があれば付け替えない）
-     */
+    /** 候補を動かしたあと、状態と記録を付け替える（フォルダならその中のもの。行き先にあった前の候補の残りは呼ぶ側が先に消す） */
     move(projectId: number, from: string, to: string): void {
       if (from === to) return;
-      for (const r of rows.list("project_id = ?", [projectId])) {
-        if (isUnder(r.path, from) && !get(projectId, remapPrefix(r.path, from, to))) rows.update(r.id, { path: remapPrefix(r.path, from, to) });
-      }
-      const moving = eventsUnder(projectId, from);
-      for (const e of eventsUnder(projectId, to)) if (!isUnder(e.path, from)) events.remove(e.id);
-      for (const e of moving) events.update(e.id, { path: remapPrefix(e.path, from, to) });
+      for (const r of rows.list("project_id = ?", [projectId])) if (isUnder(r.path, from)) rows.update(r.id, { path: remapPrefix(r.path, from, to) });
+      for (const e of eventsUnder(projectId, from)) events.update(e.id, { path: remapPrefix(e.path, from, to) });
     },
   };
 }

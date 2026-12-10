@@ -1,7 +1,7 @@
 // プロジェクトのノート（保存先はプロジェクトの外。場所は noteDir.ts）。パスはノートのフォルダからの相対で受け、フォルダの外を指さないか必ず確かめる
-// （ファイルの操作はエディタのファイルと同じ土台の folderFiles）。動かした・ゴミ箱へ入れたら onMoved・onTrashed で知らせる（ノートのチャット・DB の手順ノート）。
+// （ファイルの操作はエディタのファイルと同じ土台の folderFiles）。作った・動かした・ゴミ箱へ入れたら onCreated・onMoved・onTrashed で知らせる（ノートのチャット・DB の手順ノート・タスクの受け箱）。
 // 置き場（area）が ai_hidden なら AI に見せないノートのフォルダを使う（使えなければ 409）。AI に見せないノートにはノートのチャット・手順ノート・外の画像の許可が
-// 付かないので、動かしても onMoved を出さない（同じパスのふつうのノートのつながりを付け替えないように）
+// 付かないので、作っても動かしても onCreated・onMoved を出さない（同じパスのふつうのノートのつながりを付け替えないように）
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
@@ -16,6 +16,7 @@ import { Conflict, NotFound } from "@/foundation/core/errors";
 import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFiles";
 import { realPathLoose } from "@/foundation/core/system/paths";
 import { areaDirDecided, type NoteDirs } from "./noteDir";
+import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
 import { searchNoteTexts } from "./noteSearch";
 import { NoteWatcher } from "./noteWatcher";
 
@@ -28,23 +29,6 @@ const MAX_ASSET_BYTES = 50 * 1024 * 1024;
 /** ノートのフォルダの中のファイルの操作（「.」で始まる名前は読むだけ。Finder から入れる noteImport.ts も同じ守りで置く） */
 export const noteFiles = (dir: string): FolderFiles => folderFiles(dir, { outsideMessage: "ノートのフォルダの外のファイルです", maxAssetBytes: MAX_ASSET_BYTES, rejectDotNames: true });
 
-/** ノートを動かした（from・to はノートのフォルダからの相対） */
-export interface NoteMoved {
-  project_id: number;
-  from: string;
-  to: string;
-}
-/** ノートをほかのプロジェクト（共通のノートを含む）のノートのフォルダへ動かした（project_id は元のプロジェクト） */
-export interface NoteMovedAcross extends NoteMoved {
-  to_project_id: number;
-}
-/** ノートをゴミ箱へ入れた（trash_id は入れたゴミ箱の行） */
-export interface NoteTrashed {
-  project_id: number;
-  path: string;
-  trash_id: string;
-}
-
 interface NoteServiceOptions {
   dirs: NoteDirs;
   projects: Pick<ProjectStore, "get" | "list">;
@@ -56,6 +40,7 @@ interface NoteServiceOptions {
 }
 
 export class NoteService {
+  private readonly created: ((e: NoteCreated) => void)[] = [];
   private readonly moved: ((e: NoteMoved) => void)[] = [];
   private readonly trashed: ((e: NoteTrashed) => void)[] = [];
   private readonly movedAcross: ((e: NoteMovedAcross) => void)[] = [];
@@ -66,6 +51,11 @@ export class NoteService {
   /** 見張りをすべてやめる（コアを止めるとき） */
   close(): void {
     for (const watcher of Object.values(this.watchers)) watcher.close();
+  }
+
+  /** ノート・フォルダを作った・外から入れたときに呼ぶ（登録の順に。知らせの notes より前） */
+  onCreated(fn: (e: NoteCreated) => void): void {
+    this.created.push(fn);
   }
 
   /** ノートを動かしたときに呼ぶ（登録の順に。知らせの notes より前） */
@@ -188,6 +178,7 @@ export class NoteService {
     const dir = this.dirFor(project, area, true);
     await fs.mkdir(dir, { recursive: true });
     await noteFiles(dir).create(file, kind);
+    if (area === "notes") for (const fn of this.created) fn({ project_id: project.id, path: file, dir: kind.dir });
     this.changed(project, file, {}, area);
     return { path: file };
   }
@@ -236,9 +227,10 @@ export class NoteService {
     return dir;
   }
 
-  /** 外から入れた（file は入れたもの。いくつも入れたら null） */
-  imported(project: Project, file: string | null, area: NoteArea = "notes"): void {
-    this.changed(project, file, {}, area);
+  /** 外から入れた（items は入れたもの。知らせの path は 1 つならそのパス、いくつもなら null） */
+  imported(project: Project, items: readonly { path: string; dir: boolean }[], area: NoteArea = "notes"): void {
+    if (area === "notes") for (const item of items) for (const fn of this.created) fn({ project_id: project.id, path: item.path, dir: item.dir });
+    this.changed(project, items.length === 1 ? (items[0]?.path ?? null) : null, {}, area);
   }
 
   /** Kickoff のゴミ箱へ入れる（3 日は元に戻せる）。入れたゴミ箱の ID を返す（画面の「元に戻す」） */

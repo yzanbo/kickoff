@@ -20,7 +20,8 @@ import { createCommonNotes } from "./commonNotes";
 import { areaDirDecided, createNoteDirs } from "./noteDir";
 import { AI_HIDDEN_ATTACH_DENIED, AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, purgeAiHiddenOf } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
-import { NoteService, type NoteMoved, type NoteMovedAcross, type NoteTrashed } from "./service";
+import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
+import { NoteService } from "./service";
 import { createNoteAi } from "./noteAi";
 import { createNoteChat } from "./noteChat";
 import { createNoteTransfer, type NoteTransferGuard } from "./noteTransfer";
@@ -32,7 +33,7 @@ import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from ".
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
 import { noteTurnParts } from "./turnParts";
 
-export type { NoteMoved, NoteTrashed } from "./service";
+export type { NoteMoved, NoteTrashed } from "./noteEvents";
 export type { NoteRelocator } from "./noteRelocate";
 
 /** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
@@ -45,6 +46,8 @@ export { projectNoteFolder } from "@shared/notes/names";
 export interface NotesApi {
   /** プロジェクトのノートのフォルダ（読むだけ。フォルダ名をまだ決めていなければ、決めるならこうなるフォルダ） */
   dirOf(project: Project): string;
+  /** ノート・フォルダを作った・外から入れたとき（tasks が、同じパスの前の受け箱の候補の状態を引き継がない） */
+  onCreated(fn: (e: NoteCreated) => void): void;
   /** ノートを動かしたとき（DB の接続の手順ノートの付け替え） */
   onMoved(fn: (e: NoteMoved) => void): void;
   /** ノートをほかの欄（プロジェクト・共通のノート）へ動かしたとき（tasks が受け箱の候補の状態を運ぶ） */
@@ -151,6 +154,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
     name: "notes",
     api: {
       dirOf: dirs.dirOf,
+      onCreated: (fn) => notes.onCreated(fn),
       onMoved: (fn) => notes.onMoved(fn),
       onMovedAcross: (fn) => notes.onMovedAcross(fn),
       onTrashed: (fn) => notes.onTrashed(fn),

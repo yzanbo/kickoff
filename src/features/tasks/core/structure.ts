@@ -10,6 +10,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import type { TaskRow } from "./db/tasks";
 import { hasNamedFile, moveTaskFolder } from "./folderRename";
+import { createInboxFollow } from "./inboxFollow";
 import type { TaskNotes, TaskService } from "./service";
 
 /** 見出し（受け箱の中のフォルダ）の形をそろえる（「/」で区切った名前ごとに使えない文字を置き換え、空の名前は除く） */
@@ -61,12 +62,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       if (t) s.changed(project, t.number);
     }
   };
-  /** 受け箱の候補（rel。フォルダならその中のもの）を受け箱から外したあと（状態の行を消し、まだ押されていない確かめを合わなくなった扱いにする） */
-  const leftInbox = (project: Project, rel: string): void => {
-    s.inbox.removeUnder(project.id, rel);
-    for (const p of s.records.proposals.pendingOf(project.id)) if (p.inbox_path !== null && isUnder(p.inbox_path, rel)) s.records.proposals.resolve(p.id, "stale");
-    void s.backupInbox(project);
-  };
+  const inbox = createInboxFollow(s);
 
   return {
     /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md）。入れたのが人か AI かを候補の記録に残す */
@@ -75,10 +71,8 @@ export function createTaskStructure(d: TaskStructureDeps) {
       if (!title) throw new Invalid("タイトルを入れてください");
       const heading = body.heading ? normalizeHeading(body.heading) : null;
       const rel = heading ? `${heading}/${title}.md` : `${title}.md`;
+      // 同じパスの前の候補（外で消された・動かされたもの）の状態・記録と確かめは、作った知らせ（noteCreated）が消す
       await notes.create(project, inboxNotePath(rel), { dir: false, content: body.content ?? "" });
-      // 同じパスの前の候補（外で消された・動かされたもの）の状態・記録と確かめは引き継がない
-      const stale = s.inbox.get(project.id, rel) || s.inbox.eventsOf(project.id, rel).length > 0 || s.records.proposals.pendingOf(project.id).some((p) => p.inbox_path === rel);
-      if (stale) leftInbox(project, rel);
       s.inbox.addEvent(project.id, rel, actor, { kind: "added", path: rel });
       void s.backupInbox(project);
       s.changed(project, null);
@@ -176,19 +170,23 @@ export function createTaskStructure(d: TaskStructureDeps) {
       });
     },
 
+    /** ノート・フォルダを作った・外から入れたあと（受け箱の中なら、そのパスにあった前の候補の残りを消す。ノートの操作の中から同期で呼ばれる） */
+    noteCreated(e: { project_id: number; path: string }): void {
+      const project = d.project(e.project_id);
+      const rel = inboxRelOf(e.path);
+      if (project && rel !== null) inbox.appeared(project, rel);
+    },
+
     /** ノートを動かしたあと（受け箱の候補・タスクのフォルダ・参考資料のノートを付け替える。ノートの操作の中から同期で呼ばれる） */
     noteMoved(e: { project_id: number; from: string; to: string }): void {
       const project = d.project(e.project_id);
       if (!project) return;
       const fromRel = inboxRelOf(e.from);
       const toRel = inboxRelOf(e.to);
-      if (fromRel) {
-        if (toRel) {
-          s.inbox.move(project.id, fromRel, toRel);
-          s.records.proposals.moveInbox(project.id, fromRel, toRel);
-          void s.backupInbox(project);
-        } else leftInbox(project, fromRel);
-      }
+      // 受け箱そのもの（""）も見出しのフォルダと同じに扱う（外へ出れば中の候補は受け箱から出て、外から来れば現れる）
+      if (fromRel !== null && toRel !== null) inbox.movedWithin(project, fromRel, toRel);
+      else if (fromRel !== null) inbox.left(project, fromRel);
+      else if (toRel !== null) inbox.appeared(project, toRel);
       const fromFolder = taskFolderItself(e.from);
       const task = fromFolder ? s.tasks.list(project.id).find((t) => t.folder === fromFolder) : undefined;
       const toFolder = taskFolderItself(e.to);
@@ -214,14 +212,9 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const source = d.project(e.project_id);
       const target = d.project(e.to_project_id);
       const fromRel = inboxRelOf(e.from);
-      if (source && fromRel !== null) {
-        const toRel = inboxRelOf(e.to);
-        if (target && toRel !== null) {
-          s.inbox.transfer(source.id, fromRel, target.id, toRel);
-          void s.backupInbox(target);
-        }
-        leftInbox(source, fromRel);
-      }
+      const toRel = inboxRelOf(e.to);
+      if (target && toRel !== null) inbox.carried(e.project_id, fromRel, target, toRel);
+      if (source && fromRel !== null) inbox.left(source, fromRel);
       if (source && isUnder(e.from, TASK_ROOT)) s.changed(source, null);
       else if (source) refsChanged(source, s.tasks.refs.taskIdsPointingAt(source.id, e.from));
       if (target && isUnder(e.to, TASK_ROOT)) s.changed(target, null);
@@ -232,7 +225,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const project = d.project(e.project_id);
       if (!project) return;
       const rel = inboxRelOf(e.path);
-      if (rel) leftInbox(project, rel);
+      if (rel !== null) inbox.left(project, rel);
       if (isUnder(e.path, TASK_ROOT)) s.changed(project, null);
       else refsChanged(project, s.tasks.refs.taskIdsPointingAt(project.id, e.path));
     },

@@ -127,7 +127,7 @@ export function createNoteImport(d: NoteImportDeps): NoteImport {
         result.failed.push({ source: s.abs, message: errorMessage(e) });
       }
     }
-    if (result.imported.length > 0) d.notes.imported(project, result.imported.length === 1 ? (result.imported[0]?.path ?? null) : null, area);
+    if (result.imported.length > 0) d.notes.imported(project, result.imported, area);
     return result;
   };
 }

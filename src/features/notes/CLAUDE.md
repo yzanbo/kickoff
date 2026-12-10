@@ -1,6 +1,6 @@
 # ノート（`features/notes`）
 
-ツールパネルの「ノート」・チャットからノートを作る・開く・足す・共通のノート（`core/CLAUDE.md`）。ノートはプロジェクトの外のフォルダのファイル（種類は拡張子。編集 `noteKindOf`・表示 `noteFileKindOf`。DB に入れない）。
+ツールパネルの「ノート」・チャットからノートを作る・開く・足す・共通のノート（`core/`）。ノートはプロジェクトの外のフォルダのファイル（種類は拡張子。編集 `noteKindOf`・表示 `noteFileKindOf`。DB に入れない）。
 
 ## 地図
 
@@ -26,8 +26,8 @@
 
 ## 落とし穴
 
-- 行へ移る `?line=`（`noteReveal.ts`）は開く前に `requestNoteReveal` で頼み、編集の部品ができたとき（`onReady`）に受け取る。古い頼みは捨てる。
-- 動かす・ゴミ箱に入れると `onMoved`・`onMovedAcross`（欄の間）・`onTrashed` で知らせ、ノートのチャット（`noteChats`）・DB の手順ノート・外の画像の許可を付け替える（AI の kickoff-trash でも同じ）。画面は SSE の `notes` の `moved`・`trashed` で付け替える。
+- 行へ移る `?line=`（`noteReveal.ts`）は開く前に `requestNoteReveal` で頼み、編集の部品の `onReady` で受け取る。古い頼みは捨てる。
+- 作る（入れるも）・動かす・ゴミ箱は `onCreated`・`onMoved`・`onMovedAcross`（欄の間）・`onTrashed` で知らせ、ノートのチャット（`noteChats`）・DB の手順ノート・外の画像の許可が付いていく（AI の kickoff-trash でも）。画面は SSE の `notes`（`moved`・`trashed`）で付け替える。
 - 外の変更の知らせは重なって届くので、画面は指紋で読み直しを省く。保存は開いたときの指紋と比べる（`checkFresh`）。
 - ノートのチャットの欄とノートの下の入力欄は同じ下書き（`chatComposerDraft`）。欄は閉じても描いたまま置く。
 - テスト: `core/routes.test.ts`（`noteFake`）。

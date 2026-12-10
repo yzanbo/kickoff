@@ -30,8 +30,8 @@ export type TasksApi = Record<string, never>;
 export interface TasksDeps {
   /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
   projects: Pick<ProjectsApi, "param" | "store">;
-  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
-  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
+  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
+  notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
   /** チャットを読む・知らせ直す・アーカイブする店と、チャットに添えるタスク・送るたびの指示の登録先 */
   chat: Pick<ChatApi, "store" | "runner" | "provideTaskOf" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
@@ -107,7 +107,8 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     turnParts.forget(chatId);
     chats.forgotten(chatId);
   });
-  // ノートの操作で動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
+  // ノートの操作で作った・動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
+  deps.notes.onCreated((e) => structure.noteCreated(e));
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));

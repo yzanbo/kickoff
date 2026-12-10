@@ -17,9 +17,9 @@ const failingRename = (code: string) => async () => {
 function importWith(rename: (from: string, to: string) => Promise<void>) {
   const root = tempDir();
   const outside = tempDir();
-  const notified: (string | null)[] = [];
+  const notified: string[][] = [];
   const importNotes = createNoteImport({
-    notes: { writableDir: async () => root, imported: (_project, file) => void notified.push(file), trash: async () => "trash-id" },
+    notes: { writableDir: async () => root, imported: (_project, items) => void notified.push(items.map((i) => i.path)), trash: async () => "trash-id" },
     noteRoots: () => [],
     rename,
   });
@@ -46,7 +46,7 @@ test("別のディスク（EXDEV）: 写して確かめ、元はコアで消さ�
   // 元は残る（画面が macOS のゴミ箱へ入れる。入れられなければ写しただけになる）
   assert.equal(fs.existsSync(file), true);
   assert.equal(fs.existsSync(path.join(folder, "中", "1.jpg")), true);
-  assert.deepEqual(notified, [null]);
+  assert.deepEqual(notified, [["録画.mov", "写真"]]);
 });
 
 test("元の場所を書き換えられない（EACCES・EPERM・EROFS）も写して元を返す。ほかの失敗は飛ばして理由を返し、写しを残さない。copy なら元を返さない", async () => {
