@@ -5,10 +5,10 @@ import { FlatTasks } from "./FlatTasks";
 import { LaneGroupCreate } from "./GroupCreateForm";
 import { ProjectGroupColumns } from "./ProjectGroupColumns";
 import { ListSections, StateColumns } from "./StateColumn";
-import { laneTaskTarget, linkBeforeGroupMove } from "./useTaskLaneDrop";
+import { linkBeforeGroupMove } from "./useTaskLaneDrop";
 import type { useBoardCards } from "./useBoardCards";
 import type { useProjectLaneReorder } from "./useProjectLaneReorder";
-import type { ChatBucket } from "@/features/chatList/ui";
+import { taskDropTargetOf, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
 interface Props {
@@ -50,7 +50,7 @@ export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards,
     // グループの列: グループを列にして並べ、カードのドラッグでグループを移す。タスクのレーンの中では、レーンのタスクにつないでから移す
     if (layout.byGroup) {
       if (groupProject === undefined) return null;
-      const taskTarget = layout.taskLanes && lane ? laneTaskTarget(groupProject, lane) : undefined;
+      const taskTarget = layout.taskLanes && lane ? taskDropTargetOf(lane) : undefined;
       return (
         <ProjectGroupColumns
           projectId={groupProject}

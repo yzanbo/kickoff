@@ -5,7 +5,7 @@ import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
 import { TaskStateBadge } from "@/features/chat/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
-import { chatDropLookup, dropChatsOnTask, planTaskDrop, useChatDropTarget, type BucketTask, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
+import { taskDropTargetOf, useTaskDropTargets, type ChatBucket, type HeadSpec, type HeadTable } from "@/features/chatList/ui";
 import { AFTER_PINNED, FOLD_SECTION } from "./foldLooks";
 
 type Bucket = ChatBucket<PlacedDraft>;
@@ -23,15 +23,12 @@ export interface TaskHeadsInput {
 
 /**
  * タスク・タスクなしのまとまり全体の落とし先: 同じプロジェクトのチャットを落とすと、そのタスクにつなぐ（ほかのタスクのものは確かめてつなぎ替える）。
- * タスクなしへ落とすと外す（確かめない）。扱いは chatList の planTaskDrop、落としたあとは tasks（dropChatsOnTask）
+ * タスクなしへ落とすと外す（確かめない）。扱いはボードのタスクのレーンと同じ chatList の useTaskDropTargets
  */
-function TaskDropFrame({ projectId, task, children }: { projectId: number; task: BucketTask | null; children: ReactNode }) {
-  const drop = useChatDropTarget(
-    (chats) => planTaskDrop(chats, { projectId, task }, chatDropLookup),
-    (plan) => void dropChatsOnTask(plan, { projectId, task }),
-  );
+function TaskDropFrame({ bucket, children }: { bucket: Bucket; children: ReactNode }) {
+  const drop = useTaskDropTargets(() => taskDropTargetOf(bucket));
   return (
-    <div className={cx("sidebar-task-drop", drop.over && (drop.blocked ? "drop-blocked" : "drop-target"))} {...drop.props}>
+    <div className={cx("sidebar-task-drop", drop.classFor(bucket.key))} {...drop.propsFor(bucket.key)}>
       {children}
     </div>
   );
@@ -39,13 +36,9 @@ function TaskDropFrame({ projectId, task, children }: { projectId: number; task:
 
 /** サイドバーの「タスク別」の見出し（タスク = 番号・名前・状態のバッジ / タスクなし。新しいチャットは置かない）の表 */
 export function taskHeads({ projectId, count, closedCounts, headMenu, dragging }: TaskHeadsInput): Pick<HeadTable<PlacedDraft>, "task" | "untasked"> {
-  const spec = (bucket: Bucket, fold: Fold, task: BucketTask | null, label: ReactNode, lead?: ReactNode): HeadSpec => ({
+  const spec = (bucket: Bucket, fold: Fold, label: ReactNode, lead?: ReactNode): HeadSpec => ({
     head: { look: FOLD_SECTION, title: bucket.title, label, count: count(bucket), actions: closedCounts(bucket, fold), onContextMenu: headMenu(bucket, lead) },
-    frame: (section) => (
-      <TaskDropFrame projectId={projectId} task={task}>
-        {section}
-      </TaskDropFrame>
-    ),
+    frame: (section) => <TaskDropFrame bucket={bucket}>{section}</TaskDropFrame>,
     pinnedApart: AFTER_PINNED,
     childrenClass: "custom-group-grouped",
   });
@@ -65,9 +58,9 @@ export function taskHeads({ projectId, count, closedCounts, headMenu, dragging }
           <ClipboardList size={14} /> タスクを開く
         </MenuItem>
       );
-      return spec(bucket, fold, task, label, openItem);
+      return spec(bucket, fold, label, openItem);
     },
     untasked: (bucket, fold) =>
-      count(bucket) === 0 && !bucket.archived && !dragging ? null : spec(bucket, fold, null, <span className="status-group-label">{bucket.label}</span>),
+      count(bucket) === 0 && !bucket.archived && !dragging ? null : spec(bucket, fold, <span className="status-group-label">{bucket.label}</span>),
   };
 }

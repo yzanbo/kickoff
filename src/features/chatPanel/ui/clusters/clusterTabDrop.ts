@@ -1,7 +1,7 @@
 import type { Chat } from "@shared/chat/types";
 import type { PanelTab } from "@/features/panel/ui";
 import type { NewChatDraft } from "@/features/composer/ui";
-import { planTaskDrop, type BucketHead, type BucketTask, type TaskDropPlan, type TaskDropTarget } from "@/features/chatList/ui";
+import { planTaskDrop, taskDropTargetOf, type BucketHead, type TaskDropPlan, type TaskDropTarget } from "@/features/chatList/ui";
 
 /**
  * タブをまとまりに落としたときに変えるもの: チャットのグループ / 送る前の新しいチャット（下書き）の作成先のグループ（groupId が null ならグループなし）/
@@ -20,14 +20,6 @@ export function clusterGroupOf(cluster: BucketHead): number | null | undefined {
   return undefined;
 }
 
-/** チャットをつなぐまとまりのタスク（タスク = そのタスク / タスクなし = null。外す）。ほかのまとまりは undefined */
-export function clusterTaskOf(cluster: BucketHead): BucketTask | null | undefined {
-  if (cluster.projectId === undefined) return undefined;
-  if (cluster.kind === "task" && cluster.task) return cluster.task;
-  if (cluster.kind === "untasked") return null;
-  return undefined;
-}
-
 /** 1 つのタブのチャットだけを運ぶので、先祖の並びは要らない */
 const NO_PARENTS = { parentOf: () => null };
 
@@ -37,10 +29,9 @@ const NO_PARENTS = { parentOf: () => null };
  * タスク・タスクなしのまとまりはサイドバーの見出しへ落としたときと同じ planTaskDrop で決め、変えるものがなければ null（下書きはつながない）
  */
 export function clusterTabDrop(cluster: BucketHead, tab: PanelTab, chat: Chat | undefined, draft?: Pick<NewChatDraft, "projectId" | "group">): ClusterTabDrop | null {
-  const task = clusterTaskOf(cluster);
-  if (task !== undefined) {
-    if (tab.kind !== "chat" || !chat || cluster.projectId === undefined) return null;
-    const target = { projectId: cluster.projectId, task };
+  const target = taskDropTargetOf(cluster);
+  if (target) {
+    if (tab.kind !== "chat" || !chat) return null;
     const v = planTaskDrop([chat], target, NO_PARENTS);
     return v.kind === "ok" && v.plan.link.length + v.plan.unlink.length > 0 ? { kind: "task", target, plan: v.plan } : null;
   }

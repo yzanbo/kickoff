@@ -4,7 +4,7 @@ import { makeChat } from "@shared/chat/testing";
 import { makeGroup } from "@shared/groups/testing";
 import type { PanelTab } from "@/features/panel/ui";
 import type { ChatTask } from "@shared/chat/chatTask";
-import { clusterGroupOf, clusterTabDrop, clusterTaskOf } from "./clusterTabDrop";
+import { clusterGroupOf, clusterTabDrop } from "./clusterTabDrop";
 import { OTHER_CLUSTER } from "./tabClusters";
 import type { BucketHead } from "@/features/chatList/ui";
 
@@ -46,13 +46,6 @@ const task63 = { number: 63, name: "タスク", state: "running" as const, state
 const t63: BucketHead = { key: "p1/t:63", kind: "task", label: "0063 タスク", projectId: 1, task: task63 };
 const untasked: BucketHead = { key: "p1/t:none", kind: "untasked", label: "タスクなし", projectId: 1 };
 const linked = (number: number, link: ChatTask["link"] = "direct") => ({ ...task63, number, link });
-
-test("clusterTaskOf: タスクはそのタスク、タスクなしは null、ほかのまとまりは undefined", () => {
-  assert.equal(clusterTaskOf(t63), task63);
-  assert.equal(clusterTaskOf(untasked), null);
-  assert.equal(clusterTaskOf(g5), undefined);
-  assert.equal(clusterTaskOf(OTHER_CLUSTER), undefined);
-});
 
 test("clusterTabDrop: チャットのタブをタスクに落とすとつなぎ（つなぎ替えも）、タスクなしなら外す。変わらない・ファイルのチャット・下書きは何もしない", () => {
   const free = makeChat(3);

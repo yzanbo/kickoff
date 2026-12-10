@@ -3,8 +3,8 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { setDraftGroup } from "@/features/chatPanel/ui/drafts/panelDrafts";
 import { newChatDraft } from "@/features/composer/ui";
 import { knownChat, chatsApi } from "@/features/chat/ui";
-import { dropChatsOnTask } from "@/features/chatList/ui";
-import { clusterGroupOf, clusterTabDrop, clusterTaskOf } from "./clusterTabDrop";
+import { dropChatsOnTask, taskDropTargetOf } from "@/features/chatList/ui";
+import { clusterGroupOf, clusterTabDrop } from "./clusterTabDrop";
 import type { TabCluster } from "./tabClusters";
 import type { PanelController } from "@/features/panel/ui";
 
@@ -35,7 +35,7 @@ export function useClusterTabDrop(panel: PanelController, dragging: string | nul
   return {
     /** まとまりの枠に付けるドロップ先（グループ別のときのグループ・グループなし、タスク別のときのタスク・タスクなしのまとまりだけ） */
     dropProps: (c: TabCluster): DropHandlers | undefined => {
-      if (!enabled || (clusterGroupOf(c) === undefined && clusterTaskOf(c) === undefined)) return undefined;
+      if (!enabled || (clusterGroupOf(c) === undefined && !taskDropTargetOf(c))) return undefined;
       return {
         // 落とせるようにする preventDefault は、タブの列（親）のドロップ先がする
         onDragOver: () => {

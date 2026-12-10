@@ -2,13 +2,20 @@
 // （タスクは上の機能なので、tasks が contributes.ts で 1 つだけ登録する。登録がなければチャットのないタスクは出さず、落としても何もしない）
 import type { Chat } from "@shared/chat/types";
 import { definePoint } from "@/foundation/ui/points";
-import type { BucketTask } from "./buckets";
+import type { BucketHead, BucketTask } from "./buckets";
 import type { TaskDropPlan } from "./dropPlan";
 
 /** チャットを落としたタスクのまとまり（task が null はタスクなし = 外す） */
 export interface TaskDropTarget {
   projectId: number;
   task: BucketTask | null;
+}
+
+/** まとまりのつなぐ先（タスクのまとまりはそのタスク、タスクなしは外す = task が null）。ほかのまとまり・プロジェクトのないまとまりは落とし先にしない（undefined） */
+export function taskDropTargetOf(head: BucketHead): TaskDropTarget | undefined {
+  if (head.projectId === undefined) return undefined;
+  if (head.kind === "task" && head.task) return { projectId: head.projectId, task: head.task };
+  return head.kind === "untasked" ? { projectId: head.projectId, task: null } : undefined;
 }
 
 export interface ChatTaskSource {

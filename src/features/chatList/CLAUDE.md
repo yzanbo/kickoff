@@ -34,5 +34,5 @@
 - 色は画面に出ているまとまりでなく、なりうるもの全部から決める（`projectBucketHues`）。
 - `useFolds` の開閉は購読した snapshot から読む（保存先を直に読むと React Compiler が描画を使い回す）。
 - アーカイブ済みを出すかは、サイドバー・タブの列・ボードで別々。
-- ドラッグは `drag.ts`（選んだ行をつかめば選んだもの全部）。扱いは純粋な `dropPlan.ts`（作業中・親を選ばない子は除いて知らせる。全部がそうか、プロジェクトが混ざれば落とせない）、落としたあとは `dropActions.ts`（確かめ 1 回）。グループは `useGroupDrop`、タスクは `planTaskDrop`。
+- ドラッグは `drag.ts`（選んだ行をつかめば選んだもの全部）。扱いは純粋な `dropPlan.ts`（作業中・親を選ばない子は除いて知らせる。全部がそうか、プロジェクトが混ざれば落とせない）、落としたあとは `dropActions.ts`（確かめ 1 回）。グループは `useGroupDrop`、タスクは `useTaskDropTargets`。
 - テスト: `ui/**/*.test.ts`。
