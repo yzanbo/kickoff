@@ -63,7 +63,7 @@ export function useComposerSend({
     await deliver(message, (m) => port.submit(m, mode));
   }
 
-  /** 右クリックで選んだ送り方・送り先（質問として送る・子チャットなど）で送る。作業中でも送れる（作業中にどう送るかは target が決める） */
+  /** 送信ボタンの右のボタン・右クリックで選んだ送り先（子チャットなど）で送る。作業中でも送れる（作業中にどう送るかは target が決める） */
   async function sendVia(target: SendTarget) {
     if (model.viaReady) await deliver(text.trim(), target.submit);
   }

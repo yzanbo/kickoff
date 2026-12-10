@@ -53,11 +53,10 @@ test("createChatSend: 止めている送信待ちがあるとき、ためてお�
   assert.equal(b.bodies[0].when, undefined);
 });
 
-test("createChatSend: 質問として送るは pause_after。出どころは入力欄から送るときだけ付け、送れたら消す", async () => {
+test("createChatSend: 出どころは入力欄から送るときだけ付け、送れたら消す", async () => {
   const from = { chat_id: 3, title: "子" };
   const a = setup({}, from);
-  await a.chat.submit(msg, undefined, { asQuestion: true, viaComposer: true });
-  assert.equal(a.bodies[0].pause_after, true);
+  await a.chat.submit(msg, undefined, { viaComposer: true });
   assert.deepEqual(a.bodies[0].handoff_from, from);
   assert.equal(a.mark(), null);
   const b = setup({}, from);

@@ -1,60 +1,8 @@
-// API のテスト: 送信待ちの列の質問として送る・圧縮とコンテキスト消去の行・/clear・起動したときの再開の確かめ（共通の準備は testing/testServer.ts）
+// API のテスト: 送信待ちの列の圧縮とコンテキスト消去の行・/clear・起動したときの再開の確かめ（共通の準備は testing/testServer.ts）
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "vitest";
 import { setup, until } from "@/app/core/testing/testServer";
-import { EMPTY_QUEUE_STATE } from "@shared/chat/chatLive";
-
-test("質問として送る（pause_after）: その指示の作業が終わったら送信待ちを自動で送らずに一時停止する。来なければ印は外れる", async () => {
-  const { call, api, project, runner, provider } = setup({ features: ["chat", "queue"] });
-  let release = provider.hold();
-  const chatId = (await api("POST /api/projects/:projectId/chats", { params: { projectId: project.id }, body: { text: "1" } })).body.id;
-  await until(() => provider.prompts.length === 1);
-
-  // あとで（送信待ちに入れる）: 入れたその指示のすぐあとに印を付ける
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "2", when: "later" } });
-  const asked = (await call("POST", `/api/chats/${chatId}/messages`, { text: "質問?", pause_after: true, when: "later" })).body;
-  assert.deepEqual(asked.queue.stops, [2]);
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "4", when: "later" } });
-  release();
-  // 「質問?」まで送ったら、残りは送らずに線の所で待つ（止めておくにはしない）
-  await until(() => provider.prompts.length === 3 && !runner.isBusy(chatId) && runner.live(chatId).queue.stops[0] === 0);
-  assert.equal(runner.live(chatId).queue.paused, false);
-  assert.deepEqual(provider.prompts.slice(1), ["2", "質問?"]);
-  assert.deepEqual(runner.live(chatId).queue.messages.map((m) => m.text), ["4"]);
-  await api("POST /api/chats/:chatId/queue", { params: { chatId: chatId }, body: { commands: [{ op: "clear" }] } });
-
-  // いま（作業中に伝える）: いまの作業が終わったら、そのあいだに来た指示の前で止める
-  release = provider.hold();
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "5" } });
-  await until(() => provider.prompts.length === 4);
-  assert.equal((await call("POST", `/api/chats/${chatId}/messages`, { text: "これは?", pause_after: true, when: "now" })).body.result, "told");
-  assert.deepEqual(runner.live(chatId).queue.stops, [0]);
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "6", when: "later" } });
-  release();
-  await until(() => !runner.isBusy(chatId) && runner.live(chatId).queue.stops[0] === 0);
-  assert.equal(provider.prompts.length, 4);
-  assert.deepEqual(runner.live(chatId).queue.messages.map((m) => m.text), ["6"]);
-  await api("POST /api/chats/:chatId/queue", { params: { chatId: chatId }, body: { commands: [{ op: "clear" }] } });
-
-  // すぐ送る（作業していない）: その作業のあいだに何も来なければ、終わったときに印を外す（あとで送った作業では止めない）
-  release = provider.hold();
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "どう?", pause_after: true } });
-  await until(() => provider.prompts.length === 5);
-  assert.deepEqual(runner.live(chatId).queue.stops, [0]);
-  release();
-  await until(() => !runner.isBusy(chatId));
-  assert.deepEqual(runner.live(chatId).queue, EMPTY_QUEUE_STATE);
-  // 作業していないときの「あとで」でも同じ（すぐ送って、その作業の終わりで止める）
-  release = provider.hold();
-  assert.equal((await call("POST", `/api/chats/${chatId}/messages`, { text: "なぜ?", pause_after: true, when: "later" })).body.result, "sent");
-  await until(() => provider.prompts.length === 6);
-  assert.deepEqual(runner.live(chatId).queue.stops, [0]);
-  await api("POST /api/chats/:chatId/messages", { params: { chatId: chatId }, body: { text: "7", when: "later" } });
-  release();
-  await until(() => !runner.isBusy(chatId) && runner.live(chatId).queue.stops[0] === 0);
-  assert.equal(provider.prompts.length, 6);
-});
 
 test("送信待ちの圧縮の行（命令の add_action）: いちばん下・指示のすぐあとに足す。書き直せず、まとめない。すぐ送ると圧縮する", async () => {
   const { call, api, project, runner, provider } = setup({ features: ["chat", "queue"] });

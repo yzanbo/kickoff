@@ -14,7 +14,7 @@ export function queuedListItems(messages: readonly QueuedMessage[], stops: reado
   return [...messages.flatMap((message, index) => [...linesAt(index), { kind: "row" as const, message, index, editing: editing(message.id) }]), ...linesAt(messages.length)];
 }
 
-/** 出し方: 一覧 / 空で、いまの作業が終わったら止める印だけがある（質問として送った）ときの 1 行 / 出さない */
+/** 出し方: 一覧 / 空で、いまの作業が終わったら止める印だけがあるときの 1 行 / 出さない */
 export function queuedShape(count: number, sending: number, busy: boolean, stops: readonly number[]): "list" | "pause" | null {
   if (count > 0 || sending > 0) return "list";
   return busy && stops.includes(0) ? "pause" : null;

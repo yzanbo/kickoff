@@ -1,4 +1,4 @@
-import { MessageSquarePlus, MessagesSquare, OctagonPause } from "lucide-react";
+import { MessageSquarePlus, MessagesSquare } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { ChatLive } from "@shared/chat/chatLive";
@@ -22,11 +22,7 @@ import { useIsCommonProject } from "@/features/projects/ui";
 import { RestrictionNotice } from "./RestrictionNotice";
 import { chatRestrictions } from "@shared/chat/restrictionNotice";
 
-/** 「質問として送る」の説明 */
-const ASK_SEND_TITLE =
-  "いまの送り方で送り、この指示の作業が終わったら、送信待ちを自動で送らずに一時停止します（答えを見てから次を決めるとき。送信待ちに入れたときは、その指示のすぐあとに一時停止を挟みます）";
-
-/** 「新規の子チャットに送る（会話を引き継ぐ / 新しく始める）」の説明（始め方の説明は子チャットを作る画面の切り替えと同じ） */
+/** 「子チャット（会話を引き継ぐ / 新しく始める）」の説明（始め方の説明は子チャットを作る画面の切り替えと同じ） */
 const childSendTitle = (inherit: boolean) =>
   `新しい子チャットを作って、この文を送ります。${inheritHelp(inherit, "このチャット")}（このチャットの作業は止めません。作った子チャットは設定の「子チャットを作ったとき」で開き、上のピルの子チャットにも並びます）`;
 
@@ -57,9 +53,8 @@ export function ChatComposerArea({
   // 預かった指示を書き直している間は、チャット欄を書き直しの欄に入れ替える（ふつうの欄は隠して残す）
   const heldEdit = useHeldEdit(chat.id);
   const queued = live.queue.messages.length > 0;
-  // 送信ボタンの右クリック:
-  // 「質問として送る」: いまの送り方で送り、その指示の作業が終わったら送信待ちを一時停止する（答えを見て次を決める）
-  // 「新規の子チャットに送る（会話を引き継ぐ / 新しく始める）」: この文と添付で新しい子チャットを作って送る（このチャットの作業は止めない。
+  // 送信ボタンの右のボタン（送信ボタンの右クリックも同じ）:
+  // 「子チャット（会話を引き継ぐ / 新しく始める）」: この文と添付で新しい子チャットを作って送る（このチャットの作業は止めない。
   // 作った子チャットは設定の「子チャットを作ったとき」で開く。上のピルの子チャットにも並ぶ。選択（モデルなど）は渡さず、設定どおりの既定）。
   // ノートのチャット・アーカイブ済みでは出さない
   const noteOrArchived = Boolean(chat.note_path) || chat.archived_at !== null;
@@ -84,20 +79,22 @@ export function ChatComposerArea({
     sendOther: sendSnippet,
     stop: send.stop,
     label: send.sendLabel,
-    alternatives: [
-      { label: "質問として送る", hint: "答えが返ったら、送信待ちを一時停止", icon: OctagonPause, title: ASK_SEND_TITLE, submit: send.ask },
-      ...(noteOrArchived
-        ? []
-        : [true, false].map((inherit) => ({
-            // 子チャットの 2 つは「新規の子チャットに送る」の見出しの下に 1 組で並べる
-            group: "新規の子チャットに送る",
+    sendMenu: noteOrArchived
+      ? undefined
+      : {
+          label: "子チャットに送る",
+          icon: MessagesSquare,
+          title: "新しい子チャットを作って、この文を送る",
+          targets: [true, false].map((inherit) => ({
+            // 2 つは「子チャット」の見出しの下に 1 組で並べる
+            group: "子チャット",
             label: inherit ? INHERIT_LABELS.inherit : INHERIT_LABELS.fresh,
             hint: inherit ? "このチャットの会話の続きとして始める" : "会話は渡さず、書いた文だけで始める",
             icon: inherit ? MessagesSquare : MessageSquarePlus,
             title: childSendTitle(inherit),
             submit: sendToChild(inherit),
-          }))),
-    ],
+          })),
+        },
   };
   // ノートのチャットの欄を閉じている間は、ピルの列と送信待ちをノートの下の入力欄の上に描く（chipsPortal）
   const portal = useChipsPortal();

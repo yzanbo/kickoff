@@ -46,7 +46,7 @@ export async function startTurn(shell: RunShell, chatId: number, run: ChatRun, e
   run.endSending();
   // チャット欄でモデルや権限モードを変えた場合は、この続きから反映する
   store.chats.update(chatId, { status: "running", error: null, unread: false, ...m.options });
-  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null, effect.pauseAfter);
+  void shell.execute(chatId, { chatId, prompt: prepared.prompt, promptId: messageUuid, ...imagesOf(prepared.images) }, effect.turn, null);
 }
 
 /** 添えた画像があるときだけ依頼に載せる */

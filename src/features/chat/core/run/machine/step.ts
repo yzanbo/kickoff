@@ -1,6 +1,6 @@
 // チャットの実行の状態機械（純粋）: 出来事を 1 件受けて、次の状態と命令（殻の Runner が実行する）を返す。
 // 利用者・API の出来事は requests.ts、作業の終わりは turnEnd.ts、出す箱から次に出すものは outbox.ts
-import { newMessage, pauseAtHead, placeContinuation, setPaused } from "@shared/chat/outbox";
+import { newMessage, placeContinuation, setPaused } from "@shared/chat/outbox";
 import { recoveryStep } from "./recovery";
 import { deliverNow, pumpLater, pumpNow } from "./outbox";
 import { clearOf, compactOf, editingOf, preCompactToldOf, queueOf, queueSendOf, sendOf } from "./requests";
@@ -67,7 +67,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       const stop = p.kind === "preparing" && p.stopRequested;
       if (stop) effects.push({ do: "abort_turn" });
       const phase: TurnPhase = { kind: "turn", id: env.newId(), turn: e.turn, tell: e.turn === "compact" ? "never" : "opening", compaction: compactionAtStart(e.turn), stopRequested: stop, telling: null, compactBy: e.compactBy };
-      return { ...s, phase, outbox: e.pauseAfter ? pauseAtHead(s.outbox) : s.outbox };
+      return { ...s, phase };
     }
     case "tell_ready":
       return turn && (turn.tell === "opening" || turn.tell === "open") ? patchTurn({ tell: e.ready ? "open" : "opening" }) : s;

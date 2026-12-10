@@ -21,7 +21,7 @@ export function turnRoutes({ store, runner, providers, attachments, providerHand
   return implement(chatTurnContract, {
     context: { chatId: chatParam, taskId: { parse: (raw: string) => raw } },
     // 送るルート 1 本（@shared/chat/send の SendBody。when: now = 止めずに伝える / later = 作業中なら送信待ちへ。答えは SendResult）。
-    // when を省けば前からの続きを送るルート（作業中なら 409。答えはチャット）。pause_after なら、この作業が終わったら送信待ちを一時停止する = 質問として送る
+    // when を省けば前からの続きを送るルート（作業中なら 409。答えはチャット）
     "POST /api/chats/:chatId/messages": {
       body: sendBodySchema,
       run: async ({ chatId: chat, body, caller }) => {

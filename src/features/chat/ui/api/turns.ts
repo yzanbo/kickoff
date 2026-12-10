@@ -9,7 +9,7 @@ export const turnsApi = {
   /**
    * 送るルート 1 本（POST /api/chats/:chatId/messages）。when: now = 止めずに伝える（作業していなければすぐ送る。足せなければ預かる）/
    * later = 作業中なら送信待ちに入れる（hold なら作業していなくても列の最後）。省けば続きを送る（作業中は 409。答えはチャット）。
-   * pause_after は質問として送る（この作業が終わったら送信待ちを一時停止）、handoff_* は発言の印
+   * handoff_* は発言の印
    */
   sendMessage: (chatId: number, body: SendBody) => request<Chat | SendResult>("POST", `/api/chats/${chatId}/messages`, withSendExtras(body)),
   cancelChat: (chatId: number) => request<void>("POST", `/api/chats/${chatId}/cancel`),

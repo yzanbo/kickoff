@@ -293,7 +293,6 @@
 | RUN-029 | 自動で送る / 止めています を切り替える | chat | T:db/outbox,shared/chat/outbox |
 | RUN-030 | すべて送る（まとめて 1 件 / 1 件ずつ順に） | queue | M |
 | RUN-031 | 一時停止の印を挟む | chat | T:shared/chat/outbox,E:queue-list |
-| RUN-032 | 質問として送る（答えのあと一時停止） | chat | M |
 | RUN-033 | 会話の圧縮・コンテキストの消去を挟む | chat | T:shared/chat/outbox |
 | RUN-034 | 新しいチャット・子チャットで聞く / 移す | queue | M |
 | RUN-035 | 再起動しても送信待ちを残す | chat | T:db/outbox |
@@ -355,7 +354,7 @@
 | SUB-010 | 裏で動いたものの終わりを 1 行で出す | subagents | M |
 | SUB-011 | 選んだ文・発言を新しい子チャットで聞く | conversation | M |
 | SUB-012 | 子チャットを作成する（右クリック・＋） | chatList | M |
-| SUB-013 | 送信の ▾ から新規の子チャットに送る | conversation | M |
+| SUB-013 | 送信ボタンの右のボタンから新しい子チャットに送る | conversation | M |
 | SUB-014 | 親の会話を引き継ぐか選ぶ | childChats | M |
 | SUB-015 | 引き継いで開く（聞かずに作る） | childChats | M |
 | SUB-016 | 親子の関係を AI に伝える | childChats | T:context |

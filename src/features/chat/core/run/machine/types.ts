@@ -142,7 +142,7 @@ export interface NewSend {
 /** 出来事（利用者・API・プロバイダー・殻から。1 件ずつ step に渡す） */
 export type RunEvent =
   /** 送る（idle = 作業中なら 409、now = 作業中なら止めずに伝える、later = 作業中なら送信待ちに入れる。hold なら作業していなくても入れる） */
-  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; pauseAfter?: boolean; hold?: boolean }
+  | { type: "send"; when: "idle" | "now" | "later"; message: NewSend; hold?: boolean }
   /** 列を変える（命令を順に applyQueueCommand。now の行は預かりの書き直し・取り消し。1 つでも断られたら、どれも変えない） */
   | { type: "queue"; commands: QueueCommand[] }
   | { type: "queue_send"; mode: "now"; id: string }
@@ -157,8 +157,8 @@ export type RunEvent =
   /** 長い準備を始める・済んだ（next: 済んだあとに送信待ちの次を送る / 預かりの頭を送る） */
   | { type: "begin"; why: PrepareReason }
   | { type: "prepared"; next?: "send_next" | "deliver" }
-  /** 殻が作業を動かし始めた（pauseAfter: 質問として送った指示の作業） */
-  | { type: "turn_started"; turn: TurnKind; compactBy: CompactTrigger | null; pauseAfter?: boolean }
+  /** 殻が作業を動かし始めた */
+  | { type: "turn_started"; turn: TurnKind; compactBy: CompactTrigger | null }
   /** プロバイダーの「いま」を足す関数ができた・なくなった */
   | { type: "tell_ready"; ready: boolean }
   /** 足した結果（drop: 文を組み立てられなかったので行を外す） */
@@ -198,7 +198,7 @@ export type SendReply = "sent" | "held" | "queued" | "pending";
 /** 命令（殻の Runner が実行する） */
 export type Effect =
   /** 作業を動かす（指示の文を組み、発言を記録して動かす。from: 失敗したときに理由を残す先） */
-  | { do: "start_turn"; turn: TurnKind; item: QueuedMessage | null; trigger?: CompactTrigger; text?: string; pauseAfter?: boolean; from: "user" | "queue" | "held" }
+  | { do: "start_turn"; turn: TurnKind; item: QueuedMessage | null; trigger?: CompactTrigger; text?: string; from: "user" | "queue" | "held" }
   /** いまの作業に行を足す（結果は tell_result で戻す） */
   | { do: "tell"; turnId: string; item: QueuedMessage }
   /** 作業中に手で頼んだ圧縮の圧縮前指示を、いまの作業に足す（結果は pre_compact_told で戻す） */

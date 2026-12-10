@@ -21,12 +21,8 @@ export interface NewChatBody extends MessageBody {
   provider?: ProviderId;
 }
 
-/**
- * 続きを送る・止めずに伝える指示（POST /api/chats/:chatId/messages）。
- * pause_after なら「質問として送る」: この指示の作業が終わったら、送信待ちを自動で送らずに一時停止する（答えを見て次を決める）
- */
+/** 続きを送る・止めずに伝える指示（POST /api/chats/:chatId/messages） */
 export interface SendMessageBody extends MessageBody {
-  pause_after?: boolean;
   /** 子チャットに親への依頼文を頼む発言（記録に印を付ける） */
   handoff_request?: boolean;
   /** その依頼文が書けたら、この渡し方で親チャットに渡す（handoff_request と一緒に付ける） */
@@ -35,7 +31,7 @@ export interface SendMessageBody extends MessageBody {
   handoff_from?: HandoffFrom;
 }
 
-/** 送信待ちに送る指示（POST /api/chats/:chatId/messages の when: later）。hold なら、作業していなくても送らずに列の最後に足す。pause_after は SendMessageBody と同じ（列に入れたら、その指示のすぐあとに一時停止の印を付ける） */
+/** 送信待ちに送る指示（POST /api/chats/:chatId/messages の when: later）。hold なら、作業していなくても送らずに列の最後に足す */
 export interface QueueMessageBody extends SendMessageBody {
   hold?: boolean;
 }

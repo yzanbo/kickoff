@@ -9,7 +9,7 @@ import type { OutgoingMessage } from "../composerModel";
 import { createChatSend, type HandBackFrom } from "./createChatSend";
 
 /**
- * このチャットの送る関数（入力欄・定型文の「すぐ送る」・質問として送る・中断）と、案内・送信ボタンの説明。
+ * このチャットの送る関数（入力欄・定型文の「すぐ送る」・中断）と、案内・送信ボタンの説明。
  * holdTexts は、コアが「いま」を預かる間（圧縮前指示から圧縮のあとのやり取りが終わるまで）の案内（「いま」を選んでいる作業中だけ出す。
  * 案内の文は、チャット欄のいまのキーから作る）
  */
@@ -63,8 +63,6 @@ export function useChatSend({
     sendLabel: texts.sendLabel,
     /** 入力欄から送る（子チャットからの依頼の出どころを付ける） */
     submit: (message: OutgoingMessage, mode?: SendWhen) => chatSend.submit(message, mode, { viaComposer: true }),
-    /** 質問として送る（いまの送り方で送り、その指示の作業が終わったら送信待ちを一時停止する） */
-    ask: (message: OutgoingMessage) => chatSend.submit(message, undefined, { asQuestion: true, viaComposer: true }),
     /** 入力欄の文ではないものを送る（定型文の帯の「すぐ送る」・「もう一度送る」。出どころは付けない） */
     sendOther: (text: string, attachments: Attachment[]) => chatSend.submit({ text, attachments }),
     stop: () => void chatSend.stop(),

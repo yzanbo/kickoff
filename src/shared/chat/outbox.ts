@@ -83,11 +83,6 @@ export function setStopAfter(box: Outbox, id: string | null, stop: boolean): Out
   return box.stops.includes(index + 1) ? box : setStops(box, [...box.stops, index + 1]);
 }
 
-/** 1 件目の上に線を足す（質問として送った作業が終わったら止める。もう線があれば足さない = 重ねると止まるのが 2 回になる） */
-export function pauseAtHead(box: Outbox): Outbox {
-  return box.stops[0] === 0 ? box : setStops(box, [...box.stops, 0]);
-}
-
 /** 止めておくかを切り替える（列が空なら止めない）。自動で送るに戻したら、先頭の上の線を 1 本越えて次の線まで送る */
 export function setPaused(box: Outbox, paused: boolean): Outbox {
   const next = paused && box.later.length > 0;

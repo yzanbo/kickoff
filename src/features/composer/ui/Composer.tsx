@@ -230,7 +230,14 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
           onSubmit={() => field.submit("plain")}
           plain={send.compacting}
           // 録音中は、文字起こしが済むまでほかの送り先には送らない（viaReady）
-          sendTargets={send.alternatives?.map((to) => ({ label: to.label, hint: to.hint, icon: to.icon, group: to.group, title: to.title, disabled: !sender.viaReady, onSelect: () => void sender.sendVia(to) }))}
+          sendMenu={
+            send.sendMenu && {
+              label: send.sendMenu.label,
+              icon: send.sendMenu.icon,
+              title: send.sendMenu.title,
+              items: send.sendMenu.targets.map((to) => ({ label: to.label, hint: to.hint, icon: to.icon, group: to.group, title: to.title, disabled: !sender.viaReady, onSelect: () => void sender.sendVia(to) })),
+            }
+          }
         />
       </div>
       {attach.dragging && <div className="drop-hint">ここにドロップして添付</div>}
