@@ -12,8 +12,6 @@ export interface OutgoingMessage {
 /** 送信ボタンの右のボタン・右クリックで選ぶ、ほかの送り先（子チャットに送るなど）。作業中でも送れる */
 export interface SendTarget {
   label: string;
-  /** 名前の下に小さく添える、何が起きるかの一言 */
-  hint?: string;
   icon?: LucideIcon;
   /** 組の見出し（同じ見出しの項目を続けて並べる） */
   group?: string;

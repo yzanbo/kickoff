@@ -13,8 +13,6 @@ import { composerKeys } from "./keys";
 /** 送信ボタンの右のボタン・右クリックで選べる、ほかの送り先（子チャットに送るなど） */
 export interface SendTargetItem {
   label: string;
-  /** 名前の下に小さく添える、何が起きるかの一言 */
-  hint?: string;
   icon?: LucideIcon;
   /** 組の見出し（同じ見出しの項目を続けて並べ、組の前に区切り線と見出しを置く。「新規の子チャットに送る」など） */
   group?: string;
@@ -154,12 +152,9 @@ export function ComposerActions({
                 {/* 組の前後に区切り線、組の初めに見出し（同じ言葉を項目ごとにくり返さない） */}
                 {i > 0 && (startsGroup || (prev?.group !== undefined && target.group !== prev.group)) && <div className="menu-separator" role="separator" />}
                 {startsGroup && <div className="menu-label">{target.group}</div>}
-                <MenuItem className="send-target" title={target.title} disabled={target.disabled} onSelect={target.onSelect}>
+                <MenuItem className="send-target composer-send-target" title={target.title} disabled={target.disabled} onSelect={target.onSelect}>
                   {Icon && <Icon size={15} aria-hidden className="send-target-icon" />}
-                  <span className="send-target-text">
-                    <span>{target.label}</span>
-                    {target.hint && <span className="send-target-hint">{target.hint}</span>}
-                  </span>
+                  <span>{target.label}</span>
                 </MenuItem>
               </Fragment>
             );

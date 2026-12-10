@@ -89,7 +89,6 @@ export function ChatComposerArea({
             // 2 つは「子チャット」の見出しの下に 1 組で並べる
             group: "子チャット",
             label: inherit ? INHERIT_LABELS.inherit : INHERIT_LABELS.fresh,
-            hint: inherit ? "このチャットの会話の続きとして始める" : "会話は渡さず、書いた文だけで始める",
             icon: inherit ? MessagesSquare : MessageSquarePlus,
             title: childSendTitle(inherit),
             submit: sendToChild(inherit),

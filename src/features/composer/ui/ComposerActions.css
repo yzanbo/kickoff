@@ -37,7 +37,7 @@
     background: var(--fill-hover);
   }
 
-  /* 送信の右のボタンのメニュー（ほかの送り先）: アイコン・名前・下に小さく何が起きるかの一言（ComposerActions の SendTarget） */
+  /* 送り先を選ぶメニューの項目: アイコン・名前（・下に小さく何が起きるかの一言）。送信の右のボタン（ComposerActions）と、子チャットの親に渡す・呼び出しのメニューが使う */
 
   button.send-target:is(.menu *) {
     align-items: flex-start;
@@ -58,6 +58,17 @@
   .send-target-hint {
     font-size: 11.5px;
     color: var(--muted);
+  }
+
+  /* 送信の右のボタンのメニューは名前だけの 1 行なので、幅を詰めてアイコンを行の中ほどにそろえる */
+
+  button.composer-send-target:is(.menu *) {
+    align-items: center;
+    min-width: 0;
+  }
+
+  .composer-send-target .send-target-icon {
+    margin-top: 0;
   }
 
   .send-button {

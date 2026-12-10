@@ -235,7 +235,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
               label: send.sendMenu.label,
               icon: send.sendMenu.icon,
               title: send.sendMenu.title,
-              items: send.sendMenu.targets.map((to) => ({ label: to.label, hint: to.hint, icon: to.icon, group: to.group, title: to.title, disabled: !sender.viaReady, onSelect: () => void sender.sendVia(to) })),
+              items: send.sendMenu.targets.map((to) => ({ label: to.label, icon: to.icon, group: to.group, title: to.title, disabled: !sender.viaReady, onSelect: () => void sender.sendVia(to) })),
             }
           }
         />
