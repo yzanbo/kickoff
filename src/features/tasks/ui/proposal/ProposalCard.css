@@ -109,11 +109,13 @@
     white-space: nowrap;
   }
 
+  /* AI がチェックしたステップの印（文字は --accent のままだとダークで地に沈むので --accent-fg。受け箱の行の AI のバッジと同じ） */
   .task-proposal-ai {
     flex: none;
     font-size: var(--chat-fs-11);
     line-height: 16px;
     --tag-color: var(--accent);
+    --tag-fg: var(--accent-fg);
   }
 
   /* 消す・書き換えるステップ（いまの文に打ち消し線） */
