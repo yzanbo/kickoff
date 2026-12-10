@@ -146,6 +146,11 @@
     cursor: pointer;
   }
 
+  /* 名前の前のアイコン（タスク・作業場所・グループなど）は、名前が長くても縮めない（切るのは名前） */
+  .board-lane-name > svg {
+    flex: none;
+  }
+
   /* 名前の右に操作を置くレーン（全プロジェクトのリストの「グループを作成」）は、名前の幅を中身に合わせ、操作を名前のすぐ右に置く */
 
   .board-lane-head-actions .board-lane-name {

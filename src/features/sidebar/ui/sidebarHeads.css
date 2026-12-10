@@ -93,6 +93,11 @@
     cursor: pointer;
   }
 
+  /* 名前の前のアイコン（タスク・作業場所・ピンなど）は、名前が長くても縮めない（切るのは名前） */
+  .status-group-name > svg {
+    flex: none;
+  }
+
   .status-group-dot {
     flex: none;
     width: 8px;
