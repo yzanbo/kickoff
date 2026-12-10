@@ -18,7 +18,7 @@ const views = createKeyedSelector((projectId: number, active: Chat[] | undefined
 onServerEvent("project_deleted", (e) => views.forget(e.id));
 
 /** プロジェクトのアーカイブしていないチャットのすべて（子チャット・ノートのチャットも。最後に動いた順。一覧が届くまでは空） */
-export function useAllProjectChats(projectId: number): Chat[] {
+export function useProjectChatsWithNoteChats(projectId: number): Chat[] {
   useStoreStatus(activeChats);
   return useSyncExternalStore(activeChats.subscribe, () => views.get(projectId, activeChats.get().data));
 }

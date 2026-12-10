@@ -69,7 +69,7 @@ export { waitingChats } from "./state/chatState";
 export { currentChats, NO_CHATS, useChats, useChatsWithChildren, useChatsWithChildrenByProject, useChildChats, useKnownChat, useNoteChatOf } from "./store/knownChats";
 export type { ChipsPortal } from "./screen/chipsPortal";
 export { useChatsLinkedTo } from "./store/linkedChats";
-export { useAllProjectChats } from "./store/projectChats";
+export { useProjectChatsWithNoteChats } from "./store/projectChats";
 export { checkBusyWorkplace } from "./workplace/busyWorkplace";
 export { LineageTrail } from "./parts/LineageTrail";
 export { ChatReadToggleItem, ReadToggleItem } from "./parts/ReadToggleItem";

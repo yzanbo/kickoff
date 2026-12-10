@@ -6,7 +6,7 @@ import { TASK_SEARCH_MAX, type InboxItem, type PendingFolder, type TaskSearchRes
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { useAllProjectChats, useChatStates } from "@/features/chat/ui";
+import { useProjectChatsWithNoteChats, useChatStates } from "@/features/chat/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { boardView } from "@/features/tasks/ui/boardModel";
 import { taskChatStates } from "@/features/tasks/ui/chatDotModel";
@@ -55,7 +55,7 @@ export function useTaskList(nav: TaskNav) {
   const folds = useFolds("tasks", keys);
   const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
   const menu = useContextMenu<ListMenuTarget>();
-  const chats = useAllProjectChats(projectId);
+  const chats = useProjectChatsWithNoteChats(projectId);
   const { stateOf } = useChatStates();
 
   const openInbox = (item: InboxItem) => openNoteFrom(nav, inboxNotePath(item.path));

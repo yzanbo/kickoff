@@ -10,7 +10,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { useRovingList } from "@/foundation/ui/kit/list/useRovingList";
 import { Popover, usePopover } from "@/foundation/ui/kit/Popover";
 import { SearchField } from "@/foundation/ui/kit/SearchField";
-import { ChatLabel, ChatStateMark, useAllProjectChats } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark, useProjectChatsWithNoteChats } from "@/features/chat/ui";
 import { linkChatToTask } from "@/features/tasks/ui/chatLinkActions";
 import { chatsToPick } from "@/features/tasks/ui/taskChatModel";
 
@@ -26,7 +26,7 @@ function pickNote(chat: Chat): string {
 /** 選ぶ一覧（開いている間だけ描く。閉じている間はチャットの一覧の変化で描き直さない） */
 function ChatPickList({ projectId, task, onPick }: { projectId: number; task: TaskSummary; onPick: (chat: Chat) => void }) {
   const [query, setQuery] = useState("");
-  const { shown, more } = chatsToPick(useAllProjectChats(projectId), task.number, query, MAX_ROWS);
+  const { shown, more } = chatsToPick(useProjectChatsWithNoteChats(projectId), task.number, query, MAX_ROWS);
   const nav = useRovingList({ mode: "activeDescendant", keys: shown, onPick: (chat: Chat | undefined) => chat && onPick(chat) });
   return (
     <>
