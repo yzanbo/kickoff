@@ -1,9 +1,8 @@
 // tasks が chatList の登録先 chatTaskSources に渡すもの: タスク別のまとまりに出すタスクの一覧と、
 // タスクのまとまり（サイドバーの見出し・ボードのレーン・タブのまとまり）へ落としたチャットをつなぐ・外す操作
 import type { Chat } from "@shared/chat/types";
-import { errorMessage } from "@shared/foundation/errors";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
-import { alert, confirm } from "@/foundation/ui/kit/ask";
+import { confirm, sendEach } from "@/foundation/ui/kit/ask";
 import { chatTitle } from "@/features/chat/ui";
 import type { ChatTaskSource, TaskDropPlan, TaskDropTarget } from "@/features/chatList/ui";
 import { tasksApi } from "./api";
@@ -17,18 +16,8 @@ function useTaskListsOf(projectIds: readonly number[]): (projectId: number) => r
   return (projectId) => boardOf(projectId).data?.tasks;
 }
 
-/** 断られたものを最後にまとめて知らせる（1 件ずつ送るので、途中で断られても残りは続ける） */
-async function sendEach(chats: readonly Chat[], failed: string, send: (chat: Chat) => Promise<void>): Promise<void> {
-  const failures: string[] = [];
-  for (const chat of chats) {
-    try {
-      await send(chat);
-    } catch (e) {
-      failures.push(`「${chatTitle(chat.title)}」: ${errorMessage(e)}`);
-    }
-  }
-  if (failures.length > 0) await alert(`${failures.length} 件は${failed}`, failures.slice(0, 5).join("\n"));
-}
+/** 1 件ずつ送り、断られたものを最後にまとめて知らせる（途中で断られても残りは続ける） */
+const sendEachChat = (chats: readonly Chat[], failed: string, send: (chat: Chat) => Promise<void>) => sendEach(chats, { title: failed, nameOf: (chat) => `「${chatTitle(chat.title)}」` }, send);
 
 /**
  * まとめてつなぐ（先祖から順。親をつないで引き継いだ子チャットは飛ばす）。ほかのタスクにつながっているものがあれば、確かめを 1 回だけ出す。
@@ -38,7 +27,7 @@ async function linkAll(chats: readonly Chat[], relink: number, projectId: number
   if (chats.length === 1) return linkChatToTask({ projectId, number: task.number, name: task.name }, chats[0]);
   if (relink > 0 && !(await confirm(relinkConfirm(chats.length, relink, task)))) return false;
   let latest: TaskDetail | undefined;
-  await sendEach(chats, "タスクにつなげませんでした", async (chat) => {
+  await sendEachChat(chats, "タスクにつなげませんでした", async (chat) => {
     if (alreadyDone(latest, chat.id, "link")) return;
     // つなぎ替えは落とした時点でほかのタスクにつながっていたものだけ（あとで AI がつないだものは断られて知らせる）
     latest = await tasksApi("POST /api/projects/:projectId/tasks/:number/chats", { params: { projectId, number: task.number }, body: { chat_id: chat.id, relink: chat.task !== null } });
@@ -52,7 +41,7 @@ async function unlinkAll(chats: readonly Chat[], projectId: number): Promise<voi
   const [one] = chats;
   if (chats.length === 1 && one.task) return unlinkChatFromTask(projectId, one.task.number, one);
   const latest = new Map<number, TaskDetail>();
-  await sendEach(chats, "タスクから外せませんでした", async (chat) => {
+  await sendEachChat(chats, "タスクから外せませんでした", async (chat) => {
     const number = chat.task?.number;
     if (number === undefined || alreadyDone(latest.get(number), chat.id, "unlink")) return;
     const detail = await tasksApi("DELETE /api/projects/:projectId/tasks/:number/chats/:chatId", { params: { projectId, number, chatId: chat.id } });
