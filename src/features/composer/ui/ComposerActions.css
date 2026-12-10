@@ -1,4 +1,4 @@
-/* ==== 送信のボタンと ▾ のメニュー（ComposerActions） ==== */
+/* ==== 送信のボタンと、その右のボタンのメニュー（ComposerActions） ==== */
 @layer feature {
   /* 入力欄の右下の操作の並び（中断・送信・送り方の切り替え・メーター） */
 
@@ -9,7 +9,7 @@
     gap: 8px;
   }
 
-  /* 丸いボタン（中断・送信）と、その右の ▾（送り方を選ぶメニュー。右クリックと同じ）。▾ は丸に寄せた細いボタン */
+  /* 丸いボタン（中断・送信）と、その右のボタン（子チャットに送るなど、ほかの送り先を選ぶメニュー。右クリックと同じ）。右のボタンは丸に寄せる */
 
   .send-group {
     display: flex;
@@ -17,14 +17,14 @@
     gap: 2px;
   }
 
-  /* 中断と送信の丸どうしは、ほかの操作と同じだけ離す（▾ だけを丸に寄せる） */
+  /* 中断と送信の丸どうしは、ほかの操作と同じだけ離す（右のボタンだけを丸に寄せる） */
 
   .send-group > .send-button + .send-button {
     margin-left: 6px;
   }
 
   .composer-actions .send-more {
-    width: 18px;
+    width: 26px;
     height: 28px;
   }
 
@@ -37,7 +37,7 @@
     background: var(--fill-hover);
   }
 
-  /* 送信の ▾ のメニュー（ほかの送り方・送り先）: アイコン・名前・下に小さく何が起きるかの一言（ComposerActions の SendTarget） */
+  /* 送り先を選ぶメニューの項目: アイコン・名前（・下に小さく何が起きるかの一言）。送信の右のボタン（ComposerActions）と、子チャットの親に渡す・呼び出しのメニューが使う */
 
   button.send-target:is(.menu *) {
     align-items: flex-start;
@@ -58,6 +58,17 @@
   .send-target-hint {
     font-size: 11.5px;
     color: var(--muted);
+  }
+
+  /* 送信の右のボタンのメニューは名前だけの 1 行なので、幅を詰めてアイコンを行の中ほどにそろえる */
+
+  button.composer-send-target:is(.menu *) {
+    align-items: center;
+    min-width: 0;
+  }
+
+  .composer-send-target .send-target-icon {
+    margin-top: 0;
   }
 
   .send-button {

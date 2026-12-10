@@ -18,7 +18,7 @@ export function queueWindow(shell: RunShell) {
   const message = async (chatId: number, body: SendBody): Promise<SendResult & { id: string | null }> => {
     shell.requireChat(chatId);
     const sent = { text: body.text ?? "", options: body.options ?? {}, attachments: body.attachments ?? [], marks: marksOf(body) };
-    const done = shell.run(chatId, { type: "send", when: body.when ?? "idle", message: sent, pauseAfter: body.pause_after ?? false, hold: body.hold ?? false });
+    const done = shell.run(chatId, { type: "send", when: body.when ?? "idle", message: sent, hold: body.hold ?? false });
     const reply = done.effects.find((e) => e.do === "reply");
     const result = await shell.answer(chatId, done);
     return { result, chat: shell.requireChat(chatId), queue: queueStateOf(shell.runs.get(chatId)), id: reply?.result === "queued" ? reply.id : null };

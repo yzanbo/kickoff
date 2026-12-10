@@ -198,12 +198,12 @@ export class RunShell {
   }
 
   /** 送った指示をすぐ動かす（同時に動かす数は決めない）。動かし始めたら turn_started、終わったら作業の終わりの見張りに知らせてから turn_ended を渡す */
-  async execute(chatId: number, item: TurnRequest, turn: TurnKind, compactBy: CompactTrigger | null, pauseAfter = false) {
+  async execute(chatId: number, item: TurnRequest, turn: TurnKind, compactBy: CompactTrigger | null) {
     const run = this.runs.get(chatId);
     const handle: TurnHandle = { abort: new AbortController(), control: null };
     run.setHandle(handle);
     if (this.deps.store.chats.get(chatId)?.status !== "running") this.deps.store.chats.update(chatId, { status: "running" });
-    this.dispatch(chatId, { type: "turn_started", turn, compactBy, ...(pauseAfter ? { pauseAfter } : {}) });
+    this.dispatch(chatId, { type: "turn_started", turn, compactBy });
     for (const fn of this.startedFns) fn(chatId);
     let outcome: TurnOutcome = { status: "failed", network: false };
     try {

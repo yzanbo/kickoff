@@ -1,4 +1,4 @@
-// チャットへの送り方の決まり（画面は when・hold・pause_after を決めて送る関数 1 本に渡すだけ。React と API に依存しない）
+// チャットへの送り方の決まり（画面は when・hold を決めて送る関数 1 本に渡すだけ。React と API に依存しない）
 import type { HandoffFrom, MessageMarks } from "@shared/chat/chatEvent";
 import type { SendBody } from "@shared/chat/send";
 import type { Attachment, ChatOptionsPatch } from "@shared/chat/types";
@@ -32,11 +32,11 @@ export interface ChatSendDeps {
 }
 
 /**
- * このチャットへの送り方（決まりはコアの送るルートの when。画面は when・hold・pause_after を決めて渡すだけ）:
+ * このチャットへの送り方（決まりはコアの送るルートの when。画面は when・hold を決めて渡すだけ）:
  * - 作業していなくて送信待ちもない: 続きを送る（when なし）
  * - 作業中: いま = 止めずに伝える（when: now）/ あとで = 送信待ちへ（when: later）。mode はキーで決めたとき（省けば切り替えのとおり）
  * - 作業していなくて止めている送信待ちがある: すぐ送る = 送信待ちより先に送る（when なし）/ ためておく = 列の最後に足す（when: later・hold）
- * asQuestion は「質問として送る」（pause_after）。viaComposer は入力欄から送るもの（子チャットからの依頼の出どころを付け、送れたら消す）
+ * viaComposer は入力欄から送るもの（子チャットからの依頼の出どころを付け、送れたら消す）
  */
 export function createChatSend(d: ChatSendDeps) {
   const deliver = async (body: SendBody, follow: boolean) => {
@@ -51,10 +51,10 @@ export function createChatSend(d: ChatSendDeps) {
     return deliver({ ...body, when: mode }, true);
   };
   return {
-    async submit({ text, attachments }: OutgoingMessage, mode?: SendWhen, opts: { asQuestion?: boolean; viaComposer?: boolean } = {}) {
+    async submit({ text, attachments }: OutgoingMessage, mode?: SendWhen, opts: { viaComposer?: boolean } = {}) {
       const from = opts.viaComposer ? (d.from?.read() ?? null) : null;
       const marks: MessageMarks = from ? { handoff_from: from } : {};
-      await route(text, attachments, mode ?? d.mode, { ...(opts.asQuestion ? { pause_after: true } : {}), ...marks });
+      await route(text, attachments, mode ?? d.mode, marks);
       if (from) d.from?.clear();
     },
     async stop() {

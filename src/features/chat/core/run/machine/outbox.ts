@@ -37,8 +37,8 @@ export function resetHandoffQueue(s: ChatRunState, env: Env): ChatRunState {
 }
 
 /** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業） */
-export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[], pauseAfter = false): ChatRunState {
-  effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from, ...(pauseAfter ? { pauseAfter } : {}) });
+export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[]): ChatRunState {
+  effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from });
   return { ...s, phase: { kind: "preparing", why: "send", stopRequested: false } };
 }
 

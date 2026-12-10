@@ -1,5 +1,5 @@
 import "./NoteQuickChat.css";
-import { Maximize2, MessageSquare, OctagonPause } from "lucide-react";
+import { Maximize2, MessageSquare } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { AgentState, Attachment, Chat } from "@shared/chat/types";
 import { isTextNoteKind, noteFileKindOf } from "@shared/notes/fileKinds";
@@ -128,7 +128,7 @@ function useQuickStatusFit() {
 
 /**
  * ノートのチャットに送る入力欄。チャットがあれば送り方はチャットの画面と同じ（useChatSend。作業中はチャット欄の切り替えの いま / あとで、
- * 送信の ▾ の「質問として送る」、中断。送信待ちがあれば送信待ちに足す）。入力欄のすぐ上に送信待ちを描いてもらう場所（queueRef）を置く。まだなければ、送るとノートのチャットを作る（作業中にはならないので、送り方の切り替えも ▾ も出さない）
+ * 中断。送信待ちがあれば送信待ちに足す）。入力欄のすぐ上に送信待ちを描いてもらう場所（queueRef）を置く。まだなければ、送るとノートのチャットを作る（作業中にはならないので、送り方の切り替えは出さない）
  */
 function NoteQuickComposer({
   projectId,
@@ -196,7 +196,6 @@ function NoteQuickComposer({
           sendOther: chat ? (text) => send.sendOther(text, []) : (text) => start(text, []),
           stop: chat ? send.stop : undefined,
           label: busy || queued ? send.sendLabel : undefined,
-          alternatives: chat ? [{ label: "質問として送る", hint: "答えが返ったら、送信待ちを一時停止", icon: OctagonPause, submit: send.ask }] : undefined,
         }}
         draft={chat ? chatComposerDraft(chat.id) : undefined}
       />

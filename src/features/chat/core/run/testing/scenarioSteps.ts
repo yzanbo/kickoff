@@ -28,7 +28,6 @@ export async function userStep(d: Driver, st: Extract<ScenarioStep, { do: string
       const body = {
         text: st.text,
         ...st.marks,
-        ...(st.pauseAfter ? { pause_after: true } : {}),
         ...(st.hold ? { hold: true } : {}),
       };
       const res = await call("POST", `${base}/messages`, st.when === "idle" ? body : { ...body, when: st.when });

@@ -38,7 +38,7 @@ export type ScenarioMarks = { handoff_request?: true; handoff_from?: { chat_id: 
 export type ScenarioStep =
   | { do: "start"; text: string; chat?: ChatAlias; then?: Then }
   /** idle = 作業中なら 409 の送るルート（いまの POST /messages）。now = 止めずに伝える。later = 送信待ちに入れる */
-  | { do: "send"; when: "idle" | "now" | "later"; text: string; chat?: ChatAlias; pauseAfter?: boolean; hold?: boolean; marks?: ScenarioMarks; result?: "told" | "held" | "sent" | "queued"; status?: number; then?: Then }
+  | { do: "send"; when: "idle" | "now" | "later"; text: string; chat?: ChatAlias; hold?: boolean; marks?: ScenarioMarks; result?: "told" | "held" | "sent" | "queued"; status?: number; then?: Then }
   | { do: "queue"; command: ScenarioQueueCommand; chat?: ChatAlias; status?: number; then?: Then }
   | { do: "queue_send"; mode: "now" | "all" | "in_order"; rows?: Row[]; chat?: ChatAlias; status?: number; then?: Then }
   | { do: "editing"; lane: "now" | "later"; rows: Row[]; chat?: ChatAlias; then?: Then }

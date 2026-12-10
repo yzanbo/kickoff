@@ -35,7 +35,7 @@ const MIN_LIST_HEIGHT = 36;
  * 一時停止の線（指示とは別の行。ドラッグで動かせ、1 件目の上にも置ける）まで自動で送ったら、残りは止めておく。
  * 「会話を圧縮」「コンテキストを消去」の行（見出しの「＋追加」でいちばん下に、行の右クリックの「このあとで…」でその指示のすぐあとに足す）まで来たら、
  * 会話を圧縮する・コンテキストを消して新しい会話にしてから次を送る。
- * 列が空でも、いまの作業が終わったら止める印があれば（質問として送った）、その予定の 1 行（QueuedPauseNotice）を出す。
+ * 列が空でも、いまの作業が終わったら止める印があれば、その予定の 1 行（QueuedPauseNotice）を出す。
  * 行の右クリックの「この指示のあとで止める」でも付けられる。
  * 見出しの「自動で送る / 止めています」で、いまの作業が終わったときに先頭を自動で送るか、送らずに止めておくかを切り替える
  * （チャットごと。止めておくと、行の「すぐ送る」で 1 件ずつ送れる。送り終えて列が空になったら、自動で送るに戻る）。
@@ -99,7 +99,7 @@ export function QueuedMessages({
     setOverflowing(Boolean(el && !expanded && el.scrollHeight > el.clientHeight + 1));
   }, [messages, edit.edits, collapsed, expanded, resize.size]);
   const shape = queuedShape(messages.length, sending.length, busy, stops);
-  // 空のときは出さない。いまの作業が終わったら止める印だけがあれば（質問として送った）、その予定の 1 行だけ出す
+  // 空のときは出さない。いまの作業が終わったら止める印だけがあれば、その予定の 1 行だけ出す
   if (shape !== "list") return shape === "pause" ? <QueuedPauseNotice compact={compact} onCancel={() => void c.run({ op: "set_stops", stops: [] })} /> : null;
   const actions: QueueActions = { chatId, c, view, selection, edit, dnd, open: () => setCollapsed(false), ask };
   // 次に送る指示（1 件目）を書き直していて、作業は終わり、コアが書き直しが終わる（保存・やめる・一覧をたたむ）のを待っている = 送信の準備ができている。

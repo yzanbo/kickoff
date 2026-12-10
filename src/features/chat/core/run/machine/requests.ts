@@ -1,5 +1,5 @@
 // 利用者・API の出来事（送る・送信待ちの操作・すぐ送る・書き直し・圧縮・消去）の決まり（純粋。step.ts から呼ぶ）
-import { addAction, addLater, mergeLater, newMessage, pauseAtHead, reserve, setStopAfter, setStops, takeLater } from "@shared/chat/outbox";
+import { addAction, addLater, mergeLater, newMessage, reserve, setStops, takeLater } from "@shared/chat/outbox";
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import { isClearCommand, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
@@ -36,27 +36,26 @@ const reserveAction = (s: ChatRunState, action: QueueAction, env: Env): ChatRunS
 export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, env: Env, effects: Effect[]): ChatRunState {
   const { text, options, attachments, marks } = e.message;
   const item = newMessage(env, text, options, attachments, marks);
-  if (e.when === "now") return sendNow(s, item, env, effects, e.pauseAfter ?? false);
-  if (e.when === "idle" || (!e.hold && !isBusy(s))) return sendIdle(s, item, env, effects, e.pauseAfter ?? false);
+  if (e.when === "now") return sendNow(s, item, env, effects);
+  if (e.when === "idle" || (!e.hold && !isBusy(s))) return sendIdle(s, item, env, effects);
   // 送信待ちに入れる /clear は、文の指示ではなくコンテキスト消去の行にする（順が来たら消去する）
   if (isClearCommand(text, attachments)) {
     const outbox = addAction(s.outbox, "clear", null, env)!;
     effects.push({ do: "reply", result: "queued", id: outbox.later.at(-1)!.id });
     return { ...s, outbox };
   }
-  let outbox = addLater(s.outbox, item);
-  if (e.pauseAfter) outbox = setStopAfter(outbox, item.id, true)!;
+  const outbox = addLater(s.outbox, item);
   effects.push({ do: "reply", result: "queued", id: item.id });
   return { ...s, outbox };
 }
 
 /** 作業していないときに送る（作業中なら 409。チャット欄の /clear は送らずにコンテキストを消去し、送信待ちの次を送る） */
-function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[], pauseAfter: boolean): ChatRunState {
+function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[]): ChatRunState {
   if (isBusy(s)) return reject(s, effects, 409, "作業中のチャットは送信できません。終わってから（または中断してから）行ってください");
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, HANDOFF_PENDING);
   s = resetHandoffQueue(s, env);
   effects.push({ do: "reply", result: "sent", id: null });
-  if (!isClearCommand(item.text, item.attachments)) return startItem(s, item, "user", effects, pauseAfter);
+  if (!isClearCommand(item.text, item.attachments)) return startItem(s, item, "user", effects);
   s = clearIdle(s, env, effects);
   return pumpLater(s, { ...env, hasSession: false }, effects);
 }
@@ -65,8 +64,8 @@ function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effec
  * 止めずに伝える: 作業していなければすぐ送る。作業中の /clear は終わったらすぐ消去する予約。ほかは預かりの後ろに足し、足す関数が開いていれば
  * いまの作業に足す（足せなければ預かる）。預かる理由があるか足す関数がまだないなら預かったと答える（足す関数ができたら足し、作業の終わりには送信待ちより先に送る）
  */
-function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[], pauseAfter: boolean): ChatRunState {
-  if (!isBusy(s)) return sendIdle(s, item, env, effects, pauseAfter);
+function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[]): ChatRunState {
+  if (!isBusy(s)) return sendIdle(s, item, env, effects);
   if (isSwitching(s.phase)) return reject(s, effects, 409, "AI の切り替え中は指示を送れません。切り替え後に送ってください");
   if (isClearCommand(item.text, item.attachments)) {
     effects.push({ do: "reply", result: "queued", id: null });
@@ -75,9 +74,8 @@ function sendNow(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect
   // 足す関数が開いていれば足した結果を待って答える。預かる理由があるか、足す関数がまだない（送る準備の間・足す関数ができる前）なら、出す箱の now に入れた時点で預かったと答える
   // （送った欄を待たせない。足す関数ができたら足し、作業が終わったら新しい作業として送る）
   const open = s.phase.kind === "turn" && s.phase.tell === "open" && holdOf(s) === null;
-  const outbox = pauseAfter ? pauseAtHead(s.outbox) : s.outbox;
   effects.push({ do: "reply", result: open ? "pending" : "held", id: item.id });
-  return { ...s, outbox: { ...outbox, now: [...outbox.now, item] } };
+  return { ...s, outbox: { ...s.outbox, now: [...s.outbox.now, item] } };
 }
 
 /**
@@ -148,7 +146,7 @@ function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[])
   s = { ...s, outbox: takeLater(s.outbox, id)!.box };
   if (action === "compact") return compactOf(s, env, effects);
   if (action === "clear") return isBusy(s) ? reserveAction(s, "clear", env) : pumpLater(clearIdle(s, env, effects), { ...env, hasSession: false }, effects);
-  return sendNow(s, found, env, effects, false);
+  return sendNow(s, found, env, effects);
 }
 
 /**

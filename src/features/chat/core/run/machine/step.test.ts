@@ -29,10 +29,9 @@ const kinds = (effects: Effect[]) => effects.map((e) => (e.do === "reply" ? `rep
 const ended: RunEvent = { type: "turn_ended", outcome: { status: "completed", network: false } };
 
 test("送る（作業していない）: 送る準備に入って作業を動かす命令を出す。作業中・引き継ぎを確かめるまでは断り（状態は変えない）、/clear は送らずに消去して送信待ちの次を送る", () => {
-  const sent = run(initialRunState(), [{ type: "send", when: "idle", message: msg("1"), pauseAfter: true }]);
+  const sent = run(initialRunState(), [{ type: "send", when: "idle", message: msg("1") }]);
   assert.deepEqual(kinds(sent.effects), ["reply:sent", "start:message:1:user"]);
   assert.deepEqual(sent.s.phase, { kind: "preparing", why: "send", stopRequested: false });
-  assert.equal((sent.effects[1] as Extract<Effect, { do: "start_turn" }>).pauseAfter, true);
   assert.deepEqual(run(sent.s, [{ type: "send", when: "idle", message: msg("2") }]).effects, [{ do: "reject", status: 409, message: "作業中のチャットは送信できません。終わってから（または中断してから）行ってください" }]);
   assert.deepEqual(kinds(run(initialRunState(), [{ type: "send", when: "idle", message: msg("1") }], { providerHandoff: "blocked" }).effects), ["reject"]);
   const clear = run({ ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] } }, [{ type: "send", when: "idle", message: msg("/clear") }]);
@@ -95,9 +94,9 @@ test("圧縮を頼む: 作業中は圧縮前指示を足せれば足し（足せ
   assert.deepEqual(kinds(run(initialRunState(), [{ type: "compact" }], { providerHandoff: "ready" }).effects), ["reject"]);
 });
 
-test("送信待ち: 作業中は列に足し（質問として送ったらそのあとに線）、作業の終わりに頭から送る。線で待っていたのに線がなくなった・自動で送るに戻したら次を送る（S13・S31・S35）", () => {
-  const queued = run(turn(), [{ type: "send", when: "later", message: msg("2"), pauseAfter: true }, later("/clear")]);
-  assert.deepEqual([kinds(queued.effects), texts(queued.s, "later"), queued.s.outbox.stops], [["reply:queued", "reply:queued"], ["2", ""], [1]]);
+test("送信待ち: 作業中は列に足し、作業の終わりに頭から送る。線で待っていたのに線がなくなった・自動で送るに戻したら次を送る（S13・S31・S35）", () => {
+  const queued = run(turn(), [{ type: "send", when: "later", message: msg("2") }, later("/clear")]);
+  assert.deepEqual([kinds(queued.effects), texts(queued.s, "later"), queued.s.outbox.stops], [["reply:queued", "reply:queued"], ["2", ""], []]);
   const stopped = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("3")], stops: [0] } };
   assert.deepEqual(kinds(run(stopped, [{ type: "queue", commands: [{ op: "set_stops", stops: [] }] }]).effects), ["start:message:3:queue"]);
   const paused = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("3")], paused: true }, gates: { recovery: null, restart: { interrupted: false, queued: true } } };

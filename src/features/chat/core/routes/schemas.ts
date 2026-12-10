@@ -104,5 +104,5 @@ export const newChatSchema = z
   .refine(hasContent, CONTENT_REQUIRED);
 
 
-/** 次の指示を送る本文の欄（hold なら、作業していなくても送らずに列の最後に足す。pause_after なら、その指示のあとで一時停止する。chat の sendSchemas.ts が when を足して広げる） */
-export const queueMessageFields = z.object({ ...messageShape, ...marksShape, hold: z.boolean().optional(), pause_after: z.boolean().optional() });
+/** 次の指示を送る本文の欄（hold なら、作業していなくても送らずに列の最後に足す。chat の sendSchemas.ts が when を足して広げる） */
+export const queueMessageFields = z.object({ ...messageShape, ...marksShape, hold: z.boolean().optional() });

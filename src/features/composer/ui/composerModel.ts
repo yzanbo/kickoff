@@ -9,16 +9,24 @@ export interface OutgoingMessage {
   attachments: Attachment[];
 }
 
-/** 送信ボタンの右クリック・▾ で選ぶ、ほかの送り方・送り先（質問として送る・新規の子チャットに送る）。作業中でも送れる */
+/** 送信ボタンの右のボタン・右クリックで選ぶ、ほかの送り先（子チャットに送るなど）。作業中でも送れる */
 export interface SendTarget {
   label: string;
-  /** 名前の下に小さく添える、何が起きるかの一言 */
-  hint?: string;
   icon?: LucideIcon;
   /** 組の見出し（同じ見出しの項目を続けて並べる） */
   group?: string;
   title?: string;
   submit: (message: OutgoingMessage) => Promise<void>;
+}
+
+/** 送信ボタンの右に置く、ほかの送り先を選ぶボタンとそのメニュー（送信ボタンの右クリックでも同じメニューを開く） */
+export interface SendMenu {
+  /** ボタンの名前（読み上げ） */
+  label: string;
+  icon: LucideIcon;
+  /** ボタンの説明 */
+  title: string;
+  targets: readonly SendTarget[];
 }
 
 /** 入力欄の送る関数と作業中の様子（置く側が渡す） */
@@ -37,7 +45,8 @@ export interface ComposerSend {
   sendOther?: (text: string) => Promise<void>;
   /** 中断（省けば中断のボタンを出さない） */
   stop?: () => void;
-  alternatives?: readonly SendTarget[];
+  /** 送信ボタンの右のボタンで選ぶ、ほかの送り先（省けば・空ならボタンを出さない） */
+  sendMenu?: SendMenu;
   /** 送信ボタンの説明（省けば既定の文） */
   label?: string;
 }
