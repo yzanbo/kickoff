@@ -1,5 +1,5 @@
-// AI のツール: 確かめを出す（待たせない・印の ID・置き換わる・押せないものは理由と次にすること）・受け箱の候補・タスクを作る・
-// 共通のチャットがほかのプロジェクトのタスクを読む / 書く（設定に従って聞く・つなげない）。読む・つなぐ・変えるは tools.test.ts
+// AI のツール: 確かめを出す（待たせない・印の ID・置き換わる・押せないものは理由と次にすること）・受け箱の候補（ノートの道で入れたものも記録は AI）・
+// タスクを作る・共通のチャットがほかのプロジェクトのタスクを読む / 書く（設定に従って聞く・つなげない）。読む・つなぐ・変えるは tools.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -130,6 +130,28 @@ test("edit_inbox・create_task: 受け箱に足す・動かす・ゴミ箱へ、
       ["ai", "created"],
     ],
   );
+});
+
+test("move_note・write_project_note: AI がノートの道で受け箱へ入れる・名前を変えると、記録は AI（ノートの一覧と同じく候補ごと）", async () => {
+  const { api, projectId, store, board, chatWithTools } = setupTools();
+  await api("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path: "メモ/思いつき.md" } });
+  const { call } = await chatWithTools();
+  assert.match(await call("move_note", { from: "メモ/思いつき.md", to: "タスク/受け箱/思いつき.md" }), /動かしました/);
+  assert.match(await call("move_note", { from: "タスク/受け箱/思いつき.md", to: "タスク/受け箱/アイデア/思いつき.md" }), /動かしました/);
+  const moved = (await board()).inbox.find((i) => i.path === "アイデア/思いつき.md");
+  assert.equal(moved?.added_by, "ai");
+  assert.deepEqual(
+    moved?.events.map((e) => [e.actor, e.detail]),
+    [
+      ["ai", { kind: "added", path: "思いつき.md" }],
+      ["ai", { kind: "moved", from: "思いつき.md", to: "アイデア/思いつき.md" }],
+    ],
+  );
+  // 共通のチャットが利用者のプロジェクトの受け箱に作ったノートも、AI が入れた候補
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  const fromCommon = await chatWithTools(common.id);
+  assert.match(await fromCommon.call("write_project_note", { project: "p", path: "タスク/受け箱/共通から.md", content: "本文" }), /作りました/);
+  assert.equal((await board()).inbox.find((i) => i.path === "共通から.md")?.added_by, "ai");
 });
 
 test("共通のチャット: ほかのプロジェクトのタスクを読め、書くときは設定に従って聞き（断れば変えない）、つなげない。プロジェクトのチャットはほかを指せない", async () => {

@@ -4,6 +4,7 @@
 // 付かないので、作っても動かしても onCreated・onMoved を出さない（同じパスのふつうのノートのつながりを付け替えないように）
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { Actor } from "@shared/foundation/actors";
 import type { FileContent, SavedFile } from "@shared/foundation/fileTypes";
 import type { AiHiddenNotesUnavailable, NoteEntry, NoteList, NoteSearchResult, NoteRef } from "@shared/notes/types";
 import { areaField, NOTE_AREAS, type NoteArea } from "@shared/notes/areas";
@@ -172,22 +173,22 @@ export class NoteService {
     return saved;
   }
 
-  /** 新しいノート・フォルダを作る（同じ名前があれば 409。途中のフォルダも作る。いまある途中のフォルダのリンクが外を指せば 400） */
-  async create(project: Project, file: string, kind: { dir: boolean; content?: string }, area: NoteArea = "notes"): Promise<NoteRef> {
+  /** 新しいノート・フォルダを作る（同じ名前があれば 409。途中のフォルダも作る。いまある途中のフォルダのリンクが外を指せば 400。by は知らせに添える人か AI か） */
+  async create(project: Project, file: string, kind: { dir: boolean; content?: string }, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
     // ノートのフォルダがまだなければ作る
     const dir = this.dirFor(project, area, true);
     await fs.mkdir(dir, { recursive: true });
     await noteFiles(dir).create(file, kind);
-    if (area === "notes") for (const fn of this.created) fn({ project_id: project.id, path: file, dir: kind.dir });
+    if (area === "notes") for (const fn of this.created) fn({ project_id: project.id, path: file, dir: kind.dir, by });
     this.changed(project, file, {}, area);
     return { path: file };
   }
 
-  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409） */
-  async move(project: Project, from: string, to: string, area: NoteArea = "notes"): Promise<NoteRef> {
+  /** 名前を変える・ほかのフォルダへ動かす（行き先に同じ名前があれば 409。by は知らせに添える人か AI か） */
+  async move(project: Project, from: string, to: string, area: NoteArea = "notes", by: Actor | null = null): Promise<NoteRef> {
     await noteFiles(await this.existingDir(project, true, area)).move(from, to);
     // ノートのチャット・DB の接続の手順ノートも新しい名前へ付け替える（フォルダなら中のノートのものも）
-    if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to });
+    if (area === "notes") for (const fn of this.moved) fn({ project_id: project.id, from, to, by });
     this.changed(project, to, { moved: { from, to, to_project_id: project.id } }, area);
     return { path: to };
   }
@@ -196,13 +197,13 @@ export class NoteService {
    * ほかのプロジェクト（共通のノートを含む）のノートのフォルダへ動かす（行き先に同じ名前があれば 409）。ノートのチャットの付け替えは呼ぶ側
    * （noteTransfer.ts。チャットもプロジェクトを移す）。DB の接続の手順ノートは元のプロジェクトの接続なので onMoved で付いていかせない
    */
-  async moveAcross(source: Project, from: string, target: Project, to: string): Promise<void> {
+  async moveAcross(source: Project, from: string, target: Project, to: string, by: Actor | null = null): Promise<void> {
     const files = noteFiles(await this.existingDir(source, true));
     // 行き先のノートのフォルダは、まだなければフォルダ名を決めて作る
     const dir = this.opts.dirs.ensureNoteDir(target);
     await fs.mkdir(dir, { recursive: true });
     await files.moveTo(from, noteFiles(dir), to);
-    for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to });
+    for (const fn of this.movedAcross) fn({ project_id: source.id, from, to_project_id: target.id, to, by });
     this.changed(source, null, { moved: { from, to, to_project_id: target.id } });
     this.changed(target, to);
   }
@@ -227,9 +228,9 @@ export class NoteService {
     return dir;
   }
 
-  /** 外から入れた（items は入れたもの。知らせの path は 1 つならそのパス、いくつもなら null） */
-  imported(project: Project, items: readonly { path: string; dir: boolean }[], area: NoteArea = "notes"): void {
-    if (area === "notes") for (const item of items) for (const fn of this.created) fn({ project_id: project.id, path: item.path, dir: item.dir });
+  /** 外から入れた（items は入れたもの。知らせの path は 1 つならそのパス、いくつもなら null。by は知らせに添える人か AI か） */
+  imported(project: Project, items: readonly { path: string; dir: boolean }[], area: NoteArea = "notes", by: Actor | null = null): void {
+    if (area === "notes") for (const item of items) for (const fn of this.created) fn({ project_id: project.id, path: item.path, dir: item.dir, by });
     this.changed(project, items.length === 1 ? (items[0]?.path ?? null) : null, {}, area);
   }
 

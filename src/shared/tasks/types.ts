@@ -1,14 +1,13 @@
 // タスクの取り決めの型（ルートは src/features/tasks/core/routes.ts）。タスク = 番号付きのフォルダ（資料の置き場）と、DB に持つ管理の情報の組。
 // 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
+import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
 
 export type { TaskState } from "@shared/chat/chatTask";
 
-/** 変えたのは人か AI か（記録・チェック・確かめ） */
-export const ACTORS = ["user", "ai"] as const;
-export type Actor = (typeof ACTORS)[number];
-export const ACTOR_LABELS: Record<Actor, string> = { user: "人", ai: "AI" };
+/** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
+export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
 /** ステップ（やる順の区切り。最後の行が完了条件） */
 export interface TaskStep {
@@ -72,7 +71,7 @@ export const INBOX_STATE_LABELS: Record<InboxState, string> = { open: "受け箱
 /** 受け箱の候補の記録の中身（added = 入れた・moved = 名前か見出しを変えた。path・from・to はそのときの受け箱からの相対パス） */
 export type InboxEventDetail = { kind: "added"; path: string } | { kind: "moved"; from: string; to: string };
 
-/** 受け箱の候補の記録（Kickoff の操作（「＋」・AI のツール）で入れた・変えたときだけ。ファイルを直に置いた・変えたものは誰か分からないので残らない） */
+/** 受け箱の候補の記録（Kickoff の操作（「＋」・ノートの一覧・AI のツールなど）で入れた・変えたときだけ。外（Finder・エディタ・AI のファイルの書き込み）で置いた・変えたものは残らない） */
 export interface InboxEvent {
   id: number;
   actor: Actor;
@@ -93,7 +92,7 @@ export interface InboxItem {
   state_changed_at: string | null;
   cancel_reason: string | null;
   pending_proposals: number;
-  /** 入れたのは人か AI か（null = Kickoff の操作で入れていない。ファイルを直に置いたなど、誰か分からない） */
+  /** 入れたのは人か AI か（null = Kickoff の操作で入れていない。外でファイルを置いたなど） */
   added_by: Actor | null;
   /** 記録（古い順） */
   events: InboxEvent[];

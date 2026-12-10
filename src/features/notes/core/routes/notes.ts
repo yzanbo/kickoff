@@ -156,14 +156,14 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       query: binaryQuery,
       run: async ({ projectId: project, body, query }) => notes.writeBinary(project, query.path, await xlsxBytesOf(query.path, body.file), query.base_hash ?? null, query.area),
     },
-    "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area) },
+    "POST /api/projects/:projectId/notes": { body: createSchema, run: ({ projectId: project, body }) => notes.create(project, body.path, { dir: body.dir ?? false, content: body.content }, body.area, "user") },
     "POST /api/projects/:projectId/notes/move": {
       body: moveSchema,
       run: ({ projectId: project, body }) => {
         const fromArea = areaOrNotes(body.area);
         const toArea = body.to_area ?? fromArea;
         const toProjectId = body.to_project_id ?? project.id;
-        if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, toProjectId, body.to);
+        if (fromArea === "notes" && toArea === "notes") return transfer(project, body.from, toProjectId, body.to, "user");
         // AI に見せないノートは同じプロジェクトの中だけで動かす（ほかの欄へ動かすルートは、ノートのチャットを移すふつうのノートのもの）
         if (toProjectId !== project.id) throw new Invalid(`${NOTE_AREA_LABELS.ai_hidden}は、同じプロジェクトの中だけで動かせます`);
         if (fromArea === toArea) return notes.move(project, body.from, body.to, fromArea);
@@ -171,7 +171,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       },
     },
     // 端末には開かない（取り決めで device を付けない）。スマホから Mac の好きなファイルをノートのフォルダへ動かせると、note/raw/* で中身を持ち出せてしまうため
-    "POST /api/projects/:projectId/notes/import": { body: importSchema, run: ({ projectId: project, body }) => importNotes(project, body) },
+    "POST /api/projects/:projectId/notes/import": { body: importSchema, run: ({ projectId: project, body }) => importNotes(project, body, "user") },
     "DELETE /api/projects/:projectId/note": { query: pathQuery.extend({ area }), run: async ({ projectId: project, query }) => ({ trash_id: await notes.trash(project, query.path, query.area) }) },
     // 送るときは写しと元のノートのパスを AI に伝える。写しは AI が読む置き場に入るので、ふつうのノートだけを解く（画面は AI に見せないノートでは出さない）
     "POST /api/projects/:projectId/note/snapshot": {
@@ -200,7 +200,7 @@ export function noteRoutes({ projectParam, chatParam, dirs, notes, transfer, are
       run: async ({ projectId: project, body, useAlsoStatus }) => {
         const from = await chatParam.parse(String(body.chat_id));
         if (from.project_id !== project.id) throw new Invalid("ほかのプロジェクトのチャットです");
-        const ref = await ai.fromChat(project, from, { text: body.text, summarize: body.summarize, merge: body.merge ?? false, appendTo: body.append_to, folder: body.folder });
+        const ref = await ai.fromChat(project, from, { text: body.text, summarize: body.summarize, merge: body.merge ?? false, appendTo: body.append_to, folder: body.folder }, "user");
         if (body.append_to) useAlsoStatus();
         return ref;
       },

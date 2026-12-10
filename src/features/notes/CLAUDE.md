@@ -15,9 +15,9 @@
 
 ## 決まり
 
-- パスはノートのフォルダからの相対で、操作は `folderFiles`（外を断る。指紋で 409）。「.」で始まる名前は見るだけ（一覧は `hidden=1`・隠しフォルダの中は読まない）。画像などは `note/raw/*`、Excel の保存は `note/binary`（元をゴミ箱に控え、書きかけは残さない）。変えたら SSE の `notes`。Finder から入れる `notes/import` は端末に開かない。
+- パスはノートのフォルダからの相対、操作は `folderFiles`（外を断る。指紋で 409）。「.」で始まる名前は見るだけ（一覧は `hidden=1`・隠しフォルダの中は読まない）。画像などは `note/raw/*`、Excel の保存は `note/binary`（元をゴミ箱に控え、書きかけは残さない）。変えたら SSE の `notes`。Finder から入れる `notes/import` は端末に開かない。
 - 保存は ⌘S（と ⇧⌘S）だけ。書きかけは `notes:draft` に残す。まだないノートのチャットの最初の指示は `chatStartDraft`（動かすと付いていき、AI に見せないノートへ入れると消す）。
-- 離れる・名前を変える・動かす・ゴミ箱に入れる前に `noteLeave.ts` で聞く（開いているノートは未保存の登録簿に出す）。
+- 離れる・名前を変える・動かす・ゴミ箱に入れる前に `noteLeave.ts` で聞く（開いているノートは未保存の登録簿へ）。
 - ノートのチャット（`chats.note_path`。一覧に並べない = `selectChats`）はどの種類にも作り（隠しファイルは 400）、AI に種類ごとの読み方を伝える。送る・添付する前に書きかけを保存する（できなければしない）。
 - ノートのフォルダ（共通のも）は、どのチャットでも書ける場所に足し、システムプロンプトで伝える。AI に渡すパスは区切りが分かる形に。AI に見せないノートは `hiddenDirs` に出し（プロンプトに書かない。Claude の砂場の設定は場所を AI に見せる）、ツールも断る。
 - 共通のチャットはプロジェクトのノートを `write_project_note`・`move_note` の `project` で書く（承認）。
@@ -27,7 +27,7 @@
 ## 落とし穴
 
 - 行へ移る `?line=`（`noteReveal.ts`）は開く前に `requestNoteReveal` で頼み、編集の部品の `onReady` で受け取る。古い頼みは捨てる。
-- 作る（入れるも）・動かす・ゴミ箱は `onCreated`・`onMoved`・`onMovedAcross`（欄の間）・`onTrashed` で知らせ、ノートのチャット（`noteChats`）・DB の手順ノート・外の画像の許可が付いていく（AI の kickoff-trash でも）。画面は SSE の `notes`（`moved`・`trashed`）で付け替える。
+- 作る（入れるも）・動かす・ゴミ箱は `onCreated`・`onMoved`・`onMovedAcross`（欄の間）・`onTrashed` で知らせ（`by` は人か AI か）、ノートのチャット（`noteChats`）・DB の手順ノート・外の画像の許可が付いていく（kickoff-trash でも）。画面は SSE の `notes`（`moved`・`trashed`）で付け替える。
 - 外の変更の知らせは重なって届くので、画面は指紋で読み直しを省く。保存は開いたときの指紋と比べる（`checkFresh`）。
 - ノートのチャットの欄とノートの下の入力欄は同じ下書き（`chatComposerDraft`）。欄は閉じても描いたまま置く。
 - テスト: `core/routes.test.ts`（`noteFake`）。

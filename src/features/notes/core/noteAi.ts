@@ -2,6 +2,7 @@
 // AI に送る文と答えの読み方は純粋関数（テストは noteAi.test.ts）
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { Actor } from "@shared/foundation/actors";
 import { noteKindOf } from "@shared/notes/kinds";
 import { chatNoteName } from "@shared/notes/names";
 import { chatName, type Chat } from "@shared/chat/types";
@@ -156,8 +157,9 @@ export function createNoteAi(d: { notes: Pick<NoteService, "list" | "read" | "wr
     /**
      * チャットの文からノートを作る・足す。summarize なら要約してから。appendTo があれば、そのノートの最後に区切り線を挟んで足す
      * （merge なら、AI がそのノートと合わせてノート全体をまとめ直して書き換える）。なければ folder（null なら直下）に「<チャット名> チャットノート<n>.md」を作る
+     * （by は作るのを頼んだのが人か AI か）
      */
-    async fromChat(project: Project, chat: Chat, input: { text: string; summarize: boolean; merge: boolean; appendTo: string | null; folder: string | null }): Promise<NoteRef> {
+    async fromChat(project: Project, chat: Chat, input: { text: string; summarize: boolean; merge: boolean; appendTo: string | null; folder: string | null }, by: Actor): Promise<NoteRef> {
       if (input.merge && !input.appendTo) throw new Invalid("組み込むノートを選んでください");
       const source = noteSourceLine(chat, new Date());
       const body = input.summarize && !input.merge ? await summarize(project, input.text) : input.text.trim();
@@ -180,7 +182,7 @@ export function createNoteAi(d: { notes: Pick<NoteService, "list" | "read" | "wr
         .map((e) => path.posix.basename(e.path, NOTE_EXTENSION));
       const name = chatNoteName(chatName(chat, "ui"), names);
       const file = folder ? `${folder}/${name}${NOTE_EXTENSION}` : `${name}${NOTE_EXTENSION}`;
-      return d.notes.create(project, file, { dir: false, content: `# ${name}\n\n${block}` });
+      return d.notes.create(project, file, { dir: false, content: `# ${name}\n\n${block}` }, "notes", by);
     },
     /** ノートのフォルダの整理案（名前の変更・移動。AI に一覧と書き出しを見せて作り、使える案だけを返す。動かしはしない） */
     async aiPlan(project: Project, instruction: string | null): Promise<NotePlan> {

@@ -11,8 +11,8 @@ export type InboxRow = ReturnType<ReturnType<typeof inboxItemsTable.on>["list"]>
 /** 店の中の記録（path = いまの受け箱からの相対パス） */
 export type StoredInboxEvent = InboxEvent & { path: string };
 
-/** from（フォルダならその中のもの。"" は受け箱ごと）の中の path を、ほかのプロジェクトの受け箱の to の下へ写したパス */
-function transferredPath(path: string, from: string, to: string): string {
+/** from（フォルダならその中のもの。"" は受け箱ごと）の中の path を、to（"" は受け箱の直下）の下の同じ場所へ写したパス */
+export function rebasedPath(path: string, from: string, to: string): string {
   const rest = from === "" ? path : path.slice(from.length + 1);
   return path === from ? to : to === "" ? rest : `${to}/${rest}`;
 }
@@ -64,14 +64,14 @@ export function createInboxStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     transfer(fromProjectId: number, from: string, toProjectId: number, to: string): void {
       for (const r of rows.list("project_id = ?", [fromProjectId])) {
         if (!isUnder(r.path, from)) continue;
-        const path = transferredPath(r.path, from, to);
+        const path = rebasedPath(r.path, from, to);
         const values = { state: r.state, cancel_reason: r.cancel_reason, state_changed_at: r.state_changed_at };
         const current = get(toProjectId, path);
         if (current) rows.update(current.id, values);
         else rows.insert({ project_id: toProjectId, path, ...values });
       }
       for (const e of eventsUnder(fromProjectId, from))
-        events.insert({ project_id: toProjectId, path: transferredPath(e.path, from, to), kind: e.kind, actor: e.actor, detail: e.detail, created_at: e.created_at });
+        events.insert({ project_id: toProjectId, path: rebasedPath(e.path, from, to), kind: e.kind, actor: e.actor, detail: e.detail, created_at: e.created_at });
     },
     /** 候補を動かしたあと、状態と記録を付け替える（フォルダならその中のもの。行き先にあった前の候補の残りは呼ぶ側が先に消す） */
     move(projectId: number, from: string, to: string): void {

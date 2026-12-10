@@ -8,7 +8,7 @@ import { compareTasks } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { INBOX_FOLDER, TASK_ROOT, inboxItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
-import type { InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
+import type { Actor, InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
@@ -21,11 +21,14 @@ import { largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, typ
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refMissing } from "./refPresence";
 
-/** ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る） */
+/**
+ * ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る）。
+ * by は作った・動かした知らせに添える人か AI か（受け箱の候補の記録になる。タスクのフォルダなど、記録に残さない操作では省く）
+ */
 export interface TaskNotes {
   dirOf(project: Project): string;
-  create(project: Project, file: string, kind: { dir: boolean; content?: string }): Promise<unknown>;
-  move(project: Project, from: string, to: string): Promise<unknown>;
+  create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor): Promise<unknown>;
+  move(project: Project, from: string, to: string, by?: Actor): Promise<unknown>;
   trash(project: Project, file: string): Promise<string>;
   /** 外での変更も知らせの notes で知らせるよう、ノートのフォルダを見張る */
   watch(project: Project): void;

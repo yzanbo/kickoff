@@ -173,7 +173,7 @@ export function moveNoteToolGroup(d: NoteToolDeps): AiToolGroup {
               description: `共通のチャットの AI が、${placeName(d, source.project)}の「${from}」を${across ? `${placeName(d, dest.project)}の` : ""}「${to}」へ動かそうとしています${across ? "（ノートのチャットも一緒に移ります）" : ""}。`,
             });
           }
-          await d.transfer(source.project, from, dest.project.id, to);
+          await d.transfer(source.project, from, dest.project.id, to, "ai");
           if (across) return `ノート「${from}」を${placeName(d, dest.project)}の「${to}」に動かしました（ノートのチャットも移りました）。`;
           return `ノート「${from}」を「${to}」に動かしました（ノートのチャットなどのつながりも付け替えました）。`;
         },

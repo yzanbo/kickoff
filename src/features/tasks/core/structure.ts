@@ -65,23 +65,23 @@ export function createTaskStructure(d: TaskStructureDeps) {
   const inbox = createInboxFollow(s);
 
   return {
-    /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md）。入れたのが人か AI かを候補の記録に残す */
+    /**
+     * 受け箱に候補を入れる（受け箱/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
+     * 状態・記録・確かめを消すのは、作った知らせ（noteCreated）がする
+     */
     async addInbox(project: Project, body: NewInboxBody, actor: Actor): Promise<InboxItem> {
       const title = safeTaskName(body.title);
       if (!title) throw new Invalid("タイトルを入れてください");
       const heading = body.heading ? normalizeHeading(body.heading) : null;
       const rel = heading ? `${heading}/${title}.md` : `${title}.md`;
-      // 同じパスの前の候補（外で消された・動かされたもの）の状態・記録と確かめは、作った知らせ（noteCreated）が消す
-      await notes.create(project, inboxNotePath(rel), { dir: false, content: body.content ?? "" });
-      s.inbox.addEvent(project.id, rel, actor, { kind: "added", path: rel });
-      void s.backupInbox(project);
+      await notes.create(project, inboxNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
       s.changed(project, null);
       return s.inboxItem(project, rel);
     },
 
     /**
-     * 受け箱の候補のタイトル・見出しを変える（heading: null は直下・省けば同じ）。ノートの移動の道なので、状態・記録・確かめ・ノートのチャットは noteMoved で付いていく。
-     * 変えたのが人か AI かは、付いていったあとの記録に足す（ノートの一覧で変えたときは、誰がしたか分からないので足さない）
+     * 受け箱の候補のタイトル・見出しを変える（heading: null は直下・省けば同じ）。ノートの移動の道なので、状態・記録・確かめ・ノートのチャットは noteMoved で付いていき、
+     * 変えたのが人か AI かの記録も noteMoved が足す（ノートの一覧で変えたときと同じ）
      */
     async moveInbox(project: Project, rel: string, to: { title?: string; heading?: string | null }, actor: Actor): Promise<InboxItem> {
       const item = await s.inboxItem(project, rel);
@@ -90,9 +90,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const heading = to.heading === undefined ? item.heading : to.heading === null ? null : normalizeHeading(to.heading);
       const next = heading ? `${heading}/${title}.md` : `${title}.md`;
       if (next === rel) return item;
-      await notes.move(project, inboxNotePath(rel), inboxNotePath(next));
-      s.inbox.addEvent(project.id, next, actor, { kind: "moved", from: rel, to: next });
-      void s.backupInbox(project);
+      await notes.move(project, inboxNotePath(rel), inboxNotePath(next), actor);
       s.changed(project, null);
       return s.inboxItem(project, next);
     },
@@ -170,23 +168,23 @@ export function createTaskStructure(d: TaskStructureDeps) {
       });
     },
 
-    /** ノート・フォルダを作った・外から入れたあと（受け箱の中なら、そのパスにあった前の候補の残りを消す。ノートの操作の中から同期で呼ばれる） */
-    noteCreated(e: { project_id: number; path: string }): void {
+    /** ノート・フォルダを作った・外から入れたあと（受け箱の中なら、そのパスにあった前の候補の残りを消し、入れた記録を足す。ノートの操作の中から同期で呼ばれる） */
+    noteCreated(e: { project_id: number; path: string; by: Actor | null }): void {
       const project = d.project(e.project_id);
       const rel = inboxRelOf(e.path);
-      if (project && rel !== null) inbox.appeared(project, rel);
+      if (project && rel !== null) inbox.appeared(project, rel, e.by);
     },
 
     /** ノートを動かしたあと（受け箱の候補・タスクのフォルダ・参考資料のノートを付け替える。ノートの操作の中から同期で呼ばれる） */
-    noteMoved(e: { project_id: number; from: string; to: string }): void {
+    noteMoved(e: { project_id: number; from: string; to: string; by: Actor | null }): void {
       const project = d.project(e.project_id);
       if (!project) return;
       const fromRel = inboxRelOf(e.from);
       const toRel = inboxRelOf(e.to);
       // 受け箱そのもの（""）も見出しのフォルダと同じに扱う（外へ出れば中の候補は受け箱から出て、外から来れば現れる）
-      if (fromRel !== null && toRel !== null) inbox.movedWithin(project, fromRel, toRel);
+      if (fromRel !== null && toRel !== null) inbox.movedWithin(project, fromRel, toRel, e.by);
       else if (fromRel !== null) inbox.left(project, fromRel);
-      else if (toRel !== null) inbox.appeared(project, toRel);
+      else if (toRel !== null) inbox.appeared(project, toRel, e.by);
       const fromFolder = taskFolderItself(e.from);
       const task = fromFolder ? s.tasks.list(project.id).find((t) => t.folder === fromFolder) : undefined;
       const toFolder = taskFolderItself(e.to);
@@ -208,12 +206,12 @@ export function createTaskStructure(d: TaskStructureDeps) {
     },
 
     /** ノートをほかのプロジェクトへ動かしたあと（受け箱の候補は、行き先の受け箱へ入れたなら状態の行を運び、元の受け箱からは外す） */
-    noteMovedAcross(e: { project_id: number; from: string; to_project_id: number; to: string }): void {
+    noteMovedAcross(e: { project_id: number; from: string; to_project_id: number; to: string; by: Actor | null }): void {
       const source = d.project(e.project_id);
       const target = d.project(e.to_project_id);
       const fromRel = inboxRelOf(e.from);
       const toRel = inboxRelOf(e.to);
-      if (target && toRel !== null) inbox.carried(e.project_id, fromRel, target, toRel);
+      if (target && toRel !== null) inbox.carried(e.project_id, fromRel, target, toRel, e.by);
       if (source && fromRel !== null) inbox.left(source, fromRel);
       if (source && isUnder(e.from, TASK_ROOT)) s.changed(source, null);
       else if (source) refsChanged(source, s.tasks.refs.taskIdsPointingAt(source.id, e.from));

@@ -5,6 +5,8 @@ import { framePage, inlineScriptHash } from "@/foundation/core/http/framePage";
 import type { Kernel } from "@/foundation/core/kernel";
 import { isInside, isInsideAnyLoose, realPathLoose } from "@/foundation/core/system/paths";
 import type { Project } from "@shared/projects/types";
+import type { Actor } from "@shared/foundation/actors";
+import type { NoteRef } from "@shared/notes/types";
 import { PROJECT_TRASH_AI_HIDDEN, PROJECT_TRASH_AI_HIDDEN_KEY } from "@shared/notes/areas";
 import { renderFrameCsp } from "@shared/foundation/renderFrame";
 import { OFFICE_FRAME_HTML, OFFICE_FRAME_PATH, OFFICE_FRAME_SCRIPT } from "@shared/notes/officeFrame";
@@ -58,9 +60,15 @@ export interface NotesApi {
   syncCommon(): Promise<void>;
   /**
    * ノートのフォルダの中のものを作る・動かす・ゴミ箱へ入れる・見張る（tasks がタスクのフォルダと受け箱を扱う）。画面の操作と同じ道なので、
-   * ノートのチャットの付け替え・一緒にゴミ箱へ入れる・知らせの notes も同じに起きる。置き場はノート（AI に見せないノートは扱わない）
+   * ノートのチャットの付け替え・一緒にゴミ箱へ入れる・知らせの notes も同じに起きる。置き場はノート（AI に見せないノートは扱わない）。
+   * by は作る・動かす知らせに添える人か AI か（上の機能の中だけの操作なら省く）
    */
-  files: Pick<NoteService, "create" | "move" | "trash" | "watch">;
+  files: {
+    create(project: Project, file: string, kind: { dir: boolean; content?: string }, by?: Actor | null): Promise<NoteRef>;
+    move(project: Project, from: string, to: string, by?: Actor | null): Promise<NoteRef>;
+    trash(project: Project, file: string): Promise<string>;
+    watch(project: Project): void;
+  };
   /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。tasks の AI のツールと指示が、その中を指す参考資料を扱わない） */
   hiddenDirs(): string[];
   /** 見つからないノートの探し方を足す（tasks が、番号付きのフォルダを同じ番号のタスクのいまのフォルダへ読み替える。AI の open_note が使う） */
@@ -160,8 +168,8 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       onTrashed: (fn) => notes.onTrashed(fn),
       syncCommon: common.sync,
       files: {
-        create: (project, file, kind) => notes.create(project, file, kind),
-        move: (project, from, to) => notes.move(project, from, to),
+        create: (project, file, kind, by) => notes.create(project, file, kind, "notes", by ?? null),
+        move: (project, from, to, by) => notes.move(project, from, to, "notes", by ?? null),
         trash: (project, file) => notes.trash(project, file),
         watch: (project) => notes.watch(project),
       },

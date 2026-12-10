@@ -23,7 +23,7 @@ function importWith(rename: (from: string, to: string) => Promise<void>) {
     noteRoots: () => [],
     rename,
   });
-  return { root, outside, notified, run: (sources: string[], copy = false) => importNotes(makeProject(1), { sources, dir: null, copy }) };
+  return { root, outside, notified, run: (sources: string[], copy = false) => importNotes(makeProject(1), { sources, dir: null, copy }, "user") };
 }
 
 test("別のディスク（EXDEV）: 写して確かめ、元はコアで消さずに macOS のゴミ箱へ頼むものとして返す（フォルダも）", async () => {

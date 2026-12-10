@@ -68,13 +68,14 @@ test("ほかのプロジェクトへ: 受け箱の候補は移せて、行き先
   await setInbox("済んだ案.md", "done");
   assert.equal((await move(project.id, { from: "タスク/受け箱/取り消した案.md", to: "タスク/受け箱/見出し/取り消した案.md", to_project_id: other.id })).status, 200);
   assert.deepEqual(await inboxOf(other.id), [["見出し/取り消した案.md", "cancelled", "ほかで直した"]]);
-  assert.deepEqual(await recordOf(other.id, "見出し/取り消した案.md"), ["user", [["user", "added"]]]);
+  // 記録は人と時刻のまま運び、見出しが変わったので変えた記録が足される
+  assert.deepEqual(await recordOf(other.id, "見出し/取り消した案.md"), ["user", [["user", "added"], ["user", "moved"]]]);
   assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "done", null]]);
   await until(async () => JSON.stringify(await inboxBackupOf(other.id)) === JSON.stringify([["見出し/取り消した案.md", "cancelled"]]));
   await until(async () => JSON.stringify(await inboxBackupOf(project.id)) === JSON.stringify([["済んだ案.md", "done"]]));
-  // 受け箱の外へ動かすと状態・記録は運ばず、元からも外す（戻しても前の状態にならず、誰が入れたかも分からない）
+  // 受け箱の外へ動かすと状態・記録は運ばず、元からも外す（戻しても前の状態にならず、受け箱の外から入れた記録になる）
   assert.equal((await move(project.id, { from: "タスク/受け箱/済んだ案.md", to: "メモ/済んだ案.md", to_project_id: other.id })).status, 200);
   assert.equal((await move(other.id, { from: "メモ/済んだ案.md", to: "タスク/受け箱/済んだ案.md", to_project_id: project.id })).status, 200);
   assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "open", null]]);
-  assert.deepEqual(await recordOf(project.id, "済んだ案.md"), [null, []]);
+  assert.deepEqual(await recordOf(project.id, "済んだ案.md"), ["user", [["user", "added"]]]);
 });
