@@ -42,3 +42,11 @@ export function summarizeStates(states: readonly AgentState[]): { mark: AgentSta
   for (const s of states) counts[s]++;
   return { mark: STATE_STRENGTH.find((s) => counts[s] > 0) ?? null, counts };
 }
+
+/** 状態ごとの数の文（「作業中 1・未読 2」。乗せた文・読み上げに使う）。states の順に並べ、数が 0 の状態は出さない */
+export function stateCountsText(counts: Readonly<Record<AgentState, number>>, states: readonly AgentState[]): string {
+  return states
+    .filter((s) => counts[s] > 0)
+    .map((s) => `${STATE_LOOKS[s].label} ${counts[s]}`)
+    .join("・");
+}

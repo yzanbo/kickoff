@@ -1,6 +1,6 @@
 // タスクの一覧の行の点: タスクにつながるチャット（直につないだ・子チャット・ファイルのチャット）の状態を集める。
 // 点はいちばん強い状態（chat の summaryState）、乗せた文は状態ごとの数。アーカイブしたチャットは数えない
-import { summarizeStates, STATE_LOOKS } from "@shared/chat/stateLooks";
+import { stateCountsText, summarizeStates } from "@shared/chat/stateLooks";
 import { inStateOrder } from "@shared/chat/stateOrder";
 import type { AgentState, Chat } from "@shared/chat/types";
 
@@ -21,7 +21,5 @@ export function taskChatStates(chats: readonly Chat[], stateOf: (chat: Chat) => 
 
 /** 点に乗せたときの文（「チャット 3 件（作業中 1・未読 2）」） */
 export function chatStatesTip(states: readonly AgentState[]): string {
-  const { counts } = summarizeStates(states);
-  const parts = TIP_STATES.filter((s) => counts[s] > 0).map((s) => `${STATE_LOOKS[s].label} ${counts[s]}`);
-  return `チャット ${states.length} 件（${parts.join("・")}）`;
+  return `チャット ${states.length} 件（${stateCountsText(summarizeStates(states).counts, TIP_STATES)}）`;
 }
