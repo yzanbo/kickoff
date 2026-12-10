@@ -7,7 +7,7 @@ import { childDepthLabel } from "@shared/childChats/childDepth";
 import { CARDS_PER_HOST, splitCards } from "@shared/childChats/cardModel";
 import { cx } from "@/foundation/ui/lib/cx";
 import { RunSpecBadge, useModels } from "@/features/ai/ui";
-import { ChatStateMark, chatTitle, openChat, TaskNumber, TaskStateBadge, useChatStates, useChildChats } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark, openChat, useChatStates, useChildChats } from "@/features/chat/ui";
 import { useChildCard } from "./childCards";
 
 /**
@@ -42,15 +42,10 @@ function GrandchildRow({ chat, parentSpec }: { chat: Chat; parentSpec: RunSpec }
   const models = useModels(chat.provider);
   // 孫の要約（その親 = 子チャットごとの店。孫があるときだけ読む）。推論の深さを実際の値・予定で出す（子チャットのカードと同じ決め方）
   const card = useChildCard(chat.parent_chat_id, chat.id);
-  const title = chatTitle(chat.title);
   return (
     <li>
       <button type="button" className={cx("child-card-row", state === "needs_input" && "calling")} data-tip={`${childDepthLabel(2)}「${chatLabelText(chat, "ui")}」を開く`} onClick={() => openChat(chat)}>
-        <span className="child-card-row-name">
-          {chat.task && <TaskNumber task={chat.task} />}
-          {title}
-        </span>
-        {chat.task && <TaskStateBadge state={chat.task.state} />}
+        <ChatLabel chat={chat} nameClassName="child-card-row-name" />
         <span className="child-card-row-kind">{childDepthLabel(2)}</span>
         <RunSpecBadge spec={chatRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null)} parent={parentSpec} />
         <span className={cx("child-card-state", `child-${state}`)}>

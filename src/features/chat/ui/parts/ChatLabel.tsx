@@ -6,24 +6,38 @@ import { TagButton } from "@/foundation/ui/kit/Tag";
 import { open } from "@/foundation/ui/navigation/open";
 import { TaskStateBadge, TaskStateChip } from "./ChatTaskState";
 
-/** タスクの番号（名前の前に薄く。名前の文の先頭に置けば、名前を省略しても切れずに残る） */
-export function TaskNumber({ task }: { task: Pick<ChatTask, "number"> }) {
-  return <span className="chat-task-number">{formatTaskNumber(task.number)}</span>;
+/** タスクの番号（名前の前に薄く。名前の文の先頭に置けば、名前を省略しても切れずに残る。中身は chatLabelParts の number） */
+function TaskNumber({ number }: { number: string }) {
+  return <span className="chat-task-number">{number}</span>;
 }
 
 /**
- * チャットの名前（画面に出す名前はこれで描く。文だけの所は @shared/chat/chatLabel の chatLabelText）。
- * タスクにつながっていれば前に番号（薄め）・後ろに状態のバッジを添え、狭いときは名前だけを省略する（番号とバッジは切らない）。
- * タスクのないチャットと withTask が false（どのタスクかが見出しなどにもう出ている所）は、名前の文だけを返す
+ * チャットの名前（画面に出す名前はこれで描く。文だけの所は @shared/chat/chatLabel の chatLabelText）。タスクにつながっていれば前に番号（薄め）・後ろに状態のバッジを添える。
+ * - 既定: 1 行に並べ、狭いときは名前だけを省略する（番号とバッジは切らない）
+ * - nameClassName: 番号と名前をその入れ物に入れ、状態のバッジは入れ物の外の後ろに置く（名前を 2 行で省く・チップに収めるなど、折り返し・省き方を使う側の CSS で決める所。
+ *   番号は名前の文の頭なので省いても残り、バッジは省く名前と一緒に切れない。ボードのカード・子チャットのカード・チャットのチップ）
+ * タスクのないチャットと withTask が false（どのタスクかが見出しなどにもう出ている所）は、名前の文だけ（nameClassName があればその入れ物に入れる）
  */
-export function ChatLabel({ chat, withTask = true }: { chat: ChatLabelSource; withTask?: boolean }) {
+export function ChatLabel({ chat, withTask = true, nameClassName }: { chat: ChatLabelSource; withTask?: boolean; nameClassName?: string }) {
   const parts = chatLabelParts(chat, "ui");
-  if (!withTask || !chat.task || parts.state === null) return parts.name;
+  const task = withTask && parts.number !== null && parts.state !== null ? { number: parts.number, state: parts.state } : null;
+  if (nameClassName !== undefined) {
+    return (
+      <>
+        <span className={nameClassName}>
+          {task && <TaskNumber number={task.number} />}
+          {parts.name}
+        </span>
+        {task && <TaskStateBadge state={task.state} />}
+      </>
+    );
+  }
+  if (!task) return parts.name;
   return (
     <span className="chat-label">
-      <TaskNumber task={chat.task} />
+      <TaskNumber number={task.number} />
       <span className="chat-label-name">{parts.name}</span>
-      <TaskStateBadge state={parts.state} />
+      <TaskStateBadge state={task.state} />
     </span>
   );
 }

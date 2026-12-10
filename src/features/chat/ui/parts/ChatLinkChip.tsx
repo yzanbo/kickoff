@@ -4,13 +4,11 @@ import { chatLabelText } from "@shared/chat/chatLabel";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { chatTitle } from "@/features/chat/ui/chatTitle";
 import { openChat } from "@/features/chat/ui/open/openChat";
 import { ChatStateMark } from "@/features/chat/ui/state/ChatStateMark";
 import { useChatStates } from "@/features/chat/ui/state/chatStates";
 import { useKnownChat } from "@/features/chat/ui/store/knownChats";
-import { TaskNumber } from "./ChatLabel";
-import { TaskStateBadge } from "./ChatTaskState";
+import { ChatLabel } from "./ChatLabel";
 
 /**
  * チャットのチップ 1 つ（状態の印と名前。押すと開く: 子・兄弟チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル。openChat）
@@ -22,11 +20,7 @@ function ChatLinkChip({ chat }: { chat: Chat }) {
   return (
     <button type="button" className={cx("child-chat-chip pill", `child-${state}`)} title={`${kind}「${chatLabelText(chat, "ui")}」を開く`} onClick={() => openChat(chat)}>
       <MessagesSquare size={12} aria-hidden />
-      <span className="child-chat-chip-title">
-        {chat.task && <TaskNumber task={chat.task} />}
-        {chatTitle(chat.title)}
-      </span>
-      {chat.task && <TaskStateBadge state={chat.task.state} />}
+      <ChatLabel chat={chat} nameClassName="child-chat-chip-title" />
       <span className="child-chat-chip-state">
         {/* 状態の印はサイドバーの行・タブと同じ（作業中のリング・回答待ちの！・未読と失敗の点） */}
         <ChatStateMark chat={chat} />

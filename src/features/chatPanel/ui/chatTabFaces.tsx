@@ -3,10 +3,9 @@
 // タスクにつながるチャットは、名前の前に番号・後ろに状態のバッジ（項目によらずいつも。名前の一部として見せる。タスクのまとまりの中だけ出さない: TASK_LABEL_FIELD）
 import type { HTMLAttributes } from "react";
 import { Paperclip } from "lucide-react";
-import { chatLabelText } from "@shared/chat/chatLabel";
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { chatLabelParts, chatLabelText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
-import { StatusSlot, TaskStateBadge, chatTitle, useKnownChat } from "@/features/chat/ui";
+import { StatusSlot, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
 import { ChildActivityMark } from "@/features/childChats/ui";
 import type { PanelTab, TabFaceProps } from "@/features/panel/ui";
 import { draftTitleOf, useNewChatDraft } from "@/features/composer/ui";
@@ -28,9 +27,16 @@ const stateFace = (agent: TabAgentState | undefined, show: (field: string) => bo
   unread: agent !== undefined && (agent.state === "unread" || agent.state === "failed" || agent.unread),
 });
 
-/** タスクにつながるチャットの番号（名前の前に薄く。名前を省いても残す）と状態のバッジ（名前の後ろ。名前が細りすぎるタブでは外す） */
-const taskFace = (chat: Chat | undefined, show: (field: string) => boolean) =>
-  chat?.task && show(TASK_LABEL_FIELD) ? { prefix: formatTaskNumber(chat.task.number), marks: <TaskStateBadge state={chat.task.state} />, marksKey: chat.task.state } : {};
+/**
+ * 名前（いまのチャットの名前。タブの列は欄の状態が変わったときだけ描き直る）と、タスクにつながるチャットの番号（名前の前に薄く。名前を省いても残す）と
+ * 状態のバッジ（名前の後ろ。名前が細りすぎるタブでは外す）。部品はサイドバーの行などと同じ chatLabelParts から作る（チャットがまだ届いていなければ、タブが覚えた名前のまま）
+ */
+const labelFace = (chat: Chat | undefined, show: (field: string) => boolean) => {
+  if (!chat) return {};
+  const parts = chatLabelParts(chat, "ui");
+  if (parts.number === null || parts.state === null || !show(TASK_LABEL_FIELD)) return { label: parts.name };
+  return { label: parts.name, prefix: parts.number, marks: <TaskStateBadge state={parts.state} />, marksKey: parts.state };
+};
 
 /**
  * 子孫の子チャットの印を名前の後ろに（チャットのタブは子・孫…、子チャットのタブはその下の孫…）。作業中・回答待ちの色付きの印は「状態」、
@@ -50,8 +56,7 @@ export function ChatTabFace({ tab, show, base, groupOf, render }: FaceOf<"chat">
   return render({
     ...stateFace(agent, show),
     // 名前とグループはいまのチャットから（タブの列は欄の状態が変わったときだけ描き直る）
-    label: chat ? chatTitle(chat.title) : undefined,
-    ...taskFace(chat, show),
+    ...labelFace(chat, show),
     group: chat ? groupOf(tab.projectId, chat.group_id) : undefined,
     title,
     after: activityOf(chat?.id, show),
@@ -84,8 +89,7 @@ export function ChildTabFace({ tab, show, render }: FaceOf<"child">) {
   const agent = useTabAgentState(tab);
   return render({
     ...stateFace(agent, show),
-    label: child ? chatTitle(child.title) : undefined,
-    ...taskFace(child, show),
+    ...labelFace(child, show),
     after: activityOf(tab.childId, show),
     attrs: prefetchAttr(tab.childId),
   });

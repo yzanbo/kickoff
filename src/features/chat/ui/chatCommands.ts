@@ -1,5 +1,5 @@
 // キーで動かすチャットの操作（宣言は keys.ts の chatCommands。どれも既定のキーはない）: 押したキーがどれか・チャットに操作する・名前をその場で変え始める所
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { chatLabelParts } from "@shared/chat/chatLabel";
 import { CHAT_TITLE_MAX, type Chat } from "@shared/chat/types";
 import { commandHandler, matchKeyOf } from "@/foundation/ui/commands";
 import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
@@ -34,7 +34,7 @@ export function runChatCommand(action: ChatCommandAction, chat: Chat, { bulk, re
 
 /** 名前を聞いて変える（見出しを隠している・名前を出さない画面（ノートのチャット）のとき。タスクのチャットは番号を欄の前に固定で出し、名前だけを直す） */
 async function askChatName(chat: Chat): Promise<void> {
-  const prefix = chat.task ? formatTaskNumber(chat.task.number) : undefined;
+  const prefix = chatLabelParts(chat, "ui").number ?? undefined;
   const answer = await prompt({ title: "チャットの名前を変更", label: "名前", initial: chat.title, prefix, confirmLabel: "変更", maxLength: CHAT_TITLE_MAX });
   if (answer) await chatsApi.renameChat(chat.id, answer.value.trim()).catch(reportFailure("名前を変更できませんでした"));
 }

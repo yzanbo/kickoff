@@ -10,7 +10,7 @@ import { matchKeyOf } from "@/foundation/ui/commands";
 import { opensItem } from "@/foundation/ui/kit/list/itemKeyActions";
 import { RunSpecBadge } from "@/features/ai/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
-import { ChatStateMark, childCardAttach, TaskNumber, TaskStateBadge, useOptionalTimelineNav } from "@/features/chat/ui";
+import { ChatLabel, ChatStateMark, childCardAttach, useOptionalTimelineNav } from "@/features/chat/ui";
 import { revealInParent } from "@/features/childChats/ui/askChild";
 import { ChildInlineView } from "./ChildInlineView";
 import { ChildCardActions } from "./ChildCardActions";
@@ -39,7 +39,7 @@ const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
  */
 export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number }) {
   const c = useChildChatCard(chat, parentId);
-  const { state, card, folded, title, inline, inWindow, inSide, elsewhere, open } = c;
+  const { state, card, folded, inline, inWindow, inSide, elsewhere, open } = c;
   // 乗せたときの説明の名前は、タスクの番号と状態も添える
   const label = chatLabelText(chat, "ui");
   return (
@@ -88,11 +88,7 @@ export function ChildChatCard({ chat, parentId }: { chat: Chat; parentId: number
           </span>
           <span className="child-card-kind">子チャット</span>
           {/* タスクの番号は名前の頭に（省いても残る）、状態のバッジは名前の横に */}
-          <span className="child-card-name">
-            {chat.task && <TaskNumber task={chat.task} />}
-            {title}
-          </span>
-          {chat.task && <TaskStateBadge state={chat.task.state} />}
+          <ChatLabel chat={chat} nameClassName="child-card-name" />
           {!folded && <RunSpecBadge spec={c.spec} parent={c.parentSpec} />}
           <span className={cx("child-card-state", `child-${state}`)}>
             <ChatStateMark chat={chat} />
