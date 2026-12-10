@@ -2,6 +2,7 @@ import { askApproval, isAllowed, PLAN_MODE_DECLINED } from "@/features/ai/core/p
 import type { GateOutcome, ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { changeAsTool } from "./items";
 import { writeKey } from "./preToolUse";
+import { askProtectedWrite, protectedTargets } from "./protectedWrites";
 import { isUnsandboxedCommand, SANDBOX_EXIT_DECLINED } from "./sandboxExit";
 import type {
   ApprovalDecision,
@@ -18,7 +19,7 @@ import type {
  * Codex の app-server からの頼み（承認・質問）に答える。
  * 承認の決まりは on-request（ふだんのコマンド・ファイルの変更は Codex の砂場の中で聞かずに流れ、守りと権限モードは PreToolUse のフック = preToolUse.ts で当てる）。
  * ここに来るのは砂場から出る頼みだけ: コマンドを砂場の外で流す → 決まったコマンド（Bash の砂場の unsandboxedCommands）だけ通し、ほかは断る /
- * 書ける場所の外へのファイルの変更 → 守りの門（params.gate）と権限モード（フックで許した書く先は聞き直さない）。
+ * 書ける場所の外へのファイルの変更 → 守りの門（params.gate）と権限モード（フックで許した書く先は聞き直さない）。守る場所（.codex など。protectedWrites.ts）は権限モードによらず聞く。
  * Codex の承認の答えには理由を渡す欄がないので、断った理由は turn/steer でいまの作業に伝える（steer）
  */
 
@@ -76,6 +77,9 @@ async function fileChangeApproval(deps: ApprovalDeps, p: FileChangeApprovalParam
   if (paths.every((target) => deps.approvedWrites.has(writeKey(deps.params.cwd, target)))) return { decision: "accept" };
   const guarded = await deps.params.gate.guardWrites(paths, { toolUseId: p.itemId });
   if (guarded && !guarded.allow) return { decision: toDecision(deps, guarded, what) };
+  // 守る場所（フックで許していないもの）は権限モードによらず聞く（フックを通らない変更でも Auto mode で黙って許さない）
+  const protectedPaths = protectedTargets(deps.params, paths).filter((target) => !deps.approvedWrites.has(writeKey(deps.params.cwd, target)));
+  if (protectedPaths.length > 0) return { decision: toDecision(deps, await askProtectedWrite(deps, protectedPaths, { toolUseId: p.itemId }), what) };
   if (guarded) return { decision: "accept" };
   const shown = changes[0] ? changeAsTool(changes[0]) : { name: "Write", input: { file_path: paths[0] } };
   const input = { ...shown.input, ...(changes.length > 1 ? { files: changes.map((c) => c.path) } : {}) };
@@ -104,7 +108,15 @@ async function permissionsApproval(deps: ApprovalDeps, p: PermissionsApprovalPar
     return { permissions: {}, scope: "turn" };
   }
   const granted = { ...(p.permissions.network ? { network: p.permissions.network } : {}), ...(p.permissions.fileSystem ? { fileSystem: p.permissions.fileSystem } : {}) };
-  if (writes.length > 0 && deps.params.permissionMode !== "auto") {
+  // 守る場所を書けるようにする頼みは、権限モードによらず聞く（Auto mode で許すと、シェルから .codex/config.toml・.git/hooks を書ける）
+  const protectedDirs = protectedTargets(deps.params, writes, { folders: true });
+  if (protectedDirs.length > 0) {
+    const outcome = await askProtectedWrite(deps, protectedDirs, { toolUseId: p.itemId, folders: true });
+    if (!outcome.allow) {
+      toDecision(deps, outcome, what);
+      return { permissions: {}, scope: "turn" };
+    }
+  } else if (writes.length > 0 && deps.params.permissionMode !== "auto") {
     const decision = await askApproval(deps, { kind: "permission", toolName: "Write", input: { file_path: writes[0], folders: writes }, description: p.reason ?? what, canRemember: false, toolUseId: p.itemId });
     if (!isAllowed(decision)) return { permissions: {}, scope: "turn" };
   }

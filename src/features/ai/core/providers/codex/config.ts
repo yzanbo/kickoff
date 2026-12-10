@@ -78,6 +78,20 @@ const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];
 const GIT_PROTECTED = ["hooks", "config"];
 
 /**
+ * 書くと次の会話から（git のフックは git を動かしたときに）砂場の外で動く設定になりうる、守る場所（権限プロファイルで読むだけにした場所と同じ）:
+ * 作業場所と書けるフォルダの直下の .git・.agents・.codex・.aws、書ける .git のフックと設定。ここへのファイルの変更は権限モードによらず聞く（protectedWrites.ts）。
+ * 計画モードはもともと書かせないので空。利用者が砂場なしを選んだら（:danger-full-access。シェルからも書ける）単独の Codex と同じく聞かないので空
+ */
+export function codexProtectedDirs(params: ProviderTurnParams): string[] {
+  if (params.permissionMode === "plan" || params.sandboxOff) return [];
+  const writable = writableRootsOf(params);
+  return [
+    ...[params.cwd, ...writable].flatMap((root) => PROTECTED_SUBDIRS.map((sub) => path.join(root, sub))),
+    ...writable.filter((dir) => path.basename(dir) === ".git").flatMap((dir) => GIT_PROTECTED.map((sub) => path.join(dir, sub))),
+  ];
+}
+
+/**
  * 権限プロファイルのファイルの扱い。後に書いたものが同じ場所の前の扱いを上書きする順に並べる:
  * 書けるフォルダの直下の .git など（read）→ 書けるフォルダ（write。共有の .git が入っていれば作業場所の .git も書ける = いまと同じ）
  * → 書ける .git の中のフックと設定（read）→ 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ Kickoff の保存先（deny）とその中の例外（read・write。

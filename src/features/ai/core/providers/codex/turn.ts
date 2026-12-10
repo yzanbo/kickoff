@@ -158,7 +158,7 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
   let stopper: Stopper | null = null;
   try {
     // 守りを当てる PreToolUse のフックの HTTP サーバー（hooks.ts）。URL と鍵は app-server の環境で渡す
-    hook = await startHookServer(createPreToolUseHandler({ params, cb, approvedWrites }));
+    hook = await startHookServer(createPreToolUseHandler({ params, cb, signal, approvedWrites }));
     const { args, env } = appServerLaunch(deps.baseEnv, params, hook);
     rpc = await openSession({
       spawn: deps.spawn,
