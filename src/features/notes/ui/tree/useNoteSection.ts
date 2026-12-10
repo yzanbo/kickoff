@@ -8,15 +8,12 @@ import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { openableFolders, topLevelPaths, visibleTreePaths, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
 import { openExternal } from "@/foundation/ui/external/native";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { mapTabs } from "@/features/panel/ui";
 import type { NoteArea } from "@shared/notes/areas";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { useNoteList } from "@/features/notes/ui/store";
 import { storage } from "@/features/notes/ui/storage";
 import { showAiHiddenIntro } from "@/features/notes/ui/aiHiddenNotes";
 import { buildNoteTree, filterNotes, parentOf } from "@/features/notes/ui/notePaths";
-import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
-import { trashedNoteTab } from "@/features/notes/ui/notePanel";
 import { useNoteFolders } from "./useNoteFolders";
 import { followMovedNote, useNoteActions } from "./useNoteActions";
 import { dropNotes, transferNotes } from "./noteTransfer";
@@ -27,6 +24,7 @@ import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import type { NoteMoveTarget } from "./NoteListMenu";
 import { creatableFolder, type NoteMenuTarget } from "./noteRowModel";
 import type { NoteRenaming } from "./NoteTree";
+import { useNoteTasks } from "@/features/notes/ui/noteTasks";
 
 /** 欄の開閉の覚え方（hooks/useFold の場所とキー。defaultOpen: 覚えていないときに開いているか） */
 export interface NoteSectionFold {
@@ -103,6 +101,8 @@ export function useNoteSection(props: NoteSectionProps) {
   const tree = buildNoteTree(entries ?? []);
   // 「フォルダをすべて開く / 閉じる」で扱うフォルダ（隠しフォルダは中を読まないので開かない）
   const dirs = openableFolders(tree);
+  // 行の右のタスクの状態のバッジ（AI に見せないノートの欄には出さない）
+  const { badgeOf } = useNoteTasks(projectId, area, entries);
   const found = query.trim() ? filterNotes(entries ?? [], query) : null;
   const dir = list.data?.dir ?? "";
   const hasNotes = Boolean(entries?.some((e) => !e.dir));
@@ -141,14 +141,9 @@ export function useNoteSection(props: NoteSectionProps) {
       } else void select(path, true);
       startRename(path);
     },
-    // 開いているノート（とその入ったフォルダ）の名前を変える・動かす・ゴミ箱に入れる前も聞く（右の欄・別ウィンドウで開いているものも）
-    beforeChange: (path) => confirmLeaveNotesUnder(projectId, area, path),
     onMoved: (from, to) => followMovedNote({ projectId, area, from, to }),
-    onTrashed: (path) => {
-      mapTabs("note", trashedNoteTab(projectId, area, path));
-      // まとめてゴミ箱に入れると続けて呼ばれるので、いま覚えている値から外す
-      folders.forget(path);
-    },
+    // まとめてゴミ箱に入れると続けて呼ばれるので、いま覚えている値から外す
+    onTrashed: (path) => folders.forget(path),
   });
 
   // 欄の外で作ったノートの名前を変え始める（一覧が届く前でも、届いて行ができたら欄になる）
@@ -233,5 +228,5 @@ export function useNoteSection(props: NoteSectionProps) {
   useEffect(() => {
     if (props.newNoteRequest) takeNewNoteRequest();
   }, [props.newNoteRequest]);
-  return { actions, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
+  return { actions, badgeOf, showHidden, clearPicks, createFolder, createNote, dir, dirs, dragPaths, dropInto, dropTarget, fold, folders, found, hasNotes, hidden, importFiles, isSelected, list, menu, moveTo, multi, openInNewTabs, planning, rename, section, setTrashOpen, toggleFold, trashOpen, renaming, reveal, rowClick, rowMenu, setDropTarget, setPlanning, setRenaming, startRename, tree };
 }

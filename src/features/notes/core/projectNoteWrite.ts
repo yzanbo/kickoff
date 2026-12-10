@@ -57,7 +57,7 @@ export function writeProjectNoteToolGroup(d: Pick<NoteToolDeps, "store" | "dirOf
                 });
                 // 聞いている間に、まだなかったノートができていたら上書きしない（作るのは同じ名前があれば断る create）
                 if (stat) await d.notes.write(project, rel, input.content, null);
-                else await d.notes.create(project, rel, { dir: false, content: input.content });
+                else await d.notes.create(project, rel, { dir: false, content: input.content }, "notes", "ai");
                 return `プロジェクト「${project.name}」のノート「${rel}」を${stat ? "書き換えました" : "作りました"}（ノートのフォルダ: ${dir}）。`;
               },
             }),

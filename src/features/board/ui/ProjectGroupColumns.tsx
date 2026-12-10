@@ -25,6 +25,7 @@ export function ProjectGroupColumns({
   list,
   foldPlace,
   render,
+  beforeMove,
 }: {
   projectId: number;
   chats: readonly Chat[];
@@ -34,10 +35,12 @@ export function ProjectGroupColumns({
   foldPlace: string;
   /** カード（ボード）・行（リスト）の描き方 */
   render: (chat: Chat) => ReactNode;
+  /** グループを移す前に流すもの（プロジェクトのボードのタスクのレーンの中: レーンのタスクにつなぐ。false ならグループも移さない） */
+  beforeMove?: (chats: Chat[]) => Promise<boolean>;
 }) {
   const groups = useGroups(projectId);
   // グループの名前の変更・削除・並べ替え・ドロップの状態と操作（絞り込みは全プロジェクトのボードのものを使う）
-  const board = useGroupBoard({ projectId, groups });
+  const board = useGroupBoard({ projectId, groups, beforeMove });
   // 列の中は、ボードの並び順で
   const { compare } = useChatSort([projectId]);
   // 列の分け方の「グループ×状態」なら、グループの中を状態でも分けて小見出しで区切る

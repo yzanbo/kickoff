@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { STATE_STRENGTH } from "./state";
-import { COLUMN_LOOKS, STATE_LOOKS, summarizeStates } from "./stateLooks";
+import { COLUMN_LOOKS, STATE_LOOKS, stateCountsText, summarizeStates } from "./stateLooks";
 
 test("summarizeStates: STATE_STRENGTH の順でいちばん強い状態を印にする", () => {
   assert.equal(summarizeStates(["read", "unread", "running"]).mark, "running");
@@ -20,4 +20,11 @@ test("summarizeStates: 状態ごとの数が合い、空なら印は null", () =
 
 test("列の文と色は、同じ状態の文と色と同じ", () => {
   for (const column of ["running", "needs_input", "unread", "read", "failed"] as const) assert.deepEqual(COLUMN_LOOKS[column], STATE_LOOKS[column]);
+});
+
+test("stateCountsText: 渡した順に、数が 0 の状態を飛ばして「作業中 1・未読 2」の形にする", () => {
+  const { counts } = summarizeStates(["unread", "running", "unread", "read"]);
+  assert.equal(stateCountsText(counts, ["running", "needs_input", "unread"]), "作業中 1・未読 2");
+  assert.equal(stateCountsText(counts, ["read", "running"]), "既読 1・作業中 1");
+  assert.equal(stateCountsText(counts, ["failed"]), "");
 });

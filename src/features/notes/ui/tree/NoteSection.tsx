@@ -107,6 +107,7 @@ export function NoteSection(props: NoteSectionProps) {
             dropTarget={s.dropTarget}
             onDropTarget={s.setDropTarget}
             renaming={s.renaming}
+            badgeOf={s.badgeOf}
             onStartRename={(node) => s.startRename(node.path)}
             onRename={(node, name) => void s.rename(node, name)}
             onRenameEnd={() => s.setRenaming(null)}

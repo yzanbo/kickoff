@@ -1,0 +1,18 @@
+/* 参考資料を足すポップオーバー（features/tasks/detail/RefAddButton）: 種類・先・メモの欄を縦に並べ、足すボタンは右下 */
+@layer feature {
+  .task-ref-form {
+    width: min(360px, calc(100vw - 32px));
+    padding: 12px 14px;
+  }
+
+  .task-ref-form form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .task-ref-form-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+}

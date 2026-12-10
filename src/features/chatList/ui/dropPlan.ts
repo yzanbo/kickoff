@@ -1,4 +1,6 @@
+import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
+import { ancestors } from "@shared/foundation/tree";
 import { topmostChats } from "./selection/selectionModel";
 
 // ドラッグで運んだチャット（1 件か、選んでいた複数）を落とし先がどう扱うかの判断（純粋。サイドバー・ボードの落とし先と下の欄の「移動」で共通）
@@ -182,6 +184,62 @@ export function planGroupDrop<T extends DropChat>(
     else if (c.group_id !== groupId) plan.move.push(c);
   }
   return verdictOf(plan, groupPlanSize(plan) === 0, skips, MOVE_WORDS);
+}
+
+/** タスクのまとまりへ落としたときに扱うもの（link = つなぐ・つなぎ替える（relink はそのうちほかのタスクにつながっているものの数）/ unlink = 外す。どちらも先祖から順） */
+export interface TaskDropPlan<T> {
+  link: T[];
+  relink: number;
+  unlink: T[];
+}
+
+/** 判断に使う項目（つないだタスクも見る） */
+export type TaskDropChat = DropChat & Pick<Chat, "task">;
+
+/** アーカイブ済みのチャットはつながない（右クリックの「タスクにつなぐ…」も出さない） */
+const ARCHIVED_LINK_REASON = "アーカイブ済みのチャットはタスクにつなげません";
+const LINK_WORDS = { not: "つなぎません", cannot: "つなげません" };
+const UNLINK_WORDS = { not: "外しません", cannot: "外せません" };
+
+/** 先祖を先に並べる（親をつなぐ・外すと引き継いでいる子チャットも付いてくるので、扱う側が親の応答を見て済んだ子を飛ばせるように） */
+function ancestorsFirst<T extends DropChat>(chats: readonly T[], parentOf: (id: number) => number | null): T[] {
+  // 壊れた親の並び（輪）でも止まる。深さは 64 で打ち切る
+  const depth = (id: number) => ancestors(id, (p) => parentOf(p) ?? undefined, { max: 64 }).length;
+  return chats.map((chat) => ({ chat, d: depth(chat.id) })).sort((a, b) => a.d - b.d).map((x) => x.chat);
+}
+
+/**
+ * タスクのまとまり（サイドバーのタスク別の見出し・ボードのタスクのレーン・タブのまとまり）へ落としたとき（task が null = タスクなしなら外す）。
+ * つなぐ: もうそのタスクにつながっているものは何もしない・アーカイブ済みは除いて知らせる。ほかのタスクにつながっているもの（子チャット・ファイルのチャットも）は
+ * つなぎ替える（relink に数え、確かめは扱う側）。外す: つながっていないものは何もしない・タスクのフォルダの中のファイルのチャットは外せないので除いて知らせる。
+ * チャットそのものは変えないので、作業中・子チャットでもできる。選んだ子チャットは除かず先祖から順に並べる。ほかのプロジェクトのチャットは pass（外側のプロジェクトのまとまりへ）。
+ * アーカイブ済みのものを、もう入っているまとまりへ落としただけ（つなぐ・外すもの・除いたものがない）なら pass（外側のアーカイブから戻す落とし先へ）
+ */
+export function planTaskDrop<T extends TaskDropChat>(
+  dragged: readonly T[],
+  { projectId, task }: { projectId: number; task: { number: number } | null },
+  lookup: Pick<DropLookup<T>, "parentOf">,
+): DropVerdict<TaskDropPlan<T>> {
+  if (dragged.length === 0) return { kind: "ignore" };
+  if (mixedProjects(dragged)) return { kind: "blocked", reason: MIXED_PROJECTS_REASON };
+  if (dragged[0].project_id !== projectId) return { kind: "pass" };
+  const plan: TaskDropPlan<T> = { link: [], relink: 0, unlink: [] };
+  const skips: Skip[] = [];
+  for (const c of ancestorsFirst(dragged, lookup.parentOf)) {
+    if (task === null) {
+      if (c.task?.link === "file") skips.push({ label: "ファイルのチャットの", reason: FILE_CHAT_NOTE });
+      else if (c.task) plan.unlink.push(c);
+    } else if (c.task?.number !== task.number) {
+      if (c.archived_at) skips.push({ label: "アーカイブ済みの", reason: ARCHIVED_LINK_REASON });
+      else {
+        plan.link.push(c);
+        if (c.task) plan.relink += 1;
+      }
+    }
+  }
+  const nothing = plan.link.length + plan.unlink.length === 0;
+  if (nothing && skips.length === 0 && dragged.some((c) => c.archived_at)) return { kind: "pass" };
+  return verdictOf(plan, nothing, skips, task === null ? UNLINK_WORDS : LINK_WORDS);
 }
 
 /**

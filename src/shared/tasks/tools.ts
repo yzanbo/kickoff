@@ -1,0 +1,112 @@
+// タスクの AI のツール（kickoff_chat の list_tasks・read_task・edit_inbox・create_task・edit_task・check_step・link_chat・propose_task）の、
+// コア・画面・スマホで共有する名前・種類の引数と、記録の行に出す文。確かめを出したツールの結果には確かめの印（proposalMark）を書く
+import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
+import { taskNumberLabel } from "@shared/chat/chatTask";
+import { PROPOSAL_KIND_LABELS } from "./types";
+
+/** 受け箱の候補の変え方（edit_inbox の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ） */
+export const INBOX_EDIT_KINDS = ["add", "move", "trash"] as const;
+export type InboxEditKind = (typeof INBOX_EDIT_KINDS)[number];
+const INBOX_EDIT_KIND_LABELS: Record<InboxEditKind, string> = { add: "候補を足す", move: "候補を動かす", trash: "候補をゴミ箱へ" };
+
+/** タスクの変え方（edit_task の kind。edit_step・remove_step はステップを確定する前だけ。start は実行待ち → 実行中） */
+export const TASK_EDIT_KINDS = ["add_step", "edit_step", "remove_step", "add_ref", "remove_ref", "rename", "cancel_reason", "start"] as const;
+export type TaskEditKind = (typeof TASK_EDIT_KINDS)[number];
+const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
+  add_step: "ステップを足す",
+  edit_step: "ステップを直す",
+  remove_step: "ステップを消す",
+  add_ref: "参考資料を足す",
+  remove_ref: "参考資料を外す",
+  rename: "名前を変える",
+  cancel_reason: "取消の理由を直す",
+  start: "実行中にする",
+};
+
+/** チャットのつなぎ方（link_chat の action。つなぐ・外すのは呼んだチャットだけ） */
+export const LINK_CHAT_ACTIONS = ["link", "unlink"] as const;
+
+/** ツールの結果に書く、出した確かめの印（チャットの確かめのカードが、結果から確かめを引くために読む） */
+export const proposalMark = (id: number) => `（確かめ ID: ${id}）`;
+
+/** ツールの結果から、出した確かめの ID を読む（出せなかった・印がなければ null） */
+export function proposalIdOf(result: string): number | null {
+  const m = /（確かめ ID: (\d+)）/.exec(result);
+  return m ? Number(m[1]) : null;
+}
+
+const str = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+/**
+ * 指したプロジェクト（共通のチャットがほかのプロジェクトを指したときだけ project がある。省けば null）。
+ * 行は記録の引数だけから作るので、ID で指したときは名前を引けず ID のまま出す
+ */
+const projectOf = (input: Record<string, unknown>): string | null =>
+  typeof input.project === "number" && Number.isSafeInteger(input.project) && input.project > 0 ? `プロジェクト ID ${input.project}` : str(input.project) || null;
+/** 引数の番号の表示（「0063」。ほかのプロジェクトを指していれば「kickoff 0063」。番号でなければ空） */
+const numberOf = (input: Record<string, unknown>): string =>
+  typeof input.number === "number" && Number.isSafeInteger(input.number) && input.number > 0 ? taskNumberLabel(input.number, projectOf(input)) : "";
+/** 番号のない行の頭に、ほかのプロジェクトを指していれば「kickoff の」を付ける */
+const inProject = (input: Record<string, unknown>, text: string): string => {
+  const project = projectOf(input);
+  return project === null ? text : text ? `${project} の${text}` : project;
+};
+/** 種類の呼び名（知らない値なら空） */
+const labelOf = <K extends string>(labels: Record<K, string>, value: unknown): string => (typeof value === "string" && Object.hasOwn(labels, value) ? labels[value as K] : "");
+const joinParts = (...parts: string[]): string => parts.filter(Boolean).join(" ");
+
+/** 一覧を読む（「「設計」・済・取消も」。ほかのプロジェクトなら「kickoff の「設計」」） */
+function describeListTasks(input: Record<string, unknown>): string {
+  const query = str(input.query);
+  return inProject(input, [query && `「${query}」`, input.include_closed === true && "済・取消も"].filter(Boolean).join("・"));
+}
+
+/** 受け箱の候補（「候補を足す: 見出し/タイトル」「候補を動かす: a.md」） */
+function describeEditInbox(input: Record<string, unknown>): string {
+  const label = labelOf(INBOX_EDIT_KIND_LABELS, input.kind);
+  const target = input.kind === "add" ? [str(input.heading), str(input.title)].filter(Boolean).join("/") : str(input.path);
+  return [label, inProject(input, target)].filter(Boolean).join(": ");
+}
+
+/** タスクを作る（名前か、受け箱の候補から） */
+function describeCreateTask(input: Record<string, unknown>): string {
+  const from = str(input.from_inbox);
+  return inProject(input, from ? `受け箱の「${from}」から` : str(input.name));
+}
+
+/** 確かめ（「0063 済にする」「受け箱の a.md 候補を取消にする」） */
+function describeProposeTask(input: Record<string, unknown>): string {
+  const label = labelOf(PROPOSAL_KIND_LABELS, input.kind);
+  const inbox = str(input.inbox_path);
+  return joinParts(numberOf(input) || (inbox && inProject(input, `受け箱の ${inbox}`)), label);
+}
+
+/** タスクのツールの表示（コアのツールの名前と title にも同じ値を使う） */
+export const TASK_TOOLS = {
+  list: aiToolViewOf("mcp__kickoff_chat__list_tasks", "タスクの一覧を見る", describeListTasks),
+  read: aiToolViewOf("mcp__kickoff_chat__read_task", "タスクを読む", numberOf),
+  inbox: aiToolViewOf("mcp__kickoff_chat__edit_inbox", "受け箱を変える", describeEditInbox),
+  create: aiToolViewOf("mcp__kickoff_chat__create_task", "タスクを作る", describeCreateTask),
+  edit: aiToolViewOf("mcp__kickoff_chat__edit_task", "タスクを変える", (input) => joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind))),
+  check: aiToolViewOf("mcp__kickoff_chat__check_step", "ステップにチェック", (input) => joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : "") + (input.checked === false ? "（外す）" : "")),
+  link: aiToolViewOf("mcp__kickoff_chat__link_chat", "チャットをタスクにつなぐ", (input) => numberOf(input) + (input.action === "unlink" ? "（外す）" : "")),
+  propose: aiToolViewOf("mcp__kickoff_chat__propose_task", "タスクの確かめを出す", describeProposeTask),
+} as const;
+
+/** タスクの機能のツールの表示の表 */
+export const TASK_TOOL_VIEWS: readonly AiToolView[] = Object.values(TASK_TOOLS);
+
+/** スマホの propose_task の行に添える文（スマホには押す確かめのカードを出さないので、押す場所を伝える） */
+const PROPOSAL_ELSEWHERE_NOTE = "パソコンのタスクの画面で押せます";
+
+/**
+ * propose_task の結果で確かめを出せたか（結果が届いていて、失敗でなく、確かめの印がある）。パソコンはこのとき押す確かめのカードを出し
+ * （tasks の contributes.ts の hasCard）、カードを出さないスマホはツールの行に押す場所を添える（proposalNoteOf）
+ */
+export function proposalMade(result: { content: string; is_error: boolean } | undefined): boolean {
+  return result !== undefined && !result.is_error && proposalIdOf(result.content) !== null;
+}
+
+/** 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。propose_task で確かめを出せたとき（proposalMade）だけ */
+export function proposalNoteOf(toolName: string, result: { content: string; is_error: boolean }): string | null {
+  return toolName === aiToolId(TASK_TOOLS.propose) && proposalMade(result) ? PROPOSAL_ELSEWHERE_NOTE : null;
+}

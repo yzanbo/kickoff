@@ -6,13 +6,14 @@ import type { UploadStore } from "@/features/attachments/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { AiWorkplaceDeps } from "./aiWorkplace";
-import { createMover } from "./move";
+import { createMover, type ProjectMoved } from "./move";
 import { reserveMove } from "./reserve";
 import { workplaceMoveRoutes } from "./routes";
 import type { RunningTerminalsPort } from "./target";
 import { workplaceMoveTurnParts, workplaceToolGroup } from "./tools";
 
 export type { RunningTerminalsPort } from "./target";
+export type { ProjectMoved } from "./move";
 
 export interface WorkplaceMoveDeps {
   chat: Pick<ChatApi, "store" | "runner" | "addTurnContributor" | "sessionTrash" | "chatParam">;
@@ -28,12 +29,24 @@ export interface WorkplaceMoveApi {
   move: ReturnType<typeof createMover>;
   /** 作業場所で動いている内蔵ターミナルを聞く関数を受ける（terminal が createTerminal の中で登録する） */
   provideRunningTerminals(port: RunningTerminalsPort): void;
+  /** チャットをほかのプロジェクトへ移したときを聞く（子チャットもそれぞれ。tasks が createTasks の中で登録し、タスクとのつながりを外す） */
+  onProjectMoved(fn: (moved: ProjectMoved) => void): void;
 }
 
 /** 作業場所の移動: 移す関数・ルート（別のプロジェクトへ・作業場所・予約の取り消し）・AI が作業場所を移す予約のツール（move_workplace・cancel_workplace_move）と、移したあと最初の実行に添える知らせ */
 export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFeature<WorkplaceMoveApi> {
   const { store, runner, sessionTrash } = deps.chat;
-  const move = createMover({ store, providers: deps.ai.providers, sessionTrash, runner, uploads: deps.uploads });
+  const projectMoved: ((moved: ProjectMoved) => void)[] = [];
+  const move = createMover({
+    store,
+    providers: deps.ai.providers,
+    sessionTrash,
+    runner,
+    uploads: deps.uploads,
+    projectMoved: (moved) => {
+      for (const fn of projectMoved) fn(moved);
+    },
+  });
   let running: RunningTerminalsPort | null = null;
   const terminals = () => running;
   const { workplace } = k;
@@ -58,7 +71,7 @@ export function createWorkplaceMove(k: Kernel, deps: WorkplaceMoveDeps): CoreFea
   };
   return {
     name: "workplaceMove",
-    api: { move, provideRunningTerminals: (port) => void (running = port) },
+    api: { move, provideRunningTerminals: (port) => void (running = port), onProjectMoved: (fn) => void projectMoved.push(fn) },
     aiTools: [workplaceToolGroup({ store, reservations, isBusy: (chatId) => runner.isBusy(chatId), terminals })],
     routes: [workplaceMoveRoutes({ store, runner, move, terminals, workplace, chatParam: deps.chat.chatParam })],
   };

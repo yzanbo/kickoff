@@ -1,4 +1,4 @@
-// プロジェクトの画面の表（拡張点 projectViews）: ボード・チャット・ファイル・検索・変更・履歴・ノート・DB・Docker・GitHub・CI・ゴミ箱・ブラウザ。
+// プロジェクトの画面の表（拡張点 projectViews）: ボード・チャット・ファイル・検索・変更・履歴・ノート・タスク・DB・Docker・GitHub・CI・ゴミ箱・ブラウザ。
 // 持ち主の機能が ui/contributes.ts で登録し、真ん中の画面（ProjectPage と見出しの切り替え ProjectViewSwitch）・ツールパネル・チャットの右の欄が同じ表を引く
 import type { LucideIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
@@ -16,12 +16,13 @@ import { inDesktopApp } from "@/foundation/ui/lib/desktopApp";
 export type ProjectViewPlace = "center" | "toolPanel" | "chatSide";
 
 /** タブの列のまとまり（同じまとまりは薄い地でつなぎ、外へはまとまりごと動かす） */
-export const PROJECT_VIEW_GROUPS = ["work", "code", "notes", "db", "docker", "github", "ci", "trash", "browser"] as const;
+export const PROJECT_VIEW_GROUPS = ["work", "code", "notes", "tasks", "db", "docker", "github", "ci", "trash", "browser"] as const;
 export type ProjectViewGroup = (typeof PROJECT_VIEW_GROUPS)[number];
 export const PROJECT_VIEW_GROUP_LABELS: Record<ProjectViewGroup, string> = {
   work: "チャット",
   code: "コード",
   notes: "ノート",
+  tasks: "タスク",
   db: "DB",
   docker: "Docker",
   github: "GitHub",

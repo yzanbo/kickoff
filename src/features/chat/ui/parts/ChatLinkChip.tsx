@@ -1,25 +1,32 @@
 import "./ChatLinkChip.css";
 import { MessagesSquare } from "lucide-react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
-import { chatTitle } from "@/features/chat/ui/chatTitle";
+import { useProjects } from "@/features/projects/ui";
 import { openChat } from "@/features/chat/ui/open/openChat";
+import { useOptionalChatScreen } from "@/features/chat/ui/screen/chatScreen";
 import { ChatStateMark } from "@/features/chat/ui/state/ChatStateMark";
 import { useChatStates } from "@/features/chat/ui/state/chatStates";
 import { useKnownChat } from "@/features/chat/ui/store/knownChats";
+import { ChatLabel } from "./ChatLabel";
 
 /**
- * チャットのチップ 1 つ（状態の印と名前。押すと開く: 子・兄弟チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル。openChat）
+ * チャットのチップ 1 つ（状態の印と名前。押すと開く: 子・兄弟チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル。openChat）。
+ * 共通のチャットがほかのプロジェクトに作ったチャットは、番号の前にそのプロジェクトの名前を付ける（「kickoff 0063」）
  */
 function ChatLinkChip({ chat }: { chat: Chat }) {
   const { stateOf } = useChatStates();
+  const { projectName } = useProjects();
+  const screen = useOptionalChatScreen();
   const state = stateOf(chat);
   const kind = chat.parent_chat_id === null ? "チャット" : "子チャット";
+  const project = screen && screen.projectId !== chat.project_id ? projectName(chat.project_id) : null;
   return (
-    <button type="button" className={cx("child-chat-chip pill", `child-${state}`)} title={`${kind}「${chatTitle(chat.title)}」を開く`} onClick={() => openChat(chat)}>
+    <button type="button" className={cx("child-chat-chip pill", `child-${state}`)} title={`${kind}「${chatLabelText(chat, "ui", { project })}」を開く`} onClick={() => openChat(chat)}>
       <MessagesSquare size={12} aria-hidden />
-      <span className="child-chat-chip-title">{chatTitle(chat.title)}</span>
+      <ChatLabel chat={chat} nameClassName="child-chat-chip-title" project={project} />
       <span className="child-chat-chip-state">
         {/* 状態の印はサイドバーの行・タブと同じ（作業中のリング・回答待ちの！・未読と失敗の点） */}
         <ChatStateMark chat={chat} />

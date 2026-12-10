@@ -9,6 +9,7 @@ import { TRANSCRIPT_HANDOFF_LINE } from "@shared/chat/boundaries";
 import { providerAtEvent, providerBoundaries, providerSwitchLine } from "@shared/providerSwitch/providerSwitch";
 import { createToolText } from "@shared/chat/toolText";
 import { denyReasonText, hasDenyReason } from "@shared/chat/denyReason";
+import { proposalNoteOf } from "@shared/tasks/tools";
 import { AI_TOOL_VIEWS } from "@/app/shared/aiToolViews";
 import { hasMath } from "./richPages";
 
@@ -18,7 +19,8 @@ export type TimelineItem =
   | { kind: "assistant"; id: number; text: string; math: boolean; provider?: ProviderId }
   /** AI が描いた図（いちばん新しい中身。書いている途中・失敗なら visual が null で text に様子） */
   | { kind: "visual"; id: number; visual: ChatVisual | null; text: string }
-  | { kind: "tool"; id: number; name: string; summary: string; state: "running" | "ok" | "error" }
+  /** note: 行の下に添える文（AI が出したタスクの確かめは、押す場所。スマホには押すカードを出さない） */
+  | { kind: "tool"; id: number; name: string; summary: string; state: "running" | "ok" | "error"; note?: string }
   /** 自分が答えた内容（label: 吹き出しの上のバッジ。「質問への回答」か「拒否の理由」） */
   | { kind: "answer"; id: number; label: string; text: string }
   /** completed: 最後まで終わった作業（子チャットでは、その最後の返答を親チャットに渡せる） */
@@ -50,7 +52,8 @@ const TURN_END_LABELS: Record<TurnEndStatus, string> = { completed: "終わり�
 /** 記録から画面の行を作る（サブエージェントの中の発言・ツール・思考・セッションの始まりは出さない） */
 export function timelineOf(events: readonly ChatEvent[], currentProvider?: ProviderId): TimelineItem[] {
   const items: TimelineItem[] = [];
-  const tools = new Map<string, Extract<TimelineItem, { kind: "tool" }>>();
+  // 呼び出し ID → 行と、ツールの名前（結果が届いたときに添える文を決めるため）
+  const tools = new Map<string, { item: Extract<TimelineItem, { kind: "tool" }>; name: string }>();
   // AI が描いた図（描いた呼び出しの位置に、いちばん新しい中身で出す。描き直しの位置は 1 行のお知らせ）
   const visuals = collectVisuals(events);
   const visualCalls = new Map<string, Extract<TimelineItem, { kind: "visual" | "notice" }>>();
@@ -76,13 +79,17 @@ export function timelineOf(events: readonly ChatEvent[], currentProvider?: Provi
           items.push(item);
         } else if (!e.data.parent) {
           const item = { kind: "tool" as const, id: e.id, name: toolText.toolLabel(e.data.name), summary: toolText.describeToolInput(e.data.name, (e.data.input ?? {}) as Record<string, unknown>).replace(/\s+/g, " ").trim(), state: "running" as const };
-          tools.set(e.data.id, item);
+          tools.set(e.data.id, { item, name: e.data.name });
           items.push(item);
         }
         break;
       case "tool_result": {
-        const item = tools.get(e.data.tool_use_id);
-        if (item) item.state = e.data.is_error ? "error" : "ok";
+        const tool = tools.get(e.data.tool_use_id);
+        if (tool) {
+          tool.item.state = e.data.is_error ? "error" : "ok";
+          const note = proposalNoteOf(tool.name, e.data);
+          if (note !== null) tool.item.note = note;
+        }
         const drawn = visualCalls.get(e.data.tool_use_id);
         if (drawn) {
           const visual = visuals.get(visualIdOf(e.data.content) ?? "");

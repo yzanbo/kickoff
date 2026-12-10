@@ -1,6 +1,6 @@
 // kickoff_chat の組（チャットを AI が操作するツール）の並び（order）。chat のツールは定義ごと家系（aiChatEdit.ts）・開く（open.ts）・読む（read.ts）・消す（remove.ts）、
 // 画面に頼む組は chatOpenTools.ts。
-// 砂場の診断（guard。order 10）・開く組のノート 40・共通のチャットのノートの場所 41・ファイル 42・差分 43・SQL 45・定型文 60・ノートを動かす 61・ターミナル 70・通知の notify_user（order 100）・使用枠の get_usage（ai。order 50）のように、機能が CoreFeature.aiTools で出す組もレジストリが同じ並びに入れる（同じ order ならここの組が先）
+// 砂場の診断（guard。order 10）・開く組のノート 40・共通のチャットのノートの場所 41・ファイル 42・差分 43・SQL 45・定型文 60・ノートを動かす 61・タスク 65・ターミナル 70・通知の notify_user（order 100）・使用枠の get_usage（ai。order 50）のように、機能が CoreFeature.aiTools で出す組もレジストリが同じ並びに入れる（同じ order ならここの組が先）
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { Bus } from "@/foundation/core/bus";
 import type { ApprovalCenter } from "@/features/chat/core/approvals";

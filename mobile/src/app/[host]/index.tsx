@@ -5,6 +5,7 @@ import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { isActiveUserProject, isCommonProject } from "@shared/projects/kinds";
 import { Pressable, SectionList, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { ChatLabel } from "../../chat/ChatLabel";
 import { chatSections, newChatTarget } from "../../lib/hostState";
 import { useHosts } from "../../state/hosts";
 import { useHostState } from "../../state/useHostState";
@@ -55,9 +56,7 @@ export default function ChatListScreen() {
           <Pressable onPress={() => router.push(`${base}/chat/${item.chat.id}`)} style={({ pressed }) => [{ paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border }, pressed && { backgroundColor: colors.hover }]}>
             <View style={ui.row}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TONE_COLORS[STATE_LOOKS[item.state].tone] }} />
-              <Text style={[ui.text, { flex: 1 }]} numberOfLines={1}>
-                {item.chat.title}
-              </Text>
+              <ChatLabel chat={item.chat} nameStyle={ui.text} style={{ flex: 1 }} />
               {item.state !== "read" && <Text style={[ui.muted, { color: TONE_COLORS[STATE_LOOKS[item.state].tone] }]}>{STATE_LOOKS[item.state].label}</Text>}
             </View>
           </Pressable>

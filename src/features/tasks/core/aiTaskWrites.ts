@@ -1,0 +1,217 @@
+// タスクの AI のツールの変えるもの（edit_inbox・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
+// AI に許す範囲（確定したステップは足すだけ・聞かずに移せるのは実行待ち → 実行中だけ・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
+// タスクを消す・ほかのチャットをつなぐ・受け箱の候補を済・取消にするのは入れない
+import path from "node:path";
+import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
+import type { Chat } from "@shared/chat/types";
+import type { Project } from "@shared/projects/types";
+import { stepProgress } from "@shared/tasks/flow";
+import { taskNameOf } from "@shared/tasks/names";
+import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
+import { TASK_TOOLS, type InboxEditKind, type TaskEditKind } from "@shared/tasks/tools";
+import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
+import type { AiTurn } from "@/foundation/core/aiTools/tool";
+import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import type { TaskRow } from "./db/tasks";
+
+type Turn = Pick<AiTurn, "chatId" | "ask" | "workdir">;
+type ProjectRef = string | number;
+
+/** edit_task の引数（承認カードにそのまま見せるので、型の別名にして Record に渡せるようにする） */
+type EditTaskInput = {
+  kind: TaskEditKind;
+  number: number;
+  project?: ProjectRef;
+  text?: string;
+  step_id?: number;
+  after?: number | null;
+  ref_kind?: TaskRefKind;
+  target?: string;
+  ref_project?: ProjectRef;
+  memo?: string;
+  ref_id?: number;
+  name?: string;
+  reason?: string;
+};
+
+/** 実行中にできないときの理由（実行待ちでないタスク。移せるのは人の確かめ。label は taskRef） */
+function startRefused(row: TaskRow, label: string): string {
+  if (row.state === "considering") return `${label}は検討中です。先にステップを下書きして、タスク化の確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
+  return `${label}は${TASK_STATE_LABELS[row.state]}です。続けるなら、戻す確かめ（propose_task の restore）を出してください（戻すのは利用者）。`;
+}
+
+export function createTaskWrites(d: TaskToolDeps) {
+  /**
+   * 参考資料にするタスク（target = 番号。ref_project = そのプロジェクトで、省けば変えるタスクと同じ。指せるのは呼んだチャットが読めるプロジェクトだけ）。
+   * 先の書き方（ほかのプロジェクトなら「プロジェクト ID:番号」）と、結果の文の呼び名（呼んだチャットから見て、ほかのプロジェクトなら番号の前に名前）
+   */
+  const refTaskOf = (input: EditTaskInput, turn: Turn, self: Chat, project: Project, given: string): { target: string; what: string } => {
+    const number = positiveNumberOf(given.trim());
+    if (number === null) throw new Error("ref_kind: task の target はタスクの番号だけです（ほかのプロジェクトのタスクは ref_project でプロジェクトを指します）");
+    const owner = input.ref_project === undefined ? project : toolTarget(d, turn, input.ref_project).project;
+    const t = d.service.tasks.get(owner.id, number);
+    if (!t) throw new Error(`タスク ${taskNumberLabel(number, otherProjectName(self, owner))} は見つかりません（list_tasks で番号を確かめてください）`);
+    return { target: taskRefTarget(owner.id, t.number, project.id), what: taskRef(t, otherProjectName(self, owner)) };
+  };
+
+  /** label は taskRef（共通のチャットからほかのプロジェクトを指せば、番号の前にプロジェクトの名前） */
+  const stepOf = (row: TaskRow, label: string, stepId: number): TaskStep => {
+    const step = d.service.tasks.steps.get(row.id, stepId);
+    if (!step) throw new Error(`${label}にステップ ID ${stepId} はありません（read_task で ID を確かめてください）`);
+    return step;
+  };
+
+  return {
+    /** 受け箱の候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
+    async inbox(input: { kind: InboxEditKind; project?: ProjectRef; title?: string; heading?: string | null; content?: string; path?: string }, turn: Turn): Promise<string> {
+      const { self, project } = toolTarget(d, turn, input.project);
+      const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.inbox, input, what);
+      const inboxDir = d.service.inboxDirOf(project);
+      switch (input.kind) {
+        case "add": {
+          const title = need(input.title, "title", input.kind);
+          await approve(`受け箱に候補「${title}」を足す`);
+          const item = await d.structure.addInbox(project, { title, heading: input.heading ?? null, content: input.content }, "ai");
+          return `受け箱に候補「${item.path}」を足しました（ファイル: \`${path.join(inboxDir, item.path)}\`）。`;
+        }
+        case "move": {
+          const rel = need(input.path, "path", input.kind);
+          if (input.title === undefined && input.heading === undefined) throw new Error("kind: move には title か heading が要ります");
+          await d.service.inboxItem(project, rel);
+          await approve(`受け箱の候補「${rel}」を動かす`);
+          const item = await d.structure.moveInbox(project, rel, { title: input.title, heading: input.heading }, "ai");
+          return item.path === rel ? `受け箱の候補「${rel}」は、もともとその名前です。` : `受け箱の候補「${rel}」を「${item.path}」に動かしました（ノートのチャットと確かめも付いていきます）。`;
+        }
+        case "trash": {
+          const rel = need(input.path, "path", input.kind);
+          await d.service.inboxItem(project, rel);
+          await approve(`受け箱の候補「${rel}」をゴミ箱へ入れる`);
+          await d.structure.trashInbox(project, rel);
+          return `受け箱の候補「${rel}」を Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
+        }
+      }
+    },
+
+    /** タスクを作る（名前か受け箱の候補から。番号付きのフォルダを作って検討中に） */
+    async create(input: { project?: ProjectRef; name?: string; from_inbox?: string }, turn: Turn): Promise<string> {
+      const { self, project } = toolTarget(d, turn, input.project);
+      const name = input.name?.trim() || null;
+      const from = input.from_inbox?.trim() || null;
+      if ((name === null) === (from === null)) throw new Error("name か from_inbox のどちらか 1 つを渡してください");
+      if (from !== null && (await d.service.inboxItem(project, from)).state !== "open") throw new Error(`受け箱の候補「${from}」は済・取消なので、タスクにできません（戻すのは利用者）`);
+      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `受け箱の候補「${from}」からタスクを作る` : `タスク「${name}」を作る`);
+      const row = await d.structure.create(project, from !== null ? { from_inbox: from } : { name: name! }, "ai");
+      return `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。このチャットでこのタスクの作業をするなら、link_chat でつないでください。`;
+    },
+
+    /** タスクを変える（ステップ・参考資料・名前・取消の理由・実行中にする） */
+    async edit(input: EditTaskInput, turn: Turn): Promise<string> {
+      const { self, project } = toolTarget(d, turn, input.project);
+      const row = d.service.require(project, input.number);
+      const label = taskRef(row, otherProjectName(self, project));
+      const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.edit, input, `${label}の${what}`);
+      switch (input.kind) {
+        case "add_step": {
+          const text = need(input.text, "text", input.kind);
+          if (input.after != null) stepOf(row, label, input.after);
+          await approve(`ステップに「${text}」を足す`);
+          const step = await d.edits.steps.add(project, row.number, text, input.after, "ai");
+          return `${label}にステップ「${step.text}」（ID ${step.id}）を足しました。`;
+        }
+        case "edit_step":
+        case "remove_step": {
+          const step = stepOf(row, label, need(input.step_id, "step_id", input.kind));
+          const editing = input.kind === "edit_step";
+          // 確定したステップは足すだけ（完了条件を消されて「済にしますか？」が出ないように、消す・書き換えるは人が押す確かめ）
+          if (row.steps_confirmed_at !== null) {
+            throw new Error(`${label}のステップは確定済みなので、AI は${editing ? "書き換え" : "消せ"}ません。propose_task の edit_steps（${editing ? "replace" : "remove"}）で確かめを出してください（押すのは利用者）`);
+          }
+          if (editing) {
+            const text = need(input.text, "text", input.kind);
+            await approve(`ステップ ID ${step.id} を「${text}」に直す`);
+            await d.edits.steps.setText(project, row.number, step.id, text, "ai");
+            return `${label}のステップ ID ${step.id} を「${text.trim()}」に直しました。`;
+          }
+          await approve(`ステップ ID ${step.id}「${step.text}」を消す`);
+          await d.edits.steps.remove(project, row.number, step.id, "ai");
+          return `${label}のステップ ID ${step.id}「${step.text}」を消しました。`;
+        }
+        case "add_ref": {
+          const kind = need(input.ref_kind, "ref_kind", input.kind);
+          const given = need(input.target, "target", input.kind);
+          if (input.ref_project !== undefined && kind !== "task") throw new Error("ref_project は ref_kind: task のときだけ使えます");
+          const pointed = kind === "task" ? refTaskOf(input, turn, self, project, given) : null;
+          const body = { kind, target: pointed?.target ?? d.views.refTargetOf(project, kind, given, turn.workdir), memo: input.memo ?? null };
+          // 自分自身・もうある先などは、承認を聞く前に断る
+          const target = d.edits.refs.prepare(project, row.number, body);
+          const what = pointed?.what ?? `${TASK_REF_KIND_LABELS[kind]}「${target}」`;
+          await approve(`参考資料に${what}を足す`);
+          const ref = await d.edits.refs.add(project, row.number, body, "ai");
+          const missing = await d.views.refMissing(project, ref);
+          return `${label}の参考資料に${what}（ID ${ref.id}）を足しました。${missing ? "ただし、いまは見つかりません（パスを確かめてください）。" : ""}`;
+        }
+        case "remove_ref": {
+          const refId = need(input.ref_id, "ref_id", input.kind);
+          if (!d.service.tasks.refs.get(row.id, refId)) throw new Error(`${label}に参考資料 ID ${refId} はありません（read_task で ID を確かめてください）`);
+          await approve(`参考資料 ID ${refId} を外す`);
+          await d.edits.refs.remove(project, row.number, refId, "ai");
+          return `${label}の参考資料 ID ${refId} を外しました。`;
+        }
+        case "rename": {
+          const name = need(input.name, "name", input.kind);
+          await approve(`名前を「${name}」に変える`);
+          const renamed = await d.structure.rename(project, row.number, name, "ai");
+          return `${label}の名前を「${taskNameOf(renamed.folder)}」に変えました（フォルダ: \`${d.service.folderPathOf(project, renamed.folder)}\`）。`;
+        }
+        case "cancel_reason": {
+          const reason = need(input.reason, "reason", input.kind);
+          await approve("取消の理由を直す");
+          await d.edits.setCancelReason(project, row.number, reason, "ai");
+          return `${label}の取消の理由を直しました。`;
+        }
+        case "start": {
+          if (row.state === "running") return `${label}は、もう実行中です。`;
+          if (row.state !== "ready") throw new Error(startRefused(row, label));
+          await approve("状態を実行中にする");
+          await d.edits.setState(project, row.number, "running", "ai");
+          return `${label}を実行中にしました。`;
+        }
+      }
+    },
+
+    /** ステップのチェックを入れる・外す（実行中で全部入ったら、済の確かめを案内する） */
+    async check(input: { number: number; step_id: number; checked?: boolean; project?: ProjectRef }, turn: Turn): Promise<string> {
+      const { self, project } = toolTarget(d, turn, input.project);
+      const row = d.service.require(project, input.number);
+      const label = taskRef(row, otherProjectName(self, project));
+      const step = stepOf(row, label, input.step_id);
+      const checked = input.checked ?? true;
+      if ((step.checked_at !== null) === checked) return `ステップ ID ${step.id} は、もうチェックが${checked ? "入っています" : "外れています"}。`;
+      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.check, input, `${label}のステップ ID ${step.id} のチェックを${checked ? "入れる" : "外す"}`);
+      await d.edits.steps.check(project, row.number, step.id, checked, "ai");
+      const steps = d.service.tasks.steps.list(row.id);
+      const done = steps.filter((s) => s.checked_at !== null).length;
+      const all = d.service.require(project, row.number).state === "running" && done === steps.length;
+      return [
+        `${label}のステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, steps.length)}）。`,
+        ...(all ? ["全部のステップにチェックが入りました。終わったなら、済の確かめ（propose_task の done）を出してください（済にするのは利用者）。"] : []),
+      ].join("");
+    },
+
+    /** 呼んだチャットをつなぐ・外す（つなぐのはどこにもつながっていないときだけ。ほかのタスクにつながっていればつなぎ替えの確かめを案内する） */
+    async link(input: { number: number; action?: "link" | "unlink"; project?: ProjectRef }, turn: Turn): Promise<string> {
+      const { self, project } = toolTarget(d, turn, input.project);
+      const row = d.service.require(project, input.number);
+      if (self.project_id !== project.id) throw new Error(OTHER_PROJECT_LINK);
+      if (input.action === "unlink") {
+        d.chats.unlink(project, row.number, self.id, "ai");
+        return `このチャットを${taskRef(row)}から外しました。`;
+      }
+      const now = d.chats.linkOf(self);
+      if (now?.task.id === row.id) return `このチャットは、もう${taskRef(row)}につながっています。`;
+      if (now) throw new Error(`このチャットは${taskRef(now.task)}につながっています。つなぎ替えるなら、propose_task の relink_chat で確かめを出してください（押すのは利用者）`);
+      d.chats.link(project, row.number, self.id, "ai", false);
+      return `このチャットを${taskRef(row)}につなぎました。`;
+    },
+  };
+}

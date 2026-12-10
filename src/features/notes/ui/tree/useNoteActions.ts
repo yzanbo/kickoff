@@ -1,12 +1,10 @@
-import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { NEW_NOTE_EXTENSIONS, NOTE_KIND_EXTENSIONS, noteExtensionOf, newHtmlNote, newNoteContent, type NewNoteKind } from "@shared/notes/kinds";
 import { datedNoteName, safeNoteName } from "@shared/notes/names";
 import { notesApi } from "@/features/notes/ui/api";
 import { runEach } from "./runEach";
 import { errorMessage } from "@shared/foundation/errors";
 import { invalidateNoteList, noteListStore } from "@/features/notes/ui/store";
-import { alert, reportFailure, type ConfirmOptions } from "@/foundation/ui/kit/ask";
-import { confirmUnlessSkipped } from "@/foundation/ui/kit/confirmUnlessSkipped";
+import { alert, reportFailure } from "@/foundation/ui/kit/ask";
 import { readSetting, writeSetting } from "@/foundation/ui/storage";
 import { storage } from "@/features/notes/ui/storage";
 import { baseName, isUnder, joinPath, remapPrefix } from "@shared/foundation/path";
@@ -19,7 +17,8 @@ import { mapTabs } from "@/features/panel/ui";
 import { postWindowMessage } from "@/foundation/ui/navigation/windowBus";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { createOncePerMove, foldersAfterTransfer, foldersShowing, noteMoveKey } from "./noteMoveModel";
-import { isCommonProjectId } from "@/features/projects/ui";
+import { confirmTrash, moveNoteToTrash, trashNote, trashNotice } from "@/features/notes/ui/noteTrash";
+import { confirmLeaveNotesUnder } from "@/features/notes/ui/noteLeave";
 import { moveNoteDrafts } from "@/features/notes/ui/chat/noteChatStartDraft";
 
 /** 新しく作るノート・フォルダの仮の名前（作ったらすぐ一覧で名前を変えてもらう。Finder の「名称未設定フォルダ」と同じ）。ノートは頭に作った日の日付を付ける（datedNoteName） */
@@ -36,20 +35,6 @@ export type NoteRenameResult = "done" | "taken";
  * 書いた名前がそのままファイル名になる。同じフォルダに同じ名前があれば、番号を付けずに知らせて書き直してもらう。拡張子が違えば同じ題名でも作れる）。
  * 終わったら一覧を取り直し（知らせを待たない）、開いているノート・フォルダを付いていかせる（onMoved）。失敗はお知らせで出す
  */
-/** ゴミ箱に入れる前の確かめの、戻せる期間と場所（共通のノートはプロジェクトの「ゴミ箱」の画面がないので、欄の「…」から開く。AI に見せないノートは AI に渡さない別の置き場に入る） */
-function trashNotice(projectId: number, area: NoteArea): string {
-  const where = isCommonProjectId(projectId) ? "共通のノートの欄の「…」の「ゴミ箱を開く」" : "プロジェクトの「ゴミ箱」";
-  const hidden = area === "ai_hidden" ? "（AI に読ませない置き場）" : "";
-  return `Kickoff のゴミ箱${hidden}に ${TRASH_KEEP_DAYS} 日入り、その間は${where}から戻せます。`;
-}
-
-/**
- * ゴミ箱に入れる前の確かめ（やめたら false）。「次からは確かめずにゴミ箱に入れる」で切れる（notes:confirm-trash。ゴミ箱から戻せ、「元に戻す」の知らせも出るため）。
- * 1 件とまとめての両方で同じ設定を使う
- */
-const confirmTrash = (options: ConfirmOptions) =>
-  confirmUnlessSkipped(storage.settings.confirmTrash, { ...options, confirmLabel: "ゴミ箱に入れる", danger: true }, { label: "次からは確かめずにゴミ箱に入れる", backIn: "ノート" });
-
 export function useNoteActions(
   projectId: number,
   area: NoteArea,
@@ -57,16 +42,14 @@ export function useNoteActions(
     onCreated,
     onMoved,
     onTrashed,
-    beforeChange,
     withHidden = false,
   }: {
     /** 作った（ノートは開く・フォルダは開いて、どちらも一覧の行で名前を変え始める） */
     onCreated?: (path: string, dir: boolean) => void;
     /** 名前を変えた・動かした（開いているノート・フォルダのパスを付け替える） */
     onMoved: (from: string, to: string) => void;
+    /** ゴミ箱に入れた（開いているタブはもう閉じてある） */
     onTrashed?: (path: string) => void;
-    /** 名前を変える・動かす・ゴミ箱に入れる前（開いているノートにかかるなら、まだ保存していない書きかけをどうするか聞く。やめたら false） */
-    beforeChange: (path: string) => Promise<boolean>;
     /** 同じ名前の確かめに、隠しファイルも入れた一覧を使う（欄が隠しファイルを出しているとき。出していない方の一覧は読んでいないことがある） */
     withHidden?: boolean;
   },
@@ -75,6 +58,8 @@ export function useNoteActions(
   const refresh = () => invalidateNoteList(projectId, area);
   const entries = () => store.get(projectId).data?.entries ?? [];
   const areaBody = areaField(area);
+  // 名前を変える・動かす前に、開いているノート（とその入ったフォルダ。右の欄・別ウィンドウも）の書きかけをどうするか聞く（やめたら false。ゴミ箱は moveNoteToTrash が同じく聞く）
+  const beforeChange = (path: string) => confirmLeaveNotesUnder(projectId, area, path);
 
   /**
    * 新しいノート（HTML なら、題名の見出しと <style> の入ったひな形から始める）。仮の名前「2026-11-09 無題のノート」（作った日の日付を頭に）ですぐ作る。
@@ -141,19 +126,6 @@ export function useNoteActions(
     await move(path, joinPath(folder, baseName(path)));
   };
 
-  const trash = async (path: string, dir: boolean) => {
-    const ok = await confirmTrash({
-      title: dir ? `フォルダ「${baseName(path)}」をゴミ箱に入れますか？` : `「${baseName(path)}」をゴミ箱に入れますか？`,
-      message: `${dir ? "中のノートもすべてゴミ箱に入ります。" : ""}${trashNotice(projectId, area)}`,
-    });
-    if (!ok || !(await beforeChange(path))) return;
-    await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path, ...areaBody } }).then(({ trash_id }) => {
-      refresh();
-      onTrashed?.(path);
-      showTrashedToast(trash_id, baseName(path));
-    }, reportFailure("ゴミ箱に入れられませんでした"));
-  };
-
   /**
    * いくつかのノートをまとめて動かす（AI のフォルダの整理案）。1 件ずつ順に動かし、失敗したものは飛ばして最後にまとめて返す。
    * 開いているノートの書きかけは、ほかの操作と同じく動かす前に聞く（やめたものは動かさない）
@@ -197,12 +169,12 @@ export function useNoteActions(
     await reportMany("動かせなかったものがあります", failed.map(({ item, error }) => `${baseName(item)}: ${errorMessage(error)}`));
   };
 
-  /** 一覧で選んだいくつかのノート・フォルダを、1 回だけ確かめてからまとめてゴミ箱に入れる（1 つなら trash と同じ） */
+  /** 一覧で選んだいくつかのノート・フォルダを、1 回だけ確かめてからまとめてゴミ箱に入れる（1 つならほかの機能の一覧からと同じ trashNote） */
   const trashMany = async (nodes: readonly { path: string; dir: boolean }[]) => {
     const tops = new Set(topLevelPaths(nodes.map((n) => n.path)));
     const targets = nodes.filter((n) => tops.has(n.path));
     if (targets.length <= 1) {
-      if (targets[0]) await trash(targets[0].path, targets[0].dir);
+      if (targets[0] && (await trashNote(projectId, area, targets[0].path, targets[0].dir))) onTrashed?.(targets[0].path);
       return;
     }
     const names = targets.slice(0, 10).map((n) => `・${baseName(n.path)}${n.dir ? "（フォルダ）" : ""}`);
@@ -214,9 +186,9 @@ export function useNoteActions(
     if (!ok) return;
     const trashed: { id: string; label: string }[] = [];
     const { failed } = await runEach(targets, async ({ path }) => {
-      if (!(await beforeChange(path))) return false;
-      const { trash_id } = await notesApi("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path, ...areaBody } });
-      trashed.push({ id: trash_id, label: baseName(path) });
+      const trashId = await moveNoteToTrash(projectId, area, path);
+      if (trashId === null) return false;
+      trashed.push({ id: trashId, label: baseName(path) });
       onTrashed?.(path);
       return true;
     });
@@ -227,7 +199,7 @@ export function useNoteActions(
     await reportMany("ゴミ箱に入れられなかったものがあります", failed.map(({ item, error }) => `${baseName(item.path)}: ${errorMessage(error)}`));
   };
 
-  return { createNote, createFolder, renameTo, moveInto, moveAllInto, moveMany, trash, trashMany };
+  return { createNote, createFolder, renameTo, moveInto, moveAllInto, moveMany, trashMany };
 }
 
 /** 画面の操作の直後とコアの知らせの、同じ動かしの 2 回目を通さない */

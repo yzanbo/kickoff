@@ -1,12 +1,13 @@
 import { Sparkles, SquareTerminal } from "lucide-react";
 import { dbAskPrompt } from "./dbAsk";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { isAiVisible } from "@shared/database/aiVisibility";
 import { previewRowsSql } from "@shared/database/dbFilter";
 import { qualifiedTable } from "@shared/database/dialect";
 import { DB_TABLE_PAGE_ROWS, type DbConnection, type DbObjectPath, type DbRowFilter, type DbSort } from "@shared/database/types";
 import type { DbTableTab } from "@/features/database/ui/dbClientTabs";
 import { prompt, reportFailure } from "@/foundation/ui/kit/ask";
-import { chatTitle, useChats, useKnownChat, useMainChat } from "@/features/chat/ui";
+import { useChats, useKnownChat, useMainChat } from "@/features/chat/ui";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { askDbInChat, startDbChat } from "./dbChat";
 import { objectPathLabel } from "@/features/database/ui/dbFormat";
@@ -55,7 +56,7 @@ export function AskAiButton({ connection, path, tables, label = "AI に聞く" }
         initial: "new",
         options: [
           { value: "new", label: "新しいチャット" },
-          ...targets.map((c) => ({ value: String(c.id), label: c.id === mainChat?.id ? `このチャット（${chatTitle(c.title)}）` : chatTitle(c.title) })),
+          ...targets.map((c) => ({ value: String(c.id), label: c.id === mainChat?.id ? `このチャット（${chatLabelText(c, "ui")}）` : chatLabelText(c, "ui") })),
         ],
       },
     });

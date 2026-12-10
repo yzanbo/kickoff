@@ -31,6 +31,7 @@ import { createPorts } from "@/features/ports/core/index";
 import { createVisuals } from "@/features/visuals/core/index";
 import { createRemoteImages } from "@/features/remoteImages/core/index";
 import { createNotes, projectNoteFolder, type NotesApi } from "@/features/notes/core/index";
+import { createTasks } from "@/features/tasks/core/index";
 import { createDatabase } from "@/features/database/core/index";
 import { createBrowser } from "@/features/browser/core/index";
 import { deviceEventTypes } from "@shared/foundation/contract";
@@ -131,6 +132,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const worktrees = slot("worktrees", () => createWorktrees(k, { trash: trash().api, projects: projects().api, ai: ai().api, git: git().api, docker: docker().api, chat: chat().api, workplaceMove: workplaceMove().api }));
   const github = slot("github", () => createGitHub(k, { git: git().api, worktrees: worktrees().api, projects: projects().api, chat: chat().api }, env.github));
   const notes = slot("notes", () => createNotes(k, { settings: settings().api, trash: trash().api, projects: projects().api, ai: ai().api, chat: chat().api, attachments: attachments().api, workplaceMove: workplaceMove().api, remoteImages: remoteImages().api }, env.notes));
+  const tasks = slot("tasks", () => createTasks(k, { projects: projects().api, notes: notes().api, chat: chat().api, workplaceMove: workplaceMove().api }));
   const database = slot("database", () => createDatabase(k, { projects: projects().api, ai: ai().api, chat: chat().api, notes: notes().api, docker: docker().api, worktrees: worktrees().api, guard: guard().api }, { ...env.database, secretCipher: env.secretCipher }));
   const terminal = slot("terminal", () => createTerminal(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api, devices: devices().api.store, workplaceMove: workplaceMove().api }, { shell: env.platformParts.terminalShell(), ...env.terminal }));
   const browser = slot("browser", () => createBrowser(k, { chat: chat().api }, { control: env.browser }));
@@ -138,7 +140,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const turnEndNotices = slot("notifications", () => chat().api.runner.onTurnEnded((chatId, outcome) => notifications().api.turnEnded(chatId, outcome.status)));
   const ports = slot("ports", () => createPorts(k, { worktrees: worktrees().api, projects: projects().api, chat: chat().api }, { selfPid: env.hostPid, ...env.ports }));
   /** 並べる順（始める順・止める順の元） */
-  const listed: Slot<CoreFeature>[] = [settings, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, files, git, docker, worktrees, github, notes, database, terminal, browser, ports];
+  const listed: Slot<CoreFeature>[] = [settings, trash, projects, groups, ai, attachments, snippets, userView, notifications, voice, devices, chat, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, ports];
   if (only) {
     for (const name of only) {
       const found = listed.find((s) => s.label === name);
@@ -148,7 +150,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
     if (chat.built && notifications.built) turnEndNotices();
   } else {
     // 作る順（並べる順と違う所がある: 通知・端末はチャットより先に作り、利用者が見ているものはチャットのあと）
-    for (const make of [settings, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, files, git, docker, worktrees, github, notes, database, terminal, browser, turnEndNotices, ports]) make();
+    for (const make of [settings, trash, projects, groups, ai, attachments, snippets, notifications, voice, devices, providerHandoffs, chat, userView, guard, compact, subagents, childChats, visuals, remoteImages, providerSwitch, workplaceMove, queue, files, git, docker, worktrees, github, notes, tasks, database, terminal, browser, turnEndNotices, ports]) make();
   }
   const features = listed.filter((s) => s.built).map((s) => s());
   return {

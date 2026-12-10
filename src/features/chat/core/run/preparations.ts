@@ -118,6 +118,12 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
         throw e;
       });
       const item = { chatId: chat.id, prompt, promptId: messageUuid, ...imagesOf(images) };
+      // 作ったチャットはもう一覧に出ているので、上の機能の準備が失敗しても止めずに動かす（何ができなかったかは会話に残す）
+      try {
+        input.beforeRun?.(chat);
+      } catch (e) {
+        recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）。そのまま始めます` });
+      }
       if (input.prepareSession) inheritThenExecute(chat.id, input.prepareSession, item);
       else void shell.execute(chat.id, item, "message", null);
       return store.chats.get(chat.id)!;

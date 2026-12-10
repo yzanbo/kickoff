@@ -8,7 +8,7 @@ import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { groupedTabField, hiddenTabFields, TAB_FIELD_LABELS, TAB_FIELDS, toggleTabField } from "./tabFields";
 import { ArchivedChatsItem } from "./ArchivedChatsItem";
-import { CHAT_GROUPING_LABELS, CHAT_GROUPINGS, BucketColorItem, CHAT_ORDERS, ORDER_META, useChatLayout } from "@/features/chatList/ui";
+import { CHAT_GROUPING_LABELS, CHAT_GROUPINGS, BucketColorItem, CHAT_ORDERS, isHuedGrouping, ORDER_META, useChatLayout } from "@/features/chatList/ui";
 
 const separator = <div className="menu-separator" role="separator" />;
 
@@ -54,12 +54,12 @@ export function TabDisplayItems({ panel }: { panel: PanelController }) {
               <span className="project-switch-item">{CHAT_GROUPING_LABELS[g]}</span>
             </MenuItem>
           ))}
-          {/* まとめたまとまりの色（色付き / 色なし。まとまりのチップの右クリックにも同じ項目）と名前の省略。まとめないときは効かないので出さない。
-              まとめ方の選択肢と見分けられるよう、上に区切り線を引く */}
+          {/* まとめたまとまりの色（色付き / 色なし。まとまりのチップの右クリックにも同じ項目。タスク別は色を付けないので出さない）と名前の省略。
+              まとめないときは効かないので出さない。まとめ方の選択肢と見分けられるよう、上に区切り線を引く */}
           {grouping !== "none" && (
             <>
               {separator}
-              <BucketColorItem setting={PANEL_TAB_GROUP_COLORS} keepOpen />
+              {isHuedGrouping(grouping) && <BucketColorItem setting={PANEL_TAB_GROUP_COLORS} keepOpen />}
               <ClusterShortItem keepOpen />
             </>
           )}

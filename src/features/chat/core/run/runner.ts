@@ -23,7 +23,7 @@ import type { Bus } from "@/foundation/core/bus";
 import { systemClock, type Clock } from "@/foundation/core/clock";
 import type { Log } from "@/foundation/core/kernel";
 import type { ChatLive, PrepareReason, QueueState } from "@shared/chat/chatLive";
-import { UNTITLED_CHAT_TITLE, type Chat } from "@shared/chat/types";
+import { chatName, type Chat } from "@shared/chat/types";
 import type { SendBody, SendResult } from "@shared/chat/send";
 import type { ProviderId } from "@shared/settings/types";
 import { compactPromptFor } from "@shared/chat/prompts";
@@ -207,7 +207,7 @@ export function createChatRunner(deps: RunnerDeps) {
         .filter((r) => r.busy)
         .map((r) => deps.store.chats.get(r.chatId))
         .filter((c): c is Chat => c !== undefined)
-        .map((c) => ({ id: c.id, title: c.title.trim() || UNTITLED_CHAT_TITLE }))
+        .map((c) => ({ id: c.id, title: chatName(c, "ui") }))
         .sort((a, b) => a.id - b.id);
     },
 

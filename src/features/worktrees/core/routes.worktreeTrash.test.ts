@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { setup } from "@/app/core/testing/testServer";
+import { errorOf, setup } from "@/app/core/testing/testServer";
 import { gitIn, gitRepo } from "@/foundation/core/testing/gitRepo";
 
 type Ctx = ReturnType<typeof setup>;
@@ -78,8 +78,6 @@ test("コミットしていない変更は force なしでは消さない・ロ�
   assert.deepEqual(await trashList(ctx), []);
 });
 
-/** 断られたときの理由（応答の本文の error） */
-const errorOf = (res: { body: unknown }) => (res.body as { error: string }).error;
 const restore = (ctx: Ctx, id: string) => ctx.api("POST /api/trash/:itemId/restore", { params: { itemId: id }, body: {} });
 
 test("ゴミ箱から戻すと、フォルダと git の管理フォルダが元の場所へ戻り、ステージ・コミットしていない変更・無視しているファイルまで消す前と同じになる", async () => {

@@ -1,13 +1,14 @@
 // 通知の中身（純粋な関数）: チャットの完了・失敗・回答待ち・AI からの知らせと CI の失敗を、この Mac の通知の文と、スマホのプッシュの短い文にする。
 // スマホのプッシュには会話の中身を載せない（チャットの名前と状態・本体の ID とチャットの ID だけ。押したら本体から読む）
 import type { Approval } from "@shared/chat/approvalTypes";
-import { UNTITLED_CHAT_TITLE, type Chat } from "@shared/chat/types";
+import { chatLabelText } from "@shared/chat/chatLabel";
+import type { Chat } from "@shared/chat/types";
 import type { Notice, NoticeKind, NoticeTarget } from "@shared/foundation/ipc/notifications";
 
-/** 知らせに出すチャットの名前（子チャットは「子チャット: 」、ノートのチャットは「ノート: 」を頭に） */
-export function noticeChatName(chat: Pick<Chat, "title" | "parent_chat_id" | "note_path">): string {
+/** 知らせに出すチャットの名前（子チャットは「子チャット: 」、ノートのチャットは「ノート: 」を頭に。タスクのチャットは番号と状態を添える） */
+export function noticeChatName(chat: Pick<Chat, "title" | "parent_chat_id" | "note_path" | "task">): string {
   const kind = chat.parent_chat_id !== null ? "子チャット: " : chat.note_path !== null ? "ノート: " : "";
-  return `${kind}${chat.title.trim() || UNTITLED_CHAT_TITLE}`;
+  return `${kind}${chatLabelText(chat, "ui")}`;
 }
 
 const PUSH_STATUS: Record<NoticeKind, string> = {

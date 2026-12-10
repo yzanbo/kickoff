@@ -2,3 +2,4 @@
 export { WorkplaceMoveItem } from "./WorkplacePickFlyout";
 export { WorkplaceMoveChip } from "./WorkplaceMoveChip";
 export { WorkplaceMoveRow } from "./WorkplaceMoveRow";
+export { moveChatWorkplace, workplaceMoveBlock } from "./moveWorkplace";

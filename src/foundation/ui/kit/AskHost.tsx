@@ -70,6 +70,10 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
   const select = req.kind === "choice" ? undefined : req.select;
   const confirmLabel = req.kind === "choice" ? "" : (select?.confirmLabelOf?.(selected) ?? req.confirmLabel ?? (req.kind === "prompt" ? "保存" : "OK"));
   const danger = req.kind === "confirm" && req.danger;
+  // 1 行の入力欄（左に添える文があれば、その右に並べる）
+  const lineInput = req.kind === "prompt" && (
+    <input ref={inputRef} type="text" value={value} placeholder={req.placeholder} maxLength={req.maxLength ?? 200} onChange={(e) => setValue(e.target.value)} />
+  );
 
   const actions = (
     <DialogActions className="app-dialog-actions" cancelRef={cancelRef} onCancel={req.kind === "confirm" && req.hideCancel ? undefined : () => finish(false)}>
@@ -123,15 +127,13 @@ function RequestDialog({ req, onDone }: { req: AskRequest; onDone: () => void })
                 if (value.trim() || req.optional) finish(true);
               }}
             />
+          ) : req.prefix ? (
+            <span className="app-dialog-prefixed">
+              <span className="app-dialog-prefix">{req.prefix}</span>
+              {lineInput}
+            </span>
           ) : (
-            <input
-              ref={inputRef}
-              type="text"
-              value={value}
-              placeholder={req.placeholder}
-              maxLength={req.maxLength ?? 200}
-              onChange={(e) => setValue(e.target.value)}
-            />
+            lineInput
           )}
         </label>
       )}

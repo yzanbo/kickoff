@@ -1,0 +1,60 @@
+/*
+ * タスクの状態のバッジとチップ（features/chat/parts/ChatTaskState）: 色は状態ごとの --task-color で、バッジ・チップは --tag-color（チップやバッジの型 types/tag.css が塗る）、
+ * ボードの列の見出し（.chat-task-tone）は ToneChip の --head-color にする。チャットの名前に添えるもの・タスクの画面・ボードで同じ色にするため、ここ 1 か所で決める。
+ * 太字の行（未読など）の中でも太くしない
+ */
+@layer feature {
+  .chat-task-state {
+    --tag-color: var(--task-color);
+
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--fs-11);
+    font-weight: normal;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .chat-task-state-chip {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* ボードの列の見出し: 包む要素の状態の色を、中の ToneChip の色にする（タスクなしは灰） */
+  .chat-task-tone {
+    display: inline-flex;
+    min-width: 0;
+  }
+
+  .chat-task-tone-chip {
+    --head-color: var(--task-color, var(--extra-muted));
+  }
+
+  .chat-task-state[data-task-state="considering"],
+  .chat-task-tone[data-task-state="considering"] {
+    --task-color: var(--chart-4);
+  }
+
+  .chat-task-state[data-task-state="ready"],
+  .chat-task-tone[data-task-state="ready"] {
+    --task-color: var(--dot-needs-input);
+  }
+
+  .chat-task-state[data-task-state="running"],
+  .chat-task-tone[data-task-state="running"] {
+    --task-color: var(--dot-running);
+  }
+
+  .chat-task-state[data-task-state="done"],
+  .chat-task-tone[data-task-state="done"] {
+    --task-color: var(--dot-unread);
+  }
+
+  .chat-task-state[data-task-state="cancelled"],
+  .chat-task-tone[data-task-state="cancelled"] {
+    --task-color: var(--extra-muted);
+  }
+}

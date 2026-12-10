@@ -15,13 +15,10 @@ import { toolRowViewOf, type ToolRowProps } from "./toolRowViews";
  * 行の引数と開いた中身はツールの見せ方の表（toolRowViewOf）から。開いた中身は、初めて開いたときに作る（色付けもそこから）
  */
 export function ToolItem({ call, rel, running }: { call: ToolCall; rel: (s: string) => string; running: boolean }) {
+  const props = toolRowProps(call, rel);
+  const { input, result: r, content } = props;
   const { name } = call.use.data;
-  const input = (call.use.data.input ?? {}) as Record<string, unknown>;
-  const r = call.result?.data;
-  // ツール検索の `[tool_reference]` のような意味のない結果は出さない
-  const content = r?.content ? visibleToolResult(r.content) : "";
   const view = toolRowViewOf(name, input);
-  const props: ToolRowProps = { call, input, result: r, content, rel, fileArg: (path, label) => <ToolFileArg path={path} label={label} /> };
   const [open, setOpen] = useTimelineOpen(call.use.chat_id, openKey.toolCall(call.use.id));
   /** 開いた中身（中身がなければ・失敗したら結果の文。見せ方が結果も出すなら出さない） */
   const renderDetail = () => {
@@ -56,6 +53,20 @@ export function ToolItem({ call, rel, running }: { call: ToolCall; rel: (s: stri
       {renderDetail}
     </LazyDetails>
   );
+}
+
+/** 見せ方に渡すもの（行の中身と、まとまりの下に出す部品で同じ） */
+export function toolRowProps(call: ToolCall, rel: (s: string) => string): ToolRowProps {
+  const r = call.result?.data;
+  return {
+    call,
+    input: (call.use.data.input ?? {}) as Record<string, unknown>,
+    result: r,
+    // ツール検索の `[tool_reference]` のような意味のない結果は出さない
+    content: r?.content ? visibleToolResult(r.content) : "",
+    rel,
+    fileArg: (path, label) => <ToolFileArg path={path} label={label} />,
+  };
 }
 
 /**

@@ -10,6 +10,25 @@
     line-height: 1.6;
   }
 
+  /* 1 行の入力の左に添える文（チャットのタスクの番号など。入力には含めない） */
+
+  .app-dialog-prefixed {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .app-dialog-prefixed > input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .app-dialog-prefix {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
   /* 「次からはこれにする」のチェック（選択肢のボタンの上） */
 
   .app-dialog-remember {

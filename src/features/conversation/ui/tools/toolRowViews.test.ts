@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
 import { swapContributions } from "@/foundation/ui/points";
-import { toolRowViewOf, toolRowViews, type ToolRowView } from "./toolRowViews";
+import { toolCardOf, toolRowViewOf, toolRowViews, type ToolRowProps, type ToolRowView } from "./toolRowViews";
 
 /** 登録を入れ替えて、終わったら戻す */
 function install(views: ToolRowView[]) {
@@ -30,4 +30,17 @@ test("toolRowViewOf: 中の表が先、登録したものが後（名前でも�
   // 中で持つ見せ方に合えば、登録したものより先
   assert.equal(toolRowViewOf("Bash", { command: "ls" })?.result, "never");
   assert.equal(toolRowViewOf("Bash", {}), shadow);
+});
+
+test("toolCardOf: 見せ方に Card があり、hasCard が出すと言うときだけ部品を返す（hasCard を省けばいつも）", () => {
+  const Card = () => null;
+  const props = (content: string) => ({ content }) as ToolRowProps;
+  const always: ToolRowView = { match: "mcp__x__card", Card };
+  const whenDone: ToolRowView = { match: "mcp__x__card", Card, hasCard: (p) => p.content !== "" };
+  assert.equal(toolCardOf(always, props("")), Card);
+  assert.equal(toolCardOf(whenDone, props("")), null);
+  assert.equal(toolCardOf(whenDone, props("済")), Card);
+  // Card のない見せ方・見せ方のないツールは出さない
+  assert.equal(toolCardOf({ match: "mcp__x__plain", hasCard: () => true }, props("済")), null);
+  assert.equal(toolCardOf(undefined, props("済")), null);
 });

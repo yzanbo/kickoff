@@ -1,0 +1,11 @@
+/* チャットのツールの行の下の 1 行（features/tasks/ui/proposal/ToolCards: つないだ・外した・確かめを読めなかった）。文字は会話の倍率つき */
+@layer feature {
+  .task-tool-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: var(--chat-fs-13);
+  }
+}

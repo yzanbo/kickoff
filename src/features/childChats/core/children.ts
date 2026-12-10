@@ -1,7 +1,7 @@
 // 子チャット: チャットの寄り道の質問を、親に紐づいた別のチャットで聞く（親の作業を止めずに並行して動く。何往復でも会話でき、
 // 結果は自分で選んで親に渡す）。親の会話を引き継ぐなら、親のいまの作業より前に終わったところまでを写して始める（写せなければ記録で引き継ぐ）。
 // 聞くことがなければ（文も添付もない）、会話を引き継いだ子チャットを作るだけで動かさない（開いてから書いて送る）
-import type { Attachment, Chat, ChatOptionsPatch } from "@shared/chat/types";
+import { chatName, type Attachment, type Chat, type ChatOptionsPatch } from "@shared/chat/types";
 import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
@@ -67,7 +67,7 @@ export async function startChildChat(
 ): Promise<Chat> {
   const { store, runner, providers } = deps;
   const project = store.projects.get(parent.project_id);
-  const parentName = parent.title || "（名前なし）";
+  const parentName = chatName(parent, "ai");
   // 子でないところ（兄弟・親のないチャット）に作るときは、親ではなく「作ったチャット」として書く（どこから来たか分かるように）
   const asChild = !input.placement || input.placement.relation === "child";
   // 動かす AI（既定は親と同じ）。違う AI には会話を写せない（会話の記録は AI ごと）ので、引き継がずに依頼の文で始める

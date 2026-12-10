@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeChat } from "@shared/chat/testing";
-import { agentTabKey, chatTab, subagentTab } from "@/features/panel/ui";
-import { chatTabLabel, chatTabWorkplace, reopenChatTab, subagentTabRules } from "./chatTabModel";
+import { makeChat, makeChatTask } from "@shared/chat/testing";
+import { agentTabKey, chatTab, childTab, subagentTab } from "@/features/panel/ui";
+import { chatTabLabel, chatTabWorkplace, childTabLabel, reopenChatTab, subagentTabRules } from "./chatTabModel";
 
 test("名前: チャットは知っているチャットの最新の名前 → タブが覚えた名前 → 「チャット」", () => {
   const t = chatTab({ id: 1, project_id: 1, title: "前の名前" });
@@ -10,6 +10,14 @@ test("名前: チャットは知っているチャットの最新の名前 → �
   assert.equal(chatTabLabel(t, undefined), "前の名前");
   const blank = chatTab({ id: 2, project_id: 1 });
   assert.equal(chatTabLabel(blank, undefined), "チャット");
+});
+
+test("名前: タスクにつながるチャット・子チャットは、文の所の名前に番号と状態を添える（覚えた名前だけのときは名前だけ）", () => {
+  const task = makeChatTask(63);
+  assert.equal(chatTabLabel(chatTab({ id: 1, project_id: 1, title: "前の名前" }), makeChat(1, { title: "移行", task })), "0063 移行 ［検討中］");
+  const child = childTab({ chatId: 1, childId: 2, projectId: 1, title: "開いたときの名前" });
+  assert.equal(childTabLabel(child, makeChat(2, { title: "調べる", task })), "0063 調べる ［検討中］");
+  assert.equal(childTabLabel(child, undefined), "開いたときの名前");
 });
 
 test("サブエージェントのタブ: 同じサブエージェントは 1 つのタブ、名前は開いたときの名前、そのチャットを消したら閉じる", () => {

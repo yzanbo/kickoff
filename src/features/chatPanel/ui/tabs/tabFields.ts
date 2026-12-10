@@ -1,6 +1,6 @@
 import { hiddenItemsOf, toggleHiddenItem } from "@/foundation/ui/lib/hiddenItems";
 import type { SettingValue } from "@/foundation/ui/storage";
-import type { chatListSettings } from "@/features/chatList/ui";
+import { headShownField, type chatListSettings, type HeadShownField } from "@/features/chatList/ui";
 
 // タブに出す項目（タブの列の「表示」のメニューの「タブに出す項目」で、項目ごとに出す・隠すを選ぶ）。
 // 覚えるのは隠した項目だけ（panel:tab-hidden。すべてのパネルで共通）。名前・種類のバッジ（ノート・サブ・子）はいつも出す
@@ -16,15 +16,23 @@ export const TAB_FIELD_LABELS: Record<TabField, string> = {
   worktree: "作業場所（ブランチ）",
 };
 
-/** タブのまとめ方（なし / グループ別 / 作業場所別） */
+/**
+ * タスクの番号と状態（名前の一部なので、表示のメニューの項目にはせず、いつも出す）。タスクのまとまりの中のタブだけは、
+ * まとまりのチップと重なるので出さない（chatList の headShownField のタスク。ChatTabStrip がそのまとまりのタブに渡す show が false を返す）
+ */
+export const TASK_LABEL_FIELD = "task" satisfies HeadShownField;
+
+/** タブのまとめ方（なし / グループ別 / 作業場所別 / タスク別） */
 type TabGrouping = SettingValue<typeof chatListSettings.sections>;
 
 /**
- * まとめ方で、設定にかかわらず隠す項目（グループ別ならグループ・作業場所別なら作業場所。まとまりのチップに出るので、タブに重ねて出さない）。
+ * まとめ方で、設定にかかわらずどのまとまりのタブにも出さない項目（まとまりのチップに出る項目 headShownField のうちタブの項目のもの:
+ * グループ別ならグループ・作業場所別なら作業場所）。タスクの番号と状態はここでは隠さない（固定などほかのまとまりのタブには出し、タスクのまとまりの中だけ出さない）。
  * 隠すのは表示だけで、保存した選び方は変えない（別のまとめ方にすれば、選んだとおりに出る）
  */
 export function groupedTabField(grouping: TabGrouping): TabField | null {
-  return grouping === "group" ? "group" : grouping === "worktree" ? "worktree" : null;
+  const field = headShownField(grouping);
+  return field === "group" || field === "worktree" ? field : null;
 }
 
 /** タブにその項目を出すか（隠した項目と、まとめ方で隠す項目は出さない） */

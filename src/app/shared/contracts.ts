@@ -14,6 +14,7 @@ import { projectEvents } from "@shared/projects/events";
 import { remoteImageEvents } from "@shared/remoteImages/events";
 import { settingsEvents } from "@shared/settings/events";
 import { snippetEvents } from "@shared/snippets/events";
+import { taskEvents } from "@shared/tasks/events";
 import { terminalEvents } from "@shared/terminal/events";
 import { trashEvents } from "@shared/trash/events";
 import { voiceEvents } from "@shared/voice/events";
@@ -35,6 +36,7 @@ export const ALL_EVENT_TABLES = [
   worktreeEvents,
   githubEvents,
   noteEvents,
+  taskEvents,
   databaseEvents,
   terminalEvents,
   portEvents,

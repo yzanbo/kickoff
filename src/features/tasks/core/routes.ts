@@ -1,0 +1,161 @@
+// タスクのルート（取り決めは @shared/tasks/contract.ts）。変える操作は、変えたあとの 1 件の画面か候補を返す
+import { z } from "zod";
+import { taskContract } from "@shared/tasks/contract";
+import type { Project } from "@shared/projects/types";
+import { TASK_SEARCH_MAX } from "@shared/tasks/types";
+import { isTaskPromptKind, type TaskPromptKind } from "@shared/tasks/prompts";
+import { Invalid } from "@/foundation/core/errors";
+import { implement, type Param } from "@/foundation/core/http/implement";
+import { parseId } from "@/foundation/core/http/input";
+import { idsBody } from "@/foundation/core/http/zodParts";
+import type { TaskChats } from "./chats";
+import type { TaskEdits } from "./edits";
+import type { TaskImports } from "./imports";
+import type { TaskProposals } from "./proposals";
+import type { TaskService } from "./service";
+import type { TaskStart } from "./start";
+import type { TaskStructure } from "./structure";
+import {
+  inboxPatchSchema,
+  linkChatSchema,
+  newInboxSchema,
+  newRefSchema,
+  newTaskChatSchema,
+  newStepSchema,
+  newTaskSchema,
+  proposalAnswerSchema,
+  refPatchSchema,
+  stepPatchSchema,
+  taskImportSchema,
+  taskPatchSchema,
+  taskPromptSchema,
+} from "./schemas";
+
+/** 探す文（長すぎるものは断る） */
+const searchQuery = z.object({ q: z.string().max(TASK_SEARCH_MAX).optional() });
+
+/** 番号・ID（正の整数でなければ 400。あるかは処理が確かめる） */
+const numberParam: Param<number> = { parse: parseId };
+
+/** 頼み方の種類（知らない種類は 400） */
+const kindParam: Param<TaskPromptKind> = {
+  parse: (raw) => {
+    if (!isTaskPromptKind(raw)) throw new Invalid("頼み方の種類が正しくありません");
+    return raw;
+  },
+};
+
+export function taskRoutes(d: {
+  projectParam: Param<Project>;
+  service: TaskService;
+  structure: TaskStructure;
+  edits: TaskEdits;
+  proposals: TaskProposals;
+  chats: TaskChats;
+  start: TaskStart;
+  imports: TaskImports;
+}) {
+  const { service: s, structure, edits, proposals, chats, start, imports } = d;
+  return implement(taskContract, {
+    context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
+    "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
+    "GET /api/projects/:projectId/task-search": { query: searchQuery, run: ({ projectId, query }) => s.search(projectId, query.q ?? "") },
+    "GET /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => s.detail(projectId, number) },
+    "POST /api/projects/:projectId/tasks": {
+      body: newTaskSchema,
+      run: async ({ projectId, body }) => {
+        const row = await structure.create(projectId, body, "user");
+        return s.detail(projectId, row.number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number": {
+      body: taskPatchSchema,
+      run: async ({ projectId, number, body }) => {
+        if (body.name !== undefined) await structure.rename(projectId, number, body.name, "user");
+        if (body.state !== undefined) await edits.setState(projectId, number, body.state, "user", { reason: body.cancel_reason });
+        else if (body.cancel_reason !== undefined) await edits.setCancelReason(projectId, number, body.cancel_reason, "user");
+        // 状態を変えられてから（移せなければ上で 400 になり、チャットはそのまま）
+        if (body.archive_chats && (body.state === "done" || body.state === "cancelled")) await chats.archiveChats(projectId, s.require(projectId, number));
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number": { run: ({ projectId, number }) => structure.remove(projectId, number) },
+    "POST /api/projects/:projectId/tasks/:number/confirm": {
+      run: async ({ projectId, number }) => {
+        await edits.confirm(projectId, number, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/steps": {
+      body: newStepSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.steps.add(projectId, number, body.text, body.after, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PUT /api/projects/:projectId/tasks/:number/steps/order": {
+      body: idsBody,
+      run: async ({ projectId, number, body }) => {
+        await edits.steps.reorder(projectId, number, body.ids, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": {
+      body: stepPatchSchema,
+      run: async ({ projectId, number, stepId, body }) => {
+        if (body.text !== undefined) await edits.steps.setText(projectId, number, stepId, body.text, "user");
+        if (body.checked !== undefined) await edits.steps.check(projectId, number, stepId, body.checked, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": {
+      run: async ({ projectId, number, stepId }) => {
+        await edits.steps.remove(projectId, number, stepId, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/refs": {
+      body: newRefSchema,
+      run: async ({ projectId, number, body }) => {
+        await edits.refs.add(projectId, number, body, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": {
+      body: refPatchSchema,
+      run: async ({ projectId, number, refId, body }) => {
+        await edits.refs.setMemo(projectId, number, refId, body.memo, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": {
+      run: async ({ projectId, number, refId }) => {
+        await edits.refs.remove(projectId, number, refId, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/chats": {
+      body: linkChatSchema,
+      run: ({ projectId, number, body }) => {
+        chats.link(projectId, number, body.chat_id, "user", body.relink === true);
+        return s.detail(projectId, number);
+      },
+    },
+    "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": {
+      run: ({ projectId, number, chatId }) => {
+        chats.unlink(projectId, number, chatId, "user");
+        return s.detail(projectId, number);
+      },
+    },
+    "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
+    "GET /api/projects/:projectId/task-prompts": { run: ({ projectId }) => start.prompts(projectId) },
+    "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
+    "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },
+    "POST /api/projects/:projectId/inbox": { body: newInboxSchema, run: ({ projectId, body }) => structure.addInbox(projectId, body, "user") },
+    "PATCH /api/projects/:projectId/inbox": { body: inboxPatchSchema, run: ({ projectId, body }) => edits.inbox.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
+    "GET /api/projects/:projectId/task-proposals": { run: ({ projectId }) => proposals.pending(projectId) },
+    "GET /api/task-proposals/:proposalId": { run: ({ proposalId }) => proposals.get(proposalId) },
+    "POST /api/projects/:projectId/task-proposals/:proposalId/accept": { body: proposalAnswerSchema, run: ({ projectId, proposalId, body }) => proposals.accept(projectId, proposalId, body) },
+    "POST /api/projects/:projectId/task-proposals/:proposalId/reject": { run: ({ projectId, proposalId }) => proposals.reject(projectId, proposalId) },
+  });
+}

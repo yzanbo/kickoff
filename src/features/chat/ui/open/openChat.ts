@@ -1,5 +1,6 @@
 // チャットを開く（子チャットは設定の開き方（右の欄 / 別ウィンドウ）、親のないチャットはチャットのパネル）。右の欄は、いちばん上の親のチャットの画面の右の欄（孫・ひ孫も同じ欄に並べる）。
 // 新しい子チャットで聞く（openAskChild）もここ。子チャットから親へは childChats の askChild.ts
+import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Attachment, Chat } from "@shared/chat/types";
 import { canPopout, isPopoutWindow, openPopout } from "@/foundation/ui/navigation/popout";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
@@ -7,7 +8,6 @@ import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { storage } from "@/features/chat/ui/storage";
 import { readSetting } from "@/foundation/ui/storage";
 import { addChat, knownChat } from "@/features/chat/ui/store/knownChats";
-import { chatTitle } from "@/features/chat/ui/chatTitle";
 import { isScreenShown, screenOfChat } from "@/features/chat/ui/screen/chatScreens";
 import { openKey, setOpen, timelineView } from "@/features/chat/ui/timeline/timelineView";
 import { childTab, newChildTab, openTab } from "@/features/panel/ui";
@@ -106,7 +106,8 @@ export function openChat(chat: Pick<Chat, "id" | "project_id" | "title"> & Parti
   const where = resolveOpenPlace(place === "auto" ? readSetting(storage.settings.childOpenIn) : place, { canSide: true, canWindow: canPopout() });
   // 流れの中: 親の流れのカードを広げて見せる（別ウィンドウの中・親が分からないときは右の欄）
   if (where === "inline" && !isPopoutWindow() && openChildInline(chat.id)) return;
-  if (where === "window") openPopout({ kind: "chat", chatId: chat.id }, `${chatTitle(chat.title)} — 子チャット`);
+  // ウィンドウの題の名前はタスクの番号と状態も（渡されたチャットが一部だけなら、知っているチャットのタスクを引く）
+  if (where === "window") openPopout({ kind: "chat", chatId: chat.id }, `${chatLabelText({ title: chat.title, task: knownChat(chat.id)?.task ?? null }, "ui")} — 子チャット`);
   else if (isPopoutWindow()) postToMainWindow("openChild", { chatId: chat.id });
   else openChildSide(chat);
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ApprovalCard } from "../../../chat/ApprovalCard";
+import { ChatLabel } from "../../../chat/ChatLabel";
 import { ChildCallBand, ChildChatCard } from "../../../chat/ChildChatCard";
 import { useChildCards } from "../../../chat/useChildCards";
 import { Composer } from "../../../chat/Composer";
@@ -15,6 +16,7 @@ import { ReplyText, VisualView } from "../../../chat/RichView";
 import { useChat } from "../../../chat/useChat";
 import { useReadState } from "../../../chat/useReadState";
 import { PROVIDER_LABELS } from "@shared/settings/types";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { chatRestrictions, restrictionNotice } from "@shared/chat/restrictionNotice";
 import { isCommonProjectIn } from "@shared/projects/kinds";
 import { childCallsOf } from "@shared/childChats/calls";
@@ -58,12 +60,17 @@ export default function ChatScreen() {
     <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <Stack.Screen
         options={{
-          title: chat?.title ?? "チャット",
+          title: chat ? chatLabelText(chat, "ui") : "チャット",
+          // タスクのチャットは、一覧と同じく番号と状態のバッジを添える
           headerTitle: ({ children }) => (
-            <Pressable onLongPress={read.openMenu} accessibilityHint="長押しで未読にする・既読にする">
-              <Text style={ui.title} numberOfLines={1}>
-                {children}
-              </Text>
+            <Pressable onLongPress={read.openMenu} accessibilityHint="長押しで未読にする・既読にする" style={{ flexShrink: 1 }}>
+              {chat ? (
+                <ChatLabel chat={chat} nameStyle={ui.title} />
+              ) : (
+                <Text style={ui.title} numberOfLines={1}>
+                  {children}
+                </Text>
+              )}
             </Pressable>
           ),
         }}
@@ -184,9 +191,13 @@ function Item({ item, onPrompt, onHandBack }: { item: Exclude<TimelineItem, { ki
       return item.visual ? <VisualView visual={item.visual} onPrompt={onPrompt} /> : <Text style={[ui.muted, { textAlign: "center" }]}>{item.text}</Text>;
     case "tool":
       return (
-        <Text style={[ui.muted, { fontFamily: "monospace" }]} numberOfLines={2}>
-          {item.state === "running" ? "…" : item.state === "ok" ? "✓" : "✕"} {item.summary ? `${item.name}: ${item.summary}` : item.name}
-        </Text>
+        <View>
+          <Text style={[ui.muted, { fontFamily: "monospace" }]} numberOfLines={2}>
+            {item.state === "running" ? "…" : item.state === "ok" ? "✓" : "✕"} {item.summary ? `${item.name}: ${item.summary}` : item.name}
+          </Text>
+          {/* AI が出したタスクの確かめは、押すカードを出さずに押す場所を添える */}
+          {item.note && <Text style={[ui.muted, { fontSize: 12, paddingLeft: 16 }]}>{item.note}</Text>}
+        </View>
       );
     case "answer":
       return (

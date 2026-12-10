@@ -53,9 +53,9 @@
     pointer-events: none;
   }
 
-  /* バッジ（グループ・作業場所）の中の文字はバッジの色のまま（バッジの中の span まで太字・文字の色にすると「| main」だけ白くなった） */
+  /* バッジ（グループ・作業場所）の中の文字はバッジの色のまま（バッジの中の span まで太字・文字の色にすると「| main」だけ白くなった。タスクの番号・状態のバッジも同じ。PanelTabMarks.css） */
 
-  .panel-tab.active .panel-tab-label span:not(.status-slot, .panel-tab-group-name, .panel-tab-group-name *) {
+  .panel-tab.active .panel-tab-label span:not(.status-slot, .panel-tab-group-name, .panel-tab-group-name *, .panel-tab-prefix, .panel-tab-marks, .panel-tab-marks *) {
     font-weight: 600;
   }
 
@@ -195,9 +195,9 @@
     white-space: nowrap;
   }
 
-  /* 未読（終わった・失敗したのに見ていない）のチャットのタブは、名前を太字にする（サイドバーの行と同じ） */
+  /* 未読（終わった・失敗したのに見ていない）のチャットのタブは、名前を太字にする（サイドバーの行と同じ。タスクの番号・状態のバッジはそのまま） */
 
-  .panel-tab.unread .panel-tab-label span:not(.panel-tab-group-name, .panel-tab-group-name *) {
+  .panel-tab.unread .panel-tab-label span:not(.panel-tab-group-name, .panel-tab-group-name *, .panel-tab-prefix, .panel-tab-marks, .panel-tab-marks *) {
     font-weight: 600;
     color: var(--text);
   }

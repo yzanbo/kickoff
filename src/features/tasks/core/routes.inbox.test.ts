@@ -1,0 +1,154 @@
+// API のテスト: 受け箱の候補の記録（入れた・名前や見出しを変えたのが人か AI か。「＋」とノートの一覧・Finder・チャットの文から。付いていく・消える・
+// 入れ直すと引き継がない・タスクにすると記録へ写す・控え）。AI が入れた・動かしたものは tools.proposals.test.ts、ほかのプロジェクトへ運ぶのは routes.transfer.test.ts、
+// 前の候補の状態・確かめを引き継がないのは routes.inboxLeftovers.test.ts
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import type { InboxItem, TaskBoard, TaskDetail } from "@shared/tasks/types";
+import { manualClock } from "@/foundation/core/testing/manualClock";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { until } from "@/foundation/core/testing/until";
+import { setup } from "@/app/core/testing/testServer";
+
+/** タスクの機能だけを組み立て、受け箱の操作とノートの操作を返す */
+function setupInbox() {
+  const clock = manualClock();
+  const t = setup({ features: ["tasks"], clock });
+  const projectId = t.project.id;
+  const root = path.join(t.noteFake.defaultDir, t.project.name, "タスク");
+  const add = async (title: string, heading?: string) => (await t.api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title, heading } })).body as InboxItem;
+  const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body as TaskBoard;
+  const itemOf = async (rel: string) => (await board()).inbox.find((i) => i.path === rel);
+  const moveNote = (from: string, to: string) => t.api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from, to } });
+  const createNote = (file: string, dir = false) => t.api("POST /api/projects/:projectId/notes", { params: { projectId }, body: { path: file, dir } });
+  const trashNote = (file: string) => t.api("DELETE /api/projects/:projectId/note", { params: { projectId }, query: { path: file } });
+  /** 記録の [人か AI か, 種類と中身] */
+  const eventsOf = (item: InboxItem | undefined) => item?.events.map((e) => [e.actor, e.detail]);
+  const readBackup = () => JSON.parse(fs.readFileSync(path.join(root, "受け箱", ".kickoff-inbox.json"), "utf8"));
+  return { ...t, clock, projectId, root, add, board, itemOf, moveNote, createNote, trashNote, eventsOf, readBackup };
+}
+
+test("「＋」で入れた候補は人が入れたと残り、控えにも書く。外（Finder など）でファイルを置いた候補は記録なし", async () => {
+  const { add, itemOf, root, eventsOf, readBackup } = setupInbox();
+  const added = await add("思いつき", "アイデア");
+  assert.equal(added.added_by, "user");
+  assert.deepEqual(eventsOf(added), [["user", { kind: "added", path: "アイデア/思いつき.md" }]]);
+  assert.equal(added.events[0].created_at, "2026-01-01T00:00:00.000Z");
+  assert.deepEqual(eventsOf(await itemOf("アイデア/思いつき.md")), eventsOf(added));
+  await until(() => fs.existsSync(path.join(root, "受け箱", ".kickoff-inbox.json")) && readBackup().events.length === 1);
+  assert.deepEqual(readBackup().events, [{ path: "アイデア/思いつき.md", actor: "user", at: "2026-01-01T00:00:00.000Z", detail: { kind: "added", path: "アイデア/思いつき.md" } }]);
+
+  fs.writeFileSync(path.join(root, "受け箱", "外で置いた.md"), "");
+  const outside = await itemOf("外で置いた.md");
+  assert.equal(outside?.added_by, null);
+  assert.deepEqual(outside?.events, []);
+});
+
+test("ノートの一覧で名前・見出しを変えると、記録は付いていき、人が変えた記録が足される（見出しのフォルダごとなら中の候補ごと）。ゴミ箱へ入れると記録も消える", async () => {
+  const { add, itemOf, moveNote, trashNote, eventsOf } = setupInbox();
+  await add("案");
+  assert.equal((await moveNote("タスク/受け箱/案.md", "タスク/受け箱/見出し/別の名前.md")).status, 200);
+  const moved = await itemOf("見出し/別の名前.md");
+  assert.equal(moved?.added_by, "user");
+  assert.deepEqual(eventsOf(moved), [
+    ["user", { kind: "added", path: "案.md" }],
+    ["user", { kind: "moved", from: "案.md", to: "見出し/別の名前.md" }],
+  ]);
+  // 見出しのフォルダごと動かすと、中の候補ごとに付いていき、見出しを変えた記録が足される
+  await add("二つ目", "見出し");
+  assert.equal((await moveNote("タスク/受け箱/見出し", "タスク/受け箱/改めた見出し")).status, 200);
+  assert.deepEqual(eventsOf(await itemOf("改めた見出し/別の名前.md")), [
+    ["user", { kind: "added", path: "案.md" }],
+    ["user", { kind: "moved", from: "案.md", to: "見出し/別の名前.md" }],
+    ["user", { kind: "moved", from: "見出し/別の名前.md", to: "改めた見出し/別の名前.md" }],
+  ]);
+  assert.deepEqual(eventsOf(await itemOf("改めた見出し/二つ目.md")), [
+    ["user", { kind: "added", path: "見出し/二つ目.md" }],
+    ["user", { kind: "moved", from: "見出し/二つ目.md", to: "改めた見出し/二つ目.md" }],
+  ]);
+  assert.equal((await trashNote("タスク/受け箱/改めた見出し/別の名前.md")).status, 200);
+  assert.equal(await itemOf("改めた見出し/別の名前.md"), undefined);
+  // 同じ名前で入れ直しても、ゴミ箱へ入れた候補の記録は出ない
+  const again = await add("別の名前", "改めた見出し");
+  assert.equal(again.events.length, 1);
+});
+
+test("外で消した候補と同じ名前で入れ直すと、前の候補の記録は引き継がない。動かした先にあった古い記録も付けない", async () => {
+  const { add, root, itemOf, moveNote, eventsOf, clock } = setupInbox();
+  const first = await add("候補");
+  fs.rmSync(path.join(root, "受け箱", "候補.md"));
+  await clock.advance(1000);
+  const again = await add("候補");
+  assert.deepEqual(eventsOf(again), [["user", { kind: "added", path: "候補.md" }]]);
+  assert.notEqual(again.events[0].id, first.events[0].id);
+  assert.equal(again.events[0].created_at, "2026-01-01T00:00:01.000Z");
+
+  // 外で消した「残り.md」の記録は、あとから同じ名前へ動かしてきた候補に付けない
+  await add("残り");
+  fs.rmSync(path.join(root, "受け箱", "残り.md"));
+  await add("動かす");
+  assert.equal((await moveNote("タスク/受け箱/動かす.md", "タスク/受け箱/残り.md")).status, 200);
+  assert.deepEqual(eventsOf(await itemOf("残り.md")), [
+    ["user", { kind: "added", path: "動かす.md" }],
+    ["user", { kind: "moved", from: "動かす.md", to: "残り.md" }],
+  ]);
+});
+
+test("候補をタスクにすると、記録が元の人と時刻のまま 1 件の画面の記録に入り、そのあとに作ったことが続く。受け箱の記録は消える", async () => {
+  const { api, projectId, add, board, moveNote, clock, eventsOf } = setupInbox();
+  await add("通知の音を選べる", "設定");
+  await clock.advance(60_000);
+  await moveNote("タスク/受け箱/設定/通知の音を選べる.md", "タスク/受け箱/設定/通知の音.md");
+  await clock.advance(60_000);
+  const made = await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { from_inbox: "設定/通知の音.md" } });
+  assert.equal(made.status, 201);
+  const events = (made.body as TaskDetail).events;
+  assert.deepEqual(
+    events.map((e) => [e.actor, e.created_at, e.detail]),
+    [
+      ["user", "2026-01-01T00:00:00.000Z", { kind: "inbox_added", path: "設定/通知の音を選べる.md" }],
+      ["user", "2026-01-01T00:01:00.000Z", { kind: "inbox_moved", from: "設定/通知の音を選べる.md", to: "設定/通知の音.md" }],
+      ["user", "2026-01-01T00:02:00.000Z", { kind: "created", from_inbox: "設定/通知の音.md" }],
+    ],
+  );
+  assert.deepEqual((await board()).inbox, []);
+  // 同じ名前で入れ直しても、タスクにした候補の記録は出ない
+  assert.deepEqual(eventsOf(await add("通知の音", "設定")), [["user", { kind: "added", path: "設定/通知の音.md" }]]);
+});
+
+test("ノートの一覧で作る・受け箱の外から動かし入れる・Finder から入れる・チャットの文から作ると、人が入れたと残る（フォルダごとなら中の候補ごと）", async () => {
+  const { api, projectId, store, createNote, moveNote, itemOf, eventsOf } = setupInbox();
+  assert.equal((await createNote("タスク/受け箱/作った.md")).status, 201);
+  assert.equal((await itemOf("作った.md"))?.added_by, "user");
+  assert.deepEqual(eventsOf(await itemOf("作った.md")), [["user", { kind: "added", path: "作った.md" }]]);
+
+  await createNote("メモ/外の案.md");
+  await createNote("メモ/束/一つ目.md");
+  await createNote("メモ/束/中/二つ目.md");
+  assert.equal((await moveNote("メモ/外の案.md", "タスク/受け箱/外の案.md")).status, 200);
+  assert.deepEqual(eventsOf(await itemOf("外の案.md")), [["user", { kind: "added", path: "外の案.md" }]]);
+  assert.equal((await moveNote("メモ/束", "タスク/受け箱/束")).status, 200);
+  assert.deepEqual(eventsOf(await itemOf("束/一つ目.md")), [["user", { kind: "added", path: "束/一つ目.md" }]]);
+  assert.deepEqual(eventsOf(await itemOf("束/中/二つ目.md")), [["user", { kind: "added", path: "束/中/二つ目.md" }]]);
+
+  const outside = tempDir();
+  fs.mkdirSync(path.join(outside, "落とした束"));
+  fs.writeFileSync(path.join(outside, "落とした.md"), "");
+  fs.writeFileSync(path.join(outside, "落とした束", "中の案.md"), "");
+  const imported = await api("POST /api/projects/:projectId/notes/import", {
+    params: { projectId },
+    body: { sources: [path.join(outside, "落とした.md"), path.join(outside, "落とした束")], dir: "タスク/受け箱", copy: false },
+  });
+  assert.equal(imported.status, 200);
+  assert.equal((await itemOf("落とした.md"))?.added_by, "user");
+  assert.equal((await itemOf("落とした束/中の案.md"))?.added_by, "user");
+
+  const chat = store.chats.create({ project_id: projectId, title: "相談", provider: "claude", status: "completed" });
+  const fromChat = await api("POST /api/projects/:projectId/notes/from-chat", {
+    params: { projectId },
+    body: { chat_id: chat.id, text: "思いついたこと", summarize: false, append_to: null, folder: "タスク/受け箱" },
+  });
+  assert.equal(fromChat.status, 201);
+  assert.equal((await itemOf("相談 チャットノート1.md"))?.added_by, "user");
+});

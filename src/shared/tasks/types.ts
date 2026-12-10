@@ -1,0 +1,319 @@
+// タスクの取り決めの型（ルートは src/features/tasks/core/routes.ts）。タスク = 番号付きのフォルダ（資料の置き場）と、DB に持つ管理の情報の組。
+// 番号がタスクの ID（プロジェクトごとの通し番号）。名前は DB に持たず、フォルダの名前の番号より後ろを読む
+import type { Actor } from "@shared/foundation/actors";
+import type { Chat } from "@shared/chat/types";
+import type { TaskState } from "@shared/chat/chatTask";
+
+export type { TaskState } from "@shared/chat/chatTask";
+
+/** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
+export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
+
+/** ステップ（やる順の区切り。最後の行が完了条件） */
+export interface TaskStep {
+  id: number;
+  text: string;
+  /** チェックした時刻（null = まだ） */
+  checked_at: string | null;
+  /** チェックしたのは人か AI か（まだなら null） */
+  checked_by: Actor | null;
+}
+
+/** 参考資料の種類 */
+export const TASK_REF_KINDS = ["note", "task", "file", "url", "chat"] as const;
+export type TaskRefKind = (typeof TASK_REF_KINDS)[number];
+export const TASK_REF_KIND_LABELS: Record<TaskRefKind, string> = { note: "ノート", task: "タスク", file: "ファイル", url: "URL", chat: "チャット" };
+
+/**
+ * 参考資料（フォルダの外のものへのつながり）。target は種類ごとに、note: ノートのフォルダからの相対・task: 番号（ほかのプロジェクトは
+ * 「プロジェクト ID:番号」。書き方は refs.ts）・file: プロジェクトの本体のフォルダからの相対・url: URL・chat: チャットの ID
+ */
+export interface TaskRef {
+  id: number;
+  kind: TaskRefKind;
+  target: string;
+  /** なぜ参考か（なければ null） */
+  memo: string | null;
+}
+
+/** 1 件の画面の参考資料（先がもうないかと、ほかのプロジェクトのタスクの名前を、読むたびにコアが添える。控えには書かない） */
+export interface TaskRefView extends TaskRef {
+  /** 先が見つからない（ノート・ファイル・ほかのプロジェクトのタスク。その場で調べる。ほかはいつも false で、同じプロジェクトのタスク・チャットは画面が一覧から引く） */
+  missing: boolean;
+  /** ほかのプロジェクトのタスクの、番号で引いた名前（画面がそのプロジェクトの一覧を読まずに出すため。ほかの種類・同じプロジェクトのタスク・見つからなければ null） */
+  task_name: string | null;
+}
+
+/** 一覧の 1 行のタスク */
+export interface TaskSummary {
+  number: number;
+  /** フォルダの名前の番号より後ろ */
+  name: string;
+  /** タスクの置き場（ノートのフォルダの「タスク/」）の中のフォルダの名前（見つからなければ最後に分かった名前） */
+  folder: string;
+  /** フォルダが見つからない（名前を変えた・動かした・ゴミ箱へ入れたあと、控えでも見つけられない） */
+  folder_missing: boolean;
+  state: TaskState;
+  state_changed_at: string;
+  /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
+  cancel_reason: string | null;
+  /** ステップを確定した時刻（null = 確定前。タスク化で入り、取消から戻すと消える） */
+  steps_confirmed_at: string | null;
+  steps_total: number;
+  steps_checked: number;
+  /** まだ押されていない確かめの数 */
+  pending_proposals: number;
+}
+
+/** 受け箱の候補の状態（open = 受け箱にある。済・取消にしても .md は動かさない） */
+export const INBOX_STATES = ["open", "done", "cancelled"] as const;
+export type InboxState = (typeof INBOX_STATES)[number];
+export const INBOX_STATE_LABELS: Record<InboxState, string> = { open: "受け箱", done: "済", cancelled: "取消" };
+
+/** 受け箱の候補の記録の中身（added = 入れた・moved = 名前か見出しを変えた。path・from・to はそのときの受け箱からの相対パス） */
+export type InboxEventDetail = { kind: "added"; path: string } | { kind: "moved"; from: string; to: string };
+
+/** 受け箱の候補の記録（Kickoff の操作（「＋」・ノートの一覧・AI のツールなど）で入れた・変えたときだけ。外（Finder・エディタ・AI のファイルの書き込み）で置いた・変えたものは残らない） */
+export interface InboxEvent {
+  id: number;
+  actor: Actor;
+  created_at: string;
+  detail: InboxEventDetail;
+}
+
+/** 受け箱の候補（受け箱の中の 1 つの .md） */
+export interface InboxItem {
+  /** 受け箱からの相対パス */
+  path: string;
+  /** ファイル名から .md を除いたもの */
+  name: string;
+  /** 見出し（入っている中のフォルダの受け箱からの相対。直下の未整理は null） */
+  heading: string | null;
+  state: InboxState;
+  /** 済・取消にした時刻（受け箱にあるなら null） */
+  state_changed_at: string | null;
+  cancel_reason: string | null;
+  pending_proposals: number;
+  /** 入れたのは人か AI か（null = Kickoff の操作で入れていない。外でファイルを置いたなど） */
+  added_by: Actor | null;
+  /** 記録（古い順） */
+  events: InboxEvent[];
+}
+
+/** 取り込むときにつなぐチャット（名前がその番号で始まる、同じプロジェクトのチャット。アーカイブしたものも。ほかのタスクに直につないだものは除く） */
+export interface PendingChat {
+  id: number;
+  /** いまの名前（取り込むと、番号と頭の印を外した名前に変わる） */
+  title: string;
+  archived: boolean;
+}
+
+/** 取り込み待ち（タスクの置き場にあるのに DB にない、番号付きのフォルダ） */
+export interface PendingFolder {
+  folder: string;
+  number: number;
+  /** 名前の頭の印を外した名前 */
+  name: string;
+  /** 名前の頭の印から読んだ状態（印がなければ null = 検討中で取り込む） */
+  mark: TaskState | null;
+  /** 控え（読めたときだけ。控えのとおりに戻せる） */
+  backup: { state: TaskState; steps_total: number; steps_checked: number } | null;
+  /** 同じ番号のタスクがもうある（取り込めない。DB に記録したフォルダが正） */
+  duplicate: boolean;
+  /** 取り込むときにつなぐチャット（取り込めないものは空） */
+  chats: PendingChat[];
+}
+
+/** 取り込み待ちのフォルダを取り込む（タスクの置き場の中のフォルダの名前。書いた順に取り込む） */
+export interface TaskImportBody {
+  folders: string[];
+}
+
+/** 取り込んだ結果（取り込んだタスクの番号と、取り込めなかったフォルダとその理由） */
+export interface TaskImportResult {
+  imported: number[];
+  failed: { folder: string; error: string }[];
+}
+
+/** ツールパネルの一覧（GET /api/projects/:projectId/tasks） */
+export interface TaskBoard {
+  /** ノートのフォルダに「タスク/」があるか */
+  exists: boolean;
+  tasks: TaskSummary[];
+  inbox: InboxItem[];
+  /** 受け箱の見出し（中のフォルダ。候補のないものも） */
+  inbox_headings: string[];
+  pending: PendingFolder[];
+}
+
+/** 一覧の検索の結果（当たったタスクの番号と、受け箱の候補の受け箱からの相対パス） */
+export interface TaskSearchResult {
+  tasks: number[];
+  inbox: string[];
+}
+
+/** 確かめの種類（AI が出し、人が押すと変わる） */
+export const PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "done", "cancel", "restore", "relink_chat", "inbox_done", "inbox_cancel"] as const;
+export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+/** 確かめの押すボタンの文（［〜にする］） */
+export const PROPOSAL_KIND_LABELS: Record<ProposalKind, string> = {
+  confirm_steps: "タスク化する",
+  edit_steps: "ステップを変える",
+  done: "済にする",
+  cancel: "取消にする",
+  restore: "戻す",
+  relink_chat: "つなぎ替える",
+  inbox_done: "候補を済にする",
+  inbox_cancel: "候補を取消にする",
+};
+
+/** 確かめの中身（種類ごと） */
+export type ProposalPayload =
+  | { kind: "confirm_steps" }
+  | { kind: "edit_steps"; remove: number[]; replace: { id: number; text: string }[] }
+  | { kind: "done" }
+  | { kind: "cancel"; reason: string }
+  | { kind: "restore" }
+  | { kind: "relink_chat"; chat_id: number }
+  | { kind: "inbox_done" }
+  | { kind: "inbox_cancel"; reason: string };
+
+/** 確かめの行方（replaced = 同じタスクの同じ種類の新しい確かめに置き換わった・stale = 状態が変わって合わなくなった） */
+export const PROPOSAL_STATUSES = ["pending", "accepted", "rejected", "replaced", "stale"] as const;
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
+
+export interface TaskProposal {
+  id: number;
+  project_id: number;
+  /** タスクの確かめならその番号、受け箱の候補の確かめなら null */
+  task_number: number | null;
+  /** 受け箱の候補の確かめなら、受け箱からの相対パス */
+  inbox_path: string | null;
+  payload: ProposalPayload;
+  /** AI が添えた一言（なければ null） */
+  note: string | null;
+  /** 出したチャット（消したら null） */
+  chat_id: number | null;
+  status: ProposalStatus;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+/** 記録の中身（種類ごと） */
+export type TaskEventDetail =
+  | { kind: "created"; from_inbox: string | null }
+  | { kind: "imported"; from_backup: boolean }
+  | { kind: "state"; from: TaskState; to: TaskState; reason: string | null }
+  | { kind: "renamed"; from: string; to: string }
+  | { kind: "cancel_reason"; reason: string }
+  | { kind: "chat_linked"; chat_id: number; title: string }
+  /** moved = ほかのタスクへつなぎ替えた・left_project = チャットをほかのプロジェクトへ移したので外れた */
+  | { kind: "chat_unlinked"; chat_id: number; title: string; moved: boolean; left_project: boolean }
+  | { kind: "proposal"; proposal_id: number; proposal: ProposalKind; result: "accepted" | "rejected" }
+  /** ステップ（text は足した・直したあとの文・消した文・チェックしたステップの文） */
+  | { kind: "step_added"; text: string }
+  | { kind: "step_edited"; text: string }
+  | { kind: "step_removed"; text: string }
+  | { kind: "step_checked"; text: string; checked: boolean }
+  | { kind: "steps_reordered" }
+  /**
+   * 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null。
+   * project はほかのプロジェクトのタスクのときの、そのときのプロジェクトの名前で、ほかは null）
+   */
+  | { kind: "ref_added"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
+  | { kind: "ref_memo"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null; memo: string | null }
+  | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
+  /** 受け箱にあったときの記録（タスクにしたとき、受け箱の候補の記録を元の人と時刻のまま写したもの。中身は InboxEventDetail と同じ） */
+  | { kind: "inbox_added"; path: string }
+  | { kind: "inbox_moved"; from: string; to: string };
+
+/** 記録（タスクごとの、変わったことの履歴） */
+export interface TaskEvent {
+  id: number;
+  actor: Actor;
+  created_at: string;
+  detail: TaskEventDetail;
+}
+
+/** 1 件の画面（GET /api/projects/:projectId/tasks/:number） */
+export interface TaskDetail {
+  task: TaskSummary;
+  steps: TaskStep[];
+  refs: TaskRefView[];
+  /** タスクのチャット（直につないだもの・その子孫・フォルダの中のファイルのノートのチャット。アーカイブしたものも） */
+  chats: Chat[];
+  /** まだ押されていない確かめと、済んだ確かめ（新しい順） */
+  proposals: TaskProposal[];
+  /** 記録（古い順） */
+  events: TaskEvent[];
+}
+
+/** 名前・タイトルの長さの上限（コアの本文の形と画面の欄で同じ） */
+export const TASK_NAME_MAX = 200;
+/** ステップの文・取消の理由・メモの長さの上限 */
+export const TASK_TEXT_MAX = 4000;
+/** 参考資料の先（パス・URL など）の長さの上限 */
+export const TASK_REF_TARGET_MAX = 2000;
+/** 一覧を探す文の長さの上限（画面は超えた分を送らない） */
+export const TASK_SEARCH_MAX = 200;
+
+/** タスクを作る（name か、受け箱の候補 from_inbox のどちらか） */
+export type NewTaskBody = { name: string; from_inbox?: never } | { from_inbox: string; name?: never };
+
+/** タスクを変える（書いた項目だけ。state は人の操作の移り方だけ。取消には cancel_reason が要る） */
+export interface TaskPatch {
+  state?: TaskState;
+  cancel_reason?: string;
+  name?: string;
+  /** 済・取消にしたあと、つないだチャットもアーカイブする（作業中のものは除く。ほかの移り方では何もしない） */
+  archive_chats?: boolean;
+}
+
+/** ステップを足す（after の後ろに。null なら先頭、省けば最後） */
+export interface NewStepBody {
+  text: string;
+  after?: number | null;
+}
+
+export interface StepPatch {
+  text?: string;
+  checked?: boolean;
+}
+
+export interface NewRefBody {
+  kind: TaskRefKind;
+  target: string;
+  memo?: string | null;
+}
+
+/** チャットを直につなぐ（同じプロジェクトのチャットだけ。ほかのタスクにつながっていれば relink を付けたときだけつなぎ替える） */
+export interface LinkChatBody {
+  chat_id: number;
+  relink?: boolean;
+}
+
+/** 新しいチャットで頼む（1 件の画面のボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす） */
+export interface NewTaskChatBody {
+  text: string;
+  new_worktree_branch?: string;
+}
+
+/** 新しいチャットで頼んだ結果（作ったチャットと、つないだあとの 1 件） */
+export interface NewTaskChatResult {
+  chat: Chat;
+  detail: TaskDetail;
+}
+
+/** 受け箱に候補を入れる（受け箱/見出し/タイトル.md。content は本文） */
+export interface NewInboxBody {
+  title: string;
+  heading?: string | null;
+  content?: string;
+}
+
+/** 受け箱の候補の状態を変える（取消には cancel_reason が要る。open で戻す） */
+export interface InboxPatch {
+  path: string;
+  state: InboxState;
+  cancel_reason?: string;
+}

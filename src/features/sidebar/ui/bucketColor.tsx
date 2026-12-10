@@ -1,7 +1,7 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { useMemo } from "react";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
-import { chatListSettings, BucketColorItem, type ChatGrouping, useBucketHueOf } from "@/features/chatList/ui";
+import { chatListSettings, BucketColorItem, isHuedGrouping, type ChatGrouping, useBucketHueOf } from "@/features/chatList/ui";
 import { PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -14,7 +14,7 @@ export const huedHeadProps = (hue: number | null): { className?: string; style?:
  * サイドバーの 1 つのプロジェクトのまとまりの色（chatListSettings.bucketColors。初めは付ける）。色はタブの列のまとまりと同じ（bucketHues.ts）。
  * - hueOf: 見出しの色（色を付けない・まとめないなら null）
  * - onContextMenu: 自分で作ったグループ以外の見出し（No Group・固定・アーカイブ済み・作業場所・状態。入れ子の内側も）の右クリックのメニューを開く。
- *   items は上から区切り線で分けて置く項目の組（作業場所・No Group の「新しいチャット」・「◯ 件を既読にする」）で、まとめているときは、いちばん下に「まとまりを色付きで表示」。
+ *   items は上から区切り線で分けて置く項目の組（作業場所・No Group の「新しいチャット」・タスクの「タスクを開く」・「◯ 件を既読にする」）で、色の付くまとめ方（グループ別・作業場所別）のときは、いちばん下に「まとまりを色付きで表示」。
  *   自分で作ったグループの見出しは、グループのメニューの下に同じ項目を足す menuItem
  */
 export function useSidebarBucketColors(grouping: ChatGrouping, projectId: number) {
@@ -22,7 +22,7 @@ export function useSidebarBucketColors(grouping: ChatGrouping, projectId: number
   const ids = useMemo(() => [projectId], [projectId]);
   const hueOf = useBucketHueOf(grouping, ids, on);
   const menu = useContextMenu<readonly ReactNode[]>();
-  const grouped = grouping !== "none";
+  const grouped = isHuedGrouping(grouping);
   return {
     hueOf,
     onContextMenu: (e: MouseEvent, items: readonly ReactNode[]) => {

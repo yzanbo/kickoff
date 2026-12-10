@@ -1,10 +1,8 @@
 import { z } from "zod";
-import { requireWorktree } from "@/foundation/core/workplace/worktrees";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { applyChatUpdate, HTTP_REFUSALS, planChatUpdate, refusedAs } from "@/features/chat/core/update";
 import { requireProject } from "@/foundation/core/http/lookups";
-import { requireGroupOf } from "@/features/groups/core/index";
 import { chatTitle, githubLinkSchema, newChatSchema } from "./schemas";
 import { flag, optionalId } from "@/foundation/core/http/zodParts";
 import { chatTranscript } from "@/features/chat/core/transcript";
@@ -14,7 +12,6 @@ import type { ChatEvent } from "@shared/chat/chatEvent";
 import { chatContract } from "@shared/chat/contract";
 import { CHAT_DETAIL_LIMIT_MAX, CHAT_TAIL_MAX_BYTES, type ChatDetail, type ChatDetailQuery, type ChatEventPage, type ChatEventsQuery } from "@shared/chat/detail";
 import type { Chat } from "@shared/chat/types";
-import { isCommonProject } from "@shared/projects/kinds";
 import { READ_TOGGLE_BUSY_NOTE } from "@shared/chat/readTiming";
 import { Conflict } from "@/foundation/core/errors";
 import { buildIndex, pageAfter, pageAround, pageBefore, pageSince, scopeEvents, tailStart } from "@/features/chat/core/chatLogQuery";
@@ -66,7 +63,7 @@ const chatPatchSchema = z
  * チャット（エージェントとの会話）の資源: 一覧・始める・詳細・変更（名前・グループ・固定・アーカイブ）・既読・削除・検索（取り決めは @shared/chat/contract.ts の chatContract）。
  * 送る・伝える・止める・巻き戻しは routes/turns.ts（別のプロジェクト・作業場所への移動は workplaceMove、分岐は childChats）。変えたら、変えたあとのチャットを返す
  */
-export function chatRoutes({ store, streamingText, runner, approvals, workplace, trashBin, userSent, chatParam, projectParam, fileSnapshots }: ChatRouteDeps) {
+export function chatRoutes({ store, streamingText, runner, approvals, startNewChat, trashBin, userSent, chatParam, projectParam, fileSnapshots }: ChatRouteDeps) {
   return implement(chatContract, {
     context: { chatId: chatParam, projectId: projectParam },
     // プロジェクトのチャット（絞り込みは全プロジェクトの一覧と同じ）
@@ -81,21 +78,15 @@ export function chatRoutes({ store, streamingText, runner, approvals, workplace,
     "POST /api/projects/:projectId/chats": {
       body: newChatSchema,
       run: async ({ projectId: project, body: input, caller }) => {
-        // 共通は Git で管理しないフォルダ（作業フォルダ .common-work）なので、ワークツリーのチャットは作れない（ノートの親フォルダが Git の中でも作らせない）
-        if (isCommonProject(project) && (input.new_worktree_branch || input.worktree_path)) throw new Conflict("共通は Git で管理しないので、ワークツリーのチャットは作れません");
-        if (input.group_id !== undefined) requireGroupOf(store.groups, input.group_id, project.id);
-        // 新しいブランチ名があれば、本体のいまのコミットからワークツリーを作る（作る人が実行環境も整える。作れなければ 400）
-        const worktreePath = input.new_worktree_branch
-          ? (await workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, input.new_worktree_branch, project.repo_path)).folder
-          : await existingWorktree(project.repo_path, input.worktree_path);
-        const created = await runner.start({
-          projectId: project.id,
+        // 共通のワークツリーの断り・グループの確かめ・ワークツリーを作るのは、上の機能のボタンと同じ流れ（newChat.ts）
+        const created = await startNewChat(project, {
           prompt: input.text,
           title: input.title,
           options: input.options,
           attachments: input.attachments,
           groupId: input.group_id,
-          worktreePath,
+          newWorktreeBranch: input.new_worktree_branch,
+          worktreePath: input.worktree_path,
           github: input.github,
           provider: input.provider,
         });
@@ -211,10 +202,4 @@ function eventPage(store: ChatRouteDeps["store"], chatId: number, q: ChatEventsQ
   if ("around" in q) return pageAround(store, chatId, q.around, q.turns, q.until);
   if ("after" in q) return pageAfter(store, chatId, q.after, q.turns, q.until);
   return pageBefore(store, chatId, q.before, q.turns);
-}
-
-/** チャットの作業場所（DB に入れる worktree_path）: フォルダの指定があればこのプロジェクトのワークツリーか確かめる（requireWorktree）。本体は空 */
-async function existingWorktree(repo: string, worktreePath?: string): Promise<string> {
-  const found = await requireWorktree(repo, worktreePath);
-  return found && !found.main ? found.path : "";
 }

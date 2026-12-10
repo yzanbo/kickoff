@@ -1,4 +1,4 @@
-// 殻の長い準備（preparations.ts）: 新しいチャットを作る・準備中に止める
+// 殻の長い準備（preparations.ts）: 新しいチャットを作る・準備中に止める・作ったあとの準備（beforeRun）
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { ScenarioProvider } from "./testing/scenarioProvider";
@@ -39,4 +39,24 @@ test("新しいチャットを作っている間に止めると、動かし始�
   await until(() => !runner.isBusy(chat.id));
   assert.equal(provider.runs.length, 0);
   assert.equal(store.chats.get(chat.id)?.status, "cancelled");
+});
+
+test("作ったあとの準備（beforeRun）は AI を動かす前に呼び、投げてもチャットは止めずに動かしてお知らせを残す", async () => {
+  const { store, runner, provider, project } = setupCore(new ScenarioProvider());
+  const runsBefore: number[] = [];
+  const chat = await runner.start({
+    projectId: project.id,
+    prompt: "1",
+    beforeRun: (made) => {
+      runsBefore.push(provider.runs.length, made.id);
+      throw new Error("つなげません");
+    },
+  });
+  assert.deepEqual(runsBefore, [0, chat.id]);
+  await until(() => provider.runs.length === 1);
+  provider.end(provider.runs[0], "completed", { session: "s1", at: (ms) => new Date(ms).toISOString() });
+  await until(() => !runner.isBusy(chat.id));
+  const notices = store.events.list(chat.id).flatMap((e) => (e.type === "notice" ? [e.data.message] : []));
+  assert.deepEqual(notices, ["始める前の準備ができませんでした（つなげません）。そのまま始めます"]);
+  assert.equal(store.chats.get(chat.id)?.status, "completed");
 });

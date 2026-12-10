@@ -24,7 +24,9 @@ export interface GroupDropHandlers {
  * 運んだチャット（選んでいた複数も）の扱いは planGroupDrop で決め（handles はこの落とし先が受けるもの）、on.chats に渡す。落とせないときは赤い枠と
  * カーソルの横の理由、一部を扱わないときはその知らせをドラッグ中から出す。グループの見出しはその位置へ並べ替える（上から下へは相手の後ろ・下から上へは前）。
  * ungroupedAt（グループの並びの中の「No Group」の位置）を渡すと、「No Group」も並べ替えの並びに入れ（ID は UNGROUPED_SORT_ID）、
- * onReorder にグループの並びと動かしたあとの「No Group」の位置を渡す
+ * onReorder にグループの並びと動かしたあとの「No Group」の位置を渡す。
+ * before を渡すと、グループを移すチャットはまず before に渡し、true のときだけ移す（外側の落とし先の変更と 1 つにする: ボードのタスクのレーンの中のグループの列は、
+ * レーンのタスクにつないでから移し、つなぎ替えをやめたらどちらも変えない）。そのドロップは外側へ渡さない
  */
 export function useGroupDrop({
   projectId,
@@ -33,6 +35,7 @@ export function useGroupDrop({
   onReorder,
   on,
   handles,
+  before,
 }: {
   projectId: number;
   groups: readonly ChatGroup[];
@@ -40,6 +43,7 @@ export function useGroupDrop({
   onReorder: (ids: number[], ungroupedAt?: number) => void;
   on: GroupDropHandlers;
   handles: GroupDropHandles;
+  before?: (chats: Chat[]) => Promise<boolean>;
 }) {
   const sortable = ungroupedAt !== undefined;
   const ids = groups.map((g) => g.id);
@@ -111,7 +115,15 @@ export function useGroupDrop({
         if (draft && acceptsDraftDrop(draft.projectId, projectId)) on.draft?.(draft, groupId);
         return;
       }
-      const v = planOf(draggedChats(CHAT_DRAG.read(e) ?? []), groupId);
+      const chats = draggedChats(CHAT_DRAG.read(e) ?? []);
+      const v = planOf(chats, groupId);
+      if (v.kind === "ok" && before) {
+        e.stopPropagation();
+        void before(chats).then((go) => {
+          if (go) on.chats(v.plan, groupId, v.note);
+        });
+        return;
+      }
       if (keeps(v)) e.stopPropagation();
       if (v.kind === "ok") on.chats(v.plan, groupId, v.note);
     },

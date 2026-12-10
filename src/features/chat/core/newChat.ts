@@ -1,0 +1,43 @@
+// 新しいチャットを作って最初の依頼を送る流れ（チャットのルートと、上の機能のボタン（タスクの「新しいチャットで始める」など）が同じものを通る）
+import type { Chat } from "@shared/chat/types";
+import { COMMON_WORKTREE_CHAT_REFUSAL, isCommonProject } from "@shared/projects/kinds";
+import type { Project } from "@shared/projects/types";
+import { Conflict } from "@/foundation/core/errors";
+import type { WorkplaceKit } from "@/foundation/core/workplace/kit";
+import { requireWorktree } from "@/foundation/core/workplace/worktrees";
+import { requireGroupOf } from "@/features/groups/core/index";
+import type { StartChatInput } from "./input";
+import type { ChatRunner } from "./run/runner";
+import type { ChatStoreDeps } from "./stores";
+
+/** 新しいチャットの入力（作業場所は、新しいブランチの名前か、いまあるワークツリーのフォルダで受ける） */
+export interface NewChatInput extends Omit<StartChatInput, "projectId" | "worktreePath"> {
+  /** 新しいブランチの名前（あれば、本体のいまのコミットからワークツリーを作って、そこで動かす） */
+  newWorktreeBranch?: string;
+  /** いまあるワークツリーのフォルダ（このプロジェクトのワークツリーか確かめる。本体を指せば本体で動かす） */
+  worktreePath?: string;
+}
+
+/** 新しいチャットを作って最初の依頼を送り、作ったチャットを返す */
+export type StartNewChat = (project: Project, input: NewChatInput) => Promise<Chat>;
+
+/**
+ * 確かめは、ワークツリーを作る前にすべて済ませる（作ってから断らない）。共通は Git で管理しないフォルダ（作業フォルダ .common-work）なので、
+ * ワークツリーのチャットは作れない（ノートの親フォルダが Git の中でも作らせない）。新しいブランチのワークツリーは作る人が実行環境も整える（作れなければ 400）
+ */
+export function newChatStarter(d: { store: Pick<ChatStoreDeps, "groups">; runner: Pick<ChatRunner, "start">; workplace: Pick<WorkplaceKit, "creator"> }): StartNewChat {
+  return async (project, { newWorktreeBranch, worktreePath, ...input }) => {
+    if (isCommonProject(project) && (newWorktreeBranch || worktreePath)) throw new Conflict(COMMON_WORKTREE_CHAT_REFUSAL);
+    if (input.groupId !== undefined) requireGroupOf(d.store.groups, input.groupId, project.id);
+    const folder = newWorktreeBranch
+      ? (await d.workplace.creator().createWorktree({ projectId: project.id, repoPath: project.repo_path }, newWorktreeBranch, project.repo_path)).folder
+      : await existingWorktree(project.repo_path, worktreePath);
+    return d.runner.start({ ...input, projectId: project.id, worktreePath: folder });
+  };
+}
+
+/** チャットの作業場所（DB に入れる worktree_path）: フォルダの指定があればこのプロジェクトのワークツリーか確かめる（requireWorktree）。本体は空 */
+async function existingWorktree(repo: string, worktreePath?: string): Promise<string> {
+  const found = await requireWorktree(repo, worktreePath);
+  return found && !found.main ? found.path : "";
+}

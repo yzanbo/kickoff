@@ -1,6 +1,7 @@
 // chat が宣言し、上の機能が実装する登録先（chat は上の機能を読まない。組み立てが渡す）
 import type { DatabaseSync } from "node:sqlite";
 import type { HandoffState } from "@shared/chat/chatLive";
+import type { ChatTask } from "@shared/chat/chatTask";
 import type { Attachment, Chat, FileAttachment } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -77,3 +78,9 @@ export interface ProviderHandoffPort {
  * 表がないなど読めなければ投げる）
  */
 export type RememberedSessionIds = (ids?: readonly string[], db?: DatabaseSync) => Set<string>;
+
+/**
+ * チャットに添えるタスクを決める（tasks が実装する。chat はタスクの表を読めないので、決め方だけを受ける）。
+ * 店のチャットの task は、読まれたときにこれで決める（登録がなければ null）
+ */
+export type ChatTaskOf = (chat: Chat) => ChatTask | null;

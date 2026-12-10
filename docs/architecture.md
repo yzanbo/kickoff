@@ -18,7 +18,7 @@ src/
     core/          コアの土台（Kernel・CoreFeature・db/・http/・bus・clock・system/・platform/・workplace/・files/・watch/・aiTools/・settings/・host/・testing/）
     ui/            画面の土台（store/・query/・storage/・api/・navigation/・points・kit/・hooks/・lib/・workplace/・document/・external/・commands/・shell/・theme/・styles/）
     desktop/       メインプロセスの土台（parts・app/・ipc/・platform/・notifications/・terminal/・diagnostics/）と preload/
-  features/<機能>/ 機能（下の 3 章の 41 個）
+  features/<機能>/ 機能（下の 3 章の 42 個）
     core/          コアの部分（index.ts が createX を出す・schema.ts・routes・tools.ts・db/・testing.ts）
     ui/            画面の部分（index.ts・contributes.ts・storage.ts・api・部品と隣の CSS・testing.ts）
     desktop/       メインの部分（browser・diagnostics・updates だけ）
@@ -93,16 +93,17 @@ scripts/  docs/    道具と文書
 | 29 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
 | 30 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 31 | `notes` | ノート |
-| 32 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
-| 33 | `terminal` | ターミナルと下のパネル |
-| 34 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
-| 35 | `ports` | ポートを使っているプロセス |
-| 36 | `voice` | 音声入力・音声モード・読み上げ |
-| 37 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
-| 38 | `diagnostics` | 診断 |
-| 39 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
-| 40 | `sidebar` | サイドバー |
-| 41 | `board` | ボード |
+| 32 | `tasks` | タスク（受け箱・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと送るたびの文脈） |
+| 33 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
+| 34 | `terminal` | ターミナルと下のパネル |
+| 35 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
+| 36 | `ports` | ポートを使っているプロセス |
+| 37 | `voice` | 音声入力・音声モード・読み上げ |
+| 38 | `devices` | スマホ連携（ペアリング・端末・Tailscale・プッシュ） |
+| 39 | `diagnostics` | 診断 |
+| 40 | `updates` | 版と更新（版・ビルド番号の表示・新しい版を確かめて入れる） |
+| 41 | `sidebar` | サイドバー |
+| 42 | `board` | ボード |
 
 機能ではなく土台に置くもの:
 
@@ -262,6 +263,17 @@ scripts/  docs/    道具と文書
 | 共通のチャットがほかのプロジェクトに書くとき | `ai_write_other_projects`・`aiWritePolicy` | 毎回聞く・聞かずに書く・書かせない。書く場所で効く設定は 1 つ |
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
+| タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
+| 受け箱 | `InboxItem`・`INBOX_FOLDER` | タスクにする前の候補（1 つの .md）の置き場。番号はない |
+| タスクの状態 | `TaskState`・`canMove` | 検討中・実行待ち・実行中・済・取消。戻すのは人 |
+| ステップ / タスク化 | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定して実行待ちへ |
+| 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
+| 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
+| 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせず DB に残す（承認とは別） |
+| タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
+| タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク。直につなぐか親から引き継ぐ / 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
+| タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
+| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |

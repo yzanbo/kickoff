@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useFocusEffect } from "expo-router";
 import type { ChatEvent } from "@shared/chat/chatEvent";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { createReadHolds, READ_TOGGLE_BUSY_NOTE, READ_TOGGLE_LABELS, readPillOf, readToggleOf, seenToSend, type ReadTiming, type ReadToggle } from "@shared/chat/readTiming";
 import { chatSettings } from "@shared/chat/settings";
 import { agentStateOf } from "@shared/chat/state";
@@ -81,7 +82,7 @@ export function useReadState(session: HostSession | null, chat: Chat | null, eve
     /** 見出しの長押し: 状態に合わせて「未読にする」か「既読にする」（作業中・回答待ちは変えられないと知らせる） */
     openMenu: () => {
       if (!toggle) return Alert.alert("未読・既読", READ_TOGGLE_BUSY_NOTE);
-      Alert.alert(chat?.title ?? "チャット", undefined, [
+      Alert.alert(chat ? chatLabelText(chat, "ui") : "チャット", undefined, [
         { text: "やめる", style: "cancel" },
         { text: READ_TOGGLE_LABELS[toggle], onPress: () => setRead(toggle) },
       ]);

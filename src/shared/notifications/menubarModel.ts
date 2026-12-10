@@ -1,16 +1,20 @@
 // メニューバーの一覧の中身の決め方（純粋）: 材料（MenubarSnapshot）から、見出しと行・「ほか N 件」・状態ごとの数を作る。描くのはメイン
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { EMPTY_CORNER_COUNTS, type CornerCounts, type CountedColumn } from "@shared/chat/stateCounts";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
-import { UNTITLED_CHAT_TITLE } from "@shared/chat/types";
 import { COMMON_PROJECT_LABEL } from "@shared/projects/kinds";
 import { MENUBAR_STATUS_ORDER, type MenubarChat, type MenubarProject, type MenubarSnapshot } from "./menubar";
 
 /** 1 つの見出しに出す行の数（残りは「ほか N 件…」にまとめる。メニューが画面の高さを超えないように） */
 export const MENUBAR_ROWS_PER_SECTION = 5;
 
+/** 行のチャットの名前の長さの上限（長い名前でメニューが画面の幅いっぱいに広がらないように。切るのは名前だけで、タスクの番号と状態は残す） */
+export const MENUBAR_TITLE_MAX = 40;
+
 /** 一覧の 1 行 */
 export interface MenubarRow {
   chatId: number;
+  /** 出す名前（タスクの番号と状態を添え、長い名前は切ったもの。補助コマンドはそのまま出す） */
   title: string;
   column: CountedColumn;
   projectId: number;
@@ -45,7 +49,7 @@ const STATUS_RANK = new Map<CountedColumn, number>(MENUBAR_STATUS_ORDER.map((c, 
 const byStatus = (a: MenubarChat, b: MenubarChat): number => (STATUS_RANK.get(a.column) ?? 0) - (STATUS_RANK.get(b.column) ?? 0) || byRecent(a, b);
 
 function section(label: string, chats: MenubarChat[], names: ReadonlyMap<number, string>, head: Pick<MenubarSection, "column" | "projectId">): MenubarSection {
-  const rows = chats.slice(0, MENUBAR_ROWS_PER_SECTION).map((chat) => ({ chatId: chat.id, title: chat.title || UNTITLED_CHAT_TITLE, column: chat.column, projectId: chat.projectId, projectName: names.get(chat.projectId) ?? "" }));
+  const rows = chats.slice(0, MENUBAR_ROWS_PER_SECTION).map((chat) => ({ chatId: chat.id, title: chatLabelText(chat, "ui", { maxName: MENUBAR_TITLE_MAX }), column: chat.column, projectId: chat.projectId, projectName: names.get(chat.projectId) ?? "" }));
   return { label, ...head, rows, more: chats.length - rows.length };
 }
 

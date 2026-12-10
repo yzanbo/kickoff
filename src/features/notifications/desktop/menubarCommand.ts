@@ -8,9 +8,6 @@ import { STATE_BADGE_COLUMNS, STATE_BADGE_LAYOUT } from "@shared/notifications/s
 import { menubarActionId, type MenubarAction } from "./menubarActions";
 import { MENUBAR_STATE_COLORS } from "./menubarColors";
 
-/** メニューのチャットの名前の長さの上限（長い名前でメニューが画面の幅いっぱいに広がらないように） */
-export const MENUBAR_TITLE_MAX = 40;
-
 /** 更新の印に使う SF Symbols（Pin シリーズの「新しいバージョン X があります…」と同じ絵） */
 const UPDATE_SYMBOL = "arrow.down.circle.fill";
 
@@ -36,19 +33,14 @@ function actionItem(action: MenubarAction, title: string, extra: ItemExtra = {})
 /** 選べない行 */
 const disabledItem = (title: string): HelperItem => ({ kind: "item", id: null, title, detail: null, dot: null, symbol: null, shortcut: null });
 
-/** 長い名前は末尾を「…」にして切る（サロゲートペアを割らないよう文字の単位で数える） */
-export function truncateTitle(title: string, max = MENUBAR_TITLE_MAX): string {
-  const chars = [...title];
-  return chars.length <= max ? title : `${chars.slice(0, max - 1).join("")}…`;
-}
-
 /** チャットの一覧の部分（見出し・行・「ほか N 件…」。空なら選べない 1 行） */
 function chatItems(model: MenubarModel | null, byStatus: boolean): MenubarHelperMenuItem[] {
   if (!model || model.sections.length === 0) return [disabledItem("待っているチャットはありません")];
   return model.sections.flatMap((section) => [
     { kind: "header", title: section.label } as const,
     ...section.rows.map((row) =>
-      actionItem({ kind: "openChat", projectId: row.projectId, chatId: row.chatId }, truncateTitle(row.title), {
+      // 名前は一覧の決め方（menubarModel）が切ってタスクの番号と状態を添えたもの
+      actionItem({ kind: "openChat", projectId: row.projectId, chatId: row.chatId }, row.title, {
         dot: MENUBAR_STATE_COLORS[row.column],
         // 状態ごとの見出しの下では、どのプロジェクトのチャットかを右に出す（プロジェクトごとなら見出しで分かる）
         detail: byStatus ? row.projectName : null,

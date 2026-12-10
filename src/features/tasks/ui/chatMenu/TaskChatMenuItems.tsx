@@ -1,0 +1,45 @@
+import { ChevronRight, ClipboardList, X } from "lucide-react";
+import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
+import type { TaskSummary } from "@shared/tasks/types";
+import { useSubmenu } from "@/foundation/ui/kit/MenuFlyout";
+import { MenuItem } from "@/foundation/ui/kit/PopupMenu";
+import type { ChatMenuActionProps } from "@/features/chatList/ui";
+import { linkChatToTask, unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
+import { TaskPickFlyout } from "./TaskPickFlyout";
+
+/**
+ * チャットの右クリックのタスクの項目（chatList の拡張点 chatMenuActions に登録する。サイドバーの行・ボードのカード・パネルのタブで同じ）:
+ * 「タスクにつなぐ…」（つながっていないとき）/「ほかのタスクにつなぎ替える…」（つながっているとき）は横にタスクの一覧を開き、選ぶと直につなぐ
+ * （つなぎ替えは確かめてから。アーカイブしたチャットには出さない）。「タスクから外す」はつながっているときだけ（ファイルのチャットは押せず、理由を添える）。
+ * 失敗はメニューと同じお知らせ（onError）に出す
+ */
+export function TaskChatMenuItems({ chat, onClose, onError }: ChatMenuActionProps) {
+  const sub = useSubmenu();
+  const linked = chat.task;
+  const pick = (task: TaskSummary) => {
+    onClose();
+    void linkChatToTask({ projectId: chat.project_id, number: task.number, name: task.name }, chat, onError);
+  };
+  return (
+    <>
+      {!chat.archived_at && (
+        <>
+          <button {...sub.trigger}>
+            <ClipboardList size={14} /> {linked ? "ほかのタスクにつなぎ替える…" : "タスクにつなぐ…"}
+            <ChevronRight size={14} className="menu-submenu-chevron" aria-hidden />
+          </button>
+          {sub.anchor && <TaskPickFlyout anchor={sub.anchor} projectId={chat.project_id} current={linked?.number ?? null} onPick={pick} onBack={sub.back} />}
+        </>
+      )}
+      {linked && (
+        <MenuItem
+          disabled={linked.link === "file"}
+          title={linked.link === "file" ? FILE_CHAT_NOTE : undefined}
+          onSelect={() => void unlinkChatFromTask(chat.project_id, linked.number, chat, onError)}
+        >
+          <X size={14} /> タスクから外す
+        </MenuItem>
+      )}
+    </>
+  );
+}

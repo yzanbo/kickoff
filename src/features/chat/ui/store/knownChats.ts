@@ -40,7 +40,7 @@ export const reduceChats = (archived: boolean): ReduceTable<Chat[]> => ({
   project_deleted: (list, event) => (list.some((r) => r.project_id === event.id) ? list.filter((r) => r.project_id !== event.id) : list),
 });
 
-const activeChats = createStore<Chat[]>({ load: () => chatsApi.allChats(), reduce: reduceChats(false) });
+export const activeChats = createStore<Chat[]>({ load: () => chatsApi.allChats(), reduce: reduceChats(false) });
 const archivedChats = createStore<Chat[]>({ load: () => chatsApi.allChats({ archived: true }), reduce: reduceChats(true) });
 /** 詳細を読んだチャット（チャットの店が入れ、中身を捨てたら忘れる） */
 const seenChats = createSeenChats();
@@ -60,7 +60,7 @@ export function selectChats(active: readonly Chat[] | undefined, archived: reado
 }
 
 /** 同じチャットが同じ順に並んでいるか（中身の変わらない見え方は、前の配列のまま返す） */
-const sameItems = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+export const sameItems = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 // 見え方（プロジェクト × アーカイブ済みを含めるか）ごとの、直前の結果
 const views = createKeyedSelector((_key: string, active: Chat[] | undefined, old: Chat[] | undefined, projectId: number | undefined, prev: Chat[] | undefined) => {

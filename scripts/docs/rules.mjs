@@ -21,7 +21,7 @@ export function ancestorDocs(file, docFiles) {
   }
 }
 
-const FEATURE_ID = /^(PRJ|LST|CHT|RUN|SUB|ATT|VOI|NOTE|CODE|TERM|DB|GH|AIT|MOB|SET|BASE|EXT)-\d{3}$/;
+const FEATURE_ID = /^(PRJ|LST|CHT|RUN|SUB|ATT|VOI|NOTE|TSK|CODE|TERM|DB|GH|AIT|MOB|SET|BASE|EXT)-\d{3}$/;
 const NF_ID = /^NF-\d{2}$/;
 
 /** 確かめ方の 1 つの欄（`M`・`T:<名前>`・`E:<名前>` をカンマで並べたもの。頭のない名前は前の頭を引き継ぐ = `T:a,b`）の誤り */

@@ -1,0 +1,87 @@
+// タスクの取り決め（ルートは src/features/tasks/core/routes.ts）。:number はプロジェクトの中のタスクの番号。
+// 変える操作は、変えたあとの 1 件の画面を返す（画面は知らせを待たずに入れ替える）。スマホには開かない（スマホはチャットの名前の番号とバッジだけ）
+import { empty, route, type Contract } from "@shared/foundation/contract";
+import type { TaskPrompt, TaskPromptBody } from "./prompts";
+import type {
+  InboxItem,
+  InboxPatch,
+  LinkChatBody,
+  NewInboxBody,
+  NewRefBody,
+  NewStepBody,
+  NewTaskBody,
+  NewTaskChatBody,
+  NewTaskChatResult,
+  StepPatch,
+  TaskBoard,
+  TaskDetail,
+  TaskImportBody,
+  TaskImportResult,
+  TaskPatch,
+  TaskProposal,
+  TaskSearchResult,
+} from "./types";
+
+/** 確かめを押すときの中身（取消の確かめは理由が要る。archive_chats はつないだチャットもアーカイブする） */
+export interface ProposalAnswer {
+  cancel_reason?: string;
+  archive_chats?: boolean;
+}
+
+export const taskContract = {
+  /** 一覧（タスク・受け箱・取り込み待ち。フォルダの名前が変わっていれば、控えの番号で見つけ直して覚え直す） */
+  "GET /api/projects/:projectId/tasks": route<never, TaskBoard>(),
+  /** 一覧を探す（番号・名前・取消の理由・ステップの文・参考資料のメモ・受け箱の候補の名前。q がない・空なら全部） */
+  "GET /api/projects/:projectId/task-search": route<never, TaskSearchResult, { q?: string }>(),
+  /** 1 件（ないタスクは 404） */
+  "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
+  /** タスクを作る（次の番号でフォルダを作り検討中に。受け箱の候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
+  "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
+  /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る。済・取消なら archive_chats でつないだチャットもアーカイブする） */
+  "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
+  /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
+  "DELETE /api/projects/:projectId/tasks/:number": empty(),
+  /** タスク化（ステップを確定して実行待ちに。検討中で、ステップが 1 つ以上あるときだけ） */
+  "POST /api/projects/:projectId/tasks/:number/confirm": route<never, TaskDetail>(),
+  "POST /api/projects/:projectId/tasks/:number/steps": route<NewStepBody, TaskDetail>({ status: 201 }),
+  /** ids の順に並べ直す（書いていないものは後ろに続ける） */
+  "PUT /api/projects/:projectId/tasks/:number/steps/order": route<{ ids: number[] }, TaskDetail>(),
+  "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": route<StepPatch, TaskDetail>(),
+  "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": route<never, TaskDetail>(),
+  "POST /api/projects/:projectId/tasks/:number/refs": route<NewRefBody, TaskDetail>({ status: 201 }),
+  "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": route<{ memo: string | null }, TaskDetail>(),
+  "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": route<never, TaskDetail>(),
+  /**
+   * チャットを直につなぐ（同じプロジェクトのチャットだけ。ほかのプロジェクトは 400。ほかのタスクにつながっていれば、relink を付けなければ 409。
+   * 子孫は引き継ぐ。記録に残し、知らせの tasks（前と後のタスク）と chat（チャットと子孫）を出す）
+   */
+  "POST /api/projects/:projectId/tasks/:number/chats": route<LinkChatBody, TaskDetail>({ status: 201 }),
+  /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
+  "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
+  /**
+   * 新しいチャットで頼む（1 件の画面のボタン。済・取消は 409。チャットを作って最初の作業の前に直につなぎ、実行待ちなら実行中へ移す。
+   * new_worktree_branch があれば本体のいまのコミットからワークツリーを作ってそこで動かす（共通は 409）
+   */
+  "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
+  /** タスクの頼み方（調べる・実行する・続ける。変えていないものは既定の文） */
+  "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
+  /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの 3 つを返し、知らせ task_prompts を出す */
+  "PUT /api/projects/:projectId/task-prompts/:kind": route<TaskPromptBody, TaskPrompt[]>(),
+  /**
+   * 取り込み待ちのフォルダを取り込む（人だけ。控えがあれば控えのとおり、なければ名前の頭の印の状態か検討中で。印はフォルダと中の同じ名前のファイルの名前から外す。
+   * 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す。取り込めないもの（もうない・同じ番号のタスクがある）は failed に理由を返し、ほかは続ける）
+   */
+  "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),
+  /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md を作る。同じ名前があれば 409） */
+  "POST /api/projects/:projectId/inbox": route<NewInboxBody, InboxItem>({ status: 201 }),
+  /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
+  "PATCH /api/projects/:projectId/inbox": route<InboxPatch, InboxItem>(),
+  /** まだ押されていない確かめ（タスクと受け箱の候補の分。古い順） */
+  "GET /api/projects/:projectId/task-proposals": route<never, TaskProposal[]>(),
+  /** 1 つの確かめ（チャットのカードが、ツールの結果の確かめ ID から読む。共通のチャットが出したほかのプロジェクトの分もあるのでプロジェクトを指さない。ないものは 404） */
+  "GET /api/task-proposals/:proposalId": route<never, TaskProposal>(),
+  /** 確かめを押す（もう押せない確かめは 409「済んでいます」） */
+  "POST /api/projects/:projectId/task-proposals/:proposalId/accept": route<ProposalAnswer, TaskProposal>(),
+  /** 確かめを［しない］で閉じる（記録に残す） */
+  "POST /api/projects/:projectId/task-proposals/:proposalId/reject": route<never, TaskProposal>(),
+} as const satisfies Contract;

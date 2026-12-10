@@ -1,4 +1,5 @@
 // 色（Mac の Kickoff のダークの画面に合わせる。いまはダークだけ）。react-native に依らない（純粋な関数の図のページでも使うため）
+import type { TaskState } from "@shared/chat/chatTask";
 import type { StateTone } from "@shared/chat/stateLooks";
 import { fillOver, THEME_SURFACES } from "@shared/foundation/theme/surfaces";
 
@@ -20,7 +21,15 @@ export const colors = {
   ng: "#e0655f",
   warn: "#d9a64a",
   running: "#4aa3df",
+  /** 図の 4 番目の紫（パソコンのダークの --chart-4） */
+  chart4: "#9085e9",
 };
 
 /** 状態の色の役割（@shared/chat/stateLooks の tone）→ 色 */
 export const TONE_COLORS: Record<StateTone, string> = { "needs-input": colors.warn, failed: colors.ng, running: colors.running, unread: colors.ok, read: colors.border, draft: colors.muted };
+
+/**
+ * タスクの状態のバッジの色（パソコンの chat の ChatTaskState.css と同じ割り当て: 検討中は図の 4 番目の紫・実行待ち / 実行中 / 済は
+ * 回答待ち / 作業中 / 未読と同じ色・取消は灰）
+ */
+export const TASK_STATE_COLORS: Record<TaskState, string> = { considering: colors.chart4, ready: colors.warn, running: colors.running, done: colors.ok, cancelled: colors.muted };

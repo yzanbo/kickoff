@@ -1,0 +1,72 @@
+import "./TaskDetail.css";
+import { ArrowLeft, SearchX } from "lucide-react";
+import { formatTaskNumber } from "@shared/chat/chatTask";
+import { EmptyState } from "@/foundation/ui/kit/EmptyState";
+import { ErrorText } from "@/foundation/ui/kit/ErrorText";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
+import { proposesDone } from "@/features/tasks/ui/proposal/proposalModel";
+import { reloadTaskDetail, useTaskDetail } from "@/features/tasks/ui/stores";
+import type { TaskNav } from "@/features/tasks/ui/taskNav";
+import { TaskChats } from "./TaskChats";
+import { TaskFiles } from "./TaskFiles";
+import { TaskHeader } from "./TaskHeader";
+import { TaskHistory } from "./TaskHistory";
+import { CancelReason, TaskNotices } from "./TaskNotices";
+import { TaskProposals } from "./TaskProposals";
+import { TaskRefs } from "./TaskRefs";
+import { TaskStartButton } from "./TaskStartButton";
+import { TaskSteps } from "./TaskSteps";
+
+/**
+ * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（調べる・実行する・続ける）・取消の理由・知らせ・AI の確かめ・ステップ・参考資料・ファイル・チャット・記録。
+ * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
+ */
+export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
+  const { data, error } = useTaskDetail(nav.projectId, number);
+  if (!data) {
+    return (
+      <div className="task-detail">
+        <div className="task-detail-bar">
+          <IconButton icon={ArrowLeft} label="一覧へ戻る" onClick={nav.back} />
+          <span className="muted">{formatTaskNumber(number)}</span>
+        </div>
+        {error && (
+          <EmptyState
+            icon={SearchX}
+            title="タスクを開けませんでした"
+            actions={
+              <>
+                <button type="button" className="btn" data-size="sm" onClick={nav.back}>
+                  一覧へ戻る
+                </button>
+                <button type="button" className="btn" data-size="sm" onClick={() => reloadTaskDetail(nav.projectId, number)}>
+                  もう一度読む
+                </button>
+              </>
+            }
+          >
+            {error}
+          </EmptyState>
+        )}
+      </div>
+    );
+  }
+  const { task } = data;
+  return (
+    <div className="task-detail">
+      <TaskHeader nav={nav} task={task} />
+      <TaskStartButton projectId={nav.projectId} detail={data} />
+      <div className="task-detail-body">
+        <ErrorText message={error} />
+        <CancelReason projectId={nav.projectId} task={task} />
+        <TaskNotices projectId={nav.projectId} task={task} doneProposed={proposesDone(data)} />
+        <TaskProposals detail={data} />
+        <TaskSteps projectId={nav.projectId} detail={data} />
+        <TaskRefs nav={nav} detail={data} />
+        <TaskFiles nav={nav} task={task} />
+        <TaskChats nav={nav} detail={data} />
+        <TaskHistory events={data.events} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { makeChat } from "@shared/chat/testing";
+import { makeWorktree } from "@shared/foundation/testing/data";
+import { makeTaskSummary } from "@shared/tasks/testing";
+import { allStepsChecked, closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, remainingWorktrees, stateActionsOf } from "./taskStateModel";
+
+const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled]);
+
+test("状態を移す操作: 人が移せる先だけを流れの順に並べ、取消を最後に置く", () => {
+  assert.deepEqual(actions({ state: "considering", steps_total: 2 }), [
+    ["confirm", "ready", "タスク化する", null],
+    ["cancel", "cancelled", "取消にする…", null],
+  ]);
+  assert.deepEqual(actions({ state: "ready" }), [
+    ["start", "running", "実行中にする", null],
+    ["cancel", "cancelled", "取消にする…", null],
+  ]);
+  assert.deepEqual(actions({ state: "running" }), [
+    ["done", "done", "済にする…", null],
+    ["cancel", "cancelled", "取消にする…", null],
+  ]);
+  // 済・取消は戻すだけ（済からは実行中・取消からは検討中）
+  assert.deepEqual(actions({ state: "done" }), [["restore", "running", "実行中に戻す", null]]);
+  assert.deepEqual(actions({ state: "cancelled" }), [["restore", "considering", "検討中に戻す", null]]);
+});
+
+test("状態を移す操作: ステップがなければタスク化は押せず、理由を添える", () => {
+  const [confirm] = stateActionsOf(makeTaskSummary(1, { state: "considering", steps_total: 0 }));
+  assert.equal(confirm?.kind, "confirm");
+  assert.equal(confirm?.disabled, "ステップを 1 つ以上書くとタスク化できます");
+});
+
+test("済にする確かめ: チェックのないステップが残っていれば数を添える", () => {
+  assert.deepEqual(doneConfirmOf(makeTaskSummary(63, { name: "一覧", steps_total: 5, steps_checked: 3 })), {
+    title: "「0063 一覧」を済にしますか？",
+    message: "チェックのないステップが 2 個あります。",
+  });
+  assert.equal(doneConfirmOf(makeTaskSummary(63, { steps_total: 2, steps_checked: 2 })).message, undefined);
+});
+
+test("済にしますか？の知らせ: 実行中で、ステップが全部チェック済みのときだけ", () => {
+  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 2, steps_checked: 2 })), true);
+  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 2, steps_checked: 1 })), false);
+  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "running", steps_total: 0, steps_checked: 0 })), false);
+  assert.equal(allStepsChecked(makeTaskSummary(1, { state: "ready", steps_total: 1, steps_checked: 1 })), false);
+});
+
+test("理由の 1 行目: 空の行を飛ばし、書かれていなければ null", () => {
+  assert.equal(firstLine("\n  要らなくなった  \n詳しく"), "要らなくなった");
+  assert.equal(firstLine(null), null);
+  assert.equal(firstLine("\n \n"), null);
+});
+
+test("残っているワークツリー: タスクのチャットが作業しているもののうち、本体・フォルダのなくなったものを除く（一覧が届く前は出さない）", () => {
+  const chats = [makeChat(1, { worktree_path: "/wt/a" }), makeChat(2, { worktree_path: "/wt/gone" }), makeChat(3, { worktree_path: null }), makeChat(4, { worktree_path: "/wt/a" })];
+  const worktrees = [makeWorktree("/repo", { branch: "main", main: true }), makeWorktree("/wt/a", { branch: "feat-a" }), makeWorktree("/wt/gone", { prunable: true }), makeWorktree("/wt/other")];
+  assert.deepEqual(remainingWorktrees(chats, worktrees).map((w) => w.path), ["/wt/a"]);
+  assert.deepEqual(remainingWorktrees(chats, undefined), []);
+});
+
+test("済・取消のダイアログのチェック: チャットがあればアーカイブ、残っているワークツリーごとに続けて消す。選んだものはチェックの順で読む", () => {
+  const worktrees = [makeWorktree("/wt/a", { branch: "feat-a" }), makeWorktree("/wt/b", { branch: "feat-b" })];
+  const chats = [makeChat(1, { worktree_path: "/wt/a" }), makeChat(2, { worktree_path: "/wt/b", archived_at: "2026-12-01T00:00:00.000Z" })];
+  const both = closingChoicesOf(chats, worktrees);
+  assert.equal(both.openChats, 1);
+  const checks = closingChecksOf(both, (w) => w.branch ?? "", true);
+  assert.deepEqual(checks.map((c) => c.label), ["つないだチャットもアーカイブする", "続けてワークツリー「feat-a」を消す", "続けてワークツリー「feat-b」を消す"]);
+  assert.equal(checks[0]?.help(), "タスクのチャット 1 件（作業中のものはアーカイブしません）");
+  assert.equal(checks[1]?.help(), "済にしたあと、ワークツリーを消すダイアログを出します");
+  assert.deepEqual(closingPicksOf(both, [false, false, true]), { archive: false, worktrees: [worktrees[1]] });
+  assert.deepEqual(closingPicksOf(both, [true]), { archive: true, worktrees: [] });
+
+  // チャットが全部アーカイブ済みなら、ワークツリーのチェックが先頭から並ぶ（取消の文）
+  const onlyWorktrees = { openChats: 0, worktrees };
+  assert.equal(closingChecksOf(onlyWorktrees, (w) => w.path, false)[0]?.help(), "取消にしたあと、ワークツリーを消すダイアログを出します");
+  assert.deepEqual(closingPicksOf(onlyWorktrees, [true, false]), { archive: false, worktrees: [worktrees[0]] });
+  assert.deepEqual(closingChecksOf({ openChats: 0, worktrees: [] }, (w) => w.path, true), []);
+});

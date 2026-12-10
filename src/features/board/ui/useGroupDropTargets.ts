@@ -1,3 +1,4 @@
+import type { Chat } from "@shared/chat/types";
 import type { ChatGroup } from "@shared/groups/types";
 import { groupsApi } from "@/features/groups/ui";
 import { dropChatsToGroup, useGroupDrop } from "@/features/chatList/ui";
@@ -15,7 +16,13 @@ type Run = (task: () => Promise<unknown>, failed: string) => void;
 export function useGroupDropTargets(
   projectId: number,
   mode: "columns" | "lanes",
-  { groups, ungroupedAt, setUngroupedAt, run }: { groups: readonly ChatGroup[]; ungroupedAt?: number; setUngroupedAt?: (at: number) => void; run: Run },
+  {
+    groups,
+    ungroupedAt,
+    setUngroupedAt,
+    run,
+    before,
+  }: { groups: readonly ChatGroup[]; ungroupedAt?: number; setUngroupedAt?: (at: number) => void; run: Run; before?: (chats: Chat[]) => Promise<boolean> },
 ) {
   const { projectName } = useProjects();
   const columns = mode === "columns";
@@ -33,6 +40,8 @@ export function useGroupDropTargets(
     },
     // アーカイブ済みのカードは確かめて戻してから入れる。ほかのプロジェクトのチャットは列だけ
     handles: { archived: true, foreign: columns, child: false },
+    // タスクのレーンの中の列: レーンのタスクにつないでから移す（useGroupDrop の before）
+    before,
   });
   return {
     ...drop,

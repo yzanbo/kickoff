@@ -1,5 +1,6 @@
 // チャットのテストのデータ（コアと画面とスマホのテストで共通。テストからだけ使う）。省いた項目は、それらしい既定値で埋める
 import type { ChatEventDataOf, ChatEventOf, ChatEventType } from "@shared/chat/chatEvent";
+import type { ChatTask, TaskLink } from "@shared/chat/chatTask";
 import { EMPTY_CHAT_LIVE, type ChatLive } from "@shared/chat/chatLive";
 import type { Attachment, Chat, QueuedMessage } from "@shared/chat/types";
 import type { SubagentEntry } from "@shared/chat/subagents";
@@ -44,8 +45,14 @@ export function makeChat(id: number, patch: Partial<Chat> = {}): Chat {
     github_kind: null,
     created_at: TEST_TIME,
     active_at: TEST_TIME,
+    task: null,
     ...patch,
   };
+}
+
+/** チャットに添えるタスク（名前は「タスク<番号>」・検討中） */
+export function makeChatTask(number: number, link: TaskLink = "direct", patch: Partial<ChatTask> = {}): ChatTask {
+  return { number, name: `タスク${number}`, state: "considering", state_changed_at: TEST_TIME, link, ...patch };
 }
 
 /** makeEvent に渡す中身（type ごとの形。発言の message_uuid とツールの結果の is_error は省ける） */

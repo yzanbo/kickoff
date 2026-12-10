@@ -15,8 +15,11 @@ import { unplacedDrafts, useDraftPlacement, type DraftSlot } from "./useDraftPla
 
 type Bucket = ChatBucket<PlacedDraft>;
 
-/** チャットのないグループも出す（グループなしは出すかを見出しの決まりで決めるので、いつも作っておく）。絞り込み中は一致するものだけ */
-const KEEP_GROUPS = (head: BucketHead) => head.kind === "group" || head.kind === "ungrouped";
+/**
+ * チャットのないグループ・まだ閉じていないタスクも出す（落とし先として。グループなし・タスクなしは出すかを見出しの決まりで決めるので、いつも作っておく）。
+ * 絞り込み中は一致するものだけ
+ */
+const KEEP_GROUPS = (head: BucketHead) => head.kind === "group" || head.kind === "ungrouped" || head.kind === "task" || head.kind === "untasked";
 const KEEP_UNGROUPED = (head: BucketHead) => head.kind === "ungrouped";
 const NO_DRAFTS: PlacedDraft[] = [];
 const ZERO = EMPTY_STATE_COUNTS;

@@ -9,19 +9,30 @@ import type { NoteLinkOpener } from "./linkPopover";
 import { noteLinkTarget } from "./noteLinkTarget";
 import { noteFileUrl } from "@/features/notes/ui/notePaths";
 import type { NoteArea } from "@shared/notes/areas";
+import type { NoteEntry } from "@shared/notes/types";
+import { useNoteTasks } from "@/features/notes/ui/noteTasks";
+import { existingCandidate } from "@/features/notes/ui/noteRelocateModel";
 
 const MISSING = "リンク先が見つかりません";
 
 export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { projectId: number; area: NoteArea; path: string; dir: string; onOpenNote: (path: string) => void }) {
   // リンク先は同じ置き場の中（AI に見せないノートのリンクは AI に見せないノートのフォルダの中）
   const list = useNoteList(projectId, true, area);
+  const entries = list.data?.entries;
+  // 見つからないリンク先は、番号付きのフォルダを同じ番号のタスクのいまのフォルダで探し直す（AI に見せないノートでは探さない）
+  const tasks = useNoteTasks(projectId, area, entries);
   const link = useLinkOpener();
-  const entryOf = (to: string) => list.data?.entries.find((e) => e.path === to);
+  /** リンク先の一覧の行（なければ探し直した行。to は開く場所） */
+  const resolve = (to: string): { to: string; entry: NoteEntry } | null => {
+    const entry = entries?.find((e) => e.path === to) ?? existingCandidate(tasks.relocate(to), entries, false);
+    return entry ? { to: entry.path, entry } : null;
+  };
   /** ノートのフォルダの中を開く（ノートはそのノート・フォルダとノートでないファイルは Finder で表示） */
-  const openInNotes = (to: string) => {
-    const entry = entryOf(to);
-    if (!entry && to !== "") void alert(MISSING, `ノートのフォルダに「${to}」がありません。`);
-    else if (entry && !entry.dir && noteExtensionOf(to)) {
+  const openInNotes = (given: string) => {
+    const found = given === "" ? null : resolve(given);
+    const to = found?.to ?? given;
+    if (!found && given !== "") void alert(MISSING, `ノートのフォルダに「${given}」がありません。`);
+    else if (found && !found.entry.dir && noteExtensionOf(to)) {
       if (to !== path) onOpenNote(to);
     } else void openExternal({ kind: "reveal", path: to ? `${dir}/${to}` : dir });
   };
@@ -31,9 +42,9 @@ export function useNoteLinkOpener({ projectId, area, path, dir, onOpenNote }: { 
       if (target.kind === "web") return { label: target.url, problem: null };
       if (target.kind === "heading") return { label: `見出し「${target.id}」へ`, problem: null };
       if (target.kind === "none") return { label: href, problem: target.reason };
-      const entry = target.path === "" ? { dir: true } : entryOf(target.path);
-      if (!entry) return { label: target.path, problem: `${MISSING}（${target.path}）` };
-      return { label: entry.dir || target.kind === "file" ? `${target.path || "ノートのフォルダ"}（Finder で表示）` : target.path, problem: null };
+      const found = target.path === "" ? { to: "", entry: { dir: true } } : resolve(target.path);
+      if (!found) return { label: target.path, problem: `${MISSING}（${target.path}）` };
+      return { label: found.entry.dir || target.kind === "file" ? `${found.to || "ノートのフォルダ"}（Finder で表示）` : found.to, problem: null };
     },
     open(href, text, invert) {
       const target = noteLinkTarget(href, path);

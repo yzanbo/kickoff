@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { VIEWING_TTL_MS } from "@shared/notifications/types";
-import { makeChat } from "@shared/chat/testing";
+import { makeChat, makeChatTask } from "@shared/chat/testing";
 import { aiNotice, chatNotice, noticeChatName } from "./notices";
 import { seenFromAncestor } from "./center";
 import { ViewingRegistry } from "./viewing";
@@ -10,6 +10,14 @@ test("noticeChatName: 子チャット・ノートのチャットは頭に添え�
   assert.equal(noticeChatName(makeChat(1, { title: "調査" })), "調査");
   assert.equal(noticeChatName(makeChat(2, { title: "子", parent_chat_id: 1 })), "子チャット: 子");
   assert.equal(noticeChatName(makeChat(3, { title: "", note_path: "a.md" })), "ノート: Untitled Chat");
+});
+
+test("noticeChatName: タスクのチャットは番号を前に付けて状態を添える（子チャットの頭はその前。スマホのプッシュの名前も同じ）", () => {
+  const task = makeChatTask(63, "inherited", { state: "running" });
+  assert.equal(noticeChatName(makeChat(4, { title: "移行", parent_chat_id: 1, task })), "子チャット: 0063 移行 ［実行中］");
+  const done = chatNotice(makeChat(5, { title: "調査", status: "completed", task: makeChatTask(7) }), "P")!;
+  assert.equal(done.title, "✓ 完了: 0007 調査 ［検討中］");
+  assert.deepEqual(done.push, { title: "0007 調査 ［検討中］", body: "終わりました" });
 });
 
 test("chatNotice: 終わった・失敗だけ。プッシュの文はチャットの名前と状態だけ（失敗の理由・プロジェクト名は載せない）", () => {

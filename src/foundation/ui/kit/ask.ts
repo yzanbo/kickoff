@@ -44,6 +44,8 @@ export interface PromptOptions {
   placeholder?: string;
   /** 1 行の欄に打てる長さ（既定 200。チャットの名前など、保存する所に上限があるもの） */
   maxLength?: number;
+  /** 1 行の欄のすぐ左に添える文（チャットのタスクの番号など。入力には含めず、直せない） */
+  prefix?: string;
   confirmLabel?: string;
   /** 入力欄の上に、文から入力の案を作ってもらう欄を添える（あればその文の欄にピントを置く） */
   assist?: PromptAssistOptions;
@@ -120,3 +122,23 @@ export function alert(title: string, message?: string): Promise<void> {
 
 /** 失敗をお知らせのダイアログで知らせる（操作の catch に渡す） */
 export const reportFailure = (title: string) => (e: unknown) => alert(title, errorMessage(e));
+
+/** まとめて送るときの知らせ方（title は件数の後ろの見出し「〜できませんでした」・nameOf は行の頭の名前・skipped は送る前に断ったものの行） */
+export interface SendEachReport<T> {
+  title: string;
+  nameOf: (item: T) => string;
+  skipped?: readonly string[];
+}
+
+/** 1 件ずつ送り、断られたもの（送る前に断ったものも）を最後にまとめて知らせる（途中で断られても残りは続ける。並べるのは 5 件まで） */
+export async function sendEach<T>(items: readonly T[], { title, nameOf, skipped = [] }: SendEachReport<T>, send: (item: T) => Promise<unknown>): Promise<void> {
+  const failures = [...skipped];
+  for (const item of items) {
+    try {
+      await send(item);
+    } catch (e) {
+      failures.push(`${nameOf(item)}: ${errorMessage(e)}`);
+    }
+  }
+  if (failures.length > 0) await alert(`${failures.length} 件は${title}`, failures.slice(0, 5).join("\n"));
+}

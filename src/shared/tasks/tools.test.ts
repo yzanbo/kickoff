@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { aiToolId } from "@shared/foundation/aiToolView";
+import { proposalIdOf, proposalMade, proposalMark, proposalNoteOf, TASK_TOOLS } from "./tools";
+
+test("確かめの印: 結果の文から確かめの ID を読み、印がなければ null", () => {
+  assert.equal(proposalIdOf(`0063 の確かめを出しました${proposalMark(7)}`), 7);
+  assert.equal(proposalIdOf("0063 を読みました"), null);
+});
+
+test("確かめを出せたか: 結果が届いていて、失敗でなく、確かめの印があるときだけ（パソコンのカードとスマホの添え書きで同じ）", () => {
+  const shown = { content: `確かめを出しました${proposalMark(7)}`, is_error: false };
+  assert.equal(proposalMade(shown), true);
+  assert.equal(proposalMade(undefined), false);
+  assert.equal(proposalMade({ ...shown, is_error: true }), false);
+  assert.equal(proposalMade({ content: "出せませんでした", is_error: false }), false);
+});
+
+test("カードを出さない所の添え書き: propose_task で確かめを出せたときだけ（パソコンのカードと同じ条件）", () => {
+  const propose = aiToolId(TASK_TOOLS.propose);
+  const shown = { content: `確かめを出しました${proposalMark(7)}`, is_error: false };
+  assert.equal(proposalNoteOf(propose, shown), "パソコンのタスクの画面で押せます");
+  // 失敗・印のない結果・ほかのツールには添えない
+  assert.equal(proposalNoteOf(propose, { ...shown, is_error: true }), null);
+  assert.equal(proposalNoteOf(propose, { content: "出せませんでした", is_error: false }), null);
+  assert.equal(proposalNoteOf(aiToolId(TASK_TOOLS.read), shown), null);
+});

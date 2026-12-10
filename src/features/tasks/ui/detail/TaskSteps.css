@@ -1,0 +1,67 @@
+/* 1 件の画面のステップ（features/tasks/detail/TaskSteps）: つまみ・チェック・文・誰がいつ・消すを 1 行に。行ごとつかんで並べ替える（線は並べ替えの型 --drop-*） */
+@layer feature {
+  .task-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-step {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: var(--row-tight);
+    padding: 2px 4px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+  }
+
+  .task-step-grip {
+    flex: none;
+    cursor: grab;
+  }
+
+  .task-step-check {
+    flex: none;
+    margin: 0;
+  }
+
+  .task-step-text {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 0;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    overflow-wrap: anywhere;
+    cursor: text;
+  }
+
+  /* 線は文だけに引く（添え書きの「完了条件」には引かない） */
+  .task-step[data-checked] .task-step-label {
+    text-decoration: line-through;
+  }
+
+  .task-step-goal {
+    margin-left: 6px;
+    white-space: nowrap;
+  }
+
+  .task-step-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .task-step-by {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .task-step-add {
+    margin-top: 4px;
+    font-size: var(--fs-13);
+  }
+}

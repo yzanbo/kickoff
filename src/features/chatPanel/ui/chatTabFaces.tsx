@@ -1,8 +1,11 @@
 // チャットのパネル・チャットの画面の右の欄のタブの見た目（種類の Face）: サイドバーの行と同じ状態の印（useTabAgentState。未読・失敗のタブは名前も太字）、
-// 子孫の子チャットの印（ChildActivityMark。動いていれば色付き）、作業場所のバッジ、ピン（ピン留めしたチャット）。出すかはタブの列の「表示」のメニューの「タブに出す項目」（tabFields.ts）
+// 子孫の子チャットの印（ChildActivityMark。動いていれば色付き）、作業場所のバッジ、ピン（ピン留めしたチャット）。出すかはタブの列の「表示」のメニューの「タブに出す項目」（tabFields.ts）。
+// タスクにつながるチャットは、名前の前に番号・後ろに状態のバッジ（項目によらずいつも。名前の一部として見せる。タスクのまとまりの中だけ出さない: TASK_LABEL_FIELD）
 import type { HTMLAttributes } from "react";
 import { Paperclip } from "lucide-react";
-import { StatusSlot, chatTitle, useKnownChat } from "@/features/chat/ui";
+import { chatLabelParts, chatLabelText } from "@shared/chat/chatLabel";
+import type { Chat } from "@shared/chat/types";
+import { StatusSlot, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
 import { ChildActivityMark } from "@/features/childChats/ui";
 import type { PanelTab, TabFaceProps } from "@/features/panel/ui";
 import { draftTitleOf, useNewChatDraft } from "@/features/composer/ui";
@@ -11,6 +14,7 @@ import { draftGroupOf, hasDraftAttachments } from "./drafts/panelDrafts";
 import { TabWorkplaceBadge } from "./tabs/TabWorkplaceBadge";
 import { useChatTabHint } from "./tabs/useChatTabHint";
 import { useTabAgentState, type TabAgentState } from "./tabs/useTabAgentState";
+import { TASK_LABEL_FIELD } from "./tabs/tabFields";
 
 type FaceOf<K extends PanelTab["kind"]> = TabFaceProps<Extract<PanelTab, { kind: K }>>;
 
@@ -24,6 +28,17 @@ const stateFace = (agent: TabAgentState | undefined, show: (field: string) => bo
 });
 
 /**
+ * 名前（いまのチャットの名前。タブの列は欄の状態が変わったときだけ描き直る）と、タスクにつながるチャットの番号（名前の前に薄く。名前を省いても残す）と
+ * 状態のバッジ（名前の後ろ。名前が細りすぎるタブでは外す）。部品はサイドバーの行などと同じ chatLabelParts から作る（チャットがまだ届いていなければ、タブが覚えた名前のまま）
+ */
+const labelFace = (chat: Chat | undefined, show: (field: string) => boolean) => {
+  if (!chat) return {};
+  const { name, task } = chatLabelParts(chat, "ui");
+  if (!task || !show(TASK_LABEL_FIELD)) return { label: name };
+  return { label: name, prefix: task.number, marks: <TaskStateBadge state={task.state} />, marksKey: task.state };
+};
+
+/**
  * 子孫の子チャットの印を名前の後ろに（チャットのタブは子・孫…、子チャットのタブはその下の孫…）。作業中・回答待ちの色付きの印は「状態」、
  * 動いていなくても子チャットがあることを出すのは「子チャット」（タブに出す項目）
  */
@@ -34,13 +49,14 @@ const activityOf = (chatId: number | undefined, show: (field: string) => boolean
 export function ChatTabFace({ tab, show, base, groupOf, render }: FaceOf<"chat">) {
   const chat = useKnownChat(tab.id);
   const agent = useTabAgentState(tab);
-  const title = useChatTabHint(chat, base.label, base.group?.name);
+  // 乗せたときの説明の名前はいまのチャットから（番号と状態も。タブの列は欄の状態が変わったときだけ描き直る）
+  const title = useChatTabHint(chat, chat ? chatLabelText(chat, "ui") : base.label, base.group?.name);
   const tag = show("worktree") && chat ? <TabWorkplaceBadge chat={chat} /> : undefined;
   const pinHue = useProjectHue(chat?.project_id ?? 0);
   return render({
     ...stateFace(agent, show),
     // 名前とグループはいまのチャットから（タブの列は欄の状態が変わったときだけ描き直る）
-    label: chat ? chatTitle(chat.title) : undefined,
+    ...labelFace(chat, show),
     group: chat ? groupOf(tab.projectId, chat.group_id) : undefined,
     title,
     after: activityOf(chat?.id, show),
@@ -73,7 +89,7 @@ export function ChildTabFace({ tab, show, render }: FaceOf<"child">) {
   const agent = useTabAgentState(tab);
   return render({
     ...stateFace(agent, show),
-    label: child ? chatTitle(child.title) : undefined,
+    ...labelFace(child, show),
     after: activityOf(tab.childId, show),
     attrs: prefetchAttr(tab.childId),
   });

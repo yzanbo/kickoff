@@ -1,7 +1,8 @@
 import type { CSSProperties, RefObject } from "react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
 import { relativeTime } from "@/foundation/ui/lib/time";
-import { useChildChats, chatTitle, ChatStateMark, openChat } from "@/features/chat/ui";
+import { useChildChats, ChatLabel, ChatStateMark, openChat } from "@/features/chat/ui";
 import { Popover } from "@/foundation/ui/kit/Popover";
 import { ChildDepthMark } from "./ChildDepthMark";
 import { descendantRows } from "./childChats";
@@ -28,12 +29,14 @@ export function TabChildChatsPopover({ chatId, anchor, onClose }: { chatId: numb
           type="button"
           className="state-chats-row tab-child-chats-row tree-indent"
           style={{ "--depth": depth - 1 } as CSSProperties}
-          title={`${chatTitle(chat.title)} を右の欄で開く`}
+          title={`${chatLabelText(chat, "ui")} を右の欄で開く`}
           onClick={() => open(chat)}
         >
           <ChatStateMark chat={chat} />
           {depth > 1 && <ChildDepthMark chat={chat} />}
-          <span className="state-chats-title">{chatTitle(chat.title)}</span>
+          <span className="state-chats-title">
+            <ChatLabel chat={chat} />
+          </span>
           <span className="state-chats-time muted">{relativeTime(chat.active_at, { style: "short" })}</span>
         </button>
       ))}

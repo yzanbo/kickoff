@@ -3,7 +3,7 @@
 import { Bot, MessageSquare, MessageSquarePlus, MessagesSquare, SquarePen } from "lucide-react";
 import { CHAT_TITLE_MAX } from "@shared/chat/types";
 import { reportFailure } from "@/foundation/ui/kit/ask";
-import { NEW_CHAT_TITLE, chatTitle, closeChatWithChoice, knownChat, prefetchChats, chatsApi } from "@/features/chat/ui";
+import { NEW_CHAT_TITLE, closeChatWithChoice, knownChat, prefetchChats, chatsApi } from "@/features/chat/ui";
 import { ChildTabBadge } from "@/features/childChats/ui";
 import { discardNewChatDraft, draftTitleOf, newChatDraft } from "@/features/composer/ui";
 import { defineTabKind, type PanelTab } from "@/features/panel/ui";
@@ -12,7 +12,7 @@ import { ChatTabFace, ChildTabFace, NewChatTabFace, SubagentTabFace } from "./ch
 import { ChatTabMenu, ChildTabMenu, NewChatTabMenu } from "./chatTabMenus";
 import { draftGroupOf, setDraftTitle } from "./drafts/panelDrafts";
 import { discardDraftSidePanel } from "./agents/draftSide";
-import { chatTabLabel, chatTabWorkplace, reopenChatTab, subagentTabRules } from "./chatTabModel";
+import { chatTabLabel, chatTabWorkplace, childTabLabel, reopenChatTab, subagentTabRules } from "./chatTabModel";
 
 type TabOf<K extends PanelTab["kind"]> = Extract<PanelTab, { kind: K }>;
 
@@ -56,7 +56,7 @@ export const chatTabKind = defineTabKind<TabOf<"chat">>({
   // チャット（いちばん上の親）をタブの列のある別ウィンドウへ移す（panel の popout/tabWindow.ts）。サイドバーとの連動で足し直されないよう、表示だけ消したことにする
   popout: (t, panel) => ({
     route: { kind: "chats", panel, key: t.key, chatId: t.id, projectId: t.projectId },
-    title: `${knownChat(t.id)?.title ?? t.title ?? "チャット"} — チャット`,
+    title: `${chatTabLabel(t, knownChat(t.id))} — チャット`,
     dismiss: true,
   }),
   Page: ChatTabPage,
@@ -109,8 +109,9 @@ export const childTabKind = defineTabKind<TabOf<"child">>({
   badge: "子",
   // 孫より深いものは「孫」「ひ孫」にし、バッジと下線を深さの色にする（孫・ひ孫も同じ欄に子と並ぶので見分ける）
   BadgeText: ChildTabBadge,
-  label: (t) => chatTitle(t.title),
-  hint: (t) => `子チャット: ${chatTitle(t.title)}`,
+  // 名前・乗せたときの説明はいまの子チャットから（タスクの番号と状態も。タブに覚えた名前は開いたときのもの）
+  label: (t) => childTabLabel(t, knownChat(t.childId)),
+  hint: (t) => `子チャット: ${childTabLabel(t, knownChat(t.childId))}`,
   projectOf: (t) => t.projectId,
   // 子チャットを消したら閉じる（親を消すと子孫も消える）
   ownerChatId: (t) => t.childId,
@@ -121,7 +122,7 @@ export const childTabKind = defineTabKind<TabOf<"child">>({
   rename: { initial: (t) => knownChat(t.childId)?.title ?? t.title, max: CHAT_TITLE_MAX, submit: (t, name) => renameChat(t.childId, name) },
   Menu: ChildTabMenu,
   Face: ChildTabFace,
-  popout: (t) => ({ route: { kind: "chat", chatId: t.childId }, title: `${chatTitle(t.title)} — 子チャット` }),
+  popout: (t) => ({ route: { kind: "chat", chatId: t.childId }, title: `${childTabLabel(t, knownChat(t.childId))} — 子チャット` }),
   Page: ChildPage,
 });
 

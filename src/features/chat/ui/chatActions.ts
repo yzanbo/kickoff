@@ -4,7 +4,7 @@ import { failureRemains } from "@shared/chat/state";
 import { COMMON_WORKDIR_LABEL, isCommonProject, type ProjectKind } from "@shared/projects/kinds";
 import { chatsApi } from "@/features/chat/ui/api/chats";
 import { chatTitle } from "./chatTitle";
-import { alert, confirm, type ConfirmOptions } from "@/foundation/ui/kit/ask";
+import { alert, confirm, sendEach, type ConfirmOptions } from "@/foundation/ui/kit/ask";
 import { confirmUnlessSkipped, type SkipCheck } from "@/foundation/ui/kit/confirmUnlessSkipped";
 import { errorMessage } from "@shared/foundation/errors";
 import { knownDescendantCount } from "@/features/chat/ui/store/knownChats";
@@ -39,15 +39,7 @@ export async function eachChat<T extends Pick<Chat, "title">>(target: T | readon
     await fn(target as T);
     return;
   }
-  const failures: string[] = [];
-  for (const chat of target as readonly T[]) {
-    try {
-      await fn(chat);
-    } catch (e) {
-      failures.push(`「${chatTitle(chat.title)}」: ${errorMessage(e)}`);
-    }
-  }
-  if (failures.length > 0) await alert(`${failures.length} 件は${action}できませんでした`, failures.slice(0, 5).join("\n"));
+  await sendEach(target as readonly T[], { title: `${action}できませんでした`, nameOf: (chat) => `「${chatTitle(chat.title)}」` }, fn);
 }
 
 /** 「次からは確かめない」のチェック（どれも設定の「チャット」で戻す） */

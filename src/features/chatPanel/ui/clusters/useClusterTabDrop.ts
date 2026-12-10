@@ -3,6 +3,7 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { setDraftGroup } from "@/features/chatPanel/ui/drafts/panelDrafts";
 import { newChatDraft } from "@/features/composer/ui";
 import { knownChat, chatsApi } from "@/features/chat/ui";
+import { dropChatsOnTask, taskDropTargetOf } from "@/features/chatList/ui";
 import { clusterGroupOf, clusterTabDrop } from "./clusterTabDrop";
 import type { TabCluster } from "./tabClusters";
 import type { PanelController } from "@/features/panel/ui";
@@ -17,8 +18,9 @@ interface DropHandlers {
 /**
  * タブの列をグループ別にまとめているとき、チャットのタブを別のグループのまとまりの枠（No Group も）に落とすと、
  * チャットをそのグループへ移す（サイドバー・全プロジェクトのボードのグループの列へのドラッグと同じ chatsApi.setChatGroup）。送る前の新しいチャット（下書き）は作成先のグループを変える。
+ * タスク別のときは、タスクのまとまりに落とすとそのタスクにつなぎ（つなぎ替えは確かめてから）、タスクなしに落とすと外す（サイドバーの見出しと同じ dropChatsOnTask）。
  * 移せるかは clusterTabDrop（同じプロジェクトのグループだけ・子チャットは移さない）。落とす位置の印・ペインの中の並べ替えはタブの列（useTabDrag）に任せ、
- * ここは移せる枠を点線で示して、落としたらグループを変えるだけ
+ * ここは移せる枠を点線で示して、落としたらグループ・タスクを変えるだけ
  */
 export function useClusterTabDrop(panel: PanelController, dragging: string | null, enabled: boolean) {
   // ドラッグ中のタブを重ねている、移せるまとまりのキー
@@ -31,9 +33,9 @@ export function useClusterTabDrop(panel: PanelController, dragging: string | nul
   };
 
   return {
-    /** まとまりの枠に付けるドロップ先（グループ別のときの、グループ・グループなしのまとまりだけ） */
+    /** まとまりの枠に付けるドロップ先（グループ別のときのグループ・グループなし、タスク別のときのタスク・タスクなしのまとまりだけ） */
     dropProps: (c: TabCluster): DropHandlers | undefined => {
-      if (!enabled || clusterGroupOf(c) === undefined) return undefined;
+      if (!enabled || (clusterGroupOf(c) === undefined && !taskDropTargetOf(c))) return undefined;
       return {
         // 落とせるようにする preventDefault は、タブの列（親）のドロップ先がする
         onDragOver: () => {
@@ -46,6 +48,7 @@ export function useClusterTabDrop(panel: PanelController, dragging: string | nul
           const drop = dropOf(c);
           setOver(null);
           if (drop?.kind === "chat") void chatsApi.setChatGroup(drop.chatId, drop.groupId).catch(reportFailure("グループへ移せませんでした"));
+          else if (drop?.kind === "task") void dropChatsOnTask(drop.plan, drop.target);
           else if (drop) setDraftGroup({ panel: panel.key, key: drop.tabKey }, drop.groupId ?? undefined, drop.groupName);
         },
       };

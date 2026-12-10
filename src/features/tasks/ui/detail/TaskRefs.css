@@ -1,0 +1,63 @@
+/* 1 件の画面の参考資料（features/tasks/detail/TaskRefs）: 上の行に名前（押すと開く）と外す、下の行になぜ参考か（狭い欄でも外すが折り返さないよう 2 行に分ける）。欄へ落として足せる */
+@layer feature {
+  /* 落として足せる物を重ねている欄（落とせないときは kit の .drop-blocked。useRefDrop） */
+  .task-refs-drop {
+    border-radius: var(--radius);
+  }
+
+  .task-refs-drop.drop-target {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .task-refs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-ref {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 4px;
+    padding: 2px 0;
+  }
+
+  .task-ref-open {
+    grid-area: 1 / 1;
+    gap: 6px;
+    width: auto;
+    min-width: 0;
+    min-height: var(--row-tight);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+  }
+
+  .task-ref-remove {
+    grid-area: 1 / 2;
+  }
+
+  .task-ref-icon {
+    flex: none;
+  }
+
+  .task-ref-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* 名前の頭にそろえる（名前の欄の左の余白 6px・アイコン 13px・間 6px） */
+  .task-ref-memo {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: start;
+    min-width: 0;
+    padding-left: 25px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}

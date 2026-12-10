@@ -84,3 +84,27 @@ test("toolText: スマホのツールの行もデスクトップと同じ表（�
   assert.equal(toolText.describeToolInput("Edit", { file_path: "/x.ts", old_string: "a" }), "/x.ts");
   assert.equal(toolText.toolLabel("mcp__kickoff_chat__get_user_view"), "画面を見る");
 });
+
+test("timelineOf: AI が出したタスクの確かめは、出せたときだけ行の下に押す場所を添える（スマホには押すカードを出さない）", () => {
+  const propose = (eventId: number, id: string) => makeEvent(eventId, "tool_use", { id, name: "mcp__kickoff_chat__propose_task", input: { number: 63, kind: "done" } });
+  const items = timelineOf([
+    propose(1, "p1"),
+    makeEvent(2, "tool_result", { tool_use_id: "p1", content: "0063 を済にする確かめを出しました（確かめ ID: 7）", is_error: false }),
+    propose(3, "p2"),
+    makeEvent(4, "tool_result", { tool_use_id: "p2", content: "いまの状態では出せません", is_error: true }),
+    // ほかのツールの結果に確かめの印が入っていても添えない
+    makeEvent(5, "tool_use", { id: "r1", name: "mcp__kickoff_chat__read_task", input: { number: 63 } }),
+    makeEvent(6, "tool_result", { tool_use_id: "r1", content: "（確かめ ID: 7）", is_error: false }),
+    // 結果が届くまでは添えない
+    propose(7, "p3"),
+  ]);
+  assert.deepEqual(
+    items.map((item) => (item.kind === "tool" ? [item.name, item.summary, item.note ?? null] : item.kind)),
+    [
+      ["タスクの確かめを出す", "0063 済にする", "パソコンのタスクの画面で押せます"],
+      ["タスクの確かめを出す", "0063 済にする", null],
+      ["タスクを読む", "0063", null],
+      ["タスクの確かめを出す", "0063 済にする", null],
+    ],
+  );
+});

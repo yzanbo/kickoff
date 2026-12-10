@@ -1,0 +1,31 @@
+/* 1 件の画面の見出し（features/tasks/detail/TaskHeader）: 戻る・番号・名前（長ければ省く）・状態のチップ・「…」を 1 行に */
+@layer feature {
+  .task-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .task-head-number {
+    flex: none;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-head-name {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--fs-14);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .task-head-name-field {
+    flex: 1;
+    min-width: 0;
+  }
+}

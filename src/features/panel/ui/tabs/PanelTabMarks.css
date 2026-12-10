@@ -1,0 +1,29 @@
+/*
+ * タブの名前に添える、チャットのタスクの番号（名前の前に薄く）と状態のバッジ（名前の後ろ）（PanelTab の prefix・marks）。
+ * 名前の方を省いて、どちらも縮めない。ただし名前が細りすぎるタブでは、状態のバッジ（marks-short）、1 行のときのグループ名・作業場所（tags-short）、
+ * 番号（prefix-short）の順に外して名前に回す（PanelTab の nameRoomNeeded）。名前を変えている間の番号は欄の前に残す。
+ * 太字・未読の文字の色は名前だけに当てる（PanelTab.css の :not() で外す）
+ */
+@layer feature {
+  .panel-tab-label .panel-tab-prefix {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .panel-tab-label .panel-tab-marks {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+
+  /*
+   * グループ名・作業場所は、130px より広いタブでも 2 つ並ぶと名前を消してしまうので、幅によらず隠す
+   * （2 行のタブのバッジは下の行にあって名前を押さないので、名前のボタンの直下だけを隠す）
+   */
+  .panel-tab.marks-short .panel-tab-label .panel-tab-marks,
+  .panel-tab.tags-short .panel-tab-label > .panel-tab-group-name,
+  .panel-tab.prefix-short .panel-tab-label:not(.editing) .panel-tab-prefix {
+    display: none;
+  }
+}

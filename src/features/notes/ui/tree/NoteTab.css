@@ -17,6 +17,14 @@
     color: var(--accent-fg);
   }
 
+  /* 行の右のタスクの状態のバッジ（tasks の noteTaskSources）。名前が切れても縮めない */
+
+  .note-row-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
   /* 欄を縦に並べ、最後の欄（いまのプロジェクト）が下の空いている所まで伸びる（空いている所への右クリック・ドラッグもその欄が受ける） */
 
   .note-sections {

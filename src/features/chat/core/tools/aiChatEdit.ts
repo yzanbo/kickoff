@@ -16,7 +16,7 @@ import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import { familyOf } from "@/features/chat/core/family";
 import type { ChatDetachPort } from "@/features/chat/core/ports";
 import { applyChatUpdate, planChatUpdate, refusedAs } from "@/features/chat/core/update";
-import { toolChat } from "./context";
+import { displayTitleNote, displayTitleOf, toolChat } from "./context";
 import { approveAiWrite } from "./aiWriteApproval";
 import { isCommonChatProject, isCommonChatTurn, projectForTool, projectRefInput, readableProjects } from "./projectScope";
 
@@ -210,6 +210,7 @@ export function createAiChatEditTools({ store, detach }: AiChatEditDeps, chatId:
           chats: members.map((c) => ({
             id: c.id,
             title: c.title,
+            ...displayTitleOf(c),
             relation: relationOf(c),
             is_self: c.id === self.id,
             parent_id: c.parent_chat_id,
@@ -218,7 +219,7 @@ export function createAiChatEditTools({ store, detach }: AiChatEditDeps, chatId:
             archived: c.archived_at !== null,
           })),
           groups: store.groups.list(self.project_id).map((g) => ({ id: g.id, name: g.name })),
-          note: "update_chat で固定・グループ・親から外すを変えられるのは、この一覧のチャットだけ（名前だけなら、list_project_chats にある同じプロジェクトのほかの家系のチャットも変えられる）。グループに入れられるのは親のないチャット（parent_id が null）だけで、groups から選ぶ（グループは作れない）。子チャットは parent_id で親から外せる（null = 親のないチャット、自分の先祖の ID = その子に上げる。利用者に頼まれたときだけ）。",
+          note: `update_chat で固定・グループ・親から外すを変えられるのは、この一覧のチャットだけ（名前だけなら、list_project_chats にある同じプロジェクトのほかの家系のチャットも変えられる）。グループに入れられるのは親のないチャット（parent_id が null）だけで、groups から選ぶ（グループは作れない）。子チャットは parent_id で親から外せる（null = 親のないチャット、自分の先祖の ID = その子に上げる。利用者に頼まれたときだけ）。${displayTitleNote(members)}`,
         },
         null,
         2,

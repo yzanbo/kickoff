@@ -5,7 +5,7 @@
 ## 地図
 - `core/move.ts`: `moveChatWorkplace`（手順の順は頭のコメント）・`core/routes.ts`・付け替え `afterRepoMove`
 - `core/userMove.ts`（利用者が移す）・`core/reserve.ts`（AI が移す予約）・`core/aiWorkplace.ts`（`move_workplace`）・`core/tools.ts`（組と知らせの contributor）・`core/target.ts`（`RunningTerminalsPort`）
-- `ui/`: チップ `WorkplaceMoveChip`・予約の行 `WorkplaceMoveRow`・右クリック `WorkplaceMoveItem`
+- `ui/`: チップ `WorkplaceMoveChip`・予約の行 `WorkplaceMoveRow`・右クリック `WorkplaceMoveItem`・移す `moveChatWorkplace`（移せたかを返す）
 
 ## 決まり
 - 作業場所が変わる道はすべて `workplaceMove.api.move`（`withIdleChat` → `moveChatWorkplace`）を通す。道を足すときも通す（ほかのプロジェクトへ: 右クリックの「プロジェクトを移動」・ノートを欄の間で動かす notes の `noteTransfer.ts`）。
@@ -15,6 +15,7 @@
 - AI の移動は予約（`reserveAtTurnEnd`）だけで、作業が最後まで終わってから移す（続きは `placeContinuation`）。取り消しは AI にも伝える。
 - AI の `move_workplace` の `project` はほかのプロジェクト・共通へ移す予約（`/move` と同じく子チャットごと・`to: main` だけ・いちばん上の親チャットだけ。子チャットは断る文 `CHILD_PROJECT_MOVE_REFUSAL` も同じ）。共通のチャットから利用者のプロジェクトへは設定「共通のチャットがほかのプロジェクトに書くとき」に従って聞き、プロジェクトのチャットからは聞かない。
 - 共通のチャットは作業場所を移せない（`workplaceMoveBlocked`。利用者が移すのは 409。作業フォルダが Git の中でも）。Git の作業場所を持つかはワークツリーの一覧と同じ `hasGitWorkplace`（projects）。画面の移す先は一覧が空なら出ない。プロジェクトと共通の間は `/move` で、ワークツリー・グループは外れる（ワークツリーは残す）。
+- ほかのプロジェクトへ移したら `onProjectMoved` に登録した関数を呼ぶ（子チャットもそれぞれ。`by` は移したのが人か AI の予約か）。元のプロジェクトのもの（tasks のタスクとのつながり）は、それを持つ機能が外す。
 - 利用者が移すときは子チャットを移さない。持っていく変更は `@/foundation/core/workplace/carry.ts`、移せなければ `undo` で戻す。
 
 ## 落とし穴

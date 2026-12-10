@@ -10,7 +10,7 @@ import type { ApprovalCenter } from "@/features/chat/core/approvals";
 import type { ChatAttachments } from "@/features/chat/core/ports";
 import { familyOf } from "@/features/chat/core/family";
 import { conversationTurns, formatConversation } from "@/features/chat/core/conversation";
-import { toolChat } from "./context";
+import { displayTitleNote, displayTitleOf, toolChat } from "./context";
 import { isCommonChatProject, isCommonChatTurn, projectForTool, projectRefInput, readableProjects } from "./projectScope";
 
 /** 読むだけのツールの使い方（MCP の instructions として AI に渡す。続く get_usage の文は ai の組） */
@@ -97,6 +97,7 @@ export function createAiChatReadTools({ store, approvals, attachments: files }: 
           chats: chats.map((c) => ({
             id: c.id,
             title: c.title,
+            ...displayTitleOf(c),
             state: chatStateText(c, waiting.has(c.id)),
             unread: c.unread,
             relation: relationOf(c),
@@ -107,7 +108,7 @@ export function createAiChatReadTools({ store, approvals, attachments: files }: 
           })),
           ...(other ? { groups: store.groups.list(project.id).map((g) => ({ id: g.id, name: g.name })) } : {}),
           ...(all.length > chats.length ? { omitted: all.length - chats.length } : {}),
-          note: `${other ? `プロジェクト「${project.name}」` : "同じプロジェクト"}のアーカイブしていないチャット（子チャット・ノートのチャットも）を、最後に動いた時刻の新しい順に並べた一覧。会話は read_chat で読める。`,
+          note: `${other ? `プロジェクト「${project.name}」` : "同じプロジェクト"}のアーカイブしていないチャット（子チャット・ノートのチャットも）を、最後に動いた時刻の新しい順に並べた一覧。会話は read_chat で読める。${displayTitleNote(chats)}`,
         },
         null,
         2,

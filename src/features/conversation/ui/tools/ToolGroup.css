@@ -85,6 +85,19 @@
     --card-bg: var(--bg);
   }
 
+  /* まとまりの下に出す部品（見せ方の Card。開閉の矢印の分だけ下げる。遅れて読む間の空の箱は詰める） */
+
+  .tool-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin: 2px 0 6px 22px;
+  }
+
+  .tool-cards:empty {
+    display: none;
+  }
+
   .tool-call {
     min-width: 0;
     border: 1px solid var(--border);

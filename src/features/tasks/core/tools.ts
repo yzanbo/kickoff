@@ -1,0 +1,169 @@
+// タスクの AI のツールの組（kickoff_chat の list_tasks・read_task・edit_inbox・create_task・edit_task・check_step・link_chat・propose_task。order 65 = ノートを書く（62）の次・ターミナル（70）の前）。
+// 1 操作 1 ツールにすると増えすぎるので、種類の引数（kind）でまとめる。どれも聞かずに使わせ（読む・聞かずにしてよい変更・確かめを出す）、
+// 共通のチャットからほかのプロジェクトへ書くときだけ設定に従って聞く（aiTaskBase.ts）。中身は aiTaskReads.ts・aiTaskWrites.ts・aiTaskProposals.ts
+import { z } from "zod";
+import { defineAiTool, type AiToolGroup } from "@/foundation/core/aiTools/tool";
+import { isCommonChatTurn, projectRefInput, projectRefSchema } from "@/features/chat/core/index";
+import { INBOX_EDIT_KINDS, LINK_CHAT_ACTIONS, TASK_EDIT_KINDS, TASK_TOOLS } from "@shared/tasks/tools";
+import { PROPOSAL_KINDS, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_SEARCH_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
+import type { TaskToolDeps } from "./aiTaskBase";
+import { proposeTask } from "./aiTaskProposals";
+import { createTaskReads } from "./aiTaskReads";
+import { createTaskWrites } from "./aiTaskWrites";
+
+/** タスクのツールの使い方（MCP の instructions として AI に渡す） */
+const TASK_INSTRUCTIONS = [
+  "list_tasks・read_task・edit_inbox・create_task・edit_task・check_step・link_chat・propose_task は、Kickoff のタスク（ツールパネルの「タスク」。番号付きのフォルダ（資料の置き場）と、状態・ステップ・参考資料の組。番号が ID で「63」「0063」と呼ばれる）と受け箱（タスクにする前の候補）を扱う。どれも聞かずに使う（誰が変えたかは記録に残る）。",
+  "「63 を実行して」「調べて」「続けて」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。",
+  "タスクを作る・名前を変える・取消の理由を直す・受け箱の候補をゴミ箱へ入れるのは、頼まれたときだけ。自分で見つけたことは edit_inbox の add で受け箱へ入れる。確定したステップは足すだけ。",
+  "タスク化・確定したステップを消す / 書き換える・済・取消・戻す・つなぎ替え・受け箱の候補の済 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
+];
+
+/** 共通のチャットにだけ足す使い方（ほかのプロジェクトのタスクを読み書きできる。チャットはつなげない。番号だけなら共通のタスク） */
+const COMMON_TASK_INSTRUCTIONS = [
+  "このチャットは共通のチャットなので、project でほかのプロジェクトのタスクも読める。変えるのはほかのプロジェクトへの書き込みなので、利用者の設定によっては承認を聞く。ほかのプロジェクトのタスクにはこのチャットをつなげないので、そのタスクの作業を頼まれたら、このチャットをそのプロジェクトへ移すか（move_workplace の project）、そこに新しいチャットを作るか（create_chat の project）を利用者に聞く。",
+  "番号だけ言われたタスク（「63」）は共通のタスク（project を省く）。ほかのプロジェクトのタスクは「kickoff の 63」のように名前を添えて頼まれるので、project にその名前を渡す。ほかのプロジェクトのタスクを伝えるときは「kickoff 0063」のように番号の前にプロジェクトの名前を付ける（ツールの結果もその形）。",
+];
+
+/** タスクの番号（AI が読む説明つき） */
+const taskNumber = () => z.number().int().positive().describe("タスクの番号（「0063」なら 63）");
+
+/** タスクの AI のツールの組（どのチャットにも出す。共通のチャットは project でほかのプロジェクトのタスクも扱う） */
+export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
+  const reads = createTaskReads(d);
+  const writes = createTaskWrites(d);
+  return {
+    server: "kickoff_chat",
+    order: 65,
+    instructions: (turn) => [...TASK_INSTRUCTIONS, ...(isCommonChatTurn(d.store.projects, turn) ? COMMON_TASK_INSTRUCTIONS : [])],
+    open: () => [
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.list.name,
+        title: TASK_TOOLS.list.label,
+        description: "タスクと受け箱の候補の一覧（番号・名前・状態・ステップの進み）。既定では済・取消を含めない",
+        input: {
+          query: z.string().max(TASK_SEARCH_MAX).optional().describe("探す文（番号・名前・ステップ・取消の理由・参考資料のメモ・受け箱の候補の名前。空白で区切ると全部を含むもの）"),
+          include_closed: z.boolean().optional().describe("true なら済・取消のタスクと候補も出す（頼まれたときだけ）"),
+          project: projectRefInput("タスクを読む"),
+        },
+        readOnly: true,
+        run: (input, turn) => reads.list(input, turn),
+      }),
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.read.name,
+        title: TASK_TOOLS.read.label,
+        description: "1 つのタスクの中身（状態・フォルダの場所・ステップと参考資料の ID・確かめ・タスクのチャット）と、このチャットとのつながりを読む（読むだけではつながない）",
+        input: { number: taskNumber(), project: projectRefInput("タスクを読む") },
+        readOnly: true,
+        run: (input, turn) => reads.read(input, turn),
+      }),
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.inbox.name,
+        title: TASK_TOOLS.inbox.label,
+        description: "受け箱の候補（受け箱の中の .md）を足す・タイトルか見出しを変える・Kickoff のゴミ箱へ入れる。本文を直すときは、そのファイルを直接書き換える",
+        input: {
+          kind: z.enum(INBOX_EDIT_KINDS).describe("add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ入れる（頼まれたときだけ。3 日は戻せる）"),
+          title: z.string().max(TASK_NAME_MAX).optional().describe("add: 候補のタイトル（ファイル名になる）。move: 新しいタイトル（省くと同じ）"),
+          heading: z.string().max(TASK_REF_TARGET_MAX).nullable().optional().describe("add: 入れる見出し（受け箱の中のフォルダ。「a/b」で入れ子。省くと直下）。move: 新しい見出し（null で直下、省くと同じ）"),
+          content: z.string().max(1_000_000).optional().describe("add: 候補の本文（Markdown）"),
+          path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("move・trash: 候補の受け箱からの相対パス（list_tasks の受け箱の行）"),
+          project: projectRefInput("受け箱の"),
+        },
+        run: (input, turn) => writes.inbox(input, turn),
+      }),
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.create.name,
+        title: TASK_TOOLS.create.label,
+        description: "タスクを作る（次の番号のフォルダを作って検討中に。頼まれたときだけ）。受け箱の候補からなら、候補の .md がフォルダへ移る",
+        input: {
+          name: z.string().max(TASK_NAME_MAX).optional().describe("タスクの名前（from_inbox と、どちらか 1 つ）"),
+          from_inbox: z.string().max(TASK_REF_TARGET_MAX).optional().describe("タスクにする受け箱の候補の、受け箱からの相対パス"),
+          project: projectRefInput("タスクを作る"),
+        },
+        run: (input, turn) => writes.create(input, turn),
+      }),
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.edit.name,
+        title: TASK_TOOLS.edit.label,
+        description: "タスクのステップ・参考資料・名前・取消の理由を変える、実行待ちのタスクを実行中にする（ステップの ID は read_task で確かめる）",
+        input: {
+          kind: z
+            .enum(TASK_EDIT_KINDS)
+            .describe(
+              "add_step = ステップを足す（text・after）・edit_step / remove_step = ステップを直す / 消す（step_id。確定前だけ）・add_ref = 参考資料を足す（ref_kind・target・memo）・remove_ref = 参考資料を外す（ref_id）・rename = 名前を変える（name。頼まれたときだけ）・cancel_reason = 取消の理由を直す（reason。頼まれたときだけ）・start = 実行待ちを実行中にする",
+            ),
+          number: taskNumber(),
+          text: z.string().max(TASK_TEXT_MAX).optional().describe("add_step・edit_step: ステップの文（最後の行が完了条件）"),
+          step_id: z.number().int().positive().optional().describe("edit_step・remove_step: ステップの ID"),
+          after: z.number().int().positive().nullable().optional().describe("add_step: この ID のステップの後ろに足す（null で先頭、省くと最後）"),
+          ref_kind: z.enum(TASK_REF_KINDS).optional().describe("add_ref: 参考資料の種類（note = ノート・task = タスク・file = 作業場所のファイル・url・chat = チャット）"),
+          target: z.string().max(TASK_REF_TARGET_MAX).optional().describe("add_ref: 先（note はノートのフォルダからの相対パス・file は作業場所からの相対パス・task は番号（ほかのプロジェクトのタスクは ref_project も）・url は URL・chat はチャットの ID）"),
+          ref_project: projectRefSchema
+            .optional()
+            .describe("add_ref で ref_kind: task のとき: 参考資料にするタスクのプロジェクトの名前か ID（省くと、変えるタスクと同じプロジェクト）。ほかのプロジェクトを指せるのは共通のチャットからだけ"),
+          memo: z.string().max(TASK_TEXT_MAX).optional().describe("add_ref: なぜ参考か（短く）"),
+          ref_id: z.number().int().positive().optional().describe("remove_ref: 参考資料の ID"),
+          name: z.string().max(TASK_NAME_MAX).optional().describe("rename: 新しい名前"),
+          reason: z.string().max(TASK_TEXT_MAX).optional().describe("cancel_reason: 取消の理由"),
+          project: projectRefInput("タスクの"),
+        },
+        run: (input, turn) => writes.edit(input, turn),
+      }),
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.check.name,
+        title: TASK_TOOLS.check.label,
+        description: "ステップにチェックを入れる・外す（ステップを 1 つ終えたらすぐ入れる。利用者の画面にすぐ出る）",
+        input: {
+          number: taskNumber(),
+          step_id: z.number().int().positive().describe("ステップの ID"),
+          checked: z.boolean().optional().describe("false ならチェックを外す（省くと入れる）"),
+          project: projectRefInput("タスクの"),
+        },
+        run: (input, turn) => writes.check(input, turn),
+      }),
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.link.name,
+        title: TASK_TOOLS.link.label,
+        description: "このチャットをタスクにつなぐ・外す（つなぐのは、このチャットがどのタスクにもつながっていないときだけ）",
+        input: {
+          number: taskNumber(),
+          action: z.enum(LINK_CHAT_ACTIONS).optional().describe("link = つなぐ（省いたとき）・unlink = 外す"),
+          project: projectRefInput("タスクの"),
+        },
+        run: (input, turn) => writes.link(input, turn),
+      }),
+      defineAiTool({
+        server: "kickoff_chat",
+        name: TASK_TOOLS.propose.name,
+        title: TASK_TOOLS.propose.label,
+        description: "利用者が押すと変わる確かめを出す（待たない。同じタスク・候補の同じ種類のまだ押されていない確かめは置き換わる）",
+        input: {
+          kind: z
+            .enum(PROPOSAL_KINDS)
+            .describe(
+              "confirm_steps = タスク化（ステップを確定して実行待ちへ）・edit_steps = 確定したステップを消す / 書き換える（remove・replace）・done = 済にする・cancel = 取消にする（reason）・restore = 済・取消から戻す・relink_chat = このチャットをこのタスクへつなぎ替える・inbox_done / inbox_cancel = 受け箱の候補を済 / 取消にする（inbox_path。取消は reason）",
+            ),
+          number: taskNumber().optional().describe("タスクの番号（受け箱の候補の確かめでなければ要る）"),
+          inbox_path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("inbox_done・inbox_cancel: 候補の受け箱からの相対パス"),
+          reason: z.string().max(TASK_TEXT_MAX).optional().describe("cancel・inbox_cancel: 取消の理由の下書き（利用者が直せる）"),
+          remove: z.array(z.number().int().positive()).max(100).optional().describe("edit_steps: 消すステップの ID"),
+          replace: z
+            .array(z.object({ id: z.number().int().positive(), text: z.string().min(1).max(TASK_TEXT_MAX) }))
+            .max(100)
+            .optional()
+            .describe("edit_steps: 書き換えるステップの ID と新しい文"),
+          note: z.string().max(TASK_TEXT_MAX).optional().describe("利用者に添える一言（なぜ出すか）"),
+          project: projectRefInput("タスクの"),
+        },
+        run: (input, turn) => proposeTask(d, input, turn),
+      }),
+    ],
+  };
+}

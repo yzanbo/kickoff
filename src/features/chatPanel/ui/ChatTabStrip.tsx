@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { PANEL_TAB_GROUP_COLORS } from "@/foundation/ui/storage/storageKeys";
-import { BucketColorItem } from "@/features/chatList/ui";
+import { BucketColorItem, isHuedGrouping } from "@/features/chatList/ui";
 import { useGroupsOf } from "@/features/groups/ui";
 import { chatTab, kindOf, openTab, panelSettings, type StripProps, type TabGroupLookup, type TabLook } from "@/features/panel/ui";
 import { ClusterShortItem } from "./clusters/ClusterShortItem";
@@ -13,7 +13,7 @@ import { paneIndexOf } from "./clusters/tabClusters";
 import { joinDropHandlers, useClusterTabDrop } from "./clusters/useClusterTabDrop";
 import { useTabStrip } from "./clusters/useTabStrip";
 import { ArchivedChatsItem } from "./tabs/ArchivedChatsItem";
-import { tabFieldShown, type TabField } from "./tabs/tabFields";
+import { TASK_LABEL_FIELD, tabFieldShown, type TabField } from "./tabs/tabFields";
 import { openNewChat } from "./drafts/panelDrafts";
 
 /**
@@ -26,8 +26,8 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   const active = pane.active;
   const strip = useTabStrip(panel, pane, home, active);
   const { clusters, display } = strip;
-  // グループ別のとき、チャットのタブをほかのグループのまとまり（No Group も）に落とすと、そのグループへ移す
-  const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group");
+  // グループ別のとき、チャットのタブをほかのグループのまとまり（No Group も）に落とすと、そのグループへ移す。タスク別のときは、そのタスクにつなぐ（タスクなしなら外す）
+  const tabDrop = useClusterTabDrop(panel, dragging, strip.grouping === "group" || strip.grouping === "task");
   // タブに添えるグループ名（タブのプロジェクトごとに 1 回だけ読む）
   const groupsOf = useGroupsOf(panel.tabs.flatMap((t) => kindOf(t).projectOf(t) ?? []));
   const groupOf: TabGroupLookup = (projectId, groupId) => {
@@ -37,7 +37,9 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
   // タブに出す項目（表示のメニューで選んだもの。まとめ方の項目はまとまりのチップに出るので出さない）
   const [hiddenTabFields] = useSetting(panelSettings.tabHidden);
   const look: TabLook = { show: (field) => tabFieldShown(field as TabField, hiddenTabFields, strip.grouping), groupOf };
-  const tab = (key: string, i: number) => renderTab(key, i, display.length, look);
+  // タスクのまとまりの中のタブは、名前に番号と状態を重ねない（まとまりのチップに出ている。タブは自分のタスクのまとまりに入るので、固定などほかのまとまりでだけ出す）
+  const taskLook: TabLook = { ...look, show: (field) => field !== TASK_LABEL_FIELD && look.show(field) };
+  const tab = (key: string, i: number, l: TabLook = look) => renderTab(key, i, display.length, l);
   // まとめないときは、タブの列の左端（横にスクロールしても動かない位置）に「チャット」のチップ
   const lead = !clusters && strip.showChat && home && strip.allChats.length > 0 && (
     <TabClusterHead
@@ -75,11 +77,12 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
                 tabCount={c.tabs.length}
                 hidden={strip.isHidden(c)}
                 onToggleHidden={strip.toggleHidden && c.group ? () => strip.toggleHidden?.(c) : undefined}
-                // 右クリックの下の項目: グループ別なら出すグループ（「表示」のメニューと同じ）、どちらのまとめ方でも「まとまりを色付きで表示」「まとまりの名前を省略」「アーカイブ済みのチャットを表示」
+                // 右クリックの下の項目: グループ別なら出すグループ（「表示」のメニューと同じ）、グループ別・作業場所別なら「まとまりを色付きで表示」、
+                // どのまとめ方でも「まとまりの名前を省略」「アーカイブ済みのチャットを表示」
                 menuExtra={
                   <>
                     {strip.grouping === "group" && <HiddenGroupItems panel={panel} />}
-                    <BucketColorItem setting={PANEL_TAB_GROUP_COLORS} />
+                    {isHuedGrouping(strip.grouping) && <BucketColorItem setting={PANEL_TAB_GROUP_COLORS} />}
                     <ClusterShortItem />
                     <ArchivedChatsItem />
                   </>
@@ -95,11 +98,11 @@ export function ChatTabStrip({ panel, pane, home, dragging, renderTab, bar }: St
                     : undefined
                 }
               />
-              {shown.map((key) => tab(key, display.indexOf(key)))}
+              {shown.map((key) => tab(key, display.indexOf(key), c.kind === "task" ? taskLook : look))}
             </div>
           );
         })
-      : display.map(tab),
+      : display.map((key, i) => tab(key, i)),
     {
       lead,
       grouped: clusters !== null,

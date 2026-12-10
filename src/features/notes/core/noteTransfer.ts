@@ -1,6 +1,7 @@
 // 欄の間（共通のノートとプロジェクト・プロジェクトどうし）でノートを動かす。ノートのチャット（フォルダなら中のノートのものも）と、その子チャットも
 // 行き先のプロジェクトへ移す（workplaceMove の move。区切りを置き、会話を新しいセッションに写す）。ノートとチャットがほかのプロジェクトに
 // 分かれてつながりが切れないよう、作業中のチャットがあればファイルを動かす前に断り、チャットを移せなければファイルとチャットを元に戻す
+import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { NoteRef } from "@shared/notes/types";
 import { isCommonProject } from "@shared/projects/kinds";
@@ -17,10 +18,15 @@ export interface NoteTransferDeps {
   isBusy(chatId: number): boolean;
   moveChat: WorkplaceMoveApi["move"];
   common: Pick<CommonNotes, "project" | "unavailable">;
+  /** ほかの欄へ動かせない理由（上の機能が登録したもの。動かせるなら null） */
+  refusalOf: NoteTransferGuard;
 }
 
-/** ノートを動かす関数（行き先が同じプロジェクトなら、ふつうの名前の変更・移動） */
-export type NoteTransfer = (source: Project, from: string, targetId: number, to: string) => Promise<NoteRef>;
+/** ほかの欄へ動かせない理由を返す（動かせるなら null。tasks が番号付きのタスクのフォルダを断る） */
+export type NoteTransferGuard = (source: Project, from: string, target: Project) => string | null;
+
+/** ノートを動かす関数（行き先が同じプロジェクトなら、ふつうの名前の変更・移動。by は動かしたのが人か AI か） */
+export type NoteTransfer = (source: Project, from: string, targetId: number, to: string, by: Actor) => Promise<NoteRef>;
 
 /** 移すチャットのノートのパスを、動かしたあとのパスへ（フォルダなら中のノートも） */
 const remap = (notePath: string, from: string, to: string) => (notePath === from ? to : `${to}${notePath.slice(from.length)}`);
@@ -36,16 +42,18 @@ function targetOf(d: NoteTransferDeps, id: number): Project {
 
 export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
   const { chats } = d.store;
-  return async (source, from, targetId, to) => {
-    if (targetId === source.id) return d.notes.move(source, from, to);
+  return async (source, from, targetId, to, by) => {
+    if (targetId === source.id) return d.notes.move(source, from, to, "notes", by);
     const target = targetOf(d, targetId);
+    const refusal = d.refusalOf(source, from, target);
+    if (refusal !== null) throw new Conflict(refusal);
     // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫。子孫を先に移す（プロジェクトを移す関数と同じ順）
     const noteChats = chats.noteChats(source.id, from);
     const family: Chat[] = noteChats.flatMap((chat) => [...chats.descendants(chat.id), chat]);
     if (family.some((chat) => d.isBusy(chat.id))) {
       throw new Conflict(`「${from}」のノートのチャット（か、その子チャット）が作業中なので、ほかの欄へ動かせません。終わってから（または中断してから）動かしてください`);
     }
-    await d.notes.moveAcross(source, from, target, to);
+    await d.notes.moveAcross(source, from, target, to, by);
     const moved: Chat[] = [];
     try {
       for (const chat of family) {

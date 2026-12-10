@@ -1,0 +1,117 @@
+/* タスクの一覧（features/tasks/list）: 上の検索と「＋」は残し、その下だけを流す。行は押せる一覧の行の型（.list-item） */
+@layer feature {
+  .tasks-list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tasks-toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .tasks-search {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tasks-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .task-row {
+    gap: 6px;
+    min-height: var(--row-tight);
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-13);
+  }
+
+  .task-row-number {
+    flex: none;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-row-name,
+  .task-row-reason {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .task-row-reason {
+    font-size: var(--fs-12);
+  }
+
+  .task-row-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
+  .task-row-progress {
+    flex: none;
+    font-size: var(--fs-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* AI が入れた受け箱の候補のバッジ（大きさは行の済・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
+  .task-row-ai {
+    flex: none;
+    font-size: var(--fs-11);
+    line-height: 18px;
+    --tag-color: var(--accent);
+    --tag-fg: var(--accent-fg);
+  }
+
+  /* 取り込み待ちの行（行そのものは押せない。右のボタンで取り込む）。ボタンがあっても、ほかの行・見出しと同じ高さに収める */
+  .task-pending-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .task-pending-row:has(.task-pending-btn) {
+    padding-block: 1px;
+  }
+
+  .task-pending-btn,
+  .task-pending-all {
+    flex: none;
+    padding-block: 2px;
+  }
+
+  .task-pending-all {
+    margin-left: auto;
+  }
+
+  .task-list-note {
+    margin: 0;
+    padding: 4px 8px;
+  }
+
+  /* 受け箱の候補の行の下の、AI の確かめのカード（候補には 1 件の画面がないので、ここで押す） */
+  .task-inbox-proposals {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 2px 6px 6px;
+  }
+}

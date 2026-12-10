@@ -2,6 +2,7 @@ import "./ChatRow.css";
 import { Ellipsis } from "lucide-react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { useEffect, useRef, type ReactNode } from "react";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { busyWithUnread, showsBold } from "@shared/chat/state";
 import type { AgentState, Chat } from "@shared/chat/types";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -10,11 +11,11 @@ import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
 import { draggedIds, startChatDrag } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
-import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection } from "@/features/chatList/ui";
+import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection, type HeadShownField } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
-import { chatTitle, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
+import { ChatLabel, type ChatTitleEditor, ChatTitleInput, StatusSlot } from "@/features/chat/ui";
 import { GroupChip } from "@/features/groups/ui";
 import { ProjectMark } from "@/features/projects/ui";
 import { ChildDepthMark } from "@/features/childChats/ui";
@@ -36,7 +37,7 @@ export function ChatRow({
   after,
   onOpen,
   reorder,
-  hideChip,
+  hide,
   childMark = false,
 }: {
   chat: Chat;
@@ -58,8 +59,8 @@ export function ChatRow({
   onOpen?: () => void;
   /** ドラッグでの手動の並べ替えの落とし先（入る位置の線の属性と、行に付ける dragover / drop。useChatRowReorder） */
   reorder?: RowReorderProps;
-  /** 2 行目で隠すチップ（グループ別・作業場所別のまとまりの中では、見出しと同じことを言うチップを出さない） */
-  hideChip?: "group" | "worktree";
+  /** 見出しと同じことを言うので出さない項目（chatList の headShownField。グループ・作業場所は 2 行目のチップ、タスクは名前の番号と状態） */
+  hide?: HeadShownField;
   /** 子チャットなら名前の前に深さのバッジ（「子」「孫」）を付けるか（親の行の外に 1 行で並ぶとき。状態・要対応で絞った一覧・要対応のまとまり） */
   childMark?: boolean;
 }) {
@@ -111,7 +112,7 @@ export function ChatRow({
         className={chatRowClass({ pinned, active: highlighted, archived: Boolean(chat.archived_at), selected, bold: showsBold(state, chat.unread) })}
         aria-selected={picking ? selected : undefined}
         href={href({ name: "chat", projectId: chat.project_id, chatId: chat.id })}
-        title={`${chatTitle(chat.title)}（${project ? `${project.name}・` : ""}${STATE_LOOKS[state].label}${busyUnread ? "・未読あり" : ""}）`}
+        title={`${chatLabelText(chat, "ui")}（${project ? `${project.name}・` : ""}${STATE_LOOKS[state].label}${busyUnread ? "・未読あり" : ""}）`}
         // 押すと開く・⌘ / Shift で選ぶ（開かない）・ダブルクリックか Enter で名前の変更・Space で開く・ドラッグでグループへ（chatList の chatItemProps）
         {...chatItemProps(chat, {
           open,
@@ -132,14 +133,14 @@ export function ChatRow({
               {childMark && chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
             </>
           }
-          title={chatTitle(chat.title)}
+          title={<ChatLabel chat={chat} withTask={hide !== "task"} />}
           pinned={pinned}
           time={<ChatRowTime chat={chat} state={state} />}
-          // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hideChip で隠し、チップがなければ行ごと出さない）
+          // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hide で隠し、チップがなければ行ごと出さない）
           meta={
             <span className="chat-row-meta">
-              {hideChip !== "group" && <GroupChip chat={chat} />}
-              {hideChip !== "worktree" && <WorktreeChip chat={chat} markIconOnly />}
+              {hide !== "group" && <GroupChip chat={chat} />}
+              {hide !== "worktree" && <WorktreeChip chat={chat} markIconOnly />}
             </span>
           }
         />

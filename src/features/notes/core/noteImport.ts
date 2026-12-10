@@ -5,6 +5,7 @@
 // 途中で失敗しても元が残り、ゴミ箱からなら戻せるように）。1 つずつ入れ、失敗したものは飛ばして返す
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { Actor } from "@shared/foundation/actors";
 import { errorMessage } from "@shared/foundation/errors";
 import { joinPath, numberedName } from "@shared/foundation/path";
 import { areaOrNotes, type NoteArea } from "@shared/notes/areas";
@@ -26,8 +27,8 @@ export interface NoteImportDeps {
   rename?: (from: string, to: string) => Promise<void>;
 }
 
-/** 入れる関数（パスは置き場のフォルダからの相対で返す） */
-export type NoteImport = (project: Project, body: NoteImportBody) => Promise<NoteImportResult>;
+/** 入れる関数（パスは置き場のフォルダからの相対で返す。by は入れたのが人か AI か） */
+export type NoteImport = (project: Project, body: NoteImportBody, by: Actor) => Promise<NoteImportResult>;
 
 /** 名前の変更で移せないとき、写して入れる失敗（別のディスク・元の場所を書き換えられない。元を消せるかは macOS のゴミ箱へ入れるときに分かる） */
 const COPY_INSTEAD = new Set(["EXDEV", "EACCES", "EPERM", "EROFS"]);
@@ -85,7 +86,7 @@ async function put(source: string, target: string, copy: boolean, rename: (from:
 
 export function createNoteImport(d: NoteImportDeps): NoteImport {
   const rename = d.rename ?? fs.rename;
-  return async (project, body) => {
+  return async (project, body, by) => {
     const area: NoteArea = areaOrNotes(body.area);
     const conflict: NoteImportConflict = body.conflict ?? "ask";
     const root = await d.notes.writableDir(project, area);
@@ -127,7 +128,7 @@ export function createNoteImport(d: NoteImportDeps): NoteImport {
         result.failed.push({ source: s.abs, message: errorMessage(e) });
       }
     }
-    if (result.imported.length > 0) d.notes.imported(project, result.imported.length === 1 ? (result.imported[0]?.path ?? null) : null, area);
+    if (result.imported.length > 0) d.notes.imported(project, result.imported, area, by);
     return result;
   };
 }

@@ -1,6 +1,6 @@
 import "./ToolGroup.css";
 import { ChevronRight } from "lucide-react";
-import { useContext } from "react";
+import { Suspense, useContext } from "react";
 import { cx } from "@/foundation/ui/lib/cx";
 import { CommandLive } from "./CommandLive";
 import { useCommandOutput } from "@/features/conversation/ui/background/commandOutputs";
@@ -13,12 +13,14 @@ import { BackgroundCallsContext } from "@/features/conversation/ui/background/ba
 import { callStatus, groupStatus, isCallRunning } from "./toolStatus";
 import { ToolStatusIcon } from "./ToolStatusIcon";
 import { LazyDetails } from "@/foundation/ui/kit/LazyDetails";
-import { ToolItem } from "./ToolItem";
+import { ToolItem, toolRowProps } from "./ToolItem";
+import { toolCardOf, toolRowViewOf } from "./toolRowViews";
 
 /**
  * ツールのまとまり（閉じた状態では「2個のファイルを編集 および 3個のコマンドを実行」のように要約し、後ろに時刻を出す）。
  * 開閉の矢印の右に、まとまりの状態のアイコン（実行中 → 失敗 → 中断 → 完了。groupStatus）。
  * 実行中のコマンドの出力が届いていれば、まとまりの下に、打ったコマンドと出力の最後の行を流す（CommandLive。閉じていても見える）。
+ * 見せ方に Card のある呼び出し（押す確かめなど）は、その部品をまとまりの下に並べる（閉じていても見える。toolCardOf）。
  * active: いまの作業の中のまとまり（作業中のチャットで、結果の届いていない呼び出しを実行中として見せる）。
  * 裏で動かしたコマンドは、終わるまで（裏の作業の一覧に残っている間）作業をまたいでも実行中として見せる（BackgroundCallsContext）
  */
@@ -36,6 +38,12 @@ export function ToolGroup({ tools, rel, active }: { tools: ToolCall[]; rel: (s: 
   const live = useCommandOutput(current && toolKindOf(current.use.data.name) === "command" ? current.use.data.id : undefined);
   // 開閉は流れの見え方の店（仮想スクロールから外れて戻っても・画面を作り直しても開いたまま）
   const [open, setOpen] = useTimelineOpen(tools[0].use.chat_id, openKey.toolGroup(tools[0].use.id));
+  // まとまりの下に出す部品（登録した見せ方の Card。遅れて読む）
+  const cards = tools.flatMap((t) => {
+    const props = toolRowProps(t, rel);
+    const Card = toolCardOf(toolRowViewOf(t.use.data.name, props.input), props);
+    return Card ? [{ key: t.use.id, Card, props }] : [];
+  });
 
   return (
     <>
@@ -69,6 +77,15 @@ export function ToolGroup({ tools, rel, active }: { tools: ToolCall[]; rel: (s: 
       )}
     </LazyDetails>
     {live !== null && <CommandLive command={typeof currentData?.input?.command === "string" ? currentData.input.command : ""} text={live} rel={rel} />}
+    {cards.length > 0 && (
+      <div className="tool-cards">
+        {cards.map(({ key, Card, props }) => (
+          <Suspense key={key} fallback={null}>
+            <Card {...props} />
+          </Suspense>
+        ))}
+      </div>
+    )}
     </>
   );
 }

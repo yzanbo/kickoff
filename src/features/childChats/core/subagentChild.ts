@@ -1,6 +1,6 @@
 // サブエージェントについて子チャットで聞く: サブエージェントの会話の記録を添付にして、そのチャットの子チャットで聞く
 // （メインエージェントにもサブエージェント本人にも伝わらず、記録を読んだ別の AI がサブエージェントの続きとして答える）
-import { UNTITLED_CHAT_TITLE, type Attachment, type Chat, type ChatOptionsPatch } from "@shared/chat/types";
+import { chatName, type Attachment, type Chat, type ChatOptionsPatch } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { collectSubagents } from "@shared/chat/subagents";
 import { subagentAskMessage } from "@shared/chat/prompts";
@@ -38,7 +38,7 @@ export async function startSubagentChildChat(
   const provider = providers[parent.provider];
   const read = session && project && provider.subagentLog ? await provider.subagentLog(session, input.agentId, workdirOf(parent, project)).catch(() => []) : [];
   const log = read.length > 0 ? read : subagentLogFromEvents(entry, events);
-  const parentName = parent.title || UNTITLED_CHAT_TITLE;
+  const parentName = chatName(parent, "ui");
   const markdown = subagentTranscript(entry, log, { chatTitle: parentName, events });
   const fileName = subagentTranscriptFileName(entry);
   const record = await uploads.save({ name: fileName, type: "text/markdown", bytes: new TextEncoder().encode(markdown) });

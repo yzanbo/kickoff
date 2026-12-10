@@ -5,6 +5,9 @@ import { createTestCore } from "./testCore";
 
 export { AUTH, TOKEN, until, watchTools } from "./testCore";
 
+/** 断った応答（4xx・5xx）の理由の文（コアの errors が { error } で返す。応答の型は成功したときの形なので読み替える） */
+export const errorOf = (res: { body: unknown }): string => (res.body as { error: string }).error;
+
 /** 偽のプロバイダーで API のアプリを組み立てる */
 export function setup(opts?: Parameters<typeof createTestCore>[0]) {
   return createTestCore(opts);

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Chat } from "@shared/chat/types";
 import { makeChat } from "@shared/chat/testing";
-import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, skipBusy, type DropLookup } from "./dropPlan";
+import { FILE_CHAT_NOTE, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
+import { acceptsDraftDrop, CHILD_TO_PROJECT_REASON, MIXED_PROJECTS_REASON, planArchiveDrop, planGroupDrop, planProjectMove, planRestoreDrop, planTaskDrop, skipBusy, type DropLookup } from "./dropPlan";
 
 // プロジェクト 1: 1（グループ 4）─ 2（子）─ 3（孫）、5（作業中）、6（アーカイブ済み・グループ 4）、7（作業中の子。親は 1）、8（子が作業中）─ 9（作業中の子）
 // プロジェクト 2: 20・21
@@ -117,4 +118,43 @@ test("skipBusy: 作業中のものを除いて知らせ、全部がそうなら�
   assert.deepEqual(skipBusy(pick(7), reason), { kind: "blocked", reason: "作業中の子チャットは親から外せません" });
   assert.deepEqual(skipBusy(pick(7, 9), reason), { kind: "blocked", reason: "作業中の 2 件は移せません" });
   assert.deepEqual(skipBusy(pick(2, 3), reason), { kind: "ok", plan: pick(2, 3), note: null });
+});
+
+/** チャットをタスク number に link のつながり方でつないだことにする */
+const inTask = (chat: Chat, number: number, link: TaskLink = "direct"): Chat => ({ ...chat, task: { number, name: `t${number}`, state: "running", state_changed_at: "2026-12-01T00:00:00Z", link } satisfies ChatTask });
+
+test("planTaskDrop: つなぐ。もうつながっているものは何もせず、ほかのタスクのものはつなぎ替え（数える）、アーカイブ済みは除いて知らせる。作業中・子チャットもつなぐ", () => {
+  const plan = okPlan(planTaskDrop([inTask(byId(5), 63), inTask(byId(8), 70), byId(7), byId(1)], { projectId: 1, task: { number: 63 } }, lookup));
+  // 先祖から順（7 は 1 の子）。5 はもう 63 につながっている
+  assert.deepEqual(ids(plan.link), [8, 1, 7]);
+  assert.equal(plan.relink, 1);
+  assert.deepEqual(plan.unlink, []);
+  assert.deepEqual(planTaskDrop([byId(6), byId(8)], { projectId: 1, task: { number: 63 } }, lookup), { kind: "ok", plan: { link: pick(8), relink: 0, unlink: [] }, note: "アーカイブ済みの 1 件はつなぎません" });
+  assert.deepEqual(planTaskDrop([byId(6)], { projectId: 1, task: { number: 63 } }, lookup), { kind: "blocked", reason: "アーカイブ済みのチャットはタスクにつなげません" });
+  // 全部がもうつながっているなら、落とせるが何もしない
+  assert.deepEqual(planTaskDrop([inTask(byId(5), 63)], { projectId: 1, task: { number: 63 } }, lookup), { kind: "ok", plan: { link: [], relink: 0, unlink: [] }, note: null });
+});
+
+test("planTaskDrop: アーカイブ済みを、もう入っているまとまりへ落としただけなら外側（アーカイブから戻す所）へ渡す", () => {
+  const archived = inTask(byId(6), 63);
+  assert.deepEqual(planTaskDrop([archived, inTask(byId(5), 63)], { projectId: 1, task: { number: 63 } }, lookup), { kind: "pass" });
+  assert.deepEqual(planTaskDrop([byId(6)], { projectId: 1, task: null }, lookup), { kind: "pass" });
+  // ほかのタスクのまとまりへは、つながず落とせない（戻すだけにしない）
+  assert.deepEqual(planTaskDrop([archived], { projectId: 1, task: { number: 70 } }, lookup).kind, "blocked");
+});
+
+test("planTaskDrop: タスクなしへ落とすと外す。つながっていないものは何もせず、ファイルのチャットは外せないので除く（アーカイブ済み・子チャットは外す）", () => {
+  const archived = inTask(byId(6), 63);
+  const plan = okPlan(planTaskDrop([inTask(byId(2), 63, "inherited"), byId(8), inTask(byId(1), 63), archived], { projectId: 1, task: null }, lookup));
+  assert.deepEqual(ids(plan.unlink), [1, 6, 2]);
+  assert.deepEqual(plan.link, []);
+  const file = inTask(byId(5), 63, "file");
+  assert.deepEqual(planTaskDrop([file], { projectId: 1, task: null }, lookup), { kind: "blocked", reason: FILE_CHAT_NOTE });
+  assert.deepEqual(planTaskDrop([file, archived], { projectId: 1, task: null }, lookup), { kind: "ok", plan: { link: [], relink: 0, unlink: [archived] }, note: "ファイルのチャットの 1 件は外しません" });
+});
+
+test("planTaskDrop: ほかのプロジェクトのチャットは外側へ渡し、プロジェクトが混ざれば落とせない", () => {
+  assert.deepEqual(planTaskDrop(pick(20), { projectId: 1, task: { number: 63 } }, lookup), { kind: "pass" });
+  assert.deepEqual(planTaskDrop(pick(1, 20), { projectId: 1, task: null }, lookup), { kind: "blocked", reason: MIXED_PROJECTS_REASON });
+  assert.deepEqual(planTaskDrop([], { projectId: 1, task: null }, lookup), { kind: "ignore" });
 });

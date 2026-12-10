@@ -1,0 +1,29 @@
+// タスクの本文の形（zod）。取り決め（@shared/tasks/contract.ts）の本文と同じ形かは implement が型で確かめる
+import { z } from "zod";
+import { TASK_STATES } from "@shared/chat/chatTask";
+import { INBOX_STATES, TASK_NAME_MAX, TASK_REF_KINDS, TASK_REF_TARGET_MAX, TASK_TEXT_MAX } from "@shared/tasks/types";
+import { branchName, repoPath } from "@/foundation/core/http/zodParts";
+import { messageText } from "@/features/chat/core/index";
+
+/** 名前・タイトル（ファイル名に使えない文字はコアが置き換える） */
+const name = z.string().max(TASK_NAME_MAX);
+/** ステップの文・取消の理由・メモ */
+const text = z.string().max(TASK_TEXT_MAX);
+const reason = z.string().max(TASK_TEXT_MAX);
+
+export const newTaskSchema = z.union([z.object({ name }).strict(), z.object({ from_inbox: repoPath }).strict()]);
+export const taskPatchSchema = z.object({ state: z.enum(TASK_STATES).optional(), cancel_reason: reason.optional(), name: name.optional(), archive_chats: z.boolean().optional() });
+export const newStepSchema = z.object({ text, after: z.number().int().positive().nullable().optional() });
+export const stepPatchSchema = z.object({ text: text.optional(), checked: z.boolean().optional() });
+export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });
+export const refPatchSchema = z.object({ memo: text.nullable() });
+export const newInboxSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional() });
+export const inboxPatchSchema = z.object({ path: repoPath, state: z.enum(INBOX_STATES), cancel_reason: reason.optional() });
+export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional(), archive_chats: z.boolean().optional() });
+/** 取り込むフォルダの名前（タスクの置き場の中の名前。あるかはコアが確かめる） */
+export const taskImportSchema = z.object({ folders: z.array(z.string().min(1).max(1000)).min(1).max(10_000) });
+export const linkChatSchema = z.object({ chat_id: z.number().int().positive(), relink: z.boolean().optional() });
+/** 頼み方（null・空は既定に戻す） */
+export const taskPromptSchema = z.object({ text: text.nullable() });
+/** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチ */
+export const newTaskChatSchema = z.object({ text: messageText.min(1, "頼む文を書いてください"), new_worktree_branch: branchName.optional() });

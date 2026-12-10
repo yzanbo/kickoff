@@ -8,7 +8,7 @@ import { formatTokens } from "@/foundation/ui/lib/format";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { usePopoutOpen } from "@/foundation/ui/navigation/openPopouts";
 import { useModels } from "@/features/ai/ui";
-import { chatSettings, chatTitle, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
+import { chatSettings, openChat, openKey, toolText, useApprovals, useChatStates, useKnownChat, useMainChat, useShownInChatSide, useTimelineOpen } from "@/features/chat/ui";
 import { childTabKey } from "@/features/panel/ui";
 import { useChildCard } from "./childCards";
 
@@ -49,7 +49,6 @@ export function useChildChatCard(chat: Chat, parentId: number) {
     folded,
     /** 畳めるカードを畳む（畳めないなら null =「たたむ」を出さない） */
     fold: foldable ? () => setExpanded(false) : null,
-    title: chatTitle(chat.title),
     line: cardLineOf({ state, approval, card, error: chat.error, describeTool: (name, input) => toolText().describeTool(name, input) }),
     action: cardActionOf(state, card, archived),
     spec: chatRunSpec(chat, card?.runtime ?? null, models, card?.effort ?? null),

@@ -1,9 +1,10 @@
 // 子チャットのカードを、親の流れのどこに出すか・カードに出す文（純粋）。決まりはパソコンの画面と同じ（聞いた記録の区切りの下。要約はコアが作る）
 import { chatRunSpec, runSpecItems, type RunSpecItem } from "@shared/ai/runSpec";
 import type { Approval } from "@shared/chat/approvalTypes";
+import { chatLabelText } from "@shared/chat/chatLabel";
 import { agentStateOf } from "@shared/chat/state";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
-import { UNTITLED_CHAT_TITLE, type AgentState, type Chat } from "@shared/chat/types";
+import { chatName, type AgentState, type Chat } from "@shared/chat/types";
 import type { ChildCard } from "@shared/childChats/cards";
 import { CARD_LINE_LABELS, cardLineOf, isFoldedCard } from "@shared/childChats/cardModel";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -48,7 +49,10 @@ export function applyChildCard(cards: readonly ChildCard[], parentId: number, e:
 
 /** カードに出すもの（読むだけ。押すと子チャットを開く） */
 export interface ChildCardView {
+  /** 見える名前（パソコンのカードと同じく名前だけ。タスクは親の見出しと同じことが多いので重ねない） */
   title: string;
+  /** 読み上げの名前（パソコンの乗せたときの説明と同じく、タスクのチャットは番号と状態を添える） */
+  label: string;
   state: AgentState;
   /** 状態の文（アーカイブした・親へ渡し終えたものは、その文） */
   stateLabel: string;
@@ -67,7 +71,8 @@ export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard |
   const folded = isFoldedCard(state, card, archived);
   const line = cardLineOf({ state, approval, card, error: chat.error, describeTool: (name, input) => toolText.describeTool(name, input) });
   return {
-    title: chat.title || UNTITLED_CHAT_TITLE,
+    title: chatName(chat, "ui"),
+    label: chatLabelText(chat, "ui"),
     state,
     stateLabel: archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : STATE_LOOKS[state].label,
     spec: runSpecItems(chatRunSpec(chat, card?.runtime ?? null, [], card?.effort ?? null), parent ? chatRunSpec(parent, null, []) : null),

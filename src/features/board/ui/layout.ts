@@ -10,10 +10,10 @@ export type BoardKind = "all" | "project";
 
 /** 表示（feed は全プロジェクトのボードだけ） */
 const VIEW_KINDS = ["board", "list", "feed"] as const;
-/** レーンの分け方（none = 分けない） */
-const VIEW_LANES = ["none", "group", "worktree", "project"] as const;
-/** 列の分け方（groupsState = グループ×状態。グループの列の中を状態で小分け） */
-const VIEW_COLUMNS = ["state", "groups", "groupsState", "none"] as const;
+/** レーンの分け方（none = 分けない / task = つないだタスク） */
+const VIEW_LANES = ["none", "group", "worktree", "project", "task"] as const;
+/** 列の分け方（groupsState = グループ×状態。グループの列の中を状態で小分け / taskState = つないだタスクの状態） */
+const VIEW_COLUMNS = ["state", "groups", "groupsState", "none", "taskState"] as const;
 const VIEW_ARCHIVES = ["all", "active", "archived"] as const;
 
 export type BoardLane = Exclude<(typeof VIEW_LANES)[number], "none">;
@@ -41,8 +41,8 @@ export const DEFAULT_BOARD_VIEW: Record<BoardKind, BoardLayoutState> = {
   project: { view: "board", lanes: "none", columns: "groups", sort: DEFAULT_CHAT_SORT, archive: "active", cardHidden: [...DEFAULT_CARD_HIDDEN] },
 };
 
-/** ボードで選べるレーンの分け方（ボタンの並び。グループはプロジェクトのボード、プロジェクトは全プロジェクトのボードだけ） */
-export const LANES_OF: Record<BoardKind, readonly BoardLane[]> = { all: ["project", "worktree"], project: ["group", "worktree"] };
+/** ボードで選べるレーンの分け方（ボタンの並び。グループ・タスクはプロジェクトのボード、プロジェクトは全プロジェクトのボードだけ） */
+export const LANES_OF: Record<BoardKind, readonly BoardLane[]> = { all: ["project", "worktree"], project: ["group", "worktree", "task"] };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
 
@@ -79,10 +79,12 @@ export function applyView(current: BoardLayoutState, view: BoardViewState, kind:
   return { ...view, view: view.view === "feed" && kind !== "all" ? current.view : view.view, lanes, cardHidden: view.cardHidden ?? current.cardHidden };
 }
 
-/** 状態の列は、チャットがなくてもすべて出す（レーン・グループはチャットか下書きのあるものだけ） */
-const keepColumns = (head: BucketHead) => head.kind === "status";
+/** 状態の列・タスクの状態の列は、チャットがなくてもすべて出す（レーン・グループはチャットか下書きのあるものだけ） */
+const keepColumns = (head: BucketHead) => head.kind === "status" || head.kind === "taskState";
 /** レーン: グループ（プロジェクトのボード）では、チャットのないグループのレーンも出す（カードを落としてそのグループへ移せるように） */
-const keepColumnsAndGroups = (head: BucketHead) => head.kind === "status" || head.kind === "group";
+const keepColumnsAndGroups = (head: BucketHead) => keepColumns(head) || head.kind === "group";
+/** レーン: タスクでは、閉じていないタスクとタスクなしのレーンもチャットがなくても出す（カードを落としてつなぐ・外せるように） */
+const keepColumnsAndTasks = (head: BucketHead) => keepColumns(head) || head.kind === "task" || head.kind === "untasked";
 
 /** 列・レーンの決まり（見え方とボードの種類から、描き分けに要るものを決める） */
 export function boardLayout(state: BoardViewState, kind: BoardKind) {
@@ -94,17 +96,23 @@ export function boardLayout(state: BoardViewState, kind: BoardKind) {
   const split = state.lanes !== "none";
   const lanes: BoardLane = state.lanes !== "none" && LANES_OF[kind].includes(state.lanes) ? state.lanes : all ? "project" : "worktree";
   const groupColumns = state.columns === "groups" || state.columns === "groupsState";
+  // タスクの状態の列は、どちらのボード・表示でも選べる（カードを落としても状態は変わらない）
+  const taskColumns = state.columns === "taskState";
   // グループの列は、全プロジェクトのボードではレーンがプロジェクトのときだけ（グループはプロジェクトごとのもの）、プロジェクトのボードではボードのときだけ
   // （リストではレーンの「グループ」と同じ見た目になる）。選べないときに覚えた「グループ」は状態の列で出し、選べる形に戻すとグループに戻る
   const groupsAvailable = all ? split && lanes === "project" : view !== "list";
   const byGroup = groupsAvailable && groupColumns;
   const flat = state.columns === "none";
-  // プロジェクトのボードでグループの列にしているときは、レーンの「グループ」は選べない（列と同じ分け方になる）。覚えたレーンはそのままで、分けない形で出す
-  const laneSplit = split && !(byGroup && !all && lanes === "group");
-  // プロジェクトのボードのレーン: グループでは、カードを別のグループのレーンへドラッグしてグループを移す
+  // 列と同じ分け方になるレーンは選べない（プロジェクトのボードのグループの列ならグループ、タスクの状態の列ならタスク）。覚えたレーンはそのままで、分けない形で出す
+  const sameAsColumns = (lane: BoardLane) => (byGroup && !all && lane === "group") || (taskColumns && lane === "task");
+  const laneSplit = split && !sameAsColumns(lanes);
+  // プロジェクトのボードのレーン: グループでは、カードを別のグループのレーンへドラッグしてグループを移す。タスクでは、タスクのレーンへドラッグしてつなぐ
   const groupLanes = !all && laneSplit && lanes === "group";
+  const taskLanes = !all && laneSplit && lanes === "task";
+  // 列: AI の状態（作業中・回答待ち…）か、つないだタスクの状態
+  const columnBy: BucketBy = taskColumns ? "taskState" : "status";
   // グループの列は、全プロジェクトのボードではプロジェクトのレーンの中でそのプロジェクトのグループに分ける。プロジェクトのボードではレーンごとか、まとめて 1 つにして中をグループの列に
-  const bucketBy: BucketBy | BucketBy[] = byGroup ? (all ? "project" : laneSplit ? [lanes] : []) : flat ? (laneSplit ? [lanes] : []) : laneSplit ? [lanes, "status"] : "status";
+  const bucketBy: BucketBy | BucketBy[] = byGroup ? (all ? "project" : laneSplit ? [lanes] : []) : flat ? (laneSplit ? [lanes] : []) : laneSplit ? [lanes, columnBy] : columnBy;
   return {
     feed,
     view,
@@ -112,32 +120,39 @@ export function boardLayout(state: BoardViewState, kind: BoardKind) {
     laneSplit,
     /** レーンの切り替えに出す値（分けていなければ none）と選択肢 */
     laneValue: laneSplit ? lanes : ("none" as const),
-    laneChoices: byGroup && !all ? LANES_OF[kind].filter((o) => o !== "group") : LANES_OF[kind],
+    laneChoices: LANES_OF[kind].filter((o) => !sameAsColumns(o)),
     groupsAvailable,
     byGroup,
     /** グループの列の中を状態で小分けにする */
     byState: byGroup && state.columns === "groupsState",
     flat,
     groupLanes,
+    taskLanes,
     bucketBy,
     // グループの列では、チャットのないプロジェクトのレーンも出す（ほかのプロジェクトのチャットを落としてそのグループへ移せるように）
-    keepEmpty: byGroup ? true : groupLanes ? keepColumnsAndGroups : keepColumns,
+    keepEmpty: byGroup ? true : groupLanes ? keepColumnsAndGroups : taskLanes ? keepColumnsAndTasks : keepColumns,
   };
 }
 export type BoardLayout = ReturnType<typeof boardLayout>;
 
+/** 列の分け方のボタン（グループ・状態・タスクの状態） */
+export type ColumnToggle = "groups" | "state" | "taskState";
+
 /**
- * 列の分け方の「グループ」「状態」のボタンを押したときの次の値（4 つの値を 2 つのオン・オフに読み替える）。
- * groups は「グループ」を出しているか（出さないときに覚えた「グループ」は状態をオンにした形で見せる）
+ * 列の分け方の「グループ」「状態」「タスクの状態」のボタンを押したときの次の値（5 つの値をオン・オフに読み替える）。
+ * groups は「グループ」を出しているか（出さないときに覚えた「グループ」は状態をオンにした形で見せる）。
+ * タスクの状態は、グループ・状態と一緒には分けないので、押した方に切り替える（タスクの状態を消すと分けない）
  */
-export function toggleColumns(columns: BoardViewState["columns"], groups: boolean, key: "state" | "groups"): BoardViewState["columns"] {
+export function toggleColumns(columns: BoardViewState["columns"], groups: boolean, key: ColumnToggle): BoardViewState["columns"] {
   const on = columnsOn(columns, groups);
+  if (key === "taskState") return on.taskState ? "none" : "taskState";
   const next = key === "groups" ? { groups: !on.groups, state: on.state } : { groups: on.groups, state: !on.state };
   return next.groups ? (next.state ? "groupsState" : "groups") : next.state ? "state" : "none";
 }
 
 /** 列の分け方のボタンのオン・オフ */
 export function columnsOn(columns: BoardViewState["columns"], groups: boolean) {
+  const taskState = columns === "taskState";
   const groupOn = groups && (columns === "groups" || columns === "groupsState");
-  return { groups: groupOn, state: groupOn ? columns === "groupsState" : columns !== "none" };
+  return { groups: groupOn, state: groupOn ? columns === "groupsState" : columns !== "none" && !taskState, taskState };
 }

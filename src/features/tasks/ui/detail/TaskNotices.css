@@ -1,0 +1,30 @@
+/* 1 件の画面の取消の理由と知らせ（features/tasks/detail/TaskNotices）。知らせの色は色の帯の型（types/notice.css）の --notice-tone */
+@layer feature {
+  .task-cancel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0 8px;
+  }
+
+  .task-cancel-text {
+    margin: 0;
+    font-size: var(--fs-13);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .task-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: var(--fs-12);
+  }
+
+  .task-notice-done {
+    --notice-tone: var(--dot-unread);
+  }
+}

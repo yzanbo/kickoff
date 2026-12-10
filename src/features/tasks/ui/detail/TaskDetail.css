@@ -1,0 +1,35 @@
+/* タスクの 1 件の画面（features/tasks/detail/TaskDetailView）: 見出しは残し、その下（.task-detail-body）だけを流す */
+@layer feature {
+  .task-detail {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* 読めなかったときの上の行（戻ると番号だけ） */
+
+  .task-detail-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-detail-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* 欄が空のときの説明 */
+
+  .task-detail-note {
+    margin: 0;
+    padding: 4px 8px;
+  }
+}

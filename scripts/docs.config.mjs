@@ -1,5 +1,5 @@
 // 文書の検査（scripts/check-docs.mjs）の決まり。上限は文書の役目ごとに決める
-// （ルートの CLAUDE.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 30KB・docs/features.md 64KB（機能が 41 個に増えた分）・README 10KB）。
+// （ルートの CLAUDE.md 8KB・土台 6KB・機能 4KB と祖先と合わせて 20KB・docs/architecture.md 32KB（機能が 42 個に増えた分）・docs/features.md 70KB（機能が 42 個に増えた分とタスクの作る順ごとの行）・README 10KB）。
 // 違反は 1 つも残さない（緩める差し替え・基準線は持たない）
 
 import structure, { FEATURES } from "./structure.config.mjs";
@@ -10,8 +10,8 @@ export default {
   /** ファイルごとの上限（バイト）。上から最初に合ったものを当てる */
   limits: [
     { glob: "CLAUDE.md", bytes: 8192 },
-    { glob: "docs/architecture.md", bytes: 30720 },
-    { glob: "docs/features.md", bytes: 65536 },
+    { glob: "docs/architecture.md", bytes: 32768 },
+    { glob: "docs/features.md", bytes: 71680 },
     { glob: "README.md", bytes: 10240 },
     { glob: "mobile/README.md", bytes: 10240 },
     { glob: "src/foundation/*/CLAUDE.md", bytes: 6144 },
@@ -42,7 +42,7 @@ export default {
     { pattern: "(?<![^\\s（(、。「])前は|以前は", label: "経緯" },
     { pattern: "\\b20\\d\\d-\\d\\d-\\d\\d ?に", label: "経緯（日付）" },
     { pattern: "利用者の(依頼|指摘)", label: "依頼の言葉" },
-    { pattern: "案 ?\\d+|分冊 ?\\d|\\bQ\\d+\\b|開発履歴/", label: "外の文書の番号" },
+    { pattern: "案 ?\\d+|分冊 ?\\d|\\bQ\\d+\\b|開発履歴/|タスク/\\d", label: "外の文書の番号" },
     { pattern: "eslint-disable", label: "使っていない道具の指示" },
   ],
   /** コメントを見るファイル（テストとテストの補助は除く） */

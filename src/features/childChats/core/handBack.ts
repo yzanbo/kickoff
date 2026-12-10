@@ -1,4 +1,4 @@
-import { type Chat, UNTITLED_CHAT_TITLE } from "@shared/chat/types";
+import { type Chat, chatName } from "@shared/chat/types";
 import type { HandoffBody, HandoffResult } from "@shared/childChats/types";
 import { lastReplyOfTurn } from "@shared/chat/handoff";
 import type { ChatRunPort, ChatStoreDeps } from "@/features/chat/core/index";
@@ -22,7 +22,7 @@ export async function handBackToParent(deps: { store: Pick<ChatStoreDeps, "chats
   if (end.data.status !== "completed") throw new Invalid("止めた・失敗した作業の返答は渡せません");
   const text = lastReplyOfTurn(events, turn_event_id);
   if (text === null) throw new Invalid("この作業には渡す返答がありません");
-  const marks = { handoff_from: { chat_id: child.id, title: child.title || UNTITLED_CHAT_TITLE } };
+  const marks = { handoff_from: { chat_id: child.id, title: chatName(child, "ui") } };
   let sent: HandoffResult["sent"] = null;
   if (via === "send") sent = (await runner.message(parent.id, { text, ...marks, when: "now" })).result;
   else if (via === "queue") {

@@ -1,0 +1,196 @@
+/*
+ * 確かめのカード（features/tasks/ui/proposal/ProposalCard・ProposalBody）: チャットの行の下・1 件の画面・受け箱の候補の行の下で同じ形。
+ * 枠と地はカードの型（types/card.css）、印はチップとバッジの型、注意は色の帯の型。文字は会話の倍率つき（--chat-fs-*。会話の外では倍率 1）
+ */
+@layer feature {
+  .task-proposal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--chat-fs-13);
+    --card-pad: 10px 12px;
+    --card-tone: color-mix(in srgb, var(--accent) 55%, var(--border));
+  }
+
+  .task-proposal p {
+    margin: 0;
+  }
+
+  /* 見出し: 印・問い・対象（対象は右へ寄せ、狭ければ名前を省く） */
+
+  .task-proposal-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .task-proposal-badge {
+    flex: none;
+    font-size: var(--chat-fs-11);
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    --tag-color: var(--accent);
+  }
+
+  .task-proposal-question {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .task-proposal-target {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin-left: auto;
+  }
+
+  .task-proposal-target-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* 番号のチップ（chat の TaskNumberChip。確かめのカード・つないだ行）の文字は会話の倍率つき */
+
+  .task-number-chip {
+    --chat-task-number-fs: var(--chat-fs-11);
+  }
+
+  .task-proposal-text {
+    overflow-wrap: anywhere;
+  }
+
+  .task-proposal-note {
+    white-space: pre-wrap;
+  }
+
+  /* ステップの一覧（チェックの印・文・完了条件・AI の印を 1 行に） */
+
+  .task-proposal-steps {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task-proposal-step {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .task-proposal-step > svg {
+    flex: none;
+    align-self: center;
+  }
+
+  .task-proposal-step-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .task-proposal-aside {
+    flex: none;
+    font-size: var(--chat-fs-12);
+    white-space: nowrap;
+  }
+
+  /* AI がチェックしたステップの印（文字は --accent のままだとダークで地に沈むので --accent-fg。受け箱の行の AI のバッジと同じ） */
+  .task-proposal-ai {
+    flex: none;
+    font-size: var(--chat-fs-11);
+    line-height: 16px;
+    --tag-color: var(--accent);
+    --tag-fg: var(--accent-fg);
+  }
+
+  /* 消す・書き換えるステップ（いまの文に打ち消し線） */
+
+  .task-proposal-group {
+    display: grid;
+    gap: 2px;
+  }
+
+  .task-proposal-label {
+    font-size: var(--chat-fs-12);
+  }
+
+  .task-proposal-removed {
+    text-decoration: line-through;
+  }
+
+  .task-proposal-replace {
+    flex-wrap: wrap;
+  }
+
+  .task-proposal-warn {
+    padding: 4px 8px;
+    font-size: var(--chat-fs-12);
+  }
+
+  /* つなぎ替える（チャットの名前と、どこからどこへ） */
+
+  .task-proposal-relink {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .task-proposal-chat {
+    min-width: 0;
+    max-width: 100%;
+    font-weight: 600;
+  }
+
+  .task-proposal-reason {
+    width: 100%;
+    min-height: calc(3lh + 16px);
+    max-height: 240px;
+    resize: none;
+    font: inherit;
+    line-height: 1.6;
+    field-sizing: content;
+  }
+
+  .task-proposal-options {
+    display: grid;
+    gap: 6px;
+  }
+
+  .task-proposal-worktrees,
+  .task-proposal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .task-proposal-hint {
+    font-size: var(--chat-fs-12);
+  }
+
+  /* 押したあとの 1 行 */
+
+  .task-proposal-result {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--chat-fs-12);
+  }
+
+  .task-proposal-result-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

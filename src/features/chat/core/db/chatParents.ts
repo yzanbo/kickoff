@@ -3,19 +3,19 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Chat } from "@shared/chat/types";
 import type { Notify } from "@/foundation/core/db/common";
 
-export function createChatParents(db: DatabaseSync, onChange: Notify, get: (id: number) => Chat | undefined) {
+export function createChatParents(db: DatabaseSync, onChange: Notify, get: (id: number) => Chat | undefined, republishFamily: (id: number) => void) {
   return {
     /**
      * 子チャットを親から外す（parentId が null なら親のないチャットにして groupId のグループへ、先祖の ID ならその子に）。親のどの発言から聞いたか
      * （parent_event_id）は parentEventId に替え（先祖の子に上げるときの、上げた先の記録。親のないチャットにするなら null）、
      * 「親と一緒にアーカイブした」印を消す（アーカイブ済みならそのまま。親を戻しても一緒には戻らない）。子孫の親子のつながりはそのまま。
-     * 確かめ（先祖か・グループ・作業中）は呼ぶ側（childChats の detach.ts）。最後に動いた時刻は進めない
+     * 確かめ（先祖か・グループ・作業中）は呼ぶ側（childChats の detach.ts）。最後に動いた時刻は進めない。
+     * 親から引き継ぐタスクが変わるので、子孫も知らせ直す
      */
     detach(id: number, parentId: number | null, groupId: number | null, parentEventId: number | null = null): Chat {
       db.prepare("UPDATE chats SET parent_chat_id = ?, parent_event_id = ?, archived_with_parent = 0, group_id = ? WHERE id = ?").run(parentId, parentId === null ? null : parentEventId, parentId === null ? groupId : null, id);
-      const chat = get(id)!;
-      onChange({ type: "chat", chat });
-      return chat;
+      republishFamily(id);
+      return get(id)!;
     },
     /** 親の直接の子チャットのうち、ゴミ箱にあるもの（親の流れに「削除しました · 戻す」を出す。trash_id は戻すときのゴミ箱の行） */
     trashedChildren(parentId: number): { chat_id: number; title: string; parent_event_id: number | null; trash_id: string }[] {

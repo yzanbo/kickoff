@@ -1,0 +1,65 @@
+import { Check } from "lucide-react";
+import { useState } from "react";
+import { TASK_STATE_LABELS, taskTitle } from "@shared/chat/chatTask";
+import type { TaskSummary } from "@shared/tasks/types";
+import { pickerKeys } from "@/foundation/ui/kit/keys";
+import { SearchPickFlyout } from "@/foundation/ui/kit/MenuFlyout";
+import { useTaskBoard } from "@/features/tasks/ui/stores";
+import { tasksToPick } from "@/features/tasks/ui/taskChatModel";
+
+/**
+ * チャットの右クリックの「タスクにつなぐ…」の横に開く、タスクを選ぶ一覧: 上に探す欄（番号・名前。決めるキーで先頭を選ぶ）、その下にタスク
+ * （タスクの一覧と同じ並び。探していなければ済・取消は出さない）。いまつながっているタスクにチェック（選んでも何もしない）。
+ * 探す欄・置き場所・↑↓・← で戻るは SearchPickFlyout
+ */
+export function TaskPickFlyout({
+  anchor,
+  projectId,
+  current,
+  onPick,
+  onBack,
+}: {
+  /** 開いた項目（この横に出す。右に入らなければ左） */
+  anchor: HTMLElement;
+  projectId: number;
+  /** いまつながっているタスクの番号（つながっていなければ null） */
+  current: number | null;
+  onPick: (task: TaskSummary) => void;
+  /** ← で一覧を閉じて項目に戻る */
+  onBack: () => void;
+}) {
+  const board = useTaskBoard(projectId);
+  const [query, setQuery] = useState("");
+  const { shown, closedHidden } = tasksToPick(board.data?.tasks ?? [], query);
+  const pick = (task: TaskSummary) => (task.number === current ? onBack() : onPick(task));
+  const searching = query.trim() !== "";
+  return (
+    <SearchPickFlyout
+      anchor={anchor}
+      label="つなぐタスク"
+      onBack={onBack}
+      query={query}
+      onQuery={setQuery}
+      placeholder="番号・名前で探す"
+      searchLabel="つなぐタスクを探す"
+      pickKey={pickerKeys.pick}
+      onPickKey={() => {
+        // 合うものがなければ何もしない（キーの既定の動きも止めない）
+        if (!shown[0]) return false;
+        pick(shown[0]);
+        return true;
+      }}
+      after={closedHidden > 0 && <div className="menu-label">済・取消の {closedHidden} 件は、探すと出ます</div>}
+    >
+      {!board.data && <div className="menu-label">{board.error ?? "読み込み中…"}</div>}
+      {board.data && shown.length === 0 && <div className="menu-label">{searching ? "合うタスクはありません" : "進めているタスクはありません"}</div>}
+      {shown.map((t) => (
+        <button key={t.number} role="menuitemradio" aria-checked={t.number === current} onClick={() => pick(t)}>
+          <span className="project-switch-item">{taskTitle(t)}</span>
+          <span className="menu-item-note">{TASK_STATE_LABELS[t.state]}</span>
+          {t.number === current && <Check size={14} className="project-pick-check" aria-hidden />}
+        </button>
+      ))}
+    </SearchPickFlyout>
+  );
+}

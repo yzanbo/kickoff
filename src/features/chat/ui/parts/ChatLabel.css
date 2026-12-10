@@ -1,0 +1,48 @@
+/*
+ * タスクにつながるチャットの名前（features/chat/parts/ChatLabel）: 番号（薄め）・名前・状態のバッジを 1 行に並べ、狭いときは名前だけを省略する。
+ * 番号は太字の行（未読・選んだタブ）の中でも太くしない（名前より目立たせない）
+ */
+@layer feature {
+  .chat-label {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .chat-label-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-label > .chat-task-state {
+    margin-left: 6px;
+  }
+
+  .chat-task-number {
+    flex: none;
+    margin-right: 0.4em;
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  /*
+   * タスクの番号のチップ（TaskNumberChip。押すとタスクを開く。見出しでは状態のチップと同じ大きさ）。
+   * 文字の大きさは置く所のクラスが --chat-task-number-fs で変える（会話の中のカードは会話の倍率つき）
+   */
+
+  .chat-task-number-chip {
+    flex: none;
+    border: none;
+    font-family: inherit;
+    font-size: var(--chat-task-number-fs, var(--fs-11));
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+}

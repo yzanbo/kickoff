@@ -1,4 +1,5 @@
 import type { ProjectFiles } from "@shared/foundation/fileTypes";
+import { compareNames } from "@shared/foundation/path";
 
 /** エクスプローラーの 1 行（フォルダかファイル） */
 export interface TreeNode {
@@ -10,9 +11,9 @@ export interface TreeNode {
   children: TreeNode[];
 }
 
-/** フォルダを先に、名前の順（大文字・小文字を区別しない。VS Code と同じ） */
+/** フォルダを先に、名前の順（大文字・小文字を区別しない。数は数として比べる。VS Code と同じ） */
 function sortNodes(nodes: TreeNode[]) {
-  nodes.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+  nodes.sort((a, b) => Number(b.dir) - Number(a.dir) || compareNames(a.name, b.name));
   for (const node of nodes) sortNodes(node.children);
 }
 

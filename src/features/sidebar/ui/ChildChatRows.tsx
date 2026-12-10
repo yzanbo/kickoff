@@ -1,6 +1,6 @@
 import "./ChildChatRows.css";
 import { MessagesSquare } from "lucide-react";
-import { STATE_LOOKS, summarizeStates } from "@shared/chat/stateLooks";
+import { stateCountsText, summarizeStates } from "@shared/chat/stateLooks";
 import type { ReactNode } from "react";
 import type { Chat } from "@shared/chat/types";
 import { useChatStates, descendantStates, StatusSlot } from "@/features/chat/ui";
@@ -44,7 +44,7 @@ export function ChildChatRows({
   // 子孫の状態ごとの数（アーカイブ済みは数えない。親ごとアーカイブしたときは数える）。閉じていても印で知らせる
   const { counts } = summarizeStates(descendantStates(parentId, (id) => childrenOf.get(id), stateOf, { withArchived: parentArchived || onlyArchived }));
   const marks = CHILD_STATE_MARKS.filter((state) => counts[state] > 0);
-  const summary = marks.map((state) => `${STATE_LOOKS[state].label} ${counts[state]}`).join("・");
+  const summary = stateCountsText(counts, CHILD_STATE_MARKS);
   return (
     <div className="chat-children">
       <button type="button" className={cx("chat-children-toggle", onlyArchived && "archived")} aria-expanded={fold.open} onClick={fold.toggle}>

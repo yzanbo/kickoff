@@ -2,6 +2,7 @@
 import { openInFocusedPane, panelStateOf, type PanelTab, beginExternalTabDrag, endExternalTabDrag, EXTERNAL_TAB_MIME } from "@/features/panel/ui";
 import { confirmLeave as confirmUnsavedLeave, hasUnsaved, useHasUnsaved, type UnsavedEntry } from "@/foundation/ui/document/unsaved";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
+import { dragKind, jsonCodec, projectPathsOf, type ProjectPaths } from "@/foundation/ui/kit/drag/dragKind";
 import type { DragEvent } from "react";
 import type { Selection } from "./tabSelection";
 
@@ -81,16 +82,21 @@ export function openFileTab(panelKey: string, projectId: number, sel: Selection,
   });
 }
 
+/** ファイルの画面の木の行を運ぶドラッグ（中身は作業場所からの相対パス。tasks の参考資料の欄が受ける） */
+export const FILE_DRAG = dragKind<ProjectPaths>("application/x-kickoff-file", jsonCodec(projectPathsOf));
+
 /**
- * ファイルの画面の木のファイルの行のドラッグ（VS Code と同じく、右のファイルのタブの欄へ落として開く。タブの列ならその位置、中身の端ならその側に分けて開く。
- * 落とす側はパネルのタブのドラッグと同じ useTabDrag）
+ * ファイルの画面の木の行のドラッグ（paths は運ぶもの。選んだ行をつかめば選んだものすべて）。ファイルは VS Code と同じく、右のファイルのタブの欄へ落として開く
+ * （タブの列ならその位置、中身の端ならその側に分けて開く。落とす側はパネルのタブのドラッグと同じ useTabDrag。開くのはつかんだ 1 つ）。フォルダは開かず運ぶだけ
  */
-export const fileDragProps = (panelKey: string, projectId: number) => (path: string) => ({
+export const fileDragProps = (panelKey: string, projectId: number) => (node: { path: string; dir: boolean }, paths: () => readonly string[]) => ({
   draggable: true as const,
   onDragStart: (e: DragEvent<HTMLElement>) => {
-    e.dataTransfer.setData(EXTERNAL_TAB_MIME, path);
-    e.dataTransfer.effectAllowed = "move";
-    startDragGhost(e, { after: () => beginExternalTabDrag(panelKey, fileTabOf(projectId, { path })) });
+    const picked = paths();
+    FILE_DRAG.start(e, { projectId, paths: picked });
+    if (node.dir) return startDragGhost(e, { count: picked.length });
+    e.dataTransfer.setData(EXTERNAL_TAB_MIME, node.path);
+    startDragGhost(e, { count: picked.length, after: () => beginExternalTabDrag(panelKey, fileTabOf(projectId, { path: node.path })) });
   },
   onDragEnd: () => setTimeout(endExternalTabDrag, 0),
 });

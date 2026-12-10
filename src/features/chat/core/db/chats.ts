@@ -2,25 +2,36 @@ import { systemClock } from "@/foundation/core/clock";
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import type { Chat, GitHubLink } from "@shared/chat/types";
 import type { AppSettings } from "@shared/foundation/contract/settings";
-import { bit, pathOrInside, updateRow, type Notify } from "@/foundation/core/db/common";
+import { bit, updateRow, type Notify } from "@/foundation/core/db/common";
 import { chatsTable } from "@/features/chat/core/schema";
 import { CHAT_COLUMNS, type ChatFilter, type ChatPatch, type NewChat } from "./types";
 import { createChatArchive } from "./chatArchive";
 import { createChatParents } from "./chatParents";
+import { createChatNotes } from "./chatNotes";
 import { createChatFailure } from "./chatFailure";
 import { rememberChatSession } from "./agentSessions";
 import type { LogRevisions } from "./logRevisions";
+import { withLazyTask } from "./lazyTask";
+import type { ChatTaskOf } from "@/features/chat/core/ports";
 
 /**
- * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / untrash / purgeTrashed だけ
+ * チャット（chats の表。エージェントとの会話。記録は events.ts）。Kickoff のゴミ箱に入れたチャット（trashed_at がある）は、get・一覧・子孫などのふだんの読み取りから外す（消したのと同じに見せる）。ゴミ箱から扱うのは trashedWith / untrash / purgeTrashed だけ。
+ * taskOf: 添えるタスクを決める関数（tasks が登録したもの。読まれたときに引く）
  */
-export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: LogRevisions | undefined, settings: () => Pick<AppSettings, "sandbox_enabled_by_default" | "edit_scope_enabled_by_default">) {
-  // 行 ⇄ アプリの型は表の列の宣言（chatsTable）から（真偽値は 0 / 1。店の中だけの列は Chat に出さない）
+export function createChatStore(
+  db: DatabaseSync,
+  onChange: Notify,
+  revisions: LogRevisions | undefined,
+  settings: () => Pick<AppSettings, "sandbox_enabled_by_default" | "edit_scope_enabled_by_default">,
+  taskOf: () => ChatTaskOf | null = () => null,
+) {
+  // 行 ⇄ アプリの型は表の列の宣言（chatsTable）から（真偽値は 0 / 1。店の中だけの列は Chat に出さない。task は表の外から決める）
   const rows = chatsTable.on(db);
-  const toChat = (row: unknown): Chat => rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Chat;
+  const toChat = (row: unknown): Chat => withLazyTask(rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Omit<Chat, "task">, taskOf);
+  // 表の店の get はゴミ箱のチャットを外し、文を覚えて使い回す（家系をたどると先祖ごとに呼ばれるため）
   const get = (id: number): Chat | undefined => {
-    const row = db.prepare("SELECT * FROM chats WHERE id = ? AND trashed_at IS NULL").get(id);
-    return row ? toChat(row) : undefined;
+    const row = rows.get(id);
+    return row ? withLazyTask(row satisfies Omit<Chat, "task">, taskOf) : undefined;
   };
   /** 1 列だけ変えて、変更を知らせる（最後に動いた時刻は進めない: 並び順を変えない操作に使う） */
   const setColumn = (id: number, column: "unread" | "pinned" | "group_id", value: number | null): Chat => {
@@ -50,10 +61,15 @@ export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: L
 
   const archive = createChatArchive(db, onChange, get, descendants);
 
-  const noteChats = (projectId: number, notePath: string): Chat[] => {
-    const inside = pathOrInside("note_path", notePath);
-    return db.prepare(`SELECT * FROM chats WHERE project_id = ? AND trashed_at IS NULL AND ${inside.sql} ORDER BY id DESC`).all(projectId, ...inside.values).map(toChat);
+  /** 知らせ直す（ないチャットは飛ばす） */
+  const republish = (ids: readonly number[]): void => {
+    for (const id of ids) {
+      const chat = get(id);
+      if (chat) onChange({ type: "chat", chat });
+    }
   };
+  /** 自分と子孫を知らせ直す（親・ノートが変わると、子孫が親から引き継ぐタスクも変わる） */
+  const republishFamily = (id: number): void => republish([id, ...descendants(id).map((c) => c.id)]);
 
   return {
     get,
@@ -134,21 +150,13 @@ export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: L
     /** 子孫の子チャット（子・孫・ひ孫…。深い方から順に。自分は含まない） */
     descendants,
     archive,
-    /** ノートのチャット（そのノート、フォルダならその中のノートのもの。アーカイブ済みも含む。新しい順） */
-    noteChats,
-    /** ノートの名前を変えた・動かしたとき、ノートのチャットの note_path を付け替える（フォルダなら中のノートのものも。並び順は変えない） */
-    remapNotePath(projectId: number, from: string, to: string) {
-      for (const chat of noteChats(projectId, from)) {
-        const next = chat.note_path === from ? to : `${to}${chat.note_path!.slice(from.length)}`;
-        db.prepare("UPDATE chats SET note_path = ? WHERE id = ?").run(next, chat.id);
-        onChange({ type: "chat", chat: get(chat.id)! });
-      }
-    },
-    /** ノートのチャットのノートを指し直す（ノートをほかのプロジェクトへ動かし、チャットも移したとき。null はノートとのつながりを外す = ふつうのチャット。並び順は変えない） */
-    setNotePath(id: number, notePath: string | null): void {
-      db.prepare("UPDATE chats SET note_path = ? WHERE id = ?").run(notePath, id);
-      onChange({ type: "chat", chat: get(id)! });
-    },
+    ...createChatNotes(db, toChat, republishFamily),
+    /** 知らせ直す（表のほかで決まる項目（添えるタスク）が変わったとき。ないチャットは飛ばす） */
+    republish,
+    /** 自分と子孫を知らせ直す（親から引き継ぐ添えるタスクが変わったとき） */
+    republishFamily,
+    /** 読んだばかりのチャットをそのまま知らせる（添えるタスクを決めて入れたものを、読み直さずに配る） */
+    publish: (chat: Chat): void => onChange({ type: "chat", chat }),
     /**
      * Kickoff のゴミ箱に入れる（ids のチャットに入れた時刻と一緒に入れたゴミ箱の行を書く。ふだんの読み取りから外れるので、消したのと同じに知らせる）。
      * 子孫も入れるなら呼ぶ側が ids に入れる
@@ -210,7 +218,7 @@ export function createChatStore(db: DatabaseSync, onChange: Notify, revisions: L
       for (const id of changed) onChange({ type: "chat", chat: get(id)! });
       return ids.map(get).filter((c): c is Chat => c?.project_id === projectId);
     },
-    ...createChatParents(db, onChange, get),
+    ...createChatParents(db, onChange, get, republishFamily),
     ...createChatFailure(db, onChange, get),
     /** チャットをグループへ移す（null でグループから外す。同じプロジェクトのグループだけ: トリガーで守る） */
     setGroup: (id: number, groupId: number | null) => setColumn(id, "group_id", groupId),

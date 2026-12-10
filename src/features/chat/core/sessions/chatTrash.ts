@@ -4,7 +4,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { errorMessage } from "@shared/foundation/errors";
-import { UNTITLED_CHAT_TITLE, type Chat } from "@shared/chat/types";
+import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { FileTrashDetails } from "@shared/trash/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -58,7 +58,7 @@ export function trashChatRows(deps: ChatTrashDeps, chat: Chat, opts: { byChatId?
     const added = deps.trashBin.addRecord({
       project_id: chat.project_id,
       kind: "chat",
-      label: chat.title || UNTITLED_CHAT_TITLE,
+      label: chatName(chat, "ui"),
       chat_id: chat.id,
       by_chat_id: opts.byChatId ?? null,
       details: { chat_ids: family.map((c) => c.id) },

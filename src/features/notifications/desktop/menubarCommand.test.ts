@@ -6,12 +6,13 @@ import type { MenubarChat, MenubarSnapshot } from "@shared/notifications/menubar
 import type { MenubarHelperMenuItem } from "@shared/notifications/menubarHelper";
 import { menubarActionOf } from "./menubarActions";
 import { MENUBAR_STATE_COLORS } from "./menubarColors";
-import { menubarCommand, truncateTitle } from "./menubarCommand";
+import { menubarCommand } from "./menubarCommand";
 
 /** 隅は既定で列と同じ（失敗は読んだあとの失敗 = 隅に出さない） */
 const chat = (id: number, column: MenubarChat["column"], projectId = 1, corner: MenubarChat["corner"] = column === "failed" ? null : column): MenubarChat => ({
   id,
   title: `チャット${id}`,
+  task: null,
   projectId,
   column,
   corner,
@@ -123,12 +124,6 @@ test("menubarCommand: 新しい版があれば右下の印・ツールチップ�
   assert.deepEqual(outline(command.menu).slice(0, 2), [["新しいバージョン 0.2.0 があります…", null, { kind: "checkUpdates" }, null], "---"]);
   const first = command.menu[0];
   assert.equal(first?.kind === "item" ? first.symbol : null, "arrow.down.circle.fill");
-});
-
-test("truncateTitle: 長い名前は末尾を … にして上限の文字数に収める（絵文字を割らない）", () => {
-  assert.equal(truncateTitle("短い名前"), "短い名前");
-  assert.equal(truncateTitle("あいうえおかきくけこ", 5), "あいうえ…");
-  assert.equal(truncateTitle("😀😀😀😀😀😀", 3), "😀😀…");
 });
 
 test("menubarActionOf: 補助コマンドから届いた形が違うもの・知らない動きは null", () => {

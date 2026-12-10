@@ -23,7 +23,7 @@ import type { SessionTrash } from "./sessionSwitch";
 import { ChatRemover } from "./tools/aiChatRemove";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { TurnContributor } from "./run/turn/contributor";
-import type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+import type { ChatAttachments, ChatDetachPort, ChatTaskOf, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
@@ -38,29 +38,32 @@ import { FILE_SNAPSHOTS_FOLDER, FileSnapshots } from "./snapshots/fileSnapshots"
 import { snapshotTurnParts } from "./snapshots/turnSnapshots";
 import { descendantsOf } from "./family";
 import { createNoteChatLink, type NoteChatLink } from "./notesLink";
+import { newChatStarter, type StartNewChat } from "./newChat";
 import type { GroupsApi } from "@/features/groups/core/index";
 
 export type { ChatRunner, ChatRunPort } from "./run/runner";
+export type { StartNewChat } from "./newChat";
 export type { TurnEndTask } from "./turnEnd";
 export { turnProjects, type TurnContributor } from "./run/turn/contributor";
 export type { PromptSection } from "./prompt/sections";
 export { appendSections } from "./prompt/compose";
 export { readOnlyReferences } from "./turnFolders";
 export { preCompactSent } from "./run/machine/marks";
-export { depthOf, descendantsOf, lineageOf } from "./family";
+export { depthOf, descendantsOf, lineageOf, lineageUpward } from "./family";
 export { openPlaceInput } from "./tools/open";
 export { toolChat } from "./tools/context";
-export { isCommonChatTurn, isOtherProjectWrite, moveTargetProject, projectForTool, projectRefInput, projectRefSchema, userProjectsForCommonChat } from "./tools/projectScope";
+export { isCommonChatTurn, isOtherProjectWrite, moveTargetProject, projectForTool, projectRefInput, projectRefSchema, readableProjects, userProjectsForCommonChat } from "./tools/projectScope";
 export { approveAiWrite, assertAiWriteAllowed } from "./tools/aiWriteApproval";
 export { workdirOf } from "./workdir";
 export { resumePointBefore } from "./sessionPoints";
 export { continuationAt, copyAbilityOf, copyExactly, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
-export type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
-export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, notePathSchema } from "./routes/schemas";
+export { attachmentSourceSchema, CONTENT_REQUIRED, hasContent, messageShape, messageText, notePathSchema } from "./routes/schemas";
 
 /** 前のコアの終わり方ごとの、中断したチャットに残す文 */
 const RECOVERED_MESSAGES: Record<RecoveredReason, string> = {
@@ -107,6 +110,8 @@ export interface ChatApi {
   mcpTools: McpToolHost;
   /** チャットのアーカイブ・削除（AI の archive_chat・delete_chat） */
   chatRemover: ChatRemover;
+  /** 新しいチャットを作って最初の依頼を送る（チャットのルートと同じ確かめ・ワークツリーの作り方。上の機能のボタンから） */
+  startNewChat: StartNewChat;
   /** ファイルの控え（作業の始めと終わりに取り、巻き戻しでファイルを戻す。取らない設定なら null） */
   fileSnapshots: FileSnapshots | null;
   /** ノートとノートのチャットの行き来（notes が呼ぶ。動かした・ゴミ箱へ入れたノートのチャットを付け替える・一緒に入れる） */
@@ -116,6 +121,8 @@ export interface ChatApi {
   sessionTrash: SessionTrash;
   /** 子チャットを親から外す関数を受ける（childChats が createChildChats の中で登録する。AI の update_chat の parent_id） */
   provideDetach(port: ChatDetachPort): void;
+  /** チャットに添えるタスク（Chat の task）を決める関数を受ける（tasks が createTasks の中で登録する。なければどのチャットも null） */
+  provideTaskOf(fn: ChatTaskOf): void;
   /** AI の切り替えの準備と確定を受ける（providerSwitch が createProviderSwitch の中で登録する） */
   provideProviderSwitch(port: ProviderSwitchPort): void;
   /** 実行に足すもの（環境変数・フォルダ・システムプロンプトの節・添える文脈・作業の終わりにすること）を登録する（上の機能が createX の中で呼ぶ。AI のツールは CoreFeature.aiTools） */
@@ -139,7 +146,17 @@ export interface ChatApi {
 /** チャットの実行（殻 ChatRunner・承認・起動したときの再開の確かめ・削除の予約・自動のアーカイブ・チャットとプロジェクトのゴミ箱の扱い）。エージェントは先に止める */
 export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature<ChatApi> {
   const { bus } = k;
-  const store: ChatStoreDeps = { ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions), db: k.db, settings: k.settings, projects: deps.projects.store, groups: deps.groups.store, trash: deps.trash.items, snippets: deps.snippets, aiDefaults: deps.ai.defaults };
+  let taskOf: ChatTaskOf | null = null;
+  const store: ChatStoreDeps = {
+    ...createChatStores(k.db, (e) => bus.publish(e), k.settings, deps.providerHandoff.rememberedSessions, () => taskOf),
+    db: k.db,
+    settings: k.settings,
+    projects: deps.projects.store,
+    groups: deps.groups.store,
+    trash: deps.trash.items,
+    snippets: deps.snippets,
+    aiDefaults: deps.ai.defaults,
+  };
   // グループを消したら、中のチャットをグループなしに戻して知らせる
   deps.groups.useMembers({
     idsIn: (group) => store.chats.list({ projectId: group.project_id, includeArchived: true }).flatMap((c) => (c.group_id === group.id ? [c.id] : [])),
@@ -208,7 +225,8 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
     for (const fn of sendHooks) fn(chatId, extras);
   };
   const chatParam = idParam((id) => store.chats.get(id), "チャットが見つかりません");
-  const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, workplace: k.workplace, chatParam, projectParam: deps.projects.param, fileSnapshots };
+  const startNewChat = newChatStarter({ store, runner, workplace: k.workplace });
+  const routeDeps = { store, bus, streamingText: deltas.streamingText, providers, runner, approvals, attachments, providerHandoff: deps.providerHandoff, userSent, sessionsElsewhere, trashBin, startNewChat, chatParam, projectParam: deps.projects.param, fileSnapshots };
   // 完了したチャットの自動のアーカイブ（設定でオンにしたときだけ。始めるのは待ち受けのあと）
   let stopAutoArchive: (() => void) | null = null;
   return {
@@ -222,11 +240,13 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       streamingText: deltas.streamingText,
       mcpTools,
       chatRemover,
+      startNewChat,
       fileSnapshots,
       noteChats: createNoteChatLink({ store, runner, trashBin, publish: (e) => bus.publish(e) }),
       sessionsElsewhere,
       sessionTrash,
       provideDetach: (port) => runner.provide({ detach: port }),
+      provideTaskOf: (fn) => void (taskOf = fn),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
       addTurnContributor: (c) => void contributors.push(c),
       onForget: (fn) => runner.onForget(fn),

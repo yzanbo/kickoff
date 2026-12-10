@@ -5,9 +5,10 @@ import { FlatTasks } from "./FlatTasks";
 import { LaneGroupCreate } from "./GroupCreateForm";
 import { ProjectGroupColumns } from "./ProjectGroupColumns";
 import { ListSections, StateColumns } from "./StateColumn";
+import { linkBeforeGroupMove } from "./useTaskLaneDrop";
 import type { useBoardCards } from "./useBoardCards";
 import type { useProjectLaneReorder } from "./useProjectLaneReorder";
-import type { ChatBucket } from "@/features/chatList/ui";
+import { taskDropTargetOf, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
   foldPlace: string;
   cards: ReturnType<typeof useBoardCards>;
   laneReorder: ReturnType<typeof useProjectLaneReorder>;
-  /** レーンをグループの落とし先にする（プロジェクトのボードのレーン: グループ。useGroupLaneDrop の laneProps） */
+  /** レーンを落とし先にする（プロジェクトのボードのレーン: グループ・タスク。useGroupLaneDrop・useTaskLaneDrop の laneProps） */
   laneDrop?: (lane: ChatBucket<PlacedDraft>) => Record<string, unknown>;
 }
 
@@ -31,6 +32,8 @@ interface Part {
   archivedKey: string;
   /** グループの列のプロジェクト（全プロジェクトのボードではレーンのプロジェクト） */
   projectId: number | undefined;
+  /** 中を描くレーン（レーンに分けるときだけ） */
+  lane?: ChatBucket<PlacedDraft>;
 }
 
 /**
@@ -43,12 +46,23 @@ export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards,
   const list = layout.view === "list";
   const render = list ? cards.row : cards.card;
 
-  const part = ({ chats, columns, drafts: partDrafts, archivedKey, projectId: groupProject }: Part) => {
-    // グループの列: グループを列にして並べ、カードのドラッグでグループを移す
-    if (layout.byGroup)
-      return groupProject === undefined ? null : (
-        <ProjectGroupColumns projectId={groupProject} chats={chats} drafts={partDrafts} list={list} foldPlace={foldPlace} render={render} />
+  const part = ({ chats, columns, drafts: partDrafts, archivedKey, projectId: groupProject, lane }: Part) => {
+    // グループの列: グループを列にして並べ、カードのドラッグでグループを移す。タスクのレーンの中では、レーンのタスクにつないでから移す
+    if (layout.byGroup) {
+      if (groupProject === undefined) return null;
+      const taskTarget = layout.taskLanes && lane ? taskDropTargetOf(lane) : undefined;
+      return (
+        <ProjectGroupColumns
+          projectId={groupProject}
+          chats={chats}
+          drafts={partDrafts}
+          list={list}
+          foldPlace={foldPlace}
+          render={render}
+          beforeMove={taskTarget && ((moved) => linkBeforeGroupMove(moved, taskTarget))}
+        />
       );
+    }
     // 状態で分けない: 下書き → チャット（並び順）を 1 つの並びに（ボードはカードを幅に合わせて折り返し、リストは 1 列）
     if (layout.flat)
       return <FlatTasks chats={chats} drafts={partDrafts} list={list} showDraftProject={allProjects} foldPlace={foldPlace} archivedKey={archivedKey} render={render} />;
@@ -74,7 +88,7 @@ export function KanbanBody({ buckets, drafts, showLaneProject, foldPlace, cards,
         actions={layout.byGroup && allProjects ? (lane) => lane.projectId !== undefined && <LaneGroupCreate projectId={lane.projectId} /> : undefined}
       >
         {(lane) =>
-          part({ chats: lane.chats, columns: lane.children ?? [], drafts: lane.drafts, archivedKey: `${lane.key}/archived`, projectId: allProjects ? lane.projectId : projectId })
+          part({ chats: lane.chats, columns: lane.children ?? [], drafts: lane.drafts, archivedKey: `${lane.key}/archived`, projectId: allProjects ? lane.projectId : projectId, lane })
         }
       </BoardLanes>
     );

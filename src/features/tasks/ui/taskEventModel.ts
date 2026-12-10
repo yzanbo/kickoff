@@ -1,0 +1,78 @@
+// 1 件の画面の「記録」の 1 行の文と、受け箱の候補の名前・見出しの変え方の文（誰が・いつは部品が添える。時刻の書き方は画面の土台の time に任せる）
+import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import { parentPath } from "@shared/foundation/path";
+import { inboxItemName } from "@shared/tasks/names";
+import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
+import { refLabelOf } from "./refModel";
+import { firstLine } from "./taskStateModel";
+
+/** 理由・メモは 1 行目だけを括弧に入れる（全文は取消の理由の欄にある） */
+const reasonPart = (reason: string | null): string => {
+  const line = firstLine(reason);
+  return line ? `（理由: ${line}）` : "";
+};
+
+/** ステップの文（1 行目だけ） */
+const stepPart = (text: string): string => `「${firstLine(text) ?? text}」`;
+
+/** 参考資料の名前と種類（参考資料の欄の行と同じ名前。タスク・チャットは記録したときの名前、ほかのプロジェクトのタスクはそのときのプロジェクトの名前も） */
+const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }): string =>
+  `「${refLabelOf({ kind: ref.ref_kind, target: ref.target }, ref.title ?? undefined, { project: ref.project }).label}」（${TASK_REF_KIND_LABELS[ref.ref_kind]}）`;
+
+/**
+ * 受け箱の候補の名前・見出しをどう変えたか（from・to は受け箱からの相対パス。見出しは受け箱の中のフォルダで、直下は見出しなし）。
+ * 「名前を「a」から「b」に変えた」「見出しを「X」にした」「見出し「X」から外した」。両方変えたら「、」でつなぎ、どちらも変わらなければ「動かした」
+ */
+export function inboxMoveText(from: string, to: string): string {
+  const [fromName, toName, fromHeading, toHeading] = [inboxItemName(from), inboxItemName(to), parentPath(from), parentPath(to)];
+  const parts: string[] = [];
+  if (fromName !== toName) parts.push(`名前を「${fromName}」から「${toName}」に変え`);
+  if (fromHeading !== toHeading)
+    parts.push(toHeading === null ? `見出し「${fromHeading}」から外し` : fromHeading === null ? `見出しを「${toHeading}」にし` : `見出しを「${fromHeading}」から「${toHeading}」に変え`);
+  return parts.length > 0 ? `${parts.join("、")}た` : "動かした";
+}
+
+/** 何が変わったか */
+export function eventText(detail: TaskEventDetail): string {
+  switch (detail.kind) {
+    case "created":
+      return detail.from_inbox ? `受け箱の「${inboxItemName(detail.from_inbox)}」からタスクにした` : "タスクを作った";
+    case "imported":
+      return detail.from_backup ? "控えから取り込んだ" : "フォルダを取り込んだ";
+    case "state":
+      return `状態を「${TASK_STATE_LABELS[detail.from]}」から「${TASK_STATE_LABELS[detail.to]}」にした${reasonPart(detail.reason)}`;
+    case "renamed":
+      return `名前を「${detail.from}」から「${detail.to}」に変えた`;
+    case "cancel_reason":
+      return `取消の理由を直した${reasonPart(detail.reason)}`;
+    case "chat_linked":
+      return `チャット「${detail.title}」をつないだ`;
+    case "chat_unlinked":
+      if (detail.left_project) return `チャット「${detail.title}」をほかのプロジェクトへ移したので外れた`;
+      return detail.moved ? `チャット「${detail.title}」をほかのタスクへつなぎ替えた` : `チャット「${detail.title}」を外した`;
+    case "proposal":
+      return `確かめ「${PROPOSAL_KIND_LABELS[detail.proposal]}」を${detail.result === "accepted" ? "押した" : "しないにした"}`;
+    case "step_added":
+      return `ステップ${stepPart(detail.text)}を足した`;
+    case "step_edited":
+      return `ステップを${stepPart(detail.text)}に直した`;
+    case "step_removed":
+      return `ステップ${stepPart(detail.text)}を消した`;
+    case "step_checked":
+      return detail.checked ? `ステップ${stepPart(detail.text)}にチェックを入れた` : `ステップ${stepPart(detail.text)}のチェックを外した`;
+    case "steps_reordered":
+      return "ステップを並べ替えた";
+    case "ref_added":
+      return `参考資料に${refPart(detail)}を足した`;
+    case "ref_memo": {
+      const note = firstLine(detail.memo);
+      return note ? `参考資料${refPart(detail)}のメモを直した（メモ: ${note}）` : `参考資料${refPart(detail)}のメモを消した`;
+    }
+    case "ref_removed":
+      return `参考資料から${refPart(detail)}を外した`;
+    case "inbox_added":
+      return `受け箱に「${inboxItemName(detail.path)}」を入れた`;
+    case "inbox_moved":
+      return `受け箱で${inboxMoveText(detail.from, detail.to)}`;
+  }
+}

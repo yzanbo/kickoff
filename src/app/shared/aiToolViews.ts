@@ -12,6 +12,7 @@ import { FILE_TOOL_VIEWS } from "@shared/files/tools";
 import { GIT_TOOL_VIEWS } from "@shared/git/tools";
 import { WORKTREE_TOOL_VIEWS } from "@shared/worktrees/tools";
 import { NOTE_TOOL_VIEWS } from "@shared/notes/tools";
+import { TASK_TOOL_VIEWS } from "@shared/tasks/tools";
 import { DB_TOOL_VIEWS } from "@shared/database/tools";
 import { TERMINAL_TOOL_VIEWS } from "@shared/terminal/tools";
 import { BROWSER_TOOL_VIEWS } from "@shared/browser/tools";
@@ -30,6 +31,7 @@ export const AI_TOOL_VIEWS: readonly AiToolView[] = [
   ...GIT_TOOL_VIEWS,
   ...WORKTREE_TOOL_VIEWS,
   ...NOTE_TOOL_VIEWS,
+  ...TASK_TOOL_VIEWS,
   ...DB_TOOL_VIEWS,
   ...TERMINAL_TOOL_VIEWS,
   ...BROWSER_TOOL_VIEWS,
