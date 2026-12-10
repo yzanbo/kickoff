@@ -17,7 +17,12 @@ export interface NoteTransferDeps {
   isBusy(chatId: number): boolean;
   moveChat: WorkplaceMoveApi["move"];
   common: Pick<CommonNotes, "project" | "unavailable">;
+  /** ほかの欄へ動かせない理由（上の機能が登録したもの。動かせるなら null） */
+  refusalOf: NoteTransferGuard;
 }
+
+/** ほかの欄へ動かせない理由を返す（動かせるなら null。tasks が番号付きのタスクのフォルダを断る） */
+export type NoteTransferGuard = (source: Project, from: string, target: Project) => string | null;
 
 /** ノートを動かす関数（行き先が同じプロジェクトなら、ふつうの名前の変更・移動） */
 export type NoteTransfer = (source: Project, from: string, targetId: number, to: string) => Promise<NoteRef>;
@@ -39,6 +44,8 @@ export function createNoteTransfer(d: NoteTransferDeps): NoteTransfer {
   return async (source, from, targetId, to) => {
     if (targetId === source.id) return d.notes.move(source, from, to);
     const target = targetOf(d, targetId);
+    const refusal = d.refusalOf(source, from, target);
+    if (refusal !== null) throw new Conflict(refusal);
     // 移すチャット: ノートのチャット（アーカイブしたものも）と子孫。子孫を先に移す（プロジェクトを移す関数と同じ順）
     const noteChats = chats.noteChats(source.id, from);
     const family: Chat[] = noteChats.flatMap((chat) => [...chats.descendants(chat.id), chat]);

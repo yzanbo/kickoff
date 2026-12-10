@@ -1,0 +1,70 @@
+// API のテスト: ほかのプロジェクトへノートを動かすとき（番号付きのタスクのフォルダとタスクの置き場は移さない・受け箱の候補は状態ごと運ぶ）
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "vitest";
+import { tempDir } from "@/foundation/core/testing/tempDir";
+import { until } from "@/foundation/core/testing/until";
+import { errorOf, setup } from "@/app/core/testing/testServer";
+
+/** タスクの機能と、もう 1 つのプロジェクトを用意したコア */
+function setupTransfer() {
+  const t = setup({ features: ["tasks", "workplaceMove"] });
+  const other = t.store.projects.create({ name: "もう 1 つ", repo_path: tempDir(), provider: "claude" });
+  const move = (projectId: number, body: { from: string; to: string; to_project_id: number }) => t.api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body });
+  const board = async (projectId: number) => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
+  const inboxOf = async (projectId: number) => (await board(projectId)).inbox.map((i: { path: string; state: string; cancel_reason: string | null }) => [i.path, i.state, i.cancel_reason]);
+  const addInbox = (title: string) => t.api("POST /api/projects/:projectId/inbox", { params: { projectId: t.project.id }, body: { title } });
+  const setInbox = (file: string, state: "done" | "cancelled", cancel_reason?: string) =>
+    t.api("PATCH /api/projects/:projectId/inbox", { params: { projectId: t.project.id }, body: { path: file, state, cancel_reason } });
+  /** 受け箱の控えに書いた候補（パスと状態） */
+  const inboxBackupOf = async (projectId: number) => {
+    const dir = (await t.api("GET /api/projects/:projectId/notes", { params: { projectId } })).body.dir as string;
+    const file = path.join(dir, "タスク", "受け箱", ".kickoff-inbox.json");
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).items.map((i: { path: string; state: string }) => [i.path, i.state]) : [];
+  };
+  return { ...t, other, move, board, inboxOf, addInbox, setInbox, inboxBackupOf };
+}
+
+test("ほかのプロジェクトへ: 番号付きのタスクのフォルダとタスクの置き場は、ファイルに触る前に断る（中のファイルは動かせる）", async () => {
+  const { api, project, other, move, board } = setupTransfer();
+  await api("POST /api/projects/:projectId/tasks", { params: { projectId: project.id }, body: { name: "資料" } });
+  const refused = await move(project.id, { from: "タスク/0001_資料", to: "タスク/0001_資料", to_project_id: other.id });
+  assert.equal(refused.status, 409);
+  assert.match(errorOf(refused), /番号付きのタスクのフォルダ「0001_資料」は、ほかのプロジェクトへ移せません/);
+  const root = await move(project.id, { from: "タスク", to: "タスク", to_project_id: other.id });
+  assert.equal(root.status, 409);
+  assert.match(errorOf(root), /タスクの置き場/);
+  assert.deepEqual((await board(project.id)).tasks.map((t: { folder: string; folder_missing: boolean }) => [t.folder, t.folder_missing]), [["0001_資料", false]]);
+  assert.equal((await board(other.id)).exists, false);
+  // タスクのフォルダの中のファイルは、ほかのノートと同じく動かせる（タスクはそのまま）
+  assert.equal((await move(project.id, { from: "タスク/0001_資料/資料.md", to: "資料.md", to_project_id: other.id })).status, 200);
+  assert.equal((await board(project.id)).tasks[0].folder_missing, false);
+});
+
+test("共通のノートへ: 番号付きのタスクのフォルダは、行き先を共通のノートと書いて断る", async () => {
+  const { api, project, notes, store, move } = setupTransfer();
+  await notes.syncCommon();
+  const common = store.projects.list().find((p) => p.kind === "common")!;
+  await api("POST /api/projects/:projectId/tasks", { params: { projectId: project.id }, body: { name: "資料" } });
+  const refused = await move(project.id, { from: "タスク/0001_資料", to: "タスク/0001_資料", to_project_id: common.id });
+  assert.equal(refused.status, 409);
+  assert.match(errorOf(refused), /「0001_資料」は、共通のノートへ移せません/);
+});
+
+test("ほかのプロジェクトへ: 受け箱の候補は移せて、行き先の受け箱なら済・取消と理由を運び、元の受け箱からは外す（受け箱の外へ動かせば運ばない）", async () => {
+  const { project, other, move, inboxOf, addInbox, setInbox, inboxBackupOf } = setupTransfer();
+  await addInbox("取り消した案");
+  await addInbox("済んだ案");
+  await setInbox("取り消した案.md", "cancelled", "ほかで直した");
+  await setInbox("済んだ案.md", "done");
+  assert.equal((await move(project.id, { from: "タスク/受け箱/取り消した案.md", to: "タスク/受け箱/見出し/取り消した案.md", to_project_id: other.id })).status, 200);
+  assert.deepEqual(await inboxOf(other.id), [["見出し/取り消した案.md", "cancelled", "ほかで直した"]]);
+  assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "done", null]]);
+  await until(async () => JSON.stringify(await inboxBackupOf(other.id)) === JSON.stringify([["見出し/取り消した案.md", "cancelled"]]));
+  await until(async () => JSON.stringify(await inboxBackupOf(project.id)) === JSON.stringify([["済んだ案.md", "done"]]));
+  // 受け箱の外へ動かすと状態は運ばず、元からも外す（戻しても前の状態にならない）
+  assert.equal((await move(project.id, { from: "タスク/受け箱/済んだ案.md", to: "メモ/済んだ案.md", to_project_id: other.id })).status, 200);
+  assert.equal((await move(other.id, { from: "メモ/済んだ案.md", to: "タスク/受け箱/済んだ案.md", to_project_id: project.id })).status, 200);
+  assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "open", null]]);
+});

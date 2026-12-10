@@ -10,10 +10,7 @@ import type { FeatureName } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { untilIdle } from "@/features/chat/core/testing";
-import { setup } from "@/app/core/testing/testServer";
-
-/** 断った応答の理由（応答の型は成功したときの形なので、読み替える） */
-const errorOf = (res: { body: unknown }) => (res.body as { error: string }).error;
+import { errorOf, setup } from "@/app/core/testing/testServer";
 
 function setupStart(features: readonly FeatureName[] = ["tasks"]) {
   const t = setup({ features });

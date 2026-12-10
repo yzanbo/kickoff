@@ -11,7 +11,7 @@ import type { NotesApi } from "@/features/notes/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
 import { createTaskService, type TaskNotes } from "./service";
-import { createTaskStructure } from "./structure";
+import { createTaskStructure, transferRefusalOf } from "./structure";
 import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
@@ -30,7 +30,7 @@ export interface TasksDeps {
   /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
   projects: Pick<ProjectsApi, "param" | "store">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
-  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onTrashed" | "hiddenDirs" | "addRelocator">;
+  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
   /** チャットを読む・知らせ直す・アーカイブする店と、チャットに添えるタスク・送るたびの指示の登録先 */
   chat: Pick<ChatApi, "store" | "runner" | "provideTaskOf" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
@@ -99,7 +99,10 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   deps.chat.onForget((chatId) => turnParts.forget(chatId));
   // ノートの操作で動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
   deps.notes.onMoved((e) => structure.noteMoved(e));
+  deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
+  // 番号付きのタスクのフォルダとタスクの置き場は、ほかのプロジェクトへ移さない（受け箱の候補は移せる）
+  deps.notes.addTransferGuard((_source, from, target) => transferRefusalOf(from, target));
   // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
   deps.notes.addRelocator(async (project, path) => {
     if (numberedFolderOf(path) === null) return [];

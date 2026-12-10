@@ -52,7 +52,7 @@ function setup() {
   // チャットを移す関数の代わり（区切り・セッションの写しは workplaceMove のテストで見る。ここはプロジェクトだけ移す）
   const busy = new Set<number>();
   const moveChat = async (chatId: number, input: { projectId?: number }) => store.chats.move(chatId, input.projectId!);
-  const transfer = createNoteTransfer({ notes: service, store, isBusy: (chatId) => busy.has(chatId), moveChat, common });
+  const transfer = createNoteTransfer({ notes: service, store, isBusy: (chatId) => busy.has(chatId), moveChat, common, refusalOf: () => null });
   // AI に見せないノートの場所（テストが足す）
   const hidden: string[] = [];
   // 見つからないノートの探し方（テストが足す）

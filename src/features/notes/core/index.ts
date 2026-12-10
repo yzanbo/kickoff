@@ -20,10 +20,10 @@ import { createCommonNotes } from "./commonNotes";
 import { areaDirDecided, createNoteDirs } from "./noteDir";
 import { AI_HIDDEN_ATTACH_DENIED, AI_HIDDEN_TRASH_FOLDER, aiHiddenDirs, aiHiddenUnavailable, purgeAiHiddenOf } from "./aiHiddenNotes";
 import { followNoteDirChanges } from "./noteDirChanges";
-import { NoteService, type NoteMoved, type NoteTrashed } from "./service";
+import { NoteService, type NoteMoved, type NoteMovedAcross, type NoteTrashed } from "./service";
 import { createNoteAi } from "./noteAi";
 import { createNoteChat } from "./noteChat";
-import { createNoteTransfer } from "./noteTransfer";
+import { createNoteTransfer, type NoteTransferGuard } from "./noteTransfer";
 import { createNoteAreaMove } from "./noteAreaMove";
 import { createNoteImport } from "./noteImport";
 import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
@@ -47,6 +47,8 @@ export interface NotesApi {
   dirOf(project: Project): string;
   /** ノートを動かしたとき（DB の接続の手順ノートの付け替え） */
   onMoved(fn: (e: NoteMoved) => void): void;
+  /** ノートをほかの欄（プロジェクト・共通のノート）へ動かしたとき（tasks が受け箱の候補の状態を運ぶ） */
+  onMovedAcross(fn: (e: NoteMovedAcross) => void): void;
   /** ノートをゴミ箱へ入れたとき */
   onTrashed(fn: (e: NoteTrashed) => void): void;
   /** 共通のノートのプロジェクトを設定に合わせる（起動したとき start で流す。テストは機能を始めないので、要るテストが呼ぶ） */
@@ -60,6 +62,8 @@ export interface NotesApi {
   hiddenDirs(): string[];
   /** 見つからないノートの探し方を足す（tasks が、番号付きのフォルダを同じ番号のタスクのいまのフォルダへ読み替える。AI の open_note が使う） */
   addRelocator(fn: NoteRelocator): void;
+  /** ほかの欄へ動かせないものを足す（理由の文を返すと 409。tasks が番号付きのタスクのフォルダとタスクの置き場を断る） */
+  addTransferGuard(fn: NoteTransferGuard): void;
 }
 
 export interface NotesDeps {
@@ -125,8 +129,10 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
   deps.attachments.denyUploadFrom((source) => (isInsideAnyLoose(hiddenDirs(), source) ? AI_HIDDEN_ATTACH_DENIED : null));
   // チャットの実行に、ノートのフォルダと共通のノートのフォルダ（なければ決めて作る）・「ノート」の節・ノートのチャットの知らせを足す
   chat.addTurnContributor(noteTurnParts({ dirOf: dirs.ensureNoteDir, peekDirsOf: dirs.dirsOf, projects: () => projects.list(), commonProject: common.project, hiddenDirs, publish }));
-  // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動
-  const transfer = createNoteTransfer({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), moveChat: deps.workplaceMove.move, common });
+  // 欄の間で動かす（ノートのチャットごと）。同じプロジェクトの中ならふつうの移動。動かせないもの（上の機能が登録する）は、ファイルに触る前に断る
+  const transferGuards: NoteTransferGuard[] = [];
+  const refusalOf: NoteTransferGuard = (source, from, target) => transferGuards.reduce<string | null>((found, guard) => found ?? guard(source, from, target), null);
+  const transfer = createNoteTransfer({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), moveChat: deps.workplaceMove.move, common, refusalOf });
   // 同じプロジェクトの中で置き場をまたぐ（AI に見せないノートへ入れるときは、ノートのチャットをノートから外す）
   const areaMove = createNoteAreaMove({ notes, store: chat.store, isBusy: (chatId) => chat.runner.isBusy(chatId), noteChats: chat.noteChats, forgetImages: (projectId, path) => void deps.remoteImages.noteTrashed(projectId, path) });
   // Finder から入れる（ノートのフォルダ（どのプロジェクトのも）と AI に見せないノートの場所の中のものは、一覧の中で動かしてもらう）
@@ -146,6 +152,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
     api: {
       dirOf: dirs.dirOf,
       onMoved: (fn) => notes.onMoved(fn),
+      onMovedAcross: (fn) => notes.onMovedAcross(fn),
       onTrashed: (fn) => notes.onTrashed(fn),
       syncCommon: common.sync,
       files: {
@@ -156,6 +163,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       },
       hiddenDirs,
       addRelocator: (fn) => relocation.add(fn),
+      addTransferGuard: (fn) => void transferGuards.push(fn),
     },
     routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],

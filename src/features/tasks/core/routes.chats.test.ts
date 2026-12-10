@@ -8,10 +8,7 @@ import type { Chat } from "@shared/chat/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import type { TaskDetail, TaskEventDetail } from "@shared/tasks/types";
 import { tempDir } from "@/foundation/core/testing/tempDir";
-import { setup } from "@/app/core/testing/testServer";
-
-/** 断った応答の理由（応答の型は成功したときの形なので、読み替える） */
-const errorOf = (res: { body: unknown }) => (res.body as { error: string }).error;
+import { errorOf, setup } from "@/app/core/testing/testServer";
 
 function setupLinks() {
   const t = setup({ features: ["tasks", "childChats"] });

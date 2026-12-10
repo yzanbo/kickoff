@@ -1,8 +1,9 @@
 // タスクの置き場のものを作る・名前を変える・消す（番号を付けてフォルダを作る・受け箱の候補をフォルダへ移す）と、ノートの移動・ゴミ箱への追従。
 // フォルダとファイルの操作はノートの操作の道を通す（ノートのチャットが付いていき、知らせの notes も出る）
+import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { Actor, InboxItem, NewInboxBody, NewTaskBody } from "@shared/tasks/types";
-import { TASK_ROOT, inboxNotePath, inboxRelOf, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
+import { TASK_ROOT, inboxNotePath, inboxRelOf, parseTaskFolder, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import { isUnder } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
@@ -16,6 +17,19 @@ function normalizeHeading(heading: string): string | null {
     .map((p) => safeTaskName(p))
     .filter((p): p is string => p !== null);
   return parts.length > 0 ? parts.join("/") : null;
+}
+
+/**
+ * ほかのプロジェクト（共通のノートを含む）へ動かせない理由。番号はプロジェクトごとなので、番号付きのタスクのフォルダ（取り込み待ちも）と、
+ * それを入れたタスクの置き場は移さない。受け箱の候補と、タスクのフォルダの中のファイルは動かせる（動かせるなら null）
+ */
+export function transferRefusalOf(from: string, target: Pick<Project, "kind">): string | null {
+  // 利用者には共通はプロジェクトに見えないので、行き先の呼び方を分ける
+  const where = isCommonProject(target) ? "共通のノート" : "ほかのプロジェクト";
+  if (from === TASK_ROOT) return `タスクの置き場（「${TASK_ROOT}」のフォルダ）は、${where}へ移せません。受け箱の候補は 1 つずつ移せます`;
+  const folder = taskFolderItself(from);
+  if (folder === null || parseTaskFolder(folder) === null) return null;
+  return `番号付きのタスクのフォルダ「${folder}」は、${where}へ移せません（番号はプロジェクトごとです）。要るときは移す先で新しくタスクを作り、参考資料でつないでください`;
 }
 
 export interface TaskStructureDeps {
@@ -158,6 +172,23 @@ export function createTaskStructure(d: TaskStructureDeps) {
       }
       for (const taskId of s.tasks.refs.moveNote(project.id, e.from, e.to)) void s.backupTask(project, taskId);
       if (isUnder(e.from, TASK_ROOT) || isUnder(e.to, TASK_ROOT)) s.changed(project, null);
+    },
+
+    /** ノートをほかのプロジェクトへ動かしたあと（受け箱の候補は、行き先の受け箱へ入れたなら状態の行を運び、元の受け箱からは外す） */
+    noteMovedAcross(e: { project_id: number; from: string; to_project_id: number; to: string }): void {
+      const source = d.project(e.project_id);
+      const target = d.project(e.to_project_id);
+      const fromRel = inboxRelOf(e.from);
+      if (source && fromRel !== null) {
+        const toRel = inboxRelOf(e.to);
+        if (target && toRel !== null) {
+          s.inbox.transfer(source.id, fromRel, target.id, toRel);
+          void s.backupInbox(target);
+        }
+        leftInbox(source, fromRel);
+      }
+      if (source && isUnder(e.from, TASK_ROOT)) s.changed(source, null);
+      if (target && isUnder(e.to, TASK_ROOT)) s.changed(target, null);
     },
 
     /** ノートをゴミ箱へ入れたあと（受け箱の候補なら外す。タスクのフォルダなら「フォルダが見つからない」になる） */
