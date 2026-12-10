@@ -37,7 +37,7 @@ export function createTaskReads(d: TaskToolDeps) {
       const view = await d.views.taskView(project, d.service.require(project, input.number), self);
       // 中身を作るときにフォルダを見つけ直していることがあるので、行は読み直す
       const row = d.service.require(project, input.number);
-      const chats = d.chats.chatsOf(project, row).map((c) => ({ id: c.id, title: chatName(c, "ai"), link: d.chats.linkOf(c)?.link ?? null, archived: c.archived_at !== null }));
+      const chats = d.chats.chatsOf(project, row).map((c) => ({ id: c.id, title: chatName(c, "ai"), link: c.task?.link ?? null, archived: c.archived_at !== null }));
       const results = { list: answeredProposals(d.service.records.proposals.ofTask(row.id)).slice(0, RECENT_RESULTS), recent: true };
       return taskDetailText({ project: project.name, view, chats, results, self: chatLinkText(d, self, project, row) });
     },

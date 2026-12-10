@@ -22,7 +22,7 @@
 - 頼み方は変えた種類だけ `task_prompts`（消すと既定）。頼むと最初の作業の前に実行待ちを実行中へ（新しいチャットは chat の `beforeRun`）。
 - 取り込み待ちは人が押したときだけ取り込む（控え → 頭の印 → 検討中。印は名前から外す）。番号で始まる名前の、つながりのないチャットはつなぎ、番号と印を外す。
 - 確かめは `task_proposals`（同じ対象・種類で 1 つ。古いと `replaced`・合わないと `stale`。つなぎ替えはつながりが変わると見直す）。
-- つながりは `task_chats`（1 チャット 1 行。task_id が null は引き継ぎを外した印）。決め方は自分の行 → ノートの場所 → 近い先祖（chat の `provideTaskOf`）。変えたら子孫ごと知らせ直す（`republish`）。ほかのプロジェクトへ移すと `onProjectMoved` で外す。
+- つながりは `task_chats`（1 チャット 1 行。task_id が null は引き継ぎを外した印）。決め方は自分の行 → ノートの場所 → 近い先祖（chat の `provideTaskOf`）。変えたら子孫ごと知らせ直す（`republishFamily`）。ほかのプロジェクトへ移すと `onProjectMoved` で外す。
 
 ## 落とし穴
 

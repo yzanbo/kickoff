@@ -45,6 +45,21 @@ test("子チャット・孫チャットは、いちばん近い先祖のつな�
   assert.equal(resolveChatTask([chat(3), chat(2), chat(1)], readsOf()), null);
 });
 
+test("決まった所で読むのをやめる（先祖は要るときだけ引く）", () => {
+  const read: number[] = [];
+  function* upward(...chain: LinkChat[]) {
+    for (const c of chain) {
+      read.push(c.id);
+      yield c;
+    }
+  }
+  assert.deepEqual(resolveChatTask(upward(chat(3), chat(2), chat(1)), readsOf({ 3: 11 })), { task_id: 11, link: "direct" });
+  assert.deepEqual(read, [3]);
+  read.length = 0;
+  assert.deepEqual(resolveChatTask(upward(chat(3), chat(2), chat(1)), readsOf({ 2: 11 })), { task_id: 11, link: "inherited" });
+  assert.deepEqual(read, [3, 2]);
+});
+
 test("つながるのは同じプロジェクトのタスクだけ（ほかのプロジェクトの先祖・行のタスクはたどらない）", () => {
   assert.equal(resolveChatTask([chat(2), chat(1, { project_id: 2 })], readsOf({ 1: 20 })), null);
   assert.equal(resolveChatTask([chat(1)], readsOf({ 1: 20 })), null);

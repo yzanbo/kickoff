@@ -28,9 +28,10 @@ export function createChatStore(
   // 行 ⇄ アプリの型は表の列の宣言（chatsTable）から（真偽値は 0 / 1。店の中だけの列は Chat に出さない。task は表の外から決める）
   const rows = chatsTable.on(db);
   const toChat = (row: unknown): Chat => withLazyTask(rows.fromRow(row as Record<string, SQLOutputValue>) satisfies Omit<Chat, "task">, taskOf);
+  // 表の店の get はゴミ箱のチャットを外し、文を覚えて使い回す（家系をたどると先祖ごとに呼ばれるため）
   const get = (id: number): Chat | undefined => {
-    const row = db.prepare("SELECT * FROM chats WHERE id = ? AND trashed_at IS NULL").get(id);
-    return row ? toChat(row) : undefined;
+    const row = rows.get(id);
+    return row ? withLazyTask(row satisfies Omit<Chat, "task">, taskOf) : undefined;
   };
   /** 1 列だけ変えて、変更を知らせる（最後に動いた時刻は進めない: 並び順を変えない操作に使う） */
   const setColumn = (id: number, column: "unread" | "pinned" | "group_id", value: number | null): Chat => {
@@ -152,6 +153,10 @@ export function createChatStore(
     ...createChatNotes(db, toChat, republishFamily),
     /** 知らせ直す（表のほかで決まる項目（添えるタスク）が変わったとき。ないチャットは飛ばす） */
     republish,
+    /** 自分と子孫を知らせ直す（親から引き継ぐ添えるタスクが変わったとき） */
+    republishFamily,
+    /** 読んだばかりのチャットをそのまま知らせる（添えるタスクを決めて入れたものを、読み直さずに配る） */
+    publish: (chat: Chat): void => onChange({ type: "chat", chat }),
     /**
      * Kickoff のゴミ箱に入れる（ids のチャットに入れた時刻と一緒に入れたゴミ箱の行を書く。ふだんの読み取りから外れるので、消したのと同じに知らせる）。
      * 子孫も入れるなら呼ぶ側が ids に入れる

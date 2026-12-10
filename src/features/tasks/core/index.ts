@@ -7,7 +7,7 @@ import { isUnder } from "@shared/foundation/path";
 import { chatName } from "@shared/chat/types";
 import { TASK_ROOT } from "@shared/tasks/names";
 import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
-import { archiveChatFamily, lineageOf, type ChatApi } from "@/features/chat/core/index";
+import { archiveChatFamily, lineageUpward, type ChatApi } from "@/features/chat/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import type { WorkplaceMoveApi } from "@/features/workplaceMove/core/index";
@@ -63,7 +63,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const chats = createTaskChats({
     service,
     chats: store.chats,
-    lineage: (chat) => lineageOf(store.chats, chat),
+    upward: (chat) => lineageUpward(store.chats, chat),
     project: projectOf,
     archiveFamily: (chat) => archiveChatFamily({ store, requireIdle: (id, why) => runner.requireIdle(id, why) }, chat),
   });

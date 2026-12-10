@@ -12,8 +12,8 @@ export function createLinkStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   return {
     /** そのチャットの行（なければ undefined） */
     get: (chatId: number): LinkRow | undefined => links.get(chatId),
-    /** タスクに直につないだチャットの ID */
-    chatIdsOf: (taskId: number): number[] => links.list("task_id = ?", [taskId]).map((r) => r.chat_id),
+    /** タスクに直につないだチャットの ID（引き継ぎ・ファイルのチャットは入らない。それも入れるのは tasks の chatIdsOf） */
+    directChatIdsOf: (taskId: number): number[] => links.list("task_id = ?", [taskId]).map((r) => r.chat_id),
     /** つなぐ（taskId が null なら、親からの引き継ぎを外した印。前の行は置き換える） */
     set(chatId: number, taskId: number | null, by: Actor): void {
       const values = { task_id: taskId, linked_by: by, linked_at: clock.iso() };

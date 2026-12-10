@@ -126,7 +126,7 @@ test("外す: 引き継いだ子チャットは引き継ぎを外した印にな
 });
 
 test("タスクのフォルダの中のノートのチャットはファイルのチャット（外せない）。名前・状態を変えると、タスクのチャットに添えるタスクも知らせ直す", async () => {
-  const { api, projectId, create, chat, unlink, taskOf, published, chatsOf } = setupLinks();
+  const { api, projectId, events, create, chat, unlink, taskOf, published, chatsOf } = setupLinks();
   const n = await create("仕様");
   const file = chat({ title: "仕様のチャット", note_path: "タスク/0001_仕様/仕様.md" });
   const child = chat({ title: "子", parent_chat_id: file.id });
@@ -145,6 +145,9 @@ test("タスクのフォルダの中のノートのチャットはファイル�
   assert.equal(published(child.id).at(-1), `${n}:inherited`);
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "cancelled", cancel_reason: "要らない" } });
   assert.equal(((await api("GET /api/chats/:chatId", { params: { chatId: child.id } })).body.chat as Chat).task?.state, "cancelled");
+  // 知らせに添えたタスクも、変えたあとの名前と状態
+  const sent = events.flatMap((e) => (e.type === "chat" && e.chat.id === child.id ? [e.chat.task] : [])).at(-1);
+  assert.deepEqual({ name: sent?.name, state: sent?.state, link: sent?.link }, { name: "仕様書", state: "cancelled", link: "inherited" });
 });
 
 test("ほかのプロジェクトへ移すと、つながりの行は消えて記録に残る（子チャットも一緒に外れる）", async () => {

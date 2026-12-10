@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import type { Chat } from "@shared/chat/types";
-import { depthOf, descendantsOf, familyOf, lineageOf, type ChatLookup } from "./family";
+import { depthOf, descendantsOf, familyOf, lineageOf, lineageUpward, type ChatLookup } from "./family";
 
 /** チャットの並びから作る読み取り（descendants は店と同じく深いものから ID の順） */
 function lookupOf(chats: Chat[]): ChatLookup {
@@ -35,6 +35,17 @@ test("家系: 親のすぐ下に子が続く並びと、自分から見た関係
   const { members, relationOf } = familyOf(chats, family[3]);
   assert.deepEqual(ids(members), [1, 2, 4, 3]);
   assert.deepEqual(members.map(relationOf), ["祖父母", "親", "自分", "親の兄弟"]);
+});
+
+test("家系: 自分から上へは、読み進めたぶんだけ親を引く", () => {
+  const read: number[] = [];
+  const counted: Pick<ChatLookup, "get"> = { get: (id) => (read.push(id), chats.get(id)) };
+  const upward = lineageUpward(counted, family[3]);
+  assert.equal(upward.next().value?.id, 4);
+  assert.deepEqual(read, []);
+  assert.equal(upward.next().value?.id, 2);
+  assert.deepEqual(read, [2]);
+  assert.deepEqual(ids([...lineageUpward(chats, family[3])]), [4, 2, 1]);
 });
 
 test("家系: 親子が輪になっていても止まり、上へは深さ 20 まで", () => {

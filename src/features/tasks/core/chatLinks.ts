@@ -22,24 +22,26 @@ export interface ResolvedTaskLink {
 }
 
 /**
- * チャットのタスクを決める。chain は自分・親・親の親…の順（いちばん近いものから。たどれた所まで）。
+ * チャットのタスクを決める。chain は自分・親・親の親…の順（いちばん近いものから。たどれた所まで）。決まった所で読むのをやめるので、
+ * 先祖は読み進めたぶんだけ引くもの（chat の lineageUpward）を渡せばよい。
  * ① 自分の行（task_id があれば直のつながり、null の行ならタスクなし）→ ② 自分のノートがタスクのフォルダの中ならファイル →
  * ③ いちばん近い先祖（行に task_id があれば引き継ぎ・null の行ならタスクなし・タスクのフォルダの中のノートのチャットなら引き継ぎ）→ ④ なし。
  * つながるのは同じプロジェクトのタスクだけ（ほかのプロジェクトの先祖・タスクはたどらない）
  */
-export function resolveChatTask(chain: readonly LinkChat[], reads: ChatLinkReads): ResolvedTaskLink | null {
-  const self = chain[0];
-  if (!self) return null;
-  for (const [i, chat] of chain.entries()) {
+export function resolveChatTask(chain: Iterable<LinkChat>, reads: ChatLinkReads): ResolvedTaskLink | null {
+  let self: LinkChat | null = null;
+  for (const chat of chain) {
+    const own = self === null;
+    self ??= chat;
     if (chat.project_id !== self.project_id) return null;
     const row = reads.rowOf(chat.id);
     if (row) {
       if (row.task_id === null || reads.projectOf(row.task_id) !== self.project_id) return null;
-      return { task_id: row.task_id, link: i === 0 ? "direct" : "inherited" };
+      return { task_id: row.task_id, link: own ? "direct" : "inherited" };
     }
     const folder = chat.note_path === null ? null : taskFolderOfNotePath(chat.note_path);
     const fromFolder = folder === null ? null : reads.folderTask(self.project_id, folder);
-    if (fromFolder !== null) return { task_id: fromFolder, link: i === 0 ? "file" : "inherited" };
+    if (fromFolder !== null) return { task_id: fromFolder, link: own ? "file" : "inherited" };
   }
   return null;
 }

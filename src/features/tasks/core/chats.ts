@@ -1,5 +1,5 @@
 // タスクとチャットのつながり: チャットに添えるタスクを決める・タスクのチャット・つなぐ・外す・つなぎ替える・アーカイブ・ほかのプロジェクトへ移ったとき。
-// チャットの表は chat の店の関数だけで読む（家系は chat の lineageOf）。知らせは SSE の tasks（タスクの記録・一覧）と chat（チャットと子孫に添えるタスク）
+// チャットの表は chat の店の関数だけで読む（家系は chat の lineageUpward）。知らせは SSE の tasks（タスクの記録・一覧）と chat（チャットと子孫に添えるタスク）
 import { FILE_CHAT_NOTE, formatTaskNumber, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -14,9 +14,9 @@ import type { TaskService } from "./service";
 
 export interface TaskChatDeps {
   service: TaskService;
-  chats: Pick<ChatStoreDeps["chats"], "get" | "descendants" | "noteChats" | "republish">;
-  /** いちばん上の親チャットから、そのチャットまでの並び（chat の lineageOf） */
-  lineage(chat: Chat): Chat[];
+  chats: Pick<ChatStoreDeps["chats"], "get" | "descendants" | "noteChats" | "republish" | "republishFamily" | "publish">;
+  /** そのチャット自身から、親・親の親…の順（chat の lineageUpward。読み進めたぶんだけ親を引く） */
+  upward(chat: Chat): Iterable<Chat>;
   /** プロジェクトを引く（ほかのプロジェクトへ移ったチャットの、元のプロジェクト） */
   project(id: number): Project | undefined;
   /** 子孫ごとアーカイブする（まだしまっていないものが作業中なら Conflict。chat の archiveChatFamily） */
@@ -25,6 +25,9 @@ export interface TaskChatDeps {
 
 export type TaskChats = ReturnType<typeof createTaskChats>;
 
+/** チャットに添えるタスクの形（chat の Chat の task） */
+const chatTaskOf = (t: TaskRow, link: TaskLink): ChatTask => ({ number: t.number, name: taskNameOf(t.folder), state: t.state, state_changed_at: t.state_changed_at, link });
+
 export function createTaskChats(d: TaskChatDeps) {
   const s = d.service;
   const reads: ChatLinkReads = {
@@ -32,22 +35,30 @@ export function createTaskChats(d: TaskChatDeps) {
     projectOf: (taskId) => s.tasks.byId(taskId)?.project_id ?? null,
     folderTask: (projectId, folder) => s.tasks.byFolder(projectId, folder)?.id ?? null,
   };
-  /** チャットのつながり（タスクのないプロジェクトでは家系をたどらない。一覧の応答ではチャットの数だけ呼ばれるため） */
-  const resolve = (chat: Chat): ResolvedTaskLink | null => (s.tasks.hasAny(chat.project_id) ? resolveChatTask(d.lineage(chat).reverse(), reads) : null);
+  /** チャットのつながり */
+  const resolve = (chat: Chat): ResolvedTaskLink | null => resolveChatTask(d.upward(chat), reads);
   /** 自分のノートの場所だけで決まるタスク（行と先祖を見ない。ファイルのチャットは外せない） */
   const fileTaskOf = (chat: Chat): number | null => resolveChatTask([chat], { ...reads, rowOf: () => undefined })?.task_id ?? null;
   /** 自分と子孫を知らせ直す（子孫は親のつながりを引き継ぐ） */
-  const republishFamily = (chatId: number): void => d.chats.republish([chatId, ...d.chats.descendants(chatId).map((c) => c.id)]);
+  const republishFamily = (chatId: number): void => d.chats.republishFamily(chatId);
 
-  /** タスクのチャット（直につないだもの・その子孫・フォルダの中のノートのチャットとその子孫のうち、いまこのタスクにつながるもの。アーカイブしたものも） */
+  /**
+   * タスクのチャット（直につないだもの・その子孫・フォルダの中のノートのチャットとその子孫のうち、いまこのタスクにつながるもの。アーカイブしたものも）。
+   * 決めたつながりで task を入れて返す（そのまま知らせれば、JSON にするときにもう一度決めない）
+   */
   const chatsOf = (project: Project, task: TaskRow): Chat[] => {
-    const tops = [...s.links.chatIdsOf(task.id).map((id) => d.chats.get(id)), ...d.chats.noteChats(project.id, taskFolderPath(task.folder))];
+    const tops = [...s.links.directChatIdsOf(task.id).map((id) => d.chats.get(id)), ...d.chats.noteChats(project.id, taskFolderPath(task.folder))];
     const found = new Map<number, Chat>();
     for (const top of tops) {
       if (!top) continue;
       for (const c of [top, ...d.chats.descendants(top.id)]) if (!found.has(c.id)) found.set(c.id, c);
     }
-    return [...found.values()].filter((c) => c.project_id === project.id && resolve(c)?.task_id === task.id);
+    return [...found.values()].filter((c) => {
+      const now = c.project_id === project.id ? resolve(c) : null;
+      if (now?.task_id !== task.id) return false;
+      c.task = chatTaskOf(task, now.link);
+      return true;
+    });
   };
 
   /** つなぎ替えの確かめがまだ合うか（チャットが同じプロジェクトにあり、まだそのタスクにつながっていない） */
@@ -101,21 +112,26 @@ export function createTaskChats(d: TaskChatDeps) {
     /** チャットに添えるタスク（chat の provideTaskOf に渡す） */
     taskOf(chat: Chat): ChatTask | null {
       const found = linkOf(chat);
-      if (!found) return null;
-      const { task: t, link } = found;
-      return { number: t.number, name: taskNameOf(t.folder), state: t.state, state_changed_at: t.state_changed_at, link };
+      return found && chatTaskOf(found.task, found.link);
     },
     linkOf,
     chatsOf,
+    /** タスクにいまつながるチャット（直につないだものだけでなく、引き継ぎ・ファイルのチャットも。chatsOf の ID） */
     chatIdsOf: (project: Project, task: TaskRow): number[] => chatsOf(project, task).map((c) => c.id),
-    /** タスクの名前・状態・フォルダが変わったとき、タスクのチャット（と previous = 変える前のタスクのチャット）を知らせ直す */
+    /**
+     * タスクの名前・状態・フォルダが変わったとき、タスクのチャット（決めた task を入れたまま）と previous（変える前のタスクのチャット。
+     * いまはつながらないものは読み直す）を知らせ直す
+     */
     changed(project: Project, taskIds: readonly number[], previous: readonly number[] = []): void {
-      const ids = new Set(previous);
+      const chats = new Map<number, Chat | null>(previous.map((id) => [id, null]));
       for (const id of taskIds) {
         const task = s.tasks.byId(id);
-        if (task) for (const c of chatsOf(project, task)) ids.add(c.id);
+        if (task) for (const c of chatsOf(project, task)) if (!chats.get(c.id)) chats.set(c.id, c);
       }
-      d.chats.republish([...ids]);
+      for (const [id, chat] of chats) {
+        if (chat) d.chats.publish(chat);
+        else d.chats.republish([id]);
+      }
     },
     republish: (chatIds: readonly number[]): void => d.chats.republish(chatIds),
     link,
