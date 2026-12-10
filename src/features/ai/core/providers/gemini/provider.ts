@@ -12,7 +12,7 @@ import { agyPlanFileOf, agySubagentOf } from "./tools";
 import { agyNotLoggedIn, agyUsageOf } from "./usage";
 
 /** 確かめた Antigravity CLI（agy）の版（初期化の答え・権限の頼み・続き・作業中の送信・砂場で包んだ動きを確かめた版） */
-export const TESTED_VERSION = "1.5.25";
+export const TESTED_VERSION = "1.5.27";
 
 /** サブスクで agy にログインしていないときの案内（状態の文と、実行が auth_required で断られたときの文） */
 export const GEMINI_NOT_LOGGED_IN = `${PROVIDER_LABELS.gemini} にログインしていません。設定の「接続」の「ブラウザでログイン」で Google のアカウントにログインするか、ターミナルで agy を開いてログインしてください`;
