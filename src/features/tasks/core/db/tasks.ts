@@ -43,6 +43,8 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const selectCounts = db.prepare(
     "SELECT task_id, COUNT(*) AS total, COUNT(checked_at) AS checked FROM task_steps WHERE task_id IN (SELECT id FROM tasks WHERE project_id = ?) GROUP BY task_id",
   );
+  const deleteSteps = db.prepare("DELETE FROM task_steps WHERE task_id = ?");
+  const deleteRefs = db.prepare("DELETE FROM task_refs WHERE task_id = ?");
 
   return {
     get: (projectId: number, number: number): TaskRow | undefined => tasks.one("project_id = ? AND number = ?", [projectId, number]),
@@ -99,7 +101,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       /** 控えから戻す（いまのステップを消して書き直す） */
       restore(taskId: number, list: readonly { text: string; checked_at: string | null; checked_by: Actor | null }[]): void {
         tx(db, () => {
-          db.prepare("DELETE FROM task_steps WHERE task_id = ?").run(taskId);
+          deleteSteps.run(taskId);
           for (const s of list) steps.insert({ task_id: taskId, text: s.text, checked_at: s.checked_at, checked_by: s.checked_at ? s.checked_by : null });
         });
       },
@@ -116,7 +118,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       /** 控えから戻す（いまの参考資料を消して書き直す） */
       restore(taskId: number, list: readonly { kind: TaskRefKind; target: string; memo: string | null }[]): void {
         tx(db, () => {
-          db.prepare("DELETE FROM task_refs WHERE task_id = ?").run(taskId);
+          deleteRefs.run(taskId);
           for (const r of list) refs.insert({ task_id: taskId, kind: r.kind, target: r.target, memo: r.memo });
         });
       },

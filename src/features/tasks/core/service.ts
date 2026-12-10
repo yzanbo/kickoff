@@ -106,7 +106,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     steps_confirmed_at: t.steps_confirmed_at,
     steps: tasks.steps.list(t.id).map(({ text, checked_at, checked_by }) => ({ text, checked_at, checked_by })),
     refs: tasks.refs.list(t.id).map(({ kind, target, memo }) => ({ kind, target, memo })),
-    history: records.events.list(t.id).flatMap((e) => (e.detail.kind === "state" ? [{ from: e.detail.from, to: e.detail.to, reason: e.detail.reason, actor: e.actor, at: e.created_at }] : [])),
+    history: records.events.stateChanges(t.id),
   });
 
   /** タスクの控えを書き直す（同じタスクへの書き込みは順に。書く時点の DB の中身で書く） */
@@ -202,7 +202,7 @@ export function createTaskService(deps: TaskServiceDeps) {
       row = require(project, number);
       found = resolution.found.get(row.id) != null;
     }
-    const pending = records.proposals.pendingOf(project.id).filter((p) => p.task_id === row.id).length;
+    const pending = records.proposals.pending({ taskId: row.id }).length;
     return { row, summary: summarize(row, found, tasks.stepCounts(project.id).get(row.id), pending) };
   };
 
@@ -228,7 +228,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     async board(project: Project): Promise<TaskBoard> {
       const { scan, resolution } = await sync(project);
       const counts = tasks.stepCounts(project.id);
-      const proposals = records.proposals.pendingOf(project.id);
+      const proposals = records.proposals.pending({ projectId: project.id });
       const byTask = countBy(proposals, (p) => p.task_id);
       const byInbox = countBy(proposals, (p) => p.inbox_path);
       const list = tasks
@@ -275,7 +275,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     async inboxItem(project: Project, rel: string): Promise<InboxItem> {
       const scan = await scanTaskRoot(rootOf(project));
       if (!scan.inboxFiles.includes(rel)) throw new NotFound("受け箱の候補が見つかりません");
-      const pending = records.proposals.pendingOf(project.id).filter((p) => p.inbox_path === rel).length;
+      const pending = records.proposals.pending({ projectId: project.id, inboxPath: rel }).length;
       return inboxItemOf(rel, inbox.get(project.id, rel), pending, inbox.eventsOf(project.id, rel));
     },
   };

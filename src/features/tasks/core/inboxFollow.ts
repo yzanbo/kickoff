@@ -15,9 +15,7 @@ export function createInboxFollow(s: TaskService) {
   /** 候補（rel。フォルダならその中のもの。"" は受け箱ごと）の状態の行・記録を消し、まだ押されていない確かめを合わなくなった扱いにする（keep の中のものは残す） */
   const forget = (project: Project, rel: string, keep: string | null = null): void => {
     s.inbox.removeUnder(project.id, rel, keep);
-    for (const p of s.records.proposals.pendingOf(project.id)) {
-      if (p.inbox_path !== null && isUnder(p.inbox_path, rel) && (keep === null || !isUnder(p.inbox_path, keep))) s.records.proposals.resolve(p.id, "stale");
-    }
+    s.records.proposals.staleWhere({ projectId: project.id }, (p) => p.inbox_path !== null && isUnder(p.inbox_path, rel) && (keep === null || !isUnder(p.inbox_path, keep)));
   };
   /**
    * rel（フォルダならその中。"" は受け箱ごと）にある受け箱の候補（受け箱からの相対。置き場の読み方 scanTaskRoot と同じく「.」で始まるものとリンクは除く）。

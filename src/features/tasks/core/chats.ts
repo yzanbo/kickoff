@@ -60,13 +60,12 @@ export function createTaskChats(d: TaskChatDeps) {
    * 「済んでいます」にする（except = いま押している確かめ。押した結果で合わなくなるので除く）
    */
   const staleRelinks = (project: Project, except?: number): void => {
-    for (const p of s.records.proposals.pendingOf(project.id)) {
-      if (p.id === except || p.payload.kind !== "relink_chat" || p.task_id === null) continue;
+    const stale = s.records.proposals.staleWhere({ projectId: project.id }, (p) => {
+      if (p.id === except || p.payload.kind !== "relink_chat" || p.task_id === null) return false;
       const task = s.tasks.byId(p.task_id);
-      if (task && relinkApplies(project, task, p.payload.chat_id)) continue;
-      s.records.proposals.resolve(p.id, "stale");
-      if (task) s.changed(project, task.number);
-    }
+      return !(task && relinkApplies(project, task, p.payload.chat_id));
+    });
+    for (const p of stale) if (p.task_number !== null) s.changed(project, p.task_number);
   };
 
   /** つなぐ（直に。前のつながりがほかのタスクなら、relink のときだけつなぎ替え、前のタスクの記録にも残す。except は staleRelinks の） */

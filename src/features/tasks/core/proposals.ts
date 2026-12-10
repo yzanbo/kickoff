@@ -52,7 +52,7 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
     },
 
     /** プロジェクトのまだ押されていない確かめ（古い順） */
-    pending: (project: Project): TaskProposal[] => s.records.proposals.pendingOf(project.id).map(publicProposal),
+    pending: (project: Project): TaskProposal[] => s.records.proposals.pending({ projectId: project.id }).map(publicProposal),
 
     /** 出す（いまの状態で押せないものは断る。同じ種類のまだ押されていないものは置き換わる） */
     async propose(project: Project, input: ProposeInput): Promise<TaskProposal> {

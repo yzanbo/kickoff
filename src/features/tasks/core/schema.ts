@@ -1,6 +1,6 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
-import type { Actor, InboxEventDetail, InboxState, TaskRefKind } from "@shared/tasks/types";
+import type { Actor, InboxEventDetail, InboxState, ProposalPayload, ProposalStatus, TaskEventDetail, TaskRefKind } from "@shared/tasks/types";
 import type { TaskState } from "@shared/chat/chatTask";
 
 /**
@@ -153,6 +153,32 @@ export const taskChatsTable = table(
   "task_chats",
   { chat_id: col.int(), task_id: col.int().nullable(), linked_by: col.text<Actor>(), linked_at: col.time() },
   { key: "chat_id", order: "chat_id" },
+);
+
+/** タスクの記録（古い順。detail は種類より後ろの中身） */
+export const taskEventsTable = table(
+  "task_events",
+  { id: col.int(), task_id: col.int(), kind: col.text<TaskEventDetail["kind"]>(), actor: col.text<Actor>(), detail: col.json<Record<string, unknown>>(), created_at: col.time() },
+  { order: "id" },
+);
+
+/** AI が出した確かめ（payload は種類より後ろの中身。タスクか受け箱の候補のどちらか） */
+export const taskProposalsTable = table(
+  "task_proposals",
+  {
+    id: col.int(),
+    project_id: col.int(),
+    task_id: col.int().nullable(),
+    inbox_path: col.text().nullable(),
+    kind: col.text<ProposalPayload["kind"]>(),
+    payload: col.json<Record<string, unknown>>(),
+    note: col.text().nullable(),
+    chat_id: col.int().nullable(),
+    status: col.text<ProposalStatus>(),
+    created_at: col.time(),
+    resolved_at: col.time().nullable(),
+  },
+  { order: "id" },
 );
 
 /** 済・取消にした（戻した）受け箱の候補 */

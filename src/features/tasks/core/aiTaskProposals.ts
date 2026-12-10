@@ -90,7 +90,7 @@ export async function proposeTask(d: TaskToolDeps, input: ProposeTaskInput, turn
     throw new Error(`${target}はいま${state}なので、「${label}」の確かめは出せません（${WHEN_APPLIES[payload.kind]}）`);
   }
   await approveTaskWrite(d, turn, self, project, TASK_TOOLS.propose, input, `${target}に「${label}」の確かめを出す`);
-  const replaced = d.service.records.proposals.pendingOf(project.id).some((p) => p.payload.kind === payload.kind && (row ? p.task_id === row.id : p.inbox_path === inboxPath));
+  const replaced = d.service.records.proposals.pending(row ? { taskId: row.id } : { projectId: project.id, inboxPath: inboxPath! }).some((p) => p.payload.kind === payload.kind);
   const proposal = await d.proposals.propose(project, { number: row?.number ?? null, inbox_path: inboxPath, payload, note: input.note?.trim() || null, chat_id: self.id });
   return [
     `${proposalText(proposal, other)}を出しました${replaced ? "（前に出した同じ種類の確かめと置き換えました）" : ""}。`,

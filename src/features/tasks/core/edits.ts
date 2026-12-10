@@ -72,17 +72,12 @@ export interface EditNames {
 
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
   /** まだ押されていない確かめのうち、いまのタスクに合わなくなったものを「済んでいます」にする */
-  const staleProposals = (row: TaskRow, except?: number): void => {
-    for (const p of s.records.proposals.pendingOf(row.project_id)) {
-      if (p.id !== except && p.task_id === row.id && !proposalApplies(p.payload, { task: row, inbox: null })) s.records.proposals.resolve(p.id, "stale");
-    }
-  };
+  const staleProposals = (row: TaskRow, except?: number): void =>
+    void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, inbox: null }));
   /** 受け箱の候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
   const staleInboxProposals = (project: Project, rel: string, except?: number): void => {
     const inbox = { state: s.inbox.get(project.id, rel)?.state ?? ("open" as const) };
-    for (const p of s.records.proposals.pendingOf(project.id)) {
-      if (p.id !== except && p.inbox_path === rel && !proposalApplies(p.payload, { task: null, inbox })) s.records.proposals.resolve(p.id, "stale");
-    }
+    s.records.proposals.staleWhere({ projectId: project.id, inboxPath: rel }, (p) => p.id !== except && !proposalApplies(p.payload, { task: null, inbox }));
   };
   const stepOf = (t: TaskRow, stepId: number): TaskStep => {
     const step = s.tasks.steps.get(t.id, stepId);
