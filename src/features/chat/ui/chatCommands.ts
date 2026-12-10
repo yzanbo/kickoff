@@ -34,7 +34,7 @@ export function runChatCommand(action: ChatCommandAction, chat: Chat, { bulk, re
 
 /** 名前を聞いて変える（見出しを隠している・名前を出さない画面（ノートのチャット）のとき。タスクのチャットは番号を欄の前に固定で出し、名前だけを直す） */
 async function askChatName(chat: Chat): Promise<void> {
-  const prefix = chatLabelParts(chat, "ui").number ?? undefined;
+  const prefix = chatLabelParts(chat, "ui").task?.number;
   const answer = await prompt({ title: "チャットの名前を変更", label: "名前", initial: chat.title, prefix, confirmLabel: "変更", maxLength: CHAT_TITLE_MAX });
   if (answer) await chatsApi.renameChat(chat.id, answer.value.trim()).catch(reportFailure("名前を変更できませんでした"));
 }

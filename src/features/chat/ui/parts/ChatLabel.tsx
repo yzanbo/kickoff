@@ -6,7 +6,7 @@ import { TagButton } from "@/foundation/ui/kit/Tag";
 import { open } from "@/foundation/ui/navigation/open";
 import { TaskStateBadge, TaskStateChip } from "./ChatTaskState";
 
-/** タスクの番号（名前の前に薄く。名前の文の先頭に置けば、名前を省略しても切れずに残る。中身は chatLabelParts の number） */
+/** タスクの番号（名前の前に薄く。名前の文の先頭に置けば、名前を省略しても切れずに残る。中身は chatLabelParts の task.number） */
 function TaskNumber({ number }: { number: string }) {
   return <span className="chat-task-number">{number}</span>;
 }
@@ -21,7 +21,7 @@ function TaskNumber({ number }: { number: string }) {
  */
 export function ChatLabel({ chat, withTask = true, nameClassName, project = null }: { chat: ChatLabelSource; withTask?: boolean; nameClassName?: string; project?: string | null }) {
   const parts = chatLabelParts(chat, "ui", { project });
-  const task = withTask && parts.number !== null && parts.state !== null ? { number: parts.number, state: parts.state } : null;
+  const task = withTask ? parts.task : null;
   if (nameClassName !== undefined) {
     return (
       <>

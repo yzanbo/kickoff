@@ -10,14 +10,14 @@ import { ui } from "../ui/theme";
  * style は並べる箱（一覧の行では残りの幅を取る）
  */
 export function ChatLabel({ chat, nameStyle, style }: { chat: ChatLabelSource; nameStyle: StyleProp<TextStyle>; style?: StyleProp<ViewStyle> }) {
-  const parts = chatLabelParts(chat, "ui");
+  const { name, task } = chatLabelParts(chat, "ui");
   return (
     <View style={[ui.row, { minWidth: 0, gap: 6 }, style]}>
-      {parts.number !== null && <Text style={[nameStyle, { flexShrink: 0, color: colors.muted, fontWeight: "400", fontVariant: ["tabular-nums"] }]}>{parts.number}</Text>}
+      {task && <Text style={[nameStyle, { flexShrink: 0, color: colors.muted, fontWeight: "400", fontVariant: ["tabular-nums"] }]}>{task.number}</Text>}
       <Text style={[nameStyle, { flexShrink: 1 }]} numberOfLines={1}>
-        {parts.name}
+        {name}
       </Text>
-      {parts.state !== null && <TaskStateBadge state={parts.state} />}
+      {task && <TaskStateBadge state={task.state} />}
     </View>
   );
 }

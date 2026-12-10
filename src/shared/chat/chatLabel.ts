@@ -9,13 +9,12 @@ export interface ChatLabelSource {
   task: Pick<ChatTask, "number" | "state"> | null;
 }
 
-/** 画面で分けて描く部品（タスクのないチャットは number と state が null） */
+/** 画面で分けて描く部品 */
 export interface ChatLabelParts {
-  /** タスクの番号（4 桁にそろえたもの。project を渡すと前にプロジェクトの名前を付ける） */
-  number: string | null;
   /** 名前（空なら代わりの名前。chatName の決まり） */
   name: string;
-  state: TaskState | null;
+  /** タスクの番号（4 桁にそろえたもの。project を渡すと前にプロジェクトの名前を付ける）と状態。タスクのないチャットは null */
+  task: { number: string; state: TaskState } | null;
 }
 
 /** 作り方の指定。project はほかのプロジェクトと区別が要る所（全プロジェクトの画面・⌘K・共通のチャット）で番号の前に付けるプロジェクトの名前（null・省くと番号だけ。taskNumberLabel） */
@@ -32,7 +31,7 @@ function clipName(name: string, max: number): string {
 /** 名前の部品（audience は空の名前の代わりの文の選び方。chatName と同じ） */
 export function chatLabelParts(chat: ChatLabelSource, audience: "ai" | "ui", options: ChatLabelOptions = {}): ChatLabelParts {
   const name = chatName(chat.title ?? "", audience);
-  return chat.task ? { number: taskNumberLabel(chat.task.number, options.project ?? null), name, state: chat.task.state } : { number: null, name, state: null };
+  return { name, task: chat.task ? { number: taskNumberLabel(chat.task.number, options.project ?? null), state: chat.task.state } : null };
 }
 
 /**
@@ -40,9 +39,9 @@ export function chatLabelParts(chat: ChatLabelSource, audience: "ai" | "ui", opt
  * maxName を渡すと名前だけを切る（番号と状態は切らない。幅の決まったメニューの行）
  */
 export function chatLabelText(chat: ChatLabelSource, audience: "ai" | "ui", { maxName, ...options }: ChatLabelOptions & { maxName?: number } = {}): string {
-  const parts = chatLabelParts(chat, audience, options);
-  const name = maxName === undefined ? parts.name : clipName(parts.name, maxName);
-  return parts.number === null || parts.state === null ? name : `${parts.number} ${name} ［${TASK_STATE_LABELS[parts.state]}］`;
+  const { name: full, task } = chatLabelParts(chat, audience, options);
+  const name = maxName === undefined ? full : clipName(full, maxName);
+  return task ? `${task.number} ${name} ［${TASK_STATE_LABELS[task.state]}］` : name;
 }
 
 /**
@@ -51,6 +50,6 @@ export function chatLabelText(chat: ChatLabelSource, audience: "ai" | "ui", { ma
  * 状態の文は入れない（「中」で探すと、名前に関係のない検討中・実行中のチャットまで当たるため）
  */
 export function chatSearchText(chat: ChatLabelSource, options: ChatLabelOptions = {}): string {
-  const { number, name } = chatLabelParts(chat, "ui", options);
-  return number === null ? name : `${number} ${name}`;
+  const { name, task } = chatLabelParts(chat, "ui", options);
+  return task ? `${task.number} ${name}` : name;
 }

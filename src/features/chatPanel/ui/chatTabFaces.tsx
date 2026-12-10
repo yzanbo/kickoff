@@ -33,9 +33,9 @@ const stateFace = (agent: TabAgentState | undefined, show: (field: string) => bo
  */
 const labelFace = (chat: Chat | undefined, show: (field: string) => boolean) => {
   if (!chat) return {};
-  const parts = chatLabelParts(chat, "ui");
-  if (parts.number === null || parts.state === null || !show(TASK_LABEL_FIELD)) return { label: parts.name };
-  return { label: parts.name, prefix: parts.number, marks: <TaskStateBadge state={parts.state} />, marksKey: parts.state };
+  const { name, task } = chatLabelParts(chat, "ui");
+  if (!task || !show(TASK_LABEL_FIELD)) return { label: name };
+  return { label: name, prefix: task.number, marks: <TaskStateBadge state={task.state} />, marksKey: task.state };
 };
 
 /**

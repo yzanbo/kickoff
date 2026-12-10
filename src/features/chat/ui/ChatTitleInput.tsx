@@ -9,6 +9,6 @@ import { InlineName } from "@/foundation/ui/kit/InlineName";
  * 欄では名前だけを直す（番号は表示のときに付けるもので、名前には保存しない）
  */
 export function ChatTitleInput({ chat, editor, className }: { chat: Chat; editor: ChatTitleEditor; className?: string }) {
-  const prefix = chatLabelParts(chat, "ui").number ?? undefined;
+  const prefix = chatLabelParts(chat, "ui").task?.number;
   return <InlineName initial={chat.title} maxLength={CHAT_TITLE_MAX} prefix={prefix} className={className} onSubmit={editor.onSubmit} onCancel={editor.onCancel} />;
 }

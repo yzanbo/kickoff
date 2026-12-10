@@ -24,9 +24,9 @@ test("chatLabelText: maxName は名前だけを切り、番号と状態は切ら
   assert.equal(chatLabelText(makeChat(5, { title: "😀😀😀😀😀😀" }), "ui", { maxName: 3 }), "😀😀…");
 });
 
-test("chatLabelParts: 画面が分けて描く番号・名前・状態（タスクがなければ番号と状態は null）", () => {
-  assert.deepEqual(chatLabelParts(taskChat, "ui"), { number: "0063", name: "ツールパネルでタスクを管理する", state: "ready" });
-  assert.deepEqual(chatLabelParts(makeChat(6, { title: "" }), "ui"), { number: null, name: UNTITLED_CHAT_TITLE, state: null });
+test("chatLabelParts: 画面が分けて描く名前と、タスクの番号・状態（タスクがなければ task は null）", () => {
+  assert.deepEqual(chatLabelParts(taskChat, "ui"), { name: "ツールパネルでタスクを管理する", task: { number: "0063", state: "ready" } });
+  assert.deepEqual(chatLabelParts(makeChat(6, { title: "" }), "ui"), { name: UNTITLED_CHAT_TITLE, task: null });
 });
 
 test("chatSearchText: 番号は 4 桁と数のどちらの書き方でも、名前と続けても当たる。状態の文は入れない", () => {
@@ -39,7 +39,7 @@ test("chatSearchText: 番号は 4 桁と数のどちらの書き方でも、名�
 test("project: ほかのプロジェクトと区別が要る所は番号の前にプロジェクトの名前を付け（名前で探すときも）、タスクのないチャットには付けない", () => {
   assert.equal(chatLabelText(taskChat, "ui", { project: "kickoff" }), "kickoff 0063 ツールパネルでタスクを管理する ［実行待ち］");
   assert.equal(chatLabelText(taskChat, "ui", { project: "kickoff", maxName: 5 }), "kickoff 0063 ツールパ… ［実行待ち］");
-  assert.deepEqual(chatLabelParts(taskChat, "ui", { project: "共通" }), { number: "共通 0063", name: "ツールパネルでタスクを管理する", state: "ready" });
+  assert.deepEqual(chatLabelParts(taskChat, "ui", { project: "共通" }), { name: "ツールパネルでタスクを管理する", task: { number: "共通 0063", state: "ready" } });
   assert.equal(chatLabelText(taskChat, "ui", { project: null }), chatLabelText(taskChat, "ui"));
   assert.equal(chatLabelText(makeChat(8, { title: "調査" }), "ui", { project: "kickoff" }), "調査");
   const text = chatSearchText(taskChat, { project: "kickoff" }).toLowerCase();
