@@ -22,6 +22,7 @@ import { NoteSelectionAttach } from "./NoteSelectionAttach";
 import { subscribeNoteReveal, takeNoteReveal } from "@/features/notes/ui/noteReveal";
 import { useNoteDocument } from "./useNoteDocument";
 import { useNoteLinkOpener } from "./useNoteLinkOpener";
+import { useRelocatedNote } from "./useRelocatedNote";
 import { NoteImagesProvider } from "@/features/remoteImages/ui";
 import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
 import { useNoteEditMenu } from "./useNoteEditMenu";
@@ -65,6 +66,8 @@ interface NoteViewProps {
  * ノートのチャットはどの部品にも同じに置く（NoteChatBody。AI に見せないノート・隠しファイルには出さない）
  */
 export function NoteView(props: NoteViewProps) {
+  // 外でタスクのフォルダの名前を変えた・移したら、同じ番号のタスクのいまのフォルダのノートに付け替える
+  useRelocatedNote(props.projectId, props.area, props.path, props.onRenamed);
   const viewer = noteViewerOf(props.path);
   if (isTextViewer(viewer)) return <NoteDocumentView {...props} viewer={viewer} />;
   const { projectId, area, path, dir, onRenamed, onOpenInToolPanel } = props;

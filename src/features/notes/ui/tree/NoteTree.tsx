@@ -14,7 +14,7 @@ import { isDraggingNote, useNoteRowDrag } from "./noteDrag";
 import { noteTitle } from "@/features/notes/ui/notePaths";
 import type { NoteDragData, NoteSectionRef } from "./noteMoveModel";
 import { noteIconName } from "./noteRowModel";
-import type { NoteTaskBadge } from "./noteTaskBadges";
+import type { NoteTaskBadge } from "@/features/notes/ui/noteTasks";
 
 /** 一覧の行で名前を変えているノート・フォルダ（initial: 書き直してもらうときの、前に書いた名前。round: 書き直すたびに増やして欄を作り直す） */
 export interface NoteRenaming {
@@ -53,7 +53,7 @@ interface Props {
   onDropTarget: (folder: string | null) => void;
   /** 名前を変えている行 */
   renaming: NoteRenaming | null;
-  /** 行の右に出すタスクの状態のバッジ（noteTaskBadges。出さなければ null） */
+  /** 行の右に出すタスクの状態のバッジ（tasks の noteTaskSources。出さなければ null） */
   badgeOf: (path: string) => NoteTaskBadge | null;
   /** 行で名前を変え始める（ダブルクリック・Enter） */
   onStartRename: (node: TreeNode) => void;

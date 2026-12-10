@@ -4,4 +4,4 @@ export { useNoteList } from "./store";
 export { notesApi } from "./api";
 export { confirmLeaveNote, confirmLeaveNotesUnder } from "./noteLeave";
 export { trashNote } from "./noteTrash";
-export { noteTaskBadges, type NoteTaskBadge, type NoteTaskBadgeSource } from "./tree/noteTaskBadges";
+export { noteTaskSources, type NoteTaskBadge, type NoteTaskLookup, type NoteTaskSource } from "./noteTasks";

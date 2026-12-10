@@ -10,6 +10,7 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { callDef, testTurn } from "@/foundation/core/testing/toolCalls";
 import { createNoteDirs } from "./noteDir";
 import { createNoteTransfer } from "./noteTransfer";
+import { createNoteRelocation } from "./noteRelocate";
 import { NoteService } from "./service";
 import { moveNoteToolGroup, notePathIn, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
@@ -54,8 +55,10 @@ function setup() {
   const transfer = createNoteTransfer({ notes: service, store, isBusy: (chatId) => busy.has(chatId), moveChat, common });
   // AI に見せないノートの場所（テストが足す）
   const hidden: string[] = [];
-  const deps = { store, dirOf: dirs.dirOf, transfer, common, publish: (e: BusEvent) => published.push(e), hiddenDirs: () => hidden };
-  return { hidden, ctx, root, child, grandchild, noteChat, dir, commonDir, commonProject, commonState, busy, published, open: openNoteToolGroup(deps), move: moveNoteToolGroup(deps), noteDir: projectNoteDirToolGroup(deps), write: writeProjectNoteToolGroup({ ...deps, notes: service }) };
+  // 見つからないノートの探し方（テストが足す）
+  const relocation = createNoteRelocation(dirs.dirOf);
+  const deps = { store, dirOf: dirs.dirOf, transfer, common, publish: (e: BusEvent) => published.push(e), hiddenDirs: () => hidden, relocation };
+  return { hidden, relocation, ctx, root, child, grandchild, noteChat, dir, commonDir, commonProject, commonState, busy, published, open: openNoteToolGroup(deps), move: moveNoteToolGroup(deps), noteDir: projectNoteDirToolGroup(deps), write: writeProjectNoteToolGroup({ ...deps, notes: service }) };
 }
 
 test("notePathIn: 相対・中の絶対パスはノートのフォルダからの相対パスに、外・フォルダそのもの・「.」で始まる名前は断る", () => {
@@ -95,6 +98,22 @@ test("open_note: ないノート・ノートでないファイル・外のファ
   await assert.rejects(callIn(open, child.id, { path: "画像.png" }), /ノート（\.md/);
   await assert.rejects(callIn(open, child.id, { path: "../外.md" }), /外です/);
   assert.equal(published.length, 0);
+});
+
+test("open_note: 見つからなければ登録した探し方の候補で探し直し、あるファイルを開く（フォルダ・外・「.」で始まる候補は使わない）", async () => {
+  const { child, published, open, relocation, ctx } = setup();
+  const asked: string[] = [];
+  relocation.add(async (project, rel) => {
+    asked.push(`${project.id}:${rel}`);
+    return rel === "古い/案.md" ? ["../外.md", ".隠し/案.md", "済", "済/前の案.md"] : [];
+  });
+  const result = await callIn(open, child.id, { path: "古い/案.md" });
+  assert.match(result, /「古い\/案\.md」は見つからなかったため、同じ番号のタスクのフォルダのノート「済\/前の案\.md」を/);
+  assert.ok(published[0]?.type === "open_view" && published[0].request.kind === "note" && published[0].request.path === "済/前の案.md");
+  // あるノートは探し直さない。候補がなければ見つからないまま
+  await callIn(open, child.id, { path: "案.md" });
+  await assert.rejects(callIn(open, child.id, { path: "ない.md" }), /見つかりません/);
+  assert.deepEqual(asked, [`${ctx.project.id}:古い/案.md`, `${ctx.project.id}:ない.md`]);
 });
 
 test("move_note: ノートのフォルダの中で動かし、ノートのチャットのつながりも付け替える。上書き・外・拡張子の変更は断る", async () => {

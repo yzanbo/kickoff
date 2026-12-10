@@ -26,12 +26,14 @@ import { createNoteChat } from "./noteChat";
 import { createNoteTransfer } from "./noteTransfer";
 import { createNoteAreaMove } from "./noteAreaMove";
 import { createNoteImport } from "./noteImport";
+import { createNoteRelocation, type NoteRelocator } from "./noteRelocate";
 import { noteRoutes } from "./routes/notes";
 import { moveNoteToolGroup, openNoteToolGroup, projectNoteDirToolGroup } from "./tools";
 import { writeProjectNoteToolGroup } from "./projectNoteWrite";
 import { noteTurnParts } from "./turnParts";
 
 export type { NoteMoved, NoteTrashed } from "./service";
+export type { NoteRelocator } from "./noteRelocate";
 
 /** Word・PowerPoint を描く閉じた枠のページ（認証の外。中のスクリプトだけを、その文字の SHA-256 で許す。@shared/notes/officeFrame.ts） */
 const officeFramePage = framePage(renderFrameCsp(inlineScriptHash(OFFICE_FRAME_SCRIPT)), OFFICE_FRAME_HTML);
@@ -56,6 +58,8 @@ export interface NotesApi {
   files: Pick<NoteService, "create" | "move" | "trash" | "watch">;
   /** AI に読ませない場所（AI に見せないノートのすべてのプロジェクトと共通の分。tasks の AI のツールと指示が、その中を指す参考資料を扱わない） */
   hiddenDirs(): string[];
+  /** 見つからないノートの探し方を足す（tasks が、番号付きのフォルダを同じ番号のタスクのいまのフォルダへ読み替える。AI の open_note が使う） */
+  addRelocator(fn: NoteRelocator): void;
 }
 
 export interface NotesDeps {
@@ -133,7 +137,9 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
       return [...dirs.dirsOf(list), dirs.hiddenRoot()];
     },
   });
-  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs };
+  // 見つからないノートの探し方（上の機能が登録する）
+  const relocation = createNoteRelocation(dirs.dirOf);
+  const toolDeps = { store: chat.store, dirOf: dirs.dirOf, transfer, common, publish, hiddenDirs, relocation };
   const ai = createNoteAi({ notes, providers: deps.ai.providers });
   return {
     name: "notes",
@@ -149,6 +155,7 @@ export function createNotes(k: Kernel, deps: NotesDeps, env: { defaultDir: strin
         watch: (project) => notes.watch(project),
       },
       hiddenDirs,
+      addRelocator: (fn) => relocation.add(fn),
     },
     routes: [noteRoutes({ projectParam: deps.projects.param, chatParam: chat.chatParam, dirs, notes, transfer, areaMove, importNotes, common, hiddenUnavailable, ai, chat: createNoteChat({ notes, chat }), uploads: deps.attachments.uploads })],
     aiTools: [openNoteToolGroup(toolDeps), projectNoteDirToolGroup(toolDeps), moveNoteToolGroup(toolDeps), writeProjectNoteToolGroup({ ...toolDeps, notes })],

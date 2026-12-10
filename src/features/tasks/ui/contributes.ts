@@ -7,10 +7,10 @@ import { openTargets } from "@/foundation/ui/navigation/open";
 import { chatMenuActions, chatTaskSources, type ChatMenuActionProps } from "@/features/chatList/ui";
 import { toolRowViews, type ToolRowProps } from "@/features/conversation/ui";
 import { toolViewContributions } from "@/features/projects/ui";
-import { noteTaskBadges } from "@/features/notes/ui";
+import { noteTaskSources } from "@/features/notes/ui";
 import { settingsSections } from "@/features/settings/ui";
 import { chatTaskSource } from "./chatTaskSource";
-import { taskNoteBadges } from "./noteBadges";
+import { taskNoteSource } from "./noteTasks";
 import { tasksKeys } from "./keys";
 import { taskTarget } from "./openTargets";
 import { tasksView } from "./projectViews";
@@ -32,8 +32,8 @@ export const contributes = [
   }),
   // サイドバー・タブの「タスク別」とボードのタスクのレーンに出すタスクの一覧と、そこへ落としたチャットをつなぐ・外す
   chatTaskSources.item(chatTaskSource),
-  // ノートの一覧の、タスクのフォルダと受け箱の済・取消の候補の行の右の状態のバッジ
-  noteTaskBadges.item(taskNoteBadges),
+  // ノートの一覧の、タスクのフォルダと受け箱の済・取消の候補の行の右の状態のバッジと、見つからないノートの探し直し（同じ番号のタスクのいまのフォルダ）
+  noteTaskSources.item(taskNoteSource),
   // AI の propose_task の行の下の、押す確かめのカード（まとまりを閉じていても出す。押したあとは結果の 1 行）
   toolRowViews.item({
     match: aiToolId(TASK_TOOLS.propose),

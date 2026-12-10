@@ -9,7 +9,7 @@
 - `proposal/`: 確かめのカード `ProposalCard`（状態と操作 `useProposalCard`・計算 `proposalModel.ts`）・ツールの行の下の部品 `ToolCards.tsx`（conversation の `toolRowViews` の `Card`。登録は `contributes.ts`）
 - `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（状態と操作 `useTaskStart`・計算 `taskStartModel.ts`・始める `startTask.ts`・キー `keys.ts`）
 - `settings/`: ⚙ の「タスクの頼み方」（節は `settingsSections.ts`）
-- `chatTaskSource.ts`・`noteBadges.ts`: chatList の `chatTaskSources`（タスク別）・notes の `noteTaskBadges`（ノートの一覧のバッジ）
+- `chatTaskSource.ts`・`noteTasks.ts`: chatList の `chatTaskSources`（タスク別）・notes の `noteTaskSources`（ノートの一覧のバッジ・探し直し）
 
 ## 決まり
 

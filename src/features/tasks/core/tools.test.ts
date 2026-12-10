@@ -174,3 +174,18 @@ test("AI に見せないノートの場所: 指す参考資料は read_task に�
   await assert.rejects(call("edit_task", { kind: "add_ref", number: n, ref_kind: "note", target: "リンク/秘密.md" }), /AI に見せないノート/);
   await assert.rejects(call("edit_task", { kind: "add_ref", number: n, ref_kind: "file", target: path.join(hidden, "秘密.md") }), /AI に見せないノート/);
 });
+
+test("open_note の探し直し: 外で名前を変える前の場所・「タスク/」へ移す前の場所でも、同じ番号のタスクのいまのフォルダ（同じ名前のファイルは新しい名前）で開く", async () => {
+  const { root, create, chatWithTools } = setupTools();
+  const n = await create("設計");
+  // Finder で名前を変えた（中の同じ名前のファイルも）。置き場を読み直す前に AI が古い場所で開こうとする
+  fs.renameSync(path.join(root, "0001_設計", "設計.md"), path.join(root, "0001_設計", "仕様.md"));
+  fs.renameSync(path.join(root, "0001_設計"), path.join(root, "0001_仕様"));
+  const { call } = await chatWithTools();
+  assert.match(await call("open_note", { path: "タスク/0001_設計/設計.md" }), /「タスク\/0001_設計\/設計\.md」は見つからなかったため、同じ番号のタスクのフォルダのノート「タスク\/0001_仕様\/仕様\.md」を/);
+  assert.match(await call("open_note", { path: "開発履歴/0001_【仕様済】設計/【仕様済】設計.md" }), /ノート「タスク\/0001_仕様\/仕様\.md」を/);
+  // 番号のタスクがない・中にないものは見つからないまま
+  await assert.rejects(call("open_note", { path: "開発履歴/0009_ない/ない.md" }), /見つかりません/);
+  await assert.rejects(call("open_note", { path: "タスク/0001_設計/ない.md" }), /見つかりません/);
+  assert.equal(n, 1);
+});

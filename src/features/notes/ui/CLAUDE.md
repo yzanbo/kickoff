@@ -14,13 +14,14 @@
 | `links/NoteChipSection.tsx` | 入力欄の上の「ノート」 |
 | `commonNotes.ts`・`aiHiddenNotes.ts` | 共通のノート・AI に見せないノート |
 | `openNote.ts`・`paletteNoteModel.ts` | 開く受け手・⌘K の行 |
-| `tree/noteRowModel.ts`・`hiddenFiles.ts`・`noteTaskBadges.ts` | 行のアイコン・メニュー（隠しファイルは見るだけ）・切り替え（⇧⌘.）・右のタスクの状態の登録先 |
+| `tree/noteRowModel.ts`・`hiddenFiles.ts` | 行のアイコン・メニュー（隠しファイルは見るだけ）・切り替え（⇧⌘.） |
+| `noteTasks.ts` | tasks に聞くもの（行の状態のバッジ・探し直し `useRelocatedNote`） |
 
 ## 決まり
 
 - 欄は `NoteSection`（欄 = プロジェクトと置き場 `area`）。ノートの画面は上から共通・いまのプロジェクト、全ノートの画面は共通・`useVisibleProjects().active` の順（先頭の共通は除く）。AI に見せないノートの欄は各ふつうの欄のすぐ上（初め閉じる）。
 - 欄・タブ・書きかけ・覚えはプロジェクトと置き場で見分ける（保存のキーと値は `noteKeyPath`）。AI に見せないノートは AI に渡す操作（チャット・引用・入力欄の上・AI で整理・外の画像・issue）を出さない。説明は「？」と初めて開く・作るとき。
-- 全ノートの画面の開閉は place `"allNotes"`（プロジェクトの欄は初め閉じる）。閉じた欄は一覧を読まない。右のタブの欄は `ALL_NOTES_PANEL_KEY` 1 つ。
+- 全ノートの画面の開閉は place `"allNotes"`（プロジェクトの欄は初め閉じる）。閉じた欄は一覧を読まない。
 - 共通のノートは見えないプロジェクトのノート（その id で動く）。画面を移る所は `screenProjectFor`。その文から始める新しいチャットは作成先を聞く（`noteChatStartModel.ts`）。
 - チャットからでなく開く先（⌘K も。`showNote`）は `noteShowPlace`: 全ノートの画面ならその中、ほかはツールパネル（共通のノートは見ているプロジェクトの。なければ全ノートの画面）。
 - 共通のノートの id は `useCommonNotes`。使えなければ理由の文だけ、分かるまでは欄を出さない（AI に見せないノートも）。名前は `noteOwnerName`。

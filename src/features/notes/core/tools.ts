@@ -18,6 +18,7 @@ import type { Project } from "@shared/projects/types";
 import type { CommonNotes } from "./commonNotes";
 import type { NoteDirs } from "./noteDir";
 import type { NoteTransfer } from "./noteTransfer";
+import type { NoteRelocation } from "./noteRelocate";
 
 /**
  * AI が渡したパスを、ノートのフォルダからの相対パス（「/」区切り）にする。絶対パスはノートのフォルダの中だけ（リンクを解いた形でも比べる）。
@@ -52,6 +53,8 @@ export interface NoteToolDeps {
   publish: (event: BusEvent) => void;
   /** AI に読ませない場所（AI に見せないノート。aiHiddenDirs） */
   hiddenDirs(): string[];
+  /** 見つからないノートを探し直す（tasks の番号付きのフォルダ） */
+  relocation: Pick<NoteRelocation, "findFile">;
 }
 
 /** AI が渡したパスが指すノート（持ち主のプロジェクト・ノートのフォルダ・そこからの相対パス） */
@@ -111,9 +114,14 @@ export function openNoteToolGroup(d: NoteToolDeps): AiToolGroup {
           const { project, dir, rel } = noteTarget(d, chatId, { scope: input.scope }, input.path, "開けません");
           if (!noteExtensionOf(rel)) throw new Error(`${rel} はノート（.md・.markdown・.html・.htm）ではありません`);
           const stat = await fs.stat(path.join(dir, rel)).catch(() => null);
-          if (!stat?.isFile()) throw new Error(`ノート ${rel} が見つかりません（ノートのフォルダ: ${dir}）`);
-          d.publish({ type: "open_view", request: { kind: "note", project_id: project.id, path: rel, place: input.place ?? null, lineage: lineageOf(d.store.chats, self) } });
-          return `ノート「${rel}」を${input.place ? OPEN_PLACE_LABELS[input.place] : "設定の「チャットからノートを開く場所」の場所"}で開くよう、画面に頼みました（開けたかは返りません）。`;
+          // 見つからなければ、番号付きのフォルダを同じ番号のタスクのいまのフォルダで探し直す（名前を変える前・「タスク/」へ移す前の場所でも開ける）
+          const moved = stat?.isFile() ? null : await d.relocation.findFile(project, rel);
+          if (!stat?.isFile() && moved === null) throw new Error(`ノート ${rel} が見つかりません（ノートのフォルダ: ${dir}）`);
+          const opened = moved ?? rel;
+          d.publish({ type: "open_view", request: { kind: "note", project_id: project.id, path: opened, place: input.place ?? null, lineage: lineageOf(d.store.chats, self) } });
+          const where = input.place ? OPEN_PLACE_LABELS[input.place] : "設定の「チャットからノートを開く場所」の場所";
+          const note = moved === null ? `ノート「${rel}」` : `「${rel}」は見つからなかったため、同じ番号のタスクのフォルダのノート「${moved}」`;
+          return `${note}を${where}で開くよう、画面に頼みました（開けたかは返りません）。`;
         },
       }),
     ],

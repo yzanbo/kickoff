@@ -4,6 +4,7 @@ import type { Kernel } from "@/foundation/core/kernel";
 import type { TimerHandle } from "@/foundation/core/clock";
 import { isUnder } from "@shared/foundation/path";
 import { TASK_ROOT } from "@shared/tasks/names";
+import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
 import { archiveChatFamily, lineageOf, type ChatApi } from "@/features/chat/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
@@ -25,8 +26,8 @@ export type TasksApi = Record<string, never>;
 export interface TasksDeps {
   /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
   projects: Pick<ProjectsApi, "param" | "store">;
-  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従・AI に読ませない場所 */
-  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onTrashed" | "hiddenDirs">;
+  /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
+  notes: Pick<NotesApi, "dirOf" | "files" | "onMoved" | "onTrashed" | "hiddenDirs" | "addRelocator">;
   /** チャットを読む・知らせ直す・アーカイブする店と、チャットに添えるタスク・送るたびの指示の登録先 */
   chat: Pick<ChatApi, "store" | "runner" | "provideTaskOf" | "addTurnContributor" | "onForget">;
   /** チャットをほかのプロジェクトへ移したとき（タスクとのつながりを外す） */
@@ -81,6 +82,12 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   // ノートの操作で動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
+  // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
+  deps.notes.addRelocator(async (project, path) => {
+    if (numberedFolderOf(path) === null) return [];
+    await service.sync(project);
+    return relocatedTaskPaths(path, (number) => service.tasks.get(project.id, number)?.folder ?? null);
+  });
   // Kickoff の外（Finder・AI のシェル）でタスクの置き場が変わったら、読み直してフォルダの名前を覚え直す（続けて届く知らせはまとめる）
   const timers = new Map<number, TimerHandle>();
   const stopFollowing = k.bus.subscribe((event) => {
