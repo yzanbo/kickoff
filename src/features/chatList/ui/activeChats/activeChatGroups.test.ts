@@ -51,9 +51,9 @@ test("activeChatGroups: 文字はチャット・下書きの名前とプロジ�
   assert.deepEqual(activeChatGroups({ ...base, query: "BETA" }).items.map((i) => i.key), ["draft:kanban:2:new:2", "chat:3"]);
 });
 
-test("activeChatGroups: タスクのチャットは番号でも絞れる（「0063」でも「63」でも）", () => {
+test("activeChatGroups: タスクのチャットは番号でも絞れる（「0063」でも「63」でも、前にプロジェクトの名前を付けた「alpha 0063」でも）", () => {
   const task = makeChat(8, { project_id: 1, title: "移行", status: "running", task: makeChatTask(63) });
-  for (const query of ["0063", "63"]) assert.deepEqual(activeChatGroups({ ...base, chats: [...chats, task], query }).items.map((i) => i.key), ["chat:8"]);
+  for (const query of ["0063", "63", "alpha 0063"]) assert.deepEqual(activeChatGroups({ ...base, chats: [...chats, task], query }).items.map((i) => i.key), ["chat:8"]);
 });
 
 test("activeChatGroups: プロジェクトで絞ると状態の数もそのプロジェクトの分。選択肢は数のあるプロジェクトと選んでいるもの", () => {

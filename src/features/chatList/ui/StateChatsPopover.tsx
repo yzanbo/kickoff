@@ -39,7 +39,7 @@ export function chatsByProjectAndState(chats: readonly Chat[], pending: Approval
  * 画面の見出しの状態ごとの数（StateStats）と、右のパネルのタブのまとまりの名前のチップで共通。行を押すと onOpen。
  * 行の左には、サイドバーの行と同じ状態の印（StatusSlot。作業中は回るリング、作業中のまま未読があれば緑の点を重ねる）を出す。
  * 子チャットは名前の前に「子」「孫」「ひ孫」のバッジ（ChildDepthMark）を出す（親の中でなく 1 行で並ぶので、子チャットだと分かるように）。
- * showProject なら行にプロジェクト名も出す（いくつかのプロジェクトのチャットが混ざるとき）。
+ * showProject なら行にプロジェクト名も出し、タスクの番号の前にも付ける（いくつかのプロジェクトのチャットが混ざるとき。「kickoff 0063」）。
  * byProject を渡すと sections の代わりに、プロジェクトの見出し（印・名前・右に状態ごとの数）の下に状態ごとのまとまりを並べる（行にプロジェクト名は出さない）。
  * 開いた要素（anchor）の下に、左端をそろえて出す
  */
@@ -118,7 +118,7 @@ function StateSection({ section, showProject, onOpen }: { section: ChatBucket; s
           {/* 子チャット・孫チャットは、名前の前に深さのバッジ（サイドバーの絞り込みの行・⌘⇧A と同じ。乗せると親の名前） */}
           {chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
           <span className="state-chats-title">
-            <ChatLabel chat={chat} />
+            <ChatLabel chat={chat} project={showProject ? projectName(chat.project_id) : null} />
           </span>
           {showProject && <span className="state-chats-project muted">{projectName(chat.project_id)}</span>}
           <span className="state-chats-time muted">{relativeTime(chat.active_at, { style: "short" })}</span>

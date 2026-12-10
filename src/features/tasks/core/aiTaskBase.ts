@@ -1,7 +1,7 @@
 // タスクの AI のツールの共通の部分: 使う力・呼んだチャットと指したプロジェクト・ほかのプロジェクトへの書き込みの承認・このチャットとタスクのつながりの文。
 // 読むのは聞かずに、共通のチャットからほかのプロジェクトへ書くのは設定に従って聞く（write_project_note と同じ approveAiWrite）。人か AI かは "ai" で残す
 import { aiToolId, type AiToolView } from "@shared/foundation/aiToolView";
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { taskNumberLabel } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskNameOf } from "@shared/tasks/names";
@@ -54,8 +54,14 @@ export function need<T>(value: T | null | undefined, name: string, kind: string)
   return value;
 }
 
-/** 「タスク 0063「名前」」 */
-export const taskRef = (t: TaskRow): string => `タスク ${formatTaskNumber(t.number)}「${taskNameOf(t.folder)}」`;
+/**
+ * 番号の前に付けるプロジェクトの名前（共通のチャットがほかのプロジェクトのタスクを指したときだけ。自分のプロジェクトなら null）。
+ * 共通のチャットでは番号だけなら共通のタスクなので、ほかのプロジェクトのタスクは「kickoff 0063」と書いて分ける
+ */
+export const otherProjectName = (self: Chat, project: Project): string | null => (self.project_id === project.id ? null : project.name);
+
+/** 「タスク 0063「名前」」（project を渡すと「タスク kickoff 0063「名前」」） */
+export const taskRef = (t: TaskRow, project: string | null = null): string => `タスク ${taskNumberLabel(t.number, project)}「${taskNameOf(t.folder)}」`;
 
 /** 共通のチャットからほかのプロジェクトのタスクで作業を頼まれたときの案内（つなげるのは同じプロジェクトのチャットだけ） */
 export const OTHER_PROJECT_LINK =

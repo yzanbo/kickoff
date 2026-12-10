@@ -1,6 +1,6 @@
 // AI に渡すタスクの文（送るたびに指示に添えるタスクの文脈と、AI のツールの結果）。純粋な関数で、場所の引き当てと
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
-import { TASK_STATE_LABELS, formatTaskNumber, type TaskLink } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, formatTaskNumber, taskNumberLabel, type TaskLink } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { proposalMark } from "@shared/tasks/tools";
 import { INBOX_STATE_LABELS, PROPOSAL_KIND_LABELS, type InboxItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
@@ -60,20 +60,31 @@ export function answeredProposals<P extends TaskProposal>(list: readonly P[]): P
     .sort((a, b) => (b.resolved_at ?? "").localeCompare(a.resolved_at ?? "") || b.id - a.id);
 }
 
-/** 確かめの呼び名（「タスク 0063 の「済にする」（確かめ ID: 12）」） */
-export function proposalText(p: TaskProposal): string {
-  const target = p.task_number !== null ? `タスク ${formatTaskNumber(p.task_number)} の` : p.inbox_path !== null ? `受け箱の候補「${p.inbox_path}」の` : "";
+/**
+ * 確かめの呼び名（「タスク 0063 の「済にする」（確かめ ID: 12）」）。project は共通のチャットがほかのプロジェクトに出した確かめのときのプロジェクトの名前で、
+ * 番号・受け箱の前に付ける（「タスク kickoff 0063 の…」「kickoff の受け箱の候補「a.md」の…」）
+ */
+export function proposalText(p: TaskProposal, project: string | null = null): string {
+  const inbox = `${project === null ? "" : `${project} の`}受け箱の候補「${p.inbox_path}」の`;
+  const target = p.task_number !== null ? `タスク ${taskNumberLabel(p.task_number, project)} の` : p.inbox_path !== null ? inbox : "";
   return `${target}「${PROPOSAL_KIND_LABELS[p.payload.kind]}」${proposalMark(p.id)}`;
 }
 
+/** 確かめのプロジェクトの名前（ほかのプロジェクトの確かめだけ。自分のプロジェクトなら null。proposalText の project） */
+type ProposalProjectOf = (p: TaskProposal) => string | null;
+
+const ownProject: ProposalProjectOf = () => null;
+
 /** 押した結果の行（押した・［しない］で閉じた） */
-const resultLine = (p: TaskProposal): string => `  - ${proposalText(p)}→ ${p.status === "accepted" ? "利用者が押しました" : "利用者は［しない］で閉じました"}`;
+const resultLine = (p: TaskProposal, projectOf: ProposalProjectOf): string =>
+  `  - ${proposalText(p, projectOf(p))}→ ${p.status === "accepted" ? "利用者が押しました" : "利用者は［しない］で閉じました"}`;
 
 /** まだ押されていない確かめと、確かめの結果の行（どちらもなければ空） */
-function proposalLines(pending: readonly TaskProposal[], results: AiProposalResults): string[] {
+function proposalLines(pending: readonly TaskProposal[], results: AiProposalResults, projectOf: ProposalProjectOf = ownProject): string[] {
   const lines: string[] = [];
-  if (pending.length > 0) lines.push("- まだ押されていない確かめ（押すのは利用者）:", ...pending.map((p) => `  - ${proposalText(p)}`));
-  if (results.list.length > 0) lines.push(results.recent ? "- 最近の確かめの結果（前に伝えたものを含むことがあります）:" : "- 前に送ったあとの確かめの結果:", ...results.list.map(resultLine));
+  if (pending.length > 0) lines.push("- まだ押されていない確かめ（押すのは利用者）:", ...pending.map((p) => `  - ${proposalText(p, projectOf(p))}`));
+  if (results.list.length > 0)
+    lines.push(results.recent ? "- 最近の確かめの結果（前に伝えたものを含むことがあります）:" : "- 前に送ったあとの確かめの結果:", ...results.list.map((p) => resultLine(p, projectOf)));
   return lines;
 }
 
@@ -171,12 +182,13 @@ const USAGE_LINES = [
 
 /**
  * 送るたびに指示に添えるタスクの文脈。タスクにつながったチャットはタスクの中身と使い方、つながっていなくても
- * このチャットが出した確かめがあればそれを伝える（どちらもなければ null で、添えない）
+ * このチャットが出した確かめがあればそれを伝える（どちらもなければ null で、添えない）。
+ * projectOf: 共通のチャットがほかのプロジェクトに出した確かめの、番号の前に付けるプロジェクトの名前（省くと付けない）
  */
-export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } | null; otherPending: readonly TaskProposal[]; results: AiProposalResults }): string | null {
-  const { task, otherPending, results } = input;
+export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } | null; otherPending: readonly TaskProposal[]; results: AiProposalResults; projectOf?: ProposalProjectOf }): string | null {
+  const { task, otherPending, results, projectOf } = input;
   if (!task) {
-    const lines = proposalLines(otherPending, results);
+    const lines = proposalLines(otherPending, results, projectOf);
     return lines.length === 0 ? null : [CONTEXT_HEAD, "このチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:", ...lines].join("\n");
   }
   const { view, link } = task;
@@ -185,7 +197,7 @@ export function taskContext(input: { task: { view: AiTaskView; link: TaskLink } 
     CONTEXT_HEAD,
     `このチャットは、Kickoff のタスク「${taskTitle(view.summary)}」（ツールパネルの「タスク」の 1 件）の${LINK_TEXTS[link]}です。下はいまのタスクの中身です。`,
     ...taskBodyLines(view),
-    ...proposalLines([...view.pending, ...otherPending], results),
+    ...proposalLines([...view.pending, ...otherPending], results, projectOf),
     ...(hint ? [hint] : []),
     ...USAGE_LINES,
   ].join("\n");

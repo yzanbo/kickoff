@@ -100,7 +100,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   });
   // AI に渡すタスクの中身（送るたびの文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats });
-  const turnParts = createTaskTurnParts({ service, chats, views, log: k.log });
+  const turnParts = createTaskTurnParts({ service, chats, views, projectName: (id) => projectOf(id)?.name ?? null, log: k.log });
   deps.chat.addTurnContributor(turnParts.contributor);
   deps.chat.onForget((chatId) => {
     turnParts.forget(chatId);

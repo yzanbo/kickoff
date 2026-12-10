@@ -5,16 +5,19 @@ import type { BoardViewState } from "./layout";
 import { workplaceOf } from "@/foundation/ui/workplace/workplace";
 import { useWorktreesOf } from "@/foundation/ui/workplace/worktreesStore";
 import { useChatSearch } from "@/features/chat/ui";
+import { useProjects } from "@/features/projects/ui";
 
 /** カンバンの絞り込み（アーカイブ（覚えておく）・作業場所・名前の検索） */
 export function useKanbanFilters() {
-  const { view, patch } = useBoard();
+  const { kind, view, patch } = useBoard();
+  const { projectName } = useProjects();
   const archive = view.archive;
   const setArchive = (next: BoardViewState["archive"]) => patch({ archive: next });
   // 作業場所（ワークツリー）での絞り込み（"all" はすべて、"" は本体）
   const [worktree, setWorktree] = useState("all");
   const [query, setQuery] = useState("");
-  const search = useChatSearch(query);
+  // 全プロジェクトのボードはカードの番号の前にプロジェクトの名前を付けるので、その形（「kickoff 0063」）でも当たるようにする
+  const search = useChatSearch(query, kind === "all" ? projectName : undefined);
   return { archive, setArchive, worktree, setWorktree, query, setQuery, search };
 }
 

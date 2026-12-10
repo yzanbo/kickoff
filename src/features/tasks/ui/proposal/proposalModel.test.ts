@@ -31,6 +31,9 @@ test("問い: 種類ごと。戻す先はいまの状態から、受け箱の候
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), null), "戻しますか？");
   const inbox = proposal({ kind: "inbox_cancel", reason: "要らない" }, { task_number: null, inbox_path: "サイドバー/幅を覚える.md" });
   assert.equal(proposalQuestion(inbox, null), "受け箱の候補「幅を覚える」を取消にしますか？");
+  // 共通のチャットに出す、ほかのプロジェクトの確かめはプロジェクトの名前を前に付ける（タスクの確かめの問いは番号を持たないので変わらない）
+  assert.equal(proposalQuestion(inbox, null, "kickoff"), "kickoff の受け箱の候補「幅を覚える」を取消にしますか？");
+  assert.equal(proposalQuestion(proposal({ kind: "done" }), null, "kickoff"), "済にしますか？");
 });
 
 test("押せるか: 済んだ確かめ・空の取消の理由・ステップのないタスク化は押せない（ステップの数が分からない間は押せる）", () => {

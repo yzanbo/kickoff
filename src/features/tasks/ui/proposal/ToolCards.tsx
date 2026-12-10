@@ -4,18 +4,25 @@ import { ClipboardList } from "lucide-react";
 import { proposalIdOf } from "@shared/tasks/tools";
 import { useActionButton, useKnownChat } from "@/features/chat/ui";
 import type { ToolRowProps } from "@/features/conversation/ui";
+import { useProjects } from "@/features/projects/ui";
 import { unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
 import { useTaskProposal } from "@/features/tasks/ui/stores";
 import { ProposalCard } from "./ProposalCard";
 import { linkRowOf } from "./proposalModel";
 import { TaskNumberChip } from "./TaskNumberChip";
 
-/** propose_task: 結果の文の確かめ ID から、いまの確かめを読んで出す（押せる・押したあと。もうない・読めなければ理由を 1 行） */
-export function ProposalToolCard({ content }: ToolRowProps) {
+/**
+ * propose_task: 結果の文の確かめ ID から、いまの確かめを読んで出す（押せる・押したあと。もうない・読めなければ理由を 1 行）。
+ * 共通のチャットからほかのプロジェクトへ出した確かめは、番号の前にそのプロジェクトの名前を付ける（「kickoff 0063」）
+ */
+export function ProposalToolCard({ call, content }: ToolRowProps) {
   const { data, error } = useTaskProposal(proposalIdOf(content));
+  const chat = useKnownChat(call.use.chat_id);
+  const { projectName } = useProjects();
   if (data === null) return <p className="task-tool-note muted">この確かめはもうありません（タスクを消したため）</p>;
   if (!data) return error ? <p className="task-tool-note muted">確かめを読めませんでした（{error}）</p> : null;
-  return <ProposalCard proposal={data} showTarget />;
+  const project = chat && chat.project_id !== data.project_id ? projectName(data.project_id) || null : null;
+  return <ProposalCard proposal={data} showTarget project={project} />;
 }
 
 /**

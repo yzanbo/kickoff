@@ -492,20 +492,20 @@
 | TSK-016 | 1 件の画面の「チャット」（直のものの下に子・ファイルのチャット・アーカイブを畳む。×・右クリックで外す） | tasks | T:taskChatModel,M |
 | TSK-017 | 一覧の行に、つながるチャットの最も強い状態の点（重ねると状態ごとの数） | tasks | T:chatDotModel,M |
 | TSK-018 | チャットをほかのプロジェクトへ移すと外して記録に残す・タスクを消すとつながりだけ外れる | tasks | T:tasks/routes.chats |
-| TSK-019 | タスクのチャットの名前に番号と状態のバッジ（狭いと名前・バッジ・番号の順に省く。通知・メニューバー・ウィンドウの題・AI の display_title・スマホも） | chat | T:chatLabel,menubarModel,chatTabModel,M |
+| TSK-019 | タスクのチャットの名前に番号と状態のバッジ（狭いと名前・バッジ・番号の順に省く。通知・メニューバー・ウィンドウの題・AI の一覧・スマホも。全体の一覧・共通のチャットは前にプロジェクト名） | chat | T:chatLabel,menubarModel,chatTabModel,M |
 | TSK-020 | 名前を変える欄は番号を前に固定し、名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクの 1 件を開く | tasks | M |
 | TSK-023 | AI がタスク・受け箱を聞かずに読む・変える（確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびの指示にタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・受け箱。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
-| TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」（チャット・作業場所・頼む文を選ぶ。作業中は送信待ちへ・実行待ちは実行中へ） | tasks | T:tasks/routes.start,taskStartModel,M |
-| TSK-026 | ⚙ の「タスクの頼み方」（3 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,tasks/routes.start,M |
+| TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」（チャット・作業場所・頼む文を選ぶ。作業中は送信待ちへ・実行待ちは実行中へ） | tasks | T:routes.start,taskStartModel,M |
+| TSK-026 | ⚙ の「タスクの頼み方」（3 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の並び・タスクなしは下・済・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
-| TSK-028 | ボードの列「タスクの状態」（流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:board/layout,M |
+| TSK-028 | ボードの列「タスクの状態」（流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く）、タスクなしへ落とすと外す | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと受け箱の済・取消の候補に状態のバッジ | tasks | T:noteTaskModel,M |
-| TSK-031 | 見つからないノートの場所に番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（AI の open_note・ノートのリンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
-| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ）を一覧の上に出し、行のボタンか［まとめて取り込む］で取り込む（印は状態にして名前から外す・番号で始まる名前のチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
+| TSK-031 | 見つからないノートの番号付きのフォルダを、同じ番号のタスクのいまのフォルダで探し直す（AI の open_note・ノートのリンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
+| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ）を一覧の上に出し、行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前のチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（受け箱の候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 
 ## CODE コードと Git

@@ -1,11 +1,10 @@
 import "./ProposalCard.css";
-import { inboxItemName } from "@shared/tasks/names";
 import { PROPOSAL_KIND_LABELS, TASK_TEXT_MAX, type TaskProposal } from "@shared/tasks/types";
 import { Field } from "@/foundation/ui/kit/Field";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { useTaskDetail } from "@/features/tasks/ui/stores";
 import { ClosingOptions, ProposalBody } from "./ProposalBody";
-import { acceptBlock, asksReason, closesTask, proposalQuestion, proposalResultText } from "./proposalModel";
+import { acceptBlock, asksReason, closesTask, inboxTargetName, proposalQuestion, proposalResultText } from "./proposalModel";
 import { TaskNumberChip } from "./TaskNumberChip";
 import { useProposalCard } from "./useProposalCard";
 
@@ -15,10 +14,10 @@ function Badge() {
 }
 
 /** 対象（タスクは番号のチップと名前、受け箱の候補は名前）。1 件の画面ではそのタスクなので出さない */
-function Target({ proposal: p, name }: { proposal: TaskProposal; name: string | null }) {
+function Target({ proposal: p, name, project }: { proposal: TaskProposal; name: string | null; project: string | null }) {
   return (
     <span className="task-proposal-target">
-      {p.task_number !== null && <TaskNumberChip projectId={p.project_id} number={p.task_number} />}
+      {p.task_number !== null && <TaskNumberChip projectId={p.project_id} number={p.task_number} project={project} />}
       {name && <span className="task-proposal-target-name">{name}</span>}
     </span>
   );
@@ -28,17 +27,17 @@ function Target({ proposal: p, name }: { proposal: TaskProposal; name: string | 
  * まだ押されていない確かめ: 問い・AI の一言・種類ごとの中身・取消の理由の欄（AI の下書き入り。空なら押せない）・
  * 済と取消に添えるもの（アーカイブのチェック・ワークツリーを消す）・［〜にする］と［しない］
  */
-function PendingProposal({ proposal: p, showTarget }: { proposal: TaskProposal; showTarget: boolean }) {
+function PendingProposal({ proposal: p, showTarget, project }: { proposal: TaskProposal; showTarget: boolean; project: string | null }) {
   const detail = useTaskDetail(p.project_id, p.task_number).data ?? null;
   const s = useProposalCard(p);
-  const question = proposalQuestion(p, detail?.task ?? null);
+  const question = proposalQuestion(p, detail?.task ?? null, project);
   const block = acceptBlock(p, { reason: s.reason, steps: detail ? detail.steps.length : null });
   return (
     <div className="task-proposal card" role="group" aria-label={`AI の確かめ: ${question}`}>
       <div className="task-proposal-head">
         <Badge />
         <span className="task-proposal-question">{question}</span>
-        {showTarget && p.task_number !== null && <Target proposal={p} name={detail?.task.name ?? null} />}
+        {showTarget && p.task_number !== null && <Target proposal={p} name={detail?.task.name ?? null} project={project} />}
       </div>
       {p.note && <p className="task-proposal-text task-proposal-note">{p.note}</p>}
       <ProposalBody proposal={p} detail={detail} />
@@ -62,20 +61,25 @@ function PendingProposal({ proposal: p, showTarget }: { proposal: TaskProposal; 
 }
 
 /** 押したあとの 1 行（押した・しない・置き換わった・合わなくなった。タスクの 1 件は読まない） */
-function ProposalResult({ proposal: p, showTarget }: { proposal: TaskProposal; showTarget: boolean }) {
+function ProposalResult({ proposal: p, showTarget, project }: { proposal: TaskProposal; showTarget: boolean; project: string | null }) {
   return (
     <div className="task-proposal-result" data-status={p.status}>
       <Badge />
       <span className="task-proposal-result-text muted">{proposalResultText(p)}</span>
-      {showTarget && <Target proposal={p} name={p.inbox_path === null ? null : `受け箱の候補「${inboxItemName(p.inbox_path)}」`} />}
+      {showTarget && <Target proposal={p} name={p.inbox_path === null ? null : inboxTargetName(p.inbox_path, project)} project={project} />}
     </div>
   );
 }
 
 /**
  * 確かめのカード（チャットの行の下・1 件の画面・受け箱の候補の行の下で同じ）。まだ押されていなければ押せるカード、押したあとは結果の 1 行。
- * showTarget: 対象のタスク・候補を見出しに出す（チャットの行。1 件の画面・候補の行の下では、その対象なので出さない）
+ * showTarget: 対象のタスク・候補を見出しに出す（チャットの行。1 件の画面・候補の行の下では、その対象なので出さない）。
+ * project: 共通のチャットからほかのプロジェクトへ出した確かめで、番号・受け箱の候補の前に付けるプロジェクトの名前（「kickoff 0063」）
  */
-export function ProposalCard({ proposal, showTarget }: { proposal: TaskProposal; showTarget: boolean }) {
-  return proposal.status === "pending" ? <PendingProposal proposal={proposal} showTarget={showTarget} /> : <ProposalResult proposal={proposal} showTarget={showTarget} />;
+export function ProposalCard({ proposal, showTarget, project = null }: { proposal: TaskProposal; showTarget: boolean; project?: string | null }) {
+  return proposal.status === "pending" ? (
+    <PendingProposal proposal={proposal} showTarget={showTarget} project={project} />
+  ) : (
+    <ProposalResult proposal={proposal} showTarget={showTarget} project={project} />
+  );
 }

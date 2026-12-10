@@ -30,6 +30,9 @@ test("確かめ: 対象と種類と印（印から ID を読める）。押し�
   assert.equal(proposalIdOf(text), 12);
   assert.equal(proposalIdOf("何も出していない"), null);
   assert.equal(proposalText(makeTaskProposal(3, { task_number: null, inbox_path: "案.md", payload: { kind: "inbox_cancel", reason: "重複" } })), "受け箱の候補「案.md」の「候補を取消にする」（確かめ ID: 3）");
+  // 共通のチャットがほかのプロジェクトに出した確かめは、番号・受け箱の前にプロジェクトの名前
+  assert.equal(proposalText(makeTaskProposal(12), "kickoff"), "タスク kickoff 0001 の「済にする」（確かめ ID: 12）");
+  assert.equal(proposalText(makeTaskProposal(3, { task_number: null, inbox_path: "案.md", payload: { kind: "inbox_done" } }), "kickoff"), "kickoff の受け箱の候補「案.md」の「候補を済にする」（確かめ ID: 3）");
   const older = makeTaskProposal(1, { status: "accepted", resolved_at: "2026-12-02T00:00:00Z" });
   const newer = makeTaskProposal(2, { status: "rejected", resolved_at: "2026-12-03T00:00:00Z" });
   const list = [older, makeTaskProposal(3), newer, makeTaskProposal(4, { status: "replaced", resolved_at: "2026-12-04T00:00:00Z" }), older];
@@ -85,6 +88,9 @@ test("指示に添える文脈: タスクのチャットは中身・確かめ・
     "  - タスク 0001 の「済にする」（確かめ ID: 8）→ 利用者は［しない］で閉じました",
   ]);
   assert.equal(taskContext({ task: null, otherPending: [], results: { list: [], recent: true } }), null);
+  // projectOf: 共通のチャットがほかのプロジェクトに出した確かめだけ、番号の前にプロジェクトの名前を付ける
+  const mixed = taskContext({ task: null, otherPending: [makeTaskProposal(5, { project_id: 2 }), makeTaskProposal(6)], results: { list: [], recent: true }, projectOf: (p) => (p.project_id === 2 ? "kickoff" : null) }) ?? "";
+  assert.match(mixed, /  - タスク kickoff 0001 の「済にする」（確かめ ID: 5）\n  - タスク 0001 の「済にする」（確かめ ID: 6）/);
 });
 
 test("ツールの結果: 一覧は除いた数・探した文・受け箱・取り込み待ち、1 件はタスクのチャットとこのチャットのつながり", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { compareTasks, type TaskState } from "./chatTask";
+import { compareTasks, taskNumberLabel, type TaskState } from "./chatTask";
 
 test("一覧の並び: 実行中 → 実行待ち → 検討中 → 済 → 取消。中は番号の小さい順、済・取消は新しい順", () => {
   const t = (number: number, state: TaskState, at = "2026-12-01T00:00:00.000Z") => ({ number, state, state_changed_at: at });
@@ -17,4 +17,11 @@ test("一覧の並び: 実行中 → 実行待ち → 検討中 → 済 → 取�
     list.map((x) => x.number),
     [2, 10, 9, 5, 4, 3, 7],
   );
+});
+
+test("taskNumberLabel: ほかのプロジェクトと区別が要る所はプロジェクトの名前を前に付け、なければ番号だけ", () => {
+  assert.equal(taskNumberLabel(63, "kickoff"), "kickoff 0063");
+  assert.equal(taskNumberLabel(1, "共通"), "共通 0001");
+  assert.equal(taskNumberLabel(63, null), "0063");
+  assert.equal(taskNumberLabel(63, ""), "0063");
 });

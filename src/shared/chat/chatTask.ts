@@ -36,6 +36,12 @@ export const NO_TASK_LABEL = "タスクなし";
 /** タスクの番号の表示（4 桁にそろえ、超えたらそのまま。10000 は 9999 の次） */
 export const formatTaskNumber = (n: number): string => String(n).padStart(4, "0");
 
+/**
+ * ほかのプロジェクトと区別が要る所（全プロジェクトの画面・⌘K・共通のチャット）の番号: 前にプロジェクトの名前を付ける（「kickoff 0063」「共通 0001」）。
+ * project が null・空なら番号だけ（そのタスクのプロジェクトの中の画面）
+ */
+export const taskNumberLabel = (number: number, project: string | null): string => (project ? `${project} ${formatTaskNumber(number)}` : formatTaskNumber(number));
+
 /** チャットとタスクのつながり方（direct = 直につないだ・inherited = 親から引き継いだ子チャット・孫チャット・file = タスクのフォルダの中のファイルのノートのチャット） */
 export const TASK_LINKS = ["direct", "inherited", "file"] as const;
 export type TaskLink = (typeof TASK_LINKS)[number];

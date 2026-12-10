@@ -16,10 +16,11 @@ function TaskNumber({ number }: { number: string }) {
  * - 既定: 1 行に並べ、狭いときは名前だけを省略する（番号とバッジは切らない）
  * - nameClassName: 番号と名前をその入れ物に入れ、状態のバッジは入れ物の外の後ろに置く（名前を 2 行で省く・チップに収めるなど、折り返し・省き方を使う側の CSS で決める所。
  *   番号は名前の文の頭なので省いても残り、バッジは省く名前と一緒に切れない。ボードのカード・子チャットのカード・チャットのチップ）
- * タスクのないチャットと withTask が false（どのタスクかが見出しなどにもう出ている所）は、名前の文だけ（nameClassName があればその入れ物に入れる）
+ * タスクのないチャットと withTask が false（どのタスクかが見出しなどにもう出ている所）は、名前の文だけ（nameClassName があればその入れ物に入れる）。
+ * project: ほかのプロジェクトと区別が要る所（全プロジェクトの画面・⌘K・共通のチャット）で、番号の前に付けるプロジェクトの名前（「kickoff 0063」）
  */
-export function ChatLabel({ chat, withTask = true, nameClassName }: { chat: ChatLabelSource; withTask?: boolean; nameClassName?: string }) {
-  const parts = chatLabelParts(chat, "ui");
+export function ChatLabel({ chat, withTask = true, nameClassName, project = null }: { chat: ChatLabelSource; withTask?: boolean; nameClassName?: string; project?: string | null }) {
+  const parts = chatLabelParts(chat, "ui", { project });
   const task = withTask && parts.number !== null && parts.state !== null ? { number: parts.number, state: parts.state } : null;
   if (nameClassName !== undefined) {
     return (

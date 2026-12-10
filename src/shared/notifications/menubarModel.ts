@@ -49,7 +49,7 @@ const STATUS_RANK = new Map<CountedColumn, number>(MENUBAR_STATUS_ORDER.map((c, 
 const byStatus = (a: MenubarChat, b: MenubarChat): number => (STATUS_RANK.get(a.column) ?? 0) - (STATUS_RANK.get(b.column) ?? 0) || byRecent(a, b);
 
 function section(label: string, chats: MenubarChat[], names: ReadonlyMap<number, string>, head: Pick<MenubarSection, "column" | "projectId">): MenubarSection {
-  const rows = chats.slice(0, MENUBAR_ROWS_PER_SECTION).map((chat) => ({ chatId: chat.id, title: chatLabelText(chat, "ui", MENUBAR_TITLE_MAX), column: chat.column, projectId: chat.projectId, projectName: names.get(chat.projectId) ?? "" }));
+  const rows = chats.slice(0, MENUBAR_ROWS_PER_SECTION).map((chat) => ({ chatId: chat.id, title: chatLabelText(chat, "ui", { maxName: MENUBAR_TITLE_MAX }), column: chat.column, projectId: chat.projectId, projectName: names.get(chat.projectId) ?? "" }));
   return { label, ...head, rows, more: chats.length - rows.length };
 }
 

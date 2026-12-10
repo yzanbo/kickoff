@@ -4,6 +4,7 @@
 // タスクのない・確かめも出していないチャットと、手で圧縮する実行には添えない
 import type { TurnContributor } from "@/features/chat/core/index";
 import type { Log } from "@/foundation/core/kernel";
+import type { TaskProposal } from "@shared/tasks/types";
 import { answeredProposals, taskContext, type AiProposalResults, type AiTaskView } from "./aiText";
 import type { TaskAiViews } from "./aiView";
 import type { TaskChats } from "./chats";
@@ -18,6 +19,8 @@ export interface TaskTurnDeps {
   service: Pick<TaskService, "records">;
   chats: Pick<TaskChats, "linkOf">;
   views: Pick<TaskAiViews, "taskView" | "visible">;
+  /** プロジェクトの名前（共通のチャットがほかのプロジェクトに出した確かめの番号の前に付ける。ないプロジェクトは null） */
+  projectName: (projectId: number) => string | null;
   log: Log;
 }
 
@@ -51,7 +54,9 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
           return null;
         });
       }
-      const text = taskContext({ task: linked && view ? { view, link: linked.link } : null, otherPending, results });
+      // 共通のチャットがほかのプロジェクトに出した確かめは、番号の前にそのプロジェクトの名前を付ける（共通のチャットでは番号だけなら共通のタスク）
+      const projectOf = (p: TaskProposal) => (p.project_id === chat.project_id ? null : d.projectName(p.project_id));
+      const text = taskContext({ task: linked && view ? { view, link: linked.link } : null, otherPending, results, projectOf });
       return text ? { turnContext: text } : null;
     },
   };

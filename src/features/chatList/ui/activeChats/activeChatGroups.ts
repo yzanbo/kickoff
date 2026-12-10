@@ -77,9 +77,10 @@ export function activeChatGroups<D extends ActiveDraft>({ chats, drafts, query, 
   const allowed = new Set(projects.map((p) => p.id));
   const inFilter = (projectId: number) => allowed.has(projectId);
   const matches = (title: string, projectId: number) => inFilter(projectId) && (!q || `${title} ${projectName(projectId)}`.toLowerCase().includes(q));
-  // 状態ごとのまとまり（作業中・回答待ち・未読・失敗。アーカイブしたもの・既読は入れない。中は最後に動いた順）。タスクのチャットは番号でも当たる
+  // 状態ごとのまとまり（作業中・回答待ち・未読・失敗。アーカイブしたもの・既読は入れない。中は最後に動いた順）。
+  // タスクのチャットは番号でも、前にプロジェクトの名前を付けた番号（「kickoff 0063」）でも当たる
   const allSections = chatsByState(
-    chats.filter((chat) => matches(chatSearchText(chat), chat.project_id)),
+    chats.filter((chat) => matches(chatSearchText(chat, { project: projectName(chat.project_id) }), chat.project_id)),
     pending,
   );
   const allDrafts = drafts.filter((d) => matches(draftTitleOf(d), d.projectId));

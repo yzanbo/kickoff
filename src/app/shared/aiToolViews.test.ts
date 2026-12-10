@@ -112,6 +112,18 @@ test("AI のタスクのツール: 行はどのタスク・候補に何をした
   assert.equal(describe(TASK_TOOLS.propose, { kind: "inbox_cancel", inbox_path: "案.md", reason: "重複" }), "タスクの確かめを出す: 受け箱の 案.md 候補を取消にする");
 });
 
+test("AI のタスクのツール: 共通のチャットがほかのプロジェクトを指した行は、番号の前にプロジェクトの名前（ID で指せば ID）を付ける", () => {
+  const describe = (tool: (typeof TASK_TOOLS)[keyof typeof TASK_TOOLS], input: Record<string, unknown>) => describeTool(aiToolId(tool), input);
+  assert.equal(describe(TASK_TOOLS.read, { number: 63, project: "kickoff" }), "タスクを読む: kickoff 0063");
+  assert.equal(describe(TASK_TOOLS.edit, { kind: "add_step", number: 63, project: 3 }), "タスクを変える: プロジェクト ID 3 0063 ステップを足す");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "done", number: 1, project: "共通" }), "タスクの確かめを出す: 共通 0001 済にする");
+  assert.equal(describe(TASK_TOOLS.propose, { kind: "inbox_done", inbox_path: "案.md", project: "kickoff" }), "タスクの確かめを出す: kickoff の受け箱の 案.md 候補を済にする");
+  assert.equal(describe(TASK_TOOLS.list, { project: "kickoff" }), "タスクの一覧を見る: kickoff");
+  assert.equal(describe(TASK_TOOLS.list, { project: "kickoff", query: "設計" }), "タスクの一覧を見る: kickoff の「設計」");
+  assert.equal(describe(TASK_TOOLS.inbox, { kind: "add", title: "案", project: "kickoff" }), "受け箱を変える: 候補を足す: kickoff の案");
+  assert.equal(describe(TASK_TOOLS.create, { name: "設計", project: "kickoff" }), "タスクを作る: kickoff の設計");
+});
+
 test("ブラウザと DB のツールは表示名と記録の行の 1 文で出す", () => {
   assert.equal(describeTool("mcp__kickoff_browser__browser_open", { url: "http://localhost:3000" }), "ページを開く: http://localhost:3000");
   assert.equal(describeTool("mcp__kickoff_browser__browser_click", { ref: 3 }), "ページをクリック: ref 3");

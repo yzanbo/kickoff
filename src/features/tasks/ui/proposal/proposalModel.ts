@@ -6,9 +6,12 @@ import { inboxItemName } from "@shared/tasks/names";
 import { PROPOSAL_KIND_LABELS, type InboxItem, type TaskDetail, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 import { NEED_STEPS } from "@/features/tasks/ui/taskStateModel";
 
-/** 確かめの問い（「済にしますか？」。受け箱の候補は名前を入れる。戻す先はいまの状態から） */
-export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state"> | null): string {
-  const inbox = p.inbox_path === null ? "" : `受け箱の候補「${inboxItemName(p.inbox_path)}」を`;
+/** 受け箱の候補の呼び名（「受け箱の候補「名前」」。project はほかのプロジェクトの確かめのときのプロジェクトの名前で、前に「kickoff の」を付ける） */
+export const inboxTargetName = (path: string, project: string | null = null): string => `${project ? `${project} の` : ""}受け箱の候補「${inboxItemName(path)}」`;
+
+/** 確かめの問い（「済にしますか？」。受け箱の候補は名前を入れる（project は inboxTargetName）。戻す先はいまの状態から） */
+export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state"> | null, project: string | null = null): string {
+  const inbox = p.inbox_path === null ? "" : `${inboxTargetName(p.inbox_path, project)}を`;
   switch (p.payload.kind) {
     case "confirm_steps":
       return "タスク化しますか？";

@@ -17,7 +17,7 @@ import { ProjectChip } from "@/features/projects/ui";
 interface Props {
   chat: Chat;
   state: AgentState;
-  /** 全プロジェクトのボードでは、プロジェクトのバッジを出す */
+  /** 全プロジェクトのボードでは、プロジェクトのバッジを出し、タスクの番号の前に付ける */
   projectName?: string;
   /** 回答待ちの数 */
   pending?: number;
@@ -96,8 +96,9 @@ export function CardTimes({ chat, show, active: givenActive }: Pick<Props, "chat
  */
 export function ChatCardContent({ layout, chat, state, projectName, pending = 0, rename, show, item }: Props & { layout: "card" | "row" | "feed"; item?: FeedItem }) {
   const mark = show("state") && <StatusSlot state={state} unread={busyWithUnread(chat, state)} />;
-  // タスクのチャットは、番号を名前の文の頭に（2 行に折り返して省いても残る）、状態のバッジを名前の横に（省く名前と分けて切らない）
-  const title = (className: string) => (rename ? <ChatTitleInput chat={chat} editor={rename} /> : <ChatLabel chat={chat} nameClassName={className} />);
+  // タスクのチャットは、番号を名前の文の頭に（2 行に折り返して省いても残る）、状態のバッジを名前の横に（省く名前と分けて切らない）。
+  // 全プロジェクトのボード（projectName がある）は、番号の前にプロジェクトの名前を付ける（「kickoff 0063」）
+  const title = (className: string) => (rename ? <ChatTitleInput chat={chat} editor={rename} /> : <ChatLabel chat={chat} nameClassName={className} project={projectName || null} />);
   if (layout === "feed")
     return (
       <>
