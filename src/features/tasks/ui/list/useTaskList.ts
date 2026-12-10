@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { isClosedState, LIST_STATE_ORDER } from "@shared/chat/chatTask";
 import { inboxNotePath } from "@shared/tasks/names";
-import { TASK_SEARCH_MAX, type InboxItem, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
+import { queryWords } from "@shared/tasks/search";
+import { TASK_SEARCH_MAX, type InboxItem, type PendingFolder, type TaskSearchResult, type TaskState, type TaskSummary } from "@shared/tasks/types";
 import { useDebouncedSearch } from "@/foundation/ui/hooks/useDebouncedSearch";
 import { useFolds } from "@/foundation/ui/hooks/useFold";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
@@ -12,15 +13,18 @@ import { taskChatStates } from "@/features/tasks/ui/chatDotModel";
 import { reloadTaskBoard, useTaskBoard } from "@/features/tasks/ui/stores";
 import { addInboxItem, inboxToTask } from "@/features/tasks/ui/taskActions";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
+import { importPendingFolders, trashPendingFolder } from "./pendingActions";
+import { needsImportConfirm } from "./pendingModel";
 
 /** 右クリックした行 */
-export type ListMenuTarget = { kind: "task"; task: TaskSummary } | { kind: "inbox"; item: InboxItem };
+export type ListMenuTarget = { kind: "task"; task: TaskSummary } | { kind: "inbox"; item: InboxItem } | { kind: "pending"; folder: PendingFolder };
 
 /** 打つのが止まってから探すまで（ms） */
 const SEARCH_DELAY_MS = 250;
 
 /** まとまりの開閉の覚え（ui:fold の place "tasks" の中のキー。プロジェクトごとに覚える） */
 export const foldKey = {
+  pending: (projectId: number) => `${projectId}:pending`,
   inbox: (projectId: number) => `${projectId}:inbox`,
   closed: (projectId: number) => `${projectId}:inbox-closed`,
   heading: (projectId: number, heading: string) => `${projectId}:heading:${heading}`,
@@ -45,9 +49,9 @@ export function useTaskList(nav: TaskNav) {
   const searching = query.trim() !== "";
   const hits: TaskSearchResult | null = searching ? (search.results[0] ?? null) : null;
   // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
-  const view = board.data && (!searching || hits) ? boardView(board.data, hits) : null;
+  const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const headings = board.data?.inbox_headings ?? [];
-  const keys = [foldKey.inbox(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...LIST_STATE_ORDER.map((s) => foldKey.state(projectId, s))];
+  const keys = [foldKey.pending(projectId), foldKey.inbox(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...LIST_STATE_ORDER.map((s) => foldKey.state(projectId, s))];
   const folds = useFolds("tasks", keys);
   const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
   const menu = useContextMenu<ListMenuTarget>();
@@ -87,6 +91,14 @@ export function useTaskList(nav: TaskNav) {
       const detail = await inboxToTask(projectId, item);
       if (detail) nav.openTask(detail.task.number);
     },
+    /** 取り込み待ちを 1 つ取り込んで、その 1 件の画面を開く（名前が変わるときだけ確かめる） */
+    importFolder: async (folder: PendingFolder) => {
+      const number = (await importPendingFolders(projectId, [folder], { confirm: needsImportConfirm(folder) }))?.imported[0];
+      if (number !== undefined) nav.openTask(number);
+    },
+    /** 取り込み待ちをまとめて取り込む（番号・名前・状態・つなぐチャットを確かめてから。一覧のまま） */
+    importAll: (list: readonly PendingFolder[]) => importPendingFolders(projectId, list, { confirm: true }),
+    trashPending: (folder: PendingFolder) => trashPendingFolder(projectId, folder),
   };
 }
 

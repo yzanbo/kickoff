@@ -1,10 +1,11 @@
-import type { InboxItem, TaskSummary } from "@shared/tasks/types";
+import type { InboxItem, PendingFolder, TaskSummary } from "@shared/tasks/types";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { deleteTask, moveTaskState, setInboxState, trashInboxItem } from "@/features/tasks/ui/taskActions";
 import { stateActionsOf, taskTitle } from "@/features/tasks/ui/taskStateModel";
-import type { TaskListState } from "./useTaskList";
+import { importLabelOf } from "./pendingModel";
+import type { ListMenuTarget, TaskListState } from "./useTaskList";
 
 /** タスクの行の右クリック: 開く・状態を移す・消す */
 function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
@@ -65,14 +66,38 @@ function InboxItems({ s, item }: { s: TaskListState; item: InboxItem }) {
   ]);
 }
 
+/** 取り込み待ちの行の右クリック: 取り込む（同じ番号のタスクがあれば押せない）・フォルダをゴミ箱に入れる（同じ番号のフォルダを片付けるときなど） */
+function PendingItems({ s, folder }: { s: TaskListState; folder: PendingFolder }) {
+  return menuGroups([
+    [
+      <MenuItem key="import" disabled={folder.duplicate} title={folder.duplicate ? "同じ番号のタスクがあるので取り込めません" : undefined} onSelect={() => void s.importFolder(folder)}>
+        {importLabelOf(folder)}
+      </MenuItem>,
+    ],
+    [
+      <MenuItem key="trash" danger onSelect={() => void s.trashPending(folder)}>
+        ゴミ箱に入れる…
+      </MenuItem>,
+    ],
+  ]);
+}
+
+/** メニューの読み上げの名前 */
+function menuLabelOf(target: ListMenuTarget): string {
+  if (target.kind === "task") return `タスク「${taskTitle(target.task)}」`;
+  return target.kind === "inbox" ? `候補「${target.item.name}」` : `取り込み待ち「${target.folder.folder}」`;
+}
+
 /** 一覧の行の右クリックのメニュー */
 export function TaskListMenu({ s }: { s: TaskListState }) {
   const { menu } = s.menu;
   if (!menu) return null;
   const target = menu.value;
   return (
-    <PopupMenu at={menu.at} label={target.kind === "task" ? `タスク「${taskTitle(target.task)}」` : `候補「${target.item.name}」`} onClose={s.menu.close}>
-      {target.kind === "task" ? <TaskItems s={s} task={target.task} /> : <InboxItems s={s} item={target.item} />}
+    <PopupMenu at={menu.at} label={menuLabelOf(target)} onClose={s.menu.close}>
+      {target.kind === "task" && <TaskItems s={s} task={target.task} />}
+      {target.kind === "inbox" && <InboxItems s={s} item={target.item} />}
+      {target.kind === "pending" && <PendingItems s={s} folder={target.folder} />}
     </PopupMenu>
   );
 }

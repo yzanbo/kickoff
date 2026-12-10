@@ -10,6 +10,7 @@ import { parseId } from "@/foundation/core/http/input";
 import { idsBody } from "@/foundation/core/http/zodParts";
 import type { TaskChats } from "./chats";
 import type { TaskEdits } from "./edits";
+import type { TaskImports } from "./imports";
 import type { TaskProposals } from "./proposals";
 import type { TaskService } from "./service";
 import type { TaskStart } from "./start";
@@ -25,6 +26,7 @@ import {
   proposalAnswerSchema,
   refPatchSchema,
   stepPatchSchema,
+  taskImportSchema,
   taskPatchSchema,
   taskPromptSchema,
 } from "./schemas";
@@ -43,8 +45,17 @@ const kindParam: Param<TaskPromptKind> = {
   },
 };
 
-export function taskRoutes(d: { projectParam: Param<Project>; service: TaskService; structure: TaskStructure; edits: TaskEdits; proposals: TaskProposals; chats: TaskChats; start: TaskStart }) {
-  const { service: s, structure, edits, proposals, chats, start } = d;
+export function taskRoutes(d: {
+  projectParam: Param<Project>;
+  service: TaskService;
+  structure: TaskStructure;
+  edits: TaskEdits;
+  proposals: TaskProposals;
+  chats: TaskChats;
+  start: TaskStart;
+  imports: TaskImports;
+}) {
+  const { service: s, structure, edits, proposals, chats, start, imports } = d;
   return implement(taskContract, {
     context: { projectId: d.projectParam, number: numberParam, stepId: numberParam, refId: numberParam, proposalId: numberParam, chatId: numberParam, kind: kindParam },
     "GET /api/projects/:projectId/tasks": { run: ({ projectId }) => s.board(projectId) },
@@ -139,6 +150,7 @@ export function taskRoutes(d: { projectParam: Param<Project>; service: TaskServi
     "POST /api/projects/:projectId/tasks/:number/new-chat": { body: newTaskChatSchema, run: ({ projectId, number, body }) => start.newChat(projectId, number, body) },
     "GET /api/projects/:projectId/task-prompts": { run: ({ projectId }) => start.prompts(projectId) },
     "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
+    "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },
     "POST /api/projects/:projectId/inbox": { body: newInboxSchema, run: ({ projectId, body }) => structure.addInbox(projectId, body) },
     "PATCH /api/projects/:projectId/inbox": { body: inboxPatchSchema, run: ({ projectId, body }) => edits.inbox.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
     "GET /api/projects/:projectId/task-proposals": { run: ({ projectId }) => proposals.pending(projectId) },

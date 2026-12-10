@@ -1,0 +1,51 @@
+// 取り込み待ち（タスクの置き場にあるのに DB にない、番号付きのフォルダ）の一覧の中身: 控え・名前の頭の印・取り込むときにつなぐチャット
+import type { Chat } from "@shared/chat/types";
+import type { Project } from "@shared/projects/types";
+import { numberedChatTitle } from "@shared/tasks/importing";
+import { stripTaskMark, taskNameOf } from "@shared/tasks/names";
+import type { PendingChat, PendingFolder } from "@shared/tasks/types";
+import { readTaskBackup } from "./backup";
+import type { FolderResolution } from "./folders";
+
+/** 番号ごとの、取り込むときにつなぐチャット（index.ts が chat の店とつながりで組む importChatsOf） */
+export type ImportChats = (project: Project, numbers: ReadonlySet<number>) => Map<number, PendingChat[]>;
+
+/**
+ * 番号ごとの、取り込むときにつなぐチャット: 名前がその番号で始まり、いまどのタスクにもつながっていないもの（直につないだ・ノートの場所・親からの
+ * 引き継ぎのどれでも、つながっていれば取らない）。名前で絞ってから、当たったものだけつながりを決める（決めるのは家系をたどるので）
+ */
+export function importChatsOf(listChats: () => readonly Chat[], numbers: ReadonlySet<number>, taskIdOf: (chat: Chat) => number | null): Map<number, PendingChat[]> {
+  const out = new Map<number, PendingChat[]>();
+  if (numbers.size === 0) return out;
+  for (const chat of [...listChats()].sort((a, b) => a.id - b.id)) {
+    const parsed = numberedChatTitle(chat.title);
+    if (!parsed || !numbers.has(parsed.number) || taskIdOf(chat) !== null) continue;
+    out.set(parsed.number, [...(out.get(parsed.number) ?? []), { id: chat.id, title: chat.title, archived: chat.archived_at !== null }]);
+  }
+  return out;
+}
+
+/** 取り込み待ちの一覧（並びは置き場を読んだ順。同じ番号のタスクがあって取り込めないものにはチャットを添えない） */
+export async function pendingFoldersOf(
+  r: { folderPathOf(project: Project, folder: string): string; importChats: ImportChats },
+  project: Project,
+  pending: FolderResolution["pending"],
+): Promise<PendingFolder[]> {
+  const chats = r.importChats(project, new Set(pending.filter((p) => !p.duplicate).map((p) => p.number)));
+  const out: PendingFolder[] = [];
+  for (const p of pending) {
+    const backup = await readTaskBackup(r.folderPathOf(project, p.folder));
+    const { name, mark } = stripTaskMark(taskNameOf(p.folder));
+    const steps = backup?.steps ?? [];
+    out.push({
+      folder: p.folder,
+      number: p.number,
+      name,
+      mark,
+      backup: backup ? { state: backup.state, steps_total: steps.length, steps_checked: steps.filter((s) => s.checked_at).length } : null,
+      duplicate: p.duplicate,
+      chats: p.duplicate ? [] : (chats.get(p.number) ?? []),
+    });
+  }
+  return out;
+}

@@ -1,13 +1,13 @@
 // タスクの置き場のものを作る・名前を変える・消す（番号を付けてフォルダを作る・受け箱の候補をフォルダへ移す）と、ノートの移動・ゴミ箱への追従。
 // フォルダとファイルの操作はノートの操作の道を通す（ノートのチャットが付いていき、知らせの notes も出る）
-import fs from "node:fs/promises";
 import type { Project } from "@shared/projects/types";
 import type { Actor, InboxItem, NewInboxBody, NewTaskBody } from "@shared/tasks/types";
-import { TASK_ROOT, inboxNotePath, inboxRelOf, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath } from "@shared/tasks/names";
+import { TASK_ROOT, inboxNotePath, inboxRelOf, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import { isUnder } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
-import { taskNameOf, type TaskNotes, type TaskService } from "./service";
+import { moveTaskFolder } from "./folderRename";
+import type { TaskNotes, TaskService } from "./service";
 
 /** 見出し（受け箱の中のフォルダ）の形をそろえる（「/」で区切った名前ごとに使えない文字を置き換え、空の名前は除く） */
 function normalizeHeading(heading: string): string | null {
@@ -116,15 +116,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
         const { summary } = await s.summaryOf(project, number);
         if (summary.folder_missing) throw new Conflict("フォルダが見つからないので、名前を変えられません");
         const current = s.require(project, number).folder;
-        // 中のフォルダと同じ名前のファイル（拡張子は問わない）を先に変える
-        const entries = await fs.readdir(s.folderPathOf(project, current), { withFileTypes: true });
-        for (const e of entries) {
-          if (!e.isFile() || e.name.startsWith(".")) continue;
-          const dot = e.name.lastIndexOf(".");
-          const [stem, ext] = dot > 0 ? [e.name.slice(0, dot), e.name.slice(dot)] : [e.name, ""];
-          if (stem === oldName) await notes.move(project, taskFolderPath(current, e.name), taskFolderPath(current, `${name}${ext}`));
-        }
-        await notes.move(project, taskFolderPath(current), taskFolderPath(folder));
+        await moveTaskFolder(notes, project, { dir: s.folderPathOf(project, current), from: current, to: folder, fromName: oldName, toName: name });
         const row = s.tasks.update(t.id, { folder });
         s.records.events.add(t.id, actor, { kind: "renamed", from: oldName, to: name });
         await s.afterTaskChange(project, row, { chats: true });

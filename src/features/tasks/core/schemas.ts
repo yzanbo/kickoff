@@ -20,6 +20,8 @@ export const refPatchSchema = z.object({ memo: text.nullable() });
 export const newInboxSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional() });
 export const inboxPatchSchema = z.object({ path: repoPath, state: z.enum(INBOX_STATES), cancel_reason: reason.optional() });
 export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional(), archive_chats: z.boolean().optional() });
+/** 取り込むフォルダの名前（タスクの置き場の中の名前。あるかはコアが確かめる） */
+export const taskImportSchema = z.object({ folders: z.array(z.string().min(1).max(1000)).min(1).max(10_000) });
 export const linkChatSchema = z.object({ chat_id: z.number().int().positive(), relink: z.boolean().optional() });
 /** 頼み方（null・空は既定に戻す） */
 export const taskPromptSchema = z.object({ text: text.nullable() });

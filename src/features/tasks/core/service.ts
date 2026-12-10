@@ -6,9 +6,9 @@ import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { compareTasks } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
-import { INBOX_FOLDER, TASK_ROOT, inboxItemName, parseTaskFolder, stripTaskMark } from "@shared/tasks/names";
+import { INBOX_FOLDER, TASK_ROOT, inboxItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
-import type { InboxItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
+import type { InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
@@ -18,6 +18,7 @@ import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createTaskStore, type TaskRow } from "./db/tasks";
 import { createSerialWriter, readTaskBackup, writeInboxBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
+import { pendingFoldersOf, type ImportChats } from "./pending";
 
 /** ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る） */
 export interface TaskNotes {
@@ -39,12 +40,11 @@ export interface TaskServiceDeps {
   chatsOf(project: Project, task: TaskRow): Chat[];
   /** タスクの名前・状態・フォルダが変わったとき、タスクのチャットの表示を知らせ直す（previous = 変える前のタスクのチャットの ID。外れたものも知らせる） */
   chatsChanged(project: Project, taskIds: readonly number[], previous?: readonly number[]): void;
+  /** 番号ごとの、取り込むときにつなぐチャット（取り込み待ちの一覧に添える） */
+  importChats: ImportChats;
 }
 
 export type TaskService = ReturnType<typeof createTaskService>;
-
-/** フォルダの名前からタスクの名前（番号より後ろ。番号がなければ名前のまま） */
-export const taskNameOf = (folder: string): string => parseTaskFolder(folder)?.name ?? folder;
 
 const countBy = <T>(list: readonly T[], key: (x: T) => string | number | null): Map<string | number, number> => {
   const out = new Map<string | number, number>();
@@ -231,26 +231,12 @@ export function createTaskService(deps: TaskServiceDeps) {
         .map((t) => summarize(t, resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0))
         .sort(compareTasks);
       const rows = new Map(inbox.list(project.id).map((r) => [r.path, r]));
-      const pending: PendingFolder[] = [];
-      for (const p of resolution.pending) {
-        const backup = await readTaskBackup(folderPathOf(project, p.folder));
-        const { name, mark } = stripTaskMark(taskNameOf(p.folder));
-        const steps = backup?.steps ?? [];
-        pending.push({
-          folder: p.folder,
-          number: p.number,
-          name,
-          mark,
-          backup: backup ? { state: backup.state, steps_total: steps.length, steps_checked: steps.filter((s) => s.checked_at).length } : null,
-          duplicate: p.duplicate,
-        });
-      }
       return {
         exists: scan.exists,
         tasks: list,
         inbox: scan.inboxFiles.map((rel) => inboxItemOf(rel, rows.get(rel), byInbox.get(rel) ?? 0)),
         inbox_headings: scan.inboxDirs,
-        pending,
+        pending: await pendingFoldersOf({ folderPathOf, importChats: deps.importChats }, project, resolution.pending),
       };
     },
     summaryOf,

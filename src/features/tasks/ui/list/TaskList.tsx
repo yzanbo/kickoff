@@ -8,6 +8,7 @@ import { isEmptyView } from "@/features/tasks/ui/boardModel";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskListMenu } from "./TaskListMenu";
 import { InboxSection, StateSection } from "./TaskListSections";
+import { PendingSection } from "./TaskPendingSection";
 import { useTaskList, type TaskListState } from "./useTaskList";
 
 /** 一覧の中身（読み込み中・空・検索の当たりなし・まとまり） */
@@ -36,6 +37,7 @@ function TaskListBody({ s }: { s: TaskListState }) {
   }
   return (
     <>
+      {view.pending.length > 0 && <PendingSection s={s} pending={view.pending} />}
       {view.inbox && <InboxSection s={s} inbox={view.inbox} />}
       {view.groups.map((group) => (
         <StateSection key={group.state} s={s} group={group} />
@@ -44,7 +46,7 @@ function TaskListBody({ s }: { s: TaskListState }) {
   );
 }
 
-/** ツールパネル・チャットの右の欄の「タスク」の一覧（上に検索と「＋」、下に受け箱と状態のまとまり） */
+/** ツールパネル・チャットの右の欄の「タスク」の一覧（上に検索と「＋」、下に取り込み待ち・受け箱・状態のまとまり） */
 export function TaskList({ nav }: { nav: TaskNav }) {
   const s = useTaskList(nav);
   return (

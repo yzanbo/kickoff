@@ -4,13 +4,12 @@
 import path from "node:path";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
-import { INBOX_FOLDER } from "@shared/tasks/names";
+import { INBOX_FOLDER, taskNameOf } from "@shared/tasks/names";
 import { TASK_TOOLS, type InboxEditKind, type TaskEditKind } from "@shared/tasks/tools";
 import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
 import type { TaskRow } from "./db/tasks";
-import { taskNameOf } from "./service";
 
 type Turn = Pick<AiTurn, "chatId" | "ask" | "workdir">;
 type ProjectRef = string | number;

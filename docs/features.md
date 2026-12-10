@@ -505,6 +505,7 @@
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く）、タスクなしへ落とすと外す | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと受け箱の済・取消の候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの場所に番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（AI の open_note・ノートのリンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
+| TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ）を一覧の上に出し、［控えから戻す］［タスクにする］［まとめて取り込む］で取り込む（印は状態にして名前から外す・番号で始まる名前のチャットをつなぐ・同じ番号は取り込まない） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
 
 ## CODE コードと Git
 

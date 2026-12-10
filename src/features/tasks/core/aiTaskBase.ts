@@ -4,6 +4,7 @@ import { aiToolId, type AiToolView } from "@shared/foundation/aiToolView";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import { taskNameOf } from "@shared/tasks/names";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveAiWrite, isOtherProjectWrite, projectForTool, toolChat, type ChatStoreDeps } from "@/features/chat/core/index";
 import type { TaskAiViews } from "./aiView";
@@ -11,7 +12,7 @@ import type { TaskChats } from "./chats";
 import type { TaskRow } from "./db/tasks";
 import type { TaskEdits } from "./edits";
 import type { TaskProposals } from "./proposals";
-import { taskNameOf, type TaskService } from "./service";
+import type { TaskService } from "./service";
 import type { TaskStructure } from "./structure";
 
 /** タスクの AI のツールが使う力（ツールを出すだけなら呼ばない。呼ぶのは run の中だけ） */

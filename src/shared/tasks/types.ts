@@ -78,6 +78,14 @@ export interface InboxItem {
   pending_proposals: number;
 }
 
+/** 取り込むときにつなぐチャット（名前がその番号で始まる、同じプロジェクトのチャット。アーカイブしたものも。ほかのタスクに直につないだものは除く） */
+export interface PendingChat {
+  id: number;
+  /** いまの名前（取り込むと、番号と頭の印を外した名前に変わる） */
+  title: string;
+  archived: boolean;
+}
+
 /** 取り込み待ち（タスクの置き場にあるのに DB にない、番号付きのフォルダ） */
 export interface PendingFolder {
   folder: string;
@@ -90,6 +98,19 @@ export interface PendingFolder {
   backup: { state: TaskState; steps_total: number; steps_checked: number } | null;
   /** 同じ番号のタスクがもうある（取り込めない。DB に記録したフォルダが正） */
   duplicate: boolean;
+  /** 取り込むときにつなぐチャット（取り込めないものは空） */
+  chats: PendingChat[];
+}
+
+/** 取り込み待ちのフォルダを取り込む（タスクの置き場の中のフォルダの名前。書いた順に取り込む） */
+export interface TaskImportBody {
+  folders: string[];
+}
+
+/** 取り込んだ結果（取り込んだタスクの番号と、取り込めなかったフォルダとその理由） */
+export interface TaskImportResult {
+  imported: number[];
+  failed: { folder: string; error: string }[];
 }
 
 /** ツールパネルの一覧（GET /api/projects/:projectId/tasks） */

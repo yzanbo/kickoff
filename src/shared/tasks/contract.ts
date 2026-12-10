@@ -15,6 +15,8 @@ import type {
   StepPatch,
   TaskBoard,
   TaskDetail,
+  TaskImportBody,
+  TaskImportResult,
   TaskPatch,
   TaskProposal,
   TaskSearchResult,
@@ -65,6 +67,11 @@ export const taskContract = {
   "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
   /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの 3 つを返し、知らせ task_prompts を出す */
   "PUT /api/projects/:projectId/task-prompts/:kind": route<TaskPromptBody, TaskPrompt[]>(),
+  /**
+   * 取り込み待ちのフォルダを取り込む（人だけ。控えがあれば控えのとおり、なければ名前の頭の印の状態か検討中で。印はフォルダと中の同じ名前のファイルの名前から外す。
+   * 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す。取り込めないもの（もうない・同じ番号のタスクがある）は failed に理由を返し、ほかは続ける）
+   */
+  "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),
   /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md を作る。同じ名前があれば 409） */
   "POST /api/projects/:projectId/inbox": route<NewInboxBody, InboxItem>({ status: 201 }),
   /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */

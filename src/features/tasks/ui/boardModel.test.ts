@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeInboxItem, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
+import { makeInboxItem, makePendingFolder, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
 import { boardView, isEmptyView, withInboxItem, withoutInboxItem, withoutTask, withTask } from "./boardModel";
 
 const board = makeTaskBoard({
@@ -57,6 +57,17 @@ test("一覧のまとめ方: 候補も見出しもなければ受け箱を出さ
   const view = boardView(makeTaskBoard({ tasks: [makeTaskSummary(1)] }), null);
   assert.equal(view.inbox, null);
   assert.equal(isEmptyView(boardView(makeTaskBoard(), null)), true);
+});
+
+test("一覧のまとめ方: 取り込み待ちはいちばん上に全部出し、検索の間は番号・名前・フォルダの名前で絞る（コアの検索に入らないため）", () => {
+  const withPending = makeTaskBoard({ pending: [makePendingFolder("0083_【仕様済】移したもの"), makePendingFolder("0005_控えあり")] });
+  assert.deepEqual(boardView(withPending, null).pending.map((p) => p.number), [83, 5]);
+  assert.equal(isEmptyView(boardView(withPending, null)), false);
+  const none = { tasks: [], inbox: [] };
+  assert.deepEqual(boardView(withPending, none, ["83"]).pending.map((p) => p.number), [83]);
+  assert.deepEqual(boardView(withPending, none, ["仕様済"]).pending.map((p) => p.number), [83]);
+  assert.deepEqual(boardView(withPending, none, ["控え"]).pending.map((p) => p.number), [5]);
+  assert.equal(isEmptyView(boardView(withPending, none, ["ない"])), true);
 });
 
 test("一覧の値を直す: タスクは番号で置き換えて並べ直し、消したら外す", () => {

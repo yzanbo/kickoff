@@ -1,6 +1,7 @@
 // タスクのテストのデータ（テストからだけ使う）
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import type { InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSummary } from "./types";
+import { parseTaskFolder, stripTaskMark } from "./names";
+import type { InboxItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskSummary } from "./types";
 
 /** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「済にする」。要るものはテストが渡す） */
 export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}): TaskProposal {
@@ -51,3 +52,9 @@ export function makeTaskBoard(patch: Partial<TaskBoard> = {}): TaskBoard {
   return { exists: true, tasks: [], inbox: [], inbox_headings: [], pending: [], ...patch };
 }
 
+/** 取り込み待ち（番号・名前・印はフォルダの名前から読む。控え・チャットなし。要るものはテストが渡す） */
+export function makePendingFolder(folder: string, patch: Partial<PendingFolder> = {}): PendingFolder {
+  const parsed = parseTaskFolder(folder);
+  const { name, mark } = stripTaskMark(parsed?.name ?? folder);
+  return { folder, number: parsed?.number ?? 1, name, mark, backup: null, duplicate: false, chats: [], ...patch };
+}

@@ -2,6 +2,7 @@
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { TimerHandle } from "@/foundation/core/clock";
+import type { Project } from "@shared/projects/types";
 import { isUnder } from "@shared/foundation/path";
 import { TASK_ROOT } from "@shared/tasks/names";
 import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
@@ -15,6 +16,8 @@ import { createTaskEdits } from "./edits";
 import { createTaskProposals } from "./proposals";
 import { createTaskChats } from "./chats";
 import { createTaskStart } from "./start";
+import { createTaskImports } from "./imports";
+import { importChatsOf } from "./pending";
 import { taskRoutes } from "./routes";
 import { createTaskAiViews } from "./aiView";
 import { createTaskTurnParts } from "./turnParts";
@@ -42,6 +45,9 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const notes: TaskNotes = { dirOf: deps.notes.dirOf, ...deps.notes.files };
   const projectOf = (id: number) => deps.projects.store.get(id);
   const { store, runner } = deps.chat;
+  // 取り込み待ちにつなぐチャット: 名前がその番号で始まり、いまどのタスクにもつながっていないもの（アーカイブしたものも）
+  const importChats = (project: Project, numbers: ReadonlySet<number>) =>
+    importChatsOf(() => store.chats.list({ projectId: project.id, includeArchived: true }), numbers, (chat) => chats.linkOf(chat)?.task.id ?? null);
   // 芯とチャットのつながりは互いを使う（芯は 1 件の画面と知らせ直しにタスクのチャットを、つながりは芯の店を）。どちらも呼ぶのは作り終えたあと
   const service = createTaskService({
     db: k.db,
@@ -51,6 +57,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     notes,
     chatsOf: (project, task) => chats.chatsOf(project, task),
     chatsChanged: (project, taskIds, previous) => chats.changed(project, taskIds, previous),
+    importChats,
   });
   const chats = createTaskChats({
     service,
@@ -74,6 +81,17 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, archiveChats: chats.archiveChats });
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
   const start = createTaskStart({ db: k.db, log: k.log, publish: (e) => k.bus.publish(e), service, chats, edits, runner, creator: () => k.workplace.creator() });
+  // 取り込み待ちのフォルダを取り込む（人が押したときだけ）
+  const imports = createTaskImports({
+    service,
+    notes,
+    clock: k.clock,
+    log: k.log,
+    chats,
+    importChats,
+    chatOf: (id) => store.chats.get(id),
+    renameChat: (id, title) => void store.chats.update(id, { title }),
+  });
   // AI に渡すタスクの中身（送るたびの文脈と AI のツールで同じ）。AI に見せないノートの場所を指すものは渡さない
   const views = createTaskAiViews({ service, notesDir: deps.notes.dirOf, hiddenDirs: deps.notes.hiddenDirs, chats: store.chats });
   const turnParts = createTaskTurnParts({ service, chats, views, log: k.log });
@@ -112,7 +130,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   return {
     name: "tasks",
     api: {},
-    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start })],
+    routes: [taskRoutes({ projectParam: deps.projects.param, service, structure, edits, proposals, chats, start, imports })],
     aiTools: [taskToolGroup({ store, service, structure, edits, proposals, chats, views })],
     stop: () => {
       stopFollowing();

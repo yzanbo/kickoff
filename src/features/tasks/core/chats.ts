@@ -3,14 +3,14 @@
 import { FILE_CHAT_NOTE, formatTaskNumber, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
-import { taskFolderPath } from "@shared/tasks/names";
+import { taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import type { Actor } from "@shared/tasks/types";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 import type { ProjectMoved } from "@/features/workplaceMove/core/index";
 import { resolveChatTask, type ChatLinkReads, type ResolvedTaskLink } from "./chatLinks";
 import type { TaskRow } from "./db/tasks";
-import { taskNameOf, type TaskService } from "./service";
+import type { TaskService } from "./service";
 
 export interface TaskChatDeps {
   service: TaskService;

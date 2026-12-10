@@ -4,12 +4,13 @@ import path from "node:path";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { chatName } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
+import { taskNameOf } from "@shared/tasks/names";
 import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
 import { isInside, isInsideAnyLoose, relativeApiPath } from "@/foundation/core/system/paths";
 import type { ChatStoreDeps } from "@/features/chat/core/index";
 import type { AiTaskView } from "./aiText";
 import type { TaskRow } from "./db/tasks";
-import { taskNameOf, type TaskService } from "./service";
+import type { TaskService } from "./service";
 
 export interface TaskAiViewDeps {
   service: TaskService;

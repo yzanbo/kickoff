@@ -1,6 +1,6 @@
 // タスクの記録（task_events）と確かめ（task_proposals）の店
 import type { DatabaseSync } from "node:sqlite";
-import type { Actor, ProposalPayload, ProposalStatus, TaskEvent, TaskEventDetail, TaskProposal } from "@shared/tasks/types";
+import type { Actor, ProposalPayload, ProposalStatus, TaskEvent, TaskEventDetail, TaskProposal, TaskState } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 
@@ -71,6 +71,12 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       add(taskId: number, actor: Actor, detail: TaskEventDetail): void {
         const { kind, ...rest } = detail;
         insertEvent.run(taskId, kind, actor, JSON.stringify(rest), clock.iso());
+      },
+      /** 控えから戻す（状態の移り変わりを、控えの時刻のまま足す） */
+      restore(taskId: number, history: readonly { from: TaskState; to: TaskState; reason: string | null; actor: Actor; at: string }[]): void {
+        tx(db, () => {
+          for (const h of history) insertEvent.run(taskId, "state", h.actor, JSON.stringify({ from: h.from, to: h.to, reason: h.reason }), h.at);
+        });
       },
       list(taskId: number): TaskEvent[] {
         const rows = selectEvents.all(taskId) as { id: number; kind: string; actor: Actor; detail: string; created_at: string }[];

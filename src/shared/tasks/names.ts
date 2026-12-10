@@ -29,6 +29,9 @@ export function parseTaskFolder(folder: string): { number: number; name: string 
   return Number.isSafeInteger(number) && number >= 1 ? { number, name: m[2] } : null;
 }
 
+/** フォルダの名前からタスクの名前（番号より後ろ。番号がなければ名前のまま） */
+export const taskNameOf = (folder: string): string => parseTaskFolder(folder)?.name ?? folder;
+
 /** 名前の頭の印を読んで外す（印だけの名前は外さない） */
 export function stripTaskMark(name: string): { name: string; mark: TaskState | null } {
   for (const { mark, state } of TASK_MARKS) {

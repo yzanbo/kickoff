@@ -154,7 +154,7 @@ test("取り込み待ち: DB にない番号付きのフォルダを出し、印
   fs.mkdirSync(path.join(root, "テンプレート"));
   const b = await board();
   assert.equal(b.exists, true);
-  assert.deepEqual(b.pending, [{ folder: "0083_【仕様済】移したもの", number: 83, name: "移したもの", mark: "ready", backup: null, duplicate: false }]);
+  assert.deepEqual(b.pending, [{ folder: "0083_【仕様済】移したもの", number: 83, name: "移したもの", mark: "ready", backup: null, duplicate: false, chats: [] }]);
   assert.equal((await create({ name: "新しい" })).body.task.number, 84);
 });
 

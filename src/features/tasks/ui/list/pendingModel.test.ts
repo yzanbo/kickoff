@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { makePendingFolder } from "@shared/tasks/testing";
+import { importableOf, importChatsText, importFailureOf, importLabelOf, importNotesOf, importTitleOf, needsImportConfirm } from "./pendingModel";
+
+const backup = { state: "running" as const, steps_total: 3, steps_checked: 1 };
+const chat = { id: 7, title: "0083_【仕様済】移したもの", archived: false };
+
+test("取り込み待ちの行: 控えがあれば［控えから戻す］、なければ［タスクにする］。同じ番号のタスクがあるものは取り込めない", () => {
+  assert.equal(importLabelOf({ backup }), "控えから戻す");
+  assert.equal(importLabelOf({ backup: null }), "タスクにする");
+  const list = [makePendingFolder("0001_写し", { duplicate: true }), makePendingFolder("0002_新しい")];
+  assert.deepEqual(importableOf(list).map((p) => p.folder), ["0002_新しい"]);
+});
+
+test("1 つ取り込むときは、名前が変わる（印を外す・チャットをつなぐ）ときだけ確かめる", () => {
+  assert.equal(needsImportConfirm(makePendingFolder("0005_控えあり", { backup })), false);
+  assert.equal(needsImportConfirm(makePendingFolder("0083_【仕様済】移したもの")), true);
+  assert.equal(needsImportConfirm(makePendingFolder("0084_印なし", { chats: [chat] })), true);
+});
+
+test("確かめの題と説明: 1 件は番号と名前、まとめては件数。説明は当てはまるものだけ", () => {
+  const marked = makePendingFolder("0083_【仕様済】移したもの", { chats: [chat] });
+  assert.equal(importTitleOf([marked]), "「0083 移したもの」を取り込みますか？");
+  assert.equal(importTitleOf([marked, makePendingFolder("0005_控えあり")]), "取り込み待ちの 2 件を取り込みますか？");
+  assert.deepEqual(importNotesOf([makePendingFolder("0005_控えあり", { backup })], 0), ["控えのあるものは、控えのとおり（状態・ステップ・参考資料・記録）に戻します。"]);
+  const notes = importNotesOf([marked], 2);
+  assert.equal(notes.length, 3);
+  assert.match(notes[0] ?? "", /印/);
+  assert.match(notes[1] ?? "", /チャットをつなぎ/);
+  assert.equal(notes[2], "同じ番号のタスクがある 2 件は取り込みません。");
+  assert.equal(importChatsText({ chats: [chat, { id: 8, title: "0083 続き", archived: true }] }), "0083_【仕様済】移したもの、0083 続き（アーカイブ済み）");
+});
+
+test("結果のお知らせ: 取り込めなかったものがあるときだけ、件数とフォルダごとの理由", () => {
+  assert.equal(importFailureOf({ imported: [2], failed: [] }), null);
+  assert.deepEqual(importFailureOf({ imported: [2], failed: [{ folder: "0001_写し", error: "同じ番号" }] }), {
+    title: "1 件を取り込み、1 件は取り込めませんでした",
+    message: "・0001_写し: 同じ番号",
+  });
+  assert.equal(importFailureOf({ imported: [], failed: [{ folder: "ない", error: "見つかりません" }] })?.title, "取り込めませんでした");
+});
