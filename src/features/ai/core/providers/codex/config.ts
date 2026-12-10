@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { EffortLevel } from "@shared/settings/types";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
@@ -59,16 +60,41 @@ function writableRootsOf(params: ProviderTurnParams): string[] {
  */
 const tempDirOf = (params: ProviderTurnParams): string | null => params.sandbox?.commandTempDir ?? null;
 
-/** Kickoff が実行ごとに作る権限プロファイルの名前（[permissions.<名前>]。利用者の config.toml は書き換えず、スレッドの上書きで渡す） */
-const CODEX_PERMISSION_PROFILE = "kickoff";
+/**
+ * Kickoff が実行ごとに作る権限プロファイルの名前（[permissions.<名前>]。利用者の config.toml は書き換えず、スレッドの上書きで渡す）。
+ * 名前は実行ごとに推し量れないものにする: Codex は設定の層を深く重ね、プロジェクトの層（リポジトリの .codex/config.toml）から permissions を外さないので、
+ * 決まった名前だとリポジトリが同じ名前の [permissions.<名前>.filesystem] を書いて Kickoff のプロファイルに外のフォルダの write を混ぜられる。
+ * 名前を知らなければ混ぜられない（: で始まる名前は Codex が組み込みに取っておき、利用者・プロジェクトは定められない）
+ */
+export const newCodexProfileName = (): string => `kickoff-${randomUUID()}`;
 
 /** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write が書けるフォルダごとに付けていた扱い。extends では付かないので足す） */
 const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];
 
 /**
+ * 書ける .git（砂場の一覧に入る共有の .git）の中でも読むだけにする場所。フックと設定（core.hooksPath・フィルターなど）は、Kickoff のコアや利用者が
+ * git を動かしたときに砂場の外で動くため（Claude Code の砂場も .git/hooks と .git/config をいつも書かせない）。オブジェクト・refs・index は書けるのでコミットはできる
+ */
+const GIT_PROTECTED = ["hooks", "config"];
+
+/**
+ * 書くと次の会話から（git のフックは git を動かしたときに）砂場の外で動く設定になりうる、守る場所（権限プロファイルで読むだけにした場所と同じ）:
+ * 作業場所と書けるフォルダの直下の .git・.agents・.codex・.aws、書ける .git のフックと設定。ここへのファイルの変更は権限モードによらず聞く（protectedWrites.ts）。
+ * 計画モードはもともと書かせないので空。利用者が砂場なしを選んだら（:danger-full-access。シェルからも書ける）単独の Codex と同じく聞かないので空
+ */
+export function codexProtectedDirs(params: ProviderTurnParams): string[] {
+  if (params.permissionMode === "plan" || params.sandboxOff) return [];
+  const writable = writableRootsOf(params);
+  return [
+    ...[params.cwd, ...writable].flatMap((root) => PROTECTED_SUBDIRS.map((sub) => path.join(root, sub))),
+    ...writable.filter((dir) => path.basename(dir) === ".git").flatMap((dir) => GIT_PROTECTED.map((sub) => path.join(dir, sub))),
+  ];
+}
+
+/**
  * 権限プロファイルのファイルの扱い。後に書いたものが同じ場所の前の扱いを上書きする順に並べる:
  * 書けるフォルダの直下の .git など（read）→ 書けるフォルダ（write。共有の .git が入っていれば作業場所の .git も書ける = いまと同じ）
- * → 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ Kickoff の保存先（deny）とその中の例外（read・write。
+ * → 書ける .git の中のフックと設定（read）→ 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ Kickoff の保存先（deny）とその中の例外（read・write。
  * 深い指定が浅い deny に勝つので戻せる）→ AI に見せないノート（deny。読みも止める。保存先の中でも例外より深いので勝つ）。
  * 計画モードは書く場所を足さず（:read-only）、deny と保存先の中の例外（read）だけ。ネットワークは絞らない（Kickoff の決まり）
  */
@@ -78,6 +104,7 @@ export function codexFilesystem(params: ProviderTurnParams): Record<string, File
     const writable = writableRootsOf(params);
     for (const root of [params.cwd, ...writable]) for (const sub of PROTECTED_SUBDIRS) entries[path.join(root, sub)] = "read";
     for (const dir of writable) entries[dir] = "write";
+    for (const dir of writable) if (path.basename(dir) === ".git") for (const sub of GIT_PROTECTED) entries[path.join(dir, sub)] = "read";
     for (const dir of params.sandbox?.readOnlyDirs ?? []) entries[dir] = "read";
     if (tempDirOf(params) !== null) Object.assign(entries, { [SPECIAL_PATHS.slashTmp]: "read", [SPECIAL_PATHS.tmpdir]: "read" });
   }
@@ -96,7 +123,7 @@ export function codexFilesystem(params: ProviderTurnParams): Record<string, File
  * Bash とファイルの変更の砂場（Codex の Seatbelt）に使う権限プロファイルの名前と、それを定める config の上書き（default_permissions も同じ名前にして、
  * フックの信頼を聞く一時のスレッドにも効かせる）。計画モードは読むだけ、利用者が砂場なしを選んだら組み込みの :danger-full-access（計画モードは読むだけのまま）
  */
-export function codexPermissions(params: ProviderTurnParams): { profile: string; config: Record<string, JsonValue> } {
+export function codexPermissions(params: ProviderTurnParams, profileName: string): { profile: string; config: Record<string, JsonValue> } {
   const plan = params.permissionMode === "plan";
   if (params.sandboxOff && !plan) return { profile: BUILTIN_PERMISSIONS.dangerFullAccess, config: { default_permissions: BUILTIN_PERMISSIONS.dangerFullAccess } };
   const profile: PermissionProfileConfig = {
@@ -104,7 +131,7 @@ export function codexPermissions(params: ProviderTurnParams): { profile: string;
     network: { enabled: true },
     filesystem: codexFilesystem(params),
   };
-  return { profile: CODEX_PERMISSION_PROFILE, config: { default_permissions: CODEX_PERMISSION_PROFILE, [`permissions.${CODEX_PERMISSION_PROFILE}`]: profile } };
+  return { profile: profileName, config: { default_permissions: profileName, [`permissions.${profileName}`]: profile } };
 }
 
 /** Kickoff の砂場（権限プロファイル）が効かなかったときの文 */
@@ -113,7 +140,8 @@ export const PERMISSIONS_INACTIVE =
 
 /** 開いたスレッドで、頼んだ Kickoff の砂場が効いているか（砂場なしは守りを弱める向きではないので見ない。応答に欄がない古い codex は効いていない扱い） */
 export function permissionsActive(requested: string | null | undefined, opened: Pick<ThreadResponse, "activePermissionProfile">): boolean {
-  return requested !== CODEX_PERMISSION_PROFILE || opened.activePermissionProfile?.id === CODEX_PERMISSION_PROFILE;
+  if (!requested || requested === BUILTIN_PERMISSIONS.dangerFullAccess) return true;
+  return opened.activePermissionProfile?.id === requested;
 }
 
 /**
@@ -138,21 +166,30 @@ function shellEnvSet(params: ProviderTurnParams): Record<string, string> {
  */
 export const CODEX_APPROVAL_POLICY = "on-request" as const;
 
+/**
+ * 承認の頼みの回し先。いつも user（Kickoff）にする: 設定の approvals_reviewer はプロジェクトの層（リポジトリの .codex/config.toml）からも書け、
+ * auto_review にされると砂場から出る頼み・書ける場所の外への変更・MCP の承認が Codex の審査のサブエージェントで決まり、Kickoff の守り（approvals.ts）に来ない。
+ * スレッドとターンの引数はどの設定の層より勝つ
+ */
+export const CODEX_APPROVALS_REVIEWER = "user" as const;
+
 /** AI のコマンドの環境から外す変数（フックの URL と鍵。フックには app-server の環境から届く） */
 const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 
 /**
  * thread/start・thread/resume の上書き。承認は on-request、守りは PreToolUse のフック（フックを信頼した覚えは turn.ts が足す）、砂場は権限プロファイル（codexPermissions）。
- * システムプロンプトに足す文は developer_instructions（Codex の既定の指示は残す）。API キーで動かすときは、子プロセスから鍵の環境変数を外す既定を強める
+ * システムプロンプトに足す文は developer_instructions（Codex の既定の指示は残す）。API キーで動かすときは、子プロセスから鍵の環境変数を外す既定を強める。
+ * profileName は実行ごとの newCodexProfileName（フックの信頼を聞く一時のスレッドと本物のスレッド・ターンで同じ名前を使う）
  */
-export function threadOverrides(params: ProviderTurnParams): ThreadOverrides {
+export function threadOverrides(params: ProviderTurnParams, profileName: string): ThreadOverrides {
   const apiKey = params.auth?.mode === "api_key";
   const envSet = shellEnvSet(params);
-  const permissions = codexPermissions(params);
+  const permissions = codexPermissions(params, profileName);
   return {
     model: params.model,
     cwd: params.cwd,
     approvalPolicy: CODEX_APPROVAL_POLICY,
+    approvalsReviewer: CODEX_APPROVALS_REVIEWER,
     permissions: permissions.profile,
     developerInstructions: params.systemPrompt || null,
     config: {

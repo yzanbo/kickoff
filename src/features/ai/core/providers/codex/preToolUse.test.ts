@@ -26,7 +26,7 @@ function setup(extra: Partial<ProviderTurnParams> & TestGuardMaterials, answer: 
   const { writeScope, ...rest } = extra;
   const params = withGate({ cwd: tempDir({ real: true }), permissionMode: "default", sandbox: null, ...rest } as ProviderTurnParams, cb.requestApproval, undefined, { deleteGuard: true, writeScope });
   const signal = new AbortController().signal;
-  const hook = createPreToolUseHandler({ params, cb, approvedWrites });
+  const hook = createPreToolUseHandler({ params, cb, signal, approvedWrites });
   const approve = createApprovalHandler({ params, cb, signal, items: new Map(), steer: (t) => steers.push(t), approvedWrites });
   return { params, hook, approve, events, approvals, steers, approvedWrites };
 }

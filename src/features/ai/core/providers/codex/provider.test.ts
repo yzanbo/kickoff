@@ -87,18 +87,31 @@ test("守りのフックが信頼済みにならなければ、作業を始め�
   assert.ok(!server.requests.some((r) => r.method === "turn/start"));
 });
 
-test("砂場は権限プロファイル: スレッドとターンに kickoff を渡し（古い sandbox・sandboxPolicy は渡さない）、効かなければ作業を始めずに失敗で返す", async () => {
+test("砂場は権限プロファイル: スレッドとターンに実行ごとの名前のプロファイルを渡し（古い sandbox・sandboxPolicy は渡さない）、効かなければ作業を始めずに失敗で返す", async () => {
   const server = fakeCodexServer();
   onTurn(server, (s) => complete(s));
   const sandbox = { writableDirs: ["/w"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null, deniedReadDirs: ["/secret"] };
   await guardedRun(new CodexProvider({ spawn: server.spawn }), params({ sandbox }), recorder().cb, new AbortController().signal);
+  const probe = server.requests.find((r) => r.method === "thread/start" && r.params.ephemeral)!.params;
   const start = server.requests.find((r) => r.method === "thread/start" && !r.params.ephemeral)!.params;
-  assert.equal(start.permissions, "kickoff");
+  const name: string = start.permissions;
+  assert.match(name, /^kickoff-[0-9a-f-]{36}$/);
+  // フックの信頼を聞く一時のスレッドも同じ名前
+  assert.equal(probe.permissions, name);
   assert.equal(start.sandbox, undefined);
-  assert.equal(start.config["permissions.kickoff"].filesystem["/secret"], "deny");
+  assert.equal(start.config[`permissions.${name}`].filesystem["/secret"], "deny");
+  assert.equal(start.config["permissions.kickoff"], undefined);
   const turn = server.requests.find((r) => r.method === "turn/start")!.params;
-  assert.equal(turn.permissions, "kickoff");
+  assert.equal(turn.permissions, name);
+  // 承認の頼みの回し先もスレッドとターンの両方で Kickoff に
+  assert.equal(start.approvalsReviewer, "user");
+  assert.equal(turn.approvalsReviewer, "user");
   assert.equal(turn.sandboxPolicy, undefined);
+  // 次の実行は別の名前（リポジトリが前の名前を見て書いても混ざらない）
+  const again = fakeCodexServer();
+  onTurn(again, (s) => complete(s));
+  await guardedRun(new CodexProvider({ spawn: again.spawn }), params({ sandbox }), recorder().cb, new AbortController().signal);
+  assert.notEqual(again.requests.find((r) => r.method === "thread/start" && !r.params.ephemeral)!.params.permissions, name);
 
   // 利用者・管理者の設定が勝って別のプロファイルになったら、見せないノートを守れないまま動かさない
   const other = fakeCodexServer({ activeProfileId: ":workspace" });

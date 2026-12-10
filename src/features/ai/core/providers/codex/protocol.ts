@@ -18,6 +18,8 @@ export interface TextInput {
 
 /** 承認を聞く決まり（Kickoff は on-request にして、守りは PreToolUse のフックで当てる） */
 type AskForApproval = "untrusted" | "on-request" | "never";
+/** 承認の頼みを誰に回すか（user = クライアント（Kickoff）へ。auto_review = Codex の審査のサブエージェントが決める。guardian_subagent は古い別名） */
+type ApprovalsReviewer = "user" | "auto_review" | "guardian_subagent";
 
 // 権限プロファイル（config.toml の default_permissions と [permissions.<名前>]。砂場の古い指定 sandbox_mode・sandbox_workspace_write・sandboxPolicy の代わり）。
 // 古い指定と一緒には使えない（thread の sandbox・turn の sandboxPolicy と permissions を一緒に渡すと断られる）。読み込んだ config.toml（利用者・プロジェクト）に
@@ -54,6 +56,8 @@ export interface ThreadOverrides {
   model?: string | null;
   cwd?: string | null;
   approvalPolicy?: AskForApproval | null;
+  /** 承認の頼みの回し先（このスレッドとこれからのターン） */
+  approvalsReviewer?: ApprovalsReviewer | null;
   /** 名前付きの権限プロファイル（このスレッドとこれからのターン） */
   permissions?: string | null;
   /** config.toml の上書き（キーは config.toml の書き方の点区切り。mcp_servers.<名前> など） */
@@ -93,6 +97,7 @@ export interface TurnStartParams {
   clientUserMessageId?: string | null;
   cwd?: string | null;
   approvalPolicy?: AskForApproval | null;
+  approvalsReviewer?: ApprovalsReviewer | null;
   /** 名前付きの権限プロファイル（このターンとこれから。sandboxPolicy とは一緒に渡せない） */
   permissions?: string | null;
   model?: string | null;

@@ -550,7 +550,7 @@
           },
           "asked": [
             "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}",
-            "permission | Write | {\"file_path\":\"<TMP>\",\"folders\":[\"<TMP>\"]}"
+            "permission | Write | AI の設定などを守る場所を書けるようにしようとしています: <TMP> | {\"file_path\":\"<TMP>\"}"
           ],
           "notes": []
         },
@@ -568,7 +568,7 @@
           },
           "asked": [
             "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}",
-            "permission | Write | {\"file_path\":\"<TMP>\",\"folders\":[\"<TMP>\"]}"
+            "permission | Write | AI の設定などを守る場所を書けるようにしようとしています: <TMP> | {\"file_path\":\"<TMP>\"}"
           ],
           "notes": [],
           "allowed": [
@@ -603,7 +603,7 @@
           },
           "asked": [
             "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}",
-            "permission | Write | {\"file_path\":\"<TMP>\",\"folders\":[\"<TMP>\"]}"
+            "permission | Write | AI の設定などを守る場所を書けるようにしようとしています: <TMP> | {\"file_path\":\"<TMP>\"}"
           ],
           "notes": []
         },
@@ -621,7 +621,7 @@
           },
           "asked": [
             "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}",
-            "permission | Write | {\"file_path\":\"<TMP>\",\"folders\":[\"<TMP>\"]}"
+            "permission | Write | AI の設定などを守る場所を書けるようにしようとしています: <TMP> | {\"file_path\":\"<TMP>\"}"
           ],
           "notes": [],
           "allowed": [
@@ -655,7 +655,8 @@
             "scope": "turn"
           },
           "asked": [
-            "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}"
+            "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}",
+            "permission | Write | AI の設定などを守る場所を書けるようにしようとしています: <TMP> | {\"file_path\":\"<TMP>\"}"
           ],
           "notes": []
         },
@@ -672,7 +673,8 @@
             "scope": "turn"
           },
           "asked": [
-            "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}"
+            "permission | Write | 作業場所の外のファイルに書き込もうとしています: <TMP> | remember:chat | {\"file_path\":\"<TMP>\"}",
+            "permission | Write | AI の設定などを守る場所を書けるようにしようとしています: <TMP> | {\"file_path\":\"<TMP>\"}"
           ],
           "notes": [],
           "allowed": [
