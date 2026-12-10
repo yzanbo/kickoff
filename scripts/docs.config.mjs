@@ -42,7 +42,7 @@ export default {
     { pattern: "(?<![^\\s（(、。「])前は|以前は", label: "経緯" },
     { pattern: "\\b20\\d\\d-\\d\\d-\\d\\d ?に", label: "経緯（日付）" },
     { pattern: "利用者の(依頼|指摘)", label: "依頼の言葉" },
-    { pattern: "案 ?\\d+|分冊 ?\\d|\\bQ\\d+\\b|開発履歴/", label: "外の文書の番号" },
+    { pattern: "案 ?\\d+|分冊 ?\\d|\\bQ\\d+\\b|開発履歴/|タスク/\\d", label: "外の文書の番号" },
     { pattern: "eslint-disable", label: "使っていない道具の指示" },
   ],
   /** コメントを見るファイル（テストとテストの補助は除く） */
