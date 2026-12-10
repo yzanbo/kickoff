@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ancestorsOf, baseName, buildPathTree, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, remapPrefix, topLevelPaths } from "./path";
+import { ancestorsOf, baseName, buildPathTree, compareNames, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, remapPrefix, topLevelPaths } from "./path";
 
 test("親・名前・つなぐ・中か・親をたどる", () => {
   assert.equal(parentPath("a/b/c.md"), "a/b");
@@ -35,6 +35,10 @@ test("buildPathTree: 途中のフォルダも出し、フォルダを先に名�
   ]);
   const show = (nodes: typeof tree): unknown[] => nodes.map((n) => (n.dir ? { [n.path]: show(n.children) } : n.path));
   assert.deepEqual(show(tree), [{ b: ["b/file2.md", "b/file10.md"] }, { empty: [] }, "a.md", "B.md"]);
+});
+
+test("compareNames: 大文字・小文字を区別せず、数は数として比べる", () => {
+  assert.deepEqual(["手順10.md", "b.md", "手順2.md", "A.md"].sort(compareNames), ["A.md", "b.md", "手順2.md", "手順10.md"]);
 });
 
 test("expandHomeWith: ~ と ~/… だけを展開する", () => {

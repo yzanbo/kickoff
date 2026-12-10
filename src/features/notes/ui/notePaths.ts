@@ -2,14 +2,14 @@
 import { noteExtensionOf, noteKindOf, type NoteKind } from "@shared/notes/kinds";
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import { uniqueNoteName } from "@shared/notes/names";
-import { baseName, joinPath, parentPath } from "@shared/foundation/path";
+import { baseName, compareNames, joinPath, parentPath } from "@shared/foundation/path";
 import type { NoteEntry } from "@shared/notes/types";
 import type { NoteArea } from "@shared/notes/areas";
 import type { TreeNode } from "@/foundation/ui/kit/list/treeModel";
 
 /** フォルダを先に、名前の順（大文字・小文字を区別しない。数は数として比べる。エディタの木と同じ） */
 function sortNodes(nodes: TreeNode[]) {
-  nodes.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
+  nodes.sort((a, b) => Number(b.dir) - Number(a.dir) || compareNames(a.name, b.name));
   for (const node of nodes) sortNodes(node.children);
 }
 

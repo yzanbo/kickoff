@@ -1,6 +1,7 @@
 // タスクの置き場（ノートのフォルダの「タスク/」）を読む: 直下のフォルダと、受け箱の候補・見出し。DB のタスクと合わせるのは resolveFolders（純粋）
 import fs from "node:fs/promises";
 import path from "node:path";
+import { compareNames } from "@shared/foundation/path";
 import { INBOX_FOLDER, isInboxCandidate, parseTaskFolder } from "@shared/tasks/names";
 
 /** 置き場の直下のフォルダ（受け箱と「.」で始まるものを除く） */
@@ -13,7 +14,7 @@ export interface ScannedFolder {
 export interface TaskRootScan {
   exists: boolean;
   folders: ScannedFolder[];
-  /** 受け箱の候補（受け箱からの相対。.md だけ。名前の順） */
+  /** 受け箱の候補（受け箱からの相対。.md だけ。ノートの一覧と同じく、フォルダを先に名前の順） */
   inboxFiles: string[];
   /** 受け箱の中のフォルダ（見出し。受け箱からの相対） */
   inboxDirs: string[];
@@ -30,13 +31,14 @@ export async function scanTaskRoot(root: string): Promise<TaskRootScan> {
     if (!item.isDirectory() || item.name.startsWith(".") || item.name === INBOX_FOLDER) continue;
     folders.push({ name: item.name, prefix: parseTaskFolder(item.name)?.number ?? null });
   }
-  folders.sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  folders.sort((a, b) => compareNames(a.name, b.name));
   const inboxFiles: string[] = [];
   const inboxDirs: string[] = [];
   const walk = async (rel: string): Promise<void> => {
     const entries = await readDir(path.join(root, INBOX_FOLDER, rel));
     if (!entries) return;
-    entries.sort((a, b) => a.name.localeCompare(b.name, "ja"));
+    // ノートの一覧（sortTreeNodes）と同じ順（フォルダを先に・数は数として）
+    entries.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || compareNames(a.name, b.name));
     for (const e of entries) {
       if (e.name.startsWith(".")) continue;
       const child = rel ? `${rel}/${e.name}` : e.name;
@@ -87,10 +89,14 @@ export function resolveFolders(tasks: readonly KnownTask[], folders: readonly Sc
   }
   const used = new Set(tasks.map((t) => t.number));
   const pending: FolderResolution["pending"] = [];
-  for (const f of free()) {
+  // 番号の順（数として。10000 は 9999 の次）。同じ番号は名前の順で、先のものを取り込める側にする
+  const numbered = free().flatMap((f) => {
     const number = backupNumbers.get(f.name) ?? f.prefix;
-    if (number === null) continue;
-    pending.push({ folder: f.name, number, duplicate: used.has(number) });
+    return number === null ? [] : [{ folder: f.name, number }];
+  });
+  numbered.sort((a, b) => a.number - b.number || compareNames(a.folder, b.folder));
+  for (const { folder, number } of numbered) {
+    pending.push({ folder, number, duplicate: used.has(number) });
     used.add(number);
   }
   return { found, pending };
