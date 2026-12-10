@@ -11,10 +11,15 @@ export type InboxRow = ReturnType<ReturnType<typeof inboxItemsTable.on>["list"]>
 /** 店の中の記録（path = いまの受け箱からの相対パス） */
 export type StoredInboxEvent = InboxEvent & { path: string };
 
-/** from（フォルダならその中のもの。"" は受け箱ごと）の中の path を、to（"" は受け箱の直下）の下の同じ場所へ写したパス */
+/**
+ * from（フォルダならその中のもの。"" は受け箱ごと）の中の path を、to（"" は受け箱の直下）の下の同じ場所へ写したパス。
+ * 受け箱ごと（""）は区切りの「/」を付け外しするので、remapPrefix とは分けて扱う
+ */
 export function rebasedPath(path: string, from: string, to: string): string {
+  if (from !== "" && to !== "") return remapPrefix(path, from, to);
+  if (path === from) return to;
   const rest = from === "" ? path : path.slice(from.length + 1);
-  return path === from ? to : to === "" ? rest : `${to}/${rest}`;
+  return to === "" ? rest : `${to}/${rest}`;
 }
 
 export function createInboxStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {

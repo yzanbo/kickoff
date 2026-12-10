@@ -5,7 +5,7 @@ import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
 import type { Actor, InboxEvent, InboxItem, NewInboxBody, NewTaskBody } from "@shared/tasks/types";
 import { TASK_ROOT, inboxNotePath, inboxRelOf, parseTaskFolder, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
-import { isUnder } from "@shared/foundation/path";
+import { isUnder, joinPath } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import type { TaskRow } from "./db/tasks";
@@ -73,7 +73,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const title = safeTaskName(body.title);
       if (!title) throw new Invalid("タイトルを入れてください");
       const heading = body.heading ? normalizeHeading(body.heading) : null;
-      const rel = heading ? `${heading}/${title}.md` : `${title}.md`;
+      const rel = joinPath(heading, `${title}.md`);
       await notes.create(project, inboxNotePath(rel), { dir: false, content: body.content ?? "" }, actor);
       s.changed(project, null);
       return s.inboxItem(project, rel);
@@ -88,7 +88,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const title = to.title === undefined ? item.name : safeTaskName(to.title);
       if (!title) throw new Invalid("タイトルを入れてください");
       const heading = to.heading === undefined ? item.heading : to.heading === null ? null : normalizeHeading(to.heading);
-      const next = heading ? `${heading}/${title}.md` : `${title}.md`;
+      const next = joinPath(heading, `${title}.md`);
       if (next === rel) return item;
       await notes.move(project, inboxNotePath(rel), inboxNotePath(next), actor);
       s.changed(project, null);

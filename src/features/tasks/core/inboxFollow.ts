@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Actor } from "@shared/foundation/actors";
-import { isUnder } from "@shared/foundation/path";
+import { isUnder, joinPath } from "@shared/foundation/path";
 import type { Project } from "@shared/projects/types";
 import { INBOX_FOLDER, isInboxCandidate } from "@shared/tasks/names";
 import type { InboxEventDetail } from "@shared/tasks/types";
@@ -32,7 +32,7 @@ export function createInboxFollow(s: TaskService) {
     const walk = (dir: string): void => {
       for (const e of fs.readdirSync(path.join(inbox, dir), { withFileTypes: true })) {
         if (e.name.startsWith(".")) continue;
-        const child = dir ? `${dir}/${e.name}` : e.name;
+        const child = joinPath(dir, e.name);
         if (e.isDirectory()) walk(child);
         else if (e.isFile() && isInboxCandidate(child)) found.push(child);
       }

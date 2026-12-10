@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { ancestorsOf, baseName, buildPathTree, compareNames, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, remapPrefix, topLevelPaths } from "./path";
+import { ancestorsOf, baseName, buildPathTree, compareNames, compareTreeItems, expandHomeWith, extensionOf, isUnder, joinPath, numberedName, parentPath, remapPrefix, splitExtension, topLevelPaths } from "./path";
 
 test("親・名前・つなぐ・中か・親をたどる", () => {
   assert.equal(parentPath("a/b/c.md"), "a/b");
@@ -41,6 +41,17 @@ test("compareNames: 大文字・小文字を区別せず、数は数として比
   assert.deepEqual(["手順10.md", "b.md", "手順2.md", "A.md"].sort(compareNames), ["A.md", "b.md", "手順2.md", "手順10.md"]);
 });
 
+test("compareTreeItems: フォルダを先に、名前の順", () => {
+  const items = [
+    { name: "b.md", dir: false },
+    { name: "z", dir: true },
+    { name: "A.md", dir: false },
+    { name: "手順10", dir: true },
+    { name: "手順2", dir: true },
+  ];
+  assert.deepEqual(items.sort(compareTreeItems).map((i) => i.name), ["z", "手順2", "手順10", "A.md", "b.md"]);
+});
+
 test("expandHomeWith: ~ と ~/… だけを展開する", () => {
   assert.equal(expandHomeWith("~", "/Users/me"), "/Users/me");
   assert.equal(expandHomeWith("~/.ssh/id", "/Users/me"), "/Users/me/.ssh/id");
@@ -55,6 +66,14 @@ test("extensionOf: 最後の部分の最後の「.」のあと（小文字）。
   assert.equal(extensionOf(".隠し.md"), "md");
   assert.equal(extensionOf("末尾が点."), "");
   for (const rel of ["Makefile", ".env", "a/.md", "v1.png/README"]) assert.equal(extensionOf(rel), null, rel);
+});
+
+test("splitExtension: 最後の「.」で分ける。拡張子のない名前・先頭の「.」だけの名前は拡張子なし", () => {
+  assert.deepEqual(splitExtension("a.tar.gz"), ["a.tar", ".gz"]);
+  assert.deepEqual(splitExtension("設計.MD"), ["設計", ".MD"]);
+  assert.deepEqual(splitExtension("Makefile"), ["Makefile", ""]);
+  assert.deepEqual(splitExtension(".env"), [".env", ""]);
+  assert.deepEqual(splitExtension("末尾が点."), ["末尾が点", "."]);
 });
 
 test("numberedName: 拡張子の前に番号を付け、重ならない名前にする", () => {

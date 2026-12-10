@@ -27,6 +27,12 @@ export function extensionOf(rel: string): string | null {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : null;
 }
 
+/** 名前（最後の部分）を、拡張子の前と拡張子（「.」から。なければ ""）に分ける（名前の先頭の「.」だけのもの（.env など）は拡張子なし） */
+export function splitExtension(name: string): [stem: string, ext: string] {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+}
+
 /** フォルダとその中の名前をつなぐ（dir が null・"" ならいちばん上の階層） */
 export function joinPath(dir: string | null, name: string): string {
   return dir ? `${dir}/${name}` : name;
@@ -55,8 +61,7 @@ export function remapPrefix(rel: string, from: string, to: string): string {
  * taken はその名前がもうあるか（ゴミ箱から戻す・Finder から入れるで同じ付け方にする）
  */
 export function numberedName(name: string, taken: (candidate: string) => boolean): string {
-  const dot = name.lastIndexOf(".");
-  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  const [stem, ext] = splitExtension(name);
   for (let n = 2; ; n++) {
     const candidate = `${stem} ${n}${ext}`;
     if (!taken(candidate)) return candidate;
@@ -81,9 +86,12 @@ export interface PathTreeNode {
  */
 export const compareNames = (a: string, b: string): number => a.localeCompare(b, "ja", { sensitivity: "base", numeric: true });
 
-/** フォルダを先に、名前の順（compareNames）。中の階層も並べ、同じ配列を返す */
+/** フォルダを先に、名前の順（compareNames）。木の並び（sortTreeNodes）と、タスクの受け箱の候補を読む順で同じにする */
+export const compareTreeItems = (a: { dir: boolean; name: string }, b: { dir: boolean; name: string }): number => Number(b.dir) - Number(a.dir) || compareNames(a.name, b.name);
+
+/** フォルダを先に、名前の順（compareTreeItems）。中の階層も並べ、同じ配列を返す */
 export function sortTreeNodes(nodes: PathTreeNode[]): PathTreeNode[] {
-  nodes.sort((a, b) => Number(b.dir) - Number(a.dir) || compareNames(a.name, b.name));
+  nodes.sort(compareTreeItems);
   for (const node of nodes) sortTreeNodes(node.children);
   return nodes;
 }

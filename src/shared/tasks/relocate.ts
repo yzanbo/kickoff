@@ -1,5 +1,6 @@
 // 見つからないノートの場所を、番号付きのフォルダ（NNNN_）の番号で探し直す（古い場所の書き方 — 名前を変える前・「タスク/」へ移す前 — が
 // メモリー・ノート・チャットに残っていても開けるように）。コア（AI の open_note）と画面（ノートのリンク・開いたノート）で同じに決め、あるかは呼ぶ側が確かめる
+import { splitExtension } from "@shared/foundation/path";
 import { parseTaskFolder, stripTaskMark, TASK_ROOT } from "./names";
 
 /** パスの中の、番号付きのフォルダの位置（なければ -1）。最後の部分は拡張子があればファイルなので見ない（「2026_議事録.md」を 2026 番にしない） */
@@ -22,10 +23,9 @@ const bare = (name: string): string => stripTaskMark(name).name;
  * 同じ名前のファイルでなければ null
  */
 function sameNameFile(file: string, oldName: string, newName: string): string | null {
-  const dot = file.lastIndexOf(".");
-  const stem = dot > 0 ? file.slice(0, dot) : file;
+  const [stem, ext] = splitExtension(file);
   if (stem !== oldName && bare(stem) !== bare(oldName)) return null;
-  return newName + (dot > 0 ? file.slice(dot) : "");
+  return newName + ext;
 }
 
 /**

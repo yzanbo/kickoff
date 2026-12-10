@@ -5,6 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { compareTasks } from "@shared/chat/chatTask";
+import { parentPath } from "@shared/foundation/path";
 import type { Chat } from "@shared/chat/types";
 import { INBOX_FOLDER, TASK_ROOT, inboxItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
@@ -180,20 +181,17 @@ export function createTaskService(deps: TaskServiceDeps) {
     pending_proposals: pending,
   });
 
-  const inboxItemOf = (rel: string, row: InboxRow | undefined, pending: number, events: readonly StoredInboxEvent[]): InboxItem => {
-    const slash = rel.lastIndexOf("/");
-    return {
-      path: rel,
-      name: inboxItemName(rel),
-      heading: slash > 0 ? rel.slice(0, slash) : null,
-      state: row?.state ?? "open",
-      state_changed_at: row && row.state !== "open" ? row.state_changed_at : null,
-      cancel_reason: row?.cancel_reason ?? null,
-      pending_proposals: pending,
-      added_by: events.find((e) => e.detail.kind === "added")?.actor ?? null,
-      events: events.map(({ path: _path, ...e }) => e),
-    };
-  };
+  const inboxItemOf = (rel: string, row: InboxRow | undefined, pending: number, events: readonly StoredInboxEvent[]): InboxItem => ({
+    path: rel,
+    name: inboxItemName(rel),
+    heading: parentPath(rel),
+    state: row?.state ?? "open",
+    state_changed_at: row && row.state !== "open" ? row.state_changed_at : null,
+    cancel_reason: row?.cancel_reason ?? null,
+    pending_proposals: pending,
+    added_by: events.find((e) => e.detail.kind === "added")?.actor ?? null,
+    events: events.map(({ path: _path, ...e }) => e),
+  });
 
   /** 1 つのタスクの行（フォルダがあるかだけ確かめる。なければ置き場を読んで見つけ直す） */
   const summaryOf = async (project: Project, number: number): Promise<{ row: TaskRow; summary: TaskSummary }> => {

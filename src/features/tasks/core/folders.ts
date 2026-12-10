@@ -1,7 +1,7 @@
 // タスクの置き場（ノートのフォルダの「タスク/」）を読む: 直下のフォルダと、受け箱の候補・見出し。DB のタスクと合わせるのは resolveFolders（純粋）
 import fs from "node:fs/promises";
 import path from "node:path";
-import { compareNames } from "@shared/foundation/path";
+import { compareNames, compareTreeItems, joinPath } from "@shared/foundation/path";
 import { INBOX_FOLDER, isInboxCandidate, parseTaskFolder } from "@shared/tasks/names";
 
 /** 置き場の直下のフォルダ（受け箱と「.」で始まるものを除く） */
@@ -38,14 +38,13 @@ export async function scanTaskRoot(root: string): Promise<TaskRootScan> {
     const entries = await readDir(path.join(root, INBOX_FOLDER, rel));
     if (!entries) return;
     // ノートの一覧（sortTreeNodes）と同じ順（フォルダを先に・数は数として）
-    entries.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || compareNames(a.name, b.name));
-    for (const e of entries) {
-      if (e.name.startsWith(".")) continue;
-      const child = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) {
+    const items = entries.filter((e) => !e.name.startsWith(".")).map((e) => ({ name: e.name, dir: e.isDirectory(), file: e.isFile() }));
+    for (const e of items.sort(compareTreeItems)) {
+      const child = joinPath(rel, e.name);
+      if (e.dir) {
         inboxDirs.push(child);
         await walk(child);
-      } else if (e.isFile() && isInboxCandidate(child)) inboxFiles.push(child);
+      } else if (e.file && isInboxCandidate(child)) inboxFiles.push(child);
     }
   };
   await walk("");

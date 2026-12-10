@@ -1,5 +1,6 @@
 // タスクの置き場の名前の決まり（ノートのフォルダの「タスク/」の中に、受け箱と「番号_名前」のフォルダ）。コア・画面・AI のツールで同じに読む
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
+import { baseName } from "@shared/foundation/path";
 import { safeNoteName } from "@shared/notes/names";
 
 /** ノートのフォルダの中のタスクの置き場 */
@@ -65,14 +66,13 @@ export function inboxRelOf(notePath: string): string | null {
 
 /** 受け箱の候補になるファイルか（.md だけ。「.」で始まる名前は除く） */
 export function isInboxCandidate(rel: string): boolean {
-  const name = rel.slice(rel.lastIndexOf("/") + 1);
+  const name = baseName(rel);
   return !name.startsWith(".") && name.toLowerCase().endsWith(".md") && name.length > 3;
 }
 
 /** 受け箱の候補の名前（ファイル名から .md を除いたもの） */
 export function inboxItemName(rel: string): string {
-  const name = rel.slice(rel.lastIndexOf("/") + 1);
-  return name.replace(/\.md$/i, "");
+  return baseName(rel).replace(/\.md$/i, "");
 }
 
 /** ノートのフォルダからの相対パスが、タスクのフォルダの中のファイルなら、そのフォルダの名前（受け箱・置き場の外・フォルダそのものなら null） */
