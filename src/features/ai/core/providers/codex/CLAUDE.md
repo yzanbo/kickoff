@@ -7,7 +7,7 @@
 
 ## 決まり
 - 承認は `on-request`、回し先はいつも `user`（リポジトリの設定の `approvals_reviewer` で Codex の審査に回させない）。守りと権限モードはフック（`preToolUse.ts`）で当て、砂場から出る頼みは `approvals.ts` で答える。
-- 砂場は実行ごとの権限プロファイル（`codexPermissions`）。名前は `newCodexProfileName` で毎回変える（Codex は設定の層を深く重ね、リポジトリの `.codex/config.toml` の同じ名前の表が混ざるため）。効かなければ始めない（`PERMISSIONS_INACTIVE`）。
+- 砂場は実行ごとの権限プロファイル（`codexPermissions`）。名前は `newCodexProfileName` で毎回変える（Codex は設定の層を深く重ね、リポジトリの `.codex/config.toml` の同じ名前の表が混ざるため）。書ける場所の直下の `.git`・`.codex`・`.agents`・`.aws` と、書ける `.git` の `hooks`・`config` は読むだけ（git を動かすと砂場の外で動くため）。効かなければ始めない（`PERMISSIONS_INACTIVE`）。
 
 ## 落とし穴
 - 使用枠は短命の app-server の `account/read`・`account/rateLimits/read`。作業フォルダの信頼は毎回 `trusted` で伝える（入れ子で渡す）。断った理由は `turn/steer` で伝える。

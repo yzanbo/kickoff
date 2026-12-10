@@ -72,9 +72,15 @@ export const newCodexProfileName = (): string => `kickoff-${randomUUID()}`;
 const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];
 
 /**
+ * 書ける .git（砂場の一覧に入る共有の .git）の中でも読むだけにする場所。フックと設定（core.hooksPath・フィルターなど）は、Kickoff のコアや利用者が
+ * git を動かしたときに砂場の外で動くため（Claude Code の砂場も .git/hooks と .git/config をいつも書かせない）。オブジェクト・refs・index は書けるのでコミットはできる
+ */
+const GIT_PROTECTED = ["hooks", "config"];
+
+/**
  * 権限プロファイルのファイルの扱い。後に書いたものが同じ場所の前の扱いを上書きする順に並べる:
  * 書けるフォルダの直下の .git など（read）→ 書けるフォルダ（write。共有の .git が入っていれば作業場所の .git も書ける = いまと同じ）
- * → 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ Kickoff の保存先（deny）とその中の例外（read・write。
+ * → 書ける .git の中のフックと設定（read）→ 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ Kickoff の保存先（deny）とその中の例外（read・write。
  * 深い指定が浅い deny に勝つので戻せる）→ AI に見せないノート（deny。読みも止める。保存先の中でも例外より深いので勝つ）。
  * 計画モードは書く場所を足さず（:read-only）、deny と保存先の中の例外（read）だけ。ネットワークは絞らない（Kickoff の決まり）
  */
@@ -84,6 +90,7 @@ export function codexFilesystem(params: ProviderTurnParams): Record<string, File
     const writable = writableRootsOf(params);
     for (const root of [params.cwd, ...writable]) for (const sub of PROTECTED_SUBDIRS) entries[path.join(root, sub)] = "read";
     for (const dir of writable) entries[dir] = "write";
+    for (const dir of writable) if (path.basename(dir) === ".git") for (const sub of GIT_PROTECTED) entries[path.join(dir, sub)] = "read";
     for (const dir of params.sandbox?.readOnlyDirs ?? []) entries[dir] = "read";
     if (tempDirOf(params) !== null) Object.assign(entries, { [SPECIAL_PATHS.slashTmp]: "read", [SPECIAL_PATHS.tmpdir]: "read" });
   }

@@ -74,6 +74,10 @@ test("ファイルの扱い: 書けるフォルダの .git などは read・書�
   };
   const files = codexFilesystem(params({ sandbox }));
   assert.equal(files["/w/.git"], "write");
+  // 書ける .git の中でも、フックと設定は読むだけ（git を動かしたときに砂場の外で動くため）。ほか（objects・refs・index）は書ける
+  assert.equal(files["/w/.git/hooks"], "read");
+  assert.equal(files["/w/.git/config"], "read");
+  assert.equal(files["/w/.git/objects"], undefined);
   assert.equal(files["/w/.codex"], "read");
   assert.equal(files["/notes/.agents"], "read");
   assert.equal(files["/notes"], "write");
@@ -86,6 +90,18 @@ test("ファイルの扱い: 書けるフォルダの .git などは read・書�
   assert.deepEqual(plan.config[`permissions.${NAME}`], { extends: ":read-only", network: { enabled: true }, filesystem: { "/notes/secret": "deny", "/kickoff/_ai-hidden": "deny" } });
   // 砂場の一覧がなければ（砂場を起こせない OS）作業場所だけ
   assert.deepEqual(codexFilesystem(params()), protectedOf("/w"));
+});
+
+test("ワークツリー: 作業場所の外にある共有の .git も、フックと設定だけは読むだけにする（深い指定が書けるフォルダに勝つ）", () => {
+  const sandbox = { writableDirs: ["/wt/feature", "/repo/.git", "/repo/.claude/worktrees"], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null };
+  const files = codexFilesystem(params({ cwd: "/wt/feature", sandbox }));
+  assert.equal(files["/repo/.git"], "write");
+  assert.equal(files["/repo/.git/hooks"], "read");
+  assert.equal(files["/repo/.git/config"], "read");
+  // .git という名前でない書けるフォルダには足さない
+  assert.equal(files["/repo/.claude/worktrees/hooks"], undefined);
+  // 計画モードはもともと書けない
+  assert.equal(codexFilesystem(params({ cwd: "/wt/feature", sandbox, permissionMode: "plan" }))["/repo/.git/hooks"], undefined);
 });
 
 test("保存先: 丸ごと deny にし、中の例外は深い指定で戻す（Codex はより深い指定が勝つ）。書ける一時フォルダの中にあっても止まり、計画モードは例外も読むだけ", () => {
