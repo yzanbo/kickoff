@@ -103,6 +103,9 @@ test("砂場は権限プロファイル: スレッドとターンに実行ごと
   assert.equal(start.config["permissions.kickoff"], undefined);
   const turn = server.requests.find((r) => r.method === "turn/start")!.params;
   assert.equal(turn.permissions, name);
+  // 承認の頼みの回し先もスレッドとターンの両方で Kickoff に
+  assert.equal(start.approvalsReviewer, "user");
+  assert.equal(turn.approvalsReviewer, "user");
   assert.equal(turn.sandboxPolicy, undefined);
   // 次の実行は別の名前（リポジトリが前の名前を見て書いても混ざらない）
   const again = fakeCodexServer();

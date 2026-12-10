@@ -43,6 +43,8 @@ test("砂場と上書き: 渡した名前の権限プロファイルを選び、
   const sandbox = { writableDirs: ["/note"], readOnlyDirs: ["/ref"], unsandboxedCommands: [], proxyPort: null };
   const over = threadOverrides(params({ sandbox: sandbox, model: "gpt-x" }));
   assert.equal(over.approvalPolicy, "on-request");
+  // 承認の頼みはいつも Kickoff に回す（リポジトリの .codex/config.toml の approvals_reviewer = "auto_review" に勝たせる）
+  assert.equal(over.approvalsReviewer, "user");
   // 古い指定（sandbox・sandbox_workspace_write）は渡さない（権限プロファイルと一緒には使えない）
   assert.equal(over.permissions, NAME);
   assert.equal((over as Record<string, unknown>).sandbox, undefined);

@@ -4,7 +4,7 @@ import { isNetworkError } from "@shared/ai/networkErrors";
 import { createStopper, failureFlags, type Stopper } from "@/features/ai/core/providers/shared/turnLifecycle";
 import type { ProviderCallbacks, ProviderTurnParams, ProviderTurnResult } from "@/features/ai/core/providers/types";
 import { createApprovalHandler } from "./approvals";
-import { appServerLaunch, CODEX_APPROVAL_POLICY, codexEffort, newCodexProfileName, permissionsActive, PERMISSIONS_INACTIVE, threadOverrides, turnInput } from "./config";
+import { appServerLaunch, CODEX_APPROVAL_POLICY, CODEX_APPROVALS_REVIEWER, codexEffort, newCodexProfileName, permissionsActive, PERMISSIONS_INACTIVE, threadOverrides, turnInput } from "./config";
 import { startHookServer, type HookServer } from "./hookServer";
 import { assertHookActive, kickoffHookTrust, withHookTrust } from "./hookTrust";
 import { commandOutputDelta, createItemState, itemCompleted, itemStarted } from "./items";
@@ -195,6 +195,7 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
         input: turnInput(params),
         clientUserMessageId: params.promptId ?? null,
         approvalPolicy: CODEX_APPROVAL_POLICY,
+        approvalsReviewer: CODEX_APPROVALS_REVIEWER,
         // 続きのスレッドに前の砂場が残っていても、このターンから Kickoff の権限プロファイルにする
         permissions: overrides.permissions,
         model: params.model,

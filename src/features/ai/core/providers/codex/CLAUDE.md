@@ -6,7 +6,7 @@
 - `config.ts`（スレッドの上書き・権限プロファイル・起動の引数）・`turn.ts`（1 回の実行）・`hooks.ts`・`hookServer.ts`・`hookTrust.ts`（PreToolUse のフックと信頼の覚え）・`preToolUse.ts`（フックの判定）・`approvals.ts`（砂場から出る頼み・質問）
 
 ## 決まり
-- 承認は `on-request`。守りと権限モードはフック（`preToolUse.ts`）で当て、砂場から出る頼みは `approvals.ts` で答える。
+- 承認は `on-request`、回し先はいつも `user`（リポジトリの設定の `approvals_reviewer` で Codex の審査に回させない）。守りと権限モードはフック（`preToolUse.ts`）で当て、砂場から出る頼みは `approvals.ts` で答える。
 - 砂場は実行ごとの権限プロファイル（`codexPermissions`）。名前は `newCodexProfileName` で毎回変える（Codex は設定の層を深く重ね、リポジトリの `.codex/config.toml` の同じ名前の表が混ざるため）。効かなければ始めない（`PERMISSIONS_INACTIVE`）。
 
 ## 落とし穴

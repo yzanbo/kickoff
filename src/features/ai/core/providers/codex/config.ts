@@ -145,6 +145,13 @@ function shellEnvSet(params: ProviderTurnParams): Record<string, string> {
  */
 export const CODEX_APPROVAL_POLICY = "on-request" as const;
 
+/**
+ * 承認の頼みの回し先。いつも user（Kickoff）にする: 設定の approvals_reviewer はプロジェクトの層（リポジトリの .codex/config.toml）からも書け、
+ * auto_review にされると砂場から出る頼み・書ける場所の外への変更・MCP の承認が Codex の審査のサブエージェントで決まり、Kickoff の守り（approvals.ts）に来ない。
+ * スレッドとターンの引数はどの設定の層より勝つ
+ */
+export const CODEX_APPROVALS_REVIEWER = "user" as const;
+
 /** AI のコマンドの環境から外す変数（フックの URL と鍵。フックには app-server の環境から届く） */
 const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 
@@ -161,6 +168,7 @@ export function threadOverrides(params: ProviderTurnParams, profileName: string)
     model: params.model,
     cwd: params.cwd,
     approvalPolicy: CODEX_APPROVAL_POLICY,
+    approvalsReviewer: CODEX_APPROVALS_REVIEWER,
     permissions: permissions.profile,
     developerInstructions: params.systemPrompt || null,
     config: {
