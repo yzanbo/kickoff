@@ -109,11 +109,25 @@ export function HoverTip() {
 const tipSideOf = (raw: string | null): "right" | "left" | undefined => (raw === "right" || raw === "left" ? raw : undefined);
 
 /**
+ * 文の終わりの括弧書きを説明に、その前を見出しに分ける（「状態（作業中…）で分ける（押すたびに…）」は見出しが「状態（作業中…）で分ける」。
+ * 最初の括弧で切ると、説明が「…）で分ける（押すたびに…」と崩れるため）。終わりが括弧書きでなければ・見出しか説明が空なら null
+ */
+function splitTrailingNote(label: string): { title: string; note: string } | null {
+  if (!label.endsWith("）")) return null;
+  let depth = 0;
+  for (let i = label.length - 1; i >= 0; i--) {
+    if (label[i] === "）") depth++;
+    else if (label[i] === "（" && --depth === 0) return i > 0 && i < label.length - 2 ? { title: label.slice(0, i), note: label.slice(i + 1, -1) } : null;
+  }
+  return null;
+}
+
+/**
  * 「名前（説明）」の形の文を、見出しと説明に分けて data-tip の属性にする（アイコンだけの選択肢・ボタンの label をそのまま使う）。
- * 括弧がなければ全体を説明にする。keys（ショートカット）を渡したときは、括弧がなければ全体を見出しにして、その右にキーを出す
+ * 終わりが括弧書きでなければ全体を説明にする。keys（ショートカット）を渡したときは、括弧書きがなければ全体を見出しにして、その右にキーを出す
  */
 export function tipProps(label: string, keys?: string): { "data-tip": string; "data-tip-title"?: string; "data-tip-keys"?: string } {
-  const m = /^(.+?)（(.+)）$/s.exec(label);
-  if (m) return { "data-tip-title": m[1], "data-tip": m[2], ...(keys && { "data-tip-keys": keys }) };
+  const split = splitTrailingNote(label);
+  if (split) return { "data-tip-title": split.title, "data-tip": split.note, ...(keys && { "data-tip-keys": keys }) };
   return keys ? { "data-tip-title": label, "data-tip": "", "data-tip-keys": keys } : { "data-tip": label };
 }
