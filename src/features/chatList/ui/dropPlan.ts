@@ -1,5 +1,6 @@
 import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
+import { ancestors } from "@shared/foundation/tree";
 import { topmostChats } from "./selection/selectionModel";
 
 // ドラッグで運んだチャット（1 件か、選んでいた複数）を落とし先がどう扱うかの判断（純粋。サイドバー・ボードの落とし先と下の欄の「移動」で共通）
@@ -202,12 +203,8 @@ const UNLINK_WORDS = { not: "外しません", cannot: "外せません" };
 
 /** 先祖を先に並べる（親をつなぐ・外すと引き継いでいる子チャットも付いてくるので、扱う側が親の応答を見て済んだ子を飛ばせるように） */
 function ancestorsFirst<T extends DropChat>(chats: readonly T[], parentOf: (id: number) => number | null): T[] {
-  const depth = (id: number) => {
-    let d = 0;
-    // 壊れた親の並び（輪）でも止まるよう、深さに上限を置く
-    for (let p = parentOf(id); p !== null && d < 64; p = parentOf(p)) d++;
-    return d;
-  };
+  // 壊れた親の並び（輪）でも止まる。深さは 64 で打ち切る
+  const depth = (id: number) => ancestors(id, (p) => parentOf(p) ?? undefined, { max: 64 }).length;
   return chats.map((chat) => ({ chat, d: depth(chat.id) })).sort((a, b) => a.d - b.d).map((x) => x.chat);
 }
 

@@ -3,6 +3,7 @@ import { compareTasks, isClosedState } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
+import { ancestorsOf, byActive } from "@/features/chat/ui";
 
 /** そのチャットがいまこのタスクにつながっているか（チャットに添えたタスクで見る。コアが添えるのは同じプロジェクトのタスクだけ） */
 export const chatInTask = (chat: Chat, projectId: number, number: number): boolean => chat.project_id === projectId && chat.task?.number === number;
@@ -44,9 +45,6 @@ export interface TaskChatSections {
   count: number;
 }
 
-/** 最後に動いた順（同じなら新しく作った順。チャットの一覧と同じ並び。頼むボタンの頼む先も） */
-export const byActive = (a: Chat, b: Chat) => b.active_at.localeCompare(a.active_at) || b.id - a.id;
-
 const isTop = (chat: Chat) => chat.task?.link !== "inherited";
 
 /**
@@ -57,16 +55,8 @@ export function taskChatSections(chats: readonly Chat[]): TaskChatSections {
   const sorted = [...chats].sort(byActive);
   const live = sorted.filter((c) => !c.archived_at);
   const byId = new Map(live.map((c) => [c.id, c]));
-  const parentOf = (c: Chat) => (c.parent_chat_id === null ? undefined : byId.get(c.parent_chat_id));
-  const topOf = (chat: Chat): Chat | null => {
-    // 輪になっていても止まる
-    const seen = new Set<number>([chat.id]);
-    for (let p = parentOf(chat); p && !seen.has(p.id); p = parentOf(p)) {
-      if (isTop(p)) return p;
-      seen.add(p.id);
-    }
-    return null;
-  };
+  // 祖先は根 → 親の順なので、いちばん近い上に並ぶチャットは後ろから探す（並んでいない親・輪の所で止まる）
+  const topOf = (chat: Chat): Chat | null => ancestorsOf(chat, (id) => byId.get(id)).findLast(isTop) ?? null;
   const children = new Map<number, Chat[]>();
   const tops: Chat[] = [];
   for (const chat of live) {

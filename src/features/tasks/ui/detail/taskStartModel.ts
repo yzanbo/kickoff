@@ -2,7 +2,7 @@
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
-import { byActive } from "@/features/tasks/ui/taskChatModel";
+import { byActive } from "@/features/chat/ui";
 
 /** 頼む先（チャットの ID か、新しいチャット） */
 export type StartTarget = number | "new";
