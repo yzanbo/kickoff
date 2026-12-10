@@ -1,4 +1,4 @@
-// API のテスト: 参考資料（同じ先・タスク自身を断る・ノート / ファイルが見つからない・ほかのプロジェクトのタスク）。足す・メモ・外す・記録は routes.test.ts
+// API のテスト: 参考資料（同じ先・タスク自身を断る・ノート / ファイルが見つからない・ほかのプロジェクトのタスクとその名前）。足す・メモ・外す・記録は routes.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -111,4 +111,35 @@ test("参考資料: ほかのプロジェクト（共通を含む）のタスク
     (await detail(theirs, other.id)).refs.map((r) => r.target),
     [`${projectId}:${n}`],
   );
+});
+
+test("参考資料: ほかのプロジェクトのタスクは 1 件の画面に番号で引いた名前を添え（画面がその一覧を読まないため）、名前を変えると変わり、消したタスク・プロジェクトは見つからない", async () => {
+  const { api, store, create, add, detail } = setupRefs();
+  const other = store.projects.create({ name: "q", repo_path: tempDir(), provider: "claude" });
+  const third = store.projects.create({ name: "r", repo_path: tempDir(), provider: "claude" });
+  const n = await create("資料");
+  const theirs = await create("向こうの作業", other.id);
+  const gone = await create("消す作業", other.id);
+  const far = await create("遠くの作業", third.id);
+  const own = await create("こちらの作業");
+  for (const target of [`${other.id}:${theirs}`, `${other.id}:${gone}`, `${third.id}:${far}`, String(own)]) assert.equal((await add(n, "task", target)).status, 201);
+  const view = async () => (await detail(n)).refs.map((r) => [r.target, r.missing, r.task_name]);
+  // 同じプロジェクトのタスクの名前は添えない（画面がこのプロジェクトの一覧から引く）
+  assert.deepEqual(await view(), [
+    [`${other.id}:${theirs}`, false, "向こうの作業"],
+    [`${other.id}:${gone}`, false, "消す作業"],
+    [`${third.id}:${far}`, false, "遠くの作業"],
+    [String(own), false, null],
+  ]);
+
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId: other.id, number: theirs }, body: { name: "直した作業" } })).status, 200);
+  assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number", { params: { projectId: other.id, number: gone } })).status, 204);
+  // プロジェクトを消すと、そのタスクも表ごと消える
+  store.projects.delete(third.id);
+  assert.deepEqual(await view(), [
+    [`${other.id}:${theirs}`, false, "直した作業"],
+    [`${other.id}:${gone}`, true, null],
+    [`${third.id}:${far}`, true, null],
+    [String(own), false, null],
+  ]);
 });

@@ -21,7 +21,7 @@ import { createTaskStore, type TaskRow } from "./db/tasks";
 import { readTaskBackup, writeInboxBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { inboxCandidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
 import { pendingFoldersOf, type ImportChats } from "./pending";
-import { refMissing } from "./refPresence";
+import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
 
 /**
@@ -253,14 +253,14 @@ export function createTaskService(deps: TaskServiceDeps) {
       return { ...board, pending: await pendingFoldersOf({ folderPathOf, importChats: deps.importChats }, project, found.resolution.pending, found.backups) };
     },
     summaryOf,
-    /** 1 件の画面の中身（ノート・ファイルの参考資料は、先がいまあるかも添える） */
+    /** 1 件の画面の中身（参考資料には、ノート・ファイルの先がいまあるかと、ほかのプロジェクトのタスクの名前も添える） */
     async detail(project: Project, number: number): Promise<TaskDetail> {
       const { row, summary } = await summaryOf(project, number);
       const bases = { notesDir: deps.notes.dirOf(project), project };
       return {
         task: summary,
         steps: tasks.steps.list(row.id),
-        refs: await Promise.all(tasks.refs.list(row.id).map(async (r) => ({ ...r, missing: await refMissing(bases, r) }))),
+        refs: await Promise.all(tasks.refs.list(row.id).map((r) => refViewOf(bases, r, tasks.get))),
         chats: deps.chatsOf(project, row),
         proposals: records.proposals.ofTask(row.id).map(publicProposal),
         events: records.events.list(row.id),

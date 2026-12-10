@@ -15,6 +15,16 @@ export type RefOpen =
 /** タスクの先（タスクの参考資料でなければ・読めなければ null。書き方は @shared/tasks/refs） */
 export const refTaskOf = (ref: Pick<TaskRef, "kind" | "target">): TaskRefTarget | null => (ref.kind === "task" ? parseTaskRefTarget(ref.target) : null);
 
+/**
+ * 参考資料のどれかが、ほかのプロジェクトのそのタスクを指すか（number が null はそのプロジェクトのどれか）。
+ * そのタスクの名前は 1 件の応答に入っているので、そのタスクの知らせ tasks で 1 件を取り直すか決める
+ */
+export const refsPointToTask = (refs: readonly Pick<TaskRef, "kind" | "target">[], projectId: number, number: number | null): boolean =>
+  refs.some((r) => {
+    const pointed = refTaskOf(r);
+    return pointed?.projectId === projectId && (number === null || pointed.number === number);
+  });
+
 /** 「＋」の欄の番号を、選んだプロジェクトのタスクの先にする（同じプロジェクトなら書いたまま。形はコアが確かめる） */
 export const taskTargetInput = (projectId: number, own: number, text: string): string => (projectId === own ? text.trim() : `${projectId}:${text.trim()}`);
 

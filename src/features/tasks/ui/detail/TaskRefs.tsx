@@ -14,7 +14,7 @@ import { ChatLabel, useKnownChat } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { refChatId, refLabelOf, refOpenOf, refTaskOf, type RefOpen } from "@/features/tasks/ui/refModel";
-import { putTaskDetail, useTaskBoardsOf } from "@/features/tasks/ui/stores";
+import { putTaskDetail, useTaskBoard } from "@/features/tasks/ui/stores";
 import { openNoteFrom, type TaskNav } from "@/features/tasks/ui/taskNav";
 import { RefAddButton } from "./RefAddButton";
 import { useRefDrop } from "./useRefDrop";
@@ -30,21 +30,20 @@ interface RefTaskName {
   project: string | null;
 }
 
-/** 参考資料のタスクの名前を、そのタスクのプロジェクトの一覧から引く（ほかのプロジェクトも。ないプロジェクトの一覧は読まず、見つからないと出す） */
-function useRefTaskNames(projectId: number, refs: readonly TaskRefView[]): (item: TaskRefView) => RefTaskName {
+/**
+ * 参考資料のタスクの名前。同じプロジェクトのタスクはこのプロジェクトの一覧から引き、ほかのプロジェクトのタスクはコアが 1 件の応答に添えた名前を出す
+ * （名前を出すためだけにほかのプロジェクトの一覧を読まない）。プロジェクトの名前は一覧から引き、ないプロジェクトは見つからないと出す
+ */
+function useRefTaskNames(projectId: number): (item: TaskRefView) => RefTaskName {
   const { projectsById, loaded } = useProjects();
-  const others = refs.flatMap((r) => {
-    const pointed = refTaskOf(r);
-    return pointed?.projectId != null && projectsById.has(pointed.projectId) ? [pointed.projectId] : [];
-  });
-  const boardOf = useTaskBoardsOf([projectId, ...others]);
+  const board = useTaskBoard(projectId);
   return (item) => {
     const pointed = refTaskOf(item);
     if (!pointed) return { named: null, project: null };
-    if (pointed.projectId === null) return { named: nameIn(boardOf(projectId).data?.tasks, pointed.number), project: null };
+    if (pointed.projectId === null) return { named: nameIn(board.data?.tasks, pointed.number), project: null };
     const project = projectsById.get(pointed.projectId);
     if (!project) return { named: loaded ? null : undefined, project: null };
-    return { named: nameIn(boardOf(project.id).data?.tasks, pointed.number), project: project.name };
+    return { named: item.missing ? null : item.task_name, project: project.name };
   };
 }
 
@@ -60,7 +59,7 @@ function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; ite
   // チャットの名前はタスクの番号と状態も（説明は文で、見せるのは ChatLabel）
   const refChat = item.kind === "chat" ? chat : undefined;
   const named = item.kind === "task" ? task.named : refChat ? chatLabelText(refChat, "ui") : null;
-  // ノート・ファイルの先がないかはコアが読むたびに添える（タスク・チャットは一覧から引く）
+  // ノート・ファイルの先がないかはコアが読むたびに添える（タスクは useRefTaskNames、チャットは一覧から引く）
   const { label, tip, missing } = refLabelOf(item, named, { project: task.project, missing: item.missing });
   const target = refOpenOf(item);
   const link = useLinkOpener();
@@ -98,8 +97,8 @@ function RefRow({ nav, number, item, task }: { nav: TaskNav; number: number; ite
 /** 「参考資料」の欄（フォルダの外のもの: ノート・ほかのタスク・ファイル・URL・チャット。「＋」か、欄へ落として足す） */
 export function TaskRefs({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const fold = useFold("tasks", "detail:refs");
-  // ほかのタスクの名前は一覧から引く（消したタスクは見つからないと出す。一覧が届くまでは undefined = 分からない）
-  const taskNameOf = useRefTaskNames(nav.projectId, detail.refs);
+  // ほかのタスクの名前（消したタスクは見つからないと出す。一覧が届くまでは undefined = 分からない）
+  const taskNameOf = useRefTaskNames(nav.projectId);
   const { number } = detail.task;
   const drop = useRefDrop(nav.projectId, number, detail.refs);
   return (

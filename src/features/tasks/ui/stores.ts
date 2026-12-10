@@ -8,6 +8,7 @@ import type { KeyedStore } from "@/foundation/ui/store/storeTypes";
 import { useKeyedStore, useKeyedStores } from "@/foundation/ui/store/useStore";
 import { tasksApi } from "./api";
 import { withInboxItem, withoutInboxItem, withoutTask, withTask } from "./boardModel";
+import { refsPointToTask } from "./refModel";
 import { chatMembershipChanged, withChatUpdate, withoutChat } from "./taskChatModel";
 
 /** 取り直すまでの間隔（Kickoff の外でフォルダを変え、見張りで拾えなかったとき。一覧を読むとコアが置き場を読み直す） */
@@ -46,7 +47,10 @@ const detailStore: KeyedStore<string, TaskDetail> = createKeyedStore<string, Tas
   reloadOn: {
     tasks: (e, key) => {
       const { projectId, number } = keyParts(key);
-      return e.project_id === projectId && (e.number === null || e.number === number);
+      if (e.project_id === projectId && (e.number === null || e.number === number)) return true;
+      // ほかのプロジェクトのタスクの名前は応答に入っているので、参考資料が指すタスクの知らせでも取り直す（名前を変えた・消したを出し直す）
+      const refs = detailStore.get(key).data?.refs;
+      return refs !== undefined && refsPointToTask(refs, e.project_id, e.number);
     },
     chat: (e, key): boolean => chatMembershipChanged(detailStore.get(key).data, e.chat, keyParts(key).projectId),
   },

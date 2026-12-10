@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
-import { refLabelOf, refOpenOf, taskTargetInput } from "./refModel";
+import { refLabelOf, refOpenOf, refsPointToTask, taskTargetInput } from "./refModel";
 
 const ref = (kind: TaskRefKind, target: string): TaskRef => ({ id: 1, kind, target, memo: null });
 
@@ -43,4 +43,14 @@ test("参考資料の名前: タスクは番号と名前（ないタスクは見
 test("「＋」で選んだプロジェクトのタスクの先: 同じプロジェクトは番号のまま、ほかのプロジェクトは「プロジェクト ID:番号」", () => {
   assert.equal(taskTargetInput(1, 1, " 0063 "), "0063");
   assert.equal(taskTargetInput(5, 1, "63"), "5:63");
+});
+
+test("参考資料がほかのプロジェクトのタスクを指すか: ID で書いた先の番号が合う（番号のない知らせはそのプロジェクトのどれか）。同じプロジェクトの番号は見ない", () => {
+  const refs = [ref("task", "5:12"), ref("task", "7"), ref("note", "5:12"), ref("task", "x:1")];
+  assert.equal(refsPointToTask(refs, 5, 12), true);
+  assert.equal(refsPointToTask(refs, 5, null), true);
+  assert.equal(refsPointToTask(refs, 5, 13), false);
+  assert.equal(refsPointToTask(refs, 6, null), false);
+  // 同じプロジェクトのタスク（番号だけの先）はどの ID とも合わない（名前は画面が一覧から引く）
+  assert.equal(refsPointToTask([ref("task", "7")], 1, 7), false);
 });
