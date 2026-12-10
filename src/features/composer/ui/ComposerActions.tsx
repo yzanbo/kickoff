@@ -14,7 +14,7 @@ import { composerKeys } from "./keys";
 export interface SendTargetItem {
   label: string;
   icon?: LucideIcon;
-  /** 組の見出し（同じ見出しの項目を続けて並べ、組の前に区切り線と見出しを置く。「新規の子チャットに送る」など） */
+  /** 組の見出し（同じ見出しの項目を続けて並べ、組の前に区切り線と見出しを置く。「子チャット」など） */
   group?: string;
   title?: string;
   disabled?: boolean;
