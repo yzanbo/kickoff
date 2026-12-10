@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { noteKindOf } from "@shared/notes/kinds";
 import { chatNoteName } from "@shared/notes/names";
-import { UNTITLED_CHAT_TITLE, type Chat } from "@shared/chat/types";
+import { chatName, type Chat } from "@shared/chat/types";
 import { NOTE_EXTENSION, type NoteEntry, type NotePlan, type NotePlanMove, type NoteRef } from "@shared/notes/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -132,7 +132,7 @@ export function parseMergedNote(answer: string): string | null {
 export function noteSourceLine(chat: Chat, at: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const time = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
-  return `> チャット「${chat.title || UNTITLED_CHAT_TITLE}」から（${time}）`;
+  return `> チャット「${chatName(chat, "ui")}」から（${time}）`;
 }
 
 /** ノートの AI（プロジェクトのプロバイダーに聞く。対応していない・答えがなければ 400） */
@@ -178,7 +178,7 @@ export function createNoteAi(d: { notes: Pick<NoteService, "list" | "read" | "wr
       const names = entries
         .filter((e) => !e.dir && e.path.slice(0, Math.max(e.path.lastIndexOf("/"), 0)) === folder && e.path.endsWith(NOTE_EXTENSION))
         .map((e) => path.posix.basename(e.path, NOTE_EXTENSION));
-      const name = chatNoteName(chat.title || UNTITLED_CHAT_TITLE, names);
+      const name = chatNoteName(chatName(chat, "ui"), names);
       const file = folder ? `${folder}/${name}${NOTE_EXTENSION}` : `${name}${NOTE_EXTENSION}`;
       return d.notes.create(project, file, { dir: false, content: `# ${name}\n\n${block}` });
     },

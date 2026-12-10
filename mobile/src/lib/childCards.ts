@@ -4,7 +4,7 @@ import type { Approval } from "@shared/chat/approvalTypes";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import { agentStateOf } from "@shared/chat/state";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
-import { UNTITLED_CHAT_TITLE, type AgentState, type Chat } from "@shared/chat/types";
+import { chatName, type AgentState, type Chat } from "@shared/chat/types";
 import type { ChildCard } from "@shared/childChats/cards";
 import { CARD_LINE_LABELS, cardLineOf, isFoldedCard } from "@shared/childChats/cardModel";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -71,7 +71,7 @@ export function childCardView(chat: Chat, parent: Chat | null, card: ChildCard |
   const folded = isFoldedCard(state, card, archived);
   const line = cardLineOf({ state, approval, card, error: chat.error, describeTool: (name, input) => toolText.describeTool(name, input) });
   return {
-    title: chat.title || UNTITLED_CHAT_TITLE,
+    title: chatName(chat, "ui"),
     label: chatLabelText(chat, "ui"),
     state,
     stateLabel: archived ? "アーカイブ済み" : folded ? "親チャットに渡しました" : STATE_LOOKS[state].label,

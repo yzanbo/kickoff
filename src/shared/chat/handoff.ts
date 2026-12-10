@@ -1,7 +1,7 @@
 // 子チャットから親チャットへの依頼文の受け渡し（子チャットの AI に依頼文を書かせ、その返答を親に渡す）。
 // 頼み方の文・渡し方と渡したあとの選び方・作業の最後の返答の取り出し（コア・画面で同じものを使う。Node 依存なし）
 import type { ChatEvent, HandoffFrom, HandoffVia, MessageMarks } from "@shared/chat/chatEvent";
-import { UNTITLED_CHAT_TITLE } from "@shared/chat/types";
+import { chatName } from "@shared/chat/types";
 
 /** 渡したあとの子チャット: そのまま / アーカイブ / 削除（削除は今すぐ送る・送信待ちで渡したときだけ。入力欄ならアーカイブにする） */
 export const HANDOFF_AFTERS = ["keep", "archive", "delete"] as const;
@@ -23,7 +23,7 @@ const HANDOFF_EXTRA_HEAD = "依頼文を書くときの、利用者からの追�
  * extra（利用者が添えた追加の指示。「手順は 3 つまでに」など）があれば、見出しの行に続けて終わりに足す
  */
 export function handoffRequestPrompt(childTitle: string, extra = ""): string {
-  const name = childTitle.trim() || UNTITLED_CHAT_TITLE;
+  const name = chatName(childTitle, "ui");
   const added = extra.trim();
   return [
     "親チャットに渡す依頼文を書いてください。",

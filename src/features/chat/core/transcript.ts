@@ -2,7 +2,7 @@
 import { isEditTool } from "@shared/ai/claudeTools";
 import { denyReasonText, hasDenyReason } from "@shared/chat/denyReason";
 import type { ChatEvent } from "@shared/chat/chatEvent";
-import { UNTITLED_CHAT_TITLE, type Chat } from "@shared/chat/types";
+import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { workdirOf } from "./workdir";
 
@@ -24,7 +24,7 @@ const relative = (file: string, root: string) => (file.startsWith(`${root}/`) ? 
 export function chatTranscript(chat: Chat, project: Project, events: ChatEvent[], { note = true }: { note?: boolean } = {}): string {
   const root = workdirOf(chat, project);
   const lines = [
-    `# チャット「${chat.title || UNTITLED_CHAT_TITLE}」の記録`,
+    `# チャット「${chatName(chat, "ui")}」の記録`,
     "",
     `- プロジェクト: ${project.name}（${root}${chat.branch ? `・ブランチ ${chat.branch}` : ""}）`,
     `- 作成: ${stamp(chat.created_at)}`,
@@ -79,6 +79,6 @@ export function chatTranscript(chat: Chat, project: Project, events: ChatEvent[]
 
 /** 添付にするときのファイル名（「チャット履歴-名前.md」。ファイル名に使えない文字は除く） */
 export function transcriptFileName(chat: Chat): string {
-  const title = (chat.title || UNTITLED_CHAT_TITLE).replace(/[\\/:*?"<>|\n\r\t]+/g, " ").trim().slice(0, 60);
+  const title = chatName(chat, "ui").replace(/[\\/:*?"<>|\n\r\t]+/g, " ").trim().slice(0, 60);
   return `チャット履歴-${title}.md`;
 }

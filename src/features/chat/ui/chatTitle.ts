@@ -1,8 +1,8 @@
-import { UNTITLED_CHAT_TITLE } from "@shared/chat/types";
+import { chatName } from "@shared/chat/types";
 
-/** チャットの名前（まだ付いていなければ「Untitled Chat」） */
+/** チャットの名前（まだ付いていない・空白だけなら「Untitled Chat」。前後の空白を除く決まりは chatName と同じで、名前の部品 chatLabelParts ともそろう） */
 export function chatTitle(title: string | null | undefined): string {
-  return title || UNTITLED_CHAT_TITLE;
+  return chatName(title ?? "", "ui");
 }
 
 /**
