@@ -1,4 +1,5 @@
 // タスクと受け箱の候補の操作（確かめ・API・店への反映）。一覧と 1 件の画面で同じものを使い、失敗はお知らせで出す
+import { taskTitle } from "@shared/chat/chatTask";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { inboxNotePath, taskFolderPath } from "@shared/tasks/names";
 import { TASK_NAME_MAX, TASK_TEXT_MAX, type InboxItem, type InboxState, type TaskDetail, type TaskSummary } from "@shared/tasks/types";
@@ -9,7 +10,7 @@ import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { forgetInboxItem, forgetTask, putInboxItem, putTaskDetail } from "./stores";
-import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, taskTitle, type ClosingChoices, type StateAction } from "./taskStateModel";
+import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
 
 /** 失敗をお知らせで出す（呼ぶ側は null を受けて何もしない） */
 function report(title: string, e: unknown): null {

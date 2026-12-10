@@ -1,5 +1,5 @@
 // タスクの状態を移す操作の一覧（状態のバッジ・一覧の右クリックの「状態を移す」）と、確かめの文・済・取消に添える選び
-import { formatTaskNumber, TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { canMove, restoreTarget } from "@shared/tasks/flow";
@@ -33,9 +33,6 @@ export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">)
   if (canMove(task.state, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: "取消にする…", disabled: null });
   return actions;
 }
-
-/** タスクの呼び名（確かめの題名。「0063 名前」） */
-export const taskTitle = (task: Pick<TaskSummary, "number" | "name">): string => `${formatTaskNumber(task.number)} ${task.name}`;
 
 /** チェックのないステップの数の添え書き（済にする確かめ・AI の済の確かめで同じ。残っていても済にできる。なければ null） */
 export function uncheckedStepsNote(task: Pick<TaskSummary, "steps_total" | "steps_checked">): string | null {

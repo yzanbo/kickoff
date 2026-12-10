@@ -1,5 +1,5 @@
 // タスクのまとまりへ落としたチャットをつなぐ・外すときの、画面の計算（確かめの文・親と一緒に済んだ子チャットを飛ばすか）
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { taskTitle } from "@shared/chat/chatTask";
 import type { TaskDetail } from "@shared/tasks/types";
 
 /**
@@ -8,7 +8,7 @@ import type { TaskDetail } from "@shared/tasks/types";
  */
 export function relinkConfirm(count: number, relink: number, task: { number: number; name: string }) {
   const all = relink === count;
-  const target = `${formatTaskNumber(task.number)} ${task.name}`;
+  const target = taskTitle(task);
   return {
     title: `${count} 件を ${target} に${all ? "つなぎ替えますか" : "つなぎますか"}？`,
     message: `${all ? "どれも" : `うち ${relink} 件は`}ほかのタスクにつながっています。つなぎ替えると、元のタスクから外れます（どちらのタスクの記録にも残ります）。`,

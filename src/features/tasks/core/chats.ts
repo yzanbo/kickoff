@@ -1,6 +1,6 @@
 // タスクとチャットのつながり: チャットに添えるタスクを決める・タスクのチャット・つなぐ・外す・つなぎ替える・アーカイブ・ほかのプロジェクトへ移ったとき。
 // チャットの表は chat の店の関数だけで読む（家系は chat の lineageUpward）。知らせは SSE の tasks（タスクの記録・一覧）と chat（チャットと子孫に添えるタスク）
-import { FILE_CHAT_NOTE, formatTaskNumber, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
+import { FILE_CHAT_NOTE, taskTitle, type ChatTask, type TaskLink } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { taskFolderPath, taskNameOf } from "@shared/tasks/names";
@@ -88,7 +88,7 @@ export function createTaskChats(d: TaskChatDeps) {
     if (s.links.get(chat.id)?.task_id === task.id) return;
     const before = resolve(chat);
     const from = before && before.task_id !== task.id ? s.tasks.byId(before.task_id) : undefined;
-    if (from && !relink) throw new Conflict(`ほかのタスク（${formatTaskNumber(from.number)} ${taskNameOf(from.folder)}）につながっています`);
+    if (from && !relink) throw new Conflict(`ほかのタスク（${taskTitle({ number: from.number, name: taskNameOf(from.folder) })}）につながっています`);
     s.links.set(chat.id, task.id, actor);
     const title = chatName(chat, "ui");
     if (from) {

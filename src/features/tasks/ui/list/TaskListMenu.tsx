@@ -1,9 +1,10 @@
+import { taskTitle } from "@shared/chat/chatTask";
 import type { InboxItem, PendingFolder, TaskSummary } from "@shared/tasks/types";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { deleteTask, moveTaskState, setInboxState, trashInboxItem } from "@/features/tasks/ui/taskActions";
-import { stateActionsOf, taskTitle } from "@/features/tasks/ui/taskStateModel";
+import { stateActionsOf } from "@/features/tasks/ui/taskStateModel";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskListState } from "./useTaskList";
 

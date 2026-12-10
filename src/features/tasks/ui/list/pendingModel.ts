@@ -1,5 +1,5 @@
 // 取り込み待ちの行と、取り込む前の確かめの計算（行のボタンの文・取り込めるもの・確かめが要るか・確かめの題と説明・結果のお知らせの文）
-import { formatTaskNumber } from "@shared/chat/chatTask";
+import { taskTitle } from "@shared/chat/chatTask";
 import type { PendingFolder, TaskImportResult } from "@shared/tasks/types";
 
 /** 行のボタンの文（控えがあれば控えのとおりに戻し、なければ印の状態か検討中でタスクにする） */
@@ -14,7 +14,7 @@ export const needsImportConfirm = (p: Pick<PendingFolder, "mark" | "chats">): bo
 /** 確かめの題（1 件なら番号と名前） */
 export function importTitleOf(list: readonly PendingFolder[]): string {
   const only = list.length === 1 ? list[0] : undefined;
-  return only ? `「${formatTaskNumber(only.number)} ${only.name}」を取り込みますか？` : `取り込み待ちの ${list.length} 件を取り込みますか？`;
+  return only ? `「${taskTitle(only)}」を取り込みますか？` : `取り込み待ちの ${list.length} 件を取り込みますか？`;
 }
 
 /** 確かめに添える説明（取り込むものに当てはまるものだけ。skipped は同じ番号のタスクがあって取り込まない数） */

@@ -1,6 +1,6 @@
 // どのまとまりに入るか（まとまりのキーと見出し。決まりと形は buckets.ts の先頭）。チャット・下書き・作業場所から見出しを作る。
 // bucketChats が使い、パネルのタブのまとまり（useTabClusters）もタブの中身からこれで決める
-import { formatTaskNumber, isClosedState, NO_TASK_LABEL, TASK_STATE_LABELS, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import { isClosedState, NO_TASK_LABEL, TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shared/chat/chatTask";
 import { boardColumnOf } from "@shared/chat/state";
 import { COLUMN_LOOKS } from "@shared/chat/stateLooks";
 import type { BoardColumn, Chat } from "@shared/chat/types";
@@ -57,7 +57,7 @@ export function workplaceHead(projectId: number, chat: Pick<Chat, "worktree_path
 
 /** タスクのまとまり（見出しは番号と名前。チャットに添えたタスクのつながり方は、チャットごとに違うので持たない） */
 function taskHead(projectId: number, { number, name, state, state_changed_at }: BucketTask, parent?: string): BucketHead {
-  const label = `${formatTaskNumber(number)} ${name}`;
+  const label = taskTitle({ number, name });
   return { key: keyAt(`t:${number}`, projectId, parent), kind: "task", label, title: `タスク: ${label}（${TASK_STATE_LABELS[state]}）`, projectId, task: { number, name, state, state_changed_at } };
 }
 

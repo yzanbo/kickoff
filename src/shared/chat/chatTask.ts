@@ -42,6 +42,9 @@ export const formatTaskNumber = (n: number): string => String(n).padStart(4, "0"
  */
 export const taskNumberLabel = (number: number, project: string | null): string => (project ? `${project} ${formatTaskNumber(number)}` : formatTaskNumber(number));
 
+/** タスクの呼び名「0063 名前」（確かめの題・まとまりの見出し・選ぶ一覧・AI への文で同じ形。プロジェクトの名前は付けない） */
+export const taskTitle = (task: { number: number; name: string }): string => `${formatTaskNumber(task.number)} ${task.name}`;
+
 /** チャットとタスクのつながり方（direct = 直につないだ・inherited = 親から引き継いだ子チャット・孫チャット・file = タスクのフォルダの中のファイルのノートのチャット） */
 export const TASK_LINKS = ["direct", "inherited", "file"] as const;
 export type TaskLink = (typeof TASK_LINKS)[number];

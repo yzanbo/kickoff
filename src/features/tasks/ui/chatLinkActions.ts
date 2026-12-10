@@ -1,5 +1,5 @@
 // チャットをタスクにつなぐ・外す（1 件の画面の「チャット」の欄と、チャットの右クリックで同じもの）。つなぎ替えは確かめてから、失敗はお知らせで出す
-import { formatTaskNumber, TASK_LINK_LABELS } from "@shared/chat/chatTask";
+import { formatTaskNumber, TASK_LINK_LABELS, taskTitle } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
@@ -28,8 +28,8 @@ export async function linkChatToTask(target: LinkTarget, chat: Chat, onFail?: On
   const other = chat.task && chat.task.number !== number ? chat.task : null;
   if (other) {
     const ok = await confirm({
-      title: `${formatTaskNumber(number)} ${name} につなぎ替えますか？`,
-      message: `「${chatTitle(chat.title)}」は ${formatTaskNumber(other.number)} ${other.name} の${TASK_LINK_LABELS[other.link]}です。つなぎ替えると、${formatTaskNumber(other.number)} から外れます（どちらのタスクの記録にも残ります）。`,
+      title: `${taskTitle({ number, name })} につなぎ替えますか？`,
+      message: `「${chatTitle(chat.title)}」は ${taskTitle(other)} の${TASK_LINK_LABELS[other.link]}です。つなぎ替えると、${formatTaskNumber(other.number)} から外れます（どちらのタスクの記録にも残ります）。`,
       confirmLabel: "つなぎ替える",
     });
     if (!ok) return false;

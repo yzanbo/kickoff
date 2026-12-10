@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { formatTaskNumber, TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskTitle } from "@shared/chat/chatTask";
 import type { TaskSummary } from "@shared/tasks/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { pickerKeys } from "@/foundation/ui/kit/keys";
@@ -55,9 +55,7 @@ export function TaskPickFlyout({
         {board.data && shown.length === 0 && <div className="menu-label">{searching ? "合うタスクはありません" : "進めているタスクはありません"}</div>}
         {shown.map((t) => (
           <button key={t.number} role="menuitemradio" aria-checked={t.number === current} onClick={() => pick(t)}>
-            <span className="project-switch-item">
-              {formatTaskNumber(t.number)} {t.name}
-            </span>
+            <span className="project-switch-item">{taskTitle(t)}</span>
             <span className="menu-item-note">{TASK_STATE_LABELS[t.state]}</span>
             {t.number === current && <Check size={14} className="project-pick-check" aria-hidden />}
           </button>

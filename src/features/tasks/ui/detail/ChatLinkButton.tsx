@@ -1,7 +1,7 @@
 import "./ChatLinkButton.css";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { formatTaskNumber, TASK_LINK_LABELS } from "@shared/chat/chatTask";
+import { TASK_LINK_LABELS, taskTitle } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { TaskSummary } from "@shared/tasks/types";
 import { cx } from "@/foundation/ui/lib/cx";
@@ -20,7 +20,7 @@ const MAX_ROWS = 50;
 /** 選ぶ一覧の 2 行目（つながっているタスクと、最後に動いた時刻） */
 function pickNote(chat: Chat): string {
   const time = relativeTime(chat.active_at);
-  return chat.task ? `${formatTaskNumber(chat.task.number)} ${chat.task.name} の${TASK_LINK_LABELS[chat.task.link]} · ${time}` : time;
+  return chat.task ? `${taskTitle(chat.task)} の${TASK_LINK_LABELS[chat.task.link]} · ${time}` : time;
 }
 
 /** 選ぶ一覧（開いている間だけ描く。閉じている間はチャットの一覧の変化で描き直さない） */

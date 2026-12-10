@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { compareTasks, taskNumberLabel, type TaskState } from "./chatTask";
+import { compareTasks, taskNumberLabel, taskTitle, type TaskState } from "./chatTask";
 
 test("一覧の並び: 実行中 → 実行待ち → 検討中 → 済 → 取消。中は番号の小さい順、済・取消は新しい順", () => {
   const t = (number: number, state: TaskState, at = "2026-12-01T00:00:00.000Z") => ({ number, state, state_changed_at: at });
@@ -24,4 +24,9 @@ test("taskNumberLabel: ほかのプロジェクトと区別が要る所はプロ
   assert.equal(taskNumberLabel(1, "共通"), "共通 0001");
   assert.equal(taskNumberLabel(63, null), "0063");
   assert.equal(taskNumberLabel(63, ""), "0063");
+});
+
+test("taskTitle: 4 桁にそろえた番号に名前を続け、プロジェクトの名前は付けない", () => {
+  assert.equal(taskTitle({ number: 63, name: "ツールパネルでタスクを管理する" }), "0063 ツールパネルでタスクを管理する");
+  assert.equal(taskTitle({ number: 12345, name: "長い番号" }), "12345 長い番号");
 });

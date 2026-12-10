@@ -1,6 +1,6 @@
 // AI に渡すタスクの文（送るたびに指示に添えるタスクの文脈と、AI のツールの結果）。純粋な関数で、場所の引き当てと
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
-import { TASK_STATE_LABELS, formatTaskNumber, taskNumberLabel, type TaskLink } from "@shared/chat/chatTask";
+import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { proposalMark } from "@shared/tasks/tools";
 import { INBOX_STATE_LABELS, PROPOSAL_KIND_LABELS, type InboxItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
@@ -37,9 +37,6 @@ const REF_MISSING = "見つかりません。名前を変えた・動かした�
 
 /** 改行を空白にする（一覧の 1 行に収める） */
 const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, " ").trim();
-
-/** 「0063 名前」 */
-export const taskTitle = (t: { number: number; name: string }): string => `${formatTaskNumber(t.number)} ${t.name}`;
 
 /** チャットとのつながり方（文脈の初めの文。AI が自分の立場を分かるように、画面の呼び名より詳しく書く） */
 const LINK_TEXTS: Record<TaskLink, string> = {
