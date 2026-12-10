@@ -148,6 +148,28 @@ test("名前を変えるとフォルダと中の同じ名前のファイルも�
   assert.equal(missing.folder, "番号を消した");
 });
 
+test("ノートの一覧でフォルダの名前を変えても、中の同じ名前のファイルが付いていく（同じ名前のファイルがもうあれば上書きしない）", async () => {
+  const { api, projectId, root, create, board } = setupTasks();
+  await create({ name: "古い" });
+  await create({ name: "重なる" });
+  fs.writeFileSync(path.join(root, "0002_重なる", "先にある.md"), "残す");
+  const move = (from: string, to: string) => api("POST /api/projects/:projectId/notes/move", { params: { projectId }, body: { from, to } });
+  await move("タスク/0001_古い", "タスク/0001_新しい");
+  await move("タスク/0002_重なる", "タスク/0002_先にある");
+  const visible = (folder: string) => fs.readdirSync(path.join(root, folder)).filter((n) => !n.startsWith(".")).sort();
+  await until(() => fs.existsSync(path.join(root, "0001_新しい", "新しい.md")));
+  assert.deepEqual(visible("0001_新しい"), ["新しい.md"]);
+  assert.deepEqual(
+    (await board()).tasks.map((t) => [t.number, t.name]),
+    [
+      [1, "新しい"],
+      [2, "先にある"],
+    ],
+  );
+  assert.deepEqual(visible("0002_先にある"), ["先にある.md", "重なる.md"]);
+  assert.equal(fs.readFileSync(path.join(root, "0002_先にある", "先にある.md"), "utf8"), "残す");
+});
+
 test("取り込み待ち: DB にない番号付きのフォルダを出し、印を状態として読む。次の番号はいちばん大きい番号の次から", async () => {
   const { root, board, create } = setupTasks();
   fs.mkdirSync(path.join(root, "0083_【仕様済】移したもの"), { recursive: true });

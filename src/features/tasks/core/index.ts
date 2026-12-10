@@ -77,7 +77,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     }
   });
   deps.workplaceMove.onProjectMoved((moved) => chats.projectMoved(moved));
-  const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
+  const structure = createTaskStructure({ service, notes, log: k.log, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
   const edits = createTaskEdits(service, k.clock, {
     chatTitle: (id) => {
       const chat = store.chats.get(id);

@@ -6,8 +6,9 @@ import type { Actor, InboxItem, NewInboxBody, NewTaskBody } from "@shared/tasks/
 import { TASK_ROOT, inboxNotePath, inboxRelOf, parseTaskFolder, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import { isUnder } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
+import type { Log } from "@/foundation/core/kernel";
 import type { TaskRow } from "./db/tasks";
-import { moveTaskFolder } from "./folderRename";
+import { hasNamedFile, moveTaskFolder } from "./folderRename";
 import type { TaskNotes, TaskService } from "./service";
 
 /** 見出し（受け箱の中のフォルダ）の形をそろえる（「/」で区切った名前ごとに使えない文字を置き換え、空の名前は除く） */
@@ -35,6 +36,7 @@ export function transferRefusalOf(from: string, target: Pick<Project, "kind">): 
 export interface TaskStructureDeps {
   service: TaskService;
   notes: TaskNotes;
+  log: Log;
   /** プロジェクトを引く（ノートの知らせから。消したプロジェクトは undefined） */
   project(id: number): Project | undefined;
   /** タスクのチャットの ID（消す前に、知らせ直すチャットを覚える） */
@@ -169,6 +171,13 @@ export function createTaskStructure(d: TaskStructureDeps) {
       if (task && toFolder && toFolder !== task.folder) {
         const row = s.tasks.update(task.id, { folder: toFolder });
         void s.afterTaskChange(project, row, { chats: true });
+        // ノートの一覧で名前を変えたときも、中のフォルダと同じ名前のファイルを合わせる（名前を変える操作と同じ）。ノートの操作の中なので、終わってから 1 つずつ流す。
+        // 名前を変える操作・取り込みから来たときは、中のファイルを先に変えているので流さない。同じ名前のファイルがもうあれば上書きせずに残す
+        const [fromName, toName] = [taskNameOf(task.folder), taskNameOf(toFolder)];
+        if (fromName !== toName && hasNamedFile(s.folderPathOf(project, toFolder), fromName))
+          void s
+            .serial(project.id, () => moveTaskFolder(notes, project, { dir: s.folderPathOf(project, toFolder), from: toFolder, to: toFolder, fromName, toName }))
+            .catch((err) => d.log.warn("タスクのフォルダの中の同じ名前のファイルを変えられませんでした", err));
       }
       for (const taskId of s.tasks.refs.moveNote(project.id, e.from, e.to)) void s.backupTask(project, taskId);
       if (isUnder(e.from, TASK_ROOT) || isUnder(e.to, TASK_ROOT)) s.changed(project, null);
