@@ -1,12 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { groupedTabField, tabFieldShown, toggleTabField } from "./tabFields";
-
-test("groupedTabField: グループ別はグループ・作業場所別は作業場所を隠し、まとめないときは隠さない", () => {
-  assert.equal(groupedTabField("group"), "group");
-  assert.equal(groupedTabField("worktree"), "worktree");
-  assert.equal(groupedTabField("none"), null);
-});
+import { tabFieldShown, toggleTabField } from "./tabFields";
 
 test("tabFieldShown: 選んだ項目を出し、まとめ方の項目は選んでいても出さない。別のまとめ方では選んだとおりに出す", () => {
   assert.equal(tabFieldShown("group", [], "none"), true);
@@ -14,6 +8,7 @@ test("tabFieldShown: 選んだ項目を出し、まとめ方の項目は選ん�
   assert.equal(tabFieldShown("group", [], "worktree"), true);
   assert.equal(tabFieldShown("worktree", [], "worktree"), false);
   assert.equal(tabFieldShown("worktree", [], "group"), true);
+  assert.equal(tabFieldShown("group", [], "task"), true);
   // 隠した項目は、どのまとめ方でも出さない
   assert.equal(tabFieldShown("state", ["state"], "none"), false);
   assert.equal(tabFieldShown("worktree", ["worktree"], "group"), false);

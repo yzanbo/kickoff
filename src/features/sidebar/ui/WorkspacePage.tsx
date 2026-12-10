@@ -17,7 +17,7 @@ import { RowBudgetScope, useProgressivePage } from "@/foundation/ui/hooks/usePro
 import { useChatDragging } from "@/features/chatList/ui";
 import { NO_CHATS, useChatStates, useChatsWithChildrenByProject, useChildChats } from "@/features/chat/ui";
 import { stateCounts } from "@shared/chat/stateCounts";
-import { BucketTree, chatListSettings, pinnedKey, useChatLayout, type ChatBucket } from "@/features/chatList/ui";
+import { BucketTree, chatListSettings, headShownField, pinnedKey, useChatLayout, type ChatBucket } from "@/features/chatList/ui";
 import type { PlacedDraft } from "@/features/chatPanel/ui";
 import { ChildChatRows } from "./ChildChatRows";
 import { useGroupSections } from "./useGroupSections";
@@ -93,8 +93,8 @@ export const WorkspacePage = memo(function WorkspacePage({
     setCreating(true);
   };
 
-  // まとまり（グループ別のグループ・No Group、作業場所別の作業場所）の中の行で隠すチップ（見出しと同じことを言うため）
-  const bucketChip = list.layout.showGroups ? "group" : list.layout.grouping === "worktree" ? "worktree" : undefined;
+  // まとまり（グループ別のグループ・No Group、作業場所別の作業場所、タスク別のタスク）の中の行で隠す項目（見出しと同じことを言うため。グループは自分で作ったグループの見出しを出しているときだけ）
+  const headField = list.layout.grouping === "group" && !list.layout.showGroups ? null : headShownField(list.layout.grouping);
   // 要対応・固定（まとまりの外）の行は、どのグループ・作業場所かがわかるようチップを残す。要対応の行の後ろには下書きを並べない
   const renderRow = (chat: Chat, bucket?: ChatBucket<PlacedDraft>) => renderChat(chat, bucket, bucket?.kind === "waiting", false);
   // inWaiting: 要対応のまとまりの中の行（親の下の子も）。並べ替えない（落とすと見えていないグループの中の並びが変わり、手動の並びに切り替わるため）。
@@ -111,9 +111,8 @@ export const WorkspacePage = memo(function WorkspacePage({
           // 子チャットは親の行の中にだけ置く（開閉と数。孫・ひ孫も同じ形で）
           after: <ChildChatRows parentId={chat.id} parentArchived={chat.archived_at !== null} childrenOf={childChats} renderRow={(child) => renderChat(child, undefined, inWaiting, true, head)} />,
           reorder: inWaiting ? undefined : rowReorder(chat),
-          hideChip: outside ? undefined : bucketChip,
-          // 見出しと同じタスクなら、名前に番号と状態を重ねない
-          hideTask: head !== undefined && chat.task?.number === head,
+          // タスクは見出しと同じタスクのときだけ、名前に番号と状態を重ねない
+          hide: outside ? undefined : headField === "task" ? (head !== undefined && chat.task?.number === head ? "task" : undefined) : (headField ?? undefined),
           // 状態・要対応で絞ると子チャットも親の外に 1 行で並ぶので、子チャットだと分かるバッジを付ける
           childMark: stateFilter !== null || list.filter.waitingOnly,
         })}

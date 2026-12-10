@@ -27,7 +27,7 @@ export { useTaskDropTargets } from "./taskDrop";
 export { pinnedKey, projectKey } from "./bucketHeads";
 export { useChatBuckets } from "./useChatBuckets";
 export { CHAT_ORDERS, GROUPING_META, ORDER_META, useChatLayout } from "./chatLayout";
-export { CHAT_GROUPINGS } from "./chatGrouping";
+export { CHAT_GROUPINGS, headShownField, type HeadShownField } from "./chatGrouping";
 export { confirmRemoveView, NamedViewTabs } from "./NamedViewTabs";
 export { CHAT_DRAG, draggedChats, draggingChats, GROUP_DRAG_TYPE, PROJECT_DRAG_TYPE, startChatDrag, startDraftDrag, useChatDragging, useChatDropTarget, useChatDropTargets, type DraftRef } from "./drag";
 export { useGroupDrop } from "./groupDrop";

@@ -11,7 +11,7 @@ import { anchorPlacement, type Placement } from "@/foundation/ui/lib/floating";
 import { draggedIds, startChatDrag } from "@/features/chatList/ui";
 import { open as openTarget } from "@/foundation/ui/navigation/open";
 import { href } from "@/foundation/ui/navigation/router";
-import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection } from "@/features/chatList/ui";
+import { ChatRowFace, ChatRowTime, chatItemProps, useChatSelection, type HeadShownField } from "@/features/chatList/ui";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { WorktreeChip } from "@/foundation/ui/workplace/WorktreeChip";
 import type { RowReorderProps } from "./useChatRowReorder";
@@ -37,8 +37,7 @@ export function ChatRow({
   after,
   onOpen,
   reorder,
-  hideChip,
-  hideTask = false,
+  hide,
   childMark = false,
 }: {
   chat: Chat;
@@ -60,10 +59,8 @@ export function ChatRow({
   onOpen?: () => void;
   /** ドラッグでの手動の並べ替えの落とし先（入る位置の線の属性と、行に付ける dragover / drop。useChatRowReorder） */
   reorder?: RowReorderProps;
-  /** 2 行目で隠すチップ（グループ別・作業場所別のまとまりの中では、見出しと同じことを言うチップを出さない） */
-  hideChip?: "group" | "worktree";
-  /** 名前にタスクの番号と状態を添えない（タスク別の見出しの下で、見出しと同じタスクのとき） */
-  hideTask?: boolean;
+  /** 見出しと同じことを言うので出さない項目（chatList の headShownField。グループ・作業場所は 2 行目のチップ、タスクは名前の番号と状態） */
+  hide?: HeadShownField;
   /** 子チャットなら名前の前に深さのバッジ（「子」「孫」）を付けるか（親の行の外に 1 行で並ぶとき。状態・要対応で絞った一覧・要対応のまとまり） */
   childMark?: boolean;
 }) {
@@ -136,14 +133,14 @@ export function ChatRow({
               {childMark && chat.parent_chat_id !== null && <ChildDepthMark chat={chat} />}
             </>
           }
-          title={<ChatLabel chat={chat} withTask={!hideTask} />}
+          title={<ChatLabel chat={chat} withTask={hide !== "task"} />}
           pinned={pinned}
           time={<ChatRowTime chat={chat} state={state} />}
-          // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hideChip で隠し、チップがなければ行ごと出さない）
+          // 2 行目: グループと作業場所（ブランチ）（まとまりの見出しと重なるチップは hide で隠し、チップがなければ行ごと出さない）
           meta={
             <span className="chat-row-meta">
-              {hideChip !== "group" && <GroupChip chat={chat} />}
-              {hideChip !== "worktree" && <WorktreeChip chat={chat} markIconOnly />}
+              {hide !== "group" && <GroupChip chat={chat} />}
+              {hide !== "worktree" && <WorktreeChip chat={chat} markIconOnly />}
             </span>
           }
         />
