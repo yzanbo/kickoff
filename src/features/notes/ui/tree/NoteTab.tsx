@@ -13,6 +13,7 @@ import type { NoteMoveTarget } from "./NoteListMenu";
 import type { NoteSectionFold } from "./useNoteSection";
 import { useNoteTab, type NoteTabProps } from "./useNoteTab";
 import { sectionKey } from "./noteMoveModel";
+import { hiddenMoveTarget } from "./noteHiddenRowModel";
 import { AI_HIDDEN_NOTES_EMPTY_HINT, AI_HIDDEN_NOTES_LABEL } from "@/features/notes/ui/aiHiddenNotes";
 
 /** 右の欄は画面そのものなので、閉じる・幅を変えるなどの道具を出さない */
@@ -60,9 +61,7 @@ export function NoteTab(props: NoteTabProps) {
     id === commonId
       ? { projectId: id, area: "notes", name: COMMON_NOTES_LABEL, label: "共通のノートへ移す" }
       : { projectId: id, area: "notes", name: projectName || "このプロジェクト", label: "このプロジェクトのノートへ移す" };
-  // 使えない間も、いつもの「AI に見せないノートへ移す」を押せない形で残す（消えて戸惑わないように）
-  const toHiddenOf = (id: number): NoteMoveTarget[] =>
-    hidden.state === "loading" ? [] : [{ projectId: id, area: "ai_hidden", name: AI_HIDDEN_NOTES_LABEL, label: `${AI_HIDDEN_NOTES_LABEL}へ移す`, disabled: hidden.state === "unavailable" }];
+  const toHiddenOf = (id: number): NoteMoveTarget[] => (hidden.state === "loading" ? [] : [hiddenMoveTarget(id, hidden.state === "unavailable")]);
   const hiddenRowOf = (id: number) =>
     hidden.state === "unavailable" ? (
       <NoteHiddenUnavailableRow message={hidden.message} />

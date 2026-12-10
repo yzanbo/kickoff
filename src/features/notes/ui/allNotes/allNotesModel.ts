@@ -2,6 +2,7 @@
 import { NOTE_AREA_LABELS, type NoteArea } from "@shared/notes/areas";
 import type { NoteMoveTarget } from "@/features/notes/ui/tree/NoteListMenu";
 import { canTransferNotes, sectionKey, type NoteSectionRef } from "@/features/notes/ui/tree/noteMoveModel";
+import { hiddenMoveTarget } from "@/features/notes/ui/tree/noteHiddenRowModel";
 import { projectFoldKey } from "@/features/projects/ui";
 
 /** 全ノートの画面の欄の開閉を覚える場所（ノートのタブ・ツールパネルの "notes" とは別に覚える。欄の数も初めの開き方も違うため） */
@@ -52,23 +53,18 @@ export function allNotesOwners(sections: readonly AllNotesSection[]): AllNotesOw
 }
 
 /** 「〜へ移す」の文 */
-function moveLabel(s: AllNotesSection): string {
-  if (s.area === "ai_hidden") return `${NOTE_AREA_LABELS.ai_hidden}へ移す`;
-  return s.common ? "共通のノートへ移す" : `「${s.title}」のノートへ移す`;
+function moveTarget(s: AllNotesSection): NoteMoveTarget {
+  if (s.area === "ai_hidden") return hiddenMoveTarget(s.projectId);
+  return { projectId: s.projectId, area: s.area, name: s.title, label: s.common ? "共通のノートへ移す" : `「${s.title}」のノートへ移す` };
 }
 
 /**
  * その欄の右クリックの「〜へ移す」の行き先（動かせるほかの欄の根。多ければメニューが「ほかの欄へ移す」の横にまとめる）。
  * hiddenUnavailable（AI に見せないノートのフォルダが重なって使えない）なら、ふつうのノートの欄に、同じ持ち主の AI に見せないノートへ移すを押せない形で添える
- * （いつもの項目が消えて戸惑わないように。理由は行の ⚠ を押すと出る）
  */
 export function allNotesMoveTargets(sections: readonly AllNotesSection[], from: AllNotesSection, hiddenUnavailable = false): NoteMoveTarget[] {
-  const targets: NoteMoveTarget[] = sections
-    .filter((s) => (s.projectId !== from.projectId || s.area !== from.area) && canTransferNotes(from, s))
-    .map((s) => ({ projectId: s.projectId, area: s.area, name: s.title, label: moveLabel(s) }));
-  if (!hiddenUnavailable || from.area !== "notes") return targets;
-  const label = moveLabel({ ...from, area: "ai_hidden" });
-  return [...targets, { projectId: from.projectId, area: "ai_hidden", name: NOTE_AREA_LABELS.ai_hidden, label, disabled: true }];
+  const targets = sections.filter((s) => (s.projectId !== from.projectId || s.area !== from.area) && canTransferNotes(from, s)).map(moveTarget);
+  return hiddenUnavailable && from.area === "notes" ? [...targets, hiddenMoveTarget(from.projectId, true)] : targets;
 }
 
 /**

@@ -82,16 +82,14 @@
     display: none;
   }
 
+  /* 件数のバッジ（色と角はバッジの型 .tag） */
+
   .note-hidden-count {
     flex: none;
     min-width: 18px;
-    padding: 0 6px;
-    border-radius: 9px;
     font-size: var(--fs-11);
     line-height: 16px;
     text-align: center;
-    color: var(--muted);
-    background: var(--fill-chip);
   }
 
   /* 使えないとき: 開けない行を薄く出し、⚠ を添える（押すと理由の文） */

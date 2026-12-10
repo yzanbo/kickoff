@@ -95,7 +95,7 @@ export function NoteSection(props: NoteSectionProps & { children?: ReactNode }) 
             />
             {/* 行の件数（探している間は当てはまる数）。一覧が届くまでは出さない（0 と見分ける） */}
             {s.count !== null && (
-              <span className="note-hidden-count" aria-label={`${s.count} 件`}>
+              <span className="tag note-hidden-count" aria-label={`${s.count} 件`}>
                 {s.count}
               </span>
             )}
