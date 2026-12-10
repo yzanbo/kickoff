@@ -3,6 +3,7 @@ import { compareTasks, isClosedState } from "@shared/chat/chatTask";
 import { chatName, type Chat } from "@shared/chat/types";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
 import type { TaskDetail, TaskSummary } from "@shared/tasks/types";
+import { splitArchived } from "@/foundation/ui/kit/ArchivedFold";
 import { ancestorsOf, byActive } from "@/features/chat/ui";
 
 /** そのチャットがいまこのタスクにつながっているか（チャットに添えたタスクで見る。コアが添えるのは同じプロジェクトのタスクだけ） */
@@ -52,8 +53,7 @@ const isTop = (chat: Chat) => chat.task?.link !== "inherited";
  * いちばん下にアーカイブしたチャット。子チャットは、親をたどっていちばん近い上に並ぶチャットの下に置く（どれも最後に動いた順）
  */
 export function taskChatSections(chats: readonly Chat[]): TaskChatSections {
-  const sorted = [...chats].sort(byActive);
-  const live = sorted.filter((c) => !c.archived_at);
+  const [live, archived] = splitArchived([...chats].sort(byActive));
   const byId = new Map(live.map((c) => [c.id, c]));
   // 祖先は根 → 親の順なので、いちばん近い上に並ぶチャットは後ろから探す（並んでいない親・輪の所で止まる）
   const topOf = (chat: Chat): Chat | null => ancestorsOf(chat, (id) => byId.get(id)).findLast(isTop) ?? null;
@@ -68,7 +68,7 @@ export function taskChatSections(chats: readonly Chat[]): TaskChatSections {
   return {
     direct: tops.filter((c) => c.task?.link !== "file").map(entry),
     files: tops.filter((c) => c.task?.link === "file").map(entry),
-    archived: sorted.filter((c) => c.archived_at),
+    archived,
     count: live.length,
   };
 }

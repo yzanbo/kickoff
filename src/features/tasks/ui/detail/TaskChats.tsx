@@ -1,11 +1,12 @@
 import "./TaskChats.css";
 import { useState, type MouseEvent } from "react";
-import { Archive, FileText, MessageSquare, MessagesSquare, PanelRight, X } from "lucide-react";
+import { FileText, MessageSquare, MessagesSquare, PanelRight, X } from "lucide-react";
 import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useFold } from "@/foundation/ui/hooks/useFold";
+import { ArchivedFold } from "@/foundation/ui/kit/ArchivedFold";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
@@ -64,13 +65,12 @@ function TopRows({ top, open, onToggle, ...actions }: RowActions & { top: ChatTo
 }
 
 /**
- * 「チャット」の欄: 直につないだチャット（その下に子チャットを畳む）→ ファイルのチャット（はじめ畳む）→ アーカイブ（はじめ畳む）。
+ * 「チャット」の欄: 直につないだチャット（その下に子チャットを畳む）→ ファイルのチャット（はじめ畳む）→ アーカイブ済み（はじめ畳む）。
  * 「＋」でつなぎ、× か右クリックで外す。並びは知らせ chat で直り、入った・出たは 1 件を取り直す（stores）
  */
 export function TaskChats({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const fold = useFold("tasks", "detail:chats");
   const filesFold = useFold("tasks", "detail:chats:files", { defaultOpen: false });
-  const archivedFold = useFold("tasks", "detail:chats:archived", { defaultOpen: false });
   // 子チャットを開いている上のチャット（覚えない。ファイルの欄の開いたフォルダと同じ）
   const [opened, setOpened] = useState<readonly number[]>([]);
   const menu = useContextMenu<Chat>();
@@ -101,15 +101,13 @@ export function TaskChats({ nav, detail }: { nav: TaskNav; detail: TaskDetail })
           <ul className="task-chats">{tops(sections.files)}</ul>
         </FoldSection>
       )}
-      {sections.archived.length > 0 && (
-        <FoldSection look={FOLD_ROW} icon={Archive} label="アーカイブ" count={sections.archived.length} open={archivedFold.open} onToggle={archivedFold.toggle}>
-          <ul className="task-chats">
-            {sections.archived.map((chat) => (
-              <ChatRow key={chat.id} chat={chat} {...actions} />
-            ))}
-          </ul>
-        </FoldSection>
-      )}
+      <ArchivedFold place="tasks" foldKey="detail:chats:archived" count={sections.archived.length} indent>
+        <ul className="task-chats">
+          {sections.archived.map((chat) => (
+            <ChatRow key={chat.id} chat={chat} {...actions} />
+          ))}
+        </ul>
+      </ArchivedFold>
       {menu.menu && target && (
         <PopupMenu at={menu.menu.at} label="チャットの操作" onClose={menu.close}>
           <MenuItem onSelect={() => openChat(target)}>
