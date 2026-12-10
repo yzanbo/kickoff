@@ -187,7 +187,17 @@ export type TaskEventDetail =
   | { kind: "chat_linked"; chat_id: number; title: string }
   /** moved = ほかのタスクへつなぎ替えた・left_project = チャットをほかのプロジェクトへ移したので外れた */
   | { kind: "chat_unlinked"; chat_id: number; title: string; moved: boolean; left_project: boolean }
-  | { kind: "proposal"; proposal_id: number; proposal: ProposalKind; result: "accepted" | "rejected" };
+  | { kind: "proposal"; proposal_id: number; proposal: ProposalKind; result: "accepted" | "rejected" }
+  /** ステップ（text は足した・直したあとの文・消した文・チェックしたステップの文） */
+  | { kind: "step_added"; text: string }
+  | { kind: "step_edited"; text: string }
+  | { kind: "step_removed"; text: string }
+  | { kind: "step_checked"; text: string; checked: boolean }
+  | { kind: "steps_reordered" }
+  /** 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null） */
+  | { kind: "ref_added"; ref_kind: TaskRefKind; target: string; title: string | null }
+  | { kind: "ref_memo"; ref_kind: TaskRefKind; target: string; title: string | null; memo: string | null }
+  | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null };
 
 /** 記録（タスクごとの、変わったことの履歴） */
 export interface TaskEvent {

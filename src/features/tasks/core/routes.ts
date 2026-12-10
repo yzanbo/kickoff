@@ -89,48 +89,48 @@ export function taskRoutes(d: {
     "POST /api/projects/:projectId/tasks/:number/steps": {
       body: newStepSchema,
       run: async ({ projectId, number, body }) => {
-        await edits.steps.add(projectId, number, body.text, body.after);
+        await edits.steps.add(projectId, number, body.text, body.after, "user");
         return s.detail(projectId, number);
       },
     },
     "PUT /api/projects/:projectId/tasks/:number/steps/order": {
       body: idsBody,
       run: async ({ projectId, number, body }) => {
-        await edits.steps.reorder(projectId, number, body.ids);
+        await edits.steps.reorder(projectId, number, body.ids, "user");
         return s.detail(projectId, number);
       },
     },
     "PATCH /api/projects/:projectId/tasks/:number/steps/:stepId": {
       body: stepPatchSchema,
       run: async ({ projectId, number, stepId, body }) => {
-        if (body.text !== undefined) await edits.steps.setText(projectId, number, stepId, body.text);
+        if (body.text !== undefined) await edits.steps.setText(projectId, number, stepId, body.text, "user");
         if (body.checked !== undefined) await edits.steps.check(projectId, number, stepId, body.checked, "user");
         return s.detail(projectId, number);
       },
     },
     "DELETE /api/projects/:projectId/tasks/:number/steps/:stepId": {
       run: async ({ projectId, number, stepId }) => {
-        await edits.steps.remove(projectId, number, stepId);
+        await edits.steps.remove(projectId, number, stepId, "user");
         return s.detail(projectId, number);
       },
     },
     "POST /api/projects/:projectId/tasks/:number/refs": {
       body: newRefSchema,
       run: async ({ projectId, number, body }) => {
-        await edits.refs.add(projectId, number, body);
+        await edits.refs.add(projectId, number, body, "user");
         return s.detail(projectId, number);
       },
     },
     "PATCH /api/projects/:projectId/tasks/:number/refs/:refId": {
       body: refPatchSchema,
       run: async ({ projectId, number, refId, body }) => {
-        await edits.refs.setMemo(projectId, number, refId, body.memo);
+        await edits.refs.setMemo(projectId, number, refId, body.memo, "user");
         return s.detail(projectId, number);
       },
     },
     "DELETE /api/projects/:projectId/tasks/:number/refs/:refId": {
       run: async ({ projectId, number, refId }) => {
-        await edits.refs.remove(projectId, number, refId);
+        await edits.refs.remove(projectId, number, refId, "user");
         return s.detail(projectId, number);
       },
     },

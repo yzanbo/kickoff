@@ -85,7 +85,7 @@ export function createTaskProposals(s: TaskService, edits: TaskEdits, hooks: Pro
             await edits.confirm(project, row.number, "user", opts);
             break;
           case "edit_steps":
-            await edits.steps.applyEdit(project, row.number, payload.remove, payload.replace);
+            await edits.steps.applyEdit(project, row.number, payload.remove, payload.replace, "user");
             break;
           case "done":
             await edits.setState(project, row.number, "done", "user", opts);

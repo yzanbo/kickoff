@@ -105,6 +105,11 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
       [first, "よく調べる"],
     ],
   );
+  // ステップの変更は、AI が変えたと記録に残す
+  assert.deepEqual(
+    (await detail(n)).events.flatMap((e) => (e.detail.kind.startsWith("step") ? [`${e.actor}:${e.detail.kind}`] : [])),
+    ["ai:step_added", "ai:step_added", "ai:step_added", "ai:step_edited", "ai:step_removed"],
+  );
   await assert.rejects(call("edit_task", { kind: "edit_step", number: n, step_id: 999, text: "x" }), /ステップ ID 999 はありません/);
   await assert.rejects(call("edit_task", { kind: "add_step", number: n }), /kind: add_step には text が要ります/);
   await assert.rejects(call("edit_task", { kind: "start", number: n }), /検討中です。先にステップを下書きして、タスク化の確かめ（propose_task の confirm_steps）/);
@@ -122,7 +127,7 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
 });
 
 test("edit_task の名前・取消の理由・参考資料（基の中の絶対パスは相対に直す）と、check_step（チェックした人は AI。実行中で全部入ったら済の確かめを案内）", async () => {
-  const { root, notesDir, create, detail, addStep, confirm, chatWithTools, api, projectId } = setupTools();
+  const { root, notesDir, create, detail, addStep, confirm, chatWithTools, api, projectId, lastEvent } = setupTools();
   const n = await create("設計");
   const { call } = await chatWithTools();
   assert.match(await call("edit_task", { kind: "rename", number: n, name: "基本設計" }), /名前を「基本設計」に変えました/);
@@ -143,6 +148,7 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
   );
   assert.match(await call("edit_task", { kind: "remove_ref", number: n, ref_id: refs[1].id }), /外しました/);
   assert.equal((await detail(n)).refs.length, 1);
+  assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "ref_removed", ref_kind: "url", target: "https://example.com/", title: null }]);
 
   const s1 = (await addStep(n, "調べる")).body.steps[0].id as number;
   const s2 = (await addStep(n, "作る")).body.steps[1].id as number;
@@ -156,6 +162,7 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
   assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。全部のステップにチェックが入りました。.*propose_task の done/);
   assert.match(await call("check_step", { number: n, step_id: s2 }), /もうチェックが入っています/);
   assert.match(await call("check_step", { number: n, step_id: s1, checked: false }), /チェックを外しました（1\/2）/);
+  assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "step_checked", text: "調べる", checked: false }]);
 });
 
 test("AI に見せないノートの場所: 指す参考資料は read_task に出さず、AI からは足せない（リンクで中を指しても）", async () => {

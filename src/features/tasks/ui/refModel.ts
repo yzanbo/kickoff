@@ -18,7 +18,7 @@ function positiveId(text: string): number | null {
 }
 
 /** タスクの番号（タスクの参考資料でなければ・読めなければ null） */
-export const refTaskNumber = (ref: TaskRef): number | null => (ref.kind === "task" ? positiveId(ref.target) : null);
+export const refTaskNumber = (ref: Pick<TaskRef, "kind" | "target">): number | null => (ref.kind === "task" ? positiveId(ref.target) : null);
 
 /** チャットの ID（チャットの参考資料でなければ・読めなければ null） */
 export const refChatId = (ref: TaskRef): number | null => (ref.kind === "chat" ? positiveId(ref.target) : null);
@@ -52,7 +52,7 @@ export function refOpenOf(ref: TaskRef): RefOpen | null {
  * 行の名前と乗せたときの全文。ノート・ファイルはファイル名（全文はパス）、URL はホストと道（全文は URL）、
  * タスクは番号と名前、チャットは名前。named は部品が引いたタスクの名前・チャットの名前（見つからなければ null、一覧がまだ届かず分からなければ undefined）
  */
-export function refLabelOf(ref: TaskRef, named: string | null | undefined): { label: string; tip: string; missing: boolean } {
+export function refLabelOf(ref: Pick<TaskRef, "kind" | "target">, named: string | null | undefined): { label: string; tip: string; missing: boolean } {
   switch (ref.kind) {
     case "note":
     case "file":

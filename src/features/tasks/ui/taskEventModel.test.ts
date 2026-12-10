@@ -24,3 +24,17 @@ test("記録の文: チャットのつなぎと確かめの結果", () => {
   assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「タスク化する」を押した");
   assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "done", result: "rejected" }), "確かめ「済にする」をしないにした");
 });
+
+test("記録の文: ステップと参考資料（参考資料は欄の行と同じ名前と種類。ステップ・メモは 1 行目だけ）", () => {
+  assert.equal(eventText({ kind: "step_added", text: "調べる\n詳しく" }), "ステップ「調べる」を足した");
+  assert.equal(eventText({ kind: "step_edited", text: "よく調べる" }), "ステップを「よく調べる」に直した");
+  assert.equal(eventText({ kind: "step_removed", text: "作る" }), "ステップ「作る」を消した");
+  assert.equal(eventText({ kind: "step_checked", text: "作る", checked: true }), "ステップ「作る」にチェックを入れた");
+  assert.equal(eventText({ kind: "step_checked", text: "作る", checked: false }), "ステップ「作る」のチェックを外した");
+  assert.equal(eventText({ kind: "steps_reordered" }), "ステップを並べ替えた");
+  assert.equal(eventText({ kind: "ref_added", ref_kind: "note", target: "設計/画面.md", title: null }), "参考資料に「画面.md」（ノート）を足した");
+  assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "12", title: "調べもの" }), "参考資料に「0012 調べもの」（タスク）を足した");
+  assert.equal(eventText({ kind: "ref_removed", ref_kind: "chat", target: "3", title: "相談" }), "参考資料から「相談」（チャット）を外した");
+  assert.equal(eventText({ kind: "ref_memo", ref_kind: "url", target: "https://example.com/x", title: null, memo: "見本\n2 行目" }), "参考資料「example.com/x」（URL）のメモを直した（メモ: 見本）");
+  assert.equal(eventText({ kind: "ref_memo", ref_kind: "task", target: "12", title: null, memo: null }), "参考資料「0012」（タスク）のメモを消した");
+});

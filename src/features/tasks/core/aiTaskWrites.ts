@@ -97,7 +97,7 @@ export function createTaskWrites(d: TaskToolDeps) {
           const text = need(input.text, "text", input.kind);
           if (input.after != null) stepOf(row, input.after);
           await approve(`ステップに「${text}」を足す`);
-          const step = await d.edits.steps.add(project, row.number, text, input.after);
+          const step = await d.edits.steps.add(project, row.number, text, input.after, "ai");
           return `${label}にステップ「${step.text}」（ID ${step.id}）を足しました。`;
         }
         case "edit_step":
@@ -111,25 +111,25 @@ export function createTaskWrites(d: TaskToolDeps) {
           if (editing) {
             const text = need(input.text, "text", input.kind);
             await approve(`ステップ ID ${step.id} を「${text}」に直す`);
-            await d.edits.steps.setText(project, row.number, step.id, text);
+            await d.edits.steps.setText(project, row.number, step.id, text, "ai");
             return `${label}のステップ ID ${step.id} を「${text.trim()}」に直しました。`;
           }
           await approve(`ステップ ID ${step.id}「${step.text}」を消す`);
-          await d.edits.steps.remove(project, row.number, step.id);
+          await d.edits.steps.remove(project, row.number, step.id, "ai");
           return `${label}のステップ ID ${step.id}「${step.text}」を消しました。`;
         }
         case "add_ref": {
           const kind = need(input.ref_kind, "ref_kind", input.kind);
           const target = d.views.refTargetOf(project, kind, need(input.target, "target", input.kind), turn.workdir);
           await approve(`参考資料に${TASK_REF_KIND_LABELS[kind]}「${target}」を足す`);
-          const ref = await d.edits.refs.add(project, row.number, { kind, target, memo: input.memo ?? null });
+          const ref = await d.edits.refs.add(project, row.number, { kind, target, memo: input.memo ?? null }, "ai");
           return `${label}の参考資料に${TASK_REF_KIND_LABELS[kind]}「${ref.target}」（ID ${ref.id}）を足しました。`;
         }
         case "remove_ref": {
           const refId = need(input.ref_id, "ref_id", input.kind);
           if (!d.service.tasks.refs.get(row.id, refId)) throw new Error(`${label}に参考資料 ID ${refId} はありません（read_task で ID を確かめてください）`);
           await approve(`参考資料 ID ${refId} を外す`);
-          await d.edits.refs.remove(project, row.number, refId);
+          await d.edits.refs.remove(project, row.number, refId, "ai");
           return `${label}の参考資料 ID ${refId} を外しました。`;
         }
         case "rename": {

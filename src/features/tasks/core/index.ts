@@ -4,6 +4,7 @@ import type { Kernel } from "@/foundation/core/kernel";
 import type { TimerHandle } from "@/foundation/core/clock";
 import type { Project } from "@shared/projects/types";
 import { isUnder } from "@shared/foundation/path";
+import { chatName } from "@shared/chat/types";
 import { TASK_ROOT } from "@shared/tasks/names";
 import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
 import { archiveChatFamily, lineageOf, type ChatApi } from "@/features/chat/core/index";
@@ -77,7 +78,12 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   });
   deps.workplaceMove.onProjectMoved((moved) => chats.projectMoved(moved));
   const structure = createTaskStructure({ service, notes, project: projectOf, chatIdsOf: chats.chatIdsOf, republishChats: chats.republish });
-  const edits = createTaskEdits(service, k.clock);
+  const edits = createTaskEdits(service, k.clock, {
+    chatTitle: (id) => {
+      const chat = store.chats.get(id);
+      return chat ? chatName(chat, "ui") : null;
+    },
+  });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
   const start = createTaskStart({ db: k.db, log: k.log, publish: (e) => k.bus.publish(e), service, chats, edits, runner, creator: () => k.workplace.creator() });

@@ -227,6 +227,34 @@ test("参考資料: 足す・メモを直す・外す（先の形を確かめる
   assert.equal(removed.refs.length, 2);
 });
 
+test("ステップと参考資料の変更は、人が変えたと記録に残す（変わらない直し・同じ並びは残さない。参考資料のタスクはそのときの名前も）", async () => {
+  const { api, projectId, create, detail } = setupTasks();
+  await create({ name: "記録" });
+  const params = { projectId, number: 1 };
+  const a = (await api("POST /api/projects/:projectId/tasks/:number/steps", { params, body: { text: "a" } })).body.steps[0].id;
+  await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: a }, body: { text: "a" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: a }, body: { text: "a2", checked: true } });
+  await api("PUT /api/projects/:projectId/tasks/:number/steps/order", { params, body: { ids: [a] } });
+  await api("DELETE /api/projects/:projectId/tasks/:number/steps/:stepId", { params: { ...params, stepId: a } });
+  const ref = (await api("POST /api/projects/:projectId/tasks/:number/refs", { params, body: { kind: "task", target: "1", memo: "自分" } })).body.refs[0].id;
+  await api("PATCH /api/projects/:projectId/tasks/:number/refs/:refId", { params: { ...params, refId: ref }, body: { memo: "自分" } });
+  await api("PATCH /api/projects/:projectId/tasks/:number/refs/:refId", { params: { ...params, refId: ref }, body: { memo: null } });
+  await api("DELETE /api/projects/:projectId/tasks/:number/refs/:refId", { params: { ...params, refId: ref } });
+  const own = { ref_kind: "task", target: "1", title: "記録" } as const;
+  assert.deepEqual(
+    (await detail(1)).body.events.slice(1).map((e) => [e.actor, e.detail]),
+    [
+      ["user", { kind: "step_added", text: "a" }],
+      ["user", { kind: "step_edited", text: "a2" }],
+      ["user", { kind: "step_checked", text: "a2", checked: true }],
+      ["user", { kind: "step_removed", text: "a2" }],
+      ["user", { kind: "ref_added", ...own }],
+      ["user", { kind: "ref_memo", ...own, memo: null }],
+      ["user", { kind: "ref_removed", ...own }],
+    ],
+  );
+});
+
 test("一覧を探す: 番号・名前・取消の理由・ステップの文・参考資料のメモ・受け箱の候補の名前で当たる", async () => {
   const { api, projectId, create, patch } = setupTasks();
   await create({ name: "サイドバーの幅" });

@@ -1,7 +1,8 @@
 // 1 件の画面の「記録」の 1 行の文（誰が・いつは部品が添える。時刻の書き方は画面の土台の time に任せる）
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { inboxItemName } from "@shared/tasks/names";
-import { PROPOSAL_KIND_LABELS, type TaskEventDetail } from "@shared/tasks/types";
+import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
+import { refLabelOf } from "./refModel";
 import { firstLine } from "./taskStateModel";
 
 /** 理由・メモは 1 行目だけを括弧に入れる（全文は取消の理由の欄にある） */
@@ -9,6 +10,13 @@ const reasonPart = (reason: string | null): string => {
   const line = firstLine(reason);
   return line ? `（理由: ${line}）` : "";
 };
+
+/** ステップの文（1 行目だけ） */
+const stepPart = (text: string): string => `「${firstLine(text) ?? text}」`;
+
+/** 参考資料の名前と種類（参考資料の欄の行と同じ名前。タスク・チャットは記録したときの名前） */
+const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | null }): string =>
+  `「${refLabelOf({ kind: ref.ref_kind, target: ref.target }, ref.title ?? undefined).label}」（${TASK_REF_KIND_LABELS[ref.ref_kind]}）`;
 
 /** 何が変わったか */
 export function eventText(detail: TaskEventDetail): string {
@@ -30,5 +38,23 @@ export function eventText(detail: TaskEventDetail): string {
       return detail.moved ? `チャット「${detail.title}」をほかのタスクへつなぎ替えた` : `チャット「${detail.title}」を外した`;
     case "proposal":
       return `確かめ「${PROPOSAL_KIND_LABELS[detail.proposal]}」を${detail.result === "accepted" ? "押した" : "しないにした"}`;
+    case "step_added":
+      return `ステップ${stepPart(detail.text)}を足した`;
+    case "step_edited":
+      return `ステップを${stepPart(detail.text)}に直した`;
+    case "step_removed":
+      return `ステップ${stepPart(detail.text)}を消した`;
+    case "step_checked":
+      return detail.checked ? `ステップ${stepPart(detail.text)}にチェックを入れた` : `ステップ${stepPart(detail.text)}のチェックを外した`;
+    case "steps_reordered":
+      return "ステップを並べ替えた";
+    case "ref_added":
+      return `参考資料に${refPart(detail)}を足した`;
+    case "ref_memo": {
+      const note = firstLine(detail.memo);
+      return note ? `参考資料${refPart(detail)}のメモを直した（メモ: ${note}）` : `参考資料${refPart(detail)}のメモを消した`;
+    }
+    case "ref_removed":
+      return `参考資料から${refPart(detail)}を外した`;
   }
 }

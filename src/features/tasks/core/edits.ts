@@ -3,6 +3,7 @@
 import type { Project } from "@shared/projects/types";
 import { TASK_STATE_LABELS, type TaskState } from "@shared/chat/chatTask";
 import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
+import { taskNameOf } from "@shared/tasks/names";
 import { INBOX_STATE_LABELS, type Actor, type InboxItem, type InboxState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -47,7 +48,13 @@ function refTarget(body: NewRefBody, taskExists: (number: number) => boolean): s
   }
 }
 
-export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">) {
+/** 記録に残す名前を引く（チャットの機能から借りる） */
+export interface EditNames {
+  /** チャットの表示の名前（見つからなければ null） */
+  chatTitle(chatId: number): string | null;
+}
+
+export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
   /** まだ押されていない確かめのうち、いまのタスクに合わなくなったものを「済んでいます」にする */
   const staleProposals = (row: TaskRow, except?: number): void => {
     for (const p of s.records.proposals.pendingOf(row.project_id)) {
@@ -70,6 +77,13 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     const ref = s.tasks.refs.get(t.id, refId);
     if (!ref) throw new NotFound("参考資料が見つかりません");
     return ref;
+  };
+  // 記録には、タスク・チャットの参考資料のそのときの名前も残す（あとで消えても・名前が変わっても、何を足した・外したかが読めるように）
+  const refEvent = (project: Project, ref: Pick<TaskRef, "kind" | "target">) => {
+    const id = Number(ref.target);
+    const task = ref.kind === "task" ? s.tasks.get(project.id, id) : undefined;
+    const title = task ? taskNameOf(task.folder) : ref.kind === "chat" ? names.chatTitle(id) : null;
+    return { ref_kind: ref.kind, target: ref.target, title };
   };
   const textOf = (text: string): string => {
     const t = text.trim();
@@ -126,63 +140,89 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">) {
     },
     steps: {
       /** 足す（after の後ろ。null なら先頭、undefined なら最後） */
-      async add(project: Project, number: number, text: string, after?: number | null): Promise<TaskStep> {
+      async add(project: Project, number: number, text: string, after: number | null | undefined, actor: Actor): Promise<TaskStep> {
         const t = s.require(project, number);
         if (after != null) stepOf(t, after);
         const step = s.tasks.steps.add(t.id, textOf(text), after);
+        s.records.events.add(t.id, actor, { kind: "step_added", text: step.text });
         await s.afterTaskChange(project, t);
         return step;
       },
-      async setText(project: Project, number: number, stepId: number, text: string): Promise<void> {
+      async setText(project: Project, number: number, stepId: number, text: string, actor: Actor): Promise<void> {
         const t = s.require(project, number);
-        stepOf(t, stepId);
-        s.tasks.steps.setText(stepId, textOf(text));
+        const next = textOf(text);
+        if (stepOf(t, stepId).text === next) return;
+        s.tasks.steps.setText(stepId, next);
+        s.records.events.add(t.id, actor, { kind: "step_edited", text: next });
         await s.afterTaskChange(project, t);
       },
       /** チェックを入れる・外す（誰がいつを残す。外すと消える） */
       async check(project: Project, number: number, stepId: number, checked: boolean, actor: Actor): Promise<void> {
         const t = s.require(project, number);
-        if ((stepOf(t, stepId).checked_at !== null) === checked) return;
+        const step = stepOf(t, stepId);
+        if ((step.checked_at !== null) === checked) return;
         s.tasks.steps.check(stepId, checked ? actor : null);
+        s.records.events.add(t.id, actor, { kind: "step_checked", text: step.text, checked });
         await s.afterTaskChange(project, t);
       },
-      async reorder(project: Project, number: number, ids: readonly number[]): Promise<void> {
+      async reorder(project: Project, number: number, ids: readonly number[], actor: Actor): Promise<void> {
         const t = s.require(project, number);
+        const order = () => s.tasks.steps.list(t.id).map((step) => step.id).join(",");
+        const before = order();
         s.tasks.steps.reorder(t.id, ids);
+        if (order() === before) return;
+        s.records.events.add(t.id, actor, { kind: "steps_reordered" });
         await s.afterTaskChange(project, t);
       },
-      async remove(project: Project, number: number, stepId: number): Promise<void> {
+      async remove(project: Project, number: number, stepId: number, actor: Actor): Promise<void> {
         const t = s.require(project, number);
-        stepOf(t, stepId);
+        const step = stepOf(t, stepId);
         s.tasks.steps.remove(stepId);
+        s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });
         await s.afterTaskChange(project, t);
       },
-      /** 確かめで押された、確定したステップの書き換え・削除（もうないステップは飛ばす） */
-      async applyEdit(project: Project, number: number, remove: readonly number[], replace: readonly { id: number; text: string }[]): Promise<void> {
+      /** 確かめで押された、確定したステップの書き換え・削除（もうないステップと、変わらない文は飛ばす） */
+      async applyEdit(project: Project, number: number, remove: readonly number[], replace: readonly { id: number; text: string }[], actor: Actor): Promise<void> {
         const t = s.require(project, number);
-        for (const r of replace) if (s.tasks.steps.get(t.id, r.id) && r.text.trim()) s.tasks.steps.setText(r.id, r.text.trim());
-        for (const id of remove) if (s.tasks.steps.get(t.id, id)) s.tasks.steps.remove(id);
+        for (const r of replace) {
+          const text = r.text.trim();
+          const step = s.tasks.steps.get(t.id, r.id);
+          if (!step || !text || step.text === text) continue;
+          s.tasks.steps.setText(r.id, text);
+          s.records.events.add(t.id, actor, { kind: "step_edited", text });
+        }
+        for (const id of remove) {
+          const step = s.tasks.steps.get(t.id, id);
+          if (!step) continue;
+          s.tasks.steps.remove(id);
+          s.records.events.add(t.id, actor, { kind: "step_removed", text: step.text });
+        }
         await s.afterTaskChange(project, t);
       },
     },
     refs: {
-      async add(project: Project, number: number, body: NewRefBody): Promise<TaskRef> {
+      async add(project: Project, number: number, body: NewRefBody, actor: Actor): Promise<TaskRef> {
         const t = s.require(project, number);
         const target = refTarget(body, (n) => s.tasks.get(project.id, n) !== undefined);
         const ref = s.tasks.refs.add(t.id, body.kind, target, body.memo?.trim() || null);
+        s.records.events.add(t.id, actor, { kind: "ref_added", ...refEvent(project, ref) });
         await s.afterTaskChange(project, t);
         return ref;
       },
-      async setMemo(project: Project, number: number, refId: number, memo: string | null): Promise<void> {
+      async setMemo(project: Project, number: number, refId: number, memo: string | null, actor: Actor): Promise<void> {
         const t = s.require(project, number);
-        refOf(t, refId);
-        s.tasks.refs.setMemo(refId, memo?.trim() || null);
+        const ref = refOf(t, refId);
+        const next = memo?.trim() || null;
+        if (ref.memo === next) return;
+        s.tasks.refs.setMemo(refId, next);
+        s.records.events.add(t.id, actor, { kind: "ref_memo", ...refEvent(project, ref), memo: next });
         await s.afterTaskChange(project, t);
       },
-      async remove(project: Project, number: number, refId: number): Promise<void> {
+      async remove(project: Project, number: number, refId: number, actor: Actor): Promise<void> {
         const t = s.require(project, number);
-        refOf(t, refId);
+        const ref = refOf(t, refId);
         s.tasks.refs.remove(refId);
+        s.records.events.add(t.id, actor, { kind: "ref_removed", ...refEvent(project, ref) });
         await s.afterTaskChange(project, t);
       },
     },
