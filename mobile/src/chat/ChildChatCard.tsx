@@ -15,7 +15,7 @@ export function ChildChatCard({ view, onOpen }: { view: ChildCardView; onOpen: (
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`子チャット「${view.title}」を開く`}
+      accessibilityLabel={`子チャット「${view.label}」を開く`}
       onPress={onOpen}
       style={({ pressed }) => [
         { marginLeft: 14, borderRadius: 10, borderWidth: calling ? 2 : 1, borderColor: calling ? colors.warn : colors.accent, backgroundColor: colors.elev, paddingHorizontal: 10, paddingVertical: 8, gap: 4 },

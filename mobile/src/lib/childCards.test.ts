@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { makeChat, makeEvent } from "@shared/chat/testing";
+import { makeChat, makeChatTask, makeEvent } from "@shared/chat/testing";
 import { applyChildCard, childCardView, withChildCards } from "./childCards";
 import { timelineOf } from "./timeline";
 
@@ -57,4 +57,13 @@ test("カードの推論の深さ: 実際の値が届くまでは出さず、届
   const effortOf = (effort: { actual: string | null; planned: string | null }) => childCardView(child, parent, { ...base, effort }, null).spec.find((s) => s.key === "effort");
   assert.equal(effortOf({ actual: null, planned: "high" }), undefined);
   assert.deepEqual(effortOf({ actual: "medium", planned: "high" }), { key: "effort", text: "Medium", differs: false, changed: true });
+});
+
+test("カードの名前: パソコンと同じく、見える名前は名前だけ（空なら代わりの名前）、読み上げの名前にはタスクの番号と状態を添える", () => {
+  const parent = makeChat(1);
+  const viewOf = (patch: Parameters<typeof makeChat>[1]) => childCardView(makeChat(2, { parent_chat_id: 1, ...patch }), parent, null, null);
+  const task = viewOf({ title: "原因調べ", task: makeChatTask(63, "inherited", { state: "running" }) });
+  assert.deepEqual([task.title, task.label], ["原因調べ", "0063 原因調べ ［実行中］"]);
+  const plain = viewOf({ title: "", task: null });
+  assert.deepEqual([plain.title, plain.label], ["Untitled Chat", "Untitled Chat"]);
 });

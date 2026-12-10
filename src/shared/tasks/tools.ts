@@ -1,6 +1,6 @@
 // タスクの AI のツール（kickoff_chat の list_tasks・read_task・edit_inbox・create_task・edit_task・check_step・link_chat・propose_task）の、
 // コア・画面・スマホで共有する名前・種類の引数と、記録の行に出す文。確かめを出したツールの結果には確かめの印（proposalMark）を書く
-import { aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
+import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { PROPOSAL_KIND_LABELS } from "./types";
 
@@ -82,3 +82,14 @@ export const TASK_TOOLS = {
 
 /** タスクの機能のツールの表示の表 */
 export const TASK_TOOL_VIEWS: readonly AiToolView[] = Object.values(TASK_TOOLS);
+
+/** スマホの propose_task の行に添える文（スマホには押す確かめのカードを出さないので、押す場所を伝える） */
+const PROPOSAL_ELSEWHERE_NOTE = "パソコンのタスクの画面で押せます";
+
+/**
+ * 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。propose_task で確かめを出せたとき（失敗でなく、結果に確かめの印がある）だけ。
+ * パソコンのカードを出す条件（tasks の contributes.ts の hasCard）と同じ
+ */
+export function proposalNoteOf(toolName: string, result: { content: string; is_error: boolean }): string | null {
+  return toolName === aiToolId(TASK_TOOLS.propose) && !result.is_error && proposalIdOf(result.content) !== null ? PROPOSAL_ELSEWHERE_NOTE : null;
+}
