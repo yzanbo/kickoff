@@ -4,7 +4,7 @@ import type { Project } from "@shared/projects/types";
 import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
 import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
-import { parseTaskRefTarget, taskRefTarget } from "@shared/tasks/refs";
+import { parseTaskRefTarget, positiveIdOf, taskRefTarget } from "@shared/tasks/refs";
 import { INBOX_STATE_LABELS, type Actor, type InboxItem, type InboxState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
@@ -50,9 +50,9 @@ function refTarget(body: NewRefBody, own: TaskRow, find: RefFinder): string {
       return taskRefTarget(projectId, parsed.number, own.project_id);
     }
     case "chat": {
-      const n = Number(target);
-      if (!Number.isSafeInteger(n) || n < 1) throw new Invalid("チャットの ID が正しくありません");
-      return String(n);
+      const id = positiveIdOf(target);
+      if (id === null) throw new Invalid("チャットの ID が正しくありません");
+      return String(id);
     }
     case "url": {
       const url = URL.canParse(target) ? new URL(target) : null;

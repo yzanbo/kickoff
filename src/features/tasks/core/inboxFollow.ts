@@ -6,7 +6,7 @@ import path from "node:path";
 import type { Actor } from "@shared/foundation/actors";
 import { isUnder, joinPath } from "@shared/foundation/path";
 import type { Project } from "@shared/projects/types";
-import { INBOX_FOLDER, isInboxCandidate } from "@shared/tasks/names";
+import { isInboxCandidate } from "@shared/tasks/names";
 import type { InboxEventDetail } from "@shared/tasks/types";
 import { rebasedPath } from "./db/inbox";
 import type { TaskService } from "./service";
@@ -22,7 +22,7 @@ export function createInboxFollow(s: TaskService) {
    * ノートの操作の中から呼ばれるので同期で読む（読むのは操作したばかりのものだけ）
    */
   const candidatesAt = (project: Project, rel: string): string[] => {
-    const inbox = s.folderPathOf(project, INBOX_FOLDER);
+    const inbox = s.inboxDirOf(project);
     const stat = fs.lstatSync(path.join(inbox, rel), { throwIfNoEntry: false });
     if (stat?.isFile()) return isInboxCandidate(rel) ? [rel] : [];
     if (!stat?.isDirectory()) return [];

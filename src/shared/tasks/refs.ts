@@ -8,18 +8,24 @@ export interface TaskRefTarget {
   number: number;
 }
 
-/** 1 以上の整数の文字なら数（「0063」も 63） */
-function positive(text: string): number | null {
+/** 数字だけで書いた 1 以上の整数なら数（タスクの番号。「0063」も 63。符号・小数・空白は読まない） */
+export function positiveNumberOf(text: string): number | null {
   const n = Number(text);
   return /^\d+$/.test(text) && Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/** 数として読める 1 以上の整数なら数（チャットの ID。読み方は Number と同じで、前後の空白・「5.0」も読む） */
+export function positiveIdOf(text: string): number | null {
+  const n = Number(text);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 /** 先を読む（形が合わなければ null） */
 export function parseTaskRefTarget(target: string): TaskRefTarget | null {
   const m = /^(?:(\d+):)?(\d+)$/.exec(target.trim());
   if (!m) return null;
-  const number = positive(m[2]);
-  const projectId = m[1] === undefined ? null : positive(m[1]);
+  const number = positiveNumberOf(m[2]);
+  const projectId = m[1] === undefined ? null : positiveNumberOf(m[1]);
   return number === null || (m[1] !== undefined && projectId === null) ? null : { projectId, number };
 }
 

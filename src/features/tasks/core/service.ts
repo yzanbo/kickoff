@@ -1,11 +1,11 @@
 // タスクの芯: DB の店・置き場のフォルダ・控え・知らせを合わせる。操作（structure.ts・edits.ts・proposals.ts）・ルート・AI のツールはここを通す
-import fs from "node:fs/promises";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Project } from "@shared/projects/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { compareTasks } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
+import { createSerial } from "@shared/foundation/serial";
 import type { Chat } from "@shared/chat/types";
 import { INBOX_FOLDER, TASK_ROOT, inboxItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
@@ -13,11 +13,12 @@ import type { Actor, InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchR
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
+import { isDirectory } from "@/foundation/core/system/paths";
 import { createInboxStore, type InboxRow, type StoredInboxEvent } from "./db/inbox";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createTaskStore, type TaskRow } from "./db/tasks";
-import { createSerialWriter, readTaskBackup, writeInboxBackup, writeTaskBackup, type TaskBackup } from "./backup";
+import { readTaskBackup, writeInboxBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refMissing } from "./refPresence";
@@ -69,22 +70,17 @@ export function createTaskService(deps: TaskServiceDeps) {
   const records = createTaskRecords(db, clock);
   const inbox = createInboxStore(db, clock);
   const links = createLinkStore(db, clock);
-  const writer = createSerialWriter((err) => log.warn("タスクの控えを書けませんでした", err));
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
-  const locks = new Map<number, Promise<unknown>>();
+  const serial = createSerial<number>();
+  // 控えは同じものへの書き込みを順に流す（前の書き込みの終わりを待ってから、いまの中身で書く。古い中身があとから書かれないように）。
+  // 書けなくても操作は止めず、残すだけ
+  const backups = createSerial<string>();
+  const writer = (key: string, write: () => Promise<void>): Promise<void> => backups(key, write).catch((err: unknown) => log.warn("タスクの控えを書けませんでした", err));
 
   const rootOf = (project: Project): string => path.join(deps.notes.dirOf(project), TASK_ROOT);
   const folderPathOf = (project: Project, folder: string): string => path.join(rootOf(project), folder);
-
-  const serial = <T>(projectId: number, fn: () => Promise<T>): Promise<T> => {
-    const run = (locks.get(projectId) ?? Promise.resolve()).then(fn, fn);
-    const settled = run.catch(() => undefined);
-    locks.set(projectId, settled);
-    void settled.then(() => {
-      if (locks.get(projectId) === settled) locks.delete(projectId);
-    });
-    return run;
-  };
+  /** 受け箱の絶対パス */
+  const inboxDirOf = (project: Project): string => folderPathOf(project, INBOX_FOLDER);
 
   const require = (project: Project, number: number): TaskRow => {
     const t = tasks.get(project.id, number);
@@ -121,7 +117,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     writer(`inbox:${project.id}`, async () => {
       const items = inbox.list(project.id).map(({ path: p, state, cancel_reason, state_changed_at }) => ({ path: p, state, cancel_reason, state_changed_at }));
       const events = inbox.events(project.id).map(({ path: p, actor, created_at, detail }) => ({ path: p, actor, at: created_at, detail }));
-      await writeInboxBackup(path.join(rootOf(project), INBOX_FOLDER), { kind: "kickoff-inbox", version: 1, items, events });
+      await writeInboxBackup(inboxDirOf(project), { kind: "kickoff-inbox", version: 1, items, events });
     });
 
   /** タスクを変えたあと（控え・知らせ。名前・状態が変わったならタスクのチャットの表示も） */
@@ -196,7 +192,7 @@ export function createTaskService(deps: TaskServiceDeps) {
   /** 1 つのタスクの行（フォルダがあるかだけ確かめる。なければ置き場を読んで見つけ直す） */
   const summaryOf = async (project: Project, number: number): Promise<{ row: TaskRow; summary: TaskSummary }> => {
     let row = require(project, number);
-    let found = await scanFolderExists(folderPathOf(project, row.folder));
+    let found = await isDirectory(folderPathOf(project, row.folder));
     if (!found) {
       const { resolution } = await sync(project);
       row = require(project, number);
@@ -213,6 +209,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     links,
     rootOf,
     folderPathOf,
+    inboxDirOf,
     serial,
     require,
     changed,
@@ -280,10 +277,3 @@ export function createTaskService(deps: TaskServiceDeps) {
     },
   };
 }
-
-/** フォルダがあるか */
-const scanFolderExists = (dir: string): Promise<boolean> =>
-  fs.stat(dir).then(
-    (s) => s.isDirectory(),
-    () => false,
-  );

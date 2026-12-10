@@ -1,7 +1,7 @@
 // 参考資料の 1 行の表示（名前と、乗せたときの全文）と、押したときに開く先
 import { formatTaskNumber, taskNumberLabel } from "@shared/chat/chatTask";
 import { baseName } from "@shared/foundation/path";
-import { parseTaskRefTarget, type TaskRefTarget } from "@shared/tasks/refs";
+import { parseTaskRefTarget, positiveIdOf, type TaskRefTarget } from "@shared/tasks/refs";
 import type { TaskRef, TaskRefKind } from "@shared/tasks/types";
 
 /** 押したときに開く先（読めない先は null = 押せない）。タスクの projectId はほかのプロジェクトのタスクならその ID（同じプロジェクトなら null） */
@@ -12,12 +12,6 @@ export type RefOpen =
   | { kind: "task"; projectId: number | null; number: number }
   | { kind: "chat"; chatId: number };
 
-/** 1 以上の整数の文字なら数（チャットの ID） */
-function positiveId(text: string): number | null {
-  const n = Number(text);
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
-}
-
 /** タスクの先（タスクの参考資料でなければ・読めなければ null。書き方は @shared/tasks/refs） */
 export const refTaskOf = (ref: Pick<TaskRef, "kind" | "target">): TaskRefTarget | null => (ref.kind === "task" ? parseTaskRefTarget(ref.target) : null);
 
@@ -25,7 +19,7 @@ export const refTaskOf = (ref: Pick<TaskRef, "kind" | "target">): TaskRefTarget 
 export const taskTargetInput = (projectId: number, own: number, text: string): string => (projectId === own ? text.trim() : `${projectId}:${text.trim()}`);
 
 /** チャットの ID（チャットの参考資料でなければ・読めなければ null） */
-export const refChatId = (ref: TaskRef): number | null => (ref.kind === "chat" ? positiveId(ref.target) : null);
+export const refChatId = (ref: TaskRef): number | null => (ref.kind === "chat" ? positiveIdOf(ref.target) : null);
 
 /** http・https の URL なら URL（ほかの書き方は開かない） */
 function webUrl(text: string): URL | null {

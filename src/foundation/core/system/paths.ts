@@ -8,6 +8,9 @@ import { expandHomeWith } from "@shared/foundation/path";
 /** その場所があるか（リンクは先をたどる。読めない場所はないとみなす） */
 export const pathExists = (p: string): Promise<boolean> => fs.promises.stat(p).then(() => true, () => false);
 
+/** その場所がフォルダか（リンクは先をたどる。ない・読めない場所はフォルダでないとみなす） */
+export const isDirectory = (p: string): Promise<boolean> => fs.promises.stat(p).then((s) => s.isDirectory(), () => false);
+
 /** "~" と "~/..." をホームフォルダに展開する（それ以外はそのまま） */
 export const expandHome = (p: string): string => expandHomeWith(p, os.homedir());
 

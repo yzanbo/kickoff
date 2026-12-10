@@ -8,6 +8,7 @@ import { z } from "zod";
 import { TASK_STATES } from "@shared/chat/chatTask";
 import { ACTORS, INBOX_STATES, TASK_REF_KINDS } from "@shared/tasks/types";
 import { INBOX_BACKUP_FILE, TASK_BACKUP_FILE } from "@shared/tasks/names";
+import { isDirectory } from "@/foundation/core/system/paths";
 
 const actor = z.enum(ACTORS);
 const time = z.string().max(40);
@@ -66,30 +67,12 @@ async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T | null
 
 /** タスクのフォルダに控えを書く（フォルダがなければ書かない） */
 export async function writeTaskBackup(folderPath: string, backup: TaskBackup): Promise<void> {
-  const stat = await fs.stat(folderPath).catch(() => null);
-  if (!stat?.isDirectory()) return;
-  await writeJsonReplacing(path.join(folderPath, TASK_BACKUP_FILE), backup);
+  if (await isDirectory(folderPath)) await writeJsonReplacing(path.join(folderPath, TASK_BACKUP_FILE), backup);
 }
 
 export const readTaskBackup = (folderPath: string): Promise<TaskBackup | null> => readJson(path.join(folderPath, TASK_BACKUP_FILE), taskBackupSchema);
 
 /** 受け箱に控えを書く（受け箱がなければ書かない） */
 export async function writeInboxBackup(inboxPath: string, backup: InboxBackup): Promise<void> {
-  const stat = await fs.stat(inboxPath).catch(() => null);
-  if (!stat?.isDirectory()) return;
-  await writeJsonReplacing(path.join(inboxPath, INBOX_BACKUP_FILE), backup);
-}
-
-
-/** 同じものへの書き込みを順に流す（前の書き込みの終わりを待ってから、いまの中身で書く。古い中身があとから書かれないように） */
-export function createSerialWriter(onError: (err: unknown) => void) {
-  const chains = new Map<string, Promise<void>>();
-  return (key: string, write: () => Promise<void>): Promise<void> => {
-    const next = (chains.get(key) ?? Promise.resolve()).then(write).catch(onError);
-    chains.set(key, next);
-    void next.then(() => {
-      if (chains.get(key) === next) chains.delete(key);
-    });
-    return next;
-  };
+  if (await isDirectory(inboxPath)) await writeJsonReplacing(path.join(inboxPath, INBOX_BACKUP_FILE), backup);
 }

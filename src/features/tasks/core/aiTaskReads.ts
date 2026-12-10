@@ -1,15 +1,10 @@
 // タスクの AI のツールの読むもの（list_tasks・read_task）。読むだけなので聞かずに使わせる（共通のチャットはほかのプロジェクトのものも）。
 // 一覧は既定で済・取消を出さない（頼まれたら include_closed）。読むだけではチャットをつながず、つながりと次にすることを結果に添える
-import path from "node:path";
 import { isClosedState } from "@shared/chat/chatTask";
 import { chatName } from "@shared/chat/types";
-import { INBOX_FOLDER } from "@shared/tasks/names";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
-import { answeredProposals, taskDetailText, taskListText } from "./aiText";
+import { answeredProposals, RECENT_RESULTS, taskDetailText, taskListText } from "./aiText";
 import { chatLinkText, toolTarget, type TaskToolDeps } from "./aiTaskBase";
-
-/** read_task に添える、最近の確かめの結果の数 */
-const RECENT_RESULTS = 3;
 
 type Turn = Pick<AiTurn, "chatId">;
 
@@ -31,7 +26,7 @@ export function createTaskReads(d: TaskToolDeps) {
         tasks,
         closedHidden: found.length - tasks.length,
         inbox,
-        inboxDir: path.join(d.service.rootOf(project), INBOX_FOLDER),
+        inboxDir: d.service.inboxDirOf(project),
         pendingFolders: board.pending.length,
       });
     },

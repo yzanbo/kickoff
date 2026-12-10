@@ -5,13 +5,11 @@
 import type { TurnContributor } from "@/features/chat/core/index";
 import type { Log } from "@/foundation/core/kernel";
 import type { TaskProposal } from "@shared/tasks/types";
-import { answeredProposals, taskContext, type AiProposalResults, type AiTaskView } from "./aiText";
+import { answeredProposals, RECENT_RESULTS, taskContext, type AiProposalResults, type AiTaskView } from "./aiText";
 import type { TaskAiViews } from "./aiView";
 import type { TaskChats } from "./chats";
 import type { TaskService } from "./service";
 
-/** 前に送ったときが分からないとき（コアを起動し直した・初めて送る・つながるタスクが変わった）に伝える、最近の確かめの結果の数 */
-const RECENT_RESULTS = 3;
 /** 1 回に伝える確かめの結果の上限（多ければ新しいものから） */
 const MAX_RESULTS = 5;
 

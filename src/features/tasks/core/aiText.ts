@@ -23,6 +23,12 @@ export interface AiProposalResults {
   recent: boolean;
 }
 
+/**
+ * 前に伝えたものが分からないとき（read_task・送るたびの文脈で、コアを起動し直した・初めて送る・つながるタスクが変わった）に伝える、
+ * 最近の確かめの結果の数
+ */
+export const RECENT_RESULTS = 3;
+
 /** タスクの文脈の頭（家系などのほかの文脈と続けて渡るので、どこからが何かを書く） */
 const CONTEXT_HEAD = "Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:";
 

@@ -6,8 +6,8 @@ import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { stepProgress } from "@shared/tasks/flow";
-import { INBOX_FOLDER, taskNameOf } from "@shared/tasks/names";
-import { taskRefTarget } from "@shared/tasks/refs";
+import { taskNameOf } from "@shared/tasks/names";
+import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
 import { TASK_TOOLS, type InboxEditKind, type TaskEditKind } from "@shared/tasks/tools";
 import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -46,11 +46,11 @@ export function createTaskWrites(d: TaskToolDeps) {
    * 先の書き方（ほかのプロジェクトなら「プロジェクト ID:番号」）と、結果の文の呼び名（呼んだチャットから見て、ほかのプロジェクトなら番号の前に名前）
    */
   const refTaskOf = (input: EditTaskInput, turn: Turn, self: Chat, project: Project, given: string): { target: string; what: string } => {
-    const text = given.trim();
-    if (!/^\d+$/.test(text) || Number(text) < 1) throw new Error("ref_kind: task の target はタスクの番号だけです（ほかのプロジェクトのタスクは ref_project でプロジェクトを指します）");
+    const number = positiveNumberOf(given.trim());
+    if (number === null) throw new Error("ref_kind: task の target はタスクの番号だけです（ほかのプロジェクトのタスクは ref_project でプロジェクトを指します）");
     const owner = input.ref_project === undefined ? project : toolTarget(d, turn, input.ref_project).project;
-    const t = d.service.tasks.get(owner.id, Number(text));
-    if (!t) throw new Error(`タスク ${taskNumberLabel(Number(text), otherProjectName(self, owner))} は見つかりません（list_tasks で番号を確かめてください）`);
+    const t = d.service.tasks.get(owner.id, number);
+    if (!t) throw new Error(`タスク ${taskNumberLabel(number, otherProjectName(self, owner))} は見つかりません（list_tasks で番号を確かめてください）`);
     return { target: taskRefTarget(owner.id, t.number, project.id), what: taskRef(t, otherProjectName(self, owner)) };
   };
 
@@ -66,7 +66,7 @@ export function createTaskWrites(d: TaskToolDeps) {
     async inbox(input: { kind: InboxEditKind; project?: ProjectRef; title?: string; heading?: string | null; content?: string; path?: string }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.inbox, input, what);
-      const inboxDir = path.join(d.service.rootOf(project), INBOX_FOLDER);
+      const inboxDir = d.service.inboxDirOf(project);
       switch (input.kind) {
         case "add": {
           const title = need(input.title, "title", input.kind);

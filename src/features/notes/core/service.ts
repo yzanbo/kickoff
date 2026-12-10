@@ -15,7 +15,7 @@ import type { TrashApi } from "@/features/trash/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import { folderFiles, type FolderFiles } from "@/foundation/core/files/folderFiles";
-import { realPathLoose } from "@/foundation/core/system/paths";
+import { isDirectory, realPathLoose } from "@/foundation/core/system/paths";
 import { areaDirDecided, type NoteDirs } from "./noteDir";
 import type { NoteCreated, NoteMoved, NoteMovedAcross, NoteTrashed } from "./noteEvents";
 import { searchNoteTexts } from "./noteSearch";
@@ -284,5 +284,3 @@ export class NoteService {
     this.opts.publish({ type: "notes", project_id: project.id, path: file, ...detail, ...areaField(area) });
   }
 }
-
-const isDirectory = (dir: string): Promise<boolean> => fs.stat(dir).then((s) => s.isDirectory(), () => false);
