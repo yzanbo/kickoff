@@ -12,7 +12,7 @@ import type { InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, 
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
-import { createInboxStore, type InboxRow } from "./db/inbox";
+import { createInboxStore, type InboxRow, type StoredInboxEvent } from "./db/inbox";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createTaskStore, type TaskRow } from "./db/tasks";
@@ -112,11 +112,12 @@ export function createTaskService(deps: TaskServiceDeps) {
       if (t) await writeTaskBackup(folderPathOf(project, t.folder), backupOf(t));
     });
 
-  /** 受け箱の控えを書き直す */
+  /** 受け箱の控えを書き直す（候補の状態と記録） */
   const backupInbox = (project: Project): Promise<void> =>
     writer(`inbox:${project.id}`, async () => {
       const items = inbox.list(project.id).map(({ path: p, state, cancel_reason, state_changed_at }) => ({ path: p, state, cancel_reason, state_changed_at }));
-      await writeInboxBackup(path.join(rootOf(project), INBOX_FOLDER), { kind: "kickoff-inbox", version: 1, items });
+      const events = inbox.events(project.id).map(({ path: p, actor, created_at, detail }) => ({ path: p, actor, at: created_at, detail }));
+      await writeInboxBackup(path.join(rootOf(project), INBOX_FOLDER), { kind: "kickoff-inbox", version: 1, items, events });
     });
 
   /** タスクを変えたあと（控え・知らせ。名前・状態が変わったならタスクのチャットの表示も） */
@@ -176,7 +177,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     pending_proposals: pending,
   });
 
-  const inboxItemOf = (rel: string, row: InboxRow | undefined, pending: number): InboxItem => {
+  const inboxItemOf = (rel: string, row: InboxRow | undefined, pending: number, events: readonly StoredInboxEvent[]): InboxItem => {
     const slash = rel.lastIndexOf("/");
     return {
       path: rel,
@@ -186,6 +187,8 @@ export function createTaskService(deps: TaskServiceDeps) {
       state_changed_at: row && row.state !== "open" ? row.state_changed_at : null,
       cancel_reason: row?.cancel_reason ?? null,
       pending_proposals: pending,
+      added_by: events.find((e) => e.detail.kind === "added")?.actor ?? null,
+      events: events.map(({ path: _path, ...e }) => e),
     };
   };
 
@@ -232,10 +235,12 @@ export function createTaskService(deps: TaskServiceDeps) {
         .map((t) => summarize(t, resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0))
         .sort(compareTasks);
       const rows = new Map(inbox.list(project.id).map((r) => [r.path, r]));
+      const events = new Map<string, StoredInboxEvent[]>();
+      for (const e of inbox.events(project.id)) events.set(e.path, [...(events.get(e.path) ?? []), e]);
       return {
         exists: scan.exists,
         tasks: list,
-        inbox: scan.inboxFiles.map((rel) => inboxItemOf(rel, rows.get(rel), byInbox.get(rel) ?? 0)),
+        inbox: scan.inboxFiles.map((rel) => inboxItemOf(rel, rows.get(rel), byInbox.get(rel) ?? 0, events.get(rel) ?? [])),
         inbox_headings: scan.inboxDirs,
         pending: await pendingFoldersOf({ folderPathOf, importChats: deps.importChats }, project, resolution.pending),
       };
@@ -270,7 +275,7 @@ export function createTaskService(deps: TaskServiceDeps) {
       const scan = await scanTaskRoot(rootOf(project));
       if (!scan.inboxFiles.includes(rel)) throw new NotFound("受け箱の候補が見つかりません");
       const pending = records.proposals.pendingOf(project.id).filter((p) => p.inbox_path === rel).length;
-      return inboxItemOf(rel, inbox.get(project.id, rel), pending);
+      return inboxItemOf(rel, inbox.get(project.id, rel), pending, inbox.eventsOf(project.id, rel));
     },
   };
 }

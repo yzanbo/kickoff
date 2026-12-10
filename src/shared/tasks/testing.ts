@@ -27,7 +27,7 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
   };
 }
 
-/** 受け箱の候補（受け箱にある。名前と見出しは path から読む） */
+/** 受け箱の候補（受け箱にある。名前と見出しは path から読む。記録なし = ファイルを直に置いたもの） */
 export function makeInboxItem(path: string, patch: Partial<InboxItem> = {}): InboxItem {
   const slash = path.lastIndexOf("/");
   return {
@@ -38,6 +38,8 @@ export function makeInboxItem(path: string, patch: Partial<InboxItem> = {}): Inb
     state_changed_at: null,
     cancel_reason: null,
     pending_proposals: 0,
+    added_by: null,
+    events: [],
     ...patch,
   };
 }

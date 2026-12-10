@@ -187,3 +187,26 @@ test("移行 v8: v7 の DB を開くとチャットに失敗の扱いの列が�
     db.close();
   }
 });
+
+test("移行 v10: v9 の DB を開くと受け箱の候補の記録の表が足され、中身は JSON のオブジェクトだけ。プロジェクトを消すと一緒に消える", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v9 = openDb(file, MIGRATIONS.slice(0, 9));
+  v9.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1)").run();
+  v9.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 10));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 10);
+    const project = (db.prepare("SELECT id FROM projects").get() as { id: number }).id;
+    const insert = db.prepare("INSERT INTO inbox_events (project_id, path, kind, actor, detail) VALUES (?, ?, ?, ?, ?)");
+    insert.run(project, "見出し/案.md", "added", "ai", JSON.stringify({ path: "見出し/案.md" }));
+    // 値の一覧（種類・人か AI か）は CHECK にしない。空のパス・オブジェクトでない中身は断る
+    insert.run(project, "見出し/案.md", "renamed_later", "someone", "{}");
+    assert.throws(() => insert.run(project, "", "added", "ai", "{}"), /CHECK constraint failed/);
+    assert.throws(() => insert.run(project, "a.md", "added", "ai", "[]"), /CHECK constraint failed/);
+    assert.throws(() => insert.run(project, "a.md", "added", "ai", "not json"), /CHECK constraint failed/);
+    db.prepare("DELETE FROM projects WHERE id = ?").run(project);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM inbox_events").get() as { n: number }).n, 0);
+  } finally {
+    db.close();
+  }
+});

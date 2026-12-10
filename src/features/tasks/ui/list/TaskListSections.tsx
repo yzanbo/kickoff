@@ -3,10 +3,12 @@ import { Folder, FolderX, Mailbox } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
-import { INBOX_STATE_LABELS, type InboxItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
+import { ACTOR_LABELS, INBOX_STATE_LABELS, type InboxItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
+import { Tag } from "@/foundation/ui/kit/Tag";
+import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
 import type { InboxView, StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
@@ -15,6 +17,7 @@ import { inboxHasPending, proposalsByInbox } from "@/features/tasks/ui/proposal/
 import { usePendingProposals } from "@/features/tasks/ui/stores";
 import { TASK_DRAG } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
+import { inboxRowTip } from "./inboxRowModel";
 import { foldKey, type TaskListState } from "./useTaskList";
 
 /** 確かめ待ちの印（AI が出した確かめがまだ押されていない） */
@@ -79,7 +82,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
 }
 
 /**
- * 受け箱の候補の行（名前。済・取消はバッジ、取消の理由は乗せたときに）。候補には 1 件の画面がないので、
+ * 受け箱の候補の行（名前。AI が入れた候補は AI のバッジ、済・取消はバッジ。乗せると記録（誰が・いつ入れた・変えた）と取消の理由）。候補には 1 件の画面がないので、
  * AI の確かめが待っていれば行の下にそのカードを出して、ここで押せるようにする
  */
 function InboxRow({ s, item, proposals }: { s: TaskListState; item: InboxItem; proposals: readonly TaskProposal[] | undefined }) {
@@ -88,13 +91,14 @@ function InboxRow({ s, item, proposals }: { s: TaskListState; item: InboxItem; p
       <button
         type="button"
         className="list-item task-row"
-        data-tip={item.cancel_reason && item.state === "cancelled" ? `取消の理由: ${item.cancel_reason}` : undefined}
+        data-tip={inboxRowTip(item, formatDayTime)}
         onClick={() => s.openInbox(item)}
         onContextMenu={(e) => s.menu.open(e, { kind: "inbox", item })}
       >
         <span className="task-row-main">
           <span className="task-row-name">{item.name}</span>
         </span>
+        {item.added_by === "ai" && <Tag className="task-row-ai">{ACTOR_LABELS.ai}</Tag>}
         <PendingMark count={item.pending_proposals} />
         {item.state !== "open" && <TaskStateBadge state={item.state === "done" ? "done" : "cancelled"} label={INBOX_STATE_LABELS[item.state]} />}
       </button>

@@ -69,6 +69,17 @@ export const INBOX_STATES = ["open", "done", "cancelled"] as const;
 export type InboxState = (typeof INBOX_STATES)[number];
 export const INBOX_STATE_LABELS: Record<InboxState, string> = { open: "受け箱", done: "済", cancelled: "取消" };
 
+/** 受け箱の候補の記録の中身（added = 入れた・moved = 名前か見出しを変えた。path・from・to はそのときの受け箱からの相対パス） */
+export type InboxEventDetail = { kind: "added"; path: string } | { kind: "moved"; from: string; to: string };
+
+/** 受け箱の候補の記録（Kickoff の操作（「＋」・AI のツール）で入れた・変えたときだけ。ファイルを直に置いた・変えたものは誰か分からないので残らない） */
+export interface InboxEvent {
+  id: number;
+  actor: Actor;
+  created_at: string;
+  detail: InboxEventDetail;
+}
+
 /** 受け箱の候補（受け箱の中の 1 つの .md） */
 export interface InboxItem {
   /** 受け箱からの相対パス */
@@ -82,6 +93,10 @@ export interface InboxItem {
   state_changed_at: string | null;
   cancel_reason: string | null;
   pending_proposals: number;
+  /** 入れたのは人か AI か（null = Kickoff の操作で入れていない。ファイルを直に置いたなど、誰か分からない） */
+  added_by: Actor | null;
+  /** 記録（古い順） */
+  events: InboxEvent[];
 }
 
 /** 取り込むときにつなぐチャット（名前がその番号で始まる、同じプロジェクトのチャット。アーカイブしたものも。ほかのタスクに直につないだものは除く） */
@@ -206,7 +221,10 @@ export type TaskEventDetail =
    */
   | { kind: "ref_added"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
   | { kind: "ref_memo"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null; memo: string | null }
-  | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null };
+  | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
+  /** 受け箱にあったときの記録（タスクにしたとき、受け箱の候補の記録を元の人と時刻のまま写したもの。中身は InboxEventDetail と同じ） */
+  | { kind: "inbox_added"; path: string }
+  | { kind: "inbox_moved"; from: string; to: string };
 
 /** 記録（タスクごとの、変わったことの履歴） */
 export interface TaskEvent {

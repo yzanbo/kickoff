@@ -1,5 +1,6 @@
-// 1 件の画面の「記録」の 1 行の文（誰が・いつは部品が添える。時刻の書き方は画面の土台の time に任せる）
+// 1 件の画面の「記録」の 1 行の文と、受け箱の候補の名前・見出しの変え方の文（誰が・いつは部品が添える。時刻の書き方は画面の土台の time に任せる）
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
+import { parentPath } from "@shared/foundation/path";
 import { inboxItemName } from "@shared/tasks/names";
 import { PROPOSAL_KIND_LABELS, TASK_REF_KIND_LABELS, type TaskEventDetail, type TaskRefKind } from "@shared/tasks/types";
 import { refLabelOf } from "./refModel";
@@ -17,6 +18,19 @@ const stepPart = (text: string): string => `「${firstLine(text) ?? text}」`;
 /** 参考資料の名前と種類（参考資料の欄の行と同じ名前。タスク・チャットは記録したときの名前、ほかのプロジェクトのタスクはそのときのプロジェクトの名前も） */
 const refPart = (ref: { ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }): string =>
   `「${refLabelOf({ kind: ref.ref_kind, target: ref.target }, ref.title ?? undefined, { project: ref.project }).label}」（${TASK_REF_KIND_LABELS[ref.ref_kind]}）`;
+
+/**
+ * 受け箱の候補の名前・見出しをどう変えたか（from・to は受け箱からの相対パス。見出しは受け箱の中のフォルダで、直下は見出しなし）。
+ * 「名前を「a」から「b」に変えた」「見出しを「X」にした」「見出し「X」から外した」。両方変えたら「、」でつなぎ、どちらも変わらなければ「動かした」
+ */
+export function inboxMoveText(from: string, to: string): string {
+  const [fromName, toName, fromHeading, toHeading] = [inboxItemName(from), inboxItemName(to), parentPath(from), parentPath(to)];
+  const parts: string[] = [];
+  if (fromName !== toName) parts.push(`名前を「${fromName}」から「${toName}」に変え`);
+  if (fromHeading !== toHeading)
+    parts.push(toHeading === null ? `見出し「${fromHeading}」から外し` : fromHeading === null ? `見出しを「${toHeading}」にし` : `見出しを「${fromHeading}」から「${toHeading}」に変え`);
+  return parts.length > 0 ? `${parts.join("、")}た` : "動かした";
+}
 
 /** 何が変わったか */
 export function eventText(detail: TaskEventDetail): string {
@@ -56,5 +70,9 @@ export function eventText(detail: TaskEventDetail): string {
     }
     case "ref_removed":
       return `参考資料から${refPart(detail)}を外した`;
+    case "inbox_added":
+      return `受け箱に「${inboxItemName(detail.path)}」を入れた`;
+    case "inbox_moved":
+      return `受け箱で${inboxMoveText(detail.from, detail.to)}`;
   }
 }

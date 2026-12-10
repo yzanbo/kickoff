@@ -3,7 +3,7 @@
 import { taskNumberLabel } from "@shared/chat/chatTask";
 import { isCommonProject } from "@shared/projects/kinds";
 import type { Project } from "@shared/projects/types";
-import type { Actor, InboxItem, NewInboxBody, NewTaskBody } from "@shared/tasks/types";
+import type { Actor, InboxEvent, InboxItem, NewInboxBody, NewTaskBody } from "@shared/tasks/types";
 import { TASK_ROOT, inboxNotePath, inboxRelOf, parseTaskFolder, safeTaskName, taskFolderItself, taskFolderName, taskFolderPath, taskNameOf } from "@shared/tasks/names";
 import { isUnder } from "@shared/foundation/path";
 import { Conflict, Invalid } from "@/foundation/core/errors";
@@ -69,21 +69,27 @@ export function createTaskStructure(d: TaskStructureDeps) {
   };
 
   return {
-    /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md） */
-    async addInbox(project: Project, body: NewInboxBody): Promise<InboxItem> {
+    /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md）。入れたのが人か AI かを候補の記録に残す */
+    async addInbox(project: Project, body: NewInboxBody, actor: Actor): Promise<InboxItem> {
       const title = safeTaskName(body.title);
       if (!title) throw new Invalid("タイトルを入れてください");
       const heading = body.heading ? normalizeHeading(body.heading) : null;
       const rel = heading ? `${heading}/${title}.md` : `${title}.md`;
       await notes.create(project, inboxNotePath(rel), { dir: false, content: body.content ?? "" });
-      // 同じパスの前の候補（外で消された・動かされたもの）の状態と確かめは引き継がない
-      if (s.inbox.get(project.id, rel) || s.records.proposals.pendingOf(project.id).some((p) => p.inbox_path === rel)) leftInbox(project, rel);
+      // 同じパスの前の候補（外で消された・動かされたもの）の状態・記録と確かめは引き継がない
+      const stale = s.inbox.get(project.id, rel) || s.inbox.eventsOf(project.id, rel).length > 0 || s.records.proposals.pendingOf(project.id).some((p) => p.inbox_path === rel);
+      if (stale) leftInbox(project, rel);
+      s.inbox.addEvent(project.id, rel, actor, { kind: "added", path: rel });
+      void s.backupInbox(project);
       s.changed(project, null);
       return s.inboxItem(project, rel);
     },
 
-    /** 受け箱の候補のタイトル・見出しを変える（heading: null は直下・省けば同じ）。ノートの移動の道なので、状態・確かめ・ノートのチャットは noteMoved で付いていく */
-    async moveInbox(project: Project, rel: string, to: { title?: string; heading?: string | null }): Promise<InboxItem> {
+    /**
+     * 受け箱の候補のタイトル・見出しを変える（heading: null は直下・省けば同じ）。ノートの移動の道なので、状態・記録・確かめ・ノートのチャットは noteMoved で付いていく。
+     * 変えたのが人か AI かは、付いていったあとの記録に足す（ノートの一覧で変えたときは、誰がしたか分からないので足さない）
+     */
+    async moveInbox(project: Project, rel: string, to: { title?: string; heading?: string | null }, actor: Actor): Promise<InboxItem> {
       const item = await s.inboxItem(project, rel);
       const title = to.title === undefined ? item.name : safeTaskName(to.title);
       if (!title) throw new Invalid("タイトルを入れてください");
@@ -91,6 +97,8 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const next = heading ? `${heading}/${title}.md` : `${title}.md`;
       if (next === rel) return item;
       await notes.move(project, inboxNotePath(rel), inboxNotePath(next));
+      s.inbox.addEvent(project.id, next, actor, { kind: "moved", from: rel, to: next });
+      void s.backupInbox(project);
       s.changed(project, null);
       return s.inboxItem(project, next);
     },
@@ -106,11 +114,14 @@ export function createTaskStructure(d: TaskStructureDeps) {
       return s.serial(project.id, async () => {
         let fromRel: string | null = null;
         let name: string | null;
+        // 候補の記録（.md を移すと noteMoved が受け箱から外して消すので、先に読んでおく）
+        let inboxEvents: readonly InboxEvent[] = [];
         if (body.from_inbox !== undefined) {
           fromRel = body.from_inbox;
           const item = await s.inboxItem(project, fromRel);
           if (item.state !== "open") throw new Conflict("済・取消の候補は、戻してからタスクにしてください");
           name = safeTaskName(item.name);
+          inboxEvents = item.events;
         } else name = safeTaskName(body.name);
         if (!name) throw new Invalid("名前を入れてください");
         const number = await s.nextNumber(project);
@@ -125,6 +136,8 @@ export function createTaskStructure(d: TaskStructureDeps) {
           throw err;
         }
         const row = s.tasks.insert({ project_id: project.id, number, folder, state: "considering" });
+        // 受け箱にあったときの記録を元の人と時刻のまま先に写す（記録が時刻の順に並ぶように）
+        s.records.events.fromInbox(row.id, inboxEvents);
         s.records.events.add(row.id, actor, { kind: "created", from_inbox: fromRel });
         await s.afterTaskChange(project, row, { chats: true });
         return row;

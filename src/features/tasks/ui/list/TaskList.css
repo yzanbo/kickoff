@@ -73,6 +73,15 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* AI が入れた受け箱の候補のバッジ（大きさは行の済・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
+  .task-row-ai {
+    flex: none;
+    font-size: var(--fs-11);
+    line-height: 18px;
+    --tag-color: var(--accent);
+    --tag-fg: var(--accent-fg);
+  }
+
   /* 取り込み待ちの行（行そのものは押せない。右のボタンで取り込む）。ボタンがあっても、ほかの行・見出しと同じ高さに収める */
   .task-pending-row {
     display: flex;

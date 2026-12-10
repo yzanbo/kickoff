@@ -90,6 +90,17 @@ test("edit_inbox・create_task: 受け箱に足す・動かす・ゴミ箱へ、
   await assert.rejects(call("edit_inbox", { kind: "move", path: "アイデア/思いつき.md" }), /title か heading が要ります/);
   assert.match(await call("edit_inbox", { kind: "move", path: "アイデア/思いつき.md", title: "案", heading: null }), /「アイデア\/思いつき\.md」を「案\.md」に動かしました/);
   await assert.rejects(call("edit_inbox", { kind: "move", path: "ない.md", title: "x" }), /受け箱の候補が見つかりません/);
+  // 入れた・動かしたのは AI と候補の記録に残る（動かしても付いていく。同じ名前への move は残さない）
+  assert.match(await call("edit_inbox", { kind: "move", path: "案.md", title: "案" }), /もともとその名前です/);
+  const moved = (await board()).inbox.find((i) => i.path === "案.md");
+  assert.equal(moved?.added_by, "ai");
+  assert.deepEqual(
+    moved?.events.map((e) => [e.actor, e.detail]),
+    [
+      ["ai", { kind: "added", path: "アイデア/思いつき.md" }],
+      ["ai", { kind: "moved", from: "アイデア/思いつき.md", to: "案.md" }],
+    ],
+  );
 
   await assert.rejects(call("propose_task", { kind: "inbox_cancel", inbox_path: "案.md" }), /reason/);
   assert.match(await call("propose_task", { kind: "inbox_cancel", inbox_path: "案.md", reason: "重複" }), /^受け箱の候補「案\.md」の「候補を取消にする」（確かめ ID: \d+）を出しました/);
@@ -107,8 +118,18 @@ test("edit_inbox・create_task: 受け箱に足す・動かす・ゴミ箱へ、
   );
   await assert.rejects(call("create_task", { name: "a", from_inbox: "b.md" }), /どちらか 1 つ/);
   await call("edit_inbox", { kind: "add", title: "候補" });
-  assert.match(await call("create_task", { from_inbox: "候補.md" }), /タスク 0002「候補」を作りました/);
+  await call("edit_inbox", { kind: "move", path: "候補.md", heading: "整理" });
+  assert.match(await call("create_task", { from_inbox: "整理/候補.md" }), /タスク 0002「候補」を作りました/);
   assert.equal(fs.existsSync(path.join(root, "0002_候補", "候補.md")), true);
+  // 受け箱の記録を AI のまま写し、そのあとに作ったことが続く
+  assert.deepEqual(
+    (await detail(2)).events.map((e) => [e.actor, e.detail.kind]),
+    [
+      ["ai", "inbox_added"],
+      ["ai", "inbox_moved"],
+      ["ai", "created"],
+    ],
+  );
 });
 
 test("共通のチャット: ほかのプロジェクトのタスクを読め、書くときは設定に従って聞き（断れば変えない）、つなげない。プロジェクトのチャットはほかを指せない", async () => {

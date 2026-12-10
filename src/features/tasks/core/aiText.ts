@@ -50,10 +50,10 @@ export function taskListLine(t: TaskSummary): string {
   return `- ${taskTitle(t)}［${marks.join("・")}］${reason}`;
 }
 
-/** 受け箱の候補の 1 行（「- 見出し/タイトル.md」。済・取消・確かめ待ちは印を添える） */
+/** 受け箱の候補の 1 行（「- 見出し/タイトル.md」。済・取消・確かめ待ちと、AI が入れた候補は印を添える。画面の行の AI のバッジと同じく、人が入れたものには付けない） */
 export function inboxListLine(item: InboxItem): string {
   const state = item.state === "open" ? "" : `［${INBOX_STATE_LABELS[item.state]}${item.cancel_reason ? ` 理由: ${oneLine(item.cancel_reason)}` : ""}］`;
-  return `- ${item.path}${state}${item.pending_proposals > 0 ? `［確かめ待ち ${item.pending_proposals}］` : ""}`;
+  return `- ${item.path}${state}${item.pending_proposals > 0 ? `［確かめ待ち ${item.pending_proposals}］` : ""}${item.added_by === "ai" ? "［AI が入れた］" : ""}`;
 }
 
 /** 押された・［しない］で閉じた確かめ（同じ確かめは 1 つにし、押された時刻の新しい順。同じなら ID の大きい順） */

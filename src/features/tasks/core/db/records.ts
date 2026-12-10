@@ -1,9 +1,11 @@
 // タスクの記録（task_events）と確かめ（task_proposals）の店
 import type { DatabaseSync } from "node:sqlite";
-import type { Actor, ProposalPayload, ProposalStatus, TaskEvent, TaskEventDetail, TaskProposal, TaskState } from "@shared/tasks/types";
+import type { Actor, InboxEvent, InboxEventDetail, ProposalPayload, ProposalStatus, TaskEvent, TaskEventDetail, TaskProposal, TaskState } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { tx } from "@/foundation/core/db/tx";
 
+/** 受け箱の候補の記録の種類を、タスクにしたあとの記録の種類へ（中身は同じ形のまま写す） */
+const TASK_EVENT_OF_INBOX = { added: "inbox_added", moved: "inbox_moved" } as const satisfies Record<InboxEventDetail["kind"], TaskEventDetail["kind"]>;
 
 /** 新しい確かめ（タスクか受け箱の候補のどちらか） */
 export interface NewProposal {
@@ -76,6 +78,15 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       restore(taskId: number, history: readonly { from: TaskState; to: TaskState; reason: string | null; actor: Actor; at: string }[]): void {
         tx(db, () => {
           for (const h of history) insertEvent.run(taskId, "state", h.actor, JSON.stringify({ from: h.from, to: h.to, reason: h.reason }), h.at);
+        });
+      },
+      /** 受け箱の候補の記録を、元の人と時刻のまま写す（タスクにしたとき。記録は ID の順に読むので、作ったことの記録より先に呼ぶ） */
+      fromInbox(taskId: number, events: readonly InboxEvent[]): void {
+        tx(db, () => {
+          for (const e of events) {
+            const { kind, ...rest } = e.detail;
+            insertEvent.run(taskId, TASK_EVENT_OF_INBOX[kind], e.actor, JSON.stringify(rest), e.created_at);
+          }
         });
       },
       list(taskId: number): TaskEvent[] {

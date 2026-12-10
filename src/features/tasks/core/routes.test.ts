@@ -30,7 +30,12 @@ test("受け箱に入れた候補をタスクにする: 次の番号のフォル
   bus.subscribe((e) => events.push(e));
   const added = await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "思いつき", content: "本文" } });
   assert.equal(added.status, 201);
-  assert.deepEqual(added.body, { path: "思いつき.md", name: "思いつき", heading: null, state: "open", state_changed_at: null, cancel_reason: null, pending_proposals: 0 });
+  const { events: addedEvents, ...item } = added.body;
+  assert.deepEqual(item, { path: "思いつき.md", name: "思いつき", heading: null, state: "open", state_changed_at: null, cancel_reason: null, pending_proposals: 0, added_by: "user" });
+  assert.deepEqual(
+    addedEvents.map((e: { actor: string; detail: unknown }) => [e.actor, e.detail]),
+    [["user", { kind: "added", path: "思いつき.md" }]],
+  );
   assert.equal(fs.readFileSync(path.join(root, "受け箱", "思いつき.md"), "utf8"), "本文");
   assert.equal((await board()).inbox.length, 1);
 
@@ -42,9 +47,13 @@ test("受け箱に入れた候補をタスクにする: 次の番号のフォル
   assert.equal(made.body.task.state, "considering");
   assert.equal(fs.readFileSync(path.join(root, "0001_思いつき", "思いつき.md"), "utf8"), "本文");
   assert.equal(fs.existsSync(path.join(root, "受け箱", "思いつき.md")), false);
+  // 受け箱に入れた記録を写してから、作ったことを残す
   assert.deepEqual(
     made.body.events.map((e: { detail: unknown }) => e.detail),
-    [{ kind: "created", from_inbox: "思いつき.md" }],
+    [
+      { kind: "inbox_added", path: "思いつき.md" },
+      { kind: "created", from_inbox: "思いつき.md" },
+    ],
   );
   assert.ok(events.some((e) => e.type === "tasks" && e.project_id === projectId && e.number === 1));
   const backup = readBackup("0001_思いつき");

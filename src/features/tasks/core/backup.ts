@@ -27,10 +27,18 @@ const taskBackupSchema = z.object({
 });
 export type TaskBackup = z.infer<typeof taskBackupSchema>;
 
+/** 受け箱の候補の記録の中身（InboxEventDetail と同じ形） */
+const inboxEventDetail = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("added"), path: z.string().min(1) }),
+  z.object({ kind: z.literal("moved"), from: z.string().min(1), to: z.string().min(1) }),
+]);
+
 const inboxBackupSchema = z.object({
   kind: z.literal("kickoff-inbox"),
   version: z.literal(1),
   items: z.array(z.object({ path: z.string().min(1), state: z.enum(INBOX_STATES), cancel_reason: z.string().nullable(), state_changed_at: time })),
+  // 候補の記録（path はいまの受け箱からの相対）。記録を書く前の控えにはないので、なければ空として読む
+  events: z.array(z.object({ path: z.string().min(1), actor, at: time, detail: inboxEventDetail })).default([]),
 });
 export type InboxBackup = z.infer<typeof inboxBackupSchema>;
 

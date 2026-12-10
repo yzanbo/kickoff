@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import type { InboxItem } from "@shared/tasks/types";
 import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/foundation/core/testing/until";
 import { errorOf, setup } from "@/app/core/testing/testServer";
@@ -54,19 +55,26 @@ test("共通のノートへ: 番号付きのタスクのフォルダは、行き
   assert.match(errorOf(refused), /「0001_資料」は、共通のノートへ移せません（番号はプロジェクトごとです）。要るときは共通で新しくタスクを作り/);
 });
 
-test("ほかのプロジェクトへ: 受け箱の候補は移せて、行き先の受け箱なら済・取消と理由を運び、元の受け箱からは外す（受け箱の外へ動かせば運ばない）", async () => {
-  const { project, other, move, inboxOf, addInbox, setInbox, inboxBackupOf } = setupTransfer();
+test("ほかのプロジェクトへ: 受け箱の候補は移せて、行き先の受け箱なら済・取消と理由・記録を運び、元の受け箱からは外す（受け箱の外へ動かせば運ばない）", async () => {
+  const { project, other, move, board, inboxOf, addInbox, setInbox, inboxBackupOf } = setupTransfer();
+  /** 候補の入れた人と記録の [人か AI か, 種類] */
+  const recordOf = async (projectId: number, file: string) => {
+    const item = (await board(projectId)).inbox.find((i: InboxItem) => i.path === file) as InboxItem | undefined;
+    return item && [item.added_by, item.events.map((e) => [e.actor, e.detail.kind])];
+  };
   await addInbox("取り消した案");
   await addInbox("済んだ案");
   await setInbox("取り消した案.md", "cancelled", "ほかで直した");
   await setInbox("済んだ案.md", "done");
   assert.equal((await move(project.id, { from: "タスク/受け箱/取り消した案.md", to: "タスク/受け箱/見出し/取り消した案.md", to_project_id: other.id })).status, 200);
   assert.deepEqual(await inboxOf(other.id), [["見出し/取り消した案.md", "cancelled", "ほかで直した"]]);
+  assert.deepEqual(await recordOf(other.id, "見出し/取り消した案.md"), ["user", [["user", "added"]]]);
   assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "done", null]]);
   await until(async () => JSON.stringify(await inboxBackupOf(other.id)) === JSON.stringify([["見出し/取り消した案.md", "cancelled"]]));
   await until(async () => JSON.stringify(await inboxBackupOf(project.id)) === JSON.stringify([["済んだ案.md", "done"]]));
-  // 受け箱の外へ動かすと状態は運ばず、元からも外す（戻しても前の状態にならない）
+  // 受け箱の外へ動かすと状態・記録は運ばず、元からも外す（戻しても前の状態にならず、誰が入れたかも分からない）
   assert.equal((await move(project.id, { from: "タスク/受け箱/済んだ案.md", to: "メモ/済んだ案.md", to_project_id: other.id })).status, 200);
   assert.equal((await move(other.id, { from: "メモ/済んだ案.md", to: "タスク/受け箱/済んだ案.md", to_project_id: project.id })).status, 200);
   assert.deepEqual(await inboxOf(project.id), [["済んだ案.md", "open", null]]);
+  assert.deepEqual(await recordOf(project.id, "済んだ案.md"), [null, []]);
 });

@@ -71,7 +71,7 @@ export function createTaskWrites(d: TaskToolDeps) {
         case "add": {
           const title = need(input.title, "title", input.kind);
           await approve(`受け箱に候補「${title}」を足す`);
-          const item = await d.structure.addInbox(project, { title, heading: input.heading ?? null, content: input.content });
+          const item = await d.structure.addInbox(project, { title, heading: input.heading ?? null, content: input.content }, "ai");
           return `受け箱に候補「${item.path}」を足しました（ファイル: \`${path.join(inboxDir, item.path)}\`）。`;
         }
         case "move": {
@@ -79,7 +79,7 @@ export function createTaskWrites(d: TaskToolDeps) {
           if (input.title === undefined && input.heading === undefined) throw new Error("kind: move には title か heading が要ります");
           await d.service.inboxItem(project, rel);
           await approve(`受け箱の候補「${rel}」を動かす`);
-          const item = await d.structure.moveInbox(project, rel, { title: input.title, heading: input.heading });
+          const item = await d.structure.moveInbox(project, rel, { title: input.title, heading: input.heading }, "ai");
           return item.path === rel ? `受け箱の候補「${rel}」は、もともとその名前です。` : `受け箱の候補「${rel}」を「${item.path}」に動かしました（ノートのチャットと確かめも付いていきます）。`;
         }
         case "trash": {

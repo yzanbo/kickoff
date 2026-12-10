@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { eventText } from "./taskEventModel";
+import { eventText, inboxMoveText } from "./taskEventModel";
 
 test("記録の文: 作った・取り込んだ・名前を変えた", () => {
   assert.equal(eventText({ kind: "created", from_inbox: "サイドバー/思いつき.md" }), "受け箱の「思いつき」からタスクにした");
@@ -40,4 +40,20 @@ test("記録の文: ステップと参考資料（参考資料は欄の行と同
   // ほかのプロジェクトのタスクは、記録したときのプロジェクトの名前を番号の前に（名前がなければ「ほかのプロジェクトの」）
   assert.equal(eventText({ kind: "ref_added", ref_kind: "task", target: "5:12", title: "向こうの作業", project: "kickoff" }), "参考資料に「kickoff 0012 向こうの作業」（タスク）を足した");
   assert.equal(eventText({ kind: "ref_removed", ref_kind: "task", target: "5:12", title: null, project: null }), "参考資料から「ほかのプロジェクトの 0012」（タスク）を外した");
+});
+
+test("記録の文: 受け箱にあったときの記録（入れたときの名前。名前・見出しは変えたものだけ書き、両方なら「、」でつなぐ）", () => {
+  assert.equal(eventText({ kind: "inbox_added", path: "設定/通知の音を選べる.md" }), "受け箱に「通知の音を選べる」を入れた");
+  assert.equal(eventText({ kind: "inbox_moved", from: "a.md", to: "b.md" }), "受け箱で名前を「a」から「b」に変えた");
+  assert.equal(eventText({ kind: "inbox_moved", from: "a.md", to: "設定/a.md" }), "受け箱で見出しを「設定」にした");
+  assert.equal(eventText({ kind: "inbox_moved", from: "設定/a.md", to: "a.md" }), "受け箱で見出し「設定」から外した");
+});
+
+test("候補の名前・見出しの変え方: 見出しから見出しへ・両方・どちらも変わらない", () => {
+  assert.equal(inboxMoveText("設定/a.md", "画面/サイドバー/a.md"), "見出しを「設定」から「画面/サイドバー」に変えた");
+  assert.equal(inboxMoveText("a.md", "設定/b.md"), "名前を「a」から「b」に変え、見出しを「設定」にした");
+  assert.equal(inboxMoveText("設定/a.md", "b.md"), "名前を「a」から「b」に変え、見出し「設定」から外した");
+  assert.equal(inboxMoveText("設定/a.md", "画面/b.md"), "名前を「a」から「b」に変え、見出しを「設定」から「画面」に変えた");
+  // 拡張子の大文字・小文字だけ変えたときなど
+  assert.equal(inboxMoveText("a.MD", "a.md"), "動かした");
 });

@@ -1,5 +1,5 @@
 -- application_id: 1263092555
--- user_version: 309
+-- user_version: 310
 CREATE INDEX idx_chat_events_meta ON chat_events( chat_id, id, type, json_extract(data, '$.id'), json_extract(data, '$.name'), json_extract(data, '$.parent'), json_extract(data, '$.tool_use_id'), json_extract(data, '$.task_id'), json_extract(data, '$.status'), length(data) );
 CREATE INDEX idx_chat_groups_project ON chat_groups(project_id, position);
 CREATE INDEX idx_chat_image_cache_fetched ON chat_image_cache(fetched_at);
@@ -16,6 +16,7 @@ CREATE INDEX idx_db_connections_project ON db_connections(project_id, position);
 CREATE INDEX idx_db_prep_runs_connection ON db_prep_runs(connection_id, id);
 CREATE INDEX idx_db_query_history_connection ON db_query_history(connection_id, id);
 CREATE INDEX idx_file_snapshots_chat ON file_snapshots(chat_id, id);
+CREATE INDEX idx_inbox_events_path ON inbox_events(project_id, path, id);
 CREATE INDEX idx_note_image_cache_fetched ON note_image_cache(fetched_at);
 CREATE UNIQUE INDEX idx_snippet_scopes_project ON snippet_scopes(snippet_id, project_id) WHERE project_id IS NOT NULL;
 CREATE INDEX idx_snippet_scopes_project_id ON snippet_scopes(project_id);
@@ -52,6 +53,7 @@ CREATE TABLE db_query_history ( id INTEGER PRIMARY KEY AUTOINCREMENT, connection
 CREATE TABLE devices ( id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK (name <> ''), token_hash TEXT NOT NULL UNIQUE CHECK (token_hash <> ''), access TEXT NOT NULL DEFAULT 'full' CHECK (access <> ''), push TEXT CHECK (push IS NULL OR (json_valid(push) AND json_type(push) = 'object')), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), last_used_at TEXT ) STRICT;
 CREATE TABLE file_snapshots ( id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind <> ''), prompt_id TEXT CHECK (prompt_id <> ''), position INTEGER NOT NULL CHECK (position >= 0), workdir TEXT NOT NULL CHECK (workdir <> ''), tree TEXT CHECK (tree <> ''), skipped TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(skipped) AND json_type(skipped) = 'array'), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE github_ci_notices ( project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, run_id INTEGER NOT NULL CHECK (run_id > 0), notified_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (project_id, run_id) ) STRICT;
+CREATE TABLE inbox_events ( id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, path TEXT NOT NULL CHECK (path <> ''), kind TEXT NOT NULL, actor TEXT NOT NULL, detail TEXT NOT NULL CHECK (json_valid(detail) AND json_type(detail) = 'object'), created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')) ) STRICT;
 CREATE TABLE inbox_items ( id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, path TEXT NOT NULL CHECK (path <> ''), state TEXT NOT NULL, cancel_reason TEXT CHECK (cancel_reason <> ''), state_changed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), UNIQUE (project_id, path) ) STRICT;
 CREATE TABLE meta ( key TEXT PRIMARY KEY, value TEXT NOT NULL ) STRICT;
 CREATE TABLE note_image_cache ( scope_id INTEGER NOT NULL REFERENCES note_image_scopes(id) ON DELETE CASCADE, key TEXT NOT NULL CHECK (key <> ''), host TEXT NOT NULL CHECK (host <> ''), content_type TEXT NOT NULL CHECK (content_type <> ''), size INTEGER NOT NULL CHECK (size >= 0), fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (scope_id, key) ) STRICT;

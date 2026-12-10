@@ -1,6 +1,6 @@
 import { NOW } from "@/foundation/core/db/db";
 import { col, table } from "@/foundation/core/db/table";
-import type { Actor, InboxState, TaskRefKind } from "@shared/tasks/types";
+import type { Actor, InboxEventDetail, InboxState, TaskRefKind } from "@shared/tasks/types";
 import type { TaskState } from "@shared/chat/chatTask";
 
 /**
@@ -98,6 +98,24 @@ CREATE TABLE task_prompts (
 ) STRICT;
 `;
 
+/**
+ * 受け箱の候補の記録（v10）。Kickoff の操作（「＋」・AI のツール）で入れた・名前や見出しを変えたときだけ残す（ファイルを直に置いた・
+ * ノートの一覧で変えたものは誰がしたか分からないので残さない）。path はいまの受け箱からの相対パスで、inbox_items と同じく候補に付いていき、
+ * 受け箱から出ると消える（タスクにしたときは task_events へ写す）。detail の中のパスは、そのときのもの
+ */
+export const TASKS_SCHEMA_V10 = `
+CREATE TABLE inbox_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  path TEXT NOT NULL CHECK (path <> ''),
+  kind TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  detail TEXT NOT NULL CHECK (json_valid(detail) AND json_type(detail) = 'object'),
+  created_at TEXT NOT NULL DEFAULT (${NOW})
+) STRICT;
+CREATE INDEX idx_inbox_events_path ON inbox_events(project_id, path, id);
+`;
+
 /** タスク（番号はプロジェクトの中で 1 つ。名前は持たない） */
 export const tasksTable = table(
   "tasks",
@@ -142,4 +160,19 @@ export const inboxItemsTable = table(
   "inbox_items",
   { id: col.int(), project_id: col.int(), path: col.text(), state: col.text<InboxState>(), cancel_reason: col.text().nullable(), state_changed_at: col.time() },
   { order: "path" },
+);
+
+/** 受け箱の候補の記録（古い順。detail は種類より後ろの中身） */
+export const inboxEventsTable = table(
+  "inbox_events",
+  {
+    id: col.int(),
+    project_id: col.int(),
+    path: col.text(),
+    kind: col.text<InboxEventDetail["kind"]>(),
+    actor: col.text<Actor>(),
+    detail: col.json<Record<string, unknown>>(),
+    created_at: col.time(),
+  },
+  { order: "id" },
 );
