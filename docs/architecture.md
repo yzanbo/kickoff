@@ -273,7 +273,8 @@ scripts/  docs/    道具と文書
 | タスク候補 | `CandidateItem`・`CANDIDATE_FOLDER` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし |
 | タスクの状態 | `TaskState`・`canMove`・`aiCanMove` | 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了・取消。待ちは人・中は AI の番 |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。検討中に） |
-| ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定する |
+| ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ 実行のリストを確定する |
+| 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 直しで検討中へ戻すたびに増える / やること / レビュー中に AI が見る観点 |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
