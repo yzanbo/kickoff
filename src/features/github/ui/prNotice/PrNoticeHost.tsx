@@ -3,6 +3,7 @@ import type { WorktreePrNotice } from "@shared/git/types";
 import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { useCell } from "@/foundation/ui/store";
 import { PrNoticeDialog } from "./PrNoticeDialog";
+import { nextAutoNotice, requestedNotice } from "./prNoticeHostModel";
 import { noticeKey, prNoticeRequest, useWorktreePrNotices, worktreePrsStore } from "@/features/worktrees/ui";
 import { worktreesApi } from "@/features/worktrees/ui";
 
@@ -14,30 +15,30 @@ const refreshNotices = () =>
     .catch(() => undefined);
 
 /**
- * ワークツリーの PR の知らせ（メインウィンドウにだけ置く）。開いたとき・ウィンドウに戻ったときに GitHub に聞き直してもらい、
- * まだ確認を閉じていない知らせがあれば、1 つずつ確認を開く（閉じると DB に覚え、どのウィンドウでも出し直さない。印から開き直せる = openPrNotice）
+ * 片付けのダイアログ（どのウィンドウにも置く）。印・「片付ける」から開き直す頼み（openPrNotice。ウィンドウの中だけの値）を受け、
+ * 頼んだウィンドウの中に開く（ほかのウィンドウで同じ知らせのダイアログが開いていても、そちらは閉じない）。
+ * auto ならさらに、まだ確認を閉じていない知らせを 1 つずつひとりでに開く（メインウィンドウだけ。別ウィンドウでも開くと、ウィンドウの数だけ同じダイアログが開くため）。
+ * 閉じると DB に覚え、どのウィンドウでもひとりでには出し直さない
  */
-export function PrNoticeHost() {
+function PrNoticeDialogs({ auto }: { auto: boolean }) {
   const notices = useWorktreePrNotices();
   // 開いている確認の知らせ（片付けて一覧から消えても、閉じるまでは開いたときのものを出す）
   const [opened, setOpened] = useState<WorktreePrNotice | null>(null);
   // このウィンドウで一度開いた知らせ（閉じたあと、DB に覚えるのが届く前に開き直さない）
   const shown = useRef(new Set<string>());
   const requested = useCell(prNoticeRequest);
-  useEffect(refreshNotices, []);
-  useWindowEvent("focus", refreshNotices);
   useEffect(() => {
-    if (opened) return;
-    const next = notices.find((n) => !n.dismissed && !shown.current.has(noticeKey(n)));
+    if (!auto) return;
+    const next = nextAutoNotice(notices, shown.current, opened !== null, noticeKey);
     if (!next) return;
     shown.current.add(noticeKey(next));
     setOpened(next);
-  }, [notices, opened]);
+  }, [auto, notices, opened]);
   // 印から開き直す
   useEffect(() => {
     if (requested === null) return;
     prNoticeRequest.set(null);
-    const notice = notices.find((n) => noticeKey(n) === requested);
+    const notice = requestedNotice(notices, requested, noticeKey);
     if (!notice) return;
     shown.current.add(requested);
     setOpened(notice);
@@ -45,4 +46,16 @@ export function PrNoticeHost() {
   if (!opened) return null;
   const current = notices.find((n) => noticeKey(n) === noticeKey(opened));
   return <PrNoticeDialog key={noticeKey(opened)} notice={current ?? opened} gone={!current} onClose={() => setOpened(null)} />;
+}
+
+/** メインウィンドウ: 開いたとき・ウィンドウに戻ったときに GitHub に聞き直してもらい、まだ閉じていない知らせをひとりでに開く。印からも開く */
+export function PrNoticeHost() {
+  useEffect(refreshNotices, []);
+  useWindowEvent("focus", refreshNotices);
+  return <PrNoticeDialogs auto />;
+}
+
+/** 別ウィンドウ: 印・「片付ける」から頼まれたときだけ、このウィンドウに開く */
+export function PrNoticeRequestHost() {
+  return <PrNoticeDialogs auto={false} />;
 }
