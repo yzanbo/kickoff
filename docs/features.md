@@ -519,7 +519,6 @@
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
 | TSK-035 | 確認待ちの 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
-| TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 はレビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
 | TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（直しで戻すと空の新しい回・前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
 | TSK-038 | 実行中・レビュー中のタスクに進みのバー（一覧は行の下の端・1 件の画面はステップの欄の見出しの下。数は残す） | tasks | T:tasks/steps,M |
@@ -527,6 +526,7 @@
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
 | TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 | TSK-042 | 「タスクを実行する」の新しいワークツリーの［✨ AI に考えてもらう］（押したときだけ軽い AI に 1 回。task/0095-英語の短い名前・使っていれば -2。失敗は知らせて欄はそのまま。聞けない AI は出さない） | tasks | T:routes.start,branches,askPrompts,taskStartModel,M |
+| TSK-043 | 候補・ファイル・参考資料のノートを資料のウィンドウにタブで開く（プロジェクトごとに 1 つ・本体より前・最後のタブを閉じると閉じる） | notes | T:docsWindowModel,M |
 
 ## CODE コードと Git
 
