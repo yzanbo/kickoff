@@ -1,11 +1,11 @@
 import type { DragEvent } from "react";
-import { Folder, FolderX, Mailbox } from "lucide-react";
+import { ClipboardList, FileText, Folder, FolderX, Lightbulb } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
-import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
+import { FOLD_ROW, FoldSection, type FoldLook } from "@/foundation/ui/kit/FoldHead";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { formatDayTime } from "@/foundation/ui/lib/time";
@@ -20,6 +20,9 @@ import { TASK_DRAG } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { candidateRowTip } from "./candidateRowModel";
 import { foldKey, type TaskListState } from "./useTaskList";
+
+/** 「タスク候補」「タスク」の大見出し（中の状態・フォルダの小見出し FOLD_ROW より強く。文字の色と太さはグループの見出しの型） */
+const FOLD_BIG: FoldLook = { wrap: "row-section", head: "custom-group-head tasks-big-head", name: "custom-group-name", count: "custom-group-count", iconSize: 13 };
 
 /** 押されていない確かめの印（AI が出した確かめがまだ押されていない） */
 function PendingMark({ count }: { count: number }) {
@@ -97,6 +100,9 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
         onClick={() => s.openCandidate(item)}
         onContextMenu={(e) => s.menu.open(e, { kind: "candidate", item })}
       >
+        <span className="task-row-lead muted">
+          <FileText size={13} aria-hidden />
+        </span>
         <span className="task-row-main">
           <span className="task-row-name">{item.name}</span>
         </span>
@@ -115,7 +121,7 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
   );
 }
 
-/** タスク候補（直下の候補 → 見出しごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。押されていない確かめのある候補があるときだけ、まだ押されていない確かめを読む */
+/** 「タスク候補」の大見出し（直下の候補 → フォルダごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。押されていない確かめのある候補があるときだけ、まだ押されていない確かめを読む */
 export function CandidateSection({ s, candidates }: { s: TaskListState; candidates: CandidateView }) {
   const { projectId } = s;
   const count = candidates.loose.length + candidates.headings.reduce((n, h) => n + h.items.length, 0);
@@ -125,7 +131,7 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
   const candidateKey = foldKey.candidates(projectId);
   const closedKey = foldKey.closed(projectId);
   return (
-    <FoldSection look={FOLD_ROW} icon={Mailbox} label="タスク候補" count={count} open={s.isOpen(candidateKey)} onToggle={() => s.toggle(candidateKey)}>
+    <FoldSection look={FOLD_BIG} icon={Lightbulb} label="タスク候補" count={count} open={s.isOpen(candidateKey)} onToggle={() => s.toggle(candidateKey)}>
       {candidates.loose.map(row)}
       {candidates.headings.map(({ heading, items }) => {
         const key = foldKey.heading(projectId, heading);
@@ -145,7 +151,7 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
 }
 
 /** 状態のまとまり（流れの順。完了・取消ははじめ畳む） */
-export function StateSection({ s, group }: { s: TaskListState; group: StateGroupView }) {
+function StateSection({ s, group }: { s: TaskListState; group: StateGroupView }) {
   const key = foldKey.state(s.projectId, group.state);
   const defaultOpen = s.stateOpenByDefault(group.state);
   return (
@@ -158,6 +164,18 @@ export function StateSection({ s, group }: { s: TaskListState; group: StateGroup
     >
       {group.tasks.map((task) => (
         <TaskRow key={task.number} s={s} task={task} />
+      ))}
+    </FoldSection>
+  );
+}
+
+/** 「タスク」の大見出し（下に状態の小見出しを流れの順に） */
+export function TaskSection({ s, groups }: { s: TaskListState; groups: readonly StateGroupView[] }) {
+  const key = foldKey.tasks(s.projectId);
+  return (
+    <FoldSection look={FOLD_BIG} icon={ClipboardList} label="タスク" count={groups.reduce((n, g) => n + g.tasks.length, 0)} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
+      {groups.map((group) => (
+        <StateSection key={group.state} s={s} group={group} />
       ))}
     </FoldSection>
   );

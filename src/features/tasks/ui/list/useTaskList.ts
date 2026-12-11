@@ -26,6 +26,7 @@ const SEARCH_DELAY_MS = 250;
 export const foldKey = {
   pending: (projectId: number) => `${projectId}:pending`,
   candidates: (projectId: number) => `${projectId}:candidates`,
+  tasks: (projectId: number) => `${projectId}:tasks`,
   closed: (projectId: number) => `${projectId}:candidates-closed`,
   heading: (projectId: number, heading: string) => `${projectId}:heading:${heading}`,
   state: (projectId: number, state: TaskState) => `${projectId}:state:${state}`,
@@ -51,7 +52,7 @@ export function useTaskList(nav: TaskNav) {
   // 初めての検索の結果が届くまでは出さない（全部を出してから絞ると行が跳ねる）
   const view = board.data && (!searching || hits) ? boardView(board.data, hits, queryWords(query)) : null;
   const headings = board.data?.candidate_headings ?? [];
-  const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...TASK_STATES.map((s) => foldKey.state(projectId, s))];
+  const keys = [foldKey.pending(projectId), foldKey.candidates(projectId), foldKey.tasks(projectId), foldKey.closed(projectId), ...headings.map((h) => foldKey.heading(projectId, h)), ...TASK_STATES.map((s) => foldKey.state(projectId, s))];
   const folds = useFolds("tasks", keys);
   const isOpen = (key: string, defaultOpen = true) => searching || folds.isOpen(key, defaultOpen);
   const menu = useContextMenu<ListMenuTarget>();

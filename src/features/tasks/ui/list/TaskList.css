@@ -1,4 +1,7 @@
-/* タスクの一覧（features/tasks/list）: 上の検索と「＋」は残し、その下だけを流す。行は押せる一覧の行の型（.list-item） */
+/*
+ * タスクの一覧（features/tasks/list）: 上の検索は残し、その下だけを流す。下は「タスク候補」と「タスク」の大見出しで分け、中に小見出し（フォルダ・状態）。
+ * 行は押せる一覧の行の型（.list-item）
+ */
 @layer feature {
   .tasks-list {
     flex: 1;
@@ -29,12 +32,25 @@
     gap: 2px;
   }
 
+  /* 大見出しは小見出し（FOLD_ROW の控えめな文字）より太く */
+  .tasks-big-head .custom-group-name {
+    font-weight: 600;
+  }
+
   .task-row {
     gap: 6px;
     min-height: var(--row-tight);
     padding: 3px 6px;
     border-radius: var(--radius-sm);
     font-size: var(--fs-13);
+  }
+
+  /* 行の左端の印の置き場（タスクはチャットの状態の点、タスク候補はファイルのアイコン）。印のない行も同じ幅を空けて、名前の頭をそろえる（幅は状態の点 .status-slot と同じ） */
+  .task-row-lead {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 16px;
   }
 
   .task-row-number {

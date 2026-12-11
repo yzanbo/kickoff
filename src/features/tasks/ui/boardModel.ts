@@ -1,9 +1,9 @@
-// ツールパネルのタスクの一覧のまとめ方（タスク候補 → 状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
+// ツールパネルのタスクの一覧のまとめ方（取り込み待ち → タスク候補 → タスクの状態ごと）と検索での絞り込み、操作の応答で一覧の値を直す関数
 import { compareTasks, TASK_STATES, type TaskState } from "@shared/chat/chatTask";
 import { matchesWords, taskNumberTexts } from "@shared/tasks/search";
 import type { CandidateItem, PendingFolder, TaskBoard, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 
-/** タスク候補の見出し 1 つと、その中のまだ完了・取消にしていない候補 */
+/** タスク候補の見出し（タスク候補の中のフォルダ。画面では「フォルダ」と呼ぶ）1 つと、その中のまだ完了・取消にしていない候補 */
 export interface CandidateHeadingView {
   heading: string;
   items: CandidateItem[];
@@ -26,15 +26,18 @@ export interface StateGroupView {
 export interface BoardView {
   /** 取り込み待ち（一覧のいちばん上。検索の間は番号・名前・フォルダの名前で当たったものだけ） */
   pending: PendingFolder[];
-  /** タスク候補（出す候補も見出しもなければ null） */
+  /** タスク候補（空でも出す。見出しの行の「＋」で入れるため。null は検索の間に当たりがないときだけ） */
   candidates: CandidateView | null;
-  /** 状態のまとまり（流れの順 TASK_STATES。タスクのない状態は出さない） */
+  /** 「タスク」の大見出しの下の、状態のまとまり（流れの順 TASK_STATES。タスクのない状態は出さない） */
   groups: StateGroupView[];
 }
 
+/** タスク候補に出すもの（候補・フォルダ）があるか */
+const hasCandidate = (c: CandidateView): boolean => c.loose.length > 0 || c.headings.length > 0 || c.closed.length > 0;
+
 /**
- * 一覧を取り込み待ち・タスク候補・状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
- * hits は検索の結果（null = 絞らない）。絞る間は当たりのない見出しを出さない。取り込み待ちはコアの検索に入らないので、words（探す言葉）でここで絞る
+ * 一覧を取り込み待ち・タスク候補・タスクの状態のまとまりに分ける（並びはコアの返した順のまま。タスクは compareTasks・候補は名前の順）。
+ * hits は検索の結果（null = 絞らない）。絞る間は当たりのないフォルダ・タスク候補を出さない。取り込み待ちはコアの検索に入らないので、words（探す言葉）でここで絞る
  */
 export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words: readonly string[] = []): BoardView {
   const taskHit = (t: TaskSummary) => hits === null || hits.tasks.includes(t.number);
@@ -45,15 +48,14 @@ export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words
     .map((heading) => ({ heading, items: open.filter((i) => i.heading === heading) }))
     .filter((h) => hits === null || h.items.length > 0);
   const candidates: CandidateView = { loose: open.filter((i) => i.heading === null), headings, closed: items.filter((i) => i.state !== "open") };
-  const hasCandidate = candidates.loose.length > 0 || candidates.headings.length > 0 || candidates.closed.length > 0;
   const tasks = board.tasks.filter(taskHit);
   const groups = TASK_STATES.map((state) => ({ state, tasks: tasks.filter((t) => t.state === state) })).filter((g) => g.tasks.length > 0);
   const pending = hits === null ? board.pending : board.pending.filter((p) => matchesWords(words, [...taskNumberTexts(p.number), p.name, p.folder]));
-  return { pending, candidates: hasCandidate ? candidates : null, groups };
+  return { pending, candidates: hits === null || hasCandidate(candidates) ? candidates : null, groups };
 }
 
-/** 一覧に出すものがないか（検索の間は当たりがないか） */
-export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && view.candidates === null && view.groups.length === 0;
+/** 一覧に出すものがないか（検索の間は当たりがないか。タスク候補の見出しの行だけのときも空とみなし、空の画面の説明を出す） */
+export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && (view.candidates === null || !hasCandidate(view.candidates)) && view.groups.length === 0;
 
 /** 操作の応答のタスクを一覧に入れる（同じ番号は置き換え、並びを直す） */
 export function withTask(board: TaskBoard, task: TaskSummary): TaskBoard {

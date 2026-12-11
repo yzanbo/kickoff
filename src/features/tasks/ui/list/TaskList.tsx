@@ -7,11 +7,11 @@ import { SearchField } from "@/foundation/ui/kit/SearchField";
 import { isEmptyView } from "@/features/tasks/ui/boardModel";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { TaskListMenu } from "./TaskListMenu";
-import { CandidateSection, StateSection } from "./TaskListSections";
+import { CandidateSection, TaskSection } from "./TaskListSections";
 import { PendingSection } from "./TaskPendingSection";
 import { useTaskList, type TaskListState } from "./useTaskList";
 
-/** 一覧の中身（読み込み中・空・検索の当たりなし・まとまり） */
+/** 一覧の中身（読み込み中・空・検索の当たりなし・取り込み待ち → 「タスク候補」→「タスク」の大見出し） */
 function TaskListBody({ s }: { s: TaskListState }) {
   const { view } = s;
   if (s.waiting) return <p className="task-list-note muted small">探しています…</p>;
@@ -39,9 +39,7 @@ function TaskListBody({ s }: { s: TaskListState }) {
     <>
       {view.pending.length > 0 && <PendingSection s={s} pending={view.pending} />}
       {view.candidates && <CandidateSection s={s} candidates={view.candidates} />}
-      {view.groups.map((group) => (
-        <StateSection key={group.state} s={s} group={group} />
-      ))}
+      {view.groups.length > 0 && <TaskSection s={s} groups={view.groups} />}
     </>
   );
 }

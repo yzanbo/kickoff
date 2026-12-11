@@ -53,9 +53,10 @@ test("一覧のまとめ方: 検索の間は当たったものだけ出し、当
   assert.equal(isEmptyView(none), true);
 });
 
-test("一覧のまとめ方: 候補も見出しもなければタスク候補を出さない", () => {
+test("一覧のまとめ方: 候補もフォルダもなくてもタスク候補の見出しの行は出し（「＋」で入れるため）、何もなければ空の画面", () => {
   const view = boardView(makeTaskBoard({ tasks: [makeTaskSummary(1)] }), null);
-  assert.equal(view.candidates, null);
+  assert.deepEqual(view.candidates, { loose: [], headings: [], closed: [] });
+  assert.equal(isEmptyView(view), false);
   assert.equal(isEmptyView(boardView(makeTaskBoard(), null)), true);
 });
 
