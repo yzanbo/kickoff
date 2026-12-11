@@ -270,11 +270,12 @@ scripts/  docs/    道具と文書
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
-| タスク候補 | `CandidateItem`・`CANDIDATE_FOLDER` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし |
+| タスク候補 / そのフォルダ | `CandidateItem`・`CANDIDATE_FOLDER` / `heading` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし / 中の仕分け（コードは見出し） |
 | タスクの状態 | `TaskState`・`canMove`・`aiCanMove` | 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了・取消。待ちは人・中は AI の番 |
 | タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで。検討中に） |
 | ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ 実行のリストを確定する |
 | 回 / 実行のリスト / レビューのリスト | `round` / `run` / `review` | 直しで検討中へ戻すたびに増える / やること / レビュー中に AI が見る観点 |
+| 進みのバー | `StepProgressBar` | 実行中・レビュー中だけ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
 | 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
