@@ -1,6 +1,6 @@
 /* ==== 入力欄の上の信頼の帯（TrustBanner） ==== */
 @layer feature {
-  /* 帯: 注意の色の薄い地の独り立ちの枠（入力欄・送信待ちの上）。文の列とボタンを横に並べ、狭ければ折り返す */
+  /* 帯: 回答待ちの色の薄い地の独り立ちの枠（入力欄・送信待ちの上。決めるまでチャットは回答待ち）。文の列とボタンを横に並べ、狭ければ折り返す */
 
   .trust-banner {
     display: flex;
@@ -9,7 +9,8 @@
     gap: 6px 10px;
     margin-bottom: 6px;
     padding: 8px 12px;
-    font-size: 12.5px;
+    font-size: var(--fs-13);
+    --notice-tone: var(--dot-needs-input);
     --notice-edge: 35%;
     --notice-radius: var(--radius);
   }
@@ -17,7 +18,7 @@
   .trust-banner-icon {
     flex: none;
     margin-top: 2px;
-    color: var(--warn);
+    color: var(--state-needs-input);
   }
 
   .trust-banner-body {
@@ -38,6 +39,7 @@
 
   .trust-banner-note {
     color: var(--muted);
+    font-size: var(--fs-12);
   }
 
   .trust-banner-actions {

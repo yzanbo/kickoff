@@ -48,7 +48,7 @@
 
   .trust-settings-mcp-place {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-12);
     overflow-wrap: anywhere;
   }
 }
