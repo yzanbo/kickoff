@@ -7,7 +7,7 @@ import { Tag } from "@/foundation/ui/kit/Tag";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChatLabel, TaskNumberChip, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
-import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
+import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, CONFIRM_STEPS_NOTE, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
 import { editStepLines, restoreMove } from "./proposalModel";
 import type { ProposalCardState } from "./useProposalCard";
 
@@ -96,7 +96,7 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
     case "confirm_steps":
       return (
         <>
-          <p className="task-proposal-text muted">実行のステップを確定して実行待ちにします（確定したあと、AI はステップを足すだけになります）。</p>
+          <p className="task-proposal-text muted">{CONFIRM_STEPS_NOTE}</p>
           <StepList steps={runSteps} check={false} />
         </>
       );

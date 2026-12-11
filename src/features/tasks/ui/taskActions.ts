@@ -10,7 +10,7 @@ import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
 import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
-import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
+import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, readyConfirmOf, type ClosingChoices, type StateAction } from "./taskStateModel";
 
 /** 失敗をお知らせで出す（呼ぶ側は null を受けて何もしない） */
 function report(title: string, e: unknown): null {
@@ -124,6 +124,15 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   // 変えられてから、選んだワークツリーをいつものダイアログで 1 つずつ消す（やめても状態は戻さない。失敗はダイアログが知らせる）
   for (const w of picks.worktrees) await confirmRemoveWorktree(projectId, w, worktreeLabel(w));
   return detail;
+}
+
+/**
+ * 一覧の行を状態の小見出しへ落として移す（状態のメニューと同じ moveTaskState。完了・取消はそこで同じダイアログを出す）。
+ * 実行待ちにする（ステップの確定）は、メニューでは選ぶこと自体が確かめだが、落としただけでは確定しないよう先に確かめる。やめたら移さない
+ */
+export async function dropTaskState(projectId: number, task: TaskSummary, action: StateAction): Promise<TaskDetail | null> {
+  if (action.kind === "confirm" && !(await confirm({ ...readyConfirmOf(task), confirmLabel: "実行待ちにする" }))) return null;
+  return moveTaskState(projectId, task, action);
 }
 
 /** 取消の理由を書く・直す（前の理由を下書きに入れる） */

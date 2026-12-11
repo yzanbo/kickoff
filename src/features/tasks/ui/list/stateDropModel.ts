@@ -1,0 +1,32 @@
+// 一覧のタスクの行を、状態の小見出しへ落として移すときの計算（どの見出しへ落とせるか・ドラッグの間に出す見出し）。落とし先は TaskListSections の StateSection
+import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
+import type { TaskSummary } from "@shared/tasks/types";
+import type { StateGroupView } from "@/features/tasks/ui/boardModel";
+import { stateActionsOf, type StateAction } from "@/features/tasks/ui/taskStateModel";
+import type { TaskDragData } from "@/features/tasks/ui/refDropModel";
+
+/**
+ * 状態の小見出しへ落としたときの扱い。self = いまの状態（何もしない・印も付けない）、ok = 移す（状態のメニューと同じ操作）、
+ * blocked = 落とせない（reason が null なら流れでつながっていない先で、見出しを薄くするだけ。文があれば押せない理由で、見出しとカーソルの横に出す）
+ */
+export type StateDrop = { kind: "self" } | { kind: "ok"; action: StateAction } | { kind: "blocked"; reason: string | null };
+
+/** タスクを to の状態の見出しへ落としたときの扱い（移せる先は状態のメニュー stateActionsOf と同じ。流れを飛ばすとステップの確定やレビューが抜けるので、つながっていない先へは落とせない） */
+export function stateDropOf(task: Pick<TaskSummary, "state" | "steps_total">, to: TaskState): StateDrop {
+  if (task.state === to) return { kind: "self" };
+  const action = stateActionsOf(task).find((a) => a.to === to);
+  if (!action) return { kind: "blocked", reason: null };
+  return action.disabled === null ? { kind: "ok", action } : { kind: "blocked", reason: action.disabled };
+}
+
+/** 運んでいるタスクのうち、この一覧のもの（ほかのプロジェクトの一覧から運んだ・一覧にまだない番号なら null。状態の見出しへは落とせない） */
+export function draggedTaskOf(tasks: readonly TaskSummary[], projectId: number, drag: TaskDragData | null): TaskSummary | null {
+  if (drag === null || drag.projectId !== projectId) return null;
+  return tasks.find((t) => t.number === drag.number) ?? null;
+}
+
+/** 出す状態の見出し（ふだんはタスクのある状態だけ。タスクを運んでいる間は、落とす先にするため空の状態も流れの順に出す） */
+export function stateGroupsFor(groups: readonly StateGroupView[], dragging: boolean): readonly StateGroupView[] {
+  if (!dragging) return groups;
+  return TASK_STATES.map((state) => groups.find((g) => g.state === state) ?? { state, tasks: [] });
+}

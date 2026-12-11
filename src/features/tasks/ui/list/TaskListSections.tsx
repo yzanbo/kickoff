@@ -1,10 +1,8 @@
-import type { DragEvent } from "react";
 import { BellDot, ClipboardList, FileText, Folder, FolderX, Lightbulb, Plus } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
-import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { FOLD_ROW, FoldSection, type FoldLook } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
@@ -17,9 +15,11 @@ import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
 import { candidateHasPending, proposalsByCandidate } from "@/features/tasks/ui/proposal/proposalModel";
 import { usePendingProposals } from "@/features/tasks/ui/stores";
-import { TASK_DRAG } from "@/features/tasks/ui/taskDrag";
+import { startTaskDrag } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { candidateRowTip } from "./candidateRowModel";
+import { stateGroupsFor } from "./stateDropModel";
+import { useStateDrop, type StateDropTarget } from "./useStateDrop";
 import { foldKey, type TaskListState } from "./useTaskList";
 
 /** 「タスク候補」「タスク」の大見出し（中の状態・フォルダの小見出し FOLD_ROW より強く。文字の色と太さはグループの見出しの型） */
@@ -46,21 +46,17 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
 /**
  * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」のバッジ・ステップの進み・押されていない確かめのベル。
  * 実行中・レビュー中は下の端に進みのバー）。
- * 運んでほかのタスクの参考資料の欄へ落とせる
+ * 運んでほかのタスクの参考資料の欄・状態の小見出しへ落とせる
  */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
-  const startDrag = (e: DragEvent) => {
-    TASK_DRAG.start(e, { projectId: s.projectId, number: task.number });
-    startDragGhost(e);
-  };
   return (
     <button
       type="button"
       className="list-item task-row"
       draggable
-      onDragStart={startDrag}
+      onDragStart={(e) => startTaskDrag(e, { projectId: s.projectId, number: task.number })}
       onClick={() => s.openTask(task.number)}
       onContextMenu={(e) => s.menu.open(e, { kind: "task", task })}
     >
@@ -179,32 +175,43 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
   );
 }
 
-/** 状態のまとまり（流れの順。完了・取消ははじめ畳む） */
-function StateSection({ s, group }: { s: TaskListState; group: StateGroupView }) {
+/**
+ * 状態のまとまり（流れの順。完了・取消ははじめ畳む）。タスクの行を落とすとその状態へ移す（見出しと中の行のどこへでも。畳んだままでも落とせる）。
+ * 落とせない理由（ステップがなく実行待ちにできない）は、運んでいる間だけ見出しにも添える
+ */
+function StateSection({ s, group, drop }: { s: TaskListState; group: StateGroupView; drop: StateDropTarget }) {
   const key = foldKey.state(s.projectId, group.state);
   const defaultOpen = s.stateOpenByDefault(group.state);
   return (
-    <FoldSection
-      look={FOLD_ROW}
-      label={<TaskStateBadge state={group.state} />}
-      count={group.tasks.length}
-      open={s.isOpen(key, defaultOpen)}
-      onToggle={() => s.toggle(key, defaultOpen)}
-    >
-      {group.tasks.map((task) => (
-        <TaskRow key={task.number} s={s} task={task} />
-      ))}
-    </FoldSection>
+    <div {...drop.props}>
+      <FoldSection
+        look={FOLD_ROW}
+        label={
+          <>
+            <TaskStateBadge state={group.state} />
+            {drop.reason && <span className="task-state-drop-reason">{drop.reason}</span>}
+          </>
+        }
+        count={group.tasks.length}
+        open={s.isOpen(key, defaultOpen)}
+        onToggle={() => s.toggle(key, defaultOpen)}
+      >
+        {group.tasks.map((task) => (
+          <TaskRow key={task.number} s={s} task={task} />
+        ))}
+      </FoldSection>
+    </div>
   );
 }
 
-/** 「タスク」の大見出し（下に状態の小見出しを流れの順に） */
+/** 「タスク」の大見出し（下に状態の小見出しを流れの順に。タスクの行を運んでいる間は、落とす先にするため空の状態の見出しも出す） */
 export function TaskSection({ s, groups }: { s: TaskListState; groups: readonly StateGroupView[] }) {
   const key = foldKey.tasks(s.projectId);
+  const drop = useStateDrop(s);
   return (
     <FoldSection look={FOLD_BIG} icon={ClipboardList} label="タスク" count={groups.reduce((n, g) => n + g.tasks.length, 0)} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
-      {groups.map((group) => (
-        <StateSection key={group.state} s={s} group={group} />
+      {stateGroupsFor(groups, drop.dragging).map((group) => (
+        <StateSection key={group.state} s={s} group={group} drop={drop.targetOf(group.state)} />
       ))}
     </FoldSection>
   );

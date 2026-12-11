@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeChat } from "@shared/chat/testing";
 import { makeWorktree } from "@shared/foundation/testing/data";
 import { makeTaskSummary } from "@shared/tasks/testing";
-import { allStepsChecked, closingChecksOf, fixBadgeLabel, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, remainingWorktrees, stateActionsOf } from "./taskStateModel";
+import { allStepsChecked, closingChecksOf, fixBadgeLabel, closingChoicesOf, closingPicksOf, doneConfirmOf, firstLine, readyConfirmOf, remainingWorktrees, stateActionsOf } from "./taskStateModel";
 
 const actions = (patch: Parameters<typeof makeTaskSummary>[1]) => stateActionsOf(makeTaskSummary(1, patch)).map((a) => [a.kind, a.to, a.label, a.disabled]);
 
@@ -100,4 +100,11 @@ test("完了・取消のダイアログのチェック: チャットがあれば
   assert.equal(closingChecksOf(onlyWorktrees, (w) => w.path, false)[0]?.help(), "取消にしたあと、ワークツリーを消すダイアログを出します");
   assert.deepEqual(closingPicksOf(onlyWorktrees, [true, false]), { archive: false, worktrees: [worktrees[0]] });
   assert.deepEqual(closingChecksOf({ openChats: 0, worktrees: [] }, (w) => w.path, true), []);
+});
+
+test("readyConfirmOf: 実行待ちの見出しへ落としたときの確かめに、確定すること・ステップの数を書く", () => {
+  const { title, message } = readyConfirmOf(makeTaskSummary(95, { name: "流れ", steps_total: 3 }));
+  assert.equal(title, "「0095 流れ」を実行待ちにしますか？");
+  assert.match(message, /^実行のステップを確定して実行待ちにします/);
+  assert.match(message, /実行のステップは 3 個です。$/);
 });

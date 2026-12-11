@@ -522,6 +522,7 @@
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 はレビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
 | TSK-037 | ステップは回ごとに実行・レビューの 2 つのリスト（直しで戻すと空の新しい回・前の回はたたむ・進みはいまの回。レビューのリストは AI が聞かずに書く） | tasks | T:tasks/steps,routes.rounds,taskStepsModel,tasks/tools,M |
 | TSK-038 | 実行中・レビュー中のタスクに進みのバー（一覧は行の下の端・1 件の画面はステップの欄の見出しの下。数は残す） | tasks | T:tasks/steps,M |
+| TSK-039 | 一覧の行を状態の小見出しへ落として移す（流れでつながる先だけ・ほかは薄く。実行待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 
 ## CODE コードと Git
 

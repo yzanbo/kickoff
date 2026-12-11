@@ -37,6 +37,29 @@
     font-weight: 600;
   }
 
+  /* 状態のまとまり（タスクの行の落とし先。useStateDrop）。重ねていて移せる見出しは参考資料の欄と同じ点線、落とせないときは kit の .drop-blocked */
+  .task-state-drop {
+    border-radius: var(--radius-sm);
+  }
+
+  .task-state-drop.drop-target {
+    outline: 1px dashed var(--accent);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  /* 運んでいるタスクを移せない状態（流れでつながっていない・ステップがない）は薄くする */
+  .task-state-drop[data-drop-dim] {
+    opacity: 0.45;
+  }
+
+  /* 落とせない理由（見出しの名前の後ろに。はみ出す分は名前のボタンが省く） */
+  .task-state-drop-reason {
+    margin-left: 6px;
+    font-size: var(--fs-12);
+    color: var(--muted);
+  }
+
   .task-row {
     position: relative;
     gap: 6px;
