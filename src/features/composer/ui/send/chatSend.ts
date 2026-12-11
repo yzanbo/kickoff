@@ -63,7 +63,7 @@ export function useChatSend({
     sendLabel: texts.sendLabel,
     /** 入力欄から送る（子チャットからの依頼の出どころを付ける） */
     submit: (message: OutgoingMessage, mode?: SendWhen) => chatSend.submit(message, mode, { viaComposer: true }),
-    /** 入力欄の文ではないものを送る（定型文の帯の「すぐ送る」・「もう一度送る」。出どころは付けない） */
+    /** 入力欄の文ではないものを送る（定型文の列の「すぐ送る」・「もう一度送る」。出どころは付けない） */
     sendOther: (text: string, attachments: Attachment[]) => chatSend.submit({ text, attachments }),
     stop: () => void chatSend.stop(),
   };

@@ -1,12 +1,12 @@
 # 定型文（`features/snippets`）
 
-よく送る指示を定型文として持ち、入力欄の上の帯から入れる・送る。受け入れの一覧: `docs/features.md` の `CHT-`。
+よく送る指示を定型文として持ち、入力欄の枠の中の定型文の列から入れる・送る。受け入れの一覧: `docs/features.md` の `CHT-`。
 
 ## 地図
 - `@shared/snippets/contract.ts`: ルート（一覧・作る・直す・並べ替える・消す）と SSE。範囲の計算は `snippets.ts`（`snippetsFor`・`scopeIncludes`・`normalizeScope`）
 - `core/routes.ts`・`schemas.ts`・`core/db/snippets.ts`（表 `snippets` と `snippet_scopes`）・`core/tools.ts`（AI の `add_snippet`。編集欄を開くだけ）
 - `ui/store.ts`（全部を 1 つで読む）・`snippetActions.ts`・`api.ts`（`client(snippetContract)`）
-- `ui/SnippetBar`（`composerSlots` の `band`・`menu` に `contributes.ts` が登録）・`SnippetManager`・`SnippetForm`・`SnippetScopeField`（帯・設定・プロジェクトの設定で同じ部品）・`storage.ts`
+- `ui/SnippetRow`（`composerSlots` の `band`・`menu` に `contributes.ts` が登録）・`SnippetManager`・`SnippetForm`・`SnippetScopeField`（定型文の列・設定・プロジェクトの設定で同じ部品）・`storage.ts`
 - `ui/snippetFormRequest.ts`・`SnippetFormDialog`（知らせ `snippet_form` でダイアログを開く。`appHosts.ts`）
 
 ## 決まり
@@ -14,8 +14,8 @@
 - 範囲は `all_projects`（バッジ「すべて」）か、表 `snippet_scopes` の行（プロジェクトかタグ。どれかに当たれば出す）。共通の id は「共通」= 共通のチャット。選択肢とバッジは `ui/snippetScopes.ts`。「共通」は共通のチャット・ノートの意味だけに使う。圧縮の前後に自動で送る指示は `features/compact`（ここに置かない）。
 - プロジェクトを消しても・ゴミ箱でも定型文は残す。ゴミ箱のものは範囲に残して一覧・バッジから隠し（選んだものがゴミ箱だけなら定型文ごと隠す）、消したものは PATCH で外す。画面は `project_deleted` で範囲を変えない（ゴミ箱と見分けられない）。何も残らなければバッジ「使うプロジェクトなし」。
 - AI の `add_snippet` は保存しない。知らせ `snippet_form` でメインのウィンドウが新規の書きかけに入れてダイアログを開き、利用者が「追加」を押す（別の書きかけがあれば置き換えるか聞く）。承認カードは出さない。
-- 操作の応答は店に入れ、知らせを待たない。並べ替え（管理の ↑↓・帯のピルのドラッグ `useReorder`）は見えている行だけを動かし、見えないものの位置は変えない（どちらも `snippetActions.ts` の `reorderShown`）。
-- 帯を出すかは `snippets:bar-hidden` 1 つ（どこで切り替えても同じ値）。ダイアログは背景を押しても閉じない（書きかけを消さない）。
+- 操作の応答は店に入れ、知らせを待たない。並べ替え（管理の ↑↓・定型文の列のピルのドラッグ `useReorder`）は見えている行だけを動かし、見えないものの位置は変えない（どちらも `snippetActions.ts` の `reorderShown`）。
+- 定型文の列を出すかは `snippets:bar-hidden` 1 つ（キーは前の名前のまま）（どこで切り替えても同じ値）。ダイアログは背景を押しても閉じない（書きかけを消さない）。
 
 ## 落とし穴
 - 「すぐ送る」は入力欄の文を残し、定型文だけを composer の送る関数で送る（作業中なら送信待ち）。

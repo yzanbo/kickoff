@@ -1,4 +1,4 @@
-import "./SnippetBar.css";
+import "./SnippetRow.css";
 import { Plus, Settings } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import type { Snippet } from "@shared/snippets/types";
@@ -28,13 +28,13 @@ const TIP_MAX = 400;
 const SNIPPET_DRAG_TYPE = "application/x-kickoff-snippet";
 
 /**
- * 入力欄の上の定型文の帯。このプロジェクトで使う定型文（すべてのプロジェクトのものと、このプロジェクトかそのタグを選んだもの。共通のチャットでは共通を選んだもの）を横に並べ、入りきらなければ横にスクロールする
+ * 入力欄の上の定型文の列。このプロジェクトで使う定型文（すべてのプロジェクトのものと、このプロジェクトかそのタグを選んだもの。共通のチャットでは共通を選んだもの）を横に並べ、入りきらなければ横にスクロールする
  * （縦のホイールでも動く。端の先に続きがあれば薄くぼかす）。ピルを押すと入力欄のキャレットの位置に入れ（書いている文は残す）、
  * ⌘クリック・右クリックの「すぐ送る」で、そのまま送る（作業中は送信待ちの送り方に従う。送る処理は呼ぶ側）。
  * ピルをドラッグすると並べ替えられる（管理の ↑↓ と同じ並びで、見えていない定型文の位置は変えない）。
- * 右に「定型文を管理」の歯車。設定の「表示」・帯の右クリックで隠せる
+ * 右に「定型文を管理」の歯車。設定の「表示」・定型文の列の右クリックで隠せる
  */
-export function SnippetBar({
+export function SnippetRow({
   projectId,
   onSend,
 }: {
@@ -64,10 +64,10 @@ export function SnippetBar({
 
   return (
     <>
-      <div className="snippet-bar" role="toolbar" aria-label="定型文" onContextMenu={(e) => menu.open(e, null)}>
+      <div className="snippet-row" role="toolbar" aria-label="定型文" onContextMenu={(e) => menu.open(e, null)}>
         <div
           ref={scrollerRef}
-          className={cx("snippet-bar-scroll", scroller.edges.start && "fade-start", scroller.edges.end && "fade-end")}
+          className={cx("snippet-row-scroll", scroller.edges.start && "fade-start", scroller.edges.end && "fade-end")}
           onScroll={scroller.onScroll}
         >
           {snippets.map((s) => (
@@ -94,18 +94,18 @@ export function SnippetBar({
             </button>
           )}
         </div>
-        <div className="snippet-bar-tools">
+        <div className="snippet-row-tools">
           <IconButton
             icon={Settings}
             iconSize={14}
             label="定型文を管理"
             title="定型文を管理（足す・直す・並べ替える）"
-            className="snippet-bar-tool"
+            className="snippet-row-tool"
             onClick={() => setManaging(null)}
           />
         </div>
       </div>
-      {/* メニュー・ダイアログは帯の外に置く（中の右クリック・クリックが帯に伝わらないように） */}
+      {/* メニュー・ダイアログは定型文の列の外に置く（中の右クリック・クリックが列に伝わらないように） */}
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="定型文" onClose={menu.close}>
           {menu.menu.value && <SnippetMenuItems snippet={menu.menu.value} onInsert={insert} onSend={send} onEdit={(s) => setManaging(s.id)} />}
@@ -113,7 +113,7 @@ export function SnippetBar({
           <MenuItem onSelect={() => setManaging(null)}>定型文を管理…</MenuItem>
           <div className="menu-separator" role="separator" />
           <MenuItem title="設定の「表示」・タブの列の「表示」で戻せます" onSelect={() => setHidden(true)}>
-            定型文の帯を隠す
+            定型文の列を隠す
           </MenuItem>
         </PopupMenu>
       )}
@@ -123,13 +123,13 @@ export function SnippetBar({
 }
 
 /**
- * 入力欄の右クリックの「定型文の帯を表示 / 隠す」（帯を隠していても、入力欄から戻せるように。帯の右クリック・タブの列の「表示」と同じ設定）
+ * 入力欄の右クリックの「定型文の列を表示 / 隠す」（定型文の列を隠していても、入力欄から戻せるように。定型文の列の右クリック・タブの列の「表示」と同じ設定）
  */
-export function SnippetBarToggleItem() {
+export function SnippetRowToggleItem() {
   const [hidden, setHidden] = useSetting(storage.settings.barHidden);
   return (
     <MenuItem title="どのチャットでも同じです（設定の「表示」・タブの列の「表示」でも切り替えられます）" onSelect={() => setHidden(!hidden)}>
-      {hidden ? "定型文の帯を表示" : "定型文の帯を隠す"}
+      {hidden ? "定型文の列を表示" : "定型文の列を隠す"}
     </MenuItem>
   );
 }
@@ -162,7 +162,7 @@ function SnippetMenuItems({
   );
 }
 
-/** 入力欄の差し込み（composerSlots の band）: このプロジェクトの定型文の帯 */
-export function SnippetBand({ place, send }: ComposerBandProps) {
-  return <SnippetBar projectId={place.projectId} onSend={send} />;
+/** 入力欄の差し込み（composerSlots の band）: このプロジェクトの定型文の列 */
+export function SnippetRowSlot({ place, send }: ComposerBandProps) {
+  return <SnippetRow projectId={place.projectId} onSend={send} />;
 }

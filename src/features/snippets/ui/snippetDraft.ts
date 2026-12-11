@@ -33,5 +33,5 @@ const sameList = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length 
 export const sameSnippetDraft = (a: SnippetDraft, b: SnippetDraft): boolean =>
   a.label === b.label && a.text === b.text && a.scope.all_projects === b.scope.all_projects && sameList(a.scope.project_ids, b.scope.project_ids) && sameList(a.scope.tags, b.scope.tags);
 
-/** 新しく作る定型文の書きかけのキー（開いた所ごと: 設定はすべて = all、プロジェクトの設定・チャット欄の帯はそのプロジェクト） */
+/** 新しく作る定型文の書きかけのキー（開いた所ごと: 設定はすべて = all、プロジェクトの設定・定型文の列はそのプロジェクト） */
 export const newSnippetDraftKey = (projectId: number | null): string => `new:${projectId ?? "all"}`;

@@ -3,7 +3,7 @@
 チャット欄（書く欄・送り方・ピル・下の行）。選択は `src/features/ai/CLAUDE.md`、添付は `src/features/attachments/CLAUDE.md`。受け入れの一覧: `docs/features.md` の `CHT-`。
 
 ## 地図
-- `ui/ChatComposerArea`: 上から 流れ → 作業中の知らせ → ピル → 定型文の帯 → 送信待ち → 入力欄
+- `ui/ChatComposerArea`: 上から 流れ → 作業中の知らせ → ピル → 定型文の列 → 送信待ち → 入力欄
 - `ui/Composer`（props 11。送る関数 `ComposerSend`・送れるか `composerModel`）・書く欄 `MessageField`（キーの順は `messageFieldModel`、キーは呼ぶ側の `keys`）
 - キーの宣言 `ui/keys.ts`（書き直しの欄の queue・conversation・compact も読む）。案内のキーはいまのキーから作り、ないものは省く（土台の `keyHints`。送る・改行の案内は `useSendKeyHints`）
 - `ui/useChatSend`（`createChatSend` が `when`・`hold` を決める）・`sendModeOf`・`useEditHold`

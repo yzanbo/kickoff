@@ -394,10 +394,10 @@
 | ATT-007 | 右の欄・別ウィンドウから足す | composer | M |
 | ATT-008 | 押した時点の中身をチップにして渡す | attachments | T:uploads |
 | ATT-009 | 渡し先を選ぶ | attachments | M |
-| ATT-010 | 帯から定型文を入れる・すぐ送る | snippets | M |
-| ATT-011 | 一覧から探して使う（取りやめ: 帯と管理のダイアログ） | snippets | M |
+| ATT-010 | 定型文の列から定型文を入れる・すぐ送る | snippets | M |
+| ATT-011 | 一覧から探して使う（取りやめ: 定型文の列と管理のダイアログ） | snippets | M |
 | ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | T:snippetScopes |
-| ATT-013 | 帯のピルをドラッグで並べ替える | snippets | M |
+| ATT-013 | 定型文の列のピルをドラッグで並べ替える | snippets | M |
 
 ## VOI 音声入力
 

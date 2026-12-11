@@ -41,7 +41,7 @@ interface Props {
   history?: string[];
   /** 音声モード（波形のボタン）を出すとき: 読み上げる候補の返答と、起こした文を送る関数。既存のチャットは chatId、送る前の新しいチャットは draft */
   voiceMode?: Pick<ComposerVoiceModeInput, "replies" | "send" | "chatId" | "draft">;
-  /** 枠の中のいちばん上に置く、場所だけの帯（預かった指示の書き直しの帯・子チャットからの依頼のチップ）。定型文の帯はその下に差し込む */
+  /** 枠の中のいちばん上に置く、場所だけの帯（預かった指示の書き直しの帯・子チャットからの依頼のチップ）。定型文の列はその下に差し込む */
   header?: ReactNode;
   /** 使う AI のチップ（下の行のモデルの左に置く） */
   providerChip?: ReactNode;
@@ -62,7 +62,7 @@ const ignoreStop = () => {};
 /**
  * チャットの入力欄（送るキー（既定 Enter）で送信・⇧Enter で改行。📎・ドラッグ＆ドロップ・貼り付けでファイルを添付。音声入力と音声モードは差し込み）。
  * 文を書く欄は MessageField、送る処理は useComposerSend、右下の操作（中断・送信・送り方の切り替え）は ComposerActions。
- * 定型文の帯・右クリックの項目・右下のメーターは差し込み（composerSlots）で、place.slots で出さないものを選ぶ
+ * 定型文の列・右クリックの項目・右下のメーターは差し込み（composerSlots）で、place.slots で出さないものを選ぶ
  */
 export function Composer({ place, draft, send, options, history, voiceMode, header, providerChip, placeholder, autoFocus, fieldKeys = CHAT_FIELD_KEYS }: Props) {
   const parts = composerParts();
@@ -77,7 +77,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   // 外からピントを移せるよう、描いている間だけ下書きの残す先ごとの登録簿に載せる（focusComposer・focusDraft）
   useComposerField(store.id, textareaRef);
   const attach = useDraftFiles(store);
-  /** 文をキャレットの位置に入れる（選んでいればその範囲と置き換える。入れた後ろにキャレットを置く。定型文の帯から） */
+  /** 文をキャレットの位置に入れる（選んでいればその範囲と置き換える。入れた後ろにキャレットを置く。定型文の列から） */
   const insert = (value: string) => {
     const el = textareaRef.current;
     const current = el?.value ?? text;

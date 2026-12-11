@@ -3,8 +3,8 @@ import { defineSettings, family, flag, json } from "@/foundation/ui/storage";
 import { parseSnippetDraft, type SnippetDraft } from "./snippetDraft";
 
 export const storage = defineSettings("snippets", {
-  /** 入力欄の上の定型文の帯を出さないか（設定の「表示」・タブの列の「表示」・帯の右クリック。どのチャットでも同じ。初めは出す） */
-  barHidden: flag(false),
+  /** 入力欄の枠の中の定型文の列を出さないか（設定の「表示」・タブの列の「表示」・定型文の列の右クリック。どのチャットでも同じ。初めは出す） */
+  barHidden: flag(false), // キーは前の名前のまま（変えると保存した値が消えるため）
   /** 定型文の追加・編集の保存していない書きかけ（キーは定型文の ID か、新規は new:<プロジェクト | all>。保存した・キャンセルした・定型文を消したら消す。SnippetForm.tsx） */
   formDraft: family(json<SnippetDraft | null>(parseSnippetDraft, null, (v) => v === null), { ids: true }),
 });

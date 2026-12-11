@@ -29,7 +29,7 @@ function ScopeTag({ scope, label }: { scope: Snippet["scope"]; label: string }) 
 export type SnippetEditing = number | "new" | null;
 
 /**
- * 定型文の一覧と編集（設定の「定型文」・プロジェクトの設定の「定型文」・チャット欄の帯の「定型文を管理」で同じ部品）。
+ * 定型文の一覧と編集（設定の「定型文」・プロジェクトの設定の「定型文」・定型文の列の「定型文を管理」で同じ部品）。
  * 一覧は 1 つで、projectId を渡すとそのプロジェクト（共通も）で使うもの（すべてのプロジェクト・そこを選んだもの・そこのタグを選んだもの）を出す。
  * null ならすべてを出す。範囲の欄はどちらも同じ（SnippetScopeField）。↑↓ の並べ替えは、見えている中で隣と入れ替える（見えないものの位置は変えない）
  */
@@ -86,7 +86,7 @@ export function SnippetManager({ projectId, initialEditing = null }: { projectId
             </button>
           }
         >
-          よく送る指示を定型文にしておくと、チャット欄の中の帯から押すだけで入力欄に入れられます。範囲を「すべてのプロジェクト」にしたものは、どのプロジェクトでも共通のチャットでも使えます。
+          よく送る指示を定型文にしておくと、チャット欄の中の定型文の列から押すだけで入力欄に入れられます。範囲を「すべてのプロジェクト」にしたものは、どのプロジェクトでも共通のチャットでも使えます。
         </EmptyState>
       ) : (
         <ul className="manage-list-items">

@@ -19,7 +19,7 @@ export async function updateSnippet(id: number, patch: SnippetPatch): Promise<Sn
 }
 
 /**
- * 見えている定型文（帯・管理の一覧に出ているもの）を next の順にする（帯のドラッグ・管理の ↑↓ で同じ）。
+ * 見えている定型文（定型文の列・管理の一覧に出ているもの）を next の順にする（定型文の列のドラッグ・管理の ↑↓ で同じ）。
  * 見えていないものの位置は変えない（placeWithin）。next が null（動かせなかった）なら何もしない。失敗は知らせる
  */
 export function reorderShown(next: readonly number[] | null) {
@@ -37,7 +37,7 @@ export function reorderShown(next: readonly number[] | null) {
 export async function confirmDeleteSnippet(snippet: Snippet): Promise<boolean> {
   const ok = await confirm({
     title: `定型文「${snippetLabel(snippet)}」を削除しますか？`,
-    message: snippet.scope.all_projects ? "すべてのプロジェクトの定型文なので、どのプロジェクト（共通のチャットも）の帯からも消えます。" : undefined,
+    message: snippet.scope.all_projects ? "すべてのプロジェクトの定型文なので、どのプロジェクト（共通のチャットも）の定型文の列からも消えます。" : undefined,
     confirmLabel: "削除",
     danger: true,
   });

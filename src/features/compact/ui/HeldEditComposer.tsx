@@ -59,7 +59,7 @@ export function HeldEditComposer({ chat, edit, gone }: { chat: Chat; edit: HeldE
   return (
     <div className="held-edit" onKeyDown={onKeyDown}>
       <Composer
-        // 定型文は書き直す欄に入れる（すぐ送るは、書き直しでは入れるだけ = sendOther なし）。右クリックの帯の切り替え・メーターは出さない
+        // 定型文は書き直す欄に入れる（すぐ送るは、書き直しでは入れるだけ = sendOther なし）。右クリックの定型文の列の切り替え・メーターは出さない
         place={{ projectId: chat.project_id, worktree: chat.worktree_path, chatId: chat.id, slots: { menu: false, meter: false } }}
         placeholder={withKey("書き直す文", hints)}
         send={{ submit: ({ text, attachments }) => save(text, attachments), label: "保存（送る順はそのまま）" }}

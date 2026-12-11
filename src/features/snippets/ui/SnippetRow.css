@@ -1,9 +1,9 @@
 /*
- * 入力欄の枠の中のいちばん上（送信待ちとの区切り線の下・文を書く欄の上）の定型文の帯（SnippetBar）。
- * 帯は 1 行で、ピルが入りきらなければ横にスクロールする（スクロールバーは出さず、端の先に続きがあればその側を薄くぼかす）
+ * 入力欄の枠の中のいちばん上（送信待ちとの区切り線の下・文を書く欄の上）の定型文の列（SnippetRow）。
+ * 定型文の列は 1 行で、ピルが入りきらなければ横にスクロールする（スクロールバーは出さず、端の先に続きがあればその側を薄くぼかす）
  */
 @layer feature {
-  .snippet-bar {
+  .snippet-row {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -12,21 +12,21 @@
     padding: 8px 8px 0 12px;
   }
 
-  /* 帯の下の文を書く欄: 帯との間を詰める（帯がないときは入力欄の既定の余白のまま） */
+  /* 定型文の列の下の文を書く欄: 列との間を詰める（列がないときは入力欄の既定の余白のまま） */
 
-  .snippet-bar:is(.composer > *) ~ .composer-field {
+  .snippet-row:is(.composer > *) ~ .composer-field {
     padding-top: 6px;
   }
 
-  .snippet-bar:is(.composer.compact > *) {
+  .snippet-row:is(.composer.compact > *) {
     padding: 5px 6px 0 10px;
   }
 
-  .snippet-bar:is(.composer.compact > *) ~ .composer-field {
+  .snippet-row:is(.composer.compact > *) ~ .composer-field {
     padding-top: 4px;
   }
 
-  .snippet-bar-scroll {
+  .snippet-row-scroll {
     display: flex;
     flex: 1;
     align-items: center;
@@ -40,21 +40,21 @@
     scrollbar-width: none;
   }
 
-  .snippet-bar-scroll::-webkit-scrollbar {
+  .snippet-row-scroll::-webkit-scrollbar {
     display: none;
   }
 
   /* 端の先に続きがあるとき（useHorizontalScroller）、その側をぼかして、横に流せることを示す */
 
-  .snippet-bar-scroll.fade-start {
+  .snippet-row-scroll.fade-start {
     mask-image: linear-gradient(to right, transparent, #000 24px);
   }
 
-  .snippet-bar-scroll.fade-end {
+  .snippet-row-scroll.fade-end {
     mask-image: linear-gradient(to left, transparent, #000 24px);
   }
 
-  .snippet-bar-scroll.fade-start.fade-end {
+  .snippet-row-scroll.fade-start.fade-end {
     mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
   }
 
@@ -109,14 +109,14 @@
     --pill-fg: var(--muted);
   }
 
-  .snippet-bar-tools {
+  .snippet-row-tools {
     display: flex;
     flex: none;
     align-items: center;
     gap: 2px;
   }
 
-  .snippet-bar-tool {
+  .snippet-row-tool {
     width: 24px;
     height: 24px;
   }

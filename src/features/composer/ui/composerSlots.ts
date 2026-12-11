@@ -1,4 +1,4 @@
-// 入力欄への登録先（入力欄より上の機能が ui/contributes.ts で登録する: 定型文の帯と右クリックの項目 = snippets・メーター = compact・
+// 入力欄への登録先（入力欄より上の機能が ui/contributes.ts で登録する: 定型文の列と右クリックの項目 = snippets・メーター = compact・
 // ピル = notes・projectTrust・音声 = voice）。登録の表は中身を静的に読まず load で渡し、main.tsx が最初の描画の前に loadComposerSlots で読み終える
 // （描くときに待たない。帯・メーター・マイクが遅れて出て、下の行の幅の測り直しが漏れないように。音声の hooks は描く前に決まっていないといけない）
 import type { ComponentType, KeyboardEvent, ReactNode } from "react";
@@ -19,7 +19,7 @@ export interface ComposerPlace {
   slots?: { band?: false; meter?: false; menu?: false };
 }
 
-/** 定型文の帯（入れるのは useComposerInsert。send は「すぐ送る」。なければ入れるだけ） */
+/** 定型文の列（入れるのは useComposerInsert。send は「すぐ送る」。なければ入れるだけ） */
 export interface ComposerBandProps {
   place: ComposerPlace;
   send?: (text: string) => Promise<void>;

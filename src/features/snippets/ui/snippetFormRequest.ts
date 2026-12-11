@@ -22,7 +22,7 @@ declare module "@/foundation/ui/shell/points" {
 let seq = 0;
 
 /**
- * 頼まれた中身を、そのプロジェクトの新しい定型文の書きかけ（帯の「定型文を管理」と同じ置き場）に入れてダイアログを開く。
+ * 頼まれた中身を、そのプロジェクトの新しい定型文の書きかけ（定型文の列の「定型文を管理」と同じ置き場）に入れてダイアログを開く。
  * 別の中身を書きかけていたら、黙って上書きせずに聞く（置き換えないなら書きかけのまま開く）
  */
 export async function openSnippetForm(request: SnippetFormRequest): Promise<void> {

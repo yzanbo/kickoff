@@ -87,7 +87,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   useEffect(() => {
     takeSeed();
   }, []);
-  // 最初の文を送って子チャットを作る（チャット欄の送信と、定型文の帯の ⌘クリック・「すぐ送る」で共通）
+  // 最初の文を送って子チャットを作る（チャット欄の送信と、定型文の列の ⌘クリック・「すぐ送る」で共通）
   const start = async (prompt: string, attachments: Attachment[]) => {
     // 選んだ文は入力欄の文に入れて送るので、quote は送らない
     const body = { text: prompt, attachments, quote: null, inherit, event_id: eventId ?? null, provider, options: options.options };
@@ -160,7 +160,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
             autoFocus
             draft={draft}
             placeholder={withKey(ask, hints)}
-            // 定型文の帯・右クリックの帯の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
+            // 定型文の列・右クリックの定型文の列の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
             send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: trust.blocked ? undefined : (text) => start(text, []), blocked: trust.blocked }}
           />
           </ChatProviderContext.Provider>
