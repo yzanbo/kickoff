@@ -1,12 +1,12 @@
 import { Bot, ChevronDown, MessageSquarePlus, MessagesSquare, type LucideIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import type { Chat } from "@shared/chat/types";
 import { chatCommands, openChat, ChatLabel, useChildChats, useKnownChat } from "@/features/chat/ui";
 import { chatSubagents, flattenTree } from "@/features/subagents/ui";
 import { useOptionalSubagentNav } from "@/features/chat/ui";
-import { openTab, parsePanelKey } from "@/features/panel/ui";
-import { canShowProjectView, projectViews, projectViewTab, useIsCommonProject, type ProjectViewDef } from "@/features/projects/ui";
+import { parsePanelKey } from "@/features/panel/ui";
+import { canShowProjectView, projectViews, useIsCommonProject, type ProjectViewDef } from "@/features/projects/ui";
 import type { PaneLeaf, PanelController } from "@/features/panel/ui";
 import { useCommandKeyProps } from "@/foundation/ui/commands";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
@@ -15,23 +15,18 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
-import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
-import { inChatSideMenu } from "./chatSideMenuModel";
 import { useNewChild } from "./useNewChild";
 import { chatSideAdds, type ChatSideAdd } from "@/features/chatPanel/ui/chatSideAdds";
 
 /**
  * 右の欄のタブの列の新しいタブのボタン: 「新しい子チャット」と、横の ▾ で、ほかに右の欄に開けるもののメニュー（2 つを 1 つのボタンに見せる .panel-split-button）。
- * メニューは 新しい子チャット ｜ 子チャット ▸（このチャットの子）・サブエージェント ▸（アーカイブしたものは除く）｜ プロジェクトの画面（画面の表 projectViews の初めの並び。
- * ファイル・検索・変更・履歴 ｜ ノート ▸・DB ▸・Docker・GitHub・CI・ゴミ箱。作業場所はこのチャットの作業場所から。DB・Docker・GitHub・CI はこの Mac のアプリの中だけ。
- * ノート・DB・変更は持ち主の機能が chatSideAdds で出すもの = 最近変えた 12 件・DB クライアントと接続ごとの新しい SQL のタブ・右の欄向けの変更のタブ）。
- * メインウィンドウではツールパネルと二重になるので、プロジェクトの画面はノート ▸ だけ（inChatSideMenu）。
+ * メニューは 新しい子チャット ｜ 子チャット ▸（このチャットの子）・サブエージェント ▸（アーカイブしたものは除く）｜ ノート ▸（持ち主の機能が chatSideAdds で出す、最近変えた 12 件）。
+ * メインのウィンドウとチャットの別ウィンドウで同じ（ほかのプロジェクトの画面はツールパネルで開く。前に右の欄に開いたタブは閉じるまで残る）。
  * どれも設定の開き方によらず、この右の欄に開く（▸ の一覧が空なら押せない）。欄のチャットが子チャットを作れないとき（useNewChild）は出さない
  */
 export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: PaneLeaf }) {
   const menu = useContextMenu({ align: "end" });
   const newChild = useNewChild(panel);
-  const popout = isPopoutWindow();
   if (!newChild) return null;
   const onNewChild = () => {
     panel.focusPane(pane.id);
@@ -44,7 +39,7 @@ export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: 
         <IconButton
           icon={ChevronDown}
           label="右の欄に開く"
-          title={`新しい子チャット・子チャット・サブエージェント・${popout ? "ファイル・検索・変更・履歴・ノート・DB など" : "ノート"}から選んで、右の欄に開く`}
+          title="新しい子チャット・子チャット・サブエージェント・ノートから選んで、右の欄に開く"
           iconSize={12}
           className="panel-open-with agent-panel-adds-more"
           aria-haspopup="menu"
@@ -54,7 +49,7 @@ export function AgentPanelAdds({ panel, pane }: { panel: PanelController; pane: 
       </span>
       {menu.menu && (
         <PopupMenu at={menu.menu.at} label="右の欄に開く" ignore=".agent-panel-adds-more" onClose={menu.close}>
-          <AgentPanelAddItems panel={panel} popout={popout} onNewChild={onNewChild} />
+          <AgentPanelAddItems panel={panel} onNewChild={onNewChild} />
         </PopupMenu>
       )}
     </span>
@@ -85,7 +80,7 @@ export function AgentPanelEmpty({ panel, pane, hint }: { panel: PanelController;
 }
 
 /** メニューの中身（開いている間だけ描くので、一覧はこのときだけ読む） */
-function AgentPanelAddItems({ panel, popout, onNewChild }: { panel: PanelController; popout: boolean; onNewChild: () => void }) {
+function AgentPanelAddItems({ panel, onNewChild }: { panel: PanelController; onNewChild: () => void }) {
   const at = parsePanelKey(panel.key);
   const chatId = at && typeof at.scope === "number" ? at.scope : 0;
   const chat = useKnownChat(chatId);
@@ -96,12 +91,15 @@ function AgentPanelAddItems({ panel, popout, onNewChild }: { panel: PanelControl
   const children = (useChildChats().get(chatId) ?? []).filter((c) => c.archived_at === null);
   // サブエージェントは入れ子を親のすぐ下に（入力欄の上の一覧と同じ並び）。アーカイブしたものは出さない
   const subagents = flattenTree(tree).filter(({ entry }) => !archivedKeys.includes(entry.key));
-  // 共通のチャットは、共通で出す画面（ノート・ゴミ箱）だけ
+  // 共通のチャットは、共通で出す画面だけ
   const common = useIsCommonProject(chat?.project_id ?? 0);
   if (!chat) return null;
-  // プロジェクトの画面（出すものは inChatSideMenu）。コードのまとまりの前後に線を引く
+  // 持ち主が代わりの一覧を出しているプロジェクトの画面だけ（画面の表の並び）
   const adds = new Map(chatSideAdds.items().map((a) => [a.view, a]));
-  const views = projectViews.items().filter((v) => inChatSideMenu(v, adds.get(v.id), popout) && canShowProjectView(v, common));
+  const views = projectViews.items().flatMap((def) => {
+    const add = adds.get(def.id);
+    return add && canShowProjectView(def, common) ? [{ def, add }] : [];
+  });
   return (
     <>
       <MenuItem title="入力欄だけの新しい子チャットのタブを開く（最初の文を送ると子チャットができます）" command={chatCommands.newChild} onSelect={onNewChild}>
@@ -131,38 +129,19 @@ function AgentPanelAddItems({ panel, popout, onNewChild }: { panel: PanelControl
         </SubmenuItem>
       )}
       {views.length > 0 && <div className="menu-separator" role="separator" />}
-      {views.map((def, i) => {
-        const prev = views[i - 1];
-        const line = prev !== undefined && prev.group !== def.group && (prev.group === "code" || def.group === "code");
-        return (
-          <Fragment key={def.id}>
-            {line && <div className="menu-separator" role="separator" />}
-            <ProjectViewItem def={def} add={adds.get(def.id)} chat={chat} panelKey={panel.key} />
-          </Fragment>
-        );
-      })}
+      {views.map(({ def, add }) => (
+        <ProjectViewItem key={def.id} def={def} add={add} chat={chat} panelKey={panel.key} />
+      ))}
     </>
   );
 }
 
-/** プロジェクトの画面を、この右の欄に開く項目（持ち主が代わりのものを出していれば、その動き・子のメニュー） */
-function ProjectViewItem({ def, add, chat, panelKey }: { def: ProjectViewDef; add: ChatSideAdd | undefined; chat: Chat; panelKey: string }) {
-  // 作業場所に付く画面は、このチャットの作業場所から
-  const worktree = def.followsWorkplace ? (chat.worktree_path ?? undefined) : undefined;
-  const props = { chat, panelKey, openView: () => openTab(panelKey, projectViewTab({ chatId: chat.id, projectId: chat.project_id, view: def.id, ...(worktree ? { worktree } : {}) })) };
-  if (add?.Submenu) {
-    return (
-      <SubmenuItem icon={def.icon} label={def.label} empty={null}>
-        <add.Submenu {...props} />
-      </SubmenuItem>
-    );
-  }
-  const about = def.chatSide?.about ? `（${def.chatSide.about}）` : "";
-  const title = add?.title ?? `プロジェクトの「${def.label}」タブと同じ画面${about}を開く${def.followsWorkplace ? "（このチャットの作業場所から）" : ""}`;
+/** プロジェクトの画面の代わりに持ち主が出す一覧（横に開く） */
+function ProjectViewItem({ def, add, chat, panelKey }: { def: ProjectViewDef; add: ChatSideAdd; chat: Chat; panelKey: string }) {
   return (
-    <MenuItem title={title} onSelect={() => (add?.open ? add.open(props) : props.openView())}>
-      <def.icon size={14} /> {def.label}
-    </MenuItem>
+    <SubmenuItem icon={def.icon} label={def.label} empty={null}>
+      <add.Submenu chat={chat} panelKey={panelKey} />
+    </SubmenuItem>
   );
 }
 

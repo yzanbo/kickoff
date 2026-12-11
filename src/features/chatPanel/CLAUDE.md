@@ -11,7 +11,7 @@
 - `ui/shownChat.ts`: キーでいま見ているチャット（ピントのある画面・欄の見ているタブ）に効く操作の相手（右の欄の開閉・chat の `chatCommands`）
 
 ## 決まり
-- 右の欄の「＋ ▾」のプロジェクトの画面は、メインウィンドウでは `chatSideAdds` の `inMainWindow`（ノートの最近）だけ（ツールパネルと重なるため。`agents/chatSideMenuModel.ts`）、ツールバーのない別ウィンドウでは全部。
+- 右の欄の「＋ ▾」はメインと別ウィンドウで同じ: 新しい子チャット・子チャット・サブエージェント・`chatSideAdds`（ノートの最近）。プロジェクトの画面はツールパネル（残ったタブは閉じるまで描く）。
 - タブはチャットを持たず `useKnownChat` で ID から引く。右クリックはサイドバーの行と同じ `ChatMenuItems` / `DraftMenuItems`。
 - サイドバーと連動したタブは一覧が届いてからそろえ、足すのは一覧のペイン（`home`）だけ（閉じずにそこへ戻す）。並びはサイドバーと同じ（`orderLikeSidebar`）。
 - 送った新しいチャットのタブは同じ位置で置き換える（`replaceWithChat`）。右の欄の中身は `moveDraftSidePanel` で移す。
