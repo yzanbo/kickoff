@@ -1,13 +1,15 @@
-// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの計算: 見出し・頼む先のチャット・作業場所・ブランチの初めの名前・始めるボタンの名前・始める手順
+// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの計算: 見出し・頼む先のチャット・作業場所（実行したワークツリー）・ブランチの初めの名前・始めるボタンの名前・始める手順
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
+import { folderName } from "@shared/chat/workplaceBoundaries";
+import type { GitWorktree } from "@shared/foundation/workplace";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { byActive } from "@/features/chat/ui";
 
 /** 頼む先（チャットの ID か、新しいチャット） */
 export type StartTarget = number | "new";
-/** 作業場所（新しいワークツリーへ・いまのまま） */
-export type StartPlace = "new_worktree" | "current";
+/** 作業場所（新しいワークツリーへ・実行したチャットのワークツリーで・いまのまま（新しいチャットなら本体）） */
+export type StartPlace = "new_worktree" | "task_worktree" | "current";
 
 /** 頼む先に選べるチャット（直につないだ・アーカイブしていないもの。最後に動いた順） */
 export const startChatsOf = (chats: readonly Chat[]): Chat[] => chats.filter((c) => c.task?.link === "direct" && c.archived_at === null).sort(byActive);
@@ -19,26 +21,51 @@ export function targetOf(picked: StartTarget | null, chats: readonly Chat[]): St
   return chats[0]?.id ?? "new";
 }
 
-/** 作業場所の選び方（initial = 既定。blocked = 新しいワークツリーを選べない理由） */
-export interface PlaceChoice {
-  initial: StartPlace;
-  blocked: string | null;
-}
+/**
+ * 作業場所の選び方（initial = 既定）。new_worktree = 新しいワークツリーか、いまのまま（blocked = 新しいワークツリーを選べない理由）。
+ * task_worktree = 実行したチャットのワークツリー（worktree）か本体
+ */
+export type PlaceChoice = { kind: "new_worktree"; initial: StartPlace; blocked: string | null } | { kind: "task_worktree"; initial: StartPlace; blocked: null; worktree: GitWorktree };
 
 /**
- * 作業場所の選び方（選ばせないなら null）。選ばせるのは「実行する」で、Git の作業場所があるプロジェクトだけ（調べる・続ける・レビューは、いまのまま）。
- * 既定は新しいワークツリー。ただし頼む先のチャットがもうワークツリーにいれば、いまのまま。移せないチャット（moveBlock。作業中など）は、いまのままだけ
+ * このタスクを実行したチャットのワークツリー（直につないだチャットのうち、ワークツリーで動いていたいちばん最近のもの。アーカイブしたものも数える）。
+ * そのワークツリーがもうない・選べない（片付けられる・作業するフォルダがない）・ワークツリーのチャットがないなら null
  */
-export function placeChoiceOf(kind: TaskPromptKind, hasGitWorkplace: boolean, chat: Pick<Chat, "worktree_path"> | null, moveBlock: string | null): PlaceChoice | null {
-  if (kind !== "execute" || !hasGitWorkplace) return null;
-  if (moveBlock !== null) return { initial: "current", blocked: moveBlock };
-  return { initial: chat?.worktree_path ? "current" : "new_worktree", blocked: null };
+export function taskWorktreeOf(chats: readonly Chat[], worktrees: readonly GitWorktree[] | undefined): GitWorktree | null {
+  const ran = chats.filter((c) => c.task?.link === "direct" && c.worktree_path).sort(byActive)[0];
+  const found = ran ? worktrees?.find((w) => w.path === ran.worktree_path) : undefined;
+  return found && !found.main && !found.prunable && !found.folder_missing ? found : null;
 }
 
-/** 作業場所（選ばせないなら、いまのまま。選べないものを選んでいたら、いまのまま） */
+/** 実行したワークツリーの呼び名（フォルダの名前とブランチ） */
+export const taskWorktreeLabel = (w: GitWorktree): string => (w.branch ? `${folderName(w.path)} · ${w.branch}` : folderName(w.path));
+
+/**
+ * 作業場所の選び方（選ばせないなら null）。
+ * - 実行する: Git の作業場所があるプロジェクトだけ。既定は新しいワークツリー。ただし頼む先のチャットがもうワークツリーにいれば、いまのまま。
+ *   移せないチャット（moveBlock。作業中など）は、いまのままだけ
+ * - レビュー: 新しいチャットで頼み、実行したチャットのワークツリー（taskWorktree）があるときだけ。既定はそこ（本体では実行した変更が見えない）。
+ *   新しいワークツリーは選ばせない（本体のいまのコミットから作るので、やはり変更が見えない）。いまあるチャットは、そのチャットの作業場所のまま
+ * - 調べる・続けるは、いまのまま
+ */
+export function placeChoiceOf(
+  kind: TaskPromptKind,
+  hasGitWorkplace: boolean,
+  chat: Pick<Chat, "worktree_path"> | null,
+  moveBlock: string | null,
+  taskWorktree: GitWorktree | null = null,
+): PlaceChoice | null {
+  if (kind === "review") return chat === null && taskWorktree !== null ? { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: taskWorktree } : null;
+  if (kind !== "execute" || !hasGitWorkplace) return null;
+  if (moveBlock !== null) return { kind: "new_worktree", initial: "current", blocked: moveBlock };
+  return { kind: "new_worktree", initial: chat?.worktree_path ? "current" : "new_worktree", blocked: null };
+}
+
+/** 作業場所（選ばせないなら、いまのまま。選べないもの・ほかの選び方のものを選んでいたら、いまのまま・既定） */
 export function placeOf(picked: StartPlace | null, choice: PlaceChoice | null): StartPlace {
   if (choice === null || choice.blocked !== null) return "current";
-  return picked ?? choice.initial;
+  if (picked === null || picked === (choice.kind === "new_worktree" ? "task_worktree" : "new_worktree")) return choice.initial;
+  return picked;
 }
 
 /** ブランチの初めの名前（task/0063。もうワークツリーが使っていれば task/0063-2・-3…。直せる） */
@@ -60,13 +87,20 @@ export function startTitleOf(state: TaskState, label: string): string {
   return state === "reviewing" ? "タスクのレビューを続ける" : `タスクを${label}`;
 }
 
-/** 始める手順（branch = 新しいワークツリーのブランチ。いまのままなら null） */
-export type StartPlan = { kind: "new_chat"; text: string; branch: string | null } | { kind: "existing"; chatId: number; text: string; branch: string | null };
+/**
+ * 始める手順（branch = 新しいワークツリーのブランチ。worktreePath = 新しいチャットを動かす、いまあるワークツリーのフォルダ。どちらも null なら、いまのまま・本体）
+ */
+export type StartPlan = { kind: "new_chat"; text: string; branch: string | null; worktreePath: string | null } | { kind: "existing"; chatId: number; text: string; branch: string | null };
 
-/** 始める手順（頼む文が空・新しいワークツリーのブランチが空なら始められない = null。前後の空白は除く） */
-export function startPlanOf(target: StartTarget, place: StartPlace, branch: string, text: string): StartPlan | null {
+/**
+ * 始める手順（頼む文が空・新しいワークツリーのブランチが空なら始められない = null。前後の空白は除く）。
+ * 実行したワークツリーで動かすのは新しいチャットだけ（choice の worktree。いまあるチャットは選ばせないので来ない）
+ */
+export function startPlanOf(target: StartTarget, place: StartPlace, branch: string, text: string, choice: PlaceChoice | null = null): StartPlan | null {
   const body = text.trim();
   const name = place === "new_worktree" ? branch.trim() : null;
   if (body === "" || name === "") return null;
-  return target === "new" ? { kind: "new_chat", text: body, branch: name } : { kind: "existing", chatId: target, text: body, branch: name };
+  if (target !== "new") return { kind: "existing", chatId: target, text: body, branch: name };
+  const worktreePath = place === "task_worktree" && choice?.kind === "task_worktree" ? choice.worktree.path : null;
+  return { kind: "new_chat", text: body, branch: name, worktreePath };
 }

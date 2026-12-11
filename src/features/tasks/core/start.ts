@@ -51,6 +51,7 @@ export function createTaskStart(d: TaskStartDeps) {
       const chat = await d.startChat(project, {
         prompt: body.text,
         newWorktreeBranch: body.new_worktree_branch,
+        worktreePath: body.worktree_path,
         beforeRun: (made) => {
           d.chats.link(project, number, made.id, "user", false);
           // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから

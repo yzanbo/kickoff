@@ -297,10 +297,14 @@ export interface LinkChatBody {
   relink?: boolean;
 }
 
-/** 新しいチャットで頼む（1 件の画面のボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす） */
+/**
+ * 新しいチャットで頼む（1 件の画面のボタン。new_worktree_branch があれば、本体のいまのコミットからそのブランチのワークツリーを作り、そこで動かす。
+ * worktree_path があれば、いまあるそのワークツリーで動かす（レビューを実行したワークツリーで。どちらもなければ本体）
+ */
 export interface NewTaskChatBody {
   text: string;
   new_worktree_branch?: string;
+  worktree_path?: string;
 }
 
 /** 新しいチャットで頼んだ結果（作ったチャットと、つないだあとの 1 件） */

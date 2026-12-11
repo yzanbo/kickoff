@@ -508,7 +508,7 @@
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
 | TSK-023 | AI がタスク・タスク候補を聞かずに読む・変える（確定したステップは足すだけ・状態は始める・終えた・頼まれた戻しだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびにタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
 | TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
-| TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」「レビューを頼む」（チャット・作業場所・頼む文を選ぶ。作業中は送信待ち・待ちは中へ） | tasks | T:routes.start,taskStartModel,M |
+| TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」「レビューを頼む」（チャット・作業場所・頼む文を選ぶ。レビューは実行したワークツリーで。作業中は送信待ち・待ちは中へ） | tasks | T:routes.start,taskStartModel,M |
 | TSK-026 | ⚙ の「タスクの頼み方」（4 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
 | TSK-028 | ボードの列「タスクの状態」（8 つを流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
@@ -518,7 +518,7 @@
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前のチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
-| TSK-035 | 確認待ちの 1 件の画面に AI のレビューのファイル（いちばん新しい「レビュー N.md」）を開く行 | tasks | T:fileTreeModel,tasks/names,M |
+| TSK-035 | 確認待ちの 1 件の画面に、いちばん新しい「レビュー N.md」を開く行 | tasks | T:fileTreeModel,tasks/names,M |
 | TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 はレビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
 
 ## CODE コードと Git

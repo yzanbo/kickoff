@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
-import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName } from "./taskStartModel";
+import type { GitWorktree } from "@shared/foundation/workplace";
+import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, taskWorktreeLabel, taskWorktreeOf } from "./taskStartModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 
@@ -31,16 +32,19 @@ test("作業場所: 選ばせるのは「実行する」で Git の作業場所�
   assert.equal(placeChoiceOf("continue", true, main, null), null);
   assert.equal(placeChoiceOf("review", true, main, null), null);
   assert.equal(placeChoiceOf("execute", false, null, null), null);
-  assert.deepEqual(placeChoiceOf("execute", true, null, null), { initial: "new_worktree", blocked: null });
-  assert.deepEqual(placeChoiceOf("execute", true, main, null), { initial: "new_worktree", blocked: null });
-  assert.deepEqual(placeChoiceOf("execute", true, inWorktree, null), { initial: "current", blocked: null });
+  const fresh = { kind: "new_worktree", initial: "new_worktree", blocked: null } as const;
+  assert.deepEqual(placeChoiceOf("execute", true, null, null), fresh);
+  assert.deepEqual(placeChoiceOf("execute", true, main, null), fresh);
+  assert.deepEqual(placeChoiceOf("execute", true, inWorktree, null), { ...fresh, initial: "current" });
   const busy = placeChoiceOf("execute", true, main, "作業中は作業場所を変えられません");
-  assert.deepEqual(busy, { initial: "current", blocked: "作業中は作業場所を変えられません" });
+  assert.deepEqual(busy, { kind: "new_worktree", initial: "current", blocked: "作業中は作業場所を変えられません" });
 
   assert.equal(placeOf("new_worktree", null), "current");
   assert.equal(placeOf("new_worktree", busy), "current");
-  assert.equal(placeOf(null, { initial: "new_worktree", blocked: null }), "new_worktree");
-  assert.equal(placeOf("current", { initial: "new_worktree", blocked: null }), "current");
+  assert.equal(placeOf(null, fresh), "new_worktree");
+  assert.equal(placeOf("current", fresh), "current");
+  // ほかの選び方の値（レビューの実行したワークツリー）を覚えていたら既定
+  assert.equal(placeOf("task_worktree", fresh), "new_worktree");
 });
 
 test("ブランチの初めの名前は番号入りで、ワークツリーが使っていれば後ろに番号を足す", () => {
@@ -51,8 +55,8 @@ test("ブランチの初めの名前は番号入りで、ワークツリーが�
 });
 
 test("始める手順: 新しいチャット・いまあるチャット（新しいワークツリーへ移すならブランチ）。頼む文・ブランチが空なら始められない", () => {
-  assert.deepEqual(startPlanOf("new", "current", "task/0001", "  調べて  "), { kind: "new_chat", text: "調べて", branch: null });
-  assert.deepEqual(startPlanOf("new", "new_worktree", " task/0001 ", "実行して"), { kind: "new_chat", text: "実行して", branch: "task/0001" });
+  assert.deepEqual(startPlanOf("new", "current", "task/0001", "  調べて  "), { kind: "new_chat", text: "調べて", branch: null, worktreePath: null });
+  assert.deepEqual(startPlanOf("new", "new_worktree", " task/0001 ", "実行して"), { kind: "new_chat", text: "実行して", branch: "task/0001", worktreePath: null });
   assert.deepEqual(startPlanOf(3, "new_worktree", "task/0001", "実行して"), { kind: "existing", chatId: 3, text: "実行して", branch: "task/0001" });
   assert.deepEqual(startPlanOf(3, "current", "", "続けて"), { kind: "existing", chatId: 3, text: "続けて", branch: null });
   assert.equal(startPlanOf(3, "current", "task/0001", "   "), null);
@@ -65,4 +69,48 @@ test("見出し: レビューは「タスクのレビューを頼む」・レビ
   assert.equal(startTitleOf("ready", "実行する"), "タスクを実行する");
   assert.equal(startTitleOf("review_waiting", "レビューを頼む"), "タスクのレビューを頼む");
   assert.equal(startTitleOf("reviewing", "続ける"), "タスクのレビューを続ける");
+});
+
+const worktree = (path: string, patch: Partial<GitWorktree> = {}): GitWorktree => ({
+  path,
+  root: path,
+  branch: "task/0095",
+  head: "abc",
+  main: false,
+  locked: false,
+  prunable: false,
+  folder_missing: false,
+  ...patch,
+});
+
+test("実行したワークツリー: 直につないだチャットのうちワークツリーで動いたいちばん最近のもの（アーカイブも）。もうない・選べないなら null", () => {
+  const direct = makeChatTask(95, "direct");
+  // ID の大きい方が古く動いた（並びは最後に動いた時刻で）
+  const older = makeChat(9, { worktree_path: "/wt/old", task: direct, active_at: "2026-12-01T00:00:00Z" });
+  const ran = makeChat(2, { worktree_path: "/wt/run", task: direct, archived_at: "2026-12-03T00:00:00Z", active_at: "2026-12-02T00:00:00Z" });
+  const onMain = makeChat(3, { worktree_path: null, task: direct, active_at: "2026-12-05T00:00:00Z" });
+  const inherited = makeChat(4, { worktree_path: "/wt/child", task: makeChatTask(95, "inherited"), active_at: "2026-12-06T00:00:00Z" });
+  const list = [worktree("/", { main: true }), worktree("/wt/old"), worktree("/wt/run")];
+  assert.equal(taskWorktreeOf([older, ran, onMain, inherited], list)?.path, "/wt/run");
+  // いちばん最近のワークツリーがもうない（古いものへは戻らない）・片付けられる・一覧をまだ読んでいない
+  assert.equal(taskWorktreeOf([older, ran], [worktree("/wt/old")]), null);
+  assert.equal(taskWorktreeOf([ran], [worktree("/wt/run", { prunable: true })]), null);
+  assert.equal(taskWorktreeOf([ran], undefined), null);
+  assert.equal(taskWorktreeOf([onMain], list), null);
+  assert.equal(taskWorktreeLabel(worktree("/wt/run")), "run · task/0095");
+});
+
+test("レビューの作業場所: 新しいチャットで、実行したワークツリーがあるときだけ選ばせる（既定はそこ・ほかは本体。新しいワークツリーは出さない）", () => {
+  const wt = worktree("/wt/run");
+  const choice = placeChoiceOf("review", true, null, null, wt);
+  assert.deepEqual(choice, { kind: "task_worktree", initial: "task_worktree", blocked: null, worktree: wt });
+  // いまあるチャット・実行したワークツリーがない（Git がないときも）なら選ばせない
+  assert.equal(placeChoiceOf("review", true, { worktree_path: null }, null, wt), null);
+  assert.equal(placeChoiceOf("review", false, null, null, null), null);
+  assert.equal(placeOf(null, choice), "task_worktree");
+  assert.equal(placeOf("current", choice), "current");
+  assert.equal(placeOf("new_worktree", choice), "task_worktree");
+  // 新しいチャットは実行したワークツリーのフォルダで、本体を選べばフォルダなし
+  assert.deepEqual(startPlanOf("new", "task_worktree", "", " 見て ", choice), { kind: "new_chat", text: "見て", branch: null, worktreePath: "/wt/run" });
+  assert.deepEqual(startPlanOf("new", "current", "", "見て", choice), { kind: "new_chat", text: "見て", branch: null, worktreePath: null });
 });

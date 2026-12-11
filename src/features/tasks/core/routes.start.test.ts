@@ -1,5 +1,5 @@
 // API のテスト: 1 件の画面のボタンで頼む（頼み方の既定・変える・既定に戻す・断る、新しいチャットで始める: 最初の作業の前に直につなぐ・
-// 最初の作業の文脈にタスク・実行待ちは実行中へ・完了と取消は 409・新しいワークツリーで動かす・共通のワークツリーは 409）。共通の準備は testing/testServer.ts
+// 最初の作業の文脈にタスク・待ちは中へ・確認待ち・完了・取消は 409・新しいワークツリー・いまあるワークツリーで動かす・共通のワークツリーは 409）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "vitest";
@@ -24,12 +24,12 @@ function setupStart(features: readonly FeatureName[] = ["tasks"]) {
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });
   };
   const prompts = async () => (await t.api("GET /api/projects/:projectId/task-prompts", { params: { projectId } })).body;
-  const newChat = (number: number, body: { text: string; new_worktree_branch?: string }, project = projectId) =>
+  const newChat = (number: number, body: { text: string; new_worktree_branch?: string; worktree_path?: string }, project = projectId) =>
     t.api("POST /api/projects/:projectId/tasks/:number/new-chat", { params: { projectId: project, number }, body });
   return { ...t, projectId, events, create, confirm, prompts, newChat };
 }
 
-/** 既定の 3 つ */
+/** 既定の頼み方（種類ごと） */
 const defaults = (): TaskPrompt[] => TASK_PROMPT_KINDS.map((kind) => ({ kind, text: DEFAULT_TASK_PROMPTS[kind], custom: false }));
 
 test("頼み方: 変えていなければ既定。変えると前後の空白を除いて覚え、知らせる。null・空で既定に戻す。知らない種類・長すぎる文は 400", async () => {
@@ -130,4 +130,28 @@ test("新しいチャットで頼む: ブランチを書けば本体のいまの
   const refused = await newChat(c, { text: "x", new_worktree_branch: "task/c" }, common.id);
   assert.equal(refused.status, 409);
   assert.match(errorOf(refused), /共通は Git で管理しないので、ワークツリーのチャットは作れません/);
+});
+
+test("新しいチャットで頼む: いまあるワークツリーのフォルダを書けば、そこで動かす（レビューを実行したワークツリーで）。ほかのフォルダ・新しいワークツリーと一緒は 400", async () => {
+  const { api, call, provider, project, projectId, create, confirm, newChat } = setupStart(["tasks", "worktrees"]);
+  gitRepo({ dir: project.repo_path, files: { "a.txt": "a\n" } });
+  const n = await create("設計");
+  await confirm(n);
+  const ran = await newChat(n, { text: "実行して", new_worktree_branch: "task/0001" });
+  const wt = ran.body.chat.worktree_path;
+  assert.ok(wt);
+  await untilIdle({ call }, ran.body.chat.id);
+
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "review_waiting" } });
+  const review = await newChat(n, { text: "レビューして", worktree_path: wt });
+  assert.equal(review.status, 201);
+  assert.equal(review.body.chat.worktree_path, wt);
+  assert.equal(review.body.detail.task.state, "reviewing");
+  await untilIdle({ call }, review.body.chat.id);
+  assert.equal(provider.lastCwd, wt);
+
+  const other = await newChat(n, { text: "x", worktree_path: tempDir() });
+  assert.equal(other.status, 400);
+  assert.match(errorOf(other), /このプロジェクトのワークツリーではありません/);
+  assert.equal((await newChat(n, { text: "x", worktree_path: wt, new_worktree_branch: "task/x" })).status, 400);
 });

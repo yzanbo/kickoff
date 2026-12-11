@@ -13,20 +13,29 @@ import { tasksApi } from "@/features/tasks/ui/api";
 import { putTaskDetail } from "@/features/tasks/ui/stores";
 
 /**
- * 新しいチャットで始める（branch があれば、本体のいまのコミットからそのブランチのワークツリーを作ってそこで）。
- * hasGitWorkplace は本体で始めるときに作業中のチャットを確かめるか（Git の作業場所がなければワークツリーを作れない）。始めたかを返す（やめたら false）
+ * 新しいチャットで始める（at.branch があれば、本体のいまのコミットからそのブランチのワークツリーを作ってそこで。at.worktreePath があれば、
+ * いまあるそのワークツリーで = レビューを実行したワークツリーで）。hasGitWorkplace は本体で始めるときに作業中のチャットを確かめるか
+ * （Git の作業場所がなければワークツリーを作れない）。始めたかを返す（やめたら false）
  */
-export async function startInNewChat(projectId: number, task: TaskSummary, text: string, branch: string | null, place: { hasGitWorkplace: boolean; initialBranch: string }): Promise<boolean> {
-  let target = branch;
-  // 本体で始めるときは、本体でほかのチャットが作業中なら新しいチャットと同じ設定に従う
-  if (target === null && place.hasGitWorkplace) {
+export async function startInNewChat(
+  projectId: number,
+  task: TaskSummary,
+  text: string,
+  at: { branch: string | null; worktreePath: string | null },
+  place: { hasGitWorkplace: boolean; initialBranch: string },
+): Promise<boolean> {
+  let target = at.branch;
+  // 本体で始めるときは、本体でほかのチャットが作業中なら新しいチャットと同じ設定に従う。
+  // 実行したワークツリーで頼むレビューは確かめない（コードは直さずに見るだけなので、実行したチャットが作業中でも並べてよく、
+  // 新しいワークツリーへ逃がすと実行した変更が見えなくなる）
+  if (target === null && at.worktreePath === null && place.hasGitWorkplace) {
     const choice = await checkBusyWorkplace(projectId, null, { initialBranch: place.initialBranch });
     if (!choice) return false;
     if (choice !== "here") target = choice.branch;
   }
   const { chat, detail } = await tasksApi("POST /api/projects/:projectId/tasks/:number/new-chat", {
     params: { projectId, number: task.number },
-    body: target === null ? { text } : { text, new_worktree_branch: target },
+    body: target !== null ? { text, new_worktree_branch: target } : at.worktreePath !== null ? { text, worktree_path: at.worktreePath } : { text },
   });
   putTaskDetail(projectId, detail);
   // 新しいワークツリーを作ったら、ブランチの一覧をすぐ取り直す（チップ・タブの作業場所の色）

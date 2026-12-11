@@ -7,7 +7,7 @@ import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { workplaceMoveBlock } from "@/features/workplaceMove/ui";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { startInChat, startInNewChat } from "./startTask";
-import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, type StartPlace, type StartTarget } from "./taskStartModel";
+import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, taskWorktreeOf, type StartPlace, type StartTarget } from "./taskStartModel";
 
 /**
  * 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの状態と、始める操作。確認待ち・完了・取消は kind が null（ボタンを出さない）。
@@ -35,13 +35,15 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const busy = chat?.status === "running";
   // Git の作業場所があるか（ワークツリーの一覧が空なら、Git のないプロジェクトか共通）
   const hasGitWorkplace = (worktrees?.length ?? 0) > 0;
-  const placeChoice = kind === null ? null : placeChoiceOf(kind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null);
+  // レビューを新しいチャットで頼むときは、実行したチャットのワークツリーで動かす（本体では実行した変更が見えない）
+  const taskWorktree = taskWorktreeOf(detail.chats, worktrees);
+  const placeChoice = kind === null ? null : placeChoiceOf(kind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
   const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
   const branch = branchDraft ?? initialBranch;
   const template = kind === null ? undefined : prompts.data?.find((p) => p.kind === kind)?.text;
   const text = edited !== null && edited.kind === kind ? edited.text : template === undefined ? "" : renderTaskPrompt(template, task);
-  const plan = kind === null ? null : startPlanOf(target, place, branch, text);
+  const plan = kind === null ? null : startPlanOf(target, place, branch, text, placeChoice);
 
   /** 始める（始めたら選んだものを既定に戻して done を呼ぶ。確かめでやめたら何もしない。失敗は error に出し、開いたまま直せるようにする） */
   const start = (done: () => void) => {
@@ -51,7 +53,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     void action.run("start", async () => {
       const started =
         plan.kind === "new_chat"
-          ? await startInNewChat(projectId, task, plan.text, plan.branch, { hasGitWorkplace, initialBranch })
+          ? await startInNewChat(projectId, task, plan.text, { branch: plan.branch, worktreePath: plan.worktreePath }, { hasGitWorkplace, initialBranch })
           : chat !== null && (await startInChat(projectId, task, chat, plan.text, plan.branch));
       if (!started) return;
       setPicked({ target: null, place: null });

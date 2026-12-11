@@ -6,6 +6,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Field } from "@/foundation/ui/kit/Field";
 import { ChatLabel, ChatStateMark, useChatStates } from "@/features/chat/ui";
 import { tasksKeys } from "@/features/tasks/ui/keys";
+import { taskWorktreeLabel } from "./taskStartModel";
 import type { TaskStartState } from "./useTaskStart";
 
 /** どのチャットで: 直につないだチャット（最後に動いた順。いちばん上が既定）と「新しいチャットで始める」 */
@@ -39,10 +40,34 @@ function TargetField({ s }: { s: TaskStartState }) {
   );
 }
 
-/** 作業場所（「実行する」で Git の作業場所があるときだけ）: 新しいワークツリー（ブランチの名前は直せる）・いまのまま */
+/**
+ * 作業場所（「実行する」で Git の作業場所があるとき: 新しいワークツリー（ブランチの名前は直せる）・いまのまま。
+ * レビューを新しいチャットで頼み、実行したチャットのワークツリーがあるとき: そのワークツリー・本体）
+ */
 function PlaceField({ s }: { s: TaskStartState }) {
   const choice = s.placeChoice;
   if (choice === null) return null;
+  if (choice.kind === "task_worktree") {
+    return (
+      <fieldset className="task-start-field">
+        <legend className="field-label">作業場所</legend>
+        <label className="check">
+          <input type="radio" name="task-start-place" checked={s.place === "task_worktree"} onChange={() => s.pickPlace("task_worktree")} />
+          <span className="task-start-choice">
+            実行したチャットのワークツリー
+            <span className="muted small">{taskWorktreeLabel(choice.worktree)}</span>
+          </span>
+        </label>
+        <label className="check">
+          <input type="radio" name="task-start-place" checked={s.place === "current"} onChange={() => s.pickPlace("current")} />
+          <span className="task-start-choice">
+            本体
+            <span className="muted small">実行した変更が見えないことがあります</span>
+          </span>
+        </label>
+      </fieldset>
+    );
+  }
   return (
     <fieldset className="task-start-field">
       <legend className="field-label">作業場所</legend>

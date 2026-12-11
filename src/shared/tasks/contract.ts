@@ -59,13 +59,14 @@ export const taskContract = {
   /** チャットを外す（直につないだ・引き継いだもの。フォルダの中のファイルのチャットと、このタスクにつながっていないチャットは 409） */
   "DELETE /api/projects/:projectId/tasks/:number/chats/:chatId": route<never, TaskDetail>(),
   /**
-   * 新しいチャットで頼む（1 件の画面のボタン。完了・取消は 409。チャットを作って最初の作業の前に直につなぎ、実行待ちなら実行中へ移す。
-   * new_worktree_branch があれば本体のいまのコミットからワークツリーを作ってそこで動かす（共通は 409）
+   * 新しいチャットで頼む（1 件の画面のボタン。確認待ち・完了・取消は 409。チャットを作って最初の作業の前に直につなぎ、待ちなら中へ移す。
+   * new_worktree_branch があれば本体のいまのコミットからワークツリーを作り、worktree_path があればいまあるそのワークツリーで動かす
+   * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
-  /** タスクの頼み方（調べる・実行する・続ける。変えていないものは既定の文） */
+  /** タスクの頼み方（調べる・実行する・続ける・レビューを頼む。変えていないものは既定の文） */
   "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
-  /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの 3 つを返し、知らせ task_prompts を出す */
+  /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの全部の種類を返し、知らせ task_prompts を出す */
   "PUT /api/projects/:projectId/task-prompts/:kind": route<TaskPromptBody, TaskPrompt[]>(),
   /**
    * 取り込み待ちのフォルダを取り込む（人だけ。控えがあれば控えのとおり、なければ名前の頭の印の状態か検討中で。印はフォルダと中の同じ名前のファイルの名前から外す。

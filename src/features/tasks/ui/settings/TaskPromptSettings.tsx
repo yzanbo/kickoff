@@ -2,7 +2,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { TaskPromptForm } from "./TaskPromptForm";
 
-/** 3 つの欄（届くまでは出さない。読めなければ理由） */
+/** 種類ごとの欄（届くまでは出さない。読めなければ理由） */
 function TaskPromptList({ projectId }: { projectId: number }) {
   const { data, error } = useTaskPrompts(projectId);
   return (
