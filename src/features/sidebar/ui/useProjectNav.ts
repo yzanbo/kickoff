@@ -17,7 +17,7 @@ import { PROJECT_DRAG_TYPE } from "@/features/chatList/ui";
 import { useWorkspaceSwipe } from "./useWorkspaceSwipe";
 import { projectMoves } from "./commands";
 import { useAllDrafts } from "@/features/chatPanel/ui";
-import { samePinBand } from "./projectListModel";
+import { samePinGroup } from "./projectListModel";
 import { showProjectScreen, useProjectScreenReceiver } from "./projectScreen";
 
 /**
@@ -68,7 +68,7 @@ export function useProjectNav(chats: Record<number, Chat[]>) {
     sideBy: "order",
     can: (id) => projectIds.includes(id),
     // 固定したものはいつも先に並ぶので、固定したものとしていないものの境をまたぐ所には線を出さない（落とした所に収まる所だけ）
-    canDrop: (from, to) => samePinBand(sorted, from, to),
+    canDrop: (from, to) => samePinGroup(sorted, from, to),
     onStart: ensureAllRows,
     onMove: (from, to, side) => {
       void projectsApi.reorderProjects(moveInList(projectIds, from, to, side) ?? projectIds);
