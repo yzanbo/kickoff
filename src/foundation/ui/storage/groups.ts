@@ -68,12 +68,15 @@ export function defineSettings<const N extends string, S extends Record<string, 
   if (!/^[a-zA-Z]+$/.test(namespace)) throw new Error(`保存の namespace は英字だけにしてください: ${namespace}`);
   const settings: Record<string, DeclaredSetting> = {};
   for (const [name, item] of Object.entries(spec)) {
-    const stored = isFamilySpec(item) || isSingleSpec(item) ? item.options.storedAs : undefined;
-    if (stored !== undefined && !/^[a-z]+(-[a-z]+)*$/.test(stored)) throw new Error(`storedAs は小文字の英字と "-" だけにしてください: ${stored}`);
-    const key = `${KEY_PREFIX}${namespace}:${stored ?? kebab(name)}`;
-    if (isFamilySpec(item)) settings[name] = defineSettingFamily(`${key}:`, item.shape, item.options) as DeclaredSetting;
-    else if (isSingleSpec(item)) settings[name] = defineSetting(key, item.shape, item.options);
-    else settings[name] = defineSetting(key, item);
+    if (!isFamilySpec(item) && !isSingleSpec(item)) {
+      settings[name] = defineSetting(`${KEY_PREFIX}${namespace}:${kebab(name)}`, item);
+      continue;
+    }
+    // storedAs はキーを決めるだけで、設定そのものには渡さない
+    const { storedAs, ...options } = item.options;
+    if (storedAs !== undefined && !/^[a-z]+(-[a-z]+)*$/.test(storedAs)) throw new Error(`storedAs は小文字の英字と "-" だけにしてください: ${storedAs}`);
+    const key = `${KEY_PREFIX}${namespace}:${storedAs ?? kebab(name)}`;
+    settings[name] = isFamilySpec(item) ? (defineSettingFamily(`${key}:`, item.shape, options) as DeclaredSetting) : defineSetting(key, item.shape, options);
   }
   return { namespace, settings } as unknown as SettingsGroup<N, S>;
 }
