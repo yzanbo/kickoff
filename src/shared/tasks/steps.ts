@@ -16,6 +16,15 @@ interface RoundStep {
 /** 進みに数えるリスト（レビュー中はレビューのリスト、ほかは実行のリスト。どちらもいまの回だけを数える） */
 export const progressKindOf = (state: TaskState): StepKind => (state === "reviewing" ? "review" : "run");
 
+/**
+ * 進みのバーの割合（0〜1）。出すのはステップを進めている状態（実行中・レビュー中。数えるリストは progressKindOf）で、数えるステップがあるときだけ（ほかは null）。
+ * 実行待ちはいつも 0・完了はいつも満タンでバーの意味がないため。割合はチェックした数で、かかる時間の目安ではない
+ */
+export function progressRatioOf(state: TaskState, checked: number, total: number): number | null {
+  if (state !== "running" && state !== "reviewing") return null;
+  return total > 0 ? Math.min(1, Math.max(0, checked / total)) : null;
+}
+
 /** その回のそのリスト（並びは渡した順のまま） */
 export const stepsIn = <S extends RoundStep>(steps: readonly S[], round: number, kind: StepKind): S[] => steps.filter((s) => s.round === round && s.kind === kind);
 

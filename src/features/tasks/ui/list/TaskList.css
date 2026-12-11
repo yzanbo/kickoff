@@ -38,6 +38,7 @@
   }
 
   .task-row {
+    position: relative;
     gap: 6px;
     min-height: var(--row-tight);
     padding: 3px 6px;
@@ -51,6 +52,14 @@
     display: grid;
     place-items: center;
     width: 16px;
+  }
+
+  /* 実行中・レビュー中の進みのバー（行の下の端に、行の幅いっぱい。横の幅を取らない） */
+  .task-row-bar {
+    position: absolute;
+    right: 6px;
+    bottom: 0;
+    left: 6px;
   }
 
   .task-row-number {

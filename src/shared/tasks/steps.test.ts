@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeTaskStep } from "./testing";
-import { countSteps, progressCounts, progressKindOf, stepRounds, stepsIn } from "./steps";
+import { countSteps, progressCounts, progressKindOf, progressRatioOf, stepRounds, stepsIn } from "./steps";
 
 const checked = "2026-12-01T00:00:00Z";
 const steps = [
@@ -20,6 +20,13 @@ test("進みに数えるのはいまの回だけで、レビュー中はレビ�
   // 新しい回はステップがないので、前の回がいくら進んでいても 0
   assert.deepEqual(progressCounts(steps, 3, "considering"), { checked: 0, total: 0 });
   assert.deepEqual(countSteps(stepsIn(steps, 1, "run")), { checked: 1, total: 1 });
+});
+
+test("進みのバー: 実行中・レビュー中で数えるステップがあるときだけ、チェックした数の割合", () => {
+  assert.equal(progressRatioOf("running", 5, 12), 5 / 12);
+  assert.equal(progressRatioOf("reviewing", 3, 3), 1);
+  assert.equal(progressRatioOf("running", 0, 0), null);
+  for (const state of ["considering", "ready", "review_waiting", "confirming", "done", "cancelled"] as const) assert.equal(progressRatioOf(state, 1, 2), null);
 });
 
 test("回ごとのまとまり: 古い回から並べ、いまの回はステップがなくても入れる", () => {

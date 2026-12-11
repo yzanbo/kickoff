@@ -6,11 +6,13 @@ import type { StepKind } from "@shared/tasks/steps";
 import { ACTOR_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskStep } from "@shared/tasks/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useFold } from "@/foundation/ui/hooks/useFold";
-import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
+import { Collapse } from "@/foundation/ui/kit/Collapse";
+import { FOLD_ROW, FoldHead, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
+import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { listHeadOf, stepsViewOf } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
 
@@ -120,19 +122,26 @@ function PastRound({ label, run, review }: { label: string; run: readonly TaskSt
   );
 }
 
-/** 「ステップ」の欄（進み・いまの回の実行とレビューの 2 つのリスト・たたんだ前の回。回が 1 つなら回の見出しは出さない） */
+/**
+ * 「ステップ」の欄（進み・いまの回の実行とレビューの 2 つのリスト・たたんだ前の回。回が 1 つなら回の見出しは出さない）。
+ * 実行中・レビュー中は見出しのすぐ下に欄の幅いっぱいの進みのバー（字下げした中身より上に置くので、FoldSection を開いて組む。畳んでも出す）
+ */
 export function TaskSteps({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
   const fold = useFold("tasks", "detail:steps");
   const view = stepsViewOf(detail);
   const progress = stepProgress(detail.task.steps_checked, detail.task.steps_total);
   return (
-    <FoldSection look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle}>
-      {view.roundHead && <div className="task-step-round">{view.roundHead}</div>}
-      <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} />
-      <StepList projectId={projectId} detail={detail} kind="review" steps={view.current.review} />
-      {view.past.map((p) => (
-        <PastRound key={p.round} label={p.label} run={p.steps.run} review={p.steps.review} />
-      ))}
-    </FoldSection>
+    <div className={FOLD_ROW.wrap}>
+      <FoldHead look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle} />
+      <StepProgressBar task={detail.task} className="task-steps-bar" />
+      <Collapse open={fold.open} indent>
+        {view.roundHead && <div className="task-step-round">{view.roundHead}</div>}
+        <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} />
+        <StepList projectId={projectId} detail={detail} kind="review" steps={view.current.review} />
+        {view.past.map((p) => (
+          <PastRound key={p.round} label={p.label} run={p.steps.run} review={p.steps.review} />
+        ))}
+      </Collapse>
+    </div>
   );
 }

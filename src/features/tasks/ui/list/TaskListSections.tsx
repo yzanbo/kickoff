@@ -12,6 +12,7 @@ import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
 import type { CandidateView, StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
 import { FixBadge } from "@/features/tasks/ui/parts/FixBadge";
+import { StepProgressBar } from "@/features/tasks/ui/parts/StepProgressBar";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
 import { candidateHasPending, proposalsByCandidate } from "@/features/tasks/ui/proposal/proposalModel";
 import { usePendingProposals } from "@/features/tasks/ui/stores";
@@ -42,7 +43,8 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
 }
 
 /**
- * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」のバッジ・ステップの進み・押されていない確かめのベル）。
+ * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」のバッジ・ステップの進み・押されていない確かめのベル。
+ * 実行中・レビュー中は下の端に進みのバー）。
  * 運んでほかのタスクの参考資料の欄へ落とせる
  */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
@@ -81,6 +83,7 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
         </span>
       )}
       <PendingMark count={task.pending_proposals} />
+      <StepProgressBar task={task} className="task-row-bar" />
     </button>
   );
 }
