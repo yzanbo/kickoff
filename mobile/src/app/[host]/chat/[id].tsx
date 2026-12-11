@@ -1,5 +1,5 @@
 // チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄・ワークツリーの PR の印と片付けのボトムシート。見るだけの端末は読むだけ。
-// 子チャットのカードは読むだけで、押すとその子チャットを開く。子孫の回答待ちは入力欄の上の帯で知らせ、子チャットの作業の終わりからは「親チャットに渡す」
+// 子チャットのカードは読むだけで、押すとその子チャットを開く。子孫の回答待ちは入力欄の上の回答待ちの知らせで伝え、子チャットの作業の終わりからは「親チャットに渡す」
 // 見出し（チャット名）の長押しで「未読にする / 既読にする」、ボタンで既読にする設定では一番下に既読ボタン（既読なら既読の表示）
 import { useEffect, useMemo } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Pressable, Text, View } from "react-native";
@@ -49,7 +49,7 @@ export default function ChatScreen() {
   const children = useMemo(() => state.chats.filter((c) => c.parent_chat_id === chatId), [state.chats, chatId]);
   const cards = useChildCards(session, chatId);
   const items = useMemo(() => withChildCards(timelineOf(events, chat?.provider), children, hasEarlier).reverse(), [events, chat?.provider, children, hasEarlier]);
-  // 子孫のチャットからの呼びかけ（回答待ち）。自動では開かず、入力欄の上の帯で知らせる
+  // 子孫のチャットからの呼びかけ（回答待ち）。自動では開かず、入力欄の上の回答待ちの知らせで伝える
   const calls = childCallsOf(chatId, (id) => state.chats.filter((c) => c.parent_chat_id === id), state.approvals);
   const openChat = (id: number) => router.push(`/${encodeURIComponent(host)}/chat/${id}`);
   // ワークツリーの PR の印（見出しの名前の下）と片付けのボトムシート（この端末でまだ開いていなければ 1 回だけひとりでに開く）

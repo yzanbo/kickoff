@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 import { isFinal, type SessionState } from "../lib/connection";
 import { colors, sessionStateText } from "./theme";
 
-/** つながっていないときの帯（つながっていれば何も出さない） */
+/** つながっていないときの接続の知らせ（つながっていれば何も出さない） */
 export function ConnectionNotice({ state }: { state: SessionState }) {
   const text = sessionStateText(state);
   if (!text) return null;

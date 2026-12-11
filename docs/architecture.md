@@ -143,7 +143,7 @@ scripts/  docs/    道具と文書
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
 | `statusBarItems`・`appHosts` | 土台 `shell` | ステータスバーの項目・アプリの根に置く物 |
-| `composerSlots` | `composer` | 入力欄の上の帯・ピル・道具・メニュー |
+| `composerSlots` | `composer` | 入力欄の上の行・ピル・道具・メニュー |
 | `messageActions`・`toolRowViews` | `conversation` | 発言の操作・ツールの行の中身 |
 | `aiToolViews`・`chatFileLinks` | `chat` | Kickoff の AI のツールの表示・ファイルのリンク |
 | `chatSideAdds` | `chatPanel` | チャットの右の欄の「＋ ▾」 |

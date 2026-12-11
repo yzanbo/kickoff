@@ -446,7 +446,7 @@
 | NOTE-034 | Markdown 表示で表を返答と同じ見た目に（段落の途中からも） | notes | T:tableBlocks,markdownParity |
 | NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印・⌘Z） | notes | T:tableEdit,tableState |
 | NOTE-036 | 表・行・列を足す・消す・列の寄せ（右クリック・端の「＋」・Tab・Enter） | notes | T:tableStructure |
-| NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と言語名・コピーの帯 | notes | T:codeBlocks |
+| NOTE-037 | Markdown 表示のコードの塊に返答と同じ色とコードの見出し | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML を描く | notes | T:inlineSyntax,previewMarks |
 | NOTE-040 | Markdown 表示で HTML のまとまりと画像を描く（外の画像は許可制） | notes | T:htmlBlocks,previewMarks,noteImages |
 | NOTE-041 | Markdown 表示の脚注（上付きの番号・ポップオーバーに注と「注へ移る」） | notes | T:footnotes,markdownParity |
@@ -531,7 +531,7 @@
 | CODE-006 | タブで開く・分けて並べる | files | T:fileTabs |
 | CODE-007 | 開いたらすぐ書いて保存する | files | M |
 | CODE-008 | ほかで変わったファイルを読み直す | files | M |
-| CODE-009 | 行の横に Git との違いの帯 | 土台:ui | T:quickDiff |
+| CODE-009 | 行の横に Git との違いの色の線 | 土台:ui | T:quickDiff |
 | CODE-010 | 行をいつ誰が変えたかを見る | git | T:blame |
 | CODE-011 | 差分を見ながら直す | files | M |
 | CODE-012 | ファイルの中を探す・置き換える | files | M |
@@ -845,9 +845,9 @@
 | SET-025 | 詰まりと起動の時刻を見る | diagnostics | M |
 | SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA・手元ビルドか | updates | T:buildLabel |
 | SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
-| SET-031 | 設定の帯に進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットを待つ | updates | T:updateNoticeModel,updateModel,M |
+| SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットを待つ | updates | T:updateNoticeModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新のバージョンです」） | updates | T:updater,M |
-| SET-033 | 入れられなければ帯でダウンロードのページへ導き、ビルドが変わった初回に HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ知らせでダウンロードのページへ導き、ビルドが変わった初回に HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 

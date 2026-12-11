@@ -92,7 +92,7 @@ export function VisualView({ visual, onPrompt }: { visual: ChatVisual; onPrompt?
   );
 }
 
-/** 図の枠（上の帯に題名・種類・描き直しの回数、その下に中身） */
+/** 図の枠（上の図の見出しに題名・種類・描き直しの回数、その下に中身） */
 function VisualCard({ visual, onPrompt }: { visual: ChatVisual; onPrompt?: (text: string) => void }) {
   const [error, setError] = useState<string | null>(null);
   const maxHeight = Math.round(useWindowDimensions().height * MAX_HEIGHT_RATIO);

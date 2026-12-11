@@ -14,7 +14,7 @@
 
 1. [GitHub の Releases](https://github.com/nexy-apps/kickoff/releases) から `Kickoff-<版>-arm64.dmg` をダウンロードし、Kickoff を「アプリケーション」へ入れる。本物はここからだけ配っている（ほかの場所の Kickoff は入れない）。
 2. 初めて開くときは止められるので、システム設定の「プライバシーとセキュリティ」で［このまま開く］を押す（Apple の公証をしていないため。2 回目からと、アプリの中の更新では出ない）。
-3. 新しい版が出ると、左下の ⚙ に印が付く。⚙ を押して設定の上の帯の［更新して開き直す］を選ぶ（作業中のチャットがあれば、終わってから開き直す）。
+3. 新しい版が出ると、左下の ⚙ に印が付く。⚙ を押して設定の上の［更新して開き直す］を選ぶ（作業中のチャットがあれば、終わってから開き直す）。
 
 ## 使い方
 
@@ -64,7 +64,7 @@ node scripts/ui-snapshot.mjs take <名前>   # 画面の DOM とスタイルを�
 
 | | 製品版（`/Applications/Kickoff.app`） | 開発版 |
 |---|---|---|
-| 名前（Dock・メニューバー） | Kickoff | Kickoff Dev（アイコンに DEV の帯） |
+| 名前（Dock・メニューバー） | Kickoff | Kickoff Dev（アイコンに DEV の印） |
 | データ | `~/Library/Application Support/Kickoff/` | `~/Library/Application Support/Kickoff Dev/` |
 | ポート | 4317 | 4318 |
 | アプリ ID | `app.nexy.Kickoff` | `app.nexy.Kickoff.dev` |
