@@ -1136,6 +1136,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/tasks/:number/branch-name",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/tasks/:number/chats",
     "device": "none"
   },

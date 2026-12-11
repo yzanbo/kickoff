@@ -1,14 +1,20 @@
-// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、新しいチャットで始める。
-// いまあるチャットに頼むときは、画面が状態を変えてからチャットの送る API で送る（ここは通らない）
+// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、新しいチャットで始める・
+// 新しいワークツリーのブランチの名前の案を AI に聞く。いまあるチャットに頼むときは、画面が状態を変えてからチャットの送る API で送る（ここは通らない）
+import fs from "node:fs/promises";
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Project } from "@shared/projects/types";
+import type { ProviderId } from "@shared/settings/types";
+import { aiTaskBranch } from "@shared/tasks/branches";
+import { reviewFileNumber, taskNameOf } from "@shared/tasks/names";
 import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
-import type { NewTaskChatBody, NewTaskChatResult } from "@shared/tasks/types";
-import { Conflict } from "@/foundation/core/errors";
+import type { NewTaskChatBody, NewTaskChatResult, TaskBranchNameResult } from "@shared/tasks/types";
+import { asInvalid, Conflict, Invalid } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
+import { askBranchSlug, canAsk, type AgentProvider } from "@/features/ai/core/index";
 import type { StartNewChat } from "@/features/chat/core/index";
 import type { TaskChats } from "./chats";
 import { createTaskPromptStore } from "./db/prompts";
@@ -19,11 +25,34 @@ export interface TaskStartDeps {
   db: DatabaseSync;
   log: Log;
   publish(event: BusEvent): void;
-  service: Pick<TaskService, "require" | "detail">;
+  service: Pick<TaskService, "require" | "detail" | "folderPathOf">;
   chats: Pick<TaskChats, "link">;
   edits: Pick<TaskEdits, "setState">;
   /** 新しいチャットを作って最初の依頼を送る（chat の startNewChat。共通のワークツリーの断り・ワークツリーを作るのもここ） */
   startChat: StartNewChat;
+  /** AI ごとのプロバイダー（ブランチの名前の案を 1 回だけ聞く） */
+  providers: Record<ProviderId, AgentProvider>;
+  /** タスクの置き場を AI に見せてよいか（AI に見せないノートの中なら、.md を案の元にしない） */
+  visible(project: Project): boolean;
+}
+
+/** ブランチの名前の案の元にする .md の頭の文字数 */
+const BRANCH_SOURCE_CHARS = 1500;
+
+/**
+ * タスクのフォルダの .md（フォルダと同じ名前の .md、なければ名前の順で最初の .md。レビューのファイルは除く）の頭。
+ * なければ・読めなければ null（名前だけで聞く）
+ */
+async function taskNoteHead(folder: string, name: string): Promise<string | null> {
+  const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
+  const notes = entries
+    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".md") && !e.name.startsWith(".") && reviewFileNumber(e.name) === null)
+    .map((e) => e.name)
+    .sort();
+  const file = notes.find((n) => n === `${name}.md`) ?? notes[0];
+  if (file === undefined) return null;
+  const text = await fs.readFile(path.join(folder, file), "utf8").catch(() => null);
+  return text === null ? null : text.slice(0, BRANCH_SOURCE_CHARS);
 }
 
 export type TaskStart = ReturnType<typeof createTaskStart>;
@@ -62,6 +91,21 @@ export function createTaskStart(d: TaskStartDeps) {
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
       await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
       return { chat, detail: await d.service.detail(project, number) };
+    },
+    /**
+     * 新しいワークツリーのブランチの名前の案（task/0095-<英語の短い名前>）。チャットの名前を付けるのと同じく軽い AI に 1 回だけ聞く
+     * （押したときだけ。待ち時間と使用枠のため）。案の元はタスクの名前と .md の頭
+     */
+    async branchName(project: Project, number: number, provider: ProviderId): Promise<TaskBranchNameResult> {
+      const task = d.service.require(project, number);
+      const ai = d.providers[provider];
+      if (!canAsk(ai)) throw new Invalid("この AI にはブランチの名前を聞けません");
+      const name = taskNameOf(task.folder);
+      const head = d.visible(project) ? await taskNoteHead(d.service.folderPathOf(project, task.folder), name) : null;
+      const slug = await askBranchSlug(ai, head === null ? `タスク「${name}」` : `タスク「${name}」\n\n${head}`).catch(asInvalid);
+      const branch = aiTaskBranch(task.number, slug);
+      if (branch === null) throw new Invalid("AI の答えからブランチの名前を作れませんでした");
+      return { branch };
     },
   };
 }

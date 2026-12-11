@@ -1,13 +1,31 @@
 import { useState } from "react";
 import type { TaskState } from "@shared/chat/chatTask";
+import { errorMessage } from "@shared/foundation/errors";
+import { unusedBranch } from "@shared/tasks/branches";
 import { promptButtonLabel, promptKindOf, renderTaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import type { TaskDetail } from "@shared/tasks/types";
 import { useAction } from "@/foundation/ui/hooks/useAction";
+import { showToast } from "@/foundation/ui/kit/toast";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { workplaceMoveBlock } from "@/features/workplaceMove/ui";
+import { useProjects } from "@/features/projects/ui";
+import { tasksApi } from "@/features/tasks/ui/api";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { startInChat, startInNewChat } from "./startTask";
-import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, taskWorktreeOf, type StartPlace, type StartTarget } from "./taskStartModel";
+import {
+  branchAskProviderOf,
+  placeChoiceOf,
+  placeOf,
+  startButtonLabel,
+  startChatsOf,
+  startPlanOf,
+  startTitleOf,
+  targetOf,
+  taskBranchName,
+  taskWorktreeOf,
+  type StartPlace,
+  type StartTarget,
+} from "./taskStartModel";
 
 /**
  * 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの状態と、始める操作。確認待ち・完了・取消は kind が null（ボタンを出さない）。
@@ -26,6 +44,9 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const worktrees = useWorktrees(projectId);
   const [picked, setPicked] = useState<{ target: StartTarget | null; place: StartPlace | null }>({ target: null, place: null });
   const [branchDraft, setBranchDraft] = useState<string | null>(null);
+  // ブランチの名前を AI に聞いている間（ボタンを待ちの形にする。ポップオーバーを閉じても答えは欄に入れる）
+  const [suggesting, setSuggesting] = useState(false);
+  const { projectsById } = useProjects();
   const [edited, setEdited] = useState<{ kind: TaskPromptKind; text: string } | null>(null);
   const action = useAction<"start">();
 
@@ -41,6 +62,18 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const place = placeOf(picked.place, placeChoice);
   const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
   const branch = branchDraft ?? initialBranch;
+  // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットならプロジェクトの AI。名前を聞けない AI なら null でボタンを出さない）
+  const askProvider = branchAskProviderOf(chat, projectsById.get(projectId)?.provider);
+
+  /** ブランチの名前の案を AI に 1 回だけ聞いて欄に入れる（ワークツリーが使っている名前なら -2・-3。失敗したら欄は変えずに短く知らせる） */
+  const suggestBranch = () => {
+    if (askProvider === null || suggesting) return;
+    setSuggesting(true);
+    void tasksApi("POST /api/projects/:projectId/tasks/:number/branch-name", { params: { projectId, number: task.number }, body: { provider: askProvider } })
+      .then((r) => setBranchDraft(unusedBranch(r.branch, worktrees?.map((w) => w.branch) ?? [])))
+      .catch((e: unknown) => showToast(`ブランチの名前を AI に聞けませんでした（${errorMessage(e)}）`))
+      .finally(() => setSuggesting(false));
+  };
   const template = kind === null ? undefined : prompts.data?.find((p) => p.kind === kind)?.text;
   const text = edited !== null && edited.kind === kind ? edited.text : template === undefined ? "" : renderTaskPrompt(template, task);
   const plan = kind === null ? null : startPlanOf(target, place, branch, text, placeChoice);
@@ -85,6 +118,10 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     pickTarget: (next: StartTarget) => setPicked({ target: next, place: null }),
     pickPlace: (next: StartPlace) => setPicked((p) => ({ ...p, place: next })),
     setBranch: (next: string) => setBranchDraft(next),
+    /** ブランチの名前を AI に考えてもらえるか（名前を聞けない AI なら出さない） */
+    canSuggestBranch: askProvider !== null,
+    suggestingBranch: suggesting,
+    suggestBranch,
     setText: (next: string) => {
       if (kind !== null) setEdited({ kind, text: next });
     },

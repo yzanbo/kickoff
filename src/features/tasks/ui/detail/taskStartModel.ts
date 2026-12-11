@@ -1,8 +1,11 @@
 // 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの計算: 見出し・頼む先のチャット・作業場所（実行したワークツリー）・ブランチの初めの名前・始めるボタンの名前・始める手順
-import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
+import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
+import { providerCan } from "@shared/ai/providers";
+import type { ProviderId } from "@shared/settings/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";
+import { taskBranchBase, unusedBranch } from "@shared/tasks/branches";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { byActive } from "@/features/chat/ui";
 
@@ -69,13 +72,15 @@ export function placeOf(picked: StartPlace | null, choice: PlaceChoice | null): 
 }
 
 /** ブランチの初めの名前（task/0063。もうワークツリーが使っていれば task/0063-2・-3…。直せる） */
-export function taskBranchName(number: number, usedBranches: readonly (string | null)[]): string {
-  const base = `task/${formatTaskNumber(number)}`;
-  const used = new Set(usedBranches);
-  if (!used.has(base)) return base;
-  let n = 2;
-  while (used.has(`${base}-${n}`)) n++;
-  return `${base}-${n}`;
+export const taskBranchName = (number: number, usedBranches: readonly (string | null)[]): string => unusedBranch(taskBranchBase(number), usedBranches);
+
+/**
+ * ブランチの名前の案を聞く AI（チャットの名前を付けるときと同じく、動かすチャットの AI。新しいチャットならプロジェクトの AI。
+ * プロジェクトをまだ読んでいない・名前を聞けない AI（ask がない）なら null）
+ */
+export function branchAskProviderOf(chat: Pick<Chat, "provider"> | null, projectProvider: ProviderId | undefined): ProviderId | null {
+  const provider = chat?.provider ?? projectProvider;
+  return provider !== undefined && providerCan(provider, "ask") ? provider : null;
 }
 
 /** 始めるボタンの名前（頼む先のチャットが作業中なら、送信待ちに入れる） */

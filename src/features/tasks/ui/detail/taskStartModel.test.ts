@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
-import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, taskWorktreeLabel, taskWorktreeOf } from "./taskStartModel";
+import { branchAskProviderOf, placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, taskWorktreeLabel, taskWorktreeOf } from "./taskStartModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 
@@ -52,6 +52,12 @@ test("ブランチの初めの名前は番号入りで、ワークツリーが�
   assert.equal(taskBranchName(63, ["main", "task/0063"]), "task/0063-2");
   assert.equal(taskBranchName(63, ["task/0063", "task/0063-2"]), "task/0063-3");
   assert.equal(taskBranchName(12345, []), "task/12345");
+});
+
+test("ブランチの名前を聞く AI: 頼む先のチャットの AI、新しいチャットならプロジェクトの AI。プロジェクトをまだ読んでいなければ null", () => {
+  assert.equal(branchAskProviderOf(makeChat(1, { provider: "codex" }), "claude"), "codex");
+  assert.equal(branchAskProviderOf(null, "gemini"), "gemini");
+  assert.equal(branchAskProviderOf(null, undefined), null);
 });
 
 test("始める手順: 新しいチャット・いまあるチャット（新しいワークツリーへ移すならブランチ）。頼む文・ブランチが空なら始められない", () => {

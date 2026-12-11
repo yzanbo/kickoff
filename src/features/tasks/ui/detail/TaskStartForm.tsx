@@ -1,3 +1,4 @@
+import { Sparkles } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import { KeyHint, matchKeyOf, useCommandKeyProps } from "@/foundation/ui/commands";
@@ -41,7 +42,7 @@ function TargetField({ s }: { s: TaskStartState }) {
 }
 
 /**
- * 作業場所（「実行する」で Git の作業場所があるとき: 新しいワークツリー（ブランチの名前は直せる）・いまのまま。
+ * 作業場所（「実行する」で Git の作業場所があるとき: 新しいワークツリー（ブランチの名前は直せ、AI に案を考えてもらえる）・いまのまま。
  * レビューを新しいチャットで頼み、実行したチャットのワークツリーがあるとき: そのワークツリー・本体）
  */
 function PlaceField({ s }: { s: TaskStartState }) {
@@ -79,7 +80,15 @@ function PlaceField({ s }: { s: TaskStartState }) {
         </span>
       </label>
       {s.place === "new_worktree" && (
-        <input className="task-start-branch" type="text" aria-label="ブランチの名前" value={s.branch} spellCheck={false} onChange={(e) => s.setBranch(e.target.value)} />
+        <div className="task-start-branch">
+          <input type="text" aria-label="ブランチの名前" value={s.branch} spellCheck={false} onChange={(e) => s.setBranch(e.target.value)} />
+          {/* 押したときだけ軽い AI に 1 回聞く（タスクの名前と .md の頭から、task/0095-英語の短い名前）。聞いている間は待ちの形 */}
+          {s.canSuggestBranch && (
+            <button type="button" className="btn" data-size="sm" disabled={s.suggestingBranch} aria-busy={s.suggestingBranch || undefined} onClick={s.suggestBranch}>
+              <Sparkles size={13} /> {s.suggestingBranch ? "考えています…" : "AI に考えてもらう"}
+            </button>
+          )}
+        </div>
       )}
       <label className="check">
         <input type="radio" name="task-start-place" checked={s.place === "current"} onChange={() => s.pickPlace("current")} />

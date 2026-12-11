@@ -17,6 +17,8 @@ import type {
   NewTaskChatResult,
   StepPatch,
   TaskBoard,
+  TaskBranchNameBody,
+  TaskBranchNameResult,
   TaskDetail,
   TaskImportBody,
   TaskImportResult,
@@ -67,6 +69,11 @@ export const taskContract = {
    * （このプロジェクトのワークツリーでなければ 400 / 404。共通は 409。両方は 400）
    */
   "POST /api/projects/:projectId/tasks/:number/new-chat": route<NewTaskChatBody, NewTaskChatResult>({ status: 201 }),
+  /**
+   * 新しいワークツリーのブランチの名前の案を AI に 1 回だけ聞く（「タスクを実行する」の［AI に考えてもらう］。案の元はタスクの名前と .md の頭。
+   * 名前を聞けない AI・答えから名前を作れない・聞けなかったら 400。ないタスクは 404）
+   */
+  "POST /api/projects/:projectId/tasks/:number/branch-name": route<TaskBranchNameBody, TaskBranchNameResult>(),
   /** タスクの頼み方（調べる・実行する・続ける・レビューを頼む。変えていないものは既定の文） */
   "GET /api/projects/:projectId/task-prompts": route<never, TaskPrompt[]>(),
   /** 頼み方を変える（text が null・空なら既定に戻す。知らない種類・長すぎる文は 400）。変えたあとの全部の種類を返し、知らせ task_prompts を出す */

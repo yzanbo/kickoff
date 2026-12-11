@@ -3,6 +3,7 @@
 import type { Actor } from "@shared/foundation/actors";
 import type { Chat } from "@shared/chat/types";
 import type { TaskState } from "@shared/chat/chatTask";
+import type { ProviderId } from "@shared/settings/types";
 import type { StepKind } from "./steps";
 
 export type { TaskState } from "@shared/chat/chatTask";
@@ -316,6 +317,16 @@ export interface NewTaskChatBody {
   text: string;
   new_worktree_branch?: string;
   worktree_path?: string;
+}
+
+/** ブランチの名前の案を聞く AI（頼む先のチャットの AI。新しいチャットならプロジェクトの AI。チャットの名前を付ける AI と同じ決め方） */
+export interface TaskBranchNameBody {
+  provider: ProviderId;
+}
+
+/** AI が考えたブランチの名前の案（task/0095-<英語の短い名前>。ワークツリーと重ならないようにするのは画面） */
+export interface TaskBranchNameResult {
+  branch: string;
 }
 
 /** 新しいチャットで頼んだ結果（作ったチャットと、つないだあとの 1 件） */

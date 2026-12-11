@@ -7,6 +7,7 @@ import { isUnder } from "@shared/foundation/path";
 import { chatName } from "@shared/chat/types";
 import { TASK_ROOT } from "@shared/tasks/names";
 import { numberedFolderOf, relocatedTaskPaths } from "@shared/tasks/relocate";
+import type { AiApi } from "@/features/ai/core/index";
 import { archiveChatFamily, lineageUpward, type ChatApi } from "@/features/chat/core/index";
 import type { NotesApi } from "@/features/notes/core/index";
 import type { NotificationsApi } from "@/features/notifications/core/index";
@@ -32,6 +33,8 @@ export type TasksApi = Record<string, never>;
 export interface TasksDeps {
   /** パスの :projectId の引き当てと、ノートの知らせのプロジェクトを引く */
   projects: Pick<ProjectsApi, "param" | "store">;
+  /** 新しいワークツリーのブランチの名前の案を 1 回だけ聞くプロバイダー */
+  ai: Pick<AiApi, "providers">;
   /** ノートのフォルダ（タスクの置き場はその「タスク/」）と、その中のものの操作・作る・移動とゴミ箱への追従・AI に読ませない場所・見つからないノートの探し直し */
   notes: Pick<NotesApi, "dirOf" | "files" | "onCreated" | "onMoved" | "onMovedAcross" | "onTrashed" | "hiddenDirs" | "addRelocator" | "addTransferGuard">;
   /** チャットを読む・知らせ直す・アーカイブする店と、新しいチャットを作って送る関数・チャットに添えるタスク・送るたびの指示の登録先 */
@@ -96,7 +99,17 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   });
   const proposals = createTaskProposals(service, edits, { relinkChat: chats.relinkChat, relinkApplies: chats.relinkApplies, archiveChats: chats.archiveChats });
   // 1 件の画面のボタンで頼む（頼み方・新しいチャットで始める）
-  const start = createTaskStart({ db: k.db, log: k.log, publish: (e) => k.bus.publish(e), service, chats, edits, startChat: deps.chat.startNewChat });
+  const start = createTaskStart({
+    db: k.db,
+    log: k.log,
+    publish: (e) => k.bus.publish(e),
+    service,
+    chats,
+    edits,
+    startChat: deps.chat.startNewChat,
+    providers: deps.ai.providers,
+    visible: (project) => views.visible(project),
+  });
   // 取り込み待ちのフォルダを取り込む（人が押したときだけ）
   const imports = createTaskImports({
     service,

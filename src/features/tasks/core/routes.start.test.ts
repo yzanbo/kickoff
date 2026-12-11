@@ -1,7 +1,9 @@
 // API のテスト: 1 件の画面のボタンで頼む（頼み方の既定・変える・既定に戻す・断る、新しいチャットで始める: 最初の作業の前に直につなぐ・
-// 最初の作業の文脈にタスク・待ちは中へ・確認待ち・完了・取消は 409・新しいワークツリー・いまあるワークツリーで動かす・共通のワークツリーは 409）。共通の準備は testing/testServer.ts
+// 最初の作業の文脈にタスク・待ちは中へ・確認待ち・完了・取消は 409・新しいワークツリー・いまあるワークツリーで動かす・共通のワークツリーは 409、
+// チャットのルートの task_number・ブランチの名前の案）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
 import { DEFAULT_TASK_PROMPTS, TASK_PROMPT_KINDS, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
@@ -176,4 +178,34 @@ test("チャットを作るときの task_number: 最初の作業の前に人が
   assert.equal(missing.status, 404);
   assert.equal((await api("GET /api/projects/:projectId/chats", { params: { projectId } })).body.length, before + 1);
   assert.equal((await api("POST /api/projects/:projectId/chats", { params: { projectId }, body: { text: "x", task_number: 0 } })).status, 400);
+});
+
+test("ブランチの名前の案: タスクの名前と .md の頭を軽い AI に 1 回だけ聞き、task/0001-<英語の短い名前> に整える。作れない・聞けない・聞けない AI は 400、ないタスクは 404", async () => {
+  const { api, call, provider, noteFake, project, projectId, create } = setupStart();
+  const n = await create("チャットとタスク");
+  fs.writeFileSync(path.join(noteFake.defaultDir, project.name, "タスク", "0001_チャットとタスク", "チャットとタスク.md"), "# 仕様\n新しいチャットをタスクにつなぐ\n");
+  const ask = (provider_: "claude" | "codex" = "claude", number = n) => api("POST /api/projects/:projectId/tasks/:number/branch-name", { params: { projectId, number }, body: { provider: provider_ } });
+
+  provider.askReply = "`Link New Chats`\n説明";
+  const res = await ask();
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { branch: "task/0001-link-new-chats" });
+  const asked = provider.asked.at(-1);
+  assert.match(asked?.prompt ?? "", /Git のブランチの名前/);
+  assert.match(asked?.prompt ?? "", /タスク「チャットとタスク」\n\n# 仕様\n新しいチャットをタスクにつなぐ/);
+  // 軽い AI（チャットの名前と同じく既定のモデル）
+  assert.equal(asked?.model, undefined);
+
+  provider.askReply = "ブランチ";
+  assert.match(errorOf(await ask()), /AI の答えからブランチの名前を作れませんでした/);
+  provider.askReply = () => {
+    throw new Error("使用枠の上限です");
+  };
+  const failed = await ask();
+  assert.equal(failed.status, 400);
+  assert.match(errorOf(failed), /使用枠の上限です/);
+  assert.equal((await ask("claude", 99)).status, 404);
+  assert.equal((await call("POST", `/api/projects/${projectId}/tasks/${n}/branch-name`, { provider: "x" })).status, 400);
+  Object.assign(provider, { ask: undefined });
+  assert.match(errorOf(await ask("codex")), /この AI にはブランチの名前を聞けません/);
 });

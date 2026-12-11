@@ -93,7 +93,7 @@ export function taskFolderItself(notePath: string): string | null {
 export const reviewFileName = (n: number): string => (n <= 1 ? "レビュー.md" : `レビュー ${n}.md`);
 
 /** レビューのファイルの番号（「レビュー.md」は 1。レビューのファイルでなければ null） */
-function reviewFileNumber(name: string): number | null {
+export function reviewFileNumber(name: string): number | null {
   const m = /^レビュー(?: ([1-9]\d*))?\.md$/.exec(name);
   if (!m) return null;
   return m[1] === undefined ? 1 : Number(m[1]);
