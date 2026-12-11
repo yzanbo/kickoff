@@ -1,9 +1,10 @@
-// 1 件の画面のボタン（調べる・実行する・続ける）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、新しいチャットで始める。
+// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で頼む: 頼み方（表 task_prompts。変えていない種類は既定の文）と、新しいチャットで始める。
 // いまあるチャットに頼むときは、画面が状態を変えてからチャットの送る API で送る（ここは通らない）
 import type { DatabaseSync } from "node:sqlite";
 import type { BusEvent } from "@shared/foundation/contract";
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import type { Project } from "@shared/projects/types";
+import { startMoveOf } from "@shared/tasks/flow";
 import { promptKindOf, taskPromptsOf, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import type { NewTaskChatBody, NewTaskChatResult } from "@shared/tasks/types";
 import { Conflict } from "@/foundation/core/errors";
@@ -41,7 +42,7 @@ export function createTaskStart(d: TaskStartDeps) {
     },
     /**
      * 新しいチャットで頼む。つなぐのは作ったあと・最初の作業の前（beforeRun）にし、最初の作業の文脈からタスクの中身が入るようにする。
-     * 実行待ちなら同じところで実行中へ移す（人の移り方。最初の作業の文脈も実行中で書く）
+     * 実行待ち・レビュー待ちなら同じところで実行中・レビュー中へ移す（startMoveOf。人の移り方。最初の作業の文脈も移した状態で書く）
      */
     async newChat(project: Project, number: number, body: NewTaskChatBody): Promise<NewTaskChatResult> {
       const task = d.service.require(project, number);
@@ -53,11 +54,12 @@ export function createTaskStart(d: TaskStartDeps) {
         beforeRun: (made) => {
           d.chats.link(project, number, made.id, "user", false);
           // ワークツリーを作っている間に状態が変わっていることがあるので、読み直してから
-          if (d.service.require(project, number).state === "ready") moving.push(d.edits.setState(project, number, "running", "user"));
+          const moveTo = startMoveOf(d.service.require(project, number).state);
+          if (moveTo !== null) moving.push(d.edits.setState(project, number, moveTo, "user"));
         },
       });
       // 移せなくてもチャットはもう動いているので、断らずに残す（1 件の画面は移す前の状態のまま）
-      await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("タスクを実行中へ移せませんでした", err))));
+      await Promise.all(moving.map((p) => p.catch((err: unknown) => d.log.warn("頼んだタスクの状態を移せませんでした", err))));
       return { chat, detail: await d.service.detail(project, number) };
     },
   };

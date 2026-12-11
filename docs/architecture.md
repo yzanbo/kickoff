@@ -280,7 +280,7 @@ scripts/  docs/    道具と文書
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
 | タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク（直か親から引き継ぐ）/ 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |
-| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
+| 頼み方 / 頼む文 | `TaskPrompt`・表 `task_prompts` / `renderTaskPrompt` | 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）で送る文のもと（⚙ で直す）/ そこから作り、直して送る文 |
 | 「全」の画面 | Route `allView`・`allViews` | 全プロジェクト（`#/`）・全ノート・全 GitHub・全 Docker・全変更・全 DB（`#/<id>`） |
 | 自分に関わるもの / 失敗している実行 | `GitHubMinePage`・`CiFailingPage` | 全 GitHub の上の欄（連携先だけ） |
 | 見えないプロジェクト | `isUserProject`・`projects.kind` | Kickoff が用意するもの（いまは共通だけ）。操作させず一覧の先頭に並べる（`commonFirst`） |

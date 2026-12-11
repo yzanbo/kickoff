@@ -88,3 +88,23 @@ export function taskFolderItself(notePath: string): string | null {
   const parts = notePath.split("/");
   return parts.length === 2 && parts[0] === TASK_ROOT && parts[1] !== CANDIDATE_FOLDER ? parts[1] : null;
 }
+
+/** AI のレビューのファイルの名前（1 回目は「レビュー.md」・2 回目から「レビュー 2.md」。番号は半角の空白のあと） */
+export const reviewFileName = (n: number): string => (n <= 1 ? "レビュー.md" : `レビュー ${n}.md`);
+
+/** レビューのファイルの番号（「レビュー.md」は 1。レビューのファイルでなければ null） */
+function reviewFileNumber(name: string): number | null {
+  const m = /^レビュー(?: ([1-9]\d*))?\.md$/.exec(name);
+  if (!m) return null;
+  return m[1] === undefined ? 1 : Number(m[1]);
+}
+
+/** 名前の一覧（タスクのフォルダの直下のファイル）のうち、いちばん新しい番号のレビューのファイル（なければ null） */
+export function latestReviewFile(names: readonly string[]): string | null {
+  let best: { name: string; n: number } | null = null;
+  for (const name of names) {
+    const n = reviewFileNumber(name);
+    if (n !== null && (best === null || n > best.n)) best = { name, n };
+  }
+  return best?.name ?? null;
+}

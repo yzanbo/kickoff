@@ -1,5 +1,5 @@
-// 1 件の画面のボタン（調べる・実行する・続ける）のポップオーバーの計算: 頼む先のチャット・作業場所・ブランチの初めの名前・始めるボタンの名前・始める手順
-import { formatTaskNumber } from "@shared/chat/chatTask";
+// 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの計算: 見出し・頼む先のチャット・作業場所・ブランチの初めの名前・始めるボタンの名前・始める手順
+import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import type { TaskPromptKind } from "@shared/tasks/prompts";
 import { byActive } from "@/features/chat/ui";
@@ -26,7 +26,7 @@ export interface PlaceChoice {
 }
 
 /**
- * 作業場所の選び方（選ばせないなら null）。選ばせるのは「実行する」で、Git の作業場所があるプロジェクトだけ（調べる・続けるは、いまのまま）。
+ * 作業場所の選び方（選ばせないなら null）。選ばせるのは「実行する」で、Git の作業場所があるプロジェクトだけ（調べる・続ける・レビューは、いまのまま）。
  * 既定は新しいワークツリー。ただし頼む先のチャットがもうワークツリーにいれば、いまのまま。移せないチャット（moveBlock。作業中など）は、いまのままだけ
  */
 export function placeChoiceOf(kind: TaskPromptKind, hasGitWorkplace: boolean, chat: Pick<Chat, "worktree_path"> | null, moveBlock: string | null): PlaceChoice | null {
@@ -53,6 +53,12 @@ export function taskBranchName(number: number, usedBranches: readonly (string | 
 
 /** 始めるボタンの名前（頼む先のチャットが作業中なら、送信待ちに入れる） */
 export const startButtonLabel = (busy: boolean): string => (busy ? "送信待ちに入れる" : "始める");
+
+/** ポップオーバーの見出し（レビューは「タスクのレビューを頼む」「タスクのレビューを続ける」・ほかは「タスクを調べる」など） */
+export function startTitleOf(state: TaskState, label: string): string {
+  if (state === "review_waiting") return "タスクのレビューを頼む";
+  return state === "reviewing" ? "タスクのレビューを続ける" : `タスクを${label}`;
+}
 
 /** 始める手順（branch = 新しいワークツリーのブランチ。いまのままなら null） */
 export type StartPlan = { kind: "new_chat"; text: string; branch: string | null } | { kind: "existing"; chatId: number; text: string; branch: string | null };

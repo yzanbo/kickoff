@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "vitest";
 import type { BusEvent } from "@shared/foundation/contract";
-import { DEFAULT_TASK_PROMPTS, TASK_PROMPT_KINDS, type TaskPrompt } from "@shared/tasks/prompts";
+import { DEFAULT_TASK_PROMPTS, TASK_PROMPT_KINDS, type TaskPrompt, type TaskPromptKind } from "@shared/tasks/prompts";
 import { TASK_TEXT_MAX, type TaskEventDetail } from "@shared/tasks/types";
 import type { FeatureName } from "@/foundation/core/feature";
 import { gitRepo } from "@/foundation/core/testing/gitRepo";
@@ -36,7 +36,7 @@ test("頼み方: 変えていなければ既定。変えると前後の空白を
   const { api, call, projectId, events, prompts } = setupStart();
   assert.deepEqual(await prompts(), defaults());
 
-  const set = (kind: "research" | "execute" | "continue", text: string | null) => api("PUT /api/projects/:projectId/task-prompts/:kind", { params: { projectId, kind }, body: { text } });
+  const set = (kind: TaskPromptKind, text: string | null) => api("PUT /api/projects/:projectId/task-prompts/:kind", { params: { projectId, kind }, body: { text } });
   const changed = await set("execute", "  {番号} を進めて  ");
   assert.equal(changed.status, 200);
   const expected = defaults().map((p) => (p.kind === "execute" ? { kind: p.kind, text: "{番号} を進めて", custom: true } : p));
@@ -95,7 +95,16 @@ test("新しいチャットで頼む: 検討中・実行中は状態を変えな
 
   assert.equal((await newChat(n, { text: "   " })).status, 400);
   assert.equal((await newChat(99, { text: "x" })).status, 404);
-  for (const state of ["review_waiting", "done"] as const) await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state } });
+  // レビュー待ちで頼むと、最初の作業の前にレビュー中へ（人の移り方）。確認待ちには頼めない
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "review_waiting" } });
+  const review = await newChat(n, { text: "レビューして" });
+  assert.equal(review.status, 201);
+  assert.equal(review.body.detail.task.state, "reviewing");
+  const moved = review.body.detail.events.filter((e) => e.detail.kind === "state").at(-1);
+  assert.deepEqual([moved?.actor, moved?.detail], ["user", { kind: "state", from: "review_waiting", to: "reviewing", reason: null }]);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "confirming" } });
+  assert.match(errorOf(await newChat(n, { text: "x" })), /確認待ちのタスクには頼めません/);
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: n }, body: { state: "done" } });
   const done = await newChat(n, { text: "x" });
   assert.equal(done.status, 409);
   assert.match(errorOf(done), /完了のタスクには頼めません/);

@@ -1,4 +1,4 @@
-/* 1 件の画面の取消の理由と知らせ（features/tasks/detail/TaskNotices）。知らせの色は知らせの型（types/notice.css）の --notice-tone */
+/* 1 件の画面の取消の理由と知らせ（features/tasks/detail/TaskNotices・TaskReviewFile）。知らせの色は知らせの型（types/notice.css）の --notice-tone */
 @layer feature {
   .task-cancel {
     display: flex;
@@ -26,5 +26,10 @@
 
   .task-notice-done {
     --notice-tone: var(--dot-unread);
+  }
+
+  /* 確認待ち（人の番）は状態の色と同じ */
+  .task-notice-review {
+    --notice-tone: var(--dot-needs-input);
   }
 }

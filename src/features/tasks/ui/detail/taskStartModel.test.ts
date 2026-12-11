@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
-import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, targetOf, taskBranchName } from "./taskStartModel";
+import { placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName } from "./taskStartModel";
 
 const at = (minute: number) => `2026-12-01T00:${String(minute).padStart(2, "0")}:00Z`;
 
@@ -29,6 +29,7 @@ test("作業場所: 選ばせるのは「実行する」で Git の作業場所�
   const inWorktree = { worktree_path: "/wt/a" };
   assert.equal(placeChoiceOf("research", true, main, null), null);
   assert.equal(placeChoiceOf("continue", true, main, null), null);
+  assert.equal(placeChoiceOf("review", true, main, null), null);
   assert.equal(placeChoiceOf("execute", false, null, null), null);
   assert.deepEqual(placeChoiceOf("execute", true, null, null), { initial: "new_worktree", blocked: null });
   assert.deepEqual(placeChoiceOf("execute", true, main, null), { initial: "new_worktree", blocked: null });
@@ -58,4 +59,10 @@ test("始める手順: 新しいチャット・いまあるチャット（新し
   assert.equal(startPlanOf("new", "new_worktree", "  ", "実行して"), null);
   assert.equal(startButtonLabel(false), "始める");
   assert.equal(startButtonLabel(true), "送信待ちに入れる");
+});
+
+test("見出し: レビューは「タスクのレビューを頼む」・レビュー中は「タスクのレビューを続ける」・ほかはボタンの名前から", () => {
+  assert.equal(startTitleOf("ready", "実行する"), "タスクを実行する");
+  assert.equal(startTitleOf("review_waiting", "レビューを頼む"), "タスクのレビューを頼む");
+  assert.equal(startTitleOf("reviewing", "続ける"), "タスクのレビューを続ける");
 });

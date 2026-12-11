@@ -1,7 +1,7 @@
 // 1 件の画面の「ファイル」の木（タスクのフォルダの中身。ノートの一覧から作り、並びはファイルの木と同じ = フォルダが先・名前の順）
 import { isHiddenNotePath } from "@shared/notes/fileKinds";
 import type { NoteEntry } from "@shared/notes/types";
-import { taskFolderPath } from "@shared/tasks/names";
+import { latestReviewFile, taskFolderPath } from "@shared/tasks/names";
 import { buildTree, type TreeNode } from "@/foundation/ui/kit/list/treeModel";
 
 /** 木の 1 つ（key はタスクのフォルダからの相対パス。フォルダは中がなくても children を持つ） */
@@ -28,4 +28,11 @@ export function taskFileTree(entries: readonly NoteEntry[], folder: string): Tas
     (entry.dir ? dirs : files).push(rel);
   }
   return buildTree({ files, ignored: [], empty_dirs: dirs }).map(toNode);
+}
+
+/** タスクのフォルダの直下で、いちばん新しい AI のレビューのファイルの名前（確認待ちの画面の行。なければ null） */
+export function taskReviewFile(entries: readonly NoteEntry[], folder: string): string | null {
+  const prefix = `${taskFolderPath(folder)}/`;
+  const names = entries.filter((e) => !e.dir && e.path.startsWith(prefix) && !e.path.slice(prefix.length).includes("/")).map((e) => e.path.slice(prefix.length));
+  return latestReviewFile(names);
 }

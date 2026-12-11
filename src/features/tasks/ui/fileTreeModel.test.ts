@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { NoteEntry } from "@shared/notes/types";
-import { taskFileTree, type TaskFileNode } from "./fileTreeModel";
+import { taskFileTree, taskReviewFile, type TaskFileNode } from "./fileTreeModel";
 
 const entry = (path: string, dir = false): NoteEntry => ({ path, dir, modified_at: "2026-12-01T00:00:00Z" });
 
@@ -27,4 +27,16 @@ test("ファイルの木: タスクのフォルダの中だけを、フォルダ
 test("ファイルの木: 「.」で始まる名前とその中は出さない", () => {
   const entries = [entry("タスク/0001_a/.kickoff-task.json"), entry("タスク/0001_a/.隠し", true), entry("タスク/0001_a/.隠し/b.md"), entry("タスク/0001_a/a.md")];
   assert.deepEqual(shape(taskFileTree(entries, "0001_a")), ["a.md"]);
+});
+
+test("レビューのファイル: タスクのフォルダの直下で番号のいちばん大きいもの（中のフォルダ・ほかのタスクは見ない）", () => {
+  const entries = [
+    entry("タスク/0063_一覧/レビュー.md"),
+    entry("タスク/0063_一覧/レビュー 2.md"),
+    entry("タスク/0063_一覧/古い/レビュー 9.md"),
+    entry("タスク/0064_ほか/レビュー 5.md"),
+    entry("タスク/0063_一覧/レビュー 3.md", true),
+  ];
+  assert.equal(taskReviewFile(entries, "0063_一覧"), "レビュー 2.md");
+  assert.equal(taskReviewFile(entries, "0065_なし"), null);
 });

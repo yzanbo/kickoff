@@ -7,7 +7,7 @@
 - `TasksViewPage.tsx`: 画面（登録は `projectViews.ts`・開く先 `task` は `openTargets.ts`）。一覧 `list/`（取り込み待ち `TaskPendingSection`・`TaskImportDialog`）か 1 件 `detail/`
 - `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・確かめ付きの操作・画面の計算・チャットの右クリック（chatList の `chatMenuActions`）・小さな部品（「直し」のバッジ）
 - `proposal/`: 確かめのカード `ProposalCard`（状態と操作 `useProposalCard`）・ツールの行の下の部品 `ToolCards.tsx`（conversation の `toolRowViews` の `Card`）
-- `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（状態と操作 `useTaskStart`・始める `startTask.ts`・キー `keys.ts`）
+- `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（`useTaskStart`・始める `startTask.ts`・キー `keys.ts`）。確認待ちはレビューのファイルの行 `TaskReviewFile`
 - `settings/`: ⚙ の「タスクの頼み方」（節は `settingsSections.ts`）
 - `chatTaskSource.ts`・`noteTasks.ts`: chatList の `chatTaskSources`（タスク別）・notes の `noteTaskSources`（ノートの一覧のバッジ・探し直し）
 
@@ -21,10 +21,10 @@
 - 完了・取消の確かめと人のダイアログには「つないだチャットもアーカイブする」（初めは外す。コアが作業中を除く）と、タスクのチャットのワークツリーがあれば［ワークツリーを消す…］（worktrees の `confirmRemoveWorktree`。ダイアログはチェックで変えたあと）を添える。
 - 参考資料: ほかのプロジェクトのタスクは番号の前に名前（押すとそこで開く）。見つからない先は押せない。落として足す（一覧の行も。`useRefDrop`・`refDropModel.ts`）。
 - タスク別のまとまりへ落としたチャットは `chatTaskSource.ts` でつなぐ・外す。2 件以上はつなぎ替えがあれば 1 回だけ確かめ（`chatDropModel.ts`）外すのは確かめない。
-- 頼む先は直につないだチャット（既定は最新）か新しいチャット（コアの new-chat がつなぐ）。いまあるチャットは新しいワークツリーなら workplaceMove の `moveChatWorkplace` で先に移し（やめたら送らない）、実行待ちを実行中へ移し送信待ちつきで送る。作業場所は「実行する」で Git があるときだけ選べる。
+- 頼む先は直につないだチャット（既定は最新）か新しいチャット（コアの new-chat がつなぐ）。いまあるチャットは新しいワークツリーなら workplaceMove の `moveChatWorkplace` で先に移し（やめたら送らない）、待ちを中へ移し送信待ちつきで送る。作業場所は「実行する」で Git があるときだけ選べる。
 - 候補の行は AI が入れたらバッジ、説明に記録。
 - 取り込み待ちは行のボタンなら名前が変わる（印・チャット）ときだけ、［まとめて取り込む］はいつも確かめる。
-- link_chat の行の下は「0063 につなぎました［外す］」（つながる間だけ外せる。移った・外れたら添える）。カードと行はスマホに出さない（行の文だけ）。
+- link_chat の行の下は「0063 につなぎました［外す］」。カードと行はスマホに出さない（行の文だけ）。
 
 ## 落とし穴
 

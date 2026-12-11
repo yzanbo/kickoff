@@ -13,11 +13,13 @@ import { TaskHistory } from "./TaskHistory";
 import { CancelReason, TaskNotices } from "./TaskNotices";
 import { TaskProposals } from "./TaskProposals";
 import { TaskRefs } from "./TaskRefs";
+import { TaskReviewFile } from "./TaskReviewFile";
 import { TaskStartButton } from "./TaskStartButton";
 import { TaskSteps } from "./TaskSteps";
 
 /**
- * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（調べる・実行する・続ける）・取消の理由・知らせ・AI の確かめ・ステップ・参考資料・ファイル・チャット・記録。
+ * 1 件の画面（一覧と同じ欄に出す）: 見出し（戻る・番号と名前・状態）・頼むボタン（調べる・実行する・続ける・レビューを頼む）・取消の理由・知らせ（確認待ちはレビューのファイル）・
+ * AI の確かめ・ステップ・参考資料・ファイル・チャット・記録。
  * 読めなければ（消したタスクなど）理由と一覧へ戻るボタン
  */
 export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }) {
@@ -59,6 +61,7 @@ export function TaskDetailView({ nav, number }: { nav: TaskNav; number: number }
         <ErrorText message={error} />
         <CancelReason projectId={nav.projectId} task={task} />
         <TaskNotices projectId={nav.projectId} task={task} />
+        <TaskReviewFile nav={nav} task={task} />
         <TaskProposals detail={data} />
         <TaskSteps projectId={nav.projectId} detail={data} />
         <TaskRefs nav={nav} detail={data} />

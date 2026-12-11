@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import { candidateItemName, candidateRelOf, isCandidateFile, parseTaskFolder, safeTaskName, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
+import { candidateItemName, candidateRelOf, isCandidateFile, latestReviewFile, parseTaskFolder, reviewFileName, safeTaskName, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
 
 test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォルダの名前は番号と名前を「_」でつなぐ", () => {
   assert.equal(formatTaskNumber(63), "0063");
@@ -56,4 +56,12 @@ test("ノートのパスからタスク候補の中か・どのタスクのフ�
   assert.equal(taskFolderItself("タスク/0063_a"), "0063_a");
   assert.equal(taskFolderItself("タスク/タスク候補"), null);
   assert.equal(taskFolderItself("タスク/0063_a/b.md"), null);
+});
+
+test("レビューのファイル: 1 回目は「レビュー.md」・2 回目から番号付き。いちばん新しいのは番号のいちばん大きいもの", () => {
+  assert.deepEqual([1, 2, 10].map(reviewFileName), ["レビュー.md", "レビュー 2.md", "レビュー 10.md"]);
+  assert.equal(latestReviewFile(["仕様.md", "レビュー.md", "レビュー 10.md", "レビュー 2.md"]), "レビュー 10.md");
+  assert.equal(latestReviewFile(["レビュー.md", "メモ.md"]), "レビュー.md");
+  assert.equal(latestReviewFile(["レビュー 0.md", "レビュー2.md", "レビューの下書き.md", "レビュー.txt"]), null);
+  assert.equal(latestReviewFile([]), null);
 });
