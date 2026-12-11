@@ -5,10 +5,14 @@ import type { FoundConfig, McpAnswer, McpDecision, ProjectTrust, TrustState } fr
 /** 覚える MCP（設定ファイルと名前） */
 export type McpRef = Pick<McpDecision, "file" | "name">;
 
-/** チャットの帯に要るもの（プロジェクトの信頼と、チャットの作業場所で見つけたもの。共通のチャットは何も見つけない） */
+/**
+ * チャットの帯に要るもの（プロジェクトの信頼と、チャットの作業場所で見つけたもの。共通のチャットは何も見つけない）。
+ * stopped: このチャットのいまか最後の作業が、止めて始めた MCP（まだ答えていない・使わないにしたもの。途中で起動したものは除く。コアを起動し直したら空）
+ */
 export interface ChatTrust {
   trust: ProjectTrust;
   found: FoundConfig;
+  stopped: McpRef[];
 }
 
 /** 信頼を決める本文（mcps: 帯に並べて見せた MCP。信頼したら使うと覚える） */

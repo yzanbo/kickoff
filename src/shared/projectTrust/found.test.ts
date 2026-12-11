@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { awaitsAnswer, foundSections, foundSummary, mcpKey, pendingMcps, skippedMcps, startHoldOf, trustBannerOf, type TrustInput } from "./found";
+import { awaitsAnswer, foundSections, foundSummary, mcpKey, pendingMcps, skippedMcps, startHoldOf, stoppedMcpsOf, trustBannerOf, type TrustInput } from "./found";
 import { claudeMcp, decision, foundConfig } from "./testing";
 
 const codexMcp = claudeMcp("db", { file: ".codex/config.toml", provider: "codex" });
@@ -25,6 +25,15 @@ test("使わないにした MCP は、1 つずつ止められない AI でだけ
   assert.deepEqual(skippedMcps(skipped.found, skipped.decisions, "claude"), [claudeMcp("db")]);
   assert.equal(trustBannerOf(skipped), null);
   assert.deepEqual(trustBannerOf({ ...skipped, stopsEach: false }), { kind: "skipped_mcps", mcps: [claudeMcp("db")] });
+});
+
+test("止めて始める MCP: 止められる AI の、まだ答えていない・使わないにしたその AI の MCP（使うと答えたもの・止められない AI・信頼の前は空）", () => {
+  const web = claudeMcp("web");
+  const found = foundConfig({ places: [".mcp.json"], mcps: [claudeMcp("db"), web, claudeMcp("gh"), codexMcp] });
+  const decided = input({ found, decisions: [decision(web, "skip"), decision(claudeMcp("gh"))] });
+  assert.deepEqual(stoppedMcpsOf(decided), [claudeMcp("db"), web]);
+  assert.deepEqual(stoppedMcpsOf({ ...decided, stopsEach: false }), []);
+  assert.deepEqual(stoppedMcpsOf({ ...decided, trust: null }), []);
 });
 
 test("始めさせない理由: 増えた MCP は止められる AI なら理由にしない。回答待ちにするのは聞くものだけ", () => {

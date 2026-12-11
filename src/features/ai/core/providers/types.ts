@@ -137,6 +137,11 @@ export interface ProviderTurnParams {
   turnContext?: string | null;
   /** 作業フォルダ以外に読み取りを許すフォルダ（添付ファイルの保存先・参照資料など） */
   additionalDirectories: string[];
+  /**
+   * 作業場所の設定の MCP サーバーのうち、この実行では起動させないもの（プロジェクトの信頼で、まだ答えていない・使わないにしたもの。省略・空なら止めない）。
+   * MCP を 1 つずつ止められる AI（mcp_stop_each）だけが受け取り、それぞれの CLI の書き方で止める
+   */
+  stoppedMcps?: ProjectMcpRef[];
   /** 子プロセスに足す環境変数（プロジェクトで選んだ GitHub のアカウントのトークン GH_TOKEN。省略なら足さない） */
   env?: Record<string, string>;
   /**
@@ -308,12 +313,23 @@ export interface ApprovalRequest {
   agentId?: string;
 }
 
+/** 作業場所の設定の MCP サーバー（どの設定ファイルの、どの名前か。file は作業場所からの相対パス） */
+export interface ProjectMcpRef {
+  file: string;
+  name: string;
+}
+
 /** 作業中のチャットへの操作（ストリーミング入力が開いている間だけ） */
 export interface TurnControl {
   /** 作業を止めずに発言を足す（いまの手順の切れ目でメインエージェントが読む）。入力が閉じていれば false */
   tell(text: string, uuid?: string): boolean;
   /** 裏で動いている作業を 1 つ止める（サブエージェント・コマンド） */
   stopTask(taskId: string): Promise<void>;
+  /**
+   * 止めて始めた作業場所の MCP サーバー（ProviderTurnParams.stoppedMcps）を、作業の途中で起動する（利用者が使うに変えたとき。つながるのは待たない）。
+   * 途中で起動できない AI は持たない（次の作業から起動する）
+   */
+  startMcps?(mcps: ProjectMcpRef[]): void;
 }
 
 export interface ProviderCallbacks {

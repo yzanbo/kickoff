@@ -5,7 +5,7 @@ import { appendSections } from "@/features/chat/core/prompt/compose";
 import { permissionOnlyGate, type PreCompactRequest, type ProviderCallbacks, type ProviderTurnResult, type SandboxPlan, type ToolGate } from "@/features/ai/core/index";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { Chat } from "@shared/chat/types";
-import type { ProviderTurnParams, TurnImage } from "@/features/ai/core/index";
+import type { ProjectMcpRef, ProviderTurnParams, TurnImage } from "@/features/ai/core/index";
 import { isInsideAnyLoose } from "@/foundation/core/system/paths";
 import type { TurnContext, TurnContributor, TurnParts, TurnRun, TurnRunPatch } from "./contributor";
 
@@ -16,6 +16,7 @@ export interface CollectedParts {
   readOnlyDirs: string[];
   writableDirs: string[];
   hiddenDirs: string[];
+  stoppedMcps: ProjectMcpRef[];
   systemPrompt: string;
   turnContext: string | null;
   gate: ToolGate | null;
@@ -64,9 +65,12 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
     return from[0]?.parts[key];
   };
   const arounds = given.flatMap((g) => (g.parts.around ? [g.parts.around] : []));
+  // 止める MCP は設定ファイルと名前で 1 つずつ
+  const stoppedMcps = [...new Map(given.flatMap((g) => g.parts.stoppedMcps ?? []).map((m) => [`${m.file}\u0000${m.name}`, m])).values()];
   return {
     env: Object.assign({}, ...given.map((g) => g.parts.env ?? {})) as Record<string, string>,
     ...collected,
+    stoppedMcps,
     systemPrompt: joinSections(given.flatMap((g) => g.parts.promptSections ?? [])),
     turnContext: appendSections(null, ...given.map((g) => g.parts.turnContext ?? null)),
     gate: single("gate") ?? null,
@@ -99,6 +103,7 @@ export function toProviderParams(
     fastMode: chat.fast_mode,
     autoCompactPct: run.autoCompactPct,
     additionalDirectories: parts.readableDirs,
+    ...(parts.stoppedMcps.length > 0 ? { stoppedMcps: parts.stoppedMcps } : {}),
     sandbox: parts.sandbox,
     sandboxOff: parts.sandboxOff,
     compact: run.compact,

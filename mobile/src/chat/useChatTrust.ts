@@ -1,5 +1,5 @@
 // チャットのプロジェクトの信頼と、作業場所で見つけた AI の設定（入力欄の上の帯）。開いたとき・つながるたび・作業が終わるたびに読み直し
-// （AI が設定を書き足すことがある）、信頼が変わったら本体の知らせ（project_trust）で入れ替える。信頼の API のない前の版の本体では null のまま（帯を出さない）
+// （AI が設定を書き足すことがある）、信頼と止めて始めた MCP が変わったら本体の知らせ（project_trust・chat_mcps_stopped）で入れ替える。信頼の API のない前の版の本体では null のまま（帯を出さない）
 import { useEffect, useState } from "react";
 import type { ChatTrust } from "@shared/projectTrust/contract";
 import type { ProjectTrust } from "@shared/projectTrust/types";
@@ -18,6 +18,8 @@ export function useChatTrust(session: HostSession | null, chatId: number, runnin
     const offOpen = session.onOpen(load);
     const offEvent = session.onEvent((e) => {
       if (e.type === "project_trust") setValue((v) => (v && v.trust.project_id === e.trust.project_id ? { ...v, trust: e.trust } : v));
+      // 作業が止めて始めた MCP（「止めて始めました」の帯）
+      if (e.type === "chat_mcps_stopped" && e.chat_id === chatId) setValue((v) => (v ? { ...v, stopped: e.mcps } : v));
     });
     return () => {
       offOpen();

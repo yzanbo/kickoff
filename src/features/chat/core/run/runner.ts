@@ -15,7 +15,7 @@ import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
 import type { ChatAttachments, ChatDetachPort, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "@/features/chat/core/ports";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
-import type { AgentProvider, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
+import type { AgentProvider, ProjectMcpRef, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
 import type { TrashCommand } from "@/features/trash/core/index";
 import type { McpToolHost } from "@/foundation/core/aiTools/host";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
@@ -186,6 +186,17 @@ export function createChatRunner(deps: RunnerDeps) {
         if (!hold?.awaits) shell.trustAsks.withdraw(run.chatId);
         if (!hold && !run.busy) shell.dispatch(run.chatId, { type: "send_next" });
       }
+    },
+
+    /**
+     * 止めて始めた作業場所の MCP を、作業中のチャットで起動する（利用者が使うに変えたとき）。作業していない・途中で起動できない AI なら何もしない
+     * （次の作業から起動する）。起動を頼めたら true
+     */
+    startMcps(chatId: number, mcps: ProjectMcpRef[]): boolean {
+      const control = shell.runs.peek(chatId)?.handle?.control;
+      if (!control?.startMcps) return false;
+      control.startMcps(mcps);
+      return true;
     },
 
     /**

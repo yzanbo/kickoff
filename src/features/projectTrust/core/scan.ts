@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CONFIG_PLACES, FOUND_FILES_MAX, type FoundConfig } from "@shared/projectTrust/types";
 import type { ProviderId } from "@shared/settings/types";
-import { claudePlugins, codexNotify, commandsIn, mcpsIn, parseConfig, serversOf, type FoundAt } from "./parse";
+import { claudeDisabledMcpjson, claudePlugins, codexNotify, commandsIn, mcpsIn, parseConfig, serversOf, type FoundAt } from "./parse";
 
 /** 1 つの設定ファイルを読む上限（バイト。超えたら読めないものとして並べる） */
 const FILE_MAX = 1024 * 1024;
@@ -13,7 +13,8 @@ const PLUGINS_MAX = 20;
 /** そのほかのファイルを探す深さの上限（置き場の中のフォルダの段数） */
 const WALK_DEPTH = 4;
 
-type Found = Omit<FoundConfig, "places" | "files" | "more_files">;
+/** 読んでいる途中のもの（claudeDisabled: Claude の設定が止めている .mcp.json の MCP の名前。最後に外して返さない） */
+type Found = Omit<FoundConfig, "places" | "files" | "more_files"> & { claudeDisabled: string[] };
 
 /** 読む設定ファイル（作業場所からの相対パス・AI・形・読んだ値から拾うもの） */
 interface ConfigReader {
@@ -26,6 +27,7 @@ interface ConfigReader {
 const claudeSettings = (value: unknown, at: FoundAt, out: Found) => {
   out.hooks.push(...commandsIn(value, at));
   out.plugins.push(...claudePlugins(value, at));
+  out.claudeDisabled.push(...claudeDisabledMcpjson(value));
 };
 const hooksOnly = (value: unknown, at: FoundAt, out: Found) => void out.hooks.push(...commandsIn(value, at));
 const mcpJson = (value: unknown, at: FoundAt, out: Found) => void out.mcps.push(...mcpsIn(serversOf(value, "mcpServers"), at));
@@ -110,12 +112,16 @@ function walkFiles(dir: string, rel: string, depth: number, read: Set<string>, a
 /** 作業場所の AI の設定（置き場がなければ空。読むだけで、どの CLI も動かさない） */
 export function scanWorkplace(dir: string): FoundConfig {
   const places = CONFIG_PLACES.filter((place) => fs.existsSync(path.join(dir, place)));
-  const out: Found = { hooks: [], mcps: [], plugins: [], unreadable: [] };
+  const out: Found = { hooks: [], mcps: [], plugins: [], unreadable: [], claudeDisabled: [] };
   const acc = { files: [] as string[], more: false };
-  if (places.length === 0) return { places, ...out, files: acc.files, more_files: false };
+  if (places.length === 0) return { places, hooks: [], mcps: [], plugins: [], unreadable: [], files: acc.files, more_files: false };
   const read = new Set<string>();
   for (const reader of READERS) readConfig(dir, reader, out, read);
   readAgyPlugins(dir, out, read);
   for (const place of places) if (place !== ".mcp.json") walkFiles(dir, place, 1, read, acc);
-  return { places, ...out, files: acc.files, more_files: acc.more };
+  // Claude の設定が止めている .mcp.json の MCP は起動しないので数えない（設定ファイル自身が止めているものと同じ）
+  const { claudeDisabled, ...found } = out;
+  const disabled = new Set(claudeDisabled);
+  const mcps = found.mcps.filter((m) => !(m.provider === "claude" && m.file === ".mcp.json" && disabled.has(m.name)));
+  return { places, ...found, mcps, files: acc.files, more_files: acc.more };
 }

@@ -64,6 +64,15 @@ export function startHoldOf(input: TrustInput): StartHold | null {
   return banner.kind;
 }
 
+/**
+ * 作業を始めるときに止める MCP（1 つずつ止められる AI の、まだ答えていない・使わないにしたもの。止められない AI はそもそも始めないので空。
+ * 信頼していない・未確認のプロジェクトでは作業を始めないので空）
+ */
+export function stoppedMcpsOf(input: TrustInput): FoundMcp[] {
+  if (!input.stopsEach || input.trust !== "trusted") return [];
+  return [...pendingMcps(input.found, input.decisions, input.provider), ...skippedMcps(input.found, input.decisions, input.provider)];
+}
+
 /** 人の答えを待つ理由か（チャットを回答待ちにする。信頼していない・使わないにしたは、答えを変えるまで待たない） */
 export const awaitsAnswer = (hold: StartHold): boolean => hold === "ask" || hold === "new_mcps";
 

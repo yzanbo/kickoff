@@ -11,6 +11,7 @@ export type {
   HookEvent,
   HookInput,
   McpHttpServerConfig,
+  McpServerConfig,
   Options,
   PermissionResult,
   PermissionUpdate,

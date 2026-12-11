@@ -11,6 +11,7 @@
   "chat_events_deleted",
   "chat_image_hosts",
   "chat_live",
+  "chat_mcps_stopped",
   "chat_subagent",
   "child_card",
   "child_handoff_due",

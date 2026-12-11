@@ -8,6 +8,7 @@ import { createInputChannel } from "./input";
 import { createPreCompactGate, preCompactHook } from "./preCompact";
 import { createCanUseTool } from "./approvals";
 import { mcpServersOf, toolAllowList } from "./mcpServers";
+import { mcpjsonNames, mcpStarter } from "./projectMcps";
 import { agentSpawnNotes } from "./spawnNotes";
 import { agentEnv, claudeAuthEnv } from "./env";
 import { autoCompactEnv } from "./internals";
@@ -25,11 +26,18 @@ export interface ClaudeRunDeps {
   executable: string | undefined;
 }
 
-/** SDK に渡す設定（ファストモード・権限の deny）。どちらもなければ渡さない */
-function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; permissions?: { deny: string[] } } } {
+/** SDK に渡す設定（ファストモード・権限の deny・止める .mcp.json の MCP）。どれもなければ渡さない */
+function settingsOf(params: ProviderTurnParams): { settings?: { fastMode?: true; permissions?: { deny: string[] }; disabledMcpjsonServers?: string[] } } {
   const deny = toDeniedTools(params.gate.hiddenDirs);
-  if (!params.fastMode && deny.length === 0) return {};
-  return { settings: { ...(params.fastMode ? { fastMode: true as const } : {}), ...(deny.length > 0 ? { permissions: { deny } } : {}) } };
+  const stopped = mcpjsonNames(params.stoppedMcps);
+  if (!params.fastMode && deny.length === 0 && stopped.length === 0) return {};
+  return {
+    settings: {
+      ...(params.fastMode ? { fastMode: true as const } : {}),
+      ...(deny.length > 0 ? { permissions: { deny } } : {}),
+      ...(stopped.length > 0 ? { disabledMcpjsonServers: stopped } : {}),
+    },
+  };
 }
 
 export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnParams, cb: ProviderCallbacks, signal: AbortSignal): Promise<ProviderTurnResult> {
@@ -63,6 +71,9 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
   // Claude Code のプロセスの pid を知らせる（コアのプロセスが落ちたときに、メインが作り直す前に止める）
   const spawnNotes = agentSpawnNotes(params.onAgentSpawned);
   const sandbox = claudeSandboxOption(params.sandbox, params.sandboxOff);
+  // Claude Code の環境（自動圧縮を始める使用率を決めていれば渡す。API キーで動かす設定ならキーを渡す = agentEnv はプランで動かすため鍵の環境変数を外すので、そのあとに重ねる）。
+  // 途中で起動する .mcp.json の MCP の変数も、この環境で開く
+  const env = { ...agentEnv(), ...autoCompactEnv(params.autoCompactPct), ...params.env, ...claudeAuthEnv(params.auth) };
   try {
     const q = deps.query({
       prompt: input.messages,
@@ -88,9 +99,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
         canUseTool,
         resume: params.resumeSessionId ?? undefined,
         abortController,
-        // 自動圧縮を始める使用率を決めていれば渡す（決めていなければ Claude Code の既定）
-        // API キーで動かす設定なら、キーを渡す（agentEnv はプランで動かすため鍵の環境変数を外すので、そのあとに重ねる）
-        env: { ...agentEnv(), ...autoCompactEnv(params.autoCompactPct), ...params.env, ...claudeAuthEnv(params.auth) },
+        env,
         pathToClaudeCodeExecutable: deps.executable,
         hooks: mergeHooks(turnHooks(params), effortHooks((event) => cb.emit(event)), {
           ...(preCompact ? { PreCompact: [preCompactHook(preCompact)] } : {}),
@@ -105,8 +114,8 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
       },
     });
 
-    // 作業中の発言の足し方と、裏の作業の止め方を Runner に渡す
-    cb.control?.({ tell: push, stopTask: (taskId) => q.stopTask(taskId) });
+    // 作業中の発言の足し方と、裏の作業の止め方と、止めて始めた MCP の起動の仕方を Runner に渡す
+    cb.control?.({ tell: push, stopTask: (taskId) => q.stopTask(taskId), startMcps: mcpStarter(q, params.cwd, env) });
     // 思考の時間を測る（流れてくる途中経過で始まりと終わりを見る）
     const messageState = createMessageState();
     // 裏で動いている作業と、メインの返答が終わったか（変わったときだけ知らせる）

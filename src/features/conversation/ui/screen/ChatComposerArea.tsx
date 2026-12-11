@@ -65,7 +65,7 @@ export function ChatComposerArea({
     openCreatedChild(await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: chat.id }, body: { text, attachments, quote: null, inherit, event_id: null } }));
   };
   // プロジェクトの信頼の帯（信頼するか・増えた MCP を使うか決めるまで、入力欄からは送れない。読むことはできる）
-  const trust = useTrustGate({ projectId: chat.project_id, worktree: chat.worktree_path, provider: chat.provider });
+  const trust = useTrustGate({ projectId: chat.project_id, worktree: chat.worktree_path, provider: chat.provider, chatId: chat.id });
   // 定型文の帯の「すぐ送る」: 入力欄の文はそのままにして、定型文だけを送る（作業中・送信待ちがあれば、入力欄から送るのと同じく送信待ちの送り方に従う）。
   // 信頼の帯で送れない間は、音声モードで起こした文を送らずに入力欄へ入れる（定型文の帯は入れるだけになる）
   const sendSnippet = (text: string) => (trust.blocked ? Promise.resolve(appendToDraft(chat.id, text)) : send.sendOther(text, []));

@@ -42,6 +42,14 @@ export function mcpServerOverrides(tools: ToolEndpoint[], permissionMode: Provid
 }
 
 /**
+ * 作業場所の MCP サーバーを止める上書き（tables: リポジトリの .codex/config.toml から写した、止める MCP の表。projectMcps.ts の stoppedServerTables）。
+ * 表を写さずに enabled = false だけを渡すと、Codex が上書きの層だけで表を確かめて失敗するので、表ごと渡す
+ */
+export function stoppedMcpOverrides(tables: Record<string, Record<string, JsonValue>>): Record<string, JsonValue> {
+  return Object.fromEntries(Object.entries(tables).map(([name, table]) => [`mcp_servers.${name}`, { ...table, enabled: false }]));
+}
+
+/**
  * 書けるフォルダ（Bash の砂場の一覧。作業場所は Codex が自分で入れる）。一時フォルダを外すとき（tempDirOf）は、書かせないフォルダを中に持つもの
  * （砂場の一覧に入っている /private/tmp・$TMPDIR の実体）も渡さない（:slash_tmp を外しても、書けるフォルダに名前で渡せば書ける）
  */
@@ -179,9 +187,10 @@ const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 /**
  * thread/start・thread/resume の上書き。承認は on-request、守りは PreToolUse のフック（フックを信頼した覚えは turn.ts が足す）、砂場は権限プロファイル（codexPermissions）。
  * システムプロンプトに足す文は developer_instructions（Codex の既定の指示は残す）。API キーで動かすときは、子プロセスから鍵の環境変数を外す既定を強める。
- * profileName は実行ごとの newCodexProfileName（フックの信頼を聞く一時のスレッドと本物のスレッド・ターンで同じ名前を使う）
+ * profileName は実行ごとの newCodexProfileName（フックの信頼を聞く一時のスレッドと本物のスレッド・ターンで同じ名前を使う）。
+ * stoppedTables は止める作業場所の MCP の表（フックの信頼を聞く一時のスレッドでも起動させない）
  */
-export function threadOverrides(params: ProviderTurnParams, profileName: string): ThreadOverrides {
+export function threadOverrides(params: ProviderTurnParams, profileName: string, stoppedTables: Record<string, Record<string, JsonValue>> = {}): ThreadOverrides {
   const apiKey = params.auth?.mode === "api_key";
   const envSet = shellEnvSet(params);
   const permissions = codexPermissions(params, profileName);
@@ -194,12 +203,13 @@ export function threadOverrides(params: ProviderTurnParams, profileName: string)
     developerInstructions: params.systemPrompt || null,
     config: {
       ...mcpServerOverrides(params.tools ?? [], params.permissionMode),
+      ...stoppedMcpOverrides(stoppedTables),
       ...hookConfig(),
       ...permissions.config,
       "shell_environment_policy.exclude": HIDDEN_FROM_COMMANDS,
       // 作業フォルダの信頼を毎回こちらから伝える（伝えないと Codex が利用者の config.toml に「信頼済みのプロジェクト」の欄を書き足し続ける）。
-      // 値は Kickoff に登録したプロジェクトを信頼する（リポジトリの .codex/ も読む）。信頼するかどうかの決まりは Claude と共通で、まだ決めていない。
-      // パスに「.」が入っても区切らないよう入れ子で渡す
+      // Kickoff はリポジトリに AI の設定の置き場（.codex など）があれば、利用者が信頼したプロジェクトでだけ AI を動かすので、いつも信頼する
+      // （リポジトリの .codex/ も読む。まだ答えていない・使わないにした MCP は stoppedTables で止める）。パスに「.」が入っても区切らないよう入れ子で渡す
       projects: { [params.cwd]: { trust_level: "trusted" } },
       ...(apiKey ? { "shell_environment_policy.ignore_default_excludes": false } : {}),
       ...(Object.keys(envSet).length > 0 ? { "shell_environment_policy.set": envSet } : {}),

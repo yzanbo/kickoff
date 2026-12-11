@@ -122,6 +122,14 @@ test("AI に読ませない場所（hiddenDirs）の中は、どの contributor 
   assert.deepEqual(got.hiddenDirs, ["/notes/_ai-hidden"]);
 });
 
+test("止める MCP は出したものを全部、設定ファイルと名前で 1 つずつにしてつなぐ", async () => {
+  const db = { file: ".mcp.json", name: "db" };
+  const codexDb = { file: ".codex/config.toml", name: "db" };
+  const got = await collectTurnParts([part("trust", 0, { stoppedMcps: [db, codexDb] }), part("other", 10, { stoppedMcps: [db] }), part("none", 20, null)], ctx);
+  assert.deepEqual(got.stoppedMcps, [db, codexDb]);
+  assert.deepEqual((await collectTurnParts([part("none", 0, null)], ctx)).stoppedMcps, []);
+});
+
 test("turnProjects: 同じ実行の中では、どの contributor から引いても一覧を 1 回だけ読んで同じものを返す", () => {
   const kept = new Map<string, unknown>();
   const perTurn = <T,>(key: string, init: () => T): T => (kept.has(key) ? (kept.get(key) as T) : (kept.set(key, init()), kept.get(key) as T));

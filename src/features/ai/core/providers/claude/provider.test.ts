@@ -1,6 +1,8 @@
 // Claude のプロバイダーの実行（run）を偽の SDK で確かめる（本物の Claude Code・アカウントは使わない）
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { PERMISSION_MODES } from "@shared/settings/types";
 import { fakeClaudeSdk, type FakeClaudeSdk } from "@/features/ai/core/testing/fakeClaudeSdk";
@@ -157,6 +159,34 @@ test("tell と裏の作業: 足した発言は uuid 付きで入力に届き、s
   assert.equal(q.received[1].uuid, "u-2");
   await rec.control()!.stopTask("task-1");
   assert.deepEqual(q.stopTask, ["task-1"]);
+  q.finish();
+  await running;
+});
+
+test("作業場所の MCP を止める: .mcp.json の名前を設定の disabledMcpjsonServers に渡し、使うに変えたら同じ設定を setMcpServers で起動する（前に起動したものも一緒に）", async () => {
+  const cwd = tempDir();
+  const db = { command: "node", args: ["db.mjs"], env: { TOKEN: "${KICKOFF_TEST_UNSET_VAR:-none}" } };
+  fs.writeFileSync(path.join(cwd, ".mcp.json"), JSON.stringify({ mcpServers: { db, web: { type: "http", url: "https://example.test/mcp" } } }));
+  const fake = fakeClaudeSdk();
+  fake.onQuery = () => {};
+  const rec = recorder();
+  const stoppedMcps = [
+    { file: ".mcp.json", name: "db" },
+    { file: ".mcp.json", name: "web" },
+    { file: ".codex/config.toml", name: "other" },
+  ];
+  const running = provider(fake).run(turnParams({ cwd, stoppedMcps }), rec.cb, signal());
+  const q = await nextQuery(fake);
+  assert.deepEqual(q.options.settings, { disabledMcpjsonServers: ["db", "web"] });
+  await until(() => rec.control() !== null);
+  rec.control()!.startMcps?.([{ file: ".mcp.json", name: "db" }]);
+  rec.control()!.startMcps?.([
+    { file: ".mcp.json", name: "web" },
+    { file: ".mcp.json", name: "gone" },
+  ]);
+  await until(() => q.setMcpServers.length === 2);
+  assert.deepEqual(q.setMcpServers[0], { db: { ...db, env: { TOKEN: "none" } } });
+  assert.deepEqual(Object.keys(q.setMcpServers[1]!), ["db", "web"]);
   q.finish();
   await running;
 });

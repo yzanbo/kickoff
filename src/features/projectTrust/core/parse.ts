@@ -81,6 +81,9 @@ export function mcpsIn(servers: unknown, at: FoundAt): FoundMcp[] {
     .map(([name, v]) => ({ ...at, name, command: serverCommand(v) }));
 }
 
+/** Claude の設定の disabledMcpjsonServers（.mcp.json の MCP のうち、設定が止めているものの名前。Claude Code はどの設定の分も足し合わせて止める） */
+export const claudeDisabledMcpjson = (settings: unknown): string[] => (isRecord(settings) ? strings(settings.disabledMcpjsonServers) : []);
+
 /** Claude の設定の enabledPlugins（{ "名前@置き場": true }）で入れるプラグイン */
 export function claudePlugins(settings: unknown, at: FoundAt): FoundPlugin[] {
   const enabled = isRecord(settings) && isRecord(settings.enabledPlugins) ? settings.enabledPlugins : {};

@@ -19,7 +19,13 @@ export type TrustService = ReturnType<typeof trustService>;
  * changed: 信頼・覚えた MCP が変わった・チャットの帯を読み直したとき（chatId を渡せばそのチャットだけ）。chat が信頼で止めていた送信待ちを見直す
  * （始められるようになったら送り、答えを待たない理由に変わったら回答待ちを外す）
  */
-export function trustService(d: { store: TrustStore; projectOf: (id: number) => Project | undefined; changed: (projectId: number, chatId?: number) => void }) {
+export function trustService(d: {
+  store: TrustStore;
+  projectOf: (id: number) => Project | undefined;
+  /** チャットのいまか最後の作業が止めて始めた MCP（stopped.ts） */
+  stoppedOf: (chatId: number) => McpRef[];
+  changed: (projectId: number, chatId?: number) => void;
+}) {
   /** 作業場所で見つけたもの（共通は Kickoff が用意する作業フォルダなので見ない = いつも空） */
   const foundIn = (project: Project, dir: string): FoundConfig => (isUserProject(project) ? scanWorkplace(dir) : noFound());
   const requireUser = (project: Project) => {
@@ -31,7 +37,7 @@ export function trustService(d: { store: TrustStore; projectOf: (id: number) => 
     /** チャットの帯に要るもの（プロジェクトがなければ空。ゴミ箱のプロジェクトのチャットは引けないので、来るのはあるものだけ） */
     chatTrust(chat: Chat): ChatTrust {
       const project = d.projectOf(chat.project_id);
-      const trust: ChatTrust = { trust: d.store.get(chat.project_id), found: project ? foundIn(project, workdirOf(chat, project)) : noFound() };
+      const trust: ChatTrust = { trust: d.store.get(chat.project_id), found: project ? foundIn(project, workdirOf(chat, project)) : noFound(), stopped: d.stoppedOf(chat.id) };
       // 開いた・戻ったときに作業場所を読み直すので、ほかで作業場所が変わって（MCP を外した・切り替えた）始められるようになった送信待ちも、ここで送る
       d.changed(chat.project_id, chat.id);
       return trust;

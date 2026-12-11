@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import type { Chat } from "@shared/chat/types";
 import { until } from "@/foundation/core/testing/until";
 import { setup } from "@/app/core/testing/testServer";
@@ -91,6 +91,35 @@ test("増えた MCP: 1 つずつ止められる AI（Claude）は待たずに始
   assert.deepEqual(await queuedTexts(ctx, agy.id), ["agy で"]);
   await api("POST /api/projects/:projectId/trust/mcps", { params: { projectId: project.id }, body: { answers: [{ file: ".agents/mcp_config.json", name: "web", answer: "use" }] } });
   await untilSent(ctx, agy.id, "agy で");
+});
+
+test("止めて始める: まだ答えていない・使わないにした MCP を作業に渡して帯に知らせ、作業中に使うと答えたらその MCP の起動を頼む。次の作業からは使うものを止めない", async () => {
+  const ctx = setup({ features: ["projectTrust"] });
+  const { api, project, provider, bus } = ctx;
+  const db = { file: ".mcp.json", name: "db" };
+  const web = { file: ".mcp.json", name: "web" };
+  await api("PUT /api/projects/:projectId/trust", { params: { projectId: project.id }, body: { trust: "trusted", mcps: [] } });
+  writeMcpJson(project.repo_path, ["db", "web"]);
+  await api("POST /api/projects/:projectId/trust/mcps", { params: { projectId: project.id }, body: { answers: [{ ...web, answer: "skip" }] } });
+  const told: unknown[] = [];
+  onTestFinished(bus.subscribe((e) => void (e.type === "chat_mcps_stopped" && told.push(e.mcps))));
+
+  const release = provider.hold();
+  const chat = await newChat(ctx, "止めて始める", "claude");
+  await until(() => provider.prompts.some((p) => p.includes("止めて始める")));
+  assert.deepEqual(provider.lastStoppedMcps, [db, web]);
+  assert.deepEqual(told, [[db, web]]);
+  assert.deepEqual((await api("GET /api/chats/:chatId/trust", { params: { chatId: chat.id } })).body.stopped, [db, web]);
+  await api("POST /api/projects/:projectId/trust/mcps", { params: { projectId: project.id }, body: { answers: [{ ...db, answer: "use" }] } });
+  assert.deepEqual(provider.startedMcps, [db]);
+  assert.deepEqual(told.at(-1), [web]);
+  release();
+  await untilSent(ctx, chat.id, "止めて始める");
+
+  await api("POST /api/chats/:chatId/messages", { params: { chatId: chat.id }, body: { text: "次", when: "now" } });
+  await untilSent(ctx, chat.id, "次");
+  assert.deepEqual(provider.lastStoppedMcps, [web]);
+  assert.equal(told.length, 2);
 });
 
 test("作業場所が変わって始められるようになった送信待ちは、チャットの帯を読み直したときに送る（MCP の設定を外した）", async () => {

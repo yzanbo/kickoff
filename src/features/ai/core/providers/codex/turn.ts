@@ -13,6 +13,7 @@ import type { CodexErrorInfo, RateLimitsUpdatedNotification, ThreadItem, ThreadR
 import { StdioRpcError, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { createPreToolUseHandler } from "./preToolUse";
 import { openSession } from "./session";
+import { stoppedServerTables } from "./projectMcps";
 import { createCodexEffortTracker } from "./effort";
 
 /** app-server 0.169 の thread/resume が返す、対象 ID の履歴なしを示す応答だけを認める。 */
@@ -171,7 +172,7 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
       onClosed: (reason) => finish({ id: turnId ?? "", status: "failed", error: { message: reason, codexErrorInfo: null, additionalDetails: null } }),
     });
     if (compactOnly && !threadId) return { status: "failed", sessionId: null, error: "まだ圧縮する会話がありません" };
-    const base = threadOverrides(params, newCodexProfileName());
+    const base = threadOverrides(params, newCodexProfileName(), stoppedServerTables(params.cwd, params.stoppedMcps));
     const overrides = withHookTrust(base, await kickoffHookTrust(rpc, base));
     const opened = threadId
       ? await rpc.request<ThreadResponse>("thread/resume", { ...overrides, threadId, excludeTurns: true } satisfies ThreadResumeParams)

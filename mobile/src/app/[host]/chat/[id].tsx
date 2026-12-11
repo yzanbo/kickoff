@@ -24,7 +24,7 @@ import { isCommonProjectIn } from "@shared/projects/kinds";
 import { childCallsOf } from "@shared/childChats/calls";
 import { providerCan } from "@shared/ai/providers";
 import { blockReason, type TrustRequest } from "@shared/projectTrust/banner";
-import { trustBannerOf } from "@shared/projectTrust/found";
+import { mcpKey, trustBannerOf } from "@shared/projectTrust/found";
 import type { HandoffVia } from "@shared/chat/chatEvent";
 import { answeredByCard } from "@shared/chat/approvalTypes";
 import { childCardView, withChildCards } from "../../../lib/childCards";
@@ -64,7 +64,10 @@ export default function ChatScreen() {
   const notice = restrictions ? restrictionNotice(restrictions.sandboxEnabled, restrictions.editScopeEnabled) : "";
   // プロジェクトの信頼の帯（パソコンと同じ決まり。信頼するか・増えた MCP を使うか決めるまで送れない。届くまでは出さない）
   const trust = useChatTrust(session, chatId, running);
-  const banner = chat && trust.value ? trustBannerOf({ trust: trust.value.trust.trust, found: trust.value.found, decisions: trust.value.trust.mcps, provider: chat.provider, stopsEach: providerCan(chat.provider, "mcp_stop_each") }) : null;
+  const banner =
+    chat && trust.value
+      ? trustBannerOf({ trust: trust.value.trust.trust, found: trust.value.found, decisions: trust.value.trust.mcps, provider: chat.provider, stopsEach: providerCan(chat.provider, "mcp_stop_each") }, new Set(trust.value.stopped.map(mcpKey)))
+      : null;
   const providerLabel = chat ? PROVIDER_LABELS[chat.provider] : "";
   const sendTrust = async (request: TrustRequest) => {
     if (!client || !chat) return;

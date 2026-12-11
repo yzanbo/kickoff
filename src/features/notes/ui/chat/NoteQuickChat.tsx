@@ -154,7 +154,7 @@ function NoteQuickComposer({
   });
   const busy = chat?.status === "running";
   // プロジェクトの信頼の帯（信頼するか・増えた MCP を使うか決めるまで送れない）
-  const trust = useTrustGate({ projectId, worktree: chat?.worktree_path ?? null, provider: options.provider });
+  const trust = useTrustGate({ projectId, worktree: chat?.worktree_path ?? null, provider: options.provider, chatId: chat?.id });
   // 停止を押して、止まるのを待っている（止まったら戻す）
   const [stopping, setStopping] = useState(false);
   useEffect(() => {

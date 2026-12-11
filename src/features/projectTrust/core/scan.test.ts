@@ -52,6 +52,21 @@ test("3 つの AI の置き場から、フック・MCP・プラグイン・そ�
   assert.deepEqual(found.unreadable, []);
 });
 
+test("設定が止めている MCP は数えない（Codex の enabled = false・Claude の設定の disabledMcpjsonServers。どの設定ファイルの分も足し合わせる）", () => {
+  const found = scanWorkplace(
+    workplace({
+      ".mcp.json": JSON.stringify({ mcpServers: { a: { command: "a" }, b: { command: "b" }, c: { command: "c" } } }),
+      ".claude/settings.json": JSON.stringify({ disabledMcpjsonServers: ["a"] }),
+      ".claude/settings.local.json": JSON.stringify({ disabledMcpjsonServers: ["b"] }),
+      ".codex/config.toml": '[mcp_servers.off]\ncommand = "off"\nenabled = false\n\n[mcp_servers.a]\ncommand = "a"\n',
+    }),
+  );
+  assert.deepEqual(found.mcps.map((m) => [m.file, m.name]), [
+    [".mcp.json", "c"],
+    [".codex/config.toml", "a"],
+  ]);
+});
+
 test("壊れた設定は読めないものとして並べ、ファイルが多ければ上限で止める", () => {
   const many = Object.fromEntries(Array.from({ length: FOUND_FILES_MAX + 5 }, (_, i) => [`.claude/skills/s${String(i).padStart(3, "0")}.md`, "x"]));
   const found = scanWorkplace(workplace({ ...many, ".mcp.json": "{ broken" }));
