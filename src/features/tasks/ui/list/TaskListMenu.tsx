@@ -1,10 +1,12 @@
 import { taskTitle } from "@shared/chat/chatTask";
+import { candidatesInFolder } from "@/features/tasks/ui/boardModel";
 import type { CandidateItem, PendingFolder, TaskSummary } from "@shared/tasks/types";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { deleteTask, moveTaskState, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
 import { stateActionsOf } from "@/features/tasks/ui/taskStateModel";
+import { addCandidateFolder, renameCandidateFolder, trashCandidateFolder } from "./candidateFolderActions";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskListState } from "./useTaskList";
 
@@ -83,10 +85,57 @@ function PendingItems({ s, folder }: { s: TaskListState; folder: PendingFolder }
   ]);
 }
 
+/** 「タスク候補」の大見出しの行の右クリック: 直下にタスク候補を入れる・フォルダを作る */
+function CandidatesItems({ s }: { s: TaskListState }) {
+  return menuGroups([
+    [
+      <MenuItem key="add" onSelect={() => void s.add(null)}>
+        タスク候補を入れる
+      </MenuItem>,
+      <MenuItem key="folder" onSelect={() => void addCandidateFolder(s.projectId, null)}>
+        フォルダを作る…
+      </MenuItem>,
+    ],
+  ]);
+}
+
+/** タスク候補の中のフォルダの行の右クリック: ここにタスク候補を入れる・中にフォルダを作る・名前を変える・フォルダを消す（中の候補ごとゴミ箱へ） */
+function FolderItems({ s, heading }: { s: TaskListState; heading: string }) {
+  const { projectId } = s;
+  return menuGroups([
+    [
+      <MenuItem key="add" onSelect={() => void s.add(heading)}>
+        ここにタスク候補を入れる
+      </MenuItem>,
+      <MenuItem key="folder" onSelect={() => void addCandidateFolder(projectId, heading)}>
+        中にフォルダを作る…
+      </MenuItem>,
+      <MenuItem key="rename" onSelect={() => void renameCandidateFolder(projectId, heading)}>
+        名前を変える…
+      </MenuItem>,
+    ],
+    [
+      <MenuItem key="trash" danger onSelect={() => void trashCandidateFolder(projectId, heading, s.board.data ? candidatesInFolder(s.board.data, heading) : 0)}>
+        フォルダを消す…
+      </MenuItem>,
+    ],
+  ]);
+}
+
 /** メニューの読み上げの名前 */
 function menuLabelOf(target: ListMenuTarget): string {
-  if (target.kind === "task") return `タスク「${taskTitle(target.task)}」`;
-  return target.kind === "candidate" ? `候補「${target.item.name}」` : `取り込み待ち「${target.folder.folder}」`;
+  switch (target.kind) {
+    case "task":
+      return `タスク「${taskTitle(target.task)}」`;
+    case "candidate":
+      return `候補「${target.item.name}」`;
+    case "pending":
+      return `取り込み待ち「${target.folder.folder}」`;
+    case "candidates":
+      return "タスク候補";
+    case "folder":
+      return `フォルダ「${target.heading}」`;
+  }
 }
 
 /** 一覧の行の右クリックのメニュー */
@@ -99,6 +148,8 @@ export function TaskListMenu({ s }: { s: TaskListState }) {
       {target.kind === "task" && <TaskItems s={s} task={target.task} />}
       {target.kind === "candidate" && <CandidateItems s={s} item={target.item} />}
       {target.kind === "pending" && <PendingItems s={s} folder={target.folder} />}
+      {target.kind === "candidates" && <CandidatesItems s={s} />}
+      {target.kind === "folder" && <FolderItems s={s} heading={target.heading} />}
     </PopupMenu>
   );
 }

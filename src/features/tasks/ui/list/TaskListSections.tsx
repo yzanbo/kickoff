@@ -1,11 +1,12 @@
 import type { DragEvent } from "react";
-import { BellDot, ClipboardList, FileText, Folder, FolderX, Lightbulb } from "lucide-react";
+import { BellDot, ClipboardList, FileText, Folder, FolderX, Lightbulb, Plus } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { FOLD_ROW, FoldSection, type FoldLook } from "@/foundation/ui/kit/FoldHead";
+import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
@@ -123,7 +124,14 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
   );
 }
 
-/** 「タスク候補」の大見出し（直下の候補 → フォルダごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。押されていない確かめのある候補があるときだけ、まだ押されていない確かめを読む */
+/** 見出しの行の右端の「＋」（heading のフォルダに入れる。null はタスク候補の直下） */
+function AddCandidateButton({ s, heading }: { s: TaskListState; heading: string | null }) {
+  const label = heading === null ? "タスク候補を入れる" : `「${heading}」にタスク候補を入れる`;
+  return <IconButton icon={Plus} size="sm" iconSize={13} label={label} title={`${label}（思いついたことを、まずここに書いておけます）`} onClick={() => void s.add(heading)} />;
+}
+
+/**
+ * 「タスク候補」の大見出し（直下の候補 → フォルダごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。大見出しとフォルダの行は右端に「＋」と右クリック（空でも出す）。押されていない確かめのある候補があるときだけ、まだ押されていない確かめを読む */
 export function CandidateSection({ s, candidates }: { s: TaskListState; candidates: CandidateView }) {
   const { projectId } = s;
   const count = candidates.loose.length + candidates.headings.reduce((n, h) => n + h.items.length, 0);
@@ -133,12 +141,31 @@ export function CandidateSection({ s, candidates }: { s: TaskListState; candidat
   const candidateKey = foldKey.candidates(projectId);
   const closedKey = foldKey.closed(projectId);
   return (
-    <FoldSection look={FOLD_BIG} icon={Lightbulb} label="タスク候補" count={count} open={s.isOpen(candidateKey)} onToggle={() => s.toggle(candidateKey)}>
+    <FoldSection
+      look={FOLD_BIG}
+      icon={Lightbulb}
+      label="タスク候補"
+      count={count}
+      open={s.isOpen(candidateKey)}
+      onToggle={() => s.toggle(candidateKey)}
+      actions={<AddCandidateButton s={s} heading={null} />}
+      onContextMenu={(e) => s.menu.open(e, { kind: "candidates" })}
+    >
       {candidates.loose.map(row)}
       {candidates.headings.map(({ heading, items }) => {
         const key = foldKey.heading(projectId, heading);
         return (
-          <FoldSection key={heading} look={FOLD_ROW} icon={Folder} label={heading} count={items.length} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
+          <FoldSection
+            key={heading}
+            look={FOLD_ROW}
+            icon={Folder}
+            label={heading}
+            count={items.length}
+            open={s.isOpen(key)}
+            onToggle={() => s.toggle(key)}
+            actions={<AddCandidateButton s={s} heading={heading} />}
+            onContextMenu={(e) => s.menu.open(e, { kind: "folder", heading })}
+          >
             {items.length === 0 ? <p className="task-list-note muted small">候補はありません</p> : items.map(row)}
           </FoldSection>
         );

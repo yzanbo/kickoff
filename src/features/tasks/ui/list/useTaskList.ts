@@ -17,7 +17,14 @@ import { importPendingFolders, trashPendingFolder } from "./pendingActions";
 import { needsImportConfirm } from "./pendingModel";
 
 /** 右クリックした行 */
-export type ListMenuTarget = { kind: "task"; task: TaskSummary } | { kind: "candidate"; item: CandidateItem } | { kind: "pending"; folder: PendingFolder };
+export type ListMenuTarget =
+  | { kind: "task"; task: TaskSummary }
+  | { kind: "candidate"; item: CandidateItem }
+  | { kind: "pending"; folder: PendingFolder }
+  /** 「タスク候補」の大見出しの行 */
+  | { kind: "candidates" }
+  /** タスク候補の中のフォルダの行（heading はタスク候補のフォルダからの相対） */
+  | { kind: "folder"; heading: string };
 
 /** 打つのが止まってから探すまで（ms） */
 const SEARCH_DELAY_MS = 250;
@@ -34,7 +41,7 @@ export const foldKey = {
 
 /**
  * タスクの一覧の状態と操作: 一覧の店・検索（空でなければコアで探し、届くまで前の絞り込みのまま）・まとまりの開閉（検索の間は開いて見せる）・
- * 右クリック・「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、タスク候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
+ * 右クリック・タスク候補とフォルダの行の「＋」・行を押したとき（タスクは同じ欄で 1 件の画面、タスク候補はそのノート）・行の点（つながるチャットの状態。チャットの一覧の店から）
  */
 export function useTaskList(nav: TaskNav) {
   const { projectId } = nav;
@@ -82,9 +89,9 @@ export function useTaskList(nav: TaskNav) {
     stateOpenByDefault: (state: TaskState) => !isClosedState(state),
     openTask: nav.openTask,
     openCandidate,
-    /** 「＋」: タスク候補を作って開く */
-    add: async () => {
-      const item = await addCandidateItem(projectId);
+    /** 「＋」: タスク候補を作って開く（heading のフォルダの中。null は直下） */
+    add: async (heading: string | null = null) => {
+      const item = await addCandidateItem(projectId, heading);
       if (item) openCandidate(item);
     },
     /** 候補をタスク化して、その 1 件の画面を開く */

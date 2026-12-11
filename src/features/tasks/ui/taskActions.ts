@@ -33,10 +33,10 @@ async function loadClosingChoices(projectId: number, number: number): Promise<Cl
   return detail ? closingChoicesOf(detail.chats, worktrees) : NO_CLOSING_CHOICES;
 }
 
-/** 「＋」: タイトルを聞いてタスク候補（タスク候補/タイトル.md）を作る。作った候補を返す（開くのは呼ぶ側） */
-export async function addCandidateItem(projectId: number): Promise<CandidateItem | null> {
+/** 「＋」: タイトルを聞いてタスク候補（タスク候補/フォルダ/タイトル.md。heading が null なら直下）を作る。作った候補を返す（開くのは呼ぶ側） */
+export async function addCandidateItem(projectId: number, heading: string | null = null): Promise<CandidateItem | null> {
   const answer = await prompt({
-    title: "タスク候補を入れる",
+    title: heading === null ? "タスク候補を入れる" : `「${heading}」にタスク候補を入れる`,
     message: "思いついたことを、まずここに書いておけます。タイトルの .md を作って開きます。タスク化するかは、あとで決められます。",
     label: "タイトル",
     maxLength: TASK_NAME_MAX,
@@ -44,7 +44,7 @@ export async function addCandidateItem(projectId: number): Promise<CandidateItem
   });
   if (!answer) return null;
   try {
-    const item = await tasksApi("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: answer.value.trim() } });
+    const item = await tasksApi("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: answer.value.trim(), heading } });
     putCandidateItem(projectId, item);
     return item;
   } catch (e) {

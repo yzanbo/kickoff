@@ -57,6 +57,10 @@ export function boardView(board: TaskBoard, hits: TaskSearchResult | null, words
 /** 一覧に出すものがないか（検索の間は当たりがないか。タスク候補の見出しの行だけのときも空とみなし、空の画面の説明を出す） */
 export const isEmptyView = (view: BoardView): boolean => view.pending.length === 0 && (view.candidates === null || !hasCandidate(view.candidates)) && view.groups.length === 0;
 
+/** フォルダ（見出し）の中のタスク候補の数（入れ子のフォルダの中と、完了・取消も数える。フォルダを消す確かめに出す） */
+export const candidatesInFolder = (board: TaskBoard, heading: string): number =>
+  board.candidates.filter((i) => i.heading !== null && (i.heading === heading || i.heading.startsWith(`${heading}/`))).length;
+
 /** 操作の応答のタスクを一覧に入れる（同じ番号は置き換え、並びを直す） */
 export function withTask(board: TaskBoard, task: TaskSummary): TaskBoard {
   const tasks = [...board.tasks.filter((t) => t.number !== task.number), task].sort(compareTasks);

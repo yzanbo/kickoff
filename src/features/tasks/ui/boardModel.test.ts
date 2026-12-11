@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeCandidateItem, makePendingFolder, makeTaskBoard, makeTaskSummary } from "@shared/tasks/testing";
-import { boardView, isEmptyView, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
+import { boardView, candidatesInFolder, isEmptyView, withCandidateItem, withoutCandidateItem, withoutTask, withTask } from "./boardModel";
 
 const board = makeTaskBoard({
   tasks: [
@@ -58,6 +58,15 @@ test("一覧のまとめ方: 候補もフォルダもなくてもタスク候補
   assert.deepEqual(view.candidates, { loose: [], headings: [], closed: [] });
   assert.equal(isEmptyView(view), false);
   assert.equal(isEmptyView(boardView(makeTaskBoard(), null)), true);
+});
+
+test("フォルダの中のタスク候補の数: 入れ子の中と完了・取消も数え、名前の頭が同じだけのフォルダは数えない", () => {
+  const folders = makeTaskBoard({
+    candidates: [makeCandidateItem("案/a.md"), makeCandidateItem("案/中/b.md"), makeCandidateItem("案/c.md", { state: "done" }), makeCandidateItem("案2/d.md"), makeCandidateItem("e.md")],
+  });
+  assert.equal(candidatesInFolder(folders, "案"), 3);
+  assert.equal(candidatesInFolder(folders, "案/中"), 1);
+  assert.equal(candidatesInFolder(folders, "空"), 0);
 });
 
 test("一覧のまとめ方: 取り込み待ちはいちばん上に全部出し、検索の間は番号・名前・フォルダの名前で絞る（コアの検索に入らないため）", () => {
