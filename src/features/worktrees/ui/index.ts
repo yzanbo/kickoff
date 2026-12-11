@@ -3,4 +3,4 @@ export { useWorktreeEnv } from "./envStore";
 export { confirmRemoveWorktree, removeWorktreeInBackground } from "./removeWorktreeFlow";
 export { worktreePullRequests } from "./pullRequests";
 export { worktreesApi } from "./api/worktrees";
-export { noticeKey, openPrNotice, prNoticeRequest, useWorktreePrLookup, useWorktreePrNotices, worktreePrsStore } from "./prNoticeStore";
+export { openPrNotice, prNoticeRequest, useWorktreePrLookup, useWorktreePrNotices, worktreePrsStore } from "./prNoticeStore";

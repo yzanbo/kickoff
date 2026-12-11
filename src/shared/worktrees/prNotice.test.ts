@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { makeWorktreePrNotice } from "@shared/git/testing";
-import { defaultWorktreeAction, effectivePrChatAction, isPrNoticeChat, prNoticeBlocked, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
+import { defaultWorktreeAction, effectivePrChatAction, isPrNoticeChat, prNoticeBlocked, prNoticeKey, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
 
 const notice = (state: "MERGED" | "CLOSED") => makeWorktreePrNotice(12, { pr: { number: 12, title: "t", url: "u", state } });
 const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
@@ -14,6 +14,13 @@ test("PR の知らせ: 見出し・印・ワークツリーの扱いの初めの
   assert.equal(prNoticeMarkLabel({ ...notice("CLOSED"), cleaning: true }), "片付け中");
   assert.equal(defaultWorktreeAction(notice("MERGED")), "both");
   assert.equal(defaultWorktreeAction(notice("CLOSED")), "worktree");
+});
+
+test("PR の知らせ: キーはプロジェクト・ワークツリー・PR の番号で分ける", () => {
+  const n = makeWorktreePrNotice(12);
+  assert.equal(prNoticeKey(n), prNoticeKey(makeWorktreePrNotice(12, { cleaning: true, dismissed: true })));
+  assert.notEqual(prNoticeKey(n), prNoticeKey({ ...n, worktree: `${n.worktree}-2` }));
+  assert.notEqual(prNoticeKey(n), prNoticeKey(makeWorktreePrNotice(13)));
 });
 
 test("PR の知らせ: 片付けの対象は、そのプロジェクトのそのワークツリーの、アーカイブしていないチャット", () => {

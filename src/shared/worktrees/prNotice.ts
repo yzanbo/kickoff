@@ -27,6 +27,9 @@ export const prNoticeMarkLabel = (notice: WorktreePrNotice) => (notice.cleaning 
 export const defaultWorktreeAction = (notice: WorktreePrNotice): PrWorktreeAction => (notice.pr.state === "MERGED" ? "both" : "worktree");
 
 /** アーカイブ・削除をするチャット（親も入っている子チャットは、親と一緒に扱われるので除く） */
+/** 知らせを見分けるキー（プロジェクト・ワークツリー・PR の番号。Mac の開き直す頼みとスマホのボトムシートが同じ知らせかを見る） */
+export const prNoticeKey = (n: Pick<WorktreePrNotice, "project_id" | "worktree" | "pr">) => `${n.project_id}:${n.worktree}:${n.pr.number}`;
+
 /** その知らせのワークツリーのチャット（子チャットも。アーカイブしたものは除く = 片付けの対象。Mac とスマホとコアで同じ） */
 export const isPrNoticeChat = (chat: Pick<Chat, "project_id" | "worktree_path" | "archived_at">, notice: Pick<WorktreePrNotice, "project_id" | "worktree">) =>
   chat.project_id === notice.project_id && chat.worktree_path === notice.worktree && chat.archived_at === null;
