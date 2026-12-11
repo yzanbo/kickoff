@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { makeTaskStep } from "./testing";
-import { countSteps, progressCounts, progressKindOf, progressRatioOf, stepRounds, stepsIn } from "./steps";
+import { countSteps, isGoalStep, progressCounts, progressKindOf, progressRatioOf, stepRounds, stepsIn } from "./steps";
 
 const checked = "2026-12-01T00:00:00Z";
 const steps = [
@@ -41,4 +41,9 @@ test("回ごとのまとまり: 古い回から並べ、いまの回はステッ
   // 回が 1 つなら 1 つだけ（画面は回の見出しを出さない）
   assert.equal(stepRounds([makeTaskStep(1, "a")], 1).length, 1);
   assert.equal(stepRounds([], 1).length, 1);
+});
+
+test("完了条件の行: 実行のリストの最後の行だけ（レビューのリストにはない）", () => {
+  assert.deepEqual([0, 1, 2].map((i) => isGoalStep("run", i, 3)), [false, false, true]);
+  assert.deepEqual([0, 1, 2].map((i) => isGoalStep("review", i, 3)), [false, false, false]);
 });

@@ -6,6 +6,7 @@ import type { ProposalPayload, TaskStep } from "@shared/tasks/types";
 import {
   acceptBlock,
   closesTask,
+  currentRunSteps,
   editStepLines,
   candidateHasPending,
   linkRowOf,
@@ -34,6 +35,14 @@ test("問い: 種類ごと。戻す先はいまの状態から、タスク候補
   // 共通のチャットに出す、ほかのプロジェクトの確かめはプロジェクトの名前を前に付ける（タスクの確かめの問いは番号を持たないので変わらない）
   assert.equal(proposalQuestion(candidate, null, "kickoff"), "kickoff のタスク候補「幅を覚える」を取消にしますか？");
   assert.equal(proposalQuestion(proposal({ kind: "done" }), null, "kickoff"), "完了にしますか？");
+});
+
+test("確かめで見せるステップ: いまの回の実行のリストだけ（前の回・レビューのリストは入れない）", () => {
+  const detail = makeTaskDetail(1, {
+    task: makeTaskSummary(1, { round: 2 }),
+    steps: [makeTaskStep(1, "前の回"), makeTaskStep(2, "実行", { round: 2 }), makeTaskStep(3, "観点", { round: 2, kind: "review" }), makeTaskStep(4, "完了条件", { round: 2 })],
+  });
+  assert.deepEqual(currentRunSteps(detail).map((s) => s.id), [2, 4]);
 });
 
 test("押せるか: 済んだ確かめ・空の取消の理由・ステップのない「実行待ちにする」は押せない（ステップの数が分からない間は押せる）", () => {

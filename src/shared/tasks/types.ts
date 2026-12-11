@@ -11,7 +11,7 @@ export type { TaskState } from "@shared/chat/chatTask";
 /** 変えたのは人か AI か（記録・チェック・確かめ。ノートの操作の知らせと同じ値なので土台に置く） */
 export { ACTORS, ACTOR_LABELS, type Actor } from "@shared/foundation/actors";
 
-/** ステップ（やる順の区切り。回ごと・リストごとに、最後の行が完了条件） */
+/** ステップ（やる順の区切り。回ごとに実行・レビューの 2 つのリスト。実行のリストは最後の行が完了条件） */
 export interface TaskStep {
   id: number;
   text: string;

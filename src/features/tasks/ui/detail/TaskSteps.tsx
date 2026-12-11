@@ -2,7 +2,7 @@ import "./TaskSteps.css";
 import { useState } from "react";
 import { GripVertical, ListChecks, Square, SquareCheck, Trash2 } from "lucide-react";
 import { stepProgress } from "@shared/tasks/flow";
-import type { StepKind } from "@shared/tasks/steps";
+import { isGoalStep, type StepKind } from "@shared/tasks/steps";
 import { ACTOR_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskStep } from "@shared/tasks/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -66,7 +66,7 @@ function StepList({ projectId, detail, kind, steps }: { projectId: number; detai
       {steps.length > 0 && (
         <ol className="task-steps">
           {steps.map((step, i) => (
-            <StepRow key={step.id} s={s} step={step} goal={kind === "run" && i === steps.length - 1} />
+            <StepRow key={step.id} s={s} step={step} goal={isGoalStep(kind, i, steps.length)} />
           ))}
         </ol>
       )}
@@ -101,7 +101,7 @@ function PastList({ kind, steps }: { kind: StepKind; steps: readonly TaskStep[] 
             {step.checked_at ? <SquareCheck size={13} aria-label="チェック済み" /> : <Square size={13} className="muted" aria-label="チェックなし" />}
             <span className="task-step-text">
               <span className="task-step-label">{step.text}</span>
-              {kind === "run" && i === steps.length - 1 && <span className="task-step-goal muted small">完了条件</span>}
+              {isGoalStep(kind, i, steps.length) && <span className="task-step-goal muted small">完了条件</span>}
             </span>
             <CheckedBy step={step} />
           </li>

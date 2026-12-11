@@ -1,5 +1,5 @@
 import { Square, SquareCheck } from "lucide-react";
-import { stepsIn } from "@shared/tasks/steps";
+import { isGoalStep } from "@shared/tasks/steps";
 import type { TaskDetail, TaskProposal, TaskStep } from "@shared/tasks/types";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Notice } from "@/foundation/ui/kit/Notice";
@@ -8,10 +8,10 @@ import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { ChatLabel, TaskNumberChip, TaskStateBadge, useKnownChat } from "@/features/chat/ui";
 import { ARCHIVE_CHATS_LABEL, archiveChatsHelp, closingChoicesOf, CONFIRM_STEPS_NOTE, uncheckedStepsNote } from "@/features/tasks/ui/taskStateModel";
-import { editStepLines, restoreMove } from "./proposalModel";
+import { currentRunSteps, editStepLines, restoreMove } from "./proposalModel";
 import type { ProposalCardState } from "./useProposalCard";
 
-/** ステップの一覧（最後の行は完了条件。check: チェックの印と、AI がチェックしたものの印を添える） */
+/** 実行のリスト（最後の行は完了条件。check: チェックの印と、AI がチェックしたものの印を添える） */
 function StepList({ steps, check }: { steps: readonly TaskStep[]; check: boolean }) {
   return (
     <ol className="task-proposal-steps">
@@ -19,7 +19,7 @@ function StepList({ steps, check }: { steps: readonly TaskStep[]; check: boolean
         <li key={step.id} className="task-proposal-step" data-checked={(check && step.checked_at !== null) || undefined}>
           {check && (step.checked_at ? <SquareCheck size={13} aria-label="チェック済み" /> : <Square size={13} className="muted" aria-label="チェックなし" />)}
           <span className="task-proposal-step-text">{step.text}</span>
-          {i === steps.length - 1 && <span className="task-proposal-aside muted">完了条件</span>}
+          {isGoalStep("run", i, steps.length) && <span className="task-proposal-aside muted">完了条件</span>}
           {check && step.checked_by === "ai" && (
             <Tag className="task-proposal-ai" data-tip="AI がチェックしたステップ">
               AI
@@ -90,8 +90,7 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
   if (payload.kind === "relink_chat") return <RelinkBody projectId={p.project_id} chatId={payload.chat_id} to={p.task_number} />;
   if (payload.kind === "candidate_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を完了にします。</p>;
   if (!detail) return null;
-  // 確定・完了の確かめで見せるのは、いまの回の実行のリスト
-  const runSteps = stepsIn(detail.steps, detail.task.round, "run");
+  const runSteps = currentRunSteps(detail);
   switch (payload.kind) {
     case "confirm_steps":
       return (

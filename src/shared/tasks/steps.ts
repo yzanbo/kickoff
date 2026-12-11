@@ -25,6 +25,9 @@ export function progressRatioOf(state: TaskState, checked: number, total: number
   return total > 0 ? Math.min(1, Math.max(0, checked / total)) : null;
 }
 
+/** 完了条件の行か（実行のリストの最後の行。レビューのリストにはない）。index はリストの中の位置、count はリストの行の数 */
+export const isGoalStep = (kind: StepKind, index: number, count: number): boolean => kind === "run" && index === count - 1;
+
 /** その回のそのリスト（並びは渡した順のまま） */
 export const stepsIn = <S extends RoundStep>(steps: readonly S[], round: number, kind: StepKind): S[] => steps.filter((s) => s.round === round && s.kind === kind);
 

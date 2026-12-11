@@ -3,6 +3,7 @@
 import { TASK_STATE_LABELS, type ChatTask, type TaskState } from "@shared/chat/chatTask";
 import { restoreTarget } from "@shared/tasks/flow";
 import { candidateItemName } from "@shared/tasks/names";
+import { stepsIn } from "@shared/tasks/steps";
 import { PROPOSAL_KIND_LABELS, type CandidateItem, type TaskDetail, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 import { NEED_STEPS } from "@/features/tasks/ui/taskStateModel";
 
@@ -42,6 +43,9 @@ export const asksReason = (p: TaskProposal): boolean => p.payload.kind === "canc
 
 /** 「つないだチャットもアーカイブする」と［ワークツリーを消す…］を添えるか（完了・取消にする確かめ） */
 export const closesTask = (p: TaskProposal): boolean => p.payload.kind === "done" || p.payload.kind === "cancel";
+
+/** 実行待ちにする・完了の確かめで見せるステップ（いまの回の実行のリスト。押せるかもこの数で決める） */
+export const currentRunSteps = (detail: Pick<TaskDetail, "task" | "steps">): TaskStep[] => stepsIn(detail.steps, detail.task.round, "run");
 
 /**
  * 押せない理由（押せれば null）: 済んだ確かめ・取消の理由が空・ステップのない「実行待ちにする」。
