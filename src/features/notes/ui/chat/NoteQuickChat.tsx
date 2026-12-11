@@ -153,7 +153,7 @@ function NoteQuickComposer({
     provider: chat?.provider,
   });
   const busy = chat?.status === "running";
-  // プロジェクトの信頼の帯（信頼するか・増えた MCP を使うか決めるまで送れない）
+  // プロジェクトの信頼の確かめ（信頼するか・増えた MCP を使うか決めるまで送れない）
   const trust = useTrustGate({ projectId, worktree: chat?.worktree_path ?? null, provider: options.provider, chatId: chat?.id });
   // 停止を押して、止まるのを待っている（止まったら戻す）
   const [stopping, setStopping] = useState(false);
@@ -183,8 +183,8 @@ function NoteQuickComposer({
   };
   return (
     <div className="chat-composer">
-      {/* プロジェクトの信頼の帯（送信待ちと入力欄の 1 枚の枠を切らないよう、その上） */}
-      {trust.banner}
+      {/* プロジェクトの信頼の確かめ（送信待ちと入力欄の 1 枚の枠を切らないよう、その上） */}
+      {trust.confirm}
       {/* ノートのチャットの送信待ち（閉じている欄の中のチャットの画面がここに描く。入力欄とつなげて 1 枚の枠に見せる） */}
       <div ref={queueRef} className="note-quick-queue" />
       <Composer

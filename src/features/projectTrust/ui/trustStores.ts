@@ -1,5 +1,5 @@
 // プロジェクトの信頼と、作業場所で見つけた AI の設定の店
-import type { TrustRequest } from "@shared/projectTrust/banner";
+import type { TrustRequest } from "@shared/projectTrust/confirm";
 import type { ChatMcps, McpRef } from "@shared/projectTrust/contract";
 import type { FoundConfig, ProjectTrust } from "@shared/projectTrust/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
@@ -35,8 +35,8 @@ export const foundStore = createKeyedStore<string, FoundConfig>({
 });
 
 /**
- * チャットの作業の MCP の様子（止めて始めたもの = 「止めて始めました」の帯・AI が知らせた様子 = MCP のピル。変わったら知らせ chat_mcps で入れ替える）。
- * 読むのはチャットの帯のルートで、開いたときにコアが作業場所を読み直し、始められるようになった送信待ちも送る
+ * チャットの作業の MCP の様子（止めて始めたもの = 信頼の確かめの「止めて始めました」・AI が知らせた様子 = MCP のピル。変わったら知らせ chat_mcps で入れ替える）。
+ * 読むのはチャットの信頼のルートで、開いたときにコアが作業場所を読み直し、始められるようになった送信待ちも送る
  */
 export const chatMcpsStore = createKeyedStore<number, ChatMcps>({
   load: async (chatId) => {
@@ -47,7 +47,7 @@ export const chatMcpsStore = createKeyedStore<number, ChatMcps>({
   dropOn: { chat_deleted: (event) => event.id },
 });
 
-/** 帯のボタンで決めたことをコアに送り、届いた信頼を店に入れる */
+/** 信頼の確かめのボタンで決めたことをコアに送り、届いた信頼を店に入れる */
 export async function sendTrust(projectId: number, request: TrustRequest): Promise<void> {
   const params = { projectId };
   const next =

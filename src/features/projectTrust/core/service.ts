@@ -16,7 +16,7 @@ const NOT_USER_PROJECT = "共通は人から受け取るリポジトリではな
 export type TrustService = ReturnType<typeof trustService>;
 
 /**
- * changed: 信頼・覚えた MCP が変わった・チャットの帯を読み直したとき（chatId を渡せばそのチャットだけ）。chat が信頼で止めていた送信待ちを見直す
+ * changed: 信頼・覚えた MCP が変わった・チャットの信頼を読み直したとき（chatId を渡せばそのチャットだけ）。chat が信頼で止めていた送信待ちを見直す
  * （始められるようになったら送り、答えを待たない理由に変わったら回答待ちを外す）
  */
 export function trustService(d: {
@@ -34,7 +34,7 @@ export function trustService(d: {
   return {
     get: (projectId: number): ProjectTrust => d.store.get(projectId),
     foundIn,
-    /** チャットの帯とピルに要るもの（プロジェクトがなければ空。ゴミ箱のプロジェクトのチャットは引けないので、来るのはあるものだけ） */
+    /** チャットの信頼の確かめと MCP のピルに要るもの（プロジェクトがなければ空。ゴミ箱のプロジェクトのチャットは引けないので、来るのはあるものだけ） */
     chatTrust(chat: Chat): ChatTrust {
       const project = d.projectOf(chat.project_id);
       const trust: ChatTrust = { trust: d.store.get(chat.project_id), found: project ? foundIn(project, workdirOf(chat, project)) : noFound(), ...d.mcpsOf(chat.id) };

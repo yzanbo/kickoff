@@ -1,8 +1,8 @@
-/* ==== 入力欄の上の信頼の帯（TrustBanner） ==== */
+/* ==== 入力欄の上の信頼の確かめ（TrustConfirm） ==== */
 @layer feature {
-  /* 帯: 回答待ちの色の薄い地の独り立ちの枠（入力欄・送信待ちの上。決めるまでチャットは回答待ち）。文の列とボタンを横に並べ、狭ければ折り返す */
+  /* 回答待ちの色の薄い地の独り立ちの枠（入力欄・送信待ちの上。決めるまでチャットは回答待ち）。文の列とボタンを横に並べ、狭ければ折り返す */
 
-  .trust-banner {
+  .trust-confirm {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
@@ -15,13 +15,13 @@
     --notice-radius: var(--radius);
   }
 
-  .trust-banner-icon {
+  .trust-confirm-icon {
     flex: none;
     margin-top: 2px;
     color: var(--state-needs-input);
   }
 
-  .trust-banner-body {
+  .trust-confirm-body {
     display: flex;
     flex: 1 1 280px;
     flex-direction: column;
@@ -29,20 +29,20 @@
     min-width: 0;
   }
 
-  .trust-banner-title {
+  .trust-confirm-title {
     font-weight: 600;
   }
 
-  .trust-banner-mcps {
+  .trust-confirm-mcps {
     overflow-wrap: anywhere;
   }
 
-  .trust-banner-note {
+  .trust-confirm-note {
     color: var(--muted);
     font-size: var(--fs-12);
   }
 
-  .trust-banner-actions {
+  .trust-confirm-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;

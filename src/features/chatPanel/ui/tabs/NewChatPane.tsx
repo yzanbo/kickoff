@@ -74,7 +74,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   }, [gone]);
   // 同じ作業場所で作業中のほかのチャットの数（同じファイルを触るとぶつかる。チャットの画面と同じ数え方・同じ知らせ）
   const busyNeighbors = useBusyNeighbors(projectId, workplacePath(place));
-  // プロジェクトの信頼の帯（信頼するか決めるまで送れない。新しいワークツリーはまだないので本体の設定で聞く）
+  // プロジェクトの信頼の確かめ（信頼するか決めるまで送れない。新しいワークツリーはまだないので本体の設定で聞く）
   const trust = useTrustGate({ projectId, worktree: place.kind === "existing" ? place.path : null, provider });
   // 作成先のグループ（作る・名前を変える・消すと、サーバーの知らせで選択肢も直る）
   const groups = useGroups(projectId);
@@ -175,7 +175,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           <Pill key={i} projectId={projectId} worktree={place.kind === "existing" ? place.path : null} provider={provider} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
         ))}
       </div>
-      {trust.banner}
+      {trust.confirm}
       {ready && (
         <ChatProviderContext.Provider value={provider}>
         <Composer

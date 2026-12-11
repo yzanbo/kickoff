@@ -1,5 +1,5 @@
-// チャットの作業の MCP の様子（チャットごとに、いまか最後の作業の分）: 作業を始めるときに止めた MCP（帯の「止めて始めました」・使うと答えたときに途中で起動する）と、
-// AI が知らせた MCP サーバーの様子（入力欄の上のピル）。コアのプロセスの中だけで覚える（起動し直したら空になり、帯は「増えました」に戻り、ピルは名前だけになる）
+// チャットの作業の MCP の様子（チャットごとに、いまか最後の作業の分）: 作業を始めるときに止めた MCP（信頼の確かめの「止めて始めました」・使うと答えたときに途中で起動する）と、
+// AI が知らせた MCP サーバーの様子（入力欄の上のピル）。コアのプロセスの中だけで覚える（起動し直したら空になり、信頼の確かめは「増えました」に戻り、ピルは名前だけになる）
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { mcpKey } from "@shared/projectTrust/found";
 import type { ChatMcps, McpRef } from "@shared/projectTrust/contract";

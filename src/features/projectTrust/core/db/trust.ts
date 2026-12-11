@@ -37,7 +37,7 @@ export function createTrustStore(db: DatabaseSync, onChange: Notify) {
   return {
     get,
     /**
-     * 信頼を決める。信頼したら、いまある MCP（use）を「使う」と覚える（帯に並べた MCP は、信頼すれば全部動く）。
+     * 信頼を決める。信頼したら、いまある MCP（use）を「使う」と覚える（信頼の確かめに並べた MCP は、信頼すれば全部動く）。
      * 前に答えた MCP はそのまま（取り消して信頼し直しても、使わないにしたものを使うに戻さない）
      */
     decide(projectId: number, trust: TrustState, use: readonly McpRef[] = []): ProjectTrust {

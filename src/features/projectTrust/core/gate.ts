@@ -1,9 +1,9 @@
 // 実行の門（chat が新しい作業を始める直前と、新しいチャットの最初の依頼の前に呼ぶ）: 作業場所を読み直し、信頼・覚えた MCP・チャットの AI から、
-// 始めさせない理由を決める（帯と同じ決まり startHoldOf。1 つずつ止められる AI の増えた MCP は、止めて始めるので理由にしない）。
+// 始めさせない理由を決める（信頼の確かめと同じ決まり startHoldOf。1 つずつ止められる AI の増えた MCP は、止めて始めるので理由にしない）。
 // / のコマンドを聞くときの作業場所の扱いも同じ決まりで決める（始めさせない作業場所では、AI の CLI に設定を読ませない）
 import { isUserProject } from "@shared/projects/kinds";
 import { awaitsAnswer, startHoldOf, stoppedMcpsOf, type TrustInput } from "@shared/projectTrust/found";
-import { holdReason } from "@shared/projectTrust/banner";
+import { holdReason } from "@shared/projectTrust/confirm";
 import { PROVIDERS, providerCan } from "@shared/ai/providers";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";

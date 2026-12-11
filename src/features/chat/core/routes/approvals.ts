@@ -27,8 +27,8 @@ export function approvalRoutes({ approvals, attachments: files }: Pick<ChatRoute
     "POST /api/approvals/:approvalId": {
       body: decisionSchema,
       run: async ({ approvalId, body }) => {
-        // プロジェクトの信頼は帯で答える（カードの答えでは信頼を決めない。カードを描かない古い画面から答えられても、止めた送信待ちが宙に浮かないように）
-        if (approvals.list().some((a) => a.id === approvalId && !answeredByCard(a))) throw new Conflict("プロジェクトの信頼は、チャットの入力欄の上の帯で答えてください");
+        // プロジェクトの信頼は入力欄の上の信頼の確かめで答える（カードの答えでは信頼を決めない。カードを描かない古い画面から答えられても、止めた送信待ちが宙に浮かないように）
+        if (approvals.list().some((a) => a.id === approvalId && !answeredByCard(a))) throw new Conflict("プロジェクトの信頼は、チャットの入力欄の上の信頼の確かめで答えてください");
         let decision: ApprovalDecision = body;
         // 「その他」に添えた添付は、回答の文にパスを書き添えてから渡す（Claude Code には文字の回答しか渡せない）
         if (body.action === "answer" && body.attachments) {

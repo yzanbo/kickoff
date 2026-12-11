@@ -33,7 +33,7 @@ export interface Approval {
   created_at: string;
 }
 
-/** 流れにカードを描いて答える回答待ちか（プロジェクトの信頼の答えを待つものは、入力欄の上の帯で答えるので描かない。回答待ちには数える） */
+/** 流れにカードを描いて答える回答待ちか（プロジェクトの信頼の答えを待つものは、入力欄の上の信頼の確かめで答えるので描かない。回答待ちには数える） */
 export const answeredByCard = (approval: Pick<Approval, "kind">): boolean => approval.kind !== "trust";
 
 /**

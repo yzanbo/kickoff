@@ -64,10 +64,10 @@ export function ChatComposerArea({
   const sendToChild = (inherit: boolean) => async ({ text, attachments }: OutgoingMessage) => {
     openCreatedChild(await childChatsApi("POST /api/chats/:chatId/children", { params: { chatId: chat.id }, body: { text, attachments, quote: null, inherit, event_id: null } }));
   };
-  // プロジェクトの信頼の帯（信頼するか・増えた MCP を使うか決めるまで、入力欄からは送れない。読むことはできる）
+  // プロジェクトの信頼の確かめ（信頼するか・増えた MCP を使うか決めるまで、入力欄からは送れない。読むことはできる）
   const trust = useTrustGate({ projectId: chat.project_id, worktree: chat.worktree_path, provider: chat.provider, chatId: chat.id });
-  // 定型文の帯の「すぐ送る」: 入力欄の文はそのままにして、定型文だけを送る（作業中・送信待ちがあれば、入力欄から送るのと同じく送信待ちの送り方に従う）。
-  // 信頼の帯で送れない間は、音声モードで起こした文を送らずに入力欄へ入れる（定型文の帯は入れるだけになる）
+  // 定型文の帯の「すぐ送る」: 入力欄の文はそのままにして、定型文だけを送る（作業中・送信待ちがあれば、入力欄から送るのと同じく送信待ちの送り方に従う）
+  // 信頼の確かめで送れない間は、音声モードで起こした文を送らずに入力欄へ入れる（定型文の「すぐ送る」も入れるだけになる）
   const sendSnippet = (text: string) => (trust.blocked ? Promise.resolve(appendToDraft(chat.id, text)) : send.sendOther(text, []));
   // 音声モードで読み上げる候補（メインエージェントの文章の返答）。起こした文は定型文の「すぐ送る」と同じ送り方で送る（入力欄の文は残す）
   const replies = voiceReplies.useFor(chat.id);
@@ -144,8 +144,8 @@ export function ChatComposerArea({
       {/* 送信待ちの指示は入力欄のすぐ上（流れ → チャットの情報 → 次に送るもの → いま書いているもの の順。外に描く先があれば、そこの入力欄の上へ） */}
       {/* 作業の途中で止まったことだけを聞いているときの帯は、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
       {resume && !resume.queued && <RestartResumeBanner chatId={chat.id} resume={resume} standalone />}
-      {/* プロジェクトの信頼の帯は、送れないことが分かるよう送信待ち・入力欄のすぐ上 */}
-      {trust.banner}
+      {/* プロジェクトの信頼の確かめは、送れないことが分かるよう送信待ち・入力欄のすぐ上 */}
+      {trust.confirm}
       {portal?.queueTarget ? createPortal(queuedList, portal.queueTarget) : queuedList}
       {heldEdit && <HeldEditComposer chat={chat} edit={heldEdit} gone={!live.now.some((m) => m.id === heldEdit.id)} />}
       {/* 預かった指示を書き直している間は、ふつうのチャット欄を隠して残す（書きかけの文・添付はそのまま。ChatColumn.css の .chat-composer:has(> .held-edit)） */}

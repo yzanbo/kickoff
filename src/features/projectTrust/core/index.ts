@@ -12,7 +12,7 @@ import { trustRoutes } from "./routes";
 import { trustService } from "./service";
 import { chatMcpsMemory } from "./chatMcps";
 
-/** プロジェクトの信頼: 表と、帯で答えるルートと、実行の門（信頼していない・まだ聞いていないプロジェクトでは AI を始めず、/ のコマンドも作業場所の設定を読まずに聞く） */
+/** プロジェクトの信頼: 表と、信頼の確かめで答えるルートと、実行の門（信頼していない・まだ聞いていないプロジェクトでは AI を始めず、/ のコマンドも作業場所の設定を読まずに聞く） */
 export function createProjectTrust(
   k: Kernel,
   deps: { projects: Pick<ProjectsApi, "param" | "store">; ai: Pick<AiApi, "provideCommandsScope">; chat: Pick<ChatApi, "chatParam" | "provideTrustGate" | "addTurnContributor" | "runner" | "onForget"> },

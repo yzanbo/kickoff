@@ -51,7 +51,7 @@ export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, 
 
 /**
  * 作業していないときに送る（作業中なら 409。チャット欄の /clear は送らずにコンテキストを消去し、送信待ちの次を送る）。
- * プロジェクトの信頼で始められなければ、送信待ちの後ろに入れる（信頼したら送る。帯が出る前に送ったもの・AI が作ったチャット・自動の送信）
+ * プロジェクトの信頼で始められなければ、送信待ちの後ろに入れる（信頼したら送る。信頼の確かめが出る前に送ったもの・AI が作ったチャット・自動の送信）
  */
 function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[]): ChatRunState {
   if (isBusy(s)) return reject(s, effects, 409, "作業中のチャットは送信できません。終わってから（または中断してから）行ってください");

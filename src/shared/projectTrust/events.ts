@@ -4,9 +4,9 @@ import type { ChatMcps } from "./contract";
 import type { ProjectTrust } from "./types";
 
 export const projectTrustEvents = {
-  /** プロジェクトの信頼か、覚えた MCP の答えが変わった（そのプロジェクトの分を丸ごと。スマホの帯も変える） */
+  /** プロジェクトの信頼か、覚えた MCP の答えが変わった（そのプロジェクトの分を丸ごと。スマホの信頼の確かめも変える） */
   project_trust: event<{ trust: ProjectTrust }>({ access: "device" }),
-  /** チャットの作業の MCP の様子（止めて始めたもの・AI が知らせた様子）が変わった（丸ごと。「止めて始めました」の帯と MCP のピル） */
+  /** チャットの作業の MCP の様子（止めて始めたもの・AI が知らせた様子）が変わった（丸ごと。信頼の確かめの「止めて始めました」と MCP のピル） */
   chat_mcps: event<{ chat_id: number } & ChatMcps>({ access: "device" }),
 } as const satisfies EventTable;
 

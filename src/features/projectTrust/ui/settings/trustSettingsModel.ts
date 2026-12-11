@@ -1,5 +1,5 @@
 // プロジェクトの設定の「信頼」の欄の中身（純粋）: 状態の呼び名と説明・押せるボタンと送るもの・覚えた MCP とまだ答えていない MCP の行
-import { trustRequestOf, type TrustRequest } from "@shared/projectTrust/banner";
+import { trustRequestOf, type TrustRequest } from "@shared/projectTrust/confirm";
 import { mcpKey } from "@shared/projectTrust/found";
 import { CONFIG_PLACES, TRUST_STATE_LABELS, UNCONFIRMED_LABEL, type FoundConfig, type McpAnswer, type ProjectTrust } from "@shared/projectTrust/types";
 import { PROVIDER_LABELS } from "@shared/settings/types";
@@ -71,6 +71,6 @@ export function trustSettingsOf(trust: ProjectTrust, found: FoundConfig): TrustS
   };
 }
 
-/** ボタンで送るもの（信頼したら、帯と同じく本体の作業場所で見つけた MCP を「使う」と覚える。取り消すと信頼していないになり、覚えた答えは残す） */
+/** ボタンで送るもの（信頼したら、信頼の確かめと同じく本体の作業場所で見つけた MCP を「使う」と覚える。取り消すと信頼していないになり、覚えた答えは残す） */
 export const trustSettingsRequest = (action: TrustSettingsAction, found: FoundConfig): TrustRequest =>
   trustRequestOf(action === "trust" ? "trust" : "distrust", { kind: "ask" }, found);

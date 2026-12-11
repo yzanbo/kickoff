@@ -60,7 +60,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   const setProvider = (next: ProviderId) => setChoice({ ...choice, provider: next });
   const otherAi = provider !== parent.provider;
   const options = useChatOptions({ projectId: parent.project_id, worktree: parent.worktree_path ?? undefined, provider });
-  // プロジェクトの信頼の帯（子チャットは親と同じ作業場所。選んだ AI で、増えた MCP の聞き方が変わる）
+  // プロジェクトの信頼の確かめ（子チャットは親と同じ作業場所。選んだ AI で、増えた MCP の聞き方が変わる）
   const trust = useTrustGate({ projectId: parent.project_id, worktree: parent.worktree_path, provider });
   const inheritChoice = choice.inherit ?? true;
   const setInherit = (next: boolean) => setChoice({ ...choice, inherit: next });
@@ -150,7 +150,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
               <Pill key={i} projectId={parent.project_id} worktree={parent.worktree_path} provider={provider} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
             ))}
           </div>
-          {trust.banner}
+          {trust.confirm}
           <ChatProviderContext.Provider value={provider}>
           <Composer
             place={{ projectId: parent.project_id, worktree: parent.worktree_path, chatId: null }}

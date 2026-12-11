@@ -88,7 +88,7 @@ test("増えた MCP: 1 つずつ止められる AI（Claude）は待たずに始
   const agy = await newChat(ctx, "agy で", "gemini");
   assert.deepEqual(await queuedTexts(ctx, agy.id), ["agy で"]);
   assert.deepEqual(askKinds(ctx, agy.id), ["trust"]);
-  // 使わないにすると、答えは待たないが agy は始めない（帯で使うに変えるまで）
+  // 使わないにすると、答えは待たないが agy は始めない（信頼の確かめで使うに変えるまで）
   await api("POST /api/projects/:projectId/trust/mcps", { params: { projectId: project.id }, body: { answers: [{ file: ".agents/mcp_config.json", name: "web", answer: "skip" }] } });
   assert.deepEqual(askKinds(ctx, agy.id), []);
   assert.deepEqual(await queuedTexts(ctx, agy.id), ["agy で"]);
@@ -96,7 +96,7 @@ test("増えた MCP: 1 つずつ止められる AI（Claude）は待たずに始
   await untilSent(ctx, agy.id, "agy で");
 });
 
-test("止めて始める: まだ答えていない・使わないにした MCP を作業に渡して帯に知らせ、作業中に使うと答えたらその MCP の起動を頼む。次の作業からは使うものを止めない", async () => {
+test("止めて始める: まだ答えていない・使わないにした MCP を作業に渡して信頼の確かめで知らせ、作業中に使うと答えたらその MCP の起動を頼む。次の作業からは使うものを止めない", async () => {
   const ctx = setup({ features: ["projectTrust"] });
   const { api, project, provider, bus } = ctx;
   const db = { file: ".mcp.json", name: "db" };
@@ -161,7 +161,7 @@ test("会話を写す: CLI を動かして写す AI は、始められない作�
   assert.deepEqual(provider.forkStopped, [[{ file: ".mcp.json", name: "db" }]]);
 });
 
-test("作業場所が変わって始められるようになった送信待ちは、チャットの帯を読み直したときに送る（MCP の設定を外した）", async () => {
+test("作業場所が変わって始められるようになった送信待ちは、チャットの信頼を読み直したときに送る（MCP の設定を外した）", async () => {
   const ctx = setup({ features: ["projectTrust"] });
   const { api, project } = ctx;
   await api("PUT /api/projects/:projectId/trust", { params: { projectId: project.id }, body: { trust: "trusted", mcps: [] } });

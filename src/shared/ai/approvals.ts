@@ -2,7 +2,7 @@
 /**
  * permission: ツールの承認 / question: AI からの質問 / reconnect: 通信の切断で止まり、自動の再開を何度か試しても続かなかった（再開するかを聞く）/
  * usage_limit: 使用枠の上限で止まり、枠が戻った（続けるかを聞く）/ trust: プロジェクトの信頼の答えを待って、送信待ちを止めている
- * （答えは入力欄の上の帯で受けるので、カードは描かず、回答待ちに数えるだけ）
+ * （答えは入力欄の上の信頼の確かめで受けるので、カードは描かず、回答待ちに数えるだけ）
  */
 export type ApprovalKind = "permission" | "question" | "reconnect" | "usage_limit" | "trust";
 

@@ -1,4 +1,4 @@
-// MCP の様子のテスト（本物と同じ組み立てのコアを API で動かす）: AI が知らせた様子をチャットごとに覚えて知らせ（chat_mcps）、帯のルートで返す。
+// MCP の様子のテスト（本物と同じ組み立てのコアを API で動かす）: AI が知らせた様子をチャットごとに覚えて知らせ（chat_mcps）、チャットの信頼のルートで返す。
 // 作業を始めるたびに知らせを待つ形に戻す。つなぎ直しは作業中のチャットの AI に頼み、作業していなければ 409
 import assert from "node:assert/strict";
 import { onTestFinished, test } from "vitest";
@@ -11,7 +11,7 @@ import { chatOf, isBusy } from "@/features/chat/core/testing";
 
 const failed: McpServerStatus = { name: "db", scope: "project", state: "failed", error: "spawn node ENOENT" };
 
-test("AI が知らせた MCP の様子を覚えて知らせ、帯のルートで返す。つなぎ直しは作業中だけ AI に頼み、次の作業は知らせを待つ形から始める", async () => {
+test("AI が知らせた MCP の様子を覚えて知らせ、チャットの信頼のルートで返す。つなぎ直しは作業中だけ AI に頼み、次の作業は知らせを待つ形から始める", async () => {
   const ctx = setup({ features: ["projectTrust"] });
   const { api, call, project, provider, bus } = ctx;
   const told: ChatMcps[] = [];

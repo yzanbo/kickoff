@@ -134,7 +134,7 @@ function NoteChatStart({
   onStart: (text: string, attachments: Attachment[], options: ChatOptions) => Promise<void>;
 }) {
   const options = useChatOptions({ projectId });
-  // プロジェクトの信頼の帯（ノートのチャットはプロジェクトの本体で動く）
+  // プロジェクトの信頼の確かめ（ノートのチャットはプロジェクトの本体で動く）
   const trust = useTrustGate({ projectId, worktree: null, provider: options.provider });
   // 会話の横幅はチャットの画面と同じ（標準なら上限で真ん中、広げるなら幅いっぱい。ノートの下の入力欄とも同じ）
   const [wide] = useWideText();
@@ -159,7 +159,7 @@ function NoteChatStart({
         </div>
       </div>
       <div className="chat-composer">
-        {trust.banner}
+        {trust.confirm}
         <Composer
           // 会話が始まったあとのチャット欄と同じく、定型文の帯（右クリックで出す・隠す）とコンテキストのメーター（まだ 0%）
           place={{ projectId, worktree: null, chatId: null }}

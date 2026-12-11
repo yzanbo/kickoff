@@ -10,7 +10,7 @@ Android から Tailscale 経由で本体（Mac の Kickoff）のチャットを�
 ## 決まり
 - 別の npm のまとまり（`package.json`・`node_modules` も別。React の版・依存が違うので混ぜない）。本体からは import しない。
 - 読んでよいのは `src/shared`（`@shared/*`）と `src/app/shared`（`@/app/shared/*`）だけ（`tsconfig.json` の `paths`・`metro.config.js` の `watchFolders`。構造の検査）。
-- パソコンと同じ決まりは `@shared` の関数を使い、写さない（書いている途中の返答・作業場所の区切り・数式・図・信頼の帯）。
+- パソコンと同じ決まりは `@shared` の関数を使い、写さない（書いている途中の返答・作業場所の区切り・数式・図・信頼の確かめ）。
 - 数式・Mermaid のページ（`src/lib/richPages.ts`）は CDN から本体のスクリプトだけを読み、画像は data: と blob: だけ。スクリプト・判定・守りの設定（`MERMAID_SAFE_CONFIG`）・マクロ・整えはパソコンと同じ（`@shared/foundation/mermaidResources`・`mermaidSvg`・`math`）。
 - 数式・図の中のリンクは WebView で開かず、ページが行き先と文字を知らせ（`LINK_MESSAGE`）、パソコンと同じ確認の文（`linkConfirmMessage`）を `Alert` で出してから OS で開く。「今後確認しない」は出さず毎回確かめる（コアの一覧を読まず、見るだけの端末もあるため）。
 - 書きかけ（チャット欄・新しいチャット・質問）は本体ごとに `src/state/drafts.ts` へ（保管庫に分け、裏に回ったら書き出す。パソコンとは同期しない。ピントは戻さない）。

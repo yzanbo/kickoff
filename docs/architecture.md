@@ -226,7 +226,8 @@ scripts/  docs/    道具と文書
 | AI の Bash の砂場 | `bashSandboxFor`・`storeGuardOf`・`wrapped_sandbox` | 書けるフォルダを絞り保存先は読みも止める（Gemini は CLI ごと） |
 | 守る置き場 | `AI_CONFIG_PLACES`・`protectedPlacesOf` | AI の設定と git のフック・設定。どの AI にも書かせない |
 | プロジェクトの信頼（未確認・信頼済み・信頼していない） | `ProjectTrust`・`TRUST_STATE_LABELS` | リポジトリの AI の設定を動かすか。プロジェクトごとに 1 回 |
-| 置き場 / 見つけたもの | `CONFIG_PLACES`・`FoundConfig` | 聞くきっかけ / 帯に並べる設定 |
+| 信頼の確かめ | `TrustConfirm`・`trustConfirmOf` | 入力欄の上で、信頼するか・増えた MCP を使うかを聞く。答えるまで送らない |
+| 置き場 / 見つけたもの | `CONFIG_PLACES`・`FoundConfig` | 聞くきっかけ / 信頼の確かめに並べる設定 |
 | 覚えた MCP（使う・使わない）/ 止めて始める | `McpDecision`・`stoppedMcps` | 増えた名前だけ聞き直す / 答えていない MCP を止めて動かす |
 | 図 | `Visual` | AI が返答の中に描く SVG・HTML |
 | 利用者が見ているもの | `UserView` | AI が読む、この Mac の画面 |

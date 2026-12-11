@@ -1,5 +1,5 @@
-// 見つけた AI の設定の読み方（純粋。コア・画面・スマホで同じ）: 帯に出す一覧の要約・AI ごとの MCP・まだ答えていない / 使わない MCP・
-// 入力欄の上に出す帯と、作業を始めさせない理由（帯と同じ決まりから導く）
+// 見つけた AI の設定の読み方（純粋。コア・画面・スマホで同じ）: 信頼の確かめに出す一覧の要約・AI ごとの MCP・まだ答えていない / 使わない MCP・
+// 入力欄の上に出す信頼の確かめと、作業を始めさせない理由（信頼の確かめと同じ決まりから導く）
 import type { ProviderId } from "@shared/settings/types";
 import type { FoundConfig, FoundMcp, McpDecision, TrustState } from "./types";
 
@@ -24,7 +24,7 @@ export function skippedMcps(found: FoundConfig, decisions: readonly McpDecision[
   return mcpsOf(found, provider).filter((m) => skipped.has(mcpKey(m)));
 }
 
-/** 帯と始めさせない理由を決める材料（stopsEach: その AI が MCP を 1 つずつ止めて始められる） */
+/** 信頼の確かめと始めさせない理由を決める材料（stopsEach: その AI が MCP を 1 つずつ止めて始められる） */
 export interface TrustInput {
   trust: TrustState | null;
   found: FoundConfig;
@@ -34,17 +34,17 @@ export interface TrustInput {
 }
 
 /**
- * 入力欄の上の帯: 未確認で置き場がある（信頼する／しない）/ 信頼していない（AI は使えない・信頼する）/ その AI の MCP が増えた（使う／使わない。
+ * 入力欄の上の信頼の確かめ: 未確認で置き場がある（信頼する／しない）/ 信頼していない（AI は使えない・信頼する）/ その AI の MCP が増えた（使う／使わない。
  * started: 止めて始めた）/ 1 つずつ止められない AI で、使わないにした MCP がある（この作業場所ではその AI を使えない）/ 出さない（null）
  */
-export type TrustBanner =
+export type TrustConfirm =
   | { kind: "ask" }
   | { kind: "untrusted" }
   | { kind: "new_mcps"; mcps: FoundMcp[]; started: boolean }
   | { kind: "skipped_mcps"; mcps: FoundMcp[] };
 
-/** 帯（stoppedNow: このチャットのいまか最後の作業が、まだ答えていないので止めて始めた MCP の鍵） */
-export function trustBannerOf(input: TrustInput, stoppedNow: ReadonlySet<string> = new Set()): TrustBanner | null {
+/** 信頼の確かめ（stoppedNow: このチャットのいまか最後の作業が、まだ答えていないので止めて始めた MCP の鍵） */
+export function trustConfirmOf(input: TrustInput, stoppedNow: ReadonlySet<string> = new Set()): TrustConfirm | null {
   const { trust, found, decisions, provider, stopsEach } = input;
   if (trust === "untrusted") return { kind: "untrusted" };
   if (trust === null) return found.places.length > 0 ? { kind: "ask" } : null;
@@ -54,14 +54,14 @@ export function trustBannerOf(input: TrustInput, stoppedNow: ReadonlySet<string>
   return skipped.length > 0 ? { kind: "skipped_mcps", mcps: skipped } : null;
 }
 
-/** 作業を始めさせない理由（帯の種類と同じ。増えた MCP は、1 つずつ止められる AI なら止めて始めるので理由にしない） */
-export type StartHold = TrustBanner["kind"];
+/** 作業を始めさせない理由（信頼の確かめの種類と同じ。増えた MCP は、1 つずつ止められる AI なら止めて始めるので理由にしない） */
+export type StartHold = TrustConfirm["kind"];
 
 /** 作業を始めさせない理由（null = 始めてよい。止める MCP はコアが実行ごとに渡す） */
 export function startHoldOf(input: TrustInput): StartHold | null {
-  const banner = trustBannerOf(input);
-  if (!banner || (banner.kind === "new_mcps" && input.stopsEach)) return null;
-  return banner.kind;
+  const trustConfirm = trustConfirmOf(input);
+  if (!trustConfirm || (trustConfirm.kind === "new_mcps" && input.stopsEach)) return null;
+  return trustConfirm.kind;
 }
 
 /**
@@ -82,7 +82,7 @@ export const countWord = (n: number): string => (n < 10 ? `${n} つ` : `${n} 個
 /** フックのきっかけか（PreToolUse などの大文字で始まる名前。statusLine・notify などは決まった時に動くコマンド） */
 const isHookEvent = (event: string): boolean => /^[A-Z]/.test(event);
 
-/** 帯の一覧の要約（「PreToolUse のフック 2 つ・MCP サーバー 1 つ」。何もなければ置き場の名前と「中身なし」） */
+/** 信頼の確かめの一覧の要約（「PreToolUse のフック 2 つ・MCP サーバー 1 つ」。何もなければ置き場の名前と「中身なし」） */
 export function foundSummary(found: FoundConfig): string {
   const hooks = found.hooks.filter((h) => isHookEvent(h.event));
   const events = [...new Set(hooks.map((h) => h.event))];
