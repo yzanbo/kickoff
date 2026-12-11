@@ -4,7 +4,7 @@
 
 ## 地図
 - `ui/Sidebar`・`useSidebar`（殻・開閉と幅）・`useProjectNav`・`ProjectNav`・`ProjectList`
-- `ui/AllViewRows`（「全」の行・上の段の右クリック `NavRows`）・`AllViewsField`（設定）・`useAllViewsShown`・`allViewRowsModel.ts`
+- `ui/AllViewRows`（「全」の行・上の段の右クリック `NavRows`）・`NavRowsField`（設定）・`useNavRowsShown`・`allViewRowsModel.ts`
 - `ui/ProjectListHead`・`SidebarViewTuner`・`viewFields.ts`（ビューの項目の表）・`inboxOrder.ts`・`WaitingInbox`（要対応）
 - `ui/WorkspacePage`・`WorkspaceHead`・`useWorkspaceRows`・`sidebarHeads.tsx`・`sidebarTaskHeads.tsx`（タスク別）・`inboxHeads.tsx`（要対応）・`useWorkspaceDrops.ts`・`useChatRowRenderer.tsx`
 - `ui/ChatRow`・`ChildChatRows`・`DraftRows`
@@ -15,7 +15,7 @@
 - 押し方はサイドバー全体で同じ: 名前より左（`pressedLeftOfName`）は開閉だけ、ほかは選び直して開く。
 - ⌘ / Shift で選び始めるときは、開いているものも入れる（Finder と同じ）。選んでいる間は選んだ行だけを選択の地にする。子・孫も選べる。
 - 閉じたまとまり（グループ・No Group・作業場所・状態・タスク・固定）の見出しには、中の状態ごとの数を `HeadCounts` で出す（開いていれば出さない。押すと開く）。要対応とアーカイブ済みには出さない。
-- 上の「全」の行は projects の表 `allViews` から描く。行ごとの表示は `allViewsShown`（既定と違うものだけ覚える）。上の段の右クリックと設定の「表示」で切り替え、ビューには入れない（替えるたびに行が出入りする）。このウィンドウで使えない画面は出さない。
+- 上の新しいチャットと「全」の行（`allViews`。`allViewsShown` は既定との差だけ）は、上の段の右クリックと設定の「表示」で隠す。ビューに入れない（替えると行が出入りする）。検索は隠さない（右クリックの入口）。このウィンドウで使えない画面は出さない。
 - 乗せたときだけ出す操作は作らない（まず右クリックの `useProjectMenu` に足す）。並べ替えは `useReorder`（要対応ではしない）、落とすと手動の並びにする。
 - 見出しのカードの名前の前の印は、右クリックの「アイコンを表示」（`headIcon`。全プロジェクトで 1 つ）のとおりに出す（名前が切れても隠さない）。丸の列は印の中身（文字・画像）をいつも出す（`ProjectIcon`）。
 - 言い方: 「〜順」は並べる順、「〜別」は見出しに分ける。
