@@ -88,7 +88,8 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.create.name,
         title: TASK_TOOLS.create.label,
-        description: "タスクを作る（次の番号のフォルダを作って検討中に。頼まれたときだけ）。タスク候補からなら、候補の .md がフォルダへ移る",
+        description:
+          "タスクを作る（次の番号のフォルダを作って検討中に。頼まれたときだけ）。タスク候補からなら、候補の .md がフォルダへ移る。作ったタスクにはこのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）",
         input: {
           name: z.string().max(TASK_NAME_MAX).optional().describe("タスクの名前（from_candidate と、どちらか 1 つ）"),
           from_candidate: z.string().max(TASK_REF_TARGET_MAX).optional().describe("タスク化するタスク候補の、フォルダからの相対パス"),

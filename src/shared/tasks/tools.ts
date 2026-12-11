@@ -122,14 +122,17 @@ export const TASK_TOOL_VIEWS: readonly AiToolView[] = Object.values(TASK_TOOLS);
 const PROPOSAL_ELSEWHERE_NOTE = "パソコンのタスクの画面で押せます";
 
 /**
- * propose_task の結果で確かめを出せたか（結果が届いていて、失敗でなく、確かめの印がある）。パソコンはこのとき押す確かめのカードを出し
+ * propose_task（と create_task）の結果で確かめを出せたか（結果が届いていて、失敗でなく、確かめの印がある）。パソコンはこのとき押す確かめのカードを出し
  * （tasks の contributes.ts の hasCard）、カードを出さないスマホはツールの行に押す場所を添える（proposalNoteOf）
  */
 export function proposalMade(result: { content: string; is_error: boolean } | undefined): boolean {
   return result !== undefined && !result.is_error && proposalIdOf(result.content) !== null;
 }
 
-/** 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。propose_task で確かめを出せたとき（proposalMade）だけ */
+/** 確かめを出すツール（propose_task と、作ったタスクへのつなぎ替えを確かめる create_task） */
+export const PROPOSING_TOOLS: readonly AiToolView[] = [TASK_TOOLS.propose, TASK_TOOLS.create];
+
+/** 確かめのカードを出さない所（スマホ）で、ツールの行に添える文。確かめを出すツールで確かめを出せたとき（proposalMade）だけ */
 export function proposalNoteOf(toolName: string, result: { content: string; is_error: boolean }): string | null {
-  return toolName === aiToolId(TASK_TOOLS.propose) && proposalMade(result) ? PROPOSAL_ELSEWHERE_NOTE : null;
+  return PROPOSING_TOOLS.some((t) => aiToolId(t) === toolName) && proposalMade(result) ? PROPOSAL_ELSEWHERE_NOTE : null;
 }

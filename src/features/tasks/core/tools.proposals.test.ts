@@ -116,7 +116,10 @@ test("edit_candidate・create_task: タスク候補に足す・動かす・ゴ�
   assert.match(await call("create_task", { name: "新しい" }), /^タスク 0001「新しい」を作りました（検討中。フォルダ: `.*0001_新しい`）。番号と名前を利用者に伝えてください/);
   assert.deepEqual(
     (await detail(1)).events.map((e) => [e.actor, e.detail.kind]),
-    [["ai", "created"]],
+    [
+      ["ai", "created"],
+      ["ai", "chat_linked"],
+    ],
   );
   await assert.rejects(call("create_task", { name: "a", from_candidate: "b.md" }), /どちらか 1 つ/);
   await call("edit_candidate", { kind: "add", title: "候補" });
@@ -132,6 +135,33 @@ test("edit_candidate・create_task: タスク候補に足す・動かす・ゴ�
       ["ai", "created"],
     ],
   );
+});
+
+test("create_task: 作ったタスクに呼んだチャットをつなぎ、ほかのタスクにつながっていればつなぎ替えの確かめを出す。共通のチャットからほかのプロジェクトに作ったタスクにはつながない", async () => {
+  const { store, detail, accept, chatWithTools } = setupTools();
+  const { chatId, call } = await chatWithTools();
+  assert.match(await call("create_task", { name: "前" }), /を作りました（.*）。番号と名前を利用者に伝えてください。このチャットをこのタスクにつなぎました。$/);
+  assert.deepEqual(
+    (await detail(1)).chats.map((c) => [c.id, c.task?.link]),
+    [[chatId, "direct"]],
+  );
+  const relink = await call("create_task", { name: "後" });
+  assert.match(relink, /このチャットはタスク 0001「前」につながっているので、タスク 0002 の「.+」（確かめ ID: \d+）を出しました（押すのは利用者です/);
+  // つなぎ替えは押すまで変えない（押せばつなぎ替わる）
+  assert.deepEqual((await detail(2)).chats, []);
+  assert.deepEqual((await detail(2)).proposals.map((p) => [p.payload, p.chat_id]), [[{ kind: "relink_chat", chat_id: chatId }, chatId]]);
+  await accept(proposalIdOf(relink)!);
+  assert.deepEqual(
+    (await detail(2)).chats.map((c) => c.id),
+    [chatId],
+  );
+  assert.deepEqual((await detail(1)).chats, []);
+
+  const common = store.projects.create({ name: "共通", repo_path: tempDir(), provider: "claude", kind: "common" });
+  const fromCommon = await chatWithTools(common.id);
+  assert.match(await fromCommon.call("create_task", { name: "共通から", project: "p" }), /このチャットはほかのプロジェクトのチャットなので、このタスクにはつないでいません。$/);
+  assert.deepEqual((await detail(3)).chats, []);
+  assert.deepEqual((await detail(3)).proposals, []);
 });
 
 test("move_note・write_project_note: AI がノートの道でタスク候補へ入れる・名前を変えると、記録は AI（ノートの一覧と同じく候補ごと）", async () => {

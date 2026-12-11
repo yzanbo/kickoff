@@ -524,6 +524,7 @@
 | TSK-038 | 実行中・レビュー中のタスクに進みのバー（一覧は行の下の端・1 件の画面はステップの欄の見出しの下。数は残す） | tasks | T:tasks/steps,M |
 | TSK-039 | 一覧の行を状態の小見出しへ落として移す（流れでつながる先だけ・ほかは薄く。実行待ち・完了・取消は確かめる。運ぶ間は空の状態・たたんだ見出しへも） | tasks | T:stateDropModel,taskStateModel,M |
 | TSK-040 | 1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」（入力欄が空のタブ。送ると最初の作業の前に直につなぐ・状態は移さない） | tasks | T:routes.start,newChatDrafts,M |
+| TSK-041 | AI に頼んで作ったタスク（create_task。候補からも）にそのチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめのカード） | tasks | T:tools.proposals,tasks/tools |
 
 ## CODE コードと Git
 

@@ -1,5 +1,6 @@
 // タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態は flow.ts の aiCanMove・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
+// 作ったタスクには呼んだチャットをつなぐ（ほかのタスクにつながっていれば、つなぎ替えの確かめを出す）。
 // タスクを消す・ほかのチャットをつなぐ・タスク候補を完了・取消にするのは入れない
 import path from "node:path";
 import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
@@ -13,6 +14,7 @@ import { TASK_TOOLS, type CandidateEditKind, type TaskEditKind } from "@shared/t
 import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
+import { proposalText } from "./aiText";
 import type { TaskRow } from "./db/tasks";
 
 type Turn = Pick<AiTurn, "chatId" | "ask" | "workdir">;
@@ -82,6 +84,22 @@ export function createTaskWrites(d: TaskToolDeps) {
     return step;
   };
 
+  /**
+   * 作ったタスクに呼んだチャットをつなぐ（チャットで頼んで作ったタスクは、そのチャットで続けて扱うことが多いため）。どこにもつながっていなければ
+   * 聞かずにつなぎ、ほかのタスクにつながっていれば（親から引き継いだ・ファイルのチャットも）つなぎ替えの確かめ（relink_chat）を出す。
+   * ほかのプロジェクトのタスクにはつながない（共通のチャットから作ったとき）。結果の文に足す 1 文を返す
+   */
+  const linkCreated = async (self: Chat, project: Project, row: TaskRow): Promise<string> => {
+    if (self.project_id !== project.id) return "このチャットはほかのプロジェクトのチャットなので、このタスクにはつないでいません。";
+    const now = d.chats.linkOf(self);
+    if (!now) {
+      d.chats.link(project, row.number, self.id, "ai", false);
+      return "このチャットをこのタスクにつなぎました。";
+    }
+    const proposal = await d.proposals.propose(project, { number: row.number, candidate_path: null, payload: { kind: "relink_chat", chat_id: self.id }, note: null, chat_id: self.id });
+    return `このチャットは${taskRef(now.task)}につながっているので、${proposalText(proposal)}を出しました（押すのは利用者です。待たずに作業を続けてください）。`;
+  };
+
   return {
     /** タスク候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
     async candidates(input: { kind: CandidateEditKind; project?: ProjectRef; title?: string; heading?: string | null; name?: string; content?: string; path?: string }, turn: Turn): Promise<string> {
@@ -143,7 +161,8 @@ export function createTaskWrites(d: TaskToolDeps) {
       if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は完了・取消なので、タスク化できません（戻すのは利用者）`);
       await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」をタスク化する` : `タスク「${name}」を作る`);
       const row = await d.structure.create(project, from !== null ? { from_candidate: from } : { name: name! }, "ai");
-      return `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。このチャットでこのタスクの作業をするなら、link_chat でつないでください。`;
+      const made = `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。`;
+      return made + (await linkCreated(self, project, row));
     },
 
     /** タスクを変える（ステップ・参考資料・名前・取消の理由・状態を移す） */
