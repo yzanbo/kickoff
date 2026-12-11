@@ -62,7 +62,9 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const taskWorktree = taskWorktreeOf(detail.chats, worktrees);
   const placeChoice = kind === null ? null : placeChoiceOf(kind, hasGitWorkplace, chat, chat ? workplaceMoveBlock(chat) : null, taskWorktree);
   const place = placeOf(picked.place, placeChoice);
-  const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
+  // ワークツリーが使っているブランチ（既定の名前と AI の案は、これと重ならない名前にする）
+  const usedBranches = worktrees?.map((w) => w.branch) ?? [];
+  const initialBranch = taskBranchName(task.number, usedBranches);
   const branch = branchDraft ?? initialBranch;
   // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットならプロジェクトの AI。名前を聞けない AI なら null でボタンを出さない）
   const askProvider = branchAskProviderOf(chat, projectsById.get(projectId)?.provider, providers.data);
@@ -72,7 +74,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
     if (askProvider === null || suggesting) return;
     setSuggesting(true);
     void tasksApi("POST /api/projects/:projectId/tasks/:number/branch-name", { params: { projectId, number: task.number }, body: { provider: askProvider } })
-      .then((r) => setBranchDraft(unusedBranch(r.branch, worktrees?.map((w) => w.branch) ?? [])))
+      .then((r) => setBranchDraft(unusedBranch(r.branch, usedBranches)))
       .catch((e: unknown) => showToast(`ブランチの名前を AI に聞けませんでした（${errorMessage(e)}）`))
       .finally(() => setSuggesting(false));
   };
