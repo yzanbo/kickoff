@@ -3,7 +3,7 @@
 // 当て方は AI ごと: コマンドはどれも砂場で書かせない。ファイルの編集は、Claude は Claude Code が見張らない置き場だけ・Codex はすべてを承認カードで聞き、
 // agy は断る（agy は砂場の中で自分で書くので、承認しても書けない）
 import path from "node:path";
-import { isInside, isInsideAnyLoose } from "@/foundation/core/system/paths";
+import { isInside, pathAndReal } from "@/foundation/core/system/paths";
 import { askApproval, isAllowed, wordsOf, type ApprovalContext } from "@/features/ai/core/permissionMode";
 import type { GateAsk, GateCall, GateOutcome, ProviderTurnParams } from "@/features/ai/core/providers/types";
 
@@ -43,8 +43,22 @@ export function protectedPlacesOf(roots: readonly string[], opts: { places?: rea
   return { paths: [...new Set([...unique.flatMap((root) => places.map((place) => path.join(root, place))), ...(opts.git === false ? [] : gitProtectedOf(unique))])], except };
 }
 
-/** その場所が守る場所の中か（except の中は外す。字面と実体の両方で比べる） */
-export const isProtectedPlace = (places: ProtectedPlaces, target: string): boolean => isInsideAnyLoose(places.paths, target) && !isInsideAnyLoose(places.except, target);
+/**
+ * 守る場所と比べるパスの形: 大文字・小文字と Unicode の正規化の違いを畳む（macOS の既定のディスクは区別しないので、AI が .CODEX のように字面を変えて
+ * 書いても同じ置き場になり、CLI もそこを読むため。ſ → s・K（ケルビン）→ k のように同じ名前になる文字も、大文字にしてから小文字にしてそろえる）。
+ * 砂場（Seatbelt）はもともとディスクと同じく区別せずに比べるので、畳むのは Kickoff 自身の判定（承認カード・agy の断り・Codex の追加の権限）。
+ * 区別するディスクでは、字面だけが違う別の場所も守る側に倒れる
+ */
+export const foldPlacePath = (p: string): string => p.normalize("NFC").toUpperCase().toLowerCase().normalize("NFC");
+
+/** target がどれかのフォルダの中（そのものも）か。字面と実体（pathAndReal）の両方を、畳んだ形（foldPlacePath）で比べる */
+export function isInsideAnyFolded(dirs: readonly string[], target: string): boolean {
+  const targets = pathAndReal(target).map(foldPlacePath);
+  return dirs.some((dir) => pathAndReal(dir).some((root) => targets.some((t) => isInside(foldPlacePath(root), t))));
+}
+
+/** その場所が守る場所の中か（except の中は外す。字面と実体の両方を、大文字・小文字などを畳んで比べる） */
+export const isProtectedPlace = (places: ProtectedPlaces, target: string): boolean => isInsideAnyFolded(places.paths, target) && !isInsideAnyFolded(places.except, target);
 
 /** 利用者がカードで断ったとき AI に返す文 */
 export const PROTECTED_WRITE_DENIED = "利用者が拒否しました（AI の設定・git のフックなどを守る場所への書き込み）。そのファイルは書き込まずに進めるか、利用者に代わりの方法を聞いてください";

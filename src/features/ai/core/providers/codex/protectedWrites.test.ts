@@ -49,15 +49,20 @@ test("守る場所: 作業場所と書けるフォルダの直下の 3 つの AI
     protectedTargets(params, [".codex/config.toml", "src/a.ts", "/repo/.git/hooks/pre-commit", "/repo/.git/objects/ab", ".claude/settings.json", ".mcp.json", ".gemini/settings.json", ".claude/worktrees/x/a.ts"]),
     [".codex/config.toml", "/repo/.git/hooks/pre-commit", ".claude/settings.json", ".mcp.json", ".gemini/settings.json"],
   );
+  // macOS の既定のディスクは大文字・小文字を区別しないので、字面を変えた書き方も同じ置き場として聞く（ワークツリーの中も同じく外す）
+  assert.deepEqual(
+    protectedTargets(params, [".CODEX/config.toml", ".Agents/x.txt", "/REPO/.GIT/HOOKS/pre-commit", ".Claude/Worktrees/x/a.ts", ".codexx/a"]),
+    [".CODEX/config.toml", ".Agents/x.txt", "/REPO/.GIT/HOOKS/pre-commit"],
+  );
   // 書けるフォルダを足す頼みは、守る場所を中に持つフォルダも入れる（サブエージェントのワークツリーの中は入れない）
-  assert.deepEqual(protectedTargets(params, ["/w", "/elsewhere", "/w/.claude/worktrees/x"], { folders: true }), ["/w"]);
+  assert.deepEqual(protectedTargets(params, ["/w", "/elsewhere", "/w/.claude/worktrees/x", "/W", "/w/.Codex"], { folders: true }), ["/w", "/W", "/w/.Codex"]);
   assert.deepEqual(codexProtectedPlaces({ ...params, permissionMode: "plan" }).paths, []);
   // 利用者が砂場なしを選んだら聞かない（シェルからも書けるので、単独の Codex の :danger-full-access と同じ）
   assert.deepEqual(codexProtectedPlaces({ ...params, sandboxOff: true }).paths, []);
 });
 
 test("フック: Auto mode でも .codex・.agents・.git/hooks・ほかの AI の置き場（.claude・.mcp.json・.gemini）へのファイルの変更は承認カードで聞き、許したら Codex の承認の頼みも通す", async () => {
-  for (const target of [".codex/config.toml", ".codex/hooks.json", ".agents/x.txt", ".git/hooks/pre-commit", ".claude/settings.json", ".mcp.json", ".gemini/settings.json"]) {
+  for (const target of [".codex/config.toml", ".codex/hooks.json", ".agents/x.txt", ".git/hooks/pre-commit", ".claude/settings.json", ".mcp.json", ".gemini/settings.json", ".CODEX/config.toml", ".Mcp.Json"]) {
     const s = setup("auto");
     assert.equal(await s.hook(patch(target)), null, target);
     assert.equal(s.approvals.length, 1, target);

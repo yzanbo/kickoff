@@ -2,8 +2,9 @@
 // CLI に自分の砂場がない・使えないとき（agy の --sandbox はネットワークも切り、Kickoff の砂場と重ねるとコマンドが全部失敗する）に、
 // CLI 自身もそのコマンドもファイルのツールも同じ決まりの中で動かす。読むのとネットワークは絞らず（Claude の砂場と同じ）、書くのは書ける場所だけ、
 // 書ける場所の中でも守る置き場（3 つの AI の設定の置き場・git のフックと設定）は書かせず、Kickoff の保存先（中の例外のほか）と AI に見せないノートは読みも止める
+import path from "node:path";
 import { isInside } from "@/foundation/core/system/paths";
-import { protectedPlacesOf, type ProtectedPlaces } from "@/features/ai/core/providers/shared/protectedPlaces";
+import { foldPlacePath, protectedPlacesOf, type ProtectedPlaces } from "@/features/ai/core/providers/shared/protectedPlaces";
 import { readBlocked, storeBlocks } from "@/features/ai/core/providers/shared/storeGuard";
 import type { SandboxPlan, StoreGuard } from "@/features/ai/core/providers/types";
 
@@ -67,14 +68,26 @@ export function sbplString(value: string): string {
 }
 
 const subpaths = (dirs: readonly string[]) => dirs.map((d) => `(subpath ${sbplString(d)})`).join(" ");
+const literals = (paths: readonly string[]) => paths.map((p) => `(literal ${sbplString(p)})`).join(" ");
+
+/**
+ * 守る置き場の上のフォルダ（/ は除く）。名前の付け替え・削除・作り直しを止める（書ける場所の中にある作業場所で、上のフォルダの名前を変え、
+ * 守る置き場の外になったところで書いてから戻す道を止めるため。Claude Code の砂場も、書かせない場所の上のフォルダは同じく止める）
+ */
+function ancestorsOf(places: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const place of places) for (let dir = path.dirname(place); dir !== path.dirname(dir); dir = path.dirname(dir)) out.add(dir);
+  return [...out];
+}
 
 /**
  * sandbox-exec に渡す決まり（SBPL）。後に書いた規則が勝つので、「書くのは全部止める → 書ける場所を許す → 守る置き場を止める → その中の書ける場所を戻す →
- * Kickoff の保存先を読みも書きも止める → 保存先の中の例外を戻す（読むだけ・読み書き）→ 書かせない場所を止める（保存先の中の書ける例外より後なので勝つ）→
+ * 守る置き場の上のフォルダの名前の付け替え・削除を止める → Kickoff の保存先を読みも書きも止める → 保存先の中の例外を戻す（読むだけ・読み書き）→ 書かせない場所を止める（保存先の中の書ける例外より後なので勝つ）→
  * 見せない場所は読みも止める（いちばん後なので、例外の中でも勝つ）」の順に並べる。ほか（読む・ネットワーク・プロセス・キーチェーンなどのサービス）は allow default のまま通す
  */
 export function seatbeltProfile(policy: SeatbeltPolicy): string {
   const { store, protectedPlaces: places } = policy;
+  const ancestors = ancestorsOf(places.paths);
   return [
     "(version 1)",
     "(allow default)",
@@ -82,6 +95,7 @@ export function seatbeltProfile(policy: SeatbeltPolicy): string {
     `(allow file-write* ${subpaths(policy.writable)})`,
     ...(places.paths.length > 0 ? [`(deny file-write* ${subpaths(places.paths)})`] : []),
     ...(places.paths.length > 0 && places.except.length > 0 ? [`(allow file-write* ${subpaths(places.except)})`] : []),
+    ...(ancestors.length > 0 ? [`(deny file-write-unlink file-write-create ${literals(ancestors)})`] : []),
     ...(store ? [`(deny file-read* file-write* ${subpaths([store.dir])})`] : []),
     ...(store && store.readable.length > 0 ? [`(allow file-read* ${subpaths(store.readable)})`] : []),
     ...(store && store.writable.length > 0 ? [`(allow file-read* file-write* ${subpaths(store.writable)})`] : []),
@@ -92,8 +106,12 @@ export function seatbeltProfile(policy: SeatbeltPolicy): string {
 
 const insideAny = (dirs: readonly string[], target: string) => dirs.some((d) => isInside(d, target));
 
-/** その場所（実体のパス）が守る置き場の中か（中の書ける場所は外す） */
-export const seatbeltProtected = (policy: SeatbeltPolicy, target: string): boolean => insideAny(policy.protectedPlaces.paths, target) && !insideAny(policy.protectedPlaces.except, target);
+/** 大文字・小文字（と同じ名前になる ſ など）を畳んで、中か（砂場は macOS の既定のディスクと同じく、それを区別せずに比べる） */
+const insideFolded = (dirs: readonly string[], target: string) => dirs.some((d) => isInside(foldPlacePath(d), foldPlacePath(target)));
+
+/** その場所（実体のパス）が守る置き場の中か（中の書ける場所は外す。砂場と同じく、字面だけが違う書き方も同じ場所） */
+export const seatbeltProtected = (policy: SeatbeltPolicy, target: string): boolean =>
+  insideFolded(policy.protectedPlaces.paths, target) && !insideFolded(policy.protectedPlaces.except, target);
 
 /** その場所（実体のパス）に、包んだ砂場の中から書けるか（seatbeltProfile と同じ順の判定） */
 export function seatbeltWritable(policy: SeatbeltPolicy, target: string): boolean {

@@ -154,7 +154,8 @@ test("ほかの AI の置き場: ファイルのツールで .codex・.agents・
     ({ hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: { file_path: path.join(root, file), old_string: "a", new_string: "b" }, tool_use_id: "t1", ...(agentId ? { agent_id: agentId } : {}), session_id: "s", transcript_path: "/tmp/t", cwd: root }) as HookInput;
   for (const mode of ["auto", "acceptEdits", "default"] as const) {
     const [hook] = guardHookOf(guarded({ cwd: root, permissionMode: mode, sandbox }, requestApproval), requestApproval).hooks;
-    for (const file of [".codex/config.toml", ".agents/hooks.json", ".gemini/settings.json"]) {
+    // 大文字・小文字を変えた書き方も同じ置き場（macOS の既定のディスクは区別しない）
+    for (const file of [".codex/config.toml", ".agents/hooks.json", ".gemini/settings.json", ".CODEX/config.toml", ".Gemini/settings.json"]) {
       asked.length = 0;
       assert.equal(decisionOf(await hook(edit(file, "sub-1"), undefined, { signal })), "allow", `${mode} ${file}`);
       assert.equal(asked.length, 1);

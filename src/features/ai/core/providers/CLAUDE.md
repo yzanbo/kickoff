@@ -14,6 +14,7 @@ AI ごとの CLI・SDK のつなぎ方。共通の型は `types.ts`、共有は 
 - SDK・外の CLI の形を読むのは上の 1 ファイルだけ（構造の検査 `ai-*`）。版を上げたら写した形と見比べる。
 - 守り: Claude はフック（ツールは PreToolUse、スキルの本文のシェルは断るだけの PreSkillShellCommand）、聞いてくる CLI は `guard` → `byMode`（`permissionMode.ts`）。Codex は承認を `on-request` にしてフックで当て、砂場は権限プロファイル（`codex/CLAUDE.md`）。効かなければ始めない（`HOOK_INACTIVE`・`PERMISSIONS_INACTIVE`）。ACP はモードを「毎回聞く」か `plan` にして権限の頼みで当てる（Gemini は `acp/sandbox.ts` で包む）。
 - 守る置き場（`shared/protectedPlaces.ts`。3 つの AI の設定の置き場と git のフック・設定）は、AI が書くと次の会話から砂場の外で動くので、どの AI でも砂場で書かせない。ファイルの変更は権限モードに関係なく Claude・Codex はカードで聞き（Claude の自分の置き場は Claude Code の判定役）、agy は断る。
+- 守る置き場は、macOS の既定のディスクが大文字・小文字（と同じ名前になる ſ など）を区別しないので、Kickoff の判定は畳んで比べる（`foldPlacePath`。砂場の Seatbelt はもともと区別しない）。agy の砂場は、守る置き場の上のフォルダの名前の付け替え・削除も止める（Claude Code の砂場と同じ）。
 - 見せないノートと保存先（`store`。例外は `storeGuardOf`）は Claude・Gemini・Codex の砂場で読みも止める（ほかは門だけ）。Claude は例外を `allowRead` で戻す。書きは戻せないので、書ける場所が保存先を含めば中の項目 `unwritable` を止める。見せないノートは deny にも。
 - 設定は各 CLI と同じく読む（Claude は `settingSources`、Codex は config.toml を書き換えずスレッドの上書き）。作業場所の MCP を止める（`stoppedMcps`。Claude は `disabledMcpjsonServers`、Codex は表を写して `enabled = false`）のは `*/projectMcps.ts`、様子（`mcpStatus`）は `*/mcpStatus.ts`。モデル・深さは決めていなければ指定しない。
 - 鍵は引数・環境変数に載せない（ACP の MCP は `mcpCapabilities.http` のときだけ）。Codex の API キーは `CODEX_API_KEY`（ログインの API は使わない）。Gemini は agy のログインか API キー（`acp/auth.ts`）。

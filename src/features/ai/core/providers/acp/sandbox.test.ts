@@ -35,7 +35,9 @@ test("決まり: 書ける場所は Kickoff の一覧・OS の一時フォルダ
   ]);
   assert.ok(lines[4].startsWith('(deny file-write* (subpath "/w/.claude") (subpath "/w/.mcp.json")'), lines[4]);
   assert.ok(lines[5].startsWith('(allow file-write* (subpath "/w/.claude/worktrees")'), lines[5]);
-  assert.deepEqual(lines.slice(6), ['(deny file-write* (subpath "/kickoff/uploads"))', '(deny file-read* file-write* (subpath "/notes/_ai-hidden"))']);
+  // 守る置き場の上のフォルダは、名前の付け替え・削除・作り直しを止める（/w/.kickoff-tmp のような書ける場所の中の作業場所の上も）
+  assert.equal(lines[6], '(deny file-write-unlink file-write-create (literal "/w") (literal "/notes") (literal "/private/tmp") (literal "/private") (literal "/w/.kickoff-tmp"))');
+  assert.deepEqual(lines.slice(7), ['(deny file-write* (subpath "/kickoff/uploads"))', '(deny file-read* file-write* (subpath "/notes/_ai-hidden"))']);
 });
 
 test("守る置き場: 書ける場所の直下の 3 つの AI の設定の置き場と書ける .git のフック・設定は書けない（承認しても書けない）。サブエージェントのワークツリーと CLI 自身の置き場は中でも書ける", () => {
@@ -48,8 +50,18 @@ test("守る置き場: 書ける場所の直下の 3 つの AI の設定の置�
     assert.equal(seatbeltWritable(policy, p), true, p);
     assert.equal(seatbeltProtected(policy, p), false, p);
   }
+  // 砂場は macOS の既定のディスクと同じく大文字・小文字（と同じ名前になる ſ）を区別しないので、字面だけが違う書き方も同じ場所
+  for (const p of ["/w/.CODEX/config.toml", "/w/.Agents/hooks.json", "/w/.agent\u017f/hooks.json", "/repo/.GIT/HOOKS/pre-commit"]) assert.equal(seatbeltProtected(policy, p), true, p);
+  for (const p of ["/w/.Claude/Worktrees/x/a.ts", "/w/.codexx/a"]) assert.equal(seatbeltProtected(policy, p), false, p);
   // 計画モードはもともと作業場所に書けないので並べない
   assert.deepEqual(seatbeltPolicy(plan(), { ownDirs: own, planMode: true }).protectedPlaces.paths, []);
+});
+
+test("守る置き場の上のフォルダ: 書ける場所の中にある作業場所でも、上のフォルダの名前を変えて守る置き場の外で書いてから戻せない", () => {
+  const lines = seatbeltProfile(seatbeltPolicy(plan({ writableDirs: ["/t/p", "/t"] }), { ownDirs: [], planMode: false })).split("\n");
+  assert.ok(lines.includes('(deny file-write-unlink file-write-create (literal "/t/p") (literal "/t"))'), lines.join("\n"));
+  // 守る置き場がなければ（計画モード）付けない
+  assert.ok(!seatbeltProfile(seatbeltPolicy(plan(), { ownDirs: own, planMode: true })).includes("file-write-unlink"));
 });
 
 test("計画モード: 書けるのは CLI の置き場と一時フォルダだけ（作業場所・ノートフォルダは書かせない）", () => {

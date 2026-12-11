@@ -1,6 +1,5 @@
 import path from "node:path";
-import { isInsideAnyLoose } from "@/foundation/core/system/paths";
-import { isProtectedPlace } from "@/features/ai/core/providers/shared/protectedPlaces";
+import { isInsideAnyFolded, isProtectedPlace } from "@/features/ai/core/providers/shared/protectedPlaces";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { codexProtectedPlaces } from "./config";
 
@@ -12,7 +11,7 @@ import { codexProtectedPlaces } from "./config";
  */
 
 /**
- * 書く先のうち、守る場所に入るもの（作業場所からの相対パスも解く。字面と実体の両方で比べる。Claude Code のサブエージェントのワークツリーは外す）。
+ * 書く先のうち、守る場所に入るもの（作業場所からの相対パスも解く。字面と実体の両方を、大文字・小文字などを畳んで比べる。Claude Code のサブエージェントのワークツリーは外す）。
  * folders: 書けるフォルダを足す頼み（追加の権限）。守る場所を中に持つフォルダも入れる（同じ深さの write が read に勝つので、守る場所そのものを頼まれると書けてしまう。
  * 浅いフォルダなら深い read が勝つはずだが、追加の権限の重ね方は確かめていないので聞く側に倒す）
  */
@@ -21,6 +20,6 @@ export function protectedTargets(params: ProviderTurnParams, targets: readonly s
   if (places.paths.length === 0) return [];
   return targets.filter((target) => {
     const abs = path.resolve(params.cwd, target);
-    return isProtectedPlace(places, abs) || (opts.folders === true && places.paths.some((dir) => isInsideAnyLoose([abs], dir)));
+    return isProtectedPlace(places, abs) || (opts.folders === true && places.paths.some((dir) => isInsideAnyFolded([abs], dir)));
   });
 }
