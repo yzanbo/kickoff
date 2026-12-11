@@ -266,7 +266,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       const all = done === total && (step.kind === "run" ? state === "running" : state === "reviewing");
       const next =
         step.kind === "run"
-          ? "全部のステップにチェックが入りました。作業を終えたら、edit_task の state で レビュー待ち（review_waiting）にしてください（聞かずに移せます）。"
+          ? "全部のステップにチェックが入りました。作業を終えたら、edit_task の state でレビュー待ち（review_waiting）にしてください（聞かずに移せます）。"
           : "レビューのリストを全部見ました。指摘をレビューのファイルに書き終えたら、edit_task の state で確認待ち（confirming）にしてください（聞かずに移せます）。";
       return [
         `${label}の${STEP_KIND_LABELS[step.kind]}のリストのステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, total)}）。`,

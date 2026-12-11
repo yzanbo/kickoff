@@ -186,7 +186,7 @@ test("edit_task の名前・取消の理由・参考資料（基の中の絶対�
     (await detail(n)).steps.map((s) => s.checked_by),
     ["ai", null],
   );
-  assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。全部のステップにチェックが入りました。.*edit_task の state で レビュー待ち/);
+  assert.match(await call("check_step", { number: n, step_id: s2 }), /（2\/2）。全部のステップにチェックが入りました。.*edit_task の state でレビュー待ち/);
   assert.match(await call("check_step", { number: n, step_id: s2 }), /もうチェックが入っています/);
   assert.match(await call("check_step", { number: n, step_id: s1, checked: false }), /チェックを外しました（1\/2）/);
   assert.deepEqual(await lastEvent(n).then((e) => [e.actor, e.detail]), ["ai", { kind: "step_checked", text: "調べる", checked: false }]);
