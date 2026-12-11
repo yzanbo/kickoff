@@ -1,6 +1,6 @@
 /* ==== 一覧の絞り込み（GitHubFilterBar） ==== */
 @layer feature {
-  /* 絞り込みの帯 */
+  /* 絞り込みの欄 */
 
   .github-filter-bar {
     flex-direction: column;

@@ -1,4 +1,4 @@
-import "./TableFilterBar.css";
+import "./TableFilterField.css";
 import { Filter, Plus, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { DB_FILTER_OP_LABELS, DB_FILTER_OPS, type DbFilter, type DbFilterOp, type DbRowFilter } from "@shared/database/types";
@@ -17,10 +17,10 @@ const MODES: { value: Mode; label: string }[] = [
 const blank = (column: string): DbFilter => ({ column, op: "eq", value: "" });
 
 /**
- * テーブルのデータの絞り込みの帯: 条件（列 ▾・演算子 ▾・値。「＋ 条件」で足し、すべてを満たす行）か、WHERE の文を書く。
+ * テーブルのデータの絞り込みの欄: 条件（列 ▾・演算子 ▾・値。「＋ 条件」で足し、すべてを満たす行）か、WHERE の文を書く。
  * 書いている間は下書きで、「絞る」か当てるキー（databaseKeys.applyFilter。既定 Enter）で当てる（applied はタブに覚えた、いま当てている絞り込み）
  */
-export function TableFilterBar({ columns, applied, onApply }: { columns: string[]; applied: DbRowFilter | undefined; onApply: (filter: DbRowFilter | null) => void }) {
+export function TableFilterField({ columns, applied, onApply }: { columns: string[]; applied: DbRowFilter | undefined; onApply: (filter: DbRowFilter | null) => void }) {
   const [mode, setMode] = useState<Mode>(applied?.where ? "where" : "conditions");
   const [rows, setRows] = useState<DbFilter[]>(() => (applied?.filters.length ? applied.filters : [blank(columns[0] ?? "")]));
   const [where, setWhere] = useState(applied?.where ?? "");
@@ -56,7 +56,7 @@ export function TableFilterBar({ columns, applied, onApply }: { columns: string[
   const applyKeyProps = useCommandKeyProps(databaseKeys.applyFilter, { tip: "この絞り込みで取り直す" });
 
   return (
-    <div className="db-filter-bar bar">
+    <div className="db-filter-field bar">
       <Segmented className="db-filter-mode" label="絞り込みの書き方" value={mode} options={MODES} onChange={setMode} />
       {mode === "where" ? (
         <label className="db-filter-where">

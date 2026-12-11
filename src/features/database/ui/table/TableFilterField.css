@@ -1,8 +1,8 @@
-/* ==== DB の表の絞り込み（TableFilterBar） ==== */
+/* ==== DB の表の絞り込み（TableFilterField） ==== */
 @layer feature {
-  /* 絞り込みの帯（条件 / WHERE を書く） */
+  /* 絞り込みの欄（条件 / WHERE を書く） */
 
-  .db-filter-bar {
+  .db-filter-field {
     flex: none;
     align-items: flex-start;
     gap: 8px;
