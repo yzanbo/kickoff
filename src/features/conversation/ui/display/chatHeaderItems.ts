@@ -30,7 +30,7 @@ export const CHAT_HEADER_ITEM_LABELS: Record<ChatHeaderItem, string> = {
 export const chatHeaderItemNotes = (findKey: string | null): Partial<Record<ChatHeaderItem, string>> => ({
   showing: "隠しても、動きを見ている間は出します（会話へ戻れるように）",
   ...(findKey ? { find: `隠しても、${findKey} でチャットの右上に検索欄が出ます（文を消すと隠れます）` } : {}),
-  title: "親のないチャットだけに出します（子チャットは上の帯に名前があります）。隠しても、タブのダブルクリックで名前を変えられます",
+  title: "親のないチャットだけに出します（子チャットは系譜の行に名前があります）。隠しても、タブのダブルクリックで名前を変えられます",
 });
 
 /** メニューのまとまり（見出しの行の左から。まとまりの中の順は初めの並びで、ドラッグで並べ替えたら conversation:header-order に覚える） */

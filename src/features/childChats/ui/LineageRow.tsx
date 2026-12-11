@@ -1,4 +1,4 @@
-import "./ChildChatBar.css";
+import "./LineageRow.css";
 import { ArrowUpLeft, ChevronRight, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import { childDepthLabel } from "@shared/childChats/childDepth";
@@ -26,13 +26,13 @@ const NO_TASK = { project_id: 0, task: null };
 type Below = Pick<Chat, "id" | "parent_chat_id" | "parent_event_id">;
 
 /**
- * 子チャットの上の帯（別ウィンドウ・右の欄で共通）: 左に親チャットまでの系譜（根 › … › 親 › この子チャット。親は状態の印と名前のチップで、
+ * 子チャットの系譜の行（別ウィンドウ・右の欄で共通）: 左に親チャットまでの系譜（根 › … › 親 › この子チャット。親は状態の印と名前のチップで、
  * 押すとその親の、聞いた発言へ）と、深さの呼び名（子・孫・ひ孫チャット）・右に「親チャットに渡す ▾」（いちばん新しい答えを、そのまま親に渡す。
  * カード・作業の終わりの行と同じボタン HandBackButton）。
- * 親のチップとこの子チャットの名前は、ダブルクリックでその場で名前を変える。帯を右クリックすると「親から外す ▸」（DetachSubmenu）。
+ * 親のチップとこの子チャットの名前は、ダブルクリックでその場で名前を変える。行を右クリックすると「親から外す ▸」（DetachSubmenu）。
  * 閉じるのは、右の欄はタブの ×、別ウィンドウは ✕・最小化（子チャットは残り、親の会話のチップから開き直せる）
  */
-export function ChildChatBar({
+export function LineageRow({
   chat,
   extra,
 }: {
@@ -40,9 +40,9 @@ export function ChildChatBar({
   /** 右の端に足すボタン（別ウィンドウの「右の欄に戻す」） */
   extra?: ReactNode;
 }) {
-  if (chat.parent_chat_id === null) return <ChildBarFrame parentId={null} self={chat} title={chatTitle(chat.title)} extra={extra} />;
+  if (chat.parent_chat_id === null) return <LineageRowFrame parentId={null} self={chat} title={chatTitle(chat.title)} extra={extra} />;
   return (
-    <ChildBarFrame
+    <LineageRowFrame
       parentId={chat.parent_chat_id}
       self={chat}
       title={chatTitle(chat.title)}
@@ -53,12 +53,12 @@ export function ChildChatBar({
 }
 
 /**
- * 送る前の新しい子チャット（右の欄の「新しい子チャット」のタブ）の上の帯。作ったあとの子チャットと同じ形で、親までの系譜・深さの呼び名を出す
+ * 送る前の新しい子チャット（右の欄の「新しい子チャット」のタブ）の系譜の行。作ったあとの子チャットと同じ形で、親までの系譜・深さの呼び名を出す
  * （親とのつながりは作る前から決まっているので、送る前から見せる）。親チャットに渡すは、会話がまだないので押せない
  */
-export function NewChildBar({ parentId }: { parentId: number }) {
+export function NewChildLineageRow({ parentId }: { parentId: number }) {
   return (
-    <ChildBarFrame
+    <LineageRowFrame
       parentId={parentId}
       self={null}
       title="新しい子チャット"
@@ -72,14 +72,14 @@ export function NewChildBar({ parentId }: { parentId: number }) {
   );
 }
 
-function ChildBarFrame({
+function LineageRowFrame({
   parentId,
   self,
   title,
   handBack,
   extra,
 }: {
-  /** 親（親のないチャットは null。帯の系譜を出さない） */
+  /** 親（親のないチャットは null。親までの系譜を出さない） */
   parentId: number | null;
   /** この子チャット（送る前は null。名前は変えられない） */
   self: Chat | null;
@@ -92,7 +92,7 @@ function ChildBarFrame({
   // 名前を変更するキー（chat.rename）で、いま見ているチャットがこの子チャットなら、この子チャットの名前を変え始める
   const rename = useChatRename();
   useCommandHandler(chatRenameRequests, (id) => (self && id === self.id ? rename.start(self) : false));
-  // 帯の右クリック: 子チャットなら「親から外す ▸」（名前の入力欄では文字の既定のメニューのまま）
+  // 行の右クリック: 子チャットなら「親から外す ▸」（名前の入力欄では文字の既定のメニューのまま）
   const detachMenu = useContextMenu();
   const selfEditor = self ? rename.editorFor(self) : undefined;
   // この子の祖先の ID（根 → 親。親の名前・状態はチップごとに引くので、ここでは ID の並びが変わったときだけ描き直す）
@@ -113,7 +113,7 @@ function ChildBarFrame({
   };
   return (
     <div
-      className="child-chat-bar"
+      className="lineage-row"
       onContextMenu={
         self && self.parent_chat_id !== null
           ? (e) => {
@@ -150,21 +150,21 @@ function ChildBarFrame({
           sep={<ChevronRight size={12} className="child-chat-lineage-sep" aria-hidden />}
           trailing
           max={MAX_CRUMBS}
-          // 親より上（根の側）は、狭い帯では隠して親だけを残す
+          // 親より上（根の側）は、狭い行では隠して親だけを残す
           upClassName="child-chat-lineage-up"
         />
       )}
       {/* 深さで呼び名と色を変える（子・孫・ひ孫） */}
-      <span className={`child-chat-bar-label tag child-depth-${Math.min(depth, 3)}`}>{childDepthLabel(depth)}</span>
+      <span className={`lineage-row-label tag child-depth-${Math.min(depth, 3)}`}>{childDepthLabel(depth)}</span>
       {self && selfEditor ? (
-        <span className="child-chat-bar-title editing">
+        <span className="lineage-row-title editing">
           <ChatTitleInput chat={self} editor={selfEditor} className="child-chat-title-input" />
         </span>
       ) : (
         // タスクにつながる子チャットは、名前の前後に番号と状態のチップ（押すとツールパネルのタスクでそのタスクを開く）
         <ChatTaskChips chat={self ?? NO_TASK}>
           <span
-            className="child-chat-bar-title"
+            className="lineage-row-title"
             data-tip={self ? `${title}（ダブルクリックで名前を変更）` : undefined}
             onDoubleClick={self ? () => rename.start(self) : undefined}
           >
@@ -194,7 +194,7 @@ type ChatRename = ReturnType<typeof useChatRename>;
  */
 function ParentCrumb({ id, rename, onReveal }: { id: number; rename: ChatRename; onReveal: () => void }) {
   const parent = useKnownChat(id);
-  // 1 回押しは少し待ってから移る（その間にもう一度押せば名前の変更。キーで押したらすぐ。待っている間に帯が消えたら移らない）
+  // 1 回押しは少し待ってから移る（その間にもう一度押せば名前の変更。キーで押したらすぐ。待っている間に系譜の行が消えたら移らない）
   const press = useClickOrDouble(onReveal, () => parent && rename.start(parent));
   if (!parent) return null;
   const editor: ChatTitleEditor | undefined = rename.editorFor(parent);

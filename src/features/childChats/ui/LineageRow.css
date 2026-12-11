@@ -1,10 +1,10 @@
-/* ==== 子チャット（発言・返答の下のチップ・入力欄の上の一覧・別ウィンドウと右の欄の上の帯・引き継ぐかの切り替え） ==== */
+/* ==== 子チャット（発言・返答の下のチップ・入力欄の上の一覧・別ウィンドウと右の欄の系譜の行・引き継ぐかの切り替え） ==== */
 @layer feature {
-  /* 子チャットの別ウィンドウ・右の欄の上の帯（子チャットの名前・親を見る・親チャットに渡す） */
+  /* 子チャットの別ウィンドウ・右の欄の系譜の行（子チャットの名前・親を見る・親チャットに渡す） */
 
-  .child-chat-bar {
-    /* 狭い帯では、親より上の系譜 → 「子チャット」のバッジ → ボタンの文字の順に隠す（下の @container） */
-    container: child-chat-bar / inline-size;
+  .lineage-row {
+    /* 狭い行では、親より上の系譜 → 「子チャット」のバッジ → ボタンの文字の順に隠す（下の @container） */
+    container: lineage-row / inline-size;
     display: flex;
     flex: none;
     align-items: center;
@@ -15,7 +15,7 @@
     background: var(--bg);
   }
 
-  .child-chat-bar-label {
+  .lineage-row-label {
     flex: none;
     padding: 1px 8px;
     font-size: var(--fs-11);
@@ -24,15 +24,15 @@
 
   /* 深さの呼び名の色（子・孫・ひ孫より深い。右の欄のタブのバッジと同じ --child-depth-<n>） */
 
-  .child-chat-bar-label.child-depth-1 {
+  .lineage-row-label.child-depth-1 {
     --tag-color: var(--child-depth-1);
   }
 
-  .child-chat-bar-label.child-depth-2 {
+  .lineage-row-label.child-depth-2 {
     --tag-color: var(--child-depth-2);
   }
 
-  .child-chat-bar-label.child-depth-3 {
+  .lineage-row-label.child-depth-3 {
     --tag-color: var(--child-depth-3);
   }
 
@@ -122,20 +122,20 @@
     cursor: auto;
   }
 
-  @container child-chat-bar (max-width: 560px) {
+  @container lineage-row (max-width: 560px) {
     .child-chat-lineage-up,
     .child-chat-lineage-lead-text {
       display: none;
     }
   }
 
-  @container child-chat-bar (max-width: 440px) {
-    .child-chat-bar-label {
+  @container lineage-row (max-width: 440px) {
+    .lineage-row-label {
       display: none;
     }
   }
 
-  @container child-chat-bar (max-width: 340px) {
+  @container lineage-row (max-width: 340px) {
     .child-chat-hand-back .handoff-main-text {
       display: none;
     }

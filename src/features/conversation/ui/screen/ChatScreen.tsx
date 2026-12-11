@@ -42,7 +42,7 @@ interface ChatScreenProps {
   focus?: number;
   /** チャットを読み込んだとき・名前が変わったとき（パネルのタブの名前に使う） */
   onChatChange?: (chat: Chat) => void;
-  /** 画面のまわり（子チャットの上の帯など。読み込み中・失敗の行は包まない） */
+  /** 画面のまわり（子チャットの系譜の行など。読み込み中・失敗の行は包まない） */
   frame?: (chat: Chat, screen: ReactNode) => ReactNode;
 }
 

@@ -6,10 +6,10 @@ import { reportFailure } from "@/foundation/ui/kit/ask";
 import { type PopoutRoute } from "@/foundation/ui/navigation/popout";
 import { closeSelf } from "@/foundation/ui/navigation/popoutDock";
 import { onCloseRequested } from "@/foundation/ui/lib/desktopApp";
-import { ChildChatBar } from "@/features/childChats/ui";
+import { LineageRow } from "@/features/childChats/ui";
 
 /**
- * 子チャットの別ウィンドウ: ふつうのチャットの画面（ChatScreen）に、上の帯（親を見る・親チャットに渡す・右の欄に戻す）を足す。
+ * 子チャットの別ウィンドウ: ふつうのチャットの画面（ChatScreen）に、系譜の行（親を見る・親チャットに渡す・右の欄に戻す）を足す。
  * 最小化（メインプロセスが閉じる）は、閉じ方を聞かずにウィンドウを閉じる（子チャットは残り、親の会話のチップから開き直せる）。
  * ✕・⌘W は、チャットの ✕ と同じく閉じ方（表示だけ消す / アーカイブ / 削除）を聞く（既定は設定の「チャット」）。
  * 「メインのチャット」（右クリックの組・選んだときの「メインに追加」）は、右の欄に開いたときと同じく、いちばん上の親
@@ -41,7 +41,7 @@ export function PopoutChildChat({ route: { chatId } }: { route: Extract<PopoutRo
       host={{ surface: "window", pausable: false, side: null, mainChatId }}
       frame={(current, screen) => (
         <SideScope mainChatId={mainChatId}>
-          <ChildChatBar chat={current} extra={<PopoutDockButton route={{ kind: "chat", chatId }} />} />
+          <LineageRow chat={current} extra={<PopoutDockButton route={{ kind: "chat", chatId }} />} />
           <div className="popout-body">{screen}</div>
         </SideScope>
       )}

@@ -13,7 +13,7 @@ import { appendDraft, Composer, composerPills, focusDraft, useSendKeyHints } fro
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { storage } from "@/features/conversation/ui/storage";
 import { forgetNewChildDraft, newChildDraft } from "./newChildDraft";
-import { childChatsApi, InheritChoice, NewChildBar } from "@/features/childChats/ui";
+import { childChatsApi, InheritChoice, NewChildLineageRow } from "@/features/childChats/ui";
 import { ProjectChip, useProjects } from "@/features/projects/ui";
 import { useTrustGate } from "@/features/projectTrust/ui";
 
@@ -41,7 +41,7 @@ const initialText = (quote: string | undefined) => (quote?.trim() ? `${quoteComm
 
 /**
  * 新しい子チャット（入力欄だけのタブ。右の欄の「＋」・チャットのメニューの「子チャットを作成」・「新しい子チャットで聞く」で、いちばん上の親の右の欄に開く）。
- * 作ったあとの子チャットの画面と同じく、上の帯に親までの系譜と深さの呼び名を出す（SideChildChat と同じ並び）。選んだ文から開いたら、入力欄に引用を入れてキャレットをその下に置く。
+ * 作ったあとの子チャットの画面と同じく、系譜の行に親までの系譜と深さの呼び名を出す（SideChildChat と同じ並び）。選んだ文から開いたら、入力欄に引用を入れてキャレットをその下に置く。
  * 最初の文を送ると、親の会話を引き継いだ（入力欄の上の切り替えで「新しく始める」も選べる）子チャットを作り、このタブをその子チャットのタブに置き換える（新しいチャットのタブと同じ流れ）
  */
 export function NewChildPane({ parentId, ...rest }: Props) {
@@ -115,7 +115,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
     );
   return (
     <div className="side-child-chat">
-      <NewChildBar parentId={parent.id} />
+      <NewChildLineageRow parentId={parent.id} />
       <div className="side-child-chat-body">
         <DraftChatPage
           provider={provider}

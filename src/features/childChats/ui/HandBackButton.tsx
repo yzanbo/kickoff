@@ -12,7 +12,7 @@ import { HAND_BACK_VIA_TEXTS } from "./handBack";
 import { HAND_BACK_LABEL, handBackLabelOf, useHandBack } from "./useHandBack";
 
 /**
- * 「親チャットに渡す ▾」（子チャットのカード・作業の終わりの行・子チャットの上の帯で同じボタン）: 子チャットの作業の最後の返答を、そのまま直接の親チャットに渡す。
+ * 「親チャットに渡す ▾」（子チャットのカード・作業の終わりの行・子チャットの系譜の行で同じボタン）: 子チャットの作業の最後の返答を、そのまま直接の親チャットに渡す。
  * 押すと設定の渡し方（storage.settings.handBackVia。初めは入力欄に入れる = 書き足せて、取り返しがつく）と渡したあと（handBackAfter）で渡し、
  * ▾ で「渡すもの」「渡し方」「渡したあと」を今回だけ選ぶ（渡すもの・渡したあとを先に選び、渡し方を押すと渡す）。
  * 渡すものが「まとめを書いてもらって渡す」なら、渡し方を押すと子チャットの AI にまとめを頼み、書けたらその渡し方で自動で渡す（requestHandoff。
@@ -101,7 +101,7 @@ export function HandBackButton({ chat, turnEventId, look, label = HAND_BACK_LABE
 }
 
 /**
- * いちばん新しい答えを渡すボタン（子チャットの上の帯）: 渡す作業は、コアが作るカード用の要約のいちばん新しい返答（子チャットの記録を読み直さない）。
+ * いちばん新しい答えを渡すボタン（子チャットの系譜の行）: 渡す作業は、コアが作るカード用の要約のいちばん新しい返答（子チャットの記録を読み直さない）。
  * 渡したあとに新しい答えがあれば「新しい答えを渡す」
  */
 export function LatestHandBackButton({ chat, className }: { chat: Chat; className?: string }) {

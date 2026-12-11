@@ -8,7 +8,7 @@ import { confirmArchiveChats } from "./chatActions";
 import { CHAT_COMMAND_ACTIONS, chatCommands, type ChatCommandAction } from "./keys";
 import { openAskChild } from "./open/openChat";
 
-/** 名前をその場で変え始める所（チャットの見出しの名前・子チャットの上の帯が、描いている間だけ置く。そのチャットの名前を出していなければ false） */
+/** 名前をその場で変え始める所（チャットの見出しの名前・子チャットの系譜の行が、描いている間だけ置く。そのチャットの名前を出していなければ false） */
 export const chatRenameRequests = commandHandler<[chatId: number]>();
 
 /** 押したキーに付いている、チャットに効く操作（どれにも合わなければ null） */
@@ -17,7 +17,7 @@ export const chatCommandOf = (e: Parameters<typeof matchKeyOf>[0]): ChatCommandA
 /**
  * チャットに操作する（右クリックの項目と同じ。動いたら true、アーカイブ済みで何もしなければ false）:
  * 子チャットを作成 = 右の欄に新しい子チャットのタブを開く・アーカイブ = 確かめてから（bulk は一緒にアーカイブするチャット。アーカイブ済みは飛ばす）・
- * 名前を変更 = rename（行の名前の欄）か、見出し・子チャットの帯の名前。どれもなければ名前を聞くダイアログ
+ * 名前を変更 = rename（行の名前の欄）か、見出し・子チャットの系譜の行の名前。どれもなければ名前を聞くダイアログ
  */
 export function runChatCommand(action: ChatCommandAction, chat: Chat, { bulk, rename }: { bulk?: readonly Chat[]; rename?: () => void } = {}): boolean {
   if (action === "archive") {

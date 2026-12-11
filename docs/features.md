@@ -370,7 +370,7 @@
 | SUB-015 | 引き継いで開く（聞かずに作る） | childChats | M |
 | SUB-016 | 親子の関係を AI に伝える | childChats | T:context |
 | SUB-017 | 子チャットを流れの中・右の欄・別ウィンドウで開く | chat | M |
-| SUB-018 | 上の帯に親までの系譜と深さ | childChats | M |
+| SUB-018 | 系譜の行に親までの道筋と深さ | childChats | M |
 | SUB-019 | 聞いた記録の下に子チャットのカード | conversation | T:childCardHosts,cardModel,runSpec |
 | SUB-020 | 「子チャット n 件」のピル・一覧と回答待ちの知らせ | childChats | T:calls |
 | SUB-021 | タブ・一覧に子チャットの印と深さのバッジ | childChats | M |

@@ -39,7 +39,7 @@ export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   label: string;
   /** 中身（PopoutApp が描く。右の欄と同じく開いたチャットを「メインのチャット」にするものは、中で SideScope に包む） */
   Page: ComponentType<{ route: RouteOf<K> }>;
-  /** 上の帯（名前と「戻す」）を描くか（既定は描く。子チャットは自分の帯に同じボタンを置く） */
+  /** 上の帯（名前と「戻す」）を描くか（既定は描く。子チャットは系譜の行に同じボタンを置く） */
   bar?: boolean;
   /** ⌘F でこのウィンドウを探すか（既定は探す。ブラウザはページの検索） */
   find?: boolean;

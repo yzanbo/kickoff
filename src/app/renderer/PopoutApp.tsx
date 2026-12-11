@@ -39,7 +39,7 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
         <div ref={rootRef} className="popout" {...refreshScopeProps}>
           {find}
           {kind?.bar !== false && (
-            // 上の細い帯（子チャットは自分の帯に同じボタンを置く）
+            // 上の細い帯（子チャットは系譜の行に同じボタンを置く）
             <div className="popout-bar">
               <span className="popout-bar-label">{kind?.label}</span>
               <span className="spacer" />

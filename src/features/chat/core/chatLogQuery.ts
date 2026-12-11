@@ -80,7 +80,7 @@ function headOf(store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" 
 
 /**
  * 末尾の始まり（ターンの頭）。最新 turns ターン（大きさの上限で減らす）を読み、最新のメインエージェントの返答・未読の記録が前にあれば、そのターンの頭まで広げる
- * （未読の判定・子チャットの帯の引用が末尾だけで済むように）。広げたあとも 1 ターンが大きすぎれば終わりから上限まで（headPartial）
+ * （未読の判定・子チャットの系譜の行の引用が末尾だけで済むように）。広げたあとも 1 ターンが大きすぎれば終わりから上限まで（headPartial）
  */
 export function tailStart(store: Pick<ChatStoreDeps, "chats" | "events" | "agentSessions" | "logRevisions" | "db" | "projects" | "groups" | "trash">, chatId: number, limits: TurnLimits = { turns: CHAT_TAIL_TURNS, maxBytes: CHAT_TAIL_MAX_BYTES }): { start: number; headPartial: boolean } {
   const head = turnHead(store, chatId, END, limits);
