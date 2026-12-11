@@ -56,18 +56,25 @@ export function PrCleanupSheet({ session, notice, projectName, chats, onClose }:
   const merged = notice.pr.state === "MERGED";
   const api = session?.client.api;
 
-  // どのボタンで閉じても「次回から表示しない」を効かせる（片付けるときは、頼んだあとに切る）
-  const close = () => {
+  // どのボタンで閉じても「次回から表示しない」を効かせる
+  const stopIfChosen = () => {
     if (stopWatching && api) void api("POST /api/projects/:projectId/worktree-prs/stop-watching", { params: { projectId: notice.project_id } }).catch(() => undefined);
+  };
+  const close = () => {
+    stopIfChosen();
     onClose();
   };
   const submit = () => {
     if (!api) return;
     const body = cleanupBodyOf({ worktreeAction, chatAction: effectiveChatAction, downVolumes, dropConnections, closeTerminals }, facts.info, { volumes: volumes !== null, connections: connections !== null, terminals: terminals !== null });
     const params = { projectId: notice.project_id, prNumber: notice.pr.number };
+    // 見張りを切るのは、片付けを受けてもらってから（先に切るとコアがそのプロジェクトの知らせを捨て、片付けが 404 になる。
+    // 始められなかったときは知らせを残し、印から選び直せるようにする）
     const send = () => {
-      close();
-      void api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params, body }).catch((e: unknown) => Alert.alert("片付けを始められませんでした", e instanceof Error ? e.message : String(e)));
+      onClose();
+      void api("POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup", { params, body }).then(stopIfChosen, (e: unknown) =>
+        Alert.alert("片付けを始められませんでした", e instanceof Error ? e.message : String(e)),
+      );
     };
     const risk = riskConfirmText(facts.info, worktreeAction);
     if (!risk) return send();
