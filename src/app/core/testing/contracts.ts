@@ -13,6 +13,7 @@ import { noteImagesContract, chatImagesContract } from "@shared/remoteImages/con
 import { providerSwitchContract } from "@shared/providerSwitch/contract";
 import { workplaceMoveContract } from "@shared/workplaceMove/contract";
 import { queueContract } from "@shared/queue/contract";
+import { projectTrustContract } from "@shared/projectTrust/contract";
 import { userViewContract } from "@shared/userView/contract";
 import { notificationsContract } from "@shared/notifications/contract";
 import { filesContract } from "@shared/files/contract";
@@ -50,6 +51,7 @@ export const ALL_CONTRACTS = {
   ...providerSwitchContract,
   ...workplaceMoveContract,
   ...queueContract,
+  ...projectTrustContract,
   ...userViewContract,
   ...notificationsContract,
   ...filesContract,

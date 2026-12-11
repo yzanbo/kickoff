@@ -6,6 +6,9 @@ import type { FoundConfig, FoundMcp, McpDecision, TrustState } from "./types";
 /** 覚えるときの MCP の鍵（設定ファイルと名前。同じ名前でも AI ごとの設定ファイルが違えば別の MCP） */
 export const mcpKey = (m: { file: string; name: string }): string => `${m.file}\u0000${m.name}`;
 
+/** 何も見つけていない（置き場がない・共通のプロジェクト） */
+export const noFound = (): FoundConfig => ({ places: [], hooks: [], mcps: [], plugins: [], files: [], more_files: false, unreadable: [] });
+
 /** その AI が起動する作業場所の MCP */
 export const mcpsOf = (found: FoundConfig, provider: ProviderId): FoundMcp[] => found.mcps.filter((m) => m.provider === provider);
 
@@ -63,7 +66,6 @@ export function startHoldOf(input: TrustInput): StartHold | null {
 
 /** 人の答えを待つ理由か（チャットを回答待ちにする。信頼していない・使わないにしたは、答えを変えるまで待たない） */
 export const awaitsAnswer = (hold: StartHold): boolean => hold === "ask" || hold === "new_mcps";
-
 
 /** 数（10 からは「個」） */
 const count = (n: number): string => (n < 10 ? `${n} つ` : `${n} 個`);

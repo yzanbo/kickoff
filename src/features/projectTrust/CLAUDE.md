@@ -5,10 +5,14 @@
 ## 地図
 - `@shared/projectTrust/`: 型 `types.ts`（状態・置き場・見つけたもの）・帯と始めさせない理由 `found.ts`（`trustBannerOf`・`startHoldOf`・`foundSummary`）
 - `core/scan.ts`（置き場を読む `scanWorkplace`）・`core/parse.ts`（3 つの CLI の設定の形から、コマンド・MCP・プラグインを拾う）
+- `@shared/projectTrust/contract.ts`（ルート）・`events.ts`（SSE `project_trust`: そのプロジェクトの信頼と覚えた MCP を丸ごと）
+- `core/db/trust.ts`（表 `project_trust`・`project_trust_mcps` の店）・`core/service.ts`（見つける・決める・答える・忘れる）・`core/routes.ts`
 
 ## 決まり
 - 聞くきっかけは置き場（`CONFIG_PLACES`: `.claude`・`.mcp.json`・`.codex`・`.agents`）があるか。中身で決めない。ルートの CLAUDE.md・AGENTS.md・GEMINI.md だけなら聞かない。
 - 読むのは決まった設定ファイルだけ（大きさに上限）。そのほかのファイルは名前を並べるだけで、どの CLI も動かさない（信頼する前に動かすと、止めたかった「知らないプログラムが勝手に動く」になる）。
+- 行のないプロジェクトは未確認（`trust: null`）。信頼したら、帯に並べた MCP を「使う」と覚える。前に答えた MCP は書き換えない（取り消して信頼し直しても、使わないにしたものは戻さない）。
+- 共通は Kickoff が用意する作業フォルダで動くので、信頼を決めない・作業場所を見ない（いつも空）。
 - MCP は設定ファイルと名前で覚える（`mcpKey`）。同じ名前でも AI ごとの設定ファイルが違えば別の MCP。設定ファイル自身が止めているもの（`enabled = false`）は数えない。
 
 ## 落とし穴

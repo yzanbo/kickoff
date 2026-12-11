@@ -7,6 +7,7 @@ import { DEVICES_SCHEMA_V1 } from "@/features/devices/core/schema";
 import { GITHUB_SCHEMA_V1 } from "@/features/github/core/schema";
 import { GROUPS_SCHEMA_V1 } from "@/features/groups/core/schema";
 import { PROJECTS_SCHEMA_V1, PROJECTS_SCHEMA_V2, PROJECTS_SCHEMA_V4 } from "@/features/projects/core/schema";
+import { PROJECT_TRUST_SCHEMA_V11 } from "@/features/projectTrust/core/schema";
 import { PROVIDER_SWITCH_SCHEMA_V1 } from "@/features/providerSwitch/core/schema";
 import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/remoteImages/core/schema";
 import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
@@ -46,4 +47,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 8, sql: CHAT_SCHEMA_V8 },
   { version: 9, sql: TASKS_SCHEMA_V9 },
   { version: 10, sql: TASKS_SCHEMA_V10 },
+  { version: 11, sql: PROJECT_TRUST_SCHEMA_V11 },
 ];

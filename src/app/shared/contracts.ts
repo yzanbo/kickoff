@@ -10,6 +10,7 @@ import { groupEvents } from "@shared/groups/events";
 import { noteEvents } from "@shared/notes/events";
 import { notificationEvents } from "@shared/notifications/events";
 import { portEvents } from "@shared/ports/events";
+import { projectTrustEvents } from "@shared/projectTrust/events";
 import { projectEvents } from "@shared/projects/events";
 import { remoteImageEvents } from "@shared/remoteImages/events";
 import { settingsEvents } from "@shared/settings/events";
@@ -31,6 +32,7 @@ export const ALL_EVENT_TABLES = [
   snippetEvents,
   childChatEvents,
   remoteImageEvents,
+  projectTrustEvents,
   notificationEvents,
   dockerEvents,
   worktreeEvents,

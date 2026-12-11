@@ -7,6 +7,7 @@ GET /api/chat-settings device
 GET /api/chats device
 GET /api/chats/:chatId device
 GET /api/chats/:chatId/child-cards device
+GET /api/chats/:chatId/trust device
 GET /api/chats/:id/tool-image device
 GET /api/devices/self device
 GET /api/events device
@@ -23,6 +24,7 @@ GET /api/projects/:projectId/note/ai-hidden/raw/* device
 GET /api/projects/:projectId/note/file/* device
 GET /api/projects/:projectId/note/raw/* device
 GET /api/projects/:projectId/notes device
+GET /api/projects/:projectId/trust device
 GET /api/restart-resumes device
 GET /api/search device
 GET /api/status device
@@ -51,10 +53,12 @@ POST /api/projects/:projectId/notes/ai-plan device
 POST /api/projects/:projectId/notes/from-chat device
 POST /api/projects/:projectId/notes/move device
 POST /api/projects/:projectId/terminals device
+POST /api/projects/:projectId/trust/mcps device
 POST /api/restart-resumes device
 POST /api/uploads device
 PUT /api/chats/:chatId/queue/editing device
 PUT /api/devices/self/push deviceRead
 PUT /api/projects/:projectId/note device
 PUT /api/projects/:projectId/note/binary device
+PUT /api/projects/:projectId/trust device
 PUT /api/viewing deviceRead

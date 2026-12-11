@@ -73,3 +73,11 @@ export interface McpDecision {
   decided_at: string;
 }
 
+/** プロジェクトの信頼（未確認は trust と decided_at が null） */
+export interface ProjectTrust {
+  project_id: number;
+  trust: TrustState | null;
+  decided_at: string | null;
+  mcps: McpDecision[];
+}
+
