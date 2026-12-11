@@ -1,12 +1,11 @@
 import type { DragEvent } from "react";
-import { ClipboardList, FileText, Folder, FolderX, Lightbulb } from "lucide-react";
+import { BellDot, ClipboardList, FileText, Folder, FolderX, Lightbulb } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { FOLD_ROW, FoldSection, type FoldLook } from "@/foundation/ui/kit/FoldHead";
-import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
@@ -24,30 +23,28 @@ import { foldKey, type TaskListState } from "./useTaskList";
 /** 「タスク候補」「タスク」の大見出し（中の状態・フォルダの小見出し FOLD_ROW より強く。文字の色と太さはグループの見出しの型） */
 const FOLD_BIG: FoldLook = { wrap: "row-section", head: "custom-group-head tasks-big-head", name: "custom-group-name", count: "custom-group-count", iconSize: 13 };
 
-/** 押されていない確かめの印（AI が出した確かめがまだ押されていない） */
+/** 押されていない確かめの印（AI が出した確かめがまだ押されていない。右に置き、左端のチャットの「回答待ち」の点と同じ色でも形を分けるため点付きのベル） */
 function PendingMark({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <span className="task-row-mark" data-tip={`AI の確かめが ${count} 件あります（押すまで待っています）`}>
-      <StatusDot state="needs-input" />
+    <span className="task-row-mark task-row-pending" data-state="needs-input" data-tip={`AI の確かめが ${count} 件あります（押すまで待っています）`}>
+      <BellDot size={13} aria-label={`AI の確かめが ${count} 件あります`} />
     </span>
   );
 }
 
 /**
- * つながるチャットの状態の点（いちばん強い状態。作業中でほかに未読があれば緑の点を重ねる）。乗せると状態ごとの数。
- * 乗せた文は StatusSlot の title（data-tip と重ねない）。チャットがなければ出さない
+ * 行の左端の、つながるチャットの状態の点（サイドバーのチャットの行と同じ StatusSlot。いちばん強い状態で、作業中でほかに未読があれば緑の点を重ねる）。乗せると状態ごとの数。
+ * 乗せた文は StatusSlot の title（data-tip と重ねない）。チャットがなくても同じ幅を空ける
  */
 function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined }) {
-  if (!states?.length) return null;
-  return (
-    <span className="task-row-mark">
-      <StatusSlot {...summaryState(states)} label={chatStatesTip(states)} />
-    </span>
-  );
+  return <span className="task-row-lead">{states?.length ? <StatusSlot {...summaryState(states)} label={chatStatesTip(states)} /> : null}</span>;
 }
 
-/** タスクの行（番号・名前・「直し」のバッジ・ステップの進み・チャットの状態の点・押されていない確かめの印。取消は名前の下に理由の 1 行目）。運んでほかのタスクの参考資料の欄へ落とせる */
+/**
+ * タスクの行（左端にチャットの状態の点・番号・名前（後ろにフォルダが見つからない印。取消は下に理由の 1 行目）・「直し」のバッジ・ステップの進み・押されていない確かめのベル）。
+ * 運んでほかのタスクの参考資料の欄へ落とせる
+ */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
@@ -64,30 +61,32 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
       onClick={() => s.openTask(task.number)}
       onContextMenu={(e) => s.menu.open(e, { kind: "task", task })}
     >
+      <ChatStatesMark states={s.chatStates.get(task.number)} />
       <span className="task-row-number muted">{formatTaskNumber(task.number)}</span>
       <span className="task-row-main">
-        <span className="task-row-name">{task.name}</span>
+        <span className="task-row-title">
+          <span className="task-row-name">{task.name}</span>
+          {task.folder_missing && (
+            <span className="task-row-mark muted" data-tip="フォルダが見つかりません（名前を変えた・動かした・ゴミ箱に入れたあと、見つけ直せませんでした）">
+              <FolderX size={13} aria-label="フォルダが見つかりません" />
+            </span>
+          )}
+        </span>
         {reason && <span className="task-row-reason muted">{reason}</span>}
       </span>
       <FixBadge count={task.fix_count} />
-      {task.folder_missing && (
-        <span className="task-row-mark muted" data-tip="フォルダが見つかりません（名前を変えた・動かした・ゴミ箱に入れたあと、見つけ直せませんでした）">
-          <FolderX size={13} aria-label="フォルダが見つかりません" />
-        </span>
-      )}
       {progress && (
         <span className="task-row-progress muted" data-tip={`ステップ ${progress}（チェック済み / 全部）`}>
           {progress}
         </span>
       )}
-      <ChatStatesMark states={s.chatStates.get(task.number)} />
       <PendingMark count={task.pending_proposals} />
     </button>
   );
 }
 
 /**
- * タスク候補の行（名前。AI が入れた候補は AI のバッジ、完了・取消はバッジ。乗せると記録（誰が・いつ入れた・変えた）と取消の理由）。候補には 1 件の画面がないので、
+ * タスク候補の行（左端にファイルのアイコン・名前。AI が入れた候補は AI のバッジ・押されていない確かめのベル、完了・取消はバッジ。乗せると記録（誰が・いつ入れた・変えた）と取消の理由）。候補には 1 件の画面がないので、
  * AI の確かめが待っていれば行の下にそのカードを出して、ここで押せるようにする
  */
 function CandidateRow({ s, item, proposals }: { s: TaskListState; item: CandidateItem; proposals: readonly TaskProposal[] | undefined }) {

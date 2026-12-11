@@ -66,8 +66,17 @@
     flex-direction: column;
   }
 
+  /* 名前の行（名前のすぐ後ろにフォルダが見つからない印） */
+  .task-row-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
   .task-row-name,
   .task-row-reason {
+    min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -81,6 +90,11 @@
     display: inline-flex;
     flex: none;
     align-items: center;
+  }
+
+  /* 押されていない確かめのベル（色は回答待ちの点と同じ。data-state が --state-color を決める） */
+  .task-row-pending {
+    color: var(--state-color);
   }
 
   .task-row-progress {
