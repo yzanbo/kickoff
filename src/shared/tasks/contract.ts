@@ -3,10 +3,10 @@
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type {
-  InboxItem,
-  InboxPatch,
+  CandidateItem,
+  CandidatePatch,
   LinkChatBody,
-  NewInboxBody,
+  NewCandidateBody,
   NewRefBody,
   NewStepBody,
   NewTaskBody,
@@ -29,13 +29,13 @@ export interface ProposalAnswer {
 }
 
 export const taskContract = {
-  /** 一覧（タスク・受け箱・取り込み待ち。フォルダの名前が変わっていれば、控えの番号で見つけ直して覚え直す） */
+  /** 一覧（タスク・タスク候補・取り込み待ち。フォルダの名前が変わっていれば、控えの番号で見つけ直して覚え直す） */
   "GET /api/projects/:projectId/tasks": route<never, TaskBoard>(),
-  /** 一覧を探す（番号・名前・取消の理由・ステップの文・参考資料のメモ・受け箱の候補の名前。q がない・空なら全部） */
+  /** 一覧を探す（番号・名前・取消の理由・ステップの文・参考資料のメモ・タスク候補の名前。q がない・空なら全部） */
   "GET /api/projects/:projectId/task-search": route<never, TaskSearchResult, { q?: string }>(),
   /** 1 件（ないタスクは 404） */
   "GET /api/projects/:projectId/tasks/:number": route<never, TaskDetail>(),
-  /** タスクを作る（次の番号でフォルダを作り検討中に。受け箱の候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
+  /** タスクを作る（次の番号でフォルダを作り検討中に。タスク候補からなら .md をフォルダへ移す。同じ名前のフォルダがあれば 409） */
   "POST /api/projects/:projectId/tasks": route<NewTaskBody, TaskDetail>({ status: 201 }),
   /** 状態・取消の理由・名前（フォルダの名前）を変える（移せない状態は 400。取消には理由が要る。済・取消なら archive_chats でつないだチャットもアーカイブする） */
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
@@ -72,11 +72,11 @@ export const taskContract = {
    * 名前が番号で始まるチャットをつなぎ、名前から番号と印を外す。取り込めないもの（もうない・同じ番号のタスクがある）は failed に理由を返し、ほかは続ける）
    */
   "POST /api/projects/:projectId/task-imports": route<TaskImportBody, TaskImportResult>(),
-  /** 受け箱に候補を入れる（受け箱/見出し/タイトル.md を作る。同じ名前があれば 409） */
-  "POST /api/projects/:projectId/inbox": route<NewInboxBody, InboxItem>({ status: 201 }),
-  /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
-  "PATCH /api/projects/:projectId/inbox": route<InboxPatch, InboxItem>(),
-  /** まだ押されていない確かめ（タスクと受け箱の候補の分。古い順） */
+  /** タスク候補を入れる（タスク候補/見出し/タイトル.md を作る。同じ名前があれば 409） */
+  "POST /api/projects/:projectId/candidates": route<NewCandidateBody, CandidateItem>({ status: 201 }),
+  /** タスク候補を済・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
+  "PATCH /api/projects/:projectId/candidates": route<CandidatePatch, CandidateItem>(),
+  /** まだ押されていない確かめ（タスクとタスク候補の分。古い順） */
   "GET /api/projects/:projectId/task-proposals": route<never, TaskProposal[]>(),
   /** 1 つの確かめ（チャットのカードが、ツールの結果の確かめ ID から読む。共通のチャットが出したほかのプロジェクトの分もあるのでプロジェクトを指さない。ないものは 404） */
   "GET /api/task-proposals/:proposalId": route<never, TaskProposal>(),

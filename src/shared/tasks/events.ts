@@ -4,7 +4,7 @@ import type { TaskPrompt } from "./prompts";
 
 export const taskEvents = {
   /**
-   * プロジェクトのタスク・受け箱・確かめが変わった（一覧と開いている 1 件を取り直す）。number は変わったタスク（いくつも・受け箱・分からなければ null）。
+   * プロジェクトのタスク・タスク候補・確かめが変わった（一覧と開いている 1 件を取り直す）。number は変わったタスク（いくつも・タスク候補・分からなければ null）。
    * フォルダの中のファイルの変化はノートの notes で知らせる（画面は「タスク/」の中の notes でも取り直す）
    */
   tasks: event<{ project_id: number; number: number | null }>(),

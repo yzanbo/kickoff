@@ -1,4 +1,4 @@
-// tasks が notes の登録先 noteTaskSources に渡すもの: ノートの一覧の「タスク/」の中の行（タスクのフォルダ・受け箱の済・取消の候補）の状態と、
+// tasks が notes の登録先 noteTaskSources に渡すもの: ノートの一覧の「タスク/」の中の行（タスクのフォルダ・済・取消にしたタスク候補）の状態と、
 // 見つからないノートのパスの番号付きのフォルダを、同じ番号のタスクのいまのフォルダへ読み替えた候補
 import { TASK_ROOT } from "@shared/tasks/names";
 import { relocatedTaskPaths } from "@shared/tasks/relocate";

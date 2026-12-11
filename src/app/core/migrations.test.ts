@@ -188,7 +188,7 @@ test("移行 v8: v7 の DB を開くとチャットに失敗の扱いの列が�
   }
 });
 
-test("移行 v10: v9 の DB を開くと受け箱の候補の記録の表が足され、中身は JSON のオブジェクトだけ。プロジェクトを消すと一緒に消える", () => {
+test("移行 v10: v9 の DB を開くとタスク候補の記録の表（当時の名前 inbox_events）が足され、中身は JSON のオブジェクトだけ。プロジェクトを消すと一緒に消える", () => {
   const file = path.join(tempDir(), DB_FILE);
   const v9 = openDb(file, MIGRATIONS.slice(0, 9));
   v9.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1)").run();
@@ -230,6 +230,68 @@ test("移行 v12: v11 の DB を開くとポートの範囲の列が env_range_s
     );
     assert.throws(() => db.prepare("UPDATE worktrees SET env_range_start = 20100 WHERE path = '/tmp/p-wt/b'").run(), /UNIQUE constraint failed/);
     assert.throws(() => db.prepare("UPDATE worktrees SET env_range_start = 0 WHERE path = '/tmp/p-wt/b'").run(), /CHECK constraint failed/);
+  } finally {
+    db.close();
+  }
+});
+
+test("移行 v14: v13 の DB を開くと受け箱の表・列・種類の値が candidate の名前になり、中身と記録は引き継ぐ（空のパス・両方なしは断ったまま）", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v13 = openDb(file, MIGRATIONS.slice(0, 13));
+  const project = Number(v13.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  const task = Number(v13.prepare("INSERT INTO tasks (project_id, number, folder, state) VALUES (?, 1, '0001_案', 'draft') RETURNING id").get(project)!.id);
+  v13.prepare("INSERT INTO inbox_items (project_id, path, state, cancel_reason) VALUES (?, '見出し/やめた.md', 'cancelled', '重複')").run(project);
+  v13.prepare("INSERT INTO inbox_events (project_id, path, kind, actor, detail) VALUES (?, '見出し/やめた.md', 'added', 'ai', '{\"path\":\"見出し/やめた.md\"}')").run(project);
+  const proposal = v13.prepare("INSERT INTO task_proposals (project_id, inbox_path, kind, payload, status) VALUES (?, ?, ?, ?, 'pending')");
+  proposal.run(project, "a.md", "inbox_done", "{}");
+  proposal.run(project, "b.md", "inbox_cancel", '{"reason":"重複"}');
+  v13.prepare("INSERT INTO task_proposals (project_id, task_id, kind, payload, status) VALUES (?, ?, 'done', '{}', 'pending')").run(project, task);
+  const event = v13.prepare("INSERT INTO task_events (task_id, kind, actor, detail) VALUES (?, ?, 'user', ?)");
+  event.run(task, "created", '{"from_inbox":"案.md"}');
+  event.run(task, "created", '{"from_inbox":null}');
+  event.run(task, "inbox_added", '{"path":"案.md"}');
+  event.run(task, "inbox_moved", '{"from":"a.md","to":"案.md"}');
+  event.run(task, "proposal", '{"proposal_id":1,"proposal":"inbox_done","result":"accepted"}');
+  event.run(task, "proposal", '{"proposal_id":3,"proposal":"done","result":"rejected"}');
+  v13.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 14));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 14);
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE name LIKE '%inbox%'").all();
+    assert.deepEqual(tables, []);
+    assert.deepEqual(
+      db.prepare("SELECT path, state, cancel_reason FROM candidate_items").all().map((r) => ({ ...r })),
+      [{ path: "見出し/やめた.md", state: "cancelled", cancel_reason: "重複" }],
+    );
+    assert.deepEqual(
+      db.prepare("SELECT path, kind, actor FROM candidate_events").all().map((r) => ({ ...r })),
+      [{ path: "見出し/やめた.md", kind: "added", actor: "ai" }],
+    );
+    assert.deepEqual(
+      db.prepare("SELECT candidate_path, kind, payload FROM task_proposals ORDER BY id").all().map((r) => ({ ...r })),
+      [
+        { candidate_path: "a.md", kind: "candidate_done", payload: "{}" },
+        { candidate_path: "b.md", kind: "candidate_cancel", payload: '{"reason":"重複"}' },
+        { candidate_path: null, kind: "done", payload: "{}" },
+      ],
+    );
+    assert.deepEqual(
+      db.prepare("SELECT kind, detail FROM task_events ORDER BY id").all().map((r) => ({ kind: r.kind, detail: JSON.parse(String(r.detail)) })),
+      [
+        { kind: "created", detail: { from_candidate: "案.md" } },
+        { kind: "created", detail: { from_candidate: null } },
+        { kind: "candidate_added", detail: { path: "案.md" } },
+        { kind: "candidate_moved", detail: { from: "a.md", to: "案.md" } },
+        { kind: "proposal", detail: { proposal_id: 1, proposal: "candidate_done", result: "accepted" } },
+        { kind: "proposal", detail: { proposal_id: 3, proposal: "done", result: "rejected" } },
+      ],
+    );
+    // 改名した列の CHECK も付いていく（タスクか候補のどちらか 1 つ・空のパスは断る）
+    assert.throws(() => db.prepare("INSERT INTO task_proposals (project_id, kind, payload, status) VALUES (?, 'done', '{}', 'pending')").run(project), /CHECK constraint failed/);
+    assert.throws(() => db.prepare("INSERT INTO task_proposals (project_id, candidate_path, kind, payload, status) VALUES (?, '', 'candidate_done', '{}', 'pending')").run(project), /CHECK constraint failed/);
+    db.prepare("DELETE FROM projects WHERE id = ?").run(project);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM candidate_items").get() as { n: number }).n, 0);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM candidate_events").get() as { n: number }).n, 0);
   } finally {
     db.close();
   }

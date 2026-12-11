@@ -3,7 +3,7 @@
 import { TASK_STATE_LABELS } from "@shared/chat/chatTask";
 import { proposalApplies } from "@shared/tasks/flow";
 import { TASK_TOOLS } from "@shared/tasks/tools";
-import { INBOX_STATE_LABELS, PROPOSAL_KIND_LABELS, type InboxItem, type ProposalKind, type ProposalPayload } from "@shared/tasks/types";
+import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type ProposalKind, type ProposalPayload } from "@shared/tasks/types";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
@@ -15,7 +15,7 @@ import type { TaskRow } from "./db/tasks";
 type ProposeTaskInput = {
   kind: ProposalKind;
   number?: number;
-  inbox_path?: string;
+  candidate_path?: string;
   reason?: string;
   remove?: number[];
   replace?: { id: number; text: string }[];
@@ -31,11 +31,11 @@ const WHEN_APPLIES: Record<ProposalKind, string> = {
   cancel: "取消にできるのは検討中・実行待ち・実行中のタスクだけ",
   restore: "戻せるのは済・取消のタスクだけ",
   relink_chat: "つなぎ替えられるのは同じプロジェクトのタスクだけ",
-  inbox_done: "済にできるのは受け箱にある候補だけ（戻すのは利用者）",
-  inbox_cancel: "取消にできるのは受け箱にある候補だけ（戻すのは利用者）",
+  candidate_done: "済にできるのはまだ済・取消にしていない候補だけ（戻すのは利用者）",
+  candidate_cancel: "取消にできるのはまだ済・取消にしていない候補だけ（戻すのは利用者）",
 };
 
-const isInboxKind = (kind: ProposalKind): kind is "inbox_done" | "inbox_cancel" => kind === "inbox_done" || kind === "inbox_cancel";
+const isCandidateKind = (kind: ProposalKind): kind is "candidate_done" | "candidate_cancel" => kind === "candidate_done" || kind === "candidate_cancel";
 
 /** 確かめの中身（種類ごとに要る引数を確かめる。確かめの要らないものは、代わりにすることを返す） */
 function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null, self: Chat, project: Project): ProposalPayload {
@@ -57,7 +57,7 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
       return { kind, remove, replace };
     }
     case "cancel":
-    case "inbox_cancel":
+    case "candidate_cancel":
       return { kind, reason: need(input.reason, "reason", kind).trim() };
     case "relink_chat": {
       if (self.project_id !== project.id) throw new Error(OTHER_PROJECT_LINK);
@@ -68,7 +68,7 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
     }
     case "done":
     case "restore":
-    case "inbox_done":
+    case "candidate_done":
       return { kind };
   }
 }
@@ -76,22 +76,22 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
 /** 確かめを出す（同じ対象・種類のまだ押されていないものは置き換わる） */
 export async function proposeTask(d: TaskToolDeps, input: ProposeTaskInput, turn: Pick<AiTurn, "chatId" | "ask">): Promise<string> {
   const { self, project } = toolTarget(d, turn, input.project);
-  const inboxKind = isInboxKind(input.kind);
-  const row = inboxKind ? null : d.service.require(project, need(input.number, "number", input.kind));
-  const inboxPath = inboxKind ? need(input.inbox_path, "inbox_path", input.kind) : null;
-  const inbox: InboxItem | null = inboxPath === null ? null : await d.service.inboxItem(project, inboxPath);
+  const candidateKind = isCandidateKind(input.kind);
+  const row = candidateKind ? null : d.service.require(project, need(input.number, "number", input.kind));
+  const candidatePath = candidateKind ? need(input.candidate_path, "candidate_path", input.kind) : null;
+  const candidate: CandidateItem | null = candidatePath === null ? null : await d.service.candidateItem(project, candidatePath);
   const payload = payloadOf(d, input, row, self, project);
-  // 共通のチャットからほかのプロジェクトを指したときは、番号・受け箱の前にプロジェクトの名前を付ける（共通のチャットでは番号だけなら共通のタスク）
+  // 共通のチャットからほかのプロジェクトを指したときは、番号・タスク候補の前にプロジェクトの名前を付ける（共通のチャットでは番号だけなら共通のタスク）
   const other = otherProjectName(self, project);
-  const target = row ? taskRef(row, other) : `${other === null ? "" : `${other} の`}受け箱の候補「${inboxPath}」`;
+  const target = row ? taskRef(row, other) : `${other === null ? "" : `${other} の`}タスク候補「${candidatePath}」`;
   const label = PROPOSAL_KIND_LABELS[payload.kind];
-  if (!proposalApplies(payload, { task: row, inbox })) {
-    const state = row ? TASK_STATE_LABELS[row.state] : inbox ? INBOX_STATE_LABELS[inbox.state] : "";
+  if (!proposalApplies(payload, { task: row, candidate })) {
+    const state = row ? TASK_STATE_LABELS[row.state] : candidate ? CANDIDATE_STATE_LABELS[candidate.state] : "";
     throw new Error(`${target}はいま${state}なので、「${label}」の確かめは出せません（${WHEN_APPLIES[payload.kind]}）`);
   }
   await approveTaskWrite(d, turn, self, project, TASK_TOOLS.propose, input, `${target}に「${label}」の確かめを出す`);
-  const replaced = d.service.records.proposals.pending(row ? { taskId: row.id } : { projectId: project.id, inboxPath: inboxPath! }).some((p) => p.payload.kind === payload.kind);
-  const proposal = await d.proposals.propose(project, { number: row?.number ?? null, inbox_path: inboxPath, payload, note: input.note?.trim() || null, chat_id: self.id });
+  const replaced = d.service.records.proposals.pending(row ? { taskId: row.id } : { projectId: project.id, candidatePath: candidatePath! }).some((p) => p.payload.kind === payload.kind);
+  const proposal = await d.proposals.propose(project, { number: row?.number ?? null, candidate_path: candidatePath, payload, note: input.note?.trim() || null, chat_id: self.id });
   return [
     `${proposalText(proposal, other)}を出しました${replaced ? "（前に出した同じ種類の確かめと置き換えました）" : ""}。`,
     "押すのは利用者です（タスクの画面とこのチャットに出ます）。待たずに作業を続けてください（結果は次に送るときの指示で伝わります）。",

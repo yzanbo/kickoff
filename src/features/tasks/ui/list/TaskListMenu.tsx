@@ -1,9 +1,9 @@
 import { taskTitle } from "@shared/chat/chatTask";
-import type { InboxItem, PendingFolder, TaskSummary } from "@shared/tasks/types";
+import type { CandidateItem, PendingFolder, TaskSummary } from "@shared/tasks/types";
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
-import { deleteTask, moveTaskState, setInboxState, trashInboxItem } from "@/features/tasks/ui/taskActions";
+import { deleteTask, moveTaskState, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
 import { stateActionsOf } from "@/features/tasks/ui/taskStateModel";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskListState } from "./useTaskList";
@@ -32,13 +32,13 @@ function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
   ]);
 }
 
-/** 受け箱の候補の右クリック: 開く・タスクにする・済にする・取消にする（済・取消なら受け箱に戻す）・ゴミ箱に入れる */
-function InboxItems({ s, item }: { s: TaskListState; item: InboxItem }) {
+/** タスク候補の右クリック: 開く・タスクにする・済にする・取消にする（済・取消ならタスク候補に戻す）・ゴミ箱に入れる */
+function CandidateItems({ s, item }: { s: TaskListState; item: CandidateItem }) {
   const { projectId } = s;
   const open = item.state === "open";
   return menuGroups([
     [
-      <MenuItem key="open" onSelect={() => s.openInbox(item)}>
+      <MenuItem key="open" onSelect={() => s.openCandidate(item)}>
         開く
       </MenuItem>,
     ],
@@ -47,20 +47,20 @@ function InboxItems({ s, item }: { s: TaskListState; item: InboxItem }) {
           <MenuItem key="task" onSelect={() => void s.makeTask(item)}>
             タスクにする
           </MenuItem>,
-          <MenuItem key="done" onSelect={() => void setInboxState(projectId, item, "done")}>
+          <MenuItem key="done" onSelect={() => void setCandidateState(projectId, item, "done")}>
             済にする
           </MenuItem>,
-          <MenuItem key="cancel" onSelect={() => void setInboxState(projectId, item, "cancelled")}>
+          <MenuItem key="cancel" onSelect={() => void setCandidateState(projectId, item, "cancelled")}>
             取消にする…
           </MenuItem>,
         ]
       : [
-          <MenuItem key="restore" onSelect={() => void setInboxState(projectId, item, "open")}>
-            受け箱に戻す
+          <MenuItem key="restore" onSelect={() => void setCandidateState(projectId, item, "open")}>
+            タスク候補に戻す
           </MenuItem>,
         ],
     [
-      <MenuItem key="trash" danger onSelect={() => void trashInboxItem(projectId, item)}>
+      <MenuItem key="trash" danger onSelect={() => void trashCandidateItem(projectId, item)}>
         ゴミ箱に入れる…
       </MenuItem>,
     ],
@@ -86,7 +86,7 @@ function PendingItems({ s, folder }: { s: TaskListState; folder: PendingFolder }
 /** メニューの読み上げの名前 */
 function menuLabelOf(target: ListMenuTarget): string {
   if (target.kind === "task") return `タスク「${taskTitle(target.task)}」`;
-  return target.kind === "inbox" ? `候補「${target.item.name}」` : `取り込み待ち「${target.folder.folder}」`;
+  return target.kind === "candidate" ? `候補「${target.item.name}」` : `取り込み待ち「${target.folder.folder}」`;
 }
 
 /** 一覧の行の右クリックのメニュー */
@@ -97,7 +97,7 @@ export function TaskListMenu({ s }: { s: TaskListState }) {
   return (
     <PopupMenu at={menu.at} label={menuLabelOf(target)} onClose={s.menu.close}>
       {target.kind === "task" && <TaskItems s={s} task={target.task} />}
-      {target.kind === "inbox" && <InboxItems s={s} item={target.item} />}
+      {target.kind === "candidate" && <CandidateItems s={s} item={target.item} />}
       {target.kind === "pending" && <PendingItems s={s} folder={target.folder} />}
     </PopupMenu>
   );

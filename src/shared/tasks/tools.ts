@@ -1,13 +1,13 @@
-// タスクの AI のツール（kickoff_chat の list_tasks・read_task・edit_inbox・create_task・edit_task・check_step・link_chat・propose_task）の、
+// タスクの AI のツール（kickoff_chat の list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task）の、
 // コア・画面・スマホで共有する名前・種類の引数と、記録の行に出す文。確かめを出したツールの結果には確かめの印（proposalMark）を書く
 import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiToolView";
 import { taskNumberLabel } from "@shared/chat/chatTask";
 import { PROPOSAL_KIND_LABELS } from "./types";
 
-/** 受け箱の候補の変え方（edit_inbox の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ） */
-export const INBOX_EDIT_KINDS = ["add", "move", "trash"] as const;
-export type InboxEditKind = (typeof INBOX_EDIT_KINDS)[number];
-const INBOX_EDIT_KIND_LABELS: Record<InboxEditKind, string> = { add: "候補を足す", move: "候補を動かす", trash: "候補をゴミ箱へ" };
+/** タスク候補の変え方（edit_candidate の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ） */
+export const CANDIDATE_EDIT_KINDS = ["add", "move", "trash"] as const;
+export type CandidateEditKind = (typeof CANDIDATE_EDIT_KINDS)[number];
+const CANDIDATE_EDIT_KIND_LABELS: Record<CandidateEditKind, string> = { add: "候補を足す", move: "候補を動かす", trash: "候補をゴミ箱へ" };
 
 /** タスクの変え方（edit_task の kind。edit_step・remove_step はステップを確定する前だけ。start は実行待ち → 実行中） */
 export const TASK_EDIT_KINDS = ["add_step", "edit_step", "remove_step", "add_ref", "remove_ref", "rename", "cancel_reason", "start"] as const;
@@ -60,31 +60,31 @@ function describeListTasks(input: Record<string, unknown>): string {
   return inProject(input, [query && `「${query}」`, input.include_closed === true && "済・取消も"].filter(Boolean).join("・"));
 }
 
-/** 受け箱の候補（「候補を足す: 見出し/タイトル」「候補を動かす: a.md」） */
-function describeEditInbox(input: Record<string, unknown>): string {
-  const label = labelOf(INBOX_EDIT_KIND_LABELS, input.kind);
+/** タスク候補（「候補を足す: 見出し/タイトル」「候補を動かす: a.md」） */
+function describeEditCandidate(input: Record<string, unknown>): string {
+  const label = labelOf(CANDIDATE_EDIT_KIND_LABELS, input.kind);
   const target = input.kind === "add" ? [str(input.heading), str(input.title)].filter(Boolean).join("/") : str(input.path);
   return [label, inProject(input, target)].filter(Boolean).join(": ");
 }
 
-/** タスクを作る（名前か、受け箱の候補から） */
+/** タスクを作る（名前か、タスク候補から） */
 function describeCreateTask(input: Record<string, unknown>): string {
-  const from = str(input.from_inbox);
-  return inProject(input, from ? `受け箱の「${from}」から` : str(input.name));
+  const from = str(input.from_candidate);
+  return inProject(input, from ? `タスク候補の「${from}」から` : str(input.name));
 }
 
-/** 確かめ（「0063 済にする」「受け箱の a.md 候補を取消にする」） */
+/** 確かめ（「0063 済にする」「タスク候補の a.md 候補を取消にする」） */
 function describeProposeTask(input: Record<string, unknown>): string {
   const label = labelOf(PROPOSAL_KIND_LABELS, input.kind);
-  const inbox = str(input.inbox_path);
-  return joinParts(numberOf(input) || (inbox && inProject(input, `受け箱の ${inbox}`)), label);
+  const candidate = str(input.candidate_path);
+  return joinParts(numberOf(input) || (candidate && inProject(input, `タスク候補の ${candidate}`)), label);
 }
 
 /** タスクのツールの表示（コアのツールの名前と title にも同じ値を使う） */
 export const TASK_TOOLS = {
   list: aiToolViewOf("mcp__kickoff_chat__list_tasks", "タスクの一覧を見る", describeListTasks),
   read: aiToolViewOf("mcp__kickoff_chat__read_task", "タスクを読む", numberOf),
-  inbox: aiToolViewOf("mcp__kickoff_chat__edit_inbox", "受け箱を変える", describeEditInbox),
+  candidate: aiToolViewOf("mcp__kickoff_chat__edit_candidate", "タスク候補を変える", describeEditCandidate),
   create: aiToolViewOf("mcp__kickoff_chat__create_task", "タスクを作る", describeCreateTask),
   edit: aiToolViewOf("mcp__kickoff_chat__edit_task", "タスクを変える", (input) => joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind))),
   check: aiToolViewOf("mcp__kickoff_chat__check_step", "ステップにチェック", (input) => joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : "") + (input.checked === false ? "（外す）" : "")),

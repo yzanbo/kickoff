@@ -7,12 +7,12 @@ import {
   acceptBlock,
   closesTask,
   editStepLines,
-  inboxHasPending,
+  candidateHasPending,
   linkRowOf,
   pendingProposalsOf,
   proposalQuestion,
   proposalResultText,
-  proposalsByInbox,
+  proposalsByCandidate,
   proposesDone,
   reasonDraftOf,
   restoreMove,
@@ -22,17 +22,17 @@ import {
 const proposal = (payload: ProposalPayload, patch: Parameters<typeof makeTaskProposal>[1] = {}) => makeTaskProposal(1, { payload, ...patch });
 const step = (id: number, text: string): TaskStep => ({ id, text, checked_at: null, checked_by: null });
 
-test("問い: 種類ごと。戻す先はいまの状態から、受け箱の候補は名前を入れる", () => {
+test("問い: 種類ごと。戻す先はいまの状態から、タスク候補は名前を入れる", () => {
   assert.equal(proposalQuestion(proposal({ kind: "done" }), makeTaskSummary(1, { state: "running" })), "済にしますか？");
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "done" })), "実行中に戻しますか？");
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "cancelled" })), "検討中に戻しますか？");
   // 戻せない状態（合わなくなった）・タスクが届く前は、戻す先を言わない
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), makeTaskSummary(1, { state: "running" })), "戻しますか？");
   assert.equal(proposalQuestion(proposal({ kind: "restore" }), null), "戻しますか？");
-  const inbox = proposal({ kind: "inbox_cancel", reason: "要らない" }, { task_number: null, inbox_path: "サイドバー/幅を覚える.md" });
-  assert.equal(proposalQuestion(inbox, null), "受け箱の候補「幅を覚える」を取消にしますか？");
+  const candidate = proposal({ kind: "candidate_cancel", reason: "要らない" }, { task_number: null, candidate_path: "サイドバー/幅を覚える.md" });
+  assert.equal(proposalQuestion(candidate, null), "タスク候補「幅を覚える」を取消にしますか？");
   // 共通のチャットに出す、ほかのプロジェクトの確かめはプロジェクトの名前を前に付ける（タスクの確かめの問いは番号を持たないので変わらない）
-  assert.equal(proposalQuestion(inbox, null, "kickoff"), "kickoff の受け箱の候補「幅を覚える」を取消にしますか？");
+  assert.equal(proposalQuestion(candidate, null, "kickoff"), "kickoff のタスク候補「幅を覚える」を取消にしますか？");
   assert.equal(proposalQuestion(proposal({ kind: "done" }), null, "kickoff"), "済にしますか？");
 });
 
@@ -87,11 +87,11 @@ test("1 件の画面: まだ押されていない確かめだけを出し、押�
   assert.equal(proposesDone(makeTaskDetail(1, { proposals: [proposal({ kind: "done" }, { status: "rejected" }), proposal({ kind: "restore" })] })), false);
 });
 
-test("受け箱の候補: 確かめ待ちの候補があるときだけ読み、まだ押されていない確かめを候補ごとに分ける（タスクの確かめは除く）", () => {
-  assert.equal(inboxHasPending([{ pending_proposals: 0 }, { pending_proposals: 2 }]), true);
-  assert.equal(inboxHasPending([{ pending_proposals: 0 }]), false);
-  const inbox = (id: number, path: string) => makeTaskProposal(id, { task_number: null, inbox_path: path, payload: { kind: "inbox_done" } });
-  const byPath = proposalsByInbox([inbox(1, "a.md"), makeTaskProposal(2), inbox(3, "b.md"), inbox(4, "a.md"), { ...inbox(5, "c.md"), status: "accepted" }]);
+test("タスク候補: 確かめ待ちの候補があるときだけ読み、まだ押されていない確かめを候補ごとに分ける（タスクの確かめは除く）", () => {
+  assert.equal(candidateHasPending([{ pending_proposals: 0 }, { pending_proposals: 2 }]), true);
+  assert.equal(candidateHasPending([{ pending_proposals: 0 }]), false);
+  const candidate = (id: number, path: string) => makeTaskProposal(id, { task_number: null, candidate_path: path, payload: { kind: "candidate_done" } });
+  const byPath = proposalsByCandidate([candidate(1, "a.md"), makeTaskProposal(2), candidate(3, "b.md"), candidate(4, "a.md"), { ...candidate(5, "c.md"), status: "accepted" }]);
   assert.deepEqual([...byPath].map(([path, list]) => [path, list.map((p) => p.id)]), [
     ["a.md", [1, 4]],
     ["b.md", [3]],

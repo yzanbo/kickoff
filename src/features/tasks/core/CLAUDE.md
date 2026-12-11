@@ -1,6 +1,6 @@
 # タスクのコア（AI のツール・送るたびの文脈）
 
-AI がタスクと受け箱を扱うツール（kickoff_chat の 8 つ）と送るたびの文脈。受け入れ: `docs/features.md` の `TSK-023`。
+AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）と送るたびの文脈。受け入れ: `docs/features.md` の `TSK-023`。
 
 ## 地図
 - `tools.ts`: ツールの組（order 65）と使い方の文（共通のチャットには足す）。操作は引数 `kind` でまとめる。名前・種類・表示の文は `@shared/tasks/tools.ts`
@@ -21,4 +21,4 @@ AI がタスクと受け箱を扱うツール（kickoff_chat の 8 つ）と送�
 
 ## 落とし穴
 - ツールの名前・引数・使い方の文を変えたら `src/app/core/net/mcpTools.test.ts` の記録を `--update` で直す（`taskToolGroup` は `unused` の力で組む。使い方の文は `store` を読む）。
-- テスト: `tools`・`tools.proposals`（確かめ・受け箱・共通のチャット）・`turnParts`・`aiText`（`.test.ts`）。表示の文は `src/app/shared/aiToolViews.test.ts`。
+- テスト: `tools`・`tools.proposals`（確かめ・候補・共通のチャット）・`turnParts`・`aiText`（`.test.ts`）。表示の文は `src/app/shared/aiToolViews.test.ts`。

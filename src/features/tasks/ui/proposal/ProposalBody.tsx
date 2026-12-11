@@ -87,7 +87,7 @@ function RelinkBody({ projectId, chatId, to }: { projectId: number; chatId: numb
 export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; detail: TaskDetail | null }) {
   const payload = p.payload;
   if (payload.kind === "relink_chat") return <RelinkBody projectId={p.project_id} chatId={payload.chat_id} to={p.task_number} />;
-  if (payload.kind === "inbox_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を済にします。</p>;
+  if (payload.kind === "candidate_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を済にします。</p>;
   if (!detail) return null;
   switch (payload.kind) {
     case "confirm_steps":

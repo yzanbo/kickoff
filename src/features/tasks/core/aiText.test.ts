@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { proposalIdOf } from "@shared/tasks/tools";
-import { makeInboxItem, makeTaskProposal, makeTaskSummary } from "@shared/tasks/testing";
+import { makeCandidateItem, makeTaskProposal, makeTaskSummary } from "@shared/tasks/testing";
 import type { TaskStep } from "@shared/tasks/types";
-import { answeredProposals, inboxListLine, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
+import { answeredProposals, candidateListLine, proposalText, taskBodyLines, taskDetailText, taskListLine, taskListText, taskContext, type AiTaskView } from "./aiText";
 
 const step = (id: number, text: string, checkedBy: TaskStep["checked_by"] = null): TaskStep => ({ id, text, checked_at: checkedBy ? "2026-12-02T00:00:00Z" : null, checked_by: checkedBy });
 
@@ -20,11 +20,11 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
 test("一覧の行: 番号・名前・状態・ステップの進み・確かめ待ち・見つからないフォルダ。取消は理由も、候補は済・取消の印", () => {
   assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "running", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実行中・ステップ 3/12・確かめ待ち 1］");
   assert.equal(taskListLine(makeTaskSummary(2, { name: "古い案", state: "cancelled", cancel_reason: "やめた\n別の案で", folder_missing: true })), "- 0002 古い案［取消・フォルダが見つからない］ 取消の理由: やめた 別の案で");
-  assert.equal(inboxListLine(makeInboxItem("アイデア/案.md", { pending_proposals: 2 })), "- アイデア/案.md［確かめ待ち 2］");
-  assert.equal(inboxListLine(makeInboxItem("案.md", { state: "cancelled", cancel_reason: "重複" })), "- 案.md［取消 理由: 重複］");
+  assert.equal(candidateListLine(makeCandidateItem("アイデア/案.md", { pending_proposals: 2 })), "- アイデア/案.md［確かめ待ち 2］");
+  assert.equal(candidateListLine(makeCandidateItem("案.md", { state: "cancelled", cancel_reason: "重複" })), "- 案.md［取消 理由: 重複］");
   // AI が入れた候補だけ印を添える（人が入れた・ファイルを直に置いたものには付けない）
-  assert.equal(inboxListLine(makeInboxItem("案.md", { added_by: "ai", pending_proposals: 1 })), "- 案.md［確かめ待ち 1］［AI が入れた］");
-  assert.equal(inboxListLine(makeInboxItem("案.md", { added_by: "user" })), "- 案.md");
+  assert.equal(candidateListLine(makeCandidateItem("案.md", { added_by: "ai", pending_proposals: 1 })), "- 案.md［確かめ待ち 1］［AI が入れた］");
+  assert.equal(candidateListLine(makeCandidateItem("案.md", { added_by: "user" })), "- 案.md");
 });
 
 test("確かめ: 対象と種類と印（印から ID を読める）。押した結果は重なりを除いて押された新しい順", () => {
@@ -32,10 +32,10 @@ test("確かめ: 対象と種類と印（印から ID を読める）。押し�
   assert.equal(text, "タスク 0001 の「済にする」（確かめ ID: 12）");
   assert.equal(proposalIdOf(text), 12);
   assert.equal(proposalIdOf("何も出していない"), null);
-  assert.equal(proposalText(makeTaskProposal(3, { task_number: null, inbox_path: "案.md", payload: { kind: "inbox_cancel", reason: "重複" } })), "受け箱の候補「案.md」の「候補を取消にする」（確かめ ID: 3）");
-  // 共通のチャットがほかのプロジェクトに出した確かめは、番号・受け箱の前にプロジェクトの名前
+  assert.equal(proposalText(makeTaskProposal(3, { task_number: null, candidate_path: "案.md", payload: { kind: "candidate_cancel", reason: "重複" } })), "タスク候補「案.md」の「候補を取消にする」（確かめ ID: 3）");
+  // 共通のチャットがほかのプロジェクトに出した確かめは、番号・タスク候補の前にプロジェクトの名前
   assert.equal(proposalText(makeTaskProposal(12), "kickoff"), "タスク kickoff 0001 の「済にする」（確かめ ID: 12）");
-  assert.equal(proposalText(makeTaskProposal(3, { task_number: null, inbox_path: "案.md", payload: { kind: "inbox_done" } }), "kickoff"), "kickoff の受け箱の候補「案.md」の「候補を済にする」（確かめ ID: 3）");
+  assert.equal(proposalText(makeTaskProposal(3, { task_number: null, candidate_path: "案.md", payload: { kind: "candidate_done" } }), "kickoff"), "kickoff のタスク候補「案.md」の「候補を済にする」（確かめ ID: 3）");
   const older = makeTaskProposal(1, { status: "accepted", resolved_at: "2026-12-02T00:00:00Z" });
   const newer = makeTaskProposal(2, { status: "rejected", resolved_at: "2026-12-03T00:00:00Z" });
   const list = [older, makeTaskProposal(3), newer, makeTaskProposal(4, { status: "replaced", resolved_at: "2026-12-04T00:00:00Z" }), older];
@@ -81,14 +81,14 @@ test("指示に添える文脈: タスクのチャットは中身・確かめ・
   const done = { ...running(), summary: { ...running().summary, state: "done" as const } };
   assert.match(taskContext({ task: { view: done, link: "direct" }, otherPending: [], results: { list: [], recent: true } }) ?? "", /このタスクは済です。.*restore/);
 
-  const inbox = makeTaskProposal(9, { task_number: null, inbox_path: "案.md", payload: { kind: "inbox_done" } });
+  const candidate = makeTaskProposal(9, { task_number: null, candidate_path: "案.md", payload: { kind: "candidate_done" } });
   const rejected = makeTaskProposal(8, { status: "rejected", resolved_at: "2026-12-03T00:00:00Z" });
-  const own = taskContext({ task: null, otherPending: [inbox], results: { list: [rejected], recent: true } });
+  const own = taskContext({ task: null, otherPending: [candidate], results: { list: [rejected], recent: true } });
   assert.deepEqual(own?.split("\n"), [
     "Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:",
     "このチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:",
     "- まだ押されていない確かめ（押すのは利用者）:",
-    "  - 受け箱の候補「案.md」の「候補を済にする」（確かめ ID: 9）",
+    "  - タスク候補「案.md」の「候補を済にする」（確かめ ID: 9）",
     "- 最近の確かめの結果（前に伝えたものを含むことがあります）:",
     "  - タスク 0001 の「済にする」（確かめ ID: 8）→ 利用者は［しない］で閉じました",
   ]);
@@ -98,15 +98,15 @@ test("指示に添える文脈: タスクのチャットは中身・確かめ・
   assert.match(mixed, /  - タスク kickoff 0001 の「済にする」（確かめ ID: 5）\n  - タスク 0001 の「済にする」（確かめ ID: 6）/);
 });
 
-test("ツールの結果: 一覧は除いた数・探した文・受け箱・取り込み待ち、1 件はタスクのチャットとこのチャットのつながり", () => {
+test("ツールの結果: 一覧は除いた数・探した文・タスク候補・取り込み待ち、1 件はタスクのチャットとこのチャットのつながり", () => {
   const list = taskListText({
     project: "p",
     empty: false,
     query: "設計",
     tasks: [makeTaskSummary(63, { name: "設計" })],
     closedHidden: 2,
-    inbox: [],
-    inboxDir: "/notes/タスク/受け箱",
+    candidates: [],
+    candidateDir: "/notes/タスク/タスク候補",
     pendingFolders: 1,
   });
   assert.equal(
@@ -114,12 +114,12 @@ test("ツールの結果: 一覧は除いた数・探した文・受け箱・取
     [
       "プロジェクト「p」のタスク（「設計」で探した結果。済・取消の 2 件は除いています（include_closed: true で出します））:",
       "- 0063 設計［検討中］",
-      "受け箱（タスクにする前の候補。フォルダ: `/notes/タスク/受け箱`。path はここからの相対パス）:",
+      "タスク候補（タスクにする前の思いつき。フォルダ: `/notes/タスク/タスク候補`。path はここからの相対パス）:",
       "- なし",
       "取り込み待ちのフォルダが 1 つあります（取り込むのは利用者。ツールパネルの「タスク」で）。",
     ].join("\n"),
   );
-  assert.match(taskListText({ project: "p", empty: true, query: null, tasks: [], closedHidden: 0, inbox: [], inboxDir: "/x", pendingFolders: 0 }), /まだタスクがありません/);
+  assert.match(taskListText({ project: "p", empty: true, query: null, tasks: [], closedHidden: 0, candidates: [], candidateDir: "/x", pendingFolders: 0 }), /まだタスクがありません/);
 
   const detail = taskDetailText({
     project: "p",

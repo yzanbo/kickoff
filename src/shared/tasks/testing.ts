@@ -1,11 +1,11 @@
 // タスクのテストのデータ（テストからだけ使う）
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import { parseTaskFolder, stripTaskMark } from "./names";
-import type { InboxItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskSummary } from "./types";
+import type { CandidateItem, PendingFolder, TaskBoard, TaskDetail, TaskProposal, TaskSummary } from "./types";
 
 /** 確かめ（プロジェクト 1・タスク 1 の、まだ押されていない「済にする」。要るものはテストが渡す） */
 export function makeTaskProposal(id: number, patch: Partial<TaskProposal> = {}): TaskProposal {
-  return { id, project_id: 1, task_number: 1, inbox_path: null, payload: { kind: "done" }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
+  return { id, project_id: 1, task_number: 1, candidate_path: null, payload: { kind: "done" }, note: null, chat_id: null, status: "pending", created_at: "2026-12-01T00:00:00Z", resolved_at: null, ...patch };
 }
 
 /** 一覧の 1 行のタスク（検討中・ステップなし・フォルダは「番号_名前」。要るものはテストが渡す） */
@@ -27,8 +27,8 @@ export function makeTaskSummary(number: number, patch: Partial<TaskSummary> = {}
   };
 }
 
-/** 受け箱の候補（受け箱にある。名前と見出しは path から読む。記録なし = ファイルを直に置いたもの） */
-export function makeInboxItem(path: string, patch: Partial<InboxItem> = {}): InboxItem {
+/** タスク候補（まだ済・取消にしていない。名前と見出しは path から読む。記録なし = ファイルを直に置いたもの） */
+export function makeCandidateItem(path: string, patch: Partial<CandidateItem> = {}): CandidateItem {
   const slash = path.lastIndexOf("/");
   return {
     path,
@@ -51,7 +51,7 @@ export function makeTaskDetail(number: number, patch: Partial<TaskDetail> = {}):
 
 /** ツールパネルの一覧（「タスク/」がある・空） */
 export function makeTaskBoard(patch: Partial<TaskBoard> = {}): TaskBoard {
-  return { exists: true, tasks: [], inbox: [], inbox_headings: [], pending: [], ...patch };
+  return { exists: true, tasks: [], candidates: [], candidate_headings: [], pending: [], ...patch };
 }
 
 /** 取り込み待ち（番号・名前・印はフォルダの名前から読む。控え・チャットなし。要るものはテストが渡す） */

@@ -3,7 +3,7 @@
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
 import { proposalMark } from "@shared/tasks/tools";
-import { INBOX_STATE_LABELS, PROPOSAL_KIND_LABELS, type InboxItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
+import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 
 /** AI に見せるタスクの中身（場所は引き当て済み。AI に見せないノートの場所を指す参考資料は除いてある） */
 export interface AiTaskView {
@@ -53,9 +53,9 @@ export function taskListLine(t: TaskSummary): string {
   return `- ${taskTitle(t)}［${marks.join("・")}］${reason}`;
 }
 
-/** 受け箱の候補の 1 行（「- 見出し/タイトル.md」。済・取消・確かめ待ちと、AI が入れた候補は印を添える。画面の行の AI のバッジと同じく、人が入れたものには付けない） */
-export function inboxListLine(item: InboxItem): string {
-  const state = item.state === "open" ? "" : `［${INBOX_STATE_LABELS[item.state]}${item.cancel_reason ? ` 理由: ${oneLine(item.cancel_reason)}` : ""}］`;
+/** タスク候補の 1 行（「- 見出し/タイトル.md」。済・取消・確かめ待ちと、AI が入れた候補は印を添える。画面の行の AI のバッジと同じく、人が入れたものには付けない） */
+export function candidateListLine(item: CandidateItem): string {
+  const state = item.state === "open" ? "" : `［${CANDIDATE_STATE_LABELS[item.state]}${item.cancel_reason ? ` 理由: ${oneLine(item.cancel_reason)}` : ""}］`;
   return `- ${item.path}${state}${item.pending_proposals > 0 ? `［確かめ待ち ${item.pending_proposals}］` : ""}${item.added_by === "ai" ? "［AI が入れた］" : ""}`;
 }
 
@@ -68,11 +68,11 @@ export function answeredProposals<P extends TaskProposal>(list: readonly P[]): P
 
 /**
  * 確かめの呼び名（「タスク 0063 の「済にする」（確かめ ID: 12）」）。project は共通のチャットがほかのプロジェクトに出した確かめのときのプロジェクトの名前で、
- * 番号・受け箱の前に付ける（「タスク kickoff 0063 の…」「kickoff の受け箱の候補「a.md」の…」）
+ * 番号・タスク候補の前に付ける（「タスク kickoff 0063 の…」「kickoff のタスク候補「a.md」の…」）
  */
 export function proposalText(p: TaskProposal, project: string | null = null): string {
-  const inbox = `${project === null ? "" : `${project} の`}受け箱の候補「${p.inbox_path}」の`;
-  const target = p.task_number !== null ? `タスク ${taskNumberLabel(p.task_number, project)} の` : p.inbox_path !== null ? inbox : "";
+  const candidate = `${project === null ? "" : `${project} の`}タスク候補「${p.candidate_path}」の`;
+  const target = p.task_number !== null ? `タスク ${taskNumberLabel(p.task_number, project)} の` : p.candidate_path !== null ? candidate : "";
   return `${target}「${PROPOSAL_KIND_LABELS[p.payload.kind]}」${proposalMark(p.id)}`;
 }
 
@@ -112,7 +112,7 @@ export function taskBodyLines(v: AiTaskView): string[] {
   return lines;
 }
 
-/** list_tasks の結果（タスク・受け箱の候補・取り込み待ちの数） */
+/** list_tasks の結果（タスク・タスク候補・取り込み待ちの数） */
 export function taskListText(input: {
   project: string;
   /** 「タスク/」がない（まだタスクがない） */
@@ -121,16 +121,16 @@ export function taskListText(input: {
   tasks: readonly TaskSummary[];
   /** 済・取消で除いたタスクの数（include_closed なら 0） */
   closedHidden: number;
-  inbox: readonly InboxItem[];
-  /** 受け箱のフォルダの絶対パス */
-  inboxDir: string;
+  candidates: readonly CandidateItem[];
+  /** タスク候補のフォルダの絶対パス */
+  candidateDir: string;
   pendingFolders: number;
 }): string {
   if (input.empty) return `プロジェクト「${input.project}」には、まだタスクがありません（ノートのフォルダに「タスク/」がない）。`;
   const notes = [input.query ? `「${input.query}」で探した結果` : null, input.closedHidden > 0 ? `済・取消の ${input.closedHidden} 件は除いています（include_closed: true で出します）` : null].filter(Boolean);
   const lines = [`プロジェクト「${input.project}」のタスク${notes.length > 0 ? `（${notes.join("。")}）` : ""}:`];
   lines.push(...(input.tasks.length > 0 ? input.tasks.map(taskListLine) : ["- なし"]));
-  lines.push(`受け箱（タスクにする前の候補。フォルダ: \`${input.inboxDir}\`。path はここからの相対パス）:`, ...(input.inbox.length > 0 ? input.inbox.map(inboxListLine) : ["- なし"]));
+  lines.push(`タスク候補（タスクにする前の思いつき。フォルダ: \`${input.candidateDir}\`。path はここからの相対パス）:`, ...(input.candidates.length > 0 ? input.candidates.map(candidateListLine) : ["- なし"]));
   if (input.pendingFolders > 0) lines.push(`取り込み待ちのフォルダが ${input.pendingFolders} つあります（取り込むのは利用者。ツールパネルの「タスク」で）。`);
   return lines.join("\n");
 }

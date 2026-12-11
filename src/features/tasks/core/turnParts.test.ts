@@ -76,11 +76,11 @@ test("確かめ: まだ押されていないものは毎回、押した結果は
   assert.match(await send(later), /- 最近の確かめの結果（前に伝えたものを含むことがあります）:\n  - タスク 0001 の「タスク化する」/);
 });
 
-test("タスクにつながっていないチャットにも、自分が出した確かめ（受け箱の候補）を伝える", async () => {
+test("タスクにつながっていないチャットにも、自分が出した確かめ（タスク候補）を伝える", async () => {
   const { api, projectId, start, send, call } = setupPrompt();
-  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "案" } });
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "案" } });
   const chatId = await start();
-  const id = proposalIdOf(await call("propose_task", { kind: "inbox_done", inbox_path: "案.md" }))!;
+  const id = proposalIdOf(await call("propose_task", { kind: "candidate_done", candidate_path: "案.md" }))!;
   const context = await send(chatId);
-  assert.match(context, new RegExp(`送るたびに Kickoff が書き直します）:\\nこのチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:\\n- まだ押されていない確かめ（押すのは利用者）:\\n  - 受け箱の候補「案\\.md」の「候補を済にする」（確かめ ID: ${id}）`));
+  assert.match(context, new RegExp(`送るたびに Kickoff が書き直します）:\\nこのチャットはどのタスクにもつながっていません。このチャットが出した Kickoff のタスクの確かめ:\\n- まだ押されていない確かめ（押すのは利用者）:\\n  - タスク候補「案\\.md」の「候補を済にする」（確かめ ID: ${id}）`));
 });

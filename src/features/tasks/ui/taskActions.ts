@@ -1,15 +1,15 @@
-// タスクと受け箱の候補の操作（確かめ・API・店への反映）。一覧と 1 件の画面で同じものを使い、失敗はお知らせで出す
+// タスクとタスク候補の操作（確かめ・API・店への反映）。一覧と 1 件の画面で同じものを使い、失敗はお知らせで出す
 import { taskTitle } from "@shared/chat/chatTask";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
-import { inboxNotePath, taskFolderPath } from "@shared/tasks/names";
-import { TASK_NAME_MAX, TASK_TEXT_MAX, type InboxItem, type InboxState, type TaskDetail, type TaskSummary } from "@shared/tasks/types";
+import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
+import { TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskSummary } from "@shared/tasks/types";
 import { confirm, prompt, reportFailure, type AskCheck } from "@/foundation/ui/kit/ask";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 import { confirmLeaveNote, confirmLeaveNotesUnder, trashNote } from "@/features/notes/ui";
 import { confirmRemoveWorktree } from "@/features/worktrees/ui";
 import { tasksApi } from "./api";
-import { forgetInboxItem, forgetTask, putInboxItem, putTaskDetail } from "./stores";
+import { forgetCandidateItem, forgetTask, putCandidateItem, putTaskDetail } from "./stores";
 import { closingChecksOf, closingChoicesOf, closingPicksOf, doneConfirmOf, NO_CLOSING_CHOICES, type ClosingChoices, type StateAction } from "./taskStateModel";
 
 /** 失敗をお知らせで出す（呼ぶ側は null を受けて何もしない） */
@@ -33,32 +33,32 @@ async function loadClosingChoices(projectId: number, number: number): Promise<Cl
   return detail ? closingChoicesOf(detail.chats, worktrees) : NO_CLOSING_CHOICES;
 }
 
-/** 「＋」: タイトルを聞いて受け箱に候補（受け箱/タイトル.md）を作る。作った候補を返す（開くのは呼ぶ側） */
-export async function addInboxItem(projectId: number): Promise<InboxItem | null> {
+/** 「＋」: タイトルを聞いてタスク候補（タスク候補/タイトル.md）を作る。作った候補を返す（開くのは呼ぶ側） */
+export async function addCandidateItem(projectId: number): Promise<CandidateItem | null> {
   const answer = await prompt({
-    title: "受け箱に候補を入れる",
-    message: "受け箱にタイトルの .md を作って開きます。タスクにするかは、あとで決められます。",
+    title: "タスク候補を入れる",
+    message: "思いついたことを、まずここに書いておけます。タイトルの .md を作って開きます。タスクにするかは、あとで決められます。",
     label: "タイトル",
     maxLength: TASK_NAME_MAX,
     confirmLabel: "入れる",
   });
   if (!answer) return null;
   try {
-    const item = await tasksApi("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: answer.value.trim() } });
-    putInboxItem(projectId, item);
+    const item = await tasksApi("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: answer.value.trim() } });
+    putCandidateItem(projectId, item);
     return item;
   } catch (e) {
-    return report("受け箱に入れられませんでした", e);
+    return report("タスク候補を入れられませんでした", e);
   }
 }
 
 /** 候補をタスクにする（次の番号のフォルダへ .md を移して検討中に）。作ったタスクを返す */
-export async function inboxToTask(projectId: number, item: InboxItem): Promise<TaskDetail | null> {
+export async function candidateToTask(projectId: number, item: CandidateItem): Promise<TaskDetail | null> {
   // .md がフォルダへ移るので、開いている書きかけを先に聞く
-  if (!(await confirmLeaveNote(projectId, "notes", inboxNotePath(item.path)))) return null;
+  if (!(await confirmLeaveNote(projectId, "notes", candidateNotePath(item.path)))) return null;
   try {
-    const detail = await tasksApi("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { from_inbox: item.path } });
-    forgetInboxItem(projectId, item.path);
+    const detail = await tasksApi("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { from_candidate: item.path } });
+    forgetCandidateItem(projectId, item.path);
     putTaskDetail(projectId, detail);
     return detail;
   } catch (e) {
@@ -67,7 +67,7 @@ export async function inboxToTask(projectId: number, item: InboxItem): Promise<T
 }
 
 /** 候補を済・取消にする・戻す（取消は理由を聞く） */
-export async function setInboxState(projectId: number, item: InboxItem, state: InboxState): Promise<void> {
+export async function setCandidateState(projectId: number, item: CandidateItem, state: CandidateState): Promise<void> {
   let cancel_reason: string | undefined;
   if (state === "cancelled") {
     const answer = await askCancelReason(`「${item.name}」を取消にしますか？`, item.cancel_reason, "取消にする");
@@ -75,15 +75,15 @@ export async function setInboxState(projectId: number, item: InboxItem, state: I
     cancel_reason = answer.value;
   }
   try {
-    putInboxItem(projectId, await tasksApi("PATCH /api/projects/:projectId/inbox", { params: { projectId }, body: { path: item.path, state, cancel_reason } }));
+    putCandidateItem(projectId, await tasksApi("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: item.path, state, cancel_reason } }));
   } catch (e) {
     report("候補を変えられませんでした", e);
   }
 }
 
 /** 候補の .md をゴミ箱に入れる（ノートと同じ確かめ） */
-export async function trashInboxItem(projectId: number, item: InboxItem): Promise<void> {
-  if (await trashNote(projectId, "notes", inboxNotePath(item.path), false)) forgetInboxItem(projectId, item.path);
+export async function trashCandidateItem(projectId: number, item: CandidateItem): Promise<void> {
+  if (await trashNote(projectId, "notes", candidateNotePath(item.path), false)) forgetCandidateItem(projectId, item.path);
 }
 
 /**

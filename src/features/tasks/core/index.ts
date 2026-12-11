@@ -41,7 +41,7 @@ export interface TasksDeps {
 /** 外での変更（Finder・AI のシェル）を続けて知らされたとき、置き場を読み直すまで待つ（ミリ秒） */
 const RESYNC_MS = 300;
 
-/** タスク（ツールパネルの「タスク」・受け箱・確かめ）。置き場はノートのフォルダの「タスク/」で、管理の情報は DB */
+/** タスク（ツールパネルの「タスク」・タスク候補・確かめ）。置き場はノートのフォルダの「タスク/」で、管理の情報は DB */
 export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
   const notes: TaskNotes = { dirOf: deps.notes.dirOf, ...deps.notes.files };
   const projectOf = (id: number) => deps.projects.store.get(id);
@@ -107,12 +107,12 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
     turnParts.forget(chatId);
     chats.forgotten(chatId);
   });
-  // ノートの操作で作った・動かした・ゴミ箱へ入れたもの（受け箱の候補・タスクのフォルダ・参考資料のノート）に付いていく
+  // ノートの操作で作った・動かした・ゴミ箱へ入れたもの（タスク候補・タスクのフォルダ・参考資料のノート）に付いていく
   deps.notes.onCreated((e) => structure.noteCreated(e));
   deps.notes.onMoved((e) => structure.noteMoved(e));
   deps.notes.onMovedAcross((e) => structure.noteMovedAcross(e));
   deps.notes.onTrashed((e) => structure.noteTrashed(e));
-  // 番号付きのタスクのフォルダとタスクの置き場は、ほかのプロジェクトへ移さない（受け箱の候補は移せる）
+  // 番号付きのタスクのフォルダとタスクの置き場は、ほかのプロジェクトへ移さない（タスク候補は移せる）
   deps.notes.addTransferGuard((source, from, target) => transferRefusalOf(from, source, target));
   // 見つからないノートのパスに番号付きのフォルダがあれば、同じ番号のタスクのいまのフォルダで探し直す（外で名前を変えた直後でも当たるよう、読み直してから）
   deps.notes.addRelocator(async (project, path) => {
@@ -132,7 +132,7 @@ export function createTasks(k: Kernel, deps: TasksDeps): CoreFeature<TasksApi> {
       k.clock.setTimeout(() => {
         timers.delete(projectId);
         const project = projectOf(projectId);
-        // 受け箱の候補が増えた・減ったなどは、フォルダの名前の覚え直しがなくても画面に取り直させる
+        // タスク候補が増えた・減ったなどは、フォルダの名前の覚え直しがなくても画面に取り直させる
         if (project)
           void service
             .sync(project)

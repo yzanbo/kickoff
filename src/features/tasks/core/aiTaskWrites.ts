@@ -1,6 +1,6 @@
-// タスクの AI のツールの変えるもの（edit_inbox・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
+// タスクの AI のツールの変えるもの（edit_candidate・create_task・edit_task・check_step・link_chat）。どれも聞かずに使わせ、人か AI かは "ai" で残す。
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せるのは実行待ち → 実行中だけ・つなぐのは呼んだチャットだけ）は先に確かめ、合わないものは確かめ（propose_task）を案内する。
-// タスクを消す・ほかのチャットをつなぐ・受け箱の候補を済・取消にするのは入れない
+// タスクを消す・ほかのチャットをつなぐ・タスク候補を済・取消にするのは入れない
 import path from "node:path";
 import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
@@ -8,7 +8,7 @@ import type { Project } from "@shared/projects/types";
 import { stepProgress } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
 import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
-import { TASK_TOOLS, type InboxEditKind, type TaskEditKind } from "@shared/tasks/tools";
+import { TASK_TOOLS, type CandidateEditKind, type TaskEditKind } from "@shared/tasks/tools";
 import { TASK_REF_KIND_LABELS, type TaskRefKind, type TaskStep } from "@shared/tasks/types";
 import type { AiTurn } from "@/foundation/core/aiTools/tool";
 import { approveTaskWrite, need, OTHER_PROJECT_LINK, otherProjectName, taskRef, toolTarget, type TaskToolDeps } from "./aiTaskBase";
@@ -62,45 +62,45 @@ export function createTaskWrites(d: TaskToolDeps) {
   };
 
   return {
-    /** 受け箱の候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
-    async inbox(input: { kind: InboxEditKind; project?: ProjectRef; title?: string; heading?: string | null; content?: string; path?: string }, turn: Turn): Promise<string> {
+    /** タスク候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
+    async candidates(input: { kind: CandidateEditKind; project?: ProjectRef; title?: string; heading?: string | null; content?: string; path?: string }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
-      const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.inbox, input, what);
-      const inboxDir = d.service.inboxDirOf(project);
+      const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.candidate, input, what);
+      const candidateDir = d.service.candidateDirOf(project);
       switch (input.kind) {
         case "add": {
           const title = need(input.title, "title", input.kind);
-          await approve(`受け箱に候補「${title}」を足す`);
-          const item = await d.structure.addInbox(project, { title, heading: input.heading ?? null, content: input.content }, "ai");
-          return `受け箱に候補「${item.path}」を足しました（ファイル: \`${path.join(inboxDir, item.path)}\`）。`;
+          await approve(`タスク候補「${title}」を足す`);
+          const item = await d.structure.addCandidate(project, { title, heading: input.heading ?? null, content: input.content }, "ai");
+          return `タスク候補「${item.path}」を足しました（ファイル: \`${path.join(candidateDir, item.path)}\`）。`;
         }
         case "move": {
           const rel = need(input.path, "path", input.kind);
           if (input.title === undefined && input.heading === undefined) throw new Error("kind: move には title か heading が要ります");
-          await d.service.inboxItem(project, rel);
-          await approve(`受け箱の候補「${rel}」を動かす`);
-          const item = await d.structure.moveInbox(project, rel, { title: input.title, heading: input.heading }, "ai");
-          return item.path === rel ? `受け箱の候補「${rel}」は、もともとその名前です。` : `受け箱の候補「${rel}」を「${item.path}」に動かしました（ノートのチャットと確かめも付いていきます）。`;
+          await d.service.candidateItem(project, rel);
+          await approve(`タスク候補「${rel}」を動かす`);
+          const item = await d.structure.moveCandidate(project, rel, { title: input.title, heading: input.heading }, "ai");
+          return item.path === rel ? `タスク候補「${rel}」は、もともとその名前です。` : `タスク候補「${rel}」を「${item.path}」に動かしました（ノートのチャットと確かめも付いていきます）。`;
         }
         case "trash": {
           const rel = need(input.path, "path", input.kind);
-          await d.service.inboxItem(project, rel);
-          await approve(`受け箱の候補「${rel}」をゴミ箱へ入れる`);
-          await d.structure.trashInbox(project, rel);
-          return `受け箱の候補「${rel}」を Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
+          await d.service.candidateItem(project, rel);
+          await approve(`タスク候補「${rel}」をゴミ箱へ入れる`);
+          await d.structure.trashCandidate(project, rel);
+          return `タスク候補「${rel}」を Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
         }
       }
     },
 
-    /** タスクを作る（名前か受け箱の候補から。番号付きのフォルダを作って検討中に） */
-    async create(input: { project?: ProjectRef; name?: string; from_inbox?: string }, turn: Turn): Promise<string> {
+    /** タスクを作る（名前かタスク候補から。番号付きのフォルダを作って検討中に） */
+    async create(input: { project?: ProjectRef; name?: string; from_candidate?: string }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const name = input.name?.trim() || null;
-      const from = input.from_inbox?.trim() || null;
-      if ((name === null) === (from === null)) throw new Error("name か from_inbox のどちらか 1 つを渡してください");
-      if (from !== null && (await d.service.inboxItem(project, from)).state !== "open") throw new Error(`受け箱の候補「${from}」は済・取消なので、タスクにできません（戻すのは利用者）`);
-      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `受け箱の候補「${from}」からタスクを作る` : `タスク「${name}」を作る`);
-      const row = await d.structure.create(project, from !== null ? { from_inbox: from } : { name: name! }, "ai");
+      const from = input.from_candidate?.trim() || null;
+      if ((name === null) === (from === null)) throw new Error("name か from_candidate のどちらか 1 つを渡してください");
+      if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は済・取消なので、タスクにできません（戻すのは利用者）`);
+      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」からタスクを作る` : `タスク「${name}」を作る`);
+      const row = await d.structure.create(project, from !== null ? { from_candidate: from } : { name: name! }, "ai");
       return `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。このチャットでこのタスクの作業をするなら、link_chat でつないでください。`;
     },
 

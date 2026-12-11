@@ -1,4 +1,4 @@
-// API のテスト: タスクの確かめ（読む・押す・しない・合わなくなったら「済んでいます」・受け箱の候補の確かめ）。確かめを出す AI のツールのテストは tools.test.ts
+// API のテスト: タスクの確かめ（読む・押す・しない・合わなくなったら「済んでいます」・タスク候補の確かめ）。確かめを出す AI のツールのテストは tools.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -11,11 +11,11 @@ function setupProposals() {
   const projectId = t.project.id;
   const taskId = (number: number) => (t.k.db.prepare("SELECT id FROM tasks WHERE project_id = ? AND number = ?").get(projectId, number) as { id: number }).id;
   /** 確かめを出す（AI のツールと同じ形の行を入れる） */
-  const propose = (target: { number: number } | { inbox: string }, payload: ProposalPayload): number => {
+  const propose = (target: { number: number } | { candidate: string }, payload: ProposalPayload): number => {
     const { kind, ...rest } = payload;
     const row = t.k.db
-      .prepare("INSERT INTO task_proposals (project_id, task_id, inbox_path, kind, payload, status) VALUES (?, ?, ?, ?, ?, 'pending') RETURNING id")
-      .get(projectId, "number" in target ? taskId(target.number) : null, "inbox" in target ? target.inbox : null, kind, JSON.stringify(rest)) as { id: number };
+      .prepare("INSERT INTO task_proposals (project_id, task_id, candidate_path, kind, payload, status) VALUES (?, ?, ?, ?, ?, 'pending') RETURNING id")
+      .get(projectId, "number" in target ? taskId(target.number) : null, "candidate" in target ? target.candidate : null, kind, JSON.stringify(rest)) as { id: number };
     return row.id;
   };
   const accept = (id: number, body: { cancel_reason?: string } = {}) => t.api("POST /api/projects/:projectId/task-proposals/:proposalId/accept", { params: { projectId, proposalId: id }, body });
@@ -73,15 +73,15 @@ test("人が先に状態を変えると、合わなくなったまだ押され�
   assert.equal(after.task.cancel_reason, "AI の下書き");
 });
 
-test("受け箱の候補の確かめ: 押すと済・取消になる（取消は直した理由で）。候補が消えていたら押せない", async () => {
+test("タスク候補の確かめ: 押すと済・取消になる（取消は直した理由で）。候補が消えていたら押せない", async () => {
   const { api, projectId, project, noteFake, propose, accept } = setupProposals();
-  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "小さな直し" } });
-  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "やめる" } });
-  assert.equal((await accept(propose({ inbox: "小さな直し.md" }, { kind: "inbox_done" }))).status, 200);
-  assert.equal((await accept(propose({ inbox: "やめる.md" }, { kind: "inbox_cancel", reason: "下書き" }), { cancel_reason: "直した理由" })).status, 200);
-  const inbox = (await api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body.inbox;
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "小さな直し" } });
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "やめる" } });
+  assert.equal((await accept(propose({ candidate: "小さな直し.md" }, { kind: "candidate_done" }))).status, 200);
+  assert.equal((await accept(propose({ candidate: "やめる.md" }, { kind: "candidate_cancel", reason: "下書き" }), { cancel_reason: "直した理由" })).status, 200);
+  const candidates = (await api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body.candidates;
   assert.deepEqual(
-    inbox.map((i: { name: string; state: string; cancel_reason: string | null }) => [i.name, i.state, i.cancel_reason]),
+    candidates.map((i: { name: string; state: string; cancel_reason: string | null }) => [i.name, i.state, i.cancel_reason]),
     [
       ["やめる", "cancelled", "直した理由"],
       ["小さな直し", "done", null],
@@ -89,27 +89,27 @@ test("受け箱の候補の確かめ: 押すと済・取消になる（取消は
   );
 
   // 外で消えた候補の確かめは押せない（「済んでいます」）
-  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "消える" } });
-  const vanishing = propose({ inbox: "消える.md" }, { kind: "inbox_done" });
-  fs.rmSync(path.join(noteFake.defaultDir, project.name, "タスク", "受け箱", "消える.md"));
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "消える" } });
+  const vanishing = propose({ candidate: "消える.md" }, { kind: "candidate_done" });
+  fs.rmSync(path.join(noteFake.defaultDir, project.name, "タスク", "タスク候補", "消える.md"));
   assert.equal((await accept(vanishing)).status, 409);
 });
 
-test("確かめを読む: 1 つの確かめは ID で（済んだものも・プロジェクトを指さずに）、まだ押されていないものはプロジェクトごとに（受け箱の候補の分も）。ないものは 404", async () => {
+test("確かめを読む: 1 つの確かめは ID で（済んだものも・プロジェクトを指さずに）、まだ押されていないものはプロジェクトごとに（タスク候補の分も）。ないものは 404", async () => {
   const { api, projectId, propose, accept, runningTask } = setupProposals();
   const n = await runningTask("読む");
-  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "候補" } });
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "候補" } });
   const done = propose({ number: n }, { kind: "done" });
-  const inbox = propose({ inbox: "候補.md" }, { kind: "inbox_cancel", reason: "下書き" });
+  const candidate = propose({ candidate: "候補.md" }, { kind: "candidate_cancel", reason: "下書き" });
   const one = await api("GET /api/task-proposals/:proposalId", { params: { proposalId: done } });
   assert.equal(one.status, 200);
   assert.deepEqual([one.body.project_id, one.body.task_number, one.body.payload.kind, one.body.status], [projectId, n, "done", "pending"]);
   const listed = async () => (await api("GET /api/projects/:projectId/task-proposals", { params: { projectId } })).body.map((p: { id: number }) => p.id);
-  assert.deepEqual(await listed(), [done, inbox]);
+  assert.deepEqual(await listed(), [done, candidate]);
 
   // 押したあとも ID で読め（済んだことが分かる）、まだ押されていない一覧からは外れる
   await accept(done);
   assert.equal((await api("GET /api/task-proposals/:proposalId", { params: { proposalId: done } })).body.status, "accepted");
-  assert.deepEqual(await listed(), [inbox]);
+  assert.deepEqual(await listed(), [candidate]);
   assert.equal((await api("GET /api/task-proposals/:proposalId", { params: { proposalId: 999_999 } })).status, 404);
 });

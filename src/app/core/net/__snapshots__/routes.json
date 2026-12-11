@@ -668,11 +668,11 @@
     "device": "none"
   },
   {
-    "route": "PATCH /api/projects/:projectId/db-connections/:connectionId",
+    "route": "PATCH /api/projects/:projectId/candidates",
     "device": "none"
   },
   {
-    "route": "PATCH /api/projects/:projectId/inbox",
+    "route": "PATCH /api/projects/:projectId/db-connections/:connectionId",
     "device": "none"
   },
   {
@@ -880,6 +880,10 @@
     "device": "none"
   },
   {
+    "route": "POST /api/projects/:projectId/candidates",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/:projectId/chats",
     "device": "open"
   },
@@ -1073,10 +1077,6 @@
   },
   {
     "route": "POST /api/projects/:projectId/groups",
-    "device": "none"
-  },
-  {
-    "route": "POST /api/projects/:projectId/inbox",
     "device": "none"
   },
   {

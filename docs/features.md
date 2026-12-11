@@ -481,20 +481,20 @@
 
 ## TSK タスク
 
-### 一覧と受け箱・1 件の画面
+### 一覧とタスク候補・1 件の画面
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネル・右の欄の「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | 受け箱・実行中・実行待ち・検討中・済・取消の順（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,flow,M |
+| TSK-002 | タスク候補・実行中・実行待ち・検討中・済・取消の順（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
-| TSK-004 | 「＋」で受け箱に候補を入れる（中のフォルダが見出し）・済・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,M |
+| TSK-004 | 「＋」でタスク候補を入れる（中のフォルダが見出し）・済・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,M |
 | TSK-005 | 候補をタスクにする（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | 1 件の画面を同じ欄で開きツールパネルと右の欄で別に覚える | tasks | M |
 | TSK-007 | 状態を移す（タスク化・済の確かめ・取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |
-| TSK-011 | 記録（人か AI か・いつ・何が変わったか。受け箱も） | tasks | T:tasks/routes,routes.inbox,taskEventModel,inboxRowModel,M |
+| TSK-011 | 記録（人か AI か・いつ・何が変わったか。タスク候補も） | tasks | T:tasks/routes,routes.candidates,taskEventModel,candidateRowModel,M |
 | TSK-012 | 名前を変える・消す（フォルダはゴミ箱へ） | tasks | T:tasks/routes,M |
 | TSK-013 | 外でフォルダ名を変えた・動かしても見つけ直す | tasks | T:folders,tasks/routes |
 | TSK-014 | チャットをつなぐ・外す・つなぎ替える（「＋」・右クリック・AI がつないだ行。つなぎ替えは確かめ・両方に記録） | tasks | T:tasks/routes.chats,taskChatModel,M |
@@ -506,17 +506,17 @@
 | TSK-020 | 名前を変える欄は番号を前に固定し名前だけを直す | chat | M |
 | TSK-021 | 名前の検索（サイドバー・ボード・⌘K・⌘⇧A）は番号でも当たる（0063・63） | chat | T:chatLabel,activeChatGroups |
 | TSK-022 | 見出しの番号・状態のチップからツールパネルでタスクを開く | tasks | M |
-| TSK-023 | AI がタスク・受け箱を聞かずに読む・変える（確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびにタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
-| TSK-024 | 確かめのカード（チャット・1 件の画面・受け箱。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
+| TSK-023 | AI がタスク・タスク候補を聞かずに読む・変える（確定したステップは足すだけ・つなぐのは自分のチャットだけ・ほかは確かめ）・送るたびにタスクと確かめの結果 | tasks | T:tasks/tools,tools.proposals,tasks/turnParts,aiText |
+| TSK-024 | 確かめのカード（チャット・1 件の画面・タスク候補。スマホは行に押す場所の文だけ） | tasks | T:proposalModel,routes.proposals,timeline,M |
 | TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」（チャット・作業場所・頼む文を選ぶ。作業中は送信待ち・実行待ちは実行中へ） | tasks | T:routes.start,taskStartModel,M |
 | TSK-026 | ⚙ の「タスクの頼み方」（3 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・済・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
 | TSK-028 | ボードの列「タスクの状態」（流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
-| TSK-030 | ノートの一覧のタスクのフォルダと受け箱の済・取消の候補に状態のバッジ | tasks | T:noteTaskModel,M |
+| TSK-030 | ノートの一覧のタスクのフォルダと済・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
 | TSK-032 | 取り込み待ち（DB にない番号付きのフォルダ。一覧の上）を行のボタンか［まとめて取り込む］で取り込む（印は状態へ・番号で始まる名前のチャットをつなぐ・同じ番号は除く） | tasks | T:importing,routes.imports,pendingModel,boardModel,M |
-| TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（受け箱の候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
+| TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 
 ## CODE コードと Git
 

@@ -94,7 +94,7 @@ scripts/  docs/    道具と文書
 | 30 | `worktrees` | ワークツリー（作る・片付ける・実行環境・全変更） |
 | 31 | `github` | GitHub と CI（連携先・issue・PR・PR と CI の知らせ・全 GitHub） |
 | 32 | `notes` | ノート |
-| 33 | `tasks` | タスク（受け箱・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと送るたびの文脈） |
+| 33 | `tasks` | タスク（タスク候補・番号付きのフォルダ・状態・ステップ・控え・取り込み待ち・確かめ・チャットとのつながり・AI のツールと送るたびの文脈） |
 | 34 | `database` | DB クライアント（接続・SQL・テーブル・ER 図・ワーカー・全 DB） |
 | 35 | `terminal` | ターミナルと下のパネル |
 | 36 | `browser` | 埋め込みブラウザと AI のブラウザ操作 |
@@ -270,7 +270,7 @@ scripts/  docs/    道具と文書
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
-| 受け箱 | `InboxItem`・`INBOX_FOLDER` | タスクにする前の候補（1 つの .md）の置き場。番号はない |
+| タスク候補 | `CandidateItem`・`CANDIDATE_FOLDER` | タスクにする前の思いつき（1 つの .md）。置き場は `タスク/タスク候補/`。番号はない |
 | タスクの状態 | `TaskState`・`canMove` | 検討中・実行待ち・実行中・済・取消。戻すのは人 |
 | ステップ / タスク化 | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定して実行待ちへ |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |

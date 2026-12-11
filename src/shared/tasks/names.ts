@@ -1,16 +1,16 @@
-// タスクの置き場の名前の決まり（ノートのフォルダの「タスク/」の中に、受け箱と「番号_名前」のフォルダ）。コア・画面・AI のツールで同じに読む
+// タスクの置き場の名前の決まり（ノートのフォルダの「タスク/」の中に、タスク候補と「番号_名前」のフォルダ）。コア・画面・AI のツールで同じに読む
 import { formatTaskNumber, type TaskState } from "@shared/chat/chatTask";
 import { baseName } from "@shared/foundation/path";
 import { safeNoteName } from "@shared/notes/names";
 
 /** ノートのフォルダの中のタスクの置き場 */
 export const TASK_ROOT = "タスク";
-/** タスクの置き場の中の受け箱（候補の .md を置く。中のフォルダは見出し） */
-export const INBOX_FOLDER = "受け箱";
+/** タスクの置き場の中のタスク候補（候補の .md を置く。中のフォルダは見出し） */
+export const CANDIDATE_FOLDER = "タスク候補";
 /** タスクのフォルダの控え（DB の管理の情報の写し。「.」で始めて、ノートの一覧と見張りに出さない） */
 export const TASK_BACKUP_FILE = ".kickoff-task.json";
-/** 受け箱の候補の状態の控え（受け箱の直下） */
-export const INBOX_BACKUP_FILE = ".kickoff-inbox.json";
+/** タスク候補の状態の控え（タスク候補の直下） */
+export const CANDIDATE_BACKUP_FILE = ".kickoff-candidate.json";
 
 /** 名前の頭の印と、取り込むときに読む状態（取り込むと名前から外す） */
 export const TASK_MARKS: readonly { mark: string; state: TaskState }[] = [
@@ -54,37 +54,37 @@ export function safeTaskName(name: string): string | null {
 /** タスクのフォルダの、ノートのフォルダからの相対パス（rest を書けば、その中のもの） */
 export const taskFolderPath = (folder: string, rest?: string): string => (rest ? `${TASK_ROOT}/${folder}/${rest}` : `${TASK_ROOT}/${folder}`);
 
-/** 受け箱の中のもの（受け箱からの相対）の、ノートのフォルダからの相対パス */
-export const inboxNotePath = (rel: string): string => `${TASK_ROOT}/${INBOX_FOLDER}/${rel}`;
+/** タスク候補の中のもの（タスク候補のフォルダからの相対）の、ノートのフォルダからの相対パス */
+export const candidateNotePath = (rel: string): string => `${TASK_ROOT}/${CANDIDATE_FOLDER}/${rel}`;
 
-/** ノートのフォルダからの相対パスが受け箱の中なら、受け箱からの相対（受け箱そのものは ""。外なら null） */
-export function inboxRelOf(notePath: string): string | null {
-  const root = `${TASK_ROOT}/${INBOX_FOLDER}`;
+/** ノートのフォルダからの相対パスがタスク候補の中なら、タスク候補のフォルダからの相対（タスク候補そのものは ""。外なら null） */
+export function candidateRelOf(notePath: string): string | null {
+  const root = `${TASK_ROOT}/${CANDIDATE_FOLDER}`;
   if (notePath === root) return "";
   return notePath.startsWith(`${root}/`) ? notePath.slice(root.length + 1) : null;
 }
 
-/** 受け箱の候補になるファイルか（.md だけ。「.」で始まる名前は除く） */
-export function isInboxCandidate(rel: string): boolean {
+/** タスク候補になるファイルか（.md だけ。「.」で始まる名前は除く） */
+export function isCandidateFile(rel: string): boolean {
   const name = baseName(rel);
   return !name.startsWith(".") && name.toLowerCase().endsWith(".md") && name.length > 3;
 }
 
-/** 受け箱の候補の名前（ファイル名から .md を除いたもの） */
-export function inboxItemName(rel: string): string {
+/** タスク候補の名前（ファイル名から .md を除いたもの） */
+export function candidateItemName(rel: string): string {
   return baseName(rel).replace(/\.md$/i, "");
 }
 
-/** ノートのフォルダからの相対パスが、タスクのフォルダの中のファイルなら、そのフォルダの名前（受け箱・置き場の外・フォルダそのものなら null） */
+/** ノートのフォルダからの相対パスが、タスクのフォルダの中のファイルなら、そのフォルダの名前（タスク候補・置き場の外・フォルダそのものなら null） */
 export function taskFolderOfNotePath(notePath: string): string | null {
   const parts = notePath.split("/");
   if (parts[0] !== TASK_ROOT || parts.length < 3) return null;
   const folder = parts[1];
-  return folder === INBOX_FOLDER || folder.startsWith(".") ? null : folder;
+  return folder === CANDIDATE_FOLDER || folder.startsWith(".") ? null : folder;
 }
 
 /** ノートのフォルダからの相対パスが、タスクの置き場の直下のフォルダそのものなら、その名前（そうでなければ null） */
 export function taskFolderItself(notePath: string): string | null {
   const parts = notePath.split("/");
-  return parts.length === 2 && parts[0] === TASK_ROOT && parts[1] !== INBOX_FOLDER ? parts[1] : null;
+  return parts.length === 2 && parts[0] === TASK_ROOT && parts[1] !== CANDIDATE_FOLDER ? parts[1] : null;
 }

@@ -1,4 +1,4 @@
-// API のテスト: タスク（受け箱・番号とフォルダ・状態・ステップ・名前の変更と見つけ直し・取り込み待ち・消す・控え）。共通の準備は testing/testServer.ts
+// API のテスト: タスク（タスク候補・番号とフォルダ・状態・ステップ・名前の変更と見つけ直し・取り込み待ち・消す・控え）。共通の準備は testing/testServer.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -17,18 +17,18 @@ function setupTasks(opts: { clock?: ReturnType<typeof manualClock> } = {}) {
   const projectId = t.project.id;
   const board = async () => (await t.api("GET /api/projects/:projectId/tasks", { params: { projectId } })).body;
   const detail = (number: number) => t.api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number } });
-  const create = (body: { name: string } | { from_inbox: string }) => t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body });
+  const create = (body: { name: string } | { from_candidate: string }) => t.api("POST /api/projects/:projectId/tasks", { params: { projectId }, body });
   const patch = (number: number, body: { state?: "considering" | "ready" | "running" | "done" | "cancelled"; cancel_reason?: string; name?: string }) =>
     t.api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number }, body });
   const readBackup = (folder: string) => JSON.parse(fs.readFileSync(path.join(root, folder, ".kickoff-task.json"), "utf8"));
   return { ...t, notesDir, root, projectId, board, detail, create, patch, readBackup };
 }
 
-test("受け箱に入れた候補をタスクにする: 次の番号のフォルダへ .md が移り、検討中・記録・控えができ、知らせ tasks が出る", async () => {
+test("タスク候補に入れた候補をタスクにする: 次の番号のフォルダへ .md が移り、検討中・記録・控えができ、知らせ tasks が出る", async () => {
   const { api, bus, projectId, root, board, create, readBackup } = setupTasks();
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
-  const added = await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "思いつき", content: "本文" } });
+  const added = await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "思いつき", content: "本文" } });
   assert.equal(added.status, 201);
   const { events: addedEvents, ...item } = added.body;
   assert.deepEqual(item, { path: "思いつき.md", name: "思いつき", heading: null, state: "open", state_changed_at: null, cancel_reason: null, pending_proposals: 0, added_by: "user" });
@@ -36,23 +36,23 @@ test("受け箱に入れた候補をタスクにする: 次の番号のフォル
     addedEvents.map((e: { actor: string; detail: unknown }) => [e.actor, e.detail]),
     [["user", { kind: "added", path: "思いつき.md" }]],
   );
-  assert.equal(fs.readFileSync(path.join(root, "受け箱", "思いつき.md"), "utf8"), "本文");
-  assert.equal((await board()).inbox.length, 1);
+  assert.equal(fs.readFileSync(path.join(root, "タスク候補", "思いつき.md"), "utf8"), "本文");
+  assert.equal((await board()).candidates.length, 1);
 
-  const made = await create({ from_inbox: "思いつき.md" });
+  const made = await create({ from_candidate: "思いつき.md" });
   assert.equal(made.status, 201);
   assert.equal(made.body.task.number, 1);
   assert.equal(made.body.task.folder, "0001_思いつき");
   assert.equal(made.body.task.name, "思いつき");
   assert.equal(made.body.task.state, "considering");
   assert.equal(fs.readFileSync(path.join(root, "0001_思いつき", "思いつき.md"), "utf8"), "本文");
-  assert.equal(fs.existsSync(path.join(root, "受け箱", "思いつき.md")), false);
-  // 受け箱に入れた記録を写してから、作ったことを残す
+  assert.equal(fs.existsSync(path.join(root, "タスク候補", "思いつき.md")), false);
+  // タスク候補に入れた記録を写してから、作ったことを残す
   assert.deepEqual(
     made.body.events.map((e: { detail: unknown }) => e.detail),
     [
-      { kind: "inbox_added", path: "思いつき.md" },
-      { kind: "created", from_inbox: "思いつき.md" },
+      { kind: "candidate_added", path: "思いつき.md" },
+      { kind: "created", from_candidate: "思いつき.md" },
     ],
   );
   assert.ok(events.some((e) => e.type === "tasks" && e.project_id === projectId && e.number === 1));
@@ -61,7 +61,7 @@ test("受け箱に入れた候補をタスクにする: 次の番号のフォル
   assert.equal(backup.name, "思いつき");
   assert.equal(backup.state, "considering");
 
-  // 受け箱を通さずに作ると、タスクと同じ名前の .md を 1 つ置く
+  // タスク候補を通さずに作ると、タスクと同じ名前の .md を 1 つ置く
   const direct = await create({ name: "直接 作る" });
   assert.equal(direct.body.task.number, 2);
   assert.equal(fs.existsSync(path.join(root, "0002_直接 作る", "直接 作る.md")), true);
@@ -70,7 +70,7 @@ test("受け箱に入れた候補をタスクにする: 次の番号のフォル
     after.tasks.map((t: { number: number }) => t.number),
     [1, 2],
   );
-  assert.deepEqual(after.inbox, []);
+  assert.deepEqual(after.candidates, []);
   // 名前のないものは作らない
   assert.equal((await create({ name: "  " })).status, 400);
 });
@@ -199,12 +199,12 @@ test("タスクを消すとフォルダをゴミ箱へ入れ、番号は使い�
   assert.equal((await create({ name: "三つ目" })).body.task.number, 3);
 });
 
-test("受け箱の候補を済・取消にする・戻す（取消には理由。戻しても理由は残す。済の候補はタスクにできない）", async () => {
+test("タスク候補を済・取消にする・戻す（取消には理由。戻しても理由は残す。済の候補はタスクにできない）", async () => {
   const { api, projectId, root, board, create } = setupTasks();
-  const added = (await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "候補", heading: "見出し" } })).body;
+  const added = (await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "候補", heading: "見出し" } })).body;
   assert.equal(added.path, "見出し/候補.md");
   assert.equal(added.heading, "見出し");
-  const set = (state: "open" | "done" | "cancelled", cancel_reason?: string) => api("PATCH /api/projects/:projectId/inbox", { params: { projectId }, body: { path: added.path, state, cancel_reason } });
+  const set = (state: "open" | "done" | "cancelled", cancel_reason?: string) => api("PATCH /api/projects/:projectId/candidates", { params: { projectId }, body: { path: added.path, state, cancel_reason } });
   assert.equal((await set("cancelled")).status, 400);
   const cancelled = (await set("cancelled", "すぐ直した")).body;
   assert.equal(cancelled.state, "cancelled");
@@ -213,19 +213,19 @@ test("受け箱の候補を済・取消にする・戻す（取消には理由�
   assert.equal(reopened.state, "open");
   assert.equal(reopened.cancel_reason, "すぐ直した");
   assert.equal((await set("done")).body.state, "done");
-  assert.equal((await create({ from_inbox: added.path })).status, 409);
+  assert.equal((await create({ from_candidate: added.path })).status, 409);
   const b = await board();
-  assert.deepEqual(b.inbox_headings, ["見出し"]);
-  assert.equal(b.inbox[0].state, "done");
-  const backup = JSON.parse(fs.readFileSync(path.join(root, "受け箱", ".kickoff-inbox.json"), "utf8"));
+  assert.deepEqual(b.candidate_headings, ["見出し"]);
+  assert.equal(b.candidates[0].state, "done");
+  const backup = JSON.parse(fs.readFileSync(path.join(root, "タスク候補", ".kickoff-candidate.json"), "utf8"));
   assert.deepEqual(
     backup.items.map((i: { path: string; state: string }) => [i.path, i.state]),
     [["見出し/候補.md", "done"]],
   );
 
   // 外で消した候補と同じ名前で入れ直すと、前の状態は引き継がない
-  fs.rmSync(path.join(root, "受け箱", "見出し", "候補.md"));
-  const again = await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "候補", heading: "見出し" } });
+  fs.rmSync(path.join(root, "タスク候補", "見出し", "候補.md"));
+  const again = await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "候補", heading: "見出し" } });
   assert.equal(again.body.state, "open");
   assert.equal(again.body.cancel_reason, null);
 });
@@ -288,21 +288,21 @@ test("ステップと参考資料の変更は、人が変えたと記録に残�
   );
 });
 
-test("一覧を探す: 番号・名前・取消の理由・ステップの文・参考資料のメモ・受け箱の候補の名前で当たる", async () => {
+test("一覧を探す: 番号・名前・取消の理由・ステップの文・参考資料のメモ・タスク候補の名前で当たる", async () => {
   const { api, projectId, create, patch } = setupTasks();
   await create({ name: "サイドバーの幅" });
   await create({ name: "通知の音" });
   await api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 2 }, body: { text: "音量を覚える" } });
   await api("POST /api/projects/:projectId/tasks/:number/refs", { params: { projectId, number: 1 }, body: { kind: "url", target: "https://example.com/", memo: "ドラッグの見本" } });
   await patch(2, { state: "cancelled", cancel_reason: "OS に任せる" });
-  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "幅の候補", heading: "見出し" } });
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "幅の候補", heading: "見出し" } });
   const search = async (q: string) => (await api("GET /api/projects/:projectId/task-search", { params: { projectId }, query: { q } })).body;
-  assert.deepEqual(await search("幅"), { tasks: [1], inbox: ["見出し/幅の候補.md"] });
-  assert.deepEqual(await search("0002"), { tasks: [2], inbox: [] });
-  assert.deepEqual(await search("音量"), { tasks: [2], inbox: [] });
-  assert.deepEqual(await search("ＯＳ"), { tasks: [2], inbox: [] });
-  assert.deepEqual(await search("見本"), { tasks: [1], inbox: [] });
-  assert.deepEqual(await search(""), { tasks: [1, 2], inbox: ["見出し/幅の候補.md"] });
+  assert.deepEqual(await search("幅"), { tasks: [1], candidates: ["見出し/幅の候補.md"] });
+  assert.deepEqual(await search("0002"), { tasks: [2], candidates: [] });
+  assert.deepEqual(await search("音量"), { tasks: [2], candidates: [] });
+  assert.deepEqual(await search("ＯＳ"), { tasks: [2], candidates: [] });
+  assert.deepEqual(await search("見本"), { tasks: [1], candidates: [] });
+  assert.deepEqual(await search(""), { tasks: [1, 2], candidates: ["見出し/幅の候補.md"] });
 });
 
 test("Kickoff の外でタスクの置き場が変わったら、まとめて読み直して知らせ tasks を出す", async () => {
@@ -311,17 +311,17 @@ test("Kickoff の外でタスクの置き場が変わったら、まとめて読
   await board();
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
-  fs.mkdirSync(path.join(root, "受け箱"), { recursive: true });
-  fs.writeFileSync(path.join(root, "受け箱", "外で足した.md"), "");
-  bus.publish({ type: "notes", project_id: projectId, path: "タスク/受け箱/外で足した.md" });
-  bus.publish({ type: "notes", project_id: projectId, path: "タスク/受け箱/外で足した.md" });
+  fs.mkdirSync(path.join(root, "タスク候補"), { recursive: true });
+  fs.writeFileSync(path.join(root, "タスク候補", "外で足した.md"), "");
+  bus.publish({ type: "notes", project_id: projectId, path: "タスク/タスク候補/外で足した.md" });
+  bus.publish({ type: "notes", project_id: projectId, path: "タスク/タスク候補/外で足した.md" });
   // タスクの置き場の外の変化は見ない
   bus.publish({ type: "notes", project_id: projectId, path: "ほか.md" });
   await clock.advance(300);
   await until(() => events.some((e) => e.type === "tasks"));
   assert.equal(events.filter((e) => e.type === "tasks").length, 1);
   assert.deepEqual(
-    (await board()).inbox.map((i: { name: string }) => i.name),
+    (await board()).candidates.map((i: { name: string }) => i.name),
     ["外で足した"],
   );
 });

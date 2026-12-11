@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatTaskNumber } from "@shared/chat/chatTask";
-import { inboxItemName, inboxRelOf, isInboxCandidate, parseTaskFolder, safeTaskName, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
+import { candidateItemName, candidateRelOf, isCandidateFile, parseTaskFolder, safeTaskName, stripTaskMark, taskFolderItself, taskFolderName, taskFolderOfNotePath } from "./names";
 
 test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォルダの名前は番号と名前を「_」でつなぐ", () => {
   assert.equal(formatTaskNumber(63), "0063");
@@ -35,25 +35,25 @@ test("タスクの名前はファイル名に使えない文字を置き換え�
   assert.equal(safeTaskName("   "), null);
 });
 
-test("受け箱の候補は .md だけ。名前は拡張子を除いたもの", () => {
-  assert.equal(isInboxCandidate("思いつき.md"), true);
-  assert.equal(isInboxCandidate("見出し/思いつき.MD"), true);
-  assert.equal(isInboxCandidate("図.drawio"), false);
-  assert.equal(isInboxCandidate(".隠し.md"), false);
-  assert.equal(isInboxCandidate(".md"), false);
-  assert.equal(inboxItemName("見出し/思いつき.md"), "思いつき");
+test("タスク候補は .md だけ。名前は拡張子を除いたもの", () => {
+  assert.equal(isCandidateFile("思いつき.md"), true);
+  assert.equal(isCandidateFile("見出し/思いつき.MD"), true);
+  assert.equal(isCandidateFile("図.drawio"), false);
+  assert.equal(isCandidateFile(".隠し.md"), false);
+  assert.equal(isCandidateFile(".md"), false);
+  assert.equal(candidateItemName("見出し/思いつき.md"), "思いつき");
 });
 
-test("ノートのパスから受け箱の中か・どのタスクのフォルダのファイルか・フォルダそのものかを読む", () => {
-  assert.equal(inboxRelOf("タスク/受け箱/a.md"), "a.md");
-  assert.equal(inboxRelOf("タスク/受け箱"), "");
-  assert.equal(inboxRelOf("タスク/0063_a/b.md"), null);
+test("ノートのパスからタスク候補の中か・どのタスクのフォルダのファイルか・フォルダそのものかを読む", () => {
+  assert.equal(candidateRelOf("タスク/タスク候補/a.md"), "a.md");
+  assert.equal(candidateRelOf("タスク/タスク候補"), "");
+  assert.equal(candidateRelOf("タスク/0063_a/b.md"), null);
   assert.equal(taskFolderOfNotePath("タスク/0063_a/b.md"), "0063_a");
   assert.equal(taskFolderOfNotePath("タスク/0063_a/写し/c.md"), "0063_a");
   assert.equal(taskFolderOfNotePath("タスク/0063_a"), null);
-  assert.equal(taskFolderOfNotePath("タスク/受け箱/a.md"), null);
+  assert.equal(taskFolderOfNotePath("タスク/タスク候補/a.md"), null);
   assert.equal(taskFolderOfNotePath("開発履歴/0063_a/b.md"), null);
   assert.equal(taskFolderItself("タスク/0063_a"), "0063_a");
-  assert.equal(taskFolderItself("タスク/受け箱"), null);
+  assert.equal(taskFolderItself("タスク/タスク候補"), null);
   assert.equal(taskFolderItself("タスク/0063_a/b.md"), null);
 });

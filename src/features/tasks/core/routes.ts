@@ -16,9 +16,9 @@ import type { TaskService } from "./service";
 import type { TaskStart } from "./start";
 import type { TaskStructure } from "./structure";
 import {
-  inboxPatchSchema,
+  candidatePatchSchema,
   linkChatSchema,
-  newInboxSchema,
+  newCandidateSchema,
   newRefSchema,
   newTaskChatSchema,
   newStepSchema,
@@ -151,8 +151,8 @@ export function taskRoutes(d: {
     "GET /api/projects/:projectId/task-prompts": { run: ({ projectId }) => start.prompts(projectId) },
     "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
     "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },
-    "POST /api/projects/:projectId/inbox": { body: newInboxSchema, run: ({ projectId, body }) => structure.addInbox(projectId, body, "user") },
-    "PATCH /api/projects/:projectId/inbox": { body: inboxPatchSchema, run: ({ projectId, body }) => edits.inbox.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
+    "POST /api/projects/:projectId/candidates": { body: newCandidateSchema, run: ({ projectId, body }) => structure.addCandidate(projectId, body, "user") },
+    "PATCH /api/projects/:projectId/candidates": { body: candidatePatchSchema, run: ({ projectId, body }) => edits.candidates.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
     "GET /api/projects/:projectId/task-proposals": { run: ({ projectId }) => proposals.pending(projectId) },
     "GET /api/task-proposals/:proposalId": { run: ({ proposalId }) => proposals.get(proposalId) },
     "POST /api/projects/:projectId/task-proposals/:proposalId/accept": { body: proposalAnswerSchema, run: ({ projectId, proposalId, body }) => proposals.accept(projectId, proposalId, body) },

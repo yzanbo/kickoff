@@ -14,7 +14,7 @@ test("人が移せるのは流れの順と取消・戻すだけ。AI が聞か�
 });
 
 test("確かめは、いまの状態に合うときだけ押せる", () => {
-  const task = (state: TaskState, confirmed = false) => ({ task: { state, steps_confirmed_at: confirmed ? "2026-12-01T00:00:00.000Z" : null }, inbox: null });
+  const task = (state: TaskState, confirmed = false) => ({ task: { state, steps_confirmed_at: confirmed ? "2026-12-01T00:00:00.000Z" : null }, candidate: null });
   assert.equal(proposalApplies({ kind: "confirm_steps" }, task("considering")), true);
   assert.equal(proposalApplies({ kind: "confirm_steps" }, task("ready", true)), false);
   assert.equal(proposalApplies({ kind: "done" }, task("running", true)), true);
@@ -25,9 +25,9 @@ test("確かめは、いまの状態に合うときだけ押せる", () => {
   assert.equal(proposalApplies({ kind: "restore" }, task("running", true)), false);
   assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("running", true)), true);
   assert.equal(proposalApplies({ kind: "edit_steps", remove: [1], replace: [] }, task("considering")), false);
-  assert.equal(proposalApplies({ kind: "inbox_done" }, { task: null, inbox: { state: "open" } }), true);
-  assert.equal(proposalApplies({ kind: "inbox_cancel", reason: "x" }, { task: null, inbox: { state: "done" } }), false);
-  assert.equal(proposalApplies({ kind: "done" }, { task: null, inbox: null }), false);
+  assert.equal(proposalApplies({ kind: "candidate_done" }, { task: null, candidate: { state: "open" } }), true);
+  assert.equal(proposalApplies({ kind: "candidate_cancel", reason: "x" }, { task: null, candidate: { state: "done" } }), false);
+  assert.equal(proposalApplies({ kind: "done" }, { task: null, candidate: null }), false);
 });
 
 test("ステップの進みは「チェックした数/全部」。ステップがなければ出さない", () => {

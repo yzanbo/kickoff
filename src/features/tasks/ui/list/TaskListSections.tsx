@@ -3,21 +3,21 @@ import { Folder, FolderX, Mailbox } from "lucide-react";
 import { formatTaskNumber } from "@shared/chat/chatTask";
 import type { AgentState } from "@shared/chat/types";
 import { stepProgress } from "@shared/tasks/flow";
-import { ACTOR_LABELS, INBOX_STATE_LABELS, type InboxItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
+import { ACTOR_LABELS, CANDIDATE_STATE_LABELS, type CandidateItem, type TaskProposal, type TaskSummary } from "@shared/tasks/types";
 import { startDragGhost } from "@/foundation/ui/kit/dragGhost";
 import { FOLD_ROW, FoldSection } from "@/foundation/ui/kit/FoldHead";
 import { StatusDot } from "@/foundation/ui/kit/StatusDot";
 import { Tag } from "@/foundation/ui/kit/Tag";
 import { formatDayTime } from "@/foundation/ui/lib/time";
 import { StatusSlot, summaryState, TaskStateBadge } from "@/features/chat/ui";
-import type { InboxView, StateGroupView } from "@/features/tasks/ui/boardModel";
+import type { CandidateView, StateGroupView } from "@/features/tasks/ui/boardModel";
 import { chatStatesTip } from "@/features/tasks/ui/chatDotModel";
 import { ProposalCard } from "@/features/tasks/ui/proposal/ProposalCard";
-import { inboxHasPending, proposalsByInbox } from "@/features/tasks/ui/proposal/proposalModel";
+import { candidateHasPending, proposalsByCandidate } from "@/features/tasks/ui/proposal/proposalModel";
 import { usePendingProposals } from "@/features/tasks/ui/stores";
 import { TASK_DRAG } from "@/features/tasks/ui/taskDrag";
 import { firstLine } from "@/features/tasks/ui/taskStateModel";
-import { inboxRowTip } from "./inboxRowModel";
+import { candidateRowTip } from "./candidateRowModel";
 import { foldKey, type TaskListState } from "./useTaskList";
 
 /** 確かめ待ちの印（AI が出した確かめがまだ押されていない） */
@@ -82,28 +82,28 @@ function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
 }
 
 /**
- * 受け箱の候補の行（名前。AI が入れた候補は AI のバッジ、済・取消はバッジ。乗せると記録（誰が・いつ入れた・変えた）と取消の理由）。候補には 1 件の画面がないので、
+ * タスク候補の行（名前。AI が入れた候補は AI のバッジ、済・取消はバッジ。乗せると記録（誰が・いつ入れた・変えた）と取消の理由）。候補には 1 件の画面がないので、
  * AI の確かめが待っていれば行の下にそのカードを出して、ここで押せるようにする
  */
-function InboxRow({ s, item, proposals }: { s: TaskListState; item: InboxItem; proposals: readonly TaskProposal[] | undefined }) {
+function CandidateRow({ s, item, proposals }: { s: TaskListState; item: CandidateItem; proposals: readonly TaskProposal[] | undefined }) {
   return (
     <>
       <button
         type="button"
         className="list-item task-row"
-        data-tip={inboxRowTip(item, formatDayTime)}
-        onClick={() => s.openInbox(item)}
-        onContextMenu={(e) => s.menu.open(e, { kind: "inbox", item })}
+        data-tip={candidateRowTip(item, formatDayTime)}
+        onClick={() => s.openCandidate(item)}
+        onContextMenu={(e) => s.menu.open(e, { kind: "candidate", item })}
       >
         <span className="task-row-main">
           <span className="task-row-name">{item.name}</span>
         </span>
         {item.added_by === "ai" && <Tag className="task-row-ai">{ACTOR_LABELS.ai}</Tag>}
         <PendingMark count={item.pending_proposals} />
-        {item.state !== "open" && <TaskStateBadge state={item.state === "done" ? "done" : "cancelled"} label={INBOX_STATE_LABELS[item.state]} />}
+        {item.state !== "open" && <TaskStateBadge state={item.state === "done" ? "done" : "cancelled"} label={CANDIDATE_STATE_LABELS[item.state]} />}
       </button>
       {proposals && (
-        <div className="task-inbox-proposals">
+        <div className="task-candidate-proposals">
           {proposals.map((p) => (
             <ProposalCard key={p.id} proposal={p} showTarget={false} />
           ))}
@@ -113,19 +113,19 @@ function InboxRow({ s, item, proposals }: { s: TaskListState; item: InboxItem; p
   );
 }
 
-/** 受け箱（直下の候補 → 見出しごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。確かめ待ちの候補があるときだけ、まだ押されていない確かめを読む */
-export function InboxSection({ s, inbox }: { s: TaskListState; inbox: InboxView }) {
+/** タスク候補（直下の候補 → 見出しごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。確かめ待ちの候補があるときだけ、まだ押されていない確かめを読む */
+export function CandidateSection({ s, candidates }: { s: TaskListState; candidates: CandidateView }) {
   const { projectId } = s;
-  const count = inbox.loose.length + inbox.headings.reduce((n, h) => n + h.items.length, 0);
-  const all = [...inbox.loose, ...inbox.headings.flatMap((h) => h.items), ...inbox.closed];
-  const pending = proposalsByInbox(usePendingProposals(projectId, inboxHasPending(all)).data ?? []);
-  const row = (item: InboxItem) => <InboxRow key={item.path} s={s} item={item} proposals={pending.get(item.path)} />;
-  const inboxKey = foldKey.inbox(projectId);
+  const count = candidates.loose.length + candidates.headings.reduce((n, h) => n + h.items.length, 0);
+  const all = [...candidates.loose, ...candidates.headings.flatMap((h) => h.items), ...candidates.closed];
+  const pending = proposalsByCandidate(usePendingProposals(projectId, candidateHasPending(all)).data ?? []);
+  const row = (item: CandidateItem) => <CandidateRow key={item.path} s={s} item={item} proposals={pending.get(item.path)} />;
+  const candidateKey = foldKey.candidates(projectId);
   const closedKey = foldKey.closed(projectId);
   return (
-    <FoldSection look={FOLD_ROW} icon={Mailbox} label="受け箱" count={count} open={s.isOpen(inboxKey)} onToggle={() => s.toggle(inboxKey)}>
-      {inbox.loose.map(row)}
-      {inbox.headings.map(({ heading, items }) => {
+    <FoldSection look={FOLD_ROW} icon={Mailbox} label="タスク候補" count={count} open={s.isOpen(candidateKey)} onToggle={() => s.toggle(candidateKey)}>
+      {candidates.loose.map(row)}
+      {candidates.headings.map(({ heading, items }) => {
         const key = foldKey.heading(projectId, heading);
         return (
           <FoldSection key={heading} look={FOLD_ROW} icon={Folder} label={heading} count={items.length} open={s.isOpen(key)} onToggle={() => s.toggle(key)}>
@@ -133,9 +133,9 @@ export function InboxSection({ s, inbox }: { s: TaskListState; inbox: InboxView 
           </FoldSection>
         );
       })}
-      {inbox.closed.length > 0 && (
-        <FoldSection look={FOLD_ROW} label="済んだ候補・やめた候補" count={inbox.closed.length} open={s.isOpen(closedKey, false)} onToggle={() => s.toggle(closedKey, false)}>
-          {inbox.closed.map(row)}
+      {candidates.closed.length > 0 && (
+        <FoldSection look={FOLD_ROW} label="済んだ候補・やめた候補" count={candidates.closed.length} open={s.isOpen(closedKey, false)} onToggle={() => s.toggle(closedKey, false)}>
+          {candidates.closed.map(row)}
         </FoldSection>
       )}
     </FoldSection>

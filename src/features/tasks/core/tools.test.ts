@@ -1,5 +1,5 @@
 // AI のツール: タスクの一覧・1 件を読む・チャットをつなぐ / 外す・タスクを変える・ステップのチェック（聞かずにしてよいこと・確定したステップは足すだけ・
-// 一覧は既定で済・取消を除く）と、AI に見せないノートの場所を指す参考資料を渡さない・足させないこと。確かめ・受け箱・作る・共通のチャットは tools.proposals.test.ts
+// 一覧は既定で済・取消を除く）と、AI に見せないノートの場所を指す参考資料を渡さない・足させないこと。確かめ・タスク候補・作る・共通のチャットは tools.proposals.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,15 +29,15 @@ function setupTools() {
   return { ...t, projectId, notesDir, root: path.join(notesDir, "タスク"), create, detail, addStep, confirm, chatWithTools, lastEvent };
 }
 
-test("8 つのツールをどのチャットにも出す。一覧は既定で済・取消を除き（頼まれたら理由付きで出す）、探せて、受け箱の候補も並ぶ", async () => {
+test("8 つのツールをどのチャットにも出す。一覧は既定で済・取消を除き（頼まれたら理由付きで出す）、探せて、タスク候補も並ぶ", async () => {
   const { api, projectId, create, chatWithTools } = setupTools();
   await create("設計");
   await create("実装");
   const old = await create("古い案");
   await api("PATCH /api/projects/:projectId/tasks/:number", { params: { projectId, number: old }, body: { state: "cancelled", cancel_reason: "やめた" } });
-  await api("POST /api/projects/:projectId/inbox", { params: { projectId }, body: { title: "思いつき", heading: "アイデア" } });
+  await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "思いつき", heading: "アイデア" } });
   const { names, call } = await chatWithTools();
-  for (const name of ["list_tasks", "read_task", "edit_inbox", "create_task", "edit_task", "check_step", "link_chat", "propose_task"]) assert.ok(names.includes(name), name);
+  for (const name of ["list_tasks", "read_task", "edit_candidate", "create_task", "edit_task", "check_step", "link_chat", "propose_task"]) assert.ok(names.includes(name), name);
 
   const list = await call("list_tasks");
   assert.match(list, /- 0001 設計［検討中］\n- 0002 実装［検討中］/);

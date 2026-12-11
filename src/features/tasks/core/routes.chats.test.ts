@@ -130,7 +130,7 @@ test("タスクのフォルダの中のノートのチャットはファイル�
   const n = await create("仕様");
   const file = chat({ title: "仕様のチャット", note_path: "タスク/0001_仕様/仕様.md" });
   const child = chat({ title: "子", parent_chat_id: file.id });
-  chat({ title: "受け箱", note_path: "タスク/受け箱/案.md" });
+  chat({ title: "タスク候補", note_path: "タスク/タスク候補/案.md" });
   assert.equal(await taskOf(file.id), `${n}:file`);
   assert.deepEqual(await chatsOf(n), [`${file.id}:file`, `${child.id}:inherited`]);
   const refused = await unlink(n, file.id);

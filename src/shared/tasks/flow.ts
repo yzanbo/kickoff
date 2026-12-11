@@ -1,6 +1,6 @@
 // タスクの流れの決まり（移り方・確かめがいまも押せるか）。コア・画面・AI のツールで同じものを使う（一覧の並びは @shared/chat/chatTask）
 import type { TaskState } from "@shared/chat/chatTask";
-import type { InboxState, ProposalPayload } from "./types";
+import type { CandidateState, ProposalPayload } from "./types";
 
 /** 人が移せる先（検討中 → 実行待ちはタスク化。済からは実行中へ、取消からは検討中へ戻す） */
 const MOVES: Record<TaskState, readonly TaskState[]> = {
@@ -29,11 +29,11 @@ export const canCancel = (state: TaskState): boolean => state === "considering" 
 /** 確かめがいまも押せるかを決める、タスクと候補のいまの様子（ないものは null） */
 export interface ProposalTarget {
   task: { state: TaskState; steps_confirmed_at: string | null } | null;
-  inbox: { state: InboxState } | null;
+  candidate: { state: CandidateState } | null;
 }
 
 /** 確かめがいまも押せるか（出したあとで状態が変わって合わなくなったら押せない = 「済んでいます」） */
-export function proposalApplies(payload: ProposalPayload, { task, inbox }: ProposalTarget): boolean {
+export function proposalApplies(payload: ProposalPayload, { task, candidate }: ProposalTarget): boolean {
   switch (payload.kind) {
     case "confirm_steps":
       return task?.state === "considering";
@@ -47,9 +47,9 @@ export function proposalApplies(payload: ProposalPayload, { task, inbox }: Propo
       return task !== null && restoreTarget(task.state) !== null;
     case "relink_chat":
       return task !== null;
-    case "inbox_done":
-    case "inbox_cancel":
-      return inbox?.state === "open";
+    case "candidate_done":
+    case "candidate_cancel":
+      return candidate?.state === "open";
   }
 }
 

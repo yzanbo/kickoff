@@ -7,26 +7,26 @@ import { compareTasks } from "@shared/chat/chatTask";
 import { parentPath } from "@shared/foundation/path";
 import { createSerial } from "@shared/foundation/serial";
 import type { Chat } from "@shared/chat/types";
-import { INBOX_FOLDER, TASK_ROOT, inboxItemName, taskNameOf } from "@shared/tasks/names";
+import { CANDIDATE_FOLDER, TASK_ROOT, candidateItemName, taskNameOf } from "@shared/tasks/names";
 import { matchesWords, queryWords, taskNumberTexts } from "@shared/tasks/search";
-import type { Actor, InboxItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
+import type { Actor, CandidateItem, TaskBoard, TaskDetail, TaskProposal, TaskSearchResult, TaskSummary } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { NotFound } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import { isDirectory } from "@/foundation/core/system/paths";
-import { createInboxStore, type InboxRow, type StoredInboxEvent } from "./db/inbox";
+import { createCandidateStore, type CandidateRow, type StoredCandidateEvent } from "./db/candidates";
 import { createLinkStore } from "./db/links";
 import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createTaskStore, type TaskRow } from "./db/tasks";
-import { readTaskBackup, writeInboxBackup, writeTaskBackup, type TaskBackup } from "./backup";
-import { inboxCandidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
+import { readTaskBackup, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
+import { candidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
 
 /**
  * ノートの機能から借りるもの（ノートのフォルダと、その中のものの操作。ノートの操作と同じ道を通り、ノートのチャットの付け替えと知らせの notes も出る）。
- * by は作った・動かした知らせに添える人か AI か（受け箱の候補の記録になる。タスクのフォルダなど、記録に残さない操作では省く）
+ * by は作った・動かした知らせに添える人か AI か（タスク候補の記録になる。タスクのフォルダなど、記録に残さない操作では省く）
  */
 export interface TaskNotes {
   dirOf(project: Project): string;
@@ -78,7 +78,7 @@ export function createTaskService(deps: TaskServiceDeps) {
   const { db, clock, log } = deps;
   const tasks = createTaskStore(db, clock);
   const records = createTaskRecords(db, clock);
-  const inbox = createInboxStore(db, clock);
+  const candidates = createCandidateStore(db, clock);
   const links = createLinkStore(db, clock);
   // 番号を付ける・名前を変える・消す・取り込むは、プロジェクトごとに 1 つずつ流す（同じ番号を 2 つのフォルダに付けないため）
   const serial = createSerial<number>();
@@ -89,8 +89,8 @@ export function createTaskService(deps: TaskServiceDeps) {
 
   const rootOf = (project: Project): string => path.join(deps.notes.dirOf(project), TASK_ROOT);
   const folderPathOf = (project: Project, folder: string): string => path.join(rootOf(project), folder);
-  /** 受け箱の絶対パス */
-  const inboxDirOf = (project: Project): string => folderPathOf(project, INBOX_FOLDER);
+  /** タスク候補の絶対パス */
+  const candidateDirOf = (project: Project): string => folderPathOf(project, CANDIDATE_FOLDER);
 
   const require = (project: Project, number: number): TaskRow => {
     const t = tasks.get(project.id, number);
@@ -123,12 +123,12 @@ export function createTaskService(deps: TaskServiceDeps) {
       if (t) await writeTaskBackup(folderPathOf(project, t.folder), backupOf(t));
     });
 
-  /** 受け箱の控えを書き直す（候補の状態と記録） */
-  const backupInbox = (project: Project): Promise<void> =>
-    writer(`inbox:${project.id}`, async () => {
-      const items = inbox.list(project.id).map(({ path: p, state, cancel_reason, state_changed_at }) => ({ path: p, state, cancel_reason, state_changed_at }));
-      const events = inbox.events(project.id).map(({ path: p, actor, created_at, detail }) => ({ path: p, actor, at: created_at, detail }));
-      await writeInboxBackup(inboxDirOf(project), { kind: "kickoff-inbox", version: 1, items, events });
+  /** タスク候補の控えを書き直す（候補の状態と記録） */
+  const backupCandidate = (project: Project): Promise<void> =>
+    writer(`candidates:${project.id}`, async () => {
+      const items = candidates.list(project.id).map(({ path: p, state, cancel_reason, state_changed_at }) => ({ path: p, state, cancel_reason, state_changed_at }));
+      const events = candidates.events(project.id).map(({ path: p, actor, created_at, detail }) => ({ path: p, actor, at: created_at, detail }));
+      await writeCandidateBackup(candidateDirOf(project), { kind: "kickoff-candidate", version: 1, items, events });
     });
 
   /** タスクを変えたあと（控え・知らせ。名前・状態が変わったならタスクのチャットの表示も） */
@@ -181,9 +181,9 @@ export function createTaskService(deps: TaskServiceDeps) {
     pending_proposals: pending,
   });
 
-  const inboxItemOf = (rel: string, row: InboxRow | undefined, pending: number, events: readonly StoredInboxEvent[]): InboxItem => ({
+  const candidateItemOf = (rel: string, row: CandidateRow | undefined, pending: number, events: readonly StoredCandidateEvent[]): CandidateItem => ({
     path: rel,
-    name: inboxItemName(rel),
+    name: candidateItemName(rel),
     heading: parentPath(rel),
     state: row?.state ?? "open",
     state_changed_at: row && row.state !== "open" ? row.state_changed_at : null,
@@ -206,41 +206,41 @@ export function createTaskService(deps: TaskServiceDeps) {
     return { row, summary: summarize(row, found, tasks.stepCountOf(row.id), pending) };
   };
 
-  /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのに受け箱の候補だけを使う） */
+  /** 一覧のうち取り込み待ちの中身を除いたものと、そのとき置き場を読んだ結果（AI の一覧は、取り込み待ちの数と探すのにタスク候補だけを使う） */
   const overview = async (project: Project): Promise<{ board: Omit<TaskBoard, "pending">; sync: TaskSync }> => {
     const found = await sync(project);
     const counts = tasks.stepCounts(project.id);
     const proposals = records.proposals.pending({ projectId: project.id });
     const byTask = countBy(proposals, (p) => p.task_id);
-    const byInbox = countBy(proposals, (p) => p.inbox_path);
+    const byCandidate = countBy(proposals, (p) => p.candidate_path);
     const list = found.tasks.map((t) => summarize(t, found.resolution.found.get(t.id) != null, counts.get(t.id), byTask.get(t.id) ?? 0)).sort(compareTasks);
-    const rows = new Map(inbox.list(project.id).map((r) => [r.path, r]));
-    const events = new Map<string, StoredInboxEvent[]>();
-    for (const e of inbox.events(project.id)) {
+    const rows = new Map(candidates.list(project.id).map((r) => [r.path, r]));
+    const events = new Map<string, StoredCandidateEvent[]>();
+    for (const e of candidates.events(project.id)) {
       const same = events.get(e.path);
       if (same) same.push(e);
       else events.set(e.path, [e]);
     }
     const { scan } = found;
-    const items = scan.inboxFiles.map((rel) => inboxItemOf(rel, rows.get(rel), byInbox.get(rel) ?? 0, events.get(rel) ?? []));
-    return { board: { exists: scan.exists, tasks: list, inbox: items, inbox_headings: scan.inboxDirs }, sync: found };
+    const items = scan.candidateFiles.map((rel) => candidateItemOf(rel, rows.get(rel), byCandidate.get(rel) ?? 0, events.get(rel) ?? []));
+    return { board: { exists: scan.exists, tasks: list, candidates: items, candidate_headings: scan.candidateDirs }, sync: found };
   };
 
   return {
     tasks,
     records,
-    inbox,
+    candidates,
     links,
     rootOf,
     folderPathOf,
-    inboxDirOf,
+    candidateDirOf,
     serial,
     selfMoves,
     require,
     changed,
     sync,
     backupTask,
-    backupInbox,
+    backupCandidate,
     afterTaskChange,
     /** 次に付ける番号（覚えた次の番号と、置き場のフォルダ・控えのいちばん大きい番号の次の、大きいほう） */
     async nextNumber(project: Project): Promise<number> {
@@ -266,19 +266,19 @@ export function createTaskService(deps: TaskServiceDeps) {
         events: records.events.list(row.id),
       };
     },
-    /** 一覧を探す（受け箱の候補はファイルの名前だけ。資料の中身は見ない。inboxFiles = もう読んだ置き場の受け箱の候補。省けば読む） */
-    async search(project: Project, query: string, inboxFiles?: readonly string[]): Promise<TaskSearchResult> {
+    /** 一覧を探す（タスク候補はファイルの名前だけ。資料の中身は見ない。candidateFiles = もう読んだ置き場のタスク候補。省けば読む） */
+    async search(project: Project, query: string, candidateFiles?: readonly string[]): Promise<TaskSearchResult> {
       const words = queryWords(query);
-      const files = inboxFiles ?? (await scanTaskRoot(rootOf(project))).inboxFiles;
+      const files = candidateFiles ?? (await scanTaskRoot(rootOf(project))).candidateFiles;
       const texts = tasks.searchTexts(project.id);
       const hits = tasks.list(project.id).filter((t) => matchesWords(words, [...taskNumberTexts(t.number), taskNameOf(t.folder), t.cancel_reason, ...(texts.get(t.id) ?? [])]));
-      return { tasks: hits.map((t) => t.number), inbox: files.filter((rel) => matchesWords(words, [inboxItemName(rel)])) };
+      return { tasks: hits.map((t) => t.number), candidates: files.filter((rel) => matchesWords(words, [candidateItemName(rel)])) };
     },
-    /** 受け箱の 1 つの候補（なければ 404） */
-    async inboxItem(project: Project, rel: string): Promise<InboxItem> {
-      if (!(await inboxCandidateExists(rootOf(project), rel))) throw new NotFound("受け箱の候補が見つかりません");
-      const pending = records.proposals.pending({ projectId: project.id, inboxPath: rel }).length;
-      return inboxItemOf(rel, inbox.get(project.id, rel), pending, inbox.eventsOf(project.id, rel));
+    /** タスク候補の 1 つの候補（なければ 404） */
+    async candidateItem(project: Project, rel: string): Promise<CandidateItem> {
+      if (!(await candidateExists(rootOf(project), rel))) throw new NotFound("タスク候補が見つかりません");
+      const pending = records.proposals.pending({ projectId: project.id, candidatePath: rel }).length;
+      return candidateItemOf(rel, candidates.get(project.id, rel), pending, candidates.eventsOf(project.id, rel));
     },
   };
 }

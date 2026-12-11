@@ -73,7 +73,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* AI が入れた受け箱の候補のバッジ（大きさは行の済・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
+  /* AI が入れたタスク候補のバッジ（大きさは行の済・取消のバッジ、色は確かめのカードの AI の印と同じ。文字は --accent のままだとダークで地に沈むので --accent-fg） */
   .task-row-ai {
     flex: none;
     font-size: var(--fs-11);
@@ -107,8 +107,8 @@
     padding: 4px 8px;
   }
 
-  /* 受け箱の候補の行の下の、AI の確かめのカード（候補には 1 件の画面がないので、ここで押す） */
-  .task-inbox-proposals {
+  /* タスク候補の行の下の、AI の確かめのカード（候補には 1 件の画面がないので、ここで押す） */
+  .task-candidate-proposals {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;

@@ -46,7 +46,7 @@ export function createTaskTurnParts(d: TaskTurnDeps) {
       const results: AiProposalResults = known ? { list: answered.filter((p) => !known.has(p.id)).slice(0, MAX_RESULTS), recent: false } : { list: answered.slice(0, RECENT_RESULTS), recent: true };
       // 圧縮の前の指示では覚えない（要約に入らずに消えることがあるので、圧縮のあとの作業でもう一度伝える）
       if (kind !== "pre_compact") told.set(chat.id, { taskId, ids: new Set([...(known ?? []), ...answered.map((p) => p.id)]) });
-      // タスクの外（受け箱の候補・ほかのタスクへのつなぎ替え）にこのチャットが出した、まだ押されていない確かめ
+      // タスクの外（タスク候補・ほかのタスクへのつなぎ替え）にこのチャットが出した、まだ押されていない確かめ
       const otherPending = own.filter((p) => p.status === "pending" && (taskId === null || p.task_id !== taskId));
       let view: AiTaskView | null = null;
       if (linked) {

@@ -1,4 +1,4 @@
-// タスクの中身を変える（状態・取消の理由・タスク化・ステップ・参考資料・受け箱の候補の状態）。誰が変えたか（人・AI）を残す。
+// タスクの中身を変える（状態・取消の理由・タスク化・ステップ・参考資料・タスク候補の状態）。誰が変えたか（人・AI）を残す。
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態など）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
 import { webUrlOf } from "@shared/foundation/linkTarget";
 import type { Project } from "@shared/projects/types";
@@ -6,7 +6,7 @@ import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat
 import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
 import { parseTaskRefTarget, positiveIdOf, taskRefTarget } from "@shared/tasks/refs";
-import { INBOX_STATE_LABELS, type Actor, type InboxItem, type InboxState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
+import { CANDIDATE_STATE_LABELS, type Actor, type CandidateItem, type CandidateState, type NewRefBody, type TaskRef, type TaskStep } from "@shared/tasks/types";
 import type { Clock } from "@/foundation/core/clock";
 import { Conflict, Invalid, NotFound } from "@/foundation/core/errors";
 import type { TaskRow } from "./db/tasks";
@@ -74,11 +74,11 @@ export interface EditNames {
 export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names: EditNames) {
   /** まだ押されていない確かめのうち、いまのタスクに合わなくなったものを「済んでいます」にする */
   const staleProposals = (row: TaskRow, except?: number): void =>
-    void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, inbox: null }));
-  /** 受け箱の候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
-  const staleInboxProposals = (project: Project, rel: string, except?: number): void => {
-    const inbox = { state: s.inbox.get(project.id, rel)?.state ?? ("open" as const) };
-    s.records.proposals.staleWhere({ projectId: project.id, inboxPath: rel }, (p) => p.id !== except && !proposalApplies(p.payload, { task: null, inbox }));
+    void s.records.proposals.staleWhere({ taskId: row.id }, (p) => p.id !== except && !proposalApplies(p.payload, { task: row, candidate: null }));
+  /** タスク候補の確かめのうち、いまの候補の状態に合わなくなったものを「済んでいます」にする */
+  const staleCandidateProposals = (project: Project, rel: string, except?: number): void => {
+    const candidate = { state: s.candidates.get(project.id, rel)?.state ?? ("open" as const) };
+    s.records.proposals.staleWhere({ projectId: project.id, candidatePath: rel }, (p) => p.id !== except && !proposalApplies(p.payload, { task: null, candidate }));
   };
   const stepOf = (t: TaskRow, stepId: number): TaskStep => {
     const step = s.tasks.steps.get(t.id, stepId);
@@ -249,19 +249,19 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
         await s.afterTaskChange(project, t);
       },
     },
-    inbox: {
-      /** 受け箱の候補を済・取消にする・戻す（番号もフォルダも作らない。取消には理由が要る。戻しても理由は残す） */
-      async setState(project: Project, rel: string, state: InboxState, opts: Except & { reason?: string | null } = {}): Promise<InboxItem> {
-        const item = await s.inboxItem(project, rel);
+    candidates: {
+      /** タスク候補を済・取消にする・戻す（番号もフォルダも作らない。取消には理由が要る。戻しても理由は残す） */
+      async setState(project: Project, rel: string, state: CandidateState, opts: Except & { reason?: string | null } = {}): Promise<CandidateItem> {
+        const item = await s.candidateItem(project, rel);
         if (item.state === state) return item;
-        if (state !== "open" && item.state !== "open") throw new Conflict(`${INBOX_STATE_LABELS[item.state]}の候補は、戻してから変えてください`);
+        if (state !== "open" && item.state !== "open") throw new Conflict(`${CANDIDATE_STATE_LABELS[item.state]}の候補は、戻してから変えてください`);
         const reason = state === "cancelled" ? reasonOf(opts.reason) : null;
         if (state === "cancelled" && !reason) throw new Invalid("取消の理由を書いてください");
-        s.inbox.set(project.id, rel, state, reason ?? undefined);
-        staleInboxProposals(project, rel, opts.except);
-        await s.backupInbox(project);
+        s.candidates.set(project.id, rel, state, reason ?? undefined);
+        staleCandidateProposals(project, rel, opts.except);
+        await s.backupCandidate(project);
         s.changed(project, null);
-        return s.inboxItem(project, rel);
+        return s.candidateItem(project, rel);
       },
     },
   };
