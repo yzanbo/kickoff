@@ -1,0 +1,45 @@
+/* ==== 「見つけたものを見る」の一覧（FoundDetails。信頼の確かめとプロジェクトの設定の「信頼」） ==== */
+@layer feature {
+  /* 見つけたもの: 開くと種類ごとに、名前・設定ファイル・コマンドの全文（長いコマンドは折り返す） */
+
+  .trust-found-summary {
+    width: fit-content;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .trust-found-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 260px;
+    margin: 6px 0 0;
+    overflow: auto;
+  }
+
+  .trust-found-section dt {
+    margin-bottom: 2px;
+    font-weight: 600;
+  }
+
+  .trust-found-section dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    margin: 0 0 4px;
+  }
+
+  .trust-found-file {
+    color: var(--muted);
+    font-size: var(--fs-11);
+  }
+
+  .trust-found-code {
+    flex-basis: 100%;
+    font-family: var(--mono);
+    font-size: var(--fs-11);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}

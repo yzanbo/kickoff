@@ -60,7 +60,7 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
       // 預かりを送る。預かりがなければ、準備の間に入った送信待ちの次を送る（利用者が作業場所を移している間に入れた指示を取り残さない）
       const head = idle.outbox.now[0];
       if (e.next !== "deliver") return idle;
-      return head && !head.post_compact ? deliverNow(idle, effects) : pumpLater(idle, env, effects);
+      return head && !head.post_compact ? deliverNow(idle, env, effects) : pumpLater(idle, env, effects);
     }
     case "turn_started": {
       // 送る準備の間（親の会話を写している間）に止めるよう頼んでいたら、動かし始めたらすぐ止める（プロバイダーを動かさずに中断で終える）
@@ -115,12 +115,13 @@ function apply(s: ChatRunState, e: RunEvent, env: Env, effects: Effect[]): ChatR
 }
 
 /**
- * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印は外す。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
+ * 状態をそろえる: 送信待ちが空になったら Kickoff が止めている印・信頼で留めた印は外す。足している途中の行が、もう足せない（頭でなくなった・書き直し中・圧縮が始まった・
  * 圧縮したやり取りの途中の自分の指示・足す関数がなくなった）なら結果を待たない（殻は足さずにやめ、行は預かりに残る）
  */
 function normalize(s: ChatRunState): ChatRunState {
   const gate = s.gates.recovery;
   if (gate?.holds && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, recovery: { ...gate, holds: false } } };
+  if (s.gates.trust && s.outbox.later.length === 0) s = { ...s, gates: { ...s.gates, trust: false } };
   const p = s.phase;
   if (p.kind !== "turn" || p.telling === null) return s;
   const head = s.outbox.now[0];

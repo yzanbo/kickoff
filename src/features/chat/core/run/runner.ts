@@ -13,9 +13,9 @@ import type { ChatRemover } from "@/features/chat/core/tools/aiChatRemove";
 import { LateToolAnswers } from "@/features/chat/core/tools/lateTools";
 import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
-import type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "@/features/chat/core/ports";
+import type { ChatAttachments, ChatDetachPort, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort, TrustCheck } from "@/features/chat/core/ports";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
-import type { AgentProvider, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
+import type { AgentProvider, ProjectMcpRef, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
 import type { TrashCommand } from "@/features/trash/core/index";
 import type { McpToolHost } from "@/foundation/core/aiTools/host";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
@@ -61,6 +61,8 @@ export interface RunnerDeps {
   providerHandoff?: ProviderHandoffPort;
   /** 子チャットを親から外す関数（childChats が chat.api.provideDetach で登録する。なければ AI の update_chat は親から外せない） */
   detach?: ChatDetachPort;
+  /** プロジェクトの信頼の門（projectTrust が chat.api.provideTrustGate で登録する。なければ、どのチャットも始めてよい） */
+  trustGate?: ChatTrustGate;
   /** 上の機能が登録した、実行に足すもの（chat.api.addTurnContributor。登録の順に並べ、実行ごとに order の順に集める） */
   contributors?: TurnContributor[];
   /** つながったかの確かめ方と間隔（テストで差し替える） */
@@ -80,7 +82,7 @@ export interface RunnerDeps {
 }
 
 /** 殻を作ったあとで受ける登録先（上の機能が登録するもの・殻を使うもの） */
-export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover">;
+export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover" | "trustGate">;
 
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort {
@@ -98,6 +100,8 @@ export interface ChatRunPort {
   cancelTurnEnd(chatId: number, kind: TurnEndKind): TurnEndTask | null;
   hasTurnEnd(chatId: number, kind?: TurnEndKind): boolean;
   reservedFolders(): Set<string>;
+  /** その作業場所とチャットの AI を動かしてよいか（プロジェクトの信頼の門。AI の CLI を動かして会話を写す前に、continuation.ts の copyPlanOf へ渡す） */
+  trustOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck;
   /** 予約した移動のあとの続きの指示を出す箱に置く（止めていて送らないときはお知らせを残す。@shared/chat/outbox の placeContinuation） */
   continuation(chatId: number, text: string, afterFinish: boolean): void;
   forget(chatId: number): void;
@@ -169,7 +173,44 @@ export function createChatRunner(deps: RunnerDeps) {
     hasTurnEnd: (chatId: number, kind?: TurnEndKind) => turnEnds.has(chatId, kind),
     /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
+    trustOf: (chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustCheck => shell.trustOf(chat),
     continuation: (chatId: number, text: string, afterFinish: boolean) => void shell.dispatch(chatId, { type: "continuation", text, afterFinish }),
+
+    /**
+     * プロジェクトの信頼が変わった・作業場所を見直したとき（chatId を渡せばそのチャットだけ）: 信頼で止めていた送信待ちを見直す。
+     * 始められるようになったら回答待ちを外して送信待ちの次を送り、待たない理由（信頼していない・使わないにした）に変わったら回答待ちだけ外す。
+     * 送信待ちの見出しの「信頼で留めた」印も、いまの答えに合わせる（書き直し中などで送らないまま残っても、古い印を出さない）
+     */
+    recheckTrust(projectId: number, chatId?: number) {
+      for (const run of shell.runs.all()) {
+        if (chatId !== undefined && run.chatId !== chatId) continue;
+        if (run.outbox.later.length === 0 && !shell.trustAsks.has(run.chatId)) continue;
+        if (deps.store.chats.get(run.chatId)?.project_id !== projectId) continue;
+        const hold = shell.trustHoldOf(run.chatId);
+        if (!hold?.awaits) shell.trustAsks.withdraw(run.chatId);
+        if (run.outbox.later.length > 0 && run.run.gates.trust !== (hold !== null)) shell.dispatch(run.chatId, { type: "gates", patch: { trust: hold !== null } });
+        if (!hold && !run.busy) shell.dispatch(run.chatId, { type: "send_next" });
+      }
+    },
+
+    /**
+     * 止めて始めた作業場所の MCP を、作業中のチャットで起動する（利用者が使うに変えたとき）。作業していない・途中で起動できない AI なら何もしない
+     * （次の作業から起動する）。起動を頼めたら true
+     */
+    startMcps(chatId: number, mcps: ProjectMcpRef[]): boolean {
+      const control = shell.runs.peek(chatId)?.handle?.control;
+      if (!control?.startMcps) return false;
+      control.startMcps(mcps);
+      return true;
+    },
+
+    /** 作業中のチャットで MCP サーバーをつなぎ直す（作業していない・途中でつなぎ直せない AI なら何もしない。次の作業で、もう一度つなぐ）。頼めたら true */
+    reconnectMcp(chatId: number, name: string): boolean {
+      const control = shell.runs.peek(chatId)?.handle?.control;
+      if (!control?.reconnectMcp) return false;
+      control.reconnectMcp(name);
+      return true;
+    },
 
     /**
      * 殻を作ったあとで登録先を受ける（親から外す・AI の切り替えは上の機能が chat.api.provide… で登録する。アーカイブ・削除は殻を使うので殻のあとで作る。

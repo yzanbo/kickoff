@@ -1,0 +1,50 @@
+/* ==== 入力欄の上の信頼の確かめ（TrustConfirm） ==== */
+@layer feature {
+  /* 回答待ちの色の薄い地の独り立ちの枠（入力欄・送信待ちの上。決めるまでチャットは回答待ち）。文の列とボタンを横に並べ、狭ければ折り返す */
+
+  .trust-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 10px;
+    margin-bottom: 6px;
+    padding: 8px 12px;
+    font-size: var(--fs-13);
+    --notice-tone: var(--dot-needs-input);
+    --notice-edge: 35%;
+    --notice-radius: var(--radius);
+  }
+
+  .trust-confirm-icon {
+    flex: none;
+    margin-top: 2px;
+    color: var(--state-needs-input);
+  }
+
+  .trust-confirm-body {
+    display: flex;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .trust-confirm-title {
+    font-weight: 600;
+  }
+
+  .trust-confirm-mcps {
+    overflow-wrap: anywhere;
+  }
+
+  .trust-confirm-note {
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+
+  .trust-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

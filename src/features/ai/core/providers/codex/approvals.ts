@@ -2,7 +2,8 @@ import { askApproval, isAllowed, PLAN_MODE_DECLINED } from "@/features/ai/core/p
 import type { GateOutcome, ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { changeAsTool } from "./items";
 import { writeKey } from "./preToolUse";
-import { askProtectedWrite, protectedTargets } from "./protectedWrites";
+import { askProtectedWrite } from "@/features/ai/core/providers/shared/protectedPlaces";
+import { protectedTargets } from "./protectedWrites";
 import { isUnsandboxedCommand, SANDBOX_EXIT_DECLINED } from "./sandboxExit";
 import type {
   ApprovalDecision,

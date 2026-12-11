@@ -6,7 +6,7 @@ import { noCompaction } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
 import type { ChatRunState, Compaction, Effect, Env, Gates, TurnKind, TurnOutcome } from "./types";
 
-const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "new", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false };
+const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "new", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false, trustHold: () => null };
 const row = (text: string, extra: object = {}) => ({ ...newMessage(env, text, {}, []), id: text, ...extra });
 const later = (...texts: string[]): Outbox => ({ ...EMPTY_OUTBOX, later: texts.map((t) => row(t)) });
 const completed: TurnOutcome = { status: "completed", network: false };
@@ -15,7 +15,7 @@ const usage: TurnOutcome = { status: "failed", network: false, usageLimit: { res
 
 /** 終わった作業の状態（種類・圧縮の様子・出す箱・門） */
 function ended({ turn = "message", compaction = {}, outbox = EMPTY_OUTBOX, gates = {} }: { turn?: TurnKind; compaction?: Partial<Compaction>; outbox?: Outbox; gates?: Partial<Gates> } = {}): ChatRunState {
-  return { phase: { kind: "turn", id: "t", turn, tell: "open", compaction: { ...noCompaction(), ...compaction }, stopRequested: false, telling: null, compactBy: null }, outbox, editing: { now: [], later: [] }, gates: { recovery: null, restart: null, ...gates } };
+  return { phase: { kind: "turn", id: "t", turn, tell: "open", compaction: { ...noCompaction(), ...compaction }, stopRequested: false, telling: null, compactBy: null }, outbox, editing: { now: [], later: [] }, gates: { recovery: null, restart: null, trust: false, ...gates } };
 }
 
 const end = (s: ChatRunState, outcome: TurnOutcome, e: Partial<Env> = {}) => onTurnEnded(s, outcome, { ...env, ...e });

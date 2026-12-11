@@ -1,4 +1,5 @@
 import type { ChatOptionsPatch, EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
+import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { MessageMarks } from "./chatEvent";
 import type { ChatTask } from "./chatTask";
 
@@ -190,6 +191,11 @@ export interface QueuedMessage extends MessageMarks {
   options: ChatOptionsPatch;
   created_at: string;
   compact?: boolean;
+  /**
+   * 圧縮の行のうち、圧縮前指示の作業はもう終わっていて、圧縮だけが残っているものの始まり方（プロジェクトの信頼で留めた続けての圧縮）。
+   * そこまで来たら圧縮前指示を送り直さずに、この始まり方で圧縮する。ない行は、圧縮前指示があれば先に送る
+   */
+  compact_trigger?: CompactTrigger;
   clear?: boolean;
   /** 圧縮後指示（圧縮のあとに送る設定・プロジェクトの指示。送ると「圧縮後指示」のバッジ付きの発言になり、AI には前置きを付けて送る） */
   post_compact?: boolean;

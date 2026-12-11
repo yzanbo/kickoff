@@ -1,0 +1,54 @@
+/* ==== プロジェクトの設定の「信頼」（TrustSection） ==== */
+@layer feature {
+  /* 状態: 呼び名・決めた日時・ボタンを 1 行に（狭ければ折り返す） */
+
+  .trust-settings-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .trust-settings-state-name {
+    font-weight: 600;
+  }
+
+  /* MCP の行: 名前と設定の場所の列・使う／使わない・忘れるを横に並べ、狭ければ折り返す */
+
+  .trust-settings-mcps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .trust-settings-mcp {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .trust-settings-mcp-text {
+    display: flex;
+    flex: 1 1 200px;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .trust-settings-mcp-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .trust-settings-mcp-place {
+    color: var(--muted);
+    font-size: var(--fs-12);
+    overflow-wrap: anywhere;
+  }
+}

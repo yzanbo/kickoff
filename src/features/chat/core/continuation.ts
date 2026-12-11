@@ -3,8 +3,9 @@
 import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
 import { isBoundaryEvent } from "@shared/chat/boundaries";
 import { providerFeatureMissing } from "@shared/ai/types";
-import type { AgentProvider } from "@/features/ai/core/index";
+import type { AgentProvider, ProjectMcpRef } from "@/features/ai/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
+import type { TrustCheck } from "./ports";
 import { forkFrom, resumePointAt } from "./sessionPoints";
 import { prepareTranscriptHandoff, type TranscriptHandoff, type TranscriptSources } from "./transcriptHandoffPrepare";
 
@@ -25,7 +26,22 @@ export interface CopyAbility {
   copy: boolean;
 }
 
-export const copyAbilityOf = (provider: AgentProvider): CopyAbility => ({ fork: Boolean(provider.fork), copy: Boolean(provider.copySession) });
+/** いま会話を写す手段（can: 写し方。stoppedMcps: 写すときに起動させない作業場所の MCP） */
+export interface CopyPlan {
+  can: CopyAbility;
+  stoppedMcps: ProjectMcpRef[];
+}
+
+/**
+ * いま会話を写す手段。trust は、写すときに AI を動かす作業場所での、プロジェクトの信頼の門の答え（ChatRunPort.trustOf）。
+ * 会話記録のファイルを書くだけで写す AI（copiesFilesOnly）のほかは、写すのに AI の CLI を作業場所で動かし、作業を始めるのと同じく作業場所の設定
+ * （MCP サーバー・フック）を読むので、門を通るときだけ写し、作業と同じ MCP を止める（通らなければ、写せない AI と同じく記録で引き継ぐ）
+ */
+export function copyPlanOf(provider: AgentProvider, trust: TrustCheck): CopyPlan {
+  const can: CopyAbility = { fork: Boolean(provider.fork), copy: Boolean(provider.copySession) };
+  if (provider.copiesFilesOnly) return { can, stoppedMcps: [] };
+  return trust.hold ? { can: { fork: false, copy: false }, stoppedMcps: [] } : { can, stoppedMcps: trust.stopped };
+}
 
 /**
  * events[0..end) の会話を、新しい会話にどう引き継ぐか（純粋）。session: その会話を持つチャットのいまのセッション。
@@ -78,8 +94,11 @@ export function keptBoundaries(events: readonly ChatEvent[], from: number): Chat
   });
 }
 
-/** 決めた手段（fork・copy）で会話を写し、新しいセッションの ID を返す。写せない AI・写すのに失敗したら 400 */
-export async function copyExactly(provider: AgentProvider, c: Extract<Continuation, { kind: "fork" | "copy" }>, cwd: string, opts?: { keep?: number }): Promise<string> {
+/**
+ * 決めた手段（fork・copy）で会話を写し、新しいセッションの ID を返す。写せない AI・写すのに失敗したら 400。
+ * stoppedMcps は copyPlanOf の止める MCP（時点を指して写す AI に渡す。丸ごと写す AI は 1 つずつ止められないので、門を通るときは止めるものがない）
+ */
+export async function copyExactly(provider: AgentProvider, c: Extract<Continuation, { kind: "fork" | "copy" }>, cwd: string, opts?: { keep?: number; stoppedMcps?: readonly ProjectMcpRef[] }): Promise<string> {
   if (c.kind === "fork") return forkFrom(provider, c.point, cwd, opts);
   if (!provider.copySession) throw new Invalid(providerFeatureMissing(provider.label, "fork"));
   return provider.copySession(c.session_id, cwd).catch(asInvalid);
@@ -87,7 +106,7 @@ export async function copyExactly(provider: AgentProvider, c: Extract<Continuati
 
 /**
  * 決めた手段で、時点までの会話を新しい会話に引き継ぐ用意をする（巻き戻し・分岐）。fork・copy は写した新しいセッションの ID、
- * transcript は記録で引き継ぐ文（chatId のチャットの記録から作る）、fresh はどちらも null。写すのに失敗したら 400
+ * transcript は記録で引き継ぐ文（chatId のチャットの記録から作る）、fresh はどちらも null。写すのに失敗したら 400。stoppedMcps は copyPlanOf の止める MCP
  */
 export async function prepareContinuation(
   deps: { provider: AgentProvider; sources: TranscriptSources },
@@ -95,8 +114,9 @@ export async function prepareContinuation(
   events: readonly ChatEvent[],
   c: Continuation,
   cwd: string,
+  stoppedMcps: readonly ProjectMcpRef[] = [],
 ): Promise<{ sessionId: string | null; transcript: TranscriptHandoff | null }> {
-  const sessionId = c.kind === "fork" || c.kind === "copy" ? await copyExactly(deps.provider, c, cwd) : null;
+  const sessionId = c.kind === "fork" || c.kind === "copy" ? await copyExactly(deps.provider, c, cwd, { stoppedMcps }) : null;
   const transcript = c.kind === "transcript" ? await prepareTranscriptHandoff(deps.sources, chatId, events, { through: c.through }) : null;
   return { sessionId, transcript };
 }

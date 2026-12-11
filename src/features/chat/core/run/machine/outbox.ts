@@ -1,6 +1,6 @@
 // 出す箱から次に出すものを決める（純粋）: 預かりの頭をいまの作業に足す・作業の終わりに預かりの頭を送る・送信待ちの頭を送る・送れない終わり方なら置いておく。
 // 行の出し入れそのものは @shared/chat/outbox
-import { addLater, moveOne, newMessage, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
+import { addLater, moveOne, newMessage, reserve, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
 import { marksOf } from "@shared/chat/handoff";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
@@ -36,17 +36,44 @@ export function resetHandoffQueue(s: ChatRunState, env: Env): ChatRunState {
   return outbox === s.outbox ? s : { ...s, outbox };
 }
 
+/**
+ * プロジェクトの信頼で新しい作業を始められなければ、送信待ちを信頼で留めた印（gates.trust）を付けた状態を返す（始めてよければ null）。
+ * 人の答えを待つ理由なら、回答待ちにする命令も足す。作業場所の設定ファイルを読むので、送るものが決まってから呼ぶ
+ */
+export function heldByTrust(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState | null {
+  const hold = env.trustHold();
+  if (!hold) return null;
+  if (hold.awaits) effects.push({ do: "ask_trust", message: hold.message });
+  return s.gates.trust ? s : { ...s, gates: { ...s.gates, trust: true } };
+}
+
+/** 送る準備に入る（始めたので、信頼で留めた印は外す） */
+const preparing = (s: ChatRunState): ChatRunState => ({ ...s, phase: { kind: "preparing", why: "send", stopRequested: false }, gates: s.gates.trust ? { ...s.gates, trust: false } : s.gates });
+
 /** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業） */
 export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[]): ChatRunState {
   effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from });
-  return { ...s, phase: { kind: "preparing", why: "send", stopRequested: false } };
+  return preparing(s);
 }
 
-/** 圧縮を動かす（作業していないとき。圧縮前指示があれば、先にその指示を 1 回の作業として送り、最後まで終わってから圧縮する） */
+/**
+ * 続けての圧縮（圧縮前指示の作業が終わったあと）を、プロジェクトの信頼で始められないので、送信待ちのいちばん上の圧縮の行として予約する。
+ * 行に始まり方を持たせる（あとでその行まで来たとき、圧縮前指示を送り直さずに圧縮だけをするため）
+ */
+export function reserveCompactAfter(box: Outbox, trigger: CompactTrigger, env: OutboxEnv): Outbox {
+  const next = reserve(box, "compact", env);
+  const [head, ...rest] = next.later;
+  return head ? { ...next, later: [{ ...head, compact_trigger: trigger }, ...rest] } : next;
+}
+
+/**
+ * 圧縮を動かす（作業していないとき。圧縮前指示があれば、先にその指示を 1 回の作業として送り、最後まで終わってから圧縮する）。
+ * trigger を渡すのは、圧縮前指示の作業がもう終わっているとき（その始まり方で圧縮だけをする）
+ */
 export function startCompact(s: ChatRunState, env: Env, trigger: CompactTrigger | null, effects: Effect[]): ChatRunState {
   if (trigger === null && env.preCompact) effects.push({ do: "start_turn", turn: "pre_compact", item: null, text: env.preCompact, from: "user" });
   else effects.push({ do: "start_turn", turn: "compact", item: null, trigger: trigger ?? "manual", from: "user" });
-  return { ...s, phase: { kind: "preparing", why: "send", stopRequested: false } };
+  return preparing(s);
 }
 
 /**
@@ -64,17 +91,20 @@ export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
 
 /**
  * 作業していないときに、預かりの頭を新しい作業として送る（送信待ちより先。止めていても・線があっても）。残りはその作業に足す。
- * 頭を書き直している間は送らない（書き直しが終わったら送る）
+ * 頭を書き直している間は送らない（書き直しが終わったら送る）。プロジェクトの信頼で始められなければ、送れない終わり方と同じく送信待ちの頭へ置く
  */
-export function deliverNow(s: ChatRunState, effects: Effect[]): ChatRunState {
+export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
   if (!head || isBusy(s) || s.editing.now.includes(head.id)) return s;
+  const held = heldByTrust(s, env, effects);
+  if (held) return { ...held, outbox: parkNow(held.outbox, env) };
   return startItem({ ...s, outbox: { ...s.outbox, now: s.outbox.now.slice(1) } }, head, "held", effects);
 }
 
 /**
  * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
+ * プロジェクトの信頼で始められないときは、取り出さずに残す（消去の行も。順を変えない）。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
  */
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
@@ -89,11 +119,13 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     const head = s.outbox.later[0];
     if ((head && !providerHandoffAllows(env.providerHandoff, head)) || waitingEdit(s) || queuePaused(s)) return s;
     const taken = takeNext(s.outbox);
-    s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     const next = taken.item;
+    const held = next ? heldByTrust(s, env, effects) : null;
+    if (held) return held;
+    s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     if (!next) return s;
     if (next.compact) {
-      if (session) return startCompact(s, env, null, effects);
+      if (session) return startCompact(s, env, next.compact_trigger ?? null, effects);
       effects.push({ do: "record", kind: "error", message: `送信待ちの会話の圧縮を始められませんでした: ${NO_SESSION.compact}` });
       continue;
     }

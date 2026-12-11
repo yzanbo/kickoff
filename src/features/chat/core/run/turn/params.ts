@@ -4,8 +4,9 @@ import { joinSections } from "@/features/chat/core/prompt/sections";
 import { appendSections } from "@/features/chat/core/prompt/compose";
 import { permissionOnlyGate, type PreCompactRequest, type ProviderCallbacks, type ProviderTurnResult, type SandboxPlan, type ToolGate } from "@/features/ai/core/index";
 import type { ChatEvent } from "@shared/chat/chatEvent";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { Chat } from "@shared/chat/types";
-import type { ProviderTurnParams, TurnImage } from "@/features/ai/core/index";
+import type { ProjectMcpRef, ProviderTurnParams, TurnImage } from "@/features/ai/core/index";
 import { isInsideAnyLoose } from "@/foundation/core/system/paths";
 import type { TurnContext, TurnContributor, TurnParts, TurnRun, TurnRunPatch } from "./contributor";
 
@@ -16,6 +17,7 @@ export interface CollectedParts {
   readOnlyDirs: string[];
   writableDirs: string[];
   hiddenDirs: string[];
+  stoppedMcps: ProjectMcpRef[];
   systemPrompt: string;
   turnContext: string | null;
   gate: ToolGate | null;
@@ -26,6 +28,7 @@ export interface CollectedParts {
   /** プロバイダーを動かすところを包む（先の order が外側。なければそのまま動かす） */
   around(run: TurnRun): Promise<ProviderTurnResult>;
   onRecord: ((event: ChatEvent) => void)[];
+  onMcpStatus: ((servers: McpServerStatus[]) => void)[];
 }
 
 /** 1 つだけが出せる欄（2 つ出たら実行を失敗で止める） */
@@ -39,7 +42,7 @@ const chainPatch = (outer?: TurnRunPatch, inner?: TurnRunPatch): TurnRunPatch | 
 
 /**
  * contributor を order の順（同じ order は登録の順）に呼んで集める: env は後が上書き、フォルダは重なりを除いてつなぐ（AI に読ませない場所の中は外す）、節は order で並べて 1 つの文に、
- * 文脈はつなぐ、門・砂場・圧縮前指示は 1 つだけ、包みは外側から順に、記録を受ける関数は全部。フォルダを読んで足すもの（contributeWithDirs）は、全部の contribute のあとに呼ぶ
+ * 文脈はつなぐ、門・砂場・圧縮前指示は 1 つだけ、包みは外側から順に、記録と MCP の様子を受ける関数は全部。フォルダを読んで足すもの（contributeWithDirs）は、全部の contribute のあとに呼ぶ
  */
 export async function collectTurnParts(contributors: readonly TurnContributor[], ctx: TurnContext): Promise<CollectedParts> {
   const sorted = byOrder(contributors);
@@ -64,9 +67,12 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
     return from[0]?.parts[key];
   };
   const arounds = given.flatMap((g) => (g.parts.around ? [g.parts.around] : []));
+  // 止める MCP は設定ファイルと名前で 1 つずつ
+  const stoppedMcps = [...new Map(given.flatMap((g) => g.parts.stoppedMcps ?? []).map((m) => [`${m.file}\u0000${m.name}`, m])).values()];
   return {
     env: Object.assign({}, ...given.map((g) => g.parts.env ?? {})) as Record<string, string>,
     ...collected,
+    stoppedMcps,
     systemPrompt: joinSections(given.flatMap((g) => g.parts.promptSections ?? [])),
     turnContext: appendSections(null, ...given.map((g) => g.parts.turnContext ?? null)),
     gate: single("gate") ?? null,
@@ -76,6 +82,7 @@ export async function collectTurnParts(contributors: readonly TurnContributor[],
     preCompact: single("preCompact") ?? null,
     around: (run) => arounds.reduceRight<TurnRun>((inner, wrap) => (outer) => wrap((own) => inner(chainPatch(outer, own))), run)(),
     onRecord: given.flatMap((g) => (g.parts.onRecord ? [g.parts.onRecord] : [])),
+    onMcpStatus: given.flatMap((g) => (g.parts.onMcpStatus ? [g.parts.onMcpStatus] : [])),
   };
 }
 
@@ -99,6 +106,7 @@ export function toProviderParams(
     fastMode: chat.fast_mode,
     autoCompactPct: run.autoCompactPct,
     additionalDirectories: parts.readableDirs,
+    ...(parts.stoppedMcps.length > 0 ? { stoppedMcps: parts.stoppedMcps } : {}),
     sandbox: parts.sandbox,
     sandboxOff: parts.sandboxOff,
     compact: run.compact,

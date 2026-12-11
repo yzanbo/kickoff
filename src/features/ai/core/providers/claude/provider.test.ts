@@ -1,6 +1,9 @@
 // Claude のプロバイダーの実行（run）を偽の SDK で確かめる（本物の Claude Code・アカウントは使わない）
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { PERMISSION_MODES } from "@shared/settings/types";
 import { fakeClaudeSdk, type FakeClaudeSdk } from "@/features/ai/core/testing/fakeClaudeSdk";
@@ -8,7 +11,7 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/app/core/testing/testCore";
 import { withGate } from "@/app/core/testing/testGate";
 import type { ApprovalRequest } from "@/features/ai/core/providers/types";
-import { recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
+import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
 import { ClaudeProvider } from "./provider";
 
 const provider = (fake: FakeClaudeSdk) => new ClaudeProvider({ sdk: fake.sdk, executable: "claude" });
@@ -161,6 +164,57 @@ test("tell と裏の作業: 足した発言は uuid 付きで入力に届き、s
   await running;
 });
 
+test("作業場所の MCP を止める: .mcp.json の名前を設定の disabledMcpjsonServers に渡し、使うに変えたら同じ設定を setMcpServers で起動する（前に起動したものも一緒に）", async () => {
+  const cwd = tempDir();
+  const db = { command: "node", args: ["db.mjs"], env: { TOKEN: "${KICKOFF_TEST_UNSET_VAR:-none}" } };
+  fs.writeFileSync(path.join(cwd, ".mcp.json"), JSON.stringify({ mcpServers: { db, web: { type: "http", url: "https://example.test/mcp" } } }));
+  const fake = fakeClaudeSdk();
+  fake.onQuery = () => {};
+  const rec = recorder();
+  const stoppedMcps = [
+    { file: ".mcp.json", name: "db" },
+    { file: ".mcp.json", name: "web" },
+    { file: ".codex/config.toml", name: "other" },
+  ];
+  const running = provider(fake).run(turnParams({ cwd, stoppedMcps }), rec.cb, signal());
+  const q = await nextQuery(fake);
+  assert.deepEqual(q.options.settings, { disabledMcpjsonServers: ["db", "web"] });
+  await until(() => rec.control() !== null);
+  rec.control()!.startMcps?.([{ file: ".mcp.json", name: "db" }]);
+  rec.control()!.startMcps?.([
+    { file: ".mcp.json", name: "web" },
+    { file: ".mcp.json", name: "gone" },
+  ]);
+  await until(() => q.setMcpServers.length === 2);
+  assert.deepEqual(q.setMcpServers[0], { db: { ...db, env: { TOKEN: "none" } } });
+  assert.deepEqual(Object.keys(q.setMcpServers[1]!), ["db", "web"]);
+  q.finish();
+  await running;
+});
+
+test("MCP の様子: init で読んで知らせ（Kickoff の道具は除く）、つなぎ直しは reconnectMcpServer に頼んで読み直す", async () => {
+  const fake = fakeClaudeSdk();
+  fake.onQuery = (q) => {
+    q.mcpStatus = [
+      { name: "kickoff_chat", status: "connected", scope: "dynamic" },
+      { name: "db", status: "failed", scope: "project", error: "boom" },
+    ];
+    q.emit({ type: "system", subtype: "init", model: "claude-test", permissionMode: "default" });
+  };
+  const rec = recorder();
+  const running = provider(fake).run(turnParams({ tools: [chatToolEndpoint()] }), rec.cb, signal());
+  await until(() => rec.mcps.length === 1);
+  assert.deepEqual(rec.mcps[0], [{ name: "db", scope: "project", state: "failed", error: "boom" }]);
+  const q = fake.queries[0]!;
+  q.mcpStatus = [{ name: "db", status: "connected", scope: "project" }];
+  rec.control()!.reconnectMcp?.("db");
+  await until(() => rec.mcps.length === 3);
+  assert.deepEqual(q.reconnectMcpServer, ["db"]);
+  assert.deepEqual(rec.mcps.map((list) => list[0]!.state), ["failed", "pending", "connected"]);
+  q.finish();
+  await running;
+});
+
 test("結果を返さずに終わったら failed", async () => {
   const fake = fakeClaudeSdk();
   fake.onQuery = (q) => {
@@ -247,6 +301,22 @@ test("分岐: fork は forkSession を upToMessageId 付きで呼び、新しい
   const fake = fakeClaudeSdk();
   assert.equal(await provider(fake).fork("s-1", "m-9", "/w"), "forked-1");
   assert.deepEqual(fake.forks, [{ sessionId: "s-1", dir: "/w", upToMessageId: "m-9" }]);
+});
+
+test("/ のコマンド: 作業場所を読まない扱いなら一時フォルダで自分の設定だけを読み、読むなら作業場所ですべての設定を読んで、止める .mcp.json の MCP を設定で止める", async () => {
+  const fake = fakeClaudeSdk();
+  const claude = provider(fake);
+  const db = { file: ".mcp.json", name: "db" };
+  await claude.commands("/w", { workplace: false, stoppedMcps: [db] });
+  await claude.commands("/w", { workplace: true, stoppedMcps: [] });
+  await claude.commands("/w", { workplace: true, stoppedMcps: [db, { file: ".codex/config.toml", name: "x" }] });
+  const places = fake.queries.map(({ options }) => ({ cwd: options.cwd, settingSources: options.settingSources, settings: options.settings }));
+  assert.deepEqual(places, [
+    { cwd: os.tmpdir(), settingSources: ["user"], settings: undefined },
+    { cwd: "/w", settingSources: ["user", "project", "local"], settings: undefined },
+    { cwd: "/w", settingSources: ["user", "project", "local"], settings: { disabledMcpjsonServers: ["db"] } },
+  ]);
+  assert.ok(fake.queries.every((q) => q.closed), "聞き終えたら閉じる");
 });
 
 test("1 回だけ聞く: 軽い = haiku・ふつう = sonnet を model に渡し、会話記録を残さず、終わったら閉じる", async () => {

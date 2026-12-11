@@ -3,8 +3,8 @@
 Agent Client Protocol で話す AI（Cursor の `agent acp`・Gemini の `agy acp`）の共通の実装。CLI ごとの違いは `AcpProviderSpec`（`cursor/`・`gemini/` が決める）で分け、AI の名前で if を書かない。
 
 ## 地図
-- `spec.ts`（CLI ごとの違い `AcpProviderSpec`）・`provider.ts`（状態・実行の起動・`ask`）・`agent.ts`（エージェントの起動・実行の外の用事の起動 `openOutside`）・`turn.ts`（1 回の実行）・`prompting.ts`（指示を送る・作業中に伝える）・`updates.ts`（知らせを記録に）・`permissions.ts`（権限の頼みに守りを当てる）。
-- `config.ts`（モード・設定の選択肢）・`catalog.ts`（モデルの一覧と / のコマンドの覚え）・`compact.ts`（手での圧縮）・`delegation.ts`（サブエージェント・計画の文書）・`sandbox.ts`（包む砂場）・`usage.ts`（プランの使用枠）・`fork.ts`（会話を写す `session/fork`）。
+- `spec.ts`（CLI ごとの違い `AcpProviderSpec`）・`provider.ts`（状態・実行の起動・`ask`）・`agent.ts`（エージェントの起動・実行の外の用事の起動 `openOutside`）・`turn.ts`（1 回の実行）・`prompting.ts`（指示を送る・作業中に伝える）・`updates.ts`（知らせを記録に）・`permissions.ts`（権限の頼みに守りを当てる。守る置き場の変更は聞かずに断る）。
+- `config.ts`（モード・設定の選択肢）・`catalog.ts`（モデルの一覧と / のコマンドの覚え）・`compact.ts`（手での圧縮）・`delegation.ts`（サブエージェント・計画の文書）・`sandbox.ts`（包む砂場。守る置き場は書かせない）・`usage.ts`（プランの使用枠）・`fork.ts`（会話を写す `session/fork`）。
 - `auth.ts`・`loginState.ts`（ログインと、会話を開いた・断られたことでの覚えの直し `acpLoginWatch`）。
 
 ## 決まり

@@ -51,4 +51,4 @@ test("できることは本物の実装なら表のとおり、対応予定の A
   assert.equal(hasCapability(planned, "ask"), false);
 });
 
-const order = (c: ProviderCapability) => (["fork", "subagent_log", "commands", "models", "ask", "login", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "claude_code_tools", "wrapped_sandbox", "auto_pre_compact", "plan_approval", "workplace_resume"] as const).indexOf(c);
+const order = (c: ProviderCapability) => (["fork", "subagent_log", "commands", "models", "ask", "login", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "claude_code_tools", "wrapped_sandbox", "auto_pre_compact", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"] as const).indexOf(c);

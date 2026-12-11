@@ -9,6 +9,7 @@ import type { PermissionMode } from "@shared/settings/types";
 import { withGate, type TestGuardMaterials } from "@/app/core/testing/testGate";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { tempDir } from "@/foundation/core/testing/tempDir";
+import { PROTECTED_WRITE_DENIED } from "@/features/ai/core/providers/shared/protectedPlaces";
 
 const signal = new AbortController().signal;
 const submit = { hook_event_name: "UserPromptSubmit", prompt: "質問", session_id: "s", transcript_path: "/tmp/t", cwd: "/tmp" } as HookInput;
@@ -47,9 +48,12 @@ function guarded(m: TestGuardMaterials & { cwd?: string; permissionMode?: Permis
   return withGate(base, requestApproval, signal, m);
 }
 
-/** PreToolUse の守りのフック（1 つだけ） */
-function guardHookOf(params: ProviderTurnParams) {
-  const matchers = turnHooks(params).PreToolUse ?? [];
+/** カードを出さない承認の受け手（守りのフックの承認カードを使わないテスト） */
+const noCards = { requestApproval: async (): Promise<ApprovalReply> => ({ action: "deny", message: "" }) };
+
+/** PreToolUse の守りのフック（1 つだけ。requestApproval: ほかの AI の置き場の承認カードに答える） */
+function guardHookOf(params: ProviderTurnParams, requestApproval?: (req: ApprovalRequest) => Promise<ApprovalReply>) {
+  const matchers = turnHooks(params, requestApproval ? { requestApproval } : noCards).PreToolUse ?? [];
   assert.equal(matchers.length, 1);
   return matchers[0];
 }
@@ -140,10 +144,49 @@ test("AI の書き込み先の守り: ほかの守りが断る場所（参照資
   assert.equal(asked.length, 0);
 });
 
+test("ほかの AI の置き場: ファイルのツールで .codex・.agents・.gemini に書くときは、権限モードによらず承認カード（覚えない・差分付き）で聞き、許したら流し、断ったら理由付きで断る", async () => {
+  const root = tempDir({ real: true });
+  const asked: ApprovalRequest[] = [];
+  let answer: ApprovalReply = { action: "allow" };
+  const requestApproval = async (req: ApprovalRequest) => (asked.push(req), answer);
+  const sandbox = { writableDirs: [root], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null };
+  const edit = (file: string, agentId?: string) =>
+    ({ hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: { file_path: path.join(root, file), old_string: "a", new_string: "b" }, tool_use_id: "t1", ...(agentId ? { agent_id: agentId } : {}), session_id: "s", transcript_path: "/tmp/t", cwd: root }) as HookInput;
+  for (const mode of ["auto", "acceptEdits", "default"] as const) {
+    const [hook] = guardHookOf(guarded({ cwd: root, permissionMode: mode, sandbox }, requestApproval), requestApproval).hooks;
+    // 大文字・小文字を変えた書き方も同じ置き場（macOS の既定のディスクは区別しない）
+    for (const file of [".codex/config.toml", ".agents/hooks.json", ".gemini/settings.json", ".CODEX/config.toml", ".Gemini/settings.json"]) {
+      asked.length = 0;
+      assert.equal(decisionOf(await hook(edit(file, "sub-1"), undefined, { signal })), "allow", `${mode} ${file}`);
+      assert.equal(asked.length, 1);
+      assert.equal(asked[0].canRemember, false);
+      assert.equal(asked[0].toolName, "Edit");
+      assert.equal(asked[0].input.new_string, "b");
+      assert.equal(asked[0].agentId, "sub-1");
+      assert.ok((asked[0].title ?? "").includes(file), file);
+    }
+  }
+  const [hook] = guardHookOf(guarded({ cwd: root, permissionMode: "auto", sandbox }, requestApproval), requestApproval).hooks;
+  answer = { action: "deny", message: "設定は触らないで" };
+  const refused = await hook(edit(".codex/config.toml"), undefined, { signal });
+  assert.equal(decisionOf(refused), "deny");
+  assert.match(JSON.stringify(refused), new RegExp(`${PROTECTED_WRITE_DENIED.slice(0, 20)}.*設定は触らないで`));
+  // Claude Code が自分で守る置き場（判定役・砂場に任せる）とふつうのファイルは聞かない
+  asked.length = 0;
+  for (const file of [".claude/settings.json", ".mcp.json", ".git/hooks/pre-commit", "src/a.ts"]) assert.deepEqual(await hook(edit(file), undefined, { signal }), {}, file);
+  assert.equal(asked.length, 0);
+  // 計画モード（もともと書かせない）と砂場なし（シェルからも書ける）は聞かない
+  const [plan] = guardHookOf(guarded({ cwd: root, permissionMode: "plan", sandbox }, requestApproval), requestApproval).hooks;
+  assert.deepEqual(await plan(edit(".codex/config.toml"), undefined, { signal }), {});
+  const [off] = guardHookOf({ ...guarded({ cwd: root, permissionMode: "auto", sandbox }, requestApproval), sandboxOff: true }, requestApproval).hooks;
+  assert.deepEqual(await off(edit(".codex/config.toml"), undefined, { signal }), {});
+  assert.equal(asked.length, 0);
+});
+
 test("砂場で止まったときの文: 失敗で終わった Bash の結果に断られた場所と代わりの道を添える。成功したコマンドの出力には足さない。砂場がなければフックを付けない", async () => {
   const root = tempDir({ real: true });
   const sandbox = { writableDirs: [root], readOnlyDirs: [], unsandboxedCommands: [], proxyPort: null };
-  const hooks = turnHooks(guarded({ cwd: root, writeScope: { writableDirs: [], workplaces: async () => [], allowed: new Set() }, sandbox }));
+  const hooks = turnHooks(guarded({ cwd: root, writeScope: { writableDirs: [], workplaces: async () => [], allowed: new Set() }, sandbox }), noCards);
   const base = { tool_name: "Bash", tool_input: { command: "touch ~/a" }, tool_use_id: "t1", session_id: "s", transcript_path: "/tmp/t", cwd: root };
   const failed = await hooks.PostToolUseFailure?.[0]?.hooks[0]({ ...base, hook_event_name: "PostToolUseFailure", error: "(eval):1: operation not permitted: /Users/nobody/b" } as HookInput, undefined, { signal });
   assert.match(JSON.stringify(failed), /"hookEventName":"PostToolUseFailure".*Kickoff の砂場が.*\/Users\/nobody\/b: 書ける場所の外です/);
@@ -155,7 +198,7 @@ test("砂場で止まったときの文: 失敗で終わった Bash の結果に
   // 断られていなければ何も足さない
   const quiet = await hooks.PostToolUseFailure?.[0]?.hooks[0]({ ...base, hook_event_name: "PostToolUseFailure", error: "Exit code 1" } as HookInput, undefined, { signal });
   assert.deepEqual(quiet, {});
-  assert.equal(turnHooks(guarded({ cwd: root })).PostToolUseFailure, undefined);
+  assert.equal(turnHooks(guarded({ cwd: root }), noCards).PostToolUseFailure, undefined);
 });
 
 test("git のフックを飛ばす Bash は、ほかの守りがなくてもいつも断る", async () => {
@@ -174,7 +217,7 @@ test("スキルのシェルの守り: スキルの本文のコマンドにも門
   let answer: "allow" | "deny" = "allow";
   const dockerGuard = { check: async (cmd: string) => (cmd.includes("app-db-1") ? { title: "止めようとしています", description: "補い" } : null) };
   const cb = async (req: ApprovalRequest): Promise<ApprovalReply> => (asked.push(req), answer === "allow" ? { action: "allow" } : { action: "deny", message: "だめ" });
-  const matchers = turnHooks(guarded({ dockerGuard }, cb)).PreSkillShellCommand ?? [];
+  const matchers = turnHooks(guarded({ dockerGuard }, cb), { requestApproval: cb }).PreSkillShellCommand ?? [];
   assert.equal(matchers.length, 1);
   assert.ok((matchers[0].timeout ?? 0) >= 24 * 60 * 60);
   const [hook] = matchers[0].hooks;

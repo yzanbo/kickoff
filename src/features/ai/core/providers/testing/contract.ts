@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { deferred } from "@shared/foundation/testing/async";
 import type { ApiRetryInfo } from "@shared/ai/turnEvents";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { permissionOnlyGate } from "@/features/ai/core/permissionMode";
 import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import { until } from "@/foundation/core/testing/until";
@@ -43,6 +44,7 @@ export function recorder(answer: (req: ApprovalRequest) => ApprovalReply = () =>
   const streamed: string[] = [];
   const contexts: number[] = [];
   const retries: (ApiRetryInfo | null)[] = [];
+  const mcps: McpServerStatus[][] = [];
   let control: TurnControl | null = null;
   const cb: ProviderCallbacks = {
     emit: (e) => events.push(e),
@@ -56,8 +58,9 @@ export function recorder(answer: (req: ApprovalRequest) => ApprovalReply = () =>
     control: (c) => {
       control = c;
     },
+    mcpStatus: (servers) => mcps.push(servers),
   };
-  return { cb, events, approvals, streamed, contexts, retries, control: () => control };
+  return { cb, events, approvals, streamed, contexts, retries, mcps, control: () => control };
 }
 
 /**

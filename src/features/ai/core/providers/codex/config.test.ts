@@ -36,8 +36,8 @@ test("AI の操作ツール: mcp_servers.<名前> に URL・鍵の見出し・�
 
 /** Kickoff の権限プロファイル（config の上書きの permissions.<名前>） */
 const profileOf = (config: Record<string, unknown> | null | undefined) => config?.[`permissions.${NAME}`] as { extends: string; network: { enabled: boolean }; filesystem: Record<string, string> };
-/** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write と同じ） */
-const protectedOf = (root: string) => Object.fromEntries([".git", ".agents", ".codex", ".aws"].map((d) => [`${root}/${d}`, "read"]));
+/** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write と同じ .git・.aws と、3 つの AI の設定の置き場） */
+const protectedOf = (root: string) => Object.fromEntries([".git", ".aws", ".claude", ".mcp.json", ".codex", ".agents", ".gemini"].map((d) => [`${root}/${d}`, "read"]));
 
 test("砂場と上書き: 渡した名前の権限プロファイルを選び、承認は on-request で守りは PreToolUse のフック、システムプロンプトは developer_instructions", () => {
   const sandbox = { writableDirs: ["/note"], readOnlyDirs: ["/ref"], unsandboxedCommands: [], proxyPort: null };
@@ -100,6 +100,8 @@ test("ワークツリー: 作業場所の外にある共有の .git も、フッ
   assert.equal(files["/repo/.git/config"], "read");
   // .git という名前でない書けるフォルダには足さない
   assert.equal(files["/repo/.claude/worktrees/hooks"], undefined);
+  // サブエージェントのワークツリーは、.claude より深い write が勝つので書ける
+  assert.equal(files["/repo/.claude/worktrees"], "write");
   // 計画モードはもともと書けない
   assert.equal(codexFilesystem(params({ cwd: "/wt/feature", sandbox, permissionMode: "plan" }))["/repo/.git/hooks"], undefined);
 });

@@ -6,6 +6,7 @@ import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption 
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
 
 /**
@@ -30,8 +31,8 @@ export interface AgentProvider {
   usage?(): Promise<ProviderUsage>;
   /** チャット欄で選べるモデルの一覧 */
   models?(): Promise<ModelOption[]>;
-  /** チャット欄の / で出すコマンド（cwd のプロジェクトのコマンド・スキルも含む） */
-  commands?(cwd: string): Promise<SlashCommandOption[]>;
+  /** チャット欄の / で出すコマンド（scope が作業場所の設定を読むとするときだけ、cwd のプロジェクトのコマンド・スキルも含む） */
+  commands?(cwd: string, scope: CommandsScope): Promise<SlashCommandOption[]>;
   /**
    * ツールを使わずに 1 回だけ聞いて、答えの文を返す（チャットの名前・ノートの要約と AI の整理。チャットの記録には残さない。ask.ts）。
    * model: 軽い問い合わせは light（既定）、文を書き直すなど質が要るものは standard
@@ -39,14 +40,21 @@ export interface AgentProvider {
   ask?(prompt: string, options?: { model?: AskModel }): Promise<string>;
   /**
    * 会話を messageId の位置までで分けた、新しいセッションを作る（ここから分岐。対応していなければ未実装）。
-   * keep は写す区切り（圧縮の印から次の印まで）の数: 同じ会話を続けるもの（分岐・巻き戻し）は既定の 3、子チャットは 1
+   * keep は写す区切り（圧縮の印から次の印まで）の数: 同じ会話を続けるもの（分岐・巻き戻し）は既定の 3、子チャットは 1。
+   * stoppedMcps は写すときに起動させない作業場所の MCP（作業を始めるときの ProviderTurnParams.stoppedMcps と同じ。CLI を動かして写す AI が使う）
    */
-  fork?(sessionId: string, messageId: string, cwd: string, opts?: { keep?: number }): Promise<string>;
+  fork?(sessionId: string, messageId: string, cwd: string, opts?: { keep?: number; stoppedMcps?: readonly ProjectMcpRef[] }): Promise<string>;
   /**
    * 会話を丸ごと写した新しいセッションを作る（時点は指せない。fork を持たない AI が、会話の最後の時点からの分岐・子チャットに使う。
    * ほかの時点は chat が会話の記録で引き継ぐ。対応していなければ未実装）
    */
   copySession?(sessionId: string, cwd: string): Promise<string>;
+  /**
+   * 会話を写す（fork・copySession）のが、会話記録のファイルを書くだけか（AI の CLI を動かさない）。
+   * 省けば、写すのに作業場所で AI の CLI を動かす扱い（作業を始めるのと同じく作業場所の設定を読み、MCP サーバーなどを起動しうるので、
+   * chat はプロジェクトの信頼の門を通るときだけ写す）
+   */
+  readonly copiesFilesOnly?: boolean;
   /** 会話記録のファイル（Claude Code だけ。持たないプロバイダーは未実装） */
   readonly sessions?: SessionStore;
   /**
@@ -137,6 +145,11 @@ export interface ProviderTurnParams {
   turnContext?: string | null;
   /** 作業フォルダ以外に読み取りを許すフォルダ（添付ファイルの保存先・参照資料など） */
   additionalDirectories: string[];
+  /**
+   * 作業場所の設定の MCP サーバーのうち、この実行では起動させないもの（プロジェクトの信頼で、まだ答えていない・使わないにしたもの。省略・空なら止めない）。
+   * MCP を 1 つずつ止められる AI（mcp_stop_each）だけが受け取り、それぞれの CLI の書き方で止める
+   */
+  stoppedMcps?: ProjectMcpRef[];
   /** 子プロセスに足す環境変数（プロジェクトで選んだ GitHub のアカウントのトークン GH_TOKEN。省略なら足さない） */
   env?: Record<string, string>;
   /**
@@ -308,12 +321,35 @@ export interface ApprovalRequest {
   agentId?: string;
 }
 
+/** 作業場所の設定の MCP サーバー（どの設定ファイルの、どの名前か。file は作業場所からの相対パス） */
+export interface ProjectMcpRef {
+  file: string;
+  name: string;
+}
+
+/**
+ * / のコマンドを聞くときの作業場所の扱い（プロジェクトの信頼が実行の門と同じ決まりで決める）。
+ * workplace: false は始めさせないプロジェクト（信頼していない・まだ聞いていない）で、作業場所の設定を読まない（AI の CLI が起動のときにリポジトリのフック・MCP サーバーを動かしうるため）。
+ * stoppedMcps は読むときに止める作業場所の MCP（ProviderTurnParams.stoppedMcps と同じ）
+ */
+export interface CommandsScope {
+  workplace: boolean;
+  stoppedMcps: ProjectMcpRef[];
+}
+
 /** 作業中のチャットへの操作（ストリーミング入力が開いている間だけ） */
 export interface TurnControl {
   /** 作業を止めずに発言を足す（いまの手順の切れ目でメインエージェントが読む）。入力が閉じていれば false */
   tell(text: string, uuid?: string): boolean;
   /** 裏で動いている作業を 1 つ止める（サブエージェント・コマンド） */
   stopTask(taskId: string): Promise<void>;
+  /**
+   * 止めて始めた作業場所の MCP サーバー（ProviderTurnParams.stoppedMcps）を、作業の途中で起動する（利用者が使うに変えたとき。つながるのは待たない）。
+   * 途中で起動できない AI は持たない（次の作業から起動する）
+   */
+  startMcps?(mcps: ProjectMcpRef[]): void;
+  /** MCP サーバーをつなぎ直す（名前は mcpStatus で知らせたもの。結果も mcpStatus で）。作業の途中でつなぎ直せない AI は持たない（次の作業で、もう一度つなぐ） */
+  reconnectMcp?(name: string): void;
 }
 
 export interface ProviderCallbacks {
@@ -347,6 +383,8 @@ export interface ProviderCallbacks {
   context?(tokens: number): void;
   /** 作業中のチャットへの操作を渡す（終わったら null） */
   control?(control: TurnControl | null): void;
+  /** MCP サーバーの様子（つながったか）が変わった（丸ごと。Kickoff の道具 = ProviderTurnParams.tools と、止めたものは入れない。保存しない） */
+  mcpStatus?(servers: McpServerStatus[]): void;
   /** 自動の圧縮の前に、圧縮前指示（ProviderTurnParams.preCompact）を足した（uuid: 足した発言の ID。記録はコアが残す） */
   preCompactSent?(uuid: string): void;
   /** 圧縮前指示の合図のあと、裏の作業の終わりだけを待って止まったので、圧縮を走らせる発言（preCompact.nudge）を足した（記録はコアが残す） */

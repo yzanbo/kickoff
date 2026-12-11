@@ -45,6 +45,15 @@ export const PROVIDER_CAPABILITIES = [
    * ない AI（続きの会話が元の作業フォルダのまま動く Gemini など）は、移したら新しい会話にして、会話の記録を引き継ぎの文で渡す
    */
   "workplace_resume",
+  /**
+   * 作業場所の MCP サーバーを 1 つずつ止めて始められる（プロジェクトの信頼: まだ答えていない MCP を止めて始め、使わないにした MCP を止める）。
+   * ない AI（Gemini）は 1 つだけを止められないので、まだ答えていない MCP があれば始めず、使わないにした MCP のある作業場所では使えない
+   */
+  "mcp_stop_each",
+  /** MCP サーバーの起動の結果（つながった・失敗）を知らせる（入力欄の上の MCP のピル。ない AI は作業場所の MCP の名前だけを並べる） */
+  "mcp_status",
+  /** 作業の途中で MCP サーバーをつなぎ直せる（ない AI は次の作業で、もう一度つなぐ） */
+  "mcp_reconnect",
 ] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 
@@ -88,7 +97,7 @@ export const PROVIDERS = {
     hue: 20,
     mark: "claude",
     installHint: null,
-    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume"],
+    capabilities: ["fork", "subagent_log", "commands", "models", "ask", "sessions", "effort_default", "sandbox_off", "sandbox_diagnostics", "switch", "any_model", "fast_mode", "plan_usage", "pay_as_you_go", "actual_effort", "claude_code_tools", "auto_pre_compact", "plan_approval", "workplace_resume", "mcp_stop_each", "mcp_status", "mcp_reconnect"],
     reachability: ANTHROPIC_API,
     loginNotice: null,
     mcpToolTimeoutMs: null,
@@ -100,7 +109,7 @@ export const PROVIDERS = {
     hue: 160,
     mark: "letter",
     installHint: "codex CLI が見つかりません（brew install codex）",
-    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "workplace_resume"],
+    capabilities: ["fork", "models", "ask", "login", "sandbox_off", "sandbox_diagnostics", "switch", "plan_usage", "pay_as_you_go", "credits", "actual_effort", "workplace_resume", "mcp_stop_each", "mcp_status"],
     reachability: "https://api.openai.com/",
     loginNotice: null,
     mcpToolTimeoutMs: null,

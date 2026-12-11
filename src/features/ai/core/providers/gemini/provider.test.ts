@@ -52,6 +52,24 @@ test("Gemini（agy）の権限の頼み: Kickoff の MCP（Run mcp_<サーバー
   assert.match(promptText(agent, 1), /［Kickoff］「Edit \.zshrc」を断りました: Kickoff の砂場の外なので書けません.*利用者に示して頼んでください/);
 });
 
+test("Gemini（agy）の守る置き場: 3 つの AI の設定の置き場と git のフック・設定は包んだ砂場で書かせず、ファイルの変更の頼みは Auto mode でもカードを出さずに理由を添えて断る", async () => {
+  const agent = agyAgent();
+  const answers = permissionAnswers(agent, agyPermission, [
+    { toolCallId: "p1", title: "Edit hooks", kind: "edit", locations: [{ path: "/w/.agents/hooks.json" }] },
+    { toolCallId: "p2", title: "Edit mcp", kind: "edit", locations: [{ path: "/w/.mcp.json" }] },
+    { toolCallId: "p3", title: "Edit claude", kind: "edit", locations: [{ path: "/w/.claude/settings.json" }] },
+    { toolCallId: "p4", title: "Edit a.ts", kind: "edit", locations: [{ path: "/w/a.ts" }] },
+  ]);
+  const rec = recorder(() => ({ action: "allow" }));
+  await guardedRun(geminiProvider({ spawn: agent.spawn }), agyParams({ permissionMode: "auto" }), rec.cb, new AbortController().signal);
+  assert.deepEqual(answers, ["reject-once", "reject-once", "reject-once", "allow-once"]);
+  assert.equal(rec.approvals.length, 0, "承認しても書けないのでカードを出さない");
+  assert.match(promptText(agent, 1), /［Kickoff］「Edit hooks」を断りました: AI の設定・git のフックなどを守る場所.*利用者に示して頼んでください/);
+  // 砂場の決まりでも、書ける場所を許した後に守る置き場を止める（コマンドからも書けない）
+  const profile = agent.spawned[0].args[1];
+  assert.match(profile, /\(deny file-write\* \(subpath "\/w\/\.claude"\) \(subpath "\/w\/\.mcp\.json"\) \(subpath "\/w\/\.codex"\) \(subpath "\/w\/\.agents"\) \(subpath "\/w\/\.gemini"\)/);
+});
+
 test("Gemini（agy）の権限の頼み: いつも allow_once で答え、「このセッションの間は許す」は Kickoff がこの実行の間覚えて聞き直さない", async () => {
   const agent = agyAgent();
   const answers = permissionAnswers(agent, agyPermission, [

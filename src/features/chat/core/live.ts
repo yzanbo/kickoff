@@ -65,5 +65,6 @@ function waitingOf(runtime: ChatRun, head: QueueState["messages"][number]): Queu
   if (s.outbox.paused || s.outbox.stops[0] === 0) return "paused";
   if (s.gates.restart?.queued) return "hold";
   if (handoff && (handoff.state !== "ready" || isQueueAction(head))) return "handoff";
+  if (s.gates.trust) return "trust";
   return waitingEdit(s) ? "editing" : null;
 }

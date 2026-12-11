@@ -1,8 +1,9 @@
 // 入力欄への登録先（入力欄より上の機能が ui/contributes.ts で登録する: 定型文の帯と右クリックの項目 = snippets・メーター = compact・
-// ピル = notes・音声 = voice）。登録の表は中身を静的に読まず load で渡し、main.tsx が最初の描画の前に loadComposerSlots で読み終える
+// ピル = notes・projectTrust・音声 = voice）。登録の表は中身を静的に読まず load で渡し、main.tsx が最初の描画の前に loadComposerSlots で読み終える
 // （描くときに待たない。帯・メーター・マイクが遅れて出て、下の行の幅の測り直しが漏れないように。音声の hooks は描く前に決まっていないといけない）
 import type { ComponentType, KeyboardEvent, ReactNode } from "react";
 import type { Attachment } from "@shared/chat/types";
+import type { ProviderId } from "@shared/settings/types";
 import type { KeyEntry } from "@/foundation/ui/commands";
 import { definePoint } from "@/foundation/ui/points";
 import type { VoiceReply } from "./selectors";
@@ -24,9 +25,13 @@ export interface ComposerBandProps {
   send?: (text: string) => Promise<void>;
 }
 
-/** 入力欄の上のピル（ノート）。attach は送る前の欄の下書きに添付を足す（既存のチャットは自分で足す） */
+/** 入力欄の上のピル（ノート・MCP）。attach は送る前の欄の下書きに添付を足す（既存のチャットは自分で足す） */
 export interface ComposerPillProps {
   projectId: number;
+  /** 作業場所のワークツリー（null は本体。送る前の欄で新しいワークツリーを作るときも、まだないので本体） */
+  worktree: string | null;
+  /** 送る AI（送る前の欄は選んでいる AI） */
+  provider: ProviderId;
   chatId: number | null;
   attach?: (attachment: Attachment) => void;
 }

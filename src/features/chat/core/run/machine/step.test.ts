@@ -6,7 +6,7 @@ import { step } from "./step";
 import { initialRunState, noCompaction } from "./state";
 import type { ChatRunState, Effect, Env, RunEvent, TurnPhase } from "./types";
 
-const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false };
+const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false, trustHold: () => null };
 let seq = 0;
 /** 出来事を順に渡す（ID は 1 から振る）。最後の状態と、すべての命令 */
 function run(s: ChatRunState, events: RunEvent[], e: Partial<Env> = {}): { s: ChatRunState; effects: Effect[] } {
@@ -99,7 +99,7 @@ test("送信待ち: 作業中は列に足し、作業の終わりに頭から送
   assert.deepEqual([kinds(queued.effects), texts(queued.s, "later"), queued.s.outbox.stops], [["reply:queued", "reply:queued"], ["2", ""], []]);
   const stopped = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("3")], stops: [0] } };
   assert.deepEqual(kinds(run(stopped, [{ type: "queue", commands: [{ op: "set_stops", stops: [] }] }]).effects), ["start:message:3:queue"]);
-  const paused = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("3")], paused: true }, gates: { recovery: null, restart: { interrupted: false, queued: true } } };
+  const paused = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("3")], paused: true }, gates: { recovery: null, restart: { interrupted: false, queued: true }, trust: false } };
   const resumed = run(paused, [{ type: "queue", commands: [{ op: "set_paused", paused: false }] }]);
   assert.deepEqual([kinds(resumed.effects), resumed.s.gates.restart], [["start:message:3:queue"], null]);
   // 列にない行は 404（状態は変えない）

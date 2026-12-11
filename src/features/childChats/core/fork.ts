@@ -1,4 +1,4 @@
-import { continuationAt, copyAbilityOf, keptBoundaries, prepareContinuation, transcriptHandoffData, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { continuationAt, copyPlanOf, keptBoundaries, prepareContinuation, transcriptHandoffData, type ChatRunPort, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
 import type { Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { Invalid } from "@/foundation/core/errors";
@@ -9,10 +9,11 @@ import type { AgentProvider } from "@/features/ai/core";
  * その時点までの会話を新しいセッションに写し（写せなければ記録で引き継ぐ。決め方は chat の continuationAt）、新しいチャットにその時点までの記録を写す。
  * その時点より後に区切り（作業場所の移動・AI の切り替え）があれば、いまの AI・作業場所で動かし、区切りは起点と引き継ぎを外した写しを置く
  * （それより前の記録がどの AI・作業場所のものかを残す）。元のチャットは変えない。ファイルの変更は戻さない（作業場所は元のチャットと同じ）。
- * 最後まで終わった作業の終わりからだけ分岐できる（止めた・失敗した作業の最後のメッセージはセッションに残らないことがある）。分岐できない時点・写すのに失敗したら 400
+ * 最後まで終わった作業の終わりからだけ分岐できる（止めた・失敗した作業の最後のメッセージはセッションに残らないことがある）。分岐できない時点・写すのに失敗したら 400。
+ * 写すのに AI の CLI を動かす AI は、プロジェクトの信頼の門を通るときだけ写す（通らなければ記録で引き継ぐ。chat の copyPlanOf）
  */
 export async function forkChat(
-  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
+  deps: { store: Pick<ChatStoreDeps, "chats" | "events" | "projects">; runner: Pick<ChatRunPort, "trustOf">; providers: Record<ProviderId, AgentProvider>; files: TranscriptFiles },
   chat: Chat,
   eventId: number,
   cwd: string,
@@ -23,8 +24,9 @@ export async function forkChat(
   const event = events[index];
   if (event?.type !== "result" || event.data.status !== "completed") throw new Invalid("この時点からは分岐できません");
   const provider = providers[chat.provider];
-  const continuation = continuationAt(events, { end: index + 1, can: copyAbilityOf(provider), session: chat.session_id });
-  const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, cwd);
+  const plan = copyPlanOf(provider, deps.runner.trustOf(chat));
+  const continuation = continuationAt(events, { end: index + 1, can: plan.can, session: chat.session_id });
+  const { sessionId, transcript } = await prepareContinuation({ provider, sources: { files: deps.files, events: store.events } }, chat.id, events, continuation, cwd, plan.stoppedMcps);
 
   const forked = store.chats.create({
     project_id: chat.project_id,

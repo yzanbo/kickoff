@@ -6,7 +6,7 @@ import type { ChatEventDataOf } from "@shared/chat/chatEvent";
 import type { ProviderId } from "@shared/settings/types";
 import { resolveChatOptions } from "@shared/ai/chatOptions";
 import type { AiChatRelation } from "@shared/chat/aiCreateChat";
-import { continuationAt, copyAbilityOf, copyExactly, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
+import { continuationAt, copyExactly, copyPlanOf, prepareTranscriptHandoff, settledEnd, transcriptHandoffData, workdirOf, type ChatStoreDeps, type TranscriptFiles } from "@/features/chat/core/index";
 import { asInvalid, Invalid } from "@/foundation/core/errors";
 import type { ChatRunPort } from "@/features/chat/core/index";
 import { CHILD_FORK_KEEP, type AgentProvider } from "@/features/ai/core";
@@ -93,11 +93,12 @@ export async function startChildChat(
     const workdir = workdirOf(parent, project);
     // 丸ごと写した会話は元の作業フォルダのまま動く AI があるので、作業場所が親と違う子には丸ごとは写さない
     const samePlace = (input.placement?.projectId ?? parent.project_id) === parent.project_id && (input.placement ? input.placement.worktreePath : parent.worktree_path) === parent.worktree_path;
-    const can = copyAbilityOf(provider);
+    // 写すのは親の作業場所なので、そこでの信頼の門を通るときだけ写す（写すのに AI の CLI を動かす AI。通らなければ記録で引き継ぐ）
+    const { can, stoppedMcps } = copyPlanOf(provider, runner.trustOf(parent));
     const continuation = continuationAt(events, { end: settledEnd(events), can: { fork: can.fork, copy: can.copy && samePlace }, session: parent.session_id });
     if (continuation.kind === "fork" || continuation.kind === "copy") {
       // 子チャットは最新の区切り（最後の圧縮の要約とそのあと）だけを写す
-      fork = () => copyExactly(provider, continuation, workdir, { keep: CHILD_FORK_KEEP });
+      fork = () => copyExactly(provider, continuation, workdir, { keep: CHILD_FORK_KEEP, stoppedMcps });
       copied = { from_chat_id: parent.id, through: continuation.through };
     } else if (continuation.kind === "transcript") {
       const prepared = await prepareTranscriptHandoff({ files: deps.files, events: store.events }, parent.id, events, { through: continuation.through });

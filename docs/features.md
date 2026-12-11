@@ -42,6 +42,17 @@
 | PRJ-019 | プロジェクトを削除する | projects | M |
 | PRJ-028 | アイコンを頭文字・文字・画像から選び名前が切れたら隠す | projects | T:icon,iconCropModel,routes.icon,M |
 
+### プロジェクトの信頼
+| ID | 機能 | 持ち主 | 確かめ方 |
+|---|---|---|---|
+| PRJ-029 | AI の設定の置き場があれば、チャットを開くと入力欄の上の信頼の確かめで聞き、見つけたフック・MCP を全文で見せる（スマホも） | projectTrust | T:projectTrust/scan,projectTrust/parse,projectTrust/found,projectTrust/confirm,M |
+| PRJ-030 | 信頼していない・まだ聞いていないプロジェクトでは AI を始めず（会話を写すときも）、送った指示を送信待ちに留める（答えを待つなら回答待ち） | projectTrust | T:projectTrust/gate |
+| PRJ-031 | 信頼のあとに増えた MCP だけ聞き直し、使わないにした MCP は Claude・Codex では止めて始める（agy は使えない） | projectTrust | T:projectTrust/found,projectTrust/gate,claude/projectMcps,codex/projectMcps |
+| PRJ-032 | AI が作ったチャット・自動の送信は、まだ答えていない MCP を止めて始め、使うと答えたら Claude は作業中でも起動する | projectTrust | T:projectTrust/gate,claude/provider |
+| PRJ-033 | 入力欄の上の MCP のピルとダイアログで、MCP ごとの様子と失敗の理由を見せ、つなぎ直す | projectTrust | T:projectTrust/mcpRows,projectTrust/mcpStatus,claude/mcpStatus,codex/mcpStatus,M |
+| PRJ-034 | プロジェクトの設定の「信頼」で、信頼を取り消す・覚えた MCP の答えを変える・忘れる | projectTrust | T:trustSettingsModel,projectTrust/routes,M |
+| PRJ-035 | 信頼するまでは、/ のコマンドを作業場所の設定を読ませずに聞く | projectTrust | T:projectTrust/routes,claude/provider |
+
 ### 共通のチャット
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
@@ -876,6 +887,7 @@
 | BASE-026 | Git 管理外だけ書けるチャット | guard | T:scope |
 | BASE-027 | AI のファイルの書き込みを作業場所・ノート・例外だけにする | guard | T:writeScope |
 | BASE-028 | AI の Bash を砂場に入れ書ける場所を絞る（Codex は権限プロファイル・Gemini は agy ごと） | guard | T:acp/sandbox,codex/config,M |
+| BASE-058 | AI の設定の置き場と git のフック・設定は、どの AI でも砂場で書かせず、ファイルの変更は Claude・Codex は承認カード（Claude の自分の置き場は判定役）・agy は断る | ai | T:protectedWrites,claude/policy,claude/sandbox,acp/sandbox,gemini/provider,codex/config |
 | BASE-029 | 砂場で断られた書き込みを AI に説明する | guard | T:sandboxDenied |
 | BASE-057 | 砂場で Kickoff の保存先（DB・token・控え）の読み書きを止める（添付・ゴミ箱などは例外） | guard | T:bashSandbox,claude/sandbox,acp/sandbox |
 | BASE-030 | AI に会話ごと作業場所を移させない（Claude Code の EnterWorktree） | ai | T:policy |

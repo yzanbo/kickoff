@@ -9,10 +9,12 @@ import { startHookServer, type HookServer } from "./hookServer";
 import { assertHookActive, kickoffHookTrust, withHookTrust } from "./hookTrust";
 import { commandOutputDelta, createItemState, itemCompleted, itemStarted } from "./items";
 import { creditsNoteOf } from "./catalog";
-import type { CodexErrorInfo, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadSettingsUpdatedNotification, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnStartParams, TurnSteerParams } from "./protocol";
+import type { CodexErrorInfo, McpServerStatusUpdatedNotification, RateLimitsUpdatedNotification, ThreadItem, ThreadResponse, ThreadResumeParams, ThreadSettingsUpdatedNotification, ThreadStartParams, ThreadTokenUsage, Turn, TurnError, TurnStartParams, TurnSteerParams } from "./protocol";
 import { StdioRpcError, type StdioRpc, type StdioSpawn } from "@/features/ai/core/providers/stdioRpc";
 import { createPreToolUseHandler } from "./preToolUse";
 import { openSession } from "./session";
+import { stoppedServerTables } from "./projectMcps";
+import { createCodexMcpStatus } from "./mcpStatus";
 import { createCodexEffortTracker } from "./effort";
 
 /** app-server 0.169 の thread/resume が返す、対象 ID の履歴なしを示す応答だけを認める。 */
@@ -69,6 +71,8 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
   // フックで利用者が許した書く先（あとで同じファイルの変更の承認が来ても聞き直さない）
   const approvedWrites = new Set<string>();
   const compactOnly = params.compact;
+  // MCP サーバーの起動の様子（Kickoff の道具は除く。このチャットのスレッドの分だけ）
+  const mcpStatus = cb.mcpStatus ? createCodexMcpStatus(cb.mcpStatus, new Set((params.tools ?? []).map((t) => t.name))) : null;
 
   let finish!: (turn: Turn) => void;
   const done = new Promise<Turn>((resolve) => (finish = resolve));
@@ -93,6 +97,11 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
     if (method === "account/rateLimits/updated") {
       const note = creditsNoteOf((raw as RateLimitsUpdatedNotification | null)?.rateLimits);
       if (note) cb.spending?.(note);
+      return;
+    }
+    // MCP の起動の様子は、このチャットのスレッドの ID が分かる前にも届く（スレッドごとに貯める。mcpStatus.ts）
+    if (method === "mcpServer/startupStatus/updated") {
+      mcpStatus?.note(raw as McpServerStatusUpdatedNotification);
       return;
     }
     const p = raw as Record<string, unknown> & { threadId?: string };
@@ -171,12 +180,13 @@ export async function runCodexTurn(deps: TurnDeps, params: ProviderTurnParams, c
       onClosed: (reason) => finish({ id: turnId ?? "", status: "failed", error: { message: reason, codexErrorInfo: null, additionalDetails: null } }),
     });
     if (compactOnly && !threadId) return { status: "failed", sessionId: null, error: "まだ圧縮する会話がありません" };
-    const base = threadOverrides(params, newCodexProfileName());
+    const base = threadOverrides(params, newCodexProfileName(), stoppedServerTables(params.cwd, params.stoppedMcps));
     const overrides = withHookTrust(base, await kickoffHookTrust(rpc, base));
     const opened = threadId
       ? await rpc.request<ThreadResponse>("thread/resume", { ...overrides, threadId, excludeTurns: true } satisfies ThreadResumeParams)
       : await rpc.request<ThreadResponse>("thread/start", overrides satisfies ThreadStartParams);
     threadId = opened.thread.id;
+    mcpStatus?.opened(threadId);
     // 権限プロファイルが効いていなければ動かさない（AI に見せないノートの読みを砂場で止められないため。古い指定には戻さない）
     if (!permissionsActive(overrides.permissions, opened)) throw new Error(PERMISSIONS_INACTIVE);
     // 守りのフックが効いていなければ動かさない（守りなしで砂場の中のコマンドが流れるため）

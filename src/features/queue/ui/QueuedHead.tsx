@@ -33,7 +33,7 @@ export function QueuedHead({
   sending: number;
   /** 次に送る指示を書き直していて、送信の準備ができている（案内は見出しに 1 か所だけ） */
   readyForEdit: boolean;
-  /** 起動したときの再開の確かめで送信待ちを聞いている */
+  /** 入力欄の上の確かめで決めるまで送らない（起動したときの再開の確かめで送信待ちを聞いている・プロジェクトの信頼で留めている） */
   held: boolean;
 }) {
   const { view, dnd, selection } = useQueueActions();

@@ -1,4 +1,4 @@
-// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・入力欄。見るだけの端末は読むだけ。
+// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄。見るだけの端末は読むだけ。
 // 子チャットのカードは読むだけで、押すとその子チャットを開く。子孫の回答待ちは入力欄の上の帯で知らせ、子チャットの作業の終わりからは「親チャットに渡す」
 // 見出し（チャット名）の長押しで「未読にする / 既読にする」、ボタンで既読にする設定では一番下に既読ボタン（既読なら既読の表示）
 import { useEffect, useMemo } from "react";
@@ -12,6 +12,8 @@ import { Composer } from "../../../chat/Composer";
 import { QueueCard } from "../../../chat/QueueCard";
 import { ReadPill } from "../../../chat/ReadPill";
 import { WorkplaceMoveCard } from "../../../chat/WorkplaceMoveCard";
+import { TrustConfirm } from "../../../chat/TrustConfirm";
+import { useChatTrust } from "../../../chat/useChatTrust";
 import { ReplyText, VisualView } from "../../../chat/RichView";
 import { useChat } from "../../../chat/useChat";
 import { useReadState } from "../../../chat/useReadState";
@@ -20,7 +22,11 @@ import { chatLabelText } from "@shared/chat/chatLabel";
 import { chatRestrictions, restrictionNotice } from "@shared/chat/restrictionNotice";
 import { isCommonProjectIn } from "@shared/projects/kinds";
 import { childCallsOf } from "@shared/childChats/calls";
+import { providerCan } from "@shared/ai/providers";
+import { blockReason, type TrustRequest } from "@shared/projectTrust/confirm";
+import { mcpKey, trustConfirmOf } from "@shared/projectTrust/found";
 import type { HandoffVia } from "@shared/chat/chatEvent";
+import { answeredByCard } from "@shared/chat/approvalTypes";
 import { childCardView, withChildCards } from "../../../lib/childCards";
 import { timelineOf, type TimelineItem } from "../../../lib/timeline";
 import { useHostState } from "../../../state/useHostState";
@@ -56,6 +62,22 @@ export default function ChatScreen() {
   const common = chat ? isCommonProjectIn(state.projects, chat.project_id) : false;
   const restrictions = chat ? chatRestrictions(chat, common) : null;
   const notice = restrictions ? restrictionNotice(restrictions.sandboxEnabled, restrictions.editScopeEnabled) : "";
+  // プロジェクトの信頼の確かめ（パソコンと同じ決まり。信頼するか・増えた MCP を使うか決めるまで送れない。届くまでは出さない）
+  const trust = useChatTrust(session, chatId, running);
+  const trustConfirm =
+    chat && trust.value
+      ? trustConfirmOf({ trust: trust.value.trust.trust, found: trust.value.found, decisions: trust.value.trust.mcps, provider: chat.provider, stopsEach: providerCan(chat.provider, "mcp_stop_each") }, new Set(trust.value.stopped.map(mcpKey)))
+      : null;
+  const providerLabel = chat ? PROVIDER_LABELS[chat.provider] : "";
+  const sendTrust = async (request: TrustRequest) => {
+    if (!client || !chat) return;
+    const params = { projectId: chat.project_id };
+    trust.setTrust(
+      request.kind === "decide"
+        ? await client.api("PUT /api/projects/:projectId/trust", { params, body: request.body })
+        : await client.api("POST /api/projects/:projectId/trust/mcps", { params, body: { answers: request.answers } }),
+    );
+  };
   return (
     <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <Stack.Screen
@@ -107,7 +129,7 @@ export default function ChatScreen() {
         ListHeaderComponent={
           <View style={{ gap: 10 }}>
             {streaming ? <Text style={[ui.text, { opacity: 0.8 }]}>{streaming}</Text> : running ? <Text style={ui.muted}>作業中…</Text> : null}
-            {approvals.map((a) => (
+            {approvals.filter(answeredByCard).map((a) => (
               <ApprovalCard key={a.id} hostId={host} approval={a} canAnswer={canWrite} onResolve={(d) => (client ? client.api("POST /api/approvals/:approvalId", { params: { approvalId: a.id }, body: d }) : Promise.resolve())} />
             ))}
             {live?.workplace_move && <WorkplaceMoveCard move={live.workplace_move} onCancel={canWrite && client ? () => client.api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }) : null} />}
@@ -127,6 +149,7 @@ export default function ChatScreen() {
       <ChildCallBand calls={calls} onOpen={openChat} />
       {read.readPill && <ReadPill kind={read.readPill} onPress={read.markSeen} />}
       {notice !== "" && <Text style={[ui.error, { paddingHorizontal: 12 }]}>{notice}</Text>}
+      {trustConfirm && trust.value && <TrustConfirm trustConfirm={trustConfirm} found={trust.value.found} providerLabel={providerLabel} onSend={canWrite && client ? sendTrust : null} />}
       {canWrite && client ? (
         <Composer
           hostId={host}
@@ -137,6 +160,7 @@ export default function ChatScreen() {
           onTell={async (t) => void (await client.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: t, when: "now" } }))}
           onQueue={async (t) => void (await client.api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: t, when: "later" } }))}
           onCancel={() => client.api("POST /api/chats/:chatId/cancel", { params: { chatId } })}
+          blocked={blockReason(trustConfirm, providerLabel)}
         />
       ) : (
         <Text style={[ui.muted, { padding: 12 }]}>この端末は「見るだけ」です（Mac の Kickoff の設定の「スマホ連携」で変えられます）</Text>

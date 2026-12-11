@@ -90,6 +90,20 @@ export interface Gates {
   recovery: RecoveryGate | null;
   /** 起動したときの再開の確かめを待っている（答えるまで続けない・送信待ちを送らない） */
   restart: RestartResumeState | null;
+  /**
+   * プロジェクトの信頼の門が、始めようとした作業を止めて送信待ちに留めた（送信待ちの見出しに出すだけ。門の答えは作業場所を読むので、
+   * 画面に配るたびには聞かず、始めようとしたときの答えを覚える。始めた・送信待ちが空になったら外す）
+   */
+  trust: boolean;
+}
+
+/**
+ * プロジェクトの信頼で、新しい作業を始めさせない理由（message: 断るときの文。awaits: 人の答えを待つ理由 = 始めさせないものがあればチャットを回答待ちにする。
+ * 信頼していない・使わないにしたは、答えを変えるまで待たない）
+ */
+export interface TrustHold {
+  message: string;
+  awaits: boolean;
 }
 
 /** 1 つのチャットの実行の状態（保存するのは出す箱だけ） */
@@ -129,6 +143,11 @@ export interface Env {
   autoResumeOnReconnect: boolean;
   /** チャットが失敗で止まったままか（自分で動かしていれば、再開しない・聞かない） */
   chatFailed: boolean;
+  /**
+   * プロジェクトの信頼で、新しい作業を始めさせない理由（null = 始めてよい）。作業場所の設定ファイルを読むので、新しい作業を始める直前にだけ呼ぶ。
+   * 始めさせない指示は送信待ちに置き、信頼したら送る（動いている作業に伝えるのは止めない。その作業はもう始まっている）
+   */
+  trustHold: () => TrustHold | null;
 }
 
 /** 送る指示 */
@@ -217,6 +236,8 @@ export type Effect =
   /** 再開するかを聞く（承認のカードと同じ回答待ち。答えは answer_recovery）・聞くのを取り下げる */
   | { do: "ask_recovery"; reason: RecoveryGate["reason"]; title: string; description: string; input: Record<string, unknown> }
   | { do: "withdraw_ask" }
+  /** プロジェクトの信頼の答えを待つ（承認のカードと同じ回答待ちにする。このチャットで聞いていれば聞き直さない。答えたら殻が送信待ちの次を送る） */
+  | { do: "ask_trust"; message: string }
   /** 再開の指示を送る（送り終えたら recovery_resumed） */
   | { do: "resume_recovery"; reason: RecoveryGate["reason"]; agents: StoppedAgent[] }
   /** チャットの AI の使い切った枠の戻る時刻を調べる（答えは limit_found） */

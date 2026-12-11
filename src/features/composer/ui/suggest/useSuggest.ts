@@ -32,15 +32,27 @@ function commandsTargetOf(key: string): { provider: ProviderId; target: GitTarge
   return { provider: key.slice(0, cut) as ProviderId, target: targetOf(key.slice(cut + 1)) };
 }
 
+/** 取りに行ったコマンドの一覧の key（プロジェクトごとに取り直すため。refreshSlashCommands） */
+const commandKeys = new Set<string>();
+
 // AI と作業場所ごとのコマンドと、作業場所ごとのファイルの一覧（チャット欄がいくつあっても、取りに行くのは 1 回。しばらくしたら取り直す）
 const commandsStore = createKeyedStore<string, SlashCommandOption[]>({
   load: (key) => {
+    commandKeys.add(key);
     const { provider, target } = commandsTargetOf(key);
     return providersApi.slashCommands(target, provider);
   },
   maxAge: MAX_AGE_MS,
 });
 const filesStore = createKeyedStore<string, string[]>({ load: async (key) => (await listWorkplaceFiles(targetOf(key))).files, maxAge: MAX_AGE_MS });
+
+/** そのプロジェクトの / のコマンドの一覧を、次に使うときに取り直す（コアが作業場所の設定を読むかを変えたとき。プロジェクトの信頼が呼ぶ） */
+export function refreshSlashCommands(projectId: number): void {
+  for (const key of commandKeys) {
+    const { target } = commandsTargetOf(key);
+    if ((typeof target === "number" ? target : target.projectId) === projectId) commandsStore.invalidate(key);
+  }
+}
 
 /**
  * チャット欄の / と @ の候補（Claude Code の VS Code 拡張と同じ）。

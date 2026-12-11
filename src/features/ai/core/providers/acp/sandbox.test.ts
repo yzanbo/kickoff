@@ -2,7 +2,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { SandboxPlan } from "@/features/ai/core/providers/types";
-import { sbplString, seatbeltArgs, seatbeltPolicy, seatbeltProfile, seatbeltReadable, seatbeltWritable } from "./sandbox";
+import { sbplString, seatbeltArgs, seatbeltPolicy, seatbeltProfile, seatbeltProtected, seatbeltReadable, seatbeltWritable } from "./sandbox";
 
 const plan = (patch: Partial<SandboxPlan> = {}): SandboxPlan => ({
   writableDirs: ["/w", "/notes", "/private/tmp"],
@@ -14,25 +14,54 @@ const plan = (patch: Partial<SandboxPlan> = {}): SandboxPlan => ({
 });
 const own = ["/Users/u/.gemini", "/Users/u/Library/Caches"];
 
-test("決まり: 書ける場所は Kickoff の一覧・OS の一時フォルダと /dev・CLI の置き場。書かせない場所と見せない場所は後から止める", () => {
+test("決まり: 書ける場所は Kickoff の一覧・OS の一時フォルダと /dev・CLI の置き場。守る置き場・書かせない場所・見せない場所は後から止める", () => {
   const policy = seatbeltPolicy(plan({ commandTempDir: "/w/.kickoff-tmp" }), { ownDirs: own, planMode: false });
-  assert.deepEqual(policy, {
+  const { protectedPlaces, ...rest } = policy;
+  assert.deepEqual(rest, {
     writable: ["/w", "/notes", "/private/tmp", "/w/.kickoff-tmp", "/private/var/folders", "/dev", ...own],
     readOnly: ["/kickoff/uploads"],
     deniedRead: ["/notes/_ai-hidden"],
     store: null,
   });
-  assert.equal(
-    seatbeltProfile(policy),
-    [
-      "(version 1)",
-      "(allow default)",
-      "(deny file-write*)",
-      '(allow file-write* (subpath "/w") (subpath "/notes") (subpath "/private/tmp") (subpath "/w/.kickoff-tmp") (subpath "/private/var/folders") (subpath "/dev") (subpath "/Users/u/.gemini") (subpath "/Users/u/Library/Caches"))',
-      '(deny file-write* (subpath "/kickoff/uploads"))',
-      '(deny file-read* file-write* (subpath "/notes/_ai-hidden"))',
-    ].join("\n"),
-  );
+  // 守る置き場は書ける場所（作業場所の一覧と一時ファイルの置き場）の直下。中の書ける場所はサブエージェントのワークツリーと CLI の置き場
+  assert.deepEqual(protectedPlaces.paths.slice(0, 5), ["/w/.claude", "/w/.mcp.json", "/w/.codex", "/w/.agents", "/w/.gemini"]);
+  assert.deepEqual(protectedPlaces.except, ["/w/.claude/worktrees", "/notes/.claude/worktrees", "/private/tmp/.claude/worktrees", "/w/.kickoff-tmp/.claude/worktrees", ...own]);
+  const lines = seatbeltProfile(policy).split("\n");
+  assert.deepEqual(lines.slice(0, 4), [
+    "(version 1)",
+    "(allow default)",
+    "(deny file-write*)",
+    '(allow file-write* (subpath "/w") (subpath "/notes") (subpath "/private/tmp") (subpath "/w/.kickoff-tmp") (subpath "/private/var/folders") (subpath "/dev") (subpath "/Users/u/.gemini") (subpath "/Users/u/Library/Caches"))',
+  ]);
+  assert.ok(lines[4].startsWith('(deny file-write* (subpath "/w/.claude") (subpath "/w/.mcp.json")'), lines[4]);
+  assert.ok(lines[5].startsWith('(allow file-write* (subpath "/w/.claude/worktrees")'), lines[5]);
+  // 守る置き場の上のフォルダは、名前の付け替え・削除・作り直しを止める（/w/.kickoff-tmp のような書ける場所の中の作業場所の上も）
+  assert.equal(lines[6], '(deny file-write-unlink file-write-create (literal "/w") (literal "/notes") (literal "/private/tmp") (literal "/private") (literal "/w/.kickoff-tmp"))');
+  assert.deepEqual(lines.slice(7), ['(deny file-write* (subpath "/kickoff/uploads"))', '(deny file-read* file-write* (subpath "/notes/_ai-hidden"))']);
+});
+
+test("守る置き場: 書ける場所の直下の 3 つの AI の設定の置き場と書ける .git のフック・設定は書けない（承認しても書けない）。サブエージェントのワークツリーと CLI 自身の置き場は中でも書ける", () => {
+  const policy = seatbeltPolicy(plan({ writableDirs: ["/w", "/repo/.git", "/Users/u"] }), { ownDirs: own, planMode: false });
+  for (const p of ["/w/.claude/settings.json", "/w/.mcp.json", "/w/.codex/config.toml", "/w/.agents/hooks.json", "/w/.gemini/settings.json", "/repo/.git/hooks/pre-commit", "/repo/.git/config", "/Users/u/.codex/config.toml"]) {
+    assert.equal(seatbeltWritable(policy, p), false, p);
+    assert.equal(seatbeltProtected(policy, p), true, p);
+  }
+  for (const p of ["/w/.claude/worktrees/x/a.ts", "/w/src/a.ts", "/w/.mcp.json.bak", "/repo/.git/objects/ab", "/Users/u/.gemini/antigravity-cli/brain/a.md"]) {
+    assert.equal(seatbeltWritable(policy, p), true, p);
+    assert.equal(seatbeltProtected(policy, p), false, p);
+  }
+  // 砂場は macOS の既定のディスクと同じく大文字・小文字（と同じ名前になる ſ）を区別しないので、字面だけが違う書き方も同じ場所
+  for (const p of ["/w/.CODEX/config.toml", "/w/.Agents/hooks.json", "/w/.agent\u017f/hooks.json", "/repo/.GIT/HOOKS/pre-commit"]) assert.equal(seatbeltProtected(policy, p), true, p);
+  for (const p of ["/w/.Claude/Worktrees/x/a.ts", "/w/.codexx/a"]) assert.equal(seatbeltProtected(policy, p), false, p);
+  // 計画モードはもともと作業場所に書けないので並べない
+  assert.deepEqual(seatbeltPolicy(plan(), { ownDirs: own, planMode: true }).protectedPlaces.paths, []);
+});
+
+test("守る置き場の上のフォルダ: 書ける場所の中にある作業場所でも、上のフォルダの名前を変えて守る置き場の外で書いてから戻せない", () => {
+  const lines = seatbeltProfile(seatbeltPolicy(plan({ writableDirs: ["/t/p", "/t"] }), { ownDirs: [], planMode: false })).split("\n");
+  assert.ok(lines.includes('(deny file-write-unlink file-write-create (literal "/t/p") (literal "/t"))'), lines.join("\n"));
+  // 守る置き場がなければ（計画モード）付けない
+  assert.ok(!seatbeltProfile(seatbeltPolicy(plan(), { ownDirs: own, planMode: true })).includes("file-write-unlink"));
 });
 
 test("計画モード: 書けるのは CLI の置き場と一時フォルダだけ（作業場所・ノートフォルダは書かせない）", () => {
@@ -104,7 +133,7 @@ test("決まりの文字列: \\ と \" は \\ を付けて書き、制御文字�
   assert.equal(sbplString('/a "b"\\c'), '"/a \\"b\\"\\\\c"');
   assert.equal(sbplString("/日本語 のフォルダ"), '"/日本語 のフォルダ"');
   assert.throws(() => sbplString("/a\nb"), /砂場の決まりに書けない文字/);
-  assert.throws(() => seatbeltProfile({ writable: ["/a\u0000"], readOnly: [], deniedRead: [], store: null }), /砂場の決まりに書けない文字/);
+  assert.throws(() => seatbeltProfile({ writable: ["/a\u0000"], protectedPlaces: { paths: [], except: [] }, readOnly: [], deniedRead: [], store: null }), /砂場の決まりに書けない文字/);
 });
 
 test("起動の引数: sandbox-exec -p <決まり> <CLI の実体> <CLI の引数>", () => {

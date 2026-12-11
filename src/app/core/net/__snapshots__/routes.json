@@ -160,6 +160,10 @@
     "device": "none"
   },
   {
+    "route": "GET /api/chats/:chatId/trust",
+    "device": "full"
+  },
+  {
     "route": "GET /api/chats/:chatId/workplace",
     "device": "none"
   },
@@ -532,6 +536,14 @@
     "device": "none"
   },
   {
+    "route": "GET /api/projects/:projectId/trust",
+    "device": "full"
+  },
+  {
+    "route": "GET /api/projects/:projectId/trust/found",
+    "device": "none"
+  },
+  {
     "route": "GET /api/providers",
     "device": "none"
   },
@@ -774,6 +786,10 @@
   {
     "route": "POST /api/chats/:chatId/subagents/:agentId/children",
     "device": "full"
+  },
+  {
+    "route": "POST /api/chats/:chatId/trust/mcps/reconnect",
+    "device": "none"
   },
   {
     "route": "POST /api/chats/:chatId/unseen",
@@ -1148,6 +1164,14 @@
     "device": "full"
   },
   {
+    "route": "POST /api/projects/:projectId/trust/mcps",
+    "device": "full"
+  },
+  {
+    "route": "POST /api/projects/:projectId/trust/mcps/forget",
+    "device": "none"
+  },
+  {
     "route": "POST /api/projects/import",
     "device": "none"
   },
@@ -1274,6 +1298,10 @@
   {
     "route": "PUT /api/projects/:projectId/tasks/:number/steps/order",
     "device": "none"
+  },
+  {
+    "route": "PUT /api/projects/:projectId/trust",
+    "device": "full"
   },
   {
     "route": "PUT /api/projects/order",

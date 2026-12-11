@@ -5,6 +5,7 @@ import type { ToolEndpoint } from "@/foundation/core/aiTools/host";
 import { isInside } from "@/foundation/core/system/paths";
 import type { ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { launchEnv } from "@/features/ai/core/providers/shared/process";
+import { gitProtectedOf, protectedPlacesOf, type ProtectedPlaces } from "@/features/ai/core/providers/shared/protectedPlaces";
 import { HOOK_TOKEN_ENV, HOOK_URL_ENV, hookConfig } from "./hooks";
 import { BUILTIN_PERMISSIONS, SPECIAL_PATHS, type FileSystemAccess, type JsonValue, type PermissionProfileConfig, type TextInput, type ThreadOverrides, type ThreadResponse } from "./protocol";
 import { APPROVAL_WAIT_S } from "@/features/ai/core/providers/shared/turnLifecycle";
@@ -42,6 +43,29 @@ export function mcpServerOverrides(tools: ToolEndpoint[], permissionMode: Provid
 }
 
 /**
+ * 作業場所の MCP サーバーを止める上書き（tables: リポジトリの .codex/config.toml から写した、止める MCP の表。projectMcps.ts の stoppedServerTables）。
+ * 表を写さずに enabled = false だけを渡すと、Codex が上書きの層だけで表を確かめて失敗するので、表ごと渡す
+ */
+export function stoppedMcpOverrides(tables: Record<string, Record<string, JsonValue>>): Record<string, JsonValue> {
+  return Object.fromEntries(Object.entries(tables).map(([name, table]) => [`mcp_servers.${name}`, { ...table, enabled: false }]));
+}
+
+/**
+ * 作業フォルダの信頼を毎回こちらから伝える上書き（伝えないと Codex が利用者の config.toml に「信頼済みのプロジェクト」の欄を書き足し続ける）。
+ * Kickoff はリポジトリに AI の設定の置き場（.codex など）があれば、利用者が信頼したプロジェクトでだけ AI を動かすので、いつも信頼する
+ * （リポジトリの .codex/ も読む。まだ答えていない・使わないにした MCP は stoppedMcpOverrides で止める）。パスに「.」が入っても区切らないよう入れ子で渡す
+ */
+const trustedFolder = (cwd: string): Record<string, JsonValue> => ({ projects: { [cwd]: { trust_level: "trusted" } } });
+
+/**
+ * 会話を写す thread/fork の上書き。写すときも新しいスレッドが作業場所の設定を読み、MCP サーバーを起動するので、作業と同じく止める MCP を止め
+ * （stoppedTables）、作業フォルダの信頼を伝える
+ */
+export function forkConfig(cwd: string, stoppedTables: Record<string, Record<string, JsonValue>>): Record<string, JsonValue> {
+  return { ...stoppedMcpOverrides(stoppedTables), ...trustedFolder(cwd) };
+}
+
+/**
  * 書けるフォルダ（Bash の砂場の一覧。作業場所は Codex が自分で入れる）。一時フォルダを外すとき（tempDirOf）は、書かせないフォルダを中に持つもの
  * （砂場の一覧に入っている /private/tmp・$TMPDIR の実体）も渡さない（:slash_tmp を外しても、書けるフォルダに名前で渡せば書ける）
  */
@@ -68,32 +92,29 @@ const tempDirOf = (params: ProviderTurnParams): string | null => params.sandbox?
  */
 export const newCodexProfileName = (): string => `kickoff-${randomUUID()}`;
 
-/** 書けるフォルダの直下で読むだけにする場所（古い指定の workspace-write が書けるフォルダごとに付けていた扱い。extends では付かないので足す） */
-const PROTECTED_SUBDIRS = [".git", ".agents", ".codex", ".aws"];
-
 /**
- * 書ける .git（砂場の一覧に入る共有の .git）の中でも読むだけにする場所。フックと設定（core.hooksPath・フィルターなど）は、Kickoff のコアや利用者が
- * git を動かしたときに砂場の外で動くため（Claude Code の砂場も .git/hooks と .git/config をいつも書かせない）。オブジェクト・refs・index は書けるのでコミットはできる
+ * 書けるフォルダの直下で読むだけにする場所のうち、AI の設定の置き場（shared/protectedPlaces.ts。.agents・.codex も入る）のほかのもの
+ * （古い指定の workspace-write が書けるフォルダごとに付けていた .git・.aws。extends では付かないので足す）
  */
-const GIT_PROTECTED = ["hooks", "config"];
+const CODEX_OWN_SUBDIRS = [".git", ".aws"];
 
 /**
  * 書くと次の会話から（git のフックは git を動かしたときに）砂場の外で動く設定になりうる、守る場所（権限プロファイルで読むだけにした場所と同じ）:
- * 作業場所と書けるフォルダの直下の .git・.agents・.codex・.aws、書ける .git のフックと設定。ここへのファイルの変更は権限モードによらず聞く（protectedWrites.ts）。
- * 計画モードはもともと書かせないので空。利用者が砂場なしを選んだら（:danger-full-access。シェルからも書ける）単独の Codex と同じく聞かないので空
+ * 作業場所と書けるフォルダの直下の 3 つの AI の設定の置き場と .git・.aws、書ける .git のフックと設定（Claude Code のサブエージェントのワークツリーは外す）。
+ * ここへのファイルの変更は権限モードによらず聞く（protectedWrites.ts）。計画モードはもともと書かせないので空。
+ * 利用者が砂場なしを選んだら（:danger-full-access。シェルからも書ける）単独の Codex と同じく聞かないので空
  */
-export function codexProtectedDirs(params: ProviderTurnParams): string[] {
-  if (params.permissionMode === "plan" || params.sandboxOff) return [];
-  const writable = writableRootsOf(params);
-  return [
-    ...[params.cwd, ...writable].flatMap((root) => PROTECTED_SUBDIRS.map((sub) => path.join(root, sub))),
-    ...writable.filter((dir) => path.basename(dir) === ".git").flatMap((dir) => GIT_PROTECTED.map((sub) => path.join(dir, sub))),
-  ];
+export function codexProtectedPlaces(params: ProviderTurnParams): ProtectedPlaces {
+  if (params.permissionMode === "plan" || params.sandboxOff) return { paths: [], except: [] };
+  const roots = [params.cwd, ...writableRootsOf(params)];
+  const places = protectedPlacesOf(roots);
+  return { paths: [...new Set([...roots.flatMap((root) => CODEX_OWN_SUBDIRS.map((sub) => path.join(root, sub))), ...places.paths])], except: places.except };
 }
 
 /**
  * 権限プロファイルのファイルの扱い。後に書いたものが同じ場所の前の扱いを上書きする順に並べる:
- * 書けるフォルダの直下の .git など（read）→ 書けるフォルダ（write。共有の .git が入っていれば作業場所の .git も書ける = いまと同じ）
+ * 書けるフォルダの直下の AI の設定の置き場と .git・.aws（read）→ 書けるフォルダ（write。共有の .git が入っていれば作業場所の .git も書ける = いまと同じ。
+ * サブエージェントのワークツリー（.claude/worktrees）も、.claude より深いので書ける）
  * → 書ける .git の中のフックと設定（read）→ 書かせないフォルダ（read。書けるフォルダの中でも深い指定が勝つ）→ 一時フォルダを外す（read）→ Kickoff の保存先（deny）とその中の例外（read・write。
  * 深い指定が浅い deny に勝つので戻せる）→ AI に見せないノート（deny。読みも止める。保存先の中でも例外より深いので勝つ）。
  * 計画モードは書く場所を足さず（:read-only）、deny と保存先の中の例外（read）だけ。ネットワークは絞らない（Kickoff の決まり）
@@ -102,9 +123,11 @@ export function codexFilesystem(params: ProviderTurnParams): Record<string, File
   const entries: Record<string, FileSystemAccess> = {};
   if (params.permissionMode !== "plan") {
     const writable = writableRootsOf(params);
-    for (const root of [params.cwd, ...writable]) for (const sub of PROTECTED_SUBDIRS) entries[path.join(root, sub)] = "read";
+    const roots = [params.cwd, ...writable];
+    for (const root of roots) for (const sub of CODEX_OWN_SUBDIRS) entries[path.join(root, sub)] = "read";
+    for (const place of protectedPlacesOf(roots, { git: false }).paths) entries[place] = "read";
     for (const dir of writable) entries[dir] = "write";
-    for (const dir of writable) if (path.basename(dir) === ".git") for (const sub of GIT_PROTECTED) entries[path.join(dir, sub)] = "read";
+    for (const place of gitProtectedOf(writable)) entries[place] = "read";
     for (const dir of params.sandbox?.readOnlyDirs ?? []) entries[dir] = "read";
     if (tempDirOf(params) !== null) Object.assign(entries, { [SPECIAL_PATHS.slashTmp]: "read", [SPECIAL_PATHS.tmpdir]: "read" });
   }
@@ -179,9 +202,10 @@ const HIDDEN_FROM_COMMANDS = [HOOK_URL_ENV, HOOK_TOKEN_ENV];
 /**
  * thread/start・thread/resume の上書き。承認は on-request、守りは PreToolUse のフック（フックを信頼した覚えは turn.ts が足す）、砂場は権限プロファイル（codexPermissions）。
  * システムプロンプトに足す文は developer_instructions（Codex の既定の指示は残す）。API キーで動かすときは、子プロセスから鍵の環境変数を外す既定を強める。
- * profileName は実行ごとの newCodexProfileName（フックの信頼を聞く一時のスレッドと本物のスレッド・ターンで同じ名前を使う）
+ * profileName は実行ごとの newCodexProfileName（フックの信頼を聞く一時のスレッドと本物のスレッド・ターンで同じ名前を使う）。
+ * stoppedTables は止める作業場所の MCP の表（フックの信頼を聞く一時のスレッドでも起動させない）
  */
-export function threadOverrides(params: ProviderTurnParams, profileName: string): ThreadOverrides {
+export function threadOverrides(params: ProviderTurnParams, profileName: string, stoppedTables: Record<string, Record<string, JsonValue>> = {}): ThreadOverrides {
   const apiKey = params.auth?.mode === "api_key";
   const envSet = shellEnvSet(params);
   const permissions = codexPermissions(params, profileName);
@@ -194,13 +218,11 @@ export function threadOverrides(params: ProviderTurnParams, profileName: string)
     developerInstructions: params.systemPrompt || null,
     config: {
       ...mcpServerOverrides(params.tools ?? [], params.permissionMode),
+      ...stoppedMcpOverrides(stoppedTables),
       ...hookConfig(),
       ...permissions.config,
       "shell_environment_policy.exclude": HIDDEN_FROM_COMMANDS,
-      // 作業フォルダの信頼を毎回こちらから伝える（伝えないと Codex が利用者の config.toml に「信頼済みのプロジェクト」の欄を書き足し続ける）。
-      // 値は Kickoff に登録したプロジェクトを信頼する（リポジトリの .codex/ も読む）。信頼するかどうかの決まりは Claude と共通で、まだ決めていない。
-      // パスに「.」が入っても区切らないよう入れ子で渡す
-      projects: { [params.cwd]: { trust_level: "trusted" } },
+      ...trustedFolder(params.cwd),
       ...(apiKey ? { "shell_environment_policy.ignore_default_excludes": false } : {}),
       ...(Object.keys(envSet).length > 0 ? { "shell_environment_policy.set": envSet } : {}),
     },

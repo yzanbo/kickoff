@@ -38,7 +38,7 @@ export function useComposerSend({
 }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
-  const model = composerModel({ text, attachments: files.attachments.length, uploading: files.uploading, sending, busy: Boolean(port.busy), holdsQueue: Boolean(port.holdsQueue), recording });
+  const model = composerModel({ text, attachments: files.attachments.length, uploading: files.uploading, sending, busy: Boolean(port.busy), holdsQueue: Boolean(port.holdsQueue), recording, blocked: port.blocked !== undefined });
 
   /** 文と添付を action で送る（送れたら空にする。SendCancelled ならやめただけ） */
   async function deliver(message: string, action: (message: OutgoingMessage) => Promise<void>) {

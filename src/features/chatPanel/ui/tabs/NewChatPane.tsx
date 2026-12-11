@@ -14,6 +14,7 @@ import { draftScope } from "@/features/panel/ui";
 import type { SidePanelHandle } from "@/features/chat/ui";
 import { useProjects, useIsCommonProject, ProjectPicker } from "@/features/projects/ui";
 import { groupNameIn, useGroups, GroupPicker } from "@/features/groups/ui";
+import { useTrustGate } from "@/features/projectTrust/ui";
 import { wasFieldRestored } from "@/foundation/ui/hooks/useFieldMemory";
 import { withKey } from "@/foundation/ui/commands";
 
@@ -73,6 +74,8 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
   }, [gone]);
   // 同じ作業場所で作業中のほかのチャットの数（同じファイルを触るとぶつかる。チャットの画面と同じ数え方・同じ知らせ）
   const busyNeighbors = useBusyNeighbors(projectId, workplacePath(place));
+  // プロジェクトの信頼の確かめ（信頼するか決めるまで送れない。新しいワークツリーはまだないので本体の設定で聞く）
+  const trust = useTrustGate({ projectId, worktree: place.kind === "existing" ? place.path : null, provider });
   // 作成先のグループ（作る・名前を変える・消すと、サーバーの知らせで選択肢も直る）
   const groups = useGroups(projectId);
   const groupName = groupNameIn(groups, group);
@@ -166,12 +169,13 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
     >
       {/* 会話が始まったあとのチャット欄と同じく、ピルの列の上に作業中のほかのチャットの知らせ */}
       {!common && <BusyNeighborsNotice count={busyNeighbors} />}
-      {/* 会話が始まったあとのチャット欄と同じピルの列（いまはノートだけ。指示の履歴・ToDo・サブエージェント・子チャットは中身がないので出さない） */}
+      {/* 会話が始まったあとのチャット欄と同じピルの列（ノートと MCP。指示の履歴・ToDo・サブエージェント・子チャットは中身がないので出さない） */}
       <div className="composer-chips">
         {composerPills().map((Pill, i) => (
-          <Pill key={i} projectId={projectId} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
+          <Pill key={i} projectId={projectId} worktree={place.kind === "existing" ? place.path : null} provider={provider} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
         ))}
       </div>
+      {trust.confirm}
       {ready && (
         <ChatProviderContext.Provider value={provider}>
         <Composer
@@ -184,7 +188,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           draft={draft}
           placeholder={withKey("例: ログイン画面を作って", hints)}
           // 定型文の帯・右クリックの帯の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
-          send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: (text) => start(text, []) }}
+          send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: trust.blocked ? undefined : (text) => start(text, []), blocked: trust.blocked }}
           // 音声モード（話して最初の指示を送ると、チャットを作り、できたチャットで音声モードを続ける。送る前に確かめてやめたら何もしない）
           voiceMode={{
             replies: NO_REPLIES,

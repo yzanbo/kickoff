@@ -1,9 +1,12 @@
 // Codex のプロバイダーを偽の app-server で確かめる（本物の codex・アカウントは使わない）
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "vitest";
 import { withGate, type TestGuardMaterials } from "@/app/core/testing/testGate";
 import assert from "node:assert/strict";
 import { fakeCodexServer, type FakeCodexServer } from "@/features/ai/core/testing/fakeStdioServer";
 import { until } from "@/app/core/testing/testCore";
+import { tempDir } from "@/foundation/core/testing/tempDir";
 import type { AgentProvider, ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
 import { HOOK_INACTIVE } from "./hookTrust";
@@ -35,6 +38,20 @@ test("診断に知らせる PID は、この実行で起動した app-server の
   const result = await guardedRun(new CodexProvider({ spawn }), params({ onAgentSpawned: (pid) => pids.push(pid) }), recorder().cb, new AbortController().signal);
   assert.equal(result.status, "completed");
   assert.deepEqual(pids, [321]);
+});
+
+test("MCP の起動の様子: このチャットのスレッドの分だけ知らせる（フックの信頼を聞く一時のスレッドと Kickoff の道具は除く）", async () => {
+  const server = fakeCodexServer();
+  const status = (threadId: string, name: string, state: string) => ({ threadId, name, status: state, error: null, failureReason: null });
+  onTurn(server, (s) => {
+    s.notify("mcpServer/startupStatus/updated", status("thr-probe", "db", "failed"));
+    s.notify("mcpServer/startupStatus/updated", status("thr-1", "kickoff_chat", "ready"));
+    s.notify("mcpServer/startupStatus/updated", status("thr-1", "db", "ready"));
+    complete(s);
+  });
+  const rec = recorder();
+  await new CodexProvider({ spawn: server.spawn }).run(params(), rec.cb, new AbortController().signal);
+  assert.deepEqual(rec.mcps, [[{ name: "db", scope: null, state: "connected", error: null }]]);
 });
 
 test("実行: スレッドを作って指示を送り、返答・コマンドを Claude Code と同じ形の記録にして、ターンの ID を分岐の起点に返す", async () => {
@@ -251,7 +268,15 @@ test("分岐は thread/fork（ターンの ID まで）、手で圧縮は thread
   server.handle("thread/fork", () => ({ thread: { id: "thr-fork" }, model: "gpt-fake" }));
   const provider = new CodexProvider({ spawn: server.spawn });
   assert.equal(await provider.fork("thr-1", "turn-3", "/w"), "thr-fork");
-  assert.deepEqual(server.requests.find((r) => r.method === "thread/fork")!.params, { threadId: "thr-1", lastTurnId: "turn-3", cwd: "/w", excludeTurns: true });
+  // 新しいスレッドも作業場所の設定を読むので、作業と同じく作業フォルダの信頼を伝える
+  assert.deepEqual(server.requests.find((r) => r.method === "thread/fork")!.params, { threadId: "thr-1", lastTurnId: "turn-3", cwd: "/w", excludeTurns: true, config: { projects: { "/w": { trust_level: "trusted" } } } });
+  // 止める MCP は、リポジトリの表を写して止める（作業と同じ）
+  const repo = tempDir();
+  fs.mkdirSync(path.join(repo, ".codex"));
+  fs.writeFileSync(path.join(repo, ".codex/config.toml"), '[mcp_servers.db]\ncommand = "node"\n');
+  await provider.fork("thr-1", "turn-3", repo, { stoppedMcps: [{ file: ".codex/config.toml", name: "db" }] });
+  const config = server.requests.filter((r) => r.method === "thread/fork").at(-1)!.params as { config: Record<string, unknown> };
+  assert.deepEqual(config.config["mcp_servers.db"], { command: "node", enabled: false });
 
   server.handle("thread/compact/start", (p, s) => {
     setImmediate(() => {

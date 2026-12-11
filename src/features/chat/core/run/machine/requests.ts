@@ -3,7 +3,7 @@ import { addAction, addLater, mergeLater, newMessage, reserve, setStops, takeLat
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import { isClearCommand, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
-import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem } from "./outbox";
+import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust } from "./outbox";
 import { providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, Lane, RunEvent } from "./types";
 
@@ -49,13 +49,22 @@ export function sendOf(s: ChatRunState, e: Extract<RunEvent, { type: "send" }>, 
   return { ...s, outbox };
 }
 
-/** 作業していないときに送る（作業中なら 409。チャット欄の /clear は送らずにコンテキストを消去し、送信待ちの次を送る） */
+/**
+ * 作業していないときに送る（作業中なら 409。チャット欄の /clear は送らずにコンテキストを消去し、送信待ちの次を送る）。
+ * プロジェクトの信頼で始められなければ、送信待ちの後ろに入れる（信頼したら送る。信頼の確かめが出る前に送ったもの・AI が作ったチャット・自動の送信）
+ */
 function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effect[]): ChatRunState {
   if (isBusy(s)) return reject(s, effects, 409, "作業中のチャットは送信できません。終わってから（または中断してから）行ってください");
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, HANDOFF_PENDING);
   s = resetHandoffQueue(s, env);
+  const clear = isClearCommand(item.text, item.attachments);
+  const held = clear ? null : heldByTrust(s, env, effects);
+  if (held) {
+    effects.push({ do: "reply", result: "queued", id: item.id });
+    return { ...held, outbox: addLater(held.outbox, item) };
+  }
   effects.push({ do: "reply", result: "sent", id: null });
-  if (!isClearCommand(item.text, item.attachments)) return startItem(s, item, "user", effects);
+  if (!clear) return startItem(s, item, "user", effects);
   s = clearIdle(s, env, effects);
   return pumpLater(s, { ...env, hasSession: false }, effects);
 }
@@ -113,7 +122,7 @@ export function editingOf(s: ChatRunState, lane: Lane, ids: string[], env: Env, 
   // 作業中なら、いまの作業に足せるものを足す（step の終わりの pumpNow）
   const head = s.outbox.now[0];
   if (!head || isBusy(s) || head.post_compact || s.outbox.now.some((m) => editing.includes(m.id))) return s;
-  return deliverNow(s, effects);
+  return deliverNow(s, env, effects);
 }
 
 /** すぐ送る（1 件・まとめて・順に）。引き継ぎを確かめるまで・AI の交代の準備中は 409 */
@@ -135,11 +144,14 @@ export function queueSendOf(s: ChatRunState, e: Extract<RunEvent, { type: "queue
 
 /**
  * 待ちの 1 件をすぐ送る。作業中なら止めずに伝える（足せなければ預かる）。圧縮・消去の行ならすぐ行う（作業中なら、いまのやり取りが終わったらすぐ行うよう、
- * いちばん上へ。作業していなくて会話がなければ 409 で列に残す）。消去はその場で済むので、済んだら送信待ちの次を送る
+ * いちばん上へ。作業していなくて会話がなければ 409 で列に残す）。消去はその場で済むので、済んだら送信待ちの次を送る。
+ * 作業していなくてプロジェクトの信頼で始められなければ 409（列に残す。信頼したら順に送る）
  */
 function sendQueuedNow(s: ChatRunState, id: string, env: Env, effects: Effect[]): ChatRunState {
   const found = s.outbox.later.find((m) => m.id === id);
   if (!found) return reject(s, effects, 404, MISSING);
+  const hold = isBusy(s) ? null : env.trustHold();
+  if (hold) return reject(s, effects, 409, hold.message);
   const action = queueActionOf(found);
   if (action && !providerHandoffAllows(env.providerHandoff, found)) return reject(s, effects, 409, "AI の引き継ぎが終わるまで、この操作はできません");
   if (action && !isBusy(s) && !env.hasSession) return reject(s, effects, 409, NO_SESSION[action]);
@@ -162,6 +174,8 @@ export function compactOf(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
   }
   if (isBusy(s)) return reserveAction(s, "compact", env);
   if (!env.hasSession) return reject(s, effects, 409, NO_SESSION.compact);
+  const hold = env.trustHold();
+  if (hold) return reject(s, effects, 409, hold.message);
   return startCompact(s, env, null, effects);
 }
 

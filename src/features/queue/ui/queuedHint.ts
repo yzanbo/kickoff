@@ -3,7 +3,10 @@ import { QUEUE_ACTION_LABELS, type QueuedMessage } from "@shared/chat/types";
 import { queueActionOf } from "@shared/chat/queueActions";
 import { relayOf } from "@shared/chat/prompts";
 
-/** 案内の分かれ道に使うもの（busy: 作業中・readyForEdit: 次に送る指示を書き直していて送信の準備ができている・held: 起動したときの確かめで送信待ちを聞いている） */
+/**
+ * 案内の分かれ道に使うもの（busy: 作業中・readyForEdit: 次に送る指示を書き直していて送信の準備ができている・
+ * held: 入力欄の上の確かめで決めるまで送らない = 起動したときの確かめで送信待ちを聞いている・プロジェクトの信頼で留めている）
+ */
 interface HintInput {
   busy: boolean;
   readyForEdit?: boolean;
@@ -16,7 +19,7 @@ interface HintInput {
  */
 export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, collapsed, readyForEdit = false, held = false }: HintInput & { collapsed: boolean }): string {
   const stopIndex = stops[0] ?? -1;
-  // 詳しくは上の帯（RestartResumeBanner）に出すので、見出しは短く
+  // 詳しくは入力欄の上の確かめ（RestartResumeBanner・TrustConfirm）に出すので、見出しは短く
   if (held) return "決めるまで送りません";
   if (readyForEdit) return "次の指示の送信準備ができています。書き直しを保存すると送ります";
   if (paused) return collapsed ? "止めています" : busy ? "終わっても送らずに止めておきます" : "止めています。行の「すぐ送る」で 1 件ずつ送れます";

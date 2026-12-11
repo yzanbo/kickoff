@@ -1,6 +1,6 @@
 // AI のつなぎ込みの機能のコアの入口（ほかの機能はここだけを読む）
 export { askSummary, askTitle, canAsk } from "./ask";
-export type { AgentProvider, ApprovalRequest, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, StoreGuard, ToolGate, ToolGateFactory, TurnImage } from "./providers/types";
+export type { AgentProvider, ApprovalRequest, CommandsScope, GateAsk, GateCall, GateOutcome, GuardMaterials, PreCompactRequest, ProjectMcpRef, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SandboxPlan, StoreGuard, ToolGate, ToolGateFactory, TurnImage } from "./providers/types";
 export { askApproval, declinedNote, isAllowed, modeVerdict, permissionOnlyGate, wordsOf } from "./permissionMode";
 export type { UsageMonitor } from "./usage/monitor";
 export type { ProviderKeyVault } from "./providers/keys";
@@ -8,11 +8,12 @@ export { knownModel } from "./providers/modelCatalog";
 export { readBlocked } from "./providers/shared/storeGuard";
 export type { ProjectAiDefaultsStore } from "./db/projectAiDefaults";
 import type { ProviderId } from "@shared/settings/types";
+import type { Project } from "@shared/projects/types";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { SecretCipher } from "@/foundation/core/system/sealedSecret";
 import type { ProjectsApi } from "@/features/projects/core/index";
-import type { AgentProvider } from "./providers/types";
+import type { AgentProvider, CommandsScope } from "./providers/types";
 import { ProviderKeyVault, type ProviderAuth } from "./providers/keys";
 import { UsageMonitor, type UsageFetchers } from "./usage/monitor";
 import { realUsageFetchers } from "./providers/usageFetchers";
@@ -39,7 +40,12 @@ export interface AiApi {
   usage: UsageMonitor;
   /** プロジェクトの AI ごとのチャットの既定（新しいチャット・子チャット・AI の切り替えが選択を決めるときに読む） */
   defaults: ProjectAiDefaultsStore;
+  /** / のコマンドを聞くときの作業場所の扱いを決める関数を受ける（projectTrust が createProjectTrust の中で登録する。なければ、いつも作業場所の設定を読む） */
+  provideCommandsScope(fn: CommandsScopeOf): void;
 }
+
+/** / のコマンドを聞くときの作業場所の扱い（workdir はそのプロジェクトの作業場所のフォルダ・provider は聞く AI） */
+export type CommandsScopeOf = (project: Project, workdir: string, provider: ProviderId) => CommandsScope;
 
 /** AI のつなぎ込み（プロバイダー・API キー・使用状況。使用枠の見張りは待ち受けのあとに始める） */
 export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv): CoreFeature<AiApi> {
@@ -47,11 +53,12 @@ export function createAi(k: Kernel, deps: { projects: ProjectsApi }, env: AiEnv)
   const providers = env.providers((id) => keys.authFor(id));
   const usage = new UsageMonitor(k.bus, env.usage ?? realUsageFetchers(providers));
   const defaults = createProjectAiDefaultsStore(k.db, (e) => k.bus.publish(e));
+  let commandsScope: CommandsScopeOf = () => ({ workplace: true, stoppedMcps: [] });
   return {
     name: "ai",
-    api: { providers, keys, usage, defaults },
+    api: { providers, keys, usage, defaults, provideCommandsScope: (fn) => (commandsScope = fn) },
     aiTools: [usageToolGroup(usage)],
-    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true) }) }],
+    routes: [aiDefaultsRoutes({ defaults, projectParam: deps.projects.param }), usageRoutes({ usage }), { legacy: (app) => providerRoutes(app, { store: { settings: k.settings, projects: deps.projects.store }, providers, providerKeys: keys, bus: k.bus, loggedIn: (id) => void usage.refresh(id, true), commandsScope: (...args) => commandsScope(...args) }) }],
     start: () => usage.start(),
     stop: () => usage.stop(),
   };

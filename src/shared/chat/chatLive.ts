@@ -30,8 +30,8 @@ export type ProviderHandoff = { state: HandoffState; provider: ProviderId };
 /** 作業の終わりの予約の種類（いまは AI が予約した作業場所の移動だけ） */
 const TURN_END_KINDS = ["workplace_move"] as const;
 
-/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ） */
-const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold"] as const;
+/** 送信待ちの頭が待っている理由（作業中 / 止めている・線で待つ / Kickoff が止めた / AI の引き継ぎ / 書き直し / 起動したときの確かめ / プロジェクトの信頼） */
+const QUEUE_WAIT_REASONS = ["busy", "paused", "recovery", "handoff", "editing", "hold", "trust"] as const;
 
 /** 通信が切れて止まったチャットの、つながったら自動で再開するのを待っている状態（保存しない） */
 export interface ReconnectState {

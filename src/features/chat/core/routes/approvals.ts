@@ -1,7 +1,8 @@
 // 回答待ちのルート（取り決めは @shared/chat/contract.ts の approvalContract）: ツールの承認依頼・AI からの質問・再開するかの確かめ（一覧と回答）
 import { z } from "zod";
 import { approvalContract } from "@shared/chat/contract";
-import type { ApprovalDecision, ApprovalDecisionBody } from "@shared/chat/approvalTypes";
+import { answeredByCard, type ApprovalDecision, type ApprovalDecisionBody } from "@shared/chat/approvalTypes";
+import { Conflict } from "@/foundation/core/errors";
 import type { ChatRouteDeps } from "./deps";
 import { implement } from "@/foundation/core/http/implement";
 import { attachmentsSchema } from "./schemas";
@@ -26,6 +27,8 @@ export function approvalRoutes({ approvals, attachments: files }: Pick<ChatRoute
     "POST /api/approvals/:approvalId": {
       body: decisionSchema,
       run: async ({ approvalId, body }) => {
+        // プロジェクトの信頼は入力欄の上の信頼の確かめで答える（カードの答えでは信頼を決めない。カードを描かない古い画面から答えられても、止めた送信待ちが宙に浮かないように）
+        if (approvals.list().some((a) => a.id === approvalId && !answeredByCard(a))) throw new Conflict("プロジェクトの信頼は、チャットの入力欄の上の信頼の確かめで答えてください");
         let decision: ApprovalDecision = body;
         // 「その他」に添えた添付は、回答の文にパスを書き添えてから渡す（Claude Code には文字の回答しか渡せない）
         if (body.action === "answer" && body.attachments) {

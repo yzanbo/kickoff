@@ -3,7 +3,8 @@ import { realPathLoose } from "@/foundation/core/system/paths";
 import { PLAN_MODE_DECLINED } from "@/features/ai/core/permissionMode";
 import type { ProviderCallbacks, ProviderTurnParams } from "@/features/ai/core/providers/types";
 import { hookDeny, patchPaths, type PreToolUseInput } from "./hooks";
-import { askProtectedWrite, protectedTargets } from "./protectedWrites";
+import { askProtectedWrite } from "@/features/ai/core/providers/shared/protectedPlaces";
+import { protectedTargets } from "./protectedWrites";
 
 /**
  * Codex の PreToolUse フックの判定。Claude Code の PreToolUse と同じく、流す前に守りを当てる:

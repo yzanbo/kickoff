@@ -3,8 +3,9 @@
 import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
 import type { Chat, ChatStatus } from "@shared/chat/types";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { Project } from "@shared/projects/types";
-import type { PreCompactRequest, ProviderCallbacks, ProviderTurnResult, SandboxPlan, ToolGate, TurnImage } from "@/features/ai/core/index";
+import type { PreCompactRequest, ProjectMcpRef, ProviderCallbacks, ProviderTurnResult, SandboxPlan, ToolGate, TurnImage } from "@/features/ai/core/index";
 import type { TurnKind } from "@/features/chat/core/run/machine/types";
 import type { TurnMarks } from "@/features/chat/core/run/machine/marks";
 import type { PromptSection } from "@/features/chat/core/prompt/sections";
@@ -81,6 +82,8 @@ export interface TurnParts {
   writableDirs?: string[];
   /** AI に読ませない場所（AI に見せないノート）。ほかの contributor が出しても、その中は読める・書ける場所から外す */
   hiddenDirs?: string[];
+  /** この実行では起動させない作業場所の MCP サーバー（ProviderTurnParams.stoppedMcps。出したものを全部つなぐ） */
+  stoppedMcps?: ProjectMcpRef[];
   promptSections?: PromptSection[];
   /** 指示に添える文脈（家系 10 → 作業場所の移動の知らせ 20 → 一度だけ添える知らせ 30 → タスク 65 の順につなぐ） */
   turnContext?: string | null;
@@ -95,6 +98,8 @@ export interface TurnParts {
   around?: (run: TurnRun) => Promise<ProviderTurnResult>;
   /** 記録を足したとき（AI が出した記録） */
   onRecord?: (event: ChatEvent) => void;
+  /** AI が MCP サーバーの様子を知らせたとき（ProviderCallbacks.mcpStatus。丸ごと） */
+  onMcpStatus?: (servers: McpServerStatus[]) => void;
 }
 
 export interface TurnContributor {

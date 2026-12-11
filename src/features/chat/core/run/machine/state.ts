@@ -9,7 +9,7 @@ export const noCompaction = (): Compaction => ({ awaiting: false, afterTurn: fal
 
 /** 作業していない状態（保存した出す箱を読み戻すときは restoreOutbox の形で） */
 export function initialRunState(saved: Outbox | null = null): ChatRunState {
-  return { phase: { kind: "idle" }, outbox: saved ? restoreOutbox(saved) : EMPTY_OUTBOX, editing: { now: [], later: [] }, gates: { recovery: null, restart: null } };
+  return { phase: { kind: "idle" }, outbox: saved ? restoreOutbox(saved) : EMPTY_OUTBOX, editing: { now: [], later: [] }, gates: { recovery: null, restart: null, trust: false } };
 }
 
 /** 作業中の段階（作業していなければ null） */

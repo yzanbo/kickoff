@@ -154,7 +154,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   const keys = useComposerKeys({ busy: send.busy, onStop: send.stopping ? ignoreStop : send.stop, options });
   // 下の行を 1 行に収める段階（入らなくなったらアイコンだけにする。中身の幅が変わるものが変わったら測り直す）
   const { ref: barRef, className: barClass } = useComposerBarFit(
-    [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.label, options?.model, options?.effort, options?.permission, options?.fastMode].join("|"),
+    [send.busy, send.stopping, keys.stopArmed, sender.queueing, send.holdsQueue, send.compacting, compact, send.blocked ?? send.label, options?.model, options?.effort, options?.permission, options?.fastMode].join("|"),
   );
 
   /**
@@ -225,7 +225,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
           canSend={sender.canSend}
           recording={field.voice.recording}
           hasContent={sender.hasContent}
-          sendLabel={send.label}
+          sendLabel={send.blocked ?? send.label}
           sendCommand={fieldKeys.submit}
           onSubmit={() => field.submit("plain")}
           plain={send.compacting}
