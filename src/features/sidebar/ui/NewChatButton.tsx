@@ -2,6 +2,8 @@ import { SquarePen } from "lucide-react";
 import { KeyHint, useCommandShortcut } from "@/foundation/ui/commands";
 import { NewChatPlaceBadges, useNewChatPlace } from "@/features/chat/ui";
 import { useProjects } from "@/features/projects/ui";
+import { useSetting } from "@/foundation/ui/hooks/useSetting";
+import { storage } from "./storage";
 
 /** 新しいチャットの項目（chatPanel が一覧に入れる。行の中のバッジと読み上げに、いまのキーを出す） */
 const NEW_CHAT_COMMAND = "chat.new";
@@ -15,6 +17,9 @@ const NEW_CHAT_COMMAND = "chat.new";
  */
 export function NewChatButton({ projectId, onClick }: { projectId: number | undefined; onClick: () => void }) {
   const keys = useCommandShortcut(NEW_CHAT_COMMAND)?.aria ?? undefined;
+  // 隠すのは行だけ（⌘N の受け手は chatPanel の項目なので、隠してもキーは効く）
+  const [shown] = useSetting(storage.settings.newChatShown);
+  if (!shown) return null;
   if (projectId === undefined) {
     return (
       <button className="nav-row" aria-keyshortcuts={keys} onClick={onClick}>

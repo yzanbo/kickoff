@@ -17,6 +17,8 @@ export const storage = defineSettings("sidebar", {
   layout: choice(["slide", "stack", "rail"], "rail"),
   /** しまった（アーカイブした）プロジェクトもサイドバーの下に出すか */
   showArchivedProjects: flag(),
+  /** 上の「新しいチャット」の行を出すか（隠しても ⌘N・見出しの＋・右クリックで始められる。検索の行は隠さず、上の行の右クリックの入口に残す） */
+  newChatShown: flag(true),
   /** 上の「全」の行（projects の表 allViews の id）ごとに出すか（既定と違うものだけ。ないものは表の defaultShown。allViewRowsModel.ts） */
   allViewsShown: record((v): v is boolean => typeof v === "boolean"),
   /** プロジェクトごとに最後に見ていた画面（URL のハッシュ。横スライドで戻ってきたときに開く。アプリを閉じるまで） */
