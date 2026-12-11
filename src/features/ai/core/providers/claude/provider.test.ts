@@ -2,6 +2,7 @@
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { ApprovalReply } from "@shared/ai/approvals";
 import { PERMISSION_MODES } from "@shared/settings/types";
@@ -300,6 +301,22 @@ test("分岐: fork は forkSession を upToMessageId 付きで呼び、新しい
   const fake = fakeClaudeSdk();
   assert.equal(await provider(fake).fork("s-1", "m-9", "/w"), "forked-1");
   assert.deepEqual(fake.forks, [{ sessionId: "s-1", dir: "/w", upToMessageId: "m-9" }]);
+});
+
+test("/ のコマンド: 作業場所を読まない扱いなら一時フォルダで自分の設定だけを読み、読むなら作業場所ですべての設定を読んで、止める .mcp.json の MCP を設定で止める", async () => {
+  const fake = fakeClaudeSdk();
+  const claude = provider(fake);
+  const db = { file: ".mcp.json", name: "db" };
+  await claude.commands("/w", { workplace: false, stoppedMcps: [db] });
+  await claude.commands("/w", { workplace: true, stoppedMcps: [] });
+  await claude.commands("/w", { workplace: true, stoppedMcps: [db, { file: ".codex/config.toml", name: "x" }] });
+  const places = fake.queries.map(({ options }) => ({ cwd: options.cwd, settingSources: options.settingSources, settings: options.settings }));
+  assert.deepEqual(places, [
+    { cwd: os.tmpdir(), settingSources: ["user"], settings: undefined },
+    { cwd: "/w", settingSources: ["user", "project", "local"], settings: undefined },
+    { cwd: "/w", settingSources: ["user", "project", "local"], settings: { disabledMcpjsonServers: ["db"] } },
+  ]);
+  assert.ok(fake.queries.every((q) => q.closed), "聞き終えたら閉じる");
 });
 
 test("1 回だけ聞く: 軽い = haiku・ふつう = sonnet を model に渡し、会話記録を残さず、終わったら閉じる", async () => {

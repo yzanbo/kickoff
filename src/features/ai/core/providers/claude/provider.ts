@@ -9,8 +9,8 @@ import { EFFORT_LEVELS, type EffortLevel } from "@shared/settings/types";
 import { agentEnv } from "./env";
 import { authStatusPlan, type ClaudeAuthStatus } from "./internals";
 import { subagentLogOf } from "./subagentLog";
-import { withIdleSession } from "./idleSession";
-import type { AgentProvider, AskModel, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SubagentLogItem, WriteExceptions } from "@/features/ai/core/providers/types";
+import { commandsSessionOf, withIdleSession } from "./idleSession";
+import type { AgentProvider, AskModel, CommandsScope, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SubagentLogItem, WriteExceptions } from "@/features/ai/core/providers/types";
 import { runCommand } from "@/foundation/core/system/exec";
 import { CLEAR_COMMAND_DESCRIPTION } from "@shared/ai/commands";
 import { claudeEffortDefault } from "./effortDefault";
@@ -81,10 +81,10 @@ export class ClaudeProvider implements AgentProvider {
   }
 
   /**
-   * チャット欄の / で出すコマンド。プロジェクトの設定（.claude/commands・スキル・プラグイン）も読むよう、cwd とすべての設定を渡す。
+   * チャット欄の / で出すコマンド。作業場所の設定を読んでよければ（scope）、プロジェクトの設定（.claude/commands・スキル・プラグイン）も読むよう、cwd とすべての設定を渡す（commandsSessionOf）。
    * ターミナルの画面でしか意味のないコマンド（終了・見た目の切り替えなど）は出さない
    */
-  async commands(cwd: string): Promise<SlashCommandOption[]> {
+  async commands(cwd: string, scope: CommandsScope): Promise<SlashCommandOption[]> {
     return this.withIdleSession(
       async (q) =>
         (await q.supportedCommands())
@@ -93,7 +93,7 @@ export class ClaudeProvider implements AgentProvider {
           // /clear は Kickoff が受け取ってコンテキスト消去にするので、説明もその動きにする
           .map((c) => ({ name: c.name, description: c.name === "clear" ? CLEAR_COMMAND_DESCRIPTION : c.description, argument_hint: c.argumentHint ?? "" }))
           .sort((a, b) => a.name.localeCompare(b.name)),
-      { cwd, settingSources: ["user", "project", "local"] },
+      commandsSessionOf(cwd, scope),
     );
   }
 

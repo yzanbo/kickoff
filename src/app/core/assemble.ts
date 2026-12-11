@@ -127,7 +127,7 @@ export function assembleCore(k: Kernel, env: CoreEnv, prepared: CorePrepared = {
   const providerSwitch = slot("providerSwitch", () => createProviderSwitch(k, { chat: chat().api, uploads: attachments().api.uploads, providerHandoffs: providerHandoffs() }));
   const workplaceMove = slot("workplaceMove", () => createWorkplaceMove(k, { chat: chat().api, ai: ai().api, projects: projects().api, uploads: attachments().api.uploads }));
   const queue = slot("queue", () => createQueue({ chat: chat().api }));
-  const projectTrust = slot("projectTrust", () => createProjectTrust(k, { projects: projects().api, chat: chat().api }));
+  const projectTrust = slot("projectTrust", () => createProjectTrust(k, { projects: projects().api, ai: ai().api, chat: chat().api }));
   const files = slot("files", () => createFiles(k, { trash: trash().api, projects: projects().api, chat: chat().api }));
   const git = slot("git", () => createGit(k, { projects: projects().api, chat: chat().api, trash: trash().api }));
   const docker = slot("docker", () => createDocker(k, { projects: projects().api, guard: guard().api }, { engine: env.platformParts.dockerEngine, ...env.docker }));

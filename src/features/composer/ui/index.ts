@@ -12,6 +12,7 @@ export { useSendKeyHints } from "./useSendKeyHints";
 export { composerKeys } from "./keys";
 export { useDraftFiles } from "./useDraftFiles";
 export { useEditHold } from "./useEditHold";
+export { refreshSlashCommands } from "./suggest/useSuggest";
 export { AttachButton } from "./AttachButton";
 export { PendingFileChips } from "./PendingFileChips";
 export { Composer } from "./Composer";

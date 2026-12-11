@@ -1,4 +1,4 @@
-import type { AgentProvider, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
+import type { AgentProvider, CommandsScope, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
 import type { McpServerStatus } from "@shared/ai/mcpStatus";
@@ -239,11 +239,13 @@ export class FakeProvider extends FakeProviderBase {
     if (typeof this.askReply === "function") return this.askReply(prompt);
     return this.askReply ?? `答え: ${prompt.split("\n").at(-1)}`;
   }
-  /** チャット欄の / のコマンド（返すものと、調べた作業フォルダ） */
+  /** チャット欄の / のコマンド（返すものと、調べた作業フォルダ・作業場所の扱い） */
   commandList: SlashCommandOption[] = [];
   lastCommandsCwd = "";
-  async commands(cwd: string) {
+  lastCommandsScope: CommandsScope | null = null;
+  async commands(cwd: string, scope: CommandsScope) {
     this.lastCommandsCwd = cwd;
+    this.lastCommandsScope = scope;
     return this.commandList;
   }
 }

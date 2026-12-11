@@ -75,3 +75,27 @@ test("形の違う本文・ないプロジェクトは断り、共通は信頼�
   assert.match(errorOf(refused), /共通は/);
   assert.deepEqual((await api("GET /api/projects/:projectId/trust/found", { params: { projectId: common.id } })).body.places, []);
 });
+
+test("/ のコマンド: 始めさせない作業場所（まだ聞いていない・信頼していない）では作業場所の設定を読まずに聞き、信頼したら読む。増えた MCP は止めて読み、扱いが変われば取り直す", async () => {
+  const ctx = setup({ features: ["projectTrust"] });
+  const { api, call, project, provider } = ctx;
+  provider.commandList = [{ name: "review", description: "", argument_hint: "" }];
+  const params = { projectId: project.id };
+  /** その AI の / のコマンドを聞き、プロバイダーに渡った作業場所の扱いを返す */
+  const scopeOf = async (ai: string) => {
+    provider.lastCommandsScope = null;
+    const res = await call("GET", `/api/projects/${project.id}/commands?provider=${ai}`);
+    assert.deepEqual(res.body, provider.commandList);
+    return provider.lastCommandsScope;
+  };
+  writeMcpJson(project.repo_path, ["db"]);
+  assert.deepEqual(await scopeOf("claude"), { workplace: false, stoppedMcps: [] });
+  await api("PUT /api/projects/:projectId/trust", { params, body: { trust: "trusted", mcps: [{ file: ".mcp.json", name: "db" }] } });
+  assert.deepEqual(await scopeOf("claude"), { workplace: true, stoppedMcps: [] });
+  writeMcpJson(project.repo_path, ["db", "web"]);
+  assert.deepEqual(await scopeOf("claude"), { workplace: true, stoppedMcps: [{ file: ".mcp.json", name: "web" }] });
+  // 同じ扱いなら覚えた一覧を使う（プロバイダーに聞き直さない）
+  assert.equal(await scopeOf("claude"), null);
+  await api("PUT /api/projects/:projectId/trust", { params, body: { trust: "untrusted", mcps: [] } });
+  assert.deepEqual(await scopeOf("codex"), { workplace: false, stoppedMcps: [] });
+});

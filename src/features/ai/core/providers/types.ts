@@ -31,8 +31,8 @@ export interface AgentProvider {
   usage?(): Promise<ProviderUsage>;
   /** チャット欄で選べるモデルの一覧 */
   models?(): Promise<ModelOption[]>;
-  /** チャット欄の / で出すコマンド（cwd のプロジェクトのコマンド・スキルも含む） */
-  commands?(cwd: string): Promise<SlashCommandOption[]>;
+  /** チャット欄の / で出すコマンド（scope が作業場所の設定を読むとするときだけ、cwd のプロジェクトのコマンド・スキルも含む） */
+  commands?(cwd: string, scope: CommandsScope): Promise<SlashCommandOption[]>;
   /**
    * ツールを使わずに 1 回だけ聞いて、答えの文を返す（チャットの名前・ノートの要約と AI の整理。チャットの記録には残さない。ask.ts）。
    * model: 軽い問い合わせは light（既定）、文を書き直すなど質が要るものは standard
@@ -318,6 +318,16 @@ export interface ApprovalRequest {
 export interface ProjectMcpRef {
   file: string;
   name: string;
+}
+
+/**
+ * / のコマンドを聞くときの作業場所の扱い（プロジェクトの信頼が実行の門と同じ決まりで決める）。
+ * workplace: false は始めさせないプロジェクト（信頼していない・まだ聞いていない）で、作業場所の設定を読まない（AI の CLI が起動のときにリポジトリのフック・MCP サーバーを動かしうるため）。
+ * stoppedMcps は読むときに止める作業場所の MCP（ProviderTurnParams.stoppedMcps と同じ）
+ */
+export interface CommandsScope {
+  workplace: boolean;
+  stoppedMcps: ProjectMcpRef[];
 }
 
 /** 作業中のチャットへの操作（ストリーミング入力が開いている間だけ） */

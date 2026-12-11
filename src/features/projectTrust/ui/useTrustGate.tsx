@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { providerCan } from "@shared/ai/providers";
 import { blockReason } from "@shared/projectTrust/banner";
-import { mcpKey, trustBannerOf } from "@shared/projectTrust/found";
+import { mcpKey, startHoldOf, stoppedMcpsOf, trustBannerOf, type TrustInput } from "@shared/projectTrust/found";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
+import { refreshSlashCommands } from "@/features/composer/ui";
 import { TrustBanner } from "./TrustBanner";
 import { chatMcpsStore, foundStore, placeKey, projectTrustStore } from "./trustStores";
 
@@ -31,9 +32,24 @@ export function useTrustGate(place: TrustPlace): TrustGate {
   const trust = useKeyedStore(projectTrustStore, place.projectId).data;
   const found = useKeyedStore(foundStore, placeKey(place.projectId, place.worktree)).data;
   const stopped = useKeyedStore(chatMcpsStore, place.chatId).data?.stopped;
-  if (!trust || !found) return { banner: null, blocked: undefined };
-  const input = { trust: trust.trust, found, decisions: trust.mcps, provider: place.provider, stopsEach: providerCan(place.provider, "mcp_stop_each") };
+  const input: TrustInput | null = trust && found ? { trust: trust.trust, found, decisions: trust.mcps, provider: place.provider, stopsEach: providerCan(place.provider, "mcp_stop_each") } : null;
+  useCommandsRefresh(place.projectId, input);
+  if (!input) return { banner: null, blocked: undefined };
   const banner = trustBannerOf(input, new Set((stopped ?? []).map(mcpKey)));
   const label = PROVIDER_LABELS[place.provider];
-  return { banner: banner && <TrustBanner projectId={place.projectId} banner={banner} found={found} providerLabel={label} />, blocked: blockReason(banner, label) };
+  return { banner: banner && <TrustBanner projectId={place.projectId} banner={banner} found={input.found} providerLabel={label} />, blocked: blockReason(banner, label) };
+}
+
+/**
+ * 作業場所の設定を読むか・止める MCP（コアが / のコマンドを聞くときの扱いと同じ決まり）が変わったら、入力欄の / のコマンドを取り直す
+ * （設定を読まずに聞いた一覧を、信頼した後も使い続けないため。届いた最初の値では取り直さない）
+ */
+function useCommandsRefresh(projectId: number, input: TrustInput | null): void {
+  const scope = input === null ? null : startHoldOf(input) ? "outside" : stoppedMcpsOf(input).map(mcpKey).sort().join("\n");
+  const last = useRef(scope);
+  useEffect(() => {
+    if (scope === null) return;
+    if (last.current !== null && last.current !== scope) refreshSlashCommands(projectId);
+    last.current = scope;
+  }, [projectId, scope]);
 }

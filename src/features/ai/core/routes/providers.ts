@@ -3,9 +3,10 @@ import { z } from "zod";
 import type { Bus } from "@/foundation/core/bus";
 import type { Kernel } from "@/foundation/core/kernel";
 import type { ProjectStore } from "@/features/projects/core/index";
-import type { AgentProvider } from "@/features/ai/core/providers/types";
+import type { AgentProvider, CommandsScope } from "@/features/ai/core/providers/types";
 import type { ProviderKeyVault } from "@/features/ai/core/providers/keys";
 import type { SlashCommandOption, ProviderLoginStart } from "@shared/ai/types";
+import type { Project } from "@shared/projects/types";
 import { PROVIDER_IDS, type ProviderId } from "@shared/settings/types";
 import { ttlCache } from "@/foundation/core/system/ttlCache";
 import { lookups } from "@/foundation/core/http/lookups";
@@ -17,7 +18,22 @@ import { createLoginSessions } from "@/features/ai/core/loginSessions";
 /** 外部 CLI（Claude などのプロバイダー・gh）の状態、チャット欄のモデルの一覧・/ のコマンド・既定の推論の深さ */
 export function providerRoutes(
   app: Hono,
-  { store, providers, providerKeys, bus, loggedIn }: { store: Pick<Kernel, "settings"> & { projects: ProjectStore }; providers: Record<ProviderId, AgentProvider>; providerKeys: ProviderKeyVault; bus: Bus; loggedIn?: (id: ProviderId) => void },
+  {
+    store,
+    providers,
+    providerKeys,
+    bus,
+    loggedIn,
+    commandsScope,
+  }: {
+    store: Pick<Kernel, "settings"> & { projects: ProjectStore };
+    providers: Record<ProviderId, AgentProvider>;
+    providerKeys: ProviderKeyVault;
+    bus: Bus;
+    loggedIn?: (id: ProviderId) => void;
+    /** / のコマンドを聞くときの作業場所の扱い（プロジェクトの信頼が決める。AiApi.provideCommandsScope） */
+    commandsScope: (project: Project, workdir: string, provider: ProviderId) => CommandsScope;
+  },
 ) {
   const { withWorkdir } = lookups(store);
 
@@ -62,16 +78,21 @@ export function providerRoutes(
   app.get("/api/projects/:id/effort-default", withWorkdir, async (c) => c.json((await providers.claude.effortDefault?.(c.req.query("model") || null, c.var.workdir)) ?? { effort: null, source: null }));
 
   // チャット欄の / で出すコマンド（AI と作業場所ごと。プロジェクトのコマンド・スキルも含むので、作業場所のフォルダで調べる。数分はとっておく）。
-  // ?provider= はチャットの AI（省けばプロジェクトの既定の AI。チャットの AI はプロジェクトの既定と違うことがある）
+  // ?provider= はチャットの AI（省けばプロジェクトの既定の AI。チャットの AI はプロジェクトの既定と違うことがある）。
+  // 信頼していない・まだ聞いていないプロジェクトでは作業場所の設定を読まずに調べる（CommandsScope）。扱いが変われば別の一覧として取り直す
   const commandCache = ttlCache<string, SlashCommandOption[]>({ ms: 5 * 60_000 });
   app.get("/api/projects/:id/commands", withWorkdir, async (c) => {
     const { project, workdir: cwd } = c.var;
     const provider = z.enum(PROVIDER_IDS).optional().parse(c.req.query("provider") || undefined) ?? project.provider;
-    const key = `${provider}:${cwd}`;
+    const scope = commandsScope(project, cwd, provider);
+    const key = `${provider}:${cwd}:${scopeKey(scope)}`;
     const cached = commandCache.get(key);
     if (cached) return c.json(cached);
-    const commands = (await providers[provider].commands?.(cwd)) ?? [];
+    const commands = (await providers[provider].commands?.(cwd, scope)) ?? [];
     if (commands.length > 0) commandCache.set(key, commands);
     return c.json(commands);
   });
 }
+
+/** 作業場所の扱いの見分け（読まない・読んで止める MCP の組。並びによらない） */
+const scopeKey = (scope: CommandsScope): string => (scope.workplace ? scope.stoppedMcps.map((m) => `${m.file}\t${m.name}`).sort().join("\n") : "outside");

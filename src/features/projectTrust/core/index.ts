@@ -2,19 +2,20 @@
 import { mcpKey } from "@shared/projectTrust/found";
 import type { CoreFeature } from "@/foundation/core/feature";
 import type { Kernel } from "@/foundation/core/kernel";
+import type { AiApi } from "@/features/ai/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { ProjectsApi } from "@/features/projects/core/index";
 import { createTrustStore } from "./db/trust";
-import { trustChecker, trustGate } from "./gate";
+import { commandsScope, placeChecker, trustChecker, trustGate } from "./gate";
 import { trustTurnParts } from "./turnParts";
 import { trustRoutes } from "./routes";
 import { trustService } from "./service";
 import { chatMcpsMemory } from "./chatMcps";
 
-/** プロジェクトの信頼: 表と、帯で答えるルートと、実行の門（信頼していない・まだ聞いていないプロジェクトでは AI を始めない） */
+/** プロジェクトの信頼: 表と、帯で答えるルートと、実行の門（信頼していない・まだ聞いていないプロジェクトでは AI を始めず、/ のコマンドも作業場所の設定を読まずに聞く） */
 export function createProjectTrust(
   k: Kernel,
-  deps: { projects: Pick<ProjectsApi, "param" | "store">; chat: Pick<ChatApi, "chatParam" | "provideTrustGate" | "addTurnContributor" | "runner" | "onForget"> },
+  deps: { projects: Pick<ProjectsApi, "param" | "store">; ai: Pick<AiApi, "provideCommandsScope">; chat: Pick<ChatApi, "chatParam" | "provideTrustGate" | "addTurnContributor" | "runner" | "onForget"> },
 ): CoreFeature {
   const publish = (event: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(event);
   const store = createTrustStore(k.db, publish);
@@ -36,8 +37,10 @@ export function createProjectTrust(
       startUsed(projectId);
     },
   });
-  const check = trustChecker(service, projectOf);
+  const checkPlace = placeChecker(service);
+  const check = trustChecker(checkPlace, projectOf);
   deps.chat.provideTrustGate(trustGate(check));
+  deps.ai.provideCommandsScope(commandsScope(checkPlace));
   deps.chat.addTurnContributor(trustTurnParts(check, mcps));
   deps.chat.onForget((chatId) => mcps.forget(chatId));
   // MCP のつなぎ直しは作業中のチャットの AI に頼むだけ（結果は AI が知らせる様子で届く）
