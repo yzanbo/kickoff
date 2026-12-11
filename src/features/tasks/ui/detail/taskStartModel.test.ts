@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { makeProviderStatus } from "@shared/ai/testing";
 import { makeChat, makeChatTask } from "@shared/chat/testing";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { branchAskProviderOf, placeChoiceOf, placeOf, startButtonLabel, startChatsOf, startPlanOf, startTitleOf, targetOf, taskBranchName, taskWorktreeLabel, taskWorktreeOf } from "./taskStartModel";
@@ -54,10 +55,15 @@ test("ブランチの初めの名前は番号入りで、ワークツリーが�
   assert.equal(taskBranchName(12345, []), "task/12345");
 });
 
-test("ブランチの名前を聞く AI: 頼む先のチャットの AI、新しいチャットならプロジェクトの AI。プロジェクトをまだ読んでいなければ null", () => {
-  assert.equal(branchAskProviderOf(makeChat(1, { provider: "codex" }), "claude"), "codex");
-  assert.equal(branchAskProviderOf(null, "gemini"), "gemini");
-  assert.equal(branchAskProviderOf(null, undefined), null);
+test("ブランチの名前を聞く AI: 頼む先のチャットの AI、新しいチャットならプロジェクトの AI。コアが ask できると返したものだけ（状態をまだ読んでいなければ null）", () => {
+  const statuses = [makeProviderStatus("claude", { capabilities: ["ask"] }), makeProviderStatus("codex", { capabilities: ["ask", "fork"] }), makeProviderStatus("copilot")];
+  assert.equal(branchAskProviderOf(makeChat(1, { provider: "codex" }), "claude", statuses), "codex");
+  assert.equal(branchAskProviderOf(null, "claude", statuses), "claude");
+  // 試験の設定がなく本物でない AI（コアの capabilities に ask がない）・状態のない AI・まだ読んでいない
+  assert.equal(branchAskProviderOf(null, "copilot", statuses), null);
+  assert.equal(branchAskProviderOf(null, "gemini", statuses), null);
+  assert.equal(branchAskProviderOf(null, "claude", undefined), null);
+  assert.equal(branchAskProviderOf(null, undefined, statuses), null);
 });
 
 test("始める手順: 新しいチャット・いまあるチャット（新しいワークツリーへ移すならブランチ）。頼む文・ブランチが空なら始められない", () => {

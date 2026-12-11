@@ -9,6 +9,7 @@ import { showToast } from "@/foundation/ui/kit/toast";
 import { useWorktrees } from "@/foundation/ui/workplace/worktreesStore";
 import { workplaceMoveBlock } from "@/features/workplaceMove/ui";
 import { useProjects } from "@/features/projects/ui";
+import { useProviders } from "@/features/ai/ui";
 import { tasksApi } from "@/features/tasks/ui/api";
 import { useTaskPrompts } from "@/features/tasks/ui/stores";
 import { startInChat, startInNewChat } from "./startTask";
@@ -47,6 +48,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   // ブランチの名前を AI に聞いている間（ボタンを待ちの形にする。ポップオーバーを閉じても答えは欄に入れる）
   const [suggesting, setSuggesting] = useState(false);
   const { projectsById } = useProjects();
+  const providers = useProviders({ active: true });
   const [edited, setEdited] = useState<{ kind: TaskPromptKind; text: string } | null>(null);
   const action = useAction<"start">();
 
@@ -63,7 +65,7 @@ export function useTaskStart(projectId: number, detail: TaskDetail) {
   const initialBranch = taskBranchName(task.number, worktrees?.map((w) => w.branch) ?? []);
   const branch = branchDraft ?? initialBranch;
   // ブランチの名前を聞く AI（頼む先のチャットの AI・新しいチャットならプロジェクトの AI。名前を聞けない AI なら null でボタンを出さない）
-  const askProvider = branchAskProviderOf(chat, projectsById.get(projectId)?.provider);
+  const askProvider = branchAskProviderOf(chat, projectsById.get(projectId)?.provider, providers.data);
 
   /** ブランチの名前の案を AI に 1 回だけ聞いて欄に入れる（ワークツリーが使っている名前なら -2・-3。失敗したら欄は変えずに短く知らせる） */
   const suggestBranch = () => {

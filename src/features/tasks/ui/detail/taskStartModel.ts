@@ -1,7 +1,7 @@
 // 1 件の画面のボタン（調べる・実行する・続ける・レビューを頼む）のポップオーバーの計算: 見出し・頼む先のチャット・作業場所（実行したワークツリー）・ブランチの初めの名前・始めるボタンの名前・始める手順
 import type { TaskState } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
-import { providerCan } from "@shared/ai/providers";
+import type { ProviderStatus } from "@shared/ai/types";
 import type { ProviderId } from "@shared/settings/types";
 import { folderName } from "@shared/chat/workplaceBoundaries";
 import type { GitWorktree } from "@shared/foundation/workplace";
@@ -75,12 +75,14 @@ export function placeOf(picked: StartPlace | null, choice: PlaceChoice | null): 
 export const taskBranchName = (number: number, usedBranches: readonly (string | null)[]): string => unusedBranch(taskBranchBase(number), usedBranches);
 
 /**
- * ブランチの名前の案を聞く AI（チャットの名前を付けるときと同じく、動かすチャットの AI。新しいチャットならプロジェクトの AI。
- * プロジェクトをまだ読んでいない・名前を聞けない AI（ask がない）なら null）
+ * ブランチの名前の案を聞く AI（チャットの名前を付けるときと同じく、動かすチャットの AI。新しいチャットならプロジェクトの AI）。
+ * 聞けるかはコアの状態（/api/providers の capabilities の "ask"。コアの canAsk と同じ値。対応予定・試験の設定がない AI は入らない）で決める。
+ * プロジェクト・AI の状態をまだ読んでいない・聞けない AI なら null（ボタンを出さない）
  */
-export function branchAskProviderOf(chat: Pick<Chat, "provider"> | null, projectProvider: ProviderId | undefined): ProviderId | null {
+export function branchAskProviderOf(chat: Pick<Chat, "provider"> | null, projectProvider: ProviderId | undefined, statuses: readonly ProviderStatus[] | undefined): ProviderId | null {
   const provider = chat?.provider ?? projectProvider;
-  return provider !== undefined && providerCan(provider, "ask") ? provider : null;
+  const status = provider === undefined ? undefined : statuses?.find((s) => s.id === provider);
+  return provider !== undefined && status?.capabilities.includes("ask") === true ? provider : null;
 }
 
 /** 始めるボタンの名前（頼む先のチャットが作業中なら、送信待ちに入れる） */
