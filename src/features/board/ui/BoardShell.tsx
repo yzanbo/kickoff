@@ -46,7 +46,7 @@ export function BoardShell({
         <div className="board-main">{children}</div>
       </div>
       {after}
-      {menu.menu && <ChatMenu at={menu.menu.at} chat={menu.menu.value} onOpenPanel={onOpenChat} onRename={rename.start} onClose={menu.close} onError={onError} />}
+      {menu.menu && <ChatMenu at={menu.menu.at} place="board" chat={menu.menu.value} onOpenPanel={onOpenChat} onRename={rename.start} onClose={menu.close} onError={onError} />}
     </div>
   );
 }

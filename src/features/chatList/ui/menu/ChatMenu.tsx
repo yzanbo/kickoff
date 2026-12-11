@@ -5,6 +5,7 @@ import type { Placement } from "@/foundation/ui/lib/floating";
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { openChat, openChatTab, chatSettings } from "@/features/chat/ui";
+import type { ChatMenuPlace } from "./chatMenuActions";
 import { ChatMenuItems } from "./ChatMenuItems";
 
 /**
@@ -15,6 +16,7 @@ import { ChatMenuItems } from "./ChatMenuItems";
  */
 export function ChatMenu({
   at,
+  place,
   chat,
   onOpenPanel,
   onRename,
@@ -24,6 +26,8 @@ export function ChatMenu({
 }: {
   /** 置く場所（右クリックの位置、または「…」の右端にそろえてその下） */
   at: Placement;
+  /** 右クリックした場所（サイドバーの行かボードのカード） */
+  place: Exclude<ChatMenuPlace, "tab">;
   chat: Chat;
   onOpenPanel: (chat: Chat) => void;
   /** 名前をその場で変え始める（カード・行の名前を入力欄にする） */
@@ -38,6 +42,7 @@ export function ChatMenu({
     <PopupMenu at={at} escape="pass" ignore={ignore} onClose={onClose}>
       <ChatMenuItems
         chat={chat}
+        place={place}
         onOpen={child ? (c) => openChat(c) : onOpenPanel}
         onRename={onRename}
         onClose={onClose}

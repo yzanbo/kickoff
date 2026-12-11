@@ -58,6 +58,7 @@ export function useChatRowRenderer() {
   const menuElement = rowMenu.menu && (
     <ChatMenu
       at={rowMenu.menu.at}
+      place="sidebar"
       chat={rowMenu.menu.value}
       onOpenPanel={(chat) => openTarget({ kind: "chat", projectId: chat.project_id, chatId: chat.id })}
       onRename={(chat) => startRename(chat, menuPlace)}

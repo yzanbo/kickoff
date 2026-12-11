@@ -5,7 +5,7 @@
 ## 地図
 
 - `TasksViewPage.tsx`: 画面（登録は `projectViews.ts`・開く先 `task` は `openTargets.ts`）。一覧 `list/` か 1 件 `detail/`
-- `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・確かめ付きの操作・計算・チャットの右クリック（chatList の `chatMenuActions`）・小さな部品
+- `stores.ts`・`*Actions.ts`・`*Model.ts`・`chatMenu/`・`parts/`: 店・確かめ付きの操作・計算・チャットの右クリック（`chatMenuActions`。タブは除く）・小さな部品
 - `proposal/`: 確かめのカード `ProposalCard`・ツールの行の下の部品 `ToolCards.tsx`（conversation の `toolRowViews` の `Card`）
 - `detail/TaskStartButton.tsx`: 頼むボタンとポップオーバー（`useTaskStart`・`startTask.ts`）。確認待ちはレビューのファイルの行 `TaskReviewFile`
 - `detail/TaskSteps.tsx`: いまの回の 2 つのリスト（`useTaskSteps`）とたたんだ前の回（`taskStepsModel.ts`）
@@ -25,7 +25,7 @@
 - タスク別のまとまりへ落としたチャットは `chatTaskSource.ts` でつなぐ・外す（つなぎ替えは 1 回だけ確かめる）。
 - 頼む先は直につないだチャット（既定は最新）か新しいチャット（new-chat がつなぐ）。新しいワークツリーは先に `moveChatWorkplace` で移して送る。作業場所を選べるのは「実行する」で Git があるときと、新しいチャットのレビューで実行したワークツリー（`taskWorktreeOf`）があるとき。
 - 一覧は取り込み待ち・「タスク候補」・「タスク」（状態の小見出し）。タスクの行の左端はチャットの状態の点（ない行も空ける）、確かめは右のベル。候補とフォルダの行は空でも出し、右端に「＋」。
-- タスクの行は状態の小見出しへ落として移す（`stateDropModel.ts`。メニューと同じ `moveTaskState`・運ぶ間は空の見出しも）。
+- タスクの行は状態の小見出しへ落として移す（`stateDropModel.ts`。メニューと同じ `moveTaskState`）。
 - AI が入れた候補の行はバッジ。
 - 取り込み待ちは行のボタンなら名前が変わるときだけ、［まとめて取り込む］はいつも確かめる。
 - link_chat の行の下は「0063 につなぎました［外す］」。スマホは行の文だけ。

@@ -497,7 +497,7 @@
 | TSK-011 | 記録（人か AI か・いつ・何が変わったか。タスク候補も） | tasks | T:tasks/routes,routes.candidates,taskEventModel,candidateRowModel,M |
 | TSK-012 | 名前を変える・消す（フォルダはゴミ箱へ） | tasks | T:tasks/routes,M |
 | TSK-013 | 外でフォルダ名を変えた・動かしても見つけ直す | tasks | T:folders,tasks/routes |
-| TSK-014 | チャットをつなぐ・外す・つなぎ替える（🔗・右クリック・AI がつないだ行。つなぎ替えは確かめ・両方に記録） | tasks | T:tasks/routes.chats,taskChatModel,M |
+| TSK-014 | チャットをつなぐ・外す・つなぎ替える（🔗・サイドバーとボードの右クリック・AI がつないだ行。つなぎ替えは確かめ・両方に記録） | tasks | T:tasks/routes.chats,taskChatModel,M |
 | TSK-015 | 子チャットは近い先祖のタスクを引き継ぐ（外すと子孫も外れる）。フォルダの中のノートのチャットはファイルのチャット（外せない） | tasks | T:chatLinks,tasks/routes.chats |
 | TSK-016 | 1 件の画面の「チャット」（直のものの下に子・ファイルのチャット・アーカイブを畳む。×・右クリックで外す） | tasks | T:taskChatModel,M |
 | TSK-017 | 一覧の行の左端につながるチャットの最も強い状態の点（重ねると状態ごとの数。ない行も幅を空ける） | tasks | T:chatDotModel,M |

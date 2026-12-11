@@ -63,6 +63,7 @@ function ChatItems({ chat, ...props }: TabMenuProps<PanelTab> & { chat: Chat }) 
   return (
     <ChatMenuItems
       chat={chat}
+      place="tab"
       onRename={onRename}
       onClose={onClose}
       onError={(m) => void alert("操作できませんでした", m)}

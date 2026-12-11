@@ -3,9 +3,17 @@
 import type { Chat } from "@shared/chat/types";
 import { definePoint, type LazyPart } from "@/foundation/ui/points";
 
+/**
+ * 右クリックした場所（サイドバーの行・ボードのカード・パネルのタブ）。上の機能が場所で項目を出し分ける
+ * （tasks はパネルのタブにタスクの項目を出さない。タブのチャットはチャットの中で AI に頼んでつなぐため）
+ */
+const CHAT_MENU_PLACES = ["sidebar", "board", "tab"] as const;
+export type ChatMenuPlace = (typeof CHAT_MENU_PLACES)[number];
+
 /** 項目の部品に渡すもの（onClose はメニューを閉じる。横に開く一覧から選んだときにも呼ぶ。失敗は onError でお知らせに） */
 export interface ChatMenuActionProps {
   chat: Chat;
+  place: ChatMenuPlace;
   onClose: () => void;
   onError: (message: string) => void;
 }
