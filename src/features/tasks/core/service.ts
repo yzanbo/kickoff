@@ -20,6 +20,7 @@ import { createTaskRecords, type StoredProposal } from "./db/records";
 import { createTaskStore, type TaskRow } from "./db/tasks";
 import { readTaskBackup, writeCandidateBackup, writeTaskBackup, type TaskBackup } from "./backup";
 import { candidateExists, largestNumber, resolveFolders, scanTaskRoot, type FolderResolution, type TaskRootScan } from "./folders";
+import { carryOverLegacyCandidates } from "./candidateCarryOver";
 import { pendingFoldersOf, type ImportChats } from "./pending";
 import { refViewOf } from "./refPresence";
 import { createSelfMoves } from "./selfMoves";
@@ -138,12 +139,26 @@ export function createTaskService(deps: TaskServiceDeps) {
     if (opts.chats) deps.chatsChanged(project, [t.id]);
   };
 
+  // 前の呼び名の置き場の引き継ぎ（プロジェクトごとに 1 回。同時に読み直しても 1 つの引き継ぎを待つ。できなければ次の読み直しでもう一度）
+  const carrying = new Map<number, Promise<void>>();
+  const carryOver = (project: Project): Promise<void> => {
+    const running = carrying.get(project.id);
+    if (running) return running;
+    const work = carryOverLegacyCandidates(deps.notes, project, rootOf(project)).catch((err: unknown) => {
+      carrying.delete(project.id);
+      log.warn("タスク候補の前の置き場を引き継げませんでした", err);
+    });
+    carrying.set(project.id, work);
+    return work;
+  };
+
   /**
    * 置き場を読み、DB のタスクのフォルダと合わせる（名前の変わったフォルダは覚え直し、控えとチャットの表示も直す）。
    * 覚えたフォルダでないものだけ控えを読む（取り込み待ち・名前の変わったもの。読んだ控えは取り込み待ちの一覧と取り込みが使い回す）
    */
   const sync = async (project: Project): Promise<TaskSync> => {
     deps.notes.watch(project);
+    await carryOver(project);
     const root = rootOf(project);
     const scan = await scanTaskRoot(root);
     const known = tasks.list(project.id);
@@ -239,6 +254,7 @@ export function createTaskService(deps: TaskServiceDeps) {
     require,
     changed,
     sync,
+    carryOver,
     backupTask,
     backupCandidate,
     afterTaskChange,

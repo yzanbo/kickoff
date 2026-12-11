@@ -10,6 +10,7 @@ import { Conflict, Invalid } from "@/foundation/core/errors";
 import type { Log } from "@/foundation/core/kernel";
 import type { TaskRow } from "./db/tasks";
 import { hasNamedFile, moveTaskFolder } from "./folderRename";
+import { legacyCandidateRelOf } from "./candidateCarryOver";
 import { createCandidateFollow } from "./candidateFollow";
 import type { TaskNotes, TaskService } from "./service";
 
@@ -193,10 +194,14 @@ export function createTaskStructure(d: TaskStructureDeps) {
       const self = s.selfMoves.claim(project.id, e.from);
       const fromRel = candidateRelOf(e.from);
       const toRel = candidateRelOf(e.to);
-      // タスク候補そのもの（""）も見出しのフォルダと同じに扱う（外へ出れば中の候補はタスク候補のフォルダから出て、外から来れば現れる）
-      if (fromRel !== null && toRel !== null) candidates.movedWithin(project, fromRel, toRel, e.by);
-      else if (fromRel !== null) candidates.left(project, fromRel);
-      else if (toRel !== null) candidates.appeared(project, toRel, e.by);
+      // タスク候補そのもの（""）も見出しのフォルダと同じに扱う（外へ出れば中の候補はタスク候補のフォルダから出て、外から来れば現れる）。
+      // 前の置き場から同じ相対パスへ引き継いだもの（candidateCarryOver.ts）は、行がそのまま当たるので何もしない
+      const carried = toRel !== null && legacyCandidateRelOf(e.from) === toRel;
+      if (!carried) {
+        if (fromRel !== null && toRel !== null) candidates.movedWithin(project, fromRel, toRel, e.by);
+        else if (fromRel !== null) candidates.left(project, fromRel);
+        else if (toRel !== null) candidates.appeared(project, toRel, e.by);
+      }
       const fromFolder = taskFolderItself(e.from);
       const task = fromFolder ? s.tasks.byFolder(project.id, fromFolder) : undefined;
       const toFolder = taskFolderItself(e.to);
