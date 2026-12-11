@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TASK_STATES, type TaskState } from "@shared/chat/chatTask";
-import { aiCanMove, canCancel, canMove, proposalApplies, restoreTarget, startMoveOf, stepProgress } from "./flow";
+import { aiCanMove, canCancel, canMove, opensNewRound, proposalApplies, restoreTarget, startMoveOf, stepProgress } from "./flow";
 
 test("人が移せるのは流れの順と取消・戻すだけ。完了はレビュー待ちか確認待ちから", () => {
   const moves = TASK_STATES.flatMap((from) => TASK_STATES.filter((to) => canMove(from, to)).map((to) => `${from}→${to}`));
@@ -78,6 +78,14 @@ test("確かめは、いまの状態に合うときだけ押せる", () => {
   assert.equal(proposalApplies({ kind: "candidate_done" }, { task: null, candidate: { state: "open" } }), true);
   assert.equal(proposalApplies({ kind: "candidate_cancel", reason: "x" }, { task: null, candidate: { state: "done" } }), false);
   assert.equal(proposalApplies({ kind: "done" }, { task: null, candidate: null }), false);
+});
+
+test("新しい回: レビュー待ち・確認待ち・完了から検討中へ戻すときだけ作り、取消から戻すとき・ほかの移り方では作らない", () => {
+  const opens = TASK_STATES.filter((from) => opensNewRound(from, "considering"));
+  assert.deepEqual(opens, ["review_waiting", "confirming", "done"]);
+  assert.equal(opensNewRound("cancelled", "considering"), false);
+  assert.equal(opensNewRound("done", "confirming"), false);
+  assert.equal(opensNewRound("considering", "ready"), false);
 });
 
 test("ステップの進みは「チェックした数/全部」。ステップがなければ出さない", () => {

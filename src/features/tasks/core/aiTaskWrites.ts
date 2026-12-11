@@ -52,7 +52,8 @@ const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   review_waiting: "レビューを頼むか、そのまま完了にするかは利用者が決めます。",
   reviewing: "コードは直さずに見て、指摘をタスクのフォルダのレビューのファイルに書き、終えたら確認待ちにしてください。",
   confirming: "利用者がレビューの指摘を読んで、完了にするか直すか（検討中へ戻す）を決めます。",
-  considering: "ステップは確定前に戻りました。直すことをステップに下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。",
+  considering:
+    "ステップの新しい回を始めました（実行のリストは空。前の回は残ります）。いちばん新しいレビューのファイルの指摘をもとに、新しい回の実行のステップを下書きして（edit_task の add_step）、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。",
 };
 
 export function createTaskWrites(d: TaskToolDeps) {

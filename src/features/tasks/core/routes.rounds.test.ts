@@ -94,3 +94,41 @@ test("控えの往復: 回と種類を書いた控えはそのまま戻し、取
   assert.deepEqual([d.task.round, d.task.steps_total], [2, 1]);
   assert.deepEqual(lists(d), ["1:run:前の実行", "2:run:直す", "2:review:観点"]);
 });
+
+test("新しい回: レビュー待ち・確認待ち・完了から検討中へ戻すたびに空から作り、取消から戻すときは作らない。前の回のステップは変えられない", async () => {
+  const { api, projectId, params, detail, step, check, move, confirm, lists } = setupRounds();
+  await api("POST /api/projects/:projectId/tasks", { params: { projectId }, body: { name: "回" } });
+  /** いまの回に実行のステップを 1 つ書いて、実行してレビュー待ちまで進める */
+  const runRound = async (text: string) => {
+    const added = ((await step(text)).body as TaskDetail).steps.at(-1)!;
+    await confirm();
+    await move("running");
+    await check(added.id);
+    await move("review_waiting");
+    return added;
+  };
+  const first = await runRound("1 回目");
+  const second = (await move("considering")).body as TaskDetail;
+  assert.deepEqual([second.task.round, second.task.steps_total, second.task.steps_confirmed_at], [2, 0, null]);
+  // 新しい回は空なので、書くまで実行待ちにできない
+  assert.equal((await confirm()).status, 400);
+  // 前の回のステップは残すが、変えられない
+  const stepParams = { ...params, stepId: first.id };
+  assert.equal((await api("PATCH /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams, body: { checked: false } })).status, 409);
+  assert.equal((await api("DELETE /api/projects/:projectId/tasks/:number/steps/:stepId", { params: stepParams })).status, 409);
+
+  await runRound("2 回目");
+  await move("reviewing");
+  await move("confirming");
+  assert.equal(((await move("considering")).body as TaskDetail).task.round, 3);
+  await runRound("3 回目");
+  await move("done");
+  assert.equal(((await move("considering")).body as TaskDetail).task.round, 4);
+  // 取消から戻すときは同じ回のまま（確定前に戻すだけ）
+  await step("4 回目");
+  await confirm();
+  await api("PATCH /api/projects/:projectId/tasks/:number", { params, body: { state: "cancelled", cancel_reason: "やめる" } });
+  const restored = ((await move("considering")).body as TaskDetail).task;
+  assert.deepEqual([restored.round, restored.steps_total, restored.steps_confirmed_at], [4, 1, null]);
+  assert.deepEqual(lists(await detail()), ["1:run:1 回目", "2:run:2 回目", "3:run:3 回目", "4:run:4 回目"]);
+});

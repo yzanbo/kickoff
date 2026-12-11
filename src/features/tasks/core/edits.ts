@@ -3,7 +3,7 @@
 import { webUrlOf } from "@shared/foundation/linkTarget";
 import type { Project } from "@shared/projects/types";
 import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat/chatTask";
-import { aiCanMove, canMove, proposalApplies } from "@shared/tasks/flow";
+import { aiCanMove, canMove, opensNewRound, proposalApplies } from "@shared/tasks/flow";
 import { taskNameOf } from "@shared/tasks/names";
 import { parseTaskRefTarget, positiveIdOf, taskRefTarget } from "@shared/tasks/refs";
 import { STEP_KIND_LABELS, type StepKind } from "@shared/tasks/steps";
@@ -131,7 +131,10 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     return row;
   }
 
-  /** 状態を変える（人は canMove、AI は aiCanMove。検討中 → 実行待ちはステップの確定。取消には理由が要る。検討中へ戻すとステップは確定前に（チェックは残す）） */
+  /**
+   * 状態を変える（人は canMove、AI は aiCanMove。検討中 → 実行待ちはステップの確定。取消には理由が要る）。検討中へ戻すと確定前になり、
+   * 直し（opensNewRound）なら新しい回を始める（前の回のステップは残し、進みと実行待ちにできるかは新しい回で数える）
+   */
   async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: Except & { reason?: string | null } = {}): Promise<TaskRow> {
     const t = s.require(project, number);
     if (t.state === to) return t;
@@ -144,6 +147,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
       state_changed_at: clock.iso(),
       ...(reason ? { cancel_reason: reason } : {}),
       ...(to === "considering" ? { steps_confirmed_at: null } : {}),
+      ...(opensNewRound(t.state, to) ? { round: t.round + 1 } : {}),
     });
     s.records.events.add(t.id, actor, { kind: "state", from: t.state, to, reason });
     staleProposals(row, opts.except);

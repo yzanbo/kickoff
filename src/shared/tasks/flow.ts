@@ -38,6 +38,12 @@ const AI_MOVES: ReadonlySet<string> = new Set([
 /** AI が聞かずに移せるか */
 export const aiCanMove = (from: TaskState, to: TaskState): boolean => AI_MOVES.has(`${from}>${to}`);
 
+/**
+ * 検討中へ戻すと、ステップの新しい回を作るか（レビュー待ち・確認待ち・完了からの直し。新しい回の実行のリストは空から書き直す）。
+ * 取消から戻すときは作らない（やめた作業の続きで、いまの回を確定前に戻すだけ）
+ */
+export const opensNewRound = (from: TaskState, to: TaskState): boolean => to === "considering" && from !== "cancelled" && canMove(from, to);
+
 /** 頼むボタンで送る前に移す先（実行待ち → 実行中・レビュー待ち → レビュー中。新しいチャットでも、いまあるチャットでも、最初の作業の文脈を移したあとの状態で書くため） */
 export function startMoveOf(state: TaskState): TaskState | null {
   if (state === "ready") return "running";

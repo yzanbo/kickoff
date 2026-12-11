@@ -140,7 +140,7 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   assert.match(await move("confirming"), /を確認待ちにしました。/);
   await assert.rejects(move("running"), /確認待ちなので、実行中には移せません/);
   // 頼まれた戻し: 確認待ち → 検討中（ステップは確定前に）
-  assert.match(await move("considering"), /を検討中にしました。ステップは確定前に戻りました/);
+  assert.match(await move("considering"), /を検討中にしました。ステップの新しい回を始めました/);
   assert.equal((await detail(n)).task.steps_confirmed_at, null);
   assert.deepEqual(
     (await detail(n)).events.flatMap((e) => (e.detail.kind === "state" ? [`${e.actor}:${e.detail.from}→${e.detail.to}`] : [])),

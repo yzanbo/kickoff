@@ -168,6 +168,8 @@ export function taskDetailText(input: { project: string; view: AiTaskView; chats
   ].join("\n");
 }
 
+/** レビューのファイルの名前の並び（タスクのフォルダの中） */
+const REVIEW_FILE_NAMES = "`レビュー.md`・`レビュー 2.md`…";
 /** レビューの指摘を書くファイルの決まり（頼み方の既定の文と同じ） */
 const REVIEW_FILES = "タスクのフォルダの `レビュー.md`（もうあれば `レビュー 2.md`・`レビュー 3.md` と次の番号。同じレビューの続きなら、そのレビューで書いたファイル）";
 
@@ -176,7 +178,9 @@ function nextStepHint(v: AiTaskView): string {
   const t = v.summary;
   switch (t.state) {
     case "considering":
-      return "- 検討中のタスクです。実行を頼まれたら、先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。";
+      return t.round > 1
+        ? `- 直しの ${t.round} 回目の検討中です。いちばん新しいレビューのファイル（${REVIEW_FILE_NAMES}の番号の大きいもの）の指摘をもとに、新しい回の実行のステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。`
+        : "- 検討中のタスクです。実行を頼まれたら、先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。";
     case "ready":
       return "- 実行待ちのタスクです。作業を始めるときは edit_task の state で実行中（running）にしてください。";
     case "running":
@@ -188,7 +192,7 @@ function nextStepHint(v: AiTaskView): string {
     case "reviewing":
       return `- レビュー中です。コードは直さずに見て、見つけたことを${REVIEW_FILES}にまとめ、要点をチャットにも答えてください。終えたら edit_task の state で確認待ち（confirming）にしてください（聞かずに移す）。`;
     case "confirming":
-      return "- 確認待ちです（利用者がレビューの指摘を読み、完了にするか直すかを決めます）。直すよう頼まれたら edit_task の state で検討中（considering）へ戻し、レビューのファイルの指摘をもとにステップを下書きしてください。";
+      return "- 確認待ちです（利用者がレビューの指摘を読み、完了にするか直すかを決めます）。直すよう頼まれたら edit_task の state で検討中（considering）へ戻し（ステップの新しい回が始まる）、レビューのファイルの指摘をもとに新しい回のステップを下書きしてください。";
     case "done":
       return "- このタスクは完了です。続き・直しを頼まれたら、edit_task の state で確認待ち（confirming。もう一度見る）か検討中（considering。直す）へ戻してください。";
     case "cancelled":

@@ -120,10 +120,10 @@ test("ステップを書いて実行待ちにし、実行・レビュー・確�
   const reopened = (await patch(1, { state: "confirming" })).body.task;
   assert.deepEqual([reopened.state, reopened.fix_count], ["confirming", 1]);
   assert.equal((await board()).tasks[0].fix_count, 1);
-  // 直すときは検討中へ戻す（ステップは確定前に戻り、チェックは残す）
+  // 直すときは検討中へ戻す（新しい回が空の確定前から始まり、前の回のステップとチェックは残す）
   const back = (await patch(1, { state: "considering" })).body;
-  assert.equal(back.task.steps_confirmed_at, null);
-  assert.equal(back.task.steps_checked, 1);
+  assert.deepEqual([back.task.steps_confirmed_at, back.task.round, back.task.steps_checked, back.steps.length], [null, 2, 0, 3]);
+  await step("直す");
   assert.equal((await api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number: 1 } })).body.task.state, "ready");
   assert.equal((await patch(1, { state: "cancelled" })).status, 400);
   const cancelled = (await patch(1, { state: "cancelled", cancel_reason: "要らなくなった" })).body;
@@ -132,6 +132,8 @@ test("ステップを書いて実行待ちにし、実行・レビュー・確�
   const restored = (await patch(1, { state: "considering" })).body;
   assert.equal(restored.task.state, "considering");
   assert.equal(restored.task.steps_confirmed_at, null);
+  // 取消から戻しても新しい回は作らない
+  assert.equal(restored.task.round, 2);
   // 戻しても理由は消さない（次に取消にするときの下書き）
   assert.equal(restored.task.cancel_reason, "要らなくなった");
 
@@ -152,11 +154,12 @@ test("ステップを書いて実行待ちにし、実行・レビュー・確�
   const backup = readBackup("0001_流れ");
   assert.equal(backup.history.length, 11);
   assert.deepEqual(
-    backup.steps.map((s: { text: string; checked_by: string | null }) => [s.text, s.checked_by]),
+    backup.steps.map((s: { text: string; round: number; checked_by: string | null }) => [s.round, s.text, s.checked_by]),
     [
-      ["b", null],
-      ["a", "user"],
-      ["c", null],
+      [1, "b", null],
+      [1, "a", "user"],
+      [1, "c", null],
+      [2, "直す", null],
     ],
   );
 });
