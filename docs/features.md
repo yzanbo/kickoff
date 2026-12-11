@@ -485,7 +485,7 @@
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | TSK-001 | ツールパネル・右の欄の「タスク」（ノートの「タスク/番号_名前」と DB の組。番号は使い回さない） | tasks | T:tasks/routes,tasks/names,M |
-| TSK-002 | タスク候補・実行中・実行待ち・検討中・完了・取消の順（行に番号・進み・確かめ待ち・取消の理由） | tasks | T:boardModel,flow,M |
+| TSK-002 | タスク候補・実行中・実行待ち・検討中・完了・取消の順（行に番号・進み・押されていない確かめ・取消の理由） | tasks | T:boardModel,flow,M |
 | TSK-003 | 番号・名前・ステップ・メモ・取消の理由・候補名で探す | tasks | T:tasks/routes,search,M |
 | TSK-004 | 「＋」でタスク候補を入れる（中のフォルダが見出し）・完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |

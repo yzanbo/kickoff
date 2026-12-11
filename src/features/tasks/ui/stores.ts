@@ -115,7 +115,7 @@ const pendingStore = createKeyedStore<number, TaskProposal[]>({
   dropOn: { project_deleted: (e) => e.id },
 });
 
-/** まだ押されていない確かめ（enabled でなければ読まない。確かめ待ちの候補があるときだけ読む） */
+/** まだ押されていない確かめ（enabled でなければ読まない。押されていない確かめのある候補があるときだけ読む） */
 export const usePendingProposals = (projectId: number, enabled: boolean) => useKeyedStore(pendingStore, enabled ? projectId : undefined);
 
 /** もうない確かめか（タスクを消した。押した・しないの応答も同じ） */

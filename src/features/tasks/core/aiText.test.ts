@@ -17,13 +17,13 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
   ...patch,
 });
 
-test("一覧の行: 番号・名前・状態・ステップの進み・確かめ待ち・見つからないフォルダ。取消は理由も、候補は完了・取消の印", () => {
-  assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "running", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実行中・ステップ 3/12・確かめ待ち 1］");
+test("一覧の行: 番号・名前・状態・ステップの進み・押されていない確かめ・見つからないフォルダ。取消は理由も、候補は完了・取消の印", () => {
+  assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "running", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実行中・ステップ 3/12・押されていない確かめ 1］");
   assert.equal(taskListLine(makeTaskSummary(2, { name: "古い案", state: "cancelled", cancel_reason: "やめた\n別の案で", folder_missing: true })), "- 0002 古い案［取消・フォルダが見つからない］ 取消の理由: やめた 別の案で");
-  assert.equal(candidateListLine(makeCandidateItem("アイデア/案.md", { pending_proposals: 2 })), "- アイデア/案.md［確かめ待ち 2］");
+  assert.equal(candidateListLine(makeCandidateItem("アイデア/案.md", { pending_proposals: 2 })), "- アイデア/案.md［押されていない確かめ 2］");
   assert.equal(candidateListLine(makeCandidateItem("案.md", { state: "cancelled", cancel_reason: "重複" })), "- 案.md［取消 理由: 重複］");
   // AI が入れた候補だけ印を添える（人が入れた・ファイルを直に置いたものには付けない）
-  assert.equal(candidateListLine(makeCandidateItem("案.md", { added_by: "ai", pending_proposals: 1 })), "- 案.md［確かめ待ち 1］［AI が入れた］");
+  assert.equal(candidateListLine(makeCandidateItem("案.md", { added_by: "ai", pending_proposals: 1 })), "- 案.md［押されていない確かめ 1］［AI が入れた］");
   assert.equal(candidateListLine(makeCandidateItem("案.md", { added_by: "user" })), "- 案.md");
 });
 

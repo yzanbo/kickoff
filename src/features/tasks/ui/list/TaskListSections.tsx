@@ -20,11 +20,11 @@ import { firstLine } from "@/features/tasks/ui/taskStateModel";
 import { candidateRowTip } from "./candidateRowModel";
 import { foldKey, type TaskListState } from "./useTaskList";
 
-/** 確かめ待ちの印（AI が出した確かめがまだ押されていない） */
+/** 押されていない確かめの印（AI が出した確かめがまだ押されていない） */
 function PendingMark({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <span className="task-row-mark" data-tip={`確かめ待ち（AI の確かめが ${count} 件あります）`}>
+    <span className="task-row-mark" data-tip={`AI の確かめが ${count} 件あります（押すまで待っています）`}>
       <StatusDot state="needs-input" />
     </span>
   );
@@ -43,7 +43,7 @@ function ChatStatesMark({ states }: { states: readonly AgentState[] | undefined 
   );
 }
 
-/** タスクの行（番号・名前・ステップの進み・チャットの状態の点・確かめ待ちの印。取消は名前の下に理由の 1 行目）。運んでほかのタスクの参考資料の欄へ落とせる */
+/** タスクの行（番号・名前・ステップの進み・チャットの状態の点・押されていない確かめの印。取消は名前の下に理由の 1 行目）。運んでほかのタスクの参考資料の欄へ落とせる */
 function TaskRow({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const progress = stepProgress(task.steps_checked, task.steps_total);
   const reason = task.state === "cancelled" ? firstLine(task.cancel_reason) : null;
@@ -113,7 +113,7 @@ function CandidateRow({ s, item, proposals }: { s: TaskListState; item: Candidat
   );
 }
 
-/** タスク候補（直下の候補 → 見出しごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。確かめ待ちの候補があるときだけ、まだ押されていない確かめを読む */
+/** タスク候補（直下の候補 → 見出しごと（畳める）→ 済んだ候補・やめた候補（はじめ畳む））。押されていない確かめのある候補があるときだけ、まだ押されていない確かめを読む */
 export function CandidateSection({ s, candidates }: { s: TaskListState; candidates: CandidateView }) {
   const { projectId } = s;
   const count = candidates.loose.length + candidates.headings.reduce((n, h) => n + h.items.length, 0);

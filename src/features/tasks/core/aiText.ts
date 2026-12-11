@@ -45,18 +45,18 @@ const LINK_TEXTS: Record<TaskLink, string> = {
   file: "チャット（タスクのフォルダの中のファイルのノートのチャット）",
 };
 
-/** 一覧の 1 行（「- 0063 名前［実行中・ステップ 3/12・確かめ待ち 1］」。取消は理由も） */
+/** 一覧の 1 行（「- 0063 名前［実行中・ステップ 3/12・押されていない確かめ 1］」。取消は理由も） */
 export function taskListLine(t: TaskSummary): string {
   const progress = stepProgress(t.steps_checked, t.steps_total);
-  const marks = [TASK_STATE_LABELS[t.state], progress && `ステップ ${progress}`, t.pending_proposals > 0 && `確かめ待ち ${t.pending_proposals}`, t.folder_missing && "フォルダが見つからない"].filter(Boolean);
+  const marks = [TASK_STATE_LABELS[t.state], progress && `ステップ ${progress}`, t.pending_proposals > 0 && `押されていない確かめ ${t.pending_proposals}`, t.folder_missing && "フォルダが見つからない"].filter(Boolean);
   const reason = t.state === "cancelled" && t.cancel_reason ? ` 取消の理由: ${oneLine(t.cancel_reason)}` : "";
   return `- ${taskTitle(t)}［${marks.join("・")}］${reason}`;
 }
 
-/** タスク候補の 1 行（「- 見出し/タイトル.md」。完了・取消・確かめ待ちと、AI が入れた候補は印を添える。画面の行の AI のバッジと同じく、人が入れたものには付けない） */
+/** タスク候補の 1 行（「- 見出し/タイトル.md」。完了・取消・押されていない確かめと、AI が入れた候補は印を添える。画面の行の AI のバッジと同じく、人が入れたものには付けない） */
 export function candidateListLine(item: CandidateItem): string {
   const state = item.state === "open" ? "" : `［${CANDIDATE_STATE_LABELS[item.state]}${item.cancel_reason ? ` 理由: ${oneLine(item.cancel_reason)}` : ""}］`;
-  return `- ${item.path}${state}${item.pending_proposals > 0 ? `［確かめ待ち ${item.pending_proposals}］` : ""}${item.added_by === "ai" ? "［AI が入れた］" : ""}`;
+  return `- ${item.path}${state}${item.pending_proposals > 0 ? `［押されていない確かめ ${item.pending_proposals}］` : ""}${item.added_by === "ai" ? "［AI が入れた］" : ""}`;
 }
 
 /** 押された・［しない］で閉じた確かめ（同じ確かめは 1 つにし、押された時刻の新しい順。同じなら ID の大きい順） */

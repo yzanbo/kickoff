@@ -87,7 +87,7 @@ test("1 件の画面: まだ押されていない確かめだけを出し、押�
   assert.equal(proposesDone(makeTaskDetail(1, { proposals: [proposal({ kind: "done" }, { status: "rejected" }), proposal({ kind: "restore" })] })), false);
 });
 
-test("タスク候補: 確かめ待ちの候補があるときだけ読み、まだ押されていない確かめを候補ごとに分ける（タスクの確かめは除く）", () => {
+test("タスク候補: 押されていない確かめのある候補があるときだけ読み、まだ押されていない確かめを候補ごとに分ける（タスクの確かめは除く）", () => {
   assert.equal(candidateHasPending([{ pending_proposals: 0 }, { pending_proposals: 2 }]), true);
   assert.equal(candidateHasPending([{ pending_proposals: 0 }]), false);
   const candidate = (id: number, path: string) => makeTaskProposal(id, { task_number: null, candidate_path: path, payload: { kind: "candidate_done" } });
