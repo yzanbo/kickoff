@@ -19,6 +19,9 @@ export interface NoticeSink {
   deliver(notice: Notice, seen: (viewer: Viewer) => boolean): void;
 }
 
+/** 作業が終わった通知に添える行（ほかの機能が登録する。添えなければ null。終わるたびに必ず呼ぶので、覚えたものはここで捨ててよい） */
+export type TurnNote = (chatId: number) => string | null;
+
 /** この Mac の通知を出す関数（Mac のアプリのメインプロセス。単体のコアにはない） */
 export type DesktopNotify = (notice: Notice) => void;
 
@@ -48,6 +51,7 @@ export function seenFromAncestor(notice: Notice, viewing: Pick<ViewingRegistry, 
 export class NotificationCenter {
   private readonly unsubscribe: () => void;
   private readonly sinks: NoticeSink[] = [];
+  private readonly notes: TurnNote[] = [];
 
   constructor(private readonly opts: CenterOptions) {
     this.unsubscribe = opts.bus.subscribe((e) => this.onEvent(e));
@@ -61,10 +65,18 @@ export class NotificationCenter {
     this.sinks.push(sink);
   }
 
-  /** チャットの 1 回の実行が終わった（組み立てが chat の殻の onTurnEnded から渡す）: 最後まで終わった・失敗したら知らせる */
+  addTurnNote(note: TurnNote): void {
+    this.notes.push(note);
+  }
+
+  /**
+   * チャットの 1 回の実行が終わった（組み立てが chat の殻の onTurnEnded から渡す）: 最後まで終わった・失敗したら知らせる。
+   * 添える行は、知らせないとき（失敗・チャットがない）も読む（登録した側が覚えたものを次の作業へ持ち越さないように）
+   */
   turnEnded(chatId: number, status: ChatStatus): void {
+    const notes = this.notes.map((note) => note(chatId)).filter((line) => line !== null);
     const chat = this.opts.store.chats.get(chatId);
-    if (chat) this.deliver(chatNotice({ ...chat, status }, this.opts.store.projects.get(chat.project_id)?.name ?? "プロジェクト"));
+    if (chat) this.deliver(chatNotice({ ...chat, status }, this.opts.store.projects.get(chat.project_id)?.name ?? "プロジェクト", notes));
   }
 
   /**

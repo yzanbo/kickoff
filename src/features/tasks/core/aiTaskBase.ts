@@ -14,6 +14,7 @@ import type { TaskEdits } from "./edits";
 import type { TaskProposals } from "./proposals";
 import type { TaskService } from "./service";
 import type { TaskStructure } from "./structure";
+import type { TurnNotes } from "./turnNotes";
 
 /** タスクの AI のツールが使う力（ツールを出すだけなら呼ばない。呼ぶのは run の中だけ） */
 export interface TaskToolDeps {
@@ -24,6 +25,8 @@ export interface TaskToolDeps {
   proposals: TaskProposals;
   chats: TaskChats;
   views: TaskAiViews;
+  /** 人の番へ移したことを覚える（作業の終わりの通知に添える） */
+  turnNotes: Pick<TurnNotes, "moved">;
 }
 
 /** 呼んだチャットと、指したプロジェクト（省けば自分のプロジェクト。ほかを指せるのは共通のチャットだけ。タスクの置き場が AI に見せないノートなら断る） */

@@ -90,9 +90,9 @@ test("link_chat: 呼んだチャットだけをつなぎ（記録は AI）、ほ
 });
 
 test("edit_task: 確定前はステップを書く・直す・消す、確定したあとは足すだけ（消す・書き換えるは確かめを案内）。状態は聞かずに移せる先（始める・終えた・頼まれた戻し）だけ", async () => {
-  const { create, detail, confirm, chatWithTools, lastEvent } = setupTools();
+  const { create, detail, confirm, chatWithTools, lastEvent, notifications, notifyFake } = setupTools();
   const n = await create("設計");
-  const { call } = await chatWithTools();
+  const { chatId, call } = await chatWithTools();
   const idOf = (text: string) => Number(/（ID (\d+)）/.exec(text)![1]);
   const first = idOf(await call("edit_task", { kind: "add_step", number: n, text: "調べる" }));
   const second = idOf(await call("edit_task", { kind: "add_step", number: n, text: "作る" }));
@@ -129,6 +129,11 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   assert.match(await move("running"), /もう実行中です/);
   // 終えたらレビュー待ち・レビューを始める・終えたら確認待ちへ、聞かずに移す。完了・取消は利用者
   assert.match(await move("review_waiting"), /をレビュー待ちにしました。レビューを頼むか/);
+  // 人の番へ移した作業が終わったら、この Mac の完了の通知の本文に 1 行添える（読んだら忘れる）
+  notifications.turnEnded(chatId, "completed");
+  assert.equal(notifyFake.notified.at(-1)?.body.split("\n").at(-1), "タスク 0001 はレビュー待ちです");
+  notifications.turnEnded(chatId, "completed");
+  assert.doesNotMatch(notifyFake.notified.at(-1)?.body ?? "", /タスク 0001/);
   await assert.rejects(move("done"), /完了にするのは利用者だけです/);
   assert.match(await move("reviewing"), /をレビュー中にしました。コードは直さずに見て/);
   await assert.rejects(move("cancelled"), /propose_task の cancel/);

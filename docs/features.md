@@ -511,7 +511,7 @@
 | TSK-025 | 1 件の画面の「調べる」「実行する」「続ける」「レビューを頼む」（チャット・作業場所・頼む文を選ぶ。作業中は送信待ち・待ちは中へ） | tasks | T:routes.start,taskStartModel,M |
 | TSK-026 | ⚙ の「タスクの頼み方」（4 つのボタンで送る文のもと。差し込み・既定に戻す） | tasks | T:tasks/prompts,routes.start,M |
 | TSK-027 | サイドバー・タブの列のまとめ方「タスク別」（タスクの一覧の順・タスクなしは下・完了・取消は初め閉じる） | chatList | T:taskBuckets,bucketTreeModel,M |
-| TSK-028 | ボードの列「タスクの状態」（流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
+| TSK-028 | ボードの列「タスクの状態」（8 つを流れの順・タスクなしは最後・落としても変わらない。全プロジェクトのボードも）とレーン「タスク」（プロジェクトのボード） | board | T:layout,M |
 | TSK-029 | タスクの見出し・レーン・タブのまとまりへチャットを落とすとつなぐ（つなぎ替えは確かめ・アーカイブ済みは除く。タスクなしは外す） | tasks | T:dropPlan,clusterTabDrop,chatDropModel,M |
 | TSK-030 | ノートの一覧のタスクのフォルダと完了・取消のタスク候補に状態のバッジ | tasks | T:noteTaskModel,M |
 | TSK-031 | 見つからないノートの番号付きのフォルダを同じ番号のタスクで探し直す（open_note・リンク・開いたノート） | tasks | T:relocate,tasks/tools,noteRelocateModel,M |
@@ -519,6 +519,7 @@
 | TSK-033 | 番号付きのフォルダと置き場はほかのプロジェクト・共通へ移さない（タスク候補は状態ごと運ぶ） | tasks | T:tasks/routes.transfer |
 | TSK-034 | 完了から戻したタスクに「直し」のバッジ（一覧の行・1 件の画面。2 回目から回数。消さない） | tasks | T:taskStateModel,tasks/routes,M |
 | TSK-035 | 確認待ちの 1 件の画面に AI のレビューのファイル（いちばん新しい「レビュー N.md」）を開く行 | tasks | T:fileTreeModel,tasks/names,M |
+| TSK-036 | AI が人の番へ移した作業の完了の通知に「タスク 0095 はレビュー待ちです」（Mac だけ） | tasks | T:turnNotes,notifications/routes |
 
 ## CODE コードと Git
 

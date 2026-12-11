@@ -20,6 +20,12 @@ test("noticeChatName: タスクのチャットは番号を前に付けて状態�
   assert.deepEqual(done.push, { title: "0007 調査 ［検討中］", body: "終わりました" });
 });
 
+test("chatNotice: 添える行（タスクを人の番へ移したなど）は、この Mac の通知の本文だけに足す（スマホのプッシュには載せない）", () => {
+  const done = chatNotice(makeChat(1, { title: "調査", status: "completed" }), "P", ["タスク 0095 はレビュー待ちです"])!;
+  assert.equal(done.body, "P ・ AI の作業が終わりました\nタスク 0095 はレビュー待ちです");
+  assert.deepEqual(done.push, { title: "調査", body: "終わりました" });
+});
+
 test("chatNotice: 終わった・失敗だけ。プッシュの文はチャットの名前と状態だけ（失敗の理由・プロジェクト名は載せない）", () => {
   assert.equal(chatNotice(makeChat(1, { status: "running" }), "P"), null);
   const failed = chatNotice(makeChat(1, { title: "調査", status: "failed", error: "秘密を含む失敗の文" }), "P")!;

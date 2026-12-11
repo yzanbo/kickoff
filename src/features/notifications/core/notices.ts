@@ -20,13 +20,16 @@ const PUSH_STATUS: Record<NoticeKind, string> = {
   pr_cleanup: "ワークツリーの片付け",
 };
 
-/** 作業が終わった・失敗した（作業中から変わったときだけ呼ぶ） */
-export function chatNotice(chat: Chat, projectName: string): Notice | null {
+/**
+ * 作業が終わった・失敗した（作業中から変わったときだけ呼ぶ）。notes = 終わったときに添える行（タスクを人の番へ移したなど。この Mac の通知の本文だけに足し、
+ * スマホのプッシュには載せない）
+ */
+export function chatNotice(chat: Chat, projectName: string, notes: readonly string[] = []): Notice | null {
   if (chat.status !== "completed" && chat.status !== "failed") return null;
   const name = noticeChatName(chat);
   const target: NoticeTarget = { kind: "chat", project_id: chat.project_id, chat_id: chat.id };
   if (chat.status === "completed") {
-    return { kind: "completed", target, title: `✓ 完了: ${name}`, body: `${projectName} ・ AI の作業が終わりました`, push: { title: name, body: PUSH_STATUS.completed } };
+    return { kind: "completed", target, title: `✓ 完了: ${name}`, body: [`${projectName} ・ AI の作業が終わりました`, ...notes].join("\n"), push: { title: name, body: PUSH_STATUS.completed } };
   }
   return { kind: "failed", target, title: `✕ 失敗: ${name}`, body: `${projectName} ・ ${chat.error?.slice(0, 120) ?? "エラーで止まりました"}`, push: { title: name, body: PUSH_STATUS.failed } };
 }

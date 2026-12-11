@@ -1,12 +1,12 @@
 # タスクのコア（AI のツール・送るたびの文脈）
 
-AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）と送るたびの文脈。受け入れ: `docs/features.md` の `TSK-023`。
+AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）と送るたびの文脈。受け入れ: `TSK-023`。
 
 ## 地図
 - `tools.ts`: ツールの組（order 65）と使い方の文（共通のチャットには足す）。操作は引数 `kind` でまとめる。名前・種類・表示の文は `@shared/tasks/tools.ts`
 - `aiTaskBase.ts`: 呼んだチャットと指したプロジェクト `toolTarget`・承認 `approveTaskWrite`・つながりの文。中身は `aiTaskReads.ts`・`aiTaskWrites.ts`・`aiTaskProposals.ts`
 - `aiView.ts`: AI に見せる形（見せないノートを除く・参考資料の場所と有無・足す先を相対パスに）。文は純粋な `aiText.ts`
-- `turnParts.ts`: 送るたびの文脈（chat の `addTurnContributor` の `turnContext`・order 65。システムプロンプトは続きのセッションに届かない）
+- `turnParts.ts`: 送るたびの文脈（chat の `addTurnContributor`・order 65。システムプロンプトは続きのセッションに届かない）。`turnNotes.ts`: 人の番へ移したことを通知へ（`addTurnNote`）
 
 ## 決まり
 - どれも聞かずに使わせ、記録は `ai`。作る・名前を変える・取消の理由を直す・候補をゴミ箱へ入れるのは頼まれたときだけ（使い方の文）。
@@ -20,5 +20,5 @@ AI がタスクとタスク候補を扱うツール（kickoff_chat の 8 つ）�
 - 伝えた結果の ID はチャットごとにメモリーで覚える（時刻は同じミリ秒で漏れる）。起動し直した・初めて・タスクが変わったら最近の 3 件。圧縮前指示の回（`pre_compact`）では覚えない。チャットを忘れたら（`onForget`）捨てる。
 
 ## 落とし穴
-- ツールの名前・引数・使い方の文を変えたら `app/core/net/mcpTools.test.ts` の記録を `--update` で直す（`taskToolGroup` は `unused` の力で組む。使い方の文は `store` を読む）。
-- テスト: `tools`・`tools.proposals`（確かめ・候補・共通のチャット）・`turnParts`・`aiText`（`.test.ts`）。表示の文は `app/shared/aiToolViews.test.ts`。
+- ツールの名前・引数・使い方の文を変えたら `app/core/net/mcpTools.test.ts` の記録を `--update` で直す（`taskToolGroup` は `unused` の力で組む）。
+- テスト: `tools`・`tools.proposals`（確かめ・候補・共通のチャット）・`turnParts`・`turnNotes`・`aiText`。表示の文は `app/shared/aiToolViews.test.ts`。

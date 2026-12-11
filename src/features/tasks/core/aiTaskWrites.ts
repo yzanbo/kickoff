@@ -190,6 +190,7 @@ export function createTaskWrites(d: TaskToolDeps) {
           if (!aiCanMove(row.state, to)) throw new Error(moveRefused(row, to, label));
           await approve(`状態を${TASK_STATE_LABELS[to]}にする`);
           await d.edits.setState(project, row.number, to, "ai");
+          d.turnNotes.moved(turn.chatId, project.id, row.number, to);
           return `${label}を${TASK_STATE_LABELS[to]}にしました。${AFTER_MOVE[to] ?? ""}`;
         }
       }
