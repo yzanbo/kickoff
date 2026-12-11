@@ -40,6 +40,16 @@ test("defineSettings: キーは kickoff:<namespace>:<名前の kebab>、ID ご�
   assert.throws(() => defineSettings("t:bad", { x: flag() }));
 });
 
+test("defineSettings: storedAs を付けると、キーの名前の部分を宣言の名前と別に決める（名前を変えても保存した値を引き継ぐ）", () => {
+  const renamed = defineSettings("tRenamed", {
+    rowHidden: single(flag(false), { storedAs: "bar-hidden" }),
+    laneOpen: family(flag(), { storedAs: "lane-closed" }),
+  });
+  assert.equal(renamed.settings.rowHidden.key, "kickoff:tRenamed:bar-hidden");
+  assert.equal(renamed.settings.laneOpen(3).key, "kickoff:tRenamed:lane-closed:3");
+  assert.throws(() => defineSettings("tBad", { a: single(flag(), { storedAs: "Bad_Key" }) }), /storedAs/);
+});
+
 test("assertGroups: 同じ namespace を 2 回・同じキーを 2 回・ほかの ID ごとの頭と重なるキーは投げる（別の保存先の同じキーはよい）", () => {
   assert.doesNotThrow(() => assertGroups(GROUPS));
   assert.throws(() => assertGroups([board, defineSettings("tBoard", { other: flag() })]), /namespace/);

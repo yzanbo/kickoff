@@ -72,7 +72,7 @@ export function ChatHeaderBadgeField() {
 
 /** 読んでいる指示 */
 export function ReadingPromptField() {
-  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.stickyPromptHidden);
+  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.readingPromptHidden);
   return (
     <SwitchField
       label="読んでいる指示"

@@ -47,7 +47,7 @@ export function SnippetRow({
   const drag = useReorder({ keys: ids, type: SNIPPET_DRAG_TYPE, onMove: (from, to, side) => reorderShown(moveInList(ids, from, to, side)) });
   // 入力欄のキャレットの位置に入れる関数（入力欄の枠の中に置いたときだけある）
   const insertText = useComposerInsert();
-  const [hidden, setHidden] = useSetting(storage.settings.barHidden);
+  const [hidden, setHidden] = useSetting(storage.settings.rowHidden);
   const { ref: scrollerRef, ...scroller } = useHorizontalScroller(snippets);
   const menu = useContextMenu<Snippet | null>();
   // 管理のダイアログ（開いていなければ false。開いた直後に編集する行・新しく作るなら "new"）
@@ -126,7 +126,7 @@ export function SnippetRow({
  * 入力欄の右クリックの「定型文の列を表示 / 隠す」（定型文の列を隠していても、入力欄から戻せるように。定型文の列の右クリック・タブの列の「表示」と同じ設定）
  */
 export function SnippetRowToggleItem() {
-  const [hidden, setHidden] = useSetting(storage.settings.barHidden);
+  const [hidden, setHidden] = useSetting(storage.settings.rowHidden);
   return (
     <MenuItem title="どのチャットでも同じです（設定の「表示」・タブの列の「表示」でも切り替えられます）" onSelect={() => setHidden(!hidden)}>
       {hidden ? "定型文の列を表示" : "定型文の列を隠す"}

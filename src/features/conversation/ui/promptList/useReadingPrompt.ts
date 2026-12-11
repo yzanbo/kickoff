@@ -19,7 +19,7 @@ const NO_ATTACHMENTS: Attachment[] = [];
  * 動かさなければ、中身は境目から離れる向きに動く）
  */
 export function useReadingPrompt(timeline: RefObject<HTMLElement | null>, prompts: PromptList, drawn: number, lastKey: string | undefined) {
-  const [hidden] = useSetting(storage.settings.stickyPromptHidden);
+  const [hidden] = useSetting(storage.settings.readingPromptHidden);
   const [pinnedId, setPinnedId] = useState<number>();
   const current = useRef<number>(undefined);
   const hold = useRef<PinnedHold>(undefined);

@@ -7,7 +7,7 @@ import { SwitchField } from "@/foundation/ui/kit/ChoiceField";
  * チャットの見出しの右クリックの「チャット画面表示」→「定型文の列」・定型文の列の右クリックの「定型文の列を隠す」と同じ設定）
  */
 export function SnippetRowField() {
-  const [hidden, setHidden] = useSetting(storage.settings.barHidden);
+  const [hidden, setHidden] = useSetting(storage.settings.rowHidden);
   return (
     <SwitchField
       label="定型文の列"

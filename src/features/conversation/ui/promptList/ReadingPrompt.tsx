@@ -39,7 +39,7 @@ export function ReadingPrompt({
   // 回答は答えだけを並べた 1 行（たたんでいる間）
   const { answers, compactKind } = prompt;
   const text = answers ? prompt.label : prompt.text;
-  const [expanded, setExpanded] = useSetting(storage.settings.stickyPromptExpanded);
+  const [expanded, setExpanded] = useSetting(storage.settings.readingPromptExpanded);
   const menu = useContextMenu();
   const textRef = useRef<HTMLSpanElement>(null);
   // 1 行に収まらないか（収まるなら開閉の矢印を押せなくする）。欄の幅が変わったら測り直す

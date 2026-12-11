@@ -21,7 +21,7 @@ export function ChatHeaderTools({ find }: { find: ReactNode }) {
   const { root } = useChatScreen();
   const { show, showing: showingCell } = useActivityNav();
   const showing = useCell(showingCell);
-  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.stickyPromptHidden);
+  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.readingPromptHidden);
   const shows = useChatHeaderItems();
   const ordered = useChatHeaderOrder();
   const tools: Record<"showing" | "textWidth" | "fontSize" | "sticky" | "find", ReactNode> = {

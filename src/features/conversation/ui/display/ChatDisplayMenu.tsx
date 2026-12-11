@@ -90,7 +90,7 @@ export function ChatDisplayItems() {
   const notes = chatHeaderItemNotes(findKey);
   const [saved, setSaved] = useSetting(storage.settings.headerHidden);
   const [badgeColors, setBadgeColors] = useSetting(storage.settings.headerBadgeColors);
-  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.stickyPromptHidden);
+  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.readingPromptHidden);
   const [snippetRowHidden, setSnippetRowHidden] = useSetting(snippetsSettings.rowHidden);
   const [wide, setWide] = useWideText();
   const [compact, setCompact] = useSetting(composerSettings.compact);
