@@ -118,7 +118,7 @@ CREATE INDEX idx_inbox_events_path ON inbox_events(project_id, path, id);
 `;
 
 /**
- * タスク候補をタスク候補と呼び直す（v14）。表・列・索引・種類の値の名前を candidate にそろえ、中身と記録は引き継ぐ（行は置き場からの相対パスで持つので、
+ * 前の呼び名の受け箱（inbox）をタスク候補と呼び直す（v14）。表・列・索引・種類の値の名前を candidate にそろえ、中身と記録は引き継ぐ（行は置き場からの相対パスで持つので、
  * パスは書き直さない）。記録の中身の from_inbox（タスクを作ったときの元の候補）と、確かめの結果の記録の proposal（確かめの種類）も新しい名前へ
  */
 export const TASKS_SCHEMA_V14 = `

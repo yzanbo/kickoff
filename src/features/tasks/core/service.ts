@@ -278,7 +278,7 @@ export function createTaskService(deps: TaskServiceDeps) {
       const hits = tasks.list(project.id).filter((t) => matchesWords(words, [...taskNumberTexts(t.number), taskNameOf(t.folder), t.cancel_reason, ...(texts.get(t.id) ?? [])]));
       return { tasks: hits.map((t) => t.number), candidates: files.filter((rel) => matchesWords(words, [candidateItemName(rel)])) };
     },
-    /** タスク候補の 1 つの候補（なければ 404） */
+    /** 1 つのタスク候補（なければ 404） */
     async candidateItem(project: Project, rel: string): Promise<CandidateItem> {
       if (!(await candidateExists(rootOf(project), rel))) throw new NotFound("タスク候補が見つかりません");
       const pending = records.proposals.pending({ projectId: project.id, candidatePath: rel }).length;

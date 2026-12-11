@@ -29,10 +29,10 @@ export const taskImportSchema = z.object({ folders: z.array(z.string().min(1).ma
 export const linkChatSchema = z.object({ chat_id: z.number().int().positive(), relink: z.boolean().optional() });
 /** 頼み方（null・空は既定に戻す） */
 export const taskPromptSchema = z.object({ text: text.nullable() });
-/** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチか、いまあるワークツリーのフォルダ（両方は断る） */
 /** ブランチの名前の案を聞く AI */
 export const taskBranchNameSchema = z.object({ provider: z.enum(PROVIDER_IDS) });
 
+/** 新しいチャットで頼む文（チャットに送る文と同じ上限。空は断る）と、作るワークツリーのブランチか、いまあるワークツリーのフォルダ（両方は断る） */
 export const newTaskChatSchema = z
   .object({ text: messageText.min(1, "頼む文を書いてください"), new_worktree_branch: branchName.optional(), worktree_path: folderPath.optional() })
   .refine((b) => b.new_worktree_branch === undefined || b.worktree_path === undefined, "新しいワークツリーといまあるワークツリーは一緒に選べません");

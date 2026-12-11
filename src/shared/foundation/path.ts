@@ -81,12 +81,12 @@ export interface PathTreeNode {
 }
 
 /**
- * 名前の順（大文字・小文字を区別しない。数は数として比べる: 「手順2」は「手順10」の前）。ファイルの木・ノートの一覧・タスクのタスク候補で同じ順にする
+ * 名前の順（大文字・小文字を区別しない。数は数として比べる: 「手順2」は「手順10」の前）。ファイルの木・ノートの一覧・タスク候補で同じ順にする
  * （コアと画面で既定の言語が違っても同じ順になるよう、言語は決めておく）
  */
 export const compareNames = (a: string, b: string): number => a.localeCompare(b, "ja", { sensitivity: "base", numeric: true });
 
-/** フォルダを先に、名前の順（compareNames）。木の並び（sortTreeNodes）と、タスクのタスク候補を読む順で同じにする */
+/** フォルダを先に、名前の順（compareNames）。木の並び（sortTreeNodes）と、タスク候補を読む順で同じにする */
 export const compareTreeItems = (a: { dir: boolean; name: string }, b: { dir: boolean; name: string }): number => Number(b.dir) - Number(a.dir) || compareNames(a.name, b.name);
 
 /** フォルダを先に、名前の順（compareTreeItems）。中の階層も並べ、同じ配列を返す */

@@ -31,7 +31,7 @@ test("タスク別: タスクの一覧と同じ並び（流れの順。完了は
   assert.equal(list.at(-1)?.drafts.length, 1);
 });
 
-test("タスク別: keepEmpty なら、チャットのない検討中・実行待ち・実行中のタスクとタスクなしも出す（完了・取消はチャットのあるときだけ）", () => {
+test("タスク別: keepEmpty なら、チャットのないタスクとタスクなしも出す（完了・取消のタスクはチャットのあるときだけ）", () => {
   const tasksOf = (id: number) => (id === 1 ? [running, ready, considering, doneNew, cancelled] : undefined);
   const list = bucketChats([chat(1, doneOld)], { pending, by: "task", project: 1, tasksOf, keepEmpty: true });
   assert.deepEqual(
