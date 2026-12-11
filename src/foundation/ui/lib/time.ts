@@ -13,8 +13,8 @@ const DATE_FORMATS = {
 type DateFormatName = keyof typeof DATE_FORMATS;
 
 /**
- * 時間帯（タイムゾーン）を見直す間隔。Intl.DateTimeFormat は作ったときの時間帯を覚えるので、Mac の時間帯を変えたらこの間に作り直す
- * （毎回見直すと、それ自体が Intl の準備になる。夏時間の切り替えは時間帯が同じなので format が正しく扱う）
+ * タイムゾーンを見直す間隔。Intl.DateTimeFormat は作ったときのタイムゾーンを覚えるので、Mac のタイムゾーンを変えたらこの間に作り直す
+ * （毎回見直すと、それ自体が Intl の準備になる。夏時間の切り替えはタイムゾーンが同じなので format が正しく扱う）
  */
 export const ZONE_CHECK_MS = 60_000;
 let formatters: Partial<Record<DateFormatName, Intl.DateTimeFormat>> = {};
@@ -39,7 +39,7 @@ function formatDate(date: Date, name: DateFormatName): string {
   return Number.isNaN(date.getTime()) ? "Invalid Date" : formatterOf(name).format(date);
 }
 
-/** 作り置きの書式を捨てる（時間帯を替えるテストのあとに呼ぶ。テストは同じプロセスで続けて流れるので、ほかのファイルに残さない） */
+/** 作り置きの書式を捨てる（タイムゾーンを替えるテストのあとに呼ぶ。テストは同じプロセスで続けて流れるので、ほかのファイルに残さない） */
 export function resetDateFormats() {
   formatters = {};
   zone = undefined;

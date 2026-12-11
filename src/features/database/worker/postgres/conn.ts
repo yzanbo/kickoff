@@ -12,7 +12,7 @@ import { APPLICATION_NAME, CONNECT_TIMEOUT_MS, tlsOptions, dbTimeoutMs } from "@
 /** 結果をすべて読むとき（CSV の書き出し・読み飛ばし）に 1 回でカーソルから読む行の数 */
 const STREAM_BATCH = 1000;
 
-/** 日付・時刻の型は文字列のまま受け取る（Date にするとこの Mac の時間帯でずれて見える）。date・time・timestamp・timestamptz・interval・timetz */
+/** 日付・時刻の型は文字列のまま受け取る（Date にするとこの Mac のタイムゾーンでずれて見える）。date・time・timestamp・timestamptz・interval・timetz */
 const RAW_TYPES = new Set([1082, 1083, 1114, 1184, 1186, 1266]);
 const TYPES = {
   getTypeParser: (oid: number, format?: "text" | "binary") => (RAW_TYPES.has(oid) ? (v: string) => v : pg.types.getTypeParser(oid, format)),
