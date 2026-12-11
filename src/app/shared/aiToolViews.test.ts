@@ -104,6 +104,9 @@ test("AI のタスクのツール: 行はどのタスク・候補に何をした
   assert.equal(describe(TASK_TOOLS.read, { number: 63 }), "タスクを読む: 0063");
   assert.equal(describe(TASK_TOOLS.candidate, { kind: "add", title: "案", heading: "アイデア" }), "タスク候補を変える: 候補を足す: アイデア/案");
   assert.equal(describe(TASK_TOOLS.candidate, { kind: "trash", path: "案.md" }), "タスク候補を変える: 候補をゴミ箱へ: 案.md");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "add_folder", heading: "設計" }), "タスク候補を変える: フォルダを作る: 設計");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "rename_folder", heading: "設計", name: "画面" }), "タスク候補を変える: フォルダの名前を変える: 設計 → 画面");
+  assert.equal(describe(TASK_TOOLS.candidate, { kind: "trash_folder", heading: "設計" }), "タスク候補を変える: フォルダをゴミ箱へ: 設計");
   assert.equal(describe(TASK_TOOLS.create, { from_candidate: "案.md" }), "タスク化する: タスク候補の「案.md」から");
   assert.equal(describe(TASK_TOOLS.edit, { kind: "add_step", number: 63, text: "調べる" }), "タスクを変える: 0063 ステップを足す");
   assert.equal(describe(TASK_TOOLS.check, { number: 63, step_id: 4, checked: false }), "ステップにチェック: 0063 ステップ 4（外す）");

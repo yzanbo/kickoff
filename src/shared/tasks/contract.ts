@@ -3,10 +3,13 @@
 import { empty, route, type Contract } from "@shared/foundation/contract";
 import type { TaskPrompt, TaskPromptBody } from "./prompts";
 import type {
+  CandidateFolderRef,
+  CandidateFolderRenameBody,
   CandidateItem,
   CandidatePatch,
   LinkChatBody,
   NewCandidateBody,
+  NewCandidateFolderBody,
   NewRefBody,
   NewStepBody,
   NewTaskBody,
@@ -77,6 +80,10 @@ export const taskContract = {
   "POST /api/projects/:projectId/candidates": route<NewCandidateBody, CandidateItem>({ status: 201 }),
   /** タスク候補を完了・取消にする・戻す（番号もフォルダも作らない。.md は動かさない） */
   "PATCH /api/projects/:projectId/candidates": route<CandidatePatch, CandidateItem>(),
+  /** タスク候補のフォルダを作る（同じ名前があれば 409）。消すのはノートのゴミ箱の道（中のタスク候補ごと） */
+  "POST /api/projects/:projectId/candidate-folders": route<NewCandidateFolderBody, CandidateFolderRef>({ status: 201 }),
+  /** タスク候補のフォルダの名前を変える（ないフォルダは 404・同じ名前があれば 409。中のタスク候補・状態・ノートのチャットは付いていく） */
+  "PATCH /api/projects/:projectId/candidate-folders": route<CandidateFolderRenameBody, CandidateFolderRef>(),
   /** まだ押されていない確かめ（タスクとタスク候補の分。古い順） */
   "GET /api/projects/:projectId/task-proposals": route<never, TaskProposal[]>(),
   /** 1 つの確かめ（チャットのカードが、ツールの結果の確かめ ID から読む。共通のチャットが出したほかのプロジェクトの分もあるのでプロジェクトを指さない。ないものは 404） */

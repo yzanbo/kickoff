@@ -4,10 +4,22 @@ import { aiToolId, aiToolViewOf, type AiToolView } from "@shared/foundation/aiTo
 import { TASK_STATE_LABELS, taskNumberLabel } from "@shared/chat/chatTask";
 import { PROPOSAL_KIND_LABELS } from "./types";
 
-/** タスク候補の変え方（edit_candidate の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ） */
-export const CANDIDATE_EDIT_KINDS = ["add", "move", "trash"] as const;
+/**
+ * タスク候補の変え方（edit_candidate の kind。add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ。
+ * add_folder・rename_folder・trash_folder は見出し（タスク候補の中のフォルダ）を作る・名前を変える・中の候補ごと Kickoff のゴミ箱へ）
+ */
+export const CANDIDATE_EDIT_KINDS = ["add", "move", "trash", "add_folder", "rename_folder", "trash_folder"] as const;
 export type CandidateEditKind = (typeof CANDIDATE_EDIT_KINDS)[number];
-const CANDIDATE_EDIT_KIND_LABELS: Record<CandidateEditKind, string> = { add: "候補を足す", move: "候補を動かす", trash: "候補をゴミ箱へ" };
+const CANDIDATE_EDIT_KIND_LABELS: Record<CandidateEditKind, string> = {
+  add: "候補を足す",
+  move: "候補を動かす",
+  trash: "候補をゴミ箱へ",
+  add_folder: "フォルダを作る",
+  rename_folder: "フォルダの名前を変える",
+  trash_folder: "フォルダをゴミ箱へ",
+};
+/** フォルダを指す変え方（行に出すのは見出し） */
+const FOLDER_EDIT_KINDS: readonly unknown[] = ["add_folder", "rename_folder", "trash_folder"];
 
 /**
  * タスクの変え方（edit_task の kind。どれもいまの回のステップだけ。実行のリストの edit_step・remove_step は確定する前だけで、レビューのリストはいつでも。
@@ -70,10 +82,11 @@ function describeListTasks(input: Record<string, unknown>): string {
   return inProject(input, [query && `「${query}」`, input.include_closed === true && "完了・取消も"].filter(Boolean).join("・"));
 }
 
-/** タスク候補（「候補を足す: 見出し/タイトル」「候補を動かす: a.md」） */
+/** タスク候補（「候補を足す: 見出し/タイトル」「候補を動かす: a.md」「フォルダの名前を変える: 案 → 設計」） */
 function describeEditCandidate(input: Record<string, unknown>): string {
   const label = labelOf(CANDIDATE_EDIT_KIND_LABELS, input.kind);
-  const target = input.kind === "add" ? [str(input.heading), str(input.title)].filter(Boolean).join("/") : str(input.path);
+  const folder = FOLDER_EDIT_KINDS.includes(input.kind) ? joinParts(str(input.heading), input.kind === "rename_folder" && str(input.name) ? `→ ${str(input.name)}` : "") : null;
+  const target = folder ?? (input.kind === "add" ? [str(input.heading), str(input.title)].filter(Boolean).join("/") : str(input.path));
   return [label, inProject(input, target)].filter(Boolean).join(": ");
 }
 

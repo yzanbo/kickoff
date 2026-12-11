@@ -84,7 +84,7 @@ export function createTaskWrites(d: TaskToolDeps) {
 
   return {
     /** タスク候補を足す・動かす・ゴミ箱へ入れる（ノートの操作の道なので、ノートのチャット・状態・確かめが付いていく） */
-    async candidates(input: { kind: CandidateEditKind; project?: ProjectRef; title?: string; heading?: string | null; content?: string; path?: string }, turn: Turn): Promise<string> {
+    async candidates(input: { kind: CandidateEditKind; project?: ProjectRef; title?: string; heading?: string | null; name?: string; content?: string; path?: string }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const approve = (what: string) => approveTaskWrite(d, turn, self, project, TASK_TOOLS.candidate, input, what);
       const candidateDir = d.service.candidateDirOf(project);
@@ -109,6 +109,27 @@ export function createTaskWrites(d: TaskToolDeps) {
           await approve(`タスク候補「${rel}」をゴミ箱へ入れる`);
           await d.structure.trashCandidate(project, rel);
           return `タスク候補「${rel}」を Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
+        }
+        case "add_folder": {
+          const heading = need(input.heading, "heading", input.kind);
+          await approve(`タスク候補のフォルダ「${heading}」を作る`);
+          const made = await d.structure.folders.add(project, heading, "ai");
+          return `タスク候補のフォルダ「${made}」を作りました（候補は edit_candidate の add・move の heading で入れます）。`;
+        }
+        case "rename_folder": {
+          const heading = need(input.heading, "heading", input.kind);
+          const name = need(input.name, "name", input.kind);
+          await d.structure.folders.existing(project, heading);
+          await approve(`タスク候補のフォルダ「${heading}」の名前を「${name}」に変える`);
+          const next = await d.structure.folders.rename(project, heading, name, "ai");
+          return next === heading ? `タスク候補のフォルダ「${heading}」は、もともとその名前です。` : `タスク候補のフォルダ「${heading}」を「${next}」に変えました（中の候補・ノートのチャット・確かめも付いていきます）。`;
+        }
+        case "trash_folder": {
+          const heading = need(input.heading, "heading", input.kind);
+          await d.structure.folders.existing(project, heading);
+          await approve(`タスク候補のフォルダ「${heading}」を中の候補ごとゴミ箱へ入れる`);
+          const rel = await d.structure.folders.trash(project, heading);
+          return `タスク候補のフォルダ「${rel}」を中の候補ごと Kickoff のゴミ箱へ入れました（3 日は戻せます）。`;
         }
       }
     },

@@ -16,8 +16,10 @@ import type { TaskService } from "./service";
 import type { TaskStart } from "./start";
 import type { TaskStructure } from "./structure";
 import {
+  candidateFolderRenameSchema,
   candidatePatchSchema,
   linkChatSchema,
+  newCandidateFolderSchema,
   newCandidateSchema,
   newRefSchema,
   newTaskChatSchema,
@@ -152,6 +154,11 @@ export function taskRoutes(d: {
     "PUT /api/projects/:projectId/task-prompts/:kind": { body: taskPromptSchema, run: ({ projectId, kind, body }) => start.setPrompt(projectId, kind, body.text) },
     "POST /api/projects/:projectId/task-imports": { body: taskImportSchema, run: ({ projectId, body }) => imports.run(projectId, body.folders) },
     "POST /api/projects/:projectId/candidates": { body: newCandidateSchema, run: ({ projectId, body }) => structure.addCandidate(projectId, body, "user") },
+    "POST /api/projects/:projectId/candidate-folders": { body: newCandidateFolderSchema, run: async ({ projectId, body }) => ({ heading: await structure.folders.add(projectId, body.heading, "user") }) },
+    "PATCH /api/projects/:projectId/candidate-folders": {
+      body: candidateFolderRenameSchema,
+      run: async ({ projectId, body }) => ({ heading: await structure.folders.rename(projectId, body.heading, body.name, "user") }),
+    },
     "PATCH /api/projects/:projectId/candidates": { body: candidatePatchSchema, run: ({ projectId, body }) => edits.candidates.setState(projectId, body.path, body.state, { reason: body.cancel_reason }) },
     "GET /api/projects/:projectId/task-proposals": { run: ({ projectId }) => proposals.pending(projectId) },
     "GET /api/task-proposals/:proposalId": { run: ({ proposalId }) => proposals.get(proposalId) },

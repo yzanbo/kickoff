@@ -331,6 +331,22 @@ export interface NewCandidateBody {
   content?: string;
 }
 
+/** タスク候補のフォルダを作る（heading = タスク候補のフォルダからの相対。「a/b」で入れ子。途中のフォルダも作る） */
+export interface NewCandidateFolderBody {
+  heading: string;
+}
+
+/** タスク候補のフォルダの名前を変える（name は最後の 1 つの名前。ほかのフォルダへは動かさない） */
+export interface CandidateFolderRenameBody {
+  heading: string;
+  name: string;
+}
+
+/** 作った・名前を変えたあとのタスク候補のフォルダ（使えない文字を置き換えたあとの、タスク候補のフォルダからの相対） */
+export interface CandidateFolderRef {
+  heading: string;
+}
+
 /** タスク候補の状態を変える（取消には cancel_reason が要る。open で戻す） */
 export interface CandidatePatch {
   path: string;

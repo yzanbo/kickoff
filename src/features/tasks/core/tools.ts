@@ -17,7 +17,7 @@ import { createTaskWrites } from "./aiTaskWrites";
 const TASK_INSTRUCTIONS = [
   "list_tasks・read_task・edit_candidate・create_task・edit_task・check_step・link_chat・propose_task は、Kickoff のタスク（ツールパネルの「タスク」。番号付きのフォルダ（資料の置き場）と、状態・ステップ・参考資料の組。番号が ID で「63」「0063」と呼ばれる）とタスク候補（タスク化する前の思いつき）を扱う。どれも聞かずに使う（誰が変えたかは記録に残る）。",
   "「63 を実行して」「調べて」「続けて」「レビューして」と頼まれたら、read_task で読み、link_chat でこのチャットをつなぐ（読むだけではつながらない）。",
-  "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れるのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。",
+  "タスクを作る・名前を変える・取消の理由を直す・タスク候補をゴミ箱へ入れる・タスク候補のフォルダを作る / 名前を変える / 消すのは、頼まれたときだけ。自分で見つけたことは edit_candidate の add でタスク候補へ入れる。",
   "ステップは回ごと（直しで検討中へ戻すたびに新しい回が空から始まる。変えられるのはいまの回だけ）で、1 つの回に実行のリスト（やること）とレビューのリスト（レビュー中に見る観点）がある。実行のリストは確定したら足すだけ。レビューのリストはレビューを始めるときに書き（edit_task の write_review_steps）、確かめなしで直せる。",
   "状態は 検討中 → 実行待ち → 実行中 → レビュー待ち → レビュー中 → 確認待ち → 完了（と取消）。「待ち」は利用者の番、「中」は AI の番。edit_task の state で聞かずに移すのは、始めるとき（実行待ち → 実行中・レビュー待ち → レビュー中）・終えたとき（実行中 → レビュー待ち・レビュー中 → 確認待ち）と、チャットで頼まれた戻し（レビュー待ち・確認待ち・完了 → 検討中・完了 → 確認待ち）。レビューはコードを直さず、指摘をタスクのフォルダの `レビュー.md`（2 回目から `レビュー 2.md`…）にまとめる。完了にするのは利用者だけ。",
   "実行待ちにする・確定したステップを消す / 書き換える・取消・取消から戻す・つなぎ替え・タスク候補の完了 / 取消は、propose_task で確かめを出す（押すのは利用者。出したら待たずに作業を続ける。結果は次に送るときの指示で伝わる）。タスクを消す・ほかのチャットをつなぐのは利用者だけ。",
@@ -67,11 +67,17 @@ export function taskToolGroup(d: TaskToolDeps): AiToolGroup {
         server: "kickoff_chat",
         name: TASK_TOOLS.candidate.name,
         title: TASK_TOOLS.candidate.label,
-        description: "タスク候補（タスク候補のフォルダの中の .md）を足す・タイトルか見出しを変える・Kickoff のゴミ箱へ入れる。本文を直すときは、そのファイルを直接書き換える",
+        description:
+          "タスク候補（タスク候補のフォルダの中の .md）を足す・タイトルか見出しを変える・Kickoff のゴミ箱へ入れる。見出し（タスク候補の中のフォルダ）を作る・名前を変える・中の候補ごとゴミ箱へ入れる。本文を直すときは、そのファイルを直接書き換える",
         input: {
-          kind: z.enum(CANDIDATE_EDIT_KINDS).describe("add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ入れる（頼まれたときだけ。3 日は戻せる）"),
+          kind: z
+            .enum(CANDIDATE_EDIT_KINDS)
+            .describe(
+              "add = 足す・move = タイトルか見出しを変える・trash = Kickoff のゴミ箱へ入れる（頼まれたときだけ。3 日は戻せる）・add_folder = 見出しのフォルダを作る・rename_folder = 見出しのフォルダの名前を変える・trash_folder = 見出しのフォルダを中の候補ごと Kickoff のゴミ箱へ入れる（フォルダの 3 つは頼まれたときだけ。3 日は戻せる）",
+            ),
           title: z.string().max(TASK_NAME_MAX).optional().describe("add: 候補のタイトル（ファイル名になる）。move: 新しいタイトル（省くと同じ）"),
-          heading: z.string().max(TASK_REF_TARGET_MAX).nullable().optional().describe("add: 入れる見出し（タスク候補の中のフォルダ。「a/b」で入れ子。省くと直下）。move: 新しい見出し（null で直下、省くと同じ）"),
+          heading: z.string().max(TASK_REF_TARGET_MAX).nullable().optional().describe("add: 入れる見出し（タスク候補の中のフォルダ。「a/b」で入れ子。省くと直下）。move: 新しい見出し（null で直下、省くと同じ）。add_folder・rename_folder・trash_folder: そのフォルダ（「a/b」で入れ子）"),
+          name: z.string().max(TASK_NAME_MAX).optional().describe("rename_folder: フォルダの新しい名前（最後の 1 つの名前だけ。ほかのフォルダへは動かさない）"),
           content: z.string().max(1_000_000).optional().describe("add: 候補の本文（Markdown）"),
           path: z.string().max(TASK_REF_TARGET_MAX).optional().describe("move・trash: 候補の、タスク候補のフォルダからの相対パス（list_tasks のタスク候補の行）"),
           project: projectRefInput("タスク候補の"),

@@ -12,16 +12,8 @@ import type { TaskRow } from "./db/tasks";
 import { hasNamedFile, moveTaskFolder } from "./folderRename";
 import { legacyCandidateRelOf } from "./candidateCarryOver";
 import { createCandidateFollow } from "./candidateFollow";
+import { createCandidateFolders, normalizeHeading } from "./candidateFolders";
 import type { TaskNotes, TaskService } from "./service";
-
-/** 見出し（タスク候補の中のフォルダ）の形をそろえる（「/」で区切った名前ごとに使えない文字を置き換え、空の名前は除く） */
-function normalizeHeading(heading: string): string | null {
-  const parts = heading
-    .split("/")
-    .map((p) => safeTaskName(p))
-    .filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join("/") : null;
-}
 
 /**
  * ほかのプロジェクト（共通のノートを含む）へ動かせない理由。番号はプロジェクトごとなので、番号付きのタスクのフォルダ（取り込み待ちも）と、
@@ -66,6 +58,9 @@ export function createTaskStructure(d: TaskStructureDeps) {
   const candidates = createCandidateFollow(s);
 
   return {
+    /** タスク候補の中のフォルダを作る・名前を変える・ゴミ箱へ入れる */
+    folders: createCandidateFolders(s, notes),
+
     /**
      * タスク候補を入れる（タスク候補/見出し/タイトル.md）。ノートを作る道なので、入れたのが人か AI かの記録と、同じパスの前の候補（外で消された・動かされたもの）の
      * 状態・記録・確かめを消すのは、作った知らせ（noteCreated）がする

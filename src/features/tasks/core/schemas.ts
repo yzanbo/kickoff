@@ -19,6 +19,8 @@ export const stepPatchSchema = z.object({ text: text.optional(), checked: z.bool
 export const newRefSchema = z.object({ kind: z.enum(TASK_REF_KINDS), target: z.string().min(1).max(TASK_REF_TARGET_MAX), memo: text.nullable().optional() });
 export const refPatchSchema = z.object({ memo: text.nullable() });
 export const newCandidateSchema = z.object({ title: name, heading: repoPath.nullable().optional(), content: z.string().max(1_000_000).optional() });
+export const newCandidateFolderSchema = z.object({ heading: repoPath });
+export const candidateFolderRenameSchema = z.object({ heading: repoPath, name });
 export const candidatePatchSchema = z.object({ path: repoPath, state: z.enum(CANDIDATE_STATES), cancel_reason: reason.optional() });
 export const proposalAnswerSchema = z.object({ cancel_reason: reason.optional(), archive_chats: z.boolean().optional() });
 /** 取り込むフォルダの名前（タスクの置き場の中の名前。あるかはコアが確かめる） */
