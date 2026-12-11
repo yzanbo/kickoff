@@ -55,9 +55,9 @@ export function doneConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps
 /** 実行待ちにする（ステップを確定する）ときの説明（AI の確定の確かめのカードと、行を実行待ちの見出しへ落としたときの確かめで同じ） */
 export const CONFIRM_STEPS_NOTE = "実行のステップを確定して実行待ちにします（確定したあと、AI はステップを足すだけになります）。";
 
-/** 行を実行待ちの見出しへ落としたときの確かめ（落としただけでは確定しない。状態のメニューは選ぶこと自体が確かめなので聞かない） */
-export function readyConfirmOf(task: Pick<TaskSummary, "number" | "name" | "steps_total">): { title: string; message: string } {
-  return { title: `「${taskTitle(task)}」を実行待ちにしますか？`, message: `${CONFIRM_STEPS_NOTE}実行のステップは ${task.steps_total} 個です。` };
+/** 人が実行待ちにする前の確かめ（状態のメニュー・行を実行待ちの見出しへ落としたときで同じ。確定すると実行待ちから検討中へは戻せないため） */
+export function readyConfirmOf(task: Pick<TaskSummary, "steps_total">): { title: string; message: string } {
+  return { title: "ステップを確定して実行待ちにしますか？", message: `${CONFIRM_STEPS_NOTE}実行のステップは ${task.steps_total} 個です。` };
 }
 
 /** 実行中で、ステップがあり全部にチェックが入っている（AI がレビュー待ちへ移していなければ「レビュー待ちにしますか？」の知らせを出す） */

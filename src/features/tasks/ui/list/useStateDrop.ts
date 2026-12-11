@@ -2,7 +2,7 @@ import type { TaskState } from "@shared/chat/chatTask";
 import { useDropTargets } from "@/foundation/ui/kit/drag/useDropTargets";
 import { cx } from "@/foundation/ui/lib/cx";
 import type { TaskDragData } from "@/features/tasks/ui/refDropModel";
-import { dropTaskState } from "@/features/tasks/ui/taskActions";
+import { moveTaskState } from "@/features/tasks/ui/taskActions";
 import { TASK_DRAG, useDraggingTask } from "@/features/tasks/ui/taskDrag";
 import { draggedTaskOf, stateDropOf, type StateDrop } from "./stateDropModel";
 import type { TaskListState } from "./useTaskList";
@@ -10,7 +10,7 @@ import type { TaskListState } from "./useTaskList";
 /**
  * 状態の小見出しを、タスクの行の落とし先にする（運ぶ中身は TASK_DRAG だけ。チャット・ノートなどのドラッグは受けない）。key は状態。
  * 受けるのは移せる先と、押せない理由のある先（赤い枠とカーソルの横に理由）。いまの状態・流れでつながっていない先は受けず、見出しを薄くするだけ。
- * 落としたら、落とした時点の判断が ok のときだけ状態のメニューと同じ操作で移す（dropTaskState）
+ * 落としたら、落とした時点の判断が ok のときだけ状態のメニューと同じ操作で移す（moveTaskState。確かめのダイアログも同じ）
  */
 export function useStateDrop(s: TaskListState) {
   const { projectId } = s;
@@ -24,7 +24,7 @@ export function useStateDrop(s: TaskListState) {
     (drag, to: TaskState) => {
       const task = draggedTaskOf(tasks, projectId, drag);
       const v = task && stateDropOf(task, to);
-      if (task && v?.kind === "ok") void dropTaskState(projectId, task, v.action);
+      if (task && v?.kind === "ok") void moveTaskState(projectId, task, v.action);
     },
     {
       accepts: (drag, to) => {

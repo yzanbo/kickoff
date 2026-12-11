@@ -87,12 +87,14 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 }
 
 /**
- * 状態を移す（実行待ちは確定の API、完了は確かめ、取消は理由を聞く、ほかはそのまま移す）。変えたあとの 1 件を返す。
+ * 状態を移す（実行待ちは確かめてから確定の API、完了は確かめ、取消は理由を聞く、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
+ * 状態のメニュー・一覧の行を状態の小見出しへ落としたときで同じ。
  * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）
  */
 export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction): Promise<TaskDetail | null> {
   const params = { projectId, number: task.number };
   if (action.disabled !== null) return null;
+  if (action.kind === "confirm" && !(await confirm({ ...readyConfirmOf(task), confirmLabel: "実行待ちにする" }))) return null;
   const closing = action.kind === "done" || action.kind === "cancel";
   const choices = closing ? await loadClosingChoices(projectId, task.number) : NO_CLOSING_CHOICES;
   const checks = closingChecksOf(choices, worktreeLabel, action.kind === "done");
@@ -124,15 +126,6 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   // 変えられてから、選んだワークツリーをいつものダイアログで 1 つずつ消す（やめても状態は戻さない。失敗はダイアログが知らせる）
   for (const w of picks.worktrees) await confirmRemoveWorktree(projectId, w, worktreeLabel(w));
   return detail;
-}
-
-/**
- * 一覧の行を状態の小見出しへ落として移す（状態のメニューと同じ moveTaskState。完了・取消はそこで同じダイアログを出す）。
- * 実行待ちにする（ステップの確定）は、メニューでは選ぶこと自体が確かめだが、落としただけでは確定しないよう先に確かめる。やめたら移さない
- */
-export async function dropTaskState(projectId: number, task: TaskSummary, action: StateAction): Promise<TaskDetail | null> {
-  if (action.kind === "confirm" && !(await confirm({ ...readyConfirmOf(task), confirmLabel: "実行待ちにする" }))) return null;
-  return moveTaskState(projectId, task, action);
 }
 
 /** 取消の理由を書く・直す（前の理由を下書きに入れる） */

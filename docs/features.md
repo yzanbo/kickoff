@@ -490,7 +490,7 @@
 | TSK-004 | タスク候補・フォルダの行の「＋」と右クリックで入れる（空でも行を出す）・フォルダを作る・名前を変える・消す（中の候補ごとゴミ箱）。候補の完了・取消・戻す・ゴミ箱 | tasks | T:tasks/routes,routes.candidateFolders,boardModel,M |
 | TSK-005 | 候補をタスク化する（次の番号のフォルダへ .md を移す） | tasks | T:tasks/routes,M |
 | TSK-006 | 1 件の画面をツールパネルと右の欄で別に覚える（欄はファイル・参考資料・チャット・ステップ・記録の順） | tasks | M |
-| TSK-007 | 状態を移す（8 つ。完了は人だけ・確認待ちかレビュー待ちから。取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
+| TSK-007 | 状態を移す（8 つ。実行待ち・完了は確かめる。完了は人だけ・確認待ちかレビュー待ちから。取消の理由・戻す・アーカイブ・ワークツリーを消す） | tasks | T:tasks/routes,tasks/routes.chats,taskStateModel,M |
 | TSK-008 | ステップ（チェックと誰がいつ・直す・消す・並べ替え・足す・全部済むと知らせ） | tasks | T:tasks/routes,M |
 | TSK-009 | 参考資料（ノート・タスク（ほかのプロジェクトも）・ファイル・URL・チャット。理由のメモ・押して開く・落として足す・ない先は見つからない） | tasks | T:tasks/routes,routes.refs,refModel,refDropModel,M |
 | TSK-010 | フォルダの中を木で見て開く | tasks | T:fileTreeModel,M |

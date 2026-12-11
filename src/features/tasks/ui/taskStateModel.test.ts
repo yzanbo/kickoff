@@ -102,9 +102,9 @@ test("完了・取消のダイアログのチェック: チャットがあれば
   assert.deepEqual(closingChecksOf({ openChats: 0, worktrees: [] }, (w) => w.path, true), []);
 });
 
-test("readyConfirmOf: 実行待ちの見出しへ落としたときの確かめに、確定すること・ステップの数を書く", () => {
+test("readyConfirmOf: 実行待ちにする確かめに、確定すること・ステップの数を書く", () => {
   const { title, message } = readyConfirmOf(makeTaskSummary(95, { name: "流れ", steps_total: 3 }));
-  assert.equal(title, "「0095 流れ」を実行待ちにしますか？");
+  assert.equal(title, "ステップを確定して実行待ちにしますか？");
   assert.match(message, /^実行のステップを確定して実行待ちにします/);
   assert.match(message, /実行のステップは 3 個です。$/);
 });
