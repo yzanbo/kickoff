@@ -82,7 +82,7 @@ scripts/  docs/    道具と文書
 | 18 | `providerSwitch` | AI を替えて会話を続ける |
 | 19 | `workplaceMove` | チャットの作業場所を変える |
 | 20 | `queue` | 送信待ちの画面と、起動したときの再開の確かめ |
-| 21 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を見つける・聞く・覚える・各 AI に渡す・MCP の様子） |
+| 21 | `projectTrust` | プロジェクトの信頼（AI の設定の置き場を見つける・聞く・覚える・各 AI に渡す・取り消す・MCP の様子） |
 | 22 | `userView` | AI が利用者の画面を知る |
 | 23 | `notifications` | 通知 |
 | 24 | `conversation` | 会話の画面（流れ・発言・ツールの表示・検索・状態の行・動き・承認・巻き戻し） |
@@ -224,6 +224,10 @@ scripts/  docs/    道具と文書
 | AI の操作ツール | `defineAiTool`・`AiToolGroup`・`McpToolHost` | Kickoff が AI に渡すツール |
 | 守り | `ToolGate`・`guardWrites` | ツールの形によらず当てる判定 |
 | AI の Bash の砂場 | `bashSandboxFor`・`storeGuardOf`・`wrapped_sandbox` | 書けるフォルダを絞り保存先は読みも止める（Gemini は CLI ごと） |
+| 守る置き場 | `AI_CONFIG_PLACES`・`protectedPlacesOf` | AI の設定と git のフック・設定。どの AI にも書かせない |
+| プロジェクトの信頼（未確認・信頼済み・信頼していない） | `ProjectTrust`・`TRUST_STATE_LABELS` | リポジトリの AI の設定を動かすか。プロジェクトごとに 1 回 |
+| 置き場 / 見つけたもの | `CONFIG_PLACES`・`FoundConfig` | 聞くきっかけ / 帯に並べる設定 |
+| 覚えた MCP（使う・使わない）/ 止めて始める | `McpDecision`・`stoppedMcps` | 増えた名前だけ聞き直す / 答えていない MCP を止めて動かす |
 | 図 | `Visual` | AI が返答の中に描く SVG・HTML |
 | 利用者が見ているもの | `UserView` | AI が読む、この Mac の画面 |
 | AI からの知らせ | `notify_user` | 長い作業の区切りを知らせる |
