@@ -13,11 +13,11 @@
   },
   {
     "route": "DELETE /api/chats/:chatId/reconnect",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "DELETE /api/chats/:chatId/workplace-move",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "DELETE /api/devices/:deviceId",
@@ -57,7 +57,7 @@
   },
   {
     "route": "DELETE /api/projects/:projectId/note",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "DELETE /api/projects/:projectId/note-image-hosts",
@@ -89,7 +89,7 @@
   },
   {
     "route": "DELETE /api/terminals/:key",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "DELETE /api/trash/:itemId",
@@ -105,7 +105,7 @@
   },
   {
     "route": "GET /api/approvals",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/archive-cleanup",
@@ -113,19 +113,19 @@
   },
   {
     "route": "GET /api/chat-settings",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/chats",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/chats/:chatId",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/chats/:chatId/child-cards",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/chats/:chatId/events",
@@ -161,7 +161,7 @@
   },
   {
     "route": "GET /api/chats/:chatId/trust",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/chats/:chatId/workplace",
@@ -169,7 +169,7 @@
   },
   {
     "route": "GET /api/chats/:id/tool-image",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/devices",
@@ -177,7 +177,7 @@
   },
   {
     "route": "GET /api/devices/self",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/docker",
@@ -193,11 +193,11 @@
   },
   {
     "route": "GET /api/events",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/feed",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/github",
@@ -213,15 +213,15 @@
   },
   {
     "route": "GET /api/notes/defaults",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/notes/search",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/notes/users",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/orphan-sessions",
@@ -237,7 +237,7 @@
   },
   {
     "route": "GET /api/projects",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:id/ci/runs",
@@ -301,7 +301,7 @@
   },
   {
     "route": "GET /api/projects/:projectId/chats",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/db-connections",
@@ -453,15 +453,15 @@
   },
   {
     "route": "GET /api/projects/:projectId/git/worktrees",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/git/worktrees/info",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/groups",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/icon",
@@ -477,7 +477,7 @@
   },
   {
     "route": "GET /api/projects/:projectId/note",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/note-image-hosts",
@@ -489,23 +489,23 @@
   },
   {
     "route": "GET /api/projects/:projectId/note/ai-hidden/file/*",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/note/ai-hidden/raw/*",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/note/file/*",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/note/raw/*",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/notes",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/search",
@@ -537,7 +537,7 @@
   },
   {
     "route": "GET /api/projects/:projectId/trust",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/projects/:projectId/trust/found",
@@ -553,11 +553,11 @@
   },
   {
     "route": "GET /api/restart-resumes",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/search",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/settings",
@@ -569,7 +569,7 @@
   },
   {
     "route": "GET /api/status",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/tailscale",
@@ -581,7 +581,7 @@
   },
   {
     "route": "GET /api/terminals",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/terminals/:key/running",
@@ -589,7 +589,7 @@
   },
   {
     "route": "GET /api/terminals/:key/ws",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/trash/:itemId",
@@ -605,7 +605,7 @@
   },
   {
     "route": "GET /api/uploads/:id",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /api/uploads/:id/path",
@@ -633,7 +633,7 @@
   },
   {
     "route": "GET /api/worktree-prs",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "GET /drawio-editor/32.8.0/",
@@ -661,11 +661,7 @@
   },
   {
     "route": "PATCH /api/chats/:chatId",
-    "device": "full"
-  },
-  {
-    "route": "PATCH /api/devices/:deviceId",
-    "device": "none"
+    "device": "open"
   },
   {
     "route": "PATCH /api/groups/:groupId",
@@ -701,7 +697,7 @@
   },
   {
     "route": "POST /api/approvals/:approvalId",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/archive-cleanup",
@@ -713,23 +709,23 @@
   },
   {
     "route": "POST /api/chats/:chatId/background/:taskId/stop",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/cancel",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/children",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/clear",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/compact",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/detach",
@@ -741,11 +737,11 @@
   },
   {
     "route": "POST /api/chats/:chatId/handoff",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/messages",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/move",
@@ -765,11 +761,11 @@
   },
   {
     "route": "POST /api/chats/:chatId/queue",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/queue/send",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/rewind",
@@ -781,11 +777,11 @@
   },
   {
     "route": "POST /api/chats/:chatId/seen",
-    "device": "read"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/subagents/:agentId/children",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/trust/mcps/reconnect",
@@ -793,7 +789,7 @@
   },
   {
     "route": "POST /api/chats/:chatId/unseen",
-    "device": "read"
+    "device": "open"
   },
   {
     "route": "POST /api/chats/:chatId/workplace",
@@ -889,7 +885,7 @@
   },
   {
     "route": "POST /api/projects/:projectId/chats",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/db-connections",
@@ -1089,23 +1085,23 @@
   },
   {
     "route": "POST /api/projects/:projectId/note/chat",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/note/snapshot",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/notes",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/notes/ai-plan",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/notes/from-chat",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/notes/import",
@@ -1113,7 +1109,7 @@
   },
   {
     "route": "POST /api/projects/:projectId/notes/move",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/search/replace",
@@ -1157,11 +1153,11 @@
   },
   {
     "route": "POST /api/projects/:projectId/terminals",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/trust/mcps",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/trust/mcps/forget",
@@ -1169,7 +1165,7 @@
   },
   {
     "route": "POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/:projectId/worktree-prs/:prNumber/dismiss",
@@ -1177,7 +1173,7 @@
   },
   {
     "route": "POST /api/projects/:projectId/worktree-prs/stop-watching",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/projects/import",
@@ -1189,7 +1185,7 @@
   },
   {
     "route": "POST /api/restart-resumes",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/snippets",
@@ -1217,7 +1213,7 @@
   },
   {
     "route": "POST /api/uploads",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "POST /api/usage/refresh",
@@ -1249,11 +1245,11 @@
   },
   {
     "route": "PUT /api/chats/:chatId/queue/editing",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "PUT /api/devices/self/push",
-    "device": "read"
+    "device": "open"
   },
   {
     "route": "PUT /api/projects/:id/github/items/:number/labels",
@@ -1285,7 +1281,7 @@
   },
   {
     "route": "PUT /api/projects/:projectId/note",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "PUT /api/projects/:projectId/note-image-hosts",
@@ -1293,7 +1289,7 @@
   },
   {
     "route": "PUT /api/projects/:projectId/note/binary",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "PUT /api/projects/:projectId/repo-path",
@@ -1309,7 +1305,7 @@
   },
   {
     "route": "PUT /api/projects/:projectId/trust",
-    "device": "full"
+    "device": "open"
   },
   {
     "route": "PUT /api/projects/order",
@@ -1341,7 +1337,7 @@
   },
   {
     "route": "PUT /api/viewing",
-    "device": "read"
+    "device": "open"
   },
   {
     "route": "PUT /api/voice/openai-key",

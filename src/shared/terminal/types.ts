@@ -34,7 +34,7 @@ export type TerminalServerMessage =
   /** シェルが終わった（このあと閉じる） */
   | { type: "exit"; exit_code: number };
 
-/** WebSocket で送るもの（見るだけの端末の input は捨てる。大きさを変えられるのはシェルの持ち主だけ） */
+/** WebSocket で送るもの（大きさを変えられるのはシェルの持ち主だけ） */
 export type TerminalClientMessage = { type: "input"; data: string } | { type: "resize"; cols: number; rows: number };
 
 /**

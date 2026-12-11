@@ -767,7 +767,6 @@
 | MOB-005 | Serve の URL をつなぐ先にする | devices | T:tailscale |
 | MOB-006 | アプリと本体の版の違いを断る | 土台:shared | T:version |
 | MOB-007 | つないだ端末の一覧を見る | devices | M |
-| MOB-008 | 端末を見るだけにする | 土台:core | M |
 | MOB-009 | 端末を取り消す | devices | T:devices/routes |
 | MOB-010 | 端末に開く API を限る | 土台:core | M |
 | MOB-013 | スマホにプッシュで知らせる | devices | T:push,notifications/routes |

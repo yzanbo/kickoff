@@ -10,15 +10,15 @@ import { until } from "@/app/core/testing/testCore";
 import { AUTH, setup } from "@/app/core/testing/testServer";
 
 const FULL_TOKEN = "f".repeat(43);
-const READ_TOKEN = "r".repeat(43);
+const OTHER_TOKEN = "o".repeat(43);
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
 function withDevices() {
   const ctx = setup({ features: ["terminal"] });
   ctx.store.settings.update({ mobile_enabled: true });
-  const full = ctx.store.devices.create("Pixel", FULL_TOKEN, "full");
-  const read = ctx.store.devices.create("タブレット", READ_TOKEN, "read");
-  return { ...ctx, full, read };
+  const full = ctx.store.devices.create("Pixel", FULL_TOKEN);
+  const other = ctx.store.devices.create("タブレット", OTHER_TOKEN);
+  return { ...ctx, full, other };
 }
 
 const json = (headers: Record<string, string>) => ({ ...headers, "content-type": "application/json" });
@@ -30,21 +30,22 @@ const hostOpen = (app: ReturnType<typeof setup>["app"], body: { key: string; cwd
 /** 動いているシェルのタブ（GET /api/terminals） */
 const tabsOf = async (app: ReturnType<typeof setup>["app"]) => (await (await app.request("/api/terminals", { headers: AUTH })).json()) as TerminalTab[];
 
-test("ターミナル: 端末はプロジェクトの作業場所でシェルを始めて一覧に出せる。見るだけの端末は始められない。止められるのは自分が始めたものだけ", async () => {
+test("ターミナル: 端末はプロジェクトの作業場所でシェルを始めて一覧に出せる。ほかの端末も一覧を読めるが、止められるのは自分が始めたものだけ", async () => {
   const { app, project, terminalFake } = withDevices();
   const body = JSON.stringify({ worktree_path: null, cols: 60, rows: 20 });
   const created = await app.request(`/api/projects/${project.id}/terminals`, { method: "POST", headers: json(bearer(FULL_TOKEN)), body });
   assert.equal(created.status, 201);
   const { key } = (await created.json()) as TerminalCreated;
   assert.equal(terminalFake.spawned[0].cwd, project.repo_path);
-  const tabs = (await (await app.request(`/api/terminals?project_id=${project.id}`, { headers: bearer(READ_TOKEN) })).json()) as TerminalTab[];
+  const tabs = (await (await app.request(`/api/terminals?project_id=${project.id}`, { headers: bearer(OTHER_TOKEN) })).json()) as TerminalTab[];
   // 番号でない project_id は 400（絞らずに全部を返さない）
-  assert.equal((await app.request("/api/terminals?project_id=abc", { headers: bearer(READ_TOKEN) })).status, 400);
+  assert.equal((await app.request("/api/terminals?project_id=abc", { headers: bearer(OTHER_TOKEN) })).status, 400);
   assert.deepEqual(
     tabs.map((t) => [t.key, t.title]),
     [[key, "ターミナル（Pixel）"]],
   );
-  assert.equal((await app.request(`/api/projects/${project.id}/terminals`, { method: "POST", headers: json(bearer(READ_TOKEN)), body })).status, 403);
+  // ほかの端末が始めたシェルは止められない
+  assert.equal((await app.request(`/api/terminals/${key}`, { method: "DELETE", headers: bearer(OTHER_TOKEN) })).status, 400);
   // この Mac の画面のタブ（IPC で作ったもの）は、端末からは止められない
   assert.equal((await hostOpen(app, { key: "host-tab", cwd: project.repo_path, owner: "wc:1", meta: { project_id: project.id, title: "ターミナル" } })).status, 201);
   assert.equal((await app.request("/api/terminals/host-tab", { method: "DELETE", headers: bearer(FULL_TOKEN) })).status, 400);
@@ -55,7 +56,7 @@ test("ターミナル: 端末はプロジェクトの作業場所でシェルを
   assert.equal((await app.request("/api/terminals/host-tab", { method: "DELETE", headers: AUTH })).status, 204);
 });
 
-test("ターミナル: WebSocket でつなぐと画面の内容と出力が届き、打った文字はシェルへ。見るだけの端末の入力は捨て、持ち主でない人は大きさを変えられない", async (t) => {
+test("ターミナル: WebSocket でつなぐと画面の内容と出力が届き、打った文字はシェルへ（つないだ端末はどれも打てる）。持ち主でない人は大きさを変えられない", async (t) => {
   const { app, project, terminalFake } = withDevices();
   const server = await startHttpServer(app, { port: 0, host: "127.0.0.1" });
   t.onTestFinished(() => stopHttpServer(server));
@@ -75,29 +76,29 @@ test("ターミナル: WebSocket でつなぐと画面の内容と出力が届�
     return { ws, messages, opened };
   };
   const full = connect(FULL_TOKEN);
-  const read = connect(READ_TOKEN);
-  await Promise.all([full.opened, read.opened]);
-  await until(() => full.messages.length > 0 && read.messages.length > 0);
+  const other = connect(OTHER_TOKEN);
+  await Promise.all([full.opened, other.opened]);
+  await until(() => full.messages.length > 0 && other.messages.length > 0);
   assert.equal(full.messages[0].type, "snapshot");
   assert.match((full.messages[0] as { data: string }).data, /before/);
 
   full.ws.send(JSON.stringify({ type: "input", data: "ls\r" }));
-  read.ws.send(JSON.stringify({ type: "input", data: "rm -rf /\r" }));
+  other.ws.send(JSON.stringify({ type: "input", data: "pwd\r" }));
+  // 大きさの頼みのあとの入力が届けば、大きさの頼みは読み終えている（同じ WebSocket は届いた順に読む）
   full.ws.send(JSON.stringify({ type: "resize", cols: 30, rows: 8 }));
-  await until(() => shell.written.length > 0);
-  // test-rules-ignore: 捨てた入力には知らせも答えもないので、届くはずの間だけ待つ（来ないことを見る手段がない）
-  await new Promise((r) => setTimeout(r, 50));
-  assert.deepEqual(shell.written, ["ls\r"]);
+  full.ws.send(JSON.stringify({ type: "input", data: "date\r" }));
+  await until(() => shell.written.length === 3);
+  assert.deepEqual([...shell.written].sort(), ["date\r", "ls\r", "pwd\r"]);
   assert.deepEqual([shell.cols, shell.rows], [80, 24]);
 
   shell.emit("after");
-  await until(() => full.messages.some((m) => m.type === "data" && m.data.includes("after")) && read.messages.some((m) => m.type === "data"));
+  await until(() => full.messages.some((m) => m.type === "data" && m.data.includes("after")) && other.messages.some((m) => m.type === "data"));
   // シェルが終わったら知らせて閉じる
   const closed = new Promise<void>((resolve) => full.ws.once("close", () => resolve()));
   shell.end(0);
   await closed;
   assert.deepEqual(full.messages.at(-1), { type: "exit", exit_code: 0 });
-  read.ws.close();
+  other.ws.close();
 
   // ないシェル・トークンなしにはつなげない
   const missing = new WebSocket(`ws://127.0.0.1:${port}/api/terminals/none/ws`, { headers: bearer(FULL_TOKEN) });
@@ -107,7 +108,7 @@ test("ターミナル: WebSocket でつなぐと画面の内容と出力が届�
   assert.equal(await new Promise<number>((resolve) => anonymous.once("unexpected-response", (_req, res) => resolve(res.statusCode ?? 0))), 401);
 });
 
-test("ターミナル: つないだあとで見るだけに変えた端末の入力は捨て、取り消した端末の WebSocket は切る", async (t) => {
+test("ターミナル: 取り消した端末の WebSocket は切る", async (t) => {
   const { app, project, store, terminalFake, full, api } = withDevices();
   const server = await startHttpServer(app, { port: 0, host: "127.0.0.1" });
   t.onTestFinished(() => stopHttpServer(server));
@@ -118,12 +119,6 @@ test("ターミナル: つないだあとで見るだけに変えた端末の入
   await new Promise((r) => ws.once("open", r));
   ws.send(JSON.stringify({ type: "input", data: "a" }));
   await until(() => shell.written.length === 1);
-  // 見るだけに変えたら、開いたままでも打てない
-  await api("PATCH /api/devices/:deviceId", { params: { deviceId: full.id }, body: { access: "read" } });
-  ws.send(JSON.stringify({ type: "input", data: "b" }));
-  // test-rules-ignore: 捨てた入力には知らせも答えもないので、届くはずの間だけ待つ（来ないことを見る手段がない）
-  await new Promise((r) => setTimeout(r, 50));
-  assert.deepEqual(shell.written, ["a"]);
   // 取り消したら、つながったままの WebSocket も切る
   const closed = new Promise<void>((resolve) => ws.once("close", () => resolve()));
   await api("DELETE /api/devices/:deviceId", { params: { deviceId: full.id } });

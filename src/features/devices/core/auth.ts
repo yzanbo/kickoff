@@ -9,7 +9,7 @@ export function deviceAuth(store: { devices: DeviceStore; settings: Kernel["sett
       const device = store.devices.byToken(token);
       if (!device) return null;
       if (!store.settings.get().mobile_enabled) return "mobile_disabled";
-      return { kind: "device", deviceId: device.id, readOnly: device.access !== "full" };
+      return { kind: "device", deviceId: device.id };
     },
     touched: (deviceId) => store.devices.touch(deviceId),
     alive: (deviceId) => store.settings.get().mobile_enabled && store.devices.get(deviceId) !== null,

@@ -1,20 +1,5 @@
 // スマホ連携の端末（この Mac の Kickoff を外から使うスマホなど）。トークンとプッシュの宛先は API に出さない
 
-/** 端末ができること（full: 送る・答える・止めるなども / read: 見るだけ。つなぐときに Mac の画面で選び、あとで変えられる） */
-export const DEVICE_ACCESSES = ["full", "read"] as const;
-export type DeviceAccess = (typeof DEVICE_ACCESSES)[number];
-
-export const DEVICE_ACCESS_LABELS: Record<DeviceAccess, string> = {
-  full: "使える",
-  read: "見るだけ",
-};
-
-/** できることの説明（マウスを乗せたとき） */
-export const DEVICE_ACCESS_HELP: Record<DeviceAccess, string> = {
-  full: "チャットを読む・送る・質問に答える・止めるができます",
-  read: "チャットを読めますが、送る・答える・止めるはできません",
-};
-
 /** つないだ端末（設定の「スマホ連携」の一覧） */
 export interface Device {
   id: number;
@@ -25,18 +10,6 @@ export interface Device {
   last_used_at: string | null;
   /** プッシュの宛先を登録したか（宛先そのものは出さない） */
   has_push: boolean;
-  /** できること */
-  access: DeviceAccess;
-}
-
-/** 端末のできることを変える本文（PATCH /api/devices/:deviceId。この Mac の画面だけ） */
-export interface DeviceUpdateBody {
-  access: DeviceAccess;
-}
-
-/** つなぐときの本文（POST /api/pairing/requests/:requestId/approve。省けば full） */
-export interface PairingApproveBody {
-  access?: DeviceAccess;
 }
 
 /** プッシュの宛先（端末の表にだけ置く。Android のアプリは Expo Push、iPhone の Web は Web Push） */

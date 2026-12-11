@@ -43,11 +43,10 @@ const mayClose = (caller: Caller, owner: string | null) => caller.kind === "host
  * 内蔵ターミナルを API から使うルート（この Mac の画面のパネルのタブと、スマホのターミナル。
  * シェルはコアのプロセスにあるので、この Mac の画面もメインプロセスの IPC でなくここを通す）。
  * シェルはコアの TerminalSessions で動く。キーの入力・出力は WebSocket（細かく行き来するため。このルートだけ）。
- * 見るだけの端末は、一覧と WebSocket で見るだけで、シェルを作る・止める（403）・キーを送る（捨てる）はできない
  */
-/** つないだ端末（devices の店。ターミナルより上の機能なので形だけで受ける。名前と、打てるか） */
+/** つないだ端末（devices の店。ターミナルより上の機能なので形だけで受ける。名前と、まだつないでいるか） */
 export interface TerminalDevices {
-  get(id: number): { name: string; access: string } | null;
+  get(id: number): { name: string } | null;
 }
 
 export interface TerminalRouteDeps {
@@ -122,10 +121,10 @@ export function terminalRoutes({ projectParam, store, terminals, bus }: Terminal
     "GET /api/terminals/:key/ws": {
       run: ({ key, caller }) => {
         const clientId = `ws:${randomUUID()}`;
-        // 打てるかは送るたびに読み直す（つないだあとで「見るだけ」に変えた・取り消した端末の入力は捨てる）
+        // 打てるかは送るたびに読み直す（取り消した・スマホ連携をオフにした端末の入力は、切るより先に届いても捨てる）
         const canType = () => {
           if (caller.kind === "host") return true;
-          return store.devices.get(caller.deviceId)?.access === "full" && store.settings.get().mobile_enabled;
+          return store.devices.get(caller.deviceId) !== null && store.settings.get().mobile_enabled;
         };
         let unsubscribe = () => {};
         let closed = false;
