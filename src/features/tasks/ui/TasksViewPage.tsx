@@ -14,7 +14,6 @@ export function TasksViewPage(props: ProjectViewContext) {
   const [open, setOpen] = useSetting(openSettingOf(props));
   const nav: TaskNav = {
     projectId: props.project.id,
-    fromChatId: props.place === "chatSide" ? (props.chatId ?? null) : null,
     openTask: setOpen,
     back: () => setOpen(0),
   };

@@ -19,6 +19,7 @@ const ROUTES: [PopoutRoute, string][] = [
     [{ kind: "chat", chatId: 7 }, "/popout/chat?chat=7"],
     [{ kind: "note", projectId: 2, path: "設計/ノート 1.md" }, "/popout/note?project=2&path=%E8%A8%AD%E8%A8%88%2F%E3%83%8E%E3%83%BC%E3%83%88+1.md"],
     [{ kind: "note", projectId: 2, path: "設計/ノート 1.md", chatId: 5 }, "/popout/note?project=2&path=%E8%A8%AD%E8%A8%88%2F%E3%83%8E%E3%83%BC%E3%83%88+1.md&chat=5"],
+    [{ kind: "docs", projectId: 4 }, "/popout/docs?project=4"],
     [{ kind: "database", chatId: 3, projectId: 1 }, "/popout/database?chat=3&project=1"],
     [{ kind: "database", chatId: 3, projectId: 1, worktree: "/tmp/wt" }, "/popout/database?chat=3&project=1&worktree=%2Ftmp%2Fwt"],
     [{ kind: "sidebar" }, "/popout/sidebar"],

@@ -16,14 +16,14 @@ import { notesChatSideAdd, notesView } from "./projectViews";
 import { editorKeyLists, settingsItems, settingsSections } from "@/features/settings/ui";
 import { newProjectNoteDir, noteDirItem } from "./settings/settingsItems";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
-import { notePopout } from "./popoutKinds";
+import { docsPopout, notePopout } from "./popoutKinds";
 import { paletteSources } from "@/features/palette/ui";
 import { notePaletteSource, noteTextPaletteSource } from "./paletteSources";
 import { commonNotesTrashItem, notesSection, noteOpenItem } from "./settings/appSettings";
 import { appHosts } from "@/foundation/ui/shell/points";
 import { notesHosts } from "./appHosts";
 import { userViewPopouts, userViewTabs } from "@/features/userView/ui";
-import { notePopoutUserView, noteTabUserView } from "./noteUserView";
+import { docsPopoutUserView, notePopoutUserView, noteTabUserView } from "./noteUserView";
 import { allNotesView } from "./allNotes/allNotesView";
 import { trashKinds } from "@/features/trash/ui";
 import { aiHiddenNoteTrashKind } from "./trashKind";
@@ -36,6 +36,7 @@ export const contributes = [
   // AI の get_user_view に返すノートのタブ・別ウィンドウの説明（AI に見せないノートは名前を渡さない）
   userViewTabs.item(noteTabUserView),
   userViewPopouts.item(notePopoutUserView),
+  userViewPopouts.item(docsPopoutUserView),
   panelSurfaces.item(noteSurface),
   openTargets.item(noteTarget),
   openTargets.item(noteFromVisualTarget),
@@ -49,6 +50,8 @@ export const contributes = [
   // 新しいプロジェクトのダイアログの「ノートの保存先」
   newProjectNoteField.item(newProjectNoteDir),
   popoutKinds.item(notePopout),
+  // 資料のウィンドウ（タスクの資料をタブで並べる。プロジェクトごとに 1 つ・本体より前）
+  popoutKinds.item(docsPopout),
   // ⌘K のノートとノート内の文言
   paletteSources.item(notePaletteSource),
   paletteSources.item(noteTextPaletteSource),
