@@ -2,7 +2,7 @@
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
-import { countSteps, STEP_KIND_LABELS, stepRounds, type StepRound } from "@shared/tasks/steps";
+import { roundSummary, stepRounds } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 
@@ -112,15 +112,6 @@ function stepLine(step: TaskStep): string {
   return `  - [${step.checked_at === null ? " " : "x"}] ID ${step.id}: ${oneLine(step.text)}${by}`;
 }
 
-/** 前の回の要約（「1 回目（実行 5/5・レビュー 3/3）」。中身はレビューのファイルに残るので、数だけ） */
-function pastRoundText(r: StepRound<TaskStep>): string {
-  const parts = (["run", "review"] as const).flatMap((kind) => {
-    const { checked, total } = countSteps(r[kind]);
-    return total > 0 ? [`${STEP_KIND_LABELS[kind]} ${checked}/${total}`] : [];
-  });
-  return `${r.round} 回目（${parts.join("・")}）`;
-}
-
 /** いまの回のステップの行（実行のリストと、あるか・レビューの番ならレビューのリスト。前の回は要約） */
 function stepLines(v: AiTaskView): string[] {
   const t = v.summary;
@@ -133,7 +124,8 @@ function stepLines(v: AiTaskView): string[] {
       : [`- ${head}実行のリスト（[x] はチェック済み。最後の行が完了条件）:`, ...current.run.map(stepLine)];
   if (current.review.length > 0) lines.push(`- ${head}レビューのリスト（レビューで見る観点）:`, ...current.review.map(stepLine));
   else if (t.state === "reviewing") lines.push(`- ${head}レビューのリスト: まだありません（edit_task の write_review_steps で見る観点を書く）`);
-  if (rounds.length > 1) lines.push(`- 前の回（変えられない）: ${rounds.slice(0, -1).map(pastRoundText).join("・")}`);
+  // 前の回は数だけ（見つけたことはレビューのファイルに残る）
+  if (rounds.length > 1) lines.push(`- 前の回（変えられない）: ${rounds.slice(0, -1).map((r) => `${r.round} 回目（${roundSummary(r)}）`).join("・")}`);
   return lines;
 }
 

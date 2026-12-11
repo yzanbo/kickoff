@@ -36,6 +36,14 @@ export interface StepRound<S> {
   review: S[];
 }
 
+/** 回の 2 つのリストの数（「実行 5/5・レビュー 3/3」。ステップのないリストは省く。前の回をたたんで見せる見出し・AI の文） */
+export function roundSummary(r: StepRound<RoundStep>): string {
+  return STEP_KINDS.flatMap((kind) => {
+    const { checked, total } = countSteps(r[kind]);
+    return total > 0 ? [`${STEP_KIND_LABELS[kind]} ${checked}/${total}`] : [];
+  }).join("・");
+}
+
 /** 回ごとのステップ（古い回から。いまの回はステップがなくても入れ、前の回はステップのあるものだけ） */
 export function stepRounds<S extends RoundStep>(steps: readonly S[], current: number): StepRound<S>[] {
   const rounds = new Set([...steps.map((s) => s.round).filter((r) => r < current), current]);

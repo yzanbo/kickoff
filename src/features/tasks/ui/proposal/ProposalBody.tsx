@@ -1,4 +1,5 @@
 import { Square, SquareCheck } from "lucide-react";
+import { stepsIn } from "@shared/tasks/steps";
 import type { TaskDetail, TaskProposal, TaskStep } from "@shared/tasks/types";
 import { CheckField } from "@/foundation/ui/kit/Field";
 import { Notice } from "@/foundation/ui/kit/Notice";
@@ -89,12 +90,14 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
   if (payload.kind === "relink_chat") return <RelinkBody projectId={p.project_id} chatId={payload.chat_id} to={p.task_number} />;
   if (payload.kind === "candidate_done") return <p className="task-proposal-text muted">番号もフォルダも作らずに、候補を完了にします。</p>;
   if (!detail) return null;
+  // 確定・完了の確かめで見せるのは、いまの回の実行のリスト
+  const runSteps = stepsIn(detail.steps, detail.task.round, "run");
   switch (payload.kind) {
     case "confirm_steps":
       return (
         <>
-          <p className="task-proposal-text muted">ステップを確定して実行待ちにします（確定したあと、AI はステップを足すだけになります）。</p>
-          <StepList steps={detail.steps} check={false} />
+          <p className="task-proposal-text muted">実行のステップを確定して実行待ちにします（確定したあと、AI はステップを足すだけになります）。</p>
+          <StepList steps={runSteps} check={false} />
         </>
       );
     case "edit_steps":
@@ -103,7 +106,7 @@ export function ProposalBody({ proposal: p, detail }: { proposal: TaskProposal; 
       const note = uncheckedStepsNote(detail.task);
       return (
         <>
-          <StepList steps={detail.steps} check />
+          <StepList steps={runSteps} check />
           {note && (
             <Notice look="boxed" className="task-proposal-warn" role="status">
               {note}

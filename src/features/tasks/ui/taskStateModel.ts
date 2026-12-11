@@ -17,8 +17,8 @@ export interface StateAction {
   disabled: string | null;
 }
 
-/** 「実行待ちにする」を押せない理由（ステップがない。状態のメニューと AI の確かめで同じ） */
-export const NEED_STEPS = "ステップを 1 つ以上書くと実行待ちにできます";
+/** 「実行待ちにする」を押せない理由（いまの回の実行のリストが空。状態のメニューと AI の確かめで同じ） */
+export const NEED_STEPS = "実行のステップを 1 つ以上書くと実行待ちにできます";
 
 const order = (state: TaskState): number => TASK_STATES.indexOf(state);
 

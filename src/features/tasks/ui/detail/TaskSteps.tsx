@@ -1,6 +1,8 @@
 import "./TaskSteps.css";
-import { GripVertical, ListChecks, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { GripVertical, ListChecks, Square, SquareCheck, Trash2 } from "lucide-react";
 import { stepProgress } from "@shared/tasks/flow";
+import type { StepKind } from "@shared/tasks/steps";
 import { ACTOR_LABELS, TASK_TEXT_MAX, type TaskDetail, type TaskStep } from "@shared/tasks/types";
 import { matchKeyOf } from "@/foundation/ui/commands";
 import { useFold } from "@/foundation/ui/hooks/useFold";
@@ -9,10 +11,22 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { InlineName } from "@/foundation/ui/kit/InlineName";
 import { fieldKeys } from "@/foundation/ui/kit/keys";
 import { formatDayTime, formatFullDateTime } from "@/foundation/ui/lib/time";
+import { listHeadOf, stepsViewOf } from "./taskStepsModel";
 import { useTaskSteps, type TaskStepsState } from "./useTaskSteps";
 
-/** ステップ 1 行（つまみ・チェック・文（押すとその場で直す）・最後の行は完了条件・誰がいつチェックしたか・消す） */
-function StepRow({ s, step, last }: { s: TaskStepsState; step: TaskStep; last: boolean }) {
+/** 誰がいつチェックしたか */
+function CheckedBy({ step }: { step: TaskStep }) {
+  if (!step.checked_at) return null;
+  const by = ACTOR_LABELS[step.checked_by ?? "user"];
+  return (
+    <span className="task-step-by muted small" data-tip={`${by}が ${formatFullDateTime(step.checked_at)} にチェック`}>
+      {by}・{formatDayTime(step.checked_at)}
+    </span>
+  );
+}
+
+/** ステップ 1 行（つまみ・チェック・文（押すとその場で直す）・実行のリストの最後の行は完了条件・誰がいつチェックしたか・消す） */
+function StepRow({ s, step, goal }: { s: TaskStepsState; step: TaskStep; goal: boolean }) {
   const checked = step.checked_at !== null;
   const editing = s.editing === step.id;
   return (
@@ -24,31 +38,33 @@ function StepRow({ s, step, last }: { s: TaskStepsState; step: TaskStep; last: b
       ) : (
         <button type="button" className="task-step-text" data-tip="押して直す" onClick={() => s.setEditing(step.id)}>
           <span className="task-step-label">{step.text}</span>
-          {last && <span className="task-step-goal muted small">完了条件</span>}
+          {goal && <span className="task-step-goal muted small">完了条件</span>}
         </button>
       )}
-      {step.checked_at && (
-        <span className="task-step-by muted small" data-tip={`${ACTOR_LABELS[step.checked_by ?? "user"]}が ${formatFullDateTime(step.checked_at)} にチェック`}>
-          {ACTOR_LABELS[step.checked_by ?? "user"]}・{formatDayTime(step.checked_at)}
-        </span>
-      )}
+      <CheckedBy step={step} />
       <IconButton icon={Trash2} size="xs" iconSize={12} label="ステップを消す" onClick={() => s.remove(step)} />
     </li>
   );
 }
 
-/** 「ステップ」の欄（進み・行・下に足す欄。最後の行が完了条件） */
-export function TaskSteps({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
-  const s = useTaskSteps(projectId, detail);
-  const fold = useFold("tasks", "detail:steps");
-  const progress = stepProgress(detail.task.steps_checked, detail.task.steps_total);
+/** リストごとの空のときの説明と、足す欄の文 */
+const LIST_TEXTS: Record<StepKind, { empty: string; add: string }> = {
+  run: { empty: "やる順に区切りを書きます。最後の行が完了条件です。実行のステップが 1 つ以上あると実行待ちにできます。", add: "＋ ステップを足す（Enter）" },
+  review: { empty: "レビュー中に AI が、このタスクで見る観点を書きます。", add: "＋ レビューの観点を足す（Enter）" },
+};
+
+/** いまの回の 1 つのリスト（見出し・行・下に足す欄） */
+function StepList({ projectId, detail, kind, steps }: { projectId: number; detail: TaskDetail; kind: StepKind; steps: readonly TaskStep[] }) {
+  const s = useTaskSteps(projectId, detail, kind, steps);
+  const texts = LIST_TEXTS[kind];
   return (
-    <FoldSection look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle}>
-      {s.steps.length === 0 && <p className="task-detail-note muted small">やる順に区切りを書きます。最後の行が完了条件です。ステップが 1 つ以上あると実行待ちにできます。</p>}
-      {s.steps.length > 0 && (
+    <div className="task-step-list">
+      <div className="task-step-list-head muted small">{listHeadOf(kind, steps)}</div>
+      {steps.length === 0 && <p className="task-detail-note muted small">{texts.empty}</p>}
+      {steps.length > 0 && (
         <ol className="task-steps">
-          {s.steps.map((step, i) => (
-            <StepRow key={step.id} s={s} step={step} last={i === s.steps.length - 1} />
+          {steps.map((step, i) => (
+            <StepRow key={step.id} s={s} step={step} goal={kind === "run" && i === steps.length - 1} />
           ))}
         </ol>
       )}
@@ -57,8 +73,8 @@ export function TaskSteps({ projectId, detail }: { projectId: number; detail: Ta
         className="task-step-add"
         value={s.draft}
         maxLength={TASK_TEXT_MAX}
-        placeholder="＋ ステップを足す（Enter）"
-        aria-label="ステップを足す"
+        placeholder={texts.add}
+        aria-label={kind === "run" ? "ステップを足す" : "レビューの観点を足す"}
         onChange={(e) => s.setDraft(e.target.value)}
         onKeyDown={(e) => {
           // 日本語入力の変換を決める Enter では足さない（matchKeyOf が合わせない）
@@ -67,6 +83,56 @@ export function TaskSteps({ projectId, detail }: { projectId: number; detail: Ta
           s.add();
         }}
       />
+    </div>
+  );
+}
+
+/** 前の回の、見るだけのリスト（変えられないので、チェックの印と誰がいつだけ） */
+function PastList({ kind, steps }: { kind: StepKind; steps: readonly TaskStep[] }) {
+  if (steps.length === 0) return null;
+  return (
+    <div className="task-step-list">
+      <div className="task-step-list-head muted small">{listHeadOf(kind, steps)}</div>
+      <ol className="task-steps">
+        {steps.map((step, i) => (
+          <li key={step.id} className="task-step" data-checked={step.checked_at !== null || undefined}>
+            {step.checked_at ? <SquareCheck size={13} aria-label="チェック済み" /> : <Square size={13} className="muted" aria-label="チェックなし" />}
+            <span className="task-step-text">
+              <span className="task-step-label">{step.text}</span>
+              {kind === "run" && i === steps.length - 1 && <span className="task-step-goal muted small">完了条件</span>}
+            </span>
+            <CheckedBy step={step} />
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** たたんだ前の回（開けば見るだけのリスト） */
+function PastRound({ label, run, review }: { label: string; run: readonly TaskStep[]; review: readonly TaskStep[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <FoldSection look={FOLD_ROW} label={label} open={open} onToggle={() => setOpen((o) => !o)}>
+      <PastList kind="run" steps={run} />
+      <PastList kind="review" steps={review} />
+    </FoldSection>
+  );
+}
+
+/** 「ステップ」の欄（進み・いまの回の実行とレビューの 2 つのリスト・たたんだ前の回。回が 1 つなら回の見出しは出さない） */
+export function TaskSteps({ projectId, detail }: { projectId: number; detail: TaskDetail }) {
+  const fold = useFold("tasks", "detail:steps");
+  const view = stepsViewOf(detail);
+  const progress = stepProgress(detail.task.steps_checked, detail.task.steps_total);
+  return (
+    <FoldSection look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle}>
+      {view.roundHead && <div className="task-step-round">{view.roundHead}</div>}
+      <StepList projectId={projectId} detail={detail} kind="run" steps={view.current.run} />
+      <StepList projectId={projectId} detail={detail} kind="review" steps={view.current.review} />
+      {view.past.map((p) => (
+        <PastRound key={p.round} label={p.label} run={p.steps.run} review={p.steps.review} />
+      ))}
     </FoldSection>
   );
 }

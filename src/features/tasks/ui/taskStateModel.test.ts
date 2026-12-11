@@ -48,7 +48,7 @@ test("状態を移す操作: 人が移せる先だけを、進める先は流れ
 test("状態を移す操作: ステップがなければ「実行待ちにする」は押せず、理由を添える", () => {
   const [confirm] = stateActionsOf(makeTaskSummary(1, { state: "considering", steps_total: 0 }));
   assert.equal(confirm?.kind, "confirm");
-  assert.equal(confirm?.disabled, "ステップを 1 つ以上書くと実行待ちにできます");
+  assert.equal(confirm?.disabled, "実行のステップを 1 つ以上書くと実行待ちにできます");
 });
 
 test("完了にする確かめ: チェックのないステップが残っていれば数を添える", () => {

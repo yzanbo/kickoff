@@ -41,7 +41,7 @@ test("押せるか: 済んだ確かめ・空の取消の理由・ステップの
   assert.equal(reasonDraftOf(cancel), "AI の下書き");
   assert.equal(acceptBlock(cancel, { reason: "  \n ", steps: null }), "取消の理由を書いてください");
   assert.equal(acceptBlock(cancel, { reason: "直した理由", steps: null }), null);
-  assert.equal(acceptBlock(proposal({ kind: "confirm_steps" }), { reason: "", steps: 0 }), "ステップを 1 つ以上書くと実行待ちにできます");
+  assert.equal(acceptBlock(proposal({ kind: "confirm_steps" }), { reason: "", steps: 0 }), "実行のステップを 1 つ以上書くと実行待ちにできます");
   assert.equal(acceptBlock(proposal({ kind: "confirm_steps" }), { reason: "", steps: null }), null);
   assert.equal(acceptBlock(proposal({ kind: "done" }, { status: "stale" }), { reason: "", steps: 3 }), "済んでいます");
   assert.equal(reasonDraftOf(proposal({ kind: "done" })), "");
