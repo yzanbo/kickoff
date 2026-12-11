@@ -20,7 +20,7 @@
 
 ## 決まり
 
-- この Mac のアプリの中だけ（`window.kickoff`。ブラウザ・スマホ・端末に出さない）。
+- この Mac のアプリの中だけ（`window.kickoff`。ブラウザ・スマホ・端末に出さない）。PR の知らせと片付けだけは端末にも開く（`ui/prNotice/CLAUDE.md`）。
 - 中身は DB に持たない（一覧は ETag で聞き直す）。書いたらそのプロジェクトの覚えを捨てる。
 - 絞り込みと開いているものはプロジェクトごとに覚え、タブと右の欄で同じ値（`github:filters`・`github:selected`）。全 GitHub は別（place `"allGitHub"`。中の #番号もその右で開く `onSelectItem`）。
 - 全 GitHub の上の欄は連携先の中だけ。「自分に関わるもの」はアカウントごとに 1 回（役割は別名の検索。`githubMineQueries`）、「失敗している実行」はリポジトリごとに ETag で聞く。
