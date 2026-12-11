@@ -126,7 +126,7 @@ export function createGitHub(
     routes: [
       prRoutes({ store, git: deps.git, projectParam: deps.projects.param }),
       mineRoutes({ store, mine }),
-      worktreePrRoutes({ prWatch, cleanup, projectParam: deps.projects.param }),
+      worktreePrRoutes({ store, prWatch, cleanup, projectParam: deps.projects.param }),
       {
         legacy: (app) => {
           githubRoutes(app, { store, github, prWatch, projectGitHub });

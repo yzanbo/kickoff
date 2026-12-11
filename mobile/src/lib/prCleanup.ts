@@ -1,0 +1,73 @@
+// 片付けのボトムシート（ワークツリーの PR の知らせ）の決め方（純粋な関数）。選ぶものと注意・片付けられない条件はパソコンと同じ @shared/worktrees/prNotice。
+// ここは、スマホだけのもの（この端末で一度開いた覚え・頼む本文・片付ける前のもう 1 回の確かめの文）
+import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
+import type { PrCleanupBody } from "@shared/worktrees/contract";
+import { prNoticeRisks, type PrChatAction, type PrWorktreeAction } from "@shared/worktrees/prNotice";
+
+/** この端末で覚える知らせの数（古いものから捨てる。保管庫の 1 つの値を小さく保つ） */
+export const SEEN_MAX = 40;
+
+/** この端末で覚える知らせの見分け（プロジェクトと PR の番号。パソコンの「閉じた」の覚えと同じ単位） */
+export const prNoticeSeenKey = (n: Pick<WorktreePrNotice, "project_id" | "pr">) => `${n.project_id}:${n.pr.number}`;
+
+/**
+ * そのワークツリーのチャットを開いたとき、片付けのボトムシートをひとりでに開くか: この端末でまだ開いていない（「あとで」も含む）・片付け中でない知らせ。
+ * パソコンで閉じた覚え（dismissed）とは別に数える（スマホでは初めて開いたときに 1 回だけ出す）
+ */
+export const shouldAutoOpen = (notice: WorktreePrNotice | null, seen: readonly string[]): notice is WorktreePrNotice =>
+  notice !== null && !notice.cleaning && !seen.includes(prNoticeSeenKey(notice));
+
+/** 開いた覚えを足す（新しいものを後ろに。上限を超えたら古いものから捨てる。もうあれば同じものを返す） */
+export function withSeen(seen: readonly string[], key: string): readonly string[] {
+  if (seen.includes(key)) return seen;
+  return [...seen, key].slice(-SEEN_MAX);
+}
+
+/** 保管庫から読んだ覚え（読めない・形の合わないものは空） */
+export function parseSeen(raw: string | null): readonly string[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter((k): k is string => typeof k === "string").slice(-SEEN_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** ボトムシートで選んだもの（チェックは、出したときだけ効く） */
+export interface PrCleanupChoice {
+  worktreeAction: PrWorktreeAction;
+  chatAction: PrChatAction;
+  downVolumes: boolean;
+  dropConnections: boolean;
+  closeTerminals: boolean;
+}
+
+/** 出したチェック（「コンテナとデータも消す」「この接続も消す」「開いているターミナルも閉じる」） */
+export interface ShownChecks {
+  volumes: boolean;
+  connections: boolean;
+  terminals: boolean;
+}
+
+/**
+ * 本体に頼む片付け（パソコンの片付けのダイアログと同じ選び方）。コミットしていない変更は、確かめの中で知らせたうえで消すので force。
+ * 出さなかったチェックは消さない（ターミナルだけは、確かめたあとに開いたものもゴミ箱の中で動かし続けないよう閉じる）
+ */
+export function cleanupBodyOf(choice: PrCleanupChoice, info: WorktreeRemovalInfo | null, shown: ShownChecks): PrCleanupBody {
+  return {
+    worktree_action: choice.worktreeAction,
+    chat_action: choice.chatAction,
+    force: (info?.changes ?? 0) > 0,
+    down_volumes: shown.volumes && choice.downVolumes,
+    drop_db_connections: shown.connections && choice.dropConnections,
+    close_terminals: !shown.terminals || choice.closeTerminals,
+  };
+}
+
+/** 片付ける前にもう 1 回確かめる文（コミットしていない変更・プッシュしていないコミットがあるときだけ。なければ null） */
+export function riskConfirmText(info: WorktreeRemovalInfo | null, action: PrWorktreeAction): string | null {
+  const risks = prNoticeRisks(info ?? undefined, action);
+  if (risks.length === 0) return null;
+  return [...risks.map((r) => `・${r}`), "", "消したワークツリーをゴミ箱から戻せるのは Mac だけです。"].join("\n");
+}

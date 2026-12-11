@@ -58,6 +58,7 @@ POST /api/projects/:projectId/notes/move device
 POST /api/projects/:projectId/terminals device
 POST /api/projects/:projectId/trust/mcps device
 POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup device
+POST /api/projects/:projectId/worktree-prs/stop-watching device
 POST /api/restart-resumes device
 POST /api/uploads device
 PUT /api/chats/:chatId/queue/editing device

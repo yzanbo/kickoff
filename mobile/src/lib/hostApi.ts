@@ -11,6 +11,7 @@ import { projectContract } from "@shared/projects/contract";
 import { projectTrustContract } from "@shared/projectTrust/contract";
 import { terminalContract } from "@shared/terminal/contract";
 import { workplaceMoveContract } from "@shared/workplaceMove/contract";
+import { worktreePrsContract, worktreesContract } from "@shared/worktrees/contract";
 import { APP_API_VERSION } from "./version";
 
 /** 本体が断ったとき（code は本体の印。なければ null） */
@@ -34,7 +35,7 @@ export interface HostAccess {
 export const authHeaders = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}`, [API_VERSION_HEADER]: String(APP_API_VERSION) });
 
 /** スマホが呼ぶ API の取り決め（端末に開いた API だけを使う。開いていないものは本体が断る） */
-const HOST_CONTRACT = { ...serverContract, ...projectContract, ...chatContract, ...approvalContract, ...chatTurnContract, ...chatQueueContract, ...workplaceMoveContract, ...childChatContract, ...terminalContract, ...devicesContract, ...notificationsContract, ...projectTrustContract };
+const HOST_CONTRACT = { ...serverContract, ...projectContract, ...chatContract, ...approvalContract, ...chatTurnContract, ...chatQueueContract, ...workplaceMoveContract, ...childChatContract, ...terminalContract, ...devicesContract, ...notificationsContract, ...projectTrustContract, ...worktreesContract, ...worktreePrsContract };
 
 /** 本体の呼び手（api は取り決めのキーで呼ぶ。ターミナルの WebSocket は URL だけ作り、見出しはつなぐときに authHeaders で付ける） */
 export function createHostApi(access: HostAccess, fetchFn: typeof fetch = fetch) {

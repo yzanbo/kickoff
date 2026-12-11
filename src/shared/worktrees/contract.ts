@@ -72,6 +72,8 @@ export const worktreePrsContract = {
    * 済んだ・失敗はこの Mac の通知とスマホのプッシュで知らせる）。知らせがなければ 404、片付け中・作業中のチャットがあれば 409
    */
   "POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup": route<PrCleanupBody, { ok: true }>({ status: 202, access: "device" }),
+  /** 「次回から表示しない」: このプロジェクトの PR の見張りを切る（知らせごと消える。Mac は設定の「GitHub」・プロジェクトの PATCH で戻せる。スマホにはプロジェクトの PATCH を開かないので、これだけを開く） */
+  "POST /api/projects/:projectId/worktree-prs/stop-watching": empty({ access: "device" }),
 } as const satisfies Contract;
 
 /** 後片付け（消したあと裏で続ける手順）の取り決め。ルートは src/features/worktrees/core/routes/cleanups.ts */

@@ -1,6 +1,7 @@
-// 1 つの本体の一覧の様子（プロジェクト・チャット・回答待ち）。つながったときに読み、本体の知らせでその場で直す。純粋な関数でテストする
+// 1 つの本体の一覧の様子（プロジェクト・チャット・回答待ち・ワークツリーの PR の知らせ）。つながったときに読み、本体の知らせでその場で直す。純粋な関数でテストする
 import type { Approval } from "@shared/chat/approvalTypes";
 import type { Chat } from "@shared/chat/types";
+import type { WorktreePrNotice } from "@shared/git/types";
 import type { Project } from "@shared/projects/types";
 import { sidebarOrder } from "@shared/projects/order";
 import type { BusEvent } from "@shared/foundation/contract";
@@ -12,9 +13,11 @@ export interface HostState {
   projects: Project[];
   chats: Chat[];
   approvals: Approval[];
+  /** ワークツリーの PR の知らせ（マージされた・閉じられた。印と片付けのボトムシート） */
+  prNotices: WorktreePrNotice[];
 }
 
-export const emptyHostState: HostState = { projects: [], chats: [], approvals: [] };
+export const emptyHostState: HostState = { projects: [], chats: [], approvals: [], prNotices: [] };
 
 const upsert = <T extends { id: number | string }>(list: readonly T[], item: T): T[] => {
   const i = list.findIndex((x) => x.id === item.id);
@@ -39,6 +42,9 @@ export function applyHostEvent(state: HostState, e: BusEvent): HostState {
       return { ...state, approvals: upsert(state.approvals, e.approval) };
     case "approval_resolved":
       return { ...state, approvals: state.approvals.filter((a) => a.id !== e.id) };
+    // そのプロジェクトの分を丸ごと入れ替える
+    case "worktree_prs":
+      return { ...state, prNotices: [...state.prNotices.filter((n) => n.project_id !== e.project_id), ...e.notices] };
     default:
       return state;
   }
@@ -54,7 +60,7 @@ export interface ChatRow {
  * プロジェクトごとのチャットの一覧。並びはパソコンのサイドバーと同じ sidebarOrder（共通がいつも先頭・そのあと固定・並べ替えた順）。
  * チャットのないプロジェクトも節を出す（共通も、空でも出す）。アーカイブしたプロジェクトは出さない
  */
-export function chatSections(state: HostState): { project: Project; rows: ChatRow[] }[] {
+export function chatSections(state: Pick<HostState, "projects" | "chats" | "approvals">): { project: Project; rows: ChatRow[] }[] {
   const pending = new Set(state.approvals.map((a) => a.chat_id));
   return sidebarOrder(state.projects).map((project) => ({
     project,
@@ -67,3 +73,9 @@ export function chatSections(state: HostState): { project: Project; rows: ChatRo
 
 /** 一覧のいちばん上の「新しいチャット」の作成先: 共通（並びの先頭）。共通がなければ並びの先頭のプロジェクト、どれもなければ null（ボタンを出さない） */
 export const newChatTarget = (projects: readonly Project[]): number | null => sidebarOrder(projects)[0]?.id ?? null;
+
+/** そのチャットの作業場所（ワークツリー）の PR の知らせ（本体のチャット・知らせがなければ null） */
+export function prNoticeOf(notices: readonly WorktreePrNotice[], chat: Pick<Chat, "project_id" | "worktree_path">): WorktreePrNotice | null {
+  if (chat.worktree_path === null) return null;
+  return notices.find((n) => n.project_id === chat.project_id && n.worktree === chat.worktree_path) ?? null;
+}

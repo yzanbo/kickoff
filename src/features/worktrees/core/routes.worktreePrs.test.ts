@@ -148,7 +148,7 @@ test("スマホで選んだ片付け: 消せなければチャットはそのま
 });
 
 test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウント・GitHub の remote・自動の連携先を返し、見張りをオフにすると知らせが消えて GitHub に聞かない", async () => {
-  const { call, api, project, prFake, prWatch } = setup({ features: ["worktrees", "github"] });
+  const { call, api, project, prFake, prWatch, store } = setup({ features: ["worktrees", "github"] });
   const dir = project.repo_path;
   gitRepo({ dir, files: { "a.txt": "a\n" } });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/me/r.git"], { cwd: dir });
@@ -182,7 +182,13 @@ test("プロジェクトの GitHub の連携: 設定の「GitHub」にアカウ�
   await prWatch.checkAll();
   assert.equal(prFake.asked, asked);
   assert.deepEqual(prWatch.list(), []);
-  // オンに戻すと、また知らせる
+  // オンに戻すと、また知らせる。スマホの「次回から表示しない」でも切れる
+  await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { pr_watch: true } });
+  await prWatch.checkProject(project.id);
+  assert.equal(prWatch.list().length, 1);
+  assert.equal((await api("POST /api/projects/:projectId/worktree-prs/stop-watching", { params: { projectId: project.id } })).status, 204);
+  assert.equal(store.projects.get(project.id)?.pr_watch, false);
+  assert.deepEqual(prWatch.list(), []);
   await api("PATCH /api/projects/:projectId", { params: { projectId: project.id }, body: { pr_watch: true } });
   await prWatch.checkProject(project.id);
   assert.equal(prWatch.list().length, 1);

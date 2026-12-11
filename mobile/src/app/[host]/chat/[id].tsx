@@ -1,4 +1,4 @@
-// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄。見るだけの端末は読むだけ。
+// チャット: 会話（メインエージェントの発言・ツールの 1 行・終わり・子チャットのカード）・回答待ち（承認・質問）・AI が作業場所を移す予約・送信待ち・プロジェクトの信頼の確かめ・入力欄・ワークツリーの PR の印と片付けのボトムシート。見るだけの端末は読むだけ。
 // 子チャットのカードは読むだけで、押すとその子チャットを開く。子孫の回答待ちは入力欄の上の帯で知らせ、子チャットの作業の終わりからは「親チャットに渡す」
 // 見出し（チャット名）の長押しで「未読にする / 既読にする」、ボタンで既読にする設定では一番下に既読ボタン（既読なら既読の表示）
 import { useEffect, useMemo } from "react";
@@ -17,6 +17,9 @@ import { useChatTrust } from "../../../chat/useChatTrust";
 import { ReplyText, VisualView } from "../../../chat/RichView";
 import { useChat } from "../../../chat/useChat";
 import { useReadState } from "../../../chat/useReadState";
+import { PrNoticeMark } from "../../../chat/PrNoticeMark";
+import { usePrNoticeSheet } from "../../../chat/usePrNoticeSheet";
+import { prNoticeOf } from "../../../lib/hostState";
 import { PROVIDER_LABELS } from "@shared/settings/types";
 import { chatLabelText } from "@shared/chat/chatLabel";
 import { chatRestrictions, restrictionNotice } from "@shared/chat/restrictionNotice";
@@ -49,6 +52,9 @@ export default function ChatScreen() {
   // 子孫のチャットからの呼びかけ（回答待ち）。自動では開かず、入力欄の上の帯で知らせる
   const calls = childCallsOf(chatId, (id) => state.chats.filter((c) => c.parent_chat_id === id), state.approvals);
   const openChat = (id: number) => router.push(`/${encodeURIComponent(host)}/chat/${id}`);
+  // ワークツリーの PR の印（見出しの名前の下）と片付けのボトムシート（この端末でまだ開いていなければ 1 回だけひとりでに開く）
+  const prNotice = chat ? prNoticeOf(state.prNotices, chat) : null;
+  const prSheet = usePrNoticeSheet(host, session, state, prNotice);
   const canWrite = access === "full";
   const running = chat?.status === "running";
   const client = session?.client;
@@ -87,7 +93,10 @@ export default function ChatScreen() {
           headerTitle: ({ children }) => (
             <Pressable onLongPress={read.openMenu} accessibilityHint="長押しで未読にする・既読にする" style={{ flexShrink: 1 }}>
               {chat ? (
-                <ChatLabel chat={chat} nameStyle={ui.title} />
+                <View style={{ gap: 2 }}>
+                  <ChatLabel chat={chat} nameStyle={ui.title} />
+                  {prNotice && <PrNoticeMark notice={prNotice} onPress={() => prSheet.open(prNotice)} />}
+                </View>
               ) : (
                 <Text style={ui.title} numberOfLines={1}>
                   {children}
@@ -150,6 +159,7 @@ export default function ChatScreen() {
       {read.readPill && <ReadPill kind={read.readPill} onPress={read.markSeen} />}
       {notice !== "" && <Text style={[ui.error, { paddingHorizontal: 12 }]}>{notice}</Text>}
       {trustConfirm && trust.value && <TrustConfirm trustConfirm={trustConfirm} found={trust.value.found} providerLabel={providerLabel} onSend={canWrite && client ? sendTrust : null} />}
+      {prSheet.sheet}
       {canWrite && client ? (
         <Composer
           hostId={host}
