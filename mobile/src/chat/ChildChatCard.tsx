@@ -1,4 +1,4 @@
-// 親の流れの中の子チャットのカード（読むだけ。押すと、その子チャットをふつうのチャットの画面で開く）と、入力欄の上の回答待ちの帯。
+// 親の流れの中の子チャットのカード（読むだけ。押すと、その子チャットをふつうのチャットの画面で開く）と、入力欄の上の回答待ちの知らせ。
 // 中身の決まりはパソコンのカードと同じ（childCardView・childCallsOf）。答える・送るのは子チャットの画面で
 import { Pressable, Text, View } from "react-native";
 import type { Approval } from "@shared/chat/approvalTypes";
@@ -49,8 +49,8 @@ export function ChildChatCard({ view, onOpen }: { view: ChildCardView; onOpen: (
   );
 }
 
-/** 入力欄の上の帯: 子孫のチャットが答えを待っている（自動では開かず、ここで知らせる。押すと、いちばん前から待っている子チャットを開く） */
-export function ChildCallBand({ calls, onOpen }: { calls: readonly ChildCall<Approval>[]; onOpen: (chatId: number) => void }) {
+/** 入力欄の上の回答待ちの知らせ: 子孫のチャットが答えを待っている（自動では開かず、ここで知らせる。押すと、いちばん前から待っている子チャットを開く） */
+export function ChildCallNotice({ calls, onOpen }: { calls: readonly ChildCall<Approval>[]; onOpen: (chatId: number) => void }) {
   const lead = calls[0];
   if (!lead) return null;
   const name = [...lead.path, lead.chat.title].map((t) => chatName(t, "ui")).join(" › ");

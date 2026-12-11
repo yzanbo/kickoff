@@ -123,8 +123,8 @@ export function useWorkspaceSwipe({
   }
 
   /**
-   * 丸の帯（横スライドは下・縦スライドは左）の上の 2 本指スワイプ。
-   * 横スライドは横方向だけ（縦のホイールは帯の横スクロールに使う）、縦スライドは縦・横のどちらでも（右・下 = 次）
+   * 丸の列（横スライドは下・縦スライドは左）の上の 2 本指スワイプ。
+   * 横スライドは横方向だけ（縦のホイールは丸の列の横スクロールに使う）、縦スライドは縦・横のどちらでも（右・下 = 次）
    */
   function onStripWheel(e: WheelEvent<HTMLDivElement>) {
     if (vertical) {
@@ -208,7 +208,7 @@ export function useWorkspaceSwipe({
   return {
     viewportRef,
     trackRef,
-    /** 丸の帯（workspace-switcher）に渡す（帯の上のスワイプでも切り替える） */
+    /** 丸の列（workspace-switcher）に渡す（丸の列の上のスワイプでも切り替える） */
     stripHandlers: { onWheel: onStripWheel },
     /** スライドの枠（viewport）に渡す */
     handlers: {

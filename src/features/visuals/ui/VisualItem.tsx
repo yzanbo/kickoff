@@ -151,7 +151,7 @@ function UpdatedRow({ visual }: { visual: ChatVisual }) {
   );
 }
 
-/** 図のカード（上の帯: 題名・種類・ソース・コピー・全画面・ノートに保存） */
+/** 図のカード（上の図の見出し: 題名・種類・ソース・コピー・全画面・ノートに保存） */
 function VisualCard({ visual, eventId }: { visual: ChatVisual; eventId: number }) {
   const screen = useOptionalChatScreen();
   const [showSource, setShowSource] = useState(false);

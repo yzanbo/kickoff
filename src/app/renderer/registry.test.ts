@@ -36,7 +36,7 @@ test("設定の画面: アプリの節 19 がいまの並びで重ならず、�
   assert.deepEqual(ids, ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
   assert.deepEqual(
     settingsItemsOf("display").map((i) => i.id),
-    ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.stickyPrompt", "snippets.bar", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.allViews", "shell.footerMode"],
+    ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.readingPrompt", "snippets.row", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.allViews", "shell.statusBarMode"],
   );
 });
 
@@ -143,10 +143,10 @@ test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・�
   assert.deepEqual(opens.map((c) => [c.title, "group" in c ? c.group : undefined]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"]]);
 });
 
-test("下の帯: 項目 8 が前の帯の並び（左 7・右 1）で重ならない", async () => {
+test("ステータスバー: 項目 8 が前の並び（左 7・右 1）で重ならない", async () => {
   useTestContributions(registryContributions());
-  const { footerItems } = await import("@/foundation/ui/shell/points");
-  const side = (s: "start" | "end") => footerItems.items().filter((i) => i.side === s).map((i) => i.id);
+  const { statusBarItems } = await import("@/foundation/ui/shell/points");
+  const side = (s: "start" | "end") => statusBarItems.items().filter((i) => i.side === s).map((i) => i.id);
   assert.deepEqual(side("start"), ["settings", "connection", "offline", "toolNotices", "branch", "ports", "restartResume"]);
   assert.deepEqual(side("end"), ["usage"]);
 });
@@ -156,7 +156,7 @@ test("アプリの根: 置く物が前の App・PopoutApp の並び（order）�
   const { appHosts } = await import("@/foundation/ui/shell/points");
   const placed = (w: "main" | "popout") => appHosts.items().filter((h) => (h.Host || h.dialog) && (h.windows === "both" || h.windows === w)).map((h) => h.id);
   // メインは開くボタン・戻る進む・レイアウトの開閉（order 200）の前後に分けて置く（土台の説明・お知らせ・聞く・落とせない理由は AppShell が足す）
-  assert.deepEqual(placed("main"), ["newProject", "noProjectsGuide", "settings", "snippetForm", "diagnosticsIndicator", "coreStatusBand", "restartResume", "prNotice", "dbUnlock", "commandPalette", "activeChats", "contentSearch"]);
-  assert.deepEqual(placed("popout"), ["coreStatusBand", "prNoticeRequests", "dbUnlock"]);
+  assert.deepEqual(placed("main"), ["newProject", "noProjectsGuide", "settings", "snippetForm", "diagnosticsIndicator", "coreStatusNotice", "restartResume", "prNotice", "dbUnlock", "commandPalette", "activeChats", "contentSearch"]);
+  assert.deepEqual(placed("popout"), ["coreStatusNotice", "prNoticeRequests", "dbUnlock"]);
   assert.deepEqual(appHosts.items().flatMap((h) => (h.dialog ? [h.dialog.id] : [])).sort(), ["activeChats", "commandPalette", "contentSearch", "newProject", "noProjectsGuide", "settings", "snippetForm"]);
 });

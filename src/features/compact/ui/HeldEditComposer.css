@@ -12,9 +12,9 @@
     border-top-right-radius: 0;
   }
 
-  /* 書き直しの帯（チャット欄の枠の中のいちばん上）: 鉛筆・何番目を書き直しているか・やめる。もう送られたときは注意の色 */
+  /* 書き直しの行（チャット欄の枠の中のいちばん上）: 鉛筆・何番目を書き直しているか・やめる。もう送られたときは注意の色 */
 
-  .held-edit-banner {
+  .held-edit-row {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -23,7 +23,7 @@
     color: var(--accent-fg);
   }
 
-  .held-edit-banner.gone {
+  .held-edit-row.gone {
     color: var(--warn);
   }
 
@@ -32,7 +32,7 @@
     min-width: 0;
   }
 
-  .held-edit-banner .btn {
+  .held-edit-row .btn {
     flex: none;
   }
 

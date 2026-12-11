@@ -49,8 +49,8 @@ function useComposerFieldVoice(bridge: FieldBridge): FieldVoice {
 }
 
 /**
- * チャット欄の音声モード: 話し終わったら、すぐ送る（その間は文を書く欄を隠して帯を出す。書きかけの文はそのまま残す）か、
- * 入力欄に入れる（帯の下に文を書く欄を出したまま、キャレットの位置に足していく）。返答は読み上げる
+ * チャット欄の音声モード: 話し終わったら、すぐ送る（その間は文を書く欄を隠して音声モードの欄を出す。書きかけの文はそのまま残す）か、
+ * 入力欄に入れる（音声モードの欄の下に文を書く欄を出したまま、キャレットの位置に足していく）。返答は読み上げる
  */
 function useComposerVoiceMode(bridge: FieldBridge, input: ComposerVoiceModeInput): FieldVoiceMode {
   const voice = useVoiceMode({

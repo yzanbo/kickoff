@@ -3,25 +3,33 @@
 // （宣言していない kickoff: のキーは起動したときに消える。片付けより前に、全部の群を集めて渡す = @/app/renderer/storage.ts）
 import { defineSetting, defineSettingFamily, KEY_PREFIX, removeStored, type Setting, type SettingFamily, type SettingOptions, type SettingValue, type Shape } from "./settings";
 
+/**
+ * 群の中の宣言に付ける指定。storedAs はキーの名前の部分（kebab）を宣言の名前と別に決める
+ * （宣言の名前を変えても、保存した値を引き継ぐため。キーが変わると宣言していないキーとして起動したときに消える）
+ */
+export interface SpecOptions extends SettingOptions {
+  storedAs?: string;
+}
+
 /** ID ごとの設定の宣言（defineSettings の中で使う。キーは頭 ＋ ID） */
 export interface FamilySpec<S extends Shape<unknown>> {
   readonly family: true;
   readonly shape: S;
-  readonly options: SettingOptions;
+  readonly options: SpecOptions;
 }
 
-/** 単独の設定に ids・session を付けるときの宣言（付けないなら形をそのまま書く） */
+/** 単独の設定に ids・session・storedAs を付けるときの宣言（付けないなら形をそのまま書く） */
 export interface SingleSpec<S extends Shape<unknown>> {
   readonly family: false;
   readonly shape: S;
-  readonly options: SettingOptions;
+  readonly options: SpecOptions;
 }
 
-export function family<S extends Shape<unknown>>(shape: S, options: SettingOptions = {}): FamilySpec<S> {
+export function family<S extends Shape<unknown>>(shape: S, options: SpecOptions = {}): FamilySpec<S> {
   return { family: true, shape, options };
 }
 
-export function single<S extends Shape<unknown>>(shape: S, options: SettingOptions = {}): SingleSpec<S> {
+export function single<S extends Shape<unknown>>(shape: S, options: SpecOptions = {}): SingleSpec<S> {
   return { family: false, shape, options };
 }
 
@@ -53,17 +61,22 @@ const isFamilySpec = (spec: Spec): spec is FamilySpec<Shape<unknown>> => "family
 const isSingleSpec = (spec: Spec): spec is SingleSpec<Shape<unknown>> => "family" in spec && spec.family === false;
 
 /**
- * 機能の保存のキーを宣言する。キーは kickoff:<namespace>:<名前の kebab>（ID ごとは、その後ろに ":" ＋ ID）。
+ * 機能の保存のキーを宣言する。キーは kickoff:<namespace>:<名前の kebab か storedAs>（ID ごとは、その後ろに ":" ＋ ID）。
  * namespace は機能のフォルダの名前（土台は ui・shell・external）。純粋（どこにも登録しない）
  */
 export function defineSettings<const N extends string, S extends Record<string, Spec>>(namespace: N, spec: S): SettingsGroup<N, S> {
   if (!/^[a-zA-Z]+$/.test(namespace)) throw new Error(`保存の namespace は英字だけにしてください: ${namespace}`);
   const settings: Record<string, DeclaredSetting> = {};
   for (const [name, item] of Object.entries(spec)) {
-    const key = `${KEY_PREFIX}${namespace}:${kebab(name)}`;
-    if (isFamilySpec(item)) settings[name] = defineSettingFamily(`${key}:`, item.shape, item.options) as DeclaredSetting;
-    else if (isSingleSpec(item)) settings[name] = defineSetting(key, item.shape, item.options);
-    else settings[name] = defineSetting(key, item);
+    if (!isFamilySpec(item) && !isSingleSpec(item)) {
+      settings[name] = defineSetting(`${KEY_PREFIX}${namespace}:${kebab(name)}`, item);
+      continue;
+    }
+    // storedAs はキーを決めるだけで、設定そのものには渡さない
+    const { storedAs, ...options } = item.options;
+    if (storedAs !== undefined && !/^[a-z]+(-[a-z]+)*$/.test(storedAs)) throw new Error(`storedAs は小文字の英字と "-" だけにしてください: ${storedAs}`);
+    const key = `${KEY_PREFIX}${namespace}:${storedAs ?? kebab(name)}`;
+    settings[name] = isFamilySpec(item) ? (defineSettingFamily(`${key}:`, item.shape, options) as DeclaredSetting) : defineSetting(key, item.shape, options);
   }
   return { namespace, settings } as unknown as SettingsGroup<N, S>;
 }

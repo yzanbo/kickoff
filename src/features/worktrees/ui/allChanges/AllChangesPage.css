@@ -95,7 +95,7 @@
     --tag-bg: color-mix(in srgb, var(--accent) 12%, var(--bg));
   }
 
-  /* 変更の画面（ツールパネルの変更と同じく、作業場所の切り替えの帯と枠で囲んだ一覧＋差分） */
+  /* 変更の画面（ツールパネルの変更と同じく、作業場所の切り替えの行と枠で囲んだ一覧＋差分） */
 
   .all-changes-editor {
     display: flex;

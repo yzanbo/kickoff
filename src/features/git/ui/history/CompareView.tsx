@@ -9,11 +9,11 @@ import { gitApi } from "@/features/git/ui/api";
 import { CommitFilesPane } from "./CommitFilesPane";
 import { compareTitle, pickDetailFile, type CompareTarget } from "./commitDetailModel";
 import { DetailFileView } from "./DetailFileView";
-import { HistoryBand } from "./HistoryBand";
+import { HistoryViewRow } from "./HistoryViewRow";
 import type { HistoryDetail } from "./useHistoryDetail";
 
 /**
- * 比べる表示（履歴の下の詳細の代わりに出す）。上に何と何を比べているかの帯と ✕（onClose で元の詳細に戻る）、
+ * 比べる表示（履歴の下の詳細の代わりに出す）。上に何と何を比べているかの履歴の見方の行と ✕（onClose で元の詳細に戻る）、
  * 下に違うファイルの一覧と差分（コミットの「変更」と同じ部品）。作業場所と比べるときは version（Git の状態を取り直した）で読み直す。
  * 2 つのコミットを比べるときは「差分｜ファイル全体」も出す（ファイル全体は新しい方のときの中身）。作業場所と比べるときは出さない（新しい方はいまのファイルで、開けば見られるため）
  */
@@ -49,7 +49,7 @@ export function CompareView({
 
   return (
     <div className="commit-view">
-      <HistoryBand label="比べる" text={compareTitle(compare)} closeLabel="比べるのをやめる" onClose={onClose} />
+      <HistoryViewRow label="比べる" text={compareTitle(compare)} closeLabel="比べるのをやめる" onClose={onClose} />
       <ErrorText message={errorText(loaded.error)} className="code-search-message" />
       <CommitFilesPane files={files} file={file} onSelect={setFile} emptyText="違うファイルはありません。">
         {file && <DetailFileView projectId={projectId} file={file} view={view} fileAt={to} diff={{ compare: { from, to }, version: live }} />}

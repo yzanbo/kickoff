@@ -184,7 +184,7 @@
 | CHT-001 | 見出しのバッジ（プロジェクト・グループ・作業場所） | conversation | M |
 | CHT-002 | 親のないチャットの見出しに名前 | conversation | M |
 | CHT-003 | 見出しに出す項目を選んで並べ替える | conversation | T:chatHeaderItems |
-| CHT-004 | タブの列・見出しの行・指示の帯を隠す | conversation | M |
+| CHT-004 | タブの列・見出しの行・読んでいる指示を隠す | conversation | M |
 | CHT-005 | 会話の横幅を広げる | conversation | M |
 | CHT-006 | 会話の文字の大きさを 5 段階で変える | conversation | M |
 | CHT-007 | チャット欄をコンパクトにする | composer | M |
@@ -370,7 +370,7 @@
 | SUB-015 | 引き継いで開く（聞かずに作る） | childChats | M |
 | SUB-016 | 親子の関係を AI に伝える | childChats | T:context |
 | SUB-017 | 子チャットを流れの中・右の欄・別ウィンドウで開く | chat | M |
-| SUB-018 | 上の帯に親までの系譜と深さ | childChats | M |
+| SUB-018 | 系譜の行に親までの道筋と深さ | childChats | M |
 | SUB-019 | 聞いた記録の下に子チャットのカード | conversation | T:childCardHosts,cardModel,runSpec |
 | SUB-020 | 「子チャット n 件」のピル・一覧と回答待ちの知らせ | childChats | T:calls |
 | SUB-021 | タブ・一覧に子チャットの印と深さのバッジ | childChats | M |
@@ -394,10 +394,10 @@
 | ATT-007 | 右の欄・別ウィンドウから足す | composer | M |
 | ATT-008 | 押した時点の中身をチップにして渡す | attachments | T:uploads |
 | ATT-009 | 渡し先を選ぶ | attachments | M |
-| ATT-010 | 帯から定型文を入れる・すぐ送る | snippets | M |
-| ATT-011 | 一覧から探して使う（取りやめ: 帯と管理のダイアログ） | snippets | M |
+| ATT-010 | 定型文の列から定型文を入れる・すぐ送る | snippets | M |
+| ATT-011 | 一覧から探して使う（取りやめ: 定型文の列と管理のダイアログ） | snippets | M |
 | ATT-012 | 足す・直す・並べ替える・範囲を選ぶ | snippets | T:snippetScopes |
-| ATT-013 | 帯のピルをドラッグで並べ替える | snippets | M |
+| ATT-013 | 定型文の列のピルをドラッグで並べ替える | snippets | M |
 
 ## VOI 音声入力
 
@@ -446,7 +446,7 @@
 | NOTE-034 | Markdown 表示で表を返答と同じ見た目に（段落の途中からも） | notes | T:tableBlocks,markdownParity |
 | NOTE-035 | 表のセルを押してその場で書く（Tab・Enter・矢印・⌘Z） | notes | T:tableEdit,tableState |
 | NOTE-036 | 表・行・列を足す・消す・列の寄せ（右クリック・端の「＋」・Tab・Enter） | notes | T:tableStructure |
-| NOTE-037 | Markdown 表示のコードの塊に返答と同じ色と言語名・コピーの帯 | notes | T:codeBlocks |
+| NOTE-037 | Markdown 表示のコードの塊に返答と同じ色とコードの見出し | notes | T:codeBlocks |
 | NOTE-039 | Markdown 表示で下線の見出し・\ の打ち消し・実体参照・行の中の HTML を描く | notes | T:inlineSyntax,previewMarks |
 | NOTE-040 | Markdown 表示で HTML のまとまりと画像を描く（外の画像は許可制） | notes | T:htmlBlocks,previewMarks,noteImages |
 | NOTE-041 | Markdown 表示の脚注（上付きの番号・ポップオーバーに注と「注へ移る」） | notes | T:footnotes,markdownParity |
@@ -531,7 +531,7 @@
 | CODE-006 | タブで開く・分けて並べる | files | T:fileTabs |
 | CODE-007 | 開いたらすぐ書いて保存する | files | M |
 | CODE-008 | ほかで変わったファイルを読み直す | files | M |
-| CODE-009 | 行の横に Git との違いの帯 | 土台:ui | T:quickDiff |
+| CODE-009 | 行の横に Git との違いの色の線 | 土台:ui | T:quickDiff |
 | CODE-010 | 行をいつ誰が変えたかを見る | git | T:blame |
 | CODE-011 | 差分を見ながら直す | files | M |
 | CODE-012 | ファイルの中を探す・置き換える | files | M |
@@ -561,7 +561,7 @@
 | CODE-028 | 手元とリモートのブランチをチップで分ける | git | M |
 | CODE-029 | コミットの詳細・差分・中身を見る・比べる | git | T:routes.gitViews,M |
 | CODE-030 | ブランチ・タグ・退避の一覧 | git | M |
-| CODE-031 | 履歴の帯から Git を操作 | git | M |
+| CODE-031 | 履歴のボタンの行から Git を操作 | git | M |
 | CODE-032 | 開いた・ウィンドウに戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチのチェックアウト | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
@@ -805,7 +805,7 @@
 | SET-005 | 新しいチャットの AI の既定を決める | ai | T:chatDefaultsModel |
 | SET-006 | 新しいチャットの制限（コマンドの砂場・編集先）の既定を選ぶ | ai | M |
 | SET-007 | ✕ と作業中の作業場所での扱いを選ぶ | chat | M |
-| SET-008 | 下の帯の出し方を選ぶ | 土台:ui | M |
+| SET-008 | ステータスバーの出し方を選ぶ | 土台:ui | M |
 | SET-037 | 設定の「ショートカット」（⌘/）で全キー（キーのない操作・エディタ専用のキーも）を見る・探す・変える | settings | T:shortcutsModel,shortcutQuery,keyCaptureModel,editorKeysModel,reassignModel |
 | SET-038 | Mac・メニュー・文字の入力のキーは断り、同じ場所でぶつかれば付け替えるか聞く | 土台:ui | T:keyRules |
 | SET-039 | 変えたキーを JSON に書き出し、変わるキーを確かめて読み込む | settings | T:shortcutFileModel |
@@ -814,7 +814,7 @@
 | SET-042 | アプリのメニューを日本語に（⌘W はタブを閉じ、⌘R は取り直す） | 土台:desktop | T:appMenuTemplate,refreshKeyModel,M |
 | SET-043 | 2 回押すキー（⇧⇧・⌘K ⌘S）を付け、エディタ・ページでも受ける | 土台:ui | T:keySequences,sequenceRules,doubleTap,sequenceCaptureModel,M |
 
-### AI の接続・下の帯と使用枠
+### AI の接続・ステータスバーと使用枠
 | ID | 機能 | 持ち主 | 確かめ方 |
 |---|---|---|---|
 | SET-009 | サーバー・AI・gh の様子と CLI の新しいバージョン・上げるコマンド | ai | T:cliUpdates,M |
@@ -826,7 +826,7 @@
 | SET-015 | 使用枠の詳細を開く | ai | M |
 | SET-016 | 表示中のチャットの AI の使用状況（取りやめ: SET-026） | ai | M |
 | SET-017 | 公式の CLI・SDK で使用枠を取り、取れない理由と「接続を開く」を出す | ai | T:routes.usage,servicePanelModel |
-| SET-026 | 下の帯に取れた使用枠を並べ押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
+| SET-026 | ステータスバーに取れた使用枠を並べ押して詳細を開く（表示中のチャットの AI は枠がなくても残す） | ai | M |
 | SET-027 | 超過分（追加の使用枠）・Codex のクレジットで動いているかを出し動き始めたらチャットに知らせる | ai | M |
 | SET-036 | プランの枠を 1 分ごとと作業の終わりに読む（見られない AI は読まず・失敗で間を延ばす） | ai | T:monitor |
 
@@ -845,9 +845,9 @@
 | SET-025 | 詰まりと起動の時刻を見る | diagnostics | M |
 | SET-029 | 設定とメニューの「Kickoff について」にバージョン・ビルド番号・短い SHA・手元ビルドか | updates | T:buildLabel |
 | SET-030 | 署名した製品版だけ起動後と 1 時間ごとに更新を確かめ、裏で落として ⚙ とメニューバーに印 | updates | T:updater,updateModel |
-| SET-031 | 設定の帯に進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットを待つ | updates | T:updateBannerModel,updateModel,M |
+| SET-031 | 更新の知らせに進み具合・［更新して開き直す］［このバージョンは飛ばす］・変わった点。作業中のチャットを待つ | updates | T:updateNoticeModel,updateModel,M |
 | SET-032 | メニューの「アップデートを確認…」（確認中は 0.5 秒以上・なければ「最新のバージョンです」） | updates | T:updater,M |
-| SET-033 | 入れられなければ帯でダウンロードのページへ導き、ビルドが変わった初回に HTTP キャッシュを消す | updates | T:updater,cacheReset |
+| SET-033 | 入れられなければ知らせでダウンロードのページへ導き、ビルドが変わった初回に HTTP キャッシュを消す | updates | T:updater,cacheReset |
 
 ## BASE 土台（保存・守り・OS）
 

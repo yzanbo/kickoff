@@ -1,4 +1,4 @@
-// 強制プッシュ（帯・ブランチの右クリック・メッセージを書き直すダイアログ）の計算: 出すか・反映する先の言い方・確かめの文
+// 強制プッシュ（履歴のボタンの行・ブランチの右クリック・メッセージを書き直すダイアログ）の計算: 出すか・反映する先の言い方・確かめの文
 import type { GitLostCommits, GitRefs } from "@shared/git/types";
 import { commitListText } from "./commitSelectionModel";
 

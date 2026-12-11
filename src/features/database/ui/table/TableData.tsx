@@ -22,7 +22,7 @@ import { RowsExport } from "./RowsExport";
 import { TableCellMenu } from "./TableCellMenu";
 import { TableEditBar } from "./TableEditBar";
 import { addInserts, displayRows, setCell, setInsertCell } from "./tableEdits";
-import { TableFilterBar } from "./TableFilterBar";
+import { TableFilterField } from "./TableFilterField";
 import { TableRowDetail } from "./TableRowDetail";
 import type { TableEditsState } from "./useTableEdits";
 import type { useTableRows } from "./useTableRows";
@@ -42,7 +42,7 @@ function linkPath(connection: DbConnection, path: DbObjectPath, schema: string |
 }
 
 /**
- * テーブルのデータ: 絞り込みの帯・編集の帯・表（右クリックで「この値で絞る / 除く」・参照先の行を開く・NULL にする・行を消す）・行の詳細・下の帯
+ * テーブルのデータ: 絞り込みの欄・編集のボタンの行・表（右クリックで「この値で絞る / 除く」・参照先の行を開く・NULL にする・行を消す）・行の詳細・結果の情報の行
  * （流す SQL・行数・正確に数える・書き出し CSV / TSV / JSON）。セルの書き換え・足す行・消す行は edit（TableView が持つ）に、保存するまで持つ
  */
 export function TableData({
@@ -141,7 +141,7 @@ export function TableData({
 
   return (
     <div className="db-table-data">
-      <TableFilterBar columns={columns} applied={tab.filter} onApply={onFilter} />
+      <TableFilterField columns={columns} applied={tab.filter} onApply={onFilter} />
       {detail && <TableEditBar state={edit} connection={connection} onAddRow={addRow} onImportCsv={() => setImporting(true)} />}
       <div className="db-table-body">
         {result && display && (

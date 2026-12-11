@@ -1,10 +1,10 @@
-// Kickoff のコア（別のプロセス）の様子（メインプロセスが見張り、画面の上の帯に出す）
+// Kickoff のコア（別のプロセス）の様子（メインプロセスが見張り、画面の上のコアの状態の知らせに出す）
 
 /** starting = 起動中 / ready = 動いている / restarting = 落ちたので作り直している / failed = 作り直すのを止めた / unresponsive = 30 秒応答しない */
 const CORE_STATES = ["starting", "ready", "restarting", "failed", "unresponsive"] as const;
 export type CoreState = (typeof CORE_STATES)[number];
 
-/** 帯の文（ready・starting は帯を出さない） */
+/** 知らせの文（ready・starting は知らせを出さない） */
 export const CORE_STATE_LABELS: Record<CoreState, string | null> = {
   starting: null,
   ready: null,

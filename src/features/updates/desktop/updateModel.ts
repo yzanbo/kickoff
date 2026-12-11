@@ -23,7 +23,7 @@ export type UpdateEvent =
 /** 確かめる前の様子（手で確かめている間は previous に入れてある） */
 const settled = (s: UpdateState): UpdateState => (s.kind === "checking" ? s.previous : s);
 
-/** 帯に何も出していない（手で確かめた結果だけの）様子 */
+/** 更新の知らせに何も出していない（手で確かめた結果だけの）様子 */
 const isQuiet = (s: UpdateState) => s.kind === "idle" || s.kind === "latest" || s.kind === "unreachable";
 
 /** 出来事から次の様子を決める（当てはまらない出来事は、いまの様子のまま） */

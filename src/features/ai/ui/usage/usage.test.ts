@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { makeProviderUsage } from "@shared/ai/testing";
 import type { ProviderUsage } from "@shared/ai/usage";
 import type { ProviderId } from "@shared/settings/types";
-import { accountLine, inlineUsageItems, isDenseFooterUsage, planLabel, usageLevel, usageWindowLabel } from "./usage";
+import { accountLine, inlineUsageItems, isDenseStatusBarUsage, planLabel, usageLevel, usageWindowLabel } from "./usage";
 import type { UsageGroup } from "./usageGroups";
 
 test("usageLevel: 70% から注意、90% から警告（まだ届いていない 0% は通常）", () => {
@@ -94,7 +94,7 @@ test("inlineUsageItems: 情報なし（null）を省きつつ 0% と全枠 null 
   ]);
 });
 
-test("isDenseFooterUsage: 3 AI 以上、または 2 AI でも表示メーターが 5 つ以上なら密と判定する", () => {
+test("isDenseStatusBarUsage: 3 AI 以上、または 2 AI でも表示メーターが 5 つ以上なら密と判定する", () => {
   const w = (label: string, utilization: number | null) => ({ key: label, label, utilization, resets_at: null });
   const plan = (provider: ProviderId, windows: ReturnType<typeof w>[]): ProviderUsage =>
     makeProviderUsage(provider, { status: "ok", windows });
@@ -102,7 +102,7 @@ test("isDenseFooterUsage: 3 AI 以上、または 2 AI でも表示メーター�
 
   // 3 AI 以上なら枠数にかかわらず密
   assert.equal(
-    isDenseFooterUsage(
+    isDenseStatusBarUsage(
       [
         { provider: "claude", kind: "plan" },
         { provider: "codex", kind: "plan" },
@@ -115,7 +115,7 @@ test("isDenseFooterUsage: 3 AI 以上、または 2 AI でも表示メーター�
 
   // 2 AI で有効メーターが 5 つ（1 + 4）→ 密
   assert.equal(
-    isDenseFooterUsage(
+    isDenseStatusBarUsage(
       [
         { provider: "claude", kind: "plan" },
         { provider: "gemini", kind: "plan" },
@@ -130,7 +130,7 @@ test("isDenseFooterUsage: 3 AI 以上、または 2 AI でも表示メーター�
 
   // 2 AI で元は 5 枠あっても null を省いて 4 枠以下なら密でない
   assert.equal(
-    isDenseFooterUsage(
+    isDenseStatusBarUsage(
       [
         { provider: "claude", kind: "plan" },
         { provider: "codex", kind: "plan" },
@@ -150,7 +150,7 @@ test("isDenseFooterUsage: 3 AI 以上、または 2 AI でも表示メーター�
     service: makeProviderUsage("copilot", { windows: [w("a", 1), w("b", 2), w("c", 3)] }),
   };
   assert.equal(
-    isDenseFooterUsage(
+    isDenseStatusBarUsage(
       [{ provider: "claude", kind: "plan" }, serviceGroup],
       mapOf({ claude: plan("claude", [w("5時間", 10), w("週", 20)]) }),
     ),
@@ -158,7 +158,7 @@ test("isDenseFooterUsage: 3 AI 以上、または 2 AI でも表示メーター�
   );
   // 2 AI（pay + missing）で 0 枠 → false
   assert.equal(
-    isDenseFooterUsage(
+    isDenseStatusBarUsage(
       [
         { provider: "claude", kind: "pay" },
         { provider: "cursor", kind: "missing" },

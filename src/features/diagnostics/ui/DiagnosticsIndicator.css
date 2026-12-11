@@ -1,10 +1,10 @@
-/* 性能の記録の様子（DiagnosticsIndicator。画面の右下。記録中も操作を続けられるよう、下の帯の上に浮かせる） */
+/* 性能の記録の様子（DiagnosticsIndicator。画面の右下。記録中も操作を続けられるよう、ステータスバーの上に浮かせる） */
 @layer feature {
   .diagnostics-indicator {
     position: fixed;
     right: var(--gutter);
     bottom: 40px;
-    z-index: var(--z-band);
+    z-index: var(--z-indicator);
     display: flex;
     align-items: flex-start;
     gap: 10px;

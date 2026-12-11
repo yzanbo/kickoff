@@ -1,6 +1,6 @@
 /*
- * 色の帯（知らせ・注意の薄い色の地。ui/Notice）: 色は --notice-tone（既定は --warn）、地の濃さは --notice-tint（既定 10%）、
- * 地を混ぜる相手は --notice-base（既定は透明）。data-look="band" は欄の上に敷く帯（下に区切りの線）、"boxed" は色の枠と角の箱
+ * 知らせの型（知らせ・注意の薄い色の地。ui/Notice）: 色は --notice-tone（既定は --warn）、地の濃さは --notice-tint（既定 10%）、
+ * 地を混ぜる相手は --notice-base（既定は透明）。data-look="full" は欄の幅いっぱいに敷く知らせ（下に区切りの線）、"boxed" は色の枠と角の箱
  * （枠の濃さは --notice-edge（既定 45%）と混ぜる相手 --notice-edge-base（既定は --border）、角は --notice-radius（既定は小））。
  * 余白・並べ方は使う所のクラスで決める。変数は受け継がない
  */
@@ -20,7 +20,7 @@
   background: color-mix(in srgb, var(--notice-tone, var(--warn)) var(--notice-tint, 10%), var(--notice-base, transparent));
 }
 
-.notice[data-look="band"] {
+.notice[data-look="full"] {
   border-bottom: 1px solid var(--border);
 }
 

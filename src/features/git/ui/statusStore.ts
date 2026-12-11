@@ -26,7 +26,7 @@ export interface LoadedGitStatus {
 export interface GitStatusFlags {
   /** 変わったかもしれないと知ってから、結果が届くまで（タブの数の代わりに更新中の印を出す。一定の間隔の取り直しでは立てない） */
   refreshing: boolean;
-  /** 自動のフェッチの途中（帯の「フェッチ」のボタンに回る印を出す） */
+  /** 自動のフェッチの途中（履歴のボタンの行の「フェッチ」に回る印を出す） */
   autoFetching: boolean;
   /** 取り直しのボタンのフェッチの失敗（次に読めたら消える） */
   fetchError: string | undefined;

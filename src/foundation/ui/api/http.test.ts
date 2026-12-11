@@ -29,7 +29,7 @@ async function failureOf(promise: Promise<unknown>): Promise<ApiError> {
   assert.fail("失敗しませんでした");
 }
 
-test("request: つながらない（コアのプロセスを作り直している間）は core_down で、Mac のアプリでは帯と同じ言葉にする（入力欄はこの文を出して文を残す）", async () => {
+test("request: つながらない（コアのプロセスを作り直している間）は core_down で、Mac のアプリではコアの状態の知らせと同じ言葉にする（入力欄はこの文を出して文を残す）", async () => {
   vi.stubGlobal("window", { kickoff: {} });
   vi.stubGlobal("fetch", async () => {
     throw new TypeError("Failed to fetch");

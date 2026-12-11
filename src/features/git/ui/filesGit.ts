@@ -1,4 +1,4 @@
-// files の登録先 filesGit の Git の実装（contributes.ts が登録する）: 状態・変更の記号・差分のタブ・変更の一覧・帯と変更の記録を、files の形にして渡す
+// files の登録先 filesGit の Git の実装（contributes.ts が登録する）: 状態・変更の記号・差分のタブ・変更の一覧・色の線と変更の記録を、files の形にして渡す
 // （部品は filesGitParts.tsx を遅れて読む。Git の状態を読み始めたら先に読んでおく）
 import type { GitFileChange, GitStatus } from "@shared/git/types";
 import { useEffect } from "react";

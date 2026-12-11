@@ -19,7 +19,7 @@ interface HintInput {
  */
 export function queuedHint({ paused, stops }: Pick<QueueState, "paused" | "stops">, { busy, collapsed, readyForEdit = false, held = false }: HintInput & { collapsed: boolean }): string {
   const stopIndex = stops[0] ?? -1;
-  // 詳しくは入力欄の上の確かめ（RestartResumeBanner・TrustConfirm）に出すので、見出しは短く
+  // 詳しくは入力欄の上の確かめ（RestartResumeConfirm・TrustConfirm）に出すので、見出しは短く
   if (held) return "決めるまで送りません";
   if (readyForEdit) return "次の指示の送信準備ができています。書き直しを保存すると送ります";
   if (paused) return collapsed ? "止めています" : busy ? "終わっても送らずに止めておきます" : "止めています。行の「すぐ送る」で 1 件ずつ送れます";

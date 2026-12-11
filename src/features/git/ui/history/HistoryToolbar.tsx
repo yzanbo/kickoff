@@ -24,7 +24,7 @@ import type { HistoryOps } from "./useHistoryOps";
 
 const Separator = () => <div className="menu-separator" role="separator" />;
 
-/** 帯のボタン（上にアイコン・下に名前。数があれば右上に。押せないときは理由を乗せたときの説明に出す） */
+/** 履歴のボタンの行のボタン（上にアイコン・下に名前。数があれば右上に。押せないときは理由を乗せたときの説明に出す） */
 function ToolButton({
   icon: Icon,
   label,
@@ -78,7 +78,7 @@ function Caret({ label, onClick }: { label: string; onClick: (e: MouseEvent<HTML
 type MenuKind = "stash" | "branch" | "switch" | "open";
 
 /**
- * 履歴の画面の上の帯（よく使う Git の操作を名前つきのボタンで並べる）: 一覧の開閉・Git の操作のポップオーバー ｜ フェッチ・プル（遅れの数）・プッシュ（進みの数）・強制プッシュ（分かれたときだけ）・退避 ▾ ｜
+ * 履歴のボタンの行（よく使う Git の操作を名前つきのボタンで並べる）: 一覧の開閉・Git の操作のポップオーバー ｜ フェッチ・プル（遅れの数）・プッシュ（進みの数）・強制プッシュ（分かれたときだけ）・退避 ▾ ｜
  * 真ん中にプロジェクト名といまのブランチ ▾（押すとほかのブランチへ切り替える）と作業場所の切り替え ｜ ブランチ ▾ ｜ 右に外で開く。
  * 狭ければ名前を隠してアイコンだけにする（HistoryToolbar.css のコンテナクエリ）
  */

@@ -56,7 +56,7 @@ export function focusComposer(chatId: number, opts: Omit<FocusOptions, "within">
   if (screen) focusDraft(chatComposerDraft(chatId), { ...opts, within: screen.root.current });
 }
 
-/** 入力欄の枠の中の上に置いたもの（定型文の帯）から、文をキャレットの位置に入れる関数（Composer が配る。入力欄の外では null） */
+/** 入力欄の枠の中の上に置いたもの（定型文の列）から、文をキャレットの位置に入れる関数（Composer が配る。入力欄の外では null） */
 const InsertContext = createContext<((text: string) => void) | null>(null);
 export const ComposerInsertProvider = InsertContext.Provider;
 export const useComposerInsert = (): ((text: string) => void) | null => useContext(InsertContext);

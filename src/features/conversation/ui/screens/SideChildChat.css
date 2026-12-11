@@ -1,6 +1,6 @@
 /* ==== 右の欄・別ウィンドウの子チャット（SideChildChat・NewChildPane） ==== */
 @layer feature {
-  /* 右の欄に開いた子チャット（上の帯と、その下にチャットの画面） */
+  /* 右の欄に開いた子チャット（系譜の行と、その下にチャットの画面） */
 
   .side-child-chat {
     display: flex;

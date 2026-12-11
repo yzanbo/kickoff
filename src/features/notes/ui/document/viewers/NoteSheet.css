@@ -1,4 +1,4 @@
-/* ==== 欄の中の表（CSV・TSV の NoteCsvTable と Excel の NoteXlsxTable・NoteXlsxView の帯）。見た目は DB の結果の表の見出し・Markdown の表の枠にそろえる ==== */
+/* ==== 欄の中の表（CSV・TSV の NoteCsvTable と Excel の NoteXlsxTable・NoteXlsxView の知らせ）。見た目は DB の結果の表の見出し・Markdown の表の枠にそろえる ==== */
 @layer feature {
   /* 欄いっぱいで縦にも横にもスクロールする（見出しの行は上の端に留める。余白は入れ物でなく表に付け、留める位置をずらさない） */
 
@@ -131,7 +131,7 @@
     overflow-x: auto;
   }
 
-  /* 保存すると消える部品があるので見るだけ、の帯（文と「既定のアプリで開く」） */
+  /* 保存すると消える部品があるので見るだけ、の知らせ（文と「既定のアプリで開く」） */
 
   .note-sheet-locked {
     display: flex;

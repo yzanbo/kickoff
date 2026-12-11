@@ -73,7 +73,7 @@ export function ShortcutSettings() {
 
   return (
     <section ref={sectionRef} className="section">
-      {/* 書き出し・読み込みはめったに使わないので見出しの行に置き、下へ送っても残る帯は検索欄に幅を回す */}
+      {/* 書き出し・読み込みはめったに使わないので見出しの行に置き、下へ送っても残る検索の行は検索欄に幅を回す */}
       <div className="shortcut-settings-head">
         <h2>ショートカット</h2>
         <button type="button" className="btn" {...tipProps("既定から変えたキーを JSON のファイルに書き出す（ほかの Mac・もう一方の Kickoff で読み込めます）")} onClick={exportFile}>

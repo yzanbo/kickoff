@@ -43,7 +43,7 @@ test("runChatCommand: アーカイブは確かめてから。一緒に選んだ�
   assert.equal(asked.length, 1);
 });
 
-test("runChatCommand: 名前は行の欄 → 見出し・子チャットの帯 → どちらもなければ名前を聞くダイアログ（前後の空白は除く）", async () => {
+test("runChatCommand: 名前は行の欄 → 見出し・子チャットの系譜の行 → どちらもなければ名前を聞くダイアログ（前後の空白は除く）", async () => {
   const { asked, renamed } = answerAll("  新しい名前 ");
   const calls: string[] = [];
   runChatCommand("rename", makeChat(1), { rename: () => calls.push("row") });

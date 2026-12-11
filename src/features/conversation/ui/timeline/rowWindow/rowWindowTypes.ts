@@ -38,7 +38,7 @@ export interface RowWindowOptions<T> {
 
 export interface RowWindow {
   runs: Run[];
-  /** 描く行を変えた回数（変わったら、描いた DOM から決めるもの（上に貼り付ける指示）を確かめ直す） */
+  /** 描く行を変えた回数（変わったら、描いた DOM から決めるもの（読んでいる指示）を確かめ直す） */
   version: number;
   /** 行の包みに付ける ref（測る。同じキーには同じ関数） */
   measureRef: (key: string) => (el: HTMLElement | null) => () => void;

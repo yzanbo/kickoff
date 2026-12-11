@@ -40,22 +40,22 @@ import { contributes as worktrees } from "@/features/worktrees/ui/contributes";
 import { contributes as userView } from "@/features/userView/ui/contributes";
 import { contributes as workplaceMove } from "@/features/workplaceMove/ui/contributes";
 import { appCommands } from "./commands";
-import { footerModeItem, offlineFooterItem } from "./shell/footer/footerSettings";
+import { statusBarModeItem, offlineStatusBarItem } from "./shell/statusBar/statusBarSettings";
 import { settingsItems } from "@/features/settings/ui";
 import { configureRouter } from "@/foundation/ui/navigation/router";
 import { installContributions } from "@/foundation/ui/points";
-import { footerItems } from "@/foundation/ui/shell/points";
+import { statusBarItems } from "@/foundation/ui/shell/points";
 import { ALL_PROJECTS_ROUTE, allViews, projectViews } from "@/features/projects/ui";
 import { aiToolViews } from "@/features/chat/ui";
 import { AI_TOOL_VIEWS } from "@/app/shared/aiToolViews";
 
 /**
- * 全部の機能の登録（機能の並び順。足すときも同じ順に）・殻のコマンド（appCommands）・設定の「表示」の下の帯（footerModeItem）・下の帯のオフライン（offlineFooterItem）。
+ * 全部の機能の登録（機能の並び順。足すときも同じ順に）・殻のコマンド（appCommands）・設定の「表示」のステータスバー（statusBarModeItem）・ステータスバーのオフライン（offlineStatusBarItem）。
  * AI のツールの表示の表（src/app/shared/aiToolViews.ts）は最後。registry.test.ts が網羅を確かめる
  */
 export const registryContributions = () => [
   ...settings, ...panel, ...palette, ...trash, ...projects, ...groups, ...ai, ...chat, ...composer, ...snippets, ...compact, ...subagents, ...childChats, ...remoteImages, ...workplaceMove, ...queue, ...projectTrust, ...userView, ...notifications, ...conversation, ...chatList, ...chatPanel, ...files, ...git, ...docker, ...worktrees, ...github, ...notes, ...tasks, ...database, ...terminal, ...browser, ...ports, ...voice, ...devices, ...diagnostics, ...updates, ...sidebar, ...board,
-  ...appCommands, settingsItems.item(footerModeItem), footerItems.item(offlineFooterItem), ...AI_TOOL_VIEWS.map((v) => aiToolViews.item(v)),
+  ...appCommands, settingsItems.item(statusBarModeItem), statusBarItems.item(offlineStatusBarItem), ...AI_TOOL_VIEWS.map((v) => aiToolViews.item(v)),
 ];
 
 export function installRegistry(): void {

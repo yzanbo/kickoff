@@ -1,4 +1,4 @@
-// ワークツリーの実行環境（ポートの帯・組の名前）の画面の文。チップの説明・WorktreeBar・消す確認で同じ言葉にする
+// ワークツリーの実行環境（ポートの範囲・組の名前）の画面の文。チップの説明・WorktreeBar・消す確認で同じ言葉にする
 import type { RunningTerminal } from "@shared/workplaceMove/types";
 import { worktreeSlotLabel, type WorktreeEnv } from "@shared/worktrees/envTypes";
 import { closeTerminalsCheck, downVolumesCheck, dropConnectionsCheck, type RemovalCheck } from "@shared/worktrees/removal";

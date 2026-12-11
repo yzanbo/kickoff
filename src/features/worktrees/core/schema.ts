@@ -6,7 +6,7 @@ import type { WorktreeComposeName, WorktreePortSlot } from "@shared/worktrees/en
 /**
  * ワークツリー（v1）。作業するフォルダ（GitWorktree の path）ごとに 1 行で、色と実行環境を持つ。
  * hue は初めて見たときに決めた色相（ブランチを替えても・ワークツリーを消しても変えず、同じフォルダに作り直したときも同じ色。プロジェクトを消せば消える）。
- * env_ の列は実行環境（ポートの帯・帯の中の番号の対応・Kickoff が割り当てた組の名前・知らせ。帯は全プロジェクトで 1 つのワークツリーにだけ渡す）で、
+ * env_ の列は実行環境（ポートの範囲・範囲の中の番号の対応・Kickoff が割り当てた組の名前・知らせ。範囲は全プロジェクトで 1 つのワークツリーにだけ渡す）で、
  * env_created_at が NULL なら実行環境なし（実行環境を消す = env_ の列を NULL と '[]' に戻す）
  */
 export const WORKTREES_SCHEMA_V1 = `
@@ -27,6 +27,12 @@ CREATE TABLE worktrees (
 CREATE INDEX idx_worktrees_project ON worktrees(project_id);
 `;
 
+/**
+ * v12: ポートの範囲の先頭の列の名前を API の形（WorktreeEnv の range_start）にそろえる。
+ * RENAME COLUMN は UNIQUE・CHECK の中の列名も書き換え、渡してある範囲はそのまま残る（作り直すと使用中の範囲が空いて重なるため）
+ */
+export const WORKTREES_SCHEMA_V12 = "ALTER TABLE worktrees RENAME COLUMN env_band TO env_range_start;";
+
 /** ワークツリー（作業するフォルダごとに 1 行。色 hue と実行環境 env_。実行環境があるのは env_created_at のある行） */
 export const worktreesTable = table(
   "worktrees",
@@ -34,7 +40,7 @@ export const worktreesTable = table(
     path: col.text(),
     project_id: col.int(),
     hue: col.int().nullable(),
-    env_band: col.int().nullable(),
+    env_range_start: col.int().nullable(),
     env_host: col.text().nullable(),
     env_slots: col.json<WorktreePortSlot[]>(),
     env_compose_names: col.json<WorktreeComposeName[]>(),

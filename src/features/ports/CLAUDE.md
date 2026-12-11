@@ -1,11 +1,11 @@
 # ポートを使っているプロセス（`features/ports`）
 
-プロジェクトのフォルダでポートを待っているプロセスを調べて止める、下の帯の一覧。
+プロジェクトのフォルダでポートを待っているプロセスを調べて止める、ステータスバーの一覧。
 
 ## 地図
 
 - `core/service.ts`: プロジェクトのフォルダでポートを待っているプロセスを調べる・止める（`PortProcessService`。DB には持たない。OS の読み取りは `ProcessProbe`）。調べる時は `watch.ts`。
-- `ui/`: 下の帯の項目（`footerItems.ts`）と一覧（`portsStore.ts`。⌘K からポップオーバーを開く頼みは `portsOpenRequests`）。帯を隠しているときのポップオーバーは `PortsFallback`。使えるか（Mac のアプリの中か）は `native.ts`。
+- `ui/`: ステータスバーの項目（`statusBarItems.ts`）と一覧（`portsStore.ts`。⌘K からポップオーバーを開く頼みは `portsOpenRequests`）。ステータスバーを隠しているときのポップオーバーは `PortsFallback`。使えるか（Mac のアプリの中か）は `native.ts`。
 - ルートは取り決め `@shared/ports/contract.ts`（2 本）。
 
 ## 決まり

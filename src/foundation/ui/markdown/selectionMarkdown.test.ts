@@ -24,7 +24,7 @@ test("hastToMarkdown: 見出し・強調・インラインコード・リスト�
   assert.equal(hastToMarkdown(tree), "## 設計\n\n認証は **Cookie** で持つ（`auth.ts`）\n\n- 一つ目\n- [二つ目](https://example.com)");
 });
 
-test("hastToMarkdown: コードブロックは言語付きの囲みにし、上の帯（言語名・コピー）は入れない", () => {
+test("hastToMarkdown: コードブロックは言語付きの囲みにし、上のコードの見出し（言語名・コピー）は入れない", () => {
   const tree = root(
     h(
       "div",

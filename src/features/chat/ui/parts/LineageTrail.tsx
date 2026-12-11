@@ -1,15 +1,15 @@
 import { Fragment, type ReactNode } from "react";
 
-/** 帯の 1 つの階層（親チャットのチップ・サブエージェントの名前など） */
+/** 道筋の 1 つの階層（親チャットのチップ・サブエージェントの名前など） */
 export interface LineageItem {
   key: string | number;
   node: ReactNode;
 }
 
 /**
- * 階層の帯（子チャットの上の帯の系譜・右の欄のサブエージェントの画面の階層。根 › … › 親 の順）。区切り sep を階層の間に入れる（trailing なら階層の後ろごとに）。
+ * 階層の道筋（子チャットの系譜の行・右の欄のサブエージェントの画面の階層。根 › … › 親 の順）。区切り sep を階層の間に入れる（trailing なら階層の後ろごとに）。
  * max を超える深さは、根と終わりの max - 1 階層のあいだを「…」にまとめる。upClassName を渡すと、最後の階層より前（根の側）を区切りごとその class で包む
- * （狭い帯で根の側を隠すため）
+ * （狭い系譜の行で根の側を隠すため）
  */
 export function LineageTrail({
   className,
@@ -23,7 +23,7 @@ export function LineageTrail({
 }: {
   className: string;
   label: string;
-  /** 帯の頭に置くもの（「親」の印など） */
+  /** 道筋の頭に置くもの（「親」の印など） */
   lead?: ReactNode;
   items: readonly LineageItem[];
   sep: ReactNode;

@@ -47,7 +47,7 @@ export const chatPopout: PopoutKind<"chat"> = {
   kind: "chat",
   fields: { chatId: { kind: "number", param: "chat" } },
   label: "子チャット",
-  // 子チャットは自分の帯（親を見る・親チャットに渡す・右の欄に戻す）を描き、いちばん上の親を「メインのチャット」にする
+  // 子チャットは系譜の行（親を見る・親チャットに渡す・右の欄に戻す）を描き、いちばん上の親を「メインのチャット」にする
   Page: PopoutChildChat,
   bar: false,
   dock: (route) => {

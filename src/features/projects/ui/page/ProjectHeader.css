@@ -63,7 +63,7 @@
     margin-bottom: var(--gutter);
   }
 
-  /* 名前の行を上の帯（共通ヘッダー。WindowHeaderContent）へ移している間は、空になった見出しの分を空けない */
+  /* 名前の行を共通ヘッダー（WindowHeaderContent）へ移している間は、空になった見出しの分を空けない */
 
   .project-header.hoisted {
     display: none;

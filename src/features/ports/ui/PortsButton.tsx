@@ -9,7 +9,7 @@ import { portsOpenRequests, usePorts, usePortsDot } from "./portsStore";
 import { PortsPopover } from "./PortsPopover";
 
 /**
- * 下の帯の「ポート n」（Kickoff のプロジェクトのフォルダでポートを開いているプロセスの数。0 なら出さない）。
+ * ステータスバーの「ポート n」（Kickoff のプロジェクトのフォルダでポートを開いているプロセスの数。0 なら出さない）。
  * チャットの実行の間に新しく現れたものがあれば点を付ける（ポップオーバーを開くと消える）。⌘K から開いたときは、0 でもポップオーバーを開いている間は出す
  */
 export function PortsButton() {
@@ -29,20 +29,20 @@ export function PortsButton() {
       <button
         ref={popoverAnchor}
         type="button"
-        className={cx("footer-button footer-ports", popover.open && "active")}
+        className={cx("status-bar-button status-bar-ports", popover.open && "active")}
         aria-expanded={popover.open}
         {...keyProps}
         onClick={popover.toggle}
       >
         <Network size={13} aria-hidden /> ポート {count}
-        {dot && <span className="footer-ports-dot" aria-label="新しく現れたものがあります" />}
+        {dot && <span className="status-bar-ports-dot" aria-label="新しく現れたものがあります" />}
       </button>
       {popover.open && <PortsPopover anchor={popoverAnchor} onClose={popover.close} />}
     </>
   );
 }
 
-/** 下の帯を隠しているときの置き場所（⌘K から開いたら、画面の左下からポップオーバーを出す） */
+/** ステータスバーを隠しているときの置き場所（⌘K から開いたら、画面の左下からポップオーバーを出す） */
 export function PortsFallback() {
   const { anchor: popoverAnchor, ...popover } = usePopover<HTMLSpanElement>();
   useEffect(() => portsOpenRequests.subscribe(() => popover.setOpen(true)), [popover.setOpen]);

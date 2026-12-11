@@ -18,7 +18,7 @@ export function groupChipText(group: UsageGroup, usage: ProviderUsage | undefine
 /** AI のチップ（アイコン ＋ 文。Claude と Codex は色でも分ける） */
 export function UsageChip({ provider, text }: { provider: ProviderId; text: string }) {
   return (
-    <span className="footer-usage-chip tag" data-provider={provider}>
+    <span className="status-bar-usage-chip tag" data-provider={provider}>
       <ProviderIcon provider={provider} size={12} />
       {text}
     </span>

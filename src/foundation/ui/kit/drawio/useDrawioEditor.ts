@@ -9,7 +9,7 @@ export interface DrawioEditorOptions {
   /** 文書が中身を読み直した番号（変わったら、枠を作り直さずに source() へ差し替える） */
   revision: number;
   dark: boolean;
-  /** 編集画面で開く（false = 帯のない見るだけの図。直した知らせを受けない） */
+  /** 編集画面で開く（false = draw.io の操作の行のない見るだけの図。直した知らせを受けない） */
   editing: boolean;
   /** 枠の名前（読み上げ） */
   title: string;

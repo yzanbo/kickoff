@@ -1,5 +1,5 @@
 // 新しい版を確かめて入れる仕組み（electron-updater の上の殻。様子の移り変わりは updateModel.ts）。
-// 起動して少しあとと 1 時間ごとに確かめ、見つけたら裏でダウンロードする。ウィンドウ・ダイアログ・通知は出さず、様子を画面へ知らせる（⚙ の印と設定の帯）。
+// 起動して少しあとと 1 時間ごとに確かめ、見つけたら裏でダウンロードする。ウィンドウ・ダイアログ・通知は出さず、様子を画面へ知らせる（⚙ の印と設定の更新の知らせ）。
 // ［更新して開き直す］で作業中のチャットがあれば、なくなるまで待ってから入れる（数え方は install-app と同じ /api/status の agents.running）
 import type { Clock, TimerHandle } from "@/foundation/core/clock";
 import type { UpdatePrefs, UpdateState } from "@shared/updates/types";

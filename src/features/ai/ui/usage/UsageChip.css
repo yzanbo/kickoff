@@ -2,7 +2,7 @@
 @layer feature {
   /* AI のチップ（アイコン ＋ 短い AI 名とプラン名）。AI の種類を文字だけでなく、アイコンと色でも区別する。色はライト・ダーク両方のテーマ用トークン */
 
-  .footer-usage-chip {
+  .status-bar-usage-chip {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -17,12 +17,12 @@
     line-height: 1;
   }
 
-  .footer-usage-chip[data-provider="claude"] {
+  .status-bar-usage-chip[data-provider="claude"] {
     --tag-color: var(--warn);
     --tag-tint: 14%;
   }
 
-  .footer-usage-chip[data-provider="codex"] {
+  .status-bar-usage-chip[data-provider="codex"] {
     --tag-color: var(--info);
     --tag-tint: 14%;
   }

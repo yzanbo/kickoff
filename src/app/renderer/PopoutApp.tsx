@@ -12,12 +12,12 @@ import { AppHosts, AppShell } from "@/foundation/ui/shell/AppShell";
 
 /**
  * 別ウィンドウ（チャットの画面の右の欄の変更・ファイル・サブエージェント・子チャット・ノート・DB クライアントと左のサイドバー）の画面。メインのウィンドウの App は使わない
- * （サイドバー・通知・下の帯などを 2 つ動かさないため）。殻（AppShell）は別ウィンドウにも置くと決めた物（appHosts の windows）だけを置く。
+ * （サイドバー・通知・ステータスバーなどを 2 つ動かさないため）。殻（AppShell）は別ウィンドウにも置くと決めた物（appHosts の windows）だけを置く。
  * 表示の設定は localStorage をメインのウィンドウと共有し、書き換えは storage の知らせでそろう（lib/storage）。
  * ⌘F は、ウィンドウの中を探す（ファイル・ノートはエディタの検索、ほかは右上の検索の欄。子チャットはチャットの中の検索が先に受け取る）
  */
 export function PopoutApp({ route }: { route: PopoutRoute }) {
-  // 種類の項目（名前・中身・上の帯を描くか・⌘F。持ち主の機能が popoutKinds に登録する）
+  // 種類の項目（名前・中身・別ウィンドウの見出しを描くか・⌘F。持ち主の機能が popoutKinds に登録する）
   const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
   const Page = kind?.Page as ComponentType<{ route: PopoutRoute }> | undefined;
   const BarTools = kind?.BarTools as ComponentType<{ route: PopoutRoute }> | undefined;
@@ -39,7 +39,7 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
         <div ref={rootRef} className="popout" {...refreshScopeProps}>
           {find}
           {kind?.bar !== false && (
-            // 上の細い帯（子チャットは自分の帯に同じボタンを置く）
+            // 別ウィンドウの見出し（子チャットは系譜の行に同じボタンを置く）
             <div className="popout-bar">
               <span className="popout-bar-label">{kind?.label}</span>
               <span className="spacer" />

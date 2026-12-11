@@ -1,4 +1,4 @@
-// ワークツリーに写した .env の書き換え（純粋な関数）: 接続先のポートを帯の番号にし、後ろに Kickoff の区切りを足す
+// ワークツリーに写した .env の書き換え（純粋な関数）: 接続先のポートを範囲の番号にし、後ろに Kickoff の区切りを足す
 import { parseEnvLine, unquoteEnv } from "@shared/foundation/envFile";
 import { isLocalHost } from "@shared/foundation/net";
 
@@ -56,13 +56,13 @@ export interface EnvPortRewrite {
 
 /**
  * 接続先のポートを書き換える: URL の中のポート（この Mac の中のホストだけ）と、名前が _PORT で終わる変数のうち、
- * 本体の Docker の公開ポート（portMap のキー）と同じ番号のものを、帯の番号（portMap の値）にする。Kickoff の区切りの中は見ない
+ * 本体の Docker の公開ポート（portMap のキー）と同じ番号のものを、範囲の番号（portMap の値）にする。Kickoff の区切りの中は見ない
  */
 export function rewriteEnvPorts(text: string, portMap: ReadonlyMap<number, number>): EnvPortRewrite {
   const rewritten: string[] = [];
   const leftovers: string[] = [];
   const localUrls: string[] = [];
-  const bandPorts = new Set(portMap.values());
+  const rangePorts = new Set(portMap.values());
   const out = mapOutsideBlock(text, (line) => {
     const m = parseEnvLine(line);
     if (!m) return line;
@@ -78,7 +78,7 @@ export function rewriteEnvPorts(text: string, portMap: ReadonlyMap<number, numbe
       if (!isLocalHost(hostOf(host))) return all;
       const to = portMap.get(Number(port));
       if (to === undefined) {
-        if (!bandPorts.has(Number(port))) sawLocalUrl = true;
+        if (!rangePorts.has(Number(port))) sawLocalUrl = true;
         return all;
       }
       return `${scheme}${user}${host}:${to}`;

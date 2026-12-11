@@ -1,7 +1,7 @@
 import "./QueuedMessages.css";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ChatLive, QueueState } from "@shared/chat/chatLive";
-import { RestartResumeBanner } from "@/features/queue/ui/restartResume/RestartResumeBanner";
+import { RestartResumeConfirm } from "@/features/queue/ui/restartResume/RestartResumeConfirm";
 import { QueuedEditor } from "./QueuedEditor";
 import { QueuedHead } from "./QueuedHead";
 import { QueuedRow } from "./QueuedRow";
@@ -56,7 +56,7 @@ export function QueuedMessages({
   busy: boolean;
   /** 右クリックの「子チャットで開く / 移す」を出すか（ノートのチャット・アーカイブ済みでは子チャットを作れない） */
   childChats: boolean;
-  /** 起動したときの再開の確かめで送信待ちを聞いている（前回の終了で残った。決めるまでコアは送らない。上に帯を出す。送信待ちを聞いていなければ null） */
+  /** 起動したときの再開の確かめで送信待ちを聞いている（前回の終了で残った。決めるまでコアは送らない。上に再開の確かめを出す。送信待ちを聞いていなければ null） */
   resume: ChatLive["restart_resume"];
 }) {
   const { chatId } = useChatScreen();
@@ -110,8 +110,8 @@ export function QueuedMessages({
     <QueueActionsContext.Provider value={actions}>
       <div className={cx("queued-messages", collapsed && "collapsed", resize.resizing && "resizing", compact && "compact")} aria-label="送信待ちの指示">
         {!collapsed && <div className="queued-resizer" aria-label="送信待ちの一覧の高さ" {...resize.handle} />}
-        {/* 起動したときの再開の確かめで送信待ちを聞いている間は、畳んでいても上に帯を出し、その場で決められるようにする */}
-        {resume && <RestartResumeBanner chatId={chatId} resume={resume} />}
+        {/* 起動したときの再開の確かめで送信待ちを聞いている間は、畳んでいても上に再開の確かめを出し、その場で決められるようにする */}
+        {resume && <RestartResumeConfirm chatId={chatId} resume={resume} />}
         <QueuedHead
           busy={busy}
           collapsed={collapsed}

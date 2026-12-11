@@ -73,7 +73,7 @@ export interface FilesDiffTabProps {
 export interface FilesGit {
   /** 作業場所の Git の状態（active の間は一定の間隔でも取り直す） */
   useStatus(target: WorkplaceRef, active: boolean): FilesGitStatus;
-  /** 行の横の帯の元の中身（ステージした中身、なければコミットの中身。content は読み込んだ中身） */
+  /** 行の横の色の線の元の中身（ステージした中身、なければコミットの中身。content は読み込んだ中身） */
   useQuickDiffBase(target: WorkplaceRef, path: string, status: FilesGitStatus, content: string | null): string | null;
   /** 保存した中身（hash）の行ごとの変更の記録 */
   useBlame(target: WorkplaceRef, path: string, status: FilesGitStatus, hash: string | null): BlameLines | null;

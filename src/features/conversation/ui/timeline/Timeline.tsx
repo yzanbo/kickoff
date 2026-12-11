@@ -64,7 +64,7 @@ export function TimelineRows({ window: w, rel, activeFrom, chatId, hosts }: { wi
 
 /**
  * 行の包み（.timeline-row）: 測る・content-visibility を当てる・仮想スクロールから外す単位。作業中のいまの作業の行には data-live（画面の外でも描くのを省かない）、
- * 自分の発言・質問への回答の行には data-prompt-id（上に貼り付ける指示が、行の位置だけで探す）、data-row-key は仮想スクロールが選択の端の行を見分ける
+ * 自分の発言・質問への回答の行には data-prompt-id（読んでいる指示が、行の位置だけで探す）、data-row-key は仮想スクロールが選択の端の行を見分ける
  */
 function TimelineRow({
   item,

@@ -12,7 +12,7 @@ const setConnection = (next: typeof connection) => {
   changed.emit();
 };
 
-/** サーバーとの接続の状態（下の帯の接続のチップなどが読む。つなぐのは殻の useServerConnection） */
+/** サーバーとの接続の状態（ステータスバーの接続のチップなどが読む。つなぐのは殻の useServerConnection） */
 export const useConnectionState = () => useSyncExternalStore(changed.subscribe, () => connection);
 
 /**

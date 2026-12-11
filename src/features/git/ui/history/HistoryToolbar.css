@@ -1,6 +1,6 @@
-/* ==== 履歴の画面の上の Git の操作の帯（HistoryToolbar） ==== */
+/* ==== 履歴のボタンの行（HistoryToolbar） ==== */
 @layer feature {
-  /* 帯: アイコンの下に名前を出すボタンを、まとまりごとに並べる。狭くなったら名前を隠す（下のコンテナクエリ） */
+  /* 履歴のボタンの行: アイコンの下に名前を出すボタンを、まとまりごとに並べる。狭くなったら名前を隠す（下のコンテナクエリ） */
 
   .history-toolbar {
     container: history-toolbar / inline-size;

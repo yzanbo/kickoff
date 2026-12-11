@@ -2,7 +2,8 @@ import { hiddenItemsOf, sameHiddenItemsOf, toggleHiddenItem } from "@/foundation
 
 /**
  * チャットの見出しの行に出す項目（チャットの見出しの右クリックの「チャット画面表示」→「見出しに出す項目」で、項目ごとに表示・非表示を選ぶ）。
- * 覚えるのは隠した項目だけ（conversation:header-hidden）なので、項目を増やしても初めは表示になる
+ * 覚えるのは隠した項目だけ（conversation:header-hidden）なので、項目を増やしても初めは表示になる。
+ * 項目の ID は隠した項目・並びとして保存する値なので、読んでいる指示の切り替えの sticky は前の名前のまま（変えると保存した値が消えるため）
  */
 export const CHAT_HEADER_ITEMS = ["project", "group", "worktree", "title", "showing", "textWidth", "fontSize", "sticky", "find", "turns", "cost", "agents"] as const;
 export type ChatHeaderItem = (typeof CHAT_HEADER_ITEMS)[number];
@@ -15,7 +16,7 @@ export const CHAT_HEADER_ITEM_LABELS: Record<ChatHeaderItem, string> = {
   showing: "会話 / 動きの切り替え",
   textWidth: "会話の横幅",
   fontSize: "会話の文字の大きさ",
-  sticky: "指示の帯の切り替え",
+  sticky: "読んでいる指示の切り替え",
   find: "検索欄",
   turns: "ターン数",
   cost: "API 換算",
@@ -29,7 +30,7 @@ export const CHAT_HEADER_ITEM_LABELS: Record<ChatHeaderItem, string> = {
 export const chatHeaderItemNotes = (findKey: string | null): Partial<Record<ChatHeaderItem, string>> => ({
   showing: "隠しても、動きを見ている間は出します（会話へ戻れるように）",
   ...(findKey ? { find: `隠しても、${findKey} でチャットの右上に検索欄が出ます（文を消すと隠れます）` } : {}),
-  title: "親のないチャットだけに出します（子チャットは上の帯に名前があります）。隠しても、タブのダブルクリックで名前を変えられます",
+  title: "親のないチャットだけに出します（子チャットは系譜の行に名前があります）。隠しても、タブのダブルクリックで名前を変えられます",
 });
 
 /** メニューのまとまり（見出しの行の左から。まとまりの中の順は初めの並びで、ドラッグで並べ替えたら conversation:header-order に覚える） */

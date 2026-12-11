@@ -1,5 +1,5 @@
 // ワークツリーを消す手順（画面の「消す」と AI の後始末が通る）。すぐ済ませる手順: 重ねた頼みか → 作業中か → 確かめ → 追いかけ先・実行環境の覚えを先に読む
-// → フォルダごとゴミ箱へ移す（失敗時の戻し）→ 内蔵ターミナルを止める（選んだとき）→ チャットを本体へ → 帯を空ける → 消した知らせ、で返す。時間のかかる後片付け（Docker・リモート・本体の pull・
+// → フォルダごとゴミ箱へ移す（失敗時の戻し）→ 内蔵ターミナルを止める（選んだとき）→ チャットを本体へ → 範囲を空ける → 消した知らせ、で返す。時間のかかる後片付け（Docker・リモート・本体の pull・
 // 外付けから写す）は cleanup.ts が裏で続ける
 import path from "node:path";
 import type { GitWorktree } from "@shared/foundation/workplace";
@@ -133,7 +133,7 @@ export class WorktreeRemover {
   /**
    * ワークツリーを消す（画面の API と AI の後始末で共通）。そこで作業中のチャットがあれば 409。フォルダと git の管理フォルダを Kickoff のゴミ箱の 1 件へ移して 3 日残す
    * （deleteBranch で取り込んでいないコミットを失うなら、ブランチの先も控えの参照に入れる。フォルダがすでになければ git の記録だけを消す）。消えたら、そこで作業していたチャット
-   * （同じリポジトリのほかのプロジェクトのものも）を本体に戻してお知らせを残し、ポートの帯を空けて、消した知らせを流す（DB の接続の結び付き・PR の知らせ）。
+   * （同じリポジトリのほかのプロジェクトのものも）を本体に戻してお知らせを残し、ポートの範囲を空けて、消した知らせを流す（DB の接続の結び付き・PR の知らせ）。
    * ここまでで返し、Docker の組・リモートのブランチ・本体の pull・外付けから写すのは後片付けとして裏で続ける（cleanupId）。消している途中・後片付けの途中なら 409
    */
   async remove(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
@@ -169,7 +169,7 @@ export class WorktreeRemover {
     const details: WorktreeTrashDetails = { branch: facts.branch, head: target.head || null, has_branch_ref: loseCommits, has_changes_ref: false };
     // ブランチを消すと追いかけ先の設定も消えるので、先に読んでおく
     const upstream = opts.deleteMergedRemote && facts.merged?.via === "github" && facts.branch ? await remoteBranchOf(repo, facts.branch) : null;
-    // 組の名前も先に読む（フォルダを移したあとに画面が一覧を取り直すと、一覧にないワークツリーの覚えとして消える = 帯を空ける時には残っていないことがある）
+    // 組の名前も先に読む（フォルダを移したあとに画面が一覧を取り直すと、一覧にないワークツリーの覚えとして消える = 範囲を空ける時には残っていないことがある）
     const composeNames = store.worktreeEnvs.get(folder)?.compose_names.map((c) => c.name) ?? [];
     const hasCompose = !target.prunable && this.deps.compose.findFiles(target.path).length > 0;
     const moved = users.flatMap((u) => store.chats.inWorktree(u.projectId, u.path));
@@ -204,7 +204,7 @@ export class WorktreeRemover {
     if (opts.closeTerminals) this.deps.terminals()?.stop(target.root);
     const worktrees = await listWorktrees(repo, { fresh: true });
     await clearChats();
-    // 帯を空ける。コンテナとデータ（選ばれたとき。Kickoff が割り当てた組だけ。組の名前で消すのでフォルダがなくてよい）は後片付けで下ろす
+    // 範囲を空ける。コンテナとデータ（選ばれたとき。Kickoff が割り当てた組だけ。組の名前で消すのでフォルダがなくてよい）は後片付けで下ろす
     envs.release(folder);
     const docker: FinishOutcome["docker"] = !opts.downVolumes ? "none" : composeNames.length > 0 ? "removed" : hasCompose ? "kept_shared" : "none";
     // このワークツリーの DB から作った接続（選ばれたら消す。残すなら結び付きだけ外す。database が受ける）

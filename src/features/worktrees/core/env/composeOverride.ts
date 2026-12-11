@@ -42,7 +42,7 @@ export function portSpec(port: ComposePort, to: number | null): string {
 
 /** 上書きファイルの中身（サービスごとに ports を !override で置き換える。名前と値は JSON の文字列 = YAML の囲んだ文字列で書く） */
 export function overrideYaml(services: readonly { name: string; ports: readonly string[] }[]): string {
-  const lines = ["# Kickoff が書いたファイル（ワークツリーの実行環境。ポートを帯の番号にする）。.git/info/exclude で Git に無視させています", services.length ? "services:" : "services: {}"];
+  const lines = ["# Kickoff が書いたファイル（ワークツリーの実行環境。ポートを範囲の番号にする）。.git/info/exclude で Git に無視させています", services.length ? "services:" : "services: {}"];
   for (const s of services) {
     lines.push(`  ${JSON.stringify(s.name)}:`, `    ports: !override [${s.ports.map((p) => JSON.stringify(p)).join(", ")}]`);
   }

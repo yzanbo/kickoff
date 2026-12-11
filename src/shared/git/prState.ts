@@ -1,4 +1,4 @@
-// PR の状態の名前を 1 つにする（作業場所の帯の PR のバッジ・PR の知らせの印・GitHub の画面の印が同じ名前を読む。帯のバッジを持つ worktrees が github より下なので、ブランチの PR の型 PullRequestInfo と同じ git に置く。純粋。テストは prState.test.ts）
+// PR の状態の名前を 1 つにする（ワークツリーの行の PR のバッジ・PR の知らせの印・GitHub の画面の印が同じ名前を読む。PR のバッジを持つ worktrees が github より下なので、ブランチの PR の型 PullRequestInfo と同じ git に置く。純粋。テストは prState.test.ts）
 
 /** PR の状態（下書きは開いている PR のうちのもの。マージ済み・閉じたものは下書きでも閉じた側） */
 export const PR_STATES = ["open", "draft", "merged", "closed"] as const;

@@ -1,6 +1,6 @@
 import "./NoteSheet.css";
 import type { NoteArea } from "@shared/notes/areas";
-import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
+import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { NoteReadOnlyTag, NoteSaveState } from "@/features/notes/ui/document/NoteHeadTools";
@@ -14,8 +14,8 @@ import { useXlsxBook } from "./useXlsxBook";
 
 /**
  * Excel のブック（.xlsx）。枠と見出しは NoteFileFrame（保存の様子・⌘S。名前の変更も中身を保存してから）、下にシートの表（NoteXlsxTable）。
- * 書いたら未保存で、⌘S で保存する（コアは書く前に元の写しを Kickoff のゴミ箱に控える）。ほかで変わったら、書きかけがなければ読み直し、あればノートと同じ帯で選ぶ。
- * 保存すると消える部品（グラフ・図形・ピボット・マクロなど）があるブックと隠しファイルは見るだけ（部品があれば帯で案内し、既定のアプリへ）。
+ * 書いたら未保存で、⌘S で保存する（コアは書く前に元の写しを Kickoff のゴミ箱に控える）。ほかで変わったら、書きかけがなければ読み直し、あればノートと同じファイルが変わった知らせで選ぶ。
+ * 保存すると消える部品（グラフ・図形・ピボット・マクロなど）があるブックと隠しファイルは見るだけ（部品があれば知らせで案内し、既定のアプリへ）。
  * 大きすぎる・読めないブックはクイックルックの案内。ノートのチャットはノートと同じに置き、送る前に書きかけを保存する（写しをチャットに足す項目は出さない）。
  * Excel を開いたときだけ読み込む（default export。exceljs はさらに中身を読むときに読む）
  */
@@ -60,16 +60,16 @@ export default function NoteXlsxView({
       saveState={saveState}
       quickLook
       onOpenInToolPanel={onOpenInToolPanel}
-      bands={
+      notices={
         <>
           {book.status === "conflict" && (
-            <DocumentConflictBar onReload={book.reload} onOverwrite={() => void book.save({ force: true })}>
+            <DocumentConflictNotice onReload={book.reload} onOverwrite={() => void book.save({ force: true })}>
               開いたあとで、ほかでこのブックが変わりました（Excel・ほかのアプリなど）。
-            </DocumentConflictBar>
+            </DocumentConflictNotice>
           )}
           {book.saveError && <ErrorText message={book.saveError} className="note-message" />}
           {ready && locked && !file.readOnly && (
-            <Notice look="band" className="note-sheet-locked" role="status">
+            <Notice look="full" className="note-sheet-locked" role="status">
               <span>{xlsxLockedMessage(book.lossy)}</span>
               <NoteOpenInAppButton file={absolute} size="sm" />
             </Notice>

@@ -1,11 +1,11 @@
-// 上に貼り付ける指示の帯が、流れの DOM から読むもの（いま読んでいる指示の記録の ID だけ。文・回答・種類・添付は指示の一覧から引く）
+// 読んでいる指示が、流れの DOM から読むもの（いま読んでいる指示の記録の ID だけ。文・回答・種類・添付は指示の一覧から引く）
 import { promptBefore, type PromptList } from "./promptHistory";
 
-/** 帯に出している指示を出し続ける線のゆとり（帯の高さの端数をスクロールの位置に丸めた差で、境目を行き来しないように） */
+/** 読んでいる指示に出している指示を出し続ける線のゆとり（行の高さの端数をスクロールの位置に丸めた差で、境目を行き来しないように） */
 const HOLD_SLACK_PX = 1.5;
 
 /**
- * 帯に出している指示と、それを選んだときの線（流れの枠 `.timeline-wrap` の上端からの距離）。
+ * 読んでいる指示に出している指示と、それを選んだときの線（流れの枠 `.timeline-wrap` の上端からの距離）。
  * 出している指示の吹き出しは、流れの上端ではなく、この線（と流れの上端の低い方）を越えて下へ戻るまで出し続ける
  */
 export interface PinnedHold {
@@ -13,7 +13,7 @@ export interface PinnedHold {
   line: number;
 }
 
-/** いまの線（流れの上端 ＋ 1px）を、流れの枠の上端からの距離で（帯に出す指示を選んだときに覚える） */
+/** いまの線（流れの上端 ＋ 1px）を、流れの枠の上端からの距離で（読んでいる指示に出す指示を選んだときに覚える） */
 export function readingLine(timeline: HTMLElement): number {
   const top = timeline.getBoundingClientRect().top;
   return top + 1 - (timeline.parentElement?.getBoundingClientRect().top ?? top);
@@ -23,13 +23,13 @@ export function readingLine(timeline: HTMLElement): number {
 const bubbleId = (bubble: HTMLElement) => Number(bubble.id.replace("ev-", ""));
 
 /**
- * いま読んでいる返答の元の自分の発言（帯に出す指示）の記録の ID: 流れの上端まで流れた（上端より上から始まる）いちばん下の吹き出し。
+ * いま読んでいる返答の元の自分の発言（読んでいる指示に出す指示）の記録の ID: 流れの上端まで流れた（上端より上から始まる）いちばん下の吹き出し。
  * 読んでいる位置より上に描いている吹き出しがなければ、見えている最初の項目より前のいちばん新しい指示を記録の一覧（prompts）から出す
- * （流れは最近の項目だけを描く仮想スクロールなので、1 回の作業でツール・返答が多いと、仮想スクロールの中に自分の吹き出しが 1 つも入らず、帯が消えていた）。
+ * （流れは最近の項目だけを描く仮想スクロールなので、1 回の作業でツール・返答が多いと、仮想スクロールの中に自分の吹き出しが 1 つも入らず、読んでいる指示が消えていた）。
  * それもなければ（いちばん上を見ている）、最初の吹き出し。吹き出しも指示もなければ undefined。AI からの質問への回答も同じ吹き出しなので数える。
- * 帯に出している指示（hold）とそれより前の吹き出しは、選んだときの線まで流れたものとみなす（`PinnedHold`）。
- * 帯の高さは指示ごとに違い（全文を出しているとき）、帯が替わると流れの上端が動くので、上端だけで決めると、
- * 一番下に付いていく間などに、替わった先の高さでまた元の指示に戻り、境目で帯が毎フレーム替わり続けた
+ * 出している指示（hold）とそれより前の吹き出しは、選んだときの線まで流れたものとみなす（`PinnedHold`）。
+ * 読んでいる指示の高さは指示ごとに違い（全文を出しているとき）、出す指示が替わると流れの上端が動くので、上端だけで決めると、
+ * 一番下に付いていく間などに、替わった先の高さでまた元の指示に戻り、境目で出す指示が毎フレーム替わり続けた
  */
 export function readingPromptId(timeline: HTMLElement, prompts: PromptList, hold?: PinnedHold): number | undefined {
   const timelineTop = timeline.getBoundingClientRect().top;

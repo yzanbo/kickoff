@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { onTestFinished, test, vi } from "vitest";
 import { useTestContributions } from "@/foundation/ui/testing/contributions";
 import { popoutKinds } from "@/foundation/ui/navigation/popout";
-import { appHosts, footerItems, onAppDialogRequested, openAppDialog, type AppDialogRequest } from "./points";
+import { appHosts, statusBarItems, onAppDialogRequested, openAppDialog, type AppDialogRequest } from "./points";
 
 declare module "./points" {
   interface AppDialogMap {
@@ -14,14 +14,14 @@ declare module "./points" {
 
 const Empty = () => null;
 
-test("footerItems・appHosts: order の順に並ぶ（appHosts の order は省けば 0）", () => {
+test("statusBarItems・appHosts: order の順に並ぶ（appHosts の order は省けば 0）", () => {
   useTestContributions([
-    footerItems.item({ id: "b", side: "end", order: 20, Item: Empty }),
-    footerItems.item({ id: "a", side: "start", order: 10, Item: Empty }),
+    statusBarItems.item({ id: "b", side: "end", order: 20, Item: Empty }),
+    statusBarItems.item({ id: "a", side: "start", order: 10, Item: Empty }),
     appHosts.item({ id: "late", windows: "main", order: 5 }),
     appHosts.item({ id: "first", windows: "both" }),
   ]);
-  assert.deepEqual(footerItems.items().map((i) => i.id), ["a", "b"]);
+  assert.deepEqual(statusBarItems.items().map((i) => i.id), ["a", "b"]);
   assert.deepEqual(appHosts.items().map((h) => h.id), ["first", "late"]);
 });
 

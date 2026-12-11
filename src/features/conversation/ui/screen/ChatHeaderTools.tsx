@@ -13,7 +13,7 @@ import { TextWidthToggle } from "@/features/conversation/ui/display/TextWidthTog
 
 /**
  * チャットの見出しの行の右の道具: 会話 / 動きの切り替え（同じタブの中で見え方を変える。動きの間は、会話だけに効く道具を出さない）・会話の横幅（パネルの大きさは変えず、発言の流れとチャット欄の幅の上限を外す。パネルが狭くて変わらないときは押せない）・
- * 会話の文字の大きさ（押すと 5 段階のメニュー）・上に置く指示の帯の表示・非表示（出しているかは色で示す。どのチャットでも同じ）・このチャットの中の検索欄（いつもここにあり、⌘F でピントが入る）。
+ * 会話の文字の大きさ（押すと 5 段階のメニュー）・読んでいる指示の表示・非表示（出しているかは色で示す。どのチャットでも同じ）・このチャットの中の検索欄（いつもここにあり、⌘F でピントが入る）。
  * チャットの見出しの右クリックの「チャット画面表示」→「見出しに出す項目」で隠した道具は出さない。ただし会話 / 動きは、動きを見ている間は出す（会話へ戻れるように）。
  * 検索欄は見出しが渡す（隠したときは見出しが浮かせて出すので、ここには null）。並びは「見出しに出す項目」で並べ替えた順
  */
@@ -21,7 +21,7 @@ export function ChatHeaderTools({ find }: { find: ReactNode }) {
   const { root } = useChatScreen();
   const { show, showing: showingCell } = useActivityNav();
   const showing = useCell(showingCell);
-  const [stickyHidden, setStickyHidden] = useSetting(storage.settings.stickyPromptHidden);
+  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.readingPromptHidden);
   const shows = useChatHeaderItems();
   const ordered = useChatHeaderOrder();
   const tools: Record<"showing" | "textWidth" | "fontSize" | "sticky" | "find", ReactNode> = {
@@ -49,15 +49,15 @@ export function ChatHeaderTools({ find }: { find: ReactNode }) {
       ),
     textWidth: shows("textWidth") && <TextWidthToggle panel={root} />,
     fontSize: shows("fontSize") && <ChatFontSizeButton />,
-    // 指示の帯と検索欄は会話だけに効くので、動きの間は出さない
+    // 読んでいる指示と検索欄は会話だけに効くので、動きの間は出さない
     sticky: showing === "conversation" && shows("sticky") && (
       <IconButton
         icon={PanelTop}
-        label={stickyHidden ? "指示の帯を表示" : "指示の帯を隠す"}
-        title={stickyHidden ? "指示の帯を表示（読んでいる返答の元の指示を上に出す）" : "指示の帯を隠す"}
-        aria-pressed={!stickyHidden}
-        className={cx("chat-sticky-toggle", !stickyHidden && "on")}
-        onClick={() => setStickyHidden(!stickyHidden)}
+        label={readingPromptHidden ? "読んでいる指示を表示" : "読んでいる指示を隠す"}
+        title={readingPromptHidden ? "読んでいる指示を表示（読んでいる返答の元の指示を上に出す）" : "読んでいる指示を隠す"}
+        aria-pressed={!readingPromptHidden}
+        className={cx("chat-reading-prompt-toggle", !readingPromptHidden && "on")}
+        onClick={() => setReadingPromptHidden(!readingPromptHidden)}
       />
     ),
     find: showing === "conversation" && find,

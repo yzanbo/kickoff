@@ -37,7 +37,7 @@ test("definePoint: key が重なったら入れるときに投げる。点ごと
 });
 
 test("definePoint: order があればその順（同じ順位は登録の順）、なければ登録の順", () => {
-  const footer = definePoint<{ id: string; order: number }>("帯", { order: (a, b) => a.order - b.order });
+  const footer = definePoint<{ id: string; order: number }>("行", { order: (a, b) => a.order - b.order });
   const plain = definePoint<string>("順");
   useTestContributions([footer.item({ id: "c", order: 2 }), plain.item("y"), footer.item({ id: "a", order: 1 }), footer.item({ id: "b", order: 1 }), plain.item("x")]);
   assert.deepEqual(

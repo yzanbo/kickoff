@@ -12,7 +12,7 @@ import { Popover } from "@/foundation/ui/kit/Popover";
 import { groupPlanOf, type UsageGroup } from "./usageGroups";
 
 interface Props {
-  /** 押した下の帯の AI のボタン（その右端にそろえて上に出す） */
+  /** 押したステータスバーの AI のボタン（その右端にそろえて上に出す） */
   anchor: RefObject<HTMLElement | null>;
   group: UsageGroup;
   usage: ProviderUsage | undefined;
@@ -40,7 +40,7 @@ export function UsagePopoverTitle({ group, usage, name }: { group: UsageGroup; u
 }
 
 /**
- * 下の帯の AI のボタンを押したときに、右下から出るその AI の詳細。見出しはアイコンと正式名とプランのバッジ、中身はプランの枠の AI ならプランの枠（AI が返した枠・上限のあとの支払い・取得時刻）、
+ * ステータスバーの AI のボタンを押したときに、右下から出るその AI の詳細。見出しはアイコンと正式名とプランのバッジ、中身はプランの枠の AI ならプランの枠（AI が返した枠・上限のあとの支払い・取得時刻）、
  * ほかの AI はサービスの詳細（全使用枠・リセット時刻・アカウント・補足・取得時刻・取得できない理由）。画面は移らない
  */
 export function UsageDetailsPopover({ anchor, group, usage, status, refreshing, error, onRefresh, onClose }: Props) {

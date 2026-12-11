@@ -12,8 +12,8 @@
   font-family: var(--sans);
 }
 
-/* 行番号の横の Git との違いの帯（足した行 = 緑・変えた行 = 青・消した所 = 赤の三角。VS Code と同じ形）。
-   Monaco が行ごとに置く要素の幅を、細い帯にする */
+/* 行番号の横の Git との違いの色の線（足した行 = 緑・変えた行 = 青・消した所 = 赤の三角。VS Code と同じ形）。
+   Monaco が行ごとに置く要素の幅を、細い線にする */
 
 .code-editor .quick-diff {
   width: 3px !important;

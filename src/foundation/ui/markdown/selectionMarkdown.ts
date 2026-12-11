@@ -8,7 +8,7 @@ import { defaultHandlers, toMarkdown } from "mdast-util-to-markdown";
 import { cjkFriendlyToMarkdown } from "mdast-util-to-markdown-cjk-friendly";
 import { cjkFriendlyGfmStrikethroughToMarkdown } from "mdast-util-to-markdown-cjk-friendly-gfm-strikethrough";
 
-/** Markdown に入れない飾り（コードブロックの上の帯の言語名とコピーのボタン） */
+/** Markdown に入れない飾り（コードの見出しの言語名とコピーのボタン） */
 const DECORATION_CLASSES = ["code-block-head"];
 
 /** 範囲がこの中で始まって終わるとき、書式を失わないよう包み直す要素（コード・強調・リンク） */

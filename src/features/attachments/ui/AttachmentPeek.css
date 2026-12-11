@@ -1,6 +1,6 @@
 /* ==== 添付のちら見せ（AttachmentPeek） ==== */
 @layer feature {
-  /* 1 行に収める添付 AttachmentPeek（送信待ちの行・上に貼り付ける指示の帯。1 つ目だけ。2 つ以上なら数を重ねる） */
+  /* 1 行に収める添付 AttachmentPeek（送信待ちの行・読んでいる指示。1 つ目だけ。2 つ以上なら数を重ねる） */
 
   .attach-peek {
     display: flex;

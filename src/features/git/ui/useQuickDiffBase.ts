@@ -5,10 +5,10 @@ import { gitApi } from "./api";
 import { workdirInput, type GitTarget } from "@/foundation/ui/api/workdir";
 
 /**
- * 編集の部品の行の横に出す Git との違いの帯の、元の中身（VS Code と同じく、ステージした中身。なければコミットの中身）。
+ * 編集の部品の行の横に出す Git との違いの色の線の、元の中身（VS Code と同じく、ステージした中身。なければコミットの中身）。
  * ステージしていない変更があれば、その元の中身をコアから読む（`GET /git/original`。Git の状態を取り直すたびに読み直す）。
  * なければ、ステージした中身はいまのファイルと同じなので、読み込んだ中身 content をそのまま使う。
- * Git の外・未追跡のファイル・元がバイナリか大きすぎるときは null（帯を出さない）。読み直している間は前の値を返す（帯がちらつかないように）
+ * Git の外・未追跡のファイル・元がバイナリか大きすぎるときは null（色の線を出さない）。読み直している間は前の値を返す（色の線がちらつかないように）
  */
 export function useQuickDiffBase({
   target,

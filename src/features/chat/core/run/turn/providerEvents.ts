@@ -45,7 +45,7 @@ export function callbacksFor(
     background: (background) => runtime.setDisplay({ background }),
     // MCP サーバーの様子は、受ける機能（プロジェクトの信頼）に渡すだけ（記録にも会話にも残さない）
     mcpStatus,
-    // 上限を超えたあとの支払い（Claude の追加の使用枠・Codex のクレジット）で動き始めたら、どの作業から引かれたかが分かるようお知らせに残す（下の帯のチップも赤くなる）
+    // 上限を超えたあとの支払い（Claude の追加の使用枠・Codex のクレジット）で動き始めたら、どの作業から引かれたかが分かるようお知らせに残す（ステータスバーのチップも赤くなる）
     spending: (note) => {
       const message = SPENDING_NOTICES[chat.provider];
       if (usage?.noteSpending(chat.provider, note) && message) recordEvent(store, runtime, { type: "notice", message });

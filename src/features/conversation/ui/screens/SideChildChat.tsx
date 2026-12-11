@@ -3,10 +3,10 @@ import { useEffect, useEffectEvent } from "react";
 import { ChatScreen } from "@/features/conversation/ui/screen/ChatScreen";
 import { useChatOf, useMainChat } from "@/features/chat/ui";
 import { useTabPage } from "@/features/panel/ui";
-import { ChildChatBar } from "@/features/childChats/ui";
+import { LineageRow } from "@/features/childChats/ui";
 
 /**
- * チャットの画面の右の欄に開いた子チャット: 上の帯（親を見る・親チャットに渡す）と、ふつうのチャットの画面（ChatScreen）。
+ * チャットの画面の右の欄に開いた子チャット: 系譜の行（親を見る・親チャットに渡す）と、ふつうのチャットの画面（ChatScreen）。
  * 子チャットの画面の中には右の欄を置かない（右の欄の中に右の欄を重ねない。子のサブエージェントは流れの中、ファイルはファイルの画面で開く）
  */
 export function SideChildChat({
@@ -38,7 +38,7 @@ export function SideChildChat({
       host={{ surface: "side", pausable: true, side: null, slot, bringToFront: tabPage?.show, mainChatId }}
       frame={(current, screen) => (
         <div className="side-child-chat">
-          <ChildChatBar chat={current} />
+          <LineageRow chat={current} />
           <div className="side-child-chat-body">
             {screen}
           </div>

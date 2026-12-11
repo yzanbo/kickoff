@@ -5,7 +5,7 @@ import type { ProviderId } from "@shared/settings/types";
 import { paysPerUse, statusOf } from "@/features/ai/ui/provider/providerChoice";
 
 /**
- * 下の帯の右に並べる AI ごとのまとまり（プランの枠の AI を同時に出す）。
+ * ステータスバーの右に並べる AI ごとのまとまり（プランの枠の AI を同時に出す）。
  * - plan: プランの使用枠の AI（Claude・Codex・Gemini。`GET /api/usage?provider=`。枠は AI が返した並びと数のまま）
  * - service: AI ごとの使用状況（`GET /api/usage`）のその AI の枠
  * - pay: API キーで動かす（使った分の支払い。枠はない。guide はその AI が枠を出さない理由と確かめ先）

@@ -1,4 +1,4 @@
-/* ==== テーブルの行の詳細（TableRowDetail。絞り込みは TableFilterBar.css、置き場所は TableData.css） ==== */
+/* ==== テーブルの行の詳細（TableRowDetail。絞り込みは TableFilterField.css、置き場所は TableData.css） ==== */
 @layer feature {
   .db-row-detail-head {
     position: sticky;

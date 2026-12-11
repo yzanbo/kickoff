@@ -1,4 +1,4 @@
-/* ==== ノートの Markdown 表示の、置き換えて描く物の見た目（表・セルで書く部品・コードの帯・リンクのポップオーバー）。NoteEditor.unlayered.css と同じく層の外に置く ==== */
+/* ==== ノートの Markdown 表示の、置き換えて描く物の見た目（表・セルで書く部品・コードの見出し・リンクのポップオーバー）。NoteEditor.unlayered.css と同じく層の外に置く ==== */
 
 /* 表（blockWidgets。返答の表示と同じ部品で描く）。行の高さは本文に合わせ、表の文字の大きさは返答と同じ */
 
@@ -90,7 +90,7 @@
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-/* コードの塊の帯（codeHighlight。開きの ``` の行の代わり。返答のコードの帯と同じ言語名とコピーのボタン） */
+/* コードの塊の見出し（codeHighlight。開きの ``` の行の代わり。返答のコードの見出しと同じ言語名とコピーのボタン） */
 
 .md-editor .cm-code-head {
   display: inline-flex;

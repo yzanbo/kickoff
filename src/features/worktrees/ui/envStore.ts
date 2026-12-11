@@ -1,4 +1,4 @@
-// ワークツリーの実行環境（ポートの帯・組の名前）。中身は作業場所の一覧の店（土台の worktreesStore）の各行の env
+// ワークツリーの実行環境（ポートの範囲・組の名前）。中身は作業場所の一覧の店（土台の worktreesStore）の各行の env
 import type { WorktreeEnv } from "@shared/worktrees/envTypes";
 import { useWorktrees, worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
 

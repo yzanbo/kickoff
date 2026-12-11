@@ -38,7 +38,7 @@ export function downVolumesCheck(env: WorktreeEnv | null): RemovalCheck | null {
     help: (checked) =>
       checked
         ? `docker compose down -v で、${names.join("・")} のコンテナとボリューム（DB のデータなど）を消します`
-        : `${names.join("・")} のコンテナとボリュームは残ります（ポートの帯は空くので、あとで別のワークツリーが同じ番号を使うことがあります）`,
+        : `${names.join("・")} のコンテナとボリュームは残ります（ポートの範囲は空くので、あとで別のワークツリーが同じ番号を使うことがあります）`,
   };
 }
 

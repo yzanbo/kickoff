@@ -48,7 +48,7 @@ export interface PayAsYouGo {
   checked_at: string | null;
 }
 
-/** プランの使用枠（5 時間・週など）を 1 分ごとに読み、下の帯に出す AI（表の順。Claude・Codex・Gemini） */
+/** プランの使用枠（5 時間・週など）を 1 分ごとに読み、ステータスバーに出す AI（表の順。Claude・Codex・Gemini） */
 export const PLAN_USAGE_PROVIDERS: readonly ProviderId[] = PROVIDER_IDS.filter((id) => providerCan(id, "plan_usage"));
 
 /** 上限を超えたあとクレジットから引いて続ける AI（Codex。残りが減ったかで見る） */

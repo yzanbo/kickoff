@@ -115,7 +115,7 @@
   /*
    * 圧縮の前後に送った圧縮前指示・圧縮後指示（記録の pre_compact / post_compact。.compact-prompt）: 圧縮の行（.compacted）と同じアクセントの色で、自分で書いた指示と見分ける。
    * どちらかはバッジの名前とアイコン（CompactPromptMark）で見分ける。吹き出しは圧縮の行（CompactingRow.css の .compacted）と同じ枠（アクセント 45%）と薄い地（アクセント 10%）にし、
-   * 上のバッジ（.message-kind-label）・上に貼り付ける帯のバッジ（.sticky-prompt-kind）の文字は圧縮の行の見出し（.compacting-title）と同じ --accent-fg にする
+   * 上のバッジ（.message-kind-label）・読んでいる指示のバッジ（.reading-prompt-kind）の文字は圧縮の行の見出し（.compacting-title）と同じ --accent-fg にする
    */
 
   .user-message.compact-prompt .bubble.user {
@@ -130,10 +130,10 @@
     outline-style: dashed;
   }
 
-  /* バッジのもとの色（.message-kind-label は QuestionCard.css、.sticky-prompt-kind は StickyPrompt.css。どちらも後ろにある）に勝つよう 2 つのクラスで書く */
+  /* バッジのもとの色（.message-kind-label は QuestionCard.css、.reading-prompt-kind は ReadingPrompt.css。どちらも後ろにある）に勝つよう 2 つのクラスで書く */
 
   .message-kind-label.compact-prompt-kind,
-  .sticky-prompt-kind.compact-prompt-kind {
+  .reading-prompt-kind.compact-prompt-kind {
     font-weight: 600;
     color: var(--accent-fg);
   }

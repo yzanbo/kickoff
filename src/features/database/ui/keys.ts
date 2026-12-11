@@ -15,8 +15,8 @@ export const databaseKeys = {
   /** 失敗した文で止める（入力欄の上の「すべて流す」と同じ） */
   runAll: localKey({ id: "database.runAll", title: "すべての文を流す", keys: "shift+mod+Enter", where: "SQL の入力欄" }),
 
-  /** テーブルのデータの絞り込みの帯の、WHERE の欄・条件の値の欄で（「絞る」と同じ） */
-  applyFilter: localKey({ id: "database.applyFilter", title: "絞り込みを当てる", keys: ["Enter", "mod+Enter"], where: "絞り込みの帯", required: true }),
+  /** テーブルのデータの絞り込みの欄の、WHERE の欄・条件の値の欄で（「絞る」と同じ） */
+  applyFilter: localKey({ id: "database.applyFilter", title: "絞り込みを当てる", keys: ["Enter", "mod+Enter"], where: "テーブルの絞り込みの欄", required: true }),
 
   // 結果の表（テーブルのデータ・SQL の結果）。セルを選んでいて、ピントが表にあるとき（書き直している欄の中は除く）
   /** NULL・空文字は、セルに出した文でなく空でコピーする */

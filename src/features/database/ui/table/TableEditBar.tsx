@@ -7,7 +7,7 @@ import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import type { TableEditsState } from "./useTableEdits";
 
 /**
- * テーブルのデータの上の編集の帯: 「＋ 行を足す」「CSV を取り込む…」・保存していない変更の数・「取り消す」「保存」（説明に文書の保存のキー documentKeys.save を添える）。
+ * テーブルのデータの上の編集のボタンの行: 「＋ 行を足す」「CSV を取り込む…」・保存していない変更の数・「取り消す」「保存」（説明に文書の保存のキー documentKeys.save を添える）。
  * 読み取り専用の接続は「書き込む…」を押すまで書き換えられない。ビューと、行を指すキーのないテーブルは、そう添える
  */
 export function TableEditBar({ state, connection, onAddRow, onImportCsv }: { state: TableEditsState; connection: DbConnection; onAddRow: () => void; onImportCsv: () => void }) {

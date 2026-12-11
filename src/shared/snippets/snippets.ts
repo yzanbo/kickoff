@@ -5,7 +5,7 @@ import { normalizeTags } from "@shared/projects/tags";
 /** 名前を省いたときに見せる本文の 1 行目の長さ */
 const FALLBACK_LABEL_CHARS = 24;
 
-/** 帯・一覧に出す名前（名前がなければ本文の空でない最初の行。長ければ切って「…」） */
+/** 定型文の列・一覧に出す名前（名前がなければ本文の空でない最初の行。長ければ切って「…」） */
 export function snippetLabel(snippet: Pick<Snippet, "label" | "text">): string {
   if (snippet.label) return snippet.label;
   const line =
@@ -31,7 +31,7 @@ export function normalizeScope(scope: SnippetScope): SnippetScope {
 /** 使うプロジェクトを 1 つも選んでいない範囲か（すべてのプロジェクトでもない） */
 export const isScopeEmpty = (scope: SnippetScope): boolean => !scope.all_projects && scope.project_ids.length === 0 && scope.tags.length === 0;
 
-/** その範囲で、そのプロジェクトの帯に出すか（すべてのプロジェクト・選んだプロジェクト・選んだタグのどれかに当たれば出す） */
+/** その範囲で、そのプロジェクトの定型文の列に出すか（すべてのプロジェクト・選んだプロジェクト・選んだタグのどれかに当たれば出す） */
 export function scopeIncludes(scope: SnippetScope, project: { id: number; tags: readonly string[] }): boolean {
   return scope.all_projects || scope.project_ids.includes(project.id) || scope.tags.some((t) => project.tags.includes(t));
 }
@@ -55,7 +55,7 @@ export function moveBy(visible: readonly number[], id: number, delta: number): n
 /**
  * 見えている一部を並べ替えた順（reordered。見えているものと同じ顔ぶれ）にしたときの、全体の並び（ID の列）。
  * 見えているものが並んでいた枠に並べ替えた順で入れ直し、見えていないものの位置は変えない
- * （プロジェクトの帯・設定では、ほかのプロジェクトだけのものは見えないため）
+ * （プロジェクトの定型文の列・設定では、ほかのプロジェクトだけのものは見えないため）
  */
 export function placeWithin(all: readonly number[], reordered: readonly number[]): number[] {
   const shown = new Set(reordered);

@@ -24,7 +24,7 @@ import { useNoteDocument } from "./useNoteDocument";
 import { useNoteLinkOpener } from "./useNoteLinkOpener";
 import { useRelocatedNote } from "./useRelocatedNote";
 import { NoteImagesProvider } from "@/features/remoteImages/ui";
-import { DocumentConflictBar } from "@/foundation/ui/document/DocumentConflictBar";
+import { DocumentConflictNotice } from "@/foundation/ui/document/DocumentConflictNotice";
 import { useNoteEditMenu } from "./useNoteEditMenu";
 import { NoteReadOnlyTag, NoteSaveState, NoteViewToggle } from "./NoteHeadTools";
 import { DrawioEditToggle } from "@/foundation/ui/kit/drawio/DrawioEditToggle";
@@ -193,9 +193,9 @@ function NoteDocumentView({ projectId, area, path, dir, onRenamed, onOpenNote, a
         <PopOutTabButton />
       </header>
       {doc.status === "conflict" && (
-        <DocumentConflictBar onReload={() => void doc.reload()} onOverwrite={() => void doc.save({ force: true })}>
+        <DocumentConflictNotice onReload={() => void doc.reload()} onOverwrite={() => void doc.save({ force: true })}>
           開いたあとで、ほかでこのノートが変わりました（チャットからの追記・ほかのアプリなど）。
-        </DocumentConflictBar>
+        </DocumentConflictNotice>
       )}
       {doc.saveError && <ErrorText message={doc.saveError} className="note-message" />}
       <NoteChatBody chat={chat} projectId={projectId} path={path}>

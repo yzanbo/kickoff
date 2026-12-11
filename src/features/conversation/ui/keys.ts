@@ -15,9 +15,9 @@ export const conversationKeys = {
   openPromptHistory: localKey({ id: "conversation.openPromptHistory", title: "指示の履歴を開く", keys: "ctrl+r", where: "チャットの画面" }),
   /** 指示の履歴の絞り込みの欄で（入力欄に入れるのは、候補を決めるキー picker.pick） */
   jumpToPrompt: localKey({ id: "conversation.jumpToPrompt", title: "指示の履歴で選んでいる指示へ移る", keys: "mod+Enter", where: "指示の履歴" }),
-  /** チャットの画面で（ピントがこのチャットの中にあるとき。縦スライドのプロジェクトの切り替えより先に受ける。上に貼り付けた指示の帯の ↑ と同じ） */
+  /** チャットの画面で（ピントがこのチャットの中にあるとき。縦スライドのプロジェクトの切り替えより先に受ける。読んでいる指示の ↑ と同じ） */
   previousPrompt: localKey({ id: "conversation.previousPrompt", title: "前の自分の指示へ", keys: "mod+alt+ArrowUp", where: "チャットの画面" }),
-  /** チャットの画面で（ピントがこのチャットの中にあるとき。縦スライドのプロジェクトの切り替えより先に受ける。上に貼り付けた指示の帯の ↓ と同じ） */
+  /** チャットの画面で（ピントがこのチャットの中にあるとき。縦スライドのプロジェクトの切り替えより先に受ける。読んでいる指示の ↓ と同じ） */
   nextPrompt: localKey({ id: "conversation.nextPrompt", title: "次の自分の指示へ", keys: "mod+alt+ArrowDown", where: "チャットの画面" }),
   /** チャットの画面で、上を読んでいるとき（ピントがこのチャットの中にあるとき。入力欄の中でも効く） */
   scrollToBottom: localKey({ id: "conversation.scrollToBottom", title: "一番下までスクロール", keys: "mod+ArrowDown", where: "チャットの画面" }),

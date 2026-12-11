@@ -29,7 +29,7 @@ export function snippetToolGroup(d: { chatOf: (chatId: number) => Chat | undefin
     server: "kickoff_chat",
     order: 60,
     instructions: [
-      "add_snippet は、定型文（チャット欄の上の帯から入力欄に入れる、よく使う文）のダイアログを開き、新しい定型文の編集欄に名前・本文・使う範囲を入れる。保存するのは利用者（「追加」を押したときだけ）なので、利用者が直す・やめることもある。足すだけで、直す・消すはできない。利用者が「定型文にして」「定型文に登録して」と頼んだときに使う。",
+      "add_snippet は、定型文（チャット欄の定型文の列から入力欄に入れる、よく使う文）のダイアログを開き、新しい定型文の編集欄に名前・本文・使う範囲を入れる。保存するのは利用者（「追加」を押したときだけ）なので、利用者が直す・やめることもある。足すだけで、直す・消すはできない。利用者が「定型文にして」「定型文に登録して」と頼んだときに使う。",
       "使う範囲は、頼まれた内容から選ぶ（「すべてのプロジェクトで」なら all_projects、「Pin のタグで」なら tags、プロジェクトの名前を言われたら projects）。言われなければ省く（このチャットのプロジェクトだけになる）。",
     ],
     open: ({ chatId }) => [
@@ -39,7 +39,7 @@ export function snippetToolGroup(d: { chatOf: (chatId: number) => Chat | undefin
         description: "定型文の編集欄に名前・本文・使う範囲を入れて開く（保存は利用者）",
         input: {
           text: z.string().min(1).max(SNIPPET_TEXT_MAX).describe("定型文の本文（入力欄に入る文）"),
-          label: z.string().max(SNIPPET_LABEL_MAX).optional().describe("帯のボタンに出す短い名前（省くと本文の 1 行目）"),
+          label: z.string().max(SNIPPET_LABEL_MAX).optional().describe("定型文の列のボタンに出す短い名前（省くと本文の 1 行目）"),
           all_projects: z.boolean().optional().describe("すべてのプロジェクト（共通のチャットも）で使う。true なら projects・tags は渡さない"),
           projects: z
             .array(z.union([z.string(), z.number()]))

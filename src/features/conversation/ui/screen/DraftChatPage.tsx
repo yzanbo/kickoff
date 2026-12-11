@@ -20,13 +20,13 @@ import { TabVisibleContext } from "@/features/panel/ui";
  * 送る前のチャット（新しいチャット・新しい子チャットのタブ）の画面の枠。チャットの画面（ChatPane・ChatHeader）と同じ決まりで描く:
  * 見出しの行（隠していれば出さない）・左にバッジ（badges。どれを出すかは呼ぶ側が useChatHeaderItems で決める）・右に道具・会話の横幅（.wide）・
  * 見出しと流れの何もないところの右クリックで「チャットの画面」のメニュー。
- * 道具は会話がなくても効くもの（会話の横幅・会話の文字の大きさ）だけを出す（会話 / 動き・指示の帯・検索・ターン数・右の欄の開閉は、会話ができてから）
+ * 道具は会話がなくても効くもの（会話の横幅・会話の文字の大きさ）だけを出す（会話 / 動き・読んでいる指示・検索・ターン数・右の欄の開閉は、会話ができてから）
  */
 export function DraftChatPage({ provider, projectId, className, badges, hero, children }: { provider: ProviderId; projectId: number; className?: string; badges: ReactNode; hero: ReactNode; children: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
   const visible = useContext(TabVisibleContext);
   const draftKey = `draft:${useId()}`;
-  // 初回送信を待たず、見出しで選んだ AI の使用状況を下の帯に出す。裏のタブでは上書きしない。
+  // 初回送信を待たず、見出しで選んだ AI の使用状況をステータスバーに出す。裏のタブでは上書きしない。
   const noteForeground = useForegroundProvider(provider, draftKey, visible);
   const [wide] = useWideText();
   const shows = useChatHeaderItems();

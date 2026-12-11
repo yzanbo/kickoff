@@ -375,7 +375,7 @@
 {"role":"text","name":"子チャットのある親チャット","depth":4,"visible":true},
 {"role":"button","name":"会話の横幅を標準に戻す","depth":4,"visible":true,"state":["pressed=true"]},
 {"role":"img","name":"lucide-move-horizontal-in","depth":5,"visible":true},
-{"role":"button","name":"指示の帯を隠す","depth":4,"visible":true,"state":["pressed=true"]},
+{"role":"button","name":"読んでいる指示を隠す","depth":4,"visible":true,"state":["pressed=true"]},
 {"role":"img","name":"lucide-panel-top","depth":5,"visible":true},
 {"role":"search","name":"","depth":4,"visible":true},
 {"role":"img","name":"lucide-search","depth":5,"visible":true},

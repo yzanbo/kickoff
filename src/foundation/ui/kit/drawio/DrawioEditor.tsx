@@ -6,7 +6,7 @@ import { useAppliedTheme } from "@/foundation/ui/theme/useAppliedTheme";
 import { useDrawioEditor, type DrawioBase, type DrawioEditorOptions } from "./useDrawioEditor";
 
 /**
- * draw.io の図（.drawio・.dio）を欄いっぱいに開く（開いたノート・ファイルのタブの「図で表示」「プレビュー」）。ふだんは帯のない見るだけの図
+ * draw.io の図（.drawio・.dio）を欄いっぱいに開く（開いたノート・ファイルのタブの「図で表示」「プレビュー」）。ふだんはdraw.io の操作の行のない見るだけの図
  * （ページの切り替え・拡大縮小だけ）で、editing のときだけ draw.io の編集画面（直すと onChange で文書は未保存、枠の中の ⌘S で onSave）。
  * どちらも同梱の draw.io を閉じた枠（コアの DRAWIO_EDITOR_BASE。sandbox は allow-scripts だけ・外へ通信できない CSP）で動かす。
  * 見るだけと編集画面・画面のテーマを替えたら枠を作り直し、いまの中身（書きかけも）を読み込み直す。ほかで変わって文書が読み直したとき（revision）は

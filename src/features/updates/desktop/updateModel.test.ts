@@ -7,7 +7,7 @@ const run = (state: UpdateState, ...events: UpdateEvent[]) => events.reduce(next
 const idle: UpdateState = { kind: "idle" };
 const ready: UpdateState = { kind: "ready", version: "0.1.0-beta.2" };
 
-test("自動の確かめ: 見つけたらダウンロードし、済んだら ready（帯は確かめている間も出さない）", () => {
+test("自動の確かめ: 見つけたらダウンロードし、済んだら ready（更新の知らせは確かめている間も出さない）", () => {
   assert.deepEqual(run(idle, { type: "checkStarted", manual: false }), idle);
   const downloading = run(idle, { type: "found", version: "0.1.0-beta.2", manual: false, skipped: null });
   assert.deepEqual(downloading, { kind: "downloading", version: "0.1.0-beta.2", percent: 0 });
@@ -34,7 +34,7 @@ test("飛ばす: 効くのはその版だけ。自動の確かめでは印を付
   assert.equal(run(idle, { type: "checkStarted", manual: true }, { type: "found", version: "0.1.0-beta.2", manual: true, skipped: "0.1.0-beta.2" }).kind, "downloading");
 });
 
-test("手で確かめる: 確認中 → 最新の版です / 確かめられなかった（前に新しい版があれば、その帯に戻す）", () => {
+test("手で確かめる: 確認中 → 最新の版です / 確かめられなかった（前に新しい版があれば、その知らせに戻す）", () => {
   const checking = run(idle, { type: "checkStarted", manual: true });
   assert.deepEqual(checking, { kind: "checking", previous: idle });
   assert.deepEqual(run(checking, { type: "notFound", manual: true }), { kind: "latest" });

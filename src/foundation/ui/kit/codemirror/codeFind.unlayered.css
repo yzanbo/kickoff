@@ -1,6 +1,6 @@
 /*
  * CodeMirror のエディタ（ノート・SQL。kit/codemirror/baseExtensions の .code-find-editor）の ⌘F の検索の欄（kit/codemirror/codeFindPanel。中は ui/FindField で、ほかの検索の欄と同じ見た目）:
- * CodeMirror の上の帯にせず、ページの検索の欄と同じく本文の右上に浮かせる（帯の地・線は消す。本文はずれない）。見つかった文字の印はチャットの検索と同じ色。
+ * CodeMirror の上の行にせず、ページの検索の欄と同じく本文の右上に浮かせる（行の地・線は消す。本文はずれない）。見つかった文字の印はチャットの検索と同じ色。
  * CodeMirror は実行時に層の外の style を差すので、同じ層の外に置く
  */
 .code-find-editor .cm-panels.cm-panels-top {

@@ -35,17 +35,17 @@ export interface PopoutDockLabel {
 
 export interface PopoutKind<K extends PopoutKindId = PopoutKindId> {
   kind: K;
-  /** 上の帯の、何のウィンドウかの名前 */
+  /** 別ウィンドウの見出しの、何のウィンドウかの名前 */
   label: string;
   /** 中身（PopoutApp が描く。右の欄と同じく開いたチャットを「メインのチャット」にするものは、中で SideScope に包む） */
   Page: ComponentType<{ route: RouteOf<K> }>;
-  /** 上の帯（名前と「戻す」）を描くか（既定は描く。子チャットは自分の帯に同じボタンを置く） */
+  /** 別ウィンドウの見出し（名前と「戻す」）を描くか（既定は描く。子チャットは系譜の行に同じボタンを置く） */
   bar?: boolean;
   /** ⌘F でこのウィンドウを探すか（既定は探す。ブラウザはページの検索） */
   find?: boolean;
   /** 中身がタブの欄か（ブラウザ・チャット欄・ツールパネル・その画面。⌘W はタブを閉じ、ウィンドウは閉じない。ほかの種類は ⌘W でウィンドウを ✕ と同じに閉じる） */
   tabs?: true;
-  /** 上の帯の「戻す」の前に置く、種類だけのボタン（ツールパネルの最前面に固定など） */
+  /** 別ウィンドウの見出しの「戻す」の前に置く、種類だけのボタン（ツールパネルの最前面に固定など） */
   BarTools?: ComponentType<{ route: RouteOf<K> }>;
   /** 「戻す」ボタンの名前と説明（なければ「右の欄に戻す」） */
   dockLabel?(route: RouteOf<K>): PopoutDockLabel;

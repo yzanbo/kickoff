@@ -35,7 +35,7 @@ export function useCommitMenuActions({
   branch,
 }: {
   projectId: number;
-  /** 見ている作業場所のフォルダ（帯の操作 useHistoryOps と同じもの。パスのコピー・外のアプリの起点で、コミットのファイルはこのフォルダから見たパス） */
+  /** 見ている作業場所のフォルダ（履歴のボタンの行の操作 useHistoryOps と同じもの。パスのコピー・外のアプリの起点で、コミットのファイルはこのフォルダから見たパス） */
   folder: string | null;
   log: GitLogController;
   git: GitStatusController;

@@ -83,7 +83,7 @@ export interface AiCreateChatDeps {
   store: Pick<ChatStoreDeps, "chats" | "events" | "settings" | "projects" | "groups">;
   /** 作る側のチャット（from）の会話を写す元にして、チャットを作って動かす（children.ts の startChildChat） */
   startChat: (from: Chat, input: ChildChatInput) => Promise<StartedChild>;
-  /** ワークツリーを作る人（作業場所の土台。worktrees が登録し、ポートの帯と組の名前も割り当てる） */
+  /** ワークツリーを作る人（作業場所の土台。worktrees が登録し、ポートの範囲と組の名前も割り当てる） */
   workplace: Pick<WorkplaceKit, "creator">;
 }
 
@@ -113,7 +113,7 @@ interface MadeWorktree {
   uncommitted: number;
 }
 
-/** 作る側のチャットの作業場所のいまのコミットから、新しいブランチのワークツリーを作る（画面の「ワークツリーを作る」と同じ手順。ポートの帯・組の名前・.env の写しも） */
+/** 作る側のチャットの作業場所のいまのコミットから、新しいブランチのワークツリーを作る（画面の「ワークツリーを作る」と同じ手順。ポートの範囲・組の名前・.env の写しも） */
 async function makeWorktree(deps: AiCreateChatDeps, project: Project, from: Chat, branch: string): Promise<MadeWorktree> {
   const cwd = workdirOf(from, project);
   const base = await git(cwd).text(["rev-parse", "HEAD"]);

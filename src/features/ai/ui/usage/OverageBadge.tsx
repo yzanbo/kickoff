@@ -4,18 +4,18 @@ import { CODEX_CREDIT_STATE_HINTS, codexCreditStateOf, OVERAGE_STATE_HINTS, over
 import type { PayAsYouGo } from "@shared/ai/usage";
 import { showToast } from "@/foundation/ui/kit/toast";
 
-/** 帯のチップの横に出す短い文（オフ・不明は出さない。課金されないか分からないだけなので、詳細で伝える） */
+/** ステータスバーのチップの横に出す短い文（オフ・不明は出さない。課金されないか分からないだけなので、詳細で伝える） */
 const CLAUDE_BADGE: Partial<Record<OverageState, string>> = { in_use: "超過分で課金中", on: "追加枠オン" };
 const CODEX_BADGE: Partial<Record<OverageState, string>> = { in_use: "クレジット使用中", on: "クレジットあり" };
 
 /**
- * 下の帯の AI のチップの横の、プランの上限を超えたあとの支払いの印。いま払って動いていれば赤く（Claude「超過分で課金中」・Codex「クレジット使用中」）、
+ * ステータスバーの AI のチップの横の、プランの上限を超えたあとの支払いの印。いま払って動いていれば赤く（Claude「超過分で課金中」・Codex「クレジット使用中」）、
  * 上限を超えると払うことになるなら枠線だけ（「追加枠オン」・「クレジットあり」）。意図せず課金していないかを一目で分かるように
  */
 function Badge({ state, text, hint }: { state: OverageState; text: string | undefined; hint: string }) {
   if (!text) return null;
   return (
-    <span className="footer-usage-overage tag" data-look="outline" data-state={state} title={hint}>
+    <span className="status-bar-usage-overage tag" data-look="outline" data-state={state} title={hint}>
       {text}
     </span>
   );
@@ -34,7 +34,7 @@ export function CodexCreditsBadge({ pay }: { pay: PayAsYouGo | null | undefined 
 }
 
 /**
- * 払って動き始めたら（それまでは払っていなかった）、画面の下に知らせる。開いたときにもう払っていたら知らせない（帯の印で分かる）。
+ * 払って動き始めたら（それまでは払っていなかった）、画面の下に知らせる。開いたときにもう払っていたら知らせない（ステータスバーの印で分かる）。
  * Claude は超過分で動いているか、Codex はクレジットの残りが減ったか
  */
 export function useOverageToast(plan: PayAsYouGo | null | undefined, credits: PayAsYouGo | null | undefined) {

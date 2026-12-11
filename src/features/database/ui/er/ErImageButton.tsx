@@ -23,7 +23,7 @@ function colorsOf(el: Element): ErSvgColors {
   return {
     background: v("--bg", "#ffffff"),
     box,
-    // 画面の箱の見出しの帯（--fill-subtle の重ね）と同じ色を、画像では不透明な色にして描く
+    // 画面の箱の見出し（--fill-subtle の重ね）と同じ色を、画像では不透明な色にして描く
     head: fillOver(readAppliedTheme(), "subtle", box),
     border: v("--border-strong", "#cccccc"),
     text: v("--text", "#111111"),

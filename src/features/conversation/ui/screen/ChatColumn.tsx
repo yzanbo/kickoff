@@ -41,7 +41,7 @@ interface ChatColumnProps {
 export const ChatColumn = memo(function ChatColumn({ chat, project, focus, visible, beforeSend, shell }: ChatColumnProps) {
   const view = useConversationState({ chat, project, focus, beforeSend }, shell);
   const { ports: { root: paneRoot } } = shell;
-  // 押したら、このチャットの AI を下の帯の使用状況に出す（表に出たときは ChatScreen が出す）
+  // 押したら、このチャットの AI をステータスバーの使用状況に出す（表に出たときは ChatScreen が出す）
   const noteForeground = useForegroundProvider(chat.provider, `chat:${chat.id}`);
   // 会話の横幅を広げるか（見出しの行のボタン・設定の「表示」と同じ値）
   const [wide] = useWideText();

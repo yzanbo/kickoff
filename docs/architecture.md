@@ -110,9 +110,9 @@ scripts/  docs/    道具と文書
 
 - 作業場所（本体のフォルダかワークツリーか）: git の実行・いちばん深い作業場所・`?worktree=` の解決・作る人の登録（`src/foundation/core/workplace/`）、型・選ぶ部品・色・ワークツリーの一覧（`src/foundation/ui/workplace/`）。
 - 開く・移動: ルーター・`open(行き先)`・別ウィンドウ・ウィンドウ間の知らせ（`src/foundation/ui/navigation/`）。外で開く・外部リンク（`src/foundation/ui/external/`）。
-- キーの登録の一覧（⌘K・キーの判定と表示。`src/foundation/ui/commands/`）。殻の拡張点（`appHosts`・`footerItems`。`src/foundation/ui/shell/`）。
+- キーの登録の一覧（⌘K・キーの判定と表示。`src/foundation/ui/commands/`）。殻の拡張点（`src/foundation/ui/shell/`）。
 - フォルダの中のファイルの操作（作る・名前を変える・動かす・ゴミ箱へ。ノート・ファイル・添付が同じ関数。`src/foundation/core/files/`）。
-- アプリの殻（配置・下の帯・別ウィンドウの入口）は `src/app/renderer/`。
+- アプリの殻（配置・ステータスバー・別ウィンドウの入口）は `src/app/renderer/`。
 
 ## 4. 共通の仕組み
 
@@ -142,8 +142,8 @@ scripts/  docs/    道具と文書
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
-| `footerItems`・`appHosts` | 土台 `shell` | 下の帯の項目・アプリの根に置く物 |
-| `composerSlots` | `composer` | 入力欄の上の帯・ピル・道具・メニュー |
+| `statusBarItems`・`appHosts` | 土台 `shell` | ステータスバーの項目・アプリの根に置く物 |
+| `composerSlots` | `composer` | 入力欄の上の行・ピル・道具・メニュー |
 | `messageActions`・`toolRowViews` | `conversation` | 発言の操作・ツールの行の中身 |
 | `aiToolViews`・`chatFileLinks` | `chat` | Kickoff の AI のツールの表示・ファイルのリンク |
 | `chatSideAdds` | `chatPanel` | チャットの右の欄の「＋ ▾」 |
@@ -196,7 +196,7 @@ scripts/  docs/    道具と文書
 | 送信待ち / 預かり | `Outbox`・`QueuedMessage`・`chat_outbox` | あとで送る / いまの作業のあと先に送る |
 | 送信待ちの操作 | `QueueCommand`・`applyQueueCommand` | 並べ替え・消す・止めるを 1 つの関数で |
 | 預かる理由 | `HoldReason`・`holdOf` | 自動で送らない理由（門） |
-| 起動時の再開の確かめ | `RestartResume`・`resume_pending` | 途中で止まったチャットを続けるか聞く |
+| 起動時の再開の確かめ | `RestartResume`・`RestartResumeConfirm`・`resume_pending` | 途中で止まったチャットを続けるか聞く（ダイアログと入力欄の上） |
 | 実行に足すもの | `TurnContributor`・`addTurnContributor` | 上の機能が 1 回の実行に足す |
 | 作業の終わりの予約 | `reserveAtTurnEnd`・`TurnEndTask` | 自分を含む操作を終わりに行う |
 | 末尾 / 索引 | `CHAT_TAIL_TURNS`・`selectIndexIds` | 開くときに読む最新のターンと全体から作る印 |
@@ -255,7 +255,7 @@ scripts/  docs/    道具と文書
 | 作業フォルダ | `workdirOf`・`worktree_path` | そのチャットの AI が作業する所 |
 | 作業場所を移す | `move_workplace`・`workplace_moved`・`workplace_resume` | チャットの作業場所を変える（続けられない AI は新しい会話） |
 | ファイルの控え | `FileSnapshots`・`changed_elsewhere`・`skipped` | 巻き戻しで戻す作業場所（ほかで変わった・控えなかったファイル） |
-| 定型文 | `Snippet`・`SnippetScope` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ |
+| 定型文 / 定型文の列 | `Snippet`・`SnippetScope` / `SnippetRow` | 範囲は、すべてのプロジェクトか、選んだプロジェクト・タグ / チャット欄の枠の中のいちばん上のボタンの並び |
 | すべてのプロジェクト（定型文） | `all_projects` | バッジは「すべて」（共通のチャットでも使う。「共通」と呼ばない） |
 | 添付 / AI に渡す | `Attachment`・`handOffTargets` | |
 | ノート / 隠しファイル / クイックルック | `Note`・`note_path` / `isHiddenNotePath` / `quickLook` | 外のフォルダ / 「.」で始まる名前。見るだけ / macOS のパネル |
@@ -287,6 +287,7 @@ scripts/  docs/    道具と文書
 | DB 接続 / 共通の接続 | `DbConnection` | パスワードは `secrets` |
 | Docker のサービス / Kickoff の外 | `DockerServiceInfo`・`DockerOutsideContainer` | 外はどのプロジェクトにも入らないコンテナ |
 | ワークツリーの実行環境 / 後片付け / 片付け中 | `WorktreeEnv`・`WorktreeCleanups` / `cleaning` | ポート番号など / 消したあと裏で進む手順 / 消している間 |
+| ポートの範囲 | `range_start`・`WORKTREE_RANGE_SIZE` | ワークツリーごとに割り当てる 100 個ずつのポート番号 |
 | PR の知らせ / ボトムシート | `WorktreePrNotice` / `PrCleanupSheet` | マージ・クローズ / スマホの片付け |
 | 未プッシュ / 消すと失う | `CHANGE_COUNT_LABELS`・`only_here` | 全変更の数。リモートにない / このブランチだけのコミット |
 | ポートを使っているプロセス | `PortProcess` | |
@@ -295,6 +296,10 @@ scripts/  docs/    道具と文書
 | 新しいバージョン / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめ、作業中のチャットを待つ |
 | このバージョンは飛ばす | `skipped_update_version` | そのバージョンだけ |
 | 本体 / スマホ連携 | `DeviceAccess`・`mobile_enabled` | スマホから見た Mac の Kickoff |
+| 読んでいる指示 | `ReadingPrompt`・`readingPromptHidden` | 会話の上に、読んでいる返答の元の指示を出す行 |
+| ステータスバー | `StatusBar`・`statusBarItems`・`statusBarMode` | ウィンドウのいちばん下の、設定・接続・ブランチ・使用状況などの行 |
+| 系譜の行 | `LineageRow` | 右の欄・別ウィンドウの子チャットの上の、親までの道筋と「親チャットに渡す」の行 |
+| 絞り込みの欄 | `TableFilterField` | DB のテーブルのデータの上の、条件を書く所 |
 
 ## 6. 決めたこと
 

@@ -1,4 +1,4 @@
-// SQL のタブごとの、トランザクションの途中か（タブの列の「コミットしていない」印と、SQL のタブの帯で共通に読む）。画面の中だけ（ウィンドウを閉じれば消える。DB 側は閉じたら取り消す）
+// SQL のタブごとの、トランザクションの途中か（タブの列の「コミットしていない」印と、SQL のタブの画面で共通に読む）。画面の中だけ（ウィンドウを閉じれば消える。DB 側は閉じたら取り消す）
 import { errorMessage } from "@shared/foundation/errors";
 import type { DbConnection } from "@shared/database/types";
 import { dbApi, dbOne, dbSession } from "@/features/database/ui/api";

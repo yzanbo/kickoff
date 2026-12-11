@@ -26,7 +26,7 @@ export interface DockerApi {
   dbCandidate(project: Project, composeKey: string, service: string): Promise<DockerDbSource>;
   /** compose の API（ワークツリーの実行環境と後始末） */
   compose: ComposeReader;
-  /** 待っているソケット（ワークツリーの実行環境が空いている帯を選ぶ） */
+  /** 待っているソケット（ワークツリーの実行環境が空いている範囲を選ぶ） */
   portProbe: Pick<PortProbe, "listeningSockets">;
   /** AI の Docker の守りが見る様子（作業場所 cwd のチャット） */
   facts(project: Project, cwd: string): DockerGuardFacts;

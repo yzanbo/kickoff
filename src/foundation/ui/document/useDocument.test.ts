@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { test } from "vitest";
-import { DocumentConflictBar } from "./DocumentConflictBar";
+import { DocumentConflictNotice } from "./DocumentConflictNotice";
 import { useDocument } from "./useDocument";
 
 /** 最初の描画（effect は流れない）: 読み込むまでは loading で、中身・指紋・書き始めの中身を持たない */
@@ -19,8 +19,8 @@ test("useDocument: 読み込むまでは loading で中身を持たない", () =
   assert.equal(renderToString(createElement(Probe)), "loading:true:true:false");
 });
 
-test("DocumentConflictBar: 説明と、読み直す・上書きのボタンを出す", () => {
-  const html = renderToString(createElement(DocumentConflictBar, { onReload: () => {}, onOverwrite: () => {} }, "ほかで変わりました。"));
+test("DocumentConflictNotice: 説明と、読み直す・上書きのボタンを出す", () => {
+  const html = renderToString(createElement(DocumentConflictNotice, { onReload: () => {}, onOverwrite: () => {} }, "ほかで変わりました。"));
   assert.match(html, /role="status"/);
   assert.match(html, /ほかで変わりました。/);
   assert.equal(html.match(/<button/g)?.length, 2);

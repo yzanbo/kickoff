@@ -1,4 +1,4 @@
-// 会話が設定の「表示」に出す欄: 文字の大きさ・横幅・見出し・見出しのバッジ・上に貼り付ける指示
+// 会話が設定の「表示」に出す欄: 文字の大きさ・横幅・見出し・見出しのバッジ・読んでいる指示
 import { useSetting } from "@/foundation/ui/hooks/useSetting";
 import { useCommandKeys } from "@/foundation/ui/commands";
 import { ChoiceField, SwitchField } from "@/foundation/ui/kit/ChoiceField";
@@ -70,15 +70,15 @@ export function ChatHeaderBadgeField() {
   );
 }
 
-/** 上に貼り付ける指示 */
-export function StickyPromptField() {
-  const [stickyHidden, setStickyHidden] = useSetting(storage.settings.stickyPromptHidden);
+/** 読んでいる指示 */
+export function ReadingPromptField() {
+  const [readingPromptHidden, setReadingPromptHidden] = useSetting(storage.settings.readingPromptHidden);
   return (
     <SwitchField
-      label="上に貼り付ける指示"
+      label="読んでいる指示"
       help="上にスクロールして自分の指示が見えなくなったとき、読んでいる返答の元の指示をチャットの上端に貼り付けて出します。"
-      checked={!stickyHidden}
-      onChange={(on) => setStickyHidden(!on)}
+      checked={!readingPromptHidden}
+      onChange={(on) => setReadingPromptHidden(!on)}
       onLabel="表示する"
       offLabel="表示しない"
     />

@@ -14,7 +14,7 @@ import { handBackLabelOf } from "@/features/childChats/ui/useHandBack";
 /**
  * 子チャットのカードの操作。状態ごとに「いまやること」を 1 つだけ目立たせ（回答待ち = 答える / 失敗 = 再開 / まだ渡していない答えがある = 親チャットに渡す）、
  * ほかは小さく並べる（右の欄で開く・別ウィンドウ・⋯ = アーカイブ・削除）。答える・送るのは子チャットの中（カードからは送らない）。
- * 親チャットに渡すは、作業の終わりの行・子チャットの上の帯と同じボタン（HandBackButton。▾ で渡すもの・渡し方・渡したあと）
+ * 親チャットに渡すは、作業の終わりの行・子チャットの系譜の行と同じボタン（HandBackButton。▾ で渡すもの・渡し方・渡したあと）
  */
 export function ChildCardActions({ chat, state, action, card, onFold }: { chat: Chat; state: AgentState; action: CardAction | null; card: ChildCard | null; onFold: (() => void) | null }) {
   const press = useActionButton();

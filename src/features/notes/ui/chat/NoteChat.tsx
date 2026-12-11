@@ -161,7 +161,7 @@ function NoteChatStart({
       <div className="chat-composer">
         {trust.confirm}
         <Composer
-          // 会話が始まったあとのチャット欄と同じく、定型文の帯（右クリックで出す・隠す）とコンテキストのメーター（まだ 0%）
+          // 会話が始まったあとのチャット欄と同じく、定型文の列（右クリックで出す・隠す）とコンテキストのメーター（まだ 0%）
           place={{ projectId, worktree: null, chatId: null }}
           options={options}
           draft={draft}

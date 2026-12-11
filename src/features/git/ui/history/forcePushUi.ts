@@ -43,7 +43,7 @@ export async function askReword(ctx: BranchActionContext, current: string, messa
           {
             label: reflectLabel(upstream, ctx.refs),
             initial: false,
-            help: (on) => (on ? `「${upstream}」を書き直したコミットで上書きします（リモートから消えるコミット ${preview.lost} 件）` : "あとで履歴の上の帯の「強制プッシュ」からも反映できます"),
+            help: (on) => (on ? `「${upstream}」を書き直したコミットで上書きします（リモートから消えるコミット ${preview.lost} 件）` : "あとで履歴の「強制プッシュ」ボタンからも反映できます"),
           },
         ]
       : undefined,

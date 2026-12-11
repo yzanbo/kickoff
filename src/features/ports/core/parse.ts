@@ -1,8 +1,8 @@
-// ポートを使っているプロセスの純粋な関数: 自分と祖先・Helper、起動元、コマンドの短縮、作業場所への振り分け、帯の添え書き
+// ポートを使っているプロセスの純粋な関数: 自分と祖先・Helper、起動元、コマンドの短縮、作業場所への振り分け、範囲の添え書き
 import path from "node:path";
 import type { ProcessRow } from "@/foundation/core/platform/types";
-import type { PortBandNote, PortOrigin } from "@shared/ports/types";
-import { WORKTREE_BAND_FIRST, WORKTREE_BAND_LAST, WORKTREE_BAND_SIZE, type WorktreePortSlot } from "@shared/worktrees/envTypes";
+import type { PortRangeNote, PortOrigin } from "@shared/ports/types";
+import { WORKTREE_RANGE_FIRST, WORKTREE_RANGE_LAST, WORKTREE_RANGE_SIZE, type WorktreePortSlot } from "@shared/worktrees/envTypes";
 
 /** 自分（Kickoff）とその祖先の pid（一覧に出さず、止めさせない。製品版の中で開発版が動いているときの製品版も祖先） */
 export function selfAndAncestors(self: number, table: ReadonlyMap<number, ProcessRow>): Set<number> {
@@ -118,24 +118,24 @@ export function workplaceOf(cwd: string, places: readonly Workplace[]): Workplac
   return best;
 }
 
-/** 帯を持っているワークツリー（帯の先頭・対応表・名前） */
-export interface BandOwner {
+/** 範囲を持っているワークツリー（範囲の先頭・対応表・名前） */
+export interface RangeOwner {
   worktree_path: string;
-  band: number;
+  range_start: number;
   slots: readonly WorktreePortSlot[];
   label: string;
 }
 
 /**
- * 帯の番号の添え書き（帯の中の番号だけ）。own はプロセスの作業場所のワークツリー（本体なら null）で、帯の持ち主と違えば mismatch
+ * 範囲の番号の添え書き（範囲の中の番号だけ）。own はプロセスの作業場所のワークツリー（本体なら null）で、範囲の持ち主と違えば mismatch
  */
-export function bandNotes(ports: readonly number[], owners: readonly BandOwner[], own: string | null): PortBandNote[] {
-  const notes: PortBandNote[] = [];
+export function rangeNotes(ports: readonly number[], owners: readonly RangeOwner[], own: string | null): PortRangeNote[] {
+  const notes: PortRangeNote[] = [];
   for (const port of ports) {
-    if (port < WORKTREE_BAND_FIRST || port >= WORKTREE_BAND_LAST + WORKTREE_BAND_SIZE) continue;
-    const owner = owners.find((o) => port >= o.band && port < o.band + WORKTREE_BAND_SIZE);
+    if (port < WORKTREE_RANGE_FIRST || port >= WORKTREE_RANGE_LAST + WORKTREE_RANGE_SIZE) continue;
+    const owner = owners.find((o) => port >= o.range_start && port < o.range_start + WORKTREE_RANGE_SIZE);
     if (!owner) continue;
-    const slot = port === owner.band ? "開発サーバー" : (owner.slots.find((s) => s.port === port)?.service ?? null);
+    const slot = port === owner.range_start ? "開発サーバー" : (owner.slots.find((s) => s.port === port)?.service ?? null);
     notes.push({ port, worktree_path: owner.worktree_path, label: owner.label, slot, mismatch: owner.worktree_path !== own });
   }
   return notes;

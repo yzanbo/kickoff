@@ -1,5 +1,5 @@
 /* ==== レイアウト ==== */
-/* 左: サイドバー / 右: 画面・下のパネル・ツールパネル・ツールバーの格子（.main-column。mainColumn.css） / 下: 帯 */
+/* 左: サイドバー / 右: 画面・下のパネル・ツールパネル・ツールバーの格子（.main-column。mainColumn.css） / 下: ステータスバー */
 /*
  * Electron のドラッグ領域（.page-header・.sidebar-header・欄のタブの列）:
  * - 中で操作するものには -webkit-app-region: no-drag（JS のクリックでは再現しないので計算後のスタイルで確かめる）
@@ -101,7 +101,7 @@
 
 /*
  * 画面の左上がウィンドウの左上のボタン（信号機・画面移動・開閉）の下にあるとき（App が .main-column に付ける under-window-buttons。サイドバーを閉じていて、
- * 左にツールバーを置いていない）と、サイドバーを閉じて共通ヘッダー（ウィンドウの上の帯）に移したとき
+ * 左にツールバーを置いていない）と、サイドバーを閉じて共通ヘッダーに移したとき
  */
 .page-header:is(.under-window-buttons *) > :first-child,
 .maximized-header:is(.sidebar-collapsed *) > :first-child {

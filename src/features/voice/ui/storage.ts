@@ -6,7 +6,7 @@ export const storage = defineSettings("voice", {
   micDevice: text(),
   /**
    * 音声モードで話し終わったときの扱い（send = すぐ送る（AI が作業中なら、いま / あとでの送り方 composer:queue-mode で）/
-   * fill = チャット欄に入れて残す（自分で直して Enter で送る）。音声モードの帯で切り替える。どのチャットでも同じ）
+   * fill = チャット欄に入れて残す（自分で直して Enter で送る）。音声モードの欄で切り替える。どのチャットでも同じ）
    */
   modeDelivery: choice(["send", "fill"], "send"),
 });

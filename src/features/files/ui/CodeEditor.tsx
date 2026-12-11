@@ -56,7 +56,7 @@ interface Props {
   layout?: "split" | "unified";
   /** 外から前・次の変更へ移るための入れ物（original があるときだけ入る） */
   goToDiffRef?: React.RefObject<((target: "next" | "previous") => void) | null>;
-  /** Git との違いの帯の元の中身（ステージした中身。なければコミットの中身）。null なら帯を出さない（未追跡・Git の外・読めない。original があるときも出さない） */
+  /** Git との違いの色の線の元の中身（ステージした中身。なければコミットの中身）。null なら色の線を出さない（未追跡・Git の外・読めない。original があるときも出さない） */
   quickDiffBase?: string | null;
   /** 開いたらピントを置く（差分の「編集」から来たとき。ふだんはチャット欄などのピントを奪わない） */
   autoFocus?: boolean;
@@ -66,7 +66,7 @@ interface Props {
 
 /**
  * VS Code と同じ編集の部品（Monaco Editor）。補完・型チェックは入れず、編集と色付けだけ。
- * 行番号の横に Git との違いの帯（足した行 = 緑・変えた行 = 青・消した所 = 赤の三角。打つたびに付け直す）。
+ * 行番号の横に Git との違いの色の線（足した行 = 緑・変えた行 = 青・消した所 = 赤の三角。打つたびに付け直す）。
  * original があれば差分の編集（左は元の中身で読むだけ、右を編集する。変えるたびに差分を計算し直す）。
  * カーソルのある行の右に、その行をいつ誰が変えたか（VS Code の GitLens と同じ「誰, いつ • メッセージ」。乗せると詳しく）を薄く出す
  * （保存した中身で取った記録なので、未保存の変更がある間は出さない）。
@@ -94,7 +94,7 @@ export default function CodeEditor({
   // Monaco から呼ばれる処理が読むいまの値（描く中では書かない。useLatest）
   const saved = useLatest(savedValue);
   const latest = useLatest({ onChange, onSave });
-  // Git との違いの帯: 元の中身と、付け直す関数（部品を作ったときに入る）
+  // Git との違いの色の線: 元の中身と、付け直す関数（部品を作ったときに入る）
   const quickBase = useLatest(quickDiffBase);
   const refreshQuickDiff = useRef<(() => void) | null>(null);
   // 行の変更の記録: 記録と、いまの行に付け直す関数（部品を作ったときに入る）
@@ -110,7 +110,7 @@ export default function CodeEditor({
 
   useEffect(() => {
     applyTheme(theme);
-    // 概要の帯の色はテーマの色から読むので、付け直す
+    // 右端の概要の印の色はテーマの色から読むので、付け直す
     refreshQuickDiff.current?.();
   }, [theme]);
 
@@ -214,7 +214,7 @@ export default function CodeEditor({
     refreshBlame.current?.();
   }, [blame]);
 
-  // Git との違いの元の中身が変わったら（ステージした・取り直した）、帯を付け直す
+  // Git との違いの元の中身が変わったら（ステージした・取り直した）、色の線を付け直す
   useEffect(() => {
     refreshQuickDiff.current?.();
   }, [quickDiffBase]);

@@ -27,7 +27,7 @@ export interface CoreProcessOptions {
   /** 起動の値（作り直すたびに作る。recoveredReason は前のコアの終わり方） */
   init: (recoveredReason: RecoveredReason) => CoreInit;
   handlers: HostHandlers;
-  /** 様子が変わった（画面の帯・眠らせない・起動の記録） */
+  /** 様子が変わった（コアの状態の知らせ・眠らせない・起動の記録） */
   onState: (state: CoreState) => void;
   /** 起動の記録に書く */
   log: (message: string) => void;

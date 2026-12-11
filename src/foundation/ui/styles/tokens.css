@@ -7,11 +7,11 @@
   color-scheme: dark;
   /*
    * 地は「面」と「重ね」に分ける。面は決まった色の 4 段階（沈んだ地 → 地 → 浮いた地、と強い塗り）。
-   * 重ね（乗せたとき・選択中・チップやバッジ・見出しの帯）は決まった色を塗らず、文字の色を半透明で重ねる（どの面の上でも明るさの差がそろう。
+   * 重ね（乗せたとき・選択中・チップやバッジ・カードの見出し）は決まった色を塗らず、文字の色を半透明で重ねる（どの面の上でも明るさの差がそろう。
    * 決まった色だと、下の地によって差が見えたり見えなかったりする）。割合は、地の上での OKLCH の明るさの差が
    * うっすら 0.03・乗せ 0.055・選択 0.10 になるようにテーマごとに決めた値（ライトは同じ差に多めの割合が要る）
    */
-  --bg-sunken: #0f1313; /* 沈んだ地: サイドバーの囲い・タブの列・下の帯・コードのかたまり・一覧の欄 */
+  --bg-sunken: #0f1313; /* 沈んだ地: サイドバーの囲い・タブの列・ステータスバー・コードのかたまり・一覧の欄 */
   --bg: #141818; /* 地: ウィンドウ・囲いの中身・ターミナル・文字を打つ欄 */
   --bg-elev: #191f1f; /* 浮いた地: カード・チャット欄・浮く物・ボタン */
   --bg-strong: #3b4343; /* 強い塗り: 自分の吹き出し・スイッチの溝・番号の丸 */
@@ -22,7 +22,7 @@
   --fill-subtle-amount: 3.5%;
   --fill-hover-amount: 6%;
   --fill-selected-amount: 11%;
-  --fill-subtle: color-mix(in srgb, var(--text) var(--fill-subtle-amount), transparent); /* うっすら: カードの見出しの帯・固定の行・差分の空き行 */
+  --fill-subtle: color-mix(in srgb, var(--text) var(--fill-subtle-amount), transparent); /* うっすら: カードの見出し・固定の行・差分の空き行 */
   --fill-hover: color-mix(in srgb, var(--text) var(--fill-hover-amount), transparent); /* 乗せたとき・キーボードのカーソル */
   --fill-chip: var(--fill-hover); /* チップやバッジ（文の中のコード・kbd・アイコンの四角も） */
   --fill-selected: color-mix(in srgb, var(--text) var(--fill-selected-amount), transparent); /* 選択中・組のボタンの選ばれた側・押している間 */
@@ -75,7 +75,7 @@
   --hue-mark-fg: 60% 72%; --hue-mark-bg: 35% 22%; /* プロジェクトの印・横スライドの丸 */
   --hue-tint: 25% 13%; --hue-tint-hover: 28% 16%; /* 薄い地（プロジェクトのチップ・レーンの見出し） */
   --hue-edge: 30% 24%; --hue-edge-hover: 40% 34%; /* 薄い地の枠 */
-  /* 子チャットの深さの色（子 = 青・孫 = 桃・ひ孫より深い = 黄緑）。右の欄のタブのバッジと下線・子チャットの上の帯の呼び名で同じ */
+  /* 子チャットの深さの色（子 = 青・孫 = 桃・ひ孫より深い = 黄緑）。右の欄のタブのバッジと下線・子チャットの系譜の行の呼び名で同じ */
   --child-depth-1: hsl(200 70% 62%);
   --child-depth-2: hsl(330 65% 72%);
   --child-depth-3: hsl(95 45% 58%);
@@ -104,9 +104,9 @@
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239fa8a8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   /* 真ん中の画面（ボード・エディタ）に残す最小の幅。右のチャット欄を広げても、ここまでは残す */
   --main-min-w: 320px;
-  /* チャットの流れの列の幅（上の帯の中身もこの幅にそろえる） */
+  /* チャットの流れの列の幅（読んでいる指示・強調の行の中身もこの幅にそろえる） */
   --chat-column: 820px;
-  /* 影（浮く物の 3 段階。1 = ヒント・トースト・選んだ文の帯・検索の欄 / 2 = メニュー・ポップオーバー・候補・浮く知らせ / 3 = ダイアログ・パレット） */
+  /* 影（浮く物の 3 段階。1 = ヒント・トースト・選んだ文のメニュー・検索の欄 / 2 = メニュー・ポップオーバー・候補・浮く知らせ / 3 = ダイアログ・パレット） */
   --shadow-1: 0 4px 12px rgb(0 0 0 / 25%);
   --shadow-2: 0 12px 32px rgb(0 0 0 / 35%);
   --shadow-3: 0 20px 60px rgb(0 0 0 / 40%);
@@ -121,14 +121,14 @@
   --chat-fs-14: calc(14px * var(--chat-scale, 1)); --chat-fs-15: calc(15px * var(--chat-scale, 1));
   /* 重なりの順（10 以上と下へ潜らせる -1 は名前で書く。部品の中の重なり 1〜9 は数のまま） */
   --z-hidden: -1;
-  --z-overlay: 10; /* 図の道具の帯・タグの候補 */
+  --z-overlay: 10; /* 図の道具の行・タグの候補 */
   --z-floating: 20; /* 最大表示の見出し・入力欄の候補・その場の名前の欄 */
   --z-chrome: 30; /* 開閉ボタン・戻る進む・格子の上の物 */
-  --z-raised-bar: 40; /* 選んだ文の帯・下の帯・スマホのメニュー */
+  --z-raised-bar: 40; /* 選んだ文のメニュー・ステータスバー・スマホのメニュー */
   --z-menu: 50; /* メニュー・ノートの浮く知らせ */
   --z-toast: 60;
-  --z-band: 900; /* 診断の印 */
-  --z-alert: 950; /* コアの帯 */
+  --z-indicator: 900; /* 診断の印 */
+  --z-alert: 950; /* コアの状態の知らせ */
   --z-drag: 1000; /* ドラッグの写し */
   --z-drag-hint: 1001; /* 落とせない理由 */
   --mono: SFMono-Regular, Menlo, Monaco, Consolas, monospace;

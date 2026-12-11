@@ -18,7 +18,7 @@ const cardId = (provider: ProviderId) => `connection-provider-${provider}`;
 
 /**
  * 設定: Kickoff サーバーのカード（devices が settingsItems の「connection」に足す）と、AI エージェントと GitHub の CLI のログイン状態。
- * 下の帯の接続のチップはつながらないときだけ出すので、つながっている間のサーバーの中身はここで見る
+ * ステータスバーの接続のチップはつながらないときだけ出すので、つながっている間のサーバーの中身はここで見る
  */
 export function ConnectionSettings() {
   // 開くたびに確かめ直す（届くまでは前に確かめた内容を出す）

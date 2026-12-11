@@ -3,7 +3,7 @@
   /* Claude のチップの横の、超過分（追加の使用枠）の印。いま超過分で動いていれば赤く塗り（意図せず課金していないかを一目で）、
      追加の使用枠がオン（上限を超えると課金される）なら枠線だけ。チップと同じ高さ・文字の大きさ */
 
-  .footer-usage-overage {
+  .status-bar-usage-overage {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -17,7 +17,7 @@
     line-height: 1;
   }
 
-  .footer-usage-overage[data-state="in_use"] {
+  .status-bar-usage-overage[data-state="in_use"] {
     --tag-color: var(--ng);
     --tag-bg: color-mix(in srgb, var(--ng) 16%, transparent);
   }

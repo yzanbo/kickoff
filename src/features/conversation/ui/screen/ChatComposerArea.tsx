@@ -9,7 +9,7 @@ import { appendToDraft, chatComposerDraft, Composer, composerPills, type Compose
 import type { ChatOptionsState } from "@/features/ai/ui";
 import type { PromptList } from "@/features/conversation/ui/promptList/promptHistory";
 import { PromptsChip } from "@/features/conversation/ui/promptList/PromptsChip";
-import { QueuedMessages, RestartResumeBanner } from "@/features/queue/ui";
+import { QueuedMessages, RestartResumeConfirm } from "@/features/queue/ui";
 import { TodoChip } from "@/features/conversation/ui/todo/TodoChip";
 import { childChatsApi, INHERIT_LABELS, inheritHelp, ChildCallNotice, ChildChatsChip, ChildCreatedNotice } from "@/features/childChats/ui";
 import { openCreatedChild, BusyNeighborsNotice, useBusyNeighbors, useChipsPortal } from "@/features/chat/ui";
@@ -29,7 +29,7 @@ const childSendTitle = (inherit: boolean) =>
 
 /**
  * チャット欄の場所（流れの下）: 同じ作業場所で作業中のほかのチャットの知らせ → チャットの情報のピル（指示の履歴・ToDo・サブエージェント・一番下へ戻るボタンの置き場所）→
- * 定型文の帯 → 送信待ち（次に送るもの）→ 入力欄（いま書いているもの）
+ * 定型文の列 → 送信待ち（次に送るもの）→ 入力欄（いま書いているもの）
  */
 export function ChatComposerArea({
   chat,
@@ -66,7 +66,7 @@ export function ChatComposerArea({
   };
   // プロジェクトの信頼の確かめ（信頼するか・増えた MCP を使うか決めるまで、入力欄からは送れない。読むことはできる）
   const trust = useTrustGate({ projectId: chat.project_id, worktree: chat.worktree_path, provider: chat.provider, chatId: chat.id });
-  // 定型文の帯の「すぐ送る」: 入力欄の文はそのままにして、定型文だけを送る（作業中・送信待ちがあれば、入力欄から送るのと同じく送信待ちの送り方に従う）
+  // 定型文の列の「すぐ送る」: 入力欄の文はそのままにして、定型文だけを送る（作業中・送信待ちがあれば、入力欄から送るのと同じく送信待ちの送り方に従う）
   // 信頼の確かめで送れない間は、音声モードで起こした文を送らずに入力欄へ入れる（定型文の「すぐ送る」も入れるだけになる）
   const sendSnippet = (text: string) => (trust.blocked ? Promise.resolve(appendToDraft(chat.id, text)) : send.sendOther(text, []));
   // 音声モードで読み上げる候補（メインエージェントの文章の返答）。起こした文は定型文の「すぐ送る」と同じ送り方で送る（入力欄の文は残す）
@@ -79,7 +79,7 @@ export function ChatComposerArea({
     compacting: live.compacting !== null,
     holdsQueue: !busy && queued,
     submit: send.submit,
-    // 定型文の帯の「すぐ送る」
+    // 定型文の列の「すぐ送る」
     sendOther: trust.blocked ? undefined : sendSnippet,
     blocked: trust.blocked,
     stop: send.stop,
@@ -127,7 +127,7 @@ export function ChatComposerArea({
       {chips}
     </>
   );
-  // 起動したときの再開の確かめ: 送信待ちを聞いていれば送信待ちの上に、作業の途中で止まったことだけなら入力欄の上に帯を出す
+  // 起動したときの再開の確かめ: 送信待ちを聞いていれば送信待ちの上に、作業の途中で止まったことだけなら入力欄の上に出す
   const resume = live.restart_resume;
   const queuedList = <QueuedMessages queue={live.queue} busy={busy} childChats={!noteOrArchived} resume={resume?.queued ? resume : null} />;
   // 外の入力欄（ノートの下）にも、送信待ちがあるかを知らせる（あれば、チャット欄と同じく送るものを送信待ちに足す）
@@ -142,8 +142,8 @@ export function ChatComposerArea({
       {/* チャット欄のすぐ上に、このチャットのサブエージェントなどをピルで並べる（外に描く先があればそこへ。一番下へ戻るボタンは流れの側に残す） */}
       {portal?.target ? createPortal(aboveComposer, portal.target) : aboveComposer}
       {/* 送信待ちの指示は入力欄のすぐ上（流れ → チャットの情報 → 次に送るもの → いま書いているもの の順。外に描く先があれば、そこの入力欄の上へ） */}
-      {/* 作業の途中で止まったことだけを聞いているときの帯は、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
-      {resume && !resume.queued && <RestartResumeBanner chatId={chat.id} resume={resume} standalone />}
+      {/* 作業の途中で止まったことだけを聞いているときの再開の確かめは、送信待ち・入力欄の上（送信待ちと入力欄の 1 枚の枠を切らない） */}
+      {resume && !resume.queued && <RestartResumeConfirm chatId={chat.id} resume={resume} standalone />}
       {/* プロジェクトの信頼の確かめは、送れないことが分かるよう送信待ち・入力欄のすぐ上 */}
       {trust.confirm}
       {portal?.queueTarget ? createPortal(queuedList, portal.queueTarget) : queuedList}
@@ -160,7 +160,7 @@ export function ChatComposerArea({
         providerChip={<ProviderSwitchChip chat={chat} busy={busy} />}
         placeholder={send.placeholder}
         send={composerSend}
-        // 入力欄に入れた子チャットからの依頼の出どころのチップ（送ると発言のチップになる）。その下に定型文の帯（差し込み）
+        // 入力欄に入れた子チャットからの依頼の出どころのチップ（送ると発言のチップになる）。その下に定型文の列（差し込み）
         header={<ComposerHandBackChip chatId={chat.id} />}
         voiceMode={{ replies, send: sendSnippet, chatId: chat.id }}
         history={prompts.recalls}

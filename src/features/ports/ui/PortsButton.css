@@ -1,12 +1,12 @@
-/* ==== 下の帯の「ポート n」のボタン（PortsButton） ==== */
+/* ==== ステータスバーの「ポート n」のボタン（PortsButton） ==== */
 @layer feature {
-  .footer-ports {
+  .status-bar-ports {
     position: relative;
   }
 
   /* チャットの実行の間に新しく現れたものがある印 */
 
-  .footer-ports-dot {
+  .status-bar-ports-dot {
     width: 6px;
     height: 6px;
     margin-left: 1px;
@@ -14,7 +14,7 @@
     background: var(--dot-running);
   }
 
-  /* 下の帯を隠しているときに ⌘K から開いたポップオーバーの置き場所（画面の左下） */
+  /* ステータスバーを隠しているときに ⌘K から開いたポップオーバーの置き場所（画面の左下） */
 
   .ports-fallback-anchor {
     position: fixed;

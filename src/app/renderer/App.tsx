@@ -9,7 +9,7 @@ import { MaximizedHeader, MaximizedHeaderBar } from "@/foundation/ui/shell/Windo
 import { AppHosts, AppShell } from "@/foundation/ui/shell/AppShell";
 import { openAppDialog } from "@/foundation/ui/shell/points";
 import { useCommandHandler } from "@/foundation/ui/commands";
-import { AppFooter } from "@/app/renderer/shell/footer/AppFooter";
+import { StatusBar } from "@/app/renderer/shell/statusBar/StatusBar";
 import { BottomPanel } from "@/features/terminal/ui/bottom/BottomPanel";
 import { useBottomPanel } from "@/features/terminal/ui/bottom/useBottomPanel";
 import { terminalTargets } from "@/features/terminal/ui/bottom/terminalTargets";
@@ -30,7 +30,7 @@ const BEFORE_TOGGLES = 200;
 
 /**
  * メインのウィンドウの画面: 殻（AppShell。根に置く物・全体の副作用・ダイアログは持ち主が appHosts に入れる）と、
- * 配置（サイドバー・プロジェクトの画面 / 「全」の画面・下のパネル・ツールパネル・ツールバー・下の帯・レイアウトの開閉）
+ * 配置（サイドバー・プロジェクトの画面 / 「全」の画面・下のパネル・ツールパネル・ツールバー・ステータスバー・レイアウトの開閉）
  */
 export function App() {
   // 最初の描き終わり（起動の時刻の記録。いちばん外の部品なので、中の部品の layout effect のあと）
@@ -71,7 +71,7 @@ export function App() {
       <AppShell window="main" projectId={projectId}>
       <div {...sidebar.layout}>
         {/*
-          見出しの行をウィンドウの上の帯に移す: パネルを最大表示したとき（元の画面が隠れる）と、ツールバーを上か左に置いたとき（上は見出しの行の下に置くため、
+          見出しの行を共通ヘッダーに移す: パネルを最大表示したとき（元の画面が隠れる）と、ツールバーを上か左に置いたとき（上は見出しの行の下に置くため、
           左は右に置いたときと同じくウィンドウの左から見出しを始めるため。閉じていても移し、開閉で見出しを動かさない）
         */}
         <MaximizedHeader
@@ -122,7 +122,7 @@ export function App() {
         {toolPanel.projectId !== undefined && toolPanelSide && <ToolBar projectId={toolPanel.projectId} position={toolPanelSide} open={toolPanel.open} held={sideHeld} />}
         </div>
         <MaximizedHeaderBar />
-        <AppFooter projectId={projectId} />
+        <StatusBar projectId={projectId} />
         <AppHosts window="main" to={BEFORE_TOGGLES} />
         {/* 開くボタンは、Electron のドラッグ領域より優先されるよう画面のいちばん後ろに置く */}
         <SidebarOpenButton sidebar={sidebar} />

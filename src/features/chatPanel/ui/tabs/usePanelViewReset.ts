@@ -9,7 +9,7 @@ import { useSetting } from "@/foundation/ui/hooks/useSetting";
 
 /**
  * 「表示」のメニューのチャットの項目が読む設定（まとめ方は欄ごとなので別に見る）。
- * チャットの画面の表示（タブの列・見出し・指示の帯など）はこのメニューから外したので戻さない（チャットの見出しの右クリック・設定の「表示」で選ぶ）
+ * チャットの画面の表示（タブの列・見出し・読んでいる指示など）はこのメニューから外したので戻さない（チャットの見出しの右クリック・設定の「表示」で選ぶ）
  */
 const CHAT_VIEW_SETTINGS: readonly Setting<unknown>[] = [
   chatListSettings.order,

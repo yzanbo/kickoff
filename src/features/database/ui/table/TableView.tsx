@@ -15,7 +15,7 @@ import { Segmented, type SegmentOption } from "@/foundation/ui/kit/Segmented";
 import { AskAiButton, OpenAsSqlButton } from "@/features/database/ui/ai/DbAiButtons";
 import { useDbClient } from "@/features/database/ui/state/dbClientContext";
 import { objectPathLabel } from "@/features/database/ui/dbFormat";
-import { DbWriteBand } from "@/features/database/ui/write/DbWriteBand";
+import { DbWriteNotice } from "@/features/database/ui/write/DbWriteNotice";
 import { DbDdlBlock, DbInfoTable, DbViewHead } from "./DbDetailParts";
 import { TableData } from "./TableData";
 import { useTableRows } from "./useTableRows";
@@ -70,7 +70,7 @@ export function TableView({
         void edit.save();
       }}
     >
-      {edit.write.on && <DbWriteBand connection={connection} what="保存する" blocked={edit.saving ? "保存し終わってから戻せます" : null} onRevert={edit.write.revert} />}
+      {edit.write.on && <DbWriteNotice connection={connection} what="保存する" blocked={edit.saving ? "保存し終わってから戻せます" : null} onRevert={edit.write.revert} />}
       <DbViewHead label={label} kind={tab.object}>
         <Segmented className="db-view-switch" label="表示" value={view} options={client.narrow ? ICON_VIEWS : VIEWS} onChange={setView} />
         <span className="db-view-actions">

@@ -4,7 +4,7 @@
 
 ## 地図
 - `core/`: ルート `routes.ts`・作る `children.ts`・分岐 `fork.ts`・親から外す `detach.ts`・サブエージェントについて聞く `subagentChild.ts`・親に渡す `handBack.ts`・カード用の要約 `cards.ts`（変われば SSE `child_card`）・親子の文脈 `context.ts`・AI の `create_chat` は `aiCreateChat.ts`（決まりは chat）。
-- `ui/`: 親の流れのカード `cards/`（置き場 `childCardHostsOf`・出し方 `@shared/childChats/cardModel`）・入力欄の上の知らせ `ChildCallNotice`・`ChildCreatedNotice`・親に渡す `HandBackButton`・上の帯 `ChildBarFrame`・タブの印 `ChildActivityMark`・親から外す `detachChild.ts`。
+- `ui/`: 親の流れのカード `cards/`（置き場 `childCardHostsOf`・出し方 `@shared/childChats/cardModel`）・入力欄の上の知らせ `ChildCallNotice`・`ChildCreatedNotice`・親に渡す `HandBackButton`・系譜の行 `LineageRow`・タブの印 `ChildActivityMark`・親から外す `detachChild.ts`。
 
 ## 決まり
 - 子チャットは `parent_chat_id`・`parent_event_id` を持つふつうのチャット。親が作業中でも作れる。選択は親から引き継がず設定どおり（`resolveChatOptions`）。

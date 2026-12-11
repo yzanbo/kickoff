@@ -6,7 +6,7 @@ import { snippetsTable } from "@/features/snippets/core/schema";
 
 export type SnippetStore = ReturnType<typeof createSnippetStore>;
 
-type SnippetRow = ReturnType<ReturnType<typeof snippetsTable.on>["list"]>[number];
+type SnippetDbRow = ReturnType<ReturnType<typeof snippetsTable.on>["list"]>[number];
 
 /** 範囲の表の行（プロジェクトかタグのどちらか 1 つ） */
 interface ScopeRow {
@@ -56,7 +56,7 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
   const scopesOf = (id: number): StoredScope => group(selectScopesOf.all(id) as unknown as ScopeRow[]).get(id) ?? noStoredScope();
 
   /** 行と範囲の行から定型文にする（ゴミ箱のプロジェクトを範囲から除く）。範囲のプロジェクトがみなゴミ箱にあるなら null = 一覧に出さない */
-  const toSnippet = (row: SnippetRow, stored: StoredScope, trashed: Set<number>): Snippet | null => {
+  const toSnippet = (row: SnippetDbRow, stored: StoredScope, trashed: Set<number>): Snippet | null => {
     const { all_projects, ...rest } = row;
     const project_ids = stored.project_ids.filter((id) => !trashed.has(id));
     if (!all_projects && stored.tags.length === 0 && stored.project_ids.length > 0 && project_ids.length === 0) return null;
@@ -64,21 +64,21 @@ export function createSnippetStore(db: DatabaseSync, onChange: Notify, trashedPr
     return { ...rest, scope };
   };
   /** ゴミ箱を見ずに定型文にする（ゴミ箱のプロジェクトを除かないので、いつも定型文になる） */
-  const toStoredSnippet = (row: SnippetRow): Snippet => {
+  const toStoredSnippet = (row: SnippetDbRow): Snippet => {
     const { all_projects, ...rest } = row;
     const stored = scopesOf(row.id);
     return { ...rest, scope: all_projects ? { all_projects, project_ids: [], tags: [] } : { all_projects, ...stored } };
   };
   /** 一覧に出すものなら知らせる（出さないものは null） */
-  const publish = (row: SnippetRow): Snippet | null => {
+  const publish = (row: SnippetDbRow): Snippet | null => {
     const snippet = toSnippet(row, scopesOf(row.id), trashedProjects());
     if (snippet) onChange({ type: "snippet", snippet });
     return snippet;
   };
   /** 知らせずに書き、終わったら 1 回だけ知らせる（応答は、範囲のプロジェクトがみなゴミ箱にあっても返す） */
-  const writeQuietly = (fn: () => SnippetRow): Snippet => {
+  const writeQuietly = (fn: () => SnippetDbRow): Snippet => {
     quiet = true;
-    let row: SnippetRow;
+    let row: SnippetDbRow;
     try {
       row = tx(db, fn);
     } finally {

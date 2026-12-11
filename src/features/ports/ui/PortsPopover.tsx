@@ -14,7 +14,7 @@ import { Popover } from "@/foundation/ui/kit/Popover";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { portsApi } from "./api/ports";
 import { refreshPorts, usePorts } from "./portsStore";
-import { bandText, originText, portUrl, stopTargetText, uptimeText } from "./portsText";
+import { rangeText, originText, portUrl, stopTargetText, uptimeText } from "./portsText";
 
 /** 止めている様子（止めている間 / 待っても終わらなかった = 「強制終了」を出す） */
 type StopState = "stopping" | "stuck";
@@ -29,12 +29,12 @@ function openInPanel(projectId: number, url: string, current: number | null) {
 }
 
 interface Props {
-  /** 開いた下の帯のボタン（その左端にそろえて上に出す） */
+  /** 開いたステータスバーのボタン（その左端にそろえて上に出す） */
   anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
 }
 
-/** 下の帯の「ポート n」を押したときのポップオーバー: Kickoff のプロジェクトのフォルダで、ポートを開いているプロセス（全プロジェクト） */
+/** ステータスバーの「ポート n」を押したときのポップオーバー: Kickoff のプロジェクトのフォルダで、ポートを開いているプロセス（全プロジェクト） */
 export function PortsPopover({ anchor, onClose }: Props) {
   const { data } = usePorts();
   const [stops, setStops] = useState<Record<number, StopState>>({});
@@ -124,7 +124,7 @@ function PortRow({
     <li
       className="ports-row"
       onContextMenu={(e) => {
-        // ポップオーバーは下の帯の中の部品なので、下の帯の右クリックのメニュー（帯の出し方）まで開かないように
+        // ポップオーバーはステータスバーの中の部品なので、ステータスバーの右クリックのメニュー（出し方）まで開かないように
         e.stopPropagation();
         menu.open(e);
       }}
@@ -162,9 +162,9 @@ function PortRow({
         </span>
       </div>
       {stopState === "stuck" && <p className="ports-note is-warn">止まりませんでした。強制終了できます</p>}
-      {p.bands.map((b) => (
+      {p.ranges.map((b) => (
         <p key={b.port} className={cx("ports-note", b.mismatch && "is-warn")} data-tip={b.mismatch ? `このままだと ${b.label} の開発サーバー・コンテナがこの番号で起動できません` : undefined}>
-          {b.mismatch && <TriangleAlert size={12} aria-hidden />}:{b.port} は {bandText(b)}
+          {b.mismatch && <TriangleAlert size={12} aria-hidden />}:{b.port} は {rangeText(b)}
         </p>
       ))}
       {menu.menu && (

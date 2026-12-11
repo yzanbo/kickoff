@@ -4,7 +4,7 @@ import { Segmented, type SegmentOption } from "./Segmented";
 
 interface FieldText {
   label: string;
-  /** 読み上げの組の名前が欄の名前と違うとき（「下の帯」の組を「下の帯の出し方」と読むなど。省けば label） */
+  /** 読み上げの組の名前が欄の名前と違うとき（「ステータスバー」の組を「ステータスバーの出し方」と読むなど。省けば label） */
   groupLabel?: string;
   help?: ReactNode;
 }

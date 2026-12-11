@@ -42,7 +42,7 @@ interface ChatScreenProps {
   focus?: number;
   /** チャットを読み込んだとき・名前が変わったとき（パネルのタブの名前に使う） */
   onChatChange?: (chat: Chat) => void;
-  /** 画面のまわり（子チャットの上の帯など。読み込み中・失敗の行は包まない） */
+  /** 画面のまわり（子チャットの系譜の行など。読み込み中・失敗の行は包まない） */
   frame?: (chat: Chat, screen: ReactNode) => ReactNode;
 }
 
@@ -112,7 +112,7 @@ function ChatShell({ chat, project, host, focus, visible, columnState }: { chat:
   const fileLinks = useChatFileSource({ chatId: chat.id, projectId: chat.project_id, worktree, root: worktree ?? project?.repo_path, side: canOpenSide }, chat.status);
   // そのチャットの AI の状態（できること・ログインの仕方。中の部品は読み込みを頼まずに読むので、ここで 1 回頼む）
   useProviderStatus(chat.provider, { load: true });
-  // 表に出したチャットの AI を、下の帯の使用状況に出す（触ったときも。分けたペインで隣のチャットへ移ったとき）
+  // 表に出したチャットの AI を、ステータスバーの使用状況に出す（触ったときも。分けたペインで隣のチャットへ移ったとき）
   useForegroundProvider(chat.provider, `chat:${chat.id}`, visible);
   const mode = useColumnMode(chat.id, visible, host.pausable);
   // 画面を閉じたら、止めない理由をすべて外す（片付けで外せない理由の持ち主が、会話の欄と一緒になくなるため。殻は Activity の外なので、閉じたときだけ流れる）

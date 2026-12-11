@@ -11,9 +11,9 @@ export default {
   title: "⌘, で設定が開き、節を切り替えられ、Esc で閉じる（ピントが元に戻る）",
   async setup(ctx) {
     await ctx.open(`#/projects/${ctx.fixture.projects.alpha}`);
-    // 開く前のピントの置き場所（下の帯の設定のボタン）
-    await ctx.waitFor(`document.querySelector(".footer-settings")`, "下の帯の設定のボタンが出る");
-    await ctx.eval(`(document.querySelector(".footer-settings").focus(), document.activeElement.classList.contains("footer-settings"))`);
+    // 開く前のピントの置き場所（ステータスバーの設定のボタン）
+    await ctx.waitFor(`document.querySelector(".status-bar-settings")`, "ステータスバーの設定のボタンが出る");
+    await ctx.eval(`(document.querySelector(".status-bar-settings").focus(), document.activeElement.classList.contains("status-bar-settings"))`);
   },
   async act(ctx) {
     await ctx.press(",", { meta: true });
@@ -22,7 +22,7 @@ export default {
     ctx.state.switched = await ctx.waitFor(`${item("表示")}?.getAttribute("aria-selected") === "true" && [...${DIALOG}.querySelectorAll("section h2, section h3")].map((h) => h.textContent.trim()).includes("表示")`, "「表示」の節に切り替わる");
     await ctx.press("Escape");
     ctx.state.closed = await ctx.waitFor(`!(${DIALOG})`, "Esc で設定のダイアログが閉じる");
-    ctx.state.focusBack = await ctx.eval(`document.activeElement?.classList.contains("footer-settings") ?? false`);
+    ctx.state.focusBack = await ctx.eval(`document.activeElement?.classList.contains("status-bar-settings") ?? false`);
   },
   async expect({ state }) {
     assert.equal(state.firstSection, "使用状況", "開いたときは「使用状況」の節");

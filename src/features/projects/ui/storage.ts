@@ -36,9 +36,9 @@ export const storage = defineSettings("projects", {
    * メインのウィンドウとツールパネルの別ウィンドウで同じ値を読む。toolPanel/toolView.ts）
    */
   sideView: family(text(), { ids: true }),
-  /** ツールパネルの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの上の帯のピン。閉じて開き直しても続ける） */
+  /** ツールパネルの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの見出しのピン。閉じて開き直しても続ける） */
   sideWindowOnTop: flag(),
-  /** ツールパネルの画面だけの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（画面の名前ごと。別ウィンドウの上の帯のピン） */
+  /** ツールパネルの画面だけの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（画面の名前ごと。別ウィンドウの見出しのピン） */
   viewWindowOnTop: family(flag()),
   /** 右上のツールパネルのボタンのアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」。ToolPanelButton。window ならツールバーのアイコンも別ウィンドウで開く） */
   sideButtonAction: choice(PANE_BUTTON_ACTIONS, "toggle"),

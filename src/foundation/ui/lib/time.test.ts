@@ -158,13 +158,13 @@ test("時刻の整形の作り置き: 不正な日時は toLocale*String と同�
   assert.equal(formatClock("x"), "Invalid Date");
 });
 
-test("時刻の整形の作り置き: 時間帯が変わったら作り直し、夏時間のある時間帯でも同じ文字になる", () => {
+test("時刻の整形の作り置き: タイムゾーンが変わったら作り直し、夏時間のあるタイムゾーンでも同じ文字になる", () => {
   // 作り置きはモジュールに残るので、ほかのファイルのテストに New York の書式を残さない
   onTestFinished(resetDateFormats);
   // 見直しの間隔は Date.now で測るので、時刻だけを進める（restoreMocks でテストのあとに戻る）
   const start = Date.parse("2026-06-01T00:00:00Z");
   const now = vi.spyOn(Date, "now").mockReturnValue(start);
-  formatClock("2026-06-01T00:00:00Z"); // いまの時間帯で作り置く
+  formatClock("2026-06-01T00:00:00Z"); // いまのタイムゾーンで作り置く
   vi.stubEnv("TZ", "America/New_York");
   now.mockReturnValue(start + ZONE_CHECK_MS);
   // 夏時間の切り替え（3 月・11 月）の前後

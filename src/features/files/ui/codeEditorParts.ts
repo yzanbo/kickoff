@@ -1,4 +1,4 @@
-// 編集の部品（CodeEditor）の補助: 作ったエディタへの付け足し（attach…）と、Git との違いの帯の飾り・選んでいる所の読み方
+// 編集の部品（CodeEditor）の補助: 作ったエディタへの付け足し（attach…）と、Git との違いの色の線の飾り・選んでいる所の読み方
 import * as monaco from "./monacoEditor";
 import { placesOf, registerKeyPlaces, subscribeKeyOverrides, type KeyEntry, type KeyOverrides } from "@/foundation/ui/commands";
 import { registerCodeEdit, registerCodeSelection, type CodeSelection } from "@/foundation/ui/code/codeSelection";
@@ -9,18 +9,18 @@ import { filesKeys } from "./keys";
 import { monacoKeybindings } from "./monacoKeys";
 import { syncMonacoFindOptions } from "./monacoFindOptions";
 
-/** 打つのが止まってから、Git との違いの帯を付け直すまでの時間 */
+/** 打つのが止まってから、Git との違いの色の線を付け直すまでの時間 */
 const QUICK_DIFF_DELAY_MS = 200;
 
 /** 付け足しが読むもの（いまの値は関数で読む。部品を作り直さずに変わる） */
 export interface AttachContext {
   /** 部品の入れ物 */
   host: HTMLDivElement;
-  /** 差分の編集か（差分そのものが出ているので、Git との違いの帯は付けない） */
+  /** 差分の編集か（差分そのものが出ているので、Git との違いの色の線は付けない） */
   diffing: boolean;
   /** 保存した中身（ここから変えたら未保存。行の変更の記録は、これと同じ間だけ出す） */
   saved(): string;
-  /** Git との違いの帯の元の中身（null なら出さない） */
+  /** Git との違いの色の線の元の中身（null なら出さない） */
   quickBase(): string | null;
   /** 行ごとの変更の記録（null なら出さない） */
   blame(): BlameLines | null;
@@ -47,7 +47,7 @@ const disposable = (dispose: () => void): Disposable => ({ dispose });
 /** その項目のいまのキーを、Monaco のキーにする（monacoKeybindings に Monaco の KeyMod・KeyCode を渡す。直せないキーは省く。描く中では useKeyOverrides の値を渡す） */
 export const editorKeybindings = (entry: KeyEntry, overrides?: KeyOverrides): number[] => monacoKeybindings(entry, { KeyMod: monaco.KeyMod, KeyCode: monaco.KeyCode }, overrides);
 
-/** Git との違いの帯（打つのが止まったら付け直す） */
+/** Git との違いの色の線（打つのが止まったら付け直す） */
 export const attachQuickDiff: EditorAttachment = (editor, model, ctx) => {
   const decorations = editor.createDecorationsCollection();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -179,10 +179,10 @@ export const attachFind: EditorAttachment = (editor, _model, ctx) => {
   });
 };
 
-/** 違いの種類ごとの色（右端の概要の帯。行の横の帯は CSS の .quick-diff-*） */
+/** 違いの種類ごとの色（右端の概要の印。行の横の色の線は CSS の .quick-diff-*） */
 const QUICK_DIFF_COLORS: Record<QuickDiffHunk["kind"], string> = { added: "--ok", modified: "--info", deleted: "--ng" };
 
-/** Git との違いの帯（行番号の横の色の帯と、右端の概要の帯の印） */
+/** Git との違いの色の線（行番号の横の色の線と、右端の概要の印） */
 export function quickDiffDecorations(hunks: QuickDiffHunk[]): monaco.editor.IModelDeltaDecoration[] {
   const style = getComputedStyle(document.documentElement);
   return hunks.map((h) => {

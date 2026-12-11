@@ -253,6 +253,15 @@ export default {
       forbid: [{ text: "口", except: ["入口"] }],
       message: "「口」と書かない（関数のまとまりは API、1 つの関数は「〇〇する関数」、HTTP の要求を受ける所はルート、ほかの頼みを受ける所は受け手、上が登録する所は登録先。「入口」は残す）",
     },
+    {
+      name: "no-word-obi",
+      // 「口」と同じく、画面・AI・利用者に出る文は日本語を書くファイル全部にあるので、全部を見る（同梱の draw.io は vendored で読まない）
+      files: ["src/**", "mobile/**", "scripts/**", "native/**", "release-notes/**", ".githooks/**", "build/**", "*.{ts,mjs,yml,json,toml}"],
+      allow: ["scripts/structure.config.mjs", "scripts/docs.config.mjs"],
+      tests: "include",
+      forbid: [{ text: "帯" }],
+      message: "「帯」と書かない（形しか表さない。読んでいる指示・定型文の列・ステータスバー・系譜の行・〇〇の知らせ・〇〇の範囲・〇〇の色の線・タイムゾーンなど、何をするものかで呼ぶ）",
+    },
   ],
   placement: [
     { name: "feature-root-no-code", deny: ["src/features/*/*.{ts,tsx,css}"], message: "機能の直下にコードを置かない（core・ui・desktop・worker の下へ。直下はどの tsconfig にも入らない）" },

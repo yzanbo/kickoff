@@ -12,7 +12,7 @@ import { usePrNoticeSheet } from "../../chat/usePrNoticeSheet";
 import { chatSections, newChatTarget, prNoticeOf } from "../../lib/hostState";
 import { useHosts } from "../../state/hosts";
 import { useHostState } from "../../state/useHostState";
-import { ConnectionBanner } from "../../ui/ConnectionBanner";
+import { ConnectionNotice } from "../../ui/ConnectionNotice";
 import { Button } from "../../ui/Button";
 import { TONE_COLORS } from "../../ui/colors";
 import { colors, ui } from "../../ui/theme";
@@ -33,7 +33,7 @@ export default function ChatListScreen() {
   return (
     <View style={ui.screen}>
       <Stack.Screen options={{ title: record?.name ?? "本体" }} />
-      <ConnectionBanner state={connection} />
+      <ConnectionNotice state={connection} />
       {error && <Text style={[ui.error, { padding: 12 }]}>{error}</Text>}
       <SectionList
         sections={sections}

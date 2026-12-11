@@ -1,6 +1,6 @@
-// 入力欄への登録先（入力欄より上の機能が ui/contributes.ts で登録する: 定型文の帯と右クリックの項目 = snippets・メーター = compact・
+// 入力欄への登録先（入力欄より上の機能が ui/contributes.ts で登録する: 定型文の列と右クリックの項目 = snippets・メーター = compact・
 // ピル = notes・projectTrust・音声 = voice）。登録の表は中身を静的に読まず load で渡し、main.tsx が最初の描画の前に loadComposerSlots で読み終える
-// （描くときに待たない。帯・メーター・マイクが遅れて出て、下の行の幅の測り直しが漏れないように。音声の hooks は描く前に決まっていないといけない）
+// （描くときに待たない。定型文の列・メーター・マイクが遅れて出て、下の行の幅の測り直しが漏れないように。音声の hooks は描く前に決まっていないといけない）
 import type { ComponentType, KeyboardEvent, ReactNode } from "react";
 import type { Attachment } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
@@ -16,11 +16,11 @@ export interface ComposerPlace {
   /** 既存のチャット（送る前の欄は null） */
   chatId: number | null;
   /** 出さない差し込み（既定は全部出す） */
-  slots?: { band?: false; meter?: false; menu?: false };
+  slots?: { topRow?: false; meter?: false; menu?: false };
 }
 
-/** 定型文の帯（入れるのは useComposerInsert。send は「すぐ送る」。なければ入れるだけ） */
-export interface ComposerBandProps {
+/** 定型文の列（入れるのは useComposerInsert。send は「すぐ送る」。なければ入れるだけ） */
+export interface ComposerTopRowProps {
   place: ComposerPlace;
   send?: (text: string) => Promise<void>;
 }
@@ -42,7 +42,7 @@ export interface FieldBridge {
   read(): { text: string; start: number; end: number };
   /** 文を入れ替えてキャレットを caret に置く。sendNow なら入れたあとそのまま送る（録音中に送ったとき） */
   write(text: string, caret: number, sendNow: boolean): void;
-  /** 欄の送る・決めるキー（録音中のマイク・音声モードの帯の説明に添える） */
+  /** 欄の送る・決めるキー（録音中のマイク・音声モードの欄の説明に添える） */
   submitKey: KeyEntry;
 }
 
@@ -73,14 +73,14 @@ export interface ComposerVoiceModeInput {
   /** 送る前の新しいチャット（送ったら、できたチャットへ音声モードを引き継ぐ） */
   draft?: boolean;
   busy: boolean;
-  /** 帯に出す作業中の送り方（いま / あとで） */
+  /** 音声モードの欄に出す作業中の送り方（いま / あとで） */
   queueToggle?: ReactNode;
 }
 
 /** チャット欄の音声モード */
 export interface FieldVoiceMode {
   active: boolean;
-  /** すぐ送る音声モード（文を書く欄を隠して帯を出す） */
+  /** すぐ送る音声モード（文を書く欄を隠して音声モードの欄を出す） */
   sends: boolean;
   stop(): void;
   /** 音声モードの間の、やめるキー（音声の機能が宣言する。扱ったら true） */
@@ -89,7 +89,7 @@ export interface FieldVoiceMode {
   beforeSend(): void;
   /** チャット欄から送った（止めていた読み上げを戻す） */
   noteSent(): void;
-  /** 文を書く欄の上の帯（使っている間だけ） */
+  /** 文を書く欄の上の音声モードの欄（使っている間だけ） */
   panel: ReactNode;
   /** 波形のボタン */
   button: ReactNode;
@@ -104,7 +104,7 @@ export interface ComposerVoiceHooks {
 }
 
 export type ComposerSlot =
-  | { kind: "band"; id: string; order: number; load: () => Promise<ComponentType<ComposerBandProps>> }
+  | { kind: "topRow"; id: string; order: number; load: () => Promise<ComponentType<ComposerTopRowProps>> }
   | { kind: "menu"; id: string; order: number; load: () => Promise<ComponentType<{ place: ComposerPlace }>> }
   | { kind: "meter"; id: string; load: () => Promise<ComponentType<{ place: ComposerPlace }>> }
   | { kind: "pill"; id: string; order: number; load: () => Promise<ComponentType<ComposerPillProps>> }
@@ -120,13 +120,13 @@ const NO_VOICE_MODE: FieldVoiceMode = { active: false, sends: false, stop: () =>
 const NO_VOICE_HOOKS: ComposerVoiceHooks = { useField: () => NO_VOICE, useMode: () => NO_VOICE_MODE };
 
 interface ComposerParts {
-  bands: ComponentType<ComposerBandProps>[];
+  topRows: ComponentType<ComposerTopRowProps>[];
   menus: ComponentType<{ place: ComposerPlace }>[];
   meter: ComponentType<{ place: ComposerPlace }> | null;
   pills: ComponentType<ComposerPillProps>[];
   voice: ComposerVoiceHooks;
 }
-const NO_PARTS: ComposerParts = { bands: [], menus: [], meter: null, pills: [], voice: NO_VOICE_HOOKS };
+const NO_PARTS: ComposerParts = { topRows: [], menus: [], meter: null, pills: [], voice: NO_VOICE_HOOKS };
 let parts: ComposerParts | null = null;
 
 /** 差し込みの中身を読み終える（main.tsx が最初の描画の前に 1 回） */
@@ -135,7 +135,7 @@ export async function loadComposerSlots(): Promise<void> {
   const loadedItems = await Promise.all(items.map((s) => s.load()));
   const of = (kind: ComposerSlot["kind"]): unknown[] => items.flatMap((s, i) => (s.kind === kind ? [loadedItems[i]] : []));
   parts = {
-    bands: of("band") as ComposerParts["bands"],
+    topRows: of("topRow") as ComposerParts["topRows"],
     menus: of("menu") as ComposerParts["menus"],
     meter: (of("meter")[0] as ComposerParts["meter"] | undefined) ?? null,
     pills: of("pill") as ComposerParts["pills"],

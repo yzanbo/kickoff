@@ -1,4 +1,4 @@
-// SQL のタブの結果の言葉: 結果のタブの名前・メッセージの行・下の帯の環境の一文
+// SQL のタブの結果の言葉: 結果のタブの名前・メッセージの行・結果の情報の行の環境の一文
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 import { durationLabel } from "@/features/database/ui/dbFormat";
 import type { StatementRun } from "./SqlRunResult";
@@ -20,7 +20,7 @@ export function runOutcome(run: StatementRun, short = false): string {
   return short ? what : `${what} · ${durationLabel(r.duration_ms)}`;
 }
 
-/** 下の帯の環境の一文（「ステージング（書き込みは確認してから流す）」）。流す前にどう確かめるかを思い出させる */
+/** 結果の情報の行の環境の一文（「ステージング（書き込みは確認してから流す）」）。流す前にどう確かめるかを思い出させる */
 export function envSentence(c: Pick<DbConnection, "environment" | "read_only" | "write_check">): string {
   const how = c.read_only ? "読み取り専用" : c.write_check === "all" ? "書き込みは確認してから流す" : c.write_check === "env_name" ? "書き込みは環境の名前を打ってから流す" : "危険な文だけ確かめる";
   return `${DB_ENVIRONMENT_LABELS[c.environment]}（${how}）`;

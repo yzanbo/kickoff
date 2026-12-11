@@ -93,10 +93,10 @@ export function SnippetForm({
   return (
     <div className="snippet-form card" onKeyDown={onKeyDown}>
       {restored && stored !== null && <UnsavedDraftNote onDiscard={discard} />}
-      <Field label="名前（省略できます）" help="帯のボタンに出す短い名前です。省くと本文の 1 行目を出します。">
+      <Field label="名前（省略できます）" help="定型文の列のボタンに出す短い名前です。省くと本文の 1 行目を出します。">
         <input type="text" value={label} maxLength={SNIPPET_LABEL_MAX} placeholder="例: テストを流す" onChange={(e) => setLabel(e.target.value)} />
       </Field>
-      <Field label="本文" help="帯の定型文を押すと、チャットの入力欄のキャレットの位置にこの本文が入ります（⌘クリックですぐ送ります）。">
+      <Field label="本文" help="定型文の列の定型文を押すと、チャットの入力欄のキャレットの位置にこの本文が入ります（⌘クリックですぐ送ります）。">
         <textarea
           ref={textRef}
           className="snippet-form-text"

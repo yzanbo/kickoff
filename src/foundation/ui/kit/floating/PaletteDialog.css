@@ -218,7 +218,7 @@
     color: var(--muted);
   }
 
-  /* ⌘⇧A の状態での絞り込み（プロジェクトの行のすぐ下。2 つの行を 1 つの帯に見せる） */
+  /* ⌘⇧A の状態での絞り込み（プロジェクトの行のすぐ下。2 つの行を 1 つのかたまりに見せる） */
 
   .palette-filters:has(+ .palette-state-filters) {
     padding-bottom: 4px;

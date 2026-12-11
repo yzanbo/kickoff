@@ -9,7 +9,7 @@ export { HandBackMarks } from "./HandBackMarks";
 export { ChildActivityMark } from "./ChildActivityMark";
 export { ChildTabBadge } from "./ChildTabBadge";
 export { HandBackButton } from "./HandBackButton";
-export { ChildChatBar, NewChildBar } from "./ChildChatBar";
+export { LineageRow, NewChildLineageRow } from "./LineageRow";
 export { ChildChatsChip } from "./ChildChatChips";
 export { ChildCallNotice } from "./ChildCallNotice";
 export { ChildCreatedNotice } from "./ChildCreatedNotice";

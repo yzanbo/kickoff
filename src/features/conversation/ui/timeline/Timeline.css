@@ -15,12 +15,12 @@
     --chat-fs-13: calc(13px * var(--chat-scale)); --chat-fs-14: calc(14px * var(--chat-scale)); --chat-fs-15: calc(15px * var(--chat-scale));
   }
 
-  /* タイムラインの枠。上の段に指示の帯（.sticky-prompt。出さないときは高さ 0）、下の段に発言の流れ。一番下へ戻るボタンを中身の上に重ねる */
+  /* タイムラインの枠。上の段に読んでいる指示（.reading-prompt。出さないときは高さ 0）、下の段に発言の流れ。一番下へ戻るボタンを中身の上に重ねる */
 
   .timeline-wrap {
     position: relative;
     display: grid;
-    /* 列は枠の幅に固定する（既定の auto だと、上に貼り付ける指示の 1 行の長い文に合わせて列が広がり、流れごと右へはみ出した） */
+    /* 列は枠の幅に固定する（既定の auto だと、読んでいる指示の 1 行の長い文に合わせて列が広がり、流れごと右へはみ出した） */
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     min-height: 0;

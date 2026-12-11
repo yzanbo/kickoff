@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { bandText, originText, stopTargetText, uptimeText } from "./portsText";
+import { rangeText, originText, stopTargetText, uptimeText } from "./portsText";
 
 test("uptimeText: 秒・分・時間・日（分からなければ空）", () => {
   assert.equal(uptimeText(30), "30 秒");
@@ -16,8 +16,8 @@ test("originText: ほかのアプリはアプリの名前を添える", () => {
   assert.equal(originText({ origin: "other", origin_app: null }), "ほかのアプリ");
 });
 
-test("bandText・stopTargetText", () => {
-  assert.equal(bandText({ label: "feat-x", slot: "開発サーバー" }), "feat-x の帯（開発サーバー）");
-  assert.equal(bandText({ label: "feat-y", slot: null }), "feat-y の帯");
+test("rangeText・stopTargetText", () => {
+  assert.equal(rangeText({ label: "feat-x", slot: "開発サーバー" }), "feat-x の範囲（開発サーバー）");
+  assert.equal(rangeText({ label: "feat-y", slot: null }), "feat-y の範囲");
   assert.equal(stopTargetText({ command: "vite", ports: [5173, 24678] }, "kickoff"), "vite（:5173 :24678・kickoff）");
 });

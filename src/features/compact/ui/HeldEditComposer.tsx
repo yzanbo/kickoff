@@ -17,7 +17,7 @@ const HELD_EDIT_KEYS = { submit: composerKeys.saveEdit };
  * （ふつうの欄は隠して残し、書きかけの文・添付はそのまま。終えたら戻る）。チャット欄と同じ部品なので、画像の添付・定型文・ほかのチャットの参照・
  * 音声入力がそのまま使える。保存（書き直しを保存するキー composer.saveEdit・送信ボタン）すると、その吹き出しの中身だけを差し替え、送る順は変えない（送信待ちの API の edit の命令）。
  * 書き直している間は、送る順が来てもその指示から後ろを送らずに待つ（預かりの書き直しを useEditHold で知らせ直す。送信待ちの書き直しと同じ）。
- * やめる（帯のボタン・書き直しをやめるキー composer.cancelEdit）と何も変えずに戻る。保存する前に送られてしまった（持ち時間で外れた・消した）ときは、書いた文と添付をふつうのチャット欄に移す。
+ * やめる（書き直しの行のボタン・書き直しをやめるキー composer.cancelEdit）と何も変えずに戻る。保存する前に送られてしまった（持ち時間で外れた・消した）ときは、書いた文と添付をふつうのチャット欄に移す。
  * 書き直しは画面を替える・開き直すでも残し（heldEdit.ts）、保存した・やめたら消す
  */
 export function HeldEditComposer({ chat, edit, gone }: { chat: Chat; edit: HeldEdit; gone: boolean }) {
@@ -59,14 +59,14 @@ export function HeldEditComposer({ chat, edit, gone }: { chat: Chat; edit: HeldE
   return (
     <div className="held-edit" onKeyDown={onKeyDown}>
       <Composer
-        // 定型文は書き直す欄に入れる（すぐ送るは、書き直しでは入れるだけ = sendOther なし）。右クリックの帯の切り替え・メーターは出さない
+        // 定型文は書き直す欄に入れる（すぐ送るは、書き直しでは入れるだけ = sendOther なし）。右クリックの定型文の列の切り替え・メーターは出さない
         place={{ projectId: chat.project_id, worktree: chat.worktree_path, chatId: chat.id, slots: { menu: false, meter: false } }}
         placeholder={withKey("書き直す文", hints)}
         send={{ submit: ({ text, attachments }) => save(text, attachments), label: "保存（送る順はそのまま）" }}
         fieldKeys={HELD_EDIT_KEYS}
         draft={draft}
         header={
-          <div className={gone ? "held-edit-banner gone" : "held-edit-banner"}>
+          <div className={gone ? "held-edit-row gone" : "held-edit-row"}>
             <Pencil size={13} aria-hidden />
             <span className="held-edit-title">
               {gone ? "この指示はもう送られました。保存すると、書いた文をチャット欄に移します" : `預かった指示（${edit.position} 件目）を書き直しています。保存しても送る順はそのままです`}

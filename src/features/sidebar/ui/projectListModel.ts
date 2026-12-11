@@ -13,7 +13,7 @@ export function archivedHeadAt(ordered: readonly { id: number }[], isArchived: (
  * プロジェクトの並べ替えで from を to の所へ落とせるか: 固定したものどうし・していないものどうしだけ
  * （固定したものはいつも先に並ぶので、境をまたいで落としても落とした所に収まらない。並びにないものは落とせない）
  */
-export function samePinBand(projects: readonly { id: number; pinned: boolean }[], from: number, to: number): boolean {
+export function samePinGroup(projects: readonly { id: number; pinned: boolean }[], from: number, to: number): boolean {
   const a = projects.find((p) => p.id === from);
   const b = projects.find((p) => p.id === to);
   return a !== undefined && b !== undefined && a.pinned === b.pinned;
