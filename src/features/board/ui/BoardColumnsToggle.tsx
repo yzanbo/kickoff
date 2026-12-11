@@ -1,7 +1,11 @@
 import { CircleDot, ClipboardList, Folder } from "lucide-react";
+import { NO_TASK_LABEL, TASK_STATE_LABELS, TASK_STATES } from "@shared/chat/chatTask";
 import { useBoard } from "./BoardContext";
 import { columnsOn, toggleColumns, type ColumnToggle } from "./layout";
 import { ToggleButtons } from "./ToggleButtons";
+
+/** 「タスクの状態」で分けたときの列（状態の流れの順とタスクなし。説明の文に並べる） */
+const TASK_STATE_COLUMNS = [...TASK_STATES.map((s) => TASK_STATE_LABELS[s]), NO_TASK_LABEL].join("・");
 
 /**
  * ボードの列の分け方。「グループ」「状態」「タスクの状態」をそれぞれオン・オフする（全プロジェクトのボードとプロジェクトのボードに置く）:
@@ -45,7 +49,7 @@ export function BoardColumnsToggle() {
           label: "タスクの状態",
           icon: ClipboardList,
           on: taskOn,
-          tip: "つないだタスクの状態（検討中・実行待ち・実行中・完了・取消・タスクなし）で分ける（押すたびにオン・オフ。グループ・状態とは一緒に分けない。カードを落としても状態は変わらない）",
+          tip: `つないだタスクの状態（${TASK_STATE_COLUMNS}）で分ける（押すたびにオン・オフ。グループ・状態とは一緒に分けない。カードを落としても状態は変わらない）`,
         },
       ]}
     />
