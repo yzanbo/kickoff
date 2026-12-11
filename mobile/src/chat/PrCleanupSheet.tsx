@@ -13,6 +13,7 @@ import {
   PR_WORKTREE_ACTION_LABELS,
   defaultWorktreeAction,
   effectivePrChatAction,
+  isPrNoticeChat,
   prNoticeBlocked,
   prNoticeDoesNothing,
   prNoticeTitle,
@@ -37,7 +38,7 @@ interface SheetProps {
 
 export function PrCleanupSheet({ session, notice, projectName, chats, onClose }: SheetProps) {
   const facts = usePrCleanupFacts(session, notice);
-  const mine = chats.filter((c) => c.project_id === notice.project_id && c.worktree_path === notice.worktree && c.archived_at === null);
+  const mine = chats.filter((c) => isPrNoticeChat(c, notice));
   const running = mine.filter((c) => c.status === "running").length;
   const [worktreeAction, setWorktreeAction] = useState<PrWorktreeAction>(defaultWorktreeAction(notice));
   const [chatAction, setChatAction] = useState<PrChatAction>("archive");

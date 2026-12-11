@@ -18,6 +18,7 @@ import {
   PR_WORKTREE_ACTION_LABELS,
   defaultWorktreeAction,
   effectivePrChatAction,
+  isPrNoticeChat,
   prNoticeBlocked,
   prNoticeDoesNothing,
   prNoticeTitle,
@@ -43,7 +44,7 @@ export function PrNoticeDialog({ notice, gone, onClose }: { notice: WorktreePrNo
   const projectId = notice.project_id;
   const { projectName } = useProjects();
   const link = useLinkOpener();
-  const chats = useChatsWithChildren().filter((c) => c.project_id === projectId && c.worktree_path === notice.worktree);
+  const chats = useChatsWithChildren().filter((c) => isPrNoticeChat(c, notice));
   const running = chats.filter((c) => c.status === "running").length;
   const info = useQuery(["PrNoticeDialog.info", projectId, notice.worktree], () => worktreesApi.worktreeRemovalInfo(projectId, notice.worktree).catch(() => undefined), { keepPrevious: true });
   const [worktreeAction, setWorktreeAction] = useState<PrWorktreeAction>(defaultWorktreeAction(notice));

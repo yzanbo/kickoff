@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
 import { makeWorktreePrNotice } from "@shared/git/testing";
-import { defaultWorktreeAction, effectivePrChatAction, prNoticeBlocked, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
+import { defaultWorktreeAction, effectivePrChatAction, isPrNoticeChat, prNoticeBlocked, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
 
 const notice = (state: "MERGED" | "CLOSED") => makeWorktreePrNotice(12, { pr: { number: 12, title: "t", url: "u", state } });
 const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
@@ -14,6 +14,15 @@ test("PR の知らせ: 見出し・印・ワークツリーの扱いの初めの
   assert.equal(prNoticeMarkLabel({ ...notice("CLOSED"), cleaning: true }), "片付け中");
   assert.equal(defaultWorktreeAction(notice("MERGED")), "both");
   assert.equal(defaultWorktreeAction(notice("CLOSED")), "worktree");
+});
+
+test("PR の知らせ: 片付けの対象は、そのプロジェクトのそのワークツリーの、アーカイブしていないチャット", () => {
+  const n = makeWorktreePrNotice(12);
+  const chat = { project_id: n.project_id, worktree_path: n.worktree, archived_at: null };
+  assert.equal(isPrNoticeChat(chat, n), true);
+  assert.equal(isPrNoticeChat({ ...chat, archived_at: "2026-01-01T00:00:00Z" }, n), false);
+  assert.equal(isPrNoticeChat({ ...chat, worktree_path: null }, n), false);
+  assert.equal(isPrNoticeChat({ ...chat, project_id: n.project_id + 1 }, n), false);
 });
 
 test("PR の知らせ: アーカイブ・削除するのは、親が一緒に入っていないチャットだけ", () => {

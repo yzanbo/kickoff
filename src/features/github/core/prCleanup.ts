@@ -82,7 +82,7 @@ export class PrNoticeCleanup {
     // 片付けるとチャットの作業場所が本体に戻り、ワークツリーの一覧から外れるので、先に覚えておく
     const roots = rootChatIds(chats);
     const ids = body.chat_action === "keep" ? [] : roots;
-    const first = roots.map((id) => chats.find((c) => c.id === id)).find((c) => c !== undefined) ?? null;
+    const first = chats.find((c) => c.id === roots[0]) ?? null;
     const failures: string[] = [];
     let cleanupId: string | null = null;
     if (body.worktree_action !== "keep") {
