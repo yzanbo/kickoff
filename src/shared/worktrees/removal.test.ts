@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorktreeRemovalInfo } from "@shared/git/types";
-import { removalNotes } from "./removeWorktreeFlow";
+import { closeTerminalsCheck, removalNotes } from "./removal";
 
 const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
 
@@ -24,4 +24,17 @@ test("消すときの注意: ブランチも消すかをこれから選ぶ確認
   assert.deepEqual(removalNotes(unpublished, { deleteBranch: "ask" }), ["このブランチは、まだ GitHub にプッシュしていません。"]);
   assert.deepEqual(removalNotes(unpublished, { deleteBranch: true }), []);
   assert.deepEqual(removalNotes(info({ pushed: false, branch: null }), { deleteBranch: "ask" }), []);
+});
+
+test("消す確認のターミナルのチェック: 数とコマンドの例（コマンドのないシェルは名前。2 つより多ければ「など」）。なければ出さない", () => {
+  assert.equal(closeTerminalsCheck([]), null);
+  assert.equal(closeTerminalsCheck([{ title: "dev", command: "npm run dev" }])?.label, "開いているターミナル 1 個も閉じる（npm run dev）");
+  const many = closeTerminalsCheck([
+    { title: "dev", command: "npm run dev" },
+    { title: "ターミナル", command: null },
+    { title: "ターミナル", command: null },
+    { title: "db", command: "docker compose up" },
+  ]);
+  assert.equal(many?.label, "開いているターミナル 4 個も閉じる（npm run dev・ターミナル など）");
+  assert.equal(many?.initial, true);
 });

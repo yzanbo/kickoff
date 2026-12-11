@@ -7,7 +7,7 @@ import { cx } from "@/foundation/ui/lib/cx";
 import { tipProps } from "@/foundation/ui/kit/HoverTip";
 import { openPrNotice, useWorktreePrLookup } from "@/features/worktrees/ui";
 import { githubKeys } from "@/features/github/ui/keys";
-import { prNoticeMarkLabel, prNoticeTitle } from "./prNoticePlan";
+import { prNoticeMarkLabel, prNoticeTitle } from "@shared/github/prNotice";
 
 /**
  * ワークツリーの PR がマージされた・閉じられた印（「マージ済み」「閉じた」。片付けるまで出す）。押すと片付けの確認を開く。
