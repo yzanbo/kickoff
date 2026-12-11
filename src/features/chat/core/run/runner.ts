@@ -199,6 +199,14 @@ export function createChatRunner(deps: RunnerDeps) {
       return true;
     },
 
+    /** 作業中のチャットで MCP サーバーをつなぎ直す（作業していない・途中でつなぎ直せない AI なら何もしない。次の作業で、もう一度つなぐ）。頼めたら true */
+    reconnectMcp(chatId: number, name: string): boolean {
+      const control = shell.runs.peek(chatId)?.handle?.control;
+      if (!control?.reconnectMcp) return false;
+      control.reconnectMcp(name);
+      return true;
+    },
+
     /**
      * 殻を作ったあとで登録先を受ける（親から外す・AI の切り替えは上の機能が chat.api.provide… で登録する。アーカイブ・削除は殻を使うので殻のあとで作る。
      * 受けるまでは、その操作を断る・AI にそのツールを出さない）

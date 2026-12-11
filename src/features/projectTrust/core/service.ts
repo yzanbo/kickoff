@@ -1,7 +1,7 @@
 // プロジェクトの信頼の操作（ルートと実行の門が同じものを使う）: 見つける・決める・答える・忘れる
 import { isUserProject } from "@shared/projects/kinds";
 import { noFound } from "@shared/projectTrust/found";
-import type { ChatTrust, McpRef, TrustBody } from "@shared/projectTrust/contract";
+import type { ChatMcps, ChatTrust, McpRef, TrustBody } from "@shared/projectTrust/contract";
 import type { FoundConfig, McpAnswer, ProjectTrust } from "@shared/projectTrust/types";
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
@@ -22,8 +22,8 @@ export type TrustService = ReturnType<typeof trustService>;
 export function trustService(d: {
   store: TrustStore;
   projectOf: (id: number) => Project | undefined;
-  /** チャットのいまか最後の作業が止めて始めた MCP（stopped.ts） */
-  stoppedOf: (chatId: number) => McpRef[];
+  /** チャットのいまか最後の作業の MCP の様子（chatMcps.ts） */
+  mcpsOf: (chatId: number) => ChatMcps;
   changed: (projectId: number, chatId?: number) => void;
 }) {
   /** 作業場所で見つけたもの（共通は Kickoff が用意する作業フォルダなので見ない = いつも空） */
@@ -34,10 +34,10 @@ export function trustService(d: {
   return {
     get: (projectId: number): ProjectTrust => d.store.get(projectId),
     foundIn,
-    /** チャットの帯に要るもの（プロジェクトがなければ空。ゴミ箱のプロジェクトのチャットは引けないので、来るのはあるものだけ） */
+    /** チャットの帯とピルに要るもの（プロジェクトがなければ空。ゴミ箱のプロジェクトのチャットは引けないので、来るのはあるものだけ） */
     chatTrust(chat: Chat): ChatTrust {
       const project = d.projectOf(chat.project_id);
-      const trust: ChatTrust = { trust: d.store.get(chat.project_id), found: project ? foundIn(project, workdirOf(chat, project)) : noFound(), stopped: d.stoppedOf(chat.id) };
+      const trust: ChatTrust = { trust: d.store.get(chat.project_id), found: project ? foundIn(project, workdirOf(chat, project)) : noFound(), ...d.mcpsOf(chat.id) };
       // 開いた・戻ったときに作業場所を読み直すので、ほかで作業場所が変わって（MCP を外した・切り替えた）始められるようになった送信待ちも、ここで送る
       d.changed(chat.project_id, chat.id);
       return trust;

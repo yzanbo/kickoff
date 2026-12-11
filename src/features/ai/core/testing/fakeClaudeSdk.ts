@@ -38,6 +38,10 @@ interface FakeClaudeQuery {
   stopTask: string[];
   /** setMcpServers に渡した MCP サーバー（呼んだ順） */
   setMcpServers: Record<string, unknown>[];
+  /** mcpServerStatus が返す MCP サーバーの様子（SDK の形。テストが書き換える） */
+  mcpStatus: { name: string; status: string; scope?: string; source?: string; error?: string }[];
+  /** reconnectMcpServer でつなぎ直した名前（呼んだ順） */
+  reconnectMcpServer: string[];
   /** close されたか */
   closed: boolean;
 }
@@ -117,6 +121,8 @@ export function fakeClaudeSdk(): FakeClaudeSdk {
       received: typeof prompt === "string" ? [userMessage(prompt)] : [],
       stopTask: [],
       setMcpServers: [],
+      mcpStatus: [],
+      reconnectMcpServer: [],
       closed: false,
       emit: (m) => push({ message: fill(m) }),
       finish: ({ subtype = "success", result = "ok", is_error = subtype !== "success", errors = [] } = {}) => {
@@ -160,6 +166,10 @@ export function fakeClaudeSdk(): FakeClaudeSdk {
         record.setMcpServers.push(servers);
         return { added: Object.keys(servers), removed: [], errors: {} };
       },
+      mcpServerStatus: async () => record.mcpStatus.map((s) => ({ ...s })),
+      reconnectMcpServer: async (name: string) => {
+        record.reconnectMcpServer.push(name);
+      },
       close: () => {
         record.closed = true;
         push({ end: true });
@@ -174,7 +184,7 @@ export function fakeClaudeSdk(): FakeClaudeSdk {
         .then(() => fake.onQuery(record))
         .catch((e: unknown) => record.fail(e instanceof Error ? e : new Error(String(e))));
     });
-    // Query の関数のうち、ClaudeProvider が使うもの（繰り返し・stopTask・setMcpServers・close・一覧と使用枠）だけを持つ（ほかの制御の関数は持たないので、言い切る）
+    // Query の関数のうち、ClaudeProvider が使うもの（繰り返し・stopTask・setMcpServers・MCP の様子とつなぎ直し・close・一覧と使用枠）だけを持つ（ほかの制御の関数は持たないので、言い切る）
     return q as unknown as Query;
   }
 

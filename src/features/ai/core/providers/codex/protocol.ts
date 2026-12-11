@@ -239,6 +239,18 @@ export interface RateLimitsUpdatedNotification {
   rateLimits: Partial<RateLimitSnapshot>;
 }
 
+/**
+ * MCP サーバーの起動の様子（mcpServer/startupStatus/updated。スレッドを開くたびに、そのスレッドの MCP ごとに starting → ready / failed）。
+ * 止めた MCP（enabled = false）は知らせない。作業場所の MCP は mcpServerStatus/list に出ない（信頼を上書きで渡したとき）ので、こちらで受ける
+ */
+export interface McpServerStatusUpdatedNotification {
+  threadId: string | null;
+  name: string;
+  status: "starting" | "ready" | "failed" | "cancelled";
+  error: string | null;
+  failureReason: "reauthenticationRequired" | null;
+}
+
 /** モデルの一覧（model/list） */
 export interface CodexModel {
   id: string;

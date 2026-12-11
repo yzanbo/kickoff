@@ -25,8 +25,8 @@ export function callbacksFor(
   compact: boolean,
   compactTrigger: CompactTrigger,
   { pre: preCompactText, post: postCompactText }: { pre: string | null; post: string | null },
-  /** AI が出した記録を足したとき（登録した contributor の onRecord） */
-  onRecord: (event: ChatEvent) => void = () => {},
+  /** AI が出した記録を足したとき・MCP サーバーの様子を知らせたとき（登録した contributor の onRecord・onMcpStatus） */
+  { record: onRecord, mcpStatus }: { record: (event: ChatEvent) => void; mcpStatus: NonNullable<ProviderCallbacks["mcpStatus"]> } = { record: () => {}, mcpStatus: () => {} },
 ): ProviderCallbacks {
   const chatId = chat.id;
   const projectId = chat.project_id;
@@ -43,6 +43,8 @@ export function callbacksFor(
       if (!compact) runtime.setControl(control);
     },
     background: (background) => runtime.setDisplay({ background }),
+    // MCP サーバーの様子は、受ける機能（プロジェクトの信頼）に渡すだけ（記録にも会話にも残さない）
+    mcpStatus,
     // 上限を超えたあとの支払い（Claude の追加の使用枠・Codex のクレジット）で動き始めたら、どの作業から引かれたかが分かるようお知らせに残す（下の帯のチップも赤くなる）
     spending: (note) => {
       const message = SPENDING_NOTICES[chat.provider];

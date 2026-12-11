@@ -3,6 +3,7 @@
 import type { ChatEvent, ChatEventData } from "@shared/chat/chatEvent";
 import type { Chat, ChatStatus } from "@shared/chat/types";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { Project } from "@shared/projects/types";
 import type { PreCompactRequest, ProjectMcpRef, ProviderCallbacks, ProviderTurnResult, SandboxPlan, ToolGate, TurnImage } from "@/features/ai/core/index";
 import type { TurnKind } from "@/features/chat/core/run/machine/types";
@@ -97,6 +98,8 @@ export interface TurnParts {
   around?: (run: TurnRun) => Promise<ProviderTurnResult>;
   /** 記録を足したとき（AI が出した記録） */
   onRecord?: (event: ChatEvent) => void;
+  /** AI が MCP サーバーの様子を知らせたとき（ProviderCallbacks.mcpStatus。丸ごと） */
+  onMcpStatus?: (servers: McpServerStatus[]) => void;
 }
 
 export interface TurnContributor {

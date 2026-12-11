@@ -6,6 +6,7 @@ import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption 
 import type { ProviderUsage, SpendingNote } from "@shared/ai/usage";
 import type { ApprovalKind, ApprovalReply, RememberScope } from "@shared/ai/approvals";
 import type { AgentEvent, CommandOutput, SubagentInfo, ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import type { EffortLevel, PermissionMode, ProviderId } from "@shared/settings/types";
 
 /**
@@ -330,6 +331,8 @@ export interface TurnControl {
    * 途中で起動できない AI は持たない（次の作業から起動する）
    */
   startMcps?(mcps: ProjectMcpRef[]): void;
+  /** MCP サーバーをつなぎ直す（名前は mcpStatus で知らせたもの。結果も mcpStatus で）。作業の途中でつなぎ直せない AI は持たない（次の作業で、もう一度つなぐ） */
+  reconnectMcp?(name: string): void;
 }
 
 export interface ProviderCallbacks {
@@ -363,6 +366,8 @@ export interface ProviderCallbacks {
   context?(tokens: number): void;
   /** 作業中のチャットへの操作を渡す（終わったら null） */
   control?(control: TurnControl | null): void;
+  /** MCP サーバーの様子（つながったか）が変わった（丸ごと。Kickoff の道具 = ProviderTurnParams.tools と、止めたものは入れない。保存しない） */
+  mcpStatus?(servers: McpServerStatus[]): void;
   /** 自動の圧縮の前に、圧縮前指示（ProviderTurnParams.preCompact）を足した（uuid: 足した発言の ID。記録はコアが残す） */
   preCompactSent?(uuid: string): void;
   /** 圧縮前指示の合図のあと、裏の作業の終わりだけを待って止まったので、圧縮を走らせる発言（preCompact.nudge）を足した（記録はコアが残す） */

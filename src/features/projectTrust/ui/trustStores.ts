@@ -1,6 +1,6 @@
 // プロジェクトの信頼と、作業場所で見つけた AI の設定の店
 import type { TrustRequest } from "@shared/projectTrust/banner";
-import type { McpRef } from "@shared/projectTrust/contract";
+import type { ChatMcps } from "@shared/projectTrust/contract";
 import type { FoundConfig, ProjectTrust } from "@shared/projectTrust/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { projectTrustApi } from "./api";
@@ -35,12 +35,15 @@ export const foundStore = createKeyedStore<string, FoundConfig>({
 });
 
 /**
- * チャットの作業が止めて始めた MCP（「止めて始めました」の帯。変わったら知らせ chat_mcps_stopped で入れ替える）。
+ * チャットの作業の MCP の様子（止めて始めたもの = 「止めて始めました」の帯・AI が知らせた様子 = MCP のピル。変わったら知らせ chat_mcps で入れ替える）。
  * 読むのはチャットの帯のルートで、開いたときにコアが作業場所を読み直し、始められるようになった送信待ちも送る
  */
-export const stoppedStore = createKeyedStore<number, McpRef[]>({
-  load: async (chatId) => (await projectTrustApi("GET /api/chats/:chatId/trust", { params: { chatId } })).stopped,
-  reduce: { chat_mcps_stopped: (data, event, key) => (event.chat_id === key ? event.mcps : data) },
+export const chatMcpsStore = createKeyedStore<number, ChatMcps>({
+  load: async (chatId) => {
+    const { stopped, servers } = await projectTrustApi("GET /api/chats/:chatId/trust", { params: { chatId } });
+    return { stopped, servers };
+  },
+  reduce: { chat_mcps: (data, event, key) => (event.chat_id === key ? { stopped: event.stopped, servers: event.servers } : data) },
   dropOn: { chat_deleted: (event) => event.id },
 });
 

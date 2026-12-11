@@ -114,7 +114,7 @@ export function ChatComposerArea({
       <ChildCreatedNotice chatId={chat.id} sentKey={prompts.entries.at(-1)?.id ?? null} />
       <ChildChatsChip chatId={chat.id} />
       {composerPills().map((Pill, i) => (
-        <Pill key={i} projectId={chat.project_id} chatId={chat.id} />
+        <Pill key={i} projectId={chat.project_id} worktree={chat.worktree_path} provider={chat.provider} chatId={chat.id} />
       ))}
       {/* 上を読んでいる間の一番下へ戻るボタンの置き場所（右端。入る幅があるときだけ流れの側から置く） */}
       {!portal?.target && <span ref={onDock} className="composer-chips-dock" />}

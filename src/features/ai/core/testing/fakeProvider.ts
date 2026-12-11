@@ -1,6 +1,7 @@
 import type { AgentProvider, ProviderCallbacks, ProviderTurnParams, ProviderTurnResult, SessionFileInfo, SessionStore, SubagentLogItem, ToolGate } from "@/features/ai/core/providers/types";
 import type { ProviderCliStatus, SlashCommandOption, EffortDefault, ModelOption } from "@shared/ai/types";
 import type { ApiRetryInfo, BackgroundState } from "@shared/ai/turnEvents";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { claudeEffortDefault } from "@/features/ai/core/providers/claude/effortDefault";
 import { summarizePrompt, titlePrompt } from "@/features/ai/core/providers/askPrompts";
 
@@ -102,11 +103,14 @@ export class FakeProvider extends FakeProviderBase {
   /** 最後の実行で止めて始めた作業場所の MCP（なければ空）と、作業の途中で起動を頼まれた MCP（頼まれた順） */
   lastStoppedMcps: NonNullable<ProviderTurnParams["stoppedMcps"]> = [];
   startedMcps: NonNullable<ProviderTurnParams["stoppedMcps"]> = [];
+  /** 最後の実行の MCP サーバーの様子を知らせる関数（テストから知らせる。作業していなければ null）と、つなぎ直しを頼まれた名前（頼まれた順） */
+  mcpStatus: ((servers: McpServerStatus[]) => void) | null = null;
+  reconnectedMcps: string[] = [];
   /** モデルの一覧（テストで入れる。なければ一覧を持たない AI） */
   models?: () => Promise<ModelOption[]>;
   async run(
     params: { cwd: string; model?: string | null; prompt: string; promptId?: string; resumeSessionId: string | null; additionalDirectories: string[]; systemPrompt: string; preCompact?: ProviderTurnParams["preCompact"]; turnContext?: string | null; gate?: ToolGate; images?: ProviderTurnParams["images"]; stoppedMcps?: ProviderTurnParams["stoppedMcps"] },
-    cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent">,
+    cb: Pick<ProviderCallbacks, "emit" | "background" | "compacting" | "context" | "control" | "retry" | "preCompactSent" | "mcpStatus">,
     signal: AbortSignal,
   ): Promise<ProviderTurnResult> {
     this.lastCwd = params.cwd;
@@ -119,6 +123,7 @@ export class FakeProvider extends FakeProviderBase {
     this.lastImages = params.images ?? [];
     this.lastGate = params.gate ?? null;
     this.lastStoppedMcps = params.stoppedMcps ?? [];
+    this.mcpStatus = cb.mcpStatus ?? null;
     this.prompts.push(params.prompt);
     this.promptIds.push(params.promptId);
     this.resumes.push(params.resumeSessionId);
@@ -137,6 +142,7 @@ export class FakeProvider extends FakeProviderBase {
       tell: (text) => this.acceptTell && Boolean(this.told.push(text)),
       stopTask: async (taskId) => void this.stoppedTasks.push(taskId),
       startMcps: (mcps) => void this.startedMcps.push(...mcps),
+      reconnectMcp: (name) => void this.reconnectedMcps.push(name),
     });
     if (this.gate) {
       const aborted = new Promise<"aborted">((resolve) => signal.addEventListener("abort", () => resolve("aborted"), { once: true }));

@@ -788,6 +788,10 @@
     "device": "full"
   },
   {
+    "route": "POST /api/chats/:chatId/trust/mcps/reconnect",
+    "device": "none"
+  },
+  {
     "route": "POST /api/chats/:chatId/unseen",
     "device": "read"
   },

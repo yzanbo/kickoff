@@ -9,6 +9,7 @@ import { createPreCompactGate, preCompactHook } from "./preCompact";
 import { createCanUseTool } from "./approvals";
 import { mcpServersOf, toolAllowList } from "./mcpServers";
 import { mcpjsonNames, mcpStarter } from "./projectMcps";
+import { createMcpStatusWatcher } from "./mcpStatus";
 import { agentSpawnNotes } from "./spawnNotes";
 import { agentEnv, claudeAuthEnv } from "./env";
 import { autoCompactEnv } from "./internals";
@@ -74,6 +75,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
   // Claude Code の環境（自動圧縮を始める使用率を決めていれば渡す。API キーで動かす設定ならキーを渡す = agentEnv はプランで動かすため鍵の環境変数を外すので、そのあとに重ねる）。
   // 途中で起動する .mcp.json の MCP の変数も、この環境で開く
   const env = { ...agentEnv(), ...autoCompactEnv(params.autoCompactPct), ...params.env, ...claudeAuthEnv(params.auth) };
+  let mcpStatus: ReturnType<typeof createMcpStatusWatcher> | null = null;
   try {
     const q = deps.query({
       prompt: input.messages,
@@ -114,8 +116,16 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
       },
     });
 
-    // 作業中の発言の足し方と、裏の作業の止め方と、止めて始めた MCP の起動の仕方を Runner に渡す
-    cb.control?.({ tell: push, stopTask: (taskId) => q.stopTask(taskId), startMcps: mcpStarter(q, params.cwd, env) });
+    // MCP サーバーの様子（Kickoff の道具は除く）。作業の初め（init）・途中で起動したとき・つなぎ直したときに読む
+    mcpStatus = cb.mcpStatus ? createMcpStatusWatcher(q, cb.mcpStatus, new Set(tools.map((t) => t.name))) : null;
+    const refreshMcps = () => mcpStatus?.refresh();
+    // 作業中の発言の足し方と、裏の作業の止め方と、止めて始めた MCP の起動の仕方と、MCP のつなぎ直し方を Runner に渡す
+    cb.control?.({
+      tell: push,
+      stopTask: (taskId) => q.stopTask(taskId),
+      startMcps: mcpStarter(q, params.cwd, env, refreshMcps),
+      reconnectMcp: (name) => mcpStatus?.reconnect(name),
+    });
     // 思考の時間を測る（流れてくる途中経過で始まりと終わりを見る）
     const messageState = createMessageState();
     // 裏で動いている作業と、メインの返答が終わったか（変わったときだけ知らせる）
@@ -123,6 +133,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     for await (const msg of q) {
       // 1 件の処理に名前を付けて詰まりの見張りに知らせる（system/stallWatch.ts）
       const handleStart = syncStart();
+      if (msg.type === "system" && msg.subtype === "init") refreshMcps();
       const notes = tracker.note(msg);
       if (notes.retry !== undefined) cb.retry?.(notes.retry);
       if (notes.overage !== undefined) cb.spending?.({ in_use: notes.overage });
@@ -147,6 +158,7 @@ export async function runClaudeTurn(deps: ClaudeRunDeps, params: ProviderTurnPar
     preCompact?.stop();
     input.close(true);
     cb.control?.(null);
+    mcpStatus?.stop();
     commandOutput.stopAll();
     spawnNotes.release();
   }

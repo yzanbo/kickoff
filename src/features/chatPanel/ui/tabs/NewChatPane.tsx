@@ -169,10 +169,10 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
     >
       {/* 会話が始まったあとのチャット欄と同じく、ピルの列の上に作業中のほかのチャットの知らせ */}
       {!common && <BusyNeighborsNotice count={busyNeighbors} />}
-      {/* 会話が始まったあとのチャット欄と同じピルの列（いまはノートだけ。指示の履歴・ToDo・サブエージェント・子チャットは中身がないので出さない） */}
+      {/* 会話が始まったあとのチャット欄と同じピルの列（ノートと MCP。指示の履歴・ToDo・サブエージェント・子チャットは中身がないので出さない） */}
       <div className="composer-chips">
         {composerPills().map((Pill, i) => (
-          <Pill key={i} projectId={projectId} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
+          <Pill key={i} projectId={projectId} worktree={place.kind === "existing" ? place.path : null} provider={provider} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
         ))}
       </div>
       {trust.banner}

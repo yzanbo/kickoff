@@ -5,7 +5,7 @@ import { mcpKey, trustBannerOf } from "@shared/projectTrust/found";
 import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
 import { useKeyedStore } from "@/foundation/ui/store/useStore";
 import { TrustBanner } from "./TrustBanner";
-import { foundStore, placeKey, projectTrustStore, stoppedStore } from "./trustStores";
+import { chatMcpsStore, foundStore, placeKey, projectTrustStore } from "./trustStores";
 
 /** 帯を出す入力欄の場所（プロジェクト・作業場所のワークツリー（null は本体）・送る AI・あるチャットの入力欄ならそのチャット） */
 interface TrustPlace {
@@ -30,7 +30,7 @@ interface TrustGate {
 export function useTrustGate(place: TrustPlace): TrustGate {
   const trust = useKeyedStore(projectTrustStore, place.projectId).data;
   const found = useKeyedStore(foundStore, placeKey(place.projectId, place.worktree)).data;
-  const stopped = useKeyedStore(stoppedStore, place.chatId).data;
+  const stopped = useKeyedStore(chatMcpsStore, place.chatId).data?.stopped;
   if (!trust || !found) return { banner: null, blocked: undefined };
   const input = { trust: trust.trust, found, decisions: trust.mcps, provider: place.provider, stopsEach: providerCan(place.provider, "mcp_stop_each") };
   const banner = trustBannerOf(input, new Set((stopped ?? []).map(mcpKey)));

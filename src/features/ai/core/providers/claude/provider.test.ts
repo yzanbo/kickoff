@@ -10,7 +10,7 @@ import { tempDir } from "@/foundation/core/testing/tempDir";
 import { until } from "@/app/core/testing/testCore";
 import { withGate } from "@/app/core/testing/testGate";
 import type { ApprovalRequest } from "@/features/ai/core/providers/types";
-import { recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
+import { chatToolEndpoint, recorder, turnParams } from "@/features/ai/core/providers/testing/contract";
 import { ClaudeProvider } from "./provider";
 
 const provider = (fake: FakeClaudeSdk) => new ClaudeProvider({ sdk: fake.sdk, executable: "claude" });
@@ -187,6 +187,29 @@ test("作業場所の MCP を止める: .mcp.json の名前を設定の disabled
   await until(() => q.setMcpServers.length === 2);
   assert.deepEqual(q.setMcpServers[0], { db: { ...db, env: { TOKEN: "none" } } });
   assert.deepEqual(Object.keys(q.setMcpServers[1]!), ["db", "web"]);
+  q.finish();
+  await running;
+});
+
+test("MCP の様子: init で読んで知らせ（Kickoff の道具は除く）、つなぎ直しは reconnectMcpServer に頼んで読み直す", async () => {
+  const fake = fakeClaudeSdk();
+  fake.onQuery = (q) => {
+    q.mcpStatus = [
+      { name: "kickoff_chat", status: "connected", scope: "dynamic" },
+      { name: "db", status: "failed", scope: "project", error: "boom" },
+    ];
+    q.emit({ type: "system", subtype: "init", model: "claude-test", permissionMode: "default" });
+  };
+  const rec = recorder();
+  const running = provider(fake).run(turnParams({ tools: [chatToolEndpoint()] }), rec.cb, signal());
+  await until(() => rec.mcps.length === 1);
+  assert.deepEqual(rec.mcps[0], [{ name: "db", scope: "project", state: "failed", error: "boom" }]);
+  const q = fake.queries[0]!;
+  q.mcpStatus = [{ name: "db", status: "connected", scope: "project" }];
+  rec.control()!.reconnectMcp?.("db");
+  await until(() => rec.mcps.length === 3);
+  assert.deepEqual(q.reconnectMcpServer, ["db"]);
+  assert.deepEqual(rec.mcps.map((list) => list[0]!.state), ["failed", "pending", "connected"]);
   q.finish();
   await running;
 });

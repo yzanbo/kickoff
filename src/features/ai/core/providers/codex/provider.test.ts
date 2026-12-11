@@ -37,6 +37,20 @@ test("診断に知らせる PID は、この実行で起動した app-server の
   assert.deepEqual(pids, [321]);
 });
 
+test("MCP の起動の様子: このチャットのスレッドの分だけ知らせる（フックの信頼を聞く一時のスレッドと Kickoff の道具は除く）", async () => {
+  const server = fakeCodexServer();
+  const status = (threadId: string, name: string, state: string) => ({ threadId, name, status: state, error: null, failureReason: null });
+  onTurn(server, (s) => {
+    s.notify("mcpServer/startupStatus/updated", status("thr-probe", "db", "failed"));
+    s.notify("mcpServer/startupStatus/updated", status("thr-1", "kickoff_chat", "ready"));
+    s.notify("mcpServer/startupStatus/updated", status("thr-1", "db", "ready"));
+    complete(s);
+  });
+  const rec = recorder();
+  await new CodexProvider({ spawn: server.spawn }).run(params(), rec.cb, new AbortController().signal);
+  assert.deepEqual(rec.mcps, [[{ name: "db", scope: null, state: "connected", error: null }]]);
+});
+
 test("実行: スレッドを作って指示を送り、返答・コマンドを Claude Code と同じ形の記録にして、ターンの ID を分岐の起点に返す", async () => {
   const server = fakeCodexServer();
   onTurn(server, (s) => {

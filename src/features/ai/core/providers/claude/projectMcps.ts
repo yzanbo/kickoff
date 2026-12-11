@@ -39,13 +39,20 @@ export function readMcpjsonServers(cwd: string, names: readonly string[], env: R
   return Object.fromEntries(names.flatMap((name) => (isRecord(table[name]) ? [[name, expandDeep(table[name], env) as McpServerConfig]] : [])));
 }
 
-/** 止めて始めた MCP を作業の途中で起動する関数（それまでに起動したものを覚え、毎回まとめて渡す。つながるのは待たない） */
-export function mcpStarter(q: Pick<Query, "setMcpServers">, cwd: string, env: Readonly<Record<string, string | undefined>>): (mcps: ProjectMcpRef[]) => void {
+/**
+ * 止めて始めた MCP を作業の途中で起動する関数（それまでに起動したものを覚え、毎回まとめて渡す。つながるのは待たない）。
+ * changed: 起動を頼んだとき・頼みが終わったとき（MCP の様子を読み直す。Claude Code は 1 つずつ接続を最大 30 秒待ってから答える）
+ */
+export function mcpStarter(q: Pick<Query, "setMcpServers">, cwd: string, env: Readonly<Record<string, string | undefined>>, changed: () => void = () => {}): (mcps: ProjectMcpRef[]) => void {
   const started: Record<string, McpServerConfig> = {};
   return (mcps) => {
     const found = readMcpjsonServers(cwd, mcpjsonNames(mcps), env);
     if (Object.keys(found).length === 0) return;
     Object.assign(started, found);
-    void q.setMcpServers({ ...started }).catch((e: unknown) => console.warn(`[claude] 止めて始めた MCP を起動できませんでした: ${e instanceof Error ? e.message : String(e)}`));
+    void q
+      .setMcpServers({ ...started })
+      .catch((e: unknown) => console.warn(`[claude] 止めて始めた MCP を起動できませんでした: ${e instanceof Error ? e.message : String(e)}`))
+      .finally(changed);
+    changed();
   };
 }

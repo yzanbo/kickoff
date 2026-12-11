@@ -1,0 +1,84 @@
+/* ==== 入力欄の上の MCP のピル（McpPill）と、押すと開くダイアログ（McpDialog） ==== */
+@layer feature {
+  /* 失敗・ログインが要るがあるときは、ピルの枠と文字を失敗の色に（地はほかのピルと同じ） */
+
+  .mcp-pill.trouble {
+    --pill-border: var(--state-failed);
+    --pill-fg: var(--state-failed);
+  }
+
+  .mcp-dialog-caption {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  /* MCP ごとの行: 名前・状態・つなぎ直すを 1 行に、その下に設定の場所・失敗の理由・案内（長い理由は折り返す） */
+
+  .mcp-dialog-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: min(420px, 60vh);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .mcp-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .mcp-row-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mcp-row-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .mcp-row-state {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .mcp-row-state.connected {
+    color: var(--ok);
+  }
+
+  .mcp-row-state.failed,
+  .mcp-row-state.needs_auth {
+    color: var(--state-failed);
+  }
+
+  .mcp-row-state.pending {
+    color: var(--warn);
+  }
+
+  .mcp-row-reconnect {
+    margin-left: auto;
+  }
+
+  .mcp-row-place,
+  .mcp-row-note {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .mcp-row-error {
+    color: var(--state-failed);
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

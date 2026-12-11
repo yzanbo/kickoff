@@ -9,7 +9,7 @@ import { trustChecker, trustGate } from "./gate";
 import { trustTurnParts } from "./turnParts";
 import { trustRoutes } from "./routes";
 import { trustService } from "./service";
-import { stoppedMemory } from "./stopped";
+import { chatMcpsMemory } from "./chatMcps";
 
 /** プロジェクトの信頼: 表と、帯で答えるルートと、実行の門（信頼していない・まだ聞いていないプロジェクトでは AI を始めない） */
 export function createProjectTrust(
@@ -18,19 +18,19 @@ export function createProjectTrust(
 ): CoreFeature {
   const publish = (event: Parameters<typeof k.bus.publish>[0]) => k.bus.publish(event);
   const store = createTrustStore(k.db, publish);
-  const stopped = stoppedMemory(publish);
+  const mcps = chatMcpsMemory(publish);
   const projectOf = (id: number) => deps.projects.store.get(id);
   /** 信頼しているプロジェクトで使うと答えた MCP を、止めて始めた作業中のチャットで起動する（途中で起動できない AI は次の作業から） */
   const startUsed = (projectId: number) => {
     const trust = store.get(projectId);
     if (trust.trust !== "trusted") return;
     const used = new Set(trust.mcps.filter((m) => m.answer === "use").map(mcpKey));
-    stopped.startUsed(projectId, used, (chatId, mcps) => deps.chat.runner.startMcps(chatId, mcps));
+    mcps.startUsed(projectId, used, (chatId, refs) => deps.chat.runner.startMcps(chatId, refs));
   };
   const service = trustService({
     store,
     projectOf,
-    stoppedOf: stopped.of,
+    mcpsOf: mcps.of,
     changed: (projectId, chatId) => {
       deps.chat.runner.recheckTrust(projectId, chatId);
       startUsed(projectId);
@@ -38,7 +38,9 @@ export function createProjectTrust(
   });
   const check = trustChecker(service, projectOf);
   deps.chat.provideTrustGate(trustGate(check));
-  deps.chat.addTurnContributor(trustTurnParts(check, stopped));
-  deps.chat.onForget((chatId) => stopped.forget(chatId));
-  return { name: "projectTrust", api: {}, routes: [trustRoutes({ service, projectParam: deps.projects.param, chatParam: deps.chat.chatParam })] };
+  deps.chat.addTurnContributor(trustTurnParts(check, mcps));
+  deps.chat.onForget((chatId) => mcps.forget(chatId));
+  // MCP のつなぎ直しは作業中のチャットの AI に頼むだけ（結果は AI が知らせる様子で届く）
+  const reconnect = (chatId: number, name: string) => deps.chat.runner.reconnectMcp(chatId, name);
+  return { name: "projectTrust", api: {}, routes: [trustRoutes({ service, reconnect, projectParam: deps.projects.param, chatParam: deps.chat.chatParam })] };
 }

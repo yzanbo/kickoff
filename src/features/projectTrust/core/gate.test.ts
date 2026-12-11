@@ -102,7 +102,7 @@ test("止めて始める: まだ答えていない・使わないにした MCP �
   writeMcpJson(project.repo_path, ["db", "web"]);
   await api("POST /api/projects/:projectId/trust/mcps", { params: { projectId: project.id }, body: { answers: [{ ...web, answer: "skip" }] } });
   const told: unknown[] = [];
-  onTestFinished(bus.subscribe((e) => void (e.type === "chat_mcps_stopped" && told.push(e.mcps))));
+  onTestFinished(bus.subscribe((e) => void (e.type === "chat_mcps" && told.push(e.stopped))));
 
   const release = provider.hold();
   const chat = await newChat(ctx, "止めて始める", "claude");

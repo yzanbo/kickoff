@@ -77,7 +77,7 @@ export function stoppedMcpsOf(input: TrustInput): FoundMcp[] {
 export const awaitsAnswer = (hold: StartHold): boolean => hold === "ask" || hold === "new_mcps";
 
 /** 数（10 からは「個」） */
-const count = (n: number): string => (n < 10 ? `${n} つ` : `${n} 個`);
+export const countWord = (n: number): string => (n < 10 ? `${n} つ` : `${n} 個`);
 
 /** フックのきっかけか（PreToolUse などの大文字で始まる名前。statusLine・notify などは決まった時に動くコマンド） */
 const isHookEvent = (event: string): boolean => /^[A-Z]/.test(event);
@@ -87,12 +87,12 @@ export function foundSummary(found: FoundConfig): string {
   const hooks = found.hooks.filter((h) => isHookEvent(h.event));
   const events = [...new Set(hooks.map((h) => h.event))];
   const parts = [
-    hooks.length === 0 ? null : events.length === 1 ? `${events[0]} のフック ${count(hooks.length)}` : `フック ${count(hooks.length)}`,
-    found.hooks.length > hooks.length ? `コマンド ${count(found.hooks.length - hooks.length)}` : null,
-    found.mcps.length > 0 ? `MCP サーバー ${count(found.mcps.length)}` : null,
-    found.plugins.length > 0 ? `プラグイン ${count(found.plugins.length)}` : null,
-    found.files.length > 0 ? `そのほかのファイル ${count(found.files.length)}${found.more_files ? "以上" : ""}` : null,
-    found.unreadable.length > 0 ? `読めない設定ファイル ${count(found.unreadable.length)}` : null,
+    hooks.length === 0 ? null : events.length === 1 ? `${events[0]} のフック ${countWord(hooks.length)}` : `フック ${countWord(hooks.length)}`,
+    found.hooks.length > hooks.length ? `コマンド ${countWord(found.hooks.length - hooks.length)}` : null,
+    found.mcps.length > 0 ? `MCP サーバー ${countWord(found.mcps.length)}` : null,
+    found.plugins.length > 0 ? `プラグイン ${countWord(found.plugins.length)}` : null,
+    found.files.length > 0 ? `そのほかのファイル ${countWord(found.files.length)}${found.more_files ? "以上" : ""}` : null,
+    found.unreadable.length > 0 ? `読めない設定ファイル ${countWord(found.unreadable.length)}` : null,
   ].filter((p): p is string => p !== null);
   return parts.length > 0 ? parts.join("・") : `${found.places.join("・")}（中身なし）`;
 }

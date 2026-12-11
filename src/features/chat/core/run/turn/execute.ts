@@ -6,6 +6,7 @@ import { currentBranch } from "@/foundation/core/workplace/reads";
 import { networkStoppedSubagents } from "@shared/chat/subagents";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
+import type { McpServerStatus } from "@shared/ai/mcpStatus";
 import { compactPromptFor } from "@shared/chat/prompts";
 import { PROVIDER_AUTH_MODE_LABELS } from "@shared/settings/types";
 import { providerCan } from "@shared/ai/providers";
@@ -93,7 +94,11 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
       if (model !== chat.model) store.chats.update(chatId, { model });
       if (!compact) await recordPlannedEffort(deps, runtime, chat, model, cwd);
       const recorded: ((event: ChatEvent) => void)[] = [];
-      const callbacks = callbacksFor(deps, runtime, chat, signal, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, (event) => recorded.forEach((fn) => fn(event)));
+      const mcpWatchers: ((servers: McpServerStatus[]) => void)[] = [];
+      const callbacks = callbacksFor(deps, runtime, chat, signal, compact, compactTrigger ?? compactTriggerOf(prompt, compact), { pre: preCompactText, post: postCompactText }, {
+        record: (event) => recorded.forEach((fn) => fn(event)),
+        mcpStatus: (servers) => mcpWatchers.forEach((fn) => fn(servers)),
+      });
       // 実行に足すものを order の順に集める
       const phase = runtime.run.phase;
       const kind = phase.kind === "turn" ? phase.turn : compact ? "compact" : "message";
@@ -110,6 +115,7 @@ export async function executeTurn(deps: RunnerDeps, runtime: ChatRun, request: T
         record: (event) => void recordEvent(store, runtime, event),
       });
       recorded.push(...parts.onRecord);
+      mcpWatchers.push(...parts.onMcpStatus);
       const params: ProviderTurnParams = toProviderParams(chat, parts, {
         cwd,
         prompt,

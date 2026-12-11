@@ -144,10 +144,10 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
           ) : (
             <InheritChoice inherit={inheritChoice} onChange={setInherit} parentLabel="親のチャット" onOpen={openOnly} opening={opening} />
           )}
-          {/* 会話が始まったあとのチャット欄と同じピルの列（いまはノートだけ。中身のないピルは出さない） */}
+          {/* 会話が始まったあとのチャット欄と同じピルの列（ノートと MCP。中身のないピルは出さない） */}
           <div className="composer-chips">
             {composerPills().map((Pill, i) => (
-              <Pill key={i} projectId={parent.project_id} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
+              <Pill key={i} projectId={parent.project_id} worktree={parent.worktree_path} provider={provider} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
             ))}
           </div>
           {trust.banner}
