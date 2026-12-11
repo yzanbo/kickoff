@@ -25,7 +25,7 @@ export function useFeatureBlock(capability: BlockableCapability): string | null 
   return featureBlock(useProviderStatus(useChatProviderId()), capability);
 }
 
-// 前に出しているチャットの AI（下の帯の使用状況）。見えているチャットの画面を最後に表に出した・触ったものにする
+// 前に出しているチャットの AI（ステータスバーの使用状況）。見えているチャットの画面を最後に表に出した・触ったものにする
 const foreground = createCell<ForegroundChat>({ provider: null, key: null });
 
 /** チャットの画面が表に出た・触られたときに、その AI を前に出したものとして覚える（変わらなければ知らせない） */

@@ -59,8 +59,8 @@ interface Props {
   window: UsageWindow;
   compact?: boolean;
   /**
-   * フッター用の 1 行表示（短い名前・バー・値を横に並べる）。「残りわずか」「上限間近」の文とリセットまでの残り時間は並べない
-   * （バーの色や注意・上限間近の値色と % で分かり、帯の幅を取るため）。マウスを乗せたときの説明と読み上げには完全な名前を残す
+   * ステータスバー用の 1 行表示（短い名前・バー・値を横に並べる）。「残りわずか」「上限間近」の文とリセットまでの残り時間は並べない
+   * （バーの色や注意・上限間近の値色と % で分かり、ステータスバーの幅を取るため）。マウスを乗せたときの説明と読み上げには完全な名前を残す
    */
   inline?: boolean;
   /** 枠が始まっていないときの説明 */
@@ -88,7 +88,7 @@ export function UsageMeter({ window: w, compact, inline, idleText, shortLabel }:
     return (
       <span
         className={`meter meter-inline meter-${severity}`}
-        // 枠の完全な名前も先頭に入れる（狭いウィンドウでは帯で名前を隠し、1 行表示では短い名前にするため。FooterUsage.css）
+        // 枠の完全な名前も先頭に入れる（狭いウィンドウではステータスバーで名前を隠し、1 行表示では短い名前にするため。StatusBarUsage.css）
         title={[fullLabel, status, detail, w.utilization !== null && resetShort && `${resetShort}にリセット`].filter(Boolean).join("\n")}
       >
         <span className="meter-label">{displayLabel}</span>

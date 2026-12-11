@@ -1,22 +1,22 @@
-/* ==== 下の帯の使用状況（FooterUsage） ==== */
+/* ==== ステータスバーの使用状況（StatusBarUsage） ==== */
 @layer feature {
-  /* 下の帯の右の使用状況（AI ごとのボタンを区切り線で並べ、押すとその AI の詳細）。2 つ並べても入るようバーを短くし、密なときはバーを省く。リセットまでの時間は説明に出す */
+  /* ステータスバーの右の使用状況（AI ごとのボタンを区切り線で並べ、押すとその AI の詳細）。2 つ並べても入るようバーを短くし、密なときはバーを省く。リセットまでの時間は説明に出す */
 
-  .footer-usages {
+  .status-bar-usages {
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 4px;
     height: 100%;
     min-width: 0;
-    /* 下の詰め方でも入らないとき（左のチップが多い・AI が 3 つ以上）は、帯の中で切る（ウィンドウの外へはみ出して画面の横幅を広げないように）。
+    /* 下の詰め方でも入らないとき（左のチップが多い・AI が 3 つ以上）は、ステータスバーの中で切る（ウィンドウの外へはみ出して画面の横幅を広げないように）。
        右寄せなので、切れるのは左端の AI のチップの側。詳細はポップオーバー（body に出す）なので切れない */
     overflow: hidden;
   }
 
   /* 1 つの AI のボタン（チップ ＋ 枠のメーター） */
 
-  .footer-usage {
+  .status-bar-usage {
     display: flex;
     flex: none;
     align-items: center;
@@ -31,46 +31,46 @@
     cursor: pointer;
   }
 
-  .footer-usage:hover,
-  .footer-usage.active {
+  .status-bar-usage:hover,
+  .status-bar-usage.active {
     background: var(--fill-hover);
   }
 
   /* AI のまとまりの間の区切り線 */
 
-  .footer-usage-sep {
+  .status-bar-usage-sep {
     flex: none;
     width: 1px;
     height: 12px;
     background: var(--border-strong);
   }
 
-  /* 帯の中のメーターは短く細く（AI を 2 つ並べても入るように） */
+  /* ステータスバーの中のメーターは短く細く（AI を 2 つ並べても入るように） */
 
-  .footer-usage .meter.meter-inline {
+  .status-bar-usage .meter.meter-inline {
     gap: 5px;
   }
 
-  .footer-usage .meter.meter-inline .meter-track {
+  .status-bar-usage .meter.meter-inline .meter-track {
     width: 30px;
     height: 5px;
   }
 
-  .footer-usage .meter.meter-inline .meter-value {
+  .status-bar-usage .meter.meter-inline .meter-value {
     min-width: 2.2em;
   }
 
   /* AI が 3 つ以上、または表示メーターが 5 つ以上（data-dense）なら幅にかかわらずバーを省き、余白を詰める（バーは読み上げには残す） */
 
-  .footer-usages[data-dense] .footer-usage {
+  .status-bar-usages[data-dense] .status-bar-usage {
     gap: 8px;
   }
 
-  .footer-usages[data-dense] .meter.meter-inline {
+  .status-bar-usages[data-dense] .meter.meter-inline {
     gap: 4px;
   }
 
-  .footer-usages[data-dense] .meter.meter-inline .meter-track {
+  .status-bar-usages[data-dense] .meter.meter-inline .meter-track {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -78,17 +78,17 @@
     clip-path: inset(50%);
   }
 
-  .footer-usages[data-dense] .meter.meter-inline .meter-value {
+  .status-bar-usages[data-dense] .meter.meter-inline .meter-value {
     min-width: 0;
   }
 
   /*
-   * 狭いウィンドウでは詰める（帯はウィンドウの幅いっぱいなので、ウィンドウの幅で決める）。密なときは 1100px 以下で枠の名前を隠し、
+   * 狭いウィンドウでは詰める（ステータスバーはウィンドウの幅いっぱいなので、ウィンドウの幅で決める）。密なときは 1100px 以下で枠の名前を隠し、
    * それ以外は 1000px 以下でバー・820px 以下で枠の名前を見た目だけ隠す（% と色は残す。名前は乗せたときの説明に出し、バーと名前は読み上げには残す）
    */
 
   @media (max-width: 1100px) {
-    .footer-usages[data-dense] .meter.meter-inline .meter-label {
+    .status-bar-usages[data-dense] .meter.meter-inline .meter-label {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -99,7 +99,7 @@
   }
 
   @media (max-width: 1000px) {
-    .footer-usage .meter.meter-inline .meter-track {
+    .status-bar-usage .meter.meter-inline .meter-track {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -109,11 +109,11 @@
   }
 
   @media (max-width: 820px) {
-    .footer-usage {
+    .status-bar-usage {
       gap: 8px;
     }
 
-    .footer-usage .meter.meter-inline .meter-label {
+    .status-bar-usage .meter.meter-inline .meter-label {
       position: absolute;
       width: 1px;
       height: 1px;

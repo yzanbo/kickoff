@@ -1,6 +1,6 @@
 # 画面の土台（`src/foundation/ui`）
 
-機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS は `styles/CLAUDE.md`、App・起動・下の帯は `@/app/renderer/`。
+機能の言葉を持たない画面の部品と仕組み（2 つ以上の機能が使い、機能の型・クラス名を持たない）。機能のものは `src/features/<機能>/ui`、CSS は `styles/CLAUDE.md`、App・起動・ステータスバーは `@/app/renderer/`。
 
 ## API の一覧
 - `store/`: `createStore`・`createKeyedStore`・`createCell`・`createSignal`・`createRegistry`・`useController`（店はこれだけ）・`settings/appSettings`
@@ -10,7 +10,7 @@
 - `points.ts`: 拡張点 `definePoint`（入れるのは `@/app/renderer/registry.ts` だけ。部品は `lazyPart`）
 - `kit/`: `IconButton`・`Popover`・`PopupMenu`・`ask`・`Dialog`・`Field` ほか・`StatusDot`・`Markdown`・`RenderBoundary`・`drag/`・`tabs/`・`UnsavedDraftNote`・draw.io `drawio/`
 - `hooks/`: `useWindowEvent`・`useLatest`・`useSizeObserver`・`useNearViewport`・`useAction`・`useRovingList`・`useTree`・`useDragSize`・`useOverflowCompact`・`useTicker`・`useFieldMemory`・`useOpenRequest`・閉じた枠で 1 回描く `useRenderFrame`（`kit/RenderFrameView`）
-- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（ワークツリーの `worktreeSource`・ファイルの `listWorkplaceFiles` は持ち主が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`footerItems`・片付け `draftCleanup`）・`testing/`
+- `lib/`（`keys`・`time`・`textFind`・`desktopApp`・`download`）・`document/`（`useDocument`）・`workplace/`（ワークツリーの `worktreeSource`・`listWorkplaceFiles` は持ち主が登録）・`external/`・`code/`（`useCodeMirror`）・`markdown/`・`diff/`・`theme/`・`shell/`（`appHosts`・`openAppDialog`・`statusBarItems`・片付け `draftCleanup`）・`testing/`
 
 ## 決まり
 - 土台は機能・`app` を読まない。機能のものが要るときは拡張点か引数で受ける。

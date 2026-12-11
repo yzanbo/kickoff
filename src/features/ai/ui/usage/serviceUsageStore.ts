@@ -8,7 +8,7 @@ import { useStore } from "@/foundation/ui/store/useStore";
 const replace = (list: ProviderUsage[], usage: ProviderUsage) => (list.some((u) => u.provider === usage.provider) ? list.map((u) => (u.provider === usage.provider ? usage : u)) : list);
 
 /**
- * すべての AI の使用状況の一覧（下の帯と詳細・設定の「使用状況」で共有する）。取り直しを待たずに、
+ * すべての AI の使用状況の一覧（ステータスバーと詳細・設定の「使用状況」で共有する）。取り直しを待たずに、
  * SSE の usage（AI ごとの取得結果やクレジットの変化）でその AI の分を当てる
  */
 export const serviceUsageStore = createStore<ProviderUsage[]>({
@@ -23,7 +23,7 @@ export function useServiceUsage() {
   return useStore(serviceUsageStore);
 }
 
-/** 「更新」: コアにすべての AI を取り直させ、下の帯にも当てる */
+/** 「更新」: コアにすべての AI を取り直させ、ステータスバーにも当てる */
 export async function refreshServiceUsage(): Promise<void> {
   serviceUsageStore.set(await usageApi("POST /api/usage/refresh", { body: { force: true } }));
 }

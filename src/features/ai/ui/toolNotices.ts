@@ -1,4 +1,4 @@
-// 下の帯の、AI・ツールの CLI が使えないときのチップ（Claude Code・gh。ふだんは出さない）。React に依らない
+// ステータスバーの、AI・ツールの CLI が使えないときのチップ（Claude Code・gh。ふだんは出さない）。React に依らない
 import type { ProviderStatus } from "@shared/ai/types";
 import type { GitHubStatus } from "@shared/foundation/server";
 import { statusOf } from "@/features/ai/ui/provider/providerChoice";

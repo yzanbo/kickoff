@@ -53,7 +53,7 @@ export function ConnectionPopover({ anchor, state, since, onClose, onOpenSetting
   const gemini = providers?.find((p) => p.id === "gemini");
 
   return (
-    // 外側のクリック・Esc で閉じる（左下の表示自体はそちらで開閉する）。画面の端の帯から開くので、開いた場所の文字の大きさを受け継がない
+    // 外側のクリック・Esc で閉じる（左下の表示自体はそちらで開閉する）。ステータスバーから開くので、開いた場所の文字の大きさを受け継がない
     <Popover
       anchor={anchor}
       side="above"

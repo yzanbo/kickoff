@@ -19,7 +19,7 @@ const nothing = (): Pick<ServicePanelView, "plan" | "account" | "windows" | "not
  * - 対応予定の AI（status.implemented が false）: Kickoff のチャットで使えないので、接続を案内しない（取れた枠は出し、取れなければ対応予定の文だけにする）
  * - 使える AI で枠が取れない: ログインの仕方と CLI の状態（status。まだ届いていなければ undefined）から理由を 1 行にし、
  *   入っていない・ログインしていないときだけ「接続を開く」を出す。API キーで使っているときは、もともとプランの枠がないので出さない
- * - それ以外: プランの使用枠の AI（Claude・Codex・Gemini）は下の帯と同じ値を出し、取れなければ理由（その AI が返した見られない理由。なければ決まりの文）を、
+ * - それ以外: プランの使用枠の AI（Claude・Codex・Gemini）はステータスバーと同じ値を出し、取れなければ理由（その AI が返した見られない理由。なければ決まりの文）を、
  *   最新の取得に失敗したら直前の値に理由を添える
  */
 export function servicePanelView(u: ProviderUsage, status: ProviderStatus | undefined): ServicePanelView {

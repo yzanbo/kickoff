@@ -29,12 +29,12 @@ function openInPanel(projectId: number, url: string, current: number | null) {
 }
 
 interface Props {
-  /** 開いた下の帯のボタン（その左端にそろえて上に出す） */
+  /** 開いたステータスバーのボタン（その左端にそろえて上に出す） */
   anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
 }
 
-/** 下の帯の「ポート n」を押したときのポップオーバー: Kickoff のプロジェクトのフォルダで、ポートを開いているプロセス（全プロジェクト） */
+/** ステータスバーの「ポート n」を押したときのポップオーバー: Kickoff のプロジェクトのフォルダで、ポートを開いているプロセス（全プロジェクト） */
 export function PortsPopover({ anchor, onClose }: Props) {
   const { data } = usePorts();
   const [stops, setStops] = useState<Record<number, StopState>>({});
@@ -124,7 +124,7 @@ function PortRow({
     <li
       className="ports-row"
       onContextMenu={(e) => {
-        // ポップオーバーは下の帯の中の部品なので、下の帯の右クリックのメニュー（帯の出し方）まで開かないように
+        // ポップオーバーはステータスバーの中の部品なので、ステータスバーの右クリックのメニュー（出し方）まで開かないように
         e.stopPropagation();
         menu.open(e);
       }}

@@ -40,7 +40,7 @@ export function saveCurrentProject(id: number) {
 
 /**
  * URL のプロジェクト（routeProjectId）。もうないとわかったもの（消した・URL の番号が違う）は、ないものとする
- * （ツールパネル・下のパネル・下の帯に出さず、そのプロジェクトのワークツリー・グループなどを読みに行かない）
+ * （ツールパネル・下のパネル・ステータスバーに出さず、そのプロジェクトのワークツリー・グループなどを読みに行かない）
  */
 export function useExistingProject(id: number | null): number | undefined {
   const { missing } = useProjects();

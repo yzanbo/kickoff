@@ -8,10 +8,10 @@ import { connectionLabel } from "./connectionLabel";
 import { useConnectionNotice } from "./useConnectionNotice";
 
 /**
- * 下の帯の、サーバーとの接続が切れたときだけのチップ（SSE が切れると返答・状態・承認待ちが止まって見え、操作も失敗する）。
+ * ステータスバーの、サーバーとの接続が切れたときだけのチップ（SSE が切れると返答・状態・承認待ちが止まって見え、操作も失敗する）。
  * 押すと詳細を開き、詳細を開いている間につながったら、閉じるまで残す
  */
-export function ConnectionFooterItem() {
+export function ConnectionStatusBarItem() {
   const connection = useConnectionState();
   const { anchor, ...conn } = usePopover();
   const notice = useConnectionNotice(connection.state);
@@ -20,7 +20,7 @@ export function ConnectionFooterItem() {
     <>
       <button
         ref={anchor}
-        className={cx("footer-button conn", connection.state !== "open" && "conn-down", conn.open && "active")}
+        className={cx("status-bar-button conn", connection.state !== "open" && "conn-down", conn.open && "active")}
         title={connection.state === "open" ? "接続の詳細" : "Kickoff サーバーとの接続が切れています。返答・状態の知らせが止まり、操作も失敗します。押すと詳細を開きます"}
         aria-expanded={conn.open}
         onClick={conn.toggle}

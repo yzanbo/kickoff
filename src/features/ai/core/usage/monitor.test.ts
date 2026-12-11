@@ -29,7 +29,7 @@ const step = async (clock: ManualClock, ms: number) => {
 };
 const gemini = (patch: Partial<ProviderUsage> = {}): ProviderUsage => ({ ...claude(), provider: "gemini", plan: null, windows: [{ key: "gemini-weekly", label: "週", utilization: 34, resets_at: null }], ...patch });
 
-test("Claude の使用状況を 1 分ごとに取得して下の帯へ知らせ、停止後は取り直さない", async () => {
+test("Claude の使用状況を 1 分ごとに取得してステータスバーへ知らせ、停止後は取り直さない", async () => {
   const clock = manualClock(Date.parse("2026-11-17T00:00:00Z"));
   let calls = 0;
   const bus = new Bus();

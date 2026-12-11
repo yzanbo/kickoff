@@ -8,7 +8,7 @@ import { refreshServiceUsage, useServiceUsage } from "./serviceUsageStore";
 /**
  * 設定の「使用状況」: サービスごと（Claude Code・Codex・Gemini・GitHub Copilot・Cursor）の枠。
  * 公式の API だけを使い、見られないサービスは理由を 1 行で出す（入っていない・ログインしていなければ「接続を開く」。対応予定の AI は対応予定であることだけ）。
- * 下の帯の使用状況と同じ店を読む（どちらで「更新」しても、両方が同じ値と取得時刻になる）
+ * ステータスバーの使用状況と同じ店を読む（どちらで「更新」しても、両方が同じ値と取得時刻になる）
  */
 export function UsagePanel() {
   const services = useServiceUsage();

@@ -26,7 +26,7 @@ export function DraftChatPage({ provider, projectId, className, badges, hero, ch
   const page = useRef<HTMLDivElement>(null);
   const visible = useContext(TabVisibleContext);
   const draftKey = `draft:${useId()}`;
-  // 初回送信を待たず、見出しで選んだ AI の使用状況を下の帯に出す。裏のタブでは上書きしない。
+  // 初回送信を待たず、見出しで選んだ AI の使用状況をステータスバーに出す。裏のタブでは上書きしない。
   const noteForeground = useForegroundProvider(provider, draftKey, visible);
   const [wide] = useWideText();
   const shows = useChatHeaderItems();

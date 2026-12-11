@@ -4,7 +4,7 @@ import type { ProviderUsage } from "@shared/ai/usage";
 import { publishServerEvent } from "@/foundation/ui/api/events";
 import { planUsageStore } from "./usage";
 
-test("1 分ごとの使用状況の通知は、下の帯と詳細が共有するその AI の値を更新する（ほかの AI の知らせでは変えない）", () => {
+test("1 分ごとの使用状況の通知は、ステータスバーと詳細が共有するその AI の値を更新する（ほかの AI の知らせでは変えない）", () => {
   const initial: ProviderUsage = {
     provider: "claude", status: "ok", plan: "max", account: null,
     windows: [

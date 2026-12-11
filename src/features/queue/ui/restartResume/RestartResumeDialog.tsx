@@ -79,7 +79,7 @@ export function RestartResumeDialog({ resumes, onClose }: { resumes: RestartResu
         <ErrorText message={action.error} />
         <DialogActions className="app-dialog-actions restart-resume-actions">
           <span className="restart-resume-summary muted small">{summaryOf(resumes.map(choiceOf))}</span>
-          <button type="button" className="btn" disabled={action.busy !== null} onClick={() => dialog.close()} title="何も送らずに閉じます。下の帯の「決めていない再開」から、また開けます">
+          <button type="button" className="btn" disabled={action.busy !== null} onClick={() => dialog.close()} title="何も送らずに閉じます。ステータスバーの「決めていない再開」から、また開けます">
             あとで決める
           </button>
           <button type="submit" className="btn btn-primary" disabled={action.busy !== null || decided.length === 0}>

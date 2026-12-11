@@ -22,7 +22,7 @@
 - Copilot・Cursor は `KICKOFF_EXPERIMENTAL_PROVIDERS` のときだけ本物（ほかは `planned.ts`）。AI を足したら適合テストの adapter（`core/testing/providerAdapters.ts`）も足す。
 - その AI にない機能は `useFeatureBlock` で理由を読んで止める（文はコアと同じ `providerFeatureMissing`）。前に出しているチャットの AI は裏のタブで上書きしない。
 - 使用状況の取り方と見張り（プランの枠を読む決まり・get_usage）は `core/usage/CLAUDE.md`。
-- 下の帯と設定の「使用状況」の自動更新は、使っている間だけ共有の店が行う（プランの枠は `planUsageStore`）。
+- ステータスバーと設定の「使用状況」の自動更新は、使っている間だけ共有の店が行う（プランの枠は `planUsageStore`）。
 - Claude のプランは、Claude Code が名前を変える前の種別で答える（Ultra でも `/usage` と `auth status` は `max`）。使用枠は `accountInfo()` の表示名（`planOfDisplayName`）、ログイン状態は種類 `max_20x`（`authStatusPlan`）で `ultra` と読む。
-- 下の帯の使用状況（`FooterUsage.css`）は情報なしの枠を省き、3 AI 以上または 5 枠以上でバーを常時省く（通常は 1000px 以下でバー、820px 以下・密なときは 1100px 以下で名前を隠し、説明と詳細に残す）。入らなければ帯の中で切る。
+- ステータスバーの使用状況（`StatusBarUsage.css`）は情報なしの枠を省き、3 AI 以上または 5 枠以上でバーを常時省く（通常は 1000px 以下でバー、820px 以下・密なときは 1100px 以下で名前を隠し、説明と詳細に残す）。入らなければステータスバーの中で切る。
 - テスト: `core/providers/contract.test.ts`（7 つの筋書き × 5 つの AI）・`core/**/*.test.ts`。

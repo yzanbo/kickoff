@@ -2,8 +2,8 @@ import { GitBranch } from "lucide-react";
 import { open } from "@/foundation/ui/navigation/open";
 import { useMainBranch } from "@/foundation/ui/workplace/useWorkplace";
 
-/** 下の帯の、いまのプロジェクト（本体）のブランチ（全プロジェクトの画面では出さない） */
-export function FooterBranch({ projectId }: { projectId: number | undefined }) {
+/** ステータスバーの、いまのプロジェクト（本体）のブランチ（全プロジェクトの画面では出さない） */
+export function StatusBarBranch({ projectId }: { projectId: number | undefined }) {
   return projectId === undefined ? null : <MainBranch projectId={projectId} />;
 }
 
@@ -14,7 +14,7 @@ function MainBranch({ projectId }: { projectId: number }) {
   return (
     <button
       type="button"
-      className="footer-button footer-branch"
+      className="status-bar-button status-bar-branch"
       title={`ブランチ（本体）: ${branch}\n押すとツールパネルで変更を開きます`}
       onClick={() => open({ kind: "projectView", projectId, view: "changes" })}
     >

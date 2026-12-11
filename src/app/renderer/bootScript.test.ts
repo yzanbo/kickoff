@@ -16,16 +16,16 @@ const indexHtml = read("./index.html");
 const tokensCss = read("../../foundation/ui/styles/tokens.css");
 const sidebarCss = read("../../features/sidebar/ui/Sidebar.css");
 const sidebarBodyCss = read("../../features/sidebar/ui/SidebarBody.css");
-const footerCss = read("./shell/footer/AppFooter.css");
+const statusBarCss = read("./shell/statusBar/StatusBar.css");
 
 /** boot.js が文字で読む 4 つのキー（宣言と同じ） */
 const THEME = shellStorage.settings.theme.key;
 const SIDEBAR = sidebarStorage.settings.open.key;
 const WIDTH = sidebarStorage.settings.width.key;
-const FOOTER = shellStorage.settings.footerMode.key;
+const STATUS_BAR = shellStorage.settings.statusBarMode.key;
 
-test("boot.js は宣言と同じキーを読む（テーマ・サイドバーの開閉と幅・下の帯の出し方）", () => {
-  for (const key of [THEME, SIDEBAR, WIDTH, FOOTER]) assert.ok(bootScript.includes(`localStorage.getItem("${key}")`), key);
+test("boot.js は宣言と同じキーを読む（テーマ・サイドバーの開閉と幅・ステータスバーの出し方）", () => {
+  for (const key of [THEME, SIDEBAR, WIDTH, STATUS_BAR]) assert.ok(bootScript.includes(`localStorage.getItem("${key}")`), key);
 });
 
 interface Run {
@@ -51,7 +51,7 @@ function runBoot({ stored = {}, osDark = false, hash = "", broken = false }: Run
     document: { documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v), style: { setProperty: (k: string, v: string) => (vars[k] = v) } } },
   };
   vm.runInNewContext(bootScript, context);
-  return { theme: attrs["data-theme"], shell: attrs["data-boot-shell"], width: vars["--boot-sidebar-w"], footer: attrs["data-boot-footer"] };
+  return { theme: attrs["data-theme"], shell: attrs["data-boot-shell"], width: vars["--boot-sidebar-w"], statusBar: attrs["data-boot-status-bar"] };
 }
 
 test("テーマ: light・dark・system（OS に合わせる）・未保存と知らない値はダーク（app/theme.ts と同じ）", () => {
@@ -81,7 +81,7 @@ test("サイドバーの幅: 未保存・壊れた値は 294、範囲の外は 2
 });
 
 test("localStorage が読めなくても投げない（既定の骨組みのまま）", () => {
-  assert.deepEqual(runBoot({ broken: true }), { theme: undefined, shell: undefined, width: undefined, footer: undefined });
+  assert.deepEqual(runBoot({ broken: true }), { theme: undefined, shell: undefined, width: undefined, statusBar: undefined });
 });
 
 /** CSS の文字から、そのセレクタの塊の中の変数の値を読む */
@@ -124,20 +124,20 @@ test("面の 4 段階と重ねの割合（THEME_SURFACES・THEME_FILLS）は tok
 test("上の帯（信号機ボタンの行）は描かない: 本物の画面ではどの画面でもその場所は地と同じ色で、区切りの線もない", () => {
   // 地と少し違う色の面で描くと、React が描いた瞬間に帯の色だけが消えてちらつく
   assert.ok(!indexHtml.includes("boot-band"));
-  // 中身はサイドバーの欄と下の帯だけ
-  assert.ok(indexHtml.includes('<div id="root"><div class="boot-shell" aria-hidden="true"><div class="boot-sidebar"></div><div class="boot-footer"></div></div></div>'));
+  // 中身はサイドバーの欄とステータスバーだけ
+  assert.ok(indexHtml.includes('<div id="root"><div class="boot-shell" aria-hidden="true"><div class="boot-sidebar"></div><div class="boot-status-bar"></div></div></div>'));
 });
 
-test("下の帯の出し方: show・hover・hide をそのまま、未保存と知らない値は show（footerMode.ts の既定と同じ）", () => {
-  assert.equal(runBoot({}).footer, "show");
-  assert.equal(runBoot({ stored: { [FOOTER]: "hover" } }).footer, "hover");
-  assert.equal(runBoot({ stored: { [FOOTER]: "hide" } }).footer, "hide");
-  assert.equal(runBoot({ stored: { [FOOTER]: "big" } }).footer, "show");
+test("ステータスバーの出し方: show・hover・hide をそのまま、未保存と知らない値は show（statusBarMode.ts の既定と同じ）", () => {
+  assert.equal(runBoot({}).statusBar, "show");
+  assert.equal(runBoot({ stored: { [STATUS_BAR]: "hover" } }).statusBar, "hover");
+  assert.equal(runBoot({ stored: { [STATUS_BAR]: "hide" } }).statusBar, "hide");
+  assert.equal(runBoot({ stored: { [STATUS_BAR]: "big" } }).statusBar, "show");
 });
 
-test("骨組みの大きさは本物と同じ: 下の帯は AppFooter.css の 24px で横幅いっぱい、その分サイドバーが短い。幅 720px 以下のサイドバーは Sidebar.css の上限 40dvh", () => {
-  assert.match(footerCss, /\.app-footer \{[^}]*grid-column: 1 \/ -1;[^}]*height: 24px/);
-  assert.match(indexHtml, /\.boot-footer \{[^}]*left: 0;[^}]*height: 24px/);
+test("骨組みの大きさは本物と同じ: ステータスバーは StatusBar.css の 24px で横幅いっぱい、その分サイドバーが短い。幅 720px 以下のサイドバーは Sidebar.css の上限 40dvh", () => {
+  assert.match(statusBarCss, /\.status-bar \{[^}]*grid-column: 1 \/ -1;[^}]*height: 24px/);
+  assert.match(indexHtml, /\.boot-status-bar \{[^}]*left: 0;[^}]*height: 24px/);
   assert.match(indexHtml, /\.boot-sidebar \{ height: calc\(100% - 24px - 45px\); \}/);
   const media = indexHtml.slice(indexHtml.indexOf("@media (max-width: 720px)"));
   assert.match(media, /\.boot-sidebar \{[^}]*height: 40dvh/);

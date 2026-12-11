@@ -25,7 +25,7 @@ export function usePlanUsage(provider: ProviderId | undefined) {
   return { usage, refresh, refreshing };
 }
 
-/** いくつかの AI のプランの使用枠を引く関数（下の帯がどの AI を並べるかを決める。読み込みも頼む） */
+/** いくつかの AI のプランの使用枠を引く関数（ステータスバーがどの AI を並べるかを決める。読み込みも頼む） */
 export function usePlanUsages(providers: readonly ProviderId[]): (provider: ProviderId) => ProviderUsage | undefined {
   const stateOf = useKeyedStores(planUsageStore, providers);
   return (provider) => stateOf(provider).data;
@@ -114,7 +114,7 @@ function shortWindowEntry(
 }
 
 /**
- * 使用枠の名前（下の帯・使用状況・チャット欄のコンテキストの詳細・設定で同じ付け方）。
+ * 使用枠の名前（ステータスバー・使用状況・チャット欄のコンテキストの詳細・設定で同じ付け方）。
  * - 通常（short = false）: 組・モデル付きの枠（「5時間（Gemini）」「週（Fable）」）は「5時間 · Gemini」「週 · Fable」、ほかはそのまま。
  * - 1 行表示（short = true）: 「N時間」を「Nh」に短縮し、単独のモデル別週枠（「週（Fable）」）はモデル名だけ、それ以外の組付き枠は「G 5h」「G 週」等にする
  */
@@ -125,7 +125,7 @@ export function usageWindowLabel(w: Pick<UsageWindow, "label">, short = false): 
 }
 
 /**
- * フッターの 1 行表示に出す枠に絞る（情報なしの枠を省く）。
+ * ステータスバーの 1 行表示に出す枠に絞る（情報なしの枠を省く）。
  * すべての枠が情報なし（null）のときだけ空にならないよう元の並びをそのまま返す
  */
 function inlineUsageWindows<W extends Pick<UsageWindow, "utilization">>(windows: readonly W[]): readonly W[] {
@@ -134,7 +134,7 @@ function inlineUsageWindows<W extends Pick<UsageWindow, "utilization">>(windows:
 }
 
 /**
- * フッターの 1 行表示に並べる枠と短い名前を作る。
+ * ステータスバーの 1 行表示に並べる枠と短い名前を作る。
  * 情報なしの枠を省き、連続する同組は 2 つ目以降の組名を省く（一部の枠が省かれても複数期間の組は期間を消さない）
  */
 export function inlineUsageItems<W extends Pick<UsageWindow, "label" | "utilization">>(
@@ -161,8 +161,8 @@ function groupInlineWindows(
   return group.kind === "service" ? inlineUsageWindows(group.service.windows) : [];
 }
 
-/** 下の帯の使用状況が密か（3 AI 以上、または表示するメーターが 5 つ以上ならバーを常時省く） */
-export function isDenseFooterUsage(
+/** ステータスバーの使用状況が密か（3 AI 以上、または表示するメーターが 5 つ以上ならバーを常時省く） */
+export function isDenseStatusBarUsage(
   groups: readonly UsageGroup[],
   usageOf: (provider: ProviderId) => ProviderUsage | undefined,
 ): boolean {

@@ -1,4 +1,4 @@
-/* ==== 作業を止めたチャットの帯と下の帯のチップ（RestartResumeBanner・RestartResumeFooterButton） ==== */
+/* ==== 作業を止めたチャットの帯とステータスバーのチップ（RestartResumeBanner・RestartResumeStatusBarButton） ==== */
 @layer feature {
   /* 送信待ちの上の帯（RestartResumeBanner）: 決めるまで続けない・送らないことと、その場で決めるボタン。注意の色の薄い地 */
 
@@ -40,9 +40,9 @@
     --notice-radius: var(--radius);
   }
 
-  /* 下の帯の入口（決めていない再開）。注意の色（乗せた・押している間は下の帯のボタンの色） */
+  /* ステータスバーの入口（決めていない再開）。注意の色（乗せた・押している間はステータスバーのボタンの色） */
 
-  .restart-resume-footer.footer-button:where(:not(:hover, .active)) {
+  .restart-resume-status-bar.status-bar-button:where(:not(:hover, .active)) {
     color: var(--warn);
   }
 }

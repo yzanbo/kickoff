@@ -47,7 +47,7 @@ export const restartResumesStore = createStore<RestartResume[]>({ load: () => qu
 export const useRestartResumes = (): RestartResume[] => useStore(restartResumesStore).data ?? NONE;
 
 const dialogOpen = createCell(false);
-/** 確かめのダイアログを開いているか（メインのウィンドウの RestartResumeHost が描く。自動で開く・下の帯のボタンが開く） */
+/** 確かめのダイアログを開いているか（メインのウィンドウの RestartResumeHost が描く。自動で開く・ステータスバーのボタンが開く） */
 export const restartResumeDialog = {
   open: () => dialogOpen.set(true),
   close: () => dialogOpen.set(false),

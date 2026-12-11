@@ -15,7 +15,7 @@ import { openConnectionFor } from "@/features/ai/ui/connectionFocus";
 
 interface Props {
   service: ProviderUsage;
-  /** popover = 下の帯の詳細の中身（既定）、panel = 設定の「使用状況」のサービスの 1 まとまり */
+  /** popover = ステータスバーの詳細の中身（既定）、panel = 設定の「使用状況」のサービスの 1 まとまり */
   variant?: "popover" | "panel";
   /** 取り直しの失敗（popover だけ。更新に失敗しても直前の枠は残す） */
   error?: string;
@@ -28,7 +28,7 @@ export function ServiceUsageDetails({ service, variant = "popover", error, statu
   return variant === "panel" ? <ServicePanel service={service} status={status} /> : <ServicePopover service={service} error={error} />;
 }
 
-/** 下の帯の詳細の中身（プランの枠でない AI。プランの使用枠の AI は PlanUsageDetails） */
+/** ステータスバーの詳細の中身（プランの枠でない AI。プランの使用枠の AI は PlanUsageDetails） */
 function ServicePopover({ service, error }: { service: ProviderUsage; error?: string }) {
   return (
     <div className="usage-popover-body">

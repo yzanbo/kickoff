@@ -36,7 +36,7 @@ test("設定の画面: アプリの節 19 がいまの並びで重ならず、�
   assert.deepEqual(ids, ["usage", "display", "sidebar", "shortcuts", "connection", "ai", "chats", "snippets", "compact", "notes", "links", "voice", "notifications", "terminal", "browser", "mobile", "trash", "diagnostics", "about"]);
   assert.deepEqual(
     settingsItemsOf("display").map((i) => i.id),
-    ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.readingPrompt", "snippets.row", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.allViews", "shell.footerMode"],
+    ["settings.theme", "composer.compact", "conversation.fontSize", "conversation.wide", "chatPanel.tabRow", "chatPanel.viewButton", "conversation.headerRow", "conversation.headerBadge", "conversation.readingPrompt", "snippets.row", "subagents.openIn", "childChats.openIn", "childChats.create", "childChats.handoffVia", "childChats.handoffAfter", "notes.openIn", "chatList.stateChatsGrouping", "sidebar.allViews", "shell.statusBarMode"],
   );
 });
 
@@ -143,10 +143,10 @@ test("「全」の画面: 全プロジェクト・全ノート・全 GitHub・�
   assert.deepEqual(opens.map((c) => [c.title, "group" in c ? c.group : undefined]).sort(), [["全 DB を開く", "操作"], ["全 Docker を開く", "操作"], ["全 GitHub を開く", "操作"], ["全ノートを開く", "操作"], ["全プロジェクトを開く", "操作"], ["全変更を開く", "操作"]]);
 });
 
-test("下の帯: 項目 8 が前の帯の並び（左 7・右 1）で重ならない", async () => {
+test("ステータスバー: 項目 8 が前の並び（左 7・右 1）で重ならない", async () => {
   useTestContributions(registryContributions());
-  const { footerItems } = await import("@/foundation/ui/shell/points");
-  const side = (s: "start" | "end") => footerItems.items().filter((i) => i.side === s).map((i) => i.id);
+  const { statusBarItems } = await import("@/foundation/ui/shell/points");
+  const side = (s: "start" | "end") => statusBarItems.items().filter((i) => i.side === s).map((i) => i.id);
   assert.deepEqual(side("start"), ["settings", "connection", "offline", "toolNotices", "branch", "ports", "restartResume"]);
   assert.deepEqual(side("end"), ["usage"]);
 });

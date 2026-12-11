@@ -5,7 +5,7 @@ import { mixColor, parseColor } from "./color";
 
 /** 面の 4 段階と、重ねに使う文字の色 */
 export type ThemeSurfaces = {
-  /** 沈んだ地: サイドバーの囲い・タブの列・下の帯・コードのかたまり */
+  /** 沈んだ地: サイドバーの囲い・タブの列・ステータスバー・コードのかたまり */
   sunken: string;
   /** 地: ウィンドウ・囲いの中身・入力欄 */
   bg: string;

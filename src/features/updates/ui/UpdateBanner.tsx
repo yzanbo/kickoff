@@ -45,7 +45,7 @@ export function UpdateBanner() {
   );
 }
 
-/** 下の帯の ⚙ に重ねる印（新しいバージョンを入れるか飛ばすまで残す） */
+/** ステータスバーの ⚙ に重ねる印（新しいバージョンを入れるか飛ばすまで残す） */
 export function UpdateBadge() {
   const shown = useCell(updatesCell, (s) => s !== null && showsBadge(s.state));
   return shown ? <span className="update-badge" role="img" aria-label="新しいバージョンがあります" /> : null;

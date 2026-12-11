@@ -5,7 +5,7 @@ import type { ConnectionState } from "@/foundation/ui/api/serverConnection";
 const NOTICE_DELAY_MS = 2000;
 
 /**
- * 下の帯にサーバーとの接続のチップを出すか。つながっている間は出さない。つなぎ直し中（connecting）は、
+ * ステータスバーにサーバーとの接続のチップを出すか。つながっている間は出さない。つなぎ直し中（connecting）は、
  * つながらないまま NOTICE_DELAY_MS 経ってから出し、切れた（closed）ときはすぐ出す。一度出したら、つながるまで出したまま
  * （closed と connecting を行き来しても消えたり出たりしない）
  */

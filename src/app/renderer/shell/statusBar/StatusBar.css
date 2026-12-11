@@ -1,11 +1,11 @@
-/* ==== フッター ==== */
+/* ==== ステータスバー ==== */
 @layer feature {
-  .app-footer {
+  .status-bar {
     display: flex;
     grid-column: 1 / -1;
     align-items: center;
     gap: 16px;
-    /* 起動直後の骨組み index.html の .boot-footer と同じ値（app/bootScript.test.ts が確かめる） */
+    /* 起動直後の骨組み index.html の .boot-status-bar と同じ値（app/bootScript.test.ts が確かめる） */
     height: 24px;
     padding: 0 12px;
     border-top: 1px solid var(--border);
@@ -14,15 +14,15 @@
   }
 
   @media (max-width: 720px) {
-    .app-footer {
+    .status-bar {
       padding-bottom: env(safe-area-inset-bottom);
     }
   }
 
-  /* 下端に寄せたときだけ出す（設定の「表示」→「下の帯」）: 画面の上に重ね、ふだんは下端の 4px だけを残して透明にする（寄せると出る）。
+  /* 下端に寄せたときだけ出す（設定の「表示」→「ステータスバー」）: 画面の上に重ね、ふだんは下端の 4px だけを残して透明にする（寄せると出る）。
      乗せている間・キーでピントを移している間・中の詳細（接続・使用状況）を開いている間は出したまま */
 
-  .app-footer.auto-hide {
+  .status-bar.auto-hide {
     position: fixed;
     right: 0;
     bottom: 0;
@@ -35,30 +35,30 @@
       opacity var(--panel-motion-duration) var(--panel-motion-ease);
   }
 
-  .app-footer.auto-hide:hover,
-  :where(:root:not([data-modality="pointer"])) .app-footer.auto-hide:has(:focus-visible),
-  .app-footer.auto-hide:has([aria-expanded="true"]) {
+  .status-bar.auto-hide:hover,
+  :where(:root:not([data-modality="pointer"])) .status-bar.auto-hide:has(:focus-visible),
+  .status-bar.auto-hide:has([aria-expanded="true"]) {
     opacity: 1;
     transform: none;
   }
 
-  /* 左下の設定（歯車だけ）。フッターの高さに収まる大きさにする */
+  /* 左下の設定（歯車だけ）。ステータスバーの高さに収まる大きさにする */
 
-  .footer-settings {
+  .status-bar-settings {
     /* 上の機能の印（新しい版など）を右上に重ねる基準 */
     position: relative;
     flex: none;
     width: 24px;
-    /* 帯の上の線（1px）を除いた高さ。24px だと上下に 0.5px はみ出し、ウィンドウ全体に縦のスクロールバーが出る */
+    /* ステータスバーの上の線（1px）を除いた高さ。24px だと上下に 0.5px はみ出し、ウィンドウ全体に縦のスクロールバーが出る */
     height: 100%;
     margin-left: -6px;
   }
 
-  /* 下の帯の文字のボタン（接続・ターミナル） */
+  /* ステータスバーの文字のボタン（接続・ターミナル） */
 
-  .footer-button {
+  .status-bar-button {
     display: inline-flex;
-    /* 狭いウィンドウでも 2 行に折らない（詰めるのは右の使用状況。FooterUsage.css） */
+    /* 狭いウィンドウでも 2 行に折らない（詰めるのは右の使用状況。StatusBarUsage.css） */
     flex: none;
     align-items: center;
     gap: 5px;
@@ -72,8 +72,8 @@
     cursor: pointer;
   }
 
-  .footer-button:hover,
-  .footer-button.active {
+  .status-bar-button:hover,
+  .status-bar-button.active {
     color: var(--text);
     background: var(--fill-hover);
   }
@@ -86,11 +86,11 @@
 
   /* ネットワークにつながっていない・サーバーとの接続が切れた（黄。押せるチップは乗せても黄のまま） */
 
-  .footer-button.conn-down {
+  .status-bar-button.conn-down {
     color: var(--warn);
   }
 
-  .footer-offline {
+  .status-bar-offline {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -100,7 +100,7 @@
 
   /* 歯車のすぐ右に来ることもある（接続のチップはつながらないときだけ出す）ので、チップと同じだけ寄せる */
 
-  .footer-branch {
+  .status-bar-branch {
     margin-left: -6px;
     max-width: 220px;
     overflow: hidden;

@@ -1,4 +1,4 @@
-import "./FooterUsage.css";
+import "./StatusBarUsage.css";
 import { Fragment } from "react";
 import { providerCan } from "@shared/ai/providers";
 import type { ProviderStatus, UsageWindow } from "@shared/ai/types";
@@ -6,7 +6,7 @@ import { PLAN_USAGE_PROVIDERS, paysByCredits, paysOverage, type ProviderUsage } 
 import type { ProviderId } from "@shared/settings/types";
 import { useForegroundProvider } from "@/features/ai/ui/provider/chatProvider";
 import { providerLabel, statusOf } from "@/features/ai/ui/provider/providerChoice";
-import { idleTextOf, inlineUsageItems, isDenseFooterUsage, usePlanUsage, usePlanUsages } from "./usage";
+import { idleTextOf, inlineUsageItems, isDenseStatusBarUsage, usePlanUsage, usePlanUsages } from "./usage";
 import { UsageMeter } from "./UsageMeter";
 import { refreshServiceUsage, useServiceUsage } from "./serviceUsageStore";
 import { useAction } from "@/foundation/ui/hooks/useAction";
@@ -23,10 +23,10 @@ const OVERAGE_PROVIDER = PLAN_USAGE_PROVIDERS.find(paysOverage);
 const CREDITS_PROVIDER = PLAN_USAGE_PROVIDERS.find(paysByCredits);
 
 /**
- * 下の帯の右の使用状況。プランの枠の AI（Claude・Codex・Gemini。と、前に出しているチャットのほかの AI）を、AI ごとのまとまり（チップ ＋ 枠のメーター）で並べる。
+ * ステータスバーの右の使用状況。プランの枠の AI（Claude・Codex・Gemini。と、前に出しているチャットのほかの AI）を、AI ごとのまとまり（チップ ＋ 枠のメーター）で並べる。
  * まとまりごとに別のボタンで、押すとその AI の詳細を開く
  */
-export function FooterUsage() {
+export function StatusBarUsage() {
   const foreground = useForegroundProvider();
   const statuses = useProviders({ active: false }).data;
   const services = useServiceUsage();
@@ -36,13 +36,13 @@ export function FooterUsage() {
   const usageOf = (id: ProviderId) => (providerCan(id, "plan_usage") ? (planOf(id) ?? listed(id)) : listed(id));
   const groups = usageGroups({ foreground, statuses, usageOf });
   // 描画する PlanMeters と同じ planOf で数える（未取得の瞬間も表示と判定をそろえるため）
-  const dense = isDenseFooterUsage(groups, planOf);
+  const dense = isDenseStatusBarUsage(groups, planOf);
   useOverageToast(OVERAGE_PROVIDER && planOf(OVERAGE_PROVIDER)?.pay_as_you_go, CREDITS_PROVIDER && planOf(CREDITS_PROVIDER)?.pay_as_you_go);
   return (
-    <span className="footer-usages" data-dense={dense ? "" : undefined}>
+    <span className="status-bar-usages" data-dense={dense ? "" : undefined}>
       {groups.map((g, i) => (
         <Fragment key={g.provider}>
-          {i > 0 && <span className="footer-usage-sep" aria-hidden />}
+          {i > 0 && <span className="status-bar-usage-sep" aria-hidden />}
           <UsageGroupButton
             group={g}
             status={statusOf(statuses, g.provider)}
@@ -76,7 +76,7 @@ function UsageGroupButton({ group, status, loading, loadError }: {
       <button
         type="button"
         ref={anchor}
-        className={cx("footer-usage", detail.open && "active")}
+        className={cx("status-bar-usage", detail.open && "active")}
         title={`${name} の使用状況の詳細`}
         aria-label={`${name} の使用状況の詳細`}
         aria-haspopup="dialog"

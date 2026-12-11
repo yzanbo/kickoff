@@ -1,7 +1,7 @@
-// 左下の接続のチップの文（下の帯のチップと詳細の見出し）
+// 左下の接続のチップの文（ステータスバーのチップと詳細の見出し）
 import type { ConnectionState } from "@/foundation/ui/api/serverConnection";
 
-/** 下の帯のチップの文（チップはつながらないときだけ出す。open は詳細を開いたままつながったときだけ見える） */
+/** ステータスバーのチップの文（チップはつながらないときだけ出す。open は詳細を開いたままつながったときだけ見える） */
 const CONNECTION_LABELS: Record<ConnectionState, string> = {
   connecting: "Kickoff サーバーから切断（再接続中）",
   open: "Kickoff サーバーに接続済み",

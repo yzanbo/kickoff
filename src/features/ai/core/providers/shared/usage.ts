@@ -3,7 +3,7 @@ import type { UsageWindow } from "@shared/ai/types";
 import type { ProviderUsage } from "@shared/ai/usage";
 import type { ProviderId } from "@shared/settings/types";
 
-/** 使用枠は下の帯でも定期的に取るので、止まった CLI・SDK を待ち続けない */
+/** 使用枠はステータスバーでも定期的に取るので、止まった CLI・SDK を待ち続けない */
 export const USAGE_QUERY_TIMEOUT_MS = 8_000;
 
 /** 使用率を 0〜100 にそろえる */

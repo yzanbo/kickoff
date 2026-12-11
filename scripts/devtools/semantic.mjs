@@ -12,7 +12,7 @@ const STATE_ATTRS = ["aria-selected", "aria-current", "aria-pressed", "aria-expa
  * 毎回変わる中身の所（使用枠の割合・残り時間など、決まったデータの外の値を出す所）。物は残し、名前と中身は記録しない。
  * 揺れる所を見つけたら、ここに足す
  */
-const VOLATILE = [".footer-usage", ".usage-service"];
+const VOLATILE = [".status-bar-usage", ".usage-service"];
 
 /** 画面の中で動かす: 意味の記録を JSON の文字で返す */
 export const SEMANTIC_JS = `(() => {

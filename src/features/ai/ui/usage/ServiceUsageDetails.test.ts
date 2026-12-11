@@ -55,7 +55,7 @@ test("枠・アカウント・補足がなくても空白だけにせず理由�
 
 const panel = (usage: ProviderUsage) => renderToStaticMarkup(createElement(ServiceUsageDetails, { service: usage, variant: "panel" }));
 
-test("設定の Claude: 下の帯と同じ枠を出す。取れなければ理由、最新の取得の失敗は添える", () => {
+test("設定の Claude: ステータスバーと同じ枠を出す。取れなければ理由、最新の取得の失敗は添える", () => {
   const claude = service({ provider: "claude", plan: "max", account: null, notes: [], windows: [{ key: "five_hour", label: "5時間", utilization: null, resets_at: null }] });
   const ok = panel(claude);
   for (const text of ["Claude Code", "Max", "時点", "Claude から5時間の枠の情報が返っていません"]) assert.ok(ok.includes(text), text);

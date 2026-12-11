@@ -17,7 +17,7 @@ const MIN_INTERVAL_MS = 15_000;
 /** 読めなかったあと、自動で読み直すまでの間の上限（1 分ごとの読みを、続けて失敗するたびに倍に延ばしてここで止める） */
 const RETRY_MAX_MS = 30 * 60_000;
 
-/** プランの使用枠を下の帯に出し、1 分ごとと作業の終わりに読み直す AI（Claude・Codex・Gemini） */
+/** プランの使用枠をステータスバーに出し、1 分ごとと作業の終わりに読み直す AI（Claude・Codex・Gemini） */
 const isPlan = (id: ProviderId) => providerCan(id, "plan_usage");
 
 /** 続けて failures 回読めなかったあと、自動で読み直すまでの間（2 分・4 分・8 分…30 分） */

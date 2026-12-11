@@ -110,9 +110,9 @@ scripts/  docs/    道具と文書
 
 - 作業場所（本体のフォルダかワークツリーか）: git の実行・いちばん深い作業場所・`?worktree=` の解決・作る人の登録（`src/foundation/core/workplace/`）、型・選ぶ部品・色・ワークツリーの一覧（`src/foundation/ui/workplace/`）。
 - 開く・移動: ルーター・`open(行き先)`・別ウィンドウ・ウィンドウ間の知らせ（`src/foundation/ui/navigation/`）。外で開く・外部リンク（`src/foundation/ui/external/`）。
-- キーの登録の一覧（⌘K・キーの判定と表示。`src/foundation/ui/commands/`）。殻の拡張点（`appHosts`・`footerItems`。`src/foundation/ui/shell/`）。
+- キーの登録の一覧（⌘K・キーの判定と表示。`src/foundation/ui/commands/`）。殻の拡張点（`src/foundation/ui/shell/`）。
 - フォルダの中のファイルの操作（作る・名前を変える・動かす・ゴミ箱へ。ノート・ファイル・添付が同じ関数。`src/foundation/core/files/`）。
-- アプリの殻（配置・下の帯・別ウィンドウの入口）は `src/app/renderer/`。
+- アプリの殻（配置・ステータスバー・別ウィンドウの入口）は `src/app/renderer/`。
 
 ## 4. 共通の仕組み
 
@@ -142,7 +142,7 @@ scripts/  docs/    道具と文書
 | `commands` | 土台 `commands` | コマンド（⌘K・ショートカット・キーの表示） |
 | `paletteSources` | `palette` | ⌘K で探す対象 |
 | `settingsSections`・`settingsItems` | `settings` | 設定の節と項目 |
-| `footerItems`・`appHosts` | 土台 `shell` | 下の帯の項目・アプリの根に置く物 |
+| `statusBarItems`・`appHosts` | 土台 `shell` | ステータスバーの項目・アプリの根に置く物 |
 | `composerSlots` | `composer` | 入力欄の上の帯・ピル・道具・メニュー |
 | `messageActions`・`toolRowViews` | `conversation` | 発言の操作・ツールの行の中身 |
 | `aiToolViews`・`chatFileLinks` | `chat` | Kickoff の AI のツールの表示・ファイルのリンク |

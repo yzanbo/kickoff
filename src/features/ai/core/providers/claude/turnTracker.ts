@@ -79,7 +79,7 @@ export function createTurnTracker(resumeSessionId: string | null, now: () => Dat
           limited = true;
           limitResetsAt = resetTimeOf(msg.rate_limit_info.resetsAt) ?? limitResetsAt;
         }
-        // いま超過分で動いているか（意図せず課金していないかを下の帯で見せる）
+        // いま超過分で動いているか（意図せず課金していないかをステータスバーで見せる）
         const overage = overageInUseOf(msg.rate_limit_info);
         if (overage !== null) notes.overage = overage;
       }

@@ -1,4 +1,4 @@
-// 殻の拡張点: アプリの根に置く物（appHosts）・下の帯の項目（footerItems）・アプリのダイアログ（AppDialogMap・openAppDialog）。
+// 殻の拡張点: アプリの根に置く物（appHosts）・ステータスバーの項目（statusBarItems）・アプリのダイアログ（AppDialogMap・openAppDialog）。
 // ダイアログの種類と開くときに渡すものは、持ち主の機能が declare module "@/foundation/ui/shell/points" で AppDialogMap に足す
 import type { ComponentType, ReactNode } from "react";
 import { definePoint, type LazyPart } from "@/foundation/ui/points";
@@ -6,8 +6,8 @@ import { createSignal } from "@/foundation/ui/store";
 import { isPopoutWindow } from "@/foundation/ui/navigation/popout";
 import { onWindowMessage, postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 
-/** 下の帯の項目 */
-export interface FooterItem {
+/** ステータスバーの項目 */
+export interface StatusBarItem {
   id: string;
   side: "start" | "end";
   order: number;
@@ -17,8 +17,8 @@ export interface FooterItem {
   Fallback?: ComponentType;
   when?(): boolean;
 }
-/** 下の帯の項目（key は id、order で並べる） */
-export const footerItems = definePoint<FooterItem>("footerItems", { key: (i) => i.id, order: (a, b) => a.order - b.order });
+/** ステータスバーの項目（key は id、order で並べる） */
+export const statusBarItems = definePoint<StatusBarItem>("statusBarItems", { key: (i) => i.id, order: (a, b) => a.order - b.order });
 
 /** 機能が足していくアプリのダイアログの表（キーが種類、値が開くときに渡すもの。渡すものがなければ null） */
 export interface AppDialogMap {}

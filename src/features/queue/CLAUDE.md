@@ -5,7 +5,7 @@
 ## 地図
 - `core/routes.ts`: 起動したときの再開の確かめのルート（コアはこれだけ）
 - `ui/queueController.ts`: API `createQueueController`（`POST …/queue` の `commands`・`…/queue/send`）。`useQueue`・一覧の中は `useQueueActions()`
-- `ui/restartResume/`: 一覧と開いているか（`restartResumes.ts`・`restartResumeDialog`）・`RestartResumeHost`。下の帯のチップ `footerItems.ts`
+- `ui/restartResume/`: 一覧と開いているか（`restartResumes.ts`・`restartResumeDialog`）・`RestartResumeHost`。ステータスバーのチップ `statusBarItems.ts`
 - `@shared/chat/queueStops.ts`（止める印）・`QUEUE_ACTION_LOOKS`（挟む行の見た目）
 
 ## 決まり

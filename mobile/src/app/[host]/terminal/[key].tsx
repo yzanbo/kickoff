@@ -1,5 +1,5 @@
 // ターミナル: 本体のシェルに WebSocket でつなぎ（Mac の画面のタブと同じシェルにもつなげる）、WebView の中の xterm.js に描く。
-// 見るだけの端末は打てない（本体も入力を捨てる）。下の帯に、スマホのキーボードにないキー（Esc・Tab・Ctrl+C・矢印）
+// 見るだけの端末は打てない（本体も入力を捨てる）。画面の下のキーの行に、スマホのキーボードにないキー（Esc・Tab・Ctrl+C・矢印）
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
