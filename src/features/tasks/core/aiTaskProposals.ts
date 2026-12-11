@@ -42,7 +42,7 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
   const ref = (t: TaskRow) => taskRef(t, otherProjectName(self, project));
   switch (kind) {
     case "confirm_steps":
-      if (row && (d.service.tasks.stepCountOf(row.id).run?.total ?? 0) === 0)
+      if (row && d.service.tasks.runStepCount(row.id) === 0)
         throw new Error(`${ref(row)}のいまの回の実行のリストにはステップがまだありません。先に edit_task の add_step でステップを書いてから出してください（最後の行が完了条件）`);
       return { kind };
     case "edit_steps": {

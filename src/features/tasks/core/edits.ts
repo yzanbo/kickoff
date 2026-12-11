@@ -88,8 +88,6 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     if (step.round !== t.round) throw new Conflict("前の回のステップは変えられません");
     return step;
   };
-  /** いまの回の実行のリストのステップの数（実行待ちにできるか） */
-  const runSteps = (t: TaskRow): number => s.tasks.stepCountOf(t.id).run?.total ?? 0;
   const refOf = (t: TaskRow, refId: number): TaskRef => {
     const ref = s.tasks.refs.get(t.id, refId);
     if (!ref) throw new NotFound("参考資料が見つかりません");
@@ -122,7 +120,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
   async function confirm(project: Project, number: number, actor: Actor, opts: Except = {}): Promise<TaskRow> {
     const t = s.require(project, number);
     if (t.state !== "considering") throw new Conflict("検討中のタスクだけを実行待ちにできます");
-    if (runSteps(t) === 0) throw new Invalid("実行のステップを 1 つ以上書いてから実行待ちにしてください");
+    if (s.tasks.runStepCount(t.id) === 0) throw new Invalid("実行のステップを 1 つ以上書いてから実行待ちにしてください");
     const now = clock.iso();
     const row = s.tasks.update(t.id, { state: "ready", steps_confirmed_at: now, state_changed_at: now });
     s.records.events.add(t.id, actor, { kind: "state", from: "considering", to: "ready", reason: null });

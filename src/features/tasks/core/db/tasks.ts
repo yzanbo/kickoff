@@ -95,6 +95,10 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
     stepCountOf(taskId: number): RoundCounts {
       return Object.fromEntries((selectCountOf.all(taskId) as CountRow[]).map((r) => [r.kind, { total: r.total, checked: r.checked }]));
     },
+    /** 1 つのタスクの、いまの回の実行のリストのステップの数（0 なら実行待ちにできない。人が移すときと AI が確かめを出すときで同じ） */
+    runStepCount(taskId: number): number {
+      return (selectCountOf.all(taskId) as CountRow[]).find((r) => r.kind === "run")?.total ?? 0;
+    },
     /** タスクごとの、探す文（ステップの文と参考資料のメモ。プロジェクトのぶんを 2 つの問い合わせで引く） */
     searchTexts(projectId: number): Map<number, (string | null)[]> {
       const out = new Map<number, (string | null)[]>();
