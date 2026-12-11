@@ -100,6 +100,7 @@ export const newChatSchema = z
     new_worktree_branch: branchName.optional(),
     github: githubLinkSchema.optional(),
     provider: z.enum(PROVIDER_IDS).optional(),
+    task_number: z.number().int().positive().optional(),
   })
   .refine(hasContent, CONTENT_REQUIRED);
 

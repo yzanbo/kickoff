@@ -155,3 +155,25 @@ test("新しいチャットで頼む: いまあるワークツリーのフォル
   assert.match(errorOf(other), /このプロジェクトのワークツリーではありません/);
   assert.equal((await newChat(n, { text: "x", worktree_path: wt, new_worktree_branch: "task/x" })).status, 400);
 });
+
+test("チャットを作るときの task_number: 最初の作業の前に人が直につなぎ（文脈にタスクが入る）、状態は変えない。ないタスクは作る前に 404", async () => {
+  const { api, call, provider, projectId, create, confirm } = setupStart();
+  const n = await create("設計");
+  await confirm(n);
+  const before = (await api("GET /api/projects/:projectId/chats", { params: { projectId } })).body.length;
+  const made = await api("POST /api/projects/:projectId/chats", { params: { projectId }, body: { text: "相談", task_number: n } });
+  assert.equal(made.status, 201);
+  assert.deepEqual([made.body.task?.number, made.body.task?.link], [n, "direct"]);
+  await untilIdle({ call }, made.body.id);
+  assert.match(provider.lastTurnContext ?? "", /Kickoff のタスク「0001 設計」/);
+  const detail = (await api("GET /api/projects/:projectId/tasks/:number", { params: { projectId, number: n } })).body;
+  // 「＋」の新しいチャットは頼むボタンではないので、実行待ちのまま
+  assert.equal(detail.task.state, "ready");
+  const linked = detail.events.filter((e) => e.detail.kind === "chat_linked").at(-1);
+  assert.deepEqual([linked?.actor, linked?.detail], ["user", { kind: "chat_linked", chat_id: made.body.id, title: "相談" }]);
+
+  const missing = await api("POST /api/projects/:projectId/chats", { params: { projectId }, body: { text: "x", task_number: 99 } });
+  assert.equal(missing.status, 404);
+  assert.equal((await api("GET /api/projects/:projectId/chats", { params: { projectId } })).body.length, before + 1);
+  assert.equal((await api("POST /api/projects/:projectId/chats", { params: { projectId }, body: { text: "x", task_number: 0 } })).status, 400);
+});

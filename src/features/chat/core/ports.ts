@@ -101,3 +101,12 @@ export type RememberedSessionIds = (ids?: readonly string[], db?: DatabaseSync) 
  * 店のチャットの task は、読まれたときにこれで決める（登録がなければ null）
  */
 export type ChatTaskOf = (chat: Chat) => ChatTask | null;
+
+/**
+ * 作るチャットをタスクに直につなぐ（tasks が実装する。タスクの「＋」で始めた新しいチャット）。check は作る前の確かめ（タスクがなければ投げる。
+ * 作ってから断らないため）、link は作ったあと・最初の作業の前（最初の作業の文脈にタスクの中身が入るように）
+ */
+export interface ChatTaskLinker {
+  check(project: Project, number: number): void;
+  link(project: Project, number: number, chatId: number): void;
+}

@@ -1,6 +1,6 @@
 import "./TaskChats.css";
 import { useState, type MouseEvent } from "react";
-import { FileText, MessageSquare, MessagesSquare, PanelRight, X } from "lucide-react";
+import { FileText, MessageSquare, MessagesSquare, PanelRight, Plus, X } from "lucide-react";
 import { FILE_CHAT_NOTE } from "@shared/chat/chatTask";
 import { STATE_LOOKS } from "@shared/chat/stateLooks";
 import type { Chat } from "@shared/chat/types";
@@ -12,7 +12,7 @@ import { IconButton } from "@/foundation/ui/kit/IconButton";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { ChatLabel, ChatStateMark, openChat, useChatStates } from "@/features/chat/ui";
-import { unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
+import { openTaskChat, unlinkChatFromTask } from "@/features/tasks/ui/chatLinkActions";
 import { canUnlink, taskChatSections, type ChatTop } from "@/features/tasks/ui/taskChatModel";
 import type { TaskNav } from "@/features/tasks/ui/taskNav";
 import { ChatLinkButton } from "./ChatLinkButton";
@@ -66,7 +66,8 @@ function TopRows({ top, open, onToggle, ...actions }: RowActions & { top: ChatTo
 
 /**
  * 「チャット」の欄: 直につないだチャット（その下に子チャットを畳む）→ ファイルのチャット（はじめ畳む）→ アーカイブ済み（はじめ畳む）。
- * 「＋」でつなぎ、× か右クリックで外す。並びは知らせ chat で直り、入った・出たは 1 件を取り直す（stores）
+ * 「＋」でこのタスクにつながる新しいチャットを始め（送るとつながる）、🔗 でいまあるチャットをつなぎ、× か右クリックで外す。
+ * 並びは知らせ chat で直り、入った・出たは 1 件を取り直す（stores）
  */
 export function TaskChats({ nav, detail }: { nav: TaskNav; detail: TaskDetail }) {
   const fold = useFold("tasks", "detail:chats");
@@ -90,10 +91,17 @@ export function TaskChats({ nav, detail }: { nav: TaskNav; detail: TaskDetail })
       count={sections.count}
       open={fold.open}
       onToggle={fold.toggle}
-      actions={<ChatLinkButton projectId={projectId} task={task} />}
+      actions={
+        <>
+          <ChatLinkButton projectId={projectId} task={task} />
+          <IconButton icon={Plus} size="sm" iconSize={13} label="このタスクの新しいチャット" onClick={() => openTaskChat(projectId, task)} />
+        </>
+      }
     >
       {detail.chats.length === 0 && (
-        <p className="task-detail-note muted small">「＋」で同じプロジェクトのチャットをつなげます。つないだチャットの子チャットと、タスクのフォルダの中のファイルのチャットも、ここに並びます。</p>
+        <p className="task-detail-note muted small">
+          「＋」でこのタスクの新しいチャットを始め、鎖のボタンで同じプロジェクトのチャットをつなげます。つないだチャットの子チャットと、タスクのフォルダの中のファイルのチャットも、ここに並びます。
+        </p>
       )}
       {sections.direct.length > 0 && <ul className="task-chats">{tops(sections.direct)}</ul>}
       {sections.files.length > 0 && (

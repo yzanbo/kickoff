@@ -1,5 +1,5 @@
 import "./ChatLinkButton.css";
-import { Plus } from "lucide-react";
+import { Link } from "lucide-react";
 import { useState } from "react";
 import { TASK_LINK_LABELS, taskTitle } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
@@ -66,7 +66,7 @@ function ChatPickList({ projectId, task, onPick }: { projectId: number; task: Ta
 }
 
 /**
- * 「チャット」の欄の「＋」: 同じプロジェクトのチャット（子チャット・ノートのチャットも。このタスクにまだつながっていないもの）を選んで直につなぐ。
+ * 「チャット」の欄の 🔗（「＋」の左）: 同じプロジェクトのチャット（子チャット・ノートのチャットも。このタスクにまだつながっていないもの）を選んで直につなぐ。
  * 最後に動いた順で、名前とつながっているタスクの番号で探せる（候補の一覧のキー pickerKeys で選ぶ）。ほかのタスクにつながっていれば、つなぎ替えるか確かめる
  */
 export function ChatLinkButton({ projectId, task }: { projectId: number; task: TaskSummary }) {
@@ -78,7 +78,7 @@ export function ChatLinkButton({ projectId, task }: { projectId: number; task: T
   };
   return (
     <>
-      <IconButton ref={anchor} icon={Plus} size="sm" iconSize={13} label="チャットをつなぐ" aria-expanded={pop.open} onClick={pop.toggle} />
+      <IconButton ref={anchor} icon={Link} size="sm" iconSize={13} label="チャットをつなぐ" aria-expanded={pop.open} onClick={pop.toggle} />
       {pop.open && (
         <Popover anchor={anchor} align="end" label="つなぐチャット" title="つなぐチャット" className="task-chat-pick" onClose={pop.close}>
           <ChatPickList projectId={projectId} task={task} onPick={pick} />

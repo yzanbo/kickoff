@@ -1,5 +1,6 @@
 import { SquarePen } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from "react";
+import { taskTitle } from "@shared/chat/chatTask";
 import type { Attachment, Chat } from "@shared/chat/types";
 import type { ProviderId } from "@shared/settings/types";
 import { ChatProviderContext, ProviderPicker, useChatOptions } from "@/features/ai/ui";
@@ -43,7 +44,7 @@ export function NewChatPane({ draftKey, visible = true, onCreated, onProjectChan
 }
 
 function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit<Props, "draftKey" | "visible"> & { draft: NewChatDraft; visible: boolean }) {
-  const { key: draftKey, projectId, group, title, worktree, seed } = saved;
+  const { key: draftKey, projectId, group, title, worktree, seed, task } = saved;
   const { projectsById, loaded: projectsLoaded } = useProjects();
   // 右の欄の操作（流れの中のカードへ移ることがないので、受け取るだけ）
   const side: MutableRefObject<SidePanelHandle | null> = useRef(null);
@@ -129,6 +130,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
       attachments,
       group_id: group,
       github: seed?.github,
+      task_number: task?.number,
       ...(target.kind === "existing" ? { worktree_path: target.path } : target.kind === "new" ? { new_worktree_branch: target.branch } : {}),
     });
     // 新しいワークツリーを作ったときは、ブランチの一覧をすぐ取り直す
@@ -160,6 +162,7 @@ function NewChatForm({ draft: saved, visible, onCreated, onProjectChange }: Omit
           </div>
           <h1>{project?.name ?? ""}</h1>
           <p className="muted">調べもの・設計・実装・テストなど、AI に頼みたいことを書いて始めます</p>
+          {task && <p className="muted small">タスク {taskTitle(task)} につながっています（送ると、このタスクのチャットになります）</p>}
           {groupName && <p className="muted small">グループ「{groupName}」に追加されます</p>}
           {seed && <p className="muted small">聞くことを入力欄に入れました。直して送れます{groupBadge && !rowHidden ? "（作成先のグループは上で選べます）" : ""}</p>}
           {seed?.github && <p className="muted small">作るチャットは GitHub の #{seed.github.number} と結び付きます</p>}

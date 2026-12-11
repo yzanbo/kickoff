@@ -19,6 +19,8 @@ export interface NewChatBody extends MessageBody {
   github?: GitHubLink;
   /** 動かす AI（省けばプロジェクトの AI。作ったあとは変えない） */
   provider?: ProviderId;
+  /** 作ったらすぐ（最初の作業の前に）直につなぐタスクの番号（タスクの「＋」で始めた新しいチャット。つなぐのは tasks） */
+  task_number?: number;
 }
 
 /** 続きを送る・止めずに伝える指示（POST /api/chats/:chatId/messages） */

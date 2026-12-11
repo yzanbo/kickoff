@@ -4,19 +4,23 @@ import type { CandidateItem, PendingFolder, TaskSummary } from "@shared/tasks/ty
 import { MenuSub } from "@/foundation/ui/kit/MenuFlyout";
 import { menuGroups } from "@/foundation/ui/kit/menuParts";
 import { MenuItem, PopupMenu } from "@/foundation/ui/kit/PopupMenu";
+import { openTaskChat } from "@/features/tasks/ui/chatLinkActions";
 import { deleteTask, moveTaskState, setCandidateState, trashCandidateItem } from "@/features/tasks/ui/taskActions";
 import { stateActionsOf } from "@/features/tasks/ui/taskStateModel";
 import { addCandidateFolder, renameCandidateFolder, trashCandidateFolder } from "./candidateFolderActions";
 import { importLabelOf } from "./pendingModel";
 import type { ListMenuTarget, TaskListState } from "./useTaskList";
 
-/** タスクの行の右クリック: 開く・状態を移す・消す */
+/** タスクの行の右クリック: 開く・新しいチャット（このタスクにつながる。1 件の画面の「＋」と同じ）・状態を移す・消す */
 function TaskItems({ s, task }: { s: TaskListState; task: TaskSummary }) {
   const { projectId } = s;
   return menuGroups([
     [
       <MenuItem key="open" onSelect={() => s.openTask(task.number)}>
         開く
+      </MenuItem>,
+      <MenuItem key="chat" onSelect={() => openTaskChat(projectId, task)}>
+        新しいチャット
       </MenuItem>,
       <MenuSub key="state" label="状態を移す" menuLabel="状態を移す">
         {stateActionsOf(task).map((action) => (

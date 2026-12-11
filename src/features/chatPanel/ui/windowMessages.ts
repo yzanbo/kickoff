@@ -18,7 +18,7 @@ export type PanelOp =
 declare module "@/foundation/ui/navigation/windowBus" {
   interface WindowMessageMap {
     /** メインのウィンドウのプロジェクトのチャットのパネルに、文と添付を入れた新しいチャットのタブを開く（別ウィンドウの「AI に渡す」の「新しいチャットで始める」。openSeededChat） */
-    openSeededChat: { projectId: number; place: WorkplaceChoice; text: string; attachments: Attachment[]; link: GitHubLink | null };
+    openSeededChat: { projectId: number; place: WorkplaceChoice; text: string; attachments: Attachment[]; link: GitHubLink | null; task: { number: number; name: string } | null };
     /** サイドバーの別ウィンドウからの、メインのウィンドウのパネルを変える操作（下書き・チャットを分けて開く。@/features/panel/ui/state/panelMirror.ts の forwardPanelOp） */
     panelOp: PanelOp;
   }

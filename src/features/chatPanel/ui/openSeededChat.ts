@@ -6,6 +6,7 @@ import { parsePopout } from "@/foundation/ui/navigation/popout";
 import { postToMainWindow } from "@/foundation/ui/navigation/windowBus";
 import { choose } from "@/foundation/ui/kit/ask";
 import { panelKey } from "@/features/panel/ui";
+import type { NewChatDraft } from "@/features/composer/ui";
 import { openDraft, openNewChat } from "@/features/chatPanel/ui/drafts/panelDrafts";
 import { askNewWorktreeBranch } from "@/foundation/ui/workplace/WorkplacePicker";
 import type { WorkplaceChoice } from "@/foundation/ui/workplace/workplace";
@@ -38,23 +39,33 @@ export async function chooseWorkplace(projectId: number, branch: string): Promis
 /**
  * 文と添付を入れた新しいチャットのタブを、プロジェクトのチャットのパネルに開く（画面に出ていなければ、その画面へ移る）。
  * link は作るチャットに結び付ける issue・PR（text が空なら入力欄は空のまま。チェックアウトのあとの「ここで新しいチャット」）。
+ * task は送ったらつなぐタスク（タスクの「＋」。文も作業場所も選ばずに、入力欄が空のタブを開く）。
  * 別ウィンドウ（DB クライアントなど）の中からは、メインのウィンドウに頼む
  */
-export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: { text: string; attachments?: Attachment[]; link?: GitHubLink | null }) {
+export function openSeededChat(projectId: number, place: WorkplaceChoice, seed: { text: string; attachments?: Attachment[]; link?: GitHubLink | null; task?: SeedTask | null }) {
   if (parsePopout(location.hash)) {
-    postToMainWindow("openSeededChat", { projectId, place, text: seed.text, attachments: seed.attachments ?? [], link: seed.link ?? null });
+    postToMainWindow("openSeededChat", { projectId, place, text: seed.text, attachments: seed.attachments ?? [], link: seed.link ?? null, task: seed.task ?? null });
     return;
   }
   const panel = panelKey("kanban", projectId);
-  const key = openNewChat(
-    panel,
-    { projectId, ...(place.kind === "existing" ? { worktree: place.path } : {}) },
-    {
-      text: seed.text,
-      attachments: seed.attachments ?? [],
-      ...(seed.link ? { github: seed.link } : {}),
-      ...(place.kind === "new" ? { newWorktreeBranch: place.branch } : {}),
-    },
-  );
+  const target = { projectId, ...(place.kind === "existing" ? { worktree: place.path } : {}) };
+  // 文のない新しいチャット（タスクの「＋」）は、送信待ちから始めたときの案内（seed）を出さず、つなぐタスクだけを中身に入れる
+  const key =
+    seed.task && seed.text === "" && !seed.link && place.kind !== "new"
+      ? openNewChat(panel, target, undefined, { task: seed.task })
+      : openNewChat(
+          panel,
+          target,
+          {
+            text: seed.text,
+            attachments: seed.attachments ?? [],
+            ...(seed.link ? { github: seed.link } : {}),
+            ...(place.kind === "new" ? { newWorktreeBranch: place.branch } : {}),
+          },
+          seed.task ? { task: seed.task } : {},
+        );
   openDraft({ panel, key });
 }
+
+/** 送ったらつなぐタスク（下書きの task） */
+type SeedTask = NonNullable<NewChatDraft["task"]>;

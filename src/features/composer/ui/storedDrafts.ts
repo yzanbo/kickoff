@@ -25,6 +25,20 @@ export interface NewChatDraft {
   pinned?: boolean;
   /** 初めに入力欄に入れたもの（送信待ちの指示・GitHub から始めたとき。案内と結び付ける issue・新しいワークツリーに使う。chat の NewChatSeed と同じ形） */
   seed?: { text: string; attachments: Attachment[]; github?: GitHubLink; newWorktreeBranch?: string };
+  /** 送ったら最初の作業の前に直につなぐタスク（タスクの「＋」・一覧の右クリックの「新しいチャット」から始めた。名前は見せるだけ） */
+  task?: DraftTask;
+}
+
+/** 下書きをつなぐタスク（番号と、上に見せる名前） */
+export interface DraftTask {
+  number: number;
+  name: string;
+}
+
+/** 残しておいたつなぐタスク（形が合わなければ捨てる） */
+function parseDraftTask(value: unknown): DraftTask | undefined {
+  const t = value as Partial<DraftTask> | null | undefined;
+  return t && typeof t.number === "number" && Number.isSafeInteger(t.number) && t.number > 0 && typeof t.name === "string" ? { number: t.number, name: t.name } : undefined;
 }
 
 export const NO_DRAFTS: readonly NewChatDraft[] = [];
@@ -36,6 +50,8 @@ export function parseNewChatDrafts(value: unknown): readonly NewChatDraft[] | un
     const d = v as Partial<NewChatDraft> | null;
     if (!d || typeof d.key !== "string" || typeof d.projectId !== "number") return [];
     const attachments = parseAttachments(d.attachments);
-    return [{ ...d, key: d.key, projectId: d.projectId, text: typeof d.text === "string" ? d.text : "", attachments: attachments ? [...attachments] : undefined }];
+    const { task: storedTask, ...rest } = d;
+    const task = parseDraftTask(storedTask);
+    return [{ ...rest, key: d.key, projectId: d.projectId, text: typeof d.text === "string" ? d.text : "", attachments: attachments ? [...attachments] : undefined, ...(task ? { task } : {}) }];
   });
 }

@@ -1,9 +1,11 @@
-// チャットをタスクにつなぐ・外す（1 件の画面の「チャット」の欄と、チャットの右クリックで同じもの）。つなぎ替えは確かめてから、失敗はお知らせで出す
+// チャットをタスクにつなぐ・外す（1 件の画面の「チャット」の欄と、チャットの右クリックで同じもの）・タスクにつながる新しいチャットを始める。
+// つなぎ替えは確かめてから、失敗はお知らせで出す
 import { formatTaskNumber, TASK_LINK_LABELS, taskTitle } from "@shared/chat/chatTask";
 import type { Chat } from "@shared/chat/types";
 import { errorMessage } from "@shared/foundation/errors";
 import { confirm, reportFailure } from "@/foundation/ui/kit/ask";
 import { chatTitle } from "@/features/chat/ui";
+import { openSeededChat } from "@/features/chatPanel/ui";
 import { tasksApi } from "./api";
 import { putTaskDetail } from "./stores";
 
@@ -51,4 +53,13 @@ export async function unlinkChatFromTask(projectId: number, number: number, chat
   } catch (e) {
     failWith("チャットをタスクから外せませんでした", onFail)(e);
   }
+}
+
+/**
+ * タスクにつながる新しいチャットを始める（1 件の画面の「＋」・一覧の行の右クリックの「新しいチャット」）。そのプロジェクトのチャットのパネルに、
+ * 入力欄が空の新しいチャットのタブを開く。送ると最初の作業の前に人が直につなぐ（チャットのルートの task_number。作業場所と AI は送る前に
+ * 入力欄の下で選ぶ。頼み方の文は送らず、状態も移さない）
+ */
+export function openTaskChat(projectId: number, task: { number: number; name: string }): void {
+  openSeededChat(projectId, { kind: "main" }, { text: "", task: { number: task.number, name: task.name } });
 }
