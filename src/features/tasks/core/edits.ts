@@ -1,4 +1,4 @@
-// タスクの中身を変える（状態・取消の理由・タスク化・ステップ・参考資料・タスク候補の状態）。誰が変えたか（人・AI）を残す。
+// タスクの中身を変える（状態・取消の理由・ステップの確定・ステップ・参考資料・タスク候補の状態）。誰が変えたか（人・AI）を残す。
 // AI に許す範囲（確定したステップは足すだけ・聞かずに移せる状態など）は AI のツールが先に確かめ、ここは流れの決まりで確かめる
 import { webUrlOf } from "@shared/foundation/linkTarget";
 import type { Project } from "@shared/projects/types";
@@ -113,11 +113,11 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     return t;
   };
 
-  /** タスク化（検討中で、ステップが 1 つ以上あるとき。ステップを確定して実行待ちへ） */
+  /** 実行待ちにする（検討中で、ステップが 1 つ以上あるとき。ステップを確定して実行待ちへ） */
   async function confirm(project: Project, number: number, actor: Actor, opts: Except = {}): Promise<TaskRow> {
     const t = s.require(project, number);
-    if (t.state !== "considering") throw new Conflict("検討中のタスクだけをタスク化できます");
-    if (s.tasks.steps.list(t.id).length === 0) throw new Invalid("ステップを 1 つ以上書いてからタスク化してください");
+    if (t.state !== "considering") throw new Conflict("検討中のタスクだけを実行待ちにできます");
+    if (s.tasks.steps.list(t.id).length === 0) throw new Invalid("ステップを 1 つ以上書いてから実行待ちにしてください");
     const now = clock.iso();
     const row = s.tasks.update(t.id, { state: "ready", steps_confirmed_at: now, state_changed_at: now });
     s.records.events.add(t.id, actor, { kind: "state", from: "considering", to: "ready", reason: null });
@@ -126,7 +126,7 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
     return row;
   }
 
-  /** 状態を変える（人は流れの移り方、AI は実行待ち → 実行中だけ。検討中 → 実行待ちはタスク化。取消には理由が要る。取消から戻すと確定前に） */
+  /** 状態を変える（人は流れの移り方、AI は実行待ち → 実行中だけ。検討中 → 実行待ちはステップの確定。取消には理由が要る。取消から戻すと確定前に） */
   async function setState(project: Project, number: number, to: TaskState, actor: Actor, opts: Except & { reason?: string | null } = {}): Promise<TaskRow> {
     const t = s.require(project, number);
     if (t.state === to) return t;

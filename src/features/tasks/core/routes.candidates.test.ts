@@ -1,5 +1,5 @@
 // API のテスト: タスク候補の記録（入れた・名前や見出しを変えたのが人か AI か。「＋」とノートの一覧・Finder・チャットの文から。付いていく・消える・
-// 入れ直すと引き継がない・タスクにすると記録へ写す・控え）。AI が入れた・動かしたものは tools.proposals.test.ts、ほかのプロジェクトへ運ぶのは routes.transfer.test.ts、
+// 入れ直すと引き継がない・タスク化すると記録へ写す・控え）。AI が入れた・動かしたものは tools.proposals.test.ts、ほかのプロジェクトへ運ぶのは routes.transfer.test.ts、
 // 前の候補の状態・確かめを引き継がないのは routes.candidateLeftovers.test.ts
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -95,7 +95,7 @@ test("外で消した候補と同じ名前で入れ直すと、前の候補の�
   ]);
 });
 
-test("候補をタスクにすると、記録が元の人と時刻のまま 1 件の画面の記録に入り、そのあとに作ったことが続く。タスク候補の記録は消える", async () => {
+test("候補をタスク化すると、記録が元の人と時刻のまま 1 件の画面の記録に入り、そのあとに作ったことが続く。タスク候補の記録は消える", async () => {
   const { api, projectId, add, board, moveNote, clock, eventsOf } = setupCandidate();
   await add("通知の音を選べる", "設定");
   await clock.advance(60_000);
@@ -113,7 +113,7 @@ test("候補をタスクにすると、記録が元の人と時刻のまま 1 �
     ],
   );
   assert.deepEqual((await board()).candidates, []);
-  // 同じ名前で入れ直しても、タスクにした候補の記録は出ない
+  // 同じ名前で入れ直しても、タスク化した候補の記録は出ない
   assert.deepEqual(eventsOf(await add("通知の音", "設定")), [["user", { kind: "added", path: "設定/通知の音.md" }]]);
 });
 

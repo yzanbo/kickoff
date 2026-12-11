@@ -57,7 +57,7 @@ export interface TaskSummary {
   state_changed_at: string;
   /** 取消の理由（取消でなくても、最後に書いた理由を残す。次に取消にするときの下書き。書かれていなければ null） */
   cancel_reason: string | null;
-  /** ステップを確定した時刻（null = 確定前。タスク化で入り、取消から戻すと消える） */
+  /** ステップを確定した時刻（null = 確定前。実行待ちにするときに入り、取消から戻すと消える） */
   steps_confirmed_at: string | null;
   steps_total: number;
   steps_checked: number;
@@ -157,7 +157,7 @@ export const PROPOSAL_KINDS = ["confirm_steps", "edit_steps", "done", "cancel", 
 export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
 /** 確かめの押すボタンの文（［〜にする］） */
 export const PROPOSAL_KIND_LABELS: Record<ProposalKind, string> = {
-  confirm_steps: "タスク化する",
+  confirm_steps: "実行待ちにする",
   edit_steps: "ステップを変える",
   done: "完了にする",
   cancel: "取消にする",
@@ -223,7 +223,7 @@ export type TaskEventDetail =
   | { kind: "ref_added"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
   | { kind: "ref_memo"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null; memo: string | null }
   | { kind: "ref_removed"; ref_kind: TaskRefKind; target: string; title: string | null; project: string | null }
-  /** タスク候補にあったときの記録（タスクにしたとき、タスク候補の記録を元の人と時刻のまま写したもの。中身は CandidateEventDetail と同じ） */
+  /** タスク候補にあったときの記録（タスク化したとき、タスク候補の記録を元の人と時刻のまま写したもの。中身は CandidateEventDetail と同じ） */
   | { kind: "candidate_added"; path: string }
   | { kind: "candidate_moved"; from: string; to: string };
 

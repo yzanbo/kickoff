@@ -22,7 +22,7 @@ export const TASK_MARKS: readonly { mark: string; state: TaskState }[] = [
 /** 番号付きのフォルダの名前（4 桁以上の番号・「_」・名前） */
 const TASK_FOLDER = /^(\d{4,})_(.+)$/;
 
-/** フォルダの名前を番号と名前に分ける（番号付きでなければ null = タスクにしないフォルダ） */
+/** フォルダの名前を番号と名前に分ける（番号付きでなければ null = タスクでないフォルダ） */
 export function parseTaskFolder(folder: string): { number: number; name: string } | null {
   const m = TASK_FOLDER.exec(folder);
   if (!m) return null;

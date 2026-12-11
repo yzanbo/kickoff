@@ -87,7 +87,7 @@ export const forgetTask = (projectId: number, number: number): void => boardStor
 /** 操作の応答の候補を一覧に入れる */
 export const putCandidateItem = (projectId: number, item: CandidateItem): void => boardStore.update(projectId, (board) => withCandidateItem(board, item));
 
-/** タスクにした・ゴミ箱に入れた候補を一覧から外す */
+/** タスク化した・ゴミ箱に入れた候補を一覧から外す */
 export const forgetCandidateItem = (projectId: number, path: string): void => boardStore.update(projectId, (board) => withoutCandidateItem(board, path));
 
 /**

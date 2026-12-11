@@ -7,7 +7,7 @@ import { pathOrInside } from "@/foundation/core/db/common";
 import { tx } from "@/foundation/core/db/tx";
 import { taskEventsTable, taskProposalsTable } from "@/features/tasks/core/schema";
 
-/** タスク候補の記録の種類を、タスクにしたあとの記録の種類へ（中身は同じ形のまま写す） */
+/** タスク候補の記録の種類を、タスク化したあとの記録の種類へ（中身は同じ形のまま写す） */
 const TASK_EVENT_OF_CANDIDATE = { added: "candidate_added", moved: "candidate_moved" } as const satisfies Record<CandidateEventDetail["kind"], TaskEventDetail["kind"]>;
 
 /** 状態の移り変わり（控えに書き、控えから戻す） */
@@ -102,7 +102,7 @@ export function createTaskRecords(db: DatabaseSync, clock: Pick<Clock, "iso">) {
           for (const h of history) writeEvent(taskId, "state", h.actor, { from: h.from, to: h.to, reason: h.reason }, h.at);
         });
       },
-      /** タスク候補の記録を、元の人と時刻のまま写す（タスクにしたとき。記録は ID の順に読むので、作ったことの記録より先に呼ぶ） */
+      /** タスク候補の記録を、元の人と時刻のまま写す（タスク化したとき。記録は ID の順に読むので、作ったことの記録より先に呼ぶ） */
       fromCandidate(taskId: number, list: readonly CandidateEvent[]): void {
         tx(db, () => {
           for (const e of list) {

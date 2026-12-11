@@ -18,7 +18,7 @@ function setupStart(features: readonly FeatureName[] = ["tasks"]) {
   const events: BusEvent[] = [];
   t.bus.subscribe((e) => events.push(e));
   const create = async (name: string, project = projectId) => (await t.api("POST /api/projects/:projectId/tasks", { params: { projectId: project }, body: { name } })).body.task.number as number;
-  /** ステップを 1 つ足してタスク化する（実行待ちに） */
+  /** ステップを 1 つ足して実行待ちにする */
   const confirm = async (number: number) => {
     await t.api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number }, body: { text: "作る" } });
     await t.api("POST /api/projects/:projectId/tasks/:number/confirm", { params: { projectId, number } });

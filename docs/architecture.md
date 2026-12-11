@@ -270,12 +270,13 @@ scripts/  docs/    道具と文書
 | 共通のノート | `common_notes_dir` | どのプロジェクトにも属さないノート。フォルダ（既定 `_common`）は共通の作業フォルダと別 |
 | ノートの置き場 / AI に見せないノート | `NoteArea`・`NOTE_AREAS`（`ai_hidden`） | 後者はデータのフォルダの中。AI に渡さない |
 | タスク | `TaskSummary`・表 `tasks`・`TASK_ROOT` | ノートの `タスク/` の番号付きのフォルダと DB の情報の組。番号が ID |
-| タスク候補 | `CandidateItem`・`CANDIDATE_FOLDER` | タスクにする前の思いつき（1 つの .md）。置き場は `タスク/タスク候補/`。番号はない |
+| タスク候補 | `CandidateItem`・`CANDIDATE_FOLDER` | タスク化する前の思いつき（1 つの .md）。置き場 `タスク/タスク候補/`。番号なし |
 | タスクの状態 | `TaskState`・`canMove` | 検討中・実行待ち・実行中・完了・取消。戻すのは人 |
-| ステップ / タスク化 | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定して実行待ちへ |
+| タスク化 | `create_task` | タスクを作る（候補から・AI に頼んで）。検討中になる |
+| ステップ / 実行待ちにする | `TaskStep` / `steps_confirmed_at` | やる順の区切り（AI の ToDo とは別）/ ステップを確定する |
 | 控え | `TASK_BACKUP_FILE`・`writeTaskBackup` | 管理の情報をフォルダに書き出した隠しファイル。正は DB |
 | 取り込み待ち | `PendingFolder` | `タスク/` にあって DB にない番号付きのフォルダ |
-| 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせず DB に残す（承認とは別） |
+| 確かめ | `TaskProposal`・表 `task_proposals` | AI が出し、人が押すと変わる。AI を待たせない（承認とは別） |
 | タスクの記録 | `TaskEvent`・表 `task_events` | 変わったことの履歴（人か AI か・いつ） |
 | タスクのつながり / タスクのチャット | `ChatTask`・`TaskLink`・表 `task_chats` / `chatsOf` | チャットが入る 1 つのタスク。直につなぐか親から引き継ぐ / 直につないだ・その子孫・フォルダの中のノートのチャット（ファイルのチャット。外せない） |
 | タスク別 / タスクなし | まとめ方 `task` / `untasked` | つないだタスクで見出しに分ける / どのタスクにもつながっていないチャット |

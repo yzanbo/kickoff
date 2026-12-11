@@ -61,11 +61,11 @@ test("確かめ: まだ押されていないものは毎回、押した結果は
   await link(n, chatId);
   await send(chatId);
   const id = proposalIdOf(await call("propose_task", { kind: "confirm_steps", number: n }))!;
-  assert.match(await send(chatId), new RegExp(`- まだ押されていない確かめ（押すのは利用者）:\\n  - タスク 0001 の「タスク化する」（確かめ ID: ${id}）`));
+  assert.match(await send(chatId), new RegExp(`- まだ押されていない確かめ（押すのは利用者）:\\n  - タスク 0001 の「実行待ちにする」（確かめ ID: ${id}）`));
 
   await accept(id);
   const told = await send(chatId);
-  assert.match(told, new RegExp(`- 前に送ったあとの確かめの結果:\\n  - タスク 0001 の「タスク化する」（確かめ ID: ${id}）→ 利用者が押しました`));
+  assert.match(told, new RegExp(`- 前に送ったあとの確かめの結果:\\n  - タスク 0001 の「実行待ちにする」（確かめ ID: ${id}）→ 利用者が押しました`));
   assert.match(told, /- 状態: 実行待ち（ステップは確定済み）/);
   assert.ok(!told.includes("まだ押されていない確かめ"));
   assert.ok(!(await send(chatId)).includes("確かめの結果"), "伝えたあとは出さない");
@@ -73,7 +73,7 @@ test("確かめ: まだ押されていないものは毎回、押した結果は
   // 同じタスクにあとからつないだチャットは、前に送ったときが分からないので最近のものを伝える
   const later = await start();
   await link(n, later);
-  assert.match(await send(later), /- 最近の確かめの結果（前に伝えたものを含むことがあります）:\n  - タスク 0001 の「タスク化する」/);
+  assert.match(await send(later), /- 最近の確かめの結果（前に伝えたものを含むことがあります）:\n  - タスク 0001 の「実行待ちにする」/);
 });
 
 test("タスクにつながっていないチャットにも、自分が出した確かめ（タスク候補）を伝える", async () => {

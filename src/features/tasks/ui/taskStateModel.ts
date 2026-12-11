@@ -5,7 +5,7 @@ import type { GitWorktree } from "@shared/foundation/workplace";
 import { canMove, restoreTarget } from "@shared/tasks/flow";
 import type { TaskSummary } from "@shared/tasks/types";
 
-/** confirm = タスク化（ステップを確定して実行待ちへ）・start = 実行中へ・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く）・restore = 完了・取消から戻す */
+/** confirm = 実行待ちにする（ステップを確定する）・start = 実行中へ・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く）・restore = 完了・取消から戻す */
 export type StateActionKind = "confirm" | "start" | "done" | "cancel" | "restore";
 
 export interface StateAction {
@@ -17,15 +17,15 @@ export interface StateAction {
   disabled: string | null;
 }
 
-/** タスク化を押せない理由（ステップがない。状態のメニューと AI の確かめで同じ） */
-export const NEED_STEPS = "ステップを 1 つ以上書くとタスク化できます";
+/** 「実行待ちにする」を押せない理由（ステップがない。状態のメニューと AI の確かめで同じ） */
+export const NEED_STEPS = "ステップを 1 つ以上書くと実行待ちにできます";
 
-/** いまの状態から人が移せる先（流れの順。取消はいつも最後）。タスク化はステップが 1 つ以上あるときだけ押せる */
+/** いまの状態から人が移せる先（流れの順。取消はいつも最後）。実行待ちにするのはステップが 1 つ以上あるときだけ押せる */
 export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">): StateAction[] {
   const back = restoreTarget(task.state);
   const actions: StateAction[] = [];
   if (task.state === "considering" && canMove(task.state, "ready")) {
-    actions.push({ kind: "confirm", to: "ready", label: "タスク化する", disabled: task.steps_total === 0 ? NEED_STEPS : null });
+    actions.push({ kind: "confirm", to: "ready", label: "実行待ちにする", disabled: task.steps_total === 0 ? NEED_STEPS : null });
   }
   if (back !== "running" && canMove(task.state, "running")) actions.push({ kind: "start", to: "running", label: "実行中にする", disabled: null });
   if (canMove(task.state, "done")) actions.push({ kind: "done", to: "done", label: "完了にする…", disabled: null });

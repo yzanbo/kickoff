@@ -130,7 +130,7 @@ export function taskListText(input: {
   const notes = [input.query ? `「${input.query}」で探した結果` : null, input.closedHidden > 0 ? `完了・取消の ${input.closedHidden} 件は除いています（include_closed: true で出します）` : null].filter(Boolean);
   const lines = [`プロジェクト「${input.project}」のタスク${notes.length > 0 ? `（${notes.join("。")}）` : ""}:`];
   lines.push(...(input.tasks.length > 0 ? input.tasks.map(taskListLine) : ["- なし"]));
-  lines.push(`タスク候補（タスクにする前の思いつき。フォルダ: \`${input.candidateDir}\`。path はここからの相対パス）:`, ...(input.candidates.length > 0 ? input.candidates.map(candidateListLine) : ["- なし"]));
+  lines.push(`タスク候補（タスク化する前の思いつき。フォルダ: \`${input.candidateDir}\`。path はここからの相対パス）:`, ...(input.candidates.length > 0 ? input.candidates.map(candidateListLine) : ["- なし"]));
   if (input.pendingFolders > 0) lines.push(`取り込み待ちのフォルダが ${input.pendingFolders} つあります（取り込むのは利用者。ツールパネルの「タスク」で）。`);
   return lines.join("\n");
 }
@@ -168,7 +168,7 @@ function nextStepHint(v: AiTaskView): string | null {
   const t = v.summary;
   switch (t.state) {
     case "considering":
-      return "- 検討中のタスクです。実行を頼まれたら、先にステップを下書きして、タスク化の確かめ（propose_task の confirm_steps）を出してください。";
+      return "- 検討中のタスクです。実行を頼まれたら、先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。";
     case "ready":
       return "- 実行待ちのタスクです。作業を始めるときは edit_task の start で実行中にしてください。";
     case "running":
@@ -183,7 +183,7 @@ function nextStepHint(v: AiTaskView): string | null {
 const USAGE_LINES = [
   "- ステップを 1 つ終えたら、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
   "- ステップは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。",
-  "- タスク化・完了・取消・戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。",
+  "- 実行待ちにする・完了・取消・戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。",
 ];
 
 /**

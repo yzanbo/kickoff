@@ -27,7 +27,7 @@ test("自分の行に task_id があれば直のつながり。null の行はタ
   assert.equal(resolveChatTask([chat(1, { note_path: "タスク/0001_設計/設計.md" })], readsOf({ 1: null })), null);
 });
 
-test("タスクのフォルダの中のノートのチャットはファイルのつながり（タスク候補・フォルダそのもの・タスクにしていないフォルダは除く）", () => {
+test("タスクのフォルダの中のノートのチャットはファイルのつながり（タスク候補・フォルダそのもの・番号のないフォルダは除く）", () => {
   assert.deepEqual(resolveChatTask([chat(1, { note_path: "タスク/0001_設計/設計.md" })], readsOf()), { task_id: 10, link: "file" });
   assert.deepEqual(resolveChatTask([chat(1, { note_path: "タスク/0001_設計/図/全体.md" })], readsOf()), { task_id: 10, link: "file" });
   assert.equal(resolveChatTask([chat(1, { note_path: "タスク/タスク候補/案.md" })], readsOf()), null);

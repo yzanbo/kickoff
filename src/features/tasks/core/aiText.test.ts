@@ -73,7 +73,7 @@ test("指示に添える文脈: タスクのチャットは中身・確かめ・
   assert.match(text, /- まだ押されていない確かめ（押すのは利用者）:\n {2}- タスク 0063 の「完了にする」（確かめ ID: 7）/);
   assert.match(text, /- 前に送ったあとの確かめの結果:\n {2}- タスク 0063 の「完了にする」（確かめ ID: 6）→ 利用者が押しました/);
   assert.match(text, /check_step/);
-  // 全部チェックした実行中は完了の確かめを、検討中はタスク化を、完了は戻すかを聞くよう添える
+  // 全部チェックした実行中は完了の確かめを、検討中は実行待ちにするかを、完了は戻すかを聞くよう添える
   const allChecked = running({ summary: { ...running().summary, steps_checked: 2 } });
   assert.match(taskContext({ task: { view: allChecked, link: "direct" }, otherPending: [], results: { list: [], recent: true } }) ?? "", /全部チェック済みです。.*propose_task の done/);
   const considering = { ...running(), summary: makeTaskSummary(1) };
@@ -114,7 +114,7 @@ test("ツールの結果: 一覧は除いた数・探した文・タスク候補
     [
       "プロジェクト「p」のタスク（「設計」で探した結果。完了・取消の 2 件は除いています（include_closed: true で出します））:",
       "- 0063 設計［検討中］",
-      "タスク候補（タスクにする前の思いつき。フォルダ: `/notes/タスク/タスク候補`。path はここからの相対パス）:",
+      "タスク候補（タスク化する前の思いつき。フォルダ: `/notes/タスク/タスク候補`。path はここからの相対パス）:",
       "- なし",
       "取り込み待ちのフォルダが 1 つあります（取り込むのは利用者。ツールパネルの「タスク」で）。",
     ].join("\n"),

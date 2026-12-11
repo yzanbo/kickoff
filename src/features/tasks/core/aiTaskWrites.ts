@@ -36,7 +36,7 @@ type EditTaskInput = {
 
 /** 実行中にできないときの理由（実行待ちでないタスク。移せるのは人の確かめ。label は taskRef） */
 function startRefused(row: TaskRow, label: string): string {
-  if (row.state === "considering") return `${label}は検討中です。先にステップを下書きして、タスク化の確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
+  if (row.state === "considering") return `${label}は検討中です。先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）を出してください（実行待ちにするのは利用者）。`;
   return `${label}は${TASK_STATE_LABELS[row.state]}です。続けるなら、戻す確かめ（propose_task の restore）を出してください（戻すのは利用者）。`;
 }
 
@@ -98,8 +98,8 @@ export function createTaskWrites(d: TaskToolDeps) {
       const name = input.name?.trim() || null;
       const from = input.from_candidate?.trim() || null;
       if ((name === null) === (from === null)) throw new Error("name か from_candidate のどちらか 1 つを渡してください");
-      if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は完了・取消なので、タスクにできません（戻すのは利用者）`);
-      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」からタスクを作る` : `タスク「${name}」を作る`);
+      if (from !== null && (await d.service.candidateItem(project, from)).state !== "open") throw new Error(`タスク候補「${from}」は完了・取消なので、タスク化できません（戻すのは利用者）`);
+      await approveTaskWrite(d, turn, self, project, TASK_TOOLS.create, input, from !== null ? `タスク候補「${from}」をタスク化する` : `タスク「${name}」を作る`);
       const row = await d.structure.create(project, from !== null ? { from_candidate: from } : { name: name! }, "ai");
       return `${taskRef(row, otherProjectName(self, project))}を作りました（検討中。フォルダ: \`${d.service.folderPathOf(project, row.folder)}\`）。番号と名前を利用者に伝えてください。このチャットでこのタスクの作業をするなら、link_chat でつないでください。`;
     },

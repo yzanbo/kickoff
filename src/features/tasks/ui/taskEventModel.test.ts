@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { eventText, candidateMoveText } from "./taskEventModel";
 
 test("記録の文: 作った・取り込んだ・名前を変えた", () => {
-  assert.equal(eventText({ kind: "created", from_candidate: "サイドバー/思いつき.md" }), "タスク候補の「思いつき」からタスクにした");
+  assert.equal(eventText({ kind: "created", from_candidate: "サイドバー/思いつき.md" }), "タスク候補の「思いつき」からタスク化した");
   assert.equal(eventText({ kind: "created", from_candidate: null }), "タスクを作った");
   assert.equal(eventText({ kind: "imported", from_backup: true }), "控えから取り込んだ");
   assert.equal(eventText({ kind: "imported", from_backup: false }), "フォルダを取り込んだ");
@@ -21,7 +21,7 @@ test("記録の文: チャットのつなぎと確かめの結果", () => {
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: false, left_project: false }), "チャット「調べる」を外した");
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: true, left_project: false }), "チャット「調べる」をほかのタスクへつなぎ替えた");
   assert.equal(eventText({ kind: "chat_unlinked", chat_id: 1, title: "調べる", moved: false, left_project: true }), "チャット「調べる」をほかのプロジェクトへ移したので外れた");
-  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「タスク化する」を押した");
+  assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "confirm_steps", result: "accepted" }), "確かめ「実行待ちにする」を押した");
   assert.equal(eventText({ kind: "proposal", proposal_id: 3, proposal: "done", result: "rejected" }), "確かめ「完了にする」をしないにした");
 });
 

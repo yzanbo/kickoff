@@ -20,7 +20,7 @@ test("覚えたフォルダがあればそれ。名前が変わっていれば�
   assert.equal(r.found.get(2), "0002_新しい名前");
   assert.equal(r.found.get(3), "番号のない名前");
   assert.equal(r.found.get(4), null);
-  // 番号のないフォルダはタスクにしない（取り込み待ちにも出さない）
+  // 番号のないフォルダはタスクとして読まない（取り込み待ちにも出さない）
   assert.deepEqual(r.pending, []);
 });
 

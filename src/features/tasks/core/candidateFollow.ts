@@ -48,7 +48,7 @@ export function createCandidateFollow(s: TaskService) {
   };
 
   return {
-    /** タスク候補のフォルダから出た（ゴミ箱へ入れた・タスク候補のフォルダの外やほかのプロジェクトへ動かした・タスクにした） */
+    /** タスク候補のフォルダから出た（ゴミ箱へ入れた・タスク候補のフォルダの外やほかのプロジェクトへ動かした・タスク化した） */
     left(project: Project, rel: string): void {
       forget(project, rel);
       void s.backupCandidate(project);

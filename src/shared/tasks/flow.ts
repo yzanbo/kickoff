@@ -2,7 +2,7 @@
 import type { TaskState } from "@shared/chat/chatTask";
 import type { CandidateState, ProposalPayload } from "./types";
 
-/** 人が移せる先（検討中 → 実行待ちはタスク化。完了からは実行中へ、取消からは検討中へ戻す） */
+/** 人が移せる先（検討中 → 実行待ちはステップの確定。完了からは実行中へ、取消からは検討中へ戻す） */
 const MOVES: Record<TaskState, readonly TaskState[]> = {
   considering: ["ready", "cancelled"],
   ready: ["running", "cancelled"],

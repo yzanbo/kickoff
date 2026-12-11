@@ -51,7 +51,7 @@ export const TASK_PROMPT_PLACEHOLDERS: readonly { key: string; meaning: string }
  */
 export const DEFAULT_TASK_PROMPTS: Record<TaskPromptKind, string> = {
   research:
-    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を調べてください。フォルダの .md と参考資料を読み、分かったことと決めることを .md に書き足します。やることはステップの下書きにして（edit_task の add_step）、まとまったらタスク化の確かめ（propose_task の confirm_steps）を出してください。コードはまだ変えません。",
+    "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を調べてください。フォルダの .md と参考資料を読み、分かったことと決めることを .md に書き足します。やることはステップの下書きにして（edit_task の add_step）、まとまったら実行待ちにする確かめ（propose_task の confirm_steps）を出してください。コードはまだ変えません。",
   execute:
     "ノートフォルダの「{フォルダ}」にあるタスク {番号}「{名前}」を実行してください。仕様はフォルダの .md、やることはタスクのステップです。ステップの順に進め、1 つ終えるたびに check_step でチェックを入れます。区切りごとに日本語の「種類: 内容」でコミットし、フックは飛ばしません。進みはフォルダの .md の更新記録に書きます。画面は開発版で確かめ、終わったら止めます。push と PR は聞いてから行います。",
   continue:

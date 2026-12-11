@@ -24,7 +24,7 @@ function setupTasks(opts: { clock?: ReturnType<typeof manualClock> } = {}) {
   return { ...t, notesDir, root, projectId, board, detail, create, patch, readBackup };
 }
 
-test("タスク候補に入れた候補をタスクにする: 次の番号のフォルダへ .md が移り、検討中・記録・控えができ、知らせ tasks が出る", async () => {
+test("タスク候補に入れた候補をタスク化する: 次の番号のフォルダへ .md が移り、検討中・記録・控えができ、知らせ tasks が出る", async () => {
   const { api, bus, projectId, root, board, create, readBackup } = setupTasks();
   const events: BusEvent[] = [];
   bus.subscribe((e) => events.push(e));
@@ -75,7 +75,7 @@ test("タスク候補に入れた候補をタスクにする: 次の番号のフ
   assert.equal((await create({ name: "  " })).status, 400);
 });
 
-test("ステップを書いてタスク化し、実行・完了へ進める。取消には理由が要り、取消から戻すとタスク化し直すまで確定前", async () => {
+test("ステップを書いて実行待ちにし、実行・完了へ進める。取消には理由が要り、取消から戻すと実行待ちにし直すまで確定前", async () => {
   const { api, projectId, create, patch, detail, readBackup } = setupTasks();
   await create({ name: "流れ" });
   const step = (text: string, after?: number | null) => api("POST /api/projects/:projectId/tasks/:number/steps", { params: { projectId, number: 1 }, body: { text, after } });
@@ -199,7 +199,7 @@ test("タスクを消すとフォルダをゴミ箱へ入れ、番号は使い�
   assert.equal((await create({ name: "三つ目" })).body.task.number, 3);
 });
 
-test("タスク候補を完了・取消にする・戻す（取消には理由。戻しても理由は残す。完了の候補はタスクにできない）", async () => {
+test("タスク候補を完了・取消にする・戻す（取消には理由。戻しても理由は残す。完了の候補はタスク化できない）", async () => {
   const { api, projectId, root, board, create } = setupTasks();
   const added = (await api("POST /api/projects/:projectId/candidates", { params: { projectId }, body: { title: "候補", heading: "見出し" } })).body;
   assert.equal(added.path, "見出し/候補.md");

@@ -37,7 +37,7 @@ async function loadClosingChoices(projectId: number, number: number): Promise<Cl
 export async function addCandidateItem(projectId: number): Promise<CandidateItem | null> {
   const answer = await prompt({
     title: "タスク候補を入れる",
-    message: "思いついたことを、まずここに書いておけます。タイトルの .md を作って開きます。タスクにするかは、あとで決められます。",
+    message: "思いついたことを、まずここに書いておけます。タイトルの .md を作って開きます。タスク化するかは、あとで決められます。",
     label: "タイトル",
     maxLength: TASK_NAME_MAX,
     confirmLabel: "入れる",
@@ -52,7 +52,7 @@ export async function addCandidateItem(projectId: number): Promise<CandidateItem
   }
 }
 
-/** 候補をタスクにする（次の番号のフォルダへ .md を移して検討中に）。作ったタスクを返す */
+/** 候補をタスク化する（次の番号のフォルダへ .md を移して検討中に）。作ったタスクを返す */
 export async function candidateToTask(projectId: number, item: CandidateItem): Promise<TaskDetail | null> {
   // .md がフォルダへ移るので、開いている書きかけを先に聞く
   if (!(await confirmLeaveNote(projectId, "notes", candidateNotePath(item.path)))) return null;
@@ -62,7 +62,7 @@ export async function candidateToTask(projectId: number, item: CandidateItem): P
     putTaskDetail(projectId, detail);
     return detail;
   } catch (e) {
-    return report("タスクにできませんでした", e);
+    return report("タスク化できませんでした", e);
   }
 }
 
@@ -87,7 +87,7 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 }
 
 /**
- * 状態を移す（タスク化は確定の API、完了は確かめ、取消は理由を聞く）。変えたあとの 1 件を返す。
+ * 状態を移す（実行待ちは確定の API、完了は確かめ、取消は理由を聞く）。変えたあとの 1 件を返す。
  * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）。
  * confirmed: 「完了にしますか？」の知らせのボタンから（もう聞いたので、添える選びがなければ確かめない）
  */

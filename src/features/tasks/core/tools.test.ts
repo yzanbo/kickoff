@@ -112,7 +112,7 @@ test("edit_task: 確定前はステップを書く・直す・消す、確定し
   );
   await assert.rejects(call("edit_task", { kind: "edit_step", number: n, step_id: 999, text: "x" }), /ステップ ID 999 はありません/);
   await assert.rejects(call("edit_task", { kind: "add_step", number: n }), /kind: add_step には text が要ります/);
-  await assert.rejects(call("edit_task", { kind: "start", number: n }), /検討中です。先にステップを下書きして、タスク化の確かめ（propose_task の confirm_steps）/);
+  await assert.rejects(call("edit_task", { kind: "start", number: n }), /検討中です。先にステップを下書きして、実行待ちにする確かめ（propose_task の confirm_steps）/);
 
   await confirm(n);
   await assert.rejects(call("edit_task", { kind: "edit_step", number: n, step_id: first, text: "x" }), /確定済みなので、AI は書き換えません。propose_task の edit_steps（replace）/);

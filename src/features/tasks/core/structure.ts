@@ -112,7 +112,7 @@ export function createTaskStructure(d: TaskStructureDeps) {
         if (body.from_candidate !== undefined) {
           fromRel = body.from_candidate;
           const item = await s.candidateItem(project, fromRel);
-          if (item.state !== "open") throw new Conflict("完了・取消の候補は、戻してからタスクにしてください");
+          if (item.state !== "open") throw new Conflict("完了・取消の候補は、戻してからタスク化してください");
           name = safeTaskName(item.name);
           candidateEvents = item.events;
         } else name = safeTaskName(body.name);

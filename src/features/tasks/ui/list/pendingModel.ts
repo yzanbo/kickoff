@@ -2,8 +2,8 @@
 import { taskTitle } from "@shared/chat/chatTask";
 import type { PendingFolder, TaskImportResult } from "@shared/tasks/types";
 
-/** 行のボタンの文（控えがあれば控えのとおりに戻し、なければ印の状態か検討中でタスクにする） */
-export const importLabelOf = (p: Pick<PendingFolder, "backup">): string => (p.backup ? "控えから戻す" : "タスクにする");
+/** 行のボタンの文（控えがあれば控えのとおりに戻し、なければ印の状態か検討中で取り込む） */
+export const importLabelOf = (p: Pick<PendingFolder, "backup">): string => (p.backup ? "控えから戻す" : "取り込む");
 
 /** 取り込めるもの（同じ番号のタスクがあるものを除く） */
 export const importableOf = (list: readonly PendingFolder[]): PendingFolder[] => list.filter((p) => !p.duplicate);

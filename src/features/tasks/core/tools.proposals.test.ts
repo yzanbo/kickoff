@@ -37,7 +37,7 @@ test("propose_task: 出した確かめは待たせずに残り、結果に確か
   await assert.rejects(call("propose_task", { kind: "confirm_steps", number: n }), /ステップがまだありません。先に edit_task の add_step/);
   const s1 = await addStep(n, "調べる");
   const first = await call("propose_task", { kind: "confirm_steps", number: n, note: "ステップが揃いました" });
-  assert.match(first, /^タスク 0001 の「タスク化する」（確かめ ID: \d+）を出しました。押すのは利用者です/);
+  assert.match(first, /^タスク 0001 の「実行待ちにする」（確かめ ID: \d+）を出しました。押すのは利用者です/);
   const firstId = proposalIdOf(first)!;
   const pending = (await detail(n)).proposals;
   assert.deepEqual(
@@ -186,14 +186,14 @@ test("共通のチャット: ほかのプロジェクトのタスクは番号の
   const { chatId, call } = await chatWithTools(common.id);
 
   const proposed = await call("propose_task", { kind: "confirm_steps", number: n, project: "p" });
-  assert.match(proposed, /^タスク p 0001 の「タスク化する」（確かめ ID: \d+）を出しました/);
+  assert.match(proposed, /^タスク p 0001 の「実行待ちにする」（確かめ ID: \d+）を出しました/);
   await assert.rejects(call("check_step", { number: n, step_id: 999, project: "p" }), /タスク p 0001「設計」にステップ ID 999 はありません/);
   assert.match(await call("edit_task", { kind: "add_step", number: own, text: "まとめる" }), /^タスク 0001「共通の作業」にステップ「まとめる」/);
 
   // 送るたびの指示に添える確かめも、ほかのプロジェクトのものは名前を付ける
   await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });
   await untilIdle(t, chatId);
-  assert.match(provider.lastTurnContext ?? "", new RegExp(`  - タスク p 0001 の「タスク化する」（確かめ ID: ${proposalIdOf(proposed)}）`));
+  assert.match(provider.lastTurnContext ?? "", new RegExp(`  - タスク p 0001 の「実行待ちにする」（確かめ ID: ${proposalIdOf(proposed)}）`));
 });
 
 test("参考資料のタスク: 共通のチャットは ref_project でほかのプロジェクトのタスクも足せ（書く先がほかのプロジェクトなら聞く）、read_task は読み手から見た番号で出す。プロジェクトのチャットはほかを指せず、名前も見ない", async () => {

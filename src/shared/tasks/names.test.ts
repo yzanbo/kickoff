@@ -10,7 +10,7 @@ test("番号は 4 桁にそろえ、4 桁を超えたらそのまま。フォル
   assert.equal(taskFolderName(63, "ツールパネルでタスクを管理する"), "0063_ツールパネルでタスクを管理する");
 });
 
-test("番号付きのフォルダだけを読む（4 桁以上の番号と「_」と名前。0 や番号のない名前はタスクにしない）", () => {
+test("番号付きのフォルダだけを読む（4 桁以上の番号と「_」と名前。0 や番号のない名前はタスクとして読まない）", () => {
   assert.deepEqual(parseTaskFolder("0063_ツールパネル"), { number: 63, name: "ツールパネル" });
   assert.deepEqual(parseTaskFolder("10000_大きい番号"), { number: 10000, name: "大きい番号" });
   assert.deepEqual(parseTaskFolder("0043_【取消】名前_下線も残す"), { number: 43, name: "【取消】名前_下線も残す" });

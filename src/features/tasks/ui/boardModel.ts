@@ -74,7 +74,7 @@ export function withCandidateItem(board: TaskBoard, item: CandidateItem): TaskBo
   return { ...board, exists: true, candidates, candidate_headings: headings };
 }
 
-/** タスクにした・ゴミ箱に入れた候補を一覧から外す（見出しは残す） */
+/** タスク化した・ゴミ箱に入れた候補を一覧から外す（見出しは残す） */
 export function withoutCandidateItem(board: TaskBoard, path: string): TaskBoard {
   return board.candidates.some((i) => i.path === path) ? { ...board, candidates: board.candidates.filter((i) => i.path !== path) } : board;
 }

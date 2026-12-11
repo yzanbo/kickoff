@@ -86,7 +86,7 @@ export function useTaskList(nav: TaskNav) {
       const item = await addCandidateItem(projectId);
       if (item) openCandidate(item);
     },
-    /** 候補をタスクにして、その 1 件の画面を開く */
+    /** 候補をタスク化して、その 1 件の画面を開く */
     makeTask: async (item: CandidateItem) => {
       const detail = await candidateToTask(projectId, item);
       if (detail) nav.openTask(detail.task.number);

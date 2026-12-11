@@ -85,7 +85,7 @@ export const TASK_TOOLS = {
   list: aiToolViewOf("mcp__kickoff_chat__list_tasks", "タスクの一覧を見る", describeListTasks),
   read: aiToolViewOf("mcp__kickoff_chat__read_task", "タスクを読む", numberOf),
   candidate: aiToolViewOf("mcp__kickoff_chat__edit_candidate", "タスク候補を変える", describeEditCandidate),
-  create: aiToolViewOf("mcp__kickoff_chat__create_task", "タスクを作る", describeCreateTask),
+  create: aiToolViewOf("mcp__kickoff_chat__create_task", "タスク化する", describeCreateTask),
   edit: aiToolViewOf("mcp__kickoff_chat__edit_task", "タスクを変える", (input) => joinParts(numberOf(input), labelOf(TASK_EDIT_KIND_LABELS, input.kind))),
   check: aiToolViewOf("mcp__kickoff_chat__check_step", "ステップにチェック", (input) => joinParts(numberOf(input), typeof input.step_id === "number" ? `ステップ ${input.step_id}` : "") + (input.checked === false ? "（外す）" : "")),
   link: aiToolViewOf("mcp__kickoff_chat__link_chat", "チャットをタスクにつなぐ", (input) => numberOf(input) + (input.action === "unlink" ? "（外す）" : "")),

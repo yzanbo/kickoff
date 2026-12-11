@@ -25,7 +25,7 @@ type ProposeTaskInput = {
 
 /** いまの状態で出せないときに添える、出せる場合と次にすること */
 const WHEN_APPLIES: Record<ProposalKind, string> = {
-  confirm_steps: "タスク化できるのは検討中のタスクだけ",
+  confirm_steps: "実行待ちにできるのは検討中のタスクだけ",
   edit_steps: "確定したステップを変えられるのは実行待ち・実行中のタスクだけ",
   done: "完了にできるのは実行中のタスクだけ。作業を始めるときは edit_task の start で実行中にする",
   cancel: "取消にできるのは検討中・実行待ち・実行中のタスクだけ",

@@ -41,7 +41,7 @@ export const taskContract = {
   "PATCH /api/projects/:projectId/tasks/:number": route<TaskPatch, TaskDetail>(),
   /** タスクを消す（フォルダを Kickoff のゴミ箱へ入れ、管理の情報を消す。つないだチャットは消さない。番号は使い直さない） */
   "DELETE /api/projects/:projectId/tasks/:number": empty(),
-  /** タスク化（ステップを確定して実行待ちに。検討中で、ステップが 1 つ以上あるときだけ） */
+  /** 実行待ちにする（ステップを確定する。検討中で、ステップが 1 つ以上あるときだけ） */
   "POST /api/projects/:projectId/tasks/:number/confirm": route<never, TaskDetail>(),
   "POST /api/projects/:projectId/tasks/:number/steps": route<NewStepBody, TaskDetail>({ status: 201 }),
   /** ids の順に並べ直す（書いていないものは後ろに続ける） */

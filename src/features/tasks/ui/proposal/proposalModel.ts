@@ -14,7 +14,7 @@ export function proposalQuestion(p: TaskProposal, task: Pick<TaskSummary, "state
   const candidate = p.candidate_path === null ? "" : `${candidateTargetName(p.candidate_path, project)}を`;
   switch (p.payload.kind) {
     case "confirm_steps":
-      return "タスク化しますか？";
+      return "ステップを確定して実行待ちにしますか？";
     case "edit_steps":
       return "確定したステップを変えますか？";
     case "done":
@@ -44,7 +44,7 @@ export const asksReason = (p: TaskProposal): boolean => p.payload.kind === "canc
 export const closesTask = (p: TaskProposal): boolean => p.payload.kind === "done" || p.payload.kind === "cancel";
 
 /**
- * 押せない理由（押せれば null）: 済んだ確かめ・取消の理由が空・ステップのないタスク化。
+ * 押せない理由（押せれば null）: 済んだ確かめ・取消の理由が空・ステップのない「実行待ちにする」。
  * ステップの数は 1 件の画面が届いてから数える（届く前は数えず、押せばコアが確かめる）
  */
 export function acceptBlock(p: TaskProposal, input: { reason: string; steps: number | null }): string | null {

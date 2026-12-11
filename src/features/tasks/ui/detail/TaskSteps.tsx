@@ -44,7 +44,7 @@ export function TaskSteps({ projectId, detail }: { projectId: number; detail: Ta
   const progress = stepProgress(detail.task.steps_checked, detail.task.steps_total);
   return (
     <FoldSection look={FOLD_ROW} icon={ListChecks} label={progress ? `ステップ ${progress}` : "ステップ"} open={fold.open} onToggle={fold.toggle}>
-      {s.steps.length === 0 && <p className="task-detail-note muted small">やる順に区切りを書きます。最後の行が完了条件です。ステップが 1 つ以上あるとタスク化（実行待ち）にできます。</p>}
+      {s.steps.length === 0 && <p className="task-detail-note muted small">やる順に区切りを書きます。最後の行が完了条件です。ステップが 1 つ以上あると実行待ちにできます。</p>}
       {s.steps.length > 0 && (
         <ol className="task-steps">
           {s.steps.map((step, i) => (

@@ -101,7 +101,7 @@ CREATE TABLE task_prompts (
 /**
  * タスク候補の記録（v10）。Kickoff の操作（「＋」・ノートの一覧・AI のツールなど。人か AI かはノートの操作の知らせの by）で入れた・名前や見出しを
  * 変えたときだけ残す（外（Finder・エディタ・AI のファイルの書き込み）で置いた・変えたものは残さない）。path はいまのタスク候補のフォルダからの相対パスで、
- * inbox_items と同じく候補に付いていき、タスク候補のフォルダから出ると消える（タスクにしたときは task_events へ写す）。detail の中のパスは、そのときのもの
+ * inbox_items と同じく候補に付いていき、タスク候補のフォルダから出ると消える（タスク化したときは task_events へ写す）。detail の中のパスは、そのときのもの
  */
 export const TASKS_SCHEMA_V10 = `
 CREATE TABLE inbox_events (

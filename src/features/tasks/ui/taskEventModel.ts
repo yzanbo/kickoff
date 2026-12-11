@@ -36,7 +36,7 @@ export function candidateMoveText(from: string, to: string): string {
 export function eventText(detail: TaskEventDetail): string {
   switch (detail.kind) {
     case "created":
-      return detail.from_candidate ? `タスク候補の「${candidateItemName(detail.from_candidate)}」からタスクにした` : "タスクを作った";
+      return detail.from_candidate ? `タスク候補の「${candidateItemName(detail.from_candidate)}」からタスク化した` : "タスクを作った";
     case "imported":
       return detail.from_backup ? "控えから取り込んだ" : "フォルダを取り込んだ";
     case "state":
