@@ -51,7 +51,7 @@ export interface WorktreesDeps {
   workplaceMove: Pick<WorkplaceMoveApi, "move">;
 }
 
-export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoved" | "onChanged"> {
+export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoving" | "onRemoved" | "onChanged"> {
   /** ワークツリーを作る（新しく作ったときだけ実行環境を整える。PR の取り出しが使う） */
   create: WorktreeService["create"];
   /** 実行環境（ポートの帯・Docker の組の名前。チャットの AI とターミナルには PORT を渡す） */
@@ -136,6 +136,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       aiFinish,
       stores,
       cleanups,
+      onRemoving: worktreeEvents.onRemoving,
       onRemoved: worktreeEvents.onRemoved,
       onChanged: worktreeEvents.onChanged,
       mergeChecks: {

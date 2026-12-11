@@ -90,6 +90,8 @@ export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "pu
   });
   // ワークツリーを消した・戻したら、その PR の知らせ・印を作り直す（GitHub には聞き直さない）
   deps.worktrees.onChanged(() => prWatch.recomputeAll());
+  // 消している間は、その知らせを「片付け中」にする
+  deps.worktrees.onRemoving((e) => prWatch.setCleaning(e.project_id, e.path, e.removing));
   // ワークツリーの後始末の「取り込み済みか」に、マージ済みの PR を足す（PR の最後のコミットが手元の先と同じか祖先なら取り込み済み）
   deps.worktrees.mergeChecks.register({ mergedPull: env.mergedPr ?? askMergedPr });
   // プロジェクトの GitHub の連携・アーカイブを変えたら、ワークツリーの PR の見張りをそのプロジェクトだけ聞き直す（待たない）

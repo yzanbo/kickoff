@@ -2,7 +2,7 @@
 import type { Chat } from "@shared/chat/types";
 import { PR_STATE_LABELS, prStateOf } from "@shared/git/prState";
 import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
-import { removalNotes } from "@shared/worktrees/removal";
+import { removalNotes } from "./removal";
 
 /** ワークツリーの扱い（both = ワークツリーとブランチを消す / worktree = ワークツリーだけ消す / keep = 残す。名前は削除の確認と同じ） */
 export const PR_WORKTREE_ACTIONS = ["both", "worktree", "keep"] as const;
@@ -17,8 +17,11 @@ export const PR_CHAT_ACTION_LABELS: Record<PrChatAction, string> = { archive: "�
 /** 知らせの見出し（「PR #12 がマージされました」） */
 export const prNoticeTitle = (notice: WorktreePrNotice) => `PR #${notice.pr.number} が${notice.pr.state === "MERGED" ? "マージされました" : "マージされずに閉じられました"}`;
 
-/** 印の短い名前 */
-export const prNoticeMarkLabel = (notice: WorktreePrNotice) => PR_STATE_LABELS[prStateOf(notice.pr.state, false)];
+/** 消している間の印の名前（押せない。済めば印ごと消え、失敗すれば「マージ済み」「閉じた」に戻る） */
+export const PR_NOTICE_CLEANING_LABEL = "片付け中";
+
+/** 印の短い名前（「マージ済み」「閉じた」。消している間は「片付け中」） */
+export const prNoticeMarkLabel = (notice: WorktreePrNotice) => (notice.cleaning ? PR_NOTICE_CLEANING_LABEL : PR_STATE_LABELS[prStateOf(notice.pr.state, false)]);
 
 /** ワークツリーの扱いの初めの値（マージされたら片付け、閉じられたら作業を失わないようブランチは残す。ブランチのないワークツリーはフォルダだけ） */
 export const defaultWorktreeAction = (notice: WorktreePrNotice): PrWorktreeAction => (notice.pr.state === "MERGED" ? "both" : "worktree");

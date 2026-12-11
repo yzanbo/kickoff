@@ -42,6 +42,7 @@ export function noticesFor(
       branch: w.branch,
       pr: { number: latest.number, title: latest.title, url: latest.url, state: latest.state },
       dismissed: opts.dismissed.has(latest.number),
+      cleaning: false,
     });
   }
   return notices;
@@ -77,6 +78,8 @@ export class WorktreePrWatch {
   private readonly notices = new Map<number, WorktreePrNotice[]>();
   /** プロジェクトごとに最後に取った PR の一覧と、手元のブランチのプッシュ先の持ち主（ワークツリーを消したときの作り直しに使う） */
   private readonly prs = new Map<number, { prs: BranchPullRequest[]; headOwner: string }>();
+  /** 消している途中のワークツリー（`プロジェクト:フォルダ`。知らせの cleaning。作り直しても付け直す） */
+  private readonly cleaning = new Set<string>();
   /** 5 分ごと（始めたらすぐ 1 回）。ウィンドウに戻ったときの取り直しは 30 秒以内ならまとめる */
   private readonly poller: Poller;
 
@@ -132,6 +135,14 @@ export class WorktreePrWatch {
     await this.check(project, true).catch(() => undefined);
   }
 
+  /** そのワークツリーを消し始めた・消し終えた（知らせを「片付け中」にする・戻す） */
+  setCleaning(projectId: number, folder: string, on: boolean) {
+    const key = `${projectId}:${folder}`;
+    if (on) this.cleaning.add(key);
+    else this.cleaning.delete(key);
+    this.set(projectId, this.notices.get(projectId) ?? []);
+  }
+
   /** 確認を閉じた（同じ PR では確認を出し直さない） */
   dismiss(projectId: number, prNumber: number) {
     this.opts.store.prNotices.dismiss(projectId, prNumber);
@@ -182,8 +193,9 @@ export class WorktreePrWatch {
   }
 
   /** 知らせを入れ替え、変わったときだけ配る */
-  private set(projectId: number, notices: WorktreePrNotice[]) {
+  private set(projectId: number, list: WorktreePrNotice[]) {
     const before = this.notices.get(projectId) ?? [];
+    const notices = list.map((n) => ({ ...n, cleaning: this.cleaning.has(`${projectId}:${n.worktree}`) }));
     if (notices.length === 0) this.notices.delete(projectId);
     else this.notices.set(projectId, notices);
     if (JSON.stringify(before) !== JSON.stringify(notices)) this.opts.publish({ type: "worktree_prs", project_id: projectId, notices });

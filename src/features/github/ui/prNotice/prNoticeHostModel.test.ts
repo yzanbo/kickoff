@@ -1,15 +1,11 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { WorktreePrNotice } from "@shared/git/types";
+import { makeWorktreePrNotice } from "@shared/git/testing";
 import { nextAutoNotice, requestedNotice } from "./prNoticeHostModel";
 
-const worktreePrNotice = ({ number, dismissed = false }: { number: number; dismissed?: boolean }): WorktreePrNotice => ({
-  project_id: 1,
-  worktree: `/repo-worktrees/b${number}`,
-  branch: `b${number}`,
-  pr: { number, title: `PR ${number}`, url: `https://github.com/o/r/pull/${number}`, state: "MERGED" },
-  dismissed,
-});
+const worktreePrNotice = ({ number, dismissed = false, cleaning = false }: { number: number; dismissed?: boolean; cleaning?: boolean }) =>
+  makeWorktreePrNotice(number, { dismissed, cleaning });
 const keyOf = (n: WorktreePrNotice) => `${n.project_id}:${n.pr.number}`;
 
 test("ひとりでに開くのは、まだ閉じていない・このウィンドウでまだ開いていない最初の知らせ", () => {
@@ -30,4 +26,11 @@ test("印から頼まれたら、閉じた知らせも開き直す。一覧か�
   assert.equal(requestedNotice([a], keyOf(a), keyOf), a);
   assert.equal(requestedNotice([a], "1:99", keyOf), null);
   assert.equal(requestedNotice([a], null, keyOf), null);
+});
+
+test("片付け中の知らせは、ひとりでにも印からも開かない", () => {
+  const cleaning = worktreePrNotice({ number: 2, cleaning: true });
+  const next = worktreePrNotice({ number: 3 });
+  assert.equal(nextAutoNotice([cleaning, next], new Set(), false, keyOf), next);
+  assert.equal(requestedNotice([cleaning], keyOf(cleaning), keyOf), null);
 });

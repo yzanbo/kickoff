@@ -4,7 +4,7 @@ import type { AppHost } from "@/foundation/ui/shell/points";
 import type { WorkplaceDecor } from "@/foundation/ui/workplace/workplaceDecor";
 import { PrNoticeHost, PrNoticeRequestHost } from "./prNotice/PrNoticeHost";
 import { WorktreePrMark } from "./prNotice/PrNoticeMark";
-import { prNoticeMarkLabel } from "@shared/github/prNotice";
+import { prNoticeMarkLabel } from "@shared/worktrees/prNotice";
 import { worktreePrsStore } from "@/features/worktrees/ui";
 
 export const githubHosts: AppHost[] = [

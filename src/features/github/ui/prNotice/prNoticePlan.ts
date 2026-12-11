@@ -1,4 +1,4 @@
-// 片付けのダイアログのチャットの片付け（決め方は Mac とスマホで同じ @shared/github/prNotice）
+// 片付けのダイアログのチャットの片付け（決め方は Mac とスマホで同じ @shared/worktrees/prNotice）
 import { errorMessage } from "@shared/foundation/errors";
 
 /** items を順に fn で試し、失敗した理由の文を返す（途中で失敗しても残りを試す。チャットのアーカイブ・削除） */

@@ -14,7 +14,13 @@
     cursor: pointer;
   }
 
-  .pr-notice-mark:hover {
+  /* 片付け中（押せない） */
+  .pr-notice-mark[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .pr-notice-mark:not([aria-disabled="true"]):hover {
     --tag-bg: color-mix(in srgb, var(--pr-color) 24%, transparent);
   }
 

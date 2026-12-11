@@ -11,6 +11,7 @@ import { useWindowEvent } from "@/foundation/ui/hooks/useWindowEvent";
 import { ErrorText } from "@/foundation/ui/kit/ErrorText";
 import { IconButton, RefreshButton } from "@/foundation/ui/kit/IconButton";
 import { baseName } from "@/foundation/ui/lib/format";
+import { PR_NOTICE_CLEANING_LABEL } from "@shared/worktrees/prNotice";
 import { removalNotes } from "@shared/worktrees/removal";
 import { confirmRemoveWorktree, removeWorktreeInBackground } from "./removeWorktreeFlow";
 import { useGitStatus } from "@/features/git/ui";
@@ -123,8 +124,8 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
             <ExternalLink size={12} aria-hidden /> PR を開く
           </button>
           {value.state === "MERGED" && (
-            <button className="btn btn-primary" data-size="sm" disabled={busy} onClick={() => void finish()}>
-              <Sparkles size={12} aria-hidden /> 片付ける
+            <button className="btn btn-primary" data-size="sm" disabled={busy || prNotice?.cleaning} onClick={() => void finish()}>
+              <Sparkles size={12} aria-hidden /> {prNotice?.cleaning ? PR_NOTICE_CLEANING_LABEL : "片付ける"}
             </button>
           )}
         </>

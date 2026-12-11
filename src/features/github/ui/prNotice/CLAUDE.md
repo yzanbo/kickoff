@@ -1,0 +1,17 @@
+# PR の知らせと片付け（`github/ui/prNotice`）
+
+ワークツリーのブランチの PR がマージされた・閉じられたら、印（「マージ済み」「閉じた」）と片付けのダイアログで、ワークツリーとチャットの片付けをすすめる。
+
+## 地図
+- 見張り: コアの `core/prWatch.ts`（`WorktreePrWatch`。知らせはメモリに持ち SSE `worktree_prs`）・ルート `core/routes/worktreePrs.ts`。閉じた覚えは表 `worktree_pr_dismissals`。
+- 決め方: `@shared/git/prNotice`（選ぶもの・初めの値・注意・片付けられない条件。Mac とスマホで同じ）。消す前の注意とチェックの文は `@shared/worktrees/removal`。
+- 画面: `PrNoticeHost`（置く所と開く知らせの決め方 `prNoticeHostModel.ts`）・`PrNoticeDialog`・`PrNoticeMark`。知らせの店と `openPrNotice` は worktrees の `prNoticeStore.ts`。
+
+## 決まり
+- 片付けのダイアログはどのウィンドウにも置き、印・「片付ける」を押したウィンドウに開く（`openPrNotice` はウィンドウの中だけの値）。ひとりでに開くのはメインウィンドウだけ（`PrNoticeHost`。別ウィンドウは `PrNoticeRequestHost`）。
+- 「あとで」で閉じると DB に覚え、どのウィンドウでもひとりでには出し直さない（印から開き直せる）。「次回から表示しない」は `pr_watch` を切る。
+- 消している間は知らせの `cleaning`（worktrees の `onRemoving`。コアが持ち SSE で全部の画面へ）。印は「片付け中」で押せず、ひとりでにも開かず、開いているダイアログは閉じる。済めば知らせごと消え、失敗すれば戻る。
+
+## 落とし穴
+- 片付けると、そのワークツリーのチャットは作業場所が本体に戻り一覧から外れるので、アーカイブ・削除するチャットは先に覚えておく。
+- テスト: `prNoticeHostModel`・`@shared/git/prNotice`・`core/routes.worktreePrs`（worktrees）。

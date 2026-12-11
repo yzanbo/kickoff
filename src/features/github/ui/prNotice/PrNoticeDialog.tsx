@@ -25,7 +25,7 @@ import {
   rootChatIds,
   type PrChatAction,
   type PrWorktreeAction,
-} from "@shared/github/prNotice";
+} from "@shared/worktrees/prNotice";
 import { tryEach } from "./prNoticePlan";
 import { useLinkOpener } from "@/foundation/ui/external/LinkOpenerProvider";
 import { projectsApi, useProjects } from "@/features/projects/ui";

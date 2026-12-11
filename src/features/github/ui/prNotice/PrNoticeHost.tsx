@@ -45,7 +45,8 @@ function PrNoticeDialogs({ auto }: { auto: boolean }) {
   }, [requested, notices]);
   if (!opened) return null;
   const current = notices.find((n) => noticeKey(n) === noticeKey(opened));
-  return <PrNoticeDialog key={noticeKey(opened)} notice={current ?? opened} gone={!current} onClose={() => setOpened(null)} />;
+  // ほかのウィンドウ・スマホで片付け始めたら、片付いたのと同じく閉じる（重ねて片付けると 409。閉じた覚えも残さない）
+  return <PrNoticeDialog key={noticeKey(opened)} notice={current ?? opened} gone={!current || current.cleaning} onClose={() => setOpened(null)} />;
 }
 
 /** メインウィンドウ: 開いたとき・ウィンドウに戻ったときに GitHub に聞き直してもらい、まだ閉じていない知らせをひとりでに開く。印からも開く */

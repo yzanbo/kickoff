@@ -138,10 +138,14 @@ export class WorktreeRemover {
    */
   async remove(project: Project, folder: string, opts: FinishOptions): Promise<FinishResult> {
     const release = this.deps.cleanups.claim(folder);
+    // 消している間は PR の知らせを「片付け中」にする（どの画面・端末にも。消せたら知らせは changed で消え、消せなければ戻る）
+    const removing = (on: boolean) => this.deps.events.removing({ project_id: project.id, path: folder, removing: on });
+    removing(true);
     try {
       return await this.deps.workplace.projectScopes.run(project, () => this.removeAs(project, folder, opts));
     } finally {
       release();
+      removing(false);
     }
   }
 

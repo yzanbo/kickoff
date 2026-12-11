@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import type { ProjectGitHub, WorktreePrNotice } from "@shared/git/types";
 import type { BusEvent } from "@shared/foundation/contract";
 import { setup } from "@/app/core/testing/testServer";
@@ -39,7 +41,7 @@ test("ワークツリーの PR の知らせ: ワークツリーがなければ G
   await prWatch.checkAll();
   const notices = (await call("GET", "/api/worktree-prs")).body as WorktreePrNotice[];
   assert.deepEqual(notices, [
-    { project_id: project.id, worktree: folder, branch: "feat/x", pr: { number: 4, title: "PR 4", url: "https://github.com/o/r/pull/4", state: "MERGED" }, dismissed: false },
+    { project_id: project.id, worktree: folder, branch: "feat/x", pr: { number: 4, title: "PR 4", url: "https://github.com/o/r/pull/4", state: "MERGED" }, dismissed: false, cleaning: false },
   ]);
   assert.ok(events.some((e) => e.type === "worktree_prs" && e.project_id === project.id && e.notices.length === 1));
 
@@ -75,8 +77,19 @@ test("ワークツリーの PR の知らせ: 確認を閉じたら DB に覚え�
   // 知らせのない PR は 404
   assert.equal((await call("POST", `/api/projects/${project.id}/worktree-prs/10/dismiss`)).status, 404);
 
+  // 消している間は「片付け中」を配り、消せなければ戻す（コミットしていない変更があるのに force なし = 400）
+  writeFileSync(path.join(folder, "wip.txt"), "wip\n");
+  events.length = 0;
+  const removePath = "POST /api/projects/:projectId/git/worktrees/remove";
+  assert.equal((await api(removePath, { params: { projectId: project.id }, body: { path: folder, delete_branch: true } })).status, 400);
+  const cleaningFlags = events.flatMap((e) => (e.type === "worktree_prs" ? e.notices.map((n) => n.cleaning) : []));
+  assert.deepEqual(cleaningFlags, [true, false]);
+  assert.equal(prWatch.list()[0].cleaning, false);
+
   const asked = prFake.asked;
-  assert.equal((await api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: project.id }, body: { path: folder, delete_branch: true } })).status, 200);
+  events.length = 0;
+  assert.equal((await api(removePath, { params: { projectId: project.id }, body: { path: folder, delete_branch: true, force: true } })).status, 200);
+  assert.ok(events.some((e) => e.type === "worktree_prs" && e.notices[0]?.cleaning === true));
   assert.deepEqual(prWatch.list(), []);
   assert.equal(prFake.asked, asked);
   assert.ok(events.some((e) => e.type === "worktree_prs" && e.notices.length === 0));

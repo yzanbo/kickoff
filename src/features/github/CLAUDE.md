@@ -15,7 +15,7 @@
 | `ui/useGitHubDetail`・`GitHubDetail`・`GitHubPullChanges`・`GitHubHtml` | 中身・PR の変更（git の `DiffStack`）・本文 |
 | `ui/githubHandoff.ts`・`githubPrompt.ts` | AI に渡す |
 | `ui/MergeDialog`・`githubCheckout.ts`・`GitHubReview.tsx` | 書く操作 |
-| `ui/ci/`・`ui/prNotice/` | CI の画面・PR の知らせ（「次回から表示しない」は `pr_watch` を切る。ひとりでに開くのはメインウィンドウだけ）。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
+| `ui/ci/`・`ui/prNotice/` | CI の画面・PR の知らせ（`ui/prNotice/CLAUDE.md`）。ほかの機能は行き先 `githubItem`・`ciRun` で開く |
 | `ui/allGitHub/` | 全 GitHub の画面（並び `allGitHubModel.ts`） |
 
 ## 決まり
@@ -27,7 +27,7 @@
 - AI に渡すのは入力欄に入れるだけ。チップは外から来た中身（`uploadsApi.capture`）。選んだ文は引用にしてチップにしない。
 - 書くボタンは GitHub が許すときだけ出す（`viewer`・`can_*`）。マージはいつも確認し、見ていた `head_sha` で頼む。
 - ダイアログは `openNewIssue`・`openMergeDialog`（タブの外からも）。
-- 2 欄は土台の `ListDetail`（最小幅 `DETAIL_MIN_WIDTH`）。CI の行は GitHub の画面のクラス。ログの色は土台の `AnsiText`。
+- 2 欄は土台の `ListDetail`（最小幅 `DETAIL_MIN_WIDTH`）。CI の行は GitHub の画面のクラス、ログの色は `AnsiText`。
 
 ## 落とし穴
 

@@ -33,8 +33,8 @@ test("知らせ: ブランチごとのいちばん新しい PR がマージ済�
   ];
   const notices = noticesFor(7, worktrees, prs, { dismissed: new Set([5]), headOwner: "Me" });
   assert.deepEqual(notices, [
-    { project_id: 7, worktree: "/w/feat/a", branch: "feat/a", pr: { number: 2, title: "PR 2", url: "https://github.com/o/r/pull/2", state: "MERGED" }, dismissed: false },
-    { project_id: 7, worktree: "/w/feat/c", branch: "feat/c", pr: { number: 5, title: "PR 5", url: "https://github.com/o/r/pull/5", state: "CLOSED" }, dismissed: true },
+    { project_id: 7, worktree: "/w/feat/a", branch: "feat/a", pr: { number: 2, title: "PR 2", url: "https://github.com/o/r/pull/2", state: "MERGED" }, dismissed: false, cleaning: false },
+    { project_id: 7, worktree: "/w/feat/c", branch: "feat/c", pr: { number: 5, title: "PR 5", url: "https://github.com/o/r/pull/5", state: "CLOSED" }, dismissed: true, cleaning: false },
   ]);
   assert.deepEqual(noticesFor(7, worktrees, [], { dismissed: new Set(), headOwner: "me" }), []);
 });

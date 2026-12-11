@@ -1,21 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
+import type { WorktreeRemovalInfo } from "@shared/git/types";
+import { makeWorktreePrNotice } from "@shared/git/testing";
 import { defaultWorktreeAction, effectivePrChatAction, prNoticeBlocked, prNoticeDoesNothing, prNoticeMarkLabel, prNoticeRisks, prNoticeTitle, prNoticeWarnings, rootChatIds } from "./prNotice";
 
-const notice = (state: "MERGED" | "CLOSED"): WorktreePrNotice => ({
-  project_id: 1,
-  worktree: "/w/x",
-  branch: "x",
-  pr: { number: 12, title: "t", url: "u", state },
-  dismissed: false,
-});
+const notice = (state: "MERGED" | "CLOSED") => makeWorktreePrNotice(12, { pr: { number: 12, title: "t", url: "u", state } });
 const info = (patch: Partial<WorktreeRemovalInfo> = {}): WorktreeRemovalInfo => ({ branch: "x", changes: 0, unpushed: 0, only_here: 0, pushed: true, has_remote: true, db_connections: [], terminals: [], ...patch });
 
 test("PR の知らせ: 見出し・印・ワークツリーの扱いの初めの値（マージ = ブランチも消す / 閉じた = ワークツリーだけ）", () => {
   assert.equal(prNoticeTitle(notice("MERGED")), "PR #12 がマージされました");
   assert.equal(prNoticeTitle(notice("CLOSED")), "PR #12 がマージされずに閉じられました");
   assert.equal(prNoticeMarkLabel(notice("CLOSED")), "閉じた");
+  assert.equal(prNoticeMarkLabel({ ...notice("CLOSED"), cleaning: true }), "片付け中");
   assert.equal(defaultWorktreeAction(notice("MERGED")), "both");
   assert.equal(defaultWorktreeAction(notice("CLOSED")), "worktree");
 });
