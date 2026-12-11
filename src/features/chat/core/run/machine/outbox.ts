@@ -1,6 +1,6 @@
 // 出す箱から次に出すものを決める（純粋）: 預かりの頭をいまの作業に足す・作業の終わりに預かりの頭を送る・送信待ちの頭を送る・送れない終わり方なら置いておく。
 // 行の出し入れそのものは @shared/chat/outbox
-import { addLater, moveOne, newMessage, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
+import { addLater, moveOne, newMessage, reserve, resetOptions, takeNext, type Outbox, type OutboxEnv } from "@shared/chat/outbox";
 import { marksOf } from "@shared/chat/handoff";
 import type { CompactTrigger } from "@shared/ai/turnEvents";
 import type { QueuedMessage } from "@shared/chat/types";
@@ -56,7 +56,20 @@ export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "
   return preparing(s);
 }
 
-/** 圧縮を動かす（作業していないとき。圧縮前指示があれば、先にその指示を 1 回の作業として送り、最後まで終わってから圧縮する） */
+/**
+ * 続けての圧縮（圧縮前指示の作業が終わったあと）を、プロジェクトの信頼で始められないので、送信待ちのいちばん上の圧縮の行として予約する。
+ * 行に始まり方を持たせる（あとでその行まで来たとき、圧縮前指示を送り直さずに圧縮だけをするため）
+ */
+export function reserveCompactAfter(box: Outbox, trigger: CompactTrigger, env: OutboxEnv): Outbox {
+  const next = reserve(box, "compact", env);
+  const [head, ...rest] = next.later;
+  return head ? { ...next, later: [{ ...head, compact_trigger: trigger }, ...rest] } : next;
+}
+
+/**
+ * 圧縮を動かす（作業していないとき。圧縮前指示があれば、先にその指示を 1 回の作業として送り、最後まで終わってから圧縮する）。
+ * trigger を渡すのは、圧縮前指示の作業がもう終わっているとき（その始まり方で圧縮だけをする）
+ */
 export function startCompact(s: ChatRunState, env: Env, trigger: CompactTrigger | null, effects: Effect[]): ChatRunState {
   if (trigger === null && env.preCompact) effects.push({ do: "start_turn", turn: "pre_compact", item: null, text: env.preCompact, from: "user" });
   else effects.push({ do: "start_turn", turn: "compact", item: null, trigger: trigger ?? "manual", from: "user" });
@@ -112,7 +125,7 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     if (!next) return s;
     if (next.compact) {
-      if (session) return startCompact(s, env, null, effects);
+      if (session) return startCompact(s, env, next.compact_trigger ?? null, effects);
       effects.push({ do: "record", kind: "error", message: `送信待ちの会話の圧縮を始められませんでした: ${NO_SESSION.compact}` });
       continue;
     }

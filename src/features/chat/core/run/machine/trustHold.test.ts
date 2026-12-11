@@ -10,12 +10,12 @@ const env: Env = { now: "2026-12-11T00:00:00.000Z", newId: () => "id", shuttingD
 const awaiting: TrustHold = { message: "信頼するか決めるまで、AI は始められません", awaits: true };
 const refused: TrustHold = { message: "信頼していないので、AI は使えません", awaits: false };
 
-/** 出来事を順に渡す（hold: 信頼の門の答え。省けば始めてよい）。最後の状態と、すべての命令 */
-function run(s: ChatRunState, events: RunEvent[], hold: TrustHold | null = awaiting): { s: ChatRunState; effects: Effect[] } {
+/** 出来事を順に渡す（hold: 信頼の門の答え。省けば答えを待つ理由で始めない。patch: ほかの前提）。最後の状態と、すべての命令 */
+function run(s: ChatRunState, events: RunEvent[], hold: TrustHold | null = awaiting, patch: Partial<Env> = {}): { s: ChatRunState; effects: Effect[] } {
   let seq = 0;
   const effects: Effect[] = [];
   for (const event of events) {
-    const done = step(s, event, { ...env, newId: () => `n${++seq}`, trustHold: () => hold });
+    const done = step(s, event, { ...env, ...patch, newId: () => `n${++seq}`, trustHold: () => hold });
     s = done.state;
     effects.push(...done.effects);
   }
@@ -50,6 +50,20 @@ test("作業の終わり: 預かりは送信待ちの頭へ置き、続けての
   assert.deepEqual([kinds(parked.effects), parked.s.outbox.now.length, texts(parked.s)], [["refresh_usage", "ask_trust"], 0, ["預かり", "待ち"]]);
   const compacting = run(turn({ turn: "pre_compact", compaction: { ...noCompaction(), awaiting: true } }), [ended]);
   assert.deepEqual([kinds(compacting.effects), compacting.s.phase.kind, texts(compacting.s)], [["refresh_usage", "ask_trust"], "idle", ["(圧縮)"]]);
+});
+
+test("留めた続けての圧縮: 信頼したら、圧縮前指示を送り直さずに同じ始まり方で圧縮だけをする（利用者が入れた圧縮の行は圧縮前指示から）", () => {
+  const pre: Partial<Env> = { preCompact: "ノートを書いて" };
+  const triggers = (effects: Effect[]) => effects.flatMap((e) => (e.do === "start_turn" && e.turn === "compact" ? [e.trigger] : []));
+  const manual = run(turn({ turn: "pre_compact", compaction: { ...noCompaction(), awaiting: true } }), [ended], awaiting, pre);
+  assert.equal(manual.s.outbox.later[0]?.compact_trigger, "manual");
+  const resumed = run(manual.s, [{ type: "send_next" }], null, pre);
+  assert.deepEqual([kinds(resumed.effects), triggers(resumed.effects)], [["start:compact"], ["manual"]]);
+  // 作業の中で自動の圧縮を待っていた（手で頼んでいない）なら、自動の始まり方のまま
+  const auto = run(turn({ compaction: { ...noCompaction(), awaiting: true } }), [ended], awaiting, pre);
+  assert.deepEqual(triggers(run(auto.s, [{ type: "send_next" }], null, pre).effects), ["auto"]);
+  const queued: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("", { compact: true })] } };
+  assert.deepEqual(kinds(run(queued, [{ type: "send_next" }], null, pre).effects), ["start:pre_compact"]);
 });
 
 test("断る: 作業していないときの圧縮・送信待ちのすぐ送るは 409（状態は変えない）。作業中に伝える・予約するのは止めない（その作業はもう始まっている）", () => {
