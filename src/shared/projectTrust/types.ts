@@ -6,9 +6,14 @@ import type { ProviderId } from "@shared/settings/types";
 export const TRUST_STATES = ["trusted", "untrusted"] as const;
 export type TrustState = (typeof TRUST_STATES)[number];
 
+/** 状態の呼び名（行がない状態は UNCONFIRMED_LABEL） */
+export const TRUST_STATE_LABELS: Record<TrustState, string> = { trusted: "信頼済み", untrusted: "信頼していない" };
+export const UNCONFIRMED_LABEL = "未確認";
+
 /** 増えた MCP への答え（表 project_trust_mcps の answer） */
 export const MCP_ANSWERS = ["use", "skip"] as const;
 export type McpAnswer = (typeof MCP_ANSWERS)[number];
+export const MCP_ANSWER_LABELS: Record<McpAnswer, string> = { use: "使う", skip: "使わない" };
 
 /**
  * 聞くきっかけにする AI の設定の置き場（作業場所の直下。どれかがあれば、未確認のプロジェクトで聞く）。

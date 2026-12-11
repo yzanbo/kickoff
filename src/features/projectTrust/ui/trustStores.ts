@@ -1,6 +1,6 @@
 // プロジェクトの信頼と、作業場所で見つけた AI の設定の店
 import type { TrustRequest } from "@shared/projectTrust/banner";
-import type { ChatMcps } from "@shared/projectTrust/contract";
+import type { ChatMcps, McpRef } from "@shared/projectTrust/contract";
 import type { FoundConfig, ProjectTrust } from "@shared/projectTrust/types";
 import { createKeyedStore } from "@/foundation/ui/store/keyedStore";
 import { projectTrustApi } from "./api";
@@ -55,4 +55,9 @@ export async function sendTrust(projectId: number, request: TrustRequest): Promi
       ? await projectTrustApi("PUT /api/projects/:projectId/trust", { params, body: request.body })
       : await projectTrustApi("POST /api/projects/:projectId/trust/mcps", { params, body: { answers: request.answers } });
   projectTrustStore.set(projectId, next);
+}
+
+/** 覚えた MCP の答えを忘れ、届いた信頼を店に入れる（まだ作業場所にあれば、次にチャットを開いたときにまた聞く） */
+export async function forgetMcps(projectId: number, mcps: McpRef[]): Promise<void> {
+  projectTrustStore.set(projectId, await projectTrustApi("POST /api/projects/:projectId/trust/mcps/forget", { params: { projectId }, body: { mcps } }));
 }

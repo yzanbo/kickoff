@@ -6,7 +6,7 @@ import { EditedProjectContext } from "./editedProject";
 
 /**
  * プロジェクト名の横の「編集」・サイドバーの右クリックから開く、プロジェクトの設定（画面は移らない。initial で最初に開く節）。
- * 節は持ち主の機能が設定の節（scope: "project"）に登録したもの: 基本情報・参照資料・AI・GitHub・定型文・圧縮前・圧縮後指示・削除。
+ * 節は持ち主の機能が設定の節（scope: "project"）に登録したもの: 基本情報・参照資料・AI・信頼・GitHub・定型文・圧縮前・圧縮後指示・タスクの頼み方・削除。
  * 共通は「共通の設定」で、共通に出す節（common）だけ（GitHub・削除は出さない。基本情報は概要だけ）
  */
 export function ProjectEditDialog({ project, initial, onClose }: { project: Project; initial?: string; onClose: () => void }) {

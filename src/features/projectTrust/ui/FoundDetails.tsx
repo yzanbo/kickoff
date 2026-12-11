@@ -1,8 +1,9 @@
+import "./FoundDetails.css";
 import { foundSections } from "@shared/projectTrust/found";
 import type { FoundConfig } from "@shared/projectTrust/types";
 import { LazyDetails } from "@/foundation/ui/kit/LazyDetails";
 
-/** 作業場所で見つけた AI の設定の一覧（帯の「見つけたものを見る」を開いたとき。信頼する前に、動くコマンドを全文で確かめられるように） */
+/** 作業場所で見つけた AI の設定の一覧（帯と設定の「見つけたものを見る」を開いたとき。信頼する前に、動くコマンドを全文で確かめられるように） */
 export function FoundDetails({ found }: { found: FoundConfig }) {
   const sections = foundSections(found);
   if (sections.length === 0) return null;
