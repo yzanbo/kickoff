@@ -3,7 +3,7 @@ import { addAction, addLater, mergeLater, newMessage, reserve, setStops, takeLat
 import { applyQueueCommand, isQueueReject, type QueueCommand } from "@shared/chat/queueCommand";
 import { isClearCommand, queueActionOf } from "@shared/chat/queueActions";
 import type { QueueAction, QueuedMessage } from "@shared/chat/types";
-import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, trustHeld } from "./outbox";
+import { answerRestartQueue, deliverNow, NO_SESSION, pumpLater, resetHandoffQueue, startCompact, startItem, heldByTrust } from "./outbox";
 import { providerHandoffAllows, holdOf, isBusy, isSwitching, queuePaused, waitingEdit } from "./state";
 import type { ChatRunState, Effect, Env, Lane, RunEvent } from "./types";
 
@@ -58,9 +58,10 @@ function sendIdle(s: ChatRunState, item: QueuedMessage, env: Env, effects: Effec
   if (!providerHandoffAllows(env.providerHandoff)) return reject(s, effects, 409, HANDOFF_PENDING);
   s = resetHandoffQueue(s, env);
   const clear = isClearCommand(item.text, item.attachments);
-  if (!clear && trustHeld(env, effects)) {
+  const held = clear ? null : heldByTrust(s, env, effects);
+  if (held) {
     effects.push({ do: "reply", result: "queued", id: item.id });
-    return { ...s, outbox: addLater(s.outbox, item) };
+    return { ...held, outbox: addLater(held.outbox, item) };
   }
   effects.push({ do: "reply", result: "sent", id: null });
   if (!clear) return startItem(s, item, "user", effects);

@@ -43,6 +43,8 @@ test("未確認で置き場がある: 新しいチャットの依頼は始めず
   assert.equal(chat.status, "completed");
   assert.deepEqual(await queuedTexts(ctx, chat.id), ["調べて"]);
   assert.deepEqual(askKinds(ctx, chat.id), ["trust"]);
+  // 送信待ちの見出しは、送れなかったでなく信頼で留めていると出す
+  assert.equal((await liveOf(ctx, chat.id)).queue.waiting, "trust");
   // 発言は送るときに残す
   assert.deepEqual(await userTexts(ctx, chat.id), []);
   // カードの答えでは信頼を決めない
@@ -67,6 +69,7 @@ test("信頼していない: 送った指示は送信待ちに残し、回答待
   assert.equal((sent.body as { result: string }).result, "queued");
   assert.deepEqual(await queuedTexts(ctx, plain), ["続き"]);
   assert.deepEqual(askKinds(ctx, plain), []);
+  assert.equal((await liveOf(ctx, plain)).queue.waiting, "trust");
 
   await api("PUT /api/projects/:projectId/trust", { params: { projectId: project.id }, body: { trust: "trusted", mcps: [{ file: ".mcp.json", name: "db" }] } });
   await untilSent(ctx, plain, "続き");

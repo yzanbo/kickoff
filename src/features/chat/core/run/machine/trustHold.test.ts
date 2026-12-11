@@ -30,13 +30,16 @@ const ended: RunEvent = { type: "turn_ended", outcome: { status: "completed", ne
 
 test("送る・送信待ちの次: 始めずに送信待ちに留め、答えを待つ理由なら回答待ちにする（待たない理由ならしない）。始められるようになったら頭から送る", () => {
   const sent = run(initialRunState(), [{ type: "send", when: "idle", message: msg("1") }]);
-  assert.deepEqual([kinds(sent.effects), sent.s.phase.kind, texts(sent.s)], [["ask_trust", "reply:queued"], "idle", ["1"]]);
+  assert.deepEqual([kinds(sent.effects), sent.s.phase.kind, texts(sent.s), sent.s.gates.trust], [["ask_trust", "reply:queued"], "idle", ["1"], true]);
   // 止めずに伝える送り方でも、作業していなければ同じ
   assert.deepEqual(kinds(run(initialRunState(), [{ type: "send", when: "now", message: msg("1") }]).effects), ["ask_trust", "reply:queued"]);
   const pumped = run(sent.s, [{ type: "send_next" }]);
   assert.deepEqual([kinds(pumped.effects), texts(pumped.s)], [["ask_trust"], ["1"]]);
   assert.deepEqual(kinds(run(sent.s, [{ type: "send_next" }], refused).effects), []);
-  assert.deepEqual(kinds(run(sent.s, [{ type: "send_next" }], null).effects), ["start:1"]);
+  const started = run(sent.s, [{ type: "send_next" }], null);
+  assert.deepEqual([kinds(started.effects), started.s.gates.trust], [["start:1"], false]);
+  // 留めた指示を消して送信待ちが空になったら、信頼で留めた印も外す
+  assert.equal(run(sent.s, [{ type: "queue", commands: [{ op: "remove", ids: ["n1"] }] }]).s.gates.trust, false);
   // /clear は AI を動かさないので、門に関係なくその場で消去する
   assert.deepEqual(kinds(run(initialRunState(), [{ type: "send", when: "idle", message: msg("/clear") }]).effects), ["reply:sent", "clear_session"]);
 });
@@ -60,7 +63,7 @@ test("断る: 作業していないときの圧縮・送信待ちのすぐ送る
 });
 
 test("起動したときの確かめで続ける: 続ける指示を送信待ちのいちばん上に置いて待つ（信頼したら、送信待ちより先に送る）", () => {
-  const waiting: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, gates: { recovery: null, restart: { interrupted: true, queued: true } } };
+  const waiting: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, gates: { recovery: null, restart: { interrupted: true, queued: true }, trust: false } };
   const answered = run(waiting, [{ type: "answer_restart", action: "continue", agents: [] }]);
   assert.deepEqual(kinds(answered.effects), ["resume_pending", "ask_trust"]);
   assert.equal(answered.s.outbox.later.length, 2);

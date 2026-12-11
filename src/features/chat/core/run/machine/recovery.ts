@@ -4,7 +4,7 @@ import type { ReconnectState } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
 import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
-import { pumpLater, startItem, trustHeld } from "./outbox";
+import { heldByTrust, pumpLater, startItem } from "./outbox";
 import { isBusy } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WaitFor } from "./types";
 
@@ -189,9 +189,10 @@ function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_res
   if (e.action === "continue" && resume.interrupted) {
     const item = newMessage(env, restartResumePrompt(e.agents), {}, []);
     // プロジェクトの信頼で始められなければ、続ける指示を送信待ちのいちばん上に置く（信頼したら、送信待ちより先に送る）
-    if (trustHeld(env, effects)) {
-      const added = addLater(s.outbox, item);
-      return { ...s, outbox: moveOne(added, item.id, 0) ?? added };
+    const held = heldByTrust(s, env, effects);
+    if (held) {
+      const added = addLater(held.outbox, item);
+      return { ...held, outbox: moveOne(added, item.id, 0) ?? added };
     }
     effects.push({ do: "reply", result: "sent", id: null });
     return startItem(s, item, "user", effects);

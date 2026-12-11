@@ -74,13 +74,13 @@ test("使用枠の上限: AI が戻る時刻を知らせなければ調べてか
 });
 
 test("起動したときの確かめに答える: 送る（送信待ちの次）・続ける（中断した作業を続けるよう頼む）・止めておく。自分で送ったら作業を続けるかはもう聞かない（S43〜S44）", () => {
-  const waiting: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, gates: { recovery: null, restart: { interrupted: true, queued: true } } };
+  const waiting: ChatRunState = { ...initialRunState(), outbox: { ...EMPTY_OUTBOX, later: [row("次")] }, gates: { recovery: null, restart: { interrupted: true, queued: true }, trust: false } };
   const answer = (action: "send" | "continue" | "pause") => run(waiting, [{ type: "answer_restart", action, agents: [] }]);
   assert.deepEqual([kinds(answer("send").effects), answer("send").s.gates.restart], [["resume_pending", "start:次"], null]);
   assert.deepEqual(kinds(answer("continue").effects), ["resume_pending", "reply", `start:${RESTART_RESUME_PROMPT}`]);
   // 止めておく: 途中で切れた作業の失敗は確認したにする（送る・続けるは作業が始まって消える）。中断していなければ失敗に触らない
   assert.deepEqual([answer("pause").s.outbox.paused, kinds(answer("pause").effects)], [true, ["resume_pending", "acknowledge_failure"]]);
-  const queuedOnly: ChatRunState = { ...waiting, gates: { recovery: null, restart: { interrupted: false, queued: true } } };
+  const queuedOnly: ChatRunState = { ...waiting, gates: { recovery: null, restart: { interrupted: false, queued: true }, trust: false } };
   assert.deepEqual(kinds(run(queuedOnly, [{ type: "answer_restart", action: "pause", agents: [] }]).effects), []);
   assert.deepEqual(run(waiting, [{ type: "forget_interrupted" }]).s.gates.restart, { interrupted: false, queued: true });
 });

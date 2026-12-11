@@ -18,7 +18,7 @@
 - 作業中（`isBusy`）= `phase` が `idle` でない（これ 1 つ）。作業中にできない操作は `requireIdle` で 409、用意して確定する流れは `withIdleChat`。
 - 送る関数は `message`（`when`）1 本と `queue`・`queueSend`。`now` は預かりに置き、`tell_ready` で頭から足す。発言の印はどの道も `marksOf`。
 - 送信待ちと預かりは出す箱 `Outbox` 1 つで、変わるたびに `chat_outbox` に丸ごと書く。起動の確かめ（`gates.restart`）・止まったあと（`gates.recovery`）は送らない（門は保存しない）。
-- 信頼の門（`provideTrustGate`・`env.trustHold`）で始めない作業は送信待ちに留める（回答待ちは承認の `trust`）。
+- 信頼の門（`provideTrustGate`・`env.trustHold`）で始めない作業は送信待ちに留め（`gates.trust`）、回答待ちは承認 `trust`。
 - 上の機能は `addTurnContributor` で実行に足す（order 順。門・砂場・圧縮前指示は 1 つ）。`afterTurn` は集める前の失敗でも 1 回呼ぶ。`hiddenDirs` の中は読める場所から外す。
 - 選択は `resolveChatOptions`。砂場と編集先の制限は作るときにアプリの既定を書く（分岐は元を引き継ぐ）。
 - 巻き戻し・分岐・子チャットは写せなければ記録で引き継ぐ（`continuation.ts`・`transcriptHandoff*.ts`。写した元も `conversation_copied` から）。ファイルは控えから戻す（AI・区切りによらない）。

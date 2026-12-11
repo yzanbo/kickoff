@@ -37,27 +37,30 @@ export function resetHandoffQueue(s: ChatRunState, env: Env): ChatRunState {
 }
 
 /**
- * プロジェクトの信頼で新しい作業を始められないか（始められず、人の答えを待つ理由なら、回答待ちにする命令を足す）。
- * 作業場所の設定ファイルを読むので、送るものが決まってから呼ぶ
+ * プロジェクトの信頼で新しい作業を始められなければ、送信待ちを信頼で留めた印（gates.trust）を付けた状態を返す（始めてよければ null）。
+ * 人の答えを待つ理由なら、回答待ちにする命令も足す。作業場所の設定ファイルを読むので、送るものが決まってから呼ぶ
  */
-export function trustHeld(env: Env, effects: Effect[]): boolean {
+export function heldByTrust(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState | null {
   const hold = env.trustHold();
-  if (!hold) return false;
+  if (!hold) return null;
   if (hold.awaits) effects.push({ do: "ask_trust", message: hold.message });
-  return true;
+  return s.gates.trust ? s : { ...s, gates: { ...s.gates, trust: true } };
 }
+
+/** 送る準備に入る（始めたので、信頼で留めた印は外す） */
+const preparing = (s: ChatRunState): ChatRunState => ({ ...s, phase: { kind: "preparing", why: "send", stopRequested: false }, gates: s.gates.trust ? { ...s.gates, trust: false } : s.gates });
 
 /** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業） */
 export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[]): ChatRunState {
   effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from });
-  return { ...s, phase: { kind: "preparing", why: "send", stopRequested: false } };
+  return preparing(s);
 }
 
 /** 圧縮を動かす（作業していないとき。圧縮前指示があれば、先にその指示を 1 回の作業として送り、最後まで終わってから圧縮する） */
 export function startCompact(s: ChatRunState, env: Env, trigger: CompactTrigger | null, effects: Effect[]): ChatRunState {
   if (trigger === null && env.preCompact) effects.push({ do: "start_turn", turn: "pre_compact", item: null, text: env.preCompact, from: "user" });
   else effects.push({ do: "start_turn", turn: "compact", item: null, trigger: trigger ?? "manual", from: "user" });
-  return { ...s, phase: { kind: "preparing", why: "send", stopRequested: false } };
+  return preparing(s);
 }
 
 /**
@@ -80,7 +83,8 @@ export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
 export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
   if (!head || isBusy(s) || s.editing.now.includes(head.id)) return s;
-  if (trustHeld(env, effects)) return { ...s, outbox: parkNow(s.outbox, env) };
+  const held = heldByTrust(s, env, effects);
+  if (held) return { ...held, outbox: parkNow(held.outbox, env) };
   return startItem({ ...s, outbox: { ...s.outbox, now: s.outbox.now.slice(1) } }, head, "held", effects);
 }
 
@@ -103,7 +107,8 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     if ((head && !providerHandoffAllows(env.providerHandoff, head)) || waitingEdit(s) || queuePaused(s)) return s;
     const taken = takeNext(s.outbox);
     const next = taken.item;
-    if (next && trustHeld(env, effects)) return s;
+    const held = next ? heldByTrust(s, env, effects) : null;
+    if (held) return held;
     s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     if (!next) return s;
     if (next.compact) {

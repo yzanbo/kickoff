@@ -90,6 +90,11 @@ export interface Gates {
   recovery: RecoveryGate | null;
   /** 起動したときの再開の確かめを待っている（答えるまで続けない・送信待ちを送らない） */
   restart: RestartResumeState | null;
+  /**
+   * プロジェクトの信頼の門が、始めようとした作業を止めて送信待ちに留めた（送信待ちの見出しに出すだけ。門の答えは作業場所を読むので、
+   * 画面に配るたびには聞かず、始めようとしたときの答えを覚える。始めた・送信待ちが空になったら外す）
+   */
+  trust: boolean;
 }
 
 /**

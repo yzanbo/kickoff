@@ -1,6 +1,6 @@
 // 作業の終わりに次にすることを決める純粋な関数（命令は殻の Runner が実行する）
 import { reserve } from "@shared/chat/outbox";
-import { deliverNow, parkNow, pumpLater, startCompact, trustHeld } from "./outbox";
+import { deliverNow, heldByTrust, parkNow, pumpLater, startCompact } from "./outbox";
 import { recoveryOnEnd } from "./recovery";
 import { providerHandoffAllows } from "./state";
 import type { AfterTurn, ChatRunState, Effect, Env, Step, TurnOutcome } from "./types";
@@ -39,7 +39,10 @@ export function onTurnEnded(s: ChatRunState, outcome: TurnOutcome, env: Env): St
  * 続けての圧縮も新しい作業なので、プロジェクトの信頼で始められなければ、いちばん上に圧縮の行を入れて信頼を待つ（作業中に信頼を取り消したとき）
  */
 export function afterTurn(s: ChatRunState, then: AfterTurn, env: Env, effects: Effect[]): ChatRunState {
-  if (then.compact) return trustHeld(env, effects) ? { ...s, outbox: reserve(s.outbox, "compact", env) } : startCompact(s, env, then.compact, effects);
+  if (then.compact) {
+    const held = heldByTrust(s, env, effects);
+    return held ? { ...held, outbox: reserve(held.outbox, "compact", env) } : startCompact(s, env, then.compact, effects);
+  }
   if (s.outbox.now.length > 0) return then.send ? deliverNow(s, env, effects) : { ...s, outbox: parkNow(s.outbox, env) };
   return then.send ? pumpLater(s, env, effects) : s;
 }
