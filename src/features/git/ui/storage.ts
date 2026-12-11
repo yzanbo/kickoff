@@ -11,7 +11,7 @@ export const storage = defineSettings("git", {
   commitFilesWidth: number(260),
   /** 履歴の上のコミットの表の高さ（割合 %） */
   historySplit: number(43),
-  /** 履歴の画面の左の一覧（ブランチ・リモート・タグ・退避）を閉じているか（上の帯のいちばん左のボタンで開閉） */
+  /** 履歴の画面の左の一覧（ブランチ・リモート・タグ・退避）を閉じているか（履歴のボタンの行のいちばん左のボタンで開閉） */
   historyListHidden: flag(),
   /** チャットの画面の右の欄の「変更」で確認済みにしたファイル（キーは「プロジェクト:ワークツリーのフォルダ（本体は空）」。値はパス → 確認したときの差分の指紋） */
   sideViewed: family(record((v): v is string => typeof v === "string"), { ids: true }),

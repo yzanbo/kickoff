@@ -16,7 +16,7 @@ interface GitCommand {
   run: () => unknown;
 }
 
-/** いまの状態で選べる Git の操作の一覧（帯のボタンと同じ操作・ほかのブランチのチェックアウト / マージ / リベース・外で開く） */
+/** いまの状態で選べる Git の操作の一覧（履歴のボタンの行と同じ操作・ほかのブランチのチェックアウト / マージ / リベース・外で開く） */
 function gitCommands(ops: HistoryOps): GitCommand[] {
   const current = ops.current;
   const others = ops.branches.filter((b) => !b.current);
@@ -63,7 +63,7 @@ function gitCommands(ops: HistoryOps): GitCommand[] {
 }
 
 /**
- * Git の操作のポップオーバー（履歴の上の帯の「操作」）。名前の一部を打って絞り込み、↑↓ で選んで Enter（押しても）で実行する。
+ * Git の操作のポップオーバー（履歴のボタンの行の「操作」）。名前の一部を打って絞り込み、↑↓ で選んで Enter（押しても）で実行する。
  * 選ぶとポップオーバーを閉じてから実行する（確かめのダイアログがポップオーバーの上に重ならないように）
  */
 export function GitCommandPalette({ anchor, ops, onClose }: { anchor: RefObject<HTMLElement | null>; ops: HistoryOps; onClose: () => void }) {

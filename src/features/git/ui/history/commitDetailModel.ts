@@ -1,4 +1,4 @@
-// 履歴の下の詳細の見方の計算（比べる両端と帯の文・最初に出すファイル・ファイル全体を出せないときの文）
+// 履歴の下の詳細の見方の計算（比べる両端と履歴の見方の行の文・最初に出すファイル・ファイル全体を出せないときの文）
 import type { GitCommit, GitFileAt, GitFileChange } from "@shared/git/types";
 import { shortHash } from "./commitMenuModel";
 
@@ -11,7 +11,7 @@ export interface CompareTarget {
 /** 選んだ 2 つ（表の並び = 新しい順）を、古い方 → 新しい方の比べる両端にする */
 export const compareOfPair = ([newer, older]: readonly [GitCommit, GitCommit]): CompareTarget => ({ from: older, to: newer });
 
-/** 帯に出す、何と何を比べているか */
+/** 履歴の見方の行に出す、何と何を比べているか */
 export function compareTitle({ from, to }: CompareTarget): string {
   const side = (c: GitCommit) => `${shortHash(c.hash)}「${c.subject}」`;
   return to ? `${side(from)} → ${side(to)}` : `${side(from)} → いまの作業場所（コミットしていない変更も含む）`;

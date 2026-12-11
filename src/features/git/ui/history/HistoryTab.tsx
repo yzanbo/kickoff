@@ -29,8 +29,8 @@ import type { OpenCommitRequest } from "./openCommitModel";
 import { useOpenCommitRequest } from "./useOpenCommitRequest";
 
 /**
- * プロジェクトの「履歴」の画面（上に Git の操作の帯、左にブランチ・リモート・ワークツリーなどの一覧、右上にコミットの表、右下に詳細）。
- * ボード・ファイル・変更と並ぶタブ。帯の真ん中の WorktreePicker で見る作業場所を切り替える（ファイル・検索・変更のタブと同じ作業場所）。
+ * プロジェクトの「履歴」の画面（上に履歴のボタンの行、左にブランチ・リモート・ワークツリーなどの一覧、右上にコミットの表、右下に詳細）。
+ * ボード・ファイル・変更と並ぶタブ。履歴のボタンの行の真ん中の WorktreePicker で見る作業場所を切り替える（ファイル・検索・変更のタブと同じ作業場所）。
  * ブランチ・タグの右クリックで、チェックアウト・プッシュ・マージなどの操作（RefMenu ＋ useBranchActions）、退避の右クリックで戻す・適用・削除（useStashActions）、
  * コミット・コミットのファイルの右クリックで、チェリーピック・リセット・コピー・ファイルを戻すなど（CommitMenu・CommitFileMenu ＋ useCommitMenuActions）
  */
@@ -69,7 +69,7 @@ export function HistoryTab({
   // ワークツリーの作成・削除（左の一覧の「ワークツリー」と、その行の右クリック）
   const worktreeActions = useWorktreeOps(projectId, log);
   const menuTree = refMenu.menu?.value.worktree ? log.worktrees?.find((w) => w.path === refMenu.menu?.value.worktree) : undefined;
-  // 退避（帯の「退避」・左の一覧の退避の行の右クリック）と、帯の操作
+  // 退避（履歴のボタンの行の「退避」・左の一覧の退避の行の右クリック）と、履歴のボタンの行の操作
   const stashActions = useStashActions(projectId, branchActions, log);
   const stashMenu = useContextMenu<string>();
   const ops = useHistoryOps({ projectId, worktree, git, log, branch: branchActions, stash: stashActions, worktreeActions });
@@ -102,7 +102,7 @@ export function HistoryTab({
 
   return (
     <>
-      {/* Git の操作の帯。真ん中に作業場所（本体・ワークツリー）の切り替え（ワークツリーが本体だけなら出さない） */}
+      {/* 履歴のボタンの行。真ん中に作業場所（本体・ワークツリー）の切り替え（ワークツリーが本体だけなら出さない） */}
       <HistoryToolbar
         ops={ops}
         projectName={projectName(projectId)}

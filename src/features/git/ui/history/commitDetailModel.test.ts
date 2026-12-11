@@ -5,7 +5,7 @@ import { compareOfPair, compareTitle, fileAtMessage, pickDetailFile } from "./co
 
 const commit = (hash: string, subject: string): GitCommit => ({ hash, parents: [], author: "a", email: "a@example.com", date: "2026-01-01T00:00:00Z", refs: [], subject });
 
-test("比べる両端: 表の並び（新しい順）の 2 つを、古い方 → 新しい方にする。帯の文は短い番号と件名、作業場所はそう書く", () => {
+test("比べる両端: 表の並び（新しい順）の 2 つを、古い方 → 新しい方にする。履歴の見方の行の文は短い番号と件名、作業場所はそう書く", () => {
   const newer = commit("bbbbbbbbbb", "新しい");
   const older = commit("aaaaaaaaaa", "古い");
   const pair = compareOfPair([newer, older]);

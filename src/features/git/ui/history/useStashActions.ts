@@ -5,7 +5,7 @@ import { fileList } from "./branchActionUi";
 import type { GitLogController } from "./useGitLog";
 
 /**
- * 退避（git stash）の操作（履歴の上の帯の「退避」・左の一覧の退避の行の右クリック・Git の操作のポップオーバー）。
+ * 退避（git stash）の操作（履歴のボタンの行の「退避」・左の一覧の退避の行の右クリック・Git の操作のポップオーバー）。
  * 送り方・実行中の名前（表 BRANCH_ACTION_UI）・失敗の知らせはブランチの操作と同じ（BranchActions の run）。
  * 戻した変更が作業中の変更とぶつかったら、変更の画面で直すよう知らせる（マージとちがい途中の操作にはならないので「取りやめる」はない。pop でも退避は残る）
  */
@@ -57,7 +57,7 @@ export function useStashActions(projectId: number, branch: BranchActions, log: G
         await branch.run({ action: "stash_drop", ref });
       }
     },
-    /** 退避がないときの知らせ（帯の ▾ から最新を選んだが、ひとつもないとき） */
+    /** 退避がないときの知らせ（履歴のボタンの行の ▾ から最新を選んだが、ひとつもないとき） */
     none: () => alert("退避はありません", "「退避」でコミットしていない変更をしまえます。"),
   };
 }

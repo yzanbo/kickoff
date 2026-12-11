@@ -8,7 +8,7 @@ import { usePageFind } from "@/foundation/ui/kit/usePageFind";
 import { CommitTable } from "./CommitTable";
 import { CommitView } from "./CommitView";
 import { CompareView } from "./CompareView";
-import { HistoryBand } from "./HistoryBand";
+import { HistoryViewRow } from "./HistoryViewRow";
 import type { HistoryDetail } from "./useHistoryDetail";
 import { laneColor } from "./laneColors";
 import type { GitLogController } from "./useGitLog";
@@ -18,7 +18,7 @@ import type { ClickKeys } from "./commitSelectionModel";
 
 /**
  * 履歴の右側（上にコミットの表、下に選んだコミットの詳細か比べる表示。境目はドラッグで動かせる）。⌘F は、下の詳細（変わったファイル・差分）の中を探す。
- * ファイルの履歴で絞っている間は、表の上に「ファイル: パス ✕」の帯を出す
+ * ファイルの履歴で絞っている間は、表の上に「ファイル: パス ✕」の履歴の見方の行を出す
  */
 export function HistoryMain({
   projectId,
@@ -72,7 +72,7 @@ export function HistoryMain({
     <div className={cx("history-main", split.resizing && "resizing")}>
       <div ref={splitPaneRef} className="history-table" style={{ flexBasis: `${split.size}%` }}>
         {detail.fileFilter !== null && (
-          <HistoryBand label="ファイル:" text={detail.fileFilter} closeLabel="ファイルの絞り込みを外す" onClose={detail.clearFilter} />
+          <HistoryViewRow label="ファイル:" text={detail.fileFilter} closeLabel="ファイルの絞り込みを外す" onClose={detail.clearFilter} />
         )}
         <div className="history-table-scroll">
           <CommitTable log={log} primary={commit?.hash} selected={selected} onClick={onRowClick} onRefMenu={onRefMenu} onCommitMenu={onRowMenu} />

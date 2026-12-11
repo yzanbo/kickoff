@@ -561,7 +561,7 @@
 | CODE-028 | 手元とリモートのブランチをチップで分ける | git | M |
 | CODE-029 | コミットの詳細・差分・中身を見る・比べる | git | T:routes.gitViews,M |
 | CODE-030 | ブランチ・タグ・退避の一覧 | git | M |
-| CODE-031 | 履歴の帯から Git を操作 | git | M |
+| CODE-031 | 履歴のボタンの行から Git を操作 | git | M |
 | CODE-032 | 開いた・ウィンドウに戻ったらリモートの最新を取る | git | T:repoLock,statusStore |
 | CODE-033 | ブランチのチェックアウト | git | M |
 | CODE-034 | ブランチ・タグを作る | git | M |
