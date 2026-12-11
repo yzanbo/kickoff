@@ -35,7 +35,7 @@ export function TabbedDialog<K extends string>({
   /** 最初に開く項目（省略時は先頭） */
   initial?: K;
   onClose: () => void;
-  /** 見出しの下・項目の上に、ダイアログの幅いっぱいに出す帯（知らせなど。何も描かなければ場所を取らない） */
+  /** 見出しの下・項目の上に、ダイアログの幅いっぱいに出す知らせの欄（更新の知らせなど。何も描かなければ場所を取らない） */
   notices?: ReactNode;
   /** 選んでいる項目の内容（select で中からほかの項目へ移れる） */
   children: (section: K, select: (section: K) => void) => ReactNode;

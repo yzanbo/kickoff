@@ -24,7 +24,7 @@ function findChange(path: string, staged: boolean | undefined, groups: ChangeGro
 
 /**
  * 選んだファイルの差分（変更の一覧から選んだときだけ）。エクスプローラー・検索の行・「編集」から開いたときは、差分ではなく中身を出すので undefined
- * （VS Code と同じく、エクスプローラーからは開いたらすぐ書ける中身を開き、変更は行の横の色の帯で見せる）
+ * （VS Code と同じく、エクスプローラーからは開いたらすぐ書ける中身を開き、変更は行の横の色の線で見せる）
  */
 export function selectedChange(selected: Selection | undefined, groups: ChangeGroups): { file: GitFileChange; staged: boolean } | undefined {
   if (!selected || selected.staged === undefined || selected.line !== undefined || selected.edit) return undefined;

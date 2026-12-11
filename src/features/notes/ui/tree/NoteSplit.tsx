@@ -11,7 +11,7 @@ import { NoteListHead } from "./NoteListHead";
 
 /**
  * ノートの一覧と開いたノートの左右の枠（ノートのタブ・ツールパネルのノート・全ノートの画面で共通）: 左に見出し（取り直し・隠す）・名前で探す欄・欄の並び（children）、
- * 右に開いたノート（main）。左の一覧は隠せる（隠している間は左端の細い帯 ListRail に「一覧を表示」。どの画面でも同じ覚え）。幅はエディタ・履歴の画面と同じ幅を覚える
+ * 右に開いたノート（main）。左の一覧は隠せる（隠している間は一覧を戻す列 ListRail に「一覧を表示」。どの画面でも同じ覚え）。幅はエディタ・履歴の画面と同じ幅を覚える
  */
 export function NoteSplit({
   refreshing,
@@ -35,7 +35,7 @@ export function NoteSplit({
   return (
     <div className={cx("changes", "note-tab", width.resizing && "resizing")}>
       {listHidden ? (
-        // 一覧を隠している間は、左端の細い帯に戻すボタンだけを置く（ノートを開いていなくても戻せるように）
+        // 一覧を隠している間は、一覧を戻す列に戻すボタンだけを置く（ノートを開いていなくても戻せるように）
         <ListRail label="ノートの一覧を表示" onShow={() => setListHidden(false)} />
       ) : (
         <>

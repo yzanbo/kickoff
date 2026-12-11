@@ -1,6 +1,6 @@
-// ノートの Markdown 表示のコードの塊に、返答と同じ色（同じ色付けの部品・同じ配色）と、言語名とコピーの帯を付ける飾り。
+// ノートの Markdown 表示のコードの塊に、返答と同じ色（同じ色付けの部品・同じ配色）と、言語名とコピーのコードの見出しを付ける飾り。
 // その場で書けるまま色を付ける。色は Worker から少し遅れて届くので、届くまでは前の色を書き換えに合わせて動かして残す（色がいったん消えない）。
-// 帯は開きの ``` の行の場所に出し、カーソルがその行に入ると「```言語名」の文字に替わる（高さは変わらない）
+// コードの見出しは開きの ``` の行の場所に出し、カーソルがその行に入ると「```言語名」の文字に替わる（高さは変わらない）
 import { syntaxTree } from "@codemirror/language";
 import { StateEffect, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
@@ -16,12 +16,12 @@ import { PortalWidget } from "./widgetPortals";
 /** 色が届いた・テーマが変わった（組み直しの合図） */
 const recolor = StateEffect.define<null>();
 
-/** 開きの ``` の行の代わりの帯（言語名とコピーのボタン。返答のコードの帯と同じ部品とクラス） */
+/** 開きの ``` の行の代わりのコードの見出し（言語名とコピーのボタン。返答のコードの見出しと同じ部品とクラス） */
 class CodeHeadWidget extends PortalWidget {
   constructor(
     readonly lang: string,
     readonly code: string,
-    /** 開きの行の字下げ（リストの中の塊。帯の幅をその分だけ縮めて、1 行に収める） */
+    /** 開きの行の字下げ（リストの中の塊。見出しの幅をその分だけ縮めて、1 行に収める） */
     readonly indent: number,
   ) {
     super("span", "cm-code-head");
@@ -44,7 +44,7 @@ class CodeHeadWidget extends PortalWidget {
     this.render(el, view);
     return true;
   }
-  // コピーのボタンを押せるように、帯の中の押下は本体が扱わない
+  // コピーのボタンを押せるように、見出しの中の押下は本体が扱わない
   ignoreEvent(e: Event) {
     return e.type !== "mousedown" || !!(e.target as HTMLElement).closest("button");
   }
@@ -89,7 +89,7 @@ class CodeHighlighter {
       // Mermaid の塊は図にする（previewRich）
       if (isMermaidBlock(block)) continue;
       const info = fenceInfoLanguage(block.info);
-      // 帯（カーソルが開きの行にあれば元の文字）
+      // コードの見出し（カーソルが開きの行にあれば元の文字）
       if (block.headFrom !== active) {
         const indent = text.slice(block.headFrom, block.headTo).search(/\S/);
         heads.push(Decoration.replace({ widget: new CodeHeadWidget(info, block.code, Math.max(0, indent)) }).range(block.headFrom + Math.max(0, indent), block.headTo));
@@ -124,7 +124,7 @@ class CodeHighlighter {
   }
 }
 
-/** コードの塊の色と帯（Markdown 表示のときだけ入れる） */
+/** コードの塊の色とコードの見出し（Markdown 表示のときだけ入れる） */
 export const codeHighlight = ViewPlugin.fromClass(CodeHighlighter, {
   provide: (plugin) => [
     EditorView.decorations.of((view) => view.plugin(plugin)?.colors ?? Decoration.none),

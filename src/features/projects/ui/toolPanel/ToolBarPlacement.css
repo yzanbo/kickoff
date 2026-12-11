@@ -41,7 +41,7 @@
     grid-row: bottom-bar;
   }
 
-  /* 上下ではウィンドウの上の行に掛からない（上は見出しの帯の下）ので、ドラッグ領域を置かない */
+  /* 上下ではウィンドウの上の行に掛からない（上は共通ヘッダーの下）ので、ドラッグ領域を置かない */
 
   .tool-bar[data-orientation="horizontal"] .tool-bar-titlebar {
     display: none;

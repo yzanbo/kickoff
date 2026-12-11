@@ -4,7 +4,7 @@ import type { ActivityFocus } from "./useActivityFocus";
 import { Notice } from "@/foundation/ui/kit/Notice";
 import { agentHueStyle } from "@/features/subagents/ui";
 
-/** 強調しているサブエージェントの帯（絞り込みのチップの下）: 名前・何件目か（上から）・上 / 下の行へ・強調をやめる */
+/** 強調の行（強調しているサブエージェント。絞り込みのチップの下）: 名前・何件目か（上から）・上 / 下の行へ・強調をやめる */
 export function ActivityFocusBar({ focus, name, hue, onClear }: { focus: ActivityFocus; name: string; hue: number | undefined; onClear: () => void }) {
   const { position, total, step } = focus;
   return (

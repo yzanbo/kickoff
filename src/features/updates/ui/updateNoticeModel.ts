@@ -1,8 +1,8 @@
-// 設定のダイアログの上の帯と、⚙ の印の決まり（純粋な関数）
+// 設定のダイアログの上の更新の知らせと、⚙ の印の決まり（純粋な関数）
 import { noticeVersionOf } from "@shared/updates/state";
 import type { UpdateState } from "@shared/updates/types";
 
-/** 帯のボタン */
+/** 更新の知らせのボタン */
 export const NOTICE_ACTIONS = ["install", "skip", "cancel", "notes", "releases"] as const;
 export type NoticeAction = (typeof NOTICE_ACTIONS)[number];
 export const NOTICE_ACTION_LABELS: Record<NoticeAction, string> = {
@@ -22,7 +22,7 @@ export interface UpdateNoticeContent {
   actions: NoticeAction[];
 }
 
-/** 帯の中身（出さないときは null。currentVersion は「最新のバージョンです」に添える、いまのバージョン） */
+/** 更新の知らせの中身（出さないときは null。currentVersion は「最新のバージョンです」に添える、いまのバージョン） */
 export function noticeOf(state: UpdateState, currentVersion: string): UpdateNoticeContent | null {
   const info = (text: string, actions: NoticeAction[] = [], percent: number | null = null): UpdateNoticeContent => ({ tone: "info", text, percent, actions });
   switch (state.kind) {

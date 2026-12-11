@@ -10,7 +10,7 @@ import type { Selection } from "./tabSelection";
 export interface FileTabsEnv {
   projectId: number;
   repoPath: string;
-  /** Git の状態（差分のタブがどの差分を出すか・帯・保存したあとの取り直し） */
+  /** Git の状態（差分のタブがどの差分を出すか・Git との違いの色の線・保存したあとの取り直し） */
   git: FilesGitStatus;
   /** ファイルを開く（差分の「編集」。同じタブの中身を替える） */
   open: (next: Selection) => void;
@@ -19,7 +19,7 @@ export interface FileTabsEnv {
 export const FileTabsContext = createContext<FileTabsEnv | null>(null);
 
 /**
- * ファイル・検索・変更のタブの右の、ファイルのタブの中身: エクスプローラー・検索の行から開いたファイルは中身（FileView。開いたらすぐ書け、変更は行の横の色の帯で見せる）、
+ * ファイル・検索・変更のタブの右の、ファイルのタブの中身: エクスプローラー・検索の行から開いたファイルは中身（FileView。開いたらすぐ書け、変更は行の横の色の線で見せる）、
  * 変更の一覧から開いたファイル・差分の「編集」から開いたファイルは差分を見ながら編集する中身（VS Code と同じ。changeSelection）、
  * 読むだけの差分にするもの（消したファイル・まだステージしていない変更もあるステージ済みの差分）は差分（Git の拡張点の DiffTab）。
  * 差分がもうなければ（コミットした・元に戻した）、いまの中身を出す。⌘F は、開いているファイルの中を探す（編集の部品は Monaco の検索、差分・読むだけの表は右上の検索の欄。usePageFind）

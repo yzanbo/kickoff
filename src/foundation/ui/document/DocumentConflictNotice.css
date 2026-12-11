@@ -1,4 +1,4 @@
-/* ==== 開いている間にファイルが変わったときの帯（DocumentConflictNotice） ==== */
+/* ==== 開いている間にファイルが変わったときの知らせ（DocumentConflictNotice） ==== */
 @layer ui {
   /* 編集している間に、ほかでファイルが変わったときの知らせ */
 

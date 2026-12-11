@@ -49,7 +49,7 @@ export const DRAWIO_EDITOR_BASE = `/drawio-editor/${DRAWIO_VERSION}/`;
 
 /**
  * 枠に読み込ませる URL（暗い見た目と、見るだけか直すかは起動の前に決めるので、クエリで渡す。中のスクリプトは dark=1・view=1 かだけを見る）。
- * editing でなければ帯のない見るだけの図（VIEW_PARAMS）
+ * editing でなければ操作の行のない見るだけの図（VIEW_PARAMS）
  */
 export const drawioEditorUrl = (dark: boolean, editing: boolean): string => `${DRAWIO_EDITOR_BASE}?dark=${dark ? 1 : 0}${editing ? "" : "&view=1"}`;
 
@@ -57,7 +57,7 @@ export const drawioEditorUrl = (dark: boolean, editing: boolean): string => `${D
  * 起動の前に決める draw.io の URL のパラメーター（編集画面は location.search でなく、ここで作った urlParams を読む）。
  * embed・proto=json: 親の画面と JSON の postMessage でやり取りする。offline・stealth: クラウドの保存先・外のサービスを出さない。
  * plugins・math: プラグインと数式（外から読む）を出さない。saveAndExit・noSaveBtn・noExitBtn: 保存と閉じるのボタンを出さない（保存は Kickoff の見出しと ⌘S）。
- * modified=0: 未保存の文を draw.io の帯に出さない（Kickoff の見出しに出す）。lang: 日本語。splash: 最初の案内を出さない。
+ * modified=0: 未保存の文を draw.io の操作の行に出さない（Kickoff の見出しに出す）。lang: 日本語。splash: 最初の案内を出さない。
  * ページの表示（pv）は決めない（図の page の値に従わせる。決めると、直したページを離れたときに draw.io がその値を図に書き込む）
  */
 const URL_PARAMS: Readonly<Record<string, string>> = {
@@ -83,13 +83,13 @@ const URL_PARAMS: Readonly<Record<string, string>> = {
 const DRAWIO_CONFIG = { compressXml: false, enabledTemplateSections: [], customTemplates: [], showStartScreen: false };
 
 /**
- * 見るだけの図のときに足す値。chrome=0: draw.io の帯・図形の一覧・書式の欄のない、書けない表示（埋め込みのやり取りはそのまま）。
- * ページの切り替えと拡大縮小は、マウスを動かすと図の下に出る小さな帯（draw.io の見るだけの表示の帯。狭い欄に入るよう小さくする: VIEWER_BAR_CLASS）で行う。
- * noExport・noPrint: 帯の「画像で書き出す」「印刷」を出さない（枠の中からは保存も印刷もできない）
+ * 見るだけの図のときに足す値。chrome=0: draw.io の操作の行・図形の一覧・書式の欄のない、書けない表示（埋め込みのやり取りはそのまま）。
+ * ページの切り替えと拡大縮小は、マウスを動かすと図の下に出る小さな操作の行（draw.io の見るだけの表示の操作の行。狭い欄に入るよう小さくする: VIEWER_BAR_CLASS）で行う。
+ * noExport・noPrint: 操作の行の「画像で書き出す」「印刷」を出さない（枠の中からは保存も印刷もできない）
  */
 const VIEW_PARAMS: Readonly<Record<string, string>> = { chrome: "0", noExport: "1", noPrint: "1" };
 
-/** 見るだけの表示の帯に付けるクラス（draw.io はクラスを付けず、アイコンを 36px で描くので、狭い欄では切れる） */
+/** 見るだけの表示の操作の行に付けるクラス（draw.io はクラスを付けず、アイコンを 36px で描くので、狭い欄では切れる） */
 const VIEWER_BAR_CLASS = "kickoff-viewer-bar";
 
 /**
@@ -133,8 +133,8 @@ export const DRAWIO_EDITOR_SCRIPT = `(() => {
   // 中身の差し替え（drawioReplaceMessage）。いまのページと差し替える中身の違いだけを当てる（draw.io が共同編集で使う patch と同じ道）ので、
   // 見ているページ・拡大・スクロールの位置・選択は変わらない。draw.io の知らせの受け手より先に受けて止める（知らない頼みの答えを返させない）
   let ui = null;
-  // 見るだけの表示の帯のページの数（「2 / 3」）と前後の矢印は、draw.io がページを選んだときにしか描き直さないので、差し替えでページが増減したら合わせる
-  // （帯の頭の 3 つが 前・ページの数・次。1 ページなら隠す）
+  // 見るだけの表示の操作の行のページの数（「2 / 3」）と前後の矢印は、draw.io がページを選んだときにしか描き直さないので、差し替えでページが増減したら合わせる
+  // （操作の行の頭の 3 つが 前・ページの数・次。1 ページなら隠す）
   const refreshViewerBar = () => {
     const bar = ui.chromelessToolbar;
     if (!ui.editor.chromeless || !bar) return;
@@ -203,7 +203,7 @@ export const DRAWIO_EDITOR_SCRIPT = `(() => {
 export const DRAWIO_EDITOR_HTML = [
   '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="x-dns-prefetch-control" content="off">',
   '<link rel="stylesheet" href="styles/grapheditor.css">',
-  // ページの帯の右端の draw.io のリポジトリへのリンク（外のページ。押しても開かないので出さない）
+  // 操作の行の右端の draw.io のリポジトリへのリンク（外のページ。押しても開かないので出さない）
   '<style>a[href^="https://github.com/jgraph/"]{display:none!important}',
   `.${VIEWER_BAR_CLASS}{padding:6px 6px 4px!important;max-width:calc(100% - 16px)}.${VIEWER_BAR_CLASS}>span{padding:0 4px!important}.${VIEWER_BAR_CLASS} img{width:22px!important}.${VIEWER_BAR_CLASS}>div{margin-top:3px!important;font-size:12px!important}</style>`,
   `<script>${DRAWIO_EDITOR_SCRIPT}</script>`,
@@ -274,7 +274,7 @@ export function drawioEditorEvent(data: unknown): DrawioEditorEvent | null {
 
 /**
  * 図を読み込ませる頼み（JSON の文字）。readOnly は見るだけ（draw.io の「表示 > 読み取り専用」。直した知らせ autosave も受けない）。
- * 空の中身は空の図として開く（作ったばかりの .drawio）。図の名前は渡さない（Kickoff の見出しに出ていて、draw.io の帯に出すとメニューに重なるため）
+ * 空の中身は空の図として開く（作ったばかりの .drawio）。図の名前は渡さない（Kickoff の見出しに出ていて、draw.io の操作の行に出すとメニューに重なるため）
  */
 export function drawioLoadMessage({ xml, dark, readOnly }: { xml: string; dark: boolean; readOnly: boolean }): string {
   return JSON.stringify({ action: "load", xml, dark, readOnly, autosave: readOnly ? 0 : 1, saveAndExit: "0", noSaveBtn: "1", noExitBtn: "1" });

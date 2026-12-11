@@ -18,7 +18,7 @@ export class ApiError extends Error {
 const CORE_DOWN = "core_down";
 
 /**
- * コアにつながらなかった失敗（送った文は呼ぶ側が残す）。Mac のアプリではコアのプロセスを作り直している間のこと（帯と同じ言葉）。
+ * コアにつながらなかった失敗（送った文は呼ぶ側が残す）。Mac のアプリではコアのプロセスを作り直している間のこと（コアの状態の知らせと同じ言葉）。
  */
 function coreDown(status = 0): ApiError {
   const message = typeof window !== "undefined" && window.kickoff ? CORE_DOWN_SEND_MESSAGE : "Kickoff につながりません。少し待ってからもう一度送ってください";

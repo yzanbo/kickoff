@@ -153,11 +153,11 @@ export function previewMarks(tree: Tree, text: string, isActive: (pos: number) =
           if (isLink(n.node.parent) || parentName(n) === "Autolink") hide(n.from, n.to);
           return;
         case "CodeMark":
-          // 行の中のコードの `・コードの塊の閉じの ```（開きの行は帯に替える。codeHighlight）。引用の中の塊は帯を出さないので開きも隠す
+          // 行の中のコードの `・コードの塊の閉じの ```（開きの行はコードの見出しに替える。codeHighlight）。引用の中の塊はコードの見出しを出さないので開きも隠す
           if (parentName(n) === "InlineCode" || (parentName(n) === "FencedCode" && (!isOpeningFence(n) || inQuote(n)))) hide(n.from, n.to);
           return;
         case "CodeInfo":
-          // コードの塊の言語の名前（```js の js。引用の中の塊だけ。ほかは帯に出す）
+          // コードの塊の言語の名前（```js の js。引用の中の塊だけ。ほかはコードの見出しに出す）
           if (inQuote(n)) hide(n.from, n.to);
           return;
         case "URL":

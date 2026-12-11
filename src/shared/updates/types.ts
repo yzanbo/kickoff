@@ -32,7 +32,7 @@ export interface BuildInfo extends BuildStamp {
 
 /**
  * 更新の様子（メインが持ち、画面へ updates.onState で知らせる）。
- * checking・latest・unreachable は手で確かめたときだけ（自動の確かめでは帯を出さない）。previous は確かめる前の様子（つながらなければ戻す）
+ * checking・latest・unreachable は手で確かめたときだけ（自動の確かめでは更新の知らせを出さない）。previous は確かめる前の様子（つながらなければ戻す）
  */
 export type UpdateState =
   | { kind: "idle" }

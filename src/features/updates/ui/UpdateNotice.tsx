@@ -22,7 +22,7 @@ function runAction(action: NoticeAction, version: string | null) {
   else if (action === "releases") updatesNative.openPage(RELEASES_URL);
 }
 
-/** 設定のダイアログのいちばん上の帯（新しいバージョン・ダウンロードの進み具合・作業が終わるのを待っている・入れられなかった・手で確かめた結果） */
+/** 設定のダイアログのいちばん上の更新の知らせ（新しいバージョン・ダウンロードの進み具合・作業が終わるのを待っている・入れられなかった・手で確かめた結果） */
 export function UpdateNotice() {
   const snapshot = useCell(updatesCell);
   const notice = snapshot && noticeOf(snapshot.state, snapshot.build.version);

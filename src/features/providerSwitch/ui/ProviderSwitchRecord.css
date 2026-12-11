@@ -36,7 +36,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* 引き継ぎを準備できなかった・受け取ったか分からないときの帯（ProviderHandoffNotice）: 会話の欄の上に出し、復旧の操作を右に置く */
+  /* 引き継ぎを準備できなかった・受け取ったか分からないときの知らせ（ProviderHandoffNotice）: 会話の欄の上に出し、復旧の操作を右に置く */
 
   .provider-handoff-notice {
     display: flex;

@@ -29,7 +29,7 @@ test("wrappedLines / textLines: 全角は 1 文字 1em、半角は 0.55em で折
   assert.equal(textLines("あ\nい\n", 150, 15), 3);
 });
 
-test("estimateMarkdown: コードブロックは折り返さず行数 × 20 ＋ 帯、図は 200、見出し・表・空行", () => {
+test("estimateMarkdown: コードブロックは折り返さず行数 × 20 ＋ コードの見出し、図は 200、見出し・表・空行", () => {
   const long = "x".repeat(500);
   assert.equal(estimateMarkdown(["```ts", long, long, "```"].join("\n"), 720), 2 * 20 + 36);
   assert.equal(estimateMarkdown(["```mermaid", "graph TD", "A-->B", "```"].join("\n"), 720), 200);

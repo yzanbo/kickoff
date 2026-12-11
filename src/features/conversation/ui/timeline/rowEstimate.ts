@@ -55,7 +55,7 @@ export function textLines(text: string, widthPx: number, fontPx: number): number
 }
 
 /**
- * Markdown の返答の高さ（倍率 1）: ふつうの行は折り返しを数えて 1 行の高さ、見出しは 1 行 ＋ 12、コードブロックの中は 1 行 20 ＋ 帯 36
+ * Markdown の返答の高さ（倍率 1）: ふつうの行は折り返しを数えて 1 行の高さ、見出しは 1 行 ＋ 12、コードブロックの中は 1 行 20 ＋ コードの見出し 36
  * （はみ出しは横スクロールなので折り返さない）、表は 1 行 34、区切り線は 24、空行は段落の間 12、図（mermaid）・数式ブロックは 1 つ 200
  */
 export function estimateMarkdown(text: string, widthPx: number): number {

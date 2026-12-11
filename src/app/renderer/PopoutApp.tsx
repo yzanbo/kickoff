@@ -17,7 +17,7 @@ import { AppHosts, AppShell } from "@/foundation/ui/shell/AppShell";
  * ⌘F は、ウィンドウの中を探す（ファイル・ノートはエディタの検索、ほかは右上の検索の欄。子チャットはチャットの中の検索が先に受け取る）
  */
 export function PopoutApp({ route }: { route: PopoutRoute }) {
-  // 種類の項目（名前・中身・上の帯を描くか・⌘F。持ち主の機能が popoutKinds に登録する）
+  // 種類の項目（名前・中身・別ウィンドウの見出しを描くか・⌘F。持ち主の機能が popoutKinds に登録する）
   const kind = popoutKindOf(route.kind) as PopoutKind | undefined;
   const Page = kind?.Page as ComponentType<{ route: PopoutRoute }> | undefined;
   const BarTools = kind?.BarTools as ComponentType<{ route: PopoutRoute }> | undefined;
@@ -39,7 +39,7 @@ export function PopoutApp({ route }: { route: PopoutRoute }) {
         <div ref={rootRef} className="popout" {...refreshScopeProps}>
           {find}
           {kind?.bar !== false && (
-            // 上の細い帯（子チャットは系譜の行に同じボタンを置く）
+            // 別ウィンドウの見出し（子チャットは系譜の行に同じボタンを置く）
             <div className="popout-bar">
               <span className="popout-bar-label">{kind?.label}</span>
               <span className="spacer" />

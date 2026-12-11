@@ -31,7 +31,7 @@ export function RunResult({
   onMore,
 }: {
   run: StatementRun;
-  /** 下の帯の環境の一文（sqlResultLabels.ts の envSentence） */
+  /** 結果の情報の行の環境の一文（sqlResultLabels.ts の envSentence） */
   env: string;
   canMore: boolean;
   loadingMore: boolean;
@@ -82,7 +82,7 @@ export function RunResult({
 }
 
 /**
- * 結果の下の帯の「書き出す」と「コピー」。読み込んだ行だけで、長い値は頭だけ
+ * 結果の情報の行の「書き出す」と「コピー」。読み込んだ行だけで、長い値は頭だけ
  * （SQL の結果は行を指すキーが分からないので、テーブルのタブのように残りを読み直せない）
  */
 function ResultExport({ result }: { result: DbQueryResult }) {

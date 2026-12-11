@@ -7,7 +7,7 @@
     min-height: 0;
   }
 
-  /* ステージング・本番の接続の SQL は上に環境の色の帯 */
+  /* ステージング・本番の接続の SQL は上に環境の色の線 */
 
   .db-sql-view.db-env-staging,
   .db-sql-view.db-env-production {
@@ -51,7 +51,7 @@
     white-space: nowrap;
   }
 
-  /* 「書き込む」の間: 上の赤い帯と、タブの枠の赤い線（読み取り専用を外していると、ひと目で分かるように） */
+  /* 「書き込む」の間: 上の赤い書き込み中の知らせと、タブの枠の赤い線（読み取り専用を外していると、ひと目で分かるように） */
 
   .db-sql-view.writing,
   .db-table-view.writing {

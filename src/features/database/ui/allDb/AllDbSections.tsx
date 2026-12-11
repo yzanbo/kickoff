@@ -39,7 +39,7 @@ export function AllDbSectionFrame({ t, section }: { t: AllDbPageState; section: 
   );
 }
 
-/** 欄の中身: 持ち主の接続（ツールパネルの DB と同じ店。並びも同じ）と、下に数のまとめ（ツールパネルの DB の一覧の下の帯と同じ） */
+/** 欄の中身: 持ち主の接続（ツールパネルの DB と同じ店。並びも同じ）と、下に数のまとめ（ツールパネルの DB の一覧の下の接続のまとめの行と同じ） */
 function SectionRows({ t, section }: { t: AllDbPageState; section: AllDbSection }) {
   const list = useDbConnections(section.projectId);
   const connected = useDbConnectedIds(section.projectId).data;

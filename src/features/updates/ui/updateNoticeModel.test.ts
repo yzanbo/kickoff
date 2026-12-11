@@ -15,7 +15,7 @@ const states: UpdateState[] = [
   { kind: "failed", version: "0.1.0-beta.2" },
 ];
 
-test("noticeOf: 様子ごとの帯の文とボタン", () => {
+test("noticeOf: 様子ごとの知らせの文とボタン", () => {
   const view = states.map((s) => {
     const b = noticeOf(s, "0.1.0-beta.1");
     return b && `${b.tone} | ${b.text} | ${b.percent ?? "-"} | ${b.actions.join(",")}`;

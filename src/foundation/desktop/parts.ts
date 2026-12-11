@@ -3,7 +3,7 @@ import type { MenuItemConstructorOptions } from "electron";
 import type { CoreProcess, HostHandlers } from "@/foundation/desktop/app/coreProcess";
 import type { IpcArgSchemas, IpcHandlers } from "@/foundation/desktop/ipc/register";
 
-/** メインの部品（土台・コアの帯・機能） */
+/** メインの部品（土台・コアの状態の知らせ・機能） */
 export interface DesktopPart {
   name: string;
   /** その部品の IPC の処理（まとまり → 名前 → 処理） */

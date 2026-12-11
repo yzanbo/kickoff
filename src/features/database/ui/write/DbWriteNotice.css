@@ -1,4 +1,4 @@
-/* ==== 書き込みの帯（DbWriteNotice） ==== */
+/* ==== 書き込み中の知らせ（DbWriteNotice） ==== */
 @layer feature {
   .db-write-notice {
     display: flex;

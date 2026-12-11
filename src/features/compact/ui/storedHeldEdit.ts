@@ -7,7 +7,7 @@ import { isRecord } from "@shared/foundation/record";
 export interface HeldEdit {
   /** 預かった指示の ID */
   id: string;
-  /** 送る順番（1 から。帯に「n 件目」と出す） */
+  /** 送る順番（1 から。書き直しの行に「n 件目」と出す） */
   position: number;
   /** 書き直しを始めたときの文と添付 */
   text: string;

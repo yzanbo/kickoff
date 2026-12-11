@@ -36,7 +36,7 @@ export function NoteRevealButton({ file }: { file: string }) {
   );
 }
 
-/** 案内の「既定のアプリで開く」（Mac のアプリのときだけ。size="sm" は帯の中の小さいボタン） */
+/** 案内の「既定のアプリで開く」（Mac のアプリのときだけ。size="sm" は知らせの中の小さいボタン） */
 export function NoteOpenInAppButton({ file, size }: { file: string; size?: "sm" }) {
   if (!canOpenExternal()) return null;
   return (

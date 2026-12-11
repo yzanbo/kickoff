@@ -9,7 +9,7 @@
 | `NoteView`・`useNoteDocument`・`NoteEditor` | 枠・保存・表示の切り替え・編集の部品（下の飾りは Markdown 表示だけ） |
 | `previewMarks`・`previewDecorations`・`inlineSyntax`・`InlineHtml` | 行の中の飾り（場所は `previewMarks`。中の HTML は返答と同じ処理） |
 | `previewRich.ts`・`mermaidBlocks.ts` | 数式と Mermaid を置き換えて描く |
-| `codeHighlight.tsx`・`codeBlocks.ts` | コードの塊の色（返答と同じ部品）と開きの行の帯 |
+| `codeHighlight.tsx`・`codeBlocks.ts` | コードの塊の色（返答と同じ部品）とコードの見出し |
 | `blockWidgets.tsx`・`NoteTable.tsx`・`TableCell.tsx`・`HtmlBlock.tsx`・`htmlBlocks.ts`・`NoteImage.tsx`・`widgetPortals.tsx` | 表・HTML のまとまり・画像を置き換えて描く（返答と同じ部品。React は portal） |
 | `tableField.ts`・`tableState.ts`・`cellEditor.ts`・`cellKeys.ts`・`editorFocus.ts` | セルで書く（開いているセル・中の CodeMirror・キー）・ピントの場所 |
 | `tableBlocks.ts`・`tableModel.ts`・`tableEdit.ts`・`tableSyntax.ts` | 表の場所とセル・書き戻し・段落の途中からの表を読む拡張 |

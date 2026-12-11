@@ -11,7 +11,7 @@ import { SideSelectionAttach } from "@/features/conversation/ui";
 
 /** 右の欄のいちばん狭い幅 */
 const MIN_AGENT_PANEL_WIDTH = 300;
-/** 右の欄の横に残すメインの会話がこれより狭くなるなら、右の欄でメインを覆う（読めない細い帯を残さない） */
+/** 右の欄の横に残すメインの会話がこれより狭くなるなら、右の欄でメインを覆う（読めない細いすき間を残さない） */
 const MIN_MAIN_WIDTH = 320;
 
 /**

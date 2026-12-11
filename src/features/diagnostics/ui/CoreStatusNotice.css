@@ -1,6 +1,6 @@
-/* ==== コアの状態の帯（CoreStatusNotice） ==== */
+/* ==== コアの状態の知らせ（CoreStatusNotice） ==== */
 @layer feature {
-  /* Kickoff のコアが落ちた・応答しないときの帯（CoreStatusNotice。画面の上の真ん中に浮かせる。押せるようドラッグ領域から外す） */
+  /* Kickoff のコアが落ちた・応答しないときの知らせ（CoreStatusNotice。画面の上の真ん中に浮かせる。押せるようドラッグ領域から外す） */
 
   .core-status-notice {
     position: fixed;

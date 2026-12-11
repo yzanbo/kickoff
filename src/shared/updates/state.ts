@@ -1,4 +1,4 @@
-// 更新の様子の読み方（メインの移り変わり updateModel.ts と、画面の帯・設定の節が同じ決まりで読む）
+// 更新の様子の読み方（メインの移り変わり updateModel.ts と、更新の知らせ・設定の節が同じ決まりで読む）
 import type { UpdateState } from "./types";
 
 /** 新しい版を持っている様子 */

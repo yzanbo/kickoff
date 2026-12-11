@@ -17,7 +17,7 @@ export interface Size {
 /** 開くときの大きさと、分かっていれば位置（位置がなければ作業領域の真ん中に置く） */
 export type Placement = Size & Partial<Pick<Rect, "x" | "y">>;
 
-/** min〜max に収める（入りきらなければ min = 左・上の端をそろえる。信号機ボタンと上の帯を画面の外に出さないため） */
+/** min〜max に収める（入りきらなければ min = 左・上の端をそろえる。信号機ボタンとタイトルバーを画面の外に出さないため） */
 export const clampInto = (value: number, min: number, max: number): number => Math.max(min, Math.min(value, max));
 
 /** 大きさを作業領域に収める（ウィンドウの最小より小さくはしない。最小も入らない狭い画面では最小のまま、はみ出す分は右と下に出す） */

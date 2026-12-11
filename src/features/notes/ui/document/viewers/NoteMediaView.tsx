@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * 動画・音声のファイル（<video>・<audio> の操作の帯。自動で再生しない）。コアは範囲（Range）で少しずつ渡すので、大きなファイルも丸ごと読まずにシークできる。
+ * 動画・音声のファイル（<video>・<audio> の再生の操作。自動で再生しない）。コアは範囲（Range）で少しずつ渡すので、大きなファイルも丸ごと読まずにシークできる。
  * 初めは長さと最初の絵だけを読む（preload="metadata"）
  */
 export default function NoteMediaView({ url, name, kind }: { url: string; name: string; kind: "video" | "audio" }) {

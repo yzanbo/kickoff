@@ -5,7 +5,7 @@ import { errorMessage } from "@shared/foundation/errors";
 import { coreNative } from "./native";
 
 /**
- * Kickoff のコア（別のプロセス）が落ちた・応答しないときの、画面の上の細い帯。
+ * Kickoff のコア（別のプロセス）が落ちた・応答しないときの、画面の上の細い知らせ。
  * 様子はメインプロセスが見張って知らせる（IPC の core.onState）。作り直している間「Kickoff のコアを起動し直しています…」、
  * 作り直すのを止めたら「コアが止まりました［起動し直す］」、応答しなければ「Kickoff のコアが応答しません［起動し直す］［待つ］」。
  * 戻ったら（ready）消える。ブラウザで開いた画面（window.kickoff がない）には出さない

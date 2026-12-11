@@ -3,7 +3,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { IconButton } from "./IconButton";
 
 /**
- * タブの中の左の一覧を隠している間に、左端に置く細い帯（一覧を表示に戻すボタンだけ）。
+ * タブの中の左の一覧を隠している間に、左端に置く一覧を戻す列（細い列。一覧を表示に戻すボタンだけ）。
  * 中身を開いていなくても戻せるように、一覧の代わりにいつも置く。隠すボタンは一覧の見出しの右端に `ListHideButton` で置く
  */
 export function ListRail({ label, onShow }: { label: string; onShow: () => void }) {

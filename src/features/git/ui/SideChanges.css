@@ -8,14 +8,14 @@
     min-height: 0;
   }
 
-  /* 上の帯（件数・表示のしかた・取り直し） */
+  /* 欄の見出し（件数・表示のしかた・取り直し） */
   .side-changes-head {
     flex: none;
     gap: 8px;
     font-size: var(--fs-12);
   }
 
-  /* 狭い欄では帯を折り返す（文字の途中では折り返さない） */
+  /* 狭い欄では見出しを折り返す（文字の途中では折り返さない） */
 
   .side-changes-head {
     flex-wrap: wrap;

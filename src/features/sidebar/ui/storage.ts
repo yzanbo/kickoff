@@ -11,7 +11,7 @@ export const storage = defineSettings("sidebar", {
   width: number(294),
   /** 開閉のボタン（見出しの右端・閉じているときの左上）のアイコンを押したときの動き（toggle = 開閉する / window = 別ウィンドウで開く。▾・右クリックのメニューの「既定の動き」） */
   buttonAction: choice(PANE_BUTTON_ACTIONS, "toggle"),
-  /** サイドバーの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの上の帯のピン。閉じて開き直しても続ける） */
+  /** サイドバーの別ウィンドウを、ほかのアプリのウィンドウより前に固定するか（別ウィンドウの見出しのピン。閉じて開き直しても続ける） */
   windowOnTop: flag(),
   /** プロジェクトの並べ方（stack = 縦並び / slide = 横スライド / rail = 縦スライド。初めは縦スライド） */
   layout: choice(["slide", "stack", "rail"], "rail"),

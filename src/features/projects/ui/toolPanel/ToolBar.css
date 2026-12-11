@@ -51,7 +51,7 @@
     display: none;
   }
 
-  /* ツールパネルの別ウィンドウの中の右: ウィンドウの右端に縦に置く（上の帯の下から。ほかの辺は ToolBarPlacement.css、並べ方は PopoutToolPanel.css） */
+  /* ツールパネルの別ウィンドウの中の右: ウィンドウの右端に縦に置く（別ウィンドウの見出しの下から。ほかの辺は ToolBarPlacement.css、並べ方は PopoutToolPanel.css） */
 
   .tool-bar.in-window[data-position="right"] {
     padding-top: 8px;

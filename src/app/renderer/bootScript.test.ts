@@ -121,8 +121,8 @@ test("面の 4 段階と重ねの割合（THEME_SURFACES・THEME_FILLS）は tok
   }
 });
 
-test("上の帯（信号機ボタンの行）は描かない: 本物の画面ではどの画面でもその場所は地と同じ色で、区切りの線もない", () => {
-  // 地と少し違う色の面で描くと、React が描いた瞬間に帯の色だけが消えてちらつく
+test("タイトルバー（信号機ボタンの行）は描かない: 本物の画面ではどの画面でもその場所は地と同じ色で、区切りの線もない", () => {
+  // 地と少し違う色の面で描くと、React が描いた瞬間にタイトルバーの色だけが消えてちらつく
   assert.ok(!indexHtml.includes("boot-titlebar"));
   // 中身はサイドバーの欄とステータスバーだけ
   assert.ok(indexHtml.includes('<div id="root"><div class="boot-shell" aria-hidden="true"><div class="boot-sidebar"></div><div class="boot-status-bar"></div></div></div>'));

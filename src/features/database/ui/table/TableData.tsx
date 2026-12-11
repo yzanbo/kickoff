@@ -42,7 +42,7 @@ function linkPath(connection: DbConnection, path: DbObjectPath, schema: string |
 }
 
 /**
- * テーブルのデータ: 絞り込みの欄・編集の帯・表（右クリックで「この値で絞る / 除く」・参照先の行を開く・NULL にする・行を消す）・行の詳細・下の帯
+ * テーブルのデータ: 絞り込みの欄・編集のボタンの行・表（右クリックで「この値で絞る / 除く」・参照先の行を開く・NULL にする・行を消す）・行の詳細・結果の情報の行
  * （流す SQL・行数・正確に数える・書き出し CSV / TSV / JSON）。セルの書き換え・足す行・消す行は edit（TableView が持つ）に、保存するまで持つ
  */
 export function TableData({

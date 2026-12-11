@@ -1,5 +1,5 @@
 // 土台のメインの部品（ダイアログ・別ウィンドウ・外のアプリ・ターミナル・通知・ログイン時に起動・アプリのメニュー・見た目の IPC と、土台のまとまりの引数の形）・
-// コアの帯の部品（IPC の core）と、合わせた部品の IPC を登録する関数（並べるのは src/app/desktop/index.ts）
+// コアの状態の知らせの部品（IPC の core）と、合わせた部品の IPC を登録する関数（並べるのは src/app/desktop/index.ts）
 import { ipcMain } from "electron";
 import type { IpcTable } from "@shared/foundation/ipc";
 import { appearanceHandlers } from "@/foundation/desktop/app/appearance";
@@ -33,7 +33,7 @@ export const foundationDesktop = (appUrl: string, setStateBadges: IpcHandlers["n
     argSchemas: foundationArgs,
   });
 
-/** コアの帯の部品（画面の上の帯の操作。コアのプロセスを作ってから並べる） */
+/** コアの状態の知らせの部品（画面の上の知らせの操作。コアのプロセスを作ってから並べる） */
 export const coreDesktop = (core: CoreProcess) => defineDesktopPart({ name: "core", ipc: { core: coreIpcHandlers(core) } });
 
 /**

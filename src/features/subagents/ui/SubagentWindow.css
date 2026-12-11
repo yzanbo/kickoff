@@ -1,7 +1,7 @@
 /* ==== サブエージェントの色・メインからの枝分かれの線・カードの手順の欄 ==== */
 @layer feature {
   /*
-   * そのサブエージェントの色（--hue は起動した順に決まる色相。subagents/agentHues.ts）。カードの左の端の細い帯・開いた中身の縦線・
+   * そのサブエージェントの色（--hue は起動した順に決まる色相。subagents/agentHues.ts）。カードの左の端のサブエージェントの色の線・開いた中身の縦線・
    * 目次の点・動きの線で同じ色にする
    */
 
@@ -63,7 +63,7 @@
     font-size: var(--chat-fs-12);
   }
 
-  /* 名前の前の、そのサブエージェントの色の点（カードの帯・動きの線と同じ色。--hue は AgentListChip・回答待ちのカードの ApprovalFrom が入れる） */
+  /* 名前の前の、そのサブエージェントの色の点（サブエージェントの色の線・動きの線と同じ色。--hue は AgentListChip・回答待ちのカードの ApprovalFrom が入れる） */
 
   .agent-dot:is(.agent-list-row *, .approval-from *) {
     display: inline-block;

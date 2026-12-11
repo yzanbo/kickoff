@@ -67,12 +67,12 @@ test("drawioEditorCsp: 読み込みと通信は本体の出どころの編集画
   assert.ok(!csp.includes("'self'") && !csp.includes("https:") && !csp.includes("*"));
 });
 
-test("編集画面のページ: 起動のスクリプトをページに埋め、通信なし・日本語・プラグインなしの起動の値と、暗い見た目・見るだけ（帯なし）を URL で選べる", () => {
+test("編集画面のページ: 起動のスクリプトをページに埋め、通信なし・日本語・プラグインなしの起動の値と、暗い見た目・見るだけ（操作の行なし）を URL で選べる", () => {
   assert.ok(DRAWIO_EDITOR_HTML.includes(`<script>${DRAWIO_EDITOR_SCRIPT}</script>`));
   for (const p of ['"embed":"1"', '"proto":"json"', '"lang":"ja"', '"offline":"1"', '"stealth":"1"', '"plugins":"0"', '"math":"0"']) assert.ok(DRAWIO_EDITOR_SCRIPT.includes(p), p);
   assert.ok(DRAWIO_EDITOR_SCRIPT.includes('"compressXml":false'));
   assert.ok(DRAWIO_EDITOR_SCRIPT.includes('if (query.get("view") === "1") Object.assign(params, {"chrome":"0","noExport":"1","noPrint":"1"})'));
-  // 見るだけの帯は狭い欄に入るよう、印を付けて小さくする
+  // 見るだけの表示の操作の行は狭い欄に入るよう、印を付けて小さくする
   assert.ok(DRAWIO_EDITOR_SCRIPT.includes('classList.add("kickoff-viewer-bar")'));
   assert.ok(DRAWIO_EDITOR_HTML.includes(".kickoff-viewer-bar img{width:22px!important}"));
   assert.equal(drawioEditorUrl(true, true), `${DRAWIO_EDITOR_BASE}?dark=1`);

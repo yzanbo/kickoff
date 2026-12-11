@@ -89,7 +89,7 @@ export function EditorTab({
   const replacer = useSearchReplace(projectId, { search, selection, git });
   // 左の一覧の幅（右端のつまみをドラッグで変える。ダブルクリックで元に戻す。覚えておく）
   const { paneRef: listPaneRef, ...list } = useDragSize({ setting: storage.settings.listWidth, min: 200, keep: 320 });
-  // 左の一覧を隠しているか（3 つのタブで共通。隠している間は左端の細い帯 ListRail に戻すボタン）
+  // 左の一覧を隠しているか（3 つのタブで共通。隠している間は一覧を戻す列 ListRail に戻すボタン）
   const [listHidden, setListHidden] = useSetting(storage.settings.changesListHidden);
   const hideList = () => setListHidden(true);
   // ⌘⇧F（検索の欄にピントを置く頼み）が来たら、隠していた一覧を出す（検索の欄は一覧の中にあるため。頼みは出した SearchView が受け取る）

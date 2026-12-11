@@ -1,6 +1,6 @@
-/* ==== 新しい版の帯と ⚙ の印（UpdateNotice・UpdateBadge） ==== */
+/* ==== 更新の知らせと ⚙ の印（UpdateNotice・UpdateBadge） ==== */
 @layer feature {
-  /* 設定のダイアログの見出しの下の帯（新しい版・ダウンロードの進み具合・待っている・入れられなかった） */
+  /* 設定のダイアログの見出しの下の更新の知らせ（新しい版・ダウンロードの進み具合・待っている・入れられなかった） */
 
   .update-notice {
     display: flex;

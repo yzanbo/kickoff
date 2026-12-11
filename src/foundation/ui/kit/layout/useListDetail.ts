@@ -6,7 +6,7 @@ import type { Setting } from "@/foundation/ui/storage";
 
 /**
  * 一覧と詳細の出し方: 狭い（詳細の欄に detailMin が残らない）ときは、選んでいなければ一覧・選んでいれば詳細だけを出す。
- * 広いときは両方を出し、一覧は隠せる（隠している間は左端に戻すための帯 ListRail を置く）
+ * 広いときは両方を出し、一覧は隠せる（隠している間は左端に一覧を戻す列 ListRail を置く）
  */
 export function listDetailLayout({ narrow, hidden, hasSelection }: { narrow: boolean; hidden: boolean; hasSelection: boolean }) {
   return { showList: narrow ? !hasSelection : !hidden, showDetail: !narrow || hasSelection, showRail: !narrow && hidden };

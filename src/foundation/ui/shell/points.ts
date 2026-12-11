@@ -36,7 +36,7 @@ export interface AppDialogProps {
 export interface AppHost {
   id: string;
   windows: "main" | "popout" | "both";
-  /** 根に置く部品（ダイアログの受け手・知らせの帯）。並びは order（ドラッグ領域より後ろに置くものは大きい数） */
+  /** 根に置く部品（ダイアログの受け手・知らせ）。並びは order（ドラッグ領域より後ろに置くものは大きい数） */
   Host?: ComponentType;
   /** 殻の中で呼ぶ hook（全体の副作用。ウィンドウ間の知らせの受け手もここで onWindowMessage） */
   useEffect?: () => void;

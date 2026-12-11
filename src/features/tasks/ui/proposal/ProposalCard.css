@@ -1,6 +1,6 @@
 /*
  * 確かめのカード（features/tasks/ui/proposal/ProposalCard・ProposalBody）: チャットの行の下・1 件の画面・受け箱の候補の行の下で同じ形。
- * 枠と地はカードの型（types/card.css）、印はチップとバッジの型、注意は色の帯の型。文字は会話の倍率つき（--chat-fs-*。会話の外では倍率 1）
+ * 枠と地はカードの型（types/card.css）、印はチップとバッジの型、注意は知らせの型。文字は会話の倍率つき（--chat-fs-*。会話の外では倍率 1）
  */
 @layer feature {
   .task-proposal {

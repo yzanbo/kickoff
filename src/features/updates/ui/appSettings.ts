@@ -1,4 +1,4 @@
-// updates が設定に出すもの: 節「Kickoff について」（バージョンと更新）・ダイアログのいちばん上の帯・⚙ の印・メインの知らせを受ける殻の hook
+// updates が設定に出すもの: 節「Kickoff について」（バージョンと更新）・ダイアログのいちばん上の更新の知らせ・⚙ の印・メインの知らせを受ける殻の hook
 import { Info } from "lucide-react";
 import type { SettingsItemDef, SettingsSectionDef } from "@/features/settings/ui";
 import { SETTINGS_SLOTS } from "@/features/settings/ui";

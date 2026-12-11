@@ -41,7 +41,7 @@ interface Props {
   history?: string[];
   /** 音声モード（波形のボタン）を出すとき: 読み上げる候補の返答と、起こした文を送る関数。既存のチャットは chatId、送る前の新しいチャットは draft */
   voiceMode?: Pick<ComposerVoiceModeInput, "replies" | "send" | "chatId" | "draft">;
-  /** 枠の中のいちばん上に置く、場所だけの帯（預かった指示の書き直しの帯・子チャットからの依頼のチップ）。定型文の列はその下に差し込む */
+  /** 枠の中のいちばん上に置く、枠の上の差し込みの行（預かった指示の書き直しの行・子チャットからの依頼のチップ）。定型文の列はその下に差し込む */
   header?: ReactNode;
   /** 使う AI のチップ（下の行のモデルの左に置く） */
   providerChip?: ReactNode;
@@ -129,7 +129,7 @@ export function Composer({ place, draft, send, options, history, voiceMode, head
   // 作業中の送り方（いま / あとで。どのチャットでも同じ）。作業中・止めている送信待ちがあるときに出す
   const [queueMode, setQueueMode] = useQueueMode();
   const queueToggle = <QueueModeToggle busy={Boolean(send.busy)} value={queueMode} onChange={setQueueMode} />;
-  // 音声モード: 話し終わったら、すぐ送る（その間は文を書く欄を隠して帯を出す）か、入力欄に入れる。返答は読み上げる（composerSlots の voice）
+  // 音声モード: 話し終わったら、すぐ送る（その間は文を書く欄を隠して音声モードの欄を出す）か、入力欄に入れる。返答は読み上げる（composerSlots の voice）
   const voice = useVoiceMode(field.bridge, {
     replies: voiceMode?.replies ?? NO_REPLIES,
     busy: Boolean(send.busy),

@@ -36,7 +36,7 @@ export interface SettingsItemDef {
 
 /**
  * 節の中でない、決まった場所に置く欄の section（上の機能が settingsItems に入れる）:
- * dialogTop = アプリの設定のダイアログのいちばん上の帯（新しい版の知らせなど）/ buttonBadge = ステータスバーの ⚙ に重ねる印（何も描かなければ印なし）
+ * dialogTop = アプリの設定のダイアログのいちばん上の知らせ（更新の知らせなど）/ buttonBadge = ステータスバーの ⚙ に重ねる印（何も描かなければ印なし）
  */
 export const SETTINGS_SLOTS = { dialogTop: "@dialogTop", buttonBadge: "@buttonBadge" } as const;
 

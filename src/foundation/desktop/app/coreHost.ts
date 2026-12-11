@@ -1,5 +1,5 @@
 // コアのプロセスを組み立てる: 起動の値（init）・コアから呼ばれるメインの受け手（キーチェーンの鍵と、機能の部品の受け手 = 埋め込みブラウザ）・コアからの知らせの行き先
-// （通知・詰まり）・様子の配り先（画面の帯の IPC core.onState）
+// （通知・詰まり）・様子の配り先（コアの状態の知らせの IPC core.onState）
 import path from "node:path";
 import { app } from "electron";
 import { recordCoreStall } from "@/foundation/desktop/app/stalls";
@@ -63,7 +63,7 @@ export function createCoreProcess(opts: { port: number; devUrl: string | undefin
   return core;
 }
 
-/** 画面の上の帯の操作（IPC の core。foundationPart.ts の coreDesktop） */
+/** コアの状態の知らせの操作（IPC の core。foundationPart.ts の coreDesktop） */
 export function coreIpcHandlers(core: CoreProcess): IpcHandlers["core"] {
   return {
     state: () => ({ state: core.state }),

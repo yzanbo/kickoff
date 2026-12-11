@@ -3,7 +3,7 @@ import { Lock, TriangleAlert } from "lucide-react";
 import { DB_ENVIRONMENT_LABELS, type DbConnection } from "@shared/database/types";
 
 /**
- * 「書き込む」の間の上の赤い帯（SQL のタブ・テーブルのタブ）。what: 何をするたびに確かめるか（「流す」「保存する」）。
+ * 「書き込む」の間の上の赤い書き込み中の知らせ（SQL のタブ・テーブルのタブ）。what: 何をするたびに確かめるか（「流す」「保存する」）。
  * blocked: いまは戻せない理由（トランザクションの途中など。あれば押せない）
  */
 export function DbWriteNotice({ connection, what, blocked, onRevert }: { connection: DbConnection; what: string; blocked: string | null; onRevert: () => void }) {

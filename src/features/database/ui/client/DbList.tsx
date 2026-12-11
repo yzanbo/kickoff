@@ -15,7 +15,7 @@ import { databaseKeys } from "@/features/database/ui/keys";
 type DbListWidth = ReturnType<typeof useDragSize<HTMLElement>>;
 
 /**
- * 左の一覧: 見出し（接続を足す・取り込む・写す・テーブルと列を探す・隠す）→ 接続の木 → 下の帯（つないでいる数・AI に見せる接続の数）。
+ * 左の一覧: 見出し（接続を足す・取り込む・写す・テーブルと列を探す・隠す）→ 接続の木 → 接続のまとめの行（つないでいる数・AI に見せる接続の数）。
  * 狭い所（narrow）では重ねて出し、幅のつまみは出さない。共通の接続は取り込まない（本体が AI の作業フォルダで、探すものがない）
  */
 export function DbList({

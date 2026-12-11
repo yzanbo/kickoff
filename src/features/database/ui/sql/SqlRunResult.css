@@ -38,7 +38,7 @@
     color: var(--extra-muted);
   }
 
-  /* 結果の下の帯の環境の一文 */
+  /* 結果の情報の行の環境の一文 */
 
   .db-sql-env-note {
     color: color-mix(in srgb, var(--db-env, var(--muted)) 70%, var(--text));
@@ -75,7 +75,7 @@
     color: var(--warn);
   }
 
-  /* 結果の下の帯の右の「書き出す」「コピー」 */
+  /* 結果の情報の行の右の「書き出す」「コピー」 */
 
   .db-sql-result-tools {
     display: flex;

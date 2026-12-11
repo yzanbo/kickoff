@@ -102,7 +102,7 @@ export function PromptsChip({ prompts }: { prompts: PromptEntry[] }) {
     >
       {() => (
         <>
-          {/* 絞り込みの欄は、一覧をスクロールしても上に残す帯に入れる（欄そのものを貼り付けると、帯の余白で欄の枠と高さが崩れる） */}
+          {/* 絞り込みの欄は、一覧をスクロールしても上に残す行に入れる（欄そのものを貼り付けると、行の余白で欄の枠と高さが崩れる） */}
           <div className="prompts-search">
             <SearchField
               autoFocus
