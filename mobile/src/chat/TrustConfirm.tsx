@@ -1,4 +1,4 @@
-// 入力欄の上の信頼の確かめ（パソコンと同じ文とボタン。文を押すと、見つけたもの（フックのコマンドなど）を全文で開く。見るだけの端末はボタンを出さない）
+// 入力欄の上の信頼の確かめ（パソコンと同じ文とボタン。文を押すと、見つけたもの（フックのコマンドなど）を全文で開く。つながる前はボタンを出さない）
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { actionLabel, confirmActions, confirmText, trustRequestOf, type TrustAction, type TrustRequest } from "@shared/projectTrust/confirm";

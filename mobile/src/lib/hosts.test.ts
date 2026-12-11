@@ -12,7 +12,7 @@ function memoryStore(): SecretStore & { data: Map<string, string> } {
   };
 }
 
-const record = (host_id: string, url: string): HostRecord => ({ host_id, url, name: hostNameOf(url), device_id: 1, access: "full", paired_at: "2026-11-14T00:00:00Z" });
+const record = (host_id: string, url: string): HostRecord => ({ host_id, url, name: hostNameOf(url), device_id: 1, paired_at: "2026-11-14T00:00:00Z" });
 
 test("HostRegistry: 本体ごとに足し、トークンは別のキーに置く。同じ本体はつなぎ直しで置き換え、外すとトークンも消す", async () => {
   const store = memoryStore();
@@ -29,8 +29,8 @@ test("HostRegistry: 本体ごとに足し、トークンは別のキーに置く
   assert.equal(await hosts.token("mac-1"), "t3");
   // 一覧の中にトークンは入れない
   assert.ok(!store.data.get("kickoff.hosts")!.includes("t3"));
-  await hosts.update("win-2", { access: "read" });
-  assert.equal((await hosts.list()).find((h) => h.host_id === "win-2")?.access, "read");
+  await hosts.update("win-2", { name: "家の PC" });
+  assert.equal((await hosts.list()).find((h) => h.host_id === "win-2")?.name, "家の PC");
   await hosts.remove("mac-1");
   assert.equal(await hosts.token("mac-1"), null);
   assert.deepEqual((await hosts.list()).map((h) => h.host_id), ["win-2"]);

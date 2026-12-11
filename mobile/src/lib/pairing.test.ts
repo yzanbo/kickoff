@@ -34,7 +34,7 @@ test("createHostApi: 取り決めのキーで、トークンと API の版の見
   const calls: { url: string; init: RequestInit }[] = [];
   const fakeFetch = (async (url: string, init: RequestInit) => {
     calls.push({ url, init });
-    if (url.endsWith("/api/chats/1/messages")) return new Response(JSON.stringify({ error: "見るだけ", code: "device_read_only" }), { status: 403 });
+    if (url.endsWith("/api/chats/1/messages")) return new Response(JSON.stringify({ error: "この Mac だけ", code: "device_forbidden" }), { status: 403 });
     if (url.endsWith("/cancel")) return new Response(null, { status: 204 });
     return new Response(JSON.stringify([{ id: 1 }]), { status: 200 });
   }) as unknown as typeof fetch;
@@ -44,7 +44,7 @@ test("createHostApi: 取り決めのキーで、トークンと API の版の見
   assert.equal(headers.authorization, "Bearer t");
   assert.equal(headers[API_VERSION_HEADER], "1");
   assert.equal(await client.api("POST /api/chats/:chatId/cancel", { params: { chatId: 1 } }), undefined);
-  await assert.rejects(client.api("POST /api/chats/:chatId/messages", { params: { chatId: 1 }, body: { text: "hi" } }), (e: unknown) => e instanceof ApiError && e.status === 403 && e.code === "device_read_only");
+  await assert.rejects(client.api("POST /api/chats/:chatId/messages", { params: { chatId: 1 }, body: { text: "hi" } }), (e: unknown) => e instanceof ApiError && e.status === 403 && e.code === "device_forbidden");
   assert.equal(JSON.parse(String(calls[2].init.body)).text, "hi");
   assert.equal(client.terminalSocketUrl("api:x", 40, 12), "wss://mac.ts.net/api/terminals/api%3Ax/ws?cols=40&rows=12");
 });

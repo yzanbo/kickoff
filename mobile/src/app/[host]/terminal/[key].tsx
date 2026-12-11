@@ -1,5 +1,5 @@
 // ターミナル: 本体のシェルに WebSocket でつなぎ（Mac の画面のタブと同じシェルにもつなげる）、WebView の中の xterm.js に描く。
-// 見るだけの端末は打てない（本体も入力を捨てる）。画面の下のキーの行に、スマホのキーボードにないキー（Esc・Tab・Ctrl+C・矢印）
+// 画面の下のキーの行に、スマホのキーボードにないキー（Esc・Tab・Ctrl+C・矢印）
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -32,13 +32,12 @@ const KEYS: { label: string; data: string }[] = [
 export default function TerminalScreen() {
   const { host, key } = useLocalSearchParams<{ host: string; key: string }>();
   const router = useRouter();
-  const { session, access } = useHostState(host);
+  const { session } = useHostState(host);
   const web = useRef<WebView<object>>(null);
   const socket = useRef<WebSocket | null>(null);
   const [size, setSize] = useState<{ cols: number; rows: number } | null>(null);
   const [status, setStatus] = useState("つないでいます…");
-  const readOnly = access !== "full";
-  const html = useMemo(() => terminalPageHtml({ readOnly, background: colors.bg, foreground: colors.text }), [readOnly]);
+  const html = useMemo(() => terminalPageHtml({ background: colors.bg, foreground: colors.text }), []);
 
   const call = (fn: string, arg: string | number) => web.current?.injectJavaScript(`window.kickoffTerminal && window.kickoffTerminal.${fn}(${JSON.stringify(arg)}); true;`);
   const send = (m: TerminalClientMessage) => {
@@ -73,7 +72,7 @@ export default function TerminalScreen() {
     if (m.type === "size") {
       if (socket.current) send({ type: "resize", cols: m.cols, rows: m.rows });
       else setSize({ cols: m.cols, rows: m.rows });
-    } else if (m.type === "input" && !readOnly) send({ type: "input", data: m.data });
+    } else if (m.type === "input") send({ type: "input", data: m.data });
   };
 
   const close = async () => {
@@ -86,20 +85,14 @@ export default function TerminalScreen() {
       <Stack.Screen options={{ title: "ターミナル" }} />
       {status ? <Text style={[ui.muted, { padding: 8 }]}>{status}</Text> : null}
       <TerminalWebView ref={web} originWhitelist={["*"]} source={{ html }} onMessage={(e) => onMessage(e.nativeEvent.data)} style={{ flex: 1, backgroundColor: colors.bg }} keyboardDisplayRequiresUserAction={false} />
-      {!readOnly && (
-        <ScrollView horizontal style={{ flexGrow: 0, borderTopWidth: 1, borderColor: colors.border }} contentContainerStyle={{ padding: 6, gap: 6 }}>
-          {KEYS.map((k) => (
-            <Pressable key={k.label} onPress={() => send({ type: "input", data: k.data })} style={[ui.button, { paddingVertical: 6 }]}>
-              <Text style={ui.buttonText}>{k.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-      {readOnly ? (
-        <Text style={[ui.muted, { padding: 10 }]}>この端末は「見るだけ」なので、打てません</Text>
-      ) : key.startsWith("api:") ? (
-        <Button label="このシェルを閉じる" danger onPress={() => void close()} style={{ margin: 8 }} />
-      ) : null}
+      <ScrollView horizontal style={{ flexGrow: 0, borderTopWidth: 1, borderColor: colors.border }} contentContainerStyle={{ padding: 6, gap: 6 }}>
+        {KEYS.map((k) => (
+          <Pressable key={k.label} onPress={() => send({ type: "input", data: k.data })} style={[ui.button, { paddingVertical: 6 }]}>
+            <Text style={ui.buttonText}>{k.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {key.startsWith("api:") && <Button label="このシェルを閉じる" danger onPress={() => void close()} style={{ margin: 8 }} />}
     </View>
   );
 }

@@ -6,11 +6,11 @@ import { FIT_JS, XTERM_CSS, XTERM_JS } from "./xtermAssets.generated";
 /** ページが送ってくるもの */
 export type TerminalPageMessage = { type: "input"; data: string } | { type: "size"; cols: number; rows: number } | { type: "ready" };
 
-export function terminalPageHtml(opts: { readOnly: boolean; background: string; foreground: string }): string {
+export function terminalPageHtml(opts: { background: string; foreground: string }): string {
   const script = `
 (function () {
   const post = (m) => window.ReactNativeWebView.postMessage(JSON.stringify(m));
-  const term = new Terminal({ fontSize: 13, cursorBlink: true, disableStdin: ${opts.readOnly}, theme: { background: ${JSON.stringify(opts.background)}, foreground: ${JSON.stringify(opts.foreground)} }, scrollback: 5000 });
+  const term = new Terminal({ fontSize: 13, cursorBlink: true, theme: { background: ${JSON.stringify(opts.background)}, foreground: ${JSON.stringify(opts.foreground)} }, scrollback: 5000 });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(document.getElementById("term"));

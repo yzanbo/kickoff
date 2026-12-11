@@ -295,7 +295,7 @@ scripts/  docs/    道具と文書
 | バージョン / 手元ビルド | `BuildInfo`・`BUILD_KIND_LABELS` | ビルド番号（コミットの数）・短い SHA。install-app で作ると手元ビルド |
 | 新しいバージョン / 更新して開き直す | `UpdateState`・`requestInstall` | 署名した製品版だけが確かめ、作業中のチャットを待つ |
 | このバージョンは飛ばす | `skipped_update_version` | そのバージョンだけ |
-| 本体 / スマホ連携 | `DeviceAccess`・`mobile_enabled` | スマホから見た Mac の Kickoff |
+| 本体 / スマホ連携 | `HostRecord`・`mobile_enabled` | スマホから見た Mac の Kickoff |
 | 読んでいる指示 | `ReadingPrompt`・`readingPromptHidden` | 会話の上に、読んでいる返答の元の指示を出す行 |
 | ステータスバー | `StatusBar`・`statusBarItems`・`statusBarMode` | ウィンドウのいちばん下の、設定・接続・ブランチ・使用状況などの行 |
 | 系譜の行 | `LineageRow` | 右の欄・別ウィンドウの子チャットの上の、親までの道筋と「親チャットに渡す」の行 |
