@@ -62,6 +62,7 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
   const selectStepTexts = db.prepare("SELECT s.task_id, s.text FROM task_steps s JOIN tasks t ON t.id = s.task_id WHERE t.project_id = ?");
   const selectRefMemos = db.prepare("SELECT r.task_id, r.memo AS text FROM task_refs r JOIN tasks t ON t.id = r.task_id WHERE t.project_id = ?");
   const deleteSteps = db.prepare("DELETE FROM task_steps WHERE task_id = ?");
+  const deleteList = db.prepare("DELETE FROM task_steps WHERE task_id = ? AND round = ? AND kind = ?");
   const deleteRefs = db.prepare("DELETE FROM task_refs WHERE task_id = ?");
 
   return {
@@ -129,6 +130,13 @@ export function createTaskStore(db: DatabaseSync, clock: Pick<Clock, "iso">) {
       check: (id: number, by: Actor | null): TaskStep => toStep(steps.update(id, { checked_at: by ? clock.iso() : null, checked_by: by })),
       reorder: (taskId: number, ids: readonly number[]): void => void steps.reorder(ids, taskId),
       remove: (id: number): boolean => steps.remove(id),
+      /** round 回目の kind のリストを texts で書き直す（チェックも消える。ほかのリストは変えない） */
+      replaceList(taskId: number, list: { round: number; kind: StepKind }, texts: readonly string[]): TaskStep[] {
+        return tx(db, () => {
+          deleteList.run(taskId, list.round, list.kind);
+          return texts.map((text) => toStep(steps.insert({ task_id: taskId, text, round: list.round, kind: list.kind })));
+        });
+      },
       /** 控えから戻す（いまのステップを消して書き直す） */
       restore(taskId: number, list: readonly RestoredStep[]): void {
         tx(db, () => {

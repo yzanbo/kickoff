@@ -21,6 +21,8 @@ const running = (patch: Partial<AiTaskView> = {}): AiTaskView => ({
 test("一覧の行: 番号・名前・状態・ステップの進み・押されていない確かめ・見つからないフォルダ。取消は理由も、候補は完了・取消の印", () => {
   assert.equal(taskListLine(makeTaskSummary(63, { name: "設計", state: "running", steps_total: 12, steps_checked: 3, pending_proposals: 1 })), "- 0063 設計［実行中・ステップ 3/12・押されていない確かめ 1］");
   assert.equal(taskListLine(makeTaskSummary(5, { name: "直す", state: "considering", fix_count: 2 })), "- 0005 直す［検討中・完了から戻した 2 回］");
+  // 2 回目からは回を添え、レビュー中の進みはレビューのリスト
+  assert.equal(taskListLine(makeTaskSummary(7, { name: "見る", state: "reviewing", round: 2, steps_total: 3, steps_checked: 1 })), "- 0007 見る［レビュー中・2 回目・レビュー 1/3］");
   assert.equal(taskListLine(makeTaskSummary(2, { name: "古い案", state: "cancelled", cancel_reason: "やめた\n別の案で", folder_missing: true })), "- 0002 古い案［取消・フォルダが見つからない］ 取消の理由: やめた 別の案で");
   assert.equal(candidateListLine(makeCandidateItem("アイデア/案.md", { pending_proposals: 2 })), "- アイデア/案.md［押されていない確かめ 2］");
   assert.equal(candidateListLine(makeCandidateItem("案.md", { state: "cancelled", cancel_reason: "重複" })), "- 案.md［取消 理由: 重複］");
@@ -49,9 +51,9 @@ test("確かめ: 対象と種類と印（印から ID を読める）。押し�
 
 test("タスクの中身: 状態と確定・取消の理由・フォルダ・ステップ（ID とチェックした人）・参考資料", () => {
   assert.deepEqual(taskBodyLines(running()), [
-    "- 状態: 実行中（ステップは確定済み）",
+    "- 状態: 実行中（実行のリストは確定済み）",
     "- フォルダ（資料の置き場。中の資料は要るときに読む）: `/notes/タスク/0063_設計`",
-    "- ステップ（[x] はチェック済み。最後の行が完了条件）:",
+    "- 実行のリスト（[x] はチェック済み。最後の行が完了条件）:",
     "  - [x] ID 1: 調べる（AI がチェック）",
     "  - [ ] ID 2: 作る （完了条件）",
     "- 参考資料:",
@@ -61,7 +63,7 @@ test("タスクの中身: 状態と確定・取消の理由・フォルダ・ス
   assert.equal(taskBodyLines(running({ refs: [{ id: 6, where: "ノート `/notes/a.md`", memo: "下書き", missing: true }] })).at(-1), "  - ID 6 ノート `/notes/a.md`（見つかりません。名前を変えた・動かした・消したなど） — 下書き");
   // 戻したあとの検討中は前の理由を残す・フォルダが見つからない・ステップなし
   const restored = taskBodyLines({ ...running(), summary: makeTaskSummary(2, { cancel_reason: "保留" }), folder: null, steps: [], refs: [] });
-  assert.deepEqual(restored, ["- 状態: 検討中（ステップは確定前）", "- 前に取消にしたときの理由: 保留", "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）", "- ステップ: まだありません"]);
+  assert.deepEqual(restored, ["- 状態: 検討中（実行のリストは確定前）", "- 前に取消にしたときの理由: 保留", "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）", "- 実行のリスト: まだありません"]);
 });
 
 test("指示に添える文脈: タスクのチャットは中身・確かめ・次にすること・使い方。つながっていなければ自分の確かめだけ、何もなければ出さない", () => {

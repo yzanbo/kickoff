@@ -41,7 +41,7 @@ test("タスクにつながったチャットには、送るたびに指示に�
     context,
     /^Kickoff からのタスクの文脈（利用者の発言ではありません。送るたびに Kickoff が書き直します）:\nこのチャットは、Kickoff のタスク「0001 設計」（ツールパネルの「タスク」の 1 件）のチャット（このタスクに直につないだ）です。/,
   );
-  assert.match(context, /- 状態: 検討中（ステップは確定前）\n- フォルダ（資料の置き場。中の資料は要るときに読む）: `.*0001_設計`/);
+  assert.match(context, /- 状態: 検討中（実行のリストは確定前）\n- フォルダ（資料の置き場。中の資料は要るときに読む）: `.*0001_設計`/);
   assert.match(context, /  - \[ \] ID \d+: 調べる/);
   assert.match(context, /すぐ check_step でチェックを入れてください/);
   assert.ok(!provider.lastSystemPrompt.includes("0001 設計"), "システムプロンプトには入れない");
@@ -66,7 +66,7 @@ test("確かめ: まだ押されていないものは毎回、押した結果は
   await accept(id);
   const told = await send(chatId);
   assert.match(told, new RegExp(`- 前に送ったあとの確かめの結果:\\n  - タスク 0001 の「実行待ちにする」（確かめ ID: ${id}）→ 利用者が押しました`));
-  assert.match(told, /- 状態: 実行待ち（ステップは確定済み）/);
+  assert.match(told, /- 状態: 実行待ち（実行のリストは確定済み）/);
   assert.ok(!told.includes("まだ押されていない確かめ"));
   assert.ok(!(await send(chatId)).includes("確かめの結果"), "伝えたあとは出さない");
 

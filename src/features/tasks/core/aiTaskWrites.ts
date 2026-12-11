@@ -6,6 +6,7 @@ import { TASK_STATE_LABELS, taskNumberLabel, type TaskState } from "@shared/chat
 import type { Chat } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import { aiCanMove, stepProgress } from "@shared/tasks/flow";
+import { countSteps, STEP_KIND_LABELS, stepsIn, type StepKind } from "@shared/tasks/steps";
 import { taskNameOf } from "@shared/tasks/names";
 import { positiveNumberOf, taskRefTarget } from "@shared/tasks/refs";
 import { TASK_TOOLS, type CandidateEditKind, type TaskEditKind } from "@shared/tasks/tools";
@@ -25,6 +26,8 @@ type EditTaskInput = {
   text?: string;
   step_id?: number;
   after?: number | null;
+  step_kind?: StepKind;
+  texts?: string[];
   ref_kind?: TaskRefKind;
   target?: string;
   ref_project?: ProjectRef;
@@ -50,7 +53,8 @@ function moveRefused(row: TaskRow, to: TaskState, label: string): string {
 /** 移したあとに次にすること（なければ空） */
 const AFTER_MOVE: Partial<Record<TaskState, string>> = {
   review_waiting: "レビューを頼むか、そのまま完了にするかは利用者が決めます。",
-  reviewing: "コードは直さずに見て、指摘をタスクのフォルダのレビューのファイルに書き、終えたら確認待ちにしてください。",
+  reviewing:
+    "始めにいまの回のレビューのリストに見る観点を書き（edit_task の write_review_steps）、見たら check_step でチェックを入れます。コードは直さずに見て、指摘をタスクのフォルダのレビューのファイルに書き、終えたら確認待ちにしてください。",
   confirming: "利用者がレビューの指摘を読んで、完了にするか直すか（検討中へ戻す）を決めます。",
   considering:
     "ステップの新しい回を始めました（実行のリストは空。前の回は残ります）。いちばん新しいレビューのファイルの指摘をもとに、新しい回の実行のステップを下書きして（edit_task の add_step）、実行待ちにする確かめ（propose_task の confirm_steps）を出してください。",
@@ -70,10 +74,11 @@ export function createTaskWrites(d: TaskToolDeps) {
     return { target: taskRefTarget(owner.id, t.number, project.id), what: taskRef(t, otherProjectName(self, owner)) };
   };
 
-  /** label は taskRef（共通のチャットからほかのプロジェクトを指せば、番号の前にプロジェクトの名前） */
+  /** いまの回のステップ（label は taskRef。共通のチャットからほかのプロジェクトを指せば、番号の前にプロジェクトの名前） */
   const stepOf = (row: TaskRow, label: string, stepId: number): TaskStep => {
     const step = d.service.tasks.steps.get(row.id, stepId);
     if (!step) throw new Error(`${label}にステップ ID ${stepId} はありません（read_task で ID を確かめてください）`);
+    if (step.round !== row.round) throw new Error(`ステップ ID ${stepId} は前の回（${step.round} 回目）のものなので変えられません。いまの回（${row.round} 回目）のステップを使ってください`);
     return step;
   };
 
@@ -129,17 +134,26 @@ export function createTaskWrites(d: TaskToolDeps) {
       switch (input.kind) {
         case "add_step": {
           const text = need(input.text, "text", input.kind);
-          if (input.after != null) stepOf(row, label, input.after);
-          await approve(`ステップに「${text}」を足す`);
-          const step = await d.edits.steps.add(project, row.number, text, input.after, "ai");
-          return `${label}にステップ「${step.text}」（ID ${step.id}）を足しました。`;
+          const kind = input.step_kind ?? "run";
+          const list = `${STEP_KIND_LABELS[kind]}のリスト`;
+          if (input.after != null && stepOf(row, label, input.after).kind !== kind) throw new Error(`ステップ ID ${input.after} は${list}にありません`);
+          await approve(`${list}に「${text}」を足す`);
+          const step = await d.edits.steps.add(project, row.number, text, input.after, "ai", kind);
+          return `${label}の${list}にステップ「${step.text}」（ID ${step.id}）を足しました。`;
+        }
+        case "write_review_steps": {
+          const texts = (input.texts ?? []).map((t) => t.trim()).filter(Boolean);
+          if (texts.length === 0) throw new Error("kind: write_review_steps には texts（見る観点を 1 つ以上）が要ります");
+          await approve(`レビューのリストを ${texts.length} 個の観点で書き直す`);
+          const written = await d.edits.steps.writeReview(project, row.number, texts, "ai");
+          return `${label}のいまの回（${row.round} 回目）のレビューのリストを書き直しました（ID ${written.map((s) => s.id).join("・")}）。見たら check_step でチェックを入れてください。`;
         }
         case "edit_step":
         case "remove_step": {
           const step = stepOf(row, label, need(input.step_id, "step_id", input.kind));
           const editing = input.kind === "edit_step";
-          // 確定したステップは足すだけ（完了条件を黙って消されないように、消す・書き換えるは人が押す確かめ）
-          if (row.steps_confirmed_at !== null) {
+          // 確定した実行のステップは足すだけ（完了条件を黙って消されないように、消す・書き換えるは人が押す確かめ）。レビューのリストは AI の番に書くものなので聞かない
+          if (step.kind === "run" && row.steps_confirmed_at !== null) {
             throw new Error(`${label}のステップは確定済みなので、AI は${editing ? "書き換え" : "消せ"}ません。propose_task の edit_steps（${editing ? "replace" : "remove"}）で確かめを出してください（押すのは利用者）`);
           }
           if (editing) {
@@ -197,7 +211,7 @@ export function createTaskWrites(d: TaskToolDeps) {
       }
     },
 
-    /** ステップのチェックを入れる・外す（実行中で全部入ったら、レビュー待ちへ移すよう案内する） */
+    /** ステップのチェックを入れる・外す（実行中で実行のリスト・レビュー中でレビューのリストに全部入ったら、次へ移すよう案内する） */
     async check(input: { number: number; step_id: number; checked?: boolean; project?: ProjectRef }, turn: Turn): Promise<string> {
       const { self, project } = toolTarget(d, turn, input.project);
       const row = d.service.require(project, input.number);
@@ -207,12 +221,16 @@ export function createTaskWrites(d: TaskToolDeps) {
       if ((step.checked_at !== null) === checked) return `ステップ ID ${step.id} は、もうチェックが${checked ? "入っています" : "外れています"}。`;
       await approveTaskWrite(d, turn, self, project, TASK_TOOLS.check, input, `${label}のステップ ID ${step.id} のチェックを${checked ? "入れる" : "外す"}`);
       await d.edits.steps.check(project, row.number, step.id, checked, "ai");
-      const steps = d.service.tasks.steps.list(row.id);
-      const done = steps.filter((s) => s.checked_at !== null).length;
-      const all = d.service.require(project, row.number).state === "running" && done === steps.length;
+      const { checked: done, total } = countSteps(stepsIn(d.service.tasks.steps.list(row.id), row.round, step.kind));
+      const state = d.service.require(project, row.number).state;
+      const all = done === total && (step.kind === "run" ? state === "running" : state === "reviewing");
+      const next =
+        step.kind === "run"
+          ? "全部のステップにチェックが入りました。作業を終えたら、edit_task の state で レビュー待ち（review_waiting）にしてください（聞かずに移せます）。"
+          : "レビューのリストを全部見ました。指摘をレビューのファイルに書き終えたら、edit_task の state で確認待ち（confirming）にしてください（聞かずに移せます）。";
       return [
-        `${label}のステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, steps.length)}）。`,
-        ...(all ? ["全部のステップにチェックが入りました。作業を終えたら、edit_task の state で レビュー待ち（review_waiting）にしてください（聞かずに移せます）。"] : []),
+        `${label}の${STEP_KIND_LABELS[step.kind]}のリストのステップ ID ${step.id}「${step.text}」のチェックを${checked ? "入れました" : "外しました"}（${stepProgress(done, total)}）。`,
+        ...(all ? [next] : []),
       ].join("");
     },
 

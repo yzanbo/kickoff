@@ -42,7 +42,8 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
   const ref = (t: TaskRow) => taskRef(t, otherProjectName(self, project));
   switch (kind) {
     case "confirm_steps":
-      if (row && d.service.tasks.steps.list(row.id).length === 0) throw new Error(`${ref(row)}にはステップがまだありません。先に edit_task の add_step でステップを書いてから出してください（最後の行が完了条件）`);
+      if (row && (d.service.tasks.stepCountOf(row.id).run?.total ?? 0) === 0)
+        throw new Error(`${ref(row)}のいまの回の実行のリストにはステップがまだありません。先に edit_task の add_step でステップを書いてから出してください（最後の行が完了条件）`);
       return { kind };
     case "edit_steps": {
       if (row && row.steps_confirmed_at === null) throw new Error(`${ref(row)}のステップは確定前なので、確かめは要りません。edit_task の edit_step・remove_step で直してください`);
@@ -51,8 +52,13 @@ function payloadOf(d: TaskToolDeps, input: ProposeTaskInput, row: TaskRow | null
       if (remove.length === 0 && replace.length === 0) throw new Error("kind: edit_steps には remove か replace が要ります");
       if (replace.some((r) => !r.text)) throw new Error("replace の text が空です（消すなら remove に入れてください）");
       if (replace.some((r) => remove.includes(r.id))) throw new Error("同じステップを remove と replace の両方に入れないでください");
-      const missing = [...remove, ...replace.map((r) => r.id)].filter((id) => row && !d.service.tasks.steps.get(row.id, id));
-      if (row && missing.length > 0) throw new Error(`${ref(row)}にステップ ID ${missing.join("・")} はありません（read_task で ID を確かめてください）`);
+      // 確かめで変えるのはいまの回の実行のリストだけ（レビューのリストは edit_task で聞かずに直す）
+      const inRunList = (id: number) => {
+        const step = row && d.service.tasks.steps.get(row.id, id);
+        return step && step.round === row.round && step.kind === "run";
+      };
+      const missing = [...remove, ...replace.map((r) => r.id)].filter((id) => row && !inRunList(id));
+      if (row && missing.length > 0) throw new Error(`${ref(row)}のいまの回の実行のリストにステップ ID ${missing.join("・")} はありません（read_task で ID を確かめてください。レビューのリストは edit_task で直せます）`);
       return { kind, remove, replace };
     }
     case "cancel":

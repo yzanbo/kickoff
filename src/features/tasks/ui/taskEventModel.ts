@@ -62,6 +62,8 @@ export function eventText(detail: TaskEventDetail): string {
       return detail.checked ? `ステップ${stepPart(detail.text)}にチェックを入れた` : `ステップ${stepPart(detail.text)}のチェックを外した`;
     case "steps_reordered":
       return "ステップを並べ替えた";
+    case "review_steps_written":
+      return `レビューのリストを書き直した（${detail.count} 個）`;
     case "ref_added":
       return `参考資料に${refPart(detail)}を足した`;
     case "ref_memo": {

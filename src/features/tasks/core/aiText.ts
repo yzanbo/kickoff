@@ -2,6 +2,7 @@
 // AI に見せないノートの場所を除くのは呼ぶ側（aiView.ts）。どの AI にも同じ文を渡すので、ツールの名前は kickoff_chat の短い名前で書く
 import { TASK_STATE_LABELS, taskNumberLabel, taskTitle, type TaskLink } from "@shared/chat/chatTask";
 import { stepProgress } from "@shared/tasks/flow";
+import { countSteps, STEP_KIND_LABELS, stepRounds, type StepRound } from "@shared/tasks/steps";
 import { proposalMark } from "@shared/tasks/tools";
 import { CANDIDATE_STATE_LABELS, PROPOSAL_KIND_LABELS, type CandidateItem, type TaskProposal, type TaskStep, type TaskSummary } from "@shared/tasks/types";
 
@@ -10,6 +11,7 @@ export interface AiTaskView {
   summary: TaskSummary;
   /** フォルダの絶対パス（見つからなければ null） */
   folder: string | null;
+  /** ステップ（前の回も。文は回ごとにまとめ、いまの回を詳しく・前の回は数だけにする） */
   steps: TaskStep[];
   /** 参考資料（where = 種類と場所の文・missing = ノート・ファイルの先が見つからない） */
   refs: { id: number; where: string; memo: string | null; missing: boolean }[];
@@ -45,13 +47,17 @@ const LINK_TEXTS: Record<TaskLink, string> = {
   file: "チャット（タスクのフォルダの中のファイルのノートのチャット）",
 };
 
-/** 一覧の 1 行（「- 0063 名前［実行中・ステップ 3/12・押されていない確かめ 1］」。完了から戻したタスクは回数、取消は理由も） */
+/**
+ * 一覧の 1 行（「- 0063 名前［実行中・2 回目・ステップ 3/12・押されていない確かめ 1］」。進みはいまの回で、レビュー中はレビューのリスト。
+ * 完了から戻したタスクは回数、取消は理由も）
+ */
 export function taskListLine(t: TaskSummary): string {
   const progress = stepProgress(t.steps_checked, t.steps_total);
   const marks = [
     TASK_STATE_LABELS[t.state],
+    t.round > 1 && `${t.round} 回目`,
     t.fix_count > 0 && `完了から戻した ${t.fix_count} 回`,
-    progress && `ステップ ${progress}`,
+    progress && `${t.state === "reviewing" ? "レビュー" : "ステップ"} ${progress}`,
     t.pending_proposals > 0 && `押されていない確かめ ${t.pending_proposals}`,
     t.folder_missing && "フォルダが見つからない",
   ].filter(Boolean);
@@ -106,14 +112,38 @@ function stepLine(step: TaskStep): string {
   return `  - [${step.checked_at === null ? " " : "x"}] ID ${step.id}: ${oneLine(step.text)}${by}`;
 }
 
+/** 前の回の要約（「1 回目（実行 5/5・レビュー 3/3）」。中身はレビューのファイルに残るので、数だけ） */
+function pastRoundText(r: StepRound<TaskStep>): string {
+  const parts = (["run", "review"] as const).flatMap((kind) => {
+    const { checked, total } = countSteps(r[kind]);
+    return total > 0 ? [`${STEP_KIND_LABELS[kind]} ${checked}/${total}`] : [];
+  });
+  return `${r.round} 回目（${parts.join("・")}）`;
+}
+
+/** いまの回のステップの行（実行のリストと、あるか・レビューの番ならレビューのリスト。前の回は要約） */
+function stepLines(v: AiTaskView): string[] {
+  const t = v.summary;
+  const rounds = stepRounds(v.steps, t.round);
+  const current = rounds.at(-1)!;
+  const head = t.round > 1 ? `${t.round} 回目の` : "";
+  const lines =
+    current.run.length === 0
+      ? [`- ${head}実行のリスト: まだありません`]
+      : [`- ${head}実行のリスト（[x] はチェック済み。最後の行が完了条件）:`, ...current.run.map(stepLine)];
+  if (current.review.length > 0) lines.push(`- ${head}レビューのリスト（レビューで見る観点）:`, ...current.review.map(stepLine));
+  else if (t.state === "reviewing") lines.push(`- ${head}レビューのリスト: まだありません（edit_task の write_review_steps で見る観点を書く）`);
+  if (rounds.length > 1) lines.push(`- 前の回（変えられない）: ${rounds.slice(0, -1).map(pastRoundText).join("・")}`);
+  return lines;
+}
+
 /** タスクの中身の行（文脈と read_task で同じ。確かめは呼ぶ側が足す） */
 export function taskBodyLines(v: AiTaskView): string[] {
   const t = v.summary;
-  const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}（ステップは${t.steps_confirmed_at === null ? "確定前" : "確定済み"}）`];
+  const lines = [`- 状態: ${TASK_STATE_LABELS[t.state]}（実行のリストは${t.steps_confirmed_at === null ? "確定前" : "確定済み"}）`];
   if (t.cancel_reason) lines.push(`- ${t.state === "cancelled" ? "取消の理由" : "前に取消にしたときの理由"}: ${oneLine(t.cancel_reason)}`);
   lines.push(v.folder === null ? "- フォルダ: 見つかりません（名前を変えた・動かした・ゴミ箱に入れたなど。利用者に確かめてください）" : `- フォルダ（資料の置き場。中の資料は要るときに読む）: \`${v.folder}\``);
-  if (v.steps.length === 0) lines.push("- ステップ: まだありません");
-  else lines.push("- ステップ（[x] はチェック済み。最後の行が完了条件）:", ...v.steps.map(stepLine));
+  lines.push(...stepLines(v));
   if (v.refs.length > 0) lines.push("- 参考資料:", ...v.refs.map((r) => `  - ID ${r.id} ${r.where}${r.missing ? `（${REF_MISSING}）` : ""}${r.memo ? ` — ${oneLine(r.memo)}` : ""}`));
   return lines;
 }
@@ -190,7 +220,7 @@ function nextStepHint(v: AiTaskView): string {
     case "review_waiting":
       return "- レビュー待ちです（レビューを頼むか、そのまま完了にするかは利用者が決めます）。レビューを頼まれたら edit_task の state でレビュー中（reviewing）にしてから始め、直すよう頼まれたら検討中（considering）へ戻してください。";
     case "reviewing":
-      return `- レビュー中です。コードは直さずに見て、見つけたことを${REVIEW_FILES}にまとめ、要点をチャットにも答えてください。終えたら edit_task の state で確認待ち（confirming）にしてください（聞かずに移す）。`;
+      return `- レビュー中です。始めにいまの回のレビューのリストに、このタスクで見る観点を書きます（edit_task の write_review_steps。新しく頼まれてやり直すなら書き直し、このチャットで書いたリストの続きならそのまま）。見たら check_step でチェックを入れ、コードは直さずに見て、見つけたことを${REVIEW_FILES}にまとめ、要点をチャットにも答えてください。終えたら edit_task の state で確認待ち（confirming）にしてください（聞かずに移す）。`;
     case "confirming":
       return "- 確認待ちです（利用者がレビューの指摘を読み、完了にするか直すかを決めます）。直すよう頼まれたら edit_task の state で検討中（considering）へ戻し（ステップの新しい回が始まる）、レビューのファイルの指摘をもとに新しい回のステップを下書きしてください。";
     case "done":
@@ -202,8 +232,8 @@ function nextStepHint(v: AiTaskView): string {
 
 /** 使い方の行（タスクにつながったチャットだけ） */
 const USAGE_LINES = [
-  "- ステップを 1 つ終えたら、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
-  "- ステップは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。",
+  "- ステップを 1 つ終えたら（レビューのリストは 1 つ見たら）、すぐ check_step でチェックを入れてください（聞かずに使う。利用者の画面にすぐ出ます）。",
+  "- 変えられるのはいまの回のステップだけです。実行のリストは確定前なら edit_task で書く・直す。確定したあとは足すだけで、消す・書き換えるは propose_task の edit_steps で確かめを出してください。レビューのリストはいつでも edit_task で直せます（step_kind: review）。",
   "- 実行待ちにする・取消・取消から戻すは propose_task で確かめを出してください（押すのは利用者。出したら待たずに作業を続け、結果は次に送るときにこの文脈で伝わります）。完了にするのは利用者だけです。",
 ];
 

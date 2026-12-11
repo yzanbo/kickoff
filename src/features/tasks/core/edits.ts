@@ -196,6 +196,14 @@ export function createTaskEdits(s: TaskService, clock: Pick<Clock, "iso">, names
         s.records.events.add(t.id, actor, { kind: "step_checked", text: step.text, checked });
         await s.afterTaskChange(project, t);
       },
+      /** いまの回のレビューのリストを書き直す（AI がレビューを始める・やり直すとき。確かめは挟まない） */
+      async writeReview(project: Project, number: number, texts: readonly string[], actor: Actor): Promise<TaskStep[]> {
+        const t = s.require(project, number);
+        const written = s.tasks.steps.replaceList(t.id, { round: t.round, kind: "review" }, texts.map(textOf));
+        s.records.events.add(t.id, actor, { kind: "review_steps_written", count: written.length });
+        await s.afterTaskChange(project, t);
+        return written;
+      },
       /** 1 つのリストの中で並べ替える（ids はいまの回の同じリストのステップ。ほかのリストの並びは変えない） */
       async reorder(project: Project, number: number, ids: readonly number[], actor: Actor): Promise<void> {
         const t = s.require(project, number);

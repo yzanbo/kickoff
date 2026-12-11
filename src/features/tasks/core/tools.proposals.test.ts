@@ -164,7 +164,7 @@ test("共通のチャット: ほかのプロジェクトのタスクを読め、
   assert.match(await call("list_tasks", { project: "p" }), /- 0001 設計［検討中］/);
   assert.match(await call("read_task", { number: n, project: projectId }), /このチャットはほかのプロジェクトのチャットなので、このタスクにはつなげません（.*move_workplace の project.*create_chat の project/);
 
-  assert.match(await call("edit_task", { kind: "add_step", number: n, text: "調べる", project: "p" }), /^タスク p 0001「設計」にステップ「調べる」/);
+  assert.match(await call("edit_task", { kind: "add_step", number: n, text: "調べる", project: "p" }), /^タスク p 0001「設計」の実行のリストにステップ「調べる」/);
   assert.equal(tools.asked.at(-1)?.project, "p");
   tools.answer(() => ({ action: "deny", message: "やめて" }));
   await assert.rejects(call("edit_task", { kind: "add_step", number: n, text: "作る", project: "p" }), /利用者が断りました: やめて/);
@@ -190,7 +190,7 @@ test("共通のチャット: ほかのプロジェクトのタスクは番号の
   const proposed = await call("propose_task", { kind: "confirm_steps", number: n, project: "p" });
   assert.match(proposed, /^タスク p 0001 の「実行待ちにする」（確かめ ID: \d+）を出しました/);
   await assert.rejects(call("check_step", { number: n, step_id: 999, project: "p" }), /タスク p 0001「設計」にステップ ID 999 はありません/);
-  assert.match(await call("edit_task", { kind: "add_step", number: own, text: "まとめる" }), /^タスク 0001「共通の作業」にステップ「まとめる」/);
+  assert.match(await call("edit_task", { kind: "add_step", number: own, text: "まとめる" }), /^タスク 0001「共通の作業」の実行のリストにステップ「まとめる」/);
 
   // 送るたびの指示に添える確かめも、ほかのプロジェクトのものは名前を付ける
   await api("POST /api/chats/:chatId/messages", { params: { chatId }, body: { text: "続き" } });

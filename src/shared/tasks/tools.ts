@@ -9,13 +9,17 @@ export const CANDIDATE_EDIT_KINDS = ["add", "move", "trash"] as const;
 export type CandidateEditKind = (typeof CANDIDATE_EDIT_KINDS)[number];
 const CANDIDATE_EDIT_KIND_LABELS: Record<CandidateEditKind, string> = { add: "候補を足す", move: "候補を動かす", trash: "候補をゴミ箱へ" };
 
-/** タスクの変え方（edit_task の kind。edit_step・remove_step はステップを確定する前だけ。state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove）） */
-export const TASK_EDIT_KINDS = ["add_step", "edit_step", "remove_step", "add_ref", "remove_ref", "rename", "cancel_reason", "state"] as const;
+/**
+ * タスクの変え方（edit_task の kind。どれもいまの回のステップだけ。実行のリストの edit_step・remove_step は確定する前だけで、レビューのリストはいつでも。
+ * write_review_steps はいまの回のレビューのリストを丸ごと書き直す。state は聞かずに移せる先へ状態を移す（flow.ts の aiCanMove））
+ */
+export const TASK_EDIT_KINDS = ["add_step", "edit_step", "remove_step", "write_review_steps", "add_ref", "remove_ref", "rename", "cancel_reason", "state"] as const;
 export type TaskEditKind = (typeof TASK_EDIT_KINDS)[number];
 const TASK_EDIT_KIND_LABELS: Record<TaskEditKind, string> = {
   add_step: "ステップを足す",
   edit_step: "ステップを直す",
   remove_step: "ステップを消す",
+  write_review_steps: "レビューのリストを書き直す",
   add_ref: "参考資料を足す",
   remove_ref: "参考資料を外す",
   rename: "名前を変える",

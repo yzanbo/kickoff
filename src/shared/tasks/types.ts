@@ -229,6 +229,8 @@ export type TaskEventDetail =
   | { kind: "step_removed"; text: string }
   | { kind: "step_checked"; text: string; checked: boolean }
   | { kind: "steps_reordered" }
+  /** レビューのリストを丸ごと書き直した（count は書いたあとの数。AI がレビューを始める・やり直すとき） */
+  | { kind: "review_steps_written"; count: number }
   /**
    * 参考資料（ref_kind・target は TaskRef と同じ。title はそのときのタスク・チャットの名前で、ほかの種類と見つからなかったときは null。
    * project はほかのプロジェクトのタスクのときの、そのときのプロジェクトの名前で、ほかは null）
