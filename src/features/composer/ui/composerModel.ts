@@ -49,15 +49,18 @@ export interface ComposerSend {
   sendMenu?: SendMenu;
   /** 送信ボタンの説明（省けば既定の文） */
   label?: string;
+  /** 送れない理由（あれば送信ボタン・送るキー・ほかの送り先で送らず、送信ボタンの説明をこの文にする。書くことはできる） */
+  blocked?: string;
 }
 
 /**
  * 送れるか: 作業中・止めている送信待ちがあるときは送り方を選んで送る（queueing）。アップロードの途中・送っている途中は送らない。
- * 送信ボタン・送るキーは、書いているか録音中のとき（録音中は起こした文を入れてから送る）。ほかの送り先は書いていれば作業中でも
+ * 送信ボタン・送るキーは、書いているか録音中のとき（録音中は起こした文を入れてから送る）。ほかの送り先は書いていれば作業中でも。
+ * 送れない理由（blocked）があれば、どれでも送らない
  */
-export function composerModel(i: { text: string; attachments: number; uploading: boolean; sending: boolean; busy: boolean; holdsQueue: boolean; recording: boolean }) {
+export function composerModel(i: { text: string; attachments: number; uploading: boolean; sending: boolean; busy: boolean; holdsQueue: boolean; recording: boolean; blocked: boolean }) {
   const queueing = i.busy || i.holdsQueue;
   const hasContent = i.text.trim() !== "" || i.attachments > 0;
-  const ready = !i.uploading && !i.sending;
+  const ready = !i.uploading && !i.sending && !i.blocked;
   return { queueing, hasContent, ready, canSend: (hasContent || i.recording) && ready, viaReady: ready && hasContent && !i.recording };
 }

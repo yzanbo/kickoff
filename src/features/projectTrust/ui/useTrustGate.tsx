@@ -1,0 +1,35 @@
+import type { ReactNode } from "react";
+import { providerCan } from "@shared/ai/providers";
+import { blockReason } from "@shared/projectTrust/banner";
+import { trustBannerOf } from "@shared/projectTrust/found";
+import { PROVIDER_LABELS, type ProviderId } from "@shared/settings/types";
+import { useKeyedStore } from "@/foundation/ui/store/useStore";
+import { TrustBanner } from "./TrustBanner";
+import { foundStore, placeKey, projectTrustStore } from "./trustStores";
+
+/** 帯を出す入力欄の場所（プロジェクト・作業場所のワークツリー（null は本体）・送る AI） */
+interface TrustPlace {
+  projectId: number;
+  worktree: string | null;
+  provider: ProviderId;
+}
+
+interface TrustGate {
+  /** 入力欄の上に置く帯（出さないときは null） */
+  banner: ReactNode;
+  /** 送れない理由（入力欄の ComposerSend.blocked に渡す。送れるなら undefined） */
+  blocked: string | undefined;
+}
+
+/**
+ * 入力欄の上の信頼の帯と送れない理由（チャットの画面・新しいチャット・新しい子チャット・ノートのチャットが入力欄の上に置く）。
+ * 信頼と見つけたものが届くまでは出さず、止めない（届く前に送ったものはコアが始めずに止める）
+ */
+export function useTrustGate(place: TrustPlace): TrustGate {
+  const trust = useKeyedStore(projectTrustStore, place.projectId).data;
+  const found = useKeyedStore(foundStore, placeKey(place.projectId, place.worktree)).data;
+  if (!trust || !found) return { banner: null, blocked: undefined };
+  const banner = trustBannerOf({ trust: trust.trust, found, decisions: trust.mcps, provider: place.provider, stopsEach: providerCan(place.provider, "mcp_stop_each") });
+  const label = PROVIDER_LABELS[place.provider];
+  return { banner: banner && <TrustBanner projectId={place.projectId} banner={banner} found={found} providerLabel={label} />, blocked: blockReason(banner, label) };
+}

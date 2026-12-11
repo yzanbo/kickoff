@@ -13,6 +13,7 @@ import { useWideText } from "@/features/conversation/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { useOverflowLevel } from "@/foundation/ui/hooks/useOverflowCompact";
 import { CloseButton, IconButton } from "@/foundation/ui/kit/IconButton";
+import { useTrustGate } from "@/features/projectTrust/ui";
 
 /** ノートのチャットの様子の文（既読は出さない） */
 const STATUS_TEXTS: Record<Exclude<AgentState, "read">, string> = {
@@ -152,6 +153,8 @@ function NoteQuickComposer({
     provider: chat?.provider,
   });
   const busy = chat?.status === "running";
+  // プロジェクトの信頼の帯（信頼するか・増えた MCP を使うか決めるまで送れない）
+  const trust = useTrustGate({ projectId, worktree: chat?.worktree_path ?? null, provider: options.provider });
   // 停止を押して、止まるのを待っている（止まったら戻す）
   const [stopping, setStopping] = useState(false);
   useEffect(() => {
@@ -180,6 +183,8 @@ function NoteQuickComposer({
   };
   return (
     <div className="chat-composer">
+      {/* プロジェクトの信頼の帯（送信待ちと入力欄の 1 枚の枠を切らないよう、その上） */}
+      {trust.banner}
       {/* ノートのチャットの送信待ち（閉じている欄の中のチャットの画面がここに描く。入力欄とつなげて 1 枚の枠に見せる） */}
       <div ref={queueRef} className="note-quick-queue" />
       <Composer
@@ -193,7 +198,8 @@ function NoteQuickComposer({
           holdsQueue: !busy && queued,
           submit: chat ? send.submit : ({ text, attachments }) => start(text, attachments),
           // 定型文の「すぐ送る」（チャットの画面と同じく出どころを付けない）
-          sendOther: chat ? (text) => send.sendOther(text, []) : (text) => start(text, []),
+          sendOther: trust.blocked ? undefined : chat ? (text) => send.sendOther(text, []) : (text) => start(text, []),
+          blocked: trust.blocked,
           stop: chat ? send.stop : undefined,
           label: busy || queued ? send.sendLabel : undefined,
         }}

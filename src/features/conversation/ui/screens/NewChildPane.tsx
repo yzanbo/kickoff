@@ -15,6 +15,7 @@ import { storage } from "@/features/conversation/ui/storage";
 import { forgetNewChildDraft, newChildDraft } from "./newChildDraft";
 import { childChatsApi, InheritChoice, NewChildBar } from "@/features/childChats/ui";
 import { ProjectChip, useProjects } from "@/features/projects/ui";
+import { useTrustGate } from "@/features/projectTrust/ui";
 
 /** 作ったときに渡すもの（always: 聞かずに「引き継いで開く」で作ったとき。設定が「開かない」でも開く） */
 type OnCreated = (child: Chat, opts: { always: boolean }) => void;
@@ -59,6 +60,8 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
   const setProvider = (next: ProviderId) => setChoice({ ...choice, provider: next });
   const otherAi = provider !== parent.provider;
   const options = useChatOptions({ projectId: parent.project_id, worktree: parent.worktree_path ?? undefined, provider });
+  // プロジェクトの信頼の帯（子チャットは親と同じ作業場所。選んだ AI で、増えた MCP の聞き方が変わる）
+  const trust = useTrustGate({ projectId: parent.project_id, worktree: parent.worktree_path, provider });
   const inheritChoice = choice.inherit ?? true;
   const setInherit = (next: boolean) => setChoice({ ...choice, inherit: next });
   const inherit = inheritChoice && !otherAi;
@@ -147,6 +150,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
               <Pill key={i} projectId={parent.project_id} chatId={null} attach={(a) => (appendDraft(draft, "", [a]), focusDraft(draft))} />
             ))}
           </div>
+          {trust.banner}
           <ChatProviderContext.Provider value={provider}>
           <Composer
             place={{ projectId: parent.project_id, worktree: parent.worktree_path, chatId: null }}
@@ -157,7 +161,7 @@ function NewChildForm({ parent, quote, text: seedText, attachments: seedAttachme
             draft={draft}
             placeholder={withKey(ask, hints)}
             // 定型文の帯・右クリックの帯の表示・右下のコンテキストのメーター（まだ 0%）は、チャットの画面のチャット欄と同じ差し込み
-            send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: (text) => start(text, []) }}
+            send={{ submit: ({ text, attachments }) => start(text, attachments), sendOther: trust.blocked ? undefined : (text) => start(text, []), blocked: trust.blocked }}
           />
           </ChatProviderContext.Provider>
         </DraftChatPage>

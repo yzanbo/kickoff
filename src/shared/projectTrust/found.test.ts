@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { awaitsAnswer, foundSummary, mcpKey, pendingMcps, skippedMcps, startHoldOf, trustBannerOf, type TrustInput } from "./found";
+import { awaitsAnswer, foundSections, foundSummary, mcpKey, pendingMcps, skippedMcps, startHoldOf, trustBannerOf, type TrustInput } from "./found";
 import { claudeMcp, decision, foundConfig } from "./testing";
 
 const codexMcp = claudeMcp("db", { file: ".codex/config.toml", provider: "codex" });
@@ -44,4 +44,24 @@ test("一覧の要約: きっかけが 1 つならその名前、コマンド・
   const many = foundConfig({ hooks: [hook, { ...hook, event: "SessionStart" }, { ...hook, event: "statusLine" }], plugins: [{ file: ".claude/settings.json", provider: "claude", name: "p@m" }], files: Array.from({ length: 12 }, (_, i) => `f${i}`), more_files: true, unreadable: [".mcp.json"] });
   assert.equal(foundSummary(many), "フック 2 つ・コマンド 1 つ・プラグイン 1 つ・そのほかのファイル 12 個以上・読めない設定ファイル 1 つ");
   assert.equal(foundSummary(foundConfig({ places: [".claude", ".agents"] })), ".claude・.agents（中身なし）");
+});
+
+test("見つけたものの一覧: 種類ごとに、フックはきっかけと条件・コマンドは全文・MCP は名前と設定ファイル（空の種類は出さない）", () => {
+  const found = foundConfig({
+    places: [".claude", ".mcp.json"],
+    hooks: [
+      { file: ".claude/settings.json", provider: "claude", event: "PreToolUse", matcher: "Bash", command: "node guard.mjs" },
+      { file: ".claude/settings.json", provider: "claude", event: "statusLine", matcher: null, command: "sh status.sh" },
+    ],
+    mcps: [claudeMcp("db")],
+    files: [".claude/skills/a/SKILL.md"],
+    more_files: true,
+  });
+  assert.deepEqual(foundSections(found), [
+    { title: "フック", rows: [{ head: "PreToolUse（Bash）", code: "node guard.mjs", file: ".claude/settings.json" }] },
+    { title: "決まった時に動くコマンド", rows: [{ head: "statusLine", code: "sh status.sh", file: ".claude/settings.json" }] },
+    { title: "MCP サーバー", rows: [{ head: "db", code: "node db.mjs", file: ".mcp.json" }] },
+    { title: "そのほかのファイル", rows: [{ head: ".claude/skills/a/SKILL.md", code: null, file: null }, { head: "ほかにもあります", code: null, file: null }] },
+  ]);
+  assert.deepEqual(foundSections(foundConfig()), []);
 });

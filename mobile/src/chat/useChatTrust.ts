@@ -1,0 +1,28 @@
+// チャットのプロジェクトの信頼と、作業場所で見つけた AI の設定（入力欄の上の帯）。開いたとき・つながるたび・作業が終わるたびに読み直し
+// （AI が設定を書き足すことがある）、信頼が変わったら本体の知らせ（project_trust）で入れ替える。信頼の API のない前の版の本体では null のまま（帯を出さない）
+import { useEffect, useState } from "react";
+import type { ChatTrust } from "@shared/projectTrust/contract";
+import type { ProjectTrust } from "@shared/projectTrust/types";
+import type { HostSession } from "../state/hostSession";
+
+export function useChatTrust(session: HostSession | null, chatId: number, running: boolean): { value: ChatTrust | null; setTrust: (trust: ProjectTrust) => void } {
+  const [value, setValue] = useState<ChatTrust | null>(null);
+  useEffect(() => {
+    if (!session) return;
+    const load = () =>
+      void session.client
+        .api("GET /api/chats/:chatId/trust", { params: { chatId } })
+        .then(setValue)
+        .catch(() => {});
+    if (session.state.kind === "open") load();
+    const offOpen = session.onOpen(load);
+    const offEvent = session.onEvent((e) => {
+      if (e.type === "project_trust") setValue((v) => (v && v.trust.project_id === e.trust.project_id ? { ...v, trust: e.trust } : v));
+    });
+    return () => {
+      offOpen();
+      offEvent();
+    };
+  }, [session, chatId, running]);
+  return { value, setTrust: (trust) => setValue((v) => (v ? { ...v, trust } : v)) };
+}

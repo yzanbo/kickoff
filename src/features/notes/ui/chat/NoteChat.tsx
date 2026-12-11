@@ -12,6 +12,7 @@ import { useChatOptions } from "@/features/ai/ui";
 import { cx } from "@/foundation/ui/lib/cx";
 import { ChatScreen, useWideText } from "@/features/conversation/ui";
 import { screenOfChat, useNoteChatOf, type ChipsPortal } from "@/features/chat/ui";
+import { useTrustGate } from "@/features/projectTrust/ui";
 
 /** 外からノートのチャットの欄を動かす API（本文の右クリックの「ノートのチャット」の組） */
 export interface NoteChatHandle {
@@ -133,6 +134,8 @@ function NoteChatStart({
   onStart: (text: string, attachments: Attachment[], options: ChatOptions) => Promise<void>;
 }) {
   const options = useChatOptions({ projectId });
+  // プロジェクトの信頼の帯（ノートのチャットはプロジェクトの本体で動く）
+  const trust = useTrustGate({ projectId, worktree: null, provider: options.provider });
   // 会話の横幅はチャットの画面と同じ（標準なら上限で真ん中、広げるなら幅いっぱい。ノートの下の入力欄とも同じ）
   const [wide] = useWideText();
   // 案内に添える送るキー・改行のキーは、チャット欄と同じ（キーのないものは省く）
@@ -156,13 +159,14 @@ function NoteChatStart({
         </div>
       </div>
       <div className="chat-composer">
+        {trust.banner}
         <Composer
           // 会話が始まったあとのチャット欄と同じく、定型文の帯（右クリックで出す・隠す）とコンテキストのメーター（まだ 0%）
           place={{ projectId, worktree: null, chatId: null }}
           options={options}
           draft={draft}
           placeholder={hints ? `${ask}。${hints}` : ask}
-          send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: (text) => onStart(text, [], options.options) }}
+          send={{ submit: ({ text, attachments }) => onStart(text, attachments, options.options), sendOther: trust.blocked ? undefined : (text) => onStart(text, [], options.options), blocked: trust.blocked }}
         />
       </div>
     </div>

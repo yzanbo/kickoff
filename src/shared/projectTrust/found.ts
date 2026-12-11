@@ -87,3 +87,25 @@ export function foundSummary(found: FoundConfig): string {
   ].filter((p): p is string => p !== null);
   return parts.length > 0 ? parts.join("・") : `${found.places.join("・")}（中身なし）`;
 }
+
+
+/** 一覧の 1 行（見出し・コマンドか URL（なければ null）・書いてある設定ファイル（なければ null）） */
+export interface FoundRow {
+  head: string;
+  code: string | null;
+  file: string | null;
+}
+
+/** 「見つけたもの」を開いたときの一覧（種類ごと。空の種類は出さない。コマンドは全文で見せる） */
+export function foundSections(found: FoundConfig): { title: string; rows: FoundRow[] }[] {
+  const plain = (head: string): FoundRow => ({ head, code: null, file: null });
+  const sections = [
+    { title: "フック", rows: found.hooks.filter((h) => isHookEvent(h.event)).map((h) => ({ head: h.matcher ? `${h.event}（${h.matcher}）` : h.event, code: h.command, file: h.file })) },
+    { title: "決まった時に動くコマンド", rows: found.hooks.filter((h) => !isHookEvent(h.event)).map((h) => ({ head: h.event, code: h.command, file: h.file })) },
+    { title: "MCP サーバー", rows: found.mcps.map((m) => ({ head: m.name, code: m.command, file: m.file })) },
+    { title: "プラグイン", rows: found.plugins.map((p) => ({ head: p.name, code: null, file: p.file })) },
+    { title: "そのほかのファイル", rows: [...found.files.map(plain), ...(found.more_files ? [plain("ほかにもあります")] : [])] },
+    { title: "読めない設定ファイル", rows: found.unreadable.map(plain) },
+  ];
+  return sections.filter((section) => section.rows.length > 0);
+}
