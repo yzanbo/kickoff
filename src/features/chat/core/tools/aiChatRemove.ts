@@ -59,6 +59,15 @@ export class ChatRemover {
     ].join("\n");
   }
 
+  /**
+   * 利用者の操作として、子孫ごとアーカイブする・ゴミ箱へ入れる（スマホで頼んだワークツリーの片付け。画面のアーカイブ・削除と同じ決まり。作業中のものがあれば Conflict）。
+   * アーカイブ済みのものをアーカイブするなら何もしない
+   */
+  removeByUser(action: RemoveAction, target: Chat): void {
+    if (action === "archive" && target.archived_at !== null) return;
+    this.perform(action, target, null);
+  }
+
   /** 一緒に扱うチャット（子孫も。アーカイブなら、もうアーカイブしてあるものは数えない） */
   private familyOf(action: RemoveAction, target: Chat): Chat[] {
     const family = [target, ...descendantsOf(this.deps.store.chats, target.id)];
@@ -66,7 +75,7 @@ export class ChatRemover {
   }
 
   /** その場で行う（作業中のものがあれば Conflict）。AI に返す文を返す */
-  private perform(action: RemoveAction, target: Chat, byChatId: number): string {
+  private perform(action: RemoveAction, target: Chat, byChatId: number | null): string {
     const { store, runner, trashBin } = this.deps;
     const others = withOthers(this.familyOf(action, target).length - 1);
     const label = `チャット「${chatName(target, "ui")}」（ID ${target.id}）`;

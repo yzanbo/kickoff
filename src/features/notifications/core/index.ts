@@ -4,6 +4,7 @@ import type { Kernel } from "@/foundation/core/kernel";
 import type { ChatApi, ChatStoreDeps } from "@/features/chat/core/index";
 import type { ProjectStore } from "@/features/projects/core/index";
 import type { ChatStatus } from "@shared/chat/types";
+import type { Notice } from "@shared/foundation/ipc/notifications";
 import { NotificationCenter, type DesktopNotify, type NoticeSink } from "./center";
 import { createMenubarSource, type MenubarSource } from "./menubar";
 import { notifyToolGroup } from "./tools";
@@ -25,6 +26,8 @@ export interface NotificationsApi {
   viewing: ViewingRegistry;
   /** チャットの 1 回の実行が終わった（組み立てが chat の殻の onTurnEnded をつなぐ。最後まで終わった・失敗したら知らせる） */
   turnEnded(chatId: number, status: ChatStatus): void;
+  /** 見ているかによらず、この Mac の通知（設定でオンのとき）とスマホのプッシュに知らせる（スマホで頼んだ片付けの結果。github が呼ぶ） */
+  announce(notice: Notice): void;
   /** 届け先を足す（スマホのプッシュは devices が足す） */
   addSink(sink: NoticeSink): void;
   /** メニューバーの材料（コアのプロセスの入口がメインへ送る） */
@@ -53,7 +56,7 @@ export function createNotifications(k: Kernel, deps: NotificationsDeps, env: Not
   const aiTools = [notifyToolGroup({ store: deps.chatStore, publish: (e) => k.bus.publish(e) })];
   return {
     name: "notifications",
-    api: { viewing, turnEnded: (chatId, status) => center.turnEnded(chatId, status), addSink: (sink) => center.addSink(sink), menubar },
+    api: { viewing, turnEnded: (chatId, status) => center.turnEnded(chatId, status), announce: (notice) => center.announce(notice), addSink: (sink) => center.addSink(sink), menubar },
     routes: [viewingRoutes({ viewing })],
     aiTools,
     stop: () => {

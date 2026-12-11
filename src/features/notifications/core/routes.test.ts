@@ -75,6 +75,21 @@ test("通知: 見ている人には送らず、見ていない人にだけ送る
   assert.equal(notifyFake.pushed.length, 1);
 });
 
+test("通知の announce（スマホで頼んだ片付けの結果）: 見ているかによらず、この Mac の通知と端末のプッシュの両方に送る", async () => {
+  const { app, api, chat, project, notifyFake, store, notifications } = withChat();
+  const token = "e".repeat(40);
+  const pixel = store.devices.create("Pixel", token);
+  store.devices.setPush(pixel.id, { kind: "expo", token: "ExponentPushToken[r]" });
+  // この Mac も端末も、そのチャットを見ている
+  await api("PUT /api/viewing", { body: { chat_id: chat.id, ci_project_id: null } });
+  const viewing = { method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat.id, ci_project_id: null }) };
+  assert.equal((await app.request("/api/viewing", viewing)).status, 204);
+  const target = { kind: "chat" as const, project_id: project.id, chat_id: chat.id };
+  notifications.announce({ kind: "pr_cleanup", target, title: "✓ PR #3「調査」の片付け", body: "p ・ 片付けました", push: { title: "PR #3「調査」の片付け", body: "片付けました" } });
+  assert.deepEqual(notifyFake.notified.map((n) => n.kind), ["pr_cleanup"]);
+  assert.deepEqual(notifyFake.pushed.map((p) => p.body), ["片付けました"]);
+});
+
 test("通知: CI の失敗はこの Mac だけ（CI の画面は端末に開いていないので、プッシュには送らない）", async () => {
   const { bus, project, notifyFake, store } = withChat();
   const pixel = store.devices.create("Pixel", "z".repeat(40));

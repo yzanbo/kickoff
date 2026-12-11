@@ -1,11 +1,12 @@
 // ワークツリーの取り決め（一覧・ブランチ名の案・作る・［AI で整える］・消す前の確かめ・消す）。ルートは src/features/worktrees/core/routes/worktrees.ts
-// 作る・消すと、そのあとの一覧（実行環境と作業場所の色つき）を返す。PR の知らせ（/api/worktree-prs）はまだ取り決めの外（P8-2d で github へ）。
+// 作る・消すと、そのあとの一覧（実行環境と作業場所の色つき）を返す。PR の知らせ（worktreePrsContract）のルートは github の core/routes/worktreePrs.ts。
 // 全変更の数（allChangesContract）は src/features/worktrees/core/routes/allChanges.ts、後片付け（worktreeCleanupsContract）は routes/cleanups.ts
 import { empty, route, type Contract } from "@shared/foundation/contract";
-import type { BranchSuggestBody, BranchSuggestions, WorktreeRemovalInfo } from "@shared/git/types";
+import type { BranchSuggestBody, BranchSuggestions, WorktreePrNotice, WorktreeRemovalInfo } from "@shared/git/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import type { WorktreeCleanupStatus } from "./cleanup";
 import type { WorktreeEnvSetupBody, WorktreeEnvSetupResult } from "./envTypes";
+import type { PrChatAction, PrWorktreeAction } from "./prNotice";
 import type { AllChanges } from "./types";
 
 /**
@@ -32,17 +33,45 @@ export interface WorktreeRemoveResult {
 }
 
 export const worktreesContract = {
-  /** 一覧（Git で管理していないフォルダは空。HEAD の見張りもここで一覧に合わせる） */
-  "GET /api/projects/:projectId/git/worktrees": route<never, GitWorktree[]>(),
+  /** 一覧（Git で管理していないフォルダは空。HEAD の見張りもここで一覧に合わせる。スマホの片付けのボトムシートが実行環境を読む） */
+  "GET /api/projects/:projectId/git/worktrees": route<never, GitWorktree[]>({ access: "device" }),
   /** やりたいことの概要から、新しいワークツリーのブランチ名の案（AI に 1 回だけ聞く） */
   "POST /api/projects/:projectId/git/branch-suggestions": route<BranchSuggestBody, BranchSuggestions>(),
   "POST /api/projects/:projectId/git/worktrees": route<{ branch: string }, GitWorktree[]>({ status: 201 }),
   /** ［AI で整える］（覚えのないワークツリーなら先に手順を流し、そのワークツリーでチャットを始める） */
   "POST /api/projects/:projectId/git/worktrees/env-setup": route<WorktreeEnvSetupBody, WorktreeEnvSetupResult>({ status: 201 }),
   /** 消す前の確かめ（コミットしていない変更・プッシュしていないコミット・このワークツリーの DB から作った接続・開いている内蔵ターミナル） */
-  "GET /api/projects/:projectId/git/worktrees/info": route<never, WorktreeRemovalInfo, { path: string }>(),
+  "GET /api/projects/:projectId/git/worktrees/info": route<never, WorktreeRemovalInfo, { path: string }>({ access: "device" }),
   /** 消す（すぐ済ませる手順で返し、後片付けは裏で続けて worktree_cleanup で知らせる。消している途中・後片付けの途中のワークツリーは 409） */
   "POST /api/projects/:projectId/git/worktrees/remove": route<WorktreeRemoveBody, WorktreeRemoveResult>(),
+} as const satisfies Contract;
+
+/**
+ * スマホの片付けのボトムシートで選んだ片付け（選ぶものは Mac の片付けのダイアログと同じ）。force: コミットしていない変更があっても消す
+ * （確かめた中身に変更があり、知らせたうえで片付けるとき）。down_volumes・drop_db_connections・close_terminals は消すときのチェック（WorktreeRemoveBody と同じ）
+ */
+export interface PrCleanupBody {
+  worktree_action: PrWorktreeAction;
+  chat_action: PrChatAction;
+  force: boolean;
+  down_volumes: boolean;
+  drop_db_connections: boolean;
+  close_terminals: boolean;
+}
+
+/** ワークツリーの PR の知らせの取り決め。ルートは src/features/github/core/routes/worktreePrs.ts（見張りは github が持つ） */
+export const worktreePrsContract = {
+  /** いまの知らせ（すべてのプロジェクト。変わったら SSE worktree_prs） */
+  "GET /api/worktree-prs": route<never, WorktreePrNotice[]>({ access: "device" }),
+  /** 画面がウィンドウに戻ったとき GitHub に聞き直す（30 秒以内の続けての頼みはまとめる）。聞き直したあとの一覧 */
+  "POST /api/worktree-prs/refresh": route<never, WorktreePrNotice[]>(),
+  /** 確認を閉じた（この Mac の画面。同じ PR では確認をひとりでに出し直さない。スマホの「あとで」は端末の中だけに覚える） */
+  "POST /api/projects/:projectId/worktree-prs/:prNumber/dismiss": empty(),
+  /**
+   * スマホで選んだ片付けを始める（確かめて受けたらすぐ返し、ワークツリーを消す・チャットのアーカイブ・削除・後片付けはコアが裏で続け、
+   * 済んだ・失敗はこの Mac の通知とスマホのプッシュで知らせる）。知らせがなければ 404、片付け中・作業中のチャットがあれば 409
+   */
+  "POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup": route<PrCleanupBody, { ok: true }>({ status: 202, access: "device" }),
 } as const satisfies Contract;
 
 /** 後片付け（消したあと裏で続ける手順）の取り決め。ルートは src/features/worktrees/core/routes/cleanups.ts */

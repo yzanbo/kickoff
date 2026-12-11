@@ -453,11 +453,11 @@
   },
   {
     "route": "GET /api/projects/:projectId/git/worktrees",
-    "device": "none"
+    "device": "full"
   },
   {
     "route": "GET /api/projects/:projectId/git/worktrees/info",
-    "device": "none"
+    "device": "full"
   },
   {
     "route": "GET /api/projects/:projectId/groups",
@@ -633,7 +633,7 @@
   },
   {
     "route": "GET /api/worktree-prs",
-    "device": "none"
+    "device": "full"
   },
   {
     "route": "GET /drawio-editor/32.8.0/",
@@ -885,10 +885,6 @@
   },
   {
     "route": "POST /api/projects/:id/github/pulls/:number/worktree",
-    "device": "none"
-  },
-  {
-    "route": "POST /api/projects/:id/worktree-prs/:number/dismiss",
     "device": "none"
   },
   {
@@ -1169,6 +1165,14 @@
   },
   {
     "route": "POST /api/projects/:projectId/trust/mcps/forget",
+    "device": "none"
+  },
+  {
+    "route": "POST /api/projects/:projectId/worktree-prs/:prNumber/cleanup",
+    "device": "full"
+  },
+  {
+    "route": "POST /api/projects/:projectId/worktree-prs/:prNumber/dismiss",
     "device": "none"
   },
   {

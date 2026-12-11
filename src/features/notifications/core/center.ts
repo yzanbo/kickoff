@@ -67,6 +67,16 @@ export class NotificationCenter {
     if (chat) this.deliver(chatNotice({ ...chat, status }, this.opts.store.projects.get(chat.project_id)?.name ?? "プロジェクト"));
   }
 
+  /**
+   * 見ているかによらず知らせる（スマホで頼んだ片付けの結果。頼んだスマホで開いたままでも、結果はプッシュで受ける）。
+   * この Mac の通知は設定でオンのときだけ
+   */
+  announce(notice: Notice): void {
+    const unseen = () => false;
+    if (this.opts.store.settings.get().desktop_notifications) this.to("desktop", notice, unseen);
+    this.to("push", notice, unseen);
+  }
+
   private onEvent(e: BusEvent): void {
     this.deliver(this.noticeOf(e));
   }
@@ -89,7 +99,8 @@ export class NotificationCenter {
   /** その人が、その知らせのチャット・CI の画面を見ているか */
   private viewing(viewer: Viewer, notice: Notice): boolean {
     const { target } = notice;
-    return target.kind === "chat" ? this.opts.viewing.viewingChat(viewer, target.chat_id) : this.opts.viewing.viewingCi(viewer, target.project_id);
+    if (target.kind === "chat") return this.opts.viewing.viewingChat(viewer, target.chat_id);
+    return target.kind === "ci" && this.opts.viewing.viewingCi(viewer, target.project_id);
   }
 
   private noticeOf(e: BusEvent): Notice | null {

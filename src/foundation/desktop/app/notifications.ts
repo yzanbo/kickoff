@@ -4,7 +4,7 @@ import type { Notice, NotifyRequest, NotifyResult } from "@shared/foundation/ipc
 import { mainWindow, showMainWindow } from "@/foundation/desktop/app/window";
 import { sendEvent, type IpcHandlers } from "@/foundation/desktop/ipc/register";
 import { dockIconBase, setDockIcon } from "./dockIcon";
-import { chatOfNotificationId, ciOfNotificationId, notificationIdOf } from "./notificationIds";
+import { chatOfNotificationId, ciOfNotificationId, notificationIdOf, projectOfNotificationId } from "./notificationIds";
 
 /**
  * 押したときの知らせを受けるために参照を持っておく通知の数。参照をなくした通知は通知センターから消えるので、
@@ -25,13 +25,18 @@ const NOTIFICATION_SETTINGS_URL = "x-apple.systempreferences:com.apple.Notificat
 /** 押したときの知らせを受けるために参照を持っている通知（新しいものから KEEP 件） */
 const live: Notification[] = [];
 
-/** 押したら Kickoff を前に出し、チャットのものなら画面にそのチャットを、CI のものならその実行を開かせる */
+/** 押したら Kickoff を前に出し、チャットのものなら画面にそのチャットを、CI のものならその実行を、プロジェクトのものならそのチャットの一覧を開かせる */
 function keep(n: Notification) {
   live.push(n);
   if (live.length > KEEP) live.shift();
   n.on("click", () => {
     const chat = chatOfNotificationId(n.id);
     if (chat) return openChatInMainWindow(chat.projectId, chat.chatId);
+    const project = projectOfNotificationId(n.id);
+    if (project) {
+      if (showMainWindow(`#/projects/${project.projectId}/chats`)) sendEvent(mainWindow()?.webContents, "notifications", "onOpenProject", project.projectId);
+      return;
+    }
     const ci = ciOfNotificationId(n.id);
     // ウィンドウがなければ（閉じた）、CI の画面の画面でウィンドウを作る（画面はまだ知らせを受けられない）
     if (!showMainWindow(ci ? `#/projects/${ci.projectId}/ci` : "")) return;
@@ -52,7 +57,13 @@ export function openChatInMainWindow(projectId: number, chatId: number): void {
  * Mac の通知で出す。コアのプロセスの知らせ notify で呼ぶ（app/coreHost.ts）
  */
 export function notifyFromCore(notice: Notice): void {
-  const target = notice.target.kind === "chat" ? { chat: { projectId: notice.target.project_id, chatId: notice.target.chat_id } } : { ci: { projectId: notice.target.project_id, runId: notice.target.run_id } };
+  const { target: t } = notice;
+  const target =
+    t.kind === "chat"
+      ? { chat: { projectId: t.project_id, chatId: t.chat_id } }
+      : t.kind === "ci"
+        ? { ci: { projectId: t.project_id, runId: t.run_id } }
+        : { project: { projectId: t.project_id } };
   void show({ title: notice.title, body: notice.body, ...target });
 }
 
@@ -74,9 +85,9 @@ export function notificationHandlers(setStateBadges: IpcHandlers["notifications"
 }
 
 /** 通知を出し、出せたか（Mac の設定で許可していなければ、その理由）を返す */
-function show({ title, body, chat, ci }: NotifyRequest): Promise<NotifyResult> {
+function show({ title, body, chat, ci, project }: NotifyRequest): Promise<NotifyResult> {
   if (!Notification.isSupported()) return Promise.resolve({ ok: false, error: "この環境では通知を使えません" });
-  const n = new Notification({ id: notificationIdOf({ chat, ci }), title: title.slice(0, TITLE_MAX), body: body.slice(0, BODY_MAX), silent: false });
+  const n = new Notification({ id: notificationIdOf({ chat, ci, project }), title: title.slice(0, TITLE_MAX), body: body.slice(0, BODY_MAX), silent: false });
   keep(n);
   return new Promise((resolve) => {
     n.once("show", () => resolve({ ok: true }));

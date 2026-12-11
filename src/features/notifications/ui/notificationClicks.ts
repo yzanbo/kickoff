@@ -10,6 +10,7 @@ export function useNotificationTargets() {
       onNotificationClick({
         chat: (projectId, chatId) => void openNotifiedChat(projectId, chatId),
         ci: (projectId, runId) => openTarget({ kind: "ciRun", projectId, runId }),
+        project: (projectId) => openTarget({ kind: "projectView", projectId, view: "chats" }),
       }),
     [],
   );

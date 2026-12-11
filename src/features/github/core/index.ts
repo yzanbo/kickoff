@@ -8,12 +8,14 @@ import type { ProjectsApi } from "@/features/projects/core/index";
 import type { ChatApi } from "@/features/chat/core/index";
 import type { WorktreesApi } from "@/features/worktrees/core/index";
 import type { GitApi } from "@/features/git/core/index";
+import type { NotificationsApi } from "@/features/notifications/core/index";
 import { CiService } from "./ci";
 import { mergedPullRequestOf, type MergedPullRequest } from "./pulls";
 import { runAsGitHubAccount } from "./account";
 import { githubEnvForGit, listGitHubAccounts } from "./gh";
 import { autoGitHubRemote, pickGitHubTarget, readGitHubRemotes, resolveGitHubTarget } from "./target";
 import { WorktreePrWatch } from "./prWatch";
+import { PrNoticeCleanup } from "./prCleanup";
 import { GitHubService } from "./service";
 import { GitHubMineSearch } from "./mine";
 import { ciRoutes } from "./routes/ci";
@@ -56,7 +58,17 @@ export interface GitHubApi {
 const PR_WATCH_KEYS: ReadonlySet<string> = new Set(["github_account", "github_remote", "pr_watch", "ci_watch", "archived"]);
 
 /** GitHub の画面と CI の結果（GitHub Actions）・ワークツリーの PR の知らせ（見張りは待ち受けのあとに始める） */
-export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "push" | "withRepoLock">; worktrees: WorktreesApi; projects: ProjectsApi; chat: Pick<ChatApi, "store" | "addTurnContributor"> }, env: GitHubEnv): CoreFeature<GitHubApi> {
+export function createGitHub(
+  k: Kernel,
+  deps: {
+    git: Pick<GitApi, "status" | "push" | "withRepoLock">;
+    worktrees: WorktreesApi;
+    projects: ProjectsApi;
+    chat: Pick<ChatApi, "store" | "addTurnContributor" | "runner" | "chatRemover">;
+    notifications: Pick<NotificationsApi, "announce">;
+  },
+  env: GitHubEnv,
+): CoreFeature<GitHubApi> {
   const { bus } = k;
   const stores = createGitHubStores(k.db);
   const store = { ...stores, projects: deps.chat.store.projects, chats: deps.chat.store.chats, groups: deps.chat.store.groups };
@@ -92,6 +104,8 @@ export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "pu
   deps.worktrees.onChanged(() => prWatch.recomputeAll());
   // 消している間は、その知らせを「片付け中」にする
   deps.worktrees.onRemoving((e) => prWatch.setCleaning(e.project_id, e.path, e.removing));
+  // スマホで選んだ片付け（コアが進め、結果はこの Mac の通知とスマホのプッシュで知らせる）
+  const cleanup = new PrNoticeCleanup({ store, prWatch, worktrees: deps.worktrees, chat: deps.chat, announce: (notice) => deps.notifications.announce(notice) });
   // ワークツリーの後始末の「取り込み済みか」に、マージ済みの PR を足す（PR の最後のコミットが手元の先と同じか祖先なら取り込み済み）
   deps.worktrees.mergeChecks.register({ mergedPull: env.mergedPr ?? askMergedPr });
   // プロジェクトの GitHub の連携・アーカイブを変えたら、ワークツリーの PR の見張りをそのプロジェクトだけ聞き直す（待たない）
@@ -112,9 +126,9 @@ export function createGitHub(k: Kernel, deps: { git: Pick<GitApi, "status" | "pu
     routes: [
       prRoutes({ store, git: deps.git, projectParam: deps.projects.param }),
       mineRoutes({ store, mine }),
+      worktreePrRoutes({ prWatch, cleanup, projectParam: deps.projects.param }),
       {
         legacy: (app) => {
-          worktreePrRoutes(app, { store, prWatch });
           githubRoutes(app, { store, github, prWatch, projectGitHub });
           ciRoutes(app, { store, ci });
         },

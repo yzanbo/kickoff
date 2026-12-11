@@ -60,8 +60,10 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoving" | "onRem
   aiFinish: AiWorktreeFinish;
   /** 表の店（実行環境と色。ポートの帯の持ち主を ports が読む） */
   stores: WorktreeStores;
-  /** 消したあと裏で続ける後片付け（テストが手順を足して待つ・打ち切るのを試す） */
+  /** 消したあと裏で続ける後片付け（テストが手順を足して待つ・打ち切るのを試す。github がスマホで頼んだ片付けの済むのを待つ） */
   cleanups: WorktreeCleanups;
+  /** ワークツリーを消す（画面の「消す」と同じ手順。github がスマホで頼んだ片付けで呼ぶ） */
+  remove: WorktreeRemover["remove"];
   /** 取り込み済みかの Git の外の見分けを足す（github がマージ済みの PR を登録する） */
   mergeChecks: { register(check: MergeCheck): () => void };
   /** ワークツリーの DB から作った接続を引く関数（database が登録する。消す確認の「この接続も消す」） */
@@ -136,6 +138,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       aiFinish,
       stores,
       cleanups,
+      remove: (project, folder, opts) => remover.remove(project, folder, opts),
       onRemoving: worktreeEvents.onRemoving,
       onRemoved: worktreeEvents.onRemoved,
       onChanged: worktreeEvents.onChanged,
