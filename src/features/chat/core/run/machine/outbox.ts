@@ -36,6 +36,17 @@ export function resetHandoffQueue(s: ChatRunState, env: Env): ChatRunState {
   return outbox === s.outbox ? s : { ...s, outbox };
 }
 
+/**
+ * プロジェクトの信頼で新しい作業を始められないか（始められず、人の答えを待つ理由なら、回答待ちにする命令を足す）。
+ * 作業場所の設定ファイルを読むので、送るものが決まってから呼ぶ
+ */
+export function trustHeld(env: Env, effects: Effect[]): boolean {
+  const hold = env.trustHold();
+  if (!hold) return false;
+  if (hold.awaits) effects.push({ do: "ask_trust", message: hold.message });
+  return true;
+}
+
 /** 指示を新しい作業として動かす（送る準備に入る。圧縮後指示なら圧縮後指示の作業） */
 export function startItem(s: ChatRunState, item: QueuedMessage, from: "user" | "queue" | "held", effects: Effect[]): ChatRunState {
   effects.push({ do: "start_turn", turn: item.post_compact ? "post_compact" : "message", item, from });
@@ -64,17 +75,19 @@ export function pumpNow(s: ChatRunState, effects: Effect[]): ChatRunState {
 
 /**
  * 作業していないときに、預かりの頭を新しい作業として送る（送信待ちより先。止めていても・線があっても）。残りはその作業に足す。
- * 頭を書き直している間は送らない（書き直しが終わったら送る）
+ * 頭を書き直している間は送らない（書き直しが終わったら送る）。プロジェクトの信頼で始められなければ、送れない終わり方と同じく送信待ちの頭へ置く
  */
-export function deliverNow(s: ChatRunState, effects: Effect[]): ChatRunState {
+export function deliverNow(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
   const head = s.outbox.now[0];
   if (!head || isBusy(s) || s.editing.now.includes(head.id)) return s;
+  if (trustHeld(env, effects)) return { ...s, outbox: parkNow(s.outbox, env) };
   return startItem({ ...s, outbox: { ...s.outbox, now: s.outbox.now.slice(1) } }, head, "held", effects);
 }
 
 /**
  * 送信待ちの頭を送る（作業の終わり・自動で送るに戻した・線や書き直しが外れたとき）。作業中・引き継ぎを確かめるまで・起動したときの確かめで送信待ちを
  * 聞いている間・書き直しを待つ間・止めている・先頭の上に線があるときは送らない（列が空なら、すべて送ったあとの線も外す）。
+ * プロジェクトの信頼で始められないときは、取り出さずに残す（消去の行も。順を変えない）。
  * 圧縮の行は圧縮し（始められなければ理由を残して次へ）、消去の行はその場で消して次へ（会話がなければそのまま次へ）
  */
 export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRunState {
@@ -89,8 +102,9 @@ export function pumpLater(s: ChatRunState, env: Env, effects: Effect[]): ChatRun
     const head = s.outbox.later[0];
     if ((head && !providerHandoffAllows(env.providerHandoff, head)) || waitingEdit(s) || queuePaused(s)) return s;
     const taken = takeNext(s.outbox);
-    s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     const next = taken.item;
+    if (next && trustHeld(env, effects)) return s;
+    s = taken.box === s.outbox ? s : { ...s, outbox: taken.box };
     if (!next) return s;
     if (next.compact) {
       if (session) return startCompact(s, env, null, effects);

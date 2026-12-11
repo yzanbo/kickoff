@@ -7,9 +7,11 @@ import type { ChatRun, TurnHandle } from "./chatRun";
 import { liveOf } from "@/features/chat/core/live";
 import { startTurn, tellItem } from "./turnStart";
 import { step } from "@/features/chat/core/run/machine/step";
-import { isBusy, isTellPending } from "@/features/chat/core/run/machine/state";
-import type { ChatRunState, Effect, Env, RunEvent, TurnKind, TurnOutcome } from "@/features/chat/core/run/machine/types";
+import { isBusy } from "@/features/chat/core/run/machine/state";
+import type { ChatRunState, Effect, Env, RunEvent, TrustHold, TurnKind, TurnOutcome } from "@/features/chat/core/run/machine/types";
 import { recordEvent } from "./record";
+import { TrustAsks } from "./trustAsks";
+import { TellWaits } from "./tellWaits";
 import { preCompactSent } from "@/features/chat/core/run/machine/marks";
 import { awaitsResume, failureHandlingAtEnd } from "@/features/chat/core/run/machine/recovery";
 import type { ChatRecovery } from "@/features/chat/core/run/recovery/recovery";
@@ -60,11 +62,12 @@ export class RunShell {
   turnDeps!: RunnerDeps;
   /** アプリを終えるところ（待ちの列を送らない） */
   shuttingDown = false;
+  /** プロジェクトの信頼の答えを待つ回答待ち（チャットごとに 1 つ） */
+  readonly trustAsks: TrustAsks;
   /** 回している出来事の列（チャットごと） */
   private readonly queues = new Map<number, RunEvent[]>();
   /** 足した結果を待っている「いま」と、足せた「いま」（チャットごと） */
-  private readonly tellWaits = new Map<number, Map<string, (result: "told" | "held") => void>>();
-  private readonly told = new Map<number, Set<string>>();
+  private readonly tells = new TellWaits();
   private readonly startedFns = new Set<(chatId: number) => void>();
   private readonly endedFns = new Set<(chatId: number, outcome: TurnOutcome) => void>();
 
@@ -73,6 +76,7 @@ export class RunShell {
     private readonly hooks: ShellHooks,
   ) {
     this.runs = new ChatRuns({ store: deps.store, providerHandoff: deps.providerHandoff, bus: deps.bus, clock: deps.clock, editTtlMs: deps.editHoldTtlMs, dispatch: (chatId, event) => this.dispatch(chatId, event) });
+    this.trustAsks = new TrustAsks({ store: deps.store, approvals: deps.approvals });
   }
 
   /**
@@ -111,7 +115,9 @@ export class RunShell {
     } finally {
       this.queues.delete(chatId);
     }
-    this.settleTells(chatId, run);
+    // 信頼の答えを待っていた送信待ちがなくなったら（外した・送った）、もう待たない
+    if (run.outbox.later.length === 0) this.trustAsks.withdraw(chatId);
+    this.tells.settle(chatId, run.run);
     if (JSON.stringify(liveOf(run)) !== before) run.changed();
     if (idled) this.hooks.becameIdle(chatId);
     return first!;
@@ -139,9 +145,17 @@ export class RunShell {
     return { now: this.deps.clock.iso(), newId: randomUUID };
   }
 
-  /** step に渡す読むだけの入力（時刻と ID・会話があるか・引き継ぎの門・圧縮前指示） */
+  /** そのチャットで新しい作業を始めさせない、プロジェクトの信頼の理由（門の登録がなければ null） */
+  trustHoldOf(chatId: number): TrustHold | null {
+    const chat = this.deps.store.chats.get(chatId);
+    return chat && this.deps.trustGate ? this.deps.trustGate.holdOf(chat) : null;
+  }
+
+  /** step に渡す読むだけの入力（時刻と ID・会話があるか・引き継ぎの門・圧縮前指示・信頼の門） */
   private envOf(chatId: number, run: ChatRun): Env {
     const { store } = this.deps;
+    // 信頼の門は作業場所の設定ファイルを読むので、始める直前に初めて呼ばれたときだけ読み、同じ出来事の中では覚えた答えを使う
+    let hold: TrustHold | null | undefined;
     const chat = store.chats.get(chatId);
     const pending = this.deps.providerHandoff?.pending(chatId);
     const switched = pending ? store.events.get(pending.eventId) : undefined;
@@ -157,6 +171,7 @@ export class RunShell {
       autoResumeOnReconnect: store.settings.get().auto_resume_on_reconnect,
       // 終わった実行の結果は、作業していないに戻るまで chats.status に書かないので、それを先に見る
       chatFailed: (run.endStatus ?? chat?.status) === "failed",
+      trustHold: () => (hold === undefined ? (hold = this.trustHoldOf(chatId)) : hold),
     };
   }
 
@@ -164,6 +179,8 @@ export class RunShell {
   private runEffect(chatId: number, run: ChatRun, effect: Effect, started: Promise<void>[]) {
     const { store } = this.deps;
     if (effect.do === "start_turn") {
+      // 始められた = もう信頼の答えを待っていない
+      this.trustAsks.withdraw(chatId);
       if (effect.from === "queue" && effect.item) run.startSending(effect.item);
       const start = startTurn(this, chatId, run, effect);
       start.catch(() => {});
@@ -195,6 +212,7 @@ export class RunShell {
       if (provider) this.deps.usage.afterTurn(provider);
     }
     else if (effect.do === "run_turn_end_tasks" || effect.do === "drop_turn_end_tasks") this.hooks.turnEndTasks(chatId, run, effect);
+    else if (effect.do === "ask_trust") this.trustAsks.ask(chatId, effect.message);
   }
 
   /** 送った指示をすぐ動かす（同時に動かす数は決めない）。動かし始めたら turn_started、終わったら作業の終わりの見張りに知らせてから turn_ended を渡す */
@@ -229,38 +247,18 @@ export class RunShell {
 
   /** 足せた「いま」を覚える（足した結果を待っているものだけ） */
   markTold(chatId: number, id: string) {
-    if (!this.tellWaits.get(chatId)?.has(id)) return;
-    let told = this.told.get(chatId);
-    if (!told) this.told.set(chatId, (told = new Set()));
-    told.add(id);
-  }
-
-  /** 足した結果を待っている「いま」に答える（足せた told。足すところでなくなった = 預かった held） */
-  private settleTells(chatId: number, run: ChatRun) {
-    const waits = this.tellWaits.get(chatId);
-    if (!waits) return;
-    for (const [id, resolve] of waits) {
-      if (this.told.get(chatId)?.delete(id)) resolve("told");
-      else if (!isTellPending(run.run, id)) resolve("held");
-      else continue;
-      waits.delete(id);
-    }
+    this.tells.markTold(chatId, id);
   }
 
   /** その「いま」を足した結果を待つ（足せた told・預かった held） */
   waitTell(chatId: number, id: string): Promise<"told" | "held"> {
-    if (!isTellPending(this.runs.get(chatId).run, id)) return Promise.resolve("held");
-    let waits = this.tellWaits.get(chatId);
-    if (!waits) this.tellWaits.set(chatId, (waits = new Map()));
-    const map = waits;
-    return new Promise((resolve) => map.set(id, resolve));
+    return this.tells.wait(chatId, this.runs.get(chatId).run, id);
   }
 
-  /** チャットを消したとき: 足した結果を待っている「いま」は預かったことにして答え、作業中の状態を捨てる */
+  /** チャットを消したとき: 足した結果を待っている「いま」は預かったことにして答え、信頼の回答待ちを取り下げ、作業中の状態を捨てる */
   forget(chatId: number) {
-    for (const resolve of this.tellWaits.get(chatId)?.values() ?? []) resolve("held");
-    this.tellWaits.delete(chatId);
-    this.told.delete(chatId);
+    this.trustAsks.withdraw(chatId);
+    this.tells.forget(chatId);
     this.runs.forget(chatId);
   }
 

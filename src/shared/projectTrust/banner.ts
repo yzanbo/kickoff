@@ -1,5 +1,5 @@
 // 入力欄の上の信頼の帯の文・ボタンと、押したときに送るもの・送れない理由（純粋。Mac の画面とスマホで同じ。帯の種類は found.ts の trustBannerOf）
-import { foundSummary, mcpKey, type TrustBanner } from "./found";
+import { foundSummary, mcpKey, type StartHold, type TrustBanner } from "./found";
 import { TRUST_MCPS_MAX, type McpRef, type TrustBody } from "./contract";
 import type { FoundConfig, FoundMcp, McpAnswer } from "./types";
 
@@ -93,6 +93,20 @@ export function blockReason(banner: TrustBanner | null, providerLabel: string): 
       return "このプロジェクトを信頼していないので、AI は使えません";
     case "new_mcps":
       return banner.started ? undefined : "増えた MCP を使うか決めるまで、送れません";
+    case "skipped_mcps":
+      return `使わないにした MCP があるので、この作業場所では ${providerLabel} を使えません`;
+  }
+}
+
+/** 作業を始めさせない理由の文（コアが新しい作業を断る・送信待ちに留めるときと、回答待ちの説明） */
+export function holdReason(hold: StartHold, providerLabel: string): string {
+  switch (hold) {
+    case "ask":
+      return "このプロジェクトを信頼するか決めるまで、AI は始められません";
+    case "untrusted":
+      return "このプロジェクトを信頼していないので、AI は使えません";
+    case "new_mcps":
+      return `増えた MCP を使うか決めるまで、${providerLabel} は始められません`;
     case "skipped_mcps":
       return `使わないにした MCP があるので、この作業場所では ${providerLabel} を使えません`;
   }

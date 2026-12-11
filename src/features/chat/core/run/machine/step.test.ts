@@ -6,7 +6,7 @@ import { step } from "./step";
 import { initialRunState, noCompaction } from "./state";
 import type { ChatRunState, Effect, Env, RunEvent, TurnPhase } from "./types";
 
-const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false };
+const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "id", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false, trustHold: () => null };
 let seq = 0;
 /** 出来事を順に渡す（ID は 1 から振る）。最後の状態と、すべての命令 */
 function run(s: ChatRunState, events: RunEvent[], e: Partial<Env> = {}): { s: ChatRunState; effects: Effect[] } {

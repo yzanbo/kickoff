@@ -13,7 +13,7 @@ import type { ChatRemover } from "@/features/chat/core/tools/aiChatRemove";
 import { LateToolAnswers } from "@/features/chat/core/tools/lateTools";
 import type { SessionTrash } from "@/features/chat/core/sessionSwitch";
 import type { ChatStoreDeps } from "@/features/chat/core/stores";
-import type { ChatAttachments, ChatDetachPort, ProviderHandoffPort, ProviderSwitchPort } from "@/features/chat/core/ports";
+import type { ChatAttachments, ChatDetachPort, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "@/features/chat/core/ports";
 import type { TurnContributor } from "@/features/chat/core/run/turn/contributor";
 import type { AgentProvider, ProviderKeyVault, UsageMonitor } from "@/features/ai/core/index";
 import type { TrashCommand } from "@/features/trash/core/index";
@@ -61,6 +61,8 @@ export interface RunnerDeps {
   providerHandoff?: ProviderHandoffPort;
   /** 子チャットを親から外す関数（childChats が chat.api.provideDetach で登録する。なければ AI の update_chat は親から外せない） */
   detach?: ChatDetachPort;
+  /** プロジェクトの信頼の門（projectTrust が chat.api.provideTrustGate で登録する。なければ、どのチャットも始めてよい） */
+  trustGate?: ChatTrustGate;
   /** 上の機能が登録した、実行に足すもの（chat.api.addTurnContributor。登録の順に並べ、実行ごとに order の順に集める） */
   contributors?: TurnContributor[];
   /** つながったかの確かめ方と間隔（テストで差し替える） */
@@ -80,7 +82,7 @@ export interface RunnerDeps {
 }
 
 /** 殻を作ったあとで受ける登録先（上の機能が登録するもの・殻を使うもの） */
-export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover">;
+export type RunnerProvided = Pick<RunnerDeps, "aiTools" | "detach" | "providerSwitch" | "chatRemover" | "trustGate">;
 
 /** ほかの機能に出す API（作業中か・作業中の様子・送る・送信待ちを止める・用意して確定する・作業の終わりの予約・作業の始まりと終わりの知らせ） */
 export interface ChatRunPort {
@@ -170,6 +172,21 @@ export function createChatRunner(deps: RunnerDeps) {
     /** 予約で片付けるフォルダ（利用者・AI が作業場所を移す先にできない） */
     reservedFolders: () => turnEnds.reservedFolders(),
     continuation: (chatId: number, text: string, afterFinish: boolean) => void shell.dispatch(chatId, { type: "continuation", text, afterFinish }),
+
+    /**
+     * プロジェクトの信頼が変わった・作業場所を見直したとき（chatId を渡せばそのチャットだけ）: 信頼で止めていた送信待ちを見直す。
+     * 始められるようになったら回答待ちを外して送信待ちの次を送り、待たない理由（信頼していない・使わないにした）に変わったら回答待ちだけ外す
+     */
+    recheckTrust(projectId: number, chatId?: number) {
+      for (const run of shell.runs.all()) {
+        if (chatId !== undefined && run.chatId !== chatId) continue;
+        if (run.outbox.later.length === 0 && !shell.trustAsks.has(run.chatId)) continue;
+        if (deps.store.chats.get(run.chatId)?.project_id !== projectId) continue;
+        const hold = shell.trustHoldOf(run.chatId);
+        if (!hold?.awaits) shell.trustAsks.withdraw(run.chatId);
+        if (!hold && !run.busy) shell.dispatch(run.chatId, { type: "send_next" });
+      }
+    },
 
     /**
      * 殻を作ったあとで登録先を受ける（親から外す・AI の切り替えは上の機能が chat.api.provide… で登録する。アーカイブ・削除は殻を使うので殻のあとで作る。

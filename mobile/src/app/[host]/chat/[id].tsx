@@ -26,6 +26,7 @@ import { providerCan } from "@shared/ai/providers";
 import { blockReason, type TrustRequest } from "@shared/projectTrust/banner";
 import { trustBannerOf } from "@shared/projectTrust/found";
 import type { HandoffVia } from "@shared/chat/chatEvent";
+import { answeredByCard } from "@shared/chat/approvalTypes";
 import { childCardView, withChildCards } from "../../../lib/childCards";
 import { timelineOf, type TimelineItem } from "../../../lib/timeline";
 import { useHostState } from "../../../state/useHostState";
@@ -125,7 +126,7 @@ export default function ChatScreen() {
         ListHeaderComponent={
           <View style={{ gap: 10 }}>
             {streaming ? <Text style={[ui.text, { opacity: 0.8 }]}>{streaming}</Text> : running ? <Text style={ui.muted}>作業中…</Text> : null}
-            {approvals.map((a) => (
+            {approvals.filter(answeredByCard).map((a) => (
               <ApprovalCard key={a.id} hostId={host} approval={a} canAnswer={canWrite} onResolve={(d) => (client ? client.api("POST /api/approvals/:approvalId", { params: { approvalId: a.id }, body: d }) : Promise.resolve())} />
             ))}
             {live?.workplace_move && <WorkplaceMoveCard move={live.workplace_move} onCancel={canWrite && client ? () => client.api("DELETE /api/chats/:chatId/workplace-move", { params: { chatId } }) : null} />}

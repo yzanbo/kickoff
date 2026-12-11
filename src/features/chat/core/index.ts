@@ -23,7 +23,7 @@ import type { SessionTrash } from "./sessionSwitch";
 import { ChatRemover } from "./tools/aiChatRemove";
 import type { AiToolGroup } from "@/foundation/core/aiTools/tool";
 import type { TurnContributor } from "./run/turn/contributor";
-import type { ChatAttachments, ChatDetachPort, ChatTaskOf, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+import type { ChatAttachments, ChatDetachPort, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 import { approvalRoutes } from "./routes/approvals";
 import { chatRoutes } from "./routes/chats";
 import { queueRoutes } from "./routes/queue";
@@ -59,7 +59,7 @@ export { resumePointBefore } from "./sessionPoints";
 export { continuationAt, copyAbilityOf, copyExactly, keptBoundaries, prepareContinuation, settledEnd } from "./continuation";
 export { prepareTranscriptHandoff, transcriptHandoffData, type TranscriptFiles, type TranscriptHandoff } from "./transcriptHandoffPrepare";
 export { replaceSession, type SessionTrash } from "./sessionSwitch";
-export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
+export type { ChatAttachments, ChatDetachPort, ChatTaskOf, ChatTrustGate, ProviderHandoffPort, ProviderSwitchPort } from "./ports";
 export { archiveChatFamily } from "./update";
 export type { ChatStoreDeps, ChatStores } from "./stores";
 export type { NoteChatLink } from "./notesLink";
@@ -125,6 +125,8 @@ export interface ChatApi {
   provideTaskOf(fn: ChatTaskOf): void;
   /** AI の切り替えの準備と確定を受ける（providerSwitch が createProviderSwitch の中で登録する） */
   provideProviderSwitch(port: ProviderSwitchPort): void;
+  /** プロジェクトの信頼の門を受ける（projectTrust が createProjectTrust の中で登録する。なければ、どのチャットも始めてよい） */
+  provideTrustGate(gate: ChatTrustGate): void;
   /** 実行に足すもの（環境変数・フォルダ・システムプロンプトの節・添える文脈・作業の終わりにすること）を登録する（上の機能が createX の中で呼ぶ。AI のツールは CoreFeature.aiTools） */
   addTurnContributor(c: TurnContributor): void;
   /** チャットを消したとき（作業中の状態を捨てたあと。上の機能がチャットごとの覚えを捨てる） */
@@ -248,6 +250,7 @@ export function createChat(k: Kernel, deps: ChatDeps, env: ChatEnv): CoreFeature
       provideDetach: (port) => runner.provide({ detach: port }),
       provideTaskOf: (fn) => void (taskOf = fn),
       provideProviderSwitch: (port) => runner.provide({ providerSwitch: port }),
+      provideTrustGate: (gate) => runner.provide({ trustGate: gate }),
       addTurnContributor: (c) => void contributors.push(c),
       onForget: (fn) => runner.onForget(fn),
       onUserSend: (fn) => void sendHooks.push(fn),

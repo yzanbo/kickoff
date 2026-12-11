@@ -1,7 +1,7 @@
 // 殻の受け手のうち、作業を動かす前の長い準備（新しいチャット・親の会話を写す・AI の切り替えと引き継ぎ）と、AI が予約した移動の取り消し（作業場所の移動は workplaceMove が withIdleChat を呼ぶ）
 import { randomUUID } from "node:crypto";
 import type { TurnRequest } from "@/features/chat/core/run/turn/contributor";
-import { createChat, followupPrompt, type StartChatInput } from "@/features/chat/core/input";
+import { createChat, createQueuedChat, followupPrompt, type StartChatInput } from "@/features/chat/core/input";
 import { prepareTranscriptHandoff, transcriptHandoffData } from "@/features/chat/core/transcriptHandoffPrepare";
 import { holdOf, queuePaused } from "@/features/chat/core/run/machine/state";
 import { recordEvent } from "./record";
@@ -67,10 +67,43 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
     recordEvent(store, run, { type: "notice", message: `親の会話をそのまま写せなかったので（${reason}）、会話の記録で引き継いで始めます` });
   };
 
+  /**
+   * プロジェクトの信頼で始められない新しいチャット: チャットを作り、最初の依頼を送信待ちに置いてから、送信待ちの次を送る（信頼で始められなければ残り、
+   * 答えを待つ理由なら回答待ち。信頼したら送る）。親の会話を写すなら、写すのを先に済ませる（写すだけで AI は動かさない。送るとき、その続きから始める）
+   */
+  const startQueued = async (input: StartChatInput): Promise<Chat> => {
+    const chat = await createQueuedChat(deps, input);
+    try {
+      input.beforeRun?.(chat);
+    } catch (e) {
+      recordEvent(store, runs.get(chat.id), { type: "notice", message: `始める前の準備ができませんでした（${errorMessage(e)}）` });
+    }
+    // 信頼を見直さずに入れる（見直すのは送るとき 1 回にし、作ったときと答えが変わっても順が崩れないように）
+    shell.dispatch(chat.id, { type: "send", when: "later", hold: true, message: { text: input.prompt, options: {}, attachments: input.attachments ?? [], marks: {} } });
+    const { prepareSession } = input;
+    if (!prepareSession) {
+      shell.dispatch(chat.id, { type: "send_next" });
+      return store.chats.get(chat.id) ?? chat;
+    }
+    shell.dispatch(chat.id, { type: "begin", why: "inherit" });
+    void (async () => {
+      try {
+        const sessionId = await prepareSession();
+        if (store.chats.get(chat.id)) store.chats.update(chat.id, { session_id: sessionId });
+      } catch (e) {
+        if (store.chats.get(chat.id)) await handOffUncopied(chat.id, runs.get(chat.id), errorMessage(e));
+      }
+      if (runs.peek(chat.id)) shell.dispatch(chat.id, { type: "prepared", next: "send_next" });
+    })();
+    return store.chats.get(chat.id) ?? chat;
+  };
+
   /** 送信前の引き継ぎ失敗をやり直す。すでに記録した指示は同じ発言として再開する。 */
   const retryProviderHandoff = async (chatId: number): Promise<{ warning: string | null }> => {
     shell.requireChat(chatId);
     shell.requireIdle(chatId, "AI の引き継ぎの再試行");
+    const hold = shell.trustHoldOf(chatId);
+    if (hold) throw new Conflict(hold.message);
     const { providerSwitch: port } = deps;
     const pending = deps.providerHandoff?.pending(chatId);
     if (!pending || pending.state !== "blocked") throw new Conflict("再試行できる AI の引き継ぎがありません");
@@ -106,8 +139,14 @@ export function preparations(shell: RunShell, turnEnds: TurnEndTasks) {
   return {
     retryProviderHandoff,
 
-    /** 新しいチャットを作ってすぐ動かす（親の会話を写すなら、写し終えてから）。作った直後から作業中に数える（最初の発言の下ごしらえの間に送られても、実行を 2 つ並べない） */
+    /**
+     * 新しいチャットを作ってすぐ動かす（親の会話を写すなら、写し終えてから）。作った直後から作業中に数える（最初の発言の下ごしらえの間に送られても、実行を 2 つ並べない）。
+     * プロジェクトの信頼で始められなければ、最初の依頼を送信待ちに置く（AI が作ったチャット・信頼を決める前に作ったチャット）
+     */
     async start(input: StartChatInput): Promise<Chat> {
+      const project = store.projects.get(input.projectId);
+      const provider = input.provider ?? project?.provider;
+      if (project && provider && deps.trustGate?.holdOf({ project_id: project.id, worktree_path: input.worktreePath || null, provider })) return startQueued(input);
       let made: number | null = null;
       const begin = (chatId: number) => {
         made = chatId;

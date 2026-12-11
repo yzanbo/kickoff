@@ -1,6 +1,6 @@
 import "./Timeline.css";
 import type { ReactNode } from "react";
-import type { Approval } from "@shared/chat/approvalTypes";
+import { answeredByCard, type Approval } from "@shared/chat/approvalTypes";
 import type { ChatEvent } from "@shared/chat/chatEvent";
 import type { ChatLive } from "@shared/chat/chatLive";
 import type { Chat } from "@shared/chat/types";
@@ -53,16 +53,17 @@ export function TimelineEnd({
   const pendingPost = waitingCompact && !live.now.some((m) => m.post_compact) ? post : null;
   // いまの作業に足せなくなったあとの「いま」は、作業の終わりに送る
   const until = busy ? afterCompactUntilOf(live) : "next";
+  const cards = approvals.filter(answeredByCard);
   return (
     <>
       {streaming && <StreamingReply chatId={chat.id} visible={visible} />}
       {/* AI が図の中身を書いている間（呼び出しの記録はまだない）は、描く位置に枠だけ */}
       {busy && live.drawing_visual && <VisualPending />}
-      {approvals.map((a) => (
+      {cards.map((a) => (
         <ApprovalCard key={a.id} approval={a} />
       ))}
       {busy &&
-        approvals.length === 0 &&
+        cards.length === 0 &&
         (live.compacting ? <CompactingRow compacting={live.compacting} /> : <Working since={chat.turn_started_at} details={<WorkingExecution chat={chat} events={events} />}>{working}</Working>)}
       {/* 圧縮後指示と、預かった「いま」の指示は、圧縮の行・作業中の行の下に送る順で */}
       {(live.now.length > 0 || pendingPost !== null) && <AfterCompactMessages messages={live.now} pendingPost={pendingPost} until={until} />}

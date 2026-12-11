@@ -30,7 +30,7 @@ export function chatNotice(chat: Chat, projectName: string): Notice | null {
   return { kind: "failed", target, title: `✕ 失敗: ${name}`, body: `${projectName} ・ ${chat.error?.slice(0, 120) ?? "エラーで止まりました"}`, push: { title: name, body: PUSH_STATUS.failed } };
 }
 
-/** 回答待ち（ツールの承認・AI からの質問・再開するかの確かめ） */
+/** 回答待ち（ツールの承認・AI からの質問・再開するかの確かめ・プロジェクトの信頼） */
 export function approvalNotice(approval: Approval, chat: Chat | null, projectName: string): Notice {
   const name = chat ? noticeChatName(chat) : "チャット";
   const why =
@@ -38,7 +38,9 @@ export function approvalNotice(approval: Approval, chat: Chat | null, projectNam
       ? "通信が切れて止まりました。再開するか選んでください"
       : approval.kind === "usage_limit"
         ? "使用枠が戻りました。続きから再開するか選んでください"
-        : approval.agent_id
+        : approval.kind === "trust"
+          ? `${approval.description ?? "プロジェクトの信頼の答えを待っています"}。チャットを開いて選んでください`
+          : approval.agent_id
           ? "サブエージェントが確認を待っています"
           : "AI が確認を待っています";
   return {

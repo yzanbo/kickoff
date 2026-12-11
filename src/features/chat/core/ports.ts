@@ -5,6 +5,7 @@ import type { ChatTask } from "@shared/chat/chatTask";
 import type { Attachment, Chat, FileAttachment } from "@shared/chat/types";
 import type { Project } from "@shared/projects/types";
 import type { ProviderId } from "@shared/settings/types";
+import type { TrustHold } from "@/features/chat/core/run/machine/types";
 
 /** 添付（attachments が実装する） */
 export interface ChatAttachments {
@@ -29,6 +30,15 @@ export interface ChatAttachments {
 export interface ChatDetachPort {
   /** parentId が null なら親のないチャット（groupId のグループへ）、先祖の ID ならその子に上げる。外したあとのチャットを返す */
   detach(chat: Chat, target: { parentId: number | null; groupId?: number | null }): Chat;
+}
+
+/**
+ * プロジェクトの信頼の門（projectTrust が chat.api.provideTrustGate で登録する。なければ、どのチャットも始めてよい）。
+ * 実行の決まり（step）が新しい作業を始める直前と、新しいチャットの最初の依頼の前に呼ぶ
+ */
+export interface ChatTrustGate {
+  /** その作業場所とチャットの AI で、新しい作業を始めさせない理由（null = 始めてよい。作業場所の設定ファイルを読む） */
+  holdOf(chat: Pick<Chat, "project_id" | "worktree_path" | "provider">): TrustHold | null;
 }
 
 /** AI の切り替えの準備と確定（providerSwitch が実装する。段取り = 作業中でないと確かめる・準備の段階・送信待ちの形の確かめは chat の殻） */

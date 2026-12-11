@@ -6,7 +6,7 @@ import { noCompaction } from "./state";
 import { afterTurn, onTurnEnded } from "./turnEnd";
 import type { ChatRunState, Compaction, Effect, Env, Gates, TurnKind, TurnOutcome } from "./types";
 
-const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "new", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false };
+const env: Env = { now: "2026-11-22T00:00:00.000Z", newId: () => "new", shuttingDown: false, hasSession: true, hasTurnEndTasks: false, providerHandoff: null, providerHandoffQueued: [], preCompact: null, preCompactSent: false, autoResumeOnReconnect: true, chatFailed: false, trustHold: () => null };
 const row = (text: string, extra: object = {}) => ({ ...newMessage(env, text, {}, []), id: text, ...extra });
 const later = (...texts: string[]): Outbox => ({ ...EMPTY_OUTBOX, later: texts.map((t) => row(t)) });
 const completed: TurnOutcome = { status: "completed", network: false };

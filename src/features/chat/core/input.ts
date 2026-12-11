@@ -62,6 +62,23 @@ export interface StartChatInput {
  * created はチャットを作った直後に呼ぶ（このあとの下ごしらえの間も作業中に数えるため）
  */
 export async function createChat(deps: RunnerDeps, input: StartChatInput, created?: (chatId: number) => void) {
+  const { chat, project } = await createChatRow(deps, input, "running", created);
+  const attachments = input.attachments ?? [];
+  const messageUuid = randomUUID();
+  deps.store.events.add(chat.id, { type: "user", text: input.prompt, ...(attachments.length ? { attachments } : {}), message_uuid: messageUuid });
+  return { chat, prompt: await promptWithAttachments(deps, project, input.prompt, attachments), messageUuid, images: await attachedImages(deps, attachments) };
+}
+
+/**
+ * 最初の依頼を送信待ちに置く新しいチャットを作る（プロジェクトの信頼で始められないとき）。発言は送るときに記録するので、ここでは残さない。
+ * 作業していないチャットとして作る（終わった作業はないが、作業中にも失敗にも数えない状態）
+ */
+export async function createQueuedChat(deps: RunnerDeps, input: StartChatInput): Promise<Chat> {
+  return (await createChatRow(deps, input, "completed")).chat;
+}
+
+/** チャットの行と、最初の発言の前に残す記録を作り、名前を AI に付けてもらう（発言の記録はしない。created は行を作った直後に呼ぶ） */
+async function createChatRow(deps: RunnerDeps, input: StartChatInput, status: "running" | "completed", created?: (chatId: number) => void) {
   const { store, providers } = deps;
   const project = store.projects.get(input.projectId);
   if (!project) throw new NotFound("プロジェクトが見つかりません");
@@ -78,7 +95,7 @@ export async function createChat(deps: RunnerDeps, input: StartChatInput, create
     project_id: project.id,
     provider: providerId,
     title: input.title ?? firstLine(titleText),
-    status: "running",
+    status,
     ...options,
     group_id: input.groupId ?? null,
     worktree_path: input.worktreePath || null,
@@ -97,11 +114,8 @@ export async function createChat(deps: RunnerDeps, input: StartChatInput, create
   if (input.notice) store.events.add(chat.id, { type: "notice", message: input.notice });
   if (input.transcript) store.events.add(chat.id, { type: "transcript_handoff", ...input.transcript });
   if (input.copied) store.events.add(chat.id, { type: "conversation_copied", ...input.copied });
-  const attachments = input.attachments ?? [];
-  const messageUuid = randomUUID();
-  store.events.add(chat.id, { type: "user", text: input.prompt, ...(attachments.length ? { attachments } : {}), message_uuid: messageUuid });
-  if (!input.title) void autoTitle(deps, chat.id, titleText || attachments.map((a) => a.name).join("、"));
-  return { chat, prompt: await promptWithAttachments(deps, project, input.prompt, attachments), messageUuid, images: await attachedImages(deps, attachments) };
+  if (!input.title) void autoTitle(deps, chat.id, titleText || (input.attachments ?? []).map((a) => a.name).join("、"));
+  return { chat, project };
 }
 
 /**

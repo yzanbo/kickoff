@@ -2,9 +2,9 @@
 // 理由ごとに違うのは、待つ条件と知らせる文・聞く文・再開の文だけ（RECOVERY_RULES）。流れ（門を立てる・待つ・聞く・再開する・終わったら門を外す・自分で送ったらやめる）は 1 つ
 import type { ReconnectState } from "@shared/chat/chatLive";
 import type { FailureHandling } from "@shared/chat/types";
-import { newMessage, setPaused } from "@shared/chat/outbox";
+import { addLater, moveOne, newMessage, setPaused } from "@shared/chat/outbox";
 import { restartResumePrompt, USAGE_RESUME_PROMPT } from "@shared/chat/prompts";
-import { pumpLater, startItem } from "./outbox";
+import { pumpLater, startItem, trustHeld } from "./outbox";
 import { isBusy } from "./state";
 import type { ChatRunState, Effect, Env, RecoveryGate, RunEvent, TurnOutcome, WaitFor } from "./types";
 
@@ -187,8 +187,14 @@ function answerRestart(s: ChatRunState, e: Extract<RunEvent, { type: "answer_res
   if (e.action === "pause") return resume.queued ? { ...s, outbox: setPaused(s.outbox, true) } : s;
   if (isBusy(s)) return s;
   if (e.action === "continue" && resume.interrupted) {
+    const item = newMessage(env, restartResumePrompt(e.agents), {}, []);
+    // プロジェクトの信頼で始められなければ、続ける指示を送信待ちのいちばん上に置く（信頼したら、送信待ちより先に送る）
+    if (trustHeld(env, effects)) {
+      const added = addLater(s.outbox, item);
+      return { ...s, outbox: moveOne(added, item.id, 0) ?? added };
+    }
     effects.push({ do: "reply", result: "sent", id: null });
-    return startItem(s, newMessage(env, restartResumePrompt(e.agents), {}, []), "user", effects);
+    return startItem(s, item, "user", effects);
   }
   return resume.queued ? pumpLater(s, env, effects) : s;
 }
