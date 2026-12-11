@@ -2,7 +2,7 @@
 import { taskTitle } from "@shared/chat/chatTask";
 import { TRASH_KEEP_DAYS } from "@shared/trash/types";
 import { candidateNotePath, taskFolderPath } from "@shared/tasks/names";
-import { TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskSummary } from "@shared/tasks/types";
+import { PROPOSAL_KIND_LABELS, TASK_NAME_MAX, TASK_TEXT_MAX, type CandidateItem, type CandidateState, type TaskDetail, type TaskSummary } from "@shared/tasks/types";
 import { confirm, prompt, reportFailure, type AskCheck } from "@/foundation/ui/kit/ask";
 import { worktreeLabel } from "@/foundation/ui/workplace/WorktreePicker";
 import { worktreesStore } from "@/foundation/ui/workplace/worktreesStore";
@@ -88,13 +88,13 @@ export async function trashCandidateItem(projectId: number, item: CandidateItem)
 
 /**
  * 状態を移す（実行待ちは確かめてから確定の API、完了は確かめ、取消は理由を聞く、ほかはそのまま移す。どれもやめたら移さない）。変えたあとの 1 件を返す。
- * 状態のメニュー・一覧の行を状態の小見出しへ落としたときで同じ。
+ * 状態のメニュー・一覧の行を状態の小見出しへ落としたときで同じ。確かめのボタンの文は AI の確かめのカードと同じ（PROPOSAL_KIND_LABELS）。
  * 完了・取消のダイアログには「つないだチャットもアーカイブする」と、残っているワークツリーごとの「続けて消す」を添える（どれもはじめは外れている）
  */
 export async function moveTaskState(projectId: number, task: TaskSummary, action: StateAction): Promise<TaskDetail | null> {
   const params = { projectId, number: task.number };
   if (action.disabled !== null) return null;
-  if (action.kind === "confirm" && !(await confirm({ ...readyConfirmOf(task), confirmLabel: "実行待ちにする" }))) return null;
+  if (action.kind === "confirm" && !(await confirm({ ...readyConfirmOf(task), confirmLabel: PROPOSAL_KIND_LABELS.confirm_steps }))) return null;
   const closing = action.kind === "done" || action.kind === "cancel";
   const choices = closing ? await loadClosingChoices(projectId, task.number) : NO_CLOSING_CHOICES;
   const checks = closingChecksOf(choices, worktreeLabel, action.kind === "done");
@@ -102,12 +102,12 @@ export async function moveTaskState(projectId: number, task: TaskSummary, action
   let checked: boolean[] = [];
   if (action.kind === "done") {
     const { title, message } = doneConfirmOf(task);
-    const answer = await confirm({ title, message, confirmLabel: "完了にする", checks });
+    const answer = await confirm({ title, message, confirmLabel: PROPOSAL_KIND_LABELS.done, checks });
     if (!answer) return null;
     checked = answer.checked;
   }
   if (action.kind === "cancel") {
-    const answer = await askCancelReason(`「${taskTitle(task)}」を取消にしますか？`, task.cancel_reason, "取消にする", checks);
+    const answer = await askCancelReason(`「${taskTitle(task)}」を取消にしますか？`, task.cancel_reason, PROPOSAL_KIND_LABELS.cancel, checks);
     if (!answer) return null;
     cancel_reason = answer.value;
     checked = answer.checked;

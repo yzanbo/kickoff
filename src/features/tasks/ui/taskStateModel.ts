@@ -3,7 +3,7 @@ import { TASK_STATE_LABELS, TASK_STATES, taskTitle, type TaskState } from "@shar
 import type { Chat } from "@shared/chat/types";
 import type { GitWorktree } from "@shared/foundation/workplace";
 import { canMove } from "@shared/tasks/flow";
-import type { TaskSummary } from "@shared/tasks/types";
+import { PROPOSAL_KIND_LABELS, type TaskSummary } from "@shared/tasks/types";
 
 /** confirm = 実行待ちにする（ステップを確定する）・move = ほかの状態へ進める・戻す・done = 完了へ（確かめる）・cancel = 取消へ（理由を聞く） */
 export type StateActionKind = "confirm" | "move" | "done" | "cancel";
@@ -24,7 +24,7 @@ const order = (state: TaskState): number => TASK_STATES.indexOf(state);
 
 /**
  * いまの状態から人が移せる先（進める先を流れの順に、戻す先を近い順に、取消をいつも最後に）。
- * 実行待ちにするのはステップが 1 つ以上あるときだけ押せる
+ * 実行待ちにするのはステップが 1 つ以上あるときだけ押せる。実行待ち・完了・取消の文は AI の確かめのカードのボタンと同じ（ダイアログが開く完了・取消は「…」を付ける）
  */
 export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">): StateAction[] {
   const from = task.state;
@@ -33,11 +33,11 @@ export function stateActionsOf(task: Pick<TaskSummary, "state" | "steps_total">)
   const back = targets.filter((to) => order(to) < order(from)).reverse();
   const actions = [...forward, ...back].map((to): StateAction => {
     const label = TASK_STATE_LABELS[to];
-    if (to === "ready" && from === "considering") return { kind: "confirm", to, label: "実行待ちにする", disabled: task.steps_total === 0 ? NEED_STEPS : null };
-    if (to === "done") return { kind: "done", to, label: "完了にする…", disabled: null };
+    if (to === "ready" && from === "considering") return { kind: "confirm", to, label: PROPOSAL_KIND_LABELS.confirm_steps, disabled: task.steps_total === 0 ? NEED_STEPS : null };
+    if (to === "done") return { kind: "done", to, label: `${PROPOSAL_KIND_LABELS.done}…`, disabled: null };
     return { kind: "move", to, label: order(to) < order(from) ? `${label}に戻す` : `${label}にする`, disabled: null };
   });
-  if (canMove(from, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: "取消にする…", disabled: null });
+  if (canMove(from, "cancelled")) actions.push({ kind: "cancel", to: "cancelled", label: `${PROPOSAL_KIND_LABELS.cancel}…`, disabled: null });
   return actions;
 }
 
