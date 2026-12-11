@@ -14,7 +14,7 @@ import { Popover } from "@/foundation/ui/kit/Popover";
 import { useContextMenu } from "@/foundation/ui/kit/useContextMenu";
 import { portsApi } from "./api/ports";
 import { refreshPorts, usePorts } from "./portsStore";
-import { bandText, originText, portUrl, stopTargetText, uptimeText } from "./portsText";
+import { rangeText, originText, portUrl, stopTargetText, uptimeText } from "./portsText";
 
 /** 止めている様子（止めている間 / 待っても終わらなかった = 「強制終了」を出す） */
 type StopState = "stopping" | "stuck";
@@ -162,9 +162,9 @@ function PortRow({
         </span>
       </div>
       {stopState === "stuck" && <p className="ports-note is-warn">止まりませんでした。強制終了できます</p>}
-      {p.bands.map((b) => (
+      {p.ranges.map((b) => (
         <p key={b.port} className={cx("ports-note", b.mismatch && "is-warn")} data-tip={b.mismatch ? `このままだと ${b.label} の開発サーバー・コンテナがこの番号で起動できません` : undefined}>
-          {b.mismatch && <TriangleAlert size={12} aria-hidden />}:{b.port} は {bandText(b)}
+          {b.mismatch && <TriangleAlert size={12} aria-hidden />}:{b.port} は {rangeText(b)}
         </p>
       ))}
       {menu.menu && (

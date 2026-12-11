@@ -32,7 +32,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
     context: { projectId: projectParam },
     "GET /api/projects/:projectId/git/worktrees": { run: ({ projectId }) => service.list(projectId) },
     "POST /api/projects/:projectId/git/branch-suggestions": { body: branchSuggestSchema, run: ({ projectId, body }) => service.suggestBranches(projectId, body.summary) },
-    // 作ったら、ポートの帯と組の名前を割り当てる（ワークツリーの実行環境）
+    // 作ったら、ポートの範囲と組の名前を割り当てる（ワークツリーの実行環境）
     "POST /api/projects/:projectId/git/worktrees": {
       body: z.object({ branch: branchName }),
       run: async ({ projectId: project, body }) => service.present(project.id, (await service.create(project, body.branch)).list),
@@ -46,7 +46,7 @@ export function worktreeRoutes({ projectParam, service, remover, connectionsIn, 
     /**
      * ワークツリーを消す（down_volumes: Kickoff が組の名前を割り当てたワークツリーなら、その組のコンテナとデータも docker compose down -v で消す。
      * drop_db_connections: 消さなければ、どのワークツリーのものかだけ外す。close_terminals: そのフォルダで開いている内蔵ターミナルも止める。省けば止める =
-     * 画面の確認は最初からチェックを入れておき、AI の後始末も止めるのと同じ）。ポートの帯は空ける。中身は AI の finish_worktree と同じ WorktreeRemover
+     * 画面の確認は最初からチェックを入れておき、AI の後始末も止めるのと同じ）。ポートの範囲は空ける。中身は AI の finish_worktree と同じ WorktreeRemover
      * （フォルダは git の管理フォルダごと Kickoff のゴミ箱に 3 日残す。そこで作業していたチャットは本体に戻してお知らせを残す）。すぐ済ませる手順で、残ったワークツリーの一覧と
      * 裏で続ける後片付けの ID を返す（pull_main: 本体を最新にするのも後片付けで。window_id は後片付けの知らせにそのまま載せる）
      */

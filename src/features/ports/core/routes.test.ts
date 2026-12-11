@@ -27,11 +27,11 @@ function arrange(s: ReturnType<typeof setup>) {
   return repo;
 }
 
-test("GET /api/ports: プロジェクトのフォルダのものだけを、起動元・短いコマンド・帯の添え書き付きで返す（自分と祖先・自分の Helper・外のものは出さない）", async () => {
+test("GET /api/ports: プロジェクトのフォルダのものだけを、起動元・短いコマンド・範囲の添え書き付きで返す（自分と祖先・自分の Helper・外のものは出さない）", async () => {
   const s = setup({ features: ["ports"] });
   const repo = arrange(s);
-  // 本体のプロセスが、ワークツリー feat-y の帯の番号を使っている
-  s.store.worktreeEnvs.put({ path: path.join(repo, "..", "wt-feat-y"), project_id: s.project.id, band: 20100, host: null, slots: [], compose_names: [], rewritten: [], issues: [], blocked: null });
+  // 本体のプロセスが、ワークツリー feat-y の範囲の番号を使っている
+  s.store.worktreeEnvs.put({ path: path.join(repo, "..", "wt-feat-y"), project_id: s.project.id, range_start: 20100, host: null, slots: [], compose_names: [], rewritten: [], issues: [], blocked: null });
   const events: BusEvent[] = [];
   s.bus.subscribe((e) => events.push(e));
   const res = await s.api("GET /api/ports");
@@ -46,7 +46,7 @@ test("GET /api/ports: プロジェクトのフォルダのものだけを、起�
   );
   assert.equal(list[0].uptime_seconds, 720);
   assert.equal(list[0].command_full, "node /work/node_modules/.bin/vite");
-  assert.deepEqual(list[1].bands, [{ port: 20100, worktree_path: path.join(repo, "..", "wt-feat-y"), label: "wt-feat-y", slot: "開発サーバー", mismatch: true }]);
+  assert.deepEqual(list[1].ranges, [{ port: 20100, worktree_path: path.join(repo, "..", "wt-feat-y"), label: "wt-feat-y", slot: "開発サーバー", mismatch: true }]);
   // ほかのウィンドウには数だけを配る（コマンドの全文は SSE に載せない。ポップオーバーを開いて調べたときは、新しく現れたものとして知らせない）
   const sent = events.find((e) => e.type === "ports_changed");
   assert.deepEqual(sent, { type: "ports_changed", count: 2, fresh: 0 });

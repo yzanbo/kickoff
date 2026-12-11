@@ -13,7 +13,7 @@ import { REMOTE_IMAGES_SCHEMA_V1, REMOTE_IMAGES_SCHEMA_V3 } from "@/features/rem
 import { SNIPPETS_SCHEMA_V1, SNIPPETS_SCHEMA_V5 } from "@/features/snippets/core/schema";
 import { TASKS_SCHEMA_V10, TASKS_SCHEMA_V9 } from "@/features/tasks/core/schema";
 import { TRASH_SCHEMA_V1 } from "@/features/trash/core/schema";
-import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
+import { WORKTREES_SCHEMA_V1, WORKTREES_SCHEMA_V12, WORKTREES_SCHEMA_V6 } from "@/features/worktrees/core/schema";
 
 /**
  * Kickoff のスキーマの版（user_version は 300 ＋ 版）。v1 は全部の機能の表を FK の向き（参照する表より後ろ）に並べる。
@@ -48,4 +48,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 9, sql: TASKS_SCHEMA_V9 },
   { version: 10, sql: TASKS_SCHEMA_V10 },
   { version: 11, sql: PROJECT_TRUST_SCHEMA_V11 },
+  { version: 12, sql: WORKTREES_SCHEMA_V12 },
 ];

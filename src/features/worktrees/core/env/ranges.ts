@@ -1,17 +1,17 @@
-// ポートの帯（ワークツリーごとに 100 個ずつの番号のまとまり）の選び方と、帯の中の番号の並べ方（純粋な関数）
-import { WORKTREE_BAND_FIRST, WORKTREE_BAND_LAST, WORKTREE_BAND_SIZE, type WorktreePortSlot } from "@shared/worktrees/envTypes";
+// ポートの範囲（ワークツリーごとに 100 個ずつの番号のまとまり）の選び方と、範囲の中の番号の並べ方（純粋な関数）
+import { WORKTREE_RANGE_FIRST, WORKTREE_RANGE_LAST, WORKTREE_RANGE_SIZE, type WorktreePortSlot } from "@shared/worktrees/envTypes";
 
-/** 番号が入る帯の先頭 */
-export const bandOf = (port: number) => Math.floor(port / WORKTREE_BAND_SIZE) * WORKTREE_BAND_SIZE;
+/** 番号が入る範囲の先頭 */
+export const rangeOf = (port: number) => Math.floor(port / WORKTREE_RANGE_SIZE) * WORKTREE_RANGE_SIZE;
 
 /**
- * 空いている一番小さい帯（なければ null）。taken はほかのワークツリーに渡してある帯、listening はいま待ち受けている番号
- * （Docker の外のプロセスも含む。帯の中に 1 つでもあれば飛ばす）
+ * 空いている一番小さい範囲（なければ null）。taken はほかのワークツリーに渡してある範囲、listening はいま待ち受けている番号
+ * （Docker の外のプロセスも含む。範囲の中に 1 つでもあれば飛ばす）
  */
-export function pickBand(taken: ReadonlySet<number>, listening: readonly number[]): number | null {
-  const busy = new Set(listening.map(bandOf));
-  for (let band = WORKTREE_BAND_FIRST; band <= WORKTREE_BAND_LAST; band += WORKTREE_BAND_SIZE) {
-    if (!taken.has(band) && !busy.has(band)) return band;
+export function pickRange(taken: ReadonlySet<number>, listening: readonly number[]): number | null {
+  const busy = new Set(listening.map(rangeOf));
+  for (let start = WORKTREE_RANGE_FIRST; start <= WORKTREE_RANGE_LAST; start += WORKTREE_RANGE_SIZE) {
+    if (!taken.has(start) && !busy.has(start)) return start;
   }
   return null;
 }
@@ -34,18 +34,18 @@ function compareDockerWants(a: DockerSlotWant, b: DockerSlotWant): number {
 }
 
 /**
- * 帯の中の番号を割り当てる: +00 はいつも開発サーバー、+01 から先は Docker の公開ポートを並び順に。
+ * 範囲の中の番号を割り当てる: +00 はいつも開発サーバー、+01 から先は Docker の公開ポートを並び順に。
  * 前に割り当てたもの（existing）は同じ番号のまま（本体の番号 original だけ今のものにする）、新しく増えたものには空いている次の番号を渡す（compose から消えたものの番号も空いている）。
- * 帯に収まらなかったものは overflow で返す
+ * 範囲に収まらなかったものは overflow で返す
  */
-export function assignSlots(band: number, existing: readonly WorktreePortSlot[], wants: readonly DockerSlotWant[]): { slots: WorktreePortSlot[]; overflow: DockerSlotWant[] } {
-  const before = new Map(existing.filter((s) => s.port >= band + 1 && s.port < band + WORKTREE_BAND_SIZE).map((s) => [slotKey(s), s]));
+export function assignSlots(start: number, existing: readonly WorktreePortSlot[], wants: readonly DockerSlotWant[]): { slots: WorktreePortSlot[]; overflow: DockerSlotWant[] } {
+  const before = new Map(existing.filter((s) => s.port >= start + 1 && s.port < start + WORKTREE_RANGE_SIZE).map((s) => [slotKey(s), s]));
   // 今も使うものの番号だけを埋まっているものにする（compose から消えたものの番号は、増えたものに渡してよい）
   const wanted = new Set(wants.map((w) => slotKey({ kind: "docker", ...w })));
-  const used = new Set<number>([band, ...[...before.entries()].filter(([key]) => wanted.has(key)).map(([, s]) => s.port)]);
-  const slots: WorktreePortSlot[] = [{ kind: "dev", compose_dir: null, service: null, target: null, protocol: null, original: null, port: band }];
+  const used = new Set<number>([start, ...[...before.entries()].filter(([key]) => wanted.has(key)).map(([, s]) => s.port)]);
+  const slots: WorktreePortSlot[] = [{ kind: "dev", compose_dir: null, service: null, target: null, protocol: null, original: null, port: start }];
   const overflow: DockerSlotWant[] = [];
-  let next = band + 1;
+  let next = start + 1;
   for (const want of [...wants].sort(compareDockerWants)) {
     const kept = before.get(slotKey({ kind: "docker", ...want }));
     if (kept) {
@@ -53,7 +53,7 @@ export function assignSlots(band: number, existing: readonly WorktreePortSlot[],
       continue;
     }
     while (used.has(next)) next++;
-    if (next >= band + WORKTREE_BAND_SIZE) {
+    if (next >= start + WORKTREE_RANGE_SIZE) {
       overflow.push(want);
       continue;
     }

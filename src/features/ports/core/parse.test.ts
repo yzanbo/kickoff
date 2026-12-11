@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { WorktreePortSlot } from "@shared/worktrees/envTypes";
 import { parsePs } from "@/foundation/core/platform/macos/processes";
-import { bandNotes, originOf, selfAndAncestors, selfHelpers, shortCommand, workplaceOf, type Workplace } from "./parse";
+import { rangeNotes, originOf, selfAndAncestors, selfHelpers, shortCommand, workplaceOf, type Workplace } from "./parse";
 
 const PS = `    1     0 10-00:00:00 /sbin/launchd
   500     1 02:00:00 /Applications/Kickoff.app/Contents/MacOS/Kickoff
@@ -75,14 +75,14 @@ test("workplaceOf: いちばん深く入る作業場所（名前の続きの別�
   assert.equal(workplaceOf("/work/apple", places), undefined);
 });
 
-test("bandNotes: 帯の中の番号だけ。+00 は開発サーバー・対応表の名前・持ち主と違えば mismatch", () => {
+test("rangeNotes: 範囲の中の番号だけ。+00 は開発サーバー・対応表の名前・持ち主と違えば mismatch", () => {
   const slot: WorktreePortSlot = { kind: "docker", compose_dir: "", service: "db", target: 5432, protocol: "tcp", original: 5432, port: 20201 };
   const owners = [
-    { worktree_path: "/wt/feat-x", band: 20100, slots: [], label: "feat-x" },
-    { worktree_path: "/wt/feat-y", band: 20200, slots: [slot], label: "feat-y" },
+    { worktree_path: "/wt/feat-x", range_start: 20100, slots: [], label: "feat-x" },
+    { worktree_path: "/wt/feat-y", range_start: 20200, slots: [slot], label: "feat-y" },
   ];
-  assert.deepEqual(bandNotes([5173, 20100], owners, "/wt/feat-x"), [{ port: 20100, worktree_path: "/wt/feat-x", label: "feat-x", slot: "開発サーバー", mismatch: false }]);
-  assert.deepEqual(bandNotes([20201, 20250, 20300], owners, null), [
+  assert.deepEqual(rangeNotes([5173, 20100], owners, "/wt/feat-x"), [{ port: 20100, worktree_path: "/wt/feat-x", label: "feat-x", slot: "開発サーバー", mismatch: false }]);
+  assert.deepEqual(rangeNotes([20201, 20250, 20300], owners, null), [
     { port: 20201, worktree_path: "/wt/feat-y", label: "feat-y", slot: "db", mismatch: true },
     { port: 20250, worktree_path: "/wt/feat-y", label: "feat-y", slot: null, mismatch: true },
   ]);

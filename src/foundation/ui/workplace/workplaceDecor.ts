@@ -1,5 +1,5 @@
 // 作業場所の飾りの拡張点: 作業場所のチップ・選ぶ欄に、持ち主の機能が印・説明の行・名前に添える文を足す
-// （github が PR の知らせ、worktrees が実行環境のポート・ワークツリーの帯・作る / 消す。土台は作業場所の機能を読まない）
+// （github が PR の知らせ、worktrees が実行環境のポート・ワークツリーの行・作る / 消す。土台は作業場所の機能を読まない）
 import { createElement, useEffect, useState, type ComponentType } from "react";
 import { definePoint } from "@/foundation/ui/points";
 import type { useWorktrees } from "./worktreesStore";
@@ -17,7 +17,7 @@ export interface WorkplaceActions {
   remove(projectId: number, worktree: Worktree): Promise<boolean>;
 }
 
-/** 作業場所の右に出す帯の props（path はワークツリーのフォルダ。onFinished は片付けたあと = 作業場所を本体に戻す） */
+/** 作業場所の右に出す行の props（path はワークツリーのフォルダ。onFinished は片付けたあと = 作業場所を本体に戻す） */
 export interface WorkplaceBarProps {
   projectId: number;
   path: string;
@@ -32,7 +32,7 @@ export interface WorkplaceDecor {
   lines?(projectId: number, path: string | null, list: WorktreeList): string[];
   /** 作業場所を選ぶ欄の名前に添える文（「マージ済み」など。なければ null）と、変わったら知らせる見張り（見ている間は読み込みも頼む） */
   note?: { text(path: string): string | null; watch(listener: () => void): () => void };
-  /** ファイルの画面でワークツリーを選んでいるとき、作業場所の右に出す帯 */
+  /** ファイルの画面でワークツリーを選んでいるとき、作業場所の右に出す行 */
   Bar?: ComponentType<WorkplaceBarProps>;
   /** ワークツリーを作る・消す（登録した最初の 1 つを使う） */
   actions?: WorkplaceActions;
@@ -48,7 +48,7 @@ export const workplaceActions = (): WorkplaceActions | null => workplaceDecor.it
 export const WorkplaceMarks = ({ projectId, path, iconOnly }: { projectId: number; path: string | null; iconOnly?: boolean }) =>
   workplaceDecor.items().map(({ id, Mark }) => Mark && createElement(Mark, { key: id, projectId, path, iconOnly }));
 
-/** 作業場所の右に出す帯（飾りの登録の順） */
+/** 作業場所の右に出す行（飾りの登録の順） */
 export const WorkplaceBars = (props: WorkplaceBarProps) => workplaceDecor.items().map(({ id, Bar }) => Bar && createElement(Bar, { key: id, ...props }));
 
 /** チップの説明に添える行（飾りの登録の順） */

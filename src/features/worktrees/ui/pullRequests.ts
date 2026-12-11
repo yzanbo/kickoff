@@ -1,4 +1,4 @@
-// ワークツリーの帯の PR を読む・作る関数（拡張点 worktreePullRequests。ルートの持ち主の github が 1 つだけ登録する）
+// ワークツリーの行の PR を読む・作る関数（拡張点 worktreePullRequests。ルートの持ち主の github が 1 つだけ登録する）
 import type { PullRequestInfo } from "@shared/git/types";
 import type { GitTarget } from "@/foundation/ui/api/workdir";
 import { definePoint } from "@/foundation/ui/points";

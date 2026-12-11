@@ -42,7 +42,7 @@ export const contributes = [
   workplaceDecor.item(prNoticeDecor),
   // 履歴の手元のブランチの右クリックの「プッシュして PR を作る」
   branchMenuItems.item(pushPrItem),
-  // 履歴のコミットの「GitHub で開く」の連携先と、ワークツリーの帯の PR（読む・作る）
+  // 履歴のコミットの「GitHub で開く」の連携先と、ワークツリーの行の PR（読む・作る）
   projectGitHubSources.item({ projectGitHub: githubApi.projectGitHub }),
   worktreePullRequests.item({ get: githubApi.pullRequest, create: (target) => githubApi.createPullRequest(target) }),
   // AI の get_user_view に返す、開いている issue・PR

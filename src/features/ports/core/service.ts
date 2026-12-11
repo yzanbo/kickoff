@@ -9,7 +9,7 @@ import { listWorktrees } from "@/foundation/core/workplace/worktrees";
 import { Conflict, NotFound } from "@/foundation/core/errors";
 import type { ProcessProbe, ProcessRow } from "@/foundation/core/platform/types";
 import { realPathLoose } from "@/foundation/core/system/paths";
-import { bandNotes, originOf, selfAndAncestors, selfHelpers, shortCommand, workplaceOf, type BandOwner, type Workplace } from "./parse";
+import { rangeNotes, originOf, selfAndAncestors, selfHelpers, shortCommand, workplaceOf, type RangeOwner, type Workplace } from "./parse";
 
 /** 止めてから終わるのを待つ時間（過ぎても残っていれば、画面が「強制終了」を出す） */
 const STOP_WAIT_MS = 5_000;
@@ -52,7 +52,7 @@ export class PortProcessService {
     const pids = [...portsByPid.keys()].filter((pid) => !self.has(pid));
     if (pids.length === 0) return [];
     const [cwds, places] = await Promise.all([this.probe.processCwds(pids).catch(() => new Map<number, string>()), this.workplaces()]);
-    const owners = this.bandOwners(places);
+    const owners = this.rangeOwners(places);
     const out: PortProcess[] = [];
     for (const pid of pids) {
       const cwd = cwds.get(pid);
@@ -73,7 +73,7 @@ export class PortProcessService {
         uptime_seconds: row?.elapsed ?? null,
         origin,
         origin_app: app,
-        bands: bandNotes(ports, owners, place.worktree_path),
+        ranges: rangeNotes(ports, owners, place.worktree_path),
       });
     }
     return out.sort((a, b) => a.project_id - b.project_id || a.ports[0] - b.ports[0]);
@@ -109,12 +109,12 @@ export class PortProcessService {
     return lists.flat();
   }
 
-  /** 帯を持っているワークツリー（全プロジェクト。名前は作業場所のブランチ、なければフォルダ名） */
-  private bandOwners(places: readonly Workplace[]): BandOwner[] {
+  /** 範囲を持っているワークツリー（全プロジェクト。名前は作業場所のブランチ、なければフォルダ名） */
+  private rangeOwners(places: readonly Workplace[]): RangeOwner[] {
     const branchOf = new Map(places.filter((p) => p.worktree_path !== null).map((p) => [p.worktree_path, p.branch]));
     return this.store.worktreeEnvs
       .list()
-      .filter((e) => e.band !== null)
-      .map((e) => ({ worktree_path: e.path, band: e.band as number, slots: e.slots, label: branchOf.get(e.path) ?? path.basename(e.path) }));
+      .filter((e) => e.range_start !== null)
+      .map((e) => ({ worktree_path: e.path, range_start: e.range_start as number, slots: e.slots, label: branchOf.get(e.path) ?? path.basename(e.path) }));
   }
 }

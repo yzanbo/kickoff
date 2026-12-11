@@ -23,7 +23,7 @@ export type RemoteGit = (cwd: string, opts?: { timeout?: number }) => Git;
 
 /** 作業場所を作る人（worktrees が登録する） */
 export interface WorkplaceCreator {
-  /** いまのコミット（fromDir）から、新しいブランチのワークツリーを作る。実行環境の用意（ポートの帯など）もここで */
+  /** いまのコミット（fromDir）から、新しいブランチのワークツリーを作る。実行環境の用意（ポートの範囲など）もここで */
   createWorktree(target: { projectId: number; repoPath: string }, branch: string, fromDir: string): Promise<{ folder: string }>;
 }
 

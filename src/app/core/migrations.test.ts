@@ -210,3 +210,27 @@ test("移行 v10: v9 の DB を開くと受け箱の候補の記録の表が足�
     db.close();
   }
 });
+
+test("移行 v12: v11 の DB を開くとポートの範囲の列が env_range_start になり、渡してある範囲は残る（全プロジェクトで重ならない・0 以下は断る）", () => {
+  const file = path.join(tempDir(), DB_FILE);
+  const v11 = openDb(file, MIGRATIONS.slice(0, 11));
+  const project = Number(v11.prepare("INSERT INTO projects (name, repo_path, provider, hue, position) VALUES ('p', '/tmp/p', 'claude', 0, 1) RETURNING id").get()!.id);
+  v11.prepare("INSERT INTO worktrees (path, project_id, env_band, env_created_at) VALUES ('/tmp/p-wt/a', ?, 20100, 't0')").run(project);
+  v11.prepare("INSERT INTO worktrees (path, project_id, hue) VALUES ('/tmp/p-wt/b', ?, 10)").run(project);
+  v11.close();
+  const db = openDb(file, MIGRATIONS.slice(0, 12));
+  try {
+    assert.equal((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version, USER_VERSION_BASE + 12);
+    assert.deepEqual(
+      db.prepare("SELECT path, env_range_start FROM worktrees ORDER BY path").all().map((r) => ({ ...r })),
+      [
+        { path: "/tmp/p-wt/a", env_range_start: 20100 },
+        { path: "/tmp/p-wt/b", env_range_start: null },
+      ],
+    );
+    assert.throws(() => db.prepare("UPDATE worktrees SET env_range_start = 20100 WHERE path = '/tmp/p-wt/b'").run(), /UNIQUE constraint failed/);
+    assert.throws(() => db.prepare("UPDATE worktrees SET env_range_start = 0 WHERE path = '/tmp/p-wt/b'").run(), /CHECK constraint failed/);
+  } finally {
+    db.close();
+  }
+});

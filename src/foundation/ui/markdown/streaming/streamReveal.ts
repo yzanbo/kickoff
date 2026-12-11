@@ -111,13 +111,13 @@ export function wrapStreamTail(tree: Root, levels: readonly number[]) {
   // 後ろから、それぞれの文字が何段階目か（0 = 段階の外）を決める
   let level = 0;
   let left = levels[0] ?? 0;
-  const nextBand = () => {
+  const nextLevel = () => {
     while (left <= 0 && level < levels.length) {
       level += 1;
       left = levels[level] ?? 0;
     }
   };
-  nextBand();
+  nextLevel();
   // 親ごとの、差し替える節と包んだあとの並び
   const replaced = new Map<Parent, Map<object, ElementContent[]>>();
   for (let t = texts.length - 1; t >= 0 && level < levels.length; t--) {
@@ -129,7 +129,7 @@ export function wrapStreamTail(tree: Root, levels: readonly number[]) {
       pieces.push(fadeSpan(node.value.slice(start, end), level + 1));
       left -= end - start;
       end = start;
-      nextBand();
+      nextLevel();
     }
     if (end > 0) pieces.push({ type: "text", value: node.value.slice(0, end) });
     pieces.reverse();

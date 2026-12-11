@@ -15,16 +15,16 @@ export const PORT_ORIGIN_HINTS: Record<PortOrigin, string> = {
   other: "ほかのアプリ（VS Code のターミナルなど）から起動しました",
 };
 
-/** ワークツリーの帯の番号の添え書き（帯の中の番号のときだけ） */
-export interface PortBandNote {
+/** ワークツリーのポートの範囲の番号の添え書き（範囲の中の番号のときだけ） */
+export interface PortRangeNote {
   port: number;
-  /** 帯を持っているワークツリー（作業するフォルダ） */
+  /** 範囲を持っているワークツリー（作業するフォルダ） */
   worktree_path: string;
-  /** 帯を持っているワークツリーの名前（ブランチ。なければフォルダ名） */
+  /** 範囲を持っているワークツリーの名前（ブランチ。なければフォルダ名） */
   label: string;
-  /** 帯の中のどの番号か（+00 は「開発サーバー」、ほかは対応表のサービス名。対応表になければ null） */
+  /** 範囲の中のどの番号か（+00 は「開発サーバー」、ほかは対応表のサービス名。対応表になければ null） */
   slot: string | null;
-  /** プロセスの作業場所と、帯の持ち主が違う（そのままだと帯の持ち主のサーバーが起動できない） */
+  /** プロセスの作業場所と、範囲の持ち主が違う（そのままだと範囲の持ち主のサーバーが起動できない） */
   mismatch: boolean;
 }
 
@@ -47,7 +47,7 @@ export interface PortProcess {
   origin: PortOrigin;
   /** 「ほかのアプリ」のときの、起動したアプリの名前（分からなければ null） */
   origin_app: string | null;
-  bands: PortBandNote[];
+  ranges: PortRangeNote[];
 }
 
 /** 止める（POST /api/ports/stop。command は一覧のときの全文。pid の使い回しで別のものを止めないため） */

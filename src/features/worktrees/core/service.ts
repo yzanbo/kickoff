@@ -47,7 +47,7 @@ export class WorktreeService {
   }
 
   /**
-   * ワークツリーを作る（ブランチがあれば取り出し、同じブランチのものがあれば使い回す）。新しく作ったときだけ実行環境（ポートの帯・組の名前）を整える。
+   * ワークツリーを作る（ブランチがあれば取り出し、同じブランチのものがあれば使い回す）。新しく作ったときだけ実行環境（ポートの範囲・組の名前）を整える。
    * base は新しいブランチの元のコミット（省けば本体の HEAD）。worktree は作った・使い回したワークツリー（list は色を付けていない一覧）
    */
   async create(project: Project, branch: string, opts: { base?: string } = {}): Promise<{ worktree: GitWorktree | undefined; created: boolean; list: GitWorktree[] }> {

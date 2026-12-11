@@ -1,4 +1,4 @@
-// API のテスト: ワークツリーの実行環境（ポートの帯・組の名前・.env の書き換え・消すときの片付け）。compose の設定は偽の docker、使用中の番号は偽の lsof
+// API のテスト: ワークツリーの実行環境（ポートの範囲・組の名前・.env の書き換え・消すときの片付け）。compose の設定は偽の docker、使用中の番号は偽の lsof
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,14 +34,14 @@ const create = async (s: ReturnType<typeof setup>, branch: string) => {
   return (res.body as GitWorktree[]).find((w) => w.branch === branch)!;
 };
 
-test("ワークツリーを作ると、空いている帯を割り当てて .env と上書きファイルに書く（Git の変更には出さない）", async () => {
+test("ワークツリーを作ると、空いている範囲を割り当てて .env と上書きファイルに書く（Git の変更には出さない）", async () => {
   const s = setup({ features: ["worktrees", "database"] });
   withRepo(s);
-  // 20100 の帯の中で待ち受けているものがあれば飛ばす
+  // 20100 の範囲の中で待ち受けているものがあれば飛ばす
   s.portsFake.lsof = LSOF_HEAD + lsofLine(20105) + lsofLine(5432);
   const wt = await create(s, "feat/x");
   const env = wt.env!;
-  assert.equal(env.band, 20200);
+  assert.equal(env.range_start, 20200);
   assert.equal(env.host, "feat-x.localhost");
   assert.equal(env.app_url, "http://feat-x.localhost:20200");
   assert.deepEqual(
@@ -60,7 +60,7 @@ test("ワークツリーを作ると、空いている帯を割り当てて .env
   const dotenv = fs.readFileSync(path.join(wt.path, ".env"), "utf8");
   assert.match(dotenv, /^DATABASE_URL=postgres:\/\/app:app@localhost:20201\/app$/m);
   assert.match(dotenv, /^REDIS_PORT=20202$/m);
-  assert.match(dotenv, /^# >>> Kickoff（ワークツリーの実行環境。帯 20200〜20299）$/m);
+  assert.match(dotenv, /^# >>> Kickoff（ワークツリーの実行環境。ポートの範囲 20200〜20299）$/m);
   assert.match(dotenv, /^# 開発サーバー PORT → 20200 ／ db 5432 → 20201 ／ redis 6379 → 20202$/m);
   assert.match(dotenv, /^COMPOSE_PROJECT_NAME=myapp-feat-x$/m);
   assert.match(dotenv, /^COMPOSE_FILE=compose.yaml:.kickoff\/compose.worktree.yaml$/m);
@@ -73,18 +73,18 @@ test("ワークツリーを作ると、空いている帯を割り当てて .env
   assert.match(fs.readFileSync(path.join(s.project.repo_path, ".git/info/exclude"), "utf8"), /^\.kickoff\/$/m);
   assert.equal(gitIn(wt.path)("status", "--porcelain").trim(), "");
 
-  // 一覧にも付く。2 つ目は次の帯
+  // 一覧にも付く。2 つ目は次の範囲
   const list = (await s.api("GET /api/projects/:projectId/git/worktrees", { params: { projectId: s.project.id } })).body;
   assert.equal(list.find((w) => w.main)?.env, null);
-  assert.equal(list.find((w) => w.branch === "feat/x")?.env?.band, 20200);
-  assert.equal((await create(s, "fix/y")).env?.band, 20300);
+  assert.equal(list.find((w) => w.branch === "feat/x")?.env?.range_start, 20200);
+  assert.equal((await create(s, "fix/y")).env?.range_start, 20300);
 
   // ターミナル・チャットの AI に渡す PORT（ワークツリーの中のフォルダでも）
   assert.deepEqual(s.worktreeEnvs.envFor(path.join(wt.path, "src")), { PORT: "20200" });
   assert.deepEqual(s.worktreeEnvs.envFor(s.project.repo_path), {});
 });
 
-test("消すとき: 帯はすぐ空け、選ばれたら組の名前で docker compose down -v を後片付けで流す", async () => {
+test("消すとき: ポートの範囲はすぐ空け、選ばれたら組の名前で docker compose down -v を後片付けで流す", async () => {
   const s = setup({ features: ["worktrees", "database"] });
   withRepo(s);
   const wt = await create(s, "feat/x");
@@ -93,8 +93,8 @@ test("消すとき: 帯はすぐ空け、選ばれたら組の名前で docker c
   assert.equal(s.store.worktreeEnvs.get(wt.path), undefined);
   assert.notEqual(removed.body.cleanup_id, null);
   await until(() => s.dockerFake.calls().some((c) => c.args.join(" ") === "compose -p myapp-feat-x down -v --remove-orphans"));
-  // 空いた帯をまた使う
-  assert.equal((await create(s, "feat/z")).env?.band, 20100);
+  // 空いた範囲をまた使う
+  assert.equal((await create(s, "feat/z")).env?.range_start, 20100);
   // 選ばなければ流さない
   const before = s.dockerFake.calls().length;
   const z = (await s.call("GET", `/api/projects/${s.project.id}/git/worktrees`)).body.find((w: GitWorktree) => w.branch === "feat/z");
@@ -107,7 +107,7 @@ test("消すとき: フォルダをゴミ箱へ移したあとに一覧を取り
   withRepo(s);
   const wt = await create(s, "feat/x");
   await s.call("POST", "/api/terminals", { key: "dev", cwd: wt.path, cols: 80, rows: 24, owner: "wc:1", start: null, meta: null });
-  // ターミナルを止めるのはフォルダを移したあと・帯を空ける前。そこで画面が一覧を取り直す（一覧にないワークツリーの覚えは消える）のと同じことを起こす
+  // ターミナルを止めるのはフォルダを移したあと・範囲を空ける前。そこで画面が一覧を取り直す（一覧にないワークツリーの覚えは消える）のと同じことを起こす
   onTestFinished(s.bus.subscribe((e) => void (e.type === "terminals_stopped" && s.worktreeEnvs.attach(s.project.id, []))));
   const removed = await s.api("POST /api/projects/:projectId/git/worktrees/remove", { params: { projectId: s.project.id }, body: { path: wt.path, down_volumes: true } });
   assert.equal(removed.status, 200);
@@ -120,29 +120,29 @@ test("Git で管理している .env があれば、書かずに分けられな�
   gitRepo({ dir: s.project.repo_path, files: { "compose.yaml": "services: {}\n", ".env": "DB_PORT=5432\n" } });
   s.dockerFake.set([{ match: "config --format json", stdout: COMPOSE_CONFIG }]);
   const wt = await create(s, "feat/x");
-  assert.equal(wt.env?.band, null);
+  assert.equal(wt.env?.range_start, null);
   assert.match(wt.env?.blocked ?? "", /\.env を Git で管理しているので、ポートを分けられません/);
   assert.equal(fs.readFileSync(path.join(wt.path, ".env"), "utf8"), "DB_PORT=5432\n");
   assert.equal(fs.existsSync(path.join(wt.path, ".kickoff")), false);
 });
 
-test("帯を使い切ったら、分けずに作って知らせる。docker がなければ開発サーバーだけ分けて、整えきれていない所に出す", async () => {
+test("範囲を使い切ったら、分けずに作って知らせる。docker がなければ開発サーバーだけ分けて、整えきれていない所に出す", async () => {
   const s = setup({ features: ["worktrees", "database"] });
   withRepo(s);
   const other: Project = s.store.projects.create({ name: "other", repo_path: "/tmp/other", provider: "claude" });
-  for (let band = 20100; band <= 29900; band += 100) {
-    s.store.worktreeEnvs.put({ path: `/tmp/other-wt/${band}`, project_id: other.id, band, host: null, slots: [], compose_names: [], rewritten: [], issues: [], blocked: null });
+  for (let start = 20100; start <= 29900; start += 100) {
+    s.store.worktreeEnvs.put({ path: `/tmp/other-wt/${start}`, project_id: other.id, range_start: start, host: null, slots: [], compose_names: [], rewritten: [], issues: [], blocked: null });
   }
   const full = await create(s, "feat/full");
-  assert.equal(full.env?.band, null);
-  assert.equal(full.env?.blocked, "ポートの帯を使い切りました。使っていないワークツリーを消してください");
+  assert.equal(full.env?.range_start, null);
+  assert.equal(full.env?.blocked, "ポートの範囲を使い切りました。使っていないワークツリーを消してください");
   // ほかのプロジェクトの覚えは、このプロジェクトの一覧では消さない
   assert.equal(s.store.worktreeEnvs.list(other.id).length, 99);
 
   s.store.worktreeEnvs.remove("/tmp/other-wt/20100");
   s.dockerFake.missing = true;
   const wt = await create(s, "feat/nodocker");
-  assert.equal(wt.env?.band, 20100);
+  assert.equal(wt.env?.range_start, 20100);
   assert.deepEqual(wt.env?.slots.map((x) => x.kind), ["dev"]);
   assert.ok(wt.env?.issues.some((i) => i.startsWith("compose の設定を読めませんでした")));
 });
@@ -156,7 +156,7 @@ test("［AI で整える］: 覚えのないワークツリーは先に手順を
   const res = await s.api("POST /api/projects/:projectId/git/worktrees/env-setup", { params: { projectId: s.project.id }, body: { path: wt.path } });
   assert.equal(res.status, 201);
   const { chat, worktrees } = res.body as WorktreeEnvSetupResult;
-  assert.equal(worktrees.find((w) => w.path === wt.path)?.env?.band, 20100);
+  assert.equal(worktrees.find((w) => w.path === wt.path)?.env?.range_start, 20100);
   assert.equal(chat.title, "実行環境を整える（feat/old）");
   assert.equal(chat.worktree_path, wt.path);
   assert.equal(chat.untracked_only, true);
@@ -166,7 +166,7 @@ test("［AI で整える］: 覚えのないワークツリーは先に手順を
   assert.ok(await s.provider.lastGate?.deny(writeTracked));
   assert.equal(s.provider.lastCwd, wt.path);
   const prompt = s.provider.prompts.at(-1)!;
-  assert.match(prompt, /帯: 20100〜20199/);
+  assert.match(prompt, /ポートの範囲: 20100〜20199/);
   assert.match(prompt, /db 5432 → 20101/);
   assert.match(prompt, /NEXTAUTH_URL/);
   assert.match(prompt, /docker compose config/);

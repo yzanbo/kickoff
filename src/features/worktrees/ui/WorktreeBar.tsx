@@ -28,7 +28,7 @@ import { addChat } from "@/features/chat/ui";
  * ワークツリーの作業の流れ（ファイルの画面でワークツリーを選んでいるとき、作業場所の右に出す）。
  * プッシュして GitHub に PR を作る → GitHub でマージ → 「片付ける」でワークツリーとブランチを消し、本体を最新にする。
  * 右端のごみ箱で、PR の状態にかかわらずワークツリーを消せる（ブランチも消すかを選ぶ）。
- * ワークツリーの実行環境（ポートの帯）があれば［アプリを開く］（埋め込みブラウザで <ブランチ名>.localhost:<帯+00>）と、
+ * ワークツリーの実行環境（ポートの範囲）があれば［アプリを開く］（埋め込みブラウザで <ブランチ名>.localhost:<範囲の先頭+00>）と、
  * 分けられない理由・整えきれていない所を出す（押すと中身）。［AI で整える］は、手順で直せなかった所を、このワークツリーの新しいチャット
  * 「実行環境を整える（ブランチ）」の AI に Git で管理していないファイルだけで直してもらう（覚えのないワークツリー（Kickoff の外で作ったものなど）は、先にコアが手順を流す）
  */
@@ -141,7 +141,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
         <button
           className="btn"
           data-size="sm"
-          data-tip={`${appAddress(env)} をツールパネルのブラウザで開く（開発サーバーは、このワークツリーのターミナルで起動すると PORT=${env.band} で動きます）`}
+          data-tip={`${appAddress(env)} をツールパネルのブラウザで開く（開発サーバーは、このワークツリーのターミナルで起動すると PORT=${env.range_start} で動きます）`}
           onClick={() => open({ kind: "browser", projectId, url: env.app_url! })}
         >
           <Globe size={12} aria-hidden /> アプリを開く
@@ -164,7 +164,7 @@ export function WorktreeBar({ projectId, path: worktree, onFinished }: Workplace
         data-tip={
           env
             ? "手順で直せなかった所を、このワークツリーの新しいチャットで AI に直してもらいます（書き換えるのは Git で管理していないファイルだけ）"
-            : "このワークツリーのポートの帯と Docker の組の名前を割り当て、残った所を新しいチャットで AI に直してもらいます（書き換えるのは Git で管理していないファイルだけ）"
+            : "このワークツリーのポートの範囲と Docker の組の名前を割り当て、残った所を新しいチャットで AI に直してもらいます（書き換えるのは Git で管理していないファイルだけ）"
         }
         onClick={() => void setup()}
       >

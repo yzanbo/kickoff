@@ -54,11 +54,11 @@ export interface WorktreesDeps {
 export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoving" | "onRemoved" | "onChanged"> {
   /** ワークツリーを作る（新しく作ったときだけ実行環境を整える。PR の取り出しが使う） */
   create: WorktreeService["create"];
-  /** 実行環境（ポートの帯・Docker の組の名前。チャットの AI とターミナルには PORT を渡す） */
+  /** 実行環境（ポートの範囲・Docker の組の名前。チャットの AI とターミナルには PORT を渡す） */
   envs: WorktreeEnvService;
   /** AI の finish_worktree（確かめ・予約。消すのは画面の「消す」と同じ手順） */
   aiFinish: AiWorktreeFinish;
-  /** 表の店（実行環境と色。ポートの帯の持ち主を ports が読む） */
+  /** 表の店（実行環境と色。ポートの範囲の持ち主を ports が読む） */
   stores: WorktreeStores;
   /** 消したあと裏で続ける後片付け（テストが手順を足して待つ・打ち切るのを試す。github がスマホで頼んだ片付けの済むのを待つ） */
   cleanups: WorktreeCleanups;
@@ -74,7 +74,7 @@ export interface WorktreesApi extends Pick<WorktreeEvents, "onRemoving" | "onRem
 
 /** ワークツリー（作る・一覧・実行環境・後始末と、ブランチの切り替え・コミット・プッシュ・ワークツリーの足し引きの見張り・全変更の数） */
 export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<WorktreesApi> {
-  // ワークツリーの実行環境（ワークツリーを作ったときにポートの帯と組の名前を割り当てる）
+  // ワークツリーの実行環境（ワークツリーを作ったときにポートの範囲と組の名前を割り当てる）
   const stores = createWorktreeStores(k.db);
   const { projects, chats, events } = deps.chat.store;
   const envs = new WorktreeEnvService(stores, deps.docker);
@@ -127,7 +127,7 @@ export function createWorktrees(k: Kernel, deps: WorktreesDeps): CoreFeature<Wor
       return { folder: worktree.path };
     },
   });
-  // 作業場所がポートの帯を持つワークツリーなら、AI に PORT を渡す
+  // 作業場所がポートの範囲を持つワークツリーなら、AI に PORT を渡す
   deps.chat.addTurnContributor(worktreeTurnParts(envs));
   let connectionsIn: (folder: string) => { id: number; name: string }[] = () => [];
   return {

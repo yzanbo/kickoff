@@ -1,20 +1,20 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { worktreeSlotLabel, type WorktreePortSlot } from "@shared/worktrees/envTypes";
-import { assignSlots, bandOf, pickBand } from "./bands";
+import { assignSlots, rangeOf, pickRange } from "./ranges";
 import { composePortsOf, overrideYaml, portSpec } from "./composeOverride";
 import { KICKOFF_BLOCK_END, KICKOFF_BLOCK_START, commentOutKeys, mapOutsideBlock, rewriteEnvPorts, withKickoffBlock, withoutKickoffBlock } from "./envRewrite";
 import { browserHostOf, composeProjectNameOf } from "./names";
 import { envSetupPrompt, envSetupTitle } from "./setupPrompt";
 
-test("pickBand: 渡してある帯・使用中の番号がある帯を飛ばし、一番小さい帯を選ぶ", () => {
-  assert.equal(pickBand(new Set(), []), 20100);
-  assert.equal(pickBand(new Set([20100]), []), 20200);
-  // 帯の中に待ち受けている番号があれば飛ばす（20000〜20099 は使わない）
-  assert.equal(pickBand(new Set([20100]), [20250, 20050, 3000]), 20300);
+test("pickRange: 渡してある範囲・使用中の番号がある範囲を飛ばし、一番小さい範囲を選ぶ", () => {
+  assert.equal(pickRange(new Set(), []), 20100);
+  assert.equal(pickRange(new Set([20100]), []), 20200);
+  // 範囲の中に待ち受けている番号があれば飛ばす（20000〜20099 は使わない）
+  assert.equal(pickRange(new Set([20100]), [20250, 20050, 3000]), 20300);
   const all = new Set(Array.from({ length: 99 }, (_, i) => 20100 + i * 100));
-  assert.equal(pickBand(all, []), null);
-  assert.equal(bandOf(20199), 20100);
+  assert.equal(pickRange(all, []), null);
+  assert.equal(rangeOf(20199), 20100);
 });
 
 const db = { compose_dir: "", service: "db", target: 5432, protocol: "tcp", original: 5432 };
@@ -51,7 +51,7 @@ test("assignSlots: 前に決めた番号は変えず、増えたものには空�
   assert.equal(moved.find((s) => s.service === "db")?.original, 5433);
 });
 
-test("assignSlots: 帯に収まらないものは overflow", () => {
+test("assignSlots: 範囲に収まらないものは overflow", () => {
   const wants = Array.from({ length: 100 }, (_, i) => ({ ...db, service: `s${String(i).padStart(3, "0")}` }));
   const { slots, overflow } = assignSlots(20100, [], wants);
   assert.equal(slots.length, 100);
@@ -99,10 +99,10 @@ test("rewriteEnvPorts: URL の中のポートと _PORT の変数を、本体の 
 });
 
 test("Kickoff の区切り: 足し直しても 1 つ、中は書き換えない", () => {
-  const once = withKickoffBlock("A=1\n", "帯 20100〜20199", ["COMPOSE_PROJECT_NAME=app-x"]);
-  assert.equal(once, "A=1\n\n# >>> Kickoff（帯 20100〜20199）\nCOMPOSE_PROJECT_NAME=app-x\n# <<< Kickoff\n");
-  const twice = withKickoffBlock(once, "帯 20200〜20299", ["COMPOSE_PROJECT_NAME=app-y"]);
-  assert.equal(twice, "A=1\n\n# >>> Kickoff（帯 20200〜20299）\nCOMPOSE_PROJECT_NAME=app-y\n# <<< Kickoff\n");
+  const once = withKickoffBlock("A=1\n", "ポートの範囲 20100〜20199", ["COMPOSE_PROJECT_NAME=app-x"]);
+  assert.equal(once, "A=1\n\n# >>> Kickoff（ポートの範囲 20100〜20199）\nCOMPOSE_PROJECT_NAME=app-x\n# <<< Kickoff\n");
+  const twice = withKickoffBlock(once, "ポートの範囲 20200〜20299", ["COMPOSE_PROJECT_NAME=app-y"]);
+  assert.equal(twice, "A=1\n\n# >>> Kickoff（ポートの範囲 20200〜20299）\nCOMPOSE_PROJECT_NAME=app-y\n# <<< Kickoff\n");
   assert.equal(withoutKickoffBlock(twice), "A=1\n\n");
   assert.equal(withKickoffBlock("", "h", ["X=1"]), "# >>> Kickoff（h）\nX=1\n# <<< Kickoff\n");
   const inBlock = rewriteEnvPorts("# >>> Kickoff（h）\nDB_PORT=5432\n# <<< Kickoff\nDB_PORT=5432", new Map([[5432, 20101]]));
@@ -125,7 +125,7 @@ test("commentOutKeys: 区切りの外の COMPOSE_FILE などをコメントに�
   assert.equal(again.values.get("COMPOSE_FILE"), "compose.yaml:compose.dev.yaml");
 });
 
-test("composePortsOf・portSpec・overrideYaml: 公開ポートを帯の番号にした上書きファイル", () => {
+test("composePortsOf・portSpec・overrideYaml: 公開ポートを範囲の番号にした上書きファイル", () => {
   const doc = {
     services: {
       db: { ports: [{ mode: "ingress", target: 5432, published: "5432", protocol: "tcp" }] },
@@ -140,7 +140,7 @@ test("composePortsOf・portSpec・overrideYaml: 公開ポートを帯の番号�
   assert.equal(portSpec({ target: 80, published: null, published_raw: "8000-8001", host_ip: "::1", protocol: "tcp" }, null), "[::1]:8000-8001:80");
   assert.equal(
     overrideYaml([{ name: "db", ports: ["20101:5432"] }]),
-    '# Kickoff が書いたファイル（ワークツリーの実行環境。ポートを帯の番号にする）。.git/info/exclude で Git に無視させています\nservices:\n  "db":\n    ports: !override ["20101:5432"]\n',
+    '# Kickoff が書いたファイル（ワークツリーの実行環境。ポートを範囲の番号にする）。.git/info/exclude で Git に無視させています\nservices:\n  "db":\n    ports: !override ["20101:5432"]\n',
   );
   assert.match(overrideYaml([]), /services: \{\}\n$/);
 });
@@ -154,17 +154,17 @@ test("browserHostOf・composeProjectNameOf: ブランチ名から作る名前", 
   assert.equal(composeProjectNameOf("", "x"), "x");
 });
 
-test("［AI で整える］の指示: 帯がなければそう書き、止まった理由・ほかの帯・守ることを添える", () => {
+test("［AI で整える］の指示: ポートの範囲がなければそう書き、止まった理由・ほかのワークツリーの範囲・守ることを添える", () => {
   const text = envSetupPrompt({
     label: "feat/x",
     path: "/r-worktrees/feat-x",
     mainPath: "/r",
-    env: { band: null, host: null, slots: [], compose_names: [], rewritten: [], issues: [], blocked: "ワークツリーの実行環境を整えられませんでした: x" },
-    otherBands: [20100, 20300],
+    env: { range_start: null, host: null, slots: [], compose_names: [], rewritten: [], issues: [], blocked: "ワークツリーの実行環境を整えられませんでした: x" },
+    otherRanges: [20100, 20300],
   });
-  assert.match(text, /ポートの帯はまだ割り当てていません/);
+  assert.match(text, /ポートの範囲はまだ割り当てていません/);
   assert.match(text, /手順が止まった理由:\n- ワークツリーの実行環境を整えられませんでした: x/);
-  assert.match(text, /ほかのワークツリーの帯（使わない）: 20100〜20199、20300〜20399/);
+  assert.match(text, /ほかのワークツリーの範囲（使わない）: 20100〜20199、20300〜20399/);
   assert.match(text, /Git で管理しているファイル（compose\.yaml・vite\.config・package\.json など）は書き換えない/);
   assert.equal(envSetupTitle("feat/x"), "実行環境を整える（feat/x）");
 });

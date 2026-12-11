@@ -1,5 +1,5 @@
 // ポートを使っているプロセスのポップオーバーの文（純粋な関数）
-import { PORT_ORIGIN_LABELS, type PortBandNote, type PortProcess } from "@shared/ports/types";
+import { PORT_ORIGIN_LABELS, type PortRangeNote, type PortProcess } from "@shared/ports/types";
 
 /** 動いている時間（「30 秒」「12 分」「2 時間」「3 日」。分からなければ空） */
 export function uptimeText(seconds: number | null): string {
@@ -16,9 +16,9 @@ export function originText(p: Pick<PortProcess, "origin" | "origin_app">): strin
   return p.origin === "other" && p.origin_app ? `${label}（${p.origin_app}）` : label;
 }
 
-/** 帯の添え書き（「feat-x の帯（開発サーバー）」「feat-y の帯（db）」。帯の中の名前がなければ「feat-y の帯」） */
-export function bandText(note: Pick<PortBandNote, "label" | "slot">): string {
-  return note.slot ? `${note.label} の帯（${note.slot}）` : `${note.label} の帯`;
+/** 範囲の添え書き（「feat-x の範囲（開発サーバー）」「feat-y の範囲（db）」。範囲の中の名前がなければ「feat-y の範囲」） */
+export function rangeText(note: Pick<PortRangeNote, "label" | "slot">): string {
+  return note.slot ? `${note.label} の範囲（${note.slot}）` : `${note.label} の範囲`;
 }
 
 /** 止める確かめの文の名前（「vite（:5173・kickoff）」） */
