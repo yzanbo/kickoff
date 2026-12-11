@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Element, Root } from "hast";
+import { timeLimitMs } from "@/foundation/ui/testing/timeLimit";
 import { nextRevealLength, revealLevels, splitTail, wrapStreamTail, REVEAL_FADE_MS } from "./streamReveal";
 
 test("nextRevealLength: 遅れが大きいほど 1 フレームで多く出し、target を超えない", () => {
@@ -80,10 +81,11 @@ test("wrapStreamTail: 1 つの親に文字の節が 16 万個あっても、節�
   const count = 160_000;
   const p: Element = { type: "element", tagName: "p", properties: {}, children: Array.from({ length: count }, () => ({ type: "text" as const, value: "a" })) };
   const tree: Root = { type: "root", children: [p] };
+  const maxMs = timeLimitMs(500);
   const start = performance.now();
   wrapStreamTail(tree, [count / 2, count / 4, count / 8]);
   const elapsed = performance.now() - start;
-  assert.ok(elapsed < 500, `${elapsed.toFixed(0)}ms`);
+  assert.ok(elapsed < maxMs, `${elapsed.toFixed(0)}ms（上限 ${maxMs.toFixed(0)}ms）`);
   // 前の 1/8 は包まず、あとは古い段階から新しい段階の順に並ぶ
   const classes = p.children.map((c) => (c.type === "element" ? String(c.properties.className) : "text"));
   assert.equal(classes.length, count);
